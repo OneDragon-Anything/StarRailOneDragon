@@ -68,7 +68,7 @@ class SrPcController(PcControllerBase):
         return screen
 
     def before_screenshot(self, dont_move_mouse: bool = False) -> None:
-        if not self.env_config.move_mouse_before_screenshot and dont_move_mouse:
+        if not self.game_config.move_mouse_before_screenshot and dont_move_mouse:
             return
         self.mouse_move(Point(30, 1030))
 
