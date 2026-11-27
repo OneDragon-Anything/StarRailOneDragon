@@ -224,10 +224,12 @@ UPPER_SCREENS_NON_OVERLAY: tuple[str, ...] = (
     # 备战-角色详情:检视浮窗(无 handler/无退场动作)
     '货币战争-备战-角色详情',
     # 装备详情浮窗(点右侧装备弹,备战底层 UI 全可见)与 角色信息提示(悬停角色
-    # tooltip)同型穿透:唯一真值识别标志(装备推荐)只属角色详情大面板,两形态帧
-    # 判不出角色详情 → 回落备战判定被放行(离线复跑实证:3 张真值帧
-    # equip_detail_roller/synth_target/char_detail 识别标志 OCR 全空、prep-like=True;
-    # 画面档按形态拆分后此处同步扩容,与 同手法)。
+    # tooltip):两个形态各有自己的画面档。is_prep_like_frame 逐个上层画面单独判,
+    # 在这两种帧上命中它们自己的识别标志,判为不干净帧(归档帧 equip_detail_roller /
+    # equip_detail_synth_target / char_detail 实测)。识别标志认不出的浮层帧会回落成
+    # 备战、被放行,那一种没有判据能挡。
+    # 注意:analyze_screen 拿全部画面一次判时,这两种帧报的是普通备战(框架按注册序
+    # 返首个命中,备战在前)——和逐屏判定的结果不同,别拿前者推断后者。
     '货币战争-备战-装备详情浮窗',
     '货币战争-备战-角色信息提示',
     # 赛前画面(对局外),非对局 overlay
