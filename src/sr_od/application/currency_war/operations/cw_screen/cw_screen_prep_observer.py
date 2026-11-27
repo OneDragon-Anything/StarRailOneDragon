@@ -735,6 +735,10 @@ def _receipt(*, written: bool, reason: str | None = None,
     - ``written``:状态容器里的观察数据现在能不能当作这一帧的结果来用;
     - ``reason``:``written`` 为假的原因,为真时是 ``None``;
     - ``halt_reason``:这一帧触发过的采集停机钩子的原因代码,没有就是 ``None``。
+
+    本游戏观察器的回执固定这三个键:后端 ``analyze`` 用 ``StateSync(**回执)`` 转成数据类,
+    多一个键、少一个键都整次报错。公共包基类说明里「回执的结构各画面自定」说的是框架层
+    不规定;本游戏的约定就是这三个键,写新的观察器时照这个返回。
     """
     return {'written': written, 'reason': reason, 'halt_reason': halt_reason}
 
