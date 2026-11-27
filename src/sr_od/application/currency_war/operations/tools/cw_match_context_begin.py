@@ -95,6 +95,7 @@ class CwMatchContextBegin(CwOperation):
             establish_new_match(
                 ctx, CurrencyWarConfig(ctx.current_instance_idx), 'takeover')
         match = ctx.cw_match
+        assert match is not None, 'establish_new_match 建完容器后 ctx.cw_match 不该为空'
         match.manual = True
         run_id = match.created_run_id
         return self.round_success(
