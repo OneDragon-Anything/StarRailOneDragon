@@ -520,15 +520,21 @@ class CwLoop(CwOperation):
             # 的场景(如 run_operation 单跑/继续进度直达备战,未经新局链
             # 专属画面),同一 helper 无逻辑分叉。兜底建 = 接管开局方式。
             establish_new_match(self.ctx, self._cw_config, 'takeover')
-        # 每次运行重建判据(自足式):容器存在 ∧ created_run_id 非 None ∧
-        # != 当前 run → 上次运行残留 → 先 discard(establish 幂等直过不弃旧,
-        # 显式前置)再 establish(takeover)。created_run_id None = 外部装配
+        # 每次运行重建判据(自足式):容器存在,且〔created_run_id 非 None ∧ != 当前
+        # run(上次运行残留),或容器是手动局的〕→ 先 discard(establish 幂等直过
+        # 不弃旧,显式前置)再 establish(takeover)。created_run_id None = 外部装配
         # 直构(sim/测试裸构造)→ 短路保留;本 run 内已建立/入口链新建
-        # (created_run_id == 当前 run)→ 保留。
+        # (created_run_id == 当前 run)且不是手动局的 → 保留。
+        # 手动局的容器即使运行记录号与当前一致也弃置重建:它的账是 agent 经 MCP
+        # 逐步调 op 逐次攒下的,没记全;沿用它,bot 会接着一份没记全的账打。
         match = self.ctx.cw_match
-        if (match is not None and match.created_run_id is not None
-                and match.created_run_id != state.current_run_id()):
-            discard_stale_match_container(self.ctx, '跨 run 残留容器(每次运行重建)')
+        if match is not None and (
+                (match.created_run_id is not None
+                 and match.created_run_id != state.current_run_id())
+                or match.manual):
+            reason = ('手动局的容器(bot 接管时弃置重建,不沿用)'
+                      if match.manual else '跨 run 残留容器(每次运行重建)')
+            discard_stale_match_container(self.ctx, reason)
             establish_new_match(self.ctx, self._cw_config, 'takeover')
             match = self.ctx.cw_match
         # 恢复局(locked-resume)检测状态:宿主 = CurrencyWarMatch 流程态字段

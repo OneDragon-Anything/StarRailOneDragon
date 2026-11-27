@@ -500,7 +500,7 @@ def set_decision_sink(fn: Callable[[dict], None] | None) -> None:
 
 
 def discard_stale_match_container(ctx: SrContext, reason: str) -> bool:
-    """上一局残留的 match 对象在**新局开始信号**处丢弃(迁移审计)。
+    """把不该被沿用的 match 对象弃置(置 None):上一局残留的,或手动局建的。
 
     背景(迁移审计抽样判读):正常流程局终回大厅会置 ``ctx.cw_match = None``(cw_loop
     分支 3c),下一局 ``RunLoop.handle_init`` 见 None 新建 session —— 状态天然全新。但
@@ -511,16 +511,31 @@ def discard_stale_match_container(ctx: SrContext, reason: str) -> bool:
     抽样 4/4 实证)、tracked 角色/streak/hp 的对账基准值全部跨局带毒——obs_conflict 三层
     (level/cap_vs_level/phase_round)329 张的残留源。
 
-    本函数只在「确凿是新一局」的调用点用(难度确认/模式选择/简报三屏只在无保存局的
-    新局路径出现;「继续进度」恢复同一物理局不触发)→ 把该对象置 None,随后的
-    handle_init 走新建分支实现**全量重置 by construction**(StrategySession 每字段
+    调用点都要求「这个容器不该被沿用」,共三类:① 确凿是新一局的信号点(难度确认/
+    模式选择/简报三屏只在无保存局的新局路径出现;「继续进度」恢复同一物理局不
+    触发)——bot 入口链;② bot 主循环初始化遇到上一运行残留的容器,或遇到手动局
+    的容器(沿用它,bot 会接着一份没记全的账打);③ 手动局的开局原语每调一次都
+    先弃置再新建。另有商店画面 op 独立运行时的兜底(只在容器缺席时调,恒无物
+    可弃)。弃置 = 把该对象置 None,随后的 establish_new_match 走新建分支实现
+    **全量重置 by construction**(StrategySession 每字段
     回默认值,不存在漏清字段面);模块级观测缓存(plane/round last-known-good)由
     handle_init 既有的 ``reset_phase_round_cache()`` 清。
 
+    弃的是手动局的容器时,先把那一段运行记录收尾(留在缓冲里的流水行写盘)再
+    弃置:手动局没有主循环局终收尾点,那一段还开着;下一局开了以后它就补不回来。
+    收尾放在本函数体里而不是调用点:调用点多(见上),放调用点会漏。
+
     Returns: True = 发现已弃置(本局起为全新 session);False = 无残留(幂等直过)。
     """
-    if getattr(ctx, 'cw_match', None) is None:
+    match = getattr(ctx, 'cw_match', None)
+    if match is None:
         return False
+    # 遥测在函数体内导入(同 establish_new_match):本模块顶层导入不依赖遥测。
+    if getattr(match, 'manual', False):
+        from sr_od.application.currency_war.telemetry import (
+            state as _telemetry_state,
+        )
+        _telemetry_state.close_open_run('abandoned', '弃置手动局容器')
     from one_dragon.utils.log_utils import log as _log
     _log.warning('[cw-entry] 检测到上一局残留 match 状态容器(%s)→ 弃置,'
                  '本局 session 全量重建', reason)
