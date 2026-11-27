@@ -460,7 +460,9 @@ class CurrencyWarMatch:
 
 #: obs 读口注入槽(缺省关):清 obs 模块级 last-known-good 缓存的回调。
 #: 分包依赖矩阵禁 decision→obs 直依,生产装配点 = app/decision_assembly
-#: ``install_obs_ports()``(CurrencyWarApp.__init__ 接通);未注入 = 跳过
+#: ``install_obs_ports()``,经 ``install_match_telemetry`` 接通(接入点两处 =
+#: ``CurrencyWarApp.__init__`` 与手动局开局原语 ``CwMatchContextBegin``);
+#: 未注入 = 跳过
 #: 缓存清理(match 对象弃置语义不受影响,session 全量重建承担状态隔离)。
 _RESET_PHASE_ROUND_CACHE: Callable[[], None] | None = None
 

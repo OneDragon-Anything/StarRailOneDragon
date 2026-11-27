@@ -59,7 +59,9 @@ PendingEntry/confirm 转正/discard_expected)全套废除;逻辑态错误 =
 读口);每次写入落一行**自足状态流水**(行 = 改了什么 + 渠道签名 + 版本 id +
 写入后完整 state 快照,行行自足查询直接读——无快照基准/无对账自检/无前溯推导,
 禁回归)。落盘由 :mod:`sr_od.application.currency_war.kernel.cw_state_journal`
-承载,**无条件常开**(生产装配 = currency_war_app 装配段 + 局状态容器单例建立点
+承载,**无条件常开**(生产装配接入点两处 = ``currency_war_app`` 的
+``CurrencyWarApp.__init__`` 与手动局开局原语 ``CwMatchContextBegin``,都经
+``decision_assembly.install_match_telemetry``;另加局状态容器单例建立点
 兜底——遥测装配 = game state 职责(用户裁定 2026-09-15 精化令):触发
 只钉 :func:`game_state_of` 建立路径,GameState 构造器零装配逻辑;无开关;
 行落盘另以 sink 在场与 run_id 在场为准,sink 缺席 = 行不落而写路径照常——
@@ -83,6 +85,7 @@ transition_snapshot + 备战帧 prep_row,字段 node_path/node_path_baseline)。
 """
 from __future__ import annotations
 
+import contextvars
 import dataclasses
 import hashlib
 import json
@@ -90,7 +93,8 @@ import subprocess
 import time
 import weakref
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -1283,8 +1287,9 @@ def _emit_defect(*, field_name: str, expected: Any, actual: Any,
 # ============================================================ 状态流水 sink(R1 §3.2.3)
 
 #: 状态流水外送钩子(进程内单槽;行落盘的在场门——journal 本体无条件常开
-#:(/:无开关,生产装配 = currency_war_app 装配段 + 局状态容器
-#: 单例建立点兜底,见 :func:`game_state_of`),本槽
+#:(/:无开关,生产装配接入点两处 = ``CurrencyWarApp.__init__`` 与手动局
+#: 开局原语 ``CwMatchContextBegin``,都经 ``decision_assembly.install_match_
+#: telemetry``;另加局状态容器单例建立点兜底,见 :func:`game_state_of`),本槽
 #: 缺省 None 只表示「无落盘实例」(单元测试/工具环境),此时**写路径照常
 #:(Field 写入与版本分配不受影响),仅行不外送**——记录被动,不分支行为。
 #: 落盘实现与装配口 =
@@ -1294,15 +1299,18 @@ _STATE_JOURNAL_SINK: Callable[[dict], None] | None = None
 
 #: run 归属供给槽(依赖倒置:kernel 禁依 telemetry——桶依赖矩阵分层纪律,
 #: 归 review 与代码规范守卫;行内 run_id 由装配点注入
-#: 读取函数,生产装配接入点 = currency_war_app 装配段传 telemetry 现读口)。
+#: 读取函数,生产装配接入点两处 = ``CurrencyWarApp.__init__`` 与手动局开局原语
+#: ``CwMatchContextBegin``,都经 ``decision_assembly.install_match_telemetry``
+#: 传 telemetry 现读口)。
 _RUN_ID_PROVIDER: Callable[[], str] | None = None
 
 
 def set_state_journal_sink(fn: Callable[[dict], None] | None) -> None:
     """接通/复位状态流水外送钩子(None = 无落盘实例,缺省态;同
-    :func:`set_defect_sink` 注入槽模式)。生产装配 = currency_war_app
-    装配段 + GameState 初始化兜底(经 ``cw_state_journal.install_state_
-    telemetry``,无条件常开)。
+    :func:`set_defect_sink` 注入槽模式)。生产装配接入点两处 =
+    ``CurrencyWarApp.__init__`` 与手动局开局原语 ``CwMatchContextBegin``
+    (都经 ``decision_assembly.install_match_telemetry``)+ GameState 初始化
+    兜底(经 ``cw_state_journal.install_state_telemetry``,无条件常开)。
     本槽不是行为开关:sink 缺席 = 行不落,Field 写入与版本分配照常。"""
     global _STATE_JOURNAL_SINK
     _STATE_JOURNAL_SINK = fn
@@ -1331,6 +1339,67 @@ def current_run_id_safe() -> str:
     本供给槽,禁第二读取实现。
     """
     return _current_run_id_safe()
+
+
+# ============================================================ MCP 路径的来源标记
+
+#: 「当前这段代码正走在 MCP 这条路上」的标记(上下文变量:同一线程内生效,
+#: 出了范围自动复原;各线程各一份)。缺省 False。
+#: 它回答的是「这一行是不是 MCP 这条路写的」——状态流水行与缺陷行的来源名带不带
+#: ``@mcp`` 后缀,判定式 = :func:`in_mcp_write_path` or :func:`match_is_manual`,
+#: 在行写出的那一刻现查。为什么用上下文变量而不是给写入口加参数:同一段观察 /
+#: 建容器代码既被 bot 的画面 op 调,也被 MCP 入口调,「从哪条路来的」是调用上下文
+#: 的属性,顺着调用链传参要逐层透传、漏一处就回到分不出来路。
+_in_mcp_write_path: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    'sr_od_cw_mcp_write_path', default=False)
+
+
+def in_mcp_write_path() -> bool:
+    """当前是不是在 :func:`mcp_write_path` 的范围里(缺省 False)。"""
+    return _in_mcp_write_path.get()
+
+
+@contextmanager
+def mcp_write_path() -> Iterator[None]:
+    """把当前调用上下文标记为「MCP 这条路上的写入」的上下文管理器。
+
+    进入置真;退出(含异常退出)复位到进入前的值——嵌套时内层退出不会把外层
+    的标记也清掉。效果限于当前执行线程 / 任务的上下文副本。
+    """
+    token = _in_mcp_write_path.set(True)
+    try:
+        yield
+    finally:
+        _in_mcp_write_path.reset(token)
+
+
+#: 「现在的对局容器是不是手动局的」供给槽(依赖倒置:kernel 禁依对局容器类与
+#: 上下文对象,读取函数由生产装配注入,写法同 :data:`_RUN_ID_PROVIDER`)。
+#: 缺省 None = 恒假:没有生产装配的进程(测试 / sim / 工具)里不存在手动局
+#: 容器,一切按 bot 局处理。
+_MATCH_IS_MANUAL_PROVIDER: Callable[[], bool] | None = None
+
+
+def set_match_is_manual_provider(fn: Callable[[], bool] | None) -> None:
+    """注入「现在的对局容器是不是手动局的」读取函数(None = 关;缺省态 = 恒假)。"""
+    global _MATCH_IS_MANUAL_PROVIDER
+    _MATCH_IS_MANUAL_PROVIDER = fn
+
+
+def match_is_manual() -> bool:
+    """现在的对局容器是不是手动局的(经供给槽现读;槽缺席 / 读取失败 = 假)。
+
+    每次调用都现读,调用方不许把结果缓存到一次 op 的开头:容器会在一次 op 执行
+    中途被换掉——bot 主循环接管手动局时,在自己的 run 级初始化里弃置手动局
+    容器、重建 bot 容器,在那之前它已经写过几行。读取失败当假,按 bot 局的行
+    处理。
+    """
+    if _MATCH_IS_MANUAL_PROVIDER is None:
+        return False
+    try:
+        return bool(_MATCH_IS_MANUAL_PROVIDER())
+    except Exception:  # noqa: BLE001  读取失败 = 当假(按 bot 局处理)
+        return False
 
 
 # ============================================================ 派生计算(不存储)

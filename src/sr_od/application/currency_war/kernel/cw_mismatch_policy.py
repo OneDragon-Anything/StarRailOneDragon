@@ -13,7 +13,9 @@
    初始为空:已知生产失配都是 bug(归日常修/归因批),注册表是给未来
    确证机制差异留治理位,不是给已知 bug 开后门。
 2. **失配告警钩子槽**:真失配缺陷行落行后的运行时处置钩子(生产装配 = 截图
-   留存证据 + 停机 flag,装配点 = currency_war_app 装配段)。kernel 侧纯记录:
+   留存证据 + 停机 flag,装配点 = ``currency_war_app`` 的
+   ``CurrencyWarApp.__init__``,只此一处——手动局的开局原语不装:MCP 这条路上
+   的真失配永不停机)。kernel 侧纯记录:
    缺省 None = 测试/sim 环境零副作用(只留存证据不停机),满足「可注入回调、
    缺省无真实现」约束;注入槽先例 = ``set_defect_sink``。
 
@@ -122,8 +124,9 @@ def lookup_mismatch_exempt(screen: str | None, field_name: str,
 
 
 #: 真失配告警钩子槽(缺省 None = 测试/sim 零副作用,只留存证据不停机)。
-#: 注入槽模式先例 = ``set_defect_sink``;生产装配点 = currency_war_app
-#: 装配段(与 defect sink 同点注入)。
+#: 注入槽模式先例 = ``set_defect_sink``;生产装配点 = ``currency_war_app`` 的
+#: ``CurrencyWarApp.__init__`` 一处——手动局的开局原语不装(理由见模块说明),
+#: 所以本钩子不在 ``decision_assembly.install_match_telemetry`` 里装。
 _ANDON_HOOK: Callable[[dict], None] | None = None
 
 

@@ -31,7 +31,6 @@ from sr_od.application.currency_war.operations.cw_loop import (
     STATUS_LOBBY_DONE,
     CwLoop,
 )
-from sr_od.application.currency_war.telemetry import state
 from sr_od.application.sr_application import SrApplication
 from sr_od.context.sr_context import SrContext
 
@@ -110,43 +109,18 @@ class CurrencyWarApp(SrApplication):
         return cw_screen_state.in_match_screen_names(screen_info_list)
 
     def __init__(self, ctx: SrContext):
-        # 出口钩子武装(幂等):kernel/obs/decision 三桶的 telemetry
-        # 上行出口(run_id 归属键)经 kernel/cw_telemetry_exit 钩子位
-        # 转发,缺省关;生产在此接通。(缺陷台账落账出口已随缺陷台账
-        # 废弃拆除——现役注入面只剩 run_id provider;观察冲突证据归宿 =
-        # journal obs_event 行,不依赖本注入。)
-        from sr_od.application.currency_war.kernel import cw_telemetry_exit
-        cw_telemetry_exit.install_exit_hooks(run_id_provider=state.current_run_id)
-        # obs 读口注入(幂等):decision/kernel 层禁直依 obs,新局弃置
-        # 残留状态容器时的 obs last-known-good 缓存清理与对账合成特效帧态门
-        # (kernel/cw_reconcile)经 decision_assembly 装配点接通
-        # (缺省关=跳过缓存清理/门放行;session 全量重建承担状态隔离)。
-        from sr_od.application.currency_war.decision_assembly import install_obs_ports
-        install_obs_ports()
-        # 统一 state 状态流水武装(幂等):用户裁定 journal 无条件常开(无
-        # state_journal flag),装配段无条件武装——旧 12 流中 9 流已并入
-        # journal(旧写入端已删),journal 是流程侧唯一落盘流。
-        # run 归属读取函数在此注入(kernel 禁依 telemetry,依赖倒置;同
-        # 出口钩子的装配点显式接通纪律)。
-        from sr_od.application.currency_war.kernel.cw_state_journal import (
-            install_state_telemetry,
+        # 对局遥测的生产装配(幂等):遥测出口钩子、obs 读口、状态流水、观察事件板
+        # 的供给函数,和「现在的对局容器是不是手动局的」读取函数。手动局的开局原语
+        # 调的是同一个函数;各项含义见该函数说明。
+        from sr_od.application.currency_war.decision_assembly import (
+            install_match_telemetry,
         )
-        install_state_telemetry(run_id_provider=state.current_run_id)
+        install_match_telemetry(ctx)
         # 统一观察对账失配告警武装(幂等;处置壳 = stop_running 一行,截图归框架):
-        # 真失配缺陷行 → 停机;kernel 槽缺省关,生产在此与出口钩子同点接通。
+        # 真失配缺陷行 → 停机;kernel 槽缺省关,生产在此接通。
+        # 只在 bot 应用的构造函数装,不进 install_match_telemetry:手动局的开局原语
+        # 也调那个函数,而 MCP 这条路上的真失配永不停机。
         set_reconcile_andon_hook(_build_reconcile_andon(ctx))
-        # obs_event 并入 GameState 供给(kernel 禁自寻会话;观察冲突证据
-        # 行型 2 的宿主供给,与 run_id provider 同点注入)。
-        from sr_od.application.currency_war.kernel.cw_game_state import (
-            game_state_of,
-        )
-
-        def _obs_event_board():
-            _sess = getattr(getattr(self.ctx, 'cw_match', None),
-                            'session', None)
-            return game_state_of(_sess) if _sess is not None else None
-
-        cw_telemetry_exit.set_obs_event_board_provider(_obs_event_board)
         SrApplication.__init__(
             self, ctx, currency_war_const.APP_ID,
             op_name=gt('货币战争', 'game'),

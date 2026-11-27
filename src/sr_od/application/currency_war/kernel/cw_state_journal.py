@@ -13,8 +13,10 @@ as-built 权威版本面 = ``skills/sr-od-dev-currency-war/references/journal.md
 阈值落盘)——同步关键路径零逐行 open/write;崩溃丢失窗 = 未 flush 尾部,该窗
 内时点无行 = 诚实缺失,无补建机制。
 
-常开语义:本模块无开关,生产装配 = ``currency_war_app``
-装配段无条件调 :func:`install_state_telemetry` + 局状态容器单例建立点兜底
+常开语义:本模块无开关,生产装配接入点两处 = ``currency_war_app`` 的
+``CurrencyWarApp.__init__`` 与手动局开局原语 ``CwMatchContextBegin``,都经
+``decision_assembly.install_match_telemetry`` 无条件调
+:func:`install_state_telemetry` + 局状态容器单例建立点兜底
 (:func:`ensure_journal_assembly`;生产调用方 = kernel/cw_game_state
 :func:`game_state_of` 建立路径——遥测装配 = game state 职责(用户
 裁定:同桶直调,注入漏斗 = establish_new_match
@@ -376,8 +378,9 @@ def install_state_telemetry(path: Path | str | None = None, *,
                             run_id_provider: Callable[[], str] | None = None) -> StateJournal:
     """装配状态流水(幂等:重入先复位再装,防双槽叠加)。
 
-    - 常开化:本口无开关语义,生产 = currency_war_app
-      装配段无条件调用;影子双写/缺省关纪律已销案(被推翻);
+    - 常开化:本口无开关语义,生产经 ``decision_assembly.install_match_telemetry``
+      无条件调用(接入点两处 = ``CurrencyWarApp.__init__`` 与手动局开局原语
+      ``CwMatchContextBegin``);影子双写/缺省关纪律已销案(被推翻);
     - path = 流水落盘路径;None = 生产缺省 ``<live 根>/state/journal.jsonl``
       (落盘根:与旧流同根,哨兵/装配路径习惯延续);
     - run_id_provider = run 归属读取函数(必传,生产 = telemetry 现读口;
@@ -416,8 +419,10 @@ def ensure_journal_assembly(
         run_id_provider: Callable[[], str] | None) -> None:
     """流水装配兜底(幂等,已装配 = 零成本直过)。
 
-    为什么存在(实测修复):装配契约 = 「app 装配段
-    单点显式接通」;九流写入端已停用,绕过 app 直跑 op 的生产
+    为什么存在(实测修复):装配契约 = 「生产装配接入点两处
+    (``CurrencyWarApp.__init__`` 与手动局开局原语 ``CwMatchContextBegin``,都经
+    ``decision_assembly.install_match_telemetry``)显式接通」;九流写入端已停用,
+    绕过 app 直跑 op 的生产
     入口(MCP ``run_operation`` 直调 CwLoop——接管/残局续跑的标准姿势,
     哨兵以「指令[ 货币战争-对局循环 ]」日志行为活动签名)失去旧 lazy
     recorder 单例的隐式覆盖 → sink 缺席,整局行按「诚实缺失」静默不落

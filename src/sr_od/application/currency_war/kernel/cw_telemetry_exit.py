@@ -14,7 +14,9 @@ cw_observe 汇点),不再另落索引流。
 
 注入纪律(与框架「副作用缺省关 + 启动点显式接通」一致):
 
-- 生产装配接入点 = ``CurrencyWarApp.__init__`` 调 ``install_exit_hooks()``
+- 生产装配接入点两处 = bot 应用的构造函数 ``CurrencyWarApp.__init__`` 与
+  手动局的开局原语 ``CwMatchContextBegin``,都经
+  ``decision_assembly.install_match_telemetry`` 调 ``install_exit_hooks()``
   (幂等)——注入 run_id provider;
 - 缺省(未注入)= run_id 返空串;
   测试需要真实归属键时显式调 ``install_exit_hooks``(或 monkeypatch 本模块槽位)。
@@ -31,7 +33,9 @@ _obs_event_board_provider: Callable[[], Any] | None = None
 
 
 def install_exit_hooks(*, run_id_provider: Callable[[], str]) -> None:
-    """注入出口实现(显式逐槽,幂等;生产调用方=currency_war_app 装配段)。
+    """注入出口实现(显式逐槽,幂等;生产调用方 =
+    ``decision_assembly.install_match_telemetry``,接入点两处 = bot 应用的构造函数
+    与手动局的开局原语)。
 
     缺陷台账落账出口实现槽已随缺陷台账废弃拆除,不再接受注入。"""
     global _run_id_provider
@@ -47,7 +51,9 @@ def current_run_id() -> str:
 
 
 def set_obs_event_board_provider(fn: Callable[[], Any] | None) -> None:
-    """注入/清除 obs_event 并入制 GameState 供给槽(装配段显式接通;
+    """注入/清除 obs_event 并入制 GameState 供给槽(生产装配经
+    ``decision_assembly.install_match_telemetry`` 显式接通,接入点两处 = bot 应用
+    的构造函数与手动局的开局原语;
     None = 缺省关,观察冲突证据不进账本)。"""
     global _obs_event_board_provider
     _obs_event_board_provider = fn
