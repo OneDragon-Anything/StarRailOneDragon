@@ -67,13 +67,15 @@ def establish_new_match(ctx: SrContext, config, opened_via: str) -> bool:
     - 已有 match 对象 → False 幂等直过(不覆盖;跨 run 残留容器的弃置
       归 loop handle_init 重建判据与本模块 discard 的调用点,不在本分支)。
     - ``opened_via`` 开局方式事实(消费面 = Match.opened_via 字段注):
-      三生产调用点显式传参——入口链 = 'new_game'(新局确凿信号)/ loop
+      四生产调用点显式传参——入口链 = 'new_game'(新局确凿信号)/ loop
       handle_init 兜底 = 'takeover'(绕过入口链/继续进度直达备战)/
-      商店防御兜底 = 'takeover'(局外独立单跑 = 缺口接管语义)。
+      商店防御兜底 = 'takeover'(局外独立单跑 = 缺口接管语义)/
+      手动局的开局原语 ``CwMatchContextBegin`` = 'takeover'(没经过 bot 的
+      入口链、直接进到对局里;它每调一次都先弃置已有容器再调本函数新建);
     - match 对象建立即初始化局状态容器单例 GameState 并注入 run 归属读取函数
       (用户裁定 2026-09-15:遥测装配 = game state 初始化职责;
-      本函数 = CwEntryStart 前移点、CwLoop handle_init 兜底与商店防御
-      兜底三生产调用方的公共注入漏斗);
+      本函数 = CwEntryStart 前移点、CwLoop handle_init 兜底、商店防御
+      兜底与手动局开局原语四生产调用方的公共注入漏斗);
     - 职级(ctx.cw_selected_difficulty,难度确认屏先读)就地写
       gs.selected_difficulty(观察事实,遥测/对账消费);
     - run loop handle_init 的建立分支保留作兜底(绕过入口链直跑 loop 的
@@ -115,8 +117,9 @@ def establish_new_match(ctx: SrContext, config, opened_via: str) -> bool:
     # game_state_of 局状态容器建立点,GameState 构造器零装配逻辑)。match 对象建立即
     # 惰性新建局状态容器单例并注入 run 归属读取函数(kernel 禁依 telemetry,
     # 依赖倒置 = 建立点参数;幂等已装配零成本直过)——「未初始化状态容器首写前
-    # 装配已发生」,覆盖本函数三个生产调用方(CwEntryStart 进对局前移点 /
-    # CwLoop handle_init 兜底 / 商店防御兜底);注入收拢本生产专用漏斗 =
+    # 装配已发生」,覆盖本函数四个生产调用方(CwEntryStart 进对局前移点 /
+    # CwLoop handle_init 兜底 / 商店防御兜底 / 手动局开局原语
+    # CwMatchContextBegin);注入收拢本生产专用漏斗 =
     # sim/测试不经本函数(直建 session),
     # game_state_of 缺省 None=不装配口径不受影响。
     _gs = game_state_of(_session, run_id_provider=_telemetry_state.current_run_id)

@@ -187,8 +187,9 @@ def enforce_journal_retention(journal_path: Path | str, *,
       与 ``retired`` 同生死(任一失败路径恒空)。
 
     为什么挂在装配前置而非收束:装配时点单进程写端未启动(零并发窗),
-    收束时点进程可能即将续写下一局(缓冲/flush 交叠窗);滚动语义由每次
-    进程装配触发承载(每次启动清一次,频率对「保留窗 = 天级」足够)。
+    收束时点进程可能即将续写下一局(缓冲/flush 交叠窗);滚动语义由每次生产
+    装配触发承载——进程装配一次,手动局每调一次开局原语又一次(对「保留窗 =
+    天级」绰绰有余)。
     """
     path = Path(journal_path)
     summary: dict[str, Any] = {'checked': 0, 'retired': [],
@@ -394,8 +395,9 @@ def install_state_telemetry(path: Path | str | None = None, *,
     reset_state_telemetry()
     if path is None:
         path = default_journal_path()
-    # 寿命契约清理(装配端):写端未启动的零并发窗,每进程装配触发
-    # 一次段粒度滚动清理(见 enforce_journal_retention 注);失败不阻塞装配。
+    # 寿命契约清理(装配端):写端未启动的零并发窗,每次生产装配触发
+    # 一次段粒度滚动清理(进程装配一次,手动局每调一次开局原语又一次;见
+    # enforce_journal_retention 注);失败不阻塞装配。
     try:
         enforce_journal_retention(path)
     except Exception as e:  # noqa: BLE001  装配主路径不受清理面故障波及

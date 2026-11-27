@@ -31,8 +31,9 @@ log = log_utils.log
 # ===== 模块级单例 + run_id 跟踪(ops 不改签名即可采集)=====
 # telemetry 是横切关注点,用模块级 recorder + current_run_id。run_id 铸造
 # 单点 = ensure_run_started,生产调用点 = establish_new_match 段1(入口链/
-# loop 兜底/商店防御三漏斗内,先于状态容器第一行写入——开局种子行与职级
-# 吸收行因此落本容器自己的 run);入口链简报/投资环境/投资策略三分支与
+# loop 兜底/商店防御/手动局开局原语四漏斗内,先于状态容器第一行写入——开局
+# 种子行与职级吸收行因此落本容器自己的 run;开局原语每调一次都先弃置再新建,
+# 新建就铸新的一段);入口链简报/投资环境/投资策略三分支与
 # loop __init__ 的 ensure 调用 = 纯认领。run_id 的现役消费方 = journal 行归属
 # (kernel run_id provider 注入面)与冲突行/结算行的局归属。
 # 默认 enabled=True(用户要数据调优;写 .debug/ 不入 git,I/O <1ms 不影响备战实时)。
@@ -148,7 +149,8 @@ def ensure_run_started(owner: object, difficulty: str) -> str:
     sr-od-dev-currency-war references/journal.md §10)。
 
     生产铸造唯一调用点 = 本函数,生产调用位置 = establish_new_match 段1
-    (入口链/loop 兜底/商店防御三漏斗内,先于状态容器第一行写入);
+    (入口链/loop 兜底/商店防御/手动局开局原语四漏斗内,先于状态容器第一行
+    写入;开局原语每调一次都先弃置再新建,新建就铸新的一段);
     cw_entry_start 简报/投资环境/投资策略三分支与 cw_loop __init__ 的
     ensure 调用 = 纯认领(同 session 的 open run 已在,幂等直过不重铸)。
     返回 open run_id。

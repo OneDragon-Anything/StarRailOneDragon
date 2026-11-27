@@ -177,7 +177,8 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
         单个 operation 用本 tool;全套用 run_one_dragon;单个应用用
         run_standalone_app。短名命中多个同名类时拒绝并列出候选(防误运行);
         复杂参数先用 describe_operation 看参数与传法。单跑道,已有运行时受理
-        被拒(RunStartRefusedError)。读游戏状态用观察类工具(如 analyze_screen),
+        被拒(RunStartRefusedError)。读游戏画面用 analyze_screen(手动局里它会
+        先移鼠标光标、再写对局状态,不是只读工具;有运行在跑时只回识别结果),
         别为拿数据造读数 op——op 占单跑道,不是读数接口。
         """
         cls = operation_registry.resolve_unique_op(op_id)
