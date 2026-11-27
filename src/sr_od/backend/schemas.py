@@ -20,8 +20,36 @@ class OcrText:
 
 
 @dataclass
+class StateSync:
+    """``analyze_screen`` 这一次写对局状态的结果:写没写进去、这一帧的状态能不能用。
+
+    传输无关的数据类;MCP 输出模型 :class:`StateSyncOut` 与它同构。它整个为空
+    (外层是 ``None``)表示这一次不适用——传图的离线帧、画面没有精准命中、精准命中的
+    画面没有登记画面观察器、调用方声明了这一次只读、或观察器这一次不产生回执。
+
+    Attributes:
+        written: 状态容器里的观察数据现在能不能当作这一帧的结果来用。观察写进去了、
+            并且这一帧没有采集停机钩子触发过,才是真。
+        reason: ``written`` 为假的原因,为真时是 ``None``。取值是一个封闭集,共四句:
+            「没有手动局的对局上下文，先调 CwMatchContextBegin」(没有对局容器,或容器
+            不是手动局的;两种情形下一步都是调一次开局原语)/「有运行中的任务」/
+            「画面有遮挡，本帧未写」(有上层画面盖着、商店开着、合成确认浮层或金币说明
+            浮层在场)/「识别到没建档的东西，本帧的状态不可用」(采集停机钩子触发过,
+            原因代码见 ``halt_reason``)。不设「读数不完整」这一种:某个域没读到时照 bot
+            的规矩保旧值不写,整帧照写。
+        halt_reason: 这一帧触发过的采集停机钩子的原因代码,没有就是 ``None``。现在只有
+            ``summon_unknown`` 一种(备战席有占着却认不出的东西)。对账对不上不进这个
+            字段:MCP 这条路上的真失配只告警、不停机。
+    """
+
+    written: bool
+    reason: str | None = None
+    halt_reason: str | None = None
+
+
+@dataclass
 class AnalyzeScreenResult:
-    """画面识别结果(纯识别数据;失败经异常通道上报,不占返回结构)。
+    """画面识别结果,外加这一次写对局状态的结果(失败经异常通道上报,不占返回结构)。
 
     Attributes:
         ocr_texts: 全图原始 OCR 文本列表(include_ocr=False 时为空;读屏幕零散文字时显式开启)。
@@ -38,6 +66,8 @@ class AnalyzeScreenResult:
             含取值格式 / 读不到时的值 / 可靠性注意);否则 None。调用方拿到 extras 的同时
             就拿到字段语义,零跳查;识别器异常时仍返回(extras=None 时可对照排障)。
         pc_alt: 精准命中画面建档的锁光标标记;模糊候选/无命中恒 False。
+        state_sync: 这一次写对局状态的结果;这一次不适用时 None(什么算不适用见
+            :class:`StateSync`)。
     """
 
     ocr_texts: list[OcrText]
@@ -46,6 +76,7 @@ class AnalyzeScreenResult:
     extras: dict | None = None
     extras_doc: dict[str, str] | None = None
     pc_alt: bool = False  # 精准命中画面建档的锁光标标记；模糊候选/无命中恒 False
+    state_sync: StateSync | None = None
 
 
 # —— analyze_screen 的 MCP 输出模型(字段描述经 outputSchema 随工具列表对模型可见;
@@ -83,8 +114,36 @@ class ScreenMatchOut(BaseModel):
         default_factory=list, description='本次命中的区域详情')
 
 
+class StateSyncOut(BaseModel):
+    """analyze_screen 这一次写对局状态的结果（不适用时外层 state_sync 为 null）。"""
+
+    written: bool = Field(
+        description='状态容器里的观察数据现在能不能当作这一帧的结果来用：'
+                    '观察写进去了、并且这一帧没有采集停机钩子触发过，才是 true。'
+                    'written 为 false 时不要照这一帧的状态做动作')
+    reason: str | None = Field(
+        default=None,
+        description='written 为 false 的原因；written 为 true 时是 null。'
+                    '取值只有四种：'
+                    '「没有手动局的对局上下文，先调 CwMatchContextBegin」'
+                    '（没有对局容器，或容器不是手动局的；下一步都是调一次 CwMatchContextBegin，'
+                    '调完先读一次屏）/ '
+                    '「有运行中的任务」（有 run 在跑，这一帧由它自己维护状态；等它结束再读）/ '
+                    '「画面有遮挡，本帧未写」（有上层画面盖着、商店开着、合成确认浮层或金币说明'
+                    '浮层在场；处置完再读）/ '
+                    '「识别到没建档的东西，本帧的状态不可用」（采集停机钩子触发过，'
+                    '原因代码见 halt_reason）')
+    halt_reason: str | None = Field(
+        default=None,
+        description='这一帧触发过的采集停机钩子的原因代码；没有就是 null。'
+                    '现在只有 summon_unknown 一种：备战席有占着却认不出的东西。'
+                    '不是 null 时停下回报，不照这一帧的状态做任何动作。'
+                    '对账对不上不进本字段（MCP 这条路上对账只告警、不停机）')
+
+
 class AnalyzeScreenOut(BaseModel):
-    """analyze_screen 的返回结构(纯识别数据;失败经错误通道上报,不占本结构)。"""
+    """analyze_screen 的返回结构：画面识别结果，外加这一次写对局状态的结果
+    （失败经错误通道上报，不占本结构）。"""
 
     screens: list[ScreenMatchOut] = Field(
         default_factory=list,
@@ -102,6 +161,11 @@ class AnalyzeScreenOut(BaseModel):
         description='本画面 PC 端点击需按住 Alt 解锁光标：click_game 须带 pc_alt=True，'
                     '否则点击落空。仅精准命中（screens 含 is_precise=True）时有意义；'
                     '自由光标画面为 False，Alt+点击无害')
+    state_sync: StateSyncOut | None = Field(
+        default=None,
+        description='这一次写对局状态的结果；这一次不适用时为 null'
+                    '（传图读历史图、画面没有精准命中、命中的画面没有登记画面观察器、'
+                    '或调用方声明了这一次只读 write_state=false）')
 
     @classmethod
     def from_backend(cls, result: AnalyzeScreenResult) -> 'AnalyzeScreenOut':
@@ -109,6 +173,7 @@ class AnalyzeScreenOut(BaseModel):
 
         dataclass 字段与 Out 模型同构同名,asdict 展开后由 pydantic 递归校验
         完成嵌套转换;dataclass 字段增删时本转换自动跟随,无需手改。
+        state_sync 是嵌套的数据类,同样自动转成 StateSyncOut。
         """
         return cls(**asdict(result))
 
