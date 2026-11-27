@@ -1,6 +1,6 @@
 # 专家邀请函(expert_invite · 货币战争-备战-专家邀请函)
 
-> 代码 = `operations/cw_screen/cw_screen_expert_invite.py::CwScreenExpertInvite`(两 node 直继承 `SrOperation`)。职责:书册卡开卡后弹出的专家邀请函选卡——读板面阵营 → 默认策略选卡(羁绊同线优先,兜底现金为王)→ 点卡 → 弹窗关 = 选卡落地(落地复查收案)。路径根 = `src/sr_od/application/currency_war/`。建档 = `assets/game_data/screen_info/currency_war_expert_invitation.yml`。
+> 代码 = `operations/cw_screen/cw_screen_expert_invite.py::CwScreenExpertInvite`(两 node 直继承 `SrOperation`)。职责:书册卡开卡后弹出的专家邀请函选卡——按上阵阵容的羁绊计数(状态容器按上阵行读时现算)→ 默认策略选卡(羁绊同线优先,兜底现金为王)→ 点卡 → 弹窗关 = 选卡落地(落地复查收案)。路径根 = `src/sr_od/application/currency_war/`。建档 = `assets/game_data/screen_info/currency_war_expert_invitation.yml`。
 
 ## 1. 分发判定
 
@@ -9,7 +9,7 @@
 
 ## 2. 画面形态声明
 
-**单选族例外**(有选择面零逻辑态账,判据 = [README.md](README.md) §3)。两 node 直继承 `SrOperation`(合同 = [op-layer.md](op-layer.md) §1.1):观察 node = 弹窗在场门(「标识-专家邀请函」,miss = round_fail 返回主循环重识别自愈)→ 弹窗载体一次读(板面 + 卡羁绊 + 选卡坐标解算)→ `report_screen_expert_invite_obs` 落状态容器(GameState) `expert_invite` 槽 → obs 挂实例属性。决策动作 node = 顶部落地复查(选卡 pending = 上轮已发的 `(idx, card_bonds)` 快照;弹窗不在 = 选卡落地 → 补写 chosen_expert + 现金分支到账登记 + success;弹窗在 = 未落地 → 重走)→ 零参决策 `match.strategy.decide_expert_invite()`(候选自状态容器槽;判据单一源 = kernel `cw_events.py::choose_expert_index`,羁绊同线优先兜底现金为王,判据见 §4)。屏内无兜底:决策返回 None/动作类型清单外的值 = 具名 round_fail,不发出无依据的动作,交外循环(op-layer.md §1.1 出口③,消息含原值);idx 域外(动作类型值域 0..3 ∨ -1)= 守卫断言 AssertionError(op-layer.md §1.3,禁静默并入现金分支);策略异常自然传播(含离屏失约 ValueError);两守卫均在派发前、零点击;选卡派发 = 策略产 `CwActionPickExpertInviteParam` 直发,流程侧零值域改写;无 match 局外不设早退支(用户裁决 2026-09-22 全族删门)。选卡链经 `CwActionPickExpertInviteOp` 派发(直发策略产实例;点卡即选机械链+自上报在动作 op 内,选卡动作统一迭代)→ `round_wait` 循环推进(无防御上限;`node_max_retry_times=6` 在用值仅框架异常路径消费)。
+**单选族例外**(有选择面零逻辑态账,判据 = [README.md](README.md) §3)。两 node 直继承 `SrOperation`(合同 = [op-layer.md](op-layer.md) §1.1):观察 node = 弹窗在场门(「标识-专家邀请函」,miss = round_fail 返回主循环重识别自愈)→ 弹窗载体一次读(卡羁绊 + 选卡坐标解算;羁绊计数取自状态容器,不读画面)→ `report_screen_expert_invite_obs` 落状态容器(GameState) `expert_invite` 槽 → obs 挂实例属性。决策动作 node = 顶部落地复查(选卡 pending = 上轮已发的 `(idx, card_bonds)` 快照;弹窗不在 = 选卡落地 → 补写 chosen_expert + 现金分支到账登记 + success;弹窗在 = 未落地 → 重走)→ 零参决策 `match.strategy.decide_expert_invite()`(候选自状态容器槽;判据单一源 = kernel `cw_events.py::choose_expert_index`,羁绊同线优先兜底现金为王,判据见 §4)。屏内无兜底:决策返回 None/动作类型清单外的值 = 具名 round_fail,不发出无依据的动作,交外循环(op-layer.md §1.1 出口③,消息含原值);idx 域外(动作类型值域 0..3 ∨ -1)= 守卫断言 AssertionError(op-layer.md §1.3,禁静默并入现金分支);策略异常自然传播(含离屏失约 ValueError);两守卫均在派发前、零点击;选卡派发 = 策略产 `CwActionPickExpertInviteParam` 直发,流程侧零值域改写;无 match 局外不设早退支(用户裁决 2026-09-22 全族删门)。选卡链经 `CwActionPickExpertInviteOp` 派发(直发策略产实例;点卡即选机械链+自上报在动作 op 内,选卡动作统一迭代)→ `round_wait` 循环推进(无防御上限;`node_max_retry_times=6` 在用值仅框架异常路径消费)。
 
 ## 3. 观察面
 
@@ -90,5 +90,5 @@ pick = decide_expert_invite()(零参;候选读状态容器 expert_invite 槽;
 ## 9. 遥测与测试面
 
 - journal op 名 =「专家邀请函」;op 内日志 tag = `[cw-bookcard]`(board/卡羁绊/选卡描述)。
-- 测试:`sr-od-test/test/sr_od/application/currency_war/test_screen_two_node_family.py`(节点循环族两 node 形态测试:观察上报状态容器含坐标域/入口门 miss fail)、test_cw_unified_action_2c.py(决策出口守卫测试组 `test_expert_invite_decision_*`:返回契约/值域/异常传播/正路两态/局外无早退支自然失败 + report 双写同门等长守卫测试)、test_cw_unified_action_4.py(expert 状态容器双源取点与缺席/越界守卫二态测试)、test_cw_game_state_consume.py(chosen_expert 接入调用测试);`choose_expert_index` 纯函数行为测试同仓。代码注引的接入调用测试(test_cw_node_screens)已不已登记(开放设计注)。
+- 测试:`sr-od-test/test/sr_od/application/currency_war/operations/cw_screen/test_cw_screen_expert_invite.py`(观察节点上报的羁绊计数取自状态容器、没有对局对象时为空表;上阵行给定 → 选卡结果与三级判据一致,经策略入口 `decide_expert_invite` 间接覆盖 `choose_expert_index`)。
 - game 侧知识:画面与书册卡机制 = [screens/货币战争-备战-专家邀请函.md](../../../../../../skills/sr-od-currency-war/references/screens/货币战争-备战-专家邀请函.md)。
