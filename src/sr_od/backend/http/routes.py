@@ -82,25 +82,34 @@ async def handle_game_window(backend: SrBackendContext, _request: Request | None
 
 
 async def handle_game_analyze(backend: SrBackendContext, request: Request | None = None) -> Response:
-    """处理 ``GET /game/analyze``：返回画面识别结果 JSON。
+    """处理 ``GET /game/analyze``：返回画面识别结果 JSON,外加这一次写对局状态的结果。
 
     save_image=true(query,**仅实时模式**)→ 截图落盘并把路径放进响应 ``screenshot_path``
     (供 vision 复用,省掉第二次截图)。默认 false。
 
+    write_state(query,默认 true)与 MCP 的 ``analyze_screen`` 缺省相同:默认要写对局状态,
+    命中要写状态的画面时后端会先把鼠标光标移到画面左下角显示 UID 的位置,再把这一帧的
+    观察写进对局状态容器;传 false = 这一次只读,不移鼠标光标、不调画面观察器。
+
     Args:
         backend: 提供游戏切片能力的 ``SrBackendContext``。
-        request: Starlette 请求对象(读 query 中的 save_image)。
+        request: Starlette 请求对象(读 query 中的 save_image / write_state)。
 
     Returns:
-        200 + 识别结果 JSON(ocr_texts / screens / screenshot_path / extras / extras_doc,
-        纯识别数据,失败经错误响应上报);决策优先看 ``screens``,散落文本看
+        200 + 识别结果 JSON(ocr_texts / screens / screenshot_path / extras / extras_doc /
+        state_sync),失败经错误响应上报;决策优先看 ``screens``,散落文本看
         ``ocr_texts``;精准命中画面若注册了额外识别器,``extras`` 带该画面的结构化领域事实
-        (否则 None),``extras_doc`` 带与 extras 平级的字段说明(识别器声明,否则 None)。
-        backend 未就绪 / 窗口未就绪 / 识别失败 → 503 + 错误 JSON。
+        (否则 None),``extras_doc`` 带与 extras 平级的字段说明(识别器声明,否则 None);
+        ``state_sync`` 带这一次写对局状态的结果(写没写进去、不能用的话原因是什么),
+        不适用时为 null。
+        backend 未就绪 / 窗口未就绪 / 识别失败 / 写对局状态时出错 → 503 + 错误 JSON。
     """
     try:
         save_image = _query_bool(request, 'save_image', False)
-        result = await asyncio.to_thread(backend.analyze, None, save_image)
+        write_state = _query_bool(request, 'write_state', True)
+        result = await asyncio.to_thread(
+            backend.analyze, screenshot=None, save_image=save_image,
+            include_ocr=False, write_state=write_state)
     except (BackendNotReadyError, AnalyzeScreenError) as e:
         return _err(str(e))
     return JSONResponse({
@@ -109,6 +118,8 @@ async def handle_game_analyze(backend: SrBackendContext, request: Request | None
         "screenshot_path": result.screenshot_path,
         "extras": result.extras,
         "extras_doc": result.extras_doc,
+        # 这个响应是逐字段拼的,后端结果里新增的字段不在这里写出来就静默丢掉。
+        "state_sync": asdict(result.state_sync) if result.state_sync is not None else None,
     })
 
 
