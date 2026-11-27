@@ -17,7 +17,7 @@ skills/sr-od-dev-currency-war/references/flow/action-op.md §1):失败判定 = �
 ``is_success``;执行账 = 实例 :attr:`CwScreenShop.ledger`(run 完成
 后有效)。节点行观察已归备战观察域(正本 =
 flow/projection_contract.md 备战观察行,宿主 =
-``cw_screen_prep._write_prep_node_chain``),商店域零探针。
+``cw_screen_prep_observer._write_prep_node_chain``),商店域零探针。
 """
 
 import contextlib

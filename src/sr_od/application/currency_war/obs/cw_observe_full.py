@@ -4,8 +4,9 @@
 - 签名 ``observe_full(ctx, frame, *, tier, source)``——tier=
   heavy/light;source='director'/'deploy_bench'(reconcile
   审计归因保留);
-- **替换范围=_observe 的 heavy 段(cw_screen_prep L209-277)**;
-  轻字段读留 _observe(每步现读);
+- **替换范围=备战观察函数的重段**(heavy;
+  ``operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen``);
+  轻字段读留在该函数里(每步现读);
 - 副作用归属:session 写留 director;MED-2 gold==0 重读进
   本层(帧稳定≠OCR 稳定);_cached_* 回填留 director;
   reconcile/star 防抖/obs_conflict 进本层(source 保归因);
@@ -15,6 +16,7 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from cv2.typing import MatLike
@@ -104,11 +106,13 @@ def _rows_n(rows) -> int:
 
 
 def observe_full(ctx: SrContext, frame: MatLike, *, tier: str,
-                 source: str, op=None, shop_open: bool = False,
-                 session=None) -> dict:
+                 source: str, reread_frame: Callable[[], MatLike] | None = None,
+                 shop_open: bool = False, session=None) -> dict:
     """对已稳定 frame 做全面识别(heavy 段组装;dict 形态过渡)。
 
-    返回字段(对齐 _observe heavy 段产出,消费方=director 回填):
+    入参 frame 与 reread_frame 的返回值都是 RGB 画面。
+
+    返回字段(对齐 observe_prep_screen heavy 段产出,消费方=director 回填):
     - bench_view/deployed_rows:备战席状态容器视图(BenchView,空读/未加载模板
       → None)+ 上场位 (前排命中对,后排命中对)(P6 观察链直产,元素 =
       ``(排内 1 基槽号, Unit)``;读侧仍分排读屏,
@@ -117,7 +121,7 @@ def observe_full(ctx: SrContext, frame: MatLike, *, tier: str,
       回执;逐帧读数消费面——节点类型/level 审计/raw 牌缓存——改走本回执);
     - gold_reread:bool——是否走了 MED-2 gold==0 重读
       (**重新截图**重读——同帧重读结果恒同,无意义;
-      op 可传则用 op.screenshot,不可传(离线)跳过重读);
+      调用方给了 reread_frame 才重读,没给(离线/单帧调用方)跳过);
     - substate:dict 标注各模块可读性(node_seq/shop_cards);
     - owned_equips/occupied_equips/back_layout_slots:装备域三路
       采集(P4 观察接入调用;None = 识别域资源未就绪,语义见
@@ -164,18 +168,18 @@ def observe_full(ctx: SrContext, frame: MatLike, *, tier: str,
         # MED-2 gold==0 重读(OCR 弱点;帧稳定≠OCR 稳定——
         # stylized 间歇漏与帧稳定正交,重读是第二道)。
         # ⚠ 重读=**重新截图**(同帧重读结果恒同);
-        # op 不可用(离线)时跳过(返原值)。
+        # reread_frame 没给(离线/单帧调用方)时跳过(返原值)。
         # r334(review 第5条:恢复 F2 门)——gold 仅 shop 开态
         # 可信(关态读空恒 0):重读也只在开态做,否则每个
         # 关态 heavy 白付 3×0.3s+3 次全量 OCR(系统性变慢)
         # 且换入的帧来自 0.3-0.9s 后异帧(不是同一时刻的画面,整份读数
         # 一并替换)。shop_open 由调用方传(它有帧上下文)。
         import time
-        if _st.gold == 0 and op is not None and shop_open:
+        if _st.gold == 0 and reread_frame is not None and shop_open:
             for _ in range(3):
                 time.sleep(0.3)
                 try:
-                    _st2 = read_game_state(ctx, op.screenshot(),
+                    _st2 = read_game_state(ctx, reread_frame(),
                                            screen_name=SHOP_SCREEN_NAME)
                 except Exception:   # noqa: BLE001  离线契约
                     break
