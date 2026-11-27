@@ -247,3 +247,21 @@ def close_run(result: str = "", plane_reached: int = 0,
     log.info('[cw][telemetry] run 收尾:%s p%s-r%s hp=%s (%s)',
              result or '-', plane_reached, rounds_survived, final_hp,
              notes or '-')
+
+
+def close_open_run(result: str, notes: str) -> bool:
+    """给开了还没收尾的当前运行记录收尾,返回是否收尾了。
+
+    消费方 = 没有主循环局终收尾点的两条路:弃置手动局容器的时候
+    (``cw_strategy.discard_stale_match_container``)、手动局开局原语建新状态
+    容器之前。为什么要先收尾再放下一段:``close_run`` 会把还在内存缓冲里的
+    流水行写盘;不先做这一步,上一段还在缓冲里的行要等下一次写盘才落,新的一段
+    开了以后就补不回来了。
+
+    没有当前运行记录(进程里还没开过局)、或者当前运行记录已经收尾过,什么都
+    不做,返回 False——两条路先后各调一次时,第二次自然落空,不重复收尾。
+    """
+    if not _CURRENT_RUN_ID or _RUN_CLOSED:
+        return False
+    close_run(result=result, notes=notes)
+    return True
