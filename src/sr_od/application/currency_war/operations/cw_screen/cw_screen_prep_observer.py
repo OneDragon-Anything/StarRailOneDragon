@@ -1,8 +1,12 @@
-"""备战画面的观察函数:从一张截图读出全部读数,并写进状态容器。
+"""备战画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
 
-画面 op(``CwScreenPrep._observe``,同目录 cw_screen_prep.py)与画面观察器
-(``analyze_screen`` 在备战家族画面上写状态的入口)都调 :func:`observe_prep_screen`
-——两边写状态走的是同一段代码,写出的行同形。
+模块级函数 :func:`observe_prep_screen`——画面 op(``CwScreenPrep._observe``,同目录
+cw_screen_prep.py)与画面观察器(``analyze_screen`` 在备战家族画面上写状态的入口)都调
+它:两边写状态走的是同一段代码,写出的行同形。
+
+画面观察器(模块末尾,基类 :class:`BattlePrepObserverBase` 下四个子类,一个画面一个)——
+公共包 ``ScreenObserver`` 契约在备战家族画面上的实现。``analyze_screen`` 画面精准命中
+后按画面名取它调:它判这一帧该不该写、调 :func:`observe_prep_screen`、出一份回执。
 
 住在这个目录而不住 ``obs/`` 的理由:``obs/`` 的模块只回答「读到什么、可不可信」,
 不持有「写进哪个容器的哪一段」的编排;这段编排与画面 op 同住一个目录。
@@ -17,6 +21,9 @@ from typing import TYPE_CHECKING
 
 from cv2.typing import MatLike
 
+from one_dragon.base.screen import screen_utils
+from one_dragon.base.screen.screen_observer import ScreenObserver
+from one_dragon.base.screen.screen_utils import FindAreaResultEnum
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_env_grants import (
     check_env_dot_grants,
@@ -29,9 +36,16 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     deployed_view_of_hits,
     game_state_of,
     gs_of_ctx,
+    mcp_write_path,
     observe_node_anchor,
 )
-from sr_od.application.currency_war.kernel.cw_obs_core import SHOP_SCREEN_NAME
+from sr_od.application.currency_war.kernel.cw_obs_core import (
+    PREP_FAMILY_SCREENS,
+    SHOP_SCREEN_NAME,
+    gold_info_overlay_open,
+    is_prep_like_frame,
+    stop_hook_fired_on,
+)
 from sr_od.application.currency_war.kernel.cw_ore_channel import (
     check_ore_declared_level,
     report_giftbox_sight_observed,
@@ -62,8 +76,11 @@ from sr_od.application.currency_war.obs.cw_observation import (
     read_deployed_count,
 )
 from sr_od.application.currency_war.prep_actions import row_area_centers
+from sr_od.application.currency_war.sim import cw_sim_ports
+from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
+    from one_dragon.base.screen.screen_info import ScreenInfo
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
         StrategySession,
     )
@@ -699,3 +716,176 @@ def _write_prep_node_chain(session: object, slots: list | None,
                               in_mutation_window=was_open, sig=sig)
     except Exception:   # noqa: BLE001  观测写点 best-effort,不阻塞观察链
         pass
+
+
+# ===== 画面观察器:analyze_screen 在备战家族画面上写状态的入口 =====
+
+#: 回执原因文案(回执 ``reason`` 键的取值)。``analyze_screen`` 响应里 ``state_sync.reason``
+#: 是封闭集,共四句:下面三句由本观察器产生;第四句「有运行中的任务」由 ``analyze`` 在
+#: 调观察器之前产生(有运行中的任务时不调观察器)。
+NO_MANUAL_MATCH_REASON: str = '没有手动局的对局上下文，先调 CwMatchContextBegin'
+OCCLUDED_FRAME_REASON: str = '画面有遮挡，本帧未写'
+UNKNOWN_ITEM_REASON: str = '识别到没建档的东西，本帧的状态不可用'
+
+
+def _receipt(*, written: bool, reason: str | None = None,
+             halt_reason: str | None = None) -> dict:
+    """观察器的回执,三个键。
+
+    - ``written``:状态容器里的观察数据现在能不能当作这一帧的结果来用;
+    - ``reason``:``written`` 为假的原因,为真时是 ``None``;
+    - ``halt_reason``:这一帧触发过的采集停机钩子的原因代码,没有就是 ``None``。
+    """
+    return {'written': written, 'reason': reason, 'halt_reason': halt_reason}
+
+
+def _find_area(ctx: SrContext, screen: MatLike, screen_name: str,
+               area_name: str) -> bool:
+    """按画面档找区域,不经 op 实例(观察器给 :func:`observe_prep_screen` 的 ``find_area``)。
+
+    与画面 op 的 ``round_by_find_area(...).is_success`` 同义:框架那个方法只是把
+    ``screen_utils.find_area`` 的结果包成成功 / 重试 / 失败三种。op 那一层对模拟后端的
+    改道这里没有——观察器在模拟后端下不干活。
+    """
+    return screen_utils.find_area(
+        ctx, screen, screen_name, area_name,
+        crop_first=False) == FindAreaResultEnum.TRUE
+
+
+def _manual_session_of(ctx: SrContext) -> StrategySession | None:
+    """当前手动局的 session;没有对局容器、容器没有 session、或容器不是手动局的 → ``None``。
+
+    对局容器的字段用 ``getattr`` 读:调用方可能传一个没有 ``cw_match`` 属性的上下文对象
+    (例如只实现观察器用得到的那几个口的桩),这种对象按「没有容器」处理。
+    """
+    match = getattr(ctx, 'cw_match', None)
+    if match is None or not getattr(match, 'manual', False):
+        return None
+    return getattr(match, 'session', None)
+
+
+class BattlePrepObserverBase(ScreenObserver):
+    """备战家族画面的观察器:四个子类共用本类的 ``observe``,各设一个 ``screen_name``。
+
+    类名以 ``Base`` 结尾——观察器扫描器不登记以 ``Base`` 结尾的类,本类不是运行单元。
+
+    ``analyze_screen`` 在备战家族画面上精准命中、且满足调观察器的条件之后调
+    :meth:`observe`:把这一帧的观察写进对局状态容器。写的动作与画面 op 的入口观察是同
+    一段代码(:func:`observe_prep_screen`),两条路径写出的行同形;两路的区别由来源标记
+    区分——本类调它时包在 :func:`mcp_write_path` 里,期间写出的每一行来源名带 ``@mcp``。
+
+    :meth:`observe` 按序做(任何一步不通过都不写,回执写明原因):
+
+    1. 装了模拟后端 → 不产生回执。模拟装配下实机读链不该跑(它的截图与点击一碰就报错)。
+    2. 现在不是手动局的容器 → 回执「没有手动局的对局上下文」。``analyze`` 在停光标之前
+       已经问过 :meth:`wants_state`,走到这里这一条必然成立;留着是防御。
+    3. 这一帧不是干净的备战帧 → 回执「画面有遮挡」。三条判据:有上层画面盖着或合成确认
+       浮层在场(:func:`is_prep_like_frame`,传备战家族全部画面名);金币说明浮层在场;
+       商店开着。为什么单独查金币说明浮层:它是没有画面档的浮层,``is_prep_like_frame``
+       的上层画面名单里没有它;它开着时盖住备战栏右端,被盖住的槽位会被身份读链判成
+       「占着但认不出」——不查,就把带着被盖住槽位的读数写进了状态,又因为停机钩子触发
+       账上有记录而被报成「识别到没建档的东西」,把调用方引去补一个并不存在的档。
+    4. 调 :func:`observe_prep_screen`(完整读)。
+    5. 查停机钩子触发账:这一帧有采集停机钩子触发过 → 回执不可用,带上原因代码。读数
+       已经写进去了,撤不回来(bot 的做法也是先写、再停);没有任务在跑时停机停不了任何
+       东西,这一路径上的「停」由回执承载——调用方见到就停下回报,不照这一帧做动作。
+    6. 回执可用。
+
+    画面 op 的入口观察会做、本观察器不做的事,以及为什么可以不做:
+
+    - 停光标:由 :meth:`park_cursor` 做,``analyze`` 在重新截图之前调它;
+    - 入口清场(点掉可一键关闭的弹窗)、收店探针(点「收起」):观察器不点击。这类帧在第 3
+      步判为有遮挡、不写;弹窗由调用方处置,处置完再读;
+    - 接管探针、接管补采、合成确认浮层的读数上报、帧代次标注:只有 bot 的决策入口读
+      这些结论,手动局的决策由调用方自己做;
+    - 晶矿的两帧持存过滤(没有上一帧)、金币读到 0 时的重读(只在商店开着时做,而商店
+      开着的帧不写)、进第一次备战前的就绪等待(动画期间的帧一般凑不齐备战的识别标志,
+      进不了观察器;万一进了,调用方过几秒再读一次就覆盖)。
+    """
+
+    def observe(
+        self,
+        ctx: SrContext,
+        image: MatLike,
+        screen_info: ScreenInfo,
+    ) -> dict | None:
+        """观察这一帧并写状态,返回回执;装了模拟后端时返 ``None``。"""
+        if cw_sim_ports.sim_backend_installed():
+            return None
+        session = _manual_session_of(ctx)
+        if session is None:
+            return _receipt(written=False, reason=NO_MANUAL_MATCH_REASON)
+        if (not is_prep_like_frame(ctx, image, prep_names=PREP_FAMILY_SCREENS,
+                                   shop_names=())
+                or gold_info_overlay_open(ctx, image)
+                or _find_area(ctx, image, SHOP_SCREEN_NAME, '按钮-收起')):
+            return _receipt(written=False, reason=OCCLUDED_FRAME_REASON)
+        with mcp_write_path():
+            observe_prep_screen(
+                ctx, image, heavy=True, session=session,
+                find_area=lambda screen, screen_name, area_name:
+                    _find_area(ctx, screen, screen_name, area_name),
+                prev_spheres_raw=None, gold_reread=None)
+        halt_reason = stop_hook_fired_on(image)
+        if halt_reason is not None:
+            return _receipt(written=False, reason=UNKNOWN_ITEM_REASON,
+                            halt_reason=halt_reason)
+        return _receipt(written=True)
+
+    def park_cursor(self, ctx: SrContext) -> bool:
+        """把鼠标移到固定的停放点(画面左下角显示 UID 的位置,bot 每次停光标用的同一点)。
+
+        装了模拟后端 → 不移、返回假(与 ``CwOperation.park_cursor`` 同一道守卫:模拟后端
+        下没有光标可停)。本方法不经过 op 实例,直接调控制器层。
+
+        Args:
+            ctx: 运行上下文(提供 controller)。
+
+        Returns:
+            有没有移动鼠标。
+        """
+        if cw_sim_ports.sim_backend_installed():
+            return False
+        ctx.controller.park_cursor(SrOperation.PARK_POINT,
+                                   before_wait=0.1, after_wait=0.2)
+        return True
+
+    def wants_state(self, ctx: SrContext) -> bool:
+        """这一次调用要不要写状态:现在的对局容器是手动局的才写。
+
+        什么算手动局容器与 :meth:`observe` 第 2 步是同一个判据(:func:`_manual_session_of`)。
+        为什么认「手动局」不认「有容器」:手动局容器只由开局原语 ``CwMatchContextBegin``
+        建,建它的时候生产接线、运行记录都已就绪;bot 的容器由 bot 自己的画面 op 观察
+        上报,``analyze_screen`` 再写就是两处同时写同一个状态容器。
+
+        Args:
+            ctx: 运行上下文。
+
+        Returns:
+            这一次要不要写状态。
+        """
+        return _manual_session_of(ctx) is not None
+
+
+class BattlePrepObserver(BattlePrepObserverBase):
+    """普通备战画面(``货币战争-备战``)的观察器。"""
+
+    screen_name: str = '货币战争-备战'
+
+
+class BattlePrepSkipObserver(BattlePrepObserverBase):
+    """免战备战画面(``货币战争-备战-免战``,出战按钮被「跳过」替换)的观察器。"""
+
+    screen_name: str = '货币战争-备战-免战'
+
+
+class BattlePrepSelectHeroObserver(BattlePrepObserverBase):
+    """选择主角形态的备战画面(``货币战争-备战-选择主角``)的观察器。"""
+
+    screen_name: str = '货币战争-备战-选择主角'
+
+
+class BattlePrepTeaNoticeObserver(BattlePrepObserverBase):
+    """茶歇预告形态的备战画面(``货币战争-备战-茶歇预告``)的观察器。"""
+
+    screen_name: str = '货币战争-备战-茶歇预告'
