@@ -86,7 +86,7 @@ from typing import TYPE_CHECKING
 from cv2.typing import MatLike
 
 from one_dragon.base.geometry.rectangle import Rect
-from sr_od.context.frame_source import frame_is_live
+from sr_od.context.frame_source import frame_is_live, frame_is_readonly
 
 if TYPE_CHECKING:
     from sr_od.context.sr_context import SrContext
@@ -540,10 +540,15 @@ def _observe_back_layout_to_container(ctx, n: int | None,
       采集钩子同一条判据;设计权威版本 §3.2.7「域外一律按 8 格超集读全扩展带」
       同口径,防超集近似被当精确值消费;9 档已建档,直读无标记);
     - 裁决未知帧(n_raw=None:双弃权/防抖未过)不写——宁缺勿造,状态容器
-      frozen 帧语义保持上一已知值,禁把兜底运行值当观察;无 session
-      (离线/测试桩/MCP 纯读)**或非实时帧**(``frame_is_live()`` 为假,即
-      ``SrBackendContext.analyze`` 读图路径传进来的历史图)不写——一张旧图的
+      frozen 帧语义保持上一已知值,禁把兜底运行值当观察;
+    - 无 session(离线/测试桩)、**非实时帧**(``frame_is_live()`` 为假,即
+      ``SrBackendContext.analyze`` 读图路径传进来的历史图)也不写:一张旧图的
       档位不属于正在跑的那一局,写进去会污染该局的决策层后排格数上限供数;
+    - **只读识别**(``frame_is_readonly()`` 为真,即 ``SrBackendContext.analyze`` 的
+      识别器段正在处理这一帧)不写:识别器只读,写状态归画面观察器那一段。调用方
+      声明这一次只读、或这一帧不干净观察器没写时,回执说的是「没写」——本写端在
+      识别器段里照样写,就成了绕过回执的写。画面 op 与画面观察器的观察链不设
+      这个标记,照常写。
     - best-effort:状态容器写失败不反噬选档主链(记录层故障不毒化决策链)。
     """
     if n is None or n_raw is None:
@@ -552,7 +557,7 @@ def _observe_back_layout_to_container(ctx, n: int | None,
         # 禁以「无 superset 标记的精确值」形态入状态容器(宁缺勿造;上行
         # docstring 语义即此,守卫兑现)。
         return
-    if not frame_is_live():
+    if not frame_is_live() or frame_is_readonly():
         return
     try:
         match = getattr(ctx, 'cw_match', None)

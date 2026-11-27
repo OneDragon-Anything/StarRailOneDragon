@@ -17,6 +17,17 @@
 
 本模块只提供信号,不提供任何写盘 / 停机 / 截图能力:需要离线语义的调用方
 ``with offline_frame():`` 即可,零副作用。
+
+**只读识别标记**(``readonly_frame()`` / ``frame_is_readonly()``)是另一个独立的信号,
+不并入帧来源。它的意思是「这一帧正由 ``analyze`` 的识别器段处理」。识别器只读,但
+识别器用到的读数函数里有会写状态容器的(例如后排格数写进 ``back_layout``),写端看到
+这个标记就跳过;画面 op 与画面观察器的观察链不设这个标记,照常写。
+
+为什么不给 ``FrameSource`` 加一个取值来表达它:货币战争的代码里有十来处拿
+``frame_is_live()`` 当开关,都在观察读数的链上——非实时帧时后排格数不做「画面实测
+三次读」(退回公式值)、商店牌不走稳定读数门、不存留证图、不写冲突证据行、停机钩子
+直接返回。实时帧走识别器段时如果被当成「不是实时帧」,这些读数都会跟着变。所以实时
+帧走识别器段时 ``frame_is_live()`` 仍然为真,只有 ``frame_is_readonly()`` 为真。
 """
 from __future__ import annotations
 
@@ -56,3 +67,33 @@ def offline_frame() -> Iterator[None]:
         yield
     finally:
         _current.reset(token)
+
+
+#: 当前识别链是否正由 ``SrBackendContext.analyze`` 的识别器段处理(只读识别标记)。
+#: 缺省假——画面 op、画面观察器、直接调读链的测试 / 脚本都不进 ``readonly_frame()``。
+_readonly: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    'sr_od_frame_readonly', default=False)
+
+
+def frame_is_readonly() -> bool:
+    """当前这一帧是不是正由 ``analyze`` 的识别器段处理(缺省 False;``readonly_frame()`` 内为 True)。
+
+    它与帧来源是两个独立的信号:实时帧走识别器段时 ``frame_is_live()`` 仍为真,
+    ``frame_is_live()`` 只回答「这张图是不是刚从窗口截的」。会写状态容器的读数函数
+    看到本信号为真就要跳过——公共包对识别器的契约是纯读。
+    """
+    return _readonly.get()
+
+
+@contextmanager
+def readonly_frame() -> Iterator[None]:
+    """把当前调用上下文标记为「只读识别」的上下文管理器。
+
+    进入置真;退出(含异常退出)复位到进入前的值——嵌套时内层退出不会把外层的
+    标记也清掉。效果限于当前执行线程 / 任务的上下文副本。
+    """
+    token = _readonly.set(True)
+    try:
+        yield
+    finally:
+        _readonly.reset(token)

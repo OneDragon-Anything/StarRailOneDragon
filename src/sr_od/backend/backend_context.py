@@ -64,7 +64,7 @@ from sr_od.backend.schemas import (
 )
 from sr_od.backend.screen_observer_scan import get_observer
 from sr_od.backend.screen_recognizer_scan import get_recognizer
-from sr_od.context.frame_source import offline_frame
+from sr_od.context.frame_source import offline_frame, readonly_frame
 from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
@@ -1099,7 +1099,10 @@ class SrBackendContext:
                             pc_rect=[int(r.x), int(r.y), int(r.x) + int(r.w), int(r.y) + int(r.h)])
                     for r in ocr_result_list
                 ]
-            with contextlib.nullcontext() if write_back else offline_frame():
+            # 只读识别标记只罩住识别器这一段:识别器只读,读数链上会写状态容器的写端
+            # (后排格数写进 back_layout)看到它就跳过。画面匹配与下面的画面观察器不在
+            # 标记内——观察器写状态,正是它不能放进识别器的原因。
+            with contextlib.nullcontext() if write_back else offline_frame(), readonly_frame():
                 if write_back and screens and screens[0].is_precise:
                     self._ctx.screen_loader.update_current_screen_name(screens[0].screen_name)
 
