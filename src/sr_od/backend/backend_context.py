@@ -1044,7 +1044,8 @@ class SrBackendContext:
         Raises:
             BackendNotReadyError: backend 未就绪。
             AnalyzeScreenError: 游戏窗口未就绪 / 截图失败 / 截图读取失败 / 识别内部异常 /
-                写对局状态时画面观察器抛了异常。
+                写对局状态时出错(画面观察器抛了异常,或它交回的回执与 ``StateSync``
+                的字段对不上)。
         """
         self._ensure_ready()
         should_save: bool = save_image and screenshot is None
@@ -1140,14 +1141,16 @@ class SrBackendContext:
             raise AnalyzeScreenError(msg) from e
 
         # 观察器放在上面那段通用异常兜底之外调:它抛出的任何异常都要包成固定文案,被兜底
-        # 接住会改写文案(多出存盘路径)、原异常也不直接挂在 __cause__ 上。
+        # 接住会改写文案(多出存盘路径)、原异常也不直接挂在 __cause__ 上。回执转成
+        # StateSync 也放在这段里:观察器交回的字典与 StateSync 的字段对不上时观察已经做完,
+        # 调用方不知道状态写没写,同样按「写对局状态时出错」报,不裸抛类型错误。
         if pending_observer is not None:
             try:
                 screen_info = self._ctx.screen_loader.get_screen(screens[0].screen_name)
                 receipt = pending_observer.observe(self._ctx, image, screen_info)
+                state_sync = StateSync(**receipt) if receipt is not None else None
             except BaseException as e:  # noqa: BLE001 含停机中断信号这类不是 Exception 的异常,一律包成领域异常
                 raise AnalyzeScreenError(_observer_failure_text(e)) from e
-            state_sync = StateSync(**receipt) if receipt is not None else None
 
         return AnalyzeScreenResult(ocr_texts=ocr_texts, screens=screens,
                                    screenshot_path=saved_path,
