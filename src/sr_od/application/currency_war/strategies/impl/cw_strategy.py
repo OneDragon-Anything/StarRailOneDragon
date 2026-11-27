@@ -403,9 +403,10 @@ class CurrencyWarMatch:
                                   # 3.5 终态切换收紧必填,生产漏斗已填充)
     performance: object | None = None
     # ===== 流程态字段(备战交互链迁移宿主):开局方式三字段(opened_via/
-    # created_run_id/probed)= 容器建立时点一次写入的事实/判据载体,运行内
-    # 不再翻转(每次运行重建判据 = loop handle_init 换容器,不翻旧容器
-    # 字段);锁定三字段(locked_resume/locked_round/locked_sync_done)=
+    # created_run_id/probed)与手动局标记 manual = 容器建立时点一次写入的
+    # 事实/判据载体,运行内不再翻转(每次运行重建判据 = loop handle_init
+    # 换容器,不翻旧容器字段);锁定三字段(locked_resume/locked_round/
+    # locked_sync_done)=
     # 锁定裁决配对链,写入节奏见各自字段注。消费边界 = operations/ 树与
     # prep_actions 发出核读写;策略器禁读(结构性不持有,契约登记 =
     # CwStrategy docstring 禁读字段清单);不镜像进 GameState / kernel
@@ -414,10 +415,11 @@ class CurrencyWarMatch:
     # 开局方式事实('new_game'=新局链专属画面见过 / 'takeover'=接管:
     # 兜底建/每次运行重建/防御兜底)。取值时机:容器建立时一次写入,运行内
     # 不变;写入端:establish_new_match 的 opened_via 参数(生产显式传参
-    # 恰三处:入口链=new_game / loop handle_init 兜底=takeover / 商店防御
-    # 兜底=takeover),字段缺省 'new_game' = 漏传时新局不探是保守方向
-    # (sim 直构等外部装配零改动)。消费:CwScreenPrep 探针门(b 查)/
-    # SettlementState 新局标记注入 / 战斗帧恢复检测门(loop iter1)。
+    # 四处:入口链=new_game / loop handle_init 兜底=takeover / 商店防御
+    # 兜底=takeover / 手动局开局原语 CwMatchContextBegin=takeover——手动局
+    # 没经 bot 的入口链、直接进到对局里),字段缺省 'new_game' = 漏传时新局
+    # 不探是保守方向(sim 直构等外部装配零改动)。消费:CwScreenPrep 探针门
+    # (b 查)/ SettlementState 新局标记注入 / 战斗帧恢复检测门(loop iter1)。
     opened_via: str = 'new_game'
     # 建立本容器时的遥测 run_id(每次运行重建判据载体)。坐标系:establish
     # 漏斗内 ensure_run_started 返回后记录(经漏斗建立的容器恒非 None);
@@ -430,6 +432,16 @@ class CurrencyWarMatch:
     # 容器恒 False)。写入端:CwScreenPrep 段1 b 查。消费:CwScreenPrep
     # 探针门(b 查,与 opened_via=='takeover' 联合触发)。
     probed: bool = False
+    # 本容器是不是手动局的对局上下文(手动局 = 不经 bot 的应用流程、由 agent 经
+    # MCP 逐步调 op 打的局)。取值时机:容器建立时一次写入,运行内不变。写入端
+    # 唯一 = 开局原语 CwMatchContextBegin(建完容器置 True);bot 主循环接管手动
+    # 局的容器时弃置重建,经 establish_new_match 建的容器恒为缺省 False。
+    # 消费四处:备战观察器的 wants_state(analyze_screen 据它决定停不停光标、
+    # 调不调观察器)/ loop handle_init 重建判据(手动局的容器一律弃置重建)/
+    # discard_stale_match_container(弃的是手动局的容器就先给那一段运行记录
+    # 收尾)/ 状态内核的行出口(经供给槽 match_is_manual 现读,决定行带不带 MCP
+    # 来源标记、真失配停不停机)。
+    manual: bool = False
     # 锁定确认(探针零响应 → 跳过备战交互直接出战)。取值时机:handle_init
     # 重置 False;锁定确认置 True / 出战成功置 False(锁解除)。写入端:
     # handle_init + CwScreenPrep 锁定确认点(段1 b 查)与锁解除点(段3b)。
