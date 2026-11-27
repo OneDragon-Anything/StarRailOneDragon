@@ -25,11 +25,12 @@
 ——变化表里的 board 行是派生行:后值 = 写入行快照的 ``values.board``,前值
 = 基线(流水里上一条快照带 board 键的写入行的 board;快照缺键的行 board
 不可知,不动基线;局终行之后第一条可知的行是空表时,基准先复位成空表),
-两者不同才出行,注记「(派生)」;进了变化表的写入行,派生行紧跟该行;
-非观察族的 board 写入行(旧流水里紧跟在造成变化的写入行后面)的派生行
-回挂到它前面最近一条进表的写入行后面;不进变化表的非 board 写入行(观察
-族写的、未登记画面 op 写的)的派生行落当前章的章内变化块,注记来源(见
-:class:`_BoardDeriver`);章内
+两者不同才出行:每一条这样的写入行都出一条,只有备战章的观察族开章行
+不出(它的值已经在 0 观察里);进了变化表的写入行,派生行紧跟该行,注记
+「(派生)」;非观察族的 board 写入行(旧流水里紧跟在造成变化的写入行后面)
+的派生行回挂到它前面最近一条进表的写入行后面;不进变化表的写入行(观察族
+写的、未登记画面 op 写的、整行标了同值的)的派生行落当前章的章内变化块,
+注记来源(见 :class:`_BoardDeriver`);章内
 「0 观察 = 开章快照 ∩ 注册键集(表格型键出独立表:备战章上阵表
 紧贴备战席表前,余同备战席/商品牌面/选项面)+ 本章观察道写入动态
 显影(画面 op 观察到什么本章显什么,首写定帧值;注册键回读与观察
@@ -1267,6 +1268,7 @@ def _precompute_prev_boards(
 #: 不进变化表的写入行带来的羁绊变化,派生行说明列的来源注记。
 BOARD_NOTE_OBS_FIX = '(派生·观察纠偏)'
 BOARD_NOTE_UNREGISTERED = '(派生·未登记写入者)'
+BOARD_NOTE_SAME_VALUE = '(派生·同值写入)'
 
 
 class _BoardDeriver:
@@ -1275,18 +1277,28 @@ class _BoardDeriver:
     board 是上阵单位的派生值(读时现算,口径见 skill
     ``references/game-state.md``)。board 写入行自己不出变化行,变化表里的
     board 行一律由行间差分得出:后值 = 本行快照 board,前值 = 基线
-    (:func:`_precompute_prev_boards`),两者不同才出行,说明列「(派生)」。
-    - 进了变化表的写入行::meth:`attach`,派生行紧跟该行;
+    (:func:`_precompute_prev_boards`),两者不同才出行。
+
+    不变量:每一条 board 可知的写入行,只要快照 board 与基准不同,就出一条
+    派生行;唯一的例外是 0 观察显示 board 的章(备战)的观察族开章行,它的值
+    已经在 0 观察里。落点按这一行的去处就近定:
+    - 进了变化表的写入行::meth:`attach`,派生行紧跟该行(单元格前后相同、
+      羁绊变了的行也进表,变化行说明列注明「(同值,羁绊变了)」);
     - 被排掉的非观察族 board 写入行::meth:`attach_dropped`,派生行回挂到它
       前面最近一条进了变化表的写入行后面;锚点失效 → 当前章的章内变化块。
       旧流水的这类行有两种来源,都紧跟在造成变化的写入行后面:动作上报后
       的挂钩行(快照 board 比因果行晚一步才变);早期采集形态下备战画面 op
       写的面板读数(前面是它自己写的前排、后排行);
     - 不进变化表的非 board 写入行(观察族写的、未登记画面 op 写的):
-      :meth:`note_dropped`,快照 board 与基准不同时派生行追加到当前章的章内
-      变化块,说明列写明来源。新形态下羁绊变化跟着上阵行走,备战画面 op 的
-      观察纠偏写的上阵行就属于这一类;不出行的话这次变化在报告里哪里都不出现;
-    - 被排掉的观察族 board 写入行:只推进基线(预计算已计),不出行。
+      :meth:`note_dropped`,派生行追加到当前章的章内变化块,说明列写明来源。
+      新形态下羁绊变化跟着上阵行走,备战画面 op 的观察纠偏写的上阵行就属于
+      这一类;
+    - 去处没有出行的(整行标了同值的写入行;0 观察不显示 board 的章的观察族
+      开章行):由入章函数(:func:`_consume_row`)调 :meth:`emit_fallback`
+      兜底,落当前章的章内变化块——出不出派生行不依赖「这一行自己进不进
+      变化表」;
+    - 被排掉的观察族 board 写入行(旧流水里的面板读数与纠偏):只推进基线,
+      不出行,入章函数对它不兜底。
     """
 
     def __init__(self, prev_of: dict[int, dict[str, Any]]) -> None:
@@ -1294,11 +1306,31 @@ class _BoardDeriver:
         #: 回挂锚点 = (所在列表, 那条变化行);列表内容被整体搬走后按身份
         #: 找不到那条变化行 = 锚点失效
         self._anchor: tuple[list[Delta], Delta] | None = None
+        #: 最近一条出了派生行的写入行下标(入章函数据此判断这一行的变化
+        #: 有没有落地)
+        self._emitted_idx: int | None = None
 
     def forget_anchor(self) -> None:
         """新章组开始时调用:回挂锚点只在因果行所在的章组内有效(挂钩行在
         流水里紧跟因果行,两者同组;跨组还留着锚点,派生行会插进别的组的表)。"""
         self._anchor = None
+
+    def _hit(self, row: dict[str, Any],
+             idx: int) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """(基准, 本行快照 board);board 不可知、或与基准相同 → None。"""
+        board = _board_in(row)
+        if board is None:
+            return None
+        prev = self._prev_of.get(idx, {})
+        return None if board == prev else (prev, board)
+
+    def changed(self, row: dict[str, Any], idx: int) -> bool:
+        """本行的快照 board 可知,且与基准不同(= 这一行的派生行要出)。"""
+        return self._hit(row, idx) is not None
+
+    def emitted(self, idx: int) -> bool:
+        """这一行的派生行已经出了。"""
+        return self._emitted_idx == idx
 
     def attach(self, sink: list[Delta], delta: Delta, row: dict[str, Any],
                idx: int) -> None:
@@ -1307,21 +1339,22 @@ class _BoardDeriver:
         → 紧跟一条 ``(派生)`` 行。"""
         sink.append(delta)
         self._anchor = (sink, delta)
-        board = _board_in(row)
-        prev = self._prev_of.get(idx, {})
-        if board is None or board == prev:
+        hit = self._hit(row, idx)
+        if hit is None:
             return
+        prev, board = hit
         sink.append(Delta(field='board', before=prev, after=board,
                           note='(派生)'))
+        self._emitted_idx = idx
 
     def attach_dropped(self, scr: Screen, row: dict[str, Any],
                        idx: int) -> None:
         """被排掉的非观察族 board 写入行:快照 board ≠ 基线 → 派生行插到锚点
         后面(同一个列表、紧跟那一条);锚点不在 → 追加到当前章的章内变化块。"""
-        board = _board_in(row)
-        prev = self._prev_of.get(idx, {})
-        if board is None or board == prev:
+        hit = self._hit(row, idx)
+        if hit is None:
             return
+        prev, board = hit
         derived = Delta(field='board', before=prev, after=board,
                         note='(派生)')
         sink, at = scr.trailing_changes, len(scr.trailing_changes)
@@ -1333,6 +1366,7 @@ class _BoardDeriver:
         sink.insert(at, derived)
         # 锚点改指这条派生行:连续多条挂钩行时,后一条的派生行排在前一条后面
         self._anchor = (sink, derived)
+        self._emitted_idx = idx
 
     def note_dropped(self, scr: Screen, row: dict[str, Any], idx: int,
                      note: str) -> None:
@@ -1340,12 +1374,27 @@ class _BoardDeriver:
         画面章的章内变化块,说明列 = ``note``(来源)。这类行照常推进基线
         (预计算已计);观察道不进动作节是既有纪律,章内变化块是非动作变化的
         落点。"""
-        board = _board_in(row)
-        prev = self._prev_of.get(idx, {})
-        if board is None or board == prev:
+        hit = self._hit(row, idx)
+        if hit is None:
             return
+        prev, board = hit
         scr.trailing_changes.append(Delta(field='board', before=prev,
                                           after=board, note=note))
+        self._emitted_idx = idx
+
+    def emit_fallback(self, scr: Screen, row: dict[str, Any],
+                      idx: int) -> None:
+        """兜底:这一行的去处没有出派生行 → 派生行追加到当前画面章的章内变化
+        块,说明列写明来源(观察族 = 观察纠偏;其余 = 同值写入)。"""
+        hit = self._hit(row, idx)
+        if hit is None:
+            return
+        prev, board = hit
+        family = str(row_sig(row).get('family') or '')
+        note = BOARD_NOTE_OBS_FIX if family == 'obs' else BOARD_NOTE_SAME_VALUE
+        scr.trailing_changes.append(Delta(field='board', before=prev,
+                                          after=board, note=note))
+        self._emitted_idx = idx
 
 
 # ---------------------------------------------------------------------------
@@ -1447,13 +1496,42 @@ def _action_title(receipt: dict[str, Any]) -> str:
     return _short(detail, 40) if detail else ''
 
 
+def _entry_shows_board(scr: Screen) -> bool:
+    """本章 0 观察显示 board(只有备战章的键集里有它)。"""
+    return any(f == 'board' for f, _v in scr.entry)
+
+
 def _consume_row(row: dict[str, Any], scr: Screen, opened: bool,
                  prev_of: dict[int, Any], idx: int, sec: Section,
                  board: _BoardDeriver) -> None:
+    """单行入章 + 羁绊派生行兜底(不变量见 :class:`_BoardDeriver`)。
+
+    先按去处入章(该出派生行的在 :func:`_consume_row_into_chapter` 里已经
+    出了);入章之后这一行的羁绊变化还没有落地的,兜底落当前画面章的章内
+    变化块。不兜底的两类:观察族的 board 写入行(只推进基线);0 观察显示
+    board 的章的观察族开章行(它的值已经在 0 观察里)。
+    """
+    kind = row_kind(row)
+    field = str(row.get('field') or '')
+    hit = kind == ROW_WRITE and bool(field) and board.changed(row, idx)
+    _consume_row_into_chapter(row, scr, opened, prev_of, idx, sec, board)
+    if not hit or board.emitted(idx):
+        return
+    family = str(row_sig(row).get('family') or '')
+    if family == 'obs' and (field == 'board'
+                            or (opened and _entry_shows_board(scr))):
+        return
+    board.emit_fallback(scr, row, idx)
+
+
+def _consume_row_into_chapter(row: dict[str, Any], scr: Screen, opened: bool,
+                              prev_of: dict[int, Any], idx: int,
+                              sec: Section, board: _BoardDeriver) -> None:
     """单行入章:动作基准 / 状态变化 / 尾注(pipeline §5;render-spec §5)。
 
     ``sec`` = 所属章组(动作节章归属回搜与效果差分缓冲的承载面);
-    ``board`` = board 派生行生成器(进入变化表的写入行在此派生 board 行)。
+    ``board`` = board 派生行生成器(羁绊变化由各去处在入章时就近落点;落不了
+    的由 :func:`_consume_row` 兜底)。
     """
     kind = row_kind(row)
     if kind == ROW_OBS_EVENT:
@@ -1589,10 +1667,16 @@ def _consume_row(row: dict[str, Any], scr: Screen, opened: bool,
     cell_b = (_delta_value_cell(f, delta.before)
               if delta.before is not None else None)
     cell_a = _delta_value_cell(f, delta.after)
-    if (from_chain and not opened
-            and cell_b is not None and cell_b == cell_a):
+    # 单元格前后相同、快照 board 与基准不同的行不受同值过滤:上阵行只改了装备时
+    # 单元格(名★)相同,它带来的羁绊变化(装备授予的羁绊)只出现在这一行的快照
+    # 里;照常进表,派生行才能紧跟这一行(排掉它,兜底只能把派生行落到章内变化块)
+    same_cell = (from_chain and not opened and cell_b is not None
+                 and cell_b == cell_a)
+    if same_cell and not board.changed(row, idx):
         scr._same_skipped += 1
         return
+    if same_cell:
+        delta.note = ((delta.note + ' ') if delta.note else '') + '(同值,羁绊变了)'
     if not from_chain and cell_b is not None and cell_b == cell_a:
         delta.note = ((delta.note + ' ') if delta.note else '') + '(前值=累计快照)'
     if f == 'settlement':
