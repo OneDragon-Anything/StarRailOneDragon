@@ -169,7 +169,7 @@ P1 消费通道篇 §9.2 已登记读数问题族为 swap 写入代码前置项;
 | 编号 | 测试 | 语义(引设计出处) |
 |---|---|---|
 | 判读账 | 仲裁注册面语义测试 | 各量纲类的裁决规则比对:计数取声明方向或弃权/标称优先级+否决/标量显式通道优先序/布局实测>推导+未知态(§2.2);带内分歧返 noise 不保留证据 |
-| 判读账 | 迁移不变性测试(A6 扩) | **两个迁移量都比对**:①deployed:min/divergent 前后全同;②board:「分歧帧 × 帧态」矩阵夹具(备战帧徽标≠computed/OCR 有 computed 无/非备战帧同两形态)前后裁决与保留证据细分键全同。比对测试 schema+裁决值+细分键,**不校验 verdict 文本**(§2.4 A13 声明) |
+| 判读账 | 迁移不变性测试(A6 扩) | **两个迁移量都比对**:①deployed:min/divergent 前后全同;②board:「分歧帧 × 帧态」矩阵夹具(备战帧徽标≠computed/OCR 有 computed 无/非备战帧同两形态)前后裁决与保留证据细分键全同(②已退役:board 不再读面板、不走多源仲裁,按上阵行读时现算,见 `game-state.md`)。比对测试 schema+裁决值+细分键,**不校验 verdict 文本**(§2.4 A13 声明) |
 | 判读账 | 布局下界否决测试 | 公式=6 ∧ right_probe=True **且三读一致** → 采 7 档+保留证据带 level_authoritative;三读不一致(单帧瞬态 6.5 型)→ 保公式+保留证据;**探针基准位失败帧 right_probe 必须 None、不触发否决**(B1);公式=6 ∧ 右探针三次一致 False(有效帧)→ 公式弃权进未知态;level 非 authoritative → 公式弃权非退 6(§3.2①②,「佩佩丢@7」回归检查点) |
 | 判读账 | 板满门回归测试(存量) | 7026c5db 既有测试保持:CV 幻影 5 vs paddle 3 → 仲裁 3,不判板满 |
 | 判读账 | swap 分歧帧 fail-closed 测试 | divergent 位经 heavy→snapshot→mandate frame 传播;divergent 帧 swap 不发出动作+细分键齐全(禁止无痕迹失败);**缓存兜底(stale)帧同延迟语义**(B5)(§4;与 P1 消费通道篇 §7.2 deploy_swap_plan_empty 测试族合流) |
@@ -181,7 +181,7 @@ P1 消费通道篇 §9.2 已登记读数问题族为 swap 写入代码前置项;
 
 ## 7. 写入代码分批建议
 
-- **批 A(仲裁注册面+零变更迁移)**:cw_arbitration.py + deployed/board 两量迁移 + cw_screen_prep 对账调用点替换 + 注册面语义测试/迁移比对测试/细分键互不混流测试。验收=T1 快速集绿+迁移比对测试;风险最低,先立地基。
+- **批 A(仲裁注册面+零变更迁移)**:cw_arbitration.py + deployed/board 两量迁移(board 一量已退役,见 `game-state.md`)+ cw_screen_prep 对账调用点替换 + 注册面语义测试/迁移比对测试/细分键互不混流测试。验收=T1 快速集绿+迁移比对测试;风险最低,先立地基。
 - **批 B(布局三信号,行为变更批)**:§3.2 全部 + 防抖帧断言测试/单帧未知测试/level 单一源测试 + defects 细分键 + cw_identity_obs(level 单一源+钩子适配)。验收=失效形态复现帧单测+CW 快速集+一次实机局检查点(到位面 1-r7+ 盯 `deployed_count_2src` 与新增 `back_layout_*` 保留证据行频次,report §3 复用同款判读检查点)。
 - **批 C(与 P1 消费通道篇 swap 写入代码合流)**:§4 三约束——cw_screen_prep vacancy 改造+divergent 传播+放行条件语义,随 swap 放行条件一并落;依赖 P1 消费通道篇玩家过目门。
 - **批序与文件面(A5 修订,替代 v1「三批互斥」)**:批 A 与批 C **同触 cw_screen_prep.py**(不同段:批 A=对账调用点,批 C=vacancy 计算段),批 B 与批 A/C 同触 cw_op_deploy.py(批 B=单一源转调,批 C=swap 收拢位)——**三批是先后串行关系,不是文件面互斥**;批间靠接口锁衔接:批 A 交付注册面 API(锁死)→ 批 B 消费;批 A 交付对账迁移语义→ 批 C 的 vacancy 改造复用同一仲裁值路径。执行序 A→B→C,A 完成前 B/C 不开工。
