@@ -35,8 +35,8 @@ gs.owned_equip_xy 为单一坐标源,字段注释逐类声明)。
 
 **board 模型**(羁绊计数,口径统一):
 - ``board`` = 已上阵羁绊计数(**全集口径**:factions+schools+independent+装备
-  授予的羁绊,per-unit 单一源 = ``cw_bond_equips.unit_bond_tags``;计数方式
-  查羁绊注册表,「只数三星」的羁绊只计三星及以上的单位;口径 = 羁绊全集,
+  授予的羁绊,per-unit 单一源 = ``cw_bond_equips.unit_bond_tags``;按上场人数
+  数、不看星级,与画面面板上的数字同口径;口径 = 羁绊全集,
   非主阵营单标签)。
 - 状态容器 GameState 中 board **不落字段,读时按上阵行现算**:读口 =
   ``GameState.board``(只读属性,``.value`` 取值),算法单一源 =

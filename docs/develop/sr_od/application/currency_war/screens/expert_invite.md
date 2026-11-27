@@ -39,7 +39,7 @@ pick = decide_expert_invite()(零参;候选读状态容器 expert_invite 槽;
   判据本体 = kernel choose_expert_index;屏内无兜底)
   ① 主力阵营(在场计数最大,并列取名字序首个保证确定性)同线卡优先;
   ② 次选与任一在场阵营(board 计数 >0)同线卡(board 按上阵单位的全部羁绊
-    标签〔出身标签与装备授予的标签〕并计、按羁绊注册表的计数方式数,卡上标签同属一个羁绊命名空间);
+    标签〔出身标签与装备授予的标签〕并计、按上场人数数,卡上标签同属一个羁绊命名空间);
   ③ 全无同线 / board 空 / card_bonds 空 → -1(现金为王:选卡无依据时
     经济兜底优于盲选)
 + 守卫①(pick 非 CwActionPickExpertInviteParam → round_fail 含原值,

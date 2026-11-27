@@ -25,8 +25,8 @@
 
 count_mode 判定:29 条默认 TOTAL;覆盖表仅千星商会 = STAR3(官方 desc
 「每上场1位3星【千星商会】角色,将激活1级羁绊效果」);覆盖表逐条带 desc 引文校验,
-文案漂移即非零退出。计数方式由羁绊计数算法消费(kernel/cw_bond_equips.py 的
-_recount_board),本脚本只落数据字段。
+文案漂移即非零退出。count_mode 讲的是激活几档,只建模、不接线:画面面板上的
+数字是上场人数,羁绊计数算法不读它;本脚本只落数据字段。
 
 翻译与成员对拍(查表契约 = 派生形态,design.md §2.3):
   - 运行期从角色注册表 CHARACTERS 派生 plaza id → 规范名映射({c.source: c.name}),
@@ -82,8 +82,8 @@ from sr_od.application.currency_war.data.cw_chars import CHARACTERS  # noqa: E40
 
 TRAIT_TYPES_IN_SCOPE = (0, 1, 2)  # 0 阵营 / 1 流派 / 2 独立;type 3 不进本数据域
 COUNT_MODE_DEFAULT = "TOTAL"
-# count_mode 覆盖表(依据 = 官方 desc 三星计数句式;消费方 = 羁绊计数算法
-# _recount_board,此处只落数据):
+# count_mode 覆盖表(依据 = 官方 desc 三星计数句式;只落数据,没有消费方——
+# 羁绊计数不读它,它讲的是激活几档):
 # 新增 STAR3 羁绊时人工裁定后在此补行,引文校验会同步核对 desc 文案。
 COUNT_MODE_OVERRIDES: dict[str, str] = {"千星商会": "STAR3"}
 STAR3_DESC_ANCHOR = "每上场1位3星"  # 三星计数句式锚,覆盖表与全集双向校验共用

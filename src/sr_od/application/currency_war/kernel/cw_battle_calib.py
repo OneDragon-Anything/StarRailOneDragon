@@ -62,8 +62,8 @@ def _settle_rung(gs: GameState) -> int:
 
 def _board_factions_of(deployed) -> dict[str, int]:
     """上场角色的阵营与流派计数(按角色注册表另算的一份近似实现:只数
-    阵营与流派,不读羁绊注册表的计数方式,不含独立羁绊与装备授予的羁绊;
-    与 board〔``_recount_board``〕不是同一口径)。
+    阵营与流派,不含独立羁绊与装备授予的羁绊;与 board〔``_recount_board``〕
+    不是同一口径)。
 
     消费点 = cw_win_features 阵营计数复用。
     """

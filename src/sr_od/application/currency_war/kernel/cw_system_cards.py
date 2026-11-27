@@ -130,8 +130,7 @@ def _faction_count(gs: GameState, faction: str) -> int:
     ``board_by_row_of`` 全板合计视图(全仓按排聚合单一源;只算角色的阵营与
     流派,多羁绊角色每系都计,未知名不算,装备授予的羁绊不算)。取 max 是
     **判激活侧非计费侧**的容错——漏判激活比多判更伤(体系卡是 P1 战力主体)。
-    两边的差别:装备授予的羁绊只有 board 有,取 max 天然计入;board 对「只数
-    三星」的羁绊设星级门,身份口径不设,取 max 后这类羁绊按不设门的数走。"""
+    两边的差别:装备授予的羁绊只有 board 有,取 max 天然计入。"""
     cnt_board = (gs.board.value or {}).get(faction, 0)
     cnt_ident = board_by_row_of(gs).count(faction)
     return max(cnt_board, cnt_ident)

@@ -25,7 +25,6 @@ from sr_od.application.currency_war.data.cw_chars import (
     get_char,
 )
 from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 
 # 星徽:「装备者加入【X】羁绊。」(装备注册表 22 张星徽 desc 统一句式,
 # cw_equipment_data.py:102-123;数据层 plaza API 溯源)
@@ -142,11 +141,6 @@ def unit_bond_tags(bc) -> tuple[str, ...]:
 # _recount_board:构建于本模块 unit_bond_tags 之上,board 的唯一算法。
 # ============================================================
 
-# 羁绊注册表 Trait.count_mode 的取值之一:「只数三星」。取值由生成器
-# skills/sr-od-dev-currency-war/scripts/gen_traits.py 的覆盖表产出;注册表文件
-# 是生成器整文件重写的产物,常量不放那边(手加的下次重跑生成就没了)。
-_COUNT_MODE_STAR3: str = 'STAR3'
-
 
 def _recount_board(deployed: list) -> dict[str, int]:
     """上阵单位的羁绊计数(board 的唯一算法,读时现算)。
@@ -159,15 +153,10 @@ def _recount_board(deployed: list) -> dict[str, int]:
     口径:
 
     - 单位标签 = :func:`unit_bond_tags`(出身羁绊 + 装备授予的羁绊);
-    - **按羁绊注册表的计数方式数**(``data/cw_traits_data.py`` 的
-      ``trait_by_name[羁绊名].count_mode``):「只数三星」的羁绊只计星级
-      不低于 3 的单位,其余羁绊与不在注册表的标签按上场人数计;
-    - 星级门对该羁绊的全部标签一视同仁:出身标签、星徽与卡带授予的标签
-      都设门。依据 = 官方原文「每上场 1 位 3 星【千星商会】角色,将激活
-      1 级羁绊效果」讲的是这个羁绊怎么数,读不出只限出身成员;
-    - 用「不低于 3」而非「等于 3」:该羁绊高档位的官方效果会把商店角色
-      升到 4 星,升星反而丢计数与效果自相矛盾;
-    - 单位没有星级属性时,「只数三星」的羁绊不计;
+    - **按上场人数数,不看星级**:单位身上有一个标签就为它计 1。计数是画面
+      面板上的数字——实测 1 星的千星商会成员在场,面板写「千星商会 1」。
+      羁绊注册表的 ``count_mode`` 讲的是激活几档(千星商会每位 3 星成员激活
+      一档),不是面板上的数字,本函数不读它;
     - **未知身份的单位不计**(char_id 空 / '?' / 不在注册表 → 零贡献),
       同表其余单位照计。
     """
@@ -175,14 +164,7 @@ def _recount_board(deployed: list) -> dict[str, int]:
     for d in (deployed or []):
         if d is None:
             continue
-        star = getattr(d, 'star', None)
-        star3_ok = star is not None and int(star) >= 3
         for t in unit_bond_tags(d):
-            trait = trait_by_name.get(t)
-            if (trait is not None
-                    and trait.count_mode == _COUNT_MODE_STAR3
-                    and not star3_ok):
-                continue
             out[t] = out.get(t, 0) + 1
     return out
 
