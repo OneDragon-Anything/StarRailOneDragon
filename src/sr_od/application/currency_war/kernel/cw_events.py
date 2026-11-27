@@ -166,7 +166,7 @@ class PartnerPick:
 
 
 # ===== 银狼策划事件(decide_planner;用户定调「接入策略模块,由策略模块定」;
-#      机制见 docs/game/gameplay/currency_war.md 银狼策划事件节)=====
+#      机制见 docs/game/currency_war/research/equipment_mechanics.md §7)=====
 
 @dataclass
 class PlannerOption:

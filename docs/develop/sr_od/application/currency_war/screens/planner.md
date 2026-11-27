@@ -5,7 +5,7 @@
 ## 1. 分发判定
 
 - 阶段一身份分发(旧外循环分支编号已停用):id_mark 识别标志「货币战争-银狼升星.标识-我来当策划」;dispatch 带 on_fail_retry。单一源 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2。
-- 触发 = 银狼**每个费用档**升达 2 星各弹一次(3/4/5 费各一次,非随机事件;判据单一源 = kernel 值回调 `cw_faction_callbacks.py` 银狼星级回调,每费用档簿记 = ScreenChanges.planner_tiers_fired 侧栏)→ 见 [../../../../game/gameplay/currency_war.md](../../../../../game/gameplay/currency_war.md)「银狼我来当策划事件」节。
+- 触发 = 银狼**每个费用档**升达 2 星各弹一次(3/4/5 费各一次,非随机事件;判据单一源 = kernel 值回调 `cw_faction_callbacks.py` 银狼星级回调,每费用档簿记 = ScreenChanges.planner_tiers_fired 侧栏)→ 机制见 [equipment_mechanics.md §7](../../../../../game/currency_war/research/equipment_mechanics.md)。
 
 ## 2. 画面形态声明
 
@@ -74,7 +74,7 @@ target = _card_point(idx):卡 area(「骇入选项-左卡/右卡」)rect 相对�
 
 - journal op 名 =「策划事件」;op 内日志 tag = `[cw][planner]`(决策 reason/左右卡;守卫具名 fail 与断言文案同前缀)。
 - 测试:`sr-od-test/test/sr_od/application/currency_war/operations/cw_screen/test_cw_screen_yinlang.py`(决策出口守卫:候选空 / 词表外 None 具名 fail 零派发、idx 越界断言、合法 pick 派发携分支类型与日志卡文案);sim 呈现侧候选合成 = `sr-od-test/test/sr_od/application/currency_war/sim/cw_sim_backend/test__present_planner_options.py`。代码注引的 planner 策略接入调用测试/基建测试(test_cw_planner_strategy_wiring / test_cw_infra_locks)未登记(开放设计注)。
-- game 侧知识:事件机制 = [../../../../game/gameplay/currency_war.md](../../../../../game/gameplay/currency_war.md) 银狼策划事件节;建档 = `assets/game_data/screen_info/cw_yinlang_star_up.yml`,字段语义 = cw_game_state 字段注释。
+- game 侧知识:事件机制 = [equipment_mechanics.md](../../../../../game/currency_war/research/equipment_mechanics.md) §7(银狼 2 星升费与策划事件);建档 = `assets/game_data/screen_info/cw_yinlang_star_up.yml`,字段语义 = cw_game_state 字段注释。
 
 ## 开放设计注
 

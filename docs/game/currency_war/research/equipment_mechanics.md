@@ -166,8 +166,8 @@
 - **策划事件「我来当策划」升费效果的结果(2026-09-18 口述·权威,已定案)**:升费卡
   的结果 = **变为下一个费用档的 1 星银狼LV.999**——单位身份保持
   银狼LV.999(非普通银狼条目),费用档升一级,星级为 1 星;事件二选一
-  全景 = gameplay「银狼我来当策划事件」节,实机 op = `cw_screen_yinlang.py`
-  (注释同口径),选项判分 = `cw_events.decide_planner`。
+  的触发与选卡处理 = `docs/develop/sr_od/application/currency_war/screens/planner.md`,
+  实机 op = `cw_screen_yinlang.py`(注释同口径),选项判分 = `cw_events.decide_planner`。
 - 升费边角(2026-09-20 银狼升星记账批收敛):升费幅度 = 「下一个费用档」
   直读(3费线升→4费、4费线升→5费,即档 +1;状态容器(GameState)字段 `lv999_cost_tier`
   承载,写入端 = 升费动作/上阵变费动作);升费后牌池费用档归属 = **新费用档**

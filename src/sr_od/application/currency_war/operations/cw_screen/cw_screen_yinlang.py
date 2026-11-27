@@ -1,6 +1,6 @@
 # live-verified:坐标来自实机对局当场实测
 # (左卡中心 (755,400) 命中选中)。机制见
-# docs/game/gameplay/currency_war.md「银狼我来当策划事件」节(用户口述)。
+# docs/game/currency_war/research/equipment_mechanics.md §7 策划事件(用户口述)。
 
 """货币战争 银狼「我来当策划」策划事件 overlay 处理 op。
 

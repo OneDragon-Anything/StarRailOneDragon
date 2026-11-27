@@ -1224,8 +1224,8 @@ SUPPLY_OPTION_COUNT: int = 3
 #: 带钻槽位分布占位披露键(U24)。
 SUPPLY_DIAMOND_SLOT_PENDING: str = 'supply_diamond_slot_pending_u24'
 
-#: 扑满不掉血豁免披露键(M17:扑满关不掉血,gameplay「节点类型×战力
-#: 要求」节;M14 豁免位由后端结算分支承载)。
+#: 扑满不掉血豁免披露键(M17:扑满关不掉血,docs/game/currency_war/research/
+#: invest_effects.md「经济过热」条;M14 豁免位由后端结算分支承载)。
 PIGGY_NO_HP_LOSS: str = 'piggy_node_no_hp_loss_u01_face'
 
 #: 扑满面板矿占位增量披露键(「掉落(超)多战利品」desc 无数值,sim
@@ -1563,9 +1563,9 @@ _LV999_ID: str = '银狼LV.999'
 _PLANNER_UPGRADE_CARD_TEXT: str = '提升费用至{tier}费,变为1星银狼LV.999'
 
 #: planner 非升费卡文案两则(事件二选一「其他」分支的代表文本;实机选项
-#: 内容随事件变——后续节点弱化 / 银狼专属装备,事件全景 =
-#: docs/game/gameplay/currency_war.md「银狼我来当策划事件」节):
-#: 左 = 实机 op 类注释登记的「扑满病毒」卡,右 = 玩法文档登记的
+#: 内容随事件变——后续节点弱化 / 银狼专属装备,机制 =
+#: docs/game/currency_war/research/equipment_mechanics.md §7):
+#: 左 = 实机 op 类注释登记的「扑满病毒」卡,右 = 实机口述登记的
 #: 「破解芯片」卡。边界:①不含「提升费用」(决策词表,防与升费卡混选);
 #: ②记账分类 ``classify_planner_branch`` 的装备锚 = 银狼专属件门键集
 #: (``ITEM_WEAR_GATES``),该表在 v4.7 换赛季后为空 → 现役对两则恒落
@@ -3401,8 +3401,7 @@ class SimBackend:
         ``cw_sim_obs_gen`` 模块头)。
 
         合成口径(机制单一源 = docs/game/currency_war/research/
-        equipment_mechanics.md §7;事件全景 = docs/game/gameplay/
-        currency_war.md「银狼我来当策划事件」节):现档 =
+        equipment_mechanics.md §7):现档 =
         :func:`effective_cost`(银狼费用档唯一读口);档 < 5 →
         [升费卡(目标档 = 现档 + 1), 非升费卡];档 ≥ 5 → 两卡皆非升费
         (费用封顶,事件无升费选项)。卡位 = 画面物理位(0 左 / 1 右),
