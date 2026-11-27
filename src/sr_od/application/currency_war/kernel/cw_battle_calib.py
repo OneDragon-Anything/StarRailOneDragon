@@ -3,8 +3,8 @@
 现役函数三组:
 - 结算成型度键(:func:`_settle_rung` 四体系达成数 /
   :func:`deployed_star_depth` 净星深)——sim power_model 特征面消费;
-- 板面聚合族(:func:`_board_factions_of` 生产 board 口径阵营计数,
-  cw_win_features 复用;:func:`_engines_count` 薄委托
+- 板面聚合族(:func:`_board_factions_of` 阵营与流派计数——按角色注册表
+  另算的一份近似实现,与 board 不是同一口径,cw_win_features 复用;:func:`_engines_count` 薄委托
   knowledge/cw_engine_facts 权威副本);
 - 商店轮岗概率表(:func:`roll_rotation_per_stage` sim 抽店消费;
   :func:`_roll_rotation` 旧树 replay 交叉核对口径保留面)。
@@ -61,7 +61,9 @@ def _settle_rung(gs: GameState) -> int:
 
 
 def _board_factions_of(deployed) -> dict[str, int]:
-    """上场角色的阵营计数(生产 board 口径,schools 并计)。
+    """上场角色的阵营与流派计数(按角色注册表另算的一份近似实现:只数
+    阵营与流派,不读羁绊注册表的计数方式,不含独立羁绊与装备授予的羁绊;
+    与 board〔``_recount_board``〕不是同一口径)。
 
     消费点 = cw_win_features 阵营计数复用。
     """
@@ -82,8 +84,7 @@ def _board_factions_of(deployed) -> dict[str, int]:
     return out
 
 
-#: 公开别名(单一源语义:成型/镜像类消费一律经此名,与旧层兜底门
-#: 同一板面计数口径;私有名仅供本模块历史调用点)。
+#: 公开别名(成型/镜像类消费一律经此名;私有名仅供本模块历史调用点)。
 board_factions_of = _board_factions_of
 
 
