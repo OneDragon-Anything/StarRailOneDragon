@@ -591,7 +591,7 @@ _BENCH_OVERFLOW_SETTLE_S: float = 0.8
 
 def _bench_overflow_banner_present(op: SrOperation) -> bool:
     """「备战席已满」告警横幅画面现读(与观察链写端同源同口径:
-    同 area 同查法,观察链 = cw_screen_prep._observe 溢出告警段)。
+    同 area 同查法,观察链 = cw_screen_prep_observer.observe_prep_screen 溢出告警段)。
     OCR 区单锚在场判定,真值 = 游戏侧权威信号(横幅在场 = 出战被忽略
     的处理门,见 screen_info 备战画面档告警 area 建档)。"""
     screen = op.screenshot()

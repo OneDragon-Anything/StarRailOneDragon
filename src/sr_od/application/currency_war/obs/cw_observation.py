@@ -2750,7 +2750,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
             gs.relay(gs.enemy_affixes, list(enemy_affixes_val), sig=_relay_sig)
             # equips 装备库存(申报面,方案 §2.2):观察写端 = 备战入口
             # 观察链装备区采集(采集点 = observe_full heavy,写点 =
-            # cw_screen_prep._observe heavy 装配点;P4 观察接入调用前 =
+            # cw_screen_prep_observer.observe_prep_screen heavy 装配点;P4 观察接入调用前 =
             # prep_actions._build_equip_wear_plan 派发位现读,已停用)。
             # (终态契约 §B:last_owned_equips 中继兜底与 selected_difficulty
             #  中继行均已停用——写端(备战观察全量重写 + 穿戴/选卡/卖返

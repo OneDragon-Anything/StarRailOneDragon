@@ -1,8 +1,7 @@
 """tracking 对账公共层(观察冲突审计 P0 #12)。
 
-两处对账实现(deploy_bench._reconcile_tracking / cw_screen_prep._reconcile_tracking)同语义
-但强弱不一 —— director 版有空读守卫(M14 已实测确认)+截图留存证据,deploy_bench 版直接覆盖(过渡帧
-双空读会污染 tracking)→ bug 温床。本模块抽公共 helper:统一守卫 + obs_conflict 证据链。
+tracking 对账的守卫与证据链只在本模块实现一份(空读守卫、截图留存证据、obs_conflict 证据链)。
+调用方都调 ``reconcile_tracking``,不各写一套——各写一套时守卫强弱不一,过渡帧的双空读会污染 tracking。
 """
 from __future__ import annotations
 

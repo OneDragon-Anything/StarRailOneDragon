@@ -61,7 +61,7 @@ def nodes_of_plane(session) -> int:
     """本位面轮数真值(单一源)。
 
     真值源 = ``gs.node_books.plane_node_table``(开局帧实读槽序表,
-    cw_screen_prep 每位面首帧写、位面内恒定):P1=9 槽、P2=7 槽(16 局
+    cw_screen_prep_observer._write_prep_node_chain 每位面首帧写、位面内恒定):P1=9 槽、P2=7 槽(16 局
     语料实证;P2=7 的判定语义依据 = cw_discipline_rules plane_last_
     battle「P2 boss@r7 判正,旧按 9 计永不触发」),P3 首局进表即自适应。
     表缺(裸 session/None/sim P1 段/开局首帧前)→ 回退**节点序列默认表
