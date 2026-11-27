@@ -59,8 +59,10 @@ from sr_od.backend.schemas import (
     RunStopResult,
     ScreenCreateResult,
     ScreenDeleteResult,
+    StateSync,
     WindowStatus,
 )
+from sr_od.backend.screen_observer_scan import get_observer
 from sr_od.backend.screen_recognizer_scan import get_recognizer
 from sr_od.context.frame_source import offline_frame
 from sr_od.context.sr_context import SrContext
@@ -69,10 +71,13 @@ if TYPE_CHECKING:
     from cv2.typing import MatLike
 
     from one_dragon.base.operation.operation import Operation
+    from one_dragon.base.screen.screen_match import ScreenMatch
+    from one_dragon.base.screen.screen_observer import ScreenObserver
 
 
 class AnalyzeScreenError(Exception):
-    """画面分析失败(窗口未就绪 / 截图失败 / 截图读取失败 / 识别内部异常)。
+    """画面分析失败(窗口未就绪 / 截图失败 / 截图读取失败 / 识别内部异常 /
+    写对局状态时画面观察器抛了异常)。
 
     失败走异常通道(MCP 层转 tool error、HTTP 层转错误响应),不占成功返回结构。
     """
@@ -621,6 +626,34 @@ def _wait_recorder_early_death(proc: subprocess.Popen, grace_seconds: float) -> 
     return err if err else f'ffmpeg 已退出(returncode={proc.returncode})'
 
 
+# 回执原因「有运行中的任务」(``analyze`` 的 ``state_sync.reason`` 取值之一):有运行在跑时
+# 不调画面观察器——画面 op 自己观察上报,两处同时写同一个状态容器会打架。回执原因封闭集里
+# 另外三句由观察器产出,常量住在观察器模块。
+RUNNING_RUN_REASON: str = '有运行中的任务'
+
+
+def _no_manual_match_reason() -> str:
+    """回执原因「没有手动局的对局上下文」:取备战观察器模块的常量,不在后端另写字面值。
+
+    函数内导入:后端层不在导入期依赖货币战争的模块,用到时才取。
+    """
+    from sr_od.application.currency_war.operations.cw_screen.cw_screen_prep_observer import (
+        NO_MANUAL_MATCH_REASON,
+    )
+
+    return NO_MANUAL_MATCH_REASON
+
+
+def _observer_failure_text(e: BaseException) -> str:
+    """画面观察器抛异常时的错误文案:出了什么事、这一帧的状态不能用、下一步怎么做。
+
+    观察器抛异常时读数可能已经写进去一部分,所以这一帧的状态整体不能用,不能只当
+    「少一份数据」;调用方只看这条文案就知道该停下、可以怎样重调。
+    """
+    return (f'写对局状态时出错,这一帧的状态不可用,不要照它做动作。'
+            f'{type(e).__name__}: {e}。可以传 write_state=false 重调,只取识别结果、不写状态。')
+
+
 class SrBackendContext:
     """后端 context：持有 ``SrContext``，管理生命周期，暴露传输无关方法。
 
@@ -913,9 +946,39 @@ class SrBackendContext:
             resolved = debug_utils.get_debug_image_path(screenshot)
         return cv2_utils.read_image(resolved), resolved
 
+    def _capture_live_frame(self) -> 'MatLike':
+        """截一张实时画面并打码 UID,给 ``analyze`` 当识别输入。
+
+        实时分支的取帧只有这一处:第一张与停光标后重截的第二张取法相同。UID 打码对齐
+        ``controller.screenshot()``——``analyze`` 的 OCR / 画面匹配不依赖 UID 区域。
+
+        Returns:
+            RGB 画面。
+
+        Raises:
+            AnalyzeScreenError: 游戏窗口未就绪 / 截图失败。
+        """
+        controller = self._ctx.controller
+        if controller is None or not controller.is_game_window_ready:
+            raise AnalyzeScreenError('游戏窗口未就绪(先 check_game_window / open_game)')
+        image = controller.get_screenshot(independent=False)
+        if image is None:
+            raise AnalyzeScreenError('截图失败')
+        return controller.fill_uid_black(image)
+
+    def _observer_for(self, screens: list['ScreenMatch']) -> 'ScreenObserver | None':
+        """取 ``screens`` 里精准命中的画面登记的画面观察器;没精准命中或没登记 → ``None``。
+
+        首次调用触发观察器扫描(扫描内部已把单模块失败记进 failures,不抛)。
+        """
+        if not screens or not screens[0].is_precise:
+            return None
+        return get_observer(self._ctx, screens[0].screen_name)
+
     def analyze(self, screenshot: str | None = None, save_image: bool = False,
-                include_ocr: bool = False) -> AnalyzeScreenResult:
-        """识别层客观回读:截图 + 画面匹配(精准/模糊)+ area 命中。
+                include_ocr: bool = False, write_state: bool = True) -> AnalyzeScreenResult:
+        """识别层客观回读:截图 + 画面匹配(精准/模糊)+ area 命中;命中登记了画面观察器的
+        画面时,另把这一帧的观察写进对局状态容器。
 
         screenshot 省略 → 截当前游戏画面(需游戏窗口就绪);精准命中回写
         ``ctx.screen_loader.update_current_screen_name``,为下次 BFS 提供起点。
@@ -924,7 +987,37 @@ class SrBackendContext:
         (带解析后完整路径)。**不回写**识别状态(离线 / 可能是旧图,不污染实时识别)。
         传图路径下整段识别链按**离线帧**跑(``sr_od.context.frame_source.offline_frame``):
         不触发停机钩子、不写留证图、不往运行中对局的账本写行、不回抓实时窗口——
-        返回的 ``extras`` 是图里自己的值,不是当前画面的值。
+        返回的 ``extras`` 是图里自己的值,不是当前画面的值;也不调画面观察器、不停光标。
+
+        **调画面观察器(写对局状态)要五条同时成立**,按这个次序判,先不满足的那一条决定
+        回执:① 本次是实时帧;② 画面精准命中,且该画面登记了观察器;⑤ 调用方没有声明
+        这一次只读(``write_state`` 为真)——这三条任一不满足 → 不适用,``state_sync`` 为
+        ``None``;③ 没有运行中的任务——不满足 → 回执「有运行中的任务」;④ 观察器说这一次
+        要写(它的 ``wants_state``)——不满足 → 回执「没有手动局的对局上下文,先调
+        CwMatchContextBegin」。跟容器有关的前提只有观察器知道,本方法不读 ``ctx.cw_match``。
+
+        五条都成立时的次序:先调观察器的 ``park_cursor`` 停光标——鼠标停在某处会压住识别区,
+        压住的读数写进状态就是带毒的状态;它返回真(鼠标动了)就重截一张,在新的那张上
+        重新认画面、重新识别,第一张的识别结果不返回;最后调观察器,它的回执转成
+        ``state_sync``。新的一张不再满足第 ② 条就不调。这一帧写不写得成还由观察器自己判
+        (画面有遮挡、采集停机钩子触发过,都不报成可用)。
+
+        - 为什么先截再停:不截图不知道是哪张画面。
+        - 为什么只在要写状态的这一次停:停光标会让鼠标悬停才出现的浮层消失,靠悬停读浮层
+          的调用方用 ``write_state=False`` 声明这一次只读。
+        - 为什么缺省是写、不是只读:忘传参数时两边的后果不对等——缺省写,读浮层时浮层消失、
+          当场看得出;缺省只读,动作前忘了传,状态容器里还是上一次的观察,错得没有声音。
+        - 不加锁、不查游戏窗口被谁占着:靠用法保证同一时间只有一个写者(手动局里经 MCP
+          调工具是一件一件执行的;bot 不跟手动局同时跑)。
+
+        返回给调用方的 ``screens`` / ``extras`` / ``extras_doc`` / ``pc_alt`` / ``screenshot_path``
+        / ``ocr_texts`` 都是最终用的那一张的:``save_image`` 的落盘与 ``include_ocr`` 的散落
+        文字都排在定下最终那一张之后。
+
+        观察器抛出的任何异常(含不是 ``Exception`` 的那些,例如框架的停机中断信号)都包成
+        ``AnalyzeScreenError``,不吞、不裸透传——观察器写状态,吞了会让调用方拿着没写进去
+        (或只写了一半)的状态去动作;裸透传会穿过适配层的通用异常兜底,把连接搞断。
+        识别器的异常则吞成 ``extras=None``:识别器只读,吞了顶多少一份数据。
 
         save_image=True(**仅实时模式生效**)→ 把截到的内存图落盘到
         ``.debug/sr_od_mcp/screenshot/``,路径写入 ``screenshot_path`` 返回,
@@ -937,29 +1030,26 @@ class SrBackendContext:
                 None 表示实时截当前画面。
             save_image: 实时模式下是否把截图落盘并回传路径(默认 False)。
             include_ocr: 是否返回全量散落 OCR 文本(默认 False)。
+            write_state: 这一次要不要写对局状态(默认 True)。False = 只读:不停光标、
+                不调画面观察器,``state_sync`` 为 ``None``;读鼠标悬停才出现的浮层内容时传 False。
 
         Returns:
             识别结果(纯数据):OCR 文本列表(include_ocr=False 时为空)、画面匹配列表、
             screenshot_path(本次新存的截图路径,实时+save_image=True 时有值)、
             extras / extras_doc(精准命中画面的结构化领域数据与字段说明,无注册识别器时 None)、
-            pc_alt(精准命中画面建档的锁光标标记,模糊候选/无命中恒 False)。
+            pc_alt(精准命中画面建档的锁光标标记,模糊候选/无命中恒 False)、
+            state_sync(这一次写对局状态的结果;不适用时 None,见 :class:`StateSync`)。
 
         Raises:
             BackendNotReadyError: backend 未就绪。
-            AnalyzeScreenError: 游戏窗口未就绪 / 截图失败 / 截图读取失败 / 识别内部异常。
+            AnalyzeScreenError: 游戏窗口未就绪 / 截图失败 / 截图读取失败 / 识别内部异常 /
+                写对局状态时画面观察器抛了异常。
         """
         self._ensure_ready()
         should_save: bool = save_image and screenshot is None
         saved_path: str | None = None
         if screenshot is None:
-            controller = self._ctx.controller
-            if controller is None or not controller.is_game_window_ready:
-                raise AnalyzeScreenError('游戏窗口未就绪(先 check_game_window / open_game)')
-            image = controller.get_screenshot(independent=False)
-            if image is None:
-                raise AnalyzeScreenError('截图失败')
-            # 打码 UID:对齐 controller.screenshot(),analyze 的 OCR / 画面匹配不依赖 UID 区域。
-            image = controller.fill_uid_black(image)
+            image = self._capture_live_frame()
             write_back = True
         else:
             image, resolved = self._resolve_screenshot(screenshot)
@@ -967,6 +1057,33 @@ class SrBackendContext:
                 raise AnalyzeScreenError(f'读取截图失败: {resolved}')
             write_back = False
         try:
+            # 离线帧打标点是本入口且只在这里打(实时分支是空上下文):打标范围 = 从画面匹配
+            # 起到识别器止——下游的停机钩子 / 补采门 / 留证汇点 / 状态容器写端都靠
+            # frame_is_live() 判定,取帧与存盘(只在实时分支发生)不在块内。
+            with contextlib.nullcontext() if write_back else offline_frame():
+                # 第一张图先只用来判画面:是哪张画面、要不要为它写状态,判完才知道要不要停光标。
+                screens = find_screen_matches(self._ctx, image)
+
+            observer: ScreenObserver | None = self._observer_for(screens) if write_back else None
+            state_sync: StateSync | None = None
+            pending_observer: ScreenObserver | None = None   # 识别之后要调的观察器
+            if write_back and write_state and observer is not None:   # 条件 ① ② ⑤
+                if self.run_slot.is_running():                         # 条件 ③
+                    state_sync = StateSync(written=False, reason=RUNNING_RUN_REASON)
+                elif not observer.wants_state(self._ctx):              # 条件 ④
+                    state_sync = StateSync(written=False, reason=_no_manual_match_reason())
+                elif observer.park_cursor(self._ctx):
+                    # 鼠标动了:停完画面可能已经变了(过渡帧),以重新截的这一张为准;
+                    # 新的一张不再精准命中登记了观察器的画面、或观察器不再要写,就不调。
+                    image = self._capture_live_frame()
+                    screens = find_screen_matches(self._ctx, image)
+                    observer = self._observer_for(screens)
+                    if observer is not None and observer.wants_state(self._ctx):
+                        pending_observer = observer
+                else:
+                    pending_observer = observer
+
+            # —— 到这里最终用的那一张已经定下:落盘、散落文字、识别都只在它上面做 ——
             if should_save:
                 saved_path = _save_screenshot(image)  # 写盘失败抛错,由本 except 兜住
             # crop_first=False:与下方 find_screen_matches 内 find_area_with_detail(color_range=None)复用
@@ -982,12 +1099,7 @@ class SrBackendContext:
                             pc_rect=[int(r.x), int(r.y), int(r.x) + int(r.w), int(r.y) + int(r.h)])
                     for r in ocr_result_list
                 ]
-            # 离线帧打标点是本入口且只在这里打(实时分支不进块):打标范围 = 从画面匹配
-            # 起到识别器止——下游的停机钩子 / 补采门 / 留证汇点 / 状态容器写端都靠
-            # frame_is_live() 判定,取帧与存盘(只在实时分支发生)不在块内。
-            offline_cm = offline_frame() if not write_back else contextlib.nullcontext()
-            with offline_cm:
-                screens = find_screen_matches(self._ctx, image)
+            with contextlib.nullcontext() if write_back else offline_frame():
                 if write_back and screens and screens[0].is_precise:
                     self._ctx.screen_loader.update_current_screen_name(screens[0].screen_name)
 
@@ -1017,14 +1129,26 @@ class SrBackendContext:
                     except Exception as e:  # noqa: BLE001 recognizer 异常(含扫描/读取/返回非 JSON 可序列化值)绝不中断 analyze
                         log.warning(f'recognizer[{screens[0].screen_name}] 异常: {e}')
                         extras = None
-
-            return AnalyzeScreenResult(ocr_texts=ocr_texts, screens=screens,
-                                       screenshot_path=saved_path,
-                                       extras=extras, extras_doc=extras_doc,
-                                       pc_alt=pc_alt)
+        except AnalyzeScreenError:
+            raise   # 重截第二张失败的领域异常原样抛出,不再套一层
         except Exception as e:  # noqa: BLE001 OCR/匹配/存盘异常兜底:转领域异常(存盘已成功的把路径带进消息排障)
             msg = f'{e}(本次截图已存: {saved_path})' if saved_path else str(e)
             raise AnalyzeScreenError(msg) from e
+
+        # 观察器放在上面那段通用异常兜底之外调:它抛出的任何异常都要包成固定文案,被兜底
+        # 接住会改写文案(多出存盘路径)、原异常也不直接挂在 __cause__ 上。
+        if pending_observer is not None:
+            try:
+                screen_info = self._ctx.screen_loader.get_screen(screens[0].screen_name)
+                receipt = pending_observer.observe(self._ctx, image, screen_info)
+            except BaseException as e:  # noqa: BLE001 含停机中断信号这类不是 Exception 的异常,一律包成领域异常
+                raise AnalyzeScreenError(_observer_failure_text(e)) from e
+            state_sync = StateSync(**receipt) if receipt is not None else None
+
+        return AnalyzeScreenResult(ocr_texts=ocr_texts, screens=screens,
+                                   screenshot_path=saved_path,
+                                   extras=extras, extras_doc=extras_doc,
+                                   pc_alt=pc_alt, state_sync=state_sync)
 
     def upsert_screen_area(
         self,
