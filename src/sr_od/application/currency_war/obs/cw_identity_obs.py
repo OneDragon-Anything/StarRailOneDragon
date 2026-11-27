@@ -935,6 +935,10 @@ def _summon_unknown_hook(ctx: SrContext, screen: MatLike,
     每一步(面板守卫 OCR、物品槽识别、留证存图)要么白花时间要么会写盘,没有一步该跑。
     跳过日志 ``[cw-hook][summon] 离线帧`` 每帧一行(不要求先命中候选槽),是验证「钩子
     确实走到了离线早退」的取证锚点,不是噪声。停机只在实时帧发生。
+
+    确认「槽位占用且认不出」时另记一笔停机钩子触发账
+    (``cw_obs_core.note_stop_hook_fired``),记不记与停不停机无关:没有任务在跑的
+    路径上(手动局的画面观察器)停机停不了任何东西,靠这本账把这一帧报成不可用。
     """
     if not frame_is_live():
         log.info('[cw-hook][summon] 离线帧:占用未识别判定跳过(不停机、不留证)')
@@ -988,6 +992,14 @@ def _summon_unknown_hook(ctx: SrContext, screen: MatLike,
             from sr_od.application.currency_war.obs.currency_war_cv import slot_occupied
             if slot_occupied(screen, _rect.x1 + (_rect.x2 - _rect.x1) // 2,
                              _rect.y1 + (_rect.y2 - _rect.y1) // 2):
+                # 记停机钩子触发账:位置在「槽位占用且认不出」确认之后、下面三道门之前。
+                # 三道门(帧态门 / 金币说明 / 按内容去重)只管 bot 停不停;画面观察器
+                # 要写状态的帧里有过不了帧态门的(帧态门只认普通备战与开商店两个画面
+                # 名),记在门后这些帧上账是空的——认不出的槽位已被丢弃,回执却报成可用。
+                from sr_od.application.currency_war.kernel.cw_obs_core import (
+                    note_stop_hook_fired,
+                )
+                note_stop_hook_fired(screen, 'summon_unknown')
                 # r330 帧态门(同 layout/bookcard:停机只在备战类
                 # 精准帧;过渡帧跳过防误采)
                 from sr_od.application.currency_war.kernel.cw_obs_core import (

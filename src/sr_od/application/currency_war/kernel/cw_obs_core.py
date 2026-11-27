@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import re
 from collections import OrderedDict
+from collections.abc import Sequence
 
 from cv2.typing import MatLike
 
@@ -45,6 +46,18 @@ SHOP_SCREEN_NAME: str = '货币战争-备战-开商店'
 # 开拓银轨商店浮层画面(currency_war_battle_prep_pioneer_shop.yml):备战画面上的
 # 浮层,收店控件 = 左缘浮动徽记(非面板开关)
 PIONEER_SHOP_SCREEN_NAME: str = '货币战争-备战-开拓商店'
+
+#: 备战家族画面名:四个画面档同布局、同全量可读,只有右下角主按钮的文字不同
+#: (出战 / 跳过 / 选择主角 / 茶歇预告)。识别器家族给这四个画面的读数是同一份备战
+#: 全量读数,画面观察器按本名单在这四个画面上写状态——两面覆盖的画面集合一致。
+#: 只收普通备战一个画面名的话,其余三种帧上状态就断了。
+PREP_FAMILY_SCREENS: tuple[str, ...] = (
+    SCREEN_NAME,
+    '货币战争-备战-免战',
+    '货币战争-备战-选择主角',
+    '货币战争-备战-茶歇预告',
+)
+
 A_GOLD: str = '文本-金币数'
 A_PHASE: str = '区域-阶段'
 A_SHOP_CARD_PREFIX: str = '商店牌-'        # 商店牌-1..5(点击中心;商店态,读 SHOP_SCREEN_NAME)
@@ -252,6 +265,20 @@ _SYNTHESIS_OVERLAY_CACHE_MAX: int = 8
 #: 在对局线程和 analyze_screen 线程上都可能被调到)。
 _SYNTHESIS_OVERLAY_CACHE: OrderedDict[int, tuple[MatLike, str]] = OrderedDict()
 
+#: 采集停机钩子触发账的条数上限(条)。每个条目持有一整张 1080p 帧(约 6 MB),而账
+#: 只需要盖住在飞的帧——对局线程的当前帧、analyze_screen 线程的当前帧,至多两三张
+#: ——取 8 条留足余量(理由同 :data:`_SYNTHESIS_OVERLAY_CACHE_MAX`)。边界:同一时刻
+#: 在飞的帧超过上限时,最旧的条目被挤掉,它那一帧的停机钩子触发过的事实查不到。
+_STOP_HOOK_LEDGER_MAX: int = 8
+
+#: 采集停机钩子触发账(按帧记):键 = 帧对象的 ``id``,值 = (帧引用, 原因代码)。
+#: 条目必须持帧引用——帧被回收后它的编号可能被新帧复用,只按编号查会把上一帧的
+#: 记录回给新帧;被持有的帧不会被回收,编号就不会被复用。
+#: 条目寿命 = 从记下到被上限淘汰为止,不主动清除。末位插入、从最旧一条起淘汰
+#: (``OrderedDict`` 的单个方法调用在解释器锁下原子:这本账在对局线程和
+#: analyze_screen 线程上都可能被写到;同一时刻的写者个数由用法保证,账自身不加锁)。
+_STOP_HOOK_LEDGER: OrderedDict[int, tuple[MatLike, str]] = OrderedDict()
+
 
 def _synthesis_overlay_state_of(ctx: SrContext, screen: MatLike) -> str:
     """这一帧上合成确认浮层的识别状态(四态之一),按帧缓存。
@@ -271,26 +298,43 @@ def _synthesis_overlay_state_of(ctx: SrContext, screen: MatLike) -> str:
     return state
 
 
-def is_prep_like_frame(ctx: SrContext, screen: MatLike) -> bool:
+def is_prep_like_frame(ctx: SrContext, screen: MatLike, *,
+                       prep_names: Sequence[str] = (SCREEN_NAME,),
+                       shop_names: Sequence[str] = (SHOP_SCREEN_NAME,)) -> bool:
     """帧态判据(三段式):**先**遍历 ``UPPER_SCREENS`` 逐屏
     get_match_screen_name,任一命中 → False(上层画面在场 = 非备战帧;
     上层不排除时曾发生选择伙伴帧被放行误拖已实测确认);**全部未命中后**再判
-    备战/开商店双屏(id_mark 体系,框架 screen_utils);屏名是备战时再判
-    合成确认浮层——在场、成对配对有歧义、有按钮候选但配不成对,任一即 False,
-    只有不在场才 True;屏名是开商店时不识别浮层,直接 True。过渡帧/结算/
-    事件/动画帧 → False。
+    画面名在不在给定名单里(id_mark 体系,框架 screen_utils):不在 → False;
+    名字在 ``prep_names`` 里再判合成确认浮层——在场、成对配对有歧义、有按钮候选
+    但配不成对,任一即 False,只有不在场才 True;名字在 ``shop_names`` 里不识别
+    浮层,直接 True。过渡帧/结算/事件/动画帧 → False。
 
     第三段的理由:合成确认浮层是备战画面的子态,在场时备战的识别标志照样全中;
     该帧的装备栏读数已知失真(产物预览格会被读成已入库),采集停机钩子与读数冲突
     仲裁落在这一帧上,采到的、仲裁的都是失真读数。开商店的帧不读右侧装备栏
     (商店开着时不识别、不处置合成确认浮层的同一条口径)。
 
+    两个名单缺省只收普通备战与开商店两个画面名,其余三个备战家族画面
+    (:data:`PREP_FAMILY_SCREENS`)不算。缺省值同时是埋在读数函数深处的采集停机钩子
+    的行为:停机钩子拿缺省值调本判据,改缺省名单等于让停机钩子也在另外三种帧上
+    触发。要在备战家族全部画面上判「这一帧干不干净」的调用方(画面观察器)传
+    ``prep_names=PREP_FAMILY_SCREENS, shop_names=()``。判浮层那一段的条件是
+    「画面名在 ``prep_names`` 里」,与第二段用同一份名单——只认其中一个名字的话,
+    名单里的其余画面会被直接放行,而浮层开着的帧认出来的画面正是「选择主角」。
+
     用途:**采集·停机钩子自检**——埋在 reader 深处的钩子
     (summon/bookcard/layout/star)任何调用路径下先过本判据,
-    过渡帧不触发(防误采/误停;动画帧实证形态)。
+    过渡帧不触发(防误采/误停;动画帧实证形态);画面观察器拿它判「有上层画面盖着
+    或合成确认浮层在场」的帧不写状态。
     OCR 成本:上层判定与备战判定同帧复用全图 OCR 缓存(crop_first=False),
     对抗报告已证成本可忽略;浮层识别的模板匹配按帧缓存,同帧只算一次。
-    best-effort:识别异常 → False(保守,不触发钩子)。
+    best-effort:识别异常 → False(保守,不触发钩子、不写状态)。
+
+    Args:
+        ctx: 运行上下文。
+        screen: 待判的帧(RGB)。
+        prep_names: 算备战的画面名;命中其中之一时接着判合成确认浮层。
+        shop_names: 算「商店开着」的画面名;命中其中之一时不判浮层,直接算干净帧。
     """
     try:
         from one_dragon.base.screen import screen_utils
@@ -303,16 +347,39 @@ def is_prep_like_frame(ctx: SrContext, screen: MatLike) -> bool:
                 return False
         name = screen_utils.get_match_screen_name(
             ctx=ctx, screen=screen,
-            screen_name_list=[SCREEN_NAME, SHOP_SCREEN_NAME],
+            screen_name_list=[*prep_names, *shop_names],
             crop_first=False)
         if name is None:
             return False
-        # 「或」的短路即口径:屏名是开商店时后半句不求值,不识别浮层;屏名是备战时才识别,
-        # 且只有浮层不在场才算备战帧。
-        return name != SCREEN_NAME or _synthesis_overlay_state_of(
+        # 「或」的短路即口径:屏名是开商店时后半句不求值,不识别浮层;屏名在 prep_names
+        # 里时才识别,且只有浮层不在场才算备战帧。
+        return name not in prep_names or _synthesis_overlay_state_of(
             ctx, screen) == cw_synthesis_overlay_obs.STATE_ABSENT
     except Exception:   # noqa: BLE001  判据 best-effort;异常=不触发
         return False
+
+
+def note_stop_hook_fired(screen: MatLike, reason: str) -> None:
+    """记一笔:这一帧上有采集停机钩子触发了(``reason`` = 原因代码)。
+
+    谁记:各个采集停机钩子,在「确认触发条件成立」的那一刻记——不在钩子入口记
+    (入口每读一次备战席都被调,认不认得出槽位都调,记在入口等于每一帧都被记成
+    触发过),也不在钩子内部的各道门之后记(那些门只管 bot 停不停,门用的画面名
+    名单比本账的读者要写的画面窄;记在门后,过不了门的帧上账是空的,槽位被丢掉了、
+    回执却报成可用)。
+
+    谁读:画面观察器,调完观察之后查这一帧(:func:`stop_hook_fired_on`)。bot 的
+    对局线程不读——它靠停机本身承载这件事。
+    """
+    _STOP_HOOK_LEDGER[id(screen)] = (screen, reason)
+    while len(_STOP_HOOK_LEDGER) > _STOP_HOOK_LEDGER_MAX:
+        _STOP_HOOK_LEDGER.popitem(last=False)
+
+
+def stop_hook_fired_on(screen: MatLike) -> str | None:
+    """这一帧有没有被采集停机钩子记过:返回原因代码,没记过返 ``None``。"""
+    entry = _STOP_HOOK_LEDGER.get(id(screen))
+    return None if entry is None else entry[1]
 
 
 def gold_info_overlay_open(ctx: SrContext, screen: MatLike) -> bool:
