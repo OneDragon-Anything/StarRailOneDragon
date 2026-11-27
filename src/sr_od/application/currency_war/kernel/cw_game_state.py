@@ -583,9 +583,17 @@ class ChannelSig:
                 f'{legal}(§3.2.1 mode 词表)')
 
     def to_json(self) -> dict:
-        """行内 sig 形态(键序固定,同态同形)。"""
+        """行内 sig 形态(键序固定,同态同形)。
+
+        ``actor`` 是行写出的那一刻取的来源名:MCP 这条路写的行带 ``@mcp`` 后缀
+        (:func:`_actor_with_source_mark`),签名对象自己的 ``actor`` 字段不变;
+        ``group_id`` 里的名字不加后缀(它已经用 ``@`` 隔开序号)。
+        """
         return {
-            'family': self.family, 'actor': self.actor, 'screen': self.screen,
+            'family': self.family,
+            'actor': _actor_with_source_mark(self.actor,
+                                              _row_on_mcp_write_path()),
+            'screen': self.screen,
             'mode': self.mode, 'quality': dict(self.quality),
             'group_id': self.group_id,
         }
@@ -1212,7 +1220,8 @@ def _route_logic_mismatch(*, field_name: str, expected: Any, actual: Any,
        台账行(与真失配行同构仅 kind 不同),无告警无停机;
     2. sim 证据命中(:data:`_MISMATCH_SUPPRESS_PREFIXES` 前缀)→ 不落生产
        台账直接返回(现役抑制语义);
-    3. 真失配 → 缺陷行 + ``[cw!]`` 告警 + 失配告警钩子(槽缺省关)。
+    3. 真失配 → 缺陷行 + ``[cw!]`` 告警 + 失配告警钩子(槽缺省关)。MCP 这条路上
+       的真失配只告警不停机——判定在发出口 :func:`_emit_defect`,路由层不另判。
 
     覆盖照常(以实际观察为准),本函数只管留存证据与处置;处置序设计取舍见
     skill game-state.md §6「对账与失配处置」。"""
@@ -1251,7 +1260,17 @@ def _emit_defect(*, field_name: str, expected: Any, actual: Any,
     秒级时刻;screen/actor/group_id = 观察侧渠道签名;logic_evidence =
     逻辑侧写端注记(豁免注册表第三维,归因回溯用)。
     真失配 kind 行落盘后同步触发失配告警钩子(:func:`fire_reconcile_andon`,
-    行落盘先于钩子——证据在场不依赖钩子成败);豁免行无告警无停机。"""
+    行落盘先于钩子——证据在场不依赖钩子成败);豁免行无告警无停机。
+
+    MCP 这条路上的真失配只告警、不停机:来源标记的判定式(:func:`_row_on_mcp_write_path`)
+    为真时,真失配的 ``kind`` 改成 ``mcp_mismatch``,行照常进台账、照常落盘,另打一条
+    ``[cw!][mcp]`` 告警,不调停机钩子。为什么:这条路上的调用方不一定按设想去观察、
+    去调动作 op,失配在这条路上是常态而不是推算 bug,停机只会把手动局卡死;行与告警
+    留着,以后查「哪些动作没记账」有线索。判定放在本发出口而不是路由层:不经路由层
+    直接调本函数的写入点同样被盖住。豁免行、随机态行等其他 ``kind`` 不受影响。"""
+    on_mcp_path = _row_on_mcp_write_path()
+    if kind == 'observe_vs_logic_mismatch' and on_mcp_path:
+        kind = 'mcp_mismatch'
     # 抑制登记面发出口兜底:吸收族落台账行不经 _route_logic_mismatch
     # 路由层,observed_evidence 命中抑制前缀的行(sim 链自身对账差异)
     # 归 sim 质量面,不落 buffer 不落 sink 不告警——生产实机链零 sim
@@ -1267,7 +1286,8 @@ def _emit_defect(*, field_name: str, expected: Any, actual: Any,
                  'expected': expected, 'actual': actual,
                  'observed_evidence': evidence,
                  'ts': datetime.now().isoformat(timespec='seconds'),
-                 'screen': sig.screen, 'actor': sig.actor,
+                 'screen': sig.screen,
+                 'actor': _actor_with_source_mark(sig.actor, on_mcp_path),
                  'group_id': sig.group_id, 'logic_evidence': logic_evidence}
     _DEFECT_BUFFER.append(row)
     if len(_DEFECT_BUFFER) > _DEFECT_BUFFER_CAP:
@@ -1277,6 +1297,10 @@ def _emit_defect(*, field_name: str, expected: Any, actual: Any,
             _DEFECT_SINK(dict(row))
         except Exception as e:  # noqa: BLE001  留存证据 best-effort
             log.debug(f'[cw-gs] defect sink skip: {e}')
+    if kind == 'mcp_mismatch':
+        log.warning(f'[cw!][mcp] 观察覆盖 logic 失配:{field_name} '
+                    f'预期[{expected}] 实读[{actual}](MCP 路径:只告警不停机)')
+        return
     if kind != 'observe_vs_logic_mismatch':
         return   # 豁免等非真失配行:留存证据即止,无告警无停机
     log.warning(f'[cw!][gs] 观察覆盖 logic 失配:{field_name} '
@@ -1400,6 +1424,31 @@ def match_is_manual() -> bool:
         return bool(_MATCH_IS_MANUAL_PROVIDER())
     except Exception:  # noqa: BLE001  读取失败 = 当假(按 bot 局处理)
         return False
+
+
+#: MCP 这条路写出的行,来源名(``actor``)带的后缀。「@」前面是写入者本名——是哪段代码
+#: 写的、从哪条路来的,两样信息都留着;按来源名整名比对的地方(复盘渲染器的写入者
+#: 登记表、监控脚本的重点写入者名单)天然把两种行分开。
+MCP_ACTOR_SUFFIX: str = '@mcp'
+
+
+def _row_on_mcp_write_path() -> bool:
+    """这一行是不是 MCP 这条路写的(来源标记的判定式,在行写出的那一刻现查)。
+
+    两项取「或」:上下文变量盖住观察器与开局原语直接写的行;供给槽盖住动作 op 上报
+    的行——动作 op 是 bot 和 MCP 共用的同一段代码,不设上下文变量,只看现在的容器
+    是不是手动局的。容器会在一次 op 执行中途被换掉,所以每写一行都现查。
+    """
+    return in_mcp_write_path() or match_is_manual()
+
+
+def _actor_with_source_mark(actor: str, on_mcp_path: bool) -> str:
+    """行里的来源名:MCP 这条路写的加 :data:`MCP_ACTOR_SUFFIX` 后缀,否则原样。
+
+    只加在行写出的时候,签名对象里的 ``actor`` 字段不改:有的签名是模块导入时就
+    构造好的常量,构造那一刻不在任何范围里,在构造时加永远带不上后缀。
+    """
+    return f'{actor}{MCP_ACTOR_SUFFIX}' if on_mcp_path else actor
 
 
 # ============================================================ 派生计算(不存储)
@@ -4137,7 +4186,8 @@ class GameState:
           不得清成 None);
         - 覆盖 logic 来源值且失配 → 三分流处置(以实际观察为准;失配 =
           逻辑态被实读证伪 = bug,豁免/抑制/失配告警三分流——
-          :func:`_route_logic_mismatch`;失配默认失配告警停机,修推算代码);
+          :func:`_route_logic_mismatch`;失配默认失配告警停机,修推算代码;
+          MCP 这条路上只告警不停机,见 :func:`_emit_defect`);
         - 覆盖 logic_rand 来源值且差异 → **预期内**(随机效果落地,非
           bug):只落 ``logic_rand_outcome`` 台账行留存证据(无告警无停机,
           随机模型校准遥测面;sim 证据行由 :func:`_emit_defect` 发出口
