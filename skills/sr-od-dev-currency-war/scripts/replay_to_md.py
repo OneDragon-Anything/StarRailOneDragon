@@ -24,9 +24,11 @@
 非 logic_action 非 obs 写入挂组内最近动作节);board 写入行自己不入变化表
 ——变化表里的 board 行是派生行:后值 = 写入行快照的 ``values.board``,前值
 = 基线(流水里上一条快照带 board 键的写入行的 board;快照缺键的行 board
-不可知,不动基线),两者不同才出行,注记「(派生)」;进了变化表的写入行,
-派生行紧跟该行;非观察族的 board 写入行(旧流水里紧跟在造成变化的写入行
-后面)的派生行回挂到它前面最近一条进表的写入行后面(见
+不可知,不动基线;局终行之后第一条可知的行是空表时,基准先复位成空表),
+两者不同才出行,注记「(派生)」;进了变化表的写入行,派生行紧跟该行;
+非观察族的 board 写入行(旧流水里紧跟在造成变化的写入行后面)的派生行
+回挂到它前面最近一条进表的写入行后面;不进变化表的非 board 写入行(观察
+族写的、未登记画面 op 写的)的派生行落当前章的章内变化块,注记来源(见
 :class:`_BoardDeriver`);章内
 「0 观察 = 开章快照 ∩ 注册键集(表格型键出独立表:备战章上阵表
 紧贴备战席表前,余同备战席/商品牌面/选项面)+ 本章观察道写入动态
@@ -1235,18 +1237,36 @@ def _precompute_prev_boards(
 
     观察族和逻辑族都算,进没进变化表都算:基线是流水的行间差分基准,与显示
     无关。board 不可知的行(不带快照,或快照缺 board 键)不动基线。
+
+    局界:局终行(``match_final`` 写入行)之后,第一条 board 可知的行如果 board
+    是空表,基准先复位成空表——那是新一局的开局行。对局档案按运行切片、不按
+    局切,裸流水文件也是整份渲染,上一局的报告里会带着下一局的开头;新形态
+    从一局第一行起快照就带 ``board: {}``,不复位会出一条「上一局终局羁绊 →
+    (空)」。旧形态下一局开头的行快照没有 board 键,走不到这里;同一局局终行
+    之后带旧值的尾行 board 非空,也不复位。
     """
     prev_of: dict[int, dict[str, Any]] = {}
     base: dict[str, Any] = {}
+    after_final = False
     for i, r in enumerate(rows):
         if row_kind(r) != ROW_WRITE:
             continue
         board = _board_in(r)
+        is_final = str(r.get('field') or '') == 'match_final'
         if board is None:
+            after_final = after_final or is_final
             continue
+        if after_final and not board:
+            base = {}
         prev_of[i] = base
         base = board
+        after_final = is_final
     return prev_of
+
+
+#: 不进变化表的写入行带来的羁绊变化,派生行说明列的来源注记。
+BOARD_NOTE_OBS_FIX = '(派生·观察纠偏)'
+BOARD_NOTE_UNREGISTERED = '(派生·未登记写入者)'
 
 
 class _BoardDeriver:
@@ -1262,6 +1282,10 @@ class _BoardDeriver:
       旧流水的这类行有两种来源,都紧跟在造成变化的写入行后面:动作上报后
       的挂钩行(快照 board 比因果行晚一步才变);早期采集形态下备战画面 op
       写的面板读数(前面是它自己写的前排、后排行);
+    - 不进变化表的非 board 写入行(观察族写的、未登记画面 op 写的):
+      :meth:`note_dropped`,快照 board 与基准不同时派生行追加到当前章的章内
+      变化块,说明列写明来源。新形态下羁绊变化跟着上阵行走,备战画面 op 的
+      观察纠偏写的上阵行就属于这一类;不出行的话这次变化在报告里哪里都不出现;
     - 被排掉的观察族 board 写入行:只推进基线(预计算已计),不出行。
     """
 
@@ -1309,6 +1333,19 @@ class _BoardDeriver:
         sink.insert(at, derived)
         # 锚点改指这条派生行:连续多条挂钩行时,后一条的派生行排在前一条后面
         self._anchor = (sink, derived)
+
+    def note_dropped(self, scr: Screen, row: dict[str, Any], idx: int,
+                     note: str) -> None:
+        """不进变化表的非 board 写入行:快照 board ≠ 基准 → 派生行追加到当前
+        画面章的章内变化块,说明列 = ``note``(来源)。这类行照常推进基线
+        (预计算已计);观察道不进动作节是既有纪律,章内变化块是非动作变化的
+        落点。"""
+        board = _board_in(row)
+        prev = self._prev_of.get(idx, {})
+        if board is None or board == prev:
+            return
+        scr.trailing_changes.append(Delta(field='board', before=prev,
+                                          after=board, note=note))
 
 
 # ---------------------------------------------------------------------------
@@ -1504,6 +1541,10 @@ def _consume_row(row: dict[str, Any], scr: Screen, opened: bool,
         #   (对账纠偏/重观察回读的可见性保留)。
         if opened:
             return
+        if f != 'board':
+            # 观察纠偏写的行(如备战画面 op 观察上报的上阵行)带来的羁绊变化落
+            # 章内变化块并注明来源,不丢;观察族的 board 行只推进基准
+            board.note_dropped(scr, row, idx, BOARD_NOTE_OBS_FIX)
         if f in _OBS_NOTE_SKIP:
             return
         after = row.get('after')
@@ -1527,8 +1568,11 @@ def _consume_row(row: dict[str, Any], scr: Screen, opened: bool,
         # 读数、前面是它自己的前排/后排行),新值第一次出现在它的快照里
         # → 派生行回挂到锚点后面。
         # 未注册画面 op 的行不回挂:它的因果行(同一个 op 写的上阵行)本来就不
-        # 进变化表(下方 unreg 分支),回挂只会把羁绊变化挂到不相干的行后面
-        if not unreg:
+        # 进变化表(下方 unreg 分支),回挂只会把羁绊变化挂到不相干的行后面;
+        # 它的羁绊变化落章内变化块并注明来源
+        if unreg:
+            board.note_dropped(scr, row, idx, BOARD_NOTE_UNREGISTERED)
+        else:
             board.attach_dropped(scr, row, idx)
         return
     prev_pack = prev_of.get(idx)
@@ -1558,7 +1602,9 @@ def _consume_row(row: dict[str, Any], scr: Screen, opened: bool,
         return
     if unreg:
         # 未注册画面 op 的非 obs 行:一律走尾注显示(pipeline §4「挂当前
-        # 画面章尾注 + 记缺口」),禁静默混入动作状态变化表
+        # 画面章尾注 + 记缺口」),禁静默混入动作状态变化表;它带来的羁绊
+        # 变化照旧不丢,落章内变化块并注明来源
+        board.note_dropped(scr, row, idx, BOARD_NOTE_UNREGISTERED)
         return
     if family == 'logic_action':
         # 动作效果因果归属:效果写入先于其回执落盘 → 缓冲,待该动作回执
@@ -1660,10 +1706,8 @@ def _build_section(kind: str, node: NodeInfo | None,
     # 组尾扫尾:无回执认领的挂起效果写入(组末动作的效果在组边界前落盘、
     # 回执随节点翻转行归入下一组等形态)→ 最后画面章章内变化块(防静默
     # 丢行);挂起区跨章时归最后章(罕见形态,可见性优先于章精确)。
-    # 搬走即清空,与回执认领两处同纪律:board 回挂锚点指向这里时随之失效
     if sec._pending_deltas and sec.screens:
         sec.screens[-1].trailing_changes.extend(sec._pending_deltas)
-    sec._pending_deltas.clear()
     for s in sec.screens:
         # 未注册画面 op 聚合尾注(pipeline §4「挂尾注 + 记缺口」;同章同
         # actor 一条带计数,按 actor 名排序保确定性)
