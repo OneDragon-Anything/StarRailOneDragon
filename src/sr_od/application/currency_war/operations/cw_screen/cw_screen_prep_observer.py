@@ -836,7 +836,8 @@ class BattlePrepObserverBase(ScreenObserver):
         """把鼠标移到固定的停放点(画面左下角显示 UID 的位置,bot 每次停光标用的同一点)。
 
         装了模拟后端 → 不移、返回假(与 ``CwOperation.park_cursor`` 同一道守卫:模拟后端
-        下没有光标可停)。本方法不经过 op 实例,直接调控制器层。
+        下没有光标可停)。本方法不经过 op 实例,直接调控制器层;上下文还没接上控制器时
+        没有鼠标可移,同样返回假。
 
         Args:
             ctx: 运行上下文(提供 controller)。
@@ -846,8 +847,11 @@ class BattlePrepObserverBase(ScreenObserver):
         """
         if cw_sim_ports.sim_backend_installed():
             return False
-        ctx.controller.park_cursor(SrOperation.PARK_POINT,
-                                   before_wait=0.1, after_wait=0.2)
+        controller = ctx.controller
+        if controller is None:
+            return False
+        controller.park_cursor(SrOperation.PARK_POINT,
+                               before_wait=0.1, after_wait=0.2)
         return True
 
     def wants_state(self, ctx: SrContext) -> bool:
