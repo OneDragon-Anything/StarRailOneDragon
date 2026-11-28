@@ -10,22 +10,21 @@
 
 形态(画面 op 两段式:观察 node → 决策动作 node,直继承 SrOperation):
 观察 node = 画面身份门(id_mark「标识-本场对局首领」,miss = round_fail
-返回主循环重新判定)+ 三读数一次读 → ``report_screen_briefing_obs`` 落状态容器
-(统一写语义:读到非空恒覆写 / 读空跳过写——读缺=跳过写项目口径;
-简报三读数一局内恒定,重读自愈首次误读,跨局残留由每局状态容器每局全新创建/丢弃
-挡死;match/gs 缺席跳过)→ obs 挂实例属性进决策 node。**词缀效果
-点采与效果账本登记留在观察侧**(依赖 OCR 逐词缀点采,摸帧逻辑不进
-kernel):每次进简报屏都重读重采,点采对注册表比对自身幂等(一致即
-跳过,无重复收集)。决策动作 node = 落地复查顶部(「下一步」已发 →
-标识不在 = 已离开简报 → success 返回主循环(wait=BRIEFING_SETTLE_S);标识在 =
-点击未落地 → 重点)→ 点「下一步」+ 置位 → round_wait 循环推进(不烧
-节点重试预算;不收敛 = 策略实现 bug 响亮暴露,无防御上限)。本屏 sim
-分支 = 不适用(sim 无对应画面段),等价判据主要支撑 = 实机已登记行为测试 +
-写入流交叉核对(测试面 = sr-od-test test_obs_arch_phase_screens.py)。
+返回主循环重新判定)+ 调底层函数 ``observe_briefing_screen`` 一次(同目录
+cw_screen_briefing_observer.py:认一遍 + 上报——三读数落状态容器,统一写语义:读到非空恒覆写 /
+读空跳过写;词缀登记进效果账本。``analyze_screen`` 在简报画面上调的也是它,识别只有那一段)。
+首领名归一失败 = 这一轮失败,零写零上报返回主循环重新观察。成功以后才点词缀采效果
+(依赖 OCR 逐词缀点采,摸帧逻辑不进 kernel;点哪里取自认一遍的读数;每次进简报屏都重读重采,
+点采对注册表比对自身幂等,一致即跳过,无重复收集)。决策动作 node = 落地复查顶部(「下一步」
+已发 → 标识不在 = 已离开简报 → success 返回主循环(wait=BRIEFING_SETTLE_S);标识在 =
+点击未落地 → 重点)→ 点「下一步」+ 置位 → round_wait 循环推进(不烧节点重试预算;
+不收敛 = 策略实现 bug 响亮暴露,无防御上限)。本屏 sim 分支 = 不适用(sim 无对应画面段),
+等价判据主要支撑 = 实机已登记行为测试 + 写入流交叉核对(测试面 = sr-od-test 的
+operations/cw_screen/test_cw_screen_briefing_observer.py、operations/test_cw_entry_start.py)。
 """
 import contextlib
 import time
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
@@ -36,15 +35,10 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_screen_report.briefing import (
     CwScreenBriefingObs,
-    report_screen_briefing_obs,
 )
 from sr_od.application.currency_war.obs.cw_briefing_obs import (
-    clean_boss_names_by_lcs,
     load_affix_effects_from_file,
     read_affix_effect,
-    read_affixes_with_pos,
-    read_bosses,
-    read_briefing_enemy_difficulty,
     save_affix_screenshot,
     write_affix_effects,
 )
@@ -52,8 +46,16 @@ from sr_od.application.currency_war.operations.cw_operation_base import CwOperat
 from sr_od.application.currency_war.operations.cw_screen.cw_flow_const import (
     BRIEFING_SETTLE_S,
 )
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_briefing_observer import (
+    observe_briefing_screen,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 
 class CwScreenBriefing(CwOperation):
@@ -71,101 +73,65 @@ class CwScreenBriefing(CwOperation):
         # 标识不在 = 已离开简报(过渡完成)→ success 返回主循环;标识在 =
         # 点击未落地 → 重点。
         self._click_pending: bool = False
-        # 观察结果(观察 node 产物,决策动作 node 消费)。
-        self._obs: CwScreenBriefingObs | None = None
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """画面身份门 + 三读数一次读 → report 落状态容器(读到必写/读空跳过)+ 词缀效果采集。
+        """画面身份门 + 调底层函数一次(认一遍 + 上报)→ 成功后点词缀采效果。
 
         门 miss = round_fail 早退交编排壳按步分流(现役首闸同 status)。
-        门 hit → 三读数一次读(同帧同源)→ ``report_screen_briefing_obs``
-        落状态容器 → obs 挂实例属性。三读数每次进简报屏都重读(无已读跳过
-        守卫——一局内恒定,重读成本 = 区域 OCR,自愈首次误读);词缀
-        效果点采对注册表比对自身幂等(一致即跳过,无重复收集);点采
-        失败不阻塞推进(best-effort;write_affix_effects 本轮内存不生效,
-        下轮 import 生效)。"""
+        门 hit → 底层函数把这一帧的读数写进状态容器(sim 装配下换成生成器产物)。
+        三读数每次进简报屏都重读(无已读跳过守卫——一局内恒定,重读成本 = 区域 OCR,
+        自愈首次误读);词缀效果点采对注册表比对自身幂等;点采失败不阻塞推进
+        (best-effort;write_affix_effects 本轮内存不生效,下轮 import 生效)。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, CwScreenBriefing.SCREEN_NAME, CwScreenBriefing.MARK_AREA,
                 crop_first=False).is_success:
             return self.round_fail('非简报屏')
         # 读屏点改道(sim 统一金路径生成器):装了后端 → 生成器产物
-        #(经同名 report 落状态容器);否则执行原读链。live 读链早退形态(boss
-        # 两段归一失败 round_fail)原样返回主循环。
+        #(经同名 report 落状态容器);否则调底层函数。首领归一失败 = round_fail
+        # 原样返回主循环。
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenBriefing.SCREEN_NAME, self._observe_live)
         if isinstance(obs, OperationRoundResult):
             return obs
-        self._obs = obs
         return self.round_success(wait=0)
 
     def _observe_live(self) -> 'CwScreenBriefingObs | OperationRoundResult':
-        """live 观察读链(读屏点改道原样迁移;sim 生成器产物不走本链)。
+        """live 观察读链:调底层函数一次,成功以后点词缀采效果(sim 生成器产物不走本链)。
 
-        三读数一次读 + 词缀效果点采 + report 落状态容器;boss 读数两段归一
-        失败 = round_fail 早退(零写零上报返回主循环重新观察),由调用 node 原样
-        返回主循环。"""
-        screen = self.last_screenshot
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        # 敌人词缀(名+center,mechanics_fit 输入):每次进简报屏都重读重采。
-        _affixes_pos: list[tuple[str, Point]] = read_affixes_with_pos(self.ctx, screen)
-        if _affixes_pos:
-            log.info('简报词缀读得(观察): %s', [n for n, _ in _affixes_pos])
+        读数都取自没点过词缀的画面(效果浮层都弹出来以后不读数)。首领名归一失败 =
+        round_fail 早退(零写零上报),由调用 node 原样返回主循环。"""
+        result = observe_briefing_screen(
+            self.ctx, self.last_screenshot, session=self._session())
+        briefing = result.briefing
+        if result.boss_name_unlisted or briefing is None:
+            # 归一失败 = 观察失败:本轮早退,零写零上报(外循环重观察重读)。
+            log.warning('简报首领 boss 名两段归一失败,观察失败交回重读(零写零上报): %s',
+                        result.reading.bosses)
+            return self.round_fail('boss 读数两段归一失败(①精确/②LCS 皆未中),零写零上报交回重观察')
+        affixes_pos = result.reading.affixes_pos
+        if affixes_pos:
+            log.info('简报词缀读得(观察): %s', [n for n, _ in affixes_pos])
             # 词缀效果采集(随迁职责):每词缀点采 OCR 效果,与注册表
             # 比对,新名/不一致 → 截图 + 写回注册表(best-effort)。
             with contextlib.suppress(Exception):
-                _updates = self._collect_affix_effects(dict(_affixes_pos))
+                _updates = self._collect_affix_effects(dict(affixes_pos))
                 if _updates:
                     write_affix_effects(_updates)
-            # 词缀运行时登记插入位置(效果账本 source='affix';登记体自身按
-            # 已登记条目幂等兜底)。命中结构化注册(cw_affix_effects
-            # .AFFIX_EFFECT_SPECS)才入账本;best-effort 失败不阻塞点
-            # 「下一步」(登记面纪律 = 效果域登记 best-effort)。
-            if _match is not None:
-                try:
-                    from sr_od.application.currency_war.kernel.cw_affix_effects import (
-                        register_affixes_from_names,
-                    )
-                    _reg = register_affixes_from_names(
-                        _match.session, [n for n, _ in _affixes_pos])
-                    if _reg:
-                        log.info('[cw-briefing] 词缀效果账本登记: %s', _reg)
-                except Exception as e:   # noqa: BLE001  登记面失败不阻塞
-                    log.warning(f'[cw-briefing] 词缀效果账本登记失败(不阻塞): {e}')
-        # 位面序真值:每次进简报屏都重读;读得 → 两段转换归一(线分 boss
-        # 分量消费端规范名;①精确命中/②LCS)→ report 恒覆写(自愈首次误读);
-        # 读空 → report 跳过写(不擦同局已读真值);归一失败(任一候选
-        # 两段皆不中)→ 观察失败 round_fail 零写零上报返回主循环重新观察
-        # (op-layer.md §1.1 观察标准化门;禁带病上报)。
-        _bosses = read_bosses(self.ctx, screen)
-        _cleaned = clean_boss_names_by_lcs(_bosses) if _bosses else None
-        if _bosses and _cleaned is None:
-            # 转换失败 = 观察失败:本轮早退,零写零上报(obs 不组装、
-            # report 不触发;外循环重观察重读)。
-            log.warning('简报首领 boss 名两段归一失败,观察失败交回重读(零写零上报): %s',
-                        _bosses)
-            return self.round_fail('boss 读数两段归一失败(①精确/②LCS 皆未中),零写零上报交回重观察')
-        if _bosses:
-            log.info('简报首领读得(位面序,两段转换归一后,观察): %s', _cleaned)
+        if result.reading.bosses:
+            log.info('简报首领读得(位面序,两段转换归一后,观察): %s',
+                     result.reading.bosses_canonical)
         else:
             # 空读也要可见(读空 = report 跳过写,与读得覆写可区分)。
             log.info('简报首领未读到(read_bosses 空:区域-首领行 OCR 无 4-8 字中文名)')
-        # 敌人难度数值(简报「敌人难度N」;恒稳开局基线):每次重读,
-        # 读到 report 恒覆写(一局内恒定,覆写无损失;读空跳过)。
-        _diff = read_briefing_enemy_difficulty(self.ctx, screen)
-        if _diff is not None:
-            log.info('简报敌人难度读得(观察): %s', _diff)
-        obs = CwScreenBriefingObs(
-            on_screen=True,
-            enemy_affixes=[n for n, _ in _affixes_pos],
-            plane_bosses=list(_cleaned) if _cleaned else None,
-            enemy_difficulty=_diff,
-            screen=screen)
-        if _gs is not None:
-            report_screen_briefing_obs(_gs, obs)
-        return obs
+        if result.reading.enemy_difficulty is not None:
+            log.info('简报敌人难度读得(观察): %s', result.reading.enemy_difficulty)
+        return briefing
+
+    def _session(self) -> 'StrategySession | None':
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=10)

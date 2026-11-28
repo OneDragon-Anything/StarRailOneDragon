@@ -107,12 +107,15 @@ src/one_dragon/base/screen/
 观察器这一路的规矩：
 
 - **异常不吞**：观察器写状态，吞了会让调用方拿着没写进去的状态去动作。`observe` 抛出的异常由 `analyze` 包成 `AnalyzeScreenError` 往外报。读数转不成 JSON 时只把 `extras` 置空、照常返回，不影响别的内容。
-- **写没写进状态由回执说清**：`state_sync.written` 为真，表示状态容器里的数据可以当这一帧的结果用。为假时 `reason` 是三句里的一句：没有对局上下文（`CwMatchContextBegin` 还没调）、传的是历史图（只读不写对局状态）、识别到没建档的东西（采集停机钩子触发过，原因代码在 `halt_reason`）。
+- **写没写进状态由回执说清**：`state_sync.written` 为真，表示状态容器里的数据可以当这一帧的结果用。为假时 `reason` 是一句说明。通用的三句（常量在 `currency_war/operations/cw_screen/cw_screen_observer.py`）：没有对局上下文（`CwMatchContextBegin` 还没调）、传的是历史图（只读不写对局状态）、识别到没建档的东西（采集停机钩子触发过，原因代码在 `halt_reason`）。个别画面另有一句自己的，写在那个画面的观察器模块顶部（简报：首领名字对不上名单，这一帧状态一步没写，读数照给）。
 - **历史图不写状态**：传截图路径读的图不属于正在跑的那一局，读数照给（`extras` 是图里自己的值），对局状态一个字不写。
 - **不判「有没有运行中的任务」，也不加锁**:`analyze` 不查 `run_slot`,也不因为「有任务在跑」拒绝写。依据是货币战争的规矩——bot 运行期间 agent 不会同时来读屏，手动局里 agent 调工具是一件一件执行的（货币战争开发 skill 入口文件 §1.3 铁律）；同一时间只有一个写者是靠用法保证的。
 - **停光标不归观察器**：鼠标由 `analyze` 在截图前统一停到停放点，观察器自己不挪鼠标；它读数链里「再读一帧」的门会自己再截图，这时光标还停在停放点。
 
-现在登记了观察器的画面是货币战争备战家族五个：`货币战争-备战`、`货币战争-备战-免战`、`货币战争-备战-选择主角`、`货币战争-备战-茶歇预告`、`货币战争-备战-开商店`。观察器在 `currency_war/operations/cw_screen/cw_screen_prep_observer.py`。bot 的画面 op 和观察器调的是同一个底层函数 `observe_prep_screen`（同文件）：它先调 `currency_war/obs/cw_observe_full.py::read_prep_frame` 认一遍，再按认到的读数写对局状态。
+现在登记了观察器的画面都在货币战争。观察器的公共部分（取对局上下文、调底层函数、回执和原因的先后）在 `currency_war/operations/cw_screen/cw_screen_observer.py`，一个画面一个子类；bot 的画面 op 和观察器调的是同一个底层函数——它先认一遍，再按认到的读数写对局状态：
+
+- 备战家族五个：`货币战争-备战`、`货币战争-备战-免战`、`货币战争-备战-选择主角`、`货币战争-备战-茶歇预告`、`货币战争-备战-开商店`。底层函数 `cw_screen_prep_observer.py::observe_prep_screen`，认一遍是 `currency_war/obs/cw_observe_full.py::read_prep_frame`。
+- 简报 `货币战争-简报`。底层函数 `cw_screen_briefing_observer.py::observe_briefing_screen`，认一遍是 `currency_war/obs/cw_briefing_obs.py::read_briefing_frame`。
 
 ## 画面额外识别器（per-screen recognizer）
 

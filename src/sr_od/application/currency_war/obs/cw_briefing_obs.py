@@ -1,15 +1,18 @@
-"""货币战争 简报屏观测(对局开始):敌人词缀 + 位面首领 + 本局奇遇伙伴。
+"""货币战争 简报屏的读法:敌人词缀 + 位面首领 + 敌人难度 + 本局奇遇伙伴。
 
-简报屏(``货币战争-简报``)OCR reads:``read_affixes``/``read_bosses``/
-``read_oddity_partner_name``/``read_affix_effect``
-+ 词缀效果采集落盘(``affix_effects_data.py`` 运行时自写,写端 = ``write_affix_effects``,
-生产调用方 = ``operations/cw_screen/cw_screen_briefing.py::CwScreenBriefing._collect_affix_effects``
-简报词缀点采链)。
+入口是 :func:`read_briefing_frame`(认一遍):四个读法各读一次,再给首领名做一次归一。
+全项目只有 ``observe_briefing_screen``(operations/cw_screen/cw_screen_briefing_observer.py)调它:
+画面 op 和画面观察器调的都是那一个函数,识别只有这一段。
+
 词缀读链带**禁用态过滤**(词缀章叠红斜杠 = 被吸星魔王禁用,不上报;判别常量
 与五道门口径见 ``find_disabled_affix_x_intervals`` 上方常量注释)。
 下游:状态容器 ``enemy_affixes`` → 线分词缀分量(cw_affinity_table 吃怕表+泛化层)
-;``plane_bosses`` → 线分 boss 分量(``cw_affinity_table.BOSS_AFFINITY``;统一
+;``plane_bosses`` → 线分 boss 分量(``cw_affinity_table.BOSS_AFFINITY`;统一
 阵容评分迭代批 2 起;字段语义 = cw_game_state 对应字段注释)。
+
+词缀效果原文不在这里读:它要点一下词缀、等浮层弹出来才能读,是动作不是认图。
+读法 :func:`read_affix_effect` 和落盘的几个函数给 bot 的画面 op 用
+(``CwScreenBriefing._collect_affix_effects``),排在认一遍之后。
 
 共享 helper(``_area_rect``/``_ocr``/``BRIEFING_SCREEN``)在 ``cw_obs_core``。
 """
@@ -18,6 +21,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
@@ -136,15 +140,22 @@ def is_disabled_affix_box(box_x1: float, box_x2: float,
     return any(ix1 < box_x2 and box_x1 < ix2 for ix1, ix2 in disabled_intervals)
 
 
+#: 词缀章最左边是图标。文字识别会把图标认成一个符号或数字,粘在名字前面
+#: (「1忽快忽慢」「￥灼热轰炸」);带数字的会被下面的筛整条丢掉。名字本身是汉字,
+#: 中间可以有「·」(侵蚀·随从强化),所以只去掉开头不是汉字、也不是「·」的字符。
+_AFFIX_NAME_PREFIX = re.compile(r'^[^一-鿿·]+')
+
+
 def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Point]]:
     """简报词缀行 → ``(词缀名, center)`` 列表(center 用于 click 弹 tooltip 采效果)。
 
-    读简报「区域-词缀行」area OCR → 词缀文字(滤数字/符号/短噪声)+ 其 center。
+    读简报「区域-词缀行」area OCR → 词缀文字(去掉开头粘上的图标字符,再滤数字/符号/
+    短噪声)+ 其 center。
     下游 = 线分词缀分量(``cw_affinity_table`` 吃怕表:注册名查表 + 未注册名
     含独立强敌键「红绿灯」经强敌表消费);未知词缀透传(未登记线走兜底泛化)。
     读不到 / area 缺 → [](不覆盖状态容器 ``enemy_affixes``)。
     **被禁用词缀不上报**(词缀章叠红斜杠,判别 = ``find_disabled_affix_x_intervals``;
-    单点过滤——extras.affixes / 状态容器 enemy_affixes / 词缀效果点采链
+    单点过滤——给 agent 看的结果 / 状态容器 enemy_affixes / 词缀效果点采链
     都经本函数,禁用词缀一并退出点采,效果注册表不收已禁用词缀)。
 
     返回序 = **位置域序**(center.x 升序 = 词缀横条画面左→右):状态容器
@@ -163,7 +174,7 @@ def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Po
     disabled_intervals = find_disabled_affix_x_intervals(screen, rect)
     out: list[tuple[str, Point]] = []
     for r in _ocr(ctx, screen, rect):
-        name = r.data.strip()
+        name = _AFFIX_NAME_PREFIX.sub('', r.data.strip())
         # 词缀名:中文为主,2-7 字(第二位面强化6/前后台熄火5/火之熄火4/同步行动4);滤数字/符号/短噪声
         if 2 <= len(name) <= 7 and re.search(r'[一-鿿]', name) and not re.search(r'\d', name):
             if is_disabled_affix_box(r.x, r.x + r.w, disabled_intervals):
@@ -171,15 +182,6 @@ def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Po
             out.append((name, r.center))
     out.sort(key=lambda item: item[1].x)
     return out
-
-
-def read_affixes(ctx: SrContext, screen: MatLike) -> list[str]:
-    """简报词缀行 → 敌人词缀 OCR 原名列表(``read_affixes_with_pos`` 派生,只取名)。
-
-    保留 ``list[str]`` 签名兼容下游(``obs/recognizers/briefing_recognizer.py`` 简报识别器纯读复用)。
-    需要 center 点词缀采效果 → 用 ``read_affixes_with_pos``。
-    """
-    return [name for name, _ in read_affixes_with_pos(ctx, screen)]
 
 
 def read_detail_affixes(ctx: SrContext, screen: MatLike) -> list[str]:
@@ -260,13 +262,16 @@ def read_bosses(ctx: SrContext, screen: MatLike) -> list[str]:
     rect = _area_rect(ctx, '区域-首领行', BRIEFING_SCREEN)
     if rect is None:
         return []
-    bosses: list[str] = []
+    bosses: list[tuple[str, float]] = []
     for r in _ocr(ctx, screen, rect):
         name = r.data.strip()
         # boss 名:6 字中文为主(增熵能源集团/火线动力机甲/银甲武装公司);滤「阵营」label(2字)/数字/符号
         if 4 <= len(name) <= 8 and re.search(r'[一-鿿]', name) and not re.search(r'\d', name):
-            bosses.append(name)
-    return bosses
+            bosses.append((name, r.center.x))
+    # 返回序 = 画面从左到右(位面序):文字识别引擎不保证返回顺序,按 center.x 排序
+    # (等值 x 保持识别顺序,同 read_affixes_with_pos)。
+    bosses.sort(key=lambda item: item[1])
+    return [name for name, _ in bosses]
 
 
 def read_oddity_partner_name(ctx: SrContext, screen: MatLike) -> str:
@@ -279,8 +284,8 @@ def read_oddity_partner_name(ctx: SrContext, screen: MatLike) -> str:
     读「读区-奇遇名」area OCR → 名牌文字;读区矩形只含名牌行(上避开标签行、
     下避开说明行),全图 OCR 路径按行框与读区 70% 重叠过滤。
     滤噪口径 = ``read_bosses`` 收窄(伙伴名 2-6 字中文滤数字;boss 名 4-8 字)。
-    纯读(不 click/不写全局,同 ``read_bosses``),消费面 = briefing 识别器
-    extras ``oddity_partner_name``;状态容器不接(奇遇伙伴读数现无策略消费位)。
+    纯读(不 click/不写全局,同 ``read_bosses``),进给 agent 看的结果的 ``oddity_partner_name`` 键;
+    状态容器不接(奇遇伙伴读数现无策略消费位)。
     """
     rect = _area_rect(ctx, '读区-奇遇名', BRIEFING_SCREEN)
     if rect is None:
@@ -317,8 +322,8 @@ def clean_boss_names_by_lcs(names: list[str]) -> list[str] | None:
     精确命中规范名(输入已是规范名 → ①段原样返回);②不中再 LCS 相似
     匹配(``lcs_resolve_strict``,阈值过滤 + 次高分差拒判)。
     失败语义:任一读数两段皆不中 ∨ LCS 近分歧义 = 转换失败 → 返回 None,
-    调用方 ``observe`` 据此 round_fail 零写零上报返回主循环重新观察(禁原名透传
-    带病上报——错名直接进线分 boss 分量)。
+    调用方 ``observe_briefing_screen`` 据此判这一帧观察失败,什么都不写;bot 的画面 op
+    收到以后这一轮失败,返回主循环重新观察(禁原名透传带病上报——错名直接进线分 boss 分量)。
     """
     from sr_od.application.currency_war.data.cw_enemy_data import (
         BOSS_MECHANICS,
@@ -342,6 +347,43 @@ def clean_boss_names_by_lcs(names: list[str]) -> list[str] | None:
             return None
         out.append(canon)
     return out
+
+
+@dataclass
+class BriefingFrameReading:
+    """简报一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素;每一项都是读这一帧时的值。
+
+    读不到的值:列表给空、名字给空字符串、数字给 ``None``,不伪造。
+    """
+
+    #: 敌人词缀:(名字, 文字框中心),按画面从左到右。
+    affixes_pos: list[tuple[str, Point]] = field(default_factory=list)
+    #: 三位面的首领名,画面上的原名,按位面顺序(画面从左到右)。
+    bosses: list[str] = field(default_factory=list)
+    #: 首领名归一到名单里的规范名。``None`` = 没读到首领名,或者读到了但有对不上名单的
+    #: (哪种情况看 ``bosses`` 空不空)。
+    bosses_canonical: list[str] | None = None
+    #: 敌人难度(画面左下「敌人难度N」)。
+    enemy_difficulty: int | None = None
+    #: 本局奇遇伙伴名(右下「本局奇遇」名牌),文字识别的原名。
+    oddity_partner_name: str = ''
+
+
+def read_briefing_frame(ctx: SrContext, screen: MatLike) -> BriefingFrameReading:
+    """认一遍:从一张简报截图读出全部读数。
+
+    四个读法各读一次,再给首领名做一次归一。不点击、不截图、不写状态——写状态在
+    ``observe_briefing_screen``。
+    """
+    affixes_pos = read_affixes_with_pos(ctx, screen)
+    bosses = read_bosses(ctx, screen)
+    return BriefingFrameReading(
+        affixes_pos=affixes_pos,
+        bosses=bosses,
+        bosses_canonical=clean_boss_names_by_lcs(bosses) if bosses else None,
+        enemy_difficulty=read_briefing_enemy_difficulty(ctx, screen),
+        oddity_partner_name=read_oddity_partner_name(ctx, screen),
+    )
 
 
 def read_affix_effect(ctx: SrContext, screen: MatLike, affix_name: str) -> str:

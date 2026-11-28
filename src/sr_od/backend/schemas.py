@@ -30,13 +30,15 @@ class StateSync:
     Attributes:
         written: 状态容器里的观察数据现在能不能当作这一帧的结果来用。观察写进去了、
             并且这一帧没有采集停机钩子触发过,才是真。
-        reason: ``written`` 为假的原因,为真时是 ``None``。取值是一个封闭集,共三句,都由
-            画面观察器产出(文案的常量住在 ``cw_screen_prep_observer``):
+        reason: ``written`` 为假的原因,为真时是 ``None``。都由画面观察器产出。通用的三句
+            (文案的常量住在 ``cw_screen_observer``):
             「没有对局上下文，先调 CwMatchContextBegin」(没有对局容器,或容器里没有会话;
             下一步是调一次开局原语)/「传的是历史图，只读不写对局状态」(调用方传的是图片
             路径,读数照样在 ``extras`` 里,状态一个字不写)/「识别到没建档的东西，本帧的
-            状态不可用」(采集停机钩子触发过,原因代码见 ``halt_reason``)。不设「读数不
-            完整」这一种:某个域没读到时照 bot 的规矩保旧值不写,整帧照写。
+            状态不可用」(采集停机钩子触发过,原因代码见 ``halt_reason``)。另有个别画面自己
+            的一句,写在该画面观察器模块的顶部(简报:「首领名字对不上名单，本帧的状态不可用」
+            ——读到了首领名但没有一个对得上名单,这一帧状态一步没写,读数照样在 ``extras`` 里)。
+            不设「读数不完整」这一种:某个域没读到时照 bot 的规矩保旧值不写,整帧照写。
         halt_reason: 这一帧触发过的采集停机钩子的原因代码,没有就是 ``None``。现在只有
             ``summon_unknown`` 一种(备战席有占着却认不出的东西)。对账对不上不进这个
             字段:MCP 这条路上的真失配只告警、不停机。
@@ -125,14 +127,16 @@ class StateSyncOut(BaseModel):
     reason: str | None = Field(
         default=None,
         description='written 为 false 的原因；written 为 true 时是 null。'
-                    '取值只有三种：'
+                    '通用的有三种：'
                     '「没有对局上下文，先调 CwMatchContextBegin」'
                     '（没有对局容器，或容器里没有会话；下一步是调一次 CwMatchContextBegin，'
                     '调完先读一次屏）/ '
                     '「传的是历史图，只读不写对局状态」（screenshot 传的是图片路径；'
                     '读数照样在 extras 里，状态一个字不写）/ '
                     '「识别到没建档的东西，本帧的状态不可用」（采集停机钩子触发过，'
-                    '原因代码见 halt_reason）')
+                    '原因代码见 halt_reason）。'
+                    '个别画面另有自己的一句：简报画面读到首领名、但没有一个对得上名单时是'
+                    '「首领名字对不上名单，本帧的状态不可用」（这一帧状态没写，读数照样在 extras 里）')
     halt_reason: str | None = Field(
         default=None,
         description='这一帧触发过的采集停机钩子的原因代码；没有就是 null。'

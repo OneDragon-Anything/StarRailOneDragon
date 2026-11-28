@@ -143,8 +143,8 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
   - 参数 dataclass 统一补 `from_dict`(run_operation JSON 通道构造要求);配套的 game state 给实体记录定位信息(下标或坐标,按实体归属的参数分类,策略层从 game state 取定位传参的前提)
   - 迁移按 op 切迭代(每 op 所有牵涉面一次改净),流程 = 设计→review→实施→review 四角色子代理流水线;设计稿归 CW 设计文档区 changes/ 迭代目录
 - **画面读数的两个入口**(都在 `analyze_screen` 精准命中画面后自动调,按画面名查表):
-  - 画面观察器(公共包基类 `ScreenObserver`,扫描器 `backend/screen_observer_scan.py`):读画面并写对局状态,交回读数(`extras`)和回执(`state_sync`,写明状态写没写进去、不能用时的原因)。货币战争备战家族五个画面(备战、免战、选择主角、茶歇预告、开商店)登记的是它——底层函数是 `operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen`,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它;它先调 `obs/cw_observe_full.py::read_prep_frame` 认一遍,再按认到的读数写对局状态。
-  - 画面识别器(`obs/recognizers/`,公共包基类 `ScreenRecognizer`):只交回读数、不写状态。货币战争的简报、投资环境、投资策略、结算、开拓商店、位面详情现在登记的是它。这些画面改成画面观察器以前,别往识别器里加新的读法;要加读法,先把这个画面统一成画面观察器。
+  - 画面观察器(公共包基类 `ScreenObserver`,扫描器 `backend/screen_observer_scan.py`):读画面并写对局状态,交回读数(`extras`)和回执(`state_sync`,写明状态写没写进去、不能用时的原因)。公共部分在 `operations/cw_screen/cw_screen_observer.py`:取对局上下文、调底层函数、定回执和原因的先后。一个画面从它派一个子类,子类只写三样:调哪个底层函数、怎么拼 `extras`、有没有这个画面自己的「没写」原因。bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是同一个底层函数;它先认一遍,再按认到的读数写对局状态。现在登记的有两类画面:货币战争备战家族五个(备战、免战、选择主角、茶歇预告、开商店;底层函数 `operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen`),和简报(底层函数 `operations/cw_screen/cw_screen_briefing_observer.py::observe_briefing_screen`)。
+  - 画面识别器(`obs/recognizers/`,公共包基类 `ScreenRecognizer`):只交回读数、不写状态。货币战争的投资环境、投资策略、结算、开拓商店、位面详情现在登记的是它。这些画面改成画面观察器以前,别往识别器里加新的读法;要加读法,先把这个画面统一成画面观察器。
 
 ### 1.5 影响面申报要对照的三样
 

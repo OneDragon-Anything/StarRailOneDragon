@@ -5,7 +5,7 @@
 HTTP 消费方直接读用,不必自己 OCR / 看图。环境名与刷新余量是「选哪个环境 / 刷不刷」决策的核心输入。
 
 **并发安全(关键)**:本 ``recognize`` 必须是**纯读** —— 不写 ``self.``、不写模块全局、不读写
-``cw_match.session``(同 ``briefing_recognizer``)。故:
+``cw_match.session``(画面识别器的公共约束,各画面识别器相同)。故:
 
 - ``env_names`` 经 ``cw_obs_core._area_rect`` 取 ``读区-环境名横带`` area + ``_ocr`` OCR +
   正则筛选 + center.x 排序(area 横带罩三张候选卡的卡名行,现有 ``读区-环境名`` 只对准中间卡)。

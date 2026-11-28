@@ -82,16 +82,15 @@ class FooRecognizer(ScreenRecognizer):
 
 参考实现（都在 `currency_war/obs/recognizers/`，不同纯读策略）：
 
-- `briefing_recognizer.py`（简报）：复用纯 reader `read_affixes`/`read_bosses`，纯 OCR + 正则，不写 session。
 - `settlement_recognizer.py`（结算）：复用纯函数 `parse_settlement_hp` + 全屏 OCR 命中 analyze 缓存；**不**复用需 plane/round 的 `read_round_outcome`。
 - `invest_strategy_recognizer.py`（投资策略）：自写 OCR `区域-卡名行` + 正则筛选项名。
-- 货币战争备战家族画面**没有识别器**：它们登记了画面观察器，走 `currency_war/operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen`（和 bot 的画面 op 调同一个函数）。
+- 货币战争的备战家族画面和简报画面**没有识别器**：它们登记了画面观察器，bot 的画面 op 调的也是同一个底层函数（见 [architecture.md](architecture.md)「画面观察器」节）。
 
 游戏业务侧参考（SIFT 头像识别 + tab 态分支）：
 
 - `treasures_lightward/obs/recognizers/tl_team_recognizer.py`（忘却之庭-编队）：读核心在同级 `obs/tl_team_obs.py`——tab 激活态按标签区亮度判别驱动左侧列表分支；队伍槽/网格/预设卡头像走脸库 `character_avatar` SIFT（`TemplateLoader` 特征缓存 + `feature_match_for_one`，与 `check_team_members_in_world` 同范式）；歧义以候选集诚实返回不硬猜。
 
-> 识别器只读不 click / 不写状态，这一条只对走识别器的画面成立。要读又要写状态的画面，做成画面观察器：认画面和上报是同一段代码，bot 的画面 op 调的也是它（见 [architecture.md](architecture.md)「画面观察器」节）。需 click 才能拿的信息（如简报词缀效果要点词缀弹 tooltip）不在 recognizer 产 —— 走 operation 流程或预采注册表（`affix_effects_data`）。
+> 识别器只读不 click / 不写状态，这一条只对走识别器的画面成立。要读又要写状态的画面，做成画面观察器：认画面和上报是同一段代码，bot 的画面 op 调的也是它（见 [architecture.md](architecture.md)「画面观察器」节）。要点击才能拿到的信息（如简报的词缀效果，要点词缀才弹出来）观察器和识别器都不做——那是动作，归 bot 的画面 op（`CwScreenBriefing._collect_affix_effects`）。
 
 ### OCR 缓存复用（省冗余 OCR）
 

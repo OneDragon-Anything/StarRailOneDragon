@@ -1,7 +1,7 @@
 # 位面简报(briefing · 货币战争-简报)
 
 > 代码 = `operations/cw_screen/cw_screen_briefing.py::CwScreenBriefing`(两 node 直继承 `SrOperation`)。职责:开局序列第一步的简报观察收敛单 op——读词缀/三 boss/敌人难度(report 落状态容器(GameState))+ 词缀效果采集(best-effort)+ 点「下一步」。路径根 = `src/sr_od/application/currency_war/`。
-> 两 node 直继承 `SrOperation`(合同 = [op-layer.md](op-layer.md) §1.1):观察 node = 画面身份门 → 三读数一次读 → `report_screen_briefing_obs` 落状态容器(三闸在 report 内);词缀效果点采/登记保留在观察侧。决策动作 node = 顶部落地复查(「下一步」已发 → 标识不在 = 已离开简报 → success 结束本次访问;标识在 = 未落地重点)→ 点「下一步」→ `round_wait` 循环推进(无防御上限;`node_max_retry_times=10` 在用值仅框架异常路径消费)。
+> 两 node 直继承 `SrOperation`(合同 = [op-layer.md](op-layer.md) §1.1):观察 node = 画面身份门 → 调底层函数 `observe_briefing_screen` 一次(认一遍 + 上报;`analyze_screen` 在简报画面上调的也是它,见 §3)→ 首领名归一失败 = 这一轮失败,零写零上报 → 成功以后才点词缀采效果(留在观察侧)。决策动作 node = 顶部落地复查(「下一步」已发 → 标识不在 = 已离开简报 → success 结束本次访问;标识在 = 未落地重点)→ 点「下一步」→ `round_wait` 循环推进(无防御上限;`node_max_retry_times=10` 在用值仅框架异常路径消费)。
 
 ## 1. 分发判定
 
@@ -14,13 +14,18 @@
 
 ## 3. 观察面
 
-单帧三读(消费 `obs/cw_briefing_obs.py`;**每次进屏都重读**,无已读跳过守卫——三读数一局内恒定,重读成本 = 区域 OCR,自愈首次误读):
+读屏与写状态的实现不在画面 op,在底层函数 `operations/cw_screen/cw_screen_briefing_observer.py::observe_briefing_screen`。MCP 的 `analyze_screen` 在简报画面上调的也是它(画面观察器 `BriefingObserver`):识别只有这一段,两边只是调用方不同。它做两步:
 
-- 词缀:`read_affixes_with_pos`(「区域-词缀行」OCR → 名 + center);
-- 位面序真值:`read_bosses`(「区域-首领行」)→ `clean_boss_names_by_lcs` 两段转换归一(boss_fit 消费端规范名;任一候选两段皆不中 = 转换失败,observe round_fail 不写不上报返回主循环重新观察,规范 = op-layer.md §1.1 观察标准化门);
-- 敌人难度:`read_briefing_enemy_difficulty`(「标识-敌人难度」→ `parse_enemy_difficulty`)。
+1. 认一遍 `obs/cw_briefing_obs.py::read_briefing_frame`:单帧四读,**每次进屏都重读**,无已读跳过守卫——读数一局内恒定,重读成本 = 区域 OCR,自愈首次误读。
+   - 词缀:`read_affixes_with_pos`(「区域-词缀行」OCR → 名 + center;名字开头被文字认成符号或数字的图标字符去掉);
+   - 位面序真值:`read_bosses`(「区域-首领行」,按画面从左到右)→ `clean_boss_names_by_lcs` 两段转换归一(boss_fit 消费端规范名);
+   - 敌人难度:`read_briefing_enemy_difficulty`(「标识-敌人难度」→ `parse_enemy_difficulty`);
+   - 奇遇伙伴名:`read_oddity_partner_name`(「读区-奇遇名」;只进给 agent 看的结果,状态容器不接)。
+2. 上报:首领读到了名字但归一失败(任一候选两段皆不中)= 这一步不做,交回失败(规范 = op-layer.md §1.1 观察标准化门);其余情况 `report_screen_briefing_obs` 落状态容器(三闸在 report 内),再把词缀登记进效果账本。
 
-词缀效果采集段 `_collect_affix_effects`:逐词缀点采(center 点击 → tooltip 弹出等待 → 截图 → `read_affix_effect`)→ 对注册表 `data/affix_effects_data.py` 最新(`load_affix_effects_from_file`)比对 → **新名/不一致才** `save_affix_screenshot` + 收集写回(`write_affix_effects`;写回本轮内存不生效,下轮 import 生效);OCR 采不到即跳过;best-effort 失败不阻塞点「下一步」。观察 payload = `CwScreenBriefingObs`;观察上报即对账边界 = `report_screen_briefing_obs` 落状态容器(三闸在 report 内;字段语义见 §6)。
+传历史图(不是刚从游戏窗口截的)或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`briefing_extras_of`)从同一份读数拼出,键集 = `BRIEFING_EXTRAS_DOC`。
+
+词缀效果采集段 `_collect_affix_effects`(在画面 op 里,排在底层函数之后;读数都取自没点过词缀的画面):逐词缀点采(center 点击 → tooltip 弹出等待 → 截图 → `read_affix_effect`)→ 对注册表 `data/affix_effects_data.py` 最新(`load_affix_effects_from_file`)比对 → **新名/不一致才** `save_affix_screenshot` + 收集写回(`write_affix_effects`;写回本轮内存不生效,下轮 import 生效);OCR 采不到即跳过;best-effort 失败不阻塞点「下一步」。观察 payload = `CwScreenBriefingObs`;观察上报即对账边界 = `report_screen_briefing_obs` 落状态容器(三闸在 report 内;字段语义见 §6)。
 
 ## 4. 动作面
 
@@ -47,7 +52,7 @@
 - `gs.plane_bosses`:语义 = 位面序真值(boss_fit 消费端规范名,经 `clean_boss_names_by_lcs` 两段转换归一;任一候选转换失败 = 观察失败,round_fail 不写不上报返回主循环重新观察,规范 = op-layer.md §1.1 观察标准化门);
 - `gs.enemy_difficulty`:恒稳开局基线(逐帧敌方难度读数真读到达即覆盖)。
 
-词缀效果采集/运行时登记插入位置保留在观察侧:每次进屏重读重采,点采对注册表 `data/affix_effects_data.py` 比对自身幂等(一致即跳过,无重复收集);登记 = `kernel/cw_affix_effects.py::register_affixes_from_names`(命中结构化注册才入账本;best-effort)。无落地登记件(三字段状态容器直写 = 观察写端,非动作发出登记)。
+词缀效果采集留在画面 op 的观察侧,排在读数之后:每次进屏重读重采,点采对注册表 `data/affix_effects_data.py` 比对自身幂等(一致即跳过,无重复收集)。词缀的运行时登记在底层函数的上报一步:`kernel/cw_affix_effects.py::register_affixes_from_names`(命中结构化注册才入账本;best-effort)。无落地登记件(三字段状态容器直写 = 观察写端,非动作发出登记)。
 
 ## 7. 子态与 overlay
 
@@ -60,5 +65,5 @@
 ## 9. 遥测与测试面
 
 - journal op 名 = 「位面简报」;日志前缀全集:`[cw-flow-briefing]`(act 落地复查 1 行)+ `[cw-briefing]`(词缀效果采集与账本登记,宿主 = `operations/cw_screen/cw_screen_briefing.py`)+ `[cw][briefing]` / `[cw!][briefing]`(新词条注册 / 垃圾值拒写 / 与已有读数不一致时不覆盖 / boss 名两段归一失败,宿主 = `obs/cw_briefing_obs.py`);观察三读数日志(「简报词缀读得(观察)」/「简报首领读得(位面序…)」/「简报首领未读到…」/「简报敌人难度读得(观察)」)及 boss 两段归一失败 warning(「简报首领 boss 名两段归一失败…」,观察失败不写不上报返回主循环重新识别画面)无前缀,检索键 = journal op 名 + 日志文本。
-- 测试:两 node 行为测试 + 写入流交叉核对 = `sr-od-test/test/sr_od/application/currency_war/test_obs_arch_phase_screens.py`(简报观察门 miss 早退/report/三字段写语义交叉核对;`_collect_affix_effects` 以 monkeypatch 摘除点采)。
+- 测试(都在 `sr-od-test/test/sr_od/application/currency_war/` 下):`operations/cw_screen/test_cw_screen_briefing.py`(观察节点:先读、后采效果;归一失败一下都不点)、`operations/cw_screen/test_cw_screen_briefing_observer.py`(底层函数与观察器:只读一次、归一失败零写、没有对局上下文不写)、`obs/test_cw_briefing_obs.py`(读法,归档帧)、`operations/test_cw_entry_start.py`(入口链上的接线)。
 - game 侧知识:首领出现后约 1s 动画完结、可点「下一步」(用户口述);画面档 = `assets/game_data/screen_info/currency_war_briefing.yml`。

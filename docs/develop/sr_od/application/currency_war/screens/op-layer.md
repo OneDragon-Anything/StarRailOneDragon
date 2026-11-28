@@ -140,7 +140,7 @@
 | `cw_node_obs.py` | 节点选项观测(遭遇/补给/伙伴 → 类型化 Option) |
 | `cw_node_reader.py` | 节点行类型识别(纯 CV;`read_node_sequence` 包装接入) |
 | `cw_megastar_obs.py` | 巨星观察域:候选检测(弹窗标签带限定 OCR 定卡 1..N + 逐卡立绘 SIFT 交叉验证,xy = 该卡标签中心 + 已登记卡身线随卡自带)+ 标准化失败裁决门(规范 = §1.1「观察标准化门」) |
-| `cw_briefing_obs.py` | 简报屏观测(敌人词缀 + 位面首领) |
+| `cw_briefing_obs.py` | 简报屏读法:认一遍 `read_briefing_frame`(敌人词缀 + 位面首领 + 敌人难度 + 奇遇伙伴名;只被 `observe_briefing_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_settlement_obs.py` | 结算屏观测(战后小队 HP) |
 | `cw_shop_refresh_obs.py` | 商店刷新钮标价/按钮态现场 OCR |
 | `cw_arbitration.py` | 观察层读数多源仲裁统一注册面 |
