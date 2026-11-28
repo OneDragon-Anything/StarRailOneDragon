@@ -389,10 +389,12 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
                             # op-layer.md §1.1))
     'encounter': 2,         # 遭遇屏 payload(域版本 2 = options 形状
                             # 升级 typed EncounterOption)
-    'supply': 3,            # 补给屏 payload(域版本 3 = SupplyOption
+    'supply': 4,            # 补给屏 payload(域版本 4 = SupplyOption 扩
+                            # kind/anchor_text 卡名行类型字段(箱组合卡/
+                            # 未知文本三分类;typed 选项结构扩字段 = 值形状
+                            # 变更,域版本 bump 契约);域版本 3 = SupplyOption
                             # 扩 extra_equips 附加装备元组(列 = 角色+装备组,
-                            #  过剩经费;typed 选项结构扩字段 = 值形状变更,
-                            # 域版本 bump 契约);域版本 2 = options
+                            #  过剩经费;域版本 2 = options
                             # 形状升级 typed SupplyOption)
     'event_choices': 1,     # 十事件屏 chosen_*(事件选择)
     'settlement': 1,        # 结算真值组 + hp 保底事件位
@@ -976,9 +978,11 @@ class EncounterPayload:
 @dataclass(frozen=True)
 class SupplyPayload:
     """补给屏附加:列数动态——通常4选1,效果改写3-5,勿写死
-    (读链 = obs/cw_node_obs.read_supply_options,角色识别标志定列、列 = 选项)。
+    (读链 = obs/cw_node_obs.read_supply_options,卡名行识别标志定列、列 = 选项)。
     options 元素 = SupplyOption(形状升级:裸 tuple(str,str,bool) →
-    typed;extra_equips 附加装备元组 additive,列 = 角色+装备组)。"""
+    typed;extra_equips 附加装备元组 additive,kind/anchor_text 卡名行
+    类型字段 additive,列 = 卡〔角色/武装箱/未知〕+装备组——卡类型
+    三分类单一源 = cw_events.SupplyOption.kind docstring)。"""
 
     options: list[SupplyOption] = field(default_factory=list)
 

@@ -69,9 +69,9 @@ class EncounterOption:
 @dataclass
 
 class SupplyOption:
-    """一个补给选项 = 一列(角色 + 随选装备组;选中一并获得,**非穿戴
-    语义**——角色入席不带装备、装备入栏,与现役发放语义一致;OCR/视觉
-    读,``read_supply_options`` 阶段5)。
+    """一个补给选项 = 一列(卡名行识别标志 + 随选装备组;选中一并获得,
+    **非穿戴语义**——角色入席不带装备、装备入栏,与现役发放语义一致;
+    OCR/视觉读,``read_supply_options`` 阶段5)。
 
     观察载荷契约(与策略无关的游戏事实载体,形状五方引用;决策语义单一
     源 = 策略层 supply.py,宪法五)。
@@ -83,12 +83,27 @@ class SupplyOption:
     extra_equips:列内其余装备名(OCR 原文,未归一;y 序 = equip 之后;
     归一同 equip 两段式;默认 () = 单装备布局,additive 字段——既有
     消费面(``equip/char/has_diamond``)零变化)。
+    kind:卡名行类型(值域封闭三值,additive 字段——既有消费面零变化):
+    'char' = 角色卡(char 为 roster 校验通过的 OCR 原文;缺省值,既有
+    构造点〔sim 占位等〕零改动,语义 = 常规角色卡形态)/
+    'supply_box' = 武装箱组合卡(卡名行命中武装箱名,原文在
+    anchor_text;奇遇「绷带猫把所有补给阶段角色改造成了装备箱」与
+    教学关「武装箱 5 选 1」两来源,实机帧证据 = 读链 docstring)/
+    'unknown' = 卡名行有文本但既非角色名也非武装箱(原文保留在
+    anchor_text——改卡构成的效果全集未穷尽〔绯绯狐类改角色档/装备
+    类型等〕,未知文本禁丢禁猜,观察覆盖自愈)。
+    anchor_text:卡名行识别标志 OCR 原文(kind='char' 时与 char 同值;
+    箱卡 = 武装箱名原文、unknown = 未识别原文,两者 char 恒空——
+    char 非空是「可入席角色」的唯一判据,消费方〔打捞发放/策略角色轴〕
+    按现有 char 布尔门零改动天然安全)。
     """
     idx: int
     char: str = ""
     equip: str = ""
     has_diamond: bool = False
     extra_equips: tuple[str, ...] = ()
+    kind: str = "char"
+    anchor_text: str = ""
 
 
 def _equip_value(equip: str) -> int:

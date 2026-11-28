@@ -214,10 +214,62 @@ def pair_refresh_counts_to_slots(
 # 「过剩经费」类修饰局):第一行 y≈648、**第二行 y≈748-749** —— 旧上界 735 使②
 # 整行漏读(10 选只读出 4,补给选卡输入读残)。上界放宽到 780:实测各帧 750-780
 # 无任何文本中心(最近下方元素「已选择/确认」在 y≥920,余量充足);①布局帧放宽
-# 前后结果逐一相同。
+# 前后结果逐一相同。箱卡组合帧(武装箱+装备)行位同①:箱名 cy≈565(卡名行
+# 即原角色名行位)、装备名 cy≈700,两带不额外分档。
 _SUPPLY_CHAR_Y: tuple[int, int] = (500, 600)
 _SUPPLY_EQUIP_Y: tuple[int, int] = (640, 780)
 _SUPPLY_CARD_CLICK_Y: int = 550   # 卡身选中 y(实机卡身选中行实测值;点卡身不开对话直接选中)
+# 装备文本 x 聚簇阈值(同列互距):归档帧实证列距 ~352、列内双排装备名
+# 文本中心 x 漂移 ≤~60(图标 x 列内稳定、名 x 因名长漂移),200 双侧余量在案;
+# 超阈值 = 邻列装备(裂簇防线)。
+_SUPPLY_COL_GAP: int = 200
+_SUPPLY_COL_X_TOL: int = 150      # 簇心归识别标志/孤儿判差与 SIFT 命中归簇共用容差
+# (实证:簇心 = 装备名 OCR 文本中心均值,非图标中心——名长右移显著;
+#  簇心-自身识别标志最差 ~112(5 字件名 × 2 字角色名,单排帧)、-邻识别标志 ≥~240,
+#  150 容差双侧余量 ~38/~90;样本属弱证据,超宽卡面理论形态可破,实机首遇补帧)
+# 钻装备名检测集单一源 = kernel/cw_obs_core.DIAMOND_EQUIP_NAMES(游戏装备
+# 真值,读数域共用)。本模块消费 = SIFT 模板筛(_sift_detect_diamonds)+
+# 归并纯函数内文本兜底(装备名精确匹配,any 遍历全列件名)。
+
+# ===== 卡名行类型判别(文本优先,不靠卡面图形)=====
+# 类型值域(单一源 = kernel/cw_events.SupplyOption.kind docstring;本模块
+# 只产三值封闭集,消费方按 SupplyOption 契约读)。
+SUPPLY_ANCHOR_KIND_CHAR: str = 'char'
+SUPPLY_ANCHOR_KIND_BOX: str = 'supply_box'
+SUPPLY_ANCHOR_KIND_UNKNOWN: str = 'unknown'
+
+# 武装箱名真值表(BWIKI 武装箱道具词条,cw_item_lookup 武装箱分类口径,
+# 2026-11-28 拉取;效果 = 点击开启从对应品质装备四选一,道具本体非装备,
+# 不在装备注册表)。表 = 真值登记面,判别走「武装箱」子串(:func:
+# _classify_anchor_text)——子串判别抗 OCR 噪声与「阿哈•简易武装箱」类
+# 分隔符变体(•/· 渲染不一),且角色注册表(cw_chars.CHARACTERS)无含
+# 「武装箱」的名字,零误判面。补给屏出现箱卡的已知途径:
+# ① 奇遇「绷带猫把所有补给阶段角色改造成了装备箱」(本局奇遇.md §2.10;
+#    实机帧 20261128_210838:五列全为「简易武装箱+装备」组合卡);
+# ② 教学关形态「武装箱 5 选 1」(补给画面卡简介在案,无帧存档——是否
+#    带装备行未采证,读链按可选装备行兼容);
+# ③ 进阶/特权/阿哈变体 = 同族道具,补给屏未见实帧,表全收防漏。
+SUPPLY_ANCHOR_BOX_NAMES: frozenset[str] = frozenset({
+    '简易武装箱', '进阶武装箱', '特权武装箱', '阿哈•简易武装箱',
+})
+_BOX_NAME_MARK: str = '武装箱'
+
+
+def _classify_anchor_text(text: str) -> tuple[str, str]:
+    """卡名行文本三分类(纯函数,判别序 = 角色 → 武装箱 → 未知)。
+
+    1. 角色名 roster 精确命中(get_char,与读链既有口径一致)→
+       (kind='char', OCR 原文);
+    2. 含「武装箱」子串 → (kind='supply_box', OCR 原文);
+    3. 其余 → (kind='unknown', OCR 原文)——未知文本不丢、保留原文
+       (改卡构成的效果全集未穷尽,原文供观察覆盖与排查,禁猜类型)。
+    """
+    from sr_od.application.currency_war.data.cw_chars import get_char
+    if get_char(text) is not None:
+        return SUPPLY_ANCHOR_KIND_CHAR, text
+    if _BOX_NAME_MARK in text:
+        return SUPPLY_ANCHOR_KIND_BOX, text
+    return SUPPLY_ANCHOR_KIND_UNKNOWN, text
 # 装备文本 x 聚簇阈值(同列互距):归档帧实证列距 ~352、列内双排装备名
 # 文本中心 x 漂移 ≤~60(图标 x 列内稳定、名 x 因名长漂移),200 双侧余量在案;
 # 超阈值 = 邻列装备(裂簇防线)。
@@ -264,37 +316,44 @@ def _sift_detect_diamonds(ctx: SrContext, screen: MatLike,
 
 
 def _group_supply_columns(
-        chars: list[tuple[int, str]],
+        anchors_in: list[tuple[int, str, str]],
         equips: list[tuple[int, int, str]],
         sift_hits: list[tuple[int, int]] | None = None,
 ) -> list[tuple[SupplyOption, int]]:
-    """补给选项归并纯函数(角色识别标志定列骨架 + 装备簇归识别标志 + 孤儿簇/
-    char-only 优雅降级;离线单测入口,OCR 读链只喂坐标与文本)。
+    """补给选项归并纯函数(卡名行识别标志定列骨架 + 装备簇归识别标志 + 孤儿簇/
+    无装备列优雅降级;离线单测入口,OCR 读链只喂坐标与文本)。
 
-    [输入坐标系] ``chars`` = (角色名文本中心 x, roster 校验后角色名);
-    ``equips`` = (装备名文本中心 x,中心 y, OCR 原文名);``sift_hits`` =
-    SIFT 钻命中点 (x, y) 列表(实机主通道产物,可选);坐标 = 1080p 游戏
-    空间像素。
+    [输入坐标系] ``anchors_in`` = (卡名行文本中心 x, 类型 kind, 文本)——
+    类型 = :func:`_classify_anchor_text` 三分类产物(char/supply_box/
+    unknown;识别标志 = 卡名行文本,与卡面图形无关);``equips`` =
+    (装备名文本中心 x,中心 y, OCR 原文名);``sift_hits`` = SIFT 钻命中
+    点 (x, y) 列表(实机主通道产物,可选);坐标 = 1080p 游戏空间像素。
     [输出] 列序(左→右 = 画面物理列序,与 ``SupplyOption.idx`` 及观察
     上报契约「列表序 = 画面物理列序」精确一致)的 (SupplyOption,点击 x)
     列表;点击 x = 有装备列簇首件(y 序)文本中心 x(单排布局与旧逐装备
-    点击点逐值一致)/ char-only 列角色识别标志 x(卡身点击 y 恒
+    点击点逐值一致)/ 无装备列卡名行识别标志 x(卡身点击 y 恒
     ``_SUPPLY_CARD_CLICK_Y``,由调用方补 Point)。
 
     归并规则(设计 §2.2,归档帧几何依据见常量注):
     1. 装备按 x 链式聚簇(x 序相邻互距 ≤ ``_SUPPLY_COL_GAP``);
-    2. 列骨架 = 角色识别标志(x 序)——每列恰一角色卡是画面稳定结构,列数
-       由此确定;零识别标志(角色名极端 OCR 全失读)兜底 = 装备 x 簇作骨架,
-       各簇自成 char='' 列;
+    2. 列骨架 = 卡名行识别标志(x 序)——每列恰一卡是画面稳定结构,列数
+       由此确定;识别标志类型三态都算列骨架(char/supply_box/unknown,
+       「构成可被效果改写」口径:类型不写死,箱卡/未知卡与角色卡同层
+       定列);零识别标志(卡名行极端 OCR 全失读)兜底 = 装备 x 簇作骨架,
+       各簇自成 char='' 孤儿列;
     3. 簇按簇心 x 归入最近识别标志,容差 ``_SUPPLY_COL_X_TOL``;超差(该列
-       角色名失读不并入邻列)或识别标志已被先到簇占用 = 孤儿簇自成列;
-    4. 无簇识别标志 = char-only 列(equip=''、extra_equips=——人才储备类
-       变体天然承接);
+       卡名行失读不并入邻列)或识别标志已被先到簇占用 = 孤儿簇自成列;
+    4. 无簇识别标志 = 无装备列(equip=''、extra_equips=——char-only
+       〔人才储备类〕/ 箱-only〔教学关形态〕天然同构承接);
     5. 列序 = 识别标志列(按识别标志 x)与孤儿簇(按簇首件 x)按 x 合并排序;
     6. 簇内按 y 排序 → ``equip`` 首件 + ``extra_equips`` 其余;
     7. ``has_diamond`` = SIFT 命中归簇(最近簇心 ≤ 容差)+ 文本兜底
        any(名 ∈ DIAMOND_EQUIP_NAMES)双通道任一(兜底遍历全列件名,
        「虫洞掘进钻头」类带钻字非钻名不误判)。
+    8. kind/anchor_text = 识别标志自带(char 列 char=anchor_text=原文;
+       箱/未知列 char=''、anchor_text=原文——char 非空恒 = 可入席角色,
+       消费方布尔门天然安全);孤儿簇列 = 三值全空(kind='char' 缺省形
+       ——卡名行失读的降级列,与既有 char='' 语义同形)。
     """
     sift_hits = list(sift_hits or ())
     # 1) 装备 x 链式聚簇(相邻间距 ≤ 阈值即同簇;列距 >> 阈值,裂簇/并簇
@@ -307,8 +366,8 @@ def _group_supply_columns(
             clusters.append([(ex, ey, ename)])
     # 簇心 = 簇内装备名 OCR 文本中心 x 均值(非图标中心)
     centers = [sum(e[0] for e in c) // len(c) for c in clusters]
-    # 2) 列骨架 = 角色识别标志
-    anchors = sorted(chars, key=lambda c: c[0])
+    # 2) 列骨架 = 卡名行识别标志
+    anchors = sorted(anchors_in, key=lambda a: a[0])
     # 3) 簇归识别标志:每簇取最近识别标志,≤容差且未被占 → 归入;否则孤儿簇
     cluster_to_anchor: dict[int, int] = {}
     taken: set[int] = set()
@@ -320,23 +379,23 @@ def _group_supply_columns(
                     and ai not in taken:
                 cluster_to_anchor[ci] = ai
                 taken.add(ai)
-    # 4/5) 列装配:识别标志列(有簇 = 装备列,无簇 = char-only 列)+ 孤儿簇
+    # 4/5) 列装配:识别标志列(有簇 = 装备列,无簇 = 无装备列)+ 孤儿簇
     # 列;排序 x 键 = 识别标志列取识别标志 x、孤儿簇取簇首件 x(列距 >> 簇心-识别标志
     # 最差距离,两键混排不翻转相邻列序)。
     anchor_to_cluster = {ai: ci for ci, ai in cluster_to_anchor.items()}
-    # 元素 = (排序 x,角色名,簇成员(y 序)|[],簇下标|None)
-    columns: list[tuple[int, str, list[tuple[int, int, str]], int | None]] = []
-    for ai, (ax, aname) in enumerate(anchors):
+    # 元素 = (排序 x,类型,识别标志文本,簇成员(y 序)|[],簇下标|None)
+    columns: list[tuple[int, str, str, list[tuple[int, int, str]], int | None]] = []
+    for ai, (ax, akind, aname) in enumerate(anchors):
         ci = anchor_to_cluster.get(ai)
         if ci is None:
-            columns.append((ax, aname, [], None))    # char-only 列
+            columns.append((ax, akind, aname, [], None))    # 无装备列
         else:
             members = sorted(clusters[ci], key=lambda e: e[1])
-            columns.append((ax, aname, members, ci))
+            columns.append((ax, akind, aname, members, ci))
     for ci, _members in enumerate(clusters):
         if ci not in cluster_to_anchor:
             members = sorted(clusters[ci], key=lambda e: e[1])
-            columns.append((members[0][0], '', members, ci))   # 孤儿簇列
+            columns.append((members[0][0], '', '', members, ci))   # 孤儿簇列
     columns.sort(key=lambda col: col[0])
     # SIFT 命中归簇(最近簇心 ≤ 容差)→ 簇下标集,再映射到排序后列位
     sift_clusters: set[int] = set()
@@ -347,26 +406,30 @@ def _group_supply_columns(
         if abs(centers[ci] - hx) <= _SUPPLY_COL_X_TOL:
             sift_clusters.add(ci)
     out: list[tuple[SupplyOption, int]] = []
-    for idx, (_col_x, char_name, members, ci) in enumerate(columns):
+    for idx, (_col_x, kind, anchor_name, members, ci) in enumerate(columns):
         names = [m[2] for m in members] if members else ['']
         click_x = members[0][0] if members else _col_x
         has_d = (ci in sift_clusters if ci is not None else False) or any(
             n in DIAMOND_EQUIP_NAMES for n in names)
-        out.append((SupplyOption(idx=idx, char=char_name, equip=names[0],
+        out.append((SupplyOption(idx=idx,
+                                 char=anchor_name if kind == SUPPLY_ANCHOR_KIND_CHAR else '',
+                                 equip=names[0],
                                  has_diamond=has_d,
-                                 extra_equips=tuple(names[1:])),
+                                 extra_equips=tuple(names[1:]),
+                                 kind=kind or SUPPLY_ANCHOR_KIND_CHAR,
+                                 anchor_text=anchor_name),
                     click_x))
     return out
 
 
 def read_supply_options(ctx: SrContext, screen: MatLike) -> list[tuple[SupplyOption, Point]]:
-    """OCR 补给选项(角色识别标志定列,列 = 选项 = 角色 + 装备组,非穿戴语义)
+    """OCR 补给选项(卡名行识别标志定列,列 = 选项 = 卡 + 装备组,非穿戴语义)
     → ``[(SupplyOption, 卡身点击点)]``,按列 x 左→右。
 
     布局:**列数动态探测**(通常 4 选 1;「全都要」类效果减 2 列、「人身意外险」
     类加补给阶段可增列、「过剩经费」类每列装备 1→2 件,augment 改写下实测见
     3-5 不等——历史 docstring 的「3 选 1」「实测 5」均为特例表述,勿写死),
-    每列 = 角色名(y≈545)+ 装备名(y≈680 单排 / 648+748 双排),点卡身
+    每列 = 卡名行(y≈545)+ 装备名(y≈680 单排 / 648+748 双排),点卡身
     (y≈550)选中 + 右下「确认」。**刷新圆钮实存**(「剩余次数」文本识别标志左侧
     固定偏移点击,宿主 = 画面 op 内置分支 ``cw_screen_supply_node.py``;本读链
     只读选项,不读刷新剩余——剩余读数闸 = 状态容器 ``supply_refresh_left`` 剩余
@@ -375,30 +438,49 @@ def read_supply_options(ctx: SrContext, screen: MatLike) -> list[tuple[SupplyOpt
     钻识别双通道 ✅:主 = SIFT(装备 icon 区扫三钻模板 → 命中点,
     装备图已采集);兜底 = 装备名精确匹配(遍历全列件名)。
 
-    归并 = :func:`_group_supply_columns` 纯函数(角色识别标志定列骨架 + 装备
-    簇归识别标志;孤儿簇自成列不并入邻列,char-only 列一等成立)——本读链只喂
-    OCR 坐标与文本 + SIFT 命中点。读不到(零识别标志零装备簇)→ []
-    (画面 op 空候选分支 = 零点击终结交回重读,禁盲选派发)。
+    **卡名行类型文本优先判别**(不靠卡面图形):卡名行 y 带内文本经
+    :func:`_classify_anchor_text` 三分类——角色名 roster 命中 = 角色卡 /
+    含「武装箱」子串 = 武装箱组合卡(奇遇「绷带猫把所有补给阶段角色改造成
+    了装备箱」〔实机帧 20261128_210838:五列全为「简易武装箱+装备」组合卡,
+    箱名行位与角色名同带〕/ 教学关「武装箱 5 选 1」两来源)/ 其余 = unknown
+    保留原文(改卡构成的效果全集未穷尽,禁丢禁猜)。箱卡组合语义 = 一个
+    选项两物体(箱 + 装备),不是两个独立选项;箱本体为道具(武装箱类,
+    开箱四选一),非装备注册表成员,选中上报面项目前只入账装备件
+    (道具域未建模,``gs.consumables`` 为死字段——箱本体信息经
+    ``SupplyOption.anchor_text`` 观察载荷保留,入账缺口在案披露)。
+
+    归并 = :func:`_group_supply_columns` 纯函数(卡名行识别标志定列骨架 + 装备
+    簇归识别标志;孤儿簇自成列不并入邻列,无装备列〔char-only/箱-only〕
+    一等成立)——本读链只喂 OCR 坐标与文本 + SIFT 命中点。读不到(零识别
+    标志零装备簇)→ [](画面 op 空候选分支 = 零点击终结交回重读,禁盲选
+    派发)。
+    **走 list 形态 API**(get_ocr_result_list 非 map,投资计数 reader 同款
+    先例):箱卡局五卡同名(「简易武装箱」×5),map 按文本为键收敛成一
+    entry 丢位(实机帧 20261128_210838 实证:5 卡只剩 1 条识别标志,列骨架
+    塌缩、四列退孤儿簇),list 按检测逐条保留位置——同名卡齐读的前提。
+    单字符文本滤噪(卡面装饰符号「。」落装备带实帧在案;装备/角色名最短
+    2 字,零误杀面)。
     """
-    from sr_od.application.currency_war.data.cw_chars import get_char
-    ocr_map = ctx.ocr_service.get_ocr_result_map(
+    results = ctx.ocr_service.get_ocr_result_list(
         image=screen, rect=None, color_range=None, crop_first=False,
     )
     equips: list[tuple[int, int, str]] = []   # (cx, cy, name)
-    chars: list[tuple[int, str]] = []         # (cx, name) roster-validated
-    for text, mrl in ocr_map.items():
-        if mrl.max is None or not text:
+    anchors: list[tuple[int, str, str]] = []  # (cx, kind, 卡名行原文)三分类产物
+    for r in results:
+        text = r.data or ''
+        if not text or len(text) < 2:
             continue
-        cx, cy = mrl.max.center.x, mrl.max.center.y
+        cx, cy = r.center.x, r.center.y
         if _SUPPLY_EQUIP_Y[0] <= cy <= _SUPPLY_EQUIP_Y[1]:
             equips.append((cx, cy, text))
-        elif _SUPPLY_CHAR_Y[0] <= cy <= _SUPPLY_CHAR_Y[1] and get_char(text) is not None:
-            chars.append((cx, text))
+        elif _SUPPLY_CHAR_Y[0] <= cy <= _SUPPLY_CHAR_Y[1]:
+            kind, anchor_name = _classify_anchor_text(text)
+            anchors.append((cx, kind, anchor_name))
     # 钻识别双通道:主 = SIFT(装备 icon 区扫三钻模板 → 命中点,归簇在
     # 纯函数内按最近簇心承接);兜底 = 装备名精确匹配(纯函数内 any,
     # OCR 艺术字形变风险;两通道任一命中即钻)。
     sift_hits = _sift_detect_diamonds(ctx, screen,
                                       [ex for ex, _ey, _n in equips])
     return [(opt, Point(click_x, _SUPPLY_CARD_CLICK_Y))
-            for opt, click_x in _group_supply_columns(chars, equips,
+            for opt, click_x in _group_supply_columns(anchors, equips,
                                                       sift_hits)]

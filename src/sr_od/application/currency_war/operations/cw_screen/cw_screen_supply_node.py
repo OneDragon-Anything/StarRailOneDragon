@@ -3,7 +3,9 @@
 
 补给阶段 = 动态 N 选 1 装备 + 确认(通常 4 选 1;「全都要」类效果减 2 列、「人身意外险」类
 加补给阶段可增列,augment 改写下实测 3-5 不等——历史「3 选 1」「实测 5」均为特例表述,
-列数以 read_supply_options 实际识别为准,禁写死;钻(红/蓝/财富宝钻)视觉判定
+列数以 read_supply_options 实际识别为准,禁写死;卡名行类型 = 文本优先三分类
+(角色/武装箱组合卡/未知,``SupplyOption.kind``——绷带猫奇遇改补给角色为武装箱
+组合卡实帧在案);钻(红/蓝/财富宝钻)视觉判定
 在观察读链 ``read_supply_options`` 内;刷新按钮实存(「剩余次数」文本识别标志左侧圆钮,
 ``_REFRESH_BTN_DX`` 文本锚定)。
 
@@ -442,6 +444,7 @@ class CwScreenSupplyNode(CwOperation):
         picked = {'char': _opt.char, 'equip': _opt.equip,
                   'has_diamond': _opt.has_diamond,
                   'extra_equips': _opt.extra_equips,
+                  'kind': _opt.kind, 'anchor_text': _opt.anchor_text,
                   'refresh_left': _left}
         # GameState 选定记录(chosen_supply)——**确认即写**(口径分叉
         # 显式申报:supply 直写,chosen_tome 维持「出口验真后写」家族
@@ -484,7 +487,7 @@ class CwScreenSupplyNode(CwOperation):
         except Exception as e:   # noqa: BLE001  记录面失败不阻塞节点动作
             log.warning(f'[cw-supply] 选定/未选列记录失败(不阻塞): {e}')
         log.info('[cw-supply] options=%s pick=idx%d %s left=%s',
-                 [(o.char, o.equip, o.has_diamond) for o in options],
+                 [(o.char, o.equip, o.has_diamond, o.kind) for o in options],
                  pick.idx, pick.reason, _left)
         # 机械执行两态:实机点击点 = 执行载体 ``_card_points[pick.idx][1]``
         # (读链产物);sim = None(动作 op 机械执行分支端口检查自动跳过,状态副本
