@@ -5,9 +5,10 @@ cw_screen_prep.py)与画面观察器(``analyze_screen`` 在备战家族画面上
 识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_observe_full``(轻段、认一遍、拼给
 agent 看的结果);本函数负责编排,和把读数写进状态容器。
 
-画面观察器(模块末尾,基类 :class:`BattlePrepObserverBase` 下五个子类,一个画面一个)——
-公共包 ``ScreenObserver`` 契约在备战家族画面上的实现。``analyze_screen`` 画面精准命中后按画面名
-取它调:它调 :func:`observe_prep_screen` 一次,拼出给 agent 看的结果,出一份回执。
+画面观察器(模块末尾,基类 :class:`BattlePrepObserverBase` 下五个子类,一个画面一个)。
+``analyze_screen`` 画面精准命中后按画面名取它调:它调 :func:`observe_prep_screen` 一次,
+拼出给 agent 看的结果,出一份回执。取对局上下文、回执的形状、原因的先后,在各画面共用的
+基类里(同目录 cw_screen_observer)。
 
 住在这个目录而不住 ``obs/`` 的理由:``obs/`` 的模块只回答「读到什么、可不可信」,
 不持有「写进哪个容器的哪一段」的编排;这段编排与画面 op 同住一个目录。
@@ -22,9 +23,6 @@ from typing import TYPE_CHECKING
 
 from cv2.typing import MatLike
 
-from one_dragon.base.screen import screen_utils
-from one_dragon.base.screen.screen_observer import ScreenObserver
-from one_dragon.base.screen.screen_utils import FindAreaResultEnum
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_env_grants import (
     check_env_dot_grants,
@@ -37,12 +35,10 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     deployed_view_of_hits,
     game_state_of,
     gs_of_ctx,
-    mcp_write_path,
     observe_node_anchor,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SHOP_SCREEN_NAME,
-    stop_hook_fired_on,
 )
 from sr_od.application.currency_war.kernel.cw_ore_channel import (
     check_ore_declared_level,
@@ -63,11 +59,13 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
 from sr_od.application.currency_war.obs.cw_observation import (
     build_prep_node_chain,
 )
-from sr_od.application.currency_war.sim import cw_sim_ports
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_observer import (
+    CwScreenObserverBase,
+    find_area,
+)
 from sr_od.context.frame_source import frame_is_live
 
 if TYPE_CHECKING:
-    from one_dragon.base.screen.screen_info import ScreenInfo
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
         StrategySession,
     )
@@ -638,64 +636,17 @@ def _write_prep_node_chain(session: object, slots: list | None,
 
 
 # ===== 画面观察器:analyze_screen 在备战家族画面上写状态的入口 =====
-
-#: 回执原因文案(回执 ``reason`` 键的取值),三句,都由本模块的观察器产生。
-NO_MANUAL_MATCH_REASON: str = '没有对局上下文，先调 CwMatchContextBegin'
-UNKNOWN_ITEM_REASON: str = '识别到没建档的东西，本帧的状态不可用'
-OFFLINE_FRAME_REASON: str = '传的是历史图，只读不写对局状态'
+# 回执的形状、取对局上下文、原因的先后在 cw_screen_observer(各画面共用)。
 
 
-def _receipt(*, written: bool, reason: str | None = None,
-             halt_reason: str | None = None,
-             extras: dict | None = None) -> dict:
-    """观察器的回执,四个键。
-
-    - ``written``:状态容器里的观察数据现在能不能当作这一帧的结果来用;
-    - ``reason``:``written`` 为假的原因,为真时是 ``None``;
-    - ``halt_reason``:这一帧触发过的采集停机钩子的原因代码,没有就是 ``None``;
-    - ``extras``:这一帧给 agent 看的读数(键和字段说明见观察器的 ``extras_doc``)。
-
-    后端 ``analyze`` 拿前三个键拼状态同步的回执,第四个键进工具响应的 ``extras``。前三键少一个、
-    或多出别的键,都整次报错;写新的观察器时照这个返回。
-    """
-    return {'written': written, 'reason': reason, 'halt_reason': halt_reason,
-            'extras': extras}
-
-
-def _find_area(ctx: SrContext, screen: MatLike, screen_name: str,
-               area_name: str) -> bool:
-    """按画面档找区域,不经 op 实例(观察器给 :func:`observe_prep_screen` 的 ``find_area``)。
-
-    与画面 op 的 ``round_by_find_area(...).is_success`` 同义:框架那个方法只是把
-    ``screen_utils.find_area`` 的结果包成成功 / 重试 / 失败三种。op 那一层对模拟后端的
-    改道这里没有——观察器在模拟后端下不干活。
-    """
-    return screen_utils.find_area(
-        ctx, screen, screen_name, area_name,
-        crop_first=False) == FindAreaResultEnum.TRUE
-
-
-class BattlePrepObserverBase(ScreenObserver):
-    """备战家族画面的观察器:子类共用本类的 ``observe``,各设 ``screen_name`` 和 ``extras_doc``。
+class BattlePrepObserverBase(CwScreenObserverBase[cw_observe_full.PrepFrameReading]):
+    """备战家族画面的观察器:子类共用本类,各设 ``screen_name`` 和 ``extras_doc``。
 
     类名以 ``Base`` 结尾——观察器扫描器不登记以 ``Base`` 结尾的类,本类不是运行单元。
 
-    ``analyze_screen`` 在备战家族画面上精准命中之后调 :meth:`observe`:把这一帧的观察写进
-    对局状态容器,并把给 agent 看的读数交回去。写的动作与画面 op 的入口观察是同一个函数
-    (:func:`observe_prep_screen`),两条路径写出的行同形;两路的区别由来源标记
-    区分——本类调它时包在 :func:`mcp_write_path` 里,期间写出的每一行来源名带 ``@mcp``。
-
-    :meth:`observe` 按序做:
-
-    1. 装了模拟后端 → 不产生回执。模拟装配下实机读链不该跑(它的截图与点击一碰就报错)。
-    2. 取对局上下文:有对局容器就拿它的 session,没有就是空。
-    3. 调 :func:`observe_prep_screen`(认一遍 + 上报)一次。是哪个画面由认画面那一步区分——
-       商店开着,命中的就是开商店的画面,走 :class:`BattlePrepShopOpenObserver`。
-    4. 定回执:传的是历史图 → 没写,原因写明(读数照样给);没有对局上下文 → 没写,原因写明;
-       这一帧有采集停机钩子触发过 → 写了但不可用,带上原因代码。停机钩子那一条:读数已经写
-       进去了,撤不回来(bot 的做法也是先写、再停);这一路径上的「停」由回执承载——调用方
-       见到就停下回报,不照这一帧做动作。
-    5. 其余情况回执可用,带上给 agent 看的读数。
+    ``analyze_screen`` 在备战家族画面上精准命中之后调它:调 :func:`observe_prep_screen` 一次,
+    从读数拼出给 agent 看的结果。是哪个画面由认画面那一步区分——商店开着,命中的就是
+    开商店的画面,走 :class:`BattlePrepShopOpenObserver`。
 
     画面 op 的入口观察会做、本观察器不做的事,以及为什么可以不做:
 
@@ -712,36 +663,16 @@ class BattlePrepObserverBase(ScreenObserver):
     #: 给 agent 看的字段说明(键集 = ``extras_of`` 返回的键集)。
     extras_doc: dict[str, str] = cw_observe_full.PREP_EXTRAS_DOC
 
-    def observe(
-        self,
-        ctx: SrContext,
-        image: MatLike,
-        screen_info: ScreenInfo,
-    ) -> dict | None:
-        """观察这一帧并写状态,返回回执;装了模拟后端时返 ``None``。"""
-        if cw_sim_ports.sim_backend_installed():
-            return None
-        live = frame_is_live()
-        match = getattr(ctx, 'cw_match', None)
-        session = getattr(match, 'session', None)
-        with mcp_write_path():
-            obs, _ = observe_prep_screen(
-                ctx, image, heavy=True, session=session,
-                find_area=lambda screen, screen_name, area_name:
-                    _find_area(ctx, screen, screen_name, area_name),
-                prev_spheres_raw=None, gold_reread=None)
-        halt_reason = stop_hook_fired_on(image)
-        if not live:
-            # 历史图:observe_prep_screen 按没有对局上下文处理,一个字没写。
-            reason: str | None = OFFLINE_FRAME_REASON
-        elif session is None:
-            reason = NO_MANUAL_MATCH_REASON
-        elif halt_reason is not None:
-            reason = UNKNOWN_ITEM_REASON
-        else:
-            reason = None
-        return _receipt(written=reason is None, reason=reason, halt_reason=halt_reason,
-                        extras=self.extras_of(obs.reading))
+    def read_and_report(
+        self, ctx: SrContext, image: MatLike, session: StrategySession | None,
+    ) -> cw_observe_full.PrepFrameReading:
+        """调 :func:`observe_prep_screen` 一次(完整读),返回这一帧的全部读数。"""
+        obs, _ = observe_prep_screen(
+            ctx, image, heavy=True, session=session,
+            find_area=lambda screen, screen_name, area_name:
+                find_area(ctx, screen, screen_name, area_name),
+            prev_spheres_raw=None, gold_reread=None)
+        return obs.reading
 
     def extras_of(self, reading: cw_observe_full.PrepFrameReading) -> dict:
         """把这一帧的读数拼成给 agent 看的结果(备战家族里商店关着的画面:全部键)。"""
