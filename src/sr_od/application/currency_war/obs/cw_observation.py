@@ -28,7 +28,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
@@ -80,6 +80,11 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
 )
 from sr_od.context.frame_source import frame_is_live
 from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.obs.cw_shop_refresh_obs import (
+        ShopRefreshButton,
+    )
 
 
 def _expected_level(plane: int, round_num: int) -> int:
@@ -2489,6 +2494,12 @@ class GameStateReadReceipt:
     读牌列表(遗留 ShopCard 形态,与旧帧 shop 域同源)。读数域 None
     (离屏/店未开,三态契约)在本回执域归并为空载荷——回执只携带
     旧帧形态,三态区分归状态容器域 gs.shop.value。
+    后加的七个字段(``streak`` 起到 ``refresh_btn``):同一帧读到的、旧帧形态里
+    没有的几个数。备战画面的观察函数认一遍以后,给 agent 看的结果
+    (analyze_screen 的 extras)从这里取;没读的阶段是缺省值。
+    ``deploy_count`` / ``deploy_cap`` = 「X/Y」那一次读的两个数;``streak`` =
+    写进状态容器的那个连胜连败值(结算值优先,带正负号);``refresh_btn`` =
+    商店刷新钮的按钮态读数,只在开店动作期、或全量路径且画面是开商店画面时读。
     """
 
     gold: int = 0
@@ -2503,6 +2514,13 @@ class GameStateReadReceipt:
     node_type: str | None = None
     board: dict[str, int] = field(default_factory=dict)
     shop: list = field(default_factory=list)
+    streak: int | None = None
+    deploy_count: int | None = None
+    deploy_cap: int | None = None
+    xp_progress: tuple[int, int] | None = None
+    levelup_cost: int | None = None
+    refresh_probs: dict[int, float] | None = None
+    refresh_btn: ShopRefreshButton | None = None
 
 
 # ===== 账实金对账生产者(统一观察态/逻辑态对账的金域落地)=====
@@ -2551,7 +2569,8 @@ def _reconcile_gold_against_container(gs, gold_read: int,
 
 def read_game_state(ctx: SrContext, screen: MatLike,
                     phase: str | None = None,
-                    screen_name: str | None = None) -> GameStateReadReceipt:
+                    screen_name: str | None = None,
+                    gold_probe: GoldProbe | None = None) -> GameStateReadReceipt:
     """备战屏截图 → 状态容器直写(obs 族 sig)+ 轻量回执(逐字段 gate 单一源
     = PHASE_FIELD_SPEC)。
 
@@ -2572,6 +2591,8 @@ def read_game_state(ctx: SrContext, screen: MatLike,
       不知道画面名的调用点传 None(缺省,现状测试形态不变)——sig.screen
       为 None 时失配豁免仅 ``('*', field)`` 通配条目可命中。拒绝的备选:
       漏斗内自跑画面匹配(读路径热,每次读附赠一次全画面匹配成本)。
+    :param gold_probe: 调用方事先做好的金币首读(:func:`start_gold_probe`),给稳定门当
+        首帧、省掉补采前的那一段等待;不传 = 这里自己读首帧。
 
     各字段 OCR 失败 → 安全默认(见各 reader)。level 不可 OCR → ``_expected_level`` 兜底;
     hp 读不到 → ``reconcile_hp`` 对账(终态契约 §A:开局先验 或
@@ -2601,7 +2622,8 @@ def read_game_state(ctx: SrContext, screen: MatLike,
     # gold_readable 语义不变(None=读不到)。gold 值 = raw 读数——失读兜底 0
     # (gold 值勘误口径;需要可信金判读的消费方走 gold_readable 位——
     # 备战观察链 state_gold_trusted 位已随黑板帧机制停用)。
-    _gold_opt = read_gold_settled(ctx, screen) if _w('gold') else None
+    _gold_opt = (read_gold_settled(ctx, screen, probe=gold_probe)
+                 if _w('gold') else None)
     gold_val = 0 if _gold_opt is None else _gold_opt
     gold_readable = _gold_opt is not None   # r319 保真位(对齐 hp_readable)
     # 位面/轮次提前读(round_caps = 场字段现值,live 漏斗接入调用:修饰局
@@ -2796,6 +2818,25 @@ def read_game_state(ctx: SrContext, screen: MatLike,
     # 消费方(_sample_cost)自动退基线表;成功时 刷新找牌蒙特卡洛用实际分布。
     # spec 无的阶段(prep_clean/battle:概率条只印在开店面板,读出恒 None)跳过。
     refresh_probs_val = read_refresh_probs(ctx, screen) if _w('refresh_probs') else None
+    # 刷新钮按钮态读数(读链 = cw_shop_refresh_obs.read_shop_refresh_button)。读链自己的
+    # 两条口径:免费态按钮渲染的剩余次数与标价**同 rect**,免费帧的次数数字会被标价
+    # 解析误读,所以按「免费」识别标志分流;灰态判别走逻辑面金价对比,金价用本帧已读值,
+    # 失读保真传 None(禁 0 假值 → 不猜可负担)。
+    # 什么时候读:开店动作期(prep_shop_open,它的两个写端在下面写段);另外全量路径
+    # (phase 为空)且调用方说这一帧是开商店画面时也读——开商店画面经 analyze_screen
+    # 交给 agent 的结果里要免费剩余次数。读在这里而不是写段里:写段只写不读。
+    refresh_btn: ShopRefreshButton | None = None
+    if phase in (PHASE_PREP_SHOP_OPEN,) or (
+            phase is None and screen_name == SHOP_SCREEN_NAME):
+        from sr_od.application.currency_war.obs.cw_shop_refresh_obs import (
+            read_shop_refresh_button,
+        )
+        try:
+            refresh_btn = read_shop_refresh_button(
+                ctx, screen,
+                gold=(int(gold_val) if gold_readable else None))
+        except Exception:   # noqa: BLE001  读链异常按判不出处理(读数失败 → 安全默认)
+            refresh_btn = None
     # 席满判定 = GameState 派生(kernel/cw_game_state.bench_is_full);
     # 本帧不产席满警告读数。
     if phase is not None:
@@ -2938,25 +2979,14 @@ def read_game_state(ctx: SrContext, screen: MatLike,
                 gs.leave_screen(gs.shop,
                                 sig=_sig_read)   # 离开商店画面 = 结构事实(例外)
             if phase in (PHASE_PREP_SHOP_OPEN,):
-                # 刷新费现场识别通道(识别失败=None 禁兜底)。
-                # 写入口经按钮态 composite(读链接入):免费态按钮渲染的
-                # 剩余次数与标价**同 rect**——免费帧次数数字会被标价解析误读,
+                # 刷新费现场识别通道(识别失败=None 禁兜底):按钮态读数取自上方读段
+                # (回执字段 refresh_btn),这里只写。写入口经按钮态 composite:
                 # 「免费帧不写」的免费判定输入 = 按钮态识别标志命中(结构性满足),
-                # 不再依赖「免费帧渲染无数字」旧假设(实机取证推翻:
-                # 免费帧 = 「免费刷新」+次数)。非免费帧 price 语义与旧直读
-                # 逐位一致(识别标志失读/未中分支 composite 内部同源 read_shop_
-                # refresh_price);免费帧 → carry 沿旧值(None≠0 同门)。
-                from sr_od.application.currency_war.obs.cw_shop_refresh_obs import (
-                    read_shop_refresh_button,
-                )
-                # 灰态判别走逻辑面金价对比(不可用态判别两案比选已定案:暗钮模板
-                # =表现层拟合,单帧定阈无鲁棒性证据且 UI 改版即碎,冻结后备;
-                # 金价对比 =语义层直编机制规则「置灰⟺金<标价」,price 灰态可读
-                # 经归档灰态帧真 OCR 实证)。gold 复用本帧已读值(同帧零新增读);
-                # 失读保真传 None(禁 0 假值)→ affordable=None 按失读处理,不猜可负担。
-                _btn = read_shop_refresh_button(
-                    ctx, screen,
-                    gold=(int(gold_val) if gold_readable else None))
+                # 不依赖「免费帧渲染无数字」旧假设(实机取证推翻:免费帧 = 「免费刷新」
+                # +次数)。非免费帧 price 语义与旧直读逐位一致(识别标志失读/未中分支
+                # composite 内部同源 read_shop_refresh_price);免费帧 → carry 沿旧值
+                # (None≠0 同门)。
+                _btn = refresh_btn
                 # 免费刷新次数观察锚定(Field 化,三写端之观察
                 # 写端):复用本现役调用产物,零新增读屏。双态口径:免费态
                 # 识别标志次数;付费域(识别标志未中∧标价读出,含耗尽/灰态,游戏规则
@@ -3034,7 +3064,10 @@ def read_game_state(ctx: SrContext, screen: MatLike,
         level=level, level_readable=level_readable,
         plane=plane, round_num=round_num,
         node_type=node_type, board=dict(board_val or {}),
-        shop=list(shop_val or []))
+        shop=list(shop_val or []),
+        streak=streak_val, deploy_count=_paddle_x, deploy_cap=deploy_cap,
+        xp_progress=xp_progress, levelup_cost=level_up_cost,
+        refresh_probs=refresh_probs_val, refresh_btn=refresh_btn)
 def _phase_screen_context(phase: str | None, plane: int | None,
                           round_num: int | None,
                           ) -> str | None:
