@@ -99,8 +99,9 @@ async def handle_game_analyze(backend: SrBackendContext, request: Request | None
     Returns:
         200 + 识别结果 JSON(ocr_texts / screens / screenshot_path / extras / extras_doc /
         state_sync),失败经错误响应上报;决策优先看 ``screens``,散落文本看
-        ``ocr_texts``;精准命中画面若注册了额外识别器,``extras`` 带该画面的结构化领域事实
-        (否则 None),``extras_doc`` 带与 extras 平级的字段说明(识别器声明,否则 None);
+        ``ocr_texts``;精准命中画面若登记了画面观察器,``extras`` 带观察器交回的读数、
+        ``extras_doc`` 带观察器声明的字段说明;没有观察器、注册了额外识别器的,``extras`` 带该画面的
+        结构化领域事实,``extras_doc`` 带识别器声明的字段说明(都没有时两者为 None);
         ``state_sync`` 带这一次写对局状态的结果(写没写进去、不能用的话原因是什么),
         不适用时为 null。
         backend 未就绪 / 窗口未就绪 / 识别失败 / 写对局状态时出错 → 503 + 错误 JSON。

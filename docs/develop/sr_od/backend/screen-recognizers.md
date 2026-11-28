@@ -2,6 +2,7 @@
 
 > `analyze_screen` / `/game/analyze` 画面**精准命中**后,按 `screen_name` 自动跑该画面声明的额外识别器,把**结构化领域事实**塞进返回的 `extras` 字段。本文讲怎么加一个识别器。
 > 原则见 od-dev-write-backend skill §3.1（server 给领域事实）。
+> 登记了**画面观察器**的画面不走识别器（观察器读画面并写对局状态，和 bot 的画面 op 调同一段代码），见 [architecture.md](architecture.md)「画面观察器」节。
 
 ## 机制一句话
 
@@ -76,21 +77,21 @@ class FooRecognizer(ScreenRecognizer):
 `analyze_screen` 是观察类 tool,**不查 `run_slot`** → 可在某 operation **运行期间**被并发调用（观察类可与 bot run 并行）。故 `recognize` 必须是**纯读**:
 
 - **不写 `self.`**:缓存的 recognizer 实例在并发 `recognize()` 间共享,`recognize` 不得改实例状态,只读 / 用传入的 `ctx` / `image` / `screen_info`（保持可重入）。
-- **不复用带「业务语义」进程级可变状态的 reader**:如货币战争 `cw_observation.read_phase_round` 成功时写模块全局 `_last_phase_round`（last-known-good 兜底）,并发 analyze 会和 operation 竞争污染兜底值。要 phase 就**自写纯解析**（只 OCR + 正则,不缓存）,别直接复用这类 reader。
+- **不复用带「业务语义」进程级可变状态的 reader**:如货币战争 `cw_observation.read_phase_round` 成功时写模块全局 `_last_phase_round`（last-known-good 兜底）,并发 analyze 会和 operation 竞争污染兜底值。要 phase 就用纯解析（只 OCR + 正则,不缓存）,如 `cw_observation.parse_phase_round_text`,别直接复用这类会写状态的 reader。
 - **透明缓存类共享状态可放心复用**:如 `ocr_service._cache`,其并发异常已被内部兜住（`_clean_expired_cache` 吞 `ValueError`）,属透明缓存,不在上条禁止之列。
 
 参考实现（都在 `currency_war/obs/recognizers/`，不同纯读策略）：
 
-- `battle_prep_recognizer.py`（备战）：复用纯 reader `read_gold`/`read_hp` + 自写 `_read_phase_round_pure`（避免复用写全局的 `read_phase_round`）。extras 的 `board` 不读画面：用识别器自己读出的上阵行经 `kernel/cw_bond_equips.py::_recount_board` 现算；商店开着时整键省略，头像模板没加载时为 None。
 - `briefing_recognizer.py`（简报）：复用纯 reader `read_affixes`/`read_bosses`，纯 OCR + 正则，不写 session。
 - `settlement_recognizer.py`（结算）：复用纯函数 `parse_settlement_hp` + 全屏 OCR 命中 analyze 缓存；**不**复用需 plane/round 的 `read_round_outcome`。
 - `invest_strategy_recognizer.py`（投资策略）：自写 OCR `区域-卡名行` + 正则筛选项名。
+- 货币战争备战家族画面**没有识别器**：它们登记了画面观察器，走 `currency_war/operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen`（和 bot 的画面 op 调同一个函数）。
 
 游戏业务侧参考（SIFT 头像识别 + tab 态分支）：
 
 - `treasures_lightward/obs/recognizers/tl_team_recognizer.py`（忘却之庭-编队）：读核心在同级 `obs/tl_team_obs.py`——tab 激活态按标签区亮度判别驱动左侧列表分支；队伍槽/网格/预设卡头像走脸库 `character_avatar` SIFT（`TemplateLoader` 特征缓存 + `feature_match_for_one`，与 `check_team_members_in_world` 同范式）；歧义以候选集诚实返回不硬猜。
 
-> 识别器只读不 click / 不写状态。需 click 才能拿的信息（如简报词缀效果要点词缀弹 tooltip）不在 recognizer 产 —— 走 operation 流程或预采注册表（`affix_effects_data`）。
+> 识别器只读不 click / 不写状态，这一条只对走识别器的画面成立。要读又要写状态的画面，做成画面观察器：认画面和上报是同一段代码，bot 的画面 op 调的也是它（见 [architecture.md](architecture.md)「画面观察器」节）。需 click 才能拿的信息（如简报词缀效果要点词缀弹 tooltip）不在 recognizer 产 —— 走 operation 流程或预采注册表（`affix_effects_data`）。
 
 ### OCR 缓存复用（省冗余 OCR）
 
@@ -106,7 +107,7 @@ class FooRecognizer(ScreenRecognizer):
 
 ### 不稳定字段不硬塞（避免假信号）
 
-某字段识别不可靠时,返 `None`（标量）或空 `list`（阵容）,**不编造**。能稳定产出哪些字段就产出哪些,其余等识别成熟后再加（货币战争备战 recognizer 的角色阵容就因 SIFT 身份识别未验证而暂不产,只产可靠的经济 / 阵营字段）。
+某字段识别不可靠时,返 `None`（标量）或空 `list`（阵容）,**不编造**。能稳定产出哪些字段就产出哪些,其余等识别成熟后再加。
 
 ## 扫描与缓存
 

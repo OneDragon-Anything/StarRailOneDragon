@@ -22,9 +22,10 @@ flowchart TB
 
 ```text
 src/sr_od/backend/
-  schemas.py             # WindowStatus / AnalyzeScreenResult(含 extras) / RunStatusResult / ApplicationListResult / OperationListResult
-  backend_context.py     # SrBackendContext + RunSlot（单槽，app/op 分派）+ analyze 接入额外识别器
+  schemas.py             # WindowStatus / AnalyzeScreenResult(含 extras / extras_doc / state_sync) / RunStatusResult / ApplicationListResult / OperationListResult
+  backend_context.py     # SrBackendContext + RunSlot（单槽，app/op 分派）+ analyze 接入画面观察器与额外识别器
   operation_registry.py  # 自定义 op 扫描 / op_id 解析 / args 校验（纯反射，不实例化）
+  screen_observer_scan.py    # 画面观察器(observer)扫描 + 注册表填充（扫描期无参实例化）
   screen_recognizer_scan.py  # 画面额外识别器(recognizer)扫描 + 注册表填充（镜像 operation_registry,扫描期无参实例化）
   mcp/
     app.py               # create_mcp_server(按运行模式过滤工具面) + 基础 game tools
@@ -39,10 +40,11 @@ src/sr_od/backend/
 
 # 公共包（游戏无关,ZZZ 可复用）
 src/one_dragon/base/screen/
-  screen_recognizer.py   # ScreenRecognizer 基类 + ScreenRecognizerRegistry + RecognizerScanResult
+  screen_observer.py     # ScreenObserver 基类 + ScreenObserverRegistry + ObserverScanResult（读画面 + 写状态）
+  screen_recognizer.py   # ScreenRecognizer 基类 + ScreenRecognizerRegistry + RecognizerScanResult（只读）
 ```
 
-> 画面额外识别器（per-screen recognizer）的**契约**（基类 / 注册表 / 扫描结果）在公共包 `one_dragon/base/screen/screen_recognizer.py`（与 `screen_match.py` 同域,游戏无关）;**扫描器**（扫 `sr_od` 承载包、填注册表）在 `sr_od/backend/screen_recognizer_scan.py`（须知游戏扫描根,公共包不能反向依赖游戏代码）。详见 [screen-recognizers.md](screen-recognizers.md)。
+> 画面观察器（per-screen observer）和画面额外识别器（per-screen recognizer）的**契约**（基类 / 注册表 / 扫描结果）在公共包 `one_dragon/base/screen/`（`screen_observer.py`、`screen_recognizer.py`，与 `screen_match.py` 同域,游戏无关）;**扫描器**（扫 `sr_od` 承载包、填注册表）在 `sr_od/backend/screen_observer_scan.py`、`screen_recognizer_scan.py`（须知游戏扫描根,公共包不能反向依赖游戏代码）。详见下文「画面观察器」节和 [screen-recognizers.md](screen-recognizers.md)。
 
 ## SrBackendContext
 
@@ -51,7 +53,7 @@ src/one_dragon/base/screen/
 | 方法 | 作用 | 返回 |
 |---|---|---|
 | `check_window()` | 查询游戏窗口状态 | `WindowStatus` |
-| `analyze()` | 截图 + OCR + 画面匹配 + 精准命中跑额外识别器 | `AnalyzeScreenResult`（含 `extras`） |
+| `analyze()` | 截图（实时模式缺省先把鼠标光标停到停放点）+ 画面匹配 + 全图文字识别 + 精准命中调该画面的观察器（没登记观察器的画面调额外识别器） | `AnalyzeScreenResult`（含 `extras`、`extras_doc`、`state_sync`） |
 | `start_run(source, op_factory, display_name=None)` | 启动 operation（op 路径，供 `open_game` / `run_operation` 经适配器调用） | `(ok, future)` |
 | `run_one_dragon(source)` | 按当前配置启动完整一条龙（app 路径） | `(ok, future)` |
 | `run_standalone_app(source, app_id=None)` | 启动独立应用（app 路径） | `(ok, future)` |
@@ -92,14 +94,34 @@ src/one_dragon/base/screen/
 
 `run_operation` 在适配器侧组合上述能力：`resolve_op_class` + `validate_args` 先校验，通过后把 `cls` + `args` 烤进闭包 `op_factory = lambda ctx: cls(ctx, **args)`，提交 `run_slot._start`（op 路径，`display_name=op_id`）。槽只认统一签名 `op_factory(ctx) → Operation`，对 `open_game` 与自定义 op 一视同仁。
 
+## 画面观察器（per-screen observer）
+
+画面观察器是 `analyze_screen` 读一个画面的入口：它读这一帧、把观察写进对局状态，并交回给调用方看的读数。规范（货币战争开发 skill 入口文件 §1.3 铁律）：**识别的底层是同一套代码，这套代码也管上报对局状态；MCP 的 `analyze_screen` 和 bot 的画面 op 只是调用方不同**。观察器里不写第二套识别，它调的读数函数和画面 op 观察节点调的是同一个。
+
+一次调用的过程（`backend_context.analyze()`）：
+
+1. 实时模式：`move_mouse` 为真（缺省）时先把鼠标光标停到停放点，再截**一张**图；`move_mouse=false` 不动鼠标（读悬停才出现的浮层时用）。传截图路径的模式不截图，读的是那张图（下称历史图）。
+2. 画面匹配、存盘（`save_image=true`）、全图文字识别（结果供观察器和识别器复用），和没有观察器时一样。
+3. 按 `screen_name` 查观察器注册表（`screen_observer_scan.scan_observers`，扫描 `sr_od.operations` + `sr_od.application` 下的 `ScreenObserver` 子类，无参实例化后按画面名注册，惰性）。**有观察器**：调一次 `observe(ctx, image, screen_info)`，历史图也调；从它的返回里取给调用方看的读数（放进 `extras`）和回执（放进 `state_sync`），字段说明取观察器类上的 `extras_doc`。**没有观察器**：走下一节的识别器。
+
+观察器这一路的规矩：
+
+- **异常不吞**：观察器写状态，吞了会让调用方拿着没写进去的状态去动作。`observe` 抛出的异常由 `analyze` 包成 `AnalyzeScreenError` 往外报。读数转不成 JSON 时只把 `extras` 置空、照常返回，不影响别的内容。
+- **写没写进状态由回执说清**：`state_sync.written` 为真，表示状态容器里的数据可以当这一帧的结果用。为假时 `reason` 是三句里的一句：没有对局上下文（`CwMatchContextBegin` 还没调）、传的是历史图（只读不写对局状态）、识别到没建档的东西（采集停机钩子触发过，原因代码在 `halt_reason`）。
+- **历史图不写状态**：传截图路径读的图不属于正在跑的那一局，读数照给（`extras` 是图里自己的值），对局状态一个字不写。
+- **不判「有没有运行中的任务」，也不加锁**:`analyze` 不查 `run_slot`,也不因为「有任务在跑」拒绝写。依据是货币战争的规矩——bot 运行期间 agent 不会同时来读屏，手动局里 agent 调工具是一件一件执行的（货币战争开发 skill 入口文件 §1.3 铁律）；同一时间只有一个写者是靠用法保证的。
+- **停光标不归观察器**：鼠标由 `analyze` 在截图前统一停到停放点，观察器自己不挪鼠标、不截图。
+
+现在登记了观察器的画面是货币战争备战家族五个：`货币战争-备战`、`货币战争-备战-免战`、`货币战争-备战-选择主角`、`货币战争-备战-茶歇预告`、`货币战争-备战-开商店`。观察器在 `currency_war/operations/cw_screen/cw_screen_prep_observer.py`，底层读数函数是 `currency_war/obs/cw_observe_full.py::read_prep_frame`。
+
 ## 画面额外识别器（per-screen recognizer）
 
-`analyze()` 在画面**精准命中**后,按 `screen_name` 查注册表调用该画面声明的**额外识别器（recognizer）**,做该画面特有的额外识别（如货币战争备战画面的金币 / 阶段 / 阵营在场人数）,把结构化领域事实塞进 `AnalyzeScreenResult.extras` 回传。这是 per-screen **注册机制 + 自动加载**:od-dev-write-backend skill §3.1（server 给领域事实）。
+`analyze()` 在画面**精准命中**且**没有登记观察器**时,按 `screen_name` 查注册表调用该画面声明的**额外识别器（recognizer）**,做该画面特有的额外识别,把结构化领域事实塞进 `AnalyzeScreenResult.extras` 回传。这是 per-screen **注册机制 + 自动加载**:od-dev-write-backend skill §3.1（server 给领域事实）。
 
 - **契约在公共包**:`one_dragon/base/screen/screen_recognizer.py` 的 `ScreenRecognizer`（类属性 `screen_name` + `recognize(ctx, image, screen_info) -> dict | None`）+ `ScreenRecognizerRegistry` + `RecognizerScanResult`。游戏无关,ZZZ 可复用。
 - **扫描器在 SR backend**:`screen_recognizer_scan.scan_recognizers(ctx, refresh=False)` 镜像 `operation_registry.scan_operations`（`_SCAN_ROOTS` + rglob + `__module__` 守卫 + 模块级 `_CACHE`）,扫描 `sr_od.operations` + `sr_od.application`,挑 `ScreenRecognizer` 子类 → **无参实例化** → 按 `.screen_name` 注册（唯一差异:op 扫描纯反射不实例化,recognizer 扫描会 `attr()` 实例化,故 recognizer `__init__` 必须无副作用零参数）。惰性,首次精准命中触发整树扫描,之后 `dict.get`。
-- **接入**:`backend_context.analyze()` 精准命中后 `get_recognizer(ctx, screen_name)` → `recognizer.recognize(...)`;整个查表+调用包在 try 里,**任一步异常 → `extras=None`,绝不中断 analyze**（错误隔离）,`json.dumps(extras)` 校验防非序列化值漏到序列化层。
-- **并发安全(关键)**:`analyze_screen` 不查 `run_slot`,可与运行中 operation 并发 → recognizer 必须是**纯读**:不写 `self.`、不写模块全局、不读写 `cw_match.session`。故货币战争备战 recognizer 用纯 reader + 自写 `_read_phase_round_pure`（不复用写全局的 `read_phase_round`）。
+- **接入**:`backend_context.analyze()` 精准命中、没有观察器时 `get_recognizer(ctx, screen_name)` → `recognizer.recognize(...)`;整个查表+调用包在 try 里,**任一步异常 → `extras=None`,绝不中断 analyze**（错误隔离）,`json.dumps(extras)` 校验防非序列化值漏到序列化层。
+- **并发安全(关键)**:识别器这条路不写状态,`analyze_screen` 也不查 `run_slot`,所以 `recognize` 必须是**纯读**:不写 `self.`、不写模块全局、不读写 `cw_match.session`。要写状态的画面走上一节的观察器,不往识别器里加。
 - 新增画面识别器（怎么写 / 放哪 / 契约）见 [screen-recognizers.md](screen-recognizers.md)。
 
 ## 适配器
