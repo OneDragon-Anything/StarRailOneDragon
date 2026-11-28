@@ -125,6 +125,13 @@ class ShopCard:
     # 标签命中 = True。写入端 = read_shop_cards 灰带分流(标签检测);身份仍走
     # 既有 SIFT 链,本字段只回答「这是试用形态」——买不买归策略侧。
     trial: bool = False
+    # 卡类(阿哈装备识别批,2026-11-28):'character'=角色卡(缺省,历史构造
+    # 路径零行为差);'aha_equip'=阿哈装备卡(红底面具卡框,牌面为装备而非
+    # 角色——name=装备名、faction 恒 '' 装备无阵营、star 无意义恒 1)。
+    # 写入端 = read_shop_cards SIFT-miss 分流(卡框纹样 TM 判卡类,名字带
+    # OCR 判条目);消费方按本字段分派,未知的值按角色卡旧语义处理会读不
+    # 到立绘身份,先判本字段。
+    card_type: str = 'character'
 
 
 # ===== 统一词表(动作类全集;动作 op 直调上报函数推进/守卫消费) =====

@@ -87,9 +87,12 @@ class ShopOpenRecognizer(ScreenRecognizer):
     extras_doc: dict[str, str] = {
         **PREP_EXTRAS_DOC,
         'shop_cards': '商店五槽 list(定长 5,下标 0-4 ↔ 物理槽 1-5);元素 {kind: content/empty/unknown,'
-                      'card: {slot: 物理槽号1基, x: 槽中心x(点击用), faction, name, cost, star, cost_source, trial} | null}。'
+                      'card: {slot: 物理槽号1基, x: 槽中心x(点击用), faction, name, cost, star, cost_source, trial, card_type} | null}。'
                       'trial=「试用」标签命中(试用形态卡,蓝紫底白字标签是唯一判别;同一形态有灰暗化与'
                       '正常亮度两种渲染,亮度不可作判据);'
+                      'card_type=卡类:character=角色卡(缺省)/aha_equip=阿哈装备卡(红底面具卡框,'
+                      '激活羁绊「欢愉」后商店刷新出现——用户口述待实机复核;name=装备名OCR〔注册表规范名优先,失读空串〕、'
+                      'faction 恒空串=装备无阵营、star 恒 1 无意义、cost=费用徽章直读〔失读 0〕);'
                       '买光 = [empty×5] 合法真值;unknown = 应为内容但识别失败(决策一律跳过);店未开读不到→None',
         'refresh_probs': '刷新概率条 {费用档: 概率}(read_refresh_probs;读不到→None)',
         'refresh_free_count': '刷新钮免费剩余次数(int|None):免费态 = 钮内渲染数字;'

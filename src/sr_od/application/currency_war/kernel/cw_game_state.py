@@ -942,11 +942,15 @@ def shop_payload_content_cards(payload: ShopPayload | None) -> list:
     即帧时代紧缩读语义(旧列表从不含空位),消费点行为零漂移。坐标系:
     列表下标 = content 序(≠ 物理槽);物理槽直取 = 候选带槽号改造时切换
     (商店域消费点审计面)。
+    **只含角色卡**:阿哈装备卡(card_type='aha_equip')不入——策略域按角色
+    建模(名字查 roster/EV),装备买法未建模,入列会被当角色卡误决(读链
+    已认出的读数走 MCP extras 原样可见,决策学习跟上后再放开)。
     """
     if payload is None:
         return []
     return [s.card for s in payload.cards
-            if s.kind == 'content' and s.card is not None]
+            if s.kind == 'content' and s.card is not None
+            and getattr(s.card, 'card_type', 'character') == 'character']
 
 
 # —— 选项类宿主 = cw_events(反向 import 循环禁,TYPE_CHECKING 承载见文件头)——
@@ -5523,6 +5527,7 @@ def restore_state_snapshot(gs: GameState, snap: dict) -> None:
                     star=int((cc or {}).get('star') or 1),
                     cost_source=str((cc or {}).get('cost_source') or ''),
                     slot=int((cc or {}).get('slot') or 0),
+                    card_type=str((cc or {}).get('card_type') or 'character'),
                 ) if isinstance(cc, dict) and cc.get('name') else None
                 return ShopSlot(kind=str(c.get('kind') or 'empty'),
                                 card=card)
