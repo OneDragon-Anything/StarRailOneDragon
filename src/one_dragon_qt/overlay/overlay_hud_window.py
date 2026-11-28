@@ -20,7 +20,6 @@ from one_dragon_qt.overlay.utils import win32_utils
 # QML 根属性名映射：面板名 -> visible 属性
 _PANEL_VISIBLE_MAP: dict[str, str] = {
     "log_panel": "logVisible",
-    "state_panel": "stateVisible",
     "decision_panel": "decisionVisible",
     "performance_panel": "perfVisible",
 }
@@ -28,7 +27,6 @@ _PANEL_VISIBLE_MAP: dict[str, str] = {
 # QML 根属性名映射：面板名 -> 淡入淡出透明度属性
 _PANEL_FADE_MAP: dict[str, str] = {
     "log_panel": "logFade",
-    "state_panel": "stateFade",
     "decision_panel": "decisionFade",
 }
 
@@ -37,7 +35,7 @@ class OverlayListModel(QAbstractListModel):
     """通用 overlay 列表模型，字段名即 QML role 名。
 
     日志等增量场景用 append_item / drop_expired / trim_to，
-    状态等全量场景用 set_items。
+    决策、性能等全量场景用 set_items。
     """
 
     def __init__(self, fields: list[str], parent: QObject | None = None):
@@ -65,7 +63,7 @@ class OverlayListModel(QAbstractListModel):
         return self._items[index.row()].get(self._fields[field_index])
 
     def set_items(self, items: list[dict]) -> None:
-        """全量替换数据（state/decision/perf 每 200ms 刷新用）。"""
+        """全量替换数据（decision/perf 每 200ms 刷新用）。"""
         self.beginResetModel()
         self._items = list(items)
         self.endResetModel()
@@ -73,7 +71,7 @@ class OverlayListModel(QAbstractListModel):
     def sync_items(self, items: list[dict], key_field: str = "key") -> None:
         """按 key 增量同步：只增删改变化行，触发 QML add/remove Transition。
 
-        用于状态面板等需要插入/移除动画的全量刷新场景。
+        用于需要插入/移除动画的全量刷新场景。
         """
         new_rows = list(items)
         old_keys = [row.get(key_field) for row in self._items]
@@ -179,10 +177,6 @@ class OverlayHudWindow:
                 ["levelColor", "time", "level", "source", "message"],
                 parent=self._engine,
             ),
-            "stateModel": OverlayListModel(
-                ["big", "accent", "key", "value", "stateValue", "valueColor"],
-                parent=self._engine,
-            ),
             "decisionModel": OverlayListModel(
                 ["time", "source", "trigger", "expr", "action", "status"],
                 parent=self._engine,
@@ -251,7 +245,7 @@ class OverlayHudWindow:
         self._set("hotkeyHint", str(text or ""))
 
     def set_running(self, running: bool) -> None:
-        """设置自动战斗运行状态，控制灵动岛流光动画。"""
+        """设置是否正在运行，控制灵动岛流光动画。"""
         self._set("isRunning", bool(running))
 
     def set_fairy_state(self, state: str) -> None:
@@ -299,17 +293,6 @@ class OverlayHudWindow:
 
     def trim_log(self, max_rows: int) -> None:
         self._models["logModel"].trim_to(max_rows)
-
-    def set_state_items(self, items: list[dict]) -> None:
-        self._models["stateModel"].set_items(items)
-
-    def sync_state_items(self, items: list[dict]) -> None:
-        """增量同步状态行，触发 QML 插入/移除动画。"""
-        self._models["stateModel"].sync_items(items, key_field="key")
-
-    def set_state_title(self, text: str) -> None:
-        """设置状态面板标题栏文本（当前前台角色名）。"""
-        self._set("stateTitle", str(text or ""))
 
     def set_decision_items(self, items: list[dict]) -> None:
         self._models["decisionModel"].set_items(items)

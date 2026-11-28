@@ -3,7 +3,7 @@ import QtQuick.Window
 
 // ============ 绝区零风格 Overlay HUD（样式写死，不读配置） ============
 // 近黑底 #0d0d0d / 招牌黄 #ffd400 / 电光青 #00e5ff / 白字粗体
-// 布局：log 左中 / state 右中 / decision 底部中 / performance 右上
+// 布局：log 左中 / decision 底部中 / performance 右上
 // 左下角运行状态行贴边 margin=1
 
 Window {
@@ -14,13 +14,11 @@ Window {
 
     // 面板可见性由 Python 侧注入（面板位置用 anchors 相对 HUD 窗口固定，不受分辨率影响）
     property bool logVisible: true
-    property bool stateVisible: true
     property bool decisionVisible: true
     property bool perfVisible: false
 
     // 面板淡入淡出透明度（Python 侧驱动：信息 15 秒未更新则淡出，0 隐藏 1 全显）
     property real logFade: 0
-    property real stateFade: 0
     property real decisionFade: 0
 
     // 左下角运行状态行（由 Python 注入）
@@ -29,7 +27,7 @@ Window {
     // 日志面板标题栏的快捷键提示（由 Python 注入）
     property string hotkeyHint: ""
 
-    // 自动战斗是否运行中（由 Python 注入，控制灵动岛流光动画）
+    // 是否正在运行（由 Python 注入，控制灵动岛流光动画）
     property bool isRunning: false
 
     // Fairy 徽章：三态（running/pause/stop，由 Python 注入）
@@ -37,9 +35,6 @@ Window {
 
     // 决策面板标题栏文本（由 Python 注入，显示最新一条决策状态）
     property string decisionTitle: ""
-
-    // 状态面板标题栏文本（由 Python 注入，显示当前前台角色）
-    property string stateTitle: "战斗状态"
 
     // 模式切换提示文本（由 Python 注入，如 "HUD 已关闭"，5 秒后自动消失）
     property string toastText: ""
@@ -62,14 +57,14 @@ Window {
     // themeColor：主题色，标题条与状态行流光共用
     property color themeColor: "#ffd400"
 
-    // uiScale：面板整体缩放。原尺寸需要约 (日志宽+580)x800 逻辑像素才放得下（log+decision 宽即日志宽+580、
-    // state+decision 高约 760，log 高 320），窗口（逻辑像素 = 物理像素 / DPR）够大时保持 1.0 不变，
+    // uiScale：面板整体缩放。原尺寸需要约 (日志宽+580)x800 逻辑像素才放得下（log+decision 宽即日志宽+580，
+    // 高度按 800 计，log 高 320），窗口（逻辑像素 = 物理像素 / DPR）够大时保持 1.0 不变，
     // 只有放不下（如 200% DPI 下 1080p 仅 960x540）才缩小，下限 0.6 避免过小。
     // 缩放以各面板贴靠的角为原点
     property real uiScale: Math.max(0.6, Math.min(1.0, Math.min(width / (root.logWidth + 580), height / 800)))
 
     // ============ 数据模型（Python 侧注入 OverlayListModel） ============
-    // logModel / stateModel / decisionModel / perfModel
+    // logModel / decisionModel / perfModel
     // 由 OverlayHudWindow 通过 setContextProperty 注入，QML 不再自建 ListModel。
 
     // ============ 面板骨架（黑色底 + 黄标题条 + 青底条） ============
@@ -209,141 +204,6 @@ Window {
                         wrapMode: Text.WrapAnywhere
                         maximumLineCount: 3
                         elide: Text.ElideRight
-                    }
-                }
-            }
-        }
-    }
-
-    // ---------- 战斗状态面板（右下角，决策栏上方，窄高条） ----------
-    Item {
-        id: stateBox
-        anchors.right: parent.right
-        anchors.rightMargin: 4
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 4 + decisionBox.height * root.uiScale + 8
-        width: 200
-        // 高度不超过决策面板上方的剩余空间（小窗口下压缩，顶部留 40 给灵动岛）
-        height: Math.min(600, Math.max(120, (root.height - 40 - anchors.bottomMargin) / root.uiScale))
-        scale: root.uiScale
-        transformOrigin: Item.BottomRight
-        visible: root.stateVisible
-        opacity: root.stateFade
-        Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.InOutQuad } }
-
-        Rectangle {
-            anchors.fill: parent
-            color: root.panelBg
-            border.color: "#323232"
-            border.width: 4
-            radius: 8
-            clip: true
-
-            Rectangle {
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 34
-                color: root.themeColor
-                topLeftRadius: 8
-                topRightRadius: 8
-                Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.stateTitle
-                    color: "#0d0d0d"
-                    font.pixelSize: Math.round(17 * root.fontScale)
-                    font.bold: root.fontBold
-                    font.family: root.zhFont
-                }
-                Text {
-                    anchors.right: parent.right
-                    anchors.rightMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "前台角色"
-                    color: "#0d0d0d"
-                    font.pixelSize: Math.round(12 * root.fontScale)
-                    font.bold: root.fontBold
-                    font.family: root.monoFont
-                }
-            }
-
-            GridView {
-                id: stateGrid
-                anchors.top: parent.top
-                anchors.topMargin: 44
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8
-                clip: true
-                model: stateModel
-                // 单列固定行高，内容从顶部向下排，不均分
-                cellWidth: width
-                cellHeight: 22
-
-                // 插入：从右侧抛物线滑入 + 淡入（无回弹）
-                add: Transition {
-                    NumberAnimation { property: "x"; from: stateGrid.width; to: 0; duration: 400; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 300 }
-                }
-                // 移除：向右滑出 + 淡出
-                remove: Transition {
-                    NumberAnimation { property: "x"; to: stateGrid.width; duration: 250; easing.type: Easing.InCubic }
-                    NumberAnimation { property: "opacity"; to: 0; duration: 200 }
-                }
-
-                delegate: Item {
-                    width: stateGrid.cellWidth
-                    height: stateGrid.cellHeight
-                    clip: true
-
-                    // 青色强调竖条（首行用黄色块徽标）
-                    Rectangle {
-                        width: 4
-                        height: 14
-                        anchors.left: parent.left
-                        anchors.leftMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: model.accent
-                    }
-
-                    Text {
-                        id: stateKeyText
-                        anchors.left: parent.left
-                        anchors.leftMargin: 16
-                        anchors.right: stateSecondsText.left
-                        anchors.rightMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: model.key
-                        color: "#9a9a9a"
-                        font.pixelSize: Math.round(12 * root.fontScale)
-                        font.bold: root.fontBold
-                        font.family: root.zhFont
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        id: stateSecondsText
-                        anchors.right: stateValueText.left
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: model.value
-                        color: "#00e5ff"
-                        font.pixelSize: Math.round(12 * root.fontScale)
-                        font.bold: root.fontBold
-                        font.family: root.monoFont
-                    }
-                    Text {
-                        id: stateValueText
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: model.stateValue
-                        color: model.valueColor
-                        font.pixelSize: Math.round(14 * root.fontScale)
-                        font.bold: root.fontBold
-                        font.family: root.zhFont
                     }
                 }
             }
