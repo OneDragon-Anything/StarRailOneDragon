@@ -14,6 +14,9 @@ logic·observation 非空不写(现役幂等保持,防真值互踩)。写门渠�
 随机态覆盖走 obs 族新签名(与现役 logic_action 签名并存),screen =
 实际采集画面(本写点有明确宿主屏,非简报写点的空 screen),actor =
 写者本体;对账网已停用,不在本写门。
+
+MCP 的画面观察器在位面详情画面上一次只看得到一个位面的首领,首领名走
+:func:`report_plane_boss_obs` 一格一格地填(只填空格);敌人词缀还是走上面这份写门。
 """
 from __future__ import annotations
 
@@ -93,3 +96,28 @@ def report_screen_plane_intel_obs(gs: GameState, obs: CwScreenPlaneIntelObs, *,
                        produced_by='CwScreenPlaneIntel',
                        evidence='plane_intel_affixes', sig=_WRITE_SIG)
     # 其余(非随机态非空状态容器)→ 不写:现役幂等保持,防真值互踩
+
+
+def report_plane_boss_obs(gs: GameState, plane: int, name: str) -> bool:
+    """把在位面详情画面上亲眼读到的一个首领名写进对局状态:只填空着的那一格,已有名字的不动。
+
+    ``plane`` 是这个首领在第几个位面(1 到 3),``name`` 是首领大图标认出的首领名。
+    摄入点 = ``observe_plane_detail_screen``(MCP 的画面观察器在位面详情画面上调的底层函数):
+    agent 一次只看得到一个位面的首领,所以一格一格地填。三位面的首领平时由简报一次写齐;
+    有一格还空着,只有简报上那一个没读出来、或者这一局没读过简报两种情况。已有的名字不拿这一格去改:
+    要改整张名单得三个位面都看过,那是上面 :func:`report_screen_plane_intel_obs` 的事。
+
+    写法沿用采集真值的写门(逻辑直写),签名同 :data:`_WRITE_SIG`。返回有没有写。
+    """
+    if not name or not 1 <= plane <= 3:
+        return False
+    # 状态里这张名单恒三格(三个位面各一格),没读到名字的位面是 None
+    bosses = list(gs.plane_bosses.value or [])
+    bosses.extend([None] * (3 - len(bosses)))
+    if bosses[plane - 1] is not None:
+        return False
+    bosses[plane - 1] = name
+    gs.write_logic(gs.plane_bosses, bosses,
+                   produced_by='CwScreenPlaneIntel',
+                   evidence='plane_detail_boss_icon', sig=_WRITE_SIG)
+    return True

@@ -15,9 +15,9 @@ boss 头像识别链（识别目标：认出「本位面 boss 是哪家公司」
 | 环节 | 位置 | 语义 |
 |---|---|---|
 | 模板加载 | `cw_node_reader.py::load_boss_templates` | `glob('*/raw.png')` 目录制扫描 → 键 = 公司目录名 → 灰度 → SIFT 特征预提取 → `{公司名: (keypoints, descriptors)}`，特征 <4 关键点丢弃 |
-| 消费点 A（懒加载全局） | `cw_observation.py` 两处（各自懒加载模块级全局 `_BOSS_TEMPLATES`） | 路径硬编码 `assets/template/cw_boss_avatar` |
+| 消费点 A（懒加载全局） | `cw_observation.py`（备战节点条读法里懒加载模块级全局 `_BOSS_TEMPLATES`）；`cw_plane_detail_obs.py`（首领大图标读法自己加载并缓存一份） | 路径硬编码 `assets/template/cw_boss_avatar` |
 | 消费点 B（节点条域） | `cw_node_reader.py::classify_node_row` boss 槽分支 | 备战节点条最右槽（首领=位面最后节点，位置先验）裁 ~56px patch 做 SIFT |
-| 消费点 C（大图标域，主消费） | `cw_screen_plane_intel.py::_read_boss_big_icon` | 位面详情屏详情条「区域-boss大图标」~107px 裁片 SIFT，复用 `_cwo._BOSS_TEMPLATES`；前置「首领」标签验证 |
+| 消费点 C（大图标域，主消费） | `cw_plane_detail_obs.py::read_plane_boss_icon`（认一遍 `read_plane_detail_frame` 里调；接管补采的采集 op `CwScreenPlaneIntel` 经认一遍读） | 位面详情屏详情条「区域-boss大图标」~107px 裁片 SIFT；前置「首领」标签验证（认一遍只在类型名读到「首领」时才调） |
 | 命中判据 | `cw_node_reader.py::match_boss_sift` | **断层门**：好匹配数第一名 ≥ `BOSS_SIFT_MIN_GOOD`(3) 且 ≥ `BOSS_SIFT_RATIO`(2.0)×第二名（含 tie 拦截）。**承重墙，零改动** |
 | 测试面 | `sr-od-test/.../obs/test_cw_node_reader.py` | 12 条：既有 4 帧归档 fixture（正：深渊育种科技/不死者联盟；负：宝箱图标位、库外纹章变体）+ 语料持久化 6 帧（正 ×2、负 ×4）+ 库面契约×注册表一致性 |
 | 监视面 | `skills/sr-od-dev-currency-war/scripts/cw_asset_sentinel.py` | `cw_boss_avatar` 目录级 critical 监视（丢失/清空即退），递归清点 21 目录内容 |

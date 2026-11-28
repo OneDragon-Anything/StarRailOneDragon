@@ -80,9 +80,7 @@ class FooRecognizer(ScreenRecognizer):
 - **不复用带「业务语义」进程级可变状态的 reader**:如货币战争 `cw_observation.read_phase_round` 成功时写模块全局 `_last_phase_round`（last-known-good 兜底）,并发 analyze 会和 operation 竞争污染兜底值。要 phase 就用纯解析（只 OCR + 正则,不缓存）,如 `cw_observation.parse_phase_round_text`,别直接复用这类会写状态的 reader。
 - **透明缓存类共享状态可放心复用**:如 `ocr_service._cache`,其并发异常已被内部兜住（`_clean_expired_cache` 吞 `ValueError`）,属透明缓存,不在上条禁止之列。
 
-参考实现（都在 `currency_war/obs/recognizers/`，不同纯读策略）：
-
-- 货币战争的备战家族、简报、投资环境、投资策略、结算三个画面、开拓商店**没有识别器**：它们登记了画面观察器，bot 那边读同一个画面用的也是同一段读法（见 [architecture.md](architecture.md)「画面观察器」节）。
+货币战争这边没有识别器：备战家族、简报、投资环境、投资策略、结算三个画面、开拓商店、位面详情都登记了画面观察器，bot 那边读同一个画面用的也是同一段读法（见 [architecture.md](architecture.md)「画面观察器」节）；`currency_war/obs/recognizers/` 目录已经不存在。
 
 游戏业务侧参考（SIFT 头像识别 + tab 态分支）：
 

@@ -31,13 +31,13 @@
 
 观察载体 = `CwScreenPlaneIntelObs`(`on_screen`/`screen`/`plane_bosses`/`enemy_affixes`,位于 `kernel/cw_screen_report/plane_intel.py`),由「上报」node 组装;report = `report_screen_plane_intel_obs` 写门落状态容器(写门语义见 §6)。
 
-**恒全采位面1→2→3**:
+**恒全采位面1→2→3**(读画面的都是认一遍 `obs/cw_plane_detail_obs.py::read_plane_detail_frame`——和 MCP 的 `analyze_screen` 读这个画面是同一份读法,见 §6):
 
-- **三位面 boss**(每个识别 node 同体执行 `_recognize_current_plane`):点该位面卡(「货币战争-位面详情.按钮-位面卡1..3」;转移证据 = 查看位面判据命中位联动到目标位面——`_selected_plane_no`)→ 点最右 boss 节点(位置先验「首领 = 位面最后节点」;`read_plane_detail_nodes` 动态定位节点圆,节点数随位面/投资策略变,不硬编码)→ 详情条类型名标签验「首领」(`read_detail_node_type_label`;非首领 = 位置先验失效,重试)→ 大图标 SIFT 交叉核对 cw_boss_avatar 模板库(`_read_boss_big_icon`,「货币战争-位面详情.区域-boss大图标」~107px;`obs/cw_node_reader.py::match_boss_sift`;锁态小图 SIFT 特征塌缩认不出,大图标增熵破局)。
+- **三位面 boss**(每个识别 node 同体执行 `_recognize_current_plane`):点该位面卡(「货币战争-位面详情.按钮-位面卡1..3」;转移证据 = 查看位面判据命中位联动到目标位面——`_selected_plane_no`,实机读 `read_viewing_plane`)→ 认一遍:节点条每格 `{slot, type, cx, cy}`(官方节点图标模板匹配;最后一格按位置恒为首领,取它的圆心去点,节点数随位面/投资策略变,不硬编码)→ 点最后一格 → 再认一遍:详情条类型名标签验「首领」(读数里的 `node_type_label`;非首领 = 位置先验失效,重试)→ 首领大图标认名字(读数里的 `boss_icon_name`;只在类型名读到「首领」时才认,「货币战争-位面详情.区域-boss大图标」~107px 对 cw_boss_avatar 模板库做 SIFT,`obs/cw_node_reader.py::match_boss_sift`;锁态小图 SIFT 特征塌缩认不出,大图标增熵破局)。
   **boss 节点两种渲染态**:①头像态——节点 = 红框头像,大图标 SIFT 命中;②**纹章风头像渲染变体**——节点 = 金色纹章风头像图案,图案即 boss 的纹章风头像(boss 身份在屏;游戏侧画面档 = [../../../../game/screens/货币战争-位面详情.md](../../../../game/screens/货币战争-位面详情.md))。模板库缺该风格致 SIFT 未命中,属识别能力缺口;证据帧 = `sr-od-test/screens/货币战争-位面详情/位面详情-纹章风头像-run30.png`。两种态统一同一失败语义:**识别失败 = node 重试,耗尽 = op fail 响亮暴露,无 None/占位/降级分支**(把识别失败降级为 None 违反对账真值纪律;纹章风头像模板采集另行立项前,含该类 boss 的中断恢复对局会响亮失败,属预期失败暴露)。
-- **敌人词缀**:「货币战争-位面详情.区域-词缀横条」(`read_detail_affixes`,位面1 同帧读一次;词缀不随位面卡切换变;空 = 无词缀〔含删尽态有效语义读数〕,上报走写门三分支)。
-- **位面节点带**:该位面全节点预览序列随采随存(`_detail_seqs`,键 = 位面号 1 基;node6 经台账口统一落账)。
-- **敌人难度参考值**:`read_plane_detail_difficulty`(每个识别 node 同帧顺带读当位面值;node6 逐位面落账;生产难度主源 = 备战画面敌方难度读数两级管线,本值仅参考)。
+- **敌人词缀**:「货币战争-位面详情.区域-词缀横条」(认一遍里的 `affixes`;横条上从左到右是模式名、职级、敌人难度、词缀,前三样都不是词缀;位面1 同帧读一次,词缀不随位面卡切换变;空 = 无词缀〔含删尽态有效语义读数〕,上报走写门三分支)。
+- **位面节点带**:该位面全节点预览序列随采随存(`_detail_seqs`,键 = 位面号 1 基;图标名里台账词汇表有的五种——battle / encounter / supply / reward / boss——照写,别的〔幕后茶歇、四种没核实名字的图标、unknown〕记空;「上报」node 经台账口统一落账)。
+- **敌人难度参考值**:认一遍里的 `difficulty_ref`(每个识别 node 同帧顺带读当位面值;「上报」node 逐位面落账;生产难度主源 = 备战画面敌方难度读数两级管线,本值仅参考)。
 
 ## 4. 动作面
 
@@ -57,7 +57,7 @@
 | 动作 | 归属 | 定位点 | 等待/转移证据 |
 |---|---|---|---|
 | 点位面卡切查看位面 | 采集 op(点开 node;识别位面1 首步恒点卡1 保证从位面1起采) | 「货币战争-位面详情.按钮-位面卡1/2/3」 | 切卡等待后验查看位面判据命中位 = 目标位面(查看态白环优先:「标识-位面卡N查看态白环」三 area 模板 `cw_plane_card_viewed_ring` = 非当前位面卡被查看时的白色细环;金环兜底:「标识-位面卡N当前位面环」三 area 模板 `cw_plane_card_current_ring` = 当前位面恒亮标记,白环全 miss 时命中位 = 正在查看的当前位面;两族全 miss = 未联动),未联动则重点一次 |
-| 点 boss 节点圆 | 采集 op(识别 node) | 动态 center(`_boss_node_center`,可复用同帧已读槽列表免双读) | 固定短等后读详情条 |
+| 点 boss 节点圆 | 采集 op(识别 node) | 节点条读数里最后一格的圆心(认一遍给的 1080p 坐标,`_boss_node_center` 取) | 固定短等后再认一遍,读详情条 |
 | 点备战节点图标开详情 | 编排(打开 node) | 备战节点条动态 center(current 槽优先,无则首个检出圆;点任意节点图标都开) | 开屏等待后验「货币战争-位面详情.标识-位面详情标题」出现 |
 | 点 X 关闭位面详情 | 编排(关闭 node) | 「货币战争-位面详情.按钮-关闭位面详情」 | 点后验「货币战争-位面详情.标识-位面详情标题」消失 = 真转移 |
 
@@ -72,6 +72,7 @@
 ## 6. 状态上报面
 
 - **字段写操作门(唯一一份)** = `kernel/cw_screen_report/plane_intel.py::report_screen_plane_intel_obs`(挂采集 op「上报」node,gs 通道):`plane_bosses` 3 槽保位全量写 + **已有真值不覆写**(简报源先落 = 真值已在,实采内容再新也只是重复或残留,不覆写);`enemy_affixes` 写门三分支〔分支序即短路序〕:①读数 None = 本轮无此面/失读,非语义读数不进写门(维持现态);②状态容器随机态(logic_rand,删除分支猜测名单/开局种子)→ **observe 通道覆盖转正**,读数非空或空列表均可——被覆盖对象是猜测不是真值,「空表覆写抹掉已有真值」的幂等门理由在本分支不适用,删尽态(单词缀局删后 = [])读数 [] 是 obs 契约有效语义读数,经 observe 写空表转正、补观察谓词解除闭环收敛(差异落 `logic_rand_outcome` 台账、等值零台账);③状态容器非随机态:空状态容器 + 非空读数 → 现役 logic 直写(幂等门原语义),非空状态容器 → 不写(防真值互踩)。写门签名按分支定死:logic 直写分支 = `ChannelSig(family='logic_action', actor='CwScreenPlaneIntel', screen='货币战争-位面详情', mode='compute')`,随机态覆盖分支 = obs 族新签名 `ChannelSig(family='obs', actor='CwScreenPlaneIntel', screen='货币战争-位面详情', mode='read')`(两签名并存各分支各语义),evidence = `plane_intel_row` / `plane_intel_affixes`(screen = 实际采集画面)。
+- **MCP 这条路** = `operations/cw_screen/cw_screen_plane_detail_observer.py::observe_plane_detail_screen`(`analyze_screen` 在这个画面上调的底层函数):认一遍 → 敌人词缀走上面同一份写门 → 详情条选中的是首领节点、大图标认出了名字、并且知道正在看第几个位面时,首领名走 `report_plane_boss_obs` 填进对局状态里那个位面的空格(恒三格的名单,已有名字的不动;一次只看得到一个位面,所以一格一格地填)→ 读到了词缀就登记词缀效果。这一帧没有往对局状态里写进东西时回执说「没写」,原因是「位面详情这一帧没有读到对局状态里还没有的词缀或首领名字，没有东西要写」。采集 op 不调这个底层函数(它连看三个位面才一起上报),调的是同一个认一遍和同一个写门。
 - **附属机制**(与写门同居「上报」node 簇,session 通道;异常口径 best-effort,不阻塞上报主链):
   - 节点类型台账:`kernel/cw_exec_state.py::ledger_update_plane` plane_detail 源(详情条整面覆盖,None 位保旧)+ boss 位按「首领 = 位面最后节点」位置先验回填(`fill_boss_by_position`,回填依据 = 本 op 标签验证语义)。台账值载体宿主 = `GameState.plane_node_sequences`(`PlaneNodeLedger`,状态容器非 Field 簿记)。
   - 敌人难度参考值:`get_node_ledger().difficulty_ref` 逐位面落账。
@@ -79,7 +80,7 @@
 
 ## 7. 子态与 overlay
 
-入口前提 = 已在位面详情屏(采集 op)/ 备战或位面详情(编排门);编排打开 node 备战节点条未读出 = 半开帧重试(开屏动画落定不足由 node 重试账兜)。已通过位面节点变暗 = 详情条识别退化正常态(渲染事实;恒全采语义 = 不按变暗裁剪跳位面)。boss 节点两种渲染态(头像态/纹章风头像渲染变体)见 §3,游戏侧描述 = 画面档。
+入口前提 = 已在位面详情屏(采集 op)/ 备战或位面详情(编排门);编排打开 node 备战节点条未读出 = 半开帧重试(开屏动画落定不足由 node 重试账兜)。已通过位面的节点会变暗;节点条按官方图标做模板匹配,存档帧上变暗的节点照常读出,恒全采不按变暗裁剪跳位面。boss 节点两种渲染态(头像态/纹章风头像渲染变体)见 §3,游戏侧描述 = 画面档。
 
 ## 8. 守卫与防线
 
@@ -88,5 +89,5 @@
 ## 9. 遥测与测试面
 
 - journal op 名 = 「货币战争-位面情报采集」(采集子 op,随宿主编排访问的 `[cw-op]` 行承载)与「货币战争-接管补采位面情报」(编排);日志前缀 `[cw-plane-intel]` / `[cw-takeover]`。
-- 测试 = `sr-od-test/test/sr_od/application/currency_war/operations/cw_screen/test_cw_screen_plane_intel.py`(查看位面判据语料帧信号:金环态判 1/白环态判 2/浮层负样本判 None / sim 改道口直出 / 联动核点击-复查剧本)。
+- 测试 = `sr-od-test/test/sr_od/application/currency_war/obs/test_cw_plane_detail_obs.py`(节点条在七节点、九节点两种网格上的读数;认一遍在存档帧上的位面、类型名、首领大图标、词缀、敌人难度;首领大图标只在类型名读到「首领」时才认)、`.../operations/cw_screen/test_cw_screen_plane_intel.py`(查看位面判据语料帧信号:金环态判 1/白环态判 2/浮层负样本判 None / sim 改道口直出 / 联动核点击-复查剧本 / 识别一个位面:认一遍两次、点最后一格、首领名和节点序列记下、类型名不是首领时重试)、`.../operations/cw_screen/test_cw_screen_plane_detail_observer.py`(底层函数与观察器:读一次、词缀写进状态容器、首领名只填空格、没有新东西时回执带原因、历史图和没有对局上下文不写)。
 - game 侧知识:画面档 = [../../../../game/screens/货币战争-位面详情.md](../../../../game/screens/货币战争-位面详情.md);位面结构/节点链 = [../../../../game/currency_war/research/README.md](../../../../../game/currency_war/research/README.md)(台账状态容器侧对接 = kernel/cw_game_state.py node_path 字段注释);画面建档 = `assets/game_data/screen_info/currency_war_plane_detail.yml`(+ 备战档节点条 area)。

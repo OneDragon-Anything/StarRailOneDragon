@@ -143,7 +143,8 @@ def is_disabled_affix_box(box_x1: float, box_x2: float,
 #: 词缀章最左边是图标。文字识别会把图标认成一个符号或数字,粘在名字前面
 #: (「1忽快忽慢」「￥灼热轰炸」);带数字的会被下面的筛整条丢掉。名字本身是汉字,
 #: 中间可以有「·」(侵蚀·随从强化),所以只去掉开头不是汉字、也不是「·」的字符。
-_AFFIX_NAME_PREFIX = re.compile(r'^[^一-鿿·]+')
+#: 简报词缀行和位面详情词缀横条共用(位面详情的读法在 cw_plane_detail_obs)。
+AFFIX_NAME_PREFIX = re.compile(r'^[^一-鿿·]+')
 
 
 def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Point]]:
@@ -174,7 +175,7 @@ def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Po
     disabled_intervals = find_disabled_affix_x_intervals(screen, rect)
     out: list[tuple[str, Point]] = []
     for r in _ocr(ctx, screen, rect):
-        name = _AFFIX_NAME_PREFIX.sub('', r.data.strip())
+        name = AFFIX_NAME_PREFIX.sub('', r.data.strip())
         # 词缀名:中文为主,2-7 字(第二位面强化6/前后台熄火5/火之熄火4/同步行动4);滤数字/符号/短噪声
         if 2 <= len(name) <= 7 and re.search(r'[一-鿿]', name) and not re.search(r'\d', name):
             if is_disabled_affix_box(r.x, r.x + r.w, disabled_intervals):
@@ -182,37 +183,6 @@ def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Po
             out.append((name, r.center))
     out.sort(key=lambda item: item[1].x)
     return out
-
-
-def read_detail_affixes(ctx: SrContext, screen: MatLike) -> list[str]:
-    """**位面详情画面**词缀横条 → 敌人词缀 OCR 名列表(中断恢复的对局补采通道)。
-
-    词缀只出现在简报/位面详情/敌人信息浮层三画面——**备战画面无此条**
-    (实证:1-1 及之后备战底带=备战席卡槽,VLM 确认;
-    首版误以为备战常驻,read_prep_affixes 空读两轮后用户纠正)。横条 =
-    位面详情屏「区域-词缀横条」(y965-1015,含「敌人难度108」前缀段)。
-    ``CwScreenPlaneIntel`` 开位面详情采集时同帧调用(零额外交互)。
-    滤噪同 ``read_affixes_with_pos``(中文 2-7 字滤数字;难度段含数字自然滤)。
-    **不做禁用态过滤**(简报链有,见 ``find_disabled_affix_x_intervals``):
-    位面详情/敌人信息横条上负面词缀「侵蚀·」系红底徽章是常态渲染,亮红碎片
-    与禁止符同色同量级,且无横条禁用态样本,套用会误杀——待横条禁用态
-    样本采集后再评估接入。
-    返回序 = **位置域序**(center.x 升序,与简报读链同一排序基准——两写径
-    落同一状态容器,序语义必须一致:「最右侧」取尾删除消费横条画面右端;
-    等值 x 稳定排序保持 OCR 序)。
-    OCR 名 vs 数据名映射差异透传(同简报口径,下游注册表处理)。
-    读不到 / area 缺 → []。
-    """
-    DETAIL_SCREEN = '货币战争-位面详情'
-    rect = _area_rect(ctx, '区域-词缀横条', DETAIL_SCREEN)
-    if rect is None:
-        return []
-    hits = [r for r in _ocr(ctx, screen, rect)
-            if 2 <= len(r.data.strip()) <= 7
-            and re.search(r'[一-鿿]', r.data.strip())
-            and not re.search(r'\d', r.data.strip())]
-    hits.sort(key=lambda r: r.center.x)
-    return [r.data.strip() for r in hits]
 
 
 def parse_enemy_difficulty(texts: list[str]) -> int | None:

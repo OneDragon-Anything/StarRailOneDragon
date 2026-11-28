@@ -191,10 +191,10 @@ sim 是**游戏本体的单局模拟器**（「游戏后端」），不是策略
 - `screen_identity()`：后端画面状态机答当前 screen_info 档名。
 - `observe(screen_name)`：生成器直出该屏 `CwScreenXxxObs` 形状产物；消费方必须经同名上报函数落状态容器。
 - `node_sequence()`：备战节点条读点答口（状态副本合成节点行，None = 当前画面无节点条可读；消费方 = 词缀转正守卫的画面稳定判据与接管补采委派链；查询面零状态容器写）。
-- `plane_intel_view()`：位面详情屏呈现面答口（`PlaneIntelPresentation`：选中位面/节点条槽/词缀/详情条标签/boss 名；识别管线逐点读数的真值直答，纯查询零写）。
+- `plane_intel_view()`：位面详情画面的读数答口（和实机认一遍同形的 `PlaneDetailFrameReading`：正在看的位面/节点条/词缀/详情条类型名/首领名；画面 op 要读的真值由后端状态副本直答，纯查询零写）。
 - `sim_or_live_observation(screen_name, live_read)`：读屏点改道 helper（装了后端 → `observe`，否则原读链）；逐屏显式读屏点一行机械接入调用，是观察路径唯一的 op 触点。
 - `sim_or_live_identity(screen_names, live_read)`：画面身份读点改道 helper（外循环阶段一身份分发；档名 ∈ 调用方清单才返回）。
-- `sim_or_live_node_sequence(live_read)` / `sim_or_live_plane_intel_view(live_read)`：上两答口的 sim_or_live 族改道 helper（词缀随机态转正守卫「读节点条当画面稳定判据」与位面详情识别管线的 sim 改道口——sim 帧图像无 CV 可识别节点条，裸读恒 None 会把守卫封死成活锁）。
+- `sim_or_live_node_sequence(live_read)` / `sim_or_live_plane_intel_view(live_read)`：上两答口的 sim_or_live 族改道 helper（词缀随机态转正守卫「读节点条当画面稳定判据」与位面详情画面 op 读画面的 sim 改道口——sim 帧图像无 CV 可识别节点条，裸读恒 None 会把守卫封死成活锁）。
 - `click_answer(...)` / `visible(...)`：sim 点击应答（后端先按点击处理状态机转移，再出实机同形 round 结果，机械镜 = `cw_sim_ports.mirror_click_answer`）与 until/门可见性问询。
 - `declare_world(decl)`：动作后果声明喂入——转移动作 op 自上报出口直调；未装配 = no-op（实机零行为变化），装配后 = 后端 `advance(decl)`，`decl is None` 本层直返（契约权威版本 = §6.3）。
 

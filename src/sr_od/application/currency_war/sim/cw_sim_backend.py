@@ -248,6 +248,9 @@ from sr_od.application.currency_war.kernel.cw_shop_deal import (
 )
 from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 from sr_od.application.currency_war.obs.cw_node_reader import NodeSlot
+from sr_od.application.currency_war.obs.cw_plane_detail_obs import (
+    PlaneDetailFrameReading,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.application.currency_war.sim.cw_sim_base import (
     logic_sig,
@@ -1585,30 +1588,6 @@ class SimRunResult:
     unmodeled: dict[str, object]
 
 
-@dataclass(frozen=True)
-class PlaneIntelPresentation:
-    """位面详情屏呈现面快照(:meth:`SimBackend.plane_intel_view` 产物;
-    纯查询非观察——零状态容器写,采集真值落账仍走 op 上报节点经
-    ``report_screen_plane_intel_obs`` 写门)。
-
-    字段形状与实机 CV 读链逐点同形(消费方 = CwScreenPlaneIntel 的
-    sim 改道读点,逐字段映射):``selected_plane`` ↔ 查看位面判据命中位
-    (``_selected_plane_no``,查看态白环优先/当前位面金环兜底);
-    ``node_slots`` ↔ ``read_plane_detail_nodes``;
-    ``enemy_affixes`` ↔ ``read_detail_affixes``;``node_type_label`` ↔
-    ``read_detail_node_type_label``(boss 节点点击后呈现,否则 None);
-    ``boss_name`` ↔ 大图标 SIFT 命中;``difficulty`` = sim 未建模恒
-    None(实机该读数本就 best-effort 缺位容忍,语义同形)。
-    """
-
-    selected_plane: int
-    node_slots: list
-    enemy_affixes: list[str]
-    node_type_label: str | None
-    boss_name: str | None
-    difficulty: int | None
-
-
 # ============================================================ 声明驱动推进
 # (动作后果声明 WorldDecl 的 advance 分派;设计件 = 动作后果声明化迭代
 #  总纲 design.md §2.2 契约 5 + 详设 details/world-decl.md §3。转移事件
@@ -2019,27 +1998,37 @@ class SimBackend:
             return None
         return self._synth_node_slots(plane)
 
-    def plane_intel_view(self) -> PlaneIntelPresentation:
+    def plane_intel_view(self) -> PlaneDetailFrameReading:
         """位面详情屏呈现面答口(:func:`cw_sim_ports.sim_or_live_plane_intel_view`
-        的 sim 答法;形状契约 = :class:`PlaneIntelPresentation`)。
+        的 sim 答法;纯查询,零状态容器写——采集真值落账仍走 op 的上报节点)。
 
-        选中位面 = 状态机呈现态(位面卡点击源推进;None 防御面 = 1——
-        开屏点击源置当前节点位面,正常调用序恒有值);节点条槽/词缀/boss
-        名全自状态副本直出;详情条标签 = boss 节点已选中时「首领」(实机
-        详情条随选中节点联动,识别管线只在点 boss 后读标签,前态无消费)。
+        形状 = 认一遍的读数(``obs/cw_plane_detail_obs.PlaneDetailFrameReading``):画面 op 在模拟后端下
+        拿到的和实机认一遍是同一种东西。正在看的位面 = 状态机呈现态(位面卡点击源推进;None 防御面 = 1——
+        开屏点击源置当前节点位面,正常调用序恒有值);节点条、词缀、首领名全自状态副本直出;详情条类型名和
+        首领大图标只在首领节点被选中时才有(实机认一遍只在类型名读到「首领」时才认大图标);敌人难度
+        参考值模拟里没有建模,恒 None。
+        节点条每格的 ``type`` 是序列真值(位面详情里每个节点的图标都读得出,不分过去和未来);序列缺键时
+        节点条是空表(实机一格都没认出时读数也是空)。``cx``、``cy`` 是下标派生的合成值,模拟里的消费面
+        不读坐标。
         """
         plane = self._pd_selected_plane or 1
         bosses = self.gs.plane_bosses.value
         boss = None
         if bosses is not None and len(bosses) >= plane:
-            boss = bosses[plane - 1]
-        return PlaneIntelPresentation(
-            selected_plane=plane,
-            node_slots=self._synth_node_slots(plane),
-            enemy_affixes=list(self.gs.enemy_affixes.value or []),
-            node_type_label=('首领' if self._pd_boss_selected else None),
-            boss_name=boss,
-            difficulty=None,
+            boss = bosses[plane - 1] or None
+        boss_selected = self._pd_boss_selected
+        try:
+            seq = node_sequence_of(plane, self.gs.node_seq_by_plane.value)
+        except PlaneSeqMissingError:
+            seq = ()
+        return PlaneDetailFrameReading(
+            viewing_plane=plane,
+            nodes=[{'slot': i + 1, 'type': kind, 'cx': (i + 1) * 10, 'cy': (i + 1) * 10}
+                   for i, kind in enumerate(seq)],
+            node_type_label='首领节点' if boss_selected else None,
+            boss_icon_name=boss if boss_selected else None,
+            affixes=list(self.gs.enemy_affixes.value or []),
+            difficulty_ref=None,
         )
 
     def _synth_node_slots(self, plane: int) -> list:

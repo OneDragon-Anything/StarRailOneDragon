@@ -16,8 +16,8 @@ sim 重构为「游戏后端」(SimBackend)后,流程侧与后端的全部替换
   落状态容器,画面 op 不用再报,写通道铁律 = sim-design.md §6.2);
 - ``node_sequence()`` —— 备战节点条读点答口(状态副本合成节点行;消费方
   = 守卫的画面稳定判据与接管补采委派链,查询面零状态容器写);
-- ``plane_intel_view()`` —— 位面详情屏呈现面答口(接管补采识别管线的
-  逐点读数:选中位面/节点条槽/词缀/详情条标签/boss 名;纯查询零写);
+- ``plane_intel_view()`` —— 位面详情画面的读数答面(和实机认一遍同形的一份读数:
+  正在看的位面/节点条/词缀/详情条类型名/首领名;纯查询零写);
 - ``sim_or_live_observation(screen_name, live_read)`` —— 读屏点改道 helper:
   装了后端 → ``observe``,否则原读链(逐屏显式读屏点一行机械接入);
 - ``sim_or_live_node_sequence(live_read)`` —— 备战节点条读点改道 helper
@@ -70,8 +70,8 @@ class SimBackendProtocol(Protocol):
         ...
 
     def plane_intel_view(self) -> Any:
-        """位面详情屏呈现面快照(接管补采识别管线的逐点读数答面;
-        ``PlaneIntelPresentation`` 形状)。"""
+        """位面详情画面的读数答面(和实机认一遍同形:
+        ``obs/cw_plane_detail_obs.PlaneDetailFrameReading``)。"""
         ...
 
     def visible(self, screen_name: str, area_name: str) -> bool:
@@ -202,14 +202,11 @@ def sim_or_live_node_sequence(
 
 
 def sim_or_live_plane_intel_view(live_read: Callable[[], Any]) -> Any | None:
-    """位面详情屏呈现面读点改道 helper(CwScreenPlaneIntel 识别管线
-    逐点读数的 sim 答面;sim_or_live 族扩展)。
+    """位面详情画面读数的 sim 改道 helper(CwScreenPlaneIntel 读画面的入口)。
 
-    装了后端 → ``plane_intel_view()``(呈现面快照 ``PlaneIntelPresentation``:
-    选中位面/节点条槽/词缀/详情条标签/boss 名——识别管线要采的真值
-    后端状态副本全有,零识别直出);未装配 → 返回 ``live_read()``,
-    **实机调用面恒 None**(None = 无呈现面 = 走原 CV 读链,不是「读数
-    为空」;调用点先判 None 分流)。
+    装了后端 → ``plane_intel_view()``(和实机认一遍同形的一份读数:正在看的位面/节点条/词缀/详情条
+    类型名/首领名——画面 op 要读的真值后端状态副本全有,零识别直出);未装配 → 返回 ``live_read()``,
+    **实机调用面恒 None**(None = 没有后端给的读数 = 走真读画面,不是「读数为空」;调用点先判 None 分流)。
     """
     if _BACKEND is not None:
         return _BACKEND.plane_intel_view()
