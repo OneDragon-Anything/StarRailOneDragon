@@ -1821,7 +1821,10 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     # (cw_invest_data.py:98,PlazaAugment 150101)。战力类零响应登记
     # (invest_effects.md 战力类行:不进经济模型;EffectKind.UNIT_BUFF
     # 「游戏侧自算,bot 仅登记」),同形先例 = 全队的希望/溜佩佩/溜佩佩+ 条目。
-    # 羁绊激活计数 = 状态容器按上阵行算出的羁绊计数(GameState.board,不读画面);
+    # 「已激活的非独立羁绊」要按激活计数判:激活计数走 cw_bond_equips.recount_activation、
+    # 亮不亮走 achieved_tiers,和 cw_gain_chain.check_strategy_bond_tier_grants 同一个判法。
+    # 状态容器的 GameState.board 是上场人数(按上阵行算,不读画面),不能直接拿它比档位
+    # (只数三星的羁绊、恰好型的羁绊会被算成已激活)。
     # 「非独立」语义 = 非常规组队羁绊排除(新数据层口径 = trait_type=2
     # 独立羁绊,判据语义重定义声明见 cw_gain_chain 激活全集判据)。
     '团队力量·银': EffectSpec(
