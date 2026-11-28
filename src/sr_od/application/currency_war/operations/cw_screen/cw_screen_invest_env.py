@@ -2,12 +2,12 @@
 """货币战争 投资环境 3 选 1 op(两 node 直继承 SrOperation)。
 
 观察 node = 入口门(标识-投资环境,miss = round_fail 返回主循环重新判定)
-→ **一次读全**(3 张环境卡名 + 全局刷新剩余次数,零稳定帧等待一次读
-全)→ 观察标准化门(逐候选两段转换:形变归一精确匹配 → LCS 相似匹配
-兜底;任一候选转换失败 ∨ 两候选命中同一注册名 = round_fail 零写零
-上报,交外循环重观察——规范 = screens/op-layer.md §1.1)→
-``report_screen_invest_env_obs`` 落状态容器(候选 ``invest_env_opts`` 值域 =
-标准注册名 + ``env_refresh_left`` 观察写端)→ obs 挂实例属性。决策动作
+→ 调底层函数 ``observe_invest_env_screen`` 一次(同目录 cw_screen_invest_env_observer.py:
+一次读全 3 张环境卡名 + 全局刷新剩余次数 → 观察标准化门〔逐候选两段转换:形变归一精确
+匹配 → LCS 相似匹配兜底;任一候选转换失败 ∨ 两候选命中同一注册名 = 这一轮失败,零写零
+上报,交外循环重观察——规范 = screens/op-layer.md §1.1〕→ ``report_screen_invest_env_obs``
+落状态容器〔候选 ``invest_env_opts`` 值域 = 标准注册名 + ``env_refresh_left`` 观察写端〕;
+``analyze_screen`` 在投资环境画面上调的也是它,识别只有那一段)。决策动作
 node = 零参决策(候选自状态容器槽;空候选/无有效输出 = round_fail 显式失
 败,零盲发 = op-layer.md §1.1 + skills/sr-od-dev-currency-war/references/flow/action-op.md §1)→ 环境帧刷新
 判据可发整组重掷(结束本次访问)∨ 点**最优**卡底 + 确认链经
@@ -48,32 +48,29 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
 )
-from sr_od.application.currency_war.kernel.cw_investments import (
-    INVESTMENT_ENVS,
-    is_known_env,
-    normalize_invest_name,
-)
-from sr_od.application.currency_war.kernel.cw_obs_core import (
-    area_center,
-    lcs_resolve_strict,
-)
+from sr_od.application.currency_war.kernel.cw_investments import is_known_env
+from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.invest_env import (
     CwScreenInvestEnvObs,
-    report_screen_invest_env_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickInvestEnvParam,
     CwActionRefreshInvestCardsParam,
 )
-from sr_od.application.currency_war.obs.cw_node_obs import read_invest_refresh_counts
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
+)
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_invest_env_observer import (
+    observe_invest_env_screen,
 )
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
     from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 
 
@@ -83,12 +80,6 @@ class CwScreenInvestEnv(CwOperation):
     判据 = 策略层 ``invest_env``(skill strategy/28_invest_env_screen.md))→ 刷新终结分支 ∨ 选卡确认链派发。"""
 
     SCREEN_NAME: ClassVar[str] = '货币战争-投资环境'   # screen_info 画面(currency_war_invest_env.yml)
-    # 卡名行 center-y 过滤带(排除标题 y≈98 / 描述 y≈419+ / 确认 y≈982)。
-    # 卡名 y 随立绘漂移(实机见过 375-378 / 392),带宽 [360,410] 覆盖实测漂移域。
-    NAME_CY_LO: ClassVar[int] = 360
-    NAME_CY_HI: ClassVar[int] = 410
-    # 非卡名(同 y 行可能误入或已知 UI 文本)
-    _EXCLUDE: ClassVar[set[str]] = {'投资环境', '攻略', '确认', '角色', '装备', '剩余次数：1'}
     # 变异窗宽限(秒):覆盖确认动画 + 节点行刷新重试窗;超时后三票校验恢复落账。
     ENV_GRACE_S: ClassVar[float] = 45.0
     # ---- 环境刷新执行链常量(执行层时序/几何常量,非策略数值)----
@@ -103,80 +94,11 @@ class CwScreenInvestEnv(CwOperation):
     _REFRESH_BTN_DX: ClassVar[int] = -101
     # 刷新后等待(整组重掷动画覆盖;沿策略屏 REFRESH_ANIM_WAIT_S 同值先例)。
     REFRESH_ANIM_WAIT_S: ClassVar[float] = 1.5
-    # 观察标准化门 LCS 兜底阈值(op-layer.md §1.1 第二段;坐标系 = 归一候选
-    # 与注册表名的最长公共子序列长度 / 注册表名长度):0.75 = 4 字卡名容
-    # 1 字 OCR 误读(3/4),更长名更宽——识别质量下限,非唯一防线:0.75
-    # 挡不住共享词素族跨名借分(如「XX概念股」族单字误读可对两名同分
-    # 0.8),该族必需防线 = 分差拒判(下常量);残余风险 = 分差内真歧义
-    # 被判失败,多一轮重读(已定稿登记)。
-    ENV_LCS_THRESHOLD: ClassVar[float] = 0.75
-    # 歧义拒判分差(与阈值同量纲的 LCS/注册表名长度分数;判据 = 过阈值的
-    # 最高分与次高分之差):低于本差 = 注册表内歧义不可分辨 → 转换失败
-    #(实机形态:「击口概念股」对击破/追击概念股同分 0.8——卡面与注册表
-    # 一一对应,近分 = 必有误读,禁猜)。0.15 = 真命中最小分辨差下探留
-    # 裕度(5 字共享词素族 1 字误读 0.8 与后缀借分 3/5 = 0.6 差 0.2);
-    # 同分/近分一律拒判返回主循环重新观察。
-    ENV_LCS_AMBIGUITY_MARGIN: ClassVar[float] = 0.15
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-投资环境')
         # 观察结果(观察 node 产物,决策动作 node 消费)。
         self._obs: CwScreenInvestEnvObs | None = None
-
-    def _read_options(self, screen) -> list[tuple[str, int]]:
-        """OCR 3 张卡的 ``(名字, 名字 center-x)``,按卡名行 y 过滤 + 左→右排序。"""
-        ocr_map = self.ctx.ocr_service.get_ocr_result_map(
-            image=screen, rect=None, color_range=None, crop_first=False,
-        )
-        opts: list[tuple[str, int]] = []
-        for text, mrl in ocr_map.items():
-            if mrl.max is None:
-                continue
-            cy = mrl.max.center.y
-            if (CwScreenInvestEnv.NAME_CY_LO <= cy <= CwScreenInvestEnv.NAME_CY_HI
-                    and 2 <= len(text) <= 8 and text not in CwScreenInvestEnv._EXCLUDE):
-                opts.append((text, mrl.max.center.x))
-        opts.sort(key=lambda t: t[1])
-        return opts
-
-    def _standardize_options(
-            self, opts: list[tuple[str, int]]) -> list[tuple[str, int]] | None:
-        """观察标准化门(op-layer.md §1.1;``_read_options`` 读出后、组装
-        obs 前逐候选两段转换):①形变归一(``normalize_invest_name`` 单一源)
-        精确命中注册表 → 标准名;②不中再 LCS 相似匹配(阈值 =
-        ``ENV_LCS_THRESHOLD`` ∧ 最高分与次高分差 ≥
-        ``ENV_LCS_AMBIGUITY_MARGIN``——分差过近 = 注册表内歧义不可分辨);
-        两段皆不中 ∨ 歧义 = 转换失败。
-
-        任一候选转换失败 ∨ 两候选命中同一注册名(选项互斥屏,卡面与注册
-        表一一对应,重复名 = 必有误读)= 识别质量不足以区分 → 返回 None:
-        观察 node round_fail 整函数早退,零写状态容器零上报,交外循环重观察
-        重读。状态容器 ``invest_env_opts`` 值域自此 = 标准注册名。"""
-        registry = list(INVESTMENT_ENVS)
-        resolved: list[tuple[str, int]] = []
-        seen: set[str] = set()
-        for name, x in opts:
-            canon = normalize_invest_name(name)
-            if canon not in INVESTMENT_ENVS:
-                canon = self._lcs_resolve(canon, registry)
-            if not canon or canon in seen:
-                return None
-            seen.add(canon)
-            resolved.append((canon, x))
-        return resolved
-
-    @classmethod
-    def _lcs_resolve(cls, canon: str, registry: list[str]) -> str:
-        """LCS 兜底解析(阈值过滤 + 次高分歧义拒判;本屏是全族统一先例,
-        判法实现已收敛为域级单一源 = ``cw_obs_core.lcs_resolve_strict``,
-        本方法只绑屏常量——评分 = LCS 长度 / 注册表名长度,同分取注册
-        表序首个;无过阈值命中 ∨ 最高/次高分差 <
-        ``ENV_LCS_AMBIGUITY_MARGIN`` → 返回 ''(转换失败),否则返回最
-        高分标准名)。"""
-        return lcs_resolve_strict(
-            canon, registry,
-            threshold=CwScreenInvestEnv.ENV_LCS_THRESHOLD,
-            ambiguity_margin=CwScreenInvestEnv.ENV_LCS_AMBIGUITY_MARGIN)
 
     def _match_gs(self):
         """局状态容器单例读口(读缺 = None,调用方按无授权失败安全处理)。"""
@@ -185,14 +107,13 @@ class CwScreenInvestEnv(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """入口门 + 一次读全 + 观察标准化门 → report 落状态容器。
+        """入口门 + 调底层函数一次(认一遍 + 上报)。
 
         门 miss = round_fail 早退返回主循环重新判定(现役首闸同 status)。
-        零稳定帧等待;一次读全 = 环境卡名 + 全局刷新剩余计数,同一帧
-        读取。标准化门任一候选转换失败(含两候选命中同名)= round_fail
-        整函数早退,零写状态容器零上报(op-layer.md §1.1)。门后 report 摄入
-        (候选 + env_refresh_left,match/gs 缺席的局外兜底路径跳过
-        report)。"""
+        零稳定帧等待;一次读全 = 环境卡名 + 全局刷新剩余计数,同一帧读取。
+        卡名归一失败(含两候选命中同名)= round_fail 整函数早退,零写状态容器
+        零上报(op-layer.md §1.1)。读屏与写状态的实现不在本方法,在
+        ``observe_invest_env_screen``(画面观察器调的也是它,两条路径同一段代码)。"""
         screen = self.last_screenshot
         _hit = self.round_by_find_area(screen, CwScreenInvestEnv.SCREEN_NAME,
                                        '标识-投资环境').is_success
@@ -200,8 +121,8 @@ class CwScreenInvestEnv(CwOperation):
         if not _hit:
             return self.round_fail('非投资环境屏')
         # 读屏点改道(sim 统一 3.3 金路径生成器批):装了后端 → 生成器产物
-        #(经同名 report 落状态容器);否则执行原读链。live 读链早退形态(候选
-        # 标准化失败 round_fail)原样结束本次访问。
+        #(经同名 report 落状态容器);否则调底层函数。卡名归一失败 = round_fail
+        # 原样结束本次访问。
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenInvestEnv.SCREEN_NAME, self._observe_live)
         if isinstance(obs, OperationRoundResult):
@@ -210,27 +131,20 @@ class CwScreenInvestEnv(CwOperation):
         return self.round_success(wait=0)
 
     def _observe_live(self) -> 'CwScreenInvestEnvObs | OperationRoundResult':
-        """live 观察读链(读屏点改道原样迁移;sim 生成器产物不走本链)。
+        """live 观察读链:调底层函数一次(认一遍 + 上报;sim 生成器产物不走本链)。
 
-        一次读全 + 观察标准化门(失败 = round_fail 早退,零写零上报结束本次访问
-        重观察)+ report 落状态容器。"""
-        screen = self.screenshot()
-        counts = read_invest_refresh_counts(self.ctx, screen, 'env')
-        opts = self._standardize_options(self._read_options(screen))
-        if opts is None:
-            log.warning('[cw-env] 观察标准化门失败:候选转换不到标准注册名'
-                        '(零写零上报,交回重观察)')
+        卡名归一失败 = round_fail 早退(零写零上报),结束本次访问、交回重观察。
+        自己重新截一张再读(和入口门判定用的不是同一帧)。"""
+        result = observe_invest_env_screen(
+            self.ctx, self.screenshot(), session=self._session())
+        obs = result.invest_env
+        if result.names_unlisted or obs is None:
             return self.round_fail('投资环境候选标准化失败(零写零上报,交回重观察)')
-        obs = CwScreenInvestEnvObs(
-            hit=True,
-            options=opts,
-            refresh=(counts[0] if counts else None),
-            screen=screen)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            report_screen_invest_env_obs(_gs, obs)
         return obs
+
+    def _session(self) -> 'StrategySession | None':
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=10)

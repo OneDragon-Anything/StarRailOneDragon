@@ -210,8 +210,8 @@ _MEGASTAR_FACTION: str = '盛会之星'
 class _MegastarGate:
     """巨星候选名转换的常量与 LCS 兜底解析(标准化门第②③判宿主)。
 
-    阈值/边距 = 投资环境屏观察标准化门同族起步值(命名对齐
-    ``CwScreenInvestEnv.ENV_LCS_THRESHOLD``/``ENV_LCS_AMBIGUITY_MARGIN``),
+    阈值/边距 = 投资环境卡名归一同族起步值(命名对齐
+    ``cw_invest_env_obs.ENV_LCS_THRESHOLD``/``ENV_LCS_AMBIGUITY_MARGIN``),
     随实测误读样本校准,单一源住本类。评分判法实现 = 域级单一源
     ``cw_obs_core.lcs_resolve_strict``(阈值过滤 + 次高分差拒判,全族
     统一;本类只绑巨星匹配域常量)——原手写循环镜像副本已停用。

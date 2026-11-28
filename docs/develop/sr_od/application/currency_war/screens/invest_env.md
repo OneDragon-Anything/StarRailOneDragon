@@ -9,11 +9,20 @@
 
 ## 2. 画面形态声明
 
-**单选族例外**(有选择面零逻辑态账,判据 = [README.md](README.md) §3;投资环境域的例外收窄见 §6)。两 node 直继承 `SrOperation`(合同 = [op-layer.md](op-layer.md) §1.1):观察 node = 入口识别标志门(miss = round_fail 返回主循环重新判定)→ **一次读全**(候选 + 全局刷新剩余,无稳定帧等待)→ `report_screen_invest_env_obs` 落状态容器(GameState) `invest_env_opts` + `env_refresh_left` 槽 → obs 挂实例属性。决策动作 node = **不写游戏状态**(选择事实不写本 node;active_env 注册/portal 登记/环境赠卡入席全在动作落地链,见 §6)——零参决策 `match.strategy.decide_invest_env()`(候选自状态容器槽;**空候选/无有效输出 = round_fail 显式失败,不发出无依据的动作**;判据本体 = `strategies/impl/mandate_v1/invest_env.py`,权威版本 = [../skill strategy/28_invest_env_screen.md](../skill strategy/28_invest_env_screen.md);环境帧刷新判据在策略层,handler 禁直调判据算刷新建议,接口规格 = [../skill strategy/13_pick_family.md](../skill strategy/13_pick_family.md) §1)→ 整组刷新结束本次访问 ∨ 选卡确认链经 `CwActionPickInvestOp` 派发(动作类型 = `CwActionPickInvestEnvParam`;**动作 op 点完确认立即上报完整结果**——经获得链 `gain_invest_env` 记)→ **round_success 终结返回主循环**(选完即结束本次访问 = [op-layer.md](op-layer.md) §1.1 + [README.md](README.md) §6;确认未生效 = 代码 bug,overlay 残留由外循环重识别重派,修法 = 点击链可靠性)。刷新 = 终结动作,无 pending 裁决:点钮后本访问即 round_success 结束本次访问,外循环重进 = 入口重建重观察重分类。
+**单选族例外**(有选择面零逻辑态账,判据 = [README.md](README.md) §3;投资环境域的例外收窄见 §6)。两 node 直继承 `SrOperation`(合同 = [op-layer.md](op-layer.md) §1.1):观察 node = 画面身份门(miss = round_fail 返回主循环重新判定)→ 调底层函数 `observe_invest_env_screen` 一次(认一遍 + 上报;`analyze_screen` 在投资环境画面上调的也是它,见 §3)→ 卡名归一失败 = 这一轮失败,零写零上报 → 成功后读到的载荷挂实例属性。决策动作 node = **不写游戏状态**(选择事实不写本 node;active_env 注册/portal 登记/环境赠卡入席全在动作落地链,见 §6)——零参决策 `match.strategy.decide_invest_env()`(候选自状态容器槽;**空候选/无有效输出 = round_fail 显式失败,不发出无依据的动作**;判据本体 = `strategies/impl/mandate_v1/invest_env.py`,权威版本 = [../skill strategy/28_invest_env_screen.md](../skill strategy/28_invest_env_screen.md);环境帧刷新判据在策略层,handler 禁直调判据算刷新建议,接口规格 = [../skill strategy/13_pick_family.md](../skill strategy/13_pick_family.md) §1)→ 整组刷新结束本次访问 ∨ 选卡确认链经 `CwActionPickInvestOp` 派发(动作类型 = `CwActionPickInvestEnvParam`;**动作 op 点完确认立即上报完整结果**——经获得链 `gain_invest_env` 记)→ **round_success 终结返回主循环**(选完即结束本次访问 = [op-layer.md](op-layer.md) §1.1 + [README.md](README.md) §6;确认未生效 = 代码 bug,overlay 残留由外循环重识别重派,修法 = 点击链可靠性)。刷新 = 终结动作,无 pending 裁决:点钮后本访问即 round_success 结束本次访问,外循环重进 = 入口重建重观察重分类。
 
 ## 3. 观察面
 
-入口单次观察(观察 node)——观察 node 内联序:入口识别标志探测(miss = `hit=False`,观察 node round_fail 早退,无复探窗)→ 命中后**一次读全**(无稳定帧等待):候选读取 `_read_options`(全图 OCR,卡名行 y 带 360-410 + 2-8 字 + 排除表过滤,左→右排序)+ 全局刷新剩余计数(`read_invest_refresh_counts(ctx, screen, 'env')`,首条 = (剩余次数, x, y),读缺 = None)→ **观察标准化门** `_standardize_options`(规范 = [op-layer.md](op-layer.md) §1.1):逐候选两段转换——形变归一 `normalize_invest_name` 精确命中注册表 → 不中再 LCS 相似匹配兜底(阈值常量 `ENV_LCS_THRESHOLD` ∧ 最高/次高分差 ≥ 歧义 margin 常量 `ENV_LCS_AMBIGUITY_MARGIN`——分差过近 = 注册表内歧义不可分辨,同分/近分一律拒判);两候选命中同一注册名 = 同名拒判,与转换失败同判(选项互斥屏,卡面与注册表一一对应,重复名 = 必有误读)。任一候选转换失败 ∨ 近分歧义 ∨ 同名命中 = 观察 node round_fail 整函数早退,不写状态容器不上报,交外循环重观察重读;状态容器 `invest_env_opts` 值域自此 = 标准注册名。残余风险登记:共享词素族单字误读(如「击口概念股」对击破/追击概念股近分跨名借分)由分差拒判拦截,表现为该访问 round_fail 多一轮重观察,非静默错名;残余风险 = 分差内真歧义被判失败,同为多一轮重观察。观察 payload = `CwScreenInvestEnvObs`(`hit`/`options`/`refresh`/`screen`,住 `kernel/cw_screen_report/invest_env.py`);report = `report_screen_invest_env_obs` 候选写状态容器 `invest_env_opts` 槽 + 刷新剩余写 `env_refresh_left`(观察写端,读缺跳写;空候选不写;match/gs 缺席的局外兜底路径跳过)。决策零参读状态容器槽,刷新闸直接消费 obs 携带读数。
+读屏与写状态的实现不在画面 op,在底层函数 `operations/cw_screen/cw_screen_invest_env_observer.py::observe_invest_env_screen`。MCP 的 `analyze_screen` 在投资环境画面上调的也是它(画面观察器 `InvestEnvObserver`):识别只有这一段,两边只是调用方不同。它做两步:
+
+1. 认一遍 `obs/cw_invest_env_obs.py::read_invest_env_frame`,同一帧读两样,**每次进屏都重读**:
+   - 卡名:`read_invest_env_card_names`(「读区-环境名横带」OCR → 2–8 字含汉字的条目,按画面从左到右)→ `standardize_invest_env_options` 两段转换归一(观察标准化门,规范 = [op-layer.md](op-layer.md) §1.1):形变归一 `normalize_invest_name` 精确命中名单 → 不中再 `lcs_resolve_strict`(下限 `ENV_LCS_THRESHOLD` ∧ 最高/次高分差 ≥ `ENV_LCS_AMBIGUITY_MARGIN`;分差过近 = 名单里两个名字分不出来,拒判);任一候选两段皆不中、或两张卡对上同一个名字 = 归一失败;
+   - 刷新剩余:`read_invest_refresh_counts(ctx, screen, 'env')`(「区域-剩余次数行」),首条 = (剩余次数, x, y),读缺 = None。
+2. 上报:读到了卡名但归一失败 = 这一步不做,交回失败(错名写进状态会一路传到选卡决策);其余情况组载荷 `CwScreenInvestEnvObs`,有对局上下文时调 `report_screen_invest_env_obs`(卡名写 `invest_env_opts`、刷新剩余写 `env_refresh_left`;没读到卡名时它自己不写,次数读不到时不写次数)。
+
+传历史图(不是刚从游戏窗口截的)或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`invest_env_extras_of`)从同一份读数拼出,键集 = `INVEST_ENV_EXTRAS_DOC`(`env_names` 是画面上的原名、`refresh_left` 是刷新剩余次数)。
+
+归一失败的三种形态在 bot 侧表现相同:观察 node round_fail 整函数早退,不写状态容器不上报,交外循环重观察重读;状态容器 `invest_env_opts` 值域自此 = 标准注册名。残余风险登记:共享词素族单字误读(如「击口概念股」对击破/追击概念股近分跨名借分)由分差拒判拦截,表现为该访问 round_fail 多一轮重观察,非静默错名;残余风险 = 分差内真歧义被判失败,同为多一轮重观察。决策零参读状态容器槽,刷新闸直接消费 obs 携带读数。
 
 ## 4. 动作面
 
@@ -96,8 +105,8 @@ act = match.strategy.decide_invest_env()(零参,输入 = 状态容器标准名
   `gain_character`(入席/溢出/升星链)。欢愉契约的附带条件授予不在本枚举
   (触发条件/写端/权威版本 = kernel/cw_gain_chain.py(链式规范住模块与函数 docstring) §3;
   见 §4 选卡分支申报)。
-- 候选观察:`report_screen_invest_env_obs` 候选写状态容器 `invest_env_opts` 槽 +
-  刷新剩余写 `env_refresh_left`(观察写端,读缺跳写)。
+- 候选观察:底层函数 `observe_invest_env_screen` 调 `report_screen_invest_env_obs`,候选写状态容器 `invest_env_opts` 槽 +
+  刷新剩余写 `env_refresh_left`(观察写端,读缺跳写;没读到卡名不写)。
 - 字段语义 = cw_game_state invest_env_opts/env_refresh_left 字段注释;效果落地 = 获得链(cw_gain_chain.gain_invest_env,投资环境域例外);效果激活账本规范 = skills/sr-od-dev-currency-war/references/effect-inventory.md。
 
 ## 7. 子态与 overlay
@@ -120,5 +129,5 @@ act = match.strategy.decide_invest_env()(零参,输入 = 状态容器标准名
 ## 9. 遥测与测试面
 
 - journal op 名 =「投资环境」(本屏身份分支链另有「等待 1-1」独立行);op 内日志 tag = `[cw-env]`(计数读数/options/chose/reason、刷新结束本次访问)。
-- 测试(逐项与测试实存对齐;测试仓根 = `sr-od-test/test/sr_od/application/currency_war/`):观察门 miss 早退 + 候选一次读落状态容器 `invest_env_opts` + obs 挂实例属性 = `test_obs_arch_phase_screens.py::test_invest_env_observe_gate_and_report`;观察标准化门(可转换名 → 状态容器/obs 标准名,含归一精确与 LCS 兜底命中路径[「彩虹吋代」不过严回归识别标志];转换失败乱串 / 两候选命中同一注册名 / LCS 近分歧义[「击口概念股」双真名近分] → round_fail 不写不上报) = 同文件 `test_invest_env_observe_standardization_gate`;`env_refresh_left` 观察写端两条写入路径(计数读得值写入 / 读缺跳写) = 同文件 `test_invest_env_refresh_left_observed_write` + `test_screen_report_ports.py`(`_case_invest_env` 值与来源测试、空桩摄入序 `invest_env` 行:候选空整函数早退不写含 left);空候选不发出无依据的动作 = `test_obs_arch_phase_screens.py::test_invest_env_empty_opts_fail_not_blindfire`;发出即终结 + 发出时点写入交叉核对(active_env 已写) = `test_obs_arch_phase_screens.py::test_invest_env_active_env_written_at_dispatch`;无 match 局外不设早退支 = 单跑缺上下文沿正常链路失败(AttributeError,零派发零点击) = `test_obs_arch_phase_screens.py::test_invest_env_out_of_match_no_early_exit_normal_chain`;机械链与 param 类型分派 + 即时上报接入调用 = `test_cw_unified_action_4.py::test_invest_pick_op_clicks_target_confirms_and_self_reports`;刷新零效果对账留证面已随缺陷台账废弃拆除(测试面不存);portal 链与防污染(状态容器播种承载纯 idx 取名) = `test_cw_yinlang_phase32.py::test_invest_portal_landing_no_card_pollution`(ENV_GIFTS 全量发放 = 同文件 `test_invest_portal_env_gifts_full_access`);纯 idx 上报契约(名字自状态容器标准名单一源按序号提供,状态容器缺读/idx 越界 = 响亮失败)测试面 = `test_cw_action_report_contract.py` param 冒烟测试(invest_env 行随按 idx 取名契约播种状态容器承载)+ `test_cw_yinlang_phase32.py` portal 测试(idx → 链收状态容器同序标准名);链内无效载荷拒绝(detail=`invalid_payload` / active_env 零写 / 缺陷行 `pick_invest_invalid_payload`) = `test_gain_chain.py::test_gain_invest_env_invalid_payload_zero_write`;命名/sig/写入域完备测试 = `test_screen_report_ports.py`。
+- 测试(都在 `sr-od-test/test/` 下):`sr_od/application/currency_war/obs/test_cw_invest_env_obs.py`(读法:归档帧、本赛季帧、归一不猜)、`obs/test_cw_node_obs.py`(刷新次数漏读时补读)、`operations/cw_screen/test_cw_screen_invest_env_observer.py`(底层函数与观察器:只读一次、归一失败零写、没读到卡名零写、没有对局上下文和历史图不写)、`operations/cw_screen/test_cw_screen_invest_env.py`(观察节点调底层函数一次;空候选不问策略直接失败)、`operations/test_cw_loop.py`(主循环分发上的接线)、`backend/test_screen_observer_scan.py` 与 `backend/test_screen_recognizer_scan.py`(这一屏登记的是观察器、不再有识别器)。
 - game 侧知识:画面与机制(环境 = 整局增益) = [screens/货币战争-投资环境.md](../../../../../../skills/sr-od-currency-war/references/screens/货币战争-投资环境.md);环境刷新判据 = `kernel/cw_events.py` 环境帧分支 + [../skill strategy/13_pick_family.md](../skill strategy/13_pick_family.md) §1。

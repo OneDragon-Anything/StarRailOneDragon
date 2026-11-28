@@ -152,6 +152,10 @@ def read_invest_refresh_counts(
     **走 list 形态 API**(get_ocr_result_list 非 map):策略屏三卡计数常态同文
     (「刷新次数1」×3),map 按文本为键会收敛成一_entry 丢位(ocr_service.
     convert_list_to_map),list 按检测逐条保留位置——三槽计数齐读的前提。
+
+    整图识别路径会漏掉计数末尾那个细长的数字(实机见过同一帧整图路径读成「剩余次数：」、
+    先裁剪再识别读出「剩余次数：1」)。读到的条数不足(环境屏 1 条、策略屏 3 条)时,
+    对同一块区域先裁剪再识别补读一次,取条数多的那次;读够了不补,平时不多花时间。
     """
     _screen_name, _area_name, _fallback = _COUNT_RECT_SPECS.get(
         kind, _COUNT_RECT_SPECS['env'])
@@ -161,16 +165,24 @@ def read_invest_refresh_counts(
         rect = _fallback
     pattern = (_INVEST_REFRESH_COUNT_RE if kind == 'strategy'
                else _INVEST_REMAIN_RE)
-    results = ctx.ocr_service.get_ocr_result_list(
-        image=screen, rect=rect, color_range=None, crop_first=False,
-    )
-    out: list[tuple[int, int, int]] = []
-    for r in results:
-        m = pattern.search(r.data or '')
-        if m is None:
-            continue
-        c = r.center
-        out.append((int(m.group(1)), int(c.x), int(c.y)))
+
+    def _read(crop_first: bool) -> list[tuple[int, int, int]]:
+        out: list[tuple[int, int, int]] = []
+        for r in ctx.ocr_service.get_ocr_result_list(
+                image=screen, rect=rect, color_range=None, crop_first=crop_first):
+            m = pattern.search(r.data or '')
+            if m is None:
+                continue
+            c = r.center
+            out.append((int(m.group(1)), int(c.x), int(c.y)))
+        return out
+
+    out = _read(False)
+    expected = 3 if kind == 'strategy' else 1
+    if len(out) < expected:
+        reread = _read(True)
+        if len(reread) > len(out):
+            out = reread
     out.sort(key=lambda t: t[1])
     return out
 

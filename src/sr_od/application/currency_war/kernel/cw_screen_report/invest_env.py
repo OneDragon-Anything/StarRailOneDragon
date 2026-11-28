@@ -2,8 +2,9 @@
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
 观察面 = 画面识别标志命中 + 一次读全(环境卡读数 (环境名,卡 x 中心) + 全局
-刷新剩余次数)。report 摄入点 = operations/cw_screen/cw_screen_invest_env.py::
-``CwScreenInvestEnv.observe``(观察 node);适用范围边界:选择事实
+刷新剩余次数)。report 摄入点 = operations/cw_screen/cw_screen_invest_env_observer.py::
+``observe_invest_env_screen``(画面 op 的观察节点和 MCP 的画面观察器调的都是它);
+适用范围边界:选择事实
 (active_env)经动作落地链写(动作 op 立即自上报 → gain_invest_env,
 权威版本 = kernel/cw_gain_chain.py 模块 docstring);``env_refresh_left`` 观察写端在本 report
 (读缺跳写)。
@@ -49,8 +50,9 @@ def report_screen_invest_env_obs(gs: GameState, obs: CwScreenInvestEnvObs, *,
     次数写 ``env_refresh_left``(观察写端;读缺跳写——屏上数字即真值,
     剩余语义写端规范 = screens/op-layer.md §1.4)。
 
-    写点定位 = cw_screen_invest_env.py::``CwScreenInvestEnv.observe``(观察
-    node 摄入)。选择事实不在本 report(active_env 经动作落地链获得链写,
+    写点定位 = operations/cw_screen/cw_screen_invest_env_observer.py::
+    ``observe_invest_env_screen``(画面 op 的观察节点和 MCP 的画面观察器调的都是它)。
+    选择事实不在本 report(active_env 经动作落地链获得链写,
     权威版本 = kernel/cw_gain_chain.py 模块 docstring)。names 空 = OCR 未读得,整函数早退
     不写(含 env_refresh_left,摄入序 = 候选先于计数)。
     """
