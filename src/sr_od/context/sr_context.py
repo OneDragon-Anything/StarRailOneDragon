@@ -225,7 +225,7 @@ class SrContext(OneDragonContext):
 
         # 共用配置
         from sr_od.config.model_config import ModelConfig
-        self.model_config: ModelConfig = ModelConfig()
+        self.model_config: ModelConfig = ModelConfig(self.repo_config)
 
         # 服务
         from one_dragon.base.cv_process.cv_service import CvService
