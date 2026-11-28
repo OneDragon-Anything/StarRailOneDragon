@@ -13,10 +13,16 @@ from one_dragon.base.conditional_operation.operation_executor import (
     StopRunInterrupted,
 )
 from one_dragon.base.conditional_operation.scene import Scene
+from one_dragon.base.conditional_operation.state_cal_tree import StateCalNode
 from one_dragon.base.conditional_operation.state_record_service import (
     StateRecordService,
 )
 from one_dragon.base.conditional_operation.state_recorder import StateRecord
+from one_dragon.base.debug.debug_trace_bus import (
+    DebugTraceBus,
+    DecisionTraceItem,
+    TimelineTraceItem,
+)
 from one_dragon.thread.atomic_int import AtomicInt
 from one_dragon.utils import thread_utils
 from one_dragon.utils.log_utils import log
@@ -157,7 +163,7 @@ class ConditionalOperator(ConditionalOperatorLoader):
                     if new_execution_info is not None:
                         log.debug(f'当前场景 主循环 当前条件 {new_execution_info.expr_display}')
                         new_execution_info.priority = self.normal_scene.priority
-                        self._emit_overlay_decision(
+                        self._emit_debug_decision(
                             trigger="主循环",
                             expression=new_execution_info.expr_display,
                             status="MATCHED",
@@ -226,7 +232,7 @@ class ConditionalOperator(ConditionalOperatorLoader):
             self._stop_running_task()
 
             log.debug(f'当前场景 {state_name} 当前条件 {new_execution_info.expr_display}')
-            self._emit_overlay_decision(
+            self._emit_debug_decision(
                 trigger=state_name,
                 expression=new_execution_info.expr_display,
                 status="TRIGGERED",
@@ -359,42 +365,70 @@ class ConditionalOperator(ConditionalOperatorLoader):
             # 没有场景需要触发 看是否需要打断当前操作
             with self._task_lock:
                 interrupt: bool = False
+                snapshot: list[str] = []
                 if (self.running_executor is not None and self.running_executor.running
                         and self.current_execution_info.interrupt_cal_tree is not None):
                     now = time.time()
                     if self.current_execution_info.interrupt_cal_tree.in_time_range(now):
                         interrupt = True
-                        log.debug('复合中断条件满足，执行中断')
+                        snapshot = self._state_snapshot(self.current_execution_info.interrupt_cal_tree, now)
+                        log.debug('复合中断条件满足，执行中断\n%s', '\n'.join(snapshot))
                 if interrupt:
                     self._stop_running_task()
-                    self._emit_overlay_timeline(
+                    bus = self._get_debug_trace_bus()
+                    if bus is not None and bus.enabled:
+                        bus.add_decision(
+                            DecisionTraceItem(
+                                source=self.__class__.__name__,
+                                trigger="中断",
+                                expression="复合中断条件满足",
+                                operation=self._op_list_summary(self.current_execution_info),
+                                status="执行中断",
+                            )
+                        )
+                    self._emit_debug_timeline(
                         category="decision",
                         title="触发中断",
-                        detail="复合中断条件满足",
+                        detail=' ; '.join(snapshot),
                         level="WARNING",
-                        ttl_seconds=30.0,
                     )
 
-    def _emit_overlay_decision(
+    @staticmethod
+    def _state_snapshot(cal_tree: StateCalNode, now: float) -> list[str]:
+        """
+        把中断条件涉及的状态当前值与距今时间列出来 每行一个状态
+        :param cal_tree: 中断条件树
+        :param now: 当前时间
+        :return: 形如 [蕾米埃尔-虚曜]  v=1  t=0.02s 的行
+        """
+        lines: list[str] = []
+        shown_states: set[str] = set()
+        for recorder in cal_tree.usage_recorders:
+            # 同一个状态会被父级和子级的中断条件各引用一次 按状态名去重 只保留一行
+            if recorder.state_name in shown_states:
+                continue
+            shown_states.add(recorder.state_name)
+
+            value = '-' if recorder.last_value is None else recorder.last_value
+            if recorder.last_record_time == -1:
+                time_desc = '-'
+            else:
+                time_desc = f'{now - recorder.last_record_time:.2f}s'
+            lines.append(f'[{recorder.state_name}]  v={value}  t={time_desc}')
+        return lines
+
+    def _emit_debug_decision(
         self,
         trigger: str,
         expression: str,
         status: str,
         execution_info: ExecutionInfo,
     ) -> None:
-        bus = self._get_overlay_debug_bus()
-        if bus is None:
+        bus = self._get_debug_trace_bus()
+        if bus is None or not bus.enabled:
             return
 
         op_name = self._op_list_summary(execution_info)
-        try:
-            from one_dragon.base.operation.overlay_debug_bus import (
-                DecisionTraceItem,
-                TimelineItem,
-            )
-        except Exception:
-            return
-
         bus.add_decision(
             DecisionTraceItem(
                 source=self.__class__.__name__,
@@ -402,41 +436,33 @@ class ConditionalOperator(ConditionalOperatorLoader):
                 expression=expression,
                 operation=op_name,
                 status=status,
-                ttl_seconds=40.0,
             )
         )
         bus.add_timeline(
-            TimelineItem(
+            TimelineTraceItem(
                 category="decision",
                 title=trigger,
                 detail=f"{expression} -> {op_name} [{status}]",
                 level="INFO",
-                ttl_seconds=40.0,
             )
         )
 
-    def _emit_overlay_timeline(
+    def _emit_debug_timeline(
         self,
         category: str,
         title: str,
         detail: str,
         level: str,
-        ttl_seconds: float,
     ) -> None:
-        bus = self._get_overlay_debug_bus()
-        if bus is None:
-            return
-        try:
-            from one_dragon.base.operation.overlay_debug_bus import TimelineItem
-        except Exception:
+        bus = self._get_debug_trace_bus()
+        if bus is None or not bus.enabled:
             return
         bus.add_timeline(
-            TimelineItem(
+            TimelineTraceItem(
                 category=category,
                 title=title,
                 detail=detail,
                 level=level,
-                ttl_seconds=ttl_seconds,
             )
         )
 
@@ -447,14 +473,15 @@ class ConditionalOperator(ConditionalOperatorLoader):
             names.append("...")
         return " | ".join(str(i) for i in names) if names else "-"
 
-    def _get_overlay_debug_bus(self):
+    def _get_debug_trace_bus(self) -> DebugTraceBus | None:
+        """从当前或嵌套上下文获取调试 trace 总线。"""
         owner = getattr(self, "ctx", None)
         if owner is not None:
-            if hasattr(owner, "overlay_debug_bus"):
-                return owner.overlay_debug_bus
+            if hasattr(owner, "debug_trace_bus"):
+                return owner.debug_trace_bus
             nested = getattr(owner, "ctx", None)
-            if nested is not None and hasattr(nested, "overlay_debug_bus"):
-                return nested.overlay_debug_bus
+            if nested is not None and hasattr(nested, "debug_trace_bus"):
+                return nested.debug_trace_bus
         return None
 
     @staticmethod

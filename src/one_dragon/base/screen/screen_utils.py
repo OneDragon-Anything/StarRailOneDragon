@@ -137,6 +137,8 @@ def find_area_in_screen_binary(
     """
     if area is None:
         return FindAreaResultEnum.AREA_NO_CONFIG
+    if not area.can_match:
+        return FindAreaResultEnum.FALSE
 
     area_key = _area_log_key(screen_name, area)
 
@@ -209,6 +211,8 @@ def find_area_in_screen(
     """
     if area is None:
         return FindAreaResultEnum.AREA_NO_CONFIG
+    if not area.can_match:
+        return FindAreaResultEnum.FALSE
 
     area_key = _area_log_key(screen_name, area)
 
@@ -332,6 +336,8 @@ def find_and_click_area(
         log.warning('区域未配置(画面名或 area 名不在运行时 screen_info 中): %s.%s',
                     screen_name, area_name)
         return OcrClickResultEnum.AREA_NO_CONFIG
+    if (area.is_text_area or area.is_template_area) and not area.can_match:
+        return OcrClickResultEnum.OCR_CLICK_NOT_FOUND
     if area.is_text_area:
         ocr_result_list = ctx.ocr_service.get_ocr_result_list(
             image=screen,
@@ -392,6 +398,7 @@ def scroll_area(
     direction: str = 'down',
     start_ratio: float = 0.9,
     end_ratio: float = 0.1,
+    duration: float = 0.5
 ) -> None:
     """
     在指定区域内滚动屏幕
@@ -402,6 +409,7 @@ def scroll_area(
         direction: 滚动方向，'down' 表示往下滚（从下往上滑），'up' 表示往上滚（从上往下滑）
         start_ratio: 起始位置比例（距顶部的比例）。默认0.9，即区域底部10%处
         end_ratio: 结束位置比例（距顶部的比例）。默认0.1，即区域顶部10%处
+        duration: 拖拽持续时间
     """
     rect = area.rect
     height = rect.height
@@ -428,7 +436,7 @@ def scroll_area(
         else:
             end = Point(end.x, min(rect.y2 - 1, end.y + 1))
 
-    ctx.controller.drag_to(start=start, end=end)
+    ctx.controller.drag_to(start=start, end=end, duration=duration)
 
 
 def get_match_screen_name(
@@ -584,7 +592,7 @@ def is_target_screen(
     existed_id_mark: bool = False
     fit_id_mark: bool = True
     for screen_area in screen_info.area_list:
-        if not screen_area.id_mark:
+        if not screen_area.id_mark or not screen_area.can_match:
             continue
         existed_id_mark = True
 
