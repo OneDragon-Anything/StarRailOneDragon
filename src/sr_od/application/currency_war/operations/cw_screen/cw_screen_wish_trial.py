@@ -56,7 +56,10 @@ class CwScreenWishTrial(CwOperation):
     CARD_Y: ClassVar[int] = 340
     # 卡 x 中心(实测左卡 660 命中;多卡间距 ~300;读 objective 后近邻分流)
     CARD_XS: ClassVar[tuple[int, ...]] = (660, 960, 1260)
-    TEXT_Y_LO: ClassVar[int] = 250
+    # 纵向取数范围只盖「名称行 + 说明行」(名称中心 y≈325、说明 y≈397)。
+    # 上沿不能高过卡面图标右下角的数量角标(中心 y≈280):角标是奖励数量,不是选项文字;
+    # 文字识别模型会把它读成一个独立结果,落进范围就拼到选项文字前面。
+    TEXT_Y_LO: ClassVar[int] = 300
     TEXT_Y_HI: ClassVar[int] = 400
 
     def __init__(self, ctx: SrContext):
