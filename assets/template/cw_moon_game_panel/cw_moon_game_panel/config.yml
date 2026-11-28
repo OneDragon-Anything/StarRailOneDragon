@@ -1,0 +1,6 @@
+sub_dir: currency_war
+template_id: cw_moon_game_panel
+template_name: 幻月游戏面板图案(左侧上下文入口面板在场识别锚)
+template_shape: rectangle
+auto_mask: true
+point_list: []

@@ -26,25 +26,37 @@ HTTP 消费方直接读用,不必自己 OCR / 看图。
 库缺失→三字段 None。装备经 ``read_row_equipped`` 读 below-avatar icon,按 slot 注入 Unit.equips
 (frozen replace 新构造;备战席无 below icon→bench unit equips 恒 [])。
 
-**银轨商店入口(``rail_shop``)**:备战画面左侧上下文入口的「在场性 + 在场定位 + 开店
-点击点 + 余额 + 胶囊在场性」。横幅左段**列车图案**带内 TM 匹配(:func:`find_rail_shop_train`
-纯 CV 核心,搜索域 = 画面档「标识-银轨商店列车图案」带状 pc_rect —— 横幅 y 随羁绊
-面板布局浮动,必须带内全搜而非定点)作在场识别锚;开店点击点 = 横幅「打开商店」
-文本 OCR 锚中心(:func:`parse_rail_shop_banner`,横幅 = 入口按钮区,点文本即开面板;
-菱形徽记锚定羁绊面板行位置浮动,不可当点击锚)—— 用户现场指导定谳:识别对列车图案
-做模板匹配、开店点「打开商店」文本,别点菱形徽记。横幅带**先裁后 OCR 且 x 下限
-排除列车图案**(含图案的宽带全图/先裁路径均漏检余额小字行「×N」、窄带两行全读出,
-余额读数的生面前提)。三子状态(备战 /
+**左侧上下文入口的浮动面板(``rail_shop`` / ``moon_game``)**:备战画面左侧的上下文入口面板
+(开拓银轨商店横幅 / 幻月游戏面板)竖向堆叠,y 位置随羁绊面板布局浮动,谁压在谁上面、
+谁在不在场都随局变 → 每块面板以**左段静态图案**作在场识别锚(带内 TM 匹配,纯 CV 核心
+:func:`find_rail_shop_train` / :func:`find_moon_game_panel`;搜索域 = 画面档「标识-银轨商店
+列车图案」/「标识-幻月游戏面板图案」带状 pc_rect,带内全搜而非定点),面板上的文字读数
+(等级 / 打开商店 / 余额 / 胶囊)**一律按锚相对偏移带**取(:func:`anchor_relative_rect`,
+偏移常量住 :data:`_RAIL_BANNER_OFF` 一族):固定绝对带只在一种堆叠布局下成立,面板被
+另一块顶到别的 y 就读错位。
+
+**银轨商店入口(``rail_shop``)**:「在场性 + 在场定位 + 开店点击点 + 余额 + 胶囊在场性」。
+开店点击点 = 横幅「打开商店」文本 OCR 锚中心(:func:`parse_rail_shop_banner`,横幅 = 入口
+按钮区,点文本即开面板;菱形徽记锚定羁绊面板行位置浮动,不可当点击锚)—— 用户现场指导
+定谳:识别对列车图案做模板匹配、开店点「打开商店」文本,别点菱形徽记。横幅文字带
+**先裁后 OCR 且 x 下限排除列车图案**(含图案的宽带全图/先裁路径均漏检余额小字行「×N」、
+窄带两行全读出,余额读数的生面前提)。三子状态(备战 /
 商店面板开启 / 消费回备战)备战态横幅在场;商店未开张(开拓银轨 <2)不在场。商店
 面板开启态横幅被面板盖住 → TM/OCR 无锚 → present=False/None(正确降级;该画面
 不产 extras,识别面无消费)。胶囊 buyable 只回报胶囊在场性(游戏内触发语义未收敛:
 现假设 = 商品池刚刷新出余额可负担的新商品,已实测否定「恒定可负担指示」,
 待采样收敛 —— 见 ``PREP_EXTRAS_DOC``),False 态不产出(「确无胶囊」与「OCR 失读」
-不可区分,统一 None)。OCR 端到端依赖 ctx,单测覆盖不到 —— 由实机 / 离线
-analyze 验证兜底;列车图案纯 CV 核心与横幅/胶囊解析纯函数有 fixture 回归
-(测试仓 ``test_battle_prep_recognizer.py``)。开拓商店浮层的**收店**点击仍锚
+不可区分,统一 None)。列车图案纯 CV 核心与横幅/胶囊解析纯函数离线可测;锚相对带的
+端到端 OCR 读数在存档帧上回归(两者都在测试仓 ``test_battle_prep_recognizer.py``)。
+开拓商店浮层的**收店**点击仍锚
 菱形徽记(画面档「标识-银轨商店徽记」,浮层态徽记在场而横幅被盖,唯一稳定锚;
 见 ``cw_toggle_shop_panel``)。
+
+**幻月游戏面板(``moon_game``)**:阵营羁绊「幻月游戏」的左侧面板 —— 面板图案锚命中 →
+present + 锚中心 + 「等级 N/M」读数;读不到的字段 None(不伪造)。**只覆盖已采样的
+【愿力】规则面板**:该羁绊每局规则有愿力 / 经验 / 唱名三种(玩家 skill
+``mechanics/幻月游戏.md``),另两种规则下的面板图形与读数没有样本、未建模板 —— 那两种
+规则下面板在场也读成 present=False,不代表面板缺席。
 
 ⚠️ **可靠性标注**:立绘库 ``cw_character_avatar``(官方 plaza 烘焙)实测可用 —— D-22
 (手采库时代)有角色槽 6/6 命中空槽不误;切 plaza 库时 A/B 交叉核对持平(14 vs 15,一致 13);实机对局实证:
@@ -62,6 +74,7 @@ import numpy as np
 
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.screen.screen_recognizer import ScreenRecognizer
+from one_dragon.utils import cv2_utils
 from one_dragon.utils.file_utils import get_project_root
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.data.cw_equipment_data import get_equip
@@ -171,6 +184,7 @@ class _BattlePrepState:
     aura_slot: int | None                # 前排主角光环光标槽位(read_front_aura_slot 带内 TM;光环归属可视标记,1 基前排物理槽;未命中→None)
     reward_ores: list[dict] | None    # 奖励面板晶矿(read_ore_sights 多尺度模板匹配;元素 {color,cx,cy,r};color gold/blue/gray;采晶矿开启入账,角色/箱占席;空→None;首见机制)
     rail_shop: dict | None           # 银轨商店入口域(_read_rail_shop;{present,cx,cy,open_cx,open_cy,balance,buyable};模板/画面档缺失→None 整键;两态都返回,见 PREP_EXTRAS_DOC)
+    moon_game: dict | None           # 幻月游戏面板域(_read_moon_game;{present,cx,cy,level};模板/画面档缺失→None 整键;只覆盖已采样的【愿力】规则面板,见 PREP_EXTRAS_DOC)
     synthesis_overlay: dict | None   # 合成确认浮层读数(read_synthesis_overlay;{ok_xy,cancel_xy,panel_rect,inputs,product};不在场→None;开商店画面与读不准的帧整键省略,见 PREP_EXTRAS_DOC)
 
 
@@ -190,7 +204,7 @@ def _read_xp_progress(ctx: SrContext, screen: MatLike) -> tuple[int, int] | None
     return int(m.group(1)), int(m.group(2))
 
 
-# ===== 银轨商店入口域(rail_shop)=====
+# ===== 左侧上下文入口浮动面板:锚相对读数(rail_shop / moon_game)=====
 
 # 列车图案 TM 匹配阈值(与画面档「标识-银轨商店列车图案」template_match_threshold
 # 同口径)。分离度(带 (325,250,500,480) 内存档帧实测):备战态命中 0.9998-1.0;
@@ -199,24 +213,43 @@ def _read_xp_progress(ctx: SrContext, screen: MatLike) -> tuple[int, int] | None
 # 标定与回归:测试仓 test_battle_prep_recognizer.py。
 _RAIL_TRAIN_TM_THR: float = 0.7
 
-# 横幅「打开商店 ×N」OCR 搜索带(1080p x1,y1,x2,y2),**先裁后 OCR**(crop_first=
-# True:全图识别路径漏检小字行,先裁路径可读——余额读数的生面前提;弃 OCR 缓存,
-# 本域每帧恰一次横幅 OCR,可接受)。x 下限 495 **必须排除列车图案**(图案右缘 480):
-# 含图案的宽带实测漏检余额小字行「×0」、排除后锚与余额两行全读出(检测干扰实证,
-# 校准帧 RGB 管线离线复验);x 上限 660 < 前排-1 卡左缘 677。y 域覆盖横幅浮动域
-# (入口指示组锚定羁绊面板布局,见玩家卡「货币战争-备战-开拓商店」入口节);
-# 带内唯一文本源即横幅锚与余额行,不引入面板/卡面数字噪声。校准帧实测锚与余额行
-# 均在带内:「打开商店」中心 (550,283)、「×N」数字中心 (582,309)。
-_RAIL_BANNER_RECT: tuple[int, int, int, int] = (495, 270, 660, 470)
+# 幻月面板图案 TM 匹配阈值(与画面档「标识-幻月游戏面板图案」template_match_threshold
+# 同口径)。分离度(搜索带 (325,170,530,480) 备战族存档帧实测):面板在场帧命中 1.0;
+# 面板不在场的存档帧带内最高 0.412。余量取法同列车图案:图案渲染尺度有局间微变
+# (列车图案跨局因约 2% 尺度差掉过 0.16 分),阈值压在 0.7 给尺度差留头。
+# 标定与回归:测试仓 test_battle_prep_recognizer.py。
+_MOON_PANEL_TM_THR: float = 0.7
 
-# 「有商品可购买」胶囊条 OCR 搜索带(1080p x1,y1,x2,y2)。胶囊 y 随局浮动(两局实测:
-# 一局紧贴横幅下方 y≈345-375,另一局 y≈445-470)→ 带覆盖两实测域(330-478);
-# x 沿用横幅带(同区配套指示,两局实测胶囊 x 均落 360-540)。x 边界同横幅带论证:
-# 下限 330 > 徽记带右缘 310,上限 660 < 前排-1 卡左缘 677,不引入卡面数字噪声。
-# 带内文本源 = 横幅(浮动低位布局时与胶囊同带)+ 胶囊,buyable 锚「有商品可购买」
-# 与横幅文本天然区分。胶囊在场正样本 fixture = 测试仓 rail_badge_capsule_prep_r4
-# (端到端 OCR 依赖 ctx 单测覆盖不到,离线 analyze 验证兜底)。
-_RAIL_CAPSULE_RECT: tuple[int, int, int, int] = (330, 330, 660, 478)
+# 锚相对偏移带 (dx1, dy1, dx2, dy2):OCR 搜索框 = [ax+dx1, ay+dy1, ax+dx2, ay+dy2],
+# (ax, ay) = 面板左段图案的模板匹配中心(1080p 绝对坐标,执行期现读)。
+# 标定口径:各文字行外接框相对锚中心的偏移,在「横幅单独在场」(存档帧 rail_badge_*_r4)
+# 与「幻月面板压在横幅上方」(存档帧 幻月愿力面板-银轨横幅同屏)两种堆叠布局下一致
+# (差 ≤2px),故偏移写死、搜索框跟锚走;两种布局之外的堆叠(如幻月面板在横幅下方)
+# 未采样,靠锚相对自然覆盖但无回归帧。
+
+# 横幅「打开商店 ×N」OCR 搜索带,相对**列车图案锚中心**;**先裁后 OCR**(crop_first=
+# True:全图识别路径漏检小字行,先裁路径可读——余额读数的生面前提;弃 OCR 缓存,
+# 本域每帧恰一次横幅 OCR,可接受)。四界都落在相邻元素之间:dx1 = +80 在列车图案
+# 右缘(+64 ~ +73)与「打开商店」行左缘(+89)之间——含图案的宽带实测漏检余额小字行;
+# dx2 = +200 在「打开商店」行右缘(+180)之外;dy1 = -32 在上方幻月面板「等级」行底
+# (-40)与「打开商店」行顶(-23)之间;dy2 = +35 在「×N」行底(+25)与下方「有商品
+# 可购买」胶囊顶(+41)之间。
+_RAIL_BANNER_OFF: tuple[int, int, int, int] = (80, -32, 200, 35)
+
+# 「有商品可购买」胶囊条 OCR 搜索带,相对**列车图案锚中心**。胶囊紧贴横幅下方(实测
+# 胶囊顶在横幅下沿之下 3~10 像素),横幅浮到哪胶囊跟到哪。dx1 = -45 / dx2 = +140 罩住
+# 胶囊文字行 x -35 ~ +122 并留余量;dy1 = +36 让横幅自己的「×N」行(底 +25)不进带;
+# dy2 = +80 在胶囊行底(+71)之外。
+_RAIL_CAPSULE_OFF: tuple[int, int, int, int] = (-45, 36, 140, 80)
+
+# 幻月面板「等级 N/M」OCR 过滤带,相对**幻月面板图案锚中心**;走全图 OCR 缓存按带过滤
+# (crop_first=False,零额外识别),不先裁:先裁路径上该行细笔画的数字会掉(实测紧带先裁
+# 把一行拆成「等级」「0/18」、首位数字丢失,读出看似合法的错值),全图路径整行读出。
+# 四界只做过滤用:dx1 = +60 在面板图案右缘(+52)与文字行左缘(+70)之间;
+# dx2 = +185 在文字行右缘(+169)之外;dy1 = +4 / dy2 = +42 罩住文字行 y +15 ~ +35,
+# dy2 同时停在压在其下的横幅上沿(+44)之前,横幅「打开商店」行不进带。
+# 只有「幻月面板压在横幅上方」一种布局的单帧样本。
+_MOON_LEVEL_OFF: tuple[int, int, int, int] = (60, 4, 185, 42)
 
 _rail_train_gray: MatLike | None = None
 _rail_train_loaded: bool = False
@@ -239,6 +272,44 @@ def _get_rail_train_gray() -> MatLike | None:
     return _rail_train_gray
 
 
+_moon_panel_gray: MatLike | None = None
+_moon_panel_loaded: bool = False
+
+
+def _get_moon_panel_gray() -> MatLike | None:
+    """加载幻月面板图案 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
+
+    模板 = 实帧裁片 104×52 面板左段小生物图案(assets/template/cw_moon_game_panel/
+    cw_moon_game_panel/raw.webp,与画面档「标识-幻月游戏面板图案」template_id 同源)。
+    读入走 ``cv2_utils.read_image``(RGB 口径),与传入的画面帧同口径转灰度。
+    缓存写法同 :func:`_get_rail_train_gray`(并发安全:模块级只读模板缓存)。
+    """
+    global _moon_panel_gray, _moon_panel_loaded
+    if not _moon_panel_loaded:
+        _moon_panel_loaded = True
+        p = (get_project_root() / 'assets' / 'template'
+             / 'cw_moon_game_panel' / 'cw_moon_game_panel' / 'raw.webp')
+        img = cv2_utils.read_image(str(p))
+        _moon_panel_gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) if img is not None else None
+    return _moon_panel_gray
+
+
+def anchor_relative_rect(ax: int, ay: int,
+                         off: tuple[int, int, int, int]) -> Rect:
+    """锚中心 + 相对偏移 → OCR 搜索框(1080p 绝对坐标;纯函数,离线可测)。
+
+    Args:
+        ax: 锚中心 x(1080p 绝对坐标;锚 = 面板左段图案的模板匹配中心,执行期现读)。
+        ay: 锚中心 y(坐标系同 ax)。
+        off: (dx1, dy1, dx2, dy2),搜索框 = [ax+dx1, ay+dy1, ax+dx2, ay+dy2]。
+
+    Returns:
+        搜索框;四边夹到 1080p 画面内(搜索框越界时先裁路径会裁出错区域)。
+    """
+    return Rect(max(0, ax + off[0]), max(0, ay + off[1]),
+                min(1920, ax + off[2]), min(1080, ay + off[3]))
+
+
 def find_rail_shop_train(screen: MatLike, rect: Rect) -> tuple[float, int, int] | None:
     """纯 CV 核心:列车图案带内 TM 匹配 → ``(score, cx, cy)`` | None(离线可测,无 ctx 依赖)。
 
@@ -247,7 +318,8 @@ def find_rail_shop_train(screen: MatLike, rect: Rect) -> tuple[float, int, int] 
     pc_rect)。命中判定 score ≥ ``_RAIL_TRAIN_TM_THR``(与画面档阈值同口径);
     cx/cy = 匹配中心(1080p 绝对坐标,**在场定位用,不是点击点**——开店点击 =
     「打开商店」文本锚,见 :func:`parse_rail_shop_banner`;菱形徽记锚定羁绊面板行、
-    位置浮动,不可当开店锚)。
+    位置浮动,不可当开店锚);同时是横幅文字带 / 胶囊带锚相对偏移的基准点
+    (:func:`anchor_relative_rect`)。
     灰度转换与模板加载同 func:`cw_identity_obs.find_bookcards` 手法
     (模板与画面同权重转灰度,相对匹配一致)。
     """
@@ -261,6 +333,32 @@ def find_rail_shop_train(screen: MatLike, rect: Rect) -> tuple[float, int, int] 
     _, max_val, _, max_loc = cv2.minMaxLoc(
         cv2.matchTemplate(crop, tm, cv2.TM_CCOEFF_NORMED))
     if max_val < _RAIL_TRAIN_TM_THR:
+        return None
+    return (max_val, rect.x1 + max_loc[0] + tm.shape[1] // 2,
+            rect.y1 + max_loc[1] + tm.shape[0] // 2)
+
+
+def find_moon_game_panel(screen: MatLike, rect: Rect) -> tuple[float, int, int] | None:
+    """纯 CV 核心:幻月面板图案带内 TM 匹配 → ``(score, cx, cy)`` | None(离线可测,无 ctx 依赖)。
+
+    通道口径:输入 ``screen`` 为 RGB 三通道帧(框架截图口径),不产出图像。
+    面板左段的小生物图案 = 静态渲染图形,作**在场识别锚**;面板 y 随羁绊面板布局
+    浮动 → 带内全搜而非定点(搜索域 = 画面档「标识-幻月游戏面板图案」带状 pc_rect)。
+    命中判定 score ≥ ``_MOON_PANEL_TM_THR``(与画面档阈值同口径);
+    cx/cy = 匹配中心(1080p 绝对坐标,**在场定位用,不是点击点**;面板的点击行为
+    未建档),同时是「等级」文字带锚相对偏移的基准点(:func:`anchor_relative_rect`)。
+    模板与画面同按 RGB 转灰度(:func:`_get_moon_panel_gray`),两侧权重一致。
+    """
+    tm = _get_moon_panel_gray()
+    if tm is None:
+        return None
+    gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)
+    crop = gray[rect.y1:rect.y2, rect.x1:rect.x2]
+    if crop.shape[0] < tm.shape[0] or crop.shape[1] < tm.shape[1]:
+        return None
+    _, max_val, _, max_loc = cv2.minMaxLoc(
+        cv2.matchTemplate(crop, tm, cv2.TM_CCOEFF_NORMED))
+    if max_val < _MOON_PANEL_TM_THR:
         return None
     return (max_val, rect.x1 + max_loc[0] + tm.shape[1] // 2,
             rect.y1 + max_loc[1] + tm.shape[0] // 2)
@@ -311,6 +409,19 @@ def _parse_rail_shop_buyable(texts: list[str]) -> bool | None:
     return None
 
 
+def parse_moon_game_level(texts: list[str]) -> tuple[int, int] | None:
+    """幻月面板「等级」文字带 OCR 文本 → ``(N, M)``(纯函数,离线可测);读不到 → None。
+
+    ``texts`` = 锚相对「等级」带过滤出的全图 OCR 文本(带内唯一文本源即「等级N/M」一行)。
+    只认「数字/数字」形态的条目,取第一条;没有 → None(不伪造、不拿单个数字顶替)。
+    """
+    for t in texts:
+        m = re.search(r'(\d+)\s*/\s*(\d+)', t or '')
+        if m is not None:
+            return int(m.group(1)), int(m.group(2))
+    return None
+
+
 def _read_rail_shop(ctx: SrContext, screen: MatLike) -> dict | None:
     """银轨商店入口域(纯读)→ dict {present, cx, cy, open_cx, open_cy, balance, buyable} | None。
 
@@ -318,11 +429,12 @@ def _read_rail_shop(ctx: SrContext, screen: MatLike) -> dict | None:
     - 列车图案未命中(present=False)→ 其余字段恒 None:横幅与胶囊是入口在场态
       的配套指示(商店未开张时一并缺席),入口不在场短路两次 OCR,
       也避免「present=False 但 balance 有值」的矛盾态;
+    - 横幅文字带 / 胶囊带按列车图案锚中心取锚相对偏移带
+      (:data:`_RAIL_BANNER_OFF` / :data:`_RAIL_CAPSULE_OFF`),横幅浮到哪读到哪;
     - balance/open_cx/open_cy:商店面板开启态横幅被面板盖住 → 带内 OCR 无锚 →
       None(正确降级);
-    - OCR 端到端(balance/open 点的带内 OCR 拼装)依赖 ctx,单测覆盖不到 ——
-      由实机 / 离线 analyze 验证兜底;列车图案纯 CV 核心与横幅/胶囊解析纯函数有
-      fixture 回归(测试仓 ``test_battle_prep_recognizer.py``)。
+    - 列车图案纯 CV 核心与横幅/胶囊解析纯函数离线可测;锚相对带的端到端 OCR 读数
+      在存档帧上回归(测试仓 ``test_battle_prep_recognizer.py``)。
     """
     if _get_rail_train_gray() is None:
         return None
@@ -336,12 +448,35 @@ def _read_rail_shop(ctx: SrContext, screen: MatLike) -> dict | None:
                 'balance': None, 'buyable': None}
     _, cx, cy = hit
     balance, open_cx, open_cy = parse_rail_shop_banner(
-        _ocr(ctx, screen, Rect(*_RAIL_BANNER_RECT), crop_first=True))
+        _ocr(ctx, screen, anchor_relative_rect(cx, cy, _RAIL_BANNER_OFF), crop_first=True))
     buyable = _parse_rail_shop_buyable(
-        [r.data or '' for r in _ocr(ctx, screen, Rect(*_RAIL_CAPSULE_RECT))])
+        [r.data or '' for r in _ocr(ctx, screen, anchor_relative_rect(cx, cy, _RAIL_CAPSULE_OFF))])
     return {'present': True, 'cx': cx, 'cy': cy,
             'open_cx': open_cx, 'open_cy': open_cy,
             'balance': balance, 'buyable': buyable}
+
+
+def _read_moon_game(ctx: SrContext, screen: MatLike) -> dict | None:
+    """幻月游戏面板域(纯读)→ dict {present, cx, cy, level} | None。
+
+    - 模板 / 画面档缺失 → None(整键,同 :func:`_read_rail_shop` 惯例);
+    - 面板图案未命中(present=False)→ 其余字段恒 None(入口不在场短路 OCR);
+    - level:「等级 N/M」文字带按面板图案锚中心取锚相对偏移带
+      (:data:`_MOON_LEVEL_OFF`);OCR 读不到 → None —— 锚在场与读数独立降级,
+      不拿锚在场顶替读数。
+    """
+    if _get_moon_panel_gray() is None:
+        return None
+    panel_rect = _area_rect(ctx, '标识-幻月游戏面板图案')
+    if panel_rect is None:
+        return None
+    hit = find_moon_game_panel(screen, panel_rect)
+    if hit is None:
+        return {'present': False, 'cx': None, 'cy': None, 'level': None}
+    _, cx, cy = hit
+    level = parse_moon_game_level(
+        [r.data or '' for r in _ocr(ctx, screen, anchor_relative_rect(cx, cy, _MOON_LEVEL_OFF))])
+    return {'present': True, 'cx': cx, 'cy': cy, 'level': level}
 
 
 def read_prep_extras(ctx: SrContext, image: MatLike,
@@ -506,6 +641,7 @@ def read_prep_extras(ctx: SrContext, image: MatLike,
             {'color': c, 'cx': p.x, 'cy': p.y, 'r': r} for c, p, r in read_ore_sights(ctx, image)
         ] or None) if full_read else None,
         rail_shop=_read_rail_shop(ctx, image),
+        moon_game=_read_moon_game(ctx, image),
         synthesis_overlay=synthesis_overlay,
     )
     data = asdict(state)
@@ -573,19 +709,33 @@ PREP_EXTRAS_DOC: dict[str, str] = {
     'reward_ores': '奖励面板晶矿 list(read_ore_sights 多尺度模板匹配;元素 {color,cx,cy,r},'
                       'color=gold/blue/gray,cx/cy=采晶矿坐标;通关奖励节点后出现;席满点不动(先开箱腾席);空→None;开商店画面整键省略(晶矿在商店画面不可见,检出全是商品图标误报)',
     'rail_shop': '左侧开拓银轨商店入口域 dict {present, cx, cy, open_cx, open_cy, balance, buyable}'
-                 '(横幅列车图案带内 TM 匹配 ≥0.7 + 横幅/胶囊带 OCR;两态都返回,不进开商店省略清单)。'
+                 '(横幅列车图案带内 TM 匹配 ≥0.7 定位锚;横幅文字带 / 胶囊带按**锚相对偏移**取、带内 OCR;'
+                 '两态都返回,不进开商店省略清单)。'
                  'present=列车图案在场(商店开张指示:开拓银轨≥2 开张;银轨<2 商店未开张→False);'
                  'cx/cy=列车图案匹配中心(1080p 绝对坐标,**在场定位用,不是点击点**;不在场→None);'
                  'open_cx/open_cy=横幅「打开商店」文本 OCR 锚中心(**开店点击点**:横幅 = 入口按钮区,'
                  '点文本即开面板;菱形徽记锚定羁绊面板行、位置浮动,别当开店点击目标;OCR 无锚→None,'
-                 '此时无可靠开店点击点);balance=「×N」开拓力余额(横幅带先裁后 OCR 且 x 下限'
-                 '排除列车图案——含图案宽带实测漏检小字行;商店面板开启态横幅被面板盖住→None 正确降级;'
+                 '此时无可靠开店点击点);balance=「×N」开拓力余额(横幅文字带 = 锚相对带,先裁后 OCR 且'
+                 '左界排除列车图案——含图案宽带实测漏检小字行;商店面板开启态横幅被面板盖住→None 正确降级;'
                  '入口不在场→None);'
-                 'buyable=「有商品可购买」黄胶囊条在场性(OCR 到→True,带内未读到→None;'
+                 'buyable=「有商品可购买」黄胶囊条在场性(胶囊带 = 锚相对带;OCR 到→True,带内未读到→None;'
                  '⚠️ 游戏语义未收敛:现假设=商品池刚刷新出余额可负担的新商品,已实测否定「恒定可负担指示」'
                  '(同局多帧在场/缺席与余额-可负担性不相关),待采样收敛,勿当「现在买得起」用;'
                  'False 不产出:「确无胶囊」与「OCR 失读」不可区分,消费方按「未知」处理)。'
-                 '模板/画面档缺失→整键 None。横幅 y 随局浮动,识别为带内全搜',
+                 '模板/画面档缺失→整键 None。面板 y 随羁绊面板布局浮动:图案锚带内全搜,文字带跟锚走'
+                 '(偏移按「横幅单独在场」「幻月面板压在横幅上方」两种布局标定,两布局下读数位置一致;'
+                 '其他堆叠布局未采样)',
+    'moon_game': '左侧幻月游戏面板域 dict {present, cx, cy, level}(面板左段图案带内 TM 匹配 ≥0.7 定位锚;'
+                 '「等级」文字带按锚相对偏移取、带内 OCR;两态都返回,不进开商店省略清单)。'
+                 'present=面板图案在场(羁绊「幻月游戏」激活时左侧出现的面板;不在场→False;'
+                 '⚠️ 只覆盖已采样的【愿力】规则面板——【经验】【唱名】规则下面板图形无样本、未建模板,'
+                 '那两种规则下面板在场也读 False,不是面板缺席);'
+                 'cx/cy=面板图案匹配中心(1080p 绝对坐标,在场定位用,不是点击点;不在场→None);'
+                 'level=面板「等级 N/M」读数 [N, M](原样取自 OCR 文本「等级N/M」;OCR 读不到→None;'
+                 '⚠️ 游戏口径未经现场确认:渲染上该读数的首位数字与其后数字之间字距约为普通字距两倍,'
+                 '可能实为「等级 + 进度」两段读数(例:读成 10/18 的帧也可能是在显示等级 1 与 0/18),'
+                 '消费方先看图确认再用)。偏移只按「幻月面板压在横幅上方」一种布局的单帧标定。'
+                 '模板/画面档缺失→整键 None',
     'synthesis_overlay': '合成确认浮层(备战画面的子态:把一件装备拖到另一件装备上弹出的确认条)'
                          '读数 dict {ok_xy, cancel_xy, panel_rect, inputs, product}:'
                          'ok_xy / cancel_xy = ✓ / ✕ 按钮中心(1080p 绝对坐标,确认 / 取消的点击点);'
