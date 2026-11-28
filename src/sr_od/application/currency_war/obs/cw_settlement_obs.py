@@ -703,7 +703,7 @@ def parse_progress_fill_ratio(screen: MatLike | None) -> float | None:
     **只对页 1 帧调用**:进度条只在页 1(「点击空白加速」帧)存在;
     页 2 帧的同一矩形罩在 HP 心形图标上,橙金色像素满足红色判据 → 恒定假值
     (夜间语料批 3 局 boss 行同读 0.392 = 页 2 心形的确定性读数)。调用方
-    (``read_round_outcome``)用页 1 标记词「点击空白加速」做帧态门。
+    (``read_settlement_frame``)用页 1 标记词「点击空白加速」做帧态门。
     """
     if screen is None:
         return None
@@ -849,11 +849,3 @@ def round_outcome_from_reading(reading: SettlementFrameReading, *, plane: int, r
         damage_breakdown_visible=reading.damage_breakdown_visible,
         heal_longline=reading.heal_longline,
     )
-
-
-def read_round_outcome(ctx: SrContext, screen: MatLike, *, plane: int, round_num: int,
-                       comp_tag: str, node_type: str = '普通战斗') -> RoundOutcome:
-    """结算画面 → 遥测行 ``RoundOutcome``:认一遍再拼行(两步合成一个入口)。"""
-    return round_outcome_from_reading(
-        read_settlement_frame(ctx, screen), plane=plane, round_num=round_num,
-        comp_tag=comp_tag, node_type=node_type)

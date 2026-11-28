@@ -51,8 +51,8 @@ NOTHING_READ_REASON: str = '结算画面上什么都没读到，本帧的状态�
 #: 给 agent 看的字段说明(键集 = ``settlement_extras_of`` 返回的键集)。
 SETTLEMENT_EXTRAS_DOC: dict[str, str] = {
     'hp_after': '战后小队生命值 int;「挑战失败」(团灭)是 0;这一页没有这个数时是 null。',
-    'verdict': '"win" = 挑战成功(把敌人杀光了)/ "ended" = 挑战结束(没杀光,对局继续)/ '
-               '"failed" = 挑战失败(团灭,对局结束)/ null = 标题没读到。',
+    'verdict': '"win" = 挑战成功(把敌人杀光了)/ "ended" = 挑战结束(没杀光,对局继续;'
+               '可能掉了血,看 hp_after)/ "failed" = 挑战失败(团灭,对局结束)/ null = 标题没读到。',
     'is_failed': '是不是「挑战失败」(团灭)bool;由 verdict 推出来。',
     'streak': '连胜连败 int,带正负号(连胜是正数,连败是负数);这一页没有这一行时是 null。',
     'progress_delta': '挑战进度变了多少 int(只有败局页有,输了是负数);没有是 null。',
@@ -75,10 +75,13 @@ class SettlementObservation:
 
     @property
     def nothing_read(self) -> bool:
-        """这一帧连标题、生命值、连胜、等级都没读到,金币也没读到(上报时什么都没得写,按「没写」报)。"""
+        """这一帧连标题、生命值、连胜、进度都没读到,金币也没读到(上报时什么都没得写,按「没写」报)。
+
+        等级和经验不算:它们的样子(「Lv.5」「4/20」)在别的画面上也有,单读到它们说明不了这是结算画面。
+        """
         r = self.reading
         return (r.verdict is None and r.hp_after is None and r.streak is None
-                and r.progress_delta is None and self.gold is None and r.level is None)
+                and r.progress_delta is None and self.gold is None)
 
 
 def settlement_extras_of(obs: SettlementObservation) -> dict:
@@ -108,7 +111,9 @@ def report_settlement_frame(gs: GameState, reading: SettlementFrameReading, *,
     生命值要过置信度门才写(读不到的不写,不拿 0 冒充);其余读数读不到的不写。
     ``outcome`` 是 bot 拼出来的遥测行:bot 跨两页记账,胜负和进度可能在那一行上被补过
     (第一页的进度并进来、按进度符号定胜负),给了就用那一行上的这两样,不给就用读数里的。
-    ``note`` 是结算记录行的注记,缺省写 ``battle_done:<节点类型>``。
+    ``note`` 是结算记录行的注记,缺省写 ``battle_done:<节点类型>``(节点类型读不到时写「未知」)。
+    写进台账的来源名沿用自动流程里读这个画面的类名(``apply_settlement_cover`` 里定死的),
+    MCP 这条路写的行靠来源名后面的 ``@mcp`` 后缀区分。
     """
     from sr_od.application.currency_war.kernel.cw_performance import (
         HP_CONFIDENCE_THRESHOLD,
@@ -126,7 +131,7 @@ def report_settlement_frame(gs: GameState, reading: SettlementFrameReading, *,
         gold=gold,
         level=reading.level,
         xp=reading.xp,
-        note=note or f'battle_done:{reading.node_type}')
+        note=note or f'battle_done:{reading.node_type or "未知"}')
 
 
 def observe_settlement_screen(
