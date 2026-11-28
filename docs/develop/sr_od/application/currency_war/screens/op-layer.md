@@ -142,6 +142,7 @@
 | `cw_megastar_obs.py` | 巨星观察域:候选检测(弹窗标签带限定 OCR 定卡 1..N + 逐卡立绘 SIFT 交叉验证,xy = 该卡标签中心 + 已登记卡身线随卡自带)+ 标准化失败裁决门(规范 = §1.1「观察标准化门」) |
 | `cw_briefing_obs.py` | 简报屏读法:认一遍 `read_briefing_frame`(敌人词缀 + 位面首领 + 敌人难度 + 奇遇伙伴名;只被 `observe_briefing_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_invest_env_obs.py` | 投资环境屏读法:认一遍 `read_invest_env_frame`(三张环境卡的名字 + 整组刷新剩余次数;只被 `observe_invest_env_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
+| `cw_invest_strategy_obs.py` | 投资策略屏读法:认一遍 `read_invest_strategy_frame`(三张策略卡的名字 + 逐卡刷新剩余次数;只被 `observe_invest_strategy_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_settlement_obs.py` | 结算屏观测(战后小队 HP) |
 | `cw_shop_refresh_obs.py` | 商店刷新钮标价/按钮态现场 OCR |
 | `cw_arbitration.py` | 观察层读数多源仲裁统一注册面 |

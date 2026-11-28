@@ -83,8 +83,7 @@ class FooRecognizer(ScreenRecognizer):
 参考实现（都在 `currency_war/obs/recognizers/`，不同纯读策略）：
 
 - `settlement_recognizer.py`（结算）：复用纯函数 `parse_settlement_hp` + 全屏 OCR 命中 analyze 缓存；**不**复用需 plane/round 的 `read_round_outcome`。
-- `invest_strategy_recognizer.py`（投资策略）：自写 OCR `区域-卡名行` + 正则筛选项名。
-- 货币战争的备战家族画面和简报画面**没有识别器**：它们登记了画面观察器，bot 的画面 op 调的也是同一个底层函数（见 [architecture.md](architecture.md)「画面观察器」节）。
+- 货币战争的备战家族、简报、投资环境、投资策略画面**没有识别器**：它们登记了画面观察器，bot 的画面 op 调的也是同一个底层函数（见 [architecture.md](architecture.md)「画面观察器」节）。
 
 游戏业务侧参考（SIFT 头像识别 + tab 态分支）：
 

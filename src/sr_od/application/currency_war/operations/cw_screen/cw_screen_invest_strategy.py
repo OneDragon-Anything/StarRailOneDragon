@@ -2,11 +2,12 @@
 """货币战争 投资策略 3 选 1 op(两 node 直继承 SrOperation)。
 
 观察 node = 入口识别标志复探窗(有界自愈:复探窗内自愈、超窗
-round_retry 消耗观察 node 预算)→ **一次读全**(3 张卡名 + 逐卡刷新
-剩余次数,零稳定帧等待——用户裁定「不要 1s 稳定帧」;
-读缺自愈 = 复探窗/外循环重派)
-→ ``report_screen_invest_strategy_obs`` 落状态容器(候选 ``invest_strategy_
-opts`` + 逐卡剩余 ``strategy_refresh_left`` 观察写端)→ obs 挂实例
+round_retry 消耗观察 node 预算)→ 调底层函数 ``observe_invest_strategy_screen``
+一次(同目录 cw_screen_invest_strategy_observer.py:认一遍 = 3 张卡名 + 逐卡
+刷新剩余次数,零稳定帧等待——用户裁定「不要 1s 稳定帧」;再经
+``report_screen_invest_strategy_obs`` 落状态容器〔候选 ``invest_strategy_opts`` +
+逐卡剩余 ``strategy_refresh_left`` 观察写端〕;``analyze_screen`` 在投资策略
+画面上调的也是它,识别只有那一段;读缺自愈 = 复探窗/外循环重派)→ obs 挂实例
 属性。决策动作 node = 零参决策(候选自状态容器槽;空候选/无有效输出 =
 round_fail 显式失败交外循环重派,fallback 盲发路径废除——裁定「没有
 选到就是代码 bug」)→ 逐卡刷新结束本次访问 ∨ 选卡确认链经
@@ -61,24 +62,25 @@ from sr_od.application.currency_war.kernel.cw_investments import (
 from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.invest_strategy import (
     CwScreenInvestStrategyObs,
-    report_screen_invest_strategy_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickInvestStrategyParam,
     CwActionRefreshInvestCardsParam,
 )
-from sr_od.application.currency_war.obs.cw_node_obs import (
-    pair_refresh_counts_to_slots,
-    read_invest_refresh_counts,
-)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
+)
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_invest_strategy_observer import (
+    observe_invest_strategy_screen,
 )
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
     from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 
 
@@ -112,10 +114,6 @@ class CwScreenInvestStrategy(CwOperation):
     起点:货币战争-投资策略 3 选 1 画面;终点:选卡并确认完成,画面离开(返回主循环)。"""
 
     SCREEN_NAME: ClassVar[str] = '货币战争-投资策略'   # screen_info 画面(currency_war_invest_strategy.yml)
-    # 卡名行 center-y 过滤带(标题 y≈98 / 描述 y≈520+ / 刷新次数 y≈841 / 确认 y≈983)
-    NAME_CY_LO: ClassVar[int] = 465
-    NAME_CY_HI: ClassVar[int] = 505
-    _EXCLUDE: ClassVar[set[str]] = {'请选择投资策略', '攻略', '返回备战界面', '图例', '确认', '刷新次数1'}
     #: 入口识别标志复探窗(动画帧容忍,治本 20/21 局同型失败「返回状态 非投资
     #: 策略屏」):投资策略节点首访时派发帧 → 本 op 首帧之间落在
     #: 「备战 → 金币过场动画 → overlay 淡入」过渡段(用户口述),首帧采样可
@@ -137,27 +135,9 @@ class CwScreenInvestStrategy(CwOperation):
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-投资策略')
-        self._ocr_map: dict | None = None   # _read_options 存全图 OCR(采集复用,零额外 OCR)
         # 观察结果(观察 node 产物,决策动作 node 消费;entry_ok False = 复探
         # 超窗,观察轮 round_retry 不装载)。
         self._obs: CwScreenInvestStrategyObs | None = None
-
-    def _read_options(self, screen) -> list[tuple[str, int, int]]:
-        """OCR 3 张卡的 ``(名字, center-x, center-y)``,按卡名行 y 过滤 + 左→右排序。"""
-        ocr_map = self.ctx.ocr_service.get_ocr_result_map(
-            image=screen, rect=None, color_range=None, crop_first=False,
-        )
-        self._ocr_map = ocr_map   # 采集复用(同一帧 OCR,不重跑)
-        opts: list[tuple[str, int, int]] = []
-        for text, mrl in ocr_map.items():
-            if mrl.max is None:
-                continue
-            cy = mrl.max.center.y
-            if (CwScreenInvestStrategy.NAME_CY_LO <= cy <= CwScreenInvestStrategy.NAME_CY_HI
-                    and 2 <= len(text) <= 8 and text not in CwScreenInvestStrategy._EXCLUDE):
-                opts.append((text, mrl.max.center.x, cy))
-        opts.sort(key=lambda t: t[1])
-        return opts
 
     def _entry_anchor_hit(self, screen: MatLike) -> bool:
         """入口识别标志探测:screen_info id_mark「标识-请选择投资策略」命中(与
@@ -186,48 +166,40 @@ class CwScreenInvestStrategy(CwOperation):
         return hit
 
     def _observe_frame(self) -> CwScreenInvestStrategyObs:
-        """入口识别标志复探窗 + 一次读全(观察轮读链)。零稳定帧等待(用户裁定
-       );一次读全 = 卡名 OCR + 逐卡刷新剩余计数,同一帧读取,
-        计数按 x 就近配对到槽(标准化转换住观察侧)。读缺 = 对应槽 None,
+        """入口识别标志复探窗 + 调底层函数一次(观察轮读链)。零稳定帧等待(用户裁定
+       );读数和写状态都在底层函数里。读缺 = 对应槽 None,
         由复探窗/外循环重派自愈;超窗 = entry_ok False(调用方 round_retry
         有界自愈)。"""
         if not self._ensure_entry_screen():
             return CwScreenInvestStrategyObs(entry_ok=False, options=[])
-        screen = self.screenshot()
-        opts = self._read_options(screen)
-        # 逐卡刷新剩余计数(与卡名同帧一次读全;x 就近配对到槽,读缺 = None)
-        counts = read_invest_refresh_counts(self.ctx, screen, 'strategy')
-        refresh_slots = (pair_refresh_counts_to_slots(
-            counts, [x for _n, x, _y in opts]) if counts and opts
-            else [None] * len(opts))
-        return CwScreenInvestStrategyObs(entry_ok=True, options=opts,
-                                         refresh_slots=refresh_slots,
-                                         first_ocr_map=self._ocr_map,
-                                         screen=screen)
+        return self._observe_live()
+
+    def _observe_live(self) -> CwScreenInvestStrategyObs:
+        """实机读链:自己重新截一张,调底层函数一次(认一遍 + 上报;sim 生成器产物不走本链)。"""
+        result = observe_invest_strategy_screen(
+            self.ctx, self.screenshot(), session=self._session())
+        return result.invest_strategy
+
+    def _session(self) -> 'StrategySession | None':
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @operation_node(name='观察', is_start_node=True, node_max_retry_times=10)
     def observe(self) -> OperationRoundResult:
-        """入口识别标志复探窗(有界自愈)+ 一次读全 → report 落状态容器。
+        """入口识别标志复探窗(有界自愈)+ 调底层函数一次。
 
-        超窗走 round_retry 而非 round_fail(二次治本
-        04:16:38 实证复探窗 3.2s 仍不够覆盖个别过渡段):retry 消耗
+        超窗走 round_retry 而非 round_fail:复探窗仍盖不住个别过渡段,retry 消耗
         观察节点 node_max_retry_times 预算有界自愈,且不产生 ERROR 行——
-        round_fail 会炸出整 op 并触发哨兵报警退出(20-22 局实证
-        每次 fail 一次哨兵退出)。在窗 → 一次读全 → ``report_screen_
-        invest_strategy_obs`` 落状态容器(候选 + 逐卡剩余,match/gs 缺席的
-        局外兜底路径跳过 report)→ obs 挂实例属性。
+        round_fail 会让整个 op 失败并触发哨兵退出。在窗 → 底层函数(认一遍 +
+        写状态容器:候选 + 逐卡剩余)→ obs 挂实例属性。
 
         读屏点改道(sim 统一 3.3 金路径生成器批):装了后端 → 生成器产物
-        (entry_ok 恒真,经同名 report 落状态容器);否则原读链
-        (``_observe_frame``,入口识别标志复探窗 + 一次读全)。"""
+        (entry_ok 恒真,模拟后端自己已经上报过一遍,这里不再报);否则实机读链
+        (``_observe_frame``,入口识别标志复探窗 + 调底层函数一次)。"""
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenInvestStrategy.SCREEN_NAME, self._observe_frame)
         if not obs.entry_ok:
             return self.round_retry('投资策略屏未稳定,复探超窗重试')
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            report_screen_invest_strategy_obs(_gs, obs)
         self._obs = obs
         return self.round_success(wait=0)
 

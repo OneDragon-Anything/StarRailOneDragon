@@ -1,0 +1,143 @@
+"""投资策略画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
+
+模块级函数 :func:`observe_invest_strategy_screen` 是识别的底层函数——画面 op(``CwScreenInvestStrategy``,同目录
+cw_screen_invest_strategy.py)与画面观察器(``analyze_screen`` 在投资策略画面上写状态的入口)调的都是它:
+识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_invest_strategy_obs``(``read_invest_strategy_frame``);
+本函数负责编排,和把读数写进状态容器。
+
+画面刚淡入时标志还找不到、要等一下重找的那一段是画面 op 的事,不在底层函数里:调用方给进来的必须是
+已经确认在投资策略画面上的那一帧。选卡、刷新是动作,也留在画面 op 的决策节点。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from one_dragon.utils.log_utils import log
+from sr_od.application.currency_war.kernel.cw_game_state import gs_of_ctx
+from sr_od.application.currency_war.kernel.cw_screen_report.invest_strategy import (
+    CwScreenInvestStrategyObs,
+    report_screen_invest_strategy_obs,
+)
+from sr_od.application.currency_war.obs.cw_invest_strategy_obs import (
+    INVEST_STRATEGY_SCREEN,
+    InvestStrategyFrameReading,
+    read_invest_strategy_frame,
+)
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_observer import (
+    CwScreenObserverBase,
+)
+from sr_od.context.frame_source import frame_is_live
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
+    from sr_od.context.sr_context import SrContext
+
+#: 回执原因,一句,由本模块的观察器产生。
+STRATEGY_NAMES_UNREAD_REASON: str = '没读到策略卡的名字，本帧的状态不可用'
+
+#: 给 agent 看的字段说明(键集 = ``invest_strategy_extras_of`` 返回的键集)。
+INVEST_STRATEGY_EXTRAS_DOC: dict[str, str] = {
+    'strategies': '三张候选策略卡的名字 list,按画面从左到右,画面上的原名;读不到是 []。'
+                  '名字对应的效果用 MCP cw_invest_lookup 查。',
+    'refresh_counts': '逐卡刷新剩余次数 list,和 strategies 一一对应(同一个下标是同一张卡);'
+                      '那张卡读不到是 null。每张卡各有一个刷新钮,次数各算各的。',
+}
+
+
+@dataclass
+class InvestStrategyObservation:
+    """投资策略一帧的观察载体:读数,和上报用的载荷。"""
+
+    #: 这一帧的全部读数。
+    reading: InvestStrategyFrameReading
+    #: 上报用的载荷(模拟后端的生成器产的也是它)。没读到卡名时是空候选的载荷。
+    invest_strategy: CwScreenInvestStrategyObs
+
+    @property
+    def names_unread(self) -> bool:
+        """一张卡的名字都没读到(这一帧状态容器一个字不写)。"""
+        return not self.reading.options
+
+
+def invest_strategy_extras_of(reading: InvestStrategyFrameReading) -> dict:
+    """把这一帧的读数拼成给 agent 看的结果。"""
+    return {
+        'strategies': [name for name, _x, _y in reading.options],
+        'refresh_counts': [slot[0] if slot is not None else None
+                           for slot in reading.refresh_slots],
+    }
+
+
+def observe_invest_strategy_screen(
+    ctx: SrContext,
+    screen: MatLike,
+    *,
+    session: StrategySession | None,
+) -> InvestStrategyObservation:
+    """从一张投资策略画面截图读出全部读数,并写进状态容器。
+
+    画面 op 与画面观察器(``analyze_screen`` 在投资策略画面上写状态的入口)调的都是这一个函数:
+    识别的底层只有它,两边只是调用方不同。
+
+    调用方必须给已经确认在投资策略画面上的那一帧:本函数不等画面、不停光标、不截图、不点击。
+
+    它做两步:
+
+    1. 认一遍:调 :func:`read_invest_strategy_frame` 读这一帧的全部读数(卡名 + 逐卡刷新次数)。
+    2. 上报:组载荷 ``CwScreenInvestStrategyObs``(没读到卡名时是空候选的载荷,画面 op 的决策节点据此显式失败);
+       ``session`` 不为空且读到了卡名时调 ``report_screen_invest_strategy_obs``——卡名写 ``invest_strategy_opts``,
+       逐卡次数写 ``strategy_refresh_left``;某张卡的次数读不到时那一张不写。这个画面没有「读到了但归一失败」的分支
+       (卡名不归一)。
+
+    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
+    一步都不写——一张旧图的读数不属于正在跑的那一局。
+
+    Args:
+        ctx: 运行上下文。
+        screen: 画面(RGB,1920×1080)。
+        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
+
+    Returns:
+        观察载体:读数、上报用的载荷。没读到卡名看 ``names_unread``。
+    """
+    if session is not None and not frame_is_live():
+        session = None
+    reading = read_invest_strategy_frame(ctx, screen)
+    # 没读到卡名时也交回空候选的载荷:画面 op 的决策节点据此显式失败(候选读缺)。
+    payload = CwScreenInvestStrategyObs(
+        entry_ok=True,
+        options=list(reading.options),
+        refresh_slots=list(reading.refresh_slots),
+        screen=screen)
+    if not reading.options:
+        log.warning('[cw-strat] 没读到策略卡名,本帧不写状态')
+    elif session is not None:
+        # ===== 上报:写语句只在这里 =====
+        report_screen_invest_strategy_obs(gs_of_ctx(ctx, session), payload)
+    return InvestStrategyObservation(reading=reading, invest_strategy=payload)
+
+
+class InvestStrategyObserver(CwScreenObserverBase[InvestStrategyObservation]):
+    """投资策略画面(``货币战争-投资策略``)的观察器:调同一个底层函数。"""
+
+    screen_name: str = INVEST_STRATEGY_SCREEN
+    extras_doc: dict[str, str] = INVEST_STRATEGY_EXTRAS_DOC
+
+    def read_and_report(
+        self, ctx: SrContext, image: MatLike, session: StrategySession | None,
+    ) -> InvestStrategyObservation:
+        """调 :func:`observe_invest_strategy_screen` 一次,返回观察载体。"""
+        return observe_invest_strategy_screen(ctx, image, session=session)
+
+    def unwritten_reason(self, obs: InvestStrategyObservation) -> str | None:
+        """没读到卡名的那一帧没写;读数照样给 agent。"""
+        return STRATEGY_NAMES_UNREAD_REASON if obs.names_unread else None
+
+    def extras_of(self, obs: InvestStrategyObservation) -> dict:
+        """把这一帧的读数拼成给 agent 看的结果。"""
+        return invest_strategy_extras_of(obs.reading)

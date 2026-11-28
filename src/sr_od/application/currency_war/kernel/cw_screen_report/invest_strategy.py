@@ -3,8 +3,9 @@ docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
 观察面 = 入口识别标志命中与稳定窗 + 一次读全(逐卡读数 (卡名, x, y) + 逐卡
 刷新剩余次数配对)。report 摄入点 = operations/cw_screen/
-cw_screen_invest_strategy.py::``CwScreenInvestStrategy.observe``(观察
-node);适用范围边界:选择事实(active_strategies)经动作落地链写(动作 op
+cw_screen_invest_strategy_observer.py::``observe_invest_strategy_screen``
+(画面 op 的观察节点和 MCP 的画面观察器调的都是它);
+适用范围边界:选择事实(active_strategies)经动作落地链写(动作 op
 立即自上报 → gain_invest_strategy,权威版本 = kernel/cw_gain_chain.py 模块 docstring);``strategy_
 refresh_left`` 观察写端在本 report(读缺键跳写)。
 """
@@ -35,15 +36,12 @@ class CwScreenInvestStrategyObs:
       一次读全后 ``pair_refresh_counts_to_slots`` 配对(标准化转换住
       观察侧)。report 逐槽摄入 ``strategy_refresh_left``(键 = 规范
       卡名;None 槽跳写)。决策环零识别,直接消费本载荷。
-    - ``first_ocr_map``:观察段首帧 OCR 存底(payload 契约保留,链内
-      不消费)。
     """
 
     entry_ok: bool = False
     options: list[tuple[str, int, int]] = field(default_factory=list)
     refresh_slots: list[tuple[int, int, int] | None] = field(
         default_factory=list)
-    first_ocr_map: dict | None = None
     #: 稳定帧引用(实机识别域载体,与现役观察类一致)。
     screen: Any = None
 
@@ -55,8 +53,9 @@ def report_screen_invest_strategy_obs(gs: GameState,
     剩余次数合并写 ``strategy_refresh_left``(观察写端;读缺键跳写、
     已观察键覆盖——屏上数字即真值,用户裁定 2026-09-21)。
 
-    写点定位 = cw_screen_invest_strategy.py::``CwScreenInvestStrategy.
-    observe``(观察 node 摄入)。names 空 = OCR 未读得,不写(原写点
+    写点定位 = operations/cw_screen/cw_screen_invest_strategy_observer.py::
+    ``observe_invest_strategy_screen``(画面 op 的观察节点和 MCP 的画面观察器调的
+    都是它)。names 空 = OCR 未读得,不写(原写点
     「读得才写」闸逐位平移)。刷新键 = ``normalize_invest_name`` 归一
     (状态容器字段键口径申报,免双坐标系换算)。
     """

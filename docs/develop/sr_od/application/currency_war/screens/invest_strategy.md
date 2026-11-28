@@ -11,18 +11,20 @@
 
 **横幅中间态**(2026-09-15 决策帧实证 + 用户裁定):入口展开为两段——备战画面先完整可见,选卡页展开过程中存在「备战完整可见 + 中部横幅『请选择投资策略』(y≈510,选卡未渲染)」的中间态。横幅态**无任何可交互元素,裁定不派发不处理**(等展开完成;横幅态标题不在 id_mark 位 [855,78,1065,118],识别标志判定天然 miss,现行分发判据与该裁定一致)。
 
-**单选族例外**(有选择面零逻辑态账,判据 = [README.md](README.md) §3;不入决策规范,op 形态照常)。两 node 直继承 `SrOperation`(合同 = [op-layer.md](op-layer.md) §1.1):观察 node = 入口识别标志复探窗(有界自愈)→ **一次读全**(候选 + 逐卡刷新剩余,无稳定帧等待——用户裁定 2026-09-21)→ `report_screen_invest_strategy_obs` 落状态容器(GameState) `invest_strategy_opts` + `strategy_refresh_left` 槽 → obs 挂实例属性。决策动作 node = 零参决策 `strategies/impl/cw_strategy.py::CwStrategy.decide_invest_strategy`(候选自状态容器槽;**空候选/无有效输出 = round_fail 显式失败,不发出无依据的动作**;判据本体 = `strategies/impl/mandate_v1/invest_strategy.py`,权威版本 = [../skill strategy/29_invest_strategy_screen.md](../skill strategy/29_invest_strategy_screen.md);接口规格 = [../skill strategy/13_pick_family.md](../skill strategy/13_pick_family.md) §1)→ 逐卡刷新结束本次访问 ∨ 选卡确认链经 `CwActionPickInvestOp` 派发(动作类型 = `CwActionPickInvestStrategyParam`;**动作 op 点完确认立即上报完整结果**——选择事实经获得链 `gain_invest_strategy` 记:无效载荷拒绝/active_strategies 按名字去重追加/效果账本登记分支/`on_strategy_gained` 效果分派,权威版本 = kernel/cw_gain_chain.py(链式规范住模块与函数 docstring))→ **round_success 终结返回主循环**(选完即结束本次访问,用户裁定 2026-09-21;确认未生效 = 代码 bug,overlay 残留由外循环重识别重派,修法 = 点击链可靠性)。刷新 = 终结动作,无 pending 裁决:点钮后本访问即 round_success 结束本次访问,外循环重进 = 入口重建重观察重决策。
+**单选族例外**(有选择面零逻辑态账,判据 = [README.md](README.md) §3;不入决策规范,op 形态照常)。两 node 直继承 `SrOperation`(合同 = [op-layer.md](op-layer.md) §1.1):观察 node = 入口识别标志复探窗(有界自愈)→ 调底层函数 `observe_invest_strategy_screen` 一次(认一遍 + 上报,无稳定帧等待——用户裁定 2026-09-21;`analyze_screen` 在投资策略画面上调的也是它,见 §3)→ 读到的载荷挂实例属性。决策动作 node = 零参决策 `strategies/impl/cw_strategy.py::CwStrategy.decide_invest_strategy`(候选自状态容器槽;**空候选/无有效输出 = round_fail 显式失败,不发出无依据的动作**;判据本体 = `strategies/impl/mandate_v1/invest_strategy.py`,权威版本 = [../skill strategy/29_invest_strategy_screen.md](../skill strategy/29_invest_strategy_screen.md);接口规格 = [../skill strategy/13_pick_family.md](../skill strategy/13_pick_family.md) §1)→ 逐卡刷新结束本次访问 ∨ 选卡确认链经 `CwActionPickInvestOp` 派发(动作类型 = `CwActionPickInvestStrategyParam`;**动作 op 点完确认立即上报完整结果**——选择事实经获得链 `gain_invest_strategy` 记:无效载荷拒绝/active_strategies 按名字去重追加/效果账本登记分支/`on_strategy_gained` 效果分派,权威版本 = kernel/cw_gain_chain.py(链式规范住模块与函数 docstring))→ **round_success 终结返回主循环**(选完即结束本次访问,用户裁定 2026-09-21;确认未生效 = 代码 bug,overlay 残留由外循环重识别重派,修法 = 点击链可靠性)。刷新 = 终结动作,无 pending 裁决:点钮后本访问即 round_success 结束本次访问,外循环重进 = 入口重建重观察重决策。
 
 ## 3. 观察面
 
 入口单次观察(观察 node;决策环零识别)——`_observe_frame` 序:
 
 1. 入口识别标志复探窗(语义):首帧探测「标识-请选择投资策略」,miss → 可中断睡眠 0.8s × 4 次复探;超窗仍 miss = `entry_ok=False` → 观察 node round_retry 有界自愈(观察 node `node_max_retry_times=10` 预算内,不炸 op);
-2. **一次读全**(无稳定帧等待,用户裁定 2026-09-21):同一帧读卡名(`_read_options`:全图 OCR,按卡名行 y 带 465-505 + 文本长 2-8 字 + 排除表过滤,按 center-x 左→右排序)+ 逐卡刷新剩余计数(`read_invest_refresh_counts`,x 就近配对到槽,读缺 = None);首帧全图 OCR 存底随 payload。
+2. 调底层函数 `operations/cw_screen/cw_screen_invest_strategy_observer.py::observe_invest_strategy_screen` 一次。MCP 的 `analyze_screen` 在投资策略画面上调的也是它(画面观察器 `InvestStrategyObserver`):识别只有这一段,两边只是调用方不同。它做两步:
+   - 认一遍 `obs/cw_invest_strategy_obs.py::read_invest_strategy_frame`:同一帧读卡名(`read_invest_strategy_card_names`:建档区域「区域-卡名行」OCR,2 到 10 字含汉字,按画面从左到右)+ 逐卡刷新剩余计数(`read_invest_refresh_counts(..., 'strategy')`,x 就近配对到槽,读缺 = None)。卡名不归一,读到什么名字就交回什么名字——策略的名单只收了一部分卡,这是 op-layer.md §1.1 登记在册的待修问题;
+   - 上报:有对局上下文且读到了卡名时 `report_screen_invest_strategy_obs`——候选写 `invest_strategy_opts`,逐卡剩余合并写 `strategy_refresh_left`(观察写端,键 = 规范卡名,读缺键跳写)。模拟后端那条路上后端自己已经上报过,画面 op 不再报一遍。
 
 (旧 1s 稳定帧已删,读缺自愈 = 复探窗 + 外循环重派;空候选 → 决策动作 node round_fail 显式失败,见 §2/§5。)
 
-观察 payload = `CwScreenInvestStrategyObs`(`entry_ok`/`options`/`refresh_slots`/`first_ocr_map`/`screen`,住 `kernel/cw_screen_report/invest_strategy.py`);report = `report_screen_invest_strategy_obs` 候选写状态容器 `invest_strategy_opts` 槽 + 逐卡剩余合并写 `strategy_refresh_left`(观察写端,键 = 规范卡名,读缺键跳写;names 空 = OCR 未读得不写;match/gs 缺席的局外兜底路径跳过)。决策零参读状态容器槽,刷新闸直接消费 obs 携带余量。
+观察 payload = `CwScreenInvestStrategyObs`(`entry_ok`/`options`/`refresh_slots`/`screen`,住 `kernel/cw_screen_report/invest_strategy.py`)。传历史图或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`invest_strategy_extras_of`)从同一份读数拼出,键集 = `INVEST_STRATEGY_EXTRAS_DOC`(`strategies` 卡名、`refresh_counts` 逐卡刷新次数)。决策零参读状态容器槽,刷新闸直接消费 obs 携带余量。
 
 ## 4. 动作面
 
@@ -109,5 +111,5 @@ act = match.strategy.decide_invest_strategy()(零参,候选读状态容器 inves
 
 - journal op 名 =「投资策略」(dispatch 包装统一落 `[cw-op]` 主日志行);op 内日志 tag = `[cw-strat]`(options/chose/reason、槽位刷新结束本次访问);获得链侧 tag = `[cw-gain]`(效果账本登记/板面重写桥/策略落地分步)。
 - 缺陷面:登记分支失败 = `gain_chain_strategy_register_failed`;无效载荷 = `pick_invest_invalid_payload`(不发出无依据的动作的配套)。
-- 测试:两 node 行为测试 + 写入流交叉核对 = `sr-od-test/test/sr_od/application/currency_war/test_obs_arch_phase_screens.py`(发出即终结+发出时点写入交叉核对/空候选不发出无依据的动作/无 match 局外无早退支沿正常链路失败/观察复探窗与 report 含 left 摄入/刷新结束本次访问);即时上报与去重链测试 = `test_cw_yinlang_phase32.py`(即时上报/无效载荷/去重/骇客链);获得链测试 = `test_gain_chain.py`(gain_invest_strategy/gain_invest_env 链内写入分支);动作 op 类型分派 = `test_cw_unified_action_4.py`。
+- 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/obs/test_cw_invest_strategy_obs.py`(读法:归档帧、刷新用完读出 0、本赛季帧)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_strategy_observer.py`(底层函数与观察器:只读一次、没读到卡名不写、没有对局上下文和历史图不写)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_strategy.py`(观察节点:标志找不到时重找、找到后调底层函数一次、空候选不问策略直接失败)、`backend/test_screen_observer_scan.py` 与 `backend/test_screen_recognizer_scan.py`(这一屏登记的是观察器、不再有识别器)。
 - game 侧知识:画面建档与交互 = [screens/货币战争-投资策略.md](../../../../../../skills/sr-od-currency-war/references/screens/货币战争-投资策略.md);刷新判据 = skill strategy/ 对应篇;决策规格 = [../skill strategy/13_pick_family.md](../skill strategy/13_pick_family.md)。
