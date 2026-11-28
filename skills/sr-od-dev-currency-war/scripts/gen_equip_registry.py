@@ -258,9 +258,11 @@ def _eq(name: str, category: str, effect: str, stacking: bool, source: str = "",
 EQUIP_TOOL_CATEGORY: str = '工具'
 """注册表装备分类学里的「工具」类名(不可 drag 穿戴,只能拖到装备/角色上
 消耗使用)。分类全集单一源 = 本文件 ``Equipment.category`` 字段注释;
-消费 = kernel 判据面(`cw_equip_wear_plan` 穿戴候选过滤,import 本常量)
-与执行边定位读(`prep_actions._owned_grid_locate`,全库模板按名定位);
-工具消费 = `CwActionToolUseOp`;禁再写本地平行定义。
+消费 = kernel 判据面(`cw_equip_wear_plan` 穿戴候选过滤,import 本常量);
+按名定位读已随工具原子族坐标显式化退役(原 `prep_actions._owned_grid_locate`),
+坐标伴随域 = gs.owned_equip_xy(观察装配点写入),发出面坐标源 + 记账面
+反查键(穿装与工具原子两类);工具消费 = `CwActionToolUseOp`;
+禁再写本地平行定义。
 
 [v4.7 待裁] v4.7 官方 7 类(进阶装备/特权装备/星徽/餐品改件/列车改件/
 宝钻/固有装备)无「工具」类,旧工具 7 件全部不在官方名单——本常量判据
@@ -272,9 +274,9 @@ cw_gain_chain / cw_investments / mandate.py);实机确认 v4.7 消耗品形态
 CONSUMABLE_EQUIP_CATEGORIES: frozenset[str] = frozenset(
     {EQUIP_TOOL_CATEGORY, '特殊'})
 """消耗品类别判据单一源(「工具」= 本文件 EQUIP_TOOL_CATEGORY 常量引名,
-零第二字面量;「特殊」字面只在此写一次)。口径出处 = 识别侧 owned 装备栏
-采集的混排判据(obs/recognizers/battle_prep_recognizer:命中 = 消耗品,
-其余 = 装备)。消费 = kernel 判据面(空仓经验条件谓词
+零第二字面量;「特殊」字面只在此写一次)。口径出处 = 右侧装备栏读数里
+「装备 + 消耗品混排」的分类:类别落在本集合里的算消耗品,其余算装备。
+消费 = kernel 判据面(空仓经验条件谓词
 check_strategy_empty_equip_xp 的「消耗品除外」豁免);禁再写本地平行定义。
 
 [v4.7 待裁] 官方 7 类无「工具」「特殊」类(旧工具 7 件不在官方名单;宝钻
