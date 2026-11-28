@@ -42,7 +42,7 @@ ENV_NAMES_UNLISTED_REASON: str = '环境卡的名字对不上名单，本帧的�
 
 #: 给 agent 看的字段说明(键集 = ``invest_env_extras_of`` 返回的键集)。
 INVEST_ENV_EXTRAS_DOC: dict[str, str] = {
-    'env_names': '三张候选环境卡的名字 list,按画面从左到右,画面上的原名;读不到是 []。'
+    'env_names': '候选环境卡的名字 list(最多三张),按画面从左到右,画面上的原名;一张都没读到是 []。'
                  '名字对应的效果用 MCP cw_invest_lookup 查。',
     'refresh_left': '整组刷新剩余次数 int(画面下方「剩余次数:N」,三张卡共用一个);0 = 用完了;'
                     '读不到是 null。',
