@@ -99,7 +99,7 @@ description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战�
 | 动作原语 | `operations/actions` | 纯动作(点击/拖拽/固定序列),不做判定不做决策;flow 层与 MCP agent 共用(纪律见 §1.4) |
 | 策略 | `strategies/impl/mandate_v1` | 读 game state、产出动作提案;量化判据(criteria)与状态函数(statefn) |
 | 内核 | `kernel/` | GameState(game state)+ 经济/阵容/装备等领域纯函数 |
-| 观察 | `obs/`(一屏一解析器 + `recognizers/`) | 读屏解析;识别器注册为 MCP extras(§1.4) |
+| 观察 | `obs/`(一屏一解析器 + `recognizers/`) | 读屏解析;`analyze_screen` 经画面观察器或识别器读它(§1.4) |
 | 数据 | `data/` | 注册表(角色/羁绊/装备/投资/主角光环/敌情),官方 API 口径镜像 |
 | 模拟 | `sim/` | 单局模拟器,充当游戏后端:只模拟环境,不评判策略 |
 | 遥测 | `telemetry/` | run 生命周期、状态流水、对局档案 |
@@ -113,16 +113,17 @@ description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战�
 - 对账只在观察边界(`cw_reconcile`):推算预期 vs 下一帧实读,对不上 = 有 bug;
 - sim 局与实机局跑同一套循环/op/策略,只换环境;
 - 决策控制分层:凡控制「该不该做某动作」的判断(策略级开关、动作许可、花钱限制、取值范围过滤)必须在策略侧实现——流程侧(外循环/画面 op/动作执行)禁止任何形式的决策拦截判断,合法判断仅限画面识别与路由、防 bug 守卫断言、失败治理与停机;流程侧出现「需要判断该不该放某个动作过」= 分层错误,修法 = 迁策略侧。
+- 识别的底层是同一套代码,它管上报对局状态;MCP 的 `analyze_screen` 和 bot 的画面 op 只是调用方不同(做法见 §1.4)。所有画面都要这样统一。
 
 ### 1.4 双消费面(图 B):一条龙与 MCP agent 共用底层件
 
-extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返回的 extras 字段)。
+extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返回的 extras 字段);state_sync = 它这一次写对局状态的结果(写没写进去、不能用时的原因)。
 
 ```text
-               analyze_screen:extras 读数
+               analyze_screen:extras 读数 + state_sync 回执
 ┌────────────┐                            ┌────────────────────┐
-│ MCP agent   │  ────────────────────────►│ obs/recognizers 五族│
-│ (经项目 MCP)│                              │ (与画面 op 观察同源)│
+│ MCP agent   │  ────────────────────────►│ 画面观察器·recognizers│
+│ (经项目 MCP)│                              │ (都与画面 op 观察同源)│
 └────────────┘   run_operation:直调         └────────────────────┘
                  ─────────►┌──────────────────┐
                            │ actions/* 动作原语│
@@ -141,7 +142,9 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
   - 坐标新鲜度纪律归调用方:op 纯机械不做落点前校验;坐标须来自当帧读数,读完即用
   - 参数 dataclass 统一补 `from_dict`(run_operation JSON 通道构造要求);配套的 game state 给实体记录定位信息(下标或坐标,按实体归属的参数分类,策略层从 game state 取定位传参的前提)
   - 迁移按 op 切迭代(每 op 所有牵涉面一次改净),流程 = 设计→review→实施→review 四角色子代理流水线;设计稿归 CW 设计文档区 changes/ 迭代目录
-- **画面识别器 `obs/recognizers/`**:备战/开商店/结算/简报/投资策略五族注册为 `analyze_screen` 的 extras 扩展——MCP 读到的 extras 与画面 op 观察是同一份实现,不是两套。
+- **画面读数的两个入口**(都在 `analyze_screen` 精准命中画面后自动调,按画面名查表):
+  - 画面观察器(公共包基类 `ScreenObserver`,扫描器 `backend/screen_observer_scan.py`):读画面并写对局状态,交回读数(`extras`)和回执(`state_sync`,写明状态写没写进去、不能用时的原因)。货币战争备战家族五个画面(备战、免战、选择主角、茶歇预告、开商店)登记的是它——`operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen`,它和画面 op 的观察节点调同一个底层函数(`obs/cw_observe_full.py::read_prep_frame`)。
+  - 画面识别器(`obs/recognizers/`,公共包基类 `ScreenRecognizer`):只交回读数、不写状态。货币战争的简报、投资环境、投资策略、结算、开拓商店现在登记的是它。
 
 ### 1.5 影响面申报要对照的三样
 
