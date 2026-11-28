@@ -132,7 +132,7 @@ description: 当要玩崩坏星穹铁道的货币战争（入画奇航赛季）�
 | 开始玩之前（必读） | [gameplay-basics.md](references/gameplay-basics.md) | 机制地基：怎么算赢、战力系统、经济系统、版本环境 |
 | 对局中随阶段（按需） | [decision-guide.md](references/decision-guide.md) | 对局决策手册：一局时间轴、各阶段怎么花钱、风险管理、主角光环怎么挑 |
 | 定阵容方向时（按需） | [comps-codex.md](references/comps-codex.md) | 阵容图鉴：19 条阵容线的成员/目标等级/关键档位/装备，含「信号→路线」速查表 |
-| 遇到具体机制疑问（按需） | [mechanics/](references/mechanics/) 各篇 | 单个机制的深入说明（优势布局、主角光环等） |
+| 遇到具体机制疑问（按需） | [mechanics/](references/mechanics/) 各篇 | 单个机制的深入说明（优势布局、主角光环、千星商会等）。「千星商会」的人数和档位分别怎么算，看 [千星商会](references/mechanics/千星商会.md) |
 
 静态数据（角色/羁绊/装备逐项详情）不在文档里，随查 MCP 工具 `cw_char_lookup` / `cw_trait_lookup` / `cw_equip_lookup`。
 
@@ -146,5 +146,5 @@ description: 当要玩崩坏星穹铁道的货币战争（入画奇航赛季）�
 2. **动作 op 只管机械执行**：出战、拾矿等 op 不做状态校验——收店前置、未达上限弹窗确认、部署是否满足等状态检查由你负责（按 §2.3 对应画面文档自查）。
 3. **传给 op 的坐标、槽号必须来自最新一帧读数**：拾矿开箱的掉落物会插进备战席非首空位、装备栏图标位置会漂——旧读数按旧槽号/旧坐标操作会落空；做完一个入席/穿装动作就重读一次再传参。
 4. **延迟弹窗会吞掉先前的点击**：点完关键动作后下一帧发现弹窗（如形态二选一弹窗），视为该动作被吞——先处理弹窗再重发动作；弹窗存在期间，「备战-开商店」这类模糊命中的区域坐标会整体错位，不要按错位坐标点击。
-5. **读数语义**：羁绊面板 board 字段只是可见子集（决策以 front_line/back_line 单位表为准）；商店面板开着时 front_line / back_line / deploy_count / deploy_cap / hp / reward_ores 不返回（设计性省略，不是识别坏了），要读就先收店；extras 整体 null = 识别器异常降级，用存图 + 亲自读图 + OCR 散点顶替继续对局（对局结束后按缺陷上报），别卡死等待。
+5. **读数语义**：board 是按场上上阵单位算出的羁绊计数（按上场人数数，含后排全部单位），要自己核对就看 front_line/back_line 单位表；商店面板开着时 front_line / back_line / board / deploy_count / deploy_cap / hp / reward_ores 不返回（设计性省略，不是识别坏了），要读就先收店；extras 整体 null = 识别器异常降级，用存图 + 亲自读图 + OCR 散点顶替继续对局（对局结束后按缺陷上报），别卡死等待。
 6. **开发/维护货币战争自动化代码、画面建档、流程改造** → `sr-od-dev-currency-war`。

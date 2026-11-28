@@ -76,7 +76,7 @@ class CwCharLookupOut(BaseModel):
 
 class CwTraitLayerInfo(BaseModel):
     """羁绊单档效果条目。"""
-    layer: int = Field(description='激活所需计数档位(按 count_mode 口径:人数或三星人数)')
+    layer: int = Field(description='档位序号;激活所需的计数按 count_mode 的口径算(人数、三星人数或恰好的人数)')
     desc: str = Field(description='该档效果全文(官方原文透传)')
 
 
@@ -86,7 +86,10 @@ class CwTraitInfo(BaseModel):
     name: str = Field(description='羁绊规范名')
     kind: str = Field(description='阵营/流派/独立')
     count_mode: str = Field(
-        description='计数方式:TOTAL=按上场人数(含穿戴该羁绊星徽的角色)/STAR3=按场上三星成员数(全表仅千星商会)')
+        description='激活计数口径(讲激活几档;画面左侧面板上的数字恒为上场人数,与它不同):'
+                    'TOTAL=按上场人数(含穿戴该羁绊星徽的角色)/'
+                    'STAR3=上场至少 2 个成员、其中有三星成员才激活,每个三星成员开一档(全表仅千星商会)/'
+                    'EXACT=上场人数恰好等于档位才亮(全表仅少女乐队)')
     members: list[str] = Field(description='全部成员角色名(注册表口径)')
     layers: list[CwTraitLayerInfo] = Field(description='逐档效果(layer 升序)')
     simple_desc: str = Field(description='官方总效果简述')
@@ -322,11 +325,13 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按类型过滤返回全量羁绊(如「全部阵营羁绊」);需提供 kind_cn;默认 false')] = False,
     ) -> CwTraitLookupOut:
-        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争羁绊的静态定义——全部成员/逐档效果原文/计数方式(按人数或按三星人数)/类型(阵营/流派/独立)。
+        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争羁绊的静态定义——全部成员/逐档效果原文/激活计数口径(按人数、按三星人数或按恰好的人数)/类型(阵营/流派/独立)。
 
         决策用途:凑羁绊时确认「还差几人、差谁」(成员表)与「下一档值不值得追」
-        (逐档效果);千星商会的计数方式为按场上三星成员数(STAR3,全表唯一特例),
-        光上场不升星不激活。
+        (逐档效果)。两种羁绊的档位不按人数到档就亮:千星商会要上场至少 2 个成员、
+        其中有 3 星成员才激活,之后每多一个 3 星多亮一档;2 个以上、但没有 3 星的
+        不激活(STAR3);少女乐队上场人数恰好是 1 或 4 才激活(EXACT)。画面左侧
+        面板上的数字恒为上场人数:千星商会不到 3 星的成员也计 1。
         """
         return lookup_cw_trait(query, kind_cn, list_all)
 
