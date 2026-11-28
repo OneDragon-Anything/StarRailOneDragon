@@ -12,22 +12,13 @@ from qfluentwidgets import (
 )
 
 from one_dragon.base.operation.one_dragon_context import OneDragonContext
-from one_dragon.envs.env_config import (
-    CpythonSourceEnum,
-    PipSourceEnum,
-    ProxyTypeEnum,
-    RepositoryTypeEnum,
-    ScreenshotMethodEnum,
-)
+from one_dragon.envs.env_config import ProxyTypeEnum, ScreenshotMethodEnum
 from one_dragon.utils.i18_utils import gt
 from one_dragon_qt.widgets.setting_card.combo_box_setting_card import (
     ComboBoxSettingCard,
 )
 from one_dragon_qt.widgets.setting_card.help_card import HelpCard
 from one_dragon_qt.widgets.setting_card.key_setting_card import KeySettingCard
-from one_dragon_qt.widgets.setting_card.password_switch_setting_card import (
-    PasswordSwitchSettingCard,
-)
 from one_dragon_qt.widgets.setting_card.switch_setting_card import SwitchSettingCard
 from one_dragon_qt.widgets.setting_card.text_setting_card import TextSettingCard
 from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterface
@@ -57,7 +48,6 @@ class SettingEnvInterface(VerticalScrollInterface):
         )
         content_layout.addWidget(self.help_opt)
         content_layout.addWidget(self._init_basic_group())
-        content_layout.addWidget(self._init_code_group())
         content_layout.addWidget(self._init_python_group())
         content_layout.addWidget(self._init_web_group())
         content_layout.addWidget(self._init_key_group())
@@ -68,8 +58,8 @@ class SettingEnvInterface(VerticalScrollInterface):
         basic_group = SettingCardGroup(gt('基础'))
 
         self.screenshot_method_opt = ComboBoxSettingCard(
-            icon=FluentIcon.CAMERA, title='截图方法',
-            options_enum=ScreenshotMethodEnum
+            icon=FluentIcon.CAMERA, title='截图方法', content='前台要求窗口无遮挡，后台要求窗口不被最小化',
+            options_enum=ScreenshotMethodEnum,
         )
         self.screenshot_method_opt.value_changed.connect(lambda: self.ctx.init_controller())
         basic_group.addSettingCard(self.screenshot_method_opt)
@@ -80,6 +70,14 @@ class SettingEnvInterface(VerticalScrollInterface):
         self.debug_opt.value_changed.connect(lambda: self.ctx.init_async())
         basic_group.addSettingCard(self.debug_opt)
 
+        self.developer_mode_opt = SwitchSettingCard(
+            icon=FluentIcon.DEVELOPER_TOOLS,
+            title='开发者模式',
+            content='关闭后隐藏开发工具和实验功能，已有配置不会改变',
+        )
+        self.developer_mode_opt.value_changed.connect(self._on_developer_mode_changed)
+        basic_group.addSettingCard(self.developer_mode_opt)
+
         self.copy_screenshot_opt = SwitchSettingCard(
             icon=FluentIcon.CAMERA, title='复制截图到剪贴板',
             content='按下截图按键时，自动将截图复制到剪贴板'
@@ -88,41 +86,14 @@ class SettingEnvInterface(VerticalScrollInterface):
 
         return basic_group
 
-    def _init_code_group(self) -> SettingCardGroup:
-        code_group = SettingCardGroup(gt('Git相关'))
-
-        self.repository_type_opt = ComboBoxSettingCard(
-            icon=FluentIcon.APPLICATION, title='代码源', content='国内无法访问GitHub则选择Gitee',
-            options_enum=RepositoryTypeEnum
-        )
-        self.repository_type_opt.value_changed.connect(lambda: self.ctx.git_service.update_remote())
-        code_group.addSettingCard(self.repository_type_opt)
-
-        self.auto_update_code_opt = PasswordSwitchSettingCard(
-            icon=FluentIcon.SYNC, title='自动更新', content='使用exe启动时，自动检测并更新代码',
-            password_hash='69fec7ebc9c57ba044c55deb4e30aa1a6d6788f1da67b824ef96a590f526d20a',
-            reverse_mode=True
-        )
-        code_group.addSettingCard(self.auto_update_code_opt)
-
-        self.force_update_opt = SwitchSettingCard(
-            icon=FluentIcon.SYNC, title='强制更新', content='不懂代码请开启，会将脚本更新到最新并将你的改动覆盖，不会使你的配置失效',
-        )
-        code_group.addSettingCard(self.force_update_opt)
-
-        return code_group
-
     def _init_python_group(self) -> SettingCardGroup:
         python_group = SettingCardGroup(gt('Python相关'))
 
-        self.cpython_source_opt = ComboBoxSettingCard(icon=FluentIcon.GLOBE, title='Python下载源', options_enum=CpythonSourceEnum)
-        self.cpython_build_choose_best_btn = PushButton(gt('自动测速选择'), self)
-        self.cpython_build_choose_best_btn.clicked.connect(self.on_cpython_build_choose_best_clicked)
-        self.cpython_source_opt.hBoxLayout.addWidget(self.cpython_build_choose_best_btn, 0, Qt.AlignmentFlag.AlignRight)
-        self.cpython_source_opt.hBoxLayout.addSpacing(16)
-        python_group.addSettingCard(self.cpython_source_opt)
-
-        self.pip_source_opt = ComboBoxSettingCard(icon=FluentIcon.GLOBE, title='Pip源', options_enum=PipSourceEnum)
+        self.pip_source_opt = ComboBoxSettingCard(
+            icon=FluentIcon.GLOBE,
+            title='Pip源',
+            options_list=self.ctx.repo_config.get_source_options('pip_source'),
+        )
         self.pip_choose_best_btn = PushButton(gt('自动测速选择'), self)
         self.pip_choose_best_btn.clicked.connect(self.on_pip_choose_best_clicked)
         self.pip_source_opt.hBoxLayout.addWidget(self.pip_choose_best_btn, 0, Qt.AlignmentFlag.AlignRight)
@@ -143,7 +114,7 @@ class SettingEnvInterface(VerticalScrollInterface):
 
         self.personal_proxy_input = TextSettingCard(
             icon=FluentIcon.WIFI, title='个人代理',
-            input_placeholder='http://127.0.0.1:8080'
+            input_placeholder='http://127.0.0.1:7890'
         )
         self.personal_proxy_input.value_changed.connect(lambda: self._on_proxy_changed())
         web_group.addSettingCard(self.personal_proxy_input)
@@ -203,6 +174,10 @@ class SettingEnvInterface(VerticalScrollInterface):
 
         self.screenshot_method_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('screenshot_method'))
         self.debug_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('is_debug'))
+        self.developer_mode_opt.init_with_adapter(
+            self.ctx.env_config.get_prop_adapter('developer_mode')
+        )
+        self.debug_opt.setVisible(self.ctx.env_config.developer_mode)
         self.copy_screenshot_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('copy_screenshot'))
 
         self.key_start_running_input.init_with_adapter(self.ctx.env_config.get_prop_adapter('key_start_running'))
@@ -210,18 +185,22 @@ class SettingEnvInterface(VerticalScrollInterface):
         self.key_screenshot_input.init_with_adapter(self.ctx.env_config.get_prop_adapter('key_screenshot'))
         self.key_debug_input.init_with_adapter(self.ctx.env_config.get_prop_adapter('key_debug'))
 
-        self.repository_type_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('repository_type'))
-
-        self.force_update_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('force_update'))
-        self.auto_update_code_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('auto_update_code'))
         self.pip_source_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('pip_source'))
-        self.cpython_source_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('cpython_source'))
 
         self.proxy_type_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('proxy_type'))
         self.personal_proxy_input.init_with_adapter(self.ctx.env_config.get_prop_adapter('personal_proxy'))
         self.gh_proxy_url_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('gh_proxy_url'))
-        self.auto_fetch_gh_proxy_url_opt.init_with_adapter(self.ctx.env_config.get_prop_adapter('auto_fetch_gh_proxy_url'))
+        self.auto_fetch_gh_proxy_url_opt.init_with_adapter(
+            self.ctx.env_config.get_prop_adapter('auto_fetch_gh_proxy_url')
+        )
         self.update_proxy_ui()
+
+    def _on_developer_mode_changed(self, value: bool) -> None:
+        """通知主窗口更新开发者功能可见性。"""
+        window = self.window()
+        if hasattr(window, 'set_developer_mode'):
+            window.set_developer_mode(value)
+        self.debug_opt.setVisible(value)
 
     def _on_proxy_type_changed(self, index: int, value: str) -> None:
         self.update_proxy_ui()
@@ -269,25 +248,6 @@ class SettingEnvInterface(VerticalScrollInterface):
         self._pip_speed_thread.result_signal.connect(pip_result)
         self._pip_speed_thread.start()
 
-    def on_cpython_build_choose_best_clicked(self) -> None:
-        # 异步测速python-build镜像源，toast显示日志和结果
-        self._python_speed_thread = PythonSourceSpeedTestThread(self.ctx)
-        self._python_speed_thread.log_signal.connect(lambda label, ms: self._show_info_bar(
-            title=f"测速：{label}",
-            content=f"耗时 {ms}ms",
-            duration=2000
-        ))
-        def python_result(label, ms, value):
-            self.ctx.env_config.cpython_source = value
-            self.cpython_source_opt.setValue(value)
-            self._show_info_bar(
-                title="测速结果",
-                content=f"已选择最快的Python下载源：{label}（{ms}ms）",
-                duration=3000
-            )
-        self._python_speed_thread.result_signal.connect(python_result)
-        self._python_speed_thread.start()
-
     def update_proxy_ui(self) -> None:
         """
         更新代理设置的UI
@@ -314,21 +274,6 @@ class SpeedTestRunnerBase(QThread):
     def __init__(self, ctx: OneDragonContext, parent=None):
         self.ctx: OneDragonContext = ctx
         super().__init__(parent)
-
-
-class PythonSourceSpeedTestThread(SpeedTestRunnerBase):
-    def __init__(self, ctx, parent=None):
-        SpeedTestRunnerBase.__init__(self, ctx, parent)
-
-    def run(self):
-        result = self.ctx.python_service.choose_best_cpython_source()
-
-        if result:
-            best_label, best_ms = result
-            best_source_value = self.ctx.env_config.cpython_source
-            self.result_signal.emit(best_label, best_ms, best_source_value)
-        else:
-            self.result_signal.emit("Error", 9999, "")
 
 
 class PipSourceSpeedTestThread(SpeedTestRunnerBase):
