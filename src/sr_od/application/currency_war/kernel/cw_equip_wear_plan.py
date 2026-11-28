@@ -165,7 +165,8 @@ def _build_equip_wear_plan(session: Any,
     阶段 3.2 换源):owned ← ``gs.equips``、deployed ← 状态容器上阵视图
     ``gs.deployed``、后排选档 ← ``gs.back_layout`` Field 原值;写者单一源
     = cw_screen_prep 观察装配点(装备域采集单一源 =
-    ``obs.cw_observe_full.observe_full`` heavy)。已穿槽位(occupied)自
+    ``obs.cw_observe_full.read_prep_frame``,由底层函数 ``observe_prep_screen``
+    在重段里调)。已穿槽位(occupied)自
     deployed 视图 ``unit.equips`` 逻辑推导——输入源换源,动机见函数体
     「已穿槽位输入源」注;不读 ``gs.occupied_equips`` 观察面。
     本函数**零读屏**:原对执行帧现读三路
@@ -187,7 +188,7 @@ def _build_equip_wear_plan(session: Any,
 
     失读通道(契约保真位,与 empty_reason 合法稳态禁并用):黑板帧缺失 /
     owned None(模板库或装备区 rect 缺失)→ fail_reason 通道(未发出,
-    标志不置位,下帧重派;资源缺失原因在采集层 observe_full log 留存
+    标志不置位,下帧重派;资源缺失原因在采集层 ``read_prep_frame`` 的日志留存
     证据,此处 fail_reason 保留分键关键词)。occupied 观察面失读不关本门
     (输入源已换逻辑推导,见函数体「已穿槽位输入源」注)。
 

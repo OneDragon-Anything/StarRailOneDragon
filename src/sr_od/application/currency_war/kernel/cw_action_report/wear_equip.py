@@ -298,7 +298,7 @@ def report_action_wear_equip_param(gs: GameState, param: Any,
     重建单写)。
 
     反查后名单一致性:反查产物名直走既有 owned.remove(不加名单校验)
-    ——反查表与名单同环同源产出(observe_full 同一次 read_equips 派生
+    ——反查表与名单同环同源产出(认一遍同一次 read_equips 派生
     双键),反查命中逻辑上必在名单;理论不一致态(名单已摘而伴随域未
     刷新)= 禁消费窗口违反,取值直接使用 Python 自然异常(list.remove
     ValueError)= bug 响亮暴露(零防御纪律,禁校验出口)。

@@ -1,8 +1,8 @@
 """货币战争 可观测框架(统一日志 + 截图,CW 各模块共用)。
 
 全局 logger(``log_utils.log``)+ shot_dir(运行时截图目录),CW 任何模块
-(纯函数 / op / recognizer)直接调 ``cw_log`` / ``cw_shot`` 记观测,**不需透传 logger/shot_dir 参数**
-(避免每加一个监测点都改签名链 read_equipped_below ← read_row_equipped ← recognizer)。
+(纯函数 / op / 读画面的函数)直接调 ``cw_log`` / ``cw_shot`` 记观测,**不需透传 logger/shot_dir 参数**
+(避免每加一个监测点都改签名链 read_equipped_below ← read_row_equipped ← read_prep_frame)。
 
 日志格式(A 族,本 helper 产出):``[cw]/[cw!]`` + ``[op][step][target]``(step/target 可空)+ fields + ``| shot=``;
 两族前缀(A 识别观测层 / B ``[cw-<tag>]`` 流程层)与检索口径的**单一源 = skill strategy/15_observation_multisource_arbitration.md(观察多源仲裁篇)**。

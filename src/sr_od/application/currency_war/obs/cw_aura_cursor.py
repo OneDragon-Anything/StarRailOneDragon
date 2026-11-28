@@ -122,8 +122,8 @@ def map_aura_x_to_slot(cx: int, slot_rects: list[Rect]) -> int | None:
 def read_front_aura_slot(ctx: SrContext, screen: MatLike) -> int | None:
     """备战画面读前排主角光环光标槽位(纯读)→ 前排物理槽 1 基 | None。
 
-    消费方 = 备战 heavy 观察(CwScreenPrep,写 game state ``aura_slot``)
-    与备战识别器 extras(MCP 读数面,同源单一实现)。
+    消费方 = 底层函数 ``observe_prep_screen`` 里的认一遍:备战 heavy 观察(CwScreenPrep,
+    写 game state ``aura_slot``)和给 agent 看的读数(MCP)都从这一份读数来。
 
     - 模板未归档 / 带域或前排槽域建档缺失 → None(识别域未就绪,宁缺勿造);
     - 带内 TM 未命中 → None(无光环 / 主角在后排的未采样形态——

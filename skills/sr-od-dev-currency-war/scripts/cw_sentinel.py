@@ -83,7 +83,7 @@ RunBuyPhase』『[cw][director] step』(备战 step 机→序列契约迁移前�
 v5 语义修复的根)。
 降级保留:『plan_error』当前只写 decisions.jsonl 不进 log(0 命中),留作
 决策崩溃日志措辞的兜底,零成本。
-刻意不入 LOOP 白名单:『[cw][observe_full]』『[cw][node_votes]』
+刻意不入 LOOP 白名单:『[cw][read_prep_frame]』『[cw][node_votes]』
 『[cw-director][nodeseq]』——三者是观测行不是定向动作行,健康局每备战环也
 高频出现;1-1 卡死段已被 [cw-loop]+[cw][director] 动作行完全覆盖
 (回放实证 22:35 即触发),纳入只扩误报面不补检测缺口。
@@ -248,7 +248,7 @@ LOOP_N = int(os.environ.get('CW_SENTINEL_LOOP_N', 10))        # 同签名阈值
 # 只数定向动作行(白名单前缀)——OCR/obs 冲突行天然秒级重复,数它们必误报;
 # 「对局循环 返回状态 等待」每秒多条,同样排除。词汇审计(v5):
 # 『[cw][director] step』已死,由现行 plan 行前缀『[cw][director]』取代;
-# 观测行(observe_full/node_votes/nodeseq)刻意不入,理由见文件头。
+# 观测行(read_prep_frame/node_votes/nodeseq)刻意不入,理由见文件头。
 LOOP_PREFIXES = ('[cw][director]', '[cw-loop]', '[cw][battle]', '[cw-deploy]')
 # 实质推进:轮次推进(round/plane 变化;round 减小 = 新局,也是推进)。
 # 两种日志形态都认(2026-08-25/26 实测):

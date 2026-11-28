@@ -228,7 +228,7 @@ class CwScreenPrep(CwOperation):
 
         screen 传入时(调用方持有已验证稳定帧时)复用该帧不重截——稳定帧的
         全图 OCR 已按 id(image) 缓存,后续 crop_first=False 读取
-        (id_mark 判定/observe_full)全部缓存命中,heavy 观察的 OCR 成本归零;
+        (id_mark 判定/认一遍 ``read_prep_frame``)全部缓存命中,heavy 观察的 OCR 成本归零;
         且观察的就是「已验证稳定」的那一帧,而非稳定后又隔一拍的帧。
         """
         if heavy:

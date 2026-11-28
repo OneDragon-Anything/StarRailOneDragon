@@ -3,7 +3,7 @@
 观察面 = 重型屏薄包装 + 可选域。``prep`` = 现役 ``PrepObservation`` 整包
 (kernel.cw_prep_actions,事件 overlay 面住整包内 ``prep.event_overlay``,
 bail 控制信号不另立顶层字段防双源漂移)——其字段写端在观察漏斗
-(read_game_state / observe_full 装配链)内部,本函数不重复承接。
+(read_game_state / observe_prep_screen 装配链)内部,本函数不重复承接。
 可选域 = 本屏 op 层散落写点的并入载体,写点转录来源 =
 operations/cw_screen/cw_screen_prep_observer.py::``_write_prep_node_chain``
 (备战帧现行链,gs.observe 双写 + 基线幂等);sig/actor/evidence 逐位

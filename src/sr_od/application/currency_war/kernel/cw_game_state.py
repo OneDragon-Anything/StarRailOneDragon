@@ -2989,7 +2989,7 @@ class GameState:
     # 策略消费只走 game state」;三态语义:None = 从未写 = 缺省可信——正常
     # 新局 0 件即屏幕真值,且不经失效事件的 sim/离线入口不受误伤;False =
     # 显式失效(接管/重置/账失效)后未锚定,值不可消费;True = 备战环
-    # heavy 观察(observe_full → reconcile_tracking)屏幕真值对账成功 =
+    # heavy 观察(observe_prep_screen → reconcile_tracking)屏幕真值对账成功 =
     # 已锚定)。取值时机 = 事件驱动(非逐帧)。写入端:False = 接管检测
     # 两确认点分流(战斗帧 = cw_loop._invalidate_tracked_on_takeover;
     # 备战帧 = CwScreenPrep 探针分支进入即写——接管局必经,含 1-1 接管
@@ -3585,7 +3585,7 @@ class GameState:
     # 中心(动作 op 的点击坐标);cx / cy = 装备格中心。name = 装备图标模板名,
     # None = 未识别——只是参考读数,流程不依赖它;conf = 模板匹配最高分。
     # 取值时机 = 观察帧现读(obs/cw_synthesis_overlay_obs;备战画面 op 的观察
-    # 节点与备战 extras 识别器同源)。判「值是读数结构」一律 isinstance(value, dict)。
+    # 节点和给 agent 看的读数同源)。判「值是读数结构」一律 isinstance(value, dict)。
     # 写入端 = **只有观察上报一个**(kernel/cw_screen_report/prep.py 的
     # report_screen_prep_obs);动作上报不写该字段——点击后浮层收没收起由下一帧
     # 观察写成读数结构或 'none'(点击没生效时仍是读数结构)。
@@ -3793,7 +3793,7 @@ class GameState:
     # 取值时机 = 观察期快照(备战 heavy 观察帧顺带读);None = 未观察
     #   (开局初值)/失读(读不到不写,沿用旧值纪律同全库);
     # 写入端 = ①观察:CwScreenPrep heavy 观察顺带读(识别单一实现 =
-    #   obs/cw_aura_cursor,备战识别器 extras 同源消费);②选择记账:
+    #   obs/cw_aura_cursor,给 agent 看的读数同源消费);②选择记账:
     #   CwScreenAuraSelect 判效双锚过后按末次拖拽落点槽写 logic_action
     #   (kernel/cw_action_report/aura_select 单一写函数;重试换抓点漂移
     #   落后排 = 越本域值域跳写,交下一备战观察收尾);

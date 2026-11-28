@@ -24,7 +24,7 @@ _TOGGLE_AREA: str = '按钮-商店开关'
 #: 开拓商店收店徽记 area(仅开拓画面档所有:带状搜索域 + 模板 cw_rail_shop_badge。
 #: 收店态(浮层开启)面板盖住横幅、徽记是唯一完整在场的入口锚,故收店仍锚徽记——
 #: 开店入口识别/点击已改走横幅列车图案 +「打开商店」文本锚
-#:(battle_prep_recognizer rail_shop 域),与本 op 分域不共用)。
+#:(cw_left_panels_obs 的 rail_shop 读法),与本 op 分域不共用)。
 _BADGE_AREA: str = '标识-银轨商店徽记'
 
 

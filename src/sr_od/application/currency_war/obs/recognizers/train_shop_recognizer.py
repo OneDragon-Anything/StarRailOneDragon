@@ -7,7 +7,8 @@
 消费同源,MCP agent 不必自己 OCR / 看图)。此前本画面无识别器 → extras 恒 null,
 第十一局的读数全靠截帧 + 视觉读图顶替,本识别器落地后补齐结构化识别口径。
 
-**并发安全**:纯读(不写 self. / 模块全局 / session),与备战识别器同纪律。
+**并发安全**:纯读(不写 self. / 模块全局 / session),依据同其余画面识别器(公共包
+``ScreenRecognizer`` 契约和 ``screen-recognizers.md``「硬约束」)。
 """
 from __future__ import annotations
 

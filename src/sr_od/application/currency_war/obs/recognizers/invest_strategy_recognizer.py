@@ -5,7 +5,7 @@
 投资策略是局内核心决策(选哪个增益),选项名是决策输入。
 
 **并发安全(关键)**:本 ``recognize`` 必须是**纯读** —— 不写 ``self.``、不写模块全局、不读写
-``cw_match.session``(同 ``battle_prep_recognizer``)。故只经 ``cw_obs_core._area_rect`` 取
+``cw_match.session``(依据 = 公共包 ``ScreenRecognizer`` 契约和 ``screen-recognizers.md``「硬约束」)。故只经 ``cw_obs_core._area_rect`` 取
 ``区域-卡名行`` area + ``_ocr`` OCR + 正则筛选,**不碰** session / 全局。
 
 **刻意不产 rarity(品质)**:投资策略全量在 ``INVESTMENT_STRATEGIES``(``cw_investments``,

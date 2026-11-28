@@ -240,7 +240,7 @@ def report_giftbox_sight_observed(gs: GameState, readings: tuple[int, ...], *,
 
 def check_ore_declared_level(gs: GameState, *, hook_sig: ChannelSig) -> None:
     """声明入队/过期电平检查(live 判定点 = 每个 heavy 帧
-    ``observe_full`` 回执后、spheres 写之前;sim = 节点窗起点,接入
+    ``observe_prep_screen`` 回执后、spheres 写之前;sim = 节点窗起点,接入
     调用归两端调用点)。
 
     **电平触发单一规则**(无边沿检测、无帧间记忆、无 op 成员):

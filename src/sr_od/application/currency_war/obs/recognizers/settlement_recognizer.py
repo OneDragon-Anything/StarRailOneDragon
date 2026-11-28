@@ -5,7 +5,7 @@
 (进度 / 存活 trend 的 ground truth)。
 
 **并发安全(关键)**:本 ``recognize`` 必须是**纯读** —— 不写 ``self.``、不写模块全局、不读写
-``cw_match.session``(同 ``battle_prep_recognizer``)。故:
+``cw_match.session``(依据 = 公共包 ``ScreenRecognizer`` 契约和 ``screen-recognizers.md``「硬约束」)。故:
 
 - 复用 ``cw_settlement_obs.parse_settlement_hp`` / ``parse_settlement_verdict`` —— **纯函数**(入参 OCR 文本 list
   → hp 或 None / verdict 或 None,不碰 ctx / session),可安全复用。OCR 取全屏(``crop_first=False`` +

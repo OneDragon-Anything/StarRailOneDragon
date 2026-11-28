@@ -2489,7 +2489,7 @@ class GameStateReadReceipt:
 
     消费面 = 无单例也能用的逐帧值:遥测 recorder(画面真值交叉核对语料,
     gold/hp/level 保真位必带)、逐帧标量读点(cw_loop 恢复对局检测
-    plane/round、observe_full gold==0 重读门、备战环 node_type/level/
+    plane/round、认一遍的 gold==0 重读门、备战环 node_type/level/
     shop 帧读、动作行 plane/round 基准)。语义 = 旧帧形态逐字段口径:
     gold 失读 raw 0(gold_readable=False)、hp = 对账层决策
     值(hp_readable/hp_trusted 位不变)、level 三源解析值(level_readable
@@ -2531,7 +2531,7 @@ class GameStateReadReceipt:
 # ===== 账实金对账生产者(统一观察态/逻辑态对账的金域落地)=====
 
 #: 同帧去重键(最近一次已产证的对账 (frame, 实读, 账面)):同帧并发
-#: 重入(recognizer 并发触发同一帧,均在本帧 gold 写点前读到同一账面)
+#: 重入(两个调用方并发触发同一帧,均在本帧 gold 写点前读到同一账面)
 #: 只产一条证据行,防同一失配刷屏;跨帧或读数/账面任一变化 = 新事件
 #: 照常对账。best-effort 无锁:并发竞态最坏多写一条证据行,证据行
 #: 幂等可接受。
@@ -2643,7 +2643,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
     #(开局先验或 None,沿用交 carried 语义)。
     # prep_clean(关店备战帧)= 真读主路径,两级放大回退在该阶段才有意义。
     # phase=None = 全量路径,必须与 prep_clean 同读 hp:全量调用方(director
-    # heavy 环入口 observe_full/交叉核对 recorder)的帧多为**关店**备战帧,hp 可见;
+    # heavy 环入口 observe_prep_screen/交叉核对 recorder)的帧多为**关店**备战帧,hp 可见;
     # 曾按 6fc1fd4c 把全量路径也跳过(readable 恒 False),是局内
     # 位面2 r1 连续 readable=False 的识别根因——画面可见却从未 OCR。
     # 代价边界:仅 shop 开态的全量帧落 miss 回退(两级小图 OCR ~百毫秒),
@@ -3032,7 +3032,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
             gs.relay(gs.plane_bosses, list(plane_bosses_val), sig=_relay_sig)
             gs.relay(gs.enemy_affixes, list(enemy_affixes_val), sig=_relay_sig)
             # equips 装备库存(申报面,方案 §2.2):观察写端 = 备战入口
-            # 观察链装备区采集(采集点 = observe_full heavy,写点 =
+            # 观察链装备区采集(采集点 = 认一遍 ``cw_observe_full.read_prep_frame``,写点 =
             # cw_screen_prep_observer.observe_prep_screen heavy 装配点;P4 观察接入调用前 =
             # prep_actions._build_equip_wear_plan 派发位现读,已停用)。
             # (终态契约 §B:last_owned_equips 中继兜底与 selected_difficulty

@@ -6,7 +6,7 @@ HTTP 消费方直接读用,不必自己 OCR / 看图。词缀 / boss 是敌人�
 ``kernel/cw_affinity_table`` 吃怕表消费,统一阵容评分迭代批 2 起)。
 
 **并发安全(关键)**:本 ``recognize`` 必须是**纯读** —— 不写 ``self.``、不写模块全局、不读写
-``cw_match.session``(同 ``battle_prep_recognizer``,原因见该模块)。故:
+``cw_match.session``(依据 = 公共包 ``ScreenRecognizer`` 契约和 ``screen-recognizers.md``「硬约束」)。故:
 
 - ``affixes`` / ``bosses`` / ``oddity_partner_name`` 复用 ``cw_briefing_obs.read_affixes`` /
   ``read_bosses`` / ``read_oddity_partner_name`` —— 它们是**纯 OCR + 正则**

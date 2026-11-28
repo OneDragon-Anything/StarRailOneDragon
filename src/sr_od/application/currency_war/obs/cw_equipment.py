@@ -119,7 +119,7 @@ class EquipCell:
     ``cx/cy`` = 格心 1080p 绝对坐标(TM 峰心,非名义格点)。
 
     前置契约:输入必须是干净备战画面(调用方经建档画面判定保证,面板遮挡态各有
-    独立建档、不会命中备战)——识别器不做画面状态判断,遮挡帧不进本管线。
+    独立建档、不会命中备战)——读数链不做画面状态判断,遮挡帧不进本管线。
     """
     row: int
     col: int
@@ -261,7 +261,7 @@ def read_equip_grid(screen: MatLike,
     **前置契约(外层判干净)**:输入必须是干净备战画面——无任何面板/浮窗/overlay
     遮挡,由调用方经建档画面判定保证(``货币战争-备战`` id_mark 含右下「出战」按钮,
     恰被角色详情面板覆盖,面板态天然识别不成备战;角色详情/装备详情/装备浮窗/
-    开商店各有独立建档)。识别器内不做任何画面状态判断。
+    开商店各有独立建档)。读数链内不做任何画面状态判断。
 
     网格是固定常量,由调用方按右上角有没有「装备追踪中」标签选好(``equip_grid_of``);
     本函数只按给定网格读,不推算网格位置。装备栏空着时两段的首格都不占用,返回空列表。
@@ -276,7 +276,7 @@ def read_equip_grid(screen: MatLike,
     :return: 占用格 ``EquipCell`` 列表(按填充序,至首空格;空格不返回——
         消费方按 name 计数/遍历,无需空格槽位)。
 
-    纯读(不写 session/全局;``_SCALED_CACHE`` 是只读资源缓存),可进 recognizer / op。
+    纯读(不写 session/全局;``_SCALED_CACHE`` 是只读资源缓存),可进认一遍 / op。
     """
     scaled = _scaled_template_cache(templates)
     return _classify_grid(screen, scaled, grid, set(templates))
@@ -962,7 +962,7 @@ def read_equipped_below(
     日志(经 ``cw_observe.cw_log``):``unknown``(读清的格子里有 ``EQUIP_UNKNOWN``,需关注,带搜索区截图)、
     ``anomaly``(图标数 >3,需关注)。同一格里两条的先后固定:``anomaly`` 在前、``unknown`` 在后。
 
-    纯读(只 TM screen + templates,不写 session/全局),可进 recognizer / op(并发安全);
+    纯读(只 TM screen + templates,不写 session/全局),可进认一遍的工作线程 / op(并发安全);
     在工作线程里跑时要传 ``deferred_logs``(日志和证据图只能在主线程写)。
     """
     out: dict[int, list[str]] = {}
@@ -1052,7 +1052,7 @@ def _select_equipped_layout(
 def ensure_equip_tm_templates(ctx: SrContext) -> dict[str, MatLike] | None:
     """确保 ctx 缓存装备模板库 TM 模板(98px grays);返 ``grays`` 或 None(目录缺)。
 
-    首次 load 缓存 ``ctx.cw_equip_tm_grays``;后续读缓存。recognizer 装备识别的 templates 加载点。
+    首次 load 缓存 ``ctx.cw_equip_tm_grays``;后续读缓存。认穿戴装备的 templates 加载点。
 
     **并发安全**:幂等(同值重 load 无害);只缓存只读资源(非 session/游戏状态),与运行中 operation 不竞争。
     """

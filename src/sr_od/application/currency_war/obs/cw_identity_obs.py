@@ -2229,7 +2229,7 @@ def read_row_equipped(
     空槽 → 该 slot 不在 dict;读不清的名字 / 格子是 ``cw_equipment.EQUIP_UNKNOWN``。与 ``read_deployed_rows``(角色身份)
     互补:角色 + 装备 = 完整槽位态。
 
-    纯读(只 TM screen + templates,不写 session/全局),可进 recognizer(并发安全)。
+    纯读(只 TM screen + templates,不写 session/全局),可进认一遍的工作线程(并发安全)。
     ``deferred_logs`` 原样交给 ``read_equipped_below``:工作线程里跑时要传,见该函数说明。
     """
     below_rects = [(idx, avatar_to_below(r, prefix)) for idx, r in _ctx_slots(ctx, prefix, count)]

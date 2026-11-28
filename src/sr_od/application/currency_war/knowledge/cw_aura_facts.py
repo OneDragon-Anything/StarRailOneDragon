@@ -4,7 +4,7 @@
 「单位数」——主角光环可让持有者多占(官方原文「上阵该角色占用2团队规模」,
 持有者在上场时 X = 单位数 + 1)。板满后再选此类光环即进入超限态(红色计数
 X > Y,出战被游戏静默拒绝)。消费点 = 上阵规模占用派生
-(``cw_game_state.team_size_used_of``)与备战识别器 extras 说明。
+(``cw_game_state.team_size_used_of``)与给 agent 看的字段说明(``cw_observe_full.PREP_EXTRAS_DOC``)。
 
 两层结构(data-collection.md §五 建模增量层 / §四 派生层):base 事实层 =
 ``data/cw_spot_lights.py``(plaza 官方镜像,生成器产物勿手编);本模块 = 规模
