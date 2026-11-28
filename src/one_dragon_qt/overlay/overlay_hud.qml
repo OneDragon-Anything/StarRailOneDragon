@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Window
 
-// ============ 绝区零风格 Overlay HUD（样式写死，不读配置） ============
+// ============ Overlay HUD（样式写死，不读配置） ============
 // 近黑底 #0d0d0d / 招牌黄 #ffd400 / 电光青 #00e5ff / 白字粗体
 // 布局：log 左中 / decision 底部中 / performance 右上
 // 左下角运行状态行贴边 margin=1

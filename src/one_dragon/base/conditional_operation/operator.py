@@ -399,7 +399,7 @@ class ConditionalOperator(ConditionalOperatorLoader):
         把中断条件涉及的状态当前值与距今时间列出来 每行一个状态
         :param cal_tree: 中断条件树
         :param now: 当前时间
-        :return: 形如 [蕾米埃尔-虚曜]  v=1  t=0.02s 的行
+        :return: 形如 [黄泉-终结技]  v=1  t=0.02s 的行
         """
         lines: list[str] = []
         shown_states: set[str] = set()
