@@ -12031,9 +12031,9 @@
   - area_name: 按钮-关闭
     id_mark: false
     pc_rect:
-    - 1835
+    - 1665
     - 35
-    - 1900
+    - 1730
     - 95
     text: ''
     lcs_percent: 0.5
