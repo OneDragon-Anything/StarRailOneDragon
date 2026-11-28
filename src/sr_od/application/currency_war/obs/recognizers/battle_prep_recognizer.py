@@ -181,7 +181,7 @@ class _BattlePrepState:
     back_line: list[dict] | None   # 后排全槽显式数组(N 元素 = select_back_layout 布局档位数;布局未知→None;同 front_line 元素形态)
     bench: BenchView | None        # 备战席状态容器视图(read_bench_view SIFT 直产;slots=9 槽 BenchSlot,占位物品 kind 细分;备战席无 below icon→unit equips 恒 [];空读→None)
     owned_equips: list[dict] | None      # 右侧 owned 装备栏(read_equips_cached 逐格分类;元素 {name,category,cx,cy,inliers};category 工具/特殊=消耗品,其余简易/进阶/...=装备;空→None;templates 未加载→None)
-    armory_boxes: list[dict] | None      # 备战栏武装箱槽位(read_armory_boxes TM 双模板分型;元素 {slot,name,cx,cy};晶矿开箱掉箱占席,点「开启」腾槽;空→None;首见机制)
+    armory_boxes: list[dict] | None      # 备战栏武装箱槽位(read_armory_boxes TM 三模板分型;元素 {slot,name,cx,cy};晶矿开箱掉箱占席,点「开启」腾槽;空→None;首见机制)
     aura_slot: int | None                # 前排主角光环光标槽位(read_front_aura_slot 带内 TM;光环归属可视标记,1 基前排物理槽;未命中→None)
     reward_ores: list[dict] | None    # 奖励面板晶矿(read_ore_sights 多尺度模板匹配;元素 {color,cx,cy,r};color gold/blue/gray;采晶矿开启入账,角色/箱占席;空→None;首见机制)
     rail_shop: dict | None           # 银轨商店入口域(_read_rail_shop;{present,cx,cy,open_cx,open_cy,balance,buyable};模板/画面档缺失→None 整键;两态都返回,见 PREP_EXTRAS_DOC)
@@ -834,9 +834,9 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                     '完整读数收店后取);'
                     'category 工具/特殊=消耗品,其余简易/进阶/特权/星徽/白昼/命运/骇客=装备;'
                     'cx/cy=1080p 原图绝对坐标(点该坐标开对应物品详情);空→None;templates 未加载→None)',
-    'armory_boxes': '备战栏武装箱 list(read_armory_boxes TM 双模板分型;元素 {slot,name,cx,cy},'
-                    'name∈简易武装箱/特权武装箱(同槽双模板交叉核对高分者赢;进阶箱无实拍样本'
-                    '暂不被识别),cx/cy=槽 rect 几何中心'
+    'armory_boxes': '备战栏武装箱 list(read_armory_boxes TM 三模板分型;元素 {slot,name,cx,cy},'
+                    'name∈简易武装箱/特权武装箱/阿哈·简易武装箱(同槽多模板交叉核对高分者赢;'
+                    '进阶箱无实拍样本暂不被识别,出现即落停机钩子留证),cx/cy=槽 rect 几何中心'
                     '(slot = 备战栏物理槽位 1 基;开箱点击坐标另走建档「武装箱开启位-N」直查,'
                     '本坐标供交叉定位);奖励球(晶矿)开启可能掉箱占 1 备战席槽;空→None',
     'aura_slot': '前排主角光环光标槽位(int|None;备战前排头顶蓝色雪花光标 = 主角光环归属可视标记,'
