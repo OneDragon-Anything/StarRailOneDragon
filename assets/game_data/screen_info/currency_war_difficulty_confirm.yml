@@ -7,7 +7,7 @@ area_list:
   pc_rect:
   - 740
   - 303
-  - 930
+  - 1090
   - 340
   text: 当前职级难度效果
   lcs_percent: 0.5

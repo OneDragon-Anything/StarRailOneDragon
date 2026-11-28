@@ -124,7 +124,7 @@ area_list:
   pc_rect:
   - 714
   - 572
-  - 762
+  - 1016
   - 600
   text: 同意
   lcs_percent: 0.5
@@ -150,7 +150,7 @@ area_list:
   pc_rect:
   - 714
   - 590
-  - 880
+  - 1016
   - 630
   text: 同意
   lcs_percent: 0.5
