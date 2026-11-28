@@ -1,0 +1,8 @@
+sub_dir: cw_adventure_detail_entry
+template_id: cw_adventure_detail_entry
+template_name: 奇遇详情入口钮(备战左栏白圆双箭头钮,角标数字可变不入模)
+template_shape: rectangle
+auto_mask: true
+point_list:
+- 221, 169
+- 252, 193
