@@ -2,7 +2,6 @@
 from cv2.typing import MatLike
 
 from one_dragon.base.config.basic_game_config import TypeInputWay
-from one_dragon.base.config.one_dragon_config import InstanceRun
 from one_dragon.base.controller.pc_clipboard import PcClipboard
 from one_dragon.base.matcher.match_result import MatchResultList
 from one_dragon.base.matcher.ocr import ocr_utils
@@ -45,20 +44,30 @@ class EnterGame(SrOperation):
     起点:任意登录相关画面或已在游戏;终点:大世界。
     """
 
-    def __init__(self, ctx: SrContext, switch: bool = False):
+    def __init__(self, ctx: SrContext, switch: bool = False) -> None:
         """
         :param ctx: 上下文
-        :param switch: 是否强制切换账号(登出当前账号后重新登录;
-            多实例跑一条龙时自动强制)
+        :param switch: 是否强制切换账号(登出当前账号后重新登录)。
+            不传 switch 时是否强制重新登录由配置决定:界面上勾了「强制重新登录」，
+            或者跑全部账号且同一类客户端的账号多于一个;没配置登录信息时不强制。
         """
         SrOperation.__init__(self, ctx, op_name=gt('进入游戏'))
 
-        self.force_login: bool = (self.ctx.one_dragon_config.instance_run == InstanceRun.ALL.value.value
-            and len(self.ctx.one_dragon_config.instance_list_in_od) > 1)
+        self.force_login: bool = (
+            self.ctx.one_dragon_config.current_instance_should_force_login
+            or self.ctx.one_dragon_config.current_instance_force_login
+        )
 
         # 切换账号的情况下 一定需要登录
         if switch:
             self.force_login = True
+
+        # 未配置登录信息时，无法主动切换账号，依赖游戏保存的登录状态直接进入
+        # switch=True 时前置流程已执行游戏内登出，不能跳过 force_login
+        cfg = self.ctx.game_account_config
+        if not switch and self.force_login and not cfg.has_login_info:
+            log.warning('登录信息未配置完整，跳过强制重新登录，将使用游戏当前登录状态')
+            self.force_login = False
 
         self.already_login: bool = False  # 是否已经登录了
         self.use_clipboard: bool = self.ctx.game_config.type_input_way == TypeInputWay.CLIPBOARD.value.value  # 使用剪切板输入
