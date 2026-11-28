@@ -17,7 +17,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
@@ -44,7 +44,7 @@ if TYPE_CHECKING:
 __all__ = ['Equipment', 'EQUIPMENTS', 'EQUIPMENT_ROSTER', 'get_equip', 'load_equip_templates', 'read_equips',
            'read_equip_grid', 'read_equip_count', 'EquipCell', 'EquipGrid', 'equip_grid_of', 'read_equips_cached',
            'clear_equip_grid_cache',
-           'EQUIP_UNKNOWN', 'equip_icon_top_y',
+           'EQUIP_UNKNOWN', 'equip_icon_top_y', 'EquippedLog', 'write_equipped_logs',
            'load_equip_tm_grays', 'read_equipped_below', 'ensure_equip_tm_templates', 'ensure_equip_sift_templates']
 
 _EQUIP_SIFT = cv2.SIFT_create()  # type: ignore[attr-defined]  # cv2 stubs 不含 SIFT(实际存在)
@@ -883,6 +883,46 @@ def _mask_peaks(
     return out
 
 
+@dataclass(frozen=True)
+class EquippedLog:
+    """``read_equipped_below`` 读到要关注的格子时记的一条日志,连同它的证据图原料。
+
+    ``read_equipped_below`` 可以在工作线程里跑(备战画面的并行读法),而日志和证据图只能回主线程写:
+    读的时候先攒成本记录,主线程再按攒的顺序(= 传入的槽位顺序)用 :func:`write_equipped_logs` 写出去。
+
+    Attributes:
+        crop: 这一格搜索区的裁片(RGB 三通道,证据图原料;取值时机 = 读的那一帧,攒的时候留了副本)。
+        shot_name: 证据图名,传给 ``cw_shot``。
+        fields: ``cw_log`` 的关键字参数,不含 ``shot``。
+    """
+
+    crop: MatLike
+    shot_name: str
+    fields: dict[str, Any]
+
+
+def write_equipped_logs(logs: list[EquippedLog]) -> None:
+    """把攒下的穿戴装备关注日志按攒的顺序写出去,并存各自的证据图(主线程调)。"""
+    for rec in logs:
+        cw_log('read_equipped', **rec.fields, shot=cw_shot(rec.crop, rec.shot_name))
+
+
+def _report_equipped(logs: list[EquippedLog] | None, crop_rgb: MatLike, shot_name: str,
+                     **fields: Any) -> None:
+    """记一条 ``read_equipped`` 关注日志:``logs`` 为空就当场写(调用方在主线程);
+    传了列表就只攒记录,由调用方回主线程后用 :func:`write_equipped_logs` 写。
+
+    :param logs: 攒记录的列表,或 None(当场写)。
+    :param crop_rgb: 这一格搜索区的裁片(RGB 三通道),证据图原料。
+    :param shot_name: 证据图名。
+    :param fields: ``cw_log`` 的关键字参数,不含 ``shot``。
+    """
+    if logs is None:
+        cw_log('read_equipped', **fields, shot=cw_shot(crop_rgb, shot_name))
+    else:
+        logs.append(EquippedLog(crop=np.ascontiguousarray(crop_rgb), shot_name=shot_name, fields=fields))
+
+
 def read_equipped_below(
     screen: MatLike,
     tmpl_grays: dict[str, MatLike],
@@ -890,6 +930,7 @@ def read_equipped_below(
     icon_top_y: int,
     scales: tuple[float, ...] = _EQUIP_TM_SCALES,
     nms_radius: int = 18,
+    deferred_logs: list[EquippedLog] | None = None,
 ) -> dict[int, list[str]]:
     """每槽 below-avatar 区:第一读 + 挡法补读 → 去重 → 布局约束 → ``{slot_idx: [装备名]}``(纯 CV,可离线测)。
 
@@ -911,14 +952,18 @@ def read_equipped_below(
     :param icon_top_y: 这一排图标顶边在搜索区里的行号(``equip_icon_top_y``);挡法补读按它定 5 个候选位置在哪一带找。
     :param scales: 98px 模板缩放档(覆盖 ~32-34px icon)。
     :param nms_radius: 同位置去重半径(icon 间距 ~35px → 18)。
+    :param deferred_logs: 攒关注日志的列表。传了:读的时候不写日志、不存证据图,只往列表里追加
+        :class:`EquippedLog`(给工作线程用),由调用方回主线程后用 :func:`write_equipped_logs` 按攒的顺序写;
+        不传:每读完一格当场写。
     :return: ``{slot_idx: [装备名]}``;空槽 → 该 slot 不在 dict。名字不可信的位置、有装备线索(候选位置命中 /
         认出数量数字)却凑不出完整布局的格子,对应位置是 ``EQUIP_UNKNOWN``(后者整格只报一个)。图标全被盖住、又没有
         数量数字的格子没有线索可报,读空——带火光的卡片下角色可能一件装备都没穿,火光本身不能当线索。
 
     日志(经 ``cw_observe.cw_log``):``unknown``(读清的格子里有 ``EQUIP_UNKNOWN``,需关注,带搜索区截图)、
-    ``anomaly``(图标数 >3,需关注)。
+    ``anomaly``(图标数 >3,需关注)。同一格里两条的先后固定:``anomaly`` 在前、``unknown`` 在后。
 
-    纯读(只 TM screen + templates,不写 session/全局),可进 recognizer / op(并发安全)。
+    纯读(只 TM screen + templates,不写 session/全局),可进 recognizer / op(并发安全);
+    在工作线程里跑时要传 ``deferred_logs``(日志和证据图只能在主线程写)。
     """
     out: dict[int, list[str]] = {}
     resized = _resized_templates(tmpl_grays, scales)
@@ -962,18 +1007,18 @@ def read_equipped_below(
             out[slot_idx] = equipped
         # icon 数守卫:角色 below 最多3件,>3 = 误检/邻槽串入
         if len(kept) > 3:
-            cw_log('read_equipped', target=f'slot={slot_idx}', attn=True,
-                   anomaly=f'icon数{len(kept)}>3(误检/邻槽串入)', equips=str([n for n, _, _, _ in kept]),
-                   shot=cw_shot(screen[rect.y1:rect.y2, rect.x1:rect.x2], f'over3_slot{slot_idx}'))
+            _report_equipped(deferred_logs, crop_rgb, f'over3_slot{slot_idx}',
+                             target=f'slot={slot_idx}', attn=True,
+                             anomaly=f'icon数{len(kept)}>3(误检/邻槽串入)', equips=str([n for n, _, _, _ in kept]))
         # unknown 日志:记下没认出来的低分名字、被尖锐度门拒掉的最高几个峰,以及这一格带几个数量数字。
         if EQUIP_UNKNOWN in equipped:
             low = [(n, v) for n, v, _c, trusted in kept if not trusted]
             flat = sorted(((v, n, sh) for n, v, sh in rejected), reverse=True)[:3]
-            cw_log('read_equipped', step='unknown', target=f'slot={slot_idx}', attn=True,
-                   equips=str(equipped), badges=len(badges),
-                   low_score=f'[{",".join(f"{n}({v:.2f})" for n, v in low[:3])}]',
-                   sharp_rejected=f'[{",".join(f"{n}({v:.2f}/{sh:.2f})" for v, n, sh in flat)}]',
-                   shot=cw_shot(screen[rect.y1:rect.y2, rect.x1:rect.x2], f'unknown_slot{slot_idx}'))
+            _report_equipped(deferred_logs, crop_rgb, f'unknown_slot{slot_idx}',
+                             step='unknown', target=f'slot={slot_idx}', attn=True,
+                             equips=str(equipped), badges=len(badges),
+                             low_score=f'[{",".join(f"{n}({v:.2f})" for n, v in low[:3])}]',
+                             sharp_rejected=f'[{",".join(f"{n}({v:.2f}/{sh:.2f})" for v, n, sh in flat)}]')
     return out
 
 

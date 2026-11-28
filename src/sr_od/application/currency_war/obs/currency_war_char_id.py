@@ -30,6 +30,7 @@
 """
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import cv2
@@ -41,6 +42,20 @@ from one_dragon.utils.file_utils import get_project_root
 # SIFT 检测器(与 one_dragon.utils.cv2_utils.feature_detector 同源)
 _SIFT = cv2.SIFT_create()  # type: ignore[attr-defined]  # cv2 stubs 不含 SIFT(实际存在,opencv-python>=4.4 内置)
 _MATCHER = cv2.BFMatcher()
+
+#: 共享 SIFT 对象的锁。认角色的几段读法会在几个线程里同时跑(备战画面的并行读法),
+#: 同一时刻只让一个线程用这个对象;逐模板匹配和 RANSAC 不在锁里。
+_SIFT_LOCK = threading.Lock()
+
+
+def sift_detect(gray: MatLike, mask: MatLike | None = None) -> tuple[tuple, MatLike | None]:
+    """带锁调共享 SIFT 对象的 ``detectAndCompute`` → ``(关键点, 描述子)``;没有特征时描述子为 None。
+
+    通道口径:输入 ``gray`` 单通道灰度图、``mask`` 单通道掩码(只在掩码区提特征,可空),不产出图像。
+    凡是用 ``_SIFT`` 提特征的地方都走这里,不直接调 ``_SIFT.detectAndCompute``。
+    """
+    with _SIFT_LOCK:
+        return _SIFT.detectAndCompute(gray, mask)
 
 AvatarTemplates = dict[str, tuple[MatLike, tuple, np.ndarray]]
 """{char_id: (gray, keypoints, descriptors)}"""
@@ -86,7 +101,7 @@ def load_avatar_templates(avatar_dir: Path) -> AvatarTemplates:
                 m = cv2.imdecode(np.fromfile(str(mask_file), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
                 if m is not None and m.shape == gray.shape:
                     mask = m
-            kp, desc = _SIFT.detectAndCompute(gray, mask)
+            kp, desc = sift_detect(gray, mask)
             key = child.name if variant_idx == 0 else f'{child.name}#{variant_idx}'
             templates[key] = (gray, kp, desc)
             variant_idx += 1
@@ -171,7 +186,7 @@ def identify_hypotheses(slot_img: MatLike, templates: AvatarTemplates,
     :return: 按内点降序;homography 奇异/模板退化者不进列表。
     """
     gray = cv2.cvtColor(slot_img, cv2.COLOR_RGB2GRAY)
-    skp, sdesc = _SIFT.detectAndCompute(gray, None)
+    skp, sdesc = sift_detect(gray)
     if sdesc is None or len(skp) < 4:
         return []
     out: list[tuple[str, int, float, int]] = []
@@ -251,7 +266,7 @@ def identify_character(
     色相定「是哪只」。
     """
     gray = cv2.cvtColor(slot_img, cv2.COLOR_RGB2GRAY)   # sr_od screen 是 RGB(screencapper BGRA2RGB;D-52 装备侧同类修,本处补)
-    skp, sdesc = _SIFT.detectAndCompute(gray, None)
+    skp, sdesc = sift_detect(gray)
     if sdesc is None or len(skp) < 4:
         # 旧路径此况全模板返 0 → best=0 < min_inliers;等价直返
         return None, 0

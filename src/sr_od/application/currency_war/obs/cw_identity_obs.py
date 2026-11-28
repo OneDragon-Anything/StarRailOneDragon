@@ -58,8 +58,10 @@ from sr_od.application.currency_war.obs.currency_war_char_id import (
     AvatarTemplates,
     identify_character,
     load_avatar_templates,
+    sift_detect,
 )
 from sr_od.application.currency_war.obs.cw_equipment import (
+    EquippedLog,
     equip_icon_top_y,
     read_equipped_below,
 )
@@ -717,7 +719,6 @@ def _sift_locate_x(band: MatLike, templates: AvatarTemplates, char_id: str,
     可见也能定位,优于 TM——TM 要求模板 ≤ band 且狸猫兄弟灰度互撞)。定位失败 → None。
     """
     from sr_od.application.currency_war.obs.currency_war_char_id import (
-        _SIFT,
         _ratio_good,
         ransac_locate_x,
     )
@@ -725,7 +726,7 @@ def _sift_locate_x(band: MatLike, templates: AvatarTemplates, char_id: str,
     if entry is None:
         return None
     _g, tkp, tdesc = entry
-    skp, sdesc = _SIFT.detectAndCompute(band, None)
+    skp, sdesc = sift_detect(band)
     if sdesc is None or tdesc is None or len(skp) < 4 or len(tkp) < 4:
         return None
     good = _ratio_good(tdesc, sdesc)
@@ -2162,6 +2163,7 @@ def read_row_equipped(
     tmpl_grays: dict[str, MatLike],
     prefix: str,
     count: int,
+    deferred_logs: list[EquippedLog] | None = None,
 ) -> dict[int, list[str]]:
     """某排(前排/后排/备战栏)每槽 below-avatar 已穿装备 → ``{slot_idx: [装备名]}``(纯读)。
 
@@ -2170,6 +2172,8 @@ def read_row_equipped(
     互补:角色 + 装备 = 完整槽位态。
 
     纯读(只 TM screen + templates,不写 session/全局),可进 recognizer(并发安全)。
+    ``deferred_logs`` 原样交给 ``read_equipped_below``:工作线程里跑时要传,见该函数说明。
     """
     below_rects = [(idx, avatar_to_below(r, prefix)) for idx, r in _ctx_slots(ctx, prefix, count)]
-    return read_equipped_below(screen, tmpl_grays, below_rects, icon_top_y=equip_icon_top_y(prefix))
+    return read_equipped_below(screen, tmpl_grays, below_rects, icon_top_y=equip_icon_top_y(prefix),
+                               deferred_logs=deferred_logs)
