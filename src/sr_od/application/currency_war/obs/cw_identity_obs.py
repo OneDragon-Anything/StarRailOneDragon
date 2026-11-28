@@ -824,12 +824,13 @@ def read_bench_view(ctx: SrContext, screen: MatLike, templates: AvatarTemplates)
 
 
 # 模板钉名对照(观察写政策:模板钉得住名字的写名,用户裁定 2026-10-24)。
-# 识别器命中即钉名:武装箱三模板分型(银灰=简易 / 彩镀钛=特权 / 红白=阿哈·简易)、星徽秘典
-# 双渲染注册表、专家邀请函。品名随 kind 一并产出,消费 =
+# 识别器命中即钉名:武装箱四模板分型(银灰=简易 / 金=进阶 / 彩镀钛=特权 / 红白=阿哈·简易)、
+# 星徽秘典双渲染注册表、专家邀请函。品名随 kind 一并产出,消费 =
 # _bench_view_of 带名构造(BenchSlot.item 身份轴)。tome = 观察专属来源,
 # cw_investments.BENCH_ITEM_KINDS 不含(豁免),名字一致性由上方双渲染
-# 注册表承载;supply_box 两组/bookcard 为映射表成员,import 期互检见下。
+# 注册表承载;supply_box 四组/bookcard 为映射表成员,import 期互检见下。
 _PINNED_SUPPLY_BOX: tuple[str, str] = ('supply_box', '简易武装箱')
+_PINNED_ADV_SUPPLY_BOX: tuple[str, str] = ('supply_box', '进阶武装箱')
 _PINNED_PRIV_SUPPLY_BOX: tuple[str, str] = ('supply_box', '特权武装箱')
 _PINNED_AHA_SUPPLY_BOX: tuple[str, str] = ('supply_box', '阿哈·简易武装箱')
 _PINNED_STAR_TOME: tuple[str, str] = ('tome', '星徽秘典')
@@ -838,11 +839,11 @@ _PINNED_BOOKCARD: tuple[str, str] = ('bookcard', '专家邀请函')
 
 def _validate_pinned_names_match_bridge() -> None:
     """观察端钉名对照 ↔ 映射桥 import 期互检(T-39 设计 §2.7 一致性防线;
-    沿 kernel _validate_* 先例):武装箱两组/邀请函 (kind, 品名) 对照须与
+    沿 kernel _validate_* 先例):武装箱四组/邀请函 (kind, 品名) 对照须与
     ``cw_investments.BENCH_ITEM_KINDS`` 逐位一致——两表独立维护,漂移启动
     即炸(tome 豁免不在检域)。本模块 → kernel 依赖方向已登记,无环。"""
-    for _pinned in (_PINNED_SUPPLY_BOX, _PINNED_PRIV_SUPPLY_BOX, _PINNED_AHA_SUPPLY_BOX,
-                    _PINNED_BOOKCARD):
+    for _pinned in (_PINNED_SUPPLY_BOX, _PINNED_ADV_SUPPLY_BOX, _PINNED_PRIV_SUPPLY_BOX,
+                    _PINNED_AHA_SUPPLY_BOX, _PINNED_BOOKCARD):
         if BENCH_ITEM_KINDS.get(_pinned[1]) != _pinned[0]:
             raise ValueError(
                 f'观察端钉名对照与 BENCH_ITEM_KINDS 漂移:{_pinned!r} '
@@ -855,19 +856,19 @@ _validate_pinned_names_match_bridge()
 def _bench_item_kind_by_slot(
         ctx: SrContext, screen: MatLike) -> dict[int, tuple[str, str]]:
     """备战栏占槽物品「(kind, 品名)」细分映射(识别期定 kind+item 单一源;
-    P6 直产)→ ``{物理槽号: ('supply_box', '简易武装箱'|'特权武装箱'
-    |'阿哈·简易武装箱') | ('tome', '星徽秘典') | ('bookcard', '专家邀请函')}``。
+    P6 直产)→ ``{物理槽号: ('supply_box', '简易武装箱'|'进阶武装箱'
+    |'特权武装箱'|'阿哈·简易武装箱') | ('tome', '星徽秘典')
+    | ('bookcard', '专家邀请函')}``。
 
     为什么读链必须自含:占位物品同样占备战席 1 槽(补给晶矿掉箱实机语义),
     漏记 = 席满帧被当成有空位,策略照幻影空位发买牌、游戏侧全部拒买且金
     不动(实机局:采晶矿奖励「开启」箱补满末槽后 3 张连发全拒)。识别面 =
-    精确识别族(find_armory_boxes_typed 武装箱三模板分型 ∪ find_tomes
+    精确识别族(find_armory_boxes_typed 武装箱四模板分型 ∪ find_tomes
     星徽秘典 ∪ find_bookcards 书册卡,与旧 ``bench_item_slots`` 精确档同族
-    同档);泛扫描档不入账,留召唤物停机钩子兜未建档变体(金(进阶)箱变体
-    仍无实拍样本不被识别,落钩子停机留证,响亮非静默)。
+    同档);泛扫描档不入账,留召唤物停机钩子兜未建档变体。
 
     品名钉名 = 模板钉得住名字的写名(对照单一源 = 上方 _PINNED_* 常量,
-    supply_box 三组/bookcard import 期与 BENCH_ITEM_KINDS 互检);发放内核
+    supply_box 四组/bookcard import 期与 BENCH_ITEM_KINDS 互检);发放内核
     写端(live/sim 同链)写全名 = 身份权威源,本识别钉名 = 观察域覆盖面。
 
     [索引定义] 键 = 备战栏物理槽 1..9(1 基,与 BenchView.slots 下标+1 同系);
@@ -876,7 +877,8 @@ def _bench_item_kind_by_slot(
     3.5):boxes → tomes 覆盖 → bookcards 覆盖(同槽多命中后写者胜)。
     """
     slots9 = _ctx_slots(ctx, '备战栏', 9)
-    box_kinds = {'简易武装箱': _PINNED_SUPPLY_BOX, '特权武装箱': _PINNED_PRIV_SUPPLY_BOX,
+    box_kinds = {'简易武装箱': _PINNED_SUPPLY_BOX, '进阶武装箱': _PINNED_ADV_SUPPLY_BOX,
+                 '特权武装箱': _PINNED_PRIV_SUPPLY_BOX,
                  '阿哈·简易武装箱': _PINNED_AHA_SUPPLY_BOX}
     item: dict[int, tuple[str, str]] = {
         int(s): box_kinds[name]
@@ -1230,7 +1232,7 @@ def read_bench_view_tiered(session, ctx: SrContext, screen: MatLike,
                           capacity=active_capacity_limit(gs))
 
 
-# ===== 武装箱识别(备战栏槽位;银灰=简易 / 彩镀钛=特权 / 红白=阿哈·简易 三模板分型;模板治本) =====
+# ===== 武装箱识别(备战栏槽位;银灰=简易 / 金=进阶 / 彩镀钛=特权 / 红白=阿哈·简易 四模板分型;模板治本) =====
 # 奖励节点清关后右侧面板出「奖励球」(=晶矿,factions 晶矿条目:开启后可能获金币/角色/装备/稀有物品)。采晶矿开启:
 # 内容即时入账(金币/装备),或掉箱**落备战席占 1 槽**,点它开箱 → 腾槽 + 得内容。
 # 备战席满时晶矿点不动(晶矿可能给角色/箱,都要占席)→ **开箱优先于采晶矿**。
@@ -1239,8 +1241,10 @@ def read_bench_view_tiered(session, ctx: SrContext, screen: MatLike,
 # 旧名「补给箱」系早期无视觉建档误定,用户已定案废弃:银灰箱只有一种,晶矿掉落与
 # 投资策略(军火贸易/火药味等)所给同渲染同链,槽位识别层不分来源;占席 kind='supply_box' 为历史代号保留。
 # 命中即钉名(观察写政策,用户裁定 2026-10-24):四箱异渲染(银灰/金/彩镀钛/红白),
-# 银灰=简易 / 彩镀钛=特权 / 红白=阿哈·简易 三模板分型(见下),金(进阶)仍无实拍样本
-# → 不建模板,现役不被识别 → 落召唤物停机钩子停机留证(响亮非静默)。
+# 银灰=简易 / 金=进阶 / 彩镀钛=特权 / 红白=阿哈·简易 四模板分型(见下)。
+# 金箱(进阶武装箱)分型依据:开启 overlay 标题「进阶武装箱·请选择1个」(名称最强证据,
+# 四候选行星钻地弹/生命之环/电磁弹射器/很硬的甲)+ 实拍帧箱槽金色渲染与银灰箱同构
+# (2026-11-28 备战帧 slot3 + 弹窗帧实锤,模板 = 该帧箱体本体裁片)。
 # 特权箱分型依据:开启 overlay 标题「特权武装箱·请选择1个」(名称最强证据,四候选全特权装备)
 # + 实拍帧箱槽彩镀钛渲染与银灰箱同构(同形同徽记仅色差)。
 # 箱子是固定 UI icon → 灰度 TM 足够(SIFT 无必要);分离度(实测):箱槽 1.0 vs 角色槽 ≤0.242。
@@ -1251,22 +1255,27 @@ def read_bench_view_tiered(session, ctx: SrContext, screen: MatLike,
 # → 阈值取 0.6:覆盖选中态,噪声槽 0.242 仍有 ~2.4× 分离。bench 满判定:箱占席但非角色,read_bench_view 角色位读不到
 # → 硬信号以「备战席已满」OCR 为准。
 #
-# 箱族分型(2026-11-28 特权帧接入,同日阿哈帧接入):灰度 TM 部分可分箱族——同形同徽记,
+# 箱族分型(2026-11-28 特权帧/阿哈帧/进阶帧接入):灰度 TM 部分可分箱族——同形同徽记,
 # 色差灰度可见但弱(银灰模板×特权箱槽 0.883/特权模板×银灰箱槽 0.885/银灰模板×阿哈箱槽
-# 0.775/特权模板×阿哈箱槽 0.685,互撞皆过 0.6 阈)→ 同槽多模板交叉核对高分者赢
-# (星徽秘典双模板先例)。实测(离线 1920x1080 帧,槽内三模板全矩阵):
-# 银灰帧箱槽 银灰 0.986/特权 0.885/阿哈 0.786;特权帧箱槽 银灰 0.883/特权 1.000/阿哈 0.686;
-# 阿哈帧箱槽 银灰 0.775/特权 0.685/阿哈 1.000;噪声槽(角色/空槽)三模板 ≤0.48;
-# 赢面余量 ~0.10-0.22。历史误命中两例同模式:银灰单模板期特权箱槽被 0.883 钉名简易
-# 武装箱(分型修复);银灰单模板期阿哈箱槽被 0.775 钉名简易武装箱(阿哈扩族修复)。
+# 0.775/特权模板×阿哈箱槽 0.685/银灰模板×进阶箱槽 0.929/进阶模板×银灰箱槽 0.947,
+# 互撞皆过 0.6 阈)→ 同槽多模板交叉核对高分者赢(星徽秘典双模板先例)。
+# 实测(离线 1920x1080 帧,槽内四模板全矩阵,箱槽行):
+# 金帧槽3 银灰 0.929/特权 0.876/阿哈 0.723/进阶 1.000;银灰帧槽3 银灰 0.986/特权 0.885/
+# 阿哈 0.786/进阶 0.947;特权帧槽8 银灰 0.883/特权 1.000/阿哈 0.686/进阶 0.879;
+# 阿哈帧槽9 银灰 0.775/特权 0.685/阿哈 1.000/进阶 0.728;噪声槽(角色/空槽)四模板 ≤0.505;
+# 赢面余量 ~0.039-0.225(金帧/银灰帧对银灰模板的赢面最薄 0.071/0.039,同形同徽记灰度
+# 互撞结构性偏高,高分者赢仍稳分)。历史误命中三例同模式:银灰单模板期特权箱槽被 0.883
+# 钉名简易武装箱(分型修复);银灰单模板期阿哈箱槽被 0.775 钉名简易武装箱(阿哈扩族修复);
+# 银灰单模板期进阶箱槽被 0.929 钉名简易武装箱(进阶扩族修复)。
 # 阿哈·简易武装箱(4.7 阿哈装备族)分型依据:开启 overlay 标题「阿哈·简易武装箱·请选择1个」
 # (名称最强证据,四候选幸运星/量产型装甲/以太钻头/光能电池全带阿哈面具角标)+
 # 实拍帧箱槽红白渲染与银灰箱同构。官方平面道具图标缺位:解包索引七类候选源穷尽
 # 无独立图标(私有知识 sr-od-dev-client-unpack gridfight.md),与惊喜盒同口径,
 # 模板取实机裁片。钉名用「·」(overlay 实读);BWIKI 文本管道条目为「阿哈•」(bullet),
 # 两字符轴现状不 join(发放源零建模),见 kernel BENCH_ITEM_KINDS 同款注释。
-# 选中态只实测过银灰模板自降;特权/阿哈选中态无样本,若光效把多模板分压进 0.6 阈下
-# → 该槽落召唤物停机钩子(响亮非静默),不静默漏读。
+# 选中态只实测过银灰模板自降;金帧弹窗压屏下箱槽四模板分值与备战帧逐位一致(暗化不影响);
+# 特权/阿哈/进阶箱选中态无样本,若光效把多模板分压进 0.6 阈下 → 该槽落召唤物停机钩子
+# (响亮非静默),不静默漏读。
 _SUPPLY_BOX_TM_THR: float = 0.6
 _armory_box_gray: MatLike | None = None
 _armory_box_loaded: bool = False
@@ -1274,6 +1283,8 @@ _priv_box_gray: MatLike | None = None
 _priv_box_loaded: bool = False
 _aha_box_gray: MatLike | None = None
 _aha_box_loaded: bool = False
+_adv_box_gray: MatLike | None = None
+_adv_box_loaded: bool = False
 # 星徽秘典(M45 建档,用户指导):投资策略「秘密典籍」所给道具,
 # 占备战席 1 槽;点两次(选中→开启)→ 星徽四选一(CwScreenBookcard 接管)。
 # 名称权威 = 开启后 overlay(星徽四选一弹窗);真名「星徽秘典」,旧称「秘密典籍/典籍」系以策略卡代称,已正名。
@@ -1357,7 +1368,7 @@ def find_bookcards(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple
     tm = _get_bookcard_gray()
     if tm is None:
         return []
-    gray = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
+    gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)   # screen RGB,同 find_armory_boxes_typed 真灰度统一
     out: list[tuple[int, Point]] = []
     for idx, rect in slots:
         crop = gray[rect.y1:rect.y2, rect.x1:rect.x2]
@@ -1397,6 +1408,23 @@ def _get_priv_box_gray() -> MatLike | None:
     return _priv_box_gray
 
 
+def _get_adv_box_gray() -> MatLike | None:
+    """加载进阶武装箱模板灰度图(模块级缓存;
+    ``assets/template/cw_supply/进阶武装箱.png`` 缺 → None)。
+
+    模板 = 进阶箱实拍帧(2026-11-28 备战帧 slot3)箱体本体裁片(90x80,槽内
+    对齐偏移与银灰/特权模板同构,无「开启」钮字),裁片规格与加载方式均镜像
+    银灰箱(分型档案见区块注释「箱族分型」节)。
+    """
+    global _adv_box_gray, _adv_box_loaded
+    if not _adv_box_loaded:
+        _adv_box_loaded = True
+        p = get_project_root() / 'assets' / 'template' / 'cw_supply' / '进阶武装箱.png'
+        img = cv2.imdecode(np.fromfile(str(p), np.uint8), cv2.IMREAD_COLOR) if p.is_file() else None
+        _adv_box_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img is not None else None
+    return _adv_box_gray
+
+
 def _get_aha_box_gray() -> MatLike | None:
     """加载阿哈·简易武装箱模板灰度图(模块级缓存;
     ``assets/template/cw_supply/阿哈·简易武装箱.png`` 缺 → None)。
@@ -1416,34 +1444,40 @@ def _get_aha_box_gray() -> MatLike | None:
 
 def find_armory_boxes_typed(screen: MatLike,
                             slots: list[tuple[int, Rect]]) -> list[tuple[int, Point, str]]:
-    """纯 CV 核心:槽位 rect 列表内 TM 匹配武装箱(**三模板分型**)→
+    """纯 CV 核心:槽位 rect 列表内 TM 匹配武装箱(**四模板分型**)→
     ``[(slot_idx, 槽 center, item 名)]``。
 
     ``slot_idx`` = 备战栏物理槽位 1 基(调用方 slots 元素原样透传,
     ``_ctx_slots`` ``range(1, count+1)`` 产,缺失档跳过不压缩——与
     ``row_area_centers`` 的按序压缩不同构);center = 槽 rect 几何中心;
-    item 名 ∈ ``'简易武装箱' | '特权武装箱' | '阿哈·简易武装箱'``(品名权威 =
-    各自开启 overlay 标题,分型判定见区块注释「箱族分型」节:同槽多模板
-    交叉核对高分者赢,家族命中阈 = :data:`_SUPPLY_BOX_TM_THR`)。阿哈/特权
-    模板缺文件 → 退双/单模板行为(命中钉名剩余变体,回归底线:缺阿哈模板时
-    阿哈箱槽会被银灰模板以 ~0.775 过阈钉名简易武装箱——已知误命中形态,
-    模板在库即治本)。常态赢面余量 ~0.10-0.22,分差 <0.03 的近平局记日志
+    item 名 ∈ ``'简易武装箱' | '进阶武装箱' | '特权武装箱' | '阿哈·简易武装箱'``
+    (品名权威 = 各自开启 overlay 标题,分型判定见区块注释「箱族分型」节:
+    同槽多模板交叉核对高分者赢,家族命中阈 = :data:`_SUPPLY_BOX_TM_THR`)。
+    进阶/阿哈/特权模板缺文件 → 退少模板行为(命中钉名剩余变体,回归底线:
+    缺进阶模板时进阶箱槽会被银灰模板以 ~0.929 过阈钉名简易武装箱——已知
+    误命中形态,模板在库即治本)。常态赢面余量 ~0.039-0.225(金帧/银灰帧
+    对银灰模板最薄),分差 <0.03 的近平局记日志
     (选中态光效/新渲染致多模板难分的异常信号,同 :func:`find_tomes` 手法)。
     可离线硬编码 rect 测(同 ``identify_slots`` 分层约定)。
     """
     tm_silver = _get_armory_box_gray()
+    tm_adv = _get_adv_box_gray()
     tm_priv = _get_priv_box_gray()
     tm_aha = _get_aha_box_gray()
     if tm_silver is None:
         return []
-    gray = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
+    # screen 是 RGB(screencapper BGRA2RGB,D-52 先例):须 RGB2GRAY 与模板加载器
+    # (imdecode→BGR→BGR2GRAY 真灰度)同语义;旧 BGR2GRAY 混口径两侧权重不对称,
+    # 银灰/彩镀钛/红白箱色不极端未翻车,金箱(高R低B)失配放大致进阶 0.9104 被
+    # 银灰 0.9153 反超误钉名,翻车实证后三处统一真灰度。
+    gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)
     out: list[tuple[int, Point, str]] = []
     for idx, rect in slots:
         crop = gray[rect.y1:rect.y2, rect.x1:rect.x2]
         # (品名, 模板灰度)对组:品名即命中钉名值,缺文件的模板不进组
         pairs = [(name, tm) for name, tm in
-                 (('简易武装箱', tm_silver), ('特权武装箱', tm_priv),
-                  ('阿哈·简易武装箱', tm_aha))
+                 (('简易武装箱', tm_silver), ('进阶武装箱', tm_adv),
+                  ('特权武装箱', tm_priv), ('阿哈·简易武装箱', tm_aha))
                  if tm is not None and crop.shape[0] >= tm.shape[0]
                  and crop.shape[1] >= tm.shape[1]]
         if not pairs:
@@ -1474,7 +1508,7 @@ def find_armory_boxes(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tu
 
 
 def read_armory_boxes(ctx: SrContext, screen: MatLike) -> list[tuple[int, Point, str]]:
-    """备战栏武装箱(``备战栏-1..9``,三模板分型)→ ``[(slot_idx, 槽 center, item 名)]``。
+    """备战栏武装箱(``备战栏-1..9``,四模板分型)→ ``[(slot_idx, 槽 center, item 名)]``。
 
     ``slot_idx`` = 备战栏物理槽位 1 基(``_ctx_slots`` ``range(1, count+1)``
     产,缺失档跳过不压缩——与 ``row_area_centers`` 的按序压缩不同构);
@@ -1491,18 +1525,19 @@ def find_tomes(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple[int
     ``_ctx_slots`` ``range(1, count+1)`` 产,缺失档跳过不压缩——与
     ``row_area_centers`` 的按序压缩不同构);center = 槽 rect 几何中心。
     与 ``find_armory_boxes`` 同法,外加**互斥判定**(r11 修,M55 P2 活锁根因):秘典命中需
-    同时 ①秘典 TM ≥ 0.6 且 ②秘典分 > 箱族分(同槽交叉核对;箱族 = 武装箱三模板
+    同时 ①秘典 TM ≥ 0.6 且 ②秘典分 > 箱族分(同槽交叉核对;箱族 = 武装箱四模板
     取最高,特权箱接入后互斥面同步扩族,防箱被认成秘典的保证对双箱变体都完整)。
     实测误检帧(武装箱槽):秘典 0.558/箱 0.926 —— 旧版 0.558<0.6 本就该拦,但光照/选中态
     可抬分,双条件保证箱永远不被认成秘典(0.926>0.558 互斥性强)。秘典点两次(选中→开启)
     → 星徽四选一弹窗(CwScreenBookcard 接管选卡)。双渲染注册表见区块注释(金票券/红星书)。
     """
     tms = _get_star_tome_grays()
-    box_tms = [t for t in (_get_armory_box_gray(), _get_priv_box_gray(), _get_aha_box_gray())
+    box_tms = [t for t in (_get_armory_box_gray(), _get_adv_box_gray(),
+                           _get_priv_box_gray(), _get_aha_box_gray())
                if t is not None]
     if not tms:
         return []
-    gray = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
+    gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)   # screen RGB,同 find_armory_boxes_typed 真灰度统一
     out: list[tuple[int, Point]] = []
     for idx, rect in slots:
         crop = gray[rect.y1:rect.y2, rect.x1:rect.x2]
@@ -1562,7 +1597,7 @@ def bench_item_slots(ctx: SrContext, screen: MatLike, *, fuzzy: bool) -> set[int
     (调用方持帧自洽,跨帧失效)。
 
     **双置信档**(方案 A1:两处消费的置信要求不同,禁止一个全集合两处共用):
-    - 精确档(``fuzzy=False``)= find_armory_boxes(武装箱三模板)
+    - 精确档(``fuzzy=False``)= find_armory_boxes(武装箱四模板)
       ∪ find_tomes(星徽秘典)∪ find_bookcards(书册卡)。部署面**只许**
       消费本档:泛扫描是模糊判据,真角色
       立绘在极端帧可能弱匹配过阈 → 部署面误排真角色 = 战力真空(贵方向,
@@ -1580,8 +1615,9 @@ def bench_item_slots(ctx: SrContext, screen: MatLike, *, fuzzy: bool) -> set[int
     if fuzzy:
         # 泛 TM 低阈扫描(原 read_bench_view 前身内联段逐行搬移,判定零变化):
         # 兜已知形态全部漏认的低分渲染物品变体(r100j:卡包变体 TM 0.54 漏检型)。
-        # 模板集随武装箱模板分型扩族(三渲染都是已知箱形态)。
-        _item_tms = [t for t in (_get_armory_box_gray(), _get_priv_box_gray(), _get_aha_box_gray())
+        # 模板集随武装箱模板分型扩族(四渲染都是已知箱形态)。
+        _item_tms = [t for t in (_get_armory_box_gray(), _get_adv_box_gray(),
+                                 _get_priv_box_gray(), _get_aha_box_gray())
                      if t is not None]
         _tm_gs = _get_star_tome_grays()
         if _item_tms:
