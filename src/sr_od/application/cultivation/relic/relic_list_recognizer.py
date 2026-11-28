@@ -421,7 +421,8 @@ def _tm_identify_cells(image: MatLike, main_templates: list[tuple[str, np.ndarra
 _LEVEL_TEXT_RE = re.compile(r'^(等级\d+|\+\d+)$')
 
 #: 列表区放大后再识别的倍数。卡底的等级文字很小(「+0」约 30×22 像素),原尺寸整张图
-#: 识别时会漏掉一部分;放大这个倍数后,存档截图上没被别的东西挡住的等级文字全部读出。
+#: 识别时会漏掉一部分;放大这个倍数后,默认的文字识别模型下,存档截图上没被别的东西
+#: 挡住的等级文字全部读出(过时的 ppocrv5 下仍有读不到的,靠和整张图那份合用补上)。
 _LEVEL_TEXT_SCALE: float = 2.0
 
 
