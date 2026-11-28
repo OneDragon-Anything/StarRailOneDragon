@@ -1478,24 +1478,6 @@ def bench_is_full(gs: GameState) -> bool | None:
     return None if free is None else free == 0
 
 
-def board_next_tier_of(board_factions: dict[str, int]) -> dict[str, int]:
-    """羁绊的下档阈值派生(准入③:计算函数不存储)。
-
-    语义:对每个羁绊取「比当前激活计数高的最小档位」。档位查羁绊注册表
-    ``trait_by_name[羁绊名].tiers``;没有更高档、或羁绊不在注册表的,不计入。
-    入参 = 各羁绊的激活计数(``cw_bond_equips.recount_activation`` 的结果;只数三星
-    的千星商会按 3 星单位数算,拿面板人数来比会把它的下档算错)。
-    """
-    from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
-    out: dict[str, int] = {}
-    for _f, _c in board_factions.items():
-        _tiers = trait_by_name[_f].tiers if _f in trait_by_name else ()
-        _nt = next((t for t in _tiers if t > _c), 0)
-        if _nt:
-            out[_f] = _nt
-    return out
-
-
 @dataclass(frozen=True)
 class _BoardValue:
     """羁绊计数的读口载体(:attr:`GameState.board` 的返回值,只带 ``value``)。

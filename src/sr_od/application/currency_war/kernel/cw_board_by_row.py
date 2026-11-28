@@ -8,7 +8,6 @@
 (``cw_system_cards``)和策略卡的羁绊条件(``cw_gain_chain``)读激活计数
 (``cw_bond_equips.recount_activation``:含装备授予的羁绊,只数三星的千星商会另有
 星级门和上场人数的门);本聚合只算角色的阵营与流派,不含装备授予的羁绊,也不设门。
-``board_by_row_of`` 便捷入口现在没有调用方。
 
 口径(契约 C6,契约冻结;状态容器行域输入形态):
 - 输入 = 状态容器行域 ``(front_row, back_row)``,元素 = 状态容器 ``Unit``(deployed 计算形状),纯逻辑组装,无识别;排归属由行入参原生承载
@@ -21,8 +20,7 @@
 - 排合计:``total()`` 恒等于两行之和,不丢计数。
 
 契约签名(冻结的是单一源语义):
-``board_by_row(front_row, back_row) -> BoardByRow``,另给
-``board_by_row_of(state)`` 便捷入口(消费方持状态容器 GameState)。
+``board_by_row(front_row, back_row) -> BoardByRow``。
 """
 from __future__ import annotations
 
@@ -35,7 +33,6 @@ from sr_od.application.currency_war.data.cw_chars import (
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
-        GameState,
         Unit,
     )
 
@@ -96,13 +93,3 @@ def board_by_row(front_row: list[Unit] | None,
             for t in _trait_tags(unit):
                 bucket[t] = bucket.get(t, 0) + 1
     return BoardByRow(front=front, back=back)
-
-
-def board_by_row_of(gs: GameState) -> BoardByRow:
-    """便捷入口(消费方持状态容器 GameState):行域经状态容器读口
-    :func:`cw_game_state.deployed_rows_of` 现读后聚合。"""
-    from sr_od.application.currency_war.kernel.cw_game_state import (
-        deployed_rows_of,
-    )
-    front, back = deployed_rows_of(gs)
-    return board_by_row(front, back)

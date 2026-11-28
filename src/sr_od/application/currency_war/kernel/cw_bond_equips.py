@@ -20,10 +20,9 @@
 **激活计数**——判「激活到第几档」的唯一算法,和面板人数是两件事:面板人数按上场
 人数数(本模块 ``_recount_board``);激活计数拿去对照羁绊注册表的档位
 (``Trait.tiers``)。只数三星的羁绊(注册表 ``count_mode`` = STAR3,千星商会)要两道门
-都过才算激活:星级门在 ``_credit_by_star``(``unit_activation_contribution`` 是它带单位入参
-的入口),上场人数的门在 ``_star3_active``(由 ``_gated`` 调);恰好型的羁绊
-(``count_mode`` = EXACT,少女乐队)档位要计数等于档位才亮,判在 ``achieved_tiers``
-调的 ``_tier_lit``。调用方一律调对外的这几个函数,不自己判。
+都过才算激活:星级门在 ``_credit_by_star``,上场人数的门在 ``_star3_active``(由 ``_gated``
+调);恰好型的羁绊(``count_mode`` = EXACT,少女乐队)档位要计数等于档位才亮,判在
+``achieved_tiers`` 调的 ``_tier_lit``。调用方一律调对外的这几个函数,不自己判。
 规则的依据(官方攻略广场记录里游戏自己写的逐层激活标记,加实机画面)见
 ``docs/game/currency_war/research/bond_traits.md``。
 """
@@ -227,18 +226,6 @@ def _credit_by_star(tags: Sequence[str], star: object) -> dict[str, int]:
             continue
         out[tag] = out.get(tag, 0) + 1
     return out
-
-
-def unit_activation_contribution(unit, tags: Sequence[str] | None = None,
-                                star: object = None) -> dict[str, int]:
-    """一个单位给各个羁绊的激活计数加几(过星级门之后)。
-
-    ``tags`` 给了就用给的(调用方手里已有缓存的标签),不给就从单位上取
-    ``unit_bond_tags``;``star`` 同理,不给就从单位上取 ``unit.star``。
-    """
-    use_tags = unit_bond_tags(unit) if tags is None else tags
-    use_star = getattr(unit, 'star', None) if star is None else star
-    return _credit_by_star(use_tags, use_star)
 
 
 def _star3_active(tag: str, head: Mapping[str, int]) -> bool:
