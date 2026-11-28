@@ -134,7 +134,7 @@ description: 当要玩崩坏星穹铁道的货币战争（入画奇航赛季）�
 | 开始玩之前（必读） | [gameplay-basics.md](references/gameplay-basics.md) | 机制地基：怎么算赢、战力系统、经济系统、版本环境 |
 | 对局中随阶段（按需） | [decision-guide.md](references/decision-guide.md) | 对局决策手册：一局时间轴、各阶段怎么花钱、风险管理、主角光环怎么挑 |
 | 定阵容方向时（按需） | [comps-codex.md](references/comps-codex.md) | 阵容图鉴：19 条阵容线的成员/目标等级/关键档位/装备，含「信号→路线」速查表 |
-| 遇到具体机制疑问（按需） | [mechanics/](references/mechanics/) 各篇 | 单个机制的深入说明（优势布局、主角光环、千星商会等）。「千星商会」的人数和档位分别怎么算，看 [千星商会](references/mechanics/千星商会.md) |
+| 遇到具体机制疑问（按需） | [mechanics/](references/mechanics/) 各篇 | 单个机制的深入说明（优势布局、主角光环、千星商会等）。「千星商会」的人数和档位分别怎么算，看 [千星商会](references/mechanics/千星商会.md)；「奇兽花园」的档位效果、奇美能量和招聘奇美拉、奇美拉升星，看 [奇兽花园](references/mechanics/奇兽花园.md) |
 
 静态数据（角色/羁绊/装备逐项详情）不在文档里，随查 MCP 工具 `cw_char_lookup` / `cw_trait_lookup` / `cw_equip_lookup`。
 
