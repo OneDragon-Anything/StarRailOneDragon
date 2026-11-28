@@ -12059,10 +12059,10 @@
   - area_name: 星徽卡-1
     id_mark: false
     pc_rect:
-    - 488
-    - 200
-    - 698
-    - 500
+    - 463
+    - 133
+    - 722
+    - 363
     text: ''
     lcs_percent: 0.5
     template_sub_dir: ''
@@ -12073,10 +12073,10 @@
   - area_name: 星徽卡-2
     id_mark: false
     pc_rect:
-    - 778
-    - 200
-    - 988
-    - 500
+    - 753
+    - 133
+    - 1013
+    - 363
     text: ''
     lcs_percent: 0.5
     template_sub_dir: ''
@@ -12087,10 +12087,10 @@
   - area_name: 星徽卡-3
     id_mark: false
     pc_rect:
-    - 1068
-    - 200
-    - 1278
-    - 500
+    - 1044
+    - 133
+    - 1303
+    - 363
     text: ''
     lcs_percent: 0.5
     template_sub_dir: ''
@@ -12101,10 +12101,80 @@
   - area_name: 星徽卡-4
     id_mark: false
     pc_rect:
-    - 1360
-    - 200
-    - 1570
+    - 1334
+    - 133
+    - 1593
+    - 363
+    text: ''
+    lcs_percent: 0.5
+    template_sub_dir: ''
+    template_id: ''
+    template_match_threshold: 0.7
+    color_range: null
+    goto_list: []
+  - area_name: 区域-卡名行
+    id_mark: false
+    pc_rect:
     - 500
+    - 315
+    - 1580
+    - 360
+    text: ''
+    lcs_percent: 0.5
+    template_sub_dir: ''
+    template_id: ''
+    template_match_threshold: 0.7
+    color_range: null
+    goto_list: []
+  - area_name: 按钮-查看详情-1
+    id_mark: false
+    pc_rect:
+    - 505
+    - 375
+    - 680
+    - 409
+    text: ''
+    lcs_percent: 0.5
+    template_sub_dir: ''
+    template_id: ''
+    template_match_threshold: 0.7
+    color_range: null
+    goto_list: []
+  - area_name: 按钮-查看详情-2
+    id_mark: false
+    pc_rect:
+    - 796
+    - 375
+    - 971
+    - 409
+    text: ''
+    lcs_percent: 0.5
+    template_sub_dir: ''
+    template_id: ''
+    template_match_threshold: 0.7
+    color_range: null
+    goto_list: []
+  - area_name: 按钮-查看详情-3
+    id_mark: false
+    pc_rect:
+    - 1086
+    - 375
+    - 1261
+    - 409
+    text: ''
+    lcs_percent: 0.5
+    template_sub_dir: ''
+    template_id: ''
+    template_match_threshold: 0.7
+    color_range: null
+    goto_list: []
+  - area_name: 按钮-查看详情-4
+    id_mark: false
+    pc_rect:
+    - 1376
+    - 375
+    - 1551
+    - 409
     text: ''
     lcs_percent: 0.5
     template_sub_dir: ''
