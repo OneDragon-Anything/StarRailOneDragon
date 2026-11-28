@@ -87,13 +87,14 @@ async def handle_game_analyze(backend: SrBackendContext, request: Request | None
     save_image=true(query,**仅实时模式**)→ 截图落盘并把路径放进响应 ``screenshot_path``
     (供 vision 复用,省掉第二次截图)。默认 false。
 
-    write_state(query,默认 true)与 MCP 的 ``analyze_screen`` 缺省相同:默认要写对局状态,
-    命中要写状态的画面时后端会先把鼠标光标移到画面左下角显示 UID 的位置,再把这一帧的
-    观察写进对局状态容器;传 false = 这一次只读,不移鼠标光标、不调画面观察器。
+    move_mouse(query,默认 true)与 MCP 的 ``analyze_screen`` 缺省相同:实时帧截图前先把鼠标
+    光标移到画面左下角显示 UID 的位置(停光标),全程只截一张;画面精准命中且登记了画面
+    观察器时,把这一帧的观察写进对局状态容器(传图的历史图不写)。传 false = 不动鼠标光标、
+    就地截图,读鼠标悬停才出现的浮层内容时用。
 
     Args:
         backend: 提供游戏切片能力的 ``SrBackendContext``。
-        request: Starlette 请求对象(读 query 中的 save_image / write_state)。
+        request: Starlette 请求对象(读 query 中的 save_image / move_mouse)。
 
     Returns:
         200 + 识别结果 JSON(ocr_texts / screens / screenshot_path / extras / extras_doc /
@@ -106,10 +107,10 @@ async def handle_game_analyze(backend: SrBackendContext, request: Request | None
     """
     try:
         save_image = _query_bool(request, 'save_image', False)
-        write_state = _query_bool(request, 'write_state', True)
+        move_mouse = _query_bool(request, 'move_mouse', True)
         result = await asyncio.to_thread(
             backend.analyze, screenshot=None, save_image=save_image,
-            include_ocr=False, write_state=write_state)
+            include_ocr=False, move_mouse=move_mouse)
     except (BackendNotReadyError, AnalyzeScreenError) as e:
         return _err(str(e))
     return JSONResponse({

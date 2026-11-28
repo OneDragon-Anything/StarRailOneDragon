@@ -181,14 +181,14 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         """
         return WindowStatusOut.from_backend(backend.check_window())
 
-    @mcp.tool(annotations=ToolAnnotations(title="分析游戏画面"))  # 操作类:要写状态的那一次会移鼠标光标
+    @mcp.tool(annotations=ToolAnnotations(title="分析游戏画面"))  # 操作类:缺省会移鼠标光标、会写对局状态
     def analyze_screen(
-        screenshot: Annotated[str | None, Field(description="截图来源:None=实时截当前画面(需游戏在线);传路径=读该图(无需游戏在线);纯名字=读 .debug/images/<名字>.png。传图路径下识别链按离线帧跑(不停机、不留证、不写对局账本、不回抓实时窗口),extras 是图里自己的值")] = None,
+        screenshot: Annotated[str | None, Field(description="截图来源:None=实时截当前画面(需游戏在线);传路径=读该图(无需游戏在线);纯名字=读 .debug/images/<名字>.png。传图路径下识别链按离线帧跑(不停机、不留证、不写对局状态和账本、不回抓实时窗口),extras 是图里自己的值")] = None,
         save_image: Annotated[bool, Field(description="仅实时模式:把截图落盘并回传 screenshot_path 供视觉模型复用;离线模式忽略")] = False,
         include_ocr: Annotated[bool, Field(description="是否返回全量散落 OCR 文本(未归类到任何 area 的);默认 False 只回画面匹配+area 命中,读屏幕上的零散文字时才开")] = False,
-        write_state: Annotated[bool, Field(description="这一次要不要写对局状态,默认 true(要写状态的那一次会先把鼠标光标移到画面左下角显示 UID 的位置)。传 false = 这一次只读:不移鼠标光标、不写状态,返回的 state_sync 为 null;读鼠标悬停才出现的浮层内容时传 false(鼠标一移浮层就消失)")] = True,
+        move_mouse: Annotated[bool, Field(description="仅实时模式:截图前要不要先把鼠标光标移到画面左下角显示 UID 的位置,默认 true(鼠标停在某处会压住识别区)。传 false = 不动鼠标光标、就地截图;读鼠标悬停才出现的浮层内容时传 false(鼠标一移浮层就消失)。传图路径下不受这个参数影响")] = True,
     ) -> AnalyzeScreenOut:
-        """基于已探索的画面信息(screen_info)，通过 OCR 和图像算法，识别游戏画面的内容。操作类(会控制游戏:手动局里命中备战家族画面时,会先把鼠标光标移到画面左下角显示 UID 的位置(固定的一点),再把这一帧的观察写进对局状态容器)。
+        """基于已探索的画面信息(screen_info)，通过 OCR 和图像算法，识别游戏画面的内容。操作类(会控制游戏:实时画面缺省先把鼠标光标移到画面左下角显示 UID 的位置(固定的一点)再截图;画面精准命中且登记了画面观察器时,把这一帧的观察写进对局状态容器)。
 
         - 识别内容为确认过的游戏语义，相信返回内容的语义说明；
         - 依然存在未建档，或传统算法不方便识别的内容未在本方法返回；
@@ -196,13 +196,14 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         - 返回坐标是精准坐标,相信本方法坐标而不是大模型读图的目测坐标。
 
         传图路径(screenshot 传路径 / 纯名字)下识别链按离线帧跑:不触发停机钩子、
-        不写留证图、不往运行中对局的账本写行、不回抓实时窗口,也不移鼠标光标、不写
-        对局状态;返回的 extras(如 gold、shop_cards)是该图自己的值,不是当前画面的值。
-        对局状态写没写进去、这一帧的状态能不能用、不能用的原因,看返回的 state_sync。
+        不写留证图、不往运行中对局的状态容器和账本写、不回抓实时窗口,也不移鼠标光标;
+        返回的 extras(如 gold、shop_cards)是该图自己的值,不是当前画面的值。
+        对局状态写没写进去、这一帧的状态能不能用、不能用的原因,看返回的 state_sync
+        (实时帧和传图都给;画面没有精准命中、或命中的画面没有登记画面观察器时为 null)。
         """
         return AnalyzeScreenOut.from_backend(backend.analyze(
             screenshot=screenshot, save_image=save_image, include_ocr=include_ocr,
-            write_state=write_state))
+            move_mouse=move_mouse))
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="录屏(dev)"))
     def record_screen(

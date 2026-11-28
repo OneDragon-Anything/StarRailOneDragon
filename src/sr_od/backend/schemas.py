@@ -24,19 +24,19 @@ class StateSync:
     """``analyze_screen`` 这一次写对局状态的结果:写没写进去、这一帧的状态能不能用。
 
     传输无关的数据类;MCP 输出模型 :class:`StateSyncOut` 与它同构。它整个为空
-    (外层是 ``None``)表示这一次不适用——传图的离线帧、画面没有精准命中、精准命中的
-    画面没有登记画面观察器、调用方声明了这一次只读、或观察器这一次不产生回执。
+    (外层是 ``None``)表示这一次不适用——画面没有精准命中、精准命中的画面没有登记
+    画面观察器、或观察器这一次不产生回执。实时帧和传图读的历史图都会给。
 
     Attributes:
         written: 状态容器里的观察数据现在能不能当作这一帧的结果来用。观察写进去了、
             并且这一帧没有采集停机钩子触发过,才是真。
-        reason: ``written`` 为假的原因,为真时是 ``None``。取值是一个封闭集,共四句:
-            「没有手动局的对局上下文，先调 CwMatchContextBegin」(没有对局容器,或容器
-            不是手动局的;两种情形下一步都是调一次开局原语)/「有运行中的任务」/
-            「画面有遮挡，本帧未写」(有上层画面盖着、商店开着、合成确认浮层或金币说明
-            浮层在场)/「识别到没建档的东西，本帧的状态不可用」(采集停机钩子触发过,
-            原因代码见 ``halt_reason``)。不设「读数不完整」这一种:某个域没读到时照 bot
-            的规矩保旧值不写,整帧照写。
+        reason: ``written`` 为假的原因,为真时是 ``None``。取值是一个封闭集,共三句,都由
+            画面观察器产出(文案的常量住在 ``cw_screen_prep_observer``):
+            「没有对局上下文，先调 CwMatchContextBegin」(没有对局容器,或容器里没有会话;
+            下一步是调一次开局原语)/「传的是历史图，只读不写对局状态」(调用方传的是图片
+            路径,读数照样在 ``extras`` 里,状态一个字不写)/「识别到没建档的东西，本帧的
+            状态不可用」(采集停机钩子触发过,原因代码见 ``halt_reason``)。不设「读数不
+            完整」这一种:某个域没读到时照 bot 的规矩保旧值不写,整帧照写。
         halt_reason: 这一帧触发过的采集停机钩子的原因代码,没有就是 ``None``。现在只有
             ``summon_unknown`` 一种(备战席有占着却认不出的东西)。对账对不上不进这个
             字段:MCP 这条路上的真失配只告警、不停机。
@@ -57,14 +57,15 @@ class AnalyzeScreenResult:
             is_precise=False 候选)。决策优先看 screens。
         screenshot_path: 本次 analyze 新存的截图绝对路径;实时+save_image=True 时有值,
             其余 None。**有值 ⟺ 这次实时模式新存了张图**(离线模式不存)。
-        extras: 精准命中画面且该画面注册了额外识别器(recognizer)时,填充识别器返回的
-            结构化领域事实(画面特定结构,如备战画面的前后台 / 备战席角色 + 金币 / 阶段);
-            否则 None。识别器异常不中断 analyze(extras=None,详见日志)。离线模式
-            (screenshot 传入)同样跑。详见 ``docs/develop/sr_od/backend/screen-recognizers.md``。
+        extras: 精准命中画面登记的结构化读数(画面特定结构,如备战画面的前后台 / 备战席
+            角色 + 金币 / 阶段):该画面登记了画面观察器的,取观察器交回的那份;没有的,取
+            额外识别器(recognizer)返回的;都没有时 None。识别器异常不中断 analyze
+            (extras=None,详见日志);观察器交回的读数转不成 JSON 时同样只丢这一份。
+            离线模式(screenshot 传入)同样跑。详见 ``docs/develop/sr_od/backend/screen-recognizers.md``。
         extras_doc: 与 ``extras`` 平级的字段说明(数据归数据、说明归说明,不塞进 extras):
-            精准命中且识别器声明了 ``extras_doc`` 时,原样回填该声明(字段名 → 一行语义,
+            精准命中且观察器 / 识别器声明了 ``extras_doc`` 时,原样回填该声明(字段名 → 一行语义,
             含取值格式 / 读不到时的值 / 可靠性注意);否则 None。调用方拿到 extras 的同时
-            就拿到字段语义,零跳查;识别器异常时仍返回(extras=None 时可对照排障)。
+            就拿到字段语义,零跳查;读数异常时仍返回(extras=None 时可对照排障)。
         pc_alt: 精准命中画面建档的锁光标标记;模糊候选/无命中恒 False。
         state_sync: 这一次写对局状态的结果;这一次不适用时 None(什么算不适用见
             :class:`StateSync`)。
@@ -124,13 +125,12 @@ class StateSyncOut(BaseModel):
     reason: str | None = Field(
         default=None,
         description='written 为 false 的原因；written 为 true 时是 null。'
-                    '取值只有四种：'
-                    '「没有手动局的对局上下文，先调 CwMatchContextBegin」'
-                    '（没有对局容器，或容器不是手动局的；下一步都是调一次 CwMatchContextBegin，'
+                    '取值只有三种：'
+                    '「没有对局上下文，先调 CwMatchContextBegin」'
+                    '（没有对局容器，或容器里没有会话；下一步是调一次 CwMatchContextBegin，'
                     '调完先读一次屏）/ '
-                    '「有运行中的任务」（有 run 在跑，这一帧由它自己维护状态；等它结束再读）/ '
-                    '「画面有遮挡，本帧未写」（有上层画面盖着、商店开着、合成确认浮层或金币说明'
-                    '浮层在场；处置完再读）/ '
+                    '「传的是历史图，只读不写对局状态」（screenshot 传的是图片路径；'
+                    '读数照样在 extras 里，状态一个字不写）/ '
                     '「识别到没建档的东西，本帧的状态不可用」（采集停机钩子触发过，'
                     '原因代码见 halt_reason）')
     halt_reason: str | None = Field(
@@ -164,8 +164,7 @@ class AnalyzeScreenOut(BaseModel):
     state_sync: StateSyncOut | None = Field(
         default=None,
         description='这一次写对局状态的结果；这一次不适用时为 null'
-                    '（传图读历史图、画面没有精准命中、命中的画面没有登记画面观察器、'
-                    '或调用方声明了这一次只读 write_state=false）')
+                    '（画面没有精准命中、或命中的画面没有登记画面观察器）')
 
     @classmethod
     def from_backend(cls, result: AnalyzeScreenResult) -> 'AnalyzeScreenOut':

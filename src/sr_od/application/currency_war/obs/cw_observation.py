@@ -1026,12 +1026,10 @@ _PHASE_ROUND_PLANE_ONLY_RE = re.compile(r'第\s*(\d)\s*位面')
 
 
 def parse_phase_round_text(blob: str) -> tuple[int, int] | None:
-    """顶栏文本 → (plane, round) 解析纯函数(read_phase_round 与
-    ``battle_prep_recognizer._read_phase_round_pure`` 共享单一源,
-    第 4 份同族解析器并入;同正则同解析序)。
+    """顶栏文本 → (plane, round) 解析纯函数(``read_phase_round`` 的解析单一源;同正则同解析序)。
 
     解析序:「X-Y」两位数形态(修饰局「1-10」整读)→「第X位面」(产出 (p,p))。
-    读数只认带短横线的完整「X-Y」或「第X位面」,不做数字回退(流程侧与工具面同
+    读数只认带短横线的完整「X-Y」或「第X位面」,不做数字回退(各条路径同
     口径):文本里孤立的首个数字不构成阶段读数——开商店态短横线漏检时「2」「6」被读成
     (2,2) 这种值域内假值,null 是「不知道」,假值会误导照着它做判断的消费方。
     全不中 → None。
@@ -1068,10 +1066,10 @@ def phase_blob_from_tokens(results: list) -> str:
     """「区域-阶段」OCR 记号 → 待解析文本:按原顺序取各项 ``data``,剔除宽或高小于
     ``_PHASE_TOKEN_MIN_SIDE`` 的记号再拼接(只删不改序,不影响「X-Y」正则搜索)。
 
-    调用侧(流程侧 ``read_phase_round`` 与工具面 ``_read_phase_round_pure``)拼接前都走
-    本函数。已知边界:短横线在画面上只有 8×3 像素,绝大多数帧它与数字合在同一记号内;但
-    识别偶尔把它单独吐成一个小记号(实测 296 帧里 1 帧,9×10),该记号会被本过滤剔掉、
-    「X-Y」读不出——流程侧走 last-known-good(相邻帧同值,返回值不变)、工具面该帧返 None。
+    ``read_phase_round`` 拼接前走本函数。已知边界:短横线在画面上只有 8×3 像素,绝大多数帧
+    它与数字合在同一记号内;但识别偶尔把它单独吐成一个小记号(实测 296 帧里 1 帧,9×10),
+    该记号会被本过滤剔掉、「X-Y」读不出——实时帧走 last-known-good(相邻帧同值,返回值
+    不变)、历史图给上次读到的值。
     不为它降阈值:杂散记号「√」是 11×10,与短横线记号在最小边区间上重叠,纯最小边阈值分不开。
     """
     return ''.join(r.data for r in results
@@ -1097,6 +1095,9 @@ def read_phase_round(ctx: SrContext, screen: MatLike,
     不匹配走 last-known-good/(1,1) 兜底。值域守卫(source=ocr_range)是 M70 假 win 防毒化
     守卫,保留。
 
+    历史图(``frame_is_live()`` 为假,即调用方传图片路径读的图)只读:读得到就给图上自己的值
+    (不看单调守卫),读不到给上次读到的值;模块里的记忆一个字不动。
+
     正则/值域 两位数形态:``1-10`` 形读数(人身意外险修饰局)不再被
     单字符类正则截成 (1,1) 误读——误读比拒读更毒((1,1) 是倒退形态,经
     2 帧确认通道会被采信固化);值域上限随场字段(func:`node_round_cap`)。
@@ -1114,6 +1115,10 @@ def read_phase_round(ctx: SrContext, screen: MatLike,
                      verdict='拒-值域外(plane∈1-3/round≤位面上限,OCR抓错源如A8难度)',
                      source='ocr_range')
         new = None
+    if not frame_is_live():
+        # 历史图:读数照给,不动模块里的记忆(上一次读到的值、回退确认计数)——那是给当前
+        # 对局的过渡帧兜底用的,旧图的读数不该改它。
+        return new if new is not None else (_last_phase_round or (1, 1))
     if new is not None:
         if _last_phase_round is not None and (new[0] < _last_phase_round[0]
                                               or (new[0] == _last_phase_round[0] and new[1] < _last_phase_round[1])):
@@ -2594,6 +2599,9 @@ def read_game_state(ctx: SrContext, screen: MatLike,
     :param gold_probe: 调用方事先做好的金币首读(:func:`start_gold_probe`),给稳定门当
         首帧、省掉补采前的那一段等待;不传 = 这里自己读首帧。
 
+    历史图(``frame_is_live()`` 为假,即调用方传图片路径读的图)只读不写:读数照常进回执,
+    状态容器一个字段都不动——一张旧图的读数不属于正在跑的那一局,写进去会盖掉这一局的真值。
+
     各字段 OCR 失败 → 安全默认(见各 reader)。level 不可 OCR → ``_expected_level`` 兜底;
     hp 读不到 → ``reconcile_hp`` 对账(终态契约 §A:开局先验 或
     None 诚实未知;的沿用 last_hp_real/兜底 100 两层均已停用,
@@ -2855,7 +2863,8 @@ def read_game_state(ctx: SrContext, screen: MatLike,
             ShopPayload,
             game_state_of,
         )
-        session = getattr(_match, 'session', None) if _match is not None else None
+        session = (getattr(_match, 'session', None)
+                   if _match is not None and frame_is_live() else None)
         if session is not None:
             gs = game_state_of(session)
             frame = f'p{plane}-r{round_num}'
