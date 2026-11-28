@@ -29,6 +29,7 @@ import cv2
 import numpy as np
 
 from one_dragon.base.geometry.rectangle import Rect
+from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
 from one_dragon.base.screen.screen_recognizer import ScreenRecognizer
 from sr_od.application.cultivation.relic.relic_tpl_store import (
     _SIFT,
@@ -124,9 +125,12 @@ class _EquipListRecognizerBase(ScreenRecognizer):
         (滚动裁切卡,等级文本已滚出、图案只露部分,信息不全不识别,见
         _filter_contour_offgrid);其余丢弃。
 
-        :return: (卡矩形清单, 全图 OCR 结果)
+        :return: (卡矩形清单, OCR 结果)。OCR 结果 = 整张图识别的结果 + 列表区放大后
+            补读出来的等级文字,坐标都是原图的。
         """
         ocr_results = ctx.ocr_service.get_ocr_result_list(image=image, crop_first=False)
+        # 整张图识别会漏掉一部分等级文字,补一份列表区放大后的识别结果(见 _read_level_texts_magnified)
+        ocr_results = [*ocr_results, *_read_level_texts_magnified(ctx, image, list_area.rect)]
         anchor_rects = detect_card_anchors(ocr_results, list_area.rect, self._col_centers(list_area.rect))
         gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
         contour_rects = detect_card_rects_contours(gray, list_area.rect)
@@ -415,6 +419,39 @@ def _tm_identify_cells(image: MatLike, main_templates: list[tuple[str, np.ndarra
 # 即卡位锚点,滚动 / 命途分组头 / 空格天然免疫;固定网格几何在滚动后失效,已废弃。
 
 _LEVEL_TEXT_RE = re.compile(r'^(等级\d+|\+\d+)$')
+
+#: 列表区放大后再识别的倍数。卡底的等级文字很小(「+0」约 30×22 像素),原尺寸整张图
+#: 识别时会漏掉一部分;放大这个倍数后,存档截图上全部读出。
+_LEVEL_TEXT_SCALE: float = 2.0
+
+
+def _read_level_texts_magnified(ctx: SrContext, image: MatLike,
+                                list_rect: Rect) -> list[OcrMatchResult]:
+    """列表区裁出来放大后识别,只留等级文字「+N」,坐标换算回原图。
+
+    整张图识别会漏掉一部分等级文字。中间的行漏了,卡还能按网格补出来;最后一行漏了,
+    这张卡就不会被列出(最后一行只按读到的文字出卡,不猜)。所以定位和读等级时,
+    把这份结果和整张图识别的结果合在一起用。
+
+    入参 image 是 RGB 通道口径。悬浮窗的调试模式开着时,这份结果在调试画面里的框
+    画在放大后的位置上,不在原图位置。
+    """
+    crop = image[list_rect.y1:list_rect.y2, list_rect.x1:list_rect.x2]
+    big = cv2.resize(crop, None, fx=_LEVEL_TEXT_SCALE, fy=_LEVEL_TEXT_SCALE,
+                     interpolation=cv2.INTER_CUBIC)
+    results: list[OcrMatchResult] = []
+    for r in ctx.ocr_service.ocr_matcher.ocr(big, 0, -1):
+        if not _LEVEL_TEXT_RE.match(str(r.data).strip()):
+            continue
+        results.append(OcrMatchResult(
+            r.confidence,
+            list_rect.x1 + r.x / _LEVEL_TEXT_SCALE,
+            list_rect.y1 + r.y / _LEVEL_TEXT_SCALE,
+            r.w / _LEVEL_TEXT_SCALE,
+            r.h / _LEVEL_TEXT_SCALE,
+            data=r.data,
+        ))
+    return results
 
 
 def detect_card_rects_contours(screen_gray: np.ndarray, list_rect: Rect) -> list[Rect]:
