@@ -2108,15 +2108,50 @@ def find_giftbox_sight(ctx: SrContext, screen: MatLike) -> tuple[int, ...]:
 
 
 # ===== 穿戴装备识别(below-avatar mini icon;D-45/D-46)=====
-def avatar_to_below(rect: Rect, half_w: int = 70, dy: int = 14, half_h: int = 33) -> Rect:
+#: 棋盘左右对称的中轴 x(1080p 画面宽度的一半)。各排卡片实测都以它为中心左右对称。
+_BOARD_AXIS_X: int = 960
+
+#: 装备图标那一行相对头像框中线的推开系数,按排前缀的开头匹配;不在表里的排(备战栏)= 1.0,不推。
+#: 为什么推:棋盘画成斜面,卡片上窄下宽。同一排槽位的间距,顶部约 140 像素、卡片底部约 145;头像框按卡片中部登记
+#: (间距约 142),装备图标却在卡片最底下——所以离中轴越远的槽位,图标整组离头像框中线越远,每过一位差 2 到 3 像素。
+#: 取值:按卡片底边那道横贯卡片的深色描边量各槽卡片底部的中心,对中轴作过原点直线拟合;后排 6 / 7 / 8 / 9 槽四种排法
+#: 和前排共量到 32 个位置,残差 2.4 像素以内。备战栏实测偏差 2 像素以内,不推。回归见 sr-od-test ``test_cw_equipment.py``。
+#: 后排槽数不固定(画面档里 后排 / 后排 N 槽 各一套前缀),所以只按前缀开头匹配:新增一种槽数不用补这张表。
+_ICON_ROW_SPREAD: dict[str, float] = {
+    '前排': 1.010,
+    '后排': 1.019,
+}
+
+
+def icon_row_spread(row_prefix: str) -> float:
+    """这一排的装备图标相对头像框中线的推开系数(见 :data:`_ICON_ROW_SPREAD`)。
+
+    :param row_prefix: 画面建档里的排前缀(前排 / 后排 / 后排 N 槽 / 备战栏)。
+    """
+    for key, spread in _ICON_ROW_SPREAD.items():
+        if row_prefix.startswith(key):
+            return spread
+    return 1.0
+
+
+def avatar_to_below(rect: Rect, row_prefix: str, half_w: int = 70, dy: int = 14, half_h: int = 33) -> Rect:
     """槽位 avatar rect → below-avatar icon 搜索 rect(avatar 底部下方;穿戴装备 icon 显示处)。
 
     前排 avatar ``[.,329,.,467]`` → below center cy=481(=y2+14;D-49 CV 实测 icon y 中心);后排/备战席
     avatar 底部 y2 不同,below 自动跟随(dy 相对 avatar 底部)。搜索区 ±half_w/half_h 覆盖固定 ~32px icon
     (D-49:icon 不随装备数变)。**half_w=70**:3件 icon 横排跨度 ~86px(cx±43),55 会切边缘 icon(D-49 修);
     70 覆盖3件且不含邻槽(front-2 在 cx+~144 外)。
+
+    水平中心取图标整组的中心,不是头像框的中线:按 :func:`icon_row_spread` 把头像框中心推离中轴
+    (:data:`_BOARD_AXIS_X`),见 :data:`_ICON_ROW_SPREAD`。搜索区的水平中线必须落在图标整组的中心上——
+    ``read_equipped_below`` 按它排布件的候选位置。
+
+    :param row_prefix: 画面建档里的排前缀(前排 / 后排 / 后排 N 槽 / 备战栏),决定推开系数。
     """
     cx = (rect.x1 + rect.x2) // 2
+    spread = icon_row_spread(row_prefix)
+    if spread != 1.0:
+        cx += round((cx - _BOARD_AXIS_X) * (spread - 1.0))
     cy = rect.y2 + dy
     return Rect(cx - half_w, cy - half_h, cx + half_w, cy + half_h)
 
@@ -2136,5 +2171,5 @@ def read_row_equipped(
 
     纯读(只 TM screen + templates,不写 session/全局),可进 recognizer(并发安全)。
     """
-    below_rects = [(idx, avatar_to_below(r)) for idx, r in _ctx_slots(ctx, prefix, count)]
+    below_rects = [(idx, avatar_to_below(r, prefix)) for idx, r in _ctx_slots(ctx, prefix, count)]
     return read_equipped_below(screen, tmpl_grays, below_rects, icon_top_y=equip_icon_top_y(prefix))
