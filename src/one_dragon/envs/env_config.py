@@ -1,10 +1,12 @@
 import os
 import urllib.parse
+from dataclasses import dataclass
 from enum import Enum
 
 from one_dragon.base.config.config_item import ConfigItem
 from one_dragon.base.config.yaml_config import YamlConfig
-from one_dragon.utils import os_utils
+from one_dragon.envs.repo_config import RepoConfig
+from one_dragon.utils import i18_utils, os_utils
 
 DEFAULT_ENV_PATH = os_utils.get_path_under_work_dir('.install')
 DEFAULT_UV_DIR_PATH = os.path.join(DEFAULT_ENV_PATH, 'uv')  # 默认的uv文件夹路径
@@ -17,6 +19,20 @@ DEFAULT_VENV_PYTHON_PATH = os.path.join(DEFAULT_VENV_DIR_PATH, 'Scripts', 'pytho
 GH_PROXY_URL = 'https://ghfast.top'  # 免费代理的路径
 
 
+@dataclass(frozen=True, slots=True)
+class ResourceDownloadSettings:
+    """「资源」页下载设置翻译出的下载参数，下载队列与不经队列的下载共用。"""
+
+    source_order: list[str]
+    """候选源ID顺序。"""
+    proxy_url: str | None
+    """个人代理地址，未启用时为 None。"""
+    ghproxy_url: str | None
+    """GitHub 代理站点前缀，未启用时为 None；只对 github 源生效，索引与封面这类域名代理不了的场景不要传。"""
+    fallback_on_slow: bool
+    """是否在候选源持续低速时尝试下一个源。"""
+
+
 class ProxyTypeEnum(Enum):
 
     NONE = ConfigItem('无', 'None')
@@ -24,62 +40,25 @@ class ProxyTypeEnum(Enum):
     GHPROXY = ConfigItem('GitHub 代理', 'ghproxy')
 
 
-class RepositoryTypeEnum(Enum):
-
-    GITHUB = ConfigItem('GitHub')
-    GITEE = ConfigItem('Gitee')
-
-
-class RegionEnum(Enum):
-
-    CHINA_GITEE = ConfigItem('中国 - Gitee', 'china_gitee')
-    CHINA_GHPROXY = ConfigItem('中国 - GitHub 代理', 'china_ghproxy')
-    OVERSEA = ConfigItem('海外', 'oversea')
-
-
-class PipSourceEnum(Enum):
-
-    PYPI = ConfigItem('官方', 'https://pypi.org/simple')
-    TSING_HUA = ConfigItem('清华大学', 'https://pypi.tuna.tsinghua.edu.cn/simple')
-    ALIBABA = ConfigItem('阿里云', 'https://mirrors.aliyun.com/pypi/simple')
-
 class GitRemoteEnum(Enum):
 
     ORIGIN = ConfigItem('origin')
     UPSTREAM = ConfigItem('upstream')
 
 
-class GitBranchEnum(Enum):
-
-    MAIN = ConfigItem('主分支', 'main', desc='选择后请点击同步最新代码')
-    TEST = ConfigItem('测试分支', 'test', desc='选择后请点击同步最新代码')
-
-
-class CpythonSourceEnum(Enum):
-
-    GITHUB = ConfigItem('GitHub', 'https://github.com/astral-sh/python-build-standalone/releases/download')
-    GITEE = ConfigItem('Gitee', 'https://gitee.com/OneDragon-Anything/python-build-standalone/releases/download')
-
-
-class EnvSourceEnum(Enum):
-
-    GITHUB = ConfigItem('GitHub', 'https://github.com/OneDragon-Anything/OneDragon-Env/releases/download')
-    GITEE = ConfigItem('Gitee', 'https://gitee.com/OneDragon-Anything/OneDragon-Env/releases/download')
-
-
 class ScreenshotMethodEnum(Enum):
 
     AUTO = ConfigItem('自动', 'auto')
-    PRINT_WINDOW = ConfigItem('Print Window', 'print_window')
-    BITBLT = ConfigItem('BitBlt', 'bitblt')
-    MSS = ConfigItem('MSS', 'mss')
-    PIL = ConfigItem('PIL', 'pil')
+    PRINT_WINDOW = ConfigItem('Print Window', 'print_window', tag='后台')
+    BITBLT = ConfigItem('BitBlt', 'bitblt', tag='前台')
+    PIL = ConfigItem('PIL', 'pil', tag='前台')
 
 
 class EnvConfig(YamlConfig):
 
-    def __init__(self):
+    def __init__(self, repo_config: RepoConfig) -> None:
         YamlConfig.__init__(self, module_name='env')
+        self.repo_config: RepoConfig = repo_config
 
     @property
     def uv_path(self) -> str:
@@ -125,7 +104,7 @@ class EnvConfig(YamlConfig):
         代理类型
         :return:
         """
-        return self.get('proxy_type', ProxyTypeEnum.GHPROXY.value.value)
+        return self.get('proxy_type', ProxyTypeEnum.NONE.value.value)
 
     @proxy_type.setter
     def proxy_type(self, new_value: str) -> None:
@@ -160,20 +139,112 @@ class EnvConfig(YamlConfig):
         self.update('personal_proxy', new_value)
 
     @property
-    def repository_type(self) -> str:
-        """
-        仓库类型 GitHub / Gitee
-        :return:
-        """
-        return self.get('repository_type', RepositoryTypeEnum.GITEE.value.value)
+    def repository_url(self) -> str:
+        """代码源选择，自动模式由 GitService 记录并优先使用上次成功源。"""
+        value = self.get('repository_url', RepoConfig.AUTO_REPOSITORY_VALUE)
+        return value if isinstance(value, str) and value else RepoConfig.AUTO_REPOSITORY_VALUE
 
-    @repository_type.setter
-    def repository_type(self, new_value: str) -> None:
+    @repository_url.setter
+    def repository_url(self, new_value: str) -> None:
+        """更新代码源选择。"""
+        self.update('repository_url', new_value)
+
+    @property
+    def last_repository_url(self) -> str:
+        """最近一次成功 fetch 使用的原始仓库 URL。"""
+        return self.get('last_repository_url', '')
+
+    @last_repository_url.setter
+    def last_repository_url(self, new_value: str) -> None:
+        """记录最近一次成功 fetch 使用的原始仓库 URL。"""
+        self.update('last_repository_url', new_value)
+
+    @property
+    def resource_source(self) -> str:
+        """资源release下载源选择 自动模式按 上次成功源>语言推荐>其余源 的顺序尝试。"""
+        value = self.get('resource_source', RepoConfig.AUTO_RESOURCE_SOURCE_VALUE)
+        return value if isinstance(value, str) and value else RepoConfig.AUTO_RESOURCE_SOURCE_VALUE
+
+    @resource_source.setter
+    def resource_source(self, new_value: str) -> None:
+        """更新资源release下载源选择。"""
+        self.update('resource_source', new_value)
+
+    @property
+    def last_resource_source(self) -> str:
+        """最近一次资源下载成功使用的源 ID。"""
+        return self.get('last_resource_source', '')
+
+    @last_resource_source.setter
+    def last_resource_source(self, new_value: str) -> None:
+        """记录最近一次资源下载成功使用的源 ID。"""
+        self.update('last_resource_source', new_value)
+
+    def get_resource_source_order(self) -> list[str]:
+        """获取资源下载的候选源顺序 用户指定>上次成功>语言推荐>其余。"""
+        return self.repo_config.get_resource_source_candidates(
+            user_choice=self.resource_source,
+            last_success=self.last_resource_source,
+            language=i18_utils.get_default_lang(),
+        )
+
+    def get_resource_download_settings(self) -> ResourceDownloadSettings:
+        """把「资源」页的下载源与代理设置翻译成下载参数。
+
+        不含成功/失败回调：它们会改写「上次成功源」，只有下载队列需要，由队列自己补。
         """
-        仓库类型 GitHub / Gitee
-        :return:
+        return ResourceDownloadSettings(
+            source_order=self.get_resource_source_order(),
+            proxy_url=self.personal_proxy if self.is_personal_proxy else None,
+            ghproxy_url=self.gh_proxy_url if self.is_gh_proxy else None,
+            fallback_on_slow=self.is_resource_source_auto,
+        )
+
+    def mark_resource_source_success(self, source_id: str) -> None:
+        """记录本次资源下载成功使用的源；不在已配置源里的地址不记，免得污染自动选源。"""
+        if self.repo_config.get_resource_source(source_id) is None:
+            return
+        self.last_resource_source = source_id
+
+    @property
+    def is_resource_source_auto(self) -> bool:
+        """是否由下载器自动选择资源源。"""
+        return self.resource_source == RepoConfig.AUTO_RESOURCE_SOURCE_VALUE
+
+    def mark_resource_source_failure(self, source_id: str) -> None:
+        """自动模式下使已经失效的上次成功源不再保持首选。"""
+        if (
+            self.is_resource_source_auto
+            and self.last_resource_source == source_id
+        ):
+            self.last_resource_source = ''
+
+    def get_recommended_resource_source(self) -> str | None:
+        """获取按当前语言推荐的资源下载源 ID。"""
+        return self.repo_config.get_recommended_resource_source(i18_utils.get_default_lang())
+
+    @property
+    def resource_download_no_confirm(self) -> bool:
+        """自动下载资源前是否不再弹窗确认。"""
+        return self.get('resource_download_no_confirm', False)
+
+    @resource_download_no_confirm.setter
+    def resource_download_no_confirm(self, new_value: bool) -> None:
+        self.update('resource_download_no_confirm', new_value)
+
+    @property
+    def plugin_update_notify(self) -> bool:
+        """启动时是否在统一弹窗里提示插件更新。"""
+        return self.get('plugin_update_notify', True)
+
+    @plugin_update_notify.setter
+    def plugin_update_notify(self, new_value: bool) -> None:
+        """设置启动时是否提示插件更新。
+
+        Args:
+            new_value: True 表示在统一弹窗里提示插件更新，False 表示不提示。
         """
-        self.update('repository_type', new_value)
+        self.update('plugin_update_notify', new_value)
 
     @property
     def force_update(self) -> bool:
@@ -204,28 +275,12 @@ class EnvConfig(YamlConfig):
         self.update('auto_update_code', new_value)
 
     @property
-    def cpython_source(self) -> str:
-        """
-        cpython-build-standalone 源
-        :return:
-        """
-        return self.get('cpython_source', CpythonSourceEnum.GITEE.value.value)
-
-    @cpython_source.setter
-    def cpython_source(self, new_value: str) -> None:
-        """
-        cpython-build-standalone 源
-        :return:
-        """
-        self.update('cpython_source', new_value)
-
-    @property
     def pip_source(self) -> str:
         """
         pip源
         :return:
         """
-        return self.get('pip_source', PipSourceEnum.ALIBABA.value.value)
+        return self.get('pip_source', self.repo_config.get_source_default('pip_source'))
 
     @pip_source.setter
     def pip_source(self, new_value: str) -> None:
@@ -241,7 +296,7 @@ class EnvConfig(YamlConfig):
         环境下载源
         :return:
         """
-        return self.get('env_source', EnvSourceEnum.GITEE.value.value)
+        return self.get('env_source', self.repo_config.get_source_default('env_source'))
 
     @env_source.setter
     def env_source(self, new_value: str) -> None:
@@ -281,7 +336,7 @@ class EnvConfig(YamlConfig):
         分支
         :return:
         """
-        return self.get('git_branch', GitBranchEnum.MAIN.value.value)
+        return self.get('git_branch', self.repo_config.primary_branch)
 
     @git_branch.setter
     def git_branch(self, new_value: str) -> None:
@@ -360,6 +415,16 @@ class EnvConfig(YamlConfig):
         :return:
         """
         self.update('is_debug', new_value)
+
+    @property
+    def developer_mode(self) -> bool:
+        """是否显示开发者和实验功能入口。"""
+        return self.get('developer_mode', False)
+
+    @developer_mode.setter
+    def developer_mode(self, new_value: bool) -> None:
+        """更新开发者模式可见性配置。"""
+        self.update('developer_mode', new_value)
 
     @property
     def copy_screenshot(self) -> bool:
