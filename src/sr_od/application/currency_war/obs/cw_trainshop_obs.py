@@ -10,7 +10,9 @@ TrainShopPanelRecognizer` 与后续画面 op 共用本模块,单一实现)。结
   (1-6 实拍四槽全商品;金币商店 5 牌无此形态);刷新钮按名行文本识别其槽位,
   不按固定槽位锚定;
 - 身份双源:SIFT 立绘识别(角色卡)优先,名行文字 OCR 兜底(属性加成卡无立绘,
-  只走 OCR——金币商店纯 SIFT,本面板卡面有属性文字卡故双源);
+  只走 OCR——金币商店纯 SIFT,本面板卡面有属性文字卡故双源);列车改件卡在
+  OCR 兜底层再按图标模板族匹配分型(:func:`match_train_mod_icon`,家族成员 =
+  模板目录全集,未注册成员天然分对);
 - 费用 = 名行行尾数字 OCR(开拓力标价;金币商店的费用徽章两级管线不适用,
   本面板标价渲染在卡底名行,无独立徽章);
 - 星级恒 None:卡面无星级徽标,入场星级规则未建模(字段与金币商店 ShopCard
@@ -18,8 +20,8 @@ TrainShopPanelRecognizer` 与后续画面 op 共用本模块,单一实现)。结
   零命中——列车商店未见试用形态,字段保留)。
 
 **模式二态**(面板有两种呈现形态,fixture = sr-od-test/screens/货币战争-备战-开拓商店/
-panel_slots_{a,b,c}_r13、panel_slots_{d,e}_r15、panel_showcase_r13、
-panel_showcase_deadlock_r13):
+panel_slots_{a,b,c}_r13、panel_slots_{d,e}_r15、panel_slots_{f,g}_trainmod、
+panel_showcase_r13、panel_showcase_deadlock_r13):
 
 - ``slots``(常规槽带态):详情按钮锚命中 ≥ 2(每槽卡底「详情」钮,实测恒 4/4);
   槽 1-4 逐槽读,刷新钮所在槽(名行「全部刷新」锚)kind=refresh,其余商品;
@@ -47,7 +49,10 @@ import re
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 
-from one_dragon.utils import str_utils
+import cv2
+
+from one_dragon.utils import cv2_utils, str_utils
+from one_dragon.utils.file_utils import get_project_root
 from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     PIONEER_SHOP_SCREEN_NAME,
@@ -102,6 +107,66 @@ PAM_TARGET: int = 500
 # 「|」/「l」/「I」/「1」(实测「后台强度Ⅰ」→「后台强度|」),按已知结构修复
 # (AGENTS §8 识别结构已知文本应用规则修复);非空 CJK 结尾才改写,不碰英文名。
 _ATTR_TAIL_FIX = re.compile(r'^(.+[\u4e00-\u9fff])[|lI1]$')
+
+# ===== 列车改件图标族分型(TM 命中定类型,不按名字清单)=====
+# 家族成员单一真相源 = 模板目录全集(assets/template/cw_official_icons/train_mod/,
+# 官方图标原尺寸 128px 入库):目录里有几张,家族就按几张匹配,新成员入库即
+# 自动入族,代码不维护名字清单——未注册进商店的成员(如超载能源模块)天然分对。
+_TRAIN_MOD_TMPL_SUBDIR: str = 'cw_official_icons/train_mod'
+#: 卡面渲染 = 官方图标整图等比缩小,渲染尺寸是布局常量:128px 模板 ×79px,
+#: 两真值帧多尺度扫描同峰(0.62 倍;领航旗帜 0.848 / 超载能源模块 0.769,
+#: 峰两侧 ±0.02 显著回落)——证据帧 2026-11-28 3-6 备战两帧(fixture
+#: panel_slots_{f,g}_trainmod),标定法同遗器/光锥域(私有仓 icon-template-boundaries)。
+_TRAIN_MOD_TM_SIZE: int = 79
+#: 图标在卡内的固定位置:官方图标整图渲染于卡左上区(商品卡 rect 内相对偏移),
+#: 两真值帧实测同位(族内所有卡同布局),先裁窄带再 TM(降误报面与耗时)。
+_TRAIN_MOD_ZONE: tuple[int, int, int, int] = (40, 40, 170, 170)
+#: 家族命中阈:真值最低 0.769(超载能源模块)/ 噪声最高 0.408(9 帧 ×4 槽
+#: 全 fixture 扫描:角色/属性/刷新钮槽),取间隔近中点 0.60,两侧余量 ≥0.17。
+_TRAIN_MOD_TM_THRESH: float = 0.60
+
+_TRAIN_MOD_TMS: list[MatLike] | None = None
+"""列车改件图标模板缓存(模块级,首次加载后复用;空目录 → 空表 = 分型静默关闭)。"""
+
+
+def _get_train_mod_templates() -> list[MatLike]:
+    """加载列车改件图标模板族(RGB,79px 缩放后缓存;目录缺席/空 → 空表)。"""
+    global _TRAIN_MOD_TMS
+    if _TRAIN_MOD_TMS is None:
+        d = get_project_root() / 'assets' / 'template' / _TRAIN_MOD_TMPL_SUBDIR
+        tms: list[MatLike] = []
+        if d.is_dir():
+            for p in sorted(d.glob('*.png')):
+                img = cv2_utils.read_image(str(p))   # RGB 口径(中文路径兼容)
+                if img is None:
+                    continue
+                tms.append(cv2.resize(img, (_TRAIN_MOD_TM_SIZE,) * 2,
+                                      interpolation=cv2.INTER_AREA))
+        _TRAIN_MOD_TMS = tms
+    return _TRAIN_MOD_TMS
+
+
+def match_train_mod_icon(card_crop: MatLike) -> bool:
+    """商品卡裁片(RGB)→ 列车改件图标族 TM 命中(纯 CV 离线可测)。
+
+    分型判据 = 「图标族任一模板在卡上图标区命中」,与名行文字无关——
+    注册表外的改件(未登记成员)同样分对;模板族缺席(目录空)→ False
+    (分型关闭,回落 other 不中断)。试用暗化渲染可能压低命中分(未采样),
+    误落 other 时名行 OCR 读名不受影响。
+    """
+    tms = _get_train_mod_templates()
+    if not tms or card_crop is None or card_crop.size == 0:
+        return False
+    zx1, zy1, zx2, zy2 = _TRAIN_MOD_ZONE
+    h, w = card_crop.shape[:2]
+    zone = card_crop[zy1:min(zy2, h), zx1:min(zx2, w)]
+    if zone.shape[0] < _TRAIN_MOD_TM_SIZE or zone.shape[1] < _TRAIN_MOD_TM_SIZE:
+        return False
+    for tm in tms:
+        if float(cv2.matchTemplate(zone, tm, cv2.TM_CCOEFF_NORMED).max()) \
+                >= _TRAIN_MOD_TM_THRESH:
+            return True
+    return False
 
 
 def normalize_attr_name(name: str) -> str:
@@ -160,9 +225,11 @@ class TrainShopCard:
 
     ``slot`` 坐标系 = 商品卡区物理槽位 1-4(左→右,= screen_info「商品卡-N」序号,
     生成期快照);``x`` = 槽卡 rect 中心 x(点击用,坐标新鲜度归调用方)。
-    ``item_type``:char = SIFT 命中注册表角色;other = 非角色卡(属性加成/列车
-    改件/刷新钮,身份来自名行 OCR);faction:registry 首阵营 / '?'=未识别
-    (非注册角色,与金币商店同语义)。``star`` 恒 None(卡面无星级,未建模)。
+    ``item_type``:char = SIFT 命中注册表角色;train_mod = 列车改件卡(图标族
+    TM 分型,:func:`match_train_mod_icon`,名字仍来自名行 OCR);other = 其余
+    非角色卡(属性加成/刷新钮,身份来自名行 OCR);faction:registry 首阵营 /
+    '?'=未识别(非注册角色,与金币商店同语义)。``star`` 恒 None(卡面无星级,
+    未建模)。
     """
 
     slot: int
@@ -303,7 +370,10 @@ def _read_slot(ctx: SrContext, screen: MatLike, idx: int,
                    else ('' if ch is not None else '?'))
         card_name, item_type = name, 'char'
     elif name_raw:
-        card_name, faction, item_type = name_raw, '?', 'other'
+        # 列车改件分型 = 图标族 TM(名字清单不可靠:注册表外的改件在售);
+        # 名行 OCR 照常作读名源,分型只决定 item_type。
+        item_type = ('train_mod' if match_train_mod_icon(crop) else 'other')
+        card_name, faction = name_raw, '?'
     else:
         return TrainShopSlot(kind='unknown', card=None)
     trial = (_trial_badge_hit_in_crop(crop)
