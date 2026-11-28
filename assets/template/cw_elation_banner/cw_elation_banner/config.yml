@@ -1,0 +1,6 @@
+sub_dir: currency_war
+template_id: cw_elation_banner
+template_name: 欢愉横幅图案(左侧上下文入口横幅在场识别锚)
+template_shape: rectangle
+auto_mask: true
+point_list: []

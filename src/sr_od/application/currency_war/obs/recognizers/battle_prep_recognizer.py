@@ -26,11 +26,11 @@ HTTP 消费方直接读用,不必自己 OCR / 看图。
 库缺失→三字段 None。装备经 ``read_row_equipped`` 读 below-avatar icon,按 slot 注入 Unit.equips
 (frozen replace 新构造;备战席无 below icon→bench unit equips 恒 [])。
 
-**左侧上下文入口的浮动面板(``rail_shop`` / ``moon_game``)**:备战画面左侧的上下文入口面板
-(开拓银轨商店横幅 / 幻月游戏面板)竖向堆叠,y 位置随羁绊面板布局浮动,谁压在谁上面、
+**左侧上下文入口的浮动面板(``rail_shop`` / ``moon_game`` / ``elation_banner``)**:备战画面左侧的上下文入口面板
+(开拓银轨商店横幅 / 幻月游戏面板 / 欢愉横幅)竖向堆叠,y 位置随羁绊面板布局浮动,谁压在谁上面、
 谁在不在场都随局变 → 每块面板以**左段静态图案**作在场识别锚(带内 TM 匹配,纯 CV 核心
-:func:`find_rail_shop_train` / :func:`find_moon_game_panel`;搜索域 = 画面档「标识-银轨商店
-列车图案」/「标识-幻月游戏面板图案」带状 pc_rect,带内全搜而非定点),面板上的文字读数
+:func:`find_rail_shop_train` / :func:`find_moon_game_panel` / :func:`find_elation_banner`;搜索域 = 画面档「标识-银轨商店
+列车图案」/「标识-幻月游戏面板图案」/「标识-欢愉横幅图案」带状 pc_rect,带内全搜而非定点),面板上的文字读数
 (等级 / 打开商店 / 余额 / 胶囊)**一律按锚相对偏移带**取(:func:`anchor_relative_rect`,
 偏移常量住 :data:`_RAIL_BANNER_OFF` 一族):固定绝对带只在一种堆叠布局下成立,面板被
 另一块顶到别的 y 就读错位。
@@ -186,6 +186,7 @@ class _BattlePrepState:
     reward_ores: list[dict] | None    # 奖励面板晶矿(read_ore_sights 多尺度模板匹配;元素 {color,cx,cy,r};color gold/blue/gray;采晶矿开启入账,角色/箱占席;空→None;首见机制)
     rail_shop: dict | None           # 银轨商店入口域(_read_rail_shop;{present,cx,cy,open_cx,open_cy,balance,buyable};模板/画面档缺失→None 整键;两态都返回,见 PREP_EXTRAS_DOC)
     moon_game: dict | None           # 幻月游戏面板域(_read_moon_game;{present,cx,cy,level};模板/画面档缺失→None 整键;只覆盖已采样的【愿力】规则面板,见 PREP_EXTRAS_DOC)
+    elation_banner: dict | None      # 欢愉横幅域(_read_elation_banner;{present,cx,cy};模板/画面档缺失→None 整键;两态都返回,见 PREP_EXTRAS_DOC)
     synthesis_overlay: dict | None   # 合成确认浮层读数(read_synthesis_overlay;{ok_xy,cancel_xy,panel_rect,inputs,product};不在场→None;开商店画面与读不准的帧整键省略,见 PREP_EXTRAS_DOC)
 
 
@@ -221,11 +222,19 @@ def _read_xp_progress(ctx: SrContext, screen: MatLike) -> tuple[int, int] | None
 # ===== 左侧上下文入口浮动面板:锚相对读数(rail_shop / moon_game)=====
 
 # 列车图案 TM 匹配阈值(与画面档「标识-银轨商店列车图案」template_match_threshold
-# 同口径)。分离度(带 (325,250,500,480) 内存档帧实测):备战态命中 0.9998-1.0;
-# 商店未开张帧(开拓银轨<2)最高 0.167;开拓商店面板开启帧 0.518(面板盖住横幅、
-# 仅左缘窄条露出——该画面不产 extras,识别面无消费,阈值仍留 0.18 余量)。
+# 同口径),配合多尺度扫描(:data:`_BANNER_TM_SCALES`)使用。分离度(带
+# (325,250,500,480),多尺度口径,存档帧族 + 欢愉横幅插入局实测):备战态命中
+# 0.86-0.99;商店未开张帧(开拓银轨<2)最高 0.26;开拓商店面板开启帧 0.53(面板
+# 盖住横幅、仅左缘窄条露出——该画面不产 extras,识别面无消费,阈值仍留 0.17 余量)。
 # 标定与回归:测试仓 test_battle_prep_recognizer.py。
 _RAIL_TRAIN_TM_THR: float = 0.7
+
+# 左侧横幅/面板图案 TM 多尺度扫描档:图案渲染尺度有局间微变(列车图案跨局曾因
+# 约 2% 尺度差掉 0.16 分;欢愉横幅插入局固定尺度实测掉到 0.68 < 阈值、1.04 档恢复
+# 0.88),固定单尺度压线不可靠 → 带内全搜 + 多尺度取最高分。扫描序 = 元组序,
+# 同分取先到档;当前消费方 = 列车图案 / 欢愉横幅图案(幻月面板仍单尺度,其分离度
+# 标定是单尺度口径,切换需重标,见 :data:`_MOON_PANEL_TM_THR` 注释)。
+_BANNER_TM_SCALES: tuple[float, ...] = (0.94, 0.96, 0.98, 1.0, 1.02, 1.04, 1.06)
 
 # 幻月面板图案 TM 匹配阈值(与画面档「标识-幻月游戏面板图案」template_match_threshold
 # 同口径)。分离度(搜索带 (325,170,530,480) 备战族存档帧实测):面板在场帧命中 1.0;
@@ -264,6 +273,13 @@ _RAIL_CAPSULE_OFF: tuple[int, int, int, int] = (-45, 36, 140, 80)
 # dy2 同时停在压在其下的横幅上沿(+44)之前,横幅「打开商店」行不进带。
 # 只有「幻月面板压在横幅上方」一种布局的单帧样本。
 _MOON_LEVEL_OFF: tuple[int, int, int, int] = (60, 4, 185, 42)
+
+# 欢愉横幅图案 TM 匹配阈值(与画面档「标识-欢愉横幅图案」template_match_threshold
+# 同口径;多尺度口径同 :data:`_BANNER_TM_SCALES`)。分离度(搜索带 (325,170,530,480),
+# RGB 双侧灰,存档帧族 + 欢愉在场帧实测):在场帧命中 1.0;不在场帧最高 0.523
+# (含幻月面板 / 列车图案同带的各布局帧)。阈值余量取法同列车图案。
+# 标定与回归:测试仓 test_battle_prep_recognizer.py。
+_ELATION_BANNER_TM_THR: float = 0.7
 
 _rail_train_gray: MatLike | None = None
 _rail_train_loaded: bool = False
@@ -308,6 +324,28 @@ def _get_moon_panel_gray() -> MatLike | None:
     return _moon_panel_gray
 
 
+_elation_banner_gray: MatLike | None = None
+_elation_banner_loaded: bool = False
+
+
+def _get_elation_banner_gray() -> MatLike | None:
+    """加载欢愉横幅图案 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
+
+    模板 = 实帧裁片 118×54 红面具脸图案(assets/template/cw_elation_banner/
+    cw_elation_banner/raw.webp,与画面档「标识-欢愉横幅图案」template_id 同源)。
+    读入走 ``cv2_utils.read_image``(RGB 口径),与传入的画面帧同口径转灰度。
+    缓存写法同 :func:`_get_moon_panel_gray`(并发安全:模块级只读模板缓存)。
+    """
+    global _elation_banner_gray, _elation_banner_loaded
+    if not _elation_banner_loaded:
+        _elation_banner_loaded = True
+        p = (get_project_root() / 'assets' / 'template'
+             / 'cw_elation_banner' / 'cw_elation_banner' / 'raw.webp')
+        img = cv2_utils.read_image(str(p))
+        _elation_banner_gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) if img is not None else None
+    return _elation_banner_gray
+
+
 def anchor_relative_rect(ax: int, ay: int,
                          off: tuple[int, int, int, int]) -> Rect:
     """锚中心 + 相对偏移 → OCR 搜索框(1080p 绝对坐标;纯函数,离线可测)。
@@ -324,12 +362,38 @@ def anchor_relative_rect(ax: int, ay: int,
                 min(1920, ax + off[2]), min(1080, ay + off[3]))
 
 
+def find_tm_multiscale(crop: MatLike, tm: MatLike,
+                       scales: tuple[float, ...]) -> tuple[float, int, int] | None:
+    """带内裁片 × 模板多尺度 TM 全搜 → ``(score, cx, cy)``(crop 内坐标系)| None。
+
+    纯函数,离线可测;分数取全档最高,同分取先扫描到档(= ``scales`` 元组序)。
+    ``cx/cy`` = 命中档模板中心在 crop 内的坐标;1.0 档直接用原模板(等尺寸
+    resize 是恒等变换);全档都裁不下(裁片小于该档模板)→ None。
+    """
+    best: tuple[float, int, int] | None = None
+    for s in scales:
+        if s == 1.0:
+            t = tm
+        else:
+            t = cv2.resize(tm, (max(8, int(tm.shape[1] * s)),
+                                max(8, int(tm.shape[0] * s))),
+                           interpolation=cv2.INTER_AREA)
+        if crop.shape[0] < t.shape[0] or crop.shape[1] < t.shape[1]:
+            continue
+        _, max_val, _, max_loc = cv2.minMaxLoc(
+            cv2.matchTemplate(crop, t, cv2.TM_CCOEFF_NORMED))
+        if best is None or max_val > best[0]:
+            best = (max_val, max_loc[0] + t.shape[1] // 2, max_loc[1] + t.shape[0] // 2)
+    return best
+
+
 def find_rail_shop_train(screen: MatLike, rect: Rect) -> tuple[float, int, int] | None:
-    """纯 CV 核心:列车图案带内 TM 匹配 → ``(score, cx, cy)`` | None(离线可测,无 ctx 依赖)。
+    """纯 CV 核心:列车图案带内多尺度 TM 匹配 → ``(score, cx, cy)`` | None(离线可测,无 ctx 依赖)。
 
     横幅(入口按钮区)左段的列车图案 = 静态渲染图形,作**在场识别锚**;横幅 y 随局
     浮动 → 识别必须带内全搜而非定点(搜索域 = 画面档「标识-银轨商店列车图案」带状
-    pc_rect)。命中判定 score ≥ ``_RAIL_TRAIN_TM_THR``(与画面档阈值同口径);
+    pc_rect),图案渲染尺度局间微变 → 多尺度扫描(:data:`_BANNER_TM_SCALES`)取
+    最高分。命中判定 score ≥ ``_RAIL_TRAIN_TM_THR``(与画面档阈值同口径);
     cx/cy = 匹配中心(1080p 绝对坐标,**在场定位用,不是点击点**——开店点击 =
     「打开商店」文本锚,见 :func:`parse_rail_shop_banner`;菱形徽记锚定羁绊面板行、
     位置浮动,不可当开店锚);同时是横幅文字带 / 胶囊带锚相对偏移的基准点
@@ -342,14 +406,10 @@ def find_rail_shop_train(screen: MatLike, rect: Rect) -> tuple[float, int, int] 
         return None
     gray = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
     crop = gray[rect.y1:rect.y2, rect.x1:rect.x2]
-    if crop.shape[0] < tm.shape[0] or crop.shape[1] < tm.shape[1]:
+    best = find_tm_multiscale(crop, tm, _BANNER_TM_SCALES)
+    if best is None or best[0] < _RAIL_TRAIN_TM_THR:
         return None
-    _, max_val, _, max_loc = cv2.minMaxLoc(
-        cv2.matchTemplate(crop, tm, cv2.TM_CCOEFF_NORMED))
-    if max_val < _RAIL_TRAIN_TM_THR:
-        return None
-    return (max_val, rect.x1 + max_loc[0] + tm.shape[1] // 2,
-            rect.y1 + max_loc[1] + tm.shape[0] // 2)
+    return (best[0], rect.x1 + best[1], rect.y1 + best[2])
 
 
 def find_moon_game_panel(screen: MatLike, rect: Rect) -> tuple[float, int, int] | None:
@@ -491,6 +551,50 @@ def _read_moon_game(ctx: SrContext, screen: MatLike) -> dict | None:
     level = parse_moon_game_level(
         [r.data or '' for r in _ocr(ctx, screen, anchor_relative_rect(cx, cy, _MOON_LEVEL_OFF))])
     return {'present': True, 'cx': cx, 'cy': cy, 'level': level}
+
+
+def find_elation_banner(screen: MatLike, rect: Rect) -> tuple[float, int, int] | None:
+    """纯 CV 核心:欢愉横幅图案带内多尺度 TM 匹配 → ``(score, cx, cy)`` | None(离线可测,无 ctx 依赖)。
+
+    通道口径:输入 ``screen`` 为 RGB 三通道帧(框架截图口径),不产出图像。
+    横幅左段的红面具脸图案 = 静态渲染图形,作**在场识别锚**;横幅 y 随左栏横幅堆
+    浮动(幻月面板 / 银轨横幅在不在场决定它的落点)→ 带内全搜而非定点(搜索域 =
+    画面档「标识-欢愉横幅图案」带状 pc_rect,与幻月面板图案同带),图案渲染尺度
+    局间微变 → 多尺度扫描(:data:`_BANNER_TM_SCALES`)取最高分。
+    命中判定 score ≥ ``_ELATION_BANNER_TM_THR``(与画面档阈值同口径);
+    cx/cy = 匹配中心(1080p 绝对坐标,**在场定位用,不是点击点**;横幅的点击行为
+    未建档)。模板与画面同按 RGB 转灰度(:func:`_get_elation_banner_gray`),
+    两侧权重一致。
+    """
+    tm = _get_elation_banner_gray()
+    if tm is None:
+        return None
+    gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)
+    crop = gray[rect.y1:rect.y2, rect.x1:rect.x2]
+    best = find_tm_multiscale(crop, tm, _BANNER_TM_SCALES)
+    if best is None or best[0] < _ELATION_BANNER_TM_THR:
+        return None
+    return (best[0], rect.x1 + best[1], rect.y1 + best[2])
+
+
+def _read_elation_banner(ctx: SrContext, screen: MatLike) -> dict | None:
+    """欢愉横幅域(纯读)→ dict {present, cx, cy} | None。
+
+    - 模板 / 画面档缺失 → None(整键,同 :func:`_read_rail_shop` 惯例);
+    - 图案未命中(present=False)→ 其余字段恒 None(横幅不在场短路);
+    - 出现条件(用户口述,待实机复核):激活羁绊「欢愉」(3 档)后,横幅出现在
+      左栏横幅堆中部(幻月面板之下、开拓银轨横幅之上)。
+    """
+    if _get_elation_banner_gray() is None:
+        return None
+    rect = _area_rect(ctx, '标识-欢愉横幅图案')
+    if rect is None:
+        return None
+    hit = find_elation_banner(screen, rect)
+    if hit is None:
+        return {'present': False, 'cx': None, 'cy': None}
+    _, cx, cy = hit
+    return {'present': True, 'cx': cx, 'cy': cy}
 
 
 def read_prep_extras(ctx: SrContext, image: MatLike,
@@ -670,6 +774,7 @@ def read_prep_extras(ctx: SrContext, image: MatLike,
         ] or None) if full_read else None,
         rail_shop=_read_rail_shop(ctx, image),
         moon_game=_read_moon_game(ctx, image),
+        elation_banner=_read_elation_banner(ctx, image),
         synthesis_overlay=synthesis_overlay,
     )
     data = asdict(state)
@@ -768,6 +873,14 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                  '可能实为「等级 + 进度」两段读数(例:读成 10/18 的帧也可能是在显示等级 1 与 0/18),'
                  '消费方先看图确认再用)。偏移只按「幻月面板压在横幅上方」一种布局的单帧标定。'
                  '模板/画面档缺失→整键 None',
+    'elation_banner': '左侧欢愉横幅域 dict {present, cx, cy}(横幅左段红面具脸图案带内 TM 匹配 ≥0.7 定位锚,'
+                      '多尺度扫描取最高分;两态都返回,不进开商店省略清单)。'
+                      'present=欢愉横幅在场(出现条件 = 用户口述:激活羁绊「欢愉」(3 档)后出现,'
+                      '位于左栏横幅堆中部——幻月游戏面板之下、开拓银轨横幅之上;未激活→False;待实机复核);'
+                      'cx/cy=图案匹配中心(1080p 绝对坐标,在场定位用,不是点击点;不在场→None)。'
+                      '横幅 y 随横幅堆浮动:图案锚带内全搜(搜索带与幻月面板图案同域),'
+                      '布局样本仅「幻月面板 + 欢愉横幅 + 银轨横幅」三块同屏一局。'
+                      '模板/画面档缺失→整键 None',
     'synthesis_overlay': '合成确认浮层(备战画面的子态:把一件装备拖到另一件装备上弹出的确认条)'
                          '读数 dict {ok_xy, cancel_xy, panel_rect, inputs, product}:'
                          'ok_xy / cancel_xy = ✓ / ✕ 按钮中心(1080p 绝对坐标,确认 / 取消的点击点);'
