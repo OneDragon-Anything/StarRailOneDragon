@@ -33,7 +33,7 @@ area_list:
 - area_name: 读区-星穹列车币
   id_mark: false
   pc_rect:
-  - 430
+  - 530
   - 88
   - 665
   - 132

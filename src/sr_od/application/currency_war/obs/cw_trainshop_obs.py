@@ -270,40 +270,55 @@ def _slot_name_line_ocr(ctx: SrContext, screen: MatLike, band_rect: Rect) -> lis
     return _ocr(ctx, screen, band_rect, crop_first=False)
 
 
-#: 刷新费用小窗裁下来后放大的倍数:只含一两个数字的小图,文字识别原尺寸检不出,
-#: 放大到这个倍数才读得出。
-_REFRESH_COST_SCALE: float = 3.0
+#: 小窗裁下来后放大的倍数:只含几个字符的小图(单个数字、两三位数),文字识别原尺寸
+#: 检不出或者不稳,放大到这个倍数才读得出。
+_MAGNIFIED_OCR_SCALE: float = 3.0
 
 
-def _read_refresh_cost(ctx: SrContext, screen: MatLike, rect: Rect) -> int | None:
-    """刷新钮费用:把「读区-刷新费用」小窗裁下来放大后识别,取第一个整数;读不到 → None。"""
+def _ocr_magnified(ctx: SrContext, screen: MatLike, rect: Rect) -> list[OcrMatchResult]:
+    """把建档的小窗裁下来放大后识别;小窗是空的 → []。
+
+    识别结果的坐标是放大后小图上的,只用文字、不用坐标。入参 screen 是 RGB 通道口径。
+    悬浮窗的调试模式开着时,这份结果在调试画面里的框画在放大后的位置上,不在原图位置。
+    """
     crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
     if crop.size == 0:
-        return None
-    big = cv2.resize(crop, None, fx=_REFRESH_COST_SCALE, fy=_REFRESH_COST_SCALE,
+        return []
+    big = cv2.resize(crop, None, fx=_MAGNIFIED_OCR_SCALE, fy=_MAGNIFIED_OCR_SCALE,
                      interpolation=cv2.INTER_CUBIC)
-    for r in ctx.ocr_service.ocr_matcher.ocr(big, 0, -1):
+    return ctx.ocr_service.ocr_matcher.ocr(big, 0, -1)
+
+
+def _first_int(results: list[OcrMatchResult]) -> int | None:
+    """识别结果里第一条带数字的,取其中第一段数字;都没有 → None。"""
+    for r in results:
         m = re.search(r'\d+', r.data or '')
         if m is not None:
             return int(m.group())
     return None
 
 
+def _read_refresh_cost(ctx: SrContext, screen: MatLike, rect: Rect) -> int | None:
+    """刷新钮费用:「读区-刷新费用」小窗裁下来放大后识别,取第一个整数;读不到 → None。"""
+    return _first_int(_ocr_magnified(ctx, screen, rect))
+
+
 def read_trainshop_balance(ctx: SrContext, screen: MatLike) -> int | None:
-    """开拓力余额(读区-星穹列车币,先裁后 OCR——单字符「0」全图路径漏检实测)。
+    """开拓力余额(读区-星穹列车币;框只框数字,不含左边的货币图标)。
+
+    先取整张图识别的结果(和商品名行同一次识别);没读到数字,再把框裁下来放大后识别
+    一次——旧模型在整张图上检不出单个「0」,放大后的小图上两种模型都读得出。
+    框不含货币图标:图标留在框里时,文字识别会把它读成一个数字,和真余额混在一起。
 
     读不到/越界(> ``_BALANCE_MAX``)→ None(不猜;软锁态两帧实测同样可读)。
     """
     rect = _area_rect(ctx, A_TS_BALANCE, PIONEER_SHOP_SCREEN_NAME)
     if rect is None:
         return None
-    for r in _ocr(ctx, screen, rect, crop_first=True):
-        m = re.search(r'\d+', r.data or '')
-        if m is None:
-            continue
-        v = int(m.group())
-        return v if v <= _BALANCE_MAX else None
-    return None
+    value = _first_int(_ocr(ctx, screen, rect, crop_first=False))
+    if value is None:
+        value = _first_int(_ocr_magnified(ctx, screen, rect))
+    return value if value is not None and value <= _BALANCE_MAX else None
 
 
 def read_pam_progress(ctx: SrContext, screen: MatLike) -> tuple[int, int] | None:
