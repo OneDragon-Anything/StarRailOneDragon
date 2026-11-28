@@ -125,6 +125,12 @@ def lcs_resolve_strict(word: str, registry: list[str], threshold: float,
     为什么不用 ``find_best_match_by_lcs``:其单返回值表达不了「最高 /
     次高分差」判据,歧义时会静默取最高分(用户裁定 2026-09-22 全族
     统一拒判)。
+
+    另判「读到的比归到的名单名长」:分数按名单名长度算,读数多出来的字不扣分。
+    名单里有「特战资金」和「特战资金+」这种一个名字加长就是另一个名字的时候,
+    「特战资金口」(加号读错)对「特战资金」是满分。多出来的那个字分不清是噪声
+    还是更长那个名字的一部分,同判歧义、转换失败(归过去会把带加号的策略记成
+    不带加号的)。名单里没有更长的名字包含它时,多一个噪声字照常归回。
     """
     scored: list[tuple[float, str]] = []
     for reg_name in registry:
@@ -138,7 +144,17 @@ def lcs_resolve_strict(word: str, registry: list[str], threshold: float,
     if (len(scored) > 1 and scored[0][0] - scored[1][0]
             < ambiguity_margin):
         return ''
-    return scored[0][1]
+    best = scored[0][1]
+    if len(word) > len(best) and _contained_in_longer_name(best, registry):
+        return ''
+    return best
+
+
+def _contained_in_longer_name(name: str, registry: list[str]) -> bool:
+    """名单里有没有另一个名字比 ``name`` 长、并且把 ``name`` 的每个字按顺序都包含在内。"""
+    return any(other != name and len(other) > len(name)
+               and longest_common_subsequence_length(name, other) == len(name)
+               for other in registry)
 
 
 def shop_card_click_points(ctx: SrContext) -> list[Point]:
