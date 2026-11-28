@@ -131,7 +131,7 @@
 | 模块 | 管什么 |
 |---|---|
 | `cw_observation.py` | 备战屏观测主漏斗:`read_game_state` 状态容器直写 + 轻量回执(观察流/PHASE_FIELD_SPEC 逐字段门) |
-| `cw_observe_full.py` | heavy 全面识别组装层 `read_prep_frame`(备战入口单次;bot 的画面 op 和 MCP 的 `analyze_screen` 都调它;装备域三路) |
+| `cw_observe_full.py` | heavy 全面识别组装层 `read_prep_frame`(备战入口单次;只被 `observe_prep_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是 `observe_prep_screen`;装备域三路) |
 | `cw_identity_obs.py` | 备战屏视觉身份观测(SIFT,非 OCR;bench/deployed 槽位身份) |
 | `currency_war_char_id.py` | 角色识别 SIFT 模板匹配(生产用立绘模板库) |
 | `currency_war_cv.py` | 备战阶段传统 CV 检测工具 |

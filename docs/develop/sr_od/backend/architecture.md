@@ -100,7 +100,7 @@ src/one_dragon/base/screen/
 
 一次调用的过程（`backend_context.analyze()`）：
 
-1. 实时模式：`move_mouse` 为真（缺省）时先把鼠标光标停到停放点，再截**一张**图；`move_mouse=false` 不动鼠标（读悬停才出现的浮层时用）。传截图路径的模式不截图，读的是那张图（下称历史图）。
+1. 实时模式：`move_mouse` 为真（缺省）时先把鼠标光标停到停放点，再截**一张**图。`analyze` 自己只截这一张；观察器的读数链里有几道「读数不稳时再读一帧」的门，它们会按需自己再截图，再截时光标仍停在停放点。`move_mouse=false` 不动鼠标（读悬停才出现的浮层时用）。传截图路径的模式不截图，读的是那张图（下称历史图）。
 2. 画面匹配、存盘（`save_image=true`）、全图文字识别（结果供观察器和识别器复用），和没有观察器时一样。
 3. 按 `screen_name` 查观察器注册表（`screen_observer_scan.scan_observers`，扫描 `sr_od.operations` + `sr_od.application` 下的 `ScreenObserver` 子类，无参实例化后按画面名注册，惰性）。**有观察器**：调一次 `observe(ctx, image, screen_info)`，历史图也调；从它的返回里取给调用方看的读数（放进 `extras`）和回执（放进 `state_sync`），字段说明取观察器类上的 `extras_doc`。**没有观察器**：走下一节的识别器。
 
@@ -110,9 +110,9 @@ src/one_dragon/base/screen/
 - **写没写进状态由回执说清**：`state_sync.written` 为真，表示状态容器里的数据可以当这一帧的结果用。为假时 `reason` 是三句里的一句：没有对局上下文（`CwMatchContextBegin` 还没调）、传的是历史图（只读不写对局状态）、识别到没建档的东西（采集停机钩子触发过，原因代码在 `halt_reason`）。
 - **历史图不写状态**：传截图路径读的图不属于正在跑的那一局，读数照给（`extras` 是图里自己的值），对局状态一个字不写。
 - **不判「有没有运行中的任务」，也不加锁**:`analyze` 不查 `run_slot`,也不因为「有任务在跑」拒绝写。依据是货币战争的规矩——bot 运行期间 agent 不会同时来读屏，手动局里 agent 调工具是一件一件执行的（货币战争开发 skill 入口文件 §1.3 铁律）；同一时间只有一个写者是靠用法保证的。
-- **停光标不归观察器**：鼠标由 `analyze` 在截图前统一停到停放点，观察器自己不挪鼠标、不截图。
+- **停光标不归观察器**：鼠标由 `analyze` 在截图前统一停到停放点，观察器自己不挪鼠标；它读数链里「再读一帧」的门会自己再截图，这时光标还停在停放点。
 
-现在登记了观察器的画面是货币战争备战家族五个：`货币战争-备战`、`货币战争-备战-免战`、`货币战争-备战-选择主角`、`货币战争-备战-茶歇预告`、`货币战争-备战-开商店`。观察器在 `currency_war/operations/cw_screen/cw_screen_prep_observer.py`，底层读数函数是 `currency_war/obs/cw_observe_full.py::read_prep_frame`。
+现在登记了观察器的画面是货币战争备战家族五个：`货币战争-备战`、`货币战争-备战-免战`、`货币战争-备战-选择主角`、`货币战争-备战-茶歇预告`、`货币战争-备战-开商店`。观察器在 `currency_war/operations/cw_screen/cw_screen_prep_observer.py`。bot 的画面 op 和观察器调的是同一个底层函数 `observe_prep_screen`（同文件）：它先调 `currency_war/obs/cw_observe_full.py::read_prep_frame` 认一遍，再按认到的读数写对局状态。
 
 ## 画面额外识别器（per-screen recognizer）
 

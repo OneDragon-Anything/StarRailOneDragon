@@ -34,7 +34,7 @@
 
 ## 2. 观察域(obs/)
 
-- **唯一读屏点**:画面 op 观察 node 的显式读屏(备战入口全量观察 `obs/cw_observe_full::read_prep_frame` 为其重型形态;MCP 的 `analyze_screen` 读备战家族画面时调的也是它,见 SKILL.md §1.4);已登记读屏例外五类——①策略显式发出 Obs(in_place) 触发的重观察;②终结分支返回前机械保留证据读(零决策、不做效果验证,读数只写入缺陷记录行);③特殊流程 node 的本段识别(§1 段 3:答案固定状态的标志判定与确认定位,先例 = `CwScreenDeployNotFull` 落地复查位与 `CwScreenNoFrontHint` 确认后的标志复测);④段 1 子态识别的识别性点击(备战特殊流程:探测点击〔点「按钮-商店」试探商店可开性〕与非锁定收店恢复点击——点击 = 识别手段非策略动作,裁决结论经段 2 流程事实写上报);⑤观察 node 顶部的子态前置识别(备战:商店开态探测与合成确认浮层识别——只找不点,读的是子态标志不是全量观察,结果决定本次访问走不走浮层分支)。
+- **唯一读屏点**:画面 op 观察 node 的显式读屏(备战入口全量观察 `operations/cw_screen/cw_screen_prep_observer::observe_prep_screen` 为其重型形态,里面认一遍的一步是 `obs/cw_observe_full::read_prep_frame`;MCP 的 `analyze_screen` 读备战家族画面时调的也是 `observe_prep_screen`,见 SKILL.md §1.4);已登记读屏例外五类——①策略显式发出 Obs(in_place) 触发的重观察;②终结分支返回前机械保留证据读(零决策、不做效果验证,读数只写入缺陷记录行);③特殊流程 node 的本段识别(§1 段 3:答案固定状态的标志判定与确认定位,先例 = `CwScreenDeployNotFull` 落地复查位与 `CwScreenNoFrontHint` 确认后的标志复测);④段 1 子态识别的识别性点击(备战特殊流程:探测点击〔点「按钮-商店」试探商店可开性〕与非锁定收店恢复点击——点击 = 识别手段非策略动作,裁决结论经段 2 流程事实写上报);⑤观察 node 顶部的子态前置识别(备战:商店开态探测与合成确认浮层识别——只找不点,读的是子态标志不是全量观察,结果决定本次访问走不走浮层分支)。
 - **观察标准化规则**:观察内容在所属域存在标准注册数据(名字类:投资环境/投资策略/角色/装备等注册表)时,观察 node 必须把读数**转换成标准注册数据再上报**——转换两段:①形变归一(分隔符/全半角等 OCR 常见形变)后精确匹配;②不中再做 LCS(最长公共子序列,OCR 文本相似匹配算法)相似匹配(域级单一实现 `kernel/cw_obs_core.py::lcs_resolve_strict`,阈值常量住各屏);两段皆不中 = 转换失败。**LCS 阶段执行次高分差拒判**——最高分未明显高于次高分 = 歧义 = 转换失败,禁直接取最高分。**任一候选转换失败 = 观察失败**:round_fail 提前返回、不写 game state 不上报,交外循环重读(读不准就重读,禁止带错误数据上报);多候选命中同一注册名(选项互斥屏)同判转换失败(重复名合法的观察面不适用)。标准化后下游全链只在标准名上工作:决策消费标准名,动作上报只携 idx,名字由 game state 标准名单一源按序号提供——动作/上报层零名字转换。未标准化的名字类直报 = 待修问题,禁新增。**登记例外——参考读数类**:流程不依赖的名字读数,对不上注册表时不上报失败。先例 = 合成确认浮层框内的装备名:以 `name=None` 连同分数照报、观察照常成功(流程只依赖按钮坐标;按规则提前失败会让模态浮层永远收不起来、整局停);对得上时取的仍是注册表标准名。新增此类例外,必须在代码注释里写明「流程为什么不依赖这个名字」。
 - **实例载体纪律**(决策输入与机械执行载体分立):凡用于**决策**的输入(候选内容)与**门槛判定**(候选非空)一律取 **obs 载体**(观察 node 挂实例属性)或**game state 槽**(零参读);画面 op 实例上的其他载体只准存**机械执行细节**(点击点等「往哪点」),禁承载决策输入、禁作决策门槛。
 - 观察 node 上报 = `report_screen_*_obs` 写入 game state(`kernel/cw_screen_report/` 每屏一文件)。**上报接口包形态**:每屏一文件(obs 类 + report 函数同居,与动作侧 `cw_action_report/` 每动作一文件对称);obs 类 = `CwScreenXxxObs`(该屏一次观察的类型化载荷,纯数据);上报函数 = `report_screen_<snake>_obs`(「一个上报概念一个形状」,禁按类型聚合的分派转移函数)。节点推进上报族例外:推进走 kernel `report_node_advance`(trigger 封闭集 {settle_confirm, supply_finish}),不设 report_screen 形态。chosen_*(选择落地记录)不进 report——由动作上报/获得链按「点完即写」契约承载,字段级归属 = 代码字段定义注释(`kernel/cw_game_state.py`)。
@@ -53,7 +53,7 @@
 | 模块 | 管什么 |
 |---|---|
 | `cw_observation.py` | 备战屏观察上报主链(read_game_state 直写 game state) |
-| `cw_observe_full.py` | 全量观察(heavy)组装层 `read_prep_frame`(备战入口;bot 的画面 op 和 MCP 的 `analyze_screen` 都调它;装备三路) |
+| `cw_observe_full.py` | 全量观察(heavy)认一遍 `read_prep_frame`(只被 `observe_prep_screen` 调,认完不写状态;bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是 `observe_prep_screen`;装备三路) |
 | `cw_identity_obs.py` | 备战屏视觉身份观测(SIFT;bench/deployed 槽位身份) |
 | `currency_war_char_id.py` | 角色识别 SIFT 模板匹配(立绘模板库) |
 | `currency_war_cv.py` | 备战阶段传统 CV 检测工具 |

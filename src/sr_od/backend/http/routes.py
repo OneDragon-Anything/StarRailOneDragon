@@ -88,7 +88,8 @@ async def handle_game_analyze(backend: SrBackendContext, request: Request | None
     (供 vision 复用,省掉第二次截图)。默认 false。
 
     move_mouse(query,默认 true)与 MCP 的 ``analyze_screen`` 缺省相同:实时帧截图前先把鼠标
-    光标移到画面左下角显示 UID 的位置(停光标),全程只截一张;画面精准命中且登记了画面
+    光标移到画面左下角显示 UID 的位置(停光标),``analyze`` 自己只截一张——观察器的读数链里
+    读数不稳时会自己再读一帧,再截时光标仍停在停放点;画面精准命中且登记了画面
     观察器时,把这一帧的观察写进对局状态容器(传图的历史图不写)。传 false = 不动鼠标光标、
     就地截图,读鼠标悬停才出现的浮层内容时用。
 

@@ -931,9 +931,10 @@ class SrBackendContext:
     def _capture_live_frame(self) -> 'MatLike':
         """截一张实时画面并打码 UID,给 ``analyze`` 当识别输入。
 
-        实时分支的取帧只有这一处,一次 ``analyze`` 只截这一张(要停光标的,在截之前停,
-        见 :meth:`_park_cursor`)。UID 打码对齐 ``controller.screenshot()``——``analyze`` 的
-        OCR / 画面匹配不依赖 UID 区域。
+        实时分支的取帧只有这一处,``analyze`` 自己只截这一张(要停光标的,在截之前停,
+        见 :meth:`_park_cursor`)。画面观察器的读数链里有几道「读数不稳时再读一帧」的门,
+        它们自己再截图,不经过这里;再截时光标还停在停放点。UID 打码对齐
+        ``controller.screenshot()``——``analyze`` 的 OCR / 画面匹配不依赖 UID 区域。
 
         Returns:
             RGB 画面。
@@ -991,7 +992,8 @@ class SrBackendContext:
         底层函数来),它对历史图不写,回执里写明。
 
         **鼠标**。``move_mouse`` 缺省真:实时帧在截图之前先把鼠标光标停到停放点(画面左下角
-        显示 UID 的位置,bot 的动作做完以后停的同一点),再截图,全程只有这一张。鼠标停在
+        显示 UID 的位置,bot 的动作做完以后停的同一点),再截图,``analyze`` 自己只有这一张(观察器
+        读数链里「读数不稳时再读一帧」的门会自己再截,那时光标还停在停放点)。鼠标停在
         某处会压住识别区,压住的读数写进状态就是带毒的状态。传假 = 不动鼠标、就地截图,
         读鼠标悬停才出现的浮层内容时用。不做成「先截一张判画面、再决定挪不挪」:那样要多
         截一张、多认一次画面。历史图不受这个参数影响。
@@ -1004,8 +1006,8 @@ class SrBackendContext:
         调工具是一件一件执行的——同一时间只有一个写者,靠用法保证,不加锁)。
 
         返回给调用方的 ``screens`` / ``extras`` / ``extras_doc`` / ``pc_alt`` / ``screenshot_path``
-        / ``ocr_texts`` 都是这一张图上的:``save_image`` 的落盘与 ``include_ocr`` 的散落
-        文字都排在认画面之后。
+        / ``ocr_texts`` 都是这一张图上的(``extras`` 里有几项过了「再读一帧」的门,采信的可能是
+        再读那一帧的值):``save_image`` 的落盘与 ``include_ocr`` 的散落文字都排在认画面之后。
 
         观察器抛出的任何异常(含不是 ``Exception`` 的那些,例如框架的停机中断信号)都包成
         ``AnalyzeScreenError``,不吞、不裸透传——观察器写状态,吞了会让调用方拿着没写进去
