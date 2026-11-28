@@ -13,7 +13,7 @@
 
 ## 3. 观察面
 
-观察 node = 入口门(「标识-祈愿试炼」)+ objective 一次读(每访问恰一次,决策轮复用实例载体);objective 读取 `_read_objectives`:OCR 文本带 y 250-400,按 x 近邻分流到卡槽(槽 x 常量数组,容差 160),同桶 join 为各卡 objective 文本(候选卡数随节点变,槽常量覆盖 3 卡位);槽位坐标观察期一次解析(x = 槽 x 常量数组桶参考点、y = 卡身 y 常量 340)。观察 payload = `CwScreenWishTrialObs`(`on_screen`/`options`/`option_points`/`screen`,位于 `kernel/cw_screen_report/wish_trial.py`);report = `report_screen_wish_trial_obs` 候选与槽位坐标一并写 `wish_trial_opts` / `wish_trial_opts_xy`(同门同写,op-layer.md §1.1「选择坐标观察上报」条款;空桶照写;无对局上下文(match/gs 缺席)的兜底路径跳过)。
+观察 node = 入口门(「标识-祈愿试炼」)+ objective 一次读(每访问恰一次,决策轮复用实例载体);objective 读取 `_read_objectives`:OCR 文本带 y 300-400,按 x 近邻分流到卡槽(槽 x 常量数组,容差 160),同桶 join 为各卡 objective 文本(候选卡数随节点变,槽常量覆盖 3 卡位);槽位坐标观察期一次解析(x = 槽 x 常量数组桶参考点、y = 卡身 y 常量 340)。观察 payload = `CwScreenWishTrialObs`(`on_screen`/`options`/`option_points`/`screen`,位于 `kernel/cw_screen_report/wish_trial.py`);report = `report_screen_wish_trial_obs` 候选与槽位坐标一并写 `wish_trial_opts` / `wish_trial_opts_xy`(同门同写,op-layer.md §1.1「选择坐标观察上报」条款;空桶照写;无对局上下文(match/gs 缺席)的兜底路径跳过)。
 
 ## 4. 动作面
 
