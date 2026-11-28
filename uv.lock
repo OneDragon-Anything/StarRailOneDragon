@@ -458,6 +458,15 @@ wheels = [
 ]
 
 [[package]]
+name = "mss"
+version = "9.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/88/ac/d98826a39267b67d8c07bda0137fb68f3d08345e96a308d2c0f2578f7beb/mss-9.0.1.tar.gz", hash = "sha256:6eb7b9008cf27428811fa33aeb35f3334db81e3f7cc2dd49ec7c6e5a94b39f12", size = 87504, upload-time = "2023-04-20T05:46:45.394Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1c/22/e61c6c9fa3730f5ac816f12514947ebfbd42340c56807a7a81b4b7cd5786/mss-9.0.1-py3-none-any.whl", hash = "sha256:7ee44db7ab14cbea6a3eb63813c57d677a109ca5979d3b76046e4bddd3ca1a0b", size = 22193, upload-time = "2023-04-20T05:46:41.795Z" },
+]
+
+[[package]]
 name = "nodeenv"
 version = "1.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1248,6 +1257,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "gensim" },
     { name = "librosa" },
+    { name = "mss" },
     { name = "numpy" },
     { name = "onnxruntime-directml" },
     { name = "opencv-python" },
@@ -1264,7 +1274,6 @@ dependencies = [
     { name = "scipy" },
     { name = "shapely" },
     { name = "soundcard" },
-    { name = "vgamepad" },
     { name = "websocket-client" },
 ]
 
@@ -1292,6 +1301,7 @@ requires-dist = [
     { name = "cryptography", specifier = "==50.0.0" },
     { name = "gensim", specifier = "==4.4.0" },
     { name = "librosa", specifier = "==0.10.2.post1" },
+    { name = "mss", specifier = "==9.0.1" },
     { name = "numpy", specifier = "==2.4.6" },
     { name = "onnxruntime-directml", specifier = "==1.24.4" },
     { name = "opencv-python", specifier = "==4.13.0.92" },
@@ -1308,7 +1318,6 @@ requires-dist = [
     { name = "scipy", specifier = "==1.17.1" },
     { name = "shapely", specifier = "==2.1.2" },
     { name = "soundcard", specifier = "==0.4.6" },
-    { name = "vgamepad", specifier = "==0.2.0" },
     { name = "websocket-client", specifier = "==1.9.2" },
 ]
 
@@ -1400,12 +1409,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/c4/1f/fa18009dea8469069
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/fa/e1388bbcf24ef3274f45c0c1c7b501fd14971037c1b6ee23610553307497/uvicorn-0.49.0-py3-none-any.whl", hash = "sha256:ba3d14c3ee7e41c6c654c46c9eb489d33213cdd30aa1696eab1374337c13f68f", size = 71376, upload-time = "2026-06-03T22:01:29.037Z" },
 ]
-
-[[package]]
-name = "vgamepad"
-version = "0.2.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/06/a5/990701a89ea8d7528a269c2be1ba71d888de38a762a1b0f8d8eae4c2be62/vgamepad-0.2.0.tar.gz", hash = "sha256:6ac247e6441e194a0277b46f6f9abc02d7995de5ed8dc495b67eddd214364a88", size = 1187555, upload-time = "2026-10-27T04:33:12.455Z" }
 
 [[package]]
 name = "websocket-client"

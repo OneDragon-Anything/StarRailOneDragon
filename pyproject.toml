@@ -15,6 +15,7 @@ dependencies = [
     "pyautogui==0.9.54",
     "pynput==1.8.1",
     "onnxruntime-directml==1.24.4",
+    "mss==9.0.1",
     "shapely==2.1.2",
     "pyclipper==1.4.0",
     "soundcard==0.4.6",
@@ -30,7 +31,6 @@ dependencies = [
     # pywin32 312 起的 wheel 不再内置 mfc140u.dll，未装 VC++ 2015-2022 Redistributable (x64) 的机器上
     # import win32ui 会闪退；锁 <312 沿用 311（自带 pythonwin/mfc140u.dll）。等上游修复后放开。
     "pywin32<312",
-    "vgamepad==0.2.0",
     "websocket-client==1.9.2",
 ]
 
@@ -63,6 +63,10 @@ default-groups = []
 
 # Ruff configuration
 [tool.ruff]
+extend-exclude = [
+    "deploy/module_manifest.py",
+]
+
 # Same as Black.
 line-length = 88
 indent-width = 4
