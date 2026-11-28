@@ -54,7 +54,8 @@ class BriefingRecognizer(ScreenRecognizer):
     # extras 字段说明(随analyze 响应平级返回 extras_doc;键集与 _BriefingState 一致)
     extras_doc: dict[str, str] = {
         'affixes': '敌人词缀 OCR 原名 list(读不到→[],不伪造)。仅名不含效果原文 —— '
-                   'recognizer 纯读不 click,效果需消费方自查或走 affix_effects_data 注册表',
+                   'recognizer 纯读不 click,效果需消费方自查或走 affix_effects_data 注册表。'
+                   '被禁用词缀不上报(词缀章叠红斜杠 = 被吸星魔王禁用,禁用词缀对局不生效)',
         'bosses': '3 位面首领名 list(位面序真值,勘误节;此处为 OCR 原名未清洗,'
                   'bot 链路经 clean_boss_names_by_lcs 归一;读不到→[])',
         'oddity_partner_name': '本局奇遇伙伴名 str(右下「本局奇遇」名牌,如周天鸽;'

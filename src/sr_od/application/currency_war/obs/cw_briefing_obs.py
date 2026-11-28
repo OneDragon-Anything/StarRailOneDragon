@@ -5,6 +5,8 @@
 + 词缀效果采集落盘(``affix_effects_data.py`` 运行时自写,写端 = ``write_affix_effects``,
 生产调用方 = ``operations/cw_screen/cw_screen_briefing.py::CwScreenBriefing._collect_affix_effects``
 简报词缀点采链)。
+词缀读链带**禁用态过滤**(词缀章叠红斜杠 = 被吸星魔王禁用,不上报;判别常量
+与五道门口径见 ``find_disabled_affix_x_intervals`` 上方常量注释)。
 下游:状态容器 ``enemy_affixes`` → 线分词缀分量(cw_affinity_table 吃怕表+泛化层)
 ;``plane_bosses`` → 线分 boss 分量(``cw_affinity_table.BOSS_AFFINITY``;统一
 阵容评分迭代批 2 起;字段语义 = cw_game_state 对应字段注释)。
@@ -18,9 +20,12 @@ import json
 import re
 from pathlib import Path
 
+import cv2
+import numpy as np
 from cv2.typing import MatLike
 
 from one_dragon.base.geometry.point import Point
+from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils.cv2_utils import save_image
 from one_dragon.utils.file_utils import get_project_root
 
@@ -36,6 +41,100 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
 )
 from sr_od.context.sr_context import SrContext
 
+# ---- 禁用态词缀判别(被禁词缀不上报,判别常量与口径) ----
+# 敌人词缀【吸星魔王】(位于词缀行最右)效果 = 「禁用该词缀左侧的所有词缀,每禁用一个,
+# 使首领节点敌人生命提高30%,速度提高30%,造成的伤害提高30%」(BWIKI「竞争对手一览」;
+# 效果原文注册 affix_effects_data)。被禁词缀章文字上叠红色圆圈斜杠禁止符 = 禁用的
+# 唯一画面证据;斜杠盖字恰致该字 OCR 丢失,判别必须走颜色 + 几何、不依赖名字完整性。
+_RED_SLASH_R_MIN: int = 130
+#: 禁止符红色(RGB)实测均值 R≈171;词缀条紫底 R 中位 ≈82 不入选。
+_RED_SLASH_GB_MAX: int = 100
+#: G/B 通道上限:白字 / 紫底 / 深徽章底均不入选。
+_RED_SLASH_MIN_PIXELS: int = 20
+#: 连通域像素数下限,滤孤立噪点(禁止符实测 231/237 px)。
+_RED_SLASH_MAX_SIDE: int = 50
+#: bbox 单边上限:禁止符实测 ~26x26;词缀行红底徽章(负面词缀「侵蚀·」系红底渲染,
+#: 整块 200+ px 宽)超窗剔除。
+_RED_SLASH_ASPECT_MIN: float = 0.7
+_RED_SLASH_ASPECT_MAX: float = 1.4
+#: bbox 宽高比窗口:禁止符近正方形(实测 1.00/1.04);红底徽章的红菱形图标
+#: (~1.7)与横向红条碎片(远超)不入选。
+_RED_SLASH_SURROUND_PAD: int = 3
+_RED_SLASH_SURROUND_DARK_MIN: float = 0.9
+#: 禁止符判定的环带纯暗门:bbox 外扩 3px 的环带内暗像素(max(RGB)<120)占比下限。
+#: 禁止符叠在深色徽章底上,外扩环带全为深底(实测占比 1.00——斜杠环径 ≥ 被盖字,
+#: 字的亮笔画都在 bbox 内,不进环带);红底徽章的亮红碎片环带含红底亮像素
+#: (实测 0.59/0.76)不入选。门的方向 = 失败放行:斜杠叠红底徽章(「侵蚀·」系
+#: 被吸星魔王禁用)时环带含红底会漏判 → 被禁词缀照旧上报(维持旧行为);
+#: 反向误判(把有效词缀删出读数)丢策略输入,代价更高,故不放宽。
+
+
+def find_disabled_affix_x_intervals(screen: MatLike, rect: Rect) -> list[tuple[int, int]]:
+    """词缀行区域内检测红色禁止符 → 被禁用词缀的 x 区间列表(全图坐标,升序)。
+
+    纯函数(无 ctx 依赖,归档帧可直调):输入 RGB 帧 + 词缀行 area 矩形
+    (简报「区域-词缀行」,screen_info 单一真相源)。判别口径 = 五道门:
+    颜色阈值 + 连通域像素数 + bbox 边长 + 宽高比 + 环带纯暗
+    (取值依据见各常量注释)。仅简报链消费;位面详情/敌人信息浮层的词缀横条
+    不走本判别——那边负面词缀红底渲染是常态且无禁用态样本,套用会误杀。
+
+    Returns:
+        (x1, x2) 区间列表(x2 为排他端),供 :func:`is_disabled_affix_box`
+        按 OCR 框 x 区间相交判禁用;无禁用词缀 → []。
+    """
+    x1, y1, x2, y2 = rect.x1, rect.y1, rect.x2, rect.y2
+    region = screen[y1:y2, x1:x2]
+    if region.size == 0:
+        return []
+    mask = ((region[:, :, 0] >= _RED_SLASH_R_MIN)
+            & (region[:, :, 1] <= _RED_SLASH_GB_MAX)
+            & (region[:, :, 2] <= _RED_SLASH_GB_MAX)).astype(np.uint8)
+    num, _labels, stats, _centroids = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    intervals: list[tuple[int, int]] = []
+    for i in range(1, num):
+        bx, by, bw, bh, area = (int(v) for v in stats[i])
+        if area < _RED_SLASH_MIN_PIXELS:
+            continue
+        if bw > _RED_SLASH_MAX_SIDE or bh > _RED_SLASH_MAX_SIDE:
+            continue
+        aspect = bw / bh
+        if not (_RED_SLASH_ASPECT_MIN <= aspect <= _RED_SLASH_ASPECT_MAX):
+            continue
+        if _surround_dark_ratio(region, bx, by, bw, bh) < _RED_SLASH_SURROUND_DARK_MIN:
+            continue
+        intervals.append((x1 + bx, x1 + bx + bw))
+    intervals.sort()
+    return intervals
+
+
+def _surround_dark_ratio(region: np.ndarray, bx: int, by: int, bw: int, bh: int,
+                         pad: int = _RED_SLASH_SURROUND_PAD) -> float:
+    """区域内 bbox 外扩 ``pad`` 的环带中暗像素(max(RGB)<120)占比(判别口径见常量注释)。
+
+    环带越出区域边界时按裁剪后的环带算(区域本就取自 area 矩形,越出即画面边)。
+    """
+    h, w = region.shape[:2]
+    x1, y1 = max(0, bx - pad), max(0, by - pad)
+    x2, y2 = min(w, bx + bw + pad), min(h, by + bh + pad)
+    ring = region[y1:y2, x1:x2]
+    dark = ring.max(axis=2) < 120
+    iy1, ix1 = by - y1, bx - x1
+    inner_dark = int(dark[iy1:iy1 + bh, ix1:ix1 + bw].sum())
+    band_count = int(dark.size) - bw * bh   # 环带面积 = 外扩框 - 内部 bbox(面积,非暗数)
+    if band_count <= 0:
+        return 0.0
+    return (int(dark.sum()) - inner_dark) / band_count
+
+
+def is_disabled_affix_box(box_x1: float, box_x2: float,
+                          disabled_intervals: list[tuple[int, int]]) -> bool:
+    """OCR 词缀框 x 区间与任一禁止符区间相交 → 该词缀被禁用(纯函数)。
+
+    相交而非中心点包含:禁止符环径略大于被盖字,OCR 框贴字形,中心点判法
+    在斜杠骑跨 token 边界时漏判。
+    """
+    return any(ix1 < box_x2 and box_x1 < ix2 for ix1, ix2 in disabled_intervals)
+
 
 def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Point]]:
     """简报词缀行 → ``(词缀名, center)`` 列表(center 用于 click 弹 tooltip 采效果)。
@@ -44,6 +143,9 @@ def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Po
     下游 = 线分词缀分量(``cw_affinity_table`` 吃怕表:注册名查表 + 未注册名
     含独立强敌键「红绿灯」经强敌表消费);未知词缀透传(未登记线走兜底泛化)。
     读不到 / area 缺 → [](不覆盖状态容器 ``enemy_affixes``)。
+    **被禁用词缀不上报**(词缀章叠红斜杠,判别 = ``find_disabled_affix_x_intervals``;
+    单点过滤——extras.affixes / 状态容器 enemy_affixes / 词缀效果点采链
+    都经本函数,禁用词缀一并退出点采,效果注册表不收已禁用词缀)。
 
     返回序 = **位置域序**(center.x 升序 = 词缀横条画面左→右):状态容器
     ``enemy_affixes`` 序即画面位置域的确定性前提——获得链「最右侧」取尾
@@ -58,11 +160,14 @@ def read_affixes_with_pos(ctx: SrContext, screen: MatLike) -> list[tuple[str, Po
     rect = _area_rect(ctx, '区域-词缀行', BRIEFING_SCREEN)
     if rect is None:
         return []
+    disabled_intervals = find_disabled_affix_x_intervals(screen, rect)
     out: list[tuple[str, Point]] = []
     for r in _ocr(ctx, screen, rect):
         name = r.data.strip()
         # 词缀名:中文为主,2-7 字(第二位面强化6/前后台熄火5/火之熄火4/同步行动4);滤数字/符号/短噪声
         if 2 <= len(name) <= 7 and re.search(r'[一-鿿]', name) and not re.search(r'\d', name):
+            if is_disabled_affix_box(r.x, r.x + r.w, disabled_intervals):
+                continue    # 禁用态词缀不上报
             out.append((name, r.center))
     out.sort(key=lambda item: item[1].x)
     return out
@@ -86,6 +191,10 @@ def read_detail_affixes(ctx: SrContext, screen: MatLike) -> list[str]:
     位面详情屏「区域-词缀横条」(y965-1015,含「敌人难度108」前缀段)。
     ``CwScreenPlaneIntel`` 开位面详情采集时同帧调用(零额外交互)。
     滤噪同 ``read_affixes_with_pos``(中文 2-7 字滤数字;难度段含数字自然滤)。
+    **不做禁用态过滤**(简报链有,见 ``find_disabled_affix_x_intervals``):
+    位面详情/敌人信息横条上负面词缀「侵蚀·」系红底徽章是常态渲染,亮红碎片
+    与禁止符同色同量级,且无横条禁用态样本,套用会误杀——待横条禁用态
+    样本采集后再评估接入。
     返回序 = **位置域序**(center.x 升序,与简报读链同一排序基准——两写径
     落同一状态容器,序语义必须一致:「最右侧」取尾删除消费横条画面右端;
     等值 x 稳定排序保持 OCR 序)。
