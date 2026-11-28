@@ -79,7 +79,7 @@ from sr_od.application.currency_war.obs.cw_aura_cursor import (
 from sr_od.application.currency_war.obs.cw_equipment import (
     ensure_equip_sift_templates,
     ensure_equip_tm_templates,
-    read_equips,
+    read_equips_cached,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
     ensure_portrait_templates,
@@ -166,7 +166,7 @@ class _BattlePrepState:
     front_line: list[Unit] | None  # 前排 Unit 行(SIFT 身份 + read_star 星级 + read_row_equipped 装备按 slot 注入 equips;templates 未加载→None)
     back_line: list[Unit] | None   # 后排 Unit 行(同上)
     bench: BenchView | None        # 备战席状态容器视图(read_bench_view SIFT 直产;slots=9 槽 BenchSlot,占位物品 kind 细分;备战席无 below icon→unit equips 恒 [];空读→None)
-    owned_equips: list[dict] | None      # 右侧 owned 装备栏(read_equips SIFT;元素 {name,category,cx,cy,inliers};category 工具/特殊=消耗品,其余简易/进阶/...=装备;空→None;templates 未加载→None)
+    owned_equips: list[dict] | None      # 右侧 owned 装备栏(read_equips_cached 逐格分类;元素 {name,category,cx,cy,inliers};category 工具/特殊=消耗品,其余简易/进阶/...=装备;空→None;templates 未加载→None)
     armory_boxes: list[dict] | None      # 备战栏简易武装箱槽位(read_armory_boxes TM;元素 {slot,cx,cy};晶矿开箱掉箱占席,点「开启」腾槽;空→None;首见机制)
     aura_slot: int | None                # 前排主角光环光标槽位(read_front_aura_slot 带内 TM;光环归属可视标记,1 基前排物理槽;未命中→None)
     reward_ores: list[dict] | None    # 奖励面板晶矿(read_ore_sights 多尺度模板匹配;元素 {color,cx,cy,r};color gold/blue/gray;采晶矿开启入账,角色/箱占席;空→None;首见机制)
@@ -414,9 +414,10 @@ def read_prep_extras(ctx: SrContext, image: MatLike,
         # 备战席无 below icon → unit equips 保持 [];空读(零占用)→ None
         bench = (_bv if (_bv is not None
                          and any(s.kind != 'empty' for s in _bv.slots)) else None)
-    # owned 装备栏(右侧 区域-道具装备,read_equips SIFT;装备+消耗品混排,返名+位置,category 区分装备 vs 消耗品)
+    # owned 装备栏(右侧 区域-道具装备,read_equips_cached 逐格分类:先认「装备追踪中」标签选网格;
+    # 装备+消耗品混排,返名+位置,category 区分装备 vs 消耗品)
     # 前置契约:本 reader 仅在备战族画面识别命中后生成 extras,
-    # 输入帧已是干净备战(非干净不识别的判定在外层建档识别),read_equips 无画面守卫。
+    # 输入帧已是干净备战(非干净不识别的判定在外层建档识别),read_equips_cached 无画面守卫。
     # 商店开着时不读(full_read=False):用户裁定商店开的画面不识别右侧装备,与同函数里
     # 部署行装备的既有写法一致。owned_equips 保持 None,该键由下方省略集删掉——返回的
     # 键集与各键取值不变,变的只是不再做这次读取。
@@ -424,7 +425,7 @@ def read_prep_extras(ctx: SrContext, image: MatLike,
     owned_equips: list[dict] | None = None
     if full_read and sift_templates is not None:
         _owned: list[dict] = []
-        for eq_name, eq_pos, eq_inliers in read_equips(image, sift_templates):
+        for eq_name, eq_pos, eq_inliers in read_equips_cached(ctx, image, sift_templates):
             eq_info = get_equip(eq_name)
             _owned.append({
                 'name': eq_name,
@@ -557,7 +558,7 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '{kind: unit/supply_box/tome/bookcard/empty, unit: Unit dict 或 null}'
              '+ capacity=9;unit 槽元素 = char_id/star/equips/slot,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;空读→None)',
-    'owned_equips': '右侧 owned 装备栏 list(read_equips SIFT;元素 {name,category,cx,cy,inliers};'
+    'owned_equips': '右侧 owned 装备栏 list(read_equips_cached 逐格分类;元素 {name,category,cx,cy,inliers};'
                     '开商店画面不读右侧装备栏、整键省略(用户裁定:商店开的画面不识别右侧装备,'
                     '完整读数收店后取);'
                     'category 工具/特殊=消耗品,其余简易/进阶/特权/星徽/白昼/命运/骇客=装备;'

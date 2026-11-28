@@ -2,8 +2,8 @@
 
 数据模型(Equipment / EQUIPMENTS / get_equip)在 ``cw_equipment_data``
 (生成器 = ``skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py``;该生成文件为单一源)。
-本文件含:装备区**逐格分类**(``read_equip_grid`` / ``read_equips`` / ``read_equip_count``)
-与穿戴装备 TM 识别(``read_equipped_below``:头像下方小图标,第一读 + 数字旁 / 火光下两处补读,读不清报 ``EQUIP_UNKNOWN``)。
+本文件含:装备区**逐格分类**(``read_equips_cached`` 先认「装备追踪中」标签选网格、再调 ``read_equip_grid``;
+``read_equips`` / ``read_equip_count``)与穿戴装备 TM 识别(``read_equipped_below``:头像下方小图标,第一读 + 数字旁 / 火光下两处补读,读不清报 ``EQUIP_UNKNOWN``)。
 **拆分目的(R16 P0-1)**:生成器只写 ``cw_equipment_data``,永不覆盖本文件。
 
 装备区识别演进:全域 SIFT(单应变换天然单实例,同模板多格重复只锁一格 → 占用召回 62%)
@@ -12,6 +12,9 @@
 """
 from __future__ import annotations
 
+import hashlib
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -20,6 +23,8 @@ import cv2
 import numpy as np
 from cv2.typing import MatLike
 
+from one_dragon.base.screen import screen_utils
+from one_dragon.base.screen.screen_utils import FindAreaResultEnum
 from one_dragon.utils.file_utils import get_project_root
 from sr_od.application.currency_war.data.cw_equipment_data import (
     EQUIPMENT_ROSTER,
@@ -37,7 +42,8 @@ if TYPE_CHECKING:
 # + 穿戴装备 TM 识别(read_equipped_below)
 # __all__ 告知 ruff 这些 re-export 非 unused(F401)
 __all__ = ['Equipment', 'EQUIPMENTS', 'EQUIPMENT_ROSTER', 'get_equip', 'load_equip_templates', 'read_equips',
-           'read_equip_grid', 'read_equip_count', 'EquipCell',
+           'read_equip_grid', 'read_equip_count', 'EquipCell', 'EquipGrid', 'equip_grid_of', 'read_equips_cached',
+           'clear_equip_grid_cache',
            'EQUIP_UNKNOWN', 'equip_icon_top_y',
            'load_equip_tm_grays', 'read_equipped_below', 'ensure_equip_tm_templates', 'ensure_equip_sift_templates']
 
@@ -66,28 +72,42 @@ def load_equip_templates(equip_dir: Path) -> dict[str, tuple[MatLike, tuple, np.
     return templates
 
 
-# ===== 装备区网格几何(28 帧真值实测标定)=====
-# 实测格距 ~75px(plaza 模板素材的 ~98px 是素材尺寸,非格距)。
-_EQUIP_COL_ROW1: tuple[int, ...] = (1693, 1768, 1843)  # row1 材料堆叠带三列(格心 x,1080p 绝对坐标)
-_EQUIP_COL_EQ: tuple[int, ...] = (1768, 1843)          # 装备行两列(左列 x1693 仅 row1 存在)
-_EQUIP_ROW1_Y: int = 160                               # row1 格心 y(无横幅基准)
-_EQUIP_ROW0_EQ_Y: int = 247                            # 首个装备行格心 y
-_EQUIP_ROW_STEP: int = 75                              # 行距 = 列距(等距网格)
-_EQUIP_EQ_ROWS: int = 6                                # 装备行数(y 247..622,实测最大 14 格未溢出)
+# ===== 装备区固定网格(格心 = 1080p 绝对坐标;事前算好写成常量,读的时候只选一套,不推算位置)=====
+# 格距与行距都是 75(28 帧真值实测标定;plaza 模板素材的 ~98px 是素材尺寸,非格距)。
+# 每格 = (行, 列, 格心 x, 格心 y):行 0 = 材料带,三列(列号 0/1/2 左→右,x 1693/1768/1843),
+# 格心 y 160;行 1–6 = 其下的装备行,两列(列号 1/2,x 1768/1843),首个装备行格心 y 247。
+# 两套网格只差上下位置:右上「装备追踪中」标签在场时整栏下移 24——下移量取自两帧实测量
+# (标签后带头像的、不带头像的各一帧,两帧下移量相同)。
+EquipSlots = tuple[tuple[int, int, int, int], ...]
+#: 一套网格 = (材料带的格子, 装备区的格子),两段都按栏内填充顺序排好。
+EquipGrid = tuple[EquipSlots, EquipSlots]
+#: 原位网格(右上没有「装备追踪中」标签)。填充顺序(用户口述·权威;知识档 equipment_mechanics.md §5):
+#: 材料带右→左;装备区右列自上而下、再左列自上而下。栏内无空洞,所以读的时候每段遇首空即停。
+_EQUIP_GRID_NORMAL: EquipGrid = (
+    ((0, 2, 1843, 160), (0, 1, 1768, 160), (0, 0, 1693, 160)),
+    ((1, 2, 1843, 247), (2, 2, 1843, 322), (3, 2, 1843, 397),
+     (4, 2, 1843, 472), (5, 2, 1843, 547), (6, 2, 1843, 622),
+     (1, 1, 1768, 247), (2, 1, 1768, 322), (3, 1, 1768, 397),
+     (4, 1, 1768, 472), (5, 1, 1768, 547), (6, 1, 1768, 622)),
+)
+#: 下移网格(右上「装备追踪中」标签在场):格心 y 各加 24。
+_EQUIP_GRID_TRACKING: EquipGrid = (
+    ((0, 2, 1843, 184), (0, 1, 1768, 184), (0, 0, 1693, 184)),
+    ((1, 2, 1843, 271), (2, 2, 1843, 346), (3, 2, 1843, 421),
+     (4, 2, 1843, 496), (5, 2, 1843, 571), (6, 2, 1843, 646),
+     (1, 1, 1768, 271), (2, 1, 1768, 346), (3, 1, 1768, 421),
+     (4, 1, 1768, 496), (5, 1, 1768, 571), (6, 1, 1768, 646)),
+)
+#: 「装备追踪中」标签的建档区域(画面档里的 OCR 区域)。标签后的头像个数不同,文字的横向位置
+#: 跟着变(实测不带头像时文字在 x 1727–1826,三个头像时在 x 1647–1748),区域按头像 0–5 个的范围建。
+_EQUIP_TRACKING_SCREEN: str = '货币战争-备战'
+_EQUIP_TRACKING_AREA: str = '标识-装备追踪中'
 _EQUIP_PATCH: int = 56                                 # 逐格裁片半宽(TM 搜索窗;容纳 ±~20px 格心抖动)
 # TM 尺度档:icon 实际 ~70px / 模板素材 98px → 基准 ~0.71;快档覆盖常规,慢档兜异常渲染
 _EQUIP_SCALES_FAST: tuple[float, ...] = (0.66, 0.70, 0.74)
 _EQUIP_SCALES_FULL: tuple[float, ...] = tuple(round(0.60 + 0.02 * i, 2) for i in range(10))
 # 占用阈值:28 帧真值实测占用格最低 0.659 / 空格最高 0.584,0.62 取中留双向余量
 _EQUIP_OCC_THR: float = 0.62
-# 横幅两态:右上「装备追踪中」标签出现时装备栏整体下移一个定值(存档帧
-# 实测 20/24/28 为同一真实值 ±4px 扫描量化噪声,取 24),无标签帧 δ=0。每帧按候选
-# 档逐档分类、以占用格峰心偏移自验对齐,两档皆不对齐才回退 _detect_zone_dy 全档扫
-# 描兜底——替代旧「每帧 14 档 × 15 格 × 全库」扫描(单帧 ~7-11s 降至常态 1 档分类 ~2s)。
-_EQUIP_DY_CANDIDATES: tuple[int, ...] = (0, 24)
-# 兜底全档扫描(仅在候选档自验全败时触发;覆盖未知第三布局态,真值域实测 -8..+28)
-_EQUIP_DY_SCAN: tuple[int, ...] = tuple(range(-8, 45, 4))
-_EQUIP_DY_SCALE: float = 0.70                          # δ 扫描用单一尺度(降耗;全库模板)
 
 
 @dataclass
@@ -108,34 +128,6 @@ class EquipCell:
     name: str | None      # 占用 = 模板规范名;空 = None
     score: float          # TM 最高响应(TM_CCOEFF_NORMED);占用判定阈 = _EQUIP_OCC_THR
     count: str | None = None  # row1 堆叠数量('1'-'5'/'∞');仅 read_equip_count 填充
-
-
-def _equip_slot_centers(dy: int) -> list[tuple[int, int, int, int]]:
-    """全部格心 ``(row, col, cx, cy)``(名义格点 + 横幅位移 dy)。"""
-    out = [(0, c, x, _EQUIP_ROW1_Y + dy) for c, x in enumerate(_EQUIP_COL_ROW1)]
-    for r in range(_EQUIP_EQ_ROWS):
-        y = _EQUIP_ROW0_EQ_Y + _EQUIP_ROW_STEP * r + dy
-        # 装备行列号 1/2(col 0 = 左列,仅 row1 存在;坐标系见 EquipCell)
-        out.extend((r + 1, c + 1, x, y) for c, x in enumerate(_EQUIP_COL_EQ))
-    return out
-
-
-def _fill_order_slots(dy: int) -> tuple[list[tuple[int, int, int, int]], list[tuple[int, int, int, int]]]:
-    """栏内**填充序**格点,分两段(各段独立做「首空即停」剪枝)。
-
-    填充规律(用户口述·权威;知识档 equipment_mechanics.md §5):
-    ① row1 消耗品带右→左;② 装备区右列自上而下、再左列自上而下;获得按序 append,
-    栏内无空洞 → 每段扫描遇首空即停(其后必空,剪枝;异常由装备期望态对账暴露)。
-
-    :return: ``(tool_slots, equip_slots)``,各为 ``(row, col, cx, cy)`` 列表。
-    """
-    tool = [(0, c, x, _EQUIP_ROW1_Y + dy)
-            for c, x in sorted(enumerate(_EQUIP_COL_ROW1), key=lambda t: -t[1])]
-    equip = []
-    for c, x in sorted(enumerate(_EQUIP_COL_EQ), key=lambda t: -t[1]):
-        for r in range(_EQUIP_EQ_ROWS):
-            equip.append((r + 1, c + 1, x, _EQUIP_ROW0_EQ_Y + _EQUIP_ROW_STEP * r + dy))
-    return tool, equip
 
 
 def _scaled_template_cache(templates: dict) -> dict[float, list[tuple[str, np.ndarray]]]:
@@ -185,18 +177,6 @@ def _classify_cell(crop: np.ndarray, scaled: dict[float, list[tuple[str, np.ndar
     return best
 
 
-def _detect_zone_dy(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarray]]]) -> int:
-    """横幅下移自适应:δ 扫描,取全部格 best-score 总和最大的 δ(单尺度全库,~秒级)。"""
-    best_dy, best_total = 0, -1.0
-    for dy in _EQUIP_DY_SCAN:
-        total = 0.0
-        for _row, _col, cx, cy in _equip_slot_centers(dy):
-            total += _classify_cell(_gray_crop(screen, cx, cy), scaled, (_EQUIP_DY_SCALE,))[1]
-        if total > best_total:
-            best_total, best_dy = total, dy
-    return best_dy
-
-
 # 特权变体仲裁:基础/·特权 变体仅框色不同(灰 vs 金),灰度 TM 分不开(实测 随便骰子对:
 # 基础 0.925 vs 特权 0.854 而 GT=特权)。环带饱和度仲裁:金框 S~175 / 其余 ≤92,阈 130。
 _EQUIP_VARIANT_SUFFIX: str = '·特权'
@@ -228,53 +208,42 @@ def _variant_arbitrate(screen: MatLike, cx: int, cy: int, name: str,
     return name
 
 
-# 对齐自验阈:候选档 ±4px 量化域的 2 倍。TM 分数不能作对齐判据(归一化互相关平移
-# 不变,错位 28px 帧部分重叠格仍 0.93+,实测「攻略已应用」δ=0 档);峰心偏移才是
-# 几何对齐的直接测量——对齐档 ≈0,错位档系统偏 ~20-28px。
-_EQUIP_DY_ALIGN_TOL: int = 8
-
-
 def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarray]]],
-                   dy: int, tmpl_names: set[str]) -> tuple[list[EquipCell], list[int]]:
-    """按填充序逐格分类,各段首空格即停(剪枝;分段规律见 ``_fill_order_slots``)。
+                   grid: EquipGrid, tmpl_names: set[str]) -> list[EquipCell]:
+    """按网格逐格分类,两段各自遇首空即停(填充顺序与剪枝理由见 ``_EQUIP_GRID_NORMAL``)。
 
-    row1 消耗品带只匹配**工具模板子集**(注册表 category='工具';全库分类与穿戴
+    材料带只匹配**工具模板子集**(注册表 category='工具';全库分类与穿戴
     决策都不涉及消耗品,子集 ~10 模板 vs 全库 157)——owned 全量快照仍含工具
     (采集写端契约不变,快照消费 cells 的 name 集合)。
-
-    :return: ``(cells, dy_offs)``;``dy_offs`` = 占用格 TM 峰心垂直偏移绝对值列表
-        (候选档对齐自验用,见 ``_EQUIP_DY_ALIGN_TOL``)。
     """
     tool_names = {n for n in tmpl_names
                   if _registry_category(n.removesuffix(_EQUIP_VARIANT_SUFFIX)) == '工具'}
     tool_scaled = {s: [tg for tg in scaled[s] if tg[0] in tool_names] for s in scaled}
     cells: list[EquipCell] = []
-    dy_offs: list[int] = []
 
-    def _scan(slots: list[tuple[int, int, int, int]], pool: dict) -> None:
-        """单段填充序扫描:遇首空停(本段后续格不扫,另段不受影响)。"""
+    def _scan(slots: EquipSlots, pool: dict) -> None:
+        """一段填充序扫描:遇首空停(本段后续格不扫,另段不受影响)。"""
         for row, col, cx, cy in slots:
             crop = _gray_crop(screen, cx, cy)
-            name, score, dx, dy2 = _classify_cell(crop, pool, _EQUIP_SCALES_FAST)
+            name, score, dx, dy = _classify_cell(crop, pool, _EQUIP_SCALES_FAST)
             if score < _EQUIP_OCC_THR:
-                name2, score2, dx2, dy22 = _classify_cell(crop, pool, _EQUIP_SCALES_FULL)
+                name2, score2, dx2, dy2 = _classify_cell(crop, pool, _EQUIP_SCALES_FULL)
                 if score2 > score:
-                    name, score, dx, dy2 = name2, score2, dx2, dy22
+                    name, score, dx, dy = name2, score2, dx2, dy2
             occupied = name is not None and score >= _EQUIP_OCC_THR
             if not occupied:
                 break   # 填充序首空 → 其后必空(剪枝;异常由装备期望态对账暴露)
             name = _variant_arbitrate(screen, cx, cy, name, tmpl_names)
-            dy_offs.append(abs(dy2))
             cells.append(EquipCell(
                 row=row, col=col,
-                cx=cx + dx, cy=cy + dy2,
+                cx=cx + dx, cy=cy + dy,
                 name=name, score=float(score),
             ))
 
-    tool_slots, equip_slots = _fill_order_slots(dy)
+    tool_slots, equip_slots = grid
     _scan(tool_slots, tool_scaled)
     _scan(equip_slots, scaled)
-    return cells, dy_offs
+    return cells
 
 
 def _registry_category(name: str) -> str:
@@ -285,41 +254,88 @@ def _registry_category(name: str) -> str:
 
 
 def read_equip_grid(screen: MatLike,
-                    templates: dict[str, tuple[MatLike, tuple, np.ndarray]]) -> list[EquipCell]:
-    """装备区**逐格分类**:网格几何分格 → 按填充序逐格 TM 全库 → 占用格集(至首空格)。
+                    templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
+                    grid: EquipGrid) -> list[EquipCell]:
+    """装备区**逐格分类**:按给定网格逐格 TM 全库 → 占用格集(各段至首空格)。
 
     **前置契约(外层判干净)**:输入必须是干净备战画面——无任何面板/浮窗/overlay
     遮挡,由调用方经建档画面判定保证(``货币战争-备战`` id_mark 含右下「出战」按钮,
     恰被角色详情面板覆盖,面板态天然识别不成备战;角色详情/装备详情/装备浮窗/
     开商店各有独立建档)。识别器内不做任何画面状态判断。
 
+    网格是固定常量,由调用方按右上角有没有「装备追踪中」标签选好(``equip_grid_of``);
+    本函数只按给定网格读,不推算网格位置。装备栏空着时两段的首格都不占用,返回空列表。
+
     同模板多实例问题随逐格独立消失(全域 SIFT 单应只锁一格,是旧实现 62% 召回的根因)。
-    格几何 = 实测等距网格(75px;row1 三列材料带 + 其下六行两列装备列);「装备追踪中」
-    标签的两态位移由候选档逐档自验兜住(见 ``_EQUIP_DY_CANDIDATES``);扫描按栏内
-    填充序、首空格即停(填充规律见 ``_fill_order_slots``)。
+    扫描按栏内填充序、首空格即停(填充规律见 ``_EQUIP_GRID_NORMAL``)。
     占用格低分时全尺度回扫一次(个别渲染态快档 < 阈、慢档过阈;实测 精密拆装扳手 依赖此兜底)。
 
     :param screen: 干净备战画面截图(RGB,1080p;``cv2_utils.read_image`` 约定)。
     :param templates: ``load_equip_templates`` 结果(只用其 gray,复用同一份缓存)。
+    :param grid: 用哪套网格(``_EQUIP_GRID_NORMAL`` 或 ``_EQUIP_GRID_TRACKING``)。
     :return: 占用格 ``EquipCell`` 列表(按填充序,至首空格;空格不返回——
         消费方按 name 计数/遍历,无需空格槽位)。
 
     纯读(不写 session/全局;``_SCALED_CACHE`` 是只读资源缓存),可进 recognizer / op。
     """
     scaled = _scaled_template_cache(templates)
-    tmpl_names = set(templates)
-    for _dy in _EQUIP_DY_CANDIDATES:
-        cells, dy_offs = _classify_grid(screen, scaled, _dy, tmpl_names)
-        # 对齐自验:占用格峰心垂直偏移中位 ≤ 容忍域 = 该档对齐(判据见 _EQUIP_DY_ALIGN_TOL)
-        if dy_offs and sorted(dy_offs)[len(dy_offs) // 2] <= _EQUIP_DY_ALIGN_TOL:
-            return cells
-    # 两档候选皆不对齐:未知第三布局态或装备区真空 → 全档扫描兜底 + [cw!] 留痕
-    # (游戏改布局时从这里第一时间暴露;真空帧输出仍为空,与旧扫描语义一致)
-    dy = _detect_zone_dy(screen, scaled)
-    cw_log('read_equip_grid', step='dy_fallback', attn=True,
-           anomaly=f'候选档{_EQUIP_DY_CANDIDATES}皆不对齐 → 全档扫描 δ={dy}')
-    cells, _offs = _classify_grid(screen, scaled, dy, tmpl_names)
-    return cells
+    return _classify_grid(screen, scaled, grid, set(templates))
+
+
+def equip_grid_of(ctx: SrContext, screen: MatLike) -> EquipGrid:
+    """按右上角有没有「装备追踪中」标签选装备区网格:有 → 下移网格;没有 → 原位网格。
+
+    标签文字走全图 OCR 后按建档区域过滤(不先裁剪:紧裁会让文字检测器漏字),同帧的
+    OCR 结果框架有缓存。建档区域没配置时框架会告警,这里按「没有标签」处理。
+    """
+    found = screen_utils.find_area(ctx, screen, _EQUIP_TRACKING_SCREEN, _EQUIP_TRACKING_AREA,
+                                   crop_first=False)
+    return _EQUIP_GRID_TRACKING if found == FindAreaResultEnum.TRUE else _EQUIP_GRID_NORMAL
+
+
+def _hits(cells: list[EquipCell]) -> list[tuple[str, tuple[int, int], int]]:
+    """占用格 → ``[(name, (cx, cy), int(score*100))]``,按置信降序。"""
+    hits = [(c.name, (c.cx, c.cy), int(round(c.score * 100))) for c in cells if c.name is not None]
+    hits.sort(key=lambda h: -h[2])
+    return hits
+
+
+#: 装备区读数缓存:同一张图只读一次。同一次读屏里,识别器(出 extras)和画面观察器(写状态
+#: 容器)读的是同一张图——认标签和逐格分类各做一次就够。键 = (帧内容指纹, 模板名单指纹),
+#: 值 = 占用格列表;条目只存结果、不存帧;超过上限时最旧的先淘汰。
+_EQUIP_GRID_CACHE: OrderedDict[tuple[str, int], list[EquipCell]] = OrderedDict()
+_EQUIP_GRID_CACHE_MAX: int = 4
+_EQUIP_GRID_CACHE_LOCK = threading.Lock()
+
+
+def clear_equip_grid_cache() -> None:
+    """清空装备区读数缓存(测试之间隔离用;生产路径不调)。"""
+    with _EQUIP_GRID_CACHE_LOCK:
+        _EQUIP_GRID_CACHE.clear()
+
+
+def read_equips_cached(ctx: SrContext, screen: MatLike,
+                       templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
+                       ) -> list[tuple[str, tuple[int, int], int]]:
+    """装备区 owned 件 ``[(name, (cx, cy), int(score*100))]``(按置信降序;口径同 ``read_equips``)。
+
+    认「装备追踪中」标签选网格(``equip_grid_of``)、按网格读一遍(``read_equip_grid``)。
+    这两步只取决于帧内容和模板名单(都是纯读),所以按这两样做键缓存:同一张图只读一次。
+    """
+    key = (hashlib.md5(np.ascontiguousarray(screen).tobytes()).hexdigest(),
+           hash(tuple(sorted(templates))))
+    with _EQUIP_GRID_CACHE_LOCK:
+        cached = _EQUIP_GRID_CACHE.get(key)
+        if cached is not None:
+            _EQUIP_GRID_CACHE.move_to_end(key)
+            return _hits(cached)
+    cells = read_equip_grid(screen, templates, equip_grid_of(ctx, screen))
+    with _EQUIP_GRID_CACHE_LOCK:
+        _EQUIP_GRID_CACHE[key] = cells
+        _EQUIP_GRID_CACHE.move_to_end(key)
+        while len(_EQUIP_GRID_CACHE) > _EQUIP_GRID_CACHE_MAX:
+            _EQUIP_GRID_CACHE.popitem(last=False)
+    return _hits(cells)
 
 
 # ===== row1 数量数字 OCR(两级管线;手法同源 cw_observation._ocr_upscaled / cw_faction_obs._read_badge_digit)=====
@@ -441,26 +457,29 @@ def read_equips(
     equip_rect: tuple[int, int, int, int] = _EQUIP_ZONE_DEFAULT,
     min_inliers: int = 7,
     cluster_radius: int = 20,
+    grid: EquipGrid | None = None,
 ) -> list[tuple[str, tuple[int, int], int]]:
     """装备区 owned icon ``[(name, (cx, cy), inliers)]``(按置信降序)。
 
     默认区域(= 装备区标准格 ``(1620,90,1918,710)``)走**逐格分类**(``read_equip_grid``):
-    28 帧真值交叉核对召回 171/171、零误检;第三元素语义由 SIFT inliers 改为 ``int(score*100)``
-    (同为置信度量,消费方仅用于排序)。row1 材料格与装备格一并列出(与旧输出口径一致)。
+    网格由调用方给(``grid``),没给就报错——网格该选哪套取决于右上角有没有「装备追踪中」
+    标签,本函数不认标签;要先认标签再读、并且同一张图只读一次,用 ``read_equips_cached``。
+    逐格分类的召回经 28 帧真值交叉核对(171/171、零误检);第三元素语义由 SIFT inliers
+    改为 ``int(score*100)``(同为置信度量,消费方仅用于排序)。row1 材料格与装备格一并列出。
 
     **非默认 equip_rect 走全域 SIFT 旧路径**(``_read_equips_sift``,行为不变)——
     任意区域/任意模板子集的调用方(如 cw_node_obs 奖励区三钻)依赖 SIFT 语义,网格几何不适用。
 
     :param min_inliers: 仅旧路径生效(SIFT RANSAC inlier 阈)。
     :param cluster_radius: 仅旧路径生效(同坐标簇聚合半径)。
+    :param grid: 逐格分类用哪套网格(``_EQUIP_GRID_NORMAL`` / ``_EQUIP_GRID_TRACKING``);旧路径不用。
     """
     if tuple(equip_rect) != _EQUIP_ZONE_DEFAULT:
         return _read_equips_sift(screen, templates, equip_rect, min_inliers, cluster_radius)
-    cells = read_equip_grid(screen, templates)
-    hits = [(c.name, (c.cx, c.cy), int(round(c.score * 100)))
-            for c in cells if c.name is not None]
-    hits.sort(key=lambda h: -h[2])
-    return hits
+    if grid is None:
+        raise ValueError('装备区默认区域的网格没给:先按右上角有没有「装备追踪中」标签选网格'
+                         '(equip_grid_of),或直接调 read_equips_cached')
+    return _hits(read_equip_grid(screen, templates, grid))
 
 
 def _read_equips_sift(

@@ -38,7 +38,7 @@ from sr_od.application.currency_war.obs.cw_back_layout import (
 from sr_od.application.currency_war.obs.cw_equipment import (
     ensure_equip_sift_templates,
     ensure_equip_tm_templates,
-    read_equips,
+    read_equips_cached,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
     ensure_portrait_templates,
@@ -66,7 +66,8 @@ def read_owned_equips_dual_key(ctx: SrContext,
 
     消费方 = observe_full heavy 段(框架观察环)与 MCP 直调刷新原语
     ``CwEquipInventoryRefresh``(operations/tools/cw_equip_inventory_refresh.py)
-    ——同一次 ``read_equips`` 派生双键(零额外识别开销):
+    ——同一次 ``read_equips_cached`` 派生双键(零额外识别开销;认标签选网格与逐格分类
+    按帧缓存,同一次读屏里识别器已读过同一张图时这里直接用结果):
     - 名单(消费面 = 计划构造/装配点 equips 写);
     - 坐标伴随域 owned_equip_xy(名 → 格心坐标列表,同名多条 = 列表多元素;
       消费面 = 发出面坐标源 + 记账面反查键,见 gs.owned_equip_xy 字段注释)。
@@ -84,13 +85,13 @@ def read_owned_equips_dual_key(ctx: SrContext,
         log.warning('[cw][equip_dual_key] 装备观察域未就绪:'
                     '装备模板库未加载(owned 不采集)')
         return None
+    # 网格是 cw_equipment 里的固定常量,不取自这个矩形;矩形在不在只当「建档在场」的前置检查。
     rect = _area_rect(ctx, '区域-道具装备', SCREEN_NAME)
     if rect is None:
         log.warning('[cw][equip_dual_key] 装备观察域未就绪:'
                     'screen_info 区域-道具装备 缺失(owned 不采集)')
         return None
-    rect4 = (rect.x1, rect.y1, rect.x2, rect.y2)
-    hits = read_equips(frame, sift, equip_rect=rect4)
+    hits = read_equips_cached(ctx, frame, sift)
     names = [n for n, _p, _s in hits]
     xy: dict = {}
     for n, (cx, cy), _s in hits:
@@ -199,7 +200,7 @@ def observe_full(ctx: SrContext, frame: MatLike, *, tier: str,
         # ===== 装备域 owned/occupied 采集(P4 观察接入调用)=====
         # 归位备战画面 op 入口观察链(heavy = 唯一读屏点):原分发段
         # prep_actions._build_equip_wear_plan 现读三路停用,识别函数本体
-        # (read_equips/read_row_equipped)复用,迁移的是调用位置;deployed
+        # (read_equips_cached/read_row_equipped)复用,迁移的是调用位置;deployed
         # 名单已由上方身份半采集,此处补 owned/occupied 两路。None = 识别
         # 域资源未就绪(原因 log 保留证据),消费方(计划产出位)按 None 走
         # fail 通道;[]/{} = 真读到空。后排布局未知态(select_back_layout
