@@ -1944,6 +1944,60 @@ _aha_mask_gray: MatLike | None = None
 _aha_mask_loaded: bool = False
 
 
+# ===== 商店牌特殊效果卡分流(星神★阿哈角色商店神迹,与欢愉羁绊装备卡分属
+# 两族)=====
+# 形态(首见实拍帧 2026-11-28,fixture = sr-od-test/screens/货币战争-备战-开商店/
+# 「商店特殊效果卡商店镀金帧.png」槽5,出现条件 = 上场星神★阿哈角色——
+# 用户口述待实机复核):红底卡,顶部中央菱形纹章(卡框静态装饰,与条目无关,
+# 与阿哈装备卡的新月+面具纹样不同形),卡面主体大剪影 + 白色效果文本,
+# 底部名字带「效果名(带「!」)+ 费用徽章」。牌面是剪影而非角色立绘 →
+# SIFT 恒 miss;两族纹章 TM 互不命中(装备纹样对本卡 0.342 / 本纹章对
+# 装备卡 0.413,均低于双阈 0.6)→ 分流判据无歧义。
+# 判定分工与阿哈装备卡同构:卡类 = 卡框纹章 TM(分流仍只放 SIFT-miss 侧);
+# 条目 = 名字带 OCR(效果文本区长、换行多,只可辅助不可主锚)。
+_SPECIAL_CREST_TM_PATH: str = 'cw_shop_special_crest/raw.webp'
+#: 纹章搜索带(相对「商店牌-N」rect 的子区偏移):与阿哈装备纹样同带
+#: ``(50,0)-(175,65)``——两族纹章同在卡顶中央,共用搜索带减少一处常量。
+_SPECIAL_CREST_SUB_RECT: tuple[int, int, int, int] = (50, 0, 175, 65)
+#: TM 采信阈值(TM_CCOEFF_NORMED)。分离度标定(搜索带内,单帧正样本 +
+#: 特殊帧槽1-4 / 装备帧槽5 / 8 存档帧 40 槽负样本,标定脚本口径见
+#: fixture 目录):正样本(同帧)1.000,负样本最高 0.453(shop_open 槽3)
+#: ——0.6 居中,两侧余量 ≥0.147。⚠️ 正样本只有一帧(模板同源),跨卡
+#: 正稳定性未测(纹章为卡框装饰、其他效果卡应同位同形,待新样本回填
+#: 复核);负样本含 4 张角色卡与全部存档帧,红底但非本族的卡未采样。
+_SPECIAL_CREST_TM_THRESH: float = 0.6
+#: 纹章灰度模板模块级缓存(加载手法与 ``_get_aha_mask_gray`` 同)。
+_special_crest_gray: MatLike | None = None
+_special_crest_loaded: bool = False
+
+
+def _get_special_crest_gray() -> MatLike | None:
+    """加载特殊效果卡卡框纹章 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
+
+    模板 = 实帧裁片 65×48 菱形纹章(assets/template/cw_shop_special_crest/
+    raw.webp,无损 webp;来源帧 = fixture 商店特殊效果卡商店镀金帧 槽5,
+    裁片 = 纹样搜索带内 (30,2)-(95,50),读回无损往返已验)。
+    """
+    global _special_crest_gray, _special_crest_loaded
+    if not _special_crest_loaded:
+        _special_crest_loaded = True
+        p = get_project_root() / 'assets' / 'template' / _SPECIAL_CREST_TM_PATH
+        img = cv2.imdecode(np.fromfile(str(p), np.uint8),
+                           cv2.IMREAD_COLOR) if p.is_file() else None
+        _special_crest_gray = (cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+                               if img is not None else None)
+    return _special_crest_gray
+
+
+def _special_crest_hit_in_crop(card_crop: MatLike) -> bool:
+    """牌面裁片(RGB,「商店牌-N」rect 域)顶部搜索带 TM → 特殊效果卡框纹章在场。
+
+    纯 CV 离线可测(无 ctx 依赖);TM 公共体见 ``_crest_tm_hit``。
+    """
+    return _crest_tm_hit(card_crop, _get_special_crest_gray(),
+                         _SPECIAL_CREST_SUB_RECT, _SPECIAL_CREST_TM_THRESH)
+
+
 def _get_aha_mask_gray() -> MatLike | None:
     """加载阿哈卡框纹样 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
 
@@ -1969,26 +2023,40 @@ def _aha_mask_hit_in_crop(card_crop: MatLike) -> bool:
     (纹样在卡内位置固定,带内定点搜)。灰度口径:调用方 crop 与模板同走
     灰度 TM,相对匹配一致(模板源自同灰度管线实帧裁片)。
     """
-    tm = _get_aha_mask_gray()
+    return _crest_tm_hit(card_crop, _get_aha_mask_gray(),
+                         _AHA_MASK_SUB_RECT, _AHA_MASK_TM_THRESH)
+
+
+def _crest_tm_hit(card_crop: MatLike, tm: MatLike | None,
+                  sub_rect: tuple[int, int, int, int],
+                  thresh: float) -> bool:
+    """卡框纹章 TM 公共体(两卡族分流共用;模板/搜索带/阈值参数化)。
+
+    搜索带 = ``sub_rect`` 相对「商店牌-N」rect 的偏移(纹章在卡内位置
+    固定,带内定点搜);灰度口径:调用方 crop 与模板同走灰度 TM。
+    """
     if tm is None or card_crop is None or card_crop.size == 0:
         return False
-    sx1, sy1, sx2, sy2 = _AHA_MASK_SUB_RECT
+    sx1, sy1, sx2, sy2 = sub_rect
     sub = card_crop[sy1:sy2, sx1:sx2]
     if sub.shape[0] < tm.shape[0] or sub.shape[1] < tm.shape[1]:
         return False
     gray = cv2.cvtColor(sub, cv2.COLOR_RGB2GRAY)
     _, max_val, _, _ = cv2.minMaxLoc(
         cv2.matchTemplate(gray, tm, cv2.TM_CCOEFF_NORMED))
-    return bool(max_val >= _AHA_MASK_TM_THRESH)
+    return bool(max_val >= thresh)
 
 
-def _read_aha_card_name(ctx: SrContext, screen: MatLike, slot: int) -> str:
-    """阿哈装备卡 ``slot``(1-5)名字带 OCR → 条目名;失读 → ''(不猜)。
+def _read_shop_card_name(ctx: SrContext, screen: MatLike, slot: int,
+                         via_equip_registry: bool) -> str:
+    """非角色卡 ``slot``(1-5)名字带 OCR → 条目名;失读 → ''(不猜)。
 
     裁 screen_info「商店牌-{slot}-名字」area(费用徽章左侧同带,坐标单一
-    源)→ OCR 取文本;注册表规范名优先(``get_equip`` 精确命中 → 官方名,
-    未命中 → OCR 原文照返,不模糊纠错——阿哈商品池成员未采样,模糊匹配
-    对小词表才安全)。条目名与费用读数独立降级(名字失读不拖累费用)。
+    源)→ OCR 取文本;阿哈装备卡(via_equip_registry=True)注册表规范名
+    优先(``get_equip`` 精确命中 → 官方名,未命中 → OCR 原文照返,不模糊
+    纠错——阿哈商品池成员未采样,模糊匹配对小词表才安全);特殊效果卡
+    (False)无注册表,OCR 原文照返。条目名与费用读数独立降级(名字失读
+    不拖累费用)。
     """
     rect = _area_rect(ctx, f'{A_SHOP_CARD_PREFIX}{slot}{_SHOP_NAME_AREA_SUFFIX}',
                       SHOP_SCREEN_NAME)
@@ -2000,6 +2068,8 @@ def _read_aha_card_name(ctx: SrContext, screen: MatLike, slot: int) -> str:
     text = ''.join(r.data for r in ctx.ocr_service.get_ocr_result_list(image=crop)).strip()
     if not text:
         return ''
+    if not via_equip_registry:
+        return text
     eq = get_equip(text)
     return eq.name if eq is not None else text
 
@@ -2143,9 +2213,11 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             avatar_id, _inliers = (identify_character(crop, templates)
                                    if templates is not None else (None, 0))
             # 非空槽 SIFT 仍 miss → 先查阿哈装备卡(分流只放在 miss 侧:
-            # SIFT 立绘库只含角色,装备卡恒 miss;SIFT 能认出的照旧走角色卡,
+            # SIFT 立绘库只含角色,非角色卡恒 miss;SIFT 能认出的照旧走角色卡,
             # 零角色卡回归面),卡框纹样 TM 命中 = 阿哈装备卡(名字带 OCR 判
-            # 条目,费用徽章复用既有读链);纹样不命中维持 unknown 不猜。
+            # 条目,费用徽章复用既有读链);再查特殊效果卡(卡框纹章 TM,
+            # 同构判定;名字带 OCR 原文,无注册表);两纹章均不命中维持
+            # unknown 不猜。
             if avatar_id is None:
                 if _aha_mask_hit_in_crop(crop):
                     _badge = read_shop_card_cost(ctx, scr, i)
@@ -2159,12 +2231,32 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                         x=(rect.x1 + rect.x2) // 2,
                         slot=i,
                         faction='',   # 装备无阵营(已知无,非未知 '?')
-                        name=_read_aha_card_name(ctx, scr, i),
+                        name=_read_shop_card_name(ctx, scr, i,
+                                                  via_equip_registry=True),
                         cost=_cost,
                         star=_star,
                         cost_source=_cost_src,
                         trial=_is_trial,
                         card_type='aha_equip',
+                    )))
+                    continue
+                if _special_crest_hit_in_crop(crop):
+                    _badge = read_shop_card_cost(ctx, scr, i)
+                    # 特殊效果卡无注册表售价可兜底(与装备卡同),失读如实记 0。
+                    _cost, _star, _cost_src = ((_badge, 1, 'badge')
+                                               if _badge is not None
+                                               else (0, 1, COST_SOURCE_ROSTER_FALLBACK))
+                    out.append(ShopSlot(kind='content', card=ShopCard(
+                        x=(rect.x1 + rect.x2) // 2,
+                        slot=i,
+                        faction='',   # 特殊效果卡无阵营(已知无,非未知 '?')
+                        name=_read_shop_card_name(ctx, scr, i,
+                                                  via_equip_registry=False),
+                        cost=_cost,
+                        star=_star,
+                        cost_source=_cost_src,
+                        trial=_is_trial,
+                        card_type='aha_special',
                     )))
                     continue
                 out.append(ShopSlot(kind='unknown'))

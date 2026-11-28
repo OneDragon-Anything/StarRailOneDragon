@@ -77,9 +77,10 @@ def ev_buy_candidates(gold: int, s_reserve: int, shop_cards: list | None,
         if getattr(slot, 'kind', '') != 'content' or card is None:
             continue
         if getattr(card, 'card_type', 'character') != 'character':
-            continue    # 非角色卡(阿哈装备)不进 EV 候选——装备买法未建模,
-                        # 入列会被按角色卡评估误买(与 shop_payload_content_cards
-                        # 同一防线;读数本身走 MCP extras 可见)
+            continue    # 非角色卡(aha_equip 阿哈装备 / aha_special 特殊效果卡)
+                        # 不进 EV 候选——非角色买法未建模,入列会被按角色卡评估
+                        # 误买(与 shop_payload_content_cards 同一防线;读数本身
+                        # 走 MCP extras 可见)
         name = getattr(card, 'char_id', '') or ''
         cost = int(getattr(card, 'cost', 0) or 0)
         star = int(getattr(card, 'star', 1) or 1)

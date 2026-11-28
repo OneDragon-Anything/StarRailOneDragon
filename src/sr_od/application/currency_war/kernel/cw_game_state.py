@@ -900,6 +900,11 @@ class ShopCard:
     # 试用形态标记(与帧版 cw_vocab.ShopCard.trial 同语义,映射透传):
     # 牌面红「试用」标签命中 = True;写入端 = 读链 read_shop_cards。
     trial: bool = False
+    # 卡类(与帧版 cw_vocab.ShopCard.card_type 同语义,映射透传):
+    # 'character'=角色卡(缺省)/'aha_equip'=阿哈装备卡/'aha_special'=特殊
+    # 效果卡;写入端 = 读链 read_shop_cards,转换边 = shop_card_to_container
+    # / 快照恢复(漏斗 shop_payload_content_cards 按本字段滤非角色卡)。
+    card_type: str = 'character'
 
 
 @dataclass(frozen=True)
@@ -942,9 +947,10 @@ def shop_payload_content_cards(payload: ShopPayload | None) -> list:
     即帧时代紧缩读语义(旧列表从不含空位),消费点行为零漂移。坐标系:
     列表下标 = content 序(≠ 物理槽);物理槽直取 = 候选带槽号改造时切换
     (商店域消费点审计面)。
-    **只含角色卡**:阿哈装备卡(card_type='aha_equip')不入——策略域按角色
-    建模(名字查 roster/EV),装备买法未建模,入列会被当角色卡误决(读链
-    已认出的读数走 MCP extras 原样可见,决策学习跟上后再放开)。
+    **只含角色卡**:非角色卡(card_type≠'character':'aha_equip' 阿哈装备卡
+    /'aha_special' 特殊效果卡)不入——策略域按角色建模(名字查 roster/EV),
+    非角色买法未建模,入列会被当角色卡误决(读链已认出的读数走 MCP extras
+    原样可见,决策学习跟上后再放开)。
     """
     if payload is None:
         return []
@@ -1521,7 +1527,9 @@ def shop_card_to_container(card) -> ShopCard:
                     cost_source=str(getattr(card, 'cost_source', '')
                                     or 'roster'),
                     slot=int(getattr(card, 'slot', 0) or 0),
-                    trial=bool(getattr(card, 'trial', False) or False))
+                    trial=bool(getattr(card, 'trial', False) or False),
+                    card_type=str(getattr(card, 'card_type', 'character')
+                                  or 'character'))
 
 
 def shop_cards_to_legacy(cards: list[ShopCard]) -> list:
@@ -1549,7 +1557,8 @@ def shop_cards_to_legacy(cards: list[ShopCard]) -> list:
             cost=int(c.cost or 0),
             star=int(c.star or 1),
             cost_source=str(c.cost_source or 'roster'),
-            trial=bool(c.trial or False)))
+            trial=bool(c.trial or False),
+            card_type=str(getattr(c, 'card_type', 'character') or 'character')))
     return out
 
 

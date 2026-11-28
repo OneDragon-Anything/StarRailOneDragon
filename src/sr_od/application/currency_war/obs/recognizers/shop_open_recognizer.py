@@ -93,6 +93,9 @@ class ShopOpenRecognizer(ScreenRecognizer):
                       'card_type=卡类:character=角色卡(缺省)/aha_equip=阿哈装备卡(红底面具卡框,'
                       '激活羁绊「欢愉」后商店刷新出现——用户口述待实机复核;name=装备名OCR〔注册表规范名优先,失读空串〕、'
                       'faction 恒空串=装备无阵营、star 恒 1 无意义、cost=费用徽章直读〔失读 0〕);'
+                      'aha_special=特殊效果卡(红底剪影卡框+顶部菱形纹章,星神★阿哈角色的商店神迹——'
+                      '用户口述待实机复核;name=效果名OCR原文〔失读空串〕、faction 恒空串=无阵营、'
+                      'star 恒 1 无意义、cost=费用徽章直读〔失读 0〕);'
                       '买光 = [empty×5] 合法真值;unknown = 应为内容但识别失败(决策一律跳过);店未开读不到→None',
         'refresh_probs': '刷新概率条 {费用档: 概率}(read_refresh_probs;读不到→None)',
         'refresh_free_count': '刷新钮免费剩余次数(int|None):免费态 = 钮内渲染数字;'
