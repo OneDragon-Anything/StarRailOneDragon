@@ -1,15 +1,13 @@
 import concurrent.futures
 import os
 import re
+
 from cv2.typing import MatLike
-from typing import Optional, Tuple, List
 
 from one_dragon.base.config.yaml_operator import YamlOperator
-from one_dragon.utils import yolo_config_utils, os_utils
+from one_dragon.utils import os_utils, yolo_config_utils
 from one_dragon.yolo.detect_utils import DetectFrameResult
-from one_dragon.yolo.yolo_utils import get_github_model_download_url
 from one_dragon.yolo.yolov8_onnx_det import Yolov8Detector
-from sr_od.config.model_config import YOLO_RELEASE_TAG
 from sr_od.config.game_const import OPPOSITE_DIRECTION
 
 _EXECUTOR = concurrent.futures.ThreadPoolExecutor(thread_name_prefix='sr_yolo_detector', max_workers=1)
@@ -27,38 +25,45 @@ class SrDetectClass:
 class YoloScreenDetector:
 
     def __init__(self,
-                 sim_uni_model_name: Optional[str] = None,
-                 world_patrol_model_name: Optional[str] = None,
+                 sim_uni_model_download_url: str,
+                 world_patrol_model_download_url: str,
+                 sim_uni_model_name: str | None = None,
+                 world_patrol_model_name: str | None = None,
                  standard_resolution_w: int = 1920,
                  standard_resolution_h: int = 1080
                  ):
+        # 本类不持有上下文，两个模型的下载根地址由构造它的一方按模型配置算好传进来，
+        # 之后每次构造检测器都用这两个地址
+        self.sim_uni_model_download_url: str = sim_uni_model_download_url
+        self.world_patrol_model_download_url: str = world_patrol_model_download_url
+
         self.standard_resolution_w: int = standard_resolution_w
         self.standard_resolution_h: int = standard_resolution_h
 
-        self.sim_uni_yolo: Optional[Yolov8Detector] = None  # 模拟宇宙用的模型
+        self.sim_uni_yolo: Yolov8Detector | None = None  # 模拟宇宙用的模型
         self.sim_uni_model_name: str = sim_uni_model_name
         if sim_uni_model_name is not None:
             self.sim_uni_yolo = Yolov8Detector(
-                model_download_url=get_github_model_download_url(YOLO_RELEASE_TAG),
+                model_download_url=self.sim_uni_model_download_url,
                 model_parent_dir_path=yolo_config_utils.get_model_category_dir('sim_uni'),
                 model_name=sim_uni_model_name,
             )
 
-        self.world_patrol_yolo: Optional[Yolov8Detector] = None  # 锄大地用的模型
+        self.world_patrol_yolo: Yolov8Detector | None = None  # 锄大地用的模型
         self.world_patrol_model_name: str = world_patrol_model_name
         if world_patrol_model_name is not None:
             self.world_patrol_yolo = Yolov8Detector(
-                model_download_url=get_github_model_download_url(YOLO_RELEASE_TAG),
+                model_download_url=self.world_patrol_model_download_url,
                 model_parent_dir_path=yolo_config_utils.get_model_category_dir('world_patrol'),
                 model_name=world_patrol_model_name
             )
 
-        self.last_async_future: Optional[concurrent.futures.Future] = None  # 上一次异步回调
-        self.last_detect_result: Optional[DetectFrameResult] = None  # 上一次识别结果
+        self.last_async_future: concurrent.futures.Future | None = None  # 上一次异步回调
+        self.last_detect_result: DetectFrameResult | None = None  # 上一次识别结果
 
-        self.detect_info_list: List[SrDetectClass] = []  # 所有可识别的信息
+        self.detect_info_list: list[SrDetectClass] = []  # 所有可识别的信息
         self.label_2_class: dict[str, SrDetectClass] = {}
-        self.world_patrol_label_list: List[str] = []  # 锄大地时需要识别的标签
+        self.world_patrol_label_list: list[str] = []  # 锄大地时需要识别的标签
 
         self.read_detect_info()
 
@@ -70,7 +75,7 @@ class YoloScreenDetector:
             return
         self.world_patrol_model_name = model_name
         self.world_patrol_yolo = Yolov8Detector(
-            model_download_url=get_github_model_download_url(YOLO_RELEASE_TAG),
+            model_download_url=self.world_patrol_model_download_url,
             model_parent_dir_path=yolo_config_utils.get_model_category_dir('world_patrol'),
             model_name=model_name,
             gpu=gpu
@@ -84,7 +89,7 @@ class YoloScreenDetector:
             return
         self.sim_uni_model_name = model_name
         self.sim_uni_yolo = Yolov8Detector(
-            model_download_url=get_github_model_download_url(YOLO_RELEASE_TAG),
+            model_download_url=self.sim_uni_model_download_url,
             model_parent_dir_path=yolo_config_utils.get_model_category_dir('sim_uni'),
             model_name=model_name,
             gpu=gpu
@@ -124,7 +129,7 @@ class YoloScreenDetector:
         frame_result = self.detect_should_attack_in_world(screen, detect_time)
         return len(frame_result.results) > 0
 
-    def detect_should_attack_in_world_async(self, screen: MatLike, detect_time: float) -> Tuple[bool, Optional[concurrent.futures.Future]]:
+    def detect_should_attack_in_world_async(self, screen: MatLike, detect_time: float) -> tuple[bool, concurrent.futures.Future | None]:
         """
         异步进行运算，如果上一次还没有结束，则放弃本次运算。
         大世界画面下使用 识别当前的可攻击状态。
@@ -156,8 +161,8 @@ class YoloScreenDetector:
         return len(self.last_detect_result.results) > 0
 
     def get_attack_direction(self, screen: MatLike,
-                             last_direction: Optional[str],
-                             detect_time: float) -> Tuple[bool, str]:
+                             last_direction: str | None,
+                             detect_time: float) -> tuple[bool, str]:
         """
         根据画面结果 判断下一次的攻击方向
         多个候选方向时 优先选上一次反方向的 防止产生的位置越走越远
@@ -181,7 +186,7 @@ class YoloScreenDetector:
                 direction_cnt['w'] = direction_cnt['w'] + 1
                 direction_cnt['s'] = direction_cnt['s'] + 1
 
-        max_direction: Optional[str] = None
+        max_direction: str | None = None
         max_cnt: int = 0
         for direction, cnt in direction_cnt.items():
             if cnt > max_cnt:
@@ -235,8 +240,9 @@ def __debug():
     ctx = SrContext()
     ctx.init_for_world_patrol()
 
-    from one_dragon.utils import debug_utils
     import time
+
+    from one_dragon.utils import debug_utils
     screen = debug_utils.get_debug_image('1')
     ctx.yolo_detector.detect_should_attack_in_world(screen, time.time())
 

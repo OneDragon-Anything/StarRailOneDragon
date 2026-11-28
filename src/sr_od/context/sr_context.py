@@ -231,6 +231,8 @@ class SrContext(OneDragonContext):
         from one_dragon.base.cv_process.cv_service import CvService
         self.cv_service: CvService = CvService(self)
         self.yolo_detector: YoloScreenDetector = YoloScreenDetector(
+            sim_uni_model_download_url=self.model_config.get_model_download_base_url('sim_uni'),
+            world_patrol_model_download_url=self.model_config.get_model_download_base_url('world_patrol'),
             standard_resolution_h=self.project_config.screen_standard_height,
             standard_resolution_w=self.project_config.screen_standard_width
         )

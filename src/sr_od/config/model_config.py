@@ -1,18 +1,7 @@
-import os
-from typing import List
-
-from one_dragon.base.config.config_item import ConfigItem
 from one_dragon.base.config.basic_model_config import BasicModelConfig
-from one_dragon.base.web.common_downloader import CommonDownloaderParam
-from one_dragon.utils import yolo_config_utils
-from one_dragon.yolo.yolo_utils import (
-    get_gitee_model_download_url,
-    get_github_model_download_url,
-)
 
-YOLO_RELEASE_TAG = 'sr_model'
-YOLO_GITHUB_MODEL_DOWNLOAD_URL = get_github_model_download_url(YOLO_RELEASE_TAG)
-YOLO_GITEE_MODEL_DOWNLOAD_URL = get_gitee_model_download_url(YOLO_RELEASE_TAG)
+# 模型的下载选项（下载地址、保存目录、必需文件）由公共包按 config/repository.yml 的
+# 模型资源表统一生成（BasicModelConfig.get_model_options），本文件只放星铁自己的属性。
 
 _DEFAULT_WORLD_PATROL = 'yolov8n-640-simuni-0601'
 _BACKUP_WORLD_PATROL = 'yolov8n-640-simuni-0601'
@@ -87,70 +76,3 @@ class ModelConfig(BasicModelConfig):
         return (self.world_patrol != _DEFAULT_WORLD_PATROL
                 or self.sim_uni != _DEFAULT_SIM_UNI
                 )
-
-
-def get_world_patrol_opts() -> List[ConfigItem]:
-    """
-    获取锄大地模型的选项
-    :return:
-    """
-    models_list = yolo_config_utils.get_available_models('world_patrol')
-    if _DEFAULT_WORLD_PATROL not in models_list:
-        models_list.append(_DEFAULT_WORLD_PATROL)
-
-    config_list: list[ConfigItem] = []
-    for model in models_list:
-        model_dir = yolo_config_utils.get_model_dir('world_patrol', model)
-        zip_file_name: str = f'{model}.zip'
-        param = CommonDownloaderParam(
-            save_file_path=model_dir,
-            save_file_name=zip_file_name,
-            github_release_download_url=f'{YOLO_GITHUB_MODEL_DOWNLOAD_URL}/{zip_file_name}',
-            gitee_release_download_url=f'{YOLO_GITEE_MODEL_DOWNLOAD_URL}/{zip_file_name}',
-            check_existed_list=[
-                os.path.join(model_dir, 'model.onnx'),
-                os.path.join(model_dir, 'labels.csv'),
-            ],
-        )
-        config_list.append(
-            ConfigItem(
-                label=model,
-                value=param,
-            )
-        )
-
-    return config_list
-
-
-def get_sim_uni_opts() -> List[ConfigItem]:
-    """
-    获取模拟宇宙模型的选项
-    :return:
-    """
-    models_list = yolo_config_utils.get_available_models('sim_uni')
-    if _DEFAULT_SIM_UNI not in models_list:
-        models_list.append(_DEFAULT_SIM_UNI)
-
-    config_list: list[ConfigItem] = []
-    for model in models_list:
-        model_dir = yolo_config_utils.get_model_dir('sim_uni', model)
-        zip_file_name: str = f'{model}.zip'
-        param = CommonDownloaderParam(
-            save_file_path=model_dir,
-            save_file_name=zip_file_name,
-            github_release_download_url=f'{YOLO_GITHUB_MODEL_DOWNLOAD_URL}/{zip_file_name}',
-            gitee_release_download_url=f'{YOLO_GITEE_MODEL_DOWNLOAD_URL}/{zip_file_name}',
-            check_existed_list=[
-                os.path.join(model_dir, 'model.onnx'),
-                os.path.join(model_dir, 'labels.csv'),
-            ],
-        )
-        config_list.append(
-            ConfigItem(
-                label=model,
-                value=param,
-            )
-        )
-
-    return config_list
-
