@@ -107,7 +107,7 @@ src/one_dragon/base/screen/
 观察器这一路的规矩：
 
 - **异常不吞**：观察器写状态，吞了会让调用方拿着没写进去的状态去动作。`observe` 抛出的异常由 `analyze` 包成 `AnalyzeScreenError` 往外报。读数转不成 JSON 时只把 `extras` 置空、照常返回，不影响别的内容。
-- **写没写进状态由回执说清**：`state_sync.written` 为真，表示状态容器里的数据可以当这一帧的结果用。为假时 `reason` 是一句说明。通用的三句（常量在 `currency_war/operations/cw_screen/cw_screen_observer.py`）：没有对局上下文（`CwMatchContextBegin` 还没调）、传的是历史图（只读不写对局状态）、识别到没建档的东西（采集停机钩子触发过，原因代码在 `halt_reason`）。个别画面另有自己的，写在那个画面的观察器模块顶部：简报一句（首领名字对不上名单），投资环境两句（没读到环境卡的名字、环境卡的名字对不上名单），投资策略两句（没读到策略卡的名字、策略卡的名字对不上名单），结算一句（结算画面上什么都没读到）。这几种情况都是这一帧状态一步没写，读数照给。
+- **写没写进状态由回执说清**：`state_sync.written` 为真，表示状态容器里的数据可以当这一帧的结果用。为假时 `reason` 是一句说明。通用的三句（常量在 `currency_war/operations/cw_screen/cw_screen_observer.py`）：没有对局上下文（`CwMatchContextBegin` 还没调）、传的是历史图（只读不写对局状态）、识别到没建档的东西（采集停机钩子触发过，原因代码在 `halt_reason`）。个别画面另有自己的，写在那个画面的观察器模块顶部：简报一句（首领名字对不上名单），投资环境两句（没读到环境卡的名字、环境卡的名字对不上名单），投资策略两句（没读到策略卡的名字、策略卡的名字对不上名单），结算一句（结算画面上什么都没读到），开拓商店一句（这个画面的读数不写进对局状态，它在对局状态里没有字段）。前几种情况都是这一帧状态一步没写，读数照给；开拓商店是这个画面本来就没有东西要写，读数照给。
 - **历史图不写状态**：传截图路径读的图不属于正在跑的那一局，读数照给（`extras` 是图里自己的值），对局状态一个字不写。
 - **不判「有没有运行中的任务」，也不加锁**:`analyze` 不查 `run_slot`,也不因为「有任务在跑」拒绝写。依据是货币战争的规矩——bot 运行期间 agent 不会同时来读屏，手动局里 agent 调工具是一件一件执行的（货币战争开发 skill 入口文件 §1.3 铁律）；同一时间只有一个写者是靠用法保证的。
 - **停光标不归观察器**：鼠标由 `analyze` 在截图前统一停到停放点，观察器自己不挪鼠标；它读数链里「再读一帧」的门会自己再截图，这时光标还停在停放点。
@@ -119,6 +119,7 @@ src/one_dragon/base/screen/
 - 投资环境 `货币战争-投资环境`。底层函数 `cw_screen_invest_env_observer.py::observe_invest_env_screen`，认一遍是 `currency_war/obs/cw_invest_env_obs.py::read_invest_env_frame`。
 - 投资策略 `货币战争-投资策略`。底层函数 `cw_screen_invest_strategy_observer.py::observe_invest_strategy_screen`，认一遍是 `currency_war/obs/cw_invest_strategy_obs.py::read_invest_strategy_frame`。
 - 结算三个画面：`货币战争-结算`（带「继续挑战」的那一页）、`货币战争-结算-失败`（败局页）、`货币战争-挑战失败`（团灭页）。底层函数 `cw_screen_settlement_observer.py::observe_settlement_screen`，认一遍是 `currency_war/obs/cw_settlement_obs.py::read_settlement_frame`。bot 这边读结算画面的是战斗等待状态机 `cw_screen_battle_wait.py::CwScreenBattleWait._record_round_outcome`：它调同一个认一遍和同一个上报函数 `report_settlement_frame`，不调底层函数本身——读完和上报之间夹着只有 bot 才有的事（拼遥测行、把第一页暂存的进度并进去、用带稳定门的读法读金币、结算后的条件发放）。
+- 开拓商店 `货币战争-备战-开拓商店`。底层函数 `cw_screen_train_shop_observer.py::observe_train_shop_screen`，认一遍是 `currency_war/obs/cw_trainshop_obs.py::read_trainshop_frame`。这个画面在对局状态里没有字段：底层函数只读不写，回执恒为「没写」并带这个画面的原因（「开拓商店的读数不写进对局状态，看读数就行」）。bot 的买卡、全部刷新两个动作 op 点之前和点之后只读认一遍所在模块里自己要用的那一小块。
 
 ## 画面额外识别器（per-screen recognizer）
 
@@ -130,7 +131,7 @@ src/one_dragon/base/screen/
 - **并发安全(关键)**:识别器这条路不写状态,`analyze_screen` 也不查 `run_slot`,所以 `recognize` 必须是**纯读**:不写 `self.`、不写模块全局、不读写 `cw_match.session`。要写状态的画面走上一节的观察器,不往识别器里加。
 - 新增画面识别器（怎么写 / 放哪 / 契约）见 [screen-recognizers.md](screen-recognizers.md)。
 
-现在还登记着识别器的货币战争画面：开拓商店 `货币战争-备战-开拓商店`、位面详情 `货币战争-位面详情`。这份清单和上一节末尾的观察器清单是互补的：一个画面从这里挪到上一节，就是把它统一成了「两边调同一个函数」。统一以前别往识别器里加新的读法。
+现在还登记着识别器的货币战争画面：位面详情 `货币战争-位面详情`。这份清单和上一节末尾的观察器清单是互补的：一个画面从这里挪到上一节，就是把它统一成了「两边调同一个函数」。统一以前别往识别器里加新的读法。
 
 ## 适配器
 

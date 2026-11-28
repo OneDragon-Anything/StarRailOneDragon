@@ -1,8 +1,9 @@
 """开拓商店(银轨商店)面板读数层:余额 / 四商品槽结构化读卡 / 帕姆王进度。
 
-``analyze_screen`` 对「货币战争-备战-开拓商店」的 extras 读数主体(obs/recognizers
-注册的 :class:`~sr_od.application.currency_war.obs.recognizers.train_shop_recognizer.
-TrainShopPanelRecognizer` 与后续画面 op 共用本模块,单一实现)。结构仿金币商店
+入口是 :func:`read_trainshop_frame`(认一遍:面板 + 余额 + 帕姆王进度)。读这个画面的两处用的都是本模块:
+MCP 的画面观察器读整个面板(经 ``observe_train_shop_screen``,operations/cw_screen/
+cw_screen_train_shop_observer.py);bot 的买卡、全部刷新两个动作 op 点之前和点之后只读自己要用的
+那一小块(某一格的名字行、「全部刷新」在第几格、余额、帕姆王进度)。结构仿金币商店
 ``read_shop_cards`` 同构:定长槽数组 + {kind, card} 元素,差异面:
 
 - 槽带 = 定长 4 槽商品混合池;「全部刷新」钮**轮转占位**——可占 1-4 任一槽
@@ -46,7 +47,7 @@ panel_showcase_r13、panel_showcase_deadlock_r13):
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING
 
 import cv2
@@ -477,3 +478,28 @@ def _slot_to_json(slot: TrainShopSlot) -> dict:
     """TrainShopSlot → JSON dict(仿金币商店 _shop_slots_to_json)。"""
     return {'kind': slot.kind,
             'card': asdict(slot.card) if slot.card is not None else None}
+
+
+@dataclass
+class TrainShopFrameReading:
+    """开拓商店一帧的读数(认一遍的产物)。每一项都是读这一帧时的值;读不到的是空,不伪造。"""
+
+    #: 面板读数,键 ``mode`` / ``shop_cards`` / ``refresh_slot`` / ``showcase_card``
+    #: (各键的内容见 :func:`read_trainshop_panel`;已经是能直接转成 JSON 的形状)。
+    panel: dict = field(default_factory=dict)
+    #: 开拓力余额。
+    balance: int | None = None
+    #: 帕姆王累计消费进度 (当前, 目标);画面上没有这一块或读不出是 ``None``。
+    pam_progress: tuple[int, int] | None = None
+
+
+def read_trainshop_frame(ctx: SrContext, screen: MatLike) -> TrainShopFrameReading:
+    """认一遍:从一张开拓商店截图读出面板、余额、帕姆王进度。
+
+    不点击、不截图、不写状态——对局状态里没有开拓商店的字段,没有东西可写
+    (bot 的买卡、刷新结果走动作上报,不往状态容器里写面板读数)。
+    """
+    return TrainShopFrameReading(
+        panel=read_trainshop_panel(ctx, screen),
+        balance=read_trainshop_balance(ctx, screen),
+        pam_progress=read_pam_progress(ctx, screen))

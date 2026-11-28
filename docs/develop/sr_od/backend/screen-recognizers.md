@@ -82,7 +82,7 @@ class FooRecognizer(ScreenRecognizer):
 
 参考实现（都在 `currency_war/obs/recognizers/`，不同纯读策略）：
 
-- 货币战争的备战家族、简报、投资环境、投资策略、结算三个画面**没有识别器**：它们登记了画面观察器，bot 那边读同一个画面用的也是同一段读法（见 [architecture.md](architecture.md)「画面观察器」节）。
+- 货币战争的备战家族、简报、投资环境、投资策略、结算三个画面、开拓商店**没有识别器**：它们登记了画面观察器，bot 那边读同一个画面用的也是同一段读法（见 [architecture.md](architecture.md)「画面观察器」节）。
 
 游戏业务侧参考（SIFT 头像识别 + tab 态分支）：
 
