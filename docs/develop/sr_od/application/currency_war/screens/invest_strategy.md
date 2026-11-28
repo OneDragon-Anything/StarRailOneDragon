@@ -19,12 +19,12 @@
 
 1. 入口识别标志复探窗(语义):首帧探测「标识-请选择投资策略」,miss → 可中断睡眠 0.8s × 4 次复探;超窗仍 miss = `entry_ok=False` → 观察 node round_retry 有界自愈(观察 node `node_max_retry_times=10` 预算内,不炸 op);
 2. 调底层函数 `operations/cw_screen/cw_screen_invest_strategy_observer.py::observe_invest_strategy_screen` 一次。MCP 的 `analyze_screen` 在投资策略画面上调的也是它(画面观察器 `InvestStrategyObserver`):识别只有这一段,两边只是调用方不同。它做两步:
-   - 认一遍 `obs/cw_invest_strategy_obs.py::read_invest_strategy_frame`:同一帧读卡名(`read_invest_strategy_card_names`:建档区域「区域-卡名行」OCR,2 到 10 字含汉字,按画面从左到右)+ 逐卡刷新剩余计数(`read_invest_refresh_counts(..., 'strategy')`,x 就近配对到槽,读缺 = None)。卡名不归一,读到什么名字就交回什么名字——策略的名单只收了一部分卡,这是 op-layer.md §1.1 登记在册的待修问题;
-   - 上报:有对局上下文且读到了卡名时 `report_screen_invest_strategy_obs`——候选写 `invest_strategy_opts`,逐卡剩余合并写 `strategy_refresh_left`(观察写端,键 = 规范卡名,读缺键跳写)。模拟后端那条路上后端自己已经上报过,画面 op 不再报一遍。
+   - 认一遍 `obs/cw_invest_strategy_obs.py::read_invest_strategy_frame`:同一帧读卡名(`read_invest_strategy_card_names`:建档区域「区域-卡名行」OCR,2 到 10 字含汉字,按画面从左到右)+ 逐卡刷新剩余计数(`read_invest_refresh_counts(..., 'strategy')`,x 就近配对到槽,读缺 = None)。卡名再经 `standardize_invest_strategy_options` 两段转换归一(观察标准化门,规范 = op-layer.md §1.1):形变归一 `normalize_invest_name` 精确命中名单 → 不中再 `lcs_resolve_strict`(下限 `STRATEGY_LCS_THRESHOLD` ∧ 最高/次高分差 ≥ `STRATEGY_LCS_AMBIGUITY_MARGIN`;读到的比归到的名单名长、而名单里有更长的名字把它整个包含在内时也失败——名单里有「固定理财」「固定理财+」这类只差一个加号的名字,多出来的字分不清);任一张对不上名单、或两张对上同一个名字 = 归一失败;
+   - 上报:读到了卡名但归一失败 = 这一步不做,交回失败(画面 op 的观察节点 round_fail 整函数早退,交主循环重观察);其余情况下有对局上下文且读到了卡名时 `report_screen_invest_strategy_obs`——候选(名单里的规范名)写 `invest_strategy_opts`,逐卡剩余合并写 `strategy_refresh_left`(观察写端,键 = 规范卡名,读缺键跳写)。模拟后端那条路上后端自己上报,画面 op 不另报。
 
 (旧 1s 稳定帧已删,读缺自愈 = 复探窗 + 外循环重派;空候选 → 决策动作 node round_fail 显式失败,见 §2/§5。)
 
-观察 payload = `CwScreenInvestStrategyObs`(`entry_ok`/`options`/`refresh_slots`/`screen`,住 `kernel/cw_screen_report/invest_strategy.py`)。传历史图或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`invest_strategy_extras_of`)从同一份读数拼出,键集 = `INVEST_STRATEGY_EXTRAS_DOC`(`strategies` 卡名、`refresh_counts` 逐卡刷新次数)。决策零参读状态容器槽,刷新闸直接消费 obs 携带余量。
+观察 payload = `CwScreenInvestStrategyObs`(`entry_ok`/`options`/`refresh_slots`/`screen`,住 `kernel/cw_screen_report/invest_strategy.py`)。传历史图或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`invest_strategy_extras_of`)从同一份读数拼出,键集 = `INVEST_STRATEGY_EXTRAS_DOC`(`strategies` 卡名、画面上的写法;`refresh_counts` 逐卡刷新次数)。决策零参读状态容器槽,刷新闸直接消费 obs 携带余量。
 
 ## 4. 动作面
 

@@ -3,7 +3,8 @@
 
 观察 node = 入口识别标志复探窗(有界自愈:复探窗内自愈、超窗
 round_retry 消耗观察 node 预算)→ 调底层函数 ``observe_invest_strategy_screen``
-一次(同目录 cw_screen_invest_strategy_observer.py:认一遍 = 3 张卡名 + 逐卡
+一次(同目录 cw_screen_invest_strategy_observer.py:认一遍 = 3 张卡名〔归一成名单里的规范名,
+任一张对不上名单或两张同名 = 这一轮失败,零写零上报交回重观察〕+ 逐卡
 刷新剩余次数,零稳定帧等待——用户裁定「不要 1s 稳定帧」;再经
 ``report_screen_invest_strategy_obs`` 落状态容器〔候选 ``invest_strategy_opts`` +
 逐卡剩余 ``strategy_refresh_left`` 观察写端〕;``analyze_screen`` 在投资策略
@@ -165,20 +166,25 @@ class CwScreenInvestStrategy(CwOperation):
         # ——恰是本复探窗要容忍的形态边缘)。
         return hit
 
-    def _observe_frame(self) -> CwScreenInvestStrategyObs:
+    def _observe_frame(self) -> 'CwScreenInvestStrategyObs | OperationRoundResult':
         """入口识别标志复探窗 + 调底层函数一次(观察轮读链)。零稳定帧等待(用户裁定
        );读数和写状态都在底层函数里。读缺 = 对应槽 None,
         由复探窗/外循环重派自愈;超窗 = entry_ok False(调用方 round_retry
-        有界自愈)。"""
+        有界自愈);卡名归一失败 = round_fail(调用方原样交回)。"""
         if not self._ensure_entry_screen():
             return CwScreenInvestStrategyObs(entry_ok=False, options=[])
         return self._observe_live()
 
-    def _observe_live(self) -> CwScreenInvestStrategyObs:
-        """实机读链:自己重新截一张,调底层函数一次(认一遍 + 上报;sim 生成器产物不走本链)。"""
+    def _observe_live(self) -> 'CwScreenInvestStrategyObs | OperationRoundResult':
+        """实机读链:自己重新截一张,调底层函数一次(认一遍 + 上报;sim 生成器产物不走本链)。
+
+        卡名归一失败(含两张卡对上同一个名字)= round_fail 早退(零写零上报),结束本次访问、交回重观察。"""
         result = observe_invest_strategy_screen(
             self.ctx, self.screenshot(), session=self._session())
-        return result.invest_strategy
+        obs = result.invest_strategy
+        if result.names_unlisted or obs is None:
+            return self.round_fail('投资策略候选标准化失败(零写零上报,交回重观察)')
+        return obs
 
     def _session(self) -> 'StrategySession | None':
         match = getattr(self.ctx, 'cw_match', None)
@@ -194,10 +200,12 @@ class CwScreenInvestStrategy(CwOperation):
         写状态容器:候选 + 逐卡剩余)→ obs 挂实例属性。
 
         读屏点改道(sim 统一 3.3 金路径生成器批):装了后端 → 生成器产物
-        (entry_ok 恒真,模拟后端自己已经上报过一遍,这里不再报);否则实机读链
+        (entry_ok 恒真,上报归模拟后端);否则实机读链
         (``_observe_frame``,入口识别标志复探窗 + 调底层函数一次)。"""
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenInvestStrategy.SCREEN_NAME, self._observe_frame)
+        if isinstance(obs, OperationRoundResult):
+            return obs   # 卡名归一失败:实机读链交回的失败结果原样交回主循环重新观察
         if not obs.entry_ok:
             return self.round_retry('投资策略屏未稳定,复探超窗重试')
         self._obs = obs

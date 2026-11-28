@@ -37,15 +37,16 @@ if TYPE_CHECKING:
     )
     from sr_od.context.sr_context import SrContext
 
-#: 回执原因,一句,由本模块的观察器产生。
+#: 回执原因,两句,都由本模块的观察器产生。
 STRATEGY_NAMES_UNREAD_REASON: str = '没读到策略卡的名字，本帧的状态不可用'
+STRATEGY_NAMES_UNLISTED_REASON: str = '策略卡的名字对不上名单，本帧的状态不可用'
 
 #: 给 agent 看的字段说明(键集 = ``invest_strategy_extras_of`` 返回的键集)。
 INVEST_STRATEGY_EXTRAS_DOC: dict[str, str] = {
-    'strategies': '三张候选策略卡的名字 list,按画面从左到右,画面上的原名;读不到是 []。'
+    'strategies': '候选策略卡的名字 list(最多三张),按画面从左到右,是画面上的写法;一张都没读到是 []。'
                   '名字对应的效果用 MCP cw_invest_lookup 查。',
-    'refresh_counts': '逐卡刷新剩余次数 list,和 strategies 一一对应(同一个下标是同一张卡);'
-                      '那张卡读不到是 null。每张卡各有一个刷新钮,次数各算各的。',
+    'refresh_counts': '每张卡各剩几次刷新 list,和 strategies 一一对应(同一个位置是同一张卡);'
+                      '那张卡的次数读不到时是 null。每张卡各有一个刷新按钮,次数各算各的。',
 }
 
 
@@ -55,13 +56,18 @@ class InvestStrategyObservation:
 
     #: 这一帧的全部读数。
     reading: InvestStrategyFrameReading
-    #: 上报用的载荷(模拟后端的生成器产的也是它)。没读到卡名时是空候选的载荷。
-    invest_strategy: CwScreenInvestStrategyObs
+    #: 上报用的载荷(模拟后端的生成器产的也是它)。没读到卡名时是空候选的载荷;读到了但对不上名单时是 ``None``。
+    invest_strategy: CwScreenInvestStrategyObs | None
 
     @property
     def names_unread(self) -> bool:
-        """一张卡的名字都没读到(这一帧状态容器一个字不写)。"""
+        """一张卡的名字都没读到。"""
         return not self.reading.options
+
+    @property
+    def names_unlisted(self) -> bool:
+        """读到了卡名,但归一失败(有的对不上名单,或者两张对上了同一个名字):这一帧观察失败。"""
+        return bool(self.reading.options) and self.reading.options_canonical is None
 
 
 def invest_strategy_extras_of(reading: InvestStrategyFrameReading) -> dict:
@@ -88,11 +94,12 @@ def observe_invest_strategy_screen(
 
     它做两步:
 
-    1. 认一遍:调 :func:`read_invest_strategy_frame` 读这一帧的全部读数(卡名 + 逐卡刷新次数)。
-    2. 上报:组载荷 ``CwScreenInvestStrategyObs``(没读到卡名时是空候选的载荷,画面 op 的决策节点据此显式失败);
-       ``session`` 不为空且读到了卡名时调 ``report_screen_invest_strategy_obs``——卡名写 ``invest_strategy_opts``,
-       逐卡次数写 ``strategy_refresh_left``;某张卡的次数读不到时那一张不写。这个画面没有「读到了但归一失败」的分支
-       (卡名不归一)。
+    1. 认一遍:调 :func:`read_invest_strategy_frame` 读这一帧的全部读数(卡名 + 归一 + 逐卡刷新次数)。
+    2. 上报:读到了卡名但归一失败 → 什么都不写,交回失败(错名写进状态会一路传到选卡决策;bot 的画面 op
+       收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——没读到卡名时是空候选的载荷,画面 op 的
+       决策节点据此显式失败;``session`` 不为空且读到了卡名时调 ``report_screen_invest_strategy_obs``:
+       卡名(名单里的规范名)写 ``invest_strategy_opts``,逐卡次数写 ``strategy_refresh_left``,某张卡的次数
+       读不到时那一张不写。
 
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
     一步都不写——一张旧图的读数不属于正在跑的那一局。
@@ -103,23 +110,25 @@ def observe_invest_strategy_screen(
         session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
 
     Returns:
-        观察载体:读数、上报用的载荷。没读到卡名看 ``names_unread``。
+        观察载体:读数、上报用的载荷。没读到卡名看 ``names_unread``,归一失败看 ``names_unlisted``。
     """
     if session is not None and not frame_is_live():
         session = None
     reading = read_invest_strategy_frame(ctx, screen)
-    # 没读到卡名时也交回空候选的载荷:画面 op 的决策节点据此显式失败(候选读缺)。
-    payload = CwScreenInvestStrategyObs(
+    obs = InvestStrategyObservation(reading=reading, invest_strategy=None)
+    if obs.names_unlisted:
+        log.warning('[cw-strat] 卡名归一失败,本帧不写状态: %s', [n for n, _x, _y in reading.options])
+        return obs
+    canonical = reading.options_canonical or []
+    obs.invest_strategy = CwScreenInvestStrategyObs(
         entry_ok=True,
-        options=list(reading.options),
+        options=[(name, x, y) for name, x, y in canonical],
         refresh_slots=list(reading.refresh_slots),
         screen=screen)
-    if not reading.options:
-        log.warning('[cw-strat] 没读到策略卡名,本帧不写状态')
-    elif session is not None:
+    if session is not None and not obs.names_unread:
         # ===== 上报:写语句只在这里 =====
-        report_screen_invest_strategy_obs(gs_of_ctx(ctx, session), payload)
-    return InvestStrategyObservation(reading=reading, invest_strategy=payload)
+        report_screen_invest_strategy_obs(gs_of_ctx(ctx, session), obs.invest_strategy)
+    return obs
 
 
 class InvestStrategyObserver(CwScreenObserverBase[InvestStrategyObservation]):
@@ -135,8 +144,12 @@ class InvestStrategyObserver(CwScreenObserverBase[InvestStrategyObservation]):
         return observe_invest_strategy_screen(ctx, image, session=session)
 
     def unwritten_reason(self, obs: InvestStrategyObservation) -> str | None:
-        """没读到卡名的那一帧没写;读数照样给 agent。"""
-        return STRATEGY_NAMES_UNREAD_REASON if obs.names_unread else None
+        """没读到卡名、或者卡名对不上名单的那一帧没写;读数照样给 agent。"""
+        if obs.names_unread:
+            return STRATEGY_NAMES_UNREAD_REASON
+        if obs.names_unlisted:
+            return STRATEGY_NAMES_UNLISTED_REASON
+        return None
 
     def extras_of(self, obs: InvestStrategyObservation) -> dict:
         """把这一帧的读数拼成给 agent 看的结果。"""

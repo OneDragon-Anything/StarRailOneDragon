@@ -12,8 +12,8 @@ sim 重构为「游戏后端」(SimBackend)后,流程侧与后端的全部替换
 ``visible`` 问询):
 - ``screen_identity()`` —— 后端画面状态机答当前 screen_info 档名;
 - ``observe(screen_name)`` —— 生成器直出该屏 ``CwScreenXxxObs`` 形状产物
-  (消费方 = 画面 op 读屏点,产物必须经 ``cw_screen_report`` 同名上报函数
-  落状态容器,写通道铁律 = sim-design.md §6.2);
+  (消费方 = 画面 op 读屏点;产物在后端里已经经 ``cw_screen_report`` 同名上报函数
+  落状态容器,画面 op 不用再报,写通道铁律 = sim-design.md §6.2);
 - ``node_sequence()`` —— 备战节点条读点答口(状态副本合成节点行;消费方
   = 守卫的画面稳定判据与接管补采委派链,查询面零状态容器写);
 - ``plane_intel_view()`` —— 位面详情屏呈现面答口(接管补采识别管线的
@@ -147,7 +147,7 @@ def screen_identity() -> str:
 
 
 def observe(screen_name: str) -> Any:
-    """生成器直出该屏观察产物(消费方必须经同名上报函数落状态容器)。"""
+    """生成器直出该屏观察产物(后端里已经经同名上报函数落状态容器,画面 op 不用再报)。"""
     return _require_backend().observe(screen_name)
 
 
