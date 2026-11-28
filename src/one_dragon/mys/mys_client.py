@@ -348,33 +348,49 @@ class MysClient:
 
     # ---- 通用业务请求 ----
 
-    def request(self, path_or_url: str, query: dict) -> dict:
-        """通用 mys GET（单请求，无重试）：game_record 基座相对路径或白名单
-        绝对 URL；头 = game_record 头 + 设备头 + Cookie 罐全量，DS2 按查询
-        参数签名。响应 Set-Cookie 在响应处理入口滚动入罐并续存（保留 expired
+    def request(self, path_or_url: str, query: dict, body: dict | None = None) -> dict:
+        """通用 mys GET/POST（单请求，无重试）：game_record 基座相对路径或
+        白名单绝对 URL；头 = game_record 头 + 设备头 + Cookie 罐全量，DS2 按
+        查询参数签名（POST 时 b 段 = 实际发送串，见下）。响应 Set-Cookie 在
+        响应处理入口滚动入罐并续存（保留 expired
         标记——flow.md §4.4「无论成败都收取」口径，服务端滚动下发不因业务失败
         而中断）；retcode 命中 ``SESSION_EXPIRED_RETCODES``
         抛 MysSessionExpired；1034 落入通用非 0 分支按裸 MysApiError 抛出
         （1034 验证链为后续迭代事项）；成功返回
-        data 字段（非 dict 视为空）。"""
+        data 字段（非 dict 视为空）。
+
+        Args:
+            body: None = GET（默认）；dict = POST，body 以紧凑 JSON（无空格
+                分隔符）序列化后发送，DS2 的 b 段取**同一字符串**（b 与实际
+                发送内容自洽口径，flow.md §4.1）。
+        """
         url = _resolve_request_url(path_or_url)
         if query:
             # URL query 串与 DS2 的 q 必须同源同编码（服务端按解析后的参数重算
             # DS 校验，参考实现两侧同用 URLSearchParams 口径）——复用签名模块
             # 的同一纯函数保证两侧逐字节一致，避免第二份编码实现漂移
             url = f'{url}?{_build_query_string(query)}'
+        body_bytes: bytes | None = None
+        if body is None:
+            ds_value = ds_record(query)
+        else:
+            # b 与发送串同源：同一字符串既进 DS 也进请求体（flow.md §4.1）
+            body_str = json.dumps(body, ensure_ascii=False, separators=(',', ':'))
+            body_bytes = body_str.encode('utf-8')
+            ds_value = ds_record(query, body_str)
         headers: dict[str, str] = {
             'Content-Type': CONTENT_TYPE_JSON,
             'User-Agent': USER_AGENT_DESKTOP_CHROME,
             'x-rpc-app_version': RECORD_X_RPC_APP_VERSION,
             'x-rpc-client_type': RECORD_X_RPC_CLIENT_TYPE,
             'Referer': RECORD_REFERER,
-            'ds': ds_record(query),
+            'ds': ds_value,
         }
         headers.update(self._device.get_headers())
         if self._jar:
             headers['Cookie'] = '; '.join(f'{name}={value}' for name, value in self._jar.items())
-        result = self._http_send(url, 'GET', headers, None)
+        method = 'GET' if body is None else 'POST'
+        result = self._http_send(url, method, headers, body_bytes)
         # 滚动收取在业务分诊之前（flow.md §4.4「无论成败都收取」口径）：非 2xx /
         # 非 JSON 响应的 Set-Cookie 同样入罐续存，后才做业务分诊
         rolling = _extract_set_cookie_pairs(result.headers)

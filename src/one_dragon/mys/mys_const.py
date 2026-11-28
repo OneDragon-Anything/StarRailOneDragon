@@ -67,10 +67,12 @@ DEVICE_PLATFORM_VALUE: str = '4'
 
 # ---- 主机白名单（仅允许 https；契约见 docs/develop/one_dragon/mys/README.md 模块表 mys_const 行）----
 # 与参考实现 ALLOWED 的差异：换入 public-data-api.mihoyo.com 供 getFp；
-# 弃 bbs-api.miyoushe.com（本迭代无该域请求，角色发现走 api-takumi 本就在名单内）。
+# 换入 act-api-takumi.mihoyo.com（随公共包同步带入，本仓库目前没有调用方）；
+# 弃 bbs-api.miyoushe.com（角色发现走 api-takumi 本就在名单内）。
 HOST_WHITELIST: frozenset[str] = frozenset({
     'passport-api.miyoushe.com',
     'api-takumi.mihoyo.com',
     'api-takumi-record.mihoyo.com',
     'public-data-api.mihoyo.com',
+    'act-api-takumi.mihoyo.com',
 })

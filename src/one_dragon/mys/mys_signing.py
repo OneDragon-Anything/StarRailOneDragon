@@ -4,7 +4,7 @@
 - 登录 DS（miyoushe-api-flow.md §2.3）：``{t},{r},{md5(salt={LOGIN_SALT}&t={t}&r={r})}``，
   t 默认秒级时间戳、r 默认 6 位小写 hex；
 - game_record DS2（miyoushe-api-flow.md §4.1）：``{t},{r},{md5(salt={RECORD_SALT}&t={t}&r={r}&b={b}&q={q})}``，
-  本模块只服务 GET 形态（b 恒空串）；q = 参数按 key 排序后做
+  GET 形态 b 恒空串；POST 形态 b = 实际发送字符串；q = 参数按 key 排序后做
   application/x-www-form-urlencoded 序列化再以 ``&`` 拼接，序列化规则与参考实现
   ``URLSearchParams.toString()`` 逐字节一致（Node 24 实测：空格 → ``+``；
   仅 ``[A-Za-z0-9*-._]`` 原样保留，其余字节一律大写十六进制百分号编码，
@@ -56,8 +56,16 @@ def _build_query_string(query: dict) -> str:
     排序与参考实现 ``Object.entries(query).sort(([a],[b])=>a.localeCompare(b))``
     等价：本项目 query 键均为 ASCII 小写蛇形命名，码点序与 localeCompare 序
     在该键域内一致。值统一 str()（与 JS URLSearchParams 对值自动字符串化同口径）。
+    值为 list/tuple 时按序展开为同键多值对（JS URLSearchParams append 语义；
+    URL 与 DS 的 q 两侧同一本函数产出、天然自洽）。
     """
-    pairs = sorted(query.items(), key=lambda item: str(item[0]))
+    expanded: list[tuple[str, object]] = []
+    for key, value in query.items():
+        if isinstance(value, (list, tuple)):
+            expanded.extend((str(key), item) for item in value)
+        else:
+            expanded.append((str(key), value))
+    pairs = sorted(expanded, key=lambda item: item[0])  # 同键保持展开序（Python 排序稳定）
     return '&'.join(
         f'{_form_urlencode(str(key))}={_form_urlencode(str(value))}'
         for key, value in pairs
@@ -81,11 +89,13 @@ def ds_login(t: int | None = None, r: str | None = None) -> str:
     return f'{t_value},{r_value},{digest}'
 
 
-def ds_record(query: dict, t: int | None = None, r: int | None = None) -> str:
-    """game_record DS2（GET 形态，b 恒空；签名串口径 miyoushe-api-flow.md §4.1）。
+def ds_record(query: dict, body: str = '', t: int | None = None, r: int | None = None) -> str:
+    """game_record DS2（签名串口径 miyoushe-api-flow.md §4.1）。
 
     Args:
         query: URL 参数字典；q 按 key 排序 + URL 编码后参与签名。
+        body: POST 的 b 段 = 实际发送字符串（与发送字节自洽，flow.md §4.1；
+            服务端按解析后内容重算，自洽即可）；GET 恒空串（默认）。
         t: 秒级时间戳；None 取当前时间。可注入以复现测试向量。
         r: [100001, 200000] 整数；None 随机生成。可注入以复现测试向量。
 
@@ -94,8 +104,7 @@ def ds_record(query: dict, t: int | None = None, r: int | None = None) -> str:
     """
     t_value = int(time.time()) if t is None else t
     r_value = secrets.randbelow(_RECORD_R_RANGE) + _RECORD_R_MIN if r is None else r
-    # b 恒空串（GET）：本模块只签 GET 形态；POST 的 b=实际发送串由调用层组装后再签
-    raw = f'salt={RECORD_SALT}&t={t_value}&r={r_value}&b=&q={_build_query_string(query)}'
+    raw = f'salt={RECORD_SALT}&t={t_value}&r={r_value}&b={body}&q={_build_query_string(query)}'
     digest = hashlib.md5(raw.encode('utf-8')).hexdigest()
     return f'{t_value},{r_value},{digest}'
 
