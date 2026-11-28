@@ -598,50 +598,77 @@ def _level_trusted(ctx: SrContext) -> bool | None:
         return None
 
 
-def read_deployed_rows(ctx: SrContext, screen: MatLike, templates: AvatarTemplates,
-                       level: int | None = None,
-                       ) -> tuple[list[tuple[int, Unit]], list[tuple[int, Unit]]]:
-    """舞台已上阵角色(前排 4 + 后排 N)→ (前排命中对,后排命中对)
-    (P6 直产;命中对 = ``(排内 1 基槽号, Unit)``——
-    Unit 无槽位信息位,位置随读链槽位对承载,状态容器写端经
-    ``cw_game_state.deployed_view_of_hits`` 合一落视图)。
+def identify_deployed_row(
+    ctx: SrContext, screen: MatLike, templates: AvatarTemplates, layout: dict,
+    session=None,
+) -> tuple[list[tuple[int, Unit]], list[tuple[int, Unit]], list[tuple[int, Rect]] | None]:
+    """只认人:前排、后排角色 → ``(前排命中对, 后排命中对, 后排读的时候用的槽位表)``。
 
-    空槽 / 未识别 → 不进该排命中列表(双行全空 = 失读,调用方走 carried,
-    宁缺勿造)。排归属 = 本函数行参直接承载。
-    用途:离线重建 / 漂移恢复(**不进 read_game_state**;见模块 docstring)。
-    布局选档 **cap 差公式 + CV 双通道**(旧 level 驱动已废——run 26
-    lv8 无召唤物局按 8 格读板失真实证):select_back_layout 现读 read_deploy_cap
-    (未传 level 时 session 等级链);读不到 → 6 槽基线。
-    **布局未知态**(15 号稿 §3.2④):单帧未知 → 只返前排(跳过后排读,
-    后排命中恒空表);冻结帧(连续 3 未知)→ 读类退 6 档基线继续读;每帧
-    JSONL 保留证据在 resolve 侧。level_trusted 接入调用:未显式传 level 时取状态容器
-    level authoritative 位(``_level_trusted``,derived 帧公式通道弃权)。
+    命中对 = ``(排内 1 基槽号, Unit)``(Unit 无槽位信息位,位置随读链槽位对承载,状态容器写端经
+    ``cw_game_state.deployed_view_of_hits`` 合一落视图);空槽、认不出 → 不进命中列表(宁缺勿造)。
+    纯计算:没有文字识别、不写日志和证据、不看帧标记,可以放进工作线程。认完以后的处理
+    (后排格数没建档时留证、系统单位布局自检)在 :func:`after_deployed_row_read`,只回主线程跑。
+
+    :param layout: :func:`cw_back_layout.resolve_back_slots` 的返回,由调用方在主线程先算好传进来
+        (这里不再调它——它带文字识别、会留证、会写状态,不能进工作线程)。后排读不读、按哪个
+        档位读全看它:单帧未知(``unknown`` 真、``frozen`` 假)→ 只认前排,后排命中恒空表、槽位表
+        为 None;冻结(连续未知达到上限)→ 退 6 格基线继续认(读面可重读可纠正,下一帧覆盖;写类
+        冻结在消费面 cw_op_deploy 侧);已知 → 按档位前缀取槽位表,画面档缺档退 6 格基线。
+    :param session: 局会话。传了认角色走三层漏斗(:func:`identify_slots_tiered`,漏斗状态挂在
+        会话上,读和写都在这一次调用里),不传走全库(:func:`identify_slots`)。
+    :return: ``(前排命中对, 后排命中对, 后排槽位表)``;槽位表为 None = 后排没读。
     """
     from sr_od.application.currency_war.obs.cw_back_layout import (
         back_row_slot_rects_ctx,
         fallback_back_slots,
-        resolve_back_slots,
     )
-    # 消费接入调用(15 号稿 §3.2①):显式传 level = 调用方自declare的读数,可信位
-    # 不越权代判(None=现行为);未传 = 走 session 等级链 → 接状态容器 level
-    # authoritative 位可信门(derived/启发式帧公式通道弃权)。
-    _lt = None if level is not None else _level_trusted(ctx)
-    _lay = resolve_back_slots(ctx, screen, level=level, level_trusted=_lt)
-    if _lay.get('unknown') and not _lay.get('frozen'):
-        # 单帧未知):跳过后排身份读(宁缺勿造,同 paddle None
-        # 对齐跳过先例);JSONL 保留证据(resolve 侧每帧落证)。
-        front = identify_slots(screen, templates, _ctx_slots(ctx, '前排', 4),
-                               'front',
+    if layout.get('unknown'):
+        back_slots = fallback_back_slots() if layout.get('frozen') else None
+    else:
+        back_slots = back_row_slot_rects_ctx(ctx, layout['prefix']) or fallback_back_slots()
+    if session is None:
+        front = identify_slots(screen, templates, _ctx_slots(ctx, '前排', 4), 'front',
                                min_inliers=_DEPLOYED_MIN_INLIERS,
                                live_only=_DEPLOYED_LIVE_ONLY,
                                center_gate=_DEPLOYED_CENTER_GATE)
-        return front, []
-    if _lay.get('unknown'):
-        # 冻结帧读类(④ B2):退 6 档基线继续读(读面可重读可纠正,
-        # 下一帧覆盖;写类冻结在消费面 cw_op_deploy 侧)。
-        back_slots = fallback_back_slots()
     else:
-        back_slots = back_row_slot_rects_ctx(ctx, _lay['prefix']) or fallback_back_slots()
+        front = identify_slots_tiered(session, screen, templates, _ctx_slots(ctx, '前排', 4),
+                                      'front',
+                                      min_inliers=_DEPLOYED_MIN_INLIERS,
+                                      live_only=_DEPLOYED_LIVE_ONLY,
+                                      center_gate=_DEPLOYED_CENTER_GATE)
+    if back_slots is None:
+        return front, [], None   # 单帧未知:跳过后排身份读(宁缺勿造,同 paddle None 对齐跳过先例)
+    if session is None:
+        back = identify_slots(screen, templates, back_slots, 'back',
+                              min_inliers=_DEPLOYED_MIN_INLIERS,
+                              live_only=_DEPLOYED_LIVE_ONLY,
+                              center_gate=_DEPLOYED_CENTER_GATE)
+    else:
+        back = identify_slots_tiered(session, screen, templates, back_slots, 'back',
+                                     min_inliers=_DEPLOYED_MIN_INLIERS,
+                                     live_only=_DEPLOYED_LIVE_ONLY,
+                                     center_gate=_DEPLOYED_CENTER_GATE)
+    return front, back, back_slots
+
+
+def after_deployed_row_read(
+    ctx: SrContext, screen: MatLike, templates: AvatarTemplates, layout: dict,
+    back: list[tuple[int, Unit]], back_slots: list[tuple[int, Rect]] | None,
+    source: str = 'read_deployed_rows',
+) -> None:
+    """认完前排、后排角色以后的处理,只回主线程跑(两段都会留证):
+
+    - 后排格数没建档时留证(带去重截图,不停机;依据见下方块注释);
+    - 系统单位恒最右布局自检(:func:`check_system_unit_layout`)。
+
+    :param layout: 传给 :func:`identify_deployed_row` 的那一份后排格数解析结果。
+    :param back: 后排命中对(只消费 char_id)。
+    :param back_slots: 后排读的时候用的槽位表;None = 单帧布局未知、后排没读,这时两段都不做。
+    :param source: 留证里记的来源名。
+    """
+    if back_slots is None:
+        return
     # 布局保留证据采集钩子(降级:原停机钩子废弃;
     # 佩佩局 7 格坐标档已建档 → 钩子对 7 静默,只对未来**未建档**
     # 新档位(diff≥3 域外/CV 新观察)保留证据):
@@ -661,20 +688,20 @@ def read_deployed_rows(ctx: SrContext, screen: MatLike, templates: AvatarTemplat
     try:
         from sr_od.application.currency_war.obs.cw_back_layout import _LAYOUT_PREFIX
         # 未知帧 n_raw=None 不覆盖本钩子(未知态保留证据已在 resolve 侧另落)
-        if _lay['n_raw'] is not None and _lay['n_raw'] not in _LAYOUT_PREFIX:
+        if layout['n_raw'] is not None and layout['n_raw'] not in _LAYOUT_PREFIX:
             from sr_od.application.currency_war.kernel.cw_obs_core import (
                 is_prep_like_frame,
             )
             if not is_prep_like_frame(ctx, screen):
                 from one_dragon.utils.log_utils import log as _log0
                 _log0.info('[cw-hook][layout] 后排 %s 格无档但帧非备战态'
-                           '→ 跳过(过渡帧防误触)', _lay['n_raw'])
+                           '→ 跳过(过渡帧防误触)', layout['n_raw'])
             else:
                 from sr_od.application.currency_war.kernel.cw_observe import (
                     obs_conflict,
                 )
                 obs_conflict(
-                    'back_layout_unarchived_grid', _lay['n_raw'], _lay['cv_n'], screen,
+                    'back_layout_unarchived_grid', layout['n_raw'], layout['cv_n'], screen,
                     verdict=('留证采集-后排档未建档(W209i 降级不停机:实时制'
                              '游戏停 bot 不停游戏,run 27 停机画面自行推进到'
                              '结算实证);本行含去重截图,坐标采集需人工在场'
@@ -683,22 +710,56 @@ def read_deployed_rows(ctx: SrContext, screen: MatLike, templates: AvatarTemplat
                              '逐位验证 → upsert 对应档 area → _LAYOUT_PREFIX'
                              ' 登记档位 → 本留证自然停发(2026-08-26 佩佩局'
                              ' 7 格即按此流程闭合)'),
-                    source='read_deployed_rows', cap=_lay['cap'],
-                    level=_lay['level'], formula=_lay['formula_raw'],
-                    cv_readings=_lay.get('cv_readings'))
+                    source=source, cap=layout['cap'],
+                    level=layout['level'], formula=layout['formula_raw'],
+                    cv_readings=layout.get('cv_readings'))
     except Exception:   # noqa: BLE001  钩子 best-effort,绝不阻塞身份读取
         pass
-    front = identify_slots(screen, templates, _ctx_slots(ctx, '前排', 4), 'front',
-                           min_inliers=_DEPLOYED_MIN_INLIERS,
-                           live_only=_DEPLOYED_LIVE_ONLY,
-                           center_gate=_DEPLOYED_CENTER_GATE)
-    back = identify_slots(screen, templates, back_slots, 'back',
-                          min_inliers=_DEPLOYED_MIN_INLIERS,
-                          live_only=_DEPLOYED_LIVE_ONLY,
-                          center_gate=_DEPLOYED_CENTER_GATE)
     # 系统单位恒最右布局自检:便宜的常设布局判别器,best-effort
-    check_system_unit_layout(screen, back, back_slots, templates,
-                             source='read_deployed_rows')
+    check_system_unit_layout(screen, back, back_slots, templates, source=source)
+
+
+def _layout_or_resolve(ctx: SrContext, screen: MatLike, level: int | None,
+                             layout: dict | None) -> dict:
+    """调用方传了 ``layout`` 就原样用;没传就现算一次后排格数(带文字识别、会留证、会写状态,
+    只能在主线程调)。"""
+    if layout is not None:
+        return layout
+    from sr_od.application.currency_war.obs.cw_back_layout import (
+        resolve_back_slots,
+    )
+    # 显式传 level = 调用方自己声明的读数,可信位不越权代判(None = 现行为);
+    # 未传 = 走 session 等级链 → 接状态容器 level 的可信门(derived/启发式帧的公式通道弃权)。
+    _lt = None if level is not None else _level_trusted(ctx)
+    return resolve_back_slots(ctx, screen, level=level, level_trusted=_lt)
+
+
+def read_deployed_rows(ctx: SrContext, screen: MatLike, templates: AvatarTemplates,
+                       level: int | None = None,
+                       layout: dict | None = None,
+                       ) -> tuple[list[tuple[int, Unit]], list[tuple[int, Unit]]]:
+    """舞台已上阵角色(前排 4 + 后排 N)→ (前排命中对,后排命中对)
+    (全库路径;漏斗版 = :func:`read_deployed_rows_tiered`;只认人 / 认完以后的处理
+    两半见 :func:`identify_deployed_row` / :func:`after_deployed_row_read`)。
+
+    空槽 / 未识别 → 不进该排命中列表(双行全空 = 失读,调用方走 carried,
+    宁缺勿造)。排归属 = 本函数行参直接承载。
+    用途:离线重建 / 漂移恢复(**不进 read_game_state**;见模块 docstring)。
+    布局选档 **cap 差公式 + CV 双通道**(旧 level 驱动已废——run 26
+    lv8 无召唤物局按 8 格读板失真实证):现读 read_deploy_cap
+    (未传 level 时 session 等级链);读不到 → 6 槽基线。
+    **布局未知态**(15 号稿 §3.2④):单帧未知 → 只返前排(跳过后排读,
+    后排命中恒空表);冻结帧(连续 3 未知)→ 读类退 6 档基线继续读;每帧
+    JSONL 保留证据在 resolve 侧。未显式传 level 时取状态容器 level 的可信位
+    (``_level_trusted``,derived 帧公式通道弃权)。
+
+    :param level: 调用方自己读到的团队规模等级;不传就用状态容器里的。
+    :param layout: 调用方在主线程算好的 :func:`cw_back_layout.resolve_back_slots` 结果;
+        传了就不再在里面算(同一次读屏里别处已经算过时用)。
+    """
+    _lay = _layout_or_resolve(ctx, screen, level, layout)
+    front, back, back_slots = identify_deployed_row(ctx, screen, templates, _lay)
+    after_deployed_row_read(ctx, screen, templates, _lay, back, back_slots)
     return front, back
 
 
@@ -803,25 +864,47 @@ def check_system_unit_layout(
         pass
 
 
-def read_bench_view(ctx: SrContext, screen: MatLike, templates: AvatarTemplates) -> BenchView | None:
-    """备战栏 SIFT 读链直产状态容器视图(P6)→ :class:`BenchView` | None。
+def identify_bench_row(
+    ctx: SrContext, screen: MatLike, templates: AvatarTemplates, session=None,
+) -> list[tuple[int, Unit]]:
+    """只认人:备战席 9 个槽里的角色 → ``(物理槽号, Unit)`` 命中对(纯计算,可以放进工作线程)。
 
-    SIFT 命中(角色槽)与已建档占槽物品(箱/秘典/书册卡,kind 识别期细分)
-    合成为槽位视图,表长 = 活跃备战席容量(容量时限效果激活期随 kernel
-    ``active_capacity_limit``,缺省 9——观察构造器容量感知,防 9 槽视图
-    覆盖 logic 容量值;识别槽面仍按画面建档 9 位采,容量外命中丢弃留证)。
-    **零占用 = 失读非全空**(P2-1 纪律,空集守卫
-    驻本读链):overlay 残留/动画帧/
-    识别退化都会产空读 → 返 None,调用方走 carried(宁缺勿造),禁把
-    「全槽空」当 observation 入记录。占用未识别的槽由召唤物停机钩子
-    (func:`_summon_unknown_hook`)兜底,不静默丢弃。用途:离线重建 /
-    漂移恢复 / 备战 heavy 观察。
+    空槽、认不出、槽里放的是物品(武装箱、秘典这类,不是角色)→ 不进命中列表;物品由
+    :func:`after_bench_row_read` 另认。``session`` 的语义同 :func:`identify_deployed_row`。
     """
-    hits = identify_slots(screen, templates, _ctx_slots(ctx, '备战栏', 9), '')
+    slots = _ctx_slots(ctx, '备战栏', 9)
+    if session is None:
+        return identify_slots(screen, templates, slots, '')
+    return identify_slots_tiered(session, screen, templates, slots, '', min_inliers=10)
+
+
+def after_bench_row_read(
+    ctx: SrContext, screen: MatLike, hits: list[tuple[int, Unit]], session=None,
+) -> BenchView | None:
+    """认完备战席角色以后的处理,只回主线程跑 → :class:`BenchView` | None。
+
+    占用却认不出的槽交给停机钩子(:func:`_summon_unknown_hook`,不静默丢弃);再把角色命中和
+    占槽物品(箱 / 秘典 / 书册卡,kind 识别期细分)合成槽位视图。表长 = 活跃备战席容量
+    (容量时限效果激活期随 kernel ``active_capacity_limit``,缺省 9——观察构造器容量感知,
+    防 9 槽视图覆盖 logic 容量值;识别槽面仍按画面建档 9 位采,容量外命中丢弃留证)。
+    **零占用 = 失读非全空**(P2-1 纪律,空集守卫驻本读链):overlay 残留 / 动画帧 /
+    识别退化都会产空读 → 返 None,调用方走 carried(宁缺勿造),禁把「全槽空」当观察入记录。
+
+    :param session: 局会话;视图容量从它对应的状态容器取(不传 = 当前局)。
+    """
     _summon_unknown_hook(ctx, screen, hits)
-    gs = gs_of_ctx(ctx, None)
+    gs = gs_of_ctx(ctx, session)
     return _bench_view_of(hits, _bench_item_kind_by_slot(ctx, screen),
                           capacity=active_capacity_limit(gs))
+
+
+def read_bench_view(ctx: SrContext, screen: MatLike, templates: AvatarTemplates) -> BenchView | None:
+    """备战栏角色读链直产状态容器视图(P6)→ :class:`BenchView` | None(全库路径;
+    漏斗版 = :func:`read_bench_view_tiered`)。只认人 / 认完以后的处理两半见
+    :func:`identify_bench_row` / :func:`after_bench_row_read`。用途:离线重建 /
+    漂移恢复 / 备战 heavy 观察。
+    """
+    return after_bench_row_read(ctx, screen, identify_bench_row(ctx, screen, templates))
 
 
 # 模板钉名对照(观察写政策:模板钉得住名字的写名,用户裁定 2026-10-24)。
@@ -1198,36 +1281,16 @@ def identify_slots_tiered(
 def read_deployed_rows_tiered(session, ctx: SrContext, screen: MatLike,
                               templates: AvatarTemplates,
                               level: int | None = None,
+                              layout: dict | None = None,
                               ) -> tuple[list[tuple[int, Unit]],
                                          list[tuple[int, Unit]]]:
-    """:func:`read_deployed_rows` 的漏斗版(签名多 session;布局解析/
-    保留证据钩子/系统单位自检全部复用旧实现,仅 front/back 识别走三层漏斗)。
-    布局未知态语义与旧实现同款):单帧未知只返前排(后排命中恒空);
-    冻结帧读类退 6 档基线。"""
-    from sr_od.application.currency_war.obs.cw_back_layout import (
-        back_row_slot_rects_ctx,
-        fallback_back_slots,
-        resolve_back_slots,
-    )
-    _lt = None if level is not None else _level_trusted(ctx)
-    _lay = resolve_back_slots(ctx, screen, level=level, level_trusted=_lt)
-    if _lay.get('unknown'):
-        back_slots = (fallback_back_slots() if _lay.get('frozen') else [])
-    else:
-        back_slots = back_row_slot_rects_ctx(ctx, _lay['prefix']) or fallback_back_slots()
-    front = identify_slots_tiered(session, screen, templates,
-                                  _ctx_slots(ctx, '前排', 4), 'front',
-                                  min_inliers=_DEPLOYED_MIN_INLIERS,
-                                  live_only=_DEPLOYED_LIVE_ONLY,
-                                  center_gate=_DEPLOYED_CENTER_GATE)
-    if _lay.get('unknown') and not _lay.get('frozen'):
-        return front, []   # 单帧未知:跳过后排读
-    back = identify_slots_tiered(session, screen, templates, back_slots, 'back',
-                                 min_inliers=_DEPLOYED_MIN_INLIERS,
-                                 live_only=_DEPLOYED_LIVE_ONLY,
-                                 center_gate=_DEPLOYED_CENTER_GATE)
-    check_system_unit_layout(screen, back, back_slots, templates,
-                             source='read_deployed_rows')
+    """:func:`read_deployed_rows` 的漏斗版(签名多 session;认角色走三层漏斗,其余与全库路径
+    相同:布局解析、后排格数没建档时留证、系统单位自检)。本路径是 heavy 生产主路径。
+    布局未知态语义与全库路径同款:单帧未知只返前排(后排命中恒空);冻结帧读类退 6 档基线。
+    参数 ``level``、``layout`` 的语义同 :func:`read_deployed_rows`。"""
+    _lay = _layout_or_resolve(ctx, screen, level, layout)
+    front, back, back_slots = identify_deployed_row(ctx, screen, templates, _lay, session=session)
+    after_deployed_row_read(ctx, screen, templates, _lay, back, back_slots)
     return front, back
 
 
@@ -1236,14 +1299,9 @@ def read_bench_view_tiered(session, ctx: SrContext, screen: MatLike,
     """:func:`read_bench_view` 的漏斗版(识别走三层漏斗;召唤物停机钩子
     双路径共用单一源——本路径是 heavy 生产主路径,占用未识别的槽若只静默
     丢弃,跟踪席数失真会直通策略决策,见 :func:`_summon_unknown_hook`)。
-    空读语义(零占用 → None)与旧路径同款。"""
-    hits = identify_slots_tiered(session, screen, templates,
-                                 _ctx_slots(ctx, '备战栏', 9), '',
-                                 min_inliers=10)
-    _summon_unknown_hook(ctx, screen, hits)
-    gs = gs_of_ctx(ctx, session)
-    return _bench_view_of(hits, _bench_item_kind_by_slot(ctx, screen),
-                          capacity=active_capacity_limit(gs))
+    空读语义(零占用 → None)与全库路径同款。"""
+    hits = identify_bench_row(ctx, screen, templates, session=session)
+    return after_bench_row_read(ctx, screen, hits, session=session)
 
 
 # ===== 武装箱识别(备战栏槽位;银灰=简易 / 金=进阶 / 彩镀钛=特权 / 红白=阿哈·简易 四模板分型;模板治本) =====
