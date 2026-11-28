@@ -16,9 +16,12 @@ MCP 的画面观察器调的都是它:它先调本模块认一遍,再按认到�
 2. 日志、证据图、留证行、停机只在主线程。帧来源(实时 / 历史)和「正在 MCP 写状态的路上」这两个标记是
    随线程走的上下文变量,新开的线程里拿到的是缺省值(实时)。进了工作线程的函数不能看这些标记,
    也不能停机、落盘。
-3. 并行段只放纯计算的函数:认角色、认穿戴装备(它的日志攒着回主线程写)、找晶矿、前后排占用、武装箱。
+3. 放线程里做的只有纯计算的函数:认角色、认穿戴装备(它的日志攒着回主线程写)、找标记(晶矿、前后排
+   占用、武装箱)、认图标和图案的五处。读文字的四处(节点行、惊喜盒、开拓商店横幅、幻月游戏面板)和
+   数字类读数(它写状态)留在主线程。
 4. 认角色的三步(备战席、前排、后排)在同一个线程里顺着做。三层漏斗的状态挂在局会话上,前排、后排
    要用备战席这一帧刚认出来的角色。
+5. 后排穿戴的装备要等数字类读数做完才能认:它用的后排格数是那时按状态里刚更新的等级算出来的。
 """
 from __future__ import annotations
 
@@ -96,7 +99,7 @@ if TYPE_CHECKING:
 FindArea = Callable[[MatLike, str, str], bool]
 """按画面档找区域的判定 ``(screen, screen_name, area_name) -> 是否找到``。"""
 
-#: 认一遍的并行段开不开。关掉 = 三段顺着做,读数应当完全相同(对拍用)。
+#: 认一遍的并行开不开。关掉 = 主线程那一路先做、其余几路顺着做,读数应当和并行完全相同(对拍用)。
 PREP_READ_PARALLEL: bool = True
 
 
@@ -224,27 +227,49 @@ class PrepFrameReading:
     elation_banner: dict | None = None
 
 
-def _run_parallel(jobs: tuple[Callable[[], Any], ...]) -> list[Any]:
-    """把几段活各放一个线程跑完,结果按传入顺序交回;任何一段抛了异常,等全部跑完以后在调用线程里重新抛出。"""
+def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], ...],
+                   *, parallel: bool) -> tuple[Any, list[Any]]:
+    """编排一段「同时做」的活:``main_job`` 在调用线程里做,``jobs`` 各开一个线程同时做,全部做完一起交回。
+
+    ``parallel`` 为假 = 不开线程:``main_job`` 先做,``jobs`` 按传入顺序顺着做。关掉并行以后读数应当和
+    并行完全相同(对拍用)。
+
+    ``main_job`` 抛了异常也要等工作线程做完再往外抛:线程里的函数还拿着这一帧的上下文,不能扔下不管。
+    工作线程里的异常,等全部收完以后在调用线程里重新抛出;调用线程自己也出了异常时,线程里的异常只记日志。
+    """
+    if not parallel:
+        return main_job(), [job() for job in jobs]
     results: list[Any] = [None] * len(jobs)
     errors: list[BaseException | None] = [None] * len(jobs)
 
     def _wrap(i: int, fn: Callable[[], Any]) -> None:
         try:
             results[i] = fn()
-        except BaseException as e:   # noqa: BLE001  先记下,等全部线程收完再在主线程抛
+        except BaseException as e:   # noqa: BLE001  先记下,等全部线程收完再在调用线程里处理
             errors[i] = e
 
     threads = [threading.Thread(target=_wrap, args=(i, fn), name=f'cw-prep-read-{i}', daemon=True)
                for i, fn in enumerate(jobs)]
     for t in threads:
         t.start()
-    for t in threads:
-        t.join()
+    main_result: Any = None
+    main_error: BaseException | None = None
+    try:
+        main_result = main_job()
+    except BaseException as e:   # noqa: BLE001  记下,等线程收完再抛
+        main_error = e
+    finally:
+        for t in threads:
+            t.join()
+    if main_error is not None:
+        for i, e in enumerate(errors):
+            if e is not None:
+                log.warning(f'[cw][read_prep_frame] 主线程已经报错,线程 {i} 的异常只记日志: {e!r}')
+        raise main_error
     for e in errors:
         if e is not None:
             raise e
-    return results
+    return main_result, results
 
 
 def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[tuple[str, tuple[int, int], int]] | None:
@@ -344,6 +369,144 @@ def _rows_n(front: list, back: list) -> int:
     return len(front or []) + len(back or [])
 
 
+# ===== 认一遍的几组读法 =====
+# 下面四个函数各认一组东西,谁也不依赖另一组的结果。前三个是纯计算,可以放线程里做;
+# 最后一个要读文字,只能在主线程调(线程规矩见模块说明)。
+
+@dataclass
+class UnitRows:
+    """认角色的结果。
+
+    Attributes:
+        bench_hits: 备战席的命中 ``[(槽号, 角色)]``。槽号 = 画面建档「备战栏-N」的 N(1 基,画面物理槽位)。
+        front_hits: 前排的命中。槽号 = 画面建档「前排-N」的 N(1 基)。
+        back_hits: 后排的命中。槽号 = 后排档位前缀里的物理槽号(1 基)。
+        back_slots: 后排格数解析时顺带的槽位表 ``[(槽号, 矩形)]``;没解析 → None。
+    """
+
+    bench_hits: list = field(default_factory=list)
+    front_hits: list = field(default_factory=list)
+    back_hits: list = field(default_factory=list)
+    back_slots: list | None = None
+
+
+def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: dict,
+                       session: StrategySession | None) -> UnitRows:
+    """认角色:备战席 → 前排 → 后排。纯计算。
+
+    三步必须在同一个线程里顺着做:三层漏斗的状态挂在局会话上,后排要用备战席这一帧刚认出来的角色。
+    头像模板没加载 → 全空。
+    """
+    if templates is None:
+        return UnitRows()
+    bench_hits = identify_bench_row(ctx, frame, templates, session=session)
+    front_hits, back_hits, back_slots = identify_deployed_row(
+        ctx, frame, templates, layout, session=session)
+    return UnitRows(bench_hits=bench_hits, front_hits=front_hits, back_hits=back_hits,
+                    back_slots=back_slots)
+
+
+@dataclass
+class FrameMarks:
+    """找标记的结果。
+
+    Attributes:
+        ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``。
+        front_occupied: 前排哪几格有人(槽号口径同 :class:`PrepFrameLight`)。
+        back_occupied: 后排哪几格有人。
+        armory_boxes: 备战栏里的武装箱 ``[(槽号, 中心点, 箱型名)]``。
+    """
+
+    ores_raw: list | None = None
+    front_occupied: frozenset[int] = frozenset()
+    back_occupied: frozenset[int] = frozenset()
+    armory_boxes: list = field(default_factory=list)
+
+
+def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight) -> FrameMarks:
+    """找标记:晶矿、前后排占用、备战栏里的武装箱。轻段已经读过的晶矿和占用不再读。纯计算。"""
+    return FrameMarks(
+        ores_raw=(light.ores_raw if light.ores_raw is not None
+                  else read_ore_sights(ctx, frame)),
+        front_occupied=(light.front_occupied if light.front_occupied is not None
+                        else _row_occupied(ctx, frame, '前排')),
+        back_occupied=(light.back_occupied if light.back_occupied is not None
+                       else _row_occupied(ctx, frame, '后排')),
+        armory_boxes=read_armory_boxes(ctx, frame))
+
+
+def read_worn_row(ctx: SrContext, frame: MatLike, equip_grays: Any, row: str, prefix: str,
+                  n: int | None, logs: list[EquippedLog]) -> dict:
+    """认一排角色穿戴的装备 → ``{(排, 槽号): [件名]}``。纯计算。
+
+    :param row: ``'front'`` / ``'back'``,只用来拼结果的键。
+    :param prefix: 这一排槽位在画面建档里的前缀(如 ``'前排'``、``'后排7槽'``)。
+    :param n: 这一排的格数;前缀或格数为空(后排格数没认出来)= 这一排不采集,返回空。
+    :param logs: 这一带认到的关注日志和证据图原料攒在这里,由调用方回到主线程按攒的顺序写。
+    """
+    occupied: dict = {}
+    if not prefix or not n:
+        return occupied
+    for slot, names in read_row_equipped(ctx, frame, equip_grays, prefix, n,
+                                         deferred_logs=logs).items():
+        occupied[(row, int(slot))] = list(names)
+    return occupied
+
+
+@dataclass
+class IconSignals:
+    """只认图标和图案的几处读数(不读文字)。每一项读不到时的取值见各自读法函数的说明。"""
+
+    owned_hits: list | None = None
+    aura_slot: int | None = None
+    synthesis_overlay_state: str | None = None
+    synthesis_overlay_reading: dict | None = None
+    merge_effect: bool = False
+    elation_banner: dict | None = None
+
+
+def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
+                      shop_open: bool) -> IconSignals:
+    """认图标和图案的几处读数:合成确认浮层、右侧装备栏、主角光环光标、合成特效窗、欢愉横幅。纯计算。
+
+    合成确认浮层要的装备栏灰度模板没加载、或商店开着(右侧被面板挡着)时,那两项读数是空的。
+    """
+    synthesis_state, synthesis_reading = _read_synthesis_overlay(ctx, frame, equip_grays, shop_open)
+    return IconSignals(
+        owned_hits=read_owned_equips_hits(ctx, frame),
+        aura_slot=None if shop_open else read_front_aura_slot(ctx, frame),
+        synthesis_overlay_state=synthesis_state,
+        synthesis_overlay_reading=synthesis_reading,
+        merge_effect=is_merge_effect_window(frame),
+        elation_banner=read_elation_banner(ctx, frame))
+
+
+@dataclass
+class TextSignals:
+    """要读文字的几处读数。"""
+
+    node_slots: list | None = None
+    giftbox: tuple = ()
+    rail_shop: dict | None = None
+    moon_game: dict | None = None
+
+
+def read_text_signals(ctx: SrContext, frame: MatLike,
+                      session: StrategySession | None) -> TextSignals:
+    """读文字的几处读数:节点行(当前节点的名字)、惊喜盒(角标上的数字)、开拓商店横幅、幻月游戏面板。
+
+    要读文字,只能在主线程调。惊喜盒只在对局里认;检测出错按「这一帧没有」处理,观察链不断。
+    """
+    giftbox: tuple = ()
+    if session is not None:
+        try:
+            giftbox = find_giftbox_sight(ctx, frame)
+        except Exception as gb_err:   # noqa: BLE001  检测异常 = 本帧无样本,观察链不中断
+            log.debug(f'[cw][obs] giftbox 检测异常 → 本帧不上报(零写;{gb_err!r})')
+    return TextSignals(node_slots=read_node_sequence(ctx, frame), giftbox=giftbox,
+                       rail_shop=read_rail_shop(ctx, frame), moon_game=read_moon_game(ctx, frame))
+
+
 def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession | None,
                     find_area: FindArea, light: PrepFrameLight,
                     reread_frame: Callable[[], MatLike] | None = None,
@@ -351,17 +514,22 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     """认一遍:一张备战画面截图 → 这一帧的全部读数。只在这里被 :func:`read_prep_frame_light` 之外的一层
     (``observe_prep_screen``)调用。
 
-    认的顺序:
+    编排(哪几段同时做、为什么这样排):
 
-    1. 金币首读(起探针,记下读数和时刻;结算在第 3 步)。
-    2. 后排格数(带文字识别、会留证、会写状态——主线程)。结果 ``layout`` 给认角色那一段用。
-    3. 数字类读数:``read_game_state``,它自己上报。商店开着且金币读到 0 时重截重读(调用方给了
-       ``reread_frame`` 才做)。紧接着把认穿戴装备要用的后排格数也算一次(主线程)。
-    4. 并行段(三段各一个线程,或者顺着做):认角色〔备战席 → 前排 → 后排〕、认穿戴装备、
-       找晶矿和前后排占用和武装箱。
-    5. 主线程:把穿戴装备的日志写出去;备战席和上阵两排「认完以后的处理」(停机钩子、留证、自检);
-       合成特效窗判定、主角光环光标、合成确认浮层、备战席已满横幅和溢出位角色、惊喜盒。
-    6. 主线程:节点行、右侧装备栏、左侧三块浮动面板。
+    1. 主线程先做准备:金币首读(起探针,记下读数和时刻)、后排格数(要读文字、会留证、会写状态)、
+       取头像和装备的模板。结果 ``layout`` 给认角色那一段用。
+    2. 三路同时做,直到全部做完:
+       - 一个线程认角色(:func:`identify_unit_rows`:备战席 → 前排 → 后排)。
+       - 一个线程认图标和图案(:func:`read_frame_marks` 找晶矿、前后排占用、武装箱;
+         :func:`read_worn_row` 认前排穿戴的装备;:func:`read_icon_signals` 认右侧装备栏等五处)。
+       - 主线程:数字类读数 ``read_game_state``(读文字、写状态,它自己上报;商店开着且金币读到 0 时
+         重截重读,调用方给了 ``reread_frame`` 才做)→ 算认穿戴装备要用的后排格数 → 认后排穿戴的装备
+         (要等数字读完、状态里的等级更新了才知道后排是几格)→ :func:`read_text_signals` 读文字的四处。
+       数字类读数里有等金币数字稳定的时间,这段时间里两个线程在照常认。
+    3. 主线程收尾:按「前排先、后排后」写出穿戴装备的日志;备战席和上阵两排「认完以后的处理」(停机钩子、
+       留证、自检);找「备战席已满」横幅、认溢出位角色。
+
+    关掉并行(``parallel`` 为假)时三路顺着做:主线程那一路先做。
 
     :param session: 对局会话。有它,认角色先比这一局见过的角色、比不中再对全库;没有就对全库。
     :param find_area: 按画面档找区域的判定(同 :func:`read_prep_frame_light`)。
@@ -375,91 +543,69 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
 
     gold_probe = start_gold_probe(ctx, frame)
     layout = resolve_back_slots(ctx, frame, level=None, level_trusted=_level_trusted(ctx))
-    receipt = read_game_state(ctx, frame, screen_name=screen_name, gold_probe=gold_probe)
-    gold_reread = False
-    if receipt.gold == 0 and reread_frame is not None and shop_open:
-        # 重读 = 重新截图,换进来的是 0.3 到 0.9 秒之后的另一帧,整份数字读数一并替换;
-        # 只在商店开着时做(关店时金币读数不可信,重读只是白付时间和识别)。
-        for _ in range(3):
-            time.sleep(0.3)
-            try:
-                receipt2 = read_game_state(ctx, reread_frame(), screen_name=SHOP_SCREEN_NAME)
-            except Exception:   # noqa: BLE001  离线调用方给的重截函数可能不可用:按重读不了处理
-                break
-            if receipt2.gold > 0:
-                receipt = receipt2
-                gold_reread = True
-                break
     templates = ensure_portrait_templates(ctx)
     equip_grays = ensure_equip_tm_templates(ctx)
-    eq_n, eq_pfx = select_back_layout(ctx, frame)
+    # 两排的日志各攒各的,写的时候前排在前、后排在后,和先后无关。
+    front_logs: list[EquippedLog] = []
+    back_logs: list[EquippedLog] = []
 
-    def _job_identity() -> tuple[list, list, list, list | None]:
-        if templates is None:
-            return [], [], [], None
-        bench_hits = identify_bench_row(ctx, frame, templates, session=session)
-        front_hits, back_hits, back_slots = identify_deployed_row(
-            ctx, frame, templates, layout, session=session)
-        return bench_hits, front_hits, back_hits, back_slots
+    def _main() -> tuple[GameStateReadReceipt, bool, int | None, dict, TextSignals]:
+        receipt = read_game_state(ctx, frame, screen_name=screen_name, gold_probe=gold_probe)
+        gold_reread = False
+        if receipt.gold == 0 and reread_frame is not None and shop_open:
+            # 重读 = 重新截图,换进来的是 0.3 到 0.9 秒之后的另一帧,整份数字读数一并替换;
+            # 只在商店开着时做(关店时金币读数不可信,重读只是白付时间和识别)。
+            for _ in range(3):
+                time.sleep(0.3)
+                try:
+                    receipt2 = read_game_state(ctx, reread_frame(), screen_name=SHOP_SCREEN_NAME)
+                except Exception:   # noqa: BLE001  离线调用方给的重截函数可能不可用:按重读不了处理
+                    break
+                if receipt2.gold > 0:
+                    receipt = receipt2
+                    gold_reread = True
+                    break
+        eq_n, eq_pfx = select_back_layout(ctx, frame)
+        worn_back: dict = {}
+        if equip_grays is not None:
+            worn_back = read_worn_row(ctx, frame, equip_grays, 'back', eq_pfx, eq_n, back_logs)
+        return receipt, gold_reread, eq_n, worn_back, read_text_signals(ctx, frame, session)
 
-    def _job_worn() -> tuple[dict | None, list[EquippedLog]]:
-        if equip_grays is None:
-            return None, []
-        equip_logs: list[EquippedLog] = []
-        occupied: dict = {}
-        for row, prefix, n in (('front', '前排', 4), ('back', eq_pfx, eq_n)):
-            if not prefix or not n:
-                continue   # 后排格数没认出来:这一排不采集
-            for slot, names in read_row_equipped(ctx, frame, equip_grays, prefix, n,
-                                                 deferred_logs=equip_logs).items():
-                occupied[(row, int(slot))] = list(names)
-        return occupied, equip_logs
+    def _job_units() -> UnitRows:
+        return identify_unit_rows(ctx, frame, templates, layout, session)
 
-    def _job_marks() -> tuple[list, frozenset[int], frozenset[int], list]:
-        ores = light.ores_raw if light.ores_raw is not None else read_ore_sights(ctx, frame)
-        front_occ = (light.front_occupied if light.front_occupied is not None
-                     else _row_occupied(ctx, frame, '前排'))
-        back_occ = (light.back_occupied if light.back_occupied is not None
-                    else _row_occupied(ctx, frame, '后排'))
-        return ores, front_occ, back_occ, read_armory_boxes(ctx, frame)
+    def _job_icons() -> tuple[FrameMarks, dict, IconSignals]:
+        worn_front: dict = {}
+        if equip_grays is not None:
+            worn_front = read_worn_row(ctx, frame, equip_grays, 'front', '前排', 4, front_logs)
+        return (read_frame_marks(ctx, frame, light), worn_front,
+                read_icon_signals(ctx, frame, equip_grays, shop_open))
 
-    jobs = (_job_identity, _job_worn, _job_marks)
-    results = _run_parallel(jobs) if use_parallel else [job() for job in jobs]
-    (bench_hits, front_hits, back_hits, back_slots), (occupied_equips, equip_logs), \
-        (ores_raw, front_occ, back_occ, armory_boxes) = results
+    (receipt, gold_reread, eq_n, worn_back, texts), (units, (marks, worn_front, icons)) = _run_alongside(
+        _main, (_job_units, _job_icons), parallel=use_parallel)
 
-    write_equipped_logs(equip_logs)
-    bench_view = (after_bench_row_read(ctx, frame, bench_hits, session=session)
+    write_equipped_logs(front_logs + back_logs)
+    bench_view = (after_bench_row_read(ctx, frame, units.bench_hits, session=session)
                   if templates is not None else None)
     if templates is not None:
-        after_deployed_row_read(ctx, frame, templates, layout, back_hits, back_slots)
-    merge_effect = is_merge_effect_window(frame)
-    aura_slot = None if shop_open else read_front_aura_slot(ctx, frame)
-    synthesis_state, synthesis_reading = _read_synthesis_overlay(ctx, frame, equip_grays, shop_open)
+        after_deployed_row_read(ctx, frame, templates, layout, units.back_hits, units.back_slots)
     bench_overflow = find_area(frame, SCREEN_NAME, '告警-备战席已满')
     overflow_card = _read_overflow_card(ctx, frame, bench_overflow)
-    giftbox: tuple = ()
-    if session is not None:
-        try:
-            giftbox = find_giftbox_sight(ctx, frame)
-        except Exception as gb_err:   # noqa: BLE001  检测异常 = 本帧无样本,观察链不中断
-            log.debug(f'[cw][obs] giftbox 检测异常 → 本帧不上报(零写;{gb_err!r})')
-    node_slots = read_node_sequence(ctx, frame)
-    owned_hits = read_owned_equips_hits(ctx, frame)
+    owned_hits = icons.owned_hits
     owned_xy = None if owned_hits is None else _owned_dual_key_of(owned_hits)[1]
-    rail_shop = read_rail_shop(ctx, frame)
-    moon_game = read_moon_game(ctx, frame)
-    elation_banner = read_elation_banner(ctx, frame)
+    occupied_equips = None if equip_grays is None else {**worn_front, **worn_back}
+    node_slots = texts.node_slots
 
     reading = PrepFrameReading(
-        light=PrepFrameLight(ores_raw=ores_raw, shop_open=shop_open,
+        light=PrepFrameLight(ores_raw=marks.ores_raw, shop_open=shop_open,
                              event_overlay=light.event_overlay,
-                             front_occupied=front_occ, back_occupied=back_occ),
+                             front_occupied=marks.front_occupied,
+                             back_occupied=marks.back_occupied),
         read_receipt=receipt,
         portraits_loaded=templates is not None,
-        front_hits=front_hits,
-        back_hits=back_hits,
-        bench_hits=bench_hits,
+        front_hits=units.front_hits,
+        back_hits=units.back_hits,
+        bench_hits=units.bench_hits,
         bench_view=bench_view,
         back_layout_slots=eq_n,
         owned_hits=owned_hits,
@@ -469,20 +615,20 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         substate={'node_seq': node_slots is not None, 'shop_cards': shop_open},
         bench_overflow=bench_overflow,
         overflow_card=overflow_card,
-        armory_boxes=armory_boxes,
-        aura_slot=aura_slot,
-        synthesis_overlay_state=synthesis_state,
-        synthesis_overlay_reading=synthesis_reading,
-        merge_effect=merge_effect,
-        giftbox=giftbox,
+        armory_boxes=marks.armory_boxes,
+        aura_slot=icons.aura_slot,
+        synthesis_overlay_state=icons.synthesis_overlay_state,
+        synthesis_overlay_reading=icons.synthesis_overlay_reading,
+        merge_effect=icons.merge_effect,
+        giftbox=texts.giftbox,
         gold_reread=gold_reread,
-        rail_shop=rail_shop,
-        moon_game=moon_game,
-        elation_banner=elation_banner,
+        rail_shop=texts.rail_shop,
+        moon_game=texts.moon_game,
+        elation_banner=icons.elation_banner,
     )
     log.info('[cw][read_prep_frame] bench=%s deployed=%s gold=%d substate=%s '
              'owned=%s occupied=%s',
-             _bench_occ_n(bench_view), _rows_n(front_hits, back_hits),
+             _bench_occ_n(bench_view), _rows_n(units.front_hits, units.back_hits),
              receipt.gold, reading.substate,
              len(owned_hits or []), len(occupied_equips or {}))
     return reading

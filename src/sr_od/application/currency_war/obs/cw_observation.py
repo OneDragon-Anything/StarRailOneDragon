@@ -2625,16 +2625,8 @@ def read_game_state(ctx: SrContext, screen: MatLike,
         # 产生的证据行打上假阶段名。实证:fail-open 探针经共享 obs_conflict 账本
         # 写入 282 行 obs_phase=no_such_phase(分诊报告 §1.3)。
         _obs_mod.set_obs_phase(phase)   # 冲突证据行带阶段(噪声判定位)
-    # 金读走稳定门(read_gold_settled):开店帧收入计数器可能在跳,单帧读拿
-    # 入账前旧值 = `w489_sim_real_gap/` 感知面「开局金系统性偏低」根因环;
-    # gold_readable 语义不变(None=读不到)。gold 值 = raw 读数——失读兜底 0
-    # (gold 值勘误口径;需要可信金判读的消费方走 gold_readable 位——
-    # 备战观察链 state_gold_trusted 位已随黑板帧机制停用)。
-    _gold_opt = (read_gold_settled(ctx, screen, probe=gold_probe)
-                 if _w('gold') else None)
-    gold_val = 0 if _gold_opt is None else _gold_opt
-    gold_readable = _gold_opt is not None   # r319 保真位(对齐 hp_readable)
-    # 位面/轮次提前读(round_caps = 场字段现值,live 漏斗接入调用:修饰局
+    # 金币放到其余读数都读完以后再读(那一段见下面「金读走稳定门」):稳定门要等金币数字稳定,
+    # 先读别的,等的时间就和别的读数重叠。位面/轮次提前读(round_caps = 场字段现值,live 漏斗接入调用:修饰局
     # 两位数 round 随场字段放行;局外无状态容器 = None 回退默认长度)。
     _caps_gs = game_state_from_ctx(ctx)
     plane, round_num = (
@@ -2786,6 +2778,15 @@ def read_game_state(ctx: SrContext, screen: MatLike,
                              source='settlement_vs_prep', plane=plane, round_num=round_num)
     else:
         streak_val = (read_streak(ctx, screen) or 0) if _w('streak') else 0
+    # 金读走稳定门(read_gold_settled):开店帧收入计数器可能在跳,单帧读拿
+    # 入账前旧值 = `w489_sim_real_gap/` 感知面「开局金系统性偏低」根因环;
+    # gold_readable 语义不变(None=读不到)。gold 值 = raw 读数——失读兜底 0
+    # (gold 值勘误口径;需要可信金判读的消费方走 gold_readable 位——
+    # 备战观察链 state_gold_trusted 位已随黑板帧机制停用)。
+    _gold_opt = (read_gold_settled(ctx, screen, probe=gold_probe)
+                 if _w('gold') else None)
+    gold_val = 0 if _gold_opt is None else _gold_opt
+    gold_readable = _gold_opt is not None   # r319 保真位(对齐 hp_readable)
     # 羁绊计数(board)不是本帧读数:状态容器按它现有的上阵行读时现算,各阶段
     # 同一规则(本漏斗不读羁绊面板、不做仲裁、不写 board)。本漏斗不写上阵行,
     # 所以它可能滞后本帧画面;没有对局上下文(局外/离线)= 空表。
