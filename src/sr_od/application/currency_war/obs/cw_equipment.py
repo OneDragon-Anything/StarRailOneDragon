@@ -301,11 +301,11 @@ def _hits(cells: list[EquipCell]) -> list[tuple[str, tuple[int, int], int]]:
 
 
 #: 装备区读数缓存:同一张图只读一次。同一次读屏里,识别器(出 extras)和画面观察器(写状态
-#: 容器)读的是同一张图——认标签和逐格分类各做一次就够。键 = (帧内容指纹, 模板名单指纹),
+#: 容器)读的是同一张图——认标签和逐格分类各做一次就够。键 = (帧内容指纹, 模板指纹),
 #: 值 = 占用格列表;条目只存结果、不存帧;超过上限时最旧的先淘汰。
-_EQUIP_GRID_CACHE: OrderedDict[tuple[str, int], list[EquipCell]] = OrderedDict()
+_EQUIP_GRID_CACHE: OrderedDict[tuple[str, str], list[EquipCell]] = OrderedDict()
 _EQUIP_GRID_CACHE_MAX: int = 4
-_EQUIP_GRID_CACHE_LOCK = threading.Lock()
+_EQUIP_GRID_CACHE_LOCK: threading.Lock = threading.Lock()
 
 
 def clear_equip_grid_cache() -> None:
@@ -314,16 +314,27 @@ def clear_equip_grid_cache() -> None:
         _EQUIP_GRID_CACHE.clear()
 
 
+def _templates_fingerprint(templates: dict[str, tuple[MatLike, tuple, np.ndarray]]) -> str:
+    """模板的指纹:名字和每块模板灰度图的内容,按名字排序后一起算。只认名字不够——重裁模板不换名字时,
+    内容变了,按旧模板读出来的结果不能再用。"""
+    h = hashlib.md5()
+    for name in sorted(templates):
+        gray = templates[name][0] if isinstance(templates[name], tuple) else templates[name]
+        h.update(name.encode('utf-8'))
+        h.update(np.ascontiguousarray(gray).tobytes())
+    return h.hexdigest()
+
+
 def read_equips_cached(ctx: SrContext, screen: MatLike,
                        templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
                        ) -> list[tuple[str, tuple[int, int], int]]:
     """装备区 owned 件 ``[(name, (cx, cy), int(score*100))]``(按置信降序;口径同 ``read_equips``)。
 
     认「装备追踪中」标签选网格(``equip_grid_of``)、按网格读一遍(``read_equip_grid``)。
-    这两步只取决于帧内容和模板名单(都是纯读),所以按这两样做键缓存:同一张图只读一次。
+    这两步只取决于帧内容和模板(都是纯读),所以按这两样做键缓存:同一张图、同一份模板只读一次。
     """
     key = (hashlib.md5(np.ascontiguousarray(screen).tobytes()).hexdigest(),
-           hash(tuple(sorted(templates))))
+           _templates_fingerprint(templates))
     with _EQUIP_GRID_CACHE_LOCK:
         cached = _EQUIP_GRID_CACHE.get(key)
         if cached is not None:
