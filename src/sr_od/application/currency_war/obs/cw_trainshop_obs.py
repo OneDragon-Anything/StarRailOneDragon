@@ -2,8 +2,9 @@
 
 入口是 :func:`read_trainshop_frame`(认一遍:面板 + 余额 + 帕姆王进度)。读这个画面的两处用的都是本模块:
 MCP 的画面观察器读整个面板(经 ``observe_train_shop_screen``,operations/cw_screen/
-cw_screen_train_shop_observer.py);bot 的买卡、全部刷新两个动作 op 点之前和点之后只读自己要用的
-那一小块(某一格的名字行、「全部刷新」在第几格、余额、帕姆王进度)。结构仿金币商店
+cw_screen_train_shop_observer.py);另外读它的只有 agent 经 MCP 调的买卡、全部刷新两个动作 op,
+它们点之前和点之后只读自己要用的那一小块(某一槽的名字行、「全部刷新」在第几槽、余额、帕姆王进度)。
+结构仿金币商店
 ``read_shop_cards`` 同构:定长槽数组 + {kind, card} 元素,差异面:
 
 - 槽带 = 定长 4 槽商品混合池;「全部刷新」钮**轮转占位**——可占 1-4 任一槽
@@ -405,7 +406,7 @@ def _side_name_lines_empty(ctx: SrContext, screen: MatLike) -> bool:
 
 def read_trainshop_panel(ctx: SrContext, screen: MatLike) -> dict:
     """面板全量读数 → {mode, shop_cards, refresh_slot, showcase_card}
-    (识别器 extras 主体)。
+    (给 agent 看的结果里面板那四个键,已经是能直接转成 JSON 的形状)。
 
     - mode='slots':shop_cards = 定长 4 槽(下标 0-3 ↔ 物理槽 1-4,刷新钮
       所在槽 kind='refresh');refresh_slot = 刷新钮物理槽号(不在场 None);
@@ -496,8 +497,8 @@ class TrainShopFrameReading:
 def read_trainshop_frame(ctx: SrContext, screen: MatLike) -> TrainShopFrameReading:
     """认一遍:从一张开拓商店截图读出面板、余额、帕姆王进度。
 
-    不点击、不截图、不写状态——对局状态里没有开拓商店的字段,没有东西可写
-    (bot 的买卡、刷新结果走动作上报,不往状态容器里写面板读数)。
+    不点击、不截图、不写状态——对局状态里没有开拓商店的字段,没有东西可写(买卡、全部刷新
+    两个动作 op 也不往状态容器里写东西)。
     """
     return TrainShopFrameReading(
         panel=read_trainshop_panel(ctx, screen),

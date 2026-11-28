@@ -119,7 +119,7 @@ src/one_dragon/base/screen/
 - 投资环境 `货币战争-投资环境`。底层函数 `cw_screen_invest_env_observer.py::observe_invest_env_screen`，认一遍是 `currency_war/obs/cw_invest_env_obs.py::read_invest_env_frame`。
 - 投资策略 `货币战争-投资策略`。底层函数 `cw_screen_invest_strategy_observer.py::observe_invest_strategy_screen`，认一遍是 `currency_war/obs/cw_invest_strategy_obs.py::read_invest_strategy_frame`。
 - 结算三个画面：`货币战争-结算`（带「继续挑战」的那一页）、`货币战争-结算-失败`（败局页）、`货币战争-挑战失败`（团灭页）。底层函数 `cw_screen_settlement_observer.py::observe_settlement_screen`，认一遍是 `currency_war/obs/cw_settlement_obs.py::read_settlement_frame`。bot 这边读结算画面的是战斗等待状态机 `cw_screen_battle_wait.py::CwScreenBattleWait._record_round_outcome`：它调同一个认一遍和同一个上报函数 `report_settlement_frame`，不调底层函数本身——读完和上报之间夹着只有 bot 才有的事（拼遥测行、把第一页暂存的进度并进去、用带稳定门的读法读金币、结算后的条件发放）。
-- 开拓商店 `货币战争-备战-开拓商店`。底层函数 `cw_screen_train_shop_observer.py::observe_train_shop_screen`，认一遍是 `currency_war/obs/cw_trainshop_obs.py::read_trainshop_frame`。这个画面在对局状态里没有字段：底层函数只读不写，回执恒为「没写」并带这个画面的原因（「开拓商店的读数不写进对局状态，看读数就行」）。bot 的买卡、全部刷新两个动作 op 点之前和点之后只读认一遍所在模块里自己要用的那一小块。
+- 开拓商店 `货币战争-备战-开拓商店`。底层函数 `cw_screen_train_shop_observer.py::observe_train_shop_screen`，认一遍是 `currency_war/obs/cw_trainshop_obs.py::read_trainshop_frame`。这个画面在对局状态里没有字段：底层函数只读不写，回执恒为「没写」并带这个画面的原因（「开拓商店的读数不写进对局状态，看读数就行」）。读这个画面的另外只有 agent 经 MCP 调的买卡、全部刷新两个动作 op，它们点之前和点之后只读认一遍所在模块里自己要用的那一小块，也不往状态容器里写。读数过程抛异常时照上面「异常不吞」那条整次报错（报错的话说的是「写对局状态时出错」，虽然这个画面不写状态）。
 
 ## 画面额外识别器（per-screen recognizer）
 
