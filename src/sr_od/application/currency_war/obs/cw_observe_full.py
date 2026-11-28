@@ -13,9 +13,9 @@ MCP 的画面观察器调的都是它:它先调本模块认一遍,再按认到�
 并行段里的线程规矩(改并行段之前先看):
 
 1. 文字识别只在主线程调。文字识别服务的缓存没有锁。
-2. 日志、证据图、留证行、停机只在主线程。帧来源(实时 / 历史)和「正在 MCP 写状态的路上」这两个标记是
+2. 证据图、留证行、停机只在主线程。帧来源(实时 / 历史)和「正在 MCP 写状态的路上」这两个标记是
    随线程走的上下文变量,新开的线程里拿到的是缺省值(实时)。进了工作线程的函数不能看这些标记,
-   也不能停机、落盘。
+   也不能停机、落盘、留证。普通日志可以在工作线程里打(记录器自己带锁)。
 3. 放线程里做的只有纯计算的函数:认角色、认穿戴装备(它的日志攒着回主线程写)、找标记(晶矿、前后排
    占用、武装箱)、认图标和图案的五处。读文字的四处(节点行、惊喜盒、开拓商店横幅、幻月游戏面板)和
    数字类读数(它写状态)留在主线程。
@@ -76,7 +76,9 @@ from sr_od.application.currency_war.obs.cw_left_panels_obs import (
 )
 from sr_od.application.currency_war.obs.cw_observation import (
     read_game_state,
+    read_level,
     read_node_sequence,
+    read_phase_round,
     start_gold_probe,
 )
 from sr_od.application.currency_war.obs.cw_synthesis_overlay_obs import (
@@ -250,17 +252,19 @@ def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], .
 
     threads = [threading.Thread(target=_wrap, args=(i, fn), name=f'cw-prep-read-{i}', daemon=True)
                for i, fn in enumerate(jobs)]
-    for t in threads:
-        t.start()
     main_result: Any = None
     main_error: BaseException | None = None
     try:
+        for t in threads:
+            t.start()
         main_result = main_job()
-    except BaseException as e:   # noqa: BLE001  记下,等线程收完再抛
+    except BaseException as e:   # noqa: BLE001  记下,等线程收完再抛(启动线程失败也算)
         main_error = e
     finally:
+        # 没启动成功的线程不能 join(会抛「线程还没启动」),只等启动了的。
         for t in threads:
-            t.join()
+            if t.ident is not None:
+                t.join()
     if main_error is not None:
         for i, e in enumerate(errors):
             if e is not None:
@@ -511,8 +515,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
                     find_area: FindArea, light: PrepFrameLight,
                     reread_frame: Callable[[], MatLike] | None = None,
                     parallel: bool | None = None) -> PrepFrameReading:
-    """认一遍:一张备战画面截图 → 这一帧的全部读数。只在这里被 :func:`read_prep_frame_light` 之外的一层
-    (``observe_prep_screen``)调用。
+    """认一遍:一张备战画面截图 → 这一帧的全部读数。全项目只有 ``observe_prep_screen`` 调它
+    (轻段 :func:`read_prep_frame_light` 之外的那一层)。
 
     编排(哪几段同时做、为什么这样排):
 
@@ -532,6 +536,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     关掉并行(``parallel`` 为假)时三路顺着做:主线程那一路先做。
 
     :param session: 对局会话。有它,认角色先比这一局见过的角色、比不中再对全库;没有就对全库。
+        后排格数的公式要用的等级也看它:有对局上下文时取状态里的,没有时读画面上的。
     :param find_area: 按画面档找区域的判定(同 :func:`read_prep_frame_light`)。
     :param light: 轻段读数(商店开没开、事件浮层已经读过的不重读)。
     :param reread_frame: 重新截图的函数(返回 RGB 画面);None = 金币读到 0 也不重读。
@@ -542,7 +547,17 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     screen_name = SHOP_SCREEN_NAME if shop_open else SCREEN_NAME
 
     gold_probe = start_gold_probe(ctx, frame)
-    layout = resolve_back_slots(ctx, frame, level=None, level_trusted=_level_trusted(ctx))
+    # 后排格数的公式要用等级。有对局上下文时取状态里的等级(状态里的等级由数字类读数更新,这一步排在
+    # 它前面,取到的是上一帧的值;bot 的画面 op 一直是这样)。没有对局上下文时状态里没有等级,读画面上的:
+    # 位面和轮次先读,等级读不到时按它们估。不读的话公式算不出差值,后排只能靠像素实测那一路,实测给不出
+    # 数的帧上会按 6 格去认,第 7 格以后的角色就丢了。
+    layout_level: int | None = None
+    layout_trusted: bool | None = _level_trusted(ctx)
+    if session is None:
+        layout_plane, layout_round = read_phase_round(ctx, frame)
+        layout_level = read_level(ctx, frame, layout_plane, layout_round)
+        layout_trusted = None
+    layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted)
     templates = ensure_portrait_templates(ctx)
     equip_grays = ensure_equip_tm_templates(ctx)
     # 两排的日志各攒各的,写的时候前排在前、后排在后,和先后无关。
@@ -565,7 +580,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
                     receipt = receipt2
                     gold_reread = True
                     break
-        eq_n, eq_pfx = select_back_layout(ctx, frame)
+        eq_n, eq_pfx = select_back_layout(ctx, frame, level=layout_level)
         worn_back: dict = {}
         if equip_grays is not None:
             worn_back = read_worn_row(ctx, frame, equip_grays, 'back', eq_pfx, eq_n, back_logs)
@@ -786,7 +801,9 @@ PREP_EXTRAS_DOC: dict[str, str] = {
     'team_size_over_cap': '团队规模超限态(bool|None;= deploy_count > deploy_cap)。True = 游戏红色计数告警态:'
                           '主角光环持有者额外占用把规模顶过上限(实机样本:选「高傲巨人」后 6/5,场上仍 5 个单位),'
                           '此时点「出战」被游戏静默拒绝(无横幅无弹窗、按钮仍亮)——先让占用 ≤ 上限(撤/卖场上单位或升上限)再出战;'
-                          '卖备战席角色无效(备战席不计规模)。单帧口径;任一读数 None → None。开商店画面整键省略(同 deploy_count)',
+                          '卖备战席角色无效(备战席不计规模)。占用数比上限大的那一帧会再读一帧确认:'
+                          '两帧一样才给 True;确认不了(第二帧读数变了或读不到)给 None。任一读数 None → None。'
+                          '开商店画面整键省略(同 deploy_count)',
     'level': '团队规模等级 Lv.N(int;cap>level=钻石/宝钻加成)。等级数字和经验条反推出来的等级不一致时,信经验条;'
              '两样都读不到→按位面和轮次推算',
     'board': '上阵羁绊计数 {羁绊名: 单位数}(按本帧读出的 front_line / back_line 现算,'

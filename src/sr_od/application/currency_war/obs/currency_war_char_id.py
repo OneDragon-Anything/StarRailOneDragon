@@ -43,8 +43,9 @@ from one_dragon.utils.file_utils import get_project_root
 _SIFT = cv2.SIFT_create()  # type: ignore[attr-defined]  # cv2 stubs 不含 SIFT(实际存在,opencv-python>=4.4 内置)
 _MATCHER = cv2.BFMatcher()
 
-#: 共享 SIFT 对象的锁。认角色的几段读法会在几个线程里同时跑(备战画面的并行读法),
-#: 同一时刻只让一个线程用这个对象;逐模板匹配和 RANSAC 不在锁里。
+#: 共享 SIFT 对象的锁。同一时刻只让一个线程用这个对象;逐模板匹配和 RANSAC 不在锁里。
+#: 现在认角色只有一个线程在跑,这把锁不会让谁等;留着是因为认角色的几段读法以后可能拆到几个线程里同时做,
+#: 到那时不用重新排查谁在用这个对象。
 _SIFT_LOCK = threading.Lock()
 
 
