@@ -30,8 +30,8 @@
 (内部 while 处理结算帧,round_wait 逐轮分类),「观察 node + 决策动作
 node」两段形态不适配——出口判定(大厅终局识别标志/完成白名单)与分支链在
 单 node 内逐轮重判,拆两 node 会把出口判定与分支序的轮次耦合切开。
-直继承 SrOperation;内部结算链(settlement 页循环/_write_settlement_
-observation/apply_settlement_cover/SettlementState)语义保真。
+直继承 SrOperation;内部结算链(settlement 页循环/_write_settlement_observation/
+上报函数 report_settlement_frame/SettlementState)语义保真。
 kernel/cw_screen_report/battle_wait
 保持占位(零 op 层观察状态容器写点)。结构参数:SettlementState 跨局状态机
 注入(``__init__(ctx, st, config)``,RunLoop 持有);
@@ -61,13 +61,16 @@ from sr_od.application.currency_war.obs.cw_settlement_obs import (
     parse_settle_coin_overview,
     parse_settle_interest,
     parse_settlement_progress,
-    parse_settlement_round,
-    read_round_outcome,
     read_settle_damage_breakdown,
     read_settle_interest_panel,
+    read_settlement_frame,
+    round_outcome_from_reading,
     settle_page1_progress_sign,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_settlement_observer import (
+    report_settlement_frame,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 
@@ -296,8 +299,12 @@ class CwScreenBattleWait(CwOperation):
     # ===== 结算链遥测 =====
 
     def _record_round_outcome(self, screen, telemetry_only: bool = False) -> None:
-        """结算观测回路:结算屏 → read_round_outcome → 观察半直写
+        """结算观测回路:结算屏 → 认一遍 → 拼遥测行 → 观察半直写 + 上报状态容器
         (策略半已删,见下)。
+
+        读画面的代码和 MCP 的画面观察器是同一份(``read_settlement_frame``),写状态容器的代码
+        也是同一份(``report_settlement_frame``);本回路在两者之间夹着只有 bot 才有的事
+        (遥测、第一页暂存合并、结算后的条件发放)。
 
         **拆两半**:策略生命周期钩子 on_round_end 删除后,本回路
         直接承担观察半——结算真值观察(performance.record)在结算点即时
@@ -324,11 +331,12 @@ class CwScreenBattleWait(CwOperation):
                            if _caps_gs is not None else None)
             _plane, _round = read_phase_round(self.ctx, screen,
                                               round_caps=_round_caps)
-            _ocr_texts = [r.data for r in self.ctx.ocr_service.get_ocr_result_list(
-                image=screen, rect=None, color_range=None, crop_first=False)]
+            # 认一遍:这一帧的全部读数只读这一次,后面的位面轮次、遥测行、上报都从这一份里取。
+            _reading = read_settlement_frame(self.ctx, screen, round_caps=_round_caps)
+            _ocr_texts = _reading.ocr_texts
             # plane 归属:结算屏头部「X-Y」屏面真值 + 单调门覆盖 last-known。
             # (读数两位数 + 值域随场字段,修饰局 (1,10) 结算行可读。)
-            _scr = parse_settlement_round(_ocr_texts, round_caps=_round_caps)
+            _scr = _reading.plane_round
             if _scr is not None:
                 if _residual:
                     log.warning('[cw][bwait] relaunch 残留结算屏:round 按「%s-%s」校正'
@@ -371,8 +379,8 @@ class CwScreenBattleWait(CwOperation):
                 node_kind_of(gs_of_ctx(self.ctx, _session))
                 or self._node_type_from_table(_session, _plane, _round)
                 or '普通战斗')
-            _obs = read_round_outcome(self.ctx, screen, plane=_plane, round_num=_round,
-                                      comp_tag=_comp_tag, node_type=_node)
+            _obs = round_outcome_from_reading(_reading, plane=_plane, round_num=_round,
+                                              comp_tag=_comp_tag, node_type=_node)
             if telemetry_only and _obs.killed is not False:
                 log.info('[cw-bwait] loss_page 行不落:killed=%s 非显式败局',
                          _obs.killed)
@@ -389,7 +397,7 @@ class CwScreenBattleWait(CwOperation):
                     log.info('[cw-bwait] progress 合并(第一页暂存):%s', _pg1)
                 _st.settle_page1_progress = None
             # boss 胜局 win 真值:killed 判定两路 = progress 符号(本处)
-            # + killed 文本双置信度(读链 read_round_outcome 内)——均须在
+            # + killed 文本双置信度(读链 read_settlement_frame 内)——均须在
             # 结算画面识别出来(用户裁定,裁决点 7 前半);「拿血量
             # 推断胜负」非识别,HP 对比兜底门已删,且其轮次邻接时基在
             # 修饰局 (1,10)↔(2,1) 整合(旧全局编号按固定 9 轮每面折算,
@@ -467,22 +475,21 @@ class CwScreenBattleWait(CwOperation):
                     _st.last_outcome_hp = _obs.hp_after
                 # 结算屏真值覆盖(纯观察直写:hp/gold/streak/level 全可信):
                 # hp 真值链走结算观察直写→last_outcome_hp(上);gold/level/
-                # 经验经 apply_settlement_cover 直写状态容器(状态容器半为唯一宿主)。
+                # 经验经上报函数 report_settlement_frame 直写状态容器(状态容器半为唯一宿主)。
                 # best-effort,失败不阻塞;失配 = 推算 bug(下一帧观察覆盖纠偏),
                 # 无登记的待办环节。
                 try:
                     from sr_od.application.currency_war.obs.cw_settlement_obs import (
-                        parse_settlement_assets,
                         read_settle_gold_opt,
                     )
-                    _assets = parse_settlement_assets(_ocr_texts)
-                    if _assets.get('gold') is None:
+                    _gold = _reading.assets.get('gold')
+                    if _gold is None:
                         # 旧版「存量 <N>」token 识别标志在当前版本结算布局不存在
                         #(实机胜局解析全失败,证据帧见
                         # read_settle_gold_opt docstring)→ 退定点读右上角
                         # 金币存量;仍失败则本局无金真值覆盖(gold=None)。
-                        _assets['gold'] = read_settle_gold_opt(self.ctx, screen)
-                    if _assets.get('gold') is None \
+                        _gold = read_settle_gold_opt(self.ctx, screen)
+                    if _gold is None \
                             and getattr(_obs, 'killed', None) is True:
                         # 读失败原因定位留存证据:胜局结算页必有金面板
                         #(经济知识=economy.md「金币明细面板只在胜局结算屏
@@ -504,30 +511,15 @@ class CwScreenBattleWait(CwOperation):
                     )
                     from sr_od.application.currency_war.kernel.cw_game_state import (
                         ChannelSig,
-                        apply_settlement_cover,
                         gs_of_ctx,
-                    )
-                    from sr_od.application.currency_war.kernel.cw_performance import (
-                        HP_CONFIDENCE_THRESHOLD,
                     )
                     # streak 真值先行提取(下方条件发放触发的接入调用条件面:
                     # None = 覆盖写端跳过 streak 观察,检查同口径不调)
                     _streak_after = getattr(_obs, 'streak', None)
-                    apply_settlement_cover(
-                        gs_of_ctx(self.ctx, _session),
-                        hp_after=(getattr(_obs, 'hp_after', None)
-                                  if getattr(_obs, 'hp_confidence', 1.0)
-                                  >= HP_CONFIDENCE_THRESHOLD
-                                  else None),
-                        streak_after=_streak_after,
-                        killed=getattr(_obs, 'killed', None),
-                        progress_delta=getattr(_obs, 'progress_delta', None),
-                        gold=_assets.get('gold'),
-                        level=_assets.get('level'),
-                        xp=((_assets.get('xp_cur'), _assets.get('xp_next'))
-                            if (_assets.get('xp_cur') is not None
-                                and _assets.get('xp_next') is not None)
-                            else None),
+                    # 胜负和进度取遥测行上的(上面按进度符号定过胜负、并过第一页暂存的进度)。
+                    report_settlement_frame(
+                        gs_of_ctx(self.ctx, _session), _reading,
+                        gold=_gold, outcome=_obs,
                         note=f'battle_done:{getattr(_obs, "node_type", None)}')
                     # —— 环境条件发放触发(接入调用点 = 结算覆盖后,连胜真值
                     # 已落账;条件单一源 = kernel check_env_streak_grants,
@@ -556,7 +548,7 @@ class CwScreenBattleWait(CwOperation):
                     # 联动属观察域识别器(逻辑侧禁写),回调仅 sim 侧消费。
                     # sig = logic_hook 族同 streak live 形态,组号按触发名
                     # 区分(同窗多触发各归各组,台账可对账)。
-                    if _assets.get('level') is not None:
+                    if _reading.level is not None:
                         from sr_od.application.currency_war.kernel.cw_gain_chain import (
                             check_strategy_level_equip_grants,
                         )

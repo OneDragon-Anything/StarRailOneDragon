@@ -1,17 +1,21 @@
-"""货币战争 结算屏观测(P1.5 观测回路):战后小队 HP。
+"""货币战争 结算画面的读法:战后生命值、胜负、连胜连败、挑战进度、等级经验、伤害。
 
-结算屏(战斗后「挑战结束/数据统计/继续挑战」)展示战后小队 HP「小队生命值<N>」+ 总伤害等
-(实跑 OCR 确认形态:['挑战结束','战斗','小队生命值71i','数据统计','连胜×0','继续挑战'])。
-``parse_settlement_hp`` 纯函数(可单测);``read_round_outcome`` OCR 全屏调它 → ``RoundOutcome``
-(结算观察半直写输入;性能 trend 用)。node_type/comp_tag/plane/round 由调用方(loop)传入
-(结算屏不暴露这些)。
+结算画面三个:「货币战争-结算」(带「继续挑战」的那一页)、「货币战争-结算-失败」(败局页)、
+「货币战争-挑战失败」(团灭页),读法是同一套。入口是 :func:`read_settlement_frame`(认一遍):
+整图文字识别一次,下面的 ``parse_*`` 纯函数都从这一份文字里解析。两处调它:MCP 的画面观察器
+(经 ``observe_settlement_screen``,operations/cw_screen/cw_screen_settlement_observer.py)和 bot 的
+战斗等待状态机(``CwScreenBattleWait._record_round_outcome``,它把读数拼成遥测行再上报)。
 
-共享常量(HP_MIN/HP_MAX)在 ``cw_obs_core``。本模块被 ``cw_observation`` re-export。
+各种 ``parse_*`` 是纯函数(可单测)。位面和阵容标签由调用方传入(结算画面上没有阵容);
+节点类型和位面轮次优先取画面头部的词。
+
+共享常量(HP_MIN/HP_MAX)在 ``cw_obs_core``。
 """
 from __future__ import annotations
 
 import re
 import time
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import cv2
@@ -43,6 +47,12 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
         GameState,
     )
+    from sr_od.application.currency_war.kernel.cw_performance import RoundOutcome
+
+#: 结算三个画面名(currency_war_settlement.yml / currency_war_settlement_fail.yml 等的 screen_name)。
+SETTLEMENT_SCREEN: str = '货币战争-结算'
+SETTLEMENT_FAIL_SCREEN: str = '货币战争-结算-失败'
+CHALLENGE_FAILED_SCREEN: str = '货币战争-挑战失败'
 
 
 def parse_settlement_node_type(ocr_texts: list[str]) -> str | None:
@@ -190,7 +200,7 @@ SETTLE_GOLD_INTERVAL_S: float = 0.5
 
 def _read_settle_gold_once(ctx: SrContext, screen: MatLike) -> int | None:
     """右上角金币存量单帧读(裁 area + 3x 放大;area 缺失/裁空/越界 → None)。"""
-    rect = _area_rect(ctx, A_SETTLE_GOLD, '货币战争-结算')
+    rect = _area_rect(ctx, A_SETTLE_GOLD, SETTLEMENT_SCREEN)
     if rect is None:
         return None
     crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
@@ -202,6 +212,19 @@ def _read_settle_gold_once(ctx: SrContext, screen: MatLike) -> int | None:
     if v is None or not (GOLD_MIN <= v <= GOLD_MAX):
         return None
     return v
+
+
+def read_settle_gold(ctx: SrContext, screen: MatLike) -> int | None:
+    """右上角金币数,读一次(不带稳定门;读不到是 ``None``)。
+
+    画面观察器走这一个:agent 读一帧要快,稳定门每回至少等 0.5 秒再截一张。右上角的数在
+    结算页刚出现时还会跳(入账在滚),读到入账前的数时,下一帧备战的观察会重新读到对的。
+    bot 拿这个数入账,用带稳定门的 :func:`read_settle_gold_opt`。
+    """
+    try:
+        return _read_settle_gold_once(ctx, screen)
+    except Exception:   # noqa: BLE001  观测面 best-effort(帧哨兵/识别链异常)
+        return None
 
 
 def read_settle_gold_opt(ctx: SrContext, screen: MatLike) -> int | None:
@@ -302,7 +325,7 @@ def read_settle_interest_panel(ctx: SrContext, screen: MatLike | None) -> list:
     if screen is None:
         return []
     try:
-        rect = _area_rect(ctx, A_SETTLE_COIN_PANEL, '货币战争-结算')
+        rect = _area_rect(ctx, A_SETTLE_COIN_PANEL, SETTLEMENT_SCREEN)
         if rect is None:
             return []
         crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
@@ -473,7 +496,7 @@ def parse_settlement_verdict(ocr_texts: list[str]) -> str | None:
 
     标题词判定只用子串包含、不走 LCS 相似:三个词两两共享 2 字前缀「挑战」,
     相似匹配在 4 字词默认阈值下会放行兄弟词(画面档标题 area 以收紧 lcs 拒兄弟词,
-    识别器侧以全等子串拒兄弟词——两侧口径一致:1 字误读 → None,绝不反向)。
+    解析这一侧以子串包含拒兄弟词——两侧口径一致:1 字误读 → None,绝不反向)。
     判序 win → failed → ended 与 ``parse_settlement_won`` 一致;三词屏上互斥,序不影响结果。
     """
     if any('挑战成功' in (t or '') for t in ocr_texts):
@@ -702,74 +725,135 @@ def parse_progress_fill_ratio(screen: MatLike | None) -> float | None:
         return None
 
 
-def read_round_outcome(ctx: SrContext, screen: MatLike, *, plane: int, round_num: int,
-                       comp_tag: str, node_type: str = '普通战斗'):
-    """结算屏 → ``RoundOutcome``(观测回路 P1.5;结算观察半直写输入)。
+# ===== 结算画面的「认一遍」和「拼遥测行」(画面 op 和 MCP 的画面观察器调的都是这一段) =====
 
-    OCR 全屏 → ``parse_settlement_hp`` 得 hp_after;解析成功 hp_confidence=1.0,
-    失败 0.0(置信度随 ``RoundOutcome`` 落遥测,原 trend 过滤消费已随死代码
-    清偿移除)。plane/round_num/comp_tag 由调用方
-    (loop)传入。node_type:**结算屏自身解析优先**(r366/——局48 已实测确认
-    购买单元内关店通道零执行,node_type 生产链全死,传参恒回退普通战斗);
-    解析不出再退调用方传入值(备战期 nodeseq 链,当前流下常 None→普通战斗)。
 
-    ✅ 已接通调用:CwScreenBattleWait._record_round_outcome 每轮胜结算屏调用 →
-    结算观察半直写(_write_settlement_observation)→ performance.record
-    (outcomes 流行写入已停用,观察半不受影响)。
+@dataclass
+class SettlementFrameReading:
+    """结算画面一帧的读数(认一遍的产物)。每一项都是读这一帧时的值;读不到的是 ``None``,不伪造。
+
+    生命值和置信度成对:读到数字 = 值加置信度 1.0;「挑战失败」(团灭)页读不到数字按 0 算、
+    置信度也是 1.0;别的页读不到 = ``None`` 加置信度 0(上报时过不了置信度门,不写)。
+    """
+
+    #: 整图文字识别的全部文字(下面多数读数都从这里面解析出来)。
+    ocr_texts: list[str] = field(default_factory=list)
+    #: 战后小队生命值。
+    hp_after: int | None = None
+    hp_confidence: float = 0.0
+    #: ``win``(挑战成功)/ ``ended``(挑战结束)/ ``failed``(挑战失败)/ ``None``(标题没读到)。
+    verdict: str | None = None
+    #: 杀没杀光:挑战成功 = 真;败局页(进度为负)= 假;挑战结束 = ``None``。
+    killed: bool | None = None
+    #: 连胜连败,带正负号(连胜 +,连败 −);这一页没有这一行时是 ``None``。
+    streak: int | None = None
+    #: 挑战进度的变化(败局页才有)。
+    progress_delta: int | None = None
+    #: 头部的节点类型词(普通战斗 / 奖励 / 首领 / 遭遇);和「X-Y」粘在一起时读不出。
+    node_type: str | None = None
+    #: 头部「X-Y」:(位面, 轮次)。
+    plane_round: tuple[int, int] | None = None
+    #: ``parse_settlement_assets`` 的原始结果(键 ``gold`` / ``level`` / ``xp_cur`` / ``xp_next``)。
+    assets: dict = field(default_factory=dict)
+    #: 下面六项是遥测用的读数(伤害和进度条),不进状态容器。
+    damage_dealt: int | None = None
+    progress_fill_ratio: float | None = None
+    damage_base: int | None = None
+    damage_unfinished_progress: int | None = None
+    damage_breakdown_visible: bool = False
+    heal_longline: int | None = None
+
+    @property
+    def level(self) -> int | None:
+        """等级(「Lv.5」);读不到是 ``None``。"""
+        return self.assets.get('level')
+
+    @property
+    def xp(self) -> tuple[int, int] | None:
+        """经验 (当前, 升级需要);两样缺一样就是 ``None``。"""
+        cur, nxt = self.assets.get('xp_cur'), self.assets.get('xp_next')
+        return (int(cur), int(nxt)) if cur is not None and nxt is not None else None
+
+
+def read_settlement_frame(
+        ctx: SrContext, screen: MatLike, *,
+        round_caps: dict[int, tuple[str, ...]] | None = None,
+) -> SettlementFrameReading:
+    """认一遍:从一张结算画面截图读出这一帧上不用再截图就能读的全部读数。
+
+    不点击、不截图、不写状态——写状态在 ``report_settlement_frame``
+    (operations/cw_screen/cw_screen_settlement_observer.py)。两处调它:MCP 的画面观察器(经
+    ``observe_settlement_screen``)和战斗等待状态机的结算观测回路(bot)——两边读的是同一段代码。
+
+    右上角金币不在这里读,由调用方按需要单独调 ``read_settle_gold``(读一次)或
+    ``read_settle_gold_opt``(带稳定门,首读失败会等一下再截一帧)。
+
+    Args:
+        ctx: 运行上下文。
+        screen: 画面(RGB,1920×1080)。
+        round_caps: 各位面的轮次上限(校验头部「X-Y」用);``None`` = 按默认长度校验。
+    """
+    items = ctx.ocr_service.get_ocr_result_list(
+        image=screen, rect=None, crop_first=False)
+    texts = [r.data for r in items]
+    hp = parse_settlement_hp(texts)
+    if hp is None and parse_settlement_verdict(texts) == SETTLE_VERDICT_FAILED:
+        hp = 0   # 团灭 = 生命值 0 是确定的真值;团灭页上常读不到数字
+    panel = read_settle_damage_breakdown(ctx, screen)
+    return SettlementFrameReading(
+        ocr_texts=texts,
+        hp_after=hp,
+        hp_confidence=1.0 if hp is not None else 0.0,
+        verdict=parse_settlement_verdict(texts),
+        killed=parse_settlement_won(texts),
+        streak=parse_streak(texts),
+        progress_delta=parse_settlement_progress(texts),
+        node_type=parse_settlement_node_type(texts),
+        plane_round=parse_settlement_round(texts, round_caps=round_caps),
+        assets=parse_settlement_assets(texts),
+        damage_dealt=parse_settlement_damage(items),
+        # 填充率只对页 1 帧读:页 2 帧的矩形罩在生命值的心形上,会恒定读出假值
+        progress_fill_ratio=(parse_progress_fill_ratio(screen)
+                             if any('点击空白加速' in t for t in texts) else None),
+        damage_base=panel['damage_base'],
+        damage_unfinished_progress=panel['damage_unfinished_progress'],
+        damage_breakdown_visible=panel['visible'],
+        heal_longline=panel['heal_longline'],
+    )
+
+
+def round_outcome_from_reading(reading: SettlementFrameReading, *, plane: int, round_num: int,
+                               comp_tag: str, node_type: str = '普通战斗') -> RoundOutcome:
+    """把一帧的结算读数拼成遥测行 ``RoundOutcome``(位面、轮次、阵容标签由调用方给)。
+
+    节点类型的取法:结算画面头部的类型词优先,但调用方传的是 ``boss`` 时不被画面上的词覆盖
+    (画面上的词把「战斗」读错会把首领战的期望拉低);画面上读不出就用调用方传的。
     """
     from sr_od.application.currency_war.kernel.cw_performance import RoundOutcome
-    _items = ctx.ocr_service.get_ocr_result_list(
-        image=screen, rect=None, crop_first=False)
-    ocr_texts = [r.data for r in _items]
-    hp = parse_settlement_hp(ocr_texts)
-    # damage_dealt 生产(已定案的最大数据缺口 0/239)——「数据统计」
-    # 面板就在结算屏本体右侧列,同一帧全图 OCR 即可解析(坐标在 items 里),
-    # 无需点开子面板/额外截图。读不到(面板被遮/OCR 漏)→ None 保持旧锁。
-    damage = parse_settlement_damage(_items)
-    # r366:结算屏头部类型词 = 节点类型权威源(读时点=记录时点,
-    # 零跨帧状态;首节点/备战流变化均免疫)。解析出即覆盖传参。
-    # 传参='boss'(cw_loop 专项 OCR '首领',证据更强)
-    # 不被屏面解析降级覆盖——屏面误读'战斗'会把 boss 3.0 期望拉到 1.0。
-    _st_node = parse_settlement_node_type(ocr_texts)
-    if (_st_node is not None and _st_node != node_type
-            and node_type != 'boss'):
-        log.info('[cw-settle] node_type 结算屏真值「%s」覆盖传入「%s」(r366)',
-                 _st_node, node_type)
-        node_type = _st_node
-    # 失败结算屏(「挑战失败」= 团灭)→ hp_after=0 确定(parse_settlement_hp 在失败屏常读到
-    # 「生命值❤!」等非数字 → None,但失败 = hp 0 是 ground truth)。boss 结算屏「挑战结束」无
-    # 「生命值」前缀(只裸数字)→ 暂 conf=0(后续实机核实 boss 结算屏 hp 位置 refine)。
-    if hp is None and any('挑战失败' in t for t in ocr_texts):
-        hp = 0
-    # 胜负+进度真值(用户点破:「扣血=战斗失败,游戏内有记录」):
-    # killed = 「挑战成功」/负进度判定;progress_delta = 挑战进度带符号值(赢 +2/输 -22)。
-    # 旧版 killed 恒 None + 输轮(挑战结束+前往结算,走 loop 3b)从不产生 outcome 行 →
-    # telemetry 只见赢轮,「P2 输给谁/扣多少」全盲。
-    _won = parse_settlement_won(ocr_texts)
-    # [streak_gold 采集钩子已删(r63 建,后删)]——真值表已从奖励弹窗
-    # 规则区判读完成(docs/game/currency_war/research/economy.md),
-    # 弹窗底部即完整规则表(与对局状态无关),无需再攒结算屏样本。
-    _streak_after = parse_streak(ocr_texts)   # 结算「连胜×N」前缀=方向(C 杠杆 2/3;fixture 核实)
-    # 结算三项遥测(设计 = telemetry/schema.py 键登记):挑战进度填充率(纯像素列扫描,
-    # 零 OCR 成本)+ 伤害两分量(tooltip 区域裁剪 OCR)。填充率**只对页 1 帧读**
-    # 页 2 帧矩形罩在 HP 心形上会恒定读出假值(0.392 三局同值实证)
-    # ——「点击空白加速」是页 1 帧态标记词。本函数读点 = 调用帧:败局链(1f/3b)在
-    # 挑战结束页1 调 → tooltip 瞬窗内可捕获;胜轮在页2 调 → tooltip 大概率已离屏,
-    # None 由 cw_loop 页1 暂存合并兜底(_settle_page1_settle,同 progress 合并法)。
-    _fill = (parse_progress_fill_ratio(screen)
-             if any('点击空白加速' in t for t in ocr_texts) else None)
-    _panel = read_settle_damage_breakdown(ctx, screen)
+    st_node = reading.node_type
+    if st_node is not None and st_node != node_type and node_type != 'boss':
+        log.info('[cw-settle] node_type 结算屏真值「%s」覆盖传入「%s」',
+                 st_node, node_type)
+        node_type = st_node
     return RoundOutcome(
         round_num=round_num, plane=plane, node_type=node_type, comp_tag=comp_tag,
-        hp_after=hp if hp is not None else 0,
-        hp_confidence=1.0 if hp is not None else 0.0,
-        streak=_streak_after,
-        killed=_won,
-        progress_delta=parse_settlement_progress(ocr_texts),
-        damage_dealt=damage,   # 数据统计面板伤害求和(同帧;读不到 None)
-        progress_fill_ratio=_fill,   # 结算三项遥测:进度条填充率(读不到 None,不冒认 0)
-        damage_base=_panel['damage_base'],
-        damage_unfinished_progress=_panel['damage_unfinished_progress'],
-        damage_breakdown_visible=_panel['visible'],
-        heal_longline=_panel['heal_longline'],   # 补链:回血分量入遥测
+        hp_after=reading.hp_after if reading.hp_after is not None else 0,
+        hp_confidence=reading.hp_confidence,
+        streak=reading.streak,
+        killed=reading.killed,
+        progress_delta=reading.progress_delta,
+        damage_dealt=reading.damage_dealt,
+        progress_fill_ratio=reading.progress_fill_ratio,
+        damage_base=reading.damage_base,
+        damage_unfinished_progress=reading.damage_unfinished_progress,
+        damage_breakdown_visible=reading.damage_breakdown_visible,
+        heal_longline=reading.heal_longline,
     )
+
+
+def read_round_outcome(ctx: SrContext, screen: MatLike, *, plane: int, round_num: int,
+                       comp_tag: str, node_type: str = '普通战斗') -> RoundOutcome:
+    """结算画面 → 遥测行 ``RoundOutcome``:认一遍再拼行(两步合成一个入口)。"""
+    return round_outcome_from_reading(
+        read_settlement_frame(ctx, screen), plane=plane, round_num=round_num,
+        comp_tag=comp_tag, node_type=node_type)

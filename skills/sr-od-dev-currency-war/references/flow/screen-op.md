@@ -65,7 +65,7 @@
 | `cw_briefing_obs.py` | 简报屏读法:认一遍 `read_briefing_frame`(敌人词缀 + 位面首领 + 敌人难度 + 奇遇伙伴名;只被 `observe_briefing_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_invest_env_obs.py` | 投资环境屏读法:认一遍 `read_invest_env_frame`(三张环境卡的名字 + 整组刷新剩余次数;只被 `observe_invest_env_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_invest_strategy_obs.py` | 投资策略屏读法:认一遍 `read_invest_strategy_frame`(三张策略卡的名字 + 逐卡刷新剩余次数;只被 `observe_invest_strategy_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
-| `cw_settlement_obs.py` | 结算屏观测(战后小队 HP) |
+| `cw_settlement_obs.py` | 结算画面的读法:认一遍 `read_settlement_frame`(战后生命值、胜负、连胜连败、挑战进度、头部位面轮次与节点类型、等级经验、伤害遥测) + 各解析纯函数 |
 | `cw_shop_refresh_obs.py` | 商店刷新钮标价/按钮态现场 OCR |
 | `cw_arbitration.py` | 观察层读数多源仲裁统一注册面 |
 | `cw_resume_lock.py` | 恢复局锁定检测纯函数 |

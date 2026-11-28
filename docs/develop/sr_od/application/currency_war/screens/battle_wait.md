@@ -1,7 +1,7 @@
 # 战斗等待(battle_wait · 战斗/结算窗族)
 
 > 代码 = `operations/cw_screen/cw_screen_battle_wait.py::CwScreenBattleWait`(驻留状态机,单 node `wait`;用户裁定豁免两 node 形态)+ `::SettlementState`(战斗/结算链跨迭代状态机;`cw_loop.py::CwLoop.handle_init` 随 RunLoop 实例化注入,`__init__(ctx, st, config)`)。职责:出战结束后的战斗/结算窗驻留——等结算 → 结算处理(遥测读点 → 点「继续挑战」)→ 完成白名单/团灭终局分叉返回主循环。战斗自动进行(auto-battler),玩家无操作面。路径根 = `src/sr_od/application/currency_war/`。
-> 驻留状态机豁免(用户裁定):本 op 单 node `wait()`(「战斗等待」,`node_max_retry_times=400`)——出口判定(大厅终局识别标志/完成白名单)与分支链在单 node 内逐轮重判,拆观察/决策动作两 node 会把出口判定与分支序的轮次耦合切开;内部结算链(`_write_settlement_observation`/`apply_settlement_cover`/SettlementState)逐位零改动。report = `kernel/cw_screen_report/battle_wait.py` 占位(结算覆盖写端在结算域,非画面观察记账,op 层零调用)。
+> 驻留状态机豁免(用户裁定):本 op 单 node `wait()`(「战斗等待」,`node_max_retry_times=400`)——出口判定(大厅终局识别标志/完成白名单)与分支链在单 node 内逐轮重判,拆观察/决策动作两 node 会把出口判定与分支序的轮次耦合切开;内部结算链(`_write_settlement_observation`/上报函数 `report_settlement_frame`/SettlementState)的时序不变。report = `kernel/cw_screen_report/battle_wait.py` 占位(结算覆盖写端在结算域,非画面观察记账,op 层零调用)。
 
 ## 1. 分发判定
 
@@ -15,7 +15,7 @@
 
 ## 3. 观察面
 
-驻留型轻观察(每轮 `round_wait` 后重截重判 = 等待型轮询观察;终局识别标志/完成白名单出口判定含早退轮次语义,归 `wait` node 内)。分支链消费 obs 解析工具箱(`obs/cw_settlement_obs.py`):`read_round_outcome`(结算读数 → `RoundOutcome`)/`parse_settlement_round`(头部「X-Y」)/`parse_settlement_progress`/`parse_progress_fill_ratio`/`read_settle_damage_breakdown`/`settle_page1_progress_sign`/`parse_settlement_assets`/`read_settle_gold_opt`;`obs/cw_observation.py::read_phase_round`(last-known 兜底源)。结算金读链:`parse_settlement_assets` token 解析失败(当前版本结算布局无『存量 <N>』token)→ `read_settle_gold_opt` 右上角货币计数定点读 + 稳定门(首读失败补采一帧;帧间不一致取末帧 + 冲突保留证据,补采上限 = `SETTLE_GOLD_MAX_POLLS`);token 与定点读双失败且胜局 = 落全帧 token 保留证据行供解析器加固对账;败局页无面板,读失败为预期形态。结算读数即对账边界:结算写点见 §6(时序红线 = 「结算即写」,禁惰性化)。
+驻留型轻观察(每轮 `round_wait` 后重截重判 = 等待型轮询观察;终局识别标志/完成白名单出口判定含早退轮次语义,归 `wait` node 内)。结算观测回路(`_record_round_outcome`)的读和写与 MCP 的画面观察器是同一份代码:认一遍 `obs/cw_settlement_obs.py::read_settlement_frame`(一帧上的全部读数——战后生命值、胜负、连胜连败、挑战进度、头部「X-Y」与节点类型、等级经验、伤害遥测;`read_round_outcome` = 认一遍加拼遥测行的合成入口)→ `round_outcome_from_reading`(遥测行 `RoundOutcome`);上报 = `operations/cw_screen/cw_screen_settlement_observer.py::report_settlement_frame`(见 §6)。MCP 这条路(`analyze_screen` 在三个结算画面上)调的底层函数 `observe_settlement_screen` 是这两个零件的连用。分支链另消费解析工具箱(`obs/cw_settlement_obs.py`):`parse_settlement_progress`/`parse_progress_fill_ratio`/`read_settle_damage_breakdown`/`settle_page1_progress_sign`;`obs/cw_observation.py::read_phase_round`(last-known 兜底源)。结算金读链:读数里的「存量 <N>」token 解析失败(当前版本结算布局无该 token)→ `read_settle_gold_opt` 右上角货币计数定点读 + 稳定门(首读失败补采一帧;帧间不一致取末帧 + 冲突保留证据,补采上限 = `SETTLE_GOLD_MAX_POLLS`);token 与定点读双失败且胜局 = 落全帧 token 保留证据行供解析器加固对账;败局页无面板,读失败为预期形态。结算读数即对账边界:结算写点见 §6(时序红线 = 「结算即写」,禁惰性化)。
 
 ## 4. 动作面
 
@@ -59,11 +59,11 @@
 结算读数 → GameState/Session 覆盖链(`_record_round_outcome` = 结算观测回路,结算点即时直写;观察半写点单一源 = 模块级 `_write_settlement_observation`):
 
 - **观察半直写**(「结算即写」时序红线,禁惰性化):`_write_settlement_observation` = `session.performance.record(obs)`(`RoundOutcome` 入 history 存档;last_streak/last_hp 等 session 防御缓存已随终态契约 §A/§B 停用——streak/hp/gold/level 真值链由结算覆盖写端直入状态容器(GameState) gs,失读 None 化跳过语义由覆盖写端承载);同点过 `hp_confidence ≥ 0.9` 门更新 `SettlementState.last_outcome_hp`(summary final_hp 真值源)。
-- **状态容器半覆盖写**:`kernel/cw_game_state.py::apply_settlement_cover`(GameState settlement 域:hp_after/streak_after/killed/progress_delta/gold/level/xp——金/等级/经验仅胜局,缺席不写;note=`battle_done:<节点类型>`;best-effort 失败不阻塞)。金读链在用形态见 §3;读失败 = gold 缺席不写(本局无金真值覆盖)。结算域字段语义 = cw_game_state Settlement 字段注释。
+- **状态容器半覆盖写**:`operations/cw_screen/cw_screen_settlement_observer.py::report_settlement_frame`(结算真值的唯一上报口,bot 的结算观测回路和 MCP 的画面观察器都调它;bot 传遥测行,胜负和进度取行上并过页 1 暂存的值)→ `kernel/cw_game_state.py::apply_settlement_cover`(GameState settlement 域:hp_after/streak_after/killed/progress_delta/gold/level/xp——金/等级/经验仅胜局,缺席不写;note=`battle_done:<节点类型>`;best-effort 失败不阻塞)。金读链在用形态见 §3;读失败 = gold 缺席不写(本局无金真值覆盖)。结算域字段语义 = cw_game_state Settlement 字段注释。
 - **利息累计计数刻(公司契约条件分支,来源 A/B)**:结算覆盖窗内金真值落账后,胜局结算屏「获得金币总览」面板息行直读(区域裁剪放大 OCR;息行缺席 = 0、识别标志不在/值失读 = None 该刻不计数)→ `record_interest_earned` + `check_env_interest_grants`(条件发放两笔写,sig = logic_hook 族 group `battle-wait:env-grant` 同 streak 形态);败局侧唯一计数刻 = 1f 失败页败局行写点(telemetry 分支 killed is False 门内)推算入账(息 = interest(备战帧金, resolved cap)+ flat;`estimate_node_interest` 单一源),「前往结算」补录路径零计数防双计;同节点结算重处理由 `SettlementState.interest_counted_pos` 节点一次性标志位拦零双加。计数/条件矩阵域规格 = cw_game_state env_grants_done 字段注释 interest_threshold 条件键。
 - **plane/round 真值覆盖**:结算屏头部「X-Y」对 last-known 走单调门覆盖;双读不等 → log 行披露(缺陷台账留证面随缺陷台账废弃拆除);残留屏(`_mark_relaunch_residual`)豁免并按屏面真值校正。
 - **节点类型**:首领识别 id_mark(『货币战争-结算.标识-首领』画面位)> gs 推导(`kernel/cw_game_state.py::node_kind_of`;session 识别源已停用,单一源 = 状态容器)> 探针表兜底(`_node_type_from_table`,宿主 = `gs.node_books.plane_node_table`)> 缺省『普通战斗』;节点类型名统一 = `_normalize_node_type`。
-- **killed 判定两路**:进度符号(`progress_delta > 0`)+ killed 文本双置信度(读链 `read_round_outcome` 内)——均须在结算画面识别出来(胜负判定必须在结算画面识别,用户裁定);两主路径同失 = `killed=None` 观察收尾(诚实缺位,禁 HP 推断)。
+- **killed 判定两路**:进度符号(`progress_delta > 0`)+ killed 文本双置信度(认一遍 `read_settlement_frame` 内)——均须在结算画面识别出来(胜负判定必须在结算画面识别,用户裁定);两主路径同失 = `killed=None` 观察收尾(诚实缺位,禁 HP 推断)。
 - **遭遇选档观测面**(环写位):`_cw_selection_write` → `kernel/cw_encounter_selection.py::record_settlement_row`(残留行不入环;telemetry-only 面 `killed` 非显式败局行抑制不入环);对账落盘 hook `_cw_selection_capture`(缺省关,启用点 = 标定采集显式接通)。
 - **效果账本结算插入位置**:`game_state_of(session).effects.on_battle_end()`(在用注册表零战斗结算触发条目 = 行为面仅事件计数)+ 拷贝仪参与计数 `kernel/cw_effect_inventory.py::settle_copy_machine_participation`(成熟入席落日志)。各独立 best-effort 异常域,失败不阻塞结算链。
 - **页1 暂存合并**:进度/三项遥测暂存在页2 记录时合并消费(暂存值优先于页2 同帧读数;跨窗滞留即弃,防上一场污染下一场)。
@@ -82,7 +82,7 @@
 ## 9. 遥测与测试面
 
 - journal op 名 = 「战斗等待」(dispatch 包装统一落 `[cw-op]` 行)+ 委托 op「货币战争-结算确认」(日志前缀 `[cw-settle-confirm]`);节点推进上报 = settle_confirm journal 行(actor 归因 = `kernel/cw_game_state.py::_NODE_ADVANCE_ACTORS` → CwOpSettleConfirm;判定语义 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4 / kernel `report_node_advance` 注释);缺陷分键 = `phase_round`/`perception_conflict`(reader_source=`settlement_vs_prep_round`);结算观测日志前缀 `[cw-bwait]`,bail 保留证据 `[cw!]` 行;结算屏时序帧采集 = `operations/settle_collect_hooks.py::settle_frame_collect`(临时采集件,文件自声明清单完成后整段可删)。
-- 测试:bail 预算测试 = `sr-od-test/test/sr_od/application/currency_war/test_obs_arch_phase_screens.py`(测试面目录 = 同目录;战斗等待专属行为测试的重建归属见模块头申报)。
+- 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/operations/cw_screen/test_cw_screen_battle_wait.py`(结算观测回路:画面只读一遍、状态容器经上报函数写入、胜负和进度取并过页 1 暂存的遥测行)、`application/currency_war/operations/cw_screen/test_cw_screen_settlement_observer.py`(底层函数与观察器:读一次、写进状态容器的值、三态真帧、历史图和没有对局上下文不写)、`application/currency_war/obs/test_cw_settlement_obs.py`(认一遍在归档帧上的读数、胜负三态解析、金币稳定门)、`backend/test_screen_observer_scan.py`(三个结算画面登记的是观察器)。bail 预算测试 = `application/currency_war/test_obs_arch_phase_screens.py`。
 - game 侧知识:结算时序(用户口述:「继续挑战」按钮出现后约 1.5s 结算数据才渲染完);画面档 = `assets/game_data/screen_info/currency_war_battle.yml`/`currency_war_settlement.yml`/`currency_war_settlement_fail.yml`/`currency_war_lobby.yml`。
 
 ## 开放设计注
