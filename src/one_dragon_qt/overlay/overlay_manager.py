@@ -382,7 +382,7 @@ class OverlayManager(QObject):
         self._hud_window.set_panel_fade("decision_panel", 1.0 if decision_active else 0.0)
 
     def _sync_fairy_state(self) -> str:
-        """按运行上下文算出运行三态、推送给 fairy 徽章并返回：running=旋转 / pause=停转 / stop=消失。
+        """按运行上下文算出运行三态、推送给顶部指示灯并返回：running / pause / stop，各显示一张图。
 
         「正在运行」只以运行上下文为准（`run_context.is_context_running`）：
         顶部胶囊的流光动画和决策面板的淡入淡出都取这里的返回值，不各自判断。

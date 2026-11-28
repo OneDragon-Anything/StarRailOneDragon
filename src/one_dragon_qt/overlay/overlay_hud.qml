@@ -374,9 +374,8 @@ Window {
         scale: root.uiScale
         transformOrigin: Item.Top
 
-        // fairy 徽章（位于胶囊左侧，36px 与胶囊同高）：
-        // SVG 已裁剪掉透明留白（266x266 画布，圆心居中）
-        // running=三角旋转 / pause=停转 / stop=半透明保留（防跳动）
+        // fairy 徽章（位于胶囊左侧，36px 与胶囊同高）：三种状态各一张透明底 PNG，按 fairyState 选图
+        // 运行和暂停时正常显示；停止时缩小、变半透明保留（防跳动）
         Item {
             id: fairyBadge
             width: 36
@@ -414,79 +413,14 @@ Window {
             Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
             Behavior on rotation { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
 
-            // 外发光：青色椭圆光晕（Canvas 绘制，自身缓慢旋转模拟能量旋转）
-            // running 时旋转，pause 停转，stop 熄灭（徽章本体仍半透明保留）
-            Canvas {
-                id: fairyGlow
-                anchors.fill: parent
-                anchors.margins: -14
-                opacity: root.fairyState === "stop" ? 0 : 1
-                Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
-
-                // 椭圆光晕逆时针旋转（8s 一圈，与三角顺时针反向，更有动感）
-                NumberAnimation on rotation {
-                    from: 360
-                    to: 0
-                    duration: 8000
-                    loops: Animation.Infinite
-                    running: root.fairyState === "running"
-                }
-
-                onPaint: {
-                    var ctx = getContext("2d")
-                    var w = width
-                    var h = height
-                    ctx.clearRect(0, 0, w, h)
-                    ctx.save()
-                    ctx.translate(w / 2, h / 2)
-                    // 压扁成椭圆（高为宽的 72%），产生旋转感
-                    ctx.scale(1, 0.72)
-                    var r = w / 2
-                    var grad = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r)
-                    grad.addColorStop(0, "rgba(0,229,255,0.9)")
-                    grad.addColorStop(0.5, "rgba(0,229,255,0.45)")
-                    grad.addColorStop(1, "rgba(0,229,255,0)")
-                    ctx.fillStyle = grad
-                    ctx.beginPath()
-                    ctx.arc(0, 0, r, 0, Math.PI * 2)
-                    ctx.fill()
-                    ctx.restore()
-                }
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-            }
-
-            // 圆主体（底座）
+            // 指示灯图片：按三态选一张，别的状态值都按停止显示
             Image {
                 id: fairyBadgeBase
                 anchors.fill: parent
-                source: fairyBadgeUrl
+                source: root.fairyState === "running" ? badgeRunningUrl
+                        : root.fairyState === "pause" ? badgePauseUrl
+                        : badgeStopUrl
                 sourceSize: Qt.size(parent.width, parent.height)
-            }
-            // 三角层（绕 SVG 圆心 193,203 旋转）
-            Image {
-                id: fairyTriImg
-                anchors.fill: parent
-                source: fairyTriUrl
-                sourceSize: Qt.size(parent.width, parent.height)
-                transform: Rotation {
-                    id: fairyTriRot
-                    origin.x: fairyTriImg.width / 2
-                    origin.y: fairyTriImg.height / 2
-                    angle: 0
-                }
-            }
-
-            // 三角持续旋转：running 时转，pause/stop 停转
-            NumberAnimation {
-                id: fairySpin
-                target: fairyTriRot
-                property: "angle"
-                from: 0
-                to: 360
-                duration: 6000
-                loops: Animation.Infinite
-                running: root.fairyState === "running"
             }
         }
 

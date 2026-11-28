@@ -189,22 +189,21 @@ class OverlayHudWindow:
         ctx = self._engine.rootContext()
         for name, model in self._models.items():
             ctx.setContextProperty(name, model)
-        ctx.setContextProperty(
-            "fairyBadgeUrl",
-            QUrl.fromLocalFile(
-                os_utils.get_resource_path(
-                    "assets", "ui", "fairy_badge", "q_badge.svg"
-                )
-            ),
-        )
-        ctx.setContextProperty(
-            "fairyTriUrl",
-            QUrl.fromLocalFile(
-                os_utils.get_resource_path(
-                    "assets", "ui", "fairy_badge", "triangles.svg"
-                )
-            ),
-        )
+        # 顶部指示灯三种状态各一张图，QML 按 fairyState 选一张显示。
+        # 目录、文件名、属性名都不随图片格式变，换图时只换目录里的文件
+        for prop, file_name in (
+            ("badgeRunningUrl", "running.png"),
+            ("badgePauseUrl", "pause.png"),
+            ("badgeStopUrl", "stop.png"),
+        ):
+            ctx.setContextProperty(
+                prop,
+                QUrl.fromLocalFile(
+                    os_utils.get_resource_path(
+                        "assets", "ui", "overlay_badge", file_name
+                    )
+                ),
+            )
 
         self._engine.load(QUrl.fromLocalFile(str(self._qml_path)))
         roots = self._engine.rootObjects()
@@ -249,7 +248,7 @@ class OverlayHudWindow:
         self._set("isRunning", bool(running))
 
     def set_fairy_state(self, state: str) -> None:
-        """设置 fairy 徽章状态：running=三角旋转 / pause=停转 / stop=消失。"""
+        """设置顶部指示灯的运行状态：running / pause / stop 各显示一张图，stop 时缩小变淡。"""
         self._set("fairyState", str(state))
 
     def set_toast(self, text: str) -> None:
