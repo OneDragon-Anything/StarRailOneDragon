@@ -1,8 +1,8 @@
 # 26 战斗与结算期策略面(battle & settlement)
 
-> 画面 = 货币战争-战斗 / 货币战争-结算 / 货币战争-结算-战报;**能力面** = [../screens/README.md](../screens/README.md) §5.6。本篇 = 该阶段的**策略面**:出战标准 + 结算读数供数 + 「战斗期无独立决策」的边界申报。
+> 画面 = 货币战争-战斗 / 货币战争-结算 / 货币战争-结算-战报;**能力面** = `docs/develop/sr_od/application/currency_war/screens/README.md` §5.6。本篇 = 该阶段的**策略面**:出战标准 + 结算读数供数 + 「战斗期无独立决策」的边界申报。
 > **单一源** = 该信息的唯一权威出处;**帧** = 一次截取游戏画面并做一次决策的时点;**出战就绪段** = 从决定出战到该次战斗相关流程收尾的整段状态;**数字来源标注(四种)**:【注】游戏定义值 /【推】已证推导 /【拟】观测估计 /【拍】用户立场登记值。
-> 数值单一源在代码;hp 使用边界（合法消费面闭集）单一源 = [00_framework.md](00_framework.md) §3，观测面登记 = [04_survival_budget.md](04_survival_budget.md) §1。流程编排 = `../flow/outer_loop.md` §3/§4。
+> 数值单一源在代码;hp 使用边界（合法消费面闭集）单一源 = [00_framework.md](00_framework.md) §3，观测面登记 = [04_survival_budget.md](04_survival_budget.md) §1。流程编排 = `../flow/loop.md` §3/§4。
 
 ## 1. 策略思路/算法概述
 

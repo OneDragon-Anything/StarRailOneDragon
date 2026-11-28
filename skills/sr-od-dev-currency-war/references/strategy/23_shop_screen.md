@@ -1,6 +1,6 @@
 # 23 商店开画面策略面(shop screen)
 
-> 画面 = 货币战争-备战-开商店(建档 `assets/game_data/screen_info/currency_war_battle_prep_shop_open.yml`);**能力面** = [../screens/README.md](../screens/README.md) §5.4。本篇 = 该画面的**策略面**:策略思路概述 + 会执行的动作清单(按用户裁定 2026-09-14 策略收缩后的目标形态)+ 形式判据指针 + 在案先例。
+> 画面 = 货币战争-备战-开商店(建档 `assets/game_data/screen_info/currency_war_battle_prep_shop_open.yml`);**能力面** = `docs/develop/sr_od/application/currency_war/screens/README.md` §5.4。本篇 = 该画面的**策略面**:策略思路概述 + 会执行的动作清单(按用户裁定 2026-09-14 策略收缩后的目标形态)+ 形式判据指针 + 在案先例。
 > **单一源** = 该信息的唯一权威出处;**帧** = 一次截取游戏画面并做一次决策的时点;**超账帧** = 刷新计划花费超过可用预算的帧;**富金帧** = 持金远超利息线的帧;**数字来源标注(四种)**:【注】游戏定义值 /【推】已证推导 /【拟】观测估计 /【拍】用户立场登记值。
 > 判据权威定义的唯一权威文档 = [11_shop_decisions.md](11_shop_decisions.md)(六序/买面/卖出/刷新/升级),**引用不重复**;数值单一源在代码(常量名形态)。流程编排 = `../screens/shop.md`;决策本体 = `strategies/impl/mandate_v1/shop.py::decide_shop_action`(全函数:f(期望态)→恰一个动作),商店画面 op = `operations/cw_screen/cw_screen_shop.py::CwScreenShop`(两 node;决策动作 node = 单动作 round_wait 循环)。
 

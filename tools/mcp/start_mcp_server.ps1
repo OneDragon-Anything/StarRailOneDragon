@@ -12,7 +12,7 @@
 #   .\start_mcp_server.ps1 -NoWait               # 不等待就绪标志,发出即返回
 #
 # 行为(用户裁定:先确定没东西在跑,再重启):
-#   1. 预检清理:发现旧 server 进程(命令行含 entry.server)→ 全部停止,等端口释放;
+#   1. 预检清理:发现旧 server 进程(命令行含 sr_od.backend.entry.server)→ 全部停止,等端口释放;
 #      15 秒未释放 → 中止启动(避免双实例抢端口/抢日志文件)
 #   2. 分离启动:server 挂独立进程树(隐藏窗口),本脚本**启动后即退出**,不挂前台
 #   3. 就绪等待:轮询日志至出现「Uvicorn running」(冷启动 30~60 秒,上限 90 秒);
@@ -75,9 +75,11 @@ Write-Host "[lock] 启动锁已取得"
 try {
 
 # ── 1. 预检清理:停止旧 server 进程,等端口释放(双实例会抢端口+互锁日志文件) ──
+# 只匹配本项目(sr_od)的 server;ZZZ 侧(zzz_od.backend.entry.server)不受影响
+# —— 两仓 server 可能同时在本机自启,泛匹配会互相误杀
 function Get-ServerProcesses {
     Get-CimInstance Win32_Process -Filter "Name='python.exe' or Name='uv.exe'" |
-        Where-Object { $_.CommandLine -match 'entry\.server' }
+        Where-Object { $_.CommandLine -match 'sr_od\.backend\.entry\.server' }
 }
 
 $oldProcs = Get-ServerProcesses

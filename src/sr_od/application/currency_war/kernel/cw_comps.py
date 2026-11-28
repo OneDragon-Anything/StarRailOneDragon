@@ -14,7 +14,7 @@ auto-chess 胜负手 = commit 哪个阵容 + 何时转型 + 巨星绑谁;本模�
 数据与设计依据(阵容知识源 = ``docs/game/currency_war/research/final_comps/`` 系列 +
 ``docs/game/currency_war/data/plaza_meta.md``;观察设计权威版本 = skill strategy/ 15 号篇;
 字段设计方法论 = skill sr-od-dev-currency-war references/comp-definition.md):
-- ``COMP_LIBRARY``:起步 roster(21 套,姬子列车 A/B 拆分后;plaza 784 篇高难帖校准)。
+- ``COMP_LIBRARY``:起步 roster(21 套,姬子列车 A/B 拆分后;plaza 784 篇适用超频博弈的帖校准)。
   **两层架构**:``cw_plaza_comps.py``(gen_plaza_comps.py 生成)= base 事实层(实战频次/装备/节奏);
   本文件 COMP_LIBRARY = 手判层(深入游戏理解逐个敲定,统计只给候选)——层间交叉核对经
   gen_plaza_comps 版本重跑差异报告(聚类 carry vs 各线 core_chars[0])承载。覆盖易/中/难成型 + 各机制(含 debuff=buff 的燃血、augment 定义型的黑塔纪元)。

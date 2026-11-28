@@ -1,7 +1,7 @@
 # 31 遭遇画面策略(encounter screen)
 
-> 画面 = 货币战争-遭遇节点(选难度档二选一 + 每局一次分支刷新;**能力面** = [../screens/README.md](../screens/README.md) §5.2/§5.5)。本篇 = 该画面的**策略面**(宪法六「一画面一策略文件、一画面一策略文档」兑现;宪法五/六原文 = [00_framework.md](00_framework.md) §1 第 5/6 条)。
-> 决策本体 = `strategies/impl/mandate_v1/encounter_pick.py::decide`(纯值出口);动作包装 = `strategies/impl/flow.py::decide_encounter`(零参口,候选自状态容器(GameState) `encounter` payload);画面 op = `operations/cw_screen/cw_screen_encounter.py`(观察 + 决策动作两 node,能力细节 = [../screens/encounter.md](../screens/encounter.md))。pick 族接口规格 = [13_pick_family.md](13_pick_family.md) §1 `decide_encounter` 行、事件面目录 = [08_events.md](08_events.md) E3 行——彼处只留指针,判据细节不在彼处复制,判据权威定义即本篇、无需外跳(反向指针);数值单一源在代码(本篇只写常量名,立场值单一源 = `encounter_pick.py` 立场常量区)。
+> 画面 = 货币战争-遭遇节点(选难度档二选一 + 每局一次分支刷新;**能力面** = `docs/develop/sr_od/application/currency_war/screens/README.md` §5.2/§5.5)。本篇 = 该画面的**策略面**(宪法六「一画面一策略文件、一画面一策略文档」兑现;宪法五/六原文 = [00_framework.md](00_framework.md) §1 第 5/6 条)。
+> 决策本体 = `strategies/impl/mandate_v1/encounter_pick.py::decide`(纯值出口);动作包装 = `strategies/impl/flow.py::decide_encounter`(零参口,候选自状态容器(GameState) `encounter` payload);画面 op = `operations/cw_screen/cw_screen_encounter.py`(观察 + 决策动作两 node,能力细节 = `docs/develop/sr_od/application/currency_war/screens/encounter.md`)。pick 族接口规格 = [13_pick_family.md](13_pick_family.md) §1 `decide_encounter` 行、事件面目录 = [08_events.md](08_events.md) E3 行——彼处只留指针,判据细节不在彼处复制,判据权威定义即本篇、无需外跳(反向指针);数值单一源在代码(本篇只写常量名,立场值单一源 = `encounter_pick.py` 立场常量区)。
 > 术语(首现定义):**单一源** = 该信息的唯一权威出处;**帧** = 一次截取游戏画面并做一次决策的时点;**结算观测环** = 结算行滚动的定深状态容器(`gs.settlement_ring`,每普通战斗行记 killed/进度填充率等);**删失** = 某场结果的 killed 读数为 None(结果未观察到,不作胜负证据);**κ_S 战力状态** = 由窗口两场胜负归纳的当前作战能力三档(足量/边缘/不足);**可及集** = 当前战力状态下允许进入选档比较的候选档集合;**fill 分支** = 恰一胜时用败局侧进度填充率给战力状态降档的分支;**fail-closed** = 读数缺失时取不放行/不动作的保守分支;**【拍】立场值** = 用户策略立场的登记值(非推导产物、非观测估计,合法性来自裁定本身;章程 = [01_math_framework.md](01_math_framework.md) §6);**数字来源标注(四种)**:【注】游戏定义值 /【推】已证推导 /【拟】观测估计 /【拍】用户立场登记值。
 
 ## 1. 裁定登记
@@ -9,7 +9,7 @@
 本画面判据结构由四项裁定定死;立场值合法性 = 裁定本身(裁定即证据):
 
 1. **结算观测授权**:以结算观测读数(敌方通道 killed/进度填充率)作遭遇决策输入并入 GameState 持久化——授权 = [04_survival_budget.md](04_survival_budget.md) §7 对账表第 9 行(用户 2026-09-12 逐项确认,硬闸门例外扩大程序完成)。**适用范围 = 数据输入通道与持久化**:该行授权的是「读数可用 + 可持久化」,不构成判据结构的授权;结构合法性载体见第 3 项。kernel 保留面 = 结算观测持久化基建(`SettlementRing`/`record_settlement_row`/`EncounterLog`/兑现回调 `claim_encounter_reward`,驻 `kernel/cw_encounter_selection.py`)与观察载荷契约(`EncounterOption`)——判据与标定面已全部离开 kernel(2026-09-24 迁移批,宪法五)。
-2. **刷新剩余语义**(用户 2026-09-21,全域规范 = [../screens/op-layer.md](../screens/op-layer.md) §1.4):「可否再刷」一律消费屏显「剩余次数：N」观察读数(状态容器 `gs.encounter_refresh_left`,None = 未观察 → 拒刷)。
+2. **刷新剩余语义**(用户 2026-09-21,全域规范 = `docs/develop/sr_od/application/currency_war/screens/op-layer.md` §1.4):「可否再刷」一律消费屏显「剩余次数：N」观察读数(状态容器 `gs.encounter_refresh_left`,None = 未观察 → 拒刷)。
 3. **【拍】立场登记三项批准**(2026-09-24,同一裁决门一并批准生效):
    - **章程 §6 修订**(取代 [01_math_framework.md](01_math_framework.md) §6 分界条款):原文「凡『数值大小参与方向/闸门判断』的量归【推】/【拟】纪律」——本画面论证该归属对**偏好型闸门值**失义(【拟】三要素〔置信区间/标定义务/期限〕预设「对状态副本(GameState)的观测信念」,而立场 cap 与偏好序是对偏好方向的登记:无观测对象、无置信区间语义);修订新增**闸门位立场值**形态:登记即立场、零拟合零观测。
    - **战力状态为边缘时的难度上限**:κ_S = 边缘时可及难度档 ≤ `EDGE_CAP`(立场常量,保守向:能力缺口最近出现过、无余量论证)。
@@ -67,7 +67,7 @@ decide(options, gs)
 ### 2.5 刷新阀
 
 - **建议刷 = 且仅 = 可及集空 ∧ `gs.encounter_refresh_left ≥ 1`**(闸内嵌 decide;None = 未观察 → 不建议刷,fail-closed;剩余缺/尽 → 直接落最低档)。原因编码三枚举:`window-insufficient`(窗口不足)/`kappa-不足`(能力不足)/`empty-reachable`(能力够但候选全被排除)——数据不足与能力不足分因,判读可分。
-- 刷新只是建议——是否真刷由画面 op 按现读剩余与刷新按钮定位裁决(失败安全,`../screens/encounter.md` §4);刷新机会成本 v1 不建模(同分布假设下「留着以后刷」无期望优势;遭遇刷新每局 1 次)。
+- 刷新只是建议——是否真刷由画面 op 按现读剩余与刷新按钮定位裁决(失败安全,`docs/develop/sr_od/application/currency_war/screens/encounter.md` §4);刷新机会成本 v1 不建模(同分布假设下「留着以后刷」无期望优势;遭遇刷新每局 1 次)。
 
 ### 2.6 保守兜底与原因编码
 
@@ -82,10 +82,10 @@ sim 局结算环无写端(sim 侧结算链不调 `record_settlement_row`)→ κ_
 
 ## 4. 数学登记待办
 
-1. **比值判据重新启用 = 浮层读数通道批**:可及性比值判据已被 P64 证伪并删除(敌方难度读数→敌难度静态映射不可标定,证明 = [../proofs/p64-encounter-dstat-static-map-uncalibratable.md](../proofs/p64-encounter-dstat-static-map-uncalibratable.md));重新启用前置 = 敌方信息浮层「敌人难度」读数通道批(点亮前置链①;浮层画面知识 = [../../../../../game/screens/货币战争-敌人信息浮层.md](../../../../../game/screens/货币战争-敌人信息浮层.md),遭遇入口②形态已建档)。
+1. **比值判据重新启用 = 浮层读数通道批**:可及性比值判据已被 P64 证伪并删除(敌方难度读数→敌难度静态映射不可标定,证明 = `docs/develop/sr_od/application/currency_war/proofs/p64-encounter-dstat-static-map-uncalibratable.md`);重新启用前置 = 敌方信息浮层「敌人难度」读数通道批(点亮前置链①;浮层画面知识 = `docs/game/screens/货币战争-敌人信息浮层.md`,遭遇入口②形态已建档)。
 2. **E-3 标定**:f_min/G_BASE 定标与进度条双定案(fill 双槽),注入位 = 策略层 `encounter_pick.apply_calibration`(合法键 = fill 双键;kernel 侧注入口仅收 `D_ENC_VARIANT` 装填拨盘,两注入口物理隔离互不写入)。**申报义务**:fill 阈值 `_FILL_EDGE_THRESHOLD` 在双槽定案注入后成活闸门数字——注入批须按【拟】纪律登记(置信区间 + fail-closed 退路 + 标定义务 owner 与期限);当前 None 期不激活。
 3. **EV 形态登记(登记对象已废弃)**:EV 判据形态(奖励增量 vs λ_death 敞口增量)原登记 P26(硬节点备战 EV 门同构)——P26 已废弃删除(2026-10-29,git 可溯),该形态重立须走新命题批。EV 核停用删除(裁定 4)的裁定不受影响。
-4. **档位↑⇒奖励价值↑ 采样验证**:选档主序「难度档最高」的奖励侧依据现 = 游戏原文定性句 + 单帧实测(`docs/game/screens/currency_war_encounter.md`);升档的奖励价值增益须实机采样验证(原【拟】登记待办载体 = 本节)。
-5. **位面 2 序列两源对账**:节点日程两源分歧未定案——kernel 真值表 `kernel/cw_node_schedule.py`(依据 `docs/game/currency_war/research/plane_schedule_observed.md`:位面 1 = 补给@r5 + 遭遇@r7,位面 2 = 补给@r3 + 遭遇@r5,两位面均单遭遇)vs [../../../../../game/currency_war/research/economy.md](../../../../../game/currency_war/research/economy.md) §10.2 实测表位面 2 行 = 双遭遇(该行整体 1 帧待复核)。定案前窗口维持普战口径。
+4. **档位↑⇒奖励价值↑ 采样验证**:选档主序「难度档最高」的奖励侧依据现 = 游戏原文定性句 + 单帧实测(玩家 skill 货币战争-遭遇节点卡);升档的奖励价值增益须实机采样验证(原【拟】登记待办载体 = 本节)。
+5. **位面 2 序列两源对账**:节点日程两源分歧未定案——kernel 真值表 `kernel/cw_node_schedule.py`(依据 `docs/game/currency_war/research/plane_schedule_observed.md`:位面 1 = 补给@r5 + 遭遇@r7,位面 2 = 补给@r3 + 遭遇@r5,两位面均单遭遇)vs `docs/game/currency_war/research/economy.md` §10.2 实测表位面 2 行 = 双遭遇(该行整体 1 帧待复核)。定案前窗口维持普战口径。
 6. **窗口战斗类变体触发器**:同位面第二遭遇确证 / 位面 3 采齐运行任一出现 → 重评「战斗类窗口(普战+遭遇)」改形(遭遇行 killed 与普战行 killed 同为敌方通道生存证据,裁定 1 授权适用范围内;boss 行不入窗——伤害读数结构异构(不同档),两源表下 boss 均为位面末节点 = boss 后无遭遇决策点)。届时须补行为面论证(遭遇行证据适用性 × κ_S 三档组合语义 × fill/删失分支交互),无行为面确证的语义变更不做。
 7. **补给屏同形分支行为统一(非风险,随补给域批顺手对齐)**:补给屏重调分支(「建议刷 ∧ 对照闸拒绝 → 零点击结束本次访问、返回主循环」)与遭遇屏同构——观察先于决策、次数文本同源双信号(上报状态容器 + 圆钮定位读数),「建议刷 ∧ 定位读数缺失」结构性不可达,两屏该分支均为死分支兜底;遭遇屏形态 = round_fail / 补给屏形态 = 零点击返回主循环,行为统一随补给域批顺手对齐即可,非义务。

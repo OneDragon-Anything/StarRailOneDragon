@@ -6,11 +6,11 @@ related_code: src/sr_od/application/currency_war/data/cw_plaza_comps.py
 
 # 货币战争 plaza 实战 meta(人读版)
 
-> **由 `skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py` 生成,勿手编**(plaza lineup/index match_hard 高难帖,重跑:`uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py`)。
+> **由 `skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py` 生成,勿手编**(plaza lineup/index match_hard,适用超频博弈的帖,重跑:`uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py`)。
 > 代码侧(机器消费):`src/sr_od/application/currency_war/data/cw_plaza_comps.py` —— 同源生成、双向链接。
 > 用途:`cw_comps.py COMP_LIBRARY` 手判层(strength/form_difficulty/level_plan)的校准对拍源。
 
-710 篇 V4.7 高难玩家帖(过滤 V4.7 + 非KOL沙盒 + 未过期),41 个 carry 聚类(n≥5)。
+710 篇 V4.7 适用超频博弈的玩家帖(过滤 V4.7 + 非KOL沙盒 + 未过期),41 个 carry 聚类(n≥5)。
 
 ## carry 聚类总表
 

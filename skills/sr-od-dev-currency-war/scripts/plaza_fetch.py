@@ -8,10 +8,12 @@
   BASE = https://act-api-takumi.miyoushe.com/event/rpgcurrencywar
 必需 header: x-rpc-currencywar-tourn: tourn(缺了 retcode!=0)。
 
-lineup/index 请求体关键字段:
-  order: 'Hot' | 'Recommend'(其余值 -502);page/limit 服务端封顶 10/页;
-  分页用 data.next_page_token 回传(cursor,非页码);
-  role_ids: [1009, ...] / trait_ids: [1001, ...] 可按角色/羁绊筛选(id 见 config)。
+lineup/index 请求体关键字段(每个字段的含义见 skill sr-od-official-api 的 references/米游社/货币战争.md):
+  order: 'Hot'(页面「推荐」) | 'CreatedTime'(页面「最新」,按发帖时间) | 'Recommend'(未登录返回空;其余值 -502);
+  page/limit 服务端封顶 10/页,分页用 data.next_page_token 回传(cursor,非页码);Hot 和 CreatedTime 两个榜都只给到 1000 篇为止;
+  match_change_job: true = 页面上的「星徽攻略」开关,只返回 has_change_equip 为 true 的帖(阵容里带了星徽);
+  match_hard: true = 页面上的「适用超频博弈」开关,只返回 support_hard 为 true 的帖(作者标了这篇也适用于超频博弈);超频博弈是和标准博弈并列的模式,不是难度档;
+  role_ids: [1009, ...] / trait_ids: [1001, ...] 可按角色/羁绊筛选(id 见 config),每个筛选结果各自封顶,分片拉能超过一个榜的上限。
 
 == 图片 URL ↔ 本地图片的映射方法(核心约定) ==
 **稳定键 = 数字 id**(role 1009=艾丝妲 / equip 35030102=火力风暴潮),
@@ -123,8 +125,8 @@ def fetch_lineups(order: str = "Hot", pages: int = 5, role_ids: list | None = No
                   sleep_s: float = 0.5) -> list:
     """cursor 分页采集攻略列表(每条已含完整三阶段阵容)。
 
-    match_hard=True = 服务端高难(困难/Challenge)阵容筛选(A8 实战数据定向通道);
-    输出文件名带 Hard 标记,与普通采集不混。
+    match_hard=True = 只要作者标了「适用超频博弈」的帖(超频博弈是和标准博弈并列的模式,不是难度档);
+    输出文件名里的 Hard 是历史叫法,实际含义是「适用超频博弈」筛选,下游脚本按这个文件名读。
     """
     tag = "Hard" if match_hard else ""
     if role_ids:
@@ -193,11 +195,11 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("config", help="拉 game/config + 生成 manifest")
     p_line = sub.add_parser("lineups", help="采集攻略列表(jsonl)")
-    p_line.add_argument("--order", default="Hot", choices=["Hot", "Recommend"])
+    p_line.add_argument("--order", default="Hot", choices=["Hot", "CreatedTime", "Recommend"])
     p_line.add_argument("--pages", type=int, default=5)
     p_line.add_argument("--roles", type=int, nargs="*", help="role id 筛选")
     p_line.add_argument("--traits", type=int, nargs="*", help="trait id 筛选(如 1001 列车同行)")
-    p_line.add_argument("--hard", action="store_true", help="高难(困难)阵容筛选(A8 定向)")
+    p_line.add_argument("--hard", action="store_true", help="只要作者标了「适用超频博弈」的帖")
     p_icon = sub.add_parser("icons", help="下载/更新 icon 库")
     p_icon.add_argument("--force", action="store_true", help="强制重下(默认幂等跳过)")
     args = parser.parse_args()

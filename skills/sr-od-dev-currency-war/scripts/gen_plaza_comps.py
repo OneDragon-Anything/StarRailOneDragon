@@ -1,7 +1,7 @@
-"""货币战争 · plaza 实战阵容统计生成器(match_hard 高难帖聚合;版本更新重跑)。
+"""货币战争 · plaza 实战阵容统计生成器(match_hard,只收作者标了「适用超频博弈」的帖;版本更新重跑)。
 
 数据源(免登录公开 API,同 plaza_fetch.py):
-  POST {BASE}/game/lineup/index  body 含 match_hard=true(高难/A8 实战筛选)
+  POST {BASE}/game/lineup/index  body 含 match_hard=true(页面「适用超频博弈」开关;超频博弈是和标准博弈并列的模式,不是难度)
   BASE = https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game
   (必需 header x-rpc-currencywar-tourn: tourn;cursor 分页;Recommend 排序空返回,只支持 Hot)
 
@@ -50,6 +50,7 @@ REPO = Path(__file__).resolve().parents[3]
 DATA_PY = REPO / "src/sr_od/application/currency_war/data/cw_plaza_comps.py"
 DATA_POSTS_PY = REPO / "src/sr_od/application/currency_war/data/cw_plaza_posts.py"
 DOC_MD = REPO / "docs/game/currency_war/data/plaza_meta.md"
+# 文件名里的 Hard 是历史叫法:这一份是打开页面「适用超频博弈」开关后拉的,和难度没有关系。
 CACHE = Path(".debug/game_data/currency_war/plaza/lineups_HotHard.jsonl")
 CONFIG_GLOB = ".debug/game_data/currency_war/plaza/config_v*.json"
 
@@ -102,7 +103,7 @@ def fetch_pages(pages: int = 200, sleep_s: float = 0.4) -> list:
         if not new or not token:
             break
         time.sleep(sleep_s)
-    print(f"[fetch] {len(items)} 篇(高难 Hot)")
+    print(f"[fetch] {len(items)} 篇(适用超频博弈,推荐榜)")
     return items
 
 
@@ -274,9 +275,9 @@ def render_posts(version_tag: str, recs: list) -> str:
         f"# 警告:本文件由 skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py 生成(plaza lineup/index match_hard,{version_tag}),勿手编。",
         f"# 重跑: {GEN_CMD}",
         "# 同源产物: cw_plaza_comps.py(聚类聚合)/ docs/game/currency_war/data/plaza_meta.md(人读版,尾部逐篇语料账)。",
-        '"""货币战争 plaza 逐篇发帖明细(高难赢家帖语料,gen_plaza_comps.py 生成)。',
+        '"""货币战争 plaza 逐篇发帖明细(适用超频博弈的赢家帖语料,gen_plaza_comps.py 生成)。',
         "",
-        f"{len(recs)} 篇 {version_tag} 高难帖逐篇明细({version_tag} + 非KOL沙盒 + 未过期过滤,帖 id 去重)。",
+        f"{len(recs)} 篇 {version_tag} 适用超频博弈的帖逐篇明细({version_tag} + 非KOL沙盒 + 未过期过滤,帖 id 去重)。",
         "",
         "**生存者偏差声明**:本语料全部为赢家发帖,只可作胜率模型的先验面/特征域"
         "覆盖面,不可作无偏胜率训练集——校准基准=自家实机遥测(含负样本)。",
@@ -290,7 +291,7 @@ def render_posts(version_tag: str, recs: list) -> str:
         "",
         "@dataclass(frozen=True)",
         "class PlazaPost:",
-        '    """单篇 plaza 高难发帖明细(逐篇胜利样本,胜率模型先验面)。"""',
+        '    """单篇 plaza 发帖明细(适用超频博弈的帖;逐篇胜利样本,胜率模型先验面)。"""',
         "    post_id: str                        # 官方帖 id(溯源基准,生成器去重保证唯一)",
         "    use: int                            # 被使用计数(0=官方未展示计数)",
         "    carries: tuple[str, ...]            # Final 阶段 carry 名(通常 1 个)",
@@ -361,9 +362,9 @@ def render_data(version_tag: str, clusters: list, glob: dict) -> str:
         f"# 重跑: {GEN_CMD}",
         "# 同源产物(人读版,COMP_LIBRARY 手判层校准用): docs/game/currency_war/data/plaza_meta.md",
         '# 手判层(勿混): src/sr_od/application/currency_war/kernel/cw_comps.py COMP_LIBRARY(strength/form_difficulty/level_plan)。',
-        '"""货币战争 plaza 实战 comp 统计(高难玩家帖聚合,gen_plaza_comps.py 生成)。',
+        '"""货币战争 plaza 实战 comp 统计(适用超频博弈的玩家帖聚合,gen_plaza_comps.py 生成)。',
         "",
-        f"{glob['n_posts']} 篇 {version_tag} 高难帖({version_tag} + 非KOL沙盒 + 未过期过滤),按 Final 阶段 carry 聚类 {glob['n_clusters']} 个(n≥{MIN_CLUSTER_N})。",
+        f"{glob['n_posts']} 篇 {version_tag} 适用超频博弈的帖({version_tag} + 非KOL沙盒 + 未过期过滤),按 Final 阶段 carry 聚类 {glob['n_clusters']} 个(n≥{MIN_CLUSTER_N})。",
         "频次字段语义:X×N = N 篇帖中出现;star3_by_cost = carry 费用档 3 星率(客观频次,仅校准对拍用——费用档星目标启发式已废弃,星目标只认成型档显式要求)。",
         '装备只记 Final 阶段(编辑器 UI 限制,非玩法事实——目标套装);合成时序看 PLAZA_GLOBAL["craft_first"]。',
         '"""',
@@ -431,11 +432,11 @@ def render_doc(version_tag: str, clusters: list, glob: dict) -> str:
         "",
         "# 货币战争 plaza 实战 meta(人读版)",
         "",
-        f"> **由 `skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py` 生成,勿手编**(plaza lineup/index match_hard 高难帖,重跑:`{GEN_CMD}`)。",
+        f"> **由 `skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py` 生成,勿手编**(plaza lineup/index match_hard,适用超频博弈的帖,重跑:`{GEN_CMD}`)。",
         "> 代码侧(机器消费):`src/sr_od/application/currency_war/data/cw_plaza_comps.py` —— 同源生成、双向链接。",
         "> 用途:`cw_comps.py COMP_LIBRARY` 手判层(strength/form_difficulty/level_plan)的校准对拍源。",
         "",
-        f"{glob['n_posts']} 篇 {version_tag} 高难玩家帖(过滤 {version_tag} + 非KOL沙盒 + 未过期),{glob['n_clusters']} 个 carry 聚类(n≥{MIN_CLUSTER_N})。",
+        f"{glob['n_posts']} 篇 {version_tag} 适用超频博弈的玩家帖(过滤 {version_tag} + 非KOL沙盒 + 未过期),{glob['n_clusters']} 个 carry 聚类(n≥{MIN_CLUSTER_N})。",
         "",
         "## carry 聚类总表",
         "",

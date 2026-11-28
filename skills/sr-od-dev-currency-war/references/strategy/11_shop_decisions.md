@@ -1,6 +1,6 @@
 # 11 商店画面决策（六序 + 买面 + 引擎池 + 卖出 + 刷新 + 升级）
 
-> 重排来源：原 `03_strategy_layer.md`(已删除) §4.1（件级买入判定序）、§4.4（经济引擎）、§4.5 卖出数学部分；原 `05_buy_face.md`(已删除) 全部（P55/P56/P57）；原 `06_engine_pool.md`(已删除) 全部（引擎池渐进买进）。本篇管**商店画面（decide_shop_action 单动作域, 已实现）上结合哪些数学证明、怎么产出买/卖/刷/升决策**；单动作决策循环与离店编排（结束本次访问的动作/外循环重进）= [../screens/op-layer.md](../screens/op-layer.md) 与 `../screens/shop.md`（as-built）。
+> 重排来源：原 `03_strategy_layer.md`(已删除) §4.1（件级买入判定序）、§4.4（经济引擎）、§4.5 卖出数学部分；原 `05_buy_face.md`(已删除) 全部（P55/P56/P57）；原 `06_engine_pool.md`(已删除) 全部（引擎池渐进买进）。本篇管**商店画面（decide_shop_action 单动作域, 已实现）上结合哪些数学证明、怎么产出买/卖/刷/升决策**；单动作决策循环与离店编排（结束本次访问的动作/外循环重进）= `docs/develop/sr_od/application/currency_war/screens/op-layer.md` 与 `../screens/shop.md`（as-built）。
 > 前置阅读：[01_math_framework.md](01_math_framework.md) §3（七面判据）、[02_mandate_layer.md](02_mandate_layer.md) §3（M2/M3/M6）。
 > 数字来源标注（四种）：【注】游戏定义值 /【推】已证推导 /【拟】观测估计 /【拍】用户立场登记值。
 > 术语（首现定义）：**终局阵容已锁定**（下文简称「锁定」）= 锁定线槽 `StrategyState.target_comp` 非空（一次性写入锁后只读，`ist.locked_comp` 为派生缓存；[12_line_and_intention.md](12_line_and_intention.md)）；**候选** = 未锁定期线分数 top3 的线；**富余金** = 超出利息线的金（富余段 = 金量越过 `G_must` 后「富余金零利息收益、必须消费」的帧域）；**利息线（g\*）** = 攒利息上限金位 = saturation_line(cap_resolved) = 10×cap_resolved；**波** = 一次进店到离店的一次商店访问；**帧** = 决策循环的一个观察-动作周期（例：某轮备战读到金 53 并做出一次买入，即一帧）；**逻辑态** = 动作执行后不经观察、按游戏规则推算并直写状态容器(GameState)的预期状态，真值以下一帧实际观察为准；**对账** = 两路数据互相比对核验；**单一源** = 某语义在全仓只有一个权威定义处，其余一律引用不复制；**权威版本** = 该设计语义的权威文档；**fail-closed** = 读数或判据存疑时，朝「犯错代价小」的方向取值或拒绝动作。
@@ -257,7 +257,7 @@ g* = saturation_line(cap_resolved)   （与刷新门同源，零新常数）
 
 **dominance_buy（已退役——富余买入并入 M6 一星兜底带）**：富余金占位买入通道已随压牌库归并迭代删除（comp-structure-unification 3.4：三平行通道中语义重复且带私有禁令者归并，M6/死金判据本体各有触发语境不动）。原通道的金位面 = 结算线地板（逐笔买后纯现金 ≥ g*，`shop.check_settlement_line` 单一源，g* = saturation_line(cap_resolved) 派生），与 P56 可变现口径**不同源不同面**（可变现口径保财富完成度账，买后可经下一备战帧卖回变现；结算线保当轮结算利息档——变现中间隔轮末纯现金结算，P47 利息账时点维）；该谓词现役消费面 = 档 1 可上场非定向买（`press_buy_deployable`，拒后 continue 试更便宜候选，单动作契约顺序贪心）。富余场景现行为 = M6 升星目标带无货/无升星目标时启用**一星兜底带**（候选 = 与线内成员零重叠的 1★，金位走 P56 可变现口径 s_reserve；买入后席位紧张按让位序列末位让路；死库存防线 `dead_stock_pair_buy_reject_reason` 在兜底带同拦截——断新生对，s77091 形态不重现）。原通道叙述与残余穿线面裁定原文考古走 git 历史。
 
-**dominance 锁定转型域收窄（P88，已退役）**：本条机器（特殊帧收窄 + 豁免集合 + 收窄集断言）已随 P88 全套退役删除（comp-structure-unification 3.4：动机事故 s77091 真凶 = 死库存对，已由买侧断新生防线根治；1★ 全额退 + 让位序末位档使所防「席位阻断」在现行防线栈中无剩余真实形态——特殊帧〔终局锁定 ∧ 未成型 ∧ 上场满员〕从「禁买」变「一星兜底带可买、席位紧张让位序列自动处置」）。原域谓词 `swap_bond_gate_domain_of`/`swap_transition_narrow_frame`/常量 `PRESS_NARROWED_ARMS` 与收窄集断言同批删除；命题留档 = [proofs/p88.md](../proofs/p88.md)（文首退役标注）。原文考古走 git 历史。
+**dominance 锁定转型域收窄（P88，已退役）**：本条机器（特殊帧收窄 + 豁免集合 + 收窄集断言）已随 P88 全套退役删除（comp-structure-unification 3.4：动机事故 s77091 真凶 = 死库存对，已由买侧断新生防线根治；1★ 全额退 + 让位序末位档使所防「席位阻断」在现行防线栈中无剩余真实形态——特殊帧〔终局锁定 ∧ 未成型 ∧ 上场满员〕从「禁买」变「一星兜底带可买、席位紧张让位序列自动处置」）。原域谓词 `swap_bond_gate_domain_of`/`swap_transition_narrow_frame`/常量 `PRESS_NARROWED_ARMS` 与收窄集断言同批删除；命题留档 = `docs/develop/sr_od/application/currency_war/proofs/p88.md`（文首退役标注）。原文考古走 git 历史。
 
 ### 6.4 U_X / T_SEARCH_A 标定计划
 

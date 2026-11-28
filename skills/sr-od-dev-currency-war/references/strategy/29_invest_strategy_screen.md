@@ -1,6 +1,6 @@
 # 29 投资策略画面策略(invest strategy screen)
 
-> 画面 = 货币战争-投资策略(局内固定节点的策略卡三选一,可**逐卡**刷新);**能力面** = [../screens/README.md](../screens/README.md) §5.2/§5.5。本篇 = 该画面的**策略面**(宪法六「一画面一策略文件、一画面一策略文档」)。
+> 画面 = 货币战争-投资策略(局内固定节点的策略卡三选一,可**逐卡**刷新);**能力面** = `docs/develop/sr_od/application/currency_war/screens/README.md` §5.2/§5.5。本篇 = 该画面的**策略面**(宪法六「一画面一策略文件、一画面一策略文档」)。
 > 决策本体 = `strategies/impl/mandate_v1/invest_strategy.py::decide / decide_pick`(纯值出口);组件模块同目录 `strategy_economy.py`(现金分)/ `line_select.py`(方向分引用点线)/ `gift_value.py`(赠卡分)/ `pick_common.py`(转向轴与克制减分共用件);kernel 机制事实 = `cw_investments`(注册表/STRATEGY_BINDINGS/STRATEGY_GRANTS/is_blood_economy/is_economy_engine/resolve_strategy_canonical)与 `cw_invest_channels`(投资通道派生)/`cw_line_scales`(数量级标尺);动作包装与同帧去重 = `strategies/impl/flow.py::_decide_invest` kind='strategy' 分支;画面 op = `operations/cw_screen/cw_screen_invest_strategy.py`。判据权威定义引用不重复,数值单一源在代码(本篇只写常量名)。
 > 术语(首现定义):**单一源** = 该信息的唯一权威出处;**帧** = 一次截取游戏画面并做一次决策的时点;**对账** = 预期记账状态与实际读数的比对核验;**fail-closed** = 读不到数据时默认走保守分支;**视界** = 决策考虑的未来时间跨度(此处 = 剩余节点数);**终局阵容已锁定**(`locked_comp`)= 最终阵容已确定、此后围绕它买牌的状态;**血本位** = 扣血换收益的卡族(如奋斗协议/不等价交换);**数字来源标注(四种)**:【注】游戏定义值 /【推】已证推导 /【拟】观测估计 /【拍】用户立场登记值。
 
@@ -64,7 +64,7 @@
 
 ## 4. 刷新判据与输出契约(P81 承接)
 
-- 判据权威定义、谓词形状与优势论证 = `../proofs/p81-invest-refresh-dominance.md`(换基增补节)与 `../proofs/math_proofs.md` P81 行;代码承载 = `invest_strategy._refresh_slots`。本篇不复制逐谓词,只记结构:帧级门(候选恰 3 ∧ 全精确分类 ∧ 帧内无帧级顶级卡 ∧ 终局阵容已锁定帧 max_N≠1)与槽级顶级两谓词分立;帧级门失败 → 整帧不刷;帧级门过 → 槽级动作集(非槽级顶级可刷 ∨ 被禁槽恒入 − F2 唯一首层守卫)非空 → 建议刷。
+- 判据权威定义、谓词形状与优势论证 = `docs/develop/sr_od/application/currency_war/proofs/p81-invest-refresh-dominance.md`(换基增补节)与 `../proofs/math_proofs.md` P81 行;代码承载 = `invest_strategy._refresh_slots`。本篇不复制逐谓词,只记结构:帧级门(候选恰 3 ∧ 全精确分类 ∧ 帧内无帧级顶级卡 ∧ 终局阵容已锁定帧 max_N≠1)与槽级顶级两谓词分立;帧级门失败 → 整帧不刷;帧级门过 → 槽级动作集(非槽级顶级可刷 ∨ 被禁槽恒入 − F2 唯一首层守卫)非空 → 建议刷。
 - **帧级顶级类** = 派生顶级(方向分 ≥ `DEFINING_BONUS_MIN`,§2.2)∨ 持续通道引擎(`is_economy_engine`);**E-豁免**:被禁卡与阵容冲突出域卡不入帧级顶级判定、不计 max_N、恒入刷新动作集(出域卡占槽应刷掉换本局阵容方向卡机会;F2 唯一首层守卫的 L1 集合同样剔除出域槽)。**槽级顶级类** = 帧级顶级类 ∨ 对齐保护(终局阵容已锁定帧 = 非血 ∧ N≥2 元素命中;未锁定终局阵容帧 = 恒 False——引用缺失帧方向分 0,保守向不保护)。
 - 刷新分类**精确命中-only**(LCS 不入分类,按对抗审查条目 G8 取保守兜底;评分错只排错序、刷新错会弃掉真顶级卡,不对称风险取严);G8 消费序 = 先判帧级门、后取分类。
 - **输出契约**:`decide` 返回纯值 `InvestStrategyDecision(idx, reason, total, components)` ∨ `StrategyRefreshSuggestion(reason, slots)`,不含动作类型值(flow 包装 `CwActionPickInvestStrategyParam`/`CwActionRefreshInvestCardsParam`;与 env 侧 `RefreshSuggestion` 不共享不继承——两屏刷新语义不同构,同名歧义以屏别前缀消解)。`decide_pick` = 同一评分基线的纯选卡口,永不建议刷(flow 同帧去重 memo 命中后的落选卡入口)。

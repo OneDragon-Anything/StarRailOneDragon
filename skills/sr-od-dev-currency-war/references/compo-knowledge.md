@@ -246,7 +246,7 @@
 
 ## 从零提炼流程(建整套阵容体系)
 
-1. **采集**:`skills/sr-od-dev-currency-war/scripts/plaza_fetch.py`/`gen_plaza_comps.py` 拉全量高难帖(jsonl 落 `.debug/game_data/currency_war/plaza/`——数据类底稿落拉取缓存区,不放 `.debug/temp/`,防临时区清理丢失),过滤版本/KOL 沙盒/过期。
+1. **采集**:`skills/sr-od-dev-currency-war/scripts/plaza_fetch.py`/`gen_plaza_comps.py` 拉全量适用超频博弈的帖(jsonl 落 `.debug/game_data/currency_war/plaza/`——数据类底稿落拉取缓存区,不放 `.debug/temp/`,防临时区清理丢失),过滤版本/KOL 沙盒/过期。
 2. **聚类**:按 Final 段官方 `is_carry` 标记分桶(统计候选);注意一帖可多 carry、一聚类可混多形态——聚类是候选不是结论。
 3. **人判分类**:聚类 → 合并/定边界成类(判据:CARRY 主体优先、核心羁绊其次——羁绊大量作填充存在);新类成立判据 = 样本量够且 CARRY/羁绊可辨识,长尾不硬分。
 4. **逐类深读**:类内帖全文逐篇读(笔记落本地工作区),提炼子形态/装备体系/节奏/降级路径/类间关系——**结论进 research 知识层,深读底稿留本地**(工作过程不入共享 docs)。

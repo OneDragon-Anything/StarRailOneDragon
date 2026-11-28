@@ -1,9 +1,9 @@
 # 警告:本文件由 skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py 生成(plaza lineup/index match_hard,V4.7),勿手编。
 # 重跑: uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py
 # 同源产物: cw_plaza_comps.py(聚类聚合)/ docs/game/currency_war/data/plaza_meta.md(人读版,尾部逐篇语料账)。
-"""货币战争 plaza 逐篇发帖明细(高难赢家帖语料,gen_plaza_comps.py 生成)。
+"""货币战争 plaza 逐篇发帖明细(适用超频博弈的赢家帖语料,gen_plaza_comps.py 生成)。
 
-710 篇 V4.7 高难帖逐篇明细(V4.7 + 非KOL沙盒 + 未过期过滤,帖 id 去重)。
+710 篇 V4.7 适用超频博弈的帖逐篇明细(V4.7 + 非KOL沙盒 + 未过期过滤,帖 id 去重)。
 
 **生存者偏差声明**:本语料全部为赢家发帖,只可作胜率模型的先验面/特征域覆盖面,不可作无偏胜率训练集——校准基准=自家实机遥测(含负样本)。
 样本权重口径单一源 = ``cw_win_model.plaza_sample_weight``(use 计数对数压缩 + 先验面份额归一);特征化单一源 = ``cw_win_model.plaza_post_features``。
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class PlazaPost:
-    """单篇 plaza 高难发帖明细(逐篇胜利样本,胜率模型先验面)。"""
+    """单篇 plaza 发帖明细(适用超频博弈的帖;逐篇胜利样本,胜率模型先验面)。"""
     post_id: str                        # 官方帖 id(溯源基准,生成器去重保证唯一)
     use: int                            # 被使用计数(0=官方未展示计数)
     carries: tuple[str, ...]            # Final 阶段 carry 名(通常 1 个)

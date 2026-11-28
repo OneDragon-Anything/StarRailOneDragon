@@ -2,9 +2,9 @@
 # 重跑: uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py
 # 同源产物(人读版,COMP_LIBRARY 手判层校准用): docs/game/currency_war/data/plaza_meta.md
 # 手判层(勿混): src/sr_od/application/currency_war/kernel/cw_comps.py COMP_LIBRARY(strength/form_difficulty/level_plan)。
-"""货币战争 plaza 实战 comp 统计(高难玩家帖聚合,gen_plaza_comps.py 生成)。
+"""货币战争 plaza 实战 comp 统计(适用超频博弈的玩家帖聚合,gen_plaza_comps.py 生成)。
 
-710 篇 V4.7 高难帖(V4.7 + 非KOL沙盒 + 未过期过滤),按 Final 阶段 carry 聚类 41 个(n≥5)。
+710 篇 V4.7 适用超频博弈的帖(V4.7 + 非KOL沙盒 + 未过期过滤),按 Final 阶段 carry 聚类 41 个(n≥5)。
 频次字段语义:X×N = N 篇帖中出现;star3_by_cost = carry 费用档 3 星率(客观频次,仅校准对拍用——费用档星目标启发式已废弃,星目标只认成型档显式要求)。
 装备只记 Final 阶段(编辑器 UI 限制,非玩法事实——目标套装);合成时序看 PLAZA_GLOBAL["craft_first"]。
 """

@@ -1,6 +1,6 @@
 ---
 name: sr-od-dev-currency-war
-description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战争(Currency War,app_id `currency_war`)自动化时用——改策略代码、判读遥测与对局数据、单局深度复盘/复盘模板维护、跑实机局、修运行 bug、迭代算法、维护 CW 文档/ADR 都算,即使没明说。凡是碰 `src/sr_od/application/currency_war/`、`docs/*/currency_war/`、cw_sim 模拟、CW 遥测判读的工作都用本 skill。新玩法从零搭建走 od-dev-write-application,通用任务待办/钩子/画面建档走对应 od-dev-* skill,本 skill 只管已存在的货币战争。
+description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战争(Currency War,app_id `currency_war`)自动化时用——改策略代码、判读遥测与对局数据、单局深度复盘/复盘模板维护、跑实机局、修运行 bug、迭代算法、维护 CW 文档/ADR、从攻略帖写阵容攻略(挑帖、生成细读文件、派子 agent 细读) 都算,即使没明说。凡是碰 `src/sr_od/application/currency_war/`、`docs/*/currency_war/`、cw_sim 模拟、CW 遥测判读的工作都用本 skill。新玩法从零搭建走 od-dev-write-application,通用任务待办/钩子/画面建档走对应 od-dev-* skill,本 skill 只管已存在的货币战争。
 ---
 
 # 货币战争开发·维护·自主推进
@@ -167,6 +167,8 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | 起局 / 停局 / 监控 / 残局清理 | runtime-ops「启动与重启+局间交接序」 | runtime-ops |
 | sim 批量 / A/B / 压测 / 改 sim 基建 | sim-testing「找问题三步+边界」(A/B 归 strategy-work「验证」) | sim-testing |
 | 阵容知识提炼 / 修订 / 版本重跑 | compo-knowledge(证据三层;先读再动) | compo-knowledge |
+| 从攻略帖写阵容攻略 / 重写阵容攻略(圈定要细读的帖、出材料、派子 agent 细读、改正稿) | 改前必读 [references/写阵容攻略的流程.md](references/写阵容攻略的流程.md)(只给派活的人看:圈定要细读的帖、出材料、派活和看进度、子 agent 交回以后怎么办、反馈怎么处理、写的先后;派子 agent 时复制 [任务书模板](references/任务书模板-细读攻略帖写阵容攻略.md);攻略成品长什么样在玩家 skill `sr-od-currency-war` 的 `design/阵容攻略怎么写.md`) | 写阵容攻略的流程 |
+| 定过渡阵容(赛季开始或版本更新、写阵容攻略以前:先定下位面 1 有哪几种过渡阵容、哪些算直通线) | 改前必读 [references/定过渡阵容的流程.md](references/定过渡阵容的流程.md)(查记录里有什么、列候选、数帖、读作者说明、每种写四件事、排序定名单;脚本 `scripts/plaza_opening_scan.py`;这个赛季的配置和结论在赛季文件夹的 `过渡阵容/`) | 定过渡阵容的流程 |
 | 阵容定义字段设计(Comp schema 新增/修订/评审) | comp-definition(两条定谳:①不抄攻略三阶段,按终局形态定义,时间过程归策略机制层;②角色靠深入游戏理解逐个敲定(统计只给候选),两层分离=文档层完全理解/实现层策略消费最小集;字段准入五判据;先读再动) | comp-definition |
 | 游戏版本更新(CW 侧适配) | version-update 清单(判型/各域明细/换赛季战役组织;总流程归 sr-od-dev-version-update-adaptation) | version-update |
 | 数据采集 / 版本重采 / 新字段建模 | §3单一源地图·数据行(权威序;生成器分层) | data-collection |
@@ -178,9 +180,9 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | 改 sim 后端 / 加观察生成器 / 端口与声明契约 | 架构正本 = docs 设计区 sim/ 两篇(sim-design.md 驱动反转与保真度分层 + sim-wiring.md 逐域对接表,接入调用变更须同步更新对接表);跑 sim 测试的操作面见 [references/sim-testing.md](references/sim-testing.md) | sim-testing |
 | 自主推进(各场景:场景由用户开启时说明 / 实机探索 agent+修复线(场景一)/ app 自动流程跑局(场景二)/ 问题处置循环 / 窗口所有权) | 通用框架 = od-dev-agent-autonomous-mode(公共 skill,需求线流水线);货币战争:编排者读 [orchestrator.md](references/autonomous/orchestrator.md)(场景、通用编排、领域叠加件;只调度与传话,不做技术判断),实机探索 agent 读 [exploration.md](references/autonomous/exploration.md) | autonomous |
 | ADR / as-built 维护 | §4文档同步 | — |
-| 未命中任何行(任务不属上表) | 大概率非 CW 专属:按任务性质走对应公共 skill(写 op→od-dev-write-operation / 画面建档→od-dev-screen-onboarding / 排查运行失败→od-dev-debug-automation);确属 CW 但表中无行 → 先查 §3 单一源地图,仍定位不了 → 给分诊表补行 | — |
+| 未命中任何行(任务不属上表) | 大概率非 CW 专属:按任务性质走对应公共 skill(写 op→od-dev-write-operation / 画面建档→od-dev-screen-onboarding);确属 CW 但表中无行 → 先查 §3 单一源地图,仍定位不了 → 给分诊表补行 | — |
 
-开发循环轮从分诊表进,走所属域的主线;分诊同时服务窄任务与新会话入口。会话开工的通用步(读进度追踪文件/确认窗口/查钩子)与 commit 前的通用验证(ruff/全量测试)属项目级规范,在项目 AGENTS.md 类指令文件/公共 skill(od-dev-stop-hooks 等)承载,本 skill 不复述。
+开发循环轮从分诊表进,走所属域的主线;分诊同时服务窄任务与新会话入口。会话开工的通用步(读进度追踪文件/确认窗口/查钩子)与 commit 前的通用验证(ruff/全量测试)属项目级规范,在项目 AGENTS.md 类指令文件/公共 skill 承载,本 skill 不复述。
 
 **派子 agent 做设计、对抗、实现、review 时,任务书的「领域规范」栏照下面这段抄**。四类任务书都抄这一段:只引用文件,不抄规范的内容;派发的人只照抄,不用判断该读哪些。子 agent 开工时只拿得到任务书,不会自己来读这个 skill。
 
@@ -215,6 +217,8 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | 运行状态/焦点/待办 | 新迭代走 `.temp/changes/active/<迭代名>/`(迭代目录含 tasks.md 进度,规范见 od-dev-run-iteration);`.debug/progress/` 下的 CW 存量目录(dag.jsonl 与旧文法 `进度.md`)只读封存,新登记事项不再写入。**卫生纪律**:只放活状态(焦点/待办/判读结论),轮次叙事/过期记录切归档文件留指针 |
 | **待跟进事项**(货币战争专用的待办文件,只放寿命超过单个迭代的事项。条目怎么写见 [orchestrator.md](references/autonomous/orchestrator.md) §2.5。原名「跨迭代挂账板」,别处按旧名字提到它的就是这一份) | `.temp/tracking/currency-war/待跟进事项.md`(全域唯一文件;迭代内欠账留各迭代收尾清单,收口时转移进该文件) |
 | **玩法指引的不足**(实机探索 agent 照玩家 skill 的指引打的时候,感到不够用的地方;什么算不足、一条怎么写,见 [exploration.md](references/autonomous/exploration.md) §6.4) | `.temp/tracking/currency-war/玩法指引的不足.md`(不在版本控制里,会话结束了也留着;文件不存在 = 还没有登记过) |
+| **攻略细读、阵容攻略草稿、出处记录**(写阵容攻略时留下的三样,从一动笔起就放在这里。攻略细读 = 一帖一份的细读记录,按赛季分子目录,文件名是攻略 id;阵容攻略草稿 = 还没点头的正稿;出处记录 = 一篇一份,记每条打法的出处、做过的选择) | `.temp/tracking/currency-war/<赛季>/攻略细读/`、`.temp/tracking/currency-war/<赛季>/阵容攻略草稿/`(赛季分在追踪目录的下一层,一个赛季一个文件夹;都不在版本控制里,会话结束了也留着;赛季文件夹不存在 = 那个赛季还没写过);每条线的进度、要实机的记录、规范装不下的记录在 `.temp/tracking/currency-war/autonomous/<任务文件夹>/<攻略名>/`;流程和文件格式在 [references/写阵容攻略的流程.md](references/写阵容攻略的流程.md);派给子 agent 的任务书模板在 [references/任务书模板-细读攻略帖写阵容攻略.md](references/任务书模板-细读攻略帖写阵容攻略.md) |
+| **位面 1 的过渡阵容**(一个赛季有哪几种、哪些算直通线;配置、骨架、读后记) | 流程在 [references/定过渡阵容的流程.md](references/定过渡阵容的流程.md);每个赛季的产物在 `.temp/tracking/currency-war/<赛季>/过渡阵容/`(`读后记.md` = 名单和每种过渡阵容的四件事;`候选.yaml` = 这个赛季的配置;不在版本控制里,会话结束了也留着;文件夹不存在 = 那个赛季还没定过) |
 
 分层判据:**游戏改了它变 → game 侧;代码改了它变 → develop 侧;进度/踩坑 → 本地进度追踪文件,一律不进共享文档。**
 

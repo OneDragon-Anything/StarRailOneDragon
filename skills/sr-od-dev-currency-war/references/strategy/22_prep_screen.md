@@ -1,6 +1,6 @@
 # 22 备战画面策略面(prep screen)
 
-> 画面 = 货币战争-备战(建档 `assets/game_data/screen_info/currency_war_battle_prep.yml`);**能力面**(游戏可用动作全集/op 映射/结束访问语义)= [../screens/README.md](../screens/README.md) §5.3。本篇 = 该画面的**策略面**:决策工序(十段全扫)+ 会执行的动作清单 + 形式判据指针。
+> 画面 = 货币战争-备战(建档 `assets/game_data/screen_info/currency_war_battle_prep.yml`);**能力面**(游戏可用动作全集/op 映射/结束访问语义)= `docs/develop/sr_od/application/currency_war/screens/README.md` §5.3。本篇 = 该画面的**策略面**:决策工序(十段全扫)+ 会执行的动作清单 + 形式判据指针。
 > **单一源** = 该信息的唯一权威出处;**帧** = 一次截取游戏画面并做一次决策的时点;**逻辑态** = 动作执行后不经观察、按游戏规则推算并直写状态容器(GameState)的预期状态,真值以下一帧实际观察为准;**数字来源标注(四种)**:【注】游戏定义值 /【推】已证推导 /【拟】观测估计 /【拍】用户立场登记值。
 > 判据权威定义的唯一权威文档 = 既有编号篇(文件名见下),**引用不重复**:升级判据 = [11_shop_decisions.md](11_shop_decisions.md) §2;卖出候选评估器 = [11_shop_decisions.md](11_shop_decisions.md) §4;骨架义务 M1-M7(每局必做的七项基础义务:M1 部署终局阵容成员、M2 义务买入、M3 角色升级、M4 备战席满腾位、M5 开局板面、M6 富余金必花、M7 装备穿戴)= [02_mandate_layer.md](02_mandate_layer.md);部署判据 = [10_prep_decisions.md](10_prep_decisions.md);hp 使用边界 = [00_framework.md](00_framework.md) §3;装备穿戴语义 = [18_equip_wear_semantics.md](18_equip_wear_semantics.md);终局线选择 = [12_line_and_intention.md](12_line_and_intention.md);商店会话语义 = [23_shop_screen.md](23_shop_screen.md)。数值单一源在代码(常量名形态)。流程编排 = `../flow/prep_visit.md`。
 
@@ -71,7 +71,7 @@
 
 | 动作 | 动作类型(op 载体) | 触发判据(指针) |
 |---|---|---|
-| 统一拖动(上场/换人/换排/下场/备战席内挪位) | `MoveUnit`(四元组 `src_domain/src_slot/dst_domain/dst_slot`,front 1-4 基 1/back 1-N 动态基 1/bench 0-8 基 0;动作发出点逐帧现算,坐标契约 = [../flow/action_exec.md](../flow/action_exec.md) §1) | 第 6 步部署调整:统一部署搜索定型 + 差分执行器([24_deploy_segment.md](24_deploy_segment.md) §1;上场锁 = 枚举硬约束,无上阵窗口约束——已退役);前置步驱板步骤;第 0 步自救态 1 |
+| 统一拖动(上场/换人/换排/下场/备战席内挪位) | `MoveUnit`(四元组 `src_domain/src_slot/dst_domain/dst_slot`,front 1-4 基 1/back 1-N 动态基 1/bench 0-8 基 0;动作发出点逐帧现算,坐标契约 = [../flow/action-op.md](../flow/action-op.md) §1) | 第 6 步部署调整:统一部署搜索定型 + 差分执行器([24_deploy_segment.md](24_deploy_segment.md) §1;上场锁 = 枚举硬约束,无上阵窗口约束——已退役);前置步驱板步骤;第 0 步自救态 1 |
 | 卖备战(自救/晶矿腾位/节末凑息/前置步计划卖出) | `SellBench` | 第 0/3/8 步场景 + 前置步卖出步骤;评估器与资格面 = [11_shop_decisions.md](11_shop_decisions.md) §4 |
 | 买经验(购买经验整批发射,升级的唯一支出形态) | `LevelUp` | 第 4 步升级检查:单判据三分派 + 单帧原子发射([11_shop_decisions.md](11_shop_decisions.md) §2) |
 | 开商店(决策性/读数/随机态重开三形态) | `OpenShop` | 第 1 步随机态重开/第 5 步商店会话(解拦复核 + 标记判重);读数开商店 = 金位读数辅助形态([23_shop_screen.md](23_shop_screen.md)) |
@@ -84,4 +84,4 @@
 
 ## 5. 能力 vs 策略
 
-备战期动作集与能力面同集(原则定义 = [../screens/README.md](../screens/README.md) §1 与 §5.3);商店期「卖备战/买经验收缩至备战期」的旧先例已废止(两画面现为全动作面分工而非能力收缩,对照 [23_shop_screen.md](23_shop_screen.md) §3)。
+备战期动作集与能力面同集(原则定义 = `docs/develop/sr_od/application/currency_war/screens/README.md` §1 与 §5.3);商店期「卖备战/买经验收缩至备战期」的旧先例已废止(两画面现为全动作面分工而非能力收缩,对照 [23_shop_screen.md](23_shop_screen.md) §3)。
