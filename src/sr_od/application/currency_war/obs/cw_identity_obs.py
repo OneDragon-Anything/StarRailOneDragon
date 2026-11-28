@@ -835,15 +835,16 @@ _PINNED_PRIV_SUPPLY_BOX: tuple[str, str] = ('supply_box', '特权武装箱')
 _PINNED_AHA_SUPPLY_BOX: tuple[str, str] = ('supply_box', '阿哈·简易武装箱')
 _PINNED_STAR_TOME: tuple[str, str] = ('tome', '星徽秘典')
 _PINNED_BOOKCARD: tuple[str, str] = ('bookcard', '专家邀请函')
+_PINNED_HIRE_LETTER: tuple[str, str] = ('bookcard', '5费聘用书')
 
 
 def _validate_pinned_names_match_bridge() -> None:
     """观察端钉名对照 ↔ 映射桥 import 期互检(T-39 设计 §2.7 一致性防线;
-    沿 kernel _validate_* 先例):武装箱四组/邀请函 (kind, 品名) 对照须与
+    沿 kernel _validate_* 先例):武装箱四组/邀请函/聘用书 (kind, 品名) 对照须与
     ``cw_investments.BENCH_ITEM_KINDS`` 逐位一致——两表独立维护,漂移启动
     即炸(tome 豁免不在检域)。本模块 → kernel 依赖方向已登记,无环。"""
     for _pinned in (_PINNED_SUPPLY_BOX, _PINNED_ADV_SUPPLY_BOX, _PINNED_PRIV_SUPPLY_BOX,
-                    _PINNED_AHA_SUPPLY_BOX, _PINNED_BOOKCARD):
+                    _PINNED_AHA_SUPPLY_BOX, _PINNED_BOOKCARD, _PINNED_HIRE_LETTER):
         if BENCH_ITEM_KINDS.get(_pinned[1]) != _pinned[0]:
             raise ValueError(
                 f'观察端钉名对照与 BENCH_ITEM_KINDS 漂移:{_pinned!r} '
@@ -858,23 +859,25 @@ def _bench_item_kind_by_slot(
     """备战栏占槽物品「(kind, 品名)」细分映射(识别期定 kind+item 单一源;
     P6 直产)→ ``{物理槽号: ('supply_box', '简易武装箱'|'进阶武装箱'
     |'特权武装箱'|'阿哈·简易武装箱') | ('tome', '星徽秘典')
-    | ('bookcard', '专家邀请函')}``。
+    | ('bookcard', '专家邀请函'|'5费聘用书')}``。
 
     为什么读链必须自含:占位物品同样占备战席 1 槽(补给晶矿掉箱实机语义),
     漏记 = 席满帧被当成有空位,策略照幻影空位发买牌、游戏侧全部拒买且金
     不动(实机局:采晶矿奖励「开启」箱补满末槽后 3 张连发全拒)。识别面 =
     精确识别族(find_armory_boxes_typed 武装箱四模板分型 ∪ find_tomes
-    星徽秘典 ∪ find_bookcards 书册卡,与旧 ``bench_item_slots`` 精确档同族
-    同档);泛扫描档不入账,留召唤物停机钩子兜未建档变体。
+    星徽秘典 ∪ find_bookcards 书册卡 ∪ find_hire_letters 聘用书,与旧
+    ``bench_item_slots`` 精确档同族同档);泛扫描档不入账,留召唤物停机
+    钩子兜未建档变体。
 
     品名钉名 = 模板钉得住名字的写名(对照单一源 = 上方 _PINNED_* 常量,
-    supply_box 四组/bookcard import 期与 BENCH_ITEM_KINDS 互检);发放内核
+    supply_box 四组/bookcard 含聘用书 import 期与 BENCH_ITEM_KINDS 互检);发放内核
     写端(live/sim 同链)写全名 = 身份权威源,本识别钉名 = 观察域覆盖面。
 
     [索引定义] 键 = 备战栏物理槽 1..9(1 基,与 BenchView.slots 下标+1 同系);
     取值时机 = 调用帧现读快照(与 SIFT 命中同帧,跨帧失效)。
     构造序沿用旧观察链 ``_item_kind``(黑板帧停用 阶段
-    3.5):boxes → tomes 覆盖 → bookcards 覆盖(同槽多命中后写者胜)。
+    3.5):boxes → tomes 覆盖 → bookcards 覆盖 → hire_letters 覆盖(同槽
+    多命中后写者胜;三识别器已互斥,后写者仅为顺序兜底)。
     """
     slots9 = _ctx_slots(ctx, '备战栏', 9)
     box_kinds = {'简易武装箱': _PINNED_SUPPLY_BOX, '进阶武装箱': _PINNED_ADV_SUPPLY_BOX,
@@ -887,6 +890,8 @@ def _bench_item_kind_by_slot(
                  for s, _p in find_tomes(screen, slots9)})
     item.update({int(s): _PINNED_BOOKCARD
                  for s, _p in find_bookcards(screen, slots9)})
+    item.update({int(s): _PINNED_HIRE_LETTER
+                 for s, _p in find_hire_letters(screen, slots9)})
     return item
 
 
@@ -900,6 +905,10 @@ def _bench_view_of(hits: list[tuple[int, Unit]],
       槽位对承载);SIFT 命中先落槽(unit,item 恒 None),占槽物品只填
       **空槽**(身份胜出——与旧 ``_merge_item_occupied_slots``「已识别
       角色位跳过」同序),槽件 = ``BenchSlot(kind, item=品名)``;
+      **例外 = 聘用书槽身份胜过 SIFT**(2026-11-28):5费聘用书金色卡 SIFT
+      立绘误命中假角色(实机帧 slot7 读成「不死途」,两张连发实拍),模板
+      命中槽先从 hits 剔除再落槽——模板 TM ≥0.6 且三方交叉核对(见
+      ``find_hire_letters``),身份置信高于 SIFT 立绘弱匹配;
     - ``capacity`` = 活跃备战席容量(缺省默认 9,缺省路径行为逐位不变;
       活跃值单一源 = kernel ``active_capacity_limit``,与容量逻辑态桥同源
       ——容量时限效果激活期直产 capacity=N 槽表,防观察按 9 槽覆盖
@@ -908,8 +917,12 @@ def _bench_view_of(hits: list[tuple[int, Unit]],
       = 读链漂移信号,静默丢弃 = 身份静默丢失);
     - 零占用 → None(失读非全空,见 :func:`read_bench_view`)。
     """
+    hire_slots = {s for s, (k, item_name) in (kind_by_slot or {}).items()
+                  if k == 'bookcard' and item_name == '5费聘用书'}
     slots: list[BenchSlot] = [BenchSlot(kind='empty')] * capacity
     for s, u in (hits or []):
+        if s in hire_slots:
+            continue   # 聘用书模板命中槽:SIFT 立绘误命中(假角色),模板身份胜出
         if 1 <= s <= capacity:
             slots[s - 1] = BenchSlot(kind='unit', unit=u)
         else:
@@ -1308,6 +1321,43 @@ _bookcard_gray: MatLike | None = None
 _bookcard_loaded: bool = False
 _BOOKCARD_TM_THR: float = 0.75   # 自身帧 0.975+,留选中态余量;vs 秘典 0.505 分离充足
 
+# 5费聘用书(2026-11-28 建档;费用档确证证据链 = 开启 overlay 标题「5费聘用书·
+# 请选择1个」(名称最强证据,四候选卡芙卡/白厄·试用/丹恒•饮月/帕姆王) + 槽内裁片
+# ↔ 官方图标全 108 张多尺度交叉核对金色变体唯一命中(三窗口 0.679/0.739/0.602 全部
+# 第一,领先族内次优 ≥0.18))。金色文件卡,占备战席 1 槽;点「开启」即消耗弹必选
+# 弹窗(不能关,与武装箱/秘典的两拍契约不同,与邀请函「点开即离席」同族)。
+# 模板 = 实拍帧卡片本体裁片(88x88,不含底部「开启」钮字——钮字为占槽道具通用
+# UI,入模即噪声;裁片规格镜像箱族/邀请函先例)。TM 自检:源帧槽内 1.000 /
+# 同槽另帧 0.976(星光特效渲染差)/ 弹窗压屏暗化帧 0.976(暗化不压分,箱族同款
+# 实测);真值命中最低 0.946(双聘用书帧 slot1),噪声槽(角色/空槽/箱)全帧全槽
+# ≤0.553。阈值取 0.6(与箱族同值,覆盖选中态压分——聘用书选中态无样本,压进阈下
+# = 落召唤物停机钩子响亮非静默,箱族同款处置)。
+# ⚠️ 灰度色盲互撞:秘典_金模板(青蓝卡)对本聘用书槽灰度 TM 0.925、本模板对
+# shop_closed_lowhp 帧金聘用书槽 0.946/0.967——「槽内物品卡」同构图家族灰度互撞
+# 结构性偏高(箱族分型同款教训),find_hire_letters / find_tomes / find_bookcards
+# 三方同槽交叉核对高分者赢(见各函数 docstring)。1-4 费聘用书(银灰/绿/蓝/紫
+# 变体,官方图标已入库 cw_official_icons/聘用书-1~4)无实机帧,模板与钉名待实机扩族。
+_hire_letter_gray: MatLike | None = None
+_hire_letter_loaded: bool = False
+_HIRE_LETTER_TM_THR: float = 0.6
+
+
+def _get_hire_letter_gray() -> MatLike | None:
+    """加载 5费聘用书模板灰度图(2026-11-28 建档;
+    ``assets/template/cw_supply/5费聘用书.png`` 缺 → None)。
+
+    模板 = 实拍帧(2026-11-28 备战帧 slot7,弹窗压屏态)卡片本体裁片(88x88,
+    槽内对齐偏移与箱族模板同构,无「开启」钮字)。⚠️ 换模板文件需重启 server
+    (module 级缓存;与节点模板/yml 同型坑)。
+    """
+    global _hire_letter_gray, _hire_letter_loaded
+    if not _hire_letter_loaded:
+        _hire_letter_loaded = True
+        p = get_project_root() / 'assets' / 'template' / 'cw_supply' / '5费聘用书.png'
+        img = cv2.imdecode(np.fromfile(str(p), np.uint8), cv2.IMREAD_COLOR) if p.is_file() else None
+        _hire_letter_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img is not None else None
+    return _hire_letter_gray
+
 # shape 守卫观测器:槽裁片小于模板尺寸时 matchTemplate 无法进行,守卫跳过该槽。
 # 历史:113x134 整槽尺寸模板在 111x131 的小槽上被守卫静默跳过 = 该槽对此物品判盲
 # (证据链与修复=模板收进槽内,见 assets/template/cw_supply/ 模板尺寸约定)。
@@ -1364,10 +1414,15 @@ def find_bookcards(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple
     """纯 CV 核心:槽位内 TM 匹配专家邀请函(旧称书册卡,r100k 建档)→ ``[(slot_idx, center)]``。
 
     自身帧 0.975+,阈值 0.75(选中态余量);秘典/箱互撞 ≤0.505 不需互斥。
+    聘用书互斥(2026-11-28 接入):邀请函模板对 5费聘用书槽实测 0.657-0.679
+    (阈下 0.07 余量薄,选中态光效可抬分过阈),命中需邀请函分 > 聘用书分
+    (同槽交叉核对,箱族/秘典互斥同构;真邀请函槽上聘用书模板分无样本,
+    交叉核对只收窄不放宽,零误伤面)。
     """
     tm = _get_bookcard_gray()
     if tm is None:
         return []
+    hire_tm = _get_hire_letter_gray()
     gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)   # screen RGB,同 find_armory_boxes_typed 真灰度统一
     out: list[tuple[int, Point]] = []
     for idx, rect in slots:
@@ -1376,9 +1431,55 @@ def find_bookcards(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple
             _note_shape_skip('find_bookcards', idx, crop.shape[0], crop.shape[1],
                              tm.shape[0], tm.shape[1])
             continue
-        r = cv2.matchTemplate(crop, tm, cv2.TM_CCOEFF_NORMED)
-        if cv2.minMaxLoc(r)[1] >= _BOOKCARD_TM_THR:
-            out.append((idx, Point((rect.x1 + rect.x2) // 2, (rect.y1 + rect.y2) // 2)))
+        score = cv2.minMaxLoc(cv2.matchTemplate(crop, tm, cv2.TM_CCOEFF_NORMED))[1]
+        if score < _BOOKCARD_TM_THR:
+            continue
+        if hire_tm is not None:
+            hire_score = cv2.minMaxLoc(cv2.matchTemplate(crop, hire_tm, cv2.TM_CCOEFF_NORMED))[1]
+            if hire_score >= score:   # 聘用书分更高 = 这是聘用书不是邀请函
+                continue
+        out.append((idx, Point((rect.x1 + rect.x2) // 2, (rect.y1 + rect.y2) // 2)))
+    return out
+
+
+def find_hire_letters(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple[int, Point]]:
+    """纯 CV 核心:槽位内 TM 匹配 5费聘用书(2026-11-28 建档)→ ``[(slot_idx, center)]``。
+
+    ``slot_idx``/center 坐标系同 :func:`find_tomes`(备战栏物理槽 1 基 + 槽
+    rect 几何中心)。命中三重核对(灰度色盲互撞防线,同槽交叉核对高分者赢,
+    箱族分型先例):①聘用书分 ≥ 0.6;②聘用书分 > 秘典双模板最高分
+    (秘典_金模板对本聘用书槽 0.925,不互斥即双向误命中);③聘用书分 >
+    邀请函分(邀请函模板对本槽 0.657-0.679)。真值分离:命中最低 0.946
+    (双聘用书帧 slot1)vs 噪声槽全帧全槽 ≤0.553。
+    """
+    tm = _get_hire_letter_gray()
+    if tm is None:
+        return []
+    tome_tms = _get_star_tome_grays()
+    bookcard_tm = _get_bookcard_gray()
+    gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)   # screen RGB,同 find_armory_boxes_typed 真灰度统一
+    out: list[tuple[int, Point]] = []
+    for idx, rect in slots:
+        crop = gray[rect.y1:rect.y2, rect.x1:rect.x2]
+        if crop.shape[0] < tm.shape[0] or crop.shape[1] < tm.shape[1]:
+            _note_shape_skip('find_hire_letters', idx, crop.shape[0], crop.shape[1],
+                             tm.shape[0], tm.shape[1])
+            continue
+        score = cv2.minMaxLoc(cv2.matchTemplate(crop, tm, cv2.TM_CCOEFF_NORMED))[1]
+        if score < _HIRE_LETTER_TM_THR:
+            continue
+        tome_score = 0.0
+        for t in tome_tms:
+            if crop.shape[0] >= t.shape[0] and crop.shape[1] >= t.shape[1]:
+                tome_score = max(tome_score, cv2.minMaxLoc(
+                    cv2.matchTemplate(crop, t, cv2.TM_CCOEFF_NORMED))[1])
+        if tome_score >= score:   # 秘典分更高 = 这是秘典不是聘用书
+            continue
+        if bookcard_tm is not None:
+            bc_score = cv2.minMaxLoc(cv2.matchTemplate(crop, bookcard_tm, cv2.TM_CCOEFF_NORMED))[1]
+            if bc_score >= score:   # 邀请函分更高 = 这是邀请函不是聘用书
+                continue
+        out.append((idx, Point((rect.x1 + rect.x2) // 2, (rect.y1 + rect.y2) // 2)))
     return out
 
 
@@ -1526,7 +1627,9 @@ def find_tomes(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple[int
     ``row_area_centers`` 的按序压缩不同构);center = 槽 rect 几何中心。
     与 ``find_armory_boxes`` 同法,外加**互斥判定**(r11 修,M55 P2 活锁根因):秘典命中需
     同时 ①秘典 TM ≥ 0.6 且 ②秘典分 > 箱族分(同槽交叉核对;箱族 = 武装箱四模板
-    取最高,特权箱接入后互斥面同步扩族,防箱被认成秘典的保证对双箱变体都完整)。
+    取最高,特权箱接入后互斥面同步扩族,防箱被认成秘典的保证对双箱变体都完整)
+    且 ③秘典分 > 聘用书分(2026-11-28 接入:秘典_金模板对 5费聘用书槽灰度
+    TM 0.925 过阈,金色聘用书三帧实证误命中——灰度色盲互撞,同槽交叉核对拦)。
     实测误检帧(武装箱槽):秘典 0.558/箱 0.926 —— 旧版 0.558<0.6 本就该拦,但光照/选中态
     可抬分,双条件保证箱永远不被认成秘典(0.926>0.558 互斥性强)。秘典点两次(选中→开启)
     → 星徽四选一弹窗(CwScreenBookcard 接管选卡)。双渲染注册表见区块注释(金票券/红星书)。
@@ -1535,6 +1638,7 @@ def find_tomes(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple[int
     box_tms = [t for t in (_get_armory_box_gray(), _get_adv_box_gray(),
                            _get_priv_box_gray(), _get_aha_box_gray())
                if t is not None]
+    hire_tm = _get_hire_letter_gray()
     if not tms:
         return []
     gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)   # screen RGB,同 find_armory_boxes_typed 真灰度统一
@@ -1567,6 +1671,10 @@ def find_tomes(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple[int
                     f'[cw!][find_tomes] 槽{idx} 互斥拒绝(余量薄): '
                     f'tome={tome_score:.3f} box={box_score:.3f}(选中态真秘典疑?采到即修)')
             continue
+        if hire_tm is not None:
+            hire_score = cv2.minMaxLoc(cv2.matchTemplate(crop, hire_tm, cv2.TM_CCOEFF_NORMED))[1]
+            if hire_score >= tome_score:   # 聘用书分更高 = 这是聘用书不是秘典
+                continue
         out.append((idx, Point((rect.x1 + rect.x2) // 2, (rect.y1 + rect.y2) // 2)))
     return out
 
@@ -1598,7 +1706,8 @@ def bench_item_slots(ctx: SrContext, screen: MatLike, *, fuzzy: bool) -> set[int
 
     **双置信档**(方案 A1:两处消费的置信要求不同,禁止一个全集合两处共用):
     - 精确档(``fuzzy=False``)= find_armory_boxes(武装箱四模板)
-      ∪ find_tomes(星徽秘典)∪ find_bookcards(书册卡)。部署面**只许**
+      ∪ find_tomes(星徽秘典)∪ find_bookcards(书册卡)
+      ∪ find_hire_letters(5费聘用书)。部署面**只许**
       消费本档:泛扫描是模糊判据,真角色
       立绘在极端帧可能弱匹配过阈 → 部署面误排真角色 = 战力真空(贵方向,
       r60 同型),比伪槽白拖更贵。
@@ -1612,6 +1721,7 @@ def bench_item_slots(ctx: SrContext, screen: MatLike, *, fuzzy: bool) -> set[int
     out: set[int] = {i for i, _p in find_armory_boxes(screen, slots9)}
     out |= {i for i, _p in find_tomes(screen, slots9)}
     out |= {i for i, _p in find_bookcards(screen, slots9)}
+    out |= {i for i, _p in find_hire_letters(screen, slots9)}
     if fuzzy:
         # 泛 TM 低阈扫描(原 read_bench_view 前身内联段逐行搬移,判定零变化):
         # 兜已知形态全部漏认的低分渲染物品变体(r100j:卡包变体 TM 0.54 漏检型)。
