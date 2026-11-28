@@ -328,7 +328,8 @@ def _read_overflow_card(ctx: SrContext, frame: MatLike, bench_overflow: bool) ->
     if rect is None or templates is None:
         return ''
     chars = identify_slots(frame, templates, [(1, rect)], '')
-    return (chars[0].char_id or '') if chars else ''
+    # 识别函数交回的是「(槽号, 角色)」对,角色在第二项。
+    return (chars[0][1].char_id or '') if chars else ''
 
 
 def _bench_occ_n(view: BenchView | None) -> int:
