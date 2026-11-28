@@ -162,8 +162,9 @@ class _BattlePrepState:
     """备战画面领域事实(组装后 ``asdict()`` 转 dict 回传;类型化单一真相源)。
 
     字段类型对齐各 reader 的返回类型(gold/hp 有安全默认故非 Optional;phase/deploy/streak 读不到为 None)。
-    角色槽位复用状态容器形状(P6 直产:front_line/back_line = Unit 行,bench = BenchView),不另建模型;
-    阵营不入形状(消费点经注册表按 char_id 派生)。
+    bench 复用状态容器形状(BenchView);front_line/back_line = 全槽显式数组(元素
+    :func:`_deploy_slot_dict` 形态,kind/slot/unit——同构先例 BenchSlot,空槽显式;
+    用户裁定 2026-11-28),不另建模型;阵营不入形状(消费点经注册表按 char_id 派生)。
     """
 
     gold: int                       # 当前金币(read_gold,读不到→0,安全保守)
@@ -176,16 +177,29 @@ class _BattlePrepState:
     level: int                      # 团队规模等级(read_level,Lv.N;cap>level=钻石/宝钻加成)
     bench_overflow: bool            # 「备战席已满」告警横幅在场(OCR;True=有未安置单位,出战被游戏忽略——flow 层 overflow_warning 同源口径)
     board: dict[str, int] | None   # 上阵羁绊计数(本帧读出的上阵行经 _recount_board 现算;上阵行没读→None;商店开着时整键省略)
-    front_line: list[Unit] | None  # 前排 Unit 行(SIFT 身份 + read_star 星级 + read_row_equipped 装备按 slot 注入 equips;templates 未加载→None)
-    back_line: list[Unit] | None   # 后排 Unit 行(同上)
+    front_line: list[dict] | None  # 前排全槽显式数组(恒 4 元素,元素 {kind,slot,unit};SIFT 身份 + read_star 星级 + read_row_equipped 装备按槽注入;templates 未加载→None)
+    back_line: list[dict] | None   # 后排全槽显式数组(N 元素 = select_back_layout 布局档位数;布局未知→None;同 front_line 元素形态)
     bench: BenchView | None        # 备战席状态容器视图(read_bench_view SIFT 直产;slots=9 槽 BenchSlot,占位物品 kind 细分;备战席无 below icon→unit equips 恒 [];空读→None)
     owned_equips: list[dict] | None      # 右侧 owned 装备栏(read_equips_cached 逐格分类;元素 {name,category,cx,cy,inliers};category 工具/特殊=消耗品,其余简易/进阶/...=装备;空→None;templates 未加载→None)
-    armory_boxes: list[dict] | None      # 备战栏简易武装箱槽位(read_armory_boxes TM;元素 {slot,cx,cy};晶矿开箱掉箱占席,点「开启」腾槽;空→None;首见机制)
+    armory_boxes: list[dict] | None      # 备战栏武装箱槽位(read_armory_boxes TM 双模板分型;元素 {slot,name,cx,cy};晶矿开箱掉箱占席,点「开启」腾槽;空→None;首见机制)
     aura_slot: int | None                # 前排主角光环光标槽位(read_front_aura_slot 带内 TM;光环归属可视标记,1 基前排物理槽;未命中→None)
     reward_ores: list[dict] | None    # 奖励面板晶矿(read_ore_sights 多尺度模板匹配;元素 {color,cx,cy,r};color gold/blue/gray;采晶矿开启入账,角色/箱占席;空→None;首见机制)
     rail_shop: dict | None           # 银轨商店入口域(_read_rail_shop;{present,cx,cy,open_cx,open_cy,balance,buyable};模板/画面档缺失→None 整键;两态都返回,见 PREP_EXTRAS_DOC)
     moon_game: dict | None           # 幻月游戏面板域(_read_moon_game;{present,cx,cy,level};模板/画面档缺失→None 整键;只覆盖已采样的【愿力】规则面板,见 PREP_EXTRAS_DOC)
     synthesis_overlay: dict | None   # 合成确认浮层读数(read_synthesis_overlay;{ok_xy,cancel_xy,panel_rect,inputs,product};不在场→None;开商店画面与读不准的帧整键省略,见 PREP_EXTRAS_DOC)
+
+
+def _deploy_slot_dict(slot: int, unit: Unit | None) -> dict:
+    """上阵行单槽 extras 元素 → ``{kind, slot, unit}``(全槽显式数组的元素构造单一源)。
+
+    - ``slot`` = [索引定义] 排内 1 基画面槽号(前排 1..4 / 后排 1..布局档位数,
+      坐标系 = 画面物理槽位;写入端 = read_prep_extras 全槽数组构造,恒在场);
+    - ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid)或 None;
+    - ``kind`` = 'unit'/'empty'(同构先例 BenchSlot.kind;空槽 unit=None 显式在场)。
+    """
+    return {'kind': ('unit' if unit is not None else 'empty'),
+            'slot': int(slot),
+            'unit': (asdict(unit) if unit is not None else None)}
 
 
 def _read_xp_progress(ctx: SrContext, screen: MatLike) -> tuple[int, int] | None:
@@ -530,20 +544,33 @@ def read_prep_extras(ctx: SrContext, image: MatLike,
                        if _back_n else {})
     # 角色直产状态容器形状(read_deployed_rows 已按排分域);只补 equips
     #(按 slot 对齐注入;Unit frozen → replace 新构造)。
-    front_line: list[Unit] | None = None
-    back_line: list[Unit] | None = None
+    front_line: list[dict] | None = None
+    back_line: list[dict] | None = None
     board: dict[str, int] | None = None
     bench: BenchView | None = None
     if full_read and templates is not None:
         front_hits, back_hits = read_deployed_rows(ctx, image, templates, level=level0)
-        front_line = ([replace(u, equips=front_equips.get(s, []))
-                       for s, u in front_hits] or None)
-        back_line = ([replace(u, equips=back_equips.get(s, []))
-                      for s, u in back_hits] or None)
+        # extras 行 = 全槽显式数组(用户裁定 2026-11-28;同构先例 = BenchSlot
+        # kind/slot/unit):Unit 槽位不存(kernel 设计,位置由子表下标派生),
+        # extras 行此前是压缩 list,有缺口的排「列表下标 ≠ 画面槽号」(实机:
+        # 佩佩占后排槽 7 = 旧形态列表第 4 位,歧义);空槽显式 kind='empty'
+        # 后下标即槽号。状态容器 DeployedView(Unit|None 全槽)不动——已核实
+        # 状态写入不走 extras 行,本形态只属观察读出面。
+        front_units = {s: replace(u, equips=front_equips.get(s, []))
+                       for s, u in front_hits}
+        back_units = {s: replace(u, equips=back_equips.get(s, []))
+                      for s, u in back_hits}
+        front_line = [_deploy_slot_dict(s, front_units.get(s)) for s in range(1, 5)]
+        # 后排档位数 = select_back_layout 布局选档产物;布局未知态(_back_n
+        # None)整键 None 维持现状,不硬编数组。
+        if _back_n:
+            back_line = [_deploy_slot_dict(s, back_units.get(s))
+                         for s in range(1, _back_n + 1)]
         # 羁绊计数 = 这一帧读出的上阵行现算(全项目唯一算法,与状态容器的 board 同源;
-        # 输入是不截断的前排 + 后排,装备按槽注入后的行,装备授予的羁绊才计得进去)。
-        # 前排空、后排有时照常算:判「读没读」用上面的条件,不看 front_line 是不是 None。
-        board = _recount_board((front_line or []) + (back_line or []))
+        # 输入是不截断的前排 + 后排,装备按槽注入后的行,装备授予的羁绊才计得进去;
+        # 从识别 hit 元组现算,不从包装后数组过滤凑数,单位集合与旧实现完全一致)。
+        # 前排空、后排有时照常算:判「读没读」用上面的条件,不看行是不是 None。
+        board = _recount_board(list(front_units.values()) + list(back_units.values()))
     if templates is not None:
         _bv = read_bench_view(ctx, image, templates)
         # 备战席无 below icon → unit equips 保持 [];空读(零占用)→ None
@@ -632,7 +659,8 @@ def read_prep_extras(ctx: SrContext, image: MatLike,
         bench=bench,
         owned_equips=owned_equips,
         armory_boxes=([
-            {'slot': idx, 'cx': p.x, 'cy': p.y} for idx, p in read_armory_boxes(ctx, image)
+            {'slot': idx, 'name': name, 'cx': p.x, 'cy': p.y}
+            for idx, p, name in read_armory_boxes(ctx, image)
         ] or None),
         # 光环光标槽位:商店开态整键省略(同 front_line 口径,牌行盖住
         # 前排卡不可靠),full_read 才读(画面 op 观察写端同源单一实现)。
@@ -683,12 +711,14 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '两种值不全的形态:布局未知(后排格数没认出来)时只读得到前排,board 不含后排;'
              '装备模板未加载时上阵行的 equips 为空,board 不含装备授予的羁绊。'
              '供智能体交叉验证而非盲信',
-    'front_line': '前排 Unit 行 list(元素 Unit dict: char_id/star/equips/slot;'
-                  'char_id=规范名,slot=排内 1 基画面槽号,equips=装备名 list)。SIFT 立绘识别,'
-                  '供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
+    'front_line': '前排全槽显式数组(恒 4 元素,下标 = 排内画面槽号-1;元素 {kind,slot,unit}:'
+                  'kind∈unit/empty,slot=排内 1 基画面槽号,unit=Unit dict {char_id,star,equips,uid}'
+                  '或 null——空槽 kind=empty + unit=null 显式在场,无「列表下标 ≠ 槽号」歧义)。'
+                  'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
                   'templates 未加载→None;开商店画面整键省略(遮挡不可靠,收店后用备战画面取)'
                   '(遮挡不可靠,完整读数收店后用备战画面取)',
-    'back_line': '后排 Unit 行 list(同 front_line 结构;templates 未加载→None;'
+    'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9,下标 = 排内画面槽号-1;'
+                 '元素同 front_line;布局未知帧整键 None 不硬编;templates 未加载→None;'
                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
     'bench': '备战席状态容器视图 dict(BenchView:slots=9 元素 BenchSlot dict'
              '{kind: unit/supply_box/tome/bookcard/empty, unit: Unit dict 或 null}'
@@ -699,7 +729,9 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                     '完整读数收店后取);'
                     'category 工具/特殊=消耗品,其余简易/进阶/特权/星徽/白昼/命运/骇客=装备;'
                     'cx/cy=1080p 原图绝对坐标(点该坐标开对应物品详情);空→None;templates 未加载→None)',
-    'armory_boxes': '备战栏简易武装箱 list(read_armory_boxes TM;元素 {slot,cx,cy},cx/cy=槽 rect 几何中心'
+    'armory_boxes': '备战栏武装箱 list(read_armory_boxes TM 双模板分型;元素 {slot,name,cx,cy},'
+                    'name∈简易武装箱/特权武装箱(同槽双模板交叉核对高分者赢;进阶箱无实拍样本'
+                    '暂不被识别),cx/cy=槽 rect 几何中心'
                     '(slot = 备战栏物理槽位 1 基;开箱点击坐标另走建档「武装箱开启位-N」直查,'
                     '本坐标供交叉定位);奖励球(晶矿)开启可能掉箱占 1 备战席槽;空→None',
     'aura_slot': '前排主角光环光标槽位(int|None;备战前排头顶蓝色雪花光标 = 主角光环归属可视标记,'
