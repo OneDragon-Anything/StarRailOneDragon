@@ -6,7 +6,7 @@
 (角落太小不建档识别,取舍已定;接管局真值补采走角落详情面板,
 面板形态候实机探索,登记为后续口)。
 
-**识别方案**(单模板带内 TM,先例 = ``battle_prep_recognizer.find_rail_shop_train``
+**识别方案**(单模板带内 TM,先例 = ``cw_left_panels_obs.find_rail_shop_train``
 横幅列车图案):光标 = 亮蓝白 8 角雪花,39×41 紧裁模板(帧 20261121_191638
 前排-1 顶带,assets/template/cw_aura_marker/cw_aura_marker/raw.webp 无损归档),
 带内全搜 = 画面档「标识-主角光环光标」带状 pc_rect(前排四槽头顶带
@@ -19,8 +19,8 @@ y 283-345:覆盖光标本体 y 300-341、排除各槽卡顶固有蓝条 y≥347�
 阈值 0.7 落分离带中央,webp 归档帧真阳性仍 ≥0.806(压缩劣化不破阈)。
 跨帧形态微变(发光动画疑)由带内约束 + 分离带余量吸收。
 
-并发安全同备战识别器纪律:本模块全部纯读(不写 self./全局状态;
-模板缓存 = 模块级只读幂等,同 ``_get_rail_train_gray`` 手法),可在
+本模块全部纯读(不写 self./全局状态;
+模板缓存 = 模块级只读幂等,同 ``cw_left_panels_obs._get_rail_train_gray`` 手法),可在
 CW operation 运行期间被并发调用。
 """
 from __future__ import annotations
@@ -60,7 +60,7 @@ _marker_loaded: bool = False
 def _get_marker_gray() -> MatLike | None:
     """加载光标模板灰度图(模块级缓存,幂等,缺文件 → None)。
 
-    加载手法同 ``battle_prep_recognizer._get_rail_train_gray``
+    加载手法同 ``cw_left_panels_obs._get_rail_train_gray``
     (并发安全:模块级只读模板缓存)。模板与画面同权重转灰度,
     相对匹配一致(转换口径与真值通道序无关)。
     """
@@ -81,7 +81,8 @@ def find_aura_cursor(screen: MatLike, rect: Rect) -> tuple[float, int, int] | No
 
     命中判定 score ≥ ``_AURA_CURSOR_TM_THR``(与画面档阈值同口径);
     cx/cy = 匹配中心(1080p 绝对坐标,槽位映射消费,非点击点)。
-    灰度转换与模板加载同 ``find_rail_shop_train`` 手法。
+    灰度转换与模板加载同 ``cw_left_panels_obs.find_rail_shop_train`` 手法。
+    通道口径:输入 ``screen`` 为 RGB 三通道帧(框架截图口径),不产出图像。
 
     Args:
         screen: 备战画面截图。
