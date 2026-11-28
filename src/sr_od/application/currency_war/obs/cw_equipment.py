@@ -300,8 +300,8 @@ def _hits(cells: list[EquipCell]) -> list[tuple[str, tuple[int, int], int]]:
     return hits
 
 
-#: 装备区读数缓存:同一张图只读一次。同一次读屏里,识别器(出 extras)和画面观察器(写状态
-#: 容器)读的是同一张图——认标签和逐格分类各做一次就够。键 = (帧内容指纹, 模板指纹),
+#: 装备区读数缓存:同一张图只读一次。同一次读屏里,认一遍备战画面和装备库存刷新原语读的
+#: 可能是同一张图——认标签和逐格分类各做一次就够。键 = (帧内容指纹, 模板指纹),
 #: 值 = 占用格列表;条目只存结果、不存帧;超过上限时最旧的先淘汰。
 _EQUIP_GRID_CACHE: OrderedDict[tuple[str, str], list[EquipCell]] = OrderedDict()
 _EQUIP_GRID_CACHE_MAX: int = 4
