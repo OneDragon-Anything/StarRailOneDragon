@@ -1,85 +1,255 @@
-"""observe_full:一次全面识别的组装层。
+"""货币战争备战画面「认一遍」的读法:从一张截图读出全部读数,交给底层函数去上报。
 
-设计定案:
-- 签名 ``observe_full(ctx, frame, *, tier, source)``——tier=
-  heavy/light;source='director'/'deploy_bench'(reconcile
-  审计归因保留);
-- **替换范围=备战观察函数的重段**(heavy;
-  ``operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen``);
-  轻字段读留在该函数里(每步现读);
-- 副作用归属:session 写留 director;MED-2 gold==0 重读进
-  本层(帧稳定≠OCR 稳定);_cached_* 回填留 director;
-  reconcile/star 防抖/obs_conflict 进本层(source 保归因);
-- 「按子态尽力读」:shop 开态时 node_reader 返 None(圆数
-  门)、关态时 shop_cards 返 []——substate 字段显式标注
-  读了哪些,全面性由决策环跨步拼装(A5)。
+底层函数 = ``operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen``。bot 的画面 op 和
+MCP 的画面观察器调的都是它:它先调本模块认一遍,再按认到的读数写对局状态。本模块只管认,不写对局
+状态——唯一的例外是 ``read_game_state``:它本来就是「认数字 + 上报」一体,这里原样调用。
+
+本模块的三个函数:
+
+- :func:`read_prep_frame_light`:轻段。商店开没开、事件浮层;调用方要的话连晶矿和前后排占用一起读。
+- :func:`read_prep_frame`:认一遍,返回 :class:`PrepFrameReading`(这一帧的全部读数)。哪几段并行见函数说明。
+- :func:`prep_extras_of`:把读数拼成给 agent 看的结果(``analyze_screen`` 返回的 ``extras``)。
+
+并行段里的线程规矩(改并行段之前先看):
+
+1. 文字识别只在主线程调。文字识别服务的缓存没有锁。
+2. 日志、证据图、留证行、停机只在主线程。帧来源(实时 / 历史)和「正在 MCP 写状态的路上」这两个标记是
+   随线程走的上下文变量,新开的线程里拿到的是缺省值(实时)。进了工作线程的函数不能看这些标记,
+   也不能停机、落盘。
+3. 并行段只放纯计算的函数:认角色、认穿戴装备(它的日志攒着回主线程写)、找晶矿、前后排占用、武装箱。
+4. 认角色的三步(备战席、前排、后排)在同一个线程里顺着做。三层漏斗的状态挂在局会话上,前排、后排
+   要用备战席这一帧刚认出来的角色。
 """
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from dataclasses import asdict, dataclass, field, replace
+from typing import TYPE_CHECKING, Any
 
 from cv2.typing import MatLike
 
 from one_dragon.utils.log_utils import log
-
-if TYPE_CHECKING:
-    from sr_od.context.sr_context import SrContext
-
-
+from sr_od.application.currency_war.data.cw_equipment_data import get_equip
+from sr_od.application.currency_war.kernel.cw_bond_equips import _recount_board
+from sr_od.application.currency_war.kernel.cw_game_state import BenchView, Unit
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SCREEN_NAME,
     SHOP_SCREEN_NAME,
     _area_rect,
 )
+from sr_od.application.currency_war.kernel.cw_reconcile import is_merge_effect_window
+from sr_od.application.currency_war.obs.currency_war_cv import slot_occupied
+from sr_od.application.currency_war.obs.cw_aura_cursor import read_front_aura_slot
 from sr_od.application.currency_war.obs.cw_back_layout import (
+    resolve_back_slots,
     select_back_layout,
 )
 from sr_od.application.currency_war.obs.cw_equipment import (
+    EquippedLog,
     ensure_equip_sift_templates,
     ensure_equip_tm_templates,
     read_equips_cached,
+    write_equipped_logs,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
+    _level_trusted,
+    after_bench_row_read,
+    after_deployed_row_read,
     ensure_portrait_templates,
-    read_bench_view,
-    read_deployed_rows,
+    find_giftbox_sight,
+    identify_bench_row,
+    identify_deployed_row,
+    identify_slots,
+    read_armory_boxes,
+    read_ore_sights,
     read_row_equipped,
+)
+from sr_od.application.currency_war.obs.cw_left_panels_obs import (
+    read_elation_banner,
+    read_moon_game,
+    read_rail_shop,
 )
 from sr_od.application.currency_war.obs.cw_observation import (
     read_game_state,
     read_node_sequence,
-    read_shop_cards,
+    start_gold_probe,
+)
+from sr_od.application.currency_war.obs.cw_synthesis_overlay_obs import (
+    CANCEL_TEMPLATE_DIR,
+    OK_TEMPLATE_DIR,
+    STATE_ABSENT,
+    STATE_PRESENT,
+    read_synthesis_overlay,
 )
 
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
+    from sr_od.application.currency_war.obs.cw_observation import (
+        GameStateReadReceipt,
+    )
+    from sr_od.context.sr_context import SrContext
 
-def _bench_occ_n(view) -> int:
-    """日志计数:状态容器视图占用槽数(与旧 len(bench_chars) 同口径:占用条目数)。"""
-    if view is None:
-        return 0
-    return sum(1 for s in view.slots if s.kind != 'empty')
+FindArea = Callable[[MatLike, str, str], bool]
+"""按画面档找区域的判定 ``(screen, screen_name, area_name) -> 是否找到``。"""
+
+#: 认一遍的并行段开不开。关掉 = 三段顺着做,读数应当完全相同(对拍用)。
+PREP_READ_PARALLEL: bool = True
 
 
-def read_owned_equips_dual_key(ctx: SrContext,
-                               frame: MatLike) -> tuple[list[str], dict] | None:
-    """装备栏 owned **双键派生单一源**→ ``(名单, 坐标伴随域)`` | None。
+# ===== 轻段 =====
 
-    消费方 = observe_full heavy 段(框架观察环)与 MCP 直调刷新原语
-    ``CwEquipInventoryRefresh``(operations/tools/cw_equip_inventory_refresh.py)
-    ——同一次 ``read_equips_cached`` 派生双键(零额外识别开销;认标签选网格与逐格分类
-    按帧缓存,同一次读屏里识别器已读过同一张图时这里直接用结果):
-    - 名单(消费面 = 计划构造/装配点 equips 写);
-    - 坐标伴随域 owned_equip_xy(名 → 格心坐标列表,同名多条 = 列表多元素;
-      消费面 = 发出面坐标源 + 记账面反查键,见 gs.owned_equip_xy 字段注释)。
-    条目序 = 识别命中序,即发出面「同名多条按出现序游标消费」的出现序口径。
-    **禁第二份双键派生**(同名多条出现序口径必须单一源,第二份派生 = 毒化
-    框架环记账)。
+@dataclass(frozen=True)
+class PrepFrameLight:
+    """轻段读数。调用方不要的几项留空(None),由 :func:`read_prep_frame` 在并行段补读。
 
-    Returns:
-        ``(names, xy)``;``None`` = 识别域未就绪(装备模板库未加载 /
-        screen_info 区域-道具装备 缺失,原因 log 保留证据),消费方按
-        None 走「不写保现值」守卫(宁缺勿造)。
+    Attributes:
+        ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``;留空 = 还没读。
+        shop_open: 商店开着吗(开商店画面的「收起」按钮在不在)。
+        event_overlay: 挡操作的事件浮层在场时是哪一个(浮层注册表里的 bail 标签);没有 → None。
+        front_occupied: 前排哪几格有人(看像素)。槽号 = 画面建档「前排-N」的 N(1 基,画面物理槽位);
+            取值时机 = 本帧现读。留空 = 还没读。
+        back_occupied: 后排哪几格有人。槽号 = 画面建档「后排-N」按 N 升序的位置(1 基,不是档位前缀里的
+            物理槽号);取值时机 = 本帧现读。留空 = 还没读。
     """
+
+    ores_raw: list | None = None
+    shop_open: bool = False
+    event_overlay: str | None = None
+    front_occupied: frozenset[int] | None = None
+    back_occupied: frozenset[int] | None = None
+
+
+def _row_occupied(ctx: SrContext, screen: MatLike, prefix: str) -> frozenset[int]:
+    """一排里哪几格有人(看像素)→ 槽号集合(槽号口径同 :class:`PrepFrameLight`)。纯计算。"""
+    from sr_od.application.currency_war.prep_actions import row_area_centers
+    return frozenset(i + 1 for i, p in enumerate(row_area_centers(ctx, prefix))
+                     if slot_occupied(screen, int(p.x), int(p.y)))
+
+
+def read_prep_frame_light(ctx: SrContext, screen: MatLike, find_area: FindArea,
+                          *, marks: bool = True) -> PrepFrameLight:
+    """轻段读数:商店开没开、事件浮层;``marks`` 为真时连晶矿和前后排占用一起读。
+
+    :param marks: 晶矿和前后排占用要不要在这里读。只做轻段的调用方传真;做重段的调用方传假,
+        这三样留给 :func:`read_prep_frame` 的并行段去读,主线程不花这段时间。
+    """
+    from sr_od.application.currency_war.kernel.cw_overlay_registry import (
+        derive_decision,
+    )
+    shop_open = find_area(screen, SHOP_SCREEN_NAME, '按钮-收起')
+    # 事件浮层(挡操作:deploy/equip 全灭):各 decision overlay 是全屏顶层弹窗,单帧识别标志
+    # 互斥,先命中哪个即哪个在场;任一在场的外层行为相同(即刻 bail 交外环 handler)。
+    event_overlay: str | None = None
+    for spec in derive_decision():
+        if find_area(screen, spec.screen_name, spec.anchor_area):
+            event_overlay = spec.bail_tag
+            break
+    if not marks:
+        return PrepFrameLight(shop_open=shop_open, event_overlay=event_overlay)
+    return PrepFrameLight(
+        ores_raw=read_ore_sights(ctx, screen),
+        shop_open=shop_open,
+        event_overlay=event_overlay,
+        front_occupied=_row_occupied(ctx, screen, '前排'),
+        back_occupied=_row_occupied(ctx, screen, '后排'),
+    )
+
+
+# ===== 认一遍 =====
+
+@dataclass(frozen=True)
+class PrepFrameReading:
+    """一帧备战画面认出来的全部读数(给底层函数上报、给 :func:`prep_extras_of` 拼结果用)。
+
+    Attributes:
+        light: 轻段读数(晶矿、商店开没开、事件浮层、前后排占用),三项标记都已补齐。
+        read_receipt: 数字类读数(金币、位面轮次、等级、上场人数和上限……),``read_game_state`` 的回执。
+        portraits_loaded: 角色模板库加载了没有。假 = 没认角色,下面几个跟角色有关的字段都是空的。
+        front_hits: 前排认出的角色 ``[(槽号, 角色)]``。槽号 = 前排画面物理槽位(1 基);取值时机 = 本帧现读。
+        back_hits: 后排认出的角色。槽号 = 后排画面物理槽位(1 基,例如系统单位恒在最右格时就是档位数)。
+        bench_hits: 备战席认出的角色。槽号 = 备战栏物理槽位(1 基,画面建档「备战栏-N」的 N)。
+        bench_view: 备战席视图(含武装箱、秘典这类占槽物品;零占用 → None)。
+        back_layout_slots: 认穿戴装备时用的后排格数;没认出来 → None。
+        owned_hits: 右侧装备栏 ``[(名字, 格心坐标, 分数)]``,按置信降序;识别用的模板没加载 → None。
+        owned_equip_xy: 名字 → [格心坐标...],和 ``owned_hits`` 是同一次识别派生的(同名多条 = 列表多元素)。
+        occupied_equips: ``(排, 槽号) → [穿的装备名...]``,排是 ``'front'`` / ``'back'``,槽号是排内 1 基;
+            模板没加载 → None。
+        node_slots: 节点行(``read_node_sequence`` 的返回);读不到 → None。
+        substate: ``{'node_seq': 节点行读到没有, 'shop_cards': 商店开着没有}``。
+        bench_overflow: 「备战席已满」告警横幅在不在。
+        overflow_card: 横幅在场时溢出位那个角色是谁;认不出 → ``''``。
+        armory_boxes: 备战席里的武装箱 ``[(槽号, 槽中心, 类型名)]``。槽号 = 备战栏物理槽位(1 基)。
+        aura_slot: 前排主角光环光标在第几槽(前排物理槽位,1 基);没命中或商店开着 → None。
+        synthesis_overlay_state: 合成确认浮层:在场 ``'present'`` / 不在场 ``'none'``(常量
+            ``cw_synthesis_overlay_obs.STATE_PRESENT`` / ``STATE_ABSENT``)/ None 读不准,或商店开着没读。
+        synthesis_overlay_reading: 浮层在场时的读数;其余 → None。
+        merge_effect: 这一帧是不是合成特效动画期间(这期间星级读数不可信)。
+        giftbox: 惊喜盒读数 ``(N, ...)``;没有对局上下文时不读,给空元组。
+        gold_reread: 金币读到 0 时有没有重截重读过(只在商店开着时做)。
+        rail_shop: 左侧的开拓银轨商店横幅读数。
+        moon_game: 左侧的幻月游戏面板读数。
+        elation_banner: 左侧的欢愉横幅读数。
+
+    除 ``light`` 和 ``read_receipt`` 外都带缺省值,缺省 = 这一项没读。
+    """
+
+    light: PrepFrameLight
+    read_receipt: GameStateReadReceipt
+    portraits_loaded: bool = False
+    front_hits: list[tuple[int, Unit]] = field(default_factory=list)
+    back_hits: list[tuple[int, Unit]] = field(default_factory=list)
+    bench_hits: list[tuple[int, Unit]] = field(default_factory=list)
+    bench_view: BenchView | None = None
+    back_layout_slots: int | None = None
+    owned_hits: list[tuple[str, tuple[int, int], int]] | None = None
+    owned_equip_xy: dict | None = None
+    occupied_equips: dict | None = None
+    node_slots: list | None = None
+    substate: dict = field(default_factory=dict)
+    bench_overflow: bool = False
+    overflow_card: str = ''
+    armory_boxes: list = field(default_factory=list)
+    aura_slot: int | None = None
+    synthesis_overlay_state: str | None = None
+    synthesis_overlay_reading: dict | None = None
+    merge_effect: bool = False
+    giftbox: tuple = ()
+    gold_reread: bool = False
+    rail_shop: dict | None = None
+    moon_game: dict | None = None
+    elation_banner: dict | None = None
+
+
+def _run_parallel(jobs: tuple[Callable[[], Any], ...]) -> list[Any]:
+    """把几段活各放一个线程跑完,结果按传入顺序交回;任何一段抛了异常,等全部跑完以后在调用线程里重新抛出。"""
+    results: list[Any] = [None] * len(jobs)
+    errors: list[BaseException | None] = [None] * len(jobs)
+
+    def _wrap(i: int, fn: Callable[[], Any]) -> None:
+        try:
+            results[i] = fn()
+        except BaseException as e:   # noqa: BLE001  先记下,等全部线程收完再在主线程抛
+            errors[i] = e
+
+    threads = [threading.Thread(target=_wrap, args=(i, fn), name=f'cw-prep-read-{i}', daemon=True)
+               for i, fn in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    for e in errors:
+        if e is not None:
+            raise e
+    return results
+
+
+def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[tuple[str, tuple[int, int], int]] | None:
+    """右侧装备栏读数 ``[(名字, 格心坐标, 分数)]``(按置信降序);识别用的模板没加载、或画面档缺「区域-道具装备」
+    → None(原因记警告日志)。名单和坐标都从这一份读数派生,别处不再读第二遍。"""
     sift = ensure_equip_sift_templates(ctx)
     if sift is None:
         log.warning('[cw][equip_dual_key] 装备观察域未就绪:'
@@ -91,7 +261,14 @@ def read_owned_equips_dual_key(ctx: SrContext,
         log.warning('[cw][equip_dual_key] 装备观察域未就绪:'
                     'screen_info 区域-道具装备 缺失(owned 不采集)')
         return None
-    hits = read_equips_cached(ctx, frame, sift)
+    return read_equips_cached(ctx, frame, sift)
+
+
+def _owned_dual_key_of(hits: list[tuple[str, tuple[int, int], int]]) -> tuple[list[str], dict]:
+    """装备栏读数 → ``(名单, 坐标伴随域)``。
+
+    条目序 = 识别命中序,即发出面「同名多条按出现序游标消费」的出现序口径;只在这里派生一次。
+    """
     names = [n for n, _p, _s in hits]
     xy: dict = {}
     for n, (cx, cy), _s in hits:
@@ -99,145 +276,503 @@ def read_owned_equips_dual_key(ctx: SrContext,
     return names, xy
 
 
-def _rows_n(rows) -> int:
-    """日志计数:上场位两行合计条目数(与旧 len(deployed_chars) 同口径)。"""
-    if rows is None:
-        return 0
-    return len(rows[0] or []) + len(rows[1] or [])
+def read_owned_equips_dual_key(ctx: SrContext,
+                               frame: MatLike) -> tuple[list[str], dict] | None:
+    """装备栏 owned **双键**→ ``(名单, 坐标伴随域)`` | None。
 
+    消费方 = MCP 直调刷新原语 ``CwEquipInventoryRefresh``(operations/tools/cw_equip_inventory_refresh.py)。
+    备战画面的观察走 :func:`read_prep_frame`,它记下原始读数 ``owned_hits``,名单和坐标从那一份派生。
 
-def observe_full(ctx: SrContext, frame: MatLike, *, tier: str,
-                 source: str, reread_frame: Callable[[], MatLike] | None = None,
-                 shop_open: bool = False, session=None) -> dict:
-    """对已稳定 frame 做全面识别(heavy 段组装;dict 形态过渡)。
-
-    入参 frame 与 reread_frame 的返回值都是 RGB 画面。
-
-    返回字段(对齐 observe_prep_screen heavy 段产出,消费方=director 回填):
-    - bench_view/deployed_rows:备战席状态容器视图(BenchView,空读/未加载模板
-      → None)+ 上场位 (前排命中对,后排命中对)(P6 观察链直产,元素 =
-      ``(排内 1 基槽号, Unit)``;读侧仍分排读屏,
-      状态容器写端合一落 DeployedView;调用方按 None/空读走 carried);
-    - read_receipt::class:`GameStateReadReceipt`(read_game_state 轻量
-      回执;逐帧读数消费面——节点类型/level 审计/raw 牌缓存——改走本回执);
-    - gold_reread:bool——是否走了 MED-2 gold==0 重读
-      (**重新截图**重读——同帧重读结果恒同,无意义;
-      调用方给了 reread_frame 才重读,没给(离线/单帧调用方)跳过);
-    - substate:dict 标注各模块可读性(node_seq/shop_cards);
-    - owned_equips/occupied_equips/back_layout_slots:装备域三路
-      采集(P4 观察接入调用;None = 识别域资源未就绪,语义见
-      kernel/cw_prep_actions.PrepObservation 装备域字段块)。
-
-    本函数纯组装:session 写/缓存回填由 director 做(单写者
-    原则收敛);reconcile 经 director 的既有回调链
-    (source 已传入,star 防抖/obs_conflict 由 director 在回填
-    时调用——避免组装层持 session 双写)。
-    (r331:import 提模块级——测试 monkeypatch 按模块属性打桩。)
-    session(P4R4 漏斗批):传入局 session 时 bench/deployed 身份识别
-    走三层漏斗(session 优先匹配;状态挂 session,不引入全局);
-    None = 旧全库路径(离线/测试零变化)。
+    Returns:
+        ``(names, xy)``;``None`` = 识别域未就绪(装备模板库未加载 / screen_info 区域-道具装备 缺失,
+        原因记警告日志),消费方按 None 走「不写保现值」守卫(宁缺勿造)。
     """
-    out: dict = {'tier': tier, 'source': source, 'gold_reread': False}
-    if tier == 'heavy':
-        # 装备域 owned/occupied 采集结果先置缺省:键恒在场(契约稳定,
-        # 消费方按 None 判读识别域未就绪),采到再覆盖。
-        out['owned_equips'] = None
-        out['occupied_equips'] = None
-        out['back_layout_slots'] = None
-        templates = ensure_portrait_templates(ctx)
-        if templates is not None:
-            if session is not None:
-                from sr_od.application.currency_war.obs.cw_identity_obs import (
-                    read_bench_view_tiered,
-                    read_deployed_rows_tiered,
-                )
-                out['bench_view'] = read_bench_view_tiered(
-                    session, ctx, frame, templates)
-                out['deployed_rows'] = read_deployed_rows_tiered(
-                    session, ctx, frame, templates)
-            else:
-                out['bench_view'] = read_bench_view(ctx, frame, templates)
-                out['deployed_rows'] = read_deployed_rows(ctx, frame, templates)
-        else:
-            out['bench_view'] = None
-            out['deployed_rows'] = None
-        # screen_name = 备战画面建档名(heavy 段宿主 = 备战画面 op 入口;
-        # 店开子态帧传开商店建档名,失配豁免精确键观察侧维度)
-        _st = read_game_state(ctx, frame,
-                              screen_name=(SHOP_SCREEN_NAME if shop_open
-                                           else SCREEN_NAME))
-        # MED-2 gold==0 重读(OCR 弱点;帧稳定≠OCR 稳定——
-        # stylized 间歇漏与帧稳定正交,重读是第二道)。
-        # ⚠ 重读=**重新截图**(同帧重读结果恒同);
-        # reread_frame 没给(离线/单帧调用方)时跳过(返原值)。
-        # r334(review 第5条:恢复 F2 门)——gold 仅 shop 开态
-        # 可信(关态读空恒 0):重读也只在开态做,否则每个
-        # 关态 heavy 白付 3×0.3s+3 次全量 OCR(系统性变慢)
-        # 且换入的帧来自 0.3-0.9s 后异帧(不是同一时刻的画面,整份读数
-        # 一并替换)。shop_open 由调用方传(它有帧上下文)。
-        import time
-        if _st.gold == 0 and reread_frame is not None and shop_open:
-            for _ in range(3):
-                time.sleep(0.3)
-                try:
-                    _st2 = read_game_state(ctx, reread_frame(),
-                                           screen_name=SHOP_SCREEN_NAME)
-                except Exception:   # noqa: BLE001  离线契约
-                    break
-                if _st2.gold > 0:
-                    _st = _st2
-                    out['gold_reread'] = True
-                    break
-        out['read_receipt'] = _st
-        _node_slots = read_node_sequence(ctx, frame)
-        # 链观察落地批:slots 回传 director 写现行链(原读完即弃;组装层
-        # 单写者原则,写状态容器归 director 侧)。
-        out['node_slots'] = _node_slots
-        out['substate'] = {
-            'node_seq': _node_slots is not None,
-            'shop_cards': read_shop_cards(ctx, frame) is not None,
-        }
-        # ===== 装备域 owned/occupied 采集(P4 观察接入调用)=====
-        # 归位备战画面 op 入口观察链(heavy = 唯一读屏点):原分发段
-        # prep_actions._build_equip_wear_plan 现读三路停用,识别函数本体
-        # (read_equips_cached/read_row_equipped)复用,迁移的是调用位置;deployed
-        # 名单已由上方身份半采集,此处补 owned/occupied 两路。None = 识别
-        # 域资源未就绪(原因 log 保留证据),消费方(计划产出位)按 None 走
-        # fail 通道;[]/{} = 真读到空。后排布局未知态(select_back_layout
-        # 双弃权帧)→ 后排不采集,宁缺勿造(同读侧 read_deployed_rows
-        # 单帧未知只返前排的跳过先例)。
-        # owned 双键采集 = 共享读函数单一源(与直调刷新原语同函数,
-        # 双键派生出现序口径禁第二份,函数 docstring 申报)。
-        _dual = read_owned_equips_dual_key(ctx, frame)
-        if _dual is not None:
-            out['owned_equips'], out['owned_equip_xy'] = _dual
-        _eq_grays = ensure_equip_tm_templates(ctx)
-        if _eq_grays is None:
-            log.warning('[cw][observe_full] 装备观察域未就绪:'
-                        '装备 TM grays 未加载(occupied 不采集)')
-        else:
-            _bk_n, _bk_pfx = select_back_layout(ctx, frame)
-            out['back_layout_slots'] = _bk_n
-            _occ: dict = {}
-            for _row, _pfx, _n in (('front', '前排', 4),
-                                   ('back', _bk_pfx, _bk_n)):
-                if not _pfx or not _n:
-                    continue   # 布局未知态:该排不采集(见上方块注)
-                for _slot, _names in read_row_equipped(
-                        ctx, frame, _eq_grays, _pfx, _n).items():
-                    _occ[(_row, int(_slot))] = list(_names)
-            out['occupied_equips'] = _occ
-        log.info('[cw][observe_full] tier=%s source=%s '
-                 'bench=%s deployed=%s gold=%d substate=%s '
-                 'owned=%s occupied=%s',
-                 tier, source,
-                 _bench_occ_n(out['bench_view']),
-                 _rows_n(out['deployed_rows']),
-                 _st.gold, out['substate'],
-                 len(out['owned_equips'] or []),
-                 len(out['occupied_equips'] or {}))
-    else:
-        out['read_receipt'] = read_game_state(
-            ctx, frame, screen_name=SCREEN_NAME)   # 状态容器直写即产物
-        out['substate'] = {}
+    hits = read_owned_equips_hits(ctx, frame)
+    return None if hits is None else _owned_dual_key_of(hits)
+
+
+def _read_synthesis_overlay(ctx: SrContext, frame: MatLike, equip_grays: dict | None,
+                            shop_open: bool) -> tuple[str | None, dict | None]:
+    """合成确认浮层 → ``(状态, 读数)``:在场 ``'present'``(带读数)/ 不在场 ``'none'``(常量
+    ``cw_synthesis_overlay_obs.STATE_PRESENT`` / ``STATE_ABSENT``)/ None 本帧给不出。
+
+    给不出的两种情况:商店开着(右侧装备栏被面板挡着,不读);读不准——按钮模板或搜索矩形取不到(识别函数
+    这时会抛异常),或者按钮候选配不成对、有歧义。给不出时不当成「不在场」,调用方看到 None 就知道这个读数没有。
+    """
+    if shop_open or equip_grays is None:
+        return None, None
+    try:
+        overlay = read_synthesis_overlay(
+            frame,
+            ctx.template_loader.get_template(OK_TEMPLATE_DIR, OK_TEMPLATE_DIR),
+            ctx.template_loader.get_template(CANCEL_TEMPLATE_DIR, CANCEL_TEMPLATE_DIR),
+            _area_rect(ctx, '区域-道具装备'),
+            equip_grays)
+    except Exception as e:   # noqa: BLE001  入参缺失按「给不出」处理,观察链不断
+        log.warning(f'[cw] 合成确认浮层读不了,本帧不给这个读数: {e!r}')
+        return None, None
+    if overlay.state == STATE_PRESENT:
+        return STATE_PRESENT, overlay.reading
+    if overlay.state == STATE_ABSENT:
+        return STATE_ABSENT, None
+    log.warning(f'[cw] 合成确认浮层读不准,本帧不给这个读数: {overlay.candidates_detail()}')
+    return None, None
+
+
+def _read_overflow_card(ctx: SrContext, frame: MatLike, bench_overflow: bool) -> str:
+    """「备战席已满」横幅在场时,认溢出位那个角色是谁;横幅不在场、认不出 → ``''``。"""
+    if not bench_overflow:
+        return ''
+    rect = _area_rect(ctx, '区域-溢出角色', SCREEN_NAME)
+    templates = ensure_portrait_templates(ctx)
+    if rect is None or templates is None:
+        return ''
+    chars = identify_slots(frame, templates, [(1, rect)], '')
+    return (chars[0].char_id or '') if chars else ''
+
+
+def _bench_occ_n(view: BenchView | None) -> int:
+    """日志计数:备战席视图占用槽数(占用条目数)。"""
+    if view is None:
+        return 0
+    return sum(1 for s in view.slots if s.kind != 'empty')
+
+
+def _rows_n(front: list, back: list) -> int:
+    """日志计数:上场位两排合计条目数。"""
+    return len(front or []) + len(back or [])
+
+
+def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession | None,
+                    find_area: FindArea, light: PrepFrameLight,
+                    reread_frame: Callable[[], MatLike] | None = None,
+                    parallel: bool | None = None) -> PrepFrameReading:
+    """认一遍:一张备战画面截图 → 这一帧的全部读数。只在这里被 :func:`read_prep_frame_light` 之外的一层
+    (``observe_prep_screen``)调用。
+
+    认的顺序:
+
+    1. 金币首读(起探针,记下读数和时刻;结算在第 3 步)。
+    2. 后排格数(带文字识别、会留证、会写状态——主线程)。结果 ``layout`` 给认角色那一段用。
+    3. 数字类读数:``read_game_state``,它自己上报。商店开着且金币读到 0 时重截重读(调用方给了
+       ``reread_frame`` 才做)。紧接着把认穿戴装备要用的后排格数也算一次(主线程)。
+    4. 并行段(三段各一个线程,或者顺着做):认角色〔备战席 → 前排 → 后排〕、认穿戴装备、
+       找晶矿和前后排占用和武装箱。
+    5. 主线程:把穿戴装备的日志写出去;备战席和上阵两排「认完以后的处理」(停机钩子、留证、自检);
+       合成特效窗判定、主角光环光标、合成确认浮层、备战席已满横幅和溢出位角色、惊喜盒。
+    6. 主线程:节点行、右侧装备栏、左侧三块浮动面板。
+
+    :param session: 对局会话。有它,认角色先比这一局见过的角色、比不中再对全库;没有就对全库。
+    :param find_area: 按画面档找区域的判定(同 :func:`read_prep_frame_light`)。
+    :param light: 轻段读数(商店开没开、事件浮层已经读过的不重读)。
+    :param reread_frame: 重新截图的函数(返回 RGB 画面);None = 金币读到 0 也不重读。
+    :param parallel: 并行段开不开。缺省跟模块常量 :data:`PREP_READ_PARALLEL`。
+    """
+    use_parallel = PREP_READ_PARALLEL if parallel is None else parallel
+    shop_open = light.shop_open
+    screen_name = SHOP_SCREEN_NAME if shop_open else SCREEN_NAME
+
+    gold_probe = start_gold_probe(ctx, frame)
+    layout = resolve_back_slots(ctx, frame, level=None, level_trusted=_level_trusted(ctx))
+    receipt = read_game_state(ctx, frame, screen_name=screen_name, gold_probe=gold_probe)
+    gold_reread = False
+    if receipt.gold == 0 and reread_frame is not None and shop_open:
+        # 重读 = 重新截图,换进来的是 0.3 到 0.9 秒之后的另一帧,整份数字读数一并替换;
+        # 只在商店开着时做(关店时金币读数不可信,重读只是白付时间和识别)。
+        for _ in range(3):
+            time.sleep(0.3)
+            try:
+                receipt2 = read_game_state(ctx, reread_frame(), screen_name=SHOP_SCREEN_NAME)
+            except Exception:   # noqa: BLE001  离线调用方给的重截函数可能不可用:按重读不了处理
+                break
+            if receipt2.gold > 0:
+                receipt = receipt2
+                gold_reread = True
+                break
+    templates = ensure_portrait_templates(ctx)
+    equip_grays = ensure_equip_tm_templates(ctx)
+    eq_n, eq_pfx = select_back_layout(ctx, frame)
+
+    def _job_identity() -> tuple[list, list, list, list | None]:
+        if templates is None:
+            return [], [], [], None
+        bench_hits = identify_bench_row(ctx, frame, templates, session=session)
+        front_hits, back_hits, back_slots = identify_deployed_row(
+            ctx, frame, templates, layout, session=session)
+        return bench_hits, front_hits, back_hits, back_slots
+
+    def _job_worn() -> tuple[dict | None, list[EquippedLog]]:
+        if equip_grays is None:
+            return None, []
+        equip_logs: list[EquippedLog] = []
+        occupied: dict = {}
+        for row, prefix, n in (('front', '前排', 4), ('back', eq_pfx, eq_n)):
+            if not prefix or not n:
+                continue   # 后排格数没认出来:这一排不采集
+            for slot, names in read_row_equipped(ctx, frame, equip_grays, prefix, n,
+                                                 deferred_logs=equip_logs).items():
+                occupied[(row, int(slot))] = list(names)
+        return occupied, equip_logs
+
+    def _job_marks() -> tuple[list, frozenset[int], frozenset[int], list]:
+        ores = light.ores_raw if light.ores_raw is not None else read_ore_sights(ctx, frame)
+        front_occ = (light.front_occupied if light.front_occupied is not None
+                     else _row_occupied(ctx, frame, '前排'))
+        back_occ = (light.back_occupied if light.back_occupied is not None
+                    else _row_occupied(ctx, frame, '后排'))
+        return ores, front_occ, back_occ, read_armory_boxes(ctx, frame)
+
+    jobs = (_job_identity, _job_worn, _job_marks)
+    results = _run_parallel(jobs) if use_parallel else [job() for job in jobs]
+    (bench_hits, front_hits, back_hits, back_slots), (occupied_equips, equip_logs), \
+        (ores_raw, front_occ, back_occ, armory_boxes) = results
+
+    write_equipped_logs(equip_logs)
+    bench_view = (after_bench_row_read(ctx, frame, bench_hits, session=session)
+                  if templates is not None else None)
+    if templates is not None:
+        after_deployed_row_read(ctx, frame, templates, layout, back_hits, back_slots)
+    merge_effect = is_merge_effect_window(frame)
+    aura_slot = None if shop_open else read_front_aura_slot(ctx, frame)
+    synthesis_state, synthesis_reading = _read_synthesis_overlay(ctx, frame, equip_grays, shop_open)
+    bench_overflow = find_area(frame, SCREEN_NAME, '告警-备战席已满')
+    overflow_card = _read_overflow_card(ctx, frame, bench_overflow)
+    giftbox: tuple = ()
+    if session is not None:
+        try:
+            giftbox = find_giftbox_sight(ctx, frame)
+        except Exception as gb_err:   # noqa: BLE001  检测异常 = 本帧无样本,观察链不中断
+            log.debug(f'[cw][obs] giftbox 检测异常 → 本帧不上报(零写;{gb_err!r})')
+    node_slots = read_node_sequence(ctx, frame)
+    owned_hits = read_owned_equips_hits(ctx, frame)
+    owned_xy = None if owned_hits is None else _owned_dual_key_of(owned_hits)[1]
+    rail_shop = read_rail_shop(ctx, frame)
+    moon_game = read_moon_game(ctx, frame)
+    elation_banner = read_elation_banner(ctx, frame)
+
+    reading = PrepFrameReading(
+        light=PrepFrameLight(ores_raw=ores_raw, shop_open=shop_open,
+                             event_overlay=light.event_overlay,
+                             front_occupied=front_occ, back_occupied=back_occ),
+        read_receipt=receipt,
+        portraits_loaded=templates is not None,
+        front_hits=front_hits,
+        back_hits=back_hits,
+        bench_hits=bench_hits,
+        bench_view=bench_view,
+        back_layout_slots=eq_n,
+        owned_hits=owned_hits,
+        owned_equip_xy=owned_xy,
+        occupied_equips=occupied_equips,
+        node_slots=node_slots,
+        substate={'node_seq': node_slots is not None, 'shop_cards': shop_open},
+        bench_overflow=bench_overflow,
+        overflow_card=overflow_card,
+        armory_boxes=armory_boxes,
+        aura_slot=aura_slot,
+        synthesis_overlay_state=synthesis_state,
+        synthesis_overlay_reading=synthesis_reading,
+        merge_effect=merge_effect,
+        giftbox=giftbox,
+        gold_reread=gold_reread,
+        rail_shop=rail_shop,
+        moon_game=moon_game,
+        elation_banner=elation_banner,
+    )
+    log.info('[cw][read_prep_frame] bench=%s deployed=%s gold=%d substate=%s '
+             'owned=%s occupied=%s',
+             _bench_occ_n(bench_view), _rows_n(front_hits, back_hits),
+             receipt.gold, reading.substate,
+             len(owned_hits or []), len(occupied_equips or {}))
+    return reading
+
+
+# ===== 拼给 agent 看的结果 =====
+
+def _deploy_slot_dict(slot: int, unit: Unit | None) -> dict:
+    """上阵行单槽 → ``{kind, slot, unit}``(全槽显式数组的元素构造单一源)。
+
+    - ``slot`` = 排内 1 基画面槽号(前排 1..4 / 后排 1..布局档位数;坐标系 = 画面物理槽位;
+      写入端 = :func:`prep_extras_of` 的全槽数组构造,恒在场);
+    - ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid)或 None;
+    - ``kind`` = 'unit' / 'empty'(同构先例 BenchSlot.kind;空槽 unit=None 显式在场)。
+    """
+    return {'kind': ('unit' if unit is not None else 'empty'),
+            'slot': int(slot),
+            'unit': (asdict(unit) if unit is not None else None)}
+
+
+def _shop_slots_to_json(slots: list) -> list[dict]:
+    """ShopSlot 列表 → JSON 可序列化 list(定长 5,下标 0-4 ↔ 物理槽 1-5)。
+
+    ShopCard 字段(x/slot/faction/name/cost/star/cost_source/trial)经 asdict 展开为 dict;
+    slot = 物理槽号(1 基,= screen_info「商店牌-N」序号),买牌点击按它取坐标。
+    """
+    out: list[dict] = []
+    for s in slots:
+        entry: dict = {'kind': s.kind}
+        entry['card'] = asdict(s.card) if s.card is not None else None
+        out.append(entry)
     return out
+
+
+def _free_count_from_button(free: bool | None, free_remaining: int | None) -> int | None:
+    """刷新钮按钮态读数 → 免费剩余次数。
+
+    免费态 = 钮内渲染的次数(失读 None);付费态(耗尽 / 灰态,游戏规则下免费余量恒 0)= 0;
+    整帧判不出(free=None)= None,不猜。
+    """
+    if free is True:
+        return free_remaining
+    if free is False:
+        return 0
+    return None
+
+
+#: 开商店画面省掉的键。这些字段在商店开着时被面板挡住,读不可靠,不读也不给。
+_SHOP_OPEN_OMIT_KEYS: frozenset[str] = frozenset({
+    'front_line', 'back_line', 'board', 'deploy_count', 'deploy_cap',
+    'team_size_over_cap',
+    'hp', 'reward_ores', 'owned_equips', 'aura_slot', 'synthesis_overlay',
+})
+
+
+def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
+    """把一帧读数拼成给 agent 看的结果。
+
+    :param reading: :func:`read_prep_frame` 的返回。
+    :param full_read: 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉
+        :data:`_SHOP_OPEN_OMIT_KEYS` 里被面板挡住的键(键不出现,和「读了但没读到」区分开)。
+    """
+    receipt = reading.read_receipt
+    paddle_x = receipt.deploy_count if full_read else None
+    paddle_cap = receipt.deploy_cap if full_read else None
+    board: dict[str, int] | None = None
+    front_line: list[dict] | None = None
+    back_line: list[dict] | None = None
+    if full_read and reading.portraits_loaded:
+        # 上阵行里每个角色带上这一帧认出的穿戴装备(按槽号对齐;没认出装备的角色 equips 为空)。
+        worn = reading.occupied_equips or {}
+        front_units = {s: replace(u, equips=worn.get(('front', int(s)), []))
+                       for s, u in reading.front_hits}
+        back_units = {s: replace(u, equips=worn.get(('back', int(s)), []))
+                      for s, u in reading.back_hits}
+        front_line = [_deploy_slot_dict(s, front_units.get(s)) for s in range(1, 5)]
+        # 后排数组的长度 = 后排格数;没认出来时整键 None,不硬编。
+        if reading.back_layout_slots:
+            back_line = [_deploy_slot_dict(s, back_units.get(s))
+                         for s in range(1, reading.back_layout_slots + 1)]
+        # 羁绊计数 = 这一帧读出的上阵行现算(全项目唯一算法)。输入是不截断的前排 + 后排:
+        # 前排空、后排有时照常算。
+        board = _recount_board(list(front_units.values()) + list(back_units.values()))
+    bench: dict | None = None
+    bv = reading.bench_view
+    if bv is not None and any(s.kind != 'empty' for s in bv.slots):
+        bench = asdict(bv)
+    owned_equips: list[dict] | None = None
+    if full_read and reading.owned_hits is not None:
+        owned: list[dict] = []
+        for eq_name, eq_pos, eq_inliers in reading.owned_hits:
+            eq_info = get_equip(eq_name)
+            owned.append({
+                'name': eq_name,
+                'category': eq_info.category if eq_info is not None else '',
+                'cx': eq_pos[0],
+                'cy': eq_pos[1],
+                'inliers': eq_inliers,
+            })
+        owned_equips = owned or None
+    data: dict = {
+        'gold': receipt.gold,
+        'phase': (receipt.plane, receipt.round_num),
+        'hp': (receipt.hp if receipt.hp_readable else None),
+        'streak': receipt.streak,
+        'deploy_count': paddle_x,
+        'deploy_cap': paddle_cap,
+        'team_size_over_cap': (None if paddle_x is None or paddle_cap is None
+                               else paddle_x > paddle_cap),
+        'level': receipt.level,
+        'bench_overflow': reading.bench_overflow,
+        'board': board,
+        'front_line': front_line,
+        'back_line': back_line,
+        'bench': bench,
+        'owned_equips': owned_equips,
+        'armory_boxes': ([{'slot': idx, 'name': name, 'cx': p.x, 'cy': p.y}
+                          for idx, p, name in reading.armory_boxes] or None),
+        'aura_slot': reading.aura_slot,
+        'reward_ores': ([{'color': c, 'cx': p.x, 'cy': p.y, 'r': r}
+                         for c, p, r in (reading.light.ores_raw or [])] or None),
+        'rail_shop': reading.rail_shop,
+        'moon_game': reading.moon_game,
+        'elation_banner': reading.elation_banner,
+        'synthesis_overlay': reading.synthesis_overlay_reading,
+        'xp_progress': receipt.xp_progress,
+        'levelup_cost': receipt.levelup_cost,
+    }
+    if not full_read:
+        for k in _SHOP_OPEN_OMIT_KEYS:
+            data.pop(k, None)
+    if reading.synthesis_overlay_state is None:
+        # 本帧给不出这个读数(读不准 / 商店开着没读):键不出现。给 null 等于告诉调用方「没有浮层」。
+        data.pop('synthesis_overlay', None)
+    return data
+
+
+#: 备战家族给 agent 看的字段说明(键集 = ``prep_extras_of`` 在 ``full_read=True`` 时的键集,
+#: 外加一个例外:合成确认浮层读不准时那个键不出现)。
+PREP_EXTRAS_DOC: dict[str, str] = {
+    'gold': '当前金币(int;读不到→0,安全保守默认)',
+    'phase': '(位面, 轮次) 二元组,如 [1,3] = 位面1 第3轮。画面上读不到→沿用上一次读到的值,'
+             '一次都没读到过→[1,1];读到的值比上一次小(倒退)时不采信,连续两次读到同一个倒退值才改过来',
+    'hp': '小队剩余血量(int;读不到→None)。开商店画面整键省略(计数被商店牌行盖住,收店后用备战画面取)',
+    'streak': '连胜/连败(int,带正负号:正=连胜,负=连败;画面上读不到→0;'
+              '对局状态里记着上一场结算的连胜连败时给那个值)',
+    'bench_overflow': '「备战席已满」告警横幅在场(bool)。True = 有未安置单位,出战会被游戏忽略(锁定)——'
+                      '先卖角色腾位再出战;与对局状态里的 overflow_warning 同一次识别;横幅在商店态也可见,两态都返回',
+    'deploy_count': '团队规模占用数(int;读不到→None):常规 = 上阵单位数;带「占用2团队规模」主角光环'
+                    '(如高傲巨人)且持有者在上场时 = 单位数 + 1。'
+                    '开商店画面整键省略(商店牌行盖住计数,遮挡不可靠;完整读数收店后用备战画面取)',
+    'deploy_cap': '部署上限真值(int;>level 表示钻石/财富宝钻加成 +1 团队槽;读不到→None)。'
+                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取)(同 deploy_count)',
+    'team_size_over_cap': '团队规模超限态(bool|None;= deploy_count > deploy_cap)。True = 游戏红色计数告警态:'
+                          '主角光环持有者额外占用把规模顶过上限(实机样本:选「高傲巨人」后 6/5,场上仍 5 个单位),'
+                          '此时点「出战」被游戏静默拒绝(无横幅无弹窗、按钮仍亮)——先让占用 ≤ 上限(撤/卖场上单位或升上限)再出战;'
+                          '卖备战席角色无效(备战席不计规模)。单帧口径;任一读数 None → None。开商店画面整键省略(同 deploy_count)',
+    'level': '团队规模等级 Lv.N(int;cap>level=钻石/宝钻加成)。等级数字和经验条反推出来的等级不一致时,信经验条;'
+             '两样都读不到→按位面和轮次推算',
+    'board': '上阵羁绊计数 {羁绊名: 单位数}(按本帧读出的 front_line / back_line 现算,'
+             '全项目唯一算法;按上场人数数、不看星级;含后排全部格)。'
+             '与 front_line 同进退:开商店画面整键省略(不读上阵行);头像模板未加载→None。'
+             '两种值不全的形态:后排格数没认出来时只读得到前排,board 不含后排;'
+             '装备模板未加载时上阵行的 equips 为空,board 不含装备授予的羁绊。'
+             '供智能体交叉验证而非盲信',
+    'front_line': '前排全槽显式数组(恒 4 元素,下标 = 排内画面槽号-1;元素 {kind,slot,unit}:'
+                  'kind∈unit/empty,slot=排内 1 基画面槽号,unit=Unit dict {char_id,star,equips,uid}'
+                  '或 null——空槽 kind=empty + unit=null 显式在场,无「列表下标 ≠ 槽号」歧义)。'
+                  'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
+                  '头像模板未加载→None;开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
+    'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9,下标 = 排内画面槽号-1;'
+                 '元素同 front_line;后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
+                 '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
+    'bench': '备战席视图 dict(BenchView:slots=9 元素 BenchSlot dict'
+             '{kind: unit/supply_box/tome/bookcard/empty, unit: Unit dict 或 null, item: 占槽物品名或 null}'
+             '+ capacity=9;unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
+             '占位物品槽 kind 识别期细分;空读→None)',
+    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers};'
+                    '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'
+                    '完整读数收店后取);'
+                    'category 工具/特殊=消耗品,其余简易/进阶/特权/星徽/白昼/命运/骇客=装备;'
+                    'cx/cy=1080p 原图绝对坐标(点该坐标开对应物品详情);空→None;模板未加载→None)',
+    'armory_boxes': '备战栏武装箱 list(四种箱型分型;元素 {slot,name,cx,cy},'
+                    'name∈简易武装箱/进阶武装箱/特权武装箱/阿哈·简易武装箱(同槽多模板交叉核对高分者赢),'
+                    'cx/cy=槽 rect 几何中心'
+                    '(slot = 备战栏物理槽位 1 基;开箱点击坐标另走建档「武装箱开启位-N」直查,'
+                    '本坐标供交叉定位);奖励球(晶矿)开启可能掉箱占 1 备战席槽;空→None',
+    'aura_slot': '前排主角光环光标槽位(int|None;备战前排头顶蓝色雪花光标 = 主角光环归属可视标记,'
+                 '带内模板匹配,命中槽映射 1 基前排物理槽;未命中→None〔无光环/主角在后排未采样形态〕;'
+                 '开商店画面整键省略(同 front_line 口径)。与对局状态里的 aura_slot 同一次识别'
+                 '(obs/cw_aura_cursor),选择记账(CwScreenAuraSelect 落账)互证',
+    'reward_ores': '奖励面板晶矿 list(多尺度模板匹配;元素 {color,cx,cy,r},'
+                   'color=gold/blue/gray,cx/cy=采晶矿坐标;通关奖励节点后出现;席满点不动(先开箱腾席);'
+                   '空→None;开商店画面整键省略(晶矿在商店画面不可见,检出全是商品图标误报)',
+    'rail_shop': '左侧开拓银轨商店入口域 dict {present, cx, cy, open_cx, open_cy, balance, buyable}'
+                 '(横幅列车图案带内模板匹配 ≥0.7 定位锚;横幅文字带 / 胶囊带按**锚相对偏移**取、带内 OCR;'
+                 '两态都返回,不进开商店省略清单)。'
+                 'present=列车图案在场(商店开张指示:开拓银轨≥2 开张;银轨<2 商店未开张→False);'
+                 'cx/cy=列车图案匹配中心(1080p 绝对坐标,**在场定位用,不是点击点**;不在场→None);'
+                 'open_cx/open_cy=横幅「打开商店」文本 OCR 锚中心(**开店点击点**:横幅 = 入口按钮区,'
+                 '点文本即开面板;菱形徽记锚定羁绊面板行、位置浮动,别当开店点击目标;OCR 无锚→None,'
+                 '此时无可靠开店点击点);balance=「×N」开拓力余额(横幅文字带 = 锚相对带,先裁后 OCR 且'
+                 '左界排除列车图案——含图案宽带实测漏检小字行;商店面板开启态横幅被面板盖住→None 正确降级;'
+                 '入口不在场→None);'
+                 'buyable=「有商品可购买」黄胶囊条在场性(胶囊带 = 锚相对带;OCR 到→True,带内未读到→None;'
+                 '⚠️ 游戏语义未收敛:现假设=商品池刚刷新出余额可负担的新商品,已实测否定「恒定可负担指示」'
+                 '(同局多帧在场/缺席与余额-可负担性不相关),待采样收敛,勿当「现在买得起」用;'
+                 'False 不产出:「确无胶囊」与「OCR 失读」不可区分,消费方按「未知」处理)。'
+                 '模板/画面档缺失→整键 None。面板 y 随羁绊面板布局浮动:图案锚带内全搜,文字带跟锚走'
+                 '(偏移按「横幅单独在场」「幻月面板压在横幅上方」两种布局标定,两布局下读数位置一致;'
+                 '其他堆叠布局未采样)',
+    'moon_game': '左侧幻月游戏面板域 dict {present, cx, cy, level}(面板左段图案带内模板匹配 ≥0.7 定位锚;'
+                 '「等级」文字带按锚相对偏移取、带内 OCR;两态都返回,不进开商店省略清单)。'
+                 'present=面板图案在场(羁绊「幻月游戏」激活时左侧出现的面板;不在场→False;'
+                 '⚠️ 只覆盖已采样的【愿力】规则面板——【经验】【唱名】规则下面板图形无样本、未建模板,'
+                 '那两种规则下面板在场也读 False,不是面板缺席);'
+                 'cx/cy=面板图案匹配中心(1080p 绝对坐标,在场定位用,不是点击点;不在场→None);'
+                 'level=面板「等级 N/M」读数 [N, M](原样取自 OCR 文本「等级N/M」;OCR 读不到→None;'
+                 '⚠️ 游戏口径未经现场确认:渲染上该读数的首位数字与其后数字之间字距约为普通字距两倍,'
+                 '可能实为「等级 + 进度」两段读数(例:读成 10/18 的帧也可能是在显示等级 1 与 0/18),'
+                 '消费方先看图确认再用)。偏移只按「幻月面板压在横幅上方」一种布局的单帧标定。'
+                 '模板/画面档缺失→整键 None',
+    'elation_banner': '左侧欢愉横幅域 dict {present, cx, cy}(横幅左段红面具脸图案带内模板匹配 ≥0.7 定位锚,'
+                      '多尺度扫描取最高分;两态都返回,不进开商店省略清单)。'
+                      'present=欢愉横幅在场(出现条件 = 用户口述:激活羁绊「欢愉」(3 档)后出现,'
+                      '位于左栏横幅堆中部——幻月游戏面板之下、开拓银轨横幅之上;未激活→False;待实机复核);'
+                      'cx/cy=图案匹配中心(1080p 绝对坐标,在场定位用,不是点击点;不在场→None)。'
+                      '横幅 y 随横幅堆浮动:图案锚带内全搜(搜索带与幻月面板图案同域),'
+                      '布局样本仅「幻月面板 + 欢愉横幅 + 银轨横幅」三块同屏一局。'
+                      '模板/画面档缺失→整键 None',
+    'synthesis_overlay': '合成确认浮层(备战画面的子态:把一件装备拖到另一件装备上弹出的确认条)'
+                         '读数 dict {ok_xy, cancel_xy, panel_rect, inputs, product}:'
+                         'ok_xy / cancel_xy = ✓ / ✕ 按钮中心(1080p 绝对坐标,确认 / 取消的点击点);'
+                         'panel_rect = 浮层外接范围 [x1,y1,x2,y2];inputs = 两件原料 [{name,conf,cx,cy}],'
+                         'product = 产物预览 {name,conf,cx,cy}(cx/cy = 装备格中心;name = 装备图标模板名,'
+                         '未识别→None,只是参考读数;conf = 模板匹配最高分)。'
+                         '不在场→None(= 无浮层)。**键不出现 = 本帧没提供这个读数**,两种情况:'
+                         '一是商店面板展开着(商店开着时不读右侧装备栏,要这个读数先收起商店);'
+                         '二是浮层的按钮候选配不成对或有歧义(这种形态框架接不住,先人工看画面)。'
+                         '浮层在场期间一切点击 / 拖拽都会被它拦住,排查点击 / 拖拽失效时先看这个字段',
+    'xp_progress': '经验面板「N/M」进度 [已攒, 升级所需](读不到→None;已攒的大于升级所需、或有哪个超过 100 '
+                   '→按读错处理,给 None)',
+    'levelup_cost': '购买经验按钮价格(int 金币;读不到→None)',
+}
+
+#: 开商店画面在 :data:`PREP_EXTRAS_DOC` 之外多给的三个键。
+SHOP_OPEN_EXTRAS_DOC: dict[str, str] = {
+    'shop_cards': '商店五槽 list(定长 5,下标 0-4 ↔ 物理槽 1-5);元素 {kind: content/empty/unknown,'
+                  'card: {slot: 物理槽号1基, x: 槽中心x(点击用), faction, name, cost, star, cost_source, trial, card_type} | null}。'
+                  'trial=「试用」标签命中(试用形态卡,蓝紫底白字标签是唯一判别;同一形态有灰暗化与'
+                  '正常亮度两种渲染,亮度不可作判据);'
+                  'card_type=卡类:character=角色卡(缺省)/aha_equip=阿哈装备卡(红底面具卡框,'
+                  '激活羁绊「欢愉」后商店刷新出现——用户口述待实机复核;name=装备名OCR〔注册表规范名优先,失读空串〕、'
+                  'faction 恒空串=装备无阵营、star 恒 1 无意义、cost=费用徽章直读〔失读 0〕);'
+                  'aha_special=特殊效果卡(红底剪影卡框+顶部菱形纹章,星神★阿哈角色的商店神迹——'
+                  '用户口述待实机复核;name=效果名OCR原文〔失读空串〕、faction 恒空串=无阵营、'
+                  'star 恒 1 无意义、cost=费用徽章直读〔失读 0〕);'
+                  '买光 = [empty×5] 合法真值;unknown = 应为内容但识别失败(决策一律跳过);店未开读不到→None',
+    'refresh_probs': '刷新概率条 {费用档: 概率}(读不到→None)',
+    'refresh_free_count': '刷新钮免费剩余次数(int|None):免费态 = 钮内渲染数字;'
+                          '付费态(「刷新 N金」耗尽/不可用灰态)= 0(游戏规则免费余量恒 0);'
+                          '整帧判不出/次数失读→None(不猜,禁当 0 用)',
+}
+
+#: 开商店画面给 agent 看的字段说明:备战家族的说明去掉被商店面板挡住的键
+#: (:data:`_SHOP_OPEN_OMIT_KEYS`,这个画面的结果里也不出现),再加上商店域的三个键。
+SHOP_OPEN_PREP_EXTRAS_DOC: dict[str, str] = {
+    **{k: v for k, v in PREP_EXTRAS_DOC.items() if k not in _SHOP_OPEN_OMIT_KEYS},
+    **SHOP_OPEN_EXTRAS_DOC,
+}
+
+#: 备战家族三个变体画面在 :data:`PREP_EXTRAS_DOC` 之外多给的 ``state_note``(键 = 画面名)。
+PREP_VARIANT_STATE_NOTES: dict[str, str] = {
+    '货币战争-备战-免战': '本画面 = 备战全量读数;出战钮形态为「跳过(N/N)」(免战牌激活,'
+                          '点「按钮-跳过」直接进战斗,语义同出战)。剩余免战次数见跳过钮文案 N/N。',
+    '货币战争-备战-选择主角': '本画面 = 备战全量读数;出战钮形态为「选择主角」(位面末 BOSS 战前'
+                             '需重选主角,点「按钮-选择主角」进主角光环选择流程,选定后回备战恢复出战钮)。',
+    '货币战争-备战-茶歇预告': '本画面 = 备战全量读数;出战钮形态为「幕后茶歇」(下一节点为幕后茶歇,'
+                             '点「按钮-幕后茶歇」进「货币战争-幕后茶歇」画面)。',
+}
+
+
+def shop_open_extras_of(reading: PrepFrameReading) -> dict:
+    """开商店画面多给的三个键,取自同一帧的数字类读数回执(商店牌、刷新概率、刷新钮都在那里读好了)。"""
+    receipt = reading.read_receipt
+    probs = receipt.refresh_probs
+    btn = receipt.refresh_btn
+    return {
+        'shop_cards': (_shop_slots_to_json(receipt.shop)
+                       if reading.light.shop_open else None),
+        'refresh_probs': ({str(k): v for k, v in probs.items()} if probs else None),
+        'refresh_free_count': (_free_count_from_button(btn.free, btn.free_remaining)
+                               if btn is not None else None),
+    }

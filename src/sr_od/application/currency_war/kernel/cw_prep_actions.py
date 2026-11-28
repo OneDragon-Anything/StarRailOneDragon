@@ -23,8 +23,14 @@ CwStrategy.decide_prep_screen 决策接口。
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from one_dragon.base.geometry.point import Point
+
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.obs.cw_observe_full import (
+        PrepFrameReading,
+    )
 
 #: 采晶矿单批硬上限(SPHERE_MAX_CLICKS:挑选上界
 #: 归挑选函数,执行器只机械点载荷;防识别抖动死循环的防线语义不变)。
@@ -83,15 +89,18 @@ class PrepObservation:
     存续交叉核对轻字段 ``front_occupied``/``back_occupied``:``deployed_count``
     双源交叉核对消费,方法内即弃,不进 gs/session/report):
     - ``shop_open``:观察链门参数(F2 gold 可信派生/卡池票门);
-    - ``substate``:observe_full 可读性标注(对账/日志判读);
-    - ``event_overlay``:bail 控制信号(返回主循环分发)。
+    - ``substate``:认一遍的可读性标注(对账/日志判读);
+    - ``event_overlay``:bail 控制信号(返回主循环分发);
+    - ``reading``:这一帧认出来的全部读数(只做轻段时为空)。它不进对局状态、不进
+      session,只给调用方取用——画面观察器从里面拼给 agent 看的结果。
 
     状态类字段(bench_chars/deployed_chars/装备三路/spheres/boxes/tomes/
     free_bench_slots/deploy_vacancy 族/front_size/state_gold_trusted/P1P5
     恒空字段)已停用——去向表见迭代详设 obs-retirement §阶段 3.5。
     """
-    substate: dict = field(default_factory=dict)   # observe_full 可读性(对账/日志)
+    substate: dict = field(default_factory=dict)   # 认一遍的可读性(对账/日志)
     shop_open: bool = False             # 识别标志「按钮-收起」可见(观察链门参数)
     # 事件 overlay 检测(盛会之星/选择伙伴/祈愿试炼 —— 挡操作,检测到即
     # 返回主循环分支 handler;已实测确认:盛会之星 overlay 下 deploy 全灭 → 空场 HP 82→1)
     event_overlay: str | None = None
+    reading: PrepFrameReading | None = None   # 这一帧的全部读数(只做轻段时为空)
