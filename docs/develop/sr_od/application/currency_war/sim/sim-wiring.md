@@ -120,6 +120,6 @@ readable/trusted 标记恒按真值填（`cw_sim_obs_gen.py::gen_shop`），消�
 
 | 层 | 内容 | 消费方 | 状态 |
 |---|---|---|---|
-| L1 纯羁绊全集 | 角色标签：factions+schools+independent，开拓者按排归一 | board 语义、recipe 门、tier 计算、判读；战力特征的阵营计数（`telemetry/cw_win_features.py`，另一份近似实现：只数阵营与流派、不含 independent 与装备授予的羁绊，经 `kernel/cw_battle_calib._board_factions_of`） | 两侧同源（kernel `cw_bond_equips._recount_board`/`unit_bond_tags` 单一源标签；后端围栏与巨星评估器消费同源重算） |
-| L2 +装备羁绊贡献 | L1 + 星徽「加入【X】」/卡带「计数+1」（净效果无条件 +1） | `_recount_board`（经 `unit_bond_tags` 把装备授予的羁绊计入；实机与 sim 同一段代码）、Unit.equips | 落地（equips 消费链通，穿戴/获得动作分支同实机回写） |
+| L1 纯羁绊全集 | 角色标签：factions+schools+independent，开拓者按排归一 | board 语义、recipe 门、判读；战力特征的阵营计数（`telemetry/cw_win_features.py` 的 `faction_counts`，另一份近似实现：只数阵营与流派、不含 independent 与装备授予的羁绊，经 `kernel/cw_battle_calib._board_factions_of`；同一个函数算档位时，只数三星的羁绊那一路另调 `recount_activation`，含装备授予的羁绊） | 两侧同源（kernel `cw_bond_equips._recount_board`/`unit_bond_tags` 单一源标签；后端围栏与巨星评估器消费同源重算） |
+| L2 +装备羁绊贡献 | L1 + 星徽「加入【X】」/卡带「计数+1」（净效果无条件 +1） | `_recount_board`（经 `unit_bond_tags` 把装备授予的羁绊计入；实机与 sim 同一段代码）、激活计数（`recount_activation`/`recount_activation_tagged`，档位计算读它）、Unit.equips | 落地（equips 消费链通，穿戴/获得动作分支同实机回写） |
 | L3 全战力 | L2 + 装备 props 强度 + 投资策略/环境效果 + 羁绊档位效果数值 | 战力模型特征面 | 未建（需求件 = sim-power-model.md） |

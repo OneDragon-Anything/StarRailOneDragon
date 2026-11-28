@@ -23,10 +23,12 @@
     <property type=X display=all> → 属性中文名 / display=icon 删除 / <color> 删除;
     未知标签保留原文 + 警告不静默。
 
-count_mode 判定:29 条默认 TOTAL;覆盖表仅千星商会 = STAR3(官方 desc
-「每上场1位3星【千星商会】角色,将激活1级羁绊效果」);覆盖表逐条带 desc 引文校验,
-文案漂移即非零退出。count_mode 讲的是激活几档,只建模、不接线:画面面板上的
-数字是上场人数,羁绊计数算法不读它;本脚本只落数据字段。
+count_mode 判定:29 条默认 TOTAL;覆盖表两条——千星商会 = STAR3(官方 desc
+「每上场1位3星【千星商会】角色,将激活1级羁绊效果」)、少女乐队 = EXACT(官方 desc
+「仅在上场恰好1/4名【少女乐队】角色时激活羁绊」);覆盖表逐条带 desc 引文校验,
+文案漂移即非零退出。count_mode 讲的是激活到第几档:画面面板上的人数算法
+(kernel `_recount_board`)不读它;激活档位算法(`recount_activation`、`achieved_tiers`)
+读它。本脚本只落数据字段。
 
 翻译与成员对拍(查表契约 = 派生形态,design.md §2.3):
   - 运行期从角色注册表 CHARACTERS 派生 plaza id → 规范名映射({c.source: c.name}),
@@ -82,11 +84,15 @@ from sr_od.application.currency_war.data.cw_chars import CHARACTERS  # noqa: E40
 
 TRAIT_TYPES_IN_SCOPE = (0, 1, 2)  # 0 阵营 / 1 流派 / 2 独立;type 3 不进本数据域
 COUNT_MODE_DEFAULT = "TOTAL"
-# count_mode 覆盖表(依据 = 官方 desc 三星计数句式;只落数据,没有消费方——
-# 羁绊计数不读它,它讲的是激活几档):
-# 新增 STAR3 羁绊时人工裁定后在此补行,引文校验会同步核对 desc 文案。
-COUNT_MODE_OVERRIDES: dict[str, str] = {"千星商会": "STAR3"}
-STAR3_DESC_ANCHOR = "每上场1位3星"  # 三星计数句式锚,覆盖表与全集双向校验共用
+# count_mode 覆盖表(依据 = 官方 desc 里的句式;消费方 = 激活档位算法
+# kernel/cw_bond_equips.py,面板人数算法不读它):
+# 新增 STAR3 / EXACT 羁绊时人工裁定后在此补行,引文校验会同步核对 desc 文案。
+COUNT_MODE_OVERRIDES: dict[str, str] = {"千星商会": "STAR3", "少女乐队": "EXACT"}
+STAR3_DESC_ANCHOR = "每上场1位3星"  # 三星计数句式锚:「每上场1位3星…激活1级羁绊效果」
+EXACT_DESC_ANCHOR = "恰好"          # 恰好计数句式锚:「仅在上场恰好1/4名…时激活羁绊」
+#: 每种覆盖值对应的 desc 句式锚;覆盖表与全集双向校验共用
+COUNT_MODE_ANCHORS: dict[str, str] = {
+    "STAR3": STAR3_DESC_ANCHOR, "EXACT": EXACT_DESC_ANCHOR}
 
 # 成员对拍例外清单(键 = (trait_id, role_id),值 = 裁决理由)。首版为空待人裁——
 # 差异逐条人工裁决后才补行,禁自行填充:
@@ -272,8 +278,8 @@ def check_count_mode(
 ) -> None:
     """count_mode 覆盖表双向引文校验,不符即非零退出(防版本文案漂移后口径过期)。
 
-    - 覆盖表内名字:骨架必须有此羁绊,且其 desc 含三星计数句式锚;
-    - 其余羁绊:desc 不得出现三星计数句式——出现即新 STAR3 候选,人裁后补覆盖表。
+    - 覆盖表内名字:骨架必须有此羁绊,口径合法,且其 desc 含该口径的句式锚;
+    - 其余羁绊:desc 不得出现任何一种句式锚——出现即新候选,人裁后补覆盖表。
     """
     id_by_name = {b["trait_name"]: tid for tid, b in skeleton.items()}
     for name, mode in COUNT_MODE_OVERRIDES.items():
@@ -281,18 +287,22 @@ def check_count_mode(
         if tid is None:
             raise SystemExit(f"[count_mode] 覆盖表条目 {name!r} 不在骨架 {len(skeleton)} 条内"
                              f"(改名/消失?人工复核覆盖表)")
-        if mode != "STAR3":
-            raise SystemExit(f"[count_mode] 覆盖表 {name}: 未知口径 {mode!r}(合法值 TOTAL/STAR3)")
+        anchor = COUNT_MODE_ANCHORS.get(mode)
+        if anchor is None:
+            raise SystemExit(f"[count_mode] 覆盖表 {name}: 未知口径 {mode!r}"
+                             f"(合法值 TOTAL/{'/'.join(COUNT_MODE_ANCHORS)})")
         descs = descs_by_tid.get(tid) or set()
-        if not any(STAR3_DESC_ANCHOR in d for d in descs):
+        if not any(anchor in d for d in descs):
             raise SystemExit(f"[count_mode] {name}: desc 引文校验失败——未命中句式"
-                             f"「{STAR3_DESC_ANCHOR}」(版本文案可能已变,人工复核)")
+                             f"「{anchor}」(版本文案可能已变,人工复核)")
     for tid, base in skeleton.items():
         if base["trait_name"] in COUNT_MODE_OVERRIDES:
             continue
-        if any(STAR3_DESC_ANCHOR in d for d in descs_by_tid.get(tid) or set()):
-            raise SystemExit(f"[count_mode] {base['trait_name']}: desc 出现三星计数句式"
-                             f"「{STAR3_DESC_ANCHOR}」但不在覆盖表——新 STAR3 候选,人工裁定")
+        descs = descs_by_tid.get(tid) or set()
+        for mode, anchor in COUNT_MODE_ANCHORS.items():
+            if any(anchor in d for d in descs):
+                raise SystemExit(f"[count_mode] {base['trait_name']}: desc 出现{mode}句式"
+                                 f"「{anchor}」但不在覆盖表——新 {mode} 候选,人工裁定")
 
 
 def apply_count_mode(products: dict[str, dict]) -> None:
@@ -693,7 +703,7 @@ def render_traits_module(products: dict[str, dict], version: str) -> str:
         "    members: tuple[str, ...]       # 成员角色规范名(官方 role_ids 经角色注册表翻译;同名多档合并)\n"
         "    simple_desc: str               # 官方总效果简述\n"
         "    trait_icon: str                # 官方 trait_icon URL\n"
-        '    count_mode: str = "TOTAL"      # 激活计数控:TOTAL=总上场人数 / STAR3=三星上场人数\n'
+        '    count_mode: str = "TOTAL"      # 激活档位的判法:TOTAL=人数到门槛就亮 / STAR3=只数 3 星单位 / EXACT=人数恰好等于门槛才亮\n'
         "\n"
         "    @property\n"
         "    def tiers(self) -> tuple[int, ...]:\n"
@@ -708,8 +718,7 @@ def render_traits_module(products: dict[str, dict], version: str) -> str:
         "# members 口径(可组队员,B2):官方 role_ids 经角色注册表翻译,is_hide=True\n"
         "# 条目过滤(召唤物不算成员——腾荒类隐藏随从帖内 role_ids 有名但不入玩家\n"
         "# 编队),同名多档合并为角色;与官方 role_ids 的差集进成员对拍例外清单人裁。\n"
-        "# 召唤型激活特例(双龙吟类激活 = 上场成员 + 后台召唤物,通用人数计数不适用)\n"
-        "# 与 count_mode 接线同批归策略批,板面计数接线批须按羁绊特例处理。\n"
+        "# 召唤型激活特例(双龙吟类激活 = 上场成员 + 后台召唤物,通用人数计数不适用)。\n"
         "trait_by_name: dict[str, Trait] = {t.trait_name: t for t in TRAITS.values()}\n"
     )
 
@@ -826,9 +835,11 @@ def main() -> None:
     descs_by_tid = collect_trait_descs(cfg, prop_map)
     check_count_mode(skeleton, descs_by_tid)
     apply_count_mode(products)
-    star3 = [p["trait_name"] for p in products.values() if p["count_mode"] == "STAR3"]
-    report.line(f"[count_mode] 覆盖表 {len(COUNT_MODE_OVERRIDES)} 条引文校验通过;STAR3 = {star3},"
-                f"其余 {len(products) - len(star3)} 条 TOTAL")
+    by_mode = {mode: [p["trait_name"] for p in products.values() if p["count_mode"] == mode]
+               for mode in COUNT_MODE_ANCHORS}
+    report.line(f"[count_mode] 覆盖表 {len(COUNT_MODE_OVERRIDES)} 条引文校验通过;"
+                + "; ".join(f"{mode} = {names}" for mode, names in by_mode.items())
+                + f";其余 {len(products) - len(COUNT_MODE_OVERRIDES)} 条 TOTAL")
 
     skel_diffs = crosscheck_skeleton(products, skeleton)
     report.line("[对拍-骨架] 聚合 trait_name/trait_type vs config 逐键:")

@@ -13,7 +13,9 @@ sim 与离线训练脚本共用;M2 接入 sim 结算器时直接 import。
 
 数值单一源:
 - 阵营计数复用 ``cw_battle_calib._board_factions_of``(factions+schools 并计口径);
-- 激活阈值读 ``cw_traits_data.trait_by_name[*].tiers``(不复制数值);
+- 激活到第几档调 ``cw_bond_equips.achieved_tiers``(档位与判法在羁绊注册表,不复制
+  数值);只数三星的羁绊(千星商会)的激活计数另调
+  ``cw_bond_equips.recount_activation``(要数 3 星的和戴星徽的,身份计数不够用);
 - 角色费用读 ``cw_chars.get_char(name).cost``。
 """
 from __future__ import annotations
@@ -21,20 +23,19 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_battle_calib import _board_factions_of
+from sr_od.application.currency_war.kernel.cw_bond_equips import (
+    achieved_tiers,
+    counts_star3_only,
+    recount_activation,
+)
 
 
 def _tier_of(faction: str, count: int) -> int:
-    """单个羁绊的激活档位数(0=未激活第一层;tiers 单一源=注册表)。
-
-    独立羁绊(单人专属,tiers=(1,))场上 1 人即 tier1——按注册表
-    阈值通用计算,不特判。
+    """单个羁绊激活到第几档(0 = 一档没亮;单一源 = ``cw_bond_equips.achieved_tiers``:
+    档位亮不亮看注册表的 ``count_mode``,恰好型的羁绊要计数等于档位)。
     """
-    info = trait_by_name.get(faction)
-    if info is None:
-        return 0
-    return sum(1 for t in info.tiers if count >= t)
+    return achieved_tiers(faction, count)
 
 
 def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
@@ -58,9 +59,12 @@ def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
     - ``unknown_char_count``:char_id 非空但不在注册表的人数(识别形变
       残留,>0 时 bow/total_cost 有漏计,训练侧披露口径);
     - ``faction_counts``:阵营计数(``_board_factions_of`` 口径,
-      factions+schools 并计);
+      factions+schools 并计;只数三星的羁绊在这里仍是身份人数,戴星徽的不在);
     - ``tier_hist``:羁绊档位直方图({1:..,2:..,3:..,4:..},
-      每羁绊激活到第几层,阈值对照 ``trait_by_name[*].tiers``);
+      每羁绊激活到第几层,判法单一源 = ``cw_bond_equips.achieved_tiers``;人数型
+      羁绊拿 ``faction_counts`` 对照档位,只数三星的羁绊(千星商会)拿激活计数
+      〔``cw_bond_equips.recount_activation``,含戴星徽的、只数 3 星的〕对照档位,
+      所以它可能进了档位却不在 ``faction_counts`` 里);
     - ``max_tier``:最高激活档位(阵容成型度粗粒度代理);
     - ``tier3_count``:tier_hist 中档位==3 的羁绊个数。压测实证
       (原始件已灭失(清理)):
@@ -103,10 +107,21 @@ def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
             for d in (deployed or [])]
     faction_counts: dict[str, int] = _board_factions_of(shim)
 
+    # 只数三星的羁绊要数 3 星的和戴星徽的:垫片带上星级和装备,和其余各处调同一个
+    # 激活计数函数
+    full_shim = [SimpleNamespace(char_id=(d.get('char_id') or '').strip(),
+                                 star=d.get('star'),
+                                 equips=list(d.get('equips') or []))
+                 for d in (deployed or []) if (d.get('char_id') or '').strip()]
+    activation: dict[str, int] = recount_activation(full_shim)
+
     tier_hist: dict[int, int] = {}
     max_tier = 0
-    for faction, cnt in faction_counts.items():
-        t = _tier_of(faction, cnt)
+    for faction in sorted(set(faction_counts)
+                          | {t for t in activation if counts_star3_only(t)}):
+        count = (activation.get(faction, 0) if counts_star3_only(faction)
+                 else faction_counts.get(faction, 0))
+        t = _tier_of(faction, count)
         if t > 0:
             tier_hist[t] = tier_hist.get(t, 0) + 1
             max_tier = max(max_tier, t)

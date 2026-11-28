@@ -29,7 +29,7 @@ class Trait:
     members: tuple[str, ...]       # 成员角色规范名(官方 role_ids 经角色注册表翻译;同名多档合并)
     simple_desc: str               # 官方总效果简述
     trait_icon: str                # 官方 trait_icon URL
-    count_mode: str = "TOTAL"      # 激活计数控:TOTAL=总上场人数 / STAR3=三星上场人数
+    count_mode: str = "TOTAL"      # 激活档位的判法:TOTAL=人数到门槛就亮 / STAR3=只数 3 星单位 / EXACT=人数恰好等于门槛才亮
 
     @property
     def tiers(self) -> tuple[int, ...]:
@@ -207,7 +207,7 @@ TRAITS: dict[str, Trait] = {
         members=('乱破', '希露瓦', '火花', '知更鸟'),
         simple_desc='【少女乐队】进行独奏或全员大合奏：仅在上场恰好1/4名【少女乐队】角色时激活羁绊。\n每位【少女乐队】队员都可为我方小队提供独特效果。',
         trait_icon='https://act-webstatic.mihoyo.com/darkmatter/hkrpg/prod_gf_cn/item_icon_ubd4re/6f79d3d77fb01b7f22ce2a9b67d72b97.png',
-        count_mode='TOTAL',
+        count_mode='EXACT',
     ),
     '101202': Trait(
         trait_id='101202',
@@ -462,6 +462,5 @@ TRAITS: dict[str, Trait] = {
 # members 口径(可组队员,B2):官方 role_ids 经角色注册表翻译,is_hide=True
 # 条目过滤(召唤物不算成员——腾荒类隐藏随从帖内 role_ids 有名但不入玩家
 # 编队),同名多档合并为角色;与官方 role_ids 的差集进成员对拍例外清单人裁。
-# 召唤型激活特例(双龙吟类激活 = 上场成员 + 后台召唤物,通用人数计数不适用)
-# 与 count_mode 接线同批归策略批,板面计数接线批须按羁绊特例处理。
+# 召唤型激活特例(双龙吟类激活 = 上场成员 + 后台召唤物,通用人数计数不适用)。
 trait_by_name: dict[str, Trait] = {t.trait_name: t for t in TRAITS.values()}

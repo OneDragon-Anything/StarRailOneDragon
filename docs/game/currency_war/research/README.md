@@ -41,6 +41,7 @@
    - [economy.md](economy.md) — 经济侧:牌池 / 刷新概率 / 商店槽位行为(买与刷的机制边界)
    - [xp-rules.md](xp-rules.md) — 节点基础经验:节点经验结算(+2/+0/BOSS+12 待确认)/ 购买经验 4 金=+4XP / 升级门槛表(实机 145 局统计)
    - [board_structure.md](board_structure.md) — 板面格子结构:前台 4/后台 6 恒定,钻石/召唤物才扩后台;等级只定上场人数 cap(推翻旧 level 驱动布局模型)
+   - [bond_traits.md](bond_traits.md) — 羁绊的人数与激活:人数 = 场上带标签的单位数(不分星级);27 种到门槛就亮;千星商会上场至少 2 个才激活、按 3 星单位数开档;少女乐队恰好 1 人或 4 人才激活(依据 = 官方攻略广场记录里游戏写下的数)
    - [merge_mechanics.md](merge_mechanics.md) — 升星合成:买牌落点(备战→触发合成改落点)/场上吸收/备战最左/连锁合成(口述·权威;bot 期望态层与拖拽后状态核对器的合成期望规格)
    - [equipment_mechanics.md](equipment_mechanics.md) — 装备机制与使用策略(证据分级标注,码源+口述):穿着即合成/前后台限定/商店自带装备/唯一件/工具 7 件全量+使用语义(策略决策件挂策略池)/冶金炉回收流水线(经济账框架,生产化)
    - [invest_effects.md](invest_effects.md) — 335 投资策略 + 83 环境效果全量分类(哪类效果可建模)
@@ -67,6 +68,7 @@
 | 节点经验:基础经验(+2/+0/BOSS+12 待确认)/购买经验 4 金=+4XP/升级门槛表 | [xp-rules.md](xp-rules.md) |
 | 节点类型:三位面默认序列地面真值 / 普通奖励节点=战斗型(有结算屏,档案已定案) | [plane_schedule_observed.md](plane_schedule_observed.md) |
 | 升星合成:买牌落点/场上吸收/备战最左/连锁合成(买一张=可能升两级) | [merge_mechanics.md](merge_mechanics.md) |
+| 羁绊的人数怎么数、什么时候激活、激活到第几档(千星商会/少女乐队两种特例) | [bond_traits.md](bond_traits.md) |
 | 战斗机制:伤害三乘区/星级收益/血量星/连胜经济/练度 | [combat.md](combat.md) |
 | 过渡体系:位面 1 骨架/成型停买线/换人点/位面 2 保底过渡阵容(已抛弃史料)/买牌纪律 | [transitions.md](transitions.md) |
 | **过渡阵容逐路线定义**(引擎池/核心池/开局直奔终局阵容的结构;代码落地依据) | [transition_combos.md](transition_combos.md) ★ |

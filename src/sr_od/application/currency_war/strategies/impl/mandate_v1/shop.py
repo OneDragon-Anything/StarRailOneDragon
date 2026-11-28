@@ -87,9 +87,13 @@ from sr_od.application.currency_war.data.cw_shop_odds import (
     reencounter_window_frames,
     refresh_prob,
 )
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel import cw_intention
 from sr_od.application.currency_war.kernel.cw_board_by_row import board_by_row
+from sr_od.application.currency_war.kernel.cw_bond_equips import (
+    achieved_tiers,
+    recount_activation_tagged,
+    unit_bond_tags,
+)
 from sr_od.application.currency_war.kernel.cw_comps import (
     carry_set,
     get_comp,
@@ -1744,27 +1748,26 @@ def decide_shop_action(gs: GameState, session: StrategySession,
     # ===== 序 2:场况插件(板面羁绊差一人进下一档;会话累计额度)=====
     if _st.shop_plugin_budget > 0:
         _front_r, _back_r = deployed_rows_of(gs)
-        _board_tags = board_by_row(_front_r, _back_r).total()
+        _row_tagged = [(unit_bond_tags(r), getattr(r, 'star', None))
+                       for r in (*_front_r, *_back_r) if r is not None]
+        _before = recount_activation_tagged(_row_tagged)
         for card in _buy_view('scene_plugin_buy'):
             name = card.name or ''
             if not name:
                 continue
-            # 羁绊差一人判定([35];11 §1 序 2 判据本体):该卡任一羁绊
-            # 标签的板面计数 +1 恰达下一激活档(单单位聚合 = 按排聚合
-            # 单一源 board_by_row 的单件形态,与 sell_candidates 同源)。
+            # 羁绊差一人判定([35];11 §1 序 2 判据本体):加上这张牌以后,它的某个
+            # 羁绊标签激活到的档比不加多。星级门、上场人数的门、档位亮不亮都在
+            # cw_bond_equips 的激活计数里,这里不另判;到顶的羁绊加牌前后相同,
+            # 自然不判差一人。牌的标签只取阵营和流派(单单位聚合 = 按排聚合单一源
+            # board_by_row 的单件形态,与 sell_candidates 同源),星级用牌的卡面星级。
             _u = Unit(char_id=name, star=int(card.star or 1))
             _tags = set(board_by_row([_u], []).front) \
                 | set(board_by_row([], [_u]).back)
-            _gap = False
-            for _tag in _tags:
-                _info = trait_by_name.get(_tag)
-                if _info is None or not _info.tiers:
-                    continue
-                _c = _board_tags.get(_tag, 0)
-                _nxt = next((t for t in _info.tiers if t > _c), None)
-                if _nxt is not None and _c + 1 >= _nxt:
-                    _gap = True
-                    break
+            _after = recount_activation_tagged(
+                [*_row_tagged, (tuple(_tags), _u.star)])
+            _gap = any(achieved_tiers(tag, _after.get(tag, 0))
+                       > achieved_tiers(tag, _before.get(tag, 0))
+                       for tag in _tags)
             if not _gap:
                 continue
             cost = card_cost(card)

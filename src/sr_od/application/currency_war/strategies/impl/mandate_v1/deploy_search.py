@@ -45,6 +45,9 @@ from typing import TYPE_CHECKING
 
 from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_bond_equips import (
+    achieved_tiers,
+    counts_star3_only,
+    recount_activation_tagged,
     unit_bond_tags,
 )
 from sr_od.application.currency_war.kernel.cw_comps import (
@@ -103,7 +106,8 @@ class SearchUnit:
     [索引定义] ``origin`` = 'board'(现役场上,带现排)| 'bench';
     ``key`` = 唯一性键(开拓者各排形态归一;char_id 空 = None 未知件,
     段 0 已剔除不出现在 units);``star`` = 落场后形态星级(银狼 3★
-    上场即 1★,正本 §1.1 星级形态)。
+    上场即 1★,正本 §1.1 星级形态);``raw_star`` = 换算前的星级,羁绊的
+    激活计数读它(档位按单位自己的星级算,不吃形态换算)。
     """
 
     key: str
@@ -112,6 +116,7 @@ class SearchUnit:
     origin: str
     row: str          # 现排('front'|'back';bench 件 '')
     uid: int | None   # 环境发放实例号(锁匹配;购入/观察件 None)
+    raw_star: int     # 换算前的星级(上阵行 / 购入上报时单位自己的星级,装配时快照;必填,漏传在构造时报错)
     equips: tuple[str, ...] = ()   # 羁绊标签装备贡献输入(unit_bond_tags)
 
 
@@ -162,22 +167,30 @@ def _fallback_tier_index(bond: str, head_count: int) -> int:
 
 
 def _achieved_tiers(bond: str, count: int) -> int:
-    """羁绊计数 → 已达档数(≥ tiers[i] 的最大 i;0 = 一档未成)。"""
-    tiers = trait_by_name[bond].tiers if bond in trait_by_name else ()
-    n = 0
-    for t in tiers:
-        if count >= t:
-            n += 1
-        else:
-            break
-    return n
+    """激活计数 → 激活到第几档(0 = 一档未成)。
+
+    单一源 = ``cw_bond_equips.achieved_tiers``:档位亮不亮看注册表的 ``count_mode``
+    ——恰好型的羁绊要计数等于档位,其余到档位就亮。
+    """
+    return achieved_tiers(bond, count)
+
+
+def _tags_of(u: SearchUnit,
+             cache: dict[str, tuple[str, ...]] | None = None) -> tuple[str, ...]:
+    """搜索单位的羁绊标签(有缓存走缓存;标签只依赖单位自身)。"""
+    if cache is not None and u.char_id in cache:
+        return cache[u.char_id]
+    tags = unit_bond_tags(u)
+    if cache is not None:
+        cache[u.char_id] = tags
+    return tags
 
 
 def _tag_counts(units: list[SearchUnit],
                 cache: dict[str, tuple[str, ...]] | None = None) \
         -> dict[str, int]:
-    """板上单位的羁绊标签多集总和(计数单一源 = ``unit_bond_tags``:
-    角色注册表出身 + 装备贡献,正本 §1.1 羁绊计数口径——用户确认
+    """板上单位的羁绊标签多集总和 = 人数(角色完成度读它;计数单一源 =
+    ``unit_bond_tags``:角色注册表出身 + 装备贡献,正本 §1.1 羁绊计数口径——用户确认
     2026-10-30 羁绊按角色数量和星徽)。
 
     ``cache`` = 板外预计算的单位标签缓存(同板多次评估共用,标签只依赖
@@ -185,15 +198,21 @@ def _tag_counts(units: list[SearchUnit],
     """
     counts: dict[str, int] = {}
     for u in units:
-        if cache is not None and u.char_id in cache:
-            tags = cache[u.char_id]
-        else:
-            tags = unit_bond_tags(u)
-            if cache is not None:
-                cache[u.char_id] = tags
-        for tag in tags:
+        for tag in _tags_of(u, cache):
             counts[tag] = counts.get(tag, 0) + 1
     return counts
+
+
+def _activation_counts(units: list[SearchUnit],
+                       cache: dict[str, tuple[str, ...]] | None = None) \
+        -> dict[str, int]:
+    """板上单位的激活计数(已到档数读它;单一源 = ``cw_bond_equips.recount_activation_tagged``:
+    只数三星的羁绊只数 3 星的单位、带标签的单位不到 2 个不算激活)。
+
+    人数型羁绊的激活计数就是人数;星级读换算前的 ``raw_star``,不吃形态换算。
+    """
+    return recount_activation_tagged(
+        (_tags_of(u, cache), u.raw_star) for u in units)
 
 
 def _line_form_tier_groups(comp: Comp | None) -> tuple[tuple[str, ...], ...]:
@@ -222,8 +241,11 @@ def selection_score(panel: DeploySearchPanel,
     - L2 = 加分层档位完成度加权平均 × 10⁶(仅锁定窗;键集 = 仅
       ``bonus_faction_reqs``——flex_factions 恒 L3,D3-1);
     - L3 = 计数制单位序(羁绊键按已达档、万金油按件)。
+
+    已到档数读激活计数(``_activation_counts``),角色完成度读人数(``_tag_counts``)。
     """
     counts = _tag_counts(units, tag_cache)
+    activation = _activation_counts(units, tag_cache)
     names = {u.char_id for u in units}
     locked = panel.locked
 
@@ -257,7 +279,7 @@ def selection_score(panel: DeploySearchPanel,
                     head = int(comp.core_faction_reqs.get(k, 1))
                     w = max(head, 1)
                     tier_target = _fallback_tier_index(k, head)
-                    ach = _achieved_tiers(k, counts.get(k, 0))
+                    ach = _achieved_tiers(k, activation.get(k, 0))
                     tier_done = ach / max(tier_target, 1)
                     char_done = min(counts.get(k, 0) / max(head, 1), 1.0)
                     f = char_done * tier_done
@@ -297,7 +319,7 @@ def selection_score(panel: DeploySearchPanel,
             for k, v in sub.items():
                 head = int(v)   # 建库校验⑤钉死正整数
                 tier_target = _fallback_tier_index(k, head)
-                ach = _achieved_tiers(k, counts.get(k, 0))
+                ach = _achieved_tiers(k, activation.get(k, 0))
                 w = max(head, 1)
                 num += (ach / max(tier_target, 1)) * w
                 den += w
@@ -311,7 +333,7 @@ def selection_score(panel: DeploySearchPanel,
         panel.locked_comp.bonus_faction_reqs if locked
         and panel.locked_comp is not None else ())
     l3 = 0
-    for bond, cnt in counts.items():
+    for bond, cnt in activation.items():
         if bond in l1_key_set or bond in l2_key_set:
             continue   # 单归属:L1/L2 键 L3 计分抑制
         ach = _achieved_tiers(bond, cnt)
@@ -689,12 +711,23 @@ def search_deploy_target(panel: DeploySearchPanel,
                     for k in range(1, len(grp) + 1):
                         vs.append(_L3_UNIVERSAL * k)
                 else:
-                    base = base_counts.get(g, 0)
-                    for k in range(1, len(grp) + 1):
-                        k_eff = sum(_contrib_of(u) for u in grp[:k])
-                        delta = (_achieved_tiers(g, base + k_eff)
-                                 - _achieved_tiers(g, base))
-                        vs.append(delta * _l3_coef(g))
+                    if counts_star3_only(g):
+                        # 只数三星的组键:星级门和上场人数的门都在 kernel 的激活计数
+                        # 里,不用 k_eff 的近似——对「基线 + 这组前 k 件」整体重算。
+                        base_ach = _achieved_tiers(
+                            g, _activation_counts(base_units, tag_cache).get(g, 0))
+                        for k in range(1, len(grp) + 1):
+                            act = _activation_counts(
+                                [*base_units, *grp[:k]], tag_cache).get(g, 0)
+                            vs.append((_achieved_tiers(g, act) - base_ach)
+                                      * _l3_coef(g))
+                    else:
+                        base = base_counts.get(g, 0)
+                        for k in range(1, len(grp) + 1):
+                            k_eff = sum(_contrib_of(u) for u in grp[:k])
+                            delta = (_achieved_tiers(g, base + k_eff)
+                                     - _achieved_tiers(g, base))
+                            vs.append(delta * _l3_coef(g))
                 vals[g] = vs
             return vals
 
@@ -918,7 +951,7 @@ def build_deploy_panel(session: StrategySession, gs: GameState,
         return SearchUnit(
             key=board_unique_key(SimpleNamespace(char_id=cid)) or cid,
             char_id=cid, star=eff_star, origin=origin, row=row, uid=uid,
-            equips=equips)
+            raw_star=star, equips=equips)
 
     for row, seq in (('front', front), ('back', back)):
         for u in seq:
@@ -1033,7 +1066,7 @@ def panel_from_virtual(session: StrategySession, gs: GameState,
         return SearchUnit(
             key=board_unique_key(SimpleNamespace(char_id=cid)) or cid,
             char_id=cid, star=eff_star, origin=origin, row=row, uid=uid,
-            equips=equips)
+            raw_star=star, equips=equips)
 
     units: list[SearchUnit] = []
     for u in field_units:

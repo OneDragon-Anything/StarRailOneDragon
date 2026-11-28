@@ -31,7 +31,7 @@ uv run python -m sr_od.application.currency_war.telemetry.cli query --recent N [
 | 字段 | 标记点 | 复盘问题 |
 |---|---|---|
 | board | 快照 `state.values.board` 的行间差分(上阵行写过之后的写入行,快照都带这个键;缺键 = 未知,不参与差分。羁绊计数「名×计数」,按上阵行算出、不读画面。新录的流水里没有 `board` 写入行;`3a59ab4c9` 之前录的旧档案里有,不读它们。对局档案逐轮表里的 board 列读的是已停写的决策迹,新档案里是空的) | 羁绊档位构成;配方成型进度 |
-| board_next_tier | 无独立键(按 `board` 快照的行间差分自算) | 距下档几人(差一人没凑上=供给问题) |
+| board_next_tier | 无独立键(按 `board` 快照的行间差分自算;只数三星的羁绊,人数看 `board` 快照,3 星数和戴星徽的要看 `deployed` 写入行里的「名★级」和装备) | 距下档几(按激活计数;只数三星的羁绊要上场至少 2 个带标签的单位才算激活,按 3 星单位数算。差一人没凑上=供给问题) |
 | deployed(char_id/star/equips/槽位) | journal `deployed` 写入行(前排/后排分列,单位「名★级」+装备) | 核心在场吗(空壳档位);星级演进(核心 2★ 何时到);装备归属(carry 拿 key_equips 了吗/乱穿);**站位**(前排数 vs 设计) |
 | bench | journal `bench` 写入行(槽位表) | bench 囤什么(压缩件/final 囤件/滞留件);席满管理 |
 | equips(owned) | journal `equips`/`occupied_equips` 写入行 | 装备滞留/合成材料囤积 |

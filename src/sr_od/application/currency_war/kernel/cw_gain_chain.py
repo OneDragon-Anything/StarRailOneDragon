@@ -47,8 +47,9 @@ from sr_od.application.currency_war.data.cw_equipment_data import (
     EQUIPMENTS,
 )
 from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
-from sr_od.application.currency_war.kernel.cw_board_by_row import (
-    board_by_row_of,
+from sr_od.application.currency_war.kernel.cw_bond_equips import (
+    achieved_tiers,
+    count_activated_bonds,
 )
 from sr_od.application.currency_war.kernel.cw_deploy_logic import (
     deployed_bond_counts,
@@ -2585,13 +2586,11 @@ def check_strategy_bond_battle_grants(gs: GameState,
     1. 持卡交集(``active_strategies.value`` ∩ STRATEGY_BOND_BATTLE_
        GRANTS 键集)为空 → False(表外卡一律无条目,禁从效果原文自动
        猜装);
-    2. 激活羁绊数评估:逐羁绊 ``max(board 状态容器计数, board_by_row 身份
-       聚合计数)`` 取 max 判激活(判激活侧 max 容错,cw_system_cards.
-       _faction_count 同款——漏判激活比多判更伤);上阵行未观察时两个
-       计数都为空 → 激活数 = 0 fail-closed 宁缺勿造;羁绊注册表外未知名
-       不计;激活判据 = 计数 ≥ ``trait_by_name[tag].tiers[0]``(档位单一
-       源 = 羁绊注册表;独立羁绊 tiers=(1,) 单人即激活,与左面板显示
-       同口径);
+    2. 激活羁绊数评估 = ``cw_bond_equips.count_activated_bonds(上阵行)``(全仓
+       激活计数的单一源:人数型羁绊到首档算激活;只数三星的千星商会上场不到 2 个
+       带标签的单位不算,基础状态〔2 个以上、没有 3 星〕按官方攻略广场记录的
+       标记算);上阵行未观察时行为空 → 激活数 = 0 fail-closed 宁缺勿造;
+       羁绊注册表外未知名不计;
     3. 逐持卡:激活数 ≥ 表载阈值 → ``write_logic`` 置武装标记
        ``strategy_bond_battle_armed = True``(evidence
        ``strategy_bond_battle#arm:<卡名>``),返回是否武装(断言面;
@@ -2613,16 +2612,8 @@ def check_strategy_bond_battle_grants(gs: GameState,
             if n in STRATEGY_BOND_BATTLE_GRANTS]
     if not held:
         return False
-    board_counts = gs.board.value or {}
-    row_counts = board_by_row_of(gs).total()
-    activated = 0
-    for tag in set(board_counts) | set(row_counts):
-        faction = trait_by_name.get(tag)
-        if faction is None or not faction.tiers:
-            continue
-        if max(int(board_counts.get(tag, 0)), int(row_counts.get(tag, 0))) \
-                >= faction.tiers[0]:
-            activated += 1
+    front, back = deployed_rows_of(gs)
+    activated = count_activated_bonds([*front, *back])
     armed_any = False
     for name in held:
         threshold, _category, _count = STRATEGY_BOND_BATTLE_GRANTS[name]
@@ -2721,12 +2712,13 @@ def check_strategy_bond_tier_grants(gs: GameState,
     1. 持卡交集(``active_strategies.value`` ∩ STRATEGY_BOND_TIER_
        GRANTS 键集)为空 → 空元组(表外卡一律无条目,禁从效果原文
        自动猜装);
-    2. gate 判据(逐持卡):门槛羁绊计数 < 自身 tiers[0] → 本卡整个条目
+    2. gate 判据(逐持卡):门槛羁绊一档没亮(激活计数走 :func:`cw_system_cards.
+       _faction_count`,亮不亮走 ``cw_bond_equips.achieved_tiers``)→ 本卡整个条目
        跳过零写零一次性标志位——「羁绊激活时」= 前置状态条件,状态检查型持续
-       满足,gate 关闭期不武装不记档;gate 后开而计数已达标 → 首个
+       满足,gate 关闭期不武装不记档;gate 后开而档已亮 → 首个
        达标结算发放(漏判激活比多判更伤容错方向同源);
     3. 激活常规组队羁绊全集:羁绊注册表(trait_by_name)逐族
-        ``计数 ≥ tiers[0]`` ∧ ``trait_type in (0, 1)`` 过滤取集合——
+        ``achieved_tiers > 0`` ∧ ``trait_type in (0, 1)`` 过滤取集合——
         卡面「不同的非独立羁绊」平读排除非常规组队羁绊(卡面显式限定词)。
         **判据语义重定义**(v4.7 数据层迁移):旧排除集 = 旧注册表
         category='independent' 7 个单卡专属羁绊,新排除集 = 官方
@@ -2734,9 +2726,7 @@ def check_strategy_bond_tier_grants(gs: GameState,
         羁绊」的业务判据一致;官方 trait_type = 数据层唯一分类字段
         (旧 category 无官方对应物,不迁移)。gate 羁绊自身计入(常规
         组队族时平读无限定排除词);计数走 :func:`cw_system_cards.
-        _faction_count`(board 状态容器 × board_by_row 身份聚合双源取
-        max 容错——判激活侧非计费侧;L2 星徽装备贡献只有 board 状态
-        容器(按上阵行连同装备现算)承载,双源 max 融合天然计入;双源双缺 → 0
+        _faction_count`(激活计数,含装备授予的羁绊;上阵行未观察 → 0
         零武装 fail-closed);
     4. 逐档首达一次性标志位 + 发放:``spec.tiers`` 升序逐档,激活数 ≥ 档位 ∧
        ``'<卡名>#<档位>'`` ∉ 一次性标志位域(strategy_bond_tier_fired)→
@@ -2757,15 +2747,15 @@ def check_strategy_bond_tier_grants(gs: GameState,
     granted: list[str] = []
     for name in held:
         spec = STRATEGY_BOND_TIER_GRANTS[name]
-        gate = trait_by_name[spec.gate_faction]
-        if _faction_count(gs, spec.gate_faction) < gate.tiers[0]:
+        if achieved_tiers(spec.gate_faction,
+                          _faction_count(gs, spec.gate_faction)) <= 0:
             continue
         # 「不同的非独立羁绊」判据(语义重定义声明见 docstring 条 3):
         # 排除 trait_type=2 特殊羁绊(官方分类,旧 category 判据不迁移),
         # 计入 trait_type 0(阵营)/1(流派)常规组队羁绊。
         activated = {f for f, t in trait_by_name.items()
                      if t.trait_type in (0, 1)
-                     and _faction_count(gs, f) >= t.tiers[0]}
+                     and achieved_tiers(f, _faction_count(gs, f)) > 0}
         for tier in spec.tiers:
             if len(activated) < tier:
                 continue

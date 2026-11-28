@@ -15,9 +15,8 @@
 
 **契约偏差声明(相对 C2 伪码;保留面)**:
 1. C2 伪码签名 ``card_active(card, board_by_row: BoardByRow)`` —— ``_faction_count``
-   身份口径改读
-   ``cw_board_by_row.board_by_row_of(gs)`` 全板合计视图(全仓按排聚合单一源;
-   C6 契约,P4 起状态容器行域直读);判据语义零变化(仍取 max(board 计数,身份计数));
+   改读激活计数(``cw_bond_equips.recount_activation``,全仓激活计数的单一源;判
+   「激活了没」一律拿它对照注册表档位,不再取 board 计数与身份计数的最大值);
 2. C2 伪码返回 ``EngineState`` —— 本模块按规格返回 ``bool``(缺件审计走
    ``engine_missing``;EngineState 包装留给 decision_v2 接入调用面)。
 
@@ -40,7 +39,7 @@ from dataclasses import dataclass, field
 
 from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
-from sr_od.application.currency_war.kernel.cw_board_by_row import board_by_row_of
+from sr_od.application.currency_war.kernel.cw_bond_equips import recount_activation
 from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     bench_units_of,
@@ -123,17 +122,13 @@ def _owned_units(gs: GameState) -> list:
 
 
 def _faction_count(gs: GameState, faction: str) -> int:
-    """板上某羁绊的计数(两个计数取 max)。
+    """板上某羁绊的激活计数(判「激活了没」用它;单一源 = ``cw_bond_equips.recount_activation``)。
 
-    两个计数出自同一份上阵行,算法不同:board = ``GameState.board``(按上阵行
-    连同装备现算,``cw_bond_equips._recount_board`` 单一算法);身份口径 = C6
-    ``board_by_row_of`` 全板合计视图(全仓按排聚合单一源;只算角色的阵营与
-    流派,多羁绊角色每系都计,未知名不算,装备授予的羁绊不算)。取 max 是
-    **判激活侧非计费侧**的容错——漏判激活比多判更伤(体系卡是 P1 战力主体)。
-    两边的差别:装备授予的羁绊只有 board 有,取 max 天然计入。"""
-    cnt_board = (gs.board.value or {}).get(faction, 0)
-    cnt_ident = board_by_row_of(gs).count(faction)
-    return max(cnt_board, cnt_ident)
+    激活计数是拿去对照注册表档位的数:人数型羁绊就是上场人数(含装备授予的羁绊);
+    只数三星的千星商会按 3 星的单位数算,带标签的单位不到 2 个记 0。上阵行没观察过
+    时返回 0(宁缺勿造)。"""
+    front, back = deployed_rows_of(gs)
+    return recount_activation([*front, *back]).get(faction, 0)
 
 
 def card_active(card: SystemCard, gs: GameState) -> bool:
