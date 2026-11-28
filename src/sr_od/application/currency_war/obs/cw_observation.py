@@ -130,8 +130,10 @@ def read_gold(ctx: SrContext, screen: MatLike) -> int:
     return 0 if v is None else v
 
 
-#: 金稳定门补采帧数上限(首帧之外最多再采 3 帧,间隔见下;最坏 ~1.5s,
-#: 只在「帧间读数不一致」时花满,静止屏首两帧一致即返,零额外成本)。
+#: 金稳定门补采帧数上限(首帧之外最多再采 3 帧,间隔见下;最坏 ~1.5s)。
+#: 首帧之后**无条件补采一次**:补采读到和首帧一致就返回,不一致才继续补,
+#: 所以静止画面上每次至少多花一个间隔(传了探针可以把这个间隔藏进别的读数里,
+#: 见 :func:`read_gold_settled` 的 ``probe``)。
 GOLD_SETTLE_MAX_POLLS: int = 3
 #: 金稳定门补采间隔(秒)。局收入入账计数器从起跳到停约 1s 量级
 #: (run_20260828_074721 P3 r1 开店连读 73→75 实测计数器在动),0.5s
@@ -155,7 +157,26 @@ _DIFFICULTY_MIN: int = 20
 _DIFFICULTY_MAX: int = 300
 
 
-def read_gold_settled(ctx: SrContext, screen: MatLike) -> int | None:
+@dataclass(frozen=True)
+class GoldProbe:
+    """金币稳定门的首读:值和读的时刻(``time.monotonic()`` 口径)。
+
+    给调用方在「读别的之前」先把金币读一次;后面稳定门补采时以它为首帧,
+    第一次补采只睡到「离首读满一个间隔」为止,读别的花掉的时间就抵掉了这段等待。
+    ``value`` 为 None = 首读没读到。
+    """
+
+    value: int | None
+    at: float
+
+
+def start_gold_probe(ctx: SrContext, screen: MatLike) -> GoldProbe:
+    """先读一次金币,记下时刻,交给 :func:`read_gold_settled` 的 ``probe``。"""
+    return GoldProbe(value=read_gold_opt(ctx, screen), at=time.monotonic())
+
+
+def read_gold_settled(ctx: SrContext, screen: MatLike,
+                      probe: GoldProbe | None = None) -> int | None:
     """带稳定门的金读数(读不到/越界 → None,契约同 ``read_gold_opt``)。
 
     根因(实机 12 局 20 条 gold_delta 冲突交叉核对,`w489_sim_real_gap/` 审计感知面):局收入在
@@ -171,8 +192,18 @@ def read_gold_settled(ctx: SrContext, screen: MatLike) -> int | None:
     返回 ``(时刻, 帧)`` 元组,取帧口径单一源);控制器不可得(离线/单测)**或当前帧
     非实时帧**(``frame_is_live()`` 为假)退单帧读——一张传入的历史图没有「稍后再读」
     这回事,不睡、不截屏,直接返回它自己的读数。
+
+    :param probe: 调用方事先做好的首读(:func:`start_gold_probe`)。传了就以它为首帧、
+        不再读 ``screen`` 上的金币;第一次补采之前只睡到「离首读满
+        ``GOLD_SETTLE_INTERVAL_S``」为止(已经满了就不睡),后面的补采照旧隔一个间隔。
+        不传 = 现在这里读首帧、补采前睡满一个间隔。
     """
-    v = read_gold_opt(ctx, screen)
+    first_at: float | None = None
+    if probe is None:
+        v = read_gold_opt(ctx, screen)
+    else:
+        v = probe.value
+        first_at = probe.at
     if v is None:
         return None
     if not frame_is_live():
@@ -183,9 +214,15 @@ def read_gold_settled(ctx: SrContext, screen: MatLike) -> int | None:
     last = v
     final = v
     disagreed = False
-    for _ in range(GOLD_SETTLE_MAX_POLLS):
+    for _i in range(GOLD_SETTLE_MAX_POLLS):
         try:
-            time.sleep(GOLD_SETTLE_INTERVAL_S)
+            if _i == 0 and first_at is not None:
+                # 首读之后调用方读过别的东西:只补足离首读不满一个间隔的那一段
+                remain = GOLD_SETTLE_INTERVAL_S - (time.monotonic() - first_at)
+                if remain > 0:
+                    time.sleep(remain)
+            else:
+                time.sleep(GOLD_SETTLE_INTERVAL_S)
             screen2 = _reread_frame(ctx)
             nxt = None if screen2 is None else read_gold_opt(ctx, screen2)
         except Exception:   # noqa: BLE001  读链异常按补采不可得处理(截图异常已由 _reread_frame 归 None)
