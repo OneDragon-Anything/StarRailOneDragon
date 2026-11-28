@@ -18,9 +18,11 @@ cw_screen_briefing_observer.py:认一遍 + 上报——三读数落状态容器,
 点采对注册表比对自身幂等,一致即跳过,无重复收集)。决策动作 node = 落地复查顶部(「下一步」
 已发 → 标识不在 = 已离开简报 → success 返回主循环(wait=BRIEFING_SETTLE_S);标识在 =
 点击未落地 → 重点)→ 点「下一步」+ 置位 → round_wait 循环推进(不烧节点重试预算;
-不收敛 = 策略实现 bug 响亮暴露,无防御上限)。本屏 sim 分支 = 不适用(sim 无对应画面段),
-等价判据主要支撑 = 实机已登记行为测试 + 写入流交叉核对(测试面 = sr-od-test 的
-operations/cw_screen/test_cw_screen_briefing_observer.py、operations/test_cw_entry_start.py)。
+不收敛 = 策略实现 bug 响亮暴露,无防御上限)。装了模拟后端时观察结果由它出(读屏点经
+``sim_or_live_observation`` 改道),不走上面的实机读链;行为支撑 = 画面 op、底层函数、读法
+各自的测试 + 入口链上的接线测试(测试面 = sr-od-test 的
+operations/cw_screen/test_cw_screen_briefing.py、test_cw_screen_briefing_observer.py、
+operations/test_cw_entry_start.py)。
 """
 import contextlib
 import time

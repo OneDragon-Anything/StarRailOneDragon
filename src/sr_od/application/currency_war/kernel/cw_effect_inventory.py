@@ -391,8 +391,8 @@ class ActiveEffectInventory:
         """词缀效果获得 → 入清单(source=affix;结构化注册 =
         kernel/cw_affix_effects.AFFIX_EFFECT_SPECS,spec.id = 词缀名)。
 
-        生产登记插入位置已接入调用:简报读链(``operations/cw_screen/cw_screen_briefing.py``
-        ::CwScreenBriefing.observe 词缀读链登记段,开局首读)与位面详情补采通道
+        生产登记插入位置已接入调用:简报读链(``operations/cw_screen/cw_screen_briefing_observer.py``
+        ::observe_briefing_screen 上报那一步,开局首读)与位面详情补采通道
         (``operations/cw_screen/cw_screen_plane_intel.py`` 上报节点词缀登记段,
         中断恢复对局补采)经共用登记体 cw_affix_effects.register_affixes_from_names 调本方法
         (幂等 + 注册表命中才登记,best-effort 不阻塞读链主链)。词缀改写面

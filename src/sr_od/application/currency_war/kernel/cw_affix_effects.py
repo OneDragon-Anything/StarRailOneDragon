@@ -15,8 +15,8 @@
   kernel/cw_action_report/tool_use(工具动作机械执行直接上报写状态容器)。
 - **词缀运行时登记插入位置共用体** ``register_affixes_from_names``:简报/位面详情
   两读链的产出点经它入效果账本(生产调用方 =
-  ``operations/cw_screen/cw_screen_briefing.py::CwScreenBriefing.observe``
-  词缀读链登记段,开局首读 / ``operations/cw_screen/cw_screen_plane_intel.py``
+  ``operations/cw_screen/cw_screen_briefing_observer.py::observe_briefing_screen``
+  上报那一步,开局首读 / ``operations/cw_screen/cw_screen_plane_intel.py``
   上报节点词缀登记段,中断恢复对局补采)。
 
 **边界**:
