@@ -75,6 +75,8 @@ from sr_od.application.currency_war.obs.cw_observation import (
 if TYPE_CHECKING:
     from cv2.typing import MatLike
 
+    from one_dragon.base.geometry.rectangle import Rect
+    from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
     from sr_od.context.sr_context import SrContext
 
 # 画面档 area 名(单一真相源 = currency_war_battle_prep_pioneer_shop.yml)
@@ -82,7 +84,7 @@ A_TS_CARD_PREFIX: str = '商品卡-'          # 商品卡-1..4(槽带)+ 商品�
 A_TS_NAME_PREFIX: str = '商品名行-'        # 商品名行-1..4(卡底名行 OCR 带)
 A_TS_DETAIL_PREFIX: str = '按钮-详情-'      # 按钮-详情-1..4(槽带态锚;showcase 态
 #                                           仅展示卡自带「详情」钮落按钮-详情-3)
-A_TS_REFRESH_COST: str = '读区-刷新费用'    # 槽 1 名行行尾「1」窄窗(宽带 det 漏检,先裁路径可读)
+A_TS_REFRESH_COST: str = '读区-刷新费用'    # 槽 1 刷新钮名行右端的价格数字小窗(只框数字;读法见 _read_refresh_cost)
 A_TS_BALANCE: str = '读区-星穹列车币'       # 顶部开拓力余额(area 名沿用建档旧称,货币名 = 开拓力)
 A_TS_PAM: str = '读区-帕姆王进度'          # 右侧帕姆王进度环数字
 A_TS_SHOWCASE_CARD: str = '商品卡-展示'     # 中央展示卡(showcase 态唯一卡)
@@ -257,6 +259,36 @@ class TrainShopSlot:
     card: TrainShopCard | None
 
 
+def _slot_name_line_ocr(ctx: SrContext, screen: MatLike, band_rect: Rect) -> list[OcrMatchResult]:
+    """槽底名行的 OCR 结果:先识别整张图,再保留落在名行里的结果(不走先裁剪)。
+
+    先裁剪下来的名行小图上,文字识别会把名字和紧挨在右边的价格合成一段
+    (如「幸运一击率 15」),拆不出价格;整张图上这两段是分开的。整张图的识别
+    结果按帧缓存,同一帧的四个槽共用一次识别。中央展示卡的名行不走这里:
+    它的价格常是单个数字「0」,整张图上会漏检,展示卡仍先裁剪再识别。
+    """
+    return _ocr(ctx, screen, band_rect, crop_first=False)
+
+
+#: 刷新费用小窗裁下来后放大的倍数:只含一两个数字的小图,文字识别原尺寸检不出,
+#: 放大到这个倍数才读得出。
+_REFRESH_COST_SCALE: float = 3.0
+
+
+def _read_refresh_cost(ctx: SrContext, screen: MatLike, rect: Rect) -> int | None:
+    """刷新钮费用:把「读区-刷新费用」小窗裁下来放大后识别,取第一个整数;读不到 → None。"""
+    crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    if crop.size == 0:
+        return None
+    big = cv2.resize(crop, None, fx=_REFRESH_COST_SCALE, fy=_REFRESH_COST_SCALE,
+                     interpolation=cv2.INTER_CUBIC)
+    for r in ctx.ocr_service.ocr_matcher.ocr(big, 0, -1):
+        m = re.search(r'\d+', r.data or '')
+        if m is not None:
+            return int(m.group())
+    return None
+
+
 def read_trainshop_balance(ctx: SrContext, screen: MatLike) -> int | None:
     """开拓力余额(读区-星穹列车币,先裁后 OCR——单字符「0」全图路径漏检实测)。
 
@@ -337,8 +369,8 @@ def _read_slot(ctx: SrContext, screen: MatLike, idx: int,
     """读单槽(idx 1-4):刷新钮/名行/SIFT 三源判 kind,身份 SIFT 优先 OCR 兜底。
 
     刷新钮按名行「全部刷新」锚识别(轮转占位,任意槽位):费用 = 名行条目
-    数字提取(「1 力/次」形态);名行无数字且槽 1 时走「读区-刷新费用」窄窗
-    fallback(r13 形态单字符「1」宽带 det 漏检,先裁路径可读)。
+    数字提取(「1 力/次」形态);名行无数字且槽 1 时走「读区-刷新费用」小窗
+    (只框价格数字,裁下来放大后识别,见 :func:`_read_refresh_cost`)。
     """
     rect = _area_rect(ctx, f'{A_TS_CARD_PREFIX}{idx}', PIONEER_SHOP_SCREEN_NAME)
     band_rect = _area_rect(ctx, f'{A_TS_NAME_PREFIX}{idx}', PIONEER_SHOP_SCREEN_NAME)
@@ -346,18 +378,14 @@ def _read_slot(ctx: SrContext, screen: MatLike, idx: int,
         return TrainShopSlot(kind='unknown', card=None)   # 建档漂移:不猜留缺口
     crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
     entries = [(r.data or '', r.center.x)
-               for r in _ocr(ctx, screen, band_rect, crop_first=True)]
+               for r in _slot_name_line_ocr(ctx, screen, band_rect)]
     name_raw, cost = split_name_cost(entries)
     if is_refresh_anchor([t for t, _ in entries]):
         refresh_cost = _refresh_cost_from_entries(entries)
         if refresh_cost is None and idx == 1:
             rc_rect = _area_rect(ctx, A_TS_REFRESH_COST, PIONEER_SHOP_SCREEN_NAME)
             if rc_rect is not None:
-                for r in _ocr(ctx, screen, rc_rect, crop_first=True):
-                    m = re.search(r'\d+', r.data or '')
-                    if m is not None:
-                        refresh_cost = int(m.group())
-                        break
+                refresh_cost = _read_refresh_cost(ctx, screen, rc_rect)
         return TrainShopSlot(kind='refresh', card=TrainShopCard(
             slot=idx, x=(rect.x1 + rect.x2) // 2, name=REFRESH_ANCHOR_TEXT,
             faction='?', cost=refresh_cost, star=None, trial=False,
@@ -399,7 +427,7 @@ def _side_name_lines_empty(ctx: SrContext, screen: MatLike) -> bool:
         if band_rect is None:
             return False
         if any((r.data or '').strip()
-               for r in _ocr(ctx, screen, band_rect, crop_first=True)):
+               for r in _slot_name_line_ocr(ctx, screen, band_rect)):
             return False
     return True
 
@@ -456,8 +484,7 @@ def find_refresh_slot(ctx: SrContext, screen: MatLike) -> int | None:
         if band_rect is None:
             continue
         if is_refresh_anchor([r.data or ''
-                              for r in _ocr(ctx, screen, band_rect,
-                                            crop_first=True)]):
+                              for r in _slot_name_line_ocr(ctx, screen, band_rect)]):
             return idx
     return None
 
@@ -471,7 +498,7 @@ def read_trainshop_slot_line(ctx: SrContext, screen: MatLike,
     if band_rect is None:
         return '', None
     entries = [(r.data or '', r.center.x)
-               for r in _ocr(ctx, screen, band_rect, crop_first=True)]
+               for r in _slot_name_line_ocr(ctx, screen, band_rect)]
     return split_name_cost(entries)
 
 

@@ -258,9 +258,9 @@ area_list:
 - area_name: 读区-刷新费用
   id_mark: false
   pc_rect:
-  - 585
+  - 622
   - 360
-  - 655
+  - 656
   - 400
   text: ''
   lcs_percent: 0.5
