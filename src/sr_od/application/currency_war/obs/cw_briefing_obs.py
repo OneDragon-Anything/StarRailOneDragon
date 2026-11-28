@@ -1,6 +1,7 @@
-"""货币战争 简报屏观测(对局开始):敌人词缀 + 位面首领。
+"""货币战争 简报屏观测(对局开始):敌人词缀 + 位面首领 + 本局奇遇伙伴。
 
-简报屏(``货币战争-简报``)OCR reads:``read_affixes``/``read_bosses``/``read_affix_effect``
+简报屏(``货币战争-简报``)OCR reads:``read_affixes``/``read_bosses``/
+``read_oddity_partner_name``/``read_affix_effect``
 + 词缀效果采集落盘(``affix_effects_data.py`` 运行时自写,写端 = ``write_affix_effects``,
 生产调用方 = ``operations/cw_screen/cw_screen_briefing.py::CwScreenBriefing._collect_affix_effects``
 简报词缀点采链)。
@@ -157,6 +158,30 @@ def read_bosses(ctx: SrContext, screen: MatLike) -> list[str]:
         if 4 <= len(name) <= 8 and re.search(r'[一-鿿]', name) and not re.search(r'\d', name):
             bosses.append(name)
     return bosses
+
+
+def read_oddity_partner_name(ctx: SrContext, screen: MatLike) -> str:
+    """简报「本局奇遇」名牌 → 奇遇伙伴名(如「周天鸽」;读不到 / area 缺 → '')。
+
+    右下奇遇板块 = 标签「本局奇遇」→ 名牌(本局同行奇遇伙伴,``cw_chars``
+    奇遇伙伴族,如周天鸽/杨叔)→ 两行说明(说明里【XX】= 本局特殊节点,如幕后
+    茶歇)。说明行斜体字 OCR 丢字(归档帧 ``screens/货币战争-简报/default``
+    实读首行缺「高飞」二字),读不稳不建读区——本 reader 只读名牌。
+    读「读区-奇遇名」area OCR → 名牌文字;读区矩形只含名牌行(上避开标签行、
+    下避开说明行),全图 OCR 路径按行框与读区 70% 重叠过滤。
+    滤噪口径 = ``read_bosses`` 收窄(伙伴名 2-6 字中文滤数字;boss 名 4-8 字)。
+    纯读(不 click/不写全局,同 ``read_bosses``),消费面 = briefing 识别器
+    extras ``oddity_partner_name``;状态容器不接(奇遇伙伴读数现无策略消费位)。
+    """
+    rect = _area_rect(ctx, '读区-奇遇名', BRIEFING_SCREEN)
+    if rect is None:
+        return ''
+    for r in _ocr(ctx, screen, rect):
+        name = r.data.strip()
+        # 奇遇伙伴名:中文为主 2-6 字(周天鸽3/杨叔2);滤数字/符号/短噪声
+        if 2 <= len(name) <= 6 and re.search(r'[一-鿿]', name) and not re.search(r'\d', name):
+            return name
+    return ''
 
 
 #: boss 名两段转换参考表:规范 boss 名注册表(``cw_enemy_data.BOSS_MECHANICS``
