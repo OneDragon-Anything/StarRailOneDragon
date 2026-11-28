@@ -3,7 +3,7 @@
 本模块提供两层:
 
 1. ``DragCwChar.drag_char``(静态原语,**生产共用**):中心拖一个角色 ``src → dst`` —— ``mouse_move`` 源
-   (settle:框架截图前把光标移角落,紧接 drag 落空,先 settle 到源)→ ``drag_to(hold_time=0`` **按下即移**
+   (settle:框架截图前把光标移角落,紧接 drag 落空,先 settle 到源)→ ``drag_to`` **按下即移**
    即拾取 实测)→ ``park_cursor`` 把光标停到中立区(防 drag 锁残留致后续 drag 落空)。
    **机械执行零判效**(阶段三判效拆除,总纲阶段三族2):原「验源槽像素 diff + retry 3 次」
    随拆除停用——发出即职责完成,落地事实归下一帧入口观察 reconcile 对账;deploy(``CwActionDeployMoveOp``)/
@@ -19,7 +19,7 @@
    drag 节点机械段走 ``drag_char_guarded`` 守卫宿主(失焦先激活 + sim 装配静默,
    prep_actions 单一宿主申报辖内)。
 
-**拖拽机制(实测,推翻旧 avatar 假设)**:整张卡可拖 —— 从**卡中心**拖、``hold_time=0``(按下即移)
+**拖拽机制(实测,推翻旧 avatar 假设)**:整张卡可拖 —— 从**卡中心**拖、**按下即移**
 即拾取上阵(实测:中心 drag 飞霄 bench→bench → 上阵 ✓)。旧结论「必须拖 avatar 左上小圆 + hold 1秒长按」
 **全错**:左上小圆是**星标**非头像;详情面板是 **click(松开)** 触发非 mouseDown;drag = 按下+移动。旧 avatar
 偏移 + 长按反易被判长按 / click 开详情 → ~50% 失败。
@@ -184,12 +184,12 @@ class DragCwChar(CwOperation):
     def drag_char(op: SrOperation, src: Point, dst: Point) -> None:
         """**统一角色拖拽原语**(生产共用:deploy / sell / 本 op)。
 
-        中心拖 ``src → dst`` + ``hold_time=0``,机械执行零判效(阶段三
+        中心拖 ``src → dst``(按下即移),机械执行零判效(阶段三
         判效拆除:原「验源槽像素 diff + retry 3 次」停用,发出即职责完成;
         落地事实归下一帧入口观察 reconcile 对账)。
 
-        机制(实测,推翻旧 avatar 假设):整张卡可拖,中心拖 + 按下即移(hold_time=0)即拾取。
-        流程:``mouse_move`` 源(settle,防截图移光标后紧接 drag 落空)→ ``drag_to(hold_time=0)``
+        机制(实测,推翻旧 avatar 假设):整张卡可拖,中心拖 + 按下即移即拾取。
+        流程:``mouse_move`` 源(settle,防截图移光标后紧接 drag 落空)→ ``drag_to``(按下即移)
         → ``park_cursor`` 把光标停到中立区(防 drag 锁残留致后续 drag 落空)。
 
         Args:
@@ -198,7 +198,7 @@ class DragCwChar(CwOperation):
         """
         op.ctx.controller.mouse_move(src)                 # settle(先到源)
         time.sleep(0.2)
-        op.ctx.controller.drag_to(start=src, end=dst, duration=1.0, hold_time=0.0)
+        op.ctx.controller.drag_to(start=src, end=dst, duration=1.0)
         time.sleep(0.5)
         # 光标 parking:拖完把光标停到 UID 黑块中立区,免得停在画面元素上挡住后续识别。
         op.park_cursor(after_wait=0.3)

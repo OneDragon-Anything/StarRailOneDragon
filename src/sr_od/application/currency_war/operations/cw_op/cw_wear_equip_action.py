@@ -14,6 +14,8 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from one_dragon.base.controller.drag_timing import DragTiming
+from one_dragon.base.controller.pc_controller_base import PcControllerBase
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -144,12 +146,16 @@ class CwActionWearEquipOp(CwOperation):
         target = pts[action.slot - 1]
         start = Point(int(action.src_cx), int(action.src_cy))
         if cw_sim_ports.mechanical_io_allowed():
-            # 实机机械段(等待全部固定时长常量,非判效;拖拽参数与等待
-            # 逐字沿用既有口径)。
+            # 实机机械段(等待全部固定时长常量,非判效;拖拽时序与等待
+            # 沿用既有口径)。
             self.ctx.controller.mouse_move(start)   # 防吞点击(截图前移光标)
             time.sleep(PREP_DRAG_SETTLE_WAIT_S)   # 拖前固定等待(非判效)
-            self.ctx.controller.drag_to(start=start, end=target,
-                                        hold_time=0.5, duration=1.5)
+            # 传 timing 是为了按下后先停 0.5 秒再移(不传时按下即移);松开前的
+            # 定住取框架常量,和其它拖拽用同一份防惯性等待。
+            self.ctx.controller.drag_to(
+                start=start, end=target,
+                timing=DragTiming(press_wait=0.5, move_duration=1.3,
+                                  release_wait=PcControllerBase.SLEEP_BEFORE_DRAG_END))
             time.sleep(1.5)   # MCP drag 异步落地(memory mcp-click-async-sleep-rule)
         else:
             # sim:占位坐标不被机械消费(环境快照通道),机械拖拽静默
