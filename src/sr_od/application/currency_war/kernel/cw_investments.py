@@ -6877,8 +6877,9 @@ class StrategyBondTierGrant:
     羁绊后,获得【具名装备】」登记结构(策略卡羁绊档位条件发放通道专属
     登记表;字段语义 = 卡面效果原文直读):
 
-    - gate_faction: 门槛羁绊(羁绊注册表 trait_by_name 键;其计数 ≥
-      自身 tiers[0] 才进入档位评估——「羁绊激活时」平读 = 前置状态
+    - gate_faction: 门槛羁绊(羁绊注册表 trait_by_name 键;它一档没亮
+      就跳过这张卡——亮不亮走 cw_bond_equips.achieved_tiers,激活计数走
+      cw_system_cards._faction_count;「羁绊激活时」平读 = 前置状态
       条件,状态检查型持续满足,gate 关闭期不发放不记档);
     - tiers: 档位阈值序列(「首次激活3/7/10个」直读,升序登记;逐档
       首达各发一件,升序 = 同拍跳档时各档发放语序单一源);

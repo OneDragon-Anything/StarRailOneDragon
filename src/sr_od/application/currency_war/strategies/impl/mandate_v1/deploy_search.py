@@ -620,6 +620,13 @@ def search_deploy_target(panel: DeploySearchPanel,
             taken.append(u)
         return [*skel, *taken]
 
+    def _group_order_key(g: str, u: SearchUnit) -> tuple:
+        """组内选件序。只数三星的羁绊组先比换算前的星级,高星在前——这种羁绊
+        只有 3 星才开档,人口不够全上时要把 3 星的留下;星级相同再按通用单位序
+        (现板在场的仍优先,不无故换人)。其余组就是通用单位序。"""
+        base = _unit_sort_key(u, comp_pos, panel.current_board)
+        return (-u.raw_star, base) if counts_star3_only(g) else base
+
     def _group_variants(skel: tuple[SearchUnit, ...]) \
             -> list[list[SearchUnit]]:
         """组取舍变体(近似 DP 的组间枚举:骨架 + 单组取满的候选,
@@ -633,6 +640,9 @@ def search_deploy_target(panel: DeploySearchPanel,
             g = sorted(bonds)[0] if bonds else ''
             groups.setdefault(g, []).append(u)
         for _g, grp in sorted(groups.items()):
+            if counts_star3_only(_g):
+                # 只有只数三星的组要看星级;其余组保持面板顺序
+                grp.sort(key=lambda u: _group_order_key(_g, u))
             grp = grp[:max(panel.k_budget - len(skel), 0)]
             if grp:
                 out.append([*skel, *grp])
@@ -659,8 +669,9 @@ def search_deploy_target(panel: DeploySearchPanel,
         已达档增量 × L3 系数(首标签归属单键计,件次标签贡献不可见——
         段 3 全量终评兜底);万金油组按件 ×2。
 
-        组内选件序 = _unit_sort_key(贡献量分档 → 排偏好 → 稳定键 →
-        名字序,D9-4/D6-6);DP 取优后剩余席位按同序 value-中性垫满
+        组内选件序 = _group_order_key(只数三星的组先比换算前的星级)→ 通用
+        单位序 _unit_sort_key(贡献量分档 → 排偏好 → 稳定键 → 名字序,
+        D9-4/D6-6);DP 取优后剩余席位按同序 value-中性垫满
         (板面满员形态与贪心候选一致,垫件价值归段 3 全量评分)。"""
         skel_keys = {u.key for u in skel}
         rest = [u for u in panel.units if u.key not in skel_keys]
@@ -695,6 +706,8 @@ def search_deploy_target(panel: DeploySearchPanel,
             bonds = _bonds_named(u.char_id)
             if bonds:
                 groups.setdefault(sorted(bonds)[0], []).append(u)
+        for g, grp in groups.items():
+            grp.sort(key=lambda u: _group_order_key(g, u))
 
         # (过渡羁绊组值系数 facet 随 TRANSITION_TRAITS 消费分支删除:
         #  过渡条目骨架已进段 1 枚举,组值按普通羁绊归属。)

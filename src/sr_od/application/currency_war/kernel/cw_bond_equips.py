@@ -20,9 +20,10 @@
 **激活计数**——判「激活到第几档」的唯一算法,和面板人数是两件事:面板人数按上场
 人数数(本模块 ``_recount_board``);激活计数拿去对照羁绊注册表的档位
 (``Trait.tiers``)。只数三星的羁绊(注册表 ``count_mode`` = STAR3,千星商会)另有两道
-门:星级门在 ``unit_activation_contribution``,上场人数的门在 ``recount_activation_tagged``
-和 ``count_activated_bonds`` 共用的累加里;恰好型的羁绊(``count_mode`` = EXACT,少女
-乐队)档位要计数等于档位才亮,判在 ``achieved_tiers``。调用方一律调这几个函数,不自己判。
+门:星级门在 ``_credit_by_star``(``unit_activation_contribution`` 是它带单位入参的入口),
+上场人数的门在 ``_star3_active``(由 ``_gated`` 和 ``count_activated_bonds`` 调);恰好型的
+羁绊(``count_mode`` = EXACT,少女乐队)档位要计数等于档位才亮,判在 ``achieved_tiers``
+调的 ``_tier_lit``。调用方一律调对外的这几个函数,不自己判。
 规则的依据(官方攻略广场记录里游戏自己写的逐层激活标记)见
 ``docs/game/currency_war/research/bond_traits.md``。
 """
