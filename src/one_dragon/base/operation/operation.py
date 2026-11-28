@@ -452,8 +452,8 @@ class Operation(OperationBase):
                         pass
                     else:
                         arrow = f"{from_node_name} -> {node_name}" if self._previous_node is not None else node_name
-                        # 尾缀追加不改原语义(通知/overlay 走 round_result 对象,无文本消费方):
-                        # 耗时与 overlay 轮性能同源;retry 计数为递增后值(此处打点在递增前)
+                        # 尾缀追加不改原语义(通知/调试 走 round_result 对象,无文本消费方):
+                        # 耗时与调试轮性能同源;retry 计数为递增后值(此处打点在递增前)
                         round_suffix = f'({time.time() - self.round_start_time:.1f}s)'
                         if round_result.result == OperationRoundResultEnum.RETRY:
                             round_suffix += f' retry={self.node_retry_times + 1}/{self.node_max_retry_times}'
