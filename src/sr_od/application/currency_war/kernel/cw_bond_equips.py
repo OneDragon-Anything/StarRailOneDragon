@@ -19,12 +19,12 @@
 
 **激活计数**——判「激活到第几档」的唯一算法,和面板人数是两件事:面板人数按上场
 人数数(本模块 ``_recount_board``);激活计数拿去对照羁绊注册表的档位
-(``Trait.tiers``)。只数三星的羁绊(注册表 ``count_mode`` = STAR3,千星商会)另有两道
-门:星级门在 ``_credit_by_star``(``unit_activation_contribution`` 是它带单位入参的入口),
-上场人数的门在 ``_star3_active``(由 ``_gated`` 和 ``count_activated_bonds`` 调);恰好型的
-羁绊(``count_mode`` = EXACT,少女乐队)档位要计数等于档位才亮,判在 ``achieved_tiers``
+(``Trait.tiers``)。只数三星的羁绊(注册表 ``count_mode`` = STAR3,千星商会)要两道门
+都过才算激活:星级门在 ``_credit_by_star``(``unit_activation_contribution`` 是它带单位入参
+的入口),上场人数的门在 ``_star3_active``(由 ``_gated`` 调);恰好型的羁绊
+(``count_mode`` = EXACT,少女乐队)档位要计数等于档位才亮,判在 ``achieved_tiers``
 调的 ``_tier_lit``。调用方一律调对外的这几个函数,不自己判。
-规则的依据(官方攻略广场记录里游戏自己写的逐层激活标记)见
+规则的依据(官方攻略广场记录里游戏自己写的逐层激活标记,加实机画面)见
 ``docs/game/currency_war/research/bond_traits.md``。
 """
 from __future__ import annotations
@@ -242,28 +242,10 @@ def unit_activation_contribution(unit, tags: Sequence[str] | None = None,
 
 
 def _star3_active(tag: str, head: Mapping[str, int]) -> bool:
-    """只数三星的羁绊此刻算不算激活(上场人数的门只在这里设):
-    带标签的单位数到了 ``STAR3_ACTIVE_HEAD`` 才算。"""
+    """只数三星的羁绊过没过上场人数的门(这道门只在这里设):
+    带标签的单位数到了 ``STAR3_ACTIVE_HEAD`` 才算过。过了只是激活的一半,
+    另一半(一档亮着)由 :func:`achieved_tiers` 判。"""
     return head.get(tag, 0) >= STAR3_ACTIVE_HEAD
-
-
-def _activation_sums(
-    tagged: Iterable[tuple[Sequence[str], object]],
-) -> tuple[dict[str, int], dict[str, int]]:
-    """逐个单位累加两样:各羁绊过了星级门的计数、各羁绊带标签的单位数。
-
-    带标签的单位数按单位数,不按标签出现次数(卡带的「计数 +1」不多算一个单位)。
-    不对外:``recount_activation_tagged`` 和 ``count_activated_bonds`` 共用这一次累加,
-    免得两处各数一遍走出差别。
-    """
-    level: dict[str, int] = {}
-    head: dict[str, int] = {}
-    for tags, star in tagged:
-        for tag in set(tags):
-            head[tag] = head.get(tag, 0) + 1
-        for tag, n in _credit_by_star(tags, star).items():
-            level[tag] = level.get(tag, 0) + n
-    return level, head
 
 
 def _gated(level: Mapping[str, int], head: Mapping[str, int]) -> dict[str, int]:
@@ -279,10 +261,18 @@ def recount_activation_tagged(
 
     激活计数是拿去对照注册表档位(``Trait.tiers``)的数。人数型羁绊 = 带标签的单位数
     (与面板人数相同);只数三星的羁绊 = 其中 3 星的单位数,且带标签的单位不到
-    ``STAR3_ACTIVE_HEAD`` 个时不算激活、记 0。没有带标签单位的羁绊不出现在结果里
-    (取值按 0)。
+    ``STAR3_ACTIVE_HEAD`` 个时记 0。没有带标签单位的羁绊不出现在结果里(取值按 0)。
+
+    带标签的单位数按单位数,不按标签出现次数(卡带的「计数 +1」不多算一个单位);
+    它只用来过只数三星的羁绊那道上场人数的门。
     """
-    level, head = _activation_sums(tagged)
+    level: dict[str, int] = {}
+    head: dict[str, int] = {}
+    for tags, star in tagged:
+        for tag in set(tags):
+            head[tag] = head.get(tag, 0) + 1
+        for tag, n in _credit_by_star(tags, star).items():
+            level[tag] = level.get(tag, 0) + n
     return _gated(level, head)
 
 
@@ -325,19 +315,10 @@ def achieved_tiers(tag: str, count: int) -> int:
 def count_activated_bonds(units: Iterable) -> int:
     """已激活的羁绊个数(输入同 :func:`recount_activation`)。
 
-    激活 = 激活到第 1 档以上;只数三星的羁绊另有基础状态——带标签的单位够了
-    ``STAR3_ACTIVE_HEAD``、却一个 3 星都没有,官方攻略广场记录把这种场面标成已激活
-    (bond_traits.md §3.2),也算。基础状态的激活计数是 0,所以这里另看带标签的单位数,
-    累加和 :func:`recount_activation_tagged` 共用。不在注册表、或没有档位的羁绊不算。
+    激活 = 激活到第 1 档以上;不在注册表、或没有档位的羁绊不算。只数三星的羁绊
+    (千星商会)带标签的单位够了 ``STAR3_ACTIVE_HEAD``、其中却没有 3 星时一档不亮,
+    不算激活——实机画面上这种场面那一行的档位是暗的(bond_traits.md §3.2)。
     """
-    level, head = _activation_sums(
-        (unit_bond_tags(d), getattr(d, 'star', None))
-        for d in (units or []) if d is not None)
-    activation = _gated(level, head)
-    n = 0
-    for tag in set(level) | set(head):
-        if (achieved_tiers(tag, activation.get(tag, 0)) > 0
-                or (counts_star3_only(tag) and _star3_active(tag, head))):
-            n += 1
-    return n
+    return sum(1 for tag, n in recount_activation(units).items()
+               if achieved_tiers(tag, n) > 0)
 

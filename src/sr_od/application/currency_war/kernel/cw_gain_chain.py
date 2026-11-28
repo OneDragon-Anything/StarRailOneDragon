@@ -2587,9 +2587,9 @@ def check_strategy_bond_battle_grants(gs: GameState,
        GRANTS 键集)为空 → False(表外卡一律无条目,禁从效果原文自动
        猜装);
     2. 激活羁绊数评估 = ``cw_bond_equips.count_activated_bonds(上阵行)``(全仓
-       激活计数的单一源:人数型羁绊到首档算激活;只数三星的千星商会上场不到 2 个
-       带标签的单位不算,基础状态〔2 个以上、没有 3 星〕按官方攻略广场记录的
-       标记算);上阵行未观察时行为空 → 激活数 = 0 fail-closed 宁缺勿造;
+       激活计数的单一源:人数型羁绊到首档算激活;只数三星的千星商会上场至少 2 个
+       带标签的单位、其中有 3 星的才算,一档不亮就不算);上阵行未观察时行为空 →
+       激活数 = 0 fail-closed 宁缺勿造;
        羁绊注册表外未知名不计;
     3. 逐持卡:激活数 ≥ 表载阈值 → ``write_logic`` 置武装标记
        ``strategy_bond_battle_armed = True``(evidence
