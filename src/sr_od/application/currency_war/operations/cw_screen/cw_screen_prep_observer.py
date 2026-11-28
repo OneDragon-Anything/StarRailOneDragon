@@ -302,7 +302,7 @@ def observe_prep_screen(
             # gs.equips 观察写端即单一源,商店线权重/
             # flow 打分/库存 ±1 分支全部读状态容器。
             _gs_obs.observe(_gs_obs.equips,
-                            [n for n, _p, _s in _reading.owned_hits],
+                            [n for n, _p, _s, _aha in _reading.owned_hits],
                             sig=_prep_sig)
             if _reading.owned_equip_xy is not None:
                 # 装备库存坐标伴随域平行写(同环同 sig,整表覆盖):
