@@ -1,0 +1,63 @@
+screen_id: cw_machinist_module_select
+screen_name: 货币战争-备战-机心巧匠改装
+pc_alt: false
+area_list:
+- area_name: 标题文本
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 688
+  - 52
+  - 1428
+  - 108
+  text: 机心巧匠
+  lcs_percent: 0.5
+- area_name: 副标题文本
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 946
+  - 125
+  - 1155
+  - 155
+  text: 请选择1个强化效果
+  lcs_percent: 0.5
+- area_name: 候选卡-1
+  area_type: none
+  pc_rect:
+  - 460
+  - 172
+  - 838
+  - 398
+- area_name: 候选卡-2
+  area_type: none
+  pc_rect:
+  - 855
+  - 172
+  - 1233
+  - 398
+- area_name: 候选卡-3
+  area_type: none
+  pc_rect:
+  - 1250
+  - 172
+  - 1628
+  - 398
+- area_name: 红提示条
+  area_type: text
+  pc_rect:
+  - 1300
+  - 512
+  - 1686
+  - 552
+  text: 请选择强化
+  lcs_percent: 0.5
+- area_name: 按钮-确认选择
+  area_type: text
+  pc_rect:
+  - 1295
+  - 555
+  - 1688
+  - 615
+  text: 确认选择
+  lcs_percent: 0.5
