@@ -3,9 +3,9 @@ docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
 观察面 = overlay 门判定 + 各卡 objective 文本 OCR 桶 join + 各卡槽位
 坐标观察期一次解析(入口帧一次读)。report 摄入点 =
-operations/cw_screen/cw_screen_wish_trial.py::
-``CwScreenWishTrial.observe``(观察 node);适用范围边界:动作事实
-``chosen_wish`` 不并入,留在落地复查点。
+operations/cw_screen/cw_screen_wish_trial_observer.py 的 ``observe_wish_trial_screen``
+(画面 op 与画面观察器都调它);适用范围边界:动作事实 ``chosen_wish`` 不并入,
+留在落地复查点。
 """
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ class CwScreenWishTrialObs:
     """祈愿试炼屏观察结果(摄入口 = :func:`report_screen_wish_trial_obs`)。
 
     [索引定义] ``options`` = 各卡 objective 文本(OCR 桶 join);列表序 =
-    画面物理卡位序(左→右,与点卡列同坐标系,恒稳);空桶照持(原写点
-    无空门,决策侧无兜底:决策无有效输出 = 守卫 fail 零盲发,申报见
+    画面物理卡位序(左→右,与点卡列同坐标系,恒稳);空桶照持(上报无空门,
+    决策侧无兜底:决策无有效输出 = 守卫 fail 零盲发,申报见
     screens/wish_trial.md §8)。
 
     [索引定义] ``option_points`` = 各卡槽位坐标(x = 桶基准 ``CARD_XS``、
@@ -49,10 +49,10 @@ def report_screen_wish_trial_obs(gs: GameState, obs: CwScreenWishTrialObs, *,
     """祈愿试炼屏观察上报:objective 与槽位坐标一并写 ``wish_trial_opts``
     / ``wish_trial_opts_xy``(同门同写,op-layer.md §1.1 :35)。
 
-    写点定位 = cw_screen_wish_trial.py::``CwScreenWishTrial.observe``(观察
-    node 摄入;段内直写,无空门——OCR 空桶照写,决策侧无兜底:决策无
-    有效输出 = 守卫 fail 零盲发(申报见 screens/wish_trial.md §8),防线
-    逐位平移);``chosen_wish`` 留在落地复查点(动作事实边界)。
+    写点定位 = cw_screen_wish_trial_observer.py 的 ``observe_wish_trial_screen``
+    (画面 op 与画面观察器都调它;段内直写,无空门——OCR 空桶照写,决策侧无
+    兜底:决策无有效输出 = 守卫 fail 零盲发(申报见 screens/wish_trial.md §8));
+    ``chosen_wish`` 留在落地复查点(动作事实边界)。
     """
     if sig is None:
         sig = ChannelSig(family='logic_action',

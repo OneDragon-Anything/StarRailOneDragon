@@ -2,9 +2,10 @@
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
 观察面 = 弹窗门判定 + 四卡区羁绊解析 + 上阵阵容的羁绊计数(取自状态
-容器 :attr:`GameState.board`)。report 摄入点 = operations/cw_screen/cw_screen_expert_invite.py::
-``CwScreenExpertInvite.observe``(观察 node);适用范围边界:动作事实
-``chosen_expert`` 不并入,留在落地复查点。
+容器 :attr:`GameState.board`)。report 摄入点 =
+operations/cw_screen/cw_screen_expert_invite_observer.py 的 ``observe_expert_invite_screen``
+(画面 op 与画面观察器都调它);适用范围边界:动作事实 ``chosen_expert`` 不并入,
+留在落地复查点。
 """
 from __future__ import annotations
 
@@ -62,8 +63,9 @@ def report_screen_expert_invite_obs(gs: GameState,
                                     sig: ChannelSig | None = None) -> None:
     """专家邀请函屏观察上报:弹窗载体写 ``expert_invite``。
 
-    写点定位 = cw_screen_expert_invite.py::``CwScreenExpertInvite.observe``
-    (观察 node;``ExpertInvitePayload`` 四字段同门一并写——card_bonds/
+    写点定位 = cw_screen_expert_invite_observer.py 的 ``observe_expert_invite_screen``
+    (画面 op 与画面观察器都调它;卡区没建档的那一帧底层函数不调本口。
+    ``ExpertInvitePayload`` 四字段同门一并写——card_bonds/
     board/card_points/cash_point,op-layer.md §1.1 :35 坐标随观察一并入
     状态容器;board 为空表 = 现金为王兜底语义由观察侧原样携带);
     ``chosen_expert`` 留在落地复查点(动作事实边界)。

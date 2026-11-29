@@ -4,9 +4,9 @@ docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 观察面 = 入口识别标志复验(标识-请选择)+ OCR 卡名行(2-8 字过滤,x 升序;
 标准化生产半住观察侧——读数经装备注册表两段转换 + 坐标解点后组装 obs,
 op-layer.md §1.1 观察标准化门/选择坐标观察上报)。report 摄入点 =
-operations/cw_screen/cw_screen_box_pick.py::``CwScreenBoxPick.observe``
-(观察 node);适用范围边界:本屏选卡即终结,无 chosen 写端;选错不可逆的
-「卡名空返回主循环重派」闸留在观察侧。
+operations/cw_screen/cw_screen_box_pick_observer.py 的 ``observe_box_pick_screen``
+(画面 op 与画面观察器都调它);适用范围边界:本屏选卡即终结,无 chosen 写端;
+选错不可逆的「卡名空返回主循环重派」闸留在观察侧。
 """
 from __future__ import annotations
 
@@ -50,9 +50,9 @@ def report_screen_box_pick_obs(gs: GameState, obs: CwScreenBoxPickObs, *,
     ``box_card_names_xy``(同一调用同一写门一并写;坐标单一真相源 =
     观察上报,op-layer.md §1.1 :35)。
 
-    写点定位 = cw_screen_box_pick.py::``CwScreenBoxPick.observe``(观察 node;
-    调用方「卡名空 = round_fail 返回主循环重派」闸已保证非空到达,原写点无
-    空门——防线逐位平移不加强不减弱)。
+    写点定位 = cw_screen_box_pick_observer.py 的 ``observe_box_pick_screen``
+    (画面 op 与画面观察器都调它;底层函数自己判「读缺不写」,到本口的载荷
+    必然非空——写门只有这一道,op 侧不再另设)。
     """
     if sig is None:
         sig = ChannelSig(family='logic_action',
