@@ -15,7 +15,11 @@
 **BWIKI 的页面怎么变成装备表的一条**:一页里可能有几个赛季的模板块,只取「实装版本」等于当前版本的那块。
 同一件装备按档分成几页(数据拷贝仪 LV.1 / LV.2 / LV.3,欢愉卡带 / 欢愉卡带+),图标是同一张,认装备只能认到是哪一件,
 所以并成一条:效果里一档一行,写成「页面名：效果（基础属性 …）」。只有一页的,效果照抄,基础属性拆进 ``props``。
-页面名去掉档位后缀就是装备名;页面名里有图标文件名放不了的符号时,按 ``BWIKI_NAME_ALIASES`` 换成装备表里的名字。
+页面名去掉档位后缀就是装备名——游戏里叫什么,页面就叫什么,不改。
+
+**别名**:装备名里有不好打、不好读的符号时,在 ``data/cw_equipment_extra_data.py`` 的 ``EQUIP_ALIASES`` 里给它起别名。
+本脚本把别名填进每条的 ``aliases``,并检查别名不跟任何装备名、别的别名相同。查询工具按别名也查得到;
+图标文件名放不了装备名里的符号时,用别名当文件名。
 
 **基础名称**:每条装备的 ``basic_names``(看图标就能叫出的名字)按 ``data/cw_equipment_basic_names_data.py`` 的
 「类别 → 基础名称」和「单件 → 基础名称」填。形态(阿哈装备、剧本装备)不填进装备表——同一件装备可带可不带,
@@ -308,8 +312,7 @@ def bwiki_snapshot(version: str, pull_types: tuple[str, ...], refresh: bool) -> 
     return snap, path.name
 
 
-def bwiki_entries(pages: dict[str, str], version: str, pull_types: tuple[str, ...],
-                  aliases: dict[str, str]) -> list[dict]:
+def bwiki_entries(pages: dict[str, str], version: str, pull_types: tuple[str, ...]) -> list[dict]:
     """BWIKI 快照里的页面 → 装备表条目,一件一条(按页面名去掉档位后缀归并)。
 
     ``source`` 写 ``bwiki:<这件装备在 BWIKI 上的名字>``,和官方条目的数字 id 分得开。
@@ -336,7 +339,7 @@ def bwiki_entries(pages: dict[str, str], version: str, pull_types: tuple[str, ..
                 lines.append(line)
             effect = "\\n".join(lines)
             props = ()
-        entries.append({"name": _norm_name(aliases.get(base, base)),
+        entries.append({"name": _norm_name(base),
                         "category": items[0][1]["类型"],
                         "effect": effect,
                         "stacking": _stacking(effect),
@@ -390,6 +393,17 @@ def with_basic_names(entries: list[dict]) -> list[dict]:
     return entries
 
 
+def with_aliases(entries: list[dict]) -> list[dict]:
+    """给每条填别名 ``aliases``(单一源 = ``cw_equipment_extra_data`` 的 ``EQUIP_ALIASES``,按装备名查)。"""
+    from sr_od.application.currency_war.data.cw_equipment_extra_data import (
+        EQUIP_ALIASES,
+    )
+
+    for e in entries:
+        e["aliases"] = tuple(EQUIP_ALIASES.get(e["name"], ()))
+    return entries
+
+
 def load_baseline() -> dict[str, object]:
     """importlib 动态加载现有注册表文件作对拍基准。加载前必须先注册
     ``sys.modules``(dataclass 装饰器回查 ``cls.__module__`` 的既有坑)。"""
@@ -428,6 +442,8 @@ def render_module(entries: list[dict], season: str) -> str:
                 extra += f", props={e['props']!r}"
             if e.get("basic_names"):
                 extra += f", basic_names={e['basic_names']!r}"
+            if e.get("aliases"):
+                extra += f", aliases={e['aliases']!r}"
             eq_lines.append(
                 f'    _eq("{e["name"]}", "{e["category"]}", "{eff}", '
                 f'{stk}, "{e["source"]}"{extra}),')
@@ -440,15 +456,18 @@ def render_module(entries: list[dict], season: str) -> str:
             .replace("__SEASON__", season))
 
 
-def icon_report(names: set[str]) -> tuple[list[str], list[str]]:
-    """图标库和装备表对不对得上。返回(图标库有、装备表没有的, 装备表有、图标库没有图的)。
+def icon_report(entries: list[dict]) -> tuple[list[str], list[str]]:
+    """图标库和装备表对不对得上。图标文件名可以是装备名,也可以是它的别名。
+    返回(图标库有、装备表没有的, 装备表有、图标库没有图的)。
     特权装备和它原来的进阶装备是同一张图,库里不单独放,所以不算缺。"""
     icons: set[str] = set()
     for d in ICON_DIRS:
         if d.is_dir():
             icons.update(p.stem for p in d.glob("*.png"))
-    without_icon = names - icons - {n for n in names if n.endswith("·特权")}
-    return sorted(icons - names), sorted(without_icon)
+    labels = {e["name"] for e in entries} | {alias for e in entries for alias in e["aliases"]}
+    missing = [e["name"] for e in entries
+               if not e["name"].endswith("·特权") and not ({e["name"], *e["aliases"]} & icons)]
+    return sorted(icons - labels), missing
 
 
 def main() -> None:
@@ -458,7 +477,6 @@ def main() -> None:
     args = parser.parse_args()
 
     from sr_od.application.currency_war.data.cw_equipment_extra_data import (
-        BWIKI_NAME_ALIASES,
         BWIKI_PULL_TYPES,
     )
 
@@ -473,7 +491,7 @@ def main() -> None:
     official = collect_official(cfg)
     materials = derive_materials(cfg)
     snap, snap_name = bwiki_snapshot(version, BWIKI_PULL_TYPES, args.refresh)
-    bwiki = bwiki_entries(snap["pages"], version, BWIKI_PULL_TYPES, BWIKI_NAME_ALIASES)
+    bwiki = bwiki_entries(snap["pages"], version, BWIKI_PULL_TYPES)
     extra = collect_extra()
     print(f"[来源] 官方配置 {cfg_path.name}:官方 {len(official)} 件 + 合成材料 {len(materials)} 件")
     print(f"[来源] BWIKI 快照 {snap_name}({snap.get('fetched_at', '?')} 抓取,{len(snap['pages'])} 页):"
@@ -482,12 +500,14 @@ def main() -> None:
         print(line)
     print(f"[来源] 手工登记 {len(extra)} 件:{'、'.join(e['name'] for e in extra)}")
 
-    entries = with_basic_names(official + materials + bwiki + extra)
+    entries = with_aliases(with_basic_names(official + materials + bwiki + extra))
     names = [e["name"] for e in entries]
-    dup = sorted({n for n in names if names.count(n) > 1})
+    # 装备名和别名放在一起查重:别名撞了别的装备名,按别名查就会查到别的装备
+    labels = names + [alias for e in entries for alias in e["aliases"]]
+    dup = sorted({n for n in labels if labels.count(n) > 1})
     if dup:
-        raise ValueError(f"注册表重名(dict 键会静默覆盖): {dup}"
-                         "——BWIKI 页面或手工登记的名字和别的来源撞了,看哪个该留")
+        raise ValueError(f"装备名和别名里有重复的写法(按名字或别名查会查错): {dup}"
+                         "——BWIKI 页面、手工登记或 EQUIP_ALIASES 里的写法撞了,看哪个该留")
     official_set = {e["name"] for e in official}
 
     old = load_baseline()
@@ -507,7 +527,7 @@ def main() -> None:
         print("[新增清单]:")
         for n in added:
             print(f"  + {n}")
-    stray, missing = icon_report(set(names))
+    stray, missing = icon_report(entries)
     print(f"[图标核对] 图标库有、装备表没有:{stray or '无'};装备表有、图标库没有图(特权除外):{missing or '无'}")
 
     OUT_PATH.write_text(render_module(entries, season), encoding="utf-8")
@@ -537,6 +557,9 @@ _MODULE_TEMPLATE = '''"""货币战争 装备领域模型(Equipment + EQUIPMENTS 
 形态(阿哈装备、剧本装备)不在这里——同一件装备可带可不带,读画面时认出角标才带上。
 规范 = 开发 skill ``references/equipment-definition.md``。
 
+**别名(aliases)**:装备名照游戏里的叫法写,不改。名字里有不好打、不好读的符号时给它起别名,查询时用别名也查得到
+(``get_equip`` 认别名)。图标文件名可以是装备名,也可以是它的别名。
+
 **用途**:装备规范名单一真相源 —— COMP_LIBRARY.key_equips / 补给决策 / equip_fit 引用规范装备名。
 装备身份默认 bot 跟踪(部署/备战栏),视觉库作恢复旁路。
 """
@@ -556,14 +579,17 @@ class Equipment:
     recipes: tuple[tuple[str, ...], ...] = ()   # 官方合成路线(材料名组),多路线全收;空 = 该条无 compose(特权/固有等)
     props: tuple[tuple[str, str], ...] = ()     # 结构化基础属性 (属性名, 数值) —— plaza properties 直取
     basic_names: tuple[str, ...] = ()           # 基础名称(看图标就能叫出的名字);名录和对应规则在 cw_equipment_basic_names_data,别处不写
+    aliases: tuple[str, ...] = ()               # 别名(查询时可以用来代替装备名);装备名照游戏里的叫法不改,别名的单一源在 cw_equipment_extra_data 的 EQUIP_ALIASES
 
 
 def _eq(name: str, category: str, effect: str, stacking: bool, source: str = "",
         recipes: tuple[tuple[str, ...], ...] = (),
         props: tuple[tuple[str, str], ...] = (),
-        basic_names: tuple[str, ...] = ()) -> Equipment:
+        basic_names: tuple[str, ...] = (),
+        aliases: tuple[str, ...] = ()) -> Equipment:
     return Equipment(name=name, category=category, effect=effect, stacking=stacking,
-                     source=source, recipes=recipes, props=props, basic_names=basic_names)
+                     source=source, recipes=recipes, props=props, basic_names=basic_names,
+                     aliases=aliases)
 
 
 EQUIP_TOOL_CATEGORY: str = '工具'
@@ -601,10 +627,13 @@ __ENTRIES__]}
 
 EQUIPMENT_ROSTER: frozenset[str] = frozenset(EQUIPMENTS.keys())
 
+EQUIP_ALIASES: dict[str, str] = {alias: e.name for e in EQUIPMENTS.values() for alias in e.aliases}
+"""别名 → 装备名。按名字或别名找装备走 ``get_equip``(它认别名),别处不另写映射。"""
+
 
 def get_equip(name: str) -> Equipment | None:
-    """按规范名取 Equipment;无则 None。"""
-    return EQUIPMENTS.get(name)
+    """按装备名或别名取 Equipment;都不是 → None。"""
+    return EQUIPMENTS.get(name) or EQUIPMENTS.get(EQUIP_ALIASES.get(name, ''))
 '''
 
 

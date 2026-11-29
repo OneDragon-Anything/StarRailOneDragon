@@ -54,11 +54,19 @@ _EQUIP_MATCHER = cv2.BFMatcher()
 # 装备身份以模板匹配为准;别依赖 VLM 推断游戏事实,游戏知识以用户/图鉴为准。
 
 
+def _template_name(stem: str) -> str:
+    """图标文件名 → 装备名。图标文件名可以是装备名,也可以是它的别名(装备名带符号时用别名当文件名);
+    认装备、报读数一律用装备名,所以加载模板时就把键换成装备名。文件名不在装备表里(测试里故意放的)照原样用。"""
+    eq = get_equip(stem)
+    return eq.name if eq is not None else stem
+
+
 def load_equip_templates(equip_dir: Path) -> dict[str, tuple[MatLike, tuple, np.ndarray]]:
     """加载装备模板库(``<名>.png`` → SIFT 关键点/描述子)。
 
     模板库是单 png(非 ``<id>/raw.png`` 结构),直接读 png → gray → SIFT。
-    返回 ``{name: (gray, keypoints, descriptors)}``(同 ``load_avatar_templates`` 结构)。
+    返回 ``{name: (gray, keypoints, descriptors)}``(同 ``load_avatar_templates`` 结构);``name`` 是装备名
+    (文件名是别名时已换成装备名,见 ``_template_name``)。
     """
     templates: dict[str, tuple[MatLike, tuple, np.ndarray]] = {}
     for png in sorted(equip_dir.glob('*.png')):
@@ -68,7 +76,7 @@ def load_equip_templates(equip_dir: Path) -> dict[str, tuple[MatLike, tuple, np.
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         kp, desc = _EQUIP_SIFT.detectAndCompute(gray, None)
         if desc is not None and len(kp) >= 4:
-            templates[png.stem] = (gray, kp, desc)
+            templates[_template_name(png.stem)] = (gray, kp, desc)
     return templates
 
 
@@ -918,14 +926,14 @@ def load_equip_tm_grays(equip_dir: Path) -> dict[str, MatLike]:
 
     与 ``load_equip_templates`` 互补:本函数返简单 gray(TM matchTemplate 用),后者返 SIFT 预计算
     (keypoints/descriptors)。两套并存 —— 装备区 icon 大(~70px)与 below-avatar mini icon 小
-    (~35px,SIFT 失效用 TM)各取所长。
+    (~35px,SIFT 失效用 TM)各取所长。键是装备名(文件名是别名时已换成装备名,见 ``_template_name``)。
     """
     grays: dict[str, MatLike] = {}
     for png in sorted(equip_dir.glob('*.png')):
         img = cv2.imdecode(np.fromfile(str(png), np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             continue
-        grays[png.stem] = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        grays[_template_name(png.stem)] = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     return grays
 
 

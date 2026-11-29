@@ -19,6 +19,9 @@
 形态(阿哈装备、剧本装备)不在这里——同一件装备可带可不带,读画面时认出角标才带上。
 规范 = 开发 skill ``references/equipment-definition.md``。
 
+**别名(aliases)**:装备名照游戏里的叫法写,不改。名字里有不好打、不好读的符号时给它起别名,查询时用别名也查得到
+(``get_equip`` 认别名)。图标文件名可以是装备名,也可以是它的别名。
+
 **用途**:装备规范名单一真相源 —— COMP_LIBRARY.key_equips / 补给决策 / equip_fit 引用规范装备名。
 装备身份默认 bot 跟踪(部署/备战栏),视觉库作恢复旁路。
 """
@@ -38,14 +41,17 @@ class Equipment:
     recipes: tuple[tuple[str, ...], ...] = ()   # 官方合成路线(材料名组),多路线全收;空 = 该条无 compose(特权/固有等)
     props: tuple[tuple[str, str], ...] = ()     # 结构化基础属性 (属性名, 数值) —— plaza properties 直取
     basic_names: tuple[str, ...] = ()           # 基础名称(看图标就能叫出的名字);名录和对应规则在 cw_equipment_basic_names_data,别处不写
+    aliases: tuple[str, ...] = ()               # 别名(查询时可以用来代替装备名);装备名照游戏里的叫法不改,别名的单一源在 cw_equipment_extra_data 的 EQUIP_ALIASES
 
 
 def _eq(name: str, category: str, effect: str, stacking: bool, source: str = "",
         recipes: tuple[tuple[str, ...], ...] = (),
         props: tuple[tuple[str, str], ...] = (),
-        basic_names: tuple[str, ...] = ()) -> Equipment:
+        basic_names: tuple[str, ...] = (),
+        aliases: tuple[str, ...] = ()) -> Equipment:
     return Equipment(name=name, category=category, effect=effect, stacking=stacking,
-                     source=source, recipes=recipes, props=props, basic_names=basic_names)
+                     source=source, recipes=recipes, props=props, basic_names=basic_names,
+                     aliases=aliases)
 
 
 EQUIP_TOOL_CATEGORY: str = '工具'
@@ -226,12 +232,15 @@ EQUIPMENTS: dict[str, Equipment] = {e.name: e for e in [
     _eq("炫酷墨镜", "骇客改件", "炫酷墨镜LV.1：解锁更高【隐藏分】档位上限。【隐藏分】达到180/240点后，伤害增幅提高15%/30%。（基础属性 速度增幅10%）\n炫酷墨镜LV.2：解锁更高【隐藏分】档位上限。【隐藏分】达到180/240/300点后，伤害增幅提高20%/40%/60%。（基础属性 速度增幅20%）\n炫酷墨镜LV.3：解锁更高【隐藏分】档位上限。【隐藏分】达到180/240/300点后，伤害增幅提高25%/50%/75%。（基础属性 速度增幅40%、幸运一击伤害40%）", False, "bwiki:炫酷墨镜", basic_names=('骇客改件',)),
     _eq("病毒防火墙", "骇客改件", "病毒防火墙LV.1：所有敌人陷入【脆弱】：受到的伤害提高35%。（基础属性 速度增幅10%）\n病毒防火墙LV.2：所有敌人陷入【超级脆弱】：受到的伤害提高50%。（基础属性 速度增幅20%）\n病毒防火墙LV.3：所有敌人陷入【超级脆弱】和【超级虚弱】：受到的伤害提高50%，造成的伤害降低30%。（基础属性 速度增幅40%）", False, "bwiki:病毒防火墙", basic_names=('骇客改件',)),
     _eq("破解芯片", "骇客改件", "破解芯片LV.1：装备者每参与2场战斗，使1个后续随机非奖励节点变为弱化状态：敌人的生命上限降低8%，伤害降低8%，速度降低8%。该效果可生效2次。（基础属性 速度增幅10%）\n破解芯片LV.2：装备者每参与2场战斗，使1个后续随机非奖励节点变为弱化状态：敌人的生命上限降低12%，伤害降低12%，速度降低12%。（基础属性 速度增幅20%）\n破解芯片LV.3：穿戴该改件时，会使所有节点变为弱化状态：敌人的生命上限降低16%，伤害降低16%，速度降低16%。（基础属性 速度增幅40%）", False, "bwiki:破解芯片", basic_names=('骇客改件',)),
-    _eq("管理员手", "骇客改件", "", False, "bwiki:管理员手⬛？！", props=(('前台强度', '99%'), ('速度增幅', '99%'), ('伤害增幅', '99%'), ('伤害免减', '99%'), ('幸运一击率', '99%'), ('幸运一击伤害', '99%')), basic_names=('骇客改件',)),
+    _eq("管理员手⬛？！", "骇客改件", "", False, "bwiki:管理员手⬛？！", props=(('前台强度', '99%'), ('速度增幅', '99%'), ('伤害增幅', '99%'), ('伤害免减', '99%'), ('幸运一击率', '99%'), ('幸运一击伤害', '99%')), basic_names=('骇客改件',), aliases=('管理员手套',)),
 ]}
 
 EQUIPMENT_ROSTER: frozenset[str] = frozenset(EQUIPMENTS.keys())
 
+EQUIP_ALIASES: dict[str, str] = {alias: e.name for e in EQUIPMENTS.values() for alias in e.aliases}
+"""别名 → 装备名。按名字或别名找装备走 ``get_equip``(它认别名),别处不另写映射。"""
+
 
 def get_equip(name: str) -> Equipment | None:
-    """按规范名取 Equipment;无则 None。"""
-    return EQUIPMENTS.get(name)
+    """按装备名或别名取 Equipment;都不是 → None。"""
+    return EQUIPMENTS.get(name) or EQUIPMENTS.get(EQUIP_ALIASES.get(name, ''))

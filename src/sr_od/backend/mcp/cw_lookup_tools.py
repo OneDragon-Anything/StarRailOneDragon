@@ -28,17 +28,18 @@ wiki 转录补全,只增不覆盖,人工可校准)——详见各数据模块 do
 
 匹配策略(七域一致,按优先级,命中即返回):
 1. 规范名精确(如「瓦尔特」「欢愉」「蓄能帆」「冶金炉」「特战资金」「蚁群效应」
-   「皮糙肉厚」);道具域另认别名,且比对名字时忽略圆点(•/·)与空格——
+   「皮糙肉厚」);道具域、装备域另认别名(装备域如「管理员手套」=「管理员手⬛？！」),且道具域
+   比对名字时忽略圆点(•/·)与空格——
    「开拓·员工投影仪」「开拓•员工投影仪」同键;投资域同名重条全部返回
    (投资环境「群攻概念股」1015/2208 两条,靠 id 与效果文本区分);
-2. 名称子串模糊(双向包含)——单命中即 success;多命中 status=ambiguous,
+2. 名称子串模糊(双向包含;装备域、道具域连别名一起比)——单命中即 success;多命中 status=ambiguous,
    matches 携带全部命中条目(条目本身轻量,不另设纯名字候选通道);
 3. ``list_all=true`` 忽略 query 按过滤条件列全量(投资域需 kind_cn 过滤,两域
    条目多防全表膨胀;主角光环/词缀域数据量小,直接列全量);过滤结果为空列表时
    status=success(matches 空)。
 
 status 判定:精确命中恒 success(角色同名多档合并为一条,如星神★阿哈
-costs=[4,5,7];道具精确命中规范名或别名都算;投资域同名重条多条全返);
+costs=[4,5,7];道具、装备精确命中规范名或别名都算;投资域同名重条多条全返);
 not_found 仅用于 query 查无。
 """
 
@@ -54,7 +55,11 @@ from sr_od.application.currency_war.data.cw_chars import (
     SYSTEM_UNITS,
     CharacterSkill,
 )
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS, Equipment
+from sr_od.application.currency_war.data.cw_equipment_data import (
+    EQUIP_ALIASES,
+    EQUIPMENTS,
+    Equipment,
+)
 from sr_od.application.currency_war.data.cw_invest_data import (
     PLAZA_AUGMENTS,
     PLAZA_PORTALS,
@@ -159,7 +164,9 @@ def equip_source_label(e: Equipment) -> str:
 
 class CwEquipInfo(BaseModel):
     """货币战争装备条目(静态注册表口径)。"""
-    name: str = Field(description='装备规范名')
+    name: str = Field(description='装备规范名(照游戏里的叫法)')
+    aliases: list[str] = Field(
+        description='别名,查询时可以用来代替装备名(如「管理员手⬛？！」的别名是「管理员手套」);空列表=没有别名')
     category: str = Field(
         description='官方分类:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;另含派生类「简易装备」'
                     '和官方表里没有的类别「骇客改件」(来自 BWIKI)')
@@ -391,6 +398,7 @@ def lookup_cw_equip(
     def to_info(e: Equipment) -> CwEquipInfo:
         return CwEquipInfo(
             name=e.name,
+            aliases=list(e.aliases),
             category=e.category,
             source=equip_source_label(e),
             effect=e.effect,
@@ -415,11 +423,22 @@ def lookup_cw_equip(
         return CwEquipLookupOut(status='not_found', matches=[])
     if query in EQUIPMENTS:
         return CwEquipLookupOut(status='success', matches=[to_info(EQUIPMENTS[query])])
-    fuzzy = sorted(name for name in EQUIPMENTS if query in name or name in query)
-    if len(fuzzy) == 1:
-        return CwEquipLookupOut(status='success', matches=[to_info(EQUIPMENTS[fuzzy[0]])])
-    if len(fuzzy) > 1:
-        return CwEquipLookupOut(status='ambiguous', matches=[to_info(EQUIPMENTS[n]) for n in fuzzy])
+    if query in EQUIP_ALIASES:
+        return CwEquipLookupOut(status='success', matches=[to_info(EQUIPMENTS[EQUIP_ALIASES[query]])])
+    # 模糊匹配连别名一起比;一个写法只对一件装备,命中列表按写法排序后按装备去重
+    by_label: dict[str, Equipment] = {}
+    for e in equips:
+        by_label[e.name] = e
+        by_label.update(dict.fromkeys(e.aliases, e))
+    fuzzy = sorted(label for label in by_label if query in label or label in query)
+    hits: list[Equipment] = []
+    for label in fuzzy:
+        if all(h.name != by_label[label].name for h in hits):
+            hits.append(by_label[label])
+    if len(hits) == 1:
+        return CwEquipLookupOut(status='success', matches=[to_info(hits[0])])
+    if len(hits) > 1:
+        return CwEquipLookupOut(status='ambiguous', matches=[to_info(h) for h in hits])
     return CwEquipLookupOut(status='not_found', matches=[])
 
 
