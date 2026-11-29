@@ -110,6 +110,7 @@ if TYPE_CHECKING:
         ChimeraOption,
         DreamDanceOption,
         EncounterOption,
+        MachinistModuleOption,
         MegastarOption,
         PartnerOption,
         PlannerOption,
@@ -235,6 +236,9 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'dream_dance_opts': 1,          # 梦境交织共舞候选槽(list[DreamDanceOption],typed,名字原文不归一)
     'dream_dance_selected_idx': 1,  # 梦境交织共舞已选候选下标集(tuple[int, ...],升序)
     'dream_dance_ready': 1,     # 梦境交织共舞确认钮是否可点(bool;红提示条不在场)
+    'machinist_module_opts': 1,          # 机心巧匠改装候选槽(list[MachinistModuleOption],typed,名字原文不归一)
+    'machinist_module_selected_idx': 1,  # 机心巧匠改装已选候选下标(int | None;卡底白描边判定)
+    'machinist_module_ready': 1,         # 机心巧匠改装确认钮是否可点(bool;红提示条不在场)
     'partner_opts': 1,         # 列车同行候选槽(list[PartnerOption],typed)
     'planner_opts': 1,         # 骇入策划候选槽(list[PlannerOption],typed)
     'star_tome_opts': 1,       # 星徽秘典候选槽(str)
@@ -450,6 +454,10 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'dream_dance_opts': ('货币战争-备战-梦境交织共舞', True),
     'dream_dance_selected_idx': ('货币战争-备战-梦境交织共舞', True),
     'dream_dance_ready': ('货币战争-备战-梦境交织共舞', True),
+    # 机心巧匠改装弹窗三槽(属屏 = 本画面;离屏三槽同清,漏一个 = 跨屏携陈值)
+    'machinist_module_opts': ('货币战争-备战-机心巧匠改装', True),
+    'machinist_module_selected_idx': ('货币战争-备战-机心巧匠改装', True),
+    'machinist_module_ready': ('货币战争-备战-机心巧匠改装', True),
     'partner_opts': ('货币战争-列车同行', True),
     'planner_opts': ('货币战争-银狼升星', True),
     'star_tome_opts': ('货币战争-星徽秘典弹窗', True),
@@ -3772,6 +3780,19 @@ class GameState:
     dream_dance_opts: Field[list[DreamDanceOption] | None] = field(default_factory=Field)
     dream_dance_selected_idx: Field[tuple[int, ...] | None] = field(default_factory=Field)
     dream_dance_ready: Field[bool | None] = field(default_factory=Field)    # 确认钮可点(红提示条不在场)
+    # —— 机心巧匠改装弹窗三槽(观察写端唯一 = kernel/cw_screen_report/machinist_module.py;
+    #    零逻辑写端;三态 = None(未观察/离屏,离屏清场经 _PAYLOAD_DOMAINS 登记)/ 读缺不写
+    #    (候选空 = 不写 opts 与 selected_idx,决策入口拿到 None = 观察层失约显式报错;ready 只要
+    #    帧到就写)/ 已观察整表覆盖)——
+    # [索引定义] machinist_module_opts 键 = 列表下标 idx(0 基,左→右画面物理序 = 观察顺序,与策略器输出
+    #   下标、动作词表 param.idx、selected_idx 同一坐标系,零换算);取值时机 = 本帧观察快照;
+    #   值 = MachinistModuleOption(名字原文 + 效果原文 + 价格角标 + 点击坐标 xy,
+    #   坐标单一真相源 = 观察上报)。machinist_module_selected_idx = 已选候选下标
+    #   (卡底白描边几何判定;None = 没选或描边漏检,红条在场时以红条为准;
+    #   选择事实零逻辑写端——下一帧重读描边,不自己攒账)。
+    machinist_module_opts: Field[list[MachinistModuleOption] | None] = field(default_factory=Field)
+    machinist_module_selected_idx: Field[int | None] = field(default_factory=Field)
+    machinist_module_ready: Field[bool | None] = field(default_factory=Field)  # 确认钮可点(红提示条不在场)
     partner_opts: Field[list[PartnerOption] | None] = field(default_factory=Field)
     planner_opts: Field[list[PlannerOption] | None] = field(default_factory=Field)
     star_tome_opts: Field[list[str] | None] = field(default_factory=Field)

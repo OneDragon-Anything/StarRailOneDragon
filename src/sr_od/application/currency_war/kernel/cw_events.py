@@ -171,6 +171,28 @@ class DreamDanceOption:
 
 @dataclass
 
+class MachinistModuleOption:
+    """一个候选模组卡(机心巧匠改装弹窗;读法 =
+    ``obs/cw_machinist_module_obs.py::read_machinist_module_frame``)。
+
+    idx:候选序号,[索引定义] 坐标系 = 状态容器 ``machinist_module_opts`` 列表下标
+    (0 基,左→右画面物理序 = 观察顺序,与策略器输出、动作词表
+    ``CwActionPickModuleParam.idx``、``machinist_module_selected_idx`` 同一坐标系);
+    取值时机 = 本帧观察快照。name:名字原文(画面上的写法,不归一——初版策略不查注册表)。
+    desc:卡面效果文字原文(按行序拼接)。cost:价格角标数字(确认按角标扣金币;
+    None = 角标漏读,不伪造 0)。xy:该候选的点击坐标 ``tuple[int, int]``(x, y,1080p
+    游戏空间,点在卡面名字行中心;观察期快照,动作执行期恒稳)。坐标单一真相源 =
+    观察上报,动作 op 按 ``idx`` 自状态容器取点,零坐标现算。
+    """
+    idx: int
+    name: str = ""
+    desc: str = ""
+    cost: int | None = None
+    xy: tuple[int, int] | None = None
+
+
+@dataclass
+
 class MegastarPick:
     """decide_megastar 返回:选第几个候选 + 原因。
 
