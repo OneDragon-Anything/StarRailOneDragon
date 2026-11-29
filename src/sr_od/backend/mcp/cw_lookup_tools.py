@@ -159,9 +159,9 @@ class CwEquipInfo(BaseModel):
     stacking: bool = Field(description='效果是否可叠加(效果文本推断口径)')
     recipes: list[str] = Field(description='合成路线,每条为材料组合(如「红钻+光能电池」);空列表=不可合成')
     props: list[str] = Field(description='结构化基础属性(如「前台强度 30%」);空列表=无')
-    tags: list[str] = Field(
-        description='标识:靠图标认得出它属于哪一族(如 列车专件、骇客改件、星徽)。只说它是哪一族,不表示谁能穿;'
-                    '阿哈装备、剧本装备这类靠角标区分的变体不在这里')
+    basic_names: list[str] = Field(
+        description='基础名称(看图标就能叫出的名字):这件装备的类别,如 列车改件、骇客改件、星徽。'
+                    '只说看图能叫它什么,不表示谁能穿;阿哈装备、剧本装备这类靠角标认出的形态不在这里')
 
 
 class CwEquipLookupOut(BaseModel):
@@ -383,7 +383,7 @@ def lookup_cw_equip(
             stacking=e.stacking,
             recipes=['+'.join(recipe) for recipe in e.recipes],
             props=[f'{k} {v}' for k, v in e.props],
-            tags=list(e.tags),
+            basic_names=list(e.basic_names),
         )
 
     equips = sorted(EQUIPMENTS.values(), key=lambda e: e.name)
@@ -626,10 +626,10 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按分类过滤返回全量装备(如「全部星徽」);需提供 category;默认 false')] = False,
     ) -> CwEquipLookupOut:
-        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争装备的静态定义——效果全文/合成配方(材料组合)/分类(进阶/星徽/宝钻…)/基础属性/可叠加性/标识(靠图标认得出是哪一族)。
+        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争装备的静态定义——效果全文/合成配方(材料组合)/分类(进阶/星徽/宝钻…)/基础属性/可叠加性/基础名称(看图标就能叫出的名字)。
 
         决策用途:合成前确认配方材料、穿戴前确认效果与唯一性、看到陌生装备名时
-        快速了解它是什么、判断一件装备是不是某一族(如列车专件、骇客改件)。星徽类装备的效果是
+        快速了解它是什么、判断一件装备是不是某一类(如列车改件、骇客改件)。星徽类装备的效果是
         「装备者加入某羁绊」——是凑羁绊档位的正规手段,与 ``cw_trait_lookup`` 配合使用。
         道具(消耗品、武装箱、邀请函、聘用书、秘典)不在装备工具里,用 ``cw_item_lookup`` 查。
         """

@@ -7,24 +7,24 @@
 (米游社词条过期/国际服 CW 未建/BWIKI 为旧赛季快照)均不能作当版本数值源,
 config 是唯一当版本官方数据。
 
-**「简易装备」派生层**:官方 API 无简易件条目(合成材料层),从全部条目的
-compose_list 子件展开去重派生注册表条目(category 落「简易装备」,条目自带
-子件 id 与 desc/properties)。特权条目独立登记(「XX·特权」自带数值翻倍
-properties,名字不同不撞键,全部入表);装备模板不在本脚本——模板库人工入库
-(特权与普通同图,不设特权模板)。
+**合成材料派生层**:官方装备表没有合成材料的顶层条目(它们只出现在各装备的 compose_list 子件里),
+从全部条目的 compose_list 子件展开去重派生注册表条目。类别取官方写在材料条目上的类别名,原样直落
+(「简易装备」8 件、红钻蓝钻是「钻石」、垃圾袋官方填「?」);官方没写类别名的留空,不自己归成简易装备。
+特权条目独立登记(「XX·特权」自带数值翻倍 properties,名字不同不撞键,全部入表);
+装备模板不在本脚本——模板库人工入库(特权与普通同图,不设特权模板)。
 
 **表外装备**:游戏里有、官方表里没有的装备(银狼LV.999 的骇客改件一族、列车改件里
 只给帕姆王穿的两件),登记在 ``data/cw_equipment_extra_data.py``,本脚本把每一条并进
 注册表(名字、类别照抄,效果/配方/属性留空)。
 
-**标识**:注册表每条装备的 ``tags``(靠图标认得出是哪一族)由本脚本按
-``data/cw_equipment_tags_data.py`` 的 ``CATEGORY_TAGS``(类别 → 标识)和 ``ITEM_TAGS``
-(单件 → 标识)填。变体标识(阿哈装备、剧本装备)不填进注册表——同一件装备可带可不带,
+**基础名称**:注册表每条装备的 ``basic_names``(看图标就能叫出的名字)由本脚本按
+``data/cw_equipment_basic_names_data.py`` 的 ``CATEGORY_BASIC_NAMES``(类别 → 基础名称)和
+``ITEM_BASIC_NAMES``(单件 → 基础名称)填。形态(阿哈装备、剧本装备)不填进注册表——同一件装备可带可不带,
 读画面时认出角标才带上。规范见 ``references/equipment-definition.md``。
 
 **流程**:读缓存最新 config(glob ``config_v*.json`` 后按解析出的版本数字比较
 取最大,禁字符串词序——``v4.10`` 词序小于 ``v4.7``)→ collect(官方分类直落
-+ 简易装备派生 + 表外装备)→ 填标识 → **先对拍旧基准再覆盖写**(stdout 掉出/新增清单,
++ 合成材料派生 + 表外装备)→ 填基础名称 → **先对拍旧基准再覆盖写**(stdout 掉出/新增清单,
 供模板清理与消费方迁移参考;旧基准经 importlib 动态加载,加载前须注册
 ``sys.modules``——dataclass 装饰器回查 ``cls.__module__``,不注册报
 'NoneType' object has no attribute '__dict__')。
@@ -43,9 +43,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
 OUT_PATH = REPO / "src/sr_od/application/currency_war/data/cw_equipment_data.py"
-
-#: 派生简易装备的类别名(官方 API 无简易件条目,派生层专用值,用户裁定命名)
-DERIVED_CATEGORY: str = "简易装备"
 
 
 def _norm_name(raw: str) -> str:
@@ -111,10 +108,13 @@ def collect_official(cfg: dict) -> list[dict]:
     return entries
 
 
-def derive_simples(cfg: dict) -> list[dict]:
-    """compose_list 子件展开去重 → 简易装备派生条目(category 落
-    「简易装备」,条目自带子件 id 与 desc/properties;子件为合成材料层,
-    官方名单无对应条目)。"""
+def derive_materials(cfg: dict) -> list[dict]:
+    """compose_list 子件展开去重 → 合成材料派生条目。
+
+    类别取官方写在材料条目上的类别名(红钻、蓝钻是「钻石」,不是简易装备;垃圾袋官方填「?」)。
+    官方没写类别名的留空,不自己归成某一类——留空的条目没有基础名称,测试仓的一致性测试会拦下;
+    条目自带子件 id 与 desc/properties。
+    """
     seen: dict[str, dict] = {}
     for pe in cfg["equipment_list"]:
         for route in pe.get("compose_list") or []:
@@ -124,7 +124,7 @@ def derive_simples(cfg: dict) -> list[dict]:
                     continue
                 desc = _strip_tags(ch.get("desc") or "")
                 seen[nm] = {"name": nm,
-                            "category": DERIVED_CATEGORY,
+                            "category": ch.get("category_name") or "",
                             "effect": desc,
                             "stacking": _stacking(desc),
                             "source": str(ch["id"]),
@@ -141,16 +141,18 @@ def collect_extra() -> list[dict]:
              "source": "", "recipes": (), "props": ()} for e in EXTRA_EQUIPS]
 
 
-def with_tags(entries: list[dict]) -> list[dict]:
-    """给每条填标识 ``tags``:类别规则 + 单件规则(单一源 = ``cw_equipment_tags_data``)。
-    填出来的标识是否都在名录里、每个类别是否都有对应,由测试仓 ``test_cw_equipment_tags_data.py`` 核对。"""
-    from sr_od.application.currency_war.data.cw_equipment_tags_data import (
-        CATEGORY_TAGS,
-        ITEM_TAGS,
+def with_basic_names(entries: list[dict]) -> list[dict]:
+    """给每条填基础名称 ``basic_names``:类别对应 + 单件对应(单一源 = ``cw_equipment_basic_names_data``)。
+    填出来的基础名称是否都在名录里、每个类别是否都有对应,由测试仓 ``test_cw_equipment_basic_names_data.py`` 核对。"""
+    from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
+        CATEGORY_BASIC_NAMES,
+        ITEM_BASIC_NAMES,
     )
 
     for e in entries:
-        e["tags"] = tuple(CATEGORY_TAGS.get(e["category"], ())) + tuple(ITEM_TAGS.get(e["name"], ()))
+        e["basic_names"] = (tuple(CATEGORY_BASIC_NAMES.get(e["category"], ()))
+                            + tuple(ITEM_BASIC_NAMES.get(e["name"], ()))
+        )
     return entries
 
 
@@ -172,7 +174,7 @@ def load_baseline() -> dict[str, object]:
 
 def render_module(entries: list[dict], season: str) -> str:
     """entries → 模块全文(_MODULE_TEMPLATE 占位填充)。分组按首现序
-    (官方条目 config 序在前,派生简易装备收尾),确定性输出。"""
+    (官方条目 config 序在前,派生合成材料收尾),确定性输出。"""
     by_cat: dict[str, list[dict]] = {}
     for e in entries:
         by_cat.setdefault(e["category"], []).append(e)
@@ -190,8 +192,8 @@ def render_module(entries: list[dict], season: str) -> str:
                 extra += f", recipes={e['recipes']!r}"
             if e["props"]:
                 extra += f", props={e['props']!r}"
-            if e.get("tags"):
-                extra += f", tags={e['tags']!r}"
+            if e.get("basic_names"):
+                extra += f", basic_names={e['basic_names']!r}"
             eq_lines.append(
                 f'    _eq("{e["name"]}", "{e["category"]}", "{eff}", '
                 f'{stk}, "{e["source"]}"{extra}),')
@@ -211,9 +213,9 @@ def main() -> None:
     season = cfg_path.stem.removeprefix("config_")
 
     official = collect_official(cfg)
-    simples = derive_simples(cfg)
+    materials = derive_materials(cfg)
     extra = collect_extra()
-    entries = with_tags(official + simples + extra)
+    entries = with_basic_names(official + materials + extra)
     names = [e["name"] for e in entries]
     dup = sorted({n for n in names if names.count(n) > 1})
     if dup:
@@ -257,18 +259,19 @@ _MODULE_TEMPLATE = '''"""货币战争 装备领域模型(Equipment + EQUIPMENTS 
 含子件全文)。旧三源(图鉴 OCR 校正/``equipment.md`` 兜底)已退役,生成器
 不再消费。
 
-**「简易装备」派生层**:官方 API 无简易件条目(合成材料层),从全部条目的
-compose_list 子件展开去重派生(category 落「简易装备」,条目自带子件 id 与
-desc/properties)。特权条目独立登记(「XX·特权」自带数值翻倍 properties,
-名字不同不撞键);装备模板不在本文件——模板库人工入库(特权与普通同图,不设特权模板)。
+**合成材料派生层**:官方装备表没有合成材料的顶层条目,从全部条目的 compose_list 子件展开去重
+派生;类别取官方写在材料条目上的类别名原样直落(「简易装备」8 件、红钻蓝钻是「钻石」、
+垃圾袋是「?」)。特权条目独立登记(「XX·特权」自带数值翻倍 properties,名字不同不撞键);
+装备模板不在本文件——模板库人工入库(特权与普通同图,不设特权模板)。
 
 **表外装备**:游戏里有、官方表里没有的装备(骇客改件一族、列车改件里只给帕姆王穿的
 两件),来自 ``data/cw_equipment_extra_data.py``,和官方条目一样在表里(名字、类别照抄,
 效果/配方/属性留空)。
 
-**标识(tags)**:靠图标认得出是哪一族。生成器按 ``data/cw_equipment_tags_data.py`` 的
-``CATEGORY_TAGS`` / ``ITEM_TAGS`` 填;变体标识(阿哈装备、剧本装备)不在这里——同一件装备
-可带可不带,读画面时认出角标才带上。规范 = 开发 skill ``references/equipment-definition.md``。
+**基础名称(basic_names)**:看图标就能叫出的名字。生成器按
+``data/cw_equipment_basic_names_data.py`` 的 ``CATEGORY_BASIC_NAMES`` / ``ITEM_BASIC_NAMES`` 填;
+形态(阿哈装备、剧本装备)不在这里——同一件装备可带可不带,读画面时认出角标才带上。
+规范 = 开发 skill ``references/equipment-definition.md``。
 
 **用途**:装备规范名单一真相源 —— COMP_LIBRARY.key_equips / 补给决策 / equip_fit 引用规范装备名。
 装备身份默认 bot 跟踪(部署/备战栏),视觉库作恢复旁路。
@@ -282,21 +285,21 @@ from dataclasses import dataclass
 class Equipment:
     """单件装备(官方规范数据)。"""
     name: str           # 规范名(• 统一 ·)
-    category: str       # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;另含派生值「简易装备」和表外装备的「骇客改件」
+    category: str       # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;合成材料按官方材料条目上的类别名(简易装备/钻石/?);表外装备另有「骇客改件」
     effect: str         # 效果纯文本(desc 剥富文本标签;\\n 为字面换行)
     stacking: bool      # 效果可叠加(「可叠加/叠加N层」→True;文本推断,实机抽检另账)
     source: str = ""    # plaza 稳定数字 id(溯源主键;icon URL 带资源 hash 会变,不可作键)
     recipes: tuple[tuple[str, ...], ...] = ()   # 官方合成路线(材料名组),多路线全收;空 = 该条无 compose(特权/固有等)
     props: tuple[tuple[str, str], ...] = ()     # 结构化基础属性 (属性名, 数值) —— plaza properties 直取
-    tags: tuple[str, ...] = ()                  # 标识(靠图标认得出是哪一族);名录和对应规则在 cw_equipment_tags_data,别处不写
+    basic_names: tuple[str, ...] = ()           # 基础名称(看图标就能叫出的名字);名录和对应规则在 cw_equipment_basic_names_data,别处不写
 
 
 def _eq(name: str, category: str, effect: str, stacking: bool, source: str = "",
         recipes: tuple[tuple[str, ...], ...] = (),
         props: tuple[tuple[str, str], ...] = (),
-        tags: tuple[str, ...] = ()) -> Equipment:
+        basic_names: tuple[str, ...] = ()) -> Equipment:
     return Equipment(name=name, category=category, effect=effect, stacking=stacking,
-                     source=source, recipes=recipes, props=props, tags=tags)
+                     source=source, recipes=recipes, props=props, basic_names=basic_names)
 
 
 EQUIP_TOOL_CATEGORY: str = '工具'

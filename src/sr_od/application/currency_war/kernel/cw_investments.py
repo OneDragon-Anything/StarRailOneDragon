@@ -3470,9 +3470,9 @@ ENV_GIFTS: dict[str, GiftGrant] = {
     # 后官方 7 类直落 + 派生类「简易装备」——官方分类表 plaza config
     # equip_category_list 无「简易」类,简易件在官方是合成材料层无独立
     # 条目,生成器 gen_equip_registry.py 从全部条目的 compose_list 子件
-    # 展开去重派生;旧「简易」类 8 件全部平移进新派生类,另并入旧「特殊」
-    # 类的蓝钻/红钻/垃圾袋 3 件成现值 11 件;卡文「随机简易装备/简易武装」
-    # 同指本池)。
+    # 展开去重派生;旧「简易」类 8 件全部平移进新派生类,现值 8 件;合成材料里的
+    # 红钻/蓝钻(类别「钻石」)和垃圾袋(类别「?」)不算简易装备——武装箱里拿不到
+    # 它们;卡文「随机简易装备/简易武装」同指本池)。
     # ⚠️ **v4.7 换赛季退役声明**:消失档羁绊轴的 10 条概念股(燃血/列车同行/
     # 银河学者/贝洛伯格/仙舟/狼狩/昼之半神/夜之半神/减益/战技点,id 1002/1004/
     # 1005/1006/1008/1009/1010/1011/1014/1016)随羁绊消费点迁移批退役——
@@ -3482,20 +3482,20 @@ ENV_GIFTS: dict[str, GiftGrant] = {
     # id 1001 效果原文直读:「追击」= desc【追击】直读(流派名,与羁绊
     # 注册表派生名同源);星级 1 = 先验(ENV_RANDOM_CHAR_GRANT_ASSUMPTION_KEYS);
     # 简易装备 1 件 = 单数叙述默认假设(ENV_CONCEPT_STOCK_ASSUMPTION_KEYS);
-    # 简易装备池 = category '简易装备' 现值 11 件(类别词口径见上方族模板声明)。
+    # 简易装备池 = category '简易装备' 现值 8 件(类别词口径见上方族模板声明)。
     '追击概念股': GiftGrant(chars_random_immediate=(RandomCharSpec(faction='追击', star=1),),
                             equips_random_immediate=('简易装备',)),
     # id 1003 效果原文直读:「能量」= desc【能量】直读(流派名,与羁绊
     # 注册表派生名同源);星级 1 = 先验(ENV_RANDOM_CHAR_GRANT_ASSUMPTION_KEYS);
     # 简易装备 1 件 = 单数叙述默认假设(ENV_CONCEPT_STOCK_ASSUMPTION_KEYS);
-    # 简易装备池 = category '简易装备' 现值 11 件。
+    # 简易装备池 = category '简易装备' 现值 8 件。
     '能量概念股': GiftGrant(chars_random_immediate=(RandomCharSpec(faction='能量', star=1),),
                             equips_random_immediate=('简易装备',)),
     # id 1012 效果原文直读:「击破」= desc【击破】直读(流派名,与羁绊
     # 注册表派生名同源);星级 1 = 先验(ENV_RANDOM_CHAR_GRANT_ASSUMPTION_KEYS);
     # 简易装备 1 件 = 单数叙述默认假设(ENV_CONCEPT_STOCK_ASSUMPTION_KEYS;
     # economy.md 四卡线索名单不含击破,身份零先验,fixed_hypothesis 家族键
-    # 已登记);简易装备池 = category '简易装备' 现值 11 件;采样域 = 牌库时点过滤
+    # 已登记);简易装备池 = category '简易装备' 现值 8 件;采样域 = 牌库时点过滤
     # (族级裁定 2026-10-28:未解锁专家不入候选;独立条目「姬子·启行」
     # schools 空非本域,勿混淆)。
     '击破概念股': GiftGrant(chars_random_immediate=(RandomCharSpec(faction='击破', star=1),),
@@ -3504,7 +3504,7 @@ ENV_GIFTS: dict[str, GiftGrant] = {
     # 羁绊注册表派生名同源);星级 1 = 先验(ENV_RANDOM_CHAR_GRANT_ASSUMPTION_
     # KEYS);简易装备 1 件 = 单数叙述默认假设(ENV_CONCEPT_STOCK_ASSUMPTION_KEYS;
     # economy.md 四卡线索名单不含群攻 = 装备身份零先验,均匀 v0 + 按卡固定
-    # 假说待校准);简易装备池 = category '简易装备' 现值 11 件。
+    # 假说待校准);简易装备池 = category '简易装备' 现值 8 件。
     '群攻概念股': GiftGrant(chars_random_immediate=(RandomCharSpec(faction='群攻', star=1),),
                             equips_random_immediate=('简易装备',)),
     # —— 邀请族首例(模式卡 T-63;后继邀请卡 T-64..T-82 逐卡套用本行形状,

@@ -34,8 +34,10 @@ from typing import TYPE_CHECKING, Any
 from cv2.typing import MatLike
 
 from one_dragon.utils.log_utils import log
+from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
+    basic_names_of,
+)
 from sr_od.application.currency_war.data.cw_equipment_data import get_equip
-from sr_od.application.currency_war.data.cw_equipment_tags_data import tags_of
 from sr_od.application.currency_war.kernel.cw_bond_equips import _recount_board
 from sr_od.application.currency_war.kernel.cw_game_state import BenchView, Unit
 from sr_od.application.currency_war.kernel.cw_obs_core import (
@@ -759,7 +761,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 'inliers': eq_inliers,
                 'advanced': is_advanced_equip(eq_info),
                 'badge': eq_badge,
-                'tags': tags_of(eq_name, eq_badge),
+                'basic_names': basic_names_of(eq_name, eq_badge),
                 'wear_only_by': wear_only_by(eq_name),
             })
         owned_equips = owned or None
@@ -843,16 +845,16 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '{kind: unit/supply_box/tome/bookcard/empty, unit: Unit dict 或 null, item: 占槽物品名或 null}'
              '+ capacity=9;unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;空读→None)',
-    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,badge,tags,wear_only_by};'
+    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,badge,basic_names,wear_only_by};'
                     '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'
                     '完整读数收店后取);'
-                    'category = 装备类别(简易装备/进阶装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件);'
+                    'category = 装备类别(简易装备/钻石/?/进阶装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件);'
                     'advanced = 类别是进阶装备或特权装备;'
                     '特权装备读成它原来的那件进阶装备(名字不带「·特权」,category 写「进阶装备」);'
                     'badge = 图标右下角认出的白色角标,按角标名报(欢愉 / 星核猎手 / 三瓣形 / 月牙;没认出 = 空字符串);'
-                    'tags = 这件装备带的标识(靠图标认得出是哪一族、哪一种变体):名字认出来时取装备定义里的标识,'
-                    '认出角标时再加上角标标出的标识(欢愉 → 阿哈装备,星核猎手 → 剧本装备,三瓣形 → 列车专件,月牙 → 骇客改件);'
-                    '标识只说它是哪一族,不表示谁能穿;'
+                    'basic_names = 这件装备的基础名称(看图标就能叫出的名字):名字认出来时带上它的类别,'
+                    '认出角标时再加上角标标出的名称(欢愉 → 阿哈装备,星核猎手 → 剧本装备,三瓣形 → 列车改件,月牙 → 骇客改件);'
+                    '基础名称只说看图能叫它什么,不表示谁能穿;'
                     'wear_only_by = 只能给谁装备,羁绊名或角色名的列表(按装备名字查;空列表 = 没查到限制,不等于谁都能穿);'
                     'name = unknown = 模板库里没有这件装备、认不出名字,只认出角标:category 空、cx/cy 是格子中心;'
                     '认角标只看样子、每种角标的样本很少:没认出不等于没有,拿不准自己看图'
