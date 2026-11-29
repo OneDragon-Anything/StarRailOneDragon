@@ -21,18 +21,18 @@ CwSelectProtagonist),做完锚定回备战,交回主循环。
   改动):``aura_side='left'``(= idx 0)+ 前排第一张预览卡(=
   画面档「前排-1」,前后台下标寻址同备战部署)。
 - 动作 node = ``CwSelectProtagonist(self.ctx, aura_side, source_row,
-  source_idx).execute()`` 原样消费(点卡选中/拖入主角槽/微距确认三步;
-  拖拽源按前后台槽位下标传给底层 op,坐标由它从画面档槽位 area 现读,
-  拖拽时序由它按货币战争拖拽统一口径发,op 零内部识别)。
+  source_idx).execute()`` 原样消费(点卡选中/拖入主角槽/微距确认/点替换弹窗
+  确认位四步;拖拽源按前后台槽位下标传给底层 op,坐标由它从画面档槽位 area
+  现读,拖拽时序由它按货币战争拖拽统一口径发,op 零内部识别)。目标角色带光环
+  时弹出的替换确认弹窗由底层 op 的第四步点掉(固定位置、不识别——弹窗出没出来
+  这一下都无害,详底层 op docstring),本 op 不处置弹窗。
 - 判效 node = 回备战标志在场 ∧ 光环屏标题 miss 双锚(**非 until 原语
   承载**——until 系 area 点击原语专属,本 op 动作经子 op execute 非点击
   原语)。判效 miss 不重试(换抓点/换角色重试是给拖拽缺陷打补丁,缺陷已
-  在底层 op 修),两种 miss 各自如实交外环:替换确认弹窗在场(目标角色
-  身上已带光环,要决策替换还是取消)= 带原因 round_fail;其余 = 确认未
-  生效 round_fail 带双锚现场。判效双锚过 = 选择落地:按本次抓点槽写
-  ``aura_slot`` + 按点选的光环卡序号写 ``chosen_aura``(选中光环标准名;
-  动作上报 ``report_action_aura_select_param`` 单一写函数,与备战帧光标
-  观察同字段互证;抓点落后排越值域跳写交观察收尾)。
+  在底层 op 修),带双锚现场 round_fail 交外环。判效双锚过 = 选择落地:按
+  本次抓点槽写 ``aura_slot`` + 按点选的光环卡序号写 ``chosen_aura``(选中
+  光环标准名;动作上报 ``report_action_aura_select_param`` 单一写函数,与
+  备战帧光标观察同字段互证;抓点落后排越值域跳写交观察收尾)。
   **固定选左卡 + 板已满 + 左卡是「占用 2 团队规模」光环 = 超限态**(出战
   被游戏静默拒绝;备战帧读出 X > Y 由出战前规模超限守卫拦下,解除动作归
   策略侧)——光环代价进状态容器后此形态可算,选哪张卡的决策升级位同上。
@@ -77,11 +77,6 @@ if TYPE_CHECKING:
 
 #: 分诊/判效跨档锚(回备战标志;area 在备战档)。
 A_PREP_BACK: str = '备战标识-购买经验'
-#: 替换确认弹窗(目标角色身上已带光环时,点确认后弹出)的画面与身份锚。
-AURA_REPLACE_POPUP_SCREEN: str = '货币战争-主角光环选择-替换确认'
-AURA_REPLACE_POPUP_ANCHOR: str = '标识-替换确认文案'
-#: 判效 miss 的失败原因词:替换确认弹窗在场(要决策替换还是取消,交外环处置)。
-STATUS_REPLACE_POPUP: str = '替换确认弹窗在场,交外环处置'
 
 #: 光环卡侧 → ``aura_select_opts`` 序号(画面物理序:左 = idx 0,右 = idx 1;
 #: 选择记账按序号取名,上报层零名字转换)。
@@ -184,11 +179,7 @@ class CwScreenAuraSelect(CwOperation):
         """判效双锚:回备战标志在场 ∧ 光环屏标题消失(**非 until 原语承载**,
         见模块 docstring)。miss 不重试——拖拽时序已按货币战争拖拽统一口径
         (按下先停再移),确认没落地是事实而非偶发,换抓点/换角色重试是在
-        给缺陷打补丁。两种 miss 各自如实交外环:
-
-        - 替换确认弹窗在场(目标角色身上已带光环):这是要决策的事(替换还是
-          取消),不是动作失败——带原因交回,由外环处置弹窗;
-        - 其余 miss:确认未生效,带双锚现场交回。"""
+        给缺陷打补丁。miss 时如实交外环,带双锚现场。"""
         screen = self.last_screenshot
         back = self.round_by_find_area(screen, '货币战争-备战', A_PREP_BACK,
                                        crop_first=False).is_success
@@ -198,10 +189,5 @@ class CwScreenAuraSelect(CwOperation):
             self._report_aura_slot()
             return self.round_success('已回备战(判效双锚过,交回主循环)',
                                       wait=2.0)
-        popup = self.round_by_find_area(
-            screen, AURA_REPLACE_POPUP_SCREEN, AURA_REPLACE_POPUP_ANCHOR,
-            crop_first=False).is_success
-        if popup:
-            return self.round_fail(STATUS_REPLACE_POPUP)
         return self.round_fail(
             f'光环确认未生效(判效双锚 miss:back={back} aura_gone={aura_gone})')
