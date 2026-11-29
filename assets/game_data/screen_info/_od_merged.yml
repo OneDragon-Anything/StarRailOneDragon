@@ -15949,3 +15949,91 @@
     - 630
     text: 确认选择
     lcs_percent: 0.5
+- screen_id: cw_dream_interweave_dance
+  screen_name: 货币战争-备战-梦境交织共舞
+  pc_alt: false
+  area_list:
+  - area_name: 标题文本
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 690
+    - 50
+    - 1412
+    - 102
+    text: 梦境交织
+    lcs_percent: 0.5
+  - area_name: 副标题文本
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 808
+    - 120
+    - 1302
+    - 155
+    text: 选择2个角色进行共舞
+    lcs_percent: 0.5
+  - area_name: 候选卡-1
+    area_type: none
+    pc_rect:
+    - 816
+    - 178
+    - 1040
+    - 382
+  - area_name: 候选卡-2
+    area_type: none
+    pc_rect:
+    - 1055
+    - 178
+    - 1279
+    - 382
+  - area_name: 按钮-详情-1
+    area_type: none
+    pc_rect:
+    - 812
+    - 392
+    - 1015
+    - 430
+  - area_name: 按钮-详情-2
+    area_type: none
+    pc_rect:
+    - 1052
+    - 392
+    - 1255
+    - 430
+  - area_name: 红提示条
+    area_type: text
+    pc_rect:
+    - 1300
+    - 500
+    - 1686
+    - 542
+    text: 请选择2名共舞的角色
+    lcs_percent: 0.5
+  - area_name: 按钮-确认选择
+    area_type: text
+    pc_rect:
+    - 1295
+    - 545
+    - 1688
+    - 602
+    text: 确认选择
+    lcs_percent: 0.5
+  - area_name: 选中标记-1
+    area_type: text
+    pc_rect:
+    - 816
+    - 170
+    - 1040
+    - 222
+    text: 已选择
+    lcs_percent: 0.5
+  - area_name: 选中标记-2
+    area_type: text
+    pc_rect:
+    - 1055
+    - 170
+    - 1279
+    - 222
+    text: 已选择
+    lcs_percent: 0.5
