@@ -1,0 +1,6 @@
+sub_dir: currency_war
+template_id: cw_chimera_jiao_tang_juan
+template_name: 胶糖卷横幅头像(奇兽花园横幅识别模板)
+template_shape: rectangle
+auto_mask: true
+point_list: []

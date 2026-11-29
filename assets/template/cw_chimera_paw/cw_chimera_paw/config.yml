@@ -1,0 +1,6 @@
+sub_dir: currency_war
+template_id: cw_chimera_paw
+template_name: 奇兽花园空位爪印(奇兽花园横幅识别模板)
+template_shape: rectangle
+auto_mask: true
+point_list: []
