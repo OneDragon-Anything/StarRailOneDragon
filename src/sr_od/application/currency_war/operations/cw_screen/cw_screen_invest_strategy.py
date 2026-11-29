@@ -124,8 +124,8 @@ class CwScreenInvestStrategy(CwOperation):
     ENTRY_REPROBE_TIMES: ClassVar[int] = 4
     ENTRY_REPROBE_WAIT_S: ClassVar[float] = 0.8
     # 逐卡刷新圆钮 = 「刷新次数N」文本中心 + 固定偏移(文本锚定;
-    # 单帧证据不足判文本漂移形态,固定 area 不可行——遭遇屏 _REFRESH_BTN_DX
-    # 先例)。偏移实测收尾(V7,归档帧 sr-od-test/screens/货币战争-投资策略/
+    # 单帧证据不足判文本漂移形态,固定 area 不可行——遭遇屏同族先例
+    # cw_node_obs.ENCOUNTER_REFRESH_BTN_DX)。偏移实测收尾(V7,归档帧 sr-od-test/screens/货币战争-投资策略/
     # default.webp CV 环亮像素质心):钮心 x≈{388,887,1386}、计数文本中心
     # x≈{477,975,1474}(y 同带 ≈855)→ dx ≈ −88。偏移错 → 刷新未命中,
     # 重读=原卡名集,重决策结果天然等价(能力退化非事故,复测即修)。

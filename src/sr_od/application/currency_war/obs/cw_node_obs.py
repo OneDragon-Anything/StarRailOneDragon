@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 
 from cv2.typing import MatLike
 
@@ -112,6 +113,42 @@ def read_encounter_refresh_count(ctx: SrContext, screen: MatLike) -> tuple[int, 
             continue
         return int(m.group(1)), (int(mrl.max.center.x), int(mrl.max.center.y))
     return None
+
+
+#: 分支刷新圆钮相对「剩余次数:N」文字中心的横向偏移(像素;圆钮在文字左边)。
+#: 归档帧 sr-od-test/screens/货币战争-遭遇节点/default.webp 上模板匹配与轮廓两种办法量的:
+#: 圆钮中心 ≈(671,899)、文字中心 ≈(771,897)。画面 op 的刷新点击和给 agent 的点击点都从这
+#: 里取;偏移错 = 刷新点不中,画面 op 结束本次访问后外循环重进重读。
+ENCOUNTER_REFRESH_BTN_DX: int = -100
+
+
+@dataclass
+class EncounterFrameReading:
+    """遭遇节点一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
+
+    Attributes:
+        options: 候选卡(难度档 + 奖励),画面从左到右;一张都没读到 = 空表。
+        refresh_left: 「剩余次数:N」里的 N;读缺 = None。
+        refresh_point: 「剩余次数:N」文字的中心;读缺 = None。
+    """
+
+    options: list[EncounterOption] = field(default_factory=list)
+    refresh_left: int | None = None
+    refresh_point: tuple[int, int] | None = None
+
+
+def read_encounter_frame(ctx: SrContext, screen: MatLike) -> EncounterFrameReading:
+    """认一遍:从一张遭遇节点截图读出全部读数。
+
+    不点击、不截图、不写状态——写状态在 ``observe_encounter_screen``。
+    候选与剩余次数在同一帧上各读一次。
+    """
+    rd = read_encounter_refresh_count(ctx, screen)
+    return EncounterFrameReading(
+        options=read_encounter_options(ctx, screen),
+        refresh_left=(rd[0] if rd is not None else None),
+        refresh_point=(rd[1] if rd is not None else None),
+    )
 
 
 # ===== 投资策略/投资环境 刷新计数 reader(观察通道)=====

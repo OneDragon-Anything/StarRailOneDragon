@@ -38,12 +38,13 @@
 形态(迭代-screen-op-flat-report;3.3 扩围修订 = 迭代
 -event-refresh-unify-supply-pick):观察 node + 决策动作 node
 两段直继承 SrOperation。观察 node = 画面身份门(标识-遭遇节点,miss =
-round_fail 返回主循环重新判定)→ 门命中即用 node runner 帧一次读(候选 +
-剩余次数,同帧同源;**入口 2s 稳定期已删**,用户裁定:原
+round_fail 返回主循环重新判定)→ 门命中即调底层函数 ``observe_encounter_screen``
+一次(``analyze_screen`` 在遭遇节点画面上写状态的入口调的也是它,识别单一源;
+读法住 ``obs/cw_node_obs``:候选 + 剩余次数同帧同源;**入口 2s 稳定期已删**,用户裁定:原
 「返回备战界面出现后 2s 才稳定」口径废弃;候选读缺的失败安全 = act 空候选零点击终结返回主循环重新识别画面,
-禁盲选确认——选卡确认不可逆消耗本节点)→ ``report_screen_encounter_obs``
-落状态容器 ``encounter`` + ``encounter_refresh_left``(空候选整函数早退不写
-含 left,闸在 report 内;match/gs 缺席的局外兜底路径跳过 report)→ obs +
+禁盲选确认——选卡确认不可逆消耗本节点)→ 底层函数经 ``report_screen_encounter_obs``
+落状态容器 ``encounter`` + ``encounter_refresh_left``(空候选不写,
+闸在 report 内;有对局上下文就写,局外不写)→ obs +
 刷新文本识别标志挂实例属性进决策 node。决策动作 node = 零参决策(候选自
 状态容器槽)+ **点击发出后即结束本次访问**(投资两屏/补给 3.1 同形态,落地复查已停用):
 刷新 = 点钮一次 + 2s → ``round_success`` 结束本次访问 / 选卡 = 派发确认链
@@ -63,6 +64,8 @@ cw_encounter_selection.py::claim_encounter_reward)。sim 分支:刷新链不
 适用(sim 无遭遇刷新执行面,正本 = sim/sim-wiring.md 节点屏刷新剩余呈现行);遭遇选档决策有 sim
 消费段,判据等价支撑 = kernel 判据函数 + 实机已登记行为测试。
 """
+from __future__ import annotations
+
 import time
 from typing import TYPE_CHECKING, ClassVar
 
@@ -73,53 +76,56 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_screen_report.encounter import (
     CwScreenEncounterObs,
-    report_screen_encounter_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickEncounterParam,
     CwActionRefreshNodeOptionsParam,
 )
 from sr_od.application.currency_war.obs.cw_node_obs import (
-    read_encounter_options,
-    read_encounter_refresh_count,
+    ENCOUNTER_REFRESH_BTN_DX,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_encounter_observer import (
+    ENCOUNTER_SCREEN,
+    observe_encounter_screen,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
-    pass
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 
 class CwScreenEncounter(CwOperation):
     """遭遇节点二选一:decide_encounter 选卡(必要时先分支刷新)→ 点卡选中 + 选择确认。
     起点:货币战争-遭遇节点二选一画面;终点:选卡并确认完成,画面离开(返回主循环)。"""
 
-    SCREEN_NAME: ClassVar[str] = '货币战争-遭遇节点'   # screen_info 画面(currency_war_encounter.yml)
-    # 分支刷新圆钮 = 「剩余次数:N」文本左侧固定偏移。归档帧
-    # sr-od-test/screens/货币战争-遭遇节点/default.webp CV 双法实测:圆钮 ≈(671,899)、
-    # 文本识别标志中心 ≈(771,899) → 偏移 = -100px;偏移错 → 刷新未命中,结束本次访问后
-    # 外循环重进 = 入口重建重读,失败安全。
-    _REFRESH_BTN_DX: ClassVar[int] = -100
+    SCREEN_NAME: ClassVar[str] = ENCOUNTER_SCREEN   # screen_info 画面(currency_war_encounter.yml)
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-遭遇节点')
         # 观察结果(观察 node 产物,决策动作 node 消费;options 空 = 读缺)。
         self._obs: CwScreenEncounterObs | None = None
-        # 刷新文本识别标志(观察 node 产物;read_encounter_refresh_count 返回
-        # 的「剩余次数:N」文本中心 (x,y);读缺 = None,刷新分支走闸拒绝面)。
+        # 刷新文本识别标志(观察 node 产物;「剩余次数:N」文本中心 (x,y);
+        # 读缺 = None,刷新分支走闸拒绝面)。
         self._refresh_point: tuple[int, int] | None = None
+
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """画面身份门 + node runner 帧一次读 → report 落状态容器。
+        """画面身份门 + 调底层函数一次 → 决策动作。
 
         门 miss = round_fail 早退返回主循环重新判定(现役首闸同 status)。
-        门命中即用 node runner 帧一次读(候选 + 剩余次数,同帧同源;
+        门命中即调底层函数 ``observe_encounter_screen`` 一次(候选 + 剩余次数同帧同源;
         用户裁定 入口 2s 稳定期删除;候选读缺的失败安全 =
-        act 空候选零点击终结返回主循环重新识别画面)→ ``report_screen_encounter_obs``
+        act 空候选零点击终结返回主循环重新识别画面)——它经 ``report_screen_encounter_obs``
         落状态容器 ``encounter`` + ``encounter_refresh_left``(空候选不写,
-        闸在 report 内)。"""
+        闸在 report 内;有对局上下文就写)。"""
         screen = self.last_screenshot
         # live:改 id_mark area(标识-遭遇节点)—— OCR「遭遇其一」在截断帧(「遭遇其」)miss;
         # 独立屏已实测确认(返回备战界面右上,同补给/投资策略)。
@@ -134,19 +140,12 @@ class CwScreenEncounter(CwOperation):
         return self.round_success(wait=0)
 
     def _observe_live(self) -> CwScreenEncounterObs:
-        """live 观察读链(读屏点改道原样迁移;sim 生成器产物不走本链)。"""
-        screen = self.last_screenshot
-        _rd = read_encounter_refresh_count(self.ctx, screen)
-        obs = CwScreenEncounterObs(
-            options=read_encounter_options(self.ctx, screen),
-            refresh_left=(_rd[0] if _rd is not None else None),
-            screen=screen)
-        self._refresh_point = _rd[1] if _rd is not None else None
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            report_screen_encounter_obs(_gs, obs)
-        return obs
+        """live 观察读链:调底层函数 ``observe_encounter_screen`` 一次(认一遍 + 上报),
+        记下刷新文本识别标志供刷新分支用。sim 生成器产物不走本链。"""
+        result = observe_encounter_screen(
+            self.ctx, self.last_screenshot, session=self._session())
+        self._refresh_point = result.reading.refresh_point
+        return result.encounter
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=10)
@@ -215,7 +214,7 @@ class CwScreenEncounter(CwOperation):
             # 覆盖写、零重决策——新选项由外循环重进后的入口观察现读
             # 承载。点偏/无布局 → 结束后重进重读,失败安全。
             target = Point(
-                self._refresh_point[0] + CwScreenEncounter._REFRESH_BTN_DX,
+                self._refresh_point[0] + ENCOUNTER_REFRESH_BTN_DX,
                 self._refresh_point[1])
             log.info('[cw-encounter] 建议刷新 → 圆钮@(%d,%d)(文本锚定)'
                      ' 点钮一次后终结交回', target.x, target.y)
