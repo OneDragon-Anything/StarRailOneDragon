@@ -133,6 +133,8 @@ class CwScreenBoxPick(CwOperation):
             log.warning('[cw][boxpick] 观察标准化门失败:卡名转换不到标准'
                         '注册名(零写零上报,交回重观察)')
             return self.round_fail('卡名标准化失败(零写零上报,交回重观察)')
+        # 两道闸已过 = 读到且全部纠回,载荷必在(底层函数只在这两条失败路径上留 None)
+        assert result.box_pick is not None
         return result.box_pick
 
     def _session(self) -> StrategySession | None:

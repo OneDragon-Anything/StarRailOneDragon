@@ -107,6 +107,10 @@ def observe_bookcard_screen(
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
     一步都不写——一张旧图的读数不属于正在跑的那一局。
 
+    写门 = 「有 session 就写」,容器取口 :func:`gs_of_ctx`(优先 ``ctx.cw_match.gs``,缺省时按 session
+    惰性建旁表容器)。有 session 但 ``gs`` 没填的直构场景也会写(旁表容器);生产漏斗在装配口
+    绑好 ``gs``,同一实例。
+
     Args:
         ctx: 运行上下文。
         screen: 画面(RGB,1920×1080)。
