@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 # __all__ 告知 ruff 这些 re-export 非 unused(F401)
 __all__ = ['Equipment', 'EQUIPMENTS', 'EQUIPMENT_ROSTER', 'get_equip', 'load_equip_templates', 'read_equips',
            'read_equip_grid', 'read_equip_count', 'EquipCell', 'EquipGrid', 'EquipHit', 'equip_grid_of',
-           'read_equips_cached', 'clear_equip_grid_cache', 'is_advanced_equip',
+           'read_equips_cached', 'clear_equip_grid_cache', 'is_advanced_equip', 'wear_only_by',
            'EQUIP_UNKNOWN', 'equip_icon_top_y', 'EquippedLog', 'write_equipped_logs',
            'load_equip_tm_grays', 'read_equipped_below', 'ensure_equip_tm_templates', 'ensure_equip_sift_templates']
 
@@ -110,10 +110,10 @@ _EQUIP_SCALES_FULL: tuple[float, ...] = tuple(round(0.60 + 0.02 * i, 2) for i in
 _EQUIP_OCC_THR: float = 0.62
 
 
-#: 装备区一件的读数 ``(名字, 格心坐标, 分数, 是不是阿哈装备)``,给消费方用的形态(:func:`read_equips` /
-#: :func:`read_equips_cached` 的返回元素)。分数 = 模板匹配响应乘 100 取整;最后一个元素的意思见 :class:`EquipCell`
-#: 的 ``aha_bond``。材料带的格子和旧路径(``_read_equips_sift``)不认角标,恒为 False。
-EquipHit = tuple[str, tuple[int, int], int, bool]
+#: 装备区一件的读数 ``(名字, 格心坐标, 分数, 角标)``,给消费方用的形态(:func:`read_equips` / :func:`read_equips_cached`
+#: 的返回元素)。分数 = 模板匹配响应乘 100 取整;最后一个元素 = 图标右下角认出的角标名,见 :class:`EquipCell` 的 ``badge``。
+#: 材料带的格子和旧路径(``_read_equips_sift``)不认角标,恒为空字符串。
+EquipHit = tuple[str, tuple[int, int], int, str]
 
 
 @dataclass
@@ -131,12 +131,14 @@ class EquipCell:
     col: int
     cx: int
     cy: int
-    name: str | None      # 占用 = 模板规范名;空 = None
+    #: 占用 = 模板规范名;空 = None;认不出名字、只认出角标的占用格 = ``EQUIP_UNKNOWN``(它的 ``score`` 是不到占用线的
+    #: 最高响应,没有参考价值)。
+    name: str | None
     score: float          # TM 最高响应(TM_CCOEFF_NORMED);占用判定阈 = _EQUIP_OCC_THR
     count: str | None = None  # row1 堆叠数量('1'-'5'/'∞');仅 read_equip_count 填充
-    #: 羁绊「欢愉」的阿哈装备:图标右下角认出白色面具角标(认法见 ``_EQUIP_AHA_BADGE_*``)。只认角标、
-    #: 不看名字,给看读数的一方参考;材料带不认,恒 False。
-    aha_bond: bool = False
+    #: 图标右下角认出的角标名(``_EQUIP_CORNER_BADGES`` 的键);没认出 = 空字符串。只认角标、不看名字,
+    #: 给看读数的一方参考;材料带不认,恒为空字符串。
+    badge: str = ''
 
 
 def _scaled_template_cache(templates: dict) -> dict[float, list[tuple[str, np.ndarray]]]:
@@ -186,6 +188,22 @@ def _classify_cell(crop: np.ndarray, scaled: dict[float, list[tuple[str, np.ndar
     return best
 
 
+def _best_of_others(crop: np.ndarray, scaled: dict[float, list[tuple[str, np.ndarray]]],
+                    name: str | None) -> float:
+    """同一块裁片里,除 ``name`` 以外的模板在全部尺度上的最高分(第二名)。"""
+    best = -1.0
+    for pool in scaled.values():
+        for n, tg in pool:
+            if n == name:
+                continue
+            th, tw = tg.shape
+            if th >= crop.shape[0] or tw >= crop.shape[1]:
+                continue
+            r = cv2.matchTemplate(crop, tg, cv2.TM_CCOEFF_NORMED)
+            best = max(best, float(r.max()))
+    return best
+
+
 # 特权变体仲裁:基础/·特权 变体仅框色不同(灰 vs 金),灰度 TM 分不开(实测 随便骰子对:
 # 基础 0.925 vs 特权 0.854 而 GT=特权)。环带饱和度仲裁:金框 S~175 / 其余 ≤92,阈 130。
 _EQUIP_VARIANT_SUFFIX: str = '·特权'
@@ -217,98 +235,125 @@ def _variant_arbitrate(screen: MatLike, cx: int, cy: int, name: str,
     return name
 
 
-# ===== 羁绊「欢愉」的阿哈装备:装备栏图标右下角的白色面具角标 =====
-# 阿哈装备的图标本体就是某件普通装备的图,右下角多压一个白色笑脸面具的小角标。角标压住图标的一角,带着它认名字
-# 分数会掉(以太钻头:带着角标 0.66,贴着占用线;盖掉角标再认 0.88),所以认出角标的格子先把角标盖掉再认名字。
-# 认法:图标右下角一带取白色像素(三个通道都不低于 ``_EQUIP_AHA_BADGE_WHITE``)成二值图;拿官方面具角标的形状
-# (透明通道)缩到几种宽度,在这一带上做归一化相关,最高分过 ``_EQUIP_AHA_BADGE_MIN`` 才算认出。
-#: 官方面具角标(白色图形 + 透明底),只用它的透明通道当形状。
-_EQUIP_AHA_BADGE_TEMPLATE: Path = Path('assets') / 'template' / 'cw_equip_corner' / '阿哈.png'
-#: 试的面具宽度(像素)。实机量到的面具宽 21–25 像素,两头各多试几像素。
-_EQUIP_AHA_BADGE_WIDTHS: tuple[int, ...] = tuple(range(18, 28))
-_EQUIP_AHA_BADGE_WHITE: int = 190
-#: 认出的最低分(归一化相关)。实机备战画面普查(回归样本见 sr-od-test ``test_cw_equipment.py`` 的
-#: ``owned_bar_aha_bond``):带角标的格子 0.89,其余装备栏格子最高 0.55,两边离 0.75 都有余量。
-#: 带角标的样本只有一件阿哈装备的一帧:别的阿哈装备的角标是不是同一个样子、同一个大小,没有样本。
-_EQUIP_AHA_BADGE_MIN: float = 0.75
-#: 找角标的范围,相对图标中心的 ``(左, 上, 右, 下)``,右、下不含(和切片的写法一致)。角标在图标右下角,
-#: 图标约 70 像素宽:右、下各留到 +40,左、上只留到 -4,邻格的角标落不进来。
-_EQUIP_AHA_BADGE_ROI: tuple[int, int, int, int] = (-4, -4, 40, 40)
+# ===== 装备栏图标右下角的角标 =====
+# 有的装备图标右下角压着一个白色小角标:阿哈装备带一张白色笑脸面具,星核猎手羁绊发的装备带一个白色方块(和官方攻略广场上
+# 星核猎手羁绊的图标是同一张图);另有两种白色角标(三瓣形、月牙)只按样子记名,是什么意思没有核实。
+# 角标压住图标的一角,带着它认名字分数会掉(以太钻头带着面具 0.66,贴着占用线;盖掉 0.88),所以认出角标的格子
+# 先把角标盖掉再认名字。认不出名字的装备,认出角标就知道这一格有东西,照样报出来。
+# 认法:图标右下角一带取白色像素(三个通道都不低于 ``_EQUIP_CORNER_WHITE``)成二值图;拿角标图的形状(透明通道)缩到
+# 几种宽度,在这一带上做归一化相关,最高分过 ``_EQUIP_CORNER_MIN`` 才算认出;几种角标里取分最高的那种。
+#: 角标图所在的目录(白色图形 + 透明底,只用透明通道当形状)。
+_EQUIP_CORNER_DIR: Path = Path('assets') / 'template' / 'cw_equip_corner'
+#: 认的几种角标:键 = 报出去的角标名,值 = 角标图的文件名。每种都有实机样本:欢愉 = 武装箱弹窗的候选装备和装备栏里的格子;
+#: 星核猎手 = 装备栏里的斩首行动、流星飞翼、天基轨道炮、虫洞掘进钻头、很硬的甲、反重力皮靴;
+#: 三瓣形(圆脑袋、头顶三叉、两边各伸一只手)= 装备栏里的领航旗帜;
+#: 月牙(月牙加三个小方块)= 装备栏里三种认不出名字的装备(紫色卡带、画着蓝色小鸟的盾牌、粉色的像书或盒子的)。
+#: 三瓣形和官方攻略广场上全部羁绊的图标逐个比过形状,和哪个都不像(开拓银轨的图标是另一张图),别按羁绊名理解它。
+#: 黄金大饭店的角标图(文件「未实证角标-3」)还没有实机样本,没放进来看。
+_EQUIP_CORNER_BADGES: dict[str, str] = {
+    '欢愉': '阿哈.png',
+    '星核猎手': '星核猎手.png',
+    '三瓣形': '三瓣形.png',
+    '月牙': '月牙.png',
+}
+#: 试的角标宽度(像素)。实机量到的角标宽 19–25 像素,两头各多试几像素。
+_EQUIP_CORNER_WIDTHS: tuple[int, ...] = tuple(range(16, 30))
+_EQUIP_CORNER_WHITE: int = 190
+#: 认出的最低分(归一化相关)。实机备战画面普查(回归样本见 sr-od-test ``test_cw_equipment.py`` 的 ``_BAR_EXPECT``):
+#: 四种角标在带它的格子上最低 0.79,在别的格子(读出东西的和空格)里最高 0.56,0.75 取在两堆中间。
+#: 每种角标的实机样本都很少(一到六件装备):同一种角标在别的装备上是不是同一个大小,样本不多。
+_EQUIP_CORNER_MIN: float = 0.75
+#: 找角标的范围,相对给定中心的 ``(左, 上, 右, 下)``,右、下不含(和切片的写法一致)。角标在图标右下角,图标约 70 像素宽。
+#: 右、下留到 +48 / +54 而不是刚好盖住角标:网格里写的格心比图标真正的中心偏上 1–10 像素(越靠下的行偏得越多),
+#: 认不出名字的格子只能按网格格心找,最下面一行的角标下沿到 +54 才落得进来(存档里第 6 行的三个角标,范围到 +40 时
+#: 分数只有 0.61–0.64,到 +54 是 0.88–0.91)。左、上和右、下的余量都够不着邻格的角标:下一行在 75 像素以外,
+#: 左邻格的角标在它自己的右下角。存档备战画面里(读出东西的格子和空格都算)这个范围内不到线的最高分 0.56。
+_EQUIP_CORNER_ROI: tuple[int, int, int, int] = (-4, -4, 48, 54)
 #: 盖角标时涂的颜色(灰度,= 装备栏格子的底色)和框外再放宽的像素数。
-_EQUIP_AHA_BADGE_FILL: int = 22
-_EQUIP_AHA_BADGE_COVER_PAD: int = 2
-_AHA_BADGE_SHAPES: list[tuple[int, np.ndarray]] | None = None
+_EQUIP_CORNER_FILL: int = 22
+_EQUIP_CORNER_COVER_PAD: int = 2
+#: 靠角标才知道有东西的格子,盖掉角标后认出的名字至少要比第二名高多少(归一化相关分之差)。存档的备战画面里(逐格看图
+#: 核对过):靠角标认出的真名字只有一件(反重力皮靴,0.72,领先 0.38);模板库里没有的装备盖掉角标后碰上的名字领先
+#: 都不到 0.07(一面盾牌被认成光能盾牌 0.65,领先 0.01–0.06;一件卡带 0.61,领先 0.02)。0.20 取在两堆中间。
+_EQUIP_BADGE_NAME_LEAD: float = 0.20
+_CORNER_BADGE_SHAPES: dict[str, list[tuple[int, np.ndarray]]] | None = None
 
 
-def _aha_badge_shapes() -> list[tuple[int, np.ndarray]]:
-    """面具角标的形状模板 ``[(宽度, 0 到 1 的浮点形状图)]``:第一次用的时候加载,以后复用;模板文件缺 → 空列表(认不出角标)。
+def _corner_badge_shapes() -> dict[str, list[tuple[int, np.ndarray]]]:
+    """各种角标的形状模板 ``{角标名: [(宽度, 0 到 1 的浮点形状图), ...]}``:第一次用的时候加载,以后复用;
+    某张角标图缺失或读不出透明通道 → 这一种不认(不在返回的字典里)。
 
     角标图按原样读(保留透明通道;这里只取透明通道当形状,颜色通道不往外传),裁到图形的外接框,再按
-    ``_EQUIP_AHA_BADGE_WIDTHS`` 各缩一份。重复加载结果相同,多线程同时调也无害。
+    ``_EQUIP_CORNER_WIDTHS`` 各缩一份。重复加载结果相同,多线程同时调也无害。
     """
-    global _AHA_BADGE_SHAPES
-    if _AHA_BADGE_SHAPES is None:
-        path = get_project_root() / _EQUIP_AHA_BADGE_TEMPLATE
-        img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_UNCHANGED) if path.is_file() else None
-        shapes: list[tuple[int, np.ndarray]] = []
-        if img is not None and img.ndim == 3 and img.shape[2] == 4:
-            alpha = img[..., 3].astype(np.float32)
-            ys, xs = np.nonzero(alpha >= 128)
-            if len(xs) > 0:
-                shape = alpha[ys.min():ys.max() + 1, xs.min():xs.max() + 1] / 255.0
-                sh, sw = shape.shape
-                for w in _EQUIP_AHA_BADGE_WIDTHS:
-                    h = max(1, int(round(sh * w / sw)))
-                    shapes.append((w, cv2.resize(shape, (w, h), interpolation=cv2.INTER_AREA)))
-        _AHA_BADGE_SHAPES = shapes
-    return _AHA_BADGE_SHAPES
+    global _CORNER_BADGE_SHAPES
+    if _CORNER_BADGE_SHAPES is None:
+        out: dict[str, list[tuple[int, np.ndarray]]] = {}
+        for owner, filename in _EQUIP_CORNER_BADGES.items():
+            path = get_project_root() / _EQUIP_CORNER_DIR / filename
+            img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_UNCHANGED) if path.is_file() else None
+            shapes: list[tuple[int, np.ndarray]] = []
+            if img is not None and img.ndim == 3 and img.shape[2] == 4:
+                alpha = img[..., 3].astype(np.float32)
+                ys, xs = np.nonzero(alpha >= 128)
+                if len(xs) > 0:
+                    shape = alpha[ys.min():ys.max() + 1, xs.min():xs.max() + 1] / 255.0
+                    sh, sw = shape.shape
+                    for w in _EQUIP_CORNER_WIDTHS:
+                        h = max(1, int(round(sh * w / sw)))
+                        shapes.append((w, cv2.resize(shape, (w, h), interpolation=cv2.INTER_AREA)))
+            if shapes:
+                out[owner] = shapes
+        _CORNER_BADGE_SHAPES = out
+    return _CORNER_BADGE_SHAPES
 
 
-def _find_aha_badge(screen: MatLike, cx: int, cy: int) -> tuple[int, int, int, int] | None:
-    """装备栏一格的图标右下角有没有阿哈装备的面具角标。
+def _find_corner_badge(screen: MatLike, cx: int, cy: int) -> tuple[str, tuple[int, int, int, int]] | None:
+    """装备栏一格的图标右下角有没有认得的角标。
 
     :param screen: 备战画面截图(RGB,1080p)。
     :param cx, cy: 图标中心的全图坐标。
-    :return: 有 → 角标的框 ``(x1, y1, x2, y2)``(含端点,全图坐标);没有 → None。
+    :return: 有 → ``(角标名, 角标的框 (x1, y1, x2, y2))``,框含端点、全图坐标;没有 → None。
     """
-    shapes = _aha_badge_shapes()
-    if not shapes:
+    shapes_by = _corner_badge_shapes()
+    if not shapes_by:
         return None
     h, w = screen.shape[:2]
-    left, top, right, bottom = _EQUIP_AHA_BADGE_ROI
+    left, top, right, bottom = _EQUIP_CORNER_ROI
     x1, y1 = max(0, cx + left), max(0, cy + top)
     x2, y2 = min(w, cx + right), min(h, cy + bottom)
     crop = screen[y1:y2, x1:x2]
-    white = (crop.min(axis=2) >= _EQUIP_AHA_BADGE_WHITE).astype(np.float32)
-    best_score, best_box = -1.0, (0, 0, 0, 0)
-    for _w, shape in shapes:
-        th, tw = shape.shape
-        if th >= white.shape[0] or tw >= white.shape[1]:
-            continue
-        r = cv2.matchTemplate(white, shape, cv2.TM_CCOEFF_NORMED)
-        r = np.where(np.isfinite(r), r, -1.0)
-        iy, ix = np.unravel_index(int(r.argmax()), r.shape)
-        if float(r[iy, ix]) > best_score:
-            best_score = float(r[iy, ix])
-            best_box = (x1 + int(ix), y1 + int(iy), x1 + int(ix) + tw - 1, y1 + int(iy) + th - 1)
-    return best_box if best_score >= _EQUIP_AHA_BADGE_MIN else None
+    white = (crop.min(axis=2) >= _EQUIP_CORNER_WHITE).astype(np.float32)
+    best: tuple[float, str, tuple[int, int, int, int]] = (-1.0, '', (0, 0, 0, 0))
+    for owner, shapes in shapes_by.items():
+        for _w, shape in shapes:
+            th, tw = shape.shape
+            if th >= white.shape[0] or tw >= white.shape[1]:
+                continue
+            r = cv2.matchTemplate(white, shape, cv2.TM_CCOEFF_NORMED)
+            r = np.where(np.isfinite(r), r, -1.0)
+            iy, ix = np.unravel_index(int(r.argmax()), r.shape)
+            if float(r[iy, ix]) > best[0]:
+                best = (float(r[iy, ix]), owner,
+                        (x1 + int(ix), y1 + int(iy), x1 + int(ix) + tw - 1, y1 + int(iy) + th - 1))
+    return (best[1], best[2]) if best[0] >= _EQUIP_CORNER_MIN else None
 
 
-def _cover_aha_badge(screen: MatLike, crop: np.ndarray, box: tuple[int, int, int, int],
-                     cx: int, cy: int) -> None:
+def _cover_corner_badge(screen: MatLike, crop: np.ndarray, box: tuple[int, int, int, int],
+                        cx: int, cy: int) -> None:
     """把角标在格子的灰度裁片上涂成格子底色(原地改 ``crop``),后面认名字时就不受角标影响。
 
     :param screen: 备战画面截图,只用来取画面大小(裁片靠画面边缘时会被截,左上角要按截过的算)。
     :param crop: 格子的灰度裁片(``_gray_crop(screen, cx, cy)`` 的结果)。
-    :param box: 角标的框(全图坐标,含端点),四周再放宽 ``_EQUIP_AHA_BADGE_COVER_PAD`` 像素。
+    :param box: 角标的框(全图坐标,含端点),四周再放宽 ``_EQUIP_CORNER_COVER_PAD`` 像素。
     :param cx, cy: 裁这一片时用的格心(全图坐标)。
     """
     h, w = screen.shape[:2]
     ox, oy = max(0, cx - _EQUIP_PATCH), max(0, cy - _EQUIP_PATCH)
-    pad = _EQUIP_AHA_BADGE_COVER_PAD
+    pad = _EQUIP_CORNER_COVER_PAD
     x1, y1 = max(0, box[0] - pad - ox), max(0, box[1] - pad - oy)
     x2, y2 = min(w - ox, box[2] + pad - ox), min(h - oy, box[3] + pad - oy)
-    crop[y1:y2 + 1, x1:x2 + 1] = _EQUIP_AHA_BADGE_FILL
+    crop[y1:y2 + 1, x1:x2 + 1] = _EQUIP_CORNER_FILL
 
 
 def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarray]]],
@@ -317,8 +362,11 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
 
     材料带只匹配**工具模板子集**(注册表 category='工具';全库分类与穿戴
     决策都不涉及消耗品,子集 ~10 模板 vs 全库 157)——owned 全量快照仍含工具
-    (采集写端契约不变,快照消费 cells 的 name 集合)。装备行的格子另认阿哈装备的角标
-    (``_find_aha_badge``):认出的格子盖掉角标再认名字,``EquipCell.aha_bond`` 记 True。
+    (采集写端契约不变,快照消费 cells 的 name 集合)。装备行的格子每格都认一遍角标
+    (``_find_corner_badge``):认出的格子盖掉角标再认名字、留分高的那份,``EquipCell.badge`` 记角标名。
+    认不出名字、但认出角标的格子说明里面有装备:记成 ``EQUIP_UNKNOWN``、接着往后读(不然它后面的格子都读不到);
+    名字和角标两样都没有的格子才算空。靠角标才知道有东西的格子,名字要领先第二名 ``_EQUIP_BADGE_NAME_LEAD``
+    才算认出来,不然同样记成 ``EQUIP_UNKNOWN``。
     """
     tool_names = {n for n in tmpl_names
                   if _registry_category(n.removesuffix(_EQUIP_VARIANT_SUFFIX)) == '工具'}
@@ -339,22 +387,37 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
         for row, col, cx, cy in slots:
             crop = _gray_crop(screen, cx, cy)
             name, score, dx, dy = _classify(crop, pool)
-            aha_bond = False
+            # 名字自己的分数过没过占用线(没靠角标)。
+            by_name = score >= _EQUIP_OCC_THR
+            badge = ''
             if row > 0:
                 # 没过占用线的格子也找角标:角标可能把分数压到占用线以下,盖掉以后才认得出这一格有装备。
-                badge = _find_aha_badge(screen, cx + dx, cy + dy)
-                if badge is not None:
-                    aha_bond = True
-                    _cover_aha_badge(screen, crop, badge, cx, cy)
-                    name, score, dx, dy = _classify(crop, pool)
-            if name is None or score < _EQUIP_OCC_THR:
-                break   # 填充序首空 → 其后必空(剪枝;异常由装备期望态对账暴露)
-            name = _variant_arbitrate(screen, cx, cy, name, tmpl_names)
+                # 这种格子的名字分数不可信,位移也不可信(能偏出去几十像素),按网格给的格心找角标。
+                ax, ay = (cx + dx, cy + dy) if by_name else (cx, cy)
+                found = _find_corner_badge(screen, ax, ay)
+                if found is not None:
+                    badge, box = found
+                    _cover_corner_badge(screen, crop, box, cx, cy)
+                    covered = _classify(crop, pool)
+                    if covered[1] > score:
+                        name, score, dx, dy = covered
+            if not by_name:
+                # 这一格有东西是靠角标才知道的。盖掉角标以后名字分数过了占用线还不够:模板库里没有的装备,盖掉角标后
+                # 也能碰上一件分数刚过线的模板(实机:带月牙角标的一面盾牌 0.65,只比第二名高 0.06;靠角标认出的真名字
+                # 最低 0.72、比第二名高 0.38)。名字要领先第二名 ``_EQUIP_BADGE_NAME_LEAD`` 才算认出来,不然报 unknown——
+                # 报错名字会让对局状态里多出一件没有的装备,比读不出名字更糟。
+                if not badge:
+                    break   # 填充序首空 → 其后必空(剪枝;异常由装备期望态对账暴露)
+                if score < _EQUIP_OCC_THR or score - _best_of_others(crop, pool, name) < _EQUIP_BADGE_NAME_LEAD:
+                    # 模板库里没有它。名字分数不可信,位移也不可信:格心按网格给的算。
+                    name, dx, dy = EQUIP_UNKNOWN, 0, 0
+            if name != EQUIP_UNKNOWN:
+                name = _variant_arbitrate(screen, cx, cy, name, tmpl_names)
             cells.append(EquipCell(
                 row=row, col=col,
                 cx=cx + dx, cy=cy + dy,
                 name=name, score=float(score),
-                aha_bond=aha_bond,
+                badge=badge,
             ))
 
     tool_slots, equip_slots = grid
@@ -378,6 +441,44 @@ _ADVANCED_CATEGORIES: frozenset[str] = frozenset({'进阶装备', '特权装备'
 def is_advanced_equip(equip: Equipment | None) -> bool:
     """这件装备算不算进阶:类别是进阶装备或特权装备。名字没登记(传 None)不算。"""
     return equip is not None and equip.category in _ADVANCED_CATEGORIES
+
+
+# ===== 只能给某些角色装备的装备 =====
+# 官方装备表里没有「谁能穿」这个字段,按查到的原文登记在下面三张表里(每条的依据见玩家文档 05-装备与道具「图标上的角标」)。
+#: 装备类别 → 只有这个羁绊的角色能穿。
+_EQUIP_CATEGORY_WEAR_ONLY: dict[str, tuple[str, ...]] = {
+    # 官方羁绊档位原文叫它「羁绊专属改件」,只说出现条件、没写谁能穿;「只能给开拓银轨的角色装备」是负责人说的。
+    '列车改件': ('开拓银轨',),
+    # 官方羁绊简介原文:「获得仅供【黄金大饭店】角色穿戴的招牌菜改件」。
+    '餐品改件': ('黄金大饭店',),
+}
+#: 单件装备 → 只有这些角色能穿(按类别管不到的)。翻飞之币是官方数据里登记的赛飞儿固有装备;
+#: 超载能源模块、进化改装模块的描述原文第一句是「仅限帕姆王穿戴」。
+_EQUIP_NAME_WEAR_ONLY: dict[str, tuple[str, ...]] = {
+    '翻飞之币': ('赛飞儿',),
+    '超载能源模块': ('帕姆王',),
+    '进化改装模块': ('帕姆王',),
+}
+#: 角标 → 带这个角标的装备只有谁能穿;认不出名字的装备只能靠它拿到限制。现在是空的:认得的四种角标都没有查到这样的原文
+#: ——欢愉的角标(阿哈装备)谁都不能穿;星核猎手的剧本装备谁都能穿(官方羁绊简介:「【星核猎手】穿戴时双倍生效」);
+#: 三瓣形、月牙是什么意思没有核实。查到了在这里加一行。
+_EQUIP_BADGE_WEAR_ONLY: dict[str, tuple[str, ...]] = {}
+
+
+def wear_only_by(name: str, badge: str) -> list[str]:
+    """这件装备只能给谁装备:羁绊名或角色名的列表,空列表 = 没查到限制。
+
+    按名字查到的(单件表、类别表)和按角标查到的取并集,先名字后角标;认不出名字的装备只靠角标。
+    这里是「查到什么记什么」:没登记的装备不等于谁都能穿。
+    """
+    if name == EQUIP_UNKNOWN:
+        return list(_EQUIP_BADGE_WEAR_ONLY.get(badge, ()))
+    eq = get_equip(name.removesuffix(_EQUIP_VARIANT_SUFFIX))
+    out = list(_EQUIP_NAME_WEAR_ONLY.get(name, ()))
+    if eq is not None:
+        out += [b for b in _EQUIP_CATEGORY_WEAR_ONLY.get(eq.category, ()) if b not in out]
+    out += [b for b in _EQUIP_BADGE_WEAR_ONLY.get(badge, ()) if b not in out]
+    return out
 
 
 def read_equip_grid(screen: MatLike,
@@ -421,8 +522,8 @@ def equip_grid_of(ctx: SrContext, screen: MatLike) -> EquipGrid:
 
 
 def _hits(cells: list[EquipCell]) -> list[EquipHit]:
-    """占用格 → ``[(名字, 格心坐标, 分数, 是不是阿哈装备)]``(:class:`EquipHit`),按置信降序。"""
-    hits = [(c.name, (c.cx, c.cy), int(round(c.score * 100)), c.aha_bond) for c in cells if c.name is not None]
+    """占用格 → ``[(名字, 格心坐标, 分数, 角标)]``(:class:`EquipHit`),按置信降序。"""
+    hits = [(c.name, (c.cx, c.cy), int(round(c.score * 100)), c.badge) for c in cells if c.name is not None]
     hits.sort(key=lambda h: -h[2])
     return hits
 
@@ -455,7 +556,7 @@ def _templates_fingerprint(templates: dict[str, tuple[MatLike, tuple, np.ndarray
 def read_equips_cached(ctx: SrContext, screen: MatLike,
                        templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
                        ) -> list[EquipHit]:
-    """装备区 owned 件 ``[(名字, 格心坐标, 分数, 是不是阿哈装备)]``(:class:`EquipHit`;按置信降序;口径同 ``read_equips``)。
+    """装备区 owned 件 ``[(名字, 格心坐标, 分数, 角标)]``(:class:`EquipHit`;按置信降序;口径同 ``read_equips``)。
 
     认「装备追踪中」标签选网格(``equip_grid_of``)、按网格读一遍(``read_equip_grid``)。
     这两步只取决于帧内容和模板(都是纯读),所以按这两样做键缓存:同一张图、同一份模板只读一次。
@@ -597,24 +698,25 @@ def read_equips(
     cluster_radius: int = 20,
     grid: EquipGrid | None = None,
 ) -> list[EquipHit]:
-    """装备区 owned icon ``[(名字, 格心坐标, 分数, 是不是阿哈装备)]``(:class:`EquipHit`;按置信降序)。
+    """装备区 owned icon ``[(名字, 格心坐标, 分数, 角标)]``(:class:`EquipHit`;按置信降序)。
 
     默认区域(= 装备区标准格 ``(1620,90,1918,710)``)走**逐格分类**(``read_equip_grid``):
     网格由调用方给(``grid``),没给就报错——网格该选哪套取决于右上角有没有「装备追踪中」
     标签,本函数不认标签;要先认标签再读、并且同一张图只读一次,用 ``read_equips_cached``。
     逐格分类的召回经 28 帧真值交叉核对(171/171、零误检);第三元素语义由 SIFT inliers
     改为 ``int(score*100)``(同为置信度量,消费方仅用于排序)。row1 材料格与装备格一并列出。
+    模板库里没有的装备认不出名字,但认出角标的照样列出来,名字是 ``EQUIP_UNKNOWN``、第四个元素是角标。
 
     **非默认 equip_rect 走全域 SIFT 旧路径**(``_read_equips_sift``,行为不变)——
     任意区域/任意模板子集的调用方(如 cw_node_obs 奖励区三钻)依赖 SIFT 语义,网格几何不适用;
-    旧路径不认角标,第四个元素恒为 False。
+    旧路径不认角标,第四个元素恒为空字符串。
 
     :param min_inliers: 仅旧路径生效(SIFT RANSAC inlier 阈)。
     :param cluster_radius: 仅旧路径生效(同坐标簇聚合半径)。
     :param grid: 逐格分类用哪套网格(``_EQUIP_GRID_NORMAL`` / ``_EQUIP_GRID_TRACKING``);旧路径不用。
     """
     if tuple(equip_rect) != _EQUIP_ZONE_DEFAULT:
-        return [(name, xy, score, False) for name, xy, score in
+        return [(name, xy, score, '') for name, xy, score in
                 _read_equips_sift(screen, templates, equip_rect, min_inliers, cluster_radius)]
     if grid is None:
         raise ValueError('装备区默认区域的网格没给:先按右上角有没有「装备追踪中」标签选网格'

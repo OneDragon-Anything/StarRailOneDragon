@@ -299,8 +299,9 @@ def observe_prep_screen(
         if _reading.owned_hits is not None:
             # gs.equips 观察写端即单一源,商店线权重/
             # flow 打分/库存 ±1 分支全部读状态容器。
+            # 认不出名字的装备(EQUIP_UNKNOWN,只认出角标)没有名字,不进名单;agent 从 extras 的 owned_equips 看得到它。
             _gs_obs.observe(_gs_obs.equips,
-                            [n for n, _p, _s, _aha in _reading.owned_hits],
+                            cw_observe_full.owned_names_of(_reading.owned_hits),
                             sig=_prep_sig)
             if _reading.owned_equip_xy is not None:
                 # 装备库存坐标伴随域平行写(同环同 sig,整表覆盖):

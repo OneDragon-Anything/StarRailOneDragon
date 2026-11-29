@@ -50,12 +50,14 @@ from sr_od.application.currency_war.obs.cw_back_layout import (
     select_back_layout,
 )
 from sr_od.application.currency_war.obs.cw_equipment import (
+    EQUIP_UNKNOWN,
     EquipHit,
     EquippedLog,
     ensure_equip_sift_templates,
     ensure_equip_tm_templates,
     is_advanced_equip,
     read_equips_cached,
+    wear_only_by,
     write_equipped_logs,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
@@ -181,8 +183,9 @@ class PrepFrameReading:
         bench_hits: 备战席认出的角色。槽号 = 备战栏物理槽位(1 基,画面建档「备战栏-N」的 N)。
         bench_view: 备战席视图(含武装箱、秘典这类占槽物品;零占用 → None)。
         back_layout_slots: 认穿戴装备时用的后排格数;没认出来 → None。
-        owned_hits: 右侧装备栏 ``[(名字, 格心坐标, 分数, 是不是阿哈装备)]``(``EquipHit``),按置信降序;
-            阿哈装备 = 图标右下角认出白色面具角标;识别用的模板没加载 → None。
+        owned_hits: 右侧装备栏 ``[(名字, 格心坐标, 分数, 角标)]``(``EquipHit``),按置信降序;
+            角标 = 图标右下角认出的角标名(没认出 = 空字符串);
+            模板库里没有的装备名字是 ``EQUIP_UNKNOWN``,只带角标;识别用的模板没加载 → None。
         owned_equip_xy: 名字 → [格心坐标...],和 ``owned_hits`` 是同一次识别派生的(同名多条 = 列表多元素)。
         occupied_equips: ``(排, 槽号) → [穿的装备名...]``,排是 ``'front'`` / ``'back'``,槽号是排内 1 基;
             模板没加载 → None。
@@ -280,8 +283,9 @@ def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], .
 
 
 def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | None:
-    """右侧装备栏读数 ``[(名字, 格心坐标, 分数, 是不是阿哈装备)]``(按置信降序);识别用的模板没加载、或画面档缺
-    「区域-道具装备」→ None(原因记警告日志)。名单和坐标都从这一份读数派生,别处不再读第二遍。"""
+    """右侧装备栏读数 ``[(名字, 格心坐标, 分数, 角标)]``(按置信降序;认不出名字的装备名字是 ``EQUIP_UNKNOWN``);
+    识别用的模板没加载、或画面档缺「区域-道具装备」→ None(原因记警告日志)。
+    名单和坐标都从这一份读数派生,别处不再读第二遍。"""
     sift = ensure_equip_sift_templates(ctx)
     if sift is None:
         log.warning('[cw][equip_dual_key] 装备观察域未就绪:'
@@ -296,16 +300,22 @@ def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | N
     return read_equips_cached(ctx, frame, sift)
 
 
+def owned_names_of(hits: list[EquipHit]) -> list[str]:
+    """装备栏读数里认得出名字的装备名单(认不出名字的 ``EQUIP_UNKNOWN`` 不算:它没有名字,进不了对局状态)。"""
+    return [n for n, _p, _s, _b in hits if n != EQUIP_UNKNOWN]
+
+
 def _owned_dual_key_of(hits: list[EquipHit]) -> tuple[list[str], dict]:
     """装备栏读数 → ``(名单, 坐标伴随域)``。
 
     条目序 = 识别命中序,即发出面「同名多条按出现序游标消费」的出现序口径;只在这里派生一次。
-    名单和坐标不带「是不是阿哈装备」:这个标记只给 agent 看(``prep_extras_of``),不进对局状态。
+    名单和坐标不带角标和「只能给谁装备」:这两样只给 agent 看(``prep_extras_of``),不进对局状态。
     """
-    names = [n for n, _p, _s, _aha in hits]
+    names = owned_names_of(hits)
     xy: dict = {}
-    for n, (cx, cy), _s, _aha in hits:
-        xy.setdefault(n, []).append((int(cx), int(cy)))
+    for n, (cx, cy), _s, _b in hits:
+        if n != EQUIP_UNKNOWN:
+            xy.setdefault(n, []).append((int(cx), int(cy)))
     return names, xy
 
 
@@ -738,7 +748,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     owned_equips: list[dict] | None = None
     if full_read and reading.owned_hits is not None:
         owned: list[dict] = []
-        for eq_name, eq_pos, eq_inliers, eq_aha in reading.owned_hits:
+        for eq_name, eq_pos, eq_inliers, eq_badge in reading.owned_hits:
             eq_info = get_equip(eq_name)
             owned.append({
                 'name': eq_name,
@@ -747,7 +757,8 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 'cy': eq_pos[1],
                 'inliers': eq_inliers,
                 'advanced': is_advanced_equip(eq_info),
-                'aha_bond': eq_aha,
+                'badge': eq_badge,
+                'wear_only_by': wear_only_by(eq_name, eq_badge),
             })
         owned_equips = owned or None
     data: dict = {
@@ -830,15 +841,18 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '{kind: unit/supply_box/tome/bookcard/empty, unit: Unit dict 或 null, item: 占槽物品名或 null}'
              '+ capacity=9;unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;空读→None)',
-    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,aha_bond};'
+    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,badge,wear_only_by};'
                     '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'
                     '完整读数收店后取);'
                     'category = 装备类别(简易装备/进阶装备/星徽/餐品改件/列车改件/宝钻/固有装备);'
                     'advanced = 类别是进阶装备或特权装备;'
                     '特权装备读成它原来的那件进阶装备(名字不带「·特权」,category 写「进阶装备」);'
-                    'aha_bond = 图标右下角认出白色面具角标,即羁绊「欢愉」的阿哈装备'
-                    '(阿哈装备不能穿到角色身上;各种角标的样子见货币战争玩法 skill 的 05-装备与道具);'
-                    '只认角标、样本少:没认出不等于不是,拿不准自己看图;'
+                    'badge = 图标右下角认出的白色角标,按样子记名(欢愉 = 阿哈装备的笑脸面具,不能穿到角色身上;'
+                    '星核猎手 = 白色方块;三瓣形、月牙 = 另外两种白色角标,是什么意思没有核实;没认出 = 空字符串);'
+                    'wear_only_by = 只能给谁装备,羁绊名或角色名的列表(按装备名字和类别查;空列表 = 没查到限制,不等于谁都能穿);'
+                    'name = unknown = 模板库里没有这件装备、认不出名字,只认出角标:category 空、cx/cy 是格子中心;'
+                    '认角标只看样子、每种角标的样本很少:没认出不等于没有,拿不准自己看图'
+                    '(各种角标的样子见货币战争玩法 skill 的 05-装备与道具);'
                     'cx/cy=1080p 原图绝对坐标(点该坐标开对应物品详情);空→None;模板未加载→None)',
     'armory_boxes': '备战栏武装箱 list(四种箱型分型;元素 {slot,name,cx,cy},'
                     'name∈简易武装箱/进阶武装箱/特权武装箱/阿哈·简易武装箱(同槽多模板交叉核对高分者赢),'
