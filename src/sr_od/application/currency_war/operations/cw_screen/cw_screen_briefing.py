@@ -13,9 +13,10 @@
 返回主循环重新判定)+ 调底层函数 ``observe_briefing_screen`` 一次(同目录
 cw_screen_briefing_observer.py:认一遍 + 上报——三读数落状态容器,统一写语义:读到非空恒覆写 /
 读空跳过写;词缀登记进效果账本。``analyze_screen`` 在简报画面上调的也是它,识别只有那一段)。
-首领名归一失败 = 这一轮失败,零写零上报返回主循环重新观察。成功以后才点词缀采效果
-(依赖 OCR 逐词缀点采,摸帧逻辑不进 kernel;点哪里取自认一遍的读数;每次进简报屏都重读重采,
-点采对注册表比对自身幂等,一致即跳过,无重复收集)。决策动作 node = 落地复查顶部(「下一步」
+首领名归一失败 / 词缀名纠名失败 = 这一轮失败,零写零上报返回主循环重新观察;词缀失败
+那一路效果点采先照跑(采集名用原样名字,新词缀靠它进名单,下一轮纠名就精确命中)。成功以后
+点词缀采效果(依赖 OCR 逐词缀点采,摸帧逻辑不进 kernel;点哪里取自认一遍的读数、点采名用
+纠名后的规范名;每次进简报屏都重读重采,点采对注册表比对自身幂等,一致即跳过,无重复收集)。决策动作 node = 落地复查顶部(「下一步」
 已发 → 标识不在 = 已离开简报 → success 返回主循环(wait=BRIEFING_SETTLE_S);标识在 =
 点击未落地 → 重点)→ 点「下一步」+ 置位 → round_wait 循环推进(不烧节点重试预算;
 不收敛 = 策略实现 bug 响亮暴露,无防御上限)。装了模拟后端时观察结果由它出(读屏点经
@@ -102,12 +103,14 @@ class CwScreenBriefing(CwOperation):
     def _observe_live(self) -> 'CwScreenBriefingObs | OperationRoundResult':
         """live 观察读链:调底层函数一次,成功以后点词缀采效果(sim 生成器产物不走本链)。
 
-        读数都取自没点过词缀的画面(效果浮层都弹出来以后不读数)。首领名归一失败 =
-        round_fail 早退(零写零上报),由调用 node 原样返回主循环。"""
+        读数都取自没点过词缀的画面(效果浮层都弹出来以后不读数)。首领名归一失败 /
+        词缀名纠名失败 = round_fail 早退(零写零上报),由调用 node 原样返回主循环;
+        词缀失败那一路效果点采先照跑(采集名用原样名字——新词缀靠这一步进名单文件,
+        下一轮重读纠名就精确命中)。"""
         result = observe_briefing_screen(
             self.ctx, self.last_screenshot, session=self._session())
         briefing = result.briefing
-        if result.boss_name_unlisted or briefing is None:
+        if result.boss_name_unlisted:
             # 归一失败 = 观察失败:本轮早退,零写零上报(外循环重观察重读)。
             log.warning('简报首领 boss 名两段归一失败,观察失败交回重读(零写零上报): %s',
                         result.reading.bosses)
@@ -115,12 +118,23 @@ class CwScreenBriefing(CwOperation):
         affixes_pos = result.reading.affixes_pos
         if affixes_pos:
             log.info('简报词缀读得(观察): %s', [n for n, _ in affixes_pos])
-            # 词缀效果采集(随迁职责):每词缀点采 OCR 效果,与注册表
-            # 比对,新名/不一致 → 截图 + 写回注册表(best-effort)。
+            # 词缀效果采集(随迁职责):每词缀点采 OCR 效果,与注册表比对,新名/不一致
+            # → 截图 + 写回注册表(best-effort)。采集名 = 纠名后的规范名(tooltip 标题
+            # 按它找才找得到,误读名也不会被当成新名写进名单);纠名失败时用原样名字。
+            collect_names = (result.reading.affixes_canonical
+                             if result.reading.affixes_canonical is not None
+                             else [n for n, _ in affixes_pos])
             with contextlib.suppress(Exception):
-                _updates = self._collect_affix_effects(dict(affixes_pos))
+                _updates = self._collect_affix_effects(
+                    dict(zip(collect_names, (p for _, p in affixes_pos), strict=True)))
                 if _updates:
                     write_affix_effects(_updates)
+        if result.affix_name_unlisted:
+            log.warning('简报词缀名纠名失败(有对不上名单的名字),观察失败交回重读(零写零上报): %s',
+                        [n for n, _ in affixes_pos])
+            return self.round_fail('词缀读数两段纠名失败(①精确/②LCS 皆未中),零写零上报交回重观察')
+        if briefing is None:
+            return self.round_fail('观察载荷缺失,零写零上报交回重观察')
         if result.reading.bosses:
             log.info('简报首领读得(位面序,两段转换归一后,观察): %s',
                      result.reading.bosses_canonical)

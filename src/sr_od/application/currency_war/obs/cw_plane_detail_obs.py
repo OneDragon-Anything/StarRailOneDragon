@@ -24,7 +24,10 @@ from one_dragon.utils import cv2_utils
 from one_dragon.utils.file_utils import get_project_root
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect, _ocr
-from sr_od.application.currency_war.obs.cw_briefing_obs import AFFIX_NAME_PREFIX
+from sr_od.application.currency_war.obs.cw_briefing_obs import (
+    AFFIX_NAME_PREFIX,
+    clean_affix_names_by_lcs,
+)
 from sr_od.application.currency_war.obs.cw_node_reader import (
     load_boss_templates,
     match_boss_sift,
@@ -319,7 +322,7 @@ def _affix_names_in(results: list) -> list[str]:
     横条上从左到右是:模式名、职级、敌人难度、各个词缀。职级和难度都带数字,按「不带数字、2 到 7 个字、
     含汉字」滤掉;模式名和「敌人难度」这几个固定文字按名字滤(:data:`_AFFIX_BAR_LABELS`)。词缀名左边的图标
     有时会被认成汉字以外的符号粘在名字前面,去掉的办法和简报词缀行是同一个(``cw_briefing_obs.AFFIX_NAME_PREFIX``)。
-    读错字的词缀名原样交回(和简报同一口径)。
+    读错字的词缀名原样交回,纠名在 :func:`read_plane_detail_frame`(与简报同一套两段纠名)。
 
     排序不能省:这份名单写进对局状态以后的顺序就是画面上的顺序,下游「最右侧」取的是列表最后一个。
     这里不做简报那套「被禁用的词缀不报」的过滤:位面详情横条上「侵蚀·」这类负面词缀本来就是红底徽章,
@@ -389,6 +392,10 @@ class PlaneDetailFrameReading:
     boss_icon_name: str | None = None
     #: 词缀横条上的词缀名,按画面从左到右(文字识别的原名)。
     affixes: list[str] = field(default_factory=list)
+    #: 词缀名纠到词缀名单规范名后的列表,序同 ``affixes``。``None`` = 没读到词缀,
+    #: 或者读到了但有纠不回名单的(哪种情况看 ``affixes`` 空不空)。纠名与简报同一套
+    #: (``cw_briefing_obs.clean_affix_names_by_lcs``)。
+    affixes_canonical: list[str] | None = None
     #: 敌人难度,只当参考(bot 用的敌人难度另外从备战画面读);读不到是 ``None``。
     difficulty_ref: int | None = None
 
@@ -425,5 +432,6 @@ def read_plane_detail_frame(ctx: SrContext, screen: MatLike) -> PlaneDetailFrame
         boss_icon_name=(read_plane_boss_icon(ctx, screen)
                         if label is not None and '首领' in label.replace(' ', '') else None),
         affixes=affixes,
+        affixes_canonical=clean_affix_names_by_lcs(affixes) if affixes else None,
         difficulty_ref=_difficulty_in([r.data or '' for r in all_results]),
     )

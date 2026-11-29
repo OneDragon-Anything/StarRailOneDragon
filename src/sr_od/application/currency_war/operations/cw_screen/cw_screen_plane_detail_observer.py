@@ -44,6 +44,9 @@ NOTHING_NEW_REASON: str = '位面详情这一帧没有读到对局状态里还�
 BOSS_SINGLE_EVIDENCE_REASON: str = (
     '位面详情这一帧读到了首领名，但没把握它属于第几个位面（位面卡上的环和详情条节点编号'
     '要读出同一个位面才写），首领名没有写进对局状态；名字在给 agent 的结果里')
+AFFIX_NAME_UNLISTED_REASON: str = (
+    '位面详情这一帧读到了词缀名，但有的纠不回词缀名单里的准确名字，词缀名单没有写进'
+    '对局状态；名字在给 agent 的结果里（原样）')
 
 #: 给 agent 看的字段说明(键集 = ``plane_detail_extras_of`` 返回的键集)。
 PLANE_DETAIL_EXTRAS_DOC: dict[str, str] = {
@@ -59,8 +62,8 @@ PLANE_DETAIL_EXTRAS_DOC: dict[str, str] = {
                  '想知道某个位面的首领,先点那个位面的卡,再点节点条最后一格,每次点完等一两秒再重新读屏。'
                  '首领名以这里为准:对局状态里的首领名单不一定会跟着写上(要位面卡上的环和详情条节点编号'
                  '读出同一个位面才写),没写时 state_sync 的 reason 会说明',
-    'affixes': '底部词缀横条上的敌人词缀名 list,从左到右(文字识别的原名,读错字的也原样给);读不到是 []。'
-               '效果原文用 MCP cw_affix_lookup 查',
+    'affixes': '底部词缀横条上的敌人词缀名 list,从左到右;读不到是 []。名字已纠正到词缀名单里的准确名字,'
+               '有纠不回来的名字时给文字识别的原样名字。效果原文用 MCP cw_affix_lookup 查',
 }
 
 
@@ -75,6 +78,11 @@ class PlaneDetailObservation:
     #: 这一帧读到了首领名、但「正在看第几个位面」没有两样证据一致,首领名没写进对局状态。
     boss_unfilled: bool = False
 
+    @property
+    def affix_name_unlisted(self) -> bool:
+        """读到了词缀名、但有纠不回名单的:词缀名单这一帧不写(首领名照常)。"""
+        return bool(self.reading.affixes) and self.reading.affixes_canonical is None
+
 
 def plane_detail_extras_of(obs: PlaneDetailObservation) -> dict:
     """把这一帧的读数拼成给 agent 看的结果。"""
@@ -84,7 +92,8 @@ def plane_detail_extras_of(obs: PlaneDetailObservation) -> dict:
         'viewing_plane': r.viewing_plane,
         'node_type_label': r.node_type_label,
         'boss_name': r.boss_icon_name,
-        'affixes': list(r.affixes),
+        'affixes': (list(r.affixes_canonical) if r.affixes_canonical is not None
+                    else list(r.affixes)),
     }
 
 
@@ -117,8 +126,9 @@ def observe_plane_detail_screen(
     1. 认一遍:调 :func:`read_plane_detail_frame` 读这一帧的全部读数。
     2. 上报(``session`` 不为空时):
        - 敌人词缀走 ``report_screen_plane_intel_obs`` 原有的写门(对局状态里还没有词缀才写;
-         是随机猜出来的那份就换成读到的;这一帧词缀横条一个名字都没读出来时不报——空名单不是
-         「亲眼看过了没有词缀」的证据,报了会把随机猜出来的那份抹成空的);
+         是随机猜出来的那份就换成读到的;写的是纠名后的规范名)。这一帧词缀横条一个名字都没读
+         出来时不报——空名单不是「亲眼看过了没有词缀」的证据,报了会把随机猜出来的那份抹成空的;
+         读到了但有纠不回名单的名字也不报,同「空名单」处理(半截名单会把猜出来的那份顶掉);
        - 详情条选中的是首领节点、大图标认出了名字、并且「正在看第几个位面」有两样证据说的是
          同一个位面(位面卡上的环、详情条节点编号)时,把这个名字填进对局状态里那个位面的格子,
          那格里已经有名字就不动(``report_plane_boss_obs``)。只认出环、编号没读出来或者对不上时
@@ -147,14 +157,16 @@ def observe_plane_detail_screen(
     reading = obs.reading
     report_screen_plane_intel_obs(gs, CwScreenPlaneIntelObs(
         on_screen=True, screen=screen,
-        enemy_affixes=list(reading.affixes) if reading.affixes else None))
+        enemy_affixes=(list(reading.affixes_canonical)
+                       if reading.affixes_canonical else None)))
     if reading.boss_icon_name is not None:
         if reading.viewing_plane is not None and reading.viewing_plane == reading.detail_plane:
             report_plane_boss_obs(gs, reading.viewing_plane, reading.boss_icon_name)
         else:
             obs.boss_unfilled = True
     obs.written = gs.write_seq != seq_before
-    _register_affixes(session, reading.affixes)
+    if reading.affixes_canonical is not None:
+        _register_affixes(session, reading.affixes_canonical)
     return obs
 
 
@@ -176,6 +188,8 @@ class PlaneDetailObserver(CwScreenObserverBase[PlaneDetailObservation]):
             return None
         if obs.boss_unfilled:
             return BOSS_SINGLE_EVIDENCE_REASON
+        if obs.affix_name_unlisted:
+            return AFFIX_NAME_UNLISTED_REASON
         return NOTHING_NEW_REASON
 
     def extras_of(self, obs: PlaneDetailObservation) -> dict:

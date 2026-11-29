@@ -193,10 +193,15 @@ class CwScreenPlaneIntel(CwOperation):
         if boss_pt is None:
             return self.round_retry(f'位面{plane_no} 节点条未读出(过渡帧/渲染态)')
         if not self._affixes and plane_no == 1:
-            self._affixes = list(reading.affixes)
+            # 采集名 = 纠名后的规范名(状态容器与效果账本都吃规范名);读到了但有纠不回
+            # 名单的名字时本帧不采(半截名单会把对局状态里那份顶掉),下一轮补采重读。
+            self._affixes = list(reading.affixes_canonical or [])
             if self._affixes:
                 _log.info('[cw-plane-intel] 词缀随采(位面详情横条):%s',
                           self._affixes)
+            elif reading.affixes:
+                _log.info('[cw-plane-intel] 词缀纠名失败(有对不上名单的名字),本帧不采:%s',
+                          reading.affixes)
         # 敌人难度参考值(同帧顺带;只存参考,生产难度主源 = 备战画面敌方难度读数
         # 两级管线不变;sim 未建模 = 读数里恒 None,本读只在实机有意义)。
         if reading.difficulty_ref is not None:

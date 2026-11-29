@@ -1,6 +1,6 @@
 """货币战争 简报屏的读法:敌人词缀 + 位面首领 + 敌人难度 + 本局奇遇伙伴。
 
-入口是 :func:`read_briefing_frame`(认一遍):四个读法各读一次,再给首领名做一次归一。
+入口是 :func:`read_briefing_frame`(认一遍):四个读法各读一次,再给词缀名和首领名各做一次纠名。
 全项目只有 ``observe_briefing_screen``(operations/cw_screen/cw_screen_briefing_observer.py)调它:
 画面 op 和画面观察器调的都是那一个函数,识别只有这一段。
 
@@ -323,6 +323,40 @@ def clean_boss_names_by_lcs(names: list[str]) -> list[str] | None:
     return out
 
 
+def clean_affix_names_by_lcs(names: list[str]) -> list[str] | None:
+    """词缀读数逐个两段纠名到词缀名单(``AFFIX_EFFECTS``)的规范名(顺序原样保留 = 画面位置序)。
+
+    参考表 = 词缀名单**文件最新**(:func:`load_affix_effects_from_file`;不用内存 import
+    的那份:bot 这一轮刚把新词缀采进名单文件,同一局重读要能立刻精确命中,内存那份要
+    下轮启动才更新)。两段(同 :func:`clean_boss_names_by_lcs` / flow/screen-op.md
+    「观察标准化规则」):①输入已去图标前缀(两个读法都过 ``AFFIX_NAME_PREFIX``),
+    精确命中名单;②不中再 ``lcs_resolve_strict``(阈值/分差同首领名 0.75/0.15——
+    实机读错样本「随从強化」「第一位面强仕」「柔软无力」都归回原名;名单外的
+    「熄火」「根本没这个词缀」拒判;「高费审美」读坏成与「低费审美」同分时近分歧义拒判)。
+    失败语义:任一读数两段皆不中 ∨ 近分歧义 → 返回 ``None``,调用方判这一帧词缀观察失败:
+    状态容器 ``enemy_affixes`` 不写(半截名单会把随机猜出来的那份顶掉,「最右侧」也会取错尾),
+    bot 的画面 op 这一轮失败回主循环重读——效果点采照跑(新词缀靠它进名单,下一轮就精确命中)。
+    """
+    registry = load_affix_effects_from_file()
+    refs = list(registry)
+    out: list[str] = []
+    for name in names:
+        if name in registry:    # ①段:精确命中,不进失败分支
+            out.append(name)
+            continue
+        canon = lcs_resolve_strict(
+            name, refs,
+            threshold=_LCS_CLEAN_THRESHOLD,
+            ambiguity_margin=_LCS_CLEAN_AMBIGUITY_MARGIN)
+        if not canon:           # ②段:LCS 未过阈值 ∨ 近分歧义
+            _log.warning('[cw!][briefing] 词缀读数「%s」两段纠名未中'
+                         '(①精确未中/②LCS %.2f 未过阈或近分歧义),纠名失败',
+                         name, _LCS_CLEAN_THRESHOLD)
+            return None
+        out.append(canon)
+    return out
+
+
 @dataclass
 class BriefingFrameReading:
     """简报一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素;每一项都是读这一帧时的值。
@@ -332,6 +366,9 @@ class BriefingFrameReading:
 
     #: 敌人词缀:(名字, 文字框中心),按画面从左到右。
     affixes_pos: list[tuple[str, Point]] = field(default_factory=list)
+    #: 词缀名纠到词缀名单规范名后的列表,序同 ``affixes_pos``。``None`` = 没读到词缀,
+    #: 或者读到了但有对不上名单的(哪种情况看 ``affixes_pos`` 空不空)。
+    affixes_canonical: list[str] | None = None
     #: 三位面的首领名,画面上的原名,按位面顺序(画面从左到右)。
     bosses: list[str] = field(default_factory=list)
     #: 首领名归一到名单里的规范名。``None`` = 没读到首领名,或者读到了但有对不上名单的
@@ -346,13 +383,15 @@ class BriefingFrameReading:
 def read_briefing_frame(ctx: SrContext, screen: MatLike) -> BriefingFrameReading:
     """认一遍:从一张简报截图读出全部读数。
 
-    四个读法各读一次,再给首领名做一次归一。不点击、不截图、不写状态——写状态在
-    ``observe_briefing_screen``。
+    四个读法各读一次,再给词缀名和首领名各做一次纠名(两段:精确 / LCS 相似)。不点击、
+    不截图、不写状态——写状态在 ``observe_briefing_screen``。
     """
     affixes_pos = read_affixes_with_pos(ctx, screen)
     bosses = read_bosses(ctx, screen)
     return BriefingFrameReading(
         affixes_pos=affixes_pos,
+        affixes_canonical=(clean_affix_names_by_lcs([n for n, _ in affixes_pos])
+                           if affixes_pos else None),
         bosses=bosses,
         bosses_canonical=clean_boss_names_by_lcs(bosses) if bosses else None,
         enemy_difficulty=read_briefing_enemy_difficulty(ctx, screen),

@@ -2030,6 +2030,9 @@ class SimBackend:
             node_type_label='首领节点' if boss_selected else None,
             boss_icon_name=boss if boss_selected else None,
             affixes=list(self.gs.enemy_affixes.value or []),
+            # 模拟里状态容器那份就是真值(没有文字识别),原样当规范名——op 侧随采
+            # 吃的是规范名字段,不给会当「纠名失败」把词缀采空。
+            affixes_canonical=list(self.gs.enemy_affixes.value or []),
             difficulty_ref=None,
         )
 
