@@ -76,14 +76,15 @@ class DragCwChar(CwOperation):
 
     :param from_row: 源行:``"front"`` / ``"back"`` / ``"bench"``。
     :param from_idx: 源槽位号,1 基画面物理槽位(前排 1-4 / 后排 1-9 / 备战栏 1-9;
-        = screen_info 对应 area 序号);越界构造期拒绝。
+        = screen_info 对应 area 序号)= ``extras.bench.slots`` 下标 + 1;越界构造期拒绝。
     :param to_row: 目标行(同 ``from_row``)。
     :param to_idx: 目标槽位号(同 ``from_idx`` 口径)。
     :param back_slot_count: 后排布局档(画面物理总槽数,键域 6-9,布局档表 =
         screen_info「后排(6)/后排7槽/后排8槽/后排9槽」)。涉 back 拖拽
         (from_row 或 to_row 为 back)必须二选一声明本参数或 ``back_centers``,
-        两者都缺 = 构造期 ValueError(带直调指引);直调者按当帧 extras
-        部署上限 −4 取值。不涉 back 时忽略(None 合法)。
+        两者都缺 = 构造期 ValueError(带直调指引);直调者传画面后排物理格数:
+        基线恒 6,只有财富宝钻/召唤物扩格才到 7-9;拿不准传 6。不涉 back 时
+        忽略(None 合法)。
     :param back_centers: (兼容保留,非推荐)后排实际槽位中心 ``[[x, y], ...]``,
         1080p 画面像素坐标;数组 0 基,第 N 项 = 后排物理槽位 N+1。语义 =
         显式几何覆盖,优先于布局档消费(存量直调形态兼容;坐标不进
@@ -123,7 +124,8 @@ class DragCwChar(CwOperation):
             if back_slot_count is None and self.back_centers is None:
                 raise ValueError(
                     '后排拖拽零声明被拒——二选一声明:back_slot_count'
-                    '(当帧布局档 6-9;直调者按当帧 extras 部署上限 −4 取;'
+                    '(画面后排物理格数 6-9:基线恒 6,只有财富宝钻/召唤物'
+                    '扩格才到 7-9,拿不准传 6;'
                     '档表 = screen_info 后排/后排7槽/后排8槽/后排9槽)'
                     '或 back_centers(当帧实测槽中心,仅存留兼容)')
             # 键域校验只辖「布局档解析路径」(back_centers 在场 = 几何显式

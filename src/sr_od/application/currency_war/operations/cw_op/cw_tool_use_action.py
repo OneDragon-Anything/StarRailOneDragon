@@ -72,8 +72,9 @@ class CwActionToolUseOp(CwOperation):
       = owned 目标件格心(extras.owned_equips 同源取);0 = 未传哨兵
       (守卫断言拒零);
     - 半固定槽位(char 模式):row('front'|'back') + slot(排内画面物理
-      槽位 1 基,前排 1-4/后排 1-N) + back_slot_count(后排槽数 6-9,
-      来源 = extras deploy_cap−4,front 行可省);
+      槽位 1 基,前排 1-4/后排 1-N) + back_slot_count(画面后排物理格数
+      6-9:基线恒 6,只有财富宝钻/召唤物扩格才到 7-9,拿不准传 6;
+      front 行可省);
     - 语义参数(纯日志,机械面与记账面均零消费,可省):item_name(equip
       目标件名)/char_name(目标角色名)仅进日志与 round detail。
 
