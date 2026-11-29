@@ -90,7 +90,7 @@ class CwScreenAdventureDialog(CwOperation):
     CARD_ATTEMPT_MAX: ClassVar[int] = 4
     # 选项卡 y 聚合阈值(卡内选项行距 ~68-75,卡间隙实测 92;取 80 居中,
     # 帧证 = 120053 三选一〔518→610 差 92 拆开〕/120117 确认态;与
-    # cw_screen_tea_break.BRANCH_MERGE_Y 同口径同值——卡形同构)。
+    # obs/cw_tea_break_obs.BRANCH_MERGE_Y 同口径同值——卡形同构)。
     CARD_MERGE_Y: ClassVar[int] = 80
 
     def __init__(self, ctx: SrContext):
@@ -104,7 +104,7 @@ class CwScreenAdventureDialog(CwOperation):
         self._card_attempts: int = 0
 
     def _read_items(self, screen, area_name: str) -> list[OcrMatchResult]:
-        """读区 OCR 直调(list 形态;与 cw_screen_tea_break._read_items
+        """读区 OCR 直调(list 形态;与 obs/cw_tea_break_obs._read_items
         同签名等价实现)。"""
         si = self.ctx.screen_loader.get_screen(_SCREEN)
         rect = None
