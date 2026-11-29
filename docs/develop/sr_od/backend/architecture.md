@@ -107,7 +107,7 @@ src/one_dragon/base/screen/
 观察器这一路的规矩：
 
 - **异常不吞**：观察器写状态，吞了会让调用方拿着没写进去的状态去动作。`observe` 抛出的异常由 `analyze` 包成 `AnalyzeScreenError` 往外报。读数转不成 JSON 时只把 `extras` 置空、照常返回，不影响别的内容。
-- **写没写进状态由回执说清**：`state_sync.written` 为真，表示状态容器里的数据可以当这一帧的结果用。为假时 `reason` 是一句说明。通用的三句（常量在 `currency_war/operations/cw_screen/cw_screen_observer.py`）：没有对局上下文（`CwMatchContextBegin` 还没调）、传的是历史图（只读不写对局状态）、识别到没建档的东西（采集停机钩子触发过，原因代码在 `halt_reason`）。个别画面另有自己的，写在那个画面的观察器模块顶部：简报一句（首领名字对不上名单），投资环境两句（没读到环境卡的名字、环境卡的名字对不上名单），投资策略两句（没读到策略卡的名字、策略卡的名字对不上名单），结算一句（结算画面上什么都没读到），开拓商店一句（这个画面的读数不写进对局状态，它在对局状态里没有字段），位面详情两句（这一帧没有读到对局状态里还没有的词缀或首领名字；读到了首领名，但没把握它属于第几个位面，没往对局状态里写）。前几种情况都是这一帧状态一步没写，读数照给；开拓商店是这个画面本来就没有东西要写，读数照给。
+- **写没写进状态由回执说清**：`state_sync.written` 为真，表示状态容器里的数据可以当这一帧的结果用。为假时 `reason` 是一句说明。通用的三句（常量在 `currency_war/operations/cw_screen/cw_screen_observer.py`）：没有对局上下文（`CwMatchContextBegin` 还没调）、传的是历史图（只读不写对局状态）、识别到没建档的东西（采集停机钩子触发过，原因代码在 `halt_reason`）。个别画面另有自己的，写在那个画面的观察器模块顶部：简报一句（首领名字对不上名单），投资环境两句（没读到环境卡的名字、环境卡的名字对不上名单），投资策略两句（没读到策略卡的名字、策略卡的名字对不上名单），结算一句（结算画面上什么都没读到），开拓商店一句（这个画面的读数不写进对局状态，它在对局状态里没有字段），位面详情两句（这一帧没有读到对局状态里还没有的词缀或首领名字；读到了首领名，但没把握它属于第几个位面，没往对局状态里写）。前几种情况都是这一帧状态一步没写，读数照给；开拓商店是这个画面本来就没有东西要写，读数照给。其余画面的原因写在那个画面的观察器模块顶部（和通用三句同一个位置）。
 - **历史图不写状态**：传截图路径读的图不属于正在跑的那一局，读数照给（`extras` 是图里自己的值），对局状态一个字不写。
 - **不判「有没有运行中的任务」，也不加锁**:`analyze` 不查 `run_slot`,也不因为「有任务在跑」拒绝写。依据是货币战争的规矩——bot 运行期间 agent 不会同时来读屏，手动局里 agent 调工具是一件一件执行的（货币战争开发 skill 入口文件 §1.3 铁律）；同一时间只有一个写者是靠用法保证的。
 - **停光标不归观察器**：鼠标由 `analyze` 在截图前统一停到停放点，观察器自己不挪鼠标；它读数链里「再读一帧」的门会自己再截图，这时光标还停在停放点。
@@ -122,6 +122,19 @@ src/one_dragon/base/screen/
 - 开拓商店 `货币战争-备战-开拓商店`。底层函数 `cw_screen_train_shop_observer.py::observe_train_shop_screen`，认一遍是 `currency_war/obs/cw_trainshop_obs.py::read_trainshop_frame`。这个画面在对局状态里没有字段：底层函数只读不写，回执恒为「没写」并带这个画面的原因（「开拓商店的读数不写进对局状态，看读数就行」）。读这个画面的另外只有 agent 经 MCP 调的买卡、全部刷新两个动作 op，它们点之前和点之后只读认一遍所在模块里自己要用的那一小块，也不往状态容器里写。读数过程抛异常时照上面「异常不吞」那条整次报错（报错的话说的是「写对局状态时出错」，虽然这个画面不写状态）。
 - 梦境交织共舞 `货币战争-备战-梦境交织共舞`。底层函数 `cw_screen_dream_dance_observer.py::observe_dream_dance_screen`,认一遍是 `currency_war/obs/cw_dream_dance_obs.py::read_dream_dance_frame`(候选卡带三子带 OCR:候选卡、已选择标记归属、红提示条)。bot 的画面 op `CwScreenDreamInterweaveSelect` 调同一个底层函数。这个画面在对局状态里有三个槽(候选/选中下标/已选满),弹窗离屏时整体清空。
 - 位面详情 `货币战争-位面详情`。底层函数 `cw_screen_plane_detail_observer.py::observe_plane_detail_screen`，认一遍是 `currency_war/obs/cw_plane_detail_obs.py::read_plane_detail_frame`（节点条、正在看第几个位面、详情条节点编号里的位面号、详情条类型名和首领大图标、词缀横条、敌人难度）。上报两样：敌人词缀走原有的写门 `report_screen_plane_intel_obs`（对局状态里还没有词缀才写；是随机猜出来的那份就换成读到的；这一帧一个词缀名都没读出来时不报，不拿空名单去抹掉猜出来的那份）；详情条选中的是首领节点、大图标认出了名字、并且「正在看第几个位面」有两样读数说的是同一个位面（位面卡上的环、详情条节点编号）时，把首领名填进对局状态里那个位面的空格（`report_plane_boss_obs`，已有名字的不动）。只有一样读数时不填：填错一格以后没有东西会改回来。bot 这边读位面详情的是接管补采的画面 op `cw_screen_plane_intel.py::CwScreenPlaneIntel`：它连看三个位面才一起上报，调的是同一个认一遍和同一个写门，不调底层函数本身。
+- 主角光环选择 `货币战争-主角光环选择`。底层函数 `cw_screen_aura_select_observer.py::observe_aura_select_screen`，认一遍是 `currency_war/obs/cw_aura_select_obs.py::read_aura_select_frame`（左右两张光环卡的名字归一到名单、中央主角槽里的角色）。光环名对不上名单、预览槽区域没建档 = 不写。
+- 星徽秘典弹窗 `货币战争-星徽秘典弹窗`。底层函数 `cw_screen_bookcard_observer.py::observe_bookcard_screen`，认一遍是 `currency_war/obs/cw_bookcard_obs.py::read_bookcard_frame`（四张卡的阵营名归一 + 点击点）。
+- 武装箱选择 `货币战争-备战-武装箱选择`。底层函数 `cw_screen_box_pick_observer.py::observe_box_pick_screen`，认一遍是 `currency_war/obs/cw_box_pick_obs.py::read_box_pick_frame`（四张卡的装备名归一 + 点击点）。
+- 专家邀请函 `货币战争-备战-专家邀请函`。底层函数 `cw_screen_expert_invite_observer.py::observe_expert_invite_screen`，认一遍是 `currency_war/obs/cw_expert_invite_obs.py::read_expert_invite_frame`（四卡羁绊 + 点击点 + 现金点）。阵容的羁绊计数不读画面，底层函数从对局状态里取。
+- 祈愿试炼 `货币战争-祈愿试炼`。底层函数 `cw_screen_wish_trial_observer.py::observe_wish_trial_screen`，认一遍是 `currency_war/obs/cw_wish_trial_obs.py::read_wish_trial_frame`（整帧文字识别按卡分桶）。这个画面没有观察失败态，空桶照样写。
+- 幕后茶歇 `货币战争-幕后茶歇`。底层函数 `cw_screen_tea_break_observer.py::observe_tea_break_screen`，认一遍是 `currency_war/obs/cw_tea_break_obs.py::read_tea_break_frame`（标题判态 + 按态读选项）。标题读缺、选项读缺 = 不写。
+- 遭遇节点 `货币战争-遭遇节点`。底层函数 `cw_screen_encounter_observer.py::observe_encounter_screen`，认一遍是 `currency_war/obs/cw_node_obs.py::read_encounter_frame`（候选卡 + 「剩余次数」）。候选读缺 = 不写。
+- 补给 `货币战争-补给`。底层函数 `cw_screen_supply_node_observer.py::observe_supply_node_screen`，认一遍是 `currency_war/obs/cw_node_obs.py::read_supply_frame`（各列选项、「剩余次数」、顶部节点条）。底层函数先按顶部节点条锚定本节点，读到选项再上报；选项读缺 = 不写。
+- 列车同行（选择伙伴）`货币战争-列车同行`。底层函数 `cw_screen_partner_observer.py::observe_partner_screen`，认一遍是 `currency_war/obs/cw_partner_obs.py::read_partner_frame`（候选标签 + 立绘识别出的角色名）。候选读缺 = 不写。
+- 命运卜者强化 `货币战争-命运卜者强化`。底层函数 `cw_screen_fortune_observer.py::observe_fortune_screen`，认一遍是 `currency_war/obs/cw_fortune_obs.py::read_fortune_frame`（三张卡的文字 + 点击点）。没有观察失败态。
+- 策划事件 `货币战争-银狼升星`。底层函数 `cw_screen_yinlang_observer.py::observe_planner_screen`，认一遍是 `currency_war/obs/cw_planner_obs.py::read_planner_frame`（左右两卡的文字）。卡区没建档 = 不写。
+- BOSS 简报 `货币战争-BOSS简报`。底层函数 `cw_screen_boss_briefing_observer.py::observe_boss_briefing_screen`。这个画面不读内容：上报 = 把当前节点直定成首领节点，再跑一次首领节点的环境条件发放检查。
+- 位面过渡 `货币战争-位面过渡`。底层函数 `cw_screen_plane_transition_observer.py::observe_plane_transition_screen`，认一遍是 `currency_war/obs/cw_plane_transition_obs.py::read_plane_transition_frame`（节点行 + 推进点）。读到链值才写（现行链；开局的过渡屏另写基线链）。节点行读的是备战画面顶部节点条那个区域，归档帧上读不到——读不到 = 不写。
 
 ## 画面额外识别器（per-screen recognizer）
 
