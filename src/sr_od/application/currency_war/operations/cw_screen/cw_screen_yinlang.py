@@ -20,9 +20,11 @@
 
 形态:观察 node + 决策动作 node 两
 段直继承 SrOperation。本屏无 op 内入口门(入口判定归主循环阶段一身份分发,
-分发即门)→ 观察 node = 左右两卡 OCR 桶一次读(入口帧一次读,与现役决策
-体读同帧等价)→ ``report_screen_planner_obs`` 落状态容器 ``planner_opts``
-(恒写两卡,空桶照写)→ obs 挂实例属性进决策 node。决策动作 node =
+分发即门)→ 观察 node = 读屏点改道(装了模拟后端 → 生成器产物;否则调底层函数
+``observe_planner_screen`` 一次——``analyze_screen`` 在策划事件画面上写状态的入口调的
+也是它,识别单一源;读法住 ``obs/cw_planner_obs``:左右两卡文字一次读)——它经
+``report_screen_planner_obs`` 落状态容器 ``planner_opts``
+(恒写两卡,空桶照写;有对局上下文就写;卡区域没建档 = 这一轮失败、不写)→ obs 挂实例属性进决策 node。决策动作 node =
 零参决策 → ``classify_planner_branch``
 分支类型 → 组装 env → 选卡确认链派发即 ``round_success`` 终结返回主循环
 (``skills/sr-od-dev-currency-war/references/flow/action-op.md`` §1 与 §5 PickPlanner 行:动作 op 确认
@@ -36,10 +38,10 @@
 test__present_planner_options(候选合成与升费链);接入调用/基建测试补档 =
 开放设计注,见 screens/planner.md §9)。
 """
-from typing import ClassVar
+from __future__ import annotations
 
-from one_dragon.base.geometry.point import Point
-from one_dragon.base.geometry.rectangle import Rect
+from typing import TYPE_CHECKING, ClassVar
+
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -49,14 +51,26 @@ from sr_od.application.currency_war.kernel.cw_events import (
 )
 from sr_od.application.currency_war.kernel.cw_screen_report.planner import (
     CwScreenPlannerObs,
-    report_screen_planner_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickPlannerParam,
 )
+from sr_od.application.currency_war.obs.cw_planner_obs import (
+    CARD_AREAS,
+    planner_card_point,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_yinlang_observer import (
+    observe_planner_screen,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from one_dragon.base.geometry.point import Point
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 
 class CwScreenYinLang(CwOperation):
@@ -70,24 +84,11 @@ class CwScreenYinLang(CwOperation):
     target 银狼线加成/银狼不在场降权;弱化/装备类按通用原则评分)——
     handler 不写死优先级,「何时升费非最优」由策略模块表达(用户定调必接策略)。"""
 
-    # 卡身选中点击点(⚠️ 23:33 交互已实测确认:卡上半部点击=弹「属性详情」((755,400)/
-    # (1225,310) 均触发详情非选中)——**点卡下半部生效选中**(右卡选中+确认亮)。
-    # 布局漂移实证:卡上移后固定点 (1225,480) 落卡外 → 未选中 → 确认无效
-    # 死循环;防线 = 由 area rect 推导:71% 高度(旧实证点击高度比例)+
-    # 详情钮避让 clamp;rect 单一源在 cw_yinlang_star_up.yml。
+    # 两卡矩形和确认钮建档在的画面;点卡身的位置按 obs/cw_planner_obs 的比例常量从矩形推出来。
     CARD_AREA_SCREEN: ClassVar[str] = '货币战争-银狼升星'
-    CARD_AREAS: ClassVar[tuple[str, str]] = ('骇入选项-左卡', '骇入选项-右卡')
     # 点卡/确认按住时长(值沿 prep_actions 同族参数实证;漏定义 = live
     # AttributeError——类属性与引用点同批实现的纪律)
     CLICK_PRESS_TIME: ClassVar[float] = 0.15
-    # 选中点击高度比例:旧实证 (755/1225,480) 对旧 rect y 280-560 = 卡内 71%
-    # (⚠️ 迁移样本 n=1,单次交互实证;半区经验值非充分统计)。
-    SELECT_Y_RATIO: ClassVar[float] = 0.71
-    # 详情钮避让 = **rect 底缘上移固定比例**:实帧
-    # 详情钮带贴卡底(高 20-28px ≈ 卡高 8-10%,含余量取 11%)。绝对 y 常数对
-    # 多布局不成立(单帧耦合:弹窗整体下移 >46px 即被压回详情危险半区);
-    # 相对几何下布局再漂移恢复「只更 yml」承诺。clamp 语义 = 详情钮在其上方。
-    DETAIL_MARGIN_RATIO: ClassVar[float] = 0.11
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-策划事件')
@@ -95,34 +96,23 @@ class CwScreenYinLang(CwOperation):
         # 读,恒两元素 0=左卡/1=右卡)。
         self._obs: CwScreenPlannerObs | None = None
 
-    def _card_point(self, idx: int) -> Point | None:
-        """卡选中点击点 = area rect 相对几何推导(中心 x,71% 高度)。
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
-        详情钮避让 = rect 底缘上移 DETAIL_MARGIN_RATIO(相对几何
-        ——绝对 y 常数对多布局不成立,见类属性注释)。两比例皆 rect 相对,
-        布局再漂移时只更 yml rect,本方法零改。area 缺失 = 返回 None
-        (建档漂移,调用方显式 round_fail 返回主循环重读,禁兜底坐标——
-        用户裁定)。确认钮动画/多步 overlay 零覆盖声明:本方法
-        只产选中点,确认链与上报归动作 op,本 op 派发即终结返回主循环。
-        """
-        area = self.ctx.screen_loader.get_area(
-            CwScreenYinLang.CARD_AREA_SCREEN,
-            CwScreenYinLang.CARD_AREAS[idx])
-        if area is None or area.pc_rect is None:
-            return None
-        rect = area.pc_rect
-        y = min(rect.y1 + int(rect.height * CwScreenYinLang.SELECT_Y_RATIO),
-                rect.y2 - int(rect.height * CwScreenYinLang.DETAIL_MARGIN_RATIO))
-        return Point(rect.center.x, y)
+    def _card_point(self, idx: int) -> Point | None:
+        """卡选中点击点,几何推导住 ``obs/cw_planner_obs.planner_card_point``(画面 op 点卡和给 agent
+        的点击点同一个函数)。``idx`` 是左右卡下标(0 = 左、1 = 右);卡区域没建档 = None
+        (调用方显式 round_fail 返回主循环重读,禁兜底坐标——用户裁定)。"""
+        return planner_card_point(self.ctx, idx)
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """左右两卡 OCR 桶一次读 → report 落状态容器(恒写两卡,空桶照写;
-        match/gs 缺席的局外兜底路径跳过 report)。
+        """读屏点改道 + 调底层函数一次 → 决策动作。
 
         读屏点改道(sim 统一金路径生成器):装了后端 → 生成器产物
-        (经同名 report 落状态容器);否则原读链。live 读链早退形态(卡位 area
-        缺失 round_fail)原样返回主循环。"""
+        (经同名 report 落状态容器);否则调底层函数 ``observe_planner_screen``
+        (认一遍 + 上报)。卡区域没建档 = 这一轮失败,原样返回主循环。"""
         obs = cw_sim_ports.sim_or_live_observation(
             '货币战争-银狼升星', self._observe_live)
         if isinstance(obs, OperationRoundResult):
@@ -130,49 +120,18 @@ class CwScreenYinLang(CwOperation):
         self._obs = obs
         return self.round_success(wait=0)
 
-    def _observe_live(self) -> 'CwScreenPlannerObs | OperationRoundResult':
-        """live 观察读链(读屏点改道原样迁移;sim 生成器产物不走本链)。"""
-        screen = self.last_screenshot
-        # OCR 两卡区域文字:单次全图读(贵操作只算一次),文本归属 =
-        # 中心点落入建档两卡 rect(坐标单一真相源 = yml;判定语义 =
-        # 中心点,先例 _anchor_hit_full_ocr 同式)。卡位 area 缺失 =
-        # 显式 round_fail 返回主循环重读(禁兜底 rect 静默降级——用户裁定
-        #;捕获集 = 卡全域 rect,卡内文本全属该卡语义,
-        # classify 关键词匹配面不变)。
-        _rects: list[Rect] = []
-        for _area_name in self.CARD_AREAS:
-            _area = self.ctx.screen_loader.get_area(
-                CwScreenYinLang.CARD_AREA_SCREEN, _area_name)
-            if _area is None or _area.pc_rect is None:
-                return self.round_fail(
-                    f'卡位 area 缺失:{_area_name}'
-                    f'({CwScreenYinLang.CARD_AREA_SCREEN}),'
-                    '禁兜底 rect 交回重读')
-            _rects.append(_area.pc_rect)
-        ocr_map = self.ctx.ocr_service.get_ocr_result_map(
-            image=screen, rect=None, color_range=None, crop_first=False,
-        )
-        left_text, right_text = [], []
-        for text, mrl in ocr_map.items():
-            if mrl.max is None:
-                continue
-            cx = mrl.max.center.x
-            cy = mrl.max.center.y
-            for _i, _rect in enumerate(_rects):
-                if _rect.x1 <= cx <= _rect.x2 and _rect.y1 <= cy <= _rect.y2:
-                    (left_text if _i == 0 else right_text).append(text)
-                    break
-        from sr_od.application.currency_war.kernel.cw_events import PlannerOption
-        obs = CwScreenPlannerObs(
-            on_screen=True,
-            options=[PlannerOption(idx=0, text=' '.join(left_text)),
-                     PlannerOption(idx=1, text=' '.join(right_text))],
-            screen=screen)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            report_screen_planner_obs(_gs, obs)
-        return obs
+    def _observe_live(self) -> CwScreenPlannerObs | OperationRoundResult:
+        """live 观察读链:调底层函数 ``observe_planner_screen`` 一次(认一遍 + 上报);sim 生成器产物不走本链。
+
+        卡位 area 缺失 = 显式 round_fail 返回主循环重读(禁兜底 rect 静默降级——用户裁定)。"""
+        result = observe_planner_screen(
+            self.ctx, self.last_screenshot, session=self._session())
+        if result.planner is None:
+            return self.round_fail(
+                f'卡位 area 缺失:{result.reading.missing_area}'
+                f'({CwScreenYinLang.CARD_AREA_SCREEN}),'
+                '禁兜底 rect 交回重读')
+        return result.planner
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=5)
@@ -216,7 +175,7 @@ class CwScreenYinLang(CwOperation):
             # 点卡定位点不可派生 = 卡位建档漂移,显式失败返回主循环重读
             #(零派发零点击,禁兜底坐标;用户裁定)。
             return self.round_fail(
-                f'卡位 area 缺失:{CwScreenYinLang.CARD_AREAS[pick.idx]}'
+                f'卡位 area 缺失:{CARD_AREAS[pick.idx]}'
                 f'({CwScreenYinLang.CARD_AREA_SCREEN}),禁兜底坐标交回重读')
         # 分支类型载荷:判定单源 = kernel
         # classify_planner_branch(装备域优先);随 env 透传给动作 op 上报
