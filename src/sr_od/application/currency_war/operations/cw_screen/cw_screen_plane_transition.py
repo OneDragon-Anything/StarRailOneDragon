@@ -7,9 +7,10 @@
 
 形态(画面 op 两段式:观察 node → 决策动作 node,直继承 SrOperation):
 观察 node = 提示门(「提示-点击空白继续」miss 未发 = round_fail 交编排
-壳/循环重新分流)+ 过渡链观察一次读:底部全亮行读数构造链值(plane
-派生与 TokenCell 构造留在观察侧,见 ``_build_transition_chain``;与
-kernel report 的协同契约见该屏 kernel 屏文件)→ ``report_screen_plane_
+壳/循环重新分流)+ 调底层函数 ``observe_plane_transition_screen`` 一次读
+(``analyze_screen`` 在位面过渡画面上写状态的入口调的也是它,识别单一源;
+读法住 ``obs/cw_plane_transition_obs``:节点行读数 → 链值构造;与 kernel
+report 的协同契约见该屏 kernel 屏文件)→ 经 ``report_screen_plane_
 transition_obs`` 写 ``node_path``/``node_path_baseline``(链防御在
 report 内;读+写整体 best-effort 抑制留在观察侧,不阻塞推进)→ obs 挂
 实例属性进决策 node。决策动作 node = 落地复查顶部(点空白已发 → 提示
@@ -19,74 +20,47 @@ success);提示在 = 点击未落地 → 重点)→ 点空白推进 →
 round_wait 循环(不烧节点重试预算;不收敛 = 动作 bug 响亮暴露,无防御
 上限)。门在观察 node 先行,裁决住决策动作 node 顶部。本屏 sim 分支 =
 不适用(sim 无对应画面段),等价判据主支撑 = 实机已登记行为测试 +
-sr-od-test 链观察测试(test_node_chain.py 过渡屏节)。
+sr-od-test 画面 op 测试(test_cw_screen_plane_transition.py)。
 """
+from __future__ import annotations
+
 import contextlib
 import time
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.kernel.cw_game_state import (
-    GameState,
-    NodeChain,
-    TokenCell,
-)
 from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.plane_transition import (
     CwScreenPlaneTransitionObs,
-    report_screen_plane_transition_obs,
 )
-from sr_od.application.currency_war.obs.cw_node_reader import HU_DIST_UNRECOGNIZED
-from sr_od.application.currency_war.obs.cw_observation import read_node_sequence
+from sr_od.application.currency_war.obs.cw_plane_transition_obs import (
+    A_BLANK,
+    A_PROMPT,
+    PLANE_TRANSITION_SCREEN,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_plane_transition_observer import (
+    observe_plane_transition_screen,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
-from sr_od.context.sr_context import SrContext
 
-
-def _build_transition_chain(gs: GameState | None,
-                            slots: list | None) -> NodeChain | None:
-    """过渡屏链构造(观察侧读半部;写半部 = ``report_screen_plane_transition_obs``)。
-
-    过渡屏底部行 = **刚离开位面**的全亮完整节点行(无暗格无 current 态,
-    fixture plane_1to2 实证),逐格:upcoming→hu/超阈 none;boss 末槽→
-    sift,SIFT miss→none/None 禁回落 Hu(槽 Hu 距离系统性不可靠,
-    cw_node_reader 在案)。行归属位面:开局判别 = 状态容器节点镜像与 hist 双缺
-    = P1 入口;非开局 = 节点镜像 plane,
-    镜像缺失返回 None(行归属不可知,禁猜;report 内同门兜底);镜像在
-    位面切换窗的滞后语义恰与「刚离开位面」同向。
-    """
-    if gs is None or not slots:
-        return None
-    mirror = gs.node.value
-    opening = mirror is None and gs.node_hist_pos is None
-    if not opening and mirror is None:
-        return None   # 非开局且镜像缺:行归属位面不可知,禁猜
-    plane = 1 if opening else int(mirror.plane)
-    ordered = sorted(slots, key=lambda s: s.idx)
-    last_idx = ordered[-1].idx
-    cells: list[TokenCell] = []
-    for s in ordered:
-        if s.idx == last_idx:
-            cells.append(TokenCell('boss', 'sift', s.hu_dist)
-                         if s.boss else TokenCell(None, 'none'))
-        elif s.node_type and s.hu_dist is not None \
-                and s.hu_dist <= HU_DIST_UNRECOGNIZED:
-            cells.append(TokenCell(s.node_type, 'hu', s.hu_dist))
-        else:
-            cells.append(TokenCell(None, 'none'))
-    return NodeChain(plane=plane, seq=cells)
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
+    from sr_od.context.sr_context import SrContext
 
 
 class CwScreenPlaneTransition(CwOperation):
     """位面过渡:识别「点击空白处继续」→ 点空白 → 落地复查后结束本次访问(零验证)。
     起点:货币战争-位面过渡画面出现;终点:已点空白推进,画面离开(返回主循环)。"""
 
-    SCREEN_NAME: ClassVar[str] = '货币战争-位面过渡'
-    PROMPT_AREA: ClassVar[str] = '提示-点击空白继续'
-    BLANK_AREA: ClassVar[str] = '区域-空白点击'
+    SCREEN_NAME: ClassVar[str] = PLANE_TRANSITION_SCREEN
+    PROMPT_AREA: ClassVar[str] = A_PROMPT
+    BLANK_AREA: ClassVar[str] = A_BLANK
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-位面过渡')
@@ -97,16 +71,21 @@ class CwScreenPlaneTransition(CwOperation):
         # 观察结果(观察 node 产物;链值 None = 行空/读缺,report 诚实缺位)。
         self._obs: CwScreenPlaneTransitionObs | None = None
 
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
+
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """提示门 + 过渡链观察一次读 → report 落状态容器。
+        """提示门 + 调底层函数一次 → 决策动作。
 
         门 miss = round_fail 早退交编排壳按步分流(现役首闸同 status;门
-        早退不进读链)。门 hit → 底部全亮行读数构造链值 →
-        ``report_screen_plane_transition_obs`` 写链(基线/离场快照;防御
-        逐位在 report 内:chain 缺诚实缺位/非开局且镜像缺禁猜跳写/基线
-        幂等门;离场快照链 diff 触发 snapshot=True 随写点同迁)→ obs 挂
-        实例属性。读+写整体 best-effort(异常抑制,不阻塞点击推进)。"""
+        早退不进读链)。门 hit → 调 ``observe_plane_transition_screen``:
+        底部全亮行读数构造链值 → ``report_screen_plane_transition_obs`` 写链
+        (基线/离场快照;防御逐位在 report 内:chain 缺诚实缺位/非开局且镜像缺
+        禁猜跳写/基线幂等门;离场快照链 diff 触发 snapshot=True 随写点同迁;
+        有对局上下文就写)→ obs 挂实例属性。读+写整体 best-effort(异常抑制,
+        不阻塞点击推进)。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, CwScreenPlaneTransition.SCREEN_NAME,
@@ -121,21 +100,16 @@ class CwScreenPlaneTransition(CwOperation):
         return self.round_success(wait=0)
 
     def _observe_live(self) -> CwScreenPlaneTransitionObs:
-        """live 观察读链(读屏点改道原样迁移;sim 生成器产物不走本链)。"""
+        """live 观察读链:调底层函数 ``observe_plane_transition_screen`` 一次(认一遍 + 链值构造 + 上报),
+        返回上报用的载荷。sim 生成器产物不走本链。
+
+        读与写整体 best-effort:底层函数不吞异常,抑制留在这里——读链出错 = 链值缺位
+        (载荷链为空、不写),点空白推进照常。"""
         screen = self.last_screenshot
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        _chain: NodeChain | None = None
-        if _gs is not None:
-            with contextlib.suppress(Exception):
-                _chain = _build_transition_chain(
-                    _gs, read_node_sequence(self.ctx, screen))
-        obs = CwScreenPlaneTransitionObs(on_screen=True, chain=_chain,
-                                         screen=screen)
-        if _gs is not None:
-            with contextlib.suppress(Exception):
-                report_screen_plane_transition_obs(_gs, obs)
-        return obs
+        with contextlib.suppress(Exception):
+            return observe_plane_transition_screen(
+                self.ctx, screen, session=self._session()).transition
+        return CwScreenPlaneTransitionObs(on_screen=True, chain=None, screen=screen)
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=8)

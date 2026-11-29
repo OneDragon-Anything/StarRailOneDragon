@@ -3,9 +3,10 @@ docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
 观察面 = 提示门判定 + 底部全亮行读数构造的链值(行读数与 TokenCell
 构造归观察侧)。report 摄入点 = operations/cw_screen/
-cw_screen_plane_transition.py::``CwScreenPlaneTransition.observe``
-(观察 node);适用范围边界:纯观测写点,调用方的 best-effort 抑制
-contextlib.suppress 留在观察侧,本函数不吞异常。
+cw_screen_plane_transition_observer.py::``observe_plane_transition_screen``
+(画面 op 的实机读链与画面观察器调的同一个底层函数);适用范围边界:
+纯观测写点,调用方的 best-effort 抑制 contextlib.suppress 留在观察侧
+(画面 op),本函数不吞异常。
 """
 from __future__ import annotations
 
@@ -40,8 +41,8 @@ def report_screen_plane_transition_obs(gs: GameState,
                                        sig: ChannelSig | None = None) -> None:
     """位面过渡屏观察上报:链观察写 ``node_path``/``node_path_baseline``。
 
-    写点定位 = cw_screen_plane_transition.py::``CwScreenPlaneTransition.observe``
-    (观察 node;行读数与 TokenCell 构造归观察侧,obs.chain 进即写)。
+    写点定位 = cw_screen_plane_transition_observer.py::``observe_plane_transition_screen``
+    (行读数与 TokenCell 构造归观察侧,obs.chain 进即写)。
     防御逐位平移:chain 缺 = 行空/读缺不写(诚实缺位,离场快照随之缺位 =
     该离场位面的链终笔与 diff 终审不产);非开局且节点镜像缺 = 行归属位面
     不可知禁猜跳写。
