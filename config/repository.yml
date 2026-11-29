@@ -1,5 +1,5 @@
 repositories:
-  primary: gitee
+  primary: github
   primary_branch: main
   branches:
     main:
@@ -13,25 +13,35 @@ repositories:
       label: GitHub
       url: "https://github.com/OneDragon-Anything/StarRailOneDragon.git"
       use_proxy: true
+    cnb:
+      label: CNB
+      url: "https://cnb.cool/OneDragon-Anything/StarRail-OneDragon.git"
+      use_proxy: false
     gitee:
       label: Gitee
       url: "https://gitee.com/OneDragon-Anything/StarRailOneDragon.git"
       use_proxy: false
 env_source:
-  default: gitee
+  default: cnb
   options:
     github:
       label: GitHub
       value: "https://github.com/OneDragon-Anything/OneDragon-Env/releases/download"
+    cnb:
+      label: CNB
+      value: "https://cnb.cool/OneDragon-Anything/OneDragon-Env/-/releases/download"
     gitee:
       label: Gitee
       value: "https://gitee.com/OneDragon-Anything/OneDragon-Env/releases/download"
 cpython_source:
-  default: gitee
+  default: cnb
   options:
     github:
       label: GitHub
       value: "https://github.com/astral-sh/python-build-standalone/releases/download"
+    cnb:
+      label: CNB
+      value: "https://cnb.cool/astral-sh/python-build-standalone/-/releases/download"
     gitee:
       label: Gitee
       value: "https://gitee.com/OneDragon-Anything/python-build-standalone/releases/download"
@@ -52,21 +62,27 @@ resource_download:
     github:
       label: GitHub
       use_proxy: true
+    cnb:
+      label: CNB
+      use_proxy: false
     gitee:
       label: Gitee
       use_proxy: false
   recommend:
-    zh: gitee
+    zh: cnb
     en: github
   repos:
     main:
       github: "https://github.com/OneDragon-Anything/StarRailOneDragon/releases"
+      cnb: "https://cnb.cool/OneDragon-Anything/StarRail-OneDragon/-/releases"
       gitee: "https://gitee.com/OneDragon-Anything/StarRailOneDragon/releases"
     env:
       github: "https://github.com/OneDragon-Anything/OneDragon-Env/releases"
+      cnb: "https://cnb.cool/OneDragon-Anything/OneDragon-Env/-/releases"
       gitee: "https://gitee.com/OneDragon-Anything/OneDragon-Env/releases"
     yolo:
       github: "https://github.com/OneDragon-Anything/OneDragon-YOLO/releases"
+      cnb: "https://cnb.cool/OneDragon-Anything/OneDragon-YOLO/-/releases"
       gitee: "https://gitee.com/OneDragon-Anything/OneDragon-YOLO/releases"
   models:
     world_patrol:
@@ -88,6 +104,14 @@ resource_download:
         - model.onnx
         - labels.csv
 regions:
+  china_cnb:
+    label: 中国 - CNB
+    repository: cnb
+    values:
+      env_source: cnb
+      pip_source: alibaba
+      proxy_type: "None"
+      resource_source: cnb
   china_gitee:
     label: 中国 - Gitee
     repository: gitee
