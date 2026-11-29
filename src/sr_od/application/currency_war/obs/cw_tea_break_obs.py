@@ -12,12 +12,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from cv2.typing import MatLike
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
 
-from one_dragon.base.geometry.rectangle import Rect
-from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
-from sr_od.context.sr_context import SrContext
+    from one_dragon.base.geometry.rectangle import Rect
+    from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
+    from sr_od.context.sr_context import SrContext
 
 #: 幕后茶歇画面名。
 TEA_BREAK_SCREEN: str = '货币战争-幕后茶歇'

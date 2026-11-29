@@ -13,15 +13,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-
-from cv2.typing import MatLike
+from typing import TYPE_CHECKING
 
 from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     _area_rect,
     lcs_resolve_strict,
 )
-from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from sr_od.context.sr_context import SrContext
 
 #: 星徽秘典弹窗画面名。
 BOOKCARD_SCREEN: str = '货币战争-星徽秘典弹窗'

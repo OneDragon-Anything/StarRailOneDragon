@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import cv2
-from cv2.typing import MatLike
 
 from sr_od.application.currency_war.data.cw_spot_lights import SPOT_LIGHTS
 from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -34,10 +33,12 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
     ensure_portrait_templates,
     identify_slots,
 )
-from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
     from one_dragon.base.geometry.rectangle import Rect
+    from sr_od.context.sr_context import SrContext
 
 #: 主角光环选择画面名(cw_aura_select.yml 的 screen_name)。
 AURA_SELECT_SCREEN: str = '货币战争-主角光环选择'

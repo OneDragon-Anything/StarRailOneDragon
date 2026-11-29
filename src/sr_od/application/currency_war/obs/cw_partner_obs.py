@@ -12,13 +12,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-
-from cv2.typing import MatLike
+from typing import TYPE_CHECKING
 
 from one_dragon.base.geometry.point import Point
 from one_dragon.utils import os_utils
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect
-from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from sr_od.context.sr_context import SrContext
 
 #: 选择伙伴画面名(assets/game_data/screen_info/currency_war_partner.yml)。
 PARTNER_SCREEN: str = '货币战争-列车同行'

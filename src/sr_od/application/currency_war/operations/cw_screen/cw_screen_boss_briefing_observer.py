@@ -20,7 +20,6 @@ from sr_od.application.currency_war.kernel.cw_env_grants import (
 from sr_od.application.currency_war.kernel.cw_game_state import (
     SCREEN_BOSS_BRIEFING,
     ChannelSig,
-    GameState,
     gs_of_ctx,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect
@@ -36,6 +35,7 @@ from sr_od.context.frame_source import frame_is_live
 if TYPE_CHECKING:
     from cv2.typing import MatLike
 
+    from sr_od.application.currency_war.kernel.cw_game_state import GameState
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
         StrategySession,
     )

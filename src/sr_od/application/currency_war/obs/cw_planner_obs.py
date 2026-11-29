@@ -10,14 +10,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-
-from cv2.typing import MatLike
+from typing import TYPE_CHECKING
 
 from one_dragon.base.geometry.point import Point
-from one_dragon.base.geometry.rectangle import Rect
 from sr_od.application.currency_war.kernel.cw_events import PlannerOption
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect
-from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from one_dragon.base.geometry.rectangle import Rect
+    from sr_od.context.sr_context import SrContext
 
 #: 策划事件画面名(assets/game_data/screen_info/cw_yinlang_star_up.yml);两卡矩形和确认钮都建档在它下面。
 PLANNER_SCREEN: str = '货币战争-银狼升星'

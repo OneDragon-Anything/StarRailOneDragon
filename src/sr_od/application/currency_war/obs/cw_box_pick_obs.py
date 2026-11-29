@@ -13,8 +13,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-
-from cv2.typing import MatLike
+from typing import TYPE_CHECKING
 
 from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENT_ROSTER
 from sr_od.application.currency_war.kernel.cw_events import (
@@ -25,7 +24,11 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     _ocr,
     lcs_resolve_strict,
 )
-from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from sr_od.context.sr_context import SrContext
 
 #: 武装箱选择画面名。
 BOX_PICK_SCREEN: str = '货币战争-备战-武装箱选择'

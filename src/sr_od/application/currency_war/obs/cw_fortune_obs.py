@@ -9,12 +9,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-
-from cv2.typing import MatLike
+from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_obs_core import area_center
-from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from sr_od.context.sr_context import SrContext
 
 #: 命运卜者强化画面名(assets/game_data/screen_info/cw_fortune_picker.yml)。
 FORTUNE_SCREEN: str = '货币战争-命运卜者强化'

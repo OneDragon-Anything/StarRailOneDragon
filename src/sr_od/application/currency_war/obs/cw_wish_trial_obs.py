@@ -12,10 +12,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from cv2.typing import MatLike
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
 
-from sr_od.context.sr_context import SrContext
+    from sr_od.context.sr_context import SrContext
 
 #: 祈愿试炼画面名。
 WISH_TRIAL_SCREEN: str = '货币战争-祈愿试炼'
