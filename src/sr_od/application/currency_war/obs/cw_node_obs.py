@@ -22,6 +22,10 @@ from sr_od.application.currency_war.kernel.cw_events import (
     EncounterOption,
     SupplyOption,
 )
+from sr_od.application.currency_war.kernel.cw_node_schedule import (
+    NodePos,
+    node_round_cap,
+)
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     DIAMOND_EQUIP_NAMES,
     _area_rect,
@@ -479,11 +483,10 @@ def read_supply_options(ctx: SrContext, screen: MatLike) -> list[tuple[SupplyOpt
     类加补给阶段可增列、「过剩经费」类每列装备 1→2 件,augment 改写下实测见
     3-5 不等——历史 docstring 的「3 选 1」「实测 5」均为特例表述,勿写死),
     每列 = 卡名行(y≈545)+ 装备名(y≈680 单排 / 648+748 双排),点卡身
-    (y≈550)选中 + 右下「确认」。**刷新圆钮实存**(「剩余次数」文本识别标志左侧
-    固定偏移点击,宿主 = 画面 op 内置分支 ``cw_screen_supply_node.py``;本读链
-    只读选项,不读刷新剩余——剩余读数闸 = 状态容器 ``supply_refresh_left`` 剩余
-    语义观察真值,由画面 op 观察 node 同帧读经 report 摄入,全域规范 =
-    ``screens/op-layer.md`` §1.4)。
+    (y≈550)选中 + 右下「确认」。**刷新圆钮实存**(「剩余次数」文字识别标志左侧
+    固定偏移点击;剩余次数和文字中心的读法在 :func:`read_supply_refresh_count`,
+    点钮是画面 op 的动作;剩余读数闸 = 状态容器 ``supply_refresh_left`` 剩余
+    语义观察真值,经 report 摄入,全域规范 = ``screens/op-layer.md`` §1.4)。
     钻识别双通道 ✅:主 = SIFT(装备 icon 区扫三钻模板 → 命中点,
     装备图已采集);兜底 = 装备名精确匹配(遍历全列件名)。
 
@@ -533,3 +536,113 @@ def read_supply_options(ctx: SrContext, screen: MatLike) -> list[tuple[SupplyOpt
     return [(opt, Point(click_x, _SUPPLY_CARD_CLICK_Y))
             for opt, click_x in _group_supply_columns(anchors, equips,
                                                       sift_hits)]
+
+
+# ===== 补给节点 刷新计数 / 顶部节点条 reader(观察通道)=====
+#: 补给节点画面名(assets/game_data/screen_info/currency_war_supply.yml)。
+SUPPLY_SCREEN: str = '货币战争-补给'
+#: 「剩余次数:N」文字的建档区域;刷新圆钮在它左边固定偏移处。
+A_SUPPLY_REFRESH_TEXT: str = '文本-剩余次数'
+#: 顶部节点条「备战阶段 X-Y」的建档区域。
+A_SUPPLY_NODE_BAR: str = '标识-备战阶段'
+#: 刷新圆钮相对「剩余次数:N」文字中心的横向偏移(像素;圆钮在文字左边)。归档帧
+#: sr-od-test/screens/货币战争-补给/ 的 default / 双排装备 / col3_selected 三张上圆检测量的:
+#: 圆钮中心 x≈1315、y≈983.5,文字框中心 (1414,982.5)。画面 op 的刷新点击和给 agent 的
+#: 点击点都从这里取。
+SUPPLY_REFRESH_BTN_DX: int = -100
+#: 建档区域的识别带外扩余量(像素):文字框和建档矩形边缘相切时会漏配。
+_OCR_BAND_PAD_X: int = 30
+_OCR_BAND_PAD_Y: int = 15
+
+_SUPPLY_REMAIN_RE = re.compile(r'剩余次数\s*[：:]\s*(\d+)')
+#: 顶部节点条「备战阶段 X-Y」的读数形态(两位数 "1-3" / 修饰局 "1-10")。
+_NODE_BAR_RE = re.compile(r'(\d{1,2})\s*-\s*(\d{1,2})')
+
+
+def _ocr_band(ctx: SrContext, area_name: str) -> Rect | None:
+    """补给画面一个建档区域的识别带(矩形四边外扩余量);区域没建档 = None。"""
+    r = _area_rect(ctx, area_name, SUPPLY_SCREEN)
+    if r is None:
+        return None
+    return Rect(max(0, r.x1 - _OCR_BAND_PAD_X), max(0, r.y1 - _OCR_BAND_PAD_Y),
+                r.x2 + _OCR_BAND_PAD_X, r.y2 + _OCR_BAND_PAD_Y)
+
+
+def read_supply_refresh_count(ctx: SrContext, screen: MatLike) -> tuple[int, tuple[int, int]] | None:
+    """OCR 补给屏「剩余次数:N」→ ``(剩余次数, 文字中心)``;读不到 / 区域没建档 → None。
+
+    识别带 = 建档「文本-剩余次数」矩形外扩余量;整帧识别后按带过滤(小框裁剪会漏检)。
+    全角/半角冒号都认(OCR 渲染不一)。纯读。
+    """
+    band = _ocr_band(ctx, A_SUPPLY_REFRESH_TEXT)
+    if band is None:
+        return None
+    ocr_map = ctx.ocr_service.get_ocr_result_map(
+        image=screen, rect=band, color_range=None, crop_first=False,
+    )
+    for text, mrl in ocr_map.items():
+        if mrl.max is None:
+            continue
+        m = _SUPPLY_REMAIN_RE.search(text)
+        if m:
+            return int(m.group(1)), (int(mrl.max.center.x), int(mrl.max.center.y))
+    return None
+
+
+def read_supply_node_bar(ctx: SrContext, screen: MatLike,
+                         node_seqs: dict[int, tuple[str, ...]] | None) -> NodePos | None:
+    """顶部节点条「备战阶段 X-Y」→ ``(位面, 轮次)``;读不到 / 值域外 / 区域没建档 → None。
+
+    读不到就返回 None,调用方跳过、不猜(备战屏那个读法带「上次读到的值」兜底和单调守卫,
+    这里的读数不经它)。值域守卫:位面 1-3、轮次不超过该位面的轮次上限
+    (:func:`node_round_cap`,与备战屏同源)——OCR 抓错别的文字当没读到。
+    ``node_seqs`` = 状态容器里各位面的节点序列(没有对局上下文给 None,上限按默认表)。
+    """
+    band = _ocr_band(ctx, A_SUPPLY_NODE_BAR)
+    if band is None:
+        return None
+    ocr_map = ctx.ocr_service.get_ocr_result_map(
+        image=screen, rect=band, color_range=None, crop_first=False,
+    )
+    for text, mrl in ocr_map.items():
+        if mrl.max is None:
+            continue
+        m = _NODE_BAR_RE.search(text)
+        if m:
+            plane, rnd = int(m.group(1)), int(m.group(2))
+            if 1 <= plane <= 3 and 1 <= rnd <= node_round_cap(plane, node_seqs):
+                return plane, rnd
+    return None
+
+
+@dataclass
+class SupplyFrameReading:
+    """补给节点一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
+
+    Attributes:
+        options: 各列选项和点卡身的点击点,画面从左到右;一列都没读到 = 空表。
+        refresh_left: 「剩余次数:N」里的 N;读缺 = None。
+        refresh_point: 「剩余次数:N」文字的中心;读缺 = None。
+        node_pos: 顶部节点条读出的 ``(位面, 轮次)``;读不到 = None。
+    """
+
+    options: list[tuple[SupplyOption, Point]] = field(default_factory=list)
+    refresh_left: int | None = None
+    refresh_point: tuple[int, int] | None = None
+    node_pos: NodePos | None = None
+
+
+def read_supply_frame(ctx: SrContext, screen: MatLike,
+                      node_seqs: dict[int, tuple[str, ...]] | None) -> SupplyFrameReading:
+    """认一遍:从一张补给节点截图读出全部读数(选项 + 刷新剩余 + 顶部节点条)。
+
+    不点击、不截图、不写状态——写状态在 ``observe_supply_node_screen``。
+    """
+    options = read_supply_options(ctx, screen)
+    rd = read_supply_refresh_count(ctx, screen)
+    return SupplyFrameReading(
+        options=options,
+        refresh_left=(rd[0] if rd is not None else None),
+        refresh_point=(rd[1] if rd is not None else None),
+        node_pos=read_supply_node_bar(ctx, screen, node_seqs),
+    )

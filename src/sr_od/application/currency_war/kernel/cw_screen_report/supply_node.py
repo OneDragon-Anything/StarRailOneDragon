@@ -1,12 +1,11 @@
 """补给节点屏观察契约与上报(kernel 纯数据;权威版本 =
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
-观察面 = 节点内门判定 + 逐列选项读取(每列角色+装备,列数动态)+
-「剩余次数：N」同帧读数。report 摄入点 =
-operations/cw_screen/cw_screen_supply_node.py::``CwScreenSupplyNode.observe``
-(观察 node);适用范围边界:动作事实 ``chosen_supply`` 不并入;``supply_refresh_left``
-观察写端在本 report(读缺跳写,剩余语义观察真值,机械先例 =
-invest_env 的 ``env_refresh_left`` 摄入)。
+观察面 = 逐列选项读取(每列角色+装备,列数动态)+「剩余次数:N」同帧读数。
+report 摄入点 = operations/cw_screen/cw_screen_supply_node_observer.py 的
+``observe_supply_node_screen``(画面 op 与画面观察器都调它);适用范围边界:动作事实
+``chosen_supply`` 不并入;``supply_refresh_left`` 观察写端在本 report(读缺跳写,
+剩余语义观察真值,机械先例 = invest_env 的 ``env_refresh_left`` 摄入)。
 """
 from __future__ import annotations
 
@@ -50,9 +49,9 @@ def report_screen_supply_node_obs(gs: GameState, obs: CwScreenSupplyNodeObs, *,
     ``supply_refresh_left``(观察写端;读缺跳写——屏上数字即真值,
     用户裁定 2026-09-21)。
 
-    写点定位 = cw_screen_supply_node.py::``CwScreenSupplyNode.observe``
-    (观察 node 摄入;原写点以「本分支将调用 decide」为前提取
-    ``[o for o, _ in opts]``,元素类型对齐 ``SupplyPayload.options`` 声明)。
+    写点定位 = cw_screen_supply_node_observer.py 的 ``observe_supply_node_screen``
+    (画面 op 与画面观察器都调它;本函数每个画面访问只调一次;载荷元素类型对齐
+    ``SupplyPayload.options`` 声明)。
     options 空 = 读缺(画面 op 空候选分支 = 零点击终结交回),整函数早退不写(含 left,
     invest_env names 空先 return 同构);``chosen_supply`` 留在(动作事实
     边界)。

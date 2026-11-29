@@ -7,7 +7,7 @@
 (角色/武装箱组合卡/未知,``SupplyOption.kind``——绷带猫奇遇改补给角色为武装箱
 组合卡实帧在案);钻(红/蓝/财富宝钻)视觉判定
 在观察读链 ``read_supply_options`` 内;刷新按钮实存(「剩余次数」文本识别标志左侧圆钮,
-``_REFRESH_BTN_DX`` 文本锚定)。
+``cw_node_obs.SUPPLY_REFRESH_BTN_DX`` 文本锚定)。
 
 动作:观察 node 读屏一次(选项 + 刷新剩余同帧)→ report 落状态容器 → 决策动作
 node 零参决策(``match.strategy.decide_supply()``,判据单一源 =
@@ -44,7 +44,7 @@ pick 族「状态容器槽零参读」+ 同族 9 决策面 op 既成约定):候�
 全域规范 = ``op-layer.md`` §1.4):闸条件全式 = 状态容器 ``supply_refresh_left``
 读数 ≥1(读缺跳写、状态容器留残值由逐访问覆盖语义承接)∧ 识别标志分量(实机 =
 ``_refresh_point`` 在位,识别标志缺并入拒绝面防机械点击 None;sim = 无识别标志条件,
-恒过)。两态执行:实机 = 文本识别标志位 + ``_REFRESH_BTN_DX`` 机械点击 + 2s 固定
+恒过)。两态执行:实机 = 文本识别标志位 + ``SUPPLY_REFRESH_BTN_DX`` 机械点击 + 2s 固定
 等待(用户口述);sim = 「文本-剩余次数」area 点击(基类
 sim 改道 ``click_answer`` → 后端 ``_handle_click_source`` →
 ``_supply_refresh``:剩余闸内嵌再验 + left−1 + 选项重掷经同名 report 落
@@ -67,10 +67,12 @@ T#103:确认按钮进 screen_info(货币战争-补给 按钮-确认);卡身点�
 ``observe_node_anchor``;锚定写端已登记 = `screens/op-layer.md` §2.1;
 四分支处置规则表 = kernel ``observe_node_anchor`` 注释——补给「自动弹」
 形态的唯一识别标志点)。观察 node = 节点完成门(``_in_node``,miss = overlay 消失 /
-进了下一节点 = 节点完成,success 结束本次访问外层)+ 选项一次读(每访问恰一次,与
-现役决策体读同帧等价,迁移不增加读屏)→ ``report_screen_supply_node_obs``
-落状态容器 ``supply``(空 = 读缺零点击终结路径,闸在 report 内)→ obs 挂
-实例属性进决策 node。决策动作 node = 空候选零点击终结 / 刷新终结 /
+进了下一节点 = 节点完成,success 结束本次访问外层)+ 调底层函数
+``observe_supply_node_screen`` 一次(``analyze_screen`` 在补给节点画面上写状态的入口调的
+也是它,识别单一源;读法住 ``obs/cw_node_obs``:选项 + 刷新剩余次数 + 顶部节点条同帧,
+每访问恰一次,迁移不增加读屏)→ 底层函数做节点条锚定、经 ``report_screen_supply_node_obs``
+落状态容器 ``supply`` + ``supply_refresh_left``(空 = 读缺零点击终结路径,
+闸在 report 内;有对局上下文就写,局外不写)→ obs + 点卡/刷新钮定位点 + 锚定处置标记挂实例属性。决策动作 node = 空候选零点击终结 / 刷新终结 /
 选卡派发,全部出口终结本访问(点击发出后即结束本次访问权威版本 =
 `screens/op-layer.md` §1.1、`skills/sr-od-dev-currency-war/references/flow/action-op.md` §5:动作 op 确认
 点击后立即上报完整结果,零落地复查、零旧机制补写面——确认未生效 =
@@ -79,12 +81,12 @@ T#103:确认按钮进 screen_info(货币战争-补给 按钮-确认);卡身点�
 刷新分支(area 点击端口),等价判据支撑 = 实机已登记行为测试 + sim 两态
 op 测试。
 """
-import re
+from __future__ import annotations
+
 import time
-from typing import ClassVar
+from typing import TYPE_CHECKING
 
 from one_dragon.base.geometry.point import Point
-from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -93,53 +95,36 @@ from sr_od.application.currency_war.kernel.cw_events import (
     SupplyOption,
     normalize_registry_equip_name,
 )
-from sr_od.application.currency_war.kernel.cw_game_state import (
-    observe_node_anchor,
-)
-from sr_od.application.currency_war.kernel.cw_node_schedule import (
-    NodePos,
-    node_round_cap,
-)
 from sr_od.application.currency_war.kernel.cw_screen_report.supply_node import (
     CwScreenSupplyNodeObs,
-    report_screen_supply_node_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickSupplyParam,
     CwActionRefreshSupplyParam,
 )
-from sr_od.application.currency_war.obs.cw_node_obs import read_supply_options
+from sr_od.application.currency_war.obs.cw_node_obs import (
+    A_SUPPLY_REFRESH_TEXT,
+    SUPPLY_REFRESH_BTN_DX,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_supply_node_observer import (
+    observe_supply_node_screen,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
-# 「剩余次数：N」正则(遭遇/投资屏 reader 同款形态,cw_node_obs._REMAIN_RE 族;
-# 全角/半角冒号都认,OCR 渲染不一)。
-_REMAIN_RE = re.compile(r'剩余次数\s*[：:]\s*(\d+)')
-
-# 补给屏顶部节点条「备战阶段 X-Y」读数正则(cw_observation.read_phase_round
-# 核心同款两位数形态 "1-3"/修饰局 "1-10";该 reader 绑备战屏 A_PHASE 区且带
-# last-known 缓存/单调守卫,补给屏锚定不经它——禁猜语义下读不得即跳过,
-# 不吃兜底值)。
-_NODE_BAR_RE = re.compile(r'(\d{1,2})\s*-\s*(\d{1,2})')
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 
 class CwScreenSupplyNode(CwOperation):
     """补给节点:点卡身选中 + 确认,overlay 消失(门 miss)= 节点完成。
     起点:货币战争-补给节点浮层出现;终点:选卡并确认,浮层消失(节点完成,返回主循环)。"""
 
-    # 刷新圆钮 = 「剩余次数：N」文本左侧固定偏移(遭遇屏同族先例
-    # cw_node_obs.ENCOUNTER_REFRESH_BTN_DX,
-    # 文本锚定;运行时识别标志 = 建档「文本-剩余次数」rect 约束 OCR,单一真相源 =
-    # screen_info)。偏移实测收尾(归档帧 sr-od-test/screens/货币战争-补给/
-    # {default,双排装备,col3_selected}.webp CV 双法:HoughCircles 钮心
-    # (1314.5-1315.5,983.5) r≈22-24 亮/灰态稳定;文本框中心 (1414,982.5)/建档
-    # rect 中心 (1415.5,983))→ dx ≈ -99.5 取 -100,dy=0。偏移错 → 刷新未命中,
-    # 重读 = 原 options,重决策结果天然等价(照常选卡;失败安全同遭遇屏先例)。
-    # (原固定常量 (974,854) 经归档帧复测落在卡列下方空白区 = 失效坐标,删除。)
-    _REFRESH_BTN_DX: ClassVar[int] = -100
-    # 刷新文本识别标志 = 建档「文本-剩余次数」area(货币战争-补给;OCR 带 rect 单一源)。
-    _REFRESH_TEXT_AREA: ClassVar[str] = '文本-剩余次数'
+    # 刷新圆钮的横向偏移、「剩余次数」文字的建档区域名住 obs/cw_node_obs(识别单一源;
+    # 这里只留动作侧的导入)。
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-补给节点')
@@ -166,90 +151,21 @@ class CwScreenSupplyNode(CwOperation):
         # 还在补给屏 = 标识-补给阶段 area 命中(位置区分,非全屏 LCS:防「补给阶段」与「备战阶段」共享「阶段」误匹配)。
         return self.round_by_find_area(screen, '货币战争-补给', '标识-补给阶段', crop_first=False).is_success
 
-    def _read_refresh_anchor(self, screen) -> tuple[int, Point] | None:
-        """「剩余次数：N」文本识别标志双出(剩余次数 + 文本中心点;遭遇屏
-        ``read_encounter_refresh_count`` 同族形态)。
-
-        OCR 带 = 建档「文本-剩余次数」pc_rect 外扩余量(x ±30 / y ±15,固定常量:
-        防文字框与建档 rect 边缘相切时漏配;rect 单一真相源 = screen_info)。
-        ``crop_first=False`` 全帧识别按带过滤(避开小框裁剪漏检)。
-        正则命中 → (N,文本中心);读不到 → None(调用方失败安全:读数与
-        点击点同读同缺——count=None 进状态容器读缺跳写,point=None 走闸拒绝面)。
-        纯读;观察 node 调用一次,决策轮消费实例载体,零新增截图。
-        """
-        if screen is None:
-            # 无帧(fake 渠道桩替读链环境):按识别标志读缺走失败安全,不喂 None 给
-            # 真 OCR 引擎(会崩 predict_det,痕 = 'NoneType' object has no
-            # attribute 'shape')。生产路径 screen 恒来自 screenshot() 非空。
-            return None
-        _area = self.ctx.screen_loader.get_area('货币战争-补给',
-                                                CwScreenSupplyNode._REFRESH_TEXT_AREA)
-        if _area is None or _area.pc_rect is None:
-            return None
-        _r = _area.pc_rect
-        _band = Rect(max(0, _r.x1 - 30), max(0, _r.y1 - 15),
-                     _r.x2 + 30, _r.y2 + 15)
-        ocr_map = self.ctx.ocr_service.get_ocr_result_map(
-            image=screen, rect=_band, color_range=None, crop_first=False,
-        )
-        for text, mrl in ocr_map.items():
-            if mrl.max is None:
-                continue
-            m = _REMAIN_RE.search(text)
-            if m:
-                return int(m.group(1)), Point(int(mrl.max.center.x),
-                                              int(mrl.max.center.y))
-        return None
-
-    def _read_node_bar(self, screen) -> NodePos | None:
-        """顶部节点条「备战阶段 X-Y」读数(视觉实证 V3:顶部节点条屏显,
-        备战屏 A_PHASE 识别区不含该位置,故本屏独立建档「标识-备战阶段」)。
-
-        OCR 带 = 建档 pc_rect 外扩余量(x ±30 / y ±15,与 _read_refresh_anchor
-        同款;crop_first=False 全帧识别按带过滤,防小框裁剪漏检)。
-        正则命中 + 值域内(plane∈1-3/round ≤ node_round_cap(场字段现值),
-        与 read_phase_round 值域守卫同源——OCR 抓错源当 miss)→ **节点序位
-        元组 (plane, rnd) 直返**(键表示下读数即键,零坐标换算;
-        越域位面形态由 kernel
-        锚定位面在表守卫丢弃留存证据)。
-        读不得/值域外 → None(调用方 = 跳过,禁猜)。纯读。
-        """
-        if screen is None:
-            return None
-        _area = self.ctx.screen_loader.get_area('货币战争-补给', '标识-备战阶段')
-        if _area is None or _area.pc_rect is None:
-            return None
-        _r = _area.pc_rect
-        _band = Rect(max(0, _r.x1 - 30), max(0, _r.y1 - 15),
-                     _r.x2 + 30, _r.y2 + 15)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        _seqs = _gs.node_seq_by_plane.value if _gs is not None else None
-        ocr_map = self.ctx.ocr_service.get_ocr_result_map(
-            image=screen, rect=_band, color_range=None, crop_first=False,
-        )
-        for text, mrl in ocr_map.items():
-            if mrl.max is None:
-                continue
-            m = _NODE_BAR_RE.search(text)
-            if m:
-                plane, rnd = int(m.group(1)), int(m.group(2))
-                if 1 <= plane <= 3 and 1 <= rnd <= node_round_cap(plane, _seqs):
-                    return plane, rnd
-        return None
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """节点完成门 + 选项一次读 → report 落状态容器。
+        """节点完成门 + 调底层函数一次 → 决策动作。
 
         门 miss = 已不在本节点画面(overlay 消失 / 进了下一节点)→ 节点
         完成,success 交还外层(出口验真 = 本门判定本身,纯观察面;
-        chosen_supply 已改确认即写,门处无写动作)。在门内 → 选项一次读
-        + 刷新剩余次数同帧读(与选项同帧同源,零新增截图)→
-        ``report_screen_supply_node_obs`` 落状态容器 ``supply`` +
-        ``supply_refresh_left``(选项空 = 读缺零点击终结路径,整函数
-        早退不写,闸在 report 内;match/gs 缺席的局外兜底路径跳过
-        report)→ obs + 点卡/刷新钮定位点挂实例属性。"""
+        chosen_supply 已改确认即写,门处无写动作)。在门内 → 调底层函数
+        ``observe_supply_node_screen`` 一次(选项 + 刷新剩余次数 + 顶部节点条同帧,
+        零新增截图)——它做节点条锚定、经 ``report_screen_supply_node_obs``
+        落状态容器 ``supply`` + ``supply_refresh_left``(选项空 = 读缺零点击终结路径;
+        有对局上下文就写)。"""
         screen = self.last_screenshot
         if not self._in_node(screen):
             return self.round_success(f'{self.op_name} 节点完成(已离开本节点画面)')
@@ -261,39 +177,22 @@ class CwScreenSupplyNode(CwOperation):
         return self.round_success(wait=0)
 
     def _observe_live(self) -> CwScreenSupplyNodeObs:
-        """live 观察读链(读屏点改道原样迁移;sim 生成器产物不走本链)。"""
-        screen = self.last_screenshot
-        opts = read_supply_options(self.ctx, screen)
-        anchor = self._read_refresh_anchor(screen)
-        refresh_left = anchor[0] if anchor is not None else None
-        self._refresh_point = anchor[1] if anchor is not None else None
-        obs = CwScreenSupplyNodeObs(in_node=True,
-                                    options=[o for o, _pt in opts],
-                                    refresh_left=refresh_left,
-                                    screen=screen)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        # 节点条锚定(补给「自动弹」形态——结算确认直接弹补给屏,无备战帧
-        # 可锚定——的唯一识别标志点;divert 形态 = 备战帧已锚定,本读数走处置规则表
-        # reanchor/stale_dropped 分支承接,处置规则表 = kernel observe_node_anchor 注释)。
-        # 读不得/局外 gs 缺席 = 跳过(禁猜;best-effort)。
-        # 来源 C 形态门随本锚定判(T-27 利息条件分支,中途审查复裁):
-        # 处置 token = 'reanchor' → 备战帧已锚定本节点 = 常规形态(基座 =
-        # 备战帧 gs.gold 观察,领取前真值);'advance'/'first_anchor' →
-        # 本节点首次锚定发生在补给屏 = 「自动弹」形态 → 基座宁缺不计数。
-        # 误分类方向恒宁缺(常规但备战识别标志失读 → advance → 漏计一刻,
-        # 宁缺勿造向),无多计向。基座本体不在观察轮读——计数刻(领取
-        # 完成后)现读 gs.gold 即备战帧观察值(补给访问期无金写端,零漂移)。
-        _pos = self._read_node_bar(screen)
-        if _pos is not None and _gs is not None:
-            _anchor_token = observe_node_anchor(_gs, _pos,
-                                                trigger_screen='货币战争-补给',
-                                                actor='CwScreenSupplyNode')
-            self._prep_anchored = (_anchor_token == 'reanchor')
-        if _gs is not None:
-            report_screen_supply_node_obs(_gs, obs)
-        self._card_points = list(opts)
-        return obs
+        """live 观察读链:调底层函数 ``observe_supply_node_screen`` 一次(认一遍 + 节点条锚定 + 上报),
+        把机械执行要用的点卡点、刷新钮文字中心、锚定处置标记记到实例上。sim 生成器产物不走本链。
+
+        节点条锚定在底层函数里做(补给「自动弹」形态——结算确认直接弹补给屏,无备战帧
+        可锚定——的唯一识别标志点;处置规则表 = kernel observe_node_anchor 注释)。
+        处置标记 = 'reanchor' → 备战帧已锚定本节点 = 常规形态(基座 =
+        备战帧 gs.gold 观察,领取前真值);其余标记 → 本节点首次锚定发生在补给屏 =
+        「自动弹」形态 → 基座宁缺不计数。误分类方向恒宁缺(常规但备战识别标志失读 →
+        漏计一刻,宁缺勿造向),无多计向。"""
+        result = observe_supply_node_screen(
+            self.ctx, self.last_screenshot, session=self._session())
+        self._card_points = list(result.reading.options)
+        rp = result.reading.refresh_point
+        self._refresh_point = Point(rp[0], rp[1]) if rp is not None else None
+        self._prep_anchored = result.anchor_token == 'reanchor'
+        return result.supply
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=8)
@@ -385,7 +284,7 @@ class CwScreenSupplyNode(CwOperation):
             # 外循环重进后的入口观察现读承载。
             if cw_sim_ports.mechanical_io_allowed():
                 target = Point(
-                    self._refresh_point.x + CwScreenSupplyNode._REFRESH_BTN_DX,
+                    self._refresh_point.x + SUPPLY_REFRESH_BTN_DX,
                     self._refresh_point.y)
                 log.info('[cw-supply] 建议刷新 → 圆钮@(%d,%d)(文本锚定)'
                          ' 点钮一次后终结交回', target.x, target.y)
@@ -409,7 +308,7 @@ class CwScreenSupplyNode(CwOperation):
             # sim/sim-design.md §3.2 点击源行。
             self.round_by_find_and_click_area(
                 self.last_screenshot, '货币战争-补给',
-                CwScreenSupplyNode._REFRESH_TEXT_AREA)
+                A_SUPPLY_REFRESH_TEXT)
             return self.round_success(
                 '补给刷新已点(sim area 点击),本访问终结交回', wait=1.5)
         # 守卫①(返回契约,op-layer.md §1.1 出口③):决策无有效输出(词表
