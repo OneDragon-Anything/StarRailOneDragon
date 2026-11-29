@@ -86,12 +86,15 @@ DIAMOND_EQUIP_NAMES: frozenset[str] = frozenset({'红钻', '蓝钻', '财富宝�
 
 
 def _area_rect(ctx: SrContext, name: str, screen_name: str = SCREEN_NAME) -> Rect | None:
-    """从 screen_info 取 area 的 pc_rect(Rect);screen/area 缺失 → None。
+    """从 screen_info 取 area 的 pc_rect(Rect);画面或区域缺失 → None。
 
     Args:
         screen_name: 画面名(默认备战);事件态画面(投资环境/投资策略等)传其画面名。
     """
-    si = ctx.screen_loader.get_screen(screen_name)
+    try:
+        si = ctx.screen_loader.get_screen(screen_name)
+    except Exception:   # 画面没建档:加载器对找不到的画面直接抛异常,这里按缺失处理
+        return None
     if si is None:
         return None
     area = next((a for a in si.area_list if a.area_name == name), None)
