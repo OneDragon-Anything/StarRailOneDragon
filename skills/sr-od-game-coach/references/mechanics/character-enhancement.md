@@ -5,7 +5,7 @@
 操作路由、缺料补齐路径(含④用 MCP 改计划排产)。兄弟分档:光锥线
 [light-cone-enhancement.md](light-cone-enhancement.md)、遗器线
 [relic-enhancement.md](relic-enhancement.md);行迹线的界面交互与 op 见
-basics([../basics/新手与日常决策.md](../basics/新手与日常决策.md))。
+[trace-enhancement.md](trace-enhancement.md)。
 
 ## 1. 决策规则
 
@@ -72,7 +72,7 @@ basics([../basics/新手与日常决策.md](../basics/新手与日常决策.md))
 
 前置链 = 下表依次调用;前置不符各 op 显式失败、不互相补导航,组合编排归
 调用方(全部养成 op 的总清单见
-[../basics/新手与日常决策.md](../basics/新手与日常决策.md)「已建成的养成 op」节):
+[cultivation-ops.md](cultivation-ops.md)):
 
 | 步骤 | op |
 |---|---|
