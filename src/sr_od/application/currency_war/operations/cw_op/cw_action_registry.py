@@ -57,6 +57,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickInvestEnvParam,
     CwActionPickInvestStrategyParam,
     CwActionPickMegastarParam,
+    CwActionPickModuleParam,
     CwActionPickPartnerParam,
     CwActionPickPlannerParam,
     CwActionPickStarTomeParam,
@@ -122,6 +123,9 @@ from sr_od.application.currency_war.operations.cw_op.cw_pick_invest_action impor
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_megastar_action import (
     CwActionPickMegastarOp,
+)
+from sr_od.application.currency_war.operations.cw_op.cw_pick_module_action import (
+    CwActionPickModuleOp,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_partner_action import (
     CwActionPickPartnerOp,
@@ -219,6 +223,7 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     CwActionPickSupplyParam: CwActionPickSupplyOp,
     CwActionPickMegastarParam: CwActionPickMegastarOp,
     CwActionPickChimeraParam: CwActionPickChimeraOp,   # 奇兽花园选择招聘面板(选中→确认)
+    CwActionPickModuleParam: CwActionPickModuleOp,   # 机心巧匠改装弹窗(单选→确认)
     CwActionSetDancePartnersParam: CwActionSetDancePartnersOp,   # 梦境交织共舞弹窗(多选确认,不属 pick 族)
     CwActionPickPartnerParam: CwActionPickPartnerOp,
     CwActionPickPlannerParam: CwActionPickPlannerOp,

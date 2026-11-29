@@ -1241,6 +1241,22 @@ class CwActionPickChimeraParam:
 
 
 @dataclass
+class CwActionPickModuleParam:
+    """机心巧匠改装弹窗:选 1 个模组并确认(pick 族单选 + 确认形态)。
+
+    [索引定义] idx 坐标系 = 对局状态 ``machinist_module_opts`` 列表下标(0 基,左→右
+    画面物理序 = 观察顺序,与策略器输出、``machinist_module_selected_idx`` 同一坐标系);
+    取值时机 = 生成期快照(本帧观察),动作 op 按它取点击坐标;语义 = 策略选定的候选
+    (本帧目标卡;已是选中卡时流程侧按 ``need_select`` 只确认,不重复点卡)。
+    ``reason`` = 归因记录字段('' = 未标)。
+    """
+    idx: int
+    reason: str = ''
+    route_tag: str = field(default='', kw_only=True,
+                           metadata={'action_key_exclude': True})
+
+
+@dataclass
 class CwActionSetDancePartnersParam:
     """梦境交织共舞弹窗:选满 2 名舞伴并确认(多选一确认形态,不属 pick 族单选)。
 
@@ -1453,6 +1469,7 @@ CwAction = (
         CwActionLuckyTokenUseParam | CwActionStartBattleParam | CwActionOpenShopParam | CwActionPickEventParam |
         CwActionPickEncounterParam | CwActionPickSupplyParam | CwActionPickInvestStrategyParam | CwActionPickInvestEnvParam | CwActionPickMegastarParam |
         CwActionPickChimeraParam |
+        CwActionPickModuleParam |
         CwActionSetDancePartnersParam |
         CwActionPickPartnerParam | CwActionPickPlannerParam | CwActionPickStarTomeParam | CwActionPickWishTrialParam |
         CwActionPickBoxCardParam | CwActionPickFortuneParam | CwActionPickExpertInviteParam |
@@ -1479,6 +1496,7 @@ CW_ACTION_TYPES: tuple = (
     # CwActionPickEquipParam 已停用删除——选择装备屏不存在,勿复活)
     CwActionPickEncounterParam, CwActionPickSupplyParam, CwActionPickInvestStrategyParam, CwActionPickInvestEnvParam, CwActionPickMegastarParam, CwActionPickPartnerParam,
     CwActionPickChimeraParam,
+    CwActionPickModuleParam,
     CwActionSetDancePartnersParam,
     CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickWishTrialParam, CwActionPickBoxCardParam,
     CwActionPickFortuneParam, CwActionPickExpertInviteParam,
@@ -1487,13 +1505,15 @@ CW_ACTION_TYPES: tuple = (
     CwActionObsParam,
 )
 
-#: 选择族收敛单表:pick 子类型单表(13 个;原 13 个,
-#: CwActionPickEquipParam 随选择装备屏误判停用删除;后增奇兽花园选择 PickChimera),
+#: 选择族收敛单表:pick 子类型单表(14 个;原 13 个,
+#: CwActionPickEquipParam 随选择装备屏误判停用删除;后增奇兽花园选择 PickChimera、
+#: 机心巧匠改装 PickModule——单选 + 确认 = pick 族形态),
 #: 供 handler 分派/注册完备测试遍历(四刷新动作走各自既有点击链不入本表;Obs = 观察请求
 #: 语义,不属选择族)。
 PICK_ACTION_TYPES: tuple = (
     CwActionPickEncounterParam, CwActionPickSupplyParam, CwActionPickInvestStrategyParam, CwActionPickInvestEnvParam, CwActionPickMegastarParam, CwActionPickPartnerParam,
     CwActionPickChimeraParam,
+    CwActionPickModuleParam,
     CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickWishTrialParam, CwActionPickBoxCardParam,
     CwActionPickFortuneParam, CwActionPickExpertInviteParam,
 )

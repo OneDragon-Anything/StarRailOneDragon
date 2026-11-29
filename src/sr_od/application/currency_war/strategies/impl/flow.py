@@ -57,6 +57,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickInvestEnvParam,
     CwActionPickInvestStrategyParam,
     CwActionPickMegastarParam,
+    CwActionPickModuleParam,
     CwActionPickPartnerParam,
     CwActionPickPlannerParam,
     CwActionPickStarTomeParam,
@@ -78,6 +79,7 @@ from sr_od.application.currency_war.strategies.impl.mandate_v1 import (
     encounter_pick,
     invest_env,
     invest_strategy,
+    machinist_module_pick,
     session_scope,
     supply,
 )
@@ -571,6 +573,18 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         self._consume_prep_direction_frame()   # 入口内务
         out = dream_dance_pick.decide(options, self.gs)
         return CwActionSetDancePartnersParam(idxs=out.idxs, reason=out.reason)
+
+    def decide_machinist_module(self) -> CwActionPickModuleParam:
+        """机心巧匠改装弹窗选模组(终态零参口;候选 = 状态容器 ``machinist_module_opts``,
+        名字/效果 = 画面原文不归一):委托 ``machinist_module_pick.decide``——初版启发式
+        「价格优先(角标漏读视同 0 价),同价取最左」;目标卡是否已选是画面事实
+        (``machinist_module_selected_idx``),由画面 op 按 need_select 比,不进策略。
+        候选空不可达(画面 op 守卫 fail 零盲发)。"""
+        options = self._require_slot_options(self.gs.machinist_module_opts,
+                                             'machinist_module_opts')
+        self._consume_prep_direction_frame()   # 入口内务
+        out = machinist_module_pick.decide(options, self.gs)
+        return CwActionPickModuleParam(idx=out.idx, reason=out.reason)
 
     def decide_partner(self) -> CwActionPickPartnerParam:
         """选择伙伴(终态零参口;候选 = ``gs.partner_opts``):优先

@@ -286,6 +286,17 @@ def report_action_set_dance_partners(gs: GameState, param: Any, sig: ChannelSig)
 
 
 
+def report_action_pick_module(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
+    """机心巧匠改装选模组上报:状态容器零写。applied 出口构造后果声明(纯画面转移
+    trigger='',next_screen = 当前节点屏——弹窗由游戏按机制篇触发(上场即首改,
+    每 N 新节点),不走 overlay 登记簿,``SCREEN_CHANGE_KINDS`` 不扩)。为什么零写:
+    模组选择结果没有 game state 字段可承载自记——下一帧若重弹,观察层按卡底白描边
+    重读,比自记真;若不重弹,没有任何策略消费它,写了就是无人对账的账。"""
+    return _report_zero_write(gs, param, sig, 'zero_write(pick_module)',
+                              decl=WorldDecl(next_screen=node_screen_now(gs), trigger=''))
+
+
+
 def report_action_pick_partner_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """列车同行伙伴选择上报:状态容器零写。applied 出口构造后果声明
     (纯转移返回当前节点屏,详设 world-decl.md §2 表 #13)。"""
