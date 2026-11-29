@@ -282,7 +282,7 @@ class CwScreenPlaneIntel(CwOperation):
         台账/登记异常不阻塞上报主链)。
 
         写门 = :func:`report_screen_plane_intel_obs`(唯一一份,住 kernel
-        屏文件):boss 名单只填空格、词缀幂等门。session 缺席(不在对局)
+        屏文件):boss 已有真值不覆写、词缀幂等门。session 缺席(不在对局)
         = 无处落真值,响亮 fail 不静默丢。
         """
         sess = getattr(getattr(self.ctx, 'cw_match', None), 'session', None)

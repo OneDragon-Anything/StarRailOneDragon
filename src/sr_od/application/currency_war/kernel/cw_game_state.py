@@ -3062,7 +3062,7 @@ class GameState:
     # 遭遇经验表:本局全量遭遇行(其五/六 Δ 无源档的经验正证据通道;跨局
     # 持久化待办另行立项)。
     encounter_log: EncounterLog = field(default_factory=EncounterLog)
-    plane_bosses: Field[list[str | None]] = field(default_factory=Field)  # 三位面 boss 名,保位 3 槽;None = 这个位面的首领名还没读到(简报上没读出来,并且位面详情画面上也还没亲眼看到那个位面;画面 op 接管补采和 MCP 的画面观察器都只填空格)。三格没读全时 bot 会再去位面详情补采(plane_bosses_complete)
+    plane_bosses: Field[list[str | None]] = field(default_factory=Field)  # 三位面 boss 名,保位 3 槽;None = 这个位面的首领名还没读到(简报上没读出来,并且位面详情画面上也还没亲眼看到那个位面;画面 op 接管补采是整张名单一起写,不留 None)
     active_env: Field[str | None] = field(default_factory=Field)     # 已选投资环境(开局初始值=''=未选择)
     enemy_affixes: Field[list[str]] = field(default_factory=Field)   # 当前词缀名单(≠投资环境;开局初始值=[],简报/接管位面详情覆写/获得链删除分支〔敌后破坏失效删除 + 退化策略条目取尾删除,均经 _select_write 择道随机态,读链 center.x 升序排序基准保位置域序;写端申报 = cw_projection_audit 同名行〕)
     active_strategies: Field[list[str]] = field(default_factory=Field)   # 持有投资策略名单(品质定序挂建模批;开局初始值=[]未持卡)
