@@ -265,7 +265,7 @@ MCP server 连不上、游戏掉线、游戏闪退这三种,只写在单局报�
 ### 6.5 不写的内容
 
 - 画面文档的「玩法指引」章。「操作」章只有编排者在修复线接上动作 op 以后改那一格(orchestrator.md §6.7)。
-- 玩家 skill 的指引文档:references/ 下的必读三篇、阵容图鉴、阵容攻略、机制各篇。
+- 玩家 skill 的指引文档:references/ 下的必读三篇、阵容攻略、机制各篇。
 - `docs/game/currency_war/research/` 各篇。
 - 删除任何文档。
 
