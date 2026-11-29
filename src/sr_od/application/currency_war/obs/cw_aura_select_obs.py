@@ -20,6 +20,9 @@ from typing import TYPE_CHECKING
 from cv2.typing import MatLike
 
 from sr_od.application.currency_war.data.cw_spot_lights import SPOT_LIGHTS
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    game_state_from_ctx,
+)
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     _area_rect,
     _ocr,
@@ -47,17 +50,21 @@ AURA_LCS_THRESHOLD: float = 0.75
 AURA_LCS_AMBIGUITY_MARGIN: float = 0.15
 
 # —— 预览槽拖拽源点(排表;坐标来源 = 画面档槽位 area「前排-N/后排-N」,
-#    备战部署同款命名;当前基线布局 = 前排 4 + 后排 6,矩形 = 归档帧标尺
-#    标定入档;其他后台布局档〔7/8/9 槽〕等素材建档后按档选前缀,备战
-#    「后排7槽」同款后缀)——
-#: 预览排键 → 槽位档 area 前缀。
+#    备战部署同款命名;当前已建档 = 基线布局后排 6 槽,矩形 = 归档帧标尺
+#    标定入档;后台布局档〔7/8/9 槽〕素材建档后即为四档齐,同备战)——
+#: 预览排键。
 ROW_FRONT: str = 'front'
 ROW_BACK: str = 'back'
-_ROW_AREA_PREFIX: dict[str, str] = {ROW_FRONT: '前排-', ROW_BACK: '后排-'}
-#: 前排格数(部署布局固定结构:前排恒 4;后排格数随布局档变化,
-#: 读法逐格读到缺档为止;空骨架槽上的候选点 = 拖拽被吞形态,
-#: 由画面 op 的换抓点重试自然跳过)。
+#: 前排槽位档 area 前缀(恒四格)。
+_FRONT_AREA_PREFIX: str = '前排-'
+#: 前排格数(部署布局固定结构:前排恒 4;空骨架槽上的候选点 = 拖拽被吞
+#: 形态,由画面 op 的换抓点重试自然跳过)。
 FRONT_SLOT_COUNT: int = 4
+#: 后台格数 → 槽位档 area 前缀(备战同款四档命名;格数取 game state
+#: ``back_layout``)。
+_BACK_PREFIX_BY_COUNT: dict[int, str] = {
+    6: '后排-', 7: '后排7槽-', 8: '后排8槽-', 9: '后排9槽-',
+}
 #: 右半部抓取偏移(读法定义的一部分,产点即含——抓预览卡中心 3 试 2 败、
 #: 抓右半部成功,玩家卡四局实证;动作零现算)。
 GRAB_RIGHT_OFFSET: int = 20
@@ -131,21 +138,44 @@ def read_aura_centers(ctx: SrContext) -> list[tuple[int, int]] | None:
     return centers
 
 
-def read_preview_slot_points(ctx: SrContext) -> dict[str, list[tuple[int, int]]] | None:
+def back_slot_count(ctx: SrContext) -> int:
+    """后台格数(game state ``back_layout``,备战三信号裁决随时更新):
+    无对局上下文 / 未写 → 6 基线(开局种子同值);>9 → 8 格超集,
+    同 back_layout 域口径。"""
+    gs = game_state_from_ctx(ctx)
+    count = gs.back_layout.value if gs is not None else None
+    if count is None or count < 6:
+        return 6
+    if count > 9:
+        return 8
+    return count
+
+
+def read_preview_slot_points(ctx: SrContext,
+                             back_count: int | None = None
+                             ) -> dict[str, list[tuple[int, int]]] | None:
     """预览卡拖拽源点产点(排表):槽位档 area 中心 + 右半部抓取偏移。
 
     排键 'front'/'back',各键 = 排内槽位表(画面物理序从左到右;拖拽决策
-    按「前后台下标」寻址,同备战部署口径)。前排读「前排-1..4」须全在
-    (恒四格);后排读「后排-1..N」逐格读到缺档为止(格数随布局档变化)。
-    前排缺任一格 ∨ 后排一格都没有 = None(调用方观察失败早退)。
-    ``aura_select_preview_xy`` 的写端产点规则,坐标系申报住
-    cw_game_state 字段注释,零第二定义处。"""
+    按「前后台下标」寻址,同备战部署口径)。后台格数 = ``back_count``
+    (调用方取自 :func:`back_slot_count`;缺省 6 基线,>9 → 8 格超集),
+    据此选后台布局档前缀(备战同款「后排/后排7槽/后排8槽/后排9槽」)——
+    该格数档没建档 = 读不出,不回退别的档(错档坐标会骑真实槽边界,
+    备战基线骑界事故同款)。前排读「前排-1..4」须全在(恒四格);后台读
+    「<前缀>1..N」逐格读到缺档为止。前排缺任一格 ∨ 后台一格都没有
+    = None(调用方观察失败早退)。给 agent 的坐标走 analyze_screen
+    extras(同源同帧),不进对局状态。"""
+    if back_count is None or back_count < 6:
+        back_count = 6
+    elif back_count > 9:
+        back_count = 8
+    back_prefix = _BACK_PREFIX_BY_COUNT[back_count]
     out: dict[str, list[tuple[int, int]]] = {}
-    for row in (ROW_FRONT, ROW_BACK):
+    for row, area_prefix in ((ROW_FRONT, _FRONT_AREA_PREFIX),
+                             (ROW_BACK, back_prefix)):
         pts: list[tuple[int, int]] = []
         for i in range(1, 10):
-            rect = _area_rect(ctx, f'{_ROW_AREA_PREFIX[row]}{i}',
-                              AURA_SELECT_SCREEN)
+            rect = _area_rect(ctx, f'{area_prefix}{i}', AURA_SELECT_SCREEN)
             if rect is None:
                 break
             c = rect.center
@@ -171,4 +201,4 @@ def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameRe
         aura_left=standardize_aura_name(raw_left),
         aura_right=standardize_aura_name(raw_right),
         aura_centers=read_aura_centers(ctx),
-        preview_points=read_preview_slot_points(ctx))
+        preview_points=read_preview_slot_points(ctx, back_slot_count(ctx)))

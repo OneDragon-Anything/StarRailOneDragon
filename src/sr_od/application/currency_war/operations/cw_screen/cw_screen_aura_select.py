@@ -10,15 +10,16 @@ CwSelectProtagonist),做完锚定回备战,交回主循环。
   + 调底层函数 ``observe_aura_select_screen`` 一次(认一遍 + 上报,识别
   单一源与画面观察器共用;读法住 ``obs/cw_aura_select_obs``:光环名两段
   纠名〔注册表 ``data/cw_spot_lights.py``〕、光环卡中心、预览槽拖拽源点
-  档产点〔槽位 area「前排-N/后排-N」排表〕;名字没读到 / 对不上名单 /
-  卡区或槽位区没建档 = 观察失败 round_fail 早退交外环重读,禁带病上报)
-  → report 落 ``aura_select_opts``/``aura_select_opts_xy``/
-  ``aura_select_preview_xy``;obs 经 report 写入后即弃,op 内零观察数据
-  副本(白话禁令)。
+  档产点〔槽位 area「前排-N/后排-N」排表;后台格数按对局状态
+  ``back_layout`` 选布局档〕;名字没读到 / 对不上名单 / 卡区或槽位区
+  没建档 = 观察失败 round_fail 早退交外环重读,禁带病上报)
+  → report 落 ``aura_select_opts``(坐标不上报:槽位是固定建档几何,
+  动作直接读画面档〔备战部署同口径〕,agent 坐标走 analyze_screen
+  extras);obs 经 report 写入后即弃,op 内零观察数据副本(白话禁令)。
 - 决策 = op 内固定规则 v1(常量化,**策略钩子升级位声明**:光环认知决策
   归后续策略批,消费既有 ``aura_select_opts`` 零参读,升级批零 game state
   改动):``aura_side='left'``(= idx 0)+ 前排第一张预览卡(=
-  ``aura_select_preview_xy`` 排表 'front' 排内下标 0)。
+  画面档「前排-1」,前后台下标寻址同备战部署)。
 - 动作 node = ``CwSelectProtagonist(self.ctx, aura_side, source_x,
   source_y).execute()`` 原样消费(点卡选中/拖入主角槽/微距确认三步;
   拖拽源零参读坐标伴随域,op 零内部识别;**不改本体**——既有拖拽偶发
@@ -60,6 +61,8 @@ from sr_od.application.currency_war.obs.cw_aura_select_obs import (
     AURA_SELECT_SCREEN,
     ROW_BACK,
     ROW_FRONT,
+    back_slot_count,
+    read_preview_slot_points,
 )
 from sr_od.application.currency_war.operations.actions.cw_select_protagonist import (
     CwSelectProtagonist,
@@ -172,18 +175,17 @@ class CwScreenAuraSelect(CwOperation):
         return self.round_success('三步链已发,交判效', wait=0.3)
 
     def _grab_point_for(self, attempt: int) -> Point:
-        """换抓点序列(前后台下标寻址,坐标 = ``aura_select_preview_xy`` 排表
-        零参读):attempt 0 = ('front', 槽 1)(首发,v1 固定决策位);
+        """换抓点序列(前后台下标寻址,坐标 = 画面档槽位 area 现读——固定
+        建档几何,备战部署同口径;后台格数按对局状态 ``back_layout`` 选
+        布局档):attempt 0 = ('front', 槽 1)(首发,v1 固定决策位);
         1 = 同卡换点(前排槽 1 右移 GRAB_ALT_OFFSET——二次拖拽换点);
-        ≥2 = 按排表画面物理序跨槽递进(前排 2..4,随后后排 1..N,越界钳在
-        最后一格——落位主角随重试漂移面,功能无害)。坐标伴随域缺席/排键
-        缺失 = AssertionError 显式报错(消费守卫契约)。"""
-        gs = game_state_from_ctx(self.ctx)
-        rows = gs.aura_select_preview_xy.value if gs is not None else None
-        if (not isinstance(rows, dict) or not rows.get(ROW_FRONT)
-                or not rows.get(ROW_BACK)):
+        ≥2 = 按排表画面物理序跨槽递进(前排 2..4,随后后台 1..N,越界钳在
+        最后一格——落位主角随重试漂移面,功能无害)。槽位档读不出 =
+        AssertionError 显式报错(消费守卫契约,禁回退)。"""
+        rows = read_preview_slot_points(self.ctx, back_slot_count(self.ctx))
+        if rows is None:
             raise AssertionError(
-                '[cw-aura] aura_select_preview_xy 缺席(观察未上报,禁回退)')
+                '[cw-aura] 预览槽位档读不出(缺档,禁回退)')
         row, idx = ROW_FRONT, 1
         extra = 0
         if attempt == 1:

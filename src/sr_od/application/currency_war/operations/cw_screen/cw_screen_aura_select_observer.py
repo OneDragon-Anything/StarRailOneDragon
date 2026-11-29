@@ -48,6 +48,9 @@ AURA_SELECT_EXTRAS_DOC: dict[str, str] = {
     'aura_left': '左卡光环的名字(名单里的规范名),对应效果用 MCP cw_spot_light_lookup 查;'
                  '名字对不上名单时给画面上的原样名。',
     'aura_right': '右卡光环的名字,说明同左卡。',
+    'slot_points': '预览区拖拽源点排表:键 front/back,各键 = 排内槽位坐标列表'
+                   '(画面从左到右,已含右半部抓取偏移,1080p 像素);后台格数按对局状态里'
+                   '的格数选布局档,该布局没建档时整项是 null。',
 }
 
 
@@ -84,10 +87,12 @@ class AuraSelectObservation:
 
 def aura_select_extras_of(reading: AuraSelectFrameReading) -> dict:
     """把这一帧的读数拼成给 agent 看的结果:名字给归一后的规范名,
-    纠不回的槽给画面上的原样名;读不到的槽给 ``None``。"""
+    纠不回的槽给画面上的原样名;读不到的槽给 ``None``;槽位坐标排表同源
+    同帧(布局档没建档是 ``None``)。"""
     return {
         'aura_left': reading.aura_left or reading.raw_left or None,
         'aura_right': reading.aura_right or reading.raw_right or None,
+        'slot_points': reading.preview_points,
     }
 
 
@@ -107,12 +112,12 @@ def observe_aura_select_screen(
     它做两步:
 
     1. 认一遍:调 :func:`read_aura_select_frame` 读这一帧的全部读数(左右卡名 + 归一 + 光环卡中心
-       + 预览槽拖拽源点)。
+       + 预览槽拖拽源点;后台格数按对局状态 ``back_layout`` 选布局档)。
     2. 上报:名字没读到 / 对不上名单 / 光环卡或预览槽区域没建档 → 什么都不写,交回失败(错名写进状态会
        一路传到选卡记账;bot 的画面 op 收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——
        ``session`` 不为空时调 ``report_screen_aura_select_obs``:光环名(名单里的规范名)写
-       ``aura_select_opts``,光环卡中心写 ``aura_select_opts_xy``,预览槽拖拽源点排表写
-       ``aura_select_preview_xy``。
+       ``aura_select_opts``。坐标不上报:卡中心与预览槽是固定建档几何,bot 动作直接读画面档
+       (备战部署同口径),给 agent 的坐标走 ``extras``。
 
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
     一步都不写——一张旧图的读数不属于正在跑的那一局。
@@ -139,8 +144,7 @@ def observe_aura_select_screen(
         return obs
     obs.aura_select = CwScreenAuraSelectObs(
         on_screen=True, aura_left=reading.aura_left, aura_right=reading.aura_right,
-        aura_centers=list(reading.aura_centers),
-        preview_points=dict(reading.preview_points), screen=screen)
+        screen=screen)
     if session is not None:
         # ===== 上报:写语句只在这里 =====
         report_screen_aura_select_obs(gs_of_ctx(ctx, session), obs.aura_select)

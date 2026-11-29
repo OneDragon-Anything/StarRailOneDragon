@@ -251,11 +251,9 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'adventure_card_opts': 1,  # 奇遇选择卡选项槽(str;随局随机无标准注册表,同 tea_break_opts 口径)
     'adventure_card_opts_xy': 1,  # 奇遇选择卡选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'aura_select_opts': 1,     # 主角光环卡名固定二槽(str;左=idx 0;观察标准化门适用,cw_spot_lights 注册表)
-    'aura_select_opts_xy': 1,  # 主角光环卡中心坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
-    'aura_select_preview_xy': 2,  # 主角光环预览卡拖拽源点伴随域(选择坐标观察上报,op-layer.md §1.1)
-                                  # 域版本 2 = 值改排表 dict({'front'/'back' → 排内槽位表},
-                                  # 拖拽决策按前后台下标寻址,同备战部署;坐标来源改画面档
-                                  # 槽位 area,几何公式产点退役);版本 1 = 行主序扁平表
+                               # (光环卡中心/预览槽坐标两伴随域已退场:槽位是固定建档几何,
+                               # 动作直接读画面档〔备战部署同口径〕,agent 走 analyze_screen extras;
+                               # 旧档携两键 restore 自然忽略,零迁移)
     'aura': 2,                 # (域版本 2 = 新增 chosen_aura 选中光环标准名,与 aura_slot
                                 # 同属主角光环归属事实、选择记账同拍写;版本 1 = 仅
                                 # aura_slot 归属槽。持久局面事实非画面附加载荷,
@@ -469,8 +467,6 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'adventure_card_opts': ('货币战争-奇遇对话', True),
     'adventure_card_opts_xy': ('货币战争-奇遇对话', True),
     'aura_select_opts': ('货币战争-主角光环选择', True),
-    'aura_select_opts_xy': ('货币战争-主角光环选择', True),
-    'aura_select_preview_xy': ('货币战争-主角光环选择', True),
 }
 
 
@@ -3811,12 +3807,7 @@ class GameState:
     #    *_opts/*_opts_xy 伴随域家族先例,设计 =
     #    迭代 2026-11-20-cw-p0-chain design §2.8)——
     # [索引定义] 各 xy/preview 域与同名去 _xy 的名字域同构同序:
-    # 键 = 名字域列表下标 idx(0 基,左→右/行主序 = 画面物理序,零换算;
-    #   aura_select_preview_xy 无名字域伴随,值 = 排表 dict——键 'front'/'back',
-    #   各键 = 排内槽位表(1 基下标寻址 = 拖拽决策的「前后台下标」口径,同
-    #   备战部署;坐标来源 = 画面档槽位 area「前排-N/后排-N」中心 + 右半部
-    #   抓取偏移,产点单一源 = obs/cw_aura_select_obs 读法),idx 0 = 排内第一,
-    #   v1 决策选择位 = ('front', 下标 0));
+    # 键 = 名字域列表下标 idx(0 基,左→右/行主序 = 画面物理序,零换算)。
     # 取值时机 = 观察期快照(进访问入口观察帧识别产物,名字域与坐标域
     #   同门同帧同序等长——写端构造守卫保证,读端不做长度调和;动作
     #   执行期恒稳,禁执行期现读现算);
@@ -3842,8 +3833,6 @@ class GameState:
     adventure_card_opts: Field[list[str] | None] = field(default_factory=Field)
     adventure_card_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
     aura_select_opts: Field[list[str] | None] = field(default_factory=Field)
-    aura_select_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
-    aura_select_preview_xy: Field[dict[str, list[tuple[int, int]]] | None] = field(default_factory=Field)
 
     # —— 主角光环归属标记(备战前排蓝色光标;用户设计裁定:左上角
     #    奇遇/光环角落太小不建档识别,光环在谁头上 = 备战光标观察 +
