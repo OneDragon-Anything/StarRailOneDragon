@@ -10,7 +10,6 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-
 _RELEASE_ASSET_PREFIX = "StarRail-OneDragon"
 
 
