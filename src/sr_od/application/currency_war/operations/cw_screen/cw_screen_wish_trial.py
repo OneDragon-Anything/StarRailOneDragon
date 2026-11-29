@@ -9,9 +9,11 @@
 
 形态:观察 node + 决策动作 node 两段
 直继承 SrOperation。观察 node = 入口门(标识-祈愿试炼,miss = round_fail 返回主循环
-重新判定)+ objective 一次读(OCR 桶 join,入口帧一次读,与现役决策体读
-同帧等价)→ ``report_screen_wish_trial_obs`` 落状态容器 ``wish_trial_opts`` /
-``wish_trial_opts_xy``(无空门,空桶照写,同门双写,op-layer.md §1.1 :35)
+重新判定)+ 调底层函数 ``observe_wish_trial_screen`` 一次(认一遍 + 上报,识别单一源
+与画面观察器共用;读法住 ``obs/cw_wish_trial_obs``:全屏 OCR 文字按 x 近邻分到各卡桶、
+桶内按读出顺序拼接为目标文字〔卡位不建画面档区域,分桶标志与纵向取数范围是常量〕
+→ ``report_screen_wish_trial_obs`` 落状态容器 ``wish_trial_opts`` /
+``wish_trial_opts_xy``(无空门,空桶照写,同门双写,op-layer.md §1.1 :35))
 → obs 挂实例属性进决策 node。决策动作 node = 落地复查顶部(确认已发 →
 标识不在 = overlay 已关 → 此刻才写 chosen_wish + success 返回主循环;在 = 确认未
 落地 → 清标志重走)→ 决策出口守卫:无 match 局外不设早退支(用户裁决
@@ -27,7 +29,9 @@
 段,事件浮层族即时落定),等价判据主支撑 = 实机已登记行为测试
 (test_game_state chosen_record_face chosen_wish 测试)。
 """
-from typing import ClassVar
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
@@ -35,35 +39,25 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_screen_report.wish_trial import (
     CwScreenWishTrialObs,
-    report_screen_wish_trial_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickWishTrialParam,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_wish_trial_observer import (
+    observe_wish_trial_screen,
+)
 from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 
 class CwScreenWishTrial(CwOperation):
     """祈愿试炼 overlay:OCR objective → decide_wish_trial 策略选卡 → 确认。
     起点:货币战争-祈愿试炼浮层出现;终点:选卡并确认完成(返回主循环)。"""
-
-    # 卡位不建 screen_info area(op-layer.md §1.1 :35 适用范围判据:选项点击
-    # 坐标属观察上报的选项集构成数据,入坐标域;确认钮等静态控件识别标志维持
-    # screen_info area 现取,确认按钮已 area 化)。以下卡位 = 观察侧解点
-    # 识别标志(x = 桶识别标志、y = 卡身,观察期一次解析随 obs 上报
-    # ``wish_trial_opts_xy``),决策段零坐标消费(值域守卫界 = obs 候选数)。
-    CARD_Y: ClassVar[int] = 340
-    # 卡 x 中心(实测左卡 660 命中;多卡间距 ~300;读 objective 后近邻分流)
-    CARD_XS: ClassVar[tuple[int, ...]] = (660, 960, 1260)
-    # 纵向取数范围只盖「名称行 + 说明行」(名称中心 y≈325、说明 y≈397)。
-    # 上沿不能高过卡面图标右下角的数量角标(中心 y≈280):角标是奖励数量,不是选项文字;
-    # 文字识别模型会把它读成一个独立结果,落进范围就拼到选项文字前面。
-    # 这几个纵向位置只在一张存档截图上量过(三张卡同一种卡面形态),别的卡面形态没有
-    # 样本;说明行中心离 400 那条边只有 3 到 4 个像素,卡面布局往下挪几个像素、或者
-    # 说明行换了一种排法,说明行就可能落到范围外。
-    TEXT_Y_LO: ClassVar[int] = 300
-    TEXT_Y_HI: ClassVar[int] = 400
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-祈愿试炼')
@@ -76,46 +70,24 @@ class CwScreenWishTrial(CwOperation):
         # 观察结果(观察 node 产物,决策动作 node 消费;options = 入口帧一次读)。
         self._obs: CwScreenWishTrialObs | None = None
 
-    def _read_objectives(self, screen) -> list[str]:
-        """OCR 各卡 objective 文字 → 按 x 近邻分流到卡槽。"""
-        ocr = self.ctx.ocr_service.get_ocr_result_list(screen, crop_first=False)
-        buckets: dict[int, list[str]] = {x: [] for x in self.CARD_XS}
-        for o in ocr:
-            t = (o.data or '').strip()
-            if not t or not (self.TEXT_Y_LO <= o.y + o.h // 2 <= self.TEXT_Y_HI):
-                continue
-            cx = o.x + o.w // 2
-            nearest = min(self.CARD_XS, key=lambda x: abs(x - cx))
-            if abs(nearest - cx) < 160:
-                buckets[nearest].append(t)
-        return [' '.join(buckets[x]) for x in self.CARD_XS]
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """入口门 + objective 一次读 → report 落状态容器。
+        """入口门 + 调底层函数一次(认一遍 + 上报)→ 决策动作。
 
-        门 miss = round_fail 早退(与现役首闸同 status,返回主循环重新判定)。
-        门后 objective OCR 桶一次读 + 槽位坐标观察期一次解析(x = 桶识别标志
-        ``CARD_XS``、y = 卡身 ``CARD_Y``)→ ``report_screen_wish_trial_obs``
-        同门双写状态容器 ``wish_trial_opts`` / ``wish_trial_opts_xy``
-        (op-layer.md §1.1 :35 坐标单一真相源 = 观察上报;无空门,空桶照写);
-        match/gs 缺席的局外路径跳过 report(report 跳写 = 状态容器写闸;
-        无 match 局外不设早退支,用户裁决 2026-09-22 全族删门)。"""
+        门 miss = round_fail 早退(返回主循环重新判定)。门后调底层函数
+        ``observe_wish_trial_screen``:各卡目标文字 OCR 分桶一次读 + 点击点(固定几何)
+        → ``report_screen_wish_trial_obs`` 同门双写状态容器 ``wish_trial_opts`` /
+        ``wish_trial_opts_xy``(无空门,空桶照写——「读到空」由决策侧候选空守卫处理);
+        局外(无对局上下文)不写。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(screen, '货币战争-祈愿试炼', '标识-祈愿试炼').is_success:
             return self.round_fail('非祈愿试炼屏')
-        # 槽位坐标观察期一次解出(x = CARD_XS 桶识别标志,y = CARD_Y 卡身;
-        # 与 options 同序等长,随 obs 一并上报入状态容器)。
-        option_points = [(x, CwScreenWishTrial.CARD_Y) for x in self.CARD_XS]
-        obs = CwScreenWishTrialObs(on_screen=True,
-                                   options=self._read_objectives(screen),
-                                   option_points=option_points,
-                                   screen=screen)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            report_screen_wish_trial_obs(_gs, obs)
-        self._obs = obs
+        self._obs = observe_wish_trial_screen(
+            self.ctx, screen, session=self._session()).wish_trial
         return self.round_success(wait=0)
 
     @node_from(from_name='观察')
