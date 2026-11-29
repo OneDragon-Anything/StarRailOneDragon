@@ -390,6 +390,26 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         recovery_exit=RECOVERY_HANDLE,
         bail_tag='dream_dance',
     ),
+    # 机心巧匠改装弹窗(强制模态:无关闭钮,未选红条在场、确认不可点;确认 = 推进型,
+    # C1 红线 closable=False)。双 id_mark「标题文本 ∧ 副标题文本」双锚——bail 扫描面
+    # 单锚生效(现状口径,``read_prep_frame_light`` 只判 anchor_area),防误派依赖
+    # 「标题文本」矩形位于顶部标题区、不落左侧羁绊面板的同名四字;双锚完整生效面 =
+    # 阶段一身份分发。商店展开时弹窗帧与「开商店」档共命中(商店 id_mark 全在弹窗
+    # 盖不住的顶底),身份判定由模态集先判消歧(CW_MODAL_FIRST_SCREENS)。
+    # 弹窗在备战访问中途弹出(克拉拉类改装触发)时,Obs(in_place) 重观察扫到 →
+    # CwObsOverlayBail → 备战访问零点击交回 → 主循环阶段一按身份派发
+    # CwScreenMachinistModuleSelect。
+    OverlaySpec(
+        screen_name='货币战争-备战-机心巧匠改装',
+        anchor_area='标题文本',
+        anchor_area_alt='副标题文本',
+        semantic=SEMANTIC_DECISION,
+        handler_id='CwScreenMachinistModuleSelect',
+        close_action=CLOSE_ACTION_HANDLE,
+        dispatch_priority=25,
+        recovery_exit=RECOVERY_HANDLE,
+        bail_tag='machinist_module',
+    ),
     # ── 未激活条目(active=False,待实机建档)──
     # 道具详情弹窗(聘用书类 modal):现 cw_loop 0e3 裸 OCR 分支;建档后
     # screen_name/anchor_area 取建档终值(id_mark 用独有标题行),判定坍缩

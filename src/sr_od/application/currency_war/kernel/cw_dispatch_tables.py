@@ -8,12 +8,25 @@
 ``prep_actions.py`` 模块头「防线边界申报」段)。
 
 清单内容维护口径(哪些画面该登记)见消费方 CwLoop 类属性处的申报;
-本模块只承载常量本体。
+本模块除清单本体与 :data:`CW_MODAL_FIRST_SCREENS` 派生外不承载逻辑。
+派生引入 kernel→kernel import(``cw_overlay_registry``,零包内依赖的纯
+声明模块,无循环):模态集由注册表派生、零新声明面——身份判定次序的
+单一源在注册表语义声明里,不在本模块另立名单。
+
+**身份判定次序口径**:模态集(``CW_MODAL_FIRST_SCREENS``,全屏顶层弹窗)
+先判,其余按 loader 序(各画面身份经语料两向验证互不共命中,次序不影响
+其余画面的结论);模态集内部共命中 = loader 序——``dispatch_priority``
+是 C 面(清场/退局)派发序,不是身份判定序。
 """
 from __future__ import annotations
 
-#: 主循环阶段一身份分发的画面名清单(遍历序 =
-#: loader 序,非优先级;语义申报见消费方)。
+from sr_od.application.currency_war.kernel.cw_overlay_registry import (
+    derive_decision,
+)
+
+#: 主循环阶段一身份分发的画面名清单(判定次序 = 模态集
+#: :data:`CW_MODAL_FIRST_SCREENS` 先判,其余按 loader 序,非优先级;
+#: 语义申报见消费方)。
 CW_DISPATCH_SCREENS: tuple[str, ...] = (
     '货币战争-列车同行', '货币战争-银狼升星',
     '货币战争-命运卜者强化', '货币战争-位面详情', '货币战争-盛会之星',
@@ -49,7 +62,25 @@ CW_DISPATCH_SCREENS: tuple[str, ...] = (
     # 备战访问中途弹出(上新成员触发重弹)的入口由 overlay 注册表的 decision 条目接
     # (Obs(in_place) 重观察 bail 交回),本表只管主循环顶部在场的入口。
     '货币战争-备战-梦境交织共舞',
+    # 机心巧匠改装弹窗(强制模态,无关闭钮;身份锚 = 双 id_mark「标题文本 ∧ 副标题文本」)。
+    # 备战访问中途弹出(克拉拉类改装触发)的入口由 overlay 注册表的 decision 条目接
+    # (Obs(in_place) 重观察 bail 交回),本表只管主循环顶部在场的入口。
+    # 商店展开时弹窗帧与本表「开商店」档共命中(商店 id_mark 在弹窗盖不住的顶底),
+    # 模态集先判正是为这类覆层帧(梦境交织共舞同例)。
+    '货币战争-备战-机心巧匠改装',
 )
+
+#: 模态优先集:身份判定第一趟的扫描清单 = overlay 注册表 decision 条目与
+#: 分发清单的交集(模块加载时一次派生,纯声明、零校验——静态一致性
+#: 「非空 ∧ ⊆ 分发清单 ∧ 含全部 decision 分发屏」归测试仓一致性测试)。
+#: 语义依据:decision overlay 各为全屏顶层弹窗(注册表模块头自述),同帧与
+#: 底屏家族(开商店/备战)共命中时模态必然在上层,先判模态与物理层序一致。
+#: 对现役其他 decision 画面零行为变化的前提 = 它们经两向验证本不共命中;
+#: 若有共命中,正是同类覆层洞,被本修法一并盖住。成员经两向验证互不共命中,
+#: 集内次序无语义(胜者 = loader 序,见模块头口径)。
+CW_MODAL_FIRST_SCREENS: frozenset[str] = frozenset(
+    spec.screen_name for spec in derive_decision()
+    if spec.screen_name in CW_DISPATCH_SCREENS)
 
 #: 清理型画面 op 的 journal 名登记(外环连续 fail 计数窗不清零集)。
 #: 分型判据 = op 的成功是否改变 game state 对局内容:本表 op 的成功语义

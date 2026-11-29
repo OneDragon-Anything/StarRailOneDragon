@@ -102,6 +102,9 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_invest_strate
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_item_detail_popup import (
     CwScreenItemDetailPopup,
 )
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_machinist_module_select import (
+    CwScreenMachinistModuleSelect,
+)
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_megastar import (
     CwScreenMegastar,
 )
@@ -354,8 +357,14 @@ class CwLoop(CwOperation):
             log.debug('[cw-loop] 分发画面预检失败(不阻塞): %s', e)
 
     def _resolve_frame_identity(self, screen) -> tuple[str | None, list]:
-        """阶段一身份解析(两段式 → 全扫描 → 对账行)。
+        """阶段一身份解析(模态 → 两段式 → 全扫描 → 对账行)。
 
+        - **模态趟**(三段第一段,模态集 = ``CW_MODAL_FIRST_SCREENS``):
+          decision overlay 各为全屏顶层弹窗(注册表语义声明),同帧与底屏家族
+          (开商店/备战)共命中时模态必然在上层——先判模态与物理层序一致;
+          排在 pending 预测之前是同一物理事实:pending 预测的底屏(如确认购买
+          后预测开商店)与弹窗可能同帧,模态该胜。sim 侧零行为变化:整趟走
+          ``sim_or_live_identity`` 包装,包装只在档名 ∈ 清单时返回。
         - **两段式**(实机专属,sim 身份 = 状态机呈现即预测同源):
           pending 非空 → 按序逐屏 ``is_target_screen`` 试,命中即返
           (pending 长度通常 ≤2,弹窗动作落地即弹的确定性预测);未中 →
@@ -370,12 +379,20 @@ class CwLoop(CwOperation):
           口径 = 实机兜底清空)。
         - **对账行**:pending 预测 vs 实扫不一致 → note_obs_event
           arbitrate 行(判据假阳/延迟呈现漂移警报;条目存活至备战底屏
-          兜底清,反应式兜底不受影响;best-effort 不阻塞主链)。
+          兜底清,反应式兜底不受影响;best-effort 不阻塞主链)。模态趟命中
+          同样触发对账行 = 预测落空留证(模态该胜的帧上预测未兑现)。
 
         返回 ``(识别名, 参与两段式的 pending 预测子集)``。
         """
         match_name: str | None = None
         pending_pred: list = []
+        if match_name is None:
+            modal_names = tuple(sorted(cw_dispatch_tables.CW_MODAL_FIRST_SCREENS))
+            match_name = cw_sim_ports.sim_or_live_identity(
+                modal_names,
+                lambda: get_match_screen_name(
+                    self.ctx, screen,
+                    screen_name_list=modal_names))
         if cw_sim_ports.mechanical_io_allowed():
             with contextlib.suppress(Exception):
                 pending_pred = [
@@ -383,6 +400,8 @@ class CwLoop(CwOperation):
                         self.ctx.cw_match.session).screen_changes.pending
                     if p.screen_name in self.CW_DISPATCH_SCREENS]
             for _pe in pending_pred:
+                if match_name is not None:
+                    break
                 if is_target_screen(self.ctx, screen,
                                     screen_name=_pe.screen_name):
                     match_name = _pe.screen_name
@@ -1004,6 +1023,12 @@ class CwLoop(CwOperation):
             return self._dispatch_screen_op(
                 CwScreenDreamInterweaveSelect(self.ctx), journal_name='梦境交织共舞',
                 frame_tag='overlay_dream_dance', wait=2)
+
+        if name == '货币战争-备战-机心巧匠改装':
+            # 确认 = 推进型(选定模组即推进),不进 FAIL_STREAK_NON_CLEARING_JOURNALS。
+            return self._dispatch_screen_op(
+                CwScreenMachinistModuleSelect(self.ctx), journal_name='机心巧匠改装',
+                frame_tag='overlay_machinist_module', wait=2)
 
         if name == '货币战争-遭遇节点':
             return self._dispatch_screen_op(
