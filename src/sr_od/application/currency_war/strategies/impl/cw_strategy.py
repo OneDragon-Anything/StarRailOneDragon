@@ -38,6 +38,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     Action,
     CwActionObsParam,
     CwActionPickBoxCardParam,
+    CwActionPickChimeraParam,
     CwActionPickEncounterParam,
     CwActionPickExpertInviteParam,
     CwActionPickFortuneParam,
@@ -49,6 +50,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickStarTomeParam,
     CwActionPickSupplyParam,
     CwActionPickWishTrialParam,
+    CwActionRefreshChimeraParam,
     CwActionRefreshInvestCardsParam,
     CwActionRefreshNodeOptionsParam,
     CwActionRefreshSupplyParam,
@@ -333,6 +335,11 @@ class CwStrategy(ABC, Generic[_TState]):
     @abstractmethod
     def decide_megastar(self) -> CwActionPickMegastarParam:
         """巨星选候选(候选读 ``gs.megastar_opts`` 槽)。"""
+
+    @abstractmethod
+    def decide_chimera_select(self) -> CwActionPickChimeraParam | CwActionRefreshChimeraParam:
+        """奇兽花园招聘面板选奇美拉(候选读 ``gs.chimera_opts`` 槽;判据单一源 = 策略层
+        ``mandate_v1/chimera_pick.decide``;刷新建议 = CwActionRefreshChimeraParam 动作,同节点至多一次)。"""
 
     @abstractmethod
     def decide_partner(self) -> CwActionPickPartnerParam:

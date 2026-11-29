@@ -50,6 +50,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     Action,
     CwActionCloseShopParam,
     CwActionPickBoxCardParam,
+    CwActionPickChimeraParam,
     CwActionPickEncounterParam,
     CwActionPickExpertInviteParam,
     CwActionPickFortuneParam,
@@ -61,6 +62,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickStarTomeParam,
     CwActionPickSupplyParam,
     CwActionPickWishTrialParam,
+    CwActionRefreshChimeraParam,
     CwActionRefreshInvestCardsParam,
     CwActionRefreshNodeOptionsParam,
     CwActionRefreshSupplyParam,
@@ -70,6 +72,7 @@ from sr_od.application.currency_war.strategies.impl.cw_strategy import (
     StrategySession,
 )
 from sr_od.application.currency_war.strategies.impl.mandate_v1 import (
+    chimera_pick,
     encounter_pick,
     invest_env,
     invest_strategy,
@@ -542,6 +545,19 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         raise AssertionError(
             'select_megastar 对非空候选恒返回成员(naive 层保证);'
             '候选空不可达(画面侧守卫 fail)')
+
+    def decide_chimera_select(self) -> CwActionPickChimeraParam | CwActionRefreshChimeraParam:
+        """奇兽花园招聘面板选奇美拉(终态零参口;候选 = 状态容器 ``chimera_opts``,名字 = 画面原文
+        不归一):委托 ``chimera_pick.decide``——档序 专属未持有 > 专属已持有(升星)> 其余 > 经济型 >
+        道具候选;最佳落低档且可刷且本节点未建议过 → 刷新建议(刷新即终结,同节点至多一次)。
+        候选空不可达(画面 op 守卫 fail 零盲发)。"""
+        options = self._require_slot_options(self.gs.chimera_opts,
+                                             'chimera_opts')
+        self._consume_prep_direction_frame()   # 入口内务
+        out = chimera_pick.decide(options, self.gs, self.state)
+        if isinstance(out, chimera_pick.ChimeraRefreshSuggestion):
+            return CwActionRefreshChimeraParam(reason=out.reason)
+        return CwActionPickChimeraParam(idx=out.idx, reason=out.reason)
 
     def decide_partner(self) -> CwActionPickPartnerParam:
         """选择伙伴(终态零参口;候选 = ``gs.partner_opts``):优先

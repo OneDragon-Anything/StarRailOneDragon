@@ -345,6 +345,13 @@ class StrategyState:
     # = operations/cw_screen/cw_screen_megastar.py(复位/读/置位三点)。
     megastar_clicked: bool = False
 
+    # ===== 奇兽花园选择刷新收敛(节点键集;判据 = chimera_pick.decide)=====
+    """[索引定义] 已发过刷新建议的节点键集,键 = ``gs.node_pos`` 的 (位面, 节点)(1 基位面号 /
+    节点序号,与对局状态节点位置同一坐标系;位面/节点读不到时为 None);取值时机 = 策略器发刷新建议
+    帧加键,同一节点内恒在。同节点至多建议一次刷新——即使点刷新后次数条形态是「置灰、文字不变」,
+    也不会挂死。每局随状态对象新建 = 天然清零。"""
+    chimera_refreshed_nodes: set[tuple[int | None, int | None]] = field(default_factory=set)
+
     # ===== 节点作用域与方向状态键(session 作用域键基建;读写单一源 =
     #       session_scope 模块函数族,节点作用域键的重置清单唯一所有者
     #       = session_scope._NODE_SCOPE_RESET_TABLE——新键登记进表,
