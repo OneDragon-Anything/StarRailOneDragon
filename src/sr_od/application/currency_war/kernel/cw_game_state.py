@@ -258,6 +258,8 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
                                # (光环卡中心/预览槽坐标两伴随域已退场:槽位是固定建档几何,
                                # 动作直接读画面档〔备战部署同口径〕,agent 走 analyze_screen extras;
                                # 旧档携两键 restore 自然忽略,零迁移)
+    'aura_protagonist': 1,     # 中央主角槽里显示的角色规范名(本轮选定主角;拖进去就变,
+                               # 确认前就可读;空槽/没认出 = None 不写沿用旧值)
     'aura': 2,                 # (域版本 2 = 新增 chosen_aura 选中光环标准名,与 aura_slot
                                 # 同属主角光环归属事实、选择记账同拍写;版本 1 = 仅
                                 # aura_slot 归属槽。持久局面事实非画面附加载荷,
@@ -475,6 +477,7 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'adventure_card_opts': ('货币战争-奇遇对话', True),
     'adventure_card_opts_xy': ('货币战争-奇遇对话', True),
     'aura_select_opts': ('货币战争-主角光环选择', True),
+    'aura_protagonist': ('货币战争-主角光环选择', True),
 }
 
 
@@ -3854,6 +3857,15 @@ class GameState:
     adventure_card_opts: Field[list[str] | None] = field(default_factory=Field)
     adventure_card_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
     aura_select_opts: Field[list[str] | None] = field(default_factory=Field)
+    # [索引定义] aura_protagonist = 中央主角槽里显示的角色规范名(本轮选定的主角)。
+    # 值 = 角色规范名(与 deployed/bench 的 Unit.char_id 同一注册表口径);
+    # 取值时机 = 观察期快照(主角光环选择画面每帧现读:拖角色入槽即变、换人即变,
+    #   确认前就可读;与 chosen_aura/aura_slot〔确认落地后动作记账写〕是两个阶段:
+    #   本字段 = 「槽里现在是谁」,那两个 = 「最终定了谁」);
+    # 写入端 = 观察上报 report_screen_aura_select_obs(识别单一实现 =
+    #   obs/cw_aura_select_obs.read_center_slot);None = 空槽 / 没认出,读缺不写;
+    # 离屏清场(_PAYLOAD_DOMAINS 登记):离开主角光环选择画面即清。
+    aura_protagonist: Field[str | None] = field(default_factory=Field)
 
     # —— 主角光环归属标记(备战前排蓝色光标;用户设计裁定:左上角
     #    奇遇/光环角落太小不建档识别,光环在谁头上 = 备战光标观察 +

@@ -1,8 +1,9 @@
-"""货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点。
+"""货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点
++ 中央主角槽里显示的角色。
 
 入口是 :func:`read_aura_select_frame`(认一遍):左右两卡名各读一次、各归一一次,光环卡中心与
-预览槽拖拽源点从画面档取(槽位 area「前排-N/后排-N」,备战部署同款命名)。全项目只有
-``observe_aura_select_screen``
+预览槽拖拽源点从画面档取(槽位 area「前排-N/后排-N」,备战部署同款命名),中央主角槽
+先判有没有卡、有卡认身份。全项目只有 ``observe_aura_select_screen``
 (operations/cw_screen/cw_screen_aura_select_observer.py)调它:画面 op 和画面观察器调的都是那一个函数,
 识别只有这一段。
 
@@ -17,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import cv2
 from cv2.typing import MatLike
 
 from sr_od.application.currency_war.data.cw_spot_lights import SPOT_LIGHTS
@@ -27,6 +29,10 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     _area_rect,
     _ocr,
     lcs_resolve_strict,
+)
+from sr_od.application.currency_war.obs.cw_identity_obs import (
+    ensure_portrait_templates,
+    identify_slots,
 )
 from sr_od.context.sr_context import SrContext
 
@@ -40,6 +46,8 @@ A_TITLE: str = '标识-主角光环标题'
 #: 左右两张光环卡的卡面区(名字 = 卡内最靠上的文本条)。
 A_CARD_L: str = '卡-左光环'
 A_CARD_R: str = '卡-右光环'
+#: 中央主角槽(拖角色入此槽 = 选定本轮主角;槽里显示的头像 = 本轮选定的角色)。
+A_CENTER_SLOT: str = '槽-中央主角槽'
 
 #: 光环域标准注册表名(82 条 SpotLight.name,plaza 官方口径镜像;
 #: 观察标准化门适用,design §2.8)。
@@ -57,8 +65,7 @@ ROW_FRONT: str = 'front'
 ROW_BACK: str = 'back'
 #: 前排槽位档 area 前缀(恒四格)。
 _FRONT_AREA_PREFIX: str = '前排-'
-#: 前排格数(部署布局固定结构:前排恒 4;空骨架槽上的候选点 = 拖拽被吞
-#: 形态,由画面 op 的换抓点重试自然跳过)。
+#: 前排格数(部署布局固定结构:前排恒 4)。
 FRONT_SLOT_COUNT: int = 4
 #: 后台格数 → 槽位档 area 前缀(备战同款四档命名;格数取 game state
 #: ``back_layout``)。
@@ -72,6 +79,16 @@ _BACK_PREFIX_BY_COUNT: dict[int, str] = {
 #: 的顶部行(y=712)也能抓起(面板只画在卡上面,点击判定区仍是整卡),中心行
 #: 是稳妥取法,不是唯一可行行。
 GRAB_RIGHT_OFFSET: int = 20
+
+# —— 中央主角槽(拖角色入此槽 = 选定本轮主角;槽里显示的头像 = 本轮选定的角色)——
+#: 槽占用判定:槽心 ± 本值像素窗的灰度标准差 > :data:`CENTER_SLOT_OCCUPY_STD_THR` = 槽里有卡。
+#: 窗取 40:槽档 140×120,窗落在卡面内、不碰槽框发光边。
+CENTER_SLOT_OCCUPY_HALF: int = 40
+#: 槽占用判定阈值。中央槽空态比普通槽亮(槽心有发光装饰):实机帧空槽 25.5、
+#: 有卡 67~70,普通槽的默认阈值 25 离空态只有 0.5 余量,中央槽取分离带中点。
+CENTER_SLOT_OCCUPY_STD_THR: float = 45.0
+#: 中央槽身份识别门槛(SIFT 内点;实机帧那刻夏 19 内点稳命中,空槽不出假设)。
+_CENTER_SLOT_MIN_INLIERS: int = 10
 
 
 @dataclass
@@ -92,6 +109,39 @@ class AuraSelectFrameReading:
     #: 预览卡拖拽源点排表(键 'front'/'back',各键 = 排内槽位表,产点含
     #: 右半部抓取偏移);槽位档缺失 = None。
     preview_points: dict[str, list[tuple[int, int]]] | None = None
+    #: 中央主角槽占用判定:True = 槽里有卡;False = 空槽;None = 槽区域没建档。
+    center_occupied: bool | None = None
+    #: 中央主角槽里的角色规范名(本轮选定主角)。空槽 / 没认出来 / 没建档 = None。
+    center_char: str | None = None
+
+
+def center_slot_occupied(screen: MatLike, rect: Rect) -> bool:
+    """中央主角槽里有没有卡:槽心 ± :data:`CENTER_SLOT_OCCUPY_HALF` 窗的灰度标准差
+    过 :data:`CENTER_SLOT_OCCUPY_STD_THR`。纯计算。``screen`` = RGB 画面。"""
+    cx, cy = int(rect.center.x), int(rect.center.y)
+    h = CENTER_SLOT_OCCUPY_HALF
+    crop = screen[cy - h:cy + h, cx - h:cx + h]
+    gray = cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
+    return float(gray.std()) > CENTER_SLOT_OCCUPY_STD_THR
+
+
+def read_center_slot(ctx: SrContext, screen: MatLike) -> tuple[bool | None, str | None]:
+    """中央主角槽:先判有没有卡,有卡再认身份 → ``(占用, 角色规范名)``。
+
+    认身份走备战认角色的同一条链(SIFT 对脸库,``identify_slots``);只认身份不读星级
+    (槽框下沿的金边会被数成星,星级在这里不是要读的信息)。槽区域没建档 = ``(None, None)``。
+    """
+    rect = _area_rect(ctx, A_CENTER_SLOT, AURA_SELECT_SCREEN)
+    if rect is None:
+        return None, None
+    if not center_slot_occupied(screen, rect):
+        return False, None
+    templates = ensure_portrait_templates(ctx)
+    if templates is None:
+        return True, None
+    hits = identify_slots(screen, templates, [(1, rect)], row='',
+                          min_inliers=_CENTER_SLOT_MIN_INLIERS)
+    return True, (hits[0][1].char_id if hits else None)
 
 
 def standardize_aura_name(raw: str) -> str:
@@ -197,12 +247,14 @@ def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameRe
 
     不点击、不截图、不写状态——写状态在 ``observe_aura_select_screen``。
     左右两卡名在同一帧上读、各自过标准化门;光环卡中心与预览槽拖拽源点
-    从画面档取。
+    从画面档取;中央主角槽判占用、有卡认身份。
     """
     raw_left, raw_right = read_aura_card_names(ctx, screen)
+    center_occupied, center_char = read_center_slot(ctx, screen)
     return AuraSelectFrameReading(
         raw_left=raw_left, raw_right=raw_right,
         aura_left=standardize_aura_name(raw_left),
         aura_right=standardize_aura_name(raw_right),
         aura_centers=read_aura_centers(ctx),
-        preview_points=read_preview_slot_points(ctx, back_slot_count(ctx)))
+        preview_points=read_preview_slot_points(ctx, back_slot_count(ctx)),
+        center_occupied=center_occupied, center_char=center_char)

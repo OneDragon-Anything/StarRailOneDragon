@@ -2,12 +2,13 @@
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
 观察面 = 入口门后的光环名一次读(观察标准化门两段转换后上报,
-注册表 = data/cw_spot_lights.py,转换失败 = 观察失败不上报)。
+注册表 = data/cw_spot_lights.py,转换失败 = 观察失败不上报)
++ 中央主角槽里的角色(本轮选定主角;拖进去就变、确认前就可读)。
 坐标不上报:光环卡中心与预览槽拖拽源点是固定建档几何,动作直接读画面档
 (备战部署同口径),给 agent 的坐标走 analyze_screen extras。
 report 摄入点 = operations/cw_screen/cw_screen_aura_select_observer.py 的
 ``observe_aura_select_screen``(画面 op 与画面观察器都调它);
-适用范围边界:确认/拖拽动作事实不并入(归 CwSelectProtagonist 域)。
+适用范围边界:确认动作事实不并入(归 CwSelectProtagonist 域)。
 """
 from __future__ import annotations
 
@@ -27,11 +28,18 @@ class CwScreenAuraSelectObs:
 
     [索引定义] ``aura_left``/``aura_right`` = 标准化后标准名,固定二槽
     [左, 右]。转换失败的光环名不上报(观察失败交外环,禁带病上报)。
+    ``center_occupied`` = 中央主角槽里有没有卡(True/False;None = 没判,不写);
+    ``protagonist`` = 槽里角色的规范名(没认出来 = None)。两者合起来定
+    ``aura_protagonist`` 怎么写:有卡认出 = 写名;空槽 = 写 None(明确写空,
+    不沿用旧值——换下 / 清空后沿用旧值会报一个不在槽里的人);有卡没认出 /
+    没判 = 不写。
     """
 
     on_screen: bool = False
     aura_left: str | None = None
     aura_right: str | None = None
+    center_occupied: bool | None = None
+    protagonist: str | None = None
     #: 稳定帧引用(实机识别域载体,与现役观察类一致)。
     screen: Any = None
 
@@ -39,7 +47,8 @@ class CwScreenAuraSelectObs:
 def report_screen_aura_select_obs(gs: GameState, obs: CwScreenAuraSelectObs, *,
                                   sig: ChannelSig | None = None) -> None:
     """主角光环选择屏观察上报:光环名写 ``aura_select_opts``(标准化后
-    标准名,固定二槽 [左, 右])。
+    标准名,固定二槽 [左, 右]);中央主角槽角色按 :class:`CwScreenAuraSelectObs`
+    的三态写 ``aura_protagonist``。
 
     写点定位 = cw_screen_aura_select_observer.py 的 ``observe_aura_select_screen``
     (画面 op 与画面观察器都调它);光环名任一槽转换失败
@@ -55,3 +64,9 @@ def report_screen_aura_select_obs(gs: GameState, obs: CwScreenAuraSelectObs, *,
         return
     gs.write_logic(gs.aura_select_opts, names,
                    produced_by='CwScreenAuraSelect', sig=sig)
+    if obs.center_occupied is False:
+        gs.write_logic(gs.aura_protagonist, None,
+                       produced_by='CwScreenAuraSelect', sig=sig)
+    elif obs.center_occupied and obs.protagonist:
+        gs.write_logic(gs.aura_protagonist, obs.protagonist,
+                       produced_by='CwScreenAuraSelect', sig=sig)
