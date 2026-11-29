@@ -78,7 +78,7 @@ STAGE_CN = {'Early': '开局', 'Middle': '中期', 'Final': '终局'}
 # 它和查询工具 cw_char_lookup 的 position 是同一个口径。
 STAND_CN = {'Front': '只能站前台', 'Back': '只能站后台', 'Common': '两边都能站'}
 
-# 正文照阵容攻略的固定结构分章(阵容攻略怎么写 第 1.4 节)。
+# 正文照阵容攻略的固定结构分章(阵容攻略怎么写 第 1.6 节)。
 BODY_CHAPTERS = (
     '核心机制',
     '终局上了谁',
