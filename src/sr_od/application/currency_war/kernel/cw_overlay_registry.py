@@ -357,6 +357,21 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         dispatch_priority=23,
         recovery_exit=RECOVERY_CLOSE,
     ),
+    # 奇兽花园选择面板(招聘/道具使用两种形态,身份锚 = 两面板共有的「选择奇美拉」)。
+    # 面板由游戏按档位/能量弹出;常态弹出时机 = 备战访问中途(拖成员上场触发档位),
+    # 该入口只有本表的 decision 条目能接:Obs(in_place) 重观察扫到 → CwObsOverlayBail
+    # → 备战访问零点击交回 → 主循环阶段一按身份派发 CwScreenChimeraSelect。
+    # 道具使用面板同锚:画面 op 观察节点具名 fail 零点击交回(bot 不处置)。
+    OverlaySpec(
+        screen_name='货币战争-备战-奇兽花园选择',
+        anchor_area='标识-选择奇美拉',
+        semantic=SEMANTIC_DECISION,
+        handler_id='CwScreenChimeraSelect',
+        close_action=CLOSE_ACTION_HANDLE,
+        dispatch_priority=24,
+        recovery_exit=RECOVERY_HANDLE,
+        bail_tag='chimera_select',
+    ),
     # ── 未激活条目(active=False,待实机建档)──
     # 道具详情弹窗(聘用书类 modal):现 cw_loop 0e3 裸 OCR 分支;建档后
     # screen_name/anchor_area 取建档终值(id_mark 用独有标题行),判定坍缩

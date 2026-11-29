@@ -66,6 +66,9 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_box_pick impo
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_briefing import (
     CwScreenBriefing,
 )
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_chimera_select import (
+    CwScreenChimeraSelect,
+)
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_consumable_overlay import (
     CwScreenConsumableOverlay,
 )
@@ -986,6 +989,12 @@ class CwLoop(CwOperation):
             return self._dispatch_screen_op(
                 CwScreenMegastar(self.ctx), journal_name='巨星强化',
                 frame_tag='overlay_megastar', wait=2)
+
+        if name == '货币战争-备战-奇兽花园选择':
+            # 选卡 = 推进型(成功改变对局内容),不进 FAIL_STREAK_NON_CLEARING_JOURNALS。
+            return self._dispatch_screen_op(
+                CwScreenChimeraSelect(self.ctx), journal_name='奇兽花园选择',
+                frame_tag='overlay_chimera_select', wait=2)
 
         if name == '货币战争-遭遇节点':
             return self._dispatch_screen_op(
