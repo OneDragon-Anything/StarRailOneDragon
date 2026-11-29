@@ -54,6 +54,7 @@
 |---|---|
 | `cw_observation.py` | 备战屏观察上报主链(read_game_state 直写 game state) |
 | `cw_observe_full.py` | 全量观察(heavy)认一遍 `read_prep_frame`(只被 `observe_prep_screen` 调,认完不写状态;bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是 `observe_prep_screen`;装备三路) |
+| `cw_chimera_banner_obs.py` | 奇兽花园横幅读法(纯读两半:CV 半进 `read_prep_frame` 认图标路、文字半主线程收尾以 `board_ok` 为门,`merge_chimera_garden` 纯函数唯一判定点;结果挂 `PrepFrameReading.chimera_garden`,只被 `read_prep_frame` 调) |
 | `cw_identity_obs.py` | 备战屏视觉身份观测(SIFT;bench/deployed 槽位身份) |
 | `currency_war_char_id.py` | 角色识别 SIFT 模板匹配(立绘模板库) |
 | `currency_war_cv.py` | 备战阶段传统 CV 检测工具 |
