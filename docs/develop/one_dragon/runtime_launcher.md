@@ -93,7 +93,10 @@ LauncherBase          → 基础参数解析、run() 入口
 ### 生成时机
 
 - **打包时**：spec 文件通过 `importlib` 动态加载 `generate_module_manifest.py`，在 Analysis 阶段生成 `module_manifest.py`
-- **本地打包**：不提供——打包只走 GitHub Actions 的 `build-release.yml`（推 `v*` 标签或手动触发）：装依赖 → PyInstaller 依次跑三个 spec（spec 在 Analysis 阶段通过 `importlib` 动态加载 `generate_module_manifest.py` 生成清单）→ 下载模型和环境包组装完整包 → 自动建发布并传附件
+- **本地打包**：不提供——打包只走 GitHub Actions 的 `build-release.yml`（`.github/workflows/build-release.yml`）。触发与作业结构：
+  - 推 `v*` 标签 → 走完整流程并建发布；pull_request 上只跑打包验证（同一并发组自动取消旧跑）；手动触发可选建发布。
+  - 三个作业：`version`（按最新标签算/递增版本号，写进 `version.py`）→ `build`（PyInstaller 跑三个 spec，spec 在 Analysis 阶段通过 `importlib` 动态加载 `generate_module_manifest.py` 生成清单；再打依赖 wheel 环境包）→ `release`（`tools/ci/prepare_release_assets.py` 组装各完整包、下载模型，建发布传附件）。
+  - 发布后调 CNB 的接口触发发布附件同步（`tools/ci/sync_github_release_to_cnb.py` 在 CNB 侧流水线里跑，需要 GitHub 仓库 secret `CNB_TOKEN`）；代码镜像到 CNB 由 `sync-cnb.yml` 每次 push 做。CNB 侧配置：`.cnb.yml` + `.cnb/web_trigger.yml`。
 
 ## 代码同步流程
 
@@ -124,18 +127,20 @@ LauncherBase          → 基础参数解析、run() 入口
 
 ## 发行产物
 
-`build-release.yml` 产出以下发布附件（完整包的文件清单在流水线的组装步骤里）：
+`build-release.yml` 的 release 作业产出以下发布附件（组装细节在 `tools/ci/prepare_release_assets.py`）：
 
 | 文件 | 内容 | 用途 |
 |------|------|------|
-| `StarRail-OneDragon-<版本>-Full.zip` | 仓库全部内容（src、config 含 repository.yml、assets 含模型）+ Installer/Launcher exe | 首次部署 |
-| `StarRail-OneDragon-<版本>-Full-Environment.zip` | Full + 环境依赖包（`.install/`：uv、MinGit、cpython） | 首次部署，离线装环境 |
+| `StarRail-OneDragon-<版本>-WithRuntime-Full.zip` | 集成启动器（exe + .runtime）+ src + 模型 | 首次部署（解压即用，无需装 Python） |
+| `StarRail-OneDragon-<版本>-WithRuntime.zip` | 集成启动器 + src（模型按需下载） | 首次部署（解压即用） |
+| `StarRail-OneDragon-<版本>-Full-Environment.zip` | 仓库全部内容 + 环境依赖包（`.install/`：uv、MinGit、cpython） | 首次部署（源码启动器，离线装环境） |
+| `StarRail-OneDragon-<版本>-Full.zip` | 仓库全部内容 | 首次部署（源码启动器） |
 | `StarRail-OneDragon-<版本>-Installer.exe` | 精简安装器 | 首次部署 |
 | `StarRail-OneDragon-Environment.zip` | 依赖 wheel 包 | 安装器/安装脚本离线装环境用 |
 | `StarRail-OneDragon-Launcher.zip` | Launcher.exe | 就地升级原始启动器 |
 | `StarRail-OneDragon-RuntimeLauncher.zip` | RuntimeLauncher.exe + .runtime（不含 src） | 就地升级集成启动器 |
 
-> RuntimeLauncher 首次启动要求 exe 同级已有 `src/`（顶层模块检查，缺失弹窗报错）——首次部署用 Full 包（带 src）或 Installer（clone src）；单下 RuntimeLauncher.zip 只适合已有环境的就地升级。
+> WithRuntime 系列是解压即用的集成启动器完整包；`RuntimeLauncher.zip` 只含 exe + .runtime，首次启动要求同级已有 `src/`（顶层模块检查，缺失弹窗报错），只用于已有环境的就地升级。
 
 ## 启动器下载卡（UI）
 
