@@ -175,7 +175,7 @@ class CwScreenPartner(CwOperation):
                     f'decide_partner 决策无有效输出(词表外/None): {pick!r}')
             # 守卫③(值域,op-layer §1.3 守卫断言):越界 = 恒炸,禁钳位。
             # 界 = len(cands)(点击目标数组;options 与 cands 恒等长——obs options
-            # 由 cands enumerate 生成,observe/_identify_portraits 三分支恒返
+            # 由 cands enumerate 生成,cw_partner_obs.identify_partner_portraits 三个分支恒返
             # len==len(cands))。
             if not (0 <= pick.idx < len(cands)):
                 raise AssertionError(
