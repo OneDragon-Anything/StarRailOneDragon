@@ -202,13 +202,18 @@ def _hsv_ratio(screen: MatLike, rect, rng: tuple[tuple[int, int, int], tuple[int
     return float(np.count_nonzero(mask)) / float(mask.size) if mask.size else 0.0
 
 
-def _circle_sat_mean(screen: MatLike, cx: int, cy: int, r: int) -> float:
-    """圆内饱和度均值(纯计算;screen 为 RGB 三通道帧)。"""
-    hsv = cv2.cvtColor(screen, cv2.COLOR_RGB2HSV)
-    h, w = hsv.shape[:2]
+def _circle_sat_mean(hsv: MatLike, cx: int, cy: int, r: int) -> float:
+    """圆内饱和度均值(纯计算;``hsv`` 为整帧 HSV,先裁圆外接方再取圆内,不整帧建掩码)。"""
+    half = r + 1
+    crop = hsv[max(0, cy - half):cy + half, max(0, cx - half):cx + half]
+    if crop.size == 0:
+        return 0.0
+    h, w = crop.shape[:2]
+    ccx = cx - max(0, cx - half)   # 裁到画面边缘时圆心在裁片内平移
+    ccy = cy - max(0, cy - half)
     yy, xx = np.ogrid[:h, :w]
-    m = (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r
-    vals = hsv[..., 1][m]
+    m = (xx - ccx) ** 2 + (yy - ccy) ** 2 <= r * r
+    vals = crop[..., 1][m]
     return float(vals.mean()) if vals.size else 0.0
 
 
@@ -245,7 +250,7 @@ def _count_star_peaks(band_gray: MatLike, tm: MatLike) -> int:
     return len(final)
 
 
-def _judge_slot(screen: MatLike, cx: int, cy: int) -> dict:
+def _judge_slot(gray: MatLike, hsv: MatLike, cx: int, cy: int) -> dict:
     """一个槽位的逐格判定 → ``{slot, occupied, name, star}``(纯计算)。
 
     判定序(先特异后兜底):爪印高分 → 空位;头像库最高分过线 → 已招
@@ -253,10 +258,11 @@ def _judge_slot(screen: MatLike, cx: int, cy: int) -> dict:
     已招但库里没有(或没入库的物种);都不中 = 本格判不出(occupied=None)。
     星级只在已招格做:星带内峰计数,0 个或判不出格 → None。
 
+    ``gray`` / ``hsv`` = 整帧的单次颜色空间转换(调用方 ``read_chimera_banner_cv``
+    每帧各转一次,本函数先裁后用,热路径零重复转换);
     ``slot`` = 槽号(横幅内从左到右 1 基,画面档「区域-奇兽花园槽位-N」的 N,
     由调用方按下标 +1 填);``occupied`` 取值时机 = 本帧现读。
     """
-    gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)
     occupied: bool | None = None
     name: str | None = None
     # 爪印:槽位圆外扩 4px 的方形裁片内多尺度匹配(模板 26×26,裁片 54×54,
@@ -270,18 +276,28 @@ def _judge_slot(screen: MatLike, cx: int, cy: int) -> dict:
             occupied = False
     if occupied is None:
         # 头像库:圆内 r=20 方形裁片对模板(入库裁片就是 r=20,同尺寸),
-        # 无掩码灰度多尺度,取最高与次高分。
+        # 无掩码灰度多尺度,取最高与次高分(最高分模板 id 就地记下,判名
+        # 直接复用,不重跑匹配套)。
         half = 20
         crop = gray[max(0, cy - half):cy + half, max(0, cx - half):cx + half]
-        scored = sorted((hit[0] for g in _get_avatar_grays().values()
-                         for hit in [find_tm_multiscale(crop, g, _BANNER_TM_SCALES)]
-                         if hit is not None), reverse=True)
-        if scored and scored[0] >= _AVATAR_TM_THR:
+        best_tid: str | None = None
+        best_v = -1.0
+        second_v = -1.0
+        for tid, g in _get_avatar_grays().items():
+            hit = find_tm_multiscale(crop, g, _BANNER_TM_SCALES)
+            if hit is None:
+                continue
+            if hit[0] > best_v:
+                second_v = best_v
+                best_v, best_tid = hit[0], tid
+            elif hit[0] > second_v:
+                second_v = hit[0]
+        if best_v >= _AVATAR_TM_THR:
             occupied = True
-            if len(scored) == 1 or scored[0] - scored[1] >= _AVATAR_MARGIN:
-                name = _name_of_best(crop)
+            if second_v < 0 or best_v - second_v >= _AVATAR_MARGIN:
+                name = _AVATAR_NAMES.get(best_tid)
             # 最高过线但与次高分差不足 = 分不开 → name 保持 None
-        elif _circle_sat_mean(screen, cx, cy, _OCCUPIED_SAT_R) >= _OCCUPIED_SAT_THR:
+        elif _circle_sat_mean(hsv, cx, cy, _OCCUPIED_SAT_R) >= _OCCUPIED_SAT_THR:
             # 有色兜底:库里没有(或没入库)的有色物种。
             occupied = True
     star: int | None = None
@@ -293,17 +309,6 @@ def _judge_slot(screen: MatLike, cx: int, cy: int) -> dict:
             n = _count_star_peaks(band, stm)
             star = n if n > 0 else None
     return {'slot': 0, 'occupied': occupied, 'name': name, 'star': star}
-
-
-def _name_of_best(crop: MatLike) -> str | None:
-    """头像裁片 → 最高分模板的游戏内名(调用方已保证最高分过线且分差足)。"""
-    best_tid: str | None = None
-    best_v = -1.0
-    for tid, g in _get_avatar_grays().items():
-        hit = find_tm_multiscale(crop, g, _BANNER_TM_SCALES)
-        if hit is not None and hit[0] > best_v:
-            best_v, best_tid = hit[0], tid
-    return _AVATAR_NAMES.get(best_tid) if best_tid is not None else None
 
 
 def _count_bar_runs_bar_lit(screen: MatLike, rect) -> int:
@@ -368,9 +373,12 @@ def read_chimera_banner_cv(ctx: SrContext, screen: MatLike) -> dict | None:
     slot_evidence_n = 0
     bar: dict | None = None
     if board_ok:
+        # 整帧颜色空间各转一次(gray / HSV),槽位判定先裁后用——热路径零重复转换。
+        gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)
+        hsv = cv2.cvtColor(screen, cv2.COLOR_RGB2HSV)
         slots = []
         for i, r in enumerate(rects, start=1):
-            d = _judge_slot(screen, r.x1 + _SLOT_CIRCLE_DX, r.y1 + _SLOT_CIRCLE_DY)
+            d = _judge_slot(gray, hsv, r.x1 + _SLOT_CIRCLE_DX, r.y1 + _SLOT_CIRCLE_DY)
             d['slot'] = i
             if d['occupied'] is not None:
                 slot_evidence_n += 1
