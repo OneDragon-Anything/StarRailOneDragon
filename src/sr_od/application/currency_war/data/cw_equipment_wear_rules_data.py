@@ -153,8 +153,9 @@ def check_equipment_wear_rule_coverage() -> list[str]:
     显警不拦截,消费点 = ``equip_allocation`` 每次调用头部评估一次:
     - 正向:effect 命中前置关键词 ∧ 无同名前置条目 → 疑似新件漏建模;
     - 反向:前置条目在注册表无同名行 → 孤儿条目;条目锚定的 effect 不再含关键词 → 措辞漂移;
-    - 「只能给谁穿」表:键必须是装备名(或别名)、类别名或形态名;名单里必须是角色名(含系统单位)或羁绊名——
+    - 「只能给谁穿」表:键必须是装备名(注册表里的写法)、类别名或形态名;名单里必须是角色名(含系统单位)或羁绊名——
       键写错了这条限制永远查不到,名单里的名字写错了那个角色永远被拒。
+      别名不能当键:查表之前名字已经换成装备名(``equip_names``),别名键永远对不上。
     """
     warnings: list[str] = []
     for name, eq in EQUIPMENTS.items():
@@ -175,10 +176,14 @@ def check_equipment_wear_rule_coverage() -> list[str]:
                 f'「{_COVERAGE_KEYWORD}」,前置措辞漂移,须对拍后更新)')
         if entry.prose_ref != name:
             warnings.append(f'结构化前置条目[{name}]名参照键错位(prose_ref={entry.prose_ref})')
-    valid_keys = set(EQUIPMENTS) | set(EQUIP_ALIASES) | set(EQUIP_BASIC_NAMES)
+    valid_keys = set(EQUIPMENTS) | set(EQUIP_BASIC_NAMES)
     valid_who = CHARACTER_ROSTER | SYSTEM_UNIT_ROSTER | {t.trait_name for t in TRAITS.values()}
     for key, allowed in WEAR_ONLY_BY.items():
-        if key not in valid_keys:
+        if key in EQUIP_ALIASES:
+            warnings.append(
+                f'「只能给谁穿」条目[{key}]是别名,查表时名字先换成装备名,这条限制永远查不到'
+                f'(改写成装备名「{EQUIP_ALIASES[key]}」)')
+        elif key not in valid_keys:
             warnings.append(f'「只能给谁穿」条目[{key}]不是装备名、类别名或形态名(这条限制永远查不到)')
         for who in allowed:
             if who not in valid_who:
