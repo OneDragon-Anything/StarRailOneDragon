@@ -7942,6 +7942,69 @@
     - 704
     - 1244
     - 816
+  - area_name: 后排9槽-1
+    area_type: none
+    pc_rect:
+    - 500
+    - 704
+    - 598
+    - 816
+  - area_name: 后排9槽-2
+    area_type: none
+    pc_rect:
+    - 598
+    - 704
+    - 696
+    - 816
+  - area_name: 后排9槽-3
+    area_type: none
+    pc_rect:
+    - 695
+    - 704
+    - 793
+    - 816
+  - area_name: 后排9槽-4
+    area_type: none
+    pc_rect:
+    - 793
+    - 704
+    - 891
+    - 816
+  - area_name: 后排9槽-5
+    area_type: none
+    pc_rect:
+    - 891
+    - 704
+    - 989
+    - 816
+  - area_name: 后排9槽-6
+    area_type: none
+    pc_rect:
+    - 988
+    - 704
+    - 1086
+    - 816
+  - area_name: 后排9槽-7
+    area_type: none
+    pc_rect:
+    - 1086
+    - 704
+    - 1184
+    - 816
+  - area_name: 后排9槽-8
+    area_type: none
+    pc_rect:
+    - 1183
+    - 704
+    - 1281
+    - 816
+  - area_name: 后排9槽-9
+    area_type: none
+    pc_rect:
+    - 1281
+    - 704
+    - 1379
+    - 816
 - screen_id: cw_fortune_picker
   screen_name: 货币战争-命运卜者强化
   pc_alt: false
