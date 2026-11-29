@@ -34,4 +34,4 @@ source_image: screens/货币战争-BOSS简报/boss_banner.webp
 ## 玩法指引
 
 - 选择主角触发时机：见 [mechanics/主角光环.md](../mechanics/主角光环.md)。
-- BOSS 战败结算、血线规则（HP 归零 = 立即终局、无保底）：详见 gameplay-basics §1 / mechanics/优势布局.md §2。
+- BOSS 战败结算、血线规则（HP 归零 = 立即终局、无保底）：详见 [01-玩法基础.md](../01-玩法基础.md) §3.6 / [优势布局](../mechanics/优势布局.md) §2。
