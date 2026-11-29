@@ -40,7 +40,7 @@ LauncherBase          → 基础参数解析、run() 入口
 ├── OneDragon-RuntimeLauncher.exe    ← 启动入口
 ├── .runtime/                        ← Python 运行时 + 冻结模块
 │   ├── module_manifest.py           ← 外部依赖清单
-│   ├── config/project.yml           ← 项目配置
+│   ├── resources/config/            ← project.yml（项目配置）+ repository.yml（下载源）
 │   └── ...                          ← Python DLL、so、pyd 等
 └── src/                             ← 源代码目录（通过 git 同步）
     ├── one_dragon/
@@ -83,6 +83,8 @@ LauncherBase          → 基础参数解析、run() 入口
 代码更新时，`GitService._check_manifest_compatible()` 对比本地清单和目标 commit 的清单：
 - 相同 → 兼容，允许更新
 - 不同 → 不兼容，阻止更新并提示用户下载新版集成启动器
+- 本地没有清单（不在集成启动器里跑）→ 跳过检查，直接允许更新
+- 本地有清单、但目标 commit 的 `project.yml` 没写清单路径或清单读不出来 → 按不兼容处理
 
 ### 清单路径配置
 
@@ -99,10 +101,10 @@ LauncherBase          → 基础参数解析、run() 入口
 
 1. 记录当前 `sys.modules` 快照（用于后续清理）
 2. 延迟导入 `EnvConfig`、`GitService`、`ProjectConfig`（来自 `src/`）
-3. 判断是否首次运行（检查 `.git` 目录是否存在）
-4. 首次运行 → 克隆仓库；非首次 → 根据 `auto_update_code` 配置决定是否更新
-5. 成功后清除同步过程中加载的模块（`del sys.modules[...]`），调用 `importlib.invalidate_caches()`
-6. 首次克隆失败 → 退出；后续更新失败 → 打日志继续运行
+3. 判断是否首次运行（`GitService.is_initial_checkout_pending()`：仓库不存在，或目标本地分支还没建立）
+4. 首次运行 → 克隆仓库，拉启动器内置版本号对应的标签；非首次 → 根据 `auto_update_code` 配置决定是否更新
+5. 成功后清除同步过程中加载的模块（`_clear_src_modules`：只删 `src/` 下的源码模块，运行时和第三方模块不动），调用 `importlib.invalidate_caches()`
+6. 失败分支：首次运行拉不到远端 → 退出；之后拉不到远端、运行环境和目标版本不兼容（清单检查没过）、本地有改动 → 打日志、继续用当前版本；本地更新失败或其它错误 → 退出
 
 步骤 5 的模块清理确保了主程序后续导入的是更新后的代码，而非同步过程中缓存的旧版本。
 
@@ -126,7 +128,7 @@ LauncherBase          → 基础参数解析、run() 入口
 
 | 文件 | 内容 | 用途 |
 |------|------|------|
-| `StarRailOneDragon.zip` | 完整包：Installer + Launcher + RuntimeLauncher + .runtime + config/assets | 首次部署 |
+| `StarRailOneDragon.zip` | 完整包：Installer + Launcher + RuntimeLauncher + .runtime + config（project.yml、repository.yml）+ assets（text、ui）+ pyproject.toml | 首次部署 |
 | `StarRailOneDragon-Launcher.zip` | 瘦 Launcher.exe | 就地升级瘦 launcher |
 | `StarRailOneDragon-RuntimeLauncher.zip` | RuntimeLauncher.exe + .runtime（不含 src） | 就地升级 runtime |
 
@@ -134,13 +136,13 @@ LauncherBase          → 基础参数解析、run() 入口
 
 ## 启动器下载卡（UI）
 
-`LauncherDownloadCard` 提供了一个类型下拉框，让用户在「原始启动器」和「集成启动器」之间切换。切换时会：
+`LauncherDownloadCard`（`one_dragon_qt/widgets/download_card/launcher_download_card.py`）只处理当前正在运行的那一种启动器：类型由 `UpdateService.detect_running_launcher_type()` 判断，判断不出来按原始启动器算；另一种类型不提供下载入口，所以卡片上没有切换启动器类型的下拉框。
 
-1. 断开旧版本检查器的信号连接（防止竞态覆盖）
-2. 创建新的版本检查器（指向对应的 exe 文件）
-3. 重置版本状态并触发重新检查
+卡片上的下拉框是更新通道（稳定版 / 测试版），按当前已安装的版本是不是预发布版自动选中。下载任务交给资源管理页共用的下载队列（`download_queue_service`），下载成功后重新读一次已安装版本再刷新卡片。
 
-下载时的备份/回滚机制：
-- 下载前将当前 exe 重命名为 `.bak`（集成启动器还会重命名 `.runtime` 为 `.runtime.bak`）
-- 下载成功 → 删除备份
-- 下载失败 → 回滚备份
+更新时的备份 / 回滚都在 `UpdateService`（`one_dragon/envs/update_service.py`）：
+
+1. 更新包先下载、解压到临时目录（`launcher_update/<启动器类型>/<版本>/`）。`apply_staged_launcher_update` 先校验临时目录：exe 得是非空文件，集成启动器还得带 `.runtime` 目录；校验不过直接报错，不碰现有文件。
+2. 校验通过后备份现有启动器：exe 改名为 `OneDragon-Launcher.bak.exe` / `OneDragon-RuntimeLauncher.bak.exe`，集成启动器的 `.runtime` 改名为 `.runtime.bak`。
+3. 把临时目录里的新文件移到工作目录。任何一步失败 → 把备份改回原名（回滚）。
+4. 成功后：原始启动器的备份当场删除；集成启动器的备份留到下次启动——当前进程还占着已改名的 exe 和 `.runtime`，Windows 删不掉。主窗口启动时调 `restore_interrupted_launcher_update` 检查两种启动器：新文件完好就清理备份；新文件缺失或大小为 0（更新中途断电等）就用备份回滚。

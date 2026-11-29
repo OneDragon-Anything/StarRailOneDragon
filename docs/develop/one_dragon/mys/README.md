@@ -10,12 +10,12 @@
 
 | 模块 | 职责 |
 |---|---|
-| `mys_const.py` | 端点/两个 salt/RSA 公钥/头集/主机白名单常量（零逻辑，出处 flow.md §2/§3/§4） |
-| `mys_signing.py` | `ds_login`（三段式 salt&t&r）/ `ds_record`（DS2，q 排序 + URL 编码）/ `rsa_encrypt`；t/r 可注入供测试向量 |
+| `mys_const.py` | 端点/两个 salt/RSA 公钥/头集/主机白名单常量（零逻辑，出处 flow.md §2/§3/§4）。主机白名单 `HOST_WHITELIST` 共 5 个：`passport-api.miyoushe.com`、`api-takumi.mihoyo.com`、`api-takumi-record.mihoyo.com`、`public-data-api.mihoyo.com`（getFp 用）、`act-api-takumi.mihoyo.com`（活动类接口） |
+| `mys_signing.py` | `ds_login`（三段式 salt&t&r）/ `ds_record(query, body='', t=None, r=None)`（DS2，q 排序 + URL 编码 + 请求体；**请求体是第二个位置参数**——按位置传的第二个参数是请求体，不再是时间戳）/ `rsa_encrypt`；t/r 可注入供测试向量。`_build_query_string` 的值是列表或元组时展开成同键多值对（URL 和 DS 的 q 用同一份产出） |
 | `mys_http.py` | `HttpSend`/`HttpSendResult` 契约（headers 保序保重复）+ `header_get` 助手 + `RequestsHttpSend`（redirect 禁用、超时 25s、Set-Cookie 走 raw 全量收取） |
 | `mys_session.py` | `SessionStore`（session.json/role.json/device.json 三文件原语，原子写 + 0600 尽力 + 全入口持锁）+ `MysApiError`/`MysSessionExpired` + `SESSION_EXPIRED_RETCODES = {10001, -100}` |
 | `mys_device.py` | `DeviceIdentity(store, http_send)`：device_id 持久化（正常路径严禁轮换；文件损坏重生成留痕为唯一例外）、getFp（24h 缓存/失败 30min 冷却/冷却期降级不带头/四判据校验） |
-| `mys_client.py` | `MysClient(store, device, http_send)`：`login`/`complete_verification`（均**单轮语义**）/`logout`/`request`（绝对 URL 或 RECORD 相对路径，DS2，白名单）；aigis 单轮分诊内嵌 |
+| `mys_client.py` | `MysClient(store, device, http_send)`：`login`/`complete_verification`（均**单轮语义**）/`logout`/`request(path_or_url, query, body=None)`（绝对 URL 或 RECORD 相对路径，DS2，白名单；传了 `body` 就带着请求体发 POST）；aigis 单轮分诊内嵌 |
 | `aigis_verifier.py` | `AigisVerifier(open_browser=None)`：本地验证页（127.0.0.1 随机端口、gt4+gt3 双脚本、服务端持有 pending 挑战、GET /challenge 取最新、POST /ticket 回传票据/取消、sec-fetch-site+session_id 配对双防线） |
 
 ## 使用方式（最小组合）

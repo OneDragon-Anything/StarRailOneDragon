@@ -7,7 +7,7 @@
 op 一轮执行的决策链 = 截图 → 画面判定 → 识别 → 分支 → 动作(点击) → until 验证 → round 结果流转。框架在两个通道暴露这条链:
 
 - **日志文件通道**(本文主体):持久、可 grep、面向事后排查。debug 级全覆盖运行链路中间环节;INFO 级只保留节点流转与 op 终态。
-- **overlay 遥测通道**:实时浮层事件(`_emit_overlay_round_trace` / `timeline` / `round_perf`),不落盘、不可 grep、面向运行时观察。两通道互补,同源数据(如轮次耗时)允许双出口。
+- **浮层遥测通道**:实时浮层事件,经调试总线 `DebugTraceBus`(`one_dragon/base/debug/debug_trace_bus.py`,挂在上下文的 `debug_trace_bus` 属性上)送出:`_emit_debug_timeline`(时间线;节点流转由 `_emit_debug_round_trace` 调它)/ `_emit_debug_round_perf`(轮次耗时)/ `_emit_debug_decision`(条件操作的决策)。不落盘、不可 grep、面向运行时观察(悬浮窗的决策面板消费它)。两通道互补,同源数据(如轮次耗时)允许双出口。
 
 ## 2. debug 开启方式
 

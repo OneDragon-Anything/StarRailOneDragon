@@ -2,7 +2,7 @@
 screen_name: 进入游戏
 screen_id: enter_game
 appears_in: [登录流程]
-last_updated: 2026-07-29
+last_updated: 2026-11-29
 source_image: screens/进入游戏/点击进入.webp（主态）;各子态见「识别快照」
 pc_alt: false
 multi_screens: [enter_game, enter_game_choose_account, enter_game_logout_dialog]
@@ -24,6 +24,7 @@ multi_screens: [enter_game, enter_game_choose_account, enter_game_logout_dialog]
   - 退出清除:`登出` → `退出弹窗`(退出并清除)→ `手机号登录`(重新输账密)。
   - **安全验证**:异地/风险登录触发(`您的账号存在安全风险,请验证身份`)→ 需人工验证
     (短信/人机,内部 webview)→ 通过后继续登录。
+- **什么时候强制重新登录**(进游戏流程的判断,判断规则在公共包 `one_dragon_config.py`):账号实例设置里勾了「强制重新登录」开关,或者这次要跑全部账号、而同一类客户端下配置了多于一个账号;没配置登录信息时不强制(会告警)。强制时走「登出 → 退出并保留登录记录 → 选账号 → 账密登录」这一条。
 
 ## 识别特征(稳定锚点)
 
