@@ -152,6 +152,25 @@ class ChimeraOption:
 
 @dataclass
 
+class DreamDanceOption:
+    """一个候选舞伴(梦境交织共舞弹窗;读法 = ``obs/cw_dream_dance_obs.py::read_dream_dance_frame``)。
+
+    idx:候选序号,[索引定义] 坐标系 = 状态容器 ``dream_dance_opts`` 列表下标(0 基,左→右画面物理序
+    = 观察顺序,与策略器输出、动作词表 ``CwActionSetDancePartnersParam.idxs`` 同一坐标系);
+    取值时机 = 本帧观察快照。name:名字原文(画面上的写法,不归一——策略层按角色注册表精确查,
+    查不到落最低档)。xy:该候选的点击坐标 ``tuple[int, int]``(x, y,1080p 游戏空间,点在卡面
+    名字行中心;观察期快照,动作执行期恒稳;None = 未观察)。坐标单一真相源 = 观察上报,
+    动作 op 按 ``idx`` 自状态容器取点,零坐标现算。selected:本帧是否已带「已选择」标记
+    (已选的卡不再点——反选语义未实证,设计 §2.6)。
+    """
+    idx: int
+    name: str = ""
+    xy: tuple[int, int] | None = None
+    selected: bool = False
+
+
+@dataclass
+
 class MegastarPick:
     """decide_megastar 返回:选第几个候选 + 原因。
 

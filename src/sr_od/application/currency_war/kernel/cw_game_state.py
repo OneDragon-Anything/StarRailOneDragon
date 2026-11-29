@@ -108,6 +108,7 @@ if TYPE_CHECKING:
     # TYPE_CHECKING 承载,运行时零依赖)
     from sr_od.application.currency_war.kernel.cw_events import (
         ChimeraOption,
+        DreamDanceOption,
         EncounterOption,
         MegastarOption,
         PartnerOption,
@@ -231,6 +232,9 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'chimera_panel_kind': 1,    # 奇兽花园选择面板类型('recruit' 招聘 / 'item' 道具使用)
     'chimera_refresh_left': 1,  # 奇兽花园选择刷新剩余次数(int;None = 画面无刷新区)
     'chimera_selected': 1,      # 奇兽花园选择是否已有选中卡(bool)
+    'dream_dance_opts': 1,          # 梦境交织共舞候选槽(list[DreamDanceOption],typed,名字原文不归一)
+    'dream_dance_selected_idx': 1,  # 梦境交织共舞已选候选下标集(tuple[int, ...],升序)
+    'dream_dance_ready': 1,     # 梦境交织共舞确认钮是否可点(bool;红提示条不在场)
     'partner_opts': 1,         # 列车同行候选槽(list[PartnerOption],typed)
     'planner_opts': 1,         # 骇入策划候选槽(list[PlannerOption],typed)
     'star_tome_opts': 1,       # 星徽秘典候选槽(str)
@@ -441,6 +445,10 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'chimera_panel_kind': ('货币战争-备战-奇兽花园选择', True),
     'chimera_refresh_left': ('货币战争-备战-奇兽花园选择', True),
     'chimera_selected': ('货币战争-备战-奇兽花园选择', True),
+    # 梦境交织共舞弹窗三槽(属屏 = 本画面;离屏三槽同清,漏一个 = 跨屏携陈值)
+    'dream_dance_opts': ('货币战争-备战-梦境交织共舞', True),
+    'dream_dance_selected_idx': ('货币战争-备战-梦境交织共舞', True),
+    'dream_dance_ready': ('货币战争-备战-梦境交织共舞', True),
     'partner_opts': ('货币战争-列车同行', True),
     'planner_opts': ('货币战争-银狼升星', True),
     'star_tome_opts': ('货币战争-星徽秘典弹窗', True),
@@ -3753,6 +3761,18 @@ class GameState:
     chimera_panel_kind: Field[str | None] = field(default_factory=Field)   # 'recruit' | 'item'
     chimera_refresh_left: Field[int | None] = field(default_factory=Field)  # None = 画面无刷新区
     chimera_selected: Field[bool | None] = field(default_factory=Field)     # 是否已有选中卡
+    # —— 梦境交织共舞弹窗三槽(观察写端唯一 = kernel/cw_screen_report/dream_dance.py;
+    #    零逻辑写端;三态 = None(未观察/离屏,离屏清场经 _PAYLOAD_DOMAINS 登记)/ 读缺不写
+    #    (候选空 = 不写 opts 与 selected_idx,决策入口拿到 None = 观察层失约显式报错;ready 只要
+    #    帧到就写)/ 已观察整表覆盖)——
+    # [索引定义] dream_dance_opts 键 = 列表下标 idx(0 基,左→右画面物理序 = 观察顺序,与策略器输出
+    #   下标、动作词表 param.idxs 同一坐标系,零换算);取值时机 = 本帧观察快照;值 = DreamDanceOption
+    #   (名字原文 + 点击坐标 xy + 选中标记,坐标单一真相源 = 观察上报)。
+    #   dream_dance_selected_idx = 带「已选择」标记的候选下标集(升序,与 opts 内 selected 项一致,
+    #   观察层两处同帧同源;选择事实零逻辑写端——下一帧重读标记,不自己攒账)。
+    dream_dance_opts: Field[list[DreamDanceOption] | None] = field(default_factory=Field)
+    dream_dance_selected_idx: Field[tuple[int, ...] | None] = field(default_factory=Field)
+    dream_dance_ready: Field[bool | None] = field(default_factory=Field)    # 确认钮可点(红提示条不在场)
     partner_opts: Field[list[PartnerOption] | None] = field(default_factory=Field)
     planner_opts: Field[list[PlannerOption] | None] = field(default_factory=Field)
     star_tome_opts: Field[list[str] | None] = field(default_factory=Field)
