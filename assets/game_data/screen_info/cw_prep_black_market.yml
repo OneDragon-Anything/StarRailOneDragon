@@ -1,0 +1,102 @@
+screen_id: cw_prep_black_market
+screen_name: 货币战争-备战-黑市商店
+app_id: currency_war
+pc_alt: false
+area_list:
+- area_name: 标识-黑市主理人标题
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 950
+  - 50
+  - 1110
+  - 98
+  text: 黑市主理人
+  lcs_percent: 0.5
+- area_name: 标识-招牌商品
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1077
+  - 133
+  - 1273
+  - 186
+  text: 招牌商品
+  lcs_percent: 0.5
+- area_name: 标识-轮换商品
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 800
+  - 133
+  - 1000
+  - 186
+  text: 轮换商品
+  lcs_percent: 0.5
+- area_name: 区域-黑市商品位-轮换1
+  area_type: none
+  pc_rect:
+  - 780
+  - 180
+  - 1023
+  - 465
+- area_name: 区域-黑市商品位-招牌1
+  area_type: none
+  pc_rect:
+  - 1058
+  - 183
+  - 1297
+  - 462
+- area_name: 文本-黑市轮换商品名-1
+  area_type: none
+  pc_rect:
+  - 790
+  - 398
+  - 922
+  - 444
+- area_name: 文本-黑市轮换商品价-1
+  area_type: none
+  pc_rect:
+  - 918
+  - 398
+  - 1004
+  - 444
+- area_name: 文本-黑市招牌商品名-1
+  area_type: none
+  pc_rect:
+  - 1073
+  - 398
+  - 1190
+  - 444
+- area_name: 文本-黑市招牌商品价-1
+  area_type: none
+  pc_rect:
+  - 1195
+  - 398
+  - 1284
+  - 444
+- area_name: 按钮-黑市详情-轮换1
+  area_type: text
+  pc_rect:
+  - 813
+  - 457
+  - 993
+  - 506
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-黑市详情-招牌1
+  area_type: text
+  pc_rect:
+  - 1087
+  - 457
+  - 1268
+  - 507
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 区域-空白关闭
+  area_type: none
+  pc_rect:
+  - 1400
+  - 600
+  - 1600
+  - 700

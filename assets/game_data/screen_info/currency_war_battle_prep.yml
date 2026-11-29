@@ -763,3 +763,12 @@ area_list:
   - 312
   - 562
   - 330
+- area_name: 按钮-黑市商店入口
+  area_type: none
+  pc_rect:
+  - 212
+  - 228
+  - 279
+  - 297
+  goto_list:
+  - 货币战争-备战-黑市商店
