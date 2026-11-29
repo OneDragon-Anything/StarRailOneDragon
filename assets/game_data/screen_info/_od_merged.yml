@@ -3998,6 +3998,48 @@
     - 258
     - 620
     - 340
+  - area_name: 区域-奇兽花园槽位-1
+    area_type: none
+    pc_rect:
+    - 362
+    - 269
+    - 411
+    - 316
+  - area_name: 区域-奇兽花园槽位-2
+    area_type: none
+    pc_rect:
+    - 408
+    - 269
+    - 457
+    - 316
+  - area_name: 区域-奇兽花园槽位-3
+    area_type: none
+    pc_rect:
+    - 463
+    - 269
+    - 512
+    - 316
+  - area_name: 区域-奇兽花园槽位-4
+    area_type: none
+    pc_rect:
+    - 519
+    - 269
+    - 568
+    - 316
+  - area_name: 区域-奇兽花园能量文字
+    area_type: none
+    pc_rect:
+    - 546
+    - 298
+    - 610
+    - 336
+  - area_name: 区域-奇兽花园能量条
+    area_type: none
+    pc_rect:
+    - 402
+    - 312
+    - 562
+    - 330
 - screen_id: currency_war_battle_prep_adventure_intro
   screen_name: 货币战争-备战-奇遇介绍
   pc_alt: false
