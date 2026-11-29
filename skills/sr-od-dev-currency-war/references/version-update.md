@@ -67,6 +67,7 @@
 - 入口:`gen_plaza_spot_lights.py`(config 单源直灌:`spot_light_list` + 官方标签枚举);产出 `cw_spot_lights.py`(id/name/desc/tags/suitable_roles 官方口径镜像,数字 id 稳定主键,desc 去富文本)。
 - 适配名单(suitable_roles)为生成期翻译:plaza role id 经角色注册表翻译成规范名,未知 id 直接报错——依赖角色注册表先就绪,顺序契约非缺陷;空名单条目 = 全局/非角色绑定型光环(金币/装备/角色奖励类),官方原样非缺数据。
 - 5 条特殊羁绊授予面(从师/连携追击/星狩誓言/四维狂潮/救世主 = trait 域 400xxx 骨架)在本表登记,桥接信息自足,不在 trait 域重复。⚠️ 按 tag 筛「特殊羁绊」只会命中 4 条——救世主的官方 tag 是「羁绊」,要按名字或 400xxx 语义找齐。
+- 这 5 条官方效果止于冒号,冒号后的正文人工登记在生成器的 `DESC_SUPPLEMENTS`(抄自社区 wiki 的游戏原文转录,非官方页面)。重跑时生成器先对账:表里的 id 掉出 config 直接报错,核对新条目后改表再重跑;官方把效果写全了的条目会打印提示,删掉表项;新赛季新增的授予型光环若官方仍只写到冒号,查到原文后补表项。
 - 验收:重跑幂等(diff 全 0)+ `uv run pytest sr-od-test/test/sr_od/application/currency_war/data/` 绿。
 
 ### 3.6 敌情域
@@ -121,7 +122,7 @@
 
 **最易漏项 = 万金油角色名单**(策略「恒囤名单」,常量 `CROSS_LINE_KEEP_NAMES`,单一源 = `strategies/impl/mandate_v1/protection.py`):数据依据 = `docs/game/currency_war/research/stage_transitions.md` Q1 表——重跑 = 用新版本帖重算三阶段统计 → 对照新旧「全程留用层」 → 更新常量并同步文档依据描述。凡从 `stage_transitions.md` 派生的其他策略立场常量同批重核。
 
-**玩家 skill 玩法层同批同步**:知识层重跑收尾时,玩家 skill `sr-od-currency-war` 的三篇玩法文档(gameplay-basics / decision-guide / comps-codex)按新知识重新浓缩,否则玩家面拿到过期打法;同步义务登记在玩家 skill 的 `design/overview.md`。
+**玩家 skill 玩法指引跟着版本变**:知识层重跑以后,玩家 skill `sr-od-currency-war` 的玩法指引可能和新知识对不上。哪些要改、怎么改,由用户定。其中阵容攻略有先后(用户定):先把过渡阵容直通线的攻略写完,再写别的阵容。写一篇阵容攻略的流程(先写哪一篇、聚类、粗读写粗略版、逐篇细读、吸收进正稿)、细读文件的格式、使用占比怎么数,规矩都在本 skill 的 `references/写阵容攻略的流程.md`;攻略成品长什么样在玩家 skill `sr-od-currency-war` 的 `design/阵容攻略怎么写.md`。写的时候,正稿草稿、出处记录、细读文件都放在 `.temp/tracking/currency-war/` 下面,按赛季分文件夹(分在追踪目录的下一层)。写一篇攻略用到的脚本如下,用法写在各脚本开头:`skills/sr-od-dev-currency-war/scripts/plaza_fetch.py`(从攻略广场拉官方配置和攻略帖)、`skills/sr-od-dev-currency-war/scripts/plaza_merge.py`(把新拉的攻略帖并进正式数据,重新拉取以后跑)、`skills/sr-od-dev-currency-war/scripts/gen_plaza_digest.py`(照攻略的原始记录生成逐帖摘要,给聚类和细读用)、`skills/sr-od-dev-currency-war/scripts/plaza_cluster_carry.py`(按最后当核心机制的角色聚类攻略帖)、`skills/sr-od-dev-currency-war/scripts/gen_plaza_read_files.py`(给一帖生成细读文件,开头的材料填好:头部、作者写的说明、三份上场名单、终局装备、主角光环;已有的细读文件可以只把开头的材料换成最新的;一篇攻略的统计也由它出)。
 
 ### 4.5 挂账板交接
 

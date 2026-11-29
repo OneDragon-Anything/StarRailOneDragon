@@ -547,6 +547,8 @@ def write_affix_effects(updates: dict[str, str]) -> bool:
         '**已存在词缀不再被 OCR 覆盖**——词缀效果是静态数据,现有值更可信,divergent 仅 log +\n'
         '截图待人工 review。运行时写入**不影响已加载内存**(线分词缀分量用 import 时的旧值)\n'
         '→ **下轮启动重新 import 生效**。人工也可直接编辑本文件(校准/补全)。\n'
+        '人工补全的条目(文字抄自社区 wiki 对游戏原文的转录,如 BWIKI「竞争对手一览」的敌人词缀表)和运行时采到的\n'
+        '同表存放,不逐条标来源;运行时读到和已有值不一样时照上面的规矩不覆盖。\n'
         '\n'
         '格式 = ``AFFIX_EFFECTS: dict[str, str] = {...}``(json 兼容,双引号)。词缀分类见 competitors.md。\n'
         '词缀×线克/利方向单一源 = ``kernel/cw_affinity_table`` 吃怕表(本文件名空间 = 其键空间);\n'

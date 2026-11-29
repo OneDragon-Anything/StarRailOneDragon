@@ -20,7 +20,7 @@
 | 投资策略/环境 | `gen_plaza_invest.py` | `cw_invest_data`(298+73) | 数字 id 稳定主键;效果官方全文去富文本 |
 | 羁绊 | `gen_traits.py` | `cw_traits_data`(29 条 `TRAITS` 按 trait_id + `trait_by_name` 按消费侧名;默认 dry-run 预览,`--land` 落库)+ 中间产物(traits_intermediate_v<版本>.json)+ 三源交叉/成员对拍报告(stdout) | 聚合生成器+对拍一体:先按官方 config 结构字段过滤(trait_type 0/1/2 = 29 条基础羁绊,type 3 主角光环专属不进本域;效果细节官方不下发)→ 攻略广场 Hot 帖聚合(帖内 role_stages[].traits[] 为唯一全结构源;按 trait_id 分组聚合,去重 = layers 最多、并列取新帖,role_ids 跨帖并集)+ 富文本渲染 + role_ids→规范名翻译(查表契约 = 派生形态:运行期从角色注册表 CHARACTERS 派生映射,fail-closed)+ 成员对拍(官方 vs 注册表自报,差异逐条人裁)+ count_mode 判定表(带官方 desc 引文校验)+ wiki 交叉验证(27 词条,只出报告不落数据);任一对拍不一致非零退出 |
 | 装备 | `gen_equip_registry.py` | `cw_equipment_data`(116 = 官方 105 + 配方链派生简易 11) | **v4.7 起 config 单源直灌**:官方分类名直落(七分类+派生简易装备)、desc 即效果全文、compose_list 即合成链、properties 即结构化属性;旧图鉴 OCR 校正链退役(三 wiki 停旧赛季不可作数值源) |
-| 主角光环 | `gen_plaza_spot_lights.py` | `cw_spot_lights`(82) | config 单源直灌(spot_light_list + spot_light_tag_list 标签枚举);suitable_roles 生成期经角色注册表 fail-closed 翻译(依赖角色域先闭环);base 事实层落库即闭环,选光环策略建模无消费点不建 |
+| 主角光环 | `gen_plaza_spot_lights.py` | `cw_spot_lights`(82) | config 单源直灌(spot_light_list + spot_light_tag_list 标签枚举);suitable_roles 生成期经角色注册表 fail-closed 翻译(依赖角色域先闭环);base 事实层落库即闭环,选光环策略建模无消费点不建。例外:特殊羁绊授予型 5 条(从师/连携追击/星狩誓言/四维狂潮/救世主)官方效果止于冒号,冒号后的正文人工登记在生成器 `DESC_SUPPLEMENTS`(逐字抄自社区 wiki 的游戏原文转录 BWIKI「主角光环一览」,非官方页面);重跑时 `check_supplements` 对账,id 掉出 config 直接报错 |
 | 实战阵容 | `gen_plaza_comps.py` | `cw_plaza_comps`+plaza_meta | lineup/index match_hard,过滤版本/KOL 沙盒/过期 → is_carry 聚类 |
 
 ## 二、游戏内图鉴实采(权威,需实机)
@@ -35,7 +35,7 @@
 
 | 域 | 机制 | 状态/删留条件 |
 |---|---|---|
-| **敌人词缀效果** | `HandleBriefing` 简报 OCR → `affix_effects_data` 自写 | 常驻:采新不覆盖旧(静态数据已有值更可信,divergent 只 log+截图待 review);写入不影响已加载内存(下轮 import 生效);人可直接编辑校准 |
+| **敌人词缀效果** | `HandleBriefing` 简报 OCR → `affix_effects_data` 自写 | 常驻:采新不覆盖旧(静态数据已有值更可信,divergent 只 log+截图待 review);写入不影响已加载内存(下轮 import 生效);人可直接编辑校准、也可补全画面上没采到的词缀(文字抄自社区 wiki 的游戏原文转录,如 BWIKI「竞争对手一览」的敌人词缀表;文件头注明,不逐条标来源)。新词缀的效果文字带「金币」「小队生命值」等改写面的,要在 `kernel/cw_affix_effects.py` 申报(SPEC 或点名豁免),否则该模块导入时报错 |
 | **节点奖励明细(基础奖励+连胜档金)** | `prep_director._probe_node_reward`:备战点六边形(商店按钮左)→截图(`cw_reward` 前缀)→ OCR 全文记 log(`[cw][reward-probe]` 行)→关弹窗 | **临时采集埋点(用户交办,采集完成后删除)**:capture-only;采集目标=位面 1 第 3-8 轮**基础奖励真值**(该段零弹窗样本;已采 7 帧=1-1=3、1-2=4、1-9=5、2-1×4=5,判读见 `docs/game/currency_war/research/economy.md` 实测表),连胜各档**金额**真值表仍是待采集目标;判读入口=log 行+shots;采完埋点整段删除、本行一并清理 |
 | **连胜档金真值(结算屏)** | `cw_settlement_obs`:连胜≥3 存整屏(`streak_gold_stN` 前缀) | **临时钩子,采齐删**:与上方六边形钩子同目标两路采集(结算屏「获得金币总览」分连胜行) |
 | **未识别商店卡** | `shop.py` 停机钩子:全 unknown 且重读 2 帧不自愈 → 停机留画面 | 保留(真未知兜底:新版本新卡/非角色内容);触发时按调研档案排查序走(防抖自愈=瞬时帧) |
