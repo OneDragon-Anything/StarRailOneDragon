@@ -211,11 +211,11 @@ class MegastarPick:
 
 class PartnerOption:
     """一个伙伴候选(角色名 = SIFT 真身识别产物,识别失败回落 label 流派名;
-    生产读端 = 画面 op 观察 node 一次读,cw_screen_partner.py::observe)。
+    生产读端 = ``observe_partner_screen`` 一次读,cw_screen_partner_observer.py)。
 
-    [索引定义] idx:坐标系 = 画面物理候选位序(左→右)0 基,与
+    [索引定义] idx:坐标系 = 画面物理候选位序(左→右) 0 基,与
     ``CwScreenPartnerObs.options``/状态容器 ``partner_opts`` 槽同一候选列表;
-    取值时机 = 观察 node 入口帧一次读快照,访问内恒稳。
+    取值时机 = 观察帧一次读快照,访问内恒稳。
     char_id:候选角色名(空 = 识别未命中回落失败/读缺;识别失败回落
     流派名/空 = op-layer.md §1.1 :34 转换失败待修项形态,收敛方向 = 观察
     失败 round_fail 零写零上报;屏级转换成功性边界由 screens/partner.md

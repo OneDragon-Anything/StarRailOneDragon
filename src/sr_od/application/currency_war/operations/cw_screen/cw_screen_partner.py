@@ -14,10 +14,11 @@
 
 形态(迭代-screen-op-flat-report):观察 node + 决策动作 node 两段
 直继承 SrOperation。观察 node = 入口门(标识-选择伙伴,miss = round_fail 交
-回外循环重判)+ 候选观察一次读(OCR + SIFT 立绘识别真身,失败回落 label 名;
-入口帧一次读,与现役决策体读同帧等价)→ ``report_screen_partner_obs`` 落
-状态容器 ``partner_opts``(空候选不写,闸在 report 内)→ obs 挂实例属性进决策
-node。决策动作 node = 落地复查顶部(确认已发 → 标识不在 = overlay 已关
+回外循环重判)+ 调底层函数 ``observe_partner_screen`` 一次(``analyze_screen`` 在选择伙伴
+画面上写状态的入口调的也是它,识别单一源;读法住 ``obs/cw_partner_obs``:候选标签
+OCR + 立绘识别真身,失败回落 label 名;入口帧一次读)——它经 ``report_screen_partner_obs``
+落状态容器 ``partner_opts``(空候选不写,闸在 report 内;有对局上下文就写)→ obs +
+候选原始坐标挂实例属性进决策 node。决策动作 node = 落地复查顶部(确认已发 → 标识不在 = overlay 已关
 → success 返回主循环)→ 确认被拒守卫(未选中提示在场 × 脉冲上限 = 显式 fail)
 + 决策出口守卫(输入:候选空 fail / 返回契约 / 值域,op-layer.md §1.1
 出口③ / §1.3;无 match 局外不设早退支,用户裁决 全族删门)→
@@ -27,44 +28,46 @@ node。决策动作 node = 落地复查顶部(确认已发 → 标识不在 = ov
 主要支撑 = 实机行为测试(test_screen_ops 选选流序/确认
 被拒有界重试测试)。
 """
-from pathlib import Path
-from typing import ClassVar
+from __future__ import annotations
 
-from one_dragon.base.geometry.point import Point
+from typing import TYPE_CHECKING, ClassVar
+
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.kernel.cw_events import PartnerOption
 from sr_od.application.currency_war.kernel.cw_screen_report.partner import (
     CwScreenPartnerObs,
-    report_screen_partner_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionPickPartnerParam
+from sr_od.application.currency_war.obs.cw_partner_obs import (
+    candidate_click_point,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_partner_observer import (
+    observe_partner_screen,
+)
 from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from one_dragon.base.geometry.point import Point
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 
 class CwScreenPartner(CwOperation):
     """选择伙伴 overlay:OCR 候选 → decide_partner 选 → 「点选候选→确认」脉冲 → 标识消失 = 完成。
     起点:货币战争-选择伙伴浮层出现;终点:选伙伴并确认,浮层消失(返回主循环)。"""
 
-    # 候选阵营标签行 y 过滤带(候选 label 在 y~362;排除标题 64 / 指令 130 / 详情 445 / 确认 582)。
-    # 实测( 1-7 节点):候选 label 护盾/能量 在 y≈362;放宽 [340,400] 容变。
-    LABEL_CY_LO: ClassVar[int] = 340
-    LABEL_CY_HI: ClassVar[int] = 400
-    # 候选 x 过滤带(候选立绘在画面中央 overlay,~450-1550)。**必须过滤 x**:左侧备战面板阵营 label
-    # (列车同行/能量/仙舟/213... 在 x~106)也落在候选 y 行 → 不滤 x 会把 board label 当候选 → 点错(
-    LABEL_CX_LO: ClassVar[int] = 450
-    LABEL_CX_HI: ClassVar[int] = 1550
+    # 候选标签的筛选带、排除表、卡身点击点的解法住 obs/cw_partner_obs(识别单一源);
+    # 这里只留动作侧用的上限和区域名。
     # 确认被拒脉冲上限:未选中提示持续在场时,「点选→确认」脉冲达到该次数即
-    # 显式 round_fail 交外环重判(禁原样无限重试;实机卡死形态的
+    # 显式 round_fail 交外循环重判(禁原样无限重试;实机卡死形态的
     # 针对性防线。取值 < 节点预算 10,先于预算耗尽给出精确失败原因)。
     CONFIRM_REJECT_MAX: ClassVar[int] = 4
     # screen_info area 名(currency_war_partner.yml;坐标单一真相源)。
-    A_CANDIDATE_STRIP: ClassVar[str] = '候选-卡区'
     A_UNSELECTED_HINT: ClassVar[str] = '提示-请选择强化角色'
-    _EXCLUDE: ClassVar[set[str]] = {'选择伙伴', '攻略', '确认选择', '详情', '角色', '装备'}
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-列车同行')
@@ -86,61 +89,9 @@ class CwScreenPartner(CwOperation):
         self._obs: CwScreenPartnerObs | None = None
         self._cands: list[tuple[str, int, int]] = []
 
-    def _read_candidates(self, screen) -> list[tuple[str, int, int]]:
-        """OCR 候选 ``(阵营名, label center-x, label center-y)``,按 label 行 y 过滤 + 左→右排序。
-
-        候选 label 是 2-4 字阵营名(护盾/能量/仙舟/列车同行...)在固定 y 行;排除标题/指令/详情等。
-        """
-        ocr_map = self.ctx.ocr_service.get_ocr_result_map(
-            image=screen, rect=None, color_range=None, crop_first=False,
-        )
-        opts: list[tuple[str, int, int]] = []
-        for text, mrl in ocr_map.items():
-            if mrl.max is None:
-                continue
-            cx = mrl.max.center.x
-            cy = mrl.max.center.y
-            if (CwScreenPartner.LABEL_CY_LO <= cy <= CwScreenPartner.LABEL_CY_HI
-                    and CwScreenPartner.LABEL_CX_LO <= cx <= CwScreenPartner.LABEL_CX_HI
-                    and 2 <= len(text) <= 4 and text not in CwScreenPartner._EXCLUDE):
-                opts.append((text, cx, cy))
-        opts.sort(key=lambda t: t[1])
-        return opts
-
-    def _identify_portraits(self, screen, cands: list[tuple[str, int, int]]) -> list[str]:
-        """r104:SIFT 立绘识别候选真身(cw_character_avatar 库)→ 每候选 char_id(''=未识别)。
-
-        候选立绘区 = label 上方大区域(立绘中心 ≈ label y-60,向上扩 ~200px);
-        识别失败回落 label 流派名(旧行为)。真身识别让 decide_partner 的
-        core_chars 匹配真正生效(此前 label 名恒不命中 → 恒 idx=0)。
-        """
-        try:
-            from one_dragon.utils import os_utils
-            from sr_od.application.currency_war.obs.currency_war_char_id import (
-                identify_character,
-                load_avatar_templates,
-            )
-            portrait_dir = Path(os_utils.get_path_under_work_dir(
-                'assets', 'template', 'cw_character_avatar'))
-            if not portrait_dir.is_dir():
-                return [n for n, _cx, _cy in cands]
-            templates = load_avatar_templates(portrait_dir)
-            out: list[str] = []
-            for _name, cx, cy in cands:
-                # 立绘区:候选中心上方(立绘主体在 label 上方 ~40-260px 带)
-                y1 = max(0, cy - 260)
-                y2 = max(y1 + 40, cy - 30)
-                x1 = max(0, cx - 110)
-                x2 = min(screen.shape[1], cx + 110)
-                crop = screen[y1:y2, x1:x2]
-                if crop.size == 0:
-                    out.append(_name)
-                    continue
-                cid, _inl = identify_character(crop, templates)
-                out.append(cid if cid else _name)
-            return out
-        except Exception:   # noqa: BLE001  SIFT 失败回落 label 名(旧行为)
-            return [n for n, _cx, _cy in cands]
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     def _unselected_hint_present(self, screen) -> bool:
         """未选中态正判定:建档「提示-请选择强化角色」区域命中。
@@ -155,49 +106,21 @@ class CwScreenPartner(CwOperation):
             screen, '货币战争-列车同行', CwScreenPartner.A_UNSELECTED_HINT,
         ).is_success
 
-    def _pick_point_for(self, cand: tuple[str, int, int]) -> Point | None:
-        """候选点击点位:x = 候选 label 中心(运行时动态,随候选数分布),
-        y = 建档「候选-卡区」带中心(坐标单一真相源)。区域缺失 = None,
-        调用方显式失败(禁裸坐标兜底)。
-
-        两帧实测(事故帧 1-1 与 1-9 档 fixture)卡带 y≈165-440,
-        带中心 y≈302 落立绘区内;旧 offset「label cy-60」实点 y≈315,恰在
-        立绘底边(~307)下方卡体死区 —— 点击几何不可靠的根源之一,故 y
-        改由建档带锚定,布局漂移可经 analyze_screen 对账暴露。
-        """
-        area = self.ctx.screen_loader.get_area(
-            '货币战争-列车同行', CwScreenPartner.A_CANDIDATE_STRIP)
-        if area is None or area.pc_rect is None:
-            return None
-        _name, cx, _cy = cand
-        return Point(cx, (area.pc_rect.y1 + area.pc_rect.y2) // 2)
-
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """入口门 + 候选观察一次读 → report 落状态容器。
+        """入口门 + 调底层函数一次 → 决策动作。
 
         门 miss = round_fail 早退(与现役首闸同 status,返回主循环重新判定)。
-        门后候选一次读(OCR + SIFT 真身识别,失败回落 label 名)→
-        ``report_screen_partner_obs``(空候选不写,闸在 report 内);
-        match/gs 缺席的局外兜底路径跳过 report(report 跳写 = 状态容器写闸,
-        与决策无关;无 match 局外不设早退支,用户裁决 全族
-        删门)。"""
+        门后调底层函数 ``observe_partner_screen``(候选标签 OCR + 立绘识别,
+        失败回落 label 名)——它经 ``report_screen_partner_obs`` 落状态容器
+        ``partner_opts``(空候选不写,闸在 report 内;有对局上下文就写)。
+        候选的原始坐标(标签中心)留在本 op 上,点卡身时解点击点用。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(screen, '货币战争-列车同行', '标识-选择伙伴').is_success:
             return self.round_fail('非选择伙伴屏')
-        cands = self._read_candidates(screen)
-        _char_ids = self._identify_portraits(screen, cands) if cands else []
-        obs = CwScreenPartnerObs(
-            on_screen=True,
-            options=[PartnerOption(idx=i, char_id=n)
-                     for i, n in enumerate(_char_ids)],
-            screen=screen)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            report_screen_partner_obs(_gs, obs)
-        self._obs = obs
-        self._cands = cands
+        result = observe_partner_screen(self.ctx, screen, session=self._session())
+        self._obs = result.partner
+        self._cands = list(result.reading.candidates)
         return self.round_success(wait=0)
 
     @node_from(from_name='观察')
@@ -275,7 +198,7 @@ class CwScreenPartner(CwOperation):
                     produced_by='CwScreenPartner',
                     sig=ChannelSig(family='logic_action',
                                    actor='CwScreenPartner', mode='compute'))
-            point = self._pick_point_for(cands[self._pick_idx])
+            point = candidate_click_point(self.ctx, cands[self._pick_idx])
             if point is None:
                 return self.round_fail('伙伴屏建档缺失:候选-卡区(禁裸坐标兜底)')
             self._pick_point = point

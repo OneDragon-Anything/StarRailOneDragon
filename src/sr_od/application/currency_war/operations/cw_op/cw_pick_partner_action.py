@@ -61,8 +61,7 @@ class CwActionPickPartnerOp(CwOperation):
         unselected = env.unselected
         if unselected or op._confirm_pulses == 0:
             # 未选中实证(或首轮强制)→ 点候选卡选中。y 由建档「候选-卡区」
-            # 带中心锚定:旧 offset「label cy-60」实点落在立绘底边下方卡体
-            # 死区(几何根源见 ``_pick_point_for`` 注)。
+            # 带中心锚定(几何依据见 cw_partner_obs.candidate_click_point 的说明)。
             if cw_sim_ports.mechanical_io_allowed():
                 op.ctx.controller.mouse_move(op._pick_point)
                 op.ctx.controller.click(op._pick_point)

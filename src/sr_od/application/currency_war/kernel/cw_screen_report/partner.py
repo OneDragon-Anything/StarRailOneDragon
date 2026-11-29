@@ -1,10 +1,9 @@
 """伙伴选择屏观察契约与上报(kernel 纯数据;权威版本 =
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
-观察面 = overlay 门判定 + 候选(立绘识别真身,失败回落 label 名)。
-report 摄入点 = operations/cw_screen/cw_screen_partner.py::
-``CwScreenPartner.observe``(观察 node);适用范围边界:动作事实
-``chosen_partner`` 不并入,留在选择点。
+观察面 = 候选(立绘识别真身,失败回落 label 名)。
+report 摄入点 = operations/cw_screen/cw_screen_partner_observer.py 的 ``observe_partner_screen``
+(画面 op 与画面观察器都调它);适用范围边界:动作事实 ``chosen_partner`` 不并入,留在选择点。
 """
 from __future__ import annotations
 
@@ -38,8 +37,8 @@ def report_screen_partner_obs(gs: GameState, obs: CwScreenPartnerObs, *,
                               sig: ChannelSig | None = None) -> None:
     """伙伴选择屏观察上报:候选写 ``partner_opts``。
 
-    写点定位 = cw_screen_partner.py::``CwScreenPartner.observe``(观察 node
-    摄入);options 空 = OCR 未读得,不写(原写点「读得才写」闸逐位平移);
+    写点定位 = cw_screen_partner_observer.py 的 ``observe_partner_screen``
+    (画面 op 与画面观察器都调它;options 空 = OCR 未读得,不写——「读得才写」闸);
     ``chosen_partner`` 留在选择点(动作事实边界)。
     """
     if sig is None:
