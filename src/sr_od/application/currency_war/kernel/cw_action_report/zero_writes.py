@@ -275,6 +275,17 @@ def report_action_pick_chimera_param(gs: GameState, param: Any, sig: ChannelSig)
 
 
 
+def report_action_set_dance_partners(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
+    """梦境交织共舞选舞伴上报:状态容器零写。applied 出口构造后果声明(纯画面转移 trigger='',
+    next_screen = 当前节点屏——弹窗由游戏按机制触发(新面孔/舞伴离场失效),不走 overlay
+    登记簿,``SCREEN_CHANGE_KINDS`` 不扩)。为什么零写:舞伴选择结果没有 game state 字段
+    可承载自记——下一帧若重弹,观察层按「已选择」标记重读,比自记真;若不重弹,没有任何
+    策略消费它,写了就是无人对账的账。"""
+    return _report_zero_write(gs, param, sig, 'zero_write(set_dance_partners)',
+                              decl=WorldDecl(next_screen=node_screen_now(gs), trigger=''))
+
+
+
 def report_action_pick_partner_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """列车同行伙伴选择上报:状态容器零写。applied 出口构造后果声明
     (纯转移返回当前节点屏,详设 world-decl.md §2 表 #13)。"""

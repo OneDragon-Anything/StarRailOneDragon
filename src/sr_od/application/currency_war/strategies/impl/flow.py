@@ -66,6 +66,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionRefreshInvestCardsParam,
     CwActionRefreshNodeOptionsParam,
     CwActionRefreshSupplyParam,
+    CwActionSetDancePartnersParam,
 )
 from sr_od.application.currency_war.strategies.impl.cw_strategy import (
     CwStrategy,
@@ -73,6 +74,7 @@ from sr_od.application.currency_war.strategies.impl.cw_strategy import (
 )
 from sr_od.application.currency_war.strategies.impl.mandate_v1 import (
     chimera_pick,
+    dream_dance_pick,
     encounter_pick,
     invest_env,
     invest_strategy,
@@ -558,6 +560,17 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         if isinstance(out, chimera_pick.ChimeraRefreshSuggestion):
             return CwActionRefreshChimeraParam(reason=out.reason)
         return CwActionPickChimeraParam(idx=out.idx, reason=out.reason)
+
+    def decide_dream_dance(self) -> CwActionSetDancePartnersParam:
+        """梦境交织共舞弹窗选舞伴(终态零参口;候选 = 状态容器 ``dream_dance_opts``,名字 = 画面原文
+        不归一):委托 ``dream_dance_pick.decide``——初版启发式「输出位 > 非输出,同档星高优先,
+        注册表查不到落最低档」;已选满(ready)→ 空选只确认;已选舞伴保留不换人。
+        候选空不可达(画面 op 守卫 fail 零盲发)。"""
+        options = self._require_slot_options(self.gs.dream_dance_opts,
+                                             'dream_dance_opts')
+        self._consume_prep_direction_frame()   # 入口内务
+        out = dream_dance_pick.decide(options, self.gs)
+        return CwActionSetDancePartnersParam(idxs=out.idxs, reason=out.reason)
 
     def decide_partner(self) -> CwActionPickPartnerParam:
         """选择伙伴(终态零参口;候选 = ``gs.partner_opts``):优先

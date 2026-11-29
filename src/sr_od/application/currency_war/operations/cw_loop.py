@@ -75,6 +75,9 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_consumable_ov
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_deploy_not_full import (
     CwScreenDeployNotFull,
 )
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_dream_dance_select import (
+    CwScreenDreamInterweaveSelect,
+)
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_emblem_detail_popup import (
     CwScreenEmblemDetailPopup,
 )
@@ -995,6 +998,12 @@ class CwLoop(CwOperation):
             return self._dispatch_screen_op(
                 CwScreenChimeraSelect(self.ctx), journal_name='奇兽花园选择',
                 frame_tag='overlay_chimera_select', wait=2)
+
+        if name == '货币战争-备战-梦境交织共舞':
+            # 确认 = 推进型(选满舞伴即推进),不进 FAIL_STREAK_NON_CLEARING_JOURNALS。
+            return self._dispatch_screen_op(
+                CwScreenDreamInterweaveSelect(self.ctx), journal_name='梦境交织共舞',
+                frame_tag='overlay_dream_dance', wait=2)
 
         if name == '货币战争-遭遇节点':
             return self._dispatch_screen_op(

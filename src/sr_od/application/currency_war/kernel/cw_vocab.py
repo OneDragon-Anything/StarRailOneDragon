@@ -1241,6 +1241,22 @@ class CwActionPickChimeraParam:
 
 
 @dataclass
+class CwActionSetDancePartnersParam:
+    """梦境交织共舞弹窗:选满 2 名舞伴并确认(多选一确认形态,不属 pick 族单选)。
+
+    [索引定义] idxs 坐标系 = 对局状态 ``dream_dance_opts`` 列表下标(0 基,左→右画面物理序 =
+    观察顺序,与策略器输出同一坐标系);取值时机 = 生成期快照(本帧观察);元素严格升序、
+    互不重复、长度 0–2;语义 = **本帧要新点选的候选**(已带「已选择」标记的不在内——
+    反选语义未实证,设计 §2.6;长度 0 = 已选满,只确认)。
+    ``reason`` = 归因记录字段('' = 未标)。
+    """
+    idxs: tuple[int, ...]
+    reason: str = ''
+    route_tag: str = field(default='', kw_only=True,
+                           metadata={'action_key_exclude': True})
+
+
+@dataclass
 class CwActionRefreshChimeraParam:
     """奇兽花园选择面板刷新建议(**纯建议**)——是否真刷由画面 op 决定(画面有刷新区才点,刷新即终结);
     「该不该刷」的判据全在策略侧(``mandate_v1/chimera_pick.py``,同节点至多建议一次)。"""
@@ -1437,6 +1453,7 @@ CwAction = (
         CwActionLuckyTokenUseParam | CwActionStartBattleParam | CwActionOpenShopParam | CwActionPickEventParam |
         CwActionPickEncounterParam | CwActionPickSupplyParam | CwActionPickInvestStrategyParam | CwActionPickInvestEnvParam | CwActionPickMegastarParam |
         CwActionPickChimeraParam |
+        CwActionSetDancePartnersParam |
         CwActionPickPartnerParam | CwActionPickPlannerParam | CwActionPickStarTomeParam | CwActionPickWishTrialParam |
         CwActionPickBoxCardParam | CwActionPickFortuneParam | CwActionPickExpertInviteParam |
         CwActionRefreshNodeOptionsParam | CwActionRefreshSupplyParam | CwActionRefreshInvestCardsParam |
@@ -1462,6 +1479,7 @@ CW_ACTION_TYPES: tuple = (
     # CwActionPickEquipParam 已停用删除——选择装备屏不存在,勿复活)
     CwActionPickEncounterParam, CwActionPickSupplyParam, CwActionPickInvestStrategyParam, CwActionPickInvestEnvParam, CwActionPickMegastarParam, CwActionPickPartnerParam,
     CwActionPickChimeraParam,
+    CwActionSetDancePartnersParam,
     CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickWishTrialParam, CwActionPickBoxCardParam,
     CwActionPickFortuneParam, CwActionPickExpertInviteParam,
     CwActionRefreshNodeOptionsParam, CwActionRefreshSupplyParam, CwActionRefreshInvestCardsParam,
