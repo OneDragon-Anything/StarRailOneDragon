@@ -16,7 +16,7 @@
 
 ## 文件说明
 
-**已入代码注册表的数据 doc 已删,别再造**(单一源在代码;查值直接看注册表):羁绊(`cw_traits_data.TRAITS`,29 条,`skills/sr-od-dev-currency-war/scripts/gen_traits.py` 生成勿手编)/角色(`cw_chars.CHARACTERS`,63 条含同名多档,含技能原文 `Character.skills`)/投资策略(`cw_invest_data.py`,plaza API 334)/投资环境(`cw_investments`,~82)/装备(`cw_equipment_data.EQUIPMENTS`,127,含官方表外的 11 件;装备定义的字段规矩见开发 skill `sr-od-dev-currency-war` 的 `references/equipment-definition.md`)。**注册表模块全景 = 代码 `data/` 目录各 `cw_*.py`**(模块 docstring 自述职责);⚠️ 改注册表前先查 skill scripts(`skills/sr-od-dev-currency-war/scripts/`)有没有该文件的生成器(`*_data.py` 数据层勿手编,判断层反向标注)。其余仅存**未建模的唯一源**:
+**已入代码注册表的数据 doc 已删,别再造**(单一源在代码;查值直接看注册表):羁绊(`cw_traits_data.TRAITS`,29 条,`skills/sr-od-dev-currency-war/scripts/gen_traits.py` 生成勿手编)/角色(`cw_chars.CHARACTERS`,63 条含同名多档,含技能原文 `Character.skills`)/投资策略(`cw_invest_data.py`,plaza API 334)/投资环境(`cw_investments`,~82)/装备(`cw_equipment_data.EQUIPMENTS`,127 = 官方 105 + 合成材料 11 + BWIKI 9 + 手工登记 2;装备定义的字段规矩见开发 skill `sr-od-dev-currency-war` 的 `references/equipment-definition.md`)。**注册表模块全景 = 代码 `data/` 目录各 `cw_*.py`**(模块 docstring 自述职责);⚠️ 改注册表前先查 skill scripts(`skills/sr-od-dev-currency-war/scripts/`)有没有该文件的生成器(`*_data.py` 数据层勿手编,判断层反向标注)。其余仅存**未建模的唯一源**:
 
 | 文件 | 内容 | 条目数 | 完整度 |
 |---|---|---|---|
@@ -50,7 +50,7 @@
 
 | 缺口 | 影响 | 补法 |
 |---|---|---|
-| **米游社图鉴 vs 游戏内数据银行差额** | ~~策略差19(315/334)~~ **已闭**(plaza API 334 全量)、环境差5 已闭(API 83)、~~装备差2~~ **已闭并随 v4.7 换赛季全量重灌**(注册表 127 件 = plaza config 官方 105 + 配方链派生合成材料 11 + 表外装备 11,官方分类直落) | 投资策略/环境已切 plaza API 直出(`gen_plaza_invest.py`,内建 diff);装备已切 plaza config 单源直灌(`gen_equip_registry.py`,图鉴 OCR 校正链退役——v4.7 config desc 即效果全文,三 wiki 均停旧赛季不可作数值源) |
+| **米游社图鉴 vs 游戏内数据银行差额** | ~~策略差19(315/334)~~ **已闭**(plaza API 334 全量)、环境差5 已闭(API 83)、~~装备差2~~ **已闭并随 v4.7 换赛季全量重灌**(注册表 127 件 = plaza config 官方 105 + 配方链派生合成材料 11 + BWIKI 9 + 手工登记 2,官方分类直落) | 投资策略/环境已切 plaza API 直出(`gen_plaza_invest.py`,内建 diff);装备已切 plaza config 单源直灌(`gen_equip_registry.py`,图鉴 OCR 校正链退役——v4.7 config desc 即效果全文,三 wiki 均停旧赛季不可作数值源) |
 | 竞争对手阵营(20个) | ~~A8 boss 阵营/克制关系~~ **已闭**(2026-08-17 游戏内数据银行 20/20 采集,叙事层=bosses.md,注册表=cw_enemy_data.BOSS_MECHANICS) | 无 |
 | 概念股"角色:/装备:"具体清单 | 概念股送的精确角色名 | 图鉴原文是图标,抓取被剥离;效果文本已含规律(送某羁绊角色+装备) |
 | 敌人词缀完整名单(效果已采) | A8 对策配置 | 词缀**效果原文**已由 HandleBriefing 运行时采集入 `affix_effects_data`(进行中,实机遇新词缀自动补);米游社图鉴无词缀分类,名单补全靠实采;competitors.md 机制分类为攻略统计🟡 |
