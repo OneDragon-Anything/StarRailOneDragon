@@ -968,7 +968,7 @@ def build_stats(list_path: pathlib.Path, guide: str, progress: pathlib.Path | No
     if progress is None:
         out = [f'# 《{guide}》的统计（清单里 {len(rows)} 行、{len(picked)} 帖，原始记录里找到 {len(with_raw)} 帖）', '',
                '> 脚本照清单和原始记录算的，给细读开工时通读用。只数出场多少，不代表哪种对。', '',
-               f'- 帖数：{len(with_raw)} 帖，占玩家攻略帖 {total} 帖的 {percent:.1f}%（篇首「使用占比」照这个写）', '',
+               f'- 帖数：{len(with_raw)} 帖，占玩家攻略帖 {total} 帖的 {percent:.1f}%（篇首「使用占比」只照这里的占比写，帖数不写进攻略）', '',
                '## 读的顺序', '',
                f'{how}。先读的最多 {CANDIDATE_MAX} 帖：各档按帖数的比例分名额，档里作者说明字数多的在前；'
                '各档再按名额的比例交错排进下面这一个名单。档只是先读谁后读谁的依据；同一档里的帖是不是同一种打法，读的时候还要再看。', '']
