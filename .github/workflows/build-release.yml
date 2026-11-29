@@ -119,6 +119,8 @@ jobs:
         cd deploy
         pyinstaller "OneDragon-Installer.spec"
         pyinstaller "OneDragon-Launcher.spec"
+        pyinstaller "OneDragon-RuntimeLauncher.spec"
+        Copy-Item -Path "..\src" -Destination "dist\OneDragon-RuntimeLauncher\src" -Recurse -Force
 
     - name: Bundle dependencies into wheels
       shell: pwsh
@@ -158,6 +160,13 @@ jobs:
         name: Wheels
         path: deploy/dist/StarRail-OneDragon-Environment.zip
 
+    - name: Upload RuntimeLauncher
+      uses: actions/upload-artifact@v4
+      with:
+        name: RuntimeLauncher
+        include-hidden-files: true
+        path: deploy/dist/OneDragon-RuntimeLauncher/
+
     - name: Prepare release directory and models
       if: ${{ (github.event_name == 'workflow_dispatch' && inputs.create_release == true) || startsWith(github.ref, 'refs/tags/') }}
       shell: pwsh
@@ -183,6 +192,10 @@ jobs:
         # 打包启动器
         Compress-Archive -Path "$distDir/OneDragon-Launcher.exe" -DestinationPath "$distDir/StarRail-OneDragon-Launcher.zip" -Force
         Copy-Item "$distDir/OneDragon-Launcher.exe" -Destination "OneDragon-Launcher.exe" -Force
+
+        # 集成启动器就地升级包：exe + .runtime（src 不进包——首次启动由代码同步拉取）
+        # 用 tar -a 压 zip：Compress-Archive 会漏掉隐藏目录 .runtime
+        tar -a -c -f "$distDir/StarRail-OneDragon-RuntimeLauncher.zip" -C "$distDir/OneDragon-RuntimeLauncher" "OneDragon-RuntimeLauncher.exe" ".runtime"
 
         # 模型目录（放在仓库根 assets/models 下）
         $modelBase = "assets/models"
@@ -447,7 +460,8 @@ jobs:
           - `StarRail-OneDragon-${{ steps.get_version.outputs.version }}-Full-Environment.zip` 为带环境的完整包，不需要额外下载资源。
           - `StarRail-OneDragon-${{ steps.get_version.outputs.version }}-Full.zip` 为完整包，解压后选择解压目录为安装目录，只需要下载环境依赖。
           - `StarRail-OneDragon-${{ steps.get_version.outputs.version }}-Installer.exe` 为精简安装程序，运行后会自动下载所需的资源。
-          - 如果你想更新启动器，前往主程序【设置】-【资源下载】页面更新，或者下载 `StarRail-OneDragon-Launcher.zip`，解压后替换。
+          - 如果你想更新启动器，前往主程序【设置】-【资源管理】页面更新，或者下载 `StarRail-OneDragon-Launcher.zip`，解压后替换。
+          - `StarRail-OneDragon-RuntimeLauncher.zip` 为集成启动器更新包（exe + .runtime），只用于已有环境的就地升级，首次安装不要下载。
           - __不要下载Source Code__
 
           安装前请查看 [安装指南](https://onedragon-anything.github.io/sr/zh/quickstart.html)
@@ -462,6 +476,7 @@ jobs:
           StarRail-OneDragon-${{ steps.get_version.outputs.version }}-Installer.exe
           StarRail-OneDragon-Environment.zip
           StarRail-OneDragon-Launcher.zip
+          StarRail-OneDragon-RuntimeLauncher.zip
         generate_release_notes: false
         prerelease: ${{ contains(steps.get_version.outputs.tag, '-beta.') }}
       env:

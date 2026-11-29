@@ -93,7 +93,7 @@ LauncherBase          → 基础参数解析、run() 入口
 ### 生成时机
 
 - **打包时**：spec 文件通过 `importlib` 动态加载 `generate_module_manifest.py`，在 Analysis 阶段生成 `module_manifest.py`
-- **本地打包**：SR 无打包/发布 CI（有 `test-check.yml` 测试 CI 跑 pytest，无自动打包）；开发者在 `deploy/` 跑 `build_full.bat`（内部调 `generate_module_manifest.py` 生成清单）后手动发布
+- **本地打包**：不提供——打包只走 GitHub Actions 的 `build-release.yml`（推 `v*` 标签或手动触发）：装依赖 → PyInstaller 依次跑三个 spec（spec 在 Analysis 阶段通过 `importlib` 动态加载 `generate_module_manifest.py` 生成清单）→ 下载模型和环境包组装完整包 → 自动建发布并传附件
 
 ## 代码同步流程
 
@@ -124,15 +124,18 @@ LauncherBase          → 基础参数解析、run() 入口
 
 ## 发行产物
 
-`build_full.bat` 生成以下产物（在 `deploy/dist/`）：
+`build-release.yml` 产出以下发布附件（完整包的文件清单在流水线的组装步骤里）：
 
 | 文件 | 内容 | 用途 |
 |------|------|------|
-| `StarRailOneDragon.zip` | 完整包：Installer + Launcher + RuntimeLauncher + .runtime + config（project.yml、repository.yml）+ assets（text、ui）+ pyproject.toml | 首次部署 |
-| `StarRailOneDragon-Launcher.zip` | 瘦 Launcher.exe | 就地升级瘦 launcher |
-| `StarRailOneDragon-RuntimeLauncher.zip` | RuntimeLauncher.exe + .runtime（不含 src） | 就地升级 runtime |
+| `StarRail-OneDragon-<版本>-Full.zip` | 仓库全部内容（src、config 含 repository.yml、assets 含模型）+ Installer/Launcher exe | 首次部署 |
+| `StarRail-OneDragon-<版本>-Full-Environment.zip` | Full + 环境依赖包（`.install/`：uv、MinGit、cpython） | 首次部署，离线装环境 |
+| `StarRail-OneDragon-<版本>-Installer.exe` | 精简安装器 | 首次部署 |
+| `StarRail-OneDragon-Environment.zip` | 依赖 wheel 包 | 安装器/安装脚本离线装环境用 |
+| `StarRail-OneDragon-Launcher.zip` | Launcher.exe | 就地升级原始启动器 |
+| `StarRail-OneDragon-RuntimeLauncher.zip` | RuntimeLauncher.exe + .runtime（不含 src） | 就地升级集成启动器 |
 
-> 完整包**不含 src/**——首次部署需先跑 Installer（装 uv + clone src），或手动 git clone；RuntimeLauncher 首次启动要求 exe 同级已有 `src/`（顶层模块检查，缺失弹窗报错）。
+> RuntimeLauncher 首次启动要求 exe 同级已有 `src/`（顶层模块检查，缺失弹窗报错）——首次部署用 Full 包（带 src）或 Installer（clone src）；单下 RuntimeLauncher.zip 只适合已有环境的就地升级。
 
 ## 启动器下载卡（UI）
 
