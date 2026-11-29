@@ -50,6 +50,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionOpenTomeParam,
     CwActionPerfectProjectorUseParam,
     CwActionPickBoxCardParam,
+    CwActionPickChimeraParam,
     CwActionPickEncounterParam,
     CwActionPickExpertInviteParam,
     CwActionPickFortuneParam,
@@ -102,6 +103,9 @@ from sr_od.application.currency_war.operations.cw_op.cw_open_tome_action import 
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_box_card_action import (
     CwActionPickBoxCardOp,
+)
+from sr_od.application.currency_war.operations.cw_op.cw_pick_chimera_action import (
+    CwActionPickChimeraOp,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_encounter_action import (
     CwActionPickEncounterOp,
@@ -210,6 +214,7 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     CwActionPickEncounterParam: CwActionPickEncounterOp,
     CwActionPickSupplyParam: CwActionPickSupplyOp,
     CwActionPickMegastarParam: CwActionPickMegastarOp,
+    CwActionPickChimeraParam: CwActionPickChimeraOp,   # 奇兽花园选择招聘面板(选中→确认)
     CwActionPickPartnerParam: CwActionPickPartnerOp,
     CwActionPickPlannerParam: CwActionPickPlannerOp,
     CwActionPickInvestEnvParam: CwActionPickInvestOp,   # 投资两屏拆类后两行同指一 op(机械链同构;上报按 param 类型分派,投资两屏迁移批)
