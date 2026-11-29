@@ -21,19 +21,18 @@ CwSelectProtagonist),做完锚定回备战,交回主循环。
   改动):``aura_side='left'``(= idx 0)+ 前排第一张预览卡(=
   画面档「前排-1」,前后台下标寻址同备战部署)。
 - 动作 node = ``CwSelectProtagonist(self.ctx, aura_side, source_row,
-  source_idx[, source_dx]).execute()`` 原样消费(点卡选中/拖入主角槽/微距确认三步;
-  拖拽源按前后台槽位下标传给底层 op,坐标由它从画面档槽位 area 现读,op 零内部识别;
-  **不改本体**——既有拖拽偶发被吞缺陷由消费方重试包装吸收,本体修复归缺陷批)。
+  source_idx).execute()`` 原样消费(点卡选中/拖入主角槽/微距确认三步;
+  拖拽源按前后台槽位下标传给底层 op,坐标由它从画面档槽位 area 现读,
+  拖拽时序由它按货币战争拖拽统一口径发,op 零内部识别)。
 - 判效 node = 回备战标志在场 ∧ 光环屏标题 miss 双锚(**非 until 原语
   承载**——until 系 area 点击原语专属,本 op 动作经子 op execute 非点击
-  原语);判效 miss(确认未生效)= 回动作 node 换抓点重试 ≤3(换抓点
-  语义 = 优先同卡换点、跨卡取下一候选点如实申报——落位主角随重试漂移,
-  v1 固定决策仅约束首发;功能无害:非适配角色放置无阻拦),超限
-  round_fail 交外环(CwScreenPartner 脉冲形态:确认是否落地由下一轮
-  验证)。判效双锚过 = 选择落地:按末次抓点槽写 ``aura_slot`` + 按点选的
-  光环卡序号写 ``chosen_aura``(选中光环标准名;动作上报
-  ``report_action_aura_select_param`` 单一写函数,与备战帧
-  光标观察同字段互证;抓点落后排越值域跳写交观察收尾)。
+  原语)。判效 miss 不重试(换抓点/换角色重试是给拖拽缺陷打补丁,缺陷已
+  在底层 op 修),两种 miss 各自如实交外环:替换确认弹窗在场(目标角色
+  身上已带光环,要决策替换还是取消)= 带原因 round_fail;其余 = 确认未
+  生效 round_fail 带双锚现场。判效双锚过 = 选择落地:按本次抓点槽写
+  ``aura_slot`` + 按点选的光环卡序号写 ``chosen_aura``(选中光环标准名;
+  动作上报 ``report_action_aura_select_param`` 单一写函数,与备战帧光标
+  观察同字段互证;抓点落后排越值域跳写交观察收尾)。
   **固定选左卡 + 板已满 + 左卡是「占用 2 团队规模」光环 = 超限态**(出战
   被游戏静默拒绝;备战帧读出 X > Y 由出战前规模超限守卫拦下,解除动作归
   策略侧)——光环代价进状态容器后此形态可算,选哪张卡的决策升级位同上。
@@ -42,7 +41,7 @@ CwSelectProtagonist),做完锚定回备战,交回主循环。
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
@@ -58,10 +57,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 from sr_od.application.currency_war.obs.cw_aura_select_obs import (
     A_TITLE,
     AURA_SELECT_SCREEN,
-    ROW_BACK,
     ROW_FRONT,
-    back_slot_count,
-    read_preview_slot_points,
 )
 from sr_od.application.currency_war.operations.actions.cw_select_protagonist import (
     CwSelectProtagonist,
@@ -81,9 +77,11 @@ if TYPE_CHECKING:
 
 #: 分诊/判效跨档锚(回备战标志;area 在备战档)。
 A_PREP_BACK: str = '备战标识-购买经验'
-
-#: 状态词(判效 → 动作的换抓点重试路由键;两处消费逐字同源)。
-STATUS_VERIFY_MISS: str = '判效miss,回动作换抓点'
+#: 替换确认弹窗(目标角色身上已带光环时,点确认后弹出)的画面与身份锚。
+AURA_REPLACE_POPUP_SCREEN: str = '货币战争-主角光环选择-替换确认'
+AURA_REPLACE_POPUP_ANCHOR: str = '标识-替换确认文案'
+#: 判效 miss 的失败原因词:替换确认弹窗在场(要决策替换还是取消,交外环处置)。
+STATUS_REPLACE_POPUP: str = '替换确认弹窗在场,交外环处置'
 
 #: 光环卡侧 → ``aura_select_opts`` 序号(画面物理序:左 = idx 0,右 = idx 1;
 #: 选择记账按序号取名,上报层零名字转换)。
@@ -101,24 +99,12 @@ class CwScreenAuraSelect(CwOperation):
 
     :param ctx: 框架上下文(MCP 反射协议字段)。
     """
-    #: 同卡换抓点额外右移(重试序列候选 2;二次拖拽换点语义)。
-    GRAB_ALT_OFFSET: ClassVar[int] = 15
-    # 判效 miss 换抓点重试上限(重试序列:同卡换点 → 跨卡下一候选点;
-    # 落位主角随重试漂移,v1 固定决策仅约束首发,design §2.3 申报)。
-    VERIFY_RETRY_MAX: ClassVar[int] = 3
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-主角光环选择')
-        # 换抓点尝试序号(动作 node 每次进入消费后 +1;0 = 首发,
-        # 1/2/3 = 重试序列位,见 _grab_point_for)。
-        self._attempt: int = 0
-        # 判效 miss 计数(判效 node 累计,超 VERIFY_RETRY_MAX fail;
-        # 实例级,单 op 生命周期)。
-        self._verify_misses: int = 0
-        # 末次抓点(排键 + 排内 1 基槽位;动作 node 每次进入经 _grab_point_for
-        # 更新,None = 动作未发;选择记账消费——判效过后按它落 aura_slot,
-        # ('front', n) → 前排槽 n(n = aura_slot 值域);('back', ·) = 后排
-        # 越值域跳写)。
+        # 本次抓点(排键 + 排内 1 基槽位;动作 node 进入时更新,None = 动作未发;
+        # 选择记账消费——判效过后按它落 aura_slot,('front', n) → 前排槽 n
+        # (n = aura_slot 值域);('back', ·) = 后排越值域跳写)。
         self._last_grab: tuple[str, int] | None = None
 
     def _session(self) -> StrategySession | None:
@@ -157,63 +143,34 @@ class CwScreenAuraSelect(CwOperation):
         return self.round_success('光环已读,交动作三步链', wait=0)
 
     @node_from(from_name='观察')
-    @node_from(from_name='判效', status=STATUS_VERIFY_MISS)
     @operation_node(name='动作')
     def act(self) -> OperationRoundResult:
         """三步链原样消费 CwSelectProtagonist(点卡 → 拖主角 → 微距确认;
         **不改本体**),拖拽源按前后台槽位下标寻址传给底层 op(坐标由它从
-        画面档槽位 area 现读,前后台下标寻址同备战部署)+ 换抓点序列
-        (首发前排槽 1;重试 1 = 同卡换点 +ALT_OFFSET,重试 2+ = 按画面物理序
-        跨槽递进——落位主角随重试漂移如实申报)。"""
-        grab_row, grab_idx = self._grab_slot_for(self._attempt)
-        alt = CwScreenAuraSelect.GRAB_ALT_OFFSET if self._attempt == 1 else 0
-        log.info('[cw-aura] 三步链 attempt=%s 拖拽源=(%s, %d)%s(v1 固定 %s+前排第一)',
-                 self._attempt, grab_row, grab_idx,
-                 f' 右移 {alt}' if alt else '', _AURA_SIDE_V1)
-        CwSelectProtagonist(self.ctx, _AURA_SIDE_V1, grab_row, grab_idx,
-                            source_dx=alt).execute()
-        self._attempt += 1
-        return self.round_success('三步链已发,交判效', wait=0.3)
-
-    def _grab_slot_for(self, attempt: int) -> tuple[str, int]:
-        """换抓点序列(前后台下标寻址;坐标 = 画面档槽位 area 现读——固定
-        建档几何,备战部署同口径;后台格数按对局状态 ``back_layout`` 选
-        布局档):attempt 0 = ('front', 槽 1)(首发,v1 固定决策位);
-        1 = 同卡换点(前排槽 1 右移 GRAB_ALT_OFFSET——二次拖拽换点);
-        ≥2 = 按排表画面物理序跨槽递进(前排 2..4,随后后台 1..N,越界钳在
-        最后一格——落位主角随重试漂移面,功能无害)。槽位档读不出 =
-        AssertionError 显式报错(消费守卫契约,禁回退)。"""
-        rows = read_preview_slot_points(self.ctx, back_slot_count(self.ctx))
-        if rows is None:
-            raise AssertionError(
-                '[cw-aura] 预览槽位档读不出(缺档,禁回退)')
+        画面档槽位 area 现读,前后台下标寻址同备战部署)。v1 固定决策位 =
+        前排槽 1。"""
         row, idx = ROW_FRONT, 1
-        if attempt >= 2:
-            front = rows[ROW_FRONT]
-            k = min(attempt - 1, len(front) + len(rows[ROW_BACK]) - 1)
-            if k < len(front):
-                row, idx = ROW_FRONT, k + 1
-            else:
-                row, idx = ROW_BACK, k - len(front) + 1
         self._last_grab = (row, idx)
-        return row, idx
+        log.info('[cw-aura] 三步链 拖拽源=(%s, %d)(v1 固定 %s+前排第一)',
+                 row, idx, _AURA_SIDE_V1)
+        CwSelectProtagonist(self.ctx, _AURA_SIDE_V1, row, idx).execute()
+        return self.round_success('三步链已发,交判效', wait=0.3)
 
     def _report_aura_slot(self) -> None:
         """选择记账:判效双锚过后光环归属槽 + 选中光环名同拍写 logic(动作上报
-        单一函数 ``report_action_aura_select_param``;落点 = 末次抓点——换抓点
-        重试漂移如实记账,与备战帧光标观察同字段同语义互证;光环卡 = 动作
-        node 固定点 ``'left'`` = ``aura_select_opts`` idx 0,名字由名单按序号
-        单一源提供)。``chosen_aura`` 的消费点 = 上阵规模占用派生(占 2 光环
-        → 超限可算),不记则超限态算不出来。
-        抓点落后排 = 越前排查值域跳写交观察收尾(现役重试预算内不可达,
-        防御面如实申报;该形态 ``chosen_aura`` 同步缺记——无观察写端补采);
+        单一函数 ``report_action_aura_select_param``;落点 = 本次抓点,
+        与备战帧光标观察同字段同语义互证;光环卡 = 动作 node 固定点
+        ``'left'`` = ``aura_select_opts`` idx 0,名字由名单按序号单一源提供)。
+        ``chosen_aura`` 的消费点 = 上阵规模占用派生(占 2 光环 → 超限可算),
+        不记则超限态算不出来。抓点落后排 = 越前排查值域跳写交观察收尾
+        (防御面如实申报;该形态 ``chosen_aura`` 同步缺记——无观察写端补采);
         局外(gs 缺席)= 零写,同观察上报口径。"""
         gs = game_state_from_ctx(self.ctx)
         if gs is None or self._last_grab is None:
             return
         row, idx = self._last_grab
         if row != ROW_FRONT:
-            log.info('[cw-aura] 末次抓点落%s槽 %d,越 aura_slot 前排'
+            log.info('[cw-aura] 抓点落%s槽 %d,越 aura_slot 前排'
                      '值域跳写(交下一备战帧观察收尾)', row, idx)
             return
         report_action_aura_select_param(
@@ -224,11 +181,14 @@ class CwScreenAuraSelect(CwOperation):
     @node_from(from_name='动作')
     @operation_node(name='判效')
     def verify(self) -> OperationRoundResult:
-        """回备战标志在场 ∧ 光环屏标题 miss 双锚(**非 until 原语承载**,
-        见模块 docstring);miss = 换抓点重试(状态词边回动作),超限
-        fail 交外环。转场动画等待由 CwSelectProtagonist 确认节点的
-        wait=2 承载,本 node 查询即转场后帧。不消费「按钮-返回备战
-        界面」(放弃 = 主角未选 = 堵主线持续)。"""
+        """判效双锚:回备战标志在场 ∧ 光环屏标题消失(**非 until 原语承载**,
+        见模块 docstring)。miss 不重试——拖拽时序已按货币战争拖拽统一口径
+        (按下先停再移),确认没落地是事实而非偶发,换抓点/换角色重试是在
+        给缺陷打补丁。两种 miss 各自如实交外环:
+
+        - 替换确认弹窗在场(目标角色身上已带光环):这是要决策的事(替换还是
+          取消),不是动作失败——带原因交回,由外环处置弹窗;
+        - 其余 miss:确认未生效,带双锚现场交回。"""
         screen = self.last_screenshot
         back = self.round_by_find_area(screen, '货币战争-备战', A_PREP_BACK,
                                        crop_first=False).is_success
@@ -238,12 +198,10 @@ class CwScreenAuraSelect(CwOperation):
             self._report_aura_slot()
             return self.round_success('已回备战(判效双锚过,交回主循环)',
                                       wait=2.0)
-        self._verify_misses += 1
-        if self._verify_misses > CwScreenAuraSelect.VERIFY_RETRY_MAX:
-            return self.round_fail(
-                f'光环确认未生效(判效双锚 miss,换抓点重试'
-                f'>{CwScreenAuraSelect.VERIFY_RETRY_MAX}次耗尽交外环)')
-        log.info('[cw-aura] 判效 miss(back=%s aura_gone=%s)重试 %s/%s',
-                 back, aura_gone, self._verify_misses,
-                 CwScreenAuraSelect.VERIFY_RETRY_MAX)
-        return self.round_success(STATUS_VERIFY_MISS, wait=1.0)
+        popup = self.round_by_find_area(
+            screen, AURA_REPLACE_POPUP_SCREEN, AURA_REPLACE_POPUP_ANCHOR,
+            crop_first=False).is_success
+        if popup:
+            return self.round_fail(STATUS_REPLACE_POPUP)
+        return self.round_fail(
+            f'光环确认未生效(判效双锚 miss:back={back} aura_gone={aura_gone})')
