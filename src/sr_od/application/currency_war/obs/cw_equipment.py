@@ -1292,7 +1292,7 @@ def ensure_equip_tm_templates(ctx: SrContext) -> dict[str, MatLike] | None:
     """
     grays = getattr(ctx, 'cw_equip_tm_grays', None)
     if grays is None:
-        equip_dir = get_project_root() / 'assets' / 'template' / 'cw_equip_plaza'   # 装备模板库(plaza 官方 art + 手工补充直接入库;生成器 gen_plaza_chars.py 产物)
+        equip_dir = get_project_root() / 'assets' / 'template' / 'cw_equip_plaza'   # 装备模板库(plaza 官方 art 与人工补充直接入库;装备模板不经生成器)
         if not equip_dir.is_dir():
             return None
         grays = load_equip_tm_grays(equip_dir)

@@ -6,19 +6,18 @@
    默认直连拉取;`--config <快照>` 改读本地 config_v<版本>.json(plaza_fetch 落盘的
    拉取缓存)离线重跑——数据面重跑(片段)不应依赖网络,也不该因网络抖动换源。
 
-产出(只写 assets 产物与 .debug 片段,**不写任何 src 文件**):
+产出(只写 assets 产物与 .debug 片段,**不写任何 src 文件**;装备模板库
+   cw_equip_plaza/ 人工入库,不经本生成器):
    1. 官方立绘模板库 assets/template/cw_character_avatar/(立绘图源 =
       plaza 接口 role_list[].big_icon 烘焙;**角色粒度单模板**——同名多档共用一目录,
       官方多档 icon URL 全同视觉同图,底色取起始档 rarity);
-   2. 官方装备模板库 assets/template/cw_equip_plaza/(plaza 进阶 art 下载合成;
-      手工模板直接入库本库,重跑只刷新官方 art 段、不增删历史成员);
-   3. 注册表段片段 .debug/game_data/currency_war/plaza/registry_chars_v<版本>.py —
+   2. 注册表段片段 .debug/game_data/currency_war/plaza/registry_chars_v<版本>.py —
       官方逐条 `_ch(...)` 调用文本(行尾逗号合法语句形态,与 cw_chars.py 官方段
       现状一致;参数序 = cw_chars._ch 工厂签名;每条 skills=(...) 技能块,每技能一行
       `_sk(name, front_back, category_tags, desc)`——各星级段原文相同只存一份),
       片段两侧标记注释与 cw_chars.py 官方段标记逐字一致——版本更新按标记整段替换
       直接接入,零人工补逗号;
-   4. 掉出名单 diff 报告 .debug/game_data/currency_war/plaza/dropped_v<版本>.md —
+   3. 掉出名单 diff 报告 .debug/game_data/currency_war/plaza/dropped_v<版本>.md —
       旧注册表名单 − 新官方名单,分「纯角色掉出(核对用名单)」与「系统单位迁出
       (SYSTEM_UNITS 注册段 − 新官方名单,非删除)」两类;**掉出方向的唯一出口**。
 
@@ -51,7 +50,6 @@ sys.path.insert(0, str(REPO / "src"))  # 供掉出 diff 报告 import 现役注�
 from sr_od.application.currency_war.data.cw_chars import CharacterSkill  # noqa: E402
 
 TPL_DIR = REPO / "assets/template/cw_character_avatar"  # 官方立绘模板库(替代手采库)
-EQUIP_TPL_DIR = REPO / "assets/template/cw_equip_plaza"  # 官方装备模板库(plaza进阶art;手工模板直接入库,重跑只刷官方段)
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"  # 拉取缓存与生成片段统一落点(与 plaza_fetch.OUT_DIR 同目录)
 
 CONFIG_URL = "https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game/config?game=hkrpg"
@@ -493,71 +491,6 @@ def gen_templates(roles: list) -> None:
           f"底色取起始档;费用色 {sorted(COST_BG.keys())})")
 
 
-def gen_equip_templates(cfg: dict) -> None:
-    """产物2:装备模板库 cw_equip_plaza(单 png <名>.png)。
-
-    组成(重跑只刷新第一段,不增删历史成员):
-    - plaza 进阶装备**普通版** art(去特权重复:特权 36 对与普通完全同图,SIFT 无法区分,
-      特权识别走基础名模板 + 金框饱和度仲裁,不设特权名模板):RGBA 透明底 → 深底合成,
-      裁剪到内容 bbox 后**按原尺寸落盘不缩放**(库内存原尺寸素材,匹配侧 multi-scale
-      TM/SIFT 自适应,scale 档按每张模板实际宽度折算);
-    - 历史成员(简易/配方子件等官方无独立 art 的采集模板)原样保留——手工模板直接入库
-      本库,不再有独立手工库,生成器不做手工段合并。
-
-    匹配证据(2026-08-15):装备追踪弹窗 GT 3/3(内点 43/18/33);owned 列实拍进阶件全
-    检出(多检出列车同行星徽)——官方 art 满足识别。
-    """
-    import cv2
-    import numpy as np
-
-    EQUIP_TPL_DIR.mkdir(parents=True, exist_ok=True)
-    seen_url: dict = {}
-    plaza_normal_names: set = set()
-    failed: set = set()   # 下载/解码失败的 plaza 名(有失败即整体报错停,不混非官方图)
-    n_skip = 0
-    for e in cfg["equipment_list"]:
-        name = e["name"].replace(chr(0x2022), chr(0x00B7))
-        is_priv = name.endswith(chr(0x00B7) + "特权")
-        if is_priv:
-            continue  # 特权与普通同 art(36 对实测同 icon URL),不进 plaza 集
-        if e["icon"] in seen_url:
-            continue
-        seen_url[e["icon"]] = name
-        plaza_normal_names.add(name)
-        dst = EQUIP_TPL_DIR / (name + ".png")
-        try:
-            req = urllib.request.Request(e["icon"], headers={"User-Agent": HEADERS["User-Agent"], "Referer": HEADERS["Referer"]})
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                rgba = cv2.imdecode(np.frombuffer(resp.read(), np.uint8), cv2.IMREAD_UNCHANGED)
-        except Exception:
-            failed.add(name)
-            continue
-        if rgba is None or rgba.ndim != 3:
-            failed.add(name)
-            continue
-        if rgba.shape[2] == 4:
-            a = rgba[:, :, 3:4].astype(np.float32) / 255.0
-            rgb = (rgba[:, :, :3].astype(np.float32) * a + np.array((30, 30, 34), np.float32) * (1 - a)).astype(np.uint8)
-            m = (rgba[:, :, 3] >= 128)
-        else:
-            # 少数官方 icon 本就无 alpha(治疗/持续伤害星徽,128x128x3 不透明)——直通,掩码全开
-            rgb = rgba.copy()
-            m = np.ones(rgba.shape[:2], bool)
-        ys, xs = np.where(m)
-        if len(xs):
-            rgb = rgb[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        ok, buf = cv2.imencode(".png", rgb)
-        if ok and dst.exists() and dst.read_bytes() == bytes(buf):
-            n_skip += 1  # 幂等:官方图未变,合成结果与现文件一致
-            continue
-        buf.tofile(dst)
-    # 手工模板直接入库 cw_equip_plaza(无独立手工库):本生成器只刷新官方
-    # art 段,历史成员原样保留,不做任何合并/增删。
-    if failed:
-        raise RuntimeError(f"plaza 装备下载失败(官方 art 单源,失败不兜底混图):{sorted(failed)}")
-    print(f"[eqtpl] plaza {len(plaza_normal_names)} art(未变跳过 {n_skip}) -> 共 {len(list(EQUIP_TPL_DIR.glob('*.png')))}(含历史成员)")
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description="CW plaza 官方接口 → 角色数据产物生成器")
     ap.add_argument("--check-only", action="store_true",
@@ -566,7 +499,7 @@ def main() -> None:
                     help="config 快照路径(对拍默认 = plaza 缓存目录最新 config_v*.json;"
                          "产段路径给了即读快照离线重跑,不给 = 直连拉取)")
     ap.add_argument("--skip-templates", action="store_true",
-                    help="跳过立绘/装备模板两步(两步走网络并写 assets/template/;"
+                    help="跳过立绘模板步(走网络并写 assets/template/;"
                          "数据面重跑〔只产片段〕用)")
     args = ap.parse_args()
     if args.check_only:
@@ -585,10 +518,8 @@ def main() -> None:
     if not args.skip_templates:
         gen_templates(roles)
         print(f"[tpl] -> {TPL_DIR}")
-        gen_equip_templates(cfg)
-        print(f"[eqtpl] -> {EQUIP_TPL_DIR}")
     else:
-        print("[tpl] --skip-templates:跳过立绘/装备模板两步")
+        print("[tpl] --skip-templates:跳过立绘模板步")
     gen_registry_fragment(fields, version, n_bullet)
     gen_diff_report(roles, version)
 
