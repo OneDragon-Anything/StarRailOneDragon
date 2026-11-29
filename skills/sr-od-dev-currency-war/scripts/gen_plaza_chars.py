@@ -487,7 +487,7 @@ def gen_templates(roles: list) -> None:
         dst.mkdir(exist_ok=True)
         raw_buf.tofile(str(raw_png))
         cv2.imencode(".png", mask)[1].tofile(str(dst / "mask.png"))
-        cv2.imencode(".png", rgba)[1].tofile(str(src_png))
+        src_png.write_bytes(data)  # 官方原始 PNG 直存——幂等检查按下载字节比对,重编码字节永不相等(跳过会失效)
         n += 1
     print(f"[tpl] 烘焙 {n} / 未变跳过 {n_skip} 角色(角色粒度 {len(start_tier)} 目录,"
           f"底色取起始档;费用色 {sorted(COST_BG.keys())})")
@@ -499,8 +499,8 @@ def gen_equip_templates(cfg: dict) -> None:
     组成(重跑只刷新第一段,不增删历史成员):
     - plaza 进阶装备**普通版** art(去特权重复:特权 36 对与普通完全同图,SIFT 无法区分,
       特权识别走基础名模板 + 金框饱和度仲裁,不设特权名模板):RGBA 透明底 → 深底合成,
-      **保持原始分辨率不 resize**(用户 2026-08-15:烘焙缩放没必要,匹配时 multi-scale
-      TM/SIFT 自适应;below-avatar 的 scale 档按模板实际尺寸换算即可);
+      裁剪到内容 bbox 后**按原尺寸落盘不缩放**(库内存原尺寸素材,匹配侧 multi-scale
+      TM/SIFT 自适应,scale 档按每张模板实际宽度折算);
     - 历史成员(简易/配方子件等官方无独立 art 的采集模板)原样保留——手工模板直接入库
       本库,不再有独立手工库,生成器不做手工段合并。
 
@@ -546,13 +546,7 @@ def gen_equip_templates(cfg: dict) -> None:
         ys, xs = np.where(m)
         if len(xs):
             rgb = rgb[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        h, w = rgb.shape[:2]
-        s = 98 / max(h, w)
-        rgb = cv2.resize(rgb, (max(1, int(w * s)), max(1, int(h * s))), interpolation=cv2.INTER_AREA)
-        canvas = np.full((98, 98, 3), (30, 30, 34), np.uint8)
-        oh, ow = rgb.shape[:2]
-        canvas[(98 - oh) // 2:(98 - oh) // 2 + oh, (98 - ow) // 2:(98 - ow) // 2 + ow] = rgb
-        ok, buf = cv2.imencode(".png", canvas)
+        ok, buf = cv2.imencode(".png", rgb)
         if ok and dst.exists() and dst.read_bytes() == bytes(buf):
             n_skip += 1  # 幂等:官方图未变,合成结果与现文件一致
             continue
