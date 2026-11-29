@@ -130,14 +130,21 @@ def _surround_dark_ratio(region: np.ndarray, bx: int, by: int, bw: int, bh: int,
     return (int(dark.sum()) - inner_dark) / band_count
 
 
+#: 文字框和禁止符区间判相交时两边各放宽的像素数。禁止符盖住字,文字识别会在符的边缘把同一枚
+#: 词缀章的字拆成左右两块(实测「第二」「面强化」),其中一块紧贴符的沿、并不进入区间;
+#: 颜色阈值也可能漏掉符边缘的几个像素。相邻两枚词缀章之间隔着几十像素,不会被放宽误并。
+_DISABLED_SIGN_MARGIN = 6
+
+
 def is_disabled_affix_box(box_x1: float, box_x2: float,
                           disabled_intervals: list[tuple[int, int]]) -> bool:
     """OCR 词缀框 x 区间与任一禁止符区间相交 → 该词缀被禁用(纯函数)。
 
     相交而非中心点包含:禁止符环径略大于被盖字,OCR 框贴字形,中心点判法
-    在斜杠骑跨 token 边界时漏判。
+    在斜杠骑跨 token 边界时漏判。区间两边各放宽 ``_DISABLED_SIGN_MARGIN``。
     """
-    return any(ix1 < box_x2 and box_x1 < ix2 for ix1, ix2 in disabled_intervals)
+    m = _DISABLED_SIGN_MARGIN
+    return any(ix1 - m < box_x2 and box_x1 < ix2 + m for ix1, ix2 in disabled_intervals)
 
 
 #: 词缀章最左边是图标。文字识别会把图标认成一个符号或数字,粘在名字前面

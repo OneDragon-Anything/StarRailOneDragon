@@ -336,11 +336,18 @@ def parse_moon_game_level(texts: list[str]) -> tuple[int, int] | None:
 
     ``texts`` = 锚相对「等级」带过滤出的全图 OCR 文本(带内唯一文本源即「等级N/M」一行)。
     只认「数字/数字」形态的条目,取第一条;没有 → None(不伪造、不拿单个数字顶替)。
+    等级不会超过上限:分子比分母大,说明分子前面多读了数字(实测「等级79/80」读成
+    「等级379/80」),逐个去掉分子的首位,到不超过分母为止;去到只剩一位仍超过 = 读错,不取。
     """
     for t in texts:
         m = re.search(r'(\d+)\s*/\s*(\d+)', t or '')
-        if m is not None:
-            return int(m.group(1)), int(m.group(2))
+        if m is None:
+            continue
+        digits, cap = m.group(1), int(m.group(2))
+        while len(digits) > 1 and int(digits) > cap:
+            digits = digits[1:]
+        if int(digits) <= cap:
+            return int(digits), cap
     return None
 
 

@@ -173,10 +173,16 @@ def match_train_mod_icon(card_crop: MatLike) -> bool:
     return False
 
 
+#: 名字末尾连着重复的档位后缀(「后台强度ⅢⅢ」):同一个档位字符被读了两遍,只留一个。
+#: 属性卡的档位是单个罗马数字,整张图识别时偶尔把末尾的档位字符读重。
+_ATTR_TIER_DUP = re.compile(r'([ⅠⅡⅢⅣⅤ])\1+$')
+
+
 def normalize_attr_name(name: str) -> str:
-    """OCR 名行文本 → 规范商品名(纯函数):档位后缀「|」等误读修复为「Ⅰ」。"""
-    m = _ATTR_TAIL_FIX.match(name.strip())
-    return f'{m.group(1)}Ⅰ' if m else name.strip()
+    """OCR 名行文本 → 规范商品名(纯函数):档位后缀「|」等误读修复为「Ⅰ」,重复的档位后缀只留一个。"""
+    stripped = _ATTR_TIER_DUP.sub(r'\1', name.strip())
+    m = _ATTR_TAIL_FIX.match(stripped)
+    return f'{m.group(1)}Ⅰ' if m else stripped
 
 
 def split_name_cost(entries: list[tuple[str, int]]) -> tuple[str, int | None]:

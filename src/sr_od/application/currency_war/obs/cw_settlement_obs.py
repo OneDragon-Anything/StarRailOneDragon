@@ -80,6 +80,9 @@ def parse_settlement_node_type(ocr_texts: list[str]) -> str | None:
     # 允许 = 头部词本身(粘着)与 ≤1 个装饰字符(emoji/点号);修饰词
     # 前缀('基础''火热'等)不在白名单 → 拒。
     _ALLOWED_PREFIX = ('挑战成功', '挑战结束', '👩', '●', '★')
+    # 轮次标识粘着形态「1-8奖励」:文字识别把同一行相邻的轮次和类型词合成一个结果时出现,
+    # 前缀恰是「位面-轮次」才算(「基础奖励」这类修饰词前缀仍然拒)。
+    _GLUED_ROUND = re.compile(r'[1-3]\s*-\s*\d{1,2}')
     _TYPES = {'战斗': '普通战斗', '奖励': '奖励', '遭遇': '遭遇',
               '补给': '补给', '首领': 'boss', '巨星': '巨星'}
 
@@ -89,7 +92,8 @@ def parse_settlement_node_type(ocr_texts: list[str]) -> str | None:
         for k in _TYPES:
             if t.endswith(k):
                 _pre = t[:-len(k)]
-                if _pre in ('',) or any(_pre.startswith(p) for p in _ALLOWED_PREFIX):
+                if (_pre in ('',) or _GLUED_ROUND.fullmatch(_pre)
+                        or any(_pre.startswith(p) for p in _ALLOWED_PREFIX)):
                     return _TYPES[k]
         return None
     for t in ([ocr_texts[_hdr]] + ocr_texts[_hdr + 1:_hdr + 5]):
@@ -470,14 +474,17 @@ def parse_settlement_progress(ocr_texts: list[str]) -> int | None:
         m = re.search(r'挑战进度\s*([+-]\d+)', t)
         if m:
             return int(m.group(1))
+        # 带符号数的独立 token:数字后面可以粘着一个带圈数字(战败屏读到「-22①」,
+        # 圈号是数字旁边的标记,不属于进度值)
+        _signed = r'^\s*([+-]\d+)\s*[\u2460-\u2473]?$'
         # 形态②:后随分离 token —— 仅带符号数(裸数字=累计值不取)
         if i + 1 < len(ocr_texts):
-            m2 = re.search(r'^\s*([+-]\d+)$', ocr_texts[i + 1].strip())
+            m2 = re.search(_signed, ocr_texts[i + 1])
             if m2:
                 return int(m2.group(1))
         # 形态③:前置分离 token('-22' '挑战进度',战败屏;同样要求独立带符号 token)
         if i > 0:
-            m3 = re.search(r'^\s*([+-]\d+)$', ocr_texts[i - 1].strip())
+            m3 = re.search(_signed, ocr_texts[i - 1])
             if m3:
                 return int(m3.group(1))
     return None
