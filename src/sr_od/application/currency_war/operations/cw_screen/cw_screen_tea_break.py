@@ -149,8 +149,8 @@ class CwScreenTeaBreak(CwOperation):
         if result.title_unread:
             return self.round_fail('茶歇标题词面读缺(态判别失败,交回主循环)')
         if result.options_unread:
-            return self.round_fail(
-                f'{"首页" if result.reading.kind == KIND_HOME else "分支"}选项读缺(交回主循环重判)')
+            state = '首页' if result.reading.kind == KIND_HOME else '分支态'
+            return self.round_fail(f'{state}选项读缺(交回主循环重判)')
         return self.round_success(
             STATUS_HOME if result.reading.kind == KIND_HOME else STATUS_BRANCH, wait=0)
 

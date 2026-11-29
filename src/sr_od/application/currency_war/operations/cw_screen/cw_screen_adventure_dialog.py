@@ -105,7 +105,7 @@ class CwScreenAdventureDialog(CwOperation):
 
     def _read_items(self, screen, area_name: str) -> list[OcrMatchResult]:
         """读区 OCR 直调(list 形态;与 obs/cw_tea_break_obs._read_items
-        同签名等价实现)。"""
+        等价实现——那边是带 ctx 的模块函数)。"""
         si = self.ctx.screen_loader.get_screen(_SCREEN)
         rect = None
         if si is not None:
