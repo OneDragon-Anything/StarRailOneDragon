@@ -20,10 +20,10 @@ CwSelectProtagonist),做完锚定回备战,交回主循环。
   归后续策略批,消费既有 ``aura_select_opts`` 零参读,升级批零 game state
   改动):``aura_side='left'``(= idx 0)+ 前排第一张预览卡(=
   画面档「前排-1」,前后台下标寻址同备战部署)。
-- 动作 node = ``CwSelectProtagonist(self.ctx, aura_side, source_x,
-  source_y).execute()`` 原样消费(点卡选中/拖入主角槽/微距确认三步;
-  拖拽源零参读坐标伴随域,op 零内部识别;**不改本体**——既有拖拽偶发
-  被吞缺陷由消费方重试包装吸收,本体修复归缺陷批)。
+- 动作 node = ``CwSelectProtagonist(self.ctx, aura_side, source_row,
+  source_idx[, source_dx]).execute()`` 原样消费(点卡选中/拖入主角槽/微距确认三步;
+  拖拽源按前后台槽位下标传给底层 op,坐标由它从画面档槽位 area 现读,op 零内部识别;
+  **不改本体**——既有拖拽偶发被吞缺陷由消费方重试包装吸收,本体修复归缺陷批)。
 - 判效 node = 回备战标志在场 ∧ 光环屏标题 miss 双锚(**非 until 原语
   承载**——until 系 area 点击原语专属,本 op 动作经子 op execute 非点击
   原语);判效 miss(确认未生效)= 回动作 node 换抓点重试 ≤3(换抓点
@@ -44,7 +44,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
 
-from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -162,20 +161,22 @@ class CwScreenAuraSelect(CwOperation):
     @operation_node(name='动作')
     def act(self) -> OperationRoundResult:
         """三步链原样消费 CwSelectProtagonist(点卡 → 拖主角 → 微距确认;
-        **不改本体**),拖拽源 = ``aura_select_preview_xy`` 排表零参读
-        (前后台下标寻址)+ 换抓点序列(首发前排槽 1;重试 1 = 同卡换点
-        +ALT_OFFSET,重试 2+ = 按画面物理序跨槽递进——落位主角随重试漂移
-        如实申报)。坐标伴随域缺席 = 守卫断言显式报错(禁回退)。"""
-        grab = self._grab_point_for(self._attempt)
-        log.info('[cw-aura] 三步链 attempt=%s 拖拽源=%s(v1 固定 %s+前排第一)',
-                 self._attempt, grab, _AURA_SIDE_V1)
-        CwSelectProtagonist(self.ctx, _AURA_SIDE_V1, int(grab.x),
-                            int(grab.y)).execute()
+        **不改本体**),拖拽源按前后台槽位下标寻址传给底层 op(坐标由它从
+        画面档槽位 area 现读,前后台下标寻址同备战部署)+ 换抓点序列
+        (首发前排槽 1;重试 1 = 同卡换点 +ALT_OFFSET,重试 2+ = 按画面物理序
+        跨槽递进——落位主角随重试漂移如实申报)。"""
+        grab_row, grab_idx = self._grab_slot_for(self._attempt)
+        alt = CwScreenAuraSelect.GRAB_ALT_OFFSET if self._attempt == 1 else 0
+        log.info('[cw-aura] 三步链 attempt=%s 拖拽源=(%s, %d)%s(v1 固定 %s+前排第一)',
+                 self._attempt, grab_row, grab_idx,
+                 f' 右移 {alt}' if alt else '', _AURA_SIDE_V1)
+        CwSelectProtagonist(self.ctx, _AURA_SIDE_V1, grab_row, grab_idx,
+                            source_dx=alt).execute()
         self._attempt += 1
         return self.round_success('三步链已发,交判效', wait=0.3)
 
-    def _grab_point_for(self, attempt: int) -> Point:
-        """换抓点序列(前后台下标寻址,坐标 = 画面档槽位 area 现读——固定
+    def _grab_slot_for(self, attempt: int) -> tuple[str, int]:
+        """换抓点序列(前后台下标寻址;坐标 = 画面档槽位 area 现读——固定
         建档几何,备战部署同口径;后台格数按对局状态 ``back_layout`` 选
         布局档):attempt 0 = ('front', 槽 1)(首发,v1 固定决策位);
         1 = 同卡换点(前排槽 1 右移 GRAB_ALT_OFFSET——二次拖拽换点);
@@ -187,10 +188,7 @@ class CwScreenAuraSelect(CwOperation):
             raise AssertionError(
                 '[cw-aura] 预览槽位档读不出(缺档,禁回退)')
         row, idx = ROW_FRONT, 1
-        extra = 0
-        if attempt == 1:
-            extra = CwScreenAuraSelect.GRAB_ALT_OFFSET
-        elif attempt >= 2:
+        if attempt >= 2:
             front = rows[ROW_FRONT]
             k = min(attempt - 1, len(front) + len(rows[ROW_BACK]) - 1)
             if k < len(front):
@@ -198,8 +196,7 @@ class CwScreenAuraSelect(CwOperation):
             else:
                 row, idx = ROW_BACK, k - len(front) + 1
         self._last_grab = (row, idx)
-        x, y = rows[row][idx - 1]
-        return Point(int(x) + extra, int(y))
+        return row, idx
 
     def _report_aura_slot(self) -> None:
         """选择记账:判效双锚过后光环归属槽 + 选中光环名同拍写 logic(动作上报
