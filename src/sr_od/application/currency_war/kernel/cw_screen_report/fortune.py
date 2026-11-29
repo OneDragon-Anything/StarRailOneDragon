@@ -1,10 +1,10 @@
 """命运卜者强化屏观察契约与上报(kernel 纯数据;权威版本 =
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
-观察面 = overlay 门判定 + 三卡位 OCR 卡名 + 三卡点击坐标(入口帧一次读;
+观察面 = 三卡位 OCR 卡名 + 三卡点击坐标(一帧一次读;
 坐标单一源 = 建档「卡-强化1/2/3」area,主源 + 兜底常量)。
-report 摄入点 = operations/cw_screen/cw_screen_fortune.py::
-``CwScreenFortune.observe``(观察 node);适用范围边界:本屏无 chosen 写端
+report 摄入点 = operations/cw_screen/cw_screen_fortune_observer.py 的 ``observe_fortune_screen``
+(画面 op 与画面观察器都调它);适用范围边界:本屏无 chosen 写端
 (fortune 选择存证行已停用)。
 """
 from __future__ import annotations
@@ -43,8 +43,8 @@ def report_screen_fortune_obs(gs: GameState, obs: CwScreenFortuneObs, *,
     """命运卜者强化屏观察上报:三卡 OCR 写 ``fortune_opts``、三卡点击
     坐标写 ``fortune_opts_xy``(同门双写,同序等长守卫已登记)。
 
-    写点定位 = cw_screen_fortune.py::``CwScreenFortune.observe``(观察 node;
-    原写点无空门,直写——空表照写,防线逐位平移)。
+    写点定位 = cw_screen_fortune_observer.py 的 ``observe_fortune_screen``
+    (画面 op 与画面观察器都调它;无空门,直写——空表照写)。
     """
     if sig is None:
         sig = ChannelSig(family='logic_action',
