@@ -304,6 +304,8 @@ SCREEN_REGISTRY: dict[str, ScreenSpec] = {
         '画面-专家邀请', True, ('expert_invite',)),
     '货币战争-盛会之星': ScreenSpec(
         '画面-巨星', True, ('megastar_opts',)),
+    '货币战争-备战-奇兽花园选择': ScreenSpec(
+        '画面-奇兽花园选择', True, ('chimera_opts',)),
     '货币战争-银狼升星': ScreenSpec(
         '画面-银狼策划', True, ('planner_opts',)),
     # 广播名来源 = kernel/cw_game_state.py 图层注册(star_tome_opts →
@@ -344,6 +346,8 @@ ACTOR_REGISTRY: dict[str, ScreenSpec] = {
     'CwScreenPlaneIntel': ScreenSpec('画面-位面转场', False,
                                      ('node_seq_by_plane', 'enemy_affixes')),
     'CwScreenMegastar': ScreenSpec('画面-巨星', True, ('megastar_opts',)),
+    'CwScreenChimeraSelect': ScreenSpec('画面-奇兽花园选择', True,
+                                        ('chimera_opts',)),
     'CwScreenPartner': ScreenSpec('画面-伙伴', True, ('partner_opts',)),
     'CwScreenExpertInvite': ScreenSpec('画面-专家邀请', True,
                                        ('expert_invite',)),
@@ -433,6 +437,7 @@ ENTRY_SCREEN_MAP: dict[str, str] = {
     'decide_supply': '画面-补给',
     'decide_encounter': '画面-遭遇',
     'decide_megastar': '画面-巨星',
+    'decide_chimera_select': '画面-奇兽花园选择',
     'decide_partner': '画面-伙伴',
     'decide_planner': '画面-银狼策划',
     'decide_fortune': '画面-命运卜者',
