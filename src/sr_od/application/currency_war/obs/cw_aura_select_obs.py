@@ -1,7 +1,8 @@
-"""货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览卡拖拽源点。
+"""货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点。
 
-入口是 :func:`read_aura_select_frame`(认一遍):左右两卡名各读一次、各归一一次,光环卡中心从画面档取,
-预览卡拖拽源点按几何公式产。全项目只有 ``observe_aura_select_screen``
+入口是 :func:`read_aura_select_frame`(认一遍):左右两卡名各读一次、各归一一次,光环卡中心与
+预览槽拖拽源点从画面档取(槽位 area「前排-N/后排-N」,备战部署同款命名)。全项目只有
+``observe_aura_select_screen``
 (operations/cw_screen/cw_screen_aura_select_observer.py)调它:画面 op 和画面观察器调的都是那一个函数,
 识别只有这一段。
 
@@ -13,7 +14,7 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from cv2.typing import MatLike
@@ -45,21 +46,18 @@ _AURA_NAMES: list[str] = [x.name for x in SPOT_LIGHTS]
 AURA_LCS_THRESHOLD: float = 0.75
 AURA_LCS_AMBIGUITY_MARGIN: float = 0.15
 
-# —— 预览卡几何产点常量(单帧标定 = 归档帧 screenshot_20261119_205441_649975 裁剪回读:
-#    前排 4 卡实测中心 789/890/990/1090 vs 公式 795/895/995/1095、后排 6 槽实测
-#    694..1194 vs 公式 695..1195,全 ≤5px;OCR 名牌不可行〔预览卡无文本,同帧 OCR
-#    只读得角标数字〕、模板匹配不可行〔头像各异无通用模板〕,落几何公式)——
-#: 布局带中点 x(= 槽-中央主角槽 area 中心 x,布局以中央槽对称)。
-PREVIEW_MID_X: int = 945
-#: 相邻槽中心距(前/后排同距)。
-PREVIEW_SLOT_GAP: int = 100
-#: 前排/后排行中心 y(帧证标定)。
-FRONT_ROW_Y: int = 620
-BACK_ROW_Y: int = 762
-#: 前排/后排槽位容量(部署布局固定结构:前排 4 + 后排 6;空骨架槽上的
-#: 候选点 = 拖拽被吞形态,由画面 op 的换抓点重试自然跳过)。
-FRONT_SLOTS: int = 4
-BACK_SLOTS: int = 6
+# —— 预览槽拖拽源点(排表;坐标来源 = 画面档槽位 area「前排-N/后排-N」,
+#    备战部署同款命名;当前基线布局 = 前排 4 + 后排 6,矩形 = 归档帧标尺
+#    标定入档;其他后台布局档〔7/8/9 槽〕等素材建档后按档选前缀,备战
+#    「后排7槽」同款后缀)——
+#: 预览排键 → 槽位档 area 前缀。
+ROW_FRONT: str = 'front'
+ROW_BACK: str = 'back'
+_ROW_AREA_PREFIX: dict[str, str] = {ROW_FRONT: '前排-', ROW_BACK: '后排-'}
+#: 前排格数(部署布局固定结构:前排恒 4;后排格数随布局档变化,
+#: 读法逐格读到缺档为止;空骨架槽上的候选点 = 拖拽被吞形态,
+#: 由画面 op 的换抓点重试自然跳过)。
+FRONT_SLOT_COUNT: int = 4
 #: 右半部抓取偏移(读法定义的一部分,产点即含——抓预览卡中心 3 试 2 败、
 #: 抓右半部成功,玩家卡四局实证;动作零现算)。
 GRAB_RIGHT_OFFSET: int = 20
@@ -80,8 +78,9 @@ class AuraSelectFrameReading:
     aura_right: str = ''
     #: 光环卡中心 (x, y),画面物理序(左, 右);档 area 缺失 = None。
     aura_centers: list[tuple[int, int]] | None = None
-    #: 预览卡拖拽源点,行主序(前排从左到右,随后后排),产点含右半部抓取偏移。
-    preview_points: list[tuple[int, int]] = field(default_factory=list)
+    #: 预览卡拖拽源点排表(键 'front'/'back',各键 = 排内槽位表,产点含
+    #: 右半部抓取偏移);槽位档缺失 = None。
+    preview_points: dict[str, list[tuple[int, int]]] | None = None
 
 
 def standardize_aura_name(raw: str) -> str:
@@ -132,24 +131,39 @@ def read_aura_centers(ctx: SrContext) -> list[tuple[int, int]] | None:
     return centers
 
 
-def preview_drag_points() -> list[tuple[int, int]]:
-    """预览卡拖拽源点产点(几何公式,行主序:前排从左到右,随后后排;
-    产点含右半部抓取偏移)。``aura_select_preview_xy`` 的写端产点规则,
-    坐标系申报住 cw_game_state 字段注释,零第二定义处。"""
-    pts: list[tuple[int, int]] = []
-    for count, row_y in ((FRONT_SLOTS, FRONT_ROW_Y), (BACK_SLOTS, BACK_ROW_Y)):
-        for i in range(count):
-            cx = PREVIEW_MID_X + (i - (count - 1) / 2) * PREVIEW_SLOT_GAP
-            pts.append((int(cx) + GRAB_RIGHT_OFFSET, row_y))
-    return pts
+def read_preview_slot_points(ctx: SrContext) -> dict[str, list[tuple[int, int]]] | None:
+    """预览卡拖拽源点产点(排表):槽位档 area 中心 + 右半部抓取偏移。
+
+    排键 'front'/'back',各键 = 排内槽位表(画面物理序从左到右;拖拽决策
+    按「前后台下标」寻址,同备战部署口径)。前排读「前排-1..4」须全在
+    (恒四格);后排读「后排-1..N」逐格读到缺档为止(格数随布局档变化)。
+    前排缺任一格 ∨ 后排一格都没有 = None(调用方观察失败早退)。
+    ``aura_select_preview_xy`` 的写端产点规则,坐标系申报住
+    cw_game_state 字段注释,零第二定义处。"""
+    out: dict[str, list[tuple[int, int]]] = {}
+    for row in (ROW_FRONT, ROW_BACK):
+        pts: list[tuple[int, int]] = []
+        for i in range(1, 10):
+            rect = _area_rect(ctx, f'{_ROW_AREA_PREFIX[row]}{i}',
+                              AURA_SELECT_SCREEN)
+            if rect is None:
+                break
+            c = rect.center
+            pts.append((int(c.x) + GRAB_RIGHT_OFFSET, int(c.y)))
+            if row == ROW_FRONT and i == FRONT_SLOT_COUNT:
+                break
+        if (row == ROW_FRONT and len(pts) != FRONT_SLOT_COUNT) or not pts:
+            return None
+        out[row] = pts
+    return out
 
 
 def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameReading:
     """认一遍:从一张主角光环选择截图读出全部读数。
 
     不点击、不截图、不写状态——写状态在 ``observe_aura_select_screen``。
-    左右两卡名在同一帧上读、各自过标准化门;光环卡中心从画面档取,
-    预览卡拖拽源点按几何公式产。
+    左右两卡名在同一帧上读、各自过标准化门;光环卡中心与预览槽拖拽源点
+    从画面档取。
     """
     raw_left, raw_right = read_aura_card_names(ctx, screen)
     return AuraSelectFrameReading(
@@ -157,4 +171,4 @@ def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameRe
         aura_left=standardize_aura_name(raw_left),
         aura_right=standardize_aura_name(raw_right),
         aura_centers=read_aura_centers(ctx),
-        preview_points=preview_drag_points())
+        preview_points=read_preview_slot_points(ctx))

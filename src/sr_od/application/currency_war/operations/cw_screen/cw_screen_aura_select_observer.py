@@ -37,10 +37,11 @@ if TYPE_CHECKING:
     )
     from sr_od.context.sr_context import SrContext
 
-#: 回执原因,三句,都由本模块的观察器产生。
+#: 回执原因,四句,都由本模块的观察器产生。
 AURA_NAMES_UNREAD_REASON: str = '没读到光环卡的名字，本帧的状态不可用'
 AURA_NAMES_UNLISTED_REASON: str = '光环卡的名字对不上名单，本帧的状态不可用'
 AURA_CENTERS_UNARCHIVED_REASON: str = '光环卡的区域没建档，本帧的状态不可用'
+AURA_SLOTS_UNARCHIVED_REASON: str = '预览槽的区域没建档，本帧的状态不可用'
 
 #: 给 agent 看的字段说明(键集 = ``aura_select_extras_of`` 返回的键集)。
 AURA_SELECT_EXTRAS_DOC: dict[str, str] = {
@@ -56,7 +57,7 @@ class AuraSelectObservation:
 
     #: 这一帧的全部读数。
     reading: AuraSelectFrameReading
-    #: 上报用的载荷。名字没读到 / 对不上名单 / 光环卡区域没建档时是 ``None``。
+    #: 上报用的载荷。名字没读到 / 对不上名单 / 光环卡或预览槽区域没建档时是 ``None``。
     aura_select: CwScreenAuraSelectObs | None
 
     @property
@@ -74,6 +75,11 @@ class AuraSelectObservation:
     def centers_missing(self) -> bool:
         """光环卡的区域没建档,中心取不出来。"""
         return self.reading.aura_centers is None
+
+    @property
+    def slots_missing(self) -> bool:
+        """预览槽的区域没建档,拖拽源点产不出来。"""
+        return self.reading.preview_points is None
 
 
 def aura_select_extras_of(reading: AuraSelectFrameReading) -> dict:
@@ -101,11 +107,12 @@ def observe_aura_select_screen(
     它做两步:
 
     1. 认一遍:调 :func:`read_aura_select_frame` 读这一帧的全部读数(左右卡名 + 归一 + 光环卡中心
-       + 预览卡拖拽源点)。
-    2. 上报:名字没读到 / 对不上名单 / 光环卡区域没建档 → 什么都不写,交回失败(错名写进状态会一路传到
-       选卡记账;bot 的画面 op 收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——``session``
-       不为空时调 ``report_screen_aura_select_obs``:光环名(名单里的规范名)写 ``aura_select_opts``,
-       光环卡中心写 ``aura_select_opts_xy``,预览卡拖拽源点写 ``aura_select_preview_xy``。
+       + 预览槽拖拽源点)。
+    2. 上报:名字没读到 / 对不上名单 / 光环卡或预览槽区域没建档 → 什么都不写,交回失败(错名写进状态会
+       一路传到选卡记账;bot 的画面 op 收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——
+       ``session`` 不为空时调 ``report_screen_aura_select_obs``:光环名(名单里的规范名)写
+       ``aura_select_opts``,光环卡中心写 ``aura_select_opts_xy``,预览槽拖拽源点排表写
+       ``aura_select_preview_xy``。
 
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
     一步都不写——一张旧图的读数不属于正在跑的那一局。
@@ -117,21 +124,23 @@ def observe_aura_select_screen(
 
     Returns:
         观察载体:读数、上报用的载荷。名字没读到看 ``names_unread``,对不上名单看 ``names_unlisted``,
-        区域没建档看 ``centers_missing``。
+        光环卡区域没建档看 ``centers_missing``,预览槽区域没建档看 ``slots_missing``。
     """
     if session is not None and not frame_is_live():
         session = None
     reading = read_aura_select_frame(ctx, screen)
     obs = AuraSelectObservation(reading=reading, aura_select=None)
-    if obs.names_unread or obs.names_unlisted or obs.centers_missing:
-        log.warning('[cw-aura] 光环观察失败,本帧不写状态: left=%r right=%r centers=%s',
+    if (obs.names_unread or obs.names_unlisted or obs.centers_missing
+            or obs.slots_missing):
+        log.warning('[cw-aura] 光环观察失败,本帧不写状态: left=%r right=%r centers=%s slots=%s',
                     reading.raw_left, reading.raw_right,
-                    '缺档' if obs.centers_missing else '有')
+                    '缺档' if obs.centers_missing else '有',
+                    '缺档' if obs.slots_missing else '有')
         return obs
     obs.aura_select = CwScreenAuraSelectObs(
         on_screen=True, aura_left=reading.aura_left, aura_right=reading.aura_right,
         aura_centers=list(reading.aura_centers),
-        preview_points=list(reading.preview_points), screen=screen)
+        preview_points=dict(reading.preview_points), screen=screen)
     if session is not None:
         # ===== 上报:写语句只在这里 =====
         report_screen_aura_select_obs(gs_of_ctx(ctx, session), obs.aura_select)
@@ -151,13 +160,15 @@ class AuraSelectObserver(CwScreenObserverBase[AuraSelectObservation]):
         return observe_aura_select_screen(ctx, image, session=session)
 
     def unwritten_reason(self, obs: AuraSelectObservation) -> str | None:
-        """名字没读到、对不上名单、或者光环卡区域没建档的那一帧没写;读数照样给 agent。"""
+        """名字没读到、对不上名单、光环卡或预览槽区域没建档的那一帧没写;读数照样给 agent。"""
         if obs.names_unread:
             return AURA_NAMES_UNREAD_REASON
         if obs.names_unlisted:
             return AURA_NAMES_UNLISTED_REASON
         if obs.centers_missing:
             return AURA_CENTERS_UNARCHIVED_REASON
+        if obs.slots_missing:
+            return AURA_SLOTS_UNARCHIVED_REASON
         return None
 
     def extras_of(self, obs: AuraSelectObservation) -> dict:

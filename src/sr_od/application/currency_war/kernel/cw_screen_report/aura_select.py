@@ -26,17 +26,18 @@ class CwScreenAuraSelectObs:
 
     [索引定义] ``aura_centers`` = 光环卡中心 ``(x, y)`` 固定二槽,列表序 =
     画面物理序(左, 右),0 基,左 = idx 0(与 ``aura_select_opts`` 同序);
-    ``preview_points`` = 预览卡拖拽源点 ``(x, y)`` 列表,行主序 = 前排 y 带
-    从左到右,随后后排 y 带(与 ``aura_select_preview_xy`` 同序,idx 0 =
-    前排第一 = v1 决策选择位);产点含右半部抓取偏移(读法定义的一部分,
-    动作零现算)。转换失败的光环名不上报(观察失败交外环,禁带病上报)。
+    ``preview_points`` = 预览卡拖拽源点排表,键 'front'/'back',各键 = 排内
+    槽位表 ``(x, y)``(拖拽决策按前后台下标寻址,同备战部署口径;与
+    ``aura_select_preview_xy`` 同构,排内 idx 0 = 排内第一 = v1 决策选择位);
+    产点含右半部抓取偏移(读法定义的一部分,动作零现算)。转换失败的光环名
+    不上报(观察失败交外环,禁带病上报)。
     """
 
     on_screen: bool = False
     aura_left: str | None = None
     aura_right: str | None = None
     aura_centers: list[tuple[int, int]] = field(default_factory=list)
-    preview_points: list[tuple[int, int]] = field(default_factory=list)
+    preview_points: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
     #: 稳定帧引用(实机识别域载体,与现役观察类一致)。
     screen: Any = None
 
@@ -46,7 +47,7 @@ def report_screen_aura_select_obs(gs: GameState, obs: CwScreenAuraSelectObs, *,
     """主角光环选择屏观察上报:光环名写 ``aura_select_opts``(标准化后
     标准名,固定二槽 [左, 右])、光环卡中心写 ``aura_select_opts_xy``
     (同门同帧同序等长)、预览卡拖拽源点写 ``aura_select_preview_xy``
-    (行主序)。
+    (排表,'front'/'back' 各带排内槽位表)。
 
     写点定位 = cw_screen_aura_select_observer.py 的 ``observe_aura_select_screen``
     (画面 op 与画面观察器都调它);光环名任一槽转换失败
@@ -67,5 +68,5 @@ def report_screen_aura_select_obs(gs: GameState, obs: CwScreenAuraSelectObs, *,
         gs.write_logic(gs.aura_select_opts_xy, list(obs.aura_centers),
                        produced_by='CwScreenAuraSelect', sig=sig)
     if obs.preview_points:
-        gs.write_logic(gs.aura_select_preview_xy, list(obs.preview_points),
+        gs.write_logic(gs.aura_select_preview_xy, dict(obs.preview_points),
                        produced_by='CwScreenAuraSelect', sig=sig)

@@ -9,15 +9,16 @@ CwSelectProtagonist),做完锚定回备战,交回主循环。
 - 观察 node = 入口门(标识-主角光环标题,miss = round_fail 交回主循环)
   + 调底层函数 ``observe_aura_select_screen`` 一次(认一遍 + 上报,识别
   单一源与画面观察器共用;读法住 ``obs/cw_aura_select_obs``:光环名两段
-  纠名〔注册表 ``data/cw_spot_lights.py``〕、光环卡中心、预览卡拖拽源点
-  几何产点;名字没读到 / 对不上名单 / 卡区没建档 = 观察失败 round_fail
-  早退交外环重读,禁带病上报)→ report 落 ``aura_select_opts``/
-  ``aura_select_opts_xy``/``aura_select_preview_xy``;obs 经 report 写入
-  后即弃,op 内零观察数据副本(白话禁令)。
+  纠名〔注册表 ``data/cw_spot_lights.py``〕、光环卡中心、预览槽拖拽源点
+  档产点〔槽位 area「前排-N/后排-N」排表〕;名字没读到 / 对不上名单 /
+  卡区或槽位区没建档 = 观察失败 round_fail 早退交外环重读,禁带病上报)
+  → report 落 ``aura_select_opts``/``aura_select_opts_xy``/
+  ``aura_select_preview_xy``;obs 经 report 写入后即弃,op 内零观察数据
+  副本(白话禁令)。
 - 决策 = op 内固定规则 v1(常量化,**策略钩子升级位声明**:光环认知决策
   归后续策略批,消费既有 ``aura_select_opts`` 零参读,升级批零 game state
   改动):``aura_side='left'``(= idx 0)+ 前排第一张预览卡(=
-  ``aura_select_preview_xy`` idx 0)。
+  ``aura_select_preview_xy`` 排表 'front' 排内下标 0)。
 - 动作 node = ``CwSelectProtagonist(self.ctx, aura_side, source_x,
   source_y).execute()`` 原样消费(点卡选中/拖入主角槽/微距确认三步;
   拖拽源零参读坐标伴随域,op 零内部识别;**不改本体**——既有拖拽偶发
@@ -57,7 +58,8 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 from sr_od.application.currency_war.obs.cw_aura_select_obs import (
     A_TITLE,
     AURA_SELECT_SCREEN,
-    FRONT_SLOTS,
+    ROW_BACK,
+    ROW_FRONT,
 )
 from sr_od.application.currency_war.operations.actions.cw_select_protagonist import (
     CwSelectProtagonist,
@@ -111,11 +113,11 @@ class CwScreenAuraSelect(CwOperation):
         # 判效 miss 计数(判效 node 累计,超 VERIFY_RETRY_MAX fail;
         # 实例级,单 op 生命周期)。
         self._verify_misses: int = 0
-        # 末次抓点预览下标(行主序;动作 node 每次进入经 _grab_point_for
+        # 末次抓点(排键 + 排内 1 基槽位;动作 node 每次进入经 _grab_point_for
         # 更新,None = 动作未发;选择记账消费——判效过后按它落 aura_slot,
-        # 下标 0-3 = 前排槽 1-4(与 aura_select_preview_xy 坐标系同源申报),
-        # ≥4 = 后排越值域跳写)。
-        self._last_grab_idx: int | None = None
+        # ('front', n) → 前排槽 n(n = aura_slot 值域);('back', ·) = 后排
+        # 越值域跳写)。
+        self._last_grab: tuple[str, int] | None = None
 
     def _session(self) -> StrategySession | None:
         match = getattr(self.ctx, 'cw_match', None)
@@ -144,10 +146,12 @@ class CwScreenAuraSelect(CwOperation):
                 f'观察失败交外环重读)')
         if result.centers_missing:
             return self.round_fail('光环卡中心取不出(档 area 缺失,交外环)')
+        if result.slots_missing:
+            return self.round_fail('预览槽位档取不出(档 area 缺失,交外环)')
         log.info('[cw-aura] 光环观察 left=%s right=%s(标准化后),'
                  '预览产点 %d 个', result.reading.aura_left,
                  result.reading.aura_right,
-                 len(result.reading.preview_points))
+                 sum(len(v) for v in result.reading.preview_points.values()))
         return self.round_success('光环已读,交动作三步链', wait=0)
 
     @node_from(from_name='观察')
@@ -155,10 +159,10 @@ class CwScreenAuraSelect(CwOperation):
     @operation_node(name='动作')
     def act(self) -> OperationRoundResult:
         """三步链原样消费 CwSelectProtagonist(点卡 → 拖主角 → 微距确认;
-        **不改本体**),拖拽源 = ``aura_select_preview_xy`` 零参读 +
-        换抓点序列(首发 idx 0;重试 1 = 同卡换点 +ALT_OFFSET,
-        重试 2+ = 跨卡下一候选点——落位主角随重试漂移如实申报)。
-        坐标伴随域缺席/越界 = 守卫断言显式报错(禁钳位禁回退)。"""
+        **不改本体**),拖拽源 = ``aura_select_preview_xy`` 排表零参读
+        (前后台下标寻址)+ 换抓点序列(首发前排槽 1;重试 1 = 同卡换点
+        +ALT_OFFSET,重试 2+ = 按画面物理序跨槽递进——落位主角随重试漂移
+        如实申报)。坐标伴随域缺席 = 守卫断言显式报错(禁回退)。"""
         grab = self._grab_point_for(self._attempt)
         log.info('[cw-aura] 三步链 attempt=%s 拖拽源=%s(v1 固定 %s+前排第一)',
                  self._attempt, grab, _AURA_SIDE_V1)
@@ -168,30 +172,36 @@ class CwScreenAuraSelect(CwOperation):
         return self.round_success('三步链已发,交判效', wait=0.3)
 
     def _grab_point_for(self, attempt: int) -> Point:
-        """换抓点序列:attempt 0 = preview_xy[0](首发,v1 固定决策位);
-        1 = 同卡换点(idx 0 点右移 GRAB_ALT_OFFSET——二次拖拽换点);
-        ≥2 = 跨卡下一候选点起递进(attempt 2 → idx 1,attempt 3 → idx 2
-        ——落位主角随重试漂移面,功能无害)。坐标伴随域缺席 =
-        AssertionError 显式报错(消费守卫契约)。"""
+        """换抓点序列(前后台下标寻址,坐标 = ``aura_select_preview_xy`` 排表
+        零参读):attempt 0 = ('front', 槽 1)(首发,v1 固定决策位);
+        1 = 同卡换点(前排槽 1 右移 GRAB_ALT_OFFSET——二次拖拽换点);
+        ≥2 = 按排表画面物理序跨槽递进(前排 2..4,随后后排 1..N,越界钳在
+        最后一格——落位主角随重试漂移面,功能无害)。坐标伴随域缺席/排键
+        缺失 = AssertionError 显式报错(消费守卫契约)。"""
         gs = game_state_from_ctx(self.ctx)
-        pts = list(gs.aura_select_preview_xy.value or []) \
-            if gs is not None else []
-        if not pts:
+        rows = gs.aura_select_preview_xy.value if gs is not None else None
+        if (not isinstance(rows, dict) or not rows.get(ROW_FRONT)
+                or not rows.get(ROW_BACK)):
             raise AssertionError(
                 '[cw-aura] aura_select_preview_xy 缺席(观察未上报,禁回退)')
-        idx = 0
+        row, idx = ROW_FRONT, 1
         extra = 0
         if attempt == 1:
             extra = CwScreenAuraSelect.GRAB_ALT_OFFSET
         elif attempt >= 2:
-            idx = min(attempt - 1, len(pts) - 1)
-        self._last_grab_idx = idx
-        x, y = pts[idx]
+            front = rows[ROW_FRONT]
+            k = min(attempt - 1, len(front) + len(rows[ROW_BACK]) - 1)
+            if k < len(front):
+                row, idx = ROW_FRONT, k + 1
+            else:
+                row, idx = ROW_BACK, k - len(front) + 1
+        self._last_grab = (row, idx)
+        x, y = rows[row][idx - 1]
         return Point(int(x) + extra, int(y))
 
     def _report_aura_slot(self) -> None:
         """选择记账:判效双锚过后光环归属槽 + 选中光环名同拍写 logic(动作上报
-        单一函数 ``report_action_aura_select_param``;落点 = 末次抓点槽——换抓点
+        单一函数 ``report_action_aura_select_param``;落点 = 末次抓点——换抓点
         重试漂移如实记账,与备战帧光标观察同字段同语义互证;光环卡 = 动作
         node 固定点 ``'left'`` = ``aura_select_opts`` idx 0,名字由名单按序号
         单一源提供)。``chosen_aura`` 的消费点 = 上阵规模占用派生(占 2 光环
@@ -200,14 +210,15 @@ class CwScreenAuraSelect(CwOperation):
         防御面如实申报;该形态 ``chosen_aura`` 同步缺记——无观察写端补采);
         局外(gs 缺席)= 零写,同观察上报口径。"""
         gs = game_state_from_ctx(self.ctx)
-        if gs is None or self._last_grab_idx is None:
+        if gs is None or self._last_grab is None:
             return
-        if self._last_grab_idx >= FRONT_SLOTS:
-            log.info('[cw-aura] 末次抓点 idx=%d 落后排,越 aura_slot 前排'
-                     '值域跳写(交下一备战帧观察收尾)', self._last_grab_idx)
+        row, idx = self._last_grab
+        if row != ROW_FRONT:
+            log.info('[cw-aura] 末次抓点落%s槽 %d,越 aura_slot 前排'
+                     '值域跳写(交下一备战帧观察收尾)', row, idx)
             return
         report_action_aura_select_param(
-            gs, self._last_grab_idx + 1, aura_idx=_AURA_SIDE_IDX[_AURA_SIDE_V1],
+            gs, idx, aura_idx=_AURA_SIDE_IDX[_AURA_SIDE_V1],
             sig=ChannelSig(family='logic_action', actor='CwScreenAuraSelect',
                            screen=AURA_SELECT_SCREEN, mode='compute'))
 

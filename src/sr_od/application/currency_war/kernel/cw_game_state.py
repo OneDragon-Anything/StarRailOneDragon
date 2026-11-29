@@ -252,7 +252,10 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'adventure_card_opts_xy': 1,  # 奇遇选择卡选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'aura_select_opts': 1,     # 主角光环卡名固定二槽(str;左=idx 0;观察标准化门适用,cw_spot_lights 注册表)
     'aura_select_opts_xy': 1,  # 主角光环卡中心坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
-    'aura_select_preview_xy': 1,  # 主角光环预览卡拖拽源点伴随域(行主序;选择坐标观察上报,op-layer.md §1.1)
+    'aura_select_preview_xy': 2,  # 主角光环预览卡拖拽源点伴随域(选择坐标观察上报,op-layer.md §1.1)
+                                  # 域版本 2 = 值改排表 dict({'front'/'back' → 排内槽位表},
+                                  # 拖拽决策按前后台下标寻址,同备战部署;坐标来源改画面档
+                                  # 槽位 area,几何公式产点退役);版本 1 = 行主序扁平表
     'aura': 2,                 # (域版本 2 = 新增 chosen_aura 选中光环标准名,与 aura_slot
                                 # 同属主角光环归属事实、选择记账同拍写;版本 1 = 仅
                                 # aura_slot 归属槽。持久局面事实非画面附加载荷,
@@ -3809,10 +3812,11 @@ class GameState:
     #    迭代 2026-11-20-cw-p0-chain design §2.8)——
     # [索引定义] 各 xy/preview 域与同名去 _xy 的名字域同构同序:
     # 键 = 名字域列表下标 idx(0 基,左→右/行主序 = 画面物理序,零换算;
-    #   aura_select_preview_xy 无名字域伴随,下标 = 预览卡行主序槽位——
-    #   前排 y=620 带从左到右,随后后排 y=762 带(帧证标定值;产点常量
-    #   单一源 = CwScreenAuraSelect.FRONT_ROW_Y/BACK_ROW_Y),idx 0 =
-    #   前排第一,v1 决策选择位);
+    #   aura_select_preview_xy 无名字域伴随,值 = 排表 dict——键 'front'/'back',
+    #   各键 = 排内槽位表(1 基下标寻址 = 拖拽决策的「前后台下标」口径,同
+    #   备战部署;坐标来源 = 画面档槽位 area「前排-N/后排-N」中心 + 右半部
+    #   抓取偏移,产点单一源 = obs/cw_aura_select_obs 读法),idx 0 = 排内第一,
+    #   v1 决策选择位 = ('front', 下标 0));
     # 取值时机 = 观察期快照(进访问入口观察帧识别产物,名字域与坐标域
     #   同门同帧同序等长——写端构造守卫保证,读端不做长度调和;动作
     #   执行期恒稳,禁执行期现读现算);
@@ -3839,7 +3843,7 @@ class GameState:
     adventure_card_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
     aura_select_opts: Field[list[str] | None] = field(default_factory=Field)
     aura_select_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
-    aura_select_preview_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
+    aura_select_preview_xy: Field[dict[str, list[tuple[int, int]]] | None] = field(default_factory=Field)
 
     # —— 主角光环归属标记(备战前排蓝色光标;用户设计裁定:左上角
     #    奇遇/光环角落太小不建档识别,光环在谁头上 = 备战光标观察 +
