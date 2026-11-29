@@ -93,6 +93,13 @@ SHOP_OPEN_ANIM_S: float = 1.0
 #: 致按压抓空 = 未发出形态,由下一入口观察对账暴露 + 决策环自然重派
 #: (按「不存在偶发丢失」纪律查根因调常量,禁恢复轮询)。
 PREP_DRAG_SETTLE_WAIT_S: float = 0.5
+#: 工具族拖拽链三常量(穿装备 / 使用工具 / 拖道具到奇兽花园横幅 三处共用,单一源在此):
+#: 按下后先停再移的时长 / 移动时长 / 松开后的固定等待。松开前的定住取框架常量
+#: (``PcControllerBase.SLEEP_BEFORE_DRAG_END``),不在此列。「拖后」用 POST 不用 SETTLE,
+#: 避免与拖前的 ``PREP_DRAG_SETTLE_WAIT_S`` 同名异义。
+TOOL_DRAG_PRESS_WAIT_S: float = 0.5
+TOOL_DRAG_MOVE_DURATION_S: float = 1.3
+TOOL_DRAG_POST_WAIT_S: float = 1.5
 
 
 # ============================================================ 回执受阻码(统一口 round_fail status 闭集映射)

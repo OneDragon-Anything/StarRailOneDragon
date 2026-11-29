@@ -47,6 +47,9 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import (
     PREP_DRAG_SETTLE_WAIT_S,
+    TOOL_DRAG_MOVE_DURATION_S,
+    TOOL_DRAG_POST_WAIT_S,
+    TOOL_DRAG_PRESS_WAIT_S,
     row_drag_points,
 )
 from sr_od.application.currency_war.sim import cw_sim_ports
@@ -229,9 +232,10 @@ class CwActionToolUseOp(CwOperation):
             # 定住取框架常量,和其它拖拽用同一份防惯性等待。
             self.ctx.controller.drag_to(
                 start=start, end=end,
-                timing=DragTiming(press_wait=0.5, move_duration=1.3,
+                timing=DragTiming(press_wait=TOOL_DRAG_PRESS_WAIT_S,
+                                  move_duration=TOOL_DRAG_MOVE_DURATION_S,
                                   release_wait=PcControllerBase.SLEEP_BEFORE_DRAG_END))
-            time.sleep(1.5)   # MCP drag 异步落地(memory mcp-click-async-sleep-rule)
+            time.sleep(TOOL_DRAG_POST_WAIT_S)   # MCP drag 异步落地(memory mcp-click-async-sleep-rule)
         else:
             # sim:显式坐标(实读格心/占位哨兵)不被机械消费,机械拖拽
             # 静默跳过(直连旁路 port 检查,sim-design.md §6.5);自上报
