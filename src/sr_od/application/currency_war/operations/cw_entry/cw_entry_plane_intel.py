@@ -1,14 +1,15 @@
 """货币战争 中断恢复补采位面情报 op(编排单一源,独立可调起入口)。
 
-职责:接管场景(对局进行中但状态容器(GameState)无位面序真值——MCP 重启丢内存 /
-bot 未走过简报链 / 人工要补)下,一键完成「进位面详情 → 委派实采 →
+职责:接管场景(对局进行中但状态容器(GameState)里三位面的首领名单没读全——没有,或者三个位面里
+有的首领名还没读到:MCP 重启丢内存 / bot 未走过简报链 / 简报上有名字没读出来 / agent 经 MCP 只看过
+其中一个位面 / 人工要补)下,一键完成「进位面详情 → 委派实采 →
 关闭位面详情」。两条调用路共用本份编排:①CwScreenPrep 观察 node 触发
-委派(触发谓词 = 状态容器无位面真值);②MCP ``run_operation`` 手动调起。
+委派(触发谓词 = 首领名单没读全);②MCP ``run_operation`` 手动调起。
 
 节点图(四 node,@node_from 显式边):
 - ``门``(start):对局中(session 在)→ 画面合法(备战/位面详情,其它屏
   = 调用时机错误快速 fail 并存证截图,不空转 retry 烧预算)→ 真值跳过
-  (位面真值已有 **∧** 词缀非随机态 → 零点击直通成功,防手动调起白开
+  (首领名单三格都有名字 **∧** 词缀非随机态 → 零点击直通成功,防手动调起白开
   白关详情屏;词缀随机态时放行补观察转正——T-45 扩面;放在屏幕门之后,
   错屏先报错屏,别让跳过门吞掉真实状态信号);
 - ``打开位面详情``:已在详情屏直通(委派失败详情屏留场的自愈分支——
@@ -39,6 +40,9 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from sr_od.application.currency_war.kernel.cw_game_state import (
     gs_of_ctx,
 )
+from sr_od.application.currency_war.kernel.cw_screen_report.plane_intel import (
+    plane_bosses_complete,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
@@ -57,15 +61,15 @@ _CLOSE_WAIT_S: float = 1.5
 
 #: 真值跳过门的直通终局状态(门节点返回该状态 = 零点击直通成功;
 #: 门 → 打开 的边按状态匹配,本状态无出边 → op 以此状态终结)。
-_GATE_PASS_STATUS: str = '门通过(session 在、画面合法、无位面真值)'
+_GATE_PASS_STATUS: str = '门通过(session 在、画面合法、首领名单没读全)'
 
 
 class CwEntryPlaneIntel(CwOperation):
     """中断恢复补采编排:门 → 打开位面详情 → 委派实采 → 关闭(独立调起入口)。
-    起点:货币战争-备战画面;终点:备战画面(位面真值已落状态容器/已有真值跳过)。"""
+    起点:货币战争-备战画面;终点:备战画面(首领名单读全/已读全跳过)。"""
 
     STATUS_DONE: ClassVar[str] = '接管补采完成(位面真值已落状态容器)'
-    STATUS_SKIP: ClassVar[str] = '状态容器已有位面真值,跳过补采'
+    STATUS_SKIP: ClassVar[str] = '状态容器里三位面的首领名单已读全,跳过补采'
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-接管补采位面情报')
@@ -101,12 +105,13 @@ class CwEntryPlaneIntel(CwOperation):
             return self.round_fail(
                 f'不在货币战争对局画面(需{_PREP_SCREEN}或{_PD_SCREEN}),无法补采')
 
-        # 真值已在(简报链早前采过/上一轮本 op 成功)→ 零点击直接结论。
-        # 跳过门扩面(正本 = screens/plane_intel.md 编排门三重节):位面真值已有 **∧** 词缀非随机态才跳过——词缀
+        # 首领名单三格都有名字(简报链早前采全/上一轮本 op 成功)→ 零点击直接结论;没读全(空、
+        # 或者还有空的格子)就放行去补——空格子可能是简报上没读出来,也可能是 MCP 的画面观察器只填了一格。
+        # 跳过门扩面(正本 = screens/plane_intel.md 编排门三重节):首领名单读全 **∧** 词缀非随机态才跳过——词缀
         # 随机态(敌后破坏删除分支猜测名单/开局种子)时放行补观察,防旧门
         # 把「正常局 boss 真值已在 + 词缀随机态待转正」拦在委派之外。
         _gs = gs_of_ctx(self.ctx, sess)
-        if _gs.plane_bosses.value \
+        if plane_bosses_complete(_gs) \
                 and 'enemy_affixes' not in _gs.logic_rand_fields():
             _log.info('[cw-takeover] %s:%s', self.STATUS_SKIP,
                       _gs.plane_bosses.value)

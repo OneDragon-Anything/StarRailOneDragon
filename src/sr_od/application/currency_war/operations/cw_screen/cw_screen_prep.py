@@ -47,6 +47,9 @@ from sr_od.application.currency_war.kernel.cw_overlay_registry import (
 from sr_od.application.currency_war.kernel.cw_prep_actions import (
     PrepObservation,
 )
+from sr_od.application.currency_war.kernel.cw_screen_report.plane_intel import (
+    plane_bosses_complete,
+)
 from sr_od.application.currency_war.kernel.cw_screen_report.prep import (
     CwScreenPrepObs,
     report_screen_prep_obs,
@@ -959,8 +962,9 @@ class CwScreenPrep(CwOperation):
         CwEntryPlaneIntel:门/开关详情屏/委派实采/真值落状态容器写门全在编排侧)。
 
         触发谓词(两支取或;正本 = screens/plane_intel.md 编排门三重节):
-        ①``gs.plane_bosses`` 空(本局
-        尚无位面序真值,接管局 boss 面;不引入显式失效标记——重复委派由
+        ①``gs.plane_bosses`` 没读全(本局三位面的首领名单是空的,或者三个位面里
+        有的首领名还没读到——接管局没走过简报、简报上有名字没读出来、agent 经 MCP
+        只看过其中一个位面都会这样;不引入显式失效标记——重复委派由
         编排的真值跳过门兜住,委派失败交外循环失败链,无自带计数/放弃
         分支);②``enemy_affixes ∈ gs.logic_rand_fields()``(词缀随机态:
         敌后破坏删除分支猜测名单/开局种子未验证初始值——策略器消费前必须
@@ -979,7 +983,7 @@ class CwScreenPrep(CwOperation):
         round_fail 走外循环既有失败链(重试/熔断),不自旋。
         """
         _gs = gs_of_ctx(getattr(self, 'ctx', None), session)
-        _boss_missing = not _gs.plane_bosses.value
+        _boss_missing = not plane_bosses_complete(_gs)
         _affix_rand = 'enemy_affixes' in _gs.logic_rand_fields()
         if not _boss_missing and not _affix_rand:
             return None
@@ -998,7 +1002,7 @@ class CwScreenPrep(CwOperation):
                 status='词缀随机态待补观察转正,节点条不可读(半开帧),'
                        '决策延后一拍', wait=1.0)
         if _boss_missing:
-            log.info('[cw][director] 新局 boss/词缀无实采真值 → 委派 '
+            log.info('[cw][director] 首领名单没读全(空,或者三格里还有空的)→ 委派 '
                      'CwEntryPlaneIntel(接管编排)')
         else:
             log.info('[cw][director] 敌人词缀随机态 → 委派 CwEntryPlaneIntel'
