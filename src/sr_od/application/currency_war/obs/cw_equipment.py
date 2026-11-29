@@ -103,7 +103,10 @@ _EQUIP_GRID_TRACKING: EquipGrid = (
 _EQUIP_TRACKING_SCREEN: str = '货币战争-备战'
 _EQUIP_TRACKING_AREA: str = '标识-装备追踪中'
 _EQUIP_PATCH: int = 56                                 # 逐格裁片半宽(TM 搜索窗;容纳 ±~20px 格心抖动)
-# TM 尺度档:icon 实际 ~70px / 模板素材 98px → 基准 ~0.71;快档覆盖常规,慢档兜异常渲染
+#: 尺度档的标定基准:模板宽 98 像素时的缩放比。模板按原尺寸入库、宽度不统一(库里 98 和 128 都有),
+#: 缩放时按每张模板自己的宽度折算(宽 128 的乘 98/128),见 ``_scaled_template_cache`` 和 ``_resized_templates``。
+_EQUIP_TM_BASE_WIDTH: float = 98.0
+# TM 尺度档:icon 实际 ~70px / 基准宽 98px → 基准 ~0.71;快档覆盖常规,慢档兜异常渲染
 _EQUIP_SCALES_FAST: tuple[float, ...] = (0.66, 0.70, 0.74)
 _EQUIP_SCALES_FULL: tuple[float, ...] = tuple(round(0.60 + 0.02 * i, 2) for i in range(10))
 # 占用阈值:28 帧真值实测占用格最低 0.659 / 空格最高 0.584,0.62 取中留双向余量
@@ -152,8 +155,9 @@ def _scaled_template_cache(templates: dict) -> dict[float, list[tuple[str, np.nd
         lst = []
         for n in names:
             g = templates[n][0] if isinstance(templates[n], tuple) else templates[n]
-            nw = max(8, int(round(g.shape[1] * s)))
-            nh = max(8, int(round(g.shape[0] * s)))
+            k = _EQUIP_TM_BASE_WIDTH / g.shape[1]   # 尺度按基准宽标定,按这张模板的实际宽度折算
+            nw = max(8, int(round(g.shape[1] * s * k)))
+            nh = max(8, int(round(g.shape[0] * s * k)))
             lst.append((n, cv2.resize(g, (nw, nh), interpolation=cv2.INTER_AREA)))
         scaled[s] = lst
     _SCALED_CACHE[id(templates)] = (templates, scaled)  # 强引用 templates 防 id 复用
@@ -1028,7 +1032,7 @@ def _resized_templates(
     out: dict[tuple[int, int], list[tuple[str, MatLike]]] = {}
     for name, tgray in tmpl_grays.items():
         th, tw = tgray.shape
-        k = 98.0 / max(tw, th)   # 模板宽→98 基准的换算系数;scales 语义 = 相对 98px 基准
+        k = _EQUIP_TM_BASE_WIDTH / max(tw, th)   # 尺度按基准宽标定,按这张模板的实际宽度折算
         for s in scales:
             nw, nh = int(tw * s * k), int(th * s * k)
             if nw < 12 or nh < 12:
