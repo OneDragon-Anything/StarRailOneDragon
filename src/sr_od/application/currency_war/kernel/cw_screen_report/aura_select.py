@@ -4,7 +4,8 @@ docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 观察面 = 入口门后的光环名一次读(观察标准化门两段转换后上报,
 注册表 = data/cw_spot_lights.py,转换失败 = 观察失败不上报)+
 光环卡中心与预览卡拖拽源点(几何产点)。
-report 摄入点 = operations/cw_screen/cw_screen_aura_select.py;
+report 摄入点 = operations/cw_screen/cw_screen_aura_select_observer.py 的
+``observe_aura_select_screen``(画面 op 与画面观察器都调它);
 适用范围边界:确认/拖拽动作事实不并入(归 CwSelectProtagonist 域)。
 """
 from __future__ import annotations
@@ -47,7 +48,8 @@ def report_screen_aura_select_obs(gs: GameState, obs: CwScreenAuraSelectObs, *,
     (同门同帧同序等长)、预览卡拖拽源点写 ``aura_select_preview_xy``
     (行主序)。
 
-    写点定位 = cw_screen_aura_select.py 观察 node;光环名任一槽转换失败
+    写点定位 = cw_screen_aura_select_observer.py 的 ``observe_aura_select_screen``
+    (画面 op 与画面观察器都调它);光环名任一槽转换失败
     = op 侧观察失败早退不达本口(禁带病上报);名与中心同序等长由写端
     构造守卫保证(读端不做长度调和);本屏读缺形态 = 名缺任一槽即失败,
     无「读到空」跳写分支(二槽结构缺一即观察失败,同判交外环)。

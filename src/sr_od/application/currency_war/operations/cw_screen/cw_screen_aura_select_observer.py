@@ -1,0 +1,165 @@
+"""主角光环选择画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
+
+模块级函数 :func:`observe_aura_select_screen` 是识别的底层函数——画面 op(``CwScreenAuraSelect``,同目录
+cw_screen_aura_select.py)与画面观察器(``analyze_screen`` 在主角光环选择画面上写状态的入口)调的都是它:
+识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_aura_select_obs``(``read_aura_select_frame``);
+本函数负责编排,和把读数写进状态容器。
+
+画面刚淡入时标志还找不到、要等一下重找的那一段是画面 op 的事,不在底层函数里:调用方给进来的必须是
+已经确认在主角光环选择画面上的那一帧。选卡、拖主角、确认是动作,也留在画面 op 的动作节点。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from one_dragon.utils.log_utils import log
+from sr_od.application.currency_war.kernel.cw_game_state import gs_of_ctx
+from sr_od.application.currency_war.kernel.cw_screen_report.aura_select import (
+    CwScreenAuraSelectObs,
+    report_screen_aura_select_obs,
+)
+from sr_od.application.currency_war.obs.cw_aura_select_obs import (
+    AURA_SELECT_SCREEN,
+    AuraSelectFrameReading,
+    read_aura_select_frame,
+)
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_observer import (
+    CwScreenObserverBase,
+)
+from sr_od.context.frame_source import frame_is_live
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
+    from sr_od.context.sr_context import SrContext
+
+#: 回执原因,三句,都由本模块的观察器产生。
+AURA_NAMES_UNREAD_REASON: str = '没读到光环卡的名字，本帧的状态不可用'
+AURA_NAMES_UNLISTED_REASON: str = '光环卡的名字对不上名单，本帧的状态不可用'
+AURA_CENTERS_UNARCHIVED_REASON: str = '光环卡的区域没建档，本帧的状态不可用'
+
+#: 给 agent 看的字段说明(键集 = ``aura_select_extras_of`` 返回的键集)。
+AURA_SELECT_EXTRAS_DOC: dict[str, str] = {
+    'aura_left': '左卡光环的名字(名单里的规范名),对应效果用 MCP cw_spot_light_lookup 查;'
+                 '名字对不上名单时给画面上的原样名。',
+    'aura_right': '右卡光环的名字,说明同左卡。',
+}
+
+
+@dataclass
+class AuraSelectObservation:
+    """主角光环选择一帧的观察载体:读数,和上报用的载荷。"""
+
+    #: 这一帧的全部读数。
+    reading: AuraSelectFrameReading
+    #: 上报用的载荷。名字没读到 / 对不上名单 / 光环卡区域没建档时是 ``None``。
+    aura_select: CwScreenAuraSelectObs | None
+
+    @property
+    def names_unread(self) -> bool:
+        """左右任一卡的名字都没读到。"""
+        return not self.reading.raw_left or not self.reading.raw_right
+
+    @property
+    def names_unlisted(self) -> bool:
+        """名字都读到了,但任一槽归一失败(对不上名单)。"""
+        return (not self.names_unread
+                and (not self.reading.aura_left or not self.reading.aura_right))
+
+    @property
+    def centers_missing(self) -> bool:
+        """光环卡的区域没建档,中心取不出来。"""
+        return self.reading.aura_centers is None
+
+
+def aura_select_extras_of(reading: AuraSelectFrameReading) -> dict:
+    """把这一帧的读数拼成给 agent 看的结果:名字给归一后的规范名,
+    纠不回的槽给画面上的原样名;读不到的槽给 ``None``。"""
+    return {
+        'aura_left': reading.aura_left or reading.raw_left or None,
+        'aura_right': reading.aura_right or reading.raw_right or None,
+    }
+
+
+def observe_aura_select_screen(
+        ctx: SrContext,
+        screen: MatLike,
+        *,
+        session: StrategySession | None,
+) -> AuraSelectObservation:
+    """从一张主角光环选择画面截图读出全部读数,并写进状态容器。
+
+    画面 op 与画面观察器(``analyze_screen`` 在主角光环选择画面上写状态的入口)调的都是这一个函数:
+    识别的底层只有它,两边只是调用方不同。
+
+    调用方必须给已经确认在主角光环选择画面上的那一帧:本函数不等画面、不停光标、不截图、不点击。
+
+    它做两步:
+
+    1. 认一遍:调 :func:`read_aura_select_frame` 读这一帧的全部读数(左右卡名 + 归一 + 光环卡中心
+       + 预览卡拖拽源点)。
+    2. 上报:名字没读到 / 对不上名单 / 光环卡区域没建档 → 什么都不写,交回失败(错名写进状态会一路传到
+       选卡记账;bot 的画面 op 收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——``session``
+       不为空时调 ``report_screen_aura_select_obs``:光环名(名单里的规范名)写 ``aura_select_opts``,
+       光环卡中心写 ``aura_select_opts_xy``,预览卡拖拽源点写 ``aura_select_preview_xy``。
+
+    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
+    一步都不写——一张旧图的读数不属于正在跑的那一局。
+
+    Args:
+        ctx: 运行上下文。
+        screen: 画面(RGB,1920×1080)。
+        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
+
+    Returns:
+        观察载体:读数、上报用的载荷。名字没读到看 ``names_unread``,对不上名单看 ``names_unlisted``,
+        区域没建档看 ``centers_missing``。
+    """
+    if session is not None and not frame_is_live():
+        session = None
+    reading = read_aura_select_frame(ctx, screen)
+    obs = AuraSelectObservation(reading=reading, aura_select=None)
+    if obs.names_unread or obs.names_unlisted or obs.centers_missing:
+        log.warning('[cw-aura] 光环观察失败,本帧不写状态: left=%r right=%r centers=%s',
+                    reading.raw_left, reading.raw_right,
+                    '缺档' if obs.centers_missing else '有')
+        return obs
+    obs.aura_select = CwScreenAuraSelectObs(
+        on_screen=True, aura_left=reading.aura_left, aura_right=reading.aura_right,
+        aura_centers=list(reading.aura_centers),
+        preview_points=list(reading.preview_points), screen=screen)
+    if session is not None:
+        # ===== 上报:写语句只在这里 =====
+        report_screen_aura_select_obs(gs_of_ctx(ctx, session), obs.aura_select)
+    return obs
+
+
+class AuraSelectObserver(CwScreenObserverBase[AuraSelectObservation]):
+    """主角光环选择画面(``货币战争-主角光环选择``)的观察器:调同一个底层函数。"""
+
+    screen_name: str = AURA_SELECT_SCREEN
+    extras_doc: dict[str, str] = AURA_SELECT_EXTRAS_DOC
+
+    def read_and_report(
+            self, ctx: SrContext, image: MatLike, session: StrategySession | None,
+    ) -> AuraSelectObservation:
+        """调 :func:`observe_aura_select_screen` 一次,返回观察载体。"""
+        return observe_aura_select_screen(ctx, image, session=session)
+
+    def unwritten_reason(self, obs: AuraSelectObservation) -> str | None:
+        """名字没读到、对不上名单、或者光环卡区域没建档的那一帧没写;读数照样给 agent。"""
+        if obs.names_unread:
+            return AURA_NAMES_UNREAD_REASON
+        if obs.names_unlisted:
+            return AURA_NAMES_UNLISTED_REASON
+        if obs.centers_missing:
+            return AURA_CENTERS_UNARCHIVED_REASON
+        return None
+
+    def extras_of(self, obs: AuraSelectObservation) -> dict:
+        """把这一帧的读数拼成给 agent 看的结果。"""
+        return aura_select_extras_of(obs.reading)
