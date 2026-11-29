@@ -6,15 +6,15 @@ OCR 卡名 → decide_star_tome 选卡(点卡即选,弹窗自关);入口 id_mark
 
 形态(screens/op-layer.md 两 node 形态):观察 node + 决策动作 node 两
 段直继承 SrOperation。观察 node = 入口门(标识-星徽秘典,miss = round_fail
-返回主循环重新判定)+ 卡阵营名一次读(全屏 OCR「X星徽」去后缀,x 升序;入口帧
-一次读,与现役决策体读同帧等价)→ 观察标准化门(阵营名经羁绊注册表
-两段转换:精确命中 → LCS 相似 + 次高分差拒判;任一候选转换失败/歧义/
-多候选命中同一注册名 = 观察失败 round_fail 零写零上报返回主循环重读,
-op-layer.md §1.1 观察标准化门)+
-候选点解算(点 = OCR x 中心 + x 近邻「星徽卡-N」建档中心 y;任一建档缺失
-= 观察失败 round_fail 双域零写)→ ``report_screen_bookcard_obs`` 落状态容器
-``star_tome_opts`` / ``star_tome_opts_xy``(空候选不写,闸在 report 内,
-双域一体,同门同写,op-layer.md §1.1 :35)→ obs 挂实例属性进决策 node。
+返回主循环重新判定)+ 调底层函数 ``observe_bookcard_screen`` 一次(认一遍 +
+上报,识别单一源与画面观察器共用;读法住 ``obs/cw_bookcard_obs``:四张卡的
+阵营名全屏 OCR、过观察标准化门〔羁绊注册表两段转换:精确命中 → LCS 相似 +
+次高分差拒判;任一张转换失败/歧义/多张归到同一注册名 = 观察失败 round_fail
+零写零上报返回主循环重读,op-layer.md §1.1〕、点击点解算〔点 = OCR x 中心 +
+x 近邻「星徽卡-N」建档中心 y;任一建档缺失 = 观察失败 round_fail 双域零写〕
+→ ``report_screen_bookcard_obs`` 落状态容器 ``star_tome_opts`` /
+``star_tome_opts_xy``(空候选不写,闸在 report 内,双域一体,同门同写,
+op-layer.md §1.1 :35))→ 读数挂实例属性进决策 node。
 决策动作 node = 落地复查顶部(选卡点击已发 → 弹窗不在 = 选卡落地 → 此刻
 才写 chosen_tome + 到账登记 + success 返回主循环;在 = 点击未落地 → 清标志重走
 重选)→ 决策出口守卫(无 match 局外不设早退支,用户裁决 2026-09-22
@@ -29,23 +29,16 @@ ConfirmTome 逻辑推进 = owned 本体直推);本屏 sim 分支 = 不适用(sim
 test_screen_two_node_family 形态测试;典籍通道真 op 测试补档 =
 开放设计注,见 screens/bookcard.md §9)。
 """
-from typing import ClassVar
+from __future__ import annotations
 
-from cv2.typing import MatLike
+from typing import TYPE_CHECKING, ClassVar
 
-from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
-from sr_od.application.currency_war.kernel.cw_obs_core import (
-    area_center,
-    lcs_resolve_strict,
-)
 from sr_od.application.currency_war.kernel.cw_screen_report.bookcard import (
     CwScreenBookcardObs,
-    report_screen_bookcard_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickStarTomeParam,
@@ -54,23 +47,15 @@ from sr_od.application.currency_war.operations.cw_operation_base import CwOperat
 from sr_od.application.currency_war.operations.cw_screen.cw_flow_const import (
     CW_OVERLAY_SETTLE_S,
 )
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_bookcard_observer import (
+    observe_bookcard_screen,
+)
 from sr_od.context.sr_context import SrContext
 
-#: trait_by_name 注册表键集定序列表(观察标准化门第二段 LCS 兜底的遍历域;
-#: sorted 定序保证同分取注册表序首个,确定性不随 dict 迭代序漂移)。
-_FACTION_NAMES: list[str] = sorted(trait_by_name)
-
-#: 观察标准化门第二段 LCS 相似阈值(LCS 占比,相对注册表名长度;取值同
-#: 装备名收敛批门槛 = 0.75——阵营名「昼之半神/夜之半神」仅一字差,降阈值
-#: = 放行邻项错配,点卡即选不可逆)。
-_FACTION_LCS_THRESHOLD: float = 0.75
-
-#: 观察标准化门第二段歧义拒判分差(与阈值同量纲;判据 = 过阈值的最高
-#: 分与次高分之差,低于本差 = 注册表内歧义不可分辨 → 转换失败,禁直接
-#: 取最高分):「昼之半神/夜之半神」共享词素族,单字误读可对两名同分
-#: 0.75(阈值为横杆),近分必有误读禁猜——点卡即选不可逆;取值同投资
-#: 环境屏先例 0.15。
-_FACTION_LCS_AMBIGUITY_MARGIN: float = 0.15
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 
 class CwScreenBookcard(CwOperation):
@@ -87,7 +72,6 @@ class CwScreenBookcard(CwOperation):
 
     SCREEN_NAME: ClassVar[str] = '货币战争-星徽秘典弹窗'
     MARK_AREA: ClassVar[str] = '标识-星徽秘典'
-    CARD_AREAS: ClassVar[tuple[str, ...]] = ('星徽卡-1', '星徽卡-2', '星徽卡-3', '星徽卡-4')
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-星徽秘典')
@@ -101,105 +85,34 @@ class CwScreenBookcard(CwOperation):
         self._obs: CwScreenBookcardObs | None = None
         self._cards: list[tuple[str, int]] = []
 
-    def _read_card_factions(self, screen: MatLike) -> list[tuple[str, int]]:
-        """全屏 OCR 取「XX星徽」卡名 → [(阵营名, x 中心)] 左→右;x 中心随
-        观察上报入 ``star_tome_opts_xy``(y = 「星徽卡-N」建档中心,观察期
-        现取;op-layer.md §1.1 :35,坐标单一真相源 = 观察上报)。"""
-        ocr = self.ctx.ocr_service.get_ocr_result_list(screen, crop_first=False)
-        cards: list[tuple[str, int]] = []
-        for o in ocr:
-            t = (o.data or '').strip()
-            if t.endswith('星徽') and len(t) > 2:
-                cards.append((t[:-2], o.x + o.w // 2))
-        cards.sort(key=lambda c: c[1])
-        return cards
-
-    def _standardize_card_factions(
-            self, cards: list[tuple[str, int]]) -> list[tuple[str, int]] | None:
-        """观察标准化门(op-layer.md §1.1 观察标准化门):``_read_card_factions``
-        读出后、组装 obs 前逐候选两段转换——①形变归一(去「星徽」后缀 +
-        空白剥离,读链既有)后精确命中 ``data/cw_traits_data.py::trait_by_name``;
-        ②不中再 LCS 相似(``lcs_resolve_strict``,阈值 =
-        ``_FACTION_LCS_THRESHOLD`` ∧ 最高分与次高分差 ≥
-        ``_FACTION_LCS_AMBIGUITY_MARGIN``——分差过近 = 注册表内歧义不可
-        分辨,禁直接取最高分);两段皆不中 ∨ 歧义 = 转换失败,返回 None
-        (调用方 round_fail 整函数早退,零写零上报返回主循环重读,禁带病上报)。
-
-        星徽四选一为选项互斥屏:多候选命中同一注册名 = 识别质量不足以
-        区分,同判转换失败(op-layer.md §1.1 已登记互斥判);状态容器
-        ``star_tome_opts`` 值域自此 = trait_by_name 标准注册名(标准化后决策
-        消费标准名,动作上报只携 idx)。"""
-        resolved: list[tuple[str, int]] = []
-        for name, x in cards:
-            canon = name if name in trait_by_name else ''
-            if not canon:
-                canon = lcs_resolve_strict(
-                    name, _FACTION_NAMES,
-                    threshold=_FACTION_LCS_THRESHOLD,
-                    ambiguity_margin=_FACTION_LCS_AMBIGUITY_MARGIN)
-            if not canon:
-                return None
-            resolved.append((canon, x))
-        if len({n for n, _ in resolved}) != len(resolved):
-            return None
-        return resolved
-
-    def _resolve_option_points(
-            self, cards: list[tuple[str, int]]) -> list[tuple[int, int]] | None:
-        """候选点观察期一次解算(坐标生产半,op-layer.md §1.1 :35):每候选
-        点 = (OCR x 中心,x 近邻「星徽卡-N」建档中心 y)——x 近邻识别标志防 area
-        序与画面序错位(识别标志半自决策半迁观察侧);任一「星徽卡-N」area 缺失
-        (``area_center`` 返 None)= 观察失败,返回 None(调用方 round_fail
-        早退、``star_tome_opts`` / ``star_tome_opts_xy`` 双域零写、返回主循环
-        (与转换失败同格,名字与坐标同进退)。值形状 = 1080p 平铺
-        元组,与候选名同序等长。"""
-        centers: list[Point] = []
-        for area in self.CARD_AREAS:
-            pt = area_center(self.ctx, area, self.SCREEN_NAME)
-            if pt is None:
-                return None
-            centers.append(pt)
-        return [(x, centers[min(range(len(centers)),
-                                key=lambda i: abs(centers[i].x - x))].y)
-                for _, x in cards]
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """入口门 + 卡阵营名一次读(标准化门 + 解点)→ report 落状态容器。
+        """入口门 + 调底层函数一次(认一遍 + 上报)→ 决策动作。
 
-        门 miss = round_fail 早退(与现役首闸同 status,返回主循环重新判定)。
-        门后卡名 OCR 一次读 → 观察标准化门(任一候选转换失败/多候选同名
-        = 观察失败 round_fail 早退、零写零上报返回主循环重读)→ 候选点解算
-        (任一「星徽卡-N」建档缺失 = 观察失败 round_fail 早退、双域零写)
-        → ``report_screen_bookcard_obs`` 同门双写状态容器 ``star_tome_opts`` /
-        ``star_tome_opts_xy``(空候选不写,闸在 report 内,双域一体);
-        match/gs 缺席的局外兜底路径跳过 report(候选空 = 具名 fail 零
-        盲发;report 局外豁免面与决策出口互不覆盖;无 match 局外不设早退
-        支,用户裁决 2026-09-22 全族删门)。"""
+        门 miss = round_fail 早退(返回主循环重新判定)。门后调底层函数
+        ``observe_bookcard_screen``:卡名 OCR → 标准化门 → 解点 → report 落状态容器
+        ``star_tome_opts`` / ``star_tome_opts_xy``。纠不回名单 / 星徽卡区域没建档 =
+        观察失败 round_fail 早退、零写零上报返回主循环重读。一张卡都没读到 =
+        不算观察失败(候选空由决策动作节点的出口守卫具名 fail 零盲发);
+        局外(无对局上下文)不写(底层函数按 session 判)。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, self.SCREEN_NAME, self.MARK_AREA, crop_first=False).is_success:
             return self.round_fail('非星徽秘典画面')
-        cards = self._standardize_card_factions(
-            self._read_card_factions(screen))
-        if cards is None:
+        result = observe_bookcard_screen(self.ctx, screen, session=self._session())
+        if result.factions_unlisted:
             log.warning('[cw-flow-bookcard] 观察标准化门失败:阵营名转换不到'
                         '羁绊注册表标准名(零写零上报,交回重观察)')
             return self.round_fail('阵营名标准化失败(零写零上报,交回重观察)')
-        points = self._resolve_option_points(cards)
-        if points is None:
+        if result.cards_missing:
             return self.round_fail(
                 '星徽秘典缺「星徽卡-N」建档(观察侧解点,双域零写)')
-        obs = CwScreenBookcardObs(on_screen=True,
-                                  options=[c[0] for c in cards],
-                                  option_points=points,
-                                  screen=screen)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            report_screen_bookcard_obs(_gs, obs)
-        self._obs = obs
-        self._cards = cards
+        self._obs = result.bookcard
+        self._cards = result.reading.cards
         return self.round_success(wait=0)
 
     @node_from(from_name='观察')
