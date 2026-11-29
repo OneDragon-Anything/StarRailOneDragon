@@ -14,10 +14,10 @@ economy.md「恢复局商店锁死」条)。
 形态(画面 op 两段式:观察 node → 决策动作 node,继承 CwOperation,
 轻屏统一形态):观察 node = 横幅门(徽记模板识别标志 miss → 「强敌」片段判别
 兜底;不在 = 已推进 → 早退 success 返回主循环重新判定,obs 不装载)+ 门内
-obs{on_screen} → ``report_screen_boss_briefing_obs``(boss 类型直定写端,
-目标 = 现 hist——自旧 BOSS 简报分支迁移;
-直定前置同源守卫见 kernel 屏文件,
-match/gs 缺席跳过)→ obs 挂实例属性进
+读屏点改道(装了模拟后端 → 生成器产物;否则调底层函数 ``observe_boss_briefing_screen``
+一次——``analyze_screen`` 在 BOSS 简报画面上写状态的入口调的也是它,识别单一源):
+boss 类型直定写端,目标 = 现 hist——自旧 BOSS 简报分支迁移;
+直定前置同源守卫见 kernel 屏文件,有对局上下文就写)→ obs 挂实例属性进
 决策 node。决策动作 node = 点空白一次推进 → success 结束本次访问(本屏一次点击
 即终结,横幅退场裁决 = 外循环重派后的下一次入口门,不做 op 内轮询)。
 **判别单一源红线**:迁移只改宿主类,禁改 ``BOSS_BRIEFING_TOKENS``/
@@ -27,32 +27,35 @@ match/gs 缺席跳过)→ obs 挂实例属性进
 (``gen_boss_briefing`` 经同名 report 落状态容器,boss 类型直定同口;非 live
 读链,``_observe_live`` 仅 live 执行);首领节点条件发放
 (劳务派遣合同分支2)的触发接入调用在两端各自「进入事实」生产点——live =
-本 op ``_observe_live`` 观察后 best-effort 调 ``check_env_boss_grants``,
+底层函数 ``observe_boss_briefing_screen`` 观察后 best-effort 调 ``check_env_boss_grants``,
 sim = ``cw_sim_backend`` 节点窗收尾 boss 分支,两支天然互斥零双发,本屏
 观察链只承载 live 半边。等价判据主要支撑 = 实机已登记行为测试(测试面 =
 sr-od-test test_cw_obs_arch_phase_screens.py + test_cw_anchor_exclusion.py)。
 """
+from __future__ import annotations
+
 import time
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.kernel.cw_env_grants import (
-    check_env_boss_grants,
-)
-from sr_od.application.currency_war.kernel.cw_game_state import (
-    ChannelSig,
-)
 from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.boss_briefing import (
     CwScreenBossBriefingObs,
-    report_screen_boss_briefing_obs,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_boss_briefing_observer import (
+    observe_boss_briefing_screen,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 # ===== 两画面判别单一源 =====
 #
@@ -129,31 +132,16 @@ class CwScreenBossBriefing(CwOperation):
         self._obs = obs
         return self.round_success(wait=0)
 
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
+
     def _observe_live(self) -> CwScreenBossBriefingObs:
-        """live 观察读链(读屏点改道原样迁移;sim 生成器产物不走本链)。"""
-        obs = CwScreenBossBriefingObs(on_screen=True,
-                                      screen=self.last_screenshot)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            report_screen_boss_briefing_obs(_gs, obs)
-            # 首领节点条件发放触发(劳务派遣合同分支2,live 半边;条件单一源
-            # = kernel check_env_boss_grants)。「进入首领节点」真值生产点
-            # = 本屏观察(hist = settle_confirm 推进后的 boss 坐标,与上方
-            # boss 类型直定目标同源;sim 半边在 cw_sim_backend 进窗收尾,
-            # 两端天然互斥零双发)。best-effort:观测面不阻塞对局
-            # (battle_wait 结算屏接入调用同纪律);返回值 = 角色名仅日志面消费,
-            # 刻意忽略。rng=None = 回退自掷(live 采样猜测口径,观察校准)。
-            try:
-                check_env_boss_grants(
-                    _gs, node_pos=_gs.node_hist_pos, rng=None,
-                    sig=ChannelSig(family='logic_hook',
-                                   actor='CwScreenBossBriefing',
-                                   group_id='boss-briefing:env-grant'))
-            except Exception as e:  # noqa: BLE001  观测面不阻塞对局
-                log.warning('[cw-flow-boss] 首领节点环境发放触发失败'
-                            '(不阻塞): %s', e)
-        return obs
+        """live 观察读链:调底层函数 ``observe_boss_briefing_screen`` 一次(首领节点直定 + 环境发放检查);
+        sim 生成器产物不走本链。"""
+        result = observe_boss_briefing_screen(
+            self.ctx, self.last_screenshot, session=self._session())
+        return result.briefing
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=8)

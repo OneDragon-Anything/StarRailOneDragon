@@ -428,10 +428,11 @@ def check_env_boss_grants(gs: GameState, *, node_pos: tuple[int, int] | None,
                           rng: random.Random | None,
                           sig: ChannelSig) -> str | None:
     """首领节点条件发放触发检查(单一源;「进入首领节点」的实机和模拟器两边真值
-    生产点分居两端 → 两点接入调用:live = ``CwScreenBossBriefing.
-    _observe_live`` 观察上报后 best-effort 调用(hist = settle_confirm
-    推进后的 boss 坐标),sim = ``cw_sim_backend._begin_node_window``
-    的 boss 分支(窗口幂等守卫内)——两支天然互斥,done 短路兜第二层)。
+    生产点分居两端 → 两点接入调用:live = ``observe_boss_briefing_screen``
+    (operations/cw_screen/cw_screen_boss_briefing_observer.py)观察上报后
+    best-effort 调用(hist = settle_confirm 推进后的 boss 坐标),
+    sim = ``cw_sim_backend._begin_node_window`` 的 boss 分支(窗口幂等守卫内)
+    ——两支天然互斥,done 短路兜第二层)。
 
     条件矩阵(顺序即短路序,逐序返回 None = 未发放):
 
