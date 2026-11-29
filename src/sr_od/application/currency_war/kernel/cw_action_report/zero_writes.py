@@ -265,6 +265,15 @@ def report_action_pick_megastar_param(gs: GameState, param: Any, sig: ChannelSig
                               decl=_decl_bottom(gs, 'pick_megastar'))
 
 
+def report_action_pick_chimera_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
+    """奇兽花园选择上报:状态容器零写。applied 出口构造后果声明(纯画面转移 trigger='',
+    next_screen = 当前节点屏——面板由游戏按档位/能量弹出,不走 overlay 登记簿,
+    ``SCREEN_CHANGE_KINDS`` 不扩)。为什么零写:招聘结果(入住/道具进道具行/升星)没有 game state
+    字段可写,写了就是编造;「已招名单」读横幅线 ``gs.chimera_garden``,不自己攒。"""
+    return _report_zero_write(gs, param, sig, 'zero_write(pick_chimera)',
+                              decl=WorldDecl(next_screen=node_screen_now(gs), trigger=''))
+
+
 
 def report_action_pick_partner_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """列车同行伙伴选择上报:状态容器零写。applied 出口构造后果声明
