@@ -309,16 +309,18 @@ function Do-Remove {
     # 先删测试树(它位于主仓树内部),再删主仓树。
     # 两处都用 --force 交给 git:真实脏(.debug 未抢救 / 工作树不干净)已由上面三道守卫拦下;
     # git 自家的检查会把「嵌套测试树目录消失导致的 gitlink 删除态」也判成脏——那是本方案的预期噪声。
+    # 两处都开 core.longpaths:树里跑过 uv 的话,虚拟环境带超过 260 字符的路径(PySide6 的 qml 目录),
+    # 不开 git 报 Filename too long——而且它先解除登记再删目录,失败时目录整棵残留成没有登记的孤儿目录
     $forceArgs = @('--force')
+    $removeArgs = @('-c', 'core.longpaths=true', 'worktree', 'remove')
 
-    # 先删测试树(它位于主仓树内部),再删主仓树
     if (Test-Path -LiteralPath $testWtPath) {
         Info "删除测试树:$testWtPath"
-        Invoke-Git -Repo $testRepo -Arguments (@('worktree', 'remove') + $forceArgs + @($testWtPath)) | Out-Null
+        Invoke-Git -Repo $testRepo -Arguments ($removeArgs + $forceArgs + @($testWtPath)) | Out-Null
     }
     if (Test-Path -LiteralPath $wtPath) {
         Info "删除主仓树:$wtPath"
-        Invoke-Git -Repo $repo -Arguments (@('worktree', 'remove') + $forceArgs + @($wtPath)) | Out-Null
+        Invoke-Git -Repo $repo -Arguments ($removeArgs + $forceArgs + @($wtPath)) | Out-Null
     }
 
     # 分支:先试安全删除(-d 拒绝未合并分支,防丢引用),失败且未 -Force 则保留并报错
