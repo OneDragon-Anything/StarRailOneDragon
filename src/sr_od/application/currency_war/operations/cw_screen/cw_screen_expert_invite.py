@@ -28,12 +28,16 @@ prep 实体面卡片分支(原备战环入口清场段代发撤销)——本 op 
 
 形态(screens/op-layer.md 两 node 形态):观察 node + 决策动作 node 两
 段直继承 SrOperation。观察 node = 弹窗在场门(标识-专家邀请函,miss =
-round_fail 返回主循环重新识别)+ 弹窗载体一次读(四卡区羁绊解析 + 四卡区
-中心与现金为王点解算 + 上阵阵容的羁绊计数(取自状态容器,不读画面),
-入口帧一次读)→
+round_fail 返回主循环重新识别)+ 调底层函数 ``observe_expert_invite_screen``
+一次(认一遍 + 上报,识别单一源与画面观察器共用;读法住
+``obs/cw_expert_invite_obs``:四卡区羁绊解析〔全屏 OCR 一次,各卡取落在区内
+的文本,三级解析:命中羁绊注册表 → 含注册表键 → 角色名取首个羁绊〕+ 四卡区中心
+与现金为王点解算;上阵阵容的羁绊计数不读画面、取自状态容器按上阵行现算,
+没有对局上下文 = 空表)→
 ``report_screen_expert_invite_obs`` 落状态容器 ``expert_invite``(payload 打包:
 card_bonds/board/card_points/cash_point 四字段同门一并上报,op-layer.md
-选择坐标观察上报)→ obs 挂实例属性进决策 node。决策动作 node = 重入
+选择坐标观察上报;卡区或现金区没建档 = 观察失败 round_fail 零写零上报)
+→ obs 挂实例属性进决策 node。决策动作 node = 重入
 裁决顶部(选卡点击已发 → 弹窗不在 = 选卡落地 → 此刻才写 chosen_expert +
 现金为王到账登记 + success 返回主循环;在 = 点击未落地 → 清标志重走)→ 决策从
 状态容器零参读(两守卫:返回词表外/None = 具名 fail 零盲发;idx 域外 = 守卫
@@ -46,67 +50,36 @@ ConfirmExpertCash 逻辑推进 = gold +4 直推);本屏 sim 分支 = 不适用(s
 `test_cw_screen_expert_invite.py`(观察上报的羁绊计数取自状态容器;上阵行给定
 → 选卡结果与三级判据一致,见 screens/expert_invite.md §9)。
 """
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_screen_report.expert_invite import (
     CwScreenExpertInviteObs,
-    report_screen_expert_invite_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickExpertInviteParam,
 )
+from sr_od.application.currency_war.obs.cw_expert_invite_obs import CARD_AREAS
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_expert_invite_observer import (
+    observe_expert_invite_screen,
+)
 from sr_od.context.sr_context import SrContext
+
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 #: 专家邀请函弹窗画面(assets/game_data/screen_info/currency_war_expert_invitation.yml)
 INVITE_SCREEN: str = '货币战争-备战-专家邀请函'
 #: 弹窗 id_mark area(画面身份判定)
 INVITE_MARK_AREA: str = '标识-专家邀请函'
-#: 四张角色卡 area(点选目标与 OCR 分区);现金为王单独一个 area
-CARD_AREAS: tuple[str, ...] = ('卡-1', '卡-2', '卡-3', '卡-4')
-CASH_AREA: str = '卡-现金为王'
-
-
-def _resolve_card_bonds(ctx: SrContext, screen, card_area: str) -> str | None:
-    """单卡区域内 OCR → 该卡的有效羁绊名(无依据 → None)。
-
-    解析优先级:① 文本命中羁绊注册表键(trait_by_name,阵营/流派标签,如「能量」「追击」);
-    ② 文本含羁绊注册表键(OCR 噪声容错);③ 文本 = 角色注册表名 → 取其首个
-    羁绊(factions 优先,空则 schools)。全部未命中 → None(策略层走兜底)。
-    """
-    from sr_od.application.currency_war.data.cw_chars import get_char
-    from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
-    from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect
-
-    rect = _area_rect(ctx, card_area, INVITE_SCREEN)
-    if rect is None:
-        return None
-    ocr = ctx.ocr_service.get_ocr_result_list(screen, crop_first=False)
-    texts: list[str] = []
-    for o in ocr:
-        t = (o.data or '').strip()
-        if not t:
-            continue
-        cx, cy = o.x + o.w // 2, o.y + o.h // 2
-        if rect.x1 <= cx <= rect.x2 and rect.y1 <= cy <= rect.y2:
-            texts.append(t)
-    for t in texts:
-        if t in trait_by_name:
-            return t
-    for t in texts:
-        hit = next((f for f in trait_by_name if f in t), None)
-        if hit is not None:
-            return hit
-    for t in texts:
-        ch = get_char(t)
-        if ch is not None:
-            if ch.factions:
-                return ch.factions[0]
-            if ch.schools:
-                return ch.schools[0]
-    return None
 
 
 class CwScreenExpertInvite(CwOperation):
@@ -130,53 +103,28 @@ class CwScreenExpertInvite(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """弹窗在场门 + 弹窗载体一次读 → report 落状态容器。
+        """弹窗在场门 + 调底层函数一次(认一遍 + 上报)→ 决策动作。
 
-        门 miss = round_fail 早退(与现役首闸同 status:弹窗不在(已被处理 /
-        门外帧弹窗已消失)→ 返回主循环重新识别,外循环按下一帧画面重分发自愈;
-        开卡缺位由备战词表 CwActionOpenBookcardParam 链承接,与本 op 无关)。
-        门后载体一次读(board = 状态容器按上阵行现算的羁绊计数,没有对局对象
-        = {} 的现金为王兜底语义原样携带;四卡
-        区中心与现金为王点观察期解算,坐标随 payload 同门一并上报,
-        op-layer.md §1.1 :35)→ ``report_screen_expert_invite_obs``;match/gs
-        缺席的局外兜底路径跳过 report(无 match 局外不设早退支,用户裁决
-        2026-09-22 全族删门)。"""
+        门 miss = round_fail 早退(弹窗不在 → 返回主循环重新识别,外循环按下一帧画面
+        重分发自愈;开卡缺位由备战词表 CwActionOpenBookcardParam 链承接,与本 op 无关)。
+        门后调底层函数 ``observe_expert_invite_screen``:四卡羁绊解析 + 点击点解算 +
+        上阵羁绊计数(取自状态容器,不读画面;没有对局上下文 = 空表,选卡走「现金为王」兜底)
+        → ``report_screen_expert_invite_obs`` 四字段同门一并写 ``expert_invite``。
+        卡区或现金区没建档 = 观察失败 round_fail 早退、零写零上报。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, INVITE_SCREEN, INVITE_MARK_AREA,
                 crop_first=False).is_success:
             return self.round_fail('选卡入口:邀请函弹窗未现')
-        # 上阵羁绊计数取自状态容器(按上阵行读时现算),不读画面上的羁绊面板;
-        # 没有对局对象 = 空表,选卡走「现金为王」兜底。
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        board: dict[str, int] = dict(_gs.board.value) if _gs is not None else {}
-        card_bonds = [_resolve_card_bonds(self.ctx, screen, a)
-                      for a in CARD_AREAS]
-        # 坐标域生产(类型化载荷生产半,住观察侧;op-layer.md §1.1 :35
-        # 坐标单一真相源 = 观察上报):四卡区中心 + 现金为王点,观察期
-        # area_center 一次解算,值形状 = 1080p 平铺元组。任一卡区建档缺失
-        # = 坐标域转换失败,随名字域同门照报(整域 None——部分列表会错位
-        # idx 坐标系,禁;:34 待修问题已修复批同名同坐标一次落净,不半截收敛)。
-        from sr_od.application.currency_war.kernel.cw_obs_core import area_center
-        card_pts: list[tuple[int, int]] | None = []
-        for _a in CARD_AREAS:
-            _pt = area_center(self.ctx, _a, INVITE_SCREEN)
-            if _pt is None:
-                card_pts = None
-                break
-            card_pts.append((_pt.x, _pt.y))
-        _cash_pt = area_center(self.ctx, CASH_AREA, INVITE_SCREEN)
-        obs = CwScreenExpertInviteObs(
-            on_screen=True, card_bonds=card_bonds, board=board,
-            card_points=card_pts,
-            cash_point=(None if _cash_pt is None
-                        else (_cash_pt.x, _cash_pt.y)),
-            screen=screen)
-        if _gs is not None:
-            report_screen_expert_invite_obs(_gs, obs)
-        self._obs = obs
+        result = observe_expert_invite_screen(self.ctx, screen, session=self._session())
+        if result.areas_missing:
+            return self.round_fail('专家邀请函卡区域没建档(坐标解不出,零写零上报)')
+        self._obs = result.expert_invite
         return self.round_success(wait=0)
+
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=6)
