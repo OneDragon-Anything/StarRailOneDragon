@@ -91,10 +91,12 @@ def _area_rect(ctx: SrContext, name: str, screen_name: str = SCREEN_NAME) -> Rec
     Args:
         screen_name: 画面名(默认备战);事件态画面(投资环境/投资策略等)传其画面名。
     """
-    try:
-        si = ctx.screen_loader.get_screen(screen_name)
-    except Exception:   # 画面没建档:加载器对找不到的画面直接抛异常,这里按缺失处理
+    loader = ctx.screen_loader
+    # 画面没建档时加载器的 get_screen 直接抛异常,先查它在不在加载器的画面表里;
+    # 只把「画面没建档」当缺失,加载器本身坏了照样报错。
+    if screen_name not in loader.screen_info_map:
         return None
+    si = loader.get_screen(screen_name)
     if si is None:
         return None
     area = next((a for a in si.area_list if a.area_name == name), None)
