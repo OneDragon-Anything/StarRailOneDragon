@@ -20,7 +20,7 @@
 - `references/telemetry-reading.md`:实机局数据判读方法论(判读流程与先定标准步骤、查询工具、观察面全量清单、视图覆盖矩阵、采集缺口)。
 - `references/runtime-ops.md`:实机运维细则(启动与重启、早停判据、局间交接序、残局画面清单、监控栈与哨兵脚本组)。
 - `references/data-collection.md`:数据采集全景(生成器族、图鉴实采、运行时钩子、建模增量层、钩子统一使用与产物路径)。
-- `references/equipment-definition.md`:装备定义规范(一件装备的定义分住哪四处、新装备进来的顺序、基础名称名录、角标归识别层、「只能给谁穿」、图标模板、测试和常见错误)。
+- `references/equipment-definition.md`:装备定义规范(一件装备的定义分住四处、加一件装备的八步、注册表 / 基础名称 / 角标 / 只能给谁穿 / 图标 / 测试各自的规矩)。
 - `references/version-update.md`:版本更新时货币战争这一侧的适配方法(场景判型扩充、换赛季重做,按域依赖顺序的 checklist 与验收判据,换赛季特有面,已知坑;总流程挂 sr-od-dev-version-update-adaptation 路由表)。
 - `references/compo-knowledge.md`:阵容知识工程(证据三层、三笔账、提炼与修订与版本重跑流程)。
 - `references/strategy-work.md`:策略工作统一说明(策略是什么与方法主线、改前、开关落地、验证、单帧测试)。

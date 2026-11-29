@@ -175,7 +175,7 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | 阵容定义字段设计(Comp schema 新增/修订/评审) | comp-definition(两条定谳:①不抄攻略三阶段,按终局形态定义,时间过程归策略机制层;②角色靠深入游戏理解逐个敲定(统计只给候选),两层分离=文档层完全理解/实现层策略消费最小集;字段准入五判据;先读再动) | comp-definition |
 | 游戏版本更新(CW 侧适配) | version-update 清单(判型/各域明细/换赛季战役组织;总流程归 sr-od-dev-version-update-adaptation) | version-update |
 | 数据采集 / 版本重采 / 新字段建模 | §3单一源地图·数据行(权威序;生成器分层) | data-collection |
-| 改装备数据 / 加装备 / 加装备基础名称 / 改「只能给谁穿」/ 改装备识别 | 改前必读 [references/equipment-definition.md](references/equipment-definition.md)(一件装备的定义分住哪四处、基础名称和穿戴限制分开、角标归识别层、图标入库的先后、常见错误) | equipment-definition |
+| 改装备数据 / 加装备 / 加装备基础名称 / 改「只能给谁穿」/ 改装备识别 | 改前必读 [references/equipment-definition.md](references/equipment-definition.md)(一件装备的定义分住四处;加一件装备的八步;注册表、基础名称、角标、只能给谁穿、图标、测试各自的必须和禁止) | equipment-definition |
 | 改用户配置字段(增/删/语义) | 改前必读 [references/config.md](references/config.md)(归属判据红线:用户会因个人目的想改它吗;转向轴四类×三档语义表) | config |
 | 改 game state(写入入口 / 上报函数 / 字段增删) | 改前必读 [references/game-state.md](references/game-state.md)(三种来源与对账 / 上报函数族形态 / 字段设计纪律) | game-state |
 | 改状态流水 / 判读方法(行结构 / 渠道签名 / 版本号 / 落盘 / 寿命清理) | 改前必读 [references/journal.md](references/journal.md)(两种行型 / 签名字段面 / 单版本事务 / 三道判据滚动清理 / 常开装配) | journal |
