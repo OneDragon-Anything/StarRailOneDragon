@@ -8,8 +8,8 @@
 「机心巧匠」(玩家 skill 机制篇)——代码族词根 = ``machinist_module``,画面 op 类名 =
 ``CwScreenMachinistModuleSelect``。
 
-候选定位依据(标定 = 探索报告 explore.md §1 OCR 行位置表与像素试探,证据帧目录
-``.debug/autonomous/2026-11-19-cw-exit-insurance/manual-onboarding/machinist-module/``):
+候选定位依据(标定 = 三帧实机证据帧的 OCR 行位置实测与像素试探,证据帧 =
+测试仓 fixture ``sr-od-test/screens/货币战争-备战-机心巧匠改装/``):
 候选卡数 3/4 随局变、卡位随候选数重排(三卡间距 397 / 四卡间距 298),固定卡位 area 只对
 三卡形态成立——识别依据放「候选卡带」内的纵向子带文字 + 卡底白描边几何,不放固定矩形:
 效果行 y 258–335、卡名行 y 361–389、详情钮 y 410–440、卡底描边 y 396–398 四带互不覆盖
@@ -40,14 +40,14 @@ A_CANDIDATE_BAND: str = '候选卡带'
 A_RED_BAR: str = '红提示条'
 
 #: 子带(相对「候选卡带」顶边 y=150 的纵带,像素):卡名 / 效果 / 详情 / 卡底描边。
-#: 标定依据 = explore.md §1:卡名行画面 y 361–389、效果行 258–335、详情钮 410–440、
+#: 标定依据 = 证据帧实测:卡名行画面 y 361–389、效果行 258–335、详情钮 410–440、
 #: 卡底描边 396–398;带留上下余量。
 NAME_BAND: tuple[int, int] = (205, 245)
 DESC_BAND: tuple[int, int] = (95, 195)
 DETAIL_BAND: tuple[int, int] = (255, 295)
 #: 描边带下沿从 391 起而非卡名行末(389–391 之间):**带内禁含任何文字行**——卡名是
 #: OCR 可读的白字,带内混入文字行时未选卡的卡名列可能拼出假描边段;描边本体
-#: y 396–398 在带内仍完整覆盖(explore.md §1 像素试探:已选帧描边段 284 px,
+#: y 396–398 在带内仍完整覆盖(证据帧像素试探:已选帧描边段 284 px,
 #: 两张未选帧该带零近白)。
 BORDER_BAND: tuple[int, int] = (241, 256)
 
@@ -56,7 +56,7 @@ _NAME_MIN_CJK: int = 2
 #: 同一卡名被拆成多段时并簇的横距上限(像素):同一卡内分段相距远小于相邻卡间距
 #: (四卡 298 / 三卡 397,均 ≫ 60)。
 _CLUSTER_GAP_PX: int = 60
-#: 描边判定:近白 = 三通道全部 > 本值(explore.md §1 像素试探:描边 BGR > 225,
+#: 描边判定:近白 = 三通道全部 > 本值(证据帧像素试探:描边 BGR > 225,
 #: 两张未选帧零近白)。
 _BORDER_WHITE_MIN: int = 225
 #: 描边段最短连续宽度(像素):实测描边 284 px,短于卡宽的杂散亮段不计。
@@ -171,7 +171,7 @@ def _owner_right(cxs: list[int], x: int) -> int | None:
     比第一个候选还靠左 → None。
 
     依据:卡名左对齐(行首 = 卡左 + 6~8),角标右对齐在卡右缘、详情钮在卡中心——
-    两者的中心 x 都落在「本卡卡名中心 ≤ x < 下一卡卡名中心」区间(explore.md §1:
+    两者的中心 x 都落在「本卡卡名中心 ≤ x < 下一卡卡名中心」区间(证据帧实测:
     三卡卡 1 名心 513 < 详情 657 < 角标 814 < 下一卡名心 910;四卡同款)。
     """
     owner: int | None = None
@@ -187,7 +187,7 @@ def _owner_nearest(cxs: list[int], x: int) -> int:
     为什么不用右侧规则:效果行行首 = 卡左 + 5 < 卡名中心,读法消费的是 OCR 结果
     **中心 x**——短行(行宽 ≲ 卡名宽)的中心会落到本卡卡名中心左侧,右侧规则会归给
     左邻或丢弃;最近规则只要求行文本不越出本卡横向范围(等价于以相邻卡名中心的中点
-    作分界),三卡/四卡两形态的全部效果行实测都满足(explore.md §1:行首 ≈ 卡左 + 5,
+    作分界),三卡/四卡两形态的全部效果行实测都满足(证据帧实测:行首 ≈ 卡左 + 5,
     行尾 ≤ 卡右 − 20)。
     """
     best = 0
@@ -282,6 +282,7 @@ def read_machinist_module_frame(ctx: SrContext, screen: MatLike
 
     # 2. 价格:卡名带内、归一后恰是 1 个数字字符的结果,按右侧规则归属;
     #    同候选多条取 x 最大者;没读到 = None(不伪造 0)。
+    cost_x_of: dict[int, int] = {}   # 候选下标 → 已挂价格行的中心 x(同候选多条比 x 用)
     for t, x, y in rows:
         t = t.strip()
         if not (NAME_BAND[0] <= y - rect.y1 <= NAME_BAND[1]):
@@ -292,9 +293,9 @@ def read_machinist_module_frame(ctx: SrContext, screen: MatLike
         owner = _owner_right(cxs, x)
         if owner is None:
             continue
-        cur = reading.candidates[owner]
-        if cur.cost is None or x > cxs[owner]:
-            cur.cost = cost
+        if owner not in cost_x_of or x > cost_x_of[owner]:
+            cost_x_of[owner] = x
+            reading.candidates[owner].cost = cost
 
     # 3. 效果原文:效果带内结果按最近规则归属,按 (cy, cx) 排序拼接为 desc
     #    (画面原文,不归一)。
