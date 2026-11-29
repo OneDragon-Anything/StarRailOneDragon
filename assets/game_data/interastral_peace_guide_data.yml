@@ -198,6 +198,12 @@
 
         - mission_name: "毁灭之蕾"
           show_in_power_plan: true
+          display_name: "毁灭-渡画泉隐"
+          region_name: '渡画泉隐'
+          power: 10
+
+        - mission_name: "毁灭之蕾"
+          show_in_power_plan: true
           display_name: "毁灭-麟渊境"
           region_name: '麟渊境'
           power: 10
@@ -433,6 +439,12 @@
           show_in_power_plan: true
           display_name: "风-巽风之形"
           region_name: "铆钉镇"
+          power: 30
+
+        - mission_name: "吞噬之形"
+          show_in_power_plan: true
+          display_name: "量子-吞噬之形"
+          region_name: "渡画泉隐"
           power: 30
 
         - mission_name: "吞噬之形"
