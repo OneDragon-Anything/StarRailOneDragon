@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 
 from cv2.typing import MatLike
 
+from one_dragon.base.geometry.rectangle import Rect
+from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
 from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect
@@ -45,7 +47,7 @@ class ExpertInviteFrameReading:
         return self.card_points is None or self.cash_point is None
 
 
-def _texts_in_rect(ocr: list, rect) -> list[str]:
+def _texts_in_rect(ocr: list[OcrMatchResult], rect: Rect) -> list[str]:
     """全屏 OCR 结果里中心落在 ``rect`` 内的文本(非空、剥离空白)。"""
     texts: list[str] = []
     for o in ocr:
