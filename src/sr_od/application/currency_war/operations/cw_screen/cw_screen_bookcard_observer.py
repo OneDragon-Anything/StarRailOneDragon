@@ -148,13 +148,14 @@ class BookcardObserver(CwScreenObserverBase[BookcardObservation]):
         return observe_bookcard_screen(ctx, image, session=session)
 
     def unwritten_reason(self, obs: BookcardObservation) -> str | None:
-        """没读到卡、纠不回名单、星徽卡区域没建档的那一帧没写;读数照样给 agent。"""
+        """没读到卡、纠不回名单、星徽卡区域没建档的那一帧没写;读数照样给 agent。
+        缺档排最前:它是持久配置态(每帧都缺),比这一帧恰好没读到卡更该先暴露。"""
+        if obs.cards_missing:
+            return CARDS_UNARCHIVED_REASON
         if obs.cards_unread:
             return CARDS_UNREAD_REASON
         if obs.factions_unlisted:
             return FACTIONS_UNLISTED_REASON
-        if obs.cards_missing:
-            return CARDS_UNARCHIVED_REASON
         return None
 
     def extras_of(self, obs: BookcardObservation) -> dict:

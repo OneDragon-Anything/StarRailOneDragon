@@ -34,13 +34,11 @@ CARD_AREAS: tuple[str, ...] = ('星徽卡-1', '星徽卡-2', '星徽卡-3', '星
 #: sorted 定序保证同分取注册表序首个,确定性不随 dict 迭代序漂移)。
 FACTION_NAMES: list[str] = sorted(trait_by_name)
 #: 观察标准化门第二段 LCS 相似阈值(LCS 占比,相对注册表名长度;取值同装备名收敛批
-#: 门槛 = 0.75——阵营名「昼之半神/夜之半神」仅一字差,降阈值 = 放行邻项错配,
-#: 点卡即选不可逆)。
+#: 门槛 = 0.75——注册表里一字之差的共享词素族,降阈值 = 放行邻项错配,点卡即选不可逆)。
 FACTION_LCS_THRESHOLD: float = 0.75
 #: 观察标准化门第二段歧义拒判分差(与阈值同量纲;判据 = 过阈值的最高分与次高分之差,
-#: 低于本差 = 注册表内歧义不可分辨 → 转换失败,禁直接取最高分):「昼之半神/夜之半神」
-#: 共享词素族,单字误读可对两名同分 0.75(阈值为横杆),近分必有误读禁猜;取值同投资环境
-#: 屏先例 0.15。
+#: 低于本差 = 注册表内歧义不可分辨 → 转换失败,禁直接取最高分):共享词素族单字误读可对
+#: 两名同分(阈值为横杆),近分必有误读禁猜;取值同投资环境屏先例 0.15。
 FACTION_LCS_AMBIGUITY_MARGIN: float = 0.15
 
 
@@ -53,7 +51,8 @@ class BookcardFrameReading:
         cards: 过完标准化门的卡 ``[(阵营规范名, x 中心)]``,与 ``raw_cards`` 同序。
             任一张纠不回 / 多张归到同一个名字 = 空表(整帧观察失败,看 ``standardize_failed``)。
         points: 各卡的点击点 ``(x, y)``,与 ``cards`` 同序等长;x = OCR 读到的卡名中心,
-            y = x 最近那张「星徽卡-N」的建档中心。任一「星徽卡-N」区域没建档 = None。
+            y = x 最近那张「星徽卡-N」的建档中心。任一「星徽卡-N」区域没建档 = None(看
+            ``cards_missing``,一张卡都没读到时也报);标准化失败时是空表(不与缺档混淆)。
     """
 
     raw_cards: list[tuple[str, int]] = field(default_factory=list)
@@ -67,8 +66,9 @@ class BookcardFrameReading:
 
     @property
     def cards_missing(self) -> bool:
-        """「星徽卡-N」区域没建档,点击点产不出来。"""
-        return bool(self.cards) and self.points is None
+        """「星徽卡-N」区域没建档,点击点产不出来。一张卡都没读到时同样报缺档——缺档是
+        持久配置态,不该因为这一帧恰好没读到卡就把诊断信号吞掉(空读另有 ``cards_unread``)。"""
+        return self.points is None
 
 
 def read_card_factions(ctx: SrContext, screen: MatLike) -> list[tuple[str, int]]:
@@ -89,11 +89,12 @@ def read_card_factions(ctx: SrContext, screen: MatLike) -> list[tuple[str, int]]
 def standardize_faction(name: str) -> str:
     """观察标准化门:画面上的阵营名 → 羁绊注册表规范名。
 
-    两段转换:①空白剥离后精确命中 ``trait_by_name``;②不中再 LCS 相似
+    两段转换:①精确命中 ``trait_by_name``;②不中再 LCS 相似
     (阈值 :data:`FACTION_LCS_THRESHOLD` ∧ 最高分与次高分差 ≥ :data:`FACTION_LCS_AMBIGUITY_MARGIN`
     ——分差过近 = 注册表内歧义不可分辨,禁直接取最高分)。两段皆不中或歧义 = 转换失败,返回 ''。
+    只剥首尾空白(读链已做),内部空白不剥:注册表名无空格,带内部空格的读数走 LCS 按分数判。
     """
-    word = ''.join((name or '').split())
+    word = (name or '').strip()
     if not word:
         return ''
     if word in trait_by_name:
@@ -138,9 +139,9 @@ def read_bookcard_frame(ctx: SrContext, screen: MatLike) -> BookcardFrameReading
     for name, x in raw:
         canon = standardize_faction(name)
         if not canon:
-            return BookcardFrameReading(raw_cards=raw)
+            return BookcardFrameReading(raw_cards=raw, points=[])
         resolved.append((canon, x))
     if len({n for n, _ in resolved}) != len(resolved):
-        return BookcardFrameReading(raw_cards=raw)
+        return BookcardFrameReading(raw_cards=raw, points=[])
     return BookcardFrameReading(raw_cards=raw, cards=resolved,
                                 points=resolve_option_points(ctx, resolved))
