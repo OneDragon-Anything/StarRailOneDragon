@@ -1514,28 +1514,23 @@ def _wearable_gate_ok(worn_all: list[str], char: str, item: str) -> bool:
       读法定案前取最保守「身上有任意件即拒」(真值读法空间「全空 vs
       ≥2 空槽」两读法下有件均拒,保守缺省无需先行定案);新件漏建模由
       互检显警兜(消费点 = equip_allocation 头部,禁解析散文)。
-    - **谓词三(件级/类别专属可穿性门)→ 拒**:fail-closed 白名单双键(结构化
-      载体 data/cw_equipment_wear_rules_data)。件级门 ``ITEM_WEAR_GATES``
-      先查(更具体层):银狼专属 10 件,白名单 = 银狼 + 银狼LV.999
-      【口述·权威 2026-09-18 定案 + 实机实证:run_20260918_075416 分身
-      墨镜Max 拖丹恒·饮月静默不生效→失配告警停局;拖错角色 = 游戏静默拒
-      无反馈,装备滞留 owned】。类别门 ``CATEGORY_WEAR_GATES`` 后查:
-      骇客类,同源定案(假说期「仅银狼LV.999」按口述扩圈为两角色)。
-      任一命中且 char 不在名单即拒;白名单外恒拒(fail-closed 结构不变:
-      错杀 = 件滞留 owned;漏放 = 白拖 + 拉黑记忆污染 + 永久滞留,
-      前者严格小)。
+    - **谓词三(只能给谁穿)→ 拒**:单源 = data/cw_equipment_wear_rules_data 的
+      ``WEAR_ONLY_BY``,查法和认装备读数、查询工具同一个函数(``char_wears``)。
+      按这件装备叫得出的每个名字(装备名、类别)查,登记了的限制每条都要满足——
+      角色在名单里,或角色的羁绊在名单里。错杀 = 件滞留 owned;漏放 = 游戏静默拒、
+      白拖 + 失配告警,前者严格小,所以登记了的限制一律拦。机器人手里记的装备不带
+      角标,形态上的限制(阿哈装备)这一路查不到。
 
     已知输入失真面(部分有效申报):谓词一/二的 worn 输入与容量扣减同源
     (below-avatar 画面现读),read_row_equipped mini icon 漏读(3 件读 1 实证)
     使 worn 缩水 → 漏读帧拦不全;识别面批收束前谓词部分有效,禁把漏读帧
     的漏拦读成谓词无效。
     """
-    from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
     from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import (
-        CATEGORY_WEAR_GATES,
         EQUIP_WEAR_PREREQUISITES,
-        ITEM_WEAR_GATES,
         WEAR_PREREQ_EMPTY_SLOTS,
+        char_wears,
+        equip_names,
     )
     from sr_od.application.currency_war.data.cw_synthesis import (
         expand_worn_products,
@@ -1549,17 +1544,8 @@ def _wearable_gate_ok(worn_all: list[str], char: str, item: str) -> bool:
     entry = EQUIP_WEAR_PREREQUISITES.get(item)
     if entry is not None and entry.predicate == WEAR_PREREQ_EMPTY_SLOTS and worn_all:
         return False
-    # 谓词三:件级专属门(per-item 白名单,先查更具体层)→ 类别可穿性门
-    # (fail-closed 白名单);任一命中且 char 不在名单即拒
-    _gate = ITEM_WEAR_GATES.get(item)
-    if _gate is not None and char not in _gate:
-        return False
-    eq = EQUIPMENTS.get(item)
-    if eq is not None:
-        allowed = CATEGORY_WEAR_GATES.get(eq.category)
-        if allowed is not None and char not in allowed:
-            return False
-    return True
+    # 谓词三:只能给谁穿(登记了的每条限制都要满足)
+    return char_wears(char, equip_names(item))
 
 
 def _iter_deployed_rows(view) -> list[tuple[str, int, object]]:
@@ -1713,8 +1699,8 @@ def equip_allocation(comp: Comp | None,
     模块级 ``_wearable_gate_ok``,docstring 载三谓词全文与证据分级):对游戏
     以概率 1 拒收的 (件,角色) 对,分配前排除严格支配分配后重试——谓词一:同名∧
     非两基础件合成图谱对 / 谓词二:件专属前置(「需要空装备栏」族,结构化载体
-    data/cw_equipment_wear_rules_data)/ 谓词三:件级/类别专属可穿性门 fail-closed(银狼专属 10 件白名单 = 银狼 + 银狼LV.999,
-     2026-09-18 口述定案)。与
+    data/cw_equipment_wear_rules_data)/ 谓词三:只能给谁穿(同一张表的 ``WEAR_ONLY_BY``,
+    登记了的每条限制都要满足)。与
     ``_pairing_ok``/``_emblem_ok`` 同构并列,被拦件**留 pool**(跳过=留
     owned,不 pop 丢弃);谓词一拦域与配对守卫例外①②适用范围显式互斥(两域交=空,
     同名自配对合法穿着即合成通道不拦)。消费位 = key 环/core 吃满/非 core

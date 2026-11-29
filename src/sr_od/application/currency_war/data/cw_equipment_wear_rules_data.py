@@ -1,37 +1,38 @@
-"""装备穿戴规则结构化载体(件专属前置 + 件级/类别可穿性门;分配可行性谓词判据源)。
+"""装备穿戴规则:谁能穿、什么条件下才能穿。手工维护,不是生成器产物。
 
-**与 cw_equipment_data.py 的关系**(先例 =
-affix_wear_semantics_data.py ↔ affix_effects_data.py):``EQUIPMENTS`` = 真值源
-(生成器产物,勿手改);本文件 = 独立结构化条目,手工维护、非散文解析、非生成器
-产物——结构化字段混入生成器文件会被下次重写冲掉,故独立承载。
-``name``/``prose_ref`` = 装备规范名基准,指向 ``EQUIPMENTS`` 同名键(行号随生成器
-重写下移不稳定,名基准稳定)。
+机器人分配装备、认装备的读数、查询工具都只查这里,别处不另写名单。
 
-**交叉核对义务**:注册表 effect 散文 = 前置措辞真值;本文件结构值 = 带交叉核对义务的派生
-建模。游戏改前置措辞 → ``check_equipment_wear_rule_coverage`` 显警 + 测试仓交叉核对锁
-(test_equip.py 穿戴规则交叉核对锁)拦截,禁静默沿用。
+两张表,别混:
 
-**v4.7 换赛季形态(门侧清空/前置保留)**:官方注册表单源重灌(105 官方 + 11
-派生简易)后,门侧三常量清空——银狼专属 10 件、「骇客」类别键、白名单两角色
-全部不在 v4.7 官方名单,防误拖保护对象消失(不存在误拖场景,保护缺位影响
-趋零)。前置表保留:「随便骰子」(id 35030404,进阶装备)与「随便骰子·特权」
-(id 35040404,特权装备)在库,effect 均含「需要空装备栏」,骰子防线继续
-有效。互检函数骨架完整保留:正向向继续为新件漏建模兜底(新注册表 effect
-命中关键词且无条目即显警),门孤儿向随空表自然归零。
-**门重建条件(三常量回填前提)**:实机/实战数据工程——新赛季专属件清单
-(拖拽静默拒逐件取证)+ 可穿性白名单口述/实证,拿到取证后按旧形态回填;
-回填前禁凭旧赛季记忆直接复原(对象名单已换血,旧门键对本季恒放行或恒拒
-皆错)。事件卡文装备识别锚(cw_events ``_PLANNER_EQUIP_ANCHORS``)以门键集
-为源,随门重建自动恢复。
+1. ``WEAR_ONLY_BY``:只能给谁穿。键是这件装备叫得出的任何一个名字——装备名、类别名、形态名(类别和形态的
+   名字见 ``cw_equipment_basic_names_data`` 的基础名称名录);值是能穿的范围:角色名或羁绊名,**空集合 = 谁都不能穿**。
+   一件装备叫得出几个名字就查几条,登记了的限制**每条都要满足**:超载能源模块既是「列车改件」又是它自己,
+   两条都满足的只有帕姆王;带面具的以太钻头多了「阿哈装备」这个名字,谁都不能穿,不带面具的照旧。
+   查法一律走本文件的 ``wear_check``(读数用)和 ``char_wears``(判定用)。
+2. ``EQUIP_WEAR_PREREQUISITES``:穿戴前置。不是「谁能穿」,是「什么条件下才能穿」(随便骰子要空装备栏)。
 
-**消费位**:kernel/cw_comps._wearable_gate_ok(``equip_allocation`` 分配前排除)。
-禁散落硬编码(前置/可穿性建模单一源 = 本文件)。
+登记条件:有效果原文,或者负责人裁定。没登记不等于谁都能穿——这张表是「查到了才写」。
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
+from sr_od.application.currency_war.data.cw_chars import (
+    CHARACTER_ROSTER,
+    SYSTEM_UNIT_ROSTER,
+    get_char,
+)
+from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
+    EQUIP_BASIC_NAMES,
+    basic_names_of,
+)
+from sr_od.application.currency_war.data.cw_equipment_data import (
+    EQUIP_ALIASES,
+    EQUIPMENTS,
+    get_equip,
+)
+from sr_od.application.currency_war.data.cw_traits_data import TRAITS
 
 #: 前置类型:「需要空装备栏才能装备」族(注册表 随便骰子/随便骰子·特权 effect
 #: 原文,v4.7 注册表恰 2 处)。判定读法空间 =「全空 vs ≥2 空槽」(「≥1 空槽」读法
@@ -63,52 +64,97 @@ EQUIP_WEAR_PREREQUISITES: dict[str, EquipmentWearRule] = {
         name='随便骰子·特权', predicate=WEAR_PREREQ_EMPTY_SLOTS, prose_ref='随便骰子·特权'),
 }
 
-#: 银狼专属白名单(件级门/类别门共用单一源;v4.7 换赛季清空:银狼/
-#: 银狼LV.999 均不在 v4.7 角色名单,白名单随门侧清空。旧定案「银狼专属
-#: 装备两个都行」的两角色口径在门重建取证后随本表回填;空 frozenset =
-#: 门判据恒放行)。
-YINLANG_WEAR_ALLOWLIST: frozenset[str] = frozenset()
+#: 只能给谁穿:名字 → 能穿的范围(角色名或羁绊名);空集合 = 谁都不能穿。
+#: 键可以是装备名、类别名、形态名;每条写明依据。
+WEAR_ONLY_BY: dict[str, frozenset[str]] = {
+    # —— 按类别 ——
+    # 官方羁绊档位原文叫它「羁绊专属改件」,只说出现条件、没写谁能穿;「只能给开拓银轨的角色装备」是负责人说的。
+    '列车改件': frozenset({'开拓银轨'}),
+    # 官方羁绊简介原文:「获得仅供【黄金大饭店】角色穿戴的招牌菜改件」。
+    '餐品改件': frozenset({'黄金大饭店'}),
+    # 负责人说的是「类似的还有银狼的」,没点名是哪一个;资料站「适配角色」一栏写银狼LV.999,没有「仅限」字样。
+    # 上赛季负责人口述过银狼和银狼LV.999 都能穿(docs/game/currency_war/research/equipment_mechanics.md 第 8 节);
+    # 普通银狼本赛季不在角色名单里,它回来时要把「银狼」补进名单。
+    '骇客改件': frozenset({'银狼LV.999'}),
+    # —— 按装备名 ——
+    # 官方数据里登记的赛飞儿固有装备。
+    '翻飞之币': frozenset({'赛飞儿'}),
+    # BWIKI 描述原文第一句「仅限帕姆王穿戴」;这两件是不是装备待实机确认。
+    '超载能源模块': frozenset({'帕姆王'}),
+    '进化改装模块': frozenset({'帕姆王'}),
+    # —— 按形态 ——
+    # 负责人说的:阿哈装备不能穿在角色身上(只能拖给阿哈,或者卖掉)。
+    '阿哈装备': frozenset(),
+}
 
-#: 件级可穿性门(fail-closed 白名单):装备规范名 → 允许装备该件的角色名单
-#: (精确规范名)。已登记条目之外恒可穿(门只辖本表键 = 开方向;新类别若
-#: 出现拒收证据,先取证回填再消费,禁散落判断)。
-#:
-#: v4.7 换赛季清空:旧 10 件银狼专属装备(分身墨镜族/数据拷贝仪族/病毒
-#: 防火墙族/破解芯片/管理员手套ProMax/欢愉卡带Max)全部不在官方名单,
-#: 防误拖保护对象消失。为何件级而非类别级(重建时沿用):专属限制不在
-#: 注册表 effect 散文里(游戏文本未写明),证据 = 口述 + 实机拖拽取证,
-#: 类别粒度罩不住,必须逐件登记;条目对本表孤儿向的互检义务见
-#: ``check_equipment_wear_rule_coverage``(限制本身豁免散文措辞核对)。
-ITEM_WEAR_GATES: dict[str, frozenset[str]] = {}
 
-#: 类别可穿性门(fail-closed 白名单):类别 → 允许装备该类装备的角色名单
-#: (精确规范名)。已登记类别之外恒可穿(门只覆盖本表键 = 开方向)。
-#:
-#: v4.7 换赛季清空:旧键「骇客」不在官方 7 类(进阶装备/特权装备/星徽/
-#: 餐品改件/列车改件/宝钻/固有装备),消费面查旧类名恒空集、静默失效。
-#: 重建条件 = 实机确认 v4.7 新类别的可穿性限制(餐品改件/列车改件能否
-#: 穿角色等语义挂账实机确认)后按旧形态回填。
-CATEGORY_WEAR_GATES: dict[str, frozenset[str]] = {}
+def equip_names(name: str, badge: str = '') -> list[str]:
+    """一件装备叫得出的全部名字,去掉重复:装备名(写别名也对回装备名)、它的类别、认出角标时带的形态。
+
+    名字认不出(``name`` 空)就只有角标带来的那个名字;什么都没有 → 空列表。
+    """
+    eq = get_equip(name) if name else None
+    names = [eq.name] if eq is not None else []
+    return names + [n for n in basic_names_of(eq.name if eq is not None else '', badge) if n not in names]
+
+
+def restrictions_of(names: Iterable[str]) -> tuple[frozenset[str], ...]:
+    """这些名字里登记了的「只能给谁穿」,一条一份(按名字先后);没登记的名字不产生限制。"""
+    return tuple(WEAR_ONLY_BY[n] for n in names if n in WEAR_ONLY_BY)
+
+
+def wear_check(name: str, badge: str = '') -> tuple[list[str], bool | None]:
+    """这件装备「只能给谁穿」和「能不能穿」,给读数和查询工具用。
+
+    返回 ``(名单, 能不能穿)``。名单 = 各条限制的并集(羁绊名或角色名),没有限制时是空列表。
+    能不能穿:登记了限制、且没有「谁都不能穿」那一条 → True;有「谁都不能穿」→ False;没登记限制 → None。
+    None 的意思是没查到,不表示谁都能穿——「谁都不能穿」和「没查到」的名单都是空的,靠这个值区分。
+    """
+    rules = restrictions_of(equip_names(name, badge))
+    who: list[str] = []
+    for rule in rules:
+        who += [x for x in sorted(rule) if x not in who]
+    return who, (all(len(rule) > 0 for rule in rules) if rules else None)
+
+
+def char_bonds(char: str) -> frozenset[str]:
+    """角色的羁绊名(阵营、流派、独立羁绊);查不到这个角色(含系统单位、空名字)→ 空集合。"""
+    c = get_char(char) if char else None
+    if c is None:
+        return frozenset()
+    return frozenset(c.factions) | frozenset(c.schools) | ({c.independent} if c.independent else set())
+
+
+def char_wears(char: str, names: Iterable[str]) -> bool:
+    """这个角色能不能穿这件装备:登记了的每条限制都要满足。
+
+    一条限制的满足 = 角色在名单里,或者角色的某个羁绊在名单里;「谁都不能穿」那一条谁都不满足。
+    ``names`` 用 :func:`equip_names` 算出来的那份。
+    """
+    bonds = char_bonds(char)
+    return all(char in rule or bool(bonds & rule) for rule in restrictions_of(names))
+
+
+def restricted_equipment_names() -> frozenset[str]:
+    """至少有一条「只能给谁穿」限制的装备名(按装备名或按类别登记的都算)。
+
+    形态不算——它不是一件装备。事件卡文认装备名字的名单用它(同一份名单的第二个用处)。
+    """
+    return frozenset(eq.name for eq in EQUIPMENTS.values() if restrictions_of(equip_names(eq.name)))
+
 
 #: 前置措辞检测关键词(取窄防噪声:「需要空装备栏」完整短语)。
 _COVERAGE_KEYWORD: str = '需要空装备栏'
 
 
 def check_equipment_wear_rule_coverage() -> list[str]:
-    """装备注册表 ↔ 结构化载体互检(纯函数;返回警告文案列表,空 = 无缺口)。
+    """装备注册表 ↔ 本文件互检(纯函数;返回警告文案列表,空 = 无缺口)。
 
-    四个方向的显警(显警不拦截,消费点 = ``equip_allocation`` 每次调用头部
-    评估一次;量级 = 注册表件数,零性能顾虑):
-    - 正向:effect 命中前置关键词 ∧ 无同名结构条目 → 疑似新件漏建模;
-    - 反向:前置条目在注册表无同名行 → 孤儿条目(注册表重写后改名/删除);
-    - 措辞交叉核对:前置条目锚定的 effect 不再含关键词 → 前置措辞漂移,
-      须交叉核对后更新结构值;
-    - 门孤儿(件级/类别门):白名单条目在注册表无同名行,或白名单角色名
-      不在 ``cw_dropped_names.GUARD_CHARACTER_ROSTER`` → 注册表/角色表重写
-      改名后条目静默失效(错字角色进白名单 = 该角色恒被拒;专属件被改名
-      = 门对旧名恒放行、新名恒拒)。件级门的散文措辞交叉核对**豁免**
-      (限制不在游戏文本,见 ``ITEM_WEAR_GATES`` 注释),孤儿向是它唯一的
-      互检义务。
+    显警不拦截,消费点 = ``equip_allocation`` 每次调用头部评估一次:
+    - 正向:effect 命中前置关键词 ∧ 无同名前置条目 → 疑似新件漏建模;
+    - 反向:前置条目在注册表无同名行 → 孤儿条目;条目锚定的 effect 不再含关键词 → 措辞漂移;
+    - 「只能给谁穿」表:键必须是装备名(或别名)、类别名或形态名;名单里必须是角色名(含系统单位)或羁绊名——
+      键写错了这条限制永远查不到,名单里的名字写错了那个角色永远被拒。
     """
     warnings: list[str] = []
     for name, eq in EQUIPMENTS.items():
@@ -129,18 +175,12 @@ def check_equipment_wear_rule_coverage() -> list[str]:
                 f'「{_COVERAGE_KEYWORD}」,前置措辞漂移,须对拍后更新)')
         if entry.prose_ref != name:
             warnings.append(f'结构化前置条目[{name}]名参照键错位(prose_ref={entry.prose_ref})')
-    from sr_od.application.currency_war.data.cw_dropped_names import (
-        GUARD_CHARACTER_ROSTER,
-    )
-    for name in ITEM_WEAR_GATES:
-        if name not in EQUIPMENTS:
-            warnings.append(f'件级穿戴门条目[{name}]在装备注册表无同名行(孤儿条目)')
-    _gate_chars: set[str] = set()
-    for _gate in ITEM_WEAR_GATES.values():
-        _gate_chars.update(_gate)
-    for _gate in CATEGORY_WEAR_GATES.values():
-        _gate_chars.update(_gate)
-    for _char in sorted(_gate_chars):
-        if _char not in GUARD_CHARACTER_ROSTER:
-            warnings.append(f'可穿性门白名单角色[{_char}]不在角色注册表(错字或改名)')
+    valid_keys = set(EQUIPMENTS) | set(EQUIP_ALIASES) | set(EQUIP_BASIC_NAMES)
+    valid_who = CHARACTER_ROSTER | SYSTEM_UNIT_ROSTER | {t.trait_name for t in TRAITS.values()}
+    for key, allowed in WEAR_ONLY_BY.items():
+        if key not in valid_keys:
+            warnings.append(f'「只能给谁穿」条目[{key}]不是装备名、类别名或形态名(这条限制永远查不到)')
+        for who in allowed:
+            if who not in valid_who:
+                warnings.append(f'「只能给谁穿」条目[{key}]名单里的[{who}]不是角色名也不是羁绊名(错字或改名)')
     return warnings

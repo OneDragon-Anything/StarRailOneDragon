@@ -20,7 +20,7 @@ from sr_od.application.currency_war.data.cw_equipment_data import (
     EQUIPMENT_ROSTER,
 )
 from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import (
-    ITEM_WEAR_GATES,
+    restricted_equipment_names,
 )
 from sr_od.application.currency_war.kernel.cw_equip_value import (
     equip_generic_value,
@@ -314,12 +314,12 @@ PLANNER_LEG_UPGRADE: str = 'upgrade'
 PLANNER_BRANCH_EQUIP: str = 'equip'
 PLANNER_LEG_UNKNOWN: str = 'unknown'
 
-#: 装备域基准名单单一源 = 银狼专属 10 件穿戴门键集(data/cw_equipment_wear_
-#: rules_data.ITEM_WEAR_GATES——同一名单的第二个消费面,名单收窄/扩圈自动
-#: 跟随;禁复制名单成第二源)。longest-first 排序 = 构建期定序,「分身墨镜
-#: Max」先于「分身墨镜」受检(防短名截胡归一)。
+#: 装备域基准名单单一源 = 有「只能给谁穿」限制的装备名(data/cw_equipment_wear_
+#: rules_data.restricted_equipment_names——同一名单的第二个消费面,名单收窄/扩圈自动
+#: 跟随;禁复制名单成第二源)。longest-first 排序 = 构建期定序,长名先于短名受检
+#: (防短名截胡归一)。
 _PLANNER_EQUIP_ANCHORS: tuple[str, ...] = tuple(
-    sorted(ITEM_WEAR_GATES, key=len, reverse=True))
+    sorted(restricted_equipment_names(), key=len, reverse=True))
 
 #: 注册表相似归一的 LCS 占比下限(相对件名长度;0.75 = 件名 4 字容错 1 字
 #: OCR 缺字,再低会把升费卡文「…银狼LV.999」等长文本误挂到短件名上)。
@@ -402,10 +402,10 @@ def normalize_registry_equip_name(text: str) -> str:
 
 
 def classify_planner_branch(text: str) -> tuple[str, str]:
-    """银狼策划选项分支类型判定单源(记账分类器;全序)。
+    """策划选项分支类型判定单源(记账分类器;全序)。
 
     判定序(装备域优先):
-    1. **基准匹配**:银狼专属 10 件名单(:data:`_PLANNER_EQUIP_ANCHORS`,
+    1. **基准匹配**:有「只能给谁穿」限制的装备名单(:data:`_PLANNER_EQUIP_ANCHORS`,
        longest-first)件名 containment 命中 → equip,归一件名 = 命中基准
        (破解芯片卡文含「弱化」的碰撞在此消解——基线先于关键词);
     2. **相似归一**:基准未中 → :func:`_similar_equip_hits`——唯一命中 →

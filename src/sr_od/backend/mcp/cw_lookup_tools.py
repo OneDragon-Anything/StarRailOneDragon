@@ -60,6 +60,7 @@ from sr_od.application.currency_war.data.cw_equipment_data import (
     EQUIPMENTS,
     Equipment,
 )
+from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import wear_check
 from sr_od.application.currency_war.data.cw_invest_data import (
     PLAZA_AUGMENTS,
     PLAZA_PORTALS,
@@ -182,6 +183,12 @@ class CwEquipInfo(BaseModel):
     basic_names: list[str] = Field(
         description='基础名称(看图标就能叫出的名字):这件装备的类别,如 列车改件、骇客改件、星徽。'
                     '只说看图能叫它什么,不表示谁能穿;阿哈装备、剧本装备这类靠角标认出的形态不在这里')
+    wear_only_by: list[str] = Field(
+        description='只能给谁装备:羁绊名或角色名的列表(查穿戴规则表,这件装备叫得出的每个名字的限制都在里面,'
+                    '每条都要满足);空列表=没查到限制,或谁都不能穿(看 wearable)')
+    wearable: bool | None = Field(
+        description='能不能穿:true=有能穿的人;false=谁都不能穿;null=没查到限制、不表示谁都能穿。'
+                    '这里不带角标:阿哈装备(带面具的装备)谁都不能穿,要画面认出角标才知道,用 analyze_screen 的读数')
 
 
 class CwEquipLookupOut(BaseModel):
@@ -396,6 +403,8 @@ def lookup_cw_equip(
 ) -> CwEquipLookupOut:
     """装备域查询实现(匹配策略见模块 docstring)。"""
     def to_info(e: Equipment) -> CwEquipInfo:
+        # 查询只按装备名查,没有角标;带形态角标才生效的限制(阿哈装备)在查询里查不到,在返回字段说明里讲清
+        who, wearable = wear_check(e.name)
         return CwEquipInfo(
             name=e.name,
             aliases=list(e.aliases),
@@ -406,6 +415,8 @@ def lookup_cw_equip(
             recipes=['+'.join(recipe) for recipe in e.recipes],
             props=[f'{k} {v}' for k, v in e.props],
             basic_names=list(e.basic_names),
+            wear_only_by=who,
+            wearable=wearable,
         )
 
     equips = sorted(EQUIPMENTS.values(), key=lambda e: e.name)

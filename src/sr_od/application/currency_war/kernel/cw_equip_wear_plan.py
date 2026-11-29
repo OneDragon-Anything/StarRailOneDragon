@@ -483,8 +483,8 @@ def _build_equip_wear_plan(session: Any,
                      and EQUIPMENTS[n].category != EQUIP_TOOL_CATEGORY]
     # 回退帧穿戴门(fail-closed):回退帧 char='' 无 per-char 语境,判定
     # 单源 ``_wearable_gate_ok`` 三谓词中谓词一(worn 输入)与谓词二(空栏前置)
-    # 无信息恒过 = 与历史行为等价;生效面 = 谓词三 专属门——件级门(银狼专属
-    # 10 件)与类别门(骇客类)命中件 × char 不在白名单 → 拒,只放无门件。
+    # 无信息恒过 = 与历史行为等价;生效面 = 谓词三(只能给谁穿)——登记了限制
+    # 的件,空角色名查不出能穿 → 拒,只放没登记限制的件。
     # 不对称取向与谓词三主路径一致(错杀 = 件滞留 owned;漏放 = 拖错白拖
     # + 失配告警)。单源复用先例 = equip_alloc_empty_reason 同消费本函数,
     # 禁回退分支内联白名单(分配语义与分配空诊断不漂移)。

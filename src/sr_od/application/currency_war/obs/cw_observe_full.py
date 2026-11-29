@@ -38,6 +38,7 @@ from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
     basic_names_of,
 )
 from sr_od.application.currency_war.data.cw_equipment_data import get_equip
+from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import wear_check
 from sr_od.application.currency_war.kernel.cw_bond_equips import _recount_board
 from sr_od.application.currency_war.kernel.cw_game_state import BenchView, Unit
 from sr_od.application.currency_war.kernel.cw_obs_core import (
@@ -65,7 +66,6 @@ from sr_od.application.currency_war.obs.cw_equipment import (
     ensure_equip_tm_templates,
     is_advanced_equip,
     read_equips_cached,
-    wear_only_by,
     write_equipped_logs,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
@@ -776,6 +776,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
         owned: list[dict] = []
         for eq_name, eq_pos, eq_inliers, eq_badge in reading.owned_hits:
             eq_info = get_equip(eq_name)
+            eq_who, eq_wearable = wear_check(eq_name, eq_badge)
             owned.append({
                 'name': eq_name,
                 'category': eq_info.category if eq_info is not None else '',
@@ -785,7 +786,8 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 'advanced': is_advanced_equip(eq_info),
                 'badge': eq_badge,
                 'basic_names': basic_names_of(eq_name, eq_badge),
-                'wear_only_by': wear_only_by(eq_name),
+                'wear_only_by': eq_who,
+                'wearable': eq_wearable,
             })
         owned_equips = owned or None
     data: dict = {
@@ -869,7 +871,7 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '{kind: unit/supply_box/tome/bookcard/empty, unit: Unit dict 或 null, item: 占槽物品名或 null}'
              '+ capacity=9;unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;空读→None)',
-    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,badge,basic_names,wear_only_by};'
+    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,badge,basic_names,wear_only_by,wearable};'
                     '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'
                     '完整读数收店后取);'
                     'category = 装备类别(简易装备/钻石/?/进阶装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件);'
@@ -879,7 +881,11 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                     'basic_names = 这件装备的基础名称(看图标就能叫出的名字):名字认出来时带上它的类别,'
                     '认出角标时再加上角标标出的名称(欢愉 → 阿哈装备,星核猎手 → 剧本装备,三瓣形 → 列车改件,月牙 → 骇客改件);'
                     '基础名称只说看图能叫它什么,不表示谁能穿;'
-                    'wear_only_by = 只能给谁装备,羁绊名或角色名的列表(按装备名字查;空列表 = 没查到限制,不等于谁都能穿);'
+                    'wear_only_by = 只能给谁装备,羁绊名或角色名的列表(查穿戴规则表,这件装备叫得出的每个名字的限制都在里面);'
+                    '没查到限制和「谁都不能穿」都是空列表,靠 wearable 区分;'
+                    'wearable = 能不能穿:true = 有能穿的人,false = 谁都不能穿(比如带面具的阿哈装备),'
+                    'null = 没查到限制、不表示谁都能穿;'
+                    '机器人手里记的装备不带角标,「谁都不能穿」这一条它自动穿装备时用不上;'
                     'name = unknown = 模板库里没有这件装备、认不出名字,只认出角标:category 空、cx/cy 是格子中心;'
                     '认角标只看样子、每种角标的样本很少:没认出不等于没有,拿不准自己看图'
                     '(各种角标的样子见货币战争玩法 skill 的 05-装备与道具);'

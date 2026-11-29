@@ -211,16 +211,16 @@
 对 bot 的危害形态是「分配了但穿不上」:投影账写了 owned −1,下一入口
 equips 实读失配触发异常即停停局(即 run_075416 的死法)。
 
-**bot 侧消费**【代码实证】:件级/类别可穿性门(数据单一源 =
-`cw_equipment_wear_rules_data.py` 的 `ITEM_WEAR_GATES` 件级门 +
-`CATEGORY_WEAR_GATES` 骇客类别门,白名单单一源 =
-`YINLANG_WEAR_ALLOWLIST`)→ 分配前排除(kernel/cw_comps.py
+**bot 侧消费**【代码实证】:「只能给谁穿」表(数据单一源 =
+`cw_equipment_wear_rules_data.py` 的 `WEAR_ONLY_BY`;一件装备叫得出的每个名字
+登记了的限制都要满足,写法见 skill `sr-od-dev-currency-war` 的
+`references/equipment-definition.md` 第 6 节)→ 分配前排除(kernel/cw_comps.py
 `_wearable_gate_ok`,`equip_allocation` 四处候选过滤)。比对义务豁免:
 这批专属限制**不在注册表 effect 散文里**(游戏文本未写明穿戴限制,证据 =
-用户口述 + 实机拖拽),不接注册表散文措辞比对;互检走门孤儿检测(件名
-必须在装备注册表有同名行 + 白名单角色名必须在角色注册表,改名/错字显警)。
-骇客类别门(8 件骇客改件族)与件级门同源定案:白名单从假说期「仅
-银狼LV.999」按口述扩圈为两角色。
+用户口述 + 实机拖拽),不接注册表散文措辞比对;互检查表的键和名单里的名字
+是否真实存在(键必须是装备名、类别名或形态名 + 名单里必须是角色名或羁绊名,
+改名/错字显警)。骇客改件的名单:上赛季口述两角色;本赛季表里登记银狼LV.999
+(普通银狼本赛季不在角色名单里,它回来时要补)。
 
 ## 工具使用策略(框架+指针)
 

@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 # __all__ 告知 ruff 这些 re-export 非 unused(F401)
 __all__ = ['Equipment', 'EQUIPMENTS', 'EQUIPMENT_ROSTER', 'get_equip', 'load_equip_templates', 'read_equips',
            'read_equip_grid', 'read_equip_count', 'EquipCell', 'EquipGrid', 'EquipHit', 'equip_grid_of',
-           'read_equips_cached', 'clear_equip_grid_cache', 'is_advanced_equip', 'wear_only_by',
+           'read_equips_cached', 'clear_equip_grid_cache', 'is_advanced_equip',
            'EQUIP_UNKNOWN', 'equip_icon_top_y', 'EquippedLog', 'write_equipped_logs',
            'load_equip_tm_grays', 'read_equipped_below', 'ensure_equip_tm_templates', 'ensure_equip_sift_templates']
 
@@ -455,41 +455,6 @@ _ADVANCED_CATEGORIES: frozenset[str] = frozenset({'进阶装备', '特权装备'
 def is_advanced_equip(equip: Equipment | None) -> bool:
     """这件装备算不算进阶:类别是进阶装备或特权装备。名字没登记(传 None)不算。"""
     return equip is not None and equip.category in _ADVANCED_CATEGORIES
-
-
-# ===== 只能给某些角色装备的装备 =====
-# 官方装备表里没有「谁能穿」这个字段,按查到的原文登记在下面三张表里(每条的依据见玩家文档 05-装备与道具「图标上的角标」)。
-#: 装备类别 → 只有这个羁绊的角色能穿。
-_EQUIP_CATEGORY_WEAR_ONLY: dict[str, tuple[str, ...]] = {
-    # 官方羁绊档位原文叫它「羁绊专属改件」,只说出现条件、没写谁能穿;「只能给开拓银轨的角色装备」是负责人说的。
-    '列车改件': ('开拓银轨',),
-    # 官方羁绊简介原文:「获得仅供【黄金大饭店】角色穿戴的招牌菜改件」。
-    '餐品改件': ('黄金大饭店',),
-    # 负责人认定:骇客改件是银狼LV.999 的专属改件;线上官方数据里没有这批装备的条目。
-    '骇客改件': ('银狼LV.999',),
-}
-#: 单件装备 → 只有这些角色能穿(按类别管不到的)。翻飞之币是官方数据里登记的赛飞儿固有装备;
-#: 超载能源模块、进化改装模块的描述原文第一句是「仅限帕姆王穿戴」。
-_EQUIP_NAME_WEAR_ONLY: dict[str, tuple[str, ...]] = {
-    '翻飞之币': ('赛飞儿',),
-    '超载能源模块': ('帕姆王',),
-    '进化改装模块': ('帕姆王',),
-}
-
-
-def wear_only_by(name: str) -> list[str]:
-    """这件装备只能给谁装备:羁绊名或角色名的列表,空列表 = 没查到限制。
-
-    按名字查单件表和类别表,取并集。认不出名字的装备不报限制:穿戴限制不从角标推(角标标的是基础名称,和谁能穿是两件事)。
-    这里是「查到什么记什么」:没登记的装备不等于谁都能穿。
-    """
-    if name == EQUIP_UNKNOWN:
-        return []
-    eq = get_equip(name.removesuffix(_EQUIP_VARIANT_SUFFIX))
-    out = list(_EQUIP_NAME_WEAR_ONLY.get(name, ()))
-    if eq is not None:
-        out += [b for b in _EQUIP_CATEGORY_WEAR_ONLY.get(eq.category, ()) if b not in out]
-    return out
 
 
 def read_equip_grid(screen: MatLike,

@@ -1570,9 +1570,9 @@ _PLANNER_UPGRADE_CARD_TEXT: str = '提升费用至{tier}费,变为1星银狼LV.9
 #: docs/game/currency_war/research/equipment_mechanics.md §7):
 #: 左 = 实机 op 类注释登记的「扑满病毒」卡,右 = 实机口述登记的
 #: 「破解芯片」卡。边界:①不含「提升费用」(决策词表,防与升费卡混选);
-#: ②记账分类 ``classify_planner_branch`` 的装备锚 = 银狼专属件门键集
-#: (``ITEM_WEAR_GATES``),该表在 v4.7 换赛季后为空 → 现役对两则恒落
-#: unknown 零记账,与实机 OCR 读到同文案同路径。
+#: ②记账分类 ``classify_planner_branch`` 的装备锚 = 有「只能给谁穿」限制的装备名
+#: (data/cw_equipment_wear_rules_data.restricted_equipment_names);这两则是骇客改件、
+#: 在名单里 → 两则落 equip 分支、按拿到装备入账,与实机 OCR 读到同文案同路径。
 _PLANNER_NON_UPGRADE_CARD_TEXTS: tuple[str, str] = ('扑满病毒', '破解芯片')
 
 
