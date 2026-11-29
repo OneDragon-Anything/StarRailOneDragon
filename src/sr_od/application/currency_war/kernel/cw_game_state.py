@@ -107,6 +107,7 @@ if TYPE_CHECKING:
     # 选项类宿主 = cw_events(其模块级 import 本模块,反向 import 即循环;
     # TYPE_CHECKING 承载,运行时零依赖)
     from sr_od.application.currency_war.kernel.cw_events import (
+        ChimeraOption,
         EncounterOption,
         MegastarOption,
         PartnerOption,
@@ -226,6 +227,10 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
                                # 域版本 2 = MegastarOption 扩 xy 点击坐标
                                # 字段(选择坐标观察上报,op-layer.md §1.1;
                                # typed 选项扩坐标字段 = 值形状变更,域版本 bump)
+    'chimera_opts': 1,          # 奇兽花园选择候选槽(list[ChimeraOption],typed,名字原文不归一)
+    'chimera_panel_kind': 1,    # 奇兽花园选择面板类型('recruit' 招聘 / 'item' 道具使用)
+    'chimera_refresh_left': 1,  # 奇兽花园选择刷新剩余次数(int;None = 画面无刷新区)
+    'chimera_selected': 1,      # 奇兽花园选择是否已有选中卡(bool)
     'partner_opts': 1,         # 列车同行候选槽(list[PartnerOption],typed)
     'planner_opts': 1,         # 骇入策划候选槽(list[PlannerOption],typed)
     'star_tome_opts': 1,       # 星徽秘典候选槽(str)
@@ -431,6 +436,11 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'invest_strategy_opts': ('货币战争-投资策略', True),
     'invest_env_opts': ('货币战争-投资环境', True),
     'megastar_opts': ('货币战争-盛会之星', True),
+    # 奇兽花园选择面板四槽(属屏 = 奇兽花园选择;离屏四槽同清,漏一个 = 跨屏携陈值)
+    'chimera_opts': ('货币战争-备战-奇兽花园选择', True),
+    'chimera_panel_kind': ('货币战争-备战-奇兽花园选择', True),
+    'chimera_refresh_left': ('货币战争-备战-奇兽花园选择', True),
+    'chimera_selected': ('货币战争-备战-奇兽花园选择', True),
     'partner_opts': ('货币战争-列车同行', True),
     'planner_opts': ('货币战争-银狼升星', True),
     'star_tome_opts': ('货币战争-星徽秘典弹窗', True),
@@ -3720,6 +3730,16 @@ class GameState:
     invest_strategy_opts: Field[list[str] | None] = field(default_factory=Field)
     invest_env_opts: Field[list[str] | None] = field(default_factory=Field)
     megastar_opts: Field[list[MegastarOption] | None] = field(default_factory=Field)
+    # —— 奇兽花园选择面板四槽(观察写端唯一 = kernel/cw_screen_report/chimera_select.py;
+    #    零逻辑写端;三态 = None(未观察/离屏,离屏清场经 _PAYLOAD_DOMAINS 登记)/ 读缺不写
+    #    (候选空 = 不写 opts,决策入口拿到 None = 观察层失约显式报错)/ 已观察整表覆盖)——
+    # [索引定义] chimera_opts 键 = 列表下标 idx(0 基,左→右画面物理序,与策略器输出下标、
+    #   动作词表 param.idx 同一坐标系,零换算);取值时机 = 本帧观察快照;值 = ChimeraOption
+    #   (名字原文 + 效果原文 + 点击坐标 xy,坐标单一真相源 = 观察上报)。
+    chimera_opts: Field[list[ChimeraOption] | None] = field(default_factory=Field)
+    chimera_panel_kind: Field[str | None] = field(default_factory=Field)   # 'recruit' | 'item'
+    chimera_refresh_left: Field[int | None] = field(default_factory=Field)  # None = 画面无刷新区
+    chimera_selected: Field[bool | None] = field(default_factory=Field)     # 是否已有选中卡
     partner_opts: Field[list[PartnerOption] | None] = field(default_factory=Field)
     planner_opts: Field[list[PlannerOption] | None] = field(default_factory=Field)
     star_tome_opts: Field[list[str] | None] = field(default_factory=Field)
