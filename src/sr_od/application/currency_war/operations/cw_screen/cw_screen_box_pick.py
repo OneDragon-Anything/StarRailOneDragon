@@ -26,80 +26,49 @@
 
 形态(画面 op 两段式:观察 node → 决策动作 node,直继承 SrOperation):
 观察 node = 入口识别标志复验(「标识-请选择」,分发即门,op 内机械复验防误派;
-miss 未发 = round_fail 返回主循环按画面重分发)+ OCR 卡名行读数(读数闸
-下限 2 字,上限 = 装备注册表最长名派生 ``_CARD_NAME_LEN_MAX``——9 字
-特权名如「战场进化手册·特权」可达,旧 8 字手抄上限先于归一化确定性
-静默丢弃 9 字名 = 四选一缩三选一;x 升序;空 = 变体字型/动画帧读缺 = 未
-发出通道 round_fail 返回主循环
-外循环重派,禁盲点首卡兜底——选错不可逆,读数闸属观察处理)→ 观察
-标准化门(卡名经装备注册表两段转换:形变归一精确命中 → LCS 相似匹配,
-阈值常量住代码 + 次高分差拒判(最高分未明显高于次高分 = 歧义 = 转换
-失败,禁直接取最高分);任一候选转换失败 = 观察失败 round_fail 零写
-零上报返回主循环重新识别画面,名字与坐标同进退;重复名合法逐候选独立归一——屏契约 =
-``screens/box_pick.md`` §3)+ 坐标解点(候选 x + CARD_Y 避让几何,观察
-期一次解出)→ ``CwScreenBoxPickObs`` → ``report_screen_box_pick_obs``
-写槽 ``box_card_names`` / ``box_card_names_xy`` 落状态容器(「写槽以本访问
-将决策为前提」由门 + 非空闸保证,桩无 gs(有 match)→ 跳过写、决策
-照走)。obs 读数(名 + x)与坐标
-一并上报入状态容器(同门双写,坐标单一真相源 = 观察上报,op-layer.md
-35);决策动作 node 零坐标现算。决策动作 node = 选卡决策
+miss 未发 = round_fail 返回主循环按画面重分发)+ 读屏点改道(装了模拟后端 →
+生成器产物;否则调底层函数 ``observe_box_pick_screen`` 一次:认一遍 + 上报,识别
+单一源与画面观察器共用;读法住 ``obs/cw_box_pick_obs``:「区域-卡名行」OCR 卡名
+〔读数闸下限 2 字、上限 = 装备注册表最长名派生〕→ 观察标准化门〔装备注册表两段
+转换:分层归一精确命中 → LCS 相似 + 次高分差拒判;任一候选转换失败 = 观察失败
+round_fail 零写零上报返回主循环重新识别画面,名字与坐标同进退;重复名合法逐卡
+独立归一——屏契约 = ``screens/box_pick.md`` §3〕→ 解点〔候选 x + 卡名带下方
+固定 y,观察期一次解出〕→ ``report_screen_box_pick_obs`` 写槽 ``box_card_names`` /
+``box_card_names_xy`` 落状态容器(「写槽以本访问将决策为前提」由门 + 非空闸保证;
+无对局上下文 → 跳过写)。读空 / 标准化失败 = round_fail 返回主循环重派,禁盲点
+首卡兜底——选错不可逆)。决策动作 node 零坐标现算。决策动作 node = 选卡决策
 (``_decide_card_index`` 局内专用,fail-closed 契约)→ 选卡链经 ``CwActionPickBoxCardOp`` 派发(点卡选中即确认 +
 动画等待 + 自上报住动作 op,机械链契约 = ``skills/sr-od-dev-currency-war/references/flow/action-op.md`` §4;
 点击坐标 = 状态容器 ``box_card_names_xy[idx]`` 动作 op 自取)→ 选卡即终结
 结束本次访问(单选族例外,判据 = ``screens/README.md`` §3;选卡落地由下一帧
 观察覆盖,无落地复查旗标)。
 """
-from typing import ClassVar
+from __future__ import annotations
 
-from cv2.typing import MatLike
+from typing import TYPE_CHECKING, ClassVar
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENT_ROSTER
-from sr_od.application.currency_war.kernel.cw_events import (
-    normalize_registry_equip_name,
-)
-from sr_od.application.currency_war.kernel.cw_obs_core import (
-    _area_rect,
-    _ocr,
-    lcs_resolve_strict,
-)
 from sr_od.application.currency_war.kernel.cw_screen_report.box_pick import (
     CwScreenBoxPickObs,
-    report_screen_box_pick_obs,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickBoxCardParam,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_box_pick_observer import (
+    observe_box_pick_screen,
+)
 from sr_od.application.currency_war.prep_actions import _OVERLAY_ANIM_WAIT_S
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
-#: 装备注册表键集定序列表(观察标准化门第二段 LCS 兜底的遍历域;
-#: sorted 定序保证同分取注册表序首个,确定性不随 frozenset 迭代序漂移)。
-_EQUIP_ROSTER_LIST: list[str] = sorted(EQUIPMENT_ROSTER)
-
-#: OCR 卡名行读数闸上限(坐标系 = 装备注册表最长名长度,派生式禁手抄
-#: 常数——新更长注册名自动跟上;下限 2 滤 OCR 单字噪声):读数闸先于
-#: 归一化,手抄 8 字上限会把 9 字特权名(如「战场进化手册·特权」,
-#: cw_equipment_data.py 特权组)确定性静默丢弃 = 四选一缩三选一,策略在
-#: 残缺候选集上照常选卡(非响亮暴露)。
-_CARD_NAME_LEN_MAX: int = max(len(n) for n in _EQUIP_ROSTER_LIST)
-
-#: 观察标准化门第二段 LCS 相似阈值(LCS 占比,相对注册表名长度;取值
-#: 同装备名归一相似层门槛 = kernel/cw_events ``_EQUIP_NORM_LCS_FLOOR``,
-#: 段一唯一命中与段二最高分同门槛——降阈值 = 放行低质错配,选错不可逆)。
-_EQUIP_LCS_THRESHOLD: float = 0.75
-
-#: 观察标准化门第二段歧义拒判分差(与阈值同量纲;判据 = 过阈值的最高
-#: 分与次高分之差,低于本差 = 注册表内歧义不可分辨 → 转换失败,禁直接
-#: 取最高分):共享词素族阈值挡不住跨名借分,近分必有误读——实机先例
-#: = 投资环境屏「击口概念股」对击破/追击概念股同分 0.8;取值同屏先例
-#: 0.15(真命中最小分辨差留裕度)。
-_EQUIP_LCS_AMBIGUITY_MARGIN: float = 0.15
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_strategy_session import (
+        StrategySession,
+    )
 
 
 class CwScreenBoxPick(CwOperation):
@@ -107,8 +76,6 @@ class CwScreenBoxPick(CwOperation):
     起点:货币战争-武装箱 4 选 1 画面;终点:选卡完成(选卡即终结,返回主循环)。"""
 
     SCREEN_NAME: ClassVar[str] = '货币战争-备战-武装箱选择'
-    #: 卡身点击 y(点卡名下方一点避「查看详情」按钮;实测)
-    CARD_Y: ClassVar[int] = 290
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name=CwScreenBoxPick.SCREEN_NAME)
@@ -151,39 +118,26 @@ class CwScreenBoxPick(CwOperation):
                                              strict=False)]
         return self.round_success(wait=0)
 
-    def _observe_live(self) -> 'CwScreenBoxPickObs | OperationRoundResult':
-        """live 观察读链(读屏点改道原样迁移;sim 生成器产物不走本链)。
+    def _observe_live(self) -> CwScreenBoxPickObs | OperationRoundResult:
+        """实机读链(调底层函数一次:认一遍 + 上报;sim 生成器产物不走本链)。
 
-        OCR 卡名行 → 两道闸(读空/标准化,失败 = round_fail 早退零写零
-        上报返回主循环重派)→ 坐标解点 → report 落状态容器。"""
+        底层函数 ``observe_box_pick_screen``:区域 OCR 卡名 → 两道闸(读空/标准化,失败 =
+        round_fail 早退零写零上报返回主循环重派)→ 解点 → report 落状态容器。"""
         screen = self.last_screenshot
-        cards = self._read_card_names(screen)
-        if not cards:
+        result = observe_box_pick_screen(self.ctx, screen, session=self._session())
+        if result.cards_unread:
             # OCR 未读卡名(变体字型/动画帧)= 未发出通道:失败返回主循环
             # 重派(重观察语境禁猜),禁盲点首卡兜底(选错不可逆)。
             return self.round_fail('OCR 未读到卡名(变体/动画帧),交回重派')
-        # 观察标准化门(op-layer.md §1.1 条款①):任一候选转换失败 =
-        # 观察失败——round_fail 早退、零写零上报,交外循环重观察重读
-        # (禁带病上报);失败时坐标域随名字域同进退一并零写。
-        cards = self._standardize_card_names(cards)
-        if cards is None:
+        if result.names_unlisted:
             log.warning('[cw][boxpick] 观察标准化门失败:卡名转换不到标准'
                         '注册名(零写零上报,交回重观察)')
             return self.round_fail('卡名标准化失败(零写零上报,交回重观察)')
-        # 坐标解点(观察期一次解出;y = CARD_Y 卡名带下方避让几何)。
-        points = [(x, CwScreenBoxPick.CARD_Y) for _, x in cards]
-        obs = CwScreenBoxPickObs(on_screen=True,
-                                 card_names=[n for n, _ in cards],
-                                 points=points,
-                                 screen=screen)
-        _match = getattr(self.ctx, 'cw_match', None)
-        _gs = getattr(_match, 'gs', None) if _match is not None else None
-        if _gs is not None:
-            # 写槽调用(report 落状态容器:同访问覆盖写,写点前提「本访问将
-            # 决策」由两道闸保证;桩无 gs(有 match)→ 跳过写,决策照走;
-            # 名字与坐标同门双写)。
-            report_screen_box_pick_obs(_gs, obs)
-        return obs
+        return result.box_pick
+
+    def _session(self) -> StrategySession | None:
+        match = getattr(self.ctx, 'cw_match', None)
+        return getattr(match, 'session', None)
 
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=5)
@@ -215,47 +169,6 @@ class CwScreenBoxPick(CwOperation):
         return self.round_success(
             f'选卡 {chosen}(选卡即终结,交回外循环)',
             wait=_OVERLAY_ANIM_WAIT_S)
-
-    def _read_card_names(self, screen: MatLike) -> list[tuple[str, int]]:
-        """OCR 卡名行 → [(卡名,卡 x 中心)] 按 x 升序(读数闸:下限 2 字
-        滤 OCR 单字噪声,上限 = 注册表最长名 ``_CARD_NAME_LEN_MAX`` 派生,
-        9 字特权名可达;识别域 = screen_info 区域-卡名行单一源)。"""
-        rect = _area_rect(self.ctx, '区域-卡名行', CwScreenBoxPick.SCREEN_NAME)
-        names: list[tuple[str, int]] = []
-        if rect is not None:
-            for r in _ocr(self.ctx, screen, rect):
-                if 2 <= len(r.data) <= _CARD_NAME_LEN_MAX:
-                    names.append((r.data, r.center.x))
-        names.sort(key=lambda t: t[1])
-        return names
-
-    def _standardize_card_names(
-            self, cards: list[tuple[str, int]]) -> list[tuple[str, int]] | None:
-        """观察标准化门(op-layer.md §1.1 条款①):``_read_card_names``
-        读出后、组装 obs 前逐候选两段转换——①形变归一
-        (``normalize_registry_equip_name`` 注册表分层归一单一源,产出必
-        为注册名)精确命中;②不中(归一返回 '')再 LCS 相似匹配
-        (``lcs_resolve_strict``,阈值 = ``_EQUIP_LCS_THRESHOLD`` ∧ 最高
-        分与次高分差 ≥ ``_EQUIP_LCS_AMBIGUITY_MARGIN``——分差过近 =
-        注册表内歧义不可分辨,禁直接取最高分);两段皆不中 ∨ 歧义 =
-        转换失败,返回 None(调用方 round_fail 整函数早退,零写零上报
-        返回主循环重新识别画面)。
-
-        四卡可能同名(同装备多张)= 重复名合法观察面:逐候选独立归一,
-        不适用「多候选命中同一注册名 = 转换失败」互斥判(该判覆盖选项
-        互斥屏);状态容器 ``box_card_names`` 值域自此 = 标准注册名。"""
-        resolved: list[tuple[str, int]] = []
-        for name, x in cards:
-            canon = normalize_registry_equip_name(name)
-            if canon not in EQUIPMENT_ROSTER:
-                canon = lcs_resolve_strict(
-                    name, _EQUIP_ROSTER_LIST,
-                    threshold=_EQUIP_LCS_THRESHOLD,
-                    ambiguity_margin=_EQUIP_LCS_AMBIGUITY_MARGIN)
-            if not canon:
-                return None
-            resolved.append((canon, x))
-        return resolved
 
     def _decide_card_index(self, names: list[str]) -> int:
         """选卡决策(局内专用;状态容器写归观察 node 的
