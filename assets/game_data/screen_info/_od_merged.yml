@@ -7872,6 +7872,76 @@
     - 875
     - 1155
     - 910
+  - area_name: 前排-1
+    area_type: none
+    pc_rect:
+    - 741
+    - 564
+    - 839
+    - 678
+  - area_name: 前排-2
+    area_type: none
+    pc_rect:
+    - 841
+    - 564
+    - 939
+    - 678
+  - area_name: 前排-3
+    area_type: none
+    pc_rect:
+    - 941
+    - 564
+    - 1039
+    - 678
+  - area_name: 前排-4
+    area_type: none
+    pc_rect:
+    - 1041
+    - 564
+    - 1139
+    - 678
+  - area_name: 后排-1
+    area_type: none
+    pc_rect:
+    - 646
+    - 704
+    - 744
+    - 816
+  - area_name: 后排-2
+    area_type: none
+    pc_rect:
+    - 746
+    - 704
+    - 844
+    - 816
+  - area_name: 后排-3
+    area_type: none
+    pc_rect:
+    - 846
+    - 704
+    - 944
+    - 816
+  - area_name: 后排-4
+    area_type: none
+    pc_rect:
+    - 946
+    - 704
+    - 1044
+    - 816
+  - area_name: 后排-5
+    area_type: none
+    pc_rect:
+    - 1046
+    - 704
+    - 1144
+    - 816
+  - area_name: 后排-6
+    area_type: none
+    pc_rect:
+    - 1146
+    - 704
+    - 1244
+    - 816
 - screen_id: cw_fortune_picker
   screen_name: 货币战争-命运卜者强化
   pc_alt: false
@@ -16107,3 +16177,10 @@
     - 615
     text: 确认选择
     lcs_percent: 0.5
+  - area_name: 候选卡带
+    area_type: none
+    pc_rect:
+    - 440
+    - 150
+    - 1660
+    - 470
