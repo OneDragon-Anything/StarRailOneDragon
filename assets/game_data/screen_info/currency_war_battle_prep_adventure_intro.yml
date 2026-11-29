@@ -3,48 +3,28 @@ screen_name: 货币战争-备战-奇遇介绍
 pc_alt: false
 area_list:
 - area_name: 按钮-空白继续
-  id_mark: false
+  area_type: none
   pc_rect:
   - 200
   - 730
   - 1300
   - 830
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 读区-奇遇说明
-  id_mark: false
+  area_type: none
   pc_rect:
   - 725
   - 505
   - 1660
   - 585
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 读区-奇遇气泡
-  id_mark: false
+  area_type: none
   pc_rect:
   - 660
   - 345
   - 1065
   - 405
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 读区-奇遇标题
+  area_type: text
   id_mark: true
   pc_rect:
   - 725
@@ -53,13 +33,8 @@ area_list:
   - 508
   text: 本局奇遇
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示-点击空白继续
-  id_mark: false
+  area_type: text
   pc_rect:
   - 860
   - 682
@@ -67,8 +42,3 @@ area_list:
   - 728
   text: 点击空白处继续
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []

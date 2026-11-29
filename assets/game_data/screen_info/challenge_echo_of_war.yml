@@ -3,6 +3,7 @@ screen_name: 挑战副本-历战余响
 pc_alt: false
 area_list:
 - area_name: 标题-历战余响
+  area_type: text
   id_mark: true
   pc_rect:
   - 95
@@ -11,12 +12,8 @@ area_list:
   - 85
   text: 历战余响
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 挑战按钮
+  area_type: text
   id_mark: true
   pc_rect:
   - 1370
@@ -25,13 +22,8 @@ area_list:
   - 1014
   text: 挑战
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 读区-周本剩余次数
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1240
   - 895
@@ -39,13 +31,8 @@ area_list:
   - 935
   text: 剩余次数
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 队伍标题
-  id_mark: false
+  area_type: text
   pc_rect:
   - 99
   - 30
@@ -53,27 +40,15 @@ area_list:
   - 68
   text: 队伍
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-关闭副本
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1838
   - 38
   - 1888
   - 95
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 开始挑战按钮
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1518
   - 962
@@ -81,13 +56,8 @@ area_list:
   - 1006
   text: 开始挑战
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-开始编队挑战
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1560
   - 955
@@ -95,13 +65,8 @@ area_list:
   - 1005
   text: 开始挑战
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援按钮
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1020
   - 957
@@ -109,27 +74,15 @@ area_list:
   - 1010
   text: 支援
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援角色列表
-  id_mark: false
+  area_type: none
   pc_rect:
   - 30
   - 150
   - 169
   - 975
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援入队按钮
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1560
   - 970
@@ -137,27 +90,15 @@ area_list:
   - 1010
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援入队踢4号位角色
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1711
   - 576
   - 1713
   - 578
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 开拓力弹框-标题
-  id_mark: false
+  area_type: text
   pc_rect:
   - 860
   - 320
@@ -165,13 +106,8 @@ area_list:
   - 380
   text: 开拓力补充
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 开拓力弹框-取消
-  id_mark: false
+  area_type: text
   pc_rect:
   - 590
   - 707
@@ -179,13 +115,8 @@ area_list:
   - 759
   text: 取消
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 阵亡弹框-标题
-  id_mark: false
+  area_type: text
   pc_rect:
   - 910
   - 400
@@ -193,13 +124,8 @@ area_list:
   - 440
   text: 提示
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 阵亡弹框-确认
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1000
   - 650
@@ -207,13 +133,8 @@ area_list:
   - 700
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 阵亡弹框-取消
-  id_mark: false
+  area_type: text
   pc_rect:
   - 600
   - 650
@@ -221,13 +142,8 @@ area_list:
   - 700
   text: 取消
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示弹框-标题
-  id_mark: false
+  area_type: text
   pc_rect:
   - 910
   - 400
@@ -235,13 +151,8 @@ area_list:
   - 440
   text: 提示
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示弹框-次数用完
-  id_mark: false
+  area_type: text
   pc_rect:
   - 511
   - 500
@@ -249,13 +160,8 @@ area_list:
   - 560
   text: 本周内获取「历战余响」奖励的次数已耗尽，无法获得挑战奖励。是否继续挑战？
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示弹框-确认
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1000
   - 650
@@ -263,13 +169,8 @@ area_list:
   - 700
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示弹框-取消
-  id_mark: false
+  area_type: text
   pc_rect:
   - 600
   - 650
@@ -277,8 +178,3 @@ area_list:
   - 700
   text: 取消
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []

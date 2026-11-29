@@ -3,7 +3,7 @@ screen_name: 合成
 pc_alt: false
 area_list:
 - area_name: 标题-合成
-  id_mark: false
+  area_type: text
   pc_rect:
   - 100
   - 38
@@ -11,97 +11,50 @@ area_list:
   - 65
   text: 合成
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 标题-合成分类
-  id_mark: false
+  area_type: none
   pc_rect:
   - 100
   - 65
   - 228
   - 93
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 分类-消耗品合成
-  id_mark: false
+  area_type: none
   pc_rect:
   - 780
   - 40
   - 850
   - 85
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: CATEGORY_2_BTN
-  id_mark: false
+  area_type: none
   pc_rect:
   - 880
   - 40
   - 950
   - 85
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: CATEGORY_3_BTN
-  id_mark: false
+  area_type: none
   pc_rect:
   - 970
   - 40
   - 1040
   - 85
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: CATEGORY_4_BTN
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1060
   - 40
   - 1130
   - 85
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 物品列表
-  id_mark: false
+  area_type: none
   pc_rect:
   - 74
   - 100
   - 507
   - 994
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 合成所需材料不足
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1080
   - 849
@@ -109,27 +62,15 @@ area_list:
   - 894
   text: 合成所需材料不足
   lcs_percent: 0.55
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-最大值
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1445
   - 870
   - 1445
   - 870
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-合成
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1015
   - 963
@@ -137,13 +78,8 @@ area_list:
   - 1005
   text: 合成
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-合成确认
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1008
   - 672
@@ -151,13 +87,8 @@ area_list:
   - 728
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 点击空白处关闭
-  id_mark: false
+  area_type: text
   pc_rect:
   - 850
   - 680
@@ -165,55 +96,35 @@ area_list:
   - 965
   text: 点击空白处关闭
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 分类-材料合成
-  id_mark: false
+  area_type: none
   pc_rect:
   - 880
   - 40
   - 950
   - 85
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-数量增加
-  id_mark: false
+  area_type: template
   pc_rect:
   - 1490
   - 845
   - 1640
   - 895
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: synthesize
   template_id: quantity_plus
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-数量增加-置灰
-  id_mark: false
+  area_type: template
   pc_rect:
   - 1490
   - 845
   - 1640
   - 895
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: synthesize
   template_id: quantity_plus_max
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 读区-本月还可合成
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1050
   - 525
@@ -221,36 +132,17 @@ area_list:
   - 560
   text: 本月还可合成
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 滑条-手柄起点
-  id_mark: false
+  area_type: none
   pc_rect:
   - 886
   - 856
   - 916
   - 886
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 滑条-拉满终点
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1488
   - 856
   - 1512
   - 886
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []

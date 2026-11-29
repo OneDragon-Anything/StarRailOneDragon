@@ -3,7 +3,7 @@ screen_name: 进入游戏
 pc_alt: false
 area_list:
 - area_name: 按钮-登出
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1800
   - 386
@@ -11,12 +11,8 @@ area_list:
   - 414
   text: 登出
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 按钮-登出确定
-  id_mark: false
+  area_type: text
   pc_rect:
   - 970
   - 542
@@ -24,12 +20,8 @@ area_list:
   - 599
   text: 确定
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 国服-账号输入区域
-  id_mark: false
+  area_type: text
   pc_rect:
   - 688
   - 414
@@ -37,12 +29,8 @@ area_list:
   - 467
   text: 输入手机号/邮箱
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 国服-密码输入区域
-  id_mark: false
+  area_type: text
   pc_rect:
   - 699
   - 509
@@ -50,25 +38,15 @@ area_list:
   - 545
   text: 输入密码
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 国服-同意按钮
-  id_mark: false
+  area_type: none
   pc_rect:
   - 683
   - 595
   - 707
   - 615
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 国服-账号密码
-  id_mark: false
+  area_type: text
   pc_rect:
   - 853
   - 737
@@ -76,12 +54,8 @@ area_list:
   - 800
   text: 账号密码
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 国服-账号密码进入游戏
-  id_mark: false
+  area_type: text
   pc_rect:
   - 688
   - 641
@@ -89,12 +63,8 @@ area_list:
   - 713
   text: 进入游戏
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 文本-开始游戏
-  id_mark: false
+  area_type: text
   pc_rect:
   - 863
   - 808
@@ -102,12 +72,8 @@ area_list:
   - 866
   text: 开始游戏
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 文本-点击进入
-  id_mark: false
+  area_type: text
   pc_rect:
   - 900
   - 993
@@ -115,12 +81,8 @@ area_list:
   - 1030
   text: 点击进入
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 文本-同意-旧
-  id_mark: false
+  area_type: text
   pc_rect:
   - 714
   - 572
@@ -128,25 +90,15 @@ area_list:
   - 600
   text: 同意
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 国服-同意按钮-旧
-  id_mark: false
+  area_type: none
   pc_rect:
   - 686
   - 574
   - 702
   - 596
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 文本-同意-新
-  id_mark: false
+  area_type: text
   pc_rect:
   - 714
   - 590
@@ -154,12 +106,8 @@ area_list:
   - 630
   text: 同意
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 提示-确认
-  id_mark: false
+  area_type: text
   pc_rect:
   - 948
   - 649
@@ -167,12 +115,8 @@ area_list:
   - 693
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 错误提示-重新启动
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1133
   - 708
@@ -180,7 +124,3 @@ area_list:
   - 754
   text: 重新启动
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []

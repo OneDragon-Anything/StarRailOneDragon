@@ -3,120 +3,83 @@ screen_name: 星际和平指南
 pc_alt: false
 area_list:
 - area_name: TAB-行动摘要
-  id_mark: false
+  area_type: template
   pc_rect:
   - 300
   - 158
   - 1022
   - 262
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: guide
   template_id: operation_briefing
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: TAB-每日实训
-  id_mark: false
+  area_type: template
   pc_rect:
   - 300
   - 158
   - 1022
   - 262
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: guide
   template_id: daily_training
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: TAB-生存索引
-  id_mark: false
+  area_type: template
   pc_rect:
   - 300
   - 158
   - 1022
   - 262
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: guide
   template_id: survival_index
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: TAB-旷宇纷争
-  id_mark: false
+  area_type: template
   pc_rect:
   - 300
   - 158
   - 1022
   - 262
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: guide
   template_id: simulated_universe
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: TAB-逐光捡金
-  id_mark: false
+  area_type: template
   pc_rect:
   - 695
   - 185
   - 755
   - 250
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: guide
   template_id: treasures_lightward
   template_match_threshold: 0.7
-  color_range: null
   goto_list:
   - 指南-逐光捡金
 - area_name: TAB-开拓历程
-  id_mark: false
+  area_type: template
   pc_rect:
   - 300
   - 158
   - 1022
   - 262
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: guide
   template_id: strategic_training
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 分类列表
-  id_mark: false
+  area_type: none
   pc_rect:
   - 282
   - 290
   - 670
   - 884
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 副本列表
-  id_mark: false
+  area_type: none
   pc_rect:
   - 692
   - 290
   - 1662
   - 886
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 等待加载-拟造花萼（金）
-  id_mark: false
+  area_type: text
   pc_rect:
   - 98
   - 42
@@ -124,13 +87,8 @@ area_list:
   - 90
   text: 拟造花萼
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 等待加载-拟造花萼（赤）
-  id_mark: false
+  area_type: text
   pc_rect:
   - 98
   - 42
@@ -138,13 +96,8 @@ area_list:
   - 90
   text: 拟造花萼
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 等待加载-饰品提取
-  id_mark: false
+  area_type: text
   pc_rect:
   - 102
   - 40
@@ -152,13 +105,8 @@ area_list:
   - 70
   text: 位面饰品提取
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 等待加载-凝滞虚影
-  id_mark: false
+  area_type: text
   pc_rect:
   - 98
   - 42
@@ -166,13 +114,8 @@ area_list:
   - 90
   text: 凝滞虚影
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 等待加载-侵蚀隧洞
-  id_mark: false
+  area_type: text
   pc_rect:
   - 98
   - 42
@@ -180,13 +123,8 @@ area_list:
   - 90
   text: 侵蚀隧洞
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 等待加载-历战余响
-  id_mark: false
+  area_type: text
   pc_rect:
   - 98
   - 42
@@ -194,13 +132,8 @@ area_list:
   - 90
   text: 历战余响
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 等待加载-模拟宇宙
-  id_mark: false
+  area_type: text
   pc_rect:
   - 98
   - 42
@@ -208,22 +141,10 @@ area_list:
   - 90
   text: 模拟宇宙
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 等待加载-培养目标
-  id_mark: false
+  area_type: none
   pc_rect:
   - 98
   - 42
   - 212
   - 90
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []

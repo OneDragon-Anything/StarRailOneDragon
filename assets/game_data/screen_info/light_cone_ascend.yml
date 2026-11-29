@@ -3,6 +3,7 @@ screen_name: 光锥-等级提升
 pc_alt: false
 area_list:
 - area_name: 标题-光锥详情
+  area_type: text
   id_mark: true
   pc_rect:
   - 85
@@ -11,13 +12,8 @@ area_list:
   - 75
   text: 光锥详情
   lcs_percent: 0.7
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-可提升至
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1720
   - 708
@@ -25,13 +21,8 @@ area_list:
   - 742
   text: 可提升至80级
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-快速升级
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1527
   - 968
@@ -39,13 +30,8 @@ area_list:
   - 1012
   text: 快速升级
   lcs_percent: 0.8
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-通用材料补全
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1527
   - 968
@@ -53,27 +39,15 @@ area_list:
   - 1012
   text: 使用通用材料补全
   lcs_percent: 0.8
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-关闭X
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1826
   - 36
   - 1892
   - 92
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 标题-材料补全弹窗
-  id_mark: false
+  area_type: text
   pc_rect:
   - 880
   - 255
@@ -81,13 +55,8 @@ area_list:
   - 405
   text: 材料补全
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-确认材料补全
-  id_mark: false
+  area_type: text
   pc_rect:
   - 990
   - 668
@@ -95,13 +64,8 @@ area_list:
   - 825
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-取消材料补全
-  id_mark: false
+  area_type: text
   pc_rect:
   - 570
   - 668
@@ -109,27 +73,15 @@ area_list:
   - 825
   text: 取消
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 读区-当前等级
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1500
   - 160
   - 1700
   - 205
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-快速刷取
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1285
   - 965
@@ -137,69 +89,36 @@ area_list:
   - 1015
   text: 快速刷取
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 材料格-1
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1500
   - 800
   - 1592
   - 915
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 材料格-2
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1600
   - 800
   - 1692
   - 915
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 材料格-3
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1700
   - 800
   - 1792
   - 915
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 材料格-4
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1800
   - 800
   - 1868
   - 915
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: TAB-晋阶
-  id_mark: false
+  area_type: text
   pc_rect:
   - 85
   - 225
@@ -207,13 +126,8 @@ area_list:
   - 265
   text: 晋阶
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-已提升至最高阶
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1600
   - 968
@@ -221,13 +135,8 @@ area_list:
   - 1010
   text: 已提升至最高阶
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: TAB-叠影
-  id_mark: false
+  area_type: text
   pc_rect:
   - 85
   - 320
@@ -235,13 +144,8 @@ area_list:
   - 360
   text: 叠影
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: TAB-升级
-  id_mark: false
+  area_type: text
   pc_rect:
   - 85
   - 225
@@ -249,13 +153,8 @@ area_list:
   - 265
   text: 升级
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-自动置入
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1489
   - 731
@@ -263,13 +162,8 @@ area_list:
   - 763
   text: 自动置入
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-叠影确认
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1500
   - 968
@@ -277,13 +171,8 @@ area_list:
   - 1012
   text: 叠影
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-消耗材料
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1485
   - 690
@@ -291,13 +180,8 @@ area_list:
   - 722
   text: 消耗材料
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-下阶段效果
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1485
   - 205
@@ -305,13 +189,8 @@ area_list:
   - 240
   text: 下阶段效果
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-叠影后效果
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1485
   - 205
@@ -319,167 +198,85 @@ area_list:
   - 240
   text: 叠影后效果
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 材料槽-叠影-1
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1494
   - 794
   - 1584
   - 890
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 材料槽-叠影-2
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1596
   - 794
   - 1686
   - 890
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 材料槽-叠影-3
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1698
   - 794
   - 1788
   - 890
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 材料槽-叠影-4
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1800
   - 794
   - 1890
   - 890
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 候选格-1
-  id_mark: false
+  area_type: none
   pc_rect:
   - 90
   - 128
   - 218
   - 280
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 候选格-2
-  id_mark: false
+  area_type: none
   pc_rect:
   - 234
   - 128
   - 362
   - 280
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 候选格-3
-  id_mark: false
+  area_type: none
   pc_rect:
   - 378
   - 128
   - 506
   - 280
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 候选格-4
-  id_mark: false
+  area_type: none
   pc_rect:
   - 522
   - 128
   - 650
   - 280
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 候选格-5
-  id_mark: false
+  area_type: none
   pc_rect:
   - 666
   - 128
   - 794
   - 280
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 候选格-6
-  id_mark: false
+  area_type: none
   pc_rect:
   - 810
   - 128
   - 938
   - 280
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-解锁详情锁标
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1795
   - 500
   - 1845
   - 535
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-当前收起
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1490
   - 128
@@ -487,13 +284,8 @@ area_list:
   - 156
   text: 当前
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-收起详情
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1490
   - 128
@@ -501,13 +293,8 @@ area_list:
   - 156
   text: 收起
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-当前效果
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1045
   - 205
@@ -515,13 +302,8 @@ area_list:
   - 240
   text: 当前效果
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-叠影已达最大值
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1540
   - 960
@@ -529,27 +311,15 @@ area_list:
   - 1020
   text: 叠影已达最大值
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 读名区-左上
-  id_mark: false
+  area_type: none
   pc_rect:
   - 95
   - 40
   - 330
   - 105
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-材料合成
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1527
   - 968
@@ -557,13 +327,8 @@ area_list:
   - 1012
   text: 材料合成
   lcs_percent: 0.8
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-材料不足
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1527
   - 968
@@ -571,13 +336,8 @@ area_list:
   - 1012
   text: 材料不足
   lcs_percent: 0.8
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示-无可刷缺口
-  id_mark: false
+  area_type: text
   pc_rect:
   - 700
   - 270
@@ -585,8 +345,3 @@ area_list:
   - 330
   text: 当前并未缺少可以通过快速刷取获得的材料
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []

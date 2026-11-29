@@ -3,6 +3,7 @@ screen_name: 货币战争-位面详情
 pc_alt: false
 area_list:
 - area_name: 标识-位面详情标题
+  area_type: text
   id_mark: true
   pc_rect:
   - 80
@@ -11,274 +12,154 @@ area_list:
   - 100
   text: 位面详情
   lcs_percent: 0.9
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 区域-词缀横条
-  id_mark: false
+  area_type: none
   pc_rect:
   - 160
   - 965
   - 1430
   - 1015
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-敌人难度值
-  id_mark: false
+  area_type: none
   pc_rect:
   - 508
   - 974
   - 713
   - 1012
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 区域-节点详情条
-  id_mark: false
+  area_type: none
   pc_rect:
   - 140
   - 700
   - 1100
   - 790
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-节点编号
-  id_mark: false
+  area_type: none
   pc_rect:
   - 145
   - 705
   - 230
   - 745
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-节点类型名
-  id_mark: false
+  area_type: none
   pc_rect:
   - 455
   - 700
   - 590
   - 745
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 文本-节点描述
-  id_mark: false
+  area_type: none
   pc_rect:
   - 460
   - 750
   - 1100
   - 785
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 区域-位面卡组
-  id_mark: false
+  area_type: none
   pc_rect:
   - 500
   - 170
   - 1450
   - 370
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-关闭位面详情
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1815
   - 45
   - 1885
   - 105
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 区域-节点条
-  id_mark: false
+  area_type: none
   pc_rect:
   - 385
   - 514
   - 1596
   - 661
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 区域-boss大图标
-  id_mark: false
+  area_type: none
   pc_rect:
   - 220
   - 767
   - 325
   - 874
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-位面卡1
-  id_mark: false
+  area_type: none
   pc_rect:
   - 510
   - 250
   - 620
   - 360
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-位面卡2
-  id_mark: false
+  area_type: none
   pc_rect:
   - 920
   - 250
   - 1030
   - 360
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 按钮-位面卡3
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1350
   - 250
   - 1460
   - 360
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 标识-位面卡1当前位面环
-  id_mark: false
+  area_type: template
   pc_rect:
   - 431
   - 204
   - 695
   - 341
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: cw_plane_card_current_ring
   template_id: cw_plane_card_current_ring
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 标识-位面卡2当前位面环
-  id_mark: false
+  area_type: template
   pc_rect:
   - 861
   - 204
   - 1125
   - 341
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: cw_plane_card_current_ring
   template_id: cw_plane_card_current_ring
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 标识-位面卡3当前位面环
-  id_mark: false
+  area_type: template
   pc_rect:
   - 1276
   - 204
   - 1540
   - 341
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: cw_plane_card_current_ring
   template_id: cw_plane_card_current_ring
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 标识-位面卡1查看态白环
-  id_mark: false
+  area_type: template
   pc_rect:
   - 430
   - 190
   - 694
   - 327
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: cw_plane_card_viewed_ring
   template_id: cw_plane_card_viewed_ring
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 标识-位面卡2查看态白环
-  id_mark: false
+  area_type: template
   pc_rect:
   - 854
   - 190
   - 1118
   - 327
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: cw_plane_card_viewed_ring
   template_id: cw_plane_card_viewed_ring
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 标识-位面卡3查看态白环
-  id_mark: false
+  area_type: template
   pc_rect:
   - 1278
   - 190
   - 1542
   - 327
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: cw_plane_card_viewed_ring
   template_id: cw_plane_card_viewed_ring
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []

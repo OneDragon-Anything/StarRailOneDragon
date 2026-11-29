@@ -3,28 +3,21 @@ screen_name: 弹珠机
 pc_alt: false
 area_list:
 - area_name: 移动交互-单行
+  area_type: none
   pc_rect:
   - 908
   - 946
   - 1012
   - 971
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: 离开按钮
+  area_type: none
   pc_rect:
   - 1847
   - 44
   - 1886
   - 90
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: 弹射
+  area_type: text
   pc_rect:
   - 1125
   - 914
@@ -32,10 +25,8 @@ area_list:
   - 1009
   text: 弹射
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: DIALOG_CONFIRM
+  area_type: text
   pc_rect:
   - 989
   - 644
@@ -43,10 +34,8 @@ area_list:
   - 704
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: 退出对话框-确认
+  area_type: text
   pc_rect:
   - 1006
   - 644
@@ -54,6 +43,3 @@ area_list:
   - 704
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
