@@ -13,10 +13,19 @@ compose_list 子件展开去重派生注册表条目(category 落「简易装备
 properties,名字不同不撞键,全部入表);模板段的特权去重是
 ``gen_plaza_chars.py`` 的事,不在本脚本。
 
+**表外装备**:游戏里有、官方表里没有的装备(银狼LV.999 的骇客改件一族、列车改件里
+只给帕姆王穿的两件),登记在 ``data/cw_equipment_extra_data.py``,本脚本把每一条并进
+注册表(名字、类别照抄,效果/配方/属性留空)。
+
+**标识**:注册表每条装备的 ``tags``(靠图标认得出是哪一族)由本脚本按
+``data/cw_equipment_tags_data.py`` 的 ``CATEGORY_TAGS``(类别 → 标识)和 ``ITEM_TAGS``
+(单件 → 标识)填。变体标识(阿哈装备、剧本装备)不填进注册表——同一件装备可带可不带,
+读画面时认出角标才带上。规范见 ``references/equipment-definition.md``。
+
 **流程**:读缓存最新 config(glob ``config_v*.json`` 后按解析出的版本数字比较
 取最大,禁字符串词序——``v4.10`` 词序小于 ``v4.7``)→ collect(官方分类直落
-+ 简易装备派生)→ **先对拍旧基准再覆盖写**(stdout 掉出/新增清单,供模板
-清理与消费方迁移参考;旧基准经 importlib 动态加载,加载前须注册
++ 简易装备派生 + 表外装备)→ 填标识 → **先对拍旧基准再覆盖写**(stdout 掉出/新增清单,
+供模板清理与消费方迁移参考;旧基准经 importlib 动态加载,加载前须注册
 ``sys.modules``——dataclass 装饰器回查 ``cls.__module__``,不注册报
 'NoneType' object has no attribute '__dict__')。
 
@@ -124,6 +133,27 @@ def derive_simples(cfg: dict) -> list[dict]:
     return list(seen.values())
 
 
+def collect_extra() -> list[dict]:
+    """表外装备清单 → 注册表条目(名字、类别照抄;效果/配方/属性留空,见清单模块 docstring)。"""
+    from sr_od.application.currency_war.data.cw_equipment_extra_data import EXTRA_EQUIPS
+
+    return [{"name": e.name, "category": e.category, "effect": "", "stacking": False,
+             "source": "", "recipes": (), "props": ()} for e in EXTRA_EQUIPS]
+
+
+def with_tags(entries: list[dict]) -> list[dict]:
+    """给每条填标识 ``tags``:类别规则 + 单件规则(单一源 = ``cw_equipment_tags_data``)。
+    填出来的标识是否都在名录里、每个类别是否都有对应,由测试仓 ``test_cw_equipment_tags_data.py`` 核对。"""
+    from sr_od.application.currency_war.data.cw_equipment_tags_data import (
+        CATEGORY_TAGS,
+        ITEM_TAGS,
+    )
+
+    for e in entries:
+        e["tags"] = tuple(CATEGORY_TAGS.get(e["category"], ())) + tuple(ITEM_TAGS.get(e["name"], ()))
+    return entries
+
+
 def load_baseline() -> dict[str, object]:
     """importlib 动态加载现有注册表文件作对拍基准。加载前必须先注册
     ``sys.modules``(dataclass 装饰器回查 ``cls.__module__`` 的既有坑)。"""
@@ -160,6 +190,8 @@ def render_module(entries: list[dict], season: str) -> str:
                 extra += f", recipes={e['recipes']!r}"
             if e["props"]:
                 extra += f", props={e['props']!r}"
+            if e.get("tags"):
+                extra += f", tags={e['tags']!r}"
             eq_lines.append(
                 f'    _eq("{e["name"]}", "{e["category"]}", "{eff}", '
                 f'{stk}, "{e["source"]}"{extra}),')
@@ -180,15 +212,17 @@ def main() -> None:
 
     official = collect_official(cfg)
     simples = derive_simples(cfg)
-    entries = official + simples
+    extra = collect_extra()
+    entries = with_tags(official + simples + extra)
     names = [e["name"] for e in entries]
     dup = sorted({n for n in names if names.count(n) > 1})
     if dup:
-        raise ValueError(f"注册表重名(dict 键会静默覆盖): {dup}")
+        raise ValueError(f"注册表重名(dict 键会静默覆盖): {dup}"
+                         "——表外清单里的名字和官方条目撞了,就从表外清单删掉、走官方条目")
+    official_set = {e["name"] for e in official}
 
     old = load_baseline()
     old_set, new_set = set(old), set(names)
-    official_set = {e["name"] for e in official}
     dropped = sorted(old_set - new_set)
     added = sorted(new_set - old_set)
     kept = old_set & new_set
@@ -228,6 +262,14 @@ compose_list 子件展开去重派生(category 落「简易装备」,条目自�
 desc/properties)。特权条目独立登记(「XX·特权」自带数值翻倍 properties,
 名字不同不撞键);模板段特权去重归 ``gen_plaza_chars.py`` 管辖,不在本文件。
 
+**表外装备**:游戏里有、官方表里没有的装备(骇客改件一族、列车改件里只给帕姆王穿的
+两件),来自 ``data/cw_equipment_extra_data.py``,和官方条目一样在表里(名字、类别照抄,
+效果/配方/属性留空)。
+
+**标识(tags)**:靠图标认得出是哪一族。生成器按 ``data/cw_equipment_tags_data.py`` 的
+``CATEGORY_TAGS`` / ``ITEM_TAGS`` 填;变体标识(阿哈装备、剧本装备)不在这里——同一件装备
+可带可不带,读画面时认出角标才带上。规范 = 开发 skill ``references/equipment-definition.md``。
+
 **用途**:装备规范名单一真相源 —— COMP_LIBRARY.key_equips / 补给决策 / equip_fit 引用规范装备名。
 装备身份默认 bot 跟踪(部署/备战栏),视觉库作恢复旁路。
 """
@@ -240,19 +282,21 @@ from dataclasses import dataclass
 class Equipment:
     """单件装备(官方规范数据)。"""
     name: str           # 规范名(• 统一 ·)
-    category: str       # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;另含派生值「简易装备」
+    category: str       # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;另含派生值「简易装备」和表外装备的「骇客改件」
     effect: str         # 效果纯文本(desc 剥富文本标签;\\n 为字面换行)
     stacking: bool      # 效果可叠加(「可叠加/叠加N层」→True;文本推断,实机抽检另账)
     source: str = ""    # plaza 稳定数字 id(溯源主键;icon URL 带资源 hash 会变,不可作键)
     recipes: tuple[tuple[str, ...], ...] = ()   # 官方合成路线(材料名组),多路线全收;空 = 该条无 compose(特权/固有等)
     props: tuple[tuple[str, str], ...] = ()     # 结构化基础属性 (属性名, 数值) —— plaza properties 直取
+    tags: tuple[str, ...] = ()                  # 标识(靠图标认得出是哪一族);名录和对应规则在 cw_equipment_tags_data,别处不写
 
 
 def _eq(name: str, category: str, effect: str, stacking: bool, source: str = "",
         recipes: tuple[tuple[str, ...], ...] = (),
-        props: tuple[tuple[str, str], ...] = ()) -> Equipment:
+        props: tuple[tuple[str, str], ...] = (),
+        tags: tuple[str, ...] = ()) -> Equipment:
     return Equipment(name=name, category=category, effect=effect, stacking=stacking,
-                     source=source, recipes=recipes, props=props)
+                     source=source, recipes=recipes, props=props, tags=tags)
 
 
 EQUIP_TOOL_CATEGORY: str = '工具'

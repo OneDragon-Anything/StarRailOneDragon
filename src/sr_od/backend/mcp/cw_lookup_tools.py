@@ -153,11 +153,15 @@ class CwEquipInfo(BaseModel):
     """货币战争装备条目(静态注册表口径)。"""
     name: str = Field(description='装备规范名')
     category: str = Field(
-        description='官方分类:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;另含派生类「简易装备」')
-    effect: str = Field(description='效果全文(官方原文透传)')
+        description='官方分类:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;另含派生类「简易装备」'
+                    '和官方表里没有的一族「骇客改件」')
+    effect: str = Field(description='效果全文(官方原文透传);官方表里没有的装备(如骇客改件)没有官方原文,是空字符串')
     stacking: bool = Field(description='效果是否可叠加(效果文本推断口径)')
     recipes: list[str] = Field(description='合成路线,每条为材料组合(如「红钻+光能电池」);空列表=不可合成')
     props: list[str] = Field(description='结构化基础属性(如「前台强度 30%」);空列表=无')
+    tags: list[str] = Field(
+        description='标识:靠图标认得出它属于哪一族(如 列车专件、骇客改件、星徽)。只说它是哪一族,不表示谁能穿;'
+                    '阿哈装备、剧本装备这类靠角标区分的变体不在这里')
 
 
 class CwEquipLookupOut(BaseModel):
@@ -379,6 +383,7 @@ def lookup_cw_equip(
             stacking=e.stacking,
             recipes=['+'.join(recipe) for recipe in e.recipes],
             props=[f'{k} {v}' for k, v in e.props],
+            tags=list(e.tags),
         )
 
     equips = sorted(EQUIPMENTS.values(), key=lambda e: e.name)
@@ -616,17 +621,17 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
             description='查询词:①装备名精确(如「蓄能帆」「火力风暴潮」);②名称子串模糊(多命中返回全部条目);'
                         'list_all=true 时忽略本参数')] = '',
         category: Annotated[str | None, Field(
-            description='分类过滤:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/简易装备;'
+            description='分类过滤:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/简易装备/骇客改件;'
                         'list_all 必填(list_all=true 需要至少一个过滤)')] = None,
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按分类过滤返回全量装备(如「全部星徽」);需提供 category;默认 false')] = False,
     ) -> CwEquipLookupOut:
-        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争装备的静态定义——效果全文/合成配方(材料组合)/分类(进阶/星徽/宝钻…)/基础属性/可叠加性。
+        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争装备的静态定义——效果全文/合成配方(材料组合)/分类(进阶/星徽/宝钻…)/基础属性/可叠加性/标识(靠图标认得出是哪一族)。
 
         决策用途:合成前确认配方材料、穿戴前确认效果与唯一性、看到陌生装备名时
-        快速了解它是什么。星徽类装备的效果是「装备者加入某羁绊」——是凑羁绊
-        档位的正规手段,与 ``cw_trait_lookup`` 配合使用。道具(消耗品、武装箱、
-        邀请函、聘用书、秘典)不在装备工具里,用 ``cw_item_lookup`` 查。
+        快速了解它是什么、判断一件装备是不是某一族(如列车专件、骇客改件)。星徽类装备的效果是
+        「装备者加入某羁绊」——是凑羁绊档位的正规手段,与 ``cw_trait_lookup`` 配合使用。
+        道具(消耗品、武装箱、邀请函、聘用书、秘典)不在装备工具里,用 ``cw_item_lookup`` 查。
         """
         return lookup_cw_equip(query, category, list_all)
 
