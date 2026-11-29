@@ -204,7 +204,7 @@ def classify_node_row(row_rgb: np.ndarray, templates: dict[str, HuLike],
                       boss_templates: dict[str, tuple] | None = None) -> list[NodeSlot]:
     """节点行裁图(**RGB**,框架截图通道)→ 槽识别列表。纯 CV(无框架依赖)。
 
-    ⚠️ 通道语义(review P1 修正):框架截图链 GDI/mss → ``BGRA2RGB`` → **live 是
+    ⚠️ 通道语义(review P1 修正):框架截图链 GDI → ``BGRA2RGB`` → **live 是
     RGB**;本函数此前用 ``COLOR_BGR2GRAY`` 把 RGB 当 BGR 灰度化(R/B 权重互换,错误 luma)。
     模板/fixture 经 imdecode 走 BGR —— 两侧恰好都在"错误侧"自洽,BGR 路径测试绿但 live
     从未被验证(review 已实测确认:RGB 传入时 idx4 supply(0.00)→encounter(1.66) 翻转)。修正:
