@@ -380,6 +380,14 @@ def observe_prep_screen(
                         sig=_prep_sig)
         _gs_obs.observe(_gs_obs.overflow_card, _reading.overflow_card,
                         sig=_prep_sig)
+        # 奇兽花园横幅观察写端(obs/cw_chimera_banner_obs 读数;出现条件 = 奇兽花园
+        # 3 档并完成首次招聘,横幅不在场的帧报 present=False 的字典,值 None =
+        # 没读/画面档缺区域不写保现值(observe 拒 None,门在调用侧,宁缺勿造族)。
+        # 写端直接 observe 先例 = 同函数的 overflow_warning / aura_slot(规范例外
+        # 登记见迭代设计 §2.8,备战观察上报统一迁 report_screen_prep_obs 时随迁)。
+        if _reading.chimera_garden is not None:
+            _gs_obs.observe(_gs_obs.chimera_garden, _reading.chimera_garden,
+                            sig=_prep_sig)
     # cap/双源审计:上限和上场人数取数字类读数的回执(过了双帧确认门的值;
     # 没过门的那一帧是空,这一帧不做这两项审计)。回执可能来自金币重读的
     # 0.3-0.9s 后异帧(重读只在商店开着时做),跨帧交叉核对在轮转动画窗内

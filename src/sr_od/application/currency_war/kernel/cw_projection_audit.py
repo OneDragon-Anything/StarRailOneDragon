@@ -514,6 +514,10 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         basis='观察 + 获得链逻辑双写端(cw_gain_chain 溢出落位直写身份,'
               '角色 char_id/占席道具名两分,BENCH_ITEM_NAMES 判 kind)'
               ' + 溢出分支入位消费直写(§3.2.20)'),
+    'chimera_garden': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='奇兽花园横幅读面(obs/cw_chimera_banner_obs,单画面观察读数),'
+              '零逻辑写端——招聘动作不在此记账'),
     # —— 画面附加域(payload 随画面重建)——
     'shop': ProjectionAuditRow(
         status=AUDIT_WRITE_END,

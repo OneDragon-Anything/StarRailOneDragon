@@ -383,22 +383,30 @@ def read_chimera_banner_cv(ctx: SrContext, screen: MatLike) -> dict | None:
             'slots': slots, 'bar': bar}
 
 
+def parse_energy_texts(texts: list[str]) -> dict | None:
+    """「N/M」带 OCR 文本 → ``{'n': int, 'm': int}`` | None(纯函数,离线可测)。
+
+    只认「数字/数字」形态,取第一条;其余形态(含「2/4」被读成「214」这类斜杠
+    失读,约 1/13 帧)一律 None——**不做规则修复**:把三位数拆成 a/1b 会把别的
+    错读修成假值。
+    """
+    for t in texts:
+        m = re.search(r'(\d+)\s*/\s*(\d+)', t or '')
+        if m is not None:
+            return {'n': int(m.group(1)), 'm': int(m.group(2))}
+    return None
+
+
 def read_chimera_energy_text(ctx: SrContext, screen: MatLike) -> dict | None:
     """横幅右下角「N/M」带 → ``{'n': int, 'm': int}`` | None(纯读;要 OCR,只在主线程调)。
 
     画面档「区域-奇兽花园能量文字」先裁后 OCR(小字带,全图识别路径漏检,先例 =
-    银轨商店余额行);``re`` 取 ``数字/数字``,其余形态(含「2/4」被读成「214」这类
-    斜杠失读,约 1/13 帧)一律 None——**不做规则修复**:把三位数拆成 a/1b 会把别的
-    错读修成假值。
+    银轨商店余额行);解析 = :func:`parse_energy_texts`。
     """
     rect = _area_rect(ctx, _AREA_ENERGY_TEXT)
     if rect is None:
         return None
-    for r in _ocr(ctx, screen, rect, crop_first=True):
-        m = re.search(r'(\d+)\s*/\s*(\d+)', r.data or '')
-        if m is not None:
-            return {'n': int(m.group(1)), 'm': int(m.group(2))}
-    return None
+    return parse_energy_texts([r.data or '' for r in _ocr(ctx, screen, rect, crop_first=True)])
 
 
 def merge_chimera_garden(cv: dict | None, text: dict | None) -> dict | None:

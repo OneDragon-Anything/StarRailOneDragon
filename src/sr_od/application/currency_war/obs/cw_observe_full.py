@@ -52,6 +52,11 @@ from sr_od.application.currency_war.obs.cw_back_layout import (
     resolve_back_slots,
     select_back_layout,
 )
+from sr_od.application.currency_war.obs.cw_chimera_banner_obs import (
+    merge_chimera_garden,
+    read_chimera_banner_cv,
+    read_chimera_energy_text,
+)
 from sr_od.application.currency_war.obs.cw_equipment import (
     EQUIP_UNKNOWN,
     EquipHit,
@@ -207,6 +212,9 @@ class PrepFrameReading:
         rail_shop: 左侧的开拓银轨商店横幅读数。
         moon_game: 左侧的幻月游戏面板读数。
         elation_banner: 左侧的欢愉横幅读数。
+        chimera_garden: 左上角奇兽花园横幅读数(已招奇美拉/星级/奇美能量/能量条,
+            字典形状见 :data:`PREP_EXTRAS_DOC` 的 ``chimera_garden`` 条);商店开着没读
+            → None(键也不出现在 extras);画面档缺区域 → None(键在)。
 
     除 ``light`` 和 ``read_receipt`` 外都带缺省值,缺省 = 这一项没读。
     """
@@ -236,6 +244,7 @@ class PrepFrameReading:
     rail_shop: dict | None = None
     moon_game: dict | None = None
     elation_banner: dict | None = None
+    chimera_garden: dict | None = None
 
 
 def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], ...],
@@ -484,13 +493,16 @@ class IconSignals:
     synthesis_overlay_reading: dict | None = None
     merge_effect: bool = False
     elation_banner: dict | None = None
+    chimera_garden_cv: dict | None = None
 
 
 def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
                       shop_open: bool) -> IconSignals:
-    """认图标和图案的几处读数:合成确认浮层、右侧装备栏、主角光环光标、合成特效窗、欢愉横幅。纯计算。
+    """认图标和图案的几处读数:合成确认浮层、右侧装备栏、主角光环光标、合成特效窗、
+    欢愉横幅、奇兽花园横幅(纯 CV 半)。纯计算。
 
     合成确认浮层要的装备栏灰度模板没加载、或商店开着(右侧被面板挡着)时,那两项读数是空的。
+    奇兽花园横幅在商店开着时不读(面板盖住横幅),``chimera_garden_cv`` 为 None。
     """
     synthesis_state, synthesis_reading = _read_synthesis_overlay(ctx, frame, equip_grays, shop_open)
     return IconSignals(
@@ -499,7 +511,8 @@ def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
         synthesis_overlay_state=synthesis_state,
         synthesis_overlay_reading=synthesis_reading,
         merge_effect=is_merge_effect_window(frame),
-        elation_banner=read_elation_banner(ctx, frame))
+        elation_banner=read_elation_banner(ctx, frame),
+        chimera_garden_cv=None if shop_open else read_chimera_banner_cv(ctx, frame))
 
 
 @dataclass
@@ -617,6 +630,14 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         _main, (_job_units, _job_icons), parallel=use_parallel)
 
     write_equipped_logs(front_logs + back_logs)
+    # 奇兽花园横幅收尾(主线程):文字半以 CV 半的 board_ok 为门(横幅不在场的帧零
+    # OCR 付出;商店开着两半都不读,chimera_garden_cv 已是 None),合成函数 = 唯一
+    # 判定点(obs/cw_chimera_banner_obs 模块说明)。
+    chimera_cv = icons.chimera_garden_cv
+    chimera_text = (read_chimera_energy_text(ctx, frame)
+                    if not shop_open and chimera_cv is not None
+                    and chimera_cv.get('board_ok') else None)
+    chimera_garden = merge_chimera_garden(chimera_cv, chimera_text)
     bench_view = (after_bench_row_read(ctx, frame, units.bench_hits, session=session)
                   if templates is not None else None)
     if templates is not None:
@@ -657,6 +678,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         rail_shop=texts.rail_shop,
         moon_game=texts.moon_game,
         elation_banner=icons.elation_banner,
+        chimera_garden=chimera_garden,
     )
     log.info('[cw][read_prep_frame] bench=%s deployed=%s gold=%d substate=%s '
              'owned=%s occupied=%s',
@@ -713,6 +735,7 @@ _SHOP_OPEN_OMIT_KEYS: frozenset[str] = frozenset({
     'front_line', 'back_line', 'board', 'deploy_count', 'deploy_cap',
     'team_size_over_cap',
     'hp', 'reward_ores', 'owned_equips', 'aura_slot', 'synthesis_overlay',
+    'chimera_garden',
 })
 
 
@@ -789,6 +812,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
         'rail_shop': reading.rail_shop,
         'moon_game': reading.moon_game,
         'elation_banner': reading.elation_banner,
+        'chimera_garden': reading.chimera_garden,
         'synthesis_overlay': reading.synthesis_overlay_reading,
         'xp_progress': receipt.xp_progress,
         'levelup_cost': receipt.levelup_cost,
@@ -908,6 +932,27 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                       '横幅 y 随横幅堆浮动:图案锚带内全搜(搜索带与幻月面板图案同域),'
                       '布局样本仅「幻月面板 + 欢愉横幅 + 银轨横幅」三块同屏一局。'
                       '模板/画面档缺失→整键 None',
+    'chimera_garden': '左上角奇兽花园横幅读数 dict {present, layout, capacity, slots, energy, bar}'
+                      '(出现条件 = 羁绊「奇兽花园」到 3 档并完成首次招聘;全部读数在画面档'
+                      '固定区域实测)。'
+                      'present = 横幅在场(板色占比过线 且 槽位证据≥3 或 N/M 读到;'
+                      'False 不分「没到 3 档」「到 3 档未首次招聘」「被浮层盖住」三种情形);'
+                      'layout 恒 known、capacity 恒 4(几何由画面档给出;第 5 格起不读——'
+                      '招到第 5 只以后的形态无样本,原 4 格照读);'
+                      'slots = 四格逐格数组(present=True 时定长 4,下标 = 槽号-1;'
+                      'present=False 时 None)。元素 {slot, occupied, name, star}:'
+                      'slot = 槽号(横幅内从左到右 1 基);occupied = True 已招 / False 空位爪印 / '
+                      'None 本格判不出(看图);name = 认出的游戏内真名(现库:努努斯/咕噜鱼儿/'
+                      '胶糖卷/蜜果羹,与 OCR 侧「胶糖巻」读法比对时注意巻/卷变体;'
+                      'None = 已招但认不出——库里没有的物种,或最高分过线但与次高分分不开;'
+                      '画饼王/工作狂/金币只在选择卡图标上见过,横幅位样本候实机补);'
+                      'star = 星标颗数(头像左下角橙黄四角星;空位/判不出/没数到 → None);'
+                      'energy = {n, m} 奇美能量「N/M」右下角读数(OCR 约 1/13 帧斜杠失读 → None,'
+                      '可看 bar.lit 或看图;n >= m = 能量满,招聘时机归调用方判);'
+                      'bar = {segments, lit} 能量条段数与亮段数(找不到 → None);'
+                      'energy 与 bar 对不上时照实各报各的,不仲裁。'
+                      '商店开着整键省略(面板盖住横幅,不读);画面档缺区域 → 值 None、键在;'
+                      '与对局状态 chimera_garden 字段同一次识别(两面同源)',
     'synthesis_overlay': '合成确认浮层(备战画面的子态:把一件装备拖到另一件装备上弹出的确认条)'
                          '读数 dict {ok_xy, cancel_xy, panel_rect, inputs, product}:'
                          'ok_xy / cancel_xy = ✓ / ✕ 按钮中心(1080p 绝对坐标,确认 / 取消的点击点);'

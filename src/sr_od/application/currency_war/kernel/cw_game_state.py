@@ -3632,6 +3632,19 @@ class GameState:
     # logic 直写 ''(入位消费)。
     overflow_card: Field[str] = field(default_factory=Field)     # 开局初始值='' 无溢出(真值观察覆盖)
 
+    # —— 奇兽花园横幅(奇美拉玩法决策面板;obs/cw_chimera_banner_obs 读数)——
+    # [索引定义] chimera_garden:左上角奇兽花园横幅的整份读数字典
+    # {present, layout, capacity, slots, energy, bar}(形状单一源 = obs/
+    # cw_chimera_banner_obs.merge_chimera_garden 的返回;消费口径 = 备战家族
+    # PREP_EXTRAS_DOC['chimera_garden'])。取值时机 = 备战 heavy 观察每入口帧
+    # 实读覆盖;横幅不在场的帧报 present=False 的字典(不是 None——横幅在场性
+    # 是读数的一部分);写入端 = **观察写端唯一**(observe_prep_screen 直接
+    # observe,先例 = overflow_warning;零逻辑写端,招聘动作不在此记账)。
+    # 商店开着不读(值 None 不写,保上一帧现值,宁缺勿造);开局不播种
+    # (首帧前应为 None)。不进 DEFAULT_GS_SCHEMA 域版本表,同
+    # synthesis_overlay / event_overlay 先例(单画面观察读数,不参与跨域对账)。
+    chimera_garden: Field[dict | None] = field(default_factory=Field)
+
     # —— (tracked 第二账簿记宿主已停用删除:
     #     3.1 状态容器合并后主域 bench/deployed 席位视图即唯一账,第二账
     #     无可同步;观察确认语义由 tracked_account_observed 字段独立承载。)——
