@@ -86,3 +86,10 @@ area_list:
   - 222
   text: 已选择
   lcs_percent: 0.5
+- area_name: 候选卡带
+  area_type: none
+  pc_rect:
+  - 560
+  - 150
+  - 1620
+  - 470
