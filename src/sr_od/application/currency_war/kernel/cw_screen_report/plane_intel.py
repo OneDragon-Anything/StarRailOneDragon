@@ -38,6 +38,11 @@ _WRITE_SIG = ChannelSig(family='logic_action', actor='CwScreenPlaneIntel',
 _OBS_WRITE_SIG = ChannelSig(family='obs', actor='CwScreenPlaneIntel',
                             screen='货币战争-位面详情', mode='read')
 
+#: MCP 的画面观察器填首领名单那一格用的签名(定死值):family = logic_action(采集真值落账族),
+#: actor = 写者本体(位面详情画面的观察器,不是上面两个签名里的画面 op),mode = compute。
+_BOSS_FILL_SIG = ChannelSig(family='logic_action', actor='PlaneDetailObserver',
+                            screen='货币战争-位面详情', mode='compute')
+
 
 @dataclass
 class CwScreenPlaneIntelObs:
@@ -45,7 +50,9 @@ class CwScreenPlaneIntelObs:
 
     - ``on_screen``/``screen``:门判定与稳定帧引用(统一形态面)。
     - ``plane_bosses``:三位面 boss 身份,3 槽保位(恒全采语义下元素
-      非 None;状态容器槽位 None = 简报源未读得,仅简报写点产生)。
+      非 None;状态容器槽位 None = 那个位面的首领名还没读到——简报上
+      没读出来,并且位面详情画面上也还没亲眼看到,简报写点和
+      :func:`report_plane_boss_obs` 的单格填写都会留下 None)。
     - ``enemy_affixes``:词缀横条读数(空列表 = 无词缀〔含删尽态有效
       语义读数,T-45〕;None = 本轮无此面,不进写门)。
     """
@@ -101,13 +108,14 @@ def report_screen_plane_intel_obs(gs: GameState, obs: CwScreenPlaneIntelObs, *,
 def report_plane_boss_obs(gs: GameState, plane: int, name: str) -> bool:
     """把在位面详情画面上亲眼读到的一个首领名写进对局状态:只填空着的那一格,已有名字的不动。
 
-    ``plane`` 是这个首领在第几个位面(1 到 3),``name`` 是首领大图标认出的首领名。
+    ``plane`` 是这个首领在第几个位面(1 到 3),``name`` 是首领大图标认出的首领名。「正在看第几个位面」
+    由调用方确认(两样证据一致才调),本函数不读画面。
     摄入点 = ``observe_plane_detail_screen``(MCP 的画面观察器在位面详情画面上调的底层函数):
     agent 一次只看得到一个位面的首领,所以一格一格地填。三位面的首领平时由简报一次写齐;
     有一格还空着,只有简报上那一个没读出来、或者这一局没读过简报两种情况。已有的名字不拿这一格去改:
     要改整张名单得三个位面都看过,那是上面 :func:`report_screen_plane_intel_obs` 的事。
 
-    写法沿用采集真值的写门(逻辑直写),签名同 :data:`_WRITE_SIG`。返回有没有写。
+    写法沿用采集真值的写门(逻辑直写),签名和写者名是本函数自己的(:data:`_BOSS_FILL_SIG`)。返回有没有写。
     """
     if not name or not 1 <= plane <= 3:
         return False
@@ -118,6 +126,6 @@ def report_plane_boss_obs(gs: GameState, plane: int, name: str) -> bool:
         return False
     bosses[plane - 1] = name
     gs.write_logic(gs.plane_bosses, bosses,
-                   produced_by='CwScreenPlaneIntel',
-                   evidence='plane_detail_boss_icon', sig=_WRITE_SIG)
+                   produced_by='PlaneDetailObserver',
+                   evidence='plane_detail_boss_icon', sig=_BOSS_FILL_SIG)
     return True

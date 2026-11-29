@@ -2004,7 +2004,8 @@ class SimBackend:
 
         形状 = 认一遍的读数(``obs/cw_plane_detail_obs.PlaneDetailFrameReading``):画面 op 在模拟后端下
         拿到的和实机认一遍是同一种东西。正在看的位面 = 状态机呈现态(位面卡点击源推进;None 防御面 = 1——
-        开屏点击源置当前节点位面,正常调用序恒有值);节点条、词缀、首领名全自状态副本直出;详情条类型名和
+        开屏点击源置当前节点位面,正常调用序恒有值);详情条节点编号里的位面号和它是同一个数(模拟里没有
+        读不出这一说);节点条、词缀、首领名全自状态副本直出;详情条类型名和
         首领大图标只在首领节点被选中时才有(实机认一遍只在类型名读到「首领」时才认大图标);敌人难度
         参考值模拟里没有建模,恒 None。
         节点条每格的 ``type`` 是序列真值(位面详情里每个节点的图标都读得出,不分过去和未来);序列缺键时
@@ -2023,6 +2024,7 @@ class SimBackend:
             seq = ()
         return PlaneDetailFrameReading(
             viewing_plane=plane,
+            detail_plane=plane,
             nodes=[{'slot': i + 1, 'type': kind, 'cx': (i + 1) * 10, 'cy': (i + 1) * 10}
                    for i, kind in enumerate(seq)],
             node_type_label='首领节点' if boss_selected else None,

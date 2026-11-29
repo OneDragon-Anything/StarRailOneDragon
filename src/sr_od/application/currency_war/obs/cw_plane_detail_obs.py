@@ -4,8 +4,9 @@
 接管时补采三位面情报)和画面观察器(``analyze_screen`` 在这个画面上的入口)读的都是它;bot 的画面 op
 在点位面卡以后另外单独调 :func:`read_viewing_plane`,复查有没有切到位面卡上。
 
-节点条用官方的节点图标做模板匹配。bot 原来拿读备战画面顶部节点条的办法(找圆 + 形状特征)来读这一条,
-存档帧上同一个位面、不同的帧会读出不同的类型;模板匹配在存档帧上每个位面的读数都一致,所以统一用它。
+节点条用官方的节点图标做模板匹配,不用备战画面顶部节点条那一套(找圆 + 形状特征):那一套靠的是图标
+的形状特征,放到位面详情这条上,存档帧里同一个位面、不同的帧会读出不同的类型;官方图标模板匹配在
+存档帧里每个位面的读数都一致。
 """
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ PLANE_DETAIL_SCREEN_NAME: str = '货币战争-位面详情'
 #: 画面档里的 area 名。坐标只从画面档取,读不到 area 就是这一样读不到。
 A_NODE_BAR: str = '区域-节点条'
 A_NODE_TYPE_LABEL: str = '文本-节点类型名'
+A_NODE_NUMBER: str = '文本-节点编号'
 A_AFFIX_BAR: str = '区域-词缀横条'
 A_BOSS_BIG_ICON: str = '区域-boss大图标'
 
@@ -255,6 +257,7 @@ def read_plane_node_bar(ctx: SrContext, screen: MatLike) -> list[dict] | None:
     (``diamond`` / ``main_star`` / ``planet`` / ``skip``)游戏里叫什么没有核实,先按图标的样子叫;
     认不出是 ``unknown``。最后一格按位置恒为首领:首领节点在画面上是头像加星芒框,图标模板对不上。
     ``cx``、``cy`` 是节点圆心的 1080p 坐标,点它就是选中这个节点。
+    只认出 1 个节点时没法外推格子,照实只返回这一格:这时 ``slot`` 是 1,不代表它在条上的位置。
     画面档里没有这个 area、模板库缺失、或者一格都没认出来 → None。
     """
     rect = _area_rect(ctx, A_NODE_BAR, PLANE_DETAIL_SCREEN_NAME)
@@ -270,7 +273,8 @@ def read_viewing_plane(ctx: SrContext, screen: MatLike) -> int | None:
     的信号;白色细环跟着点击走,只在查看的不是当前位面时出现,查看当前位面时卡上只有金环。
     判法:哪张卡上有白环就是在看哪个位面;都没有白环时,哪张卡上有金环就是在看那个位面(= 当前位面);
     两种环都没认出来 = 画面还在过渡。
-    不拿详情条上的节点编号当判据:那是小字,整图文字识别经常整行漏掉。
+    不拿详情条上的节点编号当判据:那是小字,整图文字识别经常整行漏掉。编号只在认一遍里单独读一次
+    (:func:`_plane_of_node_number`),用来交叉核对这里的读数。
     """
     for idx, area_name in enumerate(_PLANE_CARD_VIEWED_AREAS, start=1):
         if screen_utils.find_area(
@@ -345,12 +349,38 @@ def _difficulty_in(texts: list[str]) -> int | None:
     return None
 
 
+#: 详情条节点编号(如「2-7」= 位面 2 第 7 轮)里,位面数字的识别框左缘所在的范围(1080p 横坐标上限)。
+#: 存档帧上位面数字的识别框左缘在 152 到 158,轮次数字在 177 到 181——只认出轮次数字的那段落在
+#: 这个上限右边,不能当位面号。
+_NODE_NUMBER_PLANE_X_MAX: int = 170
+
+
+def _plane_of_node_number(results: list) -> int | None:
+    """详情条节点编号的文字识别结果 → 位面号(1 到 3)| None(没读出位面数字)。
+
+    编号形如「2-7」。文字识别常把它拆成两段(「2」「7」),或者只读出后一段(「1」「7」)、带着个点
+    (「1.」):只认出轮次数字时不能拿它当位面号,所以只认横坐标落在编号左段(位面数字的位置)、
+    并且以数字开头的那一段。这个读数单独不用来判「正在看第几个位面」(会整段漏读),只当交叉核对的
+    第二样证据。
+    """
+    for r in sorted(results, key=lambda item: item.x):
+        if r.x > _NODE_NUMBER_PLANE_X_MAX:
+            continue
+        m = re.match(r'\s*([1-3])', r.data or '')
+        if m:
+            return int(m.group(1))
+    return None
+
+
 @dataclass
 class PlaneDetailFrameReading:
     """位面详情画面一帧的读数。读不到的那一样是空。"""
 
     #: 正在看第几个位面(1 到 3);两种环都没认出来是 ``None``。
     viewing_plane: int | None = None
+    #: 详情条节点编号里的位面号(1 到 3),交叉核对 ``viewing_plane`` 用;编号没读出位面数字是 ``None``
+    #: (很常见:小字经常整行漏读),读出了就和 ``viewing_plane`` 一定是同一个位面。
+    detail_plane: int | None = None
     #: 节点条,每格 ``{slot, type, cx, cy}``(口径见 :func:`read_plane_node_bar`);一格都没认出来是 ``None``。
     nodes: list[dict] | None = None
     #: 详情条上选中节点的类型名,画面原文(如「首领节点」);读不到是 ``None``。
@@ -366,8 +396,8 @@ class PlaneDetailFrameReading:
 def read_plane_detail_frame(ctx: SrContext, screen: MatLike) -> PlaneDetailFrameReading:
     """认一遍:位面详情画面一张截图上的全部读数。
 
-    文字类的三样(详情条类型名、词缀、敌人难度)共用同一次整图文字识别:文字识别服务按图缓存整图结果,
-    同一张图先按一个区域查、再按另一个区域查,算的只有一次。
+    文字类的四样(详情条类型名、详情条节点编号、词缀、敌人难度)共用同一次整图文字识别:文字识别服务按图缓存
+    整图结果,同一张图先按一个区域查、再按另一个区域查,算的只有一次。
     首领大图标只在类型名读到「首领」时才认:选中的不是首领节点时,大图标的位置上是别的图标,认了
     没有意义,低分撞上别的首领的可能也不是零。
 
@@ -379,14 +409,17 @@ def read_plane_detail_frame(ctx: SrContext, screen: MatLike) -> PlaneDetailFrame
         这一帧的读数。
     """
     label_rect = _area_rect(ctx, A_NODE_TYPE_LABEL, PLANE_DETAIL_SCREEN_NAME)
-    label_results = _ocr(ctx, screen, label_rect)
-    label = ''.join(r.data for r in label_results).strip() or None
+    label = ''.join(r.data for r in _ocr(ctx, screen, label_rect)).strip() or None
+    number_rect = _area_rect(ctx, A_NODE_NUMBER, PLANE_DETAIL_SCREEN_NAME)
+    detail_plane = (_plane_of_node_number(_ocr(ctx, screen, number_rect))
+                    if number_rect is not None else None)
     affix_rect = _area_rect(ctx, A_AFFIX_BAR, PLANE_DETAIL_SCREEN_NAME)
     affixes = _affix_names_in(_ocr(ctx, screen, affix_rect)) if affix_rect is not None else []
     all_results = ctx.ocr_service.get_ocr_result_list(
         image=screen, color_range=None, rect=None, crop_first=False)
     return PlaneDetailFrameReading(
         viewing_plane=read_viewing_plane(ctx, screen),
+        detail_plane=detail_plane,
         nodes=read_plane_node_bar(ctx, screen),
         node_type_label=label,
         boss_icon_name=(read_plane_boss_icon(ctx, screen)

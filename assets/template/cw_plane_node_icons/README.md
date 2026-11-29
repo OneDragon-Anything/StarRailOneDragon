@@ -1,6 +1,6 @@
 # 货币战争节点类型图标模板(位面详情「区域-节点条」识别用)
 
-消费方:`src/sr_od/application/currency_war/obs/recognizers/plane_detail_recognizer.py`
+消费方:`src/sr_od/application/currency_war/obs/cw_plane_detail_obs.py`
 (`classify_node_bar` 多尺度灰度模板匹配;图标官方原图 128×128 入库,实机渲染约 32-36px,
 缩放由识别代码的多尺度扫描处理,模板文件不预缩放)。
 
@@ -31,5 +31,5 @@
 
 ## 识别口径
 
-- 真节点匹配分 0.84-0.95,阈值 0.80 + 节点行 y 过滤(标定帧族 4 张,详见识别器常量注释);
+- 真节点匹配分 0.84-0.95,阈值 0.80 + 节点行 y 过滤(标定帧族 4 张,详见读法模块 `cw_plane_detail_obs.py` 的常量注释);
 - 末位槽恒首领(按位置,匹配失败也落 boss);其余匹配失败槽 = unknown,不伪造。

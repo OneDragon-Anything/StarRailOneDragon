@@ -41,6 +41,9 @@ if TYPE_CHECKING:
 
 #: 回执原因,一句,由本模块的观察器产生。
 NOTHING_NEW_REASON: str = '位面详情这一帧没有读到对局状态里还没有的词缀或首领名字，没有东西要写'
+BOSS_SINGLE_EVIDENCE_REASON: str = (
+    '位面详情这一帧读到了首领名，但没把握它属于第几个位面（位面卡上的环和详情条节点编号'
+    '要读出同一个位面才写），首领名没有写进对局状态；名字在给 agent 的结果里')
 
 #: 给 agent 看的字段说明(键集 = ``plane_detail_extras_of`` 返回的键集)。
 PLANE_DETAIL_EXTRAS_DOC: dict[str, str] = {
@@ -53,7 +56,9 @@ PLANE_DETAIL_EXTRAS_DOC: dict[str, str] = {
     'viewing_plane': '正在看第几个位面 int(1 到 3),看位面卡上的环认的;认不出是 null',
     'node_type_label': '详情条上选中节点的类型名(画面原文,如「首领节点」);读不到是 null',
     'boss_name': '选中的是首领节点时,详情条首领大图标认出的首领名;选中的不是首领、或者认不出,是 null。'
-                 '想知道某个位面的首领,先点那个位面的卡,再点节点条最后一格,然后重新读屏',
+                 '想知道某个位面的首领,先点那个位面的卡,再点节点条最后一格,每次点完等一两秒再重新读屏。'
+                 '首领名以这里为准:对局状态里的首领名单不一定会跟着写上(要位面卡上的环和详情条节点编号'
+                 '读出同一个位面才写),没写时 state_sync 的 reason 会说明',
     'affixes': '底部词缀横条上的敌人词缀名 list,从左到右(文字识别的原名,读错字的也原样给);读不到是 []。'
                '效果原文用 MCP cw_affix_lookup 查',
 }
@@ -67,6 +72,8 @@ class PlaneDetailObservation:
     reading: PlaneDetailFrameReading = field(default_factory=PlaneDetailFrameReading)
     #: 这一帧有没有往对局状态里写进东西(敌人词缀,或者某个位面的首领名)。
     written: bool = False
+    #: 这一帧读到了首领名、但「正在看第几个位面」没有两样证据一致,首领名没写进对局状态。
+    boss_unfilled: bool = False
 
 
 def plane_detail_extras_of(obs: PlaneDetailObservation) -> dict:
@@ -110,9 +117,12 @@ def observe_plane_detail_screen(
     1. 认一遍:调 :func:`read_plane_detail_frame` 读这一帧的全部读数。
     2. 上报(``session`` 不为空时):
        - 敌人词缀走 ``report_screen_plane_intel_obs`` 原有的写门(对局状态里还没有词缀才写;
-         是随机猜出来的那份就换成读到的);
-       - 详情条选中的是首领节点、大图标认出了名字、并且知道正在看第几个位面时,把这个名字填进对局
-         状态里那个位面的格子,那格里已经有名字就不动(``report_plane_boss_obs``)。
+         是随机猜出来的那份就换成读到的;这一帧词缀横条一个名字都没读出来时不报——空名单不是
+         「亲眼看过了没有词缀」的证据,报了会把随机猜出来的那份抹成空的);
+       - 详情条选中的是首领节点、大图标认出了名字、并且「正在看第几个位面」有两样证据说的是
+         同一个位面(位面卡上的环、详情条节点编号)时,把这个名字填进对局状态里那个位面的格子,
+         那格里已经有名字就不动(``report_plane_boss_obs``)。只认出环、编号没读出来或者对不上时
+         不填:填错一格以后没有东西会改回来,宁可这一格先空着。
        读不到的不写,这一帧没有「观察失败」这一说。
 
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
@@ -136,9 +146,13 @@ def observe_plane_detail_screen(
     seq_before = gs.write_seq
     reading = obs.reading
     report_screen_plane_intel_obs(gs, CwScreenPlaneIntelObs(
-        on_screen=True, screen=screen, enemy_affixes=list(reading.affixes)))
-    if reading.viewing_plane is not None and reading.boss_icon_name is not None:
-        report_plane_boss_obs(gs, reading.viewing_plane, reading.boss_icon_name)
+        on_screen=True, screen=screen,
+        enemy_affixes=list(reading.affixes) if reading.affixes else None))
+    if reading.boss_icon_name is not None:
+        if reading.viewing_plane is not None and reading.viewing_plane == reading.detail_plane:
+            report_plane_boss_obs(gs, reading.viewing_plane, reading.boss_icon_name)
+        else:
+            obs.boss_unfilled = True
     obs.written = gs.write_seq != seq_before
     _register_affixes(session, reading.affixes)
     return obs
@@ -158,7 +172,11 @@ class PlaneDetailObserver(CwScreenObserverBase[PlaneDetailObservation]):
 
     def unwritten_reason(self, obs: PlaneDetailObservation) -> str | None:
         """没往对局状态里写进东西的那一帧没写;读数照样给 agent。"""
-        return None if obs.written else NOTHING_NEW_REASON
+        if obs.written:
+            return None
+        if obs.boss_unfilled:
+            return BOSS_SINGLE_EVIDENCE_REASON
+        return NOTHING_NEW_REASON
 
     def extras_of(self, obs: PlaneDetailObservation) -> dict:
         """把这一帧的读数拼成给 agent 看的结果。"""
