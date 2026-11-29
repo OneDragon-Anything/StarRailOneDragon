@@ -149,13 +149,26 @@ class CwTraitLookupOut(BaseModel):
     matches: list[CwTraitInfo] = Field(description='命中条目列表')
 
 
+def equip_source_label(e: Equipment) -> str:
+    """装备信息的来处(给查询结果标来源用):注册表 ``source`` 是官方数字 id → 官方装备表;
+    以 ``bwiki:`` 开头 → BWIKI;空 → 手工登记。"""
+    if e.source.startswith('bwiki:'):
+        return 'BWIKI(玩家编辑站,不是官方数据)'
+    return '官方装备表' if e.source else '手工登记(没有在线来源)'
+
+
 class CwEquipInfo(BaseModel):
     """货币战争装备条目(静态注册表口径)。"""
     name: str = Field(description='装备规范名')
     category: str = Field(
         description='官方分类:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;另含派生类「简易装备」'
-                    '和官方表里没有的一族「骇客改件」')
-    effect: str = Field(description='效果全文(官方原文透传);官方表里没有的装备(如骇客改件)没有官方原文,是空字符串')
+                    '和官方表里没有的类别「骇客改件」(来自 BWIKI)')
+    source: str = Field(
+        description='信息来源:官方装备表 / BWIKI(玩家编辑站,不是官方数据) / 手工登记(没有在线来源)。'
+                    'BWIKI 来的效果原文照页面抄,可能和游戏里有出入')
+    effect: str = Field(
+        description='效果全文。来源是官方装备表的 = 官方原文;来源是 BWIKI 的 = 页面原文(按档分页的装备一档一行,'
+                    '写成「页面名：效果（基础属性 …）」);来源是手工登记的 = 空字符串')
     stacking: bool = Field(description='效果是否可叠加(效果文本推断口径)')
     recipes: list[str] = Field(description='合成路线,每条为材料组合(如「红钻+光能电池」);空列表=不可合成')
     props: list[str] = Field(description='结构化基础属性(如「前台强度 30%」);空列表=无')
@@ -379,6 +392,7 @@ def lookup_cw_equip(
         return CwEquipInfo(
             name=e.name,
             category=e.category,
+            source=equip_source_label(e),
             effect=e.effect,
             stacking=e.stacking,
             recipes=['+'.join(recipe) for recipe in e.recipes],

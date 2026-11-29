@@ -1,49 +1,67 @@
-"""生成 cw_equipment_data.py 全量 EQUIPMENTS 注册表(单源 = plaza 官方 API config)。
+"""装备获取:拉官方配置和 BWIKI 页面,合成一份装备表,生成 cw_equipment_data.py。
 
-**数据源裁定**:装备数据采集 = 攻略广场 plaza config ``equipment_list`` 单一源;
-旧「游戏内图鉴 OCR 实机采集」与 ``equipment.md`` 兜底两源退役(生成器不再消费,
-采集链文件删留另账)。单源依据:config 全量覆盖且每条含效果全文(desc 富文本)、
-结构化基础属性(properties)、合成配方链(compose_list 含子件全文);社区 wiki
-(米游社词条过期/国际服 CW 未建/BWIKI 为旧赛季快照)均不能作当版本数值源,
-config 是唯一当版本官方数据。
+装备表里的每一条都有来处,来处写在 ``source`` 字段里:
 
-**合成材料派生层**:官方装备表没有合成材料的顶层条目(它们只出现在各装备的 compose_list 子件里),
-从全部条目的 compose_list 子件展开去重派生注册表条目。类别取官方写在材料条目上的类别名,原样直落
-(「简易装备」8 件、红钻蓝钻是「钻石」、垃圾袋官方填「?」);官方没写类别名的留空,不自己归成简易装备。
-特权条目独立登记(「XX·特权」自带数值翻倍 properties,名字不同不撞键,全部入表);
-装备模板不在本脚本——模板库人工入库(特权与普通同图,不设特权模板)。
+1. **官方攻略广场配置**(官方数据):``equipment_list`` 的全部条目,加从合成路线里展开出来的合成材料。
+   本地快照 ``.debug/game_data/currency_war/plaza/config_v<版本>.json``,``plaza_fetch.py config`` 拉的。
+   类别、效果、合成路线、基础属性都照官方写的落,不改。``source`` = 官方的数字 id。
+2. **BWIKI**(玩家编辑站,wiki.biligame.com/sr):官方配置里没有、游戏里有的装备,目前是银狼LV.999 的骇客改件。
+   只取「类型」在 ``BWIKI_PULL_TYPES`` 里、「实装版本」等于官方配置版本的那些页面。本地快照
+   ``.debug/game_data/currency_war/bwiki/equip_pages_v<版本>_<抓取日期>.json``。``source`` = ``bwiki:<页面名>``。
+   BWIKI 不是官方数据,效果原文可能和游戏里有出入;条目标了来处,用的人自己判断。
+3. **手工登记**(没有任何在线来源):``data/cw_equipment_extra_data.py`` 的 ``EXTRA_EQUIPS``,名字、类别照抄,效果留空。
+   ``source`` 为空。
 
-**表外装备**:游戏里有、官方表里没有的装备(银狼LV.999 的骇客改件一族、列车改件里
-只给帕姆王穿的两件),登记在 ``data/cw_equipment_extra_data.py``,本脚本把每一条并进
-注册表(名字、类别照抄,效果/配方/属性留空)。
+**BWIKI 的页面怎么变成装备表的一条**:一页里可能有几个赛季的模板块,只取「实装版本」等于当前版本的那块。
+同一件装备按档分成几页(数据拷贝仪 LV.1 / LV.2 / LV.3,欢愉卡带 / 欢愉卡带+),图标是同一张,认装备只能认到是哪一件,
+所以并成一条:效果里一档一行,写成「页面名：效果（基础属性 …）」。只有一页的,效果照抄,基础属性拆进 ``props``。
+页面名去掉档位后缀就是装备名;页面名里有图标文件名放不了的符号时,按 ``BWIKI_NAME_ALIASES`` 换成装备表里的名字。
 
-**基础名称**:注册表每条装备的 ``basic_names``(看图标就能叫出的名字)由本脚本按
-``data/cw_equipment_basic_names_data.py`` 的 ``CATEGORY_BASIC_NAMES``(类别 → 基础名称)和
-``ITEM_BASIC_NAMES``(单件 → 基础名称)填。形态(阿哈装备、剧本装备)不填进注册表——同一件装备可带可不带,
+**基础名称**:每条装备的 ``basic_names``(看图标就能叫出的名字)按 ``data/cw_equipment_basic_names_data.py`` 的
+「类别 → 基础名称」和「单件 → 基础名称」填。形态(阿哈装备、剧本装备)不填进装备表——同一件装备可带可不带,
 读画面时认出角标才带上。规范见 ``references/equipment-definition.md``。
 
-**流程**:读缓存最新 config(glob ``config_v*.json`` 后按解析出的版本数字比较
-取最大,禁字符串词序——``v4.10`` 词序小于 ``v4.7``)→ collect(官方分类直落
-+ 合成材料派生 + 表外装备)→ 填基础名称 → **先对拍旧基准再覆盖写**(stdout 掉出/新增清单,
-供模板清理与消费方迁移参考;旧基准经 importlib 动态加载,加载前须注册
-``sys.modules``——dataclass 装饰器回查 ``cls.__module__``,不注册报
-'NoneType' object has no attribute '__dict__')。
+**图标**:不在这个脚本里入库(模板库人工入库)。生成后核对一遍并打印:图标库里有、装备表里没有的名字;
+装备表里有、图标库里没有图的名字(特权装备和原来的进阶装备同图,不单独算)。核对结果只报告,不拦——
+拦人的地方在测试仓 ``test_cw_equipment_basic_names_data.py``。
 
-== 用法 ==
+== 用法(项目根运行)==
     uv run python skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py
-    → 对拍报告(stdout)→ 覆盖写 cw_equipment_data.py。
+        → 读本地两份快照(官方配置、BWIKI),对拍旧装备表,覆盖写 cw_equipment_data.py
+    uv run python skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py --refresh
+        → 先重新拉官方配置(走 plaza_fetch)和 BWIKI 页面,再生成。BWIKI 拒绝访问(请求太频繁会被暂时拦)时
+          直接报错,旧快照不动,过几分钟再跑。
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
+BWIKI_DIR = REPO / ".debug/game_data/currency_war/bwiki"
 OUT_PATH = REPO / "src/sr_od/application/currency_war/data/cw_equipment_data.py"
+#: 图标库目录:装备栏和开拓商店认图标用的两张库,文件名 = 装备表里的名字
+ICON_DIRS: tuple[Path, ...] = (REPO / "assets/template/cw_equip_plaza",
+                               REPO / "assets/template/cw_official_icons/train_mod")
 
+BWIKI_API = "https://wiki.biligame.com/sr/api.php"
+BWIKI_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+BWIKI_TEMPLATE = "装备图鉴"
+#: 两次请求之间的停顿,和被拒绝后的等待(秒)。BWIKI 连着十几次请求就会回 HTTP 567,所以要慢、要退避
+BWIKI_PAUSE_S = 0.5
+BWIKI_RETRY_WAIT_S: tuple[int, ...] = (5, 20, 60)
+
+
+# ===== 通用小工具 =====
 
 def _norm_name(raw: str) -> str:
     """装备名规范形:• 统一 ·(机械规则,与角色域同款)。"""
@@ -51,7 +69,7 @@ def _norm_name(raw: str) -> str:
 
 
 def _strip_tags(desc: str) -> str:
-    """剥富文本标签保纯文本。desc 里的 ``\\n`` 是转义字面,**保留字面**
+    """剥富文本标签保纯文本。desc 里的 ``\\\\n`` 是转义字面,**保留字面**
     (还原成真换行会破坏生成产物的 Python 字符串字面量语法)。"""
     return re.sub(r"<[^>]+>", "", desc)
 
@@ -76,16 +94,18 @@ def _recipes(pe: dict) -> tuple[tuple[str, ...], ...]:
     return tuple(routes)
 
 
+# ===== 来源一:官方攻略广场配置 =====
+
 def latest_config_path() -> Path:
     """缓存目录最新版 config:glob 后按解析出的版本数字比较取最大
-    (禁字符串词序比较——``config_v4.10`` 词序小于 ``config_v4.7`` 的陷阱)。"""
+    (禁字符串词序比较——``v4.10`` 词序小于 ``v4.7`` 的陷阱)。"""
     candidates: list[tuple[tuple[int, ...], Path]] = []
     for p in PLAZA_DIR.glob("config_v*.json"):
         m = re.fullmatch(r"config_v(\d+(?:\.\d+)*)\.json", p.name)
         if m:
             candidates.append((tuple(int(x) for x in m.group(1).split(".")), p))
     if not candidates:
-        raise FileNotFoundError(f"{PLAZA_DIR} 下无 config_v*.json 快照")
+        raise FileNotFoundError(f"{PLAZA_DIR} 下无 config_v*.json 快照,先跑本脚本 --refresh")
     return max(candidates, key=lambda pair: pair[0])[1]
 
 
@@ -133,13 +153,227 @@ def derive_materials(cfg: dict) -> list[dict]:
     return list(seen.values())
 
 
+def refresh_official_config() -> None:
+    """重新拉官方配置(走同目录的 ``plaza_fetch.py``,它负责落快照和 manifest)。"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import plaza_fetch  # noqa: PLC0415  同目录脚本,没有包路径
+
+    plaza_fetch.fetch_config()
+
+
+# ===== 来源二:BWIKI =====
+
+def _bwiki_get(**params: str) -> dict:
+    """打一次 BWIKI 接口;连不上或被拒绝时按 ``BWIKI_RETRY_WAIT_S`` 退避重试,重试完还失败才报错。"""
+    params.setdefault("format", "json")
+    url = f"{BWIKI_API}?{urllib.parse.urlencode(params)}"
+    last: Exception | None = None
+    for wait in BWIKI_RETRY_WAIT_S:
+        try:
+            req = urllib.request.Request(url, headers=BWIKI_HEADERS)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read())
+        except (urllib.error.URLError, TimeoutError) as e:
+            last = e
+            time.sleep(wait)
+            continue
+        time.sleep(BWIKI_PAUSE_S)
+        if "error" in data:
+            raise RuntimeError(f"BWIKI 接口报错: {data['error']}")
+        return data
+    raise RuntimeError("BWIKI 连不上或拒绝访问(请求太频繁会被暂时拦)。已有的快照照常能用;过几分钟再跑 --refresh。"
+                       ) from last
+
+
+def bwiki_search_titles(type_name: str) -> tuple[list[str], int]:
+    """全文搜「源码里含 类型=<某类型>」的页面名,返回(页面名, 搜索命中总数)。
+    命中总数大于页面数说明一次没拿全,调用方要报出来。"""
+    data = _bwiki_get(action="query", list="search", srsearch=f'insource:"类型={type_name}"',
+                      srlimit="500", srprop="")
+    hits = data.get("query", {}).get("search", [])
+    return [h["title"] for h in hits], int(data.get("query", {}).get("searchinfo", {}).get("totalhits", len(hits)))
+
+
+def bwiki_batch_wikitext(titles: list[str]) -> dict[str, str]:
+    """批量取页面源码(MediaWiki 一次最多 50 页)。"""
+    out: dict[str, str] = {}
+    for i in range(0, len(titles), 50):
+        data = _bwiki_get(action="query", prop="revisions", rvprop="content", rvslots="main",
+                          titles="|".join(titles[i:i + 50]))
+        for p in data.get("query", {}).get("pages", {}).values():
+            revs = p.get("revisions")
+            if revs:
+                out[p["title"]] = revs[0]["slots"]["main"]["*"]
+    return out
+
+
+def template_blocks(text: str, name: str) -> list[str]:
+    """取出 wikitext 里每个 ``{{<name> … }}`` 模板的内部文本。模板里还会嵌 ``{{PAGENAME}}``,
+    所以要数花括号层数找到真正的结尾,不能用非贪婪匹配。"""
+    out: list[str] = []
+    key = "{{" + name
+    i = 0
+    while True:
+        j = text.find(key, i)
+        if j < 0:
+            return out
+        depth, k = 0, j
+        while k < len(text):
+            if text.startswith("{{", k):
+                depth += 1
+                k += 2
+            elif text.startswith("}}", k):
+                depth -= 1
+                k += 2
+                if depth == 0:
+                    break
+            else:
+                k += 1
+        out.append(text[j + len(key):k - 2])
+        i = k
+
+
+def parse_equip_templates(wikitext: str) -> list[dict[str, str]]:
+    """一页源码里的每个装备模板块 → 参数字典(键、值都去了首尾空白)。
+    一页可能按赛季放了好几块(欢愉卡带页里有「入画奇航」和「零和博弈」两块),所以返回列表。
+    空白只认空格和制表符,不认换行——值是空的参数(「|获取方式=」)后面紧跟下一行,
+    用 ``\\s*`` 会把换行吃掉、把下一行并进这个空值里。"""
+    out: list[dict[str, str]] = []
+    for blk in template_blocks(wikitext, BWIKI_TEMPLATE):
+        params: dict[str, str] = {}
+        for m in re.finditer(r"\n\|[ \t]*([^|=\n]+?)[ \t]*=[ \t]*(.*?)(?=\n\||\Z)", blk, re.S):
+            params[m.group(1).strip()] = _strip_tags(re.sub(r"<!--.*?-->", "", m.group(2))).strip()
+        out.append(params)
+    return out
+
+
+def current_blocks(wikitext: str, version: str, pull_types: tuple[str, ...]) -> list[dict[str, str]]:
+    """一页里属于当前版本、属于要取的类型的模板块。"""
+    return [b for b in parse_equip_templates(wikitext)
+            if b.get("实装版本", "") == version and b.get("类型", "") in pull_types]
+
+
+def _level_key(title: str) -> tuple[int, int]:
+    """页面名的档位顺序:不带后缀的在前,然后 LV.1、LV.2…,最后带「+」的。"""
+    m = re.search(r"LV\.(\d+)$", title)
+    if m:
+        return 1, int(m.group(1))
+    return (2, 0) if title.endswith("+") else (0, 0)
+
+
+def _base_page_name(title: str) -> str:
+    """页面名去掉档位后缀(LV.n 或 +)= 这一件装备在 BWIKI 上的名字。"""
+    return re.sub(r"(LV\.\d+|\+)$", "", title)
+
+
+def _bwiki_props(text: str) -> tuple[tuple[str, str], ...]:
+    """BWIKI 的「基础属性」文本(「速度增幅10%」或「前台强度99%、速度增幅99%」)→ ((属性名, 数值), ...)。"""
+    out: list[tuple[str, str]] = []
+    for part in text.split("、"):
+        m = re.fullmatch(r"\s*(.+?)\s*(\d+%?)\s*", part)
+        if m:
+            out.append((m.group(1), m.group(2)))
+    return tuple(out)
+
+
+def bwiki_fetch(version: str, pull_types: tuple[str, ...]) -> dict:
+    """从 BWIKI 拉「要取的类型」的全部页面,只留有当前版本模板块的那些,连同抓取时间存成快照。"""
+    titles: set[str] = set()
+    total = 0
+    for type_name in pull_types:
+        found, hits = bwiki_search_titles(type_name)
+        titles.update(found)
+        total += hits
+    if total > len(titles):
+        print(f"[BWIKI] 警告:搜索命中 {total} 页,只拿到 {len(titles)} 个页面名,可能没拿全")
+    texts = bwiki_batch_wikitext(sorted(titles))
+    pages = {t: tx for t, tx in texts.items() if current_blocks(tx, version, pull_types)}
+    now = datetime.now()
+    return {"version": version,
+            "fetched_at": now.strftime("%Y-%m-%d %H:%M"),
+            "fetched_on": now.strftime("%Y%m%d"),
+            "pages": pages}
+
+
+def bwiki_snapshot(version: str, pull_types: tuple[str, ...], refresh: bool) -> tuple[dict, str]:
+    """读本地 BWIKI 快照(版本相同的最新一份);没有、或者要求刷新,就重新拉。返回(快照, 文件名)。"""
+    if not refresh and BWIKI_DIR.is_dir():
+        found = sorted(BWIKI_DIR.glob(f"equip_pages_v{version}_*.json"))
+        if found:
+            return json.loads(found[-1].read_text(encoding="utf-8")), found[-1].name
+    snap = bwiki_fetch(version, pull_types)
+    BWIKI_DIR.mkdir(parents=True, exist_ok=True)
+    path = BWIKI_DIR / f"equip_pages_v{version}_{snap['fetched_on']}.json"
+    path.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding="utf-8")
+    return snap, path.name
+
+
+def bwiki_entries(pages: dict[str, str], version: str, pull_types: tuple[str, ...],
+                  aliases: dict[str, str]) -> list[dict]:
+    """BWIKI 快照里的页面 → 装备表条目,一件一条(按页面名去掉档位后缀归并)。
+
+    ``source`` 写 ``bwiki:<这件装备在 BWIKI 上的名字>``,和官方条目的数字 id 分得开。
+    """
+    by_item: dict[str, list[tuple[str, dict[str, str]]]] = {}
+    for title, wikitext in pages.items():
+        blocks = current_blocks(wikitext, version, pull_types)
+        if blocks:
+            by_item.setdefault(_base_page_name(title), []).append((title, blocks[0]))
+    entries: list[dict] = []
+    for base, items in by_item.items():
+        items.sort(key=lambda ti: _level_key(ti[0]))
+        if len(items) == 1:
+            blk = items[0][1]
+            effect = blk.get("描述", "")
+            props = _bwiki_props(blk.get("基础属性", ""))
+        else:
+            # 一档一行;官方条目里的换行就是「反斜杠 + n」两个字面,这里保持同一种写法
+            lines = []
+            for title, blk in items:
+                line = f"{title}：{blk['描述']}" if blk.get("描述") else title
+                if blk.get("基础属性"):
+                    line += f"（基础属性 {blk['基础属性']}）"
+                lines.append(line)
+            effect = "\\n".join(lines)
+            props = ()
+        entries.append({"name": _norm_name(aliases.get(base, base)),
+                        "category": items[0][1]["类型"],
+                        "effect": effect,
+                        "stacking": _stacking(effect),
+                        "source": f"bwiki:{base}",
+                        "recipes": (),
+                        "props": props})
+    return entries
+
+
+def bwiki_summary(pages: dict[str, str], version: str, pull_types: tuple[str, ...]) -> list[str]:
+    """给人看的清单:每件装备有哪些档、BWIKI 写的获取途径和适配角色。"""
+    by_item: dict[str, list[str]] = {}
+    obtain: dict[str, str] = {}
+    for title, wikitext in pages.items():
+        blocks = current_blocks(wikitext, version, pull_types)
+        if blocks:
+            base = _base_page_name(title)
+            by_item.setdefault(base, []).append(title)
+            obtain[base] = f"{blocks[0].get('获取途径', '')} / {blocks[0].get('适配角色', '')}"
+    lines = []
+    for base in sorted(by_item):
+        lines.append(f"  {base}({'、'.join(sorted(by_item[base], key=_level_key))})"
+                     f" 获取途径/适配角色 = {obtain[base]}")
+    return lines
+
+
+# ===== 来源三:手工登记 =====
+
 def collect_extra() -> list[dict]:
-    """表外装备清单 → 注册表条目(名字、类别照抄;效果/配方/属性留空,见清单模块 docstring)。"""
+    """手工登记的装备(没有任何在线来源)→ 装备表条目(名字、类别照抄;效果/配方/属性留空)。"""
     from sr_od.application.currency_war.data.cw_equipment_extra_data import EXTRA_EQUIPS
 
     return [{"name": e.name, "category": e.category, "effect": "", "stacking": False,
              "source": "", "recipes": (), "props": ()} for e in EXTRA_EQUIPS]
 
+
+# ===== 合成、写文件 =====
 
 def with_basic_names(entries: list[dict]) -> list[dict]:
     """给每条填基础名称 ``basic_names``:类别对应 + 单件对应(单一源 = ``cw_equipment_basic_names_data``)。
@@ -206,21 +440,54 @@ def render_module(entries: list[dict], season: str) -> str:
             .replace("__SEASON__", season))
 
 
+def icon_report(names: set[str]) -> tuple[list[str], list[str]]:
+    """图标库和装备表对不对得上。返回(图标库有、装备表没有的, 装备表有、图标库没有图的)。
+    特权装备和它原来的进阶装备是同一张图,库里不单独放,所以不算缺。"""
+    icons: set[str] = set()
+    for d in ICON_DIRS:
+        if d.is_dir():
+            icons.update(p.stem for p in d.glob("*.png"))
+    without_icon = names - icons - {n for n in names if n.endswith("·特权")}
+    return sorted(icons - names), sorted(without_icon)
+
+
 def main() -> None:
-    cfg_path = latest_config_path()
+    parser = argparse.ArgumentParser(description="装备获取 + 生成 cw_equipment_data.py")
+    parser.add_argument("--config", default="", help="官方配置快照路径(默认 = plaza 缓存目录里版本最新的 config_v*.json)")
+    parser.add_argument("--refresh", action="store_true", help="先重新拉官方配置和 BWIKI 页面,再生成")
+    args = parser.parse_args()
+
+    from sr_od.application.currency_war.data.cw_equipment_extra_data import (
+        BWIKI_NAME_ALIASES,
+        BWIKI_PULL_TYPES,
+    )
+
+    if args.refresh:
+        refresh_official_config()
+    cfg_path = Path(args.config) if args.config else latest_config_path()
     cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
     cfg = cfg.get("data", cfg)
     season = cfg_path.stem.removeprefix("config_")
+    version = season.removeprefix("v")
 
     official = collect_official(cfg)
     materials = derive_materials(cfg)
+    snap, snap_name = bwiki_snapshot(version, BWIKI_PULL_TYPES, args.refresh)
+    bwiki = bwiki_entries(snap["pages"], version, BWIKI_PULL_TYPES, BWIKI_NAME_ALIASES)
     extra = collect_extra()
-    entries = with_basic_names(official + materials + extra)
+    print(f"[来源] 官方配置 {cfg_path.name}:官方 {len(official)} 件 + 合成材料 {len(materials)} 件")
+    print(f"[来源] BWIKI 快照 {snap_name}({snap.get('fetched_at', '?')} 抓取,{len(snap['pages'])} 页):"
+          f"{len(bwiki)} 件,类型 {'、'.join(BWIKI_PULL_TYPES)}")
+    for line in bwiki_summary(snap["pages"], version, BWIKI_PULL_TYPES):
+        print(line)
+    print(f"[来源] 手工登记 {len(extra)} 件:{'、'.join(e['name'] for e in extra)}")
+
+    entries = with_basic_names(official + materials + bwiki + extra)
     names = [e["name"] for e in entries]
     dup = sorted({n for n in names if names.count(n) > 1})
     if dup:
         raise ValueError(f"注册表重名(dict 键会静默覆盖): {dup}"
-                         "——表外清单里的名字和官方条目撞了,就从表外清单删掉、走官方条目")
+                         "——BWIKI 页面或手工登记的名字和别的来源撞了,看哪个该留")
     official_set = {e["name"] for e in official}
 
     old = load_baseline()
@@ -230,7 +497,7 @@ def main() -> None:
     kept = old_set & new_set
     print(f"[对拍] 基准 {cfg_path.name}:旧注册表 {len(old)} 件 vs 新注册表 {len(entries)} 件")
     print(f"[对拍] 保留 {len(kept)}(官方侧 {len(kept & official_set)}"
-          f" + 派生回归 {len(kept - official_set)})"
+          f" + 其余来源 {len(kept - official_set)})"
           f" / 掉出 {len(dropped)} / 新增 {len(added)}")
     if dropped:
         print("[掉出清单](供模板清理与消费方迁移参考):")
@@ -240,6 +507,8 @@ def main() -> None:
         print("[新增清单]:")
         for n in added:
             print(f"  + {n}")
+    stray, missing = icon_report(set(names))
+    print(f"[图标核对] 图标库有、装备表没有:{stray or '无'};装备表有、图标库没有图(特权除外):{missing or '无'}")
 
     OUT_PATH.write_text(render_module(entries, season), encoding="utf-8")
     print(f"写全量注册表 → {OUT_PATH}({len(entries)} 件,基准 {season})")
@@ -250,23 +519,18 @@ def main() -> None:
 _MODULE_TEMPLATE = '''"""货币战争 装备领域模型(Equipment + EQUIPMENTS 全量注册表;meta 层,数据基准 __SEASON__)。
 
 **生成**:本文件由 ``skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py`` 生成(**勿手改**;
-重跑 ``uv run python skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py``,
-数据源 = 攻略广场 plaza config 快照 ``.debug/game_data/currency_war/plaza/config_v*.json``
-最新版(当前基准 __SEASON__);覆盖写前先对拍旧文件,stdout 掉出/新增清单)。
+重跑 ``uv run python skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py``,加 ``--refresh``
+会先重新拉官方配置和 BWIKI 页面;覆盖写前先对拍旧文件,stdout 掉出/新增清单)。
 
-**数据源(单源)**:plaza 官方 API ``equipment_list`` 直灌——每条含效果全文
-(desc 富文本剥标签)、结构化基础属性(properties)、合成配方链(compose_list
-含子件全文)。旧三源(图鉴 OCR 校正/``equipment.md`` 兜底)已退役,生成器
-不再消费。
-
-**合成材料派生层**:官方装备表没有合成材料的顶层条目,从全部条目的 compose_list 子件展开去重
-派生;类别取官方写在材料条目上的类别名原样直落(「简易装备」8 件、红钻蓝钻是「钻石」、
-垃圾袋是「?」)。特权条目独立登记(「XX·特权」自带数值翻倍 properties,名字不同不撞键);
+**数据来源(三路,来处写在每条的 ``source`` 里)**:
+- 官方攻略广场配置 ``equipment_list``(快照 ``.debug/game_data/currency_war/plaza/config_v*.json``):每条含效果全文、
+  结构化基础属性、合成配方链;合成材料从各条目的合成路线里展开,类别取官方写在材料条目上的类别名
+  (「简易装备」8 件、红钻蓝钻是「钻石」、垃圾袋是「?」)。特权条目独立登记(「XX·特权」自带数值翻倍)。
+  ``source`` = 官方数字 id。
+- BWIKI(玩家编辑站,不是官方数据):官方配置里没有的装备,现为银狼LV.999 的骇客改件。同一件按档分几页,
+  并成一条,效果里一档一行。``source`` = ``bwiki:<页面名>``。效果原文可能和游戏里有出入,用的人自己判断。
+- 手工登记(``data/cw_equipment_extra_data.py``,没有任何在线来源):名字、类别照抄,效果留空。``source`` 为空。
 装备模板不在本文件——模板库人工入库(特权与普通同图,不设特权模板)。
-
-**表外装备**:游戏里有、官方表里没有的装备(骇客改件一族、列车改件里只给帕姆王穿的
-两件),来自 ``data/cw_equipment_extra_data.py``,和官方条目一样在表里(名字、类别照抄,
-效果/配方/属性留空)。
 
 **基础名称(basic_names)**:看图标就能叫出的名字。生成器按
 ``data/cw_equipment_basic_names_data.py`` 的 ``CATEGORY_BASIC_NAMES`` / ``ITEM_BASIC_NAMES`` 填;
@@ -283,12 +547,12 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Equipment:
-    """单件装备(官方规范数据)。"""
+    """单件装备。"""
     name: str           # 规范名(• 统一 ·)
-    category: str       # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;合成材料按官方材料条目上的类别名(简易装备/钻石/?);表外装备另有「骇客改件」
+    category: str       # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;合成材料按官方材料条目上的类别名(简易装备/钻石/?);BWIKI 来的按它写的类型(骇客改件)
     effect: str         # 效果纯文本(desc 剥富文本标签;\\n 为字面换行)
     stacking: bool      # 效果可叠加(「可叠加/叠加N层」→True;文本推断,实机抽检另账)
-    source: str = ""    # plaza 稳定数字 id(溯源主键;icon URL 带资源 hash 会变,不可作键)
+    source: str = ""    # 来处:官方数字 id / bwiki:<页面名> / 空 = 手工登记
     recipes: tuple[tuple[str, ...], ...] = ()   # 官方合成路线(材料名组),多路线全收;空 = 该条无 compose(特权/固有等)
     props: tuple[tuple[str, str], ...] = ()     # 结构化基础属性 (属性名, 数值) —— plaza properties 直取
     basic_names: tuple[str, ...] = ()           # 基础名称(看图标就能叫出的名字);名录和对应规则在 cw_equipment_basic_names_data,别处不写
