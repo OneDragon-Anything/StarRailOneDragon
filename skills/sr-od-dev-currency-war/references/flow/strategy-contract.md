@@ -39,7 +39,7 @@
 
 `create_session`/`create_state` 工厂已停用。**决策记录自动包裹**:`__init_subclass__` 给全部决策入口自动包 wrapper(决策序号/决策标签/`decision_payload` 载荷钩子)——遥测捕获缝结构上不可漏,不靠实现自觉。
 
-### 3.2 分画面决策口 15(抽象;零参)
+### 3.2 分画面决策口 16(抽象;零参)
 
 各入口按帧的新旧标记(帧代次)自行触发终局意向重估,不设独立钩子。例外:`decide_synthesis_overlay` 不读帧代次——浮层处置不走备战的常规决策入口。
 
@@ -49,6 +49,7 @@
 | `decide_synthesis_overlay` | game state 直读(`gs.synthesis_overlay` 里的按钮坐标) | **恰一个动作**:确认合成 `CwActionSynthesisConfirmParam` ∨ 取消合成 `CwActionSynthesisCancelParam`;策略器不自算坐标 | 合成确认浮层处置(浮层 = 备战的子态,由备战画面 op 的优先分支消费);只在本次访问观察到浮层时被调用,字段不是读数结构 = 观察层失约抛错 |
 | `decide_shop_action` | game state 直读 | **恰一个动作**,「无动作可做」= `CloseShop` 恒可用终结 | 决策本体 = `mandate_v1/shop.py`;game state shop payload 离屏 = 观察层失约抛错 |
 | pick 族 12:`decide_invest_env` / `decide_invest_strategy` / `decide_supply` / `decide_encounter` / `decide_megastar` / `decide_partner` / `decide_planner` / `decide_star_tome` / `decide_wish_trial` / `decide_box_card` / `decide_fortune` / `decide_expert_invite` | game state 槽零参读(候选自各 `*_opts` 槽/payload 槽;离屏 None = 观察层失约抛错) | 恰一个动作:选卡 `CwActionPickXxxParam` ∨ 刷新建议动作,互斥单发 | 选项决策;动作编排归画面 op。决策规格 = `../strategy/13_pick_family.md` |
+| `decide_dream_dance` | game state 槽零参读(`dream_dance_opts`/`_selected_idx`/`_ready`;离屏 None = 观察层失约抛错) | 恰一个动作 `CwActionSetDancePartnersParam`(idxs = 本帧要点选的候选下标 0~2 个;已选满 = 空表 → 只确认) | **多选确认形态,不在 pick 族**(单选族返回 PickEvent,本口直接产选舞伴动作);判据 = `mandate_v1/dream_dance_pick.py`(初版启发式,规格 = `../strategy/13_pick_family.md` §5) |
 
 ### 3.3 内部辅助成员(实现层,不属接口)
 

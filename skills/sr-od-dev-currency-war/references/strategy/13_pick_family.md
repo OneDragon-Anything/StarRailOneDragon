@@ -72,3 +72,15 @@ pick 族内多画面共用的用户转向轴与选卡克制减分判据归本节
 - **选卡克制减分**(2026-11-03 统一阵容评分迭代:旧「自拆台排除」随布尔排除位退役):`counter_pick_penalty`(选项名含词缀关键词 ∧ 词缀克制名单与基准线羁绊要求档 0 键集有交集的候选 −`cw_line_scales.COUNTER_PICK_PENALTY`,纯加权非排除;直写表 `AFFIX_COUNTERS_FACTIONS`〔词缀 → 受克羁绊名,本模块宿主,活链路 2 条如实登记〕承载「是否克制」事实判定,「减分」是策略;原词缀映射表/克制表/改名层三件套间接链路已随克制表直写迭代删除)。基准线 = `line_select.anchor_line_of`(锁定帧 = 锁定线;未锁帧 = 候选首名,P1/P2 同式),第二参 = 基准线 `core_faction_reqs` 键集(缺基准帧传空集 = 减分不触发,保守缺省)。消费画面同上(28 篇 §3 / 29 篇 §3);触发时序差异申报见 29 篇 §3。
 
 画面文件 → 共用模块单向依赖,禁画面文件互相 import;新增共用判据先落本节与 `pick_common.py`,再由画面篇引用。
+
+## 5. 梦境交织共舞(多选确认形态,非 pick 族单选形态)
+
+> `decide_dream_dance()` = 分画面决策口第 16 个(flow/strategy-contract.md §3.2),**不在 pick 族**:pick 族 = 单选(选一张卡 + 确认),本口 = 多选确认(一次产 `CwActionSetDancePartnersParam`,idxs 携 0~2 个候选下标,画面 op 经 `CwActionSetDancePartnersOp` 点满 + 确认;已选满重弹 = idxs 空 → 只确认)。弹窗为强制模态,经主循环阶段一身份分发接管。
+
+**判据(初版启发式,代码 = `strategies/impl/mandate_v1/dream_dance_pick.py`;「初版」标记 = 阵容级舞伴选择策略未立项,现行只做兜底完备性)**:
+
+- `ready`(已选满)= idxs 空(重弹只确认);
+- 未选满:补齐未选候选到 2 名;候选择优 = 输出档(阵容意向的输出位)优先于非输出、星级高优先于星级低、注册表查不到落最低档;上场视图找不到的单位 star 记 0 且 reason 带 `|star-unread`(fail-closed:宁按最低档不猜);
+- 候选不足 2 / 读数矛盾 = 观察层失约,画面 op 具名 round_fail 零点击,禁盲确认。
+
+候选集语义 = 当前上场的梦境交织成员(含星徽转职等扩展,机制篇 §3/§5 待核对项);舞伴选择与共舞机制 = 玩家 skill `mechanics/梦境交织.md`。

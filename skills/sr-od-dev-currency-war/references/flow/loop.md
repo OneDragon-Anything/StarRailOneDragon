@@ -30,7 +30,7 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
 
 ## 2. 画面识别与分发(两阶段身份分发)
 
-> 所有分发经统一包装 `_dispatch_screen_op` 落主日志 `[cw-op]` 行与决策帧保留证据。身份命中分支 = `_dispatch_identity_screen` 精确键派发(键互斥,无顺序语义);**新增画面 = 建档(语料两向验证)+ 处理器分支 + `CW_DISPATCH_SCREENS` 登记,三处缺一不可**。
+> 所有分发经统一包装 `_dispatch_screen_op` 落主日志 `[cw-op]` 行与决策帧保留证据。身份命中分支 = `_dispatch_identity_screen` 精确键派发(键互斥,无顺序语义);**新增画面 = 建档(语料两向验证)+ 处理器分支 + `CW_DISPATCH_SCREENS` 登记,三处缺一不可**;强制模态弹窗(遮挡底层画面、身份分发需先于底层画面分支命中)另有**第四处 = `kernel/cw_overlay_registry.py` 的 decision 条目**(双锚 identity + bail_tag/priority 唯一;备战访问中途弹出经 `Obs(in_place)` 重观察抛 `CwObsOverlayBail` 交回主循环重派)——先例 = 梦境交织共舞弹窗(迭代 2026-11-29-cw-dream-select-op)。
 
 **判定原语与预检**:
 

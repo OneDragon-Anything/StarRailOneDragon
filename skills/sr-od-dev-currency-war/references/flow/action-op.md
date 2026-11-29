@@ -80,14 +80,14 @@
 
 ## 4. 转移动作后果声明与喂入
 
-- 「转移动作」= 执行成功后游戏画面会切换到下一画面的动作(共 19 个)。
+- 「转移动作」= 执行成功后游戏画面会切换到下一画面的动作(共 20 个)。
 - 上报函数在动作生效出口(`applied=True`)构造下一画面声明 `WorldDecl`(`kernel/cw_world_decl.py`):两维 = `next_screen`(动作后确定的下一画面 screen_info 档名,`''` = 无画面/局终)与 `trigger`(推进分派类别,`''` = 纯画面转移);载体 = `LogicOutcome.world_decl`,拒绝/未发出出口 = None。
 - 动作 op 自上报后紧跟一行 `cw_sim_ports.declare_world(outcome.world_decl)` 把声明喂给 sim;一次动作多支上报 = 每支上报出口各自紧跟一行;非转移动作 `world_decl` 恒 None,无喂入行。
 - 局终:`sequence_next` 无后继时零写入零效果 tick 仍返回 `applied=True, reason='match_end'`,并声明空画面;局终声明事件式,重复上报幂等。
 - 喂入行与机械执行同判,op 侧零分支:实机(端口未装)= no-op,sim(装配后)= 驱动后端按 `trigger` 分派推进;sim 消费与对账契约 = `docs/develop/sr_od/application/currency_war/sim/sim-design.md` §6.3。
 - **实机面的消费原则**:`WorldDecl` 在实机 = 记账(喂入 no-op,声明随 round 结果 `data` 落 journal 记「预期画面」,供与实读画面 diff 对账作画面漂移早期警报料)——**禁止用作效果验证断言**;动作是否落地以观察边界对账为准。
 
-**转移动作声明终表(19 动作;`trigger` 封闭集单一源 = `sim/cw_sim_backend.py::ADVANCE_TRIGGER_KINDS`)**:
+**转移动作声明终表(20 动作;`trigger` 封闭集单一源 = `sim/cw_sim_backend.py::ADVANCE_TRIGGER_KINDS`)**:
 
 | # | 动作 | 上报落点 | op 落点(`operations/cw_op/`) | trigger | next_screen |
 |---|---|---|---|---|---|
@@ -110,8 +110,9 @@
 | 17 | PickExpertInvite | `cw_action_report/zero_writes.py` | `cw_pick_expert_invite_action.py` | `''` | 货币战争-备战 |
 | 18 | CloseShop | `cw_action_report/close_shop.py` | `cw_close_shop_action.py` | `''` | 货币战争-备战 |
 | 19 | OpenTome | `cw_action_report/zero_writes.py` | `cw_open_tome_action.py` | `open_tome` | 底层屏推导(`node_screen_now`;星徽四选一画面出现事实 = 登记 kind `star_tome` 携开件槽;声明 `slots` = (开件槽,)——sim 无星徽弹窗呈现面、选卡拍不存在,后端据此在开件拍代清席,与实机「选卡拍清槽」的时点分歧在 `_on_open_tome` 披露键申报) |
+| 20 | SetDancePartners | `cw_action_report/zero_writes.py` | `cw_set_dance_partners_action.py` | `''` | 货币战争-备战 |
 
-`node_advance` 两行(#1/#2)的 `next_screen` 不是固定值:由上报函数按节点序表推导下一画面(推导函数 = `cw_game_state.window_stable_screen_now`,节点序来源 = kernel 后继函数 `sequence_next`,`kernel/cw_node_schedule.py`)。推导规则:进入新位面 → 位面过渡画面;战斗/奖励节点进入稳态 → 自动弹店开商店;补给/遭遇/BOSS 简报这类弹窗型节点 → 备战画面之上叠加节点弹窗。唯一例外:位面 1 第 1 节点稳态停在备战画面。无后继节点 = 局终,声明空画面 `''`。「返回节点屏」声明族(#5/#6/#9/#10/#13-#17/#19,构造单点 = `zero_writes._decl_bottom`/`open_bookcard._decl`)的 `next_screen` 按当前底层画面推导(`node_screen_now`:稳态落点恒为备战画面,位面起点例外 = 位面过渡画面;2026-10-29 呈现改版后旧的「节点类型→画面名」映射表已废弃,表内该族行的备战画面值 = 稳态推导值)。#12 补给 = 现役唯一单 op 多支上报。OpenTome 构造声明 trigger='open_tome'/slots 携开件槽(星徽四选一画面的出现事实由登记 kind `star_tome` 携槽承载;声明 = sim 后端无星徽弹窗呈现面时开件拍代清席的喂入通道)。
+`node_advance` 两行(#1/#2)的 `next_screen` 不是固定值:由上报函数按节点序表推导下一画面(推导函数 = `cw_game_state.window_stable_screen_now`,节点序来源 = kernel 后继函数 `sequence_next`,`kernel/cw_node_schedule.py`)。推导规则:进入新位面 → 位面过渡画面;战斗/奖励节点进入稳态 → 自动弹店开商店;补给/遭遇/BOSS 简报这类弹窗型节点 → 备战画面之上叠加节点弹窗。唯一例外:位面 1 第 1 节点稳态停在备战画面。无后继节点 = 局终,声明空画面 `''`。「返回节点屏」声明族(#5/#6/#9/#10/#13-#17/#19/#20,构造单点 = `zero_writes._decl_bottom`/`open_bookcard._decl`)的 `next_screen` 按当前底层画面推导(`node_screen_now`:稳态落点恒为备战画面,位面起点例外 = 位面过渡画面;2026-10-29 呈现改版后旧的「节点类型→画面名」映射表已废弃,表内该族行的备战画面值 = 稳态推导值)。#12 补给 = 现役唯一单 op 多支上报。OpenTome 构造声明 trigger='open_tome'/slots 携开件槽(星徽四选一画面的出现事实由登记 kind `star_tome` 携槽承载;声明 = sim 后端无星徽弹窗呈现面时开件拍代清席的喂入通道)。
 
 **overlay(画面浮层,指弹窗/选卡页等盖在底层画面上的 UI 层)登记与动作上报的关系**:弹窗类「画面出现事实」由 game state 登记(`kernel/cw_overlay_register.py` 三个登记入口 + 九类登记目录——封闭集,新增类型必须登记)承载,与动作上报的关系分三族——①**开件直登族**:OpenBox/OpenBookcard/OpenTome 上报内登记(OpenBox/OpenTome 登记携被点开槽 `PendingScreen.slot`),弹窗出现与动作落地同点;②**选卡消费族**:八个 pick 上报函数体内消费同 kind 登记(`consume_screen_change`,sim/实机同一行代码),选卡落地即弹窗处理完毕;其中占席件两件 PickStarTome/PickBoxCard 的选卡上报消费登记取槽并 logic 清该槽(选卡即离席 = 占席件离席的单一写端;溢出告警在场实机口径不写让实读承接、sim 口径经包级注入槽写 empty);③**判据登记族**(不经动作 op):巨星/planner/占卜屋/伙伴/祈愿/阿哈由 kernel 值回调(`kernel/cw_faction_callbacks.py`,deployed 逻辑写尾)或对应上报登记,消费 = 实机在备战画面兜底清空 / sim 懒呈现位。登记生命周期权威版本 = sim/sim-design.md §4。
 
@@ -210,5 +211,6 @@
 | 星徽四选一 CwScreenBookcard | `cw_screen_bookcard.py` | PickStarTome |
 | 武装箱四选一 CwScreenBoxPick | `cw_screen_box_pick.py` | PickBoxCard |
 | 专家邀请函 CwScreenExpertInvite | `cw_screen_expert_invite.py` | PickExpertInvite |
+| 梦境交织共舞 CwScreenDreamInterweaveSelect | `cw_screen_dream_dance_select.py` | SetDancePartners(多选确认形态——一次动作内点 0~2 张候选卡 + 确认,不在 pick 族单选形态;共舞弹窗为强制模态,经阶段一身份分发接管) |
 
 注册表外的执行体(不经 `cw_action_registry.py` 派发):三刷新建议动作走各画面 op 内置刷新链(§2,刷新即终结);结算确认 `CwOpSettleConfirm`(`operations/cw_op/cw_op_settle_confirm.py`,上报 settle_confirm 推进节点)住结算画面,非策略决策环产物。
