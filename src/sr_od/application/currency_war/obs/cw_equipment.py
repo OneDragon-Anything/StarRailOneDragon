@@ -45,7 +45,8 @@ __all__ = ['Equipment', 'EQUIPMENTS', 'EQUIPMENT_ROSTER', 'get_equip', 'load_equ
            'read_equip_grid', 'read_equip_count', 'EquipCell', 'EquipGrid', 'EquipHit', 'equip_grid_of',
            'read_equips_cached', 'clear_equip_grid_cache', 'is_advanced_equip',
            'EQUIP_UNKNOWN', 'equip_icon_top_y', 'EquippedLog', 'write_equipped_logs',
-           'load_equip_tm_grays', 'read_equipped_below', 'ensure_equip_tm_templates', 'ensure_equip_sift_templates']
+           'load_equip_tm_grays', 'read_equipped_below', 'ensure_equip_tm_templates', 'ensure_equip_sift_templates',
+           'equip_icon_dir', 'load_equip_icons_by_category']
 
 _EQUIP_SIFT = cv2.SIFT_create()  # type: ignore[attr-defined]  # cv2 stubs 不含 SIFT(实际存在)
 _EQUIP_MATCHER = cv2.BFMatcher()
@@ -78,6 +79,14 @@ def load_equip_templates(equip_dir: Path) -> dict[str, tuple[MatLike, tuple, np.
         if desc is not None and len(kp) >= 4:
             templates[_template_name(png.stem)] = (gray, kp, desc)
     return templates
+
+
+def equip_icon_dir() -> Path:
+    """装备图标库目录(``assets/template/cw_equip_plaza``)。每件装备一张 ``<装备名或别名>.png``,原尺寸入库。
+
+    装备的图标只住这一处:认装备栏、认穿戴装备、开拓商店认「是不是列车改件」都从这里取图,别处不另存一份。
+    """
+    return get_project_root() / 'assets' / 'template' / 'cw_equip_plaza'
 
 
 # ===== 装备区固定网格(格心 = 1080p 绝对坐标;事前算好写成常量,读的时候只选一套,不推算位置)=====
@@ -902,6 +911,24 @@ def load_equip_tm_grays(equip_dir: Path) -> dict[str, MatLike]:
     return grays
 
 
+def load_equip_icons_by_category(equip_dir: Path, category: str) -> dict[str, MatLike]:
+    """从装备图标库取某一类装备的原图 → ``{装备名: 原图}``(RGB,原尺寸,不缩放;要多大由调用方自己缩)。
+
+    按注册表里这件装备的类别筛(文件名是别名时先换成装备名,见 ``_template_name``);注册表里没登记的图标不算,
+    库里没有图的装备不出现在结果里。
+    """
+    icons: dict[str, MatLike] = {}
+    for png in sorted(equip_dir.glob('*.png')):
+        name = _template_name(png.stem)
+        if _registry_category(name) != category:
+            continue
+        img = cv2.imdecode(np.fromfile(str(png), np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            continue
+        icons[name] = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    return icons
+
+
 def _peak_sharpness(corr: np.ndarray, peak_xy: tuple[int, int]) -> float:
     """单个相关峰的尖锐度 = 峰值 − 距峰 ``_EQUIP_TM_PEAK_RING`` 环带内(全向、越界按存在部分取)的最大值。
 
@@ -1265,7 +1292,7 @@ def ensure_equip_tm_templates(ctx: SrContext) -> dict[str, MatLike] | None:
     """
     grays = getattr(ctx, 'cw_equip_tm_grays', None)
     if grays is None:
-        equip_dir = get_project_root() / 'assets' / 'template' / 'cw_equip_plaza'   # 装备模板库(plaza 官方 art 与人工补充直接入库;装备模板不经生成器)
+        equip_dir = equip_icon_dir()
         if not equip_dir.is_dir():
             return None
         grays = load_equip_tm_grays(equip_dir)
@@ -1282,7 +1309,7 @@ def ensure_equip_sift_templates(ctx: SrContext) -> dict[str, tuple[MatLike, tupl
     """
     templates = getattr(ctx, 'cw_equip_sift_templates', None)
     if templates is None:
-        equip_dir = get_project_root() / 'assets' / 'template' / 'cw_equip_plaza'   # 装备模板库(同 ensure_equip_tm_templates)
+        equip_dir = equip_icon_dir()
         if not equip_dir.is_dir():
             return None
         templates = load_equip_templates(equip_dir)

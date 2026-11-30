@@ -14,7 +14,7 @@ cw_screen_train_shop_observer.py);另外读它的只有 agent 经 MCP 调的买�
 - 身份双源:SIFT 立绘识别(角色卡)优先,名行文字 OCR 兜底(属性加成卡无立绘,
   只走 OCR——金币商店纯 SIFT,本面板卡面有属性文字卡故双源);列车改件卡在
   OCR 兜底层再按图标模板族匹配分型(:func:`match_train_mod_icon`,家族成员 =
-  模板目录全集,未注册成员天然分对);
+  注册表里类别为列车改件的装备,图取装备图标库);
 - 费用 = 名行行尾数字 OCR(开拓力标价;金币商店的费用徽章两级管线不适用,
   本面板标价渲染在卡底名行,无独立徽章);
 - 星级恒 None:卡面无星级徽标,入场星级规则未建模(字段与金币商店 ShopCard
@@ -53,8 +53,7 @@ from typing import TYPE_CHECKING
 
 import cv2
 
-from one_dragon.utils import cv2_utils, str_utils
-from one_dragon.utils.file_utils import get_project_root
+from one_dragon.utils import str_utils
 from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     PIONEER_SHOP_SCREEN_NAME,
@@ -63,6 +62,10 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
 )
 from sr_od.application.currency_war.obs.currency_war_char_id import (
     identify_character,
+)
+from sr_od.application.currency_war.obs.cw_equipment import (
+    equip_icon_dir,
+    load_equip_icons_by_category,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
     ensure_portrait_templates,
@@ -113,14 +116,12 @@ PAM_TARGET: int = 500
 _ATTR_TAIL_FIX = re.compile(r'^(.+[\u4e00-\u9fff])[|lI1]$')
 
 # ===== 列车改件图标族分型(TM 命中定类型,不按名字清单)=====
-# 家族成员单一真相源 = 模板目录全集(assets/template/cw_official_icons/train_mod/,
-# 官方图标原尺寸 128px 入库):目录里有几张,家族就按几张匹配,新成员入库即
-# 自动入族,代码不维护名字清单——未注册进商店的成员(如超载能源模块)天然分对。
-_TRAIN_MOD_TMPL_SUBDIR: str = 'cw_official_icons/train_mod'
-#: 卡面渲染 = 官方图标整图等比缩小,渲染尺寸是布局常量:128px 模板 ×79px,
-#: 两真值帧多尺度扫描同峰(0.62 倍;领航旗帜 0.848 / 超载能源模块 0.769,
-#: 峰两侧 ±0.02 显著回落)——证据帧 2026-11-28 3-6 备战两帧(fixture
-#: panel_slots_{f,g}_trainmod),标定法同遗器/光锥域(私有仓 icon-template-boundaries)。
+# 家族成员单一真相源 = 注册表的类别:类别是列车改件的装备都算,图取装备图标库。代码不维护名字清单,
+# 也不另存一份图标目录——注册表新登记一件列车改件、图标入了库,就自动入族。
+_TRAIN_MOD_CATEGORY: str = '列车改件'
+#: 卡面渲染 = 官方图标整图等比缩小,渲染尺寸是布局常量:模板统一缩到 79px 再比(图标库的列车改件原图宽 128,
+#: 79 ≈ 128 × 0.62;两真值帧多尺度扫描同峰,领航旗帜 0.848 / 超载能源模块 0.769,峰两侧 ±0.02 显著回落)。
+#: 证据帧 = fixture panel_slots_{f,g}_trainmod(测试 test_cw_trainshop_obs.py)。
 _TRAIN_MOD_TM_SIZE: int = 79
 #: 图标在卡内的固定位置:官方图标整图渲染于卡左上区(商品卡 rect 内相对偏移),
 #: 两真值帧实测同位(族内所有卡同布局),先裁窄带再 TM(降误报面与耗时)。
@@ -130,32 +131,24 @@ _TRAIN_MOD_ZONE: tuple[int, int, int, int] = (40, 40, 170, 170)
 _TRAIN_MOD_TM_THRESH: float = 0.60
 
 _TRAIN_MOD_TMS: list[MatLike] | None = None
-"""列车改件图标模板缓存(模块级,首次加载后复用;空目录 → 空表 = 分型静默关闭)。"""
+"""列车改件图标模板缓存(模块级,首次加载后复用;一张都取不到 → 空表 = 分型静默关闭)。"""
 
 
 def _get_train_mod_templates() -> list[MatLike]:
-    """加载列车改件图标模板族(RGB,79px 缩放后缓存;目录缺席/空 → 空表)。"""
+    """加载列车改件图标模板族(RGB,79px 缩放后缓存;图标库缺席或一张都取不到 → 空表)。"""
     global _TRAIN_MOD_TMS
     if _TRAIN_MOD_TMS is None:
-        d = get_project_root() / 'assets' / 'template' / _TRAIN_MOD_TMPL_SUBDIR
-        tms: list[MatLike] = []
-        if d.is_dir():
-            for p in sorted(d.glob('*.png')):
-                img = cv2_utils.read_image(str(p))   # RGB 口径(中文路径兼容)
-                if img is None:
-                    continue
-                tms.append(cv2.resize(img, (_TRAIN_MOD_TM_SIZE,) * 2,
-                                      interpolation=cv2.INTER_AREA))
-        _TRAIN_MOD_TMS = tms
+        icons = load_equip_icons_by_category(equip_icon_dir(), _TRAIN_MOD_CATEGORY)
+        _TRAIN_MOD_TMS = [cv2.resize(img, (_TRAIN_MOD_TM_SIZE,) * 2, interpolation=cv2.INTER_AREA)
+                          for img in icons.values()]
     return _TRAIN_MOD_TMS
 
 
 def match_train_mod_icon(card_crop: MatLike) -> bool:
     """商品卡裁片(RGB)→ 列车改件图标族 TM 命中(纯 CV 离线可测)。
 
-    分型判据 = 「图标族任一模板在卡上图标区命中」,与名行文字无关——
-    注册表外的改件(未登记成员)同样分对;模板族缺席(目录空)→ False
-    (分型关闭,回落 other 不中断)。试用暗化渲染可能压低命中分(未采样),
+    分型判据 = 「图标族任一模板在卡上图标区命中」,与名行文字无关。
+    模板族一张都取不到 → False(分型关闭,回落 other 不中断)。试用暗化渲染可能压低命中分(未采样),
     误落 other 时名行 OCR 读名不受影响。
     """
     tms = _get_train_mod_templates()

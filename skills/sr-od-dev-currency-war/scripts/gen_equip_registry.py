@@ -53,9 +53,8 @@ REPO = Path(__file__).resolve().parents[3]
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
 BWIKI_DIR = REPO / ".debug/game_data/currency_war/bwiki"
 OUT_PATH = REPO / "src/sr_od/application/currency_war/data/cw_equipment_data.py"
-#: 图标库目录:装备栏和开拓商店认图标用的两张库,文件名 = 装备表里的名字
-ICON_DIRS: tuple[Path, ...] = (REPO / "assets/template/cw_equip_plaza",
-                               REPO / "assets/template/cw_official_icons/train_mod")
+#: 装备图标库目录:每件装备一张图,文件名 = 装备名或它的别名(认装备栏、认穿戴装备、开拓商店认列车改件都从这里取图)
+ICON_DIR = REPO / "assets/template/cw_equip_plaza"
 
 BWIKI_API = "https://wiki.biligame.com/sr/api.php"
 BWIKI_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
@@ -461,9 +460,8 @@ def icon_report(entries: list[dict]) -> tuple[list[str], list[str]]:
     返回(图标库有、装备表没有的, 装备表有、图标库没有图的)。
     特权装备和它原来的进阶装备是同一张图,库里不单独放,所以不算缺。"""
     icons: set[str] = set()
-    for d in ICON_DIRS:
-        if d.is_dir():
-            icons.update(p.stem for p in d.glob("*.png"))
+    if ICON_DIR.is_dir():
+        icons.update(p.stem for p in ICON_DIR.glob("*.png"))
     labels = {e["name"] for e in entries} | {alias for e in entries for alias in e["aliases"]}
     missing = [e["name"] for e in entries
                if not e["name"].endswith("·特权") and not ({e["name"], *e["aliases"]} & icons)]
