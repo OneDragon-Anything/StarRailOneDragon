@@ -19,7 +19,8 @@ screen-op.md §1「同画面子态的 node 归属」——推进/两段式为互
 - 对话推进 node = 点箭头 + until_not 箭头消失(对话尽判效锚;点空白
   无效——玩家卡明示只点箭头),循环有界 DIALOG_MAX(失败治理出口:
   对话不收敛/箭头反复复现 = 失败态,非健康推进截断)。
-- 分诊 node = 箭头 miss 后四出口(备战标志 = 茶歇对话完成;茶歇标题 = 交回
+- 分诊 node = 箭头 miss 后四出口(回到备战家族画面 = 茶歇对话完成,判定走
+  框架画面判定 ``current_prep_screen``;茶歇标题 = 交回
   主循环派茶歇 op——触发链由主循环分发自然衔接,op 内不跳转;选项卡 =
   两段式;箭头复现 = 回推进)+ 全 miss round_wait 等过渡帧自愈
   (连续 miss 超限 = 失败治理出口)。卡选项和箭头在不在都取自同一次
@@ -74,8 +75,8 @@ if TYPE_CHECKING:
     )
     from sr_od.context.sr_context import SrContext
 
-#: 分诊出口识别锚(跨档:备战标志 / 茶歇标题)。
-A_PREP_BACK: str = '备战标识-购买经验'
+#: 分诊出口识别锚:茶歇标题。回到备战那个出口走框架画面判定
+#: (``CwOperation.current_prep_screen``),不另认区域。
 A_TEA_TITLE: str = '标识-茶歇标题'
 
 #: 状态词(分诊 → 推进/两段式的路由键;两处消费逐字同源,常量化防漂移)。
@@ -151,7 +152,7 @@ class CwScreenAdventureDialog(CwOperation):
     @operation_node(name='分诊', node_max_retry_times=10)
     def triage(self) -> OperationRoundResult:
         """箭头 miss 后四出口 + 全 miss 过渡帧自愈(design §2.2 分诊节点):
-        备战标志 = 对话完成;茶歇标题 = 交回主循环(下帧派茶歇 op,op 内
+        回到备战家族画面(框架画面判定)= 对话完成;茶歇标题 = 交回主循环(下帧派茶歇 op,op 内
         不跳转);选项卡 = 两段式;箭头复现 = 回推进;全 miss = round_wait
         原样重跑本节点(过渡帧自愈),连续超限 = 失败治理出口。
         本 node 只建两条精确 status 边(选项卡/箭头复现)——对话完成/茶歇
@@ -159,8 +160,7 @@ class CwScreenAdventureDialog(CwOperation):
         状态成功结束交回主循环(建兜底自环边会让 SUCCESS 回本节点无限
         循环)。"""
         screen = self.last_screenshot
-        if self.round_by_find_area(screen, '货币战争-备战', A_PREP_BACK,
-                                   crop_first=False).is_success:
+        if self.current_prep_screen(screen) is not None:
             return self.round_success('茶歇对话完成,已回备战(交回主循环)', wait=0.5)
         if self.round_by_find_area(screen, '货币战争-幕后茶歇', A_TEA_TITLE,
                                    crop_first=False).is_success:

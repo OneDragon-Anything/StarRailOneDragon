@@ -171,7 +171,8 @@ def sim_or_live_observation(screen_name: str,
 
 def sim_or_live_identity(screen_names: tuple[str, ...] | list[str],
                          live_read: Callable[[], str | None]) -> str | None:
-    """画面身份读点改道 helper(外循环阶段一身份分发的接入原语)。
+    """画面身份读点改道 helper(消费方 = 外循环阶段一身份分发与 op 基类的
+    备战家族画面判定 ``CwOperation.current_prep_screen``)。
 
     语义与 :func:`sim_or_live_observation` 同族:装了后端 →
     ``screen_identity()``(画面状态机唯一答口,sim-design.md §6.2

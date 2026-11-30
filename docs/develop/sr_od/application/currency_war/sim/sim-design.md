@@ -191,7 +191,7 @@ sim 是**游戏本体的单局模拟器**（「游戏后端」），不是策略
 - `node_sequence()`：备战节点条读点答口（状态副本合成节点行，None = 当前画面无节点条可读；消费方 = 词缀转正守卫的画面稳定判据与接管补采委派链；查询面零状态容器写）。
 - `plane_intel_view()`：位面详情画面的读数答口（和实机认一遍同形的 `PlaneDetailFrameReading`：正在看的位面（节点编号里的位面号和它是同一个数）/节点条/词缀/详情条类型名/首领名；画面 op 要读的真值由后端状态副本直答，纯查询零写）。
 - `sim_or_live_observation(screen_name, live_read)`：读屏点改道 helper（装了后端 → `observe`，否则原读链）；逐屏显式读屏点一行机械接入调用，是观察路径唯一的 op 触点。
-- `sim_or_live_identity(screen_names, live_read)`：画面身份读点改道 helper（外循环阶段一身份分发；档名 ∈ 调用方清单才返回）。
+- `sim_or_live_identity(screen_names, live_read)`：画面身份读点改道 helper（消费方 = 外循环阶段一身份分发、op 基类的备战家族画面判定 `CwOperation.current_prep_screen`；档名 ∈ 调用方清单才返回）。
 - `sim_or_live_node_sequence(live_read)` / `sim_or_live_plane_intel_view(live_read)`：上两答口的 sim_or_live 族改道 helper（词缀随机态转正守卫「读节点条当画面稳定判据」与位面详情画面 op 读画面的 sim 改道口——sim 帧图像无 CV 可识别节点条，裸读恒 None 会把守卫封死成活锁）。
 - `click_answer(...)` / `visible(...)`：sim 点击应答（后端先按点击处理状态机转移，再出实机同形 round 结果，机械镜 = `cw_sim_ports.mirror_click_answer`）与 until/门可见性问询。
 - `declare_world(decl)`：动作后果声明喂入——转移动作 op 自上报出口直调；未装配 = no-op（实机零行为变化），装配后 = 后端 `advance(decl)`，`decl is None` 本层直返（契约权威版本 = §6.3）。
@@ -218,7 +218,7 @@ sim 是**游戏本体的单局模拟器**（「游戏后端」），不是策略
 
 ### 6.5 流程侧接缝
 
-- `operations/cw_operation_base.py::CwOperation`：CW operations 树唯一父类（框架 `SrOperation` 子类）。sim 装配后改写四条路径：`screenshot()`（哨兵帧，不触 controller，框架每轮自动截图无感运转）、`round_by_find_and_click_area()`（端口 click_answer + until 轮询在本层 `visible` 收尾、不重进后端——重进 = 重复触发转移）、`round_by_find_area()`（端口 visible 应答）、`park_cursor()`（静默跳过）。其余 round_by_* / screen_utils 助手一律 `super()` 透传；实机路径全部 `super()` 原样零变化。
+- `operations/cw_operation_base.py::CwOperation`：CW operations 树唯一父类（框架 `SrOperation` 子类）。sim 装配后改写四条路径：`screenshot()`（哨兵帧，不触 controller，框架每轮自动截图无感运转）、`round_by_find_and_click_area()`（端口 click_answer + until 轮询在本层 `visible` 收尾、不重进后端——重进 = 重复触发转移）、`round_by_find_area()`（端口 visible 应答）、`park_cursor()`（静默跳过）。另有 `current_prep_screen(screen)`：「这帧是不是备战家族画面」的统一答口（清单 = `kernel/cw_obs_core.PREP_FAMILY_SCREENS`；实机走框架画面判定 `check_and_update_current_screen` 限定清单，sim 走后端画面身份）。其余 round_by_* / screen_utils 助手一律 `super()` 透传；实机路径全部 `super()` 原样零变化。
 - **直连 controller 旁路**（机械 IO 分支）：逐点加 `mechanical_io_allowed()` port 检查（sim → 机械分支静默成功，状态副本反应由紧随的自上报承接）；漏改路径由运行器 controller 桩兜底。
 - **运行器与桩**（测试仓 `sr-od-test/test/harness/sim_backend_runner.py`）：真 screen_loader（生成器查档案点位）+ controller 桩（全接口触碰即 AssertionError，报「sim 模式触碰真实 IO」+ 调用栈）+ `sim_backend_fixture` 装配纪律包装（teardown 必卸）+ `fast_sleep` 等待旁路。sim 分支的等待参数透传丢弃（sim 状态副本瞬时呈现）。
 

@@ -94,8 +94,7 @@ class CwEntryPlaneIntel(CwOperation):
         screen = self.last_screenshot
         in_pd = self.round_by_find_area(
             screen, _PD_SCREEN, '标识-位面详情标题', crop_first=False).is_success
-        in_prep = self.round_by_find_area(
-            screen, _PREP_SCREEN, '备战标识-购买经验', crop_first=False).is_success
+        in_prep = self.current_prep_screen(screen) is not None
         if not in_pd and not in_prep:
             self.save_screenshot()   # 存证:调用者看 status 即知画面错在哪
             return self.round_fail(
@@ -124,9 +123,7 @@ class CwEntryPlaneIntel(CwOperation):
                 crop_first=False).is_success:
             return self.round_success('已在位面详情屏(留场自愈直通)')
 
-        if not self.round_by_find_area(
-                screen, _PREP_SCREEN, '备战标识-购买经验',
-                crop_first=False).is_success:
+        if self.current_prep_screen(screen) is None:
             return self.round_fail(
                 f'不在货币战争对局画面(需{_PREP_SCREEN}或{_PD_SCREEN})')
         from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect

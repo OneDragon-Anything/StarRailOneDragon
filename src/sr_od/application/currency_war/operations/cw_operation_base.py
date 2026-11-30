@@ -17,6 +17,8 @@ CW operations 树全部操作类的唯一父类(实机路径行为零变化):继
 - ``round_by_find_area()`` —— sim 以端口 ``visible`` 应答;实机 →
   ``super()``。
 - ``park_cursor()`` —— sim 零光标可停,静默跳过;实机 → ``super()``。
+- ``current_prep_screen()`` —— 「这帧是不是备战家族画面」的统一答口:实机走
+  框架画面判定(限定画面清单),sim 走后端画面身份。
 
 其余 round_by_* / screen_utils 助手一律 ``super()`` 透传(全量清点表 =
 sim/sim-design.md 端口语义口节);直连 controller 旁路不在本类覆写(逐点 port 检查
@@ -35,6 +37,7 @@ from cv2.typing import MatLike
 
 from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from sr_od.application.currency_war.kernel import cw_obs_core
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -164,3 +167,16 @@ class CwOperation(SrOperation):
             retry_wait_round=retry_wait_round,
             crop_first=crop_first,
         )
+
+    def current_prep_screen(self, screen: MatLike) -> str | None:
+        """当前帧是不是备战家族画面:是 → 画面名,不是 → None。
+
+        画面清单 = ``cw_obs_core.PREP_FAMILY_SCREENS``。实机走框架画面判定
+        ``check_and_update_current_screen`` 限定清单(各画面档的识别标志全中才算);
+        sim 走后端画面身份(``cw_sim_ports.sim_or_live_identity``,清单过滤)。
+        """
+        family = list(cw_obs_core.PREP_FAMILY_SCREENS)
+        return cw_sim_ports.sim_or_live_identity(
+            family,
+            lambda: self.check_and_update_current_screen(
+                screen, screen_name_list=family))

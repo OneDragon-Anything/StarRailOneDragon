@@ -26,7 +26,7 @@ CwSelectProtagonist),做完锚定回备战,交回主循环。
   现读,拖拽时序由它按货币战争拖拽统一口径发,op 零内部识别)。目标角色带光环
   时弹出的替换确认弹窗由底层 op 的第四步点掉(固定位置、不识别——弹窗出没出来
   这一下都无害,详底层 op docstring),本 op 不处置弹窗。
-- 判效 node = 回备战标志在场 ∧ 光环屏标题 miss 双锚(**非 until 原语
+- 判效 node = 回到备战家族画面(框架画面判定 ``current_prep_screen``)∧ 光环屏标题 miss 双锚(**非 until 原语
   承载**——until 系 area 点击原语专属,本 op 动作经子 op execute 非点击
   原语)。判效 miss 不重试(换抓点/换角色重试是给拖拽缺陷打补丁,缺陷已
   在底层 op 修),带双锚现场 round_fail 交外环。判效双锚过 = 选择落地:按
@@ -74,9 +74,6 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
         StrategySession,
     )
-
-#: 分诊/判效跨档锚(回备战标志;area 在备战档)。
-A_PREP_BACK: str = '备战标识-购买经验'
 
 #: 光环卡侧 → ``aura_select_opts`` 序号(画面物理序:左 = idx 0,右 = idx 1;
 #: 选择记账按序号取名,上报层零名字转换)。
@@ -176,13 +173,12 @@ class CwScreenAuraSelect(CwOperation):
     @node_from(from_name='动作')
     @operation_node(name='判效')
     def verify(self) -> OperationRoundResult:
-        """判效双锚:回备战标志在场 ∧ 光环屏标题消失(**非 until 原语承载**,
-        见模块 docstring)。miss 不重试——拖拽时序已按货币战争拖拽统一口径
+        """判效双锚:回到备战家族画面(框架画面判定)∧ 光环屏标题消失(**非 until
+        原语承载**,见模块 docstring)。miss 不重试——拖拽时序已按货币战争拖拽统一口径
         (按下先停再移),确认没落地是事实而非偶发,换抓点/换角色重试是在
         给缺陷打补丁。miss 时如实交外环,带双锚现场。"""
         screen = self.last_screenshot
-        back = self.round_by_find_area(screen, '货币战争-备战', A_PREP_BACK,
-                                       crop_first=False).is_success
+        back = self.current_prep_screen(screen) is not None
         aura_gone = not self.round_by_find_area(
             screen, AURA_SELECT_SCREEN, A_TITLE, crop_first=False).is_success
         if back and aura_gone:

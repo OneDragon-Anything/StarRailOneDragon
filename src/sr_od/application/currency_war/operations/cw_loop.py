@@ -1238,7 +1238,7 @@ class CwLoop(CwOperation):
                 frame_tag='flow_tea_break', wait=2)
 
         if name == '货币战争-茶歇奖励':
-            # 茶歇奖励页(点「开启」= 节点完成触发器;双锚判效回备战)。
+            # 茶歇奖励页(点「开启」= 节点完成触发器;落地复查后交回)。
             return self._dispatch_screen_op(
                 CwScreenTeaBreakReward(self.ctx), journal_name='茶歇奖励',
                 frame_tag='flow_tea_break_reward', wait=2)
