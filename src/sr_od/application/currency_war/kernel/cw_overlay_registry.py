@@ -299,7 +299,7 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         recovery_exit=RECOVERY_CLOSE,
     ),
     # 备战-奇遇介绍浮层:进入备战时压在备战界面上的展示型浮层(本局奇遇的伙伴
-    # 与效果说明,点空白关闭,无选择分支)。备战两识别标志(购买经验/出战)不被
+    # 与效果说明,点空白关闭,无选择分支)。备战底部两个区域(购买经验/出战)不被
     # 它盖住 → 外循环穿透判定照样派发备战决策环;本条不进分发、不设 handler,
     # 只声明 closable:环入口清场段(cw_screen_prep._clear_entry_overlays)在
     # heavy 观察前点「按钮-空白继续」拿干净备战帧。

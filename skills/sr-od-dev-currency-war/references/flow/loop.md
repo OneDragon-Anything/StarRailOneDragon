@@ -62,7 +62,7 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
     道具详情弹窗(OCR'聘用书')
     消耗品浮层(OCR'消耗品'∧'拖动到')
     阿哈装备选择(备战档'标识-简易装备',固定策略=点第 1 件,申报)
-阶段二 备战表面默认分支(双识别标志:'备战标识-购买经验' ∧ ('按钮-出战' ∨
+阶段二 备战表面默认分支(双识别标志:'备战标识-购买经验'(非 id_mark,代码直接取区域做证据) ∧ ('按钮-出战' ∨
     '按钮-跳过';第二识别标志免战子态双形态——「按钮-跳过」为定位识别标志非
     id_mark,免战帧身份归免战独立档;横幅中间态守卫:OCR'请选择投资策略'
     lcs 0.8 在场 → round_wait 等展开)
@@ -100,7 +100,7 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
 轮 = 一次"备战环 → 出战 → 战斗 → 结算"。推进信号:
 
 - 出战成功:`_battle_ts = monotonic()`(战斗窗口宽限计时起点,宽限常量 `BATTLE_WATCH_GRACE_S` 覆盖战斗全程)+ `_battle_wait_active=True`;
-- 结算:CwScreenBattleWait 完成判据白名单(备战取单识别标志'备战标识-购买经验'宽判定——免战帧亦恒在;双识别标志精判归循环备战分支职责);`saw_settlement` → `_battle_ts=None`;
+- 结算:CwScreenBattleWait 完成判据白名单(备战取'备战标识-购买经验'单区域宽判定,该区域非 id_mark——免战帧亦恒在;双识别标志精判归循环备战分支职责);`saw_settlement` → `_battle_ts=None`;
 - **节点推进(外循环零写点)**:序号前进唯一动作入口 = kernel `report_node_advance`——战斗节点终结 = `CwOpSettleConfirm` 转移证据后上报 settle_confirm;补给节点终结 = 出战动作上报 supply_finish(宿主参数 = `CwActionStartBattleParam`;补给选卡确认不推进)。观察 id_mark 确认 = 画面 op 观察 node(`CwScreenPrep` 备战顶栏 / `CwScreenSupplyNode` 补给屏节点条 → kernel `observe_node_anchor`)。外循环与观察上报链均不写推进字段;
 - 轮计数 `_settle.rounds_done`(SettlementState;max_rounds 停点消费);
 - 节点真值来自备战画面的观察:备战入口全量观察的调用点(`cw_screen_prep.py::_write_prep_node_chain`)读节点行,写入槽序表与位面节点记录字段。

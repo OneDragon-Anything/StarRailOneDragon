@@ -7,7 +7,7 @@
 
 - 外循环战斗窗分支,**双入口**(`cw_loop.py::CwLoop.loop` 战斗窗分支):①出战驻留标志 `_battle_wait_active`(备战分支出战成功置位);②帧判定 `_frame_in_battle_window`(中断恢复的对局/残留结算屏;判定集 = 继续挑战按钮/败局页模板/数据统计/点击空白加速/总伤害/前往结算·返回货币战争——简报「下一步」刻意不列,与终局链共享词形宁缺勿造)。分发时注入宽限计时起点 `self._settle.battle_ts = self._battle_ts`。
 - 位置:阶段二默认分支之后、大厅收尾分支之前(分发结构 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2「战斗窗」行)。外循环只回答「在不在战斗窗口」,单元内部分类(等待/结算页/败局链/过场屏)归本 op 分支链,不进外循环。
-- 完成白名单与外循环分支共用画面识别标志,判定双源分工:`_hit_completion_anchor` 用备战**单个 id_mark** 宽到达判定(「货币战争-备战.备战标识-购买经验」),「按钮-出战」双 id_mark 精判是循环备战分支职责——op 内重复双 id_mark 即双源。白名单含 boss 简报 id_mark + 片段判别与位面过渡 OCR(共享文案「点击空白处继续」不作跨画面判据,排他单一源 = [boss_briefing.md](boss_briefing.md) §1);位面简报不在切换链上,不列。
+- 完成白名单与外循环分支共用画面区域,判定双源分工:`_hit_completion_anchor` 用备战底部**单个区域**宽到达判定(「货币战争-备战.备战标识-购买经验」,非 id_mark),两个区域同帧的精判归循环备战分支——op 内不重复它。白名单含 boss 简报 id_mark + 片段判别与位面过渡 OCR(共享文案「点击空白处继续」不作跨画面判据,排他单一源 = [boss_briefing.md](boss_briefing.md) §1);位面简报不在切换链上,不列。
 
 ## 2. 画面形态声明
 
