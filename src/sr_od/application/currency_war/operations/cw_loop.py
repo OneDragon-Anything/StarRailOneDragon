@@ -1192,7 +1192,7 @@ class CwLoop(CwOperation):
                 log.info('[cw-loop] 等待1-1 → CwScreenWaitOneOne → %s',
                          getattr(res, 'status', ''))
 
-            # 链序保留(用户裁定特殊等待):环境 op → 等 1-1 备战识别标志 op;
+            # 链序保留(用户裁定特殊等待):环境 op → 等 1-1 备战画面 op;
             # 两 op 两对 journal 行(投资环境补行)。链形分支契约接线:两 dispatch
             # 传同一 chain_key 归组计数(链内交替 fail 不再异键归一);链首出口
             # 按**双条件**判定防线已触发并透传早退,不空跑链尾(达限后继续等

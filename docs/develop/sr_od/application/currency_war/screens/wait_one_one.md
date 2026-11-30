@@ -1,6 +1,6 @@
 # 等待 1-1 备战(wait_one_one · 开局补给动画等待)
 
-> 代码 = `operations/cw_screen/cw_screen_wait_one_one.py::CwScreenWaitOneOne`(两 node 直继承 `SrOperation`)。职责:投资环境确认后进 1-1 的开局补给动画等待——动画长且无结束标志,轮询到框架认出备战画面为止;固定上界仅作超时兜底。路径根 = `src/sr_od/application/currency_war/`。
+> 代码 = `operations/cw_screen/cw_screen_wait_one_one.py::CwScreenWaitOneOne`(两 node 形态,继承 `CwOperation`)。职责:投资环境确认后进 1-1 的开局补给动画等待——动画长且无结束标志,轮询到框架认出备战画面为止;固定上界仅作超时兜底。路径根 = `src/sr_od/application/currency_war/`。
 
 ## 1. 分发判定
 
@@ -8,7 +8,7 @@
 
 ## 2. 画面形态声明
 
-**空决策纯等待形态**(不问策略器,无推进动作)。两 node 直继承 `SrOperation`(观察 node + 决策动作 node 两个运行节点,合同 = [op-layer.md](op-layer.md) §1.1;本屏 = 其已登记就绪等待变体,观察 node 轮询为已登记形态非偏离):观察 node = 轮询主体——认出备战画面 → obs 装载 + 占位 report → success 进决策动作 node;超时 → 存图保留证据 + round_fail 返回主循环;未就绪未超时 → `round_wait(ONE_ONE_POLL_INTERVAL_S)` 轮询(wait 语义不耗框架 retry 预算,轮询由固定超时兜底)。决策动作 node = 零动作 success 结束本次访问(纯等待型无推进动作)。`_monotonic` = 可测时钟模块级单点(测试换假时钟验超时)。
+**空决策纯等待形态**(不问策略器,无推进动作)。两 node 形态(观察 node + 决策动作 node 两个运行节点,合同 = [op-layer.md](op-layer.md) §1.1;本屏 = 其已登记就绪等待变体,观察 node 轮询为已登记形态非偏离):观察 node = 轮询主体——认出备战画面 → obs 装载 + 占位 report → success 进决策动作 node;超时 → 存图保留证据 + round_fail 返回主循环;未就绪未超时 → `round_wait(ONE_ONE_POLL_INTERVAL_S)` 轮询(wait 语义不耗框架 retry 预算,轮询由固定超时兜底)。决策动作 node = 零动作 success 结束本次访问(纯等待型无推进动作)。`_monotonic` = 可测时钟模块级单点(测试换假时钟验超时)。
 
 ## 3. 观察面
 

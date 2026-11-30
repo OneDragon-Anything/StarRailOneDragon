@@ -5,7 +5,7 @@
 ## 1. 分发判定
 
 - 阶段一身份分发:id_mark「货币战争-投资环境.标识-投资环境」;处理分支 = `cw_loop.py::CwLoop._dispatch_identity_screen`(`if name == '货币战争-投资环境'` 链),登记清单 = `cw_loop.py::CwLoop.CW_DISPATCH_SCREENS`。分发单一源 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2(新增画面三件套:建档 + 处理分支 + 登记清单)。开场 1-1 前弹一次(后局中事件节点只弹投资策略,两画面不同 handler);中断恢复的对局重入此屏走同分支兜底分流。
-- 链序:分发成功后外循环先跑本 op,再链 `CwScreenWaitOneOne`(等 1-1 备战识别标志就绪,两 op 两对 journal 行);链序代码引用 = `cw_loop.py::CwLoop.loop` 投资环境分支段。
+- 链序:分发成功后外循环先跑本 op,再链 `CwScreenWaitOneOne`(等 1-1 备战画面就绪,两 op 两对 journal 行);链序代码引用 = `cw_loop.py::CwLoop.loop` 投资环境分支段。
 
 ## 2. 画面形态声明
 
