@@ -13,13 +13,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
 
-from one_dragon.utils.file_utils import get_project_root
 from sr_od.application.currency_war.kernel.cw_game_state import (
     NodeChain,
     TokenCell,
@@ -31,7 +29,8 @@ from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
     merge_icon_peaks,
 )
 from sr_od.application.currency_war.obs.cw_node_reader import (
-    load_boss_templates,
+    BOSS_SMALL_PATCH_SCALES,
+    get_boss_templates,
     match_boss_sift,
 )
 
@@ -64,12 +63,10 @@ PASSED_BRIGHT_MAX: float = 0.15
 #: 图标匹配中心离圆心不超过这么多像素,就算这个圆的图标(存档帧实测两者相差 ≤2)。
 HIT_ASSIGN_TOL: int = 20
 
-#: 首领头像比对的取样半径(存档帧实测:半径 28 能比,22 不够、40 太大)。
-#: 这一屏的首领头像比对分辨力弱,比不中是常态:头像小、偏暗,存档帧实测对的模板 10-12 个好匹配、
-#: 相近的别的模板 5-8 个,常常过不了「领先第二名 2 倍」的线;比不中时最右一格在节点序列里记 none。
+#: 首领头像比对的取样半径(存档帧实测:半径 28 能比,22 不够、40 太大)。裁片先放大再比
+#: (``cw_node_reader.BOSS_SMALL_PATCH_SCALES``):这一屏的头像小、偏暗,原尺寸比时分不开,存档帧实测
+#: 两张当前版本的帧放大后都过线(15 比 4、16 比 3);比不中时最右一格在节点序列里记 none。
 BOSS_PATCH_R: int = 28
-
-_boss_templates: dict[str, tuple] | None = None
 
 
 @dataclass
@@ -168,15 +165,6 @@ def is_passed(band_rgb: MatLike, cx: int, cy: int) -> bool:
     return float((v[inner] > 200).mean()) <= PASSED_BRIGHT_MAX
 
 
-def _get_boss_templates() -> dict[str, tuple]:
-    """首领头像模板(``assets/template/cw_boss_avatar``,模板名 = 首领名);只加载一次。"""
-    global _boss_templates
-    if _boss_templates is None:
-        d: Path = get_project_root() / 'assets' / 'template' / 'cw_boss_avatar'
-        _boss_templates = load_boss_templates(d) if d.is_dir() else {}
-    return _boss_templates
-
-
 def read_plane_transition_frame(ctx: SrContext, screen: MatLike) -> PlaneTransitionFrameReading:
     """认一遍:从一张位面过渡截图读出当前位面号、底部节点行、推进点。
 
@@ -200,7 +188,7 @@ def read_plane_transition_frame(ctx: SrContext, screen: MatLike) -> PlaneTransit
     if not circles:
         return reading
     hits = merge_icon_peaks(collect_icon_peaks(band_gray, rect.x1, rect.y1))
-    boss_templates = _get_boss_templates()
+    boss_templates = get_boss_templates()
     last = len(circles) - 1
     for i, (cx, cy, _r) in enumerate(circles):
         node = TransitionNode(idx=i, cx=rect.x1 + cx, cy=rect.y1 + cy)
@@ -208,7 +196,7 @@ def read_plane_transition_frame(ctx: SrContext, screen: MatLike) -> PlaneTransit
             x0, y0 = cx - BOSS_PATCH_R, cy - BOSS_PATCH_R
             patch = band_gray[max(0, y0):y0 + 2 * BOSS_PATCH_R, max(0, x0):x0 + 2 * BOSS_PATCH_R]
             if boss_templates and patch.shape[0] >= 2 * BOSS_PATCH_R and patch.shape[1] >= 2 * BOSS_PATCH_R:
-                hit = match_boss_sift(patch, boss_templates)
+                hit = match_boss_sift(patch, boss_templates, BOSS_SMALL_PATCH_SCALES)
                 if hit is not None:
                     node.boss, node.boss_good = hit
         else:

@@ -499,9 +499,6 @@ def read_node_type(ctx: SrContext, screen: MatLike) -> str | None:
     return t
 
 
-# 首领头像模板缓存(module-level;``read_node_sequence`` 首调从 assets 加载)。节点图标模板的缓存在
-# ``cw_node_icon_matcher`` 里(和位面详情、位面过渡共用那一份)。
-_BOSS_TEMPLATES: dict | None = None
 # clean 备战帧的最少圆数门:基础行 8 槽 + invest-env 增(人身意外险+1 → 9);shop 开 / 过渡 / overlay
 # 遮挡时 HoughCircles 只检出 1-3 个。n < 此 → 非 clean 帧(reader 数据不可信:坏帧图标认不出 → 假未识别),
 # 返 None 跳过等下轮重读。容许 2 漏检(8→6),排除所有观测到的坏帧(n≤3)。
@@ -518,22 +515,17 @@ def _classify_node_row(ctx: SrContext, screen: MatLike) -> tuple[list | None, tu
     None = 图标模板库缺失 / 非 clean 备战帧(圆数 < ``_MIN_CLEAN_CIRCLES``:
     shop 开 / 过渡 / overlay 遮挡 → 坏帧数据不可信)。
     """
-    global _BOSS_TEMPLATES
-
     from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
         load_node_icon_templates,
     )
     from sr_od.application.currency_war.obs.cw_node_reader import (
         NODE_ROW_RECT,
         classify_node_row,
-        load_boss_templates,
+        get_boss_templates,
     )
     _icon_templates = load_node_icon_templates()
     if not _icon_templates:
         return None, (0, 0, 0, 0)
-    if _BOSS_TEMPLATES is None:
-        _bd = get_project_root() / 'assets' / 'template' / 'cw_boss_avatar'
-        _BOSS_TEMPLATES = load_boss_templates(_bd) if _bd.is_dir() else {}
     # 节点行区域单一源 = screen_info「区域-节点条」(boss 识别:
     # yml 扩到含 boss 圆 ~x1354;常量仅兜底,漂移以 yml 为准)
     _rect = _area_rect(ctx, '区域-节点条')
@@ -541,7 +533,7 @@ def _classify_node_row(ctx: SrContext, screen: MatLike) -> tuple[list | None, tu
         (_rect.x1, _rect.y1, _rect.x2, _rect.y2) if _rect is not None
         else NODE_ROW_RECT)
     _slots = classify_node_row(screen[_y0:_y1, _x0:_x1], _icon_templates,
-                               boss_templates=_BOSS_TEMPLATES or None)
+                               boss_templates=get_boss_templates() or None)
     if len(_slots) < _MIN_CLEAN_CIRCLES:
         return None, (_x0, _y0, _x1, _y1)   # 非 clean 备战帧(shop 开 / 过渡 / overlay 遮挡 → 圆数少);数据不可信,跳过等下轮重读
     return _slots, (_x0, _y0, _x1, _y1)

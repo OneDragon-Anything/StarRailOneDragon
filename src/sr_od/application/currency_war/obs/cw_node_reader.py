@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 import cv2
 import numpy as np
 
+from one_dragon.utils.file_utils import get_project_root
 from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
     ICON_NODE_KINDS,
     ICON_TM_THR,
@@ -72,6 +73,12 @@ class NodeSlot:
 BOSS_SIFT_MIN_GOOD: int = 3
 BOSS_SIFT_RATIO: float = 2.0
 
+#: 节点条上首领头像小图比对前的放大倍数。节点条上的头像裁片只有 56 像素宽,原尺寸能提取的特征点只有
+#: 30 到 50 个,对的模板和相近的模板分不开——存档帧实测,位面过渡进位面 2 那张原尺寸 11 比 7,过不了断层门;
+#: 放大到和模板(128 像素)相近的尺寸再比,同一张 15 比 4。两个倍数各比一次,都过断层门且认出同一家才算命中:
+#: 单个倍数偶然过线的不算(同一批帧上有原尺寸 4 比 2 认成另一家、两个放大倍数第一名又各不相同的例子)。
+BOSS_SMALL_PATCH_SCALES: tuple[int, ...] = (2, 3)
+
 
 def load_boss_templates(templates_dir: Path) -> dict[str, tuple]:
     """加载 boss 头像 SIFT 模板库 → ``{boss名: (keypoints, descriptors)}``。
@@ -98,6 +105,23 @@ def load_boss_templates(templates_dir: Path) -> dict[str, tuple]:
     return out
 
 
+#: 项目模板库里的首领头像模板(``get_boss_templates`` 的缓存,进程内只加载一次)。
+_BOSS_TEMPLATES: dict[str, tuple] | None = None
+
+
+def get_boss_templates() -> dict[str, tuple]:
+    """项目模板库 ``assets/template/cw_boss_avatar`` 里的首领头像模板,进程内只加载一次。
+
+    读首领头像的三处(备战顶部那一行、位面详情的大图标、位面过渡的节点行)共用这一份。
+    目录不存在 = 空库,首领头像一律认不出。
+    """
+    global _BOSS_TEMPLATES
+    if _BOSS_TEMPLATES is None:
+        d = get_project_root() / 'assets' / 'template' / 'cw_boss_avatar'
+        _BOSS_TEMPLATES = load_boss_templates(d) if d.is_dir() else {}
+    return _BOSS_TEMPLATES
+
+
 def cv2_utils_read_rgb_gray(path: str) -> np.ndarray | None:
     """模板图 → 灰度(imdecode BGR → 灰度;SIFT 只用单通道,通道序无关)。"""
     img = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_COLOR)
@@ -107,29 +131,44 @@ def cv2_utils_read_rgb_gray(path: str) -> np.ndarray | None:
 
 
 def match_boss_sift(patch_gray: np.ndarray,
-                    boss_templates: dict[str, tuple]) -> tuple[str, int] | None:
+                    boss_templates: dict[str, tuple],
+                    scales: tuple[int, ...] = (1,)) -> tuple[str, int] | None:
     """boss 候选小图(灰度)× SIFT 模板库 → (boss 名,好匹配数) | None(未命中)。
 
     Lowe 0.75 比率筛好匹配;命中判据 ``BOSS_SIFT_MIN_GOOD``/``BOSS_SIFT_RATIO``
     (断层分离,防次名撞分)。节点小图(~60px)特征少,单方向(模板→节点)匹配。
+    ``scales`` = 比对前把候选图放大的倍数,每个倍数各比一次:都过断层门且认出同一家才命中,
+    好匹配数取各倍数里最小的。缺省原尺寸比一次(位面详情的大图标用);节点条上的小图传
+    ``BOSS_SMALL_PATCH_SCALES``。
     """
-    sift = cv2.SIFT_create(nfeatures=2000)
-    kp, des = sift.detectAndCompute(patch_gray, None)
-    if des is None or len(kp) < 4:
+    if not boss_templates:
         return None
+    sift = cv2.SIFT_create(nfeatures=2000)
     bf = cv2.BFMatcher()
-    scores: list[tuple[int, str]] = []
-    for name, (_kp_t, des_t) in boss_templates.items():
-        matches = bf.knnMatch(des_t, des, k=2)
-        good = [m for m, n in (mn for mn in matches if len(mn) == 2)
-                if m.distance < 0.75 * n.distance]
-        scores.append((len(good), name))
-    scores.sort(reverse=True)
-    g1, n1 = scores[0]
-    g2, _ = scores[1] if len(scores) > 1 else (0, '')
-    if g1 >= BOSS_SIFT_MIN_GOOD and g1 >= BOSS_SIFT_RATIO * max(g2, 1):
-        return n1, g1
-    return None
+    hit_name: str | None = None
+    hit_good = 0
+    for scale in scales:
+        patch = patch_gray if scale == 1 else cv2.resize(
+            patch_gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        kp, des = sift.detectAndCompute(patch, None)
+        if des is None or len(kp) < 4:
+            return None
+        scores: list[tuple[int, str]] = []
+        for name, (_kp_t, des_t) in boss_templates.items():
+            matches = bf.knnMatch(des_t, des, k=2)
+            good = [m for m, n in (mn for mn in matches if len(mn) == 2)
+                    if m.distance < 0.75 * n.distance]
+            scores.append((len(good), name))
+        scores.sort(reverse=True)
+        g1, n1 = scores[0]
+        g2 = scores[1][0] if len(scores) > 1 else 0
+        if g1 < BOSS_SIFT_MIN_GOOD or g1 < BOSS_SIFT_RATIO * max(g2, 1):
+            return None
+        if hit_name is not None and n1 != hit_name:
+            return None
+        hit_name = n1
+        hit_good = g1 if hit_good == 0 else min(hit_good, g1)
+    return (hit_name, hit_good) if hit_name is not None else None
 
 
 def detect_node_circles(row_gray: np.ndarray) -> list[tuple[int, int, int]]:
@@ -228,7 +267,7 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
         _patch = gray[max(0, _b.cy - _rr):_b.cy + _rr,
                       max(0, _b.cx - _rr):_b.cx + _rr]
         if _patch.size >= 400:
-            _hit = match_boss_sift(_patch, boss_templates)
+            _hit = match_boss_sift(_patch, boss_templates, BOSS_SMALL_PATCH_SCALES)
             if _hit is not None:
                 _b.boss, _b.boss_good = _hit
     return slots

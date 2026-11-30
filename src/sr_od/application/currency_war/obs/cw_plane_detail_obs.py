@@ -20,7 +20,6 @@ import numpy as np
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.screen import screen_utils
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum
-from one_dragon.utils.file_utils import get_project_root
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect, _ocr
 from sr_od.application.currency_war.obs.cw_briefing_obs import (
@@ -33,7 +32,7 @@ from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
     merge_icon_peaks,
 )
 from sr_od.application.currency_war.obs.cw_node_reader import (
-    load_boss_templates,
+    get_boss_templates,
     match_boss_sift,
 )
 
@@ -155,19 +154,6 @@ def classify_node_bar(image: MatLike, rect: Rect) -> list[dict] | None:
 
 # ---- 读画面 -------------------------------------------------------------------
 
-#: 详情条首领大图标的 SIFT 模板库(``assets/template/cw_boss_avatar``,模板名 = 首领名);模块级缓存。
-_boss_icon_templates: dict[str, tuple] | None = None
-
-
-def _get_boss_icon_templates() -> dict[str, tuple]:
-    """首领大图标的 SIFT 模板(只加载一次;目录不存在 = 空库,大图标一律认不出)。"""
-    global _boss_icon_templates
-    if _boss_icon_templates is None:
-        d = get_project_root() / 'assets' / 'template' / 'cw_boss_avatar'
-        _boss_icon_templates = load_boss_templates(d) if d.is_dir() else {}
-    return _boss_icon_templates
-
-
 def read_plane_node_bar(ctx: SrContext, screen: MatLike) -> list[dict] | None:
     """位面详情底部的节点条(正在看的那个位面的全部节点)→ 每格 ``{slot, type, cx, cy}`` | None。
 
@@ -211,11 +197,11 @@ def read_viewing_plane(ctx: SrContext, screen: MatLike) -> int | None:
 def read_plane_boss_icon(ctx: SrContext, screen: MatLike) -> str | None:
     """详情条上选中节点的首领大图标 → 首领名 | None(认不出)。
 
-    大图标约 107 像素,特征比节点条上的小图多得多;节点条上的头像小图用 SIFT 时认时不认,所以认首领
-    用这里。调用方先确认选中的是首领节点(详情条类型名带「首领」)再调:选中的不是首领时,这个位置上
-    是别的图标,低分撞上别的首领的可能不是零。
+    大图标约 107 像素,特征比节点条上的小图多得多(节点条上的头像小图要放大以后才认得稳,好匹配数也只有
+    这里的几分之一),所以认首领用这里。调用方先确认选中的是首领节点(详情条类型名带「首领」)再调:
+    选中的不是首领时,这个位置上是别的图标,低分撞上别的首领的可能不是零。
     """
-    templates = _get_boss_icon_templates()
+    templates = get_boss_templates()
     if not templates:
         return None
     rect = _area_rect(ctx, A_BOSS_BIG_ICON, PLANE_DETAIL_SCREEN_NAME)
