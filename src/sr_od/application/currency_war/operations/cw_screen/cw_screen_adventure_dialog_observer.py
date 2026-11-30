@@ -1,7 +1,8 @@
-"""奇遇对话画面的观察函数与画面观察器:从一张截图读出所在子态和它的内容,并写进状态容器。
+"""茶歇对话画面的观察函数与画面观察器:从一张截图读出所在子态和它的内容,并写进状态容器。
 
+这个画面是幕后茶歇节点里点「聊一聊」以后进入的对话——茶歇流程的一步(画面名的由来)。
 模块级函数 :func:`observe_adventure_dialog_screen` 是识别的底层函数——画面 op(``CwScreenAdventureDialog``,同目录
-cw_screen_adventure_dialog.py)的实机读链与画面观察器(``analyze_screen`` 在奇遇对话画面上写状态的入口)调的都是它:
+cw_screen_adventure_dialog.py)的实机读链与画面观察器(``analyze_screen`` 在茶歇对话画面上写状态的入口)调的都是它:
 识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_adventure_dialog_obs``(``read_adventure_dialog_frame``);
 本函数负责编排,和把读数写进状态容器。
 
@@ -36,15 +37,15 @@ if TYPE_CHECKING:
     from sr_od.context.sr_context import SrContext
 
 #: 回执原因,由本模块的观察器产生。
-NOTHING_READ_REASON: str = '奇遇对话这一帧伙伴名和选择卡的选项都没读到，本帧没写'
+NOTHING_READ_REASON: str = '茶歇对话这一帧伙伴名和选项卡的选项都没读到，本帧没写'
 
 #: 给 agent 看的字段说明(键集 = ``adventure_dialog_extras_of`` 返回的键集)。
 ADVENTURE_DIALOG_EXTRAS_DOC: dict[str, str] = {
-    'substate': '这一帧是哪个子态:dialog = 对话页(右下角有箭头,点箭头推进对话);card = 奇遇选择卡页'
+    'substate': '这一帧是哪个子态:dialog = 对话页(右下角有箭头,点箭头推进对话);card = 选项卡页'
                 '(右侧列着几张选项卡,没有箭头);other = 两个都不是(过渡帧)。',
     'partner_name': '伙伴的名字(只在对话页读;读不到是 null)。名字是画面上的原文,没有纠正成名单里的准确名字。',
-    'card_options': '奇遇选择卡的选项 list,自上而下,每项 {idx, text, point}:idx 从 0 数;text = 这张卡上的全部文字'
-                    '(标题行和说明行接在一起);point = 点这张卡的坐标 (x, y)。不在卡页 / 一张都没读到 = []。'
+    'card_options': '对话里选项卡的选项 list,自上而下,每项 {idx, text, point}:idx 从 0 数;text = 这张卡上的全部文字'
+                    '(标题行和说明行接在一起);point = 点这张卡的坐标 (x, y)。不在选项卡页 / 一张都没读到 = []。'
                     '选卡之前先看 text:有的选项会让队伍失去生命值。',
     'advance_point': '对话页箭头的中心坐标 (x, y),点它推进一页对话;不在对话页 / 区域没建档 = null。',
 }
@@ -52,7 +53,7 @@ ADVENTURE_DIALOG_EXTRAS_DOC: dict[str, str] = {
 
 @dataclass
 class AdventureDialogObservation:
-    """奇遇对话一帧的观察载体:读数、上报用的载荷。"""
+    """茶歇对话一帧的观察载体:读数、上报用的载荷。"""
 
     #: 这一帧的读数(子态、伙伴名、选项卡、推进点)。
     reading: AdventureDialogFrameReading
@@ -95,12 +96,12 @@ def observe_adventure_dialog_screen(
         *,
         session: StrategySession | None,
 ) -> AdventureDialogObservation:
-    """从一张奇遇对话截图读出所在子态和它的内容,并写进状态容器。
+    """从一张茶歇对话截图读出所在子态和它的内容,并写进状态容器。
 
-    画面 op 的实机读链与画面观察器(``analyze_screen`` 在奇遇对话画面上写状态的入口)调的都是这一个函数:
+    画面 op 的实机读链与画面观察器(``analyze_screen`` 在茶歇对话画面上写状态的入口)调的都是这一个函数:
     识别的底层只有它,两边只是调用方不同。
 
-    调用方必须给已经确认在奇遇对话流程里的那一帧(对话页 / 选择卡页 / 两者之间的过渡帧):本函数不判画面、
+    调用方必须给已经确认在茶歇对话流程里的那一帧(对话页 / 选项卡页 / 两者之间的过渡帧):本函数不判画面、
     不等画面、不停光标、不截图、不点击。
 
     它做两步:
@@ -139,7 +140,7 @@ def observe_adventure_dialog_screen(
 
 
 class AdventureDialogObserver(CwScreenObserverBase[AdventureDialogObservation]):
-    """奇遇对话(``货币战争-奇遇对话``)的观察器:调同一个底层函数。"""
+    """茶歇对话(``货币战争-茶歇对话``)的观察器:调同一个底层函数。"""
 
     screen_name: str = ADVENTURE_DIALOG_SCREEN
     extras_doc: dict[str, str] = ADVENTURE_DIALOG_EXTRAS_DOC

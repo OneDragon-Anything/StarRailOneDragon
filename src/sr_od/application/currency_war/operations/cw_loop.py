@@ -1276,11 +1276,12 @@ class CwLoop(CwOperation):
                 CwScreenTeaBreakReward(self.ctx), journal_name='茶歇奖励',
                 frame_tag='flow_tea_break_reward', wait=2)
 
-        if name == '货币战争-奇遇对话':
-            # 奇遇对话(推进循环 + 奇遇卡两段式;奇遇完成触发茶歇时链路
-            # 由主循环分发自然衔接——op 交回 → 下帧命中茶歇页派茶歇 op)。
+        if name == '货币战争-茶歇对话':
+            # 茶歇对话(幕后茶歇节点里「聊一聊」那一支:推进循环 + 选项卡两段式;
+            # 对话完成触发茶歇时链路由主循环分发自然衔接——op 交回 → 下帧
+            # 命中茶歇页派茶歇 op)。
             return self._dispatch_screen_op(
-                CwScreenAdventureDialog(self.ctx), journal_name='奇遇对话',
+                CwScreenAdventureDialog(self.ctx), journal_name='茶歇对话',
                 frame_tag='flow_adventure_dialog', wait=2)
 
         if name == '货币战争-主角光环选择':

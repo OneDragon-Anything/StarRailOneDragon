@@ -135,7 +135,7 @@ src/one_dragon/base/screen/
 - 策划事件 `货币战争-银狼升星`。底层函数 `cw_screen_yinlang_observer.py::observe_planner_screen`，认一遍是 `currency_war/obs/cw_planner_obs.py::read_planner_frame`（左右两卡的文字）。卡区没建档 = 不写。
 - BOSS 简报 `货币战争-BOSS简报`。底层函数 `cw_screen_boss_briefing_observer.py::observe_boss_briefing_screen`。这个画面不读内容：上报 = 把当前节点直定成首领节点，再跑一次首领节点的环境条件发放检查。
 - 位面过渡 `货币战争-位面过渡`。底层函数 `cw_screen_plane_transition_observer.py::observe_plane_transition_screen`，认一遍是 `currency_war/obs/cw_plane_transition_obs.py::read_plane_transition_frame`（节点行 + 推进点）。读到链值才写（现行链；开局的过渡屏另写基线链）。节点行读的是备战画面顶部节点条那个区域，归档帧上读不到——读不到 = 不写。
-- 奇遇对话 `货币战争-奇遇对话`。底层函数 `cw_screen_adventure_dialog_observer.py::observe_adventure_dialog_screen`，认一遍是 `currency_war/obs/cw_adventure_dialog_obs.py::read_adventure_dialog_frame`（按「标识-对话箭头」在不在分子态：对话页读伙伴名、取箭头中心；箭头不在场读奇遇选择卡的选项）。伙伴名写 `adventure_partner_name`，读到选项卡时写 `adventure_card_opts` 和 `adventure_card_opts_xy`；两样都没读到 = 不写。bot 的画面 op `CwScreenAdventureDialog` 的观察、分诊、两段式三个节点都调同一个底层函数。这个画面的识别标志只有箭头，选择卡页没有箭头，`analyze_screen` 在选择卡页上认不出这个画面——观察器这条路实际只在对话页上跑。
+- 茶歇对话 `货币战争-茶歇对话`。底层函数 `cw_screen_adventure_dialog_observer.py::observe_adventure_dialog_screen`，认一遍是 `currency_war/obs/cw_adventure_dialog_obs.py::read_adventure_dialog_frame`（按「标识-对话箭头」在不在分子态：对话页读伙伴名、取箭头中心；箭头不在场读选项卡页的选项）。伙伴名写 `adventure_partner_name`，读到选项卡时写 `adventure_card_opts` 和 `adventure_card_opts_xy`；两样都没读到 = 不写。bot 的画面 op `CwScreenAdventureDialog` 的观察、分诊、两段式三个节点都调同一个底层函数。这个画面的识别标志只有箭头，选项卡页没有箭头，`analyze_screen` 在选项卡页上认不出这个画面——观察器这条路实际只在对话页上跑。
 
 ## 画面额外识别器（per-screen recognizer）
 

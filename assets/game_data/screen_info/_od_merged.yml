@@ -7762,51 +7762,6 @@
     - 45
     - 1810
     - 85
-- screen_id: cw_adventure_dialog
-  screen_name: 货币战争-奇遇对话
-  pc_alt: false
-  area_list:
-  - area_name: 标识-对话箭头
-    area_type: template
-    id_mark: true
-    pc_rect:
-    - 1461
-    - 936
-    - 1523
-    - 998
-    template_sub_dir: cw_adventure_dialog_arrow
-    template_id: cw_adventure_dialog_arrow
-    template_match_threshold: 0.7
-  - area_name: 读区-伙伴卡区
-    area_type: none
-    pc_rect:
-    - 200
-    - 700
-    - 450
-    - 1080
-  - area_name: 读区-对话文本
-    area_type: none
-    pc_rect:
-    - 1120
-    - 180
-    - 1870
-    - 600
-  - area_name: 读区-奇遇卡按钮区
-    area_type: none
-    pc_rect:
-    - 1125
-    - 430
-    - 1860
-    - 865
-  - area_name: 按钮-卡上确认
-    area_type: text
-    pc_rect:
-    - 1680
-    - 450
-    - 1840
-    - 870
-    text: 确认
-    lcs_percent: 0.5
 - screen_id: cw_aura_select
   screen_name: 货币战争-主角光环选择
   pc_alt: false
@@ -16358,3 +16313,48 @@
     - 600
     - 1600
     - 700
+- screen_id: cw_adventure_dialog
+  screen_name: 货币战争-茶歇对话
+  pc_alt: false
+  area_list:
+  - area_name: 标识-对话箭头
+    area_type: template
+    id_mark: true
+    pc_rect:
+    - 1461
+    - 936
+    - 1523
+    - 998
+    template_sub_dir: cw_adventure_dialog_arrow
+    template_id: cw_adventure_dialog_arrow
+    template_match_threshold: 0.7
+  - area_name: 读区-伙伴卡区
+    area_type: none
+    pc_rect:
+    - 200
+    - 700
+    - 450
+    - 1080
+  - area_name: 读区-对话文本
+    area_type: none
+    pc_rect:
+    - 1120
+    - 180
+    - 1870
+    - 600
+  - area_name: 读区-奇遇卡按钮区
+    area_type: none
+    pc_rect:
+    - 1125
+    - 430
+    - 1860
+    - 865
+  - area_name: 按钮-卡上确认
+    area_type: text
+    pc_rect:
+    - 1680
+    - 450
+    - 1840
+    - 870
+    text: 确认
+    lcs_percent: 0.5

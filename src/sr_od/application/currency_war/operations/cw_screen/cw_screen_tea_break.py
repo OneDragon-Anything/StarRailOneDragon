@@ -21,7 +21,7 @@ R2 负面 HP 词面排除 / R2b 返回类排除 / R3 取首)→ 点选 → 确�
 ≤3(OPEN_CLICK_MAX 同款——until 点击恒成功锚恒不出现 = 框架
 round_wait 无界,节点自设连等封顶,超限 fail 交外环)。
 
-触发链声明:奇遇 → 茶歇由主循环分发自然衔接,本 op 不感知上游;
+触发链声明:茶歇对话 → 茶歇由主循环分发自然衔接,本 op 不感知上游;
 茶歇 → 奖励页同理由判效锚 + 主循环下帧分发衔接,op 内不跳转。
 """
 from __future__ import annotations
@@ -62,7 +62,7 @@ STATUS_HOME: str = '首页双卡态,直达首页交互'
 
 
 def pick_option_idx(options: list[str]) -> int | None:
-    """茶歇/奇遇选项固定规则(R1/R2/R2b/R3;单一源住本模块,CwScreenAdventureDialog
+    """茶歇/茶歇对话选项固定规则(R1/R2/R2b/R3;单一源住本模块,CwScreenAdventureDialog
     卡选择决策复用同函数——两屏规则同文申报于迭代 design §2.1/§2.2)。
 
     - R1:文本含「回复」∧「生命」的选项优先(摇茶 +20 即时入账实证);

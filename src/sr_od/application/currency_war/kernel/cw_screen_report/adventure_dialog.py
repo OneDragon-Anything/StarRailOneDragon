@@ -1,7 +1,7 @@
-"""奇遇对话屏观察契约与上报(kernel 纯数据;权威版本 =
+"""茶歇对话屏观察契约与上报(kernel 纯数据;权威版本 =
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
-观察面 = 对话页的伙伴名读(箭头在场时读)+ 奇遇选择卡页的选项读(箭头不在场时读)。
+观察面 = 对话页的伙伴名读(箭头在场时读)+ 选项卡页的选项读(箭头不在场时读)。
 两个子态各自读到的域不同:对话页 card_options 空、卡页 partner_name 空——同一 report 函数摄入,
 字段读缺跳写。
 report 摄入点 = operations/cw_screen/cw_screen_adventure_dialog_observer.py::
@@ -21,9 +21,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 
 @dataclass
 class CwScreenAdventureDialogObs:
-    """奇遇对话屏观察结果(摄入口 = :func:`report_screen_adventure_dialog_obs`)。
+    """茶歇对话屏观察结果(摄入口 = :func:`report_screen_adventure_dialog_obs`)。
 
-    [索引定义] ``card_options`` = 奇遇选择卡 ``(文本, rect)`` 二元组列表;
+    [索引定义] ``card_options`` = 对话里选项卡的 ``(文本, rect)`` 二元组列表;
     列表序 = 选项卡带内自上而下,0 基;``rect`` = 选项标题 OCR 命中框
     (观察期快照,点选中心派生自它——坐标唯一去处 =
     ``adventure_card_opts_xy``);卡未在场 = 空列表(report 对名字域跳写、
@@ -42,8 +42,8 @@ class CwScreenAdventureDialogObs:
 def report_screen_adventure_dialog_obs(
         gs: GameState, obs: CwScreenAdventureDialogObs, *,
         sig: ChannelSig | None = None) -> None:
-    """奇遇对话屏观察上报:伙伴名写 ``adventure_partner_name``(读缺跳写);
-    奇遇选择卡选项在场时写 ``adventure_card_opts`` +
+    """茶歇对话屏观察上报:伙伴名写 ``adventure_partner_name``(读缺跳写);
+    选项卡在场时写 ``adventure_card_opts`` +
     ``adventure_card_opts_xy``(同门同帧同序等长,坐标 = 选项卡命中框中心)。
 
     写点定位 = cw_screen_adventure_dialog_observer.py::``observe_adventure_dialog_screen``

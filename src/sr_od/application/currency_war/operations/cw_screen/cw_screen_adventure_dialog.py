@@ -1,9 +1,10 @@
-"""货币战争 奇遇对话 op(1+N 特殊流程多 node;迭代 2026-11-20-cw-p0-chain
+"""货币战争 茶歇对话 op(1+N 特殊流程多 node;迭代 2026-11-20-cw-p0-chain
 design §2.2)。
 
-奇遇对话屏 = 伙伴立卡 + 对话气泡 + 右下箭头(多例奇遇共用同一布局,
+这个画面是幕后茶歇节点里点「聊一聊」以后进入的对话——茶歇流程的一步。
+茶歇对话屏 = 伙伴立卡 + 对话气泡 + 右下箭头(多例事件共用同一布局,
 公共锚 = 箭头模板;伙伴名随局可变不可作 mark)。本 op 完成「对话推进
-循环 → 分诊 →(偶发)奇遇选择卡两段式」,做完切屏落点随奇遇而异
+循环 → 分诊 →(偶发)对话选项卡两段式」,做完切屏落点随事件而异
 (备战 / 茶歇页 / 新对话段),交回主循环重判。
 
 形态(观察 + 对话推进 + 分诊 + 两段式 = 1+N 特殊流程多 node,
@@ -12,18 +13,18 @@ screen-op.md §1「同画面子态的 node 归属」——推进/两段式为互
 
 - 观察 node = 入口门(标识-对话箭头模板,miss = round_fail 交回主循环)
   + 调底层函数 ``observe_adventure_dialog_screen`` 一次(``analyze_screen``
-  在奇遇对话画面上写状态的入口调的也是它,识别单一源;读法住
+  在茶歇对话画面上写状态的入口调的也是它,识别单一源;读法住
   ``obs/cw_adventure_dialog_obs``:箭头在场 = 对话页,读伙伴名)——伙伴名
   经 ``report_screen_adventure_dialog_obs`` 写进状态容器(读不到跳写)。
 - 对话推进 node = 点箭头 + until_not 箭头消失(对话尽判效锚;点空白
   无效——玩家卡明示只点箭头),循环有界 DIALOG_MAX(失败治理出口:
   对话不收敛/箭头反复复现 = 失败态,非健康推进截断)。
-- 分诊 node = 箭头 miss 后四出口(备战标志 = 奇遇完成;茶歇标题 = 交回
-  主循环派茶歇 op——触发链由主循环分发自然衔接,op 内不跳转;奇遇卡 =
+- 分诊 node = 箭头 miss 后四出口(备战标志 = 茶歇对话完成;茶歇标题 = 交回
+  主循环派茶歇 op——触发链由主循环分发自然衔接,op 内不跳转;选项卡 =
   两段式;箭头复现 = 回推进)+ 全 miss round_wait 等过渡帧自愈
   (连续 miss 超限 = 失败治理出口)。卡选项和箭头在不在都取自同一次
-  底层函数调用(卡页 = 箭头不在场才读选项卡,读法模块的子态规则)。
-- 两段式 node = 重入顶部先查生效判据(奇遇卡消失 ∨ 箭头复现 = 生效交回
+  底层函数调用(选项卡页 = 箭头不在场才读选项卡,读法模块的子态规则)。
+- 两段式 node = 重入顶部先查生效判据(选项卡消失 ∨ 箭头复现 = 生效交回
   主循环——防陈帧误点:round_wait 重跑整个节点函数,字面序会先跑本段
   识别读陈帧、再按陈坐标误点底层画面真实控件)→ 同一次调用的读数
   即本段识别〔读屏例外③〕(卡选项已随底层函数写进状态容器)→ 固定规则
@@ -79,12 +80,12 @@ A_TEA_TITLE: str = '标识-茶歇标题'
 
 #: 状态词(分诊 → 推进/两段式的路由键;两处消费逐字同源,常量化防漂移)。
 STATUS_ADVANCE: str = '箭头复现,回对话推进'
-STATUS_CARD: str = '奇遇选择卡在场,进两段式'
+STATUS_CARD: str = '对话选项卡在场,进两段式'
 
 
 class CwScreenAdventureDialog(CwOperation):
-    """奇遇对话:点箭头推进对话 → 分诊 → 奇遇卡两段式(若在)→ 交回主循环。
-    起点:货币战争-奇遇对话(对话页);终点:奇遇完成(落点随奇遇而异,
+    """茶歇对话:点箭头推进对话 → 分诊 → 对话选项卡两段式(若在)→ 交回主循环。
+    起点:货币战争-茶歇对话(对话页);终点:对话完成(落点随事件而异,
     交回主循环重判)。
 
     :param ctx: 框架上下文(MCP 反射协议字段)。
@@ -99,7 +100,7 @@ class CwScreenAdventureDialog(CwOperation):
     CARD_ATTEMPT_MAX: ClassVar[int] = 4
 
     def __init__(self, ctx: SrContext):
-        CwOperation.__init__(self, ctx, op_name='货币战争-奇遇对话')
+        CwOperation.__init__(self, ctx, op_name='货币战争-茶歇对话')
         # 对话推进页数计数(advance 每次进入 +1;失败治理出口,见 DIALOG_MAX)。
         self._dialog_steps: int = 0
         # 分诊全 miss 连续计数(triage 自环重入累计;命中任一出口即复位语义
@@ -116,12 +117,12 @@ class CwScreenAdventureDialog(CwOperation):
     def observe(self) -> OperationRoundResult:
         """入口门(箭头模板)+ 调底层函数一次(对话页:读伙伴名、写状态容器)→ 对话推进。
 
-        门 miss = round_fail 交回主循环重判(选择卡页无箭头不命中本档,
+        门 miss = round_fail 交回主循环重判(选项卡页无箭头不命中本档,
         主循环身份分发自然不进本 op——分诊的卡出口只经推进后到达)。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, _SCREEN, A_ARROW).is_success:
-            return self.round_fail('非奇遇对话屏(箭头锚未命中)')
+            return self.round_fail('非茶歇对话屏(箭头锚未命中)')
         observe_adventure_dialog_screen(self.ctx, screen, session=self._session())
         return self.round_success('对话页入口,交对话推进', wait=0)
 
@@ -150,20 +151,20 @@ class CwScreenAdventureDialog(CwOperation):
     @operation_node(name='分诊', node_max_retry_times=10)
     def triage(self) -> OperationRoundResult:
         """箭头 miss 后四出口 + 全 miss 过渡帧自愈(design §2.2 分诊节点):
-        备战标志 = 奇遇完成;茶歇标题 = 交回主循环(下帧派茶歇 op,op 内
-        不跳转);奇遇卡 = 两段式;箭头复现 = 回推进;全 miss = round_wait
+        备战标志 = 对话完成;茶歇标题 = 交回主循环(下帧派茶歇 op,op 内
+        不跳转);选项卡 = 两段式;箭头复现 = 回推进;全 miss = round_wait
         原样重跑本节点(过渡帧自愈),连续超限 = 失败治理出口。
-        本 node 只建两条精确 status 边(奇遇卡/箭头复现)——奇遇完成/茶歇
+        本 node 只建两条精确 status 边(选项卡/箭头复现)——对话完成/茶歇
         交回两出口 = 带自定义 status 的 SUCCESS 无精确边命中,op 以该
         状态成功结束交回主循环(建兜底自环边会让 SUCCESS 回本节点无限
         循环)。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, '货币战争-备战', A_PREP_BACK,
                                    crop_first=False).is_success:
-            return self.round_success('奇遇完成,已回备战(交回主循环)', wait=0.5)
+            return self.round_success('茶歇对话完成,已回备战(交回主循环)', wait=0.5)
         if self.round_by_find_area(screen, '货币战争-幕后茶歇', A_TEA_TITLE,
                                    crop_first=False).is_success:
-            return self.round_success('奇遇完成,切茶歇页(交回主循环派茶歇 op)',
+            return self.round_success('茶歇对话完成,切茶歇页(交回主循环派茶歇 op)',
                                       wait=0.5)
         result = observe_adventure_dialog_screen(self.ctx, screen, session=self._session())
         if result.reading.card_options:
@@ -180,9 +181,9 @@ class CwScreenAdventureDialog(CwOperation):
     @node_from(from_name='分诊', status=STATUS_CARD)
     @operation_node(name='两段式', node_max_retry_times=10)
     def card_phase(self) -> OperationRoundResult:
-        """奇遇选择卡两段式:点卡选中 → 点卡上确认执行。
+        """对话选项卡两段式:点卡选中 → 点卡上确认执行。
 
-        重入顶部先查生效判据(奇遇卡消失 ∨ 箭头复现 = 生效交回主循环)
+        重入顶部先查生效判据(选项卡消失 ∨ 箭头复现 = 生效交回主循环)
         ——round_wait 重跑整个节点函数,不按节点体清单字面序实现(字面序
         会在成功路径上先跑本段识别读陈帧、再按陈坐标误点底层画面真实
         控件,design §2.2 重入次序定稿申报)。未生效 = 进入计数 +1(超限

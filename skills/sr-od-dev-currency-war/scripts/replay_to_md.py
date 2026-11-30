@@ -391,7 +391,7 @@ ACTOR_REGISTRY: dict[str, ScreenSpec] = {
     'CwScreenTeaBreak': ScreenSpec('画面-幕后茶歇', True,
                                    ('tea_break_opts',)),
     'CwScreenTeaBreakReward': ScreenSpec('CwScreenTeaBreakReward'),
-    'CwScreenAdventureDialog': ScreenSpec('画面-奇遇对话', True,
+    'CwScreenAdventureDialog': ScreenSpec('画面-茶歇对话', True,
                                           ('adventure_card_opts',
                                            'adventure_partner_name')),
     'CwScreenAuraSelect': ScreenSpec('画面-主角光环', True,

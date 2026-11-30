@@ -251,9 +251,9 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'fortune_opts_xy': 1,      # 命运卜者强化选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'tea_break_opts': 1,       # 幕后茶歇交互选项槽(str;随局随机无标准注册表,不适用观察标准化门)
     'tea_break_opts_xy': 1,    # 幕后茶歇选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
-    'adventure_partner_name': 1,  # 奇遇对话伙伴名(str;观察数据唯一去处 = game state,白话禁令裁定)
-    'adventure_card_opts': 1,  # 奇遇选择卡选项槽(str;随局随机无标准注册表,同 tea_break_opts 口径)
-    'adventure_card_opts_xy': 1,  # 奇遇选择卡选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
+    'adventure_partner_name': 1,  # 茶歇对话伙伴名(str;观察数据唯一去处 = game state,白话禁令裁定)
+    'adventure_card_opts': 1,  # 茶歇对话选项卡槽(str;随局随机无标准注册表,同 tea_break_opts 口径)
+    'adventure_card_opts_xy': 1,  # 茶歇对话选项卡坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'aura_select_opts': 1,     # 主角光环卡名固定二槽(str;左=idx 0;观察标准化门适用,cw_spot_lights 注册表)
                                # (光环卡中心/预览槽坐标两伴随域已退场:槽位是固定建档几何,
                                # 动作直接读画面档〔备战部署同口径〕,agent 走 analyze_screen extras;
@@ -473,9 +473,9 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'expert_invite': ('货币战争-备战-专家邀请函', True),
     'tea_break_opts': ('货币战争-幕后茶歇', True),
     'tea_break_opts_xy': ('货币战争-幕后茶歇', True),
-    'adventure_partner_name': ('货币战争-奇遇对话', True),
-    'adventure_card_opts': ('货币战争-奇遇对话', True),
-    'adventure_card_opts_xy': ('货币战争-奇遇对话', True),
+    'adventure_partner_name': ('货币战争-茶歇对话', True),
+    'adventure_card_opts': ('货币战争-茶歇对话', True),
+    'adventure_card_opts_xy': ('货币战争-茶歇对话', True),
     'aura_select_opts': ('货币战争-主角光环选择', True),
     'aura_protagonist': ('货币战争-主角光环选择', True),
 }
@@ -3827,7 +3827,7 @@ class GameState:
     fortune_opts: Field[list[str] | None] = field(default_factory=Field)
     expert_invite: Field[ExpertInvitePayload | None] = field(default_factory=Field)
 
-    # —— 三新画面观察域(幕后茶歇/奇遇对话/主角光环选择;选择族
+    # —— 三新画面观察域(幕后茶歇/茶歇对话/主角光环选择;选择族
     #    *_opts/*_opts_xy 伴随域家族先例,设计 =
     #    迭代 2026-11-20-cw-p0-chain design §2.8)——
     # [索引定义] 各 xy/preview 域与同名去 _xy 的名字域同构同序:
@@ -3847,7 +3847,7 @@ class GameState:
     #   同判,不设空列表态)/ 已观察(整表覆盖写,同 visit 重入 = 入口
     #   重建重写);离屏清场经 _PAYLOAD_DOMAINS 登记(route_clearable=True,
     #   三屏均一次性访问瞬态画面)。
-    # 幕后茶歇/奇遇选择卡选项文本随局随机无标准注册表 = 不适用观察
+    # 幕后茶歇/茶歇对话选项文本随局随机无标准注册表 = 不适用观察
     # 标准化门(沿 star_tome_opts str 先例);aura_select_opts 适用观察
     # 标准化门(光环域注册表 = data/cw_spot_lights.py,转换失败 =
     # 观察失败交外环,标准化门语义住 op4 设计稿)。
