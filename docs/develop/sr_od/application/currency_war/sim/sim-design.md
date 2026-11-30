@@ -218,7 +218,7 @@ sim 是**游戏本体的单局模拟器**（「游戏后端」），不是策略
 
 ### 6.5 流程侧接缝
 
-- `operations/cw_operation_base.py::CwOperation`：CW operations 树唯一父类（框架 `SrOperation` 子类）。sim 装配后改写四条路径：`screenshot()`（哨兵帧，不触 controller，框架每轮自动截图无感运转）、`round_by_find_and_click_area()`（端口 click_answer + until 轮询在本层 `visible` 收尾、不重进后端——重进 = 重复触发转移）、`round_by_find_area()`（端口 visible 应答）、`park_cursor()`（静默跳过）。另有 `current_prep_screen(screen)`：「这帧是不是备战家族画面」的统一答口（清单 = `kernel/cw_obs_core.PREP_FAMILY_SCREENS`；实机走框架画面判定 `check_and_update_current_screen` 限定清单，sim 走后端画面身份）。其余 round_by_* / screen_utils 助手一律 `super()` 透传；实机路径全部 `super()` 原样零变化。
+- `operations/cw_operation_base.py::CwOperation`：CW operations 树唯一父类（框架 `SrOperation` 子类）。sim 装配后改写四条路径：`screenshot()`（哨兵帧，不触 controller，框架每轮自动截图无感运转）、`round_by_find_and_click_area()`（端口 click_answer + until 轮询在本层 `visible` 收尾、不重进后端——重进 = 重复触发转移）、`round_by_find_area()`（端口 visible 应答）、`park_cursor()`（静默跳过）。另有 `current_prep_screen(screen, extra_screens=())`：「这帧是不是备战家族画面」的统一答口（清单 = `kernel/cw_obs_core.PREP_FAMILY_SCREENS` 加调用方经 `extra_screens` 追加的画面，如压在备战上的浮层；实机走框架画面判定 `check_and_update_current_screen` 限定清单，sim 走后端画面身份）。其余 round_by_* / screen_utils 助手一律 `super()` 透传；实机路径全部 `super()` 原样零变化。
 - **直连 controller 旁路**（机械 IO 分支）：逐点加 `mechanical_io_allowed()` port 检查（sim → 机械分支静默成功，状态副本反应由紧随的自上报承接）；漏改路径由运行器 controller 桩兜底。
 - **运行器与桩**（测试仓 `sr-od-test/test/harness/sim_backend_runner.py`）：真 screen_loader（生成器查档案点位）+ controller 桩（全接口触碰即 AssertionError，报「sim 模式触碰真实 IO」+ 调用栈）+ `sim_backend_fixture` 装配纪律包装（teardown 必卸）+ `fast_sleep` 等待旁路。sim 分支的等待参数透传丢弃（sim 状态副本瞬时呈现）。
 

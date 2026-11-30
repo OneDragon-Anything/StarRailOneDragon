@@ -20,6 +20,7 @@ from sr_od.application.currency_war.kernel.cw_entry_policy import (
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     CW_BLANK_CLICK_RECT,
+    PREP_INTRO_OVERLAY_SCREENS,
     area_center,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
@@ -222,7 +223,8 @@ class CwEntryStart(CwOperation):
     - 残留大厅:上局结束「回大厅」的死按钮态 → 点「按钮-关闭」退出到朝露公馆
       大世界入口 → F 交互重进新鲜大厅 → 正常开始。
 
-    前置:已在货币战争大厅(CwEntryEnter 之后)。到达备战后返回 STATUS_AT_PREP。
+    前置:已在货币战争大厅(CwEntryEnter 之后)。到达备战(框架认画面,见 ``_at_prep``)
+    后返回 STATUS_AT_PREP。
 
     注:备战阶段的「买牌 + 部署到前台 + 出战」循环由 ``CwScreenPrep 备战单轮`` 负责;装备识别经
     装备模板库 SIFT(D-27/D-28,非 OCR-only —— 旧「视觉大模型 看不到图标位置」判断已破,
@@ -309,8 +311,13 @@ class CwEntryStart(CwOperation):
             'new_game')
 
     def _at_prep(self, screen: MatLike) -> bool:
-        """是否到达备战阶段(备战独有「购买经验」按钮,screen_info area 判定,替代全屏 ocr)。"""
-        return self.round_by_find_area(screen, CwEntryStart.PREP_SCREEN, '备战标识-购买经验', crop_first=False).is_success
+        """是否到达备战阶段:框架认画面(``current_prep_screen``)。
+
+        画面清单 = 备战家族 + ``PREP_INTRO_OVERLAY_SCREENS``:压着「奇遇介绍」浮层的
+        备战帧同样算到达——浮层出现时备战界面已经在底下,关闭它归主循环备战 op 的
+        入口清场;本 op 的后续分支不处置这种浮层。"""
+        return self.current_prep_screen(
+            screen, extra_screens=PREP_INTRO_OVERLAY_SCREENS) is not None
 
     @operation_node(name='点开始', is_start_node=True)
     def click_start(self) -> OperationRoundResult:

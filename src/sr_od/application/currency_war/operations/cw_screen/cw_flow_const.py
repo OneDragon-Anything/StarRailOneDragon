@@ -20,5 +20,5 @@ CW_OVERLAY_SETTLE_S: float = 1.0
 #: 开局补给动画长且无结束标志,超时 = 异常,留存证据交循环)。
 ONE_ONE_MAX_WAIT_S: float = 10.0
 
-#: 1-1 备战识别标志轮询间隔(「备战阶段」文本为主判据,round_wait 重跑当前节点)。
+#: 1-1 备战就绪轮询间隔(就绪判据 = 框架认出备战画面,round_wait 重跑当前节点)。
 ONE_ONE_POLL_INTERVAL_S: float = 1.0

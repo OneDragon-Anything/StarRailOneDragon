@@ -58,6 +58,11 @@ PREP_FAMILY_SCREENS: tuple[str, ...] = (
     '货币战争-备战-茶歇预告',
 )
 
+#: 压在备战界面上的展示型浮层(点空白关闭,无选择分支):出现 = 备战界面已经在底下。
+#: 只供「到没到备战」「备战就绪没有」这类问法把它算作备战;要操作备战界面的调用方
+#: 不该算(浮层在时点击落不到备战界面上)。
+PREP_INTRO_OVERLAY_SCREENS: tuple[str, ...] = ('货币战争-备战-奇遇介绍',)
+
 A_GOLD: str = '文本-金币数'
 A_PHASE: str = '区域-阶段'
 A_SHOP_CARD_PREFIX: str = '商店牌-'        # 商店牌-1..5(点击中心;商店态,读 SHOP_SCREEN_NAME)

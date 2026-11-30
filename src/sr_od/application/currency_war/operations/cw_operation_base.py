@@ -18,7 +18,7 @@ CW operations 树全部操作类的唯一父类(实机路径行为零变化):继
   ``super()``。
 - ``park_cursor()`` —— sim 零光标可停,静默跳过;实机 → ``super()``。
 - ``current_prep_screen()`` —— 「这帧是不是备战家族画面」的统一答口:实机走
-  框架画面判定(限定画面清单),sim 走后端画面身份。
+  框架画面判定(限定画面清单,调用方可追加画面),sim 走后端画面身份。
 
 其余 round_by_* / screen_utils 助手一律 ``super()`` 透传(全量清点表 =
 sim/sim-design.md 端口语义口节);直连 controller 旁路不在本类覆写(逐点 port 检查
@@ -168,15 +168,18 @@ class CwOperation(SrOperation):
             crop_first=crop_first,
         )
 
-    def current_prep_screen(self, screen: MatLike) -> str | None:
+    def current_prep_screen(self, screen: MatLike,
+                            extra_screens: tuple[str, ...] = ()) -> str | None:
         """当前帧是不是备战家族画面:是 → 画面名,不是 → None。
 
-        画面清单 = ``cw_obs_core.PREP_FAMILY_SCREENS``。实机走框架画面判定
-        ``check_and_update_current_screen`` 限定清单(各画面档的识别标志全中才算);
-        sim 走后端画面身份(``cw_sim_ports.sim_or_live_identity``,清单过滤)。
+        画面清单 = ``cw_obs_core.PREP_FAMILY_SCREENS`` 加 ``extra_screens``
+        (调用方按自己的语义额外算作备战的画面,例如压在备战上的浮层)。
+        实机走框架画面判定 ``check_and_update_current_screen`` 限定清单(各画面档的
+        识别标志全中才算);sim 走后端画面身份(``cw_sim_ports.sim_or_live_identity``,
+        清单过滤)。
         """
-        family = list(cw_obs_core.PREP_FAMILY_SCREENS)
+        names = [*cw_obs_core.PREP_FAMILY_SCREENS, *extra_screens]
         return cw_sim_ports.sim_or_live_identity(
-            family,
+            names,
             lambda: self.check_and_update_current_screen(
-                screen, screen_name_list=family))
+                screen, screen_name_list=names))

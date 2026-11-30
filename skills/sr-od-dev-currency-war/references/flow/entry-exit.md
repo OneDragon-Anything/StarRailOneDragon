@@ -13,7 +13,7 @@ CurrencyWarApp(app 四节点)
 CwEntryEnter.wait_lobby(node_max_retry_times,值见代码):弹窗守卫 → 大厅识别标志 →
   前往参与 → 点空白关弹窗 → 公告轮播 → F 交互进大厅
 CwEntryStart.click_start(node_max_retry_times 缺省)
-  → advance_to_prep(node_max_retry_times,值见代码):备战 id_mark 确认 → 弹窗守卫 →
+  → advance_to_prep(node_max_retry_times,值见代码):认出备战画面(`CwEntryStart._at_prep`,框架画面判定,清单 = 备战家族 + 压在备战上的「奇遇介绍」浮层;浮层的关闭归主循环备战 op 的入口清场)→ 弹窗守卫 →
   大厅残留逃逸 → 挂起局入口两屏点名委托(见 §3 处置路径) → 前进按钮分支序(难度确认/
   模式选择/简报/继续进度/投资环境/投资策略/教程叠层)→ 兜底 retry
 ```
