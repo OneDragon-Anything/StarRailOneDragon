@@ -589,7 +589,7 @@ def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | No
     载体 = 链自身上一帧——自锚定免新增 anchor 状态;首帧无携带 =
     none/None,与现役台账 fail-open 等价);upcoming→认出类型的记 hu + 图标匹配距离,
     没认出(图标没对上 / 图标没有类型词)记 none;
-    boss 末槽→sift,SIFT miss→none/None 禁回落图标匹配(头像圆对符号图标模板没有意义)。
+    boss 末槽→sift(距离栏记头像比对的好匹配数),没比中→none/None 禁回落图标匹配(头像圆对符号图标模板没有意义)。
 
     写门 = 轮位对齐门(current 槽 idx == round-1,错位帧拒写,Hough 漏检
     左移的错位帧不入)。返回 None = 本帧无链可写(session 缺/槽空/节点缺/
@@ -628,7 +628,7 @@ def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | No
                 else:
                     cells.append(TokenCell(None, 'none'))
             elif s.idx == last_idx:
-                cells.append(TokenCell('boss', 'sift', s.hu_dist)
+                cells.append(TokenCell('boss', 'sift', getattr(s, 'boss_good', None))
                              if s.boss else TokenCell(None, 'none'))
             elif s.node_type and s.hu_dist is not None:
                 cells.append(TokenCell(s.node_type, 'hu', s.hu_dist))

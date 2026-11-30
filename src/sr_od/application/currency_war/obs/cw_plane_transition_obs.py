@@ -242,7 +242,8 @@ def build_transition_chain(reading: PlaneTransitionFrameReading) -> NodeChain | 
         elif node.passed:
             cells.append(TokenCell(None, 'dim'))
         else:
-            kind = ICON_NODE_KINDS.get(node.icon) if node.icon else None
+            # 最右一格以外不可能是首领:图标库里翼形徽章的图标名也叫 boss,撞上了也不记
+            kind = ICON_NODE_KINDS.get(node.icon) if node.icon and node.icon != 'boss' else None
             cells.append(TokenCell(kind, 'hu', round(1.0 - node.score, 4))
                          if kind and node.score is not None else TokenCell(None, 'none'))
     return NodeChain(plane=reading.plane, seq=cells)

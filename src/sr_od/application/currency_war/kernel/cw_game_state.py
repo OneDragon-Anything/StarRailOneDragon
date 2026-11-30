@@ -2904,10 +2904,10 @@ class TokenCell:
 
     token = 类型 token(封闭集 battle/supply/encounter/reward/boss + 仅标签
     通道 elite/megastar/invest;None = 本帧未辨)。channel = 产出通道封闭集
-    {hu, label, sift, none, dim}:hu = 模板形状匹配 / label = OCR 标签 /
-    sift = boss 命中 / none = 未辨 / dim = 已过暗格(不认类型)。
-    hu_dist = Hu 残差/置信(SIFT 命中格记好匹配数;标签格照记;位面过渡屏的
-    图标匹配格记 1 − 匹配分,和 Hu 距离同向)。
+    {hu, label, sift, none, dim}:hu = 节点图标匹配(名字沿用,早已不用 Hu 矩)/
+    label = 节点名标签 / sift = boss 命中 / none = 未辨 / dim = 已过暗格(不认类型)。
+    hu_dist = 匹配距离:hu 格记 1 − 图标匹配分(0 到 1,越小越像;备战顶部、位面过渡两处同一记法);
+    sift 格记首领头像比对的好匹配数;标签格照记。
     """
 
     token: str | None

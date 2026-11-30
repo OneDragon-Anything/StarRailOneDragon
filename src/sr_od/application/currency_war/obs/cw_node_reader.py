@@ -62,6 +62,7 @@ class NodeSlot:
     hu_dist: float | None          # 图标匹配距离 = 1 − 匹配分(未来格,越小越像;字段名沿用节点序列的 hu 通道);当前 / 过去 = None
     boss: str | None = None        # 最右槽 SIFT 命中的 boss 名(见 classify boss 分支;None=非 boss 位/未命中)
     icon: str | None = None        # 对上的图标名(cw_node_icon_matcher.NODE_ICON_NAMES 之一);没对上 = None
+    boss_good: int | None = None   # 最右槽首领头像比对的好匹配数(boss 命中时才有;节点序列的首领格记它)
 
 
 #: boss SIFT 命中判据(佩佩局已实测确认:巨鹿生物制药 好匹配 5 vs 次名
@@ -184,13 +185,13 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
     - **boss 槽**:``boss_templates`` 非空时,**最右槽**(首领=位面最后节点,
       既有位置判,动态槽数适应——投资环境增删节点不锁槽号)SIFT 交叉核对 boss 头像库
       (``match_boss_sift``;红框彩色头像 vs 图鉴全彩模板,TM 五版实证跨渲染态不可行,
-      SIFT 局部特征鲁棒)。命中 → ``NodeSlot.boss=boss 名``;未命中 → None(保守,不猜)。
+      SIFT 局部特征鲁棒)。命中 → ``NodeSlot.boss`` = 首领名、``boss_good`` = 好匹配数;未命中 → None(保守,不猜)。
       头像圆对符号图标模板没有意义,最右槽即使被图标匹配撞上类型也清掉。
     """
     gray = cv2.cvtColor(row_rgb, cv2.COLOR_RGB2GRAY)
     circles = detect_node_circles(gray)
     slots: list[NodeSlot] = []
-    # 定位当前槽:取**全场饱和峰**(S 最大且满足 current 门)而非首个命中 —— review P2:光标
+    # 定位当前槽:取**全场饱和峰**(S 最大且满足 current 门)而非首个命中 —— 光标
     # 悬停会把 past 提亮成伪 current,首个命中的识别标志会左移(左侧变暗图标被划成 upcoming 污染匹配)。
     # 真当前槽 = 高饱和高亮(节点的彩色描边),全场唯一显著峰;取 S 峰值更稳。
     cur_idx = -1
@@ -229,7 +230,7 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
         if _patch.size >= 400:
             _hit = match_boss_sift(_patch, boss_templates)
             if _hit is not None:
-                _b.boss = _hit[0]
+                _b.boss, _b.boss_good = _hit
     return slots
 
 
