@@ -47,4 +47,4 @@
 
 - journal op 名 = 「位面过渡」;日志前缀 `[cw-flow-plane]`。
 - 测试(路径根 = `sr-od-test/test/sr_od/application/currency_war/`):读法 = `obs/test_cw_plane_transition_obs.py`;观察函数与画面观察器 = `operations/cw_screen/test_cw_screen_plane_transition_observer.py`(真帧写 node_path + 节点台账、开局基线只写一次、序列缺位不写、没有对局上下文 / 历史图不写、变异窗内台账不写);op 全链路 = `operations/cw_screen/test_cw_screen_plane_transition.py`(提示门、真读法写链、读链出错不阻塞推进)。
-- game 侧知识:「点击空白处继续」提示出现后可点;进位面 2、3 的 1 号节点照常自动开商店,仅开局 1-1 例外(用户口述);底部节点行 = 金色圆盘那个位面的全部节点,走过的格子图标变灰,刚换位面时全是亮的,格数不固定(投资环境会加节点);首领头像在这一屏小、偏暗,头像比对常常过不了「领先第二名 2 倍」的线(比不中 = 末格记 none);画面档 = `assets/game_data/screen_info/currency_war_plane_transition.yml`。
+- game 侧知识:「点击空白处继续」提示出现后可点;进位面 2、3 的 1 号节点照常自动开商店,仅开局 1-1 例外(用户口述);底部节点行 = 金色圆盘那个位面的全部节点,走过的格子图标变灰,刚换位面时全是亮的,格数不固定(投资环境会加节点);首领头像在这一屏小、偏暗,裁片按 `cw_node_reader.BOSS_SMALL_PATCH_SCALES` 放大后各比一次、都过线且认出同一家才认(认不出 = 末格记 none);画面档 = `assets/game_data/screen_info/currency_war_plane_transition.yml`。

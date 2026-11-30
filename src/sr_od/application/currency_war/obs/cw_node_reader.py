@@ -74,9 +74,12 @@ BOSS_SIFT_MIN_GOOD: int = 3
 BOSS_SIFT_RATIO: float = 2.0
 
 #: 节点条上首领头像小图比对前的放大倍数。节点条上的头像裁片只有 56 像素宽,原尺寸能提取的特征点只有
-#: 30 到 50 个,对的模板和相近的模板分不开——存档帧实测,位面过渡进位面 2 那张原尺寸 11 比 7,过不了断层门;
-#: 放大到和模板(128 像素)相近的尺寸再比,同一张 15 比 4。两个倍数各比一次,都过断层门且认出同一家才算命中:
-#: 单个倍数偶然过线的不算(同一批帧上有原尺寸 4 比 2 认成另一家、两个放大倍数第一名又各不相同的例子)。
+#: 30 到 50 个,对的模板和相近的模板分不开,有的帧连第一名都是别的公司;放大到和模板(128 像素)相近的
+#: 尺寸再比,第一名和第二名的差距才拉开。两个倍数各比一次,都过断层门且认出同一家才算命中:单个倍数
+#: 偶然过线的不算(有的帧两个倍数的第一名各不相同)。标定见测试
+#: sr-od-test/test/sr_od/application/currency_war/obs/test_cw_node_reader.py 的
+#: ``test_prep_row_boss_avatar_needs_upscaled_comparison``,和同目录 test_cw_plane_transition_obs.py 的
+#: ``test_current_season_frames_read_plane_row_and_boss``。
 BOSS_SMALL_PATCH_SCALES: tuple[int, ...] = (2, 3)
 
 

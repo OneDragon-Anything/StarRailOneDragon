@@ -64,8 +64,8 @@ PASSED_BRIGHT_MAX: float = 0.15
 HIT_ASSIGN_TOL: int = 20
 
 #: 首领头像比对的取样半径(存档帧实测:半径 28 能比,22 不够、40 太大)。裁片先放大再比
-#: (``cw_node_reader.BOSS_SMALL_PATCH_SCALES``):这一屏的头像小、偏暗,原尺寸比时分不开,存档帧实测
-#: 两张当前版本的帧放大后都过线(15 比 4、16 比 3);比不中时最右一格在节点序列里记 none。
+#: (``cw_node_reader.BOSS_SMALL_PATCH_SCALES``):这一屏的头像小、偏暗,原尺寸比时分不开;当前版本两张存档帧
+#: 放大后都认得出(标定见测试 test_cw_plane_transition_obs.py);比不中时最右一格在节点序列里记 none。
 BOSS_PATCH_R: int = 28
 
 
