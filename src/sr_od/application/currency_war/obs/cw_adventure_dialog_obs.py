@@ -34,7 +34,7 @@ A_ARROW: str = '标识-对话箭头'
 #: 伙伴卡的名牌读带(名字在立绘下方)。
 A_PARTNER_STRIP: str = '读区-伙伴卡区'
 #: 选项卡的选项读带(右侧;对话页的对话气泡也画在这块区域里)。
-A_CARD_STRIP: str = '读区-奇遇卡按钮区'
+A_CARD_STRIP: str = '读区-选项卡按钮区'
 #: 卡上确认钮的识别域(点了选项卡以后才出现;钮的纵向位置随选中的卡浮动)。
 A_CARD_CONFIRM: str = '按钮-卡上确认'
 
@@ -106,7 +106,7 @@ def read_card_units(ctx: SrContext, screen: MatLike) -> list[CardUnit]:
       存档帧 sr-od-test/screens/货币战争-茶歇对话/选择卡确认.webp)不是选项内容——不剔会把确认词
       拼进选中卡文本,重入轮 report 覆盖后决策的词面判断失真;
     - 首行长度过滤:选项卡首行 = 短词标题(≤ :data:`CARD_HEAD_MAX_LEN` 字),对话气泡长句落在
-      「读区-奇遇卡按钮区」与气泡重叠带的 item 丢弃——防对话页气泡被误判为卡选项
+      「读区-选项卡按钮区」与气泡重叠带的 item 丢弃——防对话页气泡被误判为卡选项
       (箭头 miss 过渡帧场景)。"""
     items = [it for it in _read_items(ctx, screen, A_CARD_STRIP)
              if (it.data or '').strip()

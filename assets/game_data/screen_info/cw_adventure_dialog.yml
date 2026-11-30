@@ -27,13 +27,6 @@ area_list:
   - 180
   - 1870
   - 600
-- area_name: 读区-奇遇卡按钮区
-  area_type: none
-  pc_rect:
-  - 1125
-  - 430
-  - 1860
-  - 865
 - area_name: 按钮-卡上确认
   area_type: text
   pc_rect:
@@ -43,3 +36,10 @@ area_list:
   - 870
   text: 确认
   lcs_percent: 0.5
+- area_name: 读区-选项卡按钮区
+  area_type: none
+  pc_rect:
+  - 1125
+  - 430
+  - 1860
+  - 865
