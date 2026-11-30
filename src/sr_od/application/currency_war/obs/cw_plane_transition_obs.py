@@ -26,6 +26,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect
 from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
+    ICON_NODE_KINDS,
     collect_icon_peaks,
     merge_icon_peaks,
 )
@@ -67,10 +68,6 @@ HIT_ASSIGN_TOL: int = 20
 #: 这一屏的首领头像比对分辨力弱,比不中是常态:头像小、偏暗,存档帧实测对的模板 10-12 个好匹配、
 #: 相近的别的模板 5-8 个,常常过不了「领先第二名 2 倍」的线;比不中时最右一格在节点序列里记 none。
 BOSS_PATCH_R: int = 28
-
-#: 能进节点序列的图标名(状态容器节点序列的类型词表:战斗 / 补给 / 遭遇 / 奖励 / 首领)。
-#: 菱形、茶歇这些图标认出来了也只给 agent 看(读数里有),节点序列里记成没认出。
-CHAIN_TOKEN_ICONS: frozenset[str] = frozenset({'battle', 'supply', 'encounter', 'reward'})
 
 _boss_templates: dict[str, tuple] | None = None
 
@@ -229,9 +226,10 @@ def read_plane_transition_frame(ctx: SrContext, screen: MatLike) -> PlaneTransit
 def build_transition_chain(reading: PlaneTransitionFrameReading) -> NodeChain | None:
     """读数 → 节点序列(状态容器的值,和备战顶部那一行写的是同一个字段、同一种记法)。
 
-    每格:走过的 → dim;最右一格 → 首领头像比对命中记 boss,没命中记 none;没走过的 → 图标名在
-    :data:`CHAIN_TOKEN_ICONS` 里记类型,其余记 none。逐帧读数的匹配距离记 1 − 图标匹配分(越小越像,
-    和备战顶部的形状距离同向);首领格记好匹配数。位面号读不出 / 一格都没有 → None。
+    每格:走过的 → dim;最右一格 → 首领头像比对命中记 boss,没命中记 none;没走过的 → 图标在
+    :data:`~sr_od.application.currency_war.obs.cw_node_icon_matcher.ICON_NODE_KINDS` 里记对应的类型,
+    其余(菱形、茶歇、没认出)记 none。匹配距离记 1 − 图标匹配分(越小越像,和备战顶部同一记法);
+    首领格记好匹配数。位面号读不出 / 一格都没有 → None。
     """
     if reading.plane is None or not reading.nodes:
         return None
@@ -243,8 +241,8 @@ def build_transition_chain(reading: PlaneTransitionFrameReading) -> NodeChain | 
                          if node.boss else TokenCell(None, 'none'))
         elif node.passed:
             cells.append(TokenCell(None, 'dim'))
-        elif node.icon in CHAIN_TOKEN_ICONS and node.score is not None:
-            cells.append(TokenCell(node.icon, 'hu', round(1.0 - node.score, 4)))
         else:
-            cells.append(TokenCell(None, 'none'))
+            kind = ICON_NODE_KINDS.get(node.icon) if node.icon else None
+            cells.append(TokenCell(kind, 'hu', round(1.0 - node.score, 4))
+                         if kind and node.score is not None else TokenCell(None, 'none'))
     return NodeChain(plane=reading.plane, seq=cells)

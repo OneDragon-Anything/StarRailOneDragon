@@ -499,37 +499,37 @@ def read_node_type(ctx: SrContext, screen: MatLike) -> str | None:
     return t
 
 
-# 节点类型模板 Hu 矩缓存(module-level;``read_node_sequence`` 首调从 assets 加载)。
-_NODE_TYPE_TEMPLATES: dict | None = None
+# 首领头像模板缓存(module-level;``read_node_sequence`` 首调从 assets 加载)。节点图标模板的缓存在
+# ``cw_node_icon_matcher`` 里(和位面详情、位面过渡共用那一份)。
 _BOSS_TEMPLATES: dict | None = None
 # clean 备战帧的最少圆数门:基础行 8 槽 + invest-env 增(人身意外险+1 → 9);shop 开 / 过渡 / overlay
-# 遮挡时 HoughCircles 只检出 1-3 个。n < 此 → 非 clean 帧(reader 数据不可信:坏帧 Hu 畸变 → 假未识别),
+# 遮挡时 HoughCircles 只检出 1-3 个。n < 此 → 非 clean 帧(reader 数据不可信:坏帧图标认不出 → 假未识别),
 # 返 None 跳过等下轮重读。容许 2 漏检(8→6),排除所有观测到的坏帧(n≤3)。
 _MIN_CLEAN_CIRCLES: int = 6
 
 
 def _classify_node_row(ctx: SrContext, screen: MatLike) -> tuple[list | None, tuple[int, int, int, int]]:
-    """节点行 CV 核心(HoughCircles + 三态 + Hu + boss SIFT)+ 行矩形。
+    """节点行 CV 核心(HoughCircles + 三态 + 官方图标库认图标 + boss SIFT)+ 行矩形。
 
     返回 ``(slots, (x0, y0, x1, y1))``:slots 为**行裁图坐标**的 NodeSlot 列表
     (``cw_node_reader.classify_node_row`` 产物);行矩形 = 行区域的全屏坐标
     (screen_info「区域-节点条」或常量兜底)。三票校验的动态 ROI 从该几何
     推导,不写死坐标(投资环境会增删节点改变节点行,固定坐标无意义)。
-    None = 模板未加载 / 非 clean 备战帧(圆数 < ``_MIN_CLEAN_CIRCLES``:
+    None = 图标模板库缺失 / 非 clean 备战帧(圆数 < ``_MIN_CLEAN_CIRCLES``:
     shop 开 / 过渡 / overlay 遮挡 → 坏帧数据不可信)。
     """
-    global _NODE_TYPE_TEMPLATES, _BOSS_TEMPLATES
+    global _BOSS_TEMPLATES
 
+    from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
+        load_node_icon_templates,
+    )
     from sr_od.application.currency_war.obs.cw_node_reader import (
         NODE_ROW_RECT,
         classify_node_row,
         load_boss_templates,
-        load_node_type_templates,
     )
-    if _NODE_TYPE_TEMPLATES is None:
-        _d = get_project_root() / 'assets' / 'game_data' / 'cw_node_types'
-        _NODE_TYPE_TEMPLATES = load_node_type_templates(_d) or {}
-    if not _NODE_TYPE_TEMPLATES:
+    _icon_templates = load_node_icon_templates()
+    if not _icon_templates:
         return None, (0, 0, 0, 0)
     if _BOSS_TEMPLATES is None:
         _bd = get_project_root() / 'assets' / 'template' / 'cw_boss_avatar'
@@ -540,7 +540,7 @@ def _classify_node_row(ctx: SrContext, screen: MatLike) -> tuple[list | None, tu
     _x0, _y0, _x1, _y1 = (
         (_rect.x1, _rect.y1, _rect.x2, _rect.y2) if _rect is not None
         else NODE_ROW_RECT)
-    _slots = classify_node_row(screen[_y0:_y1, _x0:_x1], _NODE_TYPE_TEMPLATES,
+    _slots = classify_node_row(screen[_y0:_y1, _x0:_x1], _icon_templates,
                                boss_templates=_BOSS_TEMPLATES or None)
     if len(_slots) < _MIN_CLEAN_CIRCLES:
         return None, (_x0, _y0, _x1, _y1)   # 非 clean 备战帧(shop 开 / 过渡 / overlay 遮挡 → 圆数少);数据不可信,跳过等下轮重读
@@ -551,14 +551,16 @@ def read_node_sequence(ctx: SrContext, screen: MatLike) -> list | None:
     """备战顶部「节点行」→ 节点槽列表(``cw_node_reader.NodeSlot``);每次备战调(invest-env 增/改节点 → 重识别)。
 
     组装纯 CV 核心(``_classify_node_row`` → ``cw_node_reader.classify_node_row``):
-    HoughCircles 动态定圆 + HSV 三态(已过/当前/未来)+ 未来 Hu 矩匹配 4 模板;
-    **当前节点**类型用 OCR 标签(``read_node_type``,只有当前节点有文字标签)覆盖。
-    **首领** = 位面最后节点(按位置判,不在节点行模板内;调用方按 round 推断)。未来圆 Hu 距离 >
-    ``cw_node_reader.HU_DIST_UNRECOGNIZED`` → 未识别(扑满/新类型,调用方可触发采集)。
+    HoughCircles 动态定圆 + HSV 三态(已过/当前/未来)+ 未来格拿官方节点图标库在圆心附近认图标
+    (匹配本体 ``cw_node_icon_matcher``,和位面详情、位面过渡共用);
+    **当前节点**类型用节点名标签(``_node_type_label``,只有当前节点有文字标签)覆盖。
+    **首领** = 位面最后节点(按位置判,头像另走 SIFT 比对;调用方按 round 推断)。未来格图标没对上
+    (``icon`` = None)= 未识别(新节点类型,调用方可触发采集);对上了但图标没有类型词(菱形、茶歇)
+    = ``node_type`` None,``icon`` 照给。
 
-    ⚠️ screen 为框架 RGB;S/V/Hu 对 RGB/BGR 无关 → 直传 classify。
-    返回 None:模板未加载 / 非 clean 备战帧(圆数 < ``_MIN_CLEAN_CIRCLES``:shop 开 / 过渡 / overlay
-    遮挡 → 坏帧 Hu 畸变不可信)。调用方遇 None 跳过,等下个 clean 备战帧重读。详 ``cw_node_reader`` docstring。
+    ⚠️ screen 为框架 RGB;S/V 对 RGB/BGR 无关,图标匹配内部转灰度 → 直传 classify。
+    返回 None:图标模板库缺失 / 非 clean 备战帧(圆数 < ``_MIN_CLEAN_CIRCLES``:shop 开 / 过渡 / overlay
+    遮挡 → 坏帧数据不可信)。调用方遇 None 跳过,等下个 clean 备战帧重读。详 ``cw_node_reader`` docstring。
     """
     _slots, (_x0, _y0, _x1, _y1) = _classify_node_row(ctx, screen)
     if _slots is None:
@@ -583,11 +585,11 @@ def read_node_sequence(ctx: SrContext, screen: MatLike) -> list | None:
 def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | None:
     """备战帧现行链构造(观察侧标准化转换:识别域读数 → 类型化链载荷;写端 = report_screen_prep_obs 链域)。
 
-    逐格映射:past→dim/None;current→左移携带(上一帧该位 upcoming 的 Hu
-    读数,载体 = 链自身上一帧——自锚定免新增 anchor 状态;首帧无携带 =
-    none/None,与现役台账 fail-open 等价);upcoming→hu/超阈 none;
-    boss 末槽→sift,SIFT miss→none/None 禁回落 Hu(槽 Hu 距离系统性不可靠,
-    cw_node_reader 在案)。
+    逐格映射:past→dim/None;current→左移携带(上一帧该位 upcoming 的图标读数,
+    载体 = 链自身上一帧——自锚定免新增 anchor 状态;首帧无携带 =
+    none/None,与现役台账 fail-open 等价);upcoming→认出类型的记 hu + 图标匹配距离,
+    没认出(图标没对上 / 图标没有类型词)记 none;
+    boss 末槽→sift,SIFT miss→none/None 禁回落图标匹配(头像圆对符号图标模板没有意义)。
 
     写门 = 轮位对齐门(current 槽 idx == round-1,错位帧拒写,Hough 漏检
     左移的错位帧不入)。返回 None = 本帧无链可写(session 缺/槽空/节点缺/
@@ -598,9 +600,6 @@ def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | No
     try:
         from sr_od.application.currency_war.kernel.cw_game_state import (
             game_state_of,
-        )
-        from sr_od.application.currency_war.obs.cw_node_reader import (
-            HU_DIST_UNRECOGNIZED,
         )
         gs = game_state_of(session)
         nd = gs.node.value
@@ -631,8 +630,7 @@ def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | No
             elif s.idx == last_idx:
                 cells.append(TokenCell('boss', 'sift', s.hu_dist)
                              if s.boss else TokenCell(None, 'none'))
-            elif s.node_type and s.hu_dist is not None \
-                    and s.hu_dist <= HU_DIST_UNRECOGNIZED:
+            elif s.node_type and s.hu_dist is not None:
                 cells.append(TokenCell(s.node_type, 'hu', s.hu_dist))
             else:
                 cells.append(TokenCell(None, 'none'))
@@ -667,7 +665,7 @@ def node_vote_verdict(table_type: str, votes: dict[str, str | None]) -> str:
     """三票裁决(纯函数可测):'ok' = 无反对;'noise' = 单票异议(不告警);
     'defect' = ≥2 非弃权票一致反对表值(告警)。
 
-    噪声纪律:单票反对(如高亮 Hu 对渲染态敏感、ROI OCR 漏读邻字)不告警,
+    噪声纪律:单票反对(如当前格图标对渲染态敏感、ROI OCR 漏读邻字)不告警,
     防逐帧刷屏;≥2 张**独立通道**票一致才构成识别错误候选。
     """
     cast = [v for v in votes.values() if v is not None]
@@ -685,10 +683,10 @@ def verify_node_type_votes(ctx: SrContext, screen: MatLike,
     """当前节点类型三票校验(**纯日志告警,零行为**)。
 
     查表值(session 节点序列表,权威)vs 三张独立票:
-    - 票A 动态 ROI 文本 OCR:当前槽圆心 ±60px 小窗(``_node_label_in_roi``);
+    - 票A 动态 ROI 文本 OCR:当前槽圆心 ±60px 小窗(``_node_label_in_roi`);
     - 票B 序列位置推断:已过槽数 p → 表序列第 p 位(应 = 查表值);
-      未来图标 Hu 类型对表不符位数一并记进 observed(佐证);
-    - 票C 当前槽高亮态图标 Hu 对模板(``cw_node_reader.current_slot_hu_type``)。
+      未来图标类型对表不符位数一并记进 observed(佐证);
+    - 票C 当前槽高亮态图标对官方图标库(``cw_node_reader.current_slot_icon_type``)。
 
     ≥2 张非弃权票一致反对表值 → warning 告警行(识别错误候选,主日志可
     grep;缺陷台账落账面已随缺陷台账废弃拆除)。**投资环境变异窗豁免**
@@ -717,7 +715,7 @@ def verify_node_type_votes(ctx: SrContext, screen: MatLike,
     seq = ledger.seq_by_plane.get(int(plane or 0)) or []
     # 票A:动态 ROI OCR(当前槽圆心 ±60px,几何来自检测圆 + 行偏移)
     vote_a = _node_label_in_roi(ctx, screen, cur.cx + rx0, cur.cy + ry0)
-    # 票B:位置推断(已过槽数 p → 表第 p 位应 = 查表值)+ 未来图标 Hu 对表佐证:
+    # 票B:位置推断(已过槽数 p → 表第 p 位应 = 查表值)+ 未来图标类型对表佐证:
     # 第 j 个 upcoming 槽对应表位 past_n+1+j(节点行左→右递进既有先验)。
     past_n = sum(1 for s in slots if s.state == 'past')
     vote_b = seq[past_n] if 0 <= past_n < len(seq) else None
@@ -728,18 +726,21 @@ def verify_node_type_votes(ctx: SrContext, screen: MatLike,
         and past_n + 1 + j < len(seq)
         and seq[past_n + 1 + j] is not None
         and seq[past_n + 1 + j] != s.node_type)
-    # 票C:当前槽高亮态图标 Hu 对模板(行裁图同源,几何来自检测行)
-    from sr_od.application.currency_war.obs.cw_node_reader import current_slot_hu_type
-    vote_c, hu_dist = current_slot_hu_type(
-        screen[ry0:ry1, rx0:rx1], cur, _NODE_TYPE_TEMPLATES or {})
+    # 票C:当前槽高亮态图标对官方图标库(行裁图同源,几何来自检测行)
+    from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
+        load_node_icon_templates,
+    )
+    from sr_od.application.currency_war.obs.cw_node_reader import current_slot_icon_type
+    vote_c, icon_dist = current_slot_icon_type(
+        screen[ry0:ry1, rx0:rx1], cur, load_node_icon_templates())
     votes = {'roi_ocr': vote_a, 'position': vote_b, 'cur_hu': vote_c}
     _verdict = node_vote_verdict(table_t, votes)
     _key = f'{plane}:{round_num}'
     if _verdict == 'defect' and _key not in ledger.defect_seen:
         ledger.defect_seen.add(_key)
-        log.warning('[cw!][node_votes] 查表=%s vs 三票=%s(past=%d hu_dist=%.2f 未来对表不符=%d)'
+        log.warning('[cw!][node_votes] 查表=%s vs 三票=%s(past=%d 图标距离=%.2f 未来对表不符=%d)'
                     ' → 识别错误候选(单票异议不告警,复现面 = 主日志本行)',
-                    table_t, votes, past_n, hu_dist, _future_bad)
+                    table_t, votes, past_n, icon_dist, _future_bad)
     elif _verdict == 'noise':
         log.info('[cw][node_votes] 单票异议不告警(噪声纪律):表=%s 票=%s past=%d',
                  table_t, votes, past_n)

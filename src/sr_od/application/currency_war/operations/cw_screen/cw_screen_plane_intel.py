@@ -55,11 +55,11 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from sr_od.application.currency_war.kernel.cw_game_state import (
     gs_of_ctx,
 )
-from sr_od.application.currency_war.kernel.cw_node_schedule import NODE_KINDS
 from sr_od.application.currency_war.kernel.cw_screen_report.plane_intel import (
     CwScreenPlaneIntelObs,
     report_screen_plane_intel_obs,
 )
+from sr_od.application.currency_war.obs.cw_node_icon_matcher import ICON_NODE_KINDS
 from sr_od.application.currency_war.obs.cw_plane_detail_obs import (
     PlaneDetailFrameReading,
     read_plane_detail_frame,
@@ -75,10 +75,6 @@ _log = logging.getLogger(__name__)
 _PD_SCREEN: str = '货币战争-位面详情'
 #: 三张位面卡 area(点位面卡中心切换查看位面;节点带随查看位面切换)
 _PLANE_CARD_AREAS: tuple[str, ...] = ('按钮-位面卡1', '按钮-位面卡2', '按钮-位面卡3')
-
-#: 节点条读数里的图标名 → 节点台账用的词(台账词汇表 = ``cw_node_schedule.NODE_KINDS``)。
-#: 表外的图标名(幕后茶歇和四种没核实名字的图标、unknown)台账里没有对应的词,写空。
-_LEDGER_KIND_BY_ICON: dict[str, str] = {kind: kind for kind in NODE_KINDS}
 
 # 用户定值等待(切卡动画短):点位面卡/首领节点后等动画落定再读。
 _PLANE_SWITCH_WAIT_S: float = 2.0
@@ -207,9 +203,10 @@ class CwScreenPlaneIntel(CwOperation):
         if reading.difficulty_ref is not None:
             self._difficulty_refs[plane_no] = reading.difficulty_ref
         # 节点序列采集面:该位面全节点预览序列随采随存(上报 node 统一落账
-        # 并按位置先验回填 boss 位)。
+        # 并按位置先验回填 boss 位)。图标名 → 台账用的词见 ``ICON_NODE_KINDS``;
+        # 表里没有的图标名(幕后茶歇、没核实名字的图标、unknown)台账里没有对应的词,写空。
         self._detail_seqs[plane_no] = [
-            _LEDGER_KIND_BY_ICON.get(n['type']) for n in reading.nodes]
+            ICON_NODE_KINDS.get(n['type']) for n in reading.nodes]
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.click(boss_pt)
         else:

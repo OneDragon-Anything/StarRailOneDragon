@@ -497,28 +497,25 @@ def store_plane_table(sess, seq: list[str], plane: int | None) -> bool:
 
 
 def _capture_unrecognized_node_icons(screen: MatLike, slots: list,
-                                     node_row_rect: tuple[int, int, int, int],
-                                     hu_threshold: float) -> None:
-    """未识别图标采集(版本前哨):未来圆 Hu 无显著最近 → 裁图标存盘(内容哈希去重)。
+                                     node_row_rect: tuple[int, int, int, int]) -> None:
+    """未识别图标采集(版本前哨):未来格的图标在官方图标库里对不上任何一个 → 裁图标存盘(内容哈希去重)。
 
-    仅 upcoming 槽(判态已修 V 门,变暗过去节点不再混入);RGB 裁剪存盘(颜色信息保留,
-    模板同样 RGB——2026-08-16 用户指导)。
+    仅 upcoming 槽;RGB 裁剪存盘(颜色信息保留,模板同样 RGB)。
     同 idx 300s 时间窗防抖 —— 内容哈希去重防不住备战帧微变
-    (光标/金币动画/抗锯齿 → 哈希必新),同 idx 每帧重采刷屏
-    (2-7 实证 idx4/5 连发);
-    已知误报源是远距小图标 Hu 漂移(61 张复盘),300s 窗足够人工/离线跟进,新类型
-    (真未识别)首采不受影响。
+    (光标/金币动画/抗锯齿 → 哈希必新),同 idx 每帧重采刷屏;
+    库里已有、只是没有类型词的图标(菱形、茶歇)对得上模板,不算未识别,不采。
     """
     import time as _time
 
     from sr_od.application.currency_war.kernel.cw_observe import cw_shot_unique
-    icon_r = 24   # 采集分析窗(略 > 分类窗 _SAMPLE_R=18,多上下文)
+    icon_r = 24   # 采集分析窗(比识别取样的圆略大,多留上下文)
     x0, y0, x1, y1 = node_row_rect
     row = screen[y0:y1, x0:x1]
     now = _time.monotonic()
+    last_idx = max(s.idx for s in slots) if slots else -1
     for s in slots:
-        if s.state != 'upcoming' or s.hu_dist is None or s.hu_dist <= hu_threshold:
-            continue
+        if s.state != 'upcoming' or s.icon is not None or s.idx == last_idx:
+            continue   # 最右一格是首领头像,本来就不是图标,不采
         if now - _NODE_ICON_SHOT_TS.get(s.idx, 0.0) < 300:
             continue   # 同 idx 时间窗内已采过(帧微变哈希必新,内容哈希去重失效;module-level 跨环存活)
         yc0, yc1 = max(0, s.cy - icon_r), s.cy + icon_r
@@ -526,7 +523,8 @@ def _capture_unrecognized_node_icons(screen: MatLike, slots: list,
         fn = cw_shot_unique(row[yc0:yc1, xc0:xc1], f'node_unknown_{s.idx}')
         if fn:
             _NODE_ICON_SHOT_TS[s.idx] = now
-            log.info(f'[cw-director][nodeseq] 未识别图标 idx={s.idx} hu={s.hu_dist:.1f} → 采 {fn}')
+            log.info(f'[cw-director][nodeseq] 未识别图标 idx={s.idx} 最像的匹配距离='
+                     f'{s.hu_dist if s.hu_dist is None else round(s.hu_dist, 3)} → 采 {fn}')
 
 
 def _write_prep_node_chain(session: object, slots: list | None,
@@ -567,19 +565,12 @@ def _write_prep_node_chain(session: object, slots: list | None,
         f'{s.idx}:{s.state}:{s.node_type}' + (f'({s.hu_dist:.1f})' if s.hu_dist else '')
         for s in _sorted_slots)
     log.info(f'[cw-director][nodeseq] n={len(slots)} | {_summary}')
-    # 未识别图标采集钩子(版本前哨,保留):未来圆 hu_dist > 阈值 → 裁图标存盘。
-    # ⚠️ 已知误报(2026-08-16 复盘):历史 61 张采集全是**宝箱(奖励)图标的小尺寸 Hu 漂移**
-    # (idx 4/5/7 远处节点,非新类型)——HU_DIST_UNRECOGNIZED=2.8 对远距小图标过严,
-    # 修阈值/过滤属 reader 校准待办(与扑满无关:扑满=奖励图标已实证,M45 current:reward
-    # 直接命中)。真新类型出现时本钩子仍是唯一自动捕获渠道,保留。
+    # 未识别图标采集钩子(版本前哨,保留):未来格的图标在官方图标库里对不上 → 裁图标存盘。
+    # 真新类型出现时本钩子是唯一自动捕获渠道,保留。
     if screen is not None:
         try:
-            from sr_od.application.currency_war.obs.cw_node_reader import (
-                HU_DIST_UNRECOGNIZED,
-                NODE_ROW_RECT,
-            )
-            _capture_unrecognized_node_icons(screen, slots, NODE_ROW_RECT,
-                                             HU_DIST_UNRECOGNIZED)
+            from sr_od.application.currency_war.obs.cw_node_reader import NODE_ROW_RECT
+            _capture_unrecognized_node_icons(screen, slots, NODE_ROW_RECT)
         except Exception:   # noqa: BLE001  采集 best-effort,不阻塞观察链
             pass
     # 槽序表写点(按位面首帧;write-once-per-plane 守卫在函数内,无对齐门

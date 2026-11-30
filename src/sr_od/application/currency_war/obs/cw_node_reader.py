@@ -1,27 +1,33 @@
-"""货币战争 **节点行类型识别**(纯 CV,无框架依赖;``cw_observation.read_node_sequence`` 包装接入)。
+"""货币战争 **备战顶部节点行识别**(纯 CV;``cw_observation.read_node_sequence`` 包装接入)。
 
-节点行(备战顶部)模型(实证 + pi/VLM 确认):
-- 基础 8 槽(槽 i = 第 1+i 轮),但 invest-env 会增/改节点(人身意外险+补给 / 战争边疆战斗→遭遇 /
-  经济过热奖励→扑满)→ **每次到备战画面重新识别**,``detect_node_circles`` HoughCircles 动态定圆
-  (圆位置/数量会变,不硬编码)。
-- 三态着色:``_circle_state`` —— 已过(灰暗,低 V)/ 当前(高亮,高 S + 高 V)/ 未来(低 S)。
-- 当前节点有 OCR 文字标签(``cw_observation.read_node_type``);未来节点只有图标 → Hu 矩形状匹配。
-- 节点类型:战斗/奖励/遭遇/补给 4 种需模板 + 首领(= 位面最后节点,按位置判,**无模板**)+
-  巨星(≠ 节点,是凑齐「盛会之星」阵营触发的强化事件)。
+节点行(备战顶部)模型:
+- 基础 8 槽(槽 i = 第 1+i 轮),但投资环境会增/改节点(人身意外险 + 补给 / 战争边疆 战斗→遭遇)→
+  **每次到备战画面重新识别**,``detect_node_circles`` HoughCircles 动态定圆(圆位置/数量会变,不硬编码)。
+- 三态:已过(变暗)/ 当前(高亮,带节点名标签)/ 未来(亮、无标签)。
+- 当前节点有节点名文字标签(``cw_observation.read_node_sequence`` 用 OCR 读);未来节点只有图标 → 拿官方
+  节点图标库在圆心附近做模板匹配(匹配本体在 ``cw_node_icon_matcher``,和位面详情、位面过渡共用同一套
+  模板、尺度和阈值)。
+- 节点类型:战斗 / 奖励 / 遭遇 / 补给 四种靠图标认 + 首领(= 位面最后节点,按位置判,头像另走 SIFT 比对)。
 
-模板:``assets/game_data/cw_node_types/node_type_{battle,supply,encounter,reward}.png``(1-1 备战截,
-pi 验圆心准)。Hu 矩(形状)匹配 —— TM 灰度/彩色对小图标不可靠(同图跨帧仅 0.5、彩色不区分),
-Hu 抓 Otsu 二值化后的轮廓才稳(encounter/reward 完美、supply 可分;见 events.md 3.5.5)。
-
-⚠️ 判态阈值 + Hu 未识别阈值来自单对局实证,跨对局/版本可能漂移 → 多样本校准。
+⚠️ 判态阈值来自单对局实证,跨对局/版本可能漂移 → 多样本校准。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
+
+from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
+    ICON_NODE_KINDS,
+    ICON_TM_THR,
+    match_icon_near,
+)
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
 
 #: 节点行区域(备战顶部;含 boss 节点,用户给权威范围已实测确认:旧值
 #: 右界 1280 把 boss 圆(~x1354,r22)截在带外——生产从未检出过 boss 节点就是
@@ -34,70 +40,28 @@ NODE_ROW_RECT: tuple[int, int, int, int] = (544, 24, 1406, 106)
 # - V 分:当前(高 69-132) vs 过去(低 39-65)——V>67 → 当前,else 过去;
 # - **V 下限门(63 张误报实证)**:变暗的**过去**节点饱和度 S 也降到未来区间
 #   (S<60)→ 仅按 S 判会把过去节点判成未来(实测 63 张「未识别误报」全是此类),下游
-#   Hu 匹配/采集钩子全被污染。真未来节点亮(V 84-99),变暗过去节点暗(V 47-88 mean 67)
+#   图标匹配/采集钩子全被污染。真未来节点亮(V 84-99),变暗过去节点暗(V 47-88 mean 67)
 #   → 加 V≥V_MIN_UPCOMING 双门:V 低于此且 S 低 → 判「过去(变暗)」而非未来。
-#   取 80(真未来实测 min 84 留 4 余量;变暗样本 mean 67 大半拦下;多样本校准待 3.5.5)。
+#   取 80(真未来实测 min 84 留 4 余量;变暗样本 mean 67 大半拦下)。
 STATE_S_UPCOMING: float = 60.0
 STATE_V_CURRENT: float = 67.0
 V_MIN_UPCOMING: float = 80.0
-# 圆心采样半径(HSV 判态 + Hu 矩都用此窗,实证 R=18 稳)
+# 圆心采样半径(HSV 判态用此窗,实证 R=18 稳)
 _SAMPLE_R: int = 18
-# Hu 未识别阈值:最近 Hu 距离 > 此 → 无模板接近(扑满/新节点类型)→ 未识别(触发采集 hook)。
-# 已知类型最近距离:encounter 0.58 / reward 0.0 / supply 1.83 / battle ~1-2;故阈值取 2.8 留余量。
-HU_DIST_UNRECOGNIZED: float = 2.8
-
-HuLike = np.ndarray
 
 
 @dataclass
 class NodeSlot:
-    """节点行一个槽的识别结果。"""
+    """节点行一个槽的识别结果。坐标都是节点行裁图上的像素。"""
 
     idx: int                       # 槽号(左→右 0..)
     cx: int                        # 圆心 x(节点行裁图坐标)
     cy: int                        # 圆心 y(节点行裁图坐标;采集未识别图标定位用)
     state: str                     # past / current / upcoming
-    node_type: str | None          # best Hu 匹配(未来);None(当前/过去;当前类型由 OCR 定)
-    hu_dist: float | None          # 最近 Hu 距离(未来);None(当前/过去)。> HU_DIST_UNRECOGNIZED → 未识别
+    node_type: str | None          # 节点类型(未来格 = 认出的图标在 ICON_NODE_KINDS 里的类型;图标没对上、图标没有类型词〔菱形、茶歇〕、当前、过去 = None;当前类型由节点名标签定)
+    hu_dist: float | None          # 图标匹配距离 = 1 − 匹配分(未来格,越小越像;字段名沿用节点序列的 hu 通道);当前 / 过去 = None
     boss: str | None = None        # 最右槽 SIFT 命中的 boss 名(见 classify boss 分支;None=非 boss 位/未命中)
-
-
-def _hu_moments(gray: np.ndarray) -> HuLike:
-    """灰度图 → Otsu 二值 → Hu 矩(7)。Hu 抓形状轮廓(TM 灰度对小图标不可靠)。"""
-    _, th = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    return cv2.HuMoments(cv2.moments(th)).flatten()
-
-
-def _hu_distance(a: HuLike, b: HuLike) -> float:
-    """两 Hu 矩的 log-L2 距离(越小越像;Hu 跨尺度大 → log 归一)。"""
-    return float(np.linalg.norm(np.log(np.abs(a) + 1e-12) - np.log(np.abs(b) + 1e-12)))
-
-
-def load_node_type_templates(templates_dir: Path) -> dict[str, list[HuLike]]:
-    """加载节点类型模板(battle/supply/encounter/reward + **encounter_v2**)→ {type: Hu 矩}。
-
-    ⚠️ 通道对齐(review P1 修正):模板 PNG 经 imdecode 读到 **BGR** → 先翻成
-    RGB 语义再 ``RGB2GRAY`` 正确 luma —— 与 classify_node_row(live RGB 截图)同侧。
-
-    encounter_v2(r86):**遭遇节点的第二渲染**(深蓝圆底+灰色三叉箭头,186 张积压
-    采样已实测确认,对旧 4 模板最近 Hu=supply 4.02 ≫ 阈值 2.8 → 恒「未识别」刷采集);
-    自模板回归 184/186 命中。类型归 encounter(同语义:难度选择节点)。
-    """
-    out: dict[str, list[HuLike]] = {}
-    # alias:文件名 → 类型 key(encounter_v2 → encounter 同语义)
-    _alias = {'encounter_v2': 'encounter'}
-    # 同 key 多模板(encounter/encounter_v2):保留各自 Hu,**classify 的 min 匹配
-    # 天然取更近者** → 多变体都参与匹配(聚合而非覆盖)。
-    for t in ('battle', 'supply', 'encounter', 'encounter_v2', 'reward'):
-        p = templates_dir / f'node_type_{t}.png'
-        if not p.exists():
-            continue
-        img = cv2.imdecode(np.fromfile(str(p), dtype=np.uint8), cv2.IMREAD_COLOR)
-        if img is None:
-            continue
-        out.setdefault(_alias.get(t, t), []).append(
-            _hu_moments(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)))
-    return out
+    icon: str | None = None        # 对上的图标名(cw_node_icon_matcher.NODE_ICON_NAMES 之一);没对上 = None
 
 
 #: boss SIFT 命中判据(佩佩局已实测确认:巨鹿生物制药 好匹配 5 vs 次名
@@ -200,38 +164,34 @@ def _circle_state(row_rgb: np.ndarray, cx: int, cy: int) -> str:
     return 'upcoming'
 
 
-def classify_node_row(row_rgb: np.ndarray, templates: dict[str, HuLike],
+def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | None,
                       boss_templates: dict[str, tuple] | None = None) -> list[NodeSlot]:
-    """节点行裁图(**RGB**,框架截图通道)→ 槽识别列表。纯 CV(无框架依赖)。
+    """节点行裁图(**RGB**,框架截图通道)→ 槽识别列表。纯 CV;模板由调用方传入。
 
-    ⚠️ 通道语义(review P1 修正):框架截图链 GDI → ``BGRA2RGB`` → **live 是
-    RGB**;本函数此前用 ``COLOR_BGR2GRAY`` 把 RGB 当 BGR 灰度化(R/B 权重互换,错误 luma)。
-    模板/fixture 经 imdecode 走 BGR —— 两侧恰好都在"错误侧"自洽,BGR 路径测试绿但 live
-    从未被验证(review 已实测确认:RGB 传入时 idx4 supply(0.00)→encounter(1.66) 翻转)。修正:
-    本函数与模板加载统一 **RGB 语义 + ``RGB2GRAY`` 正确 luma**;调用方(read_node_sequence)
-    直传框架 RGB 截图;测试 fixture 传 imdecode 结果需先翻成 RGB(BGR→RGB)。
+    通道:输入 RGB,内部转灰度(``RGB2GRAY``)再匹配;模板也是灰度(``load_node_icon_templates`` 的产物),
+    两侧同口径。测试 fixture 经 imdecode 读到的是 BGR,要先翻成 RGB 再传。
 
-    - HoughCircles 动态定圆(数量/位置随 invest-env 变)。
-    - **两段判态(修正)**:
+    - HoughCircles 动态定圆(数量/位置随投资环境变)。
+    - **两段判态**:
       ① HSV 找「当前槽」:S ≥ STATE_S_UPCOMING 且 V > STATE_V_CURRENT(高饱和高亮,独一);
       ② **位置先验**:节点行时间左→右递进 —— 当前槽左侧一律 past(变暗图标,HSV 单特征
          与真未来交叠 V 79-99 vs 87-88 分不开,63 张误报实证),右侧一律 upcoming。
-      (旧单特征判态 S<60→upcoming 把变暗过去节点误判未来,Hu 匹配/采集钩子全被污染。)
-    - 未来圆 Hu 矩匹配 4 模板 → best 类型 + 最近距离;当前/过去 node_type=None(当前类型
-      由上层 OCR 标签定,见 cw_observation.read_node_sequence)。
-    - 未来圆 hu_dist > HU_DIST_UNRECOGNIZED → 未识别(上层触发采集 hook,如新节点类型)。
+    - 未来圆在圆心附近拿官方图标库认图标(``cw_node_icon_matcher.match_icon_near``):匹配分 ≥
+      ``ICON_TM_THR`` 且图标在 ``ICON_NODE_KINDS`` 里 → ``node_type`` = 那个类型;图标没对上
+      (``icon`` = None,上层触发采集钩子,如新节点类型)、或对上了但图标没有类型词(菱形、茶歇)
+      → ``node_type`` = None、``icon`` 照给。当前 / 过去的格子不认图标(当前类型由上层读节点名标签定,
+      见 cw_observation.read_node_sequence)。
     - **boss 槽**:``boss_templates`` 非空时,**最右槽**(首领=位面最后节点,
-      既有位置判,动态槽数适应——invest-env 增删节点不锁槽号)SIFT 交叉核对 boss 头像库
+      既有位置判,动态槽数适应——投资环境增删节点不锁槽号)SIFT 交叉核对 boss 头像库
       (``match_boss_sift``;红框彩色头像 vs 图鉴全彩模板,TM 五版实证跨渲染态不可行,
       SIFT 局部特征鲁棒)。命中 → ``NodeSlot.boss=boss 名``;未命中 → None(保守,不猜)。
-      boss 槽的 Hu 类型(如撞 encounter 距离)**被 boss 识别覆盖**——头像圆的二值轮廓
-      对符号模板无意义(已实测确认:boss 圆 Hu 2.05 撞 encounter)。
+      头像圆对符号图标模板没有意义,最右槽即使被图标匹配撞上类型也清掉。
     """
     gray = cv2.cvtColor(row_rgb, cv2.COLOR_RGB2GRAY)
     circles = detect_node_circles(gray)
     slots: list[NodeSlot] = []
     # 定位当前槽:取**全场饱和峰**(S 最大且满足 current 门)而非首个命中 —— review P2:光标
-    # 悬停会把 past 提亮成伪 current,首个命中的识别标志会左移(左侧变暗图标被划成 upcoming 污染 Hu)。
+    # 悬停会把 past 提亮成伪 current,首个命中的识别标志会左移(左侧变暗图标被划成 upcoming 污染匹配)。
     # 真当前槽 = 高饱和高亮(节点的彩色描边),全场唯一显著峰;取 S 峰值更稳。
     cur_idx = -1
     _best_s = -1.0
@@ -248,21 +208,20 @@ def classify_node_row(row_rgb: np.ndarray, templates: dict[str, HuLike],
             state = 'current' if i == cur_idx else ('past' if i < cur_idx else 'upcoming')
         else:
             state = _circle_state(row_rgb, cx, cy)   # 无当前识别标志(罕见)→ 旧单特征兜底
-        node_type: str | None = None
-        hu_dist: float | None = None
-        if state == 'upcoming' and templates:
-            x0, x1 = max(0, cx - _SAMPLE_R), cx + _SAMPLE_R
-            y0, y1 = max(0, cy - _SAMPLE_R), cy + _SAMPLE_R
-            h = _hu_moments(gray[y0:y1, x0:x1])
-            # 多模板聚合(r86):templates = {type: [Hu,...]}(同类型多变体),
-            # min over 全部 (dist, type) —— 变体自动取更近者。
-            hu_dist, best = min(
-                (_hu_distance(h, hu), t) for t, hus in templates.items() for hu in hus)
-            node_type = best
-        slots.append(NodeSlot(idx=i, cx=cx, cy=cy, state=state, node_type=node_type, hu_dist=hu_dist))
+        slot = NodeSlot(idx=i, cx=cx, cy=cy, state=state, node_type=None, hu_dist=None)
+        if state == 'upcoming':
+            hit = match_icon_near(gray, cx, cy, icon_templates)
+            if hit is not None:
+                score, name = hit
+                slot.hu_dist = round(1.0 - score, 4)   # 没对上时也留着最像那个的距离,日志用
+                if score >= ICON_TM_THR:
+                    slot.icon = name
+                    slot.node_type = ICON_NODE_KINDS.get(name)
+        slots.append(slot)
     # boss 槽:最右槽 SIFT(位置判——首领恒为位面最后节点;动态槽数,不锁 9)
     if boss_templates and slots:
         _b = slots[-1]
+        _b.node_type = None   # 头像圆对符号图标模板没有意义:最右槽的类型只由下面的头像比对定
         _rr = int(_b.cy and _SAMPLE_R * 1.6)   # boss 图标更大(r22 vs 15-20),采样窗放宽
         _rr = max(_rr, _SAMPLE_R)
         _patch = gray[max(0, _b.cy - _rr):_b.cy + _rr,
@@ -271,35 +230,24 @@ def classify_node_row(row_rgb: np.ndarray, templates: dict[str, HuLike],
             _hit = match_boss_sift(_patch, boss_templates)
             if _hit is not None:
                 _b.boss = _hit[0]
-                _b.node_type = None   # Hu 符号类型对头像圆无意义,覆盖(见 docstring)
     return slots
 
 
-#: 高亮 Hu 票的「有效命中」阈值:当前槽图标带彩色描边 + 高亮底,Hu 对模板的
-#: 距离分布比未来槽(纯符号图标)更散 → 用更宽的门。取值依据:同模板自比
-#: ≈0(尺度差异留量),已知类型未来槽最近距离实测 ≤1.83(supply)、当前槽
-#: 高亮态样本(1-1 fixture current=battle)实测 <4;4 以下认有效,以上 None。
-CUR_HU_DIST_HIT: float = 4.0
+def current_slot_icon_type(row_rgb: np.ndarray, slot: NodeSlot,
+                           icon_templates: dict[str, MatLike] | None) -> tuple[str | None, float]:
+    """三票校验·票C:当前槽(高亮态)的图标对官方图标库 → (类型, 图标匹配距离)。
 
-
-def current_slot_hu_type(row_rgb: np.ndarray, slot: NodeSlot,
-                         templates: dict[str, list[HuLike]]) -> tuple[str | None, float]:
-    """三票校验·票C:当前槽**高亮态图标** Hu 矩对 4 模板 → (类型,最近距离)。
-
-    旧 classify 只对 upcoming 槽跑 Hu(当前槽高亮态 Hu 恒不匹配的结论是
-    **TM 时代**的;Hu 对高亮二值轮廓有效,1-1 fixture current 槽已实测确认可分)
-    → 校验票单独重算当前槽 Hu,不依赖/不影响 classify 的 upcoming 赋值。
-    距离 > ``CUR_HU_DIST_HIT`` → (None, dist)(无有效接近,票弃权)。
-    纯 CV(无框架依赖);输入 RGB(框架截图通道,同 classify)。
+    和 ``classify_node_row`` 认未来格是同一个匹配(``match_icon_near``),只是当前槽的圆心从 ``slot``
+    取;不依赖 / 不影响 classify 给未来格的赋值。匹配分不到 ``ICON_TM_THR``、或对上的图标没有类型词
+    → (None, 距离)(无有效命中,票弃权)。输入 RGB(框架截图通道,同 classify)。
     """
-    gray = cv2.cvtColor(row_rgb, cv2.COLOR_RGB2GRAY)
-    x0, x1 = max(0, slot.cx - _SAMPLE_R), slot.cx + _SAMPLE_R
-    y0, y1 = max(0, slot.cy - _SAMPLE_R), slot.cy + _SAMPLE_R
-    if not templates or (y1 - y0) < _SAMPLE_R or (x1 - x0) < _SAMPLE_R:
+    if not icon_templates:
         return None, float('inf')
-    h = _hu_moments(gray[y0:y1, x0:x1])
-    dist, best = min((_hu_distance(h, hu), t)
-                     for t, hus in templates.items() for hu in hus)
-    if dist > CUR_HU_DIST_HIT:
-        return None, dist
-    return best, dist
+    gray = cv2.cvtColor(row_rgb, cv2.COLOR_RGB2GRAY)
+    hit = match_icon_near(gray, slot.cx, slot.cy, icon_templates)
+    if hit is None:
+        return None, float('inf')
+    score, icon = hit
+    if score < ICON_TM_THR:
+        return None, 1.0 - score
+    return ICON_NODE_KINDS.get(icon), 1.0 - score
