@@ -53,16 +53,12 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickChimeraParam,
     CwActionPickEncounterParam,
     CwActionPickExpertInviteParam,
-    CwActionPickFortuneParam,
     CwActionPickInvestEnvParam,
     CwActionPickInvestStrategyParam,
-    CwActionPickMegastarParam,
     CwActionPickModuleParam,
-    CwActionPickPartnerParam,
     CwActionPickPlannerParam,
     CwActionPickStarTomeParam,
     CwActionPickSupplyParam,
-    CwActionPickWishTrialParam,
     CwActionPrecisionWrenchUseParam,
     CwActionPrivilegeCardUseParam,
     CwActionRefreshShopParam,
@@ -115,20 +111,11 @@ from sr_od.application.currency_war.operations.cw_op.cw_pick_encounter_action im
 from sr_od.application.currency_war.operations.cw_op.cw_pick_expert_invite_action import (
     CwActionPickExpertInviteOp,
 )
-from sr_od.application.currency_war.operations.cw_op.cw_pick_fortune_action import (
-    CwActionPickFortuneOp,
-)
 from sr_od.application.currency_war.operations.cw_op.cw_pick_invest_action import (
     CwActionPickInvestOp,
 )
-from sr_od.application.currency_war.operations.cw_op.cw_pick_megastar_action import (
-    CwActionPickMegastarOp,
-)
 from sr_od.application.currency_war.operations.cw_op.cw_pick_module_action import (
     CwActionPickModuleOp,
-)
-from sr_od.application.currency_war.operations.cw_op.cw_pick_partner_action import (
-    CwActionPickPartnerOp,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_planner_action import (
     CwActionPickPlannerOp,
@@ -138,9 +125,6 @@ from sr_od.application.currency_war.operations.cw_op.cw_pick_star_tome_action im
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_supply_action import (
     CwActionPickSupplyOp,
-)
-from sr_od.application.currency_war.operations.cw_op.cw_pick_wish_trial_action import (
-    CwActionPickWishTrialOp,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_prep_level_up_action import (
     CwActionLevelUpOp,
@@ -221,16 +205,12 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     # Pick 族 = 纯函数内部返回值,不再进注册表)。
     CwActionPickEncounterParam: CwActionPickEncounterOp,
     CwActionPickSupplyParam: CwActionPickSupplyOp,
-    CwActionPickMegastarParam: CwActionPickMegastarOp,
     CwActionPickChimeraParam: CwActionPickChimeraOp,   # 奇兽花园选择招聘面板(选中→确认)
     CwActionPickModuleParam: CwActionPickModuleOp,   # 机心巧匠改装弹窗(单选→确认)
     CwActionSetDancePartnersParam: CwActionSetDancePartnersOp,   # 梦境交织共舞弹窗(多选确认,不属 pick 族)
-    CwActionPickPartnerParam: CwActionPickPartnerOp,
     CwActionPickPlannerParam: CwActionPickPlannerOp,
     CwActionPickInvestEnvParam: CwActionPickInvestOp,   # 投资两屏拆类后两行同指一 op(机械链同构;上报按 param 类型分派,投资两屏迁移批)
     CwActionPickInvestStrategyParam: CwActionPickInvestOp,
-    CwActionPickFortuneParam: CwActionPickFortuneOp,   # pick-op-unify 并入
-    CwActionPickWishTrialParam: CwActionPickWishTrialOp,   # pick-op-unify 并入
     CwActionPickStarTomeParam: CwActionPickStarTomeOp,   # pick-op-unify 并入(点卡即选)
     CwActionPickBoxCardParam: CwActionPickBoxCardOp,   # pick-op-unify 并入(点卡即选)
     CwActionPickExpertInviteParam: CwActionPickExpertInviteOp,   # pick-op-unify 并入(点卡即选)

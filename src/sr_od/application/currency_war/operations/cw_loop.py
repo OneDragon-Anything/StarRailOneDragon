@@ -90,9 +90,6 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_enemy_info im
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_expert_invite import (
     CwScreenExpertInvite,
 )
-from sr_od.application.currency_war.operations.cw_screen.cw_screen_fortune import (
-    CwScreenFortune,
-)
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_interrupt_dialog import (
     CwScreenInterruptDialog,
 )
@@ -105,17 +102,11 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_item_detail_p
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_machinist_module_select import (
     CwScreenMachinistModuleSelect,
 )
-from sr_od.application.currency_war.operations.cw_screen.cw_screen_megastar import (
-    CwScreenMegastar,
-)
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_next_button import (
     CwScreenNextButton,
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_no_front_hint import (
     CwScreenNoFrontHint,
-)
-from sr_od.application.currency_war.operations.cw_screen.cw_screen_partner import (
-    CwScreenPartner,
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_plane_detail import (
     CwScreenPlaneDetail,
@@ -149,9 +140,6 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_tea_break_rew
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_wait_one_one import (
     CwScreenWaitOneOne,
-)
-from sr_od.application.currency_war.operations.cw_screen.cw_screen_wish_trial import (
-    CwScreenWishTrial,
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_yinlang import (
     CwScreenYinLang,
@@ -300,7 +288,7 @@ class CwLoop(CwOperation):
     #: 外环 op 连续 fail 重派上限:同一分发 op 连续 fail 达本值
     #: → 显式停机交上层(出口按 ``cleanup_delegate`` 分流,双出口契约见
     #: ``_dispatch_screen_op`` docstring),取代「fail → round_wait 零预算重派」
-    #: 的无界空转(已实测确认形态 = 选择伙伴 15 连败,由 NODE-DWELL 900s 系统
+    #: 的无界空转(已实测确认形态 = 同一画面 op 连续失败 15 次,由 NODE-DWELL 900s 系统
     #: 哨兵兜住才停的事故)。本网是全部分发分支(overlay/
     #: 事件族/on_fail_retry 族)的唯一连续 fail 预算——原位面过渡误分发守卫
     #: 误分发守卫(=3)与 prep streak 守卫(=5)已停用并入本网(阈值
@@ -982,22 +970,11 @@ class CwLoop(CwOperation):
         分支间无顺序语义(键互斥)。新增画面 = 建档(语料两向验证)+ 本方法加分支
         + CW_DISPATCH_SCREENS 登记,三处缺一不可。
         """
-        if name == '货币战争-列车同行':
-            return self._dispatch_screen_op(
-                CwScreenPartner(self.ctx), journal_name='选择伙伴',
-                frame_tag='overlay_partner', wait=2)
-
         if name == '货币战争-银狼升星':
             # 失败 round_retry(消费 retry 池,原选择装备重试分支同语义)
             return self._dispatch_screen_op(
                 CwScreenYinLang(self.ctx), journal_name='策划事件',
                 frame_tag='overlay_planner', wait=2,
-                on_fail_retry=True)
-
-        if name == '货币战争-命运卜者强化':
-            return self._dispatch_screen_op(
-                CwScreenFortune(self.ctx), journal_name='命运卜者',
-                frame_tag='overlay_fortune', wait=2,
                 on_fail_retry=True)
 
         if name == '货币战争-位面详情':
@@ -1006,11 +983,6 @@ class CwLoop(CwOperation):
                 CwScreenPlaneDetail(self.ctx), journal_name='位面详情',
                 frame_tag='overlay_plane_detail', wait=1.0,
                 on_fail_retry=True)
-
-        if name == '货币战争-盛会之星':
-            return self._dispatch_screen_op(
-                CwScreenMegastar(self.ctx), journal_name='巨星强化',
-                frame_tag='overlay_megastar', wait=2)
 
         if name == '货币战争-备战-奇兽花园选择':
             # 选卡 = 推进型(成功改变对局内容),不进 FAIL_STREAK_NON_CLEARING_JOURNALS。
@@ -1080,11 +1052,6 @@ class CwLoop(CwOperation):
                 CwScreenRefreshOddsPopup(self.ctx), journal_name='商店刷新概率表',
                 frame_tag='overlay_refresh_odds', wait=1.5,
                 on_result=_on_refresh_odds)
-
-        if name == '货币战争-祈愿试炼':
-            return self._dispatch_screen_op(
-                CwScreenWishTrial(self.ctx), journal_name='祈愿试炼',
-                frame_tag='overlay_wish_trial', wait=2)
 
         if name == '货币战争-星徽秘典弹窗':
             return self._dispatch_screen_op(
@@ -1400,7 +1367,7 @@ class CwLoop(CwOperation):
         # 同源是防「loop 停↔退出重派」互踢死循环的硬前提。语义 = 可点门形
         # 退出的备战态(成员以常量 PREP_DIRECT_EXIT_SCREENS 为准,不在此枚举)。
         # 下面的状态文本与 flow/loop.md §6 出口表互引(那一格在本文本后附了判定
-        # 说明),改其中一个要同步另一个。已知边界:B 类浮层(选择伙伴等)在场时
+        # 说明),改其中一个要同步另一个。已知边界:B 类浮层(武装箱选择等)在场时
         # 全集识别返回其专属屏名 ∉ A 类 → 本停机位判否,交下方分发分支
         # 处理浮层,处理完屏名回 A 类才交还(互踢推演成立);开商店等已
         # 独立建档的备战子态同理由屏名区分。合成确认浮层在场时备战的识别
@@ -1408,7 +1375,7 @@ class CwLoop(CwOperation):
         # 停机位判否,交下方分发派备战画面 op 处置,处置完的下一帧才交还。
         # 穿透式两识别标志同帧命中判定
         # prep_anchors_hit(kernel/cw_obs_core)
-        # 已不用于本停机位(穿透语义会把「选择伙伴」帧误判干净备战立即
+        # 已不用于本停机位(穿透语义会把「梦境交织共舞」这类盖住上半屏的弹窗帧误判干净备战立即
         # 交还,与路由③互踢)——其本体不动,现役调用点仅阶段二备战认领
         # 一处(prep_actions 出战前屏态复验消费点已随防线退役删除,
         # 待跟进事项 §二.7⑤;语义分界 = exit_chain §3)。
@@ -1485,11 +1452,7 @@ class CwLoop(CwOperation):
 
         # 0e3. 道具详情弹窗(聘用书类;live  首遇):获得 3费聘用书 等道具后
         #      自动弹介绍 modal,道具名可变无固定身份 → 阶段一身份 miss。点 × 关;道具使用属 P4 工具域。
-        #      ⚠️ 死循环防线(实机已实测确认:截胡死循环单次 15min+):祈愿试炼选项名含「聘用书」→ 保留祈愿屏排除
-        #      作纵深(正常祈愿帧已被阶段一身份接住,此处防漏网)。
-        if (self.round_by_ocr(screen, '聘用书', lcs_percent=0.8).is_success
-                and not self.round_by_find_area(screen, '货币战争-祈愿试炼', '标识-祈愿试炼',
-                                                crop_first=False).is_success):
+        if self.round_by_ocr(screen, '聘用书', lcs_percent=0.8).is_success:
 
             def _on_item_detail(ok: bool, _res: Any) -> None:
                 log.info('[cw-loop] 道具详情弹窗(聘用书)→ 点× 关闭(ok=%s)', ok)
@@ -1528,7 +1491,7 @@ class CwLoop(CwOperation):
 
         # 1. 备战阶段 → 备战单轮 op(CwScreenPrep 单轮五段:观察→对账→决策→
         #    期望态→执行,结束本次访问本循环; P3b 返工定稿:内环已拆,外循环是
-        #    唯一循环)。注:遭遇/选择伙伴 等 event overlay 已在阶段一身份分发处理。
+        #    唯一循环)。注:遭遇/武装箱选择 等 event overlay 已在阶段一身份分发处理。
         # 画面判定 = **两识别标志同帧命中**(用户定调「全面的 id mark」;第二识别标志含免战子态
         # 形态——「按钮-跳过」定位识别标志非 id_mark,标记它会破坏备战档身份):第一识别标志
         # 「备战标识-购买经验」(左下,conf 0.9999)+ 第二识别标志「按钮-出战」(右,跨

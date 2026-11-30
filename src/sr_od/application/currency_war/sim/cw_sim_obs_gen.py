@@ -56,10 +56,6 @@ from sr_od.application.currency_war.kernel.cw_screen_report.invest_strategy impo
     CwScreenInvestStrategyObs,
     report_screen_invest_strategy_obs,
 )
-from sr_od.application.currency_war.kernel.cw_screen_report.megastar import (
-    CwScreenMegastarObs,
-    report_screen_megastar_obs,
-)
 from sr_od.application.currency_war.kernel.cw_screen_report.plane_transition import (
     CwScreenPlaneTransitionObs,
     report_screen_plane_transition_obs,
@@ -89,7 +85,6 @@ from sr_od.application.currency_war.sim.cw_sim_backend import (
     SCREEN_ENCOUNTER,
     SCREEN_INVEST_ENV,
     SCREEN_INVEST_STRATEGY,
-    SCREEN_MEGASTAR,
     SCREEN_PLANE_TRANSITION,
     SCREEN_PLANNER,
     SCREEN_PREP,
@@ -121,7 +116,6 @@ GOLDEN_PATH_SCREEN_NAMES: tuple[str, ...] = (
     SCREEN_PLANE_TRANSITION,  # 位面过渡
     SCREEN_ENCOUNTER,         # 遭遇
     SCREEN_BOX,               # 开箱(武装箱选择)
-    SCREEN_MEGASTAR,          # 巨星
     SCREEN_PLANNER,           # planner
 )
 
@@ -295,14 +289,6 @@ def gen_box(backend: SimBackend) -> CwScreenBoxPickObs:
     return CwScreenBoxPickObs(on_screen=True, card_names=names, points=points)
 
 
-def gen_megastar(backend: SimBackend) -> CwScreenMegastarObs:
-    """巨星档生成器(候选自状态容器呈现写点回读;含 sim 合成坐标 xy)。"""
-    return CwScreenMegastarObs(
-        in_node=True,
-        options=list(backend.gs.megastar_opts.value or []),
-    )
-
-
 def gen_planner(backend: SimBackend) -> CwScreenPlannerObs:
     """planner 档生成器(两卡选项自状态容器呈现写点回读——
     ``SimBackend._present_planner_options`` 呈现模态时按现费用档合成写槽;
@@ -333,7 +319,6 @@ _REGISTRY: dict[str, tuple[Callable[[SimBackend], object],
                               report_screen_plane_transition_obs),
     SCREEN_ENCOUNTER: (gen_encounter, report_screen_encounter_obs),
     SCREEN_BOX: (gen_box, report_screen_box_pick_obs),
-    SCREEN_MEGASTAR: (gen_megastar, report_screen_megastar_obs),
     SCREEN_PLANNER: (gen_planner, report_screen_planner_obs),
 }
 

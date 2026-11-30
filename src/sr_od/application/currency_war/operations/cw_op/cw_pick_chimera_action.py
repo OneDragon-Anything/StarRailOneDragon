@@ -1,5 +1,5 @@
 """奇兽花园选择面板 pick 确认链动作 op(:class:`CwActionPickChimeraOp` 单类文件,一 op 一文件;
-族契约与共享 env 见 ``cw_overlay_pick_env``;形态直译盛会之星 ``cw_pick_megastar_action.py``)。
+族契约与共享 env 见 ``cw_overlay_pick_env``;机械链 = 选中点击 → 确认点击,与其余 pick 族动作 op 同形)。
 
 机械语义:``env.need_select`` 驱动的选中半(点候选——点击坐标 = 状态容器 ``chimera_opts[idx].xy``,
 观察上报,按下标取)→ 确认钮单发;机械链发出后直调自上报唯一入口 ``report_action_pick_chimera_param``。

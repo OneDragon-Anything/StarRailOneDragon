@@ -41,16 +41,12 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickChimeraParam,
     CwActionPickEncounterParam,
     CwActionPickExpertInviteParam,
-    CwActionPickFortuneParam,
     CwActionPickInvestEnvParam,
     CwActionPickInvestStrategyParam,
-    CwActionPickMegastarParam,
     CwActionPickModuleParam,
-    CwActionPickPartnerParam,
     CwActionPickPlannerParam,
     CwActionPickStarTomeParam,
     CwActionPickSupplyParam,
-    CwActionPickWishTrialParam,
     CwActionRefreshChimeraParam,
     CwActionRefreshInvestCardsParam,
     CwActionRefreshNodeOptionsParam,
@@ -84,14 +80,14 @@ _TState = TypeVar('_TState')
 
 # ===== 策略遥测捕获缝(捕获缝本体与信封契约 = strategy-telemetry.md §1/§2)=====
 
-#: 决策入口显式闭集(15 个;包裹面唯一依据,禁名称前缀通配——前缀规则会把
+#: 决策入口显式闭集(包裹面唯一依据,禁名称前缀通配——前缀规则会把
 #: ``decide_shop_screen`` 序列驱动器(返回 list)卷入「恰一动作」信封语义,
 #: 且无法从名字区分生产/非生产面)。闭集 = 本模块抽象入口全集。
 DECISION_ENTRY_NAMES: frozenset[str] = frozenset({
     'decide_prep_screen', 'decide_shop_action', 'decide_invest_strategy',
-    'decide_invest_env', 'decide_supply', 'decide_encounter', 'decide_megastar',
-    'decide_partner', 'decide_planner', 'decide_star_tome', 'decide_wish_trial',
-    'decide_box_card', 'decide_fortune', 'decide_expert_invite',
+    'decide_invest_env', 'decide_supply', 'decide_encounter',
+    'decide_planner', 'decide_star_tome',
+    'decide_box_card', 'decide_expert_invite',
     'decide_synthesis_overlay',
 })
 
@@ -189,10 +185,8 @@ class CwStrategy(ABC, Generic[_TState]):
       构造即唯一的每局全新创建入口;``create_session``/``create_state`` 工厂停用。
     - **实例不跨局**:match 对象弃置 = 实例连带回收(引导漏斗每局 instantiate);
       异常路径残留 match 对象的弃置守卫(:func:`discard_stale_match_container`)保留。
-    - **零参入口 15**:备战/商店/invest 双相/pick 族八屏 + 契约扩员两屏
-      (命运卜者强化/专家邀请函;三 overlay 选卡判据扩员,原选择装备口
-      已删除(随该屏误判修正))+ 合成确认浮层处置——决策输入一律
-      ``self.gs`` 自取,会话残余依赖
+    - **零参入口**:备战/商店/invest 双相/pick 族各屏 + 合成确认浮层处置——
+      决策输入一律 ``self.gs`` 自取,会话残余依赖
       由 §3.2/§3.3 重复账治理偿还。
     - **输出统一**:单一 ``CwAction``(选择族 per-screen 子类型 + 三刷新动作
       + 重观察 CwActionObsParam(scope='in_place' 环内 / 'outer_loop' 结束本次访问,
@@ -335,10 +329,6 @@ class CwStrategy(ABC, Generic[_TState]):
         CwActionRefreshNodeOptionsParam 动作,非布尔位)。"""
 
     @abstractmethod
-    def decide_megastar(self) -> CwActionPickMegastarParam:
-        """巨星选候选(候选读 ``gs.megastar_opts`` 槽)。"""
-
-    @abstractmethod
     def decide_chimera_select(self) -> CwActionPickChimeraParam | CwActionRefreshChimeraParam:
         """奇兽花园招聘面板选奇美拉(候选读 ``gs.chimera_opts`` 槽;判据单一源 = 策略层
         ``mandate_v1/chimera_pick.decide``;刷新建议 = CwActionRefreshChimeraParam 动作,同节点至多一次)。"""
@@ -355,10 +345,6 @@ class CwStrategy(ABC, Generic[_TState]):
         由流程侧按 ``machinist_module_selected_idx`` 比,不进策略)。"""
 
     @abstractmethod
-    def decide_partner(self) -> CwActionPickPartnerParam:
-        """选择伙伴(候选读 ``gs.partner_opts`` 槽)。"""
-
-    @abstractmethod
     def decide_planner(self) -> CwActionPickPlannerParam:
         """银狼策划事件 3 选 1(候选读 ``gs.planner_opts`` 槽)。"""
 
@@ -368,22 +354,12 @@ class CwStrategy(ABC, Generic[_TState]):
         handler 翻译既有点击链)。"""
 
     @abstractmethod
-    def decide_wish_trial(self) -> CwActionPickWishTrialParam:
-        """祈愿试炼选卡(候选读 ``gs.wish_trial_opts`` 槽;返回动作子类型)。"""
-
-    @abstractmethod
     def decide_box_card(self) -> CwActionPickBoxCardParam:
         """武装箱/节点弹窗装备卡 4 选 1(候选读 ``gs.box_card_names`` 槽;
         返回动作子类型)。"""
 
-    # —— 契约扩员区(三 overlay 选卡判据并入 kernel + handler
-    #    改写槽→零参 decide;事件面登记 =
-    #    skill strategy/13_pick_family.md §2 E16-E18)——
-
-    @abstractmethod
-    def decide_fortune(self) -> CwActionPickFortuneParam:
-        """命运卜者强化三选一(候选读 ``gs.fortune_opts`` 槽,OCR 卡文;
-        返回动作子类型)。"""
+    # —— 专家邀请函(选卡判据并入 kernel + handler 改写槽→零参 decide;
+    #    事件面登记 = skill strategy/13_pick_family.md §2)——
 
     @abstractmethod
     def decide_expert_invite(self) -> CwActionPickExpertInviteParam:

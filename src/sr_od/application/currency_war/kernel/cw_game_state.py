@@ -111,8 +111,6 @@ if TYPE_CHECKING:
         DreamDanceOption,
         EncounterOption,
         MachinistModuleOption,
-        MegastarOption,
-        PartnerOption,
         PlannerOption,
         SupplyOption,
     )
@@ -225,10 +223,6 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
                                # 域版本 3 = supply 侧换剩余语义(旧「已用」计数停用,
                                # 新增顶层字段 supply_refresh_left)
     'invest_opts': 1,          # 投资双画面候选槽(选择族八新槽;str 原文名)
-    'megastar_opts': 2,        # 盛会之星候选槽(list[MegastarOption],typed)
-                               # 域版本 2 = MegastarOption 扩 xy 点击坐标
-                               # 字段(选择坐标观察上报,op-layer.md §1.1;
-                               # typed 选项扩坐标字段 = 值形状变更,域版本 bump)
     'chimera_opts': 1,          # 奇兽花园选择候选槽(list[ChimeraOption],typed,名字原文不归一)
     'chimera_panel_kind': 1,    # 奇兽花园选择面板类型('recruit' 招聘 / 'item' 道具使用)
     'chimera_refresh_left': 1,  # 奇兽花园选择刷新剩余次数(int;None = 画面无刷新区)
@@ -239,16 +233,11 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'machinist_module_opts': 1,          # 机心巧匠改装候选槽(list[MachinistModuleOption],typed,名字原文不归一)
     'machinist_module_selected_idx': 1,  # 机心巧匠改装已选候选下标(int | None;卡底白描边判定)
     'machinist_module_ready': 1,         # 机心巧匠改装确认钮是否可点(bool;红提示条不在场)
-    'partner_opts': 1,         # 列车同行候选槽(list[PartnerOption],typed)
     'planner_opts': 1,         # 骇入策划候选槽(list[PlannerOption],typed)
     'star_tome_opts': 1,       # 星徽秘典候选槽(str)
     'star_tome_opts_xy': 1,    # 星徽秘典选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
-    'wish_trial_opts': 1,      # 祈愿试炼候选槽(str)
-    'wish_trial_opts_xy': 1,   # 祈愿试炼选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'box_card_names': 1,       # 武装箱候选槽(str)
     'box_card_names_xy': 1,    # 武装箱选项坐标伴随域(键名随名字域 box_card_names;选择坐标观察上报,op-layer.md §1.1)
-    'fortune_opts': 1,         # 命运卜者强化候选槽(str;契约扩员 12→15)
-    'fortune_opts_xy': 1,      # 命运卜者强化选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'tea_break_opts': 1,       # 幕后茶歇交互选项槽(str;随局随机无标准注册表,不适用观察标准化门)
     'tea_break_opts_xy': 1,    # 幕后茶歇选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'adventure_partner_name': 1,  # 茶歇对话伙伴名(str;观察数据唯一去处 = game state,白话禁令裁定)
@@ -446,7 +435,6 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'supply': ('货币战争-补给', True),
     'invest_strategy_opts': ('货币战争-投资策略', True),
     'invest_env_opts': ('货币战争-投资环境', True),
-    'megastar_opts': ('货币战争-盛会之星', True),
     # 奇兽花园选择面板四槽(属屏 = 奇兽花园选择;离屏四槽同清,漏一个 = 跨屏携陈值)
     'chimera_opts': ('货币战争-备战-奇兽花园选择', True),
     'chimera_panel_kind': ('货币战争-备战-奇兽花园选择', True),
@@ -460,16 +448,11 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'machinist_module_opts': ('货币战争-备战-机心巧匠改装', True),
     'machinist_module_selected_idx': ('货币战争-备战-机心巧匠改装', True),
     'machinist_module_ready': ('货币战争-备战-机心巧匠改装', True),
-    'partner_opts': ('货币战争-列车同行', True),
     'planner_opts': ('货币战争-银狼升星', True),
     'star_tome_opts': ('货币战争-星徽秘典弹窗', True),
     'star_tome_opts_xy': ('货币战争-星徽秘典弹窗', True),
-    'wish_trial_opts': ('货币战争-祈愿试炼', True),
-    'wish_trial_opts_xy': ('货币战争-祈愿试炼', True),
     'box_card_names': ('货币战争-备战-武装箱选择', True),
     'box_card_names_xy': ('货币战争-备战-武装箱选择', True),
-    'fortune_opts': ('货币战争-命运卜者强化', True),
-    'fortune_opts_xy': ('货币战争-命运卜者强化', True),
     'expert_invite': ('货币战争-备战-专家邀请函', True),
     'tea_break_opts': ('货币战争-幕后茶歇', True),
     'tea_break_opts_xy': ('货币战争-幕后茶歇', True),
@@ -1234,24 +1217,6 @@ def _rows_unit_key(u: Any) -> tuple[str, int, tuple[str, ...]]:
     return (str(getattr(u, 'char_id', '') or ''),
             int(getattr(u, 'star', 1) or 1),
             tuple(sorted(str(e) for e in (getattr(u, 'equips', None) or []))))
-
-
-def _row_unit_tags(u: Any) -> tuple[str, ...]:
-    """行内单位的羁绊标签(只服务 sim 后端的盛会之星判定;标签函数单一源 =
-    ``cw_bond_equips.unit_bond_tags``)。羁绊计数 board 不走本函数,读口 =
-    :attr:`GameState.board`。
-
-    **未知身份零贡献(刻意,禁 faction 兜底)**:身份不在注册表(注册表
-    外单位如狸狸/姵姵,或 OCR 误读名)时标签为空——Unit 不存阵营(防注册表
-    双源),shim 复活 faction 位 = 双源复活。"""
-    from types import SimpleNamespace
-
-    from sr_od.application.currency_war.kernel.cw_bond_equips import (
-        unit_bond_tags,
-    )
-    return unit_bond_tags(SimpleNamespace(
-        char_id=str(getattr(u, 'char_id', '') or ''),
-        equips=list(getattr(u, 'equips', None) or [])))
 
 
 def _route_logic_mismatch(*, field_name: str, expected: Any, actual: Any,
@@ -3766,7 +3731,6 @@ class GameState:
     #    零消费——写端接入调用归 3.4/3.5,现役无写无读)——
     invest_strategy_opts: Field[list[str] | None] = field(default_factory=Field)
     invest_env_opts: Field[list[str] | None] = field(default_factory=Field)
-    megastar_opts: Field[list[MegastarOption] | None] = field(default_factory=Field)
     # —— 奇兽花园选择面板四槽(观察写端唯一 = kernel/cw_screen_report/chimera_select.py;
     #    零逻辑写端;三态 = None(未观察/离屏,离屏清场经 _PAYLOAD_DOMAINS 登记)/ 读缺不写
     #    (候选空 = 不写 opts,决策入口拿到 None = 观察层失约显式报错)/ 已观察整表覆盖)——
@@ -3802,15 +3766,13 @@ class GameState:
     machinist_module_opts: Field[list[MachinistModuleOption] | None] = field(default_factory=Field)
     machinist_module_selected_idx: Field[int | None] = field(default_factory=Field)
     machinist_module_ready: Field[bool | None] = field(default_factory=Field)  # 确认钮可点(红提示条不在场)
-    partner_opts: Field[list[PartnerOption] | None] = field(default_factory=Field)
     planner_opts: Field[list[PlannerOption] | None] = field(default_factory=Field)
     star_tome_opts: Field[list[str] | None] = field(default_factory=Field)
-    wish_trial_opts: Field[list[str] | None] = field(default_factory=Field)
     box_card_names: Field[list[str] | None] = field(default_factory=Field)
-    # —— 选项坐标伴随域四槽(op-layer.md §1.1 选择坐标观察上报;
+    # —— 选项坐标伴随域两槽(op-layer.md §1.1 选择坐标观察上报;
     #    骨架先行落定义,写端接入调用随各屏坐标收敛逐批落地)——
-    # [索引定义] 四域同构,各伴随同名去 _xy 的名字域(star_tome_opts /
-    # wish_trial_opts / box_card_names / fortune_opts):
+    # [索引定义] 两域同构,各伴随同名去 _xy 的名字域(star_tome_opts /
+    # box_card_names):
     # 键 = 名字域列表下标 idx(0 起,左→右画面物理序,与策略器输出下标、
     #   动作词表 param.idx 同一坐标系,零换算);
     # 取值时机 = 观察期快照(进访问入口观察帧的识别产物,与名字域同一次
@@ -3824,13 +3786,9 @@ class GameState:
     # 失读/离屏语义与名字域同格(离屏清场经 _PAYLOAD_DOMAINS 已登记);
     # sim 无画面识别不建模,恒 None。
     star_tome_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
-    wish_trial_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
     box_card_names_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
-    fortune_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
-    # —— 契约扩员新槽(写端 = 各画面 handler 写槽,
-    #    消费 = flow 零参入口 decide_fortune/expert_invite;
-    #    equip_pick_opts 槽已停用删除——选择装备屏不存在,勿复活)——
-    fortune_opts: Field[list[str] | None] = field(default_factory=Field)
+    # —— 专家邀请函槽(写端 = 画面 handler 写槽,消费 = flow 零参入口
+    #    expert_invite)——
     expert_invite: Field[ExpertInvitePayload | None] = field(default_factory=Field)
 
     # —— 三新画面观察域(幕后茶歇/茶歇对话/主角光环选择;选择族
@@ -3938,10 +3896,6 @@ class GameState:
     # 无观察读端(bot 自有事实面),无开局种子(None 声明缺省即开局真值,
     # B/C 类字段一个不种同规)。
     unchosen_supply: Field[tuple[SupplyOption, ...] | None] = field(default_factory=Field)
-    chosen_megastar: Field[str | None] = field(default_factory=Field)   # 盛会之星
-    chosen_partner: Field[str | None] = field(default_factory=Field)    # 伙伴(候选阵营)
-    chosen_wish: Field[str | None] = field(default_factory=Field)       # 祈愿试炼目标文本(档=货币战争-祈愿试炼,写端=cw_screen_wish_trial)
-    chosen_fortune: Field[str | None] = field(default_factory=Field)    # 命运卜者(建档已登记 cw_fortune_picker.yml,缺三卡文本读区;写端未接入调用 = 先补档)
     chosen_hack: Field[str | None] = field(default_factory=Field)       # 骇入策划(暂无画面建档)
     chosen_expert: Field[str | None] = field(default_factory=Field)     # 专家邀请函
     chosen_tome: Field[str | None] = field(default_factory=Field)       # 星徽秘典弹窗卡名
@@ -5150,36 +5104,13 @@ def report_node_advance(gs: GameState, *, trigger: str,
                                       sig=sig, source='logic')
     if not advanced:
         return LogicOutcome(applied=False, reason='advance_deduped')
-    # 占卜屋直登(用户
-    # 裁定:黑天鹅在前后台 → 每场战斗结算计数 +1 → 达 2 倍数弹启示卡
-    # 三选一)。战斗三型都经 settle_confirm 一条分支;出战阵容 = deployed
-    # 现读(战斗期间板面无逻辑写路径,结算读即出战阵容);胜负不计,
-    # 参与即计。上报点直登,不走值回调(结算非 deployed 写)。
     if trigger == 'settle_confirm':
-        from sr_od.application.currency_war.kernel.cw_faction_callbacks import (
-            _iter_field_units,
-        )
-        _view = gs.deployed.value
-        _fortune_char = '黑天鹅'
-        if any(str(u.char_id) == _fortune_char
-               for u in _iter_field_units(_view)):
-            _sc = gs.screen_changes
-            _sc.fortune_battles += 1
-            if _sc.fortune_battles % 2 == 0:
-                from sr_od.application.currency_war.kernel.cw_overlay_register import (
-                    KIND_SCREEN_NAMES,
-                    register_screen_change,
-                )
-                register_screen_change(
-                    gs, 'fortune', KIND_SCREEN_NAMES['fortune'],
-                    source=(f's4_battle_count@{_sc.fortune_battles}'
-                            '@settle_confirm'))
         # 同战共现条件发放(星核猎手契约):黑天鹅直登相邻同口——
         # 触发检查在 advance_node_effective 真推进之后执行(上方 deduped
         # 即 return),重复上报结构性不重查;本分支内 effective_node_pos
         # = 战斗节点的后继第一节点(解锁序位计算基准)。惰性 import:
         # cw_env_grants 模块级 import cw_game_state,反向模块级即环
-        # (分支内惰性 import 先例同上)。返回值仅日志面,无行为分支。
+        # (分支内惰性 import)。返回值仅日志面,无行为分支。
         from sr_od.application.currency_war.kernel.cw_env_grants import (
             check_env_battle_grants,
         )

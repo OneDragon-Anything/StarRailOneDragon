@@ -1919,66 +1919,9 @@ def equip_allocation(comp: Comp | None,
     return out
 
 
-# ===== 巨星(select_megastar)与 commit 判据 =====
+# ===== commit 判据 =====
 
 # T#97 commitment(COMMIT_FRAC 单一定义;消费 = cw_equip_env 工具激活面
 # 的「未 commit」半支)。commit = 已成型(form_progress>=COMMIT_FRAC)。
 COMMIT_FRAC: float = 0.4           # form_progress >=0.4 算已 commit(2 阵营阵容约 1 阵营过半)
-
-
-# 阵容级巨星偏好(序 = 优先;按「阵容引擎 × 巨星乘区」绑定(详 strategy/02_comp §7),
-# 替代旧 3 条属性键粗映射。未列的阵容走 core/在场优先)
-COMP_MEGASTAR_PREFERENCE: dict[str, tuple[str, ...]] = {
-    # 前台单核族:carry 站前台 1 号位,星期日 132% 直乘
-    '反甲白厄': ('星期日', '知更鸟'),
-    '万敌单C': ('星期日', '知更鸟'),
-    '命运圣杯红A': ('星期日', '花火'),
-    '双王圣杯': ('星期日', '花火'),
-    '昼神阿雅': ('星期日', '花火'),
-    # 暴击引擎族(群攻/欢愉/追击 = 幸运一击)
-    '追击飞霄': ('知更鸟', '星期日'),
-    '银枝群攻': ('知更鸟', '星期日'),
-    '大黑塔银河学者': ('知更鸟', '黑天鹅'),
-    '希儿量子': ('知更鸟', '星期日'),
-    '绯英欢愉': ('知更鸟', '花火'),
-    '狼尊欢愉': ('知更鸟', '花火'),
-    '火花星间旅人': ('花火', '知更鸟'),   # 花火 core;欢愉引擎次之
-    # 战技点族
-    '龙丹战技点': ('花火', '知更鸟'),
-    '列车同行·反震': ('花火', '星期日'),   # 花火 core;姬子前台次之(A/B 同 core 同偏好)
-    '列车同行·直伤': ('花火', '星期日'),   # 同 A(引擎结算方向不影响巨星乘区绑定)
-    # 击破族
-    '巡海击破': ('大丽花', '加拉赫', '知更鸟'),
-    # 5费堆叠(DoT 队天然堆 5费黑天鹅/卡芙卡;黑天鹅 core 双保险)
-    'DOT队': ('黑天鹅', '知更鸟'),
-    '专家桑博DOT': ('黑天鹅', '知更鸟'),
-}
-
-
-def select_megastar(gs: GameState, target: Comp | None,
-                    available_megastars: list[str]) -> str | None:
-    """选 1 名盛会之星作巨星(盛会之星羁绊核心决策;按 target_comp 选,不单独评分)。
-
-    选择序(按阵容引擎 × 巨星乘区,详 strategy/02_comp §7):
-    1. target.core_chars 里的盛会之星(在阵 core 天然绑定,如追击飞霄×知更鸟);
-    2. COMP_MEGASTAR_PREFERENCE[target.name](阵容级偏好序,21 套全覆盖);
-    3. 首个可选(naive)。
-    候选空 → None;无 target 且候选非空 → 返回首个可选(naive 兜底)。
-    (旧第 3 序「机械属性兜底」读 mechanic_attributes——该字段已随评分器族
-    删除,悬空消费即本批修复;MEGASTAR_BY_ATTRIBUTE 表随之退役,git 可溯。)
-    """
-    if not available_megastars:
-        return None
-    if target is not None:
-        for c in target.core_chars:
-            if c in available_megastars:
-                return c
-        for star in COMP_MEGASTAR_PREFERENCE.get(target.name, ()):
-            if star in available_megastars:
-                return star
-    return available_megastars[0]
-
-
-# (select_megastar_enhance「强化角色」意向已停用——机制语义
-#  本就是待证假设,证据链见原函数注释的 git 历史,勿复活。)
 

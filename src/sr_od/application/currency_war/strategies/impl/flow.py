@@ -8,9 +8,8 @@
 - 方向节拍内化(:meth:`_refresh_direction`;:方向重估从流程侧
   ops 直调收进策略器,触发信号 = 黑板帧刷新代次标注,键守卫贵段每
   game-round 恰一次 + 便宜派生视图段);
-- pick 族(decide_invest/supply/encounter/megastar/partner/planner/
-  star_tome/wish_trial/box_card + 契约扩员两口 fortune/expert_invite,
-  普查迁移);
+- pick 族(decide_invest/supply/encounter/chimera_select/dream_dance/
+  machinist_module/planner/star_tome/box_card/expert_invite);
 - 商店序列兼容驱动器 decide_shop_screen 缺省实现(降格出 ABC;
   回放/序列测试消费,mandate 记账在其覆写)与商店单动作
   接口 decide_shop_action(委托 mandate_v1/shop)。
@@ -28,7 +27,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.kernel import cw_comps, cw_events
+from sr_od.application.currency_war.kernel import cw_events
 from sr_od.application.currency_war.kernel.cw_comps import get_comp
 from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
@@ -53,16 +52,12 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickChimeraParam,
     CwActionPickEncounterParam,
     CwActionPickExpertInviteParam,
-    CwActionPickFortuneParam,
     CwActionPickInvestEnvParam,
     CwActionPickInvestStrategyParam,
-    CwActionPickMegastarParam,
     CwActionPickModuleParam,
-    CwActionPickPartnerParam,
     CwActionPickPlannerParam,
     CwActionPickStarTomeParam,
     CwActionPickSupplyParam,
-    CwActionPickWishTrialParam,
     CwActionRefreshChimeraParam,
     CwActionRefreshInvestCardsParam,
     CwActionRefreshNodeOptionsParam,
@@ -88,7 +83,6 @@ from sr_od.application.currency_war.strategies.impl.mandate_v1.mandate_state imp
 )
 from sr_od.application.currency_war.strategies.impl.pick_bias import (
     PICK_BIAS,
-    effect_pick_bias,
 )
 
 if TYPE_CHECKING:
@@ -528,28 +522,6 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
             return CwActionRefreshNodeOptionsParam(reason=out.reason)
         return CwActionPickEncounterParam(idx=out.idx, reason=out.reason)
 
-    def decide_megastar(self) -> CwActionPickMegastarParam:
-        """巨星选候选(终态零参口;候选 = 状态容器 ``megastar_opts``,值域 =
-        标准化门保证的规范名,op-layer.md §1.1):委托
-        ``cw_comps.select_megastar`` 拿角色名 → 名在 options 命中该 idx。
-        非空候选恒命中(``select_megastar`` 选择序 + naive 层保证),候选
-        空不可达(画面 op 守卫 fail 零盲发),本函数无缺省支。"""
-        options = self._require_slot_options(self.gs.megastar_opts,
-                                             'megastar_opts')
-        self._consume_prep_direction_frame()   # 入口内务
-        available = [o.char_id for o in options if o.char_id]
-        chosen_name = cw_comps.select_megastar(
-            self.gs, session_scope.direction_comp_of(self.gs), available)
-        if chosen_name:
-            for o in options:
-                if o.char_id == chosen_name:
-                    return CwActionPickMegastarParam(
-                        idx=o.idx,
-                        reason=f"select_megastar 命中 {chosen_name}")
-        raise AssertionError(
-            'select_megastar 对非空候选恒返回成员(naive 层保证);'
-            '候选空不可达(画面侧守卫 fail)')
-
     def decide_chimera_select(self) -> CwActionPickChimeraParam | CwActionRefreshChimeraParam:
         """奇兽花园招聘面板选奇美拉(终态零参口;候选 = 状态容器 ``chimera_opts``,名字 = 画面原文
         不归一):委托 ``chimera_pick.decide``——档序 专属未持有 > 专属已持有(升星)> 其余 > 经济型 >
@@ -585,22 +557,6 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         self._consume_prep_direction_frame()   # 入口内务
         out = machinist_module_pick.decide(options, self.gs)
         return CwActionPickModuleParam(idx=out.idx, reason=out.reason)
-
-    def decide_partner(self) -> CwActionPickPartnerParam:
-        """选择伙伴(终态零参口;候选 = ``gs.partner_opts``):优先
-        ``config.character_build_around`` / ``target.core_chars`` 命中;否则 idx=0。
-        ⚠️ OCR 未就绪(char_id 全空 → 命中恒失败 → idx=0 = 今天盲点 stage 立绘,随阶段5)。"""
-        options = self._require_slot_options(self.gs.partner_opts,
-                                             'partner_opts')
-        self._consume_prep_direction_frame()   # 入口内务
-        wants: list[str] = list(getattr(self.config, 'character_build_around', []) or [])
-        _dir_c = session_scope.direction_comp_of(self.gs)
-        if _dir_c is not None:
-            wants += list(_dir_c.core_chars)
-        for o in options:
-            if o.char_id and o.char_id in wants:
-                return CwActionPickPartnerParam(idx=o.idx, reason=f"命中偏好/核心 {o.char_id}")
-        return CwActionPickPartnerParam(idx=0, reason="fallback(OCR 未就绪,char_id 空)")
 
     def decide_planner(self) -> CwActionPickPlannerParam:
         """银狼策划事件(终态零参口;候选 = ``gs.planner_opts``;r104 用户定调:
@@ -655,41 +611,6 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                 best_i, best_s = i, s
         return CwActionPickStarTomeParam(idx=best_i)
 
-    def decide_wish_trial(self) -> CwActionPickWishTrialParam:
-        """祈愿试炼选卡(终态零参口;候选 = ``gs.wish_trial_opts``)。
-
-        options = 各卡 objective 文字(OCR)。打分:①金币类(直接经济,阵容无关
-        稳妥)+25;②target/框架阵营相关词命中 +20;③「刷新/购买」类操作向
-        (与 DP 攒息协同)+10;无信息 fallback idx=0。"""
-        options = self._require_slot_options(self.gs.wish_trial_opts,
-                                             'wish_trial_opts')
-        self._consume_prep_direction_frame()   # 入口内务
-        if not options:
-            return CwActionPickWishTrialParam(idx=0)
-        _dir_c = session_scope.direction_comp_of(self.gs)
-        _tgt_facs: set[str] = set(
-            _dir_c.all_factions or []) if _dir_c is not None else set()
-        # 过渡层方向阵营(换源:原读休眠键 transition_framework 的框架
-        # 阵营;现读过渡层活跃条目〔锁定条目/候选〕的档 0 键集)
-        _fw_facs: set[str] = set()
-        from sr_od.application.currency_war.kernel.cw_intention import (
-            transition_active_entries,
-        )
-        for _e in transition_active_entries(self.state):
-            _fw_facs |= set(_e.core_faction_reqs)
-        best_i, best_s = 0, -1.0
-        for i, obj in enumerate(options):
-            s = effect_pick_bias(self.gs, obj)
-            if '金币' in obj:
-                s += PICK_BIAS.wish_gold
-            if any(f in obj for f in (_tgt_facs | _fw_facs)):
-                s += PICK_BIAS.wish_faction
-            if '刷新' in obj or '购买' in obj:
-                s += PICK_BIAS.wish_operation
-            if s > best_s:
-                best_i, best_s = i, s
-        return CwActionPickWishTrialParam(idx=best_i)
-
     def decide_box_card(self) -> CwActionPickBoxCardParam:
         """武装箱/节点弹窗装备卡 4 选 1(终态零参口;候选 =
         ``gs.box_card_names``;薄壳;打分机器单一源 = kernel/cw_equip_value.py)。
@@ -697,8 +618,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         日志哨兵,保守向);打分唯一住共享机器 ``pick_equipment``(序数
         分档 + 近兑现 + 通用输出先验,单一源同上),本壳零打分实现。
         库存账(同上单一源装备账口径):备用 ``gs.equips`` 现值(近兑现对数)+
-        部署位/备战席穿戴账(合计进总持有,需求守卫)。effect_pick_bias
-        通道随薄壳化移除(恒 0 无行为差)。
+        部署位/备战席穿戴账(合计进总持有,需求守卫)。
         无信息 fallback idx=0(机器 names 空契约)。"""
         names = self._require_slot_options(self.gs.box_card_names,
                                            'box_card_names')
@@ -739,19 +659,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
             owned_spare=spare,
             owned_total=spare + worn))
 
-    # ===== 契约扩员新入口(普查迁移;判据
-    # ===== 并入 kernel,本壳零打分实现,委托同构 decide_box_card 先例)=====
-
-    def decide_fortune(self) -> CwActionPickFortuneParam:
-        """命运卜者强化三选一(终态零参口;候选 = ``gs.fortune_opts``
-        OCR 卡文;判据单一源 = kernel ``decide_fortune`` 战力关键词权重
-        argmax,无匹配缺省首卡,handler 侧无越界兜底——返回词表外/None =
-        调用方具名 fail 零盲发,idx 越界 = 调用方守卫断言
-        (``cw_screen_fortune.py::CwScreenFortune.act`` 决策出口守卫))。"""
-        texts = list(self._require_slot_options(self.gs.fortune_opts,
-                                                'fortune_opts'))
-        self._consume_prep_direction_frame()   # 入口内务
-        return CwActionPickFortuneParam(idx=cw_events.decide_fortune(texts))
+    # ===== 判据并入 kernel 的新入口(本壳零打分实现,委托同构
+    # ===== decide_box_card 先例)=====
 
     def decide_expert_invite(self) -> CwActionPickExpertInviteParam:
         """专家邀请函选卡(终态零参口;候选 = ``gs.expert_invite`` 弹窗

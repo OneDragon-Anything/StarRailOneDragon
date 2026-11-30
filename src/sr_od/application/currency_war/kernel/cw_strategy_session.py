@@ -112,8 +112,6 @@ class StrategySession:
     #  覆盖写端直入 gs.streak,economy/观察消费读状态容器。)
     # (重复账停用:active_strategies/active_env/last_owned_equips
     #  session 份已删——单一源 = gs(write_logic 选择写点),kernel/obs 消费读状态容器。)
-    # (chosen_megastar/chosen_partner session 份已停用:
-    #  单一源 = gs.chosen_*(write_logic 选择写点),session 份零读者。)
     # (briefing_affixes/briefing_bosses session 份已停用:
     #  单一源 = gs.enemy_affixes/gs.plane_bosses,写端 = 简报/位面详情采集/
     #  prep 补采直写/获得链删除分支〔敌后破坏失效删除 + 退化策略条目取尾

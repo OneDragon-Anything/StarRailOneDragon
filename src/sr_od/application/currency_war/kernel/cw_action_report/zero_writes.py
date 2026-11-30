@@ -255,16 +255,6 @@ def report_action_pick_event_param(gs: GameState, param: Any, sig: ChannelSig) -
 
 
 
-def report_action_pick_megastar_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
-    """盛会之星选择上报:状态容器零写。applied 出口构造后果声明(pick_megastar;
-    返回当前节点屏,详设 world-decl.md §2 表 #10)。"""
-    #(精确消费):选卡动作消费同 kind 登记
-    # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
-    consume_screen_change(gs, 'megastar')
-    return _report_zero_write(gs, param, sig, 'zero_write(pick_megastar)',
-                              decl=_decl_bottom(gs, 'pick_megastar'))
-
-
 def report_action_pick_chimera_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """奇兽花园选择上报:状态容器零写。applied 出口构造后果声明(纯画面转移 trigger='',
     next_screen = 当前节点屏——面板由游戏按档位/能量弹出,不走 overlay 登记簿,
@@ -297,17 +287,6 @@ def report_action_pick_module(gs: GameState, param: Any, sig: ChannelSig) -> Log
 
 
 
-def report_action_pick_partner_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
-    """列车同行伙伴选择上报:状态容器零写。applied 出口构造后果声明
-    (纯转移返回当前节点屏,详设 world-decl.md §2 表 #13)。"""
-    #(精确消费):选卡动作消费同 kind 登记
-    # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
-    consume_screen_change(gs, 'partner')
-    return _report_zero_write(gs, param, sig, 'zero_write(pick_partner)',
-                              decl=_decl_bottom(gs, ''))
-
-
-
 def report_action_pick_star_tome_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """星徽秘典选择上报:选卡即离席——消费 star_tome 登记取被点开槽 logic
     清该槽(整表写、他槽不动;溢出告警在场实机口径不写让实读承接,
@@ -319,17 +298,6 @@ def report_action_pick_star_tome_param(gs: GameState, param: Any, sig: ChannelSi
     _clear_opened_slot(gs, entry, 'tome', sig,
                        produced_by='CwActionPickStarTomeParam')
     return _report_zero_write(gs, param, sig, 'zero_write(pick_star_tome)',
-                              decl=_decl_bottom(gs, ''))
-
-
-
-def report_action_pick_wish_trial_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
-    """祈愿试炼选择上报:状态容器零写。applied 出口构造后果声明(纯转移
-    返回当前节点屏,详设 world-decl.md §2 表 #15)。"""
-    #(精确消费):选卡动作消费同 kind 登记
-    # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
-    consume_screen_change(gs, 'wish_trial')
-    return _report_zero_write(gs, param, sig, 'zero_write(pick_wish_trial)',
                               decl=_decl_bottom(gs, ''))
 
 
@@ -347,17 +315,6 @@ def report_action_pick_box_card_param(gs: GameState, param: Any, sig: ChannelSig
                        produced_by='CwActionPickBoxCardParam')
     return _report_zero_write(gs, param, sig, 'zero_write(pick_box_card)',
                               decl=_decl_bottom(gs, 'pick_box_card'))
-
-
-
-def report_action_pick_fortune_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
-    """命运卜者强化三选一上报:状态容器零写。applied 出口构造后果声明
-    (纯转移返回当前节点屏,详设 world-decl.md §2 表 #14)。"""
-    #(精确消费):选卡动作消费同 kind 登记
-    # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
-    consume_screen_change(gs, 'fortune')
-    return _report_zero_write(gs, param, sig, 'zero_write(pick_fortune)',
-                              decl=_decl_bottom(gs, ''))
 
 
 

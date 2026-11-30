@@ -100,7 +100,7 @@ class PrepObservation:
     """
     substate: dict = field(default_factory=dict)   # 认一遍的可读性(对账/日志)
     shop_open: bool = False             # 识别标志「按钮-收起」可见(观察链门参数)
-    # 事件 overlay 检测(盛会之星/选择伙伴/祈愿试炼 —— 挡操作,检测到即
-    # 返回主循环分支 handler;已实测确认:盛会之星 overlay 下 deploy 全灭 → 空场 HP 82→1)
+    # 事件 overlay 检测(挡操作的弹窗画面,检测到即交回主循环的分支处理;
+    # 弹窗在场时部署动作会落空,空场出战直接掉血)
     event_overlay: str | None = None
     reading: PrepFrameReading | None = None   # 这一帧的全部读数(只做轻段时为空)

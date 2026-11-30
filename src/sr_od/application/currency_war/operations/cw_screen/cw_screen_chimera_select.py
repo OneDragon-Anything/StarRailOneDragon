@@ -11,7 +11,7 @@
 - 刷新建议 ∧ 画面无刷新区(``gs.chimera_refresh_left`` None 或 ≤ 0)→ AssertionError(策略器 bug);
 - 候选空 → round_fail 零盲发交回。
 
-本屏 sim 分支 = 不适用(sim 无此画面段,同盛会之星口径)。
+本屏 sim 分支 = 不适用(sim 无此画面段)。
 """
 from __future__ import annotations
 

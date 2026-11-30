@@ -112,8 +112,7 @@ def apply_confirm_effect(session, payload: dict, *,
     - ``CwActionBuyCardParam``(dict 形,模拟/离线入口):合成引擎算
       购买数,金账逻辑推进;
     - 其余/未知 op = 零推进(显式不建模面,原 else-pass 语义存续:
-      ConfirmStrategy 本体追加归 handler 确认成功后既有写点;
-      ConfirmMegastar/ConfirmPartner chosen_* 写端 = 各 handler)。
+      ConfirmStrategy 本体追加归 handler 确认成功后既有写点)。
 
     返回推进清单 [{path, value, kind}](本函数实际写过的字段;
     best-effort 记录面)。"""

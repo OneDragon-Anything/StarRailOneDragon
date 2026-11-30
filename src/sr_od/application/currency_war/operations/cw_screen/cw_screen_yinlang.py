@@ -145,8 +145,8 @@ class CwScreenYinLang(CwOperation):
         当前画面重识别重派)。"""
         options = self._obs.options if self._obs is not None else []
         # 守卫① 决策输入:候选空 = 具名 fail 零盲发(op-layer.md §1.1 出口③)。
-        # 守卫序 = 先输入、后返回契约、再值域(族规 op-layer.md §1.3;同族
-        # 样板 cw_screen_megastar.py::_do_action):空候选不进策略器——
+        # 守卫序 = 先输入、后返回契约、再值域(族规 op-layer.md §1.3):
+        # 空候选不进策略器——
         # 策略器对空候选回落 idx=0,放进去 = 盲选派发。
         if not options:
             return self.round_fail(

@@ -327,7 +327,7 @@ def is_prep_like_frame(ctx: SrContext, screen: MatLike, *,
                        shop_names: Sequence[str] = (SHOP_SCREEN_NAME,)) -> bool:
     """帧态判据(三段式):**先**遍历 ``UPPER_SCREENS`` 逐屏
     get_match_screen_name,任一命中 → False(上层画面在场 = 非备战帧;
-    上层不排除时曾发生选择伙伴帧被放行误拖已实测确认);**全部未命中后**再判
+    上层不排除时,压在备战上的浮层帧会被当成备战帧放行误拖);**全部未命中后**再判
     画面名在不在给定名单里(id_mark 体系,框架 screen_utils):不在 → False;
     名字在 ``prep_names`` 里再判合成确认浮层——在场、成对配对有歧义、有按钮候选
     但配不成对,任一即 False,只有不在场才 True;名字在 ``shop_names`` 里不识别

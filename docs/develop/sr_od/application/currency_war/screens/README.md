@@ -125,9 +125,9 @@
 
 ### 5.5 事件单选族(overlay)
 
-投资策略/补给/遭遇(货币战争-遭遇节点)/盛会之星/选择伙伴/命运卜者(`cw_screen_fortune.py`)/银狼升星(`cw_screen_yinlang.py`)/祈愿试炼/星徽秘典四选一/专家邀请函/武装箱选择(货币战争-备战-武装箱选择,`cw_screen_box_pick.py`)。决策 = pick 族八接口 + `decide_box_card`,规格 = skill strategy/ 13 号篇(原选择装备随该屏误判停用删除,2026-09-22)。
+投资策略/补给/遭遇(货币战争-遭遇节点)/银狼升星(`cw_screen_yinlang.py`)/星徽秘典四选一/专家邀请函/武装箱选择(货币战争-备战-武装箱选择,`cw_screen_box_pick.py`)。决策 = 策略器各屏的 pick 族零参接口 + `decide_box_card`,规格 = skill strategy/ 13 号篇(原选择装备随该屏误判停用删除,2026-09-22)。
 
-**选卡动作执行载体(选卡动作统一迭代起统一;事件屏统一迭代更新)**:12 屏的选卡动作 = 12 个 `CwActionPickXxxOp` 注册行(投资两屏拆类 = `CwActionPickInvestStrategyParam`/`CwActionPickInvestEnvParam` 两行同指一 op),画面 op 决策半只决策与组装机械参数,选中→确认(或点卡即选)机械链 + 自上报在动作 op 内。**上报形态 = 点完立即按成功写入**:这批画面的选卡动作都是「点完立刻把完整结果写进游戏状态,不等下一帧确认」(旧的先记发出、再等落地证据的两步机制已全部删除;用户裁定 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §1「用户裁定(点完即写)」)。写入内容:投资两屏的选择事实+效果经获得链 `gain_invest_strategy`/`gain_invest_env` 记;补给在动作发出时一次性写入:获得道具、上场的单位及其效果、获得后果链(`kernel/cw_action_report/pick_supply.py`);遭遇在动作发出时立即写 `chosen_encounter`(`kernel/cw_action_report/pick_encounter.py`);策划按效果类型分支写入:附带条件分支(代码 branch_type='rider')先行,装备写入与升费(费用档提升)写入含 `lv999_cost_tier` 档行(`kernel/cw_action_report/pick_planner.py`)——画面 op 不写游戏状态、点击发出后即结束本次访问,确认未生效由外循环重识别重派。契约权威版本 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4。
+**选卡动作执行载体(选卡动作统一迭代起统一;事件屏统一迭代更新)**:各屏的选卡动作各有一个 `CwActionPickXxxOp` 注册行(投资两屏拆类 = `CwActionPickInvestStrategyParam`/`CwActionPickInvestEnvParam` 两行同指一 op),画面 op 决策半只决策与组装机械参数,选中→确认(或点卡即选)机械链 + 自上报在动作 op 内。**上报形态 = 点完立即按成功写入**:这批画面的选卡动作都是「点完立刻把完整结果写进游戏状态,不等下一帧确认」(旧的先记发出、再等落地证据的两步机制已全部删除;用户裁定 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §1「用户裁定(点完即写)」)。写入内容:投资两屏的选择事实+效果经获得链 `gain_invest_strategy`/`gain_invest_env` 记;补给在动作发出时一次性写入:获得道具、上场的单位及其效果、获得后果链(`kernel/cw_action_report/pick_supply.py`);遭遇在动作发出时立即写 `chosen_encounter`(`kernel/cw_action_report/pick_encounter.py`);策划按效果类型分支写入:附带条件分支(代码 branch_type='rider')先行,装备写入与升费(费用档提升)写入含 `lv999_cost_tier` 档行(`kernel/cw_action_report/pick_planner.py`)——画面 op 不写游戏状态、点击发出后即结束本次访问,确认未生效由外循环重识别重派。契约权威版本 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4。
 
 | 游戏可用动作 | 机制依据 | 我们的 op | 访问终结语义 |
 |---|---|---|---|
@@ -136,9 +136,8 @@
 | 开书册卡(点备战席槽位「开启」→ 弹专家邀请函) | 书册卡 = 备战席占槽道具 | `CwActionOpenBookcardOp`(备战决策环终结动作,`terminal=True`;动作发出点 = 策略器 entry ① prep 实体面卡片分支 `strategies/impl/mandate_v1/entry.py`)→ 弹窗由阶段一身份分发 `operations/cw_screen/cw_screen_expert_invite.py::CwScreenExpertInvite` 选卡 | 开卡即备战访问终结;弹窗选卡确认离开 = 弹窗访问终结 |
 | 返回备战/返回选择(暗色锁定子态) | 暗色蒙层态判别 id_mark = 右上操作按钮(用户口述) | `operations/cw_screen/cw_screen_prep_locked_return.py::CwScreenPrepLockedReturn`(阶段一身份分发;策略锁定/遭遇锁定/主角锁定/茶歇锁定四档参数化,对照表 `cw_loop.py::_LOCK_RETURN_AREAS`) | 点返回即终结 |
 | 关「属性详情」面板 | 点卡身上部误触发 | 未建模独立处理(点卡 = 机械单发);面板残留由下一帧重新识别自愈(重分发重走链/详情 overlay 族分支) | 面板关闭即随重新访问收敛 |
-| 盛会之星「请选择强化角色」伴随文案 | 该 area 与「按钮-确认选择」rect 重叠,系伴随文案非步骤 | 未建模独立处理(确认 = 纯机械单发);确认未落地残留归巨星节点循环复查自愈 | 确认推进即画面终结 |
 | 阿哈装备点首件(四选一固定单发) | 投资策略「阿哈大悦」装备选择 overlay(无独立画面档,id_mark = 货币战争-备战.标识-简易装备;不选卡死备战) | `cw_screen_aha_equip_pick.py::CwScreenAhaEquipPick`(空决策形态 + 固定单发不问策略器;单篇 = [aha_equip_pick.md](aha_equip_pick.md)) | 点首件自动关 overlay 即终结 |
-| 关闭获得类介绍 modal(聘用书/消耗品/武装箱说明) | 获得道具后自动弹出的介绍 modal(聘用书分支 / 消耗品浮层分支;武装箱说明叠 3 选 1 屏或备战) | `cw_screen_item_detail_popup.py::CwScreenItemDetailPopup`(道具详情弹窗·聘用书分支:OCR「聘用书」∧ 祈愿排他)/ `cw_screen_consumable_overlay.py::CwScreenConsumableOverlay`(阶段三双 OCR 特殊分发,无独立画面档)/ `cw_screen_armory_box.py::CwScreenArmoryBox`(阶段一身份分发)三空决策屏 | 点 ×/X 关闭即终结 |
+| 关闭获得类介绍 modal(聘用书/消耗品/武装箱说明) | 获得道具后自动弹出的介绍 modal(聘用书分支 / 消耗品浮层分支;武装箱说明叠 3 选 1 屏或备战) | `cw_screen_item_detail_popup.py::CwScreenItemDetailPopup`(道具详情弹窗·聘用书分支:OCR「聘用书」)/ `cw_screen_consumable_overlay.py::CwScreenConsumableOverlay`(阶段三双 OCR 特殊分发,无独立画面档)/ `cw_screen_armory_box.py::CwScreenArmoryBox`(阶段一身份分发)三空决策屏 | 点 ×/X 关闭即终结 |
 
 ### 5.6 战斗窗与结算、回大厅收尾
 
@@ -170,10 +169,10 @@
 - **SwapDeploy**:动作类型清单/状态容器逻辑态直写/sim 消费在用,生产执行器未接入调用——能力面按动作类型清单完备性保留。
 - **刷新不换牌面的场景**:节点内关店→重开不刷新(牌面持久);跨节点自动刷新全店(不继承)。判「是否刷新」以节点推进事件为识别标志(`research/economy.md` §2.1)。
 
-## 8. 文档索引(35 篇)
+## 8. 文档索引
 
 主链:[prep.md](prep.md)(备战)/ [shop.md](shop.md)(商店开画面)/ [battle_wait.md](battle_wait.md)(战斗等待·结算)。
-单选族:[invest_strategy.md](invest_strategy.md) / [invest_env.md](invest_env.md) / [encounter.md](encounter.md) / [supply.md](supply.md) / [megastar.md](megastar.md) / [partner.md](partner.md) / [fortune.md](fortune.md) / [planner.md](planner.md) / [wish_trial.md](wish_trial.md) / [bookcard.md](bookcard.md) / [expert_invite.md](expert_invite.md) / [box_pick.md](box_pick.md)。(原 [equip_pick.md](equip_pick.md) 随选择装备屏误判停用删除,2026-09-22。)
+单选族:[invest_strategy.md](invest_strategy.md) / [invest_env.md](invest_env.md) / [encounter.md](encounter.md) / [supply.md](supply.md) / [planner.md](planner.md) / [bookcard.md](bookcard.md) / [expert_invite.md](expert_invite.md) / [box_pick.md](box_pick.md)。(原 [equip_pick.md](equip_pick.md) 随选择装备屏误判停用删除,2026-09-22。)
 简报与过场:[briefing.md](briefing.md) / [boss_briefing.md](boss_briefing.md) / [plane_transition.md](plane_transition.md) / [plane_detail.md](plane_detail.md) / [plane_intel.md](plane_intel.md) / [wait_one_one.md](wait_one_one.md) / [next_button.md](next_button.md)。
 弹窗与部署:[armory_box.md](armory_box.md) / [consumable_overlay.md](consumable_overlay.md) / [aha_equip_pick.md](aha_equip_pick.md) / [emblem_detail_popup.md](emblem_detail_popup.md) / [item_detail_popup.md](item_detail_popup.md) / [role_detail_overlay.md](role_detail_overlay.md) / [shop_card_detail.md](shop_card_detail.md) / [refresh_odds_popup.md](refresh_odds_popup.md) / [prep_locked_return.md](prep_locked_return.md) / [interrupt_dialog.md](interrupt_dialog.md) / [deploy.md](deploy.md) / [deploy_not_full.md](deploy_not_full.md) / [toast_no_front.md](toast_no_front.md)。
 

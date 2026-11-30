@@ -100,12 +100,8 @@
 | 7 | PickInvestEnv | `cw_action_report/pick_invest_env.py` | `cw_pick_invest_action.py`(两行同指一 op) | `pick_invest_env` | 货币战争-备战 |
 | 8 | PickInvestStrategy | `cw_action_report/pick_invest_strategy.py` | 同上 | `pick_invest_strategy` | 货币战争-备战 |
 | 9 | PickBoxCard | `cw_action_report/zero_writes.py` | `cw_pick_box_card_action.py` | `pick_box_card` | 货币战争-备战 |
-| 10 | PickMegastar | `cw_action_report/zero_writes.py` | `cw_pick_megastar_action.py` | `pick_megastar` | 货币战争-备战 |
 | 11 | PickPlanner | `cw_action_report/pick_planner.py` | `cw_pick_planner_action.py` | `pick_planner` | 货币战争-备战 |
 | 12 | PickSupply | `cw_action_report/pick_supply.py` | `cw_pick_supply_action.py` | `pick_supply` | 货币战争-补给 |
-| 13 | PickPartner | `cw_action_report/zero_writes.py` | `cw_pick_partner_action.py` | `''` | 货币战争-备战 |
-| 14 | PickFortune | `cw_action_report/zero_writes.py` | `cw_pick_fortune_action.py` | `''` | 货币战争-备战 |
-| 15 | PickWishTrial | `cw_action_report/zero_writes.py` | `cw_pick_wish_trial_action.py` | `''` | 货币战争-备战 |
 | 16 | PickStarTome | `cw_action_report/zero_writes.py` | `cw_pick_star_tome_action.py` | `''` | 货币战争-备战 |
 | 17 | PickExpertInvite | `cw_action_report/zero_writes.py` | `cw_pick_expert_invite_action.py` | `''` | 货币战争-备战 |
 | 18 | CloseShop | `cw_action_report/close_shop.py` | `cw_close_shop_action.py` | `''` | 货币战争-备战 |
@@ -167,19 +163,15 @@
 |---|---|---|---|
 | Obs | CwActionObsOp | `cw_obs_action.py` | 重观察动作,口径由 `scope` 选(值域封闭集 = `cw_vocab.OBS_SCOPES`)。scope='in_place'(缺省)= 在当前画面原地重新观察上报,不返回主循环:执行体 = 宿主画面 op `reobserve_in_visit` 的全量观察链(heavy = 一次读全部槽位/装备/羁绊的重型识别,定义见 screen-op.md)重跑,经观察上报链直接写入 game state;零点击零拖拽;自上报 = 零写占位;非终结,执行后当前帧的观察完整度标记为 full(完整帧),决策环原地续跑;重观察时看到事件浮层 = 抛 `CwObsOverlayBail` 返回主循环重分发。scope='outer_loop' = 结束本次画面访问、返回主循环后重新观察:决策环在参数校验步骤之前分支拦截(不经本表派发、不进执行器、不写动作记录)。动作发出侧没有重观察能力 = AssertionError 显式报错(策略器 bug)。 |
 
-**事件线 pick 族(12 行;域 env = `OverlayPickExecEnv`;op 类体内零决策)**:每屏选择动作 = 一个 `CwActionPickXxxOp`,op 内 = 选中点击 → 确认点击(或点卡即选)→ 自上报;**上报形态 = 全族一步到位**(点完确认或点卡即选后立即按成功写完整结果,不先记日志等确认再补写;确认未生效 = 代码 bug,overlay 残留由外循环按当前画面重识别重派)。确认钮不属机械参数 env 传入范围——确认查找与点击 = 动作 op 执行体 `round_by_find_and_click_area`(全族统一;area 缺失 = 显式 round_fail,禁兜底坐标静默点击)。选卡定位终态 = 动作 op 按 idx 从 game state 实体坐标字段自取点击坐标(§1 坐标契约);过渡期形态与例外登记在待跟进事项文件「动作 op 规范违例清偿」条。域载荷逐行 = `idx`(10 行)/`need_select`(巨星)/`branch_type`+`norm_item`(策划)/`unselected`(伙伴)/`match`+`picked`(补给)/`entry_keyword`(投资两屏)。
+**事件线 pick 族(域 env = `OverlayPickExecEnv`;op 类体内零决策)**:每屏选择动作 = 一个 `CwActionPickXxxOp`,op 内 = 选中点击 → 确认点击(或点卡即选)→ 自上报;**上报形态 = 全族一步到位**(点完确认或点卡即选后立即按成功写完整结果,不先记日志等确认再补写;确认未生效 = 代码 bug,overlay 残留由外循环按当前画面重识别重派)。确认钮不属机械参数 env 传入范围——确认查找与点击 = 动作 op 执行体 `round_by_find_and_click_area`(全族统一;area 缺失 = 显式 round_fail,禁兜底坐标静默点击)。选卡定位终态 = 动作 op 按 idx 从 game state 实体坐标字段自取点击坐标(§1 坐标契约);过渡期形态与例外登记在待跟进事项文件「动作 op 规范违例清偿」条。域载荷逐行 = `idx`/`branch_type`+`norm_item`(策划)/`match`+`picked`(补给)/`entry_keyword`(投资两屏)。
 
 | 动作类型 | op 类 | 文件 | 说明 |
 |---|---|---|---|
 | PickEncounter | CwActionPickEncounterOp | `cw_pick_encounter_action.py` | 遭遇节点选卡确认链:点遭遇卡(idx=0 左卡/其余右卡)→ 固定等 0.8s → 「按钮-选择」确认 → 发出即写(值组装 = game state encounter payload 槽所选卡,离屏/越界保留证据不写)。 |
 | PickSupply | CwActionPickSupplyOp | `cw_pick_supply_action.py` | 补给节点选卡确认链:`env.target` 点卡 → 固定等 0.6s → 点「按钮-确认」→ 立即自上报完整结果(owned 规范名 0..n 件 + 单位获得写入 + 装备后果链一口写 + 选卡时点检查);选卡确认零推进(补给节点推进归出战动作 supply_finish)。 |
-| PickMegastar | CwActionPickMegastarOp | `cw_pick_megastar_action.py` | 盛会之星「选中 → 确认」链(`env.need_select` 驱动)→「按钮-确认选择」确认;纯机械单发,确认未落地 = 下一帧观察复检后纠正。 |
-| PickPartner | CwActionPickPartnerOp | `cw_pick_partner_action.py` | 列车同行伙伴确认链:重点选候选(`env.op._pick_point`)→ 固定等 0.7s → 「按钮-确认选择」确认。 |
 | PickPlanner | CwActionPickPlannerOp | `cw_pick_planner_action.py` | 骇入策划确认链:`env.target` 点卡(避开「详情」按钮区的选中点几何归决策半)→ 固定等 1.2s → 「按钮-骇入确认」确认 → 确认点击后立即自上报完整结果(条件分支 rider 先行 → equip 分支入栏+后果链 / upgrade 分支变换窗三态 / unknown 保留证据 / unrouted 兜底零写)。 |
 | PickInvestStrategy | CwActionPickInvestOp | `cw_pick_invest_action.py` | 投资策略屏选择行(与 PickInvestEnv 两行同指一 op):点选中位 → 固定等 0.7s → 点确认钮 → 立即自上报 → 整支走获得链 `gain_invest_strategy`(无效载荷拒绝 → active_strategies 去重追加 → 效果登记表登记 → 效果分派)。 |
 | PickInvestEnv | CwActionPickInvestOp | `cw_pick_invest_action.py` | 投资环境屏选择行(同上共 op):上报 = `param.idx`,名字自 game state `invest_env_opts` 标准名单一源按序号提供 → 整支走获得链 `gain_invest_env`。 |
-| PickFortune | CwActionPickFortuneOp | `cw_pick_fortune_action.py` | 命运卜者强化三选一:点卡(game state `fortune_opts_xy[param.idx]`,缺 = 守卫断言)→「按钮-确认选择」确认 → 自上报(零写)。 |
-| PickWishTrial | CwActionPickWishTrialOp | `cw_pick_wish_trial_action.py` | 祈愿试炼:点卡(`env.target`)→ 点「按钮-确认选择」确认 → 自上报(零写)。 |
 | PickStarTome | CwActionPickStarTomeOp | `cw_pick_star_tome_action.py` | 星徽秘典(点卡即选):选中点击 + 动画等待,零确认步 → 自上报(选卡即离席清槽:消费 star_tome 登记取被点开槽 logic 清;溢出告警在场实机口径不写让实读承接、sim 口径写 empty)。 |
 | PickBoxCard | CwActionPickBoxCardOp | `cw_pick_box_card_action.py` | 武装箱(点卡即选):同上形态;自上报 = 选卡即离席清槽(box_card 登记槽,同上口径)。 |
 | PickExpertInvite | CwActionPickExpertInviteOp | `cw_pick_expert_invite_action.py` | 专家邀请函(点卡即选):idx=-1 = 现金为王(点「卡-现金为王」区,非候选卡槽)。 |
@@ -203,11 +195,7 @@
 | 补给 CwScreenSupplyNode | `cw_screen_supply_node.py` | PickSupply + 刷新链(RefreshSupply,不经注册表) |
 | 投资策略屏 CwScreenInvestStrategy | `cw_screen_invest_strategy.py` | PickInvestStrategy + 逐卡刷新(RefreshInvestCards,不经注册表) |
 | 投资环境屏 CwScreenInvestEnv | `cw_screen_invest_env.py` | PickInvestEnv |
-| 巨星 CwScreenMegastar | `cw_screen_megastar.py` | PickMegastar |
-| 伙伴 CwScreenPartner | `cw_screen_partner.py` | PickPartner |
 | 策划 CwScreenYinLang | `cw_screen_yinlang.py` | PickPlanner |
-| 命运卜者 CwScreenFortune | `cw_screen_fortune.py` | PickFortune |
-| 祈愿试炼 CwScreenWishTrial | `cw_screen_wish_trial.py` | PickWishTrial |
 | 星徽四选一 CwScreenBookcard | `cw_screen_bookcard.py` | PickStarTome |
 | 武装箱四选一 CwScreenBoxPick | `cw_screen_box_pick.py` | PickBoxCard |
 | 专家邀请函 CwScreenExpertInvite | `cw_screen_expert_invite.py` | PickExpertInvite |

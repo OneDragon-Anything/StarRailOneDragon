@@ -60,10 +60,9 @@
 | `currency_war_cv.py` | 备战阶段传统 CV 检测工具 |
 | `cw_back_layout.py` | 后排槽位布局(公式 + CV 实测双通道) |
 | `cw_equipment.py` | 装备视觉识别 |
-| `cw_node_obs.py` | 节点选项观测(遭遇/补给/伙伴 → 类型化 Option) |
+| `cw_node_obs.py` | 节点选项观测(遭遇/补给 → 类型化 Option) |
 | `cw_dream_dance_obs.py` | 梦境交织共舞弹窗读法(纯函数 `read_dream_dance_frame`:`read_prep_frame` 不消费;候选卡带内三子带 OCR——名字/详情/已选择标记 → 候选 + 选中归属 + `orphan_marks` 孤儿标记数;红提示条 → `ready`;bot 画面 op `CwScreenDreamInterweaveSelect` 与画面观察器 `cw_screen_dream_dance_observer.py` 共用) |
 | `cw_node_reader.py` | 节点行类型识别(纯 CV) |
-| `cw_megastar_obs.py` | 巨星候选检测(标签带 OCR + 立绘 SIFT 交叉验证) |
 | `cw_briefing_obs.py` | 简报屏读法:认一遍 `read_briefing_frame`(敌人词缀 + 位面首领 + 敌人难度 + 奇遇伙伴名;只被 `observe_briefing_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_invest_env_obs.py` | 投资环境屏读法:认一遍 `read_invest_env_frame`(三张环境卡的名字 + 整组刷新剩余次数;只被 `observe_invest_env_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_invest_strategy_obs.py` | 投资策略屏读法:认一遍 `read_invest_strategy_frame`(三张策略卡的名字 + 逐卡刷新剩余次数;只被 `observe_invest_strategy_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |

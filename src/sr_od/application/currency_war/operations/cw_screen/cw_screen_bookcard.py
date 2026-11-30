@@ -196,7 +196,7 @@ class CwScreenBookcard(CwOperation):
         register_confirm_arrival(_sess, 'ConfirmTome', _eq_name,
                                  produced_by='CwScreenBookcard')
         # GameState 写端(chosen_tome = 卡名,选卡落地后写;单次逻辑写入,
-        # 申报豁免;CwScreenMegastar chosen_megastar 同式)。候选读取链在役
+        # 申报豁免)。候选读取链在役
         # +建档已登记,tome 非「暂无画面建档」屏——写端自此接通。
         if _sess is not None:
             from sr_od.application.currency_war.kernel.cw_game_state import (

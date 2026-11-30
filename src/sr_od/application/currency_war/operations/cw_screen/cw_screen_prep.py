@@ -126,7 +126,7 @@ if TYPE_CHECKING:
 # 派生桥接)=====
 #: 只收「无决策语义的弹窗/面板」——星徽秘典/补给已 decision 化(关闭即丢
 #: 决策内容,C1 红线),从清场集消失,改走 event_overlay bail → 星徽秘典选卡(CwScreenBookcard)/
-#: CwScreenSupplyNode 消化;投资环境/投资策略/选择伙伴/盛会之星/祈愿试炼
+#: CwScreenSupplyNode 消化;投资环境/投资策略 等交互 overlay
 #: 等交互 overlay 同理,不进派生集。
 ENTRY_OVERLAY_CLOSE: dict[str, str] = {
     spec.screen_name: spec.close_area for spec in derive_clearable()

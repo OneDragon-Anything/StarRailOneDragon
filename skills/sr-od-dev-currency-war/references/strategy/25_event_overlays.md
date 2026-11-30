@@ -1,12 +1,12 @@
 # 25 事件面画面策略(event overlays)
 
-> 画面族 = 节点 overlay 单选画面:货币战争-盛会之星 / 选择伙伴 / 命运卜者强化(cw_fortune_picker)/ 银狼升星(cw_yinlang_star_up)/ 祈愿试炼 / 星徽秘典四选一 / 专家邀请函 / 武装箱弹窗(原选择装备 cw_equip_pick 随该屏误判停用删除,2026-09-22);**能力面** = `docs/develop/sr_od/application/currency_war/screens/README.md` §5.2/§5.5。本篇 = 该画面族的**策略面**。
+> 画面族 = 节点 overlay 单选画面:银狼升星(cw_yinlang_star_up)/ 星徽秘典四选一 / 专家邀请函 / 武装箱弹窗(原选择装备 cw_equip_pick 随该屏误判停用删除,2026-09-22);**能力面** = `docs/develop/sr_od/application/currency_war/screens/README.md` §5.2/§5.5。本篇 = 该画面族的**策略面**。
 > **权威版本** = 正式设计文档(区别于 changes/ 增量迭代稿);**单一源** = 该信息的唯一权威出处;**数字来源标注(四种)**:【注】游戏定义值 /【推】已证推导 /【拟】观测估计 /【拍】用户立场登记值。
 > **投资环境画面已拆独立权威版本篇 = [28_invest_env_screen.md](28_invest_env_screen.md)**(宪法六「一画面一策略文件、一画面一策略文档」,2026-09-23 迁移迭代;策略面/判据/动作全部在彼处,本篇不再适用于该画面)。
 > **投资策略画面已拆独立权威版本篇 = [29_invest_strategy_screen.md](29_invest_strategy_screen.md)**(宪法六「一画面一策略文件、一画面一策略文档」;策略面/判据/动作全部在彼处,本篇不再适用于该画面)。
 > **补给画面已拆独立权威版本篇 = [30_supply_screen.md](30_supply_screen.md)**(宪法六「一画面一策略文件、一画面一策略文档」;策略面/判据/动作全部在彼处,本篇不再适用于该画面)。
 > **遭遇画面已拆独立权威版本篇 = [31_encounter_screen.md](31_encounter_screen.md)**(宪法六「一画面一策略文件、一画面一策略文档」;策略面/判据/动作全部在彼处,本篇不再适用于该画面)。
-> 判据权威定义引用不重复:九接口决策规格 = [13_pick_family.md](13_pick_family.md);事件面目录 E1-E18(18 类事件的编号目录)= [08_events.md](08_events.md);数值单一源在代码。事件画面由外循环分支 handler 分派(overlay 不占备战/商店期动作面)。
+> 判据权威定义引用不重复:逐接口决策规格 = [13_pick_family.md](13_pick_family.md);事件面目录 E1-E18(事件的编号目录)= [08_events.md](08_events.md);数值单一源在代码。事件画面由外循环分支 handler 分派(overlay 不占备战/商店期动作面)。
 
 ## 1. 策略思路/算法概述
 
@@ -18,7 +18,7 @@
 
 | 画面 | 动作 | 判据指针 |
 |---|---|---|
-| 盛会之星/伙伴/命运卜者/策划/祈愿/星徽典籍/专家邀请函 | 选卡(N 选 1;部分带刷新钮) | `13_pick_family.md` 对应接口 + `08_events.md` 事件目录 |
+| 策划/星徽典籍/专家邀请函 | 选卡(N 选 1) | `13_pick_family.md` 对应接口 + `08_events.md` 事件目录 |
 | 武装箱弹窗 | 四选一点卡(经备战执行器 `PickBoxCard` 闭环) | `13_pick_family.md` box 卡判据(`decide_box_card`) |
 | 投资环境(已拆出) | 三选一 + 整组刷新重掷 | [28_invest_env_screen.md](28_invest_env_screen.md) |
 

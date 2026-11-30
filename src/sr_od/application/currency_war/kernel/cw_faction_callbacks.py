@@ -13,9 +13,7 @@
   (旧,新) 对中 equips 有差者(事件通知层);
 - ``on_qualification_changed(gs, old_sets, new_sets, source)``:盯的
   资格名集(弹窗羁绊表 + ENV_BOND_TIER_GRANTS 羁绊,注册表
-  驱动)旧/新(派生存值)→ 判 S1a 跨档
-  (V4.4 的 S1b 巨星重选/S2 伙伴判据随盛会之星/列车同行羁绊消失
-  退役——v4.7 换赛季,见模块头与退役标注;策略批重建);
+  驱动)旧/新(派生存值)→ 判 S1a 跨档;
 - ``on_star_changed(gs, old_star, new_star, source)``:场上银狼星级
   (派生存值,无/1/2/3)→ 判 S3 planner;
 - ``check_env_bond_tier_grants(gs, new_sets, source)``:羁绊档位条件
@@ -31,8 +29,7 @@ level 域同款值回调见 ``cw_levelup_callbacks``(升级连锁调度器,
 宿主挂 ``_write_logic_frame`` level 分支尾)。
 
 判据簿记(住 cw_overlay_register.ScreenChanges sidecar):
-祈愿首达档一次;planner 每费用档一次;占卜屋住 S4 上报点(本模块外);
-(V4.4 巨星跨档无簿记/伙伴无上限两判据随弹窗羁绊退役。)
+planner 每费用档一次。
 """
 from __future__ import annotations
 
@@ -44,25 +41,13 @@ if TYPE_CHECKING:
     )
 
 #: 盯的羁绊 → 跨档弹窗 kind(注册表驱动小表「判据归位」表:羁绊→弹窗
-#: 映射 + 羁绊注册表档位表,零硬编码档线)。
-#: ⚠️ v4.7 换赛季退役:V4.4 两弹窗羁绊盛会之星(megastar,纯上穿无簿记)/
-#: 命运圣杯(wish_trial,首达档一次簿记分键)均入消失档——弹窗机制已
-#: 不存在,表清空退役(S1a 循环骨架保留:表驱动零迭代,策略批按 v4.7
-#: 新弹窗体系重建时按需重新登记)。
+#: 映射 + 羁绊注册表档位表,零硬编码档线)。当前版本没有按羁绊档位弹的
+#: 画面,表为空;新画面出现时在此登记,S1a 循环骨架即生效。
 _FACTION_POPUP_KINDS: dict[str, str] = {}
 
 #: S3 planner 的星级跟踪角色(银狼 LV.999;与 deploy_move 升费分支/
 #: lv999_cost_tier 同名同源;场上同名唯一 =  裁决 1 已登记守卫)。
-#: v4.7 注册表在册,S3 判据不受换赛季影响,保留。
 _PLANNER_CHAR: str = '银狼LV.999'
-
-# (_PARTNER_ANCHOR_CHAR/_PARTNER_FACTION/_MEGASTAR_FIRST_TIER 与 S1b
-#  巨星重选/S2 伙伴判据段随 v4.7 换赛季退役:盛会之星/列车同行羁绊
-#  消失——列车同行伙伴弹窗(姬子·启行在场前提)与巨星重选弹窗机制
-#  均不存在,考古走 git 历史。)
-
-# (S1b/S2 判据段退役,保留 S1a 表驱动循环 + S3 planner + 羁绊档位
-#  条件发放判据(check_env_bond_tier_grants,注册表驱动)。)
 
 
 def _iter_field_units(view) -> list[Unit]:
@@ -84,9 +69,9 @@ def _qualification_sets(view) -> dict[str, set[str]]:
     unit_bond_tags:出身/卡带/星徽全量口径;名不在注册表/未知 → 零标签,
     该名对所有羁绊无资格)。
 
-    watched = 弹窗羁绊表(v4.7 空表,见模块头退役标注) +
-    ENV_BOND_TIER_GRANTS 羁绊(羁绊档位发放判据要按资格计数判档,
-    资格集一并盯;扩容零干扰 = 既有判据只读各自羁绊,不读本扩容集)。
+    watched = 弹窗羁绊表 + ENV_BOND_TIER_GRANTS 羁绊(羁绊档位发放判据
+    要按资格计数判档,资格集一并盯;扩容零干扰 = 既有判据只读各自羁绊,
+    不读本扩容集)。
     """
     from sr_od.application.currency_war.kernel.cw_bond_equips import (
         unit_bond_tags,
@@ -150,14 +135,10 @@ def on_equips_changed(gs, changed_pairs, source: str) -> None:
 def on_qualification_changed(gs, old_sets, new_sets, source: str) -> None:
     """资格集变更回调 → S1a 跨档判据
     (全部资格集判据,判据归位 = 值回调单一源)。
-
-    (V4.4 的 S1b 巨星重选/S2 伙伴判据段随盛会之星/列车同行羁绊消失
-    退役,见模块头退役标注;策略批按 v4.7 新弹窗体系重建。)
     """
     # —— S1a 档位跨越:有弹窗的羁绊资格集大小上穿任一档线,单写至多
     #    一次。无来源排除(合成继承星徽致跨档同弹;经典合成名集合不变
-    #    天然不进本回调)。v4.7:弹窗羁绊表空(盛会之星/命运圣杯消失)
-    #    → 零迭代,S1a 语义随策略批新弹窗体系重建。
+    #    天然不进本回调)。
     from sr_od.application.currency_war.data.cw_traits_data import (
         trait_by_name,
     )
@@ -172,20 +153,9 @@ def on_qualification_changed(gs, old_sets, new_sets, source: str) -> None:
                    if old_n < t <= new_n]
         if not crossed:
             continue
-        if kind == 'wish_trial':
-            fresh = [t for t in crossed
-                     if t not in gs.screen_changes.wish_tiers_fired]
-            if not fresh:
-                continue   # 降档再回:档已弹过,不弹(用户裁定)
-            gs.screen_changes.wish_tiers_fired.update(fresh)
         register_screen_change(
             gs, kind, KIND_SCREEN_NAMES[kind],
             source=f's1a_upcross:{faction}@{source}')
-
-    # (S1b 巨星重选〔chosen_megastar 跌出盛会之星资格集重选〕与 S2 伙伴
-    #  〔列车同行资格集增减 + 姬子·启行在场前提〕两判据段已随 v4.7
-    #  换赛季退役——盛会之星/列车同行羁绊消失,弹窗机制不存在,
-    #  考古走 git 历史。)
 
 
 def on_star_changed(gs, old_star, new_star, source: str) -> None:
@@ -219,8 +189,7 @@ def check_env_bond_tier_grants(gs, new_sets, source: str) -> None:
 
     判定 = **电平 + 每档一次性**(用户裁定 2026-10-24「每个档位只发
     一次奖励」):new_sets 资格计数 ≥ 档位 ∧ (env, bond_tier_{档位})
-    ∉ env_grants_done → 发 1 件;降档再回不重发(祈愿「首达档一次」
-    同口径,本模块祈愿簿记先例)。equips 未观察跳过不标 done,下一次
+    ∉ env_grants_done → 发 1 件;降档再回不重发。equips 未观察跳过不标 done,下一次
     任意板面写自动重试(宁缺勿造守卫住发放原语 grant_env_bond_tier)。
 
     - env 门(active_env 读法沿 cw_env_grants.check_env_streak_grants

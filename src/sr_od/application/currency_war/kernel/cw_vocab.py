@@ -1214,19 +1214,6 @@ class CwActionPickInvestEnvParam:
 
 
 @dataclass
-class CwActionPickMegastarParam:
-    """盛会之星选择(替代 MegastarPick)。"""
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
-    reason: str = ''
-    route_tag: str = field(default='', kw_only=True,
-                           metadata={'action_key_exclude': True})
-
-
-@dataclass
 class CwActionPickChimeraParam:
     """奇兽花园选择面板:选一个奇美拉并确认(招聘面板;道具使用面板 bot 不处置,不会发出本动作)。
 
@@ -1282,19 +1269,6 @@ class CwActionRefreshChimeraParam:
 
 
 @dataclass
-class CwActionPickPartnerParam:
-    """列车同行伙伴选择(替代 PartnerPick)。"""
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
-    reason: str = ''
-    route_tag: str = field(default='', kw_only=True,
-                           metadata={'action_key_exclude': True})
-
-
-@dataclass
 class CwActionPickPlannerParam:
     """骇入策划选择(替代 PlannerPick)。"""
     idx: int
@@ -1321,34 +1295,8 @@ class CwActionPickStarTomeParam:
 
 
 @dataclass
-class CwActionPickWishTrialParam:
-    """祈愿试炼选择(替代裸 int 返回)。"""
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
-    reason: str = ''
-    route_tag: str = field(default='', kw_only=True,
-                           metadata={'action_key_exclude': True})
-
-
-@dataclass
 class CwActionPickBoxCardParam:
     """武装箱选择(替代裸 int 返回)。"""
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
-    reason: str = ''
-    route_tag: str = field(default='', kw_only=True,
-                           metadata={'action_key_exclude': True})
-
-
-@dataclass
-class CwActionPickFortuneParam:
-    """命运卜者强化三选一选择(契约扩员 12→15 新增)。"""
     idx: int
     # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
     #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
@@ -1467,12 +1415,12 @@ CwAction = (
         CwActionOpenBookcardParam | CwActionWearEquipParam | CwActionFurnaceUseParam | CwActionPrivilegeCardUseParam |
         CwActionWrenchUseParam | CwActionPrecisionWrenchUseParam | CwActionStaffProjectorUseParam | CwActionPerfectProjectorUseParam |
         CwActionLuckyTokenUseParam | CwActionStartBattleParam | CwActionOpenShopParam | CwActionPickEventParam |
-        CwActionPickEncounterParam | CwActionPickSupplyParam | CwActionPickInvestStrategyParam | CwActionPickInvestEnvParam | CwActionPickMegastarParam |
+        CwActionPickEncounterParam | CwActionPickSupplyParam | CwActionPickInvestStrategyParam | CwActionPickInvestEnvParam |
         CwActionPickChimeraParam |
         CwActionPickModuleParam |
         CwActionSetDancePartnersParam |
-        CwActionPickPartnerParam | CwActionPickPlannerParam | CwActionPickStarTomeParam | CwActionPickWishTrialParam |
-        CwActionPickBoxCardParam | CwActionPickFortuneParam | CwActionPickExpertInviteParam |
+        CwActionPickPlannerParam | CwActionPickStarTomeParam |
+        CwActionPickBoxCardParam | CwActionPickExpertInviteParam |
         CwActionRefreshNodeOptionsParam | CwActionRefreshSupplyParam | CwActionRefreshInvestCardsParam |
         CwActionRefreshChimeraParam |
         CwActionObsParam
@@ -1491,31 +1439,27 @@ CW_ACTION_TYPES: tuple = (
     CwActionStaffProjectorUseParam, CwActionPerfectProjectorUseParam, CwActionLuckyTokenUseParam,
     CwActionStartBattleParam,
     CwActionOpenShopParam,
-    # 选择族动作化(CwActionPickFortuneParam/
-    # CwActionPickExpertInviteParam = 契约扩员新增;
+    # 选择族动作化(CwActionPickExpertInviteParam = 契约扩员新增;
     # CwActionPickEquipParam 已停用删除——选择装备屏不存在,勿复活)
-    CwActionPickEncounterParam, CwActionPickSupplyParam, CwActionPickInvestStrategyParam, CwActionPickInvestEnvParam, CwActionPickMegastarParam, CwActionPickPartnerParam,
+    CwActionPickEncounterParam, CwActionPickSupplyParam, CwActionPickInvestStrategyParam, CwActionPickInvestEnvParam,
     CwActionPickChimeraParam,
     CwActionPickModuleParam,
     CwActionSetDancePartnersParam,
-    CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickWishTrialParam, CwActionPickBoxCardParam,
-    CwActionPickFortuneParam, CwActionPickExpertInviteParam,
+    CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickBoxCardParam,
+    CwActionPickExpertInviteParam,
     CwActionRefreshNodeOptionsParam, CwActionRefreshSupplyParam, CwActionRefreshInvestCardsParam,
     CwActionRefreshChimeraParam,
     CwActionObsParam,
 )
 
-#: 选择族收敛单表:pick 子类型单表(14 个;原 13 个,
-#: CwActionPickEquipParam 随选择装备屏误判停用删除;后增奇兽花园选择 PickChimera、
-#: 机心巧匠改装 PickModule——单选 + 确认 = pick 族形态),
-#: 供 handler 分派/注册完备测试遍历(四刷新动作走各自既有点击链不入本表;Obs = 观察请求
-#: 语义,不属选择族)。
+#: 选择族收敛单表:pick 子类型单表(单选 + 确认 = pick 族形态;四刷新动作走各自既有点击链
+#: 不入本表;Obs = 观察请求语义,不属选择族),供 handler 分派/注册完备测试遍历。
 PICK_ACTION_TYPES: tuple = (
-    CwActionPickEncounterParam, CwActionPickSupplyParam, CwActionPickInvestStrategyParam, CwActionPickInvestEnvParam, CwActionPickMegastarParam, CwActionPickPartnerParam,
+    CwActionPickEncounterParam, CwActionPickSupplyParam, CwActionPickInvestStrategyParam, CwActionPickInvestEnvParam,
     CwActionPickChimeraParam,
     CwActionPickModuleParam,
-    CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickWishTrialParam, CwActionPickBoxCardParam,
-    CwActionPickFortuneParam, CwActionPickExpertInviteParam,
+    CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickBoxCardParam,
+    CwActionPickExpertInviteParam,
 )
 
 

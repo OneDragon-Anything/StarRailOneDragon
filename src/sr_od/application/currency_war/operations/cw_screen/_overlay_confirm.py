@@ -1,10 +1,10 @@
 """select-and-confirm overlay 通用收尾助手(bug#1 缓解 + 机械确认发出)。
 
-货币战争事件节点(巨星/补给/遭遇/投资环境/投资策略/未达上限)都是同一交互结构:
+货币战争事件节点(补给/遭遇/投资环境/投资策略/未达上限)都是同一交互结构:
 点选项选中 → 点确认推进。旧 handler 曾普遍「点了就 ``round_success``」不观察 →
 bug#1(``before_screenshot`` 移光标 → click 落空)/隐藏多步 overlay → overlay 不关 →
-外层 loop 反复重跑本节点 → 卡到 MAX_ITER 才超时(伙伴 overlay reset 根因同类;
-write-operation skill「反模式:点了≠成了」)。
+外层 loop 反复重跑本节点 → 卡到 MAX_ITER 才超时
+(write-operation skill「反模式:点了≠成了」)。
 
 本模块给这类 handler 统一收尾:确认点击带 bug#1 ``mouse_move`` 缓解 + 固定等待,
 机械部分完成即结束本次访问 ``round_retry``(观察驱动)。**不做落地判定**(用户裁定:
@@ -12,7 +12,7 @@ write-operation skill「反模式:点了≠成了」)。
 发出即职责完成,调用方不问成败):
 overlay 关没关由调用方节点下一轮重入的入口观察裁决——重入时入口词不在 = 已离开
 本画面 → success 结束本次访问(重入观察出口,先例 = ``cw_entry_start`` 守卫
-``_handle_entry_popup_spec`` / megastar 循环顶「已离开本节点画面?」同化先例);
+``_handle_entry_popup_spec``);
 仍在 = 基于新观察重做确认动作(计 ``node_max_retry_times`` 预算,耗尽 FAIL
 bail = 有界终止单)。success/retry = 轮次流转语义,非动作成败回执。
 
@@ -56,10 +56,7 @@ def register_confirm_arrival(session: 'StrategySession | None', op: str, item: s
       其入栏/后果分支由 ``report_action_pick_supply_param`` 即时单相一口写);
     - ConfirmStrategy:本函数零写——投资策略选择事实经动作落地获得链写
       (动作 op 即时上报 → gain_invest_strategy,权威版本 = kernel/
-      cw_gain_chain.py 模块 docstring;原 handler 确认写点已停用);
-    - ConfirmMegastar/ConfirmPartner:本函数零写——chosen_* 写端 = 各
-      handler 的 ``GameState.write_logic``(选择落地即写,cw_screen_megastar
-      /cw_screen_partner)。
+      cw_gain_chain.py 模块 docstring;原 handler 确认写点已停用)。
 
     best-effort:session 缺失 / infra 异常不阻塞确认收尾(选角色分支=
     专家入池状态登记归获得链 advisor 道与选卡上报,本函数不管池状态,
@@ -103,7 +100,7 @@ def emit_overlay_confirm(
     零验证形态(用户裁定:动作层不做效果验证,判效归下一帧观察)(用户裁定,替换原 ``confirm_and_verify`` 的
     「点后重截验入口词消失」判效半):
 
-    - 确认点击带 ``mouse_move``(防吞点击,partner reset 根因同类)。
+    - 确认点击带 ``mouse_move``(防吞点击)。
     - ``press_time``:按下时长;默认 0.1(框架默认)。输入管线半死态短按下
       可能不被采样(prep_actions 出战重发 0.15 人工解锁实证),需要者显式传入。
     - 确认后固定等待 ``confirm_wait``(确认关闭动画,固定时长口径)→ 无条件

@@ -38,11 +38,10 @@ supply/encounter/box/晶矿面板)→ 状态容器各 opts 槽(经 ``cw_screen_r
 **overlay 触发层**(终态):判据 = kernel 值回调
 (cw_faction_callbacks,deployed 逻辑写尾)→ 状态容器登记
 (gs.screen_changes.pending)→ 呈现(问询时点懒呈现 + advance 纯转移
-尾 + 节点窗起点,压住底层画面,选完返回)。一期目录:巨星/planner
-(状态容器值回调判据)、开箱/专家/星徽(open_* 上报直登)、占卜屋/伙伴/
-祈愿/阿哈(判据/选卡上报)。无 sim 观察分支族(partner/fortune/
-wish_trial/star_tome/aha)呈现即卡 observe → 消费 + 逐 kind 披露,
-等观察分支接通调用后再呈现。
+尾 + 节点窗起点,压住底层画面,选完返回)。一期目录:planner
+(状态容器值回调判据)、开箱/专家/星徽(open_* 上报直登)、阿哈
+(判据/选卡上报)。无 sim 观察分支族(star_tome/aha)呈现即卡
+observe → 消费 + 逐 kind 披露,等观察分支接通调用后再呈现。
 
 **确定性**:后端自有采样全部由 seed 派生(:func:`stream_rng` 流键,
 键形沿用旧引擎模块号坐标系);动作分支采样(炉/骇客改件/晶矿/刷新)
@@ -89,7 +88,6 @@ from sr_od.application.currency_war.kernel.cw_env_grants import (
 )
 from sr_od.application.currency_war.kernel.cw_events import (
     EncounterOption,
-    MegastarOption,
     PlannerOption,
     SupplyOption,
 )
@@ -142,7 +140,6 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     NodeKey,
     OreSight,
     ShopPayload,
-    _row_unit_tags,
     clear_pending_loss,
     effective_node_pos,
     node_kind_of,
@@ -230,10 +227,6 @@ from sr_od.application.currency_war.kernel.cw_screen_report.invest_strategy impo
     CwScreenInvestStrategyObs,
     report_screen_invest_strategy_obs,
 )
-from sr_od.application.currency_war.kernel.cw_screen_report.megastar import (
-    CwScreenMegastarObs,
-    report_screen_megastar_obs,
-)
 from sr_od.application.currency_war.kernel.cw_screen_report.planner import (
     CwScreenPlannerObs,
     report_screen_planner_obs,
@@ -297,7 +290,6 @@ SCREEN_PLANE_TRANSITION: str = '货币战争-位面过渡'
 SCREEN_PLANE_INTEL: str = '货币战争-位面详情'
 SCREEN_BOX: str = '货币战争-备战-武装箱选择'
 SCREEN_EXPERT: str = '货币战争-备战-专家邀请函'
-SCREEN_MEGASTAR: str = '货币战争-盛会之星'
 SCREEN_PLANNER: str = '货币战争-银狼升星'
 #: 战斗窗口呈现屏(sim 结算瞬时完成;战斗等待动画窗属实机时间维)。
 #: 档名取流程消费面 = 「货币战争-结算」(currency_war_settlement.yml,
@@ -1544,7 +1536,7 @@ AFFIX_SAMPLE_COUNT: int = 3
 #: 模态屏族(选卡/弹窗呈现态; dismiss 事件返回底层屏)。
 _MODAL_SCREENS: frozenset[str] = frozenset({
     SCREEN_INVEST_ENV, SCREEN_INVEST_STRATEGY, SCREEN_BOX, SCREEN_EXPERT,
-    SCREEN_MEGASTAR, SCREEN_PLANNER, SCREEN_SHOP, SCREEN_PLANE_INTEL,
+    SCREEN_PLANNER, SCREEN_SHOP, SCREEN_PLANE_INTEL,
 })
 
 #: sim 不可呈现浮层的「在场识别标志」(画面档 → 识别标志 area 集;3.4 联调 visible
@@ -1613,7 +1605,7 @@ class SimRunResult:
 #: 分歧申报见 :meth:`SimBackend._on_open_tome`)。
 ADVANCE_TRIGGER_KINDS: frozenset[str] = frozenset({
     '', 'node_advance', 'battle_resolve', 'battle_skip', 'open_box',
-    'pick_box_card', 'pick_megastar', 'pick_planner', 'pick_supply',
+    'pick_box_card', 'pick_planner', 'pick_supply',
     'pick_invest_env', 'pick_invest_strategy', 'spy_shop_refresh',
     'pick_encounter', 'refresh_invest_env', 'refresh_invest_strategy',
     'open_tome',
@@ -1908,8 +1900,8 @@ class SimBackend:
         问询时点呈现检查(事实事件槽停用后的
         sim 懒呈现位):答身份前先查状态容器登记 pending——动作上报内已
         register 的条目在此压上模态(等价实机「动作落地即弹」,时点 =
-        宿主返回后的首次身份问询)。呈现门/消费披露族语义同
-        :meth:`_present_pending_overlay`(fortune 门判当前底层)。
+        宿主返回后的首次身份问询)。呈现门/消费披露族语义见
+        :meth:`_present_pending_overlay`。
         """
         self._maybe_finish_wait()
         self._sync_shop_record()
@@ -2448,8 +2440,6 @@ class SimBackend:
         elif decl.trigger == 'open_tome':
             # 开件拍代清席分支(sim 无星徽弹窗呈现面;分歧申报在 handler)。
             self._on_open_tome(decl.slots)
-        elif decl.trigger == 'pick_megastar':
-            self._on_overlay_picked('megastar')
         elif decl.trigger == 'pick_planner':
             self._on_overlay_picked('planner')
         elif decl.trigger == 'pick_supply':
@@ -3302,61 +3292,40 @@ class SimBackend:
             return
         self._dismiss_modal()
 
-    def _present_pending_overlay(self, fortune_base: str | None = None) -> None:
+    def _present_pending_overlay(self) -> None:
         """overlay 呈现检查(数据源 = 状态容器登记
         ``gs.screen_changes.pending``,旧私有队列呈现面已停用——
         队列本体随评估器归 3.5 清扫;呈现时机不变 = advance/步界检查)。
 
-        ``fortune_base`` = fortune 呈现门的底层判据屏(缺省 = 当前
-        ``_screen``;节点窗起点传**目标底层**——当前屏仍是旧结算屏,判当前
-        会吞掉后续呈现)。
-
         逐 kind 呈现门(overlay 生命周期契约(sim 消费)):
 
-        - megastar:模态 + 候选写状态容器(场上盛会之星资格成员,含持徽
-          贡献——候选语义 = 判据资格集同源);
         - planner:模态 + 候选写状态容器(按现费用档合成两卡,
           ``_present_planner_options``;实机选项桶 = OCR 写点,sim 经
           生成器 ``gen_planner`` 回读同槽);
         - box_card/expert_invite:open_box/open_bookcard 的 advance 分派
           已呈现对应模态(候选写入在各自过程),本检查幂等守卫;
-        - fortune:**逐 kind 呈现门**——仅底层 = 备战时收尾消费
-          (用户确认:下一节点非备战时推迟,选完进备战
-          先弹,不压补给/遭遇屏);底层非备战 = 条目存活等待;
-        - aha/partner/fortune(备战底层时)/wish_trial/star_tome:无
-          sim 呈现面族(aha 无独立画面档,实机 = 备战识别标志特殊规则点
-          首件;其余画面 op 无 sim 观察分支,呈现即卡 observe 重试;
-          partner 候选可自资格集算,候观察分支接通调用后再呈现)→ 消费 +
-          **逐 kind 披露**(披露键含 kind,多 kind 同帧各自留痕)。
+        - aha/star_tome:无 sim 呈现面族(aha 无独立画面档,实机 = 备战
+          识别标志特殊规则点首件;star_tome 画面 op 无 sim 观察分支,呈现即卡
+          observe 重试)→ 消费 + **逐 kind 披露**(披露键含 kind,多 kind
+          同帧各自留痕)。
 
         模态叠模态守卫(原语义):当前已在模态屏 = 推迟(返回后再查)。
         """
         pending = list(self.gs.screen_changes.pending)
-        _fortune_base = self._screen if fortune_base is None else fortune_base
         for entry in pending:
             kind = entry.kind
             if self._screen in _MODAL_SCREENS:
                 return   # 模态中:全部推迟(选完返回后再查)
-            if kind == 'fortune' and _fortune_base != SCREEN_PREP:
-                continue   # 呈现门:底层非备战,条目存活等待()
-            if kind in ('aha', 'partner', 'fortune', 'wish_trial',
-                        'star_tome'):
+            if kind in ('aha', 'star_tome'):
                 # 无 sim 呈现面族:aha 无独立画面档(实机 = 备战识别标志特殊
-                # 规则点首件);partner/fortune/wish_trial/star_tome 选项
-                # 注册表缺位且画面 op 无 sim 观察分支(呈现即卡 observe
-                # 重试;partner 候选可自资格集算,候 sim 观察分支接通调用后再呈现)
-                # → 消费 + 披露(fortune 呈现门语义保留:底层非备战时
-                # 上方 continue 使条目存活)。
+                # 规则点首件);star_tome 选项注册表缺位且画面 op 无 sim 观察
+                # 分支(呈现即卡 observe 重试)→ 消费 + 披露。
                 consume_screen_change(self.gs, kind)
                 # 逐 kind 披露(键含 kind,多 kind 同帧不互吞)。
                 self.disclosures[f'{OVERLAY_PARAM_PENDING}:{kind}'] = (
                     'aha_auto_consumed' if kind == 'aha'
                     else f'{kind}_options_unmodeled')
                 continue
-            if kind == 'megastar':
-                self._present_modal(SCREEN_MEGASTAR)
-                self._present_megastar_options()
-                return
             if kind == 'planner':
                 self._present_modal(SCREEN_PLANNER)
                 self._present_planner_options()
@@ -3372,23 +3341,6 @@ class SimBackend:
             self.disclosures[f'{OVERLAY_PARAM_PENDING}:{kind}'] = \
                 'unpresentable_kind'
 
-    def _present_megastar_options(self) -> None:
-        """巨星候选写状态容器(候选 = 场上盛会之星角色,含持星徽贡献;选项
-        坐标 = sim 合成坐标,身份键无画面语义)。"""
-        cands: list[MegastarOption] = []
-        _view = self.gs.deployed.value
-        for sub in (_view.front_slots if _view is not None else (),
-                    _view.back_slots if _view is not None else ()):
-            for unit in (sub or []):
-                if unit is None:
-                    continue
-                if '盛会之星' in _row_unit_tags(unit):
-                    cands.append(MegastarOption(
-                        idx=len(cands), char_id=unit.char_id,
-                        xy=((len(cands) + 1) * 10, 10)))
-        report_screen_megastar_obs(self.gs, CwScreenMegastarObs(
-            in_node=True, options=cands))
-
     def _present_planner_options(self) -> None:
         """planner 两卡候选写状态容器(呈现即写槽;写通道 =
         ``report_screen_planner_obs``,与实机观察上报同一条——写通道铁律,
@@ -3402,8 +3354,7 @@ class SimBackend:
         与实机 ``_observe_live`` 恒两卡同形。
 
         为何呈现时写:观察生成器 ``gen_planner`` 只回读本槽——槽无写端
-        则恒空,画面 op 决策无候选(同族样板 = ``_present_megastar_options``:
-        模态呈现与候选合成成对)。
+        则恒空,画面 op 决策无候选(模态呈现与候选合成成对)。
         """
         tier = effective_cost(self.gs, _LV999_ID)
         if tier < 5:
@@ -3809,8 +3760,8 @@ class SimBackend:
                                 evidence=sim_evidence(tag),
                                 sig=obs_sig(group_id=f'sim:{tag}'))
         # 环境直发策略取卡插入位置(策略大师数量分支):进窗事实点在窗口幂等守卫内(重放不双发,定时道具/
-        # 开盒/boss 先例位);禁置 _node_window_target_base(纯判定契约)
-        # 与 _present_offer_or_node_screen(幂等守卫区段外,resume 复走
+        # 开盒/boss 先例位);禁置 _present_offer_or_node_screen
+        # (幂等守卫区段外,resume 复走
         # 双发面)。direct 插入位置查询 = kernel ENV_POOL_REWRITE 单一源
         #(表外环境 get None = 无直发的合法语义,登记残缺归评审把关,
         # 空条目闸已随校验治理移除);当前节点 ==
@@ -4103,38 +4054,17 @@ class SimBackend:
             self._apply_strategy_plane_start_shop_rewrite(plane, r)
         # overlay 呈现检查(旧引擎收尾序:overlay 先于 offer;呈现压住
         # 节点屏,选定经 _dismiss_modal 恢复位复走 offer 检查——让路
-        # 不吞 offer 槽)。修正:fortune
-        # 呈现门判**目标底层**(节点窗起点即将呈现的屏)而非当前
-        # _screen——窗起点时 _screen 仍是旧结算屏(判当前则门恒
-        # continue 吞掉后续呈现,resume 悬挂);battle/reward 目标 =
-        # 备战(fortune 收尾),supply/遭遇 = 节点屏(条目存活)。
-        # resume='offer' 仅在实际压上模态时置(纯门存活零呈现 = 不置,
+        # 不吞 offer 槽)。
+        # resume='offer' 仅在实际压上模态时置(零呈现 = 不置,
         # 防无模态消费掉 resume 位);offer 槽屏(模态)在场 = overlay
         # 推迟到选卡后(present 幂等序:overlay 优先,offer 恢复查)。
         if self.gs.screen_changes.pending:
             _base = self._screen
-            self._present_pending_overlay(
-                fortune_base=self._node_window_target_base())
+            self._present_pending_overlay()
             if self._screen != _base:
                 self._window_resume = 'offer'
                 return
         self._present_offer_or_node_screen()
-
-    def _node_window_target_base(self) -> str:
-        """节点窗起点即将呈现的底层屏(不执行呈现,仅判定 fortune 门)。
-
-        2026-10-29 呈现改造后所有节点类型的窗起点底层恒备战档(节点
-        弹窗都是备战上的模态),offer 槽命中例外(投资策略屏,非备战侧,
-        fortune 条目存活等待);策略延时 offer 到期同例外(同一呈现通道
-        的模态,门判定与固定日程同待遇——overlay 先行时 fortune 条目
-        不被本窗消费)。"""
-        plane, r = self._node_pos()
-        active_env = self.gs.active_env.value
-        if offer_slots(plane, r, active_env):
-            return SCREEN_INVEST_STRATEGY
-        if self._has_due_extra_offer():
-            return SCREEN_INVEST_STRATEGY
-        return SCREEN_PREP
 
     def _has_due_extra_offer(self) -> bool:
         """策略延时 offer 到期条目在队列(呈现门判定位,零副作用):

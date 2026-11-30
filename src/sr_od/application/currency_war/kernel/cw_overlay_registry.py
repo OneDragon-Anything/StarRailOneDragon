@@ -95,29 +95,7 @@ class OverlaySpec:
 #: 注册表(唯一枚举点)。声明序 = UPPER_SCREENS 派生段顺序(与迁移前常量
 #: 逐位一致);C 面派发序用 dispatch_priority 字段表达,与声明序无关。
 OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
-    # ── decision(9 条;= 现 director bail 清单成员,C1 红线 closable=False)──
-    OverlaySpec(
-        screen_name='货币战争-列车同行',
-        anchor_area='标识-选择伙伴',
-        semantic=SEMANTIC_DECISION,
-        handler_id='CwScreenPartner',
-        close_action=CLOSE_ACTION_HANDLE,
-        dispatch_priority=2,
-        recovery_exit=RECOVERY_HANDLE,
-        bail_tag='partner',
-    ),
-    OverlaySpec(
-        screen_name='货币战争-祈愿试炼',
-        anchor_area='标识-祈愿试炼',
-        semantic=SEMANTIC_DECISION,
-        handler_id='CwScreenWishTrial',
-        close_action=CLOSE_ACTION_HANDLE,
-        # 派发序:必须在道具详情(19,未激活)之前——祈愿选项名含「聘用书」,
-        # 曾被道具详情分支截胡(实机死循环已实测确认);序提前后负条件即不需要
-        dispatch_priority=11,
-        recovery_exit=RECOVERY_HANDLE,
-        bail_tag='wish_trial',
-    ),
+    # ── decision(C1 红线 closable=False)──
     OverlaySpec(
         screen_name='货币战争-遭遇节点',
         anchor_area='标识-遭遇节点',
@@ -152,20 +130,6 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         # 退出 op 不再内联(处理单一源在画面 op)
         recovery_exit=RECOVERY_BACK_BUTTON,
         bail_tag='invest_env',
-    ),
-    OverlaySpec(
-        screen_name='货币战争-盛会之星',
-        anchor_area='标识-盛会之星',
-        semantic=SEMANTIC_DECISION,
-        handler_id='CwScreenMegastar',
-        close_action=CLOSE_ACTION_HANDLE,
-        dispatch_priority=3,
-        # ⚠️ 待办更新(2026-09-13 退局调度器架构):旧「退出 op 盛会之星分支
-        # 直点门图标」已删——本画面由 loop 分发 CwScreenMegastar 处理(选候选
-        # +确认)。recovery_exit=esc 与实际恢复出口(点候选+确认离开)不符的
-        # 元数据修正仍按原待办待 D 面统一切换时一并重推
-        recovery_exit=RECOVERY_ESC,
-        bail_tag='megastar',
     ),
     # display/system 交替段(声明序对齐 UPPER_SCREENS 派生段)
     # 展示型奖励总览:环入口可一键关(清场派生集成员,A 面消费)
@@ -413,7 +377,7 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
     # ── 未激活条目(active=False,待实机建档)──
     # 道具详情弹窗(聘用书类 modal):现 cw_loop 0e3 裸 OCR 分支;建档后
     # screen_name/anchor_area 取建档终值(id_mark 用独有标题行),判定坍缩
-    # 为单 area 识别标志。派发序必须在祈愿试炼(11)之后(祈愿选项名含「聘用书」)。
+    # 为单 area 识别标志。
     OverlaySpec(
         screen_name='货币战争-道具详情弹窗',
         anchor_area='',

@@ -80,7 +80,7 @@ sim 是**游戏本体的单局模拟器**（「游戏后端」），不是策略
 
 ### 3.1 状态与档名
 
-状态 = （screen_info 档名，子态载荷）。档名权威 = `assets/game_data/screen_info` 各建档；代码层档名常量 = `cw_sim_backend` 的 `SCREEN_*` 常量群（备战/开商店/简报/投资环境/投资策略/补给/遭遇节点/BOSS简报/位面过渡/武装箱/专家邀请函/盛会之星/银狼升星/结算/大厅）。**子态不设独立档名**：晶矿子态（`PREP_SUB_ORE`）与开局补给等待变体（`PREP_SUB_WAIT_ONE_ONE`）= 备战档载荷，由该档名生成器内部分派观察产物（§6.4）。
+状态 = （screen_info 档名，子态载荷）。档名权威 = `assets/game_data/screen_info` 各建档；代码层档名常量 = `cw_sim_backend` 的 `SCREEN_*` 常量群（备战/开商店/简报/投资环境/投资策略/补给/遭遇节点/BOSS简报/位面过渡/武装箱/专家邀请函/银狼升星/结算/大厅）。**子态不设独立档名**：晶矿子态（`PREP_SUB_ORE`）与开局补给等待变体（`PREP_SUB_WAIT_ONE_ONE`）= 备战档载荷，由该档名生成器内部分派观察产物（§6.4）。
 
 ### 3.2 转移源两类
 
@@ -146,10 +146,8 @@ sim 是**游戏本体的单局模拟器**（「游戏后端」），不是策略
 ### 4.2 目录
 
 - **开箱 / 专家邀请函 / 星徽四选一**：动作触发——`open_box` / `open_bookcard` / `open_tome` 上报内直登（kind = `box_card` / `expert_invite` / `star_tome`，成功分支才登；`open_box`/`open_tome` 登记携被点开槽 `PendingScreen.slot`，供选卡上报清槽定位——箱在 sim 经共享 `pick_box_card` 上报同一行清席，典籍在 sim 无选卡拍、由后端开件拍代清）；开箱的候选生成走 `report_screen_box_pick_obs` 同名通道。
-- **巨星（盛会之星）**：判据 = deployed 逻辑写尾的资格集上穿（**逐次上穿即弹,无簿记去重**——ScreenChanges 侧栏簿记仅 wish/planner/fortune 三族;阈值语义源 = `data/cw_factions.py` tiers），一局可多次。
 - **planner（银狼升星）**：判据 = deployed 逻辑写尾的银狼星级回调（每费用档一次，簿记 = `planner_tiers_fired`）。
-- **命运卜者（占卜屋强化）**：判据 = 占卜屋 settle_confirm 上报登记；**呈现门** = 底层备战才收尾（下一节点非备战时条目存活等待）。
-- **列车同行 / 祈愿试炼 / 阿哈装备**：判据/选卡上报登记；**sim 无呈现面族**（画面 op 无 sim 观察路径，呈现即卡 observe 重试）→ 懒呈现位消费 + 逐 kind 披露（披露键 = `cw_sim_overlay.OVERLAY_PARAM_PENDING:{kind}`）；partner 候选可自资格集算，待 sim 观察路径接入调用后再呈现。这是**数据缺口不是架构豁免**：补观察路径后逐个落呈现，架构面（登记/呈现/返回）零改动。
+- **阿哈装备 / 星徽秘典选卡**：判据/选卡上报登记；**sim 无呈现面族**（画面 op 无 sim 观察路径，呈现即卡 observe 重试）→ 懒呈现位消费 + 逐 kind 披露（披露键 = `cw_sim_overlay.OVERLAY_PARAM_PENDING:{kind}`）。这是**数据缺口不是架构豁免**：补观察路径后逐个落呈现，架构面（登记/呈现/返回）零改动。
 
 ## 5. 状态容器字段判据
 
@@ -208,7 +206,7 @@ sim 是**游戏本体的单局模拟器**（「游戏后端」），不是策略
 
 声明契约四条：
 
-1. **trigger 封闭集**：单一源 = `sim/cw_sim_backend.py::ADVANCE_TRIGGER_KINDS`（advance 分派表键集），过程类含：`node_advance`（节点推进）/ `battle_resolve`（战斗结算）/ `battle_skip`（免战跳过,免战牌建模批）/ `open_box` / `open_tome` / `pick_box_card` / `pick_megastar` / `pick_planner` / `pick_supply` / `pick_invest_env` / `pick_invest_strategy` / `pick_encounter` / `spy_shop_refresh` / `refresh_invest_env` / `refresh_invest_strategy`。准入判据 = 写端归属：上报函数/获得链已写的后果（腾位/离屏/动作直接后果）不进 trigger；只有后端专属的过程（经济结算/队列出队/候选采样/排除集簿记——实机里「游戏自己算」的部分）才进；写端全在上报侧的动作（开书册卡/关店/五类零写选卡〔星徽秘典选卡的清槽写亦在上报内〕）= `''` 纯转移。例外 `open_tome`：sim 无星徽弹窗呈现面、选卡拍不存在，占席件清席为后端专属过程（实机侧清席归选卡上报，两域时点分歧申报见 action-op.md §4 #19 行）；声明 `slots` 携被点开槽（`WorldDecl.slots` 按动作分档：`open_tome`/`open_box` = 备战栏物理槽 1 基单元素）。值零新词，沿用动作名。
+1. **trigger 封闭集**：单一源 = `sim/cw_sim_backend.py::ADVANCE_TRIGGER_KINDS`（advance 分派表键集），过程类含：`node_advance`（节点推进）/ `battle_resolve`（战斗结算）/ `battle_skip`（免战跳过,免战牌建模批）/ `open_box` / `open_tome` / `pick_box_card` / `pick_planner` / `pick_supply` / `pick_invest_env` / `pick_invest_strategy` / `pick_encounter` / `spy_shop_refresh` / `refresh_invest_env` / `refresh_invest_strategy`。准入判据 = 写端归属：上报函数/获得链已写的后果（腾位/离屏/动作直接后果）不进 trigger；只有后端专属的过程（经济结算/队列出队/候选采样/排除集簿记——实机里「游戏自己算」的部分）才进；写端全在上报侧的动作（开书册卡/关店/五类零写选卡〔星徽秘典选卡的清槽写亦在上报内〕）= `''` 纯转移。例外 `open_tome`：sim 无星徽弹窗呈现面、选卡拍不存在，占席件清席为后端专属过程（实机侧清席归选卡上报，两域时点分歧申报见 action-op.md §4 #19 行）；声明 `slots` 携被点开槽（`WorldDecl.slots` 按动作分档：`open_tome`/`open_box` = 备战栏物理槽 1 基单元素）。值零新词，沿用动作名。
 2. **`node_advance` 的 `next_screen` 推导**：权威源 = kernel 后继原语 `sequence_next`（`kernel/cw_node_schedule.py`，带场字段现值参）+ `effective_node_pos`（`kernel/cw_game_state.py`，推进落账后的生效序位）。规则序：`sequence_next` 无后继（超出建模域）→ 局终声明事件式 `''`（`reason='match_end'`，零写入零效果 tick）→ 位面切换轮优先（`货币战争-位面过渡`）→ 新节点窗稳态屏（`window_stable_screen_now` 族：battle/reward→开商店档、supply→补给、encounter→遭遇节点、boss→BOSS 简报、1-1→备战档）。禁读状态容器 `gs.node` 作推导口——它是观察镜像，不随推进变。
 3. **喂入契约**：转移动作 op 在自上报出口紧跟一行 `cw_sim_ports.declare_world(outcome.world_decl)`（一次动作多支上报 = 每支上报出口各自紧跟一行；round 结果 `data` 携带最后一份声明）；非转移动作 `world_decl` 恒 None，无喂入行。端口未装配 = no-op（实机零行为变化）；`decl is None` 端口层直返。
 4. **消费与对账**（`SimBackend.advance(decl)`）：按 `decl.trigger` 分派状态副本过程/画面呈现（19 转移动作全量在表；`''` = 纯画面转移，按 `next_screen` 推进）；完成后按 `decl.next_screen` 等值对账——断言对象 = 状态机**底层稳态画面**（让路恢复位消费完、overlay 弹完后的落点屏）；建模内失配豁免三类（overlay 登记已登记 pending / offer 呈现 / 节点窗让路）断言延后至稳态补验；`next_screen=''` 预测局终，断言载体 = `done` 为真 ∧ 呈现大厅屏（局终无下一画面，不走字面等值）。断言不等且不在豁免集 = `disclosures` 缺陷保留证据不停机（声明与状态机漂移的早期警报）。`trigger` 集外值 = ValueError 显式报错（构造点漂移 = 接入调用 bug，禁静默）。

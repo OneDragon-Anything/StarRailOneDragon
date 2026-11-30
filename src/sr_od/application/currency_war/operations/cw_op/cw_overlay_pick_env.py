@@ -13,7 +13,7 @@
 后直调自己的上报函数 ``report_action_pick_<snake>_param``
 (``kernel/cw_action_report``,零写族落 zero_writes)——与 buy_card 等
 其它动作 op 同一执行契约,状态容器写语义单点 = 各上报函数,零证据标志零重入
-裁决补写面。partner 确认点读缺的 retry 旁路分支未发确认点击,不上报。
+裁决补写面。
 
 体迁契约(零行为):各 op 类 run 体 = 现役 overlay act 确认链逐字迁移,
 接收者 ``self``→``env.op``、机械参数→env 字段两处归一;轮次结果(确认链
@@ -42,9 +42,8 @@ class OverlayPickExecEnv:
     已收敛屏停喂;全族收敛后删字段)、``picked`` = 选定快照(到账登记
     输入)、``unselected`` = 未选中提示在场实证。
     ``need_select`` = 选中半开关
-    (True = 先点候选选中再确认,点击坐标各 op 自取——巨星 = 状态容器
-    ``megastar_opts[param.idx].xy``(选择坐标观察上报收敛),其余过渡期屏 =
-    ``target``;False = 跳过选中直发确认)。
+    (True = 先点候选选中再确认,点击坐标各 op 自取——取自状态容器的选项
+    坐标域〔选择坐标观察上报〕;False = 跳过选中直发确认)。
     ``round_result`` = 旁路回传(确认链末步 ``round_*`` 产物;op 自身
     round 结果恒成功不携带语义),op 类写;现行两 node 宿主画面 op 均不
     消费本字段(循环推进按宿主自身形态返回 round_wait),保留作分派面
@@ -66,8 +65,7 @@ class OverlayPickExecEnv:
     target: Any = None        # 已停用(选择坐标观察上报收敛,已收敛屏停喂;
     #             全族收敛后删字段;其余屏过渡期在用)——历史语义:Point|None
     #             点卡定位点(决策半从 screen_info/OCR 现算)
-    need_select: bool = False  # True = 先点候选选中再确认(巨星选中半;
-    #             点击坐标取源见类 docstring need_select 句)
+    need_select: bool = False  # True = 先点候选选中再确认(点击坐标取源见类 docstring need_select 句)
     picked: dict | None = None
     unselected: bool = False
     branch_type: str = ''        # 策划分支类型载荷(decision 半 classify_planner_branch 产物)

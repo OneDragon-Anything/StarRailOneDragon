@@ -175,7 +175,7 @@ class CwScreenTeaBreak(CwOperation):
         pt = self._gs_point(idx, len(opts))
         log.info('[cw-tea] 首页选卡 idx=%s %s → 点按钮 %s',
                  idx, opts[idx], pt)
-        self.ctx.controller.mouse_move(pt)   # 防吞点击(先例 = cw_pick_partner_action)
+        self.ctx.controller.mouse_move(pt)   # 防吞点击(动态坐标点击链统一先 mouse_move 再 click)
         self.ctx.controller.click(pt)
         return self.round_success('首页选卡已点,回观察重判态', wait=1.2)
 

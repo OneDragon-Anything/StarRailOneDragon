@@ -712,7 +712,7 @@ class ExogenousEvent:
     round_num: int = 0
     kind: str = ""                  # node_enter/popup/briefing/event_choice/level_up(收敛到
     # 有生产者的值,git 历史):前三种见 22/31 号预案;event_choice(迁移审计,遥测审计 G1)=
-    # overlay 选项选择族(遭遇/巨星/伙伴/策划/命运卜者/装备选卡/祈愿)统一 kind;
+    # overlay 选项选择族(遭遇/策划/武装箱选卡等)统一 kind;
     # sell_income(迁移审计,遥测审计 G2)= 卖牌执行点实收回金(shop.py CwActionSellBenchParam
     # 执行分支,执行前后 gold 差——decisions 行的 actions 是执行前快照,
     # 实际回金只有执行点可知)。event_choice/sell_income 的结构化载荷在 choice

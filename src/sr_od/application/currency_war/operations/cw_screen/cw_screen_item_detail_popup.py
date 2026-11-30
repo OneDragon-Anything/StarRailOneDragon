@@ -3,14 +3,14 @@
 获得道具(如 3 费聘用书)后自动弹介绍 modal(0e3)的处理迁移:点 × 关闭,
 无验效。**入口观察用 OCR 回退**(建档 currency_war_item_detail.yml
 已登记但无 id_mark——仅「按钮-关闭」定位区,无画面身份识别标志):
-「聘用书」∧ 非祈愿屏,与外循环分发判定同源同参——祈愿试炼选项名含
-「聘用书」(4 费聘用书)的截胡死循环修复(实机已实测确认单次 15min+)靠这道排他,
-排他双写于外循环分支判定与本 op 入口(两处同参,建档含 id_mark 后 op 侧
-可切 area 识别标志,切换属实施批内部对齐)。
+「聘用书」,与外循环分发判定同源同参;排他双写于外循环分支判定与本 op
+入口(两处同参,建档含 id_mark 后 op 侧可切 area 识别标志,切换属实施批
+内部对齐)。带「聘用书」字样、自己有画面档的画面(如备战-聘用书选择)
+由外循环阶段一身份分发先接住,走不到这条规则。
 
 形态(画面 op 两段式:观察 node → 决策动作 node,直继承 SrOperation;
 推进型空决策骨架逐屏内联,无共享基类——模式一致即重复):观察 node =
-入口门(OCR「聘用书」∧ 祈愿识别标志不命中,与外循环 0e3 分发判定同源同参;
+入口门(OCR「聘用书」,与外循环 0e3 分发判定同源同参;
 miss 未发 = round_fail 返回主循环重新判定,「下一帧重判」是外循环职责)+
 obs{on_screen} 挂实例属性(空决策形态无 report:本屏零状态容器写点,obs 类
 住 kernel/cw_screen_report/item_detail_popup.py,import 构造即可)。
@@ -36,7 +36,7 @@ from sr_od.context.sr_context import SrContext
 
 
 class CwScreenItemDetailPopup(CwOperation):
-    """道具详情弹窗:点 × 关闭;入口 = OCR「聘用书」∧ 非祈愿屏。
+    """道具详情弹窗:点 × 关闭;入口 = OCR「聘用书」。
     起点:货币战争-道具详情弹窗出现;终点:弹窗已关闭(返回主循环)。"""
 
     CLOSE_AREA = '按钮-关闭'
@@ -52,12 +52,9 @@ class CwScreenItemDetailPopup(CwOperation):
         self._obs: CwScreenItemDetailPopupObs | None = None
 
     def entry_ok(self, screen: MatLike | None) -> bool:
-        """入口观察:OCR「聘用书」(lcs 0.8)∧ 祈愿识别标志不命中(与外循环
-        0e3 分发判定同源同参;排他理由见模块头)。"""
-        return (self.round_by_ocr(screen, '聘用书', lcs_percent=0.8).is_success
-                and not self.round_by_find_area(
-                    screen, '货币战争-祈愿试炼', '标识-祈愿试炼',
-                    crop_first=False).is_success)
+        """入口观察:OCR「聘用书」(lcs 0.8;与外循环 0e3 分发判定同源同参,
+        说明见模块头)。"""
+        return self.round_by_ocr(screen, '聘用书', lcs_percent=0.8).is_success
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:

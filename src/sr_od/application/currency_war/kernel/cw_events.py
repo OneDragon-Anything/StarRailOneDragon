@@ -1,5 +1,5 @@
-"""货币战争 事件/节点族 kernel 决策:巨星/伙伴选项载体 + 银狼策划/
-命运卜者/专家邀请函判据 + 装备名归一——本模块 = planner 等剩余画面
+"""货币战争 事件/节点族 kernel 决策:选卡选项载体 + 银狼策划/
+专家邀请函判据 + 装备名归一——本模块 = planner 等剩余画面
 决策 + 观察载荷契约。遭遇与补给选卡决策不在本模块(宪法五:决策本体
 归策略层 = ``strategies/impl/mandate_v1/encounter_pick.py`` /
 ``strategies/impl/mandate_v1/supply.py``;本模块仅留观察载荷契约
@@ -113,26 +113,6 @@ def _equip_value(equip: str) -> int:
     return equip_generic_value(equip)
 
 
-# ===== 巨星节点(decide_megastar;✅ 已派发 `cw_screen_megastar` 画面 op(候选标准化门 = op-layer.md §1.1,读缺 = 观察失败零盲发);本节点决策 = `decide_megastar`)=====
-
-@dataclass
-
-class MegastarOption:
-    """一个巨星候选(OCR 读角色名(``obs/cw_megastar_obs.py::read_megastar_options``);⑥)。
-
-    char_id:候选角色名(空 = 读缺(画面 op 观察失败 round_fail 零盲发);非空 = cw_chars 规范名(观察侧标准化门产出))。
-    xy:该候选的点击坐标 ``tuple[int, int]``(x, y,1080p 游戏空间;
-    观察期快照 = 进访问入口观察帧识别产物,动作执行期恒稳;None = 未观察)。
-    坐标单一真相源 = 观察上报(规范 = screens/op-layer.md §1.1「选择坐标
-    观察上报」;typed 选项内嵌坐标字段 = 值形状的一部分,域版本随形状登记):
-    动作 op 按 ``idx``
-    自状态容器 ``megastar_opts[idx].xy`` 取点执行,动作/上报层零坐标现算。
-    """
-    idx: int
-    char_id: str = ""
-    xy: tuple[int, int] | None = None
-
-
 @dataclass
 
 class ChimeraOption:
@@ -190,54 +170,6 @@ class MachinistModuleOption:
     desc: str = ""
     cost: int | None = None
     xy: tuple[int, int] | None = None
-
-
-@dataclass
-
-class MegastarPick:
-    """decide_megastar 返回:选第几个候选 + 原因。
-
-    enhance_char_id:巨星 overlay step2「强化角色」意向(我方角色名);
-    恒 None(强化角色决策意向已停用;字段保留兼容既有
-    遥测/执行面读取,勿重接)。
-    """
-    idx: int
-    reason: str = ""
-    enhance_char_id: str | None = None
-
-
-# ===== 选择伙伴节点(decide_partner;宿主 = operations/cw_screen/cw_screen_partner.py;候选真身 = SIFT 立绘识别,识别失败回落 label 流派名)=====
-
-@dataclass
-
-class PartnerOption:
-    """一个伙伴候选(角色名 = SIFT 真身识别产物,识别失败回落 label 流派名;
-    生产读端 = ``observe_partner_screen`` 一次读,cw_screen_partner_observer.py)。
-
-    [索引定义] idx:坐标系 = 画面物理候选位序(左→右) 0 基,与
-    ``CwScreenPartnerObs.options``/状态容器 ``partner_opts`` 槽同一候选列表;
-    取值时机 = 观察帧一次读快照,访问内恒稳。
-    char_id:候选角色名(空 = 识别未命中回落失败/读缺;识别失败回落
-    流派名/空 = op-layer.md §1.1 :34 转换失败待修项形态,收敛方向 = 观察
-    失败 round_fail 零写零上报;屏级转换成功性边界由 screens/partner.md
-    登记,含多候选同名同判);缺省选卡语义单一源 = 策略器 ``decide_partner``
-    (skill strategy/13_pick_family.md §1 E6)。
-    """
-    idx: int
-    char_id: str = ""
-
-
-@dataclass
-
-class PartnerPick:
-    """kernel 时代伙伴选卡返回载体,已被 ``cw_vocab.CwActionPickPartnerParam``
-    替代(替代关系已登记 = cw_vocab 该类 docstring);现役零登记零消费
-    (原 ``EVENT_PICK_TYPES`` 登记面已随死代码清偿移除)。
-
-    [索引定义] idx:历史语义 = 候选列表下标 0 基(现役零消费)。
-    """
-    idx: int
-    reason: str = ""
 
 
 # ===== 银狼策划事件(decide_planner;用户定调「接入策略模块,由策略模块定」;
@@ -457,36 +389,6 @@ def classify_planner_branch(text: str) -> tuple[str, str]:
     if '提升费用' in t:
         return (PLANNER_LEG_UPGRADE, '')
     return (PLANNER_LEG_UNKNOWN, '')
-
-
-# ===== 命运卜者强化三选一(decide_fortune 判据;F-overlay-01
-# ===== 判据体 = cw_screen_fortune handler 内联文本规则的逐位转写)
-# ===== 单一源住 kernel,handler 留 OCR 分桶/写槽/点卡/确认链)=====
-
-#: 战力关键词权重表(逐位平移自 handler v1)。累加制:同文多词各计各的——
-#: 「伤害倍率」文本同时命中「伤害」「提高」子串,是迁移前既有行为非重复计分缺陷。
-FORTUNE_KEYWORD_WEIGHTS: tuple[tuple[str, float], ...] = (
-    ('伤害倍率', 3.0), ('强度提高', 2.0), ('层数提高', 2.0),
-    ('伤害', 1.0), ('提高', 0.5),
-)
-
-
-def decide_fortune(texts: list[str]) -> int:
-    """命运卜者强化三选一 → 应点选的卡下标(0 基;卡序 = handler OCR 分桶序)。
-
-    判据(行为保持版,逐位复刻迁移前实码):逐卡累加命中关键词权重 →
-    严格大于 argmax(并列取首卡);全无命中(全 0 分)= 首卡(卡 1 缺省,
-    保守向);texts 为空同样落 0。
-    """
-    best_i, best_s = 0, -1.0
-    for i, t in enumerate(texts):
-        s = 0.0
-        for kw, w in FORTUNE_KEYWORD_WEIGHTS:
-            if kw in t:
-                s += w
-        if s > best_s:
-            best_i, best_s = i, s
-    return best_i
 
 
 # ===== 专家邀请函选卡(choose_expert_index;F-overlay-02

@@ -3,7 +3,6 @@
 **board 口径的 per-unit 标签函数**——各消费方共用本函数,规则同源(一个函数):
 
 - 羁绊计数:``_recount_board``(本模块;board 的唯一算法);
-- 同一标签函数套在状态容器行上的入口:``cw_game_state._row_unit_tags``(只服务模拟器后端的盛会之星判定,不参与羁绊计数);
 - 资格判定与部署搜索:``cw_faction_callbacks``、``strategies/impl/mandate_v1/deploy_search.py``。
 
 口径分层(sim-wiring.md「羁绊口径分层」节):

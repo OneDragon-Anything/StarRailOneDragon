@@ -538,19 +538,10 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
     'invest_env_opts': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='选择族读面(环境选卡 OCR),零逻辑写端'),
-    'megastar_opts': ProjectionAuditRow(
-        status=AUDIT_OBSERVATION_ONLY,
-        basis='选择族读面,零逻辑写端'),
-    'partner_opts': ProjectionAuditRow(
-        status=AUDIT_OBSERVATION_ONLY,
-        basis='选择族读面,零逻辑写端'),
     'planner_opts': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='选择族读面,零逻辑写端'),
     'star_tome_opts': ProjectionAuditRow(
-        status=AUDIT_OBSERVATION_ONLY,
-        basis='选择族读面,零逻辑写端'),
-    'wish_trial_opts': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='选择族读面,零逻辑写端'),
     'box_card_names': ProjectionAuditRow(
@@ -560,25 +551,14 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='选项坐标伴随域(选择坐标观察上报):与同名名字域同一次观察'
               '同帧同源写,零逻辑写端'),
-    'wish_trial_opts_xy': ProjectionAuditRow(
-        status=AUDIT_OBSERVATION_ONLY,
-        basis='选项坐标伴随域(选择坐标观察上报):与同名名字域同一次观察'
-              '同帧同源写,零逻辑写端'),
     'box_card_names_xy': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='选项坐标伴随域(选择坐标观察上报):与同名名字域同一次观察'
               '同帧同源写,零逻辑写端'),
-    'fortune_opts_xy': ProjectionAuditRow(
-        status=AUDIT_OBSERVATION_ONLY,
-        basis='选项坐标伴随域(选择坐标观察上报):与同名名字域同一次观察'
-              '同帧同源写,零逻辑写端'),
-    'fortune_opts': ProjectionAuditRow(
-        status=AUDIT_OBSERVATION_ONLY,
-        basis='选择族读面,零逻辑写端'),
     'expert_invite': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='邀请函 payload 读面(§3.4 契约扩员),零逻辑写端'),
-    # —— 十事件屏选择结果(bot 决策事实)——
+    # —— 事件屏选择结果(bot 决策事实)——
     'chosen_encounter': ProjectionAuditRow(
         status=AUDIT_WRITE_END,
         basis='选择族读面 + 动作侧发射即写(遭遇扩围批:写端迁 '
@@ -598,19 +578,6 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
               'check_strategy_take_all_supply(全都要族 R-choice 选卡'
               '时点,先到——选卡即清,打捞分支下一补给进入后到早退零写);'
               '无观察读端)'),
-    'chosen_megastar': ProjectionAuditRow(
-        status=AUDIT_PROCESS_ONLY,
-        basis='盛会之星选择结果(handler 写,无 chosen 观察读端)'),
-    'chosen_partner': ProjectionAuditRow(
-        status=AUDIT_PROCESS_ONLY,
-        basis='伙伴选择结果(handler 写,无 chosen 观察读端)'),
-    'chosen_wish': ProjectionAuditRow(
-        status=AUDIT_PROCESS_ONLY,
-        basis='祈愿试炼选择结果(handler 写,无 chosen 观察读端)'),
-    'chosen_fortune': ProjectionAuditRow(
-        status=AUDIT_PROCESS_ONLY,
-        basis='命运卜者选择结果(chosen 写端未接入调用 = 先补档,'
-              '无 chosen 观察读端;建档已登记 cw_fortune_picker.yml)'),
     'chosen_hack': ProjectionAuditRow(
         status=AUDIT_PROCESS_ONLY,
         basis='骇入策划选择结果(handler 写,暂无画面建档)'),
