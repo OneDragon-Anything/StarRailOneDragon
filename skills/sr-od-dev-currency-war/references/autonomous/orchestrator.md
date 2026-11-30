@@ -559,7 +559,7 @@
 **什么改动要重启**:三种之一就要。
 
 1. 改了运行时代码(`src/sr_od/` 下);
-2. 往立绘库、装备库里加了模板。立绘库 = `assets/template/cw_character_avatar`;装备库 = `assets/template/cw_equip_plaza`(模板人工入库,不经生成器);
+2. 往立绘库、装备库里加了模板。立绘库 = `assets/template/cw_character_avatar`;装备库 = `assets/template/cw_equip`(模板人工入库,不经生成器);
 3. 改了已有的模板文件。
 
 不用重启的:只改了画面档、测试、文档;或者只新加了立绘库、装备库以外的模板。

@@ -62,19 +62,46 @@ def _template_name(stem: str) -> str:
     return eq.name if eq is not None else stem
 
 
+#: 读装备图标时,透明的地方压平在这个颜色上(RGB)。= 游戏里装备图标底下那块深色(装备栏格子、角色卡片底部)。
+#: 图标库里简易装备这类图的透明部分占画布两到五成:压在这个颜色上,实机装备栏的格子对得上(名字分 0.98–0.99);
+#: 压在中性灰上对不上(0.43–0.96,过不了名字可信线)。值取自早期从游戏画面里裁下来的简易装备图标。
+_EQUIP_ICON_BACKGROUND: tuple[int, int, int] = (26, 23, 43)
+
+
+def read_equip_icon(path: Path) -> MatLike | None:
+    """读一张装备图标 → RGB,原尺寸不缩放;读不出 → None。
+
+    图标库里放的是原图,带透明通道的原样存。透明的地方在这里压平在 ``_EQUIP_ICON_BACKGROUND`` 上
+    (直接丢掉透明通道,露出的是文件里透明处碰巧存的底色,和实机格子对不上)。
+    """
+    img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_UNCHANGED)
+    if img is None:
+        return None
+    if img.ndim == 2:
+        return cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
+    if img.shape[2] == 4:
+        if img[:, :, 3].min() == 255:
+            img = img[:, :, :3]
+        else:
+            a = img[:, :, 3:4].astype(np.float32) / 255.0
+            back = np.array(_EQUIP_ICON_BACKGROUND[::-1], np.float32)
+            img = (img[:, :, :3].astype(np.float32) * a + back * (1 - a)).round().astype(np.uint8)
+    return cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2RGB)
+
+
 def load_equip_templates(equip_dir: Path) -> dict[str, tuple[MatLike, tuple, np.ndarray]]:
     """加载装备模板库(``<名>.png`` → SIFT 关键点/描述子)。
 
-    模板库是单 png(非 ``<id>/raw.png`` 结构),直接读 png → gray → SIFT。
+    模板库是单 png(非 ``<id>/raw.png`` 结构),读图(见 ``read_equip_icon``)→ gray → SIFT。
     返回 ``{name: (gray, keypoints, descriptors)}``(同 ``load_avatar_templates`` 结构);``name`` 是装备名
     (文件名是别名时已换成装备名,见 ``_template_name``)。
     """
     templates: dict[str, tuple[MatLike, tuple, np.ndarray]] = {}
     for png in sorted(equip_dir.glob('*.png')):
-        img = cv2.imdecode(np.fromfile(str(png), np.uint8), cv2.IMREAD_COLOR)
+        img = read_equip_icon(png)
         if img is None:
             continue
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
         kp, desc = _EQUIP_SIFT.detectAndCompute(gray, None)
         if desc is not None and len(kp) >= 4:
             templates[_template_name(png.stem)] = (gray, kp, desc)
@@ -82,11 +109,11 @@ def load_equip_templates(equip_dir: Path) -> dict[str, tuple[MatLike, tuple, np.
 
 
 def equip_icon_dir() -> Path:
-    """装备图标库目录(``assets/template/cw_equip_plaza``)。每件装备一张 ``<装备名或别名>.png``,原尺寸入库。
+    """装备图标库目录(``assets/template/cw_equip``)。每件装备一张 ``<装备名或别名>.png``,原图,原尺寸入库,原样存。
 
     装备的图标只住这一处:认装备栏、认穿戴装备、开拓商店认「是不是列车改件」都从这里取图,别处不另存一份。
     """
-    return get_project_root() / 'assets' / 'template' / 'cw_equip_plaza'
+    return get_project_root() / 'assets' / 'template' / 'cw_equip'
 
 
 # ===== 装备区固定网格(格心 = 1080p 绝对坐标;事前算好写成常量,读的时候只选一套,不推算位置)=====
@@ -120,8 +147,9 @@ _EQUIP_GRID_TRACKING: EquipGrid = (
 _EQUIP_TRACKING_SCREEN: str = '货币战争-备战'
 _EQUIP_TRACKING_AREA: str = '标识-装备追踪中'
 _EQUIP_PATCH: int = 56                                 # 逐格裁片半宽(TM 搜索窗;容纳 ±~20px 格心抖动)
-#: 尺度档的标定基准:模板宽 98 像素时的缩放比。模板按原尺寸入库、宽度不统一(库里 98 和 128 都有),
-#: 缩放时按每张模板自己的宽度折算(宽 128 的乘 98/128),见 ``_scaled_template_cache`` 和 ``_resized_templates``。
+#: 尺度档的标定基准:模板宽 98 像素时的缩放比。模板按原尺寸入库、宽度不保证统一,
+#: 缩放时按每张模板自己的宽度折算(模板宽 128 的乘 98/128),见 ``_scaled_template_cache``、``_resized_templates``
+#: 和合成浮层的 ``_best_template_score``。
 _EQUIP_TM_BASE_WIDTH: float = 98.0
 # TM 尺度档:icon 实际 ~70px / 基准宽 98px → 基准 ~0.71;快档覆盖常规,慢档兜异常渲染
 _EQUIP_SCALES_FAST: tuple[float, ...] = (0.66, 0.70, 0.74)
@@ -904,15 +932,15 @@ def load_equip_tm_grays(equip_dir: Path) -> dict[str, MatLike]:
     """
     grays: dict[str, MatLike] = {}
     for png in sorted(equip_dir.glob('*.png')):
-        img = cv2.imdecode(np.fromfile(str(png), np.uint8), cv2.IMREAD_COLOR)
+        img = read_equip_icon(png)
         if img is None:
             continue
-        grays[_template_name(png.stem)] = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        grays[_template_name(png.stem)] = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
     return grays
 
 
 def load_equip_icons_by_category(equip_dir: Path, category: str) -> dict[str, MatLike]:
-    """从装备图标库取某一类装备的原图 → ``{装备名: 原图}``(RGB,原尺寸,不缩放;要多大由调用方自己缩)。
+    """从装备图标库取某一类装备的原图 → ``{装备名: 原图}``(RGB,原尺寸,不缩放;透明处已按 ``read_equip_icon`` 压平)。
 
     按注册表里这件装备的类别筛(文件名是别名时先换成装备名,见 ``_template_name``);注册表里没登记的图标不算,
     库里没有图的装备不出现在结果里。
@@ -922,10 +950,10 @@ def load_equip_icons_by_category(equip_dir: Path, category: str) -> dict[str, Ma
         name = _template_name(png.stem)
         if _registry_category(name) != category:
             continue
-        img = cv2.imdecode(np.fromfile(str(png), np.uint8), cv2.IMREAD_COLOR)
+        img = read_equip_icon(png)
         if img is None:
             continue
-        icons[name] = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        icons[name] = img
     return icons
 
 

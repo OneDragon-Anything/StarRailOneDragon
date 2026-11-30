@@ -29,7 +29,10 @@ import numpy as np
 from cv2.typing import MatLike
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.obs.cw_equipment import _EQUIP_SCALES_FAST
+from sr_od.application.currency_war.obs.cw_equipment import (
+    _EQUIP_SCALES_FAST,
+    _EQUIP_TM_BASE_WIDTH,
+)
 
 if TYPE_CHECKING:
     from one_dragon.base.geometry.rectangle import Rect
@@ -229,14 +232,17 @@ def pair_button_candidates(ok_candidates: list[ButtonCandidate],
 def _best_template_score(crop: np.ndarray, gray: np.ndarray) -> float:
     """一张装备模板在各尺度上对裁片的最高分;尺度集沿用装备栏读数的那一档快集。
 
+    模板是原图,按原尺寸入库、宽度不保证统一;尺度是按基准宽标定的,所以缩放前先按
+    这张模板自己的宽度折算(与装备栏读链的 ``_scaled_template_cache`` 同一种折算)。
     缩放写成显式目标尺寸(与装备栏穿戴读链的缩放同一种写法,两种写法同样缩到 65×65
     像素却略有不同,分数差 0.01 上下)。缩放后任一边不小于裁片的尺度跳过——裁片
-    68×68、模板 98×98 时只有 0.66 一档参与。没有可用尺度或分数非有限 = -1。
+    68×68 时只有 0.66 一档参与(65×65)。没有可用尺度或分数非有限 = -1。
     """
+    k = _EQUIP_TM_BASE_WIDTH / gray.shape[1]   # 尺度按基准宽标定,按这张模板的实际宽度折算
     best = -1.0
     for scale in _EQUIP_SCALES_FAST:
-        nw = max(8, int(round(gray.shape[1] * scale)))
-        nh = max(8, int(round(gray.shape[0] * scale)))
+        nw = max(8, int(round(gray.shape[1] * scale * k)))
+        nh = max(8, int(round(gray.shape[0] * scale * k)))
         if nh >= crop.shape[0] or nw >= crop.shape[1]:
             continue
         res = cv2.matchTemplate(crop, cv2.resize(gray, (nw, nh), interpolation=cv2.INTER_AREA),

@@ -7,7 +7,7 @@
    拉取缓存)离线重跑——数据面重跑(片段)不应依赖网络,也不该因网络抖动换源。
 
 产出(只写 assets 产物与 .debug 片段,**不写任何 src 文件**;装备模板库
-   cw_equip_plaza/ 人工入库,不经本生成器):
+   cw_equip/ 人工入库,不经本生成器):
    1. 官方立绘模板库 assets/template/cw_character_avatar/(立绘图源 =
       plaza 接口 role_list[].big_icon 烘焙;**角色粒度单模板**——同名多档共用一目录,
       官方多档 icon URL 全同视觉同图,底色取起始档 rarity);

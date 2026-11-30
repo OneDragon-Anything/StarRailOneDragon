@@ -53,7 +53,7 @@
 ### 3.3 装备域
 
 - 入口:`gen_equip_registry.py`(单源 = plaza config `equipment_list`;产出 `cw_equipment_data.py`)。官方分类直落;「简易装备」从全部条目的 compose_list 子件展开派生。
-- 重跑先对拍旧基准再覆盖写(stdout 掉出/新增清单)。装备模板不经生成器:模板库(`assets/template/cw_equip_plaza/`)人工入库,入库规矩见 [equipment-definition.md](equipment-definition.md)。
+- 重跑先对拍旧基准再覆盖写(stdout 掉出/新增清单)。装备模板不经生成器:模板库(`assets/template/cw_equip/`)人工入库,入库规矩见 [equipment-definition.md](equipment-definition.md)。
 - `stacking` 字段为效果文本推断——版本更新后实机抽检新条目。
 - 换赛季注意新装备类别(消费点按 diff 复核),消费侧常量(`EQUIP_TOOL_CATEGORY` / `CONSUMABLE_EQUIP_CATEGORIES`)按新分类重裁。
 
@@ -77,7 +77,7 @@
 
 ### 3.7 识别模板面
 
-- 生成器自动产:角色立绘模板(`assets/template/cw_character_avatar/<规范名>/`,多档同名共用一目录,费用底色取起始档官方费用字段,在 `gen_plaza_chars.py` 内)。装备模板(`cw_equip_plaza/`)人工入库,不经生成器。
+- 生成器自动产:角色立绘模板(`assets/template/cw_character_avatar/<规范名>/`,多档同名共用一目录,费用底色取起始档官方费用字段,在 `gen_plaza_chars.py` 内)。装备模板(`cw_equip/`)人工入库,不经生成器。
 - **掉出名单的旧模板不自动删**:生成器产掉出名单 diff 报告(`.debug/game_data/currency_war/plaza/dropped_v<版本>.md`,掉出方向唯一出口),模板删除留给人工裁定(防误删换皮重出单位的识别资产)。
 - 新画面元素(新 UI/新交互)实机冒烟时按 od-dev-screen-onboarding 建档。
 
