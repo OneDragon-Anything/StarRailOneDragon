@@ -67,22 +67,23 @@ class PartnerFrameReading:
 def read_partner_candidates(ctx: SrContext, screen: MatLike) -> list[Candidate]:
     """整帧文字识别 → 落在标签高度带和横向带里、字数 2 到 4、不在排除表里的文字 = 候选;按中心 x 从左到右。
 
+    逐条看识别结果,不走按文字做对照表的接口:同一个词在一帧里可能出现多次——左侧备战面板的
+    流派标签和候选标签同名(选的伙伴属于场上已有的流派时就会出现)、两张候选卡流派名相同——
+    对照表每个词只留一条,留的不一定是候选卡上那条,候选会丢。
+
     读不到 = 空表(调用方显式失败,不盲点)。
     """
-    ocr_map = ctx.ocr_service.get_ocr_result_map(
+    results = ctx.ocr_service.get_ocr_result_list(
         image=screen, rect=None, color_range=None, crop_first=False,
     )
     cands: list[Candidate] = []
-    for text, mrl in ocr_map.items():
-        if mrl.max is None:
+    for r in results:
+        text = r.data or ''
+        if not (LABEL_LEN_MIN <= len(text) <= LABEL_LEN_MAX) or text in LABEL_EXCLUDE:
             continue
-        cx = mrl.max.center.x
-        cy = mrl.max.center.y
-        if (LABEL_CY_LO <= cy <= LABEL_CY_HI
-                and LABEL_CX_LO <= cx <= LABEL_CX_HI
-                and LABEL_LEN_MIN <= len(text) <= LABEL_LEN_MAX
-                and text not in LABEL_EXCLUDE):
-            cands.append((text, cx, cy))
+        if (LABEL_CY_LO <= r.center.y <= LABEL_CY_HI
+                and LABEL_CX_LO <= r.center.x <= LABEL_CX_HI):
+            cands.append((text, r.center.x, r.center.y))
     cands.sort(key=lambda c: c[1])
     return cands
 
