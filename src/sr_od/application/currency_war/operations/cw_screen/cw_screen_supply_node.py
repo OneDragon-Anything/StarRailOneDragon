@@ -353,7 +353,8 @@ class CwScreenSupplyNode(CwOperation):
         # 暂存载体。确认未落地窗内状态容器短暂持未落地值:状态容器
         # chosen_supply 无决策读者,低危可接受;空候选/刷新轮不写
         # = 真选守卫(与本分支互斥)。)值 = (角色,装备名列表)
-        # 2 元组(OCR 原文 y 序;不带钻字段——有没有钻石让消费侧
+        # 2 元组(角色 = 注册表规范名,单一源 = kernel/cw_events.SupplyOption
+        # 的 kind 说明;装备名 = OCR 原文 y 序;不带钻字段——有没有钻石让消费侧
         # 自行按名单派生,写端单点本分支)。数据源 = obs 载体(两态一致)。
         try:
             from sr_od.application.currency_war.kernel.cw_game_state import (

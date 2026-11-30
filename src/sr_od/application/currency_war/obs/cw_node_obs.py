@@ -331,17 +331,6 @@ def _classify_anchor_text(text: str) -> tuple[str, str]:
     if _BOX_NAME_MARK in text:
         return SUPPLY_ANCHOR_KIND_BOX, text
     return SUPPLY_ANCHOR_KIND_UNKNOWN, text
-# 装备文本 x 聚簇阈值(同列互距):归档帧实证列距 ~352、列内双排装备名
-# 文本中心 x 漂移 ≤~60(图标 x 列内稳定、名 x 因名长漂移),200 双侧余量在案;
-# 超阈值 = 邻列装备(裂簇防线)。
-_SUPPLY_COL_GAP: int = 200
-_SUPPLY_COL_X_TOL: int = 150      # 簇心归识别标志/孤儿判差与 SIFT 命中归簇共用容差
-# (实证:簇心 = 装备名 OCR 文本中心均值,非图标中心——名长右移显著;
-#  簇心-自身识别标志最差 ~112(5 字件名 × 2 字角色名,单排帧)、-邻识别标志 ≥~240,
-#  150 容差双侧余量 ~38/~90;样本属弱证据,超宽卡面理论形态可破,实机首遇补帧)
-# 钻装备名检测集单一源 = kernel/cw_obs_core.DIAMOND_EQUIP_NAMES(游戏装备
-# 真值,读数域共用)。本模块消费 = SIFT 模板筛(_sift_detect_diamonds)+
-# 归并纯函数内文本兜底(装备名精确匹配,any 遍历全列件名)。
 
 
 def _sift_detect_diamonds(ctx: SrContext, screen: MatLike,
