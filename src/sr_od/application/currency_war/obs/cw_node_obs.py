@@ -306,20 +306,28 @@ SUPPLY_ANCHOR_BOX_NAMES: frozenset[str] = frozenset({
     '简易武装箱', '进阶武装箱', '特权武装箱', '阿哈•简易武装箱',
 })
 _BOX_NAME_MARK: str = '武装箱'
+#: 角色名里间隔号的文字识别变体。注册表的规范名用间隔号「·」(U+00B7);画面上同一个位置两种读法都
+#: 出现过(同一张帧上相邻两列,一列读成间隔号、一列读成圆点),所以按名查注册表之前先把这一族换成间隔号。
+_CHAR_NAME_SEP_CANON: str = '·'
+_CHAR_NAME_SEP_RE: re.Pattern[str] = re.compile('[•‧∙・]')   # U+2022 圆点 / U+2027 / U+2219 / U+30FB
 
 
 def _classify_anchor_text(text: str) -> tuple[str, str]:
     """卡名行文本三分类(纯函数,判别序 = 角色 → 武装箱 → 未知)。
 
-    1. 角色名 roster 精确命中(get_char,与读链既有口径一致)→
-       (kind='char', OCR 原文);
+    1. 角色名 roster 命中(``get_char``;查之前先把间隔号的识别变体换成规范间隔号)→
+       (kind='char', 注册表规范名)——消费方按这个名字查注册表,所以给规范名而不是识别原文;
     2. 含「武装箱」子串 → (kind='supply_box', OCR 原文);
     3. 其余 → (kind='unknown', OCR 原文)——未知文本不丢、保留原文
        (改卡构成的效果全集未穷尽,原文供观察覆盖与排查,禁猜类型)。
     """
     from sr_od.application.currency_war.data.cw_chars import get_char
-    if get_char(text) is not None:
-        return SUPPLY_ANCHOR_KIND_CHAR, text
+    hit = get_char(text)
+    if hit is None:
+        canon = _CHAR_NAME_SEP_RE.sub(_CHAR_NAME_SEP_CANON, text)
+        hit = get_char(canon) if canon != text else None
+    if hit is not None:
+        return SUPPLY_ANCHOR_KIND_CHAR, hit.name
     if _BOX_NAME_MARK in text:
         return SUPPLY_ANCHOR_KIND_BOX, text
     return SUPPLY_ANCHOR_KIND_UNKNOWN, text
@@ -403,7 +411,7 @@ def _group_supply_columns(
     7. ``has_diamond`` = SIFT 命中归簇(最近簇心 ≤ 容差)+ 文本兜底
        any(名 ∈ DIAMOND_EQUIP_NAMES)双通道任一(兜底遍历全列件名,
        「虫洞掘进钻头」类带钻字非钻名不误判)。
-    8. kind/anchor_text = 识别标志自带(char 列 char=anchor_text=原文;
+    8. kind/anchor_text = 识别标志自带(char 列 char=anchor_text=注册表规范名;
        箱/未知列 char=''、anchor_text=原文——char 非空恒 = 可入席角色,
        消费方布尔门天然安全);孤儿簇列 = 三值全空(kind='char' 缺省形
        ——卡名行失读的降级列,与既有 char='' 语义同形)。

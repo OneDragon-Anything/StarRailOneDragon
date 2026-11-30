@@ -84,7 +84,8 @@ class SupplyOption:
     归一同 equip 两段式;默认 () = 单装备布局,additive 字段——既有
     消费面(``equip/char/has_diamond``)零变化)。
     kind:卡名行类型(值域封闭三值,additive 字段——既有消费面零变化):
-    'char' = 角色卡(char 为 roster 校验通过的 OCR 原文;缺省值,既有
+    'char' = 角色卡(char 为注册表规范名——卡名行原文按名查注册表命中,间隔号的
+    识别变体先换成规范间隔号;缺省值,既有
     构造点〔sim 占位等〕零改动,语义 = 常规角色卡形态)/
     'supply_box' = 武装箱组合卡(卡名行命中武装箱名,原文在
     anchor_text;奇遇「绷带猫把所有补给阶段角色改造成了装备箱」与
@@ -92,7 +93,7 @@ class SupplyOption:
     'unknown' = 卡名行有文本但既非角色名也非武装箱(原文保留在
     anchor_text——改卡构成的效果全集未穷尽〔绯绯狐类改角色档/装备
     类型等〕,未知文本禁丢禁猜,观察覆盖自愈)。
-    anchor_text:卡名行识别标志 OCR 原文(kind='char' 时与 char 同值;
+    anchor_text:卡名行识别标志(kind='char' 时与 char 同值,是注册表规范名;
     箱卡 = 武装箱名原文、unknown = 未识别原文,两者 char 恒空——
     char 非空是「可入席角色」的唯一判据,消费方〔打捞发放/策略角色轴〕
     按现有 char 布尔门零改动天然安全)。
