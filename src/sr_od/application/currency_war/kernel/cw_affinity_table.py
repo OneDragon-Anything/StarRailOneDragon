@@ -650,9 +650,9 @@ def boss_restart_hit(line_name: str,
 
 
 def _validate_boss_table() -> None:
-    """boss 面构建校验(import 即炸):boss 键必须在 BOSS_MECHANICS 20
-    规范公司名空间(写俗称 = 永不命中);强敌键必须非 boss 规范名(防
-    名空间串线);线名必须在 COMP_LIBRARY。"""
+    """boss 面构建校验(import 即炸):boss 键必须在 BOSS_MECHANICS 规范
+    公司名空间(写俗称 = 永不命中);强敌键必须非 boss 规范名(防名空间
+    串线);线名必须在 COMP_LIBRARY。"""
     from sr_od.application.currency_war.data.cw_enemy_data import (
         BOSS_MECHANICS,
     )

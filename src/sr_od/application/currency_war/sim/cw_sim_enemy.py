@@ -173,8 +173,8 @@ def difficulty_of(strategy_names: list[str], *, node_kind: str,
 # ============================================================ M20 boss 名单
 
 def boss_pool() -> tuple[str, ...]:
-    """boss 全池(20 名;数据源 = ``data/cw_enemy_data.BOSS_MECHANICS``
-    注册表键集,bosses.md 2026-08-17 全量重采)。"""
+    """boss 全池(数据源 = ``data/cw_enemy_data.BOSS_MECHANICS``
+    注册表键集,bosses.md 2026-08-17 全量重采 + 新赛季补注册公司)。"""
     from sr_od.application.currency_war.data.cw_enemy_data import (
         BOSS_MECHANICS,
     )
