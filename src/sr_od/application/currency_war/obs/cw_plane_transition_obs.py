@@ -116,7 +116,12 @@ class PlaneTransitionFrameReading:
 
 
 def read_gold_plane(ctx: SrContext, screen: MatLike) -> int | None:
-    """三个位面圆盘里哪个是金的 → 位面号;读区没建档 / 没有够金的 → None。"""
+    """三个位面圆盘里哪个是金的 → 位面号;读区没建档 / 没有够金的 → None。
+
+    Args:
+        ctx: 运行上下文。
+        screen: 画面(RGB,1920×1080)。
+    """
     best: int | None = None
     best_frac = 0.0
     for plane, area in enumerate(A_DISCS, start=1):
@@ -150,10 +155,18 @@ def detect_row_circles(band_gray: MatLike) -> list[tuple[int, int, int]]:
 
 
 def is_passed(band_rgb: MatLike, cx: int, cy: int) -> bool:
-    """圆心周围亮像素少 = 走过了。输入是节点行裁片(RGB),圆心是裁片坐标。"""
-    patch = band_rgb[max(0, cy - _SAMPLE_R):cy + _SAMPLE_R, max(0, cx - _SAMPLE_R):cx + _SAMPLE_R]
+    """圆心周围亮像素少 = 走过了。输入是节点行裁片(RGB),圆心是裁片坐标。
+
+    取样窗按裁片实际边界裁,圆心贴边时窗口变窄也不越界;窗口整个落在裁片外 = False(不算走过)。
+    """
+    h, w = band_rgb.shape[:2]
+    y0, y1 = max(0, cy - _SAMPLE_R), min(h, cy + _SAMPLE_R)
+    x0, x1 = max(0, cx - _SAMPLE_R), min(w, cx + _SAMPLE_R)
+    patch = band_rgb[y0:y1, x0:x1]
+    if patch.size == 0:
+        return False
     v = cv2.cvtColor(patch, cv2.COLOR_RGB2HSV)[:, :, 2]
-    yy, xx = np.mgrid[-_SAMPLE_R:_SAMPLE_R, -_SAMPLE_R:_SAMPLE_R]
+    yy, xx = np.mgrid[y0 - cy:y1 - cy, x0 - cx:x1 - cx]
     inner = (xx ** 2 + yy ** 2) <= _SAMPLE_R ** 2
     return float((v[inner] > 200).mean()) <= PASSED_BRIGHT_MAX
 
@@ -172,6 +185,10 @@ def read_plane_transition_frame(ctx: SrContext, screen: MatLike) -> PlaneTransit
 
     不点击、不截图、不写状态。节点行:找圆定格子 → 每格先分走过 / 没走过 → 没走过的格子用官方图标库
     认图标(图标匹配只认位置,认出来再归到离它最近的圆上)→ 最右一格拿首领头像比对。
+
+    Args:
+        ctx: 运行上下文。
+        screen: 画面(RGB,1920×1080)。
     """
     rect = _area_rect(ctx, A_NODE_ROW, PLANE_TRANSITION_SCREEN)
     blank = _area_rect(ctx, A_BLANK, PLANE_TRANSITION_SCREEN)

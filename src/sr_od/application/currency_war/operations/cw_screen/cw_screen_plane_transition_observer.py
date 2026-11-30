@@ -53,7 +53,8 @@ PLANE_TRANSITION_EXTRAS_DOC: dict[str, str] = {
              'diamond 等四种的游戏内名字没有核实,按图标的样子叫),走过或没认出 = null;score = 图标匹配分'
              '(0 到 1);boss = 最右一格首领头像比对命中的首领名,没命中 = null。一行都没读出 = []。',
     'chain': '写进对局状态的节点序列 {plane, seq}:plane = 位面号;seq 从左到右,每格 {token, channel, hu_dist}——'
-             'token = 节点类型(battle / supply / encounter / reward / boss,null = 走过了或没认出来),'
+             'token = 节点类型(battle / supply / encounter / reward / boss,null = 走过了、没认出来,'
+             '或者认出的是这五种以外的图标,比如幕后茶歇、菱形),'
              'channel = 怎么认出来的(hu = 图标匹配 / sift = 首领头像匹配 / dim = 走过了 / none = 没认出来),'
              'hu_dist = 图标匹配距离(1 − 匹配分,越小越像;首领格记好匹配数)。没写 = null。',
     'continue_point': '点一下就能推进的空白处坐标 (x, y)(1080p 像素);区域没建档 = null。',

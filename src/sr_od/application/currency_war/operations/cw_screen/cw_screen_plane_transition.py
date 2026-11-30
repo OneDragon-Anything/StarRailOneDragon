@@ -1,6 +1,6 @@
 """货币战争 位面过渡 op。
 
-「点击空白处继续」提示出现即点空白(简报下一步后 / 每个 boss 位面开始时各一次)。
+「点击空白处继续」提示出现即点空白(简报「下一步」后 / 换位面时各一次;位面中途也会出现)。
 完成 = 提示消失(真转移)结束本次访问循环;提示未现 = 该步不适用(编排壳按步分流)。
 识别与点击坐标均走 screen_info(``currency_war_plane_transition``:
 提示 text area + 区域-空白点击,cw_loop 实证空白点建档)。
@@ -9,9 +9,9 @@
 观察 node = 提示门(「提示-点击空白继续」miss 未发 = round_fail 交编排
 壳/循环重新分流)+ 调底层函数 ``observe_plane_transition_screen`` 一次读
 (``analyze_screen`` 在位面过渡画面上写状态的入口调的也是它,识别单一源;
-读法住 ``obs/cw_plane_transition_obs``:节点行读数 → 链值构造;与 kernel
+读法住 ``obs/cw_plane_transition_obs``:底部节点行读数 → 节点序列;与 kernel
 report 的协同契约见该屏 kernel 屏文件)→ 经 ``report_screen_plane_
-transition_obs`` 写 ``node_path``/``node_path_baseline``(链防御在
+transition_obs`` 写 ``node_path``/``node_path_baseline``(序列防御在
 report 内;读+写整体 best-effort 抑制留在观察侧,不阻塞推进)→ obs 挂
 实例属性进决策 node。决策动作 node = 落地复查顶部(点空白已发 → 提示
 不在 = 过渡完成 → success 结束本次访问(外环通用连续 fail 预算
@@ -68,7 +68,7 @@ class CwScreenPlaneTransition(CwOperation):
         # node 顶部——提示不在 + 已发 = 过渡完成 → success 结束本次访问;提示在 =
         # 点击未落地 → 重点。
         self._click_pending: bool = False
-        # 观察结果(观察 node 产物;链值 None = 行空/读缺,report 诚实缺位)。
+        # 观察结果(观察 node 产物;链值 None = 位面号读不出 / 一格都没读到,诚实缺位)。
         self._obs: CwScreenPlaneTransitionObs | None = None
 
     def _session(self) -> StrategySession | None:
@@ -92,8 +92,8 @@ class CwScreenPlaneTransition(CwOperation):
                 CwScreenPlaneTransition.PROMPT_AREA, crop_first=False).is_success:
             return self.round_fail('位面过渡提示未出现')
         # 读屏点改道(sim 统一 3.3 金路径生成器批):装了后端 → 生成器产物
-        #(链值诚实缺位,经同名 report 落状态容器);否则原读链(底部全亮行
-        # 读数构造链值)。
+        #(链值诚实缺位,经同名 report 落状态容器);否则原读链(底部节点行
+        # 读数构造节点序列)。
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenPlaneTransition.SCREEN_NAME, self._observe_live)
         self._obs = obs
