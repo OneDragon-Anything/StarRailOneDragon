@@ -52,6 +52,10 @@ from sr_od.application.currency_war.data.cw_dropped_names import (
     GUARD_ALL_UNIT_NAMES,
     GUARD_CHARACTER_ROSTER,
 )
+from sr_od.application.currency_war.data.cw_equipment_categories import (
+    CAT_ADVANCED_EQUIP,
+    CAT_SIMPLE_EQUIP,
+)
 from sr_od.application.currency_war.data.cw_equipment_data import (
     EQUIPMENTS,
 )
@@ -1607,7 +1611,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     # 其他装备。获得1件随机简易装备。」(cw_invest_data.py:86,id 130101)。
     # 两条效果条目异注册面组合卡:变异条目 = 本条目(NODE_ENTER 持续触发,「物品栏装备
     # 同品质变异」效果面首个登记条目 = 族模式卡);发放条目「获得1件随机简易
-    # 装备」= cw_gain_effects 泛化随机装备表行('简易' 行,与打捞人才库+
+    # 装备」= cw_gain_effects 泛化随机装备表行('简易装备' 行,与打捞人才库+
     # 同池同形),两注册面各辖一条效果条目零冲突(不经组合子:组合子辖同一效果体内
     # 多条效果条目,本卡两条效果条目异效果体)。变异面零执行端(游戏侧节点进入自行变异,
     # bot 备战帧 equips 整表观察收真值),登记侧三桥对本 payload 全零动作
@@ -4577,7 +4581,7 @@ STRATEGY_HP_LOSS_GRANTS: dict[str, tuple[int, int, str, int]] = {
     # 金载荷与 STRATEGY_ECONOMY 注册行 gold_per_20hp_lost 同值(同出
     # 卡面同句;两表面同值对账归本表域测试断言把关,2026-10-28 治理
     # 裁定 import 校验不加)。
-    '保险': (20, 5, '简易', 1),
+    '保险': (20, 5, CAT_SIMPLE_EQUIP, 1),
 }
 
 
@@ -5758,14 +5762,14 @@ STRATEGY_EQUIP_GAIN_CONVERSIONS: dict[
     # 自由市场(id 130601 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id
     # 行;「将要获得一件简易装备」→ 源类别简易,「改为获得1个【简易武装
     # 箱】」→ 目标占席道具,转换确定事件零采样)
-    '自由市场': ('简易', '简易武装箱'),
+    '自由市场': (CAT_SIMPLE_EQUIP, '简易武装箱'),
     # 好运来(id 231601 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id 行)
     # 的获得条目:「合成与获得进阶装备时，改为获得一个【好运令牌】」→ 源
     # 类别进阶、目标 = 装备注册表已登记工具类物(消费端装备分支:名字替换
     # 落原插入路径,单事件单转换)。卡面合成条目不走获得链,游戏自算观察
     # 覆盖零建模;sim 现役进阶获得通道为零 = 转换休眠正确路径,任一进阶
     # 通道(如回收计划双卡随机进阶组合条目)落地即被原语顶段自动覆盖。
-    '好运来': ('进阶', '好运令牌'),
+    '好运来': (CAT_ADVANCED_EQUIP, '好运令牌'),
     # 独家代言(id 331401 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id 行)
     # 的获得条目:「你获得组成该装备的简易装备时，改为获得该进阶装备」→
     # 源 = 名单集形态首例(选定进阶的配方组件,字面量直读;派生式须「配方
@@ -5790,7 +5794,7 @@ def _validate_strategy_equip_gain_conversions() -> None:
     非空——类别名漂移的运行期实况 = 拦截谓词永不命中、转换静默失效(无异常
     无台账),import 期哨是唯一响亮拦截面(STRATEGY_HP_LOSS_GRANTS 装备
     类别漂移哨同形);名单集 tuple 形 → 成员全 ∈ EQUIPMENTS(词表漂移
-    成员永不命中静默失效同上)+ 成员类别全 = '简易'(名单集源形的语义
+    成员永不命中静默失效同上)+ 成员类别全 = '简易装备'(名单集源形的语义
     前提 = 卡文「获得组成该装备的简易装备」,类别改版后成员不再是 desc
     辖域的简易装备,名单行成过名单须随批修表);③ 目标名漂移:目标名 ∈
     BENCH_ITEM_NAMES ∪ EQUIPMENTS(两形共用)——
@@ -5899,12 +5903,12 @@ STRATEGY_BOSS_BATTLE_GRANTS: dict[str, tuple[str, int]] = {
     # 直读,cw_invest_data.PLAZA_AUGMENTS 同 id 行;同卡「立刻获得」即时
     # 条目 = cw_gain_effects._STRATEGY_RANDOM_EQUIP_GRANTS 泛化表行,两条效果条目
     # 触发时点异构分表)
-    '枪在手': ('简易', 1),
+    '枪在手': (CAT_SIMPLE_EQUIP, 1),
     # 枪在手+(id 200502)战后条目「首领战后,获得1件随机简易装备」与模式卡
     # 逐字同句直读行;同卡即时条目「立刻获得2件」= 泛化表行(count=2 放回)。
     # 两卡同持各自独立发放(触发函数逐持卡查表零跨卡判重,流键节点粒度
     # 共享——T-166 批前瞻注记的首个扩卡实成员,零改键)。
-    '枪在手+': ('简易', 1),
+    '枪在手+': (CAT_SIMPLE_EQUIP, 1),
 }
 
 
@@ -5953,7 +5957,7 @@ class StrategyBossCompletionGrant:
     items: tuple[str, ...]
 
 
-SIMPLE_EQUIP_ALL: tuple[str, ...] = equips_by_category('简易')
+SIMPLE_EQUIP_ALL: tuple[str, ...] = equips_by_category(CAT_SIMPLE_EQUIP)
 """简易装备全集(模块级冻结快照,构建期一次派生;「所有类型的简易
 装备」单一源,版本池漂移经注册表重生成自动跟随,池派生双源同值锁
 护航 = cw_investments 表域测试)。"""
@@ -5974,7 +5978,7 @@ def _validate_strategy_boss_completion_grants() -> None:
     孤儿键(①漂移哨):键必须在 INVESTMENT_STRATEGIES(版本更新改名/
     移除后静默失联)。id 双匹配(②幸存面,沿 id 字段表家族已登记形
     STRATEGY_DELAYED_OFFERS 同款):id 改写或数据 source 改任一独立
-    触发。items 非空(③漂移哨):表值 = equips_by_category('简易')
+    触发。items 非空(③漂移哨):表值 = equips_by_category('简易装备')
     派生表达式,注册表改版清空简易类别可独立触发。逐件 ∈ 装备注册表
     名闭集(④漂移哨)与类别断言(⑤漂移哨,锁「全集 = 简易」语义——
     防表达式误改后静默发放非简易件):派生值随注册表变。"""
@@ -5998,7 +6002,7 @@ def _validate_strategy_boss_completion_grants() -> None:
                 raise ValueError(
                     f"STRATEGY_BOSS_COMPLETION_GRANTS 非装备名:"
                     f"{name} item={item!r}")
-            if EQUIPMENTS[item].category != '简易':
+            if EQUIPMENTS[item].category != CAT_SIMPLE_EQUIP:
                 raise ValueError(
                     f"STRATEGY_BOSS_COMPLETION_GRANTS 非简易件:"
                     f"{name} item={item!r} category="
@@ -6113,7 +6117,7 @@ _validate_strategy_win_gold_grants()
 STRATEGY_KECHUAN_WEAR_GRANTS: dict[str, tuple[str, int]] = {
     # 佩佩客串(id 331001):每完美通关 1 件随机进阶装备(卡文直读,
     # cw_invest_data.PLAZA_AUGMENTS 同 id 行)
-    '佩佩客串': ('进阶', 1),
+    '佩佩客串': (CAT_ADVANCED_EQUIP, 1),
 }
 
 
@@ -6355,13 +6359,13 @@ STRATEGY_DELAYED_GRANTS: dict[str, StrategyDelayedGrant] = {
     # 泛化表防同名键覆盖丢即时条目);「随机」词在本条目显式,即时条目进阶
     # 装备缺词判读申报制(随机类别池均匀 v0 读法,后继引用禁当已定案转引))
     '回收计划': StrategyDelayedGrant(id='230701', delay_nodes=5, item='',
-                                     item_category='简易'),
+                                     item_category=CAT_SIMPLE_EQUIP),
     # 回收计划+(id 230702 原文直读,cw_invest_data.py:186;卡文延时条目 =
     # 「并在4个节点后获得1件随机简易装备」→ 类别池形第 2 例(item=
     # 占位,简易池到点现掷;即时条目「获得1件进阶装备」不在本表——
     # PICK_INVEST_EFFECTS 组合登记行承载,判读申报制随 T-237 在案口径))
     '回收计划+': StrategyDelayedGrant(id='230702', delay_nodes=4, item='',
-                                     item_category='简易'),
+                                     item_category=CAT_SIMPLE_EQUIP),
     # 红钻闪耀(id 231201 原文直读,cw_invest_data.py:192;卡文延时条目 =
     # 「进入3个节点后，获得【简易武装箱】」→ 定名道具直填形(item 直填
     # count 缺省 1;即时条目「获得1个【红钻】」不在本表——PICK_INVEST_

@@ -36,6 +36,10 @@ from typing import TYPE_CHECKING
 from sr_od.application.currency_war.data.cw_chars import (
     get_char,
 )
+from sr_od.application.currency_war.data.cw_equipment_categories import (
+    CAT_HACKER_MOD,
+    CAT_STAR_BADGE,
+)
 from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
 from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 
@@ -58,7 +62,7 @@ def _parse_badge(eq) -> tuple[str, ...]:
     ——只把没有该羁绊的单位变成成员;装备者已是该羁绊成员时**不重复计数**
     (≠ 卡带的「计数+1」)。unit_bond_tags 按 add-if-absent 消费本表。
     """
-    if eq is None or eq.category != '星徽':
+    if eq is None or eq.category != CAT_STAR_BADGE:
         return ()
     m = _RX_BADGE.search(eq.effect or '')
     return (m.group(1),) if m else ()
@@ -72,7 +76,7 @@ def _parse_tape(eq) -> tuple[str, ...]:
       (非成员:加入即 +1;已是成员:条款保证仍 +1);
     - 星核猎手卡带系「计数+1」直接无条件。
     """
-    if eq is None or eq.category != '骇客':
+    if eq is None or eq.category != CAT_HACKER_MOD:
         return ()
     m = _RX_TAPE.search(eq.effect or '')
     if m:

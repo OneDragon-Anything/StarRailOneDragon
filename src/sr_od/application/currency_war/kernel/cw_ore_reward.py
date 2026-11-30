@@ -26,6 +26,9 @@ import random
 from dataclasses import dataclass
 
 from sr_od.application.currency_war.data.cw_chars import chars_by_cost
+from sr_od.application.currency_war.data.cw_equipment_categories import (
+    CAT_SIMPLE_EQUIP,
+)
 from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
 from sr_od.application.currency_war.data.cw_shop_odds import REFRESH_PROB
 
@@ -42,10 +45,10 @@ GOLD_DROP_MAX: int = 5
 #: 披露键 ore_char_star1)
 CHAR_DROP_STAR: int = 1
 
-#: 简易装备池(category='简易装备' 全集,字母序确定性;池口径随装备注册表传导
-#: ——注册表派生值落「简易装备」,见 cw_equipment_data.Equipment.category 注释)
+#: 简易装备池(注册表里类别为简易装备的全部装备,字母序确定性;池口径随装备注册表传导,
+#: 类别名单一源 = cw_equipment_categories)
 _SIMPLE_EQUIP_POOL: tuple[str, ...] = tuple(sorted(
-    name for name, eq in EQUIPMENTS.items() if eq.category == '简易装备'))
+    name for name, eq in EQUIPMENTS.items() if eq.category == CAT_SIMPLE_EQUIP))
 
 #: 建模假设档披露键纯登记清单(零发射接入调用、不进随局披露输出——登记辖域仅本常量,键按死键备案)
 ORE_ASSUMPTION_KEYS: tuple[str, ...] = (

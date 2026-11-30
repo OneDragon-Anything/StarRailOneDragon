@@ -26,6 +26,9 @@ import random
 from collections.abc import Callable
 
 from one_dragon.utils.log_utils import log
+from sr_od.application.currency_war.data.cw_equipment_categories import (
+    CAT_HACKER_MOD,
+)
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
@@ -49,23 +52,16 @@ _PRODUCER = 'CwGainChain'
 # ===== 骇客改件采样(随机分支;collect_ore 范式:采样器常量面 + 披露键 +
 # ===== rng 注入,实机缺省未播种 = 采样是猜测,sim 传流键 = 采样即状态副本真值)
 
-#: 骇客改件 v0 池(卡文「获得1个随机4费骇客改件」的建模口径,用户人为定为
-#: = 4 费装备排除 Max 件)。**池数据缺口申报(对抗审查⑧)**:
-#: Equipment dataclass 无 cost 字段(实证),「4 费」口径无数据源 → 池 =
-#: 硬编码名单常量,显式申报的第二真相源(名单即口径本体,披露键已登记)。
-#: 成员 = 上赛季穿戴门里的银狼专属 10 件中名字不带 Max 后缀的 5 件。**已知张力 + 用户裁定(2026-09-21:
-#: 随便随机即可,接受现有名单,不排校准)**:run_074040 实读改件 =
-#: 分身墨镜Max(属 Max 件),v0 池会猜错 → ``logic_rand_outcome`` 行收束
-#: 兜底(不响失配告警);池非类别池(「骇客改件」卡文口径 ≠ 注册表「骇客」
-#: 类别),实机反例仅作口径张力留存证据,无后续动作。
-HACKER_MOD_POOL_V0: tuple[str, ...] = (
-    '分身墨镜', '数据拷贝仪', '数据拷贝仪Pro', '病毒防火墙', '破解芯片',
-)
+#: 骇客改件采样池 = 注册表里类别为骇客改件的全部装备。卡文写的是「获得1个随机4费骇客改件」,
+#: 但装备注册表没有费用字段,「4 费」筛不出来,所以取整个类别(用户裁定 2026-09-21:
+#: 随便随机即可,不排校准)。等概率均匀是建模假设,分布形态未实测;实机抽到池外的件时
+#: ``logic_rand_outcome`` 行收束,不报失配。
+HACKER_MOD_POOL_V0: tuple[str, ...] = equips_by_category(CAT_HACKER_MOD)
 
 #: 建模假设档披露键(已登记落点 = 本常量,随局披露面消费;校准只改池常量
 #: 与披露键、不动结构)。
 HACKER_MOD_ASSUMPTION_KEYS: tuple[str, ...] = (
-    'hacker_mod_pool_v0_cost4_no_max',
+    'hacker_mod_pool_v0_whole_category',
 )
 
 #: 骇客改件链翻来源域集(对抗审查⑪:按「可能受影响域」裁,禁照抄 collect_ore
@@ -77,7 +73,7 @@ _HACKER_MARK_DOMAINS: tuple[str, ...] = ('equips', 'bench', 'deployed')
 def roll_hacker_mod(rng: random.Random) -> str:
     """单次骇客改件身份采样(纯函数;rng 注入,sim/live 共用同一语义)。
     池 = :data:`HACKER_MOD_POOL_V0`(等概率均匀;分布形态未实测,披露键
-    ``hacker_mod_pool_v0_cost4_no_max``)。"""
+    ``hacker_mod_pool_v0_whole_category``)。"""
     return rng.choice(HACKER_MOD_POOL_V0)
 
 
@@ -1895,8 +1891,8 @@ PICK_INVEST_EFFECTS: dict[str, Callable[..., list[str]]] = {
     # 写端缺口归 T-112 族级待办。
     '小复制+': _make_named_equip_grant_effect('员工投影仪', 2),
     # 赌神·银 = 具名装备授予族后继(卡文「获得一个【随便骰子】。」,
-    # cw_invest_data:88):直书登记行直呼工厂;随便骰子 = 进阶类装备
-    # (cw_equipment_data category='进阶'),归 equips 装备库存域禁入
+    # cw_invest_data:88):直书登记行直呼工厂;随便骰子 = 进阶装备
+    # (cw_equipment_data category='进阶装备'),归 equips 装备库存域禁入
     # 占席道具通道,不在精密金面判据映射内(gate 恒 None)走纯发放循环;
     # 获得零级联(∉ EQUIP_ACQUIRE_CONSEQUENCES)。
     '赌神·银': _make_named_equip_grant_effect('随便骰子', 1),
@@ -2058,7 +2054,7 @@ PICK_INVEST_EFFECTS: dict[str, Callable[..., list[str]]] = {
     # = 进阶类装备(cw_equipment_data),不在精密金面判据映射 gate 恒 None 走
     # 纯发放循环,获得零级联(∉ EQUIP_ACQUIRE_CONSEQUENCES);斩首行动 ∈
     # 进阶类 = 好运来类目制转换行(STRATEGY_EQUIP_GAIN_CONVERSIONS
-    # ('进阶','好运令牌'))辖域,双持局该获得事件在获得原语顶段被拦截改发
+    # ('进阶装备','好运令牌'))辖域,双持局该获得事件在获得原语顶段被拦截改发
     # 好运令牌 = 链上真值如实发生,本行零特判不改道);句②逐击杀叠层伤害
     # 增幅 = 击杀触发族,触发事件逐击杀不可数、sim/live 两边皆盲,按型③
     # 零登记零建模(docs/game/currency_war/research/invest_effects.md §8

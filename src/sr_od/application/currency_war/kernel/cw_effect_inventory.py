@@ -36,6 +36,9 @@ from one_dragon.utils.log_utils import log
 
 # 装备注册表 = data 叶模块(单向依赖零环,机制层「零 import 包内模块」契约
 # 辖 kernel 包内;池常量需注册表派生,同 cw_gain_effects/cw_ore_reward 先例)。
+from sr_od.application.currency_war.data.cw_equipment_categories import (
+    CAT_SIMPLE_EQUIP,
+)
 from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
 
 if TYPE_CHECKING:
@@ -2493,13 +2496,13 @@ def apply_on_refresh_pair_gold_grant(gs: GameState, payload: ShopPayload, *,
 # 落本条目而非延时队列第二登记:窗口条目本身即载体,双账本同闸锁步的协调成本
 # 无收益;金面禁 tick 直写防双计的裁定不辖装备——装备无金面双计风险。
 
-#: 到期发放条目·简易装备池(category='简易' 全集,字母序确定性;池口径随装备
+#: 到期发放条目·简易装备池(注册表里类别为简易装备的全部装备,字母序确定性;池口径随装备
 #: 注册表传导)。与晶矿 cw_ore_reward._SIMPLE_EQUIP_POOL 同表达式同口径,
-#: 两处独立定义互指不跨模块引私有名(公共化归族级待办;口径漂移由测试侧
+#: 两处独立定义互指不跨模块引私有名(公共化归族级待办;两处口径漂移由测试侧
 #: 同集断言守住;策略侧随机装备条目不走本地池 = equips_by_category 注册表
 #: 派生单源)。
 _EXPIRY_SIMPLE_EQUIP_POOL: tuple[str, ...] = tuple(sorted(
-    name for name, eq in EQUIPMENTS.items() if eq.category == '简易'))
+    name for name, eq in EQUIPMENTS.items() if eq.category == CAT_SIMPLE_EQUIP))
 
 #: 建模假设档披露键(静态常量已登记,无运行时 setdefault 动作;先例 =
 #: STRATEGY_SALVAGE_ASSUMPTION_KEYS 同形)。登记三件 desc 未载/未证事实:

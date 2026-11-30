@@ -33,12 +33,12 @@ consume=False 例外 = 不拒单、evidence 注记 tool_xy_unresolved 形态),
 - **变异面不走链**:冶金炉/特权卡 = 原地替换数量不变,非获得——直写、
   不触发获得回调(采证钩子 = 变异产物命中 ``EQUIP_ACQUIRE_CONSEQUENCES``
   键集落 ``furnace_mutate_consequence_candidate`` 留存证据行;冶金炉作用域
-  白名单定案后变异产物域(简易/进阶)与后果表成员(特殊/骇客)不相交,
+  白名单(:data:`FURNACE_MUTATE_CATEGORIES`)与后果表成员不相交,
   该钩子对冶金炉为结构性不触发的哨兵);
 - **冶金炉采样池 v0** = ``cw_sim_equips.furnace_reroll`` 同源(同类别池
   均匀、排除被变异件自身;两实现等价由交叉核对锁钉死,禁第二套口径)。
-  **作用域白名单**(口述·权威 2026-09-21):冶金炉只作用于简易/进阶,
-  特殊(银狼升星奖励专属 10 件在内)与骇客不可作用、亦不可产出;披露键
+  **作用域白名单**(:data:`FURNACE_MUTATE_CATEGORIES`,依据写在它的注释里):
+  名单外的类别不可作用、亦不可产出;披露键
   :data:`FURNACE_MUTATE_POOL_ASSUMPTION_KEYS`;rng = pick_invest 关键字
   带缺省形态(缺省未播种 = 采样是猜测);
 - **失败安全**(沿链定时发放原语同款):库存未观察/费用门超门/桥零写
@@ -55,6 +55,13 @@ import random
 from dataclasses import replace
 from typing import Any
 
+from sr_od.application.currency_war.data.cw_equipment_categories import (
+    CAT_ADVANCED_EQUIP,
+    CAT_DIAMOND,
+    CAT_PRIVILEGE_EQUIP,
+    CAT_SIMPLE_EQUIP,
+    CAT_STAR_BADGE,
+)
 from sr_od.application.currency_war.data.cw_equipment_data import (
     EQUIPMENTS,
     get_equip,
@@ -105,16 +112,19 @@ REJECT_TOOL_TARGET_XY_UNRESOLVED: str = 'tool_target_xy_unresolved'
 
 #: 冶金炉采样池 v0 建模假设档披露键(pick_invest 先例形态):池语义 =
 #: 同类别均匀、排除自身,成员资格轴 = 注册表 category(作用域白名单 =
-#: 口述·权威 2026-09-21,属定案非假设)。已知边角:简易池 8 件 vs 实机
+#: :data:`FURNACE_MUTATE_CATEGORIES`,属定案非假设)。已知边角:简易池 8 件 vs 实机
 #: 7 件(光能电池归属)在 game 侧待实测,已登记待校准批。
 FURNACE_MUTATE_POOL_ASSUMPTION_KEYS: tuple[str, ...] = (
     'furnace_mutate_pool_v0_same_category',
 )
 
-#: 冶金炉作用域类别白名单(口述·权威 2026-09-21):仅简易/进阶可作用、
-#: 可产出;特殊(银狼升星奖励专属 10 件 = 9 特殊 + 1 骇客,实测与白名单
-#: 零交叠)与骇客不可作用、亦不可产出。
-FURNACE_MUTATE_CATEGORIES: frozenset[str] = frozenset({'简易', '进阶'})
+#: 冶金炉作用域类别白名单 = 玩家文档 ``05-装备与道具.md``「冶金炉」一节记下的用法:拖到一件装备上变成
+#: 同类的随机装备,星徽、特权装备上也能用(变的还是特权装备),红钻会变成蓝钻(钻石类里随机)。
+#: 没有记下能用的类别(餐品改件、列车改件、骇客改件、宝钻、固有装备、垃圾袋)不在名单里:
+#: 对它们用冶金炉不记账(池不可用 → fail-closed),记下来反而是猜。
+FURNACE_MUTATE_CATEGORIES: frozenset[str] = frozenset({
+    CAT_SIMPLE_EQUIP, CAT_ADVANCED_EQUIP, CAT_PRIVILEGE_EQUIP, CAT_STAR_BADGE, CAT_DIAMOND,
+})
 
 #: 模块级缺省 rng(rng=None 时取用;缺省未播种 = 实机采样是猜测,
 #: sim/live 同语义,真实度归观察对账;注入槽模式测试同种子可复现)。
@@ -344,8 +354,8 @@ def _furnace_char_branch(gs: GameState, param: Any, sig: ChannelSig,
     for w in worn:
         w_cat = getattr(get_equip(w), 'category', None)
         if w_cat not in FURNACE_MUTATE_CATEGORIES:
-            # 作用域白名单(2026-09-21 定案):非简易/进阶穿戴件不可变异
-            # → v0 保留原样(未采证),聚合留存证据不停机。
+            # 作用域白名单名单外的穿戴件不可变异 → v0 保留原样(未采证),
+            # 聚合留存证据不停机。
             kept_out_of_scope.append(w)
             continue
         new_item = furnace_mutate_sample(rng, w)

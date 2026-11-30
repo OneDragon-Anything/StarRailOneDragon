@@ -60,6 +60,9 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
+from sr_od.application.currency_war.data.cw_equipment_categories import (
+    CAT_ADVANCED_EQUIP,
+)
 from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
 from sr_od.application.currency_war.data.cw_synthesis import synthesize_target
 from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -164,7 +167,7 @@ def _synthesis_fuse_privilege(
 
     def _fuse(name: str) -> str | None:
         eq = EQUIPMENTS.get(name)
-        if eq is None or eq.category != '进阶':
+        if eq is None or eq.category != CAT_ADVANCED_EQUIP:
             return None
         target = privilege_counterpart(name)
         return target if target in EQUIPMENTS else None
@@ -214,7 +217,7 @@ def _apply_forge_privilege(gs: GameState, unit: Unit, worn: list[str],
     for name in worn:
         eq = EQUIPMENTS.get(name)
         if (charges > 0 and budget.get(name, 0) > 0 and eq is not None
-                and eq.category == '进阶'
+                and eq.category == CAT_ADVANCED_EQUIP
                 and privilege_counterpart(name) in EQUIPMENTS):
             out.append(privilege_counterpart(name))
             budget[name] -= 1

@@ -37,6 +37,7 @@ class EquipBasicName:
 
 #: 基础名称名录。名字、种类、角标名只在这里写;哪些装备带,类别看 ``CATEGORY_BASIC_NAMES`` / ``ITEM_BASIC_NAMES``,
 #: 形态看角标。每个基础名称在图标上都要和别的分得开,否则不立。
+#: 类别名给代码用的常量写法在 ``cw_equipment_categories``(一个类别一个 ``CAT_*``),和这里同名,两处对不上时测试会红。
 EQUIP_BASIC_NAMES: dict[str, EquipBasicName] = {
     '简易装备': EquipBasicName('简易装备', BASIC_NAME_CATEGORY, how='单个物件，没有底图'),
     '进阶装备': EquipBasicName('进阶装备', BASIC_NAME_CATEGORY, how='整块彩底'),
