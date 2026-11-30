@@ -1157,8 +1157,8 @@ class CwScreenPrep(CwOperation):
         语义 = 「从店已开状态进入」(单动作循环的入口形态):
         入口观察现读当前牌面重建期望态 → 策略器逐动作决策(买/卖/升/刷)
         → CwActionCloseShopParam 终结收店返回主循环(收店点击由商店画面 op
-        执行体承担)。**不调 open_shop**——店已开由外循环
-        0n 三 id_mark 识别标志判定确认,直接跳过开店动作(比依赖 open_shop
+        执行体承担)。**不调 open_shop**——店已开由外循环按开商店画面的
+        识别标志判定确认,直接跳过开店动作(比依赖 open_shop
         幂等性更进一步:已开连点都不发);「收不收」由策略器基于期望态
         决定(CwActionCloseShopParam = 商店画面 op 的一等终结动作),路由层不硬编码收起。
 

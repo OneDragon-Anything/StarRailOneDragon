@@ -99,8 +99,8 @@ SETTLE_COMPLETION_ANCHORS: tuple[tuple[str, str], ...] = (
 def hit_settle_completion_anchor(op: SrOperation, screen) -> bool:
     """结算完成判据白名单任一命中(③段出口判定;本模块单一源)。
 
-    备战用单个识别标志(宽到达判定;「按钮-出战」双识别标志精判是循环备战分支的
-    职责,此处重复即双源)。BOSS简报识别标志 = 阵营徽记模板(OCR 误读免疫);
+    备战用底部单个区域「备战标识-购买经验」(非 id_mark;宽到达判定,循环备战
+    分支另有两个区域同帧的精判,此处不重复)。BOSS简报识别标志 = 阵营徽记模板(OCR 误读免疫);
     「强敌」片段判别为识别标志 miss 的兜底(判别单一源见
     cw_screen_boss_briefing)——boss 帧完成判定结束本次访问循环阶段一身份接管。
     位面过渡识别标志(boss 局每位面开始出现一次;boss 简报帧已在上方排他
