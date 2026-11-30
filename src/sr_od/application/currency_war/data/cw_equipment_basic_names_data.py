@@ -40,7 +40,7 @@ class EquipBasicName:
 EQUIP_BASIC_NAMES: dict[str, EquipBasicName] = {
     '简易装备': EquipBasicName('简易装备', BASIC_NAME_CATEGORY, how='单个物件，没有底图'),
     '进阶装备': EquipBasicName('进阶装备', BASIC_NAME_CATEGORY, how='整块彩底'),
-    '特权装备': EquipBasicName('特权装备', BASIC_NAME_CATEGORY, how='图标同进阶装备，右下角一个白色的勾（识别层没登记这种角标）'),
+    '特权装备': EquipBasicName('特权装备', BASIC_NAME_CATEGORY, badge='白勾', how='图标和同名进阶装备是同一张图（官方数据里两条的图标地址相同），右下角压一个白色的勾'),
     '星徽': EquipBasicName('星徽', BASIC_NAME_CATEGORY, how='同一个金色方框，中间一个圆环，环里白色图案'),
     '餐品改件': EquipBasicName('餐品改件', BASIC_NAME_CATEGORY, how='食物图案，底色斜着分成两色'),
     '列车改件': EquipBasicName('列车改件', BASIC_NAME_CATEGORY, badge='三瓣形', how='没有统一图案，靠这一类的全部图标'),

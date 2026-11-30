@@ -116,6 +116,8 @@ def collect_official(cfg: dict) -> list[dict]:
     """官方条目直灌:category_name 原样直落(不自造归类);effect = desc 剥
     富文本标签;source = plaza 数字 id(溯源主键;icon URL 带资源 hash 会变,
     不可作键)。特权条目独立登记(自带翻倍 properties,名字不同不撞键)。
+    ``icon`` 只在生成时用来找出「共用同一张图」的条目(见 ``with_templates``),
+    不写进注册表。
     API 字段 ``ability_name``(全空)、``priority``(类别级排序码,条目级无
     信息量)、数字码 ``category`` 不登记。"""
     entries: list[dict] = []
@@ -126,6 +128,7 @@ def collect_official(cfg: dict) -> list[dict]:
                         "effect": desc,
                         "stacking": _stacking(desc),
                         "source": str(pe["id"]),
+                        "icon": pe.get("icon") or "",
                         "recipes": _recipes(pe),
                         "props": _props(pe)})
     return entries
@@ -403,6 +406,48 @@ def with_aliases(entries: list[dict]) -> list[dict]:
     return entries
 
 
+def with_templates(entries: list[dict]) -> list[dict]:
+    """给每条填 ``template``:认这件装备用的模板名(= 图标库 ``assets/template/cw_equip`` 里文件名去掉后缀)。
+
+    规范 = 开发 skill ``references/equipment-definition.md``「模板」一节。填法:
+    1. 一条装备的「自带模板名」= 第一个别名;没有别名就是装备名(装备名放不进文件名时用别名当文件名)。
+    2. 官方条目里图标地址相同的几条共用一张图。组里只有一条 → ``template`` = 自带模板名。
+    3. 组里有多条 → 组里「类别不带角标」的必须恰好一条(叫底),其余每一条的类别都带角标、角标互不相同;
+       不满足就报错、不写文件(识别按角标在共用一张图的几条之间选名字,这个形状是它的前提)。满足 → 每一条的
+       ``template`` = 底的自带模板名。
+    4. 没有图标地址的条目(合成材料、BWIKI、手工登记)→ ``template`` = 自带模板名。
+    类别带不带角标,单一源 = ``cw_equipment_basic_names_data`` 的 ``EQUIP_BASIC_NAMES``。
+    """
+    from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
+        EQUIP_BASIC_NAMES,
+    )
+
+    def own(e: dict) -> str:
+        return e["aliases"][0] if e["aliases"] else e["name"]
+
+    def badge_of(e: dict) -> str:
+        basic_name = EQUIP_BASIC_NAMES.get(e["category"])
+        return basic_name.badge if basic_name is not None else ""
+
+    by_icon: dict[str, list[dict]] = {}
+    for e in entries:
+        e["template"] = own(e)
+        if e.get("icon"):
+            by_icon.setdefault(e["icon"], []).append(e)
+    for members in by_icon.values():
+        if len(members) < 2:
+            continue
+        base = [e for e in members if not badge_of(e)]
+        others = [e for e in members if badge_of(e)]
+        badges = [badge_of(e) for e in others]
+        if len(base) != 1 or len(set(badges)) != len(badges):
+            raise ValueError(f"图标地址相同的几条装备分不出谁是谁(要恰好一条类别不带角标,其余各带不同的角标): "
+                             f"{[(e['name'], e['category']) for e in members]}——认画面时分不出这几条,先理清它们在图标上的记号")
+        for e in members:
+            e["template"] = own(base[0])
+    return entries
+
+
 def load_baseline() -> dict[str, object]:
     """importlib 动态加载现有注册表文件作对拍基准。加载前必须先注册
     ``sys.modules``(dataclass 装饰器回查 ``cls.__module__`` 的既有坑)。"""
@@ -443,6 +488,7 @@ def render_module(entries: list[dict], season: str) -> str:
                 extra += f", basic_names={e['basic_names']!r}"
             if e.get("aliases"):
                 extra += f", aliases={e['aliases']!r}"
+            extra += f", template={e['template']!r}"
             eq_lines.append(
                 f'    _eq("{e["name"]}", "{e["category"]}", "{eff}", '
                 f'{stk}, "{e["source"]}"{extra}),')
@@ -456,16 +502,14 @@ def render_module(entries: list[dict], season: str) -> str:
 
 
 def icon_report(entries: list[dict]) -> tuple[list[str], list[str]]:
-    """图标库和装备表对不对得上。图标文件名可以是装备名,也可以是它的别名。
-    返回(图标库有、装备表没有的, 装备表有、图标库没有图的)。
-    特权装备和它原来的进阶装备是同一张图,库里不单独放,所以不算缺。"""
+    """图标库和装备表对不对得上,按 ``template`` 核(先跑 ``with_templates``)。
+    返回(图标库有、装备表没有的, 装备表有、图标库没有图的)。"""
     icons: set[str] = set()
     if ICON_DIR.is_dir():
         icons.update(p.stem for p in ICON_DIR.glob("*.png"))
-    labels = {e["name"] for e in entries} | {alias for e in entries for alias in e["aliases"]}
-    missing = [e["name"] for e in entries
-               if not e["name"].endswith("·特权") and not ({e["name"], *e["aliases"]} & icons)]
-    return sorted(icons - labels), missing
+    used = {e["template"] for e in entries if e.get("template")}
+    missing = [e["name"] for e in entries if e.get("template") and e["template"] not in icons]
+    return sorted(icons - used), missing
 
 
 def main() -> None:
@@ -498,7 +542,7 @@ def main() -> None:
         print(line)
     print(f"[来源] 手工登记 {len(extra)} 件:{'、'.join(e['name'] for e in extra)}")
 
-    entries = with_aliases(with_basic_names(official + materials + bwiki + extra))
+    entries = with_templates(with_aliases(with_basic_names(official + materials + bwiki + extra)))
     names = [e["name"] for e in entries]
     # 装备名和别名放在一起查重:别名撞了别的装备名,按别名查就会查到别的装备
     labels = names + [alias for e in entries for alias in e["aliases"]]
@@ -526,7 +570,7 @@ def main() -> None:
         for n in added:
             print(f"  + {n}")
     stray, missing = icon_report(entries)
-    print(f"[图标核对] 图标库有、装备表没有:{stray or '无'};装备表有、图标库没有图(特权除外):{missing or '无'}")
+    print(f"[图标核对] 图标库有、装备表没有:{stray or '无'};装备表有、图标库没有图:{missing or '无'}")
 
     OUT_PATH.write_text(render_module(entries, season), encoding="utf-8")
     print(f"写全量注册表 → {OUT_PATH}({len(entries)} 件,基准 {season})")
@@ -548,7 +592,7 @@ _MODULE_TEMPLATE = '''"""货币战争 装备领域模型(Equipment + EQUIPMENTS 
 - BWIKI(玩家编辑站,不是官方数据):官方配置里没有的装备,现为银狼LV.999 的骇客改件。同一件按档分几页,
   并成一条,效果里一档一行。``source`` = ``bwiki:<页面名>``。效果原文可能和游戏里有出入,用的人自己判断。
 - 手工登记(``data/cw_equipment_extra_data.py``,没有任何在线来源):名字、类别照抄,效果留空。``source`` 为空。
-装备模板不在本文件——模板库人工入库(特权与普通同图,不设特权模板)。
+装备图标模板不在本文件——模板库人工入库,每条用哪张见下面的「模板」。
 
 **基础名称(basic_names)**:看图标就能叫出的名字。生成器按
 ``data/cw_equipment_basic_names_data.py`` 的 ``CATEGORY_BASIC_NAMES`` / ``ITEM_BASIC_NAMES`` 填;
@@ -557,6 +601,10 @@ _MODULE_TEMPLATE = '''"""货币战争 装备领域模型(Equipment + EQUIPMENTS 
 
 **别名(aliases)**:装备名照游戏里的叫法写,不改。名字里有不好打、不好读的符号时给它起别名,查询时用别名也查得到
 (``get_equip`` 认别名)。图标文件名可以是装备名,也可以是它的别名。
+
+**模板(template)**:认这件装备用的图标模板名(图标库 ``assets/template/cw_equip`` 里文件名去掉后缀)。生成器按
+``with_templates`` 填:每条默认用自己的装备名(有别名用第一个别名);官方数据里图标地址相同的几条共用一张,
+都写其中类别不带角标那一条的。认画面时共用一张图的几条按角标分,在 ``cw_equipment.py``。
 
 **用途**:装备规范名单一真相源 —— COMP_LIBRARY.key_equips / 补给决策 / equip_fit 引用规范装备名。
 装备身份默认 bot 跟踪(部署/备战栏),视觉库作恢复旁路。
@@ -578,16 +626,18 @@ class Equipment:
     props: tuple[tuple[str, str], ...] = ()     # 结构化基础属性 (属性名, 数值) —— plaza properties 直取
     basic_names: tuple[str, ...] = ()           # 基础名称(看图标就能叫出的名字);名录和对应规则在 cw_equipment_basic_names_data,别处不写
     aliases: tuple[str, ...] = ()               # 别名(查询时可以用来代替装备名);装备名照游戏里的叫法不改,别名的单一源在 cw_equipment_extra_data 的 EQUIP_ALIASES
+    template: str = ""                          # 认这件装备用的图标模板名(assets/template/cw_equip 里文件名去掉后缀);两条共用一张图时相同,识别按角标分
 
 
 def _eq(name: str, category: str, effect: str, stacking: bool, source: str = "",
         recipes: tuple[tuple[str, ...], ...] = (),
         props: tuple[tuple[str, str], ...] = (),
         basic_names: tuple[str, ...] = (),
-        aliases: tuple[str, ...] = ()) -> Equipment:
+        aliases: tuple[str, ...] = (),
+        template: str = "") -> Equipment:
     return Equipment(name=name, category=category, effect=effect, stacking=stacking,
                      source=source, recipes=recipes, props=props, basic_names=basic_names,
-                     aliases=aliases)
+                     aliases=aliases, template=template)
 
 
 EQUIP_TOOL_CATEGORY: str = '工具'
