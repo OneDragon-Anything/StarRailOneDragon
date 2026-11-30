@@ -154,8 +154,8 @@ def gen_prep(backend: SimBackend) -> CwScreenPrepObs:
       node.kind 消费不经链,写与不写零行为差;由此 node_path/
       node_path_baseline 在 sim 恒空、chain_diff 结构性恒空、sim 档案
       零 chain_diff 行(如实申报的边界,非缺陷;引擎中途改写建模落地时
-      恢复合成写链,届时合成单元 TokenCell 填 channel='none'/
-      hu_dist=None,evidence 恒带 sim:synthesized)。
+      恢复合成写链,届时合成单元 TokenCell 填 channel='none'、
+      icon_dist 与 boss_good 留空,evidence 恒带 sim:synthesized)。
     """
     sub = backend._sub
     if sub == PREP_SUB_WAIT_ONE_ONE:

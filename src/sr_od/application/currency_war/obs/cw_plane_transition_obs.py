@@ -228,8 +228,8 @@ def build_transition_chain(reading: PlaneTransitionFrameReading) -> NodeChain | 
 
     每格:走过的 → dim;最右一格 → 首领头像比对命中记 boss,没命中记 none;没走过的 → 图标在
     :data:`~sr_od.application.currency_war.obs.cw_node_icon_matcher.ICON_NODE_KINDS` 里记对应的类型,
-    其余(菱形、茶歇、没认出)记 none。匹配距离记 1 − 图标匹配分(越小越像,和备战顶部同一记法);
-    首领格记好匹配数。位面号读不出 / 一格都没有 → None。
+    其余(菱形、茶歇、没认出)记 none。图标格的匹配距离记在 icon_dist(1 − 图标匹配分,越小越像,
+    和备战顶部同一记法);首领格的好匹配数记在 boss_good。位面号读不出 / 一格都没有 → None。
     """
     if reading.plane is None or not reading.nodes:
         return None
@@ -237,13 +237,13 @@ def build_transition_chain(reading: PlaneTransitionFrameReading) -> NodeChain | 
     cells: list[TokenCell] = []
     for node in reading.nodes:
         if node.idx == last:
-            cells.append(TokenCell('boss', 'sift', node.boss_good)
+            cells.append(TokenCell('boss', 'sift', boss_good=node.boss_good)
                          if node.boss else TokenCell(None, 'none'))
         elif node.passed:
             cells.append(TokenCell(None, 'dim'))
         else:
             # 最右一格以外不可能是首领:图标库里翼形徽章的图标名也叫 boss,撞上了也不记
             kind = ICON_NODE_KINDS.get(node.icon) if node.icon and node.icon != 'boss' else None
-            cells.append(TokenCell(kind, 'hu', round(1.0 - node.score, 4))
+            cells.append(TokenCell(kind, 'icon', icon_dist=round(1.0 - node.score, 4))
                          if kind and node.score is not None else TokenCell(None, 'none'))
     return NodeChain(plane=reading.plane, seq=cells)

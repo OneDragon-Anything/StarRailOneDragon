@@ -59,7 +59,7 @@ class NodeSlot:
     cy: int                        # 圆心 y(节点行裁图坐标;采集未识别图标定位用)
     state: str                     # past / current / upcoming
     node_type: str | None          # 节点类型(未来格 = 认出的图标在 ICON_NODE_KINDS 里的类型;图标没对上、图标没有类型词〔菱形、茶歇〕、当前、过去 = None;当前类型由节点名标签定)
-    hu_dist: float | None          # 图标匹配距离 = 1 − 匹配分(未来格,越小越像;字段名沿用节点序列的 hu 通道);当前 / 过去 = None
+    icon_dist: float | None        # 图标匹配距离 = 1 − 匹配分(未来格,越小越像;和节点序列 TokenCell.icon_dist 同名同记法);当前 / 过去 = None
     boss: str | None = None        # 最右槽 SIFT 命中的 boss 名(见 classify boss 分支;None=非 boss 位/未命中)
     icon: str | None = None        # 对上的图标名(cw_node_icon_matcher.NODE_ICON_NAMES 之一);没对上 = None
     boss_good: int | None = None   # 最右槽首领头像比对的好匹配数(boss 命中时才有;节点序列的首领格记它)
@@ -209,12 +209,12 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
             state = 'current' if i == cur_idx else ('past' if i < cur_idx else 'upcoming')
         else:
             state = _circle_state(row_rgb, cx, cy)   # 无当前识别标志(罕见)→ 旧单特征兜底
-        slot = NodeSlot(idx=i, cx=cx, cy=cy, state=state, node_type=None, hu_dist=None)
+        slot = NodeSlot(idx=i, cx=cx, cy=cy, state=state, node_type=None, icon_dist=None)
         if state == 'upcoming':
             hit = match_icon_near(gray, cx, cy, icon_templates)
             if hit is not None:
                 score, name = hit
-                slot.hu_dist = round(1.0 - score, 4)   # 没对上时也留着最像那个的距离,日志用
+                slot.icon_dist = round(1.0 - score, 4)   # 没对上时也留着最像那个的距离,日志用
                 if score >= ICON_TM_THR:
                     slot.icon = name
                     slot.node_type = ICON_NODE_KINDS.get(name)

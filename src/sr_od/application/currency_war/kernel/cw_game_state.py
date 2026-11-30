@@ -2904,15 +2904,17 @@ class TokenCell:
 
     token = 类型 token(封闭集 battle/supply/encounter/reward/boss + 仅标签
     通道 elite/megastar/invest;None = 本帧未辨)。channel = 产出通道封闭集
-    {hu, label, sift, none, dim}:hu = 节点图标匹配(名字沿用,早已不用 Hu 矩)/
-    label = 节点名标签 / sift = boss 命中 / none = 未辨 / dim = 已过暗格(不认类型)。
-    hu_dist = 匹配距离:hu 格记 1 − 图标匹配分(0 到 1,越小越像;备战顶部、位面过渡两处同一记法);
-    sift 格记首领头像比对的好匹配数;标签格照记。
+    {icon, label, sift, none, dim}:icon = 节点图标匹配 / label = 节点名标签 /
+    sift = boss 命中 / none = 未辨 / dim = 已过暗格(不认类型)。
+    icon_dist = 图标匹配距离:icon 格记 1 − 图标匹配分(0 到 1,越小越像;备战顶部、
+    位面过渡两处同一记法)。boss_good = 首领头像比对的好匹配数:sift 格记。
+    其余通道两栏都是 None。
     """
 
     token: str | None
     channel: str
-    hu_dist: float | None = None
+    icon_dist: float | None = None
+    boss_good: int | None = None
 
 
 @dataclass(frozen=True)
@@ -5357,11 +5359,11 @@ class ChainQuery:
     - token = 现行链该位**原值,零内建回落**——None = 「现行链不知道」
       (链缺/位越界/本帧未辨/past 位),语义是不知道,不是「该位不存在」;
       调用方按自身仲裁序兜底(回落序归消费方规则本体);
-    - hu_dist = 现行链读数残差(置信参考;token=None 时恒 None)。
+    - icon_dist = 现行链该格的图标匹配距离(置信参考);本查询口不取这个值,恒 None。
     """
 
     token: str | None = None
-    hu_dist: float | None = None
+    icon_dist: float | None = None
 
 
 def chain_node_type(gs: GameState, plane: int, round_num: int) -> ChainQuery:
@@ -5393,7 +5395,7 @@ def chain_node_type(gs: GameState, plane: int, round_num: int) -> ChainQuery:
     return ChainQuery(token=token)
 
 
-#: 仅标签通道 token 集(通道受限差判定:基线通道 hu、现行通道 label 且
+#: 仅标签通道 token 集(通道受限差判定:基线通道 icon、现行通道 label 且
 #: 现行 token ∈ 本集 = 两写端识别能力集不同,非环境改写)。
 _LABEL_ONLY_TOKENS: frozenset[str] = frozenset({'elite', 'megastar', 'invest'})
 
@@ -5403,7 +5405,7 @@ class ChainDiff:
     """基线链 vs 现行链的结构差异(数学单一源,实机与 sim 共用)。
 
     rewrites = 改写位集(双 token 非 None 且不等,且差非通道受限);
-    channel_limited = 通道受限差位集(基线 hu、现行 label 且现行 token ∈
+    channel_limited = 通道受限差位集(基线 icon、现行 label 且现行 token ∈
     仅标签集——识别能力集差异,非改写);length_changed = 链长差(环境/
     策略增删节点);first_diff_pos = 首个 token 差异位(0 基;无 = None);
     baseline_coverage = 基线 None 洞位集(基线首写帧未辨位,保「基线 =
@@ -5435,7 +5437,7 @@ def chain_diff(baseline: NodeChain, current: NodeChain) -> ChainDiff:
         if bt is not None and ct is not None and bt != ct:
             if first is None:
                 first = i
-            if b.channel == 'hu' and c.channel == 'label' \
+            if b.channel == 'icon' and c.channel == 'label' \
                     and ct in _LABEL_ONLY_TOKENS:
                 limited.append(i)
             else:
@@ -5447,8 +5449,9 @@ def chain_diff(baseline: NodeChain, current: NodeChain) -> ChainDiff:
 
 
 def _chain_cells_payload(chain: NodeChain) -> list[dict]:
-    """链载荷序列化(逐格 token/channel/hu_dist;diff 行内嵌用)。"""
-    return [{'token': c.token, 'channel': c.channel, 'hu_dist': c.hu_dist}
+    """链载荷序列化(逐格 token/channel/icon_dist/boss_good;diff 行内嵌用)。"""
+    return [{'token': c.token, 'channel': c.channel, 'icon_dist': c.icon_dist,
+             'boss_good': c.boss_good}
             for c in chain.seq]
 
 
@@ -5464,7 +5467,7 @@ def maybe_emit_chain_diff(gs: GameState, *, snapshot: bool,
     ``node_path_diff_pending``,单帧翻转不产行);离场快照豁免两帧门
     (单帧即终审);变异窗内豁免并清候选(窗关后按两帧确认补比对)。
     行载荷(行型 2,零状态变更、占版本、内嵌当时 state)= baseline/
-    current 两链逐格序列(token/channel/hu_dist)+ rewrites/channel_limited/
+    current 两链逐格序列(token/channel/icon_dist/boss_good)+ rewrites/channel_limited/
     length_changed/first_diff_pos/baseline_coverage + snapshot 标记
     (离场快照 = True);verdict 留空——改写身份归因 = 消费侧 join
     active_env/active_strategies 同帧快照,观察层不猜;改写源对账口径 =

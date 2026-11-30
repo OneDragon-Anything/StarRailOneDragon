@@ -524,7 +524,7 @@ def _capture_unrecognized_node_icons(screen: MatLike, slots: list,
         if fn:
             _NODE_ICON_SHOT_TS[s.idx] = now
             log.info(f'[cw-director][nodeseq] 未识别图标 idx={s.idx} 最像的匹配距离='
-                     f'{s.hu_dist if s.hu_dist is None else round(s.hu_dist, 3)} → 采 {fn}')
+                     f'{s.icon_dist if s.icon_dist is None else round(s.icon_dist, 3)} → 采 {fn}')
 
 
 def _write_prep_node_chain(session: object, slots: list | None,
@@ -562,7 +562,7 @@ def _write_prep_node_chain(session: object, slots: list | None,
         return
     _sorted_slots = sorted(slots, key=lambda s: s.idx)
     _summary = ', '.join(
-        f'{s.idx}:{s.state}:{s.node_type}' + (f'({s.hu_dist:.1f})' if s.hu_dist else '')
+        f'{s.idx}:{s.state}:{s.node_type}' + (f'({s.icon_dist:.1f})' if s.icon_dist else '')
         for s in _sorted_slots)
     log.info(f'[cw-director][nodeseq] n={len(slots)} | {_summary}')
     # 未识别图标采集钩子(版本前哨,保留):未来格的图标在官方图标库里对不上 → 裁图标存盘。

@@ -2042,7 +2042,7 @@ class SimBackend:
         (非当前位面 = 整条 upcoming——详情条预览其它位面无当前态着色,
         消费面只读 node_type 与槽序,标注零行为影响);当前槽 ``node_type``
         = 节点类型真值(实机由 OCR 标签覆盖,状态副本直出同值),未来槽 =
-        序列真值(实机 Hu 模板匹配,状态副本直出),过去槽 None。cx/cy =
+        序列真值(实机由图标匹配读出,模拟里状态副本直出),过去槽 None。cx/cy =
         下标派生合成值(合成坐标约定——sim 消费面禁读坐标:委派链 sim
         点击走区域点击源,不消费点位)。序列缺键 = 空表(调用方按不可读
         语义消费,禁静默造行)。"""
@@ -2057,7 +2057,7 @@ class SimBackend:
                      state='past' if i < cur - 1
                      else ('current' if cur and i == cur - 1 else 'upcoming'),
                      node_type=(None if cur and i < cur - 1 else k),
-                     hu_dist=None)
+                     icon_dist=None)
             for i, k in enumerate(seq)
         ]
 

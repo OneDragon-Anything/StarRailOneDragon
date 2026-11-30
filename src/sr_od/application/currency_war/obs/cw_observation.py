@@ -587,9 +587,9 @@ def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | No
 
     逐格映射:past→dim/None;current→左移携带(上一帧该位 upcoming 的图标读数,
     载体 = 链自身上一帧——自锚定免新增 anchor 状态;首帧无携带 =
-    none/None,与现役台账 fail-open 等价);upcoming→认出类型的记 hu + 图标匹配距离,
+    none/None,与现役台账 fail-open 等价);upcoming→认出类型的记 icon + 图标匹配距离(icon_dist),
     没认出(图标没对上 / 图标没有类型词)记 none;
-    boss 末槽→sift(距离栏记头像比对的好匹配数),没比中→none/None 禁回落图标匹配(头像圆对符号图标模板没有意义)。
+    boss 末槽→sift(boss_good 栏记头像比对的好匹配数),没比中→none/None 禁回落图标匹配(头像圆对符号图标模板没有意义)。
 
     写门 = 轮位对齐门(current 槽 idx == round-1,错位帧拒写,Hough 漏检
     左移的错位帧不入)。返回 None = 本帧无链可写(session 缺/槽空/节点缺/
@@ -614,7 +614,7 @@ def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | No
         if isinstance(prev, NodeChain) and prev.plane == nd.plane \
                 and 0 <= cur.idx < len(prev.seq):
             pc = prev.seq[cur.idx]
-            if pc is not None and pc.channel == 'hu' and pc.token:
+            if pc is not None and pc.channel == 'icon' and pc.token:
                 carry = pc
         last_idx = ordered[-1].idx
         cells: list[TokenCell] = []
@@ -624,14 +624,14 @@ def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | No
             elif s.state == 'current':
                 if carry is not None:
                     cells.append(
-                        TokenCell(carry.token, 'hu', carry.hu_dist))
+                        TokenCell(carry.token, 'icon', icon_dist=carry.icon_dist))
                 else:
                     cells.append(TokenCell(None, 'none'))
             elif s.idx == last_idx:
-                cells.append(TokenCell('boss', 'sift', getattr(s, 'boss_good', None))
+                cells.append(TokenCell('boss', 'sift', boss_good=getattr(s, 'boss_good', None))
                              if s.boss else TokenCell(None, 'none'))
-            elif s.node_type and s.hu_dist is not None:
-                cells.append(TokenCell(s.node_type, 'hu', s.hu_dist))
+            elif s.node_type and s.icon_dist is not None:
+                cells.append(TokenCell(s.node_type, 'icon', s.icon_dist))
             else:
                 cells.append(TokenCell(None, 'none'))
         return NodeChain(plane=int(nd.plane), seq=cells)
@@ -733,7 +733,7 @@ def verify_node_type_votes(ctx: SrContext, screen: MatLike,
     from sr_od.application.currency_war.obs.cw_node_reader import current_slot_icon_type
     vote_c, icon_dist = current_slot_icon_type(
         screen[ry0:ry1, rx0:rx1], cur, load_node_icon_templates())
-    votes = {'roi_ocr': vote_a, 'position': vote_b, 'cur_hu': vote_c}
+    votes = {'roi_ocr': vote_a, 'position': vote_b, 'cur_icon': vote_c}
     _verdict = node_vote_verdict(table_t, votes)
     _key = f'{plane}:{round_num}'
     if _verdict == 'defect' and _key not in ledger.defect_seen:
