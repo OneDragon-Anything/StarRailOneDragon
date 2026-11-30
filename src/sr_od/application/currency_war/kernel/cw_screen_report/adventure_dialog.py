@@ -1,11 +1,11 @@
 """奇遇对话屏观察契约与上报(kernel 纯数据;权威版本 =
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
-观察面 = 入口门后的伙伴名一次读(对话页)+ 奇遇选择卡选项一次读
-(两段式 node 入口本段识别〔例外③〕同帧补写)。一类两构造点:
-①观察 node(对话页,card_options 空)②两段式 node(卡页,card_options
-填充)——同一 report 函数摄入,字段读缺跳写。
-report 摄入点 = operations/cw_screen/cw_screen_adventure_dialog.py。
+观察面 = 对话页的伙伴名读(箭头在场时读)+ 奇遇选择卡页的选项读(箭头不在场时读)。
+两个子态各自读到的域不同:对话页 card_options 空、卡页 partner_name 空——同一 report 函数摄入,
+字段读缺跳写。
+report 摄入点 = operations/cw_screen/cw_screen_adventure_dialog_observer.py::
+``observe_adventure_dialog_screen``(画面 op 的实机读链与画面观察器调的同一个底层函数)。
 """
 from __future__ import annotations
 
@@ -46,7 +46,8 @@ def report_screen_adventure_dialog_obs(
     奇遇选择卡选项在场时写 ``adventure_card_opts`` +
     ``adventure_card_opts_xy``(同门同帧同序等长,坐标 = 选项卡命中框中心)。
 
-    写点定位 = cw_screen_adventure_dialog.py 观察与两段式两构造点;
+    写点定位 = cw_screen_adventure_dialog_observer.py::``observe_adventure_dialog_screen``
+    (画面 op 的观察 / 分诊 / 两段式三个节点都调它);
     名字读不到 / 卡选项空 = 各自跳写(「读到空」与「未读到」同判);
     伙伴名整表覆盖(str 域),卡选项整表覆盖(list 域)。
     """
