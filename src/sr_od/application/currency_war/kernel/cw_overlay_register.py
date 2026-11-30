@@ -36,7 +36,7 @@ SCREEN_CHANGE_KINDS: frozenset[str] = frozenset({
     'megastar',       # 盛会之星选巨星(pick_megastar)
     'planner',        # 银狼升星「我来当策划」(pick_planner)
     'wish_trial',     # 祈愿试炼二选一(pick_wish_trial)
-    'fortune',        # 命运卜者强化三选一(pick_fortune)
+    'fortune',        # 命运卜者强化三选一(pick_fortune);当前版本没有这块画面,见 obs/cw_fortune_obs.py 模块说明
     'star_tome',      # 星徽秘典四选一(pick_star_tome)
     'box_card',       # 武装箱四选一(pick_box_card)
     'expert_invite',  # 专家邀请函五选一(pick_expert_invite)
