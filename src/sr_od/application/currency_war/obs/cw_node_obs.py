@@ -365,7 +365,7 @@ def _sift_detect_diamonds(ctx: SrContext, screen: MatLike,
     x1 = max(0, min(equip_xs) - 160)
     x2 = min(screen.shape[1] - 1, max(equip_xs) + 160)
     hits = read_equips(screen, diamond_tms, equip_rect=(x1, 580, x2, 780))
-    return [(hx, hy) for _name, (hx, hy), _inl, _badge in hits]
+    return [(hx, hy) for _name, (hx, hy), _inl, _badge, _may_be in hits]
 
 
 def _group_supply_columns(

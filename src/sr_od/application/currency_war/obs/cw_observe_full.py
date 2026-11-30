@@ -191,9 +191,10 @@ class PrepFrameReading:
         bench_hits: 备战席认出的角色。槽号 = 备战栏物理槽位(1 基,画面建档「备战栏-N」的 N)。
         bench_view: 备战席视图(含武装箱、秘典这类占槽物品;零占用 → None)。
         back_layout_slots: 认穿戴装备时用的后排格数;没认出来 → None。
-        owned_hits: 右侧装备栏 ``[(名字, 格心坐标, 分数, 角标)]``(``EquipHit``),按置信降序;
+        owned_hits: 右侧装备栏 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(``EquipHit``),按置信降序;
             角标 = 图标右下角认出的角标名(没认出 = 空字符串);
-            模板库里没有的装备名字是 ``EQUIP_UNKNOWN``,只带角标;识别用的模板没加载 → None。
+            模板库里没有的装备名字是 ``EQUIP_UNKNOWN``,只带角标;这件装备和别的装备共用一张图、按角标分不出是哪一条的,
+            名字也是 ``EQUIP_UNKNOWN``,候选里是可能是哪几条;识别用的模板没加载 → None。
         owned_equip_xy: 名字 → [格心坐标...],和 ``owned_hits`` 是同一次识别派生的(同名多条 = 列表多元素)。
         occupied_equips: ``(排, 槽号) → [穿的装备名...]``,排是 ``'front'`` / ``'back'``,槽号是排内 1 基;
             模板没加载 → None。
@@ -295,7 +296,7 @@ def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], .
 
 
 def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | None:
-    """右侧装备栏读数 ``[(名字, 格心坐标, 分数, 角标)]``(按置信降序;认不出名字的装备名字是 ``EQUIP_UNKNOWN``);
+    """右侧装备栏读数 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(按置信降序;认不出名字的装备名字是 ``EQUIP_UNKNOWN``);
     识别用的模板没加载、或画面档缺「区域-道具装备」→ None(原因记警告日志)。
     名单和坐标都从这一份读数派生,别处不再读第二遍。"""
     sift = ensure_equip_sift_templates(ctx)
@@ -314,7 +315,7 @@ def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | N
 
 def owned_names_of(hits: list[EquipHit]) -> list[str]:
     """装备栏读数里认得出名字的装备名单(认不出名字的 ``EQUIP_UNKNOWN`` 不算:它没有名字,进不了对局状态)。"""
-    return [n for n, _p, _s, _b in hits if n != EQUIP_UNKNOWN]
+    return [n for n, _p, _s, _b, _m in hits if n != EQUIP_UNKNOWN]
 
 
 def _owned_dual_key_of(hits: list[EquipHit]) -> tuple[list[str], dict]:
@@ -325,7 +326,7 @@ def _owned_dual_key_of(hits: list[EquipHit]) -> tuple[list[str], dict]:
     """
     names = owned_names_of(hits)
     xy: dict = {}
-    for n, (cx, cy), _s, _b in hits:
+    for n, (cx, cy), _s, _b, _m in hits:
         if n != EQUIP_UNKNOWN:
             xy.setdefault(n, []).append((int(cx), int(cy)))
     return names, xy
@@ -775,7 +776,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     owned_equips: list[dict] | None = None
     if full_read and reading.owned_hits is not None:
         owned: list[dict] = []
-        for eq_name, eq_pos, eq_inliers, eq_badge in reading.owned_hits:
+        for eq_name, eq_pos, eq_inliers, eq_badge, eq_may_be in reading.owned_hits:
             eq_info = get_equip(eq_name)
             eq_who, eq_wearable = wear_check(eq_name, eq_badge)
             owned.append({
@@ -786,6 +787,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 'inliers': eq_inliers,
                 'advanced': is_advanced_equip(eq_info),
                 'badge': eq_badge,
+                'may_be': list(eq_may_be),
                 'basic_names': basic_names_of(eq_name, eq_badge),
                 'wear_only_by': eq_who,
                 'wearable': eq_wearable,
@@ -872,22 +874,26 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '{kind: unit/supply_box/tome/bookcard/empty, unit: Unit dict 或 null, item: 占槽物品名或 null}'
              '+ capacity=9;unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;空读→None)',
-    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,badge,basic_names,wear_only_by,wearable};'
+    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,badge,may_be,basic_names,wear_only_by,wearable};'
                     '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'
                     '完整读数收店后取);'
-                    'category = 装备类别(简易装备/钻石/?/进阶装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件);'
+                    'category = 装备类别(简易装备/钻石/?/进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件);'
                     'advanced = 类别是进阶装备或特权装备;'
-                    '特权装备读成它原来的那件进阶装备(名字不带「·特权」,category 写「进阶装备」);'
-                    'badge = 图标右下角认出的白色角标,按角标名报(欢愉 / 星核猎手 / 三瓣形 / 月牙;没认出 = 空字符串);'
+                    '特权装备的名字带「·特权」(例如「永动机·特权」):它的图标和同名的进阶装备是同一张,右下角多一个白色的勾;'
+                    'badge = 图标右下角认出的白色角标,按角标名报(欢愉 / 星核猎手 / 三瓣形 / 月牙 / 白勾;没认出 = 空字符串);'
+                    'may_be = 这一件可能是哪几条装备(名字列表):一件装备和另一件共用同一张图标、靠角标分不出是哪一条时,'
+                    'name 是 unknown、may_be 列出这几条;分得出时是空列表;'
                     'basic_names = 这件装备的基础名称(看图标就能叫出的名字):名字认出来时带上它的类别,'
-                    '认出角标时再加上角标标出的名称(欢愉 → 阿哈装备,星核猎手 → 剧本装备,三瓣形 → 列车改件,月牙 → 骇客改件);'
+                    '认出角标时再加上角标标出的名称(欢愉 → 阿哈装备,星核猎手 → 剧本装备,三瓣形 → 列车改件,月牙 → 骇客改件,'
+                    '白勾 → 特权装备);'
                     '基础名称只说看图能叫它什么,不表示谁能穿;'
                     'wear_only_by = 只能给谁装备,羁绊名或角色名的列表(查穿戴规则表,这件装备叫得出的每个名字的限制都在里面);'
                     '没查到限制和「谁都不能穿」都是空列表,靠 wearable 区分;'
                     'wearable = 能不能穿:true = 有能穿的人,false = 谁都不能穿(比如带面具的阿哈装备),'
                     'null = 没查到限制、不表示谁都能穿;'
                     '机器人手里记的装备不带角标,「谁都不能穿」这一条它自动穿装备时用不上;'
-                    'name = unknown = 模板库里没有这件装备、认不出名字,只认出角标:category 空、cx/cy 是格子中心;'
+                    'name = unknown = 认不出是哪一件,有两种情况:模板库里没有这件装备、只认出角标(category 空、cx/cy 是格子中心);'
+                    '或者这件装备和另一件共用同一张图标、分不出是哪一条(这时 may_be 里有内容);'
                     '认角标只看样子、每种角标的样本很少:没认出不等于没有,拿不准自己看图'
                     '(各种角标的样子见货币战争玩法 skill 的 05-装备与道具);'
                     'cx/cy=1080p 原图绝对坐标(点该坐标开对应物品详情);空→None;模板未加载→None)',

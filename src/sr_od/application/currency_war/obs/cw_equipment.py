@@ -26,6 +26,9 @@ from cv2.typing import MatLike
 from one_dragon.base.screen import screen_utils
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum
 from one_dragon.utils.file_utils import get_project_root
+from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
+    EQUIP_BASIC_NAMES,
+)
 from sr_od.application.currency_war.data.cw_equipment_data import (
     EQUIPMENT_ROSTER,
     EQUIPMENTS,
@@ -158,10 +161,11 @@ _EQUIP_SCALES_FULL: tuple[float, ...] = tuple(round(0.60 + 0.02 * i, 2) for i in
 _EQUIP_OCC_THR: float = 0.62
 
 
-#: 装备区一件的读数 ``(名字, 格心坐标, 分数, 角标)``,给消费方用的形态(:func:`read_equips` / :func:`read_equips_cached`
-#: 的返回元素)。分数 = 模板匹配响应乘 100 取整;最后一个元素 = 图标右下角认出的角标名,见 :class:`EquipCell` 的 ``badge``。
-#: 材料带的格子和旧路径(``_read_equips_sift``)不认角标,恒为空字符串。
-EquipHit = tuple[str, tuple[int, int], int, str]
+#: 装备区一件的读数 ``(名字, 格心坐标, 分数, 角标, 候选)``,给消费方用的形态(:func:`read_equips` / :func:`read_equips_cached`
+#: 的返回元素)。分数 = 模板匹配响应乘 100 取整;角标 = 图标右下角认出的角标名,见 :class:`EquipCell` 的 ``badge``;
+#: 候选 = 分不出是共用同一张图的哪一条时,可能是哪几条,见 ``may_be``。
+#: 材料带的格子和旧路径(``_read_equips_sift``)不认角标也不选名字,角标恒为空字符串、候选恒为空元组。
+EquipHit = tuple[str, tuple[int, int], int, str, tuple[str, ...]]
 
 
 @dataclass
@@ -187,6 +191,9 @@ class EquipCell:
     #: 图标右下角认出的角标名(``_EQUIP_CORNER_BADGES`` 的键);没认出 = 空字符串。只认角标、不看名字,
     #: 给看读数的一方参考;材料带不认,恒为空字符串。
     badge: str = ''
+    #: 这件装备和别的装备共用一张图、按角标分不出是哪一条的时候(``name`` 是 ``EQUIP_UNKNOWN``):可能是哪几条,按名字排序;
+    #: 分得出、或者不共用图 = 空元组。只有装备行的格子会有;材料带恒为空元组。
+    may_be: tuple[str, ...] = ()
 
 
 def _scaled_template_cache(templates: dict) -> dict[float, list[tuple[str, np.ndarray]]]:
@@ -253,37 +260,6 @@ def _best_of_others(crop: np.ndarray, scaled: dict[float, list[tuple[str, np.nda
     return best
 
 
-# 特权变体仲裁:基础/·特权 变体仅框色不同(灰 vs 金),灰度 TM 分不开(实测 随便骰子对:
-# 基础 0.925 vs 特权 0.854 而 GT=特权)。环带饱和度仲裁:金框 S~175 / 其余 ≤92,阈 130。
-_EQUIP_VARIANT_SUFFIX: str = '·特权'
-_EQUIP_GOLD_RING_S: float = 130.0
-
-
-def _variant_arbitrate(screen: MatLike, cx: int, cy: int, name: str,
-                       template_names: set[str]) -> str:
-    """特权变体判别(格心 ±26..36 方环 HSV S 均值;金框=·特权,灰框=基础)。"""
-    has_sp = name + _EQUIP_VARIANT_SUFFIX in template_names
-    is_sp = name.endswith(_EQUIP_VARIANT_SUFFIX)
-    if not has_sp and not is_sp:
-        return name
-    h, w = screen.shape[:2]
-    x1, y1 = max(0, cx - 36), max(0, cy - 36)
-    x2, y2 = min(w, cx + 36), min(h, cy + 36)
-    hsv = cv2.cvtColor(screen[y1:y2, x1:x2], cv2.COLOR_RGB2HSV)
-    mask = np.zeros((y2 - y1, x2 - x1), np.uint8)
-    cv2.rectangle(mask, (cx - 36 - x1, cy - 36 - y1),
-                  (cx + 36 - x1, cy + 36 - y1), 255, -1)
-    cv2.rectangle(mask, (cx - 26 - x1, cy - 26 - y1),
-                  (cx + 26 - x1, cy + 26 - y1), 0, -1)
-    s_mean = float(hsv[..., 1][mask > 0].mean())
-    gold = s_mean >= _EQUIP_GOLD_RING_S
-    if gold and has_sp:
-        return name + _EQUIP_VARIANT_SUFFIX
-    if not gold and is_sp and name[:-len(_EQUIP_VARIANT_SUFFIX)] in template_names:
-        return name[:-len(_EQUIP_VARIANT_SUFFIX)]
-    return name
-
-
 # ===== 装备栏图标右下角的角标 =====
 # 有的装备图标右下角压着一个白色小角标:阿哈装备带一张白色笑脸面具,星核猎手羁绊发的剧本装备带一个白色方块(和官方攻略广场上
 # 星核猎手羁绊的图标是同一张图),列车改件带一个白色三瓣形,骇客改件带一个白色月牙。
@@ -325,9 +301,9 @@ _EQUIP_CORNER_WHITE: int = 190
 _EQUIP_CORNER_MIN: float = 0.75
 #: 白勾认出的最低分(归一化相关),和别的角标分开定:别的角标在带它的格子上最低 0.79,白勾贴在装备上以后被底图的亮处挤着,
 #: 最低只有 0.75。标定只用本赛季存档的备战画面。没有白勾的地方:装备栏两套网格全部格子的窗口 9570 个最高 0.531,
-#: 角色卡片下读出图标的位置 705 个最高 0.551、候选位置 16035 个最高 0.563。带白勾的地方:角色卡片下的实机格子 0.939;
-#: 把白勾贴到进阶装备上,装备栏大小 36 件里右下角不发白的 33 件最低 0.752,角色卡片下大小(模拟)不发白的 34 件最低 0.671。
-#: 0.65 取在两堆中间。回归样本见 sr-od-test ``test_cw_equipment.py``。
+#: 角色卡片下读出图标的位置里进阶装备(选名只在这类装备上跑)680 个最高 0.561(全部装备 1051 个位置最高 0.624)。
+#: 带白勾的地方:角色卡片下的实机格子 0.939;把白勾贴到进阶装备上,装备栏大小 36 件里右下角不发白的 33 件最低 0.752,
+#: 角色卡片下大小(模拟)不发白的 34 件最低 0.671。0.65 取在两堆中间。回归样本见 sr-od-test ``test_cw_equipment.py``。
 _EQUIP_CHECK_MIN: float = 0.65
 #: 找角标的范围,相对给定中心的 ``(左, 上, 右, 下)``,右、下不含(和切片的写法一致)。角标在图标右下角,图标约 70 像素宽。
 #: 右、下留到 +48 / +54 而不是刚好盖住角标:网格里写的格心比图标真正的中心偏上 1–10 像素(越靠下的行偏得越多),
@@ -342,59 +318,73 @@ _EQUIP_CORNER_COVER_PAD: int = 2
 #: 核对过):靠角标认出的真名字只有一件(反重力皮靴,0.72,领先 0.38);模板库里没有的装备盖掉角标后碰上的名字领先
 #: 都不到 0.07(一面盾牌被认成光能盾牌 0.65,领先 0.01–0.06;一件卡带 0.61,领先 0.02)。0.20 取在两堆中间。
 _EQUIP_BADGE_NAME_LEAD: float = 0.20
-_CORNER_BADGE_SHAPES: dict[str, list[tuple[int, np.ndarray]]] | None = None
+#: 角标形状模板的缓存,每个宽度档一份(键 = 宽度档)。
+_CORNER_BADGE_SHAPES: dict[tuple[int, ...], dict[str, list[tuple[int, np.ndarray]]]] = {}
 
 
-def _corner_badge_shapes() -> dict[str, list[tuple[int, np.ndarray]]]:
-    """各种角标的形状模板 ``{角标名: [(宽度, 0 到 1 的浮点形状图), ...]}``:第一次用的时候加载,以后复用;
-    某张角标图缺失或读不出透明通道 → 这一种不认(不在返回的字典里)。
+def _corner_badge_shapes(widths: tuple[int, ...] = _EQUIP_CORNER_WIDTHS) -> dict[str, list[tuple[int, np.ndarray]]]:
+    """各种角标在给定宽度档上的形状模板 ``{角标名: [(宽度, 0 到 1 的浮点形状图), ...]}``:第一次用的时候加载,
+    以后复用(每个宽度档各缓存一份);某张角标图缺失或读不出透明通道 → 这一种不认(不在返回的字典里)。
 
-    角标图按原样读(保留透明通道;这里只取透明通道当形状,颜色通道不往外传),裁到图形的外接框,再按
-    ``_EQUIP_CORNER_WIDTHS`` 各缩一份。重复加载结果相同,多线程同时调也无害。
+    角标图按原样读(保留透明通道;这里只取透明通道当形状,颜色通道不往外传),裁到图形的外接框,再按 ``widths`` 各缩一份。
+    重复加载结果相同,多线程同时调也无害。
     """
-    global _CORNER_BADGE_SHAPES
-    if _CORNER_BADGE_SHAPES is None:
-        out: dict[str, list[tuple[int, np.ndarray]]] = {}
-        for owner, filename in _EQUIP_CORNER_BADGES.items():
-            path = get_project_root() / _EQUIP_CORNER_DIR / filename
-            img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_UNCHANGED) if path.is_file() else None
-            shapes: list[tuple[int, np.ndarray]] = []
-            if img is not None and img.ndim == 3 and img.shape[2] == 4:
-                alpha = img[..., 3].astype(np.float32)
-                ys, xs = np.nonzero(alpha >= 128)
-                if len(xs) > 0:
-                    shape = alpha[ys.min():ys.max() + 1, xs.min():xs.max() + 1] / 255.0
-                    sh, sw = shape.shape
-                    for w in _EQUIP_CORNER_WIDTHS:
-                        h = max(1, int(round(sh * w / sw)))
-                        shapes.append((w, cv2.resize(shape, (w, h), interpolation=cv2.INTER_AREA)))
-            if shapes:
-                out[owner] = shapes
-        _CORNER_BADGE_SHAPES = out
-    return _CORNER_BADGE_SHAPES
+    cached = _CORNER_BADGE_SHAPES.get(widths)
+    if cached is not None:
+        return cached
+    out: dict[str, list[tuple[int, np.ndarray]]] = {}
+    for owner, filename in _EQUIP_CORNER_BADGES.items():
+        path = get_project_root() / _EQUIP_CORNER_DIR / filename
+        img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_UNCHANGED) if path.is_file() else None
+        shapes: list[tuple[int, np.ndarray]] = []
+        if img is not None and img.ndim == 3 and img.shape[2] == 4:
+            alpha = img[..., 3].astype(np.float32)
+            ys, xs = np.nonzero(alpha >= 128)
+            if len(xs) > 0:
+                shape = alpha[ys.min():ys.max() + 1, xs.min():xs.max() + 1] / 255.0
+                sh, sw = shape.shape
+                for w in widths:
+                    h = max(1, int(round(sh * w / sw)))
+                    shapes.append((w, cv2.resize(shape, (w, h), interpolation=cv2.INTER_AREA)))
+        if shapes:
+            out[owner] = shapes
+    _CORNER_BADGE_SHAPES[widths] = out
+    return out
 
 
-def _find_corner_badge(screen: MatLike, cx: int, cy: int) -> tuple[str, tuple[int, int, int, int]] | None:
-    """装备栏一格的图标右下角有没有认得的角标。
+def _badge_min(badge: str) -> float:
+    """一种角标的过线分数:选名专用的角标用 ``_EQUIP_CHECK_MIN``,其余用 ``_EQUIP_CORNER_MIN``。"""
+    return _EQUIP_CHECK_MIN if badge in _EQUIP_SELECTOR_BADGES else _EQUIP_CORNER_MIN
+
+
+def _find_badges_in(screen: MatLike, cx: int, cy: int, roi: tuple[int, int, int, int], widths: tuple[int, ...],
+                    names: tuple[str, ...]) -> list[tuple[str, float, tuple[int, int, int, int]]]:
+    """在图标的一角找几种角标,返回过了线的 ``[(角标名, 分数, 框), ...]``,分数高的在前;一种都没有 → 空列表。
+
+    取这一带的白色像素(三个通道都不低于 ``_EQUIP_CORNER_WHITE``)成二值图,拿每种角标的形状缩到 ``widths`` 里的各种宽度,
+    在这一带上做归一化相关,每种角标取最高分,过线(``_badge_min``)的才返回。
 
     :param screen: 备战画面截图(RGB,1080p)。
     :param cx, cy: 图标中心的全图坐标。
-    :return: 有 → ``(角标名, 角标的框 (x1, y1, x2, y2))``,框含端点、全图坐标;没有 → None。
+    :param roi: 找的范围,相对中心的 ``(左, 上, 右, 下)``,右、下不含(和切片的写法一致);靠画面边缘时按画面裁。
+    :param widths: 试的角标宽度(像素),和 ``roi`` 所在的位置配套:装备栏的格子用 ``_EQUIP_CORNER_WIDTHS``,
+        角色卡片下的小图标用 ``_EQUIP_CHECK_WIDTHS``。
+    :param names: 找哪几种角标;没登记角标图、角标图读不出的种类找不到。
+    :return: 每项 ``(角标名, 分数, 角标的框 (x1, y1, x2, y2))``,框含端点、全图坐标。
     """
-    shapes_by = _corner_badge_shapes()
-    if not shapes_by:
-        return None
+    shapes_by = _corner_badge_shapes(widths)
     h, w = screen.shape[:2]
-    left, top, right, bottom = _EQUIP_CORNER_ROI
+    left, top, right, bottom = roi
     x1, y1 = max(0, cx + left), max(0, cy + top)
     x2, y2 = min(w, cx + right), min(h, cy + bottom)
     crop = screen[y1:y2, x1:x2]
+    if crop.size == 0:
+        return []
     white = (crop.min(axis=2) >= _EQUIP_CORNER_WHITE).astype(np.float32)
-    best: tuple[float, str, tuple[int, int, int, int]] = (-1.0, '', (0, 0, 0, 0))
-    for owner, shapes in shapes_by.items():
-        if owner in _EQUIP_SELECTOR_BADGES:
-            continue   # 选名专用的角标不在这里找,见 ``_EQUIP_SELECTOR_BADGES``
-        for _w, shape in shapes:
+    found: list[tuple[str, float, tuple[int, int, int, int]]] = []
+    for owner in names:
+        best: tuple[float, tuple[int, int, int, int]] = (-1.0, (0, 0, 0, 0))
+        for _w, shape in shapes_by.get(owner, ()):
             th, tw = shape.shape
             if th >= white.shape[0] or tw >= white.shape[1]:
                 continue
@@ -402,9 +392,108 @@ def _find_corner_badge(screen: MatLike, cx: int, cy: int) -> tuple[str, tuple[in
             r = np.where(np.isfinite(r), r, -1.0)
             iy, ix = np.unravel_index(int(r.argmax()), r.shape)
             if float(r[iy, ix]) > best[0]:
-                best = (float(r[iy, ix]), owner,
+                best = (float(r[iy, ix]),
                         (x1 + int(ix), y1 + int(iy), x1 + int(ix) + tw - 1, y1 + int(iy) + th - 1))
-    return (best[1], best[2]) if best[0] >= _EQUIP_CORNER_MIN else None
+        if best[0] >= _badge_min(owner):
+            found.append((owner, best[0], best[1]))
+    found.sort(key=lambda f: -f[1])
+    return found
+
+
+def _find_corner_badge(screen: MatLike, cx: int, cy: int) -> tuple[str, tuple[int, int, int, int]] | None:
+    """装备栏一格的图标右下角有没有认得的角标(选名专用的角标不在这里找,见 ``_EQUIP_SELECTOR_BADGES``)。
+
+    :param screen: 备战画面截图(RGB,1080p)。
+    :param cx, cy: 图标中心的全图坐标。
+    :return: 有 → ``(角标名, 角标的框 (x1, y1, x2, y2))``,框含端点、全图坐标;没有 → None。
+    """
+    names = tuple(owner for owner in _EQUIP_CORNER_BADGES if owner not in _EQUIP_SELECTOR_BADGES)
+    found = _find_badges_in(screen, cx, cy, _EQUIP_CORNER_ROI, _EQUIP_CORNER_WIDTHS, names)
+    return (found[0][0], found[0][2]) if found else None
+
+
+#: 同模板分组 ``{装备名: (同组的全部装备名, ...)}``,按名字排序;第一次用的时候从注册表算,以后复用(注册表在运行中不变)。
+_TEMPLATE_PEERS: dict[str, tuple[str, ...]] | None = None
+
+
+def _template_peers(name: str) -> tuple[str, ...]:
+    """和这件装备用同一个模板的全部装备名(含自己),按名字排序。
+
+    从注册表每条的 ``template`` 算。只被一条装备用的模板 → 只有它自己;模板为空的条目不参与分组,同样只有它自己。
+    """
+    global _TEMPLATE_PEERS
+    if _TEMPLATE_PEERS is None:
+        by_template: dict[str, list[str]] = {}
+        for equip in EQUIPMENTS.values():
+            if equip.template:
+                by_template.setdefault(equip.template, []).append(equip.name)
+        _TEMPLATE_PEERS = {n: tuple(sorted(names)) for names in by_template.values() for n in names}
+    return _TEMPLATE_PEERS.get(name, (name,))
+
+
+#: 角色卡片下找角标的范围,相对图标中心的 ``(左, 上, 右, 下)``,右、下不含。图标约 34 像素宽;实机量到勾相对图标中心在
+#: 横向 +2 到 +13、纵向 +3 到 +13:右、下各留约 9 像素,左、上各留 4 像素。
+_EQUIP_WORN_CORNER_ROI: tuple[int, int, int, int] = (-4, -4, 22, 22)
+
+
+def _check_visible(screen: MatLike, cx: int, cy: int, roi: tuple[int, int, int, int],
+                   blocked_boxes: tuple[tuple[int, int, int, int], ...]) -> bool:
+    """图标的一角看得清不清:窗口整个落在画面里,并且「角标可能落在的那一块」没被别的框压住。
+
+    角标可能落在的那一块 = 窗口里横向从中心起、纵向从中心下方 2 像素起到窗口右下角(实机量到勾相对图标中心在横向 +2 到 +13、
+    纵向 +3 到 +13)。不拿整个窗口去比:数量数字贴在图标左下角,一位数的数字框右缘最多到中心左 6 像素(框的左缘在图标左缘
+    左 1 像素、一位数字最宽 13 像素),外扩 2 像素以后离中心还有 4 像素;拿整个窗口比的话,窗口左缘在中心左 4 像素,
+    图标位置稍偏就把好格子判成看不清。两位数、∞ 的数字框宽得多,才压得到那一块。
+
+    :param blocked_boxes: 不许压到那一块的框的全图坐标 ``(x1, y1, x2, y2)``,含端点。
+    """
+    h, w = screen.shape[:2]
+    if cx + roi[0] < 0 or cy + roi[1] < 0 or cx + roi[2] > w or cy + roi[3] > h:
+        return False
+    bx1, by1, bx2, by2 = cx, cy + 2, cx + roi[2], cy + roi[3]
+    for x1, y1, x2, y2 in blocked_boxes:
+        if x1 < bx2 and bx1 < x2 + 1 and y1 < by2 and by1 < y2 + 1:
+            return False
+    return True
+
+
+def _resolve_shared_template(screen: MatLike, cx: int, cy: int, roi: tuple[int, int, int, int],
+                             widths: tuple[int, ...], name: str,
+                             blocked_boxes: tuple[tuple[int, int, int, int], ...] = (),
+                             ) -> tuple[str, str, bool]:
+    """一件装备和别的装备共用同一个模板时,按图标角上的角标定这一格是哪一条。
+
+    只在 ``_template_peers(name)`` 多于一个时调用。同组各条的类别角标从基础名称名录读,这里不写「带某个角标 = 是哪个类别」。
+
+    :param screen: 备战画面截图(RGB,1080p)。
+    :param cx, cy: 图标中心的全图坐标。
+    :param roi: 找角标的范围,相对中心的 ``(左, 上, 右, 下)``,右、下不含。
+    :param widths: 试的角标宽度(像素),和 ``roi`` 所在的位置配套(见 ``_find_badges_in``)。
+    :param name: 认出的装备名,同组里哪一条的名字都行。
+    :param blocked_boxes: 不许压到角标的框的全图坐标,压到了就当看不清(见 ``_check_visible``)。
+    :return: ``(装备名, 角标名, 定没定)``。看不清 → ``(EQUIP_UNKNOWN, '', False)``,看不清就不找(压上来的东西里白色的部分
+        可能凑出角标的样子);看得清时:认出同组某一条的角标 → 那一条;一种都没认出 → 类别不带角标的那一条;
+        认出不止一种、或者组里没有不带角标的条 → ``(EQUIP_UNKNOWN, '', False)``。
+    """
+    badge_owner: dict[str, str] = {}
+    base = ''
+    for peer in _template_peers(name):
+        equip = EQUIPMENTS.get(peer)
+        basic_name = EQUIP_BASIC_NAMES.get(equip.category) if equip is not None else None
+        if basic_name is None:
+            continue
+        if basic_name.badge and basic_name.badge in _EQUIP_CORNER_BADGES:
+            badge_owner.setdefault(basic_name.badge, peer)
+        elif not basic_name.badge:
+            base = peer
+    if not base or not _check_visible(screen, cx, cy, roi, blocked_boxes):
+        return EQUIP_UNKNOWN, '', False
+    found = _find_badges_in(screen, cx, cy, roi, widths, tuple(badge_owner))
+    if len(found) > 1:
+        return EQUIP_UNKNOWN, '', False
+    if found:
+        return badge_owner[found[0][0]], found[0][0], True
+    return base, '', True
 
 
 def _cover_corner_badge(screen: MatLike, crop: np.ndarray, box: tuple[int, int, int, int],
@@ -435,9 +524,10 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
     认不出名字、但认出角标的格子说明里面有装备:记成 ``EQUIP_UNKNOWN``、接着往后读(不然它后面的格子都读不到);
     名字和角标两样都没有的格子才算空。靠角标才知道有东西的格子,名字要领先第二名 ``_EQUIP_BADGE_NAME_LEAD``
     才算认出来,不然同样记成 ``EQUIP_UNKNOWN``。
+    认出名字、并且这件装备和别的装备共用一张图时,再按角标分出是哪一条(``_resolve_shared_template``);分不出记成
+    ``EQUIP_UNKNOWN``,``may_be`` 放同组的全部装备名。
     """
-    tool_names = {n for n in tmpl_names
-                  if _registry_category(n.removesuffix(_EQUIP_VARIANT_SUFFIX)) == '工具'}
+    tool_names = {n for n in tmpl_names if _registry_category(n) == '工具'}
     tool_scaled = {s: [tg for tg in scaled[s] if tg[0] in tool_names] for s in scaled}
     cells: list[EquipCell] = []
 
@@ -479,13 +569,23 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
                 if score < _EQUIP_OCC_THR or score - _best_of_others(crop, pool, name) < _EQUIP_BADGE_NAME_LEAD:
                     # 模板库里没有它。名字分数不可信,位移也不可信:格心按网格给的算。
                     name, dx, dy = EQUIP_UNKNOWN, 0, 0
-            if name != EQUIP_UNKNOWN:
-                name = _variant_arbitrate(screen, cx, cy, name, tmpl_names)
+            may_be: tuple[str, ...] = ()
+            if name != EQUIP_UNKNOWN and len(_template_peers(name)) > 1:
+                # 这一件和别的装备共用一张图(认出的名字只是其中一条):按图标右下角的角标分出是哪一条。
+                # 中心用认出名字时的图标中心(格心加名字的位移),白勾没有被盖掉,直接在画面上找。
+                peers = _template_peers(name)
+                resolved, sel_badge, decided = _resolve_shared_template(
+                    screen, cx + dx, cy + dy, _EQUIP_CORNER_ROI, _EQUIP_CORNER_WIDTHS, name)
+                if decided:
+                    name = resolved
+                    badge = sel_badge or badge
+                else:
+                    name, may_be = EQUIP_UNKNOWN, peers
             cells.append(EquipCell(
                 row=row, col=col,
                 cx=cx + dx, cy=cy + dy,
                 name=name, score=float(score),
-                badge=badge,
+                badge=badge, may_be=may_be,
             ))
 
     tool_slots, equip_slots = grid
@@ -495,7 +595,7 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
 
 
 def _registry_category(name: str) -> str:
-    """模板名 → 注册表 category(未登记 = 空串;·特权 变体已由调用方去后缀)。"""
+    """模板名 → 注册表 category(未登记 = 空串)。"""
     from sr_od.application.currency_war.data.cw_equipment_data import get_equip
     eq = get_equip(name)
     return eq.category if eq is not None else ''
@@ -552,8 +652,9 @@ def equip_grid_of(ctx: SrContext, screen: MatLike) -> EquipGrid:
 
 
 def _hits(cells: list[EquipCell]) -> list[EquipHit]:
-    """占用格 → ``[(名字, 格心坐标, 分数, 角标)]``(:class:`EquipHit`),按置信降序。"""
-    hits = [(c.name, (c.cx, c.cy), int(round(c.score * 100)), c.badge) for c in cells if c.name is not None]
+    """占用格 → ``[(名字, 格心坐标, 分数, 角标, 候选)]``(:class:`EquipHit`),按置信降序。"""
+    hits = [(c.name, (c.cx, c.cy), int(round(c.score * 100)), c.badge, c.may_be)
+            for c in cells if c.name is not None]
     hits.sort(key=lambda h: -h[2])
     return hits
 
@@ -586,7 +687,7 @@ def _templates_fingerprint(templates: dict[str, tuple[MatLike, tuple, np.ndarray
 def read_equips_cached(ctx: SrContext, screen: MatLike,
                        templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
                        ) -> list[EquipHit]:
-    """装备区 owned 件 ``[(名字, 格心坐标, 分数, 角标)]``(:class:`EquipHit`;按置信降序;口径同 ``read_equips``)。
+    """装备区 owned 件 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(:class:`EquipHit`;按置信降序;口径同 ``read_equips``)。
 
     认「装备追踪中」标签选网格(``equip_grid_of``)、按网格读一遍(``read_equip_grid``)。
     这两步只取决于帧内容和模板(都是纯读),所以按这两样做键缓存:同一张图、同一份模板只读一次。
@@ -728,7 +829,7 @@ def read_equips(
     cluster_radius: int = 20,
     grid: EquipGrid | None = None,
 ) -> list[EquipHit]:
-    """装备区 owned icon ``[(名字, 格心坐标, 分数, 角标)]``(:class:`EquipHit`;按置信降序)。
+    """装备区 owned icon ``[(名字, 格心坐标, 分数, 角标, 候选)]``(:class:`EquipHit`;按置信降序)。
 
     默认区域(= 装备区标准格 ``(1620,90,1918,710)``)走**逐格分类**(``read_equip_grid``):
     网格由调用方给(``grid``),没给就报错——网格该选哪套取决于右上角有没有「装备追踪中」
@@ -736,17 +837,18 @@ def read_equips(
     逐格分类的召回经 28 帧真值交叉核对(171/171、零误检);第三元素语义由 SIFT inliers
     改为 ``int(score*100)``(同为置信度量,消费方仅用于排序)。row1 材料格与装备格一并列出。
     模板库里没有的装备认不出名字,但认出角标的照样列出来,名字是 ``EQUIP_UNKNOWN``、第四个元素是角标。
+    认出名字、但这件装备和别的装备共用一张图而分不出是哪一条的,名字是 ``EQUIP_UNKNOWN``、第五个元素是候选。
 
     **非默认 equip_rect 走全域 SIFT 旧路径**(``_read_equips_sift``,行为不变)——
     任意区域/任意模板子集的调用方(如 cw_node_obs 奖励区三钻)依赖 SIFT 语义,网格几何不适用;
-    旧路径不认角标,第四个元素恒为空字符串。
+    旧路径不认角标也不选名字,第四个元素恒为空字符串、第五个恒为空元组。
 
     :param min_inliers: 仅旧路径生效(SIFT RANSAC inlier 阈)。
     :param cluster_radius: 仅旧路径生效(同坐标簇聚合半径)。
     :param grid: 逐格分类用哪套网格(``_EQUIP_GRID_NORMAL`` / ``_EQUIP_GRID_TRACKING``);旧路径不用。
     """
     if tuple(equip_rect) != _EQUIP_ZONE_DEFAULT:
-        return [(name, xy, score, '') for name, xy, score in
+        return [(name, xy, score, '', ()) for name, xy, score in
                 _read_equips_sift(screen, templates, equip_rect, min_inliers, cluster_radius)]
     if grid is None:
         raise ValueError('装备区默认区域的网格没给:先按右上角有没有「装备追踪中」标签选网格'
@@ -914,6 +1016,8 @@ _EQUIP_BADGE_GAP: int = 8
 #: 图标左上角相对数字框左上角的偏移(像素):数字贴在图标左下角。
 _EQUIP_BADGE_ICON_DX: int = 1
 _EQUIP_BADGE_ICON_DY: int = -19
+#: 判数量数字的框压没压到角标时,框往外放这么多像素:框是白色字形的范围,字形边缘发虚的像素不在里面。
+_EQUIP_BADGE_BLOCK_PAD: int = 2
 
 # ----- 挡法补读:只拿模板上固定的一小块做普通模板匹配(等于把模板其余部分挡掉),在期望位置附近找峰 -----
 #: 图标左上角在期望位置周围 ``_EQUIP_EXTRA_SEARCH`` 像素内找峰。
@@ -1099,6 +1203,28 @@ def _dedupe_peaks(
     return kept
 
 
+def _resolve_shared_peaks(screen: MatLike, rect: Rect, kept: list[tuple[str, float, int, bool]], icon_top_y: int,
+                          blocked_boxes: tuple[tuple[int, int, int, int], ...]) -> list[tuple[str, float, int, bool]]:
+    """角色卡片下:名字和别的装备共用一张图的峰,换成按图标右下角的角标分出来的那一条;分不出的名字记 ``EQUIP_UNKNOWN``。
+
+    图标中心的全图坐标 = (搜索区左缘 + 峰的图标中心横坐标, 搜索区上缘 + 图标顶边行 + ``_EQUIP_ICON_HALF``)。
+    不共用图的峰原样留着。
+
+    :param rect: 这一格搜索区的全图坐标。
+    :param kept: 同位置去重以后的峰 ``(名字, 峰分, 图标中心 x, 名字是否可信)``,图标中心 x 是搜索区坐标。
+    :param icon_top_y: 这一排图标顶边在搜索区里的行号。
+    :param blocked_boxes: 不许压到角标的框的全图坐标,压到了就当看不清(``_check_visible``)。
+    """
+    out: list[tuple[str, float, int, bool]] = []
+    for name, val, icon_cx, trusted in kept:
+        if len(_template_peers(name)) > 1:
+            name = _resolve_shared_template(
+                screen, rect.x1 + icon_cx, rect.y1 + icon_top_y + _EQUIP_ICON_HALF,
+                _EQUIP_WORN_CORNER_ROI, _EQUIP_CHECK_WIDTHS, name, blocked_boxes)[0]
+        out.append((name, val, icon_cx, trusted))
+    return out
+
+
 def _equip_sub_templates(
     resized: dict[tuple[int, int], list[tuple[str, MatLike]]],
 ) -> list[tuple[int, int, dict[tuple[int, int], tuple[list[str], np.ndarray]]]]:
@@ -1222,6 +1348,8 @@ def read_equipped_below(
       (``_EQUIP_MASKS``),在 5 个候选位置和每个数量数字贴着的图标位置附近各找一遍;只收峰分 ≥ ``_EQUIP_TM_TRUST``、
       尖锐度 ≥ ``_EQUIP_TM_PEAK_SHARP`` 的峰。
     - **合并**:两读的峰按峰分降序做同位置去重(图标中心横向相距 ≤ ``nms_radius`` 留最高),再取最大完整布局。
+    - **同模板选名**(每次去重以后、选布局以前):名字和别的装备共用一张图的峰(进阶装备和它的特权版是同一张图),
+      按图标右下角的角标换成是哪一条;分不出的名字记 ``EQUIP_UNKNOWN``。数量数字的框压到角标可能落在的那一块时算分不出。
 
     :param screen: 备战画面截图(RGB,1080p;sr_od ``cv2_utils.read_image`` 约定,非 BGR)。
     :param tmpl_grays: ``load_equip_tm_grays`` 结果(``{name: gray}``,98px 大图模板)。
@@ -1252,6 +1380,10 @@ def read_equipped_below(
         gray = cv2.cvtColor(crop_rgb, cv2.COLOR_RGB2GRAY)
         below_cx = gray.shape[1] // 2
         badges = _find_count_badges(crop_rgb)
+        # 数量数字的框换成全图坐标、往外放几像素:角标可能落在的那一块被它压到,就当看不清(见 ``_check_visible``)。
+        blocked = tuple((rect.x1 + x1 - _EQUIP_BADGE_BLOCK_PAD, rect.y1 + y1 - _EQUIP_BADGE_BLOCK_PAD,
+                         rect.x1 + x2 + _EQUIP_BADGE_BLOCK_PAD, rect.y1 + y2 + _EQUIP_BADGE_BLOCK_PAD)
+                        for x1, y1, x2, y2 in badges)
         # (名字, 峰分, 图标中心 x, 名字是否可信);图标中心 x = 模板左上角 x + 半宽
         raw: list[tuple[str, float, int, bool]] = []
         rejected: list[tuple[str, float, float]] = []  # (名字, 峰分, 尖锐度) 过了矩形判空、被尖锐度门拒掉的峰,日志用
@@ -1272,7 +1404,7 @@ def read_equipped_below(
                         raw.append((name, val, lx + w // 2, val >= _EQUIP_TM_TRUST))
                     else:
                         rejected.append((name, val, sharp))
-        kept = _dedupe_peaks(raw, nms_radius)
+        kept = _resolve_shared_peaks(screen, rect, _dedupe_peaks(raw, nms_radius), icon_top_y, blocked)
         equipped = _select_equipped_layout(kept, below_cx, has_evidence=bool(badges))
         # 挡法补读:期望位置 = 5 个候选位置 + 每个数量数字贴着的图标位置。带数字的格子第一读的结果看着完整,也可能漏了
         # 被数字压住的那一件,所以带数字就补读,不看第一读的结果。
@@ -1280,7 +1412,7 @@ def read_equipped_below(
             anchors = [(below_cx + off, icon_top_y) for off in _EQUIP_CANDIDATES]
             anchors += [(x1 - _EQUIP_BADGE_ICON_DX + _EQUIP_ICON_HALF, y1 + _EQUIP_BADGE_ICON_DY) for x1, y1, _x2, _y2 in badges]
             raw.extend((name, val, icon_cx, True) for name, val, icon_cx in _mask_peaks(gray, anchors, subs, nms_radius))
-            kept = _dedupe_peaks(raw, nms_radius)
+            kept = _resolve_shared_peaks(screen, rect, _dedupe_peaks(raw, nms_radius), icon_top_y, blocked)
             equipped = _select_equipped_layout(kept, below_cx, has_evidence=bool(badges))
         if equipped:
             out[slot_idx] = equipped
