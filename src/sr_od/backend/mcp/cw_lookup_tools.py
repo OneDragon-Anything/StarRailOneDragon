@@ -185,9 +185,10 @@ class CwEquipInfo(BaseModel):
                     '只说看图能叫它什么,不表示谁能穿;阿哈装备、剧本装备这类靠角标认出的形态不在这里')
     wear_only_by: list[str] = Field(
         description='只能给谁装备:羁绊名或角色名的列表(查穿戴规则表,这件装备叫得出的每个名字的限制都在里面,'
-                    '每条都要满足);空列表=没查到限制,或谁都不能穿(看 wearable)')
+                    '每条都要满足);空列表=没查到限制、谁都能穿、或谁都不能穿(看 wearable)')
     wearable: bool | None = Field(
-        description='能不能穿:true=有能穿的人;false=谁都不能穿;null=没查到限制、不表示谁都能穿。'
+        description='能不能穿:true=有能穿的人(登记了能穿的范围,或者登记了谁都能穿:简易装备、进阶装备、特权装备);'
+                    'false=谁都不能穿;null=没查到、不表示谁都能穿。'
                     '这里不带角标:阿哈装备(带面具的装备)谁都不能穿,要画面认出角标才知道,用 analyze_screen 的读数')
 
 

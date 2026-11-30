@@ -11,7 +11,10 @@
    查法一律走本文件的 ``wear_check``(读数用)和 ``char_wears``(判定用)。
 2. ``EQUIP_WEAR_PREREQUISITES``:穿戴前置。不是「谁能穿」,是「什么条件下才能穿」(随便骰子要空装备栏)。
 
-登记条件:有效果原文,或者负责人裁定。没登记不等于谁都能穿——这张表是「查到了才写」。
+另有 ``WEAR_BY_ANYONE``:核实过「谁都能穿」的名字,只给 ``wear_check`` 用——没查到限制时,靠它把「谁都能穿」
+和「没查到」分开。登记了「只能给谁穿」的以限制为准。
+
+登记条件:有效果原文,或者负责人裁定。没登记不等于谁都能穿——这些表是「查到了才写」。
 """
 from __future__ import annotations
 
@@ -87,6 +90,16 @@ WEAR_ONLY_BY: dict[str, frozenset[str]] = {
     '阿哈装备': frozenset(),
 }
 
+#: 谁都能穿:核实过「没有穿戴限制」的名字。键可以是装备名、类别名、形态名;每条写明依据。
+#: 一件装备叫得出的名字里有它、又没有「只能给谁穿」的限制 → 谁都能穿;两边都查得到时以限制为准
+#: (带面具的进阶装备多了「阿哈装备 → 谁都不能穿」这一条,照样谁都不能穿)。
+WEAR_BY_ANYONE: frozenset[str] = frozenset({
+    # 负责人说的:进阶装备、特权装备谁都能穿,简易装备也是。
+    '简易装备',
+    '进阶装备',
+    '特权装备',
+})
+
 
 def equip_names(name: str, badge: str = '') -> list[str]:
     """一件装备叫得出的全部名字,去掉重复:装备名(写别名也对回装备名)、它的类别、认出角标时带的形态。
@@ -107,14 +120,18 @@ def wear_check(name: str, badge: str = '') -> tuple[list[str], bool | None]:
     """这件装备「只能给谁穿」和「能不能穿」,给读数和查询工具用。
 
     返回 ``(名单, 能不能穿)``。名单 = 各条限制的并集(羁绊名或角色名),没有限制时是空列表。
-    能不能穿:登记了限制、且没有「谁都不能穿」那一条 → True;有「谁都不能穿」→ False;没登记限制 → None。
-    None 的意思是没查到,不表示谁都能穿——「谁都不能穿」和「没查到」的名单都是空的,靠这个值区分。
+    能不能穿:登记了「只能给谁穿」→ 没有「谁都不能穿」那一条是 True,有是 False;没登记限制、名字里有
+    登记了「谁都能穿」的(``WEAR_BY_ANYONE``)→ True;都没登记 → None。
+    None 的意思是没查到,不表示谁都能穿——「谁都不能穿」「谁都能穿」「没查到」的名单都是空的,靠这个值区分。
     """
-    rules = restrictions_of(equip_names(name, badge))
+    names = equip_names(name, badge)
+    rules = restrictions_of(names)
     who: list[str] = []
     for rule in rules:
         who += [x for x in sorted(rule) if x not in who]
-    return who, (all(len(rule) > 0 for rule in rules) if rules else None)
+    if rules:
+        return who, all(len(rule) > 0 for rule in rules)
+    return who, (True if any(n in WEAR_BY_ANYONE for n in names) else None)
 
 
 def char_bonds(char: str) -> frozenset[str]:
@@ -156,6 +173,7 @@ def check_equipment_wear_rule_coverage() -> list[str]:
     - 「只能给谁穿」表:键必须是装备名(注册表里的写法)、类别名或形态名;名单里必须是角色名(含系统单位)或羁绊名——
       键写错了这条限制永远查不到,名单里的名字写错了那个角色永远被拒。
       别名不能当键:查表之前名字已经换成装备名(``equip_names``),别名键永远对不上。
+    - 「谁都能穿」表:键的规矩同上;同一个名字不能两边都登记(登记了限制的以限制为准,再登记「谁都能穿」是写重了)。
     """
     warnings: list[str] = []
     for name, eq in EQUIPMENTS.items():
@@ -188,4 +206,13 @@ def check_equipment_wear_rule_coverage() -> list[str]:
         for who in allowed:
             if who not in valid_who:
                 warnings.append(f'「只能给谁穿」条目[{key}]名单里的[{who}]不是角色名也不是羁绊名(错字或改名)')
+    for key in sorted(WEAR_BY_ANYONE):
+        if key in EQUIP_ALIASES:
+            warnings.append(
+                f'「谁都能穿」条目[{key}]是别名,查表时名字先换成装备名,这条永远查不到'
+                f'(改写成装备名「{EQUIP_ALIASES[key]}」)')
+        elif key not in valid_keys:
+            warnings.append(f'「谁都能穿」条目[{key}]不是装备名、类别名或形态名(这条永远查不到)')
+        if key in WEAR_ONLY_BY:
+            warnings.append(f'「谁都能穿」条目[{key}]同时登记了「只能给谁穿」(写重了,留「只能给谁穿」那条)')
     return warnings
