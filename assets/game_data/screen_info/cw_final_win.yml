@@ -11,7 +11,7 @@ area_list:
   - 1115
   - 285
   text: 挑战成功
-  lcs_percent: 0.5
+  lcs_percent: 0.9
 - area_name: 标识-挑战进度
   area_type: text
   id_mark: true
