@@ -121,8 +121,7 @@ def unit_bond_tags(bc) -> tuple[str, ...]:
       * **卡带(欢愉/星核猎手系)= 计数 +1**(无条件,可双计:成员佩戴者
         对该羁绊贡献 2 = 自身 1 + 卡 1);
     - 身份未知(char_id 空/'?'/不在注册表)→ **空元组**:该单位对任何羁绊
-      零贡献(``_recount_board`` 不计它,也不回退别的字段;状态容器行上的入口
-      ``cw_game_state._row_unit_tags`` 调的是本函数,结果同样是空元组——Unit 无 faction 位)。
+      零贡献(``_recount_board`` 不计它,也不回退别的字段)。
 
     duck-typed:凡带 char_id/equips 属性(Unit 或
     SimpleNamespace shim)皆可——实机/sim/检查三侧同函数。

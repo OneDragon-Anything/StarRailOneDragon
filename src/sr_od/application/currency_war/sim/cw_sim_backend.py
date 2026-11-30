@@ -1615,7 +1615,7 @@ ADVANCE_TRIGGER_KINDS: frozenset[str] = frozenset({
 #: 断言延后至稳态;场景判定 = :meth:`SimBackend._reconcile_exempt_reason`
 #: 逐字面量返回,禁第二登记面):
 #: ① overlay 队列命中(``overlay_pending``:``_window_resume='offer'`` +
-#:    ``_present_pending_overlay`` 呈现巨星/planner 等);
+#:    ``_present_pending_overlay`` 呈现 planner 等);
 #: ② offer 日程命中(``offer_presented``:呈现投资策略屏);
 #: ③ 节点窗让路恢复位未消费(``window_resume_pending``:让路期间选卡族
 #:    经 ``_dismiss_modal`` 恢复到 offer 屏/节点屏)。
