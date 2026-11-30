@@ -22,7 +22,7 @@
 
 **后果声明**(动作后果声明化详设 world-decl.md §2 表 #11):applied 出口
 构造 ``WorldDecl``(trigger = ``pick_planner``;``next_screen`` = 当前
-节点屏,推导 = :func:`node_screen_now`——巨星/planner 弹在节点窗底层屏上,
+节点屏,推导 = :func:`node_screen_now`——planner 弹在节点窗底层屏上,
 选完结束本次访问),转移事件广播随本动作单轨切换
 摘除;applied=False 出口(升费前置硬校验拒)= 声明 None。
 

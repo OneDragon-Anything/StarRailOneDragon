@@ -214,7 +214,7 @@ sim 是**游戏本体的单局模拟器**（「游戏后端」），不是策略
 
 ### 6.4 观察生成器
 
-`sim/cw_sim_obs_gen.py`——注册表：screen_info 档名 → `fn(backend) -> CwScreenXxxObs`。生成器从状态副本里的值（状态容器 + 状态机运行时）填结构体，零截图零识别；**写通道铁律**：产物必须经 `kernel/cw_screen_report/` 同名上报函数落状态容器（观察口径/归一化/缺省语义单一源在 report 消费端，生成器只产数据）。金路径 13 档名（备战含晶矿子态与 wait_one_one 变体、商店、battle_wait、补给、投资环境、投资策略、简报、boss 简报、位面过渡、遭遇、开箱、巨星、planner）；非金路径屏不出注册表（§3.6 显式报错）。`PrepObservation` 控制信号（shop_open/substate/event_overlay）由生成器随观察产出。
+`sim/cw_sim_obs_gen.py`——注册表：screen_info 档名 → `fn(backend) -> CwScreenXxxObs`。生成器从状态副本里的值（状态容器 + 状态机运行时）填结构体，零截图零识别；**写通道铁律**：产物必须经 `kernel/cw_screen_report/` 同名上报函数落状态容器（观察口径/归一化/缺省语义单一源在 report 消费端，生成器只产数据）。金路径档名（备战含晶矿子态与 wait_one_one 变体、商店、battle_wait、补给、投资环境、投资策略、简报、boss 简报、位面过渡、遭遇、开箱、planner）；非金路径屏不出注册表（§3.6 显式报错）。`PrepObservation` 控制信号（shop_open/substate/event_overlay）由生成器随观察产出。
 
 ### 6.5 流程侧接缝
 

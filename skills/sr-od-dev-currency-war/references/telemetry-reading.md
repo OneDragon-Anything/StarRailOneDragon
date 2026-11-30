@@ -56,7 +56,6 @@ uv run python -m sr_od.application.currency_war.telemetry.cli query --recent N [
 | shop_locked | **空**(reader 未建,无写入行) | 锁店策略维持 |
 | active_env | journal `active_env` 写入行 | 环境选择与路线匹配 |
 | active_strategies | journal `active_strategies` 写入行(局级累计追加,单次选择 = 相邻行差分) | 持卡演进(选了什么/何时) |
-| megastar_char / partner_char | journal `chosen_megastar`/`chosen_partner` 写入行(选择时写入) | 巨星/伙伴选择与 comp 匹配 |
 
 ### 局环境与难度
 | 字段 | 标记点 | 复盘问题 |
