@@ -31,7 +31,7 @@
 
 ## 6. 状态上报面
 
-链观察写(`report_screen_plane_transition_obs`,纯观测写点,调用方的 best-effort 抑制由观察侧保留):`gs.observe(node_path, chain, evidence='transition_row')` 整行覆盖——位面号取自画面上的金色圆盘,不看状态容器里记的当前位面(刚换位面时画面领先一位面,`chain_node_type` 按位面号过滤);`node_path_baseline` 开局写一次(位面 1、没有走过的格子、基线为空——这是投资环境选择之前的节点排列),位面中途的过渡屏(有走过的格子)不写基线。防御逐位:chain 缺 = 位面号读不出 / 行空,不写(诚实缺位)。链 diff 触发(`maybe_emit_chain_diff`,snapshot=True 豁免两帧门)只在现行链和基线是同一个位面时随写点触发(跨位面比长度和类型没有意义)。
+链观察写(`report_screen_plane_transition_obs`,纯观测写点,调用方的 best-effort 抑制由观察侧保留):`gs.observe(node_path, chain, evidence='transition_row')` 整行覆盖——位面号取自画面上的金色圆盘,不看状态容器里记的当前位面(刚换位面时画面领先一位面,`chain_node_type` 按位面号过滤);`node_path_baseline` 开局写一次(位面 1、没有走过的格子、基线为空——这是投资环境选择之前的节点排列),位面中途的过渡屏(有走过的格子)不写基线。防御逐位:chain 缺 = 位面号读不出 / 行空,不写(诚实缺位)。链 diff 触发(`maybe_emit_chain_diff`,snapshot=True 豁免两帧门)随写点调用;「两条链是同一个位面才比」的门在 `maybe_emit_chain_diff` 自己里面(备战那一处和这里共用,跨位面比长度和类型没有意义)。
 
 节点台账:底层函数在 report 之后把链上每格的类型按位合并进 `plane_node_sequences`(来源 `transition_row`;走过 / 没认出的格子是 None,不动旧值;投资环境变异窗内不写,守卫与备战顶部那一处同一个)。槽序表、计划表不在本屏写。node_path 字段语义 = cw_game_state 字段注释;链权威版本 = kernel/cw_game_state.py node_path 字段注释与 maybe_emit_chain_diff。
 

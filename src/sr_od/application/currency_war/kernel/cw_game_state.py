@@ -5455,9 +5455,11 @@ def _chain_cells_payload(chain: NodeChain) -> list[dict]:
 def maybe_emit_chain_diff(gs: GameState, *, snapshot: bool,
                           in_mutation_window: bool,
                           sig: ChannelSig) -> bool:
-    """链 diff 触发面:基线在场 ∧ 差异非空才评估(基线/现行任一缺 =
+    """链 diff 触发面:基线在场 ∧ 和现行链是同一个位面 ∧ 差异非空才评估(基线/现行任一缺 =
     diff 通道关闭,诚实缺失不伪造)。
 
+    位面门:基线记的是它落定时那个位面的节点排列,现行链跟着当前位面走;两条链不是同一个位面的
+    时候逐格比长度和类型没有意义(位面 1 九格对位面 2 七格,必然「有差异」)→ 不比、清候选。
     触发纪律:备战帧触发须连续两个 clean 帧读数一致才落行(待确认候选 =
     ``node_path_diff_pending``,单帧翻转不产行);离场快照豁免两帧门
     (单帧即终审);变异窗内豁免并清候选(窗关后按两帧确认补比对)。
@@ -5472,6 +5474,9 @@ def maybe_emit_chain_diff(gs: GameState, *, snapshot: bool,
     baseline = gs.node_path_baseline.value
     current = gs.node_path.value
     if baseline is None or current is None:
+        return False
+    if baseline.plane != current.plane:
+        gs.node_path_diff_pending = None
         return False
     diff = chain_diff(baseline, current)
     if not (diff.rewrites or diff.channel_limited or diff.length_changed):

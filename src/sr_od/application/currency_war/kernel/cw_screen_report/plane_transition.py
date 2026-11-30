@@ -45,7 +45,7 @@ def report_screen_plane_transition_obs(gs: GameState,
       位面号取自画面上的金色圆盘,不看状态容器里记的当前位面(刚换位面时两者差一位面)。
     - ``node_path_baseline``:位面 1、还没有走过的格子、且基线为空时写一次——这是「投资环境选择之前」
       的节点排列,备战第一帧回填的是选择之后的。位面中途出现的过渡画面(有走过的格子)不写基线。
-    - 链对比:只在现行序列和基线是同一个位面时触发(跨位面比长度和类型没有意义)。
+    - 链对比:交给 ``maybe_emit_chain_diff``,位面门在它里面(两条链不是同一个位面就不比)。
     纯观测写点:调用方的 best-effort 抑制(contextlib.suppress)由观察侧保留,本函数不吞异常。
     """
     if sig is None:
@@ -56,11 +56,7 @@ def report_screen_plane_transition_obs(gs: GameState,
     if obs.chain is None:
         return
     gs.observe(gs.node_path, obs.chain, evidence='transition_row', sig=sig)
-    baseline = gs.node_path_baseline.value
-    if (baseline is None and obs.chain.plane == 1
+    if (gs.node_path_baseline.value is None and obs.chain.plane == 1
             and not any(c.channel == 'dim' for c in obs.chain.seq)):
-        baseline = obs.chain
-        gs.observe(gs.node_path_baseline, baseline, evidence='transition_row', sig=sig)
-    if baseline is not None and baseline.plane == obs.chain.plane:
-        maybe_emit_chain_diff(gs, snapshot=True, in_mutation_window=False,
-                              sig=sig)
+        gs.observe(gs.node_path_baseline, obs.chain, evidence='transition_row', sig=sig)
+    maybe_emit_chain_diff(gs, snapshot=True, in_mutation_window=False, sig=sig)
