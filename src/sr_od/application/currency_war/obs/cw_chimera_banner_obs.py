@@ -26,6 +26,20 @@
 - **槽位用固定几何逐位证据,不用圆检测数数**:横幅左下的吉祥物装饰与紧贴第 4 格的
   N/M 白字是稳定的假圆源,Hough 只有一组参数能数出 4。圆心 = 槽位区域左缘 +26、
   顶 +23(画面档区域 = 圆 ±23 与星带的并集,建档时的实测口径)。
+- **满羁绊两排形态(2×4 共 8 格)单开一套几何**:10 档满羁绊时横幅变高(约
+  y247..355)、第一排 4 格整体上移约 22px,与单排形态的「区域-奇兽花园槽位-1..4」
+  不重合——两排形态的 8 格圆心单独建档为「区域-奇兽花园两排槽位-1..8」,判别带 =
+  「区域-奇兽花园两排上缘」(横幅顶缘上移多出的一条板色,单排形态该处是背景,
+  两排实测 0.128 / 单排与不在场帧 0.000)。能量条与 N/M 带也随之下移,两排形态用
+  「区域-奇兽花园两排能量条」「区域-奇兽花园两排能量文字」。两排头像渲染变体与
+  入库裁片模板分仅 0.59~0.73(低于已招阈值),名字路在两排形态不生效,已招判定
+  走有色兜底(与「库里没有的暗色物种」同路)。
+- **两排形态的星级用金色簇宽计数,不用星模板峰**:3 星组的左右两颗被头像底缘
+  遮挡,星模板峰分掉到 0.55 以下(与干扰区间重叠,峰计数漏数);金色(HSV)列
+  游程宽度不受遮挡影响——簇宽换算颗数(单星宽 11、节距 13),两排 8 槽全 3 星
+  两帧(测试仓归档帧「奇兽花园横幅-后台9格满编」与「满羁绊两排8格」)逐槽全对。
+  1/2 星的两排形态无样本,簇宽口径未标定(已知边界)。单排形态照旧用峰计数,
+  两种口径不混用。
 - **星级用小模板峰计数,不用色块连通域**:两颗星连体是一块、第 4 格星在圆心正下方
   (不在左下象限)、橙棕头像自身的橙黄域比星大 4 倍,各自否定色块法。
 - **能量两源不仲裁**:N/M 文字与能量条亮段都是一帧内直接读数,对不上时照实各报各的,
@@ -74,11 +88,18 @@ _AVATAR_NAMES: dict[str, str] = {
     'cw_chimera_mi_guo_geng': '蜜果羹',
 }
 
-#: 备战画面档里本线 7 个区域的 area 名(缺任一 = 识别域未就绪,整键 None)。
+#: 备战画面档里本线区域的 area 名(单排形态 7 个 + 两排形态 12 个;单排缺任一
+#: = 识别域未就绪,整键 None;两排判别带缺失 = 视作单排形态,两排其余区域缺失
+#: = 整键 None)。
 _AREA_BANNER: str = '区域-奇兽花园横幅'
 _AREA_SLOT_PREFIX: str = '区域-奇兽花园槽位-'
 _AREA_ENERGY_TEXT: str = '区域-奇兽花园能量文字'
 _AREA_ENERGY_BAR: str = '区域-奇兽花园能量条'
+_AREA_TWO_ROW_STRIP: str = '区域-奇兽花园两排上缘'
+_AREA_TWO_ROW_SLOT_PREFIX: str = '区域-奇兽花园两排槽位-'
+_AREA_TWO_ROW_ENERGY_TEXT: str = '区域-奇兽花园两排能量文字'
+_AREA_TWO_ROW_ENERGY_BAR: str = '区域-奇兽花园两排能量条'
+_AREA_OVERFLOW: str = '区域-奇兽花园溢出泡'
 
 #: 圆心相对槽位区域的偏移:圆心 = 区域左缘 +26、顶 +23(建档口径:区域 = 圆 ±23
 #: 与星带 x∈[圆心−26, 圆心+14] 的并集,y 到圆心+22)。
@@ -112,6 +133,10 @@ _AVATAR_MARGIN: float = 0.08
 #: 饱和度只能配合板色门用,不能单独当在场证据(合取规则已保证)。
 _OCCUPIED_SAT_THR: float = 50
 _OCCUPIED_SAT_R: int = 16
+# 两排形态的有色兜底阈值:淡色头像(努努斯粉白渲染变体)圆内饱和度 44,单排
+# 阈 50 会把它判成「判不出」;空位格两帧实况 25~35 不受影响(分离度出处同
+# 两排常量注释的标定帧)。仅两排形态路径使用,单排阈值不动。
+_TWO_ROW_OCCUPIED_SAT_THR: float = 40
 
 # 星标小模板匹配阈值,单尺度(模板原生尺寸)。设计初值的多尺度 {0.95,1.0,1.05}
 #: 在归档帧上复测被否:0.95 档把空位爪印圆环打出 0.66~0.76 的假峰(高于真峰下界),
@@ -127,6 +152,28 @@ _STAR_NMS_RADIUS: int = 8
 _STAR_MIN_GAP: int = 10
 _STAR_BAND_TOP: int = 8     # 星带顶 = 圆心 y + 8
 _STAR_BAND_BOTTOM: int = 24  # 星带底(不含)= 圆心 y + 24
+
+# —— 两排形态专属常量(单排形态不使用)——
+# 两排判别带:横幅顶缘上移多出的板色条(区域-奇兽花园两排上缘)的板色占比阈值。
+# 分离度(测试仓归档帧):两排 2 帧 0.128,单排在场 4 帧与不在场帧(含星徽秘典
+# 浮层)全 0.000。板色占比是确定性比值,两侧余量 ≥0.068。
+_TWO_ROW_STRIP_THR: float = 0.06
+# 溢出泡:第 9+ 只溢出指示「⋯」白泡(区域-奇兽花园溢出泡)的白像素占比阈值。
+# 分离度(测试仓归档帧):两排 2 帧 0.331,单排在场帧最高 0.183(N/M 白字混入,
+# 单排形态不读此区);两排形态时区内在场无白字源。
+_OVERFLOW_WHITE_THR: float = 0.25
+# 金色列游程:星带内金色(HSV)像素的判定区间与「成星列」的像素数下限。
+# 两帧标定出处同上(两排 2 帧逐槽全对;标定与回归 = 测试仓
+# test_cw_chimera_banner_obs.py 的两排帧用例)。
+_STAR2_GOLD_H_RANGE: tuple[int, int] = (12, 45)
+_STAR2_GOLD_S_MIN: int = 60
+_STAR2_GOLD_V_MIN: int = 180
+_STAR2_COL_MIN: int = 2
+# 相邻金列游程的合并间隙与颗数换算:单星簇宽 11px、相邻星节距 13px
+# (两排 3 星组实测:簇总宽 ≈ 11 + 13×(颗数−1))。
+_STAR2_RUN_MERGE_GAP: int = 7
+_STAR2_STAR_WIDTH: int = 11
+_STAR2_PITCH: int = 13
 
 # 能量条亮段(亮黄)HSV 区间。分离度(测试仓归档帧,亮段连通域数逐帧与 N/M 的 n
 # 一致:「1只3of4」3、「1只2of4斜杠失读」2、「2星2颗」1、全暗帧 0)。
@@ -250,7 +297,57 @@ def _count_star_peaks(band_gray: MatLike, tm: MatLike) -> int:
     return len(final)
 
 
-def _judge_slot(gray: MatLike, hsv: MatLike, cx: int, cy: int) -> dict:
+def _count_star_peaks_width(hsv: MatLike, cx: int, cy: int) -> int:
+    """两排形态的星级 = 星带金色列游程簇宽换算颗数(纯计算;``hsv`` 为整帧 HSV)。
+
+    与 :func:`_count_star_peaks` 的取舍差异见模块说明(遮挡使峰计数漏数,簇宽
+    稳)。同一星带几何(圆心 +8..+24、x −26..+24,右缘比单排放宽到 +24 以含
+    3 星组最右一颗):金色像素按列计,列内 ≥``_STAR2_COL_MIN`` 个成星列,相邻
+    星列游程间隙 ≤``_STAR2_RUN_MERGE_GAP`` 合并成簇,取最宽簇按「单星宽 11、
+    节距 13」换算颗数;0 星(无金簇)返回 0。
+    """
+    win = hsv[cy + _STAR_BAND_TOP:cy + _STAR_BAND_BOTTOM,
+              max(0, cx - 26):cx + 24]
+    if win.size == 0:
+        return 0
+    h, s, v = win[..., 0], win[..., 1], win[..., 2]
+    gold = ((h >= _STAR2_GOLD_H_RANGE[0]) & (h <= _STAR2_GOLD_H_RANGE[1])
+            & (s >= _STAR2_GOLD_S_MIN) & (v >= _STAR2_GOLD_V_MIN))
+    cols = gold.sum(axis=0) >= _STAR2_COL_MIN
+    runs: list[tuple[int, int]] = []
+    start: int | None = None
+    for i, ok in enumerate(cols):
+        if ok and start is None:
+            start = i
+        elif not ok and start is not None:
+            runs.append((start, i))
+            start = None
+    if start is not None:
+        runs.append((start, int(cols.shape[0])))
+    merged: list[list[int]] = []
+    for a, b in runs:
+        if merged and a - merged[-1][1] <= _STAR2_RUN_MERGE_GAP:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b])
+    best = 0
+    for a, b in merged:
+        n = int(round((b - a - _STAR2_STAR_WIDTH) / _STAR2_PITCH)) + 1
+        best = max(best, n)
+    return best
+
+
+def _white_ratio(screen: MatLike, rect) -> float:
+    """区域内白像素(灰度 ≥200)占比(纯计算;screen 为 RGB 三通道帧)。"""
+    crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    if crop.size == 0:
+        return 0.0
+    g = cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
+    return float(np.count_nonzero(g >= 200)) / g.size
+
+
+def _judge_slot(gray: MatLike, hsv: MatLike, cx: int, cy: int,
+                star_by_width: bool = False) -> dict:
     """一个槽位的逐格判定 → ``{slot, occupied, name, star}``(纯计算)。
 
     判定序(先特异后兜底):爪印高分 → 空位;头像库最高分过线 → 已招
@@ -260,8 +357,11 @@ def _judge_slot(gray: MatLike, hsv: MatLike, cx: int, cy: int) -> dict:
 
     ``gray`` / ``hsv`` = 整帧的单次颜色空间转换(调用方 ``read_chimera_banner_cv``
     每帧各转一次,本函数先裁后用,热路径零重复转换);
-    ``slot`` = 槽号(横幅内从左到右 1 基,画面档「区域-奇兽花园槽位-N」的 N,
-    由调用方按下标 +1 填);``occupied`` 取值时机 = 本帧现读。
+    ``slot`` = 槽号(横幅内从左到右 1 基,画面档「区域-奇兽花园槽位-N」或
+    「区域-奇兽花园两排槽位-N」的 N,由调用方按下标 +1 填);``occupied`` 取值
+    时机 = 本帧现读;
+    ``star_by_width`` = 星级走簇宽口径(两排形态,见模块说明),缺省 False =
+    峰计数口径(单排形态)。
     """
     occupied: bool | None = None
     name: str | None = None
@@ -297,17 +397,23 @@ def _judge_slot(gray: MatLike, hsv: MatLike, cx: int, cy: int) -> dict:
             if second_v < 0 or best_v - second_v >= _AVATAR_MARGIN:
                 name = _AVATAR_NAMES.get(best_tid)
             # 最高过线但与次高分差不足 = 分不开 → name 保持 None
-        elif _circle_sat_mean(hsv, cx, cy, _OCCUPIED_SAT_R) >= _OCCUPIED_SAT_THR:
+        elif _circle_sat_mean(hsv, cx, cy, _OCCUPIED_SAT_R) >= (
+                _TWO_ROW_OCCUPIED_SAT_THR if star_by_width else _OCCUPIED_SAT_THR):
             # 有色兜底:库里没有(或没入库)的有色物种。
             occupied = True
     star: int | None = None
     if occupied is True:
-        stm = _get_star_gray()
-        if stm is not None:
-            band = gray[cy + _STAR_BAND_TOP:cy + _STAR_BAND_BOTTOM,
-                        max(0, cx - 26):cx + 14]
-            n = _count_star_peaks(band, stm)
-            star = n if n > 0 else None
+        if star_by_width:
+            n = _count_star_peaks_width(hsv, cx, cy)
+        else:
+            stm = _get_star_gray()
+            if stm is None:
+                n = 0
+            else:
+                band = gray[cy + _STAR_BAND_TOP:cy + _STAR_BAND_BOTTOM,
+                            max(0, cx - 26):cx + 14]
+                n = _count_star_peaks(band, stm)
+        star = n if n > 0 else None
     return {'slot': 0, 'occupied': occupied, 'name': name, 'star': star}
 
 
@@ -346,12 +452,15 @@ def _count_bar_runs(screen: MatLike, rect) -> int:
 def read_chimera_banner_cv(ctx: SrContext, screen: MatLike) -> dict | None:
     """奇兽花园横幅的纯 CV 半(纯读,零文字识别)→ dict | None。
 
-    画面档缺本线任一区域(横幅/4 槽位/能量条)→ None(识别域未就绪,整键 None,
-    同 ``rail_shop`` 惯例)。返回::
+    画面档缺单排形态任一区域(横幅/4 槽位/能量条)→ None;判别出两排形态但缺
+    两排任一区域(8 槽位/溢出泡/能量条)→ None(识别域未就绪,整键 None,同
+    ``rail_shop`` 惯例;判别带缺失 = 视作单排形态,不升 None)。返回::
 
         {'board_ok': bool,       # 板色占比过线(在场性合取的一路)
+         'two_row': bool,        # 两排 8 格形态(判别带板色过线)
          'slot_evidence_n': int, # occupied 非 None 的格数(爪印/头像/有色三路都算)
-         'slots': [逐格 dict] | None,   # board_ok 为假 → None
+         'slots': [逐格 dict] | None,   # board_ok 为假 → None;两排形态长 8
+         'overflow': bool | None,       # 「⋯」溢出指示;仅两排形态读,单排 None
          'bar': {'segments': int, 'lit': int} | None}   # 一段都没有 → None
 
     纯计算,可在工作线程跑(``cw_observe_full`` 线程规矩:工作线程只放纯计算)。
@@ -369,16 +478,37 @@ def read_chimera_banner_cv(ctx: SrContext, screen: MatLike) -> dict | None:
     if bar_rect is None:
         return None
     board_ok = _hsv_ratio(screen, banner_rect, _BOARD_HSV_RANGE) >= _BOARD_RATIO_THR
+    # 两排形态判别:判别带缺失 = 视作单排(旧档兼容),板色过线即两排
+    strip_rect = _area_rect(ctx, _AREA_TWO_ROW_STRIP)
+    two_row = (strip_rect is not None and board_ok
+               and _hsv_ratio(screen, strip_rect, _BOARD_HSV_RANGE) >= _TWO_ROW_STRIP_THR)
+    overflow: bool | None = None
     slots: list[dict] | None = None
     slot_evidence_n = 0
     bar: dict | None = None
     if board_ok:
+        if two_row:
+            # 两排 8 格:区域缺任一 = 识别域未就绪(几何与单排不兼容,没法降级
+            # 回单排读法,整键 None)
+            two_rects: list = []
+            for i in range(1, 9):
+                r = _area_rect(ctx, f'{_AREA_TWO_ROW_SLOT_PREFIX}{i}')
+                if r is None:
+                    return None
+                two_rects.append(r)
+            ov_rect = _area_rect(ctx, _AREA_OVERFLOW)
+            bar_rect = _area_rect(ctx, _AREA_TWO_ROW_ENERGY_BAR)
+            if ov_rect is None or bar_rect is None:
+                return None
+            rects = two_rects
+            overflow = _white_ratio(screen, ov_rect) >= _OVERFLOW_WHITE_THR
         # 整帧颜色空间各转一次(gray / HSV),槽位判定先裁后用——热路径零重复转换。
         gray = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)
         hsv = cv2.cvtColor(screen, cv2.COLOR_RGB2HSV)
         slots = []
         for i, r in enumerate(rects, start=1):
-            d = _judge_slot(gray, hsv, r.x1 + _SLOT_CIRCLE_DX, r.y1 + _SLOT_CIRCLE_DY)
+            d = _judge_slot(gray, hsv, r.x1 + _SLOT_CIRCLE_DX, r.y1 + _SLOT_CIRCLE_DY,
+                            star_by_width=two_row)
             d['slot'] = i
             if d['occupied'] is not None:
                 slot_evidence_n += 1
@@ -387,8 +517,9 @@ def read_chimera_banner_cv(ctx: SrContext, screen: MatLike) -> dict | None:
         segs = _count_bar_runs(screen, bar_rect)
         if lit + segs > 0:
             bar = {'segments': segs, 'lit': lit}
-    return {'board_ok': board_ok, 'slot_evidence_n': slot_evidence_n,
-            'slots': slots, 'bar': bar}
+    return {'board_ok': board_ok, 'two_row': two_row,
+            'slot_evidence_n': slot_evidence_n, 'slots': slots,
+            'overflow': overflow, 'bar': bar}
 
 
 def parse_energy_texts(texts: list[str]) -> dict | None:
@@ -405,13 +536,16 @@ def parse_energy_texts(texts: list[str]) -> dict | None:
     return None
 
 
-def read_chimera_energy_text(ctx: SrContext, screen: MatLike) -> dict | None:
+def read_chimera_energy_text(ctx: SrContext, screen: MatLike,
+                             two_row: bool = False) -> dict | None:
     """横幅右下角「N/M」带 → ``{'n': int, 'm': int}`` | None(纯读;要 OCR,只在主线程调)。
 
     画面档「区域-奇兽花园能量文字」先裁后 OCR(小字带,全图识别路径漏检,先例 =
-    银轨商店余额行);解析 = :func:`parse_energy_texts`。
+    银轨商店余额行);两排形态 N/M 带随横幅下移,``two_row=True`` 时用「区域-奇兽
+    花园两排能量文字」。解析 = :func:`parse_energy_texts`。
     """
-    rect = _area_rect(ctx, _AREA_ENERGY_TEXT)
+    area = _AREA_TWO_ROW_ENERGY_TEXT if two_row else _AREA_ENERGY_TEXT
+    rect = _area_rect(ctx, area)
     if rect is None:
         return None
     return parse_energy_texts([r.data or '' for r in _ocr(ctx, screen, rect, crop_first=True)])
@@ -423,10 +557,14 @@ def merge_chimera_garden(cv: dict | None, text: dict | None) -> dict | None:
     - ``cv is None``(画面档缺区域)→ None(键值为 None,不是键不出现——键集恒定,
       同屏 ``rail_shop`` 先例);
     - ``present = cv.board_ok and (cv.slot_evidence_n >= 3 or text is not None)``;
-    - ``present=False`` → ``slots`` / ``energy`` / ``bar`` 恒 None(横幅不在场没有
-      槽位读数;``layout='known'`` / ``capacity=4`` 恒已知——几何由画面档给出);
-    - ``present=True`` → ``slots`` 原样(``occupied=None`` 留在格上,不回退整份)、
-      ``energy = text``、``bar = cv.bar``。能量两源对不上时照实各报各的,不取舍。
+    - ``present=False`` → ``slots`` / ``energy`` / ``bar`` / ``overflow`` 恒 None
+      (横幅不在场没有槽位读数;``layout='known'`` / ``capacity=4`` 恒已知——
+      几何由画面档给出);
+    - ``present=True`` → ``slots`` 原样(单排长 4、两排长 8;``occupied=None``
+      留在格上,不回退整份)、``energy = text``、``bar = cv.bar``、
+      ``overflow = cv.overflow``(仅两排形态有读数,单排恒 None)。
+      ``capacity`` 如实:单排 4、两排 8(``cv.two_row``)。能量两源对不上时照实
+      各报各的,不取舍。
 
     :param cv: :func:`read_chimera_banner_cv` 的返回。
     :param text: :func:`read_chimera_energy_text` 的返回。
@@ -435,8 +573,10 @@ def merge_chimera_garden(cv: dict | None, text: dict | None) -> dict | None:
         return None
     present = bool(cv.get('board_ok')) and (cv.get('slot_evidence_n', 0) >= 3
                                             or text is not None)
+    capacity = 8 if cv.get('two_row') else 4
     if not present:
-        return {'present': False, 'layout': 'known', 'capacity': 4,
-                'slots': None, 'energy': None, 'bar': None}
-    return {'present': True, 'layout': 'known', 'capacity': 4,
-            'slots': cv.get('slots'), 'energy': text, 'bar': cv.get('bar')}
+        return {'present': False, 'layout': 'known', 'capacity': capacity,
+                'slots': None, 'energy': None, 'bar': None, 'overflow': None}
+    return {'present': True, 'layout': 'known', 'capacity': capacity,
+            'slots': cv.get('slots'), 'energy': text, 'bar': cv.get('bar'),
+            'overflow': cv.get('overflow')}

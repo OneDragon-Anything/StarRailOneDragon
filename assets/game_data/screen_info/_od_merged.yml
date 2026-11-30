@@ -4049,6 +4049,90 @@
     - 297
     goto_list:
     - 货币战争-备战-黑市商店
+  - area_name: 区域-奇兽花园两排槽位-1
+    area_type: none
+    pc_rect:
+    - 360
+    - 247
+    - 409
+    - 294
+  - area_name: 区域-奇兽花园两排槽位-2
+    area_type: none
+    pc_rect:
+    - 414
+    - 248
+    - 463
+    - 295
+  - area_name: 区域-奇兽花园两排槽位-3
+    area_type: none
+    pc_rect:
+    - 467
+    - 248
+    - 516
+    - 295
+  - area_name: 区域-奇兽花园两排槽位-4
+    area_type: none
+    pc_rect:
+    - 522
+    - 247
+    - 571
+    - 294
+  - area_name: 区域-奇兽花园两排槽位-5
+    area_type: none
+    pc_rect:
+    - 352
+    - 290
+    - 401
+    - 337
+  - area_name: 区域-奇兽花园两排槽位-6
+    area_type: none
+    pc_rect:
+    - 411
+    - 290
+    - 460
+    - 337
+  - area_name: 区域-奇兽花园两排槽位-7
+    area_type: none
+    pc_rect:
+    - 468
+    - 290
+    - 517
+    - 337
+  - area_name: 区域-奇兽花园两排槽位-8
+    area_type: none
+    pc_rect:
+    - 522
+    - 291
+    - 571
+    - 338
+  - area_name: 区域-奇兽花园两排上缘
+    area_type: none
+    pc_rect:
+    - 316
+    - 246
+    - 348
+    - 256
+  - area_name: 区域-奇兽花园溢出泡
+    area_type: none
+    pc_rect:
+    - 570
+    - 293
+    - 608
+    - 324
+  - area_name: 区域-奇兽花园两排能量条
+    area_type: none
+    pc_rect:
+    - 405
+    - 336
+    - 574
+    - 353
+  - area_name: 区域-奇兽花园两排能量文字
+    area_type: none
+    pc_rect:
+    - 544
+    - 326
+    - 592
+    - 356
 - screen_id: currency_war_battle_prep_adventure_intro
   screen_name: 货币战争-备战-奇遇介绍
   pc_alt: false

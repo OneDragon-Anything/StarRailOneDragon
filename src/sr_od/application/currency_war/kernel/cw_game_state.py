@@ -3652,7 +3652,7 @@ class GameState:
 
     # —— 奇兽花园横幅(奇美拉玩法决策面板;obs/cw_chimera_banner_obs 读数)——
     # [索引定义] chimera_garden:左上角奇兽花园横幅的整份读数字典
-    # {present, layout, capacity, slots, energy, bar}(形状单一源 = obs/
+    # {present, layout, capacity, slots, energy, bar, overflow}(形状单一源 = obs/
     # cw_chimera_banner_obs.merge_chimera_garden 的返回;消费口径 = 备战家族
     # PREP_EXTRAS_DOC['chimera_garden'])。取值时机 = 备战 heavy 观察每入口帧
     # 实读覆盖;横幅不在场的帧报 present=False 的字典(不是 None——横幅在场性

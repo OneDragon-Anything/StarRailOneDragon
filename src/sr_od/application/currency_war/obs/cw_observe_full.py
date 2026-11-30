@@ -634,7 +634,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     # OCR 付出;商店开着两半都不读,chimera_garden_cv 已是 None),合成函数 = 唯一
     # 判定点(obs/cw_chimera_banner_obs 模块说明)。
     chimera_cv = icons.chimera_garden_cv
-    chimera_text = (read_chimera_energy_text(ctx, frame)
+    chimera_text = (read_chimera_energy_text(ctx, frame,
+                                             two_row=bool(chimera_cv.get('two_row')))
                     if not shop_open and chimera_cv is not None
                     and chimera_cv.get('board_ok') else None)
     chimera_garden = merge_chimera_garden(chimera_cv, chimera_text)
@@ -938,24 +939,30 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                       '横幅 y 随横幅堆浮动:图案锚带内全搜(搜索带与幻月面板图案同域),'
                       '布局样本仅「幻月面板 + 欢愉横幅 + 银轨横幅」三块同屏一局。'
                       '模板/画面档缺失→整键 None',
-    'chimera_garden': '左上角奇兽花园横幅读数 dict {present, layout, capacity, slots, energy, bar}'
+    'chimera_garden': '左上角奇兽花园横幅读数 dict {present, layout, capacity, slots, energy, bar, overflow}'
                       '(出现条件 = 羁绊「奇兽花园」到 3 档并完成首次招聘;全部读数在画面档'
                       '固定区域实测)。'
                       'present = 横幅在场(板色占比过线 且 槽位证据≥3 或 N/M 读到;'
                       'False 不分「没到 3 档」「到 3 档未首次招聘」「被浮层盖住」三种情形);'
-                      'layout 恒 known、capacity 恒 4(几何由画面档给出;第 5 格起不读——'
-                      '招到第 5 只以后的形态无样本,原 4 格照读);'
-                      'slots = 四格逐格数组(present=True 时定长 4,下标 = 槽号-1;'
+                      'layout 恒 known;capacity 如实 = 4(单排形态)或 8(满羁绊两排形态,'
+                      '2×4 两排,第一排相对单排整体上移,几何由画面档两排区域给出);'
+                      'slots = 逐格数组(present=True 时定长 = capacity,下标 = 槽号-1;'
                       'present=False 时 None)。元素 {slot, occupied, name, star}:'
-                      'slot = 槽号(横幅内从左到右 1 基);occupied = True 已招 / False 空位爪印 / '
+                      'slot = 槽号(第一排从左到右 1..4,两排形态第二排 5..8);'
+                      'occupied = True 已招 / False 空位爪印 / '
                       'None 本格判不出(看图);name = 认出的游戏内真名(现库:努努斯/咕噜鱼儿/'
                       '胶糖卷/蜜果羹,与 OCR 侧「胶糖巻」读法比对时注意巻/卷变体;'
                       'None = 已招但认不出——库里没有的物种,或最高分过线但与次高分分不开;'
-                      '画饼王/工作狂/金币只在选择卡图标上见过,横幅位样本候实机补);'
-                      'star = 星标颗数(头像左下角橙黄四角星;空位/判不出/没数到 → None);'
+                      '画饼王/工作狂/金币只在选择卡图标上见过,横幅位样本候实机补;'
+                      '两排形态头像渲染变体与库模板分不开,一律走有色兜底 name=None);'
+                      'star = 星标颗数(头像左下角橙黄四角星;空位/判不出/没数到 → None;'
+                      '单排形态 = 星模板峰计数,两排形态 = 金色簇宽换算——遮挡使峰计数漏数;'
+                      '两排 1/2 星簇宽口径无样本未标定,已知边界);'
                       'energy = {n, m} 奇美能量「N/M」右下角读数(OCR 约 1/13 帧斜杠失读 → None,'
                       '可看 bar.lit 或看图;n >= m = 能量满,招聘时机归调用方判);'
                       'bar = {segments, lit} 能量条段数与亮段数(找不到 → None);'
+                      'overflow = 第 9+ 只溢出指示「⋯」白泡在场(bool;仅两排形态读,'
+                      '单排形态恒 None——第 5 格起本就无显示)。'
                       'energy 与 bar 对不上时照实各报各的,不仲裁。'
                       '商店开着整键省略(面板盖住横幅,不读);画面档缺区域 → 值 None、键在;'
                       '与对局状态 chimera_garden 字段同一次识别(两面同源)',
