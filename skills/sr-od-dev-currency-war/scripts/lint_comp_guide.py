@@ -13,10 +13,10 @@
 查什么(规矩的单一源 = 玩家 skill 的 design/阵容攻略怎么写.md,这里只是它的机器读法):
     1. 不该出现的词(第 5.3 节「每句话怎么写」):俗称、也叫、又叫、外号、帖、作者、实测、考证、样本、
        证据、来历、原文来自、查不到
-    2. 七章的标题和先后(第 1.6 节「固定结构」)
+    2. 六章的标题和先后(第 1.6 节「固定结构」)
     3. 篇首(第 1.6 节、第 1.8 节):版本基准、使用占比(只写占比,不带帖数)、目录(照抄各章标题)三行;「依据」这类多出来的行
-    4. 第 6 章的小节标题只能是六种;主角光环不在这里,在最后一章(第 2.8 节)
-    5. 站位表三行两栏:前台、后台、两边都能站(第 2.8 节)
+    4. 第 3 章的小节标题只能是七种;主角光环不在这里,在最后一章(第 2.4 节)
+    5. 站位表三行两栏:前台、后台、两边都能站(第 2.4 节)
     6. 最后一章的表(第 3.3 节):四栏,只有投资环境、投资策略、主角光环、敌方词缀四种,「关系」只用规定的写法
 """
 
@@ -32,19 +32,19 @@ FORBIDDEN_WORDS: tuple[str, ...] = (
     '俗称', '也叫', '又叫', '外号', '帖', '作者', '实测', '考证', '样本', '证据', '来历', '原文来自', '查不到',
 )
 
-# 七章的标题。第 2 章的标题写实际的套数。
+# 六章的标题。第 2 章的标题写实际的套数。
 CHAPTER_TITLES: tuple[re.Pattern[str], ...] = (
     re.compile(r'## 1\. 构筑思路$'),
     re.compile(r'## 2\. 终局组合（[一两三]套）$'),
-    re.compile(r'## 3\. 运营节奏$'),
+    re.compile(r'## 3\. 这一局怎么打$'),
     re.compile(r'## 4\. 对这个阵容有特殊好处的星徽$'),
     re.compile(r'## 5\. 手动战斗的可提升点$'),
-    re.compile(r'## 6\. 贯穿一局的几件事$'),
-    re.compile(r'## 7\. 对这个阵容有利、有害的东西$'),
+    re.compile(r'## 6\. 对这个阵容有利、有害的东西$'),
 )
 
-# 第 6 章的小节标题。第一个是「<角色的名字>追到 3 星」或者「<角色的名字>不用追 3 星」。
-SECTION6_TITLES: tuple[re.Pattern[str], ...] = (
+# 第 3 章的小节标题。第二个是「<角色的名字>追到 3 星」或者「<角色的名字>不用追 3 星」。
+SECTION3_TITLES: tuple[re.Pattern[str], ...] = (
+    re.compile(r'^各阶段上谁$'),
     re.compile(r'^.+?(追到 3 星|不用追 3 星)$'),
     re.compile(r'^商店要到几级$'),
     re.compile(r'^站位$'),
@@ -52,6 +52,9 @@ SECTION6_TITLES: tuple[re.Pattern[str], ...] = (
     re.compile(r'^装备先给谁$'),
     re.compile(r'^羁绊凑到几档$'),
 )
+
+# 第 3 章「这一局怎么打」在 CHAPTER_TITLES 里的下标;它的小节标题和站位表都按这个下标找。
+CHAPTER_PLAY = 2
 
 POSITION_ROWS: tuple[str, ...] = ('前台', '后台', '两边都能站')
 
@@ -160,31 +163,31 @@ def check_front_matter(lines: list[str], sections: list[Section]) -> list[tuple[
     return out
 
 
-def check_section6(lines: list[str], sections: list[Section]) -> list[tuple[int, str]]:
+def check_section3(lines: list[str], sections: list[Section]) -> list[tuple[int, str]]:
     out: list[tuple[int, str]] = []
-    if len(sections) < 6:
+    if len(sections) <= CHAPTER_PLAY:
         return out
-    sec = sections[5]
+    sec = sections[CHAPTER_PLAY]
     for i in range(sec.start, sec.end):
         text = lines[i - 1]
-        if not text.startswith('### 6.'):
+        if not text.startswith('### 3.'):
             continue
-        title = text[len('### 6.'):].strip()
+        title = text[len('### 3.'):].strip()
         title = re.sub(r'^\d+\s*', '', title)
-        if not any(pattern.fullmatch(title) for pattern in SECTION6_TITLES):
-            out.append((i, f'第 6 章的小节标题只能是六种,现在是「{title}」'))
+        if not any(pattern.fullmatch(title) for pattern in SECTION3_TITLES):
+            out.append((i, f'第 3 章的小节标题只能是七种,现在是「{title}」'))
     return out
 
 
 def check_position_table(lines: list[str], sections: list[Section]) -> list[tuple[int, str]]:
     """站位表:两栏,正文正好三行,先后是前台、后台、两边都能站。"""
     out: list[tuple[int, str]] = []
-    if len(sections) < 6:
+    if len(sections) <= CHAPTER_PLAY:
         return out
-    sec = sections[5]
-    heads = [i for i in range(sec.start, sec.end) if lines[i - 1].startswith('### 6.') and lines[i - 1].endswith('站位')]
+    sec = sections[CHAPTER_PLAY]
+    heads = [i for i in range(sec.start, sec.end) if lines[i - 1].startswith('### 3.') and lines[i - 1].endswith('站位')]
     if not heads:
-        out.append((sec.line, '第 6 章缺「站位」小节'))
+        out.append((sec.line, '第 3 章缺「站位」小节'))
         return out
     start = heads[0] + 1
     end = sec.end
@@ -243,7 +246,7 @@ def lint_lines(lines: list[str]) -> list[tuple[int, str]]:
     found += check_forbidden_words(lines)
     found += check_chapters(sections)
     found += check_front_matter(lines, sections)
-    found += check_section6(lines, sections)
+    found += check_section3(lines, sections)
     found += check_position_table(lines, sections)
     found += check_last_table(lines, sections)
     return sorted(found)
