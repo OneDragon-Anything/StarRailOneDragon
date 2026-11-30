@@ -112,9 +112,11 @@ def load_equip_templates(equip_dir: Path) -> dict[str, tuple[MatLike, tuple, np.
 
 
 def equip_icon_dir() -> Path:
-    """装备图标库目录(``assets/template/cw_equip``)。每件装备一张 ``<装备名或别名>.png``,原图,原尺寸入库,原样存。
+    """装备图标库目录(``assets/template/cw_equip``)。一张 ``<模板名>.png`` 对一条装备,或者对共用这一张的几条
+    (模板名 = 其中类别不带角标那一条的装备名或别名,哪几条共用见注册表的 ``template``);原图,原尺寸入库,原样存。
 
     装备的图标只住这一处:认装备栏、认穿戴装备、开拓商店认「是不是列车改件」都从这里取图,别处不另存一份。
+    共用一张图的几条,认出这张图的名字以后再按角标分是哪一条(``_resolve_shared_template``)。
     """
     return get_project_root() / 'assets' / 'template' / 'cw_equip'
 

@@ -53,7 +53,8 @@ REPO = Path(__file__).resolve().parents[3]
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
 BWIKI_DIR = REPO / ".debug/game_data/currency_war/bwiki"
 OUT_PATH = REPO / "src/sr_od/application/currency_war/data/cw_equipment_data.py"
-#: 装备图标库目录:每件装备一张图,文件名 = 装备名或它的别名(认装备栏、认穿戴装备、开拓商店认列车改件都从这里取图)
+#: 装备图标库目录:一张图对一条装备,或者对共用这一张的几条;文件名 = 模板名(装备名或它的别名;几条共用一张时是其中
+#: 类别不带角标那一条的,填法见 ``with_templates``)。认装备栏、认穿戴装备、开拓商店认列车改件都从这里取图
 ICON_DIR = REPO / "assets/template/cw_equip"
 
 BWIKI_API = "https://wiki.biligame.com/sr/api.php"
