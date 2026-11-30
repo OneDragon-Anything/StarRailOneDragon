@@ -1394,7 +1394,7 @@ _BOOKCARD_TM_THR: float = 0.75   # 自身帧 0.975+,留选中态余量;vs 秘典
 # shop_closed_lowhp 帧金聘用书槽 0.946/0.967——「槽内物品卡」同构图家族灰度互撞
 # 结构性偏高(箱族分型同款教训),find_hire_letters / find_tomes / find_bookcards
 # 三方同槽交叉核对高分者赢(见各函数 docstring)。1-4 费聘用书(银灰/绿/蓝/紫
-# 变体,官方图标已入库 cw_official_icons/聘用书-1~4)无实机帧,模板与钉名待实机扩族。
+# 变体)无实机帧,模板与钉名待实机扩族。
 _hire_letter_gray: MatLike | None = None
 _hire_letter_loaded: bool = False
 _HIRE_LETTER_TM_THR: float = 0.6
