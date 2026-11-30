@@ -79,9 +79,9 @@ observation / 推进未确认态 = 终结动作上报 write_logic;值载体 =
 :func:`cw_node_schedule.sequence_next` 承载;推进去重键 =(run_id,
 生效序位)。类型派生 = BOSS 简报屏直定
 (经 ``kernel/cw_screen_report/boss_briefing.py``,目标 = 现 hist)+商店
-面板查现行链(``observe_screen_context`` 商店分支;链观察落地批
-2026-09-16:载体 TokenCell/NodeChain,写端 = 过渡屏 transition_row/
-transition_snapshot + 备战帧 prep_row,字段 node_path/node_path_baseline)。
+面板查现行链(``observe_screen_context`` 商店分支;链观察载体
+TokenCell/NodeChain,写端 = 过渡屏 transition_row + 备战帧 prep_row,
+字段 node_path/node_path_baseline)。
 """
 from __future__ import annotations
 
@@ -2906,7 +2906,8 @@ class TokenCell:
     通道 elite/megastar/invest;None = 本帧未辨)。channel = 产出通道封闭集
     {hu, label, sift, none, dim}:hu = 模板形状匹配 / label = OCR 标签 /
     sift = boss 命中 / none = 未辨 / dim = 已过暗格(不认类型)。
-    hu_dist = Hu 残差/置信(SIFT 命中格记好匹配数;标签格照记)。
+    hu_dist = Hu 残差/置信(SIFT 命中格记好匹配数;标签格照记;位面过渡屏的
+    图标匹配格记 1 − 匹配分,和 Hu 距离同向)。
     """
 
     token: str | None
@@ -2922,7 +2923,8 @@ class NodeChain:
     判读侧台账 ``PlaneNodeLedger.seq_by_plane`` 同下标语义;取值时机 =
     生成期帧快照(现行链 = 最新权威读数**整帧覆盖**,不按位合并;基线链 =
     开局写定一次,此后整局不被覆写);写入端 = 备战帧入口 heavy 链读
-    (prep_row)/ 过渡屏观察段(transition_row / transition_snapshot);
+    (prep_row)/ 位面过渡屏整行读数(transition_row,金色圆盘那个位面的
+    全部节点,位面号取自画面);
     双源写入语义见 :attr:`GameState.node_path` 字段注释。
     """
 
@@ -2951,7 +2953,8 @@ class PlaneNodeLedger:
     #: ②投资环境选择完成后重读备战节点行(CwScreenInvestEnv,变异窗后的权威刷新)。
     seq_by_plane: dict[int, list[str | None]] = field(default_factory=dict)
 
-    #: 每序列的写入来源('plane_detail' = 位面详情采集 / 'prep_row' = 备战节点行),
+    #: 每序列的写入来源('plane_detail' = 位面详情采集 / 'prep_row' = 备战节点行 /
+    #: 'transition_row' = 位面过渡屏底部节点行),
     #: 判读侧区分表值的采集通道用(位面详情=彩色渲染态全量,备战行=含 past 遮挡)。
     seq_source: dict[int, str] = field(default_factory=dict)
 
@@ -2996,12 +2999,13 @@ class GameState:
     # 改写后续节点类型,链是动态的,最新观察才是真相;已通过段不由本帧
     # 负责,由 journal 流水行补齐(行行自足,任一行可读「位面 p 第 i 轮
     # 当时的链」)。写入端 = 备战帧链读(evidence=prep_row,轮位对齐门
-    # 才写,见 build_prep_node_chain)/ 位面过渡离场快照(evidence=
-    # transition_snapshot,跨位面形态 = 刚离开位面的链终值)。
+    # 才写,见 build_prep_node_chain)/ 位面过渡屏整行读数(evidence=
+    # transition_row,金色圆盘那个位面的全部节点,位面号取自画面——刚换位面时
+    # 它比状态容器里的当前位面领先一位面,chain_node_type 按位面号过滤)。
     # 基线链(node_path_baseline):开局写定一次、此后整局不覆写(两写端
     # 幂等门「已有值不覆写」,以最先落档者为准)——开局过渡屏
-    # (transition_row)优先,过渡屏缺席/未读时备战首帧回填
-    # (prep_row_first)。
+    # (transition_row,位面 1 且没有走过的格子)优先,过渡屏缺席/未读时
+    # 备战首帧回填(prep_row_first)。
     # 防双源边界:本字段组存帧事实,判读侧台账 PlaneNodeLedger
     # (plane_node_sequences)存按位合并视图——语义分格,禁互相代读
     # (链查询零回落不读台账,见 chain_node_type;台账合并不读链)。

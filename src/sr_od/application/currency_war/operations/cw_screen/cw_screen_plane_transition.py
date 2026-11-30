@@ -81,10 +81,10 @@ class CwScreenPlaneTransition(CwOperation):
 
         门 miss = round_fail 早退交编排壳按步分流(现役首闸同 status;门
         早退不进读链)。门 hit → 调 ``observe_plane_transition_screen``:
-        底部全亮行读数构造链值 → ``report_screen_plane_transition_obs`` 写链
-        (基线/离场快照;防御逐位在 report 内:chain 缺诚实缺位/非开局且镜像缺
-        禁猜跳写/基线幂等门;离场快照链 diff 触发 snapshot=True 随写点同迁;
-        有对局上下文就写)→ obs 挂实例属性。读+写整体 best-effort(异常抑制,
+        底部节点行读数构造节点序列 → ``report_screen_plane_transition_obs`` 写链
+        (开局的第一次另写基线;防御逐位在 report 内:序列缺诚实缺位/基线幂等门/
+        现行序列和基线同位面才触发链 diff;有对局上下文就写),再按位合并进
+        节点台账 → obs 挂实例属性。读+写整体 best-effort(异常抑制,
         不阻塞点击推进)。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(

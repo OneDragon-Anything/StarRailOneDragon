@@ -20,13 +20,17 @@ import numpy as np
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.screen import screen_utils
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum
-from one_dragon.utils import cv2_utils
 from one_dragon.utils.file_utils import get_project_root
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect, _ocr
 from sr_od.application.currency_war.obs.cw_briefing_obs import (
     AFFIX_NAME_PREFIX,
     clean_affix_names_by_lcs,
+)
+from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
+    collect_icon_peaks,
+    load_node_icon_templates,
+    merge_icon_peaks,
 )
 from sr_od.application.currency_war.obs.cw_node_reader import (
     load_boss_templates,
@@ -64,103 +68,16 @@ _PLANE_CARD_CURRENT_AREAS: tuple[str, ...] = (
 #: 都带着数字被整条滤掉,数字被漏读时剩下的字会被当成词缀,还没碰到过。
 _AFFIX_BAR_LABELS: frozenset[str] = frozenset({'标准博弈', '超频博弈', '敌人难度'})
 
-# ---- 节点条(官方图标模板匹配) -----------------------------------------------
-
-#: 节点图标 TM 匹配阈值。分离度(灰度多尺度口径,存档帧族 + 实机帧实测):
-#: 真节点 0.84-0.95(最低 = 当前节点的金环高亮态 0.842);
-#: 噪声(当前节点的位置标记、伙伴贴纸碎片、连接线端点)全部 ≤0.75 且
-#: 中心 y 都落在节点行中线之外 → 阈值 0.80 + y 过滤双保险,两侧余量 ≥0.05。
-#: 标定与回归:测试仓 test_cw_plane_detail_obs.py。
-_NODE_TM_THR: float = 0.80
+# ---- 节点条(官方图标模板匹配;匹配本体在 cw_node_icon_matcher) -----------------
 
 #: 节点行 y 过滤带(1080p 绝对坐标):节点圆心恒在 y≈585 一行(实测帧族 583-588),
 #: 带外命中(如当前节点上方的位置标记 y≈537)丢弃。以匹配中心 cy 判。
 _NODE_CY_LO: int = 565
 _NODE_CY_HI: int = 605
 
-#: 节点图标多尺度扫描档:官方图标原尺寸 128px,实机渲染整徽约 32-36px(比例 ≈0.25-0.28);
-#: 跨帧渲染尺度微变(当前节点金环放大渲染实测掉到 0.28 档以下会丢分)→ 0.20-0.32 七档取最高分,
-#: 步长 0.02 覆盖 ±10% 尺度漂移(先例 = cw_left_panels_obs._BANNER_TM_SCALES 的多尺度纪律)。
-_NODE_TM_SCALES: tuple[float, ...] = (0.20, 0.22, 0.24, 0.26, 0.28, 0.30, 0.32)
-
-#: 相邻节点圆心最小间距(实测 135.6(九节点) ~ 181.2(七节点)),去重容差取其半。
-_NODE_MERGE_TOL: int = 60
-
 #: 末位槽位 x 锚(1080p;实测帧族恒 ≈1529-1532,与首锚 445 同为节点条的固定端点):
 #: 末位恒首领(游戏规则),按网格外推得到末位位置,匹配失败时按位置定 boss。
 _LAST_SLOT_X: int = 1530
-
-_node_tmpl_cache: dict[str, MatLike] | None = None
-_node_tmpl_loaded: bool = False
-
-
-def _get_node_tmpls() -> dict[str, MatLike] | None:
-    """加载节点图标模板(灰度;module 级缓存,幂等;缺文件 → 该枚跳过,全缺 → None 整键降级)。
-
-    模板 = 官方图标原尺寸 webp,``assets/template/cw_plane_node_icons/``
-    (入库口径与正名证据见该目录 README.md)。识别时与画面同侧转灰度
-    (模板已黑底合成,灰度 = 白形暗底,与实机圆徽的渲染同构)。
-    """
-    global _node_tmpl_cache, _node_tmpl_loaded
-    if not _node_tmpl_loaded:
-        _node_tmpl_loaded = True
-        cache: dict[str, MatLike] = {}
-        base = get_project_root() / 'assets' / 'template' / 'cw_plane_node_icons'
-        for name in ('battle', 'encounter', 'supply', 'reward', 'tea_break',
-                     'boss', 'diamond', 'main_star', 'planet', 'skip'):
-            p = base / f'{name}.webp'
-            if not p.is_file():
-                log.warning(f'[cw] 节点图标模板缺失:{p}(该类型本帧不检出)')
-                continue
-            img = cv2_utils.read_image(str(p))
-            if img is None:
-                log.warning(f'[cw] 节点图标模板解码失败:{p}')
-                continue
-            cache[name] = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
-        _node_tmpl_cache = cache or None
-    return _node_tmpl_cache
-
-
-def _collect_tm_peaks(band_gray: MatLike, x1: int, y1: int,
-                      thr: float = _NODE_TM_THR) -> list[tuple[float, str, int, int]]:
-    """节点条裁片 × 全模板全尺度 TM → 峰值候选列表(纯函数)。
-
-    返回元素 ``(score, type, cx, cy)``,cx/cy = 1080p 绝对坐标;
-    峰值提取 = 3x3 邻域最大化(先例 = cw_identity_obs._ore_local_peaks 同手法)。
-    含 y 带外候选,过滤在调用方(离线标定要看带外噪声)。
-    """
-    cands: list[tuple[float, str, int, int]] = []
-    for name, tm in _get_node_tmpls().items():   # type: ignore[union-attr]
-        for s in _NODE_TM_SCALES:
-            t2 = cv2.resize(tm, (max(8, int(tm.shape[1] * s)),
-                                 max(8, int(tm.shape[0] * s))),
-                            interpolation=cv2.INTER_AREA)
-            if band_gray.shape[0] < t2.shape[0] or band_gray.shape[1] < t2.shape[1]:
-                continue
-            res = cv2.matchTemplate(band_gray, t2, cv2.TM_CCOEFF_NORMED)
-            dil = cv2.dilate(res, np.ones((3, 3), np.uint8))
-            mask = (res >= dil - 1e-6) & (res >= thr)
-            ys, xs = np.nonzero(mask)
-            for yy, xx in zip(ys.tolist(), xs.tolist(), strict=True):
-                cands.append((float(res[yy, xx]), name,
-                              x1 + xx + t2.shape[1] // 2,
-                              y1 + yy + t2.shape[0] // 2))
-    return cands
-
-
-def _nms_merge(cands: list[tuple[float, str, int, int]],
-               tol: int = _NODE_MERGE_TOL) -> list[tuple[float, str, int, int]]:
-    """跨模板贪心去重(纯函数):分数优先,中心曼哈顿距 ≤ ``tol`` 判同节点。
-
-    同一节点被多模板/多尺度命中时各响应中心重合,而相邻节点圆心距实测 ≥135
-    (帧族),容差 60 两侧余量充足。
-    """
-    kept: list[tuple[float, str, int, int]] = []
-    for c in sorted(cands, key=lambda t: -t[0]):
-        if all(abs(c[2] - k[2]) + abs(c[3] - k[3]) > tol for k in kept):
-            kept.append(c)
-    kept.sort(key=lambda t: t[2])
-    return kept
 
 
 def _slot_spacing(matched_xs: list[int]) -> float | None:
@@ -187,14 +104,13 @@ def classify_node_bar(image: MatLike, rect: Rect) -> list[dict] | None:
 
     模板库缺失 / 带内一个节点都没匹配到 → None(整键降级,不伪造空表)。
     """
-    tmpls = _get_node_tmpls()
-    if not tmpls:
+    if not load_node_icon_templates():
         return None
     gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
     band = gray[rect.y1:rect.y2, rect.x1:rect.x2]
-    cands = [c for c in _collect_tm_peaks(band, rect.x1, rect.y1)
+    cands = [c for c in collect_icon_peaks(band, rect.x1, rect.y1)
              if _NODE_CY_LO <= c[3] <= _NODE_CY_HI]
-    hits = _nms_merge(cands)
+    hits = merge_icon_peaks(cands)
     if not hits:
         return None
     spacing = _slot_spacing([h[2] for h in hits])

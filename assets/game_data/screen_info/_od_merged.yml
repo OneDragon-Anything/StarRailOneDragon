@@ -6786,6 +6786,34 @@
     - 402
     text: 位面
     lcs_percent: 0.5
+  - area_name: 读区-底部节点行
+    area_type: none
+    pc_rect:
+    - 380
+    - 800
+    - 1545
+    - 905
+  - area_name: 读区-位面圆盘1
+    area_type: none
+    pc_rect:
+    - 355
+    - 378
+    - 540
+    - 560
+  - area_name: 读区-位面圆盘2
+    area_type: none
+    pc_rect:
+    - 870
+    - 378
+    - 1052
+    - 560
+  - area_name: 读区-位面圆盘3
+    area_type: none
+    pc_rect:
+    - 1383
+    - 378
+    - 1572
+    - 560
 - screen_id: currency_war_prep_encounter_lock
   screen_name: 货币战争-备战-遭遇锁定
   pc_alt: false

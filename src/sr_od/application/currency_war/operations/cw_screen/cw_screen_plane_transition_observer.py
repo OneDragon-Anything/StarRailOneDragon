@@ -1,14 +1,15 @@
-"""位面过渡画面的观察函数与画面观察器:从一张截图读出节点行,拼成链值,写进状态容器。
+"""位面过渡画面的观察函数与画面观察器:从一张截图读出底部节点行,拼成节点序列,写进状态容器。
 
 模块级函数 :func:`observe_plane_transition_screen` 是识别的底层函数——画面 op(``CwScreenPlaneTransition``,同目录
 cw_screen_plane_transition.py)的实机读链与画面观察器(``analyze_screen`` 在位面过渡画面上写状态的入口)调的都是它:
 识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_plane_transition_obs``(``read_plane_transition_frame``
-+ ``build_transition_chain``);本函数负责编排,和把链值写进状态容器。
++ ``build_transition_chain``);本函数负责编排,和把节点序列写进状态容器。
 
 点空白推进是动作,留在画面 op 的决策节点。模拟后端下的读屏改道(``sim_or_live_observation``)也留在画面 op。
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -31,20 +32,30 @@ from sr_od.context.frame_source import frame_is_live
 if TYPE_CHECKING:
     from cv2.typing import MatLike
 
+    from sr_od.application.currency_war.kernel.cw_game_state import NodeChain
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
         StrategySession,
     )
     from sr_od.context.sr_context import SrContext
 
 #: 回执原因,由本模块的观察器产生。
-CHAIN_UNREAD_REASON: str = '没读出底部节点行(或判不出它属于哪个位面)，本帧没写'
+CHAIN_UNREAD_REASON: str = '没读出底部节点行(或看不出金色圆盘是哪个位面)，本帧没写'
+
+#: 节点台账里这一处的来源名(和备战顶部的 'prep_row'、位面详情的 'plane_detail' 并列)。
+LEDGER_SOURCE: str = 'transition_row'
 
 #: 给 agent 看的字段说明(键集 = ``plane_transition_extras_of`` 返回的键集)。
 PLANE_TRANSITION_EXTRAS_DOC: dict[str, str] = {
-    'chain': '底部节点行读出的节点类型链 {plane, seq}:plane = 这条链属于哪个位面;seq 按轮次从左到右,'
-             '每格 {token, channel, hu_dist}——token = 节点类型(battle / supply / encounter / reward / boss,'
-             'null = 这一格没认出来),channel = 怎么认出来的(hu = 形状匹配 / sift = 首领头像匹配 / '
-             'none = 没认出来),hu_dist = 匹配距离。没读出来 = null。',
+    'plane': '金色圆盘是哪个位面(1 / 2 / 3),底部那一行就是它的节点;看不出 = null。',
+    'nodes': '底部节点行 list,从左到右,每格 {idx, cx, cy, passed, icon, score, boss}:idx 从 0 数,'
+             '= 该位面第 idx+1 轮;cx, cy = 圆心坐标 (1080p);passed = 走过了(图标变灰);icon = 没走过的格子'
+             '认出的图标名(battle 战斗 / supply 补给 / encounter 遭遇 / reward 奖励 / tea_break 幕后茶歇;'
+             'diamond 等四种的游戏内名字没有核实,按图标的样子叫),走过或没认出 = null;score = 图标匹配分'
+             '(0 到 1);boss = 最右一格首领头像比对命中的首领名,没命中 = null。一行都没读出 = []。',
+    'chain': '写进对局状态的节点序列 {plane, seq}:plane = 位面号;seq 从左到右,每格 {token, channel, hu_dist}——'
+             'token = 节点类型(battle / supply / encounter / reward / boss,null = 走过了或没认出来),'
+             'channel = 怎么认出来的(hu = 图标匹配 / sift = 首领头像匹配 / dim = 走过了 / none = 没认出来),'
+             'hu_dist = 图标匹配距离(1 − 匹配分,越小越像;首领格记好匹配数)。没写 = null。',
     'continue_point': '点一下就能推进的空白处坐标 (x, y)(1080p 像素);区域没建档 = null。',
 }
 
@@ -53,14 +64,14 @@ PLANE_TRANSITION_EXTRAS_DOC: dict[str, str] = {
 class PlaneTransitionObservation:
     """位面过渡一帧的观察载体:读数、上报用的载荷。"""
 
-    #: 这一帧的读数(节点行 + 推进点)。
+    #: 这一帧的读数(位面号 + 节点行 + 推进点)。
     reading: PlaneTransitionFrameReading
-    #: 上报用的载荷。链值读不出时也在(链为空)——画面 op 靠它拿链值。
+    #: 上报用的载荷。节点序列读不出时也在(链为空)——画面 op 靠它拿链值。
     transition: CwScreenPlaneTransitionObs
 
     @property
     def chain_unread(self) -> bool:
-        """链值缺位:节点行没读出来,或读出来了但判不出属于哪个位面。"""
+        """节点序列缺位:一行都没读到,或看不出金色圆盘是哪个位面。"""
         return self.transition.chain is None
 
 
@@ -68,6 +79,12 @@ def plane_transition_extras_of(obs: PlaneTransitionObservation) -> dict:
     """把这一帧的读数拼成给 agent 看的结果。"""
     chain = obs.transition.chain
     return {
+        'plane': obs.reading.plane,
+        'nodes': [{'idx': n.idx, 'cx': n.cx, 'cy': n.cy, 'passed': n.passed,
+                   'icon': n.icon,
+                   'score': None if n.score is None else round(n.score, 3),
+                   'boss': n.boss}
+                  for n in obs.reading.nodes],
         'chain': None if chain is None else {
             'plane': chain.plane,
             'seq': [{'token': c.token, 'channel': c.channel, 'hu_dist': c.hu_dist}
@@ -77,13 +94,29 @@ def plane_transition_extras_of(obs: PlaneTransitionObservation) -> dict:
     }
 
 
+def _write_ledger(session: StrategySession, chain: NodeChain) -> None:
+    """节点序列按位合并进节点台账(来源 transition_row)。
+
+    和备战顶部那一处的台账写入同一个守卫:投资环境变异窗内不写(选完环境到节点行重读之间,节点行
+    正在合法变化)。走过的格子、没认出的格子是 None,合并时不动旧值。
+    """
+    from sr_od.application.currency_war.kernel.cw_exec_state import (
+        get_node_ledger,
+        ledger_update_plane,
+    )
+    ledger = get_node_ledger(session)
+    if ledger is None or ledger.env_grace_until > time.monotonic():
+        return
+    ledger_update_plane(session, chain.plane, [c.token for c in chain.seq], LEDGER_SOURCE)
+
+
 def observe_plane_transition_screen(
         ctx: SrContext,
         screen: MatLike,
         *,
         session: StrategySession | None,
 ) -> PlaneTransitionObservation:
-    """从一张位面过渡截图读出节点行,拼成链值,写进状态容器。
+    """从一张位面过渡截图读出底部节点行,拼成节点序列,写进状态容器。
 
     画面 op 的实机读链与画面观察器(``analyze_screen`` 在位面过渡画面上写状态的入口)调的都是这一个函数:
     识别的底层只有它,两边只是调用方不同。
@@ -92,11 +125,11 @@ def observe_plane_transition_screen(
 
     它做两步:
 
-    1. 认一遍:调 :func:`read_plane_transition_frame` 读节点行、取推进点。
-    2. 链值 + 上报(有对局上下文才做):调 :func:`build_transition_chain` 按状态容器里的位面归属把节点行
-       拼成链值;读到链值 → 调 ``report_screen_plane_transition_obs`` 写 ``node_path``(开局过渡屏另写
-       ``node_path_baseline``,防御逐位在 report 内)。节点行读不出 / 位面归属判不出 → 链值缺位,
-       什么都不写,载荷照样交回(链为空)。
+    1. 认一遍:调 :func:`read_plane_transition_frame` 读位面号、节点行、推进点。
+    2. 节点序列 + 上报(有对局上下文才做):调 :func:`build_transition_chain` 把读数拼成节点序列;
+       序列在 → 调 ``report_screen_plane_transition_obs`` 写 ``node_path``(开局的第一次另写
+       ``node_path_baseline``,防御逐位在 report 内),再按位合并进节点台账。
+       一行都没读到 / 看不出是哪个位面 → 序列缺位,什么都不写,载荷照样交回(链为空)。
 
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
     一步都不写——一张旧图的读数不属于正在跑的那一局。
@@ -111,17 +144,18 @@ def observe_plane_transition_screen(
         session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
 
     Returns:
-        观察载体:读数、上报用的载荷。链值缺位看 ``chain_unread``。
+        观察载体:读数、上报用的载荷。节点序列缺位看 ``chain_unread``。
     """
     if session is not None and not frame_is_live():
         session = None
     reading = read_plane_transition_frame(ctx, screen)
     gs = gs_of_ctx(ctx, session) if session is not None else None
-    chain = build_transition_chain(gs, reading.node_slots)
+    chain = build_transition_chain(reading) if gs is not None else None
     transition = CwScreenPlaneTransitionObs(on_screen=True, chain=chain, screen=screen)
     if gs is not None and chain is not None:
         # ===== 上报:写语句只在这里 =====
         report_screen_plane_transition_obs(gs, transition)
+        _write_ledger(session, chain)
     return PlaneTransitionObservation(reading=reading, transition=transition)
 
 
@@ -138,7 +172,7 @@ class PlaneTransitionObserver(CwScreenObserverBase[PlaneTransitionObservation]):
         return observe_plane_transition_screen(ctx, image, session=session)
 
     def unwritten_reason(self, obs: PlaneTransitionObservation) -> str | None:
-        """链值缺位的那一帧没写;读数照样给 agent。"""
+        """节点序列缺位的那一帧没写;读数照样给 agent。"""
         return CHAIN_UNREAD_REASON if obs.chain_unread else None
 
     def extras_of(self, obs: PlaneTransitionObservation) -> dict:
