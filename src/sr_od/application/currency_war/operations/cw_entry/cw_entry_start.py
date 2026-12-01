@@ -470,7 +470,7 @@ class CwEntryStart(CwOperation):
         if self.ctx.cw_selected_difficulty is None and self.round_by_find_area(
                 screen, CwEntryStart.DIFFICULTY_SCREEN, '标识-当前职级难度效果',
                 crop_first=False).is_success:
-            from sr_od.application.currency_war.obs.cw_observation import (
+            from sr_od.application.currency_war.obs.cw_difficulty_confirm_obs import (
                 read_selected_difficulty,
             )
             _diff = read_selected_difficulty(self.ctx, screen)
