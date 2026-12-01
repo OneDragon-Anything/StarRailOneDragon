@@ -4,10 +4,21 @@ pc_alt: false
 area_list:
 - area_name: 按钮-返回补给阶段
   area_type: text
+  id_mark: true
   pc_rect:
   - 1715
   - 49
   - 1862
   - 81
   text: 返回补给阶段
+  lcs_percent: 0.5
+- area_name: 标识-备战阶段
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 250
+  - 30
+  - 520
+  - 120
+  text: 备战阶段
   lcs_percent: 0.5

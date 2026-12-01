@@ -6,7 +6,7 @@
 
 - 外循环「备战」默认分支:**两个区域同帧命中**——「货币战争-备战.备战标识-购买经验」(非 id_mark,代码直接取区域做证据)∧「货币战争-备战.按钮-出战」(`operations/cw_loop.py::CwLoop.loop` 备战分支)。overlay 半开帧下单侧区域可从底层透出命中,两个区域同帧是防误派判据。
 - 位置 = 阶段二默认分支(浮层帧由阶段一各画面身份先行接管——历史「先查备战会误派」事故见 [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2)。
-- 本画面的浮层子态另立分支:「备战-开商店」= 开商店态两个识别标志(转交商店访问,[shop.md](shop.md));暗色锁定族 = `CwScreenPrepLockedReturn`(阶段一身份分发)。
+- 本画面的浮层子态另立分支:「备战-开商店」= 开商店态两个识别标志(转交商店访问,[shop.md](shop.md));暗色锁定族 = `CwScreenPrepLockedReturn`(四个暗色锁定画面走阶段一身份分发;补给锁定走阶段二,按「要不要回补给画面」分两路,见 [prep_locked_return.md](prep_locked_return.md))。
 
 ## 2. 画面形态声明
 
@@ -88,7 +88,7 @@ action = strategy.decide_prep_screen(状态容器 game state 直读;
 ## 7. 子态与 overlay
 
 - 子态「备战-开商店」:外循环「商店开画面」分支转交商店访问(文档 = [shop.md](shop.md));环入口 `_try_collapse_open_shop` 收起探针兜底漏帧。
-- 锁定子态(策略锁定/遭遇锁定/主角锁定/茶歇锁定):`CwScreenPrepLockedReturn` 点右上返回按钮回各档对应页面(文档 = [prep_locked_return.md](prep_locked_return.md));带暗色蒙层的锁定态下备战的识别标志仍精准命中,不先分流会被当正常备战操作读暗牌;茶歇锁定态没有暗色蒙层、没有出战钮。
+- 锁定子态(策略锁定/遭遇锁定/主角锁定/茶歇锁定):`CwScreenPrepLockedReturn` 点右上返回按钮回各档对应页面(文档 = [prep_locked_return.md](prep_locked_return.md));锁定态帧不会被认成备战——备战的识别标志含右上角「数据银行」「数据统计」两个图标,锁定态上被返回钮盖掉;茶歇锁定态没有暗色蒙层、没有出战钮。
 - overlay 覆盖:全部 overlay 在外循环先行分流;观察段 `obs.event_overlay` 非空 = 返回主循环重新分发(双保险)。
 
 ## 8. 守卫与防线

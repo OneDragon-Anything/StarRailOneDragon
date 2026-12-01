@@ -31,6 +31,8 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     BLACK_MARKET_SCREEN_NAME,
     PIONEER_SHOP_SCREEN_NAME,
     PREP_INTRO_OVERLAY_SCREENS,
+    SUPPLY_LOCK_RETURN_AREA,
+    SUPPLY_LOCK_SCREEN_NAME,
 )
 from sr_od.application.currency_war.kernel.cw_overlay_register import (
     clear_screen_changes,
@@ -40,6 +42,7 @@ from sr_od.application.currency_war.kernel.cw_strategy_session import strategy_s
 from sr_od.application.currency_war.obs.cw_observation import (
     read_game_state,
     reset_phase_round_cache,
+    supply_divert_needed,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_adventure_dialog import (
@@ -326,8 +329,8 @@ class CwLoop(CwOperation):
     #: 阶段一身份分发画面清单(get_match_screen_name 过滤器;遍历序 = loader
     #: 序,非优先级——各画面身份经语料两向验证互不共命中,顺序不影响结论)。
     #: 清单不含:备战家族四画面与压在备战上的奇遇介绍浮层(阶段二按框架认画面
-    #: 认领,见 loop 阶段二注释)、补给锁定
-    #(按钮在普通节点 revisit 备战同样出现,补给锁定接入调用暂缓)、道具详情弹窗/
+    #: 认领,见 loop 阶段二注释)、补给锁定(阶段二按「要不要回补给画面」分两路:要回 →
+    #: 锁定分支点返回钮;不回 → 当备战认领)、道具详情弹窗/
     #: 消耗品浮层/阿哈装备(无固定身份,阶段三特殊规则);策略/遭遇/主角/茶歇
     #: 锁定同属锁定族,已入清单,经 ``_LOCK_RETURN_AREAS`` 同一分支带参消费。
     #: 单一源 = kernel/cw_dispatch_tables(常量本体与内容维护口径申报住彼;
@@ -1457,8 +1460,8 @@ class CwLoop(CwOperation):
         # 横幅中间态/动画帧身份天然 miss → 落阶段二/兜底等待
         #(用户裁定:展开动画不处理,等展开完成)。
         # 清单不含:备战家族四画面(出战 / 跳过 / 选择主角 / 茶歇预告)与压在备战上的
-        # 奇遇介绍浮层(归阶段二按框架认画面认领,见阶段二注释)、补给锁定
-        #(其按钮在普通战斗节点 revisit 备战同样出现,补给锁定接入调用暂缓的裁定延续)、
+        # 奇遇介绍浮层(归阶段二按框架认画面认领,见阶段二注释)、补给锁定(阶段二按
+        # 「要不要回补给画面」分两路,见阶段二注释)、
         # 道具详情弹窗(道具名可变无固定身份)/消耗品浮层/阿哈装备(无独立
         # 画面档)→ 三者走阶段三特殊规则。
         # 画面身份读点改道(sim 统一 3.4 接入调用):sim 装配后身份 = 后端
@@ -1518,18 +1521,26 @@ class CwLoop(CwOperation):
         # 会把满级备战帧判成非备战。
         # 压在备战上的商店面板(金币商店 / 开拓商店 / 黑市商店)不算备战:面板在时点击落不到
         # 备战界面上,由阶段一按画面身份先收回(kernel/cw_dispatch_tables.CW_DISPATCH_SCREENS)。
+        # 补给锁定(右上角是「返回补给阶段」钮的备战形态)按「要不要回补给画面」分两路,判据单一源 =
+        # cw_observation.supply_divert_needed(钮在 ∧ 当前节点是补给 ∧ 补给没选过才算要回):要回 →
+        # 这里不认领,由下面的锁定分支点返回钮回补给画面;不回 → 当备战认领,照常规出战。
+        # 锁定态不会被认成备战:备战画面档的识别标志含右上角两个图标,锁定态上它们被返回钮盖掉。
         # 横幅中间态守卫(用户裁定):横幅文案在场 =
         # 选卡页展开中,零可交互元素,不处理等展开(OCR 走全图缓存零额外成本)。
         if self.round_by_ocr(screen, '请选择投资策略', lcs_percent=0.8).is_success:
             return self.round_wait(wait=1.0)
+
+        _supply_locked = self.at_screen(screen, SUPPLY_LOCK_SCREEN_NAME)
+        _prep_extra = PREP_INTRO_OVERLAY_SCREENS
+        if _supply_locked and not supply_divert_needed(self.ctx, screen):
+            _prep_extra = (*PREP_INTRO_OVERLAY_SCREENS, SUPPLY_LOCK_SCREEN_NAME)
 
         # 1. 备战阶段 → 备战单轮 op(CwScreenPrep 单轮五段:观察→对账→决策→
         #    期望态→执行,结束本次访问本循环; P3b 返工定稿:内环已拆,外循环是
         #    唯一循环)。注:遭遇/武装箱选择 等 event overlay 已在阶段一身份分发处理。
         # 茶歇预告形态(下一节点是幕后茶歇,右下钮是「幕后茶歇」)同样是备战布局,照常认领;
         # 出战动作只认「出战 / 跳过」两钮,这种帧上出战会显式失败交回本循环。
-        if self.current_prep_screen(
-                screen, extra_screens=PREP_INTRO_OVERLAY_SCREENS) is not None:
+        if self.current_prep_screen(screen, extra_screens=_prep_extra) is not None:
             self._fallback_clear_pending()
             # (原 PREP_SETTLE_S 子态稳定门 + _post_settle_auto_shop 自动开店判稳
             # 标志位已停用,:半开帧防护替身 = 单轮 op 清场 +
@@ -1595,6 +1606,18 @@ class CwLoop(CwOperation):
             return self._dispatch_screen_op(
                 CwScreenPrep(self.ctx), journal_name='备战',
                 frame_tag='flow_prep_entry', wait=1.0, on_result=_on_prep_round)
+
+        # 补给锁定、要回补给画面(当前节点是补给 ∧ 补给没选过)→ 点「返回补给阶段」回补给画面
+        # (下轮阶段一分发补给屏)。不用回的带钮帧上面已当备战认领,走不到这里。
+        if _supply_locked:
+            def _on_supply_locked(ok: bool, _res: Any) -> None:
+                log.info('[cw-loop] 补给锁定(补给未确认)→ 点返回补给阶段(success=%s)', ok)
+
+            return self._dispatch_screen_op(
+                CwScreenPrepLockedReturn(self.ctx, SUPPLY_LOCK_SCREEN_NAME,
+                                         SUPPLY_LOCK_RETURN_AREA),
+                journal_name='备战暗色锁定', frame_tag='overlay_lock', wait=1.5,
+                on_result=_on_supply_locked)
 
         # 战斗/结算窗口 → CwScreenBattleWait(05-battle §1:原 1f/2/3/3b/5/6
         # 内联分支并入;三段式 = 等结算画面 / 结算处理(遥测读点 + 点继续挑战)

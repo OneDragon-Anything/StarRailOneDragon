@@ -70,6 +70,13 @@ BLACK_MARKET_SCREEN_NAME: str = '货币战争-备战-黑市商店'
 PREP_PANEL_SCREENS: tuple[str, ...] = (
     SHOP_SCREEN_NAME, PIONEER_SHOP_SCREEN_NAME, BLACK_MARKET_SCREEN_NAME)
 
+#: 补给锁定画面(在补给里点「返回备战界面」后的备战形态:右上角是「返回补给阶段」钮)。
+#: 备战画面档的识别标志含右上角的「数据银行」「数据统计」两个图标,锁定态上这两个图标
+#: 被返回钮盖掉,所以锁定态不会被认成备战(遭遇 / 策略 / 主角 / 茶歇四个锁定画面同理)。
+SUPPLY_LOCK_SCREEN_NAME: str = '货币战争-备战-补给锁定'
+#: 补给锁定画面档里的返回钮(识别标志之一;点它回补给画面)。
+SUPPLY_LOCK_RETURN_AREA: str = '按钮-返回补给阶段'
+
 A_GOLD: str = '文本-金币数'
 A_PHASE: str = '区域-阶段'
 A_SHOP_CARD_PREFIX: str = '商店牌-'        # 商店牌-1..5(点击中心;商店态,读 SHOP_SCREEN_NAME)

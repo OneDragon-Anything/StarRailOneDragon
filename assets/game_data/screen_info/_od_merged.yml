@@ -3427,19 +3427,27 @@
     - 1721
     - 89
   - area_name: 按钮-数据银行
-    area_type: none
+    area_type: template
+    id_mark: true
     pc_rect:
     - 1722
     - 39
     - 1801
     - 89
+    template_sub_dir: cw_prep_icon
+    template_id: cw_prep_icon_databank
+    template_match_threshold: 0.7
   - area_name: 按钮-数据统计
-    area_type: none
+    area_type: template
+    id_mark: true
     pc_rect:
     - 1804
     - 36
     - 1875
     - 89
+    template_sub_dir: cw_prep_icon
+    template_id: cw_prep_icon_stats
+    template_match_threshold: 0.7
   - area_name: 区域-奖励
     area_type: none
     pc_rect:
@@ -6762,12 +6770,23 @@
   area_list:
   - area_name: 按钮-返回补给阶段
     area_type: text
+    id_mark: true
     pc_rect:
     - 1715
     - 49
     - 1862
     - 81
     text: 返回补给阶段
+    lcs_percent: 0.5
+  - area_name: 标识-备战阶段
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 250
+    - 30
+    - 520
+    - 120
+    text: 备战阶段
     lcs_percent: 0.5
 - screen_id: currency_war_prep_synthesis_confirm
   screen_name: 货币战争-备战-合成确认

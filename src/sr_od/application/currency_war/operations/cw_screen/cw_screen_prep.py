@@ -36,7 +36,6 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
-    game_state_from_ctx,
     game_state_of,
     gs_of_ctx,
 )
@@ -64,6 +63,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.obs.cw_observation import (
     read_node_sequence,
     read_phase_round,
+    supply_divert_needed,
 )
 from sr_od.application.currency_war.obs.cw_resume_lock import (
     locked_after_start_battle,
@@ -511,30 +511,14 @@ class CwScreenPrep(CwOperation):
                             '零响应)→ 直接出战', _pr[0], _pr[1])
                 return self.round_success('恢复局锁定确认,直达出战段(段3b)',
                                           wait=0)
-        # c 查:补给分流子态(nodeseq 当前节点=supply ∧ chosen_supply 未确认;
-        # 用 nodeseq 节点类型判、非「返回补给阶段」按钮的理由随迁:该按钮
-        # battle 节点 revisit 备战也在,不可靠——实跑 1-6 battle 出战成功 +
-        # 也有该按钮;nodeseq 读失败(非 clean 帧)→ 不 divert,默认备战
-        # 分支保险不误判 battle 为 supply;读法与主循环原补给分流同源)。
-        # 已确认走常规的理由随迁(2026-10-29 流程模型对齐):补给确认后游戏
-        # 回备战并自动弹店,出战动作才完成节点——已确认备战帧不得再回补给屏
-        # (死循环面);恢复局例外:商店锁死只能出战,出战链照常完成节点
-        _cur_slot = next((s for s in (read_node_sequence(self.ctx, screen) or [])
-                          if s.state == 'current'), None)
-        if (match is not None and _cur_slot is not None
-                and _cur_slot.node_type == 'supply'):
-            _gs_c = None
-            try:
-                _gs_c = game_state_from_ctx(self.ctx)
-            except Exception:  # noqa: BLE001  状态容器缺席 = 局外语境,按未确认处理
-                _gs_c = None
-            _supply_confirmed = (_gs_c is not None
-                                 and _gs_c.chosen_supply.value is not None)
-            if not _supply_confirmed:
-                self._prep_substate = 'supply_divert'
-                return self.round_success('补给未确认子态,直达处置段(段3c)',
-                                          wait=0)
-            log.info('[cw-prep] 补给节点已确认(chosen_supply 在场)→ 走常规备战')
+        # c 查:补给分流子态。判据单一源 = cw_observation.supply_divert_needed
+        # (节点序列当前节点是补给 ∧ 补给没选过;钮为什么不能单独当依据、读失败怎么办,
+        # 见该函数 docstring)。主循环对「货币战争-备战-补给锁定」画面按同一判据先分流
+        # (要回 → 派锁定返回 op);本查 = 备战 op 被直接派到这种帧时的同款处置
+        # (与 a 查对策略锁定画面的关系一致)。
+        if match is not None and supply_divert_needed(self.ctx, screen):
+            self._prep_substate = 'supply_divert'
+            return self.round_success('补给未确认子态,直达处置段(段3c)', wait=0)
         # —— match 缺席门(既有;五查全否后到达)——
         if match is None or match.strategy is None:
             return self.round_fail(status='无 cw_match(对局未初始化)')

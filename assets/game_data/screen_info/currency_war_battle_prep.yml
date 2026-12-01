@@ -150,19 +150,27 @@ area_list:
   - 1721
   - 89
 - area_name: 按钮-数据银行
-  area_type: none
+  area_type: template
+  id_mark: true
   pc_rect:
   - 1722
   - 39
   - 1801
   - 89
+  template_sub_dir: cw_prep_icon
+  template_id: cw_prep_icon_databank
+  template_match_threshold: 0.7
 - area_name: 按钮-数据统计
-  area_type: none
+  area_type: template
+  id_mark: true
   pc_rect:
   - 1804
   - 36
   - 1875
   - 89
+  template_sub_dir: cw_prep_icon
+  template_id: cw_prep_icon_stats
+  template_match_threshold: 0.7
 - area_name: 区域-奖励
   area_type: none
   pc_rect:

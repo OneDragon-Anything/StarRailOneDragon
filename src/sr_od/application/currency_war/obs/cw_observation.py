@@ -574,6 +574,28 @@ def read_node_sequence(ctx: SrContext, screen: MatLike) -> list | None:
     return _slots
 
 
+def supply_divert_needed(ctx: SrContext, screen: MatLike) -> bool:
+    """补给分流条件成不成立:节点序列当前节点是补给节点 ∧ 补给还没选过(对局状态
+    ``chosen_supply`` 不在)。
+
+    「返回补给阶段」钮不能单独当分流依据:战斗节点的备战帧上也见过这个钮;补给选过
+    以后游戏回备战、自动弹店,这时钮还在、出战才完成节点——对这种帧再回补给画面就
+    来回打转。所以回不回补给画面看的是当前节点类型和确认状态,本函数不认钮。
+    节点序列读不出来(非干净备战帧)→ 不分流,照常规备战走。没有对局上下文 → 按没选过处理。
+    调用方:主循环(先认出「货币战争-备战-补给锁定」画面再调)和 ``CwScreenPrep`` 的
+    补给分流查(备战 op 被直接派到这种帧时的处置)——同一判据只住本函数。
+    """
+    cur_slot = next((s for s in (read_node_sequence(ctx, screen) or [])
+                     if s.state == 'current'), None)
+    if cur_slot is None or cur_slot.node_type != 'supply':
+        return False
+    try:
+        gs = game_state_from_ctx(ctx)
+    except Exception:  # noqa: BLE001  状态容器缺席 = 局外语境,按没选过处理
+        return True
+    return gs is None or gs.chosen_supply.value is None
+
+
 def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | None:
     """备战帧现行链构造(观察侧标准化转换:识别域读数 → 类型化链载荷;写端 = report_screen_prep_obs 链域)。
 

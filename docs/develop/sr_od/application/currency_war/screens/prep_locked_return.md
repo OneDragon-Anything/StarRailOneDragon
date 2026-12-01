@@ -1,11 +1,12 @@
-# 备战暗色锁定返回(prep_locked_return · 策略锁定/遭遇锁定/主角锁定/茶歇锁定四画面档)
+# 备战暗色锁定返回(prep_locked_return · 策略锁定/遭遇锁定/主角锁定/茶歇锁定四画面档 + 补给锁定)
 
-> 代码 = `operations/cw_screen/cw_screen_prep_locked_return.py::CwScreenPrepLockedReturn`。职责:备战「锁定」子态族的一次访问——点右上「返回XX」按钮回对应页面结束本次访问。一份 op 类服务四个画面档,分发处传命中的那对(带参构造,先例 = `cw_screen_battle_wait.py::CwScreenBattleWait`;对照表 = `cw_loop.py::_LOCK_RETURN_AREAS`)。路径根 = `src/sr_od/application/currency_war/`。
+> 代码 = `operations/cw_screen/cw_screen_prep_locked_return.py::CwScreenPrepLockedReturn`。职责:备战「锁定」子态族的一次访问——点右上「返回XX」按钮回对应页面结束本次访问。一份 op 类服务整个锁定族,分发处传命中的那对(带参构造,先例 = `cw_screen_battle_wait.py::CwScreenBattleWait`)。四个暗色锁定画面档走阶段一身份分发,对照表 = `cw_loop.py::_LOCK_RETURN_AREAS`;补给锁定走阶段二,派发对 = (`货币战争-备战-补给锁定`,按钮-返回补给阶段),见 §1。路径根 = `src/sr_od/application/currency_war/`。
 
 ## 1. 分发判定
 
 - 阶段一身份分发(旧外循环分支编号已停用):四画面档参数化,识别标志对 = 策略锁定 →(`货币战争-备战-策略锁定`.按钮-返回投资策略选择)/ 遭遇锁定 →(`货币战争-备战-遭遇锁定`.按钮-返回遭遇选择)/ 主角锁定 →(`货币战争-备战-主角锁定`.按钮-返回主角选择)/ 茶歇锁定 →(`货币战争-备战-茶歇锁定`.按钮-返回幕后茶歇);命中哪对传哪对(`cw_loop.py::_LOCK_RETURN_AREAS`,锁定族同一分支带参派发)。判据(用户口述的暗色态通用规则):暗色态判别识别标志 = 右上操作按钮。建档 = `currency_war_prep_strategy_lock.yml` / `currency_war_prep_encounter_lock.yml` / `cw_prep_protagonist_lock.yml` / `currency_war_prep_tea_lock.yml`。
-- **排他形态(本屏特有)**:此态下备战的识别标志仍精准命中——不先分流会被当正常备战操作(读暗牌/暗 gold),本分支必须先于备战默认分支。这条对策略锁定、遭遇锁定两档成立(各有归档帧);茶歇锁定态例外——它没有暗色蒙层、没有出战钮,备战的识别标志在它上面不全命中,不会被当正常备战操作,排他性由它自己的两个识别标志(右上「返回幕后茶歇」+「备战阶段」)保证;主角锁定没有归档帧,这一条未核。
+- **备战身份与锁定态互斥**(框架 `is_target_screen` 只有「识别标志全中」一种判定,没有排除标志):备战画面档的识别标志含右上角「数据银行」「数据统计」两个图标模板,锁定态上这两个图标被返回钮盖掉,所以锁定态帧不会被认成备战。五档一致(茶歇锁定同样盖掉图标)。`analyze_screen` 这类不限定画面清单的识别,按画面加载顺序取第一个全中的画面档,备战排在前——所以互斥只能靠识别标志本身成立,不能靠顺序。
+- **补给锁定(`currency_war_prep_supply_lock.yml`,识别标志 = 按钮-返回补给阶段 ∧ 标识-备战阶段)走阶段二**:带「返回补给阶段」钮的帧不都要回补给画面,判据单一源 = `obs/cw_observation.py::supply_divert_needed`(节点序列当前节点是补给节点 ∧ 对局状态里补给没选过才算要回)。要回 → 阶段二不认领,落到阶段二之后的锁定分支,以(`货币战争-备战-补给锁定`,按钮-返回补给阶段)派本 op;不要回(补给已选过,游戏已回备战、出战才完成节点)→ 加进备战认领的额外画面清单,当备战派 `CwScreenPrep`。它不在 `_LOCK_RETURN_AREAS` 和分发清单里:那两处只表达「认出画面 = 要回去」,补给锁定多一步判断。`CwScreenPrep` 内部对同一判据另有一道分流查(备战 op 被直接派到这种帧时的处置,与 a 查对策略锁定画面的关系一致)。
 
 ## 2. 画面形态声明
 
@@ -50,8 +51,8 @@
 
 ## 9. 遥测与测试面
 
-- journal op 名 = 「备战暗色锁定」;frame_tag = `overlay_lock`(dispatch 包装,on_result 闭包记录命中画面档)。测试:`sr-od-test/test/sr_od/application/currency_war/test_screen_progression_inline.py`(推进型骨架内联形态测试,prep_locked_return 已登记);暗色态判别规则见本篇「分发判定」节。
+- journal op 名 = 「备战暗色锁定」;frame_tag = `overlay_lock`(dispatch 包装,on_result 闭包记录命中画面档)。测试:op 行为 = `sr-od-test/test/sr_od/application/currency_war/operations/cw_screen/test_cw_screen_prep_locked_return.py`(三种锁定帧各点一次返回钮后离开);四画面档的主循环接线 = `.../operations/test_cw_loop.py::TestDispatchNewScreens`;补给锁定的两路分流 = `.../operations/test_cw_loop_prep_claim.py`;锁定态不被认成备战 = `sr-od-test/test/sr_od/screen_state/test_get_match_screen_name/test_id_mark.py`(撞车检查,无豁免)。
 
 ## 开放设计注
 
-- 建档里还有一档「货币战争-备战-补给锁定」(识别标志 = 按钮-返回补给阶段)不在本 op 分发对集:补给回流现由备战分支节点类型分流步承担,该按钮在干净备战帧同样存在、无法用单个识别标志区分;再扩一对参数(配独立判据)待裁决。
+- 主角锁定没有归档帧,「锁定态不被认成备战」在它上面没有实测,按同族形态推定。
