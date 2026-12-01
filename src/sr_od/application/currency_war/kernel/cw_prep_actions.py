@@ -99,7 +99,7 @@ class PrepObservation:
     恒空字段)已停用——去向表见迭代详设 obs-retirement §阶段 3.5。
     """
     substate: dict = field(default_factory=dict)   # 认一遍的可读性(对账/日志)
-    shop_open: bool = False             # 识别标志「按钮-收起」可见(观察链门参数)
+    shop_open: bool = False             # 商店开着(框架认出「货币战争-备战-开商店」画面;观察链门参数)
     # 事件 overlay 检测(挡操作的弹窗画面,检测到即交回主循环的分支处理;
     # 弹窗在场时部署动作会落空,空场出战直接掉血)
     event_overlay: str | None = None
