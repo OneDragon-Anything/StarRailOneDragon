@@ -24,11 +24,13 @@ import re
 from collections import OrderedDict
 from collections.abc import Sequence
 
+import cv2
 from cv2.typing import MatLike
 
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils.str_utils import longest_common_subsequence_length
+from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_overlay_registry import (
     derive_upper_screens,
 )
@@ -172,6 +174,24 @@ def _contained_in_longer_name(name: str, registry: list[str]) -> bool:
                for other in registry)
 
 
+#: 角色名里间隔号的文字识别变体。注册表的规范名用间隔号「·」(U+00B7);画面上同一个位置两种读法都
+#: 出现过(同一张帧上相邻两列,一列读成间隔号、一列读成圆点),所以按名查注册表之前先把这一族换成间隔号。
+CHAR_NAME_SEP_CANON: str = '·'
+CHAR_NAME_SEP_RE: re.Pattern[str] = re.compile('[•‧∙・]')   # U+2022 圆点 / U+2027 / U+2219 / U+30FB
+
+
+def canonical_char_name(text: str) -> str | None:
+    """画面上读到的角色名 → 角色名单里的规范名;不是角色名单里的名字 → None。
+
+    先按原文查;查不到把间隔号的识别变体(:data:`CHAR_NAME_SEP_RE`)换成规范间隔号再查。
+    """
+    hit = get_char(text)
+    if hit is None:
+        canon = CHAR_NAME_SEP_RE.sub(CHAR_NAME_SEP_CANON, text)
+        hit = get_char(canon) if canon != text else None
+    return hit.name if hit is not None else None
+
+
 def shop_card_click_points(ctx: SrContext) -> list[Point]:
     """商店 5 牌位点击中心(按 商店牌-1..5 顺序,screen_info);screen 缺失 → []。
 
@@ -199,6 +219,25 @@ def _ocr(ctx: SrContext, screen: MatLike, rect: Rect | None,
         return []
     return ctx.ocr_service.get_ocr_result_list(image=screen, rect=rect,
                                                crop_first=crop_first)
+
+
+#: 小窗裁下来后放大的倍数:只含几个字符的小图(单个数字、两三位数),文字识别原尺寸
+#: 检不出或者不稳,放大到这个倍数才读得出。
+MAGNIFIED_OCR_SCALE: float = 3.0
+
+
+def ocr_magnified(ctx: SrContext, screen: MatLike, rect: Rect) -> list:
+    """把建档的小窗裁下来放大后识别;小窗是空的 → []。
+
+    识别结果的坐标是放大后小图上的,只用文字、不用坐标。入参 screen 是 RGB 通道口径。
+    悬浮窗的调试模式开着时,这份结果在调试画面里的框画在放大后的位置上,不在原图位置。
+    """
+    crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    if crop.size == 0:
+        return []
+    big = cv2.resize(crop, None, fx=MAGNIFIED_OCR_SCALE, fy=MAGNIFIED_OCR_SCALE,
+                     interpolation=cv2.INTER_CUBIC)
+    return ctx.ocr_service.ocr_matcher.ocr(big, 0, -1)
 
 
 #: 非 overlay 上层屏残余段(两段式第二段;设计终版定案 2):
