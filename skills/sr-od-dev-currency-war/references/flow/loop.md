@@ -1,7 +1,7 @@
 # 外层循环(loop)
 
 > 组件 = `operations/cw_loop.py`(CwLoop)。
-> **职责边界**:loop 只做三件事——识别当前画面、派发给对应画面 op、循环运行管理(预检/看门狗/轮次推进信号/局终收尾)。**画面处理逻辑(识别后的交互/试探/行为序列)一律归画面 op——loop 分支里出现点击即违例**;违例族消解申报:出战执行链 6 函数已迁 `prep_actions.py`(与执行器同居,统一执行器 = `prep_actions.py::launch_battle_unified`)、前台无角色弹窗内联分支已改为独立画面 op `CwScreenNoFrontHint` 经阶段一身份分发派发、备战分支交互链已迁 `CwScreenPrep` 特殊流程段(观察 node 段1 子态识别四查 + 决策动作 node 段3 三处置,迭代 2026-11-18-prep-special-flow);残余违例(道具详情弹窗阶段三判定归属)登记在待跟进事项文件「loop 瘦身」条,随下批重构消解。
+> **职责边界**:loop 只做三件事——识别当前画面、派发给对应画面 op、循环运行管理(预检/看门狗/轮次推进信号/局终收尾)。**画面处理逻辑(识别后的交互/试探/行为序列)一律归画面 op——loop 分支里出现点击即违例**;违例族消解申报:出战执行链 6 函数已迁 `prep_actions.py`(与执行器同居,统一执行器 = `prep_actions.py::launch_battle_unified`)、前台无角色弹窗内联分支已改为独立画面 op `CwScreenNoFrontHint` 经阶段一身份分发派发、备战分支交互链已迁 `CwScreenPrep` 特殊流程段(观察 node 段1 子态识别四查 + 决策动作 node 段3 三处置,迭代 2026-11-18-prep-special-flow);阶段三里无独立画面档的判定只剩阿哈装备选择,按 [screen-op.md](screen-op.md) 所述为合法现役形态。
 > 路径根 = `src/sr_od/application/currency_war/`;代码定位一律用 `文件::符号名`。守卫细则见 [guards.md](guards.md);画面 op 形态见 [screen-op.md](screen-op.md)。
 
 四层分工:**外层循环只判断当前画面并派发给对应画面 op;画面 op 负责一次访问内的观察→决策→执行编排;策略器决定当前帧发出什么动作;动作 op 负责单个动作的机械执行(机械发出、不做效果验证;落地判定归观察侧对账)**。
@@ -59,8 +59,6 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
     命中 → _dispatch_identity_screen(name, frame) 派发对应画面处理器
     (位面过渡分支含 boss 判别排他:帧含'强敌'片段 → 接管派发 BOSS简报)
 阶段三 特殊规则(无独立画面档/身份不可表达;互相识别标志互斥,顺序不起决定作用):
-    道具详情弹窗(OCR'聘用书')
-    消耗品浮层(OCR'消耗品'∧'拖动到')
     阿哈装备选择(备战档'标识-简易装备',固定策略=点第 1 件,申报)
 阶段二 备战分支(框架认画面 = CwOperation.current_prep_screen:当前帧被认成备战家族四画面之一
     〔kernel/cw_obs_core.py::PREP_FAMILY_SCREENS:备战 / 免战 / 选择主角 / 茶歇预告〕,或压在
@@ -86,7 +84,7 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
 
 - **弹窗两屏经阶段一身份分发(出战点击后的弹窗帧接盘)**:出战单击原子发出后渲染的两类真弹窗均已登记 `CW_DISPATCH_SCREENS`——「货币战争-未达上限警告」→ `CwScreenDeployNotFull`(勾「本局不再提示」+ 确认)、「货币战争-提示-前台无角色」→ `CwScreenNoFrontHint`(确认,零恢复动作);弹窗在场时底下的备战界面还在,但身份分发先于备战分支命中——弹窗帧由独立弹窗 op 接住,备战分支不受遮蔽影响。
 - **链形 dispatch 分支(投资环境链)**:经统一包装两次 dispatch(环境 op → 等待 1-1),链级计数与出口透传契约见 [guards.md](guards.md) §1;链形透传分支(3c)不经连续失败重派上限的既有申报不变。
-- **清单排除项与理由**:备战家族四画面与压在备战上的奇遇介绍浮层(归阶段二按框架认画面认领,见 §3)、补给锁定(带「返回补给阶段」钮的帧不都要回补给画面:阶段二按 `obs/cw_observation.py::supply_divert_needed`〔节点序列当前节点是补给 ∧ 对局状态里补给没选过〕分两路——要回 → 备战分支之后的锁定分支派 `CwScreenPrepLockedReturn`;不回 → 当备战认领;细则见 `docs/develop/sr_od/application/currency_war/screens/prep_locked_return.md` §1)、道具详情弹窗(道具名可变无固定身份)/消耗品浮层/阿哈装备(无独立画面档,阶段三特殊规则)。
+- **清单排除项与理由**:备战家族四画面与压在备战上的奇遇介绍浮层(归阶段二按框架认画面认领,见 §3)、补给锁定(带「返回补给阶段」钮的帧不都要回补给画面:阶段二按 `obs/cw_observation.py::supply_divert_needed`〔节点序列当前节点是补给 ∧ 对局状态里补给没选过〕分两路——要回 → 备战分支之后的锁定分支派 `CwScreenPrepLockedReturn`;不回 → 当备战认领;细则见 `docs/develop/sr_od/application/currency_war/screens/prep_locked_return.md` §1)、阿哈装备(无独立画面档,阶段三特殊规则)。
 - **语料纪律(分发身份准入)**:每画面身份须两向验证——本画面全部已存档实机帧 True + 堆叠底图/兄弟画面帧 False(验证脚手架 = 测试仓 screens/ + is_target_screen 离线批跑)。
 - **兜底增设判据**:未建档保存的故障形态不作兜底理由——不为无法追溯的形态预建兜底,身份 miss 的真实帧走未知兜底保留证据,证据入库后再议加固。
 

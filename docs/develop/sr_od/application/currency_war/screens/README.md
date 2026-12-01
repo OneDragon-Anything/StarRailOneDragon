@@ -137,7 +137,7 @@
 | 返回备战/返回选择(暗色锁定子态) | 暗色蒙层态判别 id_mark = 右上操作按钮(用户口述) | `operations/cw_screen/cw_screen_prep_locked_return.py::CwScreenPrepLockedReturn`(阶段一身份分发;策略锁定/遭遇锁定/主角锁定/茶歇锁定四档参数化,对照表 `cw_loop.py::_LOCK_RETURN_AREAS`) | 点返回即终结 |
 | 关「属性详情」面板 | 点卡身上部误触发 | 未建模独立处理(点卡 = 机械单发);面板残留由下一帧重新识别自愈(重分发重走链/详情 overlay 族分支) | 面板关闭即随重新访问收敛 |
 | 阿哈装备点首件(四选一固定单发) | 投资策略「阿哈大悦」装备选择 overlay(无独立画面档,id_mark = 货币战争-备战.标识-简易装备;不选卡死备战) | `cw_screen_aha_equip_pick.py::CwScreenAhaEquipPick`(空决策形态 + 固定单发不问策略器;单篇 = [aha_equip_pick.md](aha_equip_pick.md)) | 点首件自动关 overlay 即终结 |
-| 关闭获得类介绍 modal(聘用书/消耗品/武装箱说明) | 获得道具后自动弹出的介绍 modal(聘用书分支 / 消耗品浮层分支;武装箱说明叠 3 选 1 屏或备战) | `cw_screen_item_detail_popup.py::CwScreenItemDetailPopup`(道具详情弹窗·聘用书分支:OCR「聘用书」)/ `cw_screen_consumable_overlay.py::CwScreenConsumableOverlay`(阶段三双 OCR 特殊分发,无独立画面档)/ `cw_screen_armory_box.py::CwScreenArmoryBox`(阶段一身份分发)三空决策屏 | 点 ×/X 关闭即终结 |
+| 关闭武装箱说明弹窗 | 武装箱说明叠在 3 选 1 屏或备战上 | `cw_screen_armory_box.py::CwScreenArmoryBox`(阶段一身份分发,空决策屏;单篇 = [armory_box.md](armory_box.md)) | 点 × 关闭即终结 |
 
 ### 5.6 战斗窗与结算、回大厅收尾
 
@@ -174,6 +174,6 @@
 主链:[prep.md](prep.md)(备战)/ [shop.md](shop.md)(商店开画面)/ [battle_wait.md](battle_wait.md)(战斗等待·结算)。
 单选族:[invest_strategy.md](invest_strategy.md) / [invest_env.md](invest_env.md) / [encounter.md](encounter.md) / [supply.md](supply.md) / [planner.md](planner.md) / [bookcard.md](bookcard.md) / [expert_invite.md](expert_invite.md) / [box_pick.md](box_pick.md)。(原 [equip_pick.md](equip_pick.md) 随选择装备屏误判停用删除,2026-09-22。)
 简报与过场:[briefing.md](briefing.md) / [boss_briefing.md](boss_briefing.md) / [plane_transition.md](plane_transition.md) / [plane_detail.md](plane_detail.md) / [plane_intel.md](plane_intel.md) / [wait_one_one.md](wait_one_one.md) / [next_button.md](next_button.md)。
-弹窗与部署:[armory_box.md](armory_box.md) / [consumable_overlay.md](consumable_overlay.md) / [aha_equip_pick.md](aha_equip_pick.md) / [emblem_detail_popup.md](emblem_detail_popup.md) / [item_detail_popup.md](item_detail_popup.md) / [role_detail_overlay.md](role_detail_overlay.md) / [shop_card_detail.md](shop_card_detail.md) / [refresh_odds_popup.md](refresh_odds_popup.md) / [prep_locked_return.md](prep_locked_return.md) / [interrupt_dialog.md](interrupt_dialog.md) / [deploy.md](deploy.md) / [deploy_not_full.md](deploy_not_full.md) / [toast_no_front.md](toast_no_front.md) / [prep_panel_close.md](prep_panel_close.md)(压在备战上的开拓商店 / 黑市商店面板收回)。
+弹窗与部署:[armory_box.md](armory_box.md) / [aha_equip_pick.md](aha_equip_pick.md) / [emblem_detail_popup.md](emblem_detail_popup.md) / [role_detail_overlay.md](role_detail_overlay.md) / [shop_card_detail.md](shop_card_detail.md) / [refresh_odds_popup.md](refresh_odds_popup.md) / [prep_locked_return.md](prep_locked_return.md) / [interrupt_dialog.md](interrupt_dialog.md) / [deploy.md](deploy.md) / [deploy_not_full.md](deploy_not_full.md) / [toast_no_front.md](toast_no_front.md) / [prep_panel_close.md](prep_panel_close.md)(压在备战上的开拓商店 / 黑市商店面板收回)。
 
 开放设计注:补给刷新的终结语义(原待裁决项)已定案落 [supply.md](supply.md);boss 简报去向已裁([boss_briefing.md](boss_briefing.md),README 已按 as-built 修正);各族其余申报面(换人卖出接缝/建档缺口/测试断档等)见各篇文末。

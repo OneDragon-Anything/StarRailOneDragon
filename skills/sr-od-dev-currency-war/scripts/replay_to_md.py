@@ -374,13 +374,11 @@ ACTOR_REGISTRY: dict[str, ScreenSpec] = {
     'CwOpSettleConfirm': ScreenSpec('画面-对局收尾', False, ()),
     'CwLoop': ScreenSpec('画面-对局收尾', False, ()),
     # —— 交互辅助 op(operations/cw_screen/ 已定义,裁定②同规)——
-    'CwScreenItemDetailPopup': ScreenSpec('CwScreenItemDetailPopup'),
     'CwScreenRefreshOddsPopup': ScreenSpec('CwScreenRefreshOddsPopup'),
     'CwScreenRoleDetailOverlay': ScreenSpec('CwScreenRoleDetailOverlay'),
     'CwScreenShopCardDetailPopup': ScreenSpec('CwScreenShopCardDetailPopup'),
     'CwScreenEmblemDetailPopup': ScreenSpec('CwScreenEmblemDetailPopup'),
     'CwScreenInterruptDialog': ScreenSpec('CwScreenInterruptDialog'),
-    'CwScreenConsumableOverlay': ScreenSpec('CwScreenConsumableOverlay'),
     'CwScreenNextButton': ScreenSpec('CwScreenNextButton'),
     'CwScreenWaitOneOne': ScreenSpec('CwScreenWaitOneOne'),
     'CwScreenPrepLockedReturn': ScreenSpec('CwScreenPrepLockedReturn'),

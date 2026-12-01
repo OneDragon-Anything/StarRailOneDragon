@@ -101,8 +101,6 @@ CW_MODAL_FIRST_SCREENS: frozenset[str] = frozenset(
 #: 画面接入时在此追加 journal 名(单一源,与画面建档/分发分支同点维护)。
 FAIL_STREAK_NON_CLEARING_JOURNALS: frozenset[str] = frozenset({
     '位面详情',         # 点「按钮-关闭位面详情」(活锁实证元凶)
-    '道具详情弹窗',     # 点 × 关(聘用书类介绍 modal)
-    '消耗品浮层',       # 点 × 关(消耗品介绍浮层)
     '武装箱',           # 点 × 关(道具获得说明弹窗)
     '商店刷新概率表',   # 点 × 关(概率表弹窗)
     '商店卡牌详情',     # 点 X 关(商店卡牌详情弹窗)

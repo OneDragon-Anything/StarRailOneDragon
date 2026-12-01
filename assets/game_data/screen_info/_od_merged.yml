@@ -6313,17 +6313,6 @@
     - 305
     - 1507
     - 405
-- screen_id: currency_war_item_detail
-  screen_name: 货币战争-道具详情弹窗
-  pc_alt: false
-  area_list:
-  - area_name: 按钮-关闭
-    area_type: none
-    pc_rect:
-    - 1832
-    - 35
-    - 1892
-    - 95
 - screen_id: currency_war_lobby
   screen_name: 货币战争-大厅
   pc_alt: false

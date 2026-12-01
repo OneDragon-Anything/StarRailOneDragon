@@ -79,9 +79,6 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_briefing impo
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_chimera_select import (
     CwScreenChimeraSelect,
 )
-from sr_od.application.currency_war.operations.cw_screen.cw_screen_consumable_overlay import (
-    CwScreenConsumableOverlay,
-)
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_deploy_not_full import (
     CwScreenDeployNotFull,
 )
@@ -105,9 +102,6 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_interrupt_dia
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_invest_strategy import (
     CwScreenInvestStrategy,
-)
-from sr_od.application.currency_war.operations.cw_screen.cw_screen_item_detail_popup import (
-    CwScreenItemDetailPopup,
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_machinist_module_select import (
     CwScreenMachinistModuleSelect,
@@ -283,8 +277,8 @@ class CwLoop(CwOperation):
     skills/sr-od-dev-currency-war/references/flow/loop.md §2):
     阶段一 画面身份分发(get_match_screen_name 清单形态,判据 = 各画面
     建档 id_mark 组合)→ _dispatch_identity_screen 精确键派发;
-    阶段三 特殊规则(无独立画面档/身份不可表达:道具详情/消耗品浮层/
-    阿哈装备/BOSS 误读兜底/位面过渡误读兜底;互斥,顺序不影响结论);
+    阶段三 特殊规则(无独立画面档/身份不可表达:阿哈装备/
+    BOSS 误读兜底/位面过渡误读兜底;互斥,顺序不影响结论);
     阶段二 备战分支(框架认画面:备战家族四画面加压在备战上的奇遇介绍浮层;
     横幅中间态守卫)→ CwScreenPrep
     备战单轮(观察→对账→决策→期望态→执行)→ 战斗窗(标志+帧识别标志)→
@@ -330,8 +324,8 @@ class CwLoop(CwOperation):
     #: 序,非优先级——各画面身份经语料两向验证互不共命中,顺序不影响结论)。
     #: 清单不含:备战家族四画面与压在备战上的奇遇介绍浮层(阶段二按框架认画面
     #: 认领,见 loop 阶段二注释)、补给锁定(阶段二按「要不要回补给画面」分两路:要回 →
-    #: 锁定分支点返回钮;不回 → 当备战认领)、道具详情弹窗/
-    #: 消耗品浮层/阿哈装备(无固定身份,阶段三特殊规则);策略/遭遇/主角/茶歇
+    #: 锁定分支点返回钮;不回 → 当备战认领)、
+    #: 阿哈装备(无固定身份,阶段三特殊规则);策略/遭遇/主角/茶歇
     #: 锁定同属锁定族,已入清单,经 ``_LOCK_RETURN_AREAS`` 同一分支带参消费。
     #: 单一源 = kernel/cw_dispatch_tables(常量本体与内容维护口径申报住彼;
     #: 现役唯一代码消费方 = 本 loop 的分发 + 预检 + 候选过滤——出战发出链
@@ -1462,8 +1456,7 @@ class CwLoop(CwOperation):
         # 清单不含:备战家族四画面(出战 / 跳过 / 选择主角 / 茶歇预告)与压在备战上的
         # 奇遇介绍浮层(归阶段二按框架认画面认领,见阶段二注释)、补给锁定(阶段二按
         # 「要不要回补给画面」分两路,见阶段二注释)、
-        # 道具详情弹窗(道具名可变无固定身份)/消耗品浮层/阿哈装备(无独立
-        # 画面档)→ 三者走阶段三特殊规则。
+        # 阿哈装备(无独立画面档)→ 走阶段三特殊规则。
         # 画面身份读点改道(sim 统一 3.4 接入调用):sim 装配后身份 = 后端
         # 状态机唯一答口 ``screen_identity()``(哨兵帧无识别面,实机
         # get_match_screen_name 在 sim 不可用);未装配 = 原识别链零行为
@@ -1477,27 +1470,6 @@ class CwLoop(CwOperation):
             return self._dispatch_identity_screen(_match_name, screen)
 
         # ===== 阶段三:特殊规则(无独立画面档/身份不可表达;互相锚定互斥,顺序不影响结论) =====
-
-        # 0e3. 道具详情弹窗(聘用书类;live  首遇):获得 3费聘用书 等道具后
-        #      自动弹介绍 modal,道具名可变无固定身份 → 阶段一身份 miss。点 × 关;道具使用属 P4 工具域。
-        if self.round_by_ocr(screen, '聘用书', lcs_percent=0.8).is_success:
-
-            def _on_item_detail(ok: bool, _res: Any) -> None:
-                log.info('[cw-loop] 道具详情弹窗(聘用书)→ 点× 关闭(ok=%s)', ok)
-
-            return self._dispatch_screen_op(
-                CwScreenItemDetailPopup(self.ctx), journal_name='道具详情弹窗',
-                frame_tag='overlay_item_detail', wait=1.5,
-                on_result=_on_item_detail)
-
-        # 0f'. 消耗品详情浮层 → 点同族「道具详情弹窗/按钮-关闭」× 关(「不用 ESC」理由随 op)。获消耗品奖励后游戏自动弹介绍 modal,遮挡底层屏。
-        #      签名「消耗品」(类型 label) AND 「拖动到」(拖动使用说明——只出现在消耗品
-        #      详情 modal,备战底部消耗品栏无)→ 双条件精确不误匹配。
-        if (self.round_by_ocr(screen, '消耗品', lcs_percent=0.9).is_success
-                and self.round_by_ocr(screen, '拖动到', lcs_percent=0.9).is_success):
-            return self._dispatch_screen_op(
-                CwScreenConsumableOverlay(self.ctx), journal_name='消耗品浮层',
-                frame_tag='overlay_consumable', wait=1.5)
 
         # 0g. 投资策略「阿哈大悦」装备选择 overlay(为阿哈选1件简易装备;无独立画面档,
         #     识别标志挂备战档「标识-简易装备」)→ 点首件自动关回(固定策略申报见 op)。

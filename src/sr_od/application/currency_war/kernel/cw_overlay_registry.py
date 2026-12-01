@@ -37,15 +37,11 @@ SEMANTIC_SYSTEM: str = 'system'
 CLOSE_ACTION_AREA: str = 'close_area'
 #: 退场动作:点裸坐标(close_point 载荷,1080p)
 CLOSE_ACTION_POINT: str = 'point'
-#: 退场动作:按 ESC
-CLOSE_ACTION_ESC: str = 'esc'
 #: 退场动作:交专属 handler 消化(decision 类常态)
 CLOSE_ACTION_HANDLE: str = 'handle'
 
 #: 恢复/退局面动作:派 handler 消化
 RECOVERY_HANDLE: str = 'handle'
-#: 恢复/退局面动作:按 ESC
-RECOVERY_ESC: str = 'esc'
 #: 恢复/退局面动作:点返回按钮(close_area 载荷)
 RECOVERY_BACK_BUTTON: str = 'back_button'
 #: 恢复/退局面动作:复用 close_action 载荷(close_area 或 point)离屏
@@ -73,7 +69,7 @@ class OverlaySpec:
     # 可清场否;decision 恒 False(C1 红线,一致性测试断言)
     closable: bool = False
     # ── 退场动作 ──
-    # 'close_area' | 'point' | 'esc' | 'handle'(CLOSE_ACTION_* 常量)
+    # 'close_area' | 'point' | 'handle'(CLOSE_ACTION_* 常量)
     close_action: str = CLOSE_ACTION_AREA
     # close_action='close_area' 时必填(清场/退局链共用)
     close_area: str = ''
@@ -83,7 +79,7 @@ class OverlaySpec:
     # C 面派发优先序(全表唯一,一致性测试断言;非 C 面消费的 gate/退局-only
     # 条目排在所有分支条目之后)
     dispatch_priority: int = 0
-    # 恢复/退局面动作:'esc'|'back_button'|'handle'|'close'(RECOVERY_* 常量)
+    # 恢复/退局面动作:'back_button'|'handle'|'close'(RECOVERY_* 常量)
     recovery_exit: str = RECOVERY_CLOSE
     # director bail 同因键后缀('事件overlay:' 前缀由消费方拼;decision 类
     # 必填且全表唯一,一致性测试断言)
@@ -376,36 +372,6 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         dispatch_priority=25,
         recovery_exit=RECOVERY_HANDLE,
         bail_tag='machinist_module',
-    ),
-    # ── 未激活条目(active=False,待实机建档)──
-    # 道具详情弹窗(聘用书类 modal):现 cw_loop 0e3 裸 OCR 分支;建档后
-    # screen_name/anchor_area 取建档终值(id_mark 用独有标题行),判定坍缩
-    # 为单 area 识别标志。
-    OverlaySpec(
-        screen_name='货币战争-道具详情弹窗',
-        anchor_area='',
-        semantic=SEMANTIC_DISPLAY,
-        close_action=CLOSE_ACTION_POINT,
-        # × 位置 VLM 定位(cw_loop 0e3 现值)
-        close_point=(1862, 65),
-        dispatch_priority=19,
-        recovery_exit=RECOVERY_CLOSE,
-        active=False,
-    ),
-    # 消耗品详情浮层:「拖动到」只出现在消耗品详情 modal(天然独有
-    # id_mark 候选),建档后单识别标志并入。
-    # ⚠️ 待办(ESC 清零批元数据):下方 esc 双声明描述的旧消耗品 ESC 分支
-    # 已删除——现关层行为 = 分发 CwScreenConsumableOverlay 点同族「道具详情
-    # 弹窗/按钮-关闭」×(× 同位 (1862,65))。条目未建档保持 inactive;
-    # 建档批按该实作改声明并清 esc 值。
-    OverlaySpec(
-        screen_name='货币战争-消耗品详情浮层',
-        anchor_area='',
-        semantic=SEMANTIC_DISPLAY,
-        close_action=CLOSE_ACTION_ESC,
-        dispatch_priority=20,
-        recovery_exit=RECOVERY_ESC,
-        active=False,
     ),
 )
 
