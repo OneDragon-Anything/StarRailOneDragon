@@ -29,10 +29,10 @@ area_list:
 - area_name: 文本-敌人名
   area_type: none
   pc_rect:
-  - 1300
-  - 235
-  - 1580
-  - 290
+  - 1280
+  - 190
+  - 1850
+  - 250
 - area_name: 区域-词缀横条
   area_type: none
   pc_rect:
@@ -47,31 +47,14 @@ area_list:
   - 965
   - 340
   - 1015
-- area_name: 页签-遭遇其一
-  area_type: text
-  pc_rect:
-  - 583
-  - 100
-  - 960
-  - 145
-  text: 遭遇其一
-  lcs_percent: 0.5
-- area_name: 页签-遭遇其二
-  area_type: text
-  pc_rect:
-  - 965
-  - 100
-  - 1330
-  - 145
-  text: 遭遇其二
-  lcs_percent: 0.5
 - area_name: 页签-技能
   area_type: text
+  id_mark: true
   pc_rect:
-  - 1650
-  - 165
-  - 1790
-  - 200
+  - 1670
+  - 125
+  - 1770
+  - 168
   text: 技能
   lcs_percent: 0.5
 - area_name: 按钮-关闭
@@ -86,5 +69,14 @@ area_list:
   pc_rect:
   - 340
   - 965
-  - 1045
+  - 1430
   - 1015
+- area_name: 页签-详情
+  area_type: text
+  pc_rect:
+  - 1350
+  - 125
+  - 1445
+  - 168
+  text: 详情
+  lcs_percent: 0.5

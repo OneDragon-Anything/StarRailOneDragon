@@ -5340,10 +5340,10 @@
   - area_name: 文本-敌人名
     area_type: none
     pc_rect:
-    - 1300
-    - 235
-    - 1580
-    - 290
+    - 1280
+    - 190
+    - 1850
+    - 250
   - area_name: 区域-词缀横条
     area_type: none
     pc_rect:
@@ -5358,31 +5358,14 @@
     - 965
     - 340
     - 1015
-  - area_name: 页签-遭遇其一
-    area_type: text
-    pc_rect:
-    - 583
-    - 100
-    - 960
-    - 145
-    text: 遭遇其一
-    lcs_percent: 0.5
-  - area_name: 页签-遭遇其二
-    area_type: text
-    pc_rect:
-    - 965
-    - 100
-    - 1330
-    - 145
-    text: 遭遇其二
-    lcs_percent: 0.5
   - area_name: 页签-技能
     area_type: text
+    id_mark: true
     pc_rect:
-    - 1650
-    - 165
-    - 1790
-    - 200
+    - 1670
+    - 125
+    - 1770
+    - 168
     text: 技能
     lcs_percent: 0.5
   - area_name: 按钮-关闭
@@ -5397,8 +5380,17 @@
     pc_rect:
     - 340
     - 965
-    - 1045
+    - 1430
     - 1015
+  - area_name: 页签-详情
+    area_type: text
+    pc_rect:
+    - 1350
+    - 125
+    - 1445
+    - 168
+    text: 详情
+    lcs_percent: 0.5
 - screen_id: currency_war_equip_codex
   screen_name: 货币战争-装备图鉴
   app_id: currency_war
@@ -16292,3 +16284,94 @@
     - 430
     - 1860
     - 865
+- screen_id: currency_war_encounter_enemy_info
+  screen_name: 货币战争-遭遇敌人信息
+  pc_alt: false
+  area_list:
+  - area_name: 标识-敌方信息
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 90
+    - 40
+    - 215
+    - 90
+    text: 敌方信息
+    lcs_percent: 0.7
+  - area_name: 标识-遭遇页签
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 550
+    - 95
+    - 1360
+    - 150
+    text: 遭遇
+    lcs_percent: 0.5
+  - area_name: 页签-详情
+    area_type: text
+    pc_rect:
+    - 1350
+    - 168
+    - 1445
+    - 210
+    text: 详情
+    lcs_percent: 0.5
+  - area_name: 页签-技能
+    area_type: text
+    pc_rect:
+    - 1670
+    - 168
+    - 1770
+    - 210
+    text: 技能
+    lcs_percent: 0.5
+  - area_name: 区域-敌方波次列表
+    area_type: none
+    pc_rect:
+    - 25
+    - 165
+    - 1030
+    - 740
+  - area_name: 区域-敌人详情卡
+    area_type: none
+    pc_rect:
+    - 1230
+    - 165
+    - 1870
+    - 600
+  - area_name: 文本-敌人名
+    area_type: none
+    pc_rect:
+    - 1280
+    - 235
+    - 1850
+    - 290
+  - area_name: 区域-词缀横条
+    area_type: none
+    pc_rect:
+    - 40
+    - 965
+    - 1430
+    - 1015
+  - area_name: 文本-敌人难度值
+    area_type: none
+    pc_rect:
+    - 75
+    - 965
+    - 340
+    - 1015
+  - area_name: 文本-词缀读数带
+    area_type: none
+    pc_rect:
+    - 340
+    - 965
+    - 1430
+    - 1015
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1825
+    - 35
+    - 1900
+    - 95

@@ -36,10 +36,11 @@ class CwScreenEnemyInfo(CwOperation):
     起点:货币战争-敌人信息浮层出现;终点:已点关闭(浮层是否落地由下一帧
     观察裁决,本 op 只认「本画面处理完结」)。"""
 
-    SCREEN_NAME: ClassVar[str] = '货币战争-敌人信息浮层'   # screen_info 画面(currency_war_enemy_info.yml)
+    SCREEN_NAME: ClassVar[str] = '货币战争-敌人信息浮层'   # 默认非遭遇浮层(遭遇入口传 货币战争-遭遇敌人信息)
 
-    def __init__(self, ctx: SrContext):
-        CwOperation.__init__(self, ctx, op_name='货币战争-敌人信息浮层关闭')
+    def __init__(self, ctx: SrContext, screen_name: str = '货币战争-敌人信息浮层'):
+        CwOperation.__init__(self, ctx, op_name=f'{screen_name}关闭')
+        self._screen_name: str = screen_name
         # 关闭已发待落地复查标志(单 op 生命周期):区分「首发识别标志 miss =
         # 误分发 fail 返回主循环」与「重入识别标志 miss = 浮层已关 success 返回
         # 主循环」(零验证形态:动作层不做效果验证,判效归下一帧观察)。
@@ -54,11 +55,9 @@ class CwScreenEnemyInfo(CwOperation):
         门 miss = round_fail 早退交编排壳按步分流(与前台无角色弹窗 op 同
         status 语义);门 hit → obs 装载 + 占位 report(match/gs 缺席跳过)。"""
         screen = self.last_screenshot
-        # 门 = screen_info id_mark area 实测:主循环身份分发与 op 执行之间画面
-        # 可能已切换,重验防在已切换画面上盲点关闭。
-        if not self.round_by_find_area(
-                screen, CwScreenEnemyInfo.SCREEN_NAME,
-                '标识-敌方信息').is_success:
+        # 门 = 框架认画面实测:主循环身份分发与 op 执行之间画面可能已切换,
+        # 重验防在已切换画面上盲点关闭。
+        if not self.at_screen(screen, self._screen_name):
             return self.round_fail('非敌人信息浮层')
         obs = CwScreenEnemyInfoObs(on_screen=True, screen=screen)
         _match = getattr(self.ctx, 'cw_match', None)
@@ -73,15 +72,13 @@ class CwScreenEnemyInfo(CwOperation):
     def close_overlay(self) -> OperationRoundResult:
         """落地复查(顶部)→ 点关闭 → round_wait。
 
-        落地复查(观察驱动,零验证形态):上轮关闭已发 → 识别标志不在 = 浮层
+        落地复查(观察驱动,零验证形态):上轮关闭已发 → 不再是本浮层画面 = 浮层
         已关(落地与否归下一帧观察侧重分发;此处只认「本画面处理完结」)
-        → success 返回主循环;识别标志在场 = 关闭未落地 → 重做关闭。循环
+        → success 返回主循环;仍在场 = 关闭未落地 → 重做关闭。循环
         推进 = round_wait(不烧节点重试预算;不收敛 = 动作 bug 响亮暴露)。"""
         if self._close_pending:
             self._close_pending = False
-            if not self.round_by_find_area(
-                    self.last_screenshot, CwScreenEnemyInfo.SCREEN_NAME,
-                    '标识-敌方信息').is_success:
+            if not self.at_screen(self.last_screenshot, self._screen_name):
                 return self.round_success('敌人信息浮层已关(重入观察裁决)',
                                           wait=1.5)
         return self._click_close()
@@ -91,7 +88,7 @@ class CwScreenEnemyInfo(CwOperation):
         round_wait 循环推进。点击落空/失败 = 透传 round_retry(计节点预算,
         有界终止单;按钮永久不可点 = 动作 bug 响亮暴露)。"""
         click_res = self.round_by_find_and_click_area(
-            self.last_screenshot, CwScreenEnemyInfo.SCREEN_NAME,
+            self.last_screenshot, self._screen_name,
             '按钮-关闭', pre_delay=0.3, success_wait=1, retry_wait=1)
         if not click_res.is_success:
             return click_res
