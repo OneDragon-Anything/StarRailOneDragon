@@ -447,7 +447,8 @@ WIKI_CHARACTERS: dict = {
   "element": None,
   "rarity": None,
   "feature_char": "jiaoqiu",
-  "source": "snapshot-fallback",
+  "wiki_content_id": 3058,
+  "source": "miyoushe-official",
   "en": "Jiaoqiu",
   "en_normalized": "jiaoqiu",
   "hoyowiki_page_id": "2643"

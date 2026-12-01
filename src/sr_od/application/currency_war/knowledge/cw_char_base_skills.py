@@ -35,9 +35,9 @@ _FORM_OVERRIDES: dict[str, str] = {
 # 货币战争专属、常规玩法里没有这个角色的:没有本体技能可给。
 _NO_BASE_CHARS: frozenset[str] = frozenset({'帕姆王'})
 
-# 常规角色表里有他,官方 wiki 词条的行迹数据却是空的(CHARACTER_TRACES 里没有他):同样给不出。
-# 官方词条修好、重跑角色数据管道以后,把这里的名字删掉。
-_BASE_DATA_MISSING: frozenset[str] = frozenset({'椒丘'})
+# 常规角色表里有他、官方 wiki 词条的行迹数据空缺的:登记在这里给不出;词条补齐并重跑
+# 角色数据管道后从本集合删掉。当前没有登记角色。
+_BASE_DATA_MISSING: frozenset[str] = frozenset()
 
 # 间隔号在各数据源里写法不一(「丹恒·饮月」/「丹恒•饮月」),对名时去掉
 _NAME_SEP_CHARS: str = '·•・'
