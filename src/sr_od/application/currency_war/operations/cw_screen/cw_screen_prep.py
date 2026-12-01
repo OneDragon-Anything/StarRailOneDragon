@@ -148,6 +148,13 @@ SELECT_HERO_SUBSTATE_STATUS: str = '选择主角子态,直达选择主角处置'
 #: 处置,整体有界)。取值沿 partner 脉冲先例 ≤3。
 SELECT_HERO_CLICK_MAX: int = 3
 
+#: 选择主角变体画面档(备战家族成员):位面末 BOSS 战前强制「选择主角」环节的备战形态,
+#: 识别标志 = 按钮「选择主角」∧「前台区域」。观察 node 段 1 的选择主角查按它认画面。
+SELECT_HERO_SCREEN_NAME: str = '货币战争-备战-选择主角'
+#: 策略锁定画面档(备战的暗色锁定态):识别标志 = 右上「返回投资策略选择」钮 ∧「备战阶段」。
+#: 观察 node 段 1 的返回按钮查按它认画面;段 3a 点它档里的「按钮-返回投资策略选择」。
+STRATEGY_LOCK_SCREEN_NAME: str = '货币战争-备战-策略锁定'
+
 #: 合成确认浮层处置计数的载体键(策略器私有状态 ``cw4_counters``;寿命每局)。写点 =
 #: 备战画面 op 的浮层处置函数每执行一次 +1、观察 node 确认浮层不在场的帧清零;
 #: 消费点 = 处置函数的有界出口(先例 = 同一载体里的 ``back_to_strategy_symptom``)。
@@ -239,6 +246,7 @@ class CwScreenPrep(CwOperation):
             find_area=lambda screen, screen_name, area_name:
                 self.round_by_find_area(screen, screen_name, area_name,
                                         crop_first=False).is_success,
+            is_screen=self.at_screen,
             prev_spheres_raw=getattr(self, '_prev_spheres_raw', None),
             gold_reread=self.screenshot)
         self._prev_spheres_raw = spheres_raw
@@ -311,8 +319,8 @@ class CwScreenPrep(CwOperation):
         而一切点击和拖拽都会被它吞掉,所以每次访问先处理它。
 
         序列:
-        1. 探商店开态(只找不点;判据与下方 ``_try_collapse_open_shop`` 是同一个
-           识别标志「按钮-收起」,在画面右下角,浮层够不着它)。命中 = 商店开着的帧:
+        1. 探商店开态(只认不点;判据与下方 ``_try_collapse_open_shop`` 相同 = 框架认出
+           「货币战争-备战-开商店」画面,浮层够不着它的识别标志)。命中 = 商店开着的帧:
            不识别浮层、不写该字段、处置计数不清零,按原路径走(商店由原路径里的收店
            探针收起)——商店开着时不读右侧装备、不操作合成。外循环认出开商店画面的
            帧本来就转交商店访问路径、进不到本节点;这道探测兜的是商店开合动画里被
@@ -341,8 +349,7 @@ class CwScreenPrep(CwOperation):
             ``None`` = 按原路径继续;其余 = 结束观察 node 的结果。
         """
         screen = self.last_screenshot
-        if self.round_by_find_area(
-                screen, SHOP_SCREEN_NAME, '按钮-收起', crop_first=False).is_success:
+        if self.at_screen(screen, SHOP_SCREEN_NAME):
             self._synthesis_overlay_state = None
             return None
         try:
@@ -442,30 +449,26 @@ class CwScreenPrep(CwOperation):
             # 动作 node,访问内零额外载体。
             return self.round_success('锁定确认态直达出战段(段3b)', wait=0)
         screen = self.last_screenshot
-        if self.round_by_find_area(screen, '货币战争-备战-选择主角',
-                                   '按钮-选择主角',
-                                   crop_first=False).is_success:
+        if self.at_screen(screen, SELECT_HERO_SCREEN_NAME):
             # 选择主角查(五查族第五员,插第 0 查后 a 查前——与四查互斥无
             # 顺序语义,优先序申报 0 > 选择主角 > a > b > c):备战变体态
             # (位面末 BOSS 战前强制「选择主角」环节,钮与出战/跳过同位同
-            # 形)。判定走独立档 id_mark,不用裸 OCR——「选择主角」是光环屏
-            # 标题「选择一个角色获得主角光环」子串,裸 OCR 有形近面。命中
+            # 形)。判定 = 框架认出「货币战争-备战-选择主角」画面(该画面档的
+            # 识别标志 = 按钮「选择主角」∧「前台区域」),不用裸 OCR——「选择主角」
+            # 是光环屏标题「选择一个角色获得主角光环」子串,裸 OCR 有形近面。命中
             # 经状态词条件边(SELECT_HERO_SUBSTATE_STATUS)直达独立处置
             # node,不落段3——处置性质(跨画面切屏 + until 判效)与段3 内联
             # a/c(本屏点击零验证交回)不同类,结构仲裁 = screen-op.md §1
-            # 独立处置 node(迭代 2026-11-20-cw-p0-chain design §2.3-D);
-            # 判定 = 独立档的「按钮-选择主角」区(该画面档的识别标志之一)。
+            # 独立处置 node(迭代 2026-11-20-cw-p0-chain design §2.3-D)。
             # 未命中 = 同 node 内 fallthrough 到 a 查(现役段1
             # 同款)。
             self._prep_substate = 'select_hero'
             return self.round_success(SELECT_HERO_SUBSTATE_STATUS, wait=0)
-        if match is not None and self.round_by_ocr(
-                screen, '返回投资策略选择', lcs_percent=0.9).is_success:
-            # a 查:返回按钮子态(上游投资策略屏处理失败的 symptom,用户
-            # 定性随迁)。lcs_percent=0.9 防线(随迁):与「请选择投资策略」
-            # 共享「选择投资策略」子串(6/8=0.75)在默认阈值之上,误匹配会
-            # 吞投资策略屏致死循环(实跑卡 plane1 实证);真按钮全文
-            # OCR 1.0 不受影响。
+        if match is not None and self.at_screen(screen, STRATEGY_LOCK_SCREEN_NAME):
+            # a 查:返回按钮子态 = 框架认出「货币战争-备战-策略锁定」画面(识别标志 =
+            # 右上「返回投资策略选择」钮 ∧「备战阶段」;上游投资策略屏处理失败的
+            # symptom,用户定性随迁)。判据带「备战阶段」:投资策略屏上没有这四个字,
+            # 不会被认成锁定态。
             self._prep_substate = 'back_to_strategy'
             return self.round_success('返回按钮子态,直达处置段(段3a)', wait=0)
         if match is not None and match.opened_via == 'takeover' \
@@ -483,12 +486,10 @@ class CwScreenPrep(CwOperation):
             # 申报见 _invalidate_tracked_on_takeover docstring)。
             self._invalidate_tracked_on_takeover()
             # 探针 = 锁定子态的识别手段(商店可开性探测,识别性点击):
-            # 点「按钮-商店」试探 → 验「按钮-收起」出现与否。
+            # 点「按钮-商店」试探 → 框架认不认得出「货币战争-备战-开商店」画面。
             self.round_by_find_and_click_area(
                 screen, '货币战争-备战', '按钮-商店', success_wait=1.2)
-            _opened = self.round_by_find_area(
-                self.screenshot(), '货币战争-备战-开商店', '按钮-收起',
-                crop_first=False).is_success
+            _opened = self.at_screen(self.screenshot(), SHOP_SCREEN_NAME)
             # 去重标志一次写(探后置 True,防同容器重探针;容器重建天然归零)。
             match.probed = True
             if probe_resolve(_opened) == 'normal':
@@ -671,11 +672,11 @@ class CwScreenPrep(CwOperation):
                         detail)
             return self.round_retry('锁定模式出战未执行', wait=2)
         if self._prep_substate == 'back_to_strategy':
-            # a:点「返回投资策略选择」→ 交回(下轮身份分发进投资策略屏;
-            # 点击成败均交回)。lcs_percent=0.9 防线理由见观察 node a 查注释。
-            self.round_by_ocr_and_click(self.last_screenshot,
-                                        '返回投资策略选择', success_wait=2,
-                                        lcs_percent=0.9)
+            # a:点「按钮-返回投资策略选择」(策略锁定画面档里的按钮区)→ 交回(下轮
+            # 身份分发进投资策略屏;点击成败均交回)。
+            self.round_by_find_and_click_area(
+                self.last_screenshot, STRATEGY_LOCK_SCREEN_NAME,
+                '按钮-返回投资策略选择', success_wait=2)
             # 计数随迁:cw4_counters 分键 back_to_strategy_symptom(遥测单一
             # 载体;原 loop 实例计数随三段链迁出停用)。None 守卫 =
             # strategy_state 缺席跳过(先例 = prep_actions 发出链既有守卫);
@@ -1065,9 +1066,7 @@ class CwScreenPrep(CwOperation):
         """
         try:
             _sc = self.screenshot()
-            if not self.round_by_find_area(
-                    _sc, SHOP_SCREEN_NAME, '按钮-收起',
-                    crop_first=False).is_success:
+            if not self.at_screen(_sc, SHOP_SCREEN_NAME):
                 return False
             log.info('[cw][director] 环入口开商店态(合法态非特效)→ 收起')
             self.round_by_find_and_click_area(

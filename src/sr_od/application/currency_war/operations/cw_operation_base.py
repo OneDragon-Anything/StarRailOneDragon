@@ -19,6 +19,8 @@ CW operations 树全部操作类的唯一父类(实机路径行为零变化):继
 - ``park_cursor()`` —— sim 零光标可停,静默跳过;实机 → ``super()``。
 - ``current_prep_screen()`` —— 「这帧是不是备战家族画面」的统一答口:实机走
   框架画面判定(限定画面清单,调用方可追加画面),sim 走后端画面身份。
+- ``at_screen()`` —— 「这帧是不是某个指定画面」的统一答口(子态判定用):实机走
+  框架画面判定(该画面档识别标志全中),sim 走后端画面身份。
 
 其余 round_by_* / screen_utils 助手一律 ``super()`` 透传(全量清点表 =
 sim/sim-design.md 端口语义口节);直连 controller 旁路不在本类覆写(逐点 port 检查
@@ -37,6 +39,7 @@ from cv2.typing import MatLike
 
 from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.base.screen.screen_utils import is_target_screen
 from sr_od.application.currency_war.kernel import cw_obs_core
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
@@ -183,3 +186,11 @@ class CwOperation(SrOperation):
             names,
             lambda: self.check_and_update_current_screen(
                 screen, screen_name_list=names))
+
+    def at_screen(self, screen: MatLike, screen_name: str) -> bool:
+        """当前帧是不是指定画面:实机走框架画面判定(该画面档的全部识别标志命中才算);
+        sim 走后端画面身份。「这是不是某个画面」的子态判定统一走这里,不挑区域认字。"""
+        return cw_sim_ports.sim_or_live_identity(
+            (screen_name,),
+            lambda: screen_name if is_target_screen(
+                self.ctx, screen, screen_name=screen_name) else None) is not None

@@ -59,7 +59,9 @@ class OverlaySpec:
     # ── 识别 ──
     # 键;必须已建档于 assets/game_data/screen_info(与 screen_info 同键空间)
     screen_name: str
-    # 识别标志 area 名(五消费面统一走此识别标志,禁各自再写)
+    # 识别标志 area 名(声明用:登记该 overlay 的主识别标志是哪一块;运行时的在场判定
+    # 不走它——director bail 扫描(cw_observe_full.read_prep_frame_light)和外循环身份分发
+    # 都按画面档的全部识别标志认画面)
     anchor_area: str
     # ── 语义 ──
     # 'decision' | 'display' | 'system'(SEMANTIC_* 常量)
@@ -339,9 +341,9 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         bail_tag='chimera_select',
     ),
     # 梦境交织共舞弹窗(强制模态:无关闭钮,选不满 2 名确认灰置;确认 = 推进型,C1 红线
-    # closable=False)。双 id_mark「标题文本 ∧ 副标题文本」双锚——bail 扫描面单锚生效
-    # (现状口径,``read_prep_frame_light`` 只判 anchor_area),防误派依赖「标题文本」矩形
-    # 位于顶部标题区、不落左侧羁绊面板的同名四字;双锚完整生效面 = 阶段一身份分发。
+    # closable=False)。双 id_mark「标题文本 ∧ 副标题文本」——bail 扫描和阶段一身份分发
+    # 都按这两个识别标志全中才算在场(「标题文本」矩形位于顶部标题区,不落左侧羁绊面板的
+    # 同名四字)。
     # 弹窗在备战访问中途弹出(上新成员触发重弹)时,Obs(in_place) 重观察扫到 →
     # CwObsOverlayBail → 备战访问零点击交回 → 主循环阶段一按身份派发
     # CwScreenDreamInterweaveSelect。
@@ -357,10 +359,9 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         bail_tag='dream_dance',
     ),
     # 机心巧匠改装弹窗(强制模态:无关闭钮,未选红条在场、确认不可点;确认 = 推进型,
-    # C1 红线 closable=False)。双 id_mark「标题文本 ∧ 副标题文本」双锚——bail 扫描面
-    # 单锚生效(现状口径,``read_prep_frame_light`` 只判 anchor_area),防误派依赖
-    # 「标题文本」矩形位于顶部标题区、不落左侧羁绊面板的同名四字;双锚完整生效面 =
-    # 阶段一身份分发。商店展开时弹窗帧与「开商店」档共命中(商店 id_mark 全在弹窗
+    # C1 红线 closable=False)。双 id_mark「标题文本 ∧ 副标题文本」——bail 扫描和阶段一
+    # 身份分发都按这两个识别标志全中才算在场(「标题文本」矩形位于顶部标题区,不落左侧
+    # 羁绊面板的同名四字)。商店展开时弹窗帧与「开商店」档共命中(商店 id_mark 全在弹窗
     # 盖不住的顶底),身份判定由模态集先判消歧(CW_MODAL_FIRST_SCREENS)。
     # 弹窗在备战访问中途弹出(克拉拉类改装触发)时,Obs(in_place) 重观察扫到 →
     # CwObsOverlayBail → 备战访问零点击交回 → 主循环阶段一按身份派发

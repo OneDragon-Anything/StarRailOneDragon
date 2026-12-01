@@ -18,7 +18,8 @@ from __future__ import annotations
 
 
 def probe_resolve(shop_opened_after_click: bool) -> str:
-    """探针裁决:一次「点商店→验『按钮-收起』出现」。
+    """探针裁决:一次「点商店 → 认画面」。商店可开 = 点完后框架认出
+    「货币战争-备战-开商店」画面(该画面档的全部识别标志命中)。
 
     锁定唯一可观测特征 = 商店按钮零响应(已实测确认)。商店可开 = 非锁定('normal');
     不可开 = 锁定确认('locked')。返回词与调用方分支一一对应。

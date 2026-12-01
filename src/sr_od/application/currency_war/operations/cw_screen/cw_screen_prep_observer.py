@@ -62,6 +62,7 @@ from sr_od.application.currency_war.obs.cw_observation import (
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_observer import (
     CwScreenObserverBase,
     find_area,
+    is_screen,
 )
 from sr_od.context.frame_source import frame_is_live
 
@@ -95,6 +96,7 @@ def observe_prep_screen(
     find_area: Callable[[MatLike, str, str], bool],
     prev_spheres_raw: list | None = None,
     gold_reread: Callable[[], MatLike] | None = None,
+    is_screen: Callable[[MatLike, str], bool] = is_screen,
 ) -> tuple[PrepObservation, list]:
     """从一张备战画面截图读出全部读数,并写进状态容器。
 
@@ -123,12 +125,15 @@ def observe_prep_screen(
         screen: 画面(RGB,1920×1080),调用方已停好光标的那一帧。
         heavy: 是否做认一遍和上报。
         session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-        find_area: 按画面档找区域的判定 ``(screen, screen_name, area_name) -> 是否找到``。
-            画面 op 传它自己的 ``round_by_find_area(...).is_success``(模拟后端的改道
-            保留在那边);不经 op 实例的调用方传按画面档直查的函数。
+        find_area: 按画面档找区域的判定 ``(screen, screen_name, area_name) -> 是否找到``(重段
+            找横幅这类区域用)。画面 op 传它自己的 ``round_by_find_area(...).is_success``(模拟后端的
+            改道保留在那边);不经 op 实例的调用方传按画面档直查的函数。
         prev_spheres_raw: 上一帧的晶矿原始读数,给两帧持存过滤用;``None`` = 不过滤。
         gold_reread: 重新截图的函数(返回 RGB 画面),商店开着且金币读到 0 时用;
             ``None`` = 不重读。
+        is_screen: 「这帧是不是某个画面」的判定 ``(screen, screen_name) -> 是不是``,轻段判
+            商店开没开、哪个事件浮层在场用。画面 op 传它自己的 ``at_screen``;缺省 = 按框架
+            画面判定直查(观察器用)。
 
     Returns:
         ``(观察载体, 本帧的晶矿原始读数)``。晶矿原始读数存不存、存在哪,由调用方定。
@@ -137,7 +142,8 @@ def observe_prep_screen(
     if session is not None and not frame_is_live():
         session = None
     # 轻段 → 认一遍:两段读法都在 obs 层(cw_observe_full);这里只编排、只写状态。
-    light = cw_observe_full.read_prep_frame_light(ctx, screen, find_area, marks=not heavy)
+    light = cw_observe_full.read_prep_frame_light(
+        ctx, screen, marks=not heavy, is_screen=is_screen)
     if heavy:
         obs.reading = cw_observe_full.read_prep_frame(
             ctx, screen, session=session, find_area=find_area, light=light,
@@ -671,6 +677,8 @@ class BattlePrepObserverBase(CwScreenObserverBase[cw_observe_full.PrepFrameReadi
             ctx, image, heavy=True, session=session,
             find_area=lambda screen, screen_name, area_name:
                 find_area(ctx, screen, screen_name, area_name),
+            is_screen=lambda screen, screen_name:
+                is_screen(ctx, screen, screen_name),
             prev_spheres_raw=None, gold_reread=None)
         return obs.reading
 

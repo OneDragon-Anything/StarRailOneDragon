@@ -113,6 +113,12 @@ if TYPE_CHECKING:
 FindArea = Callable[[MatLike, str, str], bool]
 """按画面档找区域的判定 ``(screen, screen_name, area_name) -> 是否找到``。"""
 
+IsScreen = Callable[[MatLike, str], bool]
+"""「这帧是不是某个画面」的判定 ``(screen, screen_name) -> 是不是``:画面 op 传它自己的
+``CwOperation.at_screen``(框架认画面,该画面档识别标志全中;模拟后端的改道保留在那边),
+不经 op 实例的调用方传按框架 ``is_target_screen`` 直判的函数。轻段(:func:`read_prep_frame_light`)
+的「商店开没开 / 哪个事件浮层在场」只用它;:data:`FindArea` 只给重段找横幅这类非画面身份的区域。"""
+
 #: 认一遍的并行开不开。关掉 = 主线程那一路先做、其余几路顺着做,读数应当和并行完全相同(对拍用)。
 PREP_READ_PARALLEL: bool = True
 
@@ -125,7 +131,7 @@ class PrepFrameLight:
 
     Attributes:
         ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``;留空 = 还没读。
-        shop_open: 商店开着吗(开商店画面的「收起」按钮在不在)。
+        shop_open: 商店开着吗(框架认不认得出「货币战争-备战-开商店」画面)。
         event_overlay: 挡操作的事件浮层在场时是哪一个(浮层注册表里的 bail 标签);没有 → None。
         front_occupied: 前排哪几格有人(看像素)。槽号 = 画面建档「前排-N」的 N(1 基,画面物理槽位);
             取值时机 = 本帧现读。留空 = 还没读。
@@ -147,22 +153,27 @@ def _row_occupied(ctx: SrContext, screen: MatLike, prefix: str) -> frozenset[int
                      if slot_occupied(screen, int(p.x), int(p.y)))
 
 
-def read_prep_frame_light(ctx: SrContext, screen: MatLike, find_area: FindArea,
-                          *, marks: bool = True) -> PrepFrameLight:
+def read_prep_frame_light(ctx: SrContext, screen: MatLike, *,
+                          marks: bool = True, is_screen: IsScreen) -> PrepFrameLight:
     """轻段读数:商店开没开、事件浮层;``marks`` 为真时连晶矿和前后排占用一起读。
+
+    商店开没开 = 框架认不认得出「货币战争-备战-开商店」画面;哪个事件浮层在场 =
+    注册表里各 decision 画面按各自画面档的全部识别标志认(frame identity),与外循环
+    阶段一身份分发同一判法。
 
     :param marks: 晶矿和前后排占用要不要在这里读。只做轻段的调用方传真;做重段的调用方传假,
         这三样留给 :func:`read_prep_frame` 的并行段去读,主线程不花这段时间。
+    :param is_screen: 「这帧是不是某个画面」的判定,见 :data:`IsScreen`。
     """
     from sr_od.application.currency_war.kernel.cw_overlay_registry import (
         derive_decision,
     )
-    shop_open = find_area(screen, SHOP_SCREEN_NAME, '按钮-收起')
+    shop_open = is_screen(screen, SHOP_SCREEN_NAME)
     # 事件浮层(挡操作:deploy/equip 全灭):各 decision overlay 是全屏顶层弹窗,单帧识别标志
     # 互斥,先命中哪个即哪个在场;任一在场的外层行为相同(即刻 bail 交外环 handler)。
     event_overlay: str | None = None
     for spec in derive_decision():
-        if find_area(screen, spec.screen_name, spec.anchor_area):
+        if is_screen(screen, spec.screen_name):
             event_overlay = spec.bail_tag
             break
     if not marks:

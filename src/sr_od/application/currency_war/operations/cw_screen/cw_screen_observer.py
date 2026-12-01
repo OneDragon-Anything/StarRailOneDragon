@@ -66,6 +66,14 @@ def find_area(ctx: SrContext, screen: MatLike, screen_name: str,
         crop_first=False) == FindAreaResultEnum.TRUE
 
 
+def is_screen(ctx: SrContext, screen: MatLike, screen_name: str) -> bool:
+    """「这帧是不是某个画面」,不经 op 实例(观察器给底层函数的 ``is_screen``)。
+
+    与画面 op 的 ``CwOperation.at_screen`` 同义:框架认画面,该画面档的识别标志全中才算。
+    """
+    return screen_utils.is_target_screen(ctx, screen, screen_name=screen_name)
+
+
 class CwScreenObserverBase(ScreenObserver, Generic[_TObs]):
     """货币战争画面观察器的基类。类名以 ``Base`` 结尾——观察器扫描器不登记以 ``Base``
     结尾的类,本类不是运行单元。
