@@ -56,3 +56,49 @@ area_list:
   - 305
   - 1507
   - 405
+- area_name: 标识-选择一个
+  area_type: text
+  pc_rect:
+  - 400
+  - 225
+  - 570
+  - 268
+  text: 选择一个
+  lcs_percent: 0.5
+- area_name: 标识-两个都带走
+  area_type: text
+  pc_rect:
+  - 1130
+  - 225
+  - 1280
+  - 268
+  text: 两个都带走
+  lcs_percent: 0.5
+- area_name: 图标-单选卡
+  area_type: none
+  pc_rect:
+  - 338
+  - 278
+  - 692
+  - 805
+- area_name: 图标-带走卡A
+  area_type: none
+  pc_rect:
+  - 830
+  - 278
+  - 1185
+  - 805
+- area_name: 图标-带走卡B
+  area_type: none
+  pc_rect:
+  - 1235
+  - 278
+  - 1590
+  - 805
+- area_name: 区域-卡名行-带走形态
+  area_type: none
+  pc_rect:
+  - 350
+  - 545
+  - 1520
+  - 592
