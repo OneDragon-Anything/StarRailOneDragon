@@ -58,6 +58,21 @@ PAGE_ALIASES: dict[str, str] = {
     "三月七": "三月七•巡猎",
 }
 
+# 守卫⑥出入例外:name → 组标题 → 页面技能组描述原文(2026-12-01 首跑逐字核对登记;
+# BWIKI 文字与官方 config 的一字级既有出入,逐星数值不受影响)。页面改齐(与官方前缀
+# 全等)后本条不再被查表,可删;页面再改 → 前缀与例外都不中 → 违规重裁。
+ANCHOR_DESC_EXCEPTIONS: dict[str, dict[str, str]] = {
+    "星期日": {
+        "后台": "行动时，使前台单体立即行动。为前台单体恢复能量，使其成为【蒙福者】。【蒙福者】的速度提高，同时我方小队暴击伤害提高。基础【连击率】：15%。",
+    },
+    "万敌": {
+        "前台": "伤害增幅随天赋等级大幅提高。施放【弑神登神】时临时获得生命增幅，生命上限越高受击充能越快。",
+    },
+    "海瑟音": {
+        "前台": "施放终结技后，结界的物理持续伤害效果倍率永久提高。每次触发结界的物理持续伤害效果时，都会恢复能量。当前倍率提高：0%",
+    },
+}
+
 # 间隔号三种写法(·•・)跨形态归一:比对时全部剥除(依据 = design §2.2,归一实测
 # 61 名 = 2 别名 + 59 唯一命中、清单侧无撞名)。
 _NAME_SEP_CHARS = "·•・"
@@ -72,11 +87,17 @@ _POSITION_ALLOWED = {"front": ("前台",), "back": ("后台",), "common": ("前�
 
 _COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 _HEADING_RE = re.compile(r"^(=+)\s*([^=\n]+?)\s*=+\s*$", re.M)
-# 跨源锚动态尾缀白名单:「当前…：…」型行(全角冒号;三月七•巡猎页尾段实抓形态)。
-_DYNAMIC_TAIL_LINE_RE = re.compile(r"^当前[^\n]*：")
-# 富文本剥净(已知形态循环替换到不动点;剥不净的残留由守卫拦下)
-_COLOR_RE = re.compile(r"\{\{颜色\|[^|}]*\|([^}]*)\}\}")
-_EFFECT_RE = re.compile(r"\{\{效果说明\|([^}]*)\}\}")
+# 跨源锚动态尾缀白名单:「当前…：…」与「基础…：…」型行(全角冒号;页面尾段的动态数值行,
+# 实抓形态 = 三月七•巡猎「当前后台强度提高：0」、星期日「基础【连击率】：15%。」)。
+_DYNAMIC_TAIL_LINE_RE = re.compile(r"^(?:当前|基础)[^\n]*：")
+# 组标题参数名变体(页面笔误形态,如云璃页「技能组标题输出2」;单变体可确定恢复,记警告)
+_TITLE_VARIANT_RE = re.compile(r"技能组标题\S*\d+$")
+# 多费用档主模板的结构比较面(组内容语义参数;费用/站位/推荐装备等档间本就不同,不比)
+_PAYLOAD_KEY_RE = re.compile(r"技能组(?:标题|描述)?\d+$|星魂\d+描述$|专光名称$")
+# 富文本剥净:已知模板由内向外替换到不动点(只匹配最内层、花括号内无更深 {{ 的已知模板,
+# 防跨嵌套错配;实抓坑例 = 托帕&账账页「{{颜色|受到的{{效果说明|追加攻击}}伤害提高描述2|50%}}」,
+# 贪婪正则会吃掉模板前半、留下半截残迹)。未知模板不动,剥不净的残留由守卫拦下。
+_INNERMOST_KNOWN_TEMPLATE_RE = re.compile(r"\{\{(颜色|效果说明)\|([^{}]*)\}\}")
 _FILE_LINK_RE = re.compile(r"\[\[文件:[^\]]*\]\]")
 _LINK_TEXT_RE = re.compile(r"\[\[([^|\]]*)\|([^\]]*)\]\]")
 _LINK_PLAIN_RE = re.compile(r"\[\[([^\]|]*)\]\]")
@@ -259,12 +280,11 @@ def parse_params(template_text: str) -> dict[str, str]:
 
 
 def clean_rich(text: str) -> str:
-    """富文本剥净(已知形态循环替换到不动点,再剥余 HTML 标签;残留由守卫拦)。"""
+    """富文本剥净(已知模板由内向外替换到不动点,再剥链接/br/余 HTML;残留由守卫拦)。"""
     prev = None
     while prev != text:
         prev = text
-        text = _COLOR_RE.sub(r"\1", text)
-        text = _EFFECT_RE.sub(r"\1", text)
+        text = _INNERMOST_KNOWN_TEMPLATE_RE.sub(lambda m: m.group(2).split("|")[-1], text)
         text = _FILE_LINK_RE.sub("", text)
         text = _LINK_TEXT_RE.sub(r"\2", text)
         text = _LINK_PLAIN_RE.sub(r"\1", text)
@@ -296,10 +316,25 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
         result["untitled"] = True
 
     mains = find_templates(selected, "货币战争/角色")
-    if len(mains) != 1:
-        violations.append(f"守卫①:主模板 {len(mains)} 个(须恰 1)")
+    if len(mains) == 0:
+        violations.append("守卫①:主模板 0 个(须恰 1)")
         return result
     params = parse_params(mains[0])
+    if len(mains) > 1:
+        # 多费用档页的结构形态(星神★阿哈 4/5/7 每档一块主模板):组内容语义参数全同 → 取首见
+        # 记警告;各档数值不同 = 真实的「每档一张逐星表」,单块数据模型不承载 → 转缺口
+        # (取首见会把低费数值误导到高费场景;要按档出数属设计修订,另立)。
+        first_payload = {k: v for k, v in params.items() if _PAYLOAD_KEY_RE.fullmatch(k)}
+        tiers_differ = False
+        for other in mains[1:]:
+            other_payload = {k: v for k, v in parse_params(other).items() if _PAYLOAD_KEY_RE.fullmatch(k)}
+            if other_payload != first_payload:
+                tiers_differ = True
+        if tiers_differ:
+            result["gap"] = f"多费用档各档数值不同({len(mains)} 块主模板,单块模型不承载)"
+            return result
+        result["warnings"].append(
+            f"多费用档主模板 {len(mains)} 个(费用={params.get('费用', '?')}),组内容全同取首见")
     details = find_templates(selected, "货币战争/角色/详情")
     if len(details) > 1:
         violations.append(f"守卫①:详情模板 {len(details)} 个(至多 1)")
@@ -318,6 +353,13 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
     n = 1
     while f"技能组标题{n}" in params or f"技能组{n}" in params:
         title_raw = params.get(f"技能组标题{n}", "").strip()
+        if not title_raw:
+            # 页面笔误形态(如云璃页「技能组标题输出2」):单变体键可确定恢复,记警告;多变体仍走守卫②
+            variants = [k for k in params if _TITLE_VARIANT_RE.fullmatch(k) and k.endswith(str(n))]
+            if len(variants) == 1:
+                title_raw = params[variants[0]].strip()
+                result["warnings"].append(
+                    f"组{n}标题参数名变体「{variants[0]}」,取值「{title_raw}」(页面笔误,人工过目信号)")
         entries_raw = [
             parse_params(t) for t in find_templates(params.get(f"技能组{n}", ""), "货币战争/角色/技能")
         ]
@@ -352,9 +394,14 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
                 official = official_by_fb.get(fb, "").strip()
                 bwiki_desc = params.get(f"技能组描述{n}", "").strip()
                 if not official or not bwiki_desc.startswith(official):
-                    violations.append(
-                        f"守卫⑥:{title_raw}组描述与官方原文前缀不匹配"
-                        f"(页面错档或官方改文 BWIKI 未跟;官方=「{official[:40]}」,页面=「{bwiki_desc[:40]}」)")
+                    expected = ANCHOR_DESC_EXCEPTIONS.get(name, {}).get(title_raw)
+                    if expected is not None and bwiki_desc == expected:
+                        result["warnings"].append(
+                            f"守卫⑥出入例外({title_raw}):页面原文与官方有出入,已人工核对登记(页面改齐后可删例外)")
+                    else:
+                        violations.append(
+                            f"守卫⑥:{title_raw}组描述与官方原文前缀不匹配"
+                            f"(页面错档或官方改文 BWIKI 未跟;官方=「{official[:40]}」,页面=「{bwiki_desc[:40]}」)")
                 else:
                     tail = bwiki_desc[len(official):].strip()
                     anchor_ok = True
@@ -489,28 +536,33 @@ def render_data_file(entries: list[dict], gaps: list[tuple[str, str]], fetched_a
 
 
 def render_entry(entry: dict) -> str:
-    """单条 BwikiChar 构造调用文本(repr 转义;元组恒带尾逗号,防单元素退化为括号)。"""
+    """单条 BwikiChar 构造调用文本(repr 转义;非空元组恒带尾逗号防退化,空元组渲染 ``()``
+    ——固定尾逗号策略对空内容会产出 ``(,)`` 非法语法,椒丘空星魂首跑实证)。"""
+
+    def tuple_literal(items: str) -> str:
+        return f"({items},)" if items else "()"
+
     sides_items = [
-        "BwikiSide(title={t!r}, skills=({skills},))".format(
+        "BwikiSide(title={t!r}, skills={skills})".format(
             t=side["title"],
-            skills=", ".join(
+            skills=tuple_literal(", ".join(
                 "BwikiSkill(name={n!r}, tag={g!r}, situation={s!r}, desc={d!r})".format(
                     n=sk["name"], g=sk["tag"], s=sk["situation"], d=sk["desc"])
-                for sk in side["skills"]),
+                for sk in side["skills"])),
         )
         for side in entry["sides"]
     ]
     stats_items = [f"({k!r}, {v!r})" for k, v in entry["stats"]]
     return (
-        "BwikiChar(name={n!r}, sides=({sides},), eidolons=({eido},), "
-        "light_cone_name={lcn!r}, light_cone_desc={lcd!r}, stats=({stats},), page={page!r})"
+        "BwikiChar(name={n!r}, sides={sides}, eidolons={eido}, "
+        "light_cone_name={lcn!r}, light_cone_desc={lcd!r}, stats={stats}, page={page!r})"
     ).format(
         n=entry["name"],
-        sides=", ".join(sides_items),
-        eido=", ".join(repr(e) for e in entry["eidolons"]),
+        sides=tuple_literal(", ".join(sides_items)),
+        eido=tuple_literal(", ".join(repr(e) for e in entry["eidolons"])),
         lcn=entry["light_cone_name"],
         lcd=entry["light_cone_desc"],
-        stats=", ".join(stats_items),
+        stats=tuple_literal(", ".join(stats_items)),
         page=entry["page"],
     )
 
