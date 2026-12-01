@@ -1,0 +1,689 @@
+"""BWIKI 货币战争角色页 → ``cw_chars_bwiki_data.py`` 生成器。
+
+用法(项目根运行;接口细节与模板结构沉淀在 sr-od-official-api 的
+``references/米游社/货币战争.md``「BWIKI 货币战争角色页」节,本 docstring 只写用法):
+
+    # 在线首跑(拉页名清单 + 逐页抓取,快照落 .debug/):
+    uv run python skills/sr-od-dev-currency-war/scripts/gen_bwiki_chars.py
+    # 离线重跑(读快照,不联网):
+    uv run python skills/sr-od-dev-currency-war/scripts/gen_bwiki_chars.py \
+        --pages-dir .debug/game_data/currency_war/bwiki/char_pages_v入画奇航_<日期>
+    # 对拍(重生成与盘上数据文件逐字对比,不一致非零退出;不写任何文件):
+    uv run python skills/sr-od-dev-currency-war/scripts/gen_bwiki_chars.py \
+        --check-only --pages-dir <同上快照目录>
+
+产出:
+    src/sr_od/application/currency_war/data/cw_chars_bwiki_data.py  全量直写,勿手编;
+    .debug/game_data/currency_war/bwiki/char_gap_v<赛季>_<日期>.md  缺口报告(缺口分档 +
+    守卫违规清单 / 无标题页名单 / 跨源锚动态尾缀警告三组人工过目信号)。
+
+行为要点:守卫违规全量收集——单页违规记录后继续抓后续页,一轮跑完出清单,退出码非零且
+不写数据文件(不产残数据);BWIKI 限流(HTTP 567)时直接报错退出、已有快照不动,冷却后
+重跑。换季:改 ``SEASON_SECTION`` 常量(版本更新工序见 sr-od-dev-currency-war 的
+version-update.md)。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "src"))  # 供名册与守卫锚 import 现役注册表(cw_chars)
+
+from sr_od.application.currency_war.data.cw_chars import CHARACTERS  # noqa: E402
+
+API_BASE = "https://wiki.biligame.com/sr/api.php"
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+PAGE_PREFIX = "货币战争/"
+RETRIES = 3
+FETCH_INTERVAL_SECONDS = 0.3
+
+# 当前赛季节标题(换季手工改;页面多节时取该节,无任何赛季标题的页取「历史调整」前全文)。
+SEASON_SECTION = "入画奇航"
+_SEASON_TITLES = frozenset({SEASON_SECTION, "零和博弈"})  # 已知赛季标题集(新季随 SEASON_SECTION 同步扩)
+
+# 规范名 → BWIKI 页名(别名仅用于两种情形,每条挂依据,首跑守卫⑥机械复核):
+# - 归一零命中:货币战争开拓者是欢愉形态(判据同 cw_char_base_skills._FORM_OVERRIDES
+#   的赋能原文机制锚),BWIKI 按形态拆页、无同名页;
+# - 同名词页是旧赛季形态:三月七同名页 = 费用 1 护盾旧数据(2026-12-01 实抓,与注册表
+#   「师父」赋能不符),巡猎页才是当前季。
+PAGE_ALIASES: dict[str, str] = {
+    "开拓者": "开拓者•欢愉",
+    "三月七": "三月七•巡猎",
+}
+
+# 间隔号三种写法(·•・)跨形态归一:比对时全部剥除(依据 = design §2.2,归一实测
+# 61 名 = 2 别名 + 59 唯一命中、清单侧无撞名)。
+_NAME_SEP_CHARS = "·•・"
+
+OUT_DATA = REPO / "src" / "sr_od" / "application" / "currency_war" / "data" / "cw_chars_bwiki_data.py"
+SNAP_BASE = REPO / ".debug" / "game_data" / "currency_war" / "bwiki"
+
+# 技能组标题 → 注册表 front_back(Character.position 词汇)
+_SIDE_TITLE_TO_FB = {"前台": "front", "后台": "back"}
+# position → 允许的已填组标题集合(守卫④站位相容)
+_POSITION_ALLOWED = {"front": ("前台",), "back": ("后台",), "common": ("前台", "后台")}
+
+_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+_HEADING_RE = re.compile(r"^(=+)\s*([^=\n]+?)\s*=+\s*$", re.M)
+# 跨源锚动态尾缀白名单:「当前…：…」型行(全角冒号;三月七•巡猎页尾段实抓形态)。
+_DYNAMIC_TAIL_LINE_RE = re.compile(r"^当前[^\n]*：")
+# 富文本剥净(已知形态循环替换到不动点;剥不净的残留由守卫拦下)
+_COLOR_RE = re.compile(r"\{\{颜色\|[^|}]*\|([^}]*)\}\}")
+_EFFECT_RE = re.compile(r"\{\{效果说明\|([^}]*)\}\}")
+_FILE_LINK_RE = re.compile(r"\[\[文件:[^\]]*\]\]")
+_LINK_TEXT_RE = re.compile(r"\[\[([^|\]]*)\|([^\]]*)\]\]")
+_LINK_PLAIN_RE = re.compile(r"\[\[([^\]|]*)\]\]")
+_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_TAG_RE = re.compile(r"<[^>]+")
+
+
+# ===== 抓取层 =====
+
+
+def api_get(params: dict) -> dict:
+    """GET MediaWiki API 并解析 JSON;网络异常按退避重试,失败抛错(快照不动,冷却重跑)。"""
+    url = API_BASE + "?" + urllib.parse.urlencode(params)
+    last_err: Exception | None = None
+    for attempt in range(RETRIES):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read())
+        except Exception as e:  # 限流(567)/网络抖动都值得退避;重试耗尽由调用方停跑
+            last_err = e
+            time.sleep(2**attempt)
+    raise RuntimeError(f"重试 {RETRIES} 次仍失败(限流时冷却几分钟再跑): {url} -> {last_err}")
+
+
+def fetch_manifest() -> list[str]:
+    """页名清单:prefixsearch 全量;按完整标题的斜杠计数过滤嵌套子页(≥2 个 / 即弃)。"""
+    d = api_get({
+        "action": "query", "list": "prefixsearch", "pssearch": PAGE_PREFIX,
+        "pslimit": "200", "format": "json",
+    })
+    items = d.get("query", {}).get("prefixsearch", [])
+    pages: list[str] = []
+    for it in items:
+        title = it.get("title") or ""
+        if title.count("/") >= 2:  # 嵌套子页(货币战争/羁绊/…)
+            continue
+        pages.append(title[len(PAGE_PREFIX):] if title.startswith(PAGE_PREFIX) else title)
+    return pages
+
+
+def fetch_page_wikitext(page_title: str) -> str:
+    """单页 wikitext(parse API);接口报错按空串处理(缺口/守卫路径承接)。"""
+    d = api_get({"action": "parse", "page": page_title, "prop": "wikitext", "format": "json"})
+    if d.get("retcode") != 0:
+        return ""
+    return (d.get("parse", {}).get("wikitext", {}) or {}).get("*", "") or ""
+
+
+# ===== 名与解析层 =====
+
+
+def strip_seps(name: str) -> str:
+    """剥间隔号与首尾空白(跨形态归一比对口径)。"""
+    return name.translate({ord(c): None for c in _NAME_SEP_CHARS}).strip()
+
+
+def resolve_page_name(name: str, manifest: list[str]) -> tuple[str | None, str | None]:
+    """规范名 → BWIKI 页名;(页名, 违规说明)。
+
+    别名命中优先;否则页名清单里按剥间隔号归一唯一匹配。零命中 → (None, None) = 无页面
+    (缺口承接);多命中 → (None, 说明) = 守卫违规(人工裁定)。
+    """
+    if name in PAGE_ALIASES:
+        return PAGE_ALIASES[name], None
+    norm = strip_seps(name)
+    hits = [p for p in manifest if strip_seps(p) == norm]
+    if len(hits) == 1:
+        return hits[0], None
+    if len(hits) == 0:
+        return None, None
+    return None, f"页名清单归一后多命中: {hits}(人工裁定)"
+
+
+def select_season_text(wikitext: str) -> tuple[str, str]:
+    """赛季节选择 → (选中文本, 分支标记)。
+
+    剥注释先行(帕姆王页尾有注释态「历史调整」标题,先切节会被假标题误导);任意级别
+    标题切节,不设级别上限(封顶会让四级赛季标题静默漏进无标题分支)。分支:season =
+    目标节;stale = 有赛季标题但无目标节(页面停在旧赛季);untitled = 无任何赛季标题,
+    取「历史调整」标题前全文(此分支无赛季凭证,调用方记无标题页名单供人工核对时效)。
+    """
+    text = _COMMENT_RE.sub("", wikitext)
+    heads = list(_HEADING_RE.finditer(text))
+    target: tuple[int, int] | None = None
+    has_season_title = False
+    for i, m in enumerate(heads):
+        title_name = m.group(2).strip()
+        content_end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
+        if title_name == SEASON_SECTION:
+            target = (m.end(), content_end)
+        if title_name in _SEASON_TITLES:
+            has_season_title = True
+    if target is not None:
+        return text[target[0]:target[1]], "season"
+    if has_season_title:
+        return "", "stale"
+    for m in heads:
+        if "历史调整" in m.group(2):
+            return text[: m.start()], "untitled"
+    return text, "untitled"
+
+
+def find_templates(text: str, template_name: str) -> list[str]:
+    """选中文本内全部 ``{{模板名|…}}`` 全文(花括号与 [[ ]] 配平;模板名须全字匹配,
+    防「货币战争/角色」误吞「货币战争/角色/技能」前缀)。"""
+    results: list[str] = []
+    open_token = "{{" + template_name
+    pos = 0
+    while True:
+        idx = text.find(open_token, pos)
+        if idx < 0:
+            break
+        # 模板名与首个参数间允许空白/换行(MediaWiki 等价写法;实页形态「{{名\n    |参数」)
+        after_idx = idx + 2 + len(template_name)
+        after_idx += len(text[after_idx:]) - len(text[after_idx:].lstrip())
+        after = text[after_idx: after_idx + 1]
+        if after and after not in ("|", "}"):
+            pos = idx + 2
+            continue
+        depth = 0
+        i = idx
+        end = len(text)
+        while i < len(text) - 1:
+            two = text[i: i + 2]
+            if two in ("{{", "[["):
+                depth += 1
+                i += 2
+                continue
+            if two in ("}}", "]]"):
+                depth -= 1
+                i += 2
+                if depth == 0:
+                    end = i
+                    break
+                continue
+            i += 1
+        results.append(text[idx:end])
+        pos = end
+    return results
+
+
+def parse_params(template_text: str) -> dict[str, str]:
+    """模板全文 → 参数 dict(按深度 0 的 | 切分;[[ ]] 内的 | 不切;保留文档顺序)。"""
+    body = template_text[2:-2] if template_text.startswith("{{") else template_text
+    parts: list[str] = []
+    depth = 0
+    cur: list[str] = []
+    i = 0
+    while i < len(body):
+        two = body[i: i + 2]
+        if two in ("{{", "[["):
+            depth += 1
+            cur.append(two)
+            i += 2
+            continue
+        if two in ("}}", "]]"):
+            depth -= 1
+            cur.append(two)
+            i += 2
+            continue
+        if body[i] == "|" and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+            i += 1
+            continue
+        cur.append(body[i])
+        i += 1
+    parts.append("".join(cur))
+    params: dict[str, str] = {}
+    for part in parts[1:]:  # parts[0] = 模板名
+        if "=" not in part:
+            continue  # 位置参数不承载语义
+        key, value = part.split("=", 1)
+        params[key.strip()] = value.strip()
+    return params
+
+
+def clean_rich(text: str) -> str:
+    """富文本剥净(已知形态循环替换到不动点,再剥余 HTML 标签;残留由守卫拦)。"""
+    prev = None
+    while prev != text:
+        prev = text
+        text = _COLOR_RE.sub(r"\1", text)
+        text = _EFFECT_RE.sub(r"\1", text)
+        text = _FILE_LINK_RE.sub("", text)
+        text = _LINK_TEXT_RE.sub(r"\2", text)
+        text = _LINK_PLAIN_RE.sub(r"\1", text)
+        text = _BR_RE.sub("\n", text)
+    return _TAG_RE.sub("", text).strip()
+
+
+# ===== 单页解析 =====
+
+
+def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[str, str],
+               costs: set[int], position: str) -> dict:
+    """单页解析 + 守卫全量收集 → 页面结果 dict(不抛异常,违规走 violations)。
+
+    official_by_fb: front_back → 官方角色赋能 desc(守卫⑥锚;同名多档全同取首见);
+    costs: 该名全部费用档(费用警告辅助信号);position: 注册表站位(守卫④)。
+    """
+    result: dict = {
+        "name": name, "page": page_title, "entry": None, "violations": [],
+        "warnings": [], "gap": None, "untitled": False, "partial": False,
+    }
+    violations = result["violations"]
+
+    selected, branch = select_season_text(wikitext)
+    if branch == "stale":
+        result["gap"] = "停在旧赛季"
+        return result
+    if branch == "untitled":
+        result["untitled"] = True
+
+    mains = find_templates(selected, "货币战争/角色")
+    if len(mains) != 1:
+        violations.append(f"守卫①:主模板 {len(mains)} 个(须恰 1)")
+        return result
+    params = parse_params(mains[0])
+    details = find_templates(selected, "货币战争/角色/详情")
+    if len(details) > 1:
+        violations.append(f"守卫①:详情模板 {len(details)} 个(至多 1)")
+    cones = find_templates(selected, "货币战争/角色/后台星魂光锥")
+    if len(cones) > 1:
+        violations.append(f"守卫①:星魂光锥模板 {len(cones)} 个(至多 1)")
+
+    # 费用警告(辅助信号,不报错;跨季/错页信号,锚 = 瓦尔特零和博弈节费用 5 vs 注册表 1)
+    page_cost_raw = params.get("费用", "").strip()
+    if page_cost_raw.isdigit() and int(page_cost_raw) not in costs:
+        result["warnings"].append(f"费用不一致:页面 {page_cost_raw} vs 注册表 {sorted(costs)}(跨季/错页信号)")
+
+    # 逐组解析(技能组标题N / 技能组N;未填组不产出)
+    sides: list[dict] = []
+    unfilled_groups = 0
+    n = 1
+    while f"技能组标题{n}" in params or f"技能组{n}" in params:
+        title_raw = params.get(f"技能组标题{n}", "").strip()
+        entries_raw = [
+            parse_params(t) for t in find_templates(params.get(f"技能组{n}", ""), "货币战争/角色/技能")
+        ]
+        filled: list[dict] = []
+        for e in entries_raw:
+            skill_name = clean_rich(e.get("名称", ""))
+            desc = clean_rich(e.get("描述", ""))
+            if not skill_name and not desc:
+                continue  # 未填条(脚手架),豁免
+            if not desc:
+                violations.append(f"守卫③:已填技能条「{skill_name}」描述为空")
+                continue
+            filled.append({
+                "name": skill_name,
+                "tag": clean_rich(e.get("标签", "")),
+                "situation": clean_rich(e.get("状况", "")),
+                "desc": desc,
+            })
+        if not filled:
+            unfilled_groups += 1
+        else:
+            if title_raw not in _SIDE_TITLE_TO_FB:
+                violations.append(f"守卫②:技能组标题「{title_raw}」不在值域 {{前台, 后台}}")
+            elif position not in _POSITION_ALLOWED:
+                violations.append(f"守卫④:注册表站位「{position}」无法核(名册外或数据缺失)")
+            elif title_raw not in _POSITION_ALLOWED[position]:
+                violations.append(
+                    f"守卫④:已填组「{title_raw}」与注册表站位 {position} 不相容")
+            else:
+                # 守卫⑥跨源锚(仅已填组):前缀全等 + 「当前…：…」型动态尾缀白名单;过锚才产出
+                fb = _SIDE_TITLE_TO_FB[title_raw]
+                official = official_by_fb.get(fb, "").strip()
+                bwiki_desc = params.get(f"技能组描述{n}", "").strip()
+                if not official or not bwiki_desc.startswith(official):
+                    violations.append(
+                        f"守卫⑥:{title_raw}组描述与官方原文前缀不匹配"
+                        f"(页面错档或官方改文 BWIKI 未跟;官方=「{official[:40]}」,页面=「{bwiki_desc[:40]}」)")
+                else:
+                    tail = bwiki_desc[len(official):].strip()
+                    anchor_ok = True
+                    if tail:
+                        tail_lines = [line for line in tail.splitlines() if line.strip()]
+                        if all(_DYNAMIC_TAIL_LINE_RE.match(line) for line in tail_lines):
+                            result["warnings"].append(f"跨源锚动态尾缀({title_raw}):「{tail}」")
+                        else:
+                            violations.append(
+                                f"守卫⑥:{title_raw}组描述超出部分含非「当前…：…」型内容:「{tail[:60]}」")
+                            anchor_ok = False
+                    if anchor_ok:
+                        sides.append({"title": title_raw, "skills": filled})
+        n += 1
+    if sides and unfilled_groups:
+        result["partial"] = True  # 部分填写:缺口报告记「部分」,不影响键集
+
+    # 专属光锥(名字取主模板或光锥模板;描述住光锥模板)
+    cone_params = parse_params(cones[0]) if cones else {}
+    light_cone_name = clean_rich(params.get("专光名称", "")) or clean_rich(cone_params.get("专光名称", ""))
+    light_cone_desc = clean_rich(cone_params.get("专光描述", ""))
+
+    # 星魂(0 或 6;1-5 = 页面半填,人工裁定)——住「后台星魂光锥」模板
+    eidolon_source = cone_params if "星魂1描述" in cone_params else params
+    eidolons: list[str] = []
+    e_n = 1
+    while f"星魂{e_n}描述" in eidolon_source:
+        value = clean_rich(eidolon_source.get(f"星魂{e_n}描述", ""))
+        if value:
+            eidolons.append(value)
+        e_n += 1
+    if eidolons and len(eidolons) != 6:
+        violations.append(f"守卫⑤:星魂 {len(eidolons)} 条(填就填满 6 条)")
+    stats: list[tuple[str, str]] = []
+    if details:
+        for key, value in parse_params(details[0]).items():
+            cleaned = clean_rich(value)
+            if cleaned:
+                stats.append((key, cleaned))
+
+    # 残留标记终检(剥净后仍含未识别形态 = 解析器缺口,禁静默丢弃)
+    residual_payloads = [sk["desc"] for s in sides for sk in s["skills"]] \
+        + [sk["situation"] for s in sides for sk in s["skills"]] + eidolons \
+        + [light_cone_desc] + [v for _, v in stats]
+    for payload in residual_payloads:
+        if "{{" in payload or "}}" in payload or "[[" in payload:
+            violations.append(f"富文本剥净残留:「{payload[:50]}」")
+            break
+
+    if not sides:
+        result["gap"] = "空壳"
+        return result
+    result["entry"] = {
+        "name": name,
+        "sides": sides,
+        "eidolons": eidolons,
+        "light_cone_name": light_cone_name,
+        "light_cone_desc": light_cone_desc,
+        "stats": stats,
+        "page": page_title,
+    }
+    return result
+
+
+# ===== 渲染与写盘 =====
+
+
+def render_data_file(entries: list[dict], gaps: list[tuple[str, str]], fetched_at: str) -> str:
+    """数据文件全文(纯文本渲染,repr 保证转义;生成物勿手编)。"""
+    lines: list[str] = []
+    lines.append('"""货币战争角色 BWIKI 数值层(BWIKI 角色页镜像;生成器产物勿手编)。')
+    lines.append("")
+    lines.append("**来源**:BWIKI(wiki.biligame.com/sr)「货币战争/<角色>」页,玩家编辑站——")
+    lines.append("可能滞后于版本或与游戏实际有出入;官方文字(角色赋能 skills / 本体技能")
+    lines.append("base_skills)讲技能干什么,本文件补货币战争里的逐星数值。BWIKI 没填的角色")
+    lines.append("在 ``GAPS``(查角色时 bwiki 为 None 的名单就在这里)。")
+    lines.append("")
+    lines.append(f"**抓取日期**: {fetched_at}(快照与重跑工序 = gen_bwiki_chars.py,版本更新")
+    lines.append("换季改其 ``SEASON_SECTION``;接口细节沉淀在 sr-od-official-api 的货币战争一文)。")
+    lines.append('"""')
+    lines.append("from __future__ import annotations")
+    lines.append("")
+    lines.append("from dataclasses import dataclass")
+    lines.append("")
+    lines.append("")
+    lines.append("@dataclass(frozen=True)")
+    lines.append("class BwikiSkill:")
+    lines.append('    """货币战争里的一条具体技能(BWIKI 页面原文;数字为 BWIKI 口径)。"""')
+    lines.append("    name: str        # 技能名(页面 |名称=;空串=BWIKI 未填名)")
+    lines.append("    tag: str         # 标签(页面 |标签=:战技/终结技/天赋…)")
+    lines.append("    situation: str   # 状况行(页面 |状况=:触发条件;空串=无)")
+    lines.append("    desc: str        # 效果原文(富文本剥净;逐星数值写在百分号串里,如 72%/90%/130%/202% 对应 1-4 星)")
+    lines.append("")
+    lines.append("")
+    lines.append("@dataclass(frozen=True)")
+    lines.append("class BwikiSide:")
+    lines.append('    """一侧(前台或后台)的技能组;未填组不产出。"""')
+    lines.append("    title: str                       # 前台/后台")
+    lines.append("    skills: tuple[BwikiSkill, ...]   # 该侧技能条(页面顺序)")
+    lines.append("")
+    lines.append("")
+    lines.append("@dataclass(frozen=True)")
+    lines.append("class BwikiChar:")
+    lines.append('    """单个货币战争角色的 BWIKI 数值块(join 键 = name = 注册表规范名)。"""')
+    lines.append("    name: str                      # 规范名")
+    lines.append("    sides: tuple[BwikiSide, ...]   # 已填组(页面顺序)")
+    lines.append("    eidolons: tuple[str, ...]      # 货币战争星魂 1-6 原文(顺序=序号;空元组=页面未填)")
+    lines.append("    light_cone_name: str           # 专属光锥名;空串=未填/无")
+    lines.append("    light_cone_desc: str           # 专属光锥效果;空串=未填/无")
+    lines.append("    stats: tuple[tuple[str, str], ...]  # 逐星属性(详情模板非空字段,(名,值)对偶;空元组=未填)")
+    lines.append("    page: str                      # BWIKI 页名(溯源)")
+    lines.append("")
+    lines.append("")
+    lines.append("BWIKI_CHARS: dict[str, BwikiChar] = {")
+    for entry in entries:
+        lines.append(f"    {entry['name']!r}: {render_entry(entry)},")
+    lines.append("}")
+    lines.append("")
+    gap_comment = "; ".join(f"{n}({w})" for n, w in gaps) if gaps else "无"
+    lines.append(f"# BWIKI 无数据的规范名名单({gap_comment};键集不含,查角色 None 的名单)。")
+    if gaps:
+        lines.append("GAPS: tuple[str, ...] = (")
+        for name, _why in gaps:
+            lines.append(f"    {name!r},")
+        lines.append(")")
+    else:
+        lines.append("GAPS: tuple[str, ...] = ()")
+    lines.append("")
+    lines.append(f"BWIKI_FETCHED_AT: str = {fetched_at!r}  # 快照抓取日期(溯源)")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def render_entry(entry: dict) -> str:
+    """单条 BwikiChar 构造调用文本(repr 转义;元组恒带尾逗号,防单元素退化为括号)。"""
+    sides_items = [
+        "BwikiSide(title={t!r}, skills=({skills},))".format(
+            t=side["title"],
+            skills=", ".join(
+                "BwikiSkill(name={n!r}, tag={g!r}, situation={s!r}, desc={d!r})".format(
+                    n=sk["name"], g=sk["tag"], s=sk["situation"], d=sk["desc"])
+                for sk in side["skills"]),
+        )
+        for side in entry["sides"]
+    ]
+    stats_items = [f"({k!r}, {v!r})" for k, v in entry["stats"]]
+    return (
+        "BwikiChar(name={n!r}, sides=({sides},), eidolons=({eido},), "
+        "light_cone_name={lcn!r}, light_cone_desc={lcd!r}, stats=({stats},), page={page!r})"
+    ).format(
+        n=entry["name"],
+        sides=", ".join(sides_items),
+        eido=", ".join(repr(e) for e in entry["eidolons"]),
+        lcn=entry["light_cone_name"],
+        lcd=entry["light_cone_desc"],
+        stats=", ".join(stats_items),
+        page=entry["page"],
+    )
+
+
+def render_gap_report(gaps: list[tuple[str, str]], violations: list[str],
+                      untitled: list[str], warnings: list[str], partial: list[str],
+                      season: str, fetched_at: str) -> str:
+    """缺口报告全文(四档缺口 + 三组人工过目信号;供人读,非消费面)。"""
+    lines: list[str] = []
+    lines.append(f"# BWIKI 货币战争角色 缺口报告(v{season} / {fetched_at})")
+    lines.append("")
+    lines.append("## 缺口分档(键集外,工具返回 bwiki=None)")
+    lines.append("")
+    for name, why in gaps:
+        lines.append(f"- {name}:{why}")
+    if not gaps:
+        lines.append("- (无)")
+    lines.append("")
+    lines.append("## 部分填写(键集内,如实透传;未填组缺口待 BWIKI 补)")
+    lines.append("")
+    for p in partial:
+        lines.append(f"- {p}")
+    if not partial:
+        lines.append("- (无)")
+    lines.append("")
+    lines.append("## 守卫违规清单(本轮不落数据文件;逐条人工裁定后重跑)")
+    lines.append("")
+    for v in violations:
+        lines.append(f"- {v}")
+    if not violations:
+        lines.append("- (无)")
+    lines.append("")
+    lines.append("## 无标题页名单(走「历史调整前全文」分支,无赛季凭证,逐名核对时效)")
+    lines.append("")
+    for u in untitled:
+        lines.append(f"- {u}")
+    if not untitled:
+        lines.append("- (无)")
+    lines.append("")
+    lines.append("## 跨源锚动态尾缀警告(前缀全等,超出部分为「当前…：…」型动态数值)")
+    lines.append("")
+    for w in warnings:
+        lines.append(f"- {w}")
+    if not warnings:
+        lines.append("- (无)")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def run(page_dir: Path | None, check_only: bool) -> int:
+    """主流程:解析名册 → 取页(在线/离线)→ 逐页解析 → 守卫收集 → 渲染落盘/对拍。"""
+    roster: list[str] = []
+    seen: set[str] = set()
+    official_anchor: dict[str, dict[str, str]] = {}
+    costs_by_name: dict[str, set[int]] = {}
+    position_by_name: dict[str, str] = {}
+    for char in CHARACTERS:
+        if char.name not in seen:
+            seen.add(char.name)
+            roster.append(char.name)
+            position_by_name[char.name] = char.position
+        for sk in char.skills:
+            official_anchor.setdefault(char.name, {}).setdefault(sk.front_back, sk.desc)
+        costs_by_name.setdefault(char.name, set()).add(char.cost)
+
+    fetched_at = time.strftime("%Y%m%d")
+    offline = page_dir is not None
+    if offline:
+        try:
+            manifest_data = json.loads((page_dir / "manifest.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"快照目录不可用({page_dir},需 manifest.json + 逐页 json): {e}")
+            return 2
+        manifest: list[str] = manifest_data["pages"]
+        fetched_at = manifest_data.get("fetched_at") or _date_from_dir(page_dir)
+    else:
+        manifest = fetch_manifest()
+        page_dir = SNAP_BASE / f"char_pages_v{SEASON_SECTION}_{fetched_at}"
+        page_dir.mkdir(parents=True, exist_ok=True)
+        (page_dir / "manifest.json").write_text(
+            json.dumps({"pages": manifest, "fetched_at": fetched_at}, ensure_ascii=False, indent=1),
+            encoding="utf-8")
+
+    entries: list[dict] = []
+    gaps: list[tuple[str, str]] = []
+    violations: list[str] = []
+    untitled_pages: list[str] = []
+    warnings: list[str] = []
+    partial_names: list[str] = []
+    for name in roster:
+        page_title, err = resolve_page_name(name, manifest)
+        if err:
+            violations.append(f"{name}:{err}")
+            continue
+        if page_title is None:
+            gaps.append((name, "无页面"))
+            continue
+        snap_file = page_dir / f"{name}.json"
+        if snap_file.exists():
+            wikitext = json.loads(snap_file.read_text(encoding="utf-8"))["wikitext"]
+        elif offline:
+            violations.append(f"{name}:快照缺页({snap_file.name}),离线模式不联网")
+            continue
+        else:
+            wikitext = fetch_page_wikitext(f"{PAGE_PREFIX}{page_title}")
+            time.sleep(FETCH_INTERVAL_SECONDS)
+            snap_file.write_text(
+                json.dumps({"title": page_title, "wikitext": wikitext}, ensure_ascii=False, indent=1),
+                encoding="utf-8")
+        result = parse_page(
+            name, page_title, wikitext, official_anchor.get(name, {}),
+            costs_by_name.get(name, set()), position_by_name.get(name, ""))
+        violations.extend(f"{name}({page_title}):{v}" for v in result["violations"])
+        warnings.extend(f"{name}({page_title}):{w}" for w in result["warnings"])
+        if result["untitled"]:
+            untitled_pages.append(f"{name}({page_title})")
+        if result["violations"]:
+            pass  # 违规页既不进键集也不进 GAPS——数据文件只在无违规的干净轮落盘,键/GAPS 不变式由这一点保证
+        elif result["gap"]:
+            gaps.append((name, result["gap"]))
+        elif result["entry"] is not None:
+            entries.append(result["entry"])
+            if result["partial"]:
+                partial_names.append(name)
+
+    report_file = SNAP_BASE / f"char_gap_v{SEASON_SECTION}_{fetched_at}.md"
+    if check_only:
+        if violations:
+            print(f"守卫违规 {len(violations)} 条,对拍前提被破坏(--check-only 非零退出,未写任何文件):")
+            for v in violations:
+                print(f"  - {v}")
+            return 1
+        data_text = render_data_file(entries, gaps, fetched_at)
+        on_disk = OUT_DATA.read_text(encoding="utf-8")
+        if on_disk == data_text:
+            print(f"对拍归零({len(entries)} 条,GAPS {len(gaps)})")
+            return 0
+        print("对拍不一致(--check-only 非零退出,未写任何文件)")
+        return 1
+    report_text = render_gap_report(
+        gaps, violations, untitled_pages, warnings, partial_names, SEASON_SECTION, fetched_at)
+    report_file.write_text(report_text, encoding="utf-8")
+    if violations:
+        # 不产残数据:违规轮只出清单不写数据文件(键/GAPS 不变式 = 数据文件恒为干净轮产物)
+        print(f"守卫违规 {len(violations)} 条,本轮不落数据文件(逐条人工裁定后重跑) → {report_file}")
+        for v in violations:
+            print(f"  - {v}")
+        return 1
+    data_text = render_data_file(entries, gaps, fetched_at)
+    OUT_DATA.write_text(data_text, encoding="utf-8")
+    print(f"写全量注册表 → {OUT_DATA}({len(entries)} 条,GAPS {len(gaps)};"
+          f"无标题页 {len(untitled_pages)},动态尾缀警告 {len(warnings)})")
+    print(f"缺口报告 → {report_file}")
+    return 0
+
+
+def _date_from_dir(page_dir: Path) -> str:
+    """快照目录名(char_pages_v<赛季>_<日期>)尾段取抓取日期。"""
+    tail = page_dir.name.rsplit("_", 1)[-1]
+    return tail if tail.isdigit() else "unknown"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="BWIKI 货币战争角色页 → cw_chars_bwiki_data.py")
+    parser.add_argument("--pages-dir", default=None, help="离线模式:读该快照目录(manifest.json + 逐页 json)")
+    parser.add_argument("--check-only", action="store_true", help="对拍:重生成与盘上文件逐字对比,不写任何文件")
+    args = parser.parse_args()
+    page_dir = Path(args.pages_dir) if args.pages_dir else None
+    if args.check_only and page_dir is None:
+        parser.error("--check-only 需要配 --pages-dir(对拍必须离线可复现)")
+    try:
+        return run(page_dir, args.check_only)
+    except RuntimeError as e:
+        print(f"抓取失败(快照不动,冷却后重跑): {e}")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
