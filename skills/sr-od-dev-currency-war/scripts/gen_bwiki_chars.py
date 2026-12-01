@@ -73,8 +73,8 @@ ANCHOR_DESC_EXCEPTIONS: dict[str, dict[str, str]] = {
     },
 }
 
-# 间隔号三种写法(·•・)跨形态归一:比对时全部剥除(依据 = design §2.2,归一实测
-# 61 名 = 2 别名 + 59 唯一命中、清单侧无撞名)。
+# 间隔号三种写法(·•・)跨形态归一:比对时全部剥除(归一实测 61 规范名 = 2 别名 +
+# 59 唯一命中、清单侧无撞名;接口与页名形态正本 = sr-od-official-api 的米游社/货币战争一文)。
 _NAME_SEP_CHARS = "·•・"
 
 OUT_DATA = REPO / "src" / "sr_od" / "application" / "currency_war" / "data" / "cw_chars_bwiki_data.py"
@@ -102,7 +102,8 @@ _FILE_LINK_RE = re.compile(r"\[\[文件:[^\]]*\]\]")
 _LINK_TEXT_RE = re.compile(r"\[\[([^|\]]*)\|([^\]]*)\]\]")
 _LINK_PLAIN_RE = re.compile(r"\[\[([^\]|]*)\]\]")
 _BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
-_TAG_RE = re.compile(r"<[^>]+")
+# 剥余 HTML 标签:要求闭合尖括号——不写闭合会静默吞掉裸「<」后的正文(残留守卫拦下更诚实)
+_TAG_RE = re.compile(r"<[^>]+>")
 
 
 # ===== 抓取层 =====
@@ -191,7 +192,8 @@ def select_season_text(wikitext: str) -> tuple[str, str]:
         title_name = m.group(2).strip()
         content_end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
         if title_name == SEASON_SECTION:
-            target = (m.end(), content_end)
+            if target is None:  # 同页多个目标节取首个(确定性;现实单节,多节属异常形态待人工看)
+                target = (m.end(), content_end)
         if title_name in _SEASON_TITLES:
             has_season_title = True
     if target is not None:
@@ -447,7 +449,7 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
         + [sk["situation"] for s in sides for sk in s["skills"]] + eidolons \
         + [light_cone_desc] + [v for _, v in stats]
     for payload in residual_payloads:
-        if "{{" in payload or "}}" in payload or "[[" in payload:
+        if any(tok in payload for tok in ("{{", "}}", "[[", "]]", "<")):
             violations.append(f"富文本剥净残留:「{payload[:50]}」")
             break
 
