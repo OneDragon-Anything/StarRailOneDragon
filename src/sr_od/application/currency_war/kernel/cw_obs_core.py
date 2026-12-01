@@ -4,11 +4,6 @@
 共用的 helper 与 screen_info area 名 / 坐标系常量集中于此,**避免循环导入**(本模块只依赖
 底层 geometry/ctx 与 kernel 兄弟模块)。
 
-**kernel 收 op 参数的边界申报**(首例 = :func:`prep_anchors_hit`):个别判据必须经 op 的
-识别原语(``round_by_find_area``,sim 端口改道面)执行——此类函数的 op 由调用方经参数
-传入,本模块不 import operations 树(两消费方均可 import 本模块、无循环,判据单一源
-禁散写的前提)。
-
 **对识别模块的函数内导入**(首例 = :func:`is_prep_like_frame` 的合成确认浮层段):
 合成确认浮层的识别函数备料时要取本模块的 ``_area_rect``,那个识别模块已经导入本模块;
 本模块反过来要用它时只在函数体内导入、不写进模块头,否则两头互相导入。该段的识别
@@ -63,6 +58,15 @@ PREP_FAMILY_SCREENS: tuple[str, ...] = (
 #: 只供「到没到备战」「备战就绪没有」这类问法把它算作备战;要操作备战界面的调用方
 #: 不该算(浮层在时点击落不到备战界面上)。
 PREP_INTRO_OVERLAY_SCREENS: tuple[str, ...] = ('货币战争-备战-奇遇介绍',)
+# 翡翠(独立羁绊「黑市主理人」)在场上时的专属商店面板,压在备战上半部(画面档 cw_prep_black_market.yml)
+BLACK_MARKET_SCREEN_NAME: str = '货币战争-备战-黑市商店'
+#: 压在备战界面上的商店面板(金币商店展开 / 开拓商店 / 黑市商店):面板在时备战界面
+#: 已经在底下,点击落不到备战界面上。战斗结束回到备战时金币商店自动展开、进新节点时
+#: 黑市商店自动弹出、开拓商店首次开张自动弹出——「已回到备战」这类到达判定要把它们
+#: 算进去(收面板归主循环按画面身份派发各自的处理器);「这一帧是不是备战画面」的
+#: 认领判定不该算。
+PREP_PANEL_SCREENS: tuple[str, ...] = (
+    SHOP_SCREEN_NAME, PIONEER_SHOP_SCREEN_NAME, BLACK_MARKET_SCREEN_NAME)
 
 A_GOLD: str = '文本-金币数'
 A_PHASE: str = '区域-阶段'
@@ -182,47 +186,6 @@ def shop_card_click_points(ctx: SrContext) -> list[Point]:
         if area is not None and area.pc_rect is not None:
             pts.append(area.pc_rect.center)
     return pts
-
-
-def prep_anchors_hit(op, screen) -> bool:
-    """备战两识别标志同帧命中判定(小helper,复用身份分发识别标志表同款两标志;禁判据外散写)。
-
-    第二识别标志三形态(「按钮-出战」∨「按钮-跳过」∨「按钮-选择主角」):
-
-    - 「按钮-跳过」= 免战子态(currency_war_prep.md「跳过(N/N)」按钮替换
-      节):「免战牌」激活的战斗节点,出战按钮被替换为「跳过」(同位置)——
-      识别标志只认「出战」会把免战备战帧判非备战(免战帧无出战语义,判非
-      备战防误发;出战前屏态复验防线已退役 2026-11-19,误发兜底 = 阶段一
-      身份分发 + 调用方 retry 网)。
-    - 「按钮-选择主角」= 备战变体态(area 在现役档
-      ``currency_war_battle_prep_select_hero.yml``,与出战/跳过钮同位同形):
-      位面末 BOSS 战前强制「选择主角」环节的备战帧——只认前两形态会把
-      变体帧判非备战落未知兜底,连续未识别停机整局报废;变体态处置 =
-      CwScreenPrep 段1 第五查 + 选择主角处置 node(判定单一源仍在本函数,
-      扩形态只改此一处)。
-
-    实机 = 三形态 OCR 识别标志同位可命中;sim = 后端 visible 按钮对真值
-    (sim 不建模选择主角变体屏,第三形态恒 miss,行为同其缺席)。
-
-    单一消费源(禁散写):loop 备战分支认领判定(消费方 = CwLoop)——
-    出战发出链屏态复验消费点已随防线退役删除(退役裁定 = prep_actions.py:8-15
-    模块头)。
-
-    Args:
-        op: 调用方 op(经参数传入 = 本模块收 op 参数首例,边界申报见模块头;
-            判据必须经 op 的识别原语 ``round_by_find_area`` 执行)。
-        screen: 备战档识别帧。
-    """
-    if not op.round_by_find_area(screen, '货币战争-备战', '备战标识-购买经验',
-                                 crop_first=False).is_success:
-        return False
-    return (op.round_by_find_area(screen, '货币战争-备战', '按钮-出战',
-                                  crop_first=False).is_success
-            or op.round_by_find_area(screen, '货币战争-备战', '按钮-跳过',
-                                     crop_first=False).is_success
-            or op.round_by_find_area(screen, '货币战争-备战-选择主角',
-                                     '按钮-选择主角',
-                                     crop_first=False).is_success)
 
 
 def _ocr(ctx: SrContext, screen: MatLike, rect: Rect | None,

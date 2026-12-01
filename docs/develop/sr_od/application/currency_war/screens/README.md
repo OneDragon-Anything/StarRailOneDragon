@@ -1,7 +1,7 @@
 # 画面 op 层(screens/ · 一画面一文档)
 
 > 本目录 = 画面 op 层设计权威版本:**每个画面 op 一篇**,写「这个画面做什么观察、能发哪些动作 op、哪些动作结束本次访问并返回主循环」。代码根 = `src/sr_od/application/currency_war/operations/cw_screen/`(一画面一文件)+ `obs/`(观察解析工具箱)+ `kernel/cw_screen_report/`(每画面观察上报:obs 类 + report 函数一文件);符号名引用 = `文件::符号名`(行号随代码漂移,不作定位依据)。
-> 分工分界:分发判定(两阶段身份分发)的单一源 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2(本目录各篇只写画面特有的排他/穿透形态与身份 id_mark 说明);画面 op 统一规范(两 node 形态/round_wait 循环/终结 op/期望态生命周期/对账边界/report 上报接口)= [op-layer.md](op-layer.md);逐屏形态分类总表(35 屏)= [op-layer.md](op-layer.md) §3;动作执行契约 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md)。
+> 分工分界:分发判定(两阶段身份分发)的单一源 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2(本目录各篇只写画面特有的排他/穿透形态与身份 id_mark 说明);画面 op 统一规范(两 node 形态/round_wait 循环/终结 op/期望态生命周期/对账边界/report 上报接口)= [op-layer.md](op-layer.md);逐屏形态分类总表(37 屏)= [op-layer.md](op-layer.md) §3;动作执行契约 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md)。
 > 术语:见下方「术语表」节;路径缩写约定:本文反引号短路径 `research/X.md`/`data/X.md` 等 = `docs/game/currency_war/` 下对应文件(非 src 树);game 侧文档同理指向本仓 docs/。
 
 ## 0. 术语表
@@ -45,7 +45,7 @@
 
 纪律:as-built 无状态(事故史/裁定日期不进正文);坐标一律 `画面名.area名`;分发判定不复制外循环表。
 
-## 3. 形态分型(对照 35 屏)
+## 3. 形态分型(对照 37 屏)
 
 - 画面 op 统一形态 = **两 node 直继承 SrOperation**:观察 node = 门 + 显式读屏 + `CwScreenXxxObs` + `report_screen_<snake>_obs` 落状态容器;决策动作 node = 落地复查 + 决策 + 动作,`round_wait` 循环推进、无防御上限。判据合同 = [op-layer.md](op-layer.md) §1。
 - 分型判据:入决策规范 ⇔ **选择面 ∧ 逻辑态账**(商店/备战);空决策形态 ⇔ **无选择面 ∧ 无逻辑态账**——纯推进为流程义务:观察 + 推进处理 + 返回主循环(新 op 单尝试,重试预算归外循环);建档与否非分型维度——本型成员含无画面档的兜底推进(前进按钮)与商店框 2 类(编排壳 op,非画面档成员);单选族例外:有选择面但零逻辑态账(选卡/确认即终结,visit 内无后续决策消费逻辑态)。
@@ -174,6 +174,6 @@
 主链:[prep.md](prep.md)(备战)/ [shop.md](shop.md)(商店开画面)/ [battle_wait.md](battle_wait.md)(战斗等待·结算)。
 单选族:[invest_strategy.md](invest_strategy.md) / [invest_env.md](invest_env.md) / [encounter.md](encounter.md) / [supply.md](supply.md) / [planner.md](planner.md) / [bookcard.md](bookcard.md) / [expert_invite.md](expert_invite.md) / [box_pick.md](box_pick.md)。(原 [equip_pick.md](equip_pick.md) 随选择装备屏误判停用删除,2026-09-22。)
 简报与过场:[briefing.md](briefing.md) / [boss_briefing.md](boss_briefing.md) / [plane_transition.md](plane_transition.md) / [plane_detail.md](plane_detail.md) / [plane_intel.md](plane_intel.md) / [wait_one_one.md](wait_one_one.md) / [next_button.md](next_button.md)。
-弹窗与部署:[armory_box.md](armory_box.md) / [consumable_overlay.md](consumable_overlay.md) / [aha_equip_pick.md](aha_equip_pick.md) / [emblem_detail_popup.md](emblem_detail_popup.md) / [item_detail_popup.md](item_detail_popup.md) / [role_detail_overlay.md](role_detail_overlay.md) / [shop_card_detail.md](shop_card_detail.md) / [refresh_odds_popup.md](refresh_odds_popup.md) / [prep_locked_return.md](prep_locked_return.md) / [interrupt_dialog.md](interrupt_dialog.md) / [deploy.md](deploy.md) / [deploy_not_full.md](deploy_not_full.md) / [toast_no_front.md](toast_no_front.md)。
+弹窗与部署:[armory_box.md](armory_box.md) / [consumable_overlay.md](consumable_overlay.md) / [aha_equip_pick.md](aha_equip_pick.md) / [emblem_detail_popup.md](emblem_detail_popup.md) / [item_detail_popup.md](item_detail_popup.md) / [role_detail_overlay.md](role_detail_overlay.md) / [shop_card_detail.md](shop_card_detail.md) / [refresh_odds_popup.md](refresh_odds_popup.md) / [prep_locked_return.md](prep_locked_return.md) / [interrupt_dialog.md](interrupt_dialog.md) / [deploy.md](deploy.md) / [deploy_not_full.md](deploy_not_full.md) / [toast_no_front.md](toast_no_front.md) / [prep_panel_close.md](prep_panel_close.md)(压在备战上的开拓商店 / 黑市商店面板收回)。
 
 开放设计注:补给刷新的终结语义(原待裁决项)已定案落 [supply.md](supply.md);boss 简报去向已裁([boss_briefing.md](boss_briefing.md),README 已按 as-built 修正);各族其余申报面(换人卖出接缝/建档缺口/测试断档等)见各篇文末。

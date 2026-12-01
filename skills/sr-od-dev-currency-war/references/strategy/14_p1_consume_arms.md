@@ -512,7 +512,7 @@ victim 合格集与保护域关系(防与 P59 冲突,硬边界):**资格仍由 �
 | 键 | 写点宿主（现役） | 申报 |
 |---|---|---|
 | `launch_arbitrage_frames`/`launch_arbitrage_inband_closed`/`launch_arbitrage_zero_consume`/`launch_arbitrage_gate_blocked`/`launch_arbitrage_cross_line`/`launch_arbitrage_open_failed` | ~~`_launch_frame_arbitration`~~（仲裁单元宿主已随商店访问两 node 化停用;**键常量与宿主函数已随死代码清偿移除**——存量 cw4_counters 中的历史键名仅作历史数据判读,现役受限预算闸分键 = `launch_arbitrage_gate_blocked`(`KEY_GATE_BLOCKS`,kernel 单一源)） | 宿主自 cw_loop 备战分支迁 op 后整链停用,分键族随死代码清偿收尾 |
-| `launch_arbitrage_precheck_skip`（KEY_PRECHECK_SKIP） | 无写点（仲裁单元内 `_prep_anchors_hit` 预检随宿主停用;`_prep_anchors_hit` 本体与底图判定调用点保留） | **键已随死代码清偿移除**(预检细分键无第二消费面) |
+| `launch_arbitrage_precheck_skip`（KEY_PRECHECK_SKIP） | 无写点（仲裁单元内 `_prep_anchors_hit` 预检随宿主停用;该函数已删除——主循环备战认领改用框架认画面 `CwOperation.current_prep_screen`） | **键已随死代码清偿移除**(预检细分键无第二消费面) |
 | `launch_arbitrage_abandoned_launch`（KEY_ABANDONED_LAUNCH） | 无写点 | 旧写点 = 达标分支弃射路径 defect 细分键（仲裁已消费、发出核屏态复验未过的弃射在遥测中可见）,随达标分支拆除消失;**键定义已随死代码清偿移除**(原拟停用归后续遥测清理批,本批收尾) |
 | `readiness_stale_screen`/`readiness_overlay_hold`/`deploy_swap_no_victim` | 统一执行器 `launch_battle_unified` 内部段（屏态复验/浮层安全检查/G1 预估在遥测中可见） | 出战就绪/恢复两调用面同保（浮层检查对恢复面为防误触补齐） |
 | `LAUNCH_QUALITY_EVAL_ERROR_KEY`/`LAUNCH_QUALITY_DEFER_FRAMES_KEY` | 策略前置动作发出点 `bridge._launch_front_check` | 写点自 cw_loop 达标分支判定位迁策略;原 sim 侧 engine_p1 写点随旧引擎停用消解（现役 = 策略前置动作发出点单面写点） |

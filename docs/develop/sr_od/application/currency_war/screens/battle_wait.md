@@ -7,7 +7,7 @@
 
 - 外循环战斗窗分支,**双入口**(`cw_loop.py::CwLoop.loop` 战斗窗分支):①出战驻留标志 `_battle_wait_active`(备战分支出战成功置位);②帧判定 `_frame_in_battle_window`(中断恢复的对局/残留结算屏;判定集 = 继续挑战按钮/败局页模板/数据统计/点击空白加速/总伤害/前往结算·返回货币战争——简报「下一步」刻意不列,与终局链共享词形宁缺勿造)。分发时注入宽限计时起点 `self._settle.battle_ts = self._battle_ts`。
 - 位置:阶段二默认分支之后、大厅收尾分支之前(分发结构 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2「战斗窗」行)。外循环只回答「在不在战斗窗口」,单元内部分类(等待/结算页/败局链/过场屏)归本 op 分支链,不进外循环。
-- 完成白名单与外循环分支共用画面区域,判定双源分工:`_hit_completion_anchor` 用备战底部**单个区域**宽到达判定(「货币战争-备战.备战标识-购买经验」,非 id_mark),两个区域同帧的精判归循环备战分支——op 内不重复它。白名单含 boss 简报 id_mark + 片段判别与位面过渡 OCR(共享文案「点击空白处继续」不作跨画面判据,排他单一源 = [boss_briefing.md](boss_briefing.md) §1);位面简报不在切换链上,不列。
+- 完成白名单的备战系一项与外循环备战认领同一个函数、画面清单更宽:`_hit_completion_anchor` 经 `CwOperation.current_prep_screen` 判「已回到备战」,清单 = 备战家族四画面 + 压在备战上的奇遇介绍浮层 + 压在备战上的三个商店面板(`PREP_ARRIVAL_EXTRA_SCREENS`;战后回到备战时商店自动展开、进新节点时黑市商店自动弹出——面板和浮层的处置归主循环);外循环阶段二只认备战家族 + 奇遇介绍浮层(面板要先收回才派备战 op)。两者都不按「购买经验」那块文字判(满级时显示「满级」)。白名单另含补给 / 遭遇节点 / 投资策略 / BOSS简报的识别标志 + boss 简报片段判别与位面过渡 OCR(共享文案「点击空白处继续」不作跨画面判据,排他单一源 = [boss_briefing.md](boss_briefing.md) §1);位面简报不在切换链上,不列。
 
 ## 2. 画面形态声明
 
@@ -49,7 +49,7 @@
 | 出口 | 判定 | 语义 |
 |---|---|---|
 | `terminal_lobby` | 「货币战争-大厅.标识-创业指南」 | 团灭终局链终点(「返回货币战争」落点)→ round_success 交外循环大厅收尾分支(运行收尾/分配器/存档装配写端在彼处,不随 op 化迁移;对局循环终止) |
-| `back_to_loop` | 完成白名单 `cw_screen_battle_wait.py::SETTLE_COMPLETION_ANCHORS` 任一(判定本体 = 同文件 `hit_settle_completion_anchor`;备战单 id_mark/补给/遭遇节点/投资策略/BOSS简报识别标志)+ boss 简报片段判别 + 位面过渡 OCR(带 boss 排他) | 「已回备战系画面」宽到达判定 → 返回主循环全分支重判;白名单后的面板就位判定由循环判定序承接,不在本 op 承诺内 |
+| `back_to_loop` | 完成白名单:框架认出已回到备战(`current_prep_screen`,清单 = 备战家族 + 奇遇介绍浮层 + 商店面板)∨ `cw_screen_battle_wait.py::SETTLE_COMPLETION_ANCHORS` 任一(判定本体 = 同文件 `hit_settle_completion_anchor`;补给/遭遇节点/投资策略/BOSS简报识别标志)∨ boss 简报片段判别 ∨ 位面过渡 OCR(带 boss 排他) | 「已回备战系画面」宽到达判定 → 返回主循环全分支重判;白名单后的面板处置由循环分发承接,不在本 op 承诺内 |
 | bail | 未知帧超 `UNKNOWN_BAIL_N` | round_fail 交兜底链(超时兜底语义) |
 
 外循环 `on_result` 回调 = 战斗宽限守卫域(留外循环):`_settle.saw_settlement` → `_battle_ts=None`(窗口关,watch 恢复);`_battle_wait_active=False` 标志清除出口归一(白名单/终局/bail 都清)。

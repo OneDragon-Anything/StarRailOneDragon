@@ -454,8 +454,8 @@ class CwScreenPrep(CwOperation):
             # node,不落段3——处置性质(跨画面切屏 + until 判效)与段3 内联
             # a/c(本屏点击零验证交回)不同类,结构仲裁 = screen-op.md §1
             # 独立处置 node(迭代 2026-11-20-cw-p0-chain design §2.3-D);
-            # 判定单一源 = prep_anchors_hit 同款第三形态(kernel/cw_obs_core,
-            # 禁散写)。未命中 = 同 node 内 fallthrough 到 a 查(现役段1
+            # 判定 = 独立档的「按钮-选择主角」区(该画面档的识别标志之一)。
+            # 未命中 = 同 node 内 fallthrough 到 a 查(现役段1
             # 同款)。
             self._prep_substate = 'select_hero'
             return self.round_success(SELECT_HERO_SUBSTATE_STATUS, wait=0)

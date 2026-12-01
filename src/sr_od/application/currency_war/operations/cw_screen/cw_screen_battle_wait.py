@@ -51,6 +51,8 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.currency_war_config import CurrencyWarConfig
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     CW_BLANK_CLICK_RECT,
+    PREP_INTRO_OVERLAY_SCREENS,
+    PREP_PANEL_SCREENS,
     area_center,
 )
 from sr_od.application.currency_war.kernel.cw_strategy_session import strategy_state_of
@@ -72,7 +74,6 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_settlement_ob
     report_settlement_frame,
 )
 from sr_od.context.sr_context import SrContext
-from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_performance import (
@@ -84,28 +85,37 @@ if TYPE_CHECKING:
 
 
 #: 结算完成判据白名单(③段出口判定单一源;语义 = 「已回备战系画面」的
-#: 到达判定(宽;面板就位判定由循环判定序承接)。位面简报不在切换链上
+#: 到达判定(宽;面板处置由循环判定序承接)。位面简报不在切换链上
 #: (仅入场出现一次),不列。BOSS简报识别标志 = 阵营徽记
-#: 模板(OCR 标题误读免疫)。
+#: 模板(OCR 标题误读免疫)。备战系那一项不在表里——判据 = 框架认出备战家族画面或
+#: 压在备战上的面板 / 浮层,清单见 :data:`PREP_ARRIVAL_EXTRA_SCREENS`。
 SETTLE_COMPLETION_ANCHORS: tuple[tuple[str, str], ...] = (
-    ('货币战争-备战', '备战标识-购买经验'),
     ('货币战争-补给', '标识-补给阶段'),
     ('货币战争-遭遇节点', '标识-遭遇节点'),
     ('货币战争-投资策略', '标识-请选择投资策略'),
     ('货币战争-BOSS简报', '标识-阵营徽记'),
 )
+#: 「已回到备战」判据里,备战家族之外还算作到达的画面:压在备战上的奇遇介绍浮层与
+#: 三个商店面板(金币商店 / 开拓商店 / 黑市商店)。它们都在备战界面上头,出现 = 战斗
+#: 已经结束、备战界面已经回来;面板和浮层的处置归主循环。
+PREP_ARRIVAL_EXTRA_SCREENS: tuple[str, ...] = (
+    *PREP_INTRO_OVERLAY_SCREENS, *PREP_PANEL_SCREENS)
 
 
-def hit_settle_completion_anchor(op: SrOperation, screen) -> bool:
+def hit_settle_completion_anchor(op: CwOperation, screen) -> bool:
     """结算完成判据白名单任一命中(③段出口判定;本模块单一源)。
 
-    备战用底部单个区域「备战标识-购买经验」(非 id_mark;宽到达判定,循环备战
-    分支另有两个区域同帧的精判,此处不重复)。BOSS简报识别标志 = 阵营徽记模板(OCR 误读免疫);
+    备战系 = 框架认画面(``op.current_prep_screen``,画面清单 = 备战家族 +
+    :data:`PREP_ARRIVAL_EXTRA_SCREENS`;宽到达判定,面板 / 浮层的处置归主循环)。
+    BOSS简报识别标志 = 阵营徽记模板(OCR 误读免疫);
     「强敌」片段判别为识别标志 miss 的兜底(判别单一源见
     cw_screen_boss_briefing)——boss 帧完成判定结束本次访问循环阶段一身份接管。
     位面过渡识别标志(boss 局每位面开始出现一次;boss 简报帧已在上方排他
     ——共享文案不误判为本白名单项)。
     """
+    if op.current_prep_screen(
+            screen, extra_screens=PREP_ARRIVAL_EXTRA_SCREENS) is not None:
+        return True
     for _scr, _area in SETTLE_COMPLETION_ANCHORS:
         if op.round_by_find_area(screen, _scr, _area,
                                  crop_first=False).is_success:

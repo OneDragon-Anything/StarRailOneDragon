@@ -1,0 +1,62 @@
+# 压在备战上的商店面板收回(prep_panel_close · 货币战争-备战-开拓商店 / 货币战争-备战-黑市商店)
+
+> 代码 = `operations/cw_screen/cw_screen_pioneer_shop_close.py::CwScreenPioneerShopClose`、`operations/cw_screen/cw_screen_black_market_close.py::CwScreenBlackMarketClose`。职责:主循环认出压在备战界面上的商店面板时,先把面板收回、结束本次访问,下一帧回备战分支。路径根 = `src/sr_od/application/currency_war/`。
+
+两个面板的共同点:面板在时备战界面已经在底下,但点击落不到备战界面上(开拓商店面板的遮罩吃点击、锁住出战钮;黑市商店面板盖住棋盘上半部),备战 op 在它上面跑不了——所以它们不算备战,主循环按画面身份派本篇两个 op。
+
+## 1. 分发判定
+
+- 阶段一身份分发(两画面都登记在 `kernel/cw_dispatch_tables.py::CW_DISPATCH_SCREENS`;分发结构 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2):
+  - 「货币战争-备战-开拓商店」(开拓银轨凑够两人时游戏自动弹出一次)→ `CwScreenPioneerShopClose`,journal 名「开拓商店收起」;
+  - 「货币战争-备战-黑市商店」(翡翠在场上时每进一个新节点自动弹出)→ `CwScreenBlackMarketClose`,journal 名「黑市商店关闭」。
+- 两个 journal 名都在 `FAIL_STREAK_NON_CLEARING_JOURNALS`(清理型:收回面板不改变对局内容,成功不清连续失败计数窗);op 失败 → 外循环 `on_fail_retry` 重试,连续失败达 `OP_FAIL_REDISPATCH_LIMIT` 停局。
+- 画面档:`currency_war_battle_prep_pioneer_shop.yml`(识别标志「标识-开拓商店」)、`cw_prep_black_market.yml`(识别标志 黑市主理人 / 招牌商品 / 轮换商品)。
+
+## 2. 画面形态声明
+
+**空决策形态**(不问策略器)。单 node、`round_wait` 循环推进,每轮三步:
+
+1. 落地复查:面板标题(开拓商店 =「标识-开拓商店」;黑市 =「标识-黑市主理人标题」)不在 → 面板已收起,`round_success` 结束本次访问(一次没点标题就不在 = 派发后画面已切走,同样算结束);
+2. 点击计数已到 `MAX_CLICKS` → `round_fail`,状态文案「…点了 N 次…仍在(关不掉)」——框架的「点击恒成功但面板恒不消失」是 `round_wait` 无界,本 op 自设封顶;
+3. 点一次 → `round_wait(1.5)`,下一轮复查。
+
+两个 op 的点击动作不同:
+
+| op | 点击 | 动作本体 |
+|---|---|---|
+| `CwScreenPioneerShopClose` | 画面左缘的开拓银轨徽记(y 随羁绊面板浮动,带内模板定位) | 委托 `operations/actions/cw_toggle_shop_panel.py::CwToggleShopPanel(screen_name=开拓商店)`——agent 经 MCP 收店也是这个 op,徽记定位单一源;它失败(徽记不在场)→ 本 op `round_fail`,状态文案带它的状态 |
+| `CwScreenBlackMarketClose` | 「货币战争-备战-黑市商店.区域-空白关闭」中心(纯定位区) | `round_by_find_and_click_area` |
+
+开拓商店的**首开空池锁住态**(面板无关闭钮、徽记不渲染,只有消费一发商品才解锁)点不到徽记 → op 显式失败 → 主循环连续失败达上限停局。bot 不使用开拓商店、不代买解锁。
+
+sim 不建模这两个面板(后端画面身份不会答出这两屏),两个 op 在 sim 不可达。
+
+## 3. 观察面
+
+无 report 接口、零 GameState 写端:只判面板标题在不在。
+
+## 4. 动作面
+
+无动作 op:收回动作由画面 op 内置(见 §2 表)。
+
+## 5. 终结与交回
+
+面板标题消失 → `success` 结束本次访问,返回主循环重新识别画面(下一帧 = 备战家族画面 → 备战分支;或战后自动展开的金币商店 → 商店访问路径)。
+
+## 6. 状态上报面
+
+无。
+
+## 7. 子态与 overlay
+
+本 op 自身即面板处理件;底层屏返回主循环重新判定。
+
+## 8. 守卫与防线
+
+点击次数封顶 `MAX_CLICKS`(见 §2);外环连续失败上限(见 §1)。`node_max_retry_times` 只消费框架异常路径。
+
+## 9. 遥测与测试面
+
+- journal op 名 = 「开拓商店收起」/「黑市商店关闭」;frame_tag = `overlay_pioneer_shop` / `overlay_black_market`。
+- 测试:`sr-od-test/test/sr_od/application/currency_war/operations/cw_screen/test_cw_screen_pioneer_shop_close.py`、`…/test_cw_screen_black_market_close.py`(harness 剧本:点一次面板消失 / 进来时面板已不在 / 点不到徽记 / 点满仍在);分发 = `…/operations/test_cw_loop_prep_claim.py`。
+- 画面知识与玩家操作 = 玩家 skill `sr-od-currency-war` 的画面文档(货币战争-备战-开拓商店 / 货币战争-备战-黑市商店)。

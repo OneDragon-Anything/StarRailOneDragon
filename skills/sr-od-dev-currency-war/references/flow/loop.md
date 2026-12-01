@@ -20,7 +20,7 @@ loop()(@operation_node,预算 = node_max_retry_times,值见代码;cw_loop.py::Cw
   │   └─ round>1 ∨ plane>1 → 恢复对局标记 + 接管观察态失效(遥测 record_exogenous)
   ├─ 阶段一 画面身份分发(§2)→ 命中即派发并返回主循环
   ├─ 阶段三 特殊规则(无独立画面档/身份不可表达,§2)
-  ├─ 阶段二 备战表面默认分支(双识别标志同帧命中 + 横幅守卫;进入序见 §3)
+  ├─ 阶段二 备战分支(框架认画面:备战家族四画面 + 压在备战上的奇遇介绍浮层;横幅守卫;进入序见 §3)
   ├─ 战斗窗(战斗窗标志位 ∨ 帧级识别标志)→ CwScreenBattleWait
   ├─ 「下一步」→ CwScreenNextButton
   └─ 全不命中 → _handle_unknown_fallback()(guards.md)
@@ -62,14 +62,21 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
     道具详情弹窗(OCR'聘用书')
     消耗品浮层(OCR'消耗品'∧'拖动到')
     阿哈装备选择(备战档'标识-简易装备',固定策略=点第 1 件,申报)
-阶段二 备战表面默认分支(两个区域同帧命中:'备战标识-购买经验'(非 id_mark,代码直接取区域做证据) ∧ ('按钮-出战' ∨
-    '按钮-跳过';第二识别标志免战子态双形态——「按钮-跳过」为定位识别标志非
-    id_mark,免战帧身份归免战独立档;横幅中间态守卫:OCR'请选择投资策略'
+阶段二 备战分支(框架认画面 = CwOperation.current_prep_screen:当前帧被认成备战家族四画面之一
+    〔kernel/cw_obs_core.py::PREP_FAMILY_SCREENS:备战 / 免战 / 选择主角 / 茶歇预告〕,或压在
+    备战上的奇遇介绍浮层〔PREP_INTRO_OVERLAY_SCREENS,其画面档识别标志含备战底屏的
+    「备战阶段」〕;各画面档识别标志全中才算,sim 由后端画面身份回答。不按某个区域的
+    文字判——满级时「购买经验」显示成「满级」。横幅中间态守卫:OCR'请选择投资策略'
     lcs 0.8 在场 → round_wait 等展开)
-    双识别标志同帧命中 → game state 登记兜底清空(本轮分发未接住任何 pending 条目
+    认出备战 → game state 登记兜底清空(本轮分发未接住任何 pending 条目
      → 整列清;识别到弹窗屏不清——多弹窗条目逐个存活;sim 不走本清,呈现即
      消费由后端收尾)
     → CwScreenPrep 备战单轮(进入序见 §3)
+    压在备战上的商店面板不算备战(面板在时点击落不到备战界面上),由阶段一按画面身份
+    派发:开商店 → 商店访问路径;开拓商店 → CwScreenPioneerShopClose(点左缘徽记收回,
+    面板标题消失才算收完;首开空池锁住态收不回 → 显式失败);黑市商店 →
+    CwScreenBlackMarketClose(点面板外空白关闭)。两个收面板 op 都是清理型(连续失败
+    计数窗不清零,FAIL_STREAK_NON_CLEARING_JOURNALS)。
 战斗窗(战斗窗标志 _battle_wait_active ∨ 帧级识别 _frame_in_battle_window)
     → CwScreenBattleWait
 大厅收尾分支(id_mark 行'标识-创业指南')→ 对局收尾(§7)
@@ -77,22 +84,22 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
 兜底 全不命中 → _handle_unknown_fallback(guards.md)
 ```
 
-- **弹窗两屏经阶段一身份分发(出战点击后的弹窗帧接盘)**:出战单击原子发出后渲染的两类真弹窗均已登记 `CW_DISPATCH_SCREENS`——「货币战争-未达上限警告」→ `CwScreenDeployNotFull`(勾「本局不再提示」+ 确认)、「货币战争-提示-前台无角色」→ `CwScreenNoFrontHint`(确认,零恢复动作);弹窗在场时备战两识别标志同帧仍可见,但身份分发先于备战分支命中——弹窗帧由独立弹窗 op 接住,备战分支不受遮蔽影响。
+- **弹窗两屏经阶段一身份分发(出战点击后的弹窗帧接盘)**:出战单击原子发出后渲染的两类真弹窗均已登记 `CW_DISPATCH_SCREENS`——「货币战争-未达上限警告」→ `CwScreenDeployNotFull`(勾「本局不再提示」+ 确认)、「货币战争-提示-前台无角色」→ `CwScreenNoFrontHint`(确认,零恢复动作);弹窗在场时底下的备战界面还在,但身份分发先于备战分支命中——弹窗帧由独立弹窗 op 接住,备战分支不受遮蔽影响。
 - **链形 dispatch 分支(投资环境链)**:经统一包装两次 dispatch(环境 op → 等待 1-1),链级计数与出口透传契约见 [guards.md](guards.md) §1;链形透传分支(3c)不经连续失败重派上限的既有申报不变。
-- **清单排除项与理由**:备战(部署态/补给 revisit 按钮/攻略位移使右上角羁绊面板 id_mark 区不可靠 → 双识别标志默认分支)、补给锁定(其「返回补给阶段」按钮在普通战斗节点 revisit 备战同样出现)、道具详情弹窗(道具名可变无固定身份)/消耗品浮层/阿哈装备(无独立画面档,阶段三特殊规则)。
+- **清单排除项与理由**:备战家族四画面与压在备战上的奇遇介绍浮层(归阶段二按框架认画面认领,见 §3)、补给锁定(其「返回补给阶段」按钮在普通战斗节点 revisit 备战同样出现)、道具详情弹窗(道具名可变无固定身份)/消耗品浮层/阿哈装备(无独立画面档,阶段三特殊规则)。
 - **语料纪律(分发身份准入)**:每画面身份须两向验证——本画面全部已存档实机帧 True + 堆叠底图/兄弟画面帧 False(验证脚手架 = 测试仓 screens/ + is_target_screen 离线批跑)。
 - **兜底增设判据**:未建档保存的故障形态不作兜底理由——不为无法追溯的形态预建兜底,身份 miss 的真实帧走未知兜底保留证据,证据入库后再议加固。
 
-## 3. 备战表面默认分支的进入序
+## 3. 备战分支的进入序
 
-> 本分支已坍缩为纯识别派发:备战交互三段链(返回投资策略点击/接管局探测+锁定直出战/补给分流)已迁 `CwScreenPrep` 特殊流程段(观察 node 段1 子态识别四查 + 决策动作 node 段3 三处置,迭代 2026-11-18-prep-special-flow;画面 op 侧形态细则见 screen-op.md「备战(CwScreenPrep)特殊」行),以下为 as-built。合成确认浮层是备战的子态(不是独立画面),也由 `CwScreenPrep` 自行处置——观察 node 顶部的优先分支;浮层在场的帧备战两识别标志照样同帧命中,同样被派到本分支。
+> 本分支已坍缩为纯识别派发:备战交互三段链(返回投资策略点击/接管局探测+锁定直出战/补给分流)已迁 `CwScreenPrep` 特殊流程段(观察 node 段1 子态识别四查 + 决策动作 node 段3 三处置,迭代 2026-11-18-prep-special-flow;画面 op 侧形态细则见 screen-op.md「备战(CwScreenPrep)特殊」行),以下为 as-built。合成确认浮层是备战的子态(不是独立画面),也由 `CwScreenPrep` 自行处置——观察 node 顶部的优先分支;浮层在场的帧画面身份仍是备战,同样被派到本分支。压着奇遇介绍浮层的备战帧同样认领到本分支,浮层由 op 的入口清场关掉。
 
 **动作发出决策不在本分支**:达标帧的发出决策宿主 = mandate_v1 决策链最先检查的发出点(`decide_prep_screen` 入口消费 kernel `readiness_launch_decision`;出战就绪帧产受限商店访问意图或 `StartBattle` 终点意图,随派发的备战访问 op 落执行;判据与语义 = ../strategy/14_p1_consume_arms.md §9.6/§11.10)。
 
 1. **横幅中间态守卫**:OCR「请选择投资策略」lcs 0.8 在场 → round_wait 等展开(选卡页展开中零可交互元素,不处理);
-2. 双识别标志识别(`prep_anchors_hit`)同帧命中 → 兜底清 `_fallback_clear_pending`(本轮分发未接住任何 pending 条目 → 整列清;识别到弹窗屏不清——多弹窗条目逐个存活;sim 不走本清);
+2. 框架认画面(`CwOperation.current_prep_screen`,清单 = 备战家族 + 奇遇介绍浮层;茶歇预告形态〔右下钮是「幕后茶歇」〕同样是备战家族,照常认领,出战动作只认「出战 / 跳过」两钮、在这种帧上显式失败交回)→ 兜底清 `_fallback_clear_pending`(本轮分发未接住任何 pending 条目 → 整列清;识别到弹窗屏不清——多弹窗条目逐个存活;sim 不走本清);
 3. **max_rounds 停点**:已跑满 → 停止点分两种模式(判据 = `env_config.is_debug`,读取点单点 = 停点段):debug 模式 → round_success 停在备战画面(保留对局现场供采样检查);非 debug 模式 → 以 `STATUS_HANDOFF_PREFIX` 前缀文本交出,app 交接节点走 exit 清场退局回大厅(弃局),重开由下一次 app 运行承载。**停点先于派发,子态帧不再处置**——候选挂起、锁定不确认、返回按钮不点,直接停在画面;停点语义 =「停在备战画面、不跑备战单轮」,子态处置属备战交互(已归画面 op)。停点重跑场景的旧「探测失活」形态已由每次运行重建判据消解(重建容器 `opened_via='takeover'`,接管局的商店可开性探测照跑);
-4. 派发 `CwScreenPrep` 备战单轮(`on_result` 回调不变)。合成确认浮层在场的帧在 op 内走优先分支(识别 → 上报浮层读数 → 策略器 `decide_synthesis_overlay` → 确认/取消动作 op → 终结交回);其他子态帧在 op 内走特殊流程:观察 node 段1 四查(0 锁定确认态〔含段3b retry 耗尽后主循环重派发的重入帧,直达出战段〕/ a 返回按钮 / b 接管局探测 / c 补给分流)+ 决策动作 node 段3 三处置(点返回 / `prep_actions.py::locked_resume_sync_and_battle` 同步步骤+出战 / 点「返回补给阶段」),细则见 screen-op.md「备战(CwScreenPrep)特殊」行。**交回契约与失败链**:子态处置均以 round_success 交回(wait 2/3/2);锁定出战未执行 → op 内 retry 保锁(框架预算每访问 1 首跑+3 重试=4 次),耗尽 → 访问 fail → 外循环连续失败计数限 5 次重派发,至多约 20 次出战尝试,≪ 旧形态 loop 节点原地重试预算 400 次。**战斗窗置位统一由外循环 `_on_prep_round` 回调承载**:对一切 success 交回统一置 `_battle_ts` + `_battle_wait_active`(含返回按钮/补给出口的非出战交回——误置位由 CwScreenBattleWait 宽限等待 + 备战 id_mark 白名单兜底分流);出战意图由统一执行器 `prep_actions.py::launch_battle_unified` 落执行;
+4. 派发 `CwScreenPrep` 备战单轮(`on_result` 回调不变)。合成确认浮层在场的帧在 op 内走优先分支(识别 → 上报浮层读数 → 策略器 `decide_synthesis_overlay` → 确认/取消动作 op → 终结交回);其他子态帧在 op 内走特殊流程:观察 node 段1 四查(0 锁定确认态〔含段3b retry 耗尽后主循环重派发的重入帧,直达出战段〕/ a 返回按钮 / b 接管局探测 / c 补给分流)+ 决策动作 node 段3 三处置(点返回 / `prep_actions.py::locked_resume_sync_and_battle` 同步步骤+出战 / 点「返回补给阶段」),细则见 screen-op.md「备战(CwScreenPrep)特殊」行。**交回契约与失败链**:子态处置均以 round_success 交回(wait 2/3/2);锁定出战未执行 → op 内 retry 保锁(框架预算每访问 1 首跑+3 重试=4 次),耗尽 → 访问 fail → 外循环连续失败计数限 5 次重派发,至多约 20 次出战尝试,≪ 旧形态 loop 节点原地重试预算 400 次。**战斗窗置位统一由外循环 `_on_prep_round` 回调承载**:对一切 success 交回统一置 `_battle_ts` + `_battle_wait_active`(含返回按钮/补给出口的非出战交回——误置位由 CwScreenBattleWait 宽限等待 + 完成判据〔框架认出已回到备战〕兜底分流);出战意图由统一执行器 `prep_actions.py::launch_battle_unified` 落执行;
 5. **环让位重入契约**:备战分支处理完(含弹窗让路)必须以 return 结束本轮,下一轮从循环顶重新识别画面,不在同一轮里直接再进备战分支。
 
 ## 4. 轮次推进
@@ -100,7 +107,7 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
 轮 = 一次"备战环 → 出战 → 战斗 → 结算"。推进信号:
 
 - 出战成功:`_battle_ts = monotonic()`(战斗窗口宽限计时起点,宽限常量 `BATTLE_WATCH_GRACE_S` 覆盖战斗全程)+ `_battle_wait_active=True`;
-- 结算:CwScreenBattleWait 完成判据白名单(备战取'备战标识-购买经验'单区域宽判定,该区域非 id_mark——免战帧亦恒在;两个区域同帧的精判归循环备战分支职责);`saw_settlement` → `_battle_ts=None`;
+- 结算:CwScreenBattleWait 完成判据白名单(备战系 = 框架认出备战家族画面、压在备战上的奇遇介绍浮层、或压在备战上的商店面板〔`CwOperation.current_prep_screen` + `cw_screen_battle_wait.py::PREP_ARRIVAL_EXTRA_SCREENS`:战后回到备战时商店自动展开、进新节点时黑市商店自动弹出〕;其余 = 补给 / 遭遇节点 / 投资策略 / BOSS简报的识别标志);`saw_settlement` → `_battle_ts=None`;
 - **节点推进(外循环零写点)**:序号前进唯一动作入口 = kernel `report_node_advance`——战斗节点终结 = `CwOpSettleConfirm` 转移证据后上报 settle_confirm;补给节点终结 = 出战动作上报 supply_finish(宿主参数 = `CwActionStartBattleParam`;补给选卡确认不推进)。观察 id_mark 确认 = 画面 op 观察 node(`CwScreenPrep` 备战顶栏 / `CwScreenSupplyNode` 补给屏节点条 → kernel `observe_node_anchor`)。外循环与观察上报链均不写推进字段;
 - 轮计数 `_settle.rounds_done`(SettlementState;max_rounds 停点消费);
 - 节点真值来自备战画面的观察:备战入口全量观察的调用点(`cw_screen_prep.py::_write_prep_node_chain`)读节点行,写入槽序表与位面节点记录字段。

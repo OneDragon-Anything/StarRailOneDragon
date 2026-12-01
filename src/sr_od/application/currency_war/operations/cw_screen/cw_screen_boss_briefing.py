@@ -9,7 +9,7 @@ economy.md「恢复局商店锁死」条)。
 
 接入调用教训(实机走查已实测确认):主循环判定序无此分支时,boss 简报帧(横幅遮挡
 观察,SIFT 双空读)误落备战分支反复空转 598s(SENTINEL-STALL)——分支
-必须**先于备战两个识别标志同帧命中**。
+必须**先于阶段二的备战认领**(`CwOperation.current_prep_screen`,框架认画面)。
 
 形态(画面 op 两段式:观察 node → 决策动作 node,继承 CwOperation,
 轻屏统一形态):观察 node = 横幅门(徽记模板识别标志 miss → 「强敌」片段判别

@@ -27,7 +27,11 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_of,
 )
-from sr_od.application.currency_war.kernel.cw_obs_core import prep_anchors_hit
+from sr_od.application.currency_war.kernel.cw_obs_core import (
+    BLACK_MARKET_SCREEN_NAME,
+    PIONEER_SHOP_SCREEN_NAME,
+    PREP_INTRO_OVERLAY_SCREENS,
+)
 from sr_od.application.currency_war.kernel.cw_overlay_register import (
     clear_screen_changes,
 )
@@ -53,6 +57,9 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_aura_select i
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_battle_wait import (
     CwScreenBattleWait,
     SettlementState,
+)
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_black_market_close import (
+    CwScreenBlackMarketClose,
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_bookcard import (
     CwScreenBookcard,
@@ -107,6 +114,9 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_next_button i
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_no_front_hint import (
     CwScreenNoFrontHint,
+)
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_pioneer_shop_close import (
+    CwScreenPioneerShopClose,
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_plane_detail import (
     CwScreenPlaneDetail,
@@ -272,7 +282,8 @@ class CwLoop(CwOperation):
     建档 id_mark 组合)→ _dispatch_identity_screen 精确键派发;
     阶段三 特殊规则(无独立画面档/身份不可表达:道具详情/消耗品浮层/
     阿哈装备/BOSS 误读兜底/位面过渡误读兜底;互斥,顺序不影响结论);
-    阶段二 备战表面默认分支(两识别标志同帧命中 + 横幅中间态守卫)→ CwScreenPrep
+    阶段二 备战分支(框架认画面:备战家族四画面加压在备战上的奇遇介绍浮层;
+    横幅中间态守卫)→ CwScreenPrep
     备战单轮(观察→对账→决策→期望态→执行)→ 战斗窗(标志+帧识别标志)→
     「下一步」→ 未知兜底。
     """
@@ -314,7 +325,8 @@ class CwLoop(CwOperation):
     #: 运行时画面加载只读 _od_merged.yml;分文件改名后 merged 漏再生时,分支
     #: 阶段一身份分发画面清单(get_match_screen_name 过滤器;遍历序 = loader
     #: 序,非优先级——各画面身份经语料两向验证互不共命中,顺序不影响结论)。
-    #: 清单不含:备战(阶段二两识别标志同帧判定默认,扩展识别标志语料误杀)、补给锁定
+    #: 清单不含:备战家族四画面与压在备战上的奇遇介绍浮层(阶段二按框架认画面
+    #: 认领,见 loop 阶段二注释)、补给锁定
     #(按钮在普通节点 revisit 备战同样出现,补给锁定接入调用暂缓)、道具详情弹窗/
     #: 消耗品浮层/阿哈装备(无固定身份,阶段三特殊规则);策略/遭遇/主角/茶歇
     #: 锁定同属锁定族,已入清单,经 ``_LOCK_RETURN_AREAS`` 同一分支带参消费。
@@ -419,7 +431,7 @@ class CwLoop(CwOperation):
     def _fallback_clear_pending(self) -> None:
         """备战底屏兜底清空(overlay 生命周期契约②)。
 
-        识别回备战底屏(两识别标志同帧命中)= 本轮分发(两段式 + 全扫描)未接住任何
+        认出备战家族画面(含压着奇遇介绍浮层的备战;阶段二认领)= 本轮分发(两段式 + 全扫描)未接住任何
         pending 条目 → 整列清,判据假阳条目最多活到下一轮分发。识别到
         弹窗屏不清——多弹窗条目逐个存活,在补给/遭遇屏期间一直活着
         直到进备战弹出被接住;弹窗真出现时阶段一全扫描照常命中
@@ -1116,6 +1128,21 @@ class CwLoop(CwOperation):
                 _prep.visit_open_shop, journal_name='商店访问',
                 frame_tag='overlay_shop_open', wait=1.5, on_result=_on_shop_visit)
 
+        if name == PIONEER_SHOP_SCREEN_NAME:
+            # 压在备战上的商店面板:遮罩吃点击、锁住出战钮,备战 op 在它上面跑不了 →
+            # 点左缘徽记收回,下一帧回备战分支。首开空池锁住态收不回 → op 显式失败,
+            # 连续失败达上限停局(bot 不使用开拓商店、不代买解锁)。
+            return self._dispatch_screen_op(
+                CwScreenPioneerShopClose(self.ctx), journal_name='开拓商店收起',
+                frame_tag='overlay_pioneer_shop', wait=1.5, on_fail_retry=True)
+
+        if name == BLACK_MARKET_SCREEN_NAME:
+            # 翡翠在场上时每进一个新节点自动弹出,盖住棋盘上半部 → 点面板外空白收回,
+            # 下一帧回备战分支(关闭无损失,想看时从徽记随时再开)。
+            return self._dispatch_screen_op(
+                CwScreenBlackMarketClose(self.ctx), journal_name='黑市商店关闭',
+                frame_tag='overlay_black_market', wait=1.5, on_fail_retry=True)
+
         if name == '货币战争-提示-前台无角色':
             # 零恢复动作语义(op 内同申报):确认关弹窗即结束本次访问,不重部署
             # 不补发出;「前台无角色」根因处置归部署面决策,弹窗分支不自愈。
@@ -1373,12 +1400,10 @@ class CwLoop(CwOperation):
         # 独立建档的备战子态同理由屏名区分。合成确认浮层在场时备战的识别
         # 标志照样全中、屏名仍在 A 类,所以另加「浮层不在场」这一条:浮层帧
         # 停机位判否,交下方分发派备战画面 op 处置,处置完的下一帧才交还。
-        # 穿透式两识别标志同帧命中判定
-        # prep_anchors_hit(kernel/cw_obs_core)
-        # 已不用于本停机位(穿透语义会把「梦境交织共舞」这类盖住上半屏的弹窗帧误判干净备战立即
-        # 交还,与路由③互踢)——其本体不动,现役调用点仅阶段二备战认领
-        # 一处(prep_actions 出战前屏态复验消费点已随防线退役删除,
-        # 待跟进事项 §二.7⑤;语义分界 = exit_chain §3)。
+        # 本停机位与阶段二备战认领是两种语义:停机位只认「可以安全点门形退出」的
+        # 干净备战态(屏名 ∈ A 类且合成确认浮层不在场);阶段二认领的是「这帧是备战
+        # 家族画面,或压着奇遇介绍浮层的备战」,浮层由备战 op 的入口清场处置
+        # (语义分界 = exit_chain §3)。
         if self._stop_at_prep and is_exit_safe_prep_frame(self.ctx, screen):
             return self.round_success('已到可交还退出调度的备战态(含免战)')
 
@@ -1431,8 +1456,8 @@ class CwLoop(CwOperation):
         # 两向验证(本画面 fixture 全 True + 堆叠底图/兄弟帧 False)后顺序不影响结论。
         # 横幅中间态/动画帧身份天然 miss → 落阶段二/兜底等待
         #(用户裁定:展开动画不处理,等展开完成)。
-        # 清单不含:备战(部署态/补给revisit按钮/攻略位移使右上角与棋盘标签识别标志
-        # 不可靠,语料 18/57 误杀 → 阶段二两识别标志同帧判定默认)、补给锁定
+        # 清单不含:备战家族四画面(出战 / 跳过 / 选择主角 / 茶歇预告)与压在备战上的
+        # 奇遇介绍浮层(归阶段二按框架认画面认领,见阶段二注释)、补给锁定
         #(其按钮在普通战斗节点 revisit 备战同样出现,补给锁定接入调用暂缓的裁定延续)、
         # 道具详情弹窗(道具名可变无固定身份)/消耗品浮层/阿哈装备(无独立
         # 画面档)→ 三者走阶段三特殊规则。
@@ -1482,9 +1507,18 @@ class CwLoop(CwOperation):
         #  不作兜底理由——身份 miss 的真实帧走未知兜底停机留存证据,证据入库后
         #  再议加固;boss 帧排他保留在阶段一位面过渡身份分支。)
 
-        # ===== 阶段二:备战表面默认分支(两个区域同帧命中 = 购买经验∧出战;57/57 语料稳定) =====
-        # 备战不用身份判定:部署态/补给revisit按钮/攻略位移使扩展识别标志不可靠(语料
-        # 18/57 误杀)。横幅中间态守卫(用户裁定):横幅文案在场 =
+        # ===== 阶段二:备战分支(框架认画面) =====
+        # 认领判据 = 当前帧被框架认成备战家族画面之一(kernel/cw_obs_core.PREP_FAMILY_SCREENS:
+        # 备战 / 免战 / 选择主角 / 茶歇预告,四个画面档同布局、只在右下主按钮的文字上不同),
+        # 或压在备战上的奇遇介绍浮层(kernel/cw_obs_core.PREP_INTRO_OVERLAY_SCREENS:浮层出现
+        # = 备战界面已经在底下,画面档的识别标志含备战底屏的「备战阶段」;关闭归 CwScreenPrep
+        # 的入口清场)。判定走 CwOperation.current_prep_screen(各画面档的识别标志全中才算;
+        # sim 走后端画面身份),与开局面、等待 1-1、各画面 op 回备战的判法是同一个函数。
+        # 不按「某个区域的文字在不在」判:满级时左下角「购买经验」变成「满级」,拿这块当证据
+        # 会把满级备战帧判成非备战。
+        # 压在备战上的商店面板(金币商店 / 开拓商店 / 黑市商店)不算备战:面板在时点击落不到
+        # 备战界面上,由阶段一按画面身份先收回(kernel/cw_dispatch_tables.CW_DISPATCH_SCREENS)。
+        # 横幅中间态守卫(用户裁定):横幅文案在场 =
         # 选卡页展开中,零可交互元素,不处理等展开(OCR 走全图缓存零额外成本)。
         if self.round_by_ocr(screen, '请选择投资策略', lcs_percent=0.8).is_success:
             return self.round_wait(wait=1.0)
@@ -1492,23 +1526,10 @@ class CwLoop(CwOperation):
         # 1. 备战阶段 → 备战单轮 op(CwScreenPrep 单轮五段:观察→对账→决策→
         #    期望态→执行,结束本次访问本循环; P3b 返工定稿:内环已拆,外循环是
         #    唯一循环)。注:遭遇/武装箱选择 等 event overlay 已在阶段一身份分发处理。
-        # 画面判定 = **两个区域同帧命中**(「备战标识-购买经验」不作 id_mark——满级时文字
-        # 变成「满级」,当识别标志会让备战认不准;「按钮-跳过」定位识别标志非 id_mark,
-        # 标记它会破坏备战档身份):第一区域「备战标识-购买经验」(左下,conf 0.9999)
-        # + 第二区域「按钮-出战」(右,跨 shop 开/关子态恒在;单个区域在
-        # overlay 半开帧可从底层透出命中,prep.md
-        # §时序)∨「按钮-跳过」∨「按钮-选择主角」。第二识别标志三形态(出战/跳过/
-        # 选择主角):①免战子态(currency_war_prep.md「跳过(N/N)」按钮替换节):
-        # 免战牌激活的战斗节点出战按钮被「跳过」替换——只认出战则免战备战帧落
-        # 未知兜底,连续未识别触顶整局报废(sim 实证 seed 20261015);②选择主角
-        # 变体态(位面末 BOSS 战前强制环节,备战屏右下同位钮)——只认前两形态则
-        # 变体帧落未知兜底同款报废(机理与消解 = prep_anchors_hit docstring,
-        # 变体态处置 = CwScreenPrep 段1 第五查 + 独立处置 node)。两识别标志
-        # 同位区(rect 跳过略宽,覆盖「跳过(N/N)」计数文本,lcs 收紧 0.9);
-        # 误命中需同帧命中第一识别标志,仅备战系布局成立——「选择主角」钮与
-        # 出战/跳过同位同形,论证平移成立。判定单一源 =
-        # prep_anchors_hit(kernel/cw_obs_core,禁散写)。
-        if prep_anchors_hit(self, screen):
+        # 茶歇预告形态(下一节点是幕后茶歇,右下钮是「幕后茶歇」)同样是备战布局,照常认领;
+        # 出战动作只认「出战 / 跳过」两钮,这种帧上出战会显式失败交回本循环。
+        if self.current_prep_screen(
+                screen, extra_screens=PREP_INTRO_OVERLAY_SCREENS) is not None:
             self._fallback_clear_pending()
             # (原 PREP_SETTLE_S 子态稳定门 + _post_settle_auto_shop 自动开店判稳
             # 标志位已停用,:半开帧防护替身 = 单轮 op 清场 +
@@ -1517,7 +1538,7 @@ class CwLoop(CwOperation):
             # 补给分流)已迁 CwScreenPrep 特殊流程段(观察 node 段1 子态识别
             # 五查 + 选择主角处置 node(状态词条件边)+ 决策动作 node 段3 三
             # 处置;迭代 2026-11-18-prep-special-flow 与 2026-11-20-cw-p0-
-            # chain):本分支坍缩 = 识别(两识别标志)→ 兜底清 → 停点 → 派发。
+            # chain):本分支坍缩 = 识别(框架认画面)→ 兜底清 → 停点 → 派发。
             # 停点新语义(迭代设计 §2.2-4 申报):停点先于派发,三类子态不再
             # 处置(候选挂起、锁定不确认、返回按钮不点,直接停屏)。
             # 中断恢复的对局补采(boss+词缀)已迁 CwScreenPrep(§2.1/01-opening §2.1:
@@ -1560,11 +1581,11 @@ class CwLoop(CwOperation):
                     # 环入口分诊结束本次访问/bail 的返回由下轮重判自然分流——非出战返回帧
                     # 仍是备战画面,委托入口的帧识别标志不命中,标志却会错误置位?否:
                     # 标志只表达「出战已发出」,CwScreenBattleWait 对非战斗帧走宽限等待,
-                    # 白名单识别标志(备战两识别标志中单标志命中的宽判定)命中即 success 结束本次访问,零风险)。
+                    # 完成判据(框架认出已回到备战系画面,含战后自动展开的商店面板)命中即 success 结束本次访问,零风险)。
                     self._battle_wait_active = True
                 # 环让位重入契约(实机 P1-r6 bail ping-pong 修复):
                 # director 返回(含环入口分诊结束本次访问/事件 overlay bail)后**必经本
-                # return → 下轮 loop 顶全分支重判**(阶段一/阶段三 overlay 分支先于备战两识别标志同帧命中判定),
+                # return → 下轮 loop 顶全分支重判**(阶段一/阶段三 overlay 分支先于阶段二备战认领判定),
                 # 不在同一迭代内直接回备战分支/环。日志留痕 = 重入可观测
                 #(此前 bail↔重派静默,排障无从分辨「没重判」vs「判了没接住」)。
                 log.info('[cw-loop] 备战环返回(success=%s status=%s)→ 交回顶层分发'
