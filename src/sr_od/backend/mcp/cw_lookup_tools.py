@@ -170,7 +170,15 @@ class CwCharLookupOut(BaseModel):
 class CwTraitLayerInfo(BaseModel):
     """羁绊单档效果条目。"""
     layer: int = Field(description='档位序号;激活所需的计数按 count_mode 的口径算(人数、三星人数或恰好的人数)')
-    desc: str = Field(description='该档效果全文(官方原文透传)')
+    desc: str = Field(description='该档效果全文(富文本与属性图标已还原为纯文本,来源见外层 desc_source)')
+
+
+class CwTraitVariantInfo(BaseModel):
+    """局内随机多套规则羁绊的单套规则(如幻月游戏的愿力/经验/唱名)。"""
+    name: str = Field(description='规则名称(如「幻月游戏·愿力」)')
+    simple_desc: str = Field(description='该套规则总述')
+    layers: list[CwTraitLayerInfo] = Field(description='该套规则逐档效果(layer 升序)')
+    remarks: list[str] = Field(description='该套规则补充说明;空列表=无')
 
 
 class CwTraitInfo(BaseModel):
@@ -184,8 +192,14 @@ class CwTraitInfo(BaseModel):
                     'STAR3=上场至少 2 个成员、其中有三星成员才激活,每个三星成员开一档(全表仅千星商会)/'
                     'EXACT=上场人数恰好等于档位才亮(全表仅少女乐队)')
     members: list[str] = Field(description='全部成员角色名(注册表口径)')
-    layers: list[CwTraitLayerInfo] = Field(description='逐档效果(layer 升序)')
-    simple_desc: str = Field(description='官方总效果简述')
+    layers: list[CwTraitLayerInfo] = Field(description='逐档效果(layer 升序;多规则羁绊为各规则按档合并的汇总行,细则看 variants)')
+    simple_desc: str = Field(description='总效果简述')
+    remarks: list[str] = Field(description='补充说明(角色独立效果/内置实体与术语机制等,如【共舞】细节、【星槎】数值);空列表=无')
+    variants: list[CwTraitVariantInfo] = Field(
+        description='局内随机多套规则(仅幻月游戏这类开局随机规则的羁绊非空,每套一个条目);空列表=单一规则')
+    desc_source: str = Field(
+        description='文案来源:bwiki(BWIKI 羁绊页,玩家编辑站) / miyoushe_wiki(米游社 wiki 社区词条) / plaza(官方攻略广场)。'
+                    '骨架字段(编号/成员/档位/计数口径)恒为官方;文本按源优先级与档位门禁选取')
 
 
 class CwTraitLookupOut(BaseModel):
@@ -438,6 +452,17 @@ def lookup_cw_trait(
             members=list(t.members),
             layers=[CwTraitLayerInfo(layer=ly.layer, desc=ly.trait_desc) for ly in t.layers],
             simple_desc=t.simple_desc,
+            remarks=list(t.remarks),
+            variants=[
+                CwTraitVariantInfo(
+                    name=v.name,
+                    simple_desc=v.simple_desc,
+                    layers=[CwTraitLayerInfo(layer=vly.layer, desc=vly.trait_desc) for vly in v.layers],
+                    remarks=list(v.remarks),
+                )
+                for v in t.variants
+            ],
+            desc_source=t.desc_source,
         )
 
     if list_all:
@@ -722,10 +747,13 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按类型过滤返回全量羁绊(如「全部阵营羁绊」);需提供 kind_cn;默认 false')] = False,
     ) -> CwTraitLookupOut:
-        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争羁绊的静态定义——全部成员/逐档效果原文/激活计数口径(按人数、按三星人数或按恰好的人数)/类型(阵营/流派/独立)。
+        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争羁绊的静态定义——全部成员/逐档效果/补充说明(角色独立效果与内置实体机制)/局内多套规则(如幻月游戏)/激活计数口径(按人数、按三星人数或按恰好的人数)/类型(阵营/流派/独立)。
+
+        骨架字段(编号/类型/成员/档位/计数口径)恒为官方攻略广场数据;文案(simple_desc/layers/remarks/variants)按
+        BWIKI > 米游社 wiki > 攻略广场优先级并过档位校验选取,单条实际来源见 desc_source。
 
         决策用途:凑羁绊时确认「还差几人、差谁」(成员表)与「下一档值不值得追」
-        (逐档效果)。两种羁绊的档位不按人数到档就亮:千星商会要上场至少 2 个成员、
+        (逐档效果与 remarks 补充机制)。两种羁绊的档位不按人数到档就亮:千星商会要上场至少 2 个成员、
         其中有 3 星成员才激活,之后每多一个 3 星多亮一档;2 个以上、但没有 3 星的
         不激活(STAR3);少女乐队上场人数恰好是 1 或 4 才激活(EXACT)。画面左侧
         面板上的数字恒为上场人数:千星商会不到 3 星的成员也计 1。
