@@ -42,7 +42,7 @@ API_BASE = "https://wiki.biligame.com/sr/api.php"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 PAGE_PREFIX = "货币战争/"
 RETRIES = 3
-FETCH_INTERVAL_SECONDS = 0.3
+FETCH_INTERVAL_SECONDS = 2.0  # 逐页间隔;BWIKI 对连续 parse 限流(HTTP 567,冷却分钟级),0.3s/1.0s 实测都跑不完全量
 
 # 当前赛季节标题(换季手工改;页面多节时取该节,无任何赛季标题的页取「历史调整」前全文)。
 SEASON_SECTION = "入画奇航"
@@ -118,12 +118,15 @@ def fetch_manifest() -> list[str]:
     return pages
 
 
+def extract_wikitext(response: dict) -> str:
+    """parse API 响应 → wikitext 正文(成功响应无 retcode 字段,只有 ``parse.wikitext.*``;
+    缺 parse 节 = 接口层报错,按空串处理,缺口/守卫路径承接)。"""
+    return (response.get("parse", {}).get("wikitext", {}) or {}).get("*", "") or ""
+
+
 def fetch_page_wikitext(page_title: str) -> str:
     """单页 wikitext(parse API);接口报错按空串处理(缺口/守卫路径承接)。"""
-    d = api_get({"action": "parse", "page": page_title, "prop": "wikitext", "format": "json"})
-    if d.get("retcode") != 0:
-        return ""
-    return (d.get("parse", {}).get("wikitext", {}) or {}).get("*", "") or ""
+    return extract_wikitext(api_get({"action": "parse", "page": page_title, "prop": "wikitext", "format": "json"}))
 
 
 # ===== 名与解析层 =====
