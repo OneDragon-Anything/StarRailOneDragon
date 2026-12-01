@@ -41,8 +41,9 @@
 ### 3.1 角色域
 
 - 入口:`skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py`(产出:注册表段片段 `registry_chars_v<版本>.py` / 立绘模板 `character_avatar/` / 掉出名单 diff 报告 / `--check-only` 对拍;`--config <快照>` 离线读缓存、`--skip-templates` 跳过立绘模板步——只重跑数据面时用)。
+- BWIKI 数值层(货币战争逐星数值,`cw_chars_bwiki_data`):换季改 `gen_bwiki_chars.py` 的 `SEASON_SECTION` 再跑——在线首跑(567 限流被拦就等冷却重跑,只补缺页)→ 缺口报告三组信号(守卫违规/无标题页/动态尾缀)逐名过目 → `--check-only --pages-dir <本季快照>` 归零收尾;守卫违规轮不落数据文件(人工裁定后重跑);接口与页面形态见 sr-od-official-api 的货币战争一文。
 - 注册表 = `src/sr_od/application/currency_war/data/cw_chars.py`。官方段生成片段按两侧标记注释**整段替换**接入(标记与 `cw_chars.py` 官方段标记逐字一致,零人工补逗号;每条 `skills=(...)` 技能块一并重灌);`SYSTEM_UNITS` 系统单位段为实机采集人工维护,生成器不触碰。字段全官方镜像(cost/position/category_tags/羁绊三字段/is_expert/is_hide/skills 从配置照抄;skills = `CharacterSkill` 名/前台后台/分类标签/原文,各星级段原文相同只存一份),角色名经 `canon()` 归一(U+2022→U+00B7;产出段含 • 直接报错)。
-- 验收:`--check-only` 片段 vs config 对拍归零(含 skills)——无需例外清单(注册表为官方多条 1:1 镜像);`DISTINCT_CARDS_PER_COST` 从注册表派生自动跟上;`cw_char_lookup` 任一角色能返回 `skills`(重启 server 后实调)。
+- 验收:`--check-only` 片段 vs config 对拍归零(含 skills)——无需例外清单(注册表为官方多条 1:1 镜像);`DISTINCT_CARDS_PER_COST` 从注册表派生自动跟上;`cw_char_lookup` 任一角色能返回 `skills`(重启 server 后实调);新角色还要能返回 `base_skills`——常规技能对接(`knowledge/cw_char_base_skills.py`)按角色名对常规角色表,对不上、又没在那边登记为「给不出」的,`test_cw_char_base_skills` 报红。
 
 ### 3.2 羁绊域
 
@@ -122,7 +123,7 @@
 
 **最易漏项 = 万金油角色名单**(策略「恒囤名单」,常量 `CROSS_LINE_KEEP_NAMES`,单一源 = `strategies/impl/mandate_v1/protection.py`):数据依据 = `docs/game/currency_war/research/stage_transitions.md` Q1 表——重跑 = 用新版本帖重算三阶段统计 → 对照新旧「全程留用层」 → 更新常量并同步文档依据描述。凡从 `stage_transitions.md` 派生的其他策略立场常量同批重核。
 
-**玩家 skill 玩法指引跟着版本变**:知识层重跑以后,玩家 skill `sr-od-currency-war` 的玩法指引可能和新知识对不上。哪些要改、怎么改,由用户定。其中阵容攻略有先后(用户定):先把过渡阵容直通线的攻略写完,再写别的阵容。写一篇阵容攻略的流程(先写哪一篇、聚类、粗读写粗略版、逐篇细读、吸收进正稿)、细读文件的格式、使用占比怎么数,规矩都在本 skill 的 `references/写阵容攻略的流程.md`;攻略成品长什么样在玩家 skill `sr-od-currency-war` 的 `design/阵容攻略怎么写.md`。写的时候,正稿草稿、出处记录、细读文件都放在 `.temp/tracking/currency-war/` 下面,按赛季分文件夹(分在追踪目录的下一层)。写一篇攻略用到的脚本如下,用法写在各脚本开头:`skills/sr-od-dev-currency-war/scripts/plaza_fetch.py`(从攻略广场拉官方配置和攻略帖)、`skills/sr-od-dev-currency-war/scripts/plaza_merge.py`(把新拉的攻略帖并进正式数据,重新拉取以后跑)、`skills/sr-od-dev-currency-war/scripts/gen_plaza_digest.py`(照攻略的原始记录生成逐帖摘要,给聚类和细读用)、`skills/sr-od-dev-currency-war/scripts/plaza_cluster_carry.py`(按最后当核心机制的角色聚类攻略帖)、`skills/sr-od-dev-currency-war/scripts/gen_plaza_read_files.py`(给一帖生成细读文件,开头的材料填好:头部、作者写的说明、三份上场名单、终局装备、主角光环;已有的细读文件可以只把开头的材料换成最新的;一篇攻略的统计也由它出)。
+**玩家 skill 玩法指引跟着版本变**:知识层重跑以后,玩家 skill `sr-od-currency-war` 的玩法指引可能和新知识对不上。哪些要改、怎么改,由用户定。其中阵容攻略有先后(用户定):先把过渡阵容直通线的攻略写完,再写别的阵容。写一篇阵容攻略的流程(先写哪一篇、聚类、粗读写粗略版、逐篇细读、吸收进正稿)、细读文件的格式、使用占比怎么数,规矩都在本 skill 的 `references/写阵容攻略的流程.md`;攻略成品长什么样在玩家 skill `sr-od-currency-war` 的 `design/阵容攻略怎么写.md`。写的时候,正稿草稿、出处记录、细读文件都放在 `.temp/tracking/currency-war/` 下面,按赛季分文件夹(分在追踪目录的下一层)。写一篇攻略用到的脚本如下,用法写在各脚本开头:`skills/sr-od-dev-currency-war/scripts/plaza_fetch.py`(从攻略广场拉官方配置和攻略帖)、`skills/sr-od-dev-currency-war/scripts/plaza_merge.py`(把新拉的攻略帖并进正式数据,重新拉取以后跑)、`skills/sr-od-dev-currency-war/scripts/gen_plaza_digest.py`(照攻略的原始记录生成逐帖摘要,给聚类和细读用)、`skills/sr-od-dev-currency-war/scripts/plaza_cluster_carry.py`(按最后当核心机制的角色聚类攻略帖)、`skills/sr-od-dev-currency-war/scripts/gen_plaza_read_files.py`(给一帖生成细读文件,开头的材料填好:头部、作者写的说明、三份上场名单、终局装备、主角光环;已有的细读文件可以只把开头的材料换成最新的;一篇攻略的统计也由它出)、`skills/sr-od-dev-currency-war/scripts/lint_comp_guide.py`(正稿写好了先跑它:对着看字面就能查的写法规矩检查,报哪一行违反了哪条)。
 
 ### 4.5 挂账板交接
 
