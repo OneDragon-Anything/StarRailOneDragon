@@ -3,7 +3,7 @@
 用法(项目根运行;接口细节与模板结构沉淀在 sr-od-official-api 的
 ``references/米游社/货币战争.md``「BWIKI 货币战争角色页」节,本 docstring 只写用法):
 
-    # 在线首跑(拉页名清单 + 逐页抓取,快照落 .debug/):
+    # 在线首跑(拉页名清单 + 批量 revisions 抓全量,快照落 .debug/):
     uv run python skills/sr-od-dev-currency-war/scripts/gen_bwiki_chars.py
     # 离线重跑(读快照,不联网):
     uv run python skills/sr-od-dev-currency-war/scripts/gen_bwiki_chars.py \
@@ -42,7 +42,7 @@ API_BASE = "https://wiki.biligame.com/sr/api.php"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 PAGE_PREFIX = "货币战争/"
 RETRIES = 3
-FETCH_INTERVAL_SECONDS = 2.0  # 逐页间隔;BWIKI 对连续 parse 限流(HTTP 567,冷却分钟级),0.3s/1.0s 实测都跑不完全量
+FETCH_INTERVAL_SECONDS = 2.0  # 批次间隔;BWIKI 对连续单页 parse 限流(HTTP 567,冷却分钟级),改批量 revisions 后全程仅 2 批
 
 # 当前赛季节标题(换季手工改;页面多节时取该节,无任何赛季标题的页取「历史调整」前全文)。
 SEASON_SECTION = "入画奇航"
@@ -99,7 +99,14 @@ _TITLE_VARIANT_RE = re.compile(r"技能组标题\S*\d+$")
 # 防跨嵌套错配;实抓坑例 = 托帕&账账页「{{颜色|受到的{{效果说明|追加攻击}}伤害提高描述2|50%}}」,
 # 贪婪正则会吃掉模板前半、留下半截残迹)。未知模板不动,剥不净的残留由守卫拦下。
 _INNERMOST_KNOWN_TEMPLATE_RE = re.compile(r"\{\{(颜色|效果说明)\|([^{}]*)\}\}")
-_FILE_LINK_RE = re.compile(r"\[\[文件:[^\]]*\]\]")
+# 颜色模板参数1(色名)的已知取值(61 页快照全量扫描 1428 处:描述2/描述/description2);
+# 坏形态 = 文案误写进参数1、色名挂在文案尾(托帕&账账页实抓「…伤害提高描述2|50%」),
+# 剥色名尾缀把文案与数值拼回,不丢效果正文。
+_KNOWN_COLOR_LABELS = ("描述2", "描述", "description2")
+# 文件链接 → 属性名还原:[[文件:货币战争-<属性>.png|…]] 的属性名在文件名里
+# (61 页快照全量扫描 19 处:身高/连击率/召唤力/同频;其中 5 处后缀已带同名文案,
+# 补名前先查后缀防重复)。裸剥成空串会把公式变量(15%+15%*身高)丢成残式。
+_FILE_LINK_RE = re.compile(r"\[\[文件:货币战争-([^|\]]+?)(?:\.png)?(?:\|[^\]]*)?\]\]")
 _LINK_TEXT_RE = re.compile(r"\[\[([^|\]]*)\|([^\]]*)\]\]")
 _LINK_PLAIN_RE = re.compile(r"\[\[([^\]|]*)\]\]")
 _BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
@@ -143,13 +150,35 @@ def fetch_manifest() -> list[str]:
 
 def extract_wikitext(response: dict) -> str:
     """parse API 响应 → wikitext 正文(成功响应无 retcode 字段,只有 ``parse.wikitext.*``;
-    缺 parse 节 = 接口层报错,按空串处理,缺口/守卫路径承接)。"""
+    缺 parse 节 = 接口层报错,按空串处理,缺口/守卫路径承接)。单页 parse 是批量
+    revisions 的兜底通道(限流时的手工逐页形态),响应形态锁由测试维持。"""
     return (response.get("parse", {}).get("wikitext", {}) or {}).get("*", "") or ""
 
 
-def fetch_page_wikitext(page_title: str) -> str:
-    """单页 wikitext(parse API);接口报错按空串处理(缺口/守卫路径承接)。"""
-    return extract_wikitext(api_get({"action": "parse", "page": page_title, "prop": "wikitext", "format": "json"}))
+def fetch_pages_wikitext(page_titles: list[str]) -> dict[str, str]:
+    """批量取页面 wikitext(query revisions,一次最多 50 页)→ {页名: wikitext}。
+
+    BWIKI 对连续单页 parse 限流(HTTP 567,间隔 2.0s 仍跑不全量),批量 revisions
+    实测两次请求拉完全量;redirects=1 与 parse API 的重定向跟随语义一致。
+    缺页/接口层报错按空串处理(缺口/守卫路径承接,与单页抓取同口径)。
+    """
+    out: dict[str, str] = {}
+    redirects: dict[str, str] = {}
+    for i in range(0, len(page_titles), 50):
+        chunk = page_titles[i:i + 50]
+        d = api_get({
+            "action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main",
+            "titles": "|".join(f"{PAGE_PREFIX}{t}" for t in chunk),
+            "redirects": "1", "format": "json",
+        })
+        q = d.get("query", {})
+        for r in q.get("redirects") or []:
+            redirects[r["from"]] = r["to"]
+        for p in (q.get("pages") or {}).values():
+            revs = p.get("revisions")
+            out[p.get("title", "")] = revs[0]["slots"]["main"]["*"] if revs else ""
+        time.sleep(FETCH_INTERVAL_SECONDS)
+    return {t: out.get(redirects.get(t, t), "") for t in page_titles}
 
 
 # ===== 名与解析层 =====
@@ -287,13 +316,42 @@ def parse_params(template_text: str) -> dict[str, str]:
     return params
 
 
+def _render_known_template(m: re.Match) -> str:
+    """已知模板 → 纯文本:参数2起为正文,参数1为色名。
+
+    标准形(「颜色|描述2|50%」/「效果说明|基础概率」)取末段;坏形(文案误写进
+    颜色参数1、色名挂尾)剥色名尾缀拼回「文案+数值」。未知色名按标准形取末段
+    (语料全量为已知色名,新色名出现时该形态仍正确)。
+    """
+    parts = m.group(2).split("|")
+    value = parts[-1]
+    head = "|".join(parts[:-1]).strip()
+    if head in _KNOWN_COLOR_LABELS:
+        return value
+    for label in _KNOWN_COLOR_LABELS:
+        if head.endswith(label):
+            return head[: -len(label)] + value
+    return value
+
+
+def _render_file_link(m: re.Match) -> str:
+    """文件链接 → 属性名(取自文件名);后缀紧邻同名文案时不补,防「身高身高」。"""
+    name = m.group(1)
+    if m.string[m.end(): m.end() + len(name)] == name:
+        return ""
+    return name
+
+
 def clean_rich(text: str) -> str:
-    """富文本剥净(已知模板由内向外替换到不动点,再剥链接/br/余 HTML;残留由守卫拦)。"""
+    """富文本剥净(已知模板由内向外替换到不动点,再还原文件链接/剥链接/br/余 HTML;
+    残留由守卫拦)。颜色模板还原文案(标准形取参数2;坏形剥色名尾缀拼回,托帕&账账页
+    实抓);效果说明取模板参数;文件链接按文件名还原属性名,后缀已带同名时不补
+    (花火页实抓形态)。"""
     prev = None
     while prev != text:
         prev = text
-        text = _INNERMOST_KNOWN_TEMPLATE_RE.sub(lambda m: m.group(2).split("|")[-1], text)
-        text = _FILE_LINK_RE.sub("", text)
+        text = _INNERMOST_KNOWN_TEMPLATE_RE.sub(_render_known_template, text)
+        text = _FILE_LINK_RE.sub(_render_file_link, text)
         text = _LINK_TEXT_RE.sub(r"\2", text)
         text = _LINK_PLAIN_RE.sub(r"\1", text)
         text = _BR_RE.sub("\n", text)
@@ -684,6 +742,7 @@ def run(page_dir: Path | None, check_only: bool) -> int:
 
     fetched_at = time.strftime("%Y%m%d")
     offline = page_dir is not None
+    pages_wikitext: dict[str, str] = {}  # 页名 → wikitext(仅在线模式预取全量;离线逐名读快照)
     if offline:
         try:
             manifest_data = json.loads((page_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -699,6 +758,7 @@ def run(page_dir: Path | None, check_only: bool) -> int:
         (page_dir / "manifest.json").write_text(
             json.dumps({"pages": manifest, "fetched_at": fetched_at}, ensure_ascii=False, indent=1),
             encoding="utf-8")
+        pages_wikitext = fetch_pages_wikitext(manifest)
 
     entries: list[dict] = []
     gaps: list[tuple[tuple[str, int], str]] = []
@@ -723,8 +783,7 @@ def run(page_dir: Path | None, check_only: bool) -> int:
             violations.append(f"{name}:快照缺页({snap_file.name}),离线模式不联网")
             continue
         else:
-            wikitext = fetch_page_wikitext(f"{PAGE_PREFIX}{page_title}")
-            time.sleep(FETCH_INTERVAL_SECONDS)
+            wikitext = pages_wikitext.get(page_title, "")
             snap_file.write_text(
                 json.dumps({"title": page_title, "wikitext": wikitext}, ensure_ascii=False, indent=1),
                 encoding="utf-8")
