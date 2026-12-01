@@ -15,14 +15,14 @@ area_list:
   - 725
   - 505
   - 1660
-  - 585
+  - 640
 - area_name: 读区-奇遇气泡
   area_type: none
   pc_rect:
   - 660
   - 345
-  - 1065
-  - 405
+  - 1450
+  - 410
 - area_name: 读区-奇遇标题
   area_type: text
   id_mark: true
@@ -52,3 +52,10 @@ area_list:
   - 120
   text: 备战阶段
   lcs_percent: 0.5
+- area_name: 读区-伙伴名
+  area_type: none
+  pc_rect:
+  - 520
+  - 580
+  - 685
+  - 635

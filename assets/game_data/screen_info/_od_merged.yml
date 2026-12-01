@@ -4157,14 +4157,14 @@
     - 725
     - 505
     - 1660
-    - 585
+    - 640
   - area_name: 读区-奇遇气泡
     area_type: none
     pc_rect:
     - 660
     - 345
-    - 1065
-    - 405
+    - 1450
+    - 410
   - area_name: 读区-奇遇标题
     area_type: text
     id_mark: true
@@ -4194,6 +4194,13 @@
     - 120
     text: 备战阶段
     lcs_percent: 0.5
+  - area_name: 读区-伙伴名
+    area_type: none
+    pc_rect:
+    - 520
+    - 580
+    - 685
+    - 635
 - screen_id: currency_war_battle_prep_aura_adventure_detail
   screen_name: 货币战争-备战-主角光环与奇遇详情
   pc_alt: false
