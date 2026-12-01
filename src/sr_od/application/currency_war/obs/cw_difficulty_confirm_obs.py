@@ -37,7 +37,7 @@ ENEMY_DIFFICULTY_AREA: str = '文本-敌人难度'
 CURRENT_LOCK_AREA: str = '标识-当前档位锁定'
 
 _RANK_EXACT_RE = re.compile(r'A(\d+)(?:-(\d+))?')
-_RANK_EMBEDDED_RE = re.compile(r'(?<![A-Za-z0-9])(A\d+(?:-\d+)?)(?![0-9-])')
+_RANK_EMBEDDED_RE = re.compile(r'(?<![A-Za-z0-9])(A\d+(?:-\d+)?)(?![A-Za-z0-9-])')
 _DIGITS_RE = re.compile(r'\d+')
 
 
@@ -73,11 +73,13 @@ def parse_selected_difficulty(texts: list[str]) -> str:
 
 
 def parse_positive_int(texts: list[str]) -> int | None:
-    """从纯数字文字段中取首个整数;无纯数字段返回 ``None``(不从杂字里硬抠数字)。"""
+    """从纯数字文字段中取首个正整数(> 0);无有效正整数返回 ``None``(不从杂字里硬抠数字,也拒收 0)。"""
     for t in texts:
         s = (t or '').strip()
         if _DIGITS_RE.fullmatch(s):
-            return int(s)
+            val = int(s)
+            if val > 0:
+                return val
     return None
 
 
@@ -99,7 +101,7 @@ def pick_tier_number(
     candidates: list[OcrMatchResult] = []
     for h in hits:
         s = (h.data or '').strip()
-        if not _DIGITS_RE.fullmatch(s):
+        if not _DIGITS_RE.fullmatch(s) or int(s) <= 0:
             continue
         if lock_rect is not None and _center_in(h, lock_rect):
             continue
