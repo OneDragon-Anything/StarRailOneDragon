@@ -14,8 +14,9 @@ BWIKI 数值层)、``cw_traits_data``(羁绊)、
 他该站哪一排:``skills`` = 「角色赋能」,官方攻略广场 config 的描述镜像(各星级段
 相同只给一份;只讲是干什么的,不含属性数值——属性数值看游戏内角色详情面板);
 ``base_skills`` = 角色在常规玩法里的技能(``cw_char_base_skills`` 对接官方 wiki
-镜像);``bwiki`` = 货币战争里的逐星数值(``cw_chars_bwiki_data``,BWIKI 角色页
-镜像——玩家编辑站,可能滞后于版本;BWIKI 没填的角色为 None)。
+镜像);``bwiki`` = 货币战争里的逐星数值列表(``cw_chars_bwiki_data``,BWIKI 角色页
+镜像——玩家编辑站,可能滞后于版本;按费用档各一条,多费用角色如星神★阿哈按 4/5/7 费
+各有一块;BWIKI 没填的角色为空列表)。
 角色赋能加在本体技能上,站前台的角色照常用本体技能。本族给到的是决策
 静态面(费用/羁绊/站位/定位标签/技能原文)。
 
@@ -121,8 +122,9 @@ class CwBwikiSideInfo(BaseModel):
 
 
 class CwBwikiInfo(BaseModel):
-    """单个角色的 BWIKI 数值块。BWIKI(玩家编辑站,不是官方数据)抓的页面原文,可能滞后于版本或与游戏实际有出入;
+    """单个角色单个费用档的 BWIKI 数值块。BWIKI(玩家编辑站,不是官方数据)抓的页面原文,可能滞后于版本或与游戏实际有出入;
     官方文字(skills/base_skills)讲技能干什么,这块补货币战争里的逐星数值。"""
+    cost: int = Field(description='对应费用档(与 costs 对齐;多费用角色如星神★阿哈按档各有一块)')
     sides: list[CwBwikiSideInfo] = Field(description='已填侧(页面顺序)')
     eidolons: list[str] = Field(
         description='货币战争星魂 1-6 原文(顺序=序号);空列表=页面未填')
@@ -153,9 +155,10 @@ class CwCharInfo(BaseModel):
     base_skills: list[CwBaseSkillInfo] = Field(
         description='角色在常规玩法里的技能(普攻/战技/终结技/天赋等)。站前台时照常用的就是这套,角色赋能加在它上面;'
                     '货币战争专属、常规玩法里没有的角色(如帕姆王)和系统赠送单位为空列表')
-    bwiki: CwBwikiInfo | None = Field(
-        default=None,
-        description='BWIKI 的货币战争数值块;None = BWIKI 还没填这个角色(名单见数据文件 GAPS),上方官方原文照旧可用')
+    bwiki: list[CwBwikiInfo] = Field(
+        default_factory=list,
+        description='BWIKI 的货币战争数值块列表(按费用升序,多费用角色如星神★阿哈按档各有一块;'
+                    '空列表 = BWIKI 还没填这个角色或系统赠送单位,名单见数据文件 GAPS,上方官方原文照旧可用)')
 
 
 class CwCharLookupOut(BaseModel):
@@ -311,38 +314,43 @@ def _base_skill_infos(name: str) -> list[CwBaseSkillInfo]:
     return [CwBaseSkillInfo(tag=s.tag, name=s.name, desc=s.desc) for s in get_char_base_skills(name)]
 
 
-def _bwiki_info(name: str) -> CwBwikiInfo | None:
-    """角色名 → BWIKI 数值块(键集外 = GAPS 无数据角色 → None;系统单位不走本函数也不在键集)。"""
-    char = BWIKI_CHARS.get(name)
-    if char is None:
-        return None
-    return CwBwikiInfo(
-        sides=[CwBwikiSideInfo(
-            title=s.title,
-            skills=[CwBwikiSkillInfo(name=sk.name, tag=sk.tag, situation=sk.situation, desc=sk.desc)
-                    for sk in s.skills])
-            for s in char.sides],
-        eidolons=list(char.eidolons),
-        light_cone_name=char.light_cone_name,
-        light_cone_desc=char.light_cone_desc,
-        stats=[[k, v] for k, v in char.stats],
-        page=char.page,
-    )
+def _bwiki_infos(name: str, costs: list[int]) -> list[CwBwikiInfo]:
+    """(角色名, 费用升序表) → BWIKI 数值块列表(键集外 = GAPS 无数据条目跳过;系统单位不走本函数也不在键集)。"""
+    out: list[CwBwikiInfo] = []
+    for cost in costs:
+        char = BWIKI_CHARS.get((name, cost))
+        if char is None:
+            continue
+        out.append(CwBwikiInfo(
+            cost=char.cost,
+            sides=[CwBwikiSideInfo(
+                title=s.title,
+                skills=[CwBwikiSkillInfo(name=sk.name, tag=sk.tag, situation=sk.situation, desc=sk.desc)
+                        for sk in s.skills])
+                for s in char.sides],
+            eidolons=list(char.eidolons),
+            light_cone_name=char.light_cone_name,
+            light_cone_desc=char.light_cone_desc,
+            stats=[[k, v] for k, v in char.stats],
+            page=char.page,
+        ))
+    return out
 
 
 def _merge_char_entries(name: str) -> list[CwCharInfo]:
     """按规范名合并同名多档条目(星神★阿哈 4/5/7 → costs=[4,5,7] 单条)。
 
     多档 skills 全同(生成器同名多档守卫保证),取首档;任一档 is_expert/is_hide
-    即置真(既有口径)。常规技能按角色名取,和费用档无关。
+    即置真(既有口径)。常规技能按角色名取,和费用档无关;bwiki 按费用档逐档取齐。
     """
     same_name = [c for c in CHARACTERS if c.name == name]
     if not same_name:
         return []
     first = same_name[0]
+    costs = sorted({c.cost for c in same_name})
     return [CwCharInfo(
         name=first.name,
-        costs=sorted({c.cost for c in same_name}),
+        costs=costs,
         position=first.position,
         category_tags=list(first.category_tags),
         factions=list(first.factions),
@@ -353,7 +361,7 @@ def _merge_char_entries(name: str) -> list[CwCharInfo]:
         system_note='',
         skills=_skill_infos(first.skills),
         base_skills=_base_skill_infos(name),
-        bwiki=_bwiki_info(name),
+        bwiki=_bwiki_infos(name, costs),
     )]
 
 
@@ -364,7 +372,7 @@ def _system_unit_info(name: str, note: str) -> CwCharInfo:
         category_tags=[], factions=[], schools=[],
         independent='', is_expert=False, is_hide=False,
         system_note=note, skills=[], base_skills=[],
-        bwiki=None,
+        bwiki=[],
     )
 
 
@@ -691,12 +699,12 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         不含属性数值——属性数值看游戏内角色详情面板。系统赠送单位(投资策略送的
         召唤物类)也在查询域(costs=[0] 标记,前两块技能都为空)。
 
-        ``bwiki`` 块补货币战争里的逐星数值:按星级分档的百分数(如 72%/90%/130%/202%
-        对应 1-4 星)、状况行、货币战争星魂 1-6、专属光锥、逐星属性;前台、后台数值
-        不同,分别看 sides 里对应侧。来源 = BWIKI(玩家编辑站,不是官方数据),页面
-        原文照抄,可能滞后于版本或与游戏实际有出入;官方文字(skills/base_skills)讲
-        技能干什么,bwiki 讲货币战争里逐星多少。None = BWIKI 还没填这个角色(名单见
-        数据文件 GAPS),官方原文照旧可用。
+        ``bwiki`` 块列表补货币战争里的逐星数值:按费用档各一条(多费用角色如星神★阿哈按 4/5/7 费
+        各有一块,每块带 cost 字段),含按星级分档的百分数(如 72%/90%/130%/202% 对应 1-4 星)、
+        状况行、货币战争星魂 1-6、专属光锥、逐星属性;前台、后台数值不同,分别看 sides 里对应侧。
+        来源 = BWIKI(玩家编辑站,不是官方数据),页面原文照抄,可能滞后于版本或与游戏实际有出入;
+        官方文字(skills/base_skills)讲技能干什么,bwiki 讲货币战争里逐星多少。空列表 = BWIKI
+        还没填这个角色(名单见数据文件 GAPS),官方原文照旧可用。
 
         与 ``cw_trait_lookup``/``cw_equip_lookup`` 分工:本工具查角色;查羁绊档位效果
         走 ``cw_trait_lookup``;查装备效果配方走 ``cw_equip_lookup``;查对局动态(商店

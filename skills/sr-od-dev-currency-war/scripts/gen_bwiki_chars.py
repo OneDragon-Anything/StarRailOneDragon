@@ -71,6 +71,9 @@ ANCHOR_DESC_EXCEPTIONS: dict[str, dict[str, str]] = {
     "海瑟音": {
         "前台": "施放终结技后，结界的物理持续伤害效果倍率永久提高。每次触发结界的物理持续伤害效果时，都会恢复能量。当前倍率提高：0%",
     },
+    "星神★阿哈": {
+        "前台": "积攒【幻月之力】，成为星神！星神★阿哈持有的【欢愉万相】也会使我方后台「欢愉」命途升格，随着费用的提高，其欢愉技可造成更多伤害且战技可提供更多增益。",
+    },
 }
 
 # 间隔号三种写法(·•・)跨形态归一:比对时全部剥除(归一实测 61 规范名 = 2 别名 +
@@ -92,8 +95,6 @@ _HEADING_RE = re.compile(r"^(=+)\s*([^=\n]+?)\s*=+\s*$", re.M)
 _DYNAMIC_TAIL_LINE_RE = re.compile(r"^(?:当前|基础)[^\n]*：")
 # 组标题参数名变体(页面笔误形态,如云璃页「技能组标题输出2」;单变体可确定恢复,记警告)
 _TITLE_VARIANT_RE = re.compile(r"技能组标题\S*\d+$")
-# 多费用档主模板的结构比较面(组内容语义参数;费用/站位/推荐装备等档间本就不同,不比)
-_PAYLOAD_KEY_RE = re.compile(r"技能组(?:标题|描述)?\d+$|星魂\d+描述$|专光名称$")
 # 富文本剥净:已知模板由内向外替换到不动点(只匹配最内层、花括号内无更深 {{ 的已知模板,
 # 防跨嵌套错配;实抓坑例 = 托帕&账账页「{{颜色|受到的{{效果说明|追加攻击}}伤害提高描述2|50%}}」,
 # 贪婪正则会吃掉模板前半、留下半截残迹)。未知模板不动,剥不净的残留由守卫拦下。
@@ -206,10 +207,10 @@ def select_season_text(wikitext: str) -> tuple[str, str]:
     return text, "untitled"
 
 
-def find_templates(text: str, template_name: str) -> list[str]:
-    """选中文本内全部 ``{{模板名|…}}`` 全文(花括号与 [[ ]] 配平;模板名须全字匹配,
-    防「货币战争/角色」误吞「货币战争/角色/技能」前缀)。"""
-    results: list[str] = []
+def find_template_spans(text: str, template_name: str) -> list[tuple[int, int, str]]:
+    """选中文本内全部 ``{{模板名|…}}`` 的 ``(start, end, 全文)``(花括号与 [[ ]] 配平;
+    模板名须全字匹配,防「货币战争/角色」误吞「货币战争/角色/技能」前缀)。"""
+    results: list[tuple[int, int, str]] = []
     open_token = "{{" + template_name
     pos = 0
     while True:
@@ -240,9 +241,14 @@ def find_templates(text: str, template_name: str) -> list[str]:
                     break
                 continue
             i += 1
-        results.append(text[idx:end])
+        results.append((idx, end, text[idx:end]))
         pos = end
     return results
+
+
+def find_templates(text: str, template_name: str) -> list[str]:
+    """选中文本内全部 ``{{模板名|…}}`` 全文(薄包装 ``find_template_spans``)。"""
+    return [span_text for _, _, span_text in find_template_spans(text, template_name)]
 
 
 def parse_params(template_text: str) -> dict[str, str]:
@@ -297,57 +303,16 @@ def clean_rich(text: str) -> str:
 # ===== 单页解析 =====
 
 
-def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[str, str],
-               costs: set[int], position: str) -> dict:
-    """单页解析 + 守卫全量收集 → 页面结果 dict(不抛异常,违规走 violations)。
-
-    official_by_fb: front_back → 官方角色赋能 desc(守卫⑥锚;同名多档全同取首见);
-    costs: 该名全部费用档(费用警告辅助信号);position: 注册表站位(守卫④)。
-    """
-    result: dict = {
-        "name": name, "page": page_title, "entry": None, "violations": [],
-        "warnings": [], "gap": None, "untitled": False, "partial": False,
-    }
-    violations = result["violations"]
-
-    selected, branch = select_season_text(wikitext)
-    if branch == "stale":
-        result["gap"] = "停在旧赛季"
-        return result
-    if branch == "untitled":
-        result["untitled"] = True
-
-    mains = find_templates(selected, "货币战争/角色")
-    if len(mains) == 0:
-        violations.append("守卫①:主模板 0 个(须恰 1)")
-        return result
-    params = parse_params(mains[0])
-    if len(mains) > 1:
-        # 多费用档页的结构形态(星神★阿哈 4/5/7 每档一块主模板):组内容语义参数全同 → 取首见
-        # 记警告;各档数值不同 = 真实的「每档一张逐星表」,单块数据模型不承载 → 转缺口
-        # (取首见会把低费数值误导到高费场景;要按档出数属设计修订,另立)。
-        first_payload = {k: v for k, v in params.items() if _PAYLOAD_KEY_RE.fullmatch(k)}
-        tiers_differ = False
-        for other in mains[1:]:
-            other_payload = {k: v for k, v in parse_params(other).items() if _PAYLOAD_KEY_RE.fullmatch(k)}
-            if other_payload != first_payload:
-                tiers_differ = True
-        if tiers_differ:
-            result["gap"] = f"多费用档各档数值不同({len(mains)} 块主模板,单块模型不承载)"
-            return result
-        result["warnings"].append(
-            f"多费用档主模板 {len(mains)} 个(费用={params.get('费用', '?')}),组内容全同取首见")
-    details = find_templates(selected, "货币战争/角色/详情")
+def _parse_block(name: str, page_title: str, cost: int, params: dict[str, str],
+                 block_text: str, official_by_fb: dict[str, str], position: str,
+                 violations: list[str], warnings: list[str]) -> tuple[dict | None, bool]:
+    """解析单个主模板区块(对应一个费用档) → (entry 或 None, 是否部分填写)。"""
+    details = find_templates(block_text, "货币战争/角色/详情")
     if len(details) > 1:
         violations.append(f"守卫①:详情模板 {len(details)} 个(至多 1)")
-    cones = find_templates(selected, "货币战争/角色/后台星魂光锥")
+    cones = find_templates(block_text, "货币战争/角色/后台星魂光锥")
     if len(cones) > 1:
         violations.append(f"守卫①:星魂光锥模板 {len(cones)} 个(至多 1)")
-
-    # 费用警告(辅助信号,不报错;跨季/错页信号,锚 = 瓦尔特零和博弈节费用 5 vs 注册表 1)
-    page_cost_raw = params.get("费用", "").strip()
-    if page_cost_raw.isdigit() and int(page_cost_raw) not in costs:
-        result["warnings"].append(f"费用不一致:页面 {page_cost_raw} vs 注册表 {sorted(costs)}(跨季/错页信号)")
 
     # 逐组解析(技能组标题N / 技能组N;未填组不产出)
     sides: list[dict] = []
@@ -360,7 +325,7 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
             variants = [k for k in params if _TITLE_VARIANT_RE.fullmatch(k) and k.endswith(str(n))]
             if len(variants) == 1:
                 title_raw = params[variants[0]].strip()
-                result["warnings"].append(
+                warnings.append(
                     f"组{n}标题参数名变体「{variants[0]}」,取值「{title_raw}」(页面笔误,人工过目信号)")
         entries_raw = [
             parse_params(t) for t in find_templates(params.get(f"技能组{n}", ""), "货币战争/角色/技能")
@@ -398,19 +363,22 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
                 if not official or not bwiki_desc.startswith(official):
                     expected = ANCHOR_DESC_EXCEPTIONS.get(name, {}).get(title_raw)
                     if expected is not None and bwiki_desc == expected:
-                        result["warnings"].append(
+                        warnings.append(
                             f"守卫⑥出入例外({title_raw}):页面原文与官方有出入,已人工核对登记(页面改齐后可删例外)")
                     else:
                         violations.append(
                             f"守卫⑥:{title_raw}组描述与官方原文前缀不匹配"
                             f"(页面错档或官方改文 BWIKI 未跟;官方=「{official[:40]}」,页面=「{bwiki_desc[:40]}」)")
+                        n += 1
+                        continue
+                    sides.append({"title": title_raw, "skills": filled})
                 else:
                     tail = bwiki_desc[len(official):].strip()
                     anchor_ok = True
                     if tail:
                         tail_lines = [line for line in tail.splitlines() if line.strip()]
                         if all(_DYNAMIC_TAIL_LINE_RE.match(line) for line in tail_lines):
-                            result["warnings"].append(f"跨源锚动态尾缀({title_raw}):「{tail}」")
+                            warnings.append(f"跨源锚动态尾缀({title_raw}):「{tail}」")
                         else:
                             violations.append(
                                 f"守卫⑥:{title_raw}组描述超出部分含非「当前…：…」型内容:「{tail[:60]}」")
@@ -418,8 +386,7 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
                     if anchor_ok:
                         sides.append({"title": title_raw, "skills": filled})
         n += 1
-    if sides and unfilled_groups:
-        result["partial"] = True  # 部分填写:缺口报告记「部分」,不影响键集
+    partial = bool(sides and unfilled_groups)
 
     # 专属光锥(名字取主模板或光锥模板;描述住光锥模板)
     cone_params = parse_params(cones[0]) if cones else {}
@@ -454,32 +421,113 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
             break
 
     if not sides:
-        result["gap"] = "空壳"
-        return result
-    result["entry"] = {
+        return None, False
+    return {
         "name": name,
+        "cost": cost,
         "sides": sides,
         "eidolons": eidolons,
         "light_cone_name": light_cone_name,
         "light_cone_desc": light_cone_desc,
         "stats": stats,
         "page": page_title,
+    }, partial
+
+
+def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[str, str],
+               costs: set[int], position: str) -> dict:
+    """单页解析 + 守卫全量收集 → 页面结果 dict(不抛异常,违规走 violations)。
+
+    多费用档页(星神★阿哈 4/5/7 切换板每档一块主模板 + 紧随详情模板)按主模板起止切块,
+    逐块解析出 ``entries``(按 cost 升序),与 ``cw_chars.CHARACTERS`` 的 ``(name, cost)`` 对齐。
+    official_by_fb: front_back → 官方角色赋能 desc(守卫⑥锚;同名多档全同取首见);
+    costs: 该名全部费用档;position: 注册表站位(守卫④)。
+    """
+    result: dict = {
+        "name": name, "page": page_title, "entries": [], "violations": [],
+        "warnings": [], "gap": None, "untitled": False, "partial": False,
     }
+    violations = result["violations"]
+    warnings = result["warnings"]
+
+    selected, branch = select_season_text(wikitext)
+    if branch == "stale":
+        result["gap"] = "停在旧赛季"
+        return result
+    if branch == "untitled":
+        result["untitled"] = True
+
+    main_spans = find_template_spans(selected, "货币战争/角色")
+    if len(main_spans) == 0:
+        violations.append("守卫①:主模板 0 个(须至少 1)")
+        return result
+
+    # 单主模板取整段 selected(兼容详情/光锥写在主模板前后);多主模板按起止切块各属一档
+    if len(main_spans) == 1:
+        blocks = [(main_spans[0][2], selected)]
+    else:
+        blocks = [
+            (
+                main_spans[i][2],
+                selected[main_spans[i][0]: (main_spans[i + 1][0] if i + 1 < len(main_spans) else len(selected))],
+            )
+            for i in range(len(main_spans))
+        ]
+
+    single_tier_mode = len(blocks) == 1 and len(costs) == 1
+    seen_costs: set[int] = set()
+    entries: list[dict] = []
+    for main_text, block_text in blocks:
+        params = parse_params(main_text)
+        page_cost_raw = params.get("费用", "").strip()
+        if single_tier_mode:
+            tier_cost = next(iter(costs))
+            if page_cost_raw.isdigit() and int(page_cost_raw) != tier_cost:
+                warnings.append(
+                    f"费用不一致:页面 {page_cost_raw} vs 注册表 {sorted(costs)}(跨季/错页信号)")
+        else:
+            if not page_cost_raw.isdigit():
+                violations.append(f"守卫①:多费用档块缺少合法「费用」参数(页面=「{page_cost_raw}」)")
+                continue
+            tier_cost = int(page_cost_raw)
+            if tier_cost not in costs:
+                violations.append(
+                    f"守卫①:费用 {tier_cost} 不在注册表费用档 {sorted(costs)} 内")
+                continue
+            if tier_cost in seen_costs:
+                violations.append(f"守卫①:费用 {tier_cost} 主模板重复")
+                continue
+            seen_costs.add(tier_cost)
+
+        entry, partial = _parse_block(
+            name, page_title, tier_cost, params, block_text,
+            official_by_fb, position, violations, warnings)
+        if entry is not None:
+            entries.append(entry)
+            if partial:
+                result["partial"] = True
+
+    entries.sort(key=lambda e: e["cost"])
+    if not entries:
+        result["gap"] = "空壳"
+        return result
+    result["entries"] = entries
     return result
 
 
 # ===== 渲染与写盘 =====
 
 
-def render_data_file(entries: list[dict], gaps: list[tuple[str, str]], fetched_at: str) -> str:
+def render_data_file(entries: list[dict], gaps: list[tuple[tuple[str, int], str]], fetched_at: str) -> str:
     """数据文件全文(纯文本渲染,repr 保证转义;生成物勿手编)。"""
     lines: list[str] = []
     lines.append('"""货币战争角色 BWIKI 数值层(BWIKI 角色页镜像;生成器产物勿手编)。')
     lines.append("")
     lines.append("**来源**:BWIKI(wiki.biligame.com/sr)「货币战争/<角色>」页,玩家编辑站——")
     lines.append("可能滞后于版本或与游戏实际有出入;官方文字(角色赋能 skills / 本体技能")
-    lines.append("base_skills)讲技能干什么,本文件补货币战争里的逐星数值。BWIKI 没填的角色")
-    lines.append("在 ``GAPS``(查角色时 bwiki 为 None 的名单就在这里)。")
+    lines.append("base_skills)讲技能干什么,本文件补货币战争里的逐星数值。主键为")
+    lines.append("``(规范名, 费用)``(与 ``cw_chars.CHARACTERS`` 对齐,多费用档角色如星神★阿哈")
+    lines.append("按档各存一条);BWIKI 没填的条目在 ``GAPS``。")
     lines.append("")
     lines.append(f"**抓取日期**: {fetched_at}(快照与重跑工序 = gen_bwiki_chars.py,版本更新")
     lines.append("换季改其 ``SEASON_SECTION``;接口细节沉淀在 sr-od-official-api 的货币战争一文)。")
@@ -507,8 +555,9 @@ def render_data_file(entries: list[dict], gaps: list[tuple[str, str]], fetched_a
     lines.append("")
     lines.append("@dataclass(frozen=True)")
     lines.append("class BwikiChar:")
-    lines.append('    """单个货币战争角色的 BWIKI 数值块(join 键 = name = 注册表规范名)。"""')
+    lines.append('    """单个货币战争角色单个费用档的 BWIKI 数值块(join 键 = (name, cost) 对齐 cw_chars.CHARACTERS)。"""')
     lines.append("    name: str                      # 规范名")
+    lines.append("    cost: int                      # 费用档(与 cw_chars.Character.cost 对齐)")
     lines.append("    sides: tuple[BwikiSide, ...]   # 已填组(页面顺序)")
     lines.append("    eidolons: tuple[str, ...]      # 货币战争星魂 1-6 原文(顺序=序号;空元组=页面未填)")
     lines.append("    light_cone_name: str           # 专属光锥名;空串=未填/无")
@@ -517,20 +566,20 @@ def render_data_file(entries: list[dict], gaps: list[tuple[str, str]], fetched_a
     lines.append("    page: str                      # BWIKI 页名(溯源)")
     lines.append("")
     lines.append("")
-    lines.append("BWIKI_CHARS: dict[str, BwikiChar] = {")
+    lines.append("BWIKI_CHARS: dict[tuple[str, int], BwikiChar] = {")
     for entry in entries:
-        lines.append(f"    {entry['name']!r}: {render_entry(entry)},")
+        lines.append(f"    ({entry['name']!r}, {entry['cost']!r}): {render_entry(entry)},")
     lines.append("}")
     lines.append("")
-    gap_comment = "; ".join(f"{n}({w})" for n, w in gaps) if gaps else "无"
-    lines.append(f"# BWIKI 无数据的规范名名单({gap_comment};键集不含,查角色 None 的名单)。")
+    gap_comment = "; ".join(f"{n}({c}费,{w})" for (n, c), w in gaps) if gaps else "无"
+    lines.append(f"# BWIKI 无数据的 (规范名, 费用) 名单({gap_comment};键集不含,查角色对应档为空)。")
     if gaps:
-        lines.append("GAPS: tuple[str, ...] = (")
-        for name, _why in gaps:
-            lines.append(f"    {name!r},")
+        lines.append("GAPS: tuple[tuple[str, int], ...] = (")
+        for (name, cost), _why in gaps:
+            lines.append(f"    ({name!r}, {cost!r}),")
         lines.append(")")
     else:
-        lines.append("GAPS: tuple[str, ...] = ()")
+        lines.append("GAPS: tuple[tuple[str, int], ...] = ()")
     lines.append("")
     lines.append(f"BWIKI_FETCHED_AT: str = {fetched_at!r}  # 快照抓取日期(溯源)")
     lines.append("")
@@ -556,10 +605,11 @@ def render_entry(entry: dict) -> str:
     ]
     stats_items = [f"({k!r}, {v!r})" for k, v in entry["stats"]]
     return (
-        "BwikiChar(name={n!r}, sides={sides}, eidolons={eido}, "
+        "BwikiChar(name={n!r}, cost={cost!r}, sides={sides}, eidolons={eido}, "
         "light_cone_name={lcn!r}, light_cone_desc={lcd!r}, stats={stats}, page={page!r})"
     ).format(
         n=entry["name"],
+        cost=entry["cost"],
         sides=tuple_literal(", ".join(sides_items)),
         eido=tuple_literal(", ".join(repr(e) for e in entry["eidolons"])),
         lcn=entry["light_cone_name"],
@@ -569,17 +619,17 @@ def render_entry(entry: dict) -> str:
     )
 
 
-def render_gap_report(gaps: list[tuple[str, str]], violations: list[str],
+def render_gap_report(gaps: list[tuple[tuple[str, int], str]], violations: list[str],
                       untitled: list[str], warnings: list[str], partial: list[str],
                       season: str, fetched_at: str) -> str:
     """缺口报告全文(四档缺口 + 三组人工过目信号;供人读,非消费面)。"""
     lines: list[str] = []
     lines.append(f"# BWIKI 货币战争角色 缺口报告(v{season} / {fetched_at})")
     lines.append("")
-    lines.append("## 缺口分档(键集外,工具返回 bwiki=None)")
+    lines.append("## 缺口分档(键集外,工具对应档为空)")
     lines.append("")
-    for name, why in gaps:
-        lines.append(f"- {name}:{why}")
+    for (name, cost), why in gaps:
+        lines.append(f"- {name}({cost}费):{why}")
     if not gaps:
         lines.append("- (无)")
     lines.append("")
@@ -619,7 +669,7 @@ def run(page_dir: Path | None, check_only: bool) -> int:
     roster: list[str] = []
     seen: set[str] = set()
     official_anchor: dict[str, dict[str, str]] = {}
-    costs_by_name: dict[str, set[int]] = {}
+    costs_by_name: dict[str, list[int]] = {}
     position_by_name: dict[str, str] = {}
     for char in CHARACTERS:
         if char.name not in seen:
@@ -628,7 +678,9 @@ def run(page_dir: Path | None, check_only: bool) -> int:
             position_by_name[char.name] = char.position
         for sk in char.skills:
             official_anchor.setdefault(char.name, {}).setdefault(sk.front_back, sk.desc)
-        costs_by_name.setdefault(char.name, set()).add(char.cost)
+        costs_by_name.setdefault(char.name, [])
+        if char.cost not in costs_by_name[char.name]:
+            costs_by_name[char.name].append(char.cost)
 
     fetched_at = time.strftime("%Y%m%d")
     offline = page_dir is not None
@@ -649,18 +701,20 @@ def run(page_dir: Path | None, check_only: bool) -> int:
             encoding="utf-8")
 
     entries: list[dict] = []
-    gaps: list[tuple[str, str]] = []
+    gaps: list[tuple[tuple[str, int], str]] = []
     violations: list[str] = []
     untitled_pages: list[str] = []
     warnings: list[str] = []
     partial_names: list[str] = []
     for name in roster:
+        char_costs = costs_by_name[name]
         page_title, err = resolve_page_name(name, manifest)
         if err:
             violations.append(f"{name}:{err}")
             continue
         if page_title is None:
-            gaps.append((name, "无页面"))
+            for c in char_costs:
+                gaps.append(((name, c), "无页面"))
             continue
         snap_file = page_dir / f"{name}.json"
         if snap_file.exists():
@@ -676,7 +730,7 @@ def run(page_dir: Path | None, check_only: bool) -> int:
                 encoding="utf-8")
         result = parse_page(
             name, page_title, wikitext, official_anchor.get(name, {}),
-            costs_by_name.get(name, set()), position_by_name.get(name, ""))
+            set(char_costs), position_by_name.get(name, ""))
         violations.extend(f"{name}({page_title}):{v}" for v in result["violations"])
         warnings.extend(f"{name}({page_title}):{w}" for w in result["warnings"])
         if result["untitled"]:
@@ -684,9 +738,15 @@ def run(page_dir: Path | None, check_only: bool) -> int:
         if result["violations"]:
             pass  # 违规页既不进键集也不进 GAPS——数据文件只在无违规的干净轮落盘,键/GAPS 不变式由这一点保证
         elif result["gap"]:
-            gaps.append((name, result["gap"]))
-        elif result["entry"] is not None:
-            entries.append(result["entry"])
+            for c in char_costs:
+                gaps.append(((name, c), result["gap"]))
+        else:
+            by_cost = {e["cost"]: e for e in result["entries"]}
+            for c in char_costs:
+                if c in by_cost:
+                    entries.append(by_cost[c])
+                else:
+                    gaps.append(((name, c), "空壳或无该费用档"))
             if result["partial"]:
                 partial_names.append(name)
 
