@@ -16375,3 +16375,139 @@
     - 35
     - 1900
     - 95
+- screen_id: currency_war_battle_prep_adv_equip_select
+  screen_name: 货币战争-备战-进阶装备选择
+  pc_alt: false
+  area_list:
+  - area_name: 标识-选择装备
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 940
+    - 10
+    - 1100
+    - 60
+    text: 选择装备
+    lcs_percent: 0.5
+  - area_name: 标识-请选择
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 940
+    - 55
+    - 1110
+    - 100
+    text: 请选择
+    lcs_percent: 0.5
+  - area_name: 装备卡-1
+    area_type: none
+    pc_rect:
+    - 608
+    - 110
+    - 870
+    - 345
+  - area_name: 装备卡-2
+    area_type: none
+    pc_rect:
+    - 897
+    - 110
+    - 1158
+    - 345
+  - area_name: 装备卡-3
+    area_type: none
+    pc_rect:
+    - 1187
+    - 110
+    - 1448
+    - 345
+  - area_name: 区域-卡名行
+    area_type: none
+    pc_rect:
+    - 600
+    - 290
+    - 1460
+    - 335
+- screen_id: currency_war_battle_prep_mentor_select
+  screen_name: 货币战争-备战-从师选择
+  pc_alt: false
+  area_list:
+  - area_name: 标识-从师
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 990
+    - 30
+    - 1100
+    - 85
+    text: 从师
+    lcs_percent: 0.5
+  - area_name: 标识-请选择师父
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 820
+    - 90
+    - 1270
+    - 130
+    text: 请选择1名角色作为师父
+    lcs_percent: 0.5
+  - area_name: 师父卡-1
+    area_type: none
+    pc_rect:
+    - 410
+    - 152
+    - 678
+    - 390
+  - area_name: 师父卡-2
+    area_type: none
+    pc_rect:
+    - 690
+    - 152
+    - 958
+    - 390
+  - area_name: 师父卡-3
+    area_type: none
+    pc_rect:
+    - 970
+    - 152
+    - 1240
+    - 390
+  - area_name: 师父卡-4
+    area_type: none
+    pc_rect:
+    - 1255
+    - 152
+    - 1520
+    - 390
+  - area_name: 师父卡-5
+    area_type: none
+    pc_rect:
+    - 1530
+    - 152
+    - 1680
+    - 390
+  - area_name: 区域-卡名行
+    area_type: none
+    pc_rect:
+    - 480
+    - 330
+    - 1700
+    - 380
+  - area_name: 读区-选择状态
+    area_type: text
+    pc_rect:
+    - 1300
+    - 460
+    - 1680
+    - 505
+    text: 请选择一名角色
+    lcs_percent: 0.5
+  - area_name: 按钮-确认选择
+    area_type: text
+    pc_rect:
+    - 1300
+    - 510
+    - 1680
+    - 560
+    text: 确认选择
+    lcs_percent: 0.5
