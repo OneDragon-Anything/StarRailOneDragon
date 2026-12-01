@@ -40,8 +40,8 @@ NOT_IN_STATE_REASON: str = '敌人信息浮层的读数不写进对局状态，�
 _COMMON_EXTRAS_DOC: dict[str, str] = {
     'enemy_difficulty': '底部基础敌人难度 int(如 38、108);无底部栏(如逐光捡金)或读不到是 null。',
     'enemy_difficulty_bonus': '遭遇额外难度加成 int(如「38+19」里的 19);无加成或读不到是 null。',
-    'affixes': '底部词缀横条词缀名 list(画面从左到右,跳过带红斜杠被禁用的词缀,逐条纠名到词缀名单,'
-               '纠不回保留原文);无底部栏或读不到是 []。',
+    'affixes': '底部词缀横条词缀名 list(画面从左到右,逐条纠名到词缀名单,纠不回保留原文);'
+               '无底部栏或读不到是 []。',
     'selected_enemy': '右侧当前选中敌人名 str(已去掉「/ 等级 N」后缀);读不到是 null。',
 }
 

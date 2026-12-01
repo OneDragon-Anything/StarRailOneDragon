@@ -9,12 +9,12 @@
 
 形态(画面 op 两段式 = 1+N 无策略段:识别+上报 node → 点关闭特殊流程
 node,继承 CwOperation,轻屏统一形态,先例 = ``CwScreenNoFrontHint``/
-``CwScreenDeployNotFull``):观察 node = 标识门(id_mark「标识-敌方信息」,
+``CwScreenDeployNotFull``):观察 node = 框架认画面门(``self.at_screen(screen, self._screen_name)``,
 miss = round_fail 交编排壳按步分流)+ 门内 obs{on_screen} → 调占位
 ``report_screen_enemy_info_obs``(统一形态;本屏现役零状态容器写点,接口
 为占位,match/gs 缺席跳过)→ obs 挂实例属性进关闭 node。关闭 node =
-落地复查顶部(关闭已发 → 识别标志不在 = 浮层已关 → success 返回主循环;
-识别标志在场 = 关闭未落地 → 重做关闭)→ 点「按钮-关闭」→ round_wait 循环
+落地复查顶部(关闭已发 → 不再是本浮层画面 = 浮层已关 → success 返回主循环;
+仍在场 = 关闭未落地 → 重做关闭)→ 点「按钮-关闭」→ round_wait 循环
 推进(不烧节点重试预算;不收敛 = 动作 bug 响亮暴露,无防御上限)。
 本屏 sim 分支不适用:模拟器不建模本浮层,浮层帧恒不派发到本 op。
 """
@@ -32,9 +32,17 @@ from sr_od.context.sr_context import SrContext
 
 
 class CwScreenEnemyInfo(CwOperation):
-    """敌人信息浮层:点关闭交回主循环(零恢复动作)。
-    起点:货币战争-敌人信息浮层出现;终点:已点关闭(浮层是否落地由下一帧
-    观察裁决,本 op 只认「本画面处理完结」)。"""
+    """敌人信息浮层与遭遇敌人信息关闭 op:点右上关闭钮交回主循环(零恢复动作)。
+
+    起点:``screen_name`` 指定的浮层画面在场(支持 ``货币战争-敌人信息浮层`` 与
+    ``货币战争-遭遇敌人信息``);终点:已点关闭(浮层是否落地由下一帧观察裁决,
+    本 op 只认「本画面处理完结」)。
+
+    Args:
+        ctx: 运行上下文。
+        screen_name: 目标画面名,默认 ``货币战争-敌人信息浮层``;遭遇入口传
+            ``货币战争-遭遇敌人信息``。
+    """
 
     SCREEN_NAME: ClassVar[str] = '货币战争-敌人信息浮层'   # 默认非遭遇浮层(遭遇入口传 货币战争-遭遇敌人信息)
 

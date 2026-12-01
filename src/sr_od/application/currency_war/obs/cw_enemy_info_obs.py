@@ -7,8 +7,9 @@
 ``CwScreenEnemyInfo`` 只点右上关闭钮,不读内容。
 
 全屏文字识别只做一次(与画面匹配复用缓存)。遭遇页签靠文字框周边局部亮度判断激活态
-(白底高亮页签亮度约 200,暗底未选中页签亮度约 55);词缀复用简报的图标前缀清洗、红斜杠禁用过滤
-与词缀名单两段纠名(单条纠不回时保留原文,不丢整条列表)。
+(白底高亮页签亮度约 200,暗底未选中页签亮度约 55);词缀复用简报的图标前缀清洗与词缀名单
+两段纠名(单条纠不回时保留原文,不丢整条列表;本浮层底部横条的红底负面词缀是常态且无禁用态,
+不走简报的红斜杠禁用过滤)。
 """
 from __future__ import annotations
 
@@ -23,8 +24,6 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
 )
 from sr_od.application.currency_war.obs.cw_briefing_obs import (
     AFFIX_NAME_PREFIX,
-    find_disabled_affix_x_intervals,
-    is_disabled_affix_box,
     load_affix_effects_from_file,
 )
 
@@ -84,8 +83,8 @@ class EnemyInfoFrameReading:
     enemy_difficulty: int | None = None
     #: 遭遇额外难度加成(如「38+19」中的 19;无加成或读不到 = ``None``)。
     enemy_difficulty_bonus: int | None = None
-    #: 底部词缀横条词缀名(按画面从左到右;已跳过带红斜杠的禁用词缀,逐条纠名到词缀名单,
-    #: 纠不回保留原文;无底部栏或读不到为空表)。
+    #: 底部词缀横条词缀名(按画面从左到右;逐条纠名到词缀名单,纠不回保留原文;
+    #: 无底部栏或读不到为空表)。
     affixes: list[str] = field(default_factory=list)
     #: 右侧当前选中敌人名(去掉「/ 等级 N」后缀);读不到 = ``None``。
     selected_enemy: str | None = None
@@ -136,8 +135,8 @@ def parse_selected_enemy_name(hits: list[OcrMatchResult]) -> str | None:
 def canonicalize_affix_per_item(raw_names: list[str]) -> list[str]:
     """逐条把词缀原文归一到词缀名单(精确优先 → LCS 纠名 → 单条保留原文)。
 
-    带「侵蚀·」前缀的变体词缀(如「侵蚀·第三位面强化」)不向无前缀普通词缀折叠,
-    防止名单暂缺某个侵蚀变体时丢失侵蚀标记。
+    带「侵蚀」前缀的变体词缀(如「侵蚀·第三位面强化」,含 OCR 漏读间隔号的「侵蚀第三位面强化」)
+    不向无前缀普通词缀折叠,防止名单暂缺某个侵蚀变体时丢失侵蚀标记。
     """
     if not raw_names:
         return []
@@ -153,7 +152,7 @@ def canonicalize_affix_per_item(raw_names: list[str]) -> list[str]:
             threshold=_AFFIX_LCS_THRESHOLD,
             ambiguity_margin=_AFFIX_LCS_AMBIGUITY_MARGIN,
         )
-        if canon and (name.startswith('侵蚀·') == canon.startswith('侵蚀·')):
+        if canon and (name.startswith('侵蚀') == canon.startswith('侵蚀')):
             out.append(canon)
         else:
             out.append(name)
@@ -165,7 +164,10 @@ def _read_encounter_tabs(
     screen: MatLike,
     screen_name: str,
 ) -> tuple[list[EncounterTab], bool]:
-    """读顶部遭遇页签(仅遭遇敌人信息画面);返回 ``(页签列表, 区域是否缺失)``。"""
+    """读顶部遭遇页签(仅遭遇敌人信息画面);返回 ``(页签列表, 区域是否缺失)``。
+
+    入参 ``screen`` 为 RGB 通道口径(1920×1080),对页签周边区域求像素亮度均值判激活态。
+    """
     rect = _area_rect(ctx, ENCOUNTER_TAB_AREA, screen_name)
     if rect is None:
         return [], True
@@ -195,7 +197,7 @@ def read_enemy_info_frame(
     screen: MatLike,
     screen_name: str = ENCOUNTER_ENEMY_INFO_SCREEN,
 ) -> EnemyInfoFrameReading:
-    """认一遍:从一张遭遇敌人信息或敌人信息浮层截图读出页签、难度、词缀与选中敌人名。
+    """认一遍:从一张遭遇敌人信息或敌人信息浮层截图(RGB,1920×1080)读出页签、难度、词缀与选中敌人名。
 
     不点击、不截图、不写状态——对局状态里没有敌人信息浮层的写入项。
     """
@@ -230,14 +232,11 @@ def read_enemy_info_frame(
     if affix_rect is None:
         reading.areas_missing.append(AFFIX_BAND_AREA)
     else:
-        disabled_intervals = find_disabled_affix_x_intervals(screen, affix_rect)
         raw_affixes: list[tuple[int, str]] = []
         for r in _ocr(ctx, screen, affix_rect, crop_first=False):
             name = AFFIX_NAME_PREFIX.sub('', (r.data or '').strip()).strip()
             name = _MIDDLE_DOT_VARIANTS_RE.sub('·', name)
             if 2 <= len(name) <= 14 and re.search(r'[一-鿿]', name) and not re.search(r'\d', name):
-                if is_disabled_affix_box(r.x, r.x + r.w, disabled_intervals):
-                    continue
                 raw_affixes.append((r.x, name))
         raw_affixes.sort(key=lambda item: item[0])
         reading.affixes = canonicalize_affix_per_item([name for _, name in raw_affixes])
