@@ -4176,6 +4176,16 @@
     - 728
     text: 点击空白处继续
     lcs_percent: 0.5
+  - area_name: 标识-备战阶段
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 250
+    - 30
+    - 520
+    - 120
+    text: 备战阶段
+    lcs_percent: 0.5
 - screen_id: currency_war_battle_prep_aura_adventure_detail
   screen_name: 货币战争-备战-主角光环与奇遇详情
   pc_alt: false

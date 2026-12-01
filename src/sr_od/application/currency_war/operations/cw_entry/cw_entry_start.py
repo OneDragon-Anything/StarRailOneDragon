@@ -314,7 +314,7 @@ class CwEntryStart(CwOperation):
         """是否到达备战阶段:框架认画面(``current_prep_screen``)。
 
         画面清单 = 备战家族 + ``PREP_INTRO_OVERLAY_SCREENS``:压着「奇遇介绍」浮层的
-        备战帧同样算到达——浮层出现时备战界面已经在底下;关闭它归主循环备战 op 的
+        备战帧同样算到达——认出这个浮层 = 它压在备战上;关闭它归主循环备战 op 的
         入口清场(按浮层画面档里的关闭区),不在本 op 内关。"""
         return self.current_prep_screen(
             screen, extra_screens=PREP_INTRO_OVERLAY_SCREENS) is not None

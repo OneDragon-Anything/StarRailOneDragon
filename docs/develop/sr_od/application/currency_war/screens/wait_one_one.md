@@ -4,7 +4,7 @@
 
 ## 1. 分发判定
 
-非独立分支:外循环投资环境分支 **链序第二段**(`CwScreenInvestEnv` → 本 op,用户裁定的特殊等待;两 op 两对 journal 行,首段轮次结果只记日志不分流,返回尾段结果——链序代码位置 = `cw_loop.py::CwLoop.loop` 投资环境分支段)。就绪判据 = 框架认出备战画面,清单 = 备战家族四个画面(`kernel/cw_obs_core.py::PREP_FAMILY_SCREENS`:备战 / 免战 / 选择主角 / 茶歇预告)加「货币战争-备战-奇遇介绍」——压在备战上的「奇遇介绍」浮层,进 1-1 备战时自动弹出、点空白才关,它出现同样说明开局动画已结束,所以算就绪;判定走 `operations/cw_operation_base.py::CwOperation.current_prep_screen`。这个判据只回答「就绪没有」,**不据它做画面分发**(分发仍归外循环全分支;浮层的关闭归备战 op 的入口清场)。
+非独立分支:外循环投资环境分支 **链序第二段**(`CwScreenInvestEnv` → 本 op,用户裁定的特殊等待;两 op 两对 journal 行,首段轮次结果只记日志不分流,返回尾段结果——链序代码位置 = `cw_loop.py::CwLoop.loop` 投资环境分支段)。就绪判据 = 框架认出备战画面,清单 = 备战家族四个画面(`kernel/cw_obs_core.py::PREP_FAMILY_SCREENS`:备战 / 免战 / 选择主角 / 茶歇预告)加「货币战争-备战-奇遇介绍」——压在备战上的「奇遇介绍」浮层,进 1-1 备战时自动弹出、点空白才关,它出现同样说明开局动画已结束,所以算就绪(该画面档的识别标志含备战底屏的「备战阶段」,只在压在备战上时被认出);判定走 `operations/cw_operation_base.py::CwOperation.current_prep_screen`。这个判据只回答「就绪没有」,**不据它做画面分发**(分发仍归外循环全分支;浮层的关闭归备战 op 的入口清场)。
 
 ## 2. 画面形态声明
 
