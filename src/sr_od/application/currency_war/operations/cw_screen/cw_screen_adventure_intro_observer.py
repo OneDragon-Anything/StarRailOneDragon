@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.obs.cw_adventure_intro_obs import (
     ADVENTURE_INTRO_SCREEN,
-    AdventureIntroFrameReading,
     read_adventure_intro_frame,
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_observer import (
@@ -26,6 +25,9 @@ if TYPE_CHECKING:
 
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
         StrategySession,
+    )
+    from sr_od.application.currency_war.obs.cw_adventure_intro_obs import (
+        AdventureIntroFrameReading,
     )
     from sr_od.context.sr_context import SrContext
 

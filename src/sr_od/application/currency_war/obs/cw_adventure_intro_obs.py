@@ -20,6 +20,7 @@ from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect
 if TYPE_CHECKING:
     from cv2.typing import MatLike
 
+    from one_dragon.base.geometry.rectangle import Rect
     from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
     from sr_od.context.sr_context import SrContext
 
@@ -50,7 +51,7 @@ class AdventureIntroFrameReading:
     areas_missing: list[str] = field(default_factory=list)
 
 
-def _center_in(o: OcrMatchResult, rect) -> bool:
+def _center_in(o: OcrMatchResult, rect: Rect) -> bool:
     """这段识别文字的中心点落在 ``rect`` 里。"""
     cx, cy = o.x + o.w // 2, o.y + o.h // 2
     return rect.x1 <= cx <= rect.x2 and rect.y1 <= cy <= rect.y2
