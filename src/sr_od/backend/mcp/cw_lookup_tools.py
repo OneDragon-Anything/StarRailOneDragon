@@ -1,19 +1,22 @@
 """货币战争静态数据查询 MCP 工具:角色 / 羁绊 / 装备 / 道具 / 投资(策略与环境) /
 主角光环 / 敌方词缀七域注册表的只读查询薄壳。
 
-数据单一真相源 = ``cw_chars``(角色与系统单位)、``cw_traits_data``(羁绊)、
+数据单一真相源 = ``cw_chars``(角色与系统单位)、``cw_chars_bwiki_data``(角色
+BWIKI 数值层)、``cw_traits_data``(羁绊)、
 ``cw_equipment_data``(装备)、``cw_item_data``(道具)、``cw_invest_data``(投资
 策略与投资环境)、``cw_spot_lights``(主角光环)、``affix_effects_data``(敌方
 词缀)——本模块零 IO、零状态、无游戏依赖;注册表随版本重跑更新后本族工具自动
 跟上(无复制数据)。
 
 与 ``analyze_screen`` 分工:本族查**静态定义**(角色费用与羁绊所属、角色赋能与常规
-技能原文、羁绊档位效果、装备效果与配方、道具效果与来源);对局动态(商店在售、
-板面在场、装备栏持有)走 ``analyze_screen``。角色的技能分两块给,只看一块判断不了
+技能原文与货币战争逐星数值、羁绊档位效果、装备效果与配方、道具效果与来源);对局动态(商店在售、
+板面在场、装备栏持有)走 ``analyze_screen``。角色的技能分三块给,只看一块判断不了
 他该站哪一排:``skills`` = 「角色赋能」,官方攻略广场 config 的描述镜像(各星级段
 相同只给一份;只讲是干什么的,不含属性数值——属性数值看游戏内角色详情面板);
 ``base_skills`` = 角色在常规玩法里的技能(``cw_char_base_skills`` 对接官方 wiki
-镜像)。角色赋能加在本体技能上,站前台的角色照常用本体技能。本族给到的是决策
+镜像);``bwiki`` = 货币战争里的逐星数值(``cw_chars_bwiki_data``,BWIKI 角色页
+镜像——玩家编辑站,可能滞后于版本;BWIKI 没填的角色为 None)。
+角色赋能加在本体技能上,站前台的角色照常用本体技能。本族给到的是决策
 静态面(费用/羁绊/站位/定位标签/技能原文)。
 
 道具域数据口径:效果原文来自 BWIKI 词条页与「装备一览」页(逐字照抄;官方攻略
@@ -55,6 +58,7 @@ from sr_od.application.currency_war.data.cw_chars import (
     SYSTEM_UNITS,
     CharacterSkill,
 )
+from sr_od.application.currency_war.data.cw_chars_bwiki_data import BWIKI_CHARS
 from sr_od.application.currency_war.data.cw_equipment_data import (
     EQUIP_ALIASES,
     EQUIPMENTS,
@@ -100,6 +104,35 @@ class CwBaseSkillInfo(BaseModel):
         description='效果原文(官方 wiki 原文透传,带【低级/满级】数值梯度;是常规玩法里的写法,货币战争里可能另有改动)')
 
 
+class CwBwikiSkillInfo(BaseModel):
+    """货币战争里的一条具体技能(BWIKI 页面原文口径)。"""
+    name: str = Field(description='技能名(页面没填的为空字符串)')
+    tag: str = Field(description='标签:战技/终结技/天赋等')
+    situation: str = Field(
+        description='状况行,触发条件(页面 |状况=);空字符串=无。数值同样按星级写,如 160%/200%/240%/280% 对应 1-4 星')
+    desc: str = Field(
+        description='效果原文;逐星数值写在百分号串里,如 72%/90%/130%/202% 对应 1-4 星')
+
+
+class CwBwikiSideInfo(BaseModel):
+    """一侧(前台或后台)的技能组;BWIKI 没填的侧不出现。"""
+    title: str = Field(description='前台/后台')
+    skills: list[CwBwikiSkillInfo] = Field(description='该侧技能条(页面顺序)')
+
+
+class CwBwikiInfo(BaseModel):
+    """单个角色的 BWIKI 数值块。BWIKI(玩家编辑站,不是官方数据)抓的页面原文,可能滞后于版本或与游戏实际有出入;
+    官方文字(skills/base_skills)讲技能干什么,这块补货币战争里的逐星数值。"""
+    sides: list[CwBwikiSideInfo] = Field(description='已填侧(页面顺序)')
+    eidolons: list[str] = Field(
+        description='货币战争星魂 1-6 原文(顺序=序号);空列表=页面未填')
+    light_cone_name: str = Field(description='专属光锥名;空字符串=未填/无')
+    light_cone_desc: str = Field(description='专属光锥效果;空字符串=未填/无')
+    stats: list[list[str]] = Field(
+        description='逐星属性 [名, 值] 对偶,如 生命增幅=0%/30%/60%/90% 对应 1-4 星;空列表=页面未填')
+    page: str = Field(description='BWIKI 页名(溯源)')
+
+
 class CwCharInfo(BaseModel):
     """货币战争角色条目(静态注册表口径)。"""
     name: str = Field(description='角色规范名(官方名归一口径)')
@@ -120,6 +153,9 @@ class CwCharInfo(BaseModel):
     base_skills: list[CwBaseSkillInfo] = Field(
         description='角色在常规玩法里的技能(普攻/战技/终结技/天赋等)。站前台时照常用的就是这套,角色赋能加在它上面;'
                     '货币战争专属、常规玩法里没有的角色(如帕姆王)和系统赠送单位为空列表')
+    bwiki: CwBwikiInfo | None = Field(
+        default=None,
+        description='BWIKI 的货币战争数值块;None = BWIKI 还没填这个角色(名单见数据文件 GAPS),上方官方原文照旧可用')
 
 
 class CwCharLookupOut(BaseModel):
@@ -275,6 +311,25 @@ def _base_skill_infos(name: str) -> list[CwBaseSkillInfo]:
     return [CwBaseSkillInfo(tag=s.tag, name=s.name, desc=s.desc) for s in get_char_base_skills(name)]
 
 
+def _bwiki_info(name: str) -> CwBwikiInfo | None:
+    """角色名 → BWIKI 数值块(键集外 = GAPS 无数据角色 → None;系统单位不走本函数也不在键集)。"""
+    char = BWIKI_CHARS.get(name)
+    if char is None:
+        return None
+    return CwBwikiInfo(
+        sides=[CwBwikiSideInfo(
+            title=s.title,
+            skills=[CwBwikiSkillInfo(name=sk.name, tag=sk.tag, situation=sk.situation, desc=sk.desc)
+                    for sk in s.skills])
+            for s in char.sides],
+        eidolons=list(char.eidolons),
+        light_cone_name=char.light_cone_name,
+        light_cone_desc=char.light_cone_desc,
+        stats=[[k, v] for k, v in char.stats],
+        page=char.page,
+    )
+
+
 def _merge_char_entries(name: str) -> list[CwCharInfo]:
     """按规范名合并同名多档条目(星神★阿哈 4/5/7 → costs=[4,5,7] 单条)。
 
@@ -298,6 +353,7 @@ def _merge_char_entries(name: str) -> list[CwCharInfo]:
         system_note='',
         skills=_skill_infos(first.skills),
         base_skills=_base_skill_infos(name),
+        bwiki=_bwiki_info(name),
     )]
 
 
@@ -308,6 +364,7 @@ def _system_unit_info(name: str, note: str) -> CwCharInfo:
         category_tags=[], factions=[], schools=[],
         independent='', is_expert=False, is_hide=False,
         system_note=note, skills=[], base_skills=[],
+        bwiki=None,
     )
 
 
@@ -625,14 +682,21 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按 cost 过滤返回全量角色(如「4 费都有谁」);需提供 cost;默认 false')] = False,
     ) -> CwCharLookupOut:
-        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争角色的静态定义——费用/站位/分类标签/所属羁绊(阵营+流派+独立)/专家顾问标记/隐藏标记/技能原文。技能原文分两块:角色赋能(技能名、站前台还是站后台、分类标签、效果原文)和角色在常规玩法里的技能(普攻/战技/终结技/天赋的效果原文)。
+        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争角色的静态定义——费用/站位/分类标签/所属羁绊(阵营+流派+独立)/专家顾问标记/隐藏标记/技能原文。技能原文分三块:角色赋能(技能名、站前台还是站后台、分类标签、效果原文)、角色在常规玩法里的技能(普攻/战技/终结技/天赋的效果原文)、货币战争里的逐星数值(bwiki 块,见下)。
 
         决策用途:商店出牌时快速判断「这张牌是什么、进哪条线」(费用与羁绊所属)、
         凑羁绊时确认候选成员、看到陌生角色时读技能原文了解它靠什么打。判断一个角色
-        该站前台还是后台,两块都要看:站前台的角色照常用常规玩法里的技能,角色赋能
+        该站前台还是后台,前两块都要看:站前台的角色照常用常规玩法里的技能,角色赋能
         加在上面;站后台的角色按站后台的那条角色赋能行动。角色赋能只讲是干什么的、
         不含属性数值——属性数值看游戏内角色详情面板。系统赠送单位(投资策略送的
-        召唤物类)也在查询域(costs=[0] 标记,两块技能都为空)。
+        召唤物类)也在查询域(costs=[0] 标记,前两块技能都为空)。
+
+        ``bwiki`` 块补货币战争里的逐星数值:按星级分档的百分数(如 72%/90%/130%/202%
+        对应 1-4 星)、状况行、货币战争星魂 1-6、专属光锥、逐星属性;前台、后台数值
+        不同,分别看 sides 里对应侧。来源 = BWIKI(玩家编辑站,不是官方数据),页面
+        原文照抄,可能滞后于版本或与游戏实际有出入;官方文字(skills/base_skills)讲
+        技能干什么,bwiki 讲货币战争里逐星多少。None = BWIKI 还没填这个角色(名单见
+        数据文件 GAPS),官方原文照旧可用。
 
         与 ``cw_trait_lookup``/``cw_equip_lookup`` 分工:本工具查角色;查羁绊档位效果
         走 ``cw_trait_lookup``;查装备效果配方走 ``cw_equip_lookup``;查对局动态(商店
