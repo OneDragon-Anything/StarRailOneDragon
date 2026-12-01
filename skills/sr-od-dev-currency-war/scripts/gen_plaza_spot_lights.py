@@ -73,11 +73,14 @@ def canon(name: str) -> str:
 def strip_rich(s: str) -> str:
     """去富文本标签(通用 ``<tag attr>...</tag>`` 形态:color/i 等),保正文与换行。
 
+    字面 ``\\n`` 两字串(API 对换行的双转义形态,刷新视界族 14 条实抓)→ 还原真换行。
     ``{NICKNAME}`` = 游戏运行时模板占位符(渲染为玩家昵称)→ 归一为「开拓者」
     (当前名单无命中,与投资域同契约防未来漂移)。
     """
     s = re.sub(r"</?[a-zA-Z][a-zA-Z0-9]*[^>]*>", "", s)
-    return s.replace("•", "·").replace("剎", "刹").replace("{NICKNAME}", "开拓者").strip()
+    return (s.replace("\\n", "\n")
+            .replace("•", "·").replace("剎", "刹")
+            .replace("{NICKNAME}", "开拓者").strip())
 
 
 #: 官方效果止于冒号的主角光环 → 冒号后面的效果原文(人工维护)。键 = plaza 稳定 id。
