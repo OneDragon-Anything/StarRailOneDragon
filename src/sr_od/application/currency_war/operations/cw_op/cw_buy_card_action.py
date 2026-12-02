@@ -117,6 +117,7 @@ class CwActionBuyCardOp(CwOperation):
                 f'禁兜底点击')
         pt = env.click_pts[_slot_no - 1]
         if cw_sim_ports.mechanical_io_allowed():
+            op.ctx.controller.mouse_move(pt)   # 防吞点击(同开箱/采晶矿口径)
             op.ctx.controller.click(pt)
         log.info(f'[cw-shop] Buy click slot={_slot_no} @({pt.x},{pt.y}) '
                  f'{action.card.faction}/{action.card.name}/'

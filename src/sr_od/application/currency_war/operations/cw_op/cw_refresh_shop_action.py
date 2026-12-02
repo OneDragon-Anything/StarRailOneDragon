@@ -67,6 +67,7 @@ class CwActionRefreshShopOp(CwOperation):
         op, _match, ledger, state = (env.op, env.match, env.ledger,
                                      env.state)
         if cw_sim_ports.mechanical_io_allowed():
+            op.ctx.controller.mouse_move(env.refresh_btn)   # 防吞点击(同开箱/采晶矿口径)
             op.ctx.controller.click(env.refresh_btn)
         log.info(f'[cw-shop] Refresh click @({env.refresh_btn.x},'
                  f'{env.refresh_btn.y})')
