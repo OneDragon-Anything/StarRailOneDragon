@@ -59,14 +59,14 @@ from sr_od.application.currency_war.obs.cw_aura_select_obs import (
     AURA_SELECT_SCREEN,
     ROW_FRONT,
 )
-from sr_od.application.currency_war.operations.actions.cw_select_protagonist import (
-    CwSelectProtagonist,
-)
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
 )
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_aura_select_observer import (
     observe_aura_select_screen,
+)
+from sr_od.application.currency_war.operations.cw_screen.cw_select_protagonist import (
+    CwSelectProtagonist,
 )
 from sr_od.context.sr_context import SrContext
 
