@@ -28,6 +28,8 @@ supply_box/tome/bookcard,不经「事后拼 kind 映射」);上场位 = ``read_d
 """
 from __future__ import annotations
 
+from typing import NamedTuple
+
 import cv2
 import numpy as np
 from cv2.typing import MatLike
@@ -170,6 +172,49 @@ _STAR_TM_THRESH: float = 0.45
 # 渲染微变),备战-9 边槽把同颗星 circ 压到 0.34<0.35 被误拒 → 2星读 1(假阴)。**立绘库 0/71 误判
 # 不靠 circ**(area+aspect+V>150+TM 已挡死,circ>0.0 仍 0/71)+ 全 fixture 无新 FP → 放宽到 0.25 留足余量。
 _STAR_CIRC_MIN: float = 0.25
+# peak 局部轮廓的形状门槛,两种配色共用面积上限与长宽比下限:大块衣服 area >600、竖长细条长宽比 <0.80。
+_STAR_AREA_MAX: int = 320
+_STAR_ASPECT_MIN: float = 0.80
+# 金星路径:面积下限 80、长宽比上限 1.20、圆度下限 _STAR_CIRC_MIN。真金星轮廓实测 area 90-190、
+# 长宽比 0.84-1.19;衣饰碎块 area 15-66,过得了面积门的金色衣饰(领结/饰带)长宽比 1.27+。
+_STAR_AREA_MIN: int = 80
+_STAR_ASPECT_MAX: float = 1.20
+# 光环持有者(身上带着主角光环的角色)卡上的星换了配色:白芯 + 蓝色描边的四角星,颗数与排布和普通卡
+# 一样,只是不是金色 → 金色掩码对它恒空,只能兜底读 1(2/3 星的主角全读成 1 星)。识别走同一条模板
+# 匹配流水线,只换掩码:蓝(描边与光晕)或 近白(星芯)。近白会把衣服亮色也收进来,所以这套掩码只在
+# 金色一颗星都没找到时才启用——普通卡必带金星,对普通卡跑它会把金星的白芯和衣服亮色数成 2。
+_AURA_STAR_BLUE_LO: tuple[int, int, int] = (85, 60, 150)
+_AURA_STAR_BLUE_HI: tuple[int, int, int] = (135, 255, 255)
+_AURA_STAR_WHITE_LO: tuple[int, int, int] = (0, 0, 220)
+_AURA_STAR_WHITE_HI: tuple[int, int, int] = (180, 60, 255)
+# 蓝白星掩码里「整行覆盖率」达到本值的行整行清零:那是卡框底边的亮线(横贯卡宽,覆盖率实测 ≥0.86;
+# 三颗星的裙边最宽只到 0.73),它贴在星的正下方会把模板分拖到阈值以下(实测 0.42-0.43)。
+_AURA_ROW_FULL_COVERAGE: float = 0.80
+# 蓝白星路径的形状门槛比金星路径宽——这套掩码带光晕、相邻星的裙边相连,真星轮廓更扁(长宽比实测
+# 1.00-1.27)、更不圆(圆度实测 0.21-0.64),金星路径的 1.20 / 0.25 会误拒 3 星的左星和贴着卡框的单星。
+# 面积下限 100:真星轮廓 area 实测 126-196,衣服亮色 / 浮层白边形成的误判 44-81。
+_AURA_STAR_AREA_MIN: int = 100
+_AURA_STAR_ASPECT_MAX: float = 1.35
+_AURA_STAR_CIRC_MIN: float = 0.15
+# 星组居中校验(只用于蓝白星路径):卡上的星组水平居中于卡面,搜索区取卡宽中段,所以星组中心离搜索区
+# 中点只有几像素(对齐正确的槽位实测 ≤4.5)。蓝白星路径上过得了形状门的衣服亮色 / 浮层白边都在卡的
+# 边上(星组中心实测偏 15-37 像素):星组中心偏离超过本值时去掉离中点最远的峰再看,只剩一个仍不居中
+# 就整行作废。金星路径不做这项校验(现行行为不动)。
+_AURA_CENTER_TOL: float = 6.0
+
+
+class _StarGate(NamedTuple):
+    """一套配色的星在匹配流水线里用的门槛。``center_tol`` 为 None = 不做星组居中校验。"""
+    area_min: int
+    aspect_max: float
+    circ_min: float
+    center_tol: float | None
+
+
+#: 金星路径的门槛。
+_GOLD_STAR_GATE = _StarGate(_STAR_AREA_MIN, _STAR_ASPECT_MAX, _STAR_CIRC_MIN, None)
+#: 光环持有者白芯蓝边星的门槛。
+_AURA_STAR_GATE = _StarGate(_AURA_STAR_AREA_MIN, _AURA_STAR_ASPECT_MAX, _AURA_STAR_CIRC_MIN, _AURA_CENTER_TOL)
 # 四角星 TM 模板(单星 mask,19x19 area190,从备战栏-1 单星提取);模块级缓存避免每帧 imread。
 _STAR_TMPL_CACHE: MatLike | None = None
 
@@ -185,26 +230,113 @@ def _load_star_tmpl() -> MatLike | None:
     return _STAR_TMPL_CACHE
 
 
+def _gold_star_mask(region: MatLike) -> MatLike:
+    """普通卡的金星掩码:HSV 金色范围 + 3x3 闭运算。输入 ``region`` = 槽位裁片的底部中央带(RGB),输出二值图。"""
+    hsv = cv2.cvtColor(region, cv2.COLOR_RGB2HSV)
+    mask = cv2.inRange(hsv, _STAR_GOLD_LO, _STAR_GOLD_HI)
+    return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+
+
+def _aura_star_mask(region: MatLike) -> MatLike:
+    """光环持有者卡的白芯蓝边星掩码(颜色范围见 ``_AURA_STAR_BLUE_*`` / ``_AURA_STAR_WHITE_*``),
+    再把卡框底边亮线所在的整行清零(判据见 ``_AURA_ROW_FULL_COVERAGE``)。
+    输入 ``region`` = 槽位裁片的底部中央带(RGB),输出二值图。"""
+    hsv = cv2.cvtColor(region, cv2.COLOR_RGB2HSV)
+    mask = (cv2.inRange(hsv, _AURA_STAR_BLUE_LO, _AURA_STAR_BLUE_HI)
+            | cv2.inRange(hsv, _AURA_STAR_WHITE_LO, _AURA_STAR_WHITE_HI))
+    mask[(mask > 0).mean(axis=1) >= _AURA_ROW_FULL_COVERAGE, :] = 0
+    return mask
+
+
+def _star_shape_ok(mask: MatLike, py: int, px: int, th: int, tw: int, gate: _StarGate) -> bool:
+    """peak 局部形状校验:模板窗 ``mask[py:py+th, px:px+tw]`` 内最大轮廓的 area 在
+    ``[gate.area_min, _STAR_AREA_MAX]``、长宽比在 ``[_STAR_ASPECT_MIN, gate.aspect_max]``、
+    圆度 > ``gate.circ_min`` 才算一颗星(滤衣饰碎块与细长条)。"""
+    local = mask[py:py + th, px:px + tw]
+    if local.size < th * tw:
+        return False
+    lc, _ = cv2.findContours(local, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cc = max(lc, key=cv2.contourArea) if lc else None
+    if cc is None:
+        return False
+    la = cv2.contourArea(cc)
+    perim = cv2.arcLength(cc, True)
+    bx, by, bw, bh = cv2.boundingRect(cc)
+    aspect = bw / bh if bh > 0 else 0
+    circ = 4 * np.pi * la / perim / perim if perim > 0 else 0
+    return (gate.area_min <= la <= _STAR_AREA_MAX
+            and _STAR_ASPECT_MIN <= aspect <= gate.aspect_max
+            and circ > gate.circ_min)
+
+
+def _center_star_row(row: list[tuple[int, int]], region_w: int, tw: int, tol: float) -> list[tuple[int, int]]:
+    """星组居中校验(蓝白星路径用,``tol`` = ``_AURA_CENTER_TOL``,为什么只给蓝白星路径用见该常量注释)。
+
+    ``row`` = 同一行的峰 ``[(py, px), ...]``;星组中心 = 最左、最右两个模板窗的中点。中心离搜索区
+    中点超过 ``tol`` 就去掉离中点最远的峰再看;只剩一个仍不居中 = 那不是星,返回空列表。"""
+    cx = region_w / 2
+    kept = sorted(row, key=lambda p: p[1])
+    while kept:
+        center = (kept[0][1] + kept[-1][1]) / 2 + tw / 2
+        if abs(center - cx) <= tol:
+            break
+        if len(kept) == 1:
+            return []
+        kept.remove(max(kept, key=lambda p: abs(p[1] + tw / 2 - cx)))
+    return kept
+
+
+def _count_star_peaks(mask: MatLike, tmpl: MatLike, gate: _StarGate) -> int:
+    """在二值 ``mask`` 上数四角星:模板匹配 → 阈值 ``_STAR_TM_THRESH`` → NMS 分离紧贴的星 →
+    局部形状校验 → 行对齐取星最多的一行 →(门槛要求时)星组居中校验。没有合格的峰返回 0。
+
+    行对齐:真星 N 颗 = 水平一排(同 y ±4px);衣饰(肩部领结/饰带)形状可能过形状门但 y 偏上、
+    不在星行上,所以过形状门的峰按行聚类,只取峰最多的一行(平局取 y 大者——星行在底部)。"""
+    th, tw = tmpl.shape[:2]
+    if mask.shape[0] < th or mask.shape[1] < tw:
+        return 0
+    res = cv2.matchTemplate(mask, tmpl, cv2.TM_CCOEFF_NORMED)
+    _, max_val, _, _ = cv2.minMaxLoc(res)
+    if max_val < _STAR_TM_THRESH:
+        return 0
+    # NMS:互距 > tw*0.6(分离紧贴的 2 星)
+    min_dist = tw * 0.6
+    ys, xs = np.where(res >= _STAR_TM_THRESH)
+    pts = sorted(zip(ys, xs, strict=True), key=lambda p: res[p[0], p[1]], reverse=True)
+    peaks: list[tuple[int, int]] = []
+    for y, x in pts:
+        if all((y - py) ** 2 + (x - px) ** 2 > min_dist ** 2 for py, px in peaks):
+            peaks.append((int(y), int(x)))
+    passed: list[tuple[int, int]] = [
+        (py, px) for py, px in peaks if _star_shape_ok(mask, py, px, th, tw, gate)]
+    if not passed:
+        return 0
+    rows: list[list[tuple[int, int]]] = []
+    for py, px in sorted(passed, key=lambda p: p[0]):
+        if rows and abs(py - rows[-1][0][0]) <= 4:
+            rows[-1].append((py, px))
+        else:
+            rows.append([(py, px)])
+    best = max(rows, key=lambda r: (len(r), r[0][0]))
+    if gate.center_tol is not None:
+        return len(_center_star_row(best, mask.shape[1], tw, gate.center_tol))
+    return len(best)
+
+
 def read_star(crop: MatLike) -> int:
-    """数角色立绘底部金星(星级);``crop`` = 槽位 RGB crop(含立绘 + 底部金星)。
+    """数角色卡底部的星(星级);``crop`` = 槽位 RGB 裁片(含立绘 + 底部星行)。
 
-    金星 = **四角星**(十字星 ✦,自发光亮金黄),立绘**底部中央**(y > 0.65h);1/2/3 星 = N 颗并排。
-    **TM 模板匹配法**(替旧轮廓法):HSV V>150 抓亮金星(滤暗金衣服)→ 四角星模板
-    matchTemplate → NMS 分离紧贴(2 星 gap 小)→ peak 局部 area/aspect/circ 验证滤残余装饰。
+    星 = 四角星(✦),在立绘底部中央(y > 0.65h);1/2/3 星 = N 颗并排。两套配色走同一条模板匹配
+    流水线(``_count_star_peaks``),只换掩码:
+    ① 普通卡的金星(自发光亮金黄,掩码见 ``_gold_star_mask``);
+    ② 光环持有者的白芯蓝边星(掩码见 ``_aura_star_mask``)——只在金色一颗都没找到时才试(原因见
+       ``_AURA_STAR_BLUE_LO`` 注释)。
 
-    旧轮廓法对 **2 星紧贴**(连通成大域 area>600 上限漏)+ **前排衣服淹没**(area1279
-    把金星淹没)结构性失效。TM 各星独立滑窗匹配,紧贴亦分,V>150 滤衣服让 mask 干净 —— 治本。
-    验证:立绘库 71 张 0 误判 + 各位置 2星(前排-3/后排-3/备战-4)读 2 + 三月七 2星 +
-    1星各槽稳读 1。**thresh 0.45**:第2星 TM val 系统性低于第1星(第1 0.62-0.69 / 第2 0.45-0.58)——
-    两星**紧贴遮挡**致第2星 mask 不完整 → val 偏低;**各排星尺寸 17-19px 相同(非缩放失配,多模板 per 排实测无用,
-    推翻该假设)**。val 随紧贴程度变(后排-6 最紧 ~0.45)。0.45 = 真第2星(≥0.45)与噪声(<0.40)分界。
-    验:立绘库 0/71 + 全 fixture 无新 FP + 所有 2★ 读 2(含各排边槽)。
-    **circ 放宽(0.35→0.25)**:原 circ>0.35 太紧 —— 备战-9 边槽同颗金星 circ 渲染到 0.34 被误拒 → 2星读 1;
-    放宽到 0.25(立绘库仍 0/71 + 全 fixture 无新 FP),备战-9 读回 2。
+    为什么用模板匹配而不是数连通域:星紧贴(2 星间隙小)、衣服上又有金色装饰,连通域法会把紧贴的
+    星连成一块、把衣服淹没成大块;模板匹配给每颗星独立打分,NMS 分离紧贴,局部形状校验滤衣饰。
+    阈值 0.45 是「真第 2 星(紧贴致掩码不完整,分数偏低,实测 ≥0.45)」与「衣饰噪声(实测 <0.40)」的分界。
 
     :return: 星级(≥1);空图/无匹配/模板缺 → 1(角色必有星,fallback)。
-    ⚠️ **offline 旁路**(live 走 bot tracking 状态容器 Unit.star,非 read_star):comp_viability 离线
-    校验用(cw_performance:185),不影响 live star_achievement。3星待 live 样本(逻辑同,数金星)。
     """
     if crop is None or crop.size == 0:
         return 1
@@ -213,57 +345,15 @@ def read_star(crop: MatLike) -> int:
         return 1
     h, w = crop.shape[:2]
     region = crop[int(h * 0.65):, int(w * 0.15):int(w * 0.85)]  # 底部中央带(cy>0.65,盖前排0.72)
-    hsv = cv2.cvtColor(region, cv2.COLOR_RGB2HSV)
-    mask = cv2.inRange(hsv, _STAR_GOLD_LO, _STAR_GOLD_HI)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-    th, tw = tmpl.shape[:2]
-    if mask.shape[0] < th or mask.shape[1] < tw:
+    if region.size == 0:
         return 1
-    res = cv2.matchTemplate(mask, tmpl, cv2.TM_CCOEFF_NORMED)
-    _, max_val, _, _ = cv2.minMaxLoc(res)
-    if max_val < _STAR_TM_THRESH:
-        return 1  # 无金星匹配 → fallback(角色必有星)
-    # NMS:收集 ≥_STAR_TM_THRESH 的 peak,互距 > tw*0.6(分离紧贴 2星)
-    min_dist = tw * 0.6
-    ys, xs = np.where(res >= _STAR_TM_THRESH)
-    pts = sorted(zip(ys, xs, strict=True), key=lambda p: res[p[0], p[1]], reverse=True)
-    peaks: list[tuple[int, int]] = []
-    for y, x in pts:
-        if all((y - py) ** 2 + (x - px) ** 2 > min_dist ** 2 for py, px in peaks):
-            peaks.append((int(y), int(x)))
-    # peak 局部形状验证:四角星 area 80-320 + aspect 近方 0.80-1.20 + circ>_STAR_CIRC_MIN(滤细长/碎装饰)。
-    # circ 下限见 _STAR_CIRC_MIN(0.35→0.25,原误拒备战-9 边槽真金星)。
-    # ⚖️ 行对齐验证(用户已实测确认星徽秘典画面 star2 误标追因):真金星 N 颗 = **水平一排**
-    # (同 y ±4px,间距规律);服饰装饰(肩部金色领结/饰带)形状碰巧过形状门(实测 TM 0.51 + area/aspect/circ
-    # 全过)但 y 偏上离真星行远 → 行对齐杀此类误报。实现:过形状门的 peak 取**最大聚类行**(同 y 带
-    # 内数量多者优先;单峰自成一行的场景=1 星照常)。
-    count = 0
-    _passed: list[tuple[int, int]] = []   # (py, px) 过形状门的峰
-    for py, px in peaks:
-        local = mask[py:py + th, px:px + tw]
-        if local.size < th * tw:
-            continue
-        lc, _ = cv2.findContours(local, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        cc = max(lc, key=cv2.contourArea) if lc else None
-        if cc is None:
-            continue
-        la = cv2.contourArea(cc)
-        perim = cv2.arcLength(cc, True)
-        bx, by, bw, bh = cv2.boundingRect(cc)
-        aspect = bw / bh if bh > 0 else 0
-        circ = 4 * np.pi * la / perim / perim if perim > 0 else 0
-        if 80 <= la <= 320 and 0.80 <= aspect <= 1.20 and circ > _STAR_CIRC_MIN:
-            _passed.append((py, px))
-    if _passed:
-        # 行聚类:y 差 ≤4 的峰聚一行;取峰最多的行(平局取 y 大者——星行在底部)。
-        _rows: list[list[tuple[int, int]]] = []
-        for py, px in sorted(_passed, key=lambda p: p[0]):
-            if _rows and abs(py - _rows[-1][0][0]) <= 4:
-                _rows[-1].append((py, px))
-            else:
-                _rows.append([(py, px)])
-        _best = max(_rows, key=lambda r: (len(r), r[0][0]))
-        count = len(_best)
+    count = _count_star_peaks(_gold_star_mask(region), tmpl, _GOLD_STAR_GATE)
+    if count == 0:
+        # 蓝白星路径跑在没找到金星的格子上,格子未必是卡(结算数字、面板白边都会进这套掩码):
+        # 一张卡最多 3 颗星,数出更多说明数到的不是星,按没找到处理。
+        count = _count_star_peaks(_aura_star_mask(region), tmpl, _AURA_STAR_GATE)
+        if count > 3:
+            count = 0
     return max(count, 1)
 
 
