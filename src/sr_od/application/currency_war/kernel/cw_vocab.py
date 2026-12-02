@@ -540,6 +540,7 @@ class CwActionMoveUnitParam:
     reason: str = ''   # 归因记录字段(非指令;''=未标)
     expect: str = ''   # 代际校验期望名(''=不校验,不符→拒绝;源槽
     #             期望名——与 CwActionSellBenchParam.expect 同形)
+    force: bool = False  # 是否允许强制部署(False=按角色前后台站位限制拦截错排并返回失败;True=跳过站位校验强行拖拽)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 

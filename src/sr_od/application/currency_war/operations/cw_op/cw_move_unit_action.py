@@ -20,11 +20,13 @@ from typing import TYPE_CHECKING
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
+from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_action_report.move_unit import (
     report_action_move_unit_param,
 )
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
+    GameState,
     game_state_from_ctx,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionMoveUnitParam
@@ -40,6 +42,55 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
 
 
+def _unit_name_at(gs: GameState, domain: str, slot: int) -> str | None:
+    """从当前对局状态按域和槽位反查角色名，查不到或槽位为空返回 None。"""
+    if domain == 'bench':
+        bview = gs.bench.value
+        if bview is None or not 0 <= slot < len(bview.slots):
+            return None
+        b = bview.slots[slot]
+        if b.kind == 'unit' and b.unit is not None:
+            return b.unit.char_id
+        return None
+    dview = gs.deployed.value
+    if dview is None:
+        return None
+    slots = dview.front_slots if domain == 'front' else dview.back_slots
+    idx = slot - 1
+    if not 0 <= idx < len(slots):
+        return None
+    u = slots[idx]
+    return u.char_id if u is not None else None
+
+
+def _check_position_violation(
+    gs: GameState,
+    action: CwActionMoveUnitParam,
+) -> str | None:
+    """校验本次拖动是否触发角色前后台站位冲突，冲突时返回失败文案，否则返回 None。"""
+    checks: list[tuple[str, str]] = []
+    if action.dst_domain in ('front', 'back'):
+        src_char = _unit_name_at(gs, action.src_domain, int(action.src_slot))
+        if src_char is not None:
+            checks.append((src_char, action.dst_domain))
+    if action.src_domain in ('front', 'back'):
+        dst_char = _unit_name_at(gs, action.dst_domain, int(action.dst_slot))
+        if dst_char is not None:
+            checks.append((dst_char, action.src_domain))
+
+    row_cn = {'front': '前台', 'back': '后台'}
+    for char_id, target_domain in checks:
+        ch = get_char(char_id)
+        if ch is None or ch.position not in ('front', 'back'):
+            continue
+        if ch.position != target_domain:
+            return (
+                f'站位不匹配：{char_id}只能站{row_cn[ch.position]}，'
+                f'不能部署到{row_cn[target_domain]}（如需强制部署请传 force=True）'
+            )
+    return None
+
+
 class CwActionMoveUnitOp(CwOperation):
     """统一拖动(front/back/bench 任意源 → 任意目标)。非终结。
     起点:货币战争-备战画面(动作执行时);终点:拖动一个角色到目标位;动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
@@ -49,8 +100,10 @@ class CwActionMoveUnitOp(CwOperation):
     排内 1 基画面槽号)+ back_slot_count(后排槽位画面物理总数 6-9,
     src/dst 域均非 back 时忽略,可省缺省 6;直调后排槽按当帧 extras
     deploy_cap−4 传)+ reason/expect(归因记录与代际防线,词表 docstring
-    申报)。记账 = 槽位反查产物形态(记账路径总契约第三适用者,
-    词表 docstring 申报)。
+    申报)+ force(是否允许强制部署,默认 False:按当前对局状态反查角色
+    前后台站位限制,将仅前台角色放到后台或仅后台角色放到前台时直接返回
+    失败不拖拽,传 True 跳过校验强制拖拽)。记账 = 槽位反查产物形态
+    (记账路径总契约第三适用者,词表 docstring 申报)。
 
     与 DragCwChar(operations/actions 域,通用拖拽原语)基差异:其
     from_idx/to_idx 恒 1 基画面物理槽位(不分域);本 op 四元组按域分基
@@ -127,6 +180,12 @@ class CwActionMoveUnitOp(CwOperation):
 
         src = _pt(action.src_domain, int(action.src_slot))
         dst = _pt(action.dst_domain, int(action.dst_slot))
+        gs = game_state_from_ctx(self.ctx)
+        if not action.force and gs is not None:
+            violation = _check_position_violation(gs, action)
+            if violation is not None:
+                log.warning(f'[cw][move] {violation}')
+                return self.round_fail(violation)
         if cw_sim_ports.mechanical_io_allowed():
             # 实机机械段(失焦守卫 + 统一拖拽原语,中心拖 + hold0)。
             drag_char_guarded(self, self.ctx, src, dst)
@@ -139,7 +198,6 @@ class CwActionMoveUnitOp(CwOperation):
             pass
         # —— 自上报(机械发出后;槽位反查记账,op 零感知)——
         outcome = None
-        gs = game_state_from_ctx(self.ctx)
         if gs is not None:
             outcome = report_action_move_unit_param(
                 gs, action,
