@@ -4625,6 +4625,7 @@
     - 326
   - area_name: 按钮-刷新
     area_type: text
+    id_mark: true
     pc_rect:
     - 1560
     - 451

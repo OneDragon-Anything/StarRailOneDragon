@@ -357,8 +357,8 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
     # 机心巧匠改装弹窗(强制模态:无关闭钮,未选红条在场、确认不可点;确认 = 推进型,
     # C1 红线 closable=False)。双 id_mark「标题文本 ∧ 副标题文本」——bail 扫描和阶段一
     # 身份分发都按这两个识别标志全中才算在场(「标题文本」矩形位于顶部标题区,不落左侧
-    # 羁绊面板的同名四字)。商店展开时弹窗帧与「开商店」档共命中(商店 id_mark 全在弹窗
-    # 盖不住的顶底),身份判定由模态集先判消歧(CW_MODAL_FIRST_SCREENS)。
+    # 羁绊面板的同名四字)。弹窗盖住商店右下「刷新」圆钮,开商店画面档的识别标志在弹窗帧
+    # 上不全中,两者不共命中;模态集先判(CW_MODAL_FIRST_SCREENS)是覆层帧的第二道保险。
     # 弹窗在备战访问中途弹出(克拉拉类改装触发)时,Obs(in_place) 重观察扫到 →
     # CwObsOverlayBail → 备战访问零点击交回 → 主循环阶段一按身份派发
     # CwScreenMachinistModuleSelect。

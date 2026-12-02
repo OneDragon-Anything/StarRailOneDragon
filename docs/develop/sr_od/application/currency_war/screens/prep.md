@@ -6,7 +6,7 @@
 
 - 外循环「备战」默认分支:**两个区域同帧命中**——「货币战争-备战.备战标识-购买经验」(非 id_mark,代码直接取区域做证据)∧「货币战争-备战.按钮-出战」(`operations/cw_loop.py::CwLoop.loop` 备战分支)。overlay 半开帧下单侧区域可从底层透出命中,两个区域同帧是防误派判据。
 - 位置 = 阶段二默认分支(浮层帧由阶段一各画面身份先行接管——历史「先查备战会误派」事故见 [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2)。
-- 本画面的浮层子态另立分支:「备战-开商店」= 开商店态两个识别标志(转交商店访问,[shop.md](shop.md));暗色锁定族 = `CwScreenPrepLockedReturn`(四个暗色锁定画面走阶段一身份分发;补给锁定走阶段二,按「要不要回补给画面」分两路,见 [prep_locked_return.md](prep_locked_return.md))。
+- 本画面的浮层子态另立分支:「备战-开商店」= 开商店态三个识别标志(转交商店访问,[shop.md](shop.md));暗色锁定族 = `CwScreenPrepLockedReturn`(四个暗色锁定画面走阶段一身份分发;补给锁定走阶段二,按「要不要回补给画面」分两路,见 [prep_locked_return.md](prep_locked_return.md))。
 
 ## 2. 画面形态声明
 
