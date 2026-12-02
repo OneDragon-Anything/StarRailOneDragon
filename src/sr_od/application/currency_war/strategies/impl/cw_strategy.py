@@ -507,13 +507,14 @@ def discard_stale_match_container(ctx: SrContext, reason: str) -> bool:
     抽样 4/4 实证)、tracked 角色/streak/hp 的对账基准值全部跨局带毒——obs_conflict 三层
     (level/cap_vs_level/phase_round)329 张的残留源。
 
-    调用点都要求「这个容器不该被沿用」,共三类:① 确凿是新一局的信号点(难度确认/
+    调用点都要求「这个容器不该再被沿用」,共四类:① 确凿是新一局的信号点(难度确认/
     模式选择/简报三屏只在无保存局的新局路径出现;「继续进度」恢复同一物理局不
     触发)——bot 入口链;② bot 主循环初始化遇到上一运行残留的容器,或遇到手动局
     的容器(沿用它,bot 会接着一份没记全的账打);③ 手动局的开局原语每调一次都
-    先弃置再新建。另有商店画面 op 独立运行时的兜底(只在容器缺席时调,恒无物
-    可弃)。弃置 = 把该对象置 None,随后的 establish_new_match 走新建分支实现
-    **全量重置 by construction**(StrategySession 每字段
+    先弃置再新建;④ 手动局的结束原语收尾以后(这一段已经收尾、档案装配过,容器
+    留着没有用;借本函数顺带清观察缓存)。另有商店画面 op 独立运行时的兜底(只在
+    容器缺席时调,恒无物可弃)。弃置 = 把该对象置 None,随后的 establish_new_match
+    走新建分支实现 **全量重置 by construction**(StrategySession 每字段
     回默认值,不存在漏清字段面);模块级观测缓存(plane/round last-known-good)由
     handle_init 既有的 ``reset_phase_round_cache()`` 清。
 
@@ -533,8 +534,7 @@ def discard_stale_match_container(ctx: SrContext, reason: str) -> bool:
         )
         _telemetry_state.close_open_run('abandoned', '弃置手动局容器')
     from one_dragon.utils.log_utils import log as _log
-    _log.warning('[cw-entry] 检测到上一局残留 match 状态容器(%s)→ 弃置,'
-                 '本局 session 全量重建', reason)
+    _log.warning('[cw-entry] 弃置 match 状态容器(%s)', reason)
     ctx.cw_match = None
     if _RESET_PHASE_ROUND_CACHE is not None:
         _RESET_PHASE_ROUND_CACHE()

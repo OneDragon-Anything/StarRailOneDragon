@@ -267,3 +267,13 @@ def close_open_run(result: str, notes: str) -> bool:
         return False
     close_run(result=result, notes=notes)
     return True
+
+
+def run_closed() -> bool:
+    """当前运行记录是否已经收尾(只读;没有运行记录 = 假)。
+
+    消费方 = 手动局结束原语的拒绝文案:没有对局容器时要分清「还没建过对局上下文」
+    和「这一段已经收过尾」。后一种不能再提示去调开局原语——结算画面在开局原语的
+    受理名单里,照做会建出一个只有种子行的空段,再收一次尾就成了一个空档案。
+    """
+    return bool(_CURRENT_RUN_ID) and _RUN_CLOSED
