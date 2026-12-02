@@ -44,10 +44,10 @@ CANDIDATES_UNREAD_REASON: str = '没读到候选舞伴的名字，本帧的状�
 
 #: 给 agent 看的字段说明(键集 = ``dream_dance_extras_of`` 返回的键集)。
 DREAM_DANCE_EXTRAS_DOC: dict[str, str] = {
-    'candidates': '[{idx, name, selected, cx, cy}] 候选舞伴,按画面从左到右;name = 画面原文;'
+    'candidates': '[{slot, name, selected, cx, cy}] 候选舞伴,按画面从左到右(slot 从 1 数);name = 画面原文;'
                   'cx/cy = 该候选的点击点,读完即用;一张都没读到是 []。',
     'ready': '确认钮是否可点(红提示条「请选择2名共舞的角色」不在场);false = 还没选满 2 名。',
-    'selected_idx': '带「已选择」标记的候选下标(按 x 就近归属)。',
+    'selected_slots': '带「已选择」标记的候选槽位号列表(1 基,按 x 就近归属)。',
     'detail_count': '读到的「详情」钮数(应等于候选数;多于候选数 = 有卡名字漏读,'
                     '少于候选数 = 名字带混入杂散文本成了幻影候选)。',
     'orphan_marks': '没能归属到任何候选的「已选择」标记数(正常 0;>0 = 标记与候选的 x 对不上,'
@@ -71,20 +71,22 @@ class DreamDanceObservation:
 
 
 def dream_dance_extras_of(reading: DreamDanceFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果。"""
+    """把这一帧的读数拼成给 agent 看的结果(1 基 slot)。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
+
     return {
         'candidates': [
-            {
-                'idx': i,
-                'name': c.name,
-                'selected': c.selected,
-                'cx': c.xy[0] if c.xy is not None else None,
-                'cy': c.xy[1] if c.xy is not None else None,
-            }
-            for i, c in enumerate(reading.candidates)
+            indexed_item(
+                slot_no,
+                name=c.name,
+                selected=c.selected,
+                cx=c.xy[0] if c.xy is not None else None,
+                cy=c.xy[1] if c.xy is not None else None,
+            )
+            for slot_no, c in enumerate(reading.candidates, 1)
         ],
         'ready': reading.ready,
-        'selected_idx': [i for i, c in enumerate(reading.candidates) if c.selected],
+        'selected_slots': [slot_no for slot_no, c in enumerate(reading.candidates, 1) if c.selected],
         'detail_count': reading.detail_count,
         'orphan_marks': reading.orphan_marks,
     }

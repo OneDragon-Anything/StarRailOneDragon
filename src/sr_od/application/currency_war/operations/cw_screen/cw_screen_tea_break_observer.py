@@ -45,10 +45,9 @@ OPTIONS_UNREAD_REASON: str = '没读到茶歇的选项，本帧的状态不可�
 TEA_BREAK_EXTRAS_DOC: dict[str, str] = {
     'kind': '画面态:home = 首页双卡(点卡上按钮进分支)/ branch = 分支选项(选项三选一后点确认)'
             ' / ""(标题读缺)。',
-    'options': '选项文字(游戏原文,没有标准名单),画面从上到下(分支态)或从左到右(首页态);'
-               '首页态 = 卡上全文,分支态 = 选项卡全文。读缺 = 空表。',
-    'option_points': '各选项的点击坐标 (x, y),与 options 同序等长(1080p 像素);'
-                     '分支态 = 选项卡中心,首页态 = 卡上按钮中心。',
+    'options': '选项 list,画面从上到下(分支态)或从左到右(首页态),每项 {slot, text, cx, cy}:'
+               'slot 从 1 数;text = 选项文字(游戏原文,没有标准名单);'
+               'cx/cy = 点击坐标(1080p 像素;分支态 = 选项卡中心,首页态 = 卡上按钮中心)。读缺 = []。',
 }
 
 
@@ -73,12 +72,14 @@ class TeaBreakObservation:
 
 
 def tea_break_extras_of(reading: TeaBreakFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果:态、选项文字原样、点击点 = 点击框中心(与文字同源同帧)。"""
+    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, text, cx, cy}])。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
+
     return {
         'kind': reading.kind,
-        'options': [t for t, _r in reading.units],
-        'option_points': [
-            ((r[0] + r[2]) // 2, (r[1] + r[3]) // 2) for _t, r in reading.units],
+        'options': [
+            indexed_point_item(slot_no, (r[0] + r[2]) // 2, (r[1] + r[3]) // 2, text=t)
+            for slot_no, (t, r) in enumerate(reading.units, 1)],
     }
 
 

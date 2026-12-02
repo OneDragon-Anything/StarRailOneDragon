@@ -40,10 +40,10 @@ TRAIN_SHOP_EXTRAS_DOC: dict[str, str] = {
     'refresh_slot': '「全部刷新」在第几槽 int(1 到 4);画面上没有它时是 null。'
                     '它是商品池里的一张卡,买下它 = 刷新整个商品池;'
                     '买商品前先对照这一槽避开它,刷新走 op CwRefreshTrainShop',
-    'shop_cards': '四槽的卡 list(定长 4,下标 0 到 3 对应第 1 到 4 槽;mode 不是 "slots" 时是 null)。'
-                  '每槽 {kind: "content" 商品 / "refresh" 「全部刷新」/ "unknown" 认不出, '
+    'shop_cards': '四槽的卡 list(定长 4,slot 1..4;mode 不是 "slots" 时是 null)。'
+                  '每槽 {slot: 1..4, kind: "content" 商品 / "refresh" 「全部刷新」/ "unknown" 认不出, '
                   'card: 这张卡的读数或 null}。card 里:slot 第几槽(从 1 数), '
-                  'x 这一槽中心的横坐标(点击用), name 名字, faction 阵营("?" = 不知道;'
+                  'cx 这一槽中心的横坐标(点击用), name 名字, faction 阵营("?" = 不知道;'
                   '名单里没记阵营的是空字符串), '
                   'cost 开拓力标价(读不到是 null), star 恒为 null(卡面没有星级), '
                   'trial 是不是试用, item_type "char" 角色 / "train_mod" 列车改件 / "other" 别的。'
@@ -65,8 +65,21 @@ class TrainShopObservation:
 
 
 def train_shop_extras_of(obs: TrainShopObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(面板那几个键原样,余额和帕姆王进度接在后面)。"""
+    """把这一帧的读数拼成给 agent 看的结果(shop_cards 外层补 1 基 slot,内层 x→cx)。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
+
     data = dict(obs.reading.panel)
+    raw_cards = data.get('shop_cards')
+    if isinstance(raw_cards, list):
+        converted: list[dict] = []
+        for slot_no, entry in enumerate(raw_cards, 1):
+            card = entry.get('card')
+            if isinstance(card, dict):
+                card = dict(card)
+                if 'x' in card:
+                    card['cx'] = card.pop('x')
+            converted.append(indexed_item(slot_no, kind=entry.get('kind'), card=card))
+        data['shop_cards'] = converted
     data['balance'] = obs.reading.balance
     pam = obs.reading.pam_progress
     data['pam_progress'] = [pam[0], pam[1]] if pam is not None else None

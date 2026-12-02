@@ -43,9 +43,9 @@ CARDS_UNARCHIVED_REASON: str = '策划事件的两张卡区域没建档，本帧
 
 #: 给 agent 看的字段说明(键集 = ``planner_extras_of`` 返回的键集)。
 PLANNER_EXTRAS_DOC: dict[str, str] = {
-    'options': '左右两张卡的文字,下标 0 = 左卡、1 = 右卡;哪张卡没读到字 = 空字符串。卡区域没建档 = 空表。',
-    'option_points': '两张卡点卡身的坐标 (x, y),与 CARD_AREAS 同序(先左后右,恒两项;1080p 像素);'
-                     '点卡身下半部 = 选中,再点「确认」才生效。某张卡的区域没建档时对应位置是 null。',
+    'options': '左右两张卡 list(slot 1 = 左卡,2 = 右卡),每项 {slot, text, cx, cy}:'
+               'text = 卡上文字(没读到字 = 空字符串);cx/cy = 点卡身下半部的坐标(1080p 像素,'
+               '选中后再点「确认」生效;卡区域没建档时为 null)。卡区域没建档 = []。',
 }
 
 
@@ -67,11 +67,20 @@ class PlannerObservation:
 
 
 def planner_extras_of(obs: PlannerObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果。"""
-    return {
-        'options': [{'idx': o.idx, 'text': o.text} for o in obs.reading.options],
-        'option_points': [None if pt is None else (pt.x, pt.y) for pt in obs.points],
-    }
+    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, text, cx, cy}])。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import (
+        indexed_item,
+        indexed_point_item,
+    )
+
+    options: list[dict] = []
+    for slot_no, o in enumerate(obs.reading.options, 1):
+        pt = obs.points[slot_no - 1] if slot_no - 1 < len(obs.points) else None
+        if pt is not None:
+            options.append(indexed_point_item(slot_no, pt.x, pt.y, text=o.text))
+        else:
+            options.append(indexed_item(slot_no, text=o.text, cx=None, cy=None))
+    return {'options': options}
 
 
 def observe_planner_screen(

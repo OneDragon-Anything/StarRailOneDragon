@@ -66,6 +66,9 @@ class CwActionPickEncounterOp(CwOperation):
         env = self.env
         op = env.op
         idx = action.idx
+        if not (0 <= idx < 2):
+            raise AssertionError(
+                f'[cw][guard] 遭遇选卡下标越界:idx={idx}(可用值 0/1;调用方 bug 响亮暴露)')
         card_area = '遭遇卡-其一' if idx == 0 else '遭遇卡-其二'
         card = area_center(op.ctx, card_area, CwScreenEncounter.SCREEN_NAME)
         safe_click(op, card, tag='cw-encounter')

@@ -25,8 +25,8 @@ class CwSellBenchBySlot(CwOperation):
     本 op 不读屏、照发并报成功——调用前先看 analyze_screen 在备战画面的
     ``synthesis_overlay`` 读数,浮层在场就先处置浮层再调。
 
-    :param slot: 备战栏物理槽位号,1-9(= screen_info「备战栏-N」序号;
-        extras.bench.slots 数组下标 + 1)。越界构造期拒绝(带可用值 ValueError)。
+    :param slot: 备战栏物理槽位号,1-9(直接取自 extras.bench.slots 元素的 slot)。
+        越界构造期拒绝(带可用值 ValueError)。
     """
 
     def __init__(self, ctx: SrContext, slot: int):
@@ -38,8 +38,7 @@ class CwSellBenchBySlot(CwOperation):
 
     @operation_node(name='拖拽至出售区', is_start_node=True)
     def drag_sell(self) -> OperationRoundResult:
-        # drag_bench_to_sell 入参 = 列表下标 0-8(物理槽位 1-9 减一,原语 docstring 口径)
-        drag_bench_to_sell(self, self.ctx, self.slot - 1)
+        drag_bench_to_sell(self, self.ctx, self.slot)
         return self.round_success(
             status=f'已拖备战栏{self.slot}槽至出售区(机械发出,零判效)',
             data={'slot': self.slot}, wait=1)

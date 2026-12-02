@@ -277,9 +277,9 @@ def drag_char_guarded(op: SrOperation, ctx: SrContext,
     DragCwChar.drag_char(op, src, dst)
 
 
-def drag_bench_to_sell(op: SrOperation, ctx: SrContext, bench_idx: int,
+def drag_bench_to_sell(op: SrOperation, ctx: SrContext, slot: int,
                        screen_name: str = SCREEN_NAME) -> None:
-    """拖备战槽(槽位下标 0-8)→ 出售区(共享卖原语,设计章 2.10)。
+    """拖备战槽(1 基物理槽位 1-9)→ 出售区(共享卖原语,设计章 2.10)。
 
     现役消费者 = MCP 动作原语 ``CwSellBenchBySlot`` 单一(备战域 op
     CwActionSellBenchOp 已随其参数面迁移批改 op 内自持现读,不再经本
@@ -290,17 +290,17 @@ def drag_bench_to_sell(op: SrOperation, ctx: SrContext, bench_idx: int,
     Args:
         op: 调用方 op(取 ctx.controller 操作)。
         ctx: SrContext。
-        bench_idx: 槽位下标 0-8(列表下标 = 物理备战栏槽位 1-9 减一);
+        slot: 1 基物理备战栏槽位号(1-9,= extras.bench.slots 元素的 slot);
             越界 = 调用方 bug,响亮上抛(守卫非判效)。
         screen_name: 拖拽两端的坐标权威画面(缺省备战画面;商店域
             传商店开画面——该画面档自备 备战栏/出售区 area)。
     """
     pts = row_area_centers(ctx, '备战栏', screen_name=screen_name)
-    if not (0 <= bench_idx < len(pts)):
+    if not (1 <= slot <= len(pts)):
         raise AssertionError(
-            f'[cw][guard] 卖出拖拽槽位越界:bench_idx={bench_idx}'
+            f'[cw][guard] 卖出拖拽槽位越界:slot={slot}'
             f'(备战栏 area 数={len(pts)};调用方 bug 响亮暴露)')
-    drag_char_guarded(op, ctx, pts[bench_idx],
+    drag_char_guarded(op, ctx, pts[slot - 1],
                       sell_point(ctx, screen_name=screen_name))
 
 

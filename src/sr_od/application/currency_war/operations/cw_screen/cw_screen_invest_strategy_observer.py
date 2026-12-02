@@ -43,10 +43,10 @@ STRATEGY_NAMES_UNLISTED_REASON: str = '策略卡的名字对不上名单，本�
 
 #: 给 agent 看的字段说明(键集 = ``invest_strategy_extras_of`` 返回的键集)。
 INVEST_STRATEGY_EXTRAS_DOC: dict[str, str] = {
-    'strategies': '候选策略卡的名字 list(最多三张),按画面从左到右,是画面上的写法;一张都没读到是 []。'
+    'strategies': '候选策略卡 list(最多三张),按画面从左到右,每项 {slot, name, refresh_count}:'
+                  'slot 从 1 数(可直接传 CwPickInvestStrategy.slot);name 为画面上的写法;'
+                  'refresh_count 为该卡剩余刷新次数(读不到是 null)。一张都没读到是 []。'
                   '名字对应的效果用 MCP cw_invest_lookup 查。',
-    'refresh_counts': '每张卡各剩几次刷新 list,和 strategies 一一对应(同一个位置是同一张卡);'
-                      '那张卡的次数读不到时是 null。每张卡各有一个刷新按钮,次数各算各的。',
 }
 
 
@@ -71,12 +71,16 @@ class InvestStrategyObservation:
 
 
 def invest_strategy_extras_of(reading: InvestStrategyFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果。"""
-    return {
-        'strategies': [name for name, _x, _y in reading.options],
-        'refresh_counts': [slot[0] if slot is not None else None
-                           for slot in reading.refresh_slots],
-    }
+    """把这一帧的读数拼成给 agent 看的结果(合并为 strategies=[{slot, name, refresh_count}])。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
+
+    refresh_slots = reading.refresh_slots
+    strategies: list[dict] = []
+    for slot_no, (name, _x, _y) in enumerate(reading.options, 1):
+        r_slot = refresh_slots[slot_no - 1] if slot_no - 1 < len(refresh_slots) else None
+        refresh_count = r_slot[0] if r_slot is not None else None
+        strategies.append(indexed_item(slot_no, name=name, refresh_count=refresh_count))
+    return {'strategies': strategies}
 
 
 def observe_invest_strategy_screen(

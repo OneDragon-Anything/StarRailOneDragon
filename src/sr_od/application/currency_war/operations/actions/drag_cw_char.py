@@ -49,11 +49,11 @@ class DragCwChar(CwOperation):
     起点:货币战争-备战画面;终点:原画面(角色已拖到目标槽位)。
     消耗:零(纯界面拖拽;落地事实归调用方下一帧 analyze_screen 对账)。
 
-    槽位坐标系(本 op 恒 1 基画面物理槽位):from_idx / to_idx = 「货币战争-备战」
+    槽位坐标系(本 op 恒 1 基画面物理槽位):from_slot / to_slot = 「货币战争-备战」
     画面物理槽位号 = screen_info「前排-N / 后排-N / 备战栏-N」area 序号,1 基,
-    构造期校验 1-99;取值时机 = 调用方按当帧读数传参(本 op 零读屏不现读,坐标
-    新鲜度纪律归调用方)。与 extras 换算:extras.bench.slots 数组为 0 基下标,
-    备战栏槽位号 = 数组下标 + 1(同 CwSellBenchBySlot.slot 口径)。
+    构造期校验 1-99;直接取自 extras front_line / back_line / bench.slots 元素的
+    ``slot`` 字段,零换算。取值时机 = 调用方按当帧读数传参(本 op 零读屏不现读,坐标
+    新鲜度纪律归调用方)。
     与 CwActionMoveUnitOp(cw_op 域)基差异:其 bench 参数为 0 基状态容器
     下标、front/back 为排内 1 基画面槽号——同族拖动动作两类基不同,跨类传参
     前先对表,勿以本 op 口径直填其参数(反之亦然)。back 声明纪律的差异
@@ -66,19 +66,19 @@ class DragCwChar(CwOperation):
     ``run_operation`` 调用例::
 
         run_operation('...drag_cw_char.DragCwChar',
-                      args={'from_row': 'bench', 'from_idx': 9,
-                            'to_row': 'back', 'to_idx': 2,
+                      args={'from_row': 'bench', 'from_slot': 9,
+                            'to_row': 'back', 'to_slot': 2,
                             'back_slot_count': 7})
-        # from_idx/to_idx 均 1 基画面物理槽位:bench 9 = 备战栏第 9 槽(extras 下标 8);
+        # from_slot/to_slot 均 1 基画面物理槽位,直接取 extras 元素的 slot;
         # 拖到后排(back)必须带 back_slot_count,零声明的调用构造期即拒绝
 
     生产侧(deploy / sell)直接调 ``DragCwChar.drag_char(op, src, dst)`` 静态原语(坐标输入,不走节点图)。
 
     :param from_row: 源行:``"front"`` / ``"back"`` / ``"bench"``。
-    :param from_idx: 源槽位号,1 基画面物理槽位(前排 1-4 / 后排 1-9 / 备战栏 1-9;
-        = screen_info 对应 area 序号)= ``extras.bench.slots`` 下标 + 1;越界构造期拒绝。
+    :param from_slot: 源槽位号,1 基画面物理槽位(前排 1-4 / 后排 1-9 / 备战栏 1-9;
+        直接取自 extras front_line / back_line / bench.slots 元素的 slot);越界构造期拒绝。
     :param to_row: 目标行(同 ``from_row``)。
-    :param to_idx: 目标槽位号(同 ``from_idx`` 口径)。
+    :param to_slot: 目标槽位号(同 ``from_slot`` 口径)。
     :param back_slot_count: 后排布局档(画面物理总槽数,键域 6-9,布局档表 =
         screen_info「后排(6)/后排7槽/后排8槽/后排9槽」)。涉 back 拖拽
         (from_row 或 to_row 为 back)必须二选一声明本参数或 ``back_centers``,
@@ -97,20 +97,20 @@ class DragCwChar(CwOperation):
     STATUS_DRAGGED: ClassVar[str] = '已拖动'
     STATUS_BAD_SLOT: ClassVar[str] = '槽位参数非法或 screen_info 读不到'
 
-    def __init__(self, ctx: SrContext, from_row: str, from_idx: int,
-                 to_row: str, to_idx: int,
+    def __init__(self, ctx: SrContext, from_row: str, from_slot: int,
+                 to_row: str, to_slot: int,
                  back_slot_count: int | None = None,
                  back_centers: list[list[int]] | None = None) -> None:
         CwOperation.__init__(self, ctx, op_name='货币战争-拖动角色')
         # 槽号 1 基(前排 1-4/后排 1-9/备战栏 1-9),0 或负数 = 参数错误
         #(实测传 0 曾静默无效无报错)——构造期拒绝,与 slot/max_clicks 同口径。
-        for name, idx in (('from_idx', from_idx), ('to_idx', to_idx)):
-            if not 1 <= idx <= 99:
-                raise ValueError(f'{name} 越界: {idx}(可用值 1-99,槽位 1 基)')
+        for name, slot in (('from_slot', from_slot), ('to_slot', to_slot)):
+            if not 1 <= slot <= 99:
+                raise ValueError(f'{name} 越界: {slot}(可用值 1-99,槽位 1 基)')
         self.from_row: str = from_row
-        self.from_idx: int = from_idx
+        self.from_slot: int = from_slot
         self.to_row: str = to_row
-        self.to_idx: int = to_idx
+        self.to_slot: int = to_slot
         # back_centers 数组 0 基 ↔ 槽位 1 基:取用侧 idx-1(见 _slot_center)
         self.back_centers: list[Point] | None = (
             [Point(c[0], c[1]) for c in back_centers] if back_centers else None)
@@ -164,11 +164,11 @@ class DragCwChar(CwOperation):
 
     @operation_node(name='拖动角色', is_start_node=True)
     def drag(self) -> OperationRoundResult:
-        src = self._slot_center(self.from_row, self.from_idx)
-        dst = self._slot_center(self.to_row, self.to_idx)
+        src = self._slot_center(self.from_row, self.from_slot)
+        dst = self._slot_center(self.to_row, self.to_slot)
         if src is None or dst is None:
-            log.warning(f'[cw-drag] 槽位读不到 from={self.from_row}-{self.from_idx}'
-                        f' to={self.to_row}-{self.to_idx}'
+            log.warning(f'[cw-drag] 槽位读不到 from={self.from_row}-{self.from_slot}'
+                        f' to={self.to_row}-{self.to_slot}'
                         f'(screen_info 缺该 area / row 非法 / 后排档 area 缺失'
                         f'——核对 back_slot_count 声明档={self.back_slot_count})')
             return self.round_fail(status=DragCwChar.STATUS_BAD_SLOT)
@@ -178,7 +178,7 @@ class DragCwChar(CwOperation):
             drag_char_guarded,
         )
         drag_char_guarded(self, self.ctx, src, dst)
-        log.info(f'[cw-drag] {self.from_row}-{self.from_idx} → {self.to_row}-{self.to_idx}'
+        log.info(f'[cw-drag] {self.from_row}-{self.from_slot} → {self.to_row}-{self.to_slot}'
                  f' ✓ (中心拖 + hold0,机械发出)')
         return self.round_success(DragCwChar.STATUS_DRAGGED, wait=1)
 

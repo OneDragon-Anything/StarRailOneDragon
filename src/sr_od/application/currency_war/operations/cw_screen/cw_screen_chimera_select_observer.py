@@ -45,7 +45,7 @@ CANDIDATES_UNREAD_REASON: str = '没读到候选奇美拉的名字，本帧的�
 CHIMERA_SELECT_EXTRAS_DOC: dict[str, str] = {
     'panel_kind': "'recruit' = 招聘面板(三张候选卡,可刷新) / 'item' = 道具使用面板(候选 = 已入住奇美拉,确认 = 消耗一个道具)。",
     'title': '标题原文(招聘面板 = 「奇兽花园」,道具面板 = 道具名)。',
-    'candidates': '[{idx, name, effect, cx, cy}] 候选奇美拉,按画面从左到右;name/effect 是画面上的写法(奇美拉没有查询表);'
+    'candidates': '[{slot, name, effect, cx, cy}] 候选奇美拉,按画面从左到右(slot 从 1 数);name/effect 是画面上的写法(奇美拉没有查询表);'
                   'cx/cy = 该候选的点击点,读完即用;一张都没读到是 []。',
     'selected': '是否已有选中卡(未选中时确认钮上方有红字「请选择奇美拉」)。',
     'refresh_left': '刷新剩余次数;画面上没有刷新区(3 档面板)是 null,刷新用完是 0。',
@@ -68,19 +68,21 @@ class ChimeraSelectObservation:
 
 
 def chimera_select_extras_of(reading: ChimeraSelectFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果。"""
+    """把这一帧的读数拼成给 agent 看的结果(1 基 slot)。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
+
     return {
         'panel_kind': 'recruit' if reading.is_recruit else 'item',
         'title': reading.title,
         'candidates': [
-            {
-                'idx': i,
-                'name': c.name,
-                'effect': c.effect,
-                'cx': c.xy[0] if c.xy is not None else None,
-                'cy': c.xy[1] if c.xy is not None else None,
-            }
-            for i, c in enumerate(reading.candidates)
+            indexed_item(
+                slot_no,
+                name=c.name,
+                effect=c.effect,
+                cx=c.xy[0] if c.xy is not None else None,
+                cy=c.xy[1] if c.xy is not None else None,
+            )
+            for slot_no, c in enumerate(reading.candidates, 1)
         ],
         'selected': reading.selected,
         'refresh_left': reading.refresh_left,

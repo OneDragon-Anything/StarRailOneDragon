@@ -29,36 +29,37 @@ class CwChimeraPanelPick(CwOperation):
     消耗:招聘面板确认 = 局内不可逆的选择;道具面板确认 = 消耗一个道具。
 
     定位二选一(都给或都不给 = ValueError):
-    - ``idx``:招聘面板固定卡,0 基从左到右,点击点 = 画面档「选项卡-idx+1」中心;
+    - ``slot``:招聘面板固定卡,1 基从左到右(直接取自 extras.candidates 元素的 slot),
+      点击点 = 画面档「选项卡-{slot}」中心;
     - ``card_cx/card_cy``:道具面板(卡数与位置随局变),取当帧 ``analyze_screen`` extras
-      ``candidates[idx]`` 的 cx/cy——**读完即用**,坐标旧了会点到别的卡。
+      ``candidates`` 元素的 cx/cy——**读完即用**,坐标旧了会点到别的卡。
 
     注意事项:
     - 已选中态再调会重选(再点已选卡可能反选);要先看 extras ``selected``,已选中就别调;
     - 开着「详情」浮层时别调:浮层盖住右侧卡,画面仍会被认成本画面,点击会落在浮层下;
     - 调用后 ``analyze_screen`` 看面板是否消失,没消失再调。
 
-    :param idx: 候选下标(0 基,从左到右;招聘面板固定卡用这个)。
+    :param slot: 候选槽位号(1 基,从左到右;招聘面板固定卡用这个;缺省 0 = 未传)。
     :param card_cx: 候选点击点 x(1080p;道具面板用这个,与 ``card_cy`` 成对)。
     :param card_cy: 候选点击点 y(1080p)。
     """
 
-    def __init__(self, ctx: SrContext, idx: int = -1, card_cx: int = 0,
+    def __init__(self, ctx: SrContext, slot: int = 0, card_cx: int = 0,
                  card_cy: int = 0):
         CwOperation.__init__(self, ctx, op_name='奇兽花园面板选卡确认',
                              need_check_game_win=False)
-        by_idx = idx >= 0
+        by_slot = slot >= 1
         by_xy = not (card_cx == 0 and card_cy == 0)
-        if by_idx == by_xy:
+        if by_slot == by_xy:
             raise ValueError(
-                '定位二选一:传 idx(招聘面板固定卡,0 基从左到右)或传 card_cx+card_cy'
-                f'(道具面板,取当帧 extras.candidates 的 cx/cy);得到 idx={idx} '
+                '定位二选一:传 slot(招聘面板固定卡,1 基从左到右)或传 card_cx+card_cy'
+                f'(道具面板,取当帧 extras.candidates 的 cx/cy);得到 slot={slot} '
                 f'card_cx={card_cx} card_cy={card_cy}')
         if by_xy and (card_cx < 0 or card_cy < 0 or card_cx > 1919 or card_cy > 1079):
             raise ValueError(
                 f'card_cx/card_cy 须在 1080p 画面内(0-1919 / 0-1079),得到 '
                 f'({card_cx}, {card_cy})')
-        self.idx: int = idx
+        self.slot: int = slot
         self.card_cx: int = card_cx
         self.card_cy: int = card_cy
 
@@ -70,11 +71,11 @@ class CwChimeraPanelPick(CwOperation):
         if name != _SCREEN:
             return self.round_fail(
                 status=f'不在奇兽花园选择画面(识别={name!r}),零点击')
-        if self.idx >= 0:
-            pt = area_center(self.ctx, f'{_OPTION_CARD_PREFIX}{self.idx + 1}', _SCREEN)
+        if self.slot >= 1:
+            pt = area_center(self.ctx, f'{_OPTION_CARD_PREFIX}{self.slot}', _SCREEN)
             if pt is None:
                 return self.round_fail(
-                    status=f'area 缺失:{_SCREEN}/{_OPTION_CARD_PREFIX}{self.idx + 1}')
+                    status=f'area 缺失:{_SCREEN}/{_OPTION_CARD_PREFIX}{self.slot}')
         else:
             pt = Point(self.card_cx, self.card_cy)
         # mouse_move 防吞点击(click 前框架可能移光标)。

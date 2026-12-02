@@ -40,9 +40,9 @@ AREAS_UNARCHIVED_REASON: str = '专家邀请函的卡区域没建档，本帧的
 
 #: 给 agent 看的字段说明(键集 = ``expert_invite_extras_of`` 返回的键集)。
 EXPERT_INVITE_EXTRAS_DOC: dict[str, str] = {
-    'card_bonds': '四张卡各自的羁绊名(画面从左到右;名单里的规范名),该卡没有依据 = null。'
-                  '对应羁绊效果用 MCP cw_trait_lookup 查。',
-    'card_points': '四张卡的点击坐标 (x, y),与 card_bonds 同序等长(1080p 像素);卡区域没建档 = null。',
+    'cards': '四张卡 list(画面从左到右),每项 {slot, bond, cx, cy}:slot 为 1..4,'
+             'bond = 羁绊名(名单里的规范名,无依据 = null),cx/cy = 点击坐标(1080p 像素,卡区域没建档 = null)。'
+             '对应羁绊效果用 MCP cw_trait_lookup 查。',
     'cash_point': '「现金为王」的点击坐标 (x, y);区域没建档 = null。',
     'board': '上阵阵容的羁绊计数(羁绊名 → 人数),取自对局状态里的上阵行;没有对局 = 空表。',
 }
@@ -66,12 +66,23 @@ class ExpertInviteObservation:
 
 
 def expert_invite_extras_of(obs: ExpertInviteObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果:四卡羁绊、点击点、现金点取自同一帧读数;
-    阵容羁绊计数取自状态容器。"""
+    """把这一帧的读数拼成给 agent 看的结果:四卡合并为 cards=[{slot, bond, cx, cy}]。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import (
+        indexed_item,
+        indexed_point_item,
+    )
+
     r = obs.reading
+    pts = r.card_points
+    cards: list[dict] = []
+    for slot_no, bond in enumerate(r.card_bonds, 1):
+        pt = pts[slot_no - 1] if pts is not None and slot_no - 1 < len(pts) else None
+        if pt is not None:
+            cards.append(indexed_point_item(slot_no, pt[0], pt[1], bond=bond))
+        else:
+            cards.append(indexed_item(slot_no, bond=bond, cx=None, cy=None))
     return {
-        'card_bonds': list(r.card_bonds),
-        'card_points': r.card_points,
+        'cards': cards,
         'cash_point': r.cash_point,
         'board': dict(obs.board),
     }

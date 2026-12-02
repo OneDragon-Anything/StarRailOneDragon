@@ -196,6 +196,8 @@ class EquipCell:
     #: 这件装备和别的装备共用一张图、按角标分不出是哪一条的时候(``name`` 是 ``EQUIP_UNKNOWN``):可能是哪几条,按名字排序;
     #: 分得出、或者不共用图 = 空元组。只有装备行的格子会有;材料带恒为空元组。
     may_be: tuple[str, ...] = ()
+    #: 1 基槽位号(按栏内填充顺序:1..3 材料带右→左,4..15 装备区右列上→下再左列上→下;0 表示未填)。
+    slot: int = 0
 
 
 def _scaled_template_cache(templates: dict) -> dict[float, list[tuple[str, np.ndarray]]]:
@@ -542,9 +544,9 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
                 name, score, dx, dy = name2, score2, dx2, dy2
         return name, score, dx, dy
 
-    def _scan(slots: EquipSlots, pool: dict) -> None:
+    def _scan(slots: EquipSlots, pool: dict, start_slot: int) -> None:
         """一段填充序扫描:遇首空停(本段后续格不扫,另段不受影响)。"""
-        for row, col, cx, cy in slots:
+        for offset, (row, col, cx, cy) in enumerate(slots):
             crop = _gray_crop(screen, cx, cy)
             name, score, dx, dy = _classify(crop, pool)
             # 名字自己的分数过没过占用线(没靠角标)。
@@ -588,11 +590,12 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
                 cx=cx + dx, cy=cy + dy,
                 name=name, score=float(score),
                 badge=badge, may_be=may_be,
+                slot=start_slot + offset,
             ))
 
     tool_slots, equip_slots = grid
-    _scan(tool_slots, tool_scaled)
-    _scan(equip_slots, scaled)
+    _scan(tool_slots, tool_scaled, 1)
+    _scan(equip_slots, scaled, 4)
     return cells
 
 
@@ -686,6 +689,26 @@ def _templates_fingerprint(templates: dict[str, tuple[MatLike, tuple, np.ndarray
     return h.hexdigest()
 
 
+def read_equip_cells_cached(ctx: SrContext, screen: MatLike,
+                            templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
+                            ) -> list[EquipCell]:
+    """装备区占用格 ``list[EquipCell]``(按填充序,每格带 1 基 ``slot`` 1..15;同一张图+同一份模板只读一次)。"""
+    key = (hashlib.md5(np.ascontiguousarray(screen).tobytes()).hexdigest(),
+           _templates_fingerprint(templates))
+    with _EQUIP_GRID_CACHE_LOCK:
+        cached = _EQUIP_GRID_CACHE.get(key)
+        if cached is not None:
+            _EQUIP_GRID_CACHE.move_to_end(key)
+            return list(cached)
+    cells = read_equip_grid(screen, templates, equip_grid_of(ctx, screen))
+    with _EQUIP_GRID_CACHE_LOCK:
+        _EQUIP_GRID_CACHE[key] = cells
+        _EQUIP_GRID_CACHE.move_to_end(key)
+        while len(_EQUIP_GRID_CACHE) > _EQUIP_GRID_CACHE_MAX:
+            _EQUIP_GRID_CACHE.popitem(last=False)
+    return list(cells)
+
+
 def read_equips_cached(ctx: SrContext, screen: MatLike,
                        templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
                        ) -> list[EquipHit]:
@@ -694,20 +717,7 @@ def read_equips_cached(ctx: SrContext, screen: MatLike,
     认「装备追踪中」标签选网格(``equip_grid_of``)、按网格读一遍(``read_equip_grid``)。
     这两步只取决于帧内容和模板(都是纯读),所以按这两样做键缓存:同一张图、同一份模板只读一次。
     """
-    key = (hashlib.md5(np.ascontiguousarray(screen).tobytes()).hexdigest(),
-           _templates_fingerprint(templates))
-    with _EQUIP_GRID_CACHE_LOCK:
-        cached = _EQUIP_GRID_CACHE.get(key)
-        if cached is not None:
-            _EQUIP_GRID_CACHE.move_to_end(key)
-            return _hits(cached)
-    cells = read_equip_grid(screen, templates, equip_grid_of(ctx, screen))
-    with _EQUIP_GRID_CACHE_LOCK:
-        _EQUIP_GRID_CACHE[key] = cells
-        _EQUIP_GRID_CACHE.move_to_end(key)
-        while len(_EQUIP_GRID_CACHE) > _EQUIP_GRID_CACHE_MAX:
-            _EQUIP_GRID_CACHE.popitem(last=False)
-    return _hits(cells)
+    return _hits(read_equip_cells_cached(ctx, screen, templates))
 
 
 # ===== row1 数量数字 OCR(两级管线;手法同源 cw_observation._ocr_upscaled / cw_faction_obs._read_badge_digit)=====

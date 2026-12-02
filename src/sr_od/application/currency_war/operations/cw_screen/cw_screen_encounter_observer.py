@@ -47,11 +47,10 @@ OPTIONS_UNREAD_REASON: str = '没读到遭遇节点的候选卡，本帧的状�
 
 #: 给 agent 看的字段说明(键集 = ``encounter_extras_of`` 返回的键集)。
 ENCOUNTER_EXTRAS_DOC: dict[str, str] = {
-    'options': '两张候选卡,画面从左到右,每张 {idx, difficulty, rewards}:difficulty = 难度档'
-               '(标题「遭遇其一」到「遭遇其六」对应 1 到 6);rewards = 「奖励预览」里读到的文字。'
-               '没读到 = 空表。',
-    'option_points': '各卡的点击坐标 (x, y),与 options 同序等长(1080p 像素);'
-                     '点卡身 = 选中,再点「选择」才生效。卡片的点击区域没建档 = null。',
+    'options': '两张候选卡,画面从左到右,每张 {slot, difficulty, rewards, cx, cy}:slot 从 1 数;'
+               'difficulty = 难度档(标题「遭遇其一」到「遭遇其六」对应 1 到 6);'
+               'rewards = 「奖励预览」里读到的文字;cx/cy = 点击坐标(点卡身 = 选中,再点「选择」才生效;'
+               '卡片区域没建档时为 null)。没读到 = []。',
     'refresh_left': '底行「剩余次数:N」里的 N(分支刷新还能用几次);没读到 = null。',
     'refresh_point': '刷新圆钮的点击坐标 (x, y);没读到「剩余次数」= null。'
                      '刷新会重置两张卡的难度和奖励。',
@@ -87,18 +86,30 @@ def _card_points(ctx: SrContext) -> list[tuple[int, int]] | None:
 
 
 def encounter_extras_of(obs: EncounterObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果。
+    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, difficulty, rewards, cx, cy}])。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import (
+        indexed_item,
+        indexed_point_item,
+    )
 
-    ``option_points`` 与 ``options`` 同序等长:候选数超过建档区域数时整项给 None(点不到的不猜)。
-    ``refresh_point`` = 「剩余次数」文字中心加固定横向偏移(画面 op 点刷新钮的同一个算法)。
-    """
     reading = obs.reading
     n = len(reading.options)
     points = obs.card_points
+    valid_pts = None if points is None or n > len(points) else points[:n]
+    options: list[dict] = []
+    for slot_no, o in enumerate(reading.options, 1):
+        pt = valid_pts[slot_no - 1] if valid_pts is not None else None
+        if pt is not None:
+            options.append(indexed_point_item(
+                slot_no, pt[0], pt[1],
+                difficulty=o.difficulty, rewards=list(o.rewards),
+            ))
+        else:
+            options.append(indexed_item(
+                slot_no, difficulty=o.difficulty, rewards=list(o.rewards), cx=None, cy=None,
+            ))
     return {
-        'options': [{'idx': o.idx, 'difficulty': o.difficulty, 'rewards': list(o.rewards)}
-                    for o in reading.options],
-        'option_points': (None if points is None or n > len(points) else points[:n]),
+        'options': options,
         'refresh_left': reading.refresh_left,
         'refresh_point': (None if reading.refresh_point is None
                           else (reading.refresh_point[0] + ENCOUNTER_REFRESH_BTN_DX,

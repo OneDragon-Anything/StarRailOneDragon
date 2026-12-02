@@ -60,12 +60,14 @@ from sr_od.application.currency_war.obs.cw_chimera_banner_obs import (
 )
 from sr_od.application.currency_war.obs.cw_equipment import (
     EQUIP_UNKNOWN,
+    EquipCell,
     EquipHit,
     EquippedLog,
+    _hits,
     ensure_equip_sift_templates,
     ensure_equip_tm_templates,
     is_advanced_equip,
-    read_equips_cached,
+    read_equip_cells_cached,
     write_equipped_logs,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
@@ -93,6 +95,7 @@ from sr_od.application.currency_war.obs.cw_observation import (
     read_phase_round,
     start_gold_probe,
 )
+from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
 from sr_od.application.currency_war.obs.cw_synthesis_overlay_obs import (
     CANCEL_TEMPLATE_DIR,
     OK_TEMPLATE_DIR,
@@ -240,6 +243,7 @@ class PrepFrameReading:
     bench_view: BenchView | None = None
     back_layout_slots: int | None = None
     owned_hits: list[EquipHit] | None = None
+    owned_cells: list[EquipCell] | None = None
     owned_equip_xy: dict | None = None
     occupied_equips: dict | None = None
     node_slots: list | None = None
@@ -306,10 +310,9 @@ def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], .
     return main_result, results
 
 
-def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | None:
-    """右侧装备栏读数 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(按置信降序;认不出名字的装备名字是 ``EQUIP_UNKNOWN``);
-    识别用的模板没加载、或画面档缺「区域-道具装备」→ None(原因记警告日志)。
-    名单和坐标都从这一份读数派生,别处不再读第二遍。"""
+def read_owned_equips_cells(ctx: SrContext, frame: MatLike) -> list[EquipCell] | None:
+    """右侧装备栏占用格读数 ``list[EquipCell]``(按填充序,每格带 1 基 ``slot`` 1..15);
+    模板未加载或画面档缺「区域-道具装备」→ None(原因记警告日志)。"""
     sift = ensure_equip_sift_templates(ctx)
     if sift is None:
         log.warning('[cw][equip_dual_key] 装备观察域未就绪:'
@@ -321,7 +324,15 @@ def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | N
         log.warning('[cw][equip_dual_key] 装备观察域未就绪:'
                     'screen_info 区域-道具装备 缺失(owned 不采集)')
         return None
-    return read_equips_cached(ctx, frame, sift)
+    return read_equip_cells_cached(ctx, frame, sift)
+
+
+def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | None:
+    """右侧装备栏读数 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(按置信降序;认不出名字的装备名字是 ``EQUIP_UNKNOWN``);
+    识别用的模板没加载、或画面档缺「区域-道具装备」→ None(原因记警告日志)。
+    名单和坐标都从这一份读数派生,别处不再读第二遍。"""
+    cells = read_owned_equips_cells(ctx, frame)
+    return None if cells is None else _hits(cells)
 
 
 def owned_names_of(hits: list[EquipHit]) -> list[str]:
@@ -500,6 +511,7 @@ class IconSignals:
     """只认图标和图案的几处读数(不读文字)。每一项读不到时的取值见各自读法函数的说明。"""
 
     owned_hits: list | None = None
+    owned_cells: list[EquipCell] | None = None
     aura_slot: int | None = None
     synthesis_overlay_state: str | None = None
     synthesis_overlay_reading: dict | None = None
@@ -517,8 +529,10 @@ def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
     奇兽花园横幅在商店开着时不读(面板盖住横幅),``chimera_garden_cv`` 为 None。
     """
     synthesis_state, synthesis_reading = _read_synthesis_overlay(ctx, frame, equip_grays, shop_open)
+    owned_cells = read_owned_equips_cells(ctx, frame)
     return IconSignals(
-        owned_hits=read_owned_equips_hits(ctx, frame),
+        owned_hits=None if owned_cells is None else _hits(owned_cells),
+        owned_cells=owned_cells,
         aura_slot=None if shop_open else read_front_aura_slot(ctx, frame),
         synthesis_overlay_state=synthesis_state,
         synthesis_overlay_reading=synthesis_reading,
@@ -675,6 +689,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         bench_view=bench_view,
         back_layout_slots=eq_n,
         owned_hits=owned_hits,
+        owned_cells=icons.owned_cells,
         owned_equip_xy=owned_xy,
         occupied_equips=occupied_equips,
         node_slots=node_slots,
@@ -717,16 +732,32 @@ def _deploy_slot_dict(slot: int, unit: Unit | None) -> dict:
 
 
 def _shop_slots_to_json(slots: list) -> list[dict]:
-    """ShopSlot 列表 → JSON 可序列化 list(定长 5,下标 0-4 ↔ 物理槽 1-5)。
+    """ShopSlot 列表 → JSON 可序列化 list(定长 5,slot 1..5)。
 
-    ShopCard 字段(x/slot/faction/name/cost/star/cost_source/trial)经 asdict 展开为 dict;
-    slot = 物理槽号(1 基,= screen_info「商店牌-N」序号),买牌点击按它取坐标。
+    外层每槽带 1 基 ``slot``;内层 ``card`` 的点击横坐标统一命名为 ``cx``。
     """
     out: list[dict] = []
-    for s in slots:
-        entry: dict = {'kind': s.kind}
-        entry['card'] = asdict(s.card) if s.card is not None else None
-        out.append(entry)
+    for slot_no, s in enumerate(slots, 1):
+        card_dict: dict | None = None
+        if s.card is not None:
+            card_dict = asdict(s.card)
+            if 'x' in card_dict:
+                card_dict['cx'] = card_dict.pop('x')
+        out.append(indexed_item(slot_no, kind=s.kind, card=card_dict))
+    return out
+
+
+def _synthesis_overlay_to_extras(raw: dict | None) -> dict | None:
+    """合成确认浮层读数出口转换:ok_xy/cancel_xy → ok/cancel: {cx, cy}(不动原 dict)。"""
+    if raw is None:
+        return None
+    out = dict(raw)
+    ok_xy = out.pop('ok_xy', None)
+    if ok_xy is not None:
+        out['ok'] = {'cx': int(ok_xy[0]), 'cy': int(ok_xy[1])}
+    cancel_xy = out.pop('cancel_xy', None)
+    if cancel_xy is not None:
+        out['cancel'] = {'cx': int(cancel_xy[0]), 'cy': int(cancel_xy[1])}
     return out
 
 
@@ -783,26 +814,56 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     bench: dict | None = None
     bv = reading.bench_view
     if bv is not None and any(s.kind != 'empty' for s in bv.slots):
-        bench = asdict(bv)
+        bv_dict = asdict(bv)
+        bv_dict['slots'] = [
+            indexed_item(slot_no, **slot_dict)
+            for slot_no, slot_dict in enumerate(bv_dict['slots'], 1)
+        ]
+        bench = bv_dict
     owned_equips: list[dict] | None = None
-    if full_read and reading.owned_hits is not None:
+    if full_read and (reading.owned_cells is not None or reading.owned_hits is not None):
         owned: list[dict] = []
-        for eq_name, eq_pos, eq_inliers, eq_badge, eq_may_be in reading.owned_hits:
-            eq_info = get_equip(eq_name)
-            eq_who, eq_wearable = wear_check(eq_name, eq_badge)
-            owned.append({
-                'name': eq_name,
-                'category': eq_info.category if eq_info is not None else '',
-                'cx': eq_pos[0],
-                'cy': eq_pos[1],
-                'inliers': eq_inliers,
-                'advanced': is_advanced_equip(eq_info),
-                'badge': eq_badge,
-                'may_be': list(eq_may_be),
-                'basic_names': basic_names_of(eq_name, eq_badge),
-                'wear_only_by': eq_who,
-                'wearable': eq_wearable,
-            })
+        if reading.owned_cells is not None:
+            cells_sorted = sorted(
+                (c for c in reading.owned_cells if c.name is not None),
+                key=lambda c: c.slot,
+            )
+            for idx, c in enumerate(cells_sorted, 1):
+                eq_slot = c.slot if c.slot >= 1 else idx
+                eq_info = get_equip(c.name)
+                eq_who, eq_wearable = wear_check(c.name, c.badge)
+                owned.append(indexed_item(
+                    eq_slot,
+                    name=c.name,
+                    category=eq_info.category if eq_info is not None else '',
+                    cx=c.cx,
+                    cy=c.cy,
+                    inliers=int(round(c.score * 100)),
+                    advanced=is_advanced_equip(eq_info),
+                    badge=c.badge,
+                    may_be=list(c.may_be),
+                    basic_names=basic_names_of(c.name, c.badge),
+                    wear_only_by=eq_who,
+                    wearable=eq_wearable,
+                ))
+        elif reading.owned_hits is not None:
+            for eq_slot, (eq_name, eq_pos, eq_inliers, eq_badge, eq_may_be) in enumerate(reading.owned_hits, 1):
+                eq_info = get_equip(eq_name)
+                eq_who, eq_wearable = wear_check(eq_name, eq_badge)
+                owned.append(indexed_item(
+                    eq_slot,
+                    name=eq_name,
+                    category=eq_info.category if eq_info is not None else '',
+                    cx=eq_pos[0],
+                    cy=eq_pos[1],
+                    inliers=eq_inliers,
+                    advanced=is_advanced_equip(eq_info),
+                    badge=eq_badge,
+                    may_be=list(eq_may_be),
+                    basic_names=basic_names_of(eq_name, eq_badge),
+                    wear_only_by=eq_who,
+                    wearable=eq_wearable,
+                ))
         owned_equips = owned or None
     data: dict = {
         'gold': receipt.gold,
@@ -829,7 +890,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
         'moon_game': reading.moon_game,
         'elation_banner': reading.elation_banner,
         'chimera_garden': reading.chimera_garden,
-        'synthesis_overlay': reading.synthesis_overlay_reading,
+        'synthesis_overlay': _synthesis_overlay_to_extras(reading.synthesis_overlay_reading),
         'xp_progress': receipt.xp_progress,
         'levelup_cost': receipt.levelup_cost,
     }
@@ -881,11 +942,13 @@ PREP_EXTRAS_DOC: dict[str, str] = {
     'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9,下标 = 排内画面槽号-1;'
                  '元素同 front_line;后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
-    'bench': '备战席视图 dict(BenchView:slots=9 元素 BenchSlot dict'
-             '{kind: unit/supply_box/tome/bookcard/empty, unit: Unit dict 或 null, item: 占槽物品名或 null}'
+    'bench': '备战席视图 dict(BenchView:slots=9 元素 dict '
+             '{slot: 1..9(1基槽位号,空槽也带), kind: unit/supply_box/tome/bookcard/empty, '
+             'unit: Unit dict 或 null, item: 占槽物品名或 null}'
              '+ capacity=9;unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;空读→None)',
-    'owned_equips': '右侧 owned 装备栏 list(元素 {name,category,cx,cy,inliers,advanced,badge,may_be,basic_names,wear_only_by,wearable};'
+    'owned_equips': '右侧 owned 装备栏 list(按 slot 升序;元素 {slot,name,category,cx,cy,inliers,advanced,badge,may_be,basic_names,wear_only_by,wearable};'
+                    'slot = 1..15 1 基槽位号(按填充序:1..3 顶部材料带右→左,4..9 装备区右列上→下,10..15 左列上→下);'
                     '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'
                     '完整读数收店后取);'
                     'category = 装备类别(简易装备/钻石/?/进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件);'
@@ -984,8 +1047,8 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                       '商店开着整键省略(面板盖住横幅,不读);画面档缺区域 → 值 None、键在;'
                       '与对局状态 chimera_garden 字段同一次识别(两面同源)',
     'synthesis_overlay': '合成确认浮层(备战画面的子态:把一件装备拖到另一件装备上弹出的确认条)'
-                         '读数 dict {ok_xy, cancel_xy, panel_rect, inputs, product}:'
-                         'ok_xy / cancel_xy = ✓ / ✕ 按钮中心(1080p 绝对坐标,确认 / 取消的点击点);'
+                         '读数 dict {ok, cancel, panel_rect, inputs, product}:'
+                         'ok / cancel = {cx, cy} ✓ / ✕ 按钮中心(1080p 绝对坐标,确认 / 取消的点击点);'
                          'panel_rect = 浮层外接范围 [x1,y1,x2,y2];inputs = 两件原料 [{name,conf,cx,cy}],'
                          'product = 产物预览 {name,conf,cx,cy}(cx/cy = 装备格中心;name = 装备图标模板名,'
                          '未识别→None,只是参考读数;conf = 模板匹配最高分)。'
@@ -1000,8 +1063,8 @@ PREP_EXTRAS_DOC: dict[str, str] = {
 
 #: 开商店画面在 :data:`PREP_EXTRAS_DOC` 之外多给的三个键。
 SHOP_OPEN_EXTRAS_DOC: dict[str, str] = {
-    'shop_cards': '商店五槽 list(定长 5,下标 0-4 ↔ 物理槽 1-5);元素 {kind: content/empty/unknown,'
-                  'card: {slot: 物理槽号1基, x: 槽中心x(点击用), faction, name, cost, star, cost_source, trial, card_type} | null}。'
+    'shop_cards': '商店五槽 list(定长 5,slot 1..5);元素 {slot: 1..5, kind: content/empty/unknown,'
+                  'card: {slot: 1..5, cx: 槽中心横坐标(点击用), faction, name, cost, star, cost_source, trial, card_type} | null}。'
                   'trial=「试用」标签命中(试用形态卡,蓝紫底白字标签是唯一判别;同一形态有灰暗化与'
                   '正常亮度两种渲染,亮度不可作判据);'
                   'card_type=卡类:character=角色卡(缺省)/aha_equip=阿哈装备卡(红底面具卡框,'

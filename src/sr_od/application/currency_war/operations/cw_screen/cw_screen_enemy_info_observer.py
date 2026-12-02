@@ -47,8 +47,8 @@ _COMMON_EXTRAS_DOC: dict[str, str] = {
 
 #: 遭遇敌人信息画面的字段说明(键集 = ``encounter_enemy_info_extras_of`` 返回的键集)。
 ENCOUNTER_ENEMY_INFO_EXTRAS_DOC: dict[str, str] = {
-    'tabs': '顶部遭遇页签 list(画面从左到右),每项 {label 页签文字如「遭遇其二」, '
-            'active 当前是否高亮选中, x, y 页签中心(点击可切换)}。',
+    'tabs': '顶部遭遇页签 list(画面从左到右),每项 {slot 从 1 数, label 页签文字如「遭遇其二」, '
+            'active 当前是否高亮选中, cx, cy 页签中心(点击可切换)}。',
     **_COMMON_EXTRAS_DOC,
 }
 
@@ -65,10 +65,16 @@ class EnemyInfoObservation:
 
 
 def encounter_enemy_info_extras_of(obs: EnemyInfoObservation) -> dict:
-    """把遭遇敌人信息这一帧的读数拼成给 agent 看的结果。"""
+    """把遭遇敌人信息这一帧的读数拼成给 agent 看的结果(tabs 补 1 基 slot,x/y→cx/cy)。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
+
     r = obs.reading
+    tabs = [
+        indexed_point_item(slot_no, t['x'], t['y'], label=t['label'], active=t['active'])
+        for slot_no, t in enumerate(tabs_to_json(r.tabs), 1)
+    ]
     return {
-        'tabs': tabs_to_json(r.tabs),
+        'tabs': tabs,
         'enemy_difficulty': r.enemy_difficulty,
         'enemy_difficulty_bonus': r.enemy_difficulty_bonus,
         'affixes': list(r.affixes),

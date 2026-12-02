@@ -89,18 +89,19 @@ class CwSelectProtagonist(CwOperation):
 
     :param aura_side: 选哪张光环卡,'left' 或 'right'(光环池随机,内容调用方读图决策)。
     :param source_row: 目标角色所在行,``'front'``(前排)/ ``'back'``(后台)。
-    :param source_idx: 目标角色的槽位号,1 基画面物理槽位(前排 1-4 / 后台 1-N,
-        N = 当前后台格数;排内从左到右)。取值时机 = 本 op 执行期现读画面档。
+    :param source_slot: 目标角色的槽位号,1 基画面物理槽位(前排 1-4 / 后台 1-N,
+        N = 当前后台格数;直接取自 extras.slot_points[row] 元素的 slot)。
+        取值时机 = 本 op 执行期现读画面档。
     :param confirm_replace: 确认后弹出替换弹窗时,要不要由本 op 点掉它的确认键。
         True(缺省)= 点;调用方要自己处置弹窗时传 False(弹窗在场时本 op 如实
         报「弹窗交调用方」后结束,不碰弹窗)。
 
     使用示例(开发 / 测试用):``run_operation`` 传
-    ``args={'aura_side': 'left', 'source_row': 'front', 'source_idx': 1}``
+    ``args={'aura_side': 'left', 'source_row': 'front', 'source_slot': 1}``
     = 选左卡光环、把光环给前排槽 1 的角色,带光环则替换。
     """
 
-    def __init__(self, ctx: SrContext, aura_side: str, source_row: str, source_idx: int,
+    def __init__(self, ctx: SrContext, aura_side: str, source_row: str, source_slot: int,
                  confirm_replace: bool = True):
         CwOperation.__init__(self, ctx, op_name='CW选择主角光环',
                              need_check_game_win=False)
@@ -109,11 +110,11 @@ class CwSelectProtagonist(CwOperation):
         if source_row not in _ROWS:
             raise ValueError(
                 f'source_row 只能是 {"/".join(_ROWS)},得到: {source_row}')
-        if source_idx < 1:
-            raise ValueError(f'source_idx 必须 ≥ 1,得到: {source_idx}')
+        if source_slot < 1:
+            raise ValueError(f'source_slot 必须 ≥ 1,得到: {source_slot}')
         self.aura_side: str = aura_side
         self.source_row: str = source_row
-        self.source_idx: int = source_idx
+        self.source_slot: int = source_slot
         self.confirm_replace: bool = confirm_replace
         # 连等封顶计数(until 轮询重入累计;容器实例随 op 生命周期,无跨局残留)
         self._variant_clicks: int = 0
@@ -185,10 +186,10 @@ class CwSelectProtagonist(CwOperation):
         if rows is None:
             return self.round_fail(status='预览槽位档读不出(缺档,禁回退)')
         pts = rows[self.source_row]
-        if self.source_idx > len(pts):
+        if self.source_slot > len(pts):
             return self.round_fail(
-                status=f'{self.source_row} 槽 {self.source_idx} 越界(该排 {len(pts)} 格)')
-        source = Point(*pts[self.source_idx - 1])
+                status=f'{self.source_row} 槽 {self.source_slot} 越界(该排 {len(pts)} 格)')
+        source = Point(*pts[self.source_slot - 1])
         slot_rect = self._area_rect(_AURA_SCREEN, _SLOT_AREA)
         if slot_rect is None:
             return self.round_fail(status=f'area 缺失:{_SLOT_AREA}')

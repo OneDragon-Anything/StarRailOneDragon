@@ -42,10 +42,9 @@ CARDS_UNARCHIVED_REASON: str = '星徽卡的区域没建档，本帧的状态不
 
 #: 给 agent 看的字段说明(键集 = ``bookcard_extras_of`` 返回的键集)。
 BOOKCARD_EXTRAS_DOC: dict[str, str] = {
-    'options': '四张卡的阵营名(羁绊名单里的规范名),画面从左到右;纠不回名单 / 一张都没读到 = 空表。'
-               '对应羁绊效果用 MCP cw_trait_lookup 查。',
-    'option_points': '各卡的点击坐标 (x, y),与 options 同序等长(1080p 像素);'
-                     '星徽卡区域没建档时是 null。',
+    'options': '四张星徽卡 list,画面从左到右,每项 {slot, text, cx, cy}:slot 从 1 数,'
+               'text = 阵营名(羁绊名单里的规范名),cx/cy = 点击坐标(1080p 像素;星徽卡区域没建档时为 null)。'
+               '纠不回名单 / 一张都没读到 = []。对应羁绊效果用 MCP cw_trait_lookup 查。',
 }
 
 
@@ -75,12 +74,21 @@ class BookcardObservation:
 
 
 def bookcard_extras_of(reading: BookcardFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果:阵营名给归一后的规范名;纠不回 / 没读到给空表;
-    点击点与名字同源同帧(星徽卡区域没建档是 ``None``)。"""
-    return {
-        'options': [c[0] for c in reading.cards],
-        'option_points': reading.points,
-    }
+    """把这一帧的读数拼成给 agent 看的结果:合并为 options=[{slot, text, cx, cy}]。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import (
+        indexed_item,
+        indexed_point_item,
+    )
+
+    pts = reading.points
+    options: list[dict] = []
+    for slot_no, c in enumerate(reading.cards, 1):
+        pt = pts[slot_no - 1] if pts is not None and slot_no - 1 < len(pts) else None
+        if pt is not None:
+            options.append(indexed_point_item(slot_no, pt[0], pt[1], text=c[0]))
+        else:
+            options.append(indexed_item(slot_no, text=c[0], cx=None, cy=None))
+    return {'options': options}
 
 
 def observe_bookcard_screen(

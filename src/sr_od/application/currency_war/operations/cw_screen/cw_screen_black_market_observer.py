@@ -36,9 +36,10 @@ NOT_IN_STATE_REASON: str = '黑市商店的读数不写进对局状态，看读�
 BLACK_MARKET_EXTRAS_DOC: dict[str, str] = {
     'gold': '金币余额 int;读不到是 null。',
     'rotation': '「轮换商品」的商品卡 list(每个节点刷新;按画面从左到右)。每张 '
-                '{slot 第几位 int(从 1 数), name 商品名(名单里的规范名;对不上名单 = 识别原文;'
-                '读不到是 null), cost 金币价(读不到是 null), x, y 商品位中心(点它 = 购买), '
-                'detail_x, detail_y 「详情」钮中心(点它 = 看效果;区域没建档是 null)}。'
+                '{slot 第几位 int(从 1 数), zone 所属分区("rotation"/"signature"), '
+                'name 商品名(名单里的规范名;对不上名单 = 识别原文;读不到是 null), '
+                'cost 金币价(读不到是 null), cx, cy 商品位中心(点它 = 购买), '
+                'detail_cx, detail_cy 「详情」钮中心(点它 = 看效果;区域没建档是 null)}。'
                 '现在画面档只建了第 1 位,二星 / 三星翡翠多出来的轮换位读不到,以画面为准',
     'signature': '「招牌商品」的商品卡 list(同一局不变),每张的结构同 rotation;现在最多 1 张',
 }
@@ -52,13 +53,30 @@ class BlackMarketObservation:
     reading: BlackMarketFrameReading
 
 
+def _convert_black_market_cards(cards: list[dict]) -> list[dict]:
+    """出口坐标键名统一:x/y → cx/cy, detail_x/detail_y → detail_cx/detail_cy。"""
+    out: list[dict] = []
+    for c in cards:
+        item = dict(c)
+        if 'x' in item:
+            item['cx'] = item.pop('x')
+        if 'y' in item:
+            item['cy'] = item.pop('y')
+        if 'detail_x' in item:
+            item['detail_cx'] = item.pop('detail_x')
+        if 'detail_y' in item:
+            item['detail_cy'] = item.pop('detail_y')
+        out.append(item)
+    return out
+
+
 def black_market_extras_of(obs: BlackMarketObservation) -> dict:
     """把这一帧的读数拼成给 agent 看的结果:金币余额、轮换商品卡、招牌商品卡(都取自同一帧读数)。"""
     r = obs.reading
     return {
         'gold': r.gold,
-        'rotation': cards_to_json(r.rotation),
-        'signature': cards_to_json(r.signature),
+        'rotation': _convert_black_market_cards(cards_to_json(r.rotation)),
+        'signature': _convert_black_market_cards(cards_to_json(r.signature)),
     }
 
 

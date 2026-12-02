@@ -44,13 +44,12 @@ OPTIONS_UNREAD_REASON: str = '没读到补给节点的选项，本帧的状态�
 
 #: 给 agent 看的字段说明(键集 = ``supply_node_extras_of`` 返回的键集)。
 SUPPLY_NODE_EXTRAS_DOC: dict[str, str] = {
-    'options': '各列选项,画面从左到右,每列 {idx, kind, char, equip, extra_equips, has_diamond, anchor_text}:'
-               'kind = char(角色卡)/ supply_box(武装箱组合卡)/ unknown(卡名行的字既不是角色名也不是武装箱名);'
+    'options': '各列选项,画面从左到右,每列 {slot, kind, char, equip, extra_equips, has_diamond, anchor_text, cx, cy}:'
+               'slot 从 1 数;kind = char(角色卡)/ supply_box(武装箱组合卡)/ unknown(卡名行的字既不是角色名也不是武装箱名);'
                'char = 角色名(只有角色卡有);equip / extra_equips = 这一列的装备名(画面上读到的原文);'
-               'has_diamond = 装备里有红钻 / 蓝钻 / 财富宝钻;anchor_text = 卡名行原文。没读到 = 空表。'
+               'has_diamond = 装备里有红钻 / 蓝钻 / 财富宝钻;anchor_text = 卡名行原文;'
+               'cx/cy = 点卡坐标(点卡身 = 选中,再点「确认」才生效)。没读到 = []。'
                '装备效果用 MCP cw_equip_lookup 查。',
-    'option_points': '各列的点卡坐标 (x, y),与 options 同序等长(1080p 像素);'
-                     '点卡身 = 选中,再点「确认」才生效。',
     'refresh_left': '底行「剩余次数:N」里的 N(刷新还能用几次);没读到 = null。',
     'refresh_point': '刷新圆钮的点击坐标 (x, y);没读到「剩余次数」= null。刷新会重掷全部选项。',
     'node_pos': '顶部节点条读出的 [位面, 轮次],例如 [1, 5] = 备战阶段 1-5;没读到 = null。',
@@ -76,15 +75,17 @@ class SupplyNodeObservation:
 
 
 def supply_node_extras_of(obs: SupplyNodeObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果。
+    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, ..., cx, cy}])。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
 
-    ``option_points`` 与 ``options`` 同序等长(同一个列表派生)。
-    ``refresh_point`` = 「剩余次数」文字中心加固定横向偏移(画面 op 点刷新钮的同一个算法)。
-    """
     reading = obs.reading
+    options: list[dict] = []
+    for slot_no, (opt, pt) in enumerate(reading.options, 1):
+        d = asdict(opt)
+        d.pop('idx', None)
+        options.append(indexed_point_item(slot_no, pt.x, pt.y, **d))
     return {
-        'options': [asdict(opt) for opt, _pt in reading.options],
-        'option_points': [(pt.x, pt.y) for _opt, pt in reading.options],
+        'options': options,
         'refresh_left': reading.refresh_left,
         'refresh_point': (None if reading.refresh_point is None
                           else (reading.refresh_point[0] + SUPPLY_REFRESH_BTN_DX,

@@ -44,8 +44,8 @@ ADVENTURE_DIALOG_EXTRAS_DOC: dict[str, str] = {
     'substate': '这一帧是哪个子态:dialog = 对话页(右下角有箭头,点箭头推进对话);card = 选项卡页'
                 '(右侧列着几张选项卡,没有箭头);other = 两个都不是(过渡帧)。',
     'partner_name': '伙伴的名字(只在对话页读;读不到是 null)。名字是画面上的原文,没有纠正成名单里的准确名字。',
-    'card_options': '对话里选项卡的选项 list,自上而下,每项 {idx, text, point}:idx 从 0 数;text = 这张卡上的全部文字'
-                    '(标题行和说明行接在一起);point = 点这张卡的坐标 (x, y)。不在选项卡页 / 一张都没读到 = []。'
+    'card_options': '对话里选项卡的选项 list,自上而下,每项 {slot, text, cx, cy}:slot 从 1 数;text = 这张卡上的全部文字'
+                    '(标题行和说明行接在一起);cx/cy = 点这张卡的 1080p 坐标。不在选项卡页 / 一张都没读到 = []。'
                     '选卡之前先看 text:有的选项会让队伍失去生命值。',
     'advance_point': '对话页箭头的中心坐标 (x, y),点它推进一页对话;不在对话页 / 区域没建档 = null。',
 }
@@ -79,13 +79,19 @@ def adventure_dialog_extras_of(obs: AdventureDialogObservation) -> dict:
         substate = 'card'
     else:
         substate = 'other'
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
+
     return {
         'substate': substate,
         'partner_name': reading.partner_name,
         'card_options': [
-            {'idx': i, 'text': text,
-             'point': ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)}
-            for i, (text, box) in enumerate(reading.card_options)],
+            indexed_point_item(
+                slot_no,
+                (box[0] + box[2]) // 2,
+                (box[1] + box[3]) // 2,
+                text=text,
+            )
+            for slot_no, (text, box) in enumerate(reading.card_options, 1)],
         'advance_point': reading.advance_point,
     }
 

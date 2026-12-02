@@ -25,11 +25,12 @@ from sr_od.backend.mcp.modes import MCP_MODE_PLAYER
 
 
 def render_instructions() -> str:
-    """生成 server 级 instructions(跨工具全局口径:截图分辨率/坐标与矩形格式)。"""
+    """生成 server 级 instructions(跨工具全局口径:截图分辨率/坐标与矩形格式/位置编号)。"""
     return """星穹铁道一条龙MCP说明:
 
 - 游戏画面相关的截图，分辨率/坐标系统一使用 1920*1080
-- 描述矩形区域时，统一使用 (x1, y1, x2, y2)"""
+- 描述矩形区域时，统一使用 (x1, y1, x2, y2)
+- 货币战争按位置编号的读数字段与工具参数统一叫 slot（从 1 开始数，直接透传，不做加一减一换算）；元素内点击坐标统一叫 cx、cy"""
 
 
 

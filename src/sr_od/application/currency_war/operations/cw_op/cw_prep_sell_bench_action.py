@@ -75,8 +75,8 @@ class CwActionSellBenchOp(CwOperation):
     合法形态,不触发 ShopExecEnv docstring 所述 AttributeError。
 
     :param param: 卖备战席动作参数(字段语义与取值时机见词表类 docstring;
-        直调传参 = 当帧 extras ``bench.slots`` 下标 0-8,kind=unit 才有
-        角色,口径同 CwSellBenchBySlot;expect 可选代际防线)。
+        直调传参 = 0 基下标 0-8,与 CwSellBenchBySlot 的 1 基 slot 不同;
+        kind=unit 才有角色;expect 可选代际防线)。
     :param env: 执行环境(代码内组装传入;可省 = 缺省 None,按备战画面档
         解析坐标——单件会话直调场景 op 跑在备战画面语义正确;商店画面
         直调卖备战席需传带 ShopActionExecutor 的 env 以按商店档解析)。

@@ -42,8 +42,8 @@ ENV_NAMES_UNLISTED_REASON: str = '环境卡的名字对不上名单，本帧的�
 
 #: 给 agent 看的字段说明(键集 = ``invest_env_extras_of`` 返回的键集)。
 INVEST_ENV_EXTRAS_DOC: dict[str, str] = {
-    'env_names': '候选环境卡的名字 list(最多三张),按画面从左到右,画面上的原名;一张都没读到是 []。'
-                 '名字对应的效果用 MCP cw_invest_lookup 查。',
+    'envs': '候选环境卡 list(最多三张),按画面从左到右,每项 {slot, name}:slot 从 1 数,name 为画面上的原名;'
+            '一张都没读到是 []。名字对应的效果用 MCP cw_invest_lookup 查。',
     'refresh_left': '整组刷新剩余次数 int(画面下方「剩余次数:N」,三张卡共用一个);0 = 用完了;'
                     '读不到是 null。',
 }
@@ -70,9 +70,12 @@ class InvestEnvObservation:
 
 
 def invest_env_extras_of(reading: InvestEnvFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果。"""
+    """把这一帧的读数拼成给 agent 看的结果(envs=[{slot, name}], 1 基 slot)。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
+
     return {
-        'env_names': [name for name, _ in reading.options],
+        'envs': [indexed_item(slot_no, name=name)
+                 for slot_no, (name, _) in enumerate(reading.options, 1)],
         'refresh_left': reading.refresh[0] if reading.refresh is not None else None,
     }
 

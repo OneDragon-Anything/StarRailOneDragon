@@ -27,7 +27,7 @@ class CwPickInvestStrategy(CwOperation):
       未选中时确认置灰,op 不判效,置灰态拖拽 = 无操作,调用方下一帧对账
     - 「返回备战界面」按钮 = 跳过本次选择,本 op 不含(需要跳过时调用方自点)
 
-    :param card_index: 选第几张卡,1..3 从左到右(内容决策归调用方读图)。
+    :param slot: 选第几张卡,1..3 从左到右(直接取自 extras.strategies 元素的 slot)。
 
     前提(用户质询核实):现行版本恒为三选一——实机 4 例(两局 4 时点)恒 3 张,
     flow 层口径一致;extras.strategies 的读取器是动态行 OCR(数量变化会如实反映)。
@@ -35,17 +35,17 @@ class CwPickInvestStrategy(CwOperation):
     退回坐标点击并反馈更新本 op 的图标区。
     """
 
-    def __init__(self, ctx: SrContext, card_index: int):
+    def __init__(self, ctx: SrContext, slot: int):
         CwOperation.__init__(self, ctx, op_name='CW选投资策略',
                              need_check_game_win=False)
-        if card_index not in _ICON_AREA:
-            raise ValueError(f'card_index 只能是 1/2/3,得到: {card_index}')
-        self.card_index: int = card_index
+        if slot not in _ICON_AREA:
+            raise ValueError(f'slot 只能是 1/2/3,得到: {slot}')
+        self.slot: int = slot
 
     @operation_node(name='点图标区选中', is_start_node=True)
     def pick_card(self) -> OperationRoundResult:
         return self.round_by_find_and_click_area(
-            self.last_screenshot, _STRATEGY_SCREEN, _ICON_AREA[self.card_index],
+            self.last_screenshot, _STRATEGY_SCREEN, _ICON_AREA[self.slot],
             success_wait=1)
 
     @node_from(from_name='点图标区选中')

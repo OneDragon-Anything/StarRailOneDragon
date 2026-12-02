@@ -50,9 +50,9 @@ AURA_SELECT_EXTRAS_DOC: dict[str, str] = {
     'aura_right': '右卡光环的名字,说明同左卡。',
     'protagonist': '中央主角槽里显示的角色(本轮选定的主角)规范名;空槽 / 槽里没认出来 / '
                    '槽区域没建档 = null。拖角色入槽后变、确认前就可读。',
-    'slot_points': '预览区拖拽源点排表:键 front/back,各键 = 排内槽位坐标列表'
-                   '(画面从左到右,已含右半部抓取偏移,1080p 像素);后台格数按对局状态里'
-                   '的格数选布局档,该布局没建档时整项是 null。',
+    'slot_points': '预览区拖拽源点排表:键 front/back,各键 = [{slot, cx, cy}] 列表'
+                   '(slot 从 1 数,画面从左到右,cx/cy 已含右半部抓取偏移,1080p 像素);'
+                   '后台格数按对局状态里的格数选布局档,该布局没建档时整项是 null。',
 }
 
 
@@ -90,12 +90,21 @@ class AuraSelectObservation:
 def aura_select_extras_of(reading: AuraSelectFrameReading) -> dict:
     """把这一帧的读数拼成给 agent 看的结果:名字给归一后的规范名,
     纠不回的槽给画面上的原样名;读不到的槽给 ``None``;中央主角槽角色与
-    槽位坐标排表同源同帧(布局档没建档是 ``None``)。"""
+    槽位坐标排表同源同帧(布局档没建档是 ``None``;出口转为 [{slot, cx, cy}])。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
+
+    slot_points: dict[str, list[dict]] | None = None
+    if reading.preview_points is not None:
+        slot_points = {
+            row: [indexed_point_item(slot_no, pt[0], pt[1])
+                  for slot_no, pt in enumerate(pts, 1)]
+            for row, pts in reading.preview_points.items()
+        }
     return {
         'aura_left': reading.aura_left or reading.raw_left or None,
         'aura_right': reading.aura_right or reading.raw_right or None,
         'protagonist': reading.center_char,
-        'slot_points': reading.preview_points,
+        'slot_points': slot_points,
     }
 
 

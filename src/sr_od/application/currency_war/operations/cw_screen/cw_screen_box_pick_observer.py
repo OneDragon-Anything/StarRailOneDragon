@@ -42,10 +42,9 @@ NAMES_UNLISTED_REASON: str = '武装箱的卡名对不上装备名单，本帧�
 
 #: 给 agent 看的字段说明(键集 = ``box_pick_extras_of`` 返回的键集)。
 BOX_PICK_EXTRAS_DOC: dict[str, str] = {
-    'card_names': '四张卡的装备名(装备名单里的规范名),画面从左到右;可能同名(同一件装备出多张);'
-                  '没读到 / 纠不回名单 = 空表。对应装备效果用 MCP cw_equip_lookup 查。',
-    'points': '各卡的点击坐标 (x, y),与 card_names 同序等长(1080p 像素);'
-              'y 固定在卡名带下方(避开「查看详情」按钮)。',
+    'cards': '四张候选装备卡 list,画面从左到右,每项 {slot, name, cx, cy}:slot 从 1 数,'
+             'name = 装备名(装备名单里的规范名;可能同名),cx/cy = 点击坐标(1080p 像素,避开「查看详情」按钮)。'
+             '没读到 / 纠不回名单 = []。对应装备效果用 MCP cw_equip_lookup 查。',
 }
 
 
@@ -70,12 +69,21 @@ class BoxPickObservation:
 
 
 def box_pick_extras_of(reading: BoxPickFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果:装备名给归一后的规范名;没读到 / 纠不回给空表;
-    点击点与名字同源同帧。"""
-    return {
-        'card_names': [c[0] for c in reading.cards],
-        'points': list(reading.points),
-    }
+    """把这一帧的读数拼成给 agent 看的结果:合并为 cards=[{slot, name, cx, cy}]。"""
+    from sr_od.application.currency_war.obs.cw_slot_schema import (
+        indexed_item,
+        indexed_point_item,
+    )
+
+    pts = list(reading.points)
+    cards: list[dict] = []
+    for slot_no, c in enumerate(reading.cards, 1):
+        pt = pts[slot_no - 1] if slot_no - 1 < len(pts) else None
+        if pt is not None:
+            cards.append(indexed_point_item(slot_no, pt[0], pt[1], name=c[0]))
+        else:
+            cards.append(indexed_item(slot_no, name=c[0], cx=None, cy=None))
+    return {'cards': cards}
 
 
 def observe_box_pick_screen(
