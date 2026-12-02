@@ -16,8 +16,7 @@
     2. 六章的标题和先后(第 1.6 节「固定结构」)
     3. 篇首(第 1.6 节、第 1.8 节):版本基准、使用占比(只写占比,不带帖数)、目录(照抄各章标题)三行;「依据」这类多出来的行
     4. 第 3 章的小节标题只能是七种;主角光环不在这里,在最后一章(第 2.4 节)
-    5. 站位表三行两栏:前台、后台、两边都能站(第 2.4 节)
-    6. 最后一章的表(第 3.3 节):四栏,只有投资环境、投资策略、主角光环、敌方词缀四种,「关系」只用规定的写法
+    5. 最后一章的表(第 3.3 节):四栏,只有投资环境、投资策略、主角光环、敌方词缀四种,「关系」只用规定的写法
 """
 
 from __future__ import annotations
@@ -54,10 +53,8 @@ SECTION3_TITLES: tuple[re.Pattern[str], ...] = (
     re.compile(r'^羁绊凑到几档$'),
 )
 
-# 第 3 章「这一局怎么打」在 CHAPTER_TITLES 里的下标;它的小节标题和站位表都按这个下标找。
+# 第 3 章「这一局怎么打」在 CHAPTER_TITLES 里的下标;它的小节标题按这个下标找。
 CHAPTER_PLAY = 2
-
-POSITION_ROWS: tuple[str, ...] = ('前台', '后台', '两边都能站')
 
 TABLE_HEADER: tuple[str, ...] = ('种类', '名字', '关系', '原因')
 RELATION_OPTION: tuple[str, ...] = ('没有它就不建议玩这个阵容', '有它更强', '有它别玩', '有它变弱')
@@ -180,38 +177,6 @@ def check_section3(lines: list[str], sections: list[Section]) -> list[tuple[int,
     return out
 
 
-def check_position_table(lines: list[str], sections: list[Section]) -> list[tuple[int, str]]:
-    """站位表:两栏,正文正好三行,先后是前台、后台、两边都能站。"""
-    out: list[tuple[int, str]] = []
-    if len(sections) <= CHAPTER_PLAY:
-        return out
-    sec = sections[CHAPTER_PLAY]
-    heads = [i for i in range(sec.start, sec.end) if lines[i - 1].startswith('### 3.') and lines[i - 1].endswith('站位')]
-    if not heads:
-        out.append((sec.line, '第 3 章缺「站位」小节'))
-        return out
-    start = heads[0] + 1
-    end = sec.end
-    later = [i for i in range(start, end) if lines[i - 1].startswith('### ')]
-    if later:
-        end = later[0]
-    rows = [(i, cells_of(lines[i - 1])) for i in range(start, end) if lines[i - 1].strip().startswith('|')]
-    if not rows:
-        out.append((start, '「站位」小节里没有表'))
-        return out
-    header = rows[0][1]
-    if header != ['站位', '角色']:
-        out.append((rows[0][0], f'站位表的表头应是「站位 | 角色」,现在是「{header}」'))
-    body = [(i, cells) for i, cells in rows[1:] if not is_separator(lines[i - 1])]
-    got = [cells[0] if cells else '' for _, cells in body]
-    if got != list(POSITION_ROWS):
-        out.append((body[0][0] if body else start, f'站位表的正文应是三行「{POSITION_ROWS}」,现在是「{got}」'))
-    for i, cells in body:
-        if len(cells) != 2:
-            out.append((i, f'站位表两栏,这一行有 {len(cells)} 栏'))
-    return out
-
-
 def check_last_table(lines: list[str], sections: list[Section]) -> list[tuple[int, str]]:
     """最后一章的表:四栏、四种、「关系」按规定。"""
     out: list[tuple[int, str]] = []
@@ -248,7 +213,6 @@ def lint_lines(lines: list[str]) -> list[tuple[int, str]]:
     found += check_chapters(sections)
     found += check_front_matter(lines, sections)
     found += check_section3(lines, sections)
-    found += check_position_table(lines, sections)
     found += check_last_table(lines, sections)
     return sorted(found)
 
