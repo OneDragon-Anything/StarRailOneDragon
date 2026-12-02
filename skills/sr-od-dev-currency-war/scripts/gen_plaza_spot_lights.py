@@ -49,7 +49,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "src"))
 DATA_PY = REPO / "src/sr_od/application/currency_war/data/cw_spot_lights.py"
 GEN_CMD = "uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_spot_lights.py"
-CACHE_GLOB = ".debug/game_data/currency_war/plaza/config_v*.json"
+PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
 
 CONFIG_URL = "https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game/config?game=hkrpg"
 HEADERS = {
@@ -124,10 +124,10 @@ def check_supplements(lights: list[dict]) -> None:
 def fetch_config(use_cache: bool) -> dict:
     """拉 config(在线直连或本地缓存)。"""
     if use_cache:
-        cands = sorted(REPO.glob(CACHE_GLOB))
-        if not cands:
-            raise RuntimeError("无本地缓存,去掉 --cache 在线拉")
-        return json.loads(cands[-1].read_text(encoding="utf-8"))
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import plaza_config  # noqa: PLC0415  同目录脚本,没有包路径
+
+        return json.loads(plaza_config.latest_config(PLAZA_DIR).read_text(encoding="utf-8"))
     req = urllib.request.Request(CONFIG_URL, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=30) as resp:
         d = json.loads(resp.read())

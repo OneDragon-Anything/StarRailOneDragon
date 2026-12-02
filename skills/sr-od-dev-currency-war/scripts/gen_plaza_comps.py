@@ -47,12 +47,16 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_plaza_invest  # noqa: E402  同目录脚本,没有包路径;投资名归一单一源
+import plaza_config  # noqa: E402  同目录脚本,config 版本取数单一源
+
 DATA_PY = REPO / "src/sr_od/application/currency_war/data/cw_plaza_comps.py"
 DATA_POSTS_PY = REPO / "src/sr_od/application/currency_war/data/cw_plaza_posts.py"
 DOC_MD = REPO / "docs/game/currency_war/data/plaza_meta.md"
 # 文件名里的 Hard 是历史叫法:这一份是打开页面「适用超频博弈」开关后拉的,和难度没有关系。
 CACHE = Path(".debug/game_data/currency_war/plaza/lineups_HotHard.jsonl")
-CONFIG_GLOB = ".debug/game_data/currency_war/plaza/config_v*.json"
+PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
 
 BASE = "https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game"
 HEADERS = {
@@ -110,16 +114,13 @@ def fetch_pages(pages: int = 200, sleep_s: float = 0.4) -> list:
 def filter_valid(items: list) -> tuple[list, str]:
     """版本/KOL/过期过滤(规则见模块 docstring)。
 
-    版本目标**从官方 config 缓存推导**(``config_v*.json`` 的 ``rpg_game_big_version``),
+    版本目标**从官方 config 缓存推导**(最新 ``config_v*.json`` 的 ``rpg_game_big_version``),
     非硬编码 —— 版本更新重跑 config 子命令后本生成器自动对齐新版本,旧版帖(3.7-4.3 等)
     全部拦截,防静默污染。
     """
-    cands = sorted(REPO.glob(CONFIG_GLOB))
-    if not cands:
-        raise RuntimeError("无 config 缓存(先跑 plaza_fetch.py config),版本目标无从推导")
-    version = json.loads(cands[-1].read_text(encoding="utf-8")).get("rpg_game_big_version")
+    version = json.loads(plaza_config.latest_config(PLAZA_DIR).read_text(encoding="utf-8")).get("rpg_game_big_version")
     if not version:
-        raise RuntimeError(f"config 缓存 {cands[-1].name} 无 rpg_game_big_version 字段")
+        raise RuntimeError(f"config 缓存 {plaza_config.latest_config(PLAZA_DIR).name} 无 rpg_game_big_version 字段")
     out = []
     dropped_ver = dropped_kol = dropped_exp = 0
     for x in items:
@@ -185,9 +186,12 @@ def post_record(x: dict) -> dict:
     return {
         "use": use_of(x),
         "units": units, "traits": traits, "equips": dict(equips),
-        "augs": [a.get("name", "").replace(chr(0x2022), chr(0x00B7))
+        # 投资名/环境名与 cw_invest_data 注册表键同一套归一(单一源 = gen_plaza_invest.canon),
+        # 不归一则按名字对注册表对不上(实抓:更快，更幸运/决议：娱乐星球/胜利，还是胜利、
+        # 环境名 银•金•彩 46 帖)
+        "augs": [gen_plaza_invest.canon(a.get("name", ""))
                  for a in [*(td.get("first_fight_augments") or []), *(td.get("second_fight_augments") or [])]],
-        "portals": [p.get("title", "") for p in td.get("portals") or []],
+        "portals": [gen_plaza_invest.canon(p.get("title", "")) for p in td.get("portals") or []],
         "labels": [lb.get("text", "") for lb in td.get("labels") or []],
         "switch": switch,
         "early": [u["name"] for u in stage_units(td["role_stages"][0], switch)],

@@ -107,16 +107,12 @@ def _recipes(pe: dict) -> tuple[tuple[str, ...], ...]:
 # ===== 来源一:官方攻略广场配置 =====
 
 def latest_config_path() -> Path:
-    """缓存目录最新版 config:glob 后按解析出的版本数字比较取最大
-    (禁字符串词序比较——``v4.10`` 词序小于 ``v4.7`` 的陷阱)。"""
-    candidates: list[tuple[tuple[int, ...], Path]] = []
-    for p in PLAZA_DIR.glob("config_v*.json"):
-        m = re.fullmatch(r"config_v(\d+(?:\.\d+)*)\.json", p.name)
-        if m:
-            candidates.append((tuple(int(x) for x in m.group(1).split(".")), p))
-    if not candidates:
-        raise FileNotFoundError(f"{PLAZA_DIR} 下无 config_v*.json 快照,先跑本脚本 --refresh")
-    return max(candidates, key=lambda pair: pair[0])[1]
+    """缓存目录最新版 config(数值版序比较单一源 = 同目录 plaza_config.latest_config;
+    禁字符串词序比较——``v4.10`` 词序小于 ``v4.7`` 的陷阱)。"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import plaza_config  # noqa: PLC0415  同目录脚本,没有包路径
+
+    return plaza_config.latest_config(PLAZA_DIR)
 
 
 def collect_official(cfg: dict) -> list[dict]:
