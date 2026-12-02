@@ -197,9 +197,11 @@ _AURA_STAR_AREA_MIN: int = 100
 _AURA_STAR_ASPECT_MAX: float = 1.35
 _AURA_STAR_CIRC_MIN: float = 0.15
 # 星组居中校验(只用于蓝白星路径):卡上的星组水平居中于卡面,搜索区取卡宽中段,所以星组中心离搜索区
-# 中点只有几像素(对齐正确的槽位实测 ≤4.5)。蓝白星路径上过得了形状门的衣服亮色 / 浮层白边都在卡的
+# 中点只有几像素(对齐正确的槽位实测 ≤5.5)。蓝白星路径上过得了形状门的衣服亮色 / 浮层白边都在卡的
 # 边上(星组中心实测偏 15-37 像素):星组中心偏离超过本值时去掉离中点最远的峰再看,只剩一个仍不居中
 # 就整行作废。金星路径不做这项校验(现行行为不动)。
+# 失效边界:槽位矩形与卡面错位的帧(实机偶发,金星 2 星行约 0.8% 偏超本值,偏 7~27 像素)上,主角卡的
+# 真星组会被整行作废、读成 1。放宽本值补救不了——要挡的假行偏 7~13 像素,与这些帧重叠。
 _AURA_CENTER_TOL: float = 6.0
 
 
@@ -261,7 +263,7 @@ def _star_shape_ok(mask: MatLike, py: int, px: int, th: int, tw: int, gate: _Sta
         return False
     la = cv2.contourArea(cc)
     perim = cv2.arcLength(cc, True)
-    bx, by, bw, bh = cv2.boundingRect(cc)
+    _, _, bw, bh = cv2.boundingRect(cc)
     aspect = bw / bh if bh > 0 else 0
     circ = 4 * np.pi * la / perim / perim if perim > 0 else 0
     return (gate.area_min <= la <= _STAR_AREA_MAX
