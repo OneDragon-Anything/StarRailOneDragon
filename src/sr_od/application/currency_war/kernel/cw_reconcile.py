@@ -438,7 +438,10 @@ def reconcile_tracking(session, bench: BenchView | None,
     old_d = _tracked_sig(_deployed_read_entries(_gs.deployed.value))
     _bench_entries = _bench_read_entries(bench)
     _dep_entries = _deployed_read_entries(deployed)
-    if not _bench_entries and not _dep_entries and (old_b or old_d):
+    # 仅两侧均已采样(均非 None)时才判「双空读」:一侧为 None 表示该侧未读(例如商店开着时不读上场位),
+    # 不能和另一侧空读合并当成过渡帧。
+    if (bench is not None and deployed is not None
+            and not _bench_entries and not _dep_entries and (old_b or old_d)):
         log.warning(f'[cw!][{source}] 对账跳过:SIFT 双空读(疑过渡帧)+前值非空 → 保旧主域')
         _conflict('tracking', f'{old_b}|{old_d}', '[]|[]', screen,
                   verdict='保旧-双空读守卫(疑SIFT过渡帧)', source=source)
@@ -455,7 +458,10 @@ def reconcile_tracking(session, bench: BenchView | None,
     new_b = [((e[1], e[2]) if e[3] is not None else ('', 1))
              for e in _bench_read_entries(bench)]
     new_d = [(e[1], e[2]) for e in _deployed_read_entries(deployed)]
-    drifted = (old_b != new_b) or (old_d != new_d)
+    drifted = (
+        (bench is not None and old_b != new_b)
+        or (deployed is not None and old_d != new_d)
+    )
     if bench is not None:
         # 装备续接(bench 侧):主域现账 equips 池按 char_id 续接到新读
         # 视图(frozen replace 承载),续接副本随返回值交 director 同帧

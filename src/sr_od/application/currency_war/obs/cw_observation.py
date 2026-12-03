@@ -2884,7 +2884,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
             elif gs.shop.value is not None:
                 gs.leave_screen(gs.shop,
                                 sig=_sig_read)   # 离开商店画面 = 结构事实(例外)
-            if phase in (PHASE_PREP_SHOP_OPEN,):
+            if phase in (PHASE_PREP_SHOP_OPEN,) and refresh_btn is not None:
                 # 刷新费现场识别通道(识别失败=None 禁兜底):按钮态读数取自上方读段
                 # (回执字段 refresh_btn),这里只写。写入口经按钮态 composite:
                 # 「免费帧不写」的免费判定输入 = 按钮态识别标志命中(结构性满足),

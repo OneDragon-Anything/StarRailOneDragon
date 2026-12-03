@@ -89,6 +89,7 @@ from sr_od.application.currency_war.obs.cw_left_panels_obs import (
     read_rail_shop,
 )
 from sr_od.application.currency_war.obs.cw_observation import (
+    PHASE_PREP_SHOP_OPEN,
     read_game_state,
     read_level,
     read_node_sequence,
@@ -444,15 +445,19 @@ class UnitRows:
 
 
 def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: dict,
-                       session: StrategySession | None) -> UnitRows:
+                       session: StrategySession | None, *,
+                       read_deployed: bool = True) -> UnitRows:
     """认角色:备战席 → 前排 → 后排。纯计算。
 
     三步必须在同一个线程里顺着做:三层漏斗的状态挂在局会话上,后排要用备战席这一帧刚认出来的角色。
-    头像模板没加载 → 全空。
+    头像模板没加载 → 全空。``read_deployed`` 为假(商店开着,前排和后排被面板压下移、不可靠)时
+    只认备战席,不认前排和后排。
     """
     if templates is None:
         return UnitRows()
     bench_hits = identify_bench_row(ctx, frame, templates, session=session)
+    if not read_deployed:
+        return UnitRows(bench_hits=bench_hits)
     front_hits, back_hits, back_slots = identify_deployed_row(
         ctx, frame, templates, layout, session=session)
     return UnitRows(bench_hits=bench_hits, front_hits=front_hits, back_hits=back_hits,
@@ -477,7 +482,16 @@ class FrameMarks:
 
 
 def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight) -> FrameMarks:
-    """找标记:晶矿、前后排占用、备战栏里的武装箱。轻段已经读过的晶矿和占用不再读。纯计算。"""
+    """找标记:晶矿、前后排占用、备战栏里的武装箱。轻段已经读过的晶矿和占用不再读。纯计算。
+
+    商店开着时奖励区和前后排都被商店面板遮挡或压移,不读晶矿与前后排占用(返回空集合),只认备战栏武装箱。
+    """
+    if light.shop_open:
+        return FrameMarks(
+            ores_raw=light.ores_raw if light.ores_raw is not None else [],
+            front_occupied=light.front_occupied if light.front_occupied is not None else frozenset(),
+            back_occupied=light.back_occupied if light.back_occupied is not None else frozenset(),
+            armory_boxes=read_armory_boxes(ctx, frame))
     return FrameMarks(
         ores_raw=(light.ores_raw if light.ores_raw is not None
                   else read_ore_sights(ctx, frame)),
@@ -525,11 +539,11 @@ def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
     """认图标和图案的几处读数:合成确认浮层、右侧装备栏、主角光环光标、合成特效窗、
     欢愉横幅、奇兽花园横幅(纯 CV 半)。纯计算。
 
-    合成确认浮层要的装备栏灰度模板没加载、或商店开着(右侧被面板挡着)时,那两项读数是空的。
-    奇兽花园横幅在商店开着时不读(面板盖住横幅),``chimera_garden_cv`` 为 None。
+    商店开着时,右侧装备栏、合成确认浮层、主角光环光标和奇兽花园横幅均被商店面板遮挡,
+    不读(返回 None)。合成确认浮层所需的装备栏灰度模板未加载时也返回 None。
     """
     synthesis_state, synthesis_reading = _read_synthesis_overlay(ctx, frame, equip_grays, shop_open)
-    owned_cells = read_owned_equips_cells(ctx, frame)
+    owned_cells = None if shop_open else read_owned_equips_cells(ctx, frame)
     return IconSignals(
         owned_hits=None if owned_cells is None else _hits(owned_cells),
         owned_cells=owned_cells,
@@ -552,10 +566,12 @@ class TextSignals:
 
 
 def read_text_signals(ctx: SrContext, frame: MatLike,
-                      session: StrategySession | None) -> TextSignals:
+                      session: StrategySession | None, *,
+                      shop_open: bool = False) -> TextSignals:
     """读文字的几处读数:节点行(当前节点的名字)、惊喜盒(角标上的数字)、开拓商店横幅、幻月游戏面板。
 
-    要读文字,只能在主线程调。惊喜盒只在对局里认;检测出错按「这一帧没有」处理,观察链不断。
+    要读文字,只能在主线程调。商店开着时顶部节点行被商店面板挡住,不读(返回 None)。
+    惊喜盒只在对局里认;检测出错按「这一帧没有」处理,观察链不断。
     """
     giftbox: tuple = ()
     if session is not None:
@@ -563,8 +579,11 @@ def read_text_signals(ctx: SrContext, frame: MatLike,
             giftbox = find_giftbox_sight(ctx, frame)
         except Exception as gb_err:   # noqa: BLE001  检测异常 = 本帧无样本,观察链不中断
             log.debug(f'[cw][obs] giftbox 检测异常 → 本帧不上报(零写;{gb_err!r})')
-    return TextSignals(node_slots=read_node_sequence(ctx, frame), giftbox=giftbox,
-                       rail_shop=read_rail_shop(ctx, frame), moon_game=read_moon_game(ctx, frame))
+    return TextSignals(
+        node_slots=None if shop_open else read_node_sequence(ctx, frame),
+        giftbox=giftbox,
+        rail_shop=read_rail_shop(ctx, frame),
+        moon_game=read_moon_game(ctx, frame))
 
 
 def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession | None,
@@ -603,25 +622,29 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     screen_name = SHOP_SCREEN_NAME if shop_open else SCREEN_NAME
 
     gold_probe = start_gold_probe(ctx, frame)
-    # 后排格数的公式要用等级。有对局上下文时取状态里的等级(状态里的等级由数字类读数更新,这一步排在
-    # 它前面,取到的是上一帧的值;bot 的画面 op 一直是这样)。没有对局上下文时状态里没有等级,读画面上的:
-    # 位面和轮次先读,等级读不到时按它们估。不读的话公式算不出差值,后排只能靠像素实测那一路,实测给不出
-    # 数的帧上会按 6 格去认,第 7 格以后的角色就丢了。
+    # 后排格数的公式要用等级。商店开着时不认前排、后排和穿戴装备,跳过后排格数解析与装备模板加载。
+    # 商店关着时,有对局上下文取状态里的等级(状态里的等级由数字类读数更新,这一步排在它前面,取到的是
+    # 上一帧的值;bot 的画面 op 一直是这样);没有对局上下文时读画面上的位面、轮次与等级。
     layout_level: int | None = None
-    layout_trusted: bool | None = _level_trusted(ctx)
-    if session is None:
-        layout_plane, layout_round = read_phase_round(ctx, frame)
-        layout_level = read_level(ctx, frame, layout_plane, layout_round)
-        layout_trusted = None
-    layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted)
+    layout: dict = {}
+    if not shop_open:
+        layout_trusted: bool | None = _level_trusted(ctx)
+        if session is None:
+            layout_plane, layout_round = read_phase_round(ctx, frame)
+            layout_level = read_level(ctx, frame, layout_plane, layout_round)
+            layout_trusted = None
+        layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted)
     templates = ensure_portrait_templates(ctx)
-    equip_grays = ensure_equip_tm_templates(ctx)
+    equip_grays = None if shop_open else ensure_equip_tm_templates(ctx)
     # 两排的日志各攒各的,写的时候前排在前、后排在后,和先后无关。
     front_logs: list[EquippedLog] = []
     back_logs: list[EquippedLog] = []
+    game_state_phase = PHASE_PREP_SHOP_OPEN if shop_open else None
 
     def _main() -> tuple[GameStateReadReceipt, bool, int | None, dict, TextSignals]:
-        receipt = read_game_state(ctx, frame, screen_name=screen_name, gold_probe=gold_probe)
+        receipt = read_game_state(
+            ctx, frame, phase=game_state_phase, screen_name=screen_name,
+            gold_probe=gold_probe)
         gold_reread = False
         if receipt.gold == 0 and reread_frame is not None and shop_open:
             # 重读 = 重新截图,换进来的是 0.3 到 0.9 秒之后的另一帧,整份数字读数一并替换;
@@ -629,25 +652,31 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
             for _ in range(3):
                 time.sleep(0.3)
                 try:
-                    receipt2 = read_game_state(ctx, reread_frame(), screen_name=SHOP_SCREEN_NAME)
+                    receipt2 = read_game_state(
+                        ctx, reread_frame(), phase=PHASE_PREP_SHOP_OPEN,
+                        screen_name=SHOP_SCREEN_NAME)
                 except Exception:   # noqa: BLE001  离线调用方给的重截函数可能不可用:按重读不了处理
                     break
                 if receipt2.gold > 0:
                     receipt = receipt2
                     gold_reread = True
                     break
-        eq_n, eq_pfx = select_back_layout(ctx, frame, level=layout_level)
+        eq_n: int | None = None
         worn_back: dict = {}
-        if equip_grays is not None:
-            worn_back = read_worn_row(ctx, frame, equip_grays, 'back', eq_pfx, eq_n, back_logs)
-        return receipt, gold_reread, eq_n, worn_back, read_text_signals(ctx, frame, session)
+        if not shop_open:
+            eq_n, eq_pfx = select_back_layout(ctx, frame, level=layout_level)
+            if equip_grays is not None:
+                worn_back = read_worn_row(ctx, frame, equip_grays, 'back', eq_pfx, eq_n, back_logs)
+        return (receipt, gold_reread, eq_n, worn_back,
+                read_text_signals(ctx, frame, session, shop_open=shop_open))
 
     def _job_units() -> UnitRows:
-        return identify_unit_rows(ctx, frame, templates, layout, session)
+        return identify_unit_rows(
+            ctx, frame, templates, layout, session, read_deployed=not shop_open)
 
     def _job_icons() -> tuple[FrameMarks, dict, IconSignals]:
         worn_front: dict = {}
-        if equip_grays is not None:
+        if not shop_open and equip_grays is not None:
             worn_front = read_worn_row(ctx, frame, equip_grays, 'front', '前排', 4, front_logs)
         return (read_frame_marks(ctx, frame, light), worn_front,
                 read_icon_signals(ctx, frame, equip_grays, shop_open))
@@ -655,7 +684,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     (receipt, gold_reread, eq_n, worn_back, texts), (units, (marks, worn_front, icons)) = _run_alongside(
         _main, (_job_units, _job_icons), parallel=use_parallel)
 
-    write_equipped_logs(front_logs + back_logs)
+    if not shop_open:
+        write_equipped_logs(front_logs + back_logs)
     # 奇兽花园横幅收尾(主线程):文字半以 CV 半的 board_ok 为门(横幅不在场的帧零
     # OCR 付出;商店开着两半都不读,chimera_garden_cv 已是 None),合成函数 = 唯一
     # 判定点(obs/cw_chimera_banner_obs 模块说明)。
@@ -667,7 +697,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     chimera_garden = merge_chimera_garden(chimera_cv, chimera_text)
     bench_view = (after_bench_row_read(ctx, frame, units.bench_hits, session=session)
                   if templates is not None else None)
-    if templates is not None:
+    if templates is not None and not shop_open:
         after_deployed_row_read(ctx, frame, templates, layout, units.back_hits, units.back_slots)
     bench_overflow = find_area(frame, SCREEN_NAME, '告警-备战席已满')
     overflow_card = _read_overflow_card(ctx, frame, bench_overflow)
@@ -1081,10 +1111,17 @@ SHOP_OPEN_EXTRAS_DOC: dict[str, str] = {
 }
 
 #: 开商店画面给 agent 看的字段说明:备战家族的说明去掉被商店面板挡住的键
-#: (:data:`_SHOP_OPEN_OMIT_KEYS`,这个画面的结果里也不出现),再加上商店域的三个键。
+#: (:data:`_SHOP_OPEN_OMIT_KEYS`,这个画面的结果里也不出现),再加上商店域的三个键与状态说明。
 SHOP_OPEN_PREP_EXTRAS_DOC: dict[str, str] = {
     **{k: v for k, v in PREP_EXTRAS_DOC.items() if k not in _SHOP_OPEN_OMIT_KEYS},
     **SHOP_OPEN_EXTRAS_DOC,
+    'state_note': (
+        '商店展开形态不识别前排(front_line)、后排(back_line)、已穿装备、右侧装备栏(owned_equips)、'
+        '上阵羁绊(board)、部署数(deploy_count/deploy_cap/team_size_over_cap)、血量(hp)、'
+        '奖励晶矿(reward_ores)、主角光环光标(aura_slot)、合成确认浮层(synthesis_overlay)和'
+        '奇兽花园横幅(chimera_garden),对应键整键省略(不代表场上为空、没装备或晶矿消失);'
+        '需要看完整棋盘与装备请先收起商店。'
+    ),
 }
 
 #: 备战家族三个变体画面在 :data:`PREP_EXTRAS_DOC` 之外多给的 ``state_note``(键 = 画面名)。

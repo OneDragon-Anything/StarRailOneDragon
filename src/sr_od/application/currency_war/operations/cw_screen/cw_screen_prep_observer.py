@@ -172,10 +172,10 @@ def observe_prep_screen(
         # P6 观察链直产:认出来的就是状态容器形状(备战席 BenchView /
         # 上场位 (前排命中对,后排命中对)——读侧
         # 仍分排读屏,落状态容器 = 一次 observe 写 DeployedView(两排同帧
-        # 合一,视图构造单一源 = kernel deployed_view_of_hits)。头像模板
-        # 未加载 → 没认角色 → None → 下方换空载体(与旧 [] 等价:对账空读
-        # 可清账、状态容器写端 carry)。
-        _dep_view_in = (None if not _reading.portraits_loaded else
+        # 合一,视图构造单一源 = kernel deployed_view_of_hits)。商店开着时
+        # 面板挡住前排并压移后排,认一遍跳过了上场位识别 → 传 None 给对账
+        # (不覆盖、不报漂移);商店关着但头像模板未加载 → 换空载体(与旧 [] 等价)。
+        _dep_view_in = (None if light.shop_open or not _reading.portraits_loaded else
                         deployed_view_of_hits(
                             _reading.front_hits,
                             _reading.back_hits,
@@ -184,14 +184,16 @@ def observe_prep_screen(
                                            is not None else None)))
         # 环入口对账(读数与 tracking 漂移是既有 bug 源 → 以实读重置 tracking),统一走
         # 公共 cw_reconcile.reconcile_tracking。空读补成空视图——对账空读可清账,
-        # 不是「读失败不覆盖」。
+        # 不是「读失败不覆盖」;商店开着时上场位未读,deployed 传 None(只对账备战席)。
         from sr_od.application.currency_war.kernel.cw_reconcile import (
             reconcile_tracking,
         )
+        _dep_reconcile_in = (None if light.shop_open
+                             else (_dep_view_in if _dep_view_in is not None else DeployedView()))
         _wr, _bench_obs, _dep_view = reconcile_tracking(
             session,
             _bench_view if _bench_view is not None else BenchView(),
-            _dep_view_in if _dep_view_in is not None else DeployedView(),
+            _dep_reconcile_in,
             screen, source='director', ctx=ctx)
         _gs_obs = gs_of_ctx(ctx, session)
         # 备战帧节点锚定(观察锚定 = kernel
@@ -260,25 +262,26 @@ def observe_prep_screen(
         # 上场席位观察写端(与 bench 写端同环同纪律;P6 直产;
         # 合一写):读侧仍分排读屏,落状态容器 =
         # 一次 observe 写 DeployedView(两排同帧合一——换排/重排/
-        # 容量变化都是单字段整值替换,无跨字段中间态);空读(两排
-        # 全空)= 失读非全空 → carry,禁「全场无人」假观察;特效窗
-        # 门同 bench(star 读数物理不可信):窗内不写(保 logic 逻辑态,
-        # 下帧干净帧实读覆盖),不落 carried 假新鲜度。
-        _dep_carried_sig = ChannelSig(
-            family='obs', actor='CwScreenPrep',
-            screen='货币战争-备战', mode='carried')
-        _dep_has_units = (_dep_view is not None and any(
-            u is not None
-            for u in list(_dep_view.front_slots or [])
-            + list(_dep_view.back_slots or [])))
-        if _dep_view is not None and _dep_has_units:
-            if not _reading.merge_effect:
-                _gs_obs.observe(_gs_obs.deployed, _dep_view,
-                                sig=_prep_sig)
-        else:
-            _gs_obs.carry(_gs_obs.deployed,
-                          frame=f'p{_st.plane}-r{_st.round_num}',
-                          sig=_dep_carried_sig)
+        # 容量变化都是单字段整值替换,无跨字段中间态);商店开着时上场位
+        # 未读,跳过不写(保关店帧读到的值);空读(两排全空)= 失读非全空
+        # → carry,禁「全场无人」假观察;特效窗门同 bench(star 读数物理不可信):
+        # 窗内不写(保 logic 逻辑态,下帧干净帧实读覆盖),不落 carried 假新鲜度。
+        if not light.shop_open:
+            _dep_carried_sig = ChannelSig(
+                family='obs', actor='CwScreenPrep',
+                screen='货币战争-备战', mode='carried')
+            _dep_has_units = (_dep_view is not None and any(
+                u is not None
+                for u in list(_dep_view.front_slots or [])
+                + list(_dep_view.back_slots or [])))
+            if _dep_view is not None and _dep_has_units:
+                if not _reading.merge_effect:
+                    _gs_obs.observe(_gs_obs.deployed, _dep_view,
+                                    sig=_prep_sig)
+            else:
+                _gs_obs.carry(_gs_obs.deployed,
+                              frame=f'p{_st.plane}-r{_st.round_num}',
+                              sig=_dep_carried_sig)
         # 主角光环光标观察写端(备战 heavy 帧顺带读;光环归属标记,
         # 用户设计裁定 = 备战帧读前排头顶蓝标取数走状态,不点左上角
         # 角落):识别单一实现 = obs/cw_aura_cursor(给 agent 看的
@@ -341,22 +344,24 @@ def observe_prep_screen(
         check_ore_declared_level(_gs_obs, hook_sig=_ORE_HOOK_SIG)
         # 晶矿点击目标观察写端(空读照写 count=0——空读 = 真无晶矿,
         # 跳写会留上一帧残留假晶矿坐标喂进点击载荷(幽灵晶矿);
+        # 商店开着时奖励区被面板遮挡、未读晶矿,跳过不写以免清掉已有晶矿;
         # 两帧持存防抖已在 _sph_list 现读链完成(本点只做形态搬运)。
         # 写一律过挂接入口(单一写径,禁第二写径):容差配对轨迹
         # 继承/声明出队生成/消失清洗都在入口对「写前旧坐标 × 写后
         # 新坐标」逐帧判定,散写即身份键漂移(声明金被「消失清洗 +
         # 新现重掷」链路静默蒸发,正本 = flow/projection_contract.md §2
         # 晶矿附着节)。
-        _sph_pts = tuple((color, int(p.x), int(p.y), int(r))
-                         for color, p, r in _sph_list)
-        report_spheres_observed(
-            _gs_obs,
-            OreSight(
-                count=len(_sph_pts),
-                colors=tuple(dict.fromkeys(
-                    c for c, _p, _r in _sph_list)),
-                points=_sph_pts),
-            obs_sig=_prep_sig, hook_sig=_ORE_HOOK_SIG, evidence='')
+        if not light.shop_open:
+            _sph_pts = tuple((color, int(p.x), int(p.y), int(r))
+                             for color, p, r in _sph_list)
+            report_spheres_observed(
+                _gs_obs,
+                OreSight(
+                    count=len(_sph_pts),
+                    colors=tuple(dict.fromkeys(
+                        c for c, _p, _r in _sph_list)),
+                    points=_sph_pts),
+                obs_sig=_prep_sig, hook_sig=_ORE_HOOK_SIG, evidence='')
         # 惊喜盒板件 ⏳N 读数观察写端(设计 giftbox-piece-obs §2.3,
         # 与 spheres 写同段 = 同帧序位一致):检测→上报经写入口
         # 单一写径,读到数字才整条替换写,读不到 → no-op 零写
@@ -394,10 +399,11 @@ def observe_prep_screen(
         if _reading.chimera_garden is not None:
             _gs_obs.observe(_gs_obs.chimera_garden, _reading.chimera_garden,
                             sig=_prep_sig)
+    if light.shop_open:
+        return obs, _spheres_raw
     # cap/双源审计:上限和上场人数取数字类读数的回执(过了双帧确认门的值;
-    # 没过门的那一帧是空,这一帧不做这两项审计)。回执可能来自金币重读的
-    # 0.3-0.9s 后异帧(重读只在商店开着时做),跨帧交叉核对在轮转动画窗内
-    # 可假分歧(低概率,保留证据非阻塞)。
+    # 没过门的那一帧是空,这一帧不做这两项审计)。商店开着时不读部署数与前后排,
+    # 上方已早退。
     cap = _st.deploy_cap
     _audit_level = _st.level
     # 观察冲突审计(2026-08-16 立,2026-08-23 再适配):财富宝钻官方
