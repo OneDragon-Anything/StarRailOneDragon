@@ -20,7 +20,7 @@
 | 6 | deployed 槽位身份 | ①CV+SIFT 现读(read_deployed_chars);②(历史跟踪账,已停用);③paddle X 对齐(截断/补齐) | **对齐目标=paddle X;身份=SIFT 单源**(未知='?'显式;无第二身份源可裁) | read_game_state deployed 段 |
 | 7 | bench 名单/占用 | ①备战栏 9 格 CV 扫描;②(历史跟踪账,已停用;后播种 = heavy 读屏重建);③商店行卡片(空间归属应排除) | **无空间归属仲裁** —— r9 诊断报告 §2.1 记「bench 名单=商店 4 卡」;7026c5db 勘误经三证**否决**该归因(待裁决行在案)→ 病灶存疑待复现 | report §2.1 vs 7026c5db commit 注 |
 | 8 | board 阵营计数 | 按上阵单位身份计算(单一源 `kernel/cw_bond_equips.py::_recount_board`) | **计算单源,无画面源**;徽标读链与仲裁已退役,不读面板 | `cw_game_state.py` 的 `board` 属性 |
-| 9 | 后排布局档 | ①公式 6+(cap−level);②CV 实机(live)和模拟器(sim)两边探针实测 | **双通道对账:CV 优先,CV 不可判退公式** —— 7 格帧 CV 左探针结构性失明(§3),公式输入 level 可毒化 → 家族⑤「7 实画选 6 档」。〔as-built 2026-09-05:点修已落库 da4f49f2=不一致分支加占用一致性仲裁(paddle−前排占用=后排期望,修订详情见该 commit;ADR 档案已停用);批 B 三信号写入代码时按 handover_layout7.md 单一替换点并入〕 | `cw_back_layout.resolve_back_slots`() |
+| 9 | 后排布局档 | ①公式 6+(cap−level);②CV 实机(live)和模拟器(sim)两边探针实测 | **双通道对账:CV 优先,CV 不可判退公式** —— 7 格帧 CV 左探针结构性失明(§3),公式输入 level 可毒化 → 家族⑤「7 实画选 6 档」。〔as-built 2026-09-05:点修已落库 da4f49f2=不一致分支加占用一致性仲裁(paddle−前排占用=后排期望,修订详情见该 commit);批 B 三信号写入代码时按 handover_layout7.md 单一替换点并入〕 | `cw_back_layout.resolve_back_slots`() |
 | 10 | node_type | ①台账表(位面详情采集+投资环境后重读两写点,权威);②逐帧标签 OCR;③三票(ROI OCR/位置推断/当前格图标对官方图标库) | **表权威+三票纯记账**。⚠️ A4 勘误:三票中**真独立画面票只有 2 张**(票A ROI OCR/票C 当前格图标);票B=台账序列重索引(`seq[past_n]`),与权威同源,是「进度一致性对账」非独立读数——现行 `node_vote_verdict` 的 ≥2 反对判据实际由票A+票C 承载,票B 不构成独立性实证(§2.2 标称类③随之如实收缩) | `verify_node_type_votes`(票B=seq 索引) |
 | 11 | streak | ①session 结算值(带符号);②备战 OCR magnitude | **仅对账保留证据,无裁决**(不等即 obs_conflict,不采任何一方) | read_game_state streak 段 |
 | 12 | enemy_difficulty | ①逐帧敌方难度读数两级管线 OCR(live);②session 简报恒值 | **优先级仲裁:live 优先**(读链翻转,旧「session 优先」把真值结构性压死 92.7%) | read_game_state enemy_difficulty 段 |
@@ -213,7 +213,7 @@ P1 消费通道篇 §9.2 已登记读数问题族为 swap 写入代码前置项;
 | A6 迁移比对锁只覆盖 deployed,board 迁移不可验证 | 应修 | 采纳:迁移比对锁扩双量比对,board 用「分歧帧×帧态」矩阵夹具 | 判读账 |
 | A7 `cw_identity_obs._session_level` 漏改造+双拷贝未合一 | 应修 | 采纳:§2.3 补传导缺口两条(authoritative 位传导+双拷贝合一为单一源);§5 cw_identity_obs/cw_op_deploy 行扩;新 level 单一源测试 | §2.3/§5/level 单一源测试 |
 | A8 「diff==1 帧 CV 恒不可判」过强,7 误判 8 通路未覆盖 | 存疑 | 采纳:§3.1 补第 4 条反向通路(左半片上界未证+已建档直采无防抖先存暴露);§3.2③ 批 B 把所有已建档 CV 直采收进三读门;标定命题扩双向(§8⑨) | §3.1④/§3.2③/§8⑨ |
-| A9 标量「优」无度量定义 | 存疑 | 采纳:「优」降格为显式声明字段(通道优先序+依据引用),不从汇总指标推导;标定翻转=改声明+ADR | §2.2 标量行 |
+| A9 标量「优」无度量定义 | 存疑 | 采纳:「优」降格为显式声明字段(通道优先序+依据引用),不从汇总指标推导;标定翻转=改声明 | §2.2 标量行 |
 | A10 清点三边角漏项 | 存疑 | 采纳:补行 19(bench 满判定三面)/行 20(node_sequence 双源)/行 21(deploy_vacancy 双生产,A5 根);行 19 后续裁决挂 §8⑧、行 20 挂 §8⑩ | §1/§8⑧⑩ |
 | A11 空间归属校验与独立票机制混排 | 存疑 | 采纳:标称类④拆出为独立第⑤条「归属约束(几何先验)」,与独立票脱钩 | §2.2 第⑤条/§8① |
 | A12 「五处仲裁」vs 正文 6 项 | 低 | 采纳:标题改「六处」 | §2.1 |

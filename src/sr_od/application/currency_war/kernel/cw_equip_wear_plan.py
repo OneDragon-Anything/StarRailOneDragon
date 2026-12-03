@@ -231,7 +231,7 @@ def _build_equip_wear_plan(session: Any,
     # 行内槽号 = 子表下标派生)
     deployed_view = _gs_c.deployed.value
     # 已穿槽位输入源 = 逻辑态推导(原 = gs.occupied_equips 观察面):
-    # 单动作决策循环(ADR-0517「入口单次观察 + 期望态投影承载」)环内
+    # 单动作决策循环(「入口单次观察 + 期望态投影承载」)环内
     # 零读屏,决策输入必须由动作上报投影——观察面无穿戴写端,visit 内
     # 恒为入口快照,与 kernel 穿戴上限判据(unit.equips 逻辑面,随每笔
     # 穿戴上报活更新)双基分裂:分配器按过期容量持续派发 → kernel 拒

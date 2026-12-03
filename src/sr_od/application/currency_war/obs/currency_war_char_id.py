@@ -72,7 +72,7 @@ def load_avatar_templates(avatar_dir: Path) -> AvatarTemplates:
     (阈值 10),玩家名遮挡卡名时 SIFT 是唯一通道 → 变体机制必要。
 
     若同目录存在 ``mask.png``(官方库烘焙产物,alpha 二值掩码),SIFT 只在掩码区提特征
-    (背景色不进描述子;ADR 见烘焙生成器 skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py)。无 mask 则全图(旧手采库兼容)。
+    (背景色不进描述子;做法见烘焙生成器 skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py)。无 mask 则全图(旧手采库兼容)。
 
     **变体模板逐文件掩码**:变体 ``raw_<域>.png`` 优先读同目录
     ``mask_<域>.png``(如 ``raw_board.png`` ↔ ``mask_board.png``),缺失再退 ``mask.png``

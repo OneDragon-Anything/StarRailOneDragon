@@ -1,4 +1,4 @@
-"""win_model M1 训练表构建(ADR 草稿 §2):outcomes × decisions join。
+"""win_model M1 训练表构建:outcomes × decisions join。
 
 本文件用途:把 replay 语料的战斗结算行(outcomes.jsonl,killed 已知的
 battle/遭遇/boss 行)与同 run_id 的**最近战前** decisions 帧join 成

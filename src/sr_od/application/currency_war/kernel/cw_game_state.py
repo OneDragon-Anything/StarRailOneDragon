@@ -2251,9 +2251,7 @@ def apply_settlement_cover(gs: GameState, *, hp_after: int | None,
       签名必填;
     - **hp_after 写入序定案**(现场证据 = 本写端 + reconcile_hp 现役形态):
       本口 = hp 的战局唯一结算真值入口,无条件观察覆盖(以实际观察为准,仅调用方
-      置信度门)。「读不到保旧沿用 last_hp_real」三层已停用
-      (ADR 档案目录已删,原文 = git 历史
-      docs/develop/currency_war/decisions/0282-hp-three-layers.md),读侧
+      置信度门)。「读不到保旧沿用 last_hp_real」三层已停用,读侧
       reconcile_hp 简化为「真值直传/开局先验/None 诚实未知」
       ——不存在沿用旧观察标记遮蔽结算真值的先后序问题。唯一能与本覆盖失配的 =
       逻辑态推算写端(宝物加血,write_logic(gs.hp)),该失配按两态制

@@ -509,8 +509,7 @@ def reconcile_hp(session, new_hp: int | None, screen=None, *,
     旧三层(保旧不写沿用/下行守卫/复现确认/帧龄门)随 session 防御基准
     (last_hp_real/last_hp_real_node/hp_suspect)停用删除——「上一真值」
     职责由 gs.hp 结算覆盖写端 + carried 语义承载(该三层 hp
-    三层设计「读不到保旧沿用 last_hp_real」;ADR 档案目录已删,原文 =
-    git 历史 docs/develop/currency_war/decisions/0282-hp-three-layers.md。
+    三层设计「读不到保旧沿用 last_hp_real」。
     定案:结算观测 hp_after 与沿用基准的先后语义随停用消解——结算覆盖是
     hp 唯一真值入口,本读侧无基准可遮蔽之;行为变化登记:
     失读窗不再有基准补,实机识别失准走识别优化批)。

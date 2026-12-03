@@ -1,11 +1,11 @@
-"""货币战争 胜率模型特征工程(win_model M1,ADR 草稿 §1)。
+"""货币战争 胜率模型特征工程(win_model M1)。
 
 从 decisions 帧 ``state.deployed``(战前上场名单,角色级)提取训练特征:
 BoW 角色计数 / 星级分布 / 羁绊档位计数 / 装备件数 / total_cost 完成度代理。
 node_type 等非 deployed 派生特征由训练表侧 join 提供,见
 ``features_from_deployed`` docstring 的消费契约。
 
-特征设计 = 早期 TFT 自动棋胜率特征向 CW 的映射论证(原 win_model ADR 草稿
+特征设计 = 早期 TFT 自动棋胜率特征向 CW 的映射论证(原设计稿
 未入库已灭失;特征语义现行载体 = 本 docstring 特征清单与
 ``features_from_deployed`` 消费契约,训练管线/特征列序 = skills/sr-od-dev-currency-war/scripts/win_model_m1.py)。
 本模块是**纯函数**(无 I/O / 无游戏依赖),
@@ -39,7 +39,7 @@ def _tier_of(faction: str, count: int) -> int:
 
 
 def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
-    """战前上场名单 → 胜率模型特征 dict(win_model M1,ADR 草稿 §1)。
+    """战前上场名单 → 胜率模型特征 dict(win_model M1)。
 
     输入:decisions 行 ``state.deployed``,每项含
     ``char_id/star/equips/slot``(缺字段容忍;空 ``char_id`` = 占位槽,
@@ -54,8 +54,8 @@ def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
       deployed 仅 1.1% 非空,压测审计)——M1 不指望它有贡献,
       语料攒厚后自然生效,训练侧可按需排除;
     - ``total_cost``:Σ 注册表 ``cost``×计数——**完成度代理,已知偏差**:
-      注册表 cost=起始费,升星升费未建模(cw_chars 银狼LV.999 注释,
-      ADR 草稿风险 4),系统性低估高星阵容;
+      注册表 cost=起始费,升星升费未建模(cw_chars 银狼LV.999 注释),
+      系统性低估高星阵容;
     - ``unknown_char_count``:char_id 非空但不在注册表的人数(识别形变
       残留,>0 时 bow/total_cost 有漏计,训练侧披露口径);
     - ``faction_counts``:阵营计数(``_board_factions_of`` 口径,
@@ -90,7 +90,7 @@ def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
     for d in deployed or []:
         cid = (d.get('char_id') or '').strip()
         if not cid:
-            continue  # 占位槽(空 char_id)不计,ADR 草稿 §1 处置
+            continue  # 占位槽(空 char_id)不计
         bow[cid] = bow.get(cid, 0) + 1
         star = d.get('star') or 0
         star_sum += star

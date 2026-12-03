@@ -73,9 +73,7 @@ LICENSED_BASENAMES: frozenset[str] = frozenset(
 #: :func:`run_quarantine_reason`,禁散写 startswith 判断。
 QUARANTINED_RUN_PREFIXES: dict[str, str] = {
     # 假游戏/调试注入局:行内数值是造数非屏面观测,入训练集 =
-    # 「用编造的对局训练真实策略模型」(2026-09-08 假游戏局
-    # run_id=fake_20260908 混入 live 生产流事故同类,对账记录见
-    # 当期 ADR-0595 时代档案;前缀规则按类别拦截,不逐例登记)。
+    # 「用编造的对局训练真实策略模型」;前缀规则按类别拦截,不逐例登记。
     'fake_': '假游戏/调试注入局(非真实对局观测)',
     # sim 批 run(sim 批以批目录名为 run_id 前缀,目录形如
     # sim_<stamp>_n..._s...):sim 产出进训练集 = 「sim 校准 sim」

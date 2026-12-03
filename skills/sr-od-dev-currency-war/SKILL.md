@@ -1,6 +1,6 @@
 ---
 name: sr-od-dev-currency-war
-description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战争(Currency War,app_id `currency_war`)自动化时用——改策略代码、判读遥测与对局数据、单局深度复盘/复盘模板维护、跑实机局、修运行 bug、迭代算法、维护 CW 文档/ADR、给装备加字段或基础名称、从攻略帖写阵容攻略(挑帖、生成细读文件、派子 agent 细读、整篇独立审查)、按实机反馈优化与 review 阵容攻略都算,即使没明说。凡是碰 `src/sr_od/application/currency_war/`、`docs/*/currency_war/`、cw_sim 模拟、CW 遥测判读的工作都用本 skill。新玩法从零搭建走 od-dev-write-application,通用任务待办/钩子/画面建档走对应 od-dev-* skill,本 skill 只管已存在的货币战争。
+description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战争(Currency War,app_id `currency_war`)自动化时用——改策略代码、判读遥测与对局数据、单局深度复盘/复盘模板维护、跑实机局、修运行 bug、迭代算法、维护 CW 文档、给装备加字段或基础名称、从攻略帖写阵容攻略(挑帖、生成细读文件、派子 agent 细读、整篇独立审查)、按实机反馈优化与 review 阵容攻略都算,即使没明说。凡是碰 `src/sr_od/application/currency_war/`、`docs/*/currency_war/`、cw_sim 模拟、CW 遥测判读的工作都用本 skill。新玩法从零搭建走 od-dev-write-application,通用任务待办/钩子/画面建档走对应 od-dev-* skill,本 skill 只管已存在的货币战争。
 ---
 
 # 货币战争开发·维护·自主推进
@@ -184,7 +184,7 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | 改效果域 / 加卡建模(规格声明 / 计数器 / 事件接入 / 词缀源) | 改前必读 [references/effect-inventory.md](references/effect-inventory.md)(声明式建模 / 单调计数器 / 写入两分 / 事件映射 / 零响应教义);逐卡是什么效果归注册表条目注释(`kernel/cw_investments.py::STRATEGY_EFFECTS` 各源注册表) | effect-inventory |
 | 改 sim 后端 / 加观察生成器 / 端口与声明契约 | 架构正本 = docs 设计区 sim/ 两篇(sim-design.md 驱动反转与保真度分层 + sim-wiring.md 逐域对接表,接入调用变更须同步更新对接表);跑 sim 测试的操作面见 [references/sim-testing.md](references/sim-testing.md) | sim-testing |
 | 自主推进(各场景:场景由用户开启时说明 / 实机探索 agent+修复线+攻略优化线(场景一)/ app 自动流程跑局(场景二)/ 问题处置循环 / 窗口所有权) | 通用框架 = od-dev-agent-autonomous-mode(公共 skill,需求线流水线);货币战争:编排者读 [orchestrator.md](references/autonomous/orchestrator.md)(场景、通用编排、领域叠加件;只调度与传话,不做技术判断),实机探索 agent 读 [exploration.md](references/autonomous/exploration.md),阵容攻略优化与 review 读 [guide-optimize.md](references/autonomous/guide-optimize.md) | autonomous |
-| ADR / as-built 维护 | §4文档同步 | — |
+| as-built 维护 | §4文档同步 | — |
 | 未命中任何行(任务不属上表) | 大概率非 CW 专属:按任务性质走对应公共 skill(写 op→od-dev-write-operation / 画面建档→od-dev-screen-onboarding);确属 CW 但表中无行 → 先查 §3 单一源地图,仍定位不了 → 给分诊表补行 | — |
 
 开发循环轮从分诊表进,走所属域的主线;分诊同时服务窄任务与新会话入口。会话开工的通用步(读进度追踪文件/确认窗口/查钩子)与 commit 前的通用验证(ruff/全量测试)属项目级规范,在项目 AGENTS.md 类指令文件/公共 skill 承载,本 skill 不复述。
@@ -209,7 +209,7 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | **单局复盘协议**(局终深度复盘:粒度=外层循环画面op调用序,报告按画面章组织——每画面 op 一章,章内 0 观察+动作节×N+策略评价,报告由渲染器 skills/sr-od-dev-currency-war/scripts/replay_to_md.py 生成,复盘者填判定与文末复盘者附加;判定尺=玩法文档+既有规范,算法自洽≠合格;产出含算法缺陷候选;app 自动流程跑局的局终后由编排者按需派单执行,产出的缺陷候选交编排者按问题处置循环分诊=autonomous/orchestrator.md §2.4;自主推进场景一的对局由 agent 自己手动打、没有对局运行记录,不派) | [references/match-review.md](references/match-review.md) |
 | **实机运维细则**(单跑道 MCP 一次一 run;**改代码必须重启 server 才生效;重启会丢 server 自己在跑的对局 → 改动集中到局间一次重启,局中不改**;实机探索 agent 自己打的对局:代码改了随时可以,重启要等它这一局打完或先让它停下,见 autonomous/orchestrator.md §6.4;重启/早停/残局清理/监控栈与哨兵;效率剖析与巡检阈值回填=「一局时间花在哪」的拆分方法与巡检阈值回填去向) | [references/runtime-ops.md](references/runtime-ops.md) |
 | **自主推进模式运转框架**(开启/停止 checklist/需求线流水线/并行度与实机占用) | `od-dev-agent-autonomous-mode`(公共 skill);货币战争的部分见 §2 分诊表「自主推进」行;迭代流程与迭代内进度(tasks.md)归 od-dev-run-iteration |
-| 系统设计 as-built(为什么有 v2/架构/决策链/模块地图/边界)+ 设计 why | `skills/sr-od-dev-currency-war/references/strategy/README.md`(分篇入口;判据权威 = skill strategy/ 各编号篇;决策 why 收敛于设计文档动机段与代码注释,decisions/ ADR 档案停用) |
+| 系统设计 as-built(为什么有 v2/架构/决策链/模块地图/边界)+ 设计 why | `skills/sr-od-dev-currency-war/references/strategy/README.md`(分篇入口;判据权威 = skill strategy/ 各编号篇;决策 why 收敛于设计文档动机段与代码注释) |
 | 单套阵容打法知识 | `docs/game/currency_war/research/final_comps/`(唯一源) |
 | 阵容知识怎么提炼/修订/版本重跑 | [references/compo-knowledge.md](references/compo-knowledge.md)(证据三层+三笔账) |
 | **阵容定义字段设计方法论**(字段准入判据/目标态快照原则/时间维度归属/名单多胞胎警惕) | [references/comp-definition.md](references/comp-definition.md) |
@@ -232,6 +232,6 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 
 策略行为/权重/算法语义/config·screen_info·GameState 字段/实跑根因任一变更 → commit 前:
 1. strategy as-built 正文更新语义(值只进代码,文档写语义+指常量名);
-2. 代码注释引 ADR-NN(仅指既有 ADR;ADR 仅经用户命令创建,默认无)。
+2. 代码注释引用设计出处(写设计文档的章节名或代码里的符号名)。
 
 游戏知识变更(机制/阵容结论)进 `game/currency_war/research/` 对应篇(带证据分级),不进 develop;决策 why 当场记(实跑演进当场写进动机段/注释,攒了再补的成本远高于顺手写一条)。

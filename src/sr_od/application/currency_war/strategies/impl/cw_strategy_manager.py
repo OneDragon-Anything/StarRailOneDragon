@@ -17,8 +17,6 @@
   的子类(``__module__`` 匹配本文件,排除导入的基类 + ``_abstract=True`` 中间辅助 ABC)。
 - **一个文件只注册一个策略**(多真实策略取首个);``STRATEGY_ID`` 唯一性强校验(重复报错,指明首注册位)。
 - 无 ``_factory.py`` / ``_const.py`` 配对(元数据全类属性)→ 实例化 ``cls``(无参)。
-
-设计见 ``docs/develop/currency_war/strategy/07_plugin.md``;决策见 ADR(D-34/036)。
 """
 from __future__ import annotations
 

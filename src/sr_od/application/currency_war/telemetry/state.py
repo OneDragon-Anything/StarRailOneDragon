@@ -190,7 +190,7 @@ def reset_run_state() -> None:
     F1,**临时产物**待回填)。
 
     难度列入簇(出处:.debug/temp/currency_war/attacks/
-    three_review_20260908/三审报告-第三波.md F3,**临时产物**待 ADR 回填;
+    three_review_20260908/三审报告-第三波.md F3;
     单一入口判据承本函数既有先例):_CURRENT_DIFFICULTY 由 start_run 与
     _CURRENT_RUN_ID 同语句铸造。残留病理 = 遥测内容污染,无分支翻转;
     入簇而非散点补桩 = 簇成员随写点扩员自动进复位链,防逐件补桩清单再漏。

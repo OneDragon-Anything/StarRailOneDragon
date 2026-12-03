@@ -719,7 +719,7 @@ class ExogenousEvent:
     # (detail 只放一行人读摘要);hp_pay= 血购执行回执
     # (prep_actions.record_hp_pay_event 两通道共用写点,粒度=击数),载荷在
     # choice:{plane/round_num/currency/hp_delta/mode/clicks/basis='modeled'};
-    # **遥测禁入决策输入**(隔离申报同 ADR)。
+    # **遥测禁入决策输入**(隔离申报)。
     detail: str = ""
     state_snapshot: dict[str, Any] = field(default_factory=dict)   # 触发时的关键字段(hp/gold/bench…)
     choice: dict[str, Any] | None = None   # 结构化载荷(迁移审计event_choice:{event/options/

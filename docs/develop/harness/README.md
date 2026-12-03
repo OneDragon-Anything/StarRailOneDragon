@@ -67,4 +67,4 @@ harness 的根本目标是**人机知识对齐**：凡开发者（人）做本�
 | B-2 | MCP：原子操作工具 + 跑现成 Application/Operation | ⏳ 规划 |
 | B-3 | 模型实时当玩家（独立 loop，MCP 作控制面） | 🔭 远期 |
 
-> 各方向的详细设计（决策记录 / skill 清单 / MCP 实现）在真正实施后再补对应子文档。方向 B 的 4 个感知 / 操作 tool 已实现（见 [../sr_od/backend/](../sr_od/backend/)），B-2（原子操作 + 跑 Application）/ B-3 待实施。
+> 各方向的详细设计（skill 清单 / MCP 实现）在真正实施后再补对应子文档。方向 B 的 4 个感知 / 操作 tool 已实现（见 [../sr_od/backend/](../sr_od/backend/)），B-2（原子操作 + 跑 Application）/ B-3 待实施。

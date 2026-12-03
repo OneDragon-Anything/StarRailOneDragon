@@ -16,7 +16,8 @@ CLI:
     [--dry-run]          只出特征统计+留出划分方案,不产模型工件
 
 设计依据:
-- ADR 草稿 ``win_model_design/ADR_草稿.md`` §2/§4(M1 特征工程+离线训练);
+- M1 特征工程+离线训练:原设计稿未入库已灭失,特征语义现行载体 =
+  ``cw_win_features`` 模块头 docstring 的特征清单;
 - 训练脚本设计稿 ``sim_压测_批41/win_model训练脚本设计稿.md``(按 run 分层
   留出/基线臂/工件 schema/零方差披露);
 - 特征单一源 = ``cw_win_features.features_from_deployed``(deployed 派生

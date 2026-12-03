@@ -47,7 +47,7 @@ class ExemptEntry:
     - ``logic_evidence`` = 逻辑侧写端 evidence **前缀**(:data:`EXEMPT_ANY`
       = 不限写端)。同字段内分流失配成因——例「刷新执行写下的金值与实读
       不合」按写端前缀豁免,不波及同字段购买写端(真点击落空照停);
-    - ``reason`` = 持久索引(文件路径/符号名/ADR-NNNN 或纯语义描述);
+    - ``reason`` = 持久索引(文件路径/符号名 或纯语义描述);
       条目为代码常量,变更走 review 可见。
 
     frozen = 申报一经落地不被就地改写(与 Field 帧替换同纪律)。
