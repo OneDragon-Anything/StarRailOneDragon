@@ -79,12 +79,14 @@ if TYPE_CHECKING:
 class SupplyDecision:
     """选卡决策。
 
-    [索引定义] idx = options 列表下标(0 基;坐标系 = 调用方传入候选序
-                左→右 = 画面列序,与选项 ``SupplyOption.idx`` 同一坐标系;
+    [索引定义] slot = 补给候选列物理槽位 1 基(左→右 = 画面列序,对应
+                ``options[slot - 1]``,与选项 ``SupplyOption.slot`` 同一坐标系;
                 取值时机 = 本帧决策期快照,恒稳);reason = 归因串
                 (命中级与 tiebreak 路径,仅观测)。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 补给候选列物理槽位 1 基(左→右,与 SupplyOption.slot 同基)
+    #             取值时机: 本帧决策期快照
     reason: str
 
 
@@ -108,14 +110,14 @@ def decide(options: list[SupplyOption], gs: GameState,
     - locked_comp/demoted_endgame = 第 3 级装备轴参照(角色级不再消费
       ——终局布尔门随统一序列退役);config = 随机流种子供给(缺省
       None → 策略器构造缺省播法,``priority.priority_rng_of``);
-    - 空候选帧 → idx=0 no-options(与旧码同形;现役观察层/op 守卫下
-      不应到达,纯函数定义须完备)。
+    - 空候选帧 → slot=1 no-options(纯函数定义完备;现役观察层/op 守卫下
+      不应到达)。
     """
     if not options:
-        return SupplyDecision(idx=0, reason='no-options')
+        return SupplyDecision(slot=1, reason='no-options')
     diamonds = [o for o in options if o.has_diamond]
     if len(diamonds) == 1:
-        return SupplyDecision(idx=diamonds[0].idx, reason='第1级:带钻')
+        return SupplyDecision(slot=diamonds[0].slot, reason='第1级:带钻')
     # 决策比较池:多钻帧 = 带钻候选(第 1 级支配,钻内细分);无钻帧 =
     # 全体候选(空串 equip 名按未知参与,装备机器表外 0)。
     pool = diamonds if diamonds else options
@@ -134,7 +136,7 @@ def decide(options: list[SupplyOption], gs: GameState,
     if ranked:
         o, key = ranked[0]
         return SupplyDecision(
-            idx=o.idx,
+            slot=o.slot,
             reason=f'第2级角色:虚拟全局评估幸存 {o.char} '
                    f'键首档={int(key[0])}')
     return _pick_equip_level(pool, gs, locked_comp, demoted_endgame,
@@ -260,5 +262,5 @@ def _pick_equip_level(pool: list[SupplyOption], gs: GameState,
                       owned_spare=spare, owned_total=total)
     tail = f'第3级装备 {o.equip or "?"} tier={tier}'
     return SupplyDecision(
-        idx=o.idx,
+        slot=o.slot,
         reason=f'第1级带钻 {tail}' if has_diamond else tail)

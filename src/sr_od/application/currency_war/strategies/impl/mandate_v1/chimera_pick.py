@@ -5,7 +5,7 @@
 
 初版启发式(候选池采样不全,标「初版」;依据 = 玩家 skill 机制篇「奇兽花园」§3/§4/§5 局 51 采样):
 优先序 ① 角色专属未持有 > ② 角色专属已持有(含升星版卡 = 效果文字带「→」)= 升星 > ③ 其余非经济型
-> ④ 经济型 > ⑤ 道具候选;同档按下标升序。道具候选垫底的理由:一条龙不使用道具,选了只会进右上
+> ④ 经济型 > ⑤ 道具候选;同档按槽位升序。道具候选垫底的理由:一条龙不使用道具,选了只会进右上
 道具行、永远不会被用,是死值;经济型是真收益。道具使用建模落地后把 ⑤ 上调。
 
 刷新建议:最佳候选落在 ④/⑤ 档 ∧ 画面刷新剩余次数 > 0 ∧ 本节点还没建议过。收敛保障在本文件
@@ -47,10 +47,13 @@ _TIER_ITEM: int = 5
 
 @dataclass(frozen=True)
 class ChimeraPickDecision:
-    """选卡决策。[索引定义] idx = 对局状态 ``chimera_opts`` 列表下标(0 基,左→右画面物理序 =
-    调用方传入候选序);取值时机 = 本帧决策期快照。reason = 归因串(仅观测)。"""
+    """选卡决策。[索引定义] slot = 奇美拉候选物理卡位 1 基(左→右 = 调用方传入候选序,
+    对应对局状态 ``chimera_opts[slot - 1]``,与 ``ChimeraOption.slot`` 同基);
+    取值时机 = 本帧决策期快照。reason = 归因串(仅观测)。"""
 
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 奇美拉候选物理卡位 1 基(左→右,与 ChimeraOption.slot 同基)
+    #             取值时机: 本帧决策期快照
     reason: str
 
 
@@ -107,12 +110,12 @@ def decide(options: list[ChimeraOption], gs: GameState,
     """奇兽花园招聘面板决策(初版启发式;纯值出口,flow 包装动作词表)。
 
     - options = 对局状态 ``chimera_opts``(左→右 = 画面卡列序);
-    - 决策序:已招名单 → 逐候选定档 → 最佳候选(档小 = 优,同档下标小 = 优)→ 最佳落在 ④/⑤ 档且可刷
+    - 决策序:已招名单 → 逐候选定档 → 最佳候选(档小 = 优,同档槽位小 = 优)→ 最佳落在 ④/⑤ 档且可刷
       且本节点未建议过 → 刷新建议(加节点键);否则选最佳。
     - 节点键 = ``gs.node_pos`` 的 (位面, 节点)。
     """
     if not options:
-        return ChimeraPickDecision(idx=0, reason='no-options')
+        return ChimeraPickDecision(slot=1, reason='no-options')
     owned, trusted = owned_names(gs)
     tiers = [candidate_tier(o, owned) for o in options]
     best_i = min(range(len(options)), key=lambda i: (tiers[i][0], i))
@@ -128,5 +131,5 @@ def decide(options: list[ChimeraOption], gs: GameState,
             return ChimeraRefreshSuggestion(
                 reason=f'chimera|refresh:best={tier_name}|left={left}{trust_note}')
     return ChimeraPickDecision(
-        idx=options[best_i].idx,
+        slot=options[best_i].slot,
         reason=f'chimera|pick:{tier_name}:{options[best_i].name}{trust_note}')

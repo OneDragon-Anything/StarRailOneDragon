@@ -1125,11 +1125,10 @@ class CwActionPickEncounterParam:
     """遭遇节点选择(策略层载体 =
     ``strategies/impl/mandate_v1/encounter_pick.py`` ``EncounterPickDecision``
     的动作包装;刷新建议另发 CwActionRefreshNodeOptionsParam)。"""
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
+    slot: int
+    # [索引定义] 坐标系: 遭遇候选物理槽位 1 基(左→右,1=遭遇卡-其一 / 2=遭遇卡-其二,
+    #             对应状态容器 encounter.options[slot - 1],与 EncounterOption.slot 同基);
+    #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1151,11 +1150,10 @@ class CwActionPickSupplyParam:
     动作 op 确认点击后立即上报,按实际开出内容应用(单位入账分支 + 装备入账分支
     0..n 件 + 后果链,即时单相;正本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §1「点完即写」)。
     """
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
+    slot: int
+    # [索引定义] 坐标系: 补给候选列物理槽位 1 基(左→右,对应状态容器
+    #             supply.options[slot - 1],与 SupplyOption.slot 同基);
+    #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     char_name: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1220,11 +1218,14 @@ class CwActionPickInvestEnvParam:
 class CwActionPickChimeraParam:
     """奇兽花园选择面板:选一个奇美拉并确认(招聘面板;道具使用面板 bot 不处置,不会发出本动作)。
 
-    [索引定义] idx 坐标系 = 对局状态 ``chimera_opts`` 列表下标(0 基,左→右画面物理序 = 观察顺序,
-    与策略器输出下标同一坐标系);取值时机 = 生成期快照(本帧观察),动作 op 按它取点击坐标。
+    [索引定义] slot 坐标系 = 画面物理卡位 1 基(左→右 = 观察顺序,对应对局状态
+    ``chimera_opts[slot - 1]``,与 ``ChimeraOption.slot`` / 策略器输出同一坐标系);
+    取值时机 = 生成期快照(本帧观察),动作 op 按 ``slot - 1`` 取点击坐标。
     ``reason`` = 归因记录字段('' = 未标)。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 奇美拉候选物理卡位 1 基(左→右,对应 chimera_opts[slot - 1])
+    #             取值时机: 生成期快照(本帧观察)
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1234,13 +1235,16 @@ class CwActionPickChimeraParam:
 class CwActionPickModuleParam:
     """机心巧匠改装弹窗:选 1 个模组并确认(pick 族单选 + 确认形态)。
 
-    [索引定义] idx 坐标系 = 对局状态 ``machinist_module_opts`` 列表下标(0 基,左→右
-    画面物理序 = 观察顺序,与策略器输出、``machinist_module_selected_idx`` 同一坐标系);
-    取值时机 = 生成期快照(本帧观察),动作 op 按它取点击坐标;语义 = 策略选定的候选
-    (本帧目标卡;已是选中卡时流程侧按 ``need_select`` 只确认,不重复点卡)。
+    [索引定义] slot 坐标系 = 画面物理卡位 1 基(左→右 = 观察顺序,对应对局状态
+    ``machinist_module_opts[slot - 1]``,与 ``MachinistModuleOption.slot``、策略器输出、
+    ``machinist_module_selected_slot`` 同一坐标系);取值时机 = 生成期快照(本帧观察),
+    动作 op 按 ``slot - 1`` 取点击坐标;语义 = 策略选定的候选(本帧目标卡;
+    已是选中卡时流程侧按 ``need_select`` 只确认,不重复点卡)。
     ``reason`` = 归因记录字段('' = 未标)。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 候选模组物理卡位 1 基(左→右,对应 machinist_module_opts[slot - 1])
+    #             取值时机: 生成期快照(本帧观察)
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1250,13 +1254,16 @@ class CwActionPickModuleParam:
 class CwActionSetDancePartnersParam:
     """梦境交织共舞弹窗:选满 2 名舞伴并确认(多选一确认形态,不属 pick 族单选)。
 
-    [索引定义] idxs 坐标系 = 对局状态 ``dream_dance_opts`` 列表下标(0 基,左→右画面物理序 =
-    观察顺序,与策略器输出同一坐标系);取值时机 = 生成期快照(本帧观察);元素严格升序、
-    互不重复、长度 0–2;语义 = **本帧要新点选的候选**(已带「已选择」标记的不在内——
-    反选语义未实证,设计 §2.6;长度 0 = 已选满,只确认)。
+    [索引定义] slots 坐标系 = 画面物理卡位 1 基(左→右 = 观察顺序,每项 1..len(opts),
+    对应对局状态 ``dream_dance_opts[s - 1]``,与 ``DreamDanceOption.slot``、
+    ``dream_dance_selected_slots``、策略器输出同一坐标系);取值时机 = 生成期快照(本帧观察);
+    元素严格升序、互不重复、长度 0–2;语义 = **本帧要新点选的候选**(已带「已选择」标记的
+    不在内——反选语义未实证,设计 §2.6;长度 0 = 已选满,只确认)。
     ``reason`` = 归因记录字段('' = 未标)。
     """
-    idxs: tuple[int, ...]
+    slots: tuple[int, ...]
+    # [索引定义] 坐标系: 候选舞伴物理卡位 1 基元组(左→右,严格升序互不重复,对应 dream_dance_opts[s - 1])
+    #             取值时机: 生成期快照(本帧观察)
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1274,11 +1281,10 @@ class CwActionRefreshChimeraParam:
 @dataclass
 class CwActionPickPlannerParam:
     """骇入策划选择(替代 PlannerPick)。"""
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
+    slot: int
+    # [索引定义] 坐标系: 策划选项物理卡位 1 基(1=左卡 / 2=右卡,对应状态容器
+    #             planner_opts[slot - 1],与 PlannerOption.slot 同基);
+    #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})

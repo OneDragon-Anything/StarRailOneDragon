@@ -35,12 +35,14 @@ _PARTNERS_NEEDED: int = 2
 
 @dataclass(frozen=True)
 class DancePartnersDecision:
-    """选舞伴决策。[索引定义] idxs = 对局状态 ``dream_dance_opts`` 列表下标(0 基,左→右画面
-    物理序 = 调用方传入候选序),严格升序互不重复、长度 0–2,语义 = 本帧要新点选的候选
-    (已带「已选择」标记的不在内;空 = 已选满只确认);取值时机 = 本帧决策期快照。
-    reason = 归因串(仅观测)。"""
+    """选舞伴决策。[索引定义] slots = 候选舞伴物理卡位 1 基元组(左→右 = 调用方传入候选序,
+    对应对局状态 ``dream_dance_opts[s - 1]``,与 ``DreamDanceOption.slot`` 同基),
+    严格升序互不重复、长度 0–2,语义 = 本帧要新点选的候选(已带「已选择」标记的不在内;
+    空 = 已选满只确认);取值时机 = 本帧决策期快照。reason = 归因串(仅观测)。"""
 
-    idxs: tuple[int, ...]
+    slots: tuple[int, ...]
+    # [索引定义] 坐标系: 候选舞伴物理卡位 1 基升序元组(左→右,与 DreamDanceOption.slot 同基)
+    #             取值时机: 本帧决策期快照
     reason: str
 
 
@@ -61,14 +63,14 @@ def decide(options: list[DreamDanceOption], gs: GameState) -> DancePartnersDecis
 
     - ready(确认已可点,红条不在场)→ 空选只确认(reason ``dream|confirm-only``;
       重弹继承的直接确认,机制篇 §1);
-    - 否则 keep = 已选候选下标集(保留),need = 2 − len(keep);从未选候选里按档键
-      ``(tier, −star, idx)``(小 = 优)取前 need 个;
+    - 否则 keep = 已选候选槽位集(保留),need = 2 − len(keep);从未选候选里按档键
+      ``(tier, −star, slot)``(小 = 优)取前 need 个;
     - tier:``get_char(name)`` 注册表精确查——None → 3(认不出/异体字);「输出」∈
       category_tags → 0;否则 1;star = 上场单位星级(找不到 = 0 且披露)。
     """
     if gs.dream_dance_ready.value:
-        return DancePartnersDecision(idxs=(), reason='dream|confirm-only')
-    keep = [o.idx for o in options if o.selected]
+        return DancePartnersDecision(slots=(), reason='dream|confirm-only')
+    keep = [o.slot for o in options if o.selected]
     keep_names = [o.name for o in options if o.selected]
     need = _PARTNERS_NEEDED - len(keep)
     star_unread = False
@@ -86,13 +88,13 @@ def decide(options: list[DreamDanceOption], gs: GameState) -> DancePartnersDecis
         star = unit_star_of(o.name, gs)
         if star == 0:
             star_unread = True
-        ranked.append((tier, -star, o.idx, o))
+        ranked.append((tier, -star, o.slot, o))
     ranked.sort(key=lambda r: (r[0], r[1], r[2]))
     picks = ranked[:max(need, 0)]
-    idxs = tuple(sorted(r[2] for r in picks))
+    slots = tuple(sorted(r[2] for r in picks))
     reason = '|'.join(f'pick:{r[3].name}:{r[0]}★{-r[1]}' for r in picks)
     if keep_names:
         reason += f'|keep:{",".join(keep_names)}'
     if star_unread:
         reason += '|star-unread'
-    return DancePartnersDecision(idxs=idxs, reason=f'dream|{reason}')
+    return DancePartnersDecision(slots=slots, reason=f'dream|{reason}')

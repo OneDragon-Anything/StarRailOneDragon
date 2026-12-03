@@ -57,11 +57,11 @@ class OverlayPickExecEnv:
     op: SrOperation
     match: object = None      # CurrencyWarMatch(避免运行时导入环,注解宽松)
     config: object = None     # 公共面(pick 确认链零 config 消费)
-    idx: int | None = None    # [索引定义] 已停用(选择坐标观察上报收敛:
-    #             取点/取名键单一源 = ``param.idx``,已收敛屏停喂本字段;
-    #             全族收敛后删)。历史语义: 决策半候选列表下标(0 起,钳位
-    #             后生效值)——钳位随守卫化停用后与 param.idx 恒等,镜像
-    #             语义消失;其余过渡期屏仍在喂仍在读
+    slot: int | None = None   # [索引定义] 坐标系: 候选物理槽位 1 基(左→右,与 param.slot 同基;
+    #             取值时机: 决策半本帧快照)。已停用(取点/取名键单一源 = param.slot,
+    #             已收敛屏停喂本字段;仅过渡期屏透传,全族收敛后删)
+    idx: int | None = None    # [索引定义] 过渡兼容位(未迁移屏仍按关键字传 idx;待其余
+    #             选卡屏完成 1 基 slot 迁移后删除,本字段无消费点)
     target: Any = None        # 已停用(选择坐标观察上报收敛,已收敛屏停喂;
     #             全族收敛后删字段;其余屏过渡期在用)——历史语义:Point|None
     #             点卡定位点(决策半从 screen_info/OCR 现算)

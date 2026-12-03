@@ -31,7 +31,7 @@ class CwMachinistModuleSelect(CwOperation):
     坐标旧了会点到别的卡。
 
     注意事项:
-    - 调用前先看 extras ``ready`` / ``selected_idx``——``ready=true`` 且 ``selected_idx``
+    - 调用前先看 extras ``ready`` / ``selected_slot``——``ready=true`` 且 ``selected_slot``
       就是想要的卡时**不要调本原语**(点已选卡是否取消未实证),用 ``click_game`` 点
       「按钮-确认选择」中心即可;想换选时给新卡坐标(单选换选语义按标准成立、未实证);
     - 角标非 0 的卡确认会扣金币(角标 = 选购价格);

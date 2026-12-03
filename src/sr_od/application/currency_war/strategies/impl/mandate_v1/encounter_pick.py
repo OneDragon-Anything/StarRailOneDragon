@@ -172,12 +172,14 @@ def reward_tier(text: str) -> int:
 class EncounterPickDecision:
     """选档决策。
 
-    [索引定义] idx = options 列表下标(0 基;坐标系 = 调用方传入候选序
-                左→右 = 画面卡列序,与选项 ``EncounterOption.idx`` 同一
+    [索引定义] slot = 遭遇候选物理槽位 1 基(左→右 = 画面卡列序,对应
+                ``options[slot - 1]``,与选项 ``EncounterOption.slot`` 同一
                 坐标系;取值时机 = 本帧决策期快照,恒稳);reason = 归因串
                 (31 号稿 §2.6 格式与因词封闭枚举,仅观测)。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 遭遇候选物理槽位 1 基(左→右,与 EncounterOption.slot 同基)
+    #             取值时机: 本帧决策期快照
     reason: str
 
 
@@ -190,11 +192,11 @@ class EncounterRefreshSuggestion:
 
 # ===== 决策本体(判据值/序单一源;31 号稿 §2 决策结构)=====
 
-def _lowest_idx(options: list[EncounterOption]) -> int:
-    """最低档下标(fail 向/重拍回退态的机械执行目标;并列取输入序先)。"""
+def _lowest_slot(options: list[EncounterOption]) -> int:
+    """最低档 1 基槽位号(fail 向/重拍回退态的机械执行目标;并列取输入序先)。"""
     if not options:
-        return 0
-    return min(range(len(options)), key=lambda i: options[i].difficulty)
+        return 1
+    return min(options, key=lambda o: o.difficulty).slot
 
 
 def _empty_reachable_frame(options: list[EncounterOption], gs: GameState,
@@ -208,7 +210,7 @@ def _empty_reachable_frame(options: list[EncounterOption], gs: GameState,
         return EncounterRefreshSuggestion(
             reason=f'e3-simple|refresh-valve:{why}')
     return EncounterPickDecision(
-        idx=_lowest_idx(options),
+        slot=_lowest_slot(options),
         reason=f'e3-simple|dark-fallback:{why}')
 
 
@@ -222,17 +224,17 @@ def decide(options: list[EncounterOption], gs: GameState,
     (difficulty 最高主序,同档 tiebreak 档序小 = 优,仍并列输入序先)。
 
     - options = 屏上候选(gs.encounter payload 槽序,左→右 = 画面卡列序);
-    - 空候选帧 → idx=0 no-options(纯函数定义完备;现役观察层守卫——
+    - 空候选帧 → slot=1 no-options(纯函数定义完备;现役观察层守卫——
       读不到标题返空列表零点击——下不可达);
     - 签名最小:无阵容意向参(词缀轴是死输入,难度轴按能力态);
       无 refresh_used 参(刷新次数闸内嵌读状态容器剩余语义)。
     """
     if not options:
-        return EncounterPickDecision(idx=0, reason='no-options')
+        return EncounterPickDecision(slot=1, reason='no-options')
     if EDGE_CAP is None or REWARD_ORDER_APPROVED is None:
         # 立场未过目 → 重拍回退态:恒最低档零刷新(窗口/κ_S 不评估)
         return EncounterPickDecision(
-            idx=_lowest_idx(options),
+            slot=_lowest_slot(options),
             reason='e3-simple|dark-fallback:stance-unconfirmed')
     ring = gs.settlement_ring
     log = gs.encounter_log
@@ -264,11 +266,11 @@ def decide(options: list[EncounterOption], gs: GameState,
     if not reachable:
         return _empty_reachable_frame(options, gs, 'empty-reachable')
     # 选档主序:difficulty 最高;同档并列 → tiebreak 档序(小 = 优);
-    # 仍并列 → 输入序先(EncounterOption.idx = 画面卡列序)
+    # 仍并列 → 输入序先(EncounterOption.slot = 画面卡列序 1 基)
     best_t = max(o.difficulty for o in reachable)
     cands = [(o, reward_tier('/'.join(o.rewards)))
              for o in reachable if o.difficulty == best_t]
-    pick_opt = min(cands, key=lambda p: (p[1], p[0].idx))[0]
+    pick_opt = min(cands, key=lambda p: (p[1], p[0].slot))[0]
     return EncounterPickDecision(
-        idx=pick_opt.idx,
+        slot=pick_opt.slot,
         reason=f'e3-simple|pick:t{best_t}|kappa={kappa}')

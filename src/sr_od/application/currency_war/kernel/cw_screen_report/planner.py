@@ -23,9 +23,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 class CwScreenPlannerObs:
     """骇入策划屏观察结果(摄入口 = :func:`report_screen_planner_obs`)。
 
-    [索引定义] ``options`` 恒两元素;列表序/``PlannerOption.idx`` = 画面
-    物理卡位(0 = 左卡 / 1 = 右卡,与点卡 area 同坐标系,恒稳);取值
-    时机 = 入口帧 OCR 桶 join 快照。
+    [索引定义] ``options`` 恒两元素;列表序对应 1 基 ``PlannerOption.slot`` = 画面
+    物理卡位(1 = 左卡 / 2 = 右卡,对应 ``options[slot - 1]``,与点卡 area 同坐标系,恒稳);
+    取值时机 = 入口帧 OCR 桶 join 快照。
     """
 
     on_screen: bool = False

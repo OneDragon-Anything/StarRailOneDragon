@@ -336,13 +336,13 @@ class CwStrategy(ABC, Generic[_TState]):
     @abstractmethod
     def decide_dream_dance(self) -> CwActionSetDancePartnersParam:
         """梦境交织共舞弹窗选舞伴(候选读 ``gs.dream_dance_opts`` 槽;判据单一源 = 策略层
-        ``mandate_v1/dream_dance_pick.decide``;输出 = 本帧要新点选的候选下标集,已选满 = 空只确认)。"""
+        ``mandate_v1/dream_dance_pick.decide``;输出 = 本帧要新点选的候选 1 基槽位集,已选满 = 空只确认)。"""
 
     @abstractmethod
     def decide_machinist_module(self) -> CwActionPickModuleParam:
         """机心巧匠改装弹窗选模组(候选读 ``gs.machinist_module_opts`` 槽;判据单一源 = 策略层
-        ``mandate_v1/machinist_module_pick.decide``;输出 = 选定的候选下标,目标卡是否已选
-        由流程侧按 ``machinist_module_selected_idx`` 比,不进策略)。"""
+        ``mandate_v1/machinist_module_pick.decide``;输出 = 选定的候选 1 基槽位号,目标卡是否已选
+        由流程侧按 ``machinist_module_selected_slot`` 比,不进策略)。"""
 
     @abstractmethod
     def decide_planner(self) -> CwActionPickPlannerParam:

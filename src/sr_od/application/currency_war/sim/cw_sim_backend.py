@@ -1246,27 +1246,27 @@ def encounter_options() -> tuple[EncounterOption, ...]:
     """遭遇档位集生成(M16;首版固定四档集,奖励包占位文本随披露)。
 
     ``EncounterOption.difficulty`` 坐标系 = kernel 档位序 1 基(1=易..
-    4=难);idx = 档位集 0 基下标(策略器输出同域)。实机档位含敌人
+    4=难);``slot`` = 档位集 1 基槽位(策略器输出同域)。实机档位含敌人
     词缀构成不建模(第一期随机输出面无消费)。
     """
     return tuple(
-        EncounterOption(idx=i, difficulty=i + 1,
+        EncounterOption(slot=i, difficulty=i,
                         rewards=[f'金+{ENCOUNTER_REWARD_GOLD_PLACEHOLDER}'
                                  f'(占位,{ENCOUNTER_PARAMS_PENDING_U22})'])
-        for i in range(ENCOUNTER_TIER_COUNT))
+        for i in range(1, ENCOUNTER_TIER_COUNT + 1))
 
 
 def encounter_options_for(strategy_names: list[str]) -> tuple[EncounterOption, ...]:
-    """遭遇呈现集(持卡收窄;二极管 = 全档两端派生 + idx 重排)。
+    """遭遇呈现集(持卡收窄;二极管 = 全档两端派生 + slot 重排)。
 
     辖域 = 注册表 ``encounter_tier_extremes_only`` 全体(任一持卡命中即
     收窄,「本场对局中」= 局级持续语义),payload 读法沿
     ``cw_sim_enemy._strategy_delta_of`` 同款单一形状(get_strategy ×
     normalize_invest_name,禁新立读法)。端点 = :func:`encounter_options`
     首/尾派生,零新数值(档数单一源 = ``ENCOUNTER_TIER_COUNT``,U22 校准
-    自动跟随);idx 重建 = 呈现集 0 基位次——三消费方同域起决定作用(策略器
-    输出 ``o.idx`` / 上报 ``options[param.idx]`` 取载荷 / 机械链两卡位),
-    不重排则策略器输出原档位下标越界,守卫 AssertionError。零 rng:确定
+    自动跟随);slot 重建 = 呈现集 1 基位次——三消费方同域起决定作用(策略器
+    输出 ``o.slot`` / 上报 ``options[param.slot - 1]`` 取载荷 / 机械链两卡位),
+    不重排则策略器输出原档位槽号越界,守卫 AssertionError。零 rng:确定
     性收窄,种子流无漂移;无命中返回全集原样(现行为零变化)。
     """
     opts = encounter_options()
@@ -1275,7 +1275,7 @@ def encounter_options_for(strategy_names: list[str]) -> tuple[EncounterOption, .
         if s is not None and s.economy is not None \
                 and s.economy.encounter_tier_extremes_only:
             return tuple(
-                replace(o, idx=i) for i, o in enumerate((opts[0], opts[-1])))
+                replace(o, slot=i) for i, o in enumerate((opts[0], opts[-1]), 1))
     return opts
 
 
@@ -1340,7 +1340,7 @@ def supply_options(rng: random.Random,
     """补给 3 选项采样(M18:8 基础件池均匀取 3 + 带钻槽 equip 级均匀占位;
     每列件数按环境注册表 :data:`ENV_SUPPLY_EQUIP_COUNT`,默认 1)。
 
-    ``SupplyOption.char`` 恒空(补给 = 装备选);idx = 选项 0 基下标。
+    ``SupplyOption.char`` 恒空(补给 = 装备选);``slot`` = 选项 1 基物理列位。
     ``env_name`` = 当前投资环境归一名(表外环境 = 每列 1 件)。
     采样 = **逐槽独立均匀有放回**(``rng.choice``,全环境统一一码径,可
     重复——「随机到一样就一样」):跨列重复有归档帧实证;同列重复实机
@@ -1357,7 +1357,7 @@ def supply_options(rng: random.Random,
              for _ in range(SUPPLY_OPTION_COUNT * per_col)]
     diamond_slot = rng.randrange(len(names))
     return tuple(
-        SupplyOption(idx=i, char='',
+        SupplyOption(slot=i + 1, char='',
                      equip=names[i * per_col],
                      extra_equips=tuple(
                          names[i * per_col + 1:(i + 1) * per_col]),
@@ -3349,7 +3349,7 @@ class SimBackend:
         equipment_mechanics.md §7):现档 =
         :func:`effective_cost`(银狼费用档唯一读口);档 < 5 →
         [升费卡(目标档 = 现档 + 1), 非升费卡];档 ≥ 5 → 两卡皆非升费
-        (费用封顶,事件无升费选项)。卡位 = 画面物理位(0 左 / 1 右),
+        (费用封顶,事件无升费选项)。卡位 = 画面物理位 1 基(1 左 / 2 右),
         与实机 ``_observe_live`` 恒两卡同形。
 
         为何呈现时写:观察生成器 ``gen_planner`` 只回读本槽——槽无写端
@@ -3363,8 +3363,8 @@ class SimBackend:
             texts = _PLANNER_NON_UPGRADE_CARD_TEXTS
         report_screen_planner_obs(self.gs, CwScreenPlannerObs(
             on_screen=True,
-            options=[PlannerOption(idx=i, text=t)
-                     for i, t in enumerate(texts)]))
+            options=[PlannerOption(slot=i, text=t)
+                     for i, t in enumerate(texts, 1)]))
 
     def _node_pos(self) -> tuple[int, int]:
         """当前节点 (位面,轮)(gs.node 现值;未进窗 = (1, 1) 防御面)。"""

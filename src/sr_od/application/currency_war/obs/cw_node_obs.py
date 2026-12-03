@@ -48,7 +48,7 @@ def read_encounter_options(ctx: SrContext, screen: MatLike) -> list[EncounterOpt
     """OCR 遭遇屏两张(或多)卡 → ``EncounterOption`` 列表(difficulty 从标题其X;reward 从奖励带)。
 
     遭遇**选项 UI 不显词缀**(词缀战后才显;design 08 的 affix 分支对此屏 N/A)→ ``affixes=[]``。
-    按 title center-x 左→右排序 → ``idx``。决策消费 = 策略层
+    按 title center-x 左→右排序 → 1 基 ``slot``。决策消费 = 策略层
     ``mandate_v1/encounter_pick.decide``(能力态直通形:κ_S 三态 + 经验
     档层 + 奖励 tiebreak;不消费阵容成型度——判据语义权威版本 =
     skill strategy/31 号稿)。读不到 title(OCR 漏/非遭遇屏)→ 返 []
@@ -81,10 +81,10 @@ def read_encounter_options(ctx: SrContext, screen: MatLike) -> list[EncounterOpt
         if _REWARD_Y_LO <= cy <= _REWARD_Y_HI:
             rewards.append((mrl.max.center.x, text))
     opts: list[EncounterOption] = []
-    for idx, (cx, diff) in enumerate(cards):
+    for slot, (cx, diff) in enumerate(cards, 1):
         nearest = min(rewards, key=lambda r: abs(r[0] - cx))[1] if rewards else ''
         opts.append(EncounterOption(
-            idx=idx, difficulty=diff, affixes=[],
+            slot=slot, difficulty=diff, affixes=[],
             rewards=[nearest] if nearest else [],
         ))
     return opts
@@ -371,7 +371,7 @@ def _group_supply_columns(
     unknown;识别标志 = 卡名行文本,与卡面图形无关);``equips`` =
     (装备名文本中心 x,中心 y, OCR 原文名);``sift_hits`` = SIFT 钻命中
     点 (x, y) 列表(实机主通道产物,可选);坐标 = 1080p 游戏空间像素。
-    [输出] 列序(左→右 = 画面物理列序,与 ``SupplyOption.idx`` 及观察
+    [输出] 列序(左→右 = 画面物理列序,与 ``SupplyOption.slot``〔1 基,= 列序 + 1〕及观察
     上报契约「列表序 = 画面物理列序」精确一致)的 (SupplyOption,点击 x)
     列表;点击 x = 有装备列簇首件(y 序)文本中心 x(单排布局与旧逐装备
     点击点逐值一致)/ 无装备列卡名行识别标志 x(卡身点击 y 恒
@@ -449,12 +449,12 @@ def _group_supply_columns(
         if abs(centers[ci] - hx) <= _SUPPLY_COL_X_TOL:
             sift_clusters.add(ci)
     out: list[tuple[SupplyOption, int]] = []
-    for idx, (_col_x, kind, anchor_name, members, ci) in enumerate(columns):
+    for slot, (_col_x, kind, anchor_name, members, ci) in enumerate(columns, 1):
         names = [m[2] for m in members] if members else ['']
         click_x = members[0][0] if members else _col_x
         has_d = (ci in sift_clusters if ci is not None else False) or any(
             n in DIAMOND_EQUIP_NAMES for n in names)
-        out.append((SupplyOption(idx=idx,
+        out.append((SupplyOption(slot=slot,
                                  char=anchor_name if kind == SUPPLY_ANCHOR_KIND_CHAR else '',
                                  equip=names[0],
                                  has_diamond=has_d,

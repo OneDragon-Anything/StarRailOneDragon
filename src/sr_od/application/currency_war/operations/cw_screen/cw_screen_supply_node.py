@@ -26,12 +26,12 @@ pick 族「状态容器槽零参读」+ 同族 9 决策面 op 既成约定):候�
 
 守卫(对齐遭遇屏双守卫,权威版本 = ``op-layer.md`` §1.1 出口③/§1.3):①决策
 返回非 ``CwActionPickSupplyParam``(词表外/None)→ 具名 ``round_fail``
-零盲发,消息含策略器原值 repr 留证;②``pick.idx`` 越界 →
+零盲发,消息含策略器原值 repr 留证;②``pick.slot`` 越界 →
 ``AssertionError`` 守卫断言禁钳位(越界放行会确认错卡不可逆)。两守卫均在
 派发前、零点击。
 
 机械执行两态(分流判别式 = ``cw_sim_ports.mechanical_io_allowed()``):实机
-点击点 = 执行载体 ``_card_points[pick.idx][1]``(读链产物,经
+点击点 = 执行载体 ``_card_points[pick.slot - 1][1]``(读链产物,经
 ``OverlayPickExecEnv.target`` 传入动作 op);sim = ``env.target`` 传 None
 (动作 op 机械执行分支端口检查自动跳过,状态副本反应由上报声明链驱动:上报真内容 →
 内容载荷分支入账 → ``WorldDecl(pick_supply)`` → 后端读 ``chosen_supply`` 现值
@@ -317,16 +317,16 @@ class CwScreenSupplyNode(CwOperation):
         if not isinstance(pick, CwActionPickSupplyParam):
             return self.round_fail(
                 f'decide_supply 决策无有效输出(词表外/None): {pick!r}')
-        # 守卫②(值域,op-layer.md §1.3):idx 越界 = 策略器 bug,守卫断言
+        # 守卫②(值域,op-layer.md §1.3):slot 越界 = 策略器 bug,守卫断言
         # 响亮暴露,禁钳位——动作 op 执行即发出点击链,越界放行会确认
         # 错卡(不可逆),必须拦在派发前。
-        if not (0 <= pick.idx < len(options)):
+        if not (1 <= pick.slot <= len(options)):
             raise AssertionError(
-                f'[cw-supply] pick idx 越界(策略器 bug,禁钳位): '
-                f'idx={pick.idx} len(options)={len(options)} pick={pick!r}')
+                f'[cw-supply] pick slot 越界(策略器 bug,禁钳位): '
+                f'slot={pick.slot} len(options)={len(options)} pick={pick!r}')
         # 选定内容载荷自 obs 载体构造(决策输入单一源;与执行载体同帧同源
         # ——实机 _observe_live 同帧赋值,sim = 生成器产物,两态一致)。
-        _opt = options[pick.idx]
+        _opt = options[pick.slot - 1]
         # 开出内容载荷(归一件名 = 注册表级分层归一
         # ``normalize_registry_equip_name`` 现算:精确快道 →
         # containment longest-first → 相似救援唯一命中;多/零命中
@@ -382,22 +382,22 @@ class CwScreenSupplyNode(CwOperation):
             if cw_sim_ports.mechanical_io_allowed():
                 _gs.write_logic(
                     _gs.unchosen_supply,
-                    tuple(o for i, o in enumerate(options) if i != pick.idx),
+                    tuple(o for i, o in enumerate(options, 1) if i != pick.slot),
                     produced_by='CwScreenSupplyNode',
                     sig=_confirm_sig)
         except Exception as e:   # noqa: BLE001  记录面失败不阻塞节点动作
             log.warning(f'[cw-supply] 选定/未选列记录失败(不阻塞): {e}')
-        log.info('[cw-supply] options=%s pick=idx%d %s left=%s',
+        log.info('[cw-supply] options=%s pick=slot%d %s left=%s',
                  [(o.char, o.equip, o.has_diamond, o.kind) for o in options],
-                 pick.idx, pick.reason, _left)
-        # 机械执行两态:实机点击点 = 执行载体 ``_card_points[pick.idx][1]``
+                 pick.slot, pick.reason, _left)
+        # 机械执行两态:实机点击点 = 执行载体 ``_card_points[pick.slot - 1][1]``
         # (读链产物);sim = None(动作 op 机械执行分支端口检查自动跳过,状态副本
         # 反应由上报声明链驱动)。
-        _click_target = (self._card_points[pick.idx][1]
+        _click_target = (self._card_points[pick.slot - 1][1]
                          if cw_sim_ports.mechanical_io_allowed() else None)
         # 点卡选中 → 确认机械半经工厂(刷新圆钮机械点击留在上方——刷新链 =
         # CwActionRefreshSupplyParam 建议的执行半,
-        # pick execute 语义 = 点卡选中 → 确认)。派发实例携真实选中下标与
+        # pick execute 语义 = 点卡选中 → 确认)。派发实例携真实选中槽位与
         # 开出内容载荷(上报 param 即真实选择+内容;动作 op 确认点击后
         # 立即一口写 owned/单位入账分支/后果分支)。点击发出后即结束本次访问。
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
@@ -406,9 +406,9 @@ class CwScreenSupplyNode(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
             OverlayPickExecEnv,
         )
-        _env = OverlayPickExecEnv(op=self, match=match, idx=pick.idx,
+        _env = OverlayPickExecEnv(op=self, match=match, slot=pick.slot,
                                   target=_click_target, picked=picked)
-        _param = CwActionPickSupplyParam(idx=pick.idx,
+        _param = CwActionPickSupplyParam(slot=pick.slot,
                                          char_name=picked_char,
                                          norm_item=picked_norm_item,
                                          extra_norm_items=picked_extra_norm)

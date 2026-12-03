@@ -96,7 +96,7 @@ class CwScreenMachinistModuleSelect(CwOperation):
             # 帧自相矛盾不下点击:两边都不可信时盲点可能反选,零点击交回重观察。
             return self.round_fail(
                 f'[cw-machinist] 帧自相矛盾(零点击交回): {contradiction} '
-                f'selected={obs.reading.selected_idx} ready={obs.reading.ready}')
+                f'selected={obs.reading.selected_slot} ready={obs.reading.ready}')
         return obs
 
     @node_from(from_name='观察')
@@ -111,19 +111,19 @@ class CwScreenMachinistModuleSelect(CwOperation):
             return self.round_fail(
                 f'[cw-machinist] decide_machinist_module 决策无有效输出(词表外/None): '
                 f'{decision!r}')
-        # 守卫断言(防 bug,非决策):决策下标越界 = 策略器 bug。
+        # 守卫断言(防 bug,非决策):决策槽位越界 = 策略器 bug。
         opts = _gs.machinist_module_opts.value or []
-        assert 0 <= decision.idx < len(opts), (
-            f'[cw-machinist] decision.idx 越界 machinist_module_opts 槽(策略器 bug): '
-            f'idx={decision.idx} len={len(opts)}')
+        assert 1 <= decision.slot <= len(opts), (
+            f'[cw-machinist] decision.slot 越界 machinist_module_opts 槽(策略器 bug): '
+            f'slot={decision.slot} len={len(opts)}')
         # 目标卡是否已是选中卡是画面事实(观察上报),不是决策:已是选中卡就只确认
         # (点已选卡是否取消未实证,不赌);已选另一张 = 点目标卡再确认(换选)。
-        need_select = _gs.machinist_module_selected_idx.value != decision.idx
+        need_select = _gs.machinist_module_selected_slot.value != decision.slot
         log.info(f'[cw-machinist] candidates='
                  f'{[(o.name, o.cost) for o in opts]} '
-                 f'selected_idx={_gs.machinist_module_selected_idx.value} '
+                 f'selected_slot={_gs.machinist_module_selected_slot.value} '
                  f'ready={reading.ready} detail_count={reading.detail_count} '
-                 f'pick={decision.idx} {decision.reason}')
+                 f'pick=slot{decision.slot} {decision.reason}')
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
@@ -134,4 +134,4 @@ class CwScreenMachinistModuleSelect(CwOperation):
                       OverlayPickExecEnv(op=self, need_select=need_select)).execute()
         # 单选确认即走:结束本次访问返回主循环。
         return self.round_success(
-            f'改装已选定并确认 idx={decision.idx}', wait=PICK_DONE_WAIT_S)
+            f'改装已选定并确认 slot={decision.slot}', wait=PICK_DONE_WAIT_S)

@@ -82,7 +82,7 @@ def supply_node_extras_of(obs: SupplyNodeObservation) -> dict:
     options: list[dict] = []
     for slot_no, (opt, pt) in enumerate(reading.options, 1):
         d = asdict(opt)
-        d.pop('idx', None)
+        d.pop('slot', None)
         options.append(indexed_point_item(slot_no, pt.x, pt.y, **d))
     return {
         'options': options,

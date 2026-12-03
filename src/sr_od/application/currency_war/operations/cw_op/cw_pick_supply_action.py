@@ -113,13 +113,13 @@ class CwActionPickSupplyOp(CwOperation):
         # cw_op_open_shop.py::_note_receipt):实机确认定位缺失 =
         # 未发出事实码;sim 点击经端口受理恒按已发出簿记(reason='',
         # 不读 confirm 结果判读——屏门 retry 是转移后可见性语义)。
-        # detail = idx + 内容摘要(char/norm_item,可空场景照实省略)。
+        # detail = slot + 内容摘要(char/norm_item,可空场景照实省略)。
         if cw_sim_ports.mechanical_io_allowed():
             receipt_reason = ('' if confirm_result.is_success
                               else '定位缺失(按钮-确认)')
         else:
             receipt_reason = ''
-        detail = f'idx={action.idx}'
+        detail = f'slot={action.slot}'
         if action.char_name:
             detail += f' char={action.char_name}'
         if action.norm_item:

@@ -503,7 +503,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                             _ist.demoted_endgame, config=self.config)
         if isinstance(out, supply.SupplyRefreshSuggestion):
             return CwActionRefreshSupplyParam(reason=out.reason)
-        return CwActionPickSupplyParam(idx=out.idx, reason=out.reason)
+        return CwActionPickSupplyParam(slot=out.slot, reason=out.reason)
 
     def decide_encounter(self) -> CwActionPickEncounterParam | CwActionRefreshNodeOptionsParam:
         """遭遇选档/分支刷新(终态零参口;候选 = ``gs.encounter`` payload)。
@@ -520,7 +520,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         out = encounter_pick.decide(options, self.gs)
         if isinstance(out, encounter_pick.EncounterRefreshSuggestion):
             return CwActionRefreshNodeOptionsParam(reason=out.reason)
-        return CwActionPickEncounterParam(idx=out.idx, reason=out.reason)
+        return CwActionPickEncounterParam(slot=out.slot, reason=out.reason)
 
     def decide_chimera_select(self) -> CwActionPickChimeraParam | CwActionRefreshChimeraParam:
         """奇兽花园招聘面板选奇美拉(终态零参口;候选 = 状态容器 ``chimera_opts``,名字 = 画面原文
@@ -533,7 +533,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         out = chimera_pick.decide(options, self.gs, self.state)
         if isinstance(out, chimera_pick.ChimeraRefreshSuggestion):
             return CwActionRefreshChimeraParam(reason=out.reason)
-        return CwActionPickChimeraParam(idx=out.idx, reason=out.reason)
+        return CwActionPickChimeraParam(slot=out.slot, reason=out.reason)
 
     def decide_dream_dance(self) -> CwActionSetDancePartnersParam:
         """梦境交织共舞弹窗选舞伴(终态零参口;候选 = 状态容器 ``dream_dance_opts``,名字 = 画面原文
@@ -544,19 +544,19 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                                              'dream_dance_opts')
         self._consume_prep_direction_frame()   # 入口内务
         out = dream_dance_pick.decide(options, self.gs)
-        return CwActionSetDancePartnersParam(idxs=out.idxs, reason=out.reason)
+        return CwActionSetDancePartnersParam(slots=out.slots, reason=out.reason)
 
     def decide_machinist_module(self) -> CwActionPickModuleParam:
         """机心巧匠改装弹窗选模组(终态零参口;候选 = 状态容器 ``machinist_module_opts``,
         名字/效果 = 画面原文不归一):委托 ``machinist_module_pick.decide``——初版启发式
         「价格优先(角标漏读视同 0 价),同价取最左」;目标卡是否已选是画面事实
-        (``machinist_module_selected_idx``),由画面 op 按 need_select 比,不进策略。
+        (``machinist_module_selected_slot``),由画面 op 按 need_select 比,不进策略。
         候选空不可达(画面 op 守卫 fail 零盲发)。"""
         options = self._require_slot_options(self.gs.machinist_module_opts,
                                              'machinist_module_opts')
         self._consume_prep_direction_frame()   # 入口内务
         out = machinist_module_pick.decide(options, self.gs)
-        return CwActionPickModuleParam(idx=out.idx, reason=out.reason)
+        return CwActionPickModuleParam(slot=out.slot, reason=out.reason)
 
     def decide_planner(self) -> CwActionPickPlannerParam:
         """银狼策划事件(终态零参口;候选 = ``gs.planner_opts``;r104 用户定调:
@@ -569,7 +569,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         self._consume_prep_direction_frame()   # 入口内务
         pick = cw_events.decide_planner(
             options, self.gs, session_scope.direction_comp_of(self.gs))
-        return CwActionPickPlannerParam(idx=pick.idx, reason=pick.reason)
+        return CwActionPickPlannerParam(slot=pick.slot, reason=pick.reason)
 
     def decide_star_tome(self) -> CwActionPickStarTomeParam:
         """星徽秘典四选一(终态零参口;候选 = ``gs.star_tome_opts``;r104 接入

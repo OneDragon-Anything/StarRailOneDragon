@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 #: 策划事件画面名(assets/game_data/screen_info/cw_yinlang_star_up.yml);两卡矩形和确认钮都建档在它下面。
 PLANNER_SCREEN: str = '货币战争-银狼升星'
-#: 左右两卡的建档区域,下标 0 = 左卡、1 = 右卡。
+#: 左右两卡的建档区域,1 基槽位 slot 1 = 左卡、2 = 右卡(对应 CARD_AREAS[slot - 1])。
 CARD_AREAS: tuple[str, str] = ('骇入选项-左卡', '骇入选项-右卡')
 #: 点卡身的纵向位置 = 卡矩形顶部往下这个比例处。卡的上半部点下去弹「属性详情」面板,下半部才是选中;
 #: 比例来自一次实测(卡矩形 y 280–560 时点 y=480 选中),样本只有一个。
@@ -39,7 +39,7 @@ class PlannerFrameReading:
     """策划事件一帧的读数(认一遍的产物)。
 
     Attributes:
-        options: 左右两卡的文字,下标 0 = 左卡、1 = 右卡;哪张卡没读到字 = 空字符串。卡区域没建档时是空表。
+        options: 左右两卡的文字,槽位 slot 1 = 左卡、2 = 右卡;哪张卡没读到字 = 空字符串。卡区域没建档时是空表。
         missing_area: 没建档的那个卡区域名;都建档 = None。
     """
 
@@ -78,16 +78,19 @@ def read_planner_frame(ctx: SrContext, screen: MatLike) -> PlannerFrameReading:
                 texts[i].append(text)
                 break
     return PlannerFrameReading(
-        options=[PlannerOption(idx=i, text=' '.join(ts)) for i, ts in enumerate(texts)])
+        options=[PlannerOption(slot=i, text=' '.join(ts)) for i, ts in enumerate(texts, 1)])
 
 
-def planner_card_point(ctx: SrContext, idx: int) -> Point | None:
+def planner_card_point(ctx: SrContext, slot: int) -> Point | None:
     """点卡身的点:中心 x,纵向按 :data:`SELECT_Y_RATIO` 取、再被「详情」按钮避让线(:data:`DETAIL_MARGIN_RATIO`)压住。
 
     两处都是卡矩形的相对几何,布局再漂移时只改画面档里的矩形。卡区域没建档 = None(调用方显式失败,不兜底坐标)。
-    ``idx`` 是 ``CARD_AREAS`` 的下标(0 = 左卡、1 = 右卡)。
+    ``slot``:[索引定义] 坐标系 = 策划选项物理卡位 1 基(1 = 左卡、2 = 右卡,对应 ``CARD_AREAS[slot - 1]``);
+    取值时机 = 本帧观察/执行期现算。
     """
-    rect = _card_rect(ctx, CARD_AREAS[idx])
+    if not (1 <= slot <= len(CARD_AREAS)):
+        raise IndexError(f'planner slot 越界(须 1..{len(CARD_AREAS)}): slot={slot}')
+    rect = _card_rect(ctx, CARD_AREAS[slot - 1])
     if rect is None:
         return None
     y = min(rect.y1 + int(rect.height * SELECT_Y_RATIO),

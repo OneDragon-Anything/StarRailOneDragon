@@ -28,7 +28,7 @@
 ✅ 判据接入调用:``decide_encounter`` = 策略层单一源
   ``strategies/impl/mandate_v1/encounter_pick.py``(能力态直通形:κ_S
   三态 + 经验档层 + 奖励序数 tiebreak + 刷新阀;判据语义权威版本 =
-  skill strategy/31_encounter_screen.md;用 pick.idx 选卡,**非默认选左**)。
+  skill strategy/31_encounter_screen.md;用 pick.slot 选卡〔1 基〕,**非默认选左**)。
 坐标(screen_info 化债):卡身/选择经 ``cw_obs_core.area_center`` 读 screen_info
   ``currency_war_encounter``(``遭遇卡-其一/其二`` + ``按钮-选择``);缺失才用兜底常量。
   档案帧回验:sr-od-test/screens/货币战争-遭遇节点/default.webp 上 标识-遭遇节点 /
@@ -232,15 +232,15 @@ class CwScreenEncounter(CwOperation):
         if not isinstance(act, CwActionPickEncounterParam):
             return self.round_fail(
                 f'decide_encounter 决策无有效输出(词表外/None): {act!r}')
-        # 守卫②(值域,op-layer.md §1.3):idx 越界 = 策略器 bug,守卫断言
+        # 守卫②(值域,op-layer.md §1.3):slot 越界 = 策略器 bug,守卫断言
         # 响亮暴露,禁钳位——动作 op 执行即发出点击链,越界放行会确认
         # 错卡(不可逆),必须拦在派发前。
-        if not (0 <= act.idx < len(options)):
+        if not (1 <= act.slot <= len(options)):
             raise AssertionError(
-                f'[cw-encounter] pick idx 越界(策略器 bug,禁钳位): '
-                f'idx={act.idx} len(options)={len(options)} act={act!r}')
+                f'[cw-encounter] pick slot 越界(策略器 bug,禁钳位): '
+                f'slot={act.slot} len(options)={len(options)} act={act!r}')
         log.info(f'[cw-encounter] options={[(o.difficulty, o.rewards) for o in options]} '
-                 f'pick=idx{act.idx} {act.reason}')
+                 f'pick=slot{act.slot} {act.reason}')
         # 选卡 = 点击发出后即结束本次访问:确认链(点卡选中 → 确认)机械半 + chosen_
         # encounter 即时上报(发出即写)在动作 op 内,派发后本访问
         # round_success 结束本次访问(落地判定归观察侧;落地复查已停用)。

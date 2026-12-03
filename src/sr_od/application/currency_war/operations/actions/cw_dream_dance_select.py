@@ -31,7 +31,7 @@ class CwDreamDanceSelect(CwOperation):
 
     注意事项:
     - 已带「已选择」标记的卡别再点(点它是否反选未实证);调用前先看 extras
-      ``selected_idx`` / ``ready``——``ready=true`` 说明已选满,不需要点卡,直接用
+      ``selected_slots`` / ``ready``——``ready=true`` 说明已选满,不需要点卡,直接用
       ``click_game`` 点「按钮-确认选择」中心即可(给本原语传已选卡坐标有反选风险);
     - 开着「详情」浮层时别调:浮层盖住候选卡,画面仍会被认成本画面,点击会落在浮层下;
     - 调用后 ``analyze_screen`` 看弹窗是否消失,没消失再调。

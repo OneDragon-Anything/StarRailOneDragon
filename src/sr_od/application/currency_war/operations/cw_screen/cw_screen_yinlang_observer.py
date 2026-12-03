@@ -130,7 +130,7 @@ def observe_planner_screen(
             report_screen_planner_obs(gs_of_ctx(ctx, session), planner)
     return PlannerObservation(
         reading=reading, planner=planner,
-        points=[planner_card_point(ctx, i) for i in range(len(CARD_AREAS))])
+        points=[planner_card_point(ctx, slot) for slot in range(1, len(CARD_AREAS) + 1)])
 
 
 class PlannerObserver(CwScreenObserverBase[PlannerObservation]):

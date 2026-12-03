@@ -124,8 +124,8 @@ def observe_chimera_select_screen(
     reading = read_chimera_select_frame(ctx, screen)
     payload = CwScreenChimeraSelectObs(
         panel_kind='recruit' if reading.is_recruit else 'item',
-        options=[ChimeraOption(idx=i, name=c.name, effect=c.effect, xy=c.xy)
-                 for i, c in enumerate(reading.candidates)],
+        options=[ChimeraOption(slot=slot_no, name=c.name, effect=c.effect, xy=c.xy)
+                 for slot_no, c in enumerate(reading.candidates, 1)],
         selected=reading.selected,
         refresh_left=reading.refresh_left,
         screen=screen)

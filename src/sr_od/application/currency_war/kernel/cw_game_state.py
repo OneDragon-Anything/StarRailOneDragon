@@ -228,10 +228,10 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'chimera_refresh_left': 1,  # 奇兽花园选择刷新剩余次数(int;None = 画面无刷新区)
     'chimera_selected': 1,      # 奇兽花园选择是否已有选中卡(bool)
     'dream_dance_opts': 1,          # 梦境交织共舞候选槽(list[DreamDanceOption],typed,名字原文不归一)
-    'dream_dance_selected_idx': 1,  # 梦境交织共舞已选候选下标集(tuple[int, ...],升序)
+    'dream_dance_selected_slots': 1,  # 梦境交织共舞已选候选 1 基槽位集(tuple[int, ...],升序)
     'dream_dance_ready': 1,     # 梦境交织共舞确认钮是否可点(bool;红提示条不在场)
     'machinist_module_opts': 1,          # 机心巧匠改装候选槽(list[MachinistModuleOption],typed,名字原文不归一)
-    'machinist_module_selected_idx': 1,  # 机心巧匠改装已选候选下标(int | None;卡底白描边判定)
+    'machinist_module_selected_slot': 1,  # 机心巧匠改装已选候选 1 基槽位号(int | None;卡底白描边判定)
     'machinist_module_ready': 1,         # 机心巧匠改装确认钮是否可点(bool;红提示条不在场)
     'planner_opts': 1,         # 骇入策划候选槽(list[PlannerOption],typed)
     'star_tome_opts': 1,       # 星徽秘典候选槽(str)
@@ -442,11 +442,11 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'chimera_selected': ('货币战争-备战-奇兽花园选择', True),
     # 梦境交织共舞弹窗三槽(属屏 = 本画面;离屏三槽同清,漏一个 = 跨屏携陈值)
     'dream_dance_opts': ('货币战争-备战-梦境交织共舞', True),
-    'dream_dance_selected_idx': ('货币战争-备战-梦境交织共舞', True),
+    'dream_dance_selected_slots': ('货币战争-备战-梦境交织共舞', True),
     'dream_dance_ready': ('货币战争-备战-梦境交织共舞', True),
     # 机心巧匠改装弹窗三槽(属屏 = 本画面;离屏三槽同清,漏一个 = 跨屏携陈值)
     'machinist_module_opts': ('货币战争-备战-机心巧匠改装', True),
-    'machinist_module_selected_idx': ('货币战争-备战-机心巧匠改装', True),
+    'machinist_module_selected_slot': ('货币战争-备战-机心巧匠改装', True),
     'machinist_module_ready': ('货币战争-备战-机心巧匠改装', True),
     'planner_opts': ('货币战争-银狼升星', True),
     'star_tome_opts': ('货币战争-星徽秘典弹窗', True),
@@ -3734,8 +3734,9 @@ class GameState:
     # —— 奇兽花园选择面板四槽(观察写端唯一 = kernel/cw_screen_report/chimera_select.py;
     #    零逻辑写端;三态 = None(未观察/离屏,离屏清场经 _PAYLOAD_DOMAINS 登记)/ 读缺不写
     #    (候选空 = 不写 opts,决策入口拿到 None = 观察层失约显式报错)/ 已观察整表覆盖)——
-    # [索引定义] chimera_opts 键 = 列表下标 idx(0 基,左→右画面物理序,与策略器输出下标、
-    #   动作词表 param.idx 同一坐标系,零换算);取值时机 = 本帧观察快照;值 = ChimeraOption
+    # [索引定义] chimera_opts 元素自带 1 基物理卡位 slot(左→右画面物理序,对应
+    #   chimera_opts[slot - 1],与策略器输出、动作词表 param.slot 同一坐标系);
+    #   取值时机 = 本帧观察快照;值 = ChimeraOption
     #   (名字原文 + 效果原文 + 点击坐标 xy,坐标单一真相源 = 观察上报)。
     chimera_opts: Field[list[ChimeraOption] | None] = field(default_factory=Field)
     chimera_panel_kind: Field[str | None] = field(default_factory=Field)   # 'recruit' | 'item'
@@ -3743,28 +3744,30 @@ class GameState:
     chimera_selected: Field[bool | None] = field(default_factory=Field)     # 是否已有选中卡
     # —— 梦境交织共舞弹窗三槽(观察写端唯一 = kernel/cw_screen_report/dream_dance.py;
     #    零逻辑写端;三态 = None(未观察/离屏,离屏清场经 _PAYLOAD_DOMAINS 登记)/ 读缺不写
-    #    (候选空 = 不写 opts 与 selected_idx,决策入口拿到 None = 观察层失约显式报错;ready 只要
+    #    (候选空 = 不写 opts 与 selected_slots,决策入口拿到 None = 观察层失约显式报错;ready 只要
     #    帧到就写)/ 已观察整表覆盖)——
-    # [索引定义] dream_dance_opts 键 = 列表下标 idx(0 基,左→右画面物理序 = 观察顺序,与策略器输出
-    #   下标、动作词表 param.idxs 同一坐标系,零换算);取值时机 = 本帧观察快照;值 = DreamDanceOption
+    # [索引定义] dream_dance_opts 元素自带 1 基物理卡位 slot(左→右画面物理序 = 观察顺序,
+    #   对应 dream_dance_opts[slot - 1],与策略器输出、动作词表 param.slots 同一坐标系);
+    #   取值时机 = 本帧观察快照;值 = DreamDanceOption
     #   (名字原文 + 点击坐标 xy + 选中标记,坐标单一真相源 = 观察上报)。
-    #   dream_dance_selected_idx = 带「已选择」标记的候选下标集(升序,与 opts 内 selected 项一致,
-    #   观察层两处同帧同源;选择事实零逻辑写端——下一帧重读标记,不自己攒账)。
+    #   dream_dance_selected_slots = 带「已选择」标记的候选 1 基槽位集(升序,与 opts 内
+    #   selected 项一致,观察层两处同帧同源;选择事实零逻辑写端——下一帧重读标记,不自己攒账)。
     dream_dance_opts: Field[list[DreamDanceOption] | None] = field(default_factory=Field)
-    dream_dance_selected_idx: Field[tuple[int, ...] | None] = field(default_factory=Field)
+    dream_dance_selected_slots: Field[tuple[int, ...] | None] = field(default_factory=Field)
     dream_dance_ready: Field[bool | None] = field(default_factory=Field)    # 确认钮可点(红提示条不在场)
     # —— 机心巧匠改装弹窗三槽(观察写端唯一 = kernel/cw_screen_report/machinist_module.py;
     #    零逻辑写端;三态 = None(未观察/离屏,离屏清场经 _PAYLOAD_DOMAINS 登记)/ 读缺不写
-    #    (候选空 = 不写 opts 与 selected_idx,决策入口拿到 None = 观察层失约显式报错;ready 只要
+    #    (候选空 = 不写 opts 与 selected_slot,决策入口拿到 None = 观察层失约显式报错;ready 只要
     #    帧到就写)/ 已观察整表覆盖)——
-    # [索引定义] machinist_module_opts 键 = 列表下标 idx(0 基,左→右画面物理序 = 观察顺序,与策略器输出
-    #   下标、动作词表 param.idx、selected_idx 同一坐标系,零换算);取值时机 = 本帧观察快照;
+    # [索引定义] machinist_module_opts 元素自带 1 基物理卡位 slot(左→右画面物理序 = 观察顺序,
+    #   对应 machinist_module_opts[slot - 1],与策略器输出、动作词表 param.slot、
+    #   machinist_module_selected_slot 同一坐标系);取值时机 = 本帧观察快照;
     #   值 = MachinistModuleOption(名字原文 + 效果原文 + 价格角标 + 点击坐标 xy,
-    #   坐标单一真相源 = 观察上报)。machinist_module_selected_idx = 已选候选下标
+    #   坐标单一真相源 = 观察上报)。machinist_module_selected_slot = 已选候选 1 基槽位号
     #   (卡底白描边几何判定;None = 没选或描边漏检,红条在场时以红条为准;
     #   选择事实零逻辑写端——下一帧重读描边,不自己攒账)。
     machinist_module_opts: Field[list[MachinistModuleOption] | None] = field(default_factory=Field)
-    machinist_module_selected_idx: Field[int | None] = field(default_factory=Field)
+    machinist_module_selected_slot: Field[int | None] = field(default_factory=Field)
     machinist_module_ready: Field[bool | None] = field(default_factory=Field)  # 确认钮可点(红提示条不在场)
     planner_opts: Field[list[PlannerOption] | None] = field(default_factory=Field)
     star_tome_opts: Field[list[str] | None] = field(default_factory=Field)

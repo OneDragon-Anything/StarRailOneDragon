@@ -46,6 +46,9 @@ class EncounterOption:
 
     观察载荷契约(与策略无关的游戏事实载体;决策语义单一源 = 策略层
     ``encounter_pick.py``)。
+    slot:[索引定义] 坐标系 = 画面物理卡位 1 基(左→右,1=遭遇卡-其一 / 2=遭遇卡-其二,
+    对应 ``encounter.options[slot - 1]``,与 ``EncounterPickDecision.slot`` /
+    ``CwActionPickEncounterParam.slot`` 同一坐标系);取值时机 = 本帧观察快照。
     difficulty:难度档 1-6(画面标题「遭遇其X」派生,OCR 漏读「一」→ 1;
     越高敌人越强、奖励越好)。
     affixes:敌人词缀 OCR 原名(**写端恒空列表**——遭遇选项 UI 不显词缀、
@@ -55,7 +58,9 @@ class EncounterOption:
     rewards:奖励(钻/装备/金币;偏好序消费 = 策略层 encounter_pick
     reward_tier 档序)。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 遭遇候选物理槽位 1 基(左→右,对应 encounter.options[slot - 1])
+    #             取值时机: 本帧观察快照
     difficulty: int = 1
     affixes: list[str] = field(default_factory=list)
     rewards: list[str] = field(default_factory=list)
@@ -75,6 +80,9 @@ class SupplyOption:
 
     观察载荷契约(与策略无关的游戏事实载体,形状五方引用;决策语义单一
     源 = 策略层 supply.py,宪法五)。
+    slot:[索引定义] 坐标系 = 补给列物理槽位 1 基(左→右,对应 ``supply.options[slot - 1]``,
+    与 ``SupplyDecision.slot`` / ``CwActionPickSupplyParam.slot`` 同一坐标系);
+    取值时机 = 本帧观察快照。
     has_diamond:装备位带三钻之一(红钻/蓝钻/财富宝钻;SIFT 主通道 + 文本
     兜底双通道,检测集单一源 =
     ``kernel/cw_obs_core.DIAMOND_EQUIP_NAMES``)。
@@ -98,7 +106,9 @@ class SupplyOption:
     char 非空是「可入席角色」的唯一判据,消费方〔打捞发放/策略角色轴〕
     按现有 char 布尔门零改动天然安全)。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 补给候选列物理槽位 1 基(左→右,对应 supply.options[slot - 1])
+    #             取值时机: 本帧观察快照
     char: str = ""
     equip: str = ""
     has_diamond: bool = False
@@ -118,14 +128,17 @@ def _equip_value(equip: str) -> int:
 class ChimeraOption:
     """一个奇美拉候选(奇兽花园选择画面;读法 = ``obs/cw_chimera_select_obs.py::read_chimera_select_frame``)。
 
-    idx:候选序号,[索引定义] 坐标系 = 状态容器 ``chimera_opts`` 列表下标(0 基,左→右画面物理序,
-    与策略器输出、动作词表 ``CwActionPickChimeraParam.idx`` 同一坐标系);取值时机 = 本帧观察快照。
+    slot:候选槽位号,[索引定义] 坐标系 = 画面物理卡位 1 基(左→右,对应状态容器
+    ``chimera_opts[slot - 1]``,与策略器输出、动作词表 ``CwActionPickChimeraParam.slot``
+    同一坐标系);取值时机 = 本帧观察快照。
     name:名字原文(画面上的写法,不归一——奇美拉没有代码注册表,观察标准化规则不适用)。
     effect:卡面效果文字原文(道具面板卡无效果文字 = 空串);含「→」= 升星版卡。
     xy:该候选的点击坐标 ``tuple[int, int]``(x, y,1080p 游戏空间;观察期快照,动作执行期恒稳;
-    None = 未观察)。坐标单一真相源 = 观察上报,动作 op 按 ``idx`` 自状态容器取点,零坐标现算。
+    None = 未观察)。坐标单一真相源 = 观察上报,动作 op 按 ``slot`` 自状态容器取点,零坐标现算。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 奇美拉候选物理卡位 1 基(左→右,对应 chimera_opts[slot - 1])
+    #             取值时机: 本帧观察快照
     name: str = ""
     effect: str = ""
     xy: tuple[int, int] | None = None
@@ -136,15 +149,18 @@ class ChimeraOption:
 class DreamDanceOption:
     """一个候选舞伴(梦境交织共舞弹窗;读法 = ``obs/cw_dream_dance_obs.py::read_dream_dance_frame``)。
 
-    idx:候选序号,[索引定义] 坐标系 = 状态容器 ``dream_dance_opts`` 列表下标(0 基,左→右画面物理序
-    = 观察顺序,与策略器输出、动作词表 ``CwActionSetDancePartnersParam.idxs`` 同一坐标系);
-    取值时机 = 本帧观察快照。name:名字原文(画面上的写法,不归一——策略层按角色注册表精确查,
-    查不到落最低档)。xy:该候选的点击坐标 ``tuple[int, int]``(x, y,1080p 游戏空间,点在卡面
-    名字行中心;观察期快照,动作执行期恒稳;None = 未观察)。坐标单一真相源 = 观察上报,
-    动作 op 按 ``idx`` 自状态容器取点,零坐标现算。selected:本帧是否已带「已选择」标记
+    slot:候选槽位号,[索引定义] 坐标系 = 画面物理卡位 1 基(左→右 = 观察顺序,对应状态容器
+    ``dream_dance_opts[slot - 1]``,与策略器输出、``dream_dance_selected_slots``、动作词表
+    ``CwActionSetDancePartnersParam.slots`` 同一坐标系);取值时机 = 本帧观察快照。
+    name:名字原文(画面上的写法,不归一——策略层按角色注册表精确查,查不到落最低档)。
+    xy:该候选的点击坐标 ``tuple[int, int]``(x, y,1080p 游戏空间,点在卡面名字行中心;
+    观察期快照,动作执行期恒稳;None = 未观察)。坐标单一真相源 = 观察上报,
+    动作 op 按 ``slot`` 自状态容器取点,零坐标现算。selected:本帧是否已带「已选择」标记
     (已选的卡不再点——反选语义未实证,设计 §2.6)。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 候选舞伴物理卡位 1 基(左→右,对应 dream_dance_opts[slot - 1])
+    #             取值时机: 本帧观察快照
     name: str = ""
     xy: tuple[int, int] | None = None
     selected: bool = False
@@ -156,16 +172,18 @@ class MachinistModuleOption:
     """一个候选模组卡(机心巧匠改装弹窗;读法 =
     ``obs/cw_machinist_module_obs.py::read_machinist_module_frame``)。
 
-    idx:候选序号,[索引定义] 坐标系 = 状态容器 ``machinist_module_opts`` 列表下标
-    (0 基,左→右画面物理序 = 观察顺序,与策略器输出、动作词表
-    ``CwActionPickModuleParam.idx``、``machinist_module_selected_idx`` 同一坐标系);
+    slot:候选槽位号,[索引定义] 坐标系 = 画面物理卡位 1 基(左→右 = 观察顺序,对应状态容器
+    ``machinist_module_opts[slot - 1]``,与策略器输出、动作词表
+    ``CwActionPickModuleParam.slot``、``machinist_module_selected_slot`` 同一坐标系);
     取值时机 = 本帧观察快照。name:名字原文(画面上的写法,不归一——初版策略不查注册表)。
     desc:卡面效果文字原文(按行序拼接)。cost:价格角标数字(确认按角标扣金币;
     None = 角标漏读,不伪造 0)。xy:该候选的点击坐标 ``tuple[int, int]``(x, y,1080p
     游戏空间,点在卡面名字行中心;观察期快照,动作执行期恒稳)。坐标单一真相源 =
-    观察上报,动作 op 按 ``idx`` 自状态容器取点,零坐标现算。
+    观察上报,动作 op 按 ``slot`` 自状态容器取点,零坐标现算。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 候选模组物理卡位 1 基(左→右,对应 machinist_module_opts[slot - 1])
+    #             取值时机: 本帧观察快照
     name: str = ""
     desc: str = ""
     cost: int | None = None
@@ -179,6 +197,9 @@ class MachinistModuleOption:
 class PlannerOption:
     """一个策划选项(OCR 卡文字)。
 
+    slot:[索引定义] 坐标系 = 策划选项物理卡位 1 基(1=左卡 / 2=右卡,对应
+    ``planner_opts[slot - 1]``,与 ``PlannerPick.slot`` /
+    ``CwActionPickPlannerParam.slot`` 同一坐标系);取值时机 = 本帧观察快照。
     text:卡描述全文(如「提升费用至4费,变为1星银狼LV.999」/「使后续节点【弱化】…」/
     装备名+效果)。「提升费用」字样判升费卡由本模块打分表达,handler 不写死。
     升费分支结果 = 变为下一个费用档的 1 星银狼LV.999(卡面「变为1星银狼LV.999」
@@ -186,14 +207,18 @@ class PlannerOption:
     [口述·权威 2026-09-18];机制单一源 = docs/game/currency_war/research/
     equipment_mechanics.md §7)。
     """
-    idx: int
+    slot: int
+    # [索引定义] 坐标系: 策划选项物理卡位 1 基(1=左卡 / 2=右卡,对应 planner_opts[slot - 1])
+    #             取值时机: 本帧观察快照
     text: str = ''
 
 
 @dataclass
 class PlannerPick:
-    """decide_planner 返回:选第几张卡 + 原因。"""
-    idx: int
+    """decide_planner 返回:选第几张卡(1 基槽位号) + 原因。"""
+    slot: int
+    # [索引定义] 坐标系: 策划选项物理卡位 1 基(1=左卡 / 2=右卡,与 PlannerOption.slot 同基)
+    #             取值时机: 本帧决策期快照
     reason: str = ''
 
 
@@ -216,7 +241,7 @@ def decide_planner(options: list[PlannerOption], gs: GameState,
     - **装备档**(其余;含弱化词未知名卡文按本档回落):_equip_value 回落
       (装备注册表);target key_equip 命中 ⇒ **装备域内命中优先键**(+15,
       只在装备档内排前)。
-    - 未识别文字:0 分(idx 顺序兜底)。
+    - 未识别文字:0 分(slot 顺序兜底;空候选兜底返回 slot=1)。
     """
     _tgt_chars = set(target_comp.core_chars) if target_comp is not None else set()
     _tgt_factions = set(target_comp.factions) if target_comp is not None else set()
@@ -230,7 +255,7 @@ def decide_planner(options: list[PlannerOption], gs: GameState,
               if getattr(u, 'char_id', '')}
     wolf_owned = ('银狼LV.999' in _owned) if _owned else True
 
-    best_idx, best_score, best_reason = 0, -1.0, ''
+    best_slot, best_score, best_reason = 1, -1.0, ''
     for opt in options:
         score, reason = 0.0, ''
         t = opt.text
@@ -251,8 +276,8 @@ def decide_planner(options: list[PlannerOption], gs: GameState,
                     score += 15.0
                     reason += '+key_equip'
         if score > best_score:
-            best_idx, best_score, best_reason = opt.idx, score, reason
-    return PlannerPick(idx=best_idx, reason=best_reason or '全部未识别,兜底左卡')
+            best_slot, best_score, best_reason = opt.slot, score, reason
+    return PlannerPick(slot=best_slot, reason=best_reason or '全部未识别,兜底左卡')
 
 
 # ===== 银狼策划分支类型判定单源(记账分类器)=====

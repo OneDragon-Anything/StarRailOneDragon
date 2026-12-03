@@ -93,18 +93,18 @@ class CwScreenYinLang(CwOperation):
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-策划事件')
         # 观察结果(观察 node 产物,决策动作 node 消费;options = 入口帧一次
-        # 读,恒两元素 0=左卡/1=右卡)。
+        # 读,恒两元素 slot 1=左卡/2=右卡)。
         self._obs: CwScreenPlannerObs | None = None
 
     def _session(self) -> StrategySession | None:
         match = getattr(self.ctx, 'cw_match', None)
         return getattr(match, 'session', None)
 
-    def _card_point(self, idx: int) -> Point | None:
+    def _card_point(self, slot: int) -> Point | None:
         """卡选中点击点,几何推导住 ``obs/cw_planner_obs.planner_card_point``(画面 op 点卡和给 agent
-        的点击点同一个函数)。``idx`` 是左右卡下标(0 = 左、1 = 右);卡区域没建档 = None
+        的点击点同一个函数)。``slot`` 是左右卡 1 基物理槽位(1 = 左、2 = 右);卡区域没建档 = None
         (调用方显式 round_fail 返回主循环重读,禁兜底坐标——用户裁定)。"""
-        return planner_card_point(self.ctx, idx)
+        return planner_card_point(self.ctx, slot)
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
@@ -147,7 +147,7 @@ class CwScreenYinLang(CwOperation):
         # 守卫① 决策输入:候选空 = 具名 fail 零盲发(op-layer.md §1.1 出口③)。
         # 守卫序 = 先输入、后返回契约、再值域(族规 op-layer.md §1.3):
         # 空候选不进策略器——
-        # 策略器对空候选回落 idx=0,放进去 = 盲选派发。
+        # 策略器对空候选回落 slot=1,放进去 = 盲选派发。
         if not options:
             return self.round_fail(
                 '[cw][planner] 决策无有效输出零盲发(候选空 options=0)')
@@ -163,28 +163,28 @@ class CwScreenYinLang(CwOperation):
             return self.round_fail(
                 f'decide_planner 决策无有效输出(词表外/None): {pick!r}')
         # 守卫③ 值域:越界 = 断言恒炸禁钳位(op-layer.md §1.3;越界放行会
-        # 确认错卡/索引崩,拦在取点与派发前——_card_point 内 CARD_AREAS[idx]
-        # 与下方 options[pick.idx] 同受本守卫保护;断言分支经框架异常路径计
+        # 确认错卡/索引崩,拦在取点与派发前——_card_point 内 CARD_AREAS[slot - 1]
+        # 与下方 options[pick.slot - 1] 同受本守卫保护;断言分支经框架异常路径计
         # 节点预算)。
-        if not (0 <= pick.idx < len(options)):
+        if not (1 <= pick.slot <= len(options)):
             raise AssertionError(
-                f'[cw][planner] pick idx 越界(策略器 bug,禁钳位): '
-                f'idx={pick.idx} len(options)={len(options)} pick={pick!r}')
-        target = self._card_point(pick.idx)
+                f'[cw][planner] pick slot 越界(策略器 bug,禁钳位): '
+                f'slot={pick.slot} len(options)={len(options)} pick={pick!r}')
+        target = self._card_point(pick.slot)
         if target is None:
             # 点卡定位点不可派生 = 卡位建档漂移,显式失败返回主循环重读
             #(零派发零点击,禁兜底坐标;用户裁定)。
             return self.round_fail(
-                f'卡位 area 缺失:{CARD_AREAS[pick.idx]}'
+                f'卡位 area 缺失:{CARD_AREAS[pick.slot - 1]}'
                 f'({CwScreenYinLang.CARD_AREA_SCREEN}),禁兜底坐标交回重读')
         # 分支类型载荷:判定单源 = kernel
         # classify_planner_branch(装备域优先);随 env 透传给动作 op 上报
-        # (确认点击后立即写完整效果分支,单相即时上报)。idx 合法性已由
+        # (确认点击后立即写完整效果分支,单相即时上报)。slot 合法性已由
         # 守卫③ 保证,此处直取(无静默回落——回落 = 禁钳位条款反例)。
-        _opt_text = options[pick.idx].text
+        _opt_text = options[pick.slot - 1].text
         branch_type, norm_item = classify_planner_branch(_opt_text)
         log.info('[cw][planner] 策划决策:%s → %s卡(%s) branch=%s/%s',
-                 pick.reason, '左' if pick.idx == 0 else '右',
+                 pick.reason, '左' if pick.slot == 1 else '右',
                  _opt_text[:24], branch_type, norm_item or '-')
         # 点卡选中 → 确认链经注册表工厂 ``action_op_for`` 派发
         # ``CwActionPickPlannerOp``(替身函数的接缝(stub seam)= 工厂派发调用点,测试经

@@ -88,7 +88,7 @@ def machinist_module_extras_of(reading: MachinistModuleFrameReading) -> dict:
             for slot_no, c in enumerate(reading.candidates, 1)
         ],
         'ready': reading.ready,
-        'selected_slot': (None if reading.selected_idx is None else reading.selected_idx + 1),
+        'selected_slot': reading.selected_slot,
         'detail_count': reading.detail_count,
         'border_orphan': reading.border_orphan,
     }
@@ -111,8 +111,8 @@ def observe_machinist_module_screen(
 
     1. 认一遍:调 :func:`read_machinist_module_frame` 读这一帧的全部读数;
     2. 上报:``session`` 不为空时调 ``report_screen_machinist_module_obs`` 写候选 /
-       已选下标 / 可点性;候选空时上报函数自己不写 ``machinist_module_opts`` 与
-       ``machinist_module_selected_idx``。
+       已选槽位号 / 可点性;候选空时上报函数自己不写 ``machinist_module_opts`` 与
+       ``machinist_module_selected_slot``。
 
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:
     读数照出,一步都不写——一张旧图的读数不属于正在跑的那一局。
@@ -129,10 +129,10 @@ def observe_machinist_module_screen(
         session = None
     reading = read_machinist_module_frame(ctx, screen)
     payload = CwScreenMachinistModuleObs(
-        options=[MachinistModuleOption(idx=i, name=c.name, desc=c.desc,
+        options=[MachinistModuleOption(slot=slot_no, name=c.name, desc=c.desc,
                                        cost=c.cost, xy=c.xy)
-                 for i, c in enumerate(reading.candidates)],
-        selected_idx=reading.selected_idx,
+                 for slot_no, c in enumerate(reading.candidates, 1)],
+        selected_slot=reading.selected_slot,
         ready=reading.ready,
         screen=screen)
     obs = MachinistModuleObservation(reading=reading, payload=payload)

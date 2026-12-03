@@ -24,8 +24,9 @@ class CwScreenChimeraSelectObs:
     """奇兽花园选择屏观察结果(摄入口 = :func:`report_screen_chimera_select_obs`)。
 
     - ``panel_kind``:``'recruit'``(招聘面板)/ ``'item'``(道具使用面板);
-    - ``options``:候选,[索引定义] 列表序 = 画面物理卡位序(左→右),与 ``ChimeraOption.idx``
-      同下标;取值时机 = 本帧 OCR 快照。空 = 本帧没读到候选,report 不写 ``chimera_opts``;
+    - ``options``:候选,[索引定义] 列表序 = 画面物理卡位序(左→右),元素自带 1 基
+      ``ChimeraOption.slot``(对应 ``options[slot - 1]``);取值时机 = 本帧 OCR 快照。
+      空 = 本帧没读到候选,report 不写 ``chimera_opts``;
     - ``selected``:已有选中卡;``refresh_left``:刷新剩余次数,``None`` = 画面无刷新区。
     """
 

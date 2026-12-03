@@ -102,8 +102,9 @@ class MachinistModuleFrameReading:
     candidates: list[MachinistModuleCandidate] = field(default_factory=list)
     #: 确认钮是否可点 = 红提示条「请选择强化」不在场(机制:选中后红条消失)。
     ready: bool = False
-    #: 已选候选下标(卡底白描边几何判定);None = 没选或描边漏检。
-    selected_idx: int | None = None
+    #: [索引定义] 坐标系: 已选候选物理卡位 1 基(左→右,卡底白描边几何判定,对应 candidates[slot - 1]);
+    #: 取值时机: 本帧观察快照;None = 没选或描边漏检。
+    selected_slot: int | None = None
     #: 卡底描边找到了但归属不到恰一个候选(正常 False;True = 卡纵向范围漂移
     #: 或 OCR 漏读的线索)。
     border_orphan: bool = False
@@ -128,7 +129,7 @@ class MachinistModuleFrameReading:
         - ``border-without-ready``:描边说选了、红条说没选——两边都不可信,调用方禁下点击;
         - ``detail-count-exceeds-candidates``:详情钮多于候选——有卡名字漏读。
         """
-        if (not self.ready) and self.selected_idx is not None:
+        if (not self.ready) and self.selected_slot is not None:
             return 'border-without-ready'
         if not self.consistent:
             return 'detail-count-exceeds-candidates'
@@ -199,10 +200,10 @@ def _owner_nearest(cxs: list[int], x: int) -> int:
     return best
 
 
-def _selected_idx_of(ctx: SrContext, screen: MatLike,
-                     rect, candidates: list[MachinistModuleCandidate],
-                     reading: MachinistModuleFrameReading) -> None:
-    """卡底白描边几何判定,回填 ``reading.selected_idx`` / ``reading.border_orphan``。
+def _selected_slot_of(ctx: SrContext, screen: MatLike,
+                      rect, candidates: list[MachinistModuleCandidate],
+                      reading: MachinistModuleFrameReading) -> None:
+    """卡底白描边几何判定,回填 ``reading.selected_slot``(1 基或 None)/ ``reading.border_orphan``。
 
     在卡带裁片的 :data:`BORDER_BAND` 行里取近白掩码,按列取「任一行为白」得列向量,
     找最长的连续段;长度达 :data:`_BORDER_RUN_MIN_PX` → 选中卡 x 范围,卡名中心落入
@@ -210,7 +211,7 @@ def _selected_idx_of(ctx: SrContext, screen: MatLike,
     orphan;无候选落入记 orphan)。只扫卡底带——卡顶带另有非描边亮元素,不用。
     """
     reading.border_orphan = False
-    reading.selected_idx = None
+    reading.selected_slot = None
     y1 = rect.y1 + BORDER_BAND[0]
     y2 = rect.y1 + BORDER_BAND[1]
     band = screen[y1:y2, rect.x1:rect.x2]
@@ -237,16 +238,16 @@ def _selected_idx_of(ctx: SrContext, screen: MatLike,
         return
     xa = rect.x1 + best[0]
     xb = rect.x1 + best[1]
-    inside = [i for i, c in enumerate(candidates)
+    inside = [slot_no for slot_no, c in enumerate(candidates, 1)
               if xa - _BORDER_PAD_PX <= c.cx <= xb + _BORDER_PAD_PX]
     if len(inside) == 1:
-        reading.selected_idx = inside[0]
+        reading.selected_slot = inside[0]
         return
     reading.border_orphan = True
     if len(inside) > 1:
         center = (xa + xb) / 2
-        reading.selected_idx = min(
-            inside, key=lambda i: abs(candidates[i].cx - center))
+        reading.selected_slot = min(
+            inside, key=lambda s: abs(candidates[s - 1].cx - center))
 
 
 def read_machinist_module_frame(ctx: SrContext, screen: MatLike
@@ -315,6 +316,6 @@ def read_machinist_module_frame(ctx: SrContext, screen: MatLike
         if t.strip() == _DETAIL_TEXT
         and DETAIL_BAND[0] <= y - rect.y1 <= DETAIL_BAND[1])
 
-    # 5. 选中卡:卡底白描边几何判定(不靠 OCR)。
-    _selected_idx_of(ctx, screen, rect, reading.candidates, reading)
+    # 5. 选中卡:卡底白描边几何判定(不靠 OCR;1 基换算唯一落点)。
+    _selected_slot_of(ctx, screen, rect, reading.candidates, reading)
     return reading

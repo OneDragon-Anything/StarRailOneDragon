@@ -14,8 +14,8 @@
 - ``(not ready) ∧ len(candidates) < 2`` → round_fail「候选不足 2 名,选不满」(机制上
   不可达——弹窗要求选 2 名;出现即异常,留证交回)。
 
-决策动作 node 断言(策略器 bug 即 AssertionError):ready 为真时 idxs 必须为空(已选满还
-点卡);ready 为假时 ``len(idxs) + selected_count == 2``(少了确认点不动,多了无意义)。
+决策动作 node 断言(策略器 bug 即 AssertionError):ready 为真时 slots 必须为空(已选满还
+点卡);ready 为假时 ``len(slots) + selected_count == 2``(少了确认点不动,多了无意义)。
 
 本屏 sim 分支 = 不适用:后端不呈现本画面(``cw_sim_obs_gen.py`` 覆盖面不含它),本读点在
 sim 局不可达;若被调到,observe 无生成器 = 显式报错(fail loud 兜底),不写静默分支。
@@ -116,20 +116,20 @@ class CwScreenDreamInterweaveSelect(CwOperation):
                 f'[cw-dream] decide_dream_dance 决策无有效输出(词表外/None): {decision!r}')
         # 守卫断言(防 bug,非决策):已选满还点卡 / 补选数与选满要求对不上 = 策略器 bug。
         if reading.ready:
-            assert not decision.idxs, (
-                f'[cw-dream] 已选满还发卡点击(策略器 bug): idxs={decision.idxs}')
+            assert not decision.slots, (
+                f'[cw-dream] 已选满还发卡点击(策略器 bug): slots={decision.slots}')
         else:
-            assert len(decision.idxs) + reading.selected_count == 2, (
+            assert len(decision.slots) + reading.selected_count == 2, (
                 f'[cw-dream] 补选数 + 已选数 != 2(策略器 bug): '
-                f'idxs={decision.idxs} selected={reading.selected_count}')
+                f'slots={decision.slots} selected={reading.selected_count}')
         opts = _gs.dream_dance_opts.value or []
         # len(candidates) 与 detail_count 的差值是幻影候选(名字带混入杂散 ≥2 汉字片段)的
         # 唯一现场线索,没有结构性守卫(名字读到而详情漏读是合法形态),靠日志判读。
-        selected_list = [i for i, c in enumerate(reading.candidates) if c.selected]
+        selected_list = [i for i, c in enumerate(reading.candidates, 1) if c.selected]
         log.info(f'[cw-dream] candidates={[(o.name, o.selected) for o in opts]} '
                  f'selected={selected_list} '
                  f'ready={reading.ready} detail_count={reading.detail_count} '
-                 f'pick={list(decision.idxs)} {decision.reason}')
+                 f'pick={list(decision.slots)} {decision.reason}')
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
@@ -140,4 +140,4 @@ class CwScreenDreamInterweaveSelect(CwOperation):
                       OverlayPickExecEnv(op=self, need_select=False)).execute()
         # 选满即走:结束本次访问返回主循环。
         return self.round_success(
-            f'舞伴已选定并确认 idxs={list(decision.idxs)}', wait=PICK_DONE_WAIT_S)
+            f'舞伴已选定并确认 slots={list(decision.slots)}', wait=PICK_DONE_WAIT_S)

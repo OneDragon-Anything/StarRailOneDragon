@@ -108,8 +108,8 @@ def observe_dream_dance_screen(
     它做两步:
 
     1. 认一遍:调 :func:`read_dream_dance_frame` 读这一帧的全部读数;
-    2. 上报:``session`` 不为空时调 ``report_screen_dream_dance_obs`` 写候选 / 选中下标集 /
-       可点性;候选空时上报函数自己不写 ``dream_dance_opts`` 与 ``dream_dance_selected_idx``。
+    2. 上报:``session`` 不为空时调 ``report_screen_dream_dance_obs`` 写候选 / 选中槽位集 /
+       可点性;候选空时上报函数自己不写 ``dream_dance_opts`` 与 ``dream_dance_selected_slots``。
 
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
     一步都不写——一张旧图的读数不属于正在跑的那一局。
@@ -126,9 +126,9 @@ def observe_dream_dance_screen(
         session = None
     reading = read_dream_dance_frame(ctx, screen)
     payload = CwScreenDreamDanceObs(
-        options=[DreamDanceOption(idx=i, name=c.name, xy=c.xy, selected=c.selected)
-                 for i, c in enumerate(reading.candidates)],
-        selected_idx=tuple(i for i, c in enumerate(reading.candidates) if c.selected),
+        options=[DreamDanceOption(slot=slot_no, name=c.name, xy=c.xy, selected=c.selected)
+                 for slot_no, c in enumerate(reading.candidates, 1)],
+        selected_slots=tuple(slot_no for slot_no, c in enumerate(reading.candidates, 1) if c.selected),
         ready=reading.ready,
         screen=screen)
     obs = DreamDanceObservation(reading=reading, payload=payload)

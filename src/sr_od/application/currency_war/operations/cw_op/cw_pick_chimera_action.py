@@ -1,8 +1,8 @@
 """奇兽花园选择面板 pick 确认链动作 op(:class:`CwActionPickChimeraOp` 单类文件,一 op 一文件;
 族契约与共享 env 见 ``cw_overlay_pick_env``;机械链 = 选中点击 → 确认点击,与其余 pick 族动作 op 同形)。
 
-机械语义:``env.need_select`` 驱动的选中半(点候选——点击坐标 = 状态容器 ``chimera_opts[idx].xy``,
-观察上报,按下标取)→ 确认钮单发;机械链发出后直调自上报唯一入口 ``report_action_pick_chimera_param``。
+机械语义:``env.need_select`` 驱动的选中半(点候选——点击坐标 = 状态容器 ``chimera_opts[slot - 1].xy``,
+观察上报,按 1 基槽号取)→ 确认钮单发;机械链发出后直调自上报唯一入口 ``report_action_pick_chimera_param``。
 
 起点:货币战争-备战-奇兽花园选择画面(调用方保证);终点:确认已发出,停留原画面(面板关否归下一帧观察)。
 """
@@ -62,7 +62,7 @@ class CwActionPickChimeraOp(CwOperation):
     def run(self) -> OperationRoundResult:
         """机械执行(选中半[need_select] → 确认钮单发 + 固定等待;零判效零重试)。
 
-        选中半:点击坐标 = 状态容器 ``chimera_opts[param.idx].xy``(观察上报,按下标取;
+        选中半:点击坐标 = 状态容器 ``chimera_opts[param.slot - 1].xy``(观察上报,按 1 基槽号取;
         状态容器缺席/越界/缺坐标 = 守卫断言 AssertionError,禁坐标现算回退)。
         确认 = 画面档「按钮-确认选择」查找点击(不带 until = 动作 op 禁验证;area 缺失 = 显式失败)。
         """
@@ -74,14 +74,15 @@ class CwActionPickChimeraOp(CwOperation):
             _opts = (_gs.chimera_opts.value if _gs is not None else None) or []
             assert _opts, (
                 '[cw-pick-chimera] 状态容器 chimera_opts 缺席/空(观察上报'
-                f'缺失,禁坐标现算回退): idx={param.idx}')
-            assert 0 <= param.idx < len(_opts), (
-                f'[cw-pick-chimera] param.idx 越界状态容器选项槽(策略器 bug): '
-                f'idx={param.idx} len={len(_opts)}')
-            assert _opts[param.idx].xy is not None, (
+                f'缺失,禁坐标现算回退): slot={param.slot}')
+            assert 1 <= param.slot <= len(_opts), (
+                f'[cw-pick-chimera] param.slot 越界状态容器选项槽(策略器 bug): '
+                f'slot={param.slot} len={len(_opts)}')
+            _opt = _opts[param.slot - 1]
+            assert _opt.xy is not None, (
                 '[cw-pick-chimera] 状态容器选项缺 xy(观察上报未产坐标,禁'
-                f'二次取点): idx={param.idx} opt={_opts[param.idx]!r}')
-            pt = Point(*_opts[param.idx].xy)
+                f'二次取点): slot={param.slot} opt={_opt!r}')
+            pt = Point(*_opt.xy)
             if cw_sim_ports.mechanical_io_allowed():
                 op.ctx.controller.mouse_move(pt)
                 op.ctx.controller.click(pt)
