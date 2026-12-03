@@ -364,7 +364,7 @@ class CwStrategy(ABC, Generic[_TState]):
     @abstractmethod
     def decide_expert_invite(self) -> CwActionPickExpertInviteParam:
         """专家邀请函选卡(候选读 ``gs.expert_invite`` 弹窗载体槽;
-        idx = -1 表现金为王,值域扩展见 CwActionPickExpertInviteParam 注)。"""
+        slot = 0 表现金为王,1..4 表卡位,值域见 CwActionPickExpertInviteParam 注)。"""
 
     # —— 备战画面子态处置区(合成确认浮层 = 备战画面 op 的优先特殊分支,
     #    浮层在场时先于一切备战动作;入口读状态容器 ``gs.synthesis_overlay``

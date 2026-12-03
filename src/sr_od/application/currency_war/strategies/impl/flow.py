@@ -577,7 +577,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
 
         打分:①target_comp.all_factions 命中(终局线需要的阵营星徽 = +40);
         ②board 已有该阵营(板上已有=边际价值高,board 计数 ×8);
-        ③当前配方框架阵营命中(双轨期过渡配方需要,+15)。无命中 fallback idx=0。"""
+        ③当前配方框架阵营命中(双轨期过渡配方需要,+15)。无命中 fallback slot=1。"""
         options = self._require_slot_options(self.gs.star_tome_opts,
                                              'star_tome_opts')
         self._consume_prep_direction_frame()   # 入口内务
@@ -619,7 +619,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         分档 + 近兑现 + 通用输出先验,单一源同上),本壳零打分实现。
         库存账(同上单一源装备账口径):备用 ``gs.equips`` 现值(近兑现对数)+
         部署位/备战席穿戴账(合计进总持有,需求守卫)。
-        无信息 fallback idx=0(机器 names 空契约)。"""
+        无信息 fallback slot=1(机器 names 空契约)。"""
         names = self._require_slot_options(self.gs.box_card_names,
                                            'box_card_names')
         self._consume_prep_direction_frame()   # 入口内务
@@ -666,7 +666,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         """专家邀请函选卡(终态零参口;候选 = ``gs.expert_invite`` 弹窗
         载体(卡羁绊解析 + 板面羁绊计数,写端 = CwScreenExpertInvite);
         判据单一源 = kernel ``choose_expert_index`` 三级语义原样(在场
-        浓度版),idx = -1 表现金为王。
+        浓度版),slot = 0 表现金为王,1..4 表卡位。
 
         行为分叉申报:kernel 判据与 13_pick_family.md E9 在案规格(目标线
         成员优先 → 池浓度)分叉,已登记待办:独立行为变更(迁移报告),本

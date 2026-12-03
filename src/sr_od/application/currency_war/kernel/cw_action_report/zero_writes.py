@@ -323,13 +323,13 @@ def report_action_pick_expert_invite_param(gs: GameState, param: Any, sig: Chann
     applied 出口构造后果声明(纯转移返回当前节点屏,详设 world-decl.md
     表 #17)。
 
-    专家解锁登记缺口申报:选中卡(idx≥0)对应的专家名不可观察
+    专家解锁登记缺口申报:选中卡(slot≥1)对应的专家名不可观察
     (``expert_invite`` payload 只有羁绊解析无候选名;羁绊 → 名非唯一
     映射,如停云/青雀同仙舟)→ 只落 ``_emit_defect`` 语义申报一行
     (kind = :data:`EXPERT_UNLOCK_NAME_UNOBSERVED`,留存证据不停机),
     ``gs.unlocked_experts`` 解锁写端待候选名观察建档批接入调用;真值归观察
     覆盖(实机商店采样猜测分支在该通道解锁后仍按无专家猜,采样偏差由
-    ``logic_rand_outcome`` 台账收束)。idx=-1(现金为王)= 无专家解锁,
+    ``logic_rand_outcome`` 台账收束)。slot=0(现金为王)= 无专家解锁,
     零申报。"""
     #(精确消费):选卡动作消费同 kind 登记
     # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
@@ -401,7 +401,7 @@ def report_action_refresh_invest_cards_param(gs: GameState, param: Any, sig: Cha
     照常呈现计数,「环境选择恒先于策略 offer」的前提在该局不成立,单一
     active_env 依据会把策略刷新误派 env 分支造成静默活锁):
     - active_env 非空 = 投资策略屏 → 逐卡刷新(slots 原样透传,坐标系 =
-      投资界面卡槽物理排位 0 基);
+      投资界面卡槽物理排位 1 基);
     - active_env 空 ∧ env_refresh_left 非 None = 投资环境选择屏(环境屏
       呈现写点 = 该字段唯一写端,在屏决策时点必已落值)→ 整组刷新
       (slots 哨兵,不逐槽消费);

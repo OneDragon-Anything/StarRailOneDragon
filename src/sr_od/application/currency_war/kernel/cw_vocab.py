@@ -1183,7 +1183,7 @@ class CwActionPickInvestStrategyParam:
     """
     slot: int
     # [索引定义] 坐标系: 投资策略候选物理槽位 1 基(左→右 1-3,对应状态容器
-    #             invest_strategy.options[slot - 1],与写槽时 OCR 顺序一致);
+    #             invest_strategy_opts[slot - 1],与写槽时 OCR 顺序一致);
     #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     norm_name: str = field(default='', kw_only=True,
@@ -1204,7 +1204,7 @@ class CwActionPickInvestEnvParam:
     """
     slot: int
     # [索引定义] 坐标系: 投资环境候选物理槽位 1 基(左→右 1-3,对应状态容器
-    #             invest_env.options[slot - 1],同 CwActionPickInvestStrategyParam.slot);
+    #             invest_env_opts[slot - 1],同 CwActionPickInvestStrategyParam.slot);
     #             取值时机: 生成期快照。
     reason: str = ''
     norm_name: str = field(default='', kw_only=True,
@@ -1296,7 +1296,7 @@ class CwActionPickStarTomeParam:
     """星徽秘典选择(替代裸 int 返回)。"""
     slot: int
     # [索引定义] 坐标系: 星徽秘典候选物理槽位 1 基(左→右 1 起,对应状态容器
-    #             bookcard.options[slot - 1],与写槽时 OCR 顺序一致);
+    #             star_tome_opts[slot - 1],与写槽时 OCR 顺序一致);
     #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
@@ -1308,7 +1308,7 @@ class CwActionPickBoxCardParam:
     """武装箱选择(替代裸 int 返回)。"""
     slot: int
     # [索引定义] 坐标系: 武装箱候选物理槽位 1 基(左→右 1 起,对应状态容器
-    #             box_pick.options[slot - 1],与写槽时 OCR 顺序一致);
+    #             box_card_names[slot - 1],与写槽时 OCR 顺序一致);
     #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,

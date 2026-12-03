@@ -2,8 +2,8 @@
 文件,一 op 一文件 = op-layer.md :48;族契约与共享 env 见
 ``cw_overlay_pick_env``)。
 
-机械语义:点选(点击点 = 状态容器 ``expert_invite.card_points[idx]`` ∨
-``cash_point``(idx=-1;词表特形显式分支),op-layer.md §1.1 :35 坐标
+机械语义:点选(点击点 = 状态容器 ``expert_invite.card_points[slot - 1]`` ∨
+``cash_point``(slot=0;词表特形显式分支),op-layer.md §1.1 :35 坐标
 单一真相源 = 观察上报)+ 弹窗关闭动画固定等待,无确认钮;机械链发出后
 直调自上报唯一入口 ``report_action_pick_expert_invite_param``。
 """
@@ -36,8 +36,8 @@ class CwActionPickExpertInviteOp(CwOperation):
     """专家邀请函选卡链(统一 pick-op 分发并入;点卡即选,无确认钮)。
     起点:货币战争-专家邀请函画面(动作执行时);终点:点选一张卡(即选即定);动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
 
-    点选(点击点 = 状态容器 ``expert_invite.card_points[idx]`` ∨ ``cash_point``
-    (idx=-1;观察上报写入,op-layer.md §1.1 :35),动作 op 按下标自取,
+    点选(点击点 = 状态容器 ``expert_invite.card_points[slot - 1]`` ∨ ``cash_point``
+    (slot=0;观察上报写入,op-layer.md §1.1 :35),动作 op 按 1 基槽位自取,
     缺席/越界 = 守卫断言)→ 弹窗关闭动画固定等待。``chosen_expert``/
     ConfirmExpertCash 到账登记留在画面 op 落地复查出口(动作事实边界),
     本 op 零状态容器写。"""
