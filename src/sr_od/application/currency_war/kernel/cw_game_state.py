@@ -1604,28 +1604,24 @@ def note_action_receipt(gs: GameState, *, op: str,
     - 回执记录 = ``{op, reason, detail?, screen?, **extra, dtag?}`` 普通字典:
       op = 动作 op 名(类型名,exec_events 动作族承接);reason =
       **动作事实码**('' = 动作已正常发出;非空 = 未发出/受阻码)。
-      码词表(权威版本 = 本 docstring):
-      * ``定位缺失(按钮-商店)``——open_shop 直调体实机定位缺失
-        (sim 点击受理不产此码);
-      * ``定位缺失(按钮-收起)``——close_shop 定位缺失(零观察 op 报
-        机械事实,不报业务态);
-      * ``定位缺失(按钮-确认)``——pick_supply 确认点击实机定位缺失
-        (sim 点击受理不产此码);
-      * ``未执行:定位缺失(按钮-出战|按钮-跳过)``——start_battle 两屏
-        查空(屏幕现读落空,重派);
-      * ``未执行:无简易武装箱|无秘密典籍|无书册卡``——现读无对象
-        (观察-执行竞态,重派);
-      * ``未执行:owned 网格未定位到<对象>``——tool/wear 现读落空
-        (模板缺失或已消耗,重派)。
-      * ``未执行:团队规模超限(规模占用>上限)``——start_battle 出战单击前
-        规模超限守卫拦截(prep_actions.guard_team_size_over_cap_for_battle;
-        「X/Y」双帧确认 X > cap,发了必被游戏静默拒绝;extra 带
+      码词表(权威版本 = 本 docstring)。现役两个,都是守卫在分派动作 op
+      之前把动作拦下时写出(经 ``prep_actions.py`` 的 ``note_blocked``;
+      动作 op 自己不写受阻码——不截图找钮以后没有「找不到」这一步):
+      * ``未执行:团队规模超限(规模占用>上限)``——出战前规模超限守卫
+        拦截(prep_actions.guard_team_size_over_cap_for_battle;「X/Y」
+        双帧确认 X > cap,发了必被游戏静默拒绝;extra 带
         blocked='team_size_over_cap' + team_size_used/deploy_cap/chosen_aura
-        披露字段;解除归策略侧,重派)。
-      已退役族(terminal-fail-status 批):``未生效:*``(弹窗收尾检查
-        删除,直接使用自然异常)、``槽解析失败``/``槽号越界``(visit
-        落地门整表退役)——参数违法类改 op 内守卫断言 AssertionError
-        (skills/sr-od-dev-currency-war/references/flow/action-op.md §1 决策侧参数现算契约),不产回执。
+        披露字段;解除归策略侧,重派);
+      * ``未执行:下一节点是幕后茶歇``——分派出战前认出茶歇预告帧,不发
+        出战(这一帧上点右下钮是进茶歇、不是出战)。
+      已退役、存量档案里仍可见的码(复盘渲染器原样显示,不再有写入点):
+      ``定位缺失(按钮-商店)`` ``定位缺失(按钮-收起)``
+      ``定位缺失(按钮-确认)`` ``未执行:定位缺失(按钮-出战|按钮-跳过)``
+      四个定位类码;``未执行:无简易武装箱|无秘密典籍|无书册卡``
+      ``未执行:owned 网格未定位到<对象>`` 两条无供给旧码;更早的
+      ``未生效:*`` 族、``槽解析失败``/``槽号越界``(参数违法类改 op 内
+      守卫断言 AssertionError,
+      skills/sr-od-dev-currency-war/references/flow/action-op.md §1 决策侧参数现算契约,不产回执)。
       「已开幂等」类目无现役供给点(零供给,再现先登记词表再使用);
       detail = 机械执行摘要(做了什么的人读面,恒透传);extra = 执行面
       结构化字段(plan_truncated/refresh_skipped/blocked 等,
@@ -1634,14 +1630,15 @@ def note_action_receipt(gs: GameState, *, op: str,
       局外工具链直调——shape 对存量消费者零新增键):写行时读 kernel
       决策上下文槽 take 读后清并入,值与同帧策略遥测信封 dtag 同值,
       一帧 dtag 至多进一条回执(重试链逐帧盖新各带各值,受阻行同带;
-      适用域 = 全仓仅 5 处产回执执行链——prep 统一口 / open_shop 直调
-      体 / close_shop 动作 op / shop visit 落地门 / pick_supply 确认链
-      ——,其余 11 个选择族入口不产回执不经此读口);
-    - **invariant「每动作 op 恰一条回执行」**(五调用点全域一致:
-      prep 统一口 / open_shop 直调体 / close_shop 动作 op / shop visit
-      落地门 / pick_supply 确认链):受阻动作也产行(reason 非空受阻码),exec_events「正在
-      蒸发的失败数据」教训的并入位;停机短路在调用点之前抛出 = 执行被
-      拒不产行(停机非动作);
+      适用域 = 全部执行型动作 op 的回执行(各 op 经
+      ``operations/cw_op/cw_action_receipt.py::note_receipt`` 收尾,一条
+      回执行读一次)与分派前守卫的受阻行);
+    - **invariant**:动作发出并上报以后恰写一条(每个执行型动作 op 经
+      ``note_receipt`` 收尾写自己那条);动作 op 内部的失败——对局状态
+      没就绪的 ``round_fail``、参数守卫断言——不上报、不写回执;受阻行
+      (reason 非空受阻码)只来自分派前的守卫,是 exec_events「正在蒸发
+      的失败数据」教训的并入位;停机短路在调用点之前抛出 = 执行被拒
+      不产行(停机非动作);
     - 滚动窗 = :data:`RECEIPTS_WINDOW_CAP` 条先进先出,整窗帧替换写入
       (普通 Field 域,非专用行机制,E3);窗序 = 写入序,同态同形;
     - 渠道签名:family=logic_action + actor(②类属 =
@@ -3987,9 +3984,9 @@ class GameState:
     # [索引定义] receipts 值 = 动作执行回执的滚动窗:list 下标 i = 第 i 条
     # 存活回执(窗序 = 写入序,先进先出,容量 = :data:`RECEIPTS_WINDOW_CAP`);
     # 取值时机 = 写入期快照(帧替换,禁就地改窗内条目)。唯一写点 =
-    # :func:`note_action_receipt`(渠道② logic_action);受阻动作也产行
-    # (reason 非空受阻码,词表见该函数 docstring)——exec_events「失败
-    # 可见性」并入载体。
+    # :func:`note_action_receipt`(渠道② logic_action);受阻行只来自分派
+    # 动作 op 之前的守卫(reason 非空受阻码,词表见该函数 docstring)
+    # ——exec_events「失败可见性」并入载体。
     receipts: Field[list[dict]] = field(default_factory=Field)
 
     # —— 局终域(runs 并入载体;gs_schema 域 'match_final')——
