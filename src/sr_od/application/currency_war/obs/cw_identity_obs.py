@@ -1968,7 +1968,9 @@ def _get_ore_tmpls() -> list[tuple[str, MatLike]]:
     模板 = 实机裁片 webp,``assets/template/cw_reward_ore/``(来源与
     分数带见该目录 README.md):
     - 金晶矿 ← fixture reward_spheres_8.webp (1329,192) r42(含金色光晕整体);
-    - 蓝晶矿_大/中/小 ← fixture reward_spheres_15.png(r34/30/18,蓝小裁片左下带
+    - 蓝晶矿_大 ← fixture reward_spheres_2_clean.webp (1328,297) r32(64px 方裁片,
+      稀疏 2 球干净源,无邻球与边界线干扰);
+    - 蓝晶矿_中/小 ← fixture reward_spheres_15.png(r30/18,蓝小裁片左下带
       邻球碎片 —— 全档案帧无合格干净源:其余 36px 蓝球要么被邻球压边,要么为
       灰白色系小球,对浅蓝系真球跨样式匹配分低于阈值,替换即漏检);
     - 灰晶矿 ← fixture reward_spheres_11_sparse.png (1451,402) r19(稀疏分离
