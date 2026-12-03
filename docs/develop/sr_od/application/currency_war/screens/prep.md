@@ -95,7 +95,6 @@ action = strategy.decide_prep_screen(状态容器 game state 直读;
 ## 8. 守卫与防线
 
 - 失配告警面已停用(原执行失败失配告警:动作 op 机械执行后无成败判定输入,未建档实证的故障形态不作兜底理由;细则 = [../flow/guards.md](../flow/guards.md))。
-- 停机钩子 = [临时段·特殊投资策略商店停机钩子](`_spec_invest_shop_stop_hook`,插入位置 = `visit_open_shop` 首部;临时段·采够删整段)——非备战环守卫,商店访问编排域。
 
 ## 9. 遥测与测试面
 

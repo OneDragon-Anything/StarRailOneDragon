@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import contextlib
 import time
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 from cv2.typing import MatLike
 
@@ -1080,60 +1080,6 @@ class CwScreenPrep(CwOperation):
         _ = open_shop(self)
         return self.visit_open_shop()
 
-    # ===== [临时段·特殊投资策略商店停机钩子](临时捕获类
-    # ;用户 2026-09-10 指令:候逐条确定的特殊投资策略在场时,
-    # 进入商店画面处理即停机。2026-09-16 裁定:直接停机人工采集,不再
-    # 代码落截图/转储/flag。删除面 = 本整段(名单常量+防重集合+方法)
-    # + visit_open_shop 首部插入位置两行,不留开关/flag/配置)=====
-
-    #: 候逐条确定的特殊投资策略名单(硬编码,不建配置;名字 = 注册表规范名,
-    #: 同 cw_investments.STRATEGY_EFFECTS 键空间。名单可先于注册表建模面——
-    #: 未建模的名字进不了效果清单,已登记匹配是唯一判定,前瞻占位无害)。
-    _SPEC_INVEST_WATCH_NAMES: ClassVar[frozenset[str]] = frozenset({
-        '采购专员·金', '采购专员·彩', '双手狸开键盘！', '商业间谍', '躺平',
-        # 降本增效已建模(STRATEGY_EFFECTS 条目:卖全场+6 次购买免费 uses
-        # 载体)——注册后持卡局自动停机采集,对象 = 免费购买呈现面(商店
-        # 牌面价格显示形态)/双倍价实付核实。
-        '长期主义', '长期主义+', '超发货币', '成长基金', '伟大征服', '降本增效',
-        '概率事件', '远见', '市场干预', '固定理财+', '返利', '返利+',
-        '经验就是财富',
-    })
-    #: 防重停集合(进程内存):键 = 当次在场∩名单的规范名 frozenset——同组合
-    #: 只停一次,组合变化(新名单效果入场)视为新组合再停;重启清零 = 允许重停。
-    _SPEC_INVEST_CAPTURED: ClassVar[set[frozenset[str]]] = set()
-
-    def _spec_invest_shop_stop_hook(self) -> str | None:
-        """特殊投资策略商店停机钩子(临时捕获;触发 = 效果清单含名单效果)。
-
-        2026-09-16 用户裁定:直接停机,采集改手动——不代码落盘。
-        停机后画面原样保持(店开着):人工看画面 / MCP 截图补帧,对照
-        效果注册表逐条确定该组合下商店改写/计数/经验行为,结论回填效果
-        规格 verdict/notes;采够后删本整段(含 visit_open_shop 插入位置两行),
-        不留开关。框架截图([stop] 行)即现场帧。
-        """
-        match = self._match()
-        session = match.session if match is not None else None
-        if session is None:
-            return None
-        gs = gs_of_ctx(getattr(self, 'ctx', None), session)
-        hit = sorted({e.spec.name for e in gs.effects.entries
-                      if e.spec.name in self._SPEC_INVEST_WATCH_NAMES})
-        if not hit:
-            return None
-        combo = frozenset(hit)
-        if combo in self._SPEC_INVEST_CAPTURED:
-            return None
-        self._SPEC_INVEST_CAPTURED.add(combo)   # 先占位:同组合恰停一次
-        log.warning('[cw!][spec-invest-hook] 特殊投资策略 %s 在场 → 停机,'
-                    '人工采集(画面原样保持,处理流程见本段注释)', hit)
-        rc = getattr(self.ctx, 'run_context', None)
-        if rc is not None:
-            rc.stop_running(reason='hook:spec_invest_shop',
-                            save_screenshot=True)
-        return f'特殊投资策略停机:{",".join(hit)}(人工采集)'
-
-    # ===== [临时段结束] =====
-
     def visit_open_shop(self) -> tuple[bool, str]:
         """店已开态的商店访问编排(外循环 0n 分支入口)。
 
@@ -1159,11 +1105,6 @@ class CwScreenPrep(CwOperation):
         观察域(正本 = flow/projection_contract.md 备战观察行,本备战环 heavy 观察消费),访问返回主循环,零额外动作。
         失败路径不开收(店留着交上层重新识别,同 _open_shop_phase)。
         """
-        # [临时钩子插入位置] 特殊投资策略商店采集停机(采够删:整段 = 上方
-        # _spec_invest_shop_stop_hook 临时段 + 本两行);触发即已停机保留证据,
-        # 返回失败回执不进买牌循环——零 click,画面原样保持待 AI 接管。
-        if (_spec_stop := self._spec_invest_shop_stop_hook()) is not None:
-            return False, _spec_stop
         match = self._match()
         if match is None:
             return False, '无 cw_match(对局未初始化)'
