@@ -132,7 +132,7 @@
 | `cw_identity_obs.py` | 备战屏视觉身份观测(SIFT,非 OCR;bench/deployed 槽位身份) |
 | `currency_war_char_id.py` | 角色识别 SIFT 模板匹配(生产用立绘模板库) |
 | `currency_war_cv.py` | 备战阶段传统 CV 检测工具 |
-| `cw_back_layout.py` | 后排槽位布局(公式 + CV 实测双通道对账) |
+| `cw_back_layout.py` | 后排槽位布局(公式「6 + (团队规模上限 − 等级)+ 前排召唤物占格」+ CV 实测双通道对账;召唤物占格 = 前排有丹恒·饮月时后排多一格,腾荒占格但不进团队规模数字) |
 | `cw_equipment.py` | 装备视觉识别(手维护) |
 | `cw_node_obs.py` | 节点选项观测(遭遇/补给/伙伴 → 类型化 Option) |
 | `cw_node_reader.py` | 备战顶部节点行识别(纯 CV,图标模板由调用方传入;`read_node_sequence` 包装接入) |
