@@ -12,9 +12,9 @@
   不含属性数值(属性数值游戏内角色详情面板才有,注册表不承载)。
 - ``CHARACTERS``:官方镜像 tuple(63 条)——角色规范名单一真相源;键唯一性不成立
   (星神★阿哈 4/5/7 三档同名),按名查一律走 ``get_char``(多档返起始档,可指名取档)。
-- ``SYSTEM_UNITS``:系统单位 dict(6 条,键=name)——游戏系统赠送的非购买单位,
-  与纯角色分型(命名依据见 SYSTEM_UNITS 段注)。
-- ``ALL_UNITS`` / ``ALL_UNIT_NAMES``:虚拟并集(实例 63+6=69;名字集合 67 名
+- ``SYSTEM_UNITS``:系统单位 dict(16 条,键=name)——游戏系统赠送的非购买单位
+  与奇遇伙伴,与纯角色分型(命名依据见 SYSTEM_UNITS 段注)。
+- ``ALL_UNITS`` / ``ALL_UNIT_NAMES``:虚拟并集(实例 63+16=79;名字集合 77 名
   ——多档同名在名字侧去重)——遍历全部单位与反扫词表等消费点统一走它,
   零拼接。
 
@@ -368,30 +368,32 @@ class SystemUnit:
     rightmost: bool = True
 
 
-# 人工维护段(实机采集溯源,生成器不产);dict 键 = name(构造约定保证一致)。
+# 人工维护段(生成器不产);dict 键 = name(构造约定保证一致)。
 SYSTEM_UNITS: dict[str, SystemUnit] = {
-    # 佩佩:投资策略族召唤(招财狗/溜佩佩/佩佩驾到/佩佩客串等;plaza API 不列
-    # 召唤单位 → 无官方 art,模板 = 现场采集 character_avatar/佩佩/raw.png 实拍)。
+    # 佩佩:投资策略族召唤(招财狗/溜佩佩/佩佩驾到/佩佩客串等)。
     '佩佩': SystemUnit(name='佩佩', source='live:招财狗/溜佩佩族召唤'),
     # 狸小虎/狸小龙:投资策略「龙虎兄弟狸」送双狸猫(弟弟狸小虎=蓝/哥哥狸小龙=红,
     # 同造型异色 → 识别走色相仲裁区分);纯增益填充位,效果=【随便骰子】。
     '狸小虎': SystemUnit(name='狸小虎', source='live:龙虎兄弟狸'),
     '狸小龙': SystemUnit(name='狸小龙', source='live:龙虎兄弟狸'),
-    # 狸职狸狸:投资策略「狸职手续」(id 204001)发放的 3 个穿 1 件简易装备的
-    # 【狸狸】(三只各带 1 件装备恒占最右格);与蓝/红狸同造型,灰度 SIFT 会互撞
-    # ——已落同规格模板(净艺术区+掩码)消除。
+    # 狸职狸狸:投资策略「狸职手续」(id 204001)发放的 3 个穿 1 件简易装备的【狸狸】
+    # (三只各带 1 件装备恒占最右格);模板库收录同族 3 形态变体统一归本名。
     '狸职狸狸': SystemUnit(name='狸职狸狸', source='live:狸职手续204001'),
-    # 姵姵:投资卡「孪生姵姵」(id 302501)发放对象,与佩佩同族。模板目录现无
-    # 「姵姵」→ 在册但识别不可达(SIFT 永不命中)为已知缺口,待实机现场采集
-    # 模板(佩佩先例 = 实拍)。
-    '姵姵': SystemUnit(name='姵姵', source='实机(live):孪生姵姵302501'),
-    # 杨叔:奇遇伙伴(每局随机一名同行;本员奇遇 =「机械支援计划」,局内效果
-    # 「我标注了一批机械支援的抵达节点,它们会接序到场」)。plaza API 不列
-    # 奇遇伙伴 → 无官方 art,模板 = 现场采集实拍(狸职狸狸同规格净艺术区+掩码)。
-    # 奇遇伙伴共享系统单位行为面(恒后台/占部署位/无羁绊);布局不恒最右
-    # (rightmost=False,见字段注)。
-    '杨叔': SystemUnit(name='杨叔', source='live:奇遇伙伴·机械支援计划',
-                       rightmost=False),
+    # 姵姵:投资策略「孪生姵姵」(id 302501)发放对象,官方原文「它看起来和你的佩佩一模一样」;
+    # 外观与佩佩完全相同,画面识别直接按「佩佩」处理,不另建重复模板以免 SIFT 互撞。
+    '姵姵': SystemUnit(name='姵姵', source='孪生姵姵302501(与佩佩同外观)'),
+    # 奇遇伙伴(每局随机一名同行;共享系统单位行为面,布局不恒最右 → rightmost=False):
+    '三月兔': SystemUnit(name='三月兔', source='奇遇伙伴', rightmost=False),
+    '汪汪丹': SystemUnit(name='汪汪丹', source='奇遇伙伴', rightmost=False),
+    '姬奇猫': SystemUnit(name='姬奇猫', source='奇遇伙伴', rightmost=False),
+    '杨叔': SystemUnit(name='杨叔', source='live:奇遇伙伴·机械支援计划', rightmost=False),
+    '周天鸽': SystemUnit(name='周天鸽', source='奇遇伙伴', rightmost=False),
+    '菇菇兔': SystemUnit(name='菇菇兔', source='奇遇伙伴', rightmost=False),
+    '不死狼': SystemUnit(name='不死狼', source='奇遇伙伴', rightmost=False),
+    '泡泡狼': SystemUnit(name='泡泡狼', source='奇遇伙伴', rightmost=False),
+    '绯绯狐': SystemUnit(name='绯绯狐', source='奇遇伙伴', rightmost=False),
+    '绷带猫': SystemUnit(name='绷带猫', source='奇遇伙伴', rightmost=False),
+    '珠珠鱼': SystemUnit(name='珠珠鱼', source='奇遇伙伴', rightmost=False),
 }
 
 # ===== 派生集合(模块加载时派生;遍历/词表消费点统一走虚拟集合,零拼接) =====

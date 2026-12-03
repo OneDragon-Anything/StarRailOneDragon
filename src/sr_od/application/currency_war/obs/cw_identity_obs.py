@@ -506,9 +506,9 @@ def identify_slots(
         # P4R4 漏斗批:变体主档集可由调用方注入(全库口径)——漏斗传的是
         # 缩小子集模板字典,子集内推导会漏「主档在子集、变体不在」的拒收
         # 判定 → live_only 语义必须恒基于全库(默认 None = 从传入 templates
-        # 推导,旧调用零变化)。
+        # 推导,旧调用零变化)。系统单位变体全为同域棋盘头像,不进拒收集。
         _has_variant = variant_keys if variant_keys is not None else \
-            {k.split('#')[0] for k in templates if '#' in k}
+            _full_variant_keys(templates)
     for slot_idx, rect in slots:
         if center_gate:
             crop, avatar_id, inliers = _identify_center_gated(
@@ -904,10 +904,9 @@ def check_system_unit_layout(
     ``obs_conflict('layout_mismatch_by_system_unit')``(节流 300s)。
 
     与空槽签名法交叉实证过(三触发帧狸猫@1329/1467 只与 8 格自洽)。纯读
-    best-effort,失败不抛。姵姵暂无模板条目(SYSTEM_UNITS 在册、识别不可达
-    已知缺口)→ 现覆盖有模板成员。恒最右假定只对 ``SystemUnit.rightmost``
-    为 True 的成员成立(奇遇伙伴不恒最右,右邻格可留空)→ 非 rightmost
-    成员不进本自检,防对伙伴误报布局冲突。
+    best-effort,失败不抛。姵姵外观与佩佩相同,识别走佩佩条目。恒最右假定只对
+    ``SystemUnit.rightmost`` 为 True 的成员成立(奇遇伙伴不恒最右,右邻格可留空)→
+    非 rightmost 成员不进本自检,防对伙伴误报布局冲突。
     ``back_hits`` = 后排命中对(``(槽号, Unit)``;只消费 char_id,槽位不覆盖)。
     """
     import time as _time
@@ -1300,8 +1299,13 @@ def _sub_templates(templates: AvatarTemplates,
 
 
 def _full_variant_keys(templates: AvatarTemplates) -> set[str]:
-    """全库变体主档集(子集模板下 live_only 判定的正确口径)。"""
-    return {k.split('#')[0] for k in templates if '#' in k}
+    """全库有现场变体的正式角色主档集(子集模板下 live_only 判定的正确口径)。
+
+    系统单位(SYSTEM_UNIT_ROSTER)的多变体(如狸职狸狸同族多形态)全部是同域棋盘头像,
+    不存在主档跨域问题,排除在外以免命中主档时被 live_only 误拒。
+    """
+    return {k.split('#')[0] for k in templates
+            if '#' in k and k.split('#')[0] not in SYSTEM_UNIT_ROSTER}
 
 
 def identify_slots_tiered(

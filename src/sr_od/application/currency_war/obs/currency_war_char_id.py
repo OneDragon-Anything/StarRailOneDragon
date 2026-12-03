@@ -62,24 +62,21 @@ AvatarTemplates = dict[str, tuple[MatLike, tuple, np.ndarray]]
 """{char_id: (gray, keypoints, descriptors)}"""
 
 
+#: 带透明通道的 4 通道 PNG 模板压平背景灰度(游戏棋盘角色卡底色约 35 级深灰,
+#: 压平到同亮度底色可使人物轮廓边缘梯度方向与游戏卡片一致,实测内点显著高于亮灰底)。
+_RGBA_BG_GRAY: int = 35
+
+
 def load_avatar_templates(avatar_dir: Path) -> AvatarTemplates:
     """加载目录下所有角色头像模板,预计算 SIFT 关键点/描述子。
 
-    模板文件:每角色目录 ``raw.png``(主模板,官方图鉴 art)+ 可选变体
-    ``raw_*.png``(现场采集 art,如商店卡立绘与图鉴 pose 不同时补采样;
-    键带 ``#k`` 后缀,识别返回时剥离——见 ``identify_character`` 返回值)。
-    run20 停机事故实证:开拓者·欢愉图鉴 art 对商店卡仅 5 内点
-    (阈值 10),玩家名遮挡卡名时 SIFT 是唯一通道 → 变体机制必要。
-
-    若同目录存在 ``mask.png``(官方库烘焙产物,alpha 二值掩码),SIFT 只在掩码区提特征
-    (背景色不进描述子;做法见烘焙生成器 skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py)。无 mask 则全图(旧手采库兼容)。
-
-    **变体模板逐文件掩码**:变体 ``raw_<域>.png`` 优先读同目录
-    ``mask_<域>.png``(如 ``raw_board.png`` ↔ ``mask_board.png``),缺失再退 ``mask.png``
-    (形状须与该文件一致,不一致按无掩码)。根因:``mask.png`` 尺寸只配主档 ``raw.png``,
-    变体形状必然失配 → 变体曾整体无掩码入库,卡框/角标等**跨卡恒定的 UI 铬特征**进描述子,
-    在任意同域裁片上互撞(那刻夏被 艾丝妲 board 变体的卡框内点 13 抬成歧义假拒,实测)。
-    ``银枝/mask_plaza.png`` 是该约定的既有资产(此前加载器从未读过)。
+    模板文件:每角色目录 ``raw.png``(主模板)+ 可选变体 ``raw_*.png``
+    (键带 ``#k`` 后缀,识别返回时剥离——见 ``identify_character`` 返回值)。
+    支持两种模板格式:
+    - 4 通道 BGRA PNG(带原生透明通道):透明区按 alpha 压平到深灰卡片底
+      (:data:`_RGBA_BG_GRAY`)再转灰度;未配显式 ``mask*.png`` 时自动用
+      ``alpha > 128`` 作为 SIFT 掩码(仅在人物不透明区提特征);
+    - 3 通道 BGR PNG:若有同尺寸 ``mask*.png`` 则在掩码区提特征,无则全图。
     """
     templates: AvatarTemplates = {}
     for child in sorted(avatar_dir.iterdir()):
@@ -88,16 +85,27 @@ def load_avatar_templates(avatar_dir: Path) -> AvatarTemplates:
         variant_idx = 0
         for raw in sorted(child.glob('raw*.png')):
             if raw.stem != 'raw' and (not raw.name.startswith('raw_') or 'bak' in raw.stem):
-                continue   # raw_bak*.png 等备份文件不进库;变体=raw_*.png(现场采样)
-            img = cv2.imdecode(np.fromfile(str(raw), dtype=np.uint8), cv2.IMREAD_COLOR)
+                continue   # raw_bak*.png 等备份文件不进库;变体=raw_*.png
+            img = cv2.imdecode(np.fromfile(str(raw), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
             if img is None:
                 continue
-            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            alpha_mask: MatLike | None = None
+            if img.ndim == 3 and img.shape[2] == 4:
+                bgr = img[:, :, :3].astype(np.float32)
+                alpha = img[:, :, 3]
+                a = alpha[:, :, None].astype(np.float32) / 255.0
+                comp = (bgr * a + _RGBA_BG_GRAY * (1.0 - a)).astype(np.uint8)
+                gray = cv2.cvtColor(comp, cv2.COLOR_BGR2GRAY)
+                alpha_mask = np.where(alpha > 128, 255, 0).astype(np.uint8)
+            elif img.ndim == 3:
+                gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            else:
+                gray = img
             mask_file = (child / 'mask.png' if raw.stem == 'raw'
                          else child / f'mask_{raw.stem.removeprefix("raw_")}.png')
             if not mask_file.is_file():
                 mask_file = child / 'mask.png'   # 变体无专属掩码 → 退主档掩码(形状仍须匹配)
-            mask = None
+            mask = alpha_mask
             if mask_file.is_file():
                 m = cv2.imdecode(np.fromfile(str(mask_file), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
                 if m is not None and m.shape == gray.shape:
