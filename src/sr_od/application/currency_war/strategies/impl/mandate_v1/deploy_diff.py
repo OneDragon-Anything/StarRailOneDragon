@@ -83,8 +83,8 @@ def deploy_diff_actions(
         # —— 1. 换星直卖(同名异星对两步之一:场上低星直卖,低星不
         #    进 bench——名字 ∈ target 名集 → 档 1 备战位同名牌永不
         #    先卖 → bench 席位死锁;D3-3)——
-        for row_list, domain, _base in ((f_state[0], 'front', 1),
-                                       (b_state[0], 'back', 1)):
+        for row_list, domain in ((f_state[0], 'front'),
+                                 (b_state[0], 'back')):
             for i, cell in enumerate(row_list):
                 if cell is None or cell[0] not in target:
                     continue
@@ -95,10 +95,8 @@ def deploy_diff_actions(
                 if not any(bc is not None and bc[0] == cell[0]
                            and bc[1] == t_star for bc in bench_state[0]):
                     continue
-                idx = (i if domain == 'front'
-                       else len(f_state[0]) + i)
                 out.append(CwActionSellDeployedParam(
-                    deployed_idx=idx, reason='deploy_star_swap',
+                    row=domain, slot=i + 1, reason='deploy_star_swap',
                     back_slot_count=_back_slot_count))
                 row_list[i] = None
                 acted = True
@@ -258,7 +256,7 @@ def _place_missing(target, front: list, back: list, bench: list,
         if occ is not None and _fresh_ok(occ, fresh):
             continue
         out.append(CwActionMoveUnitParam(
-            src_domain='bench', src_slot=src,
+            src_domain='bench', src_slot=src + 1,
             dst_domain=row, dst_slot=slot, reason='deploy_diff_place',
             back_slot_count=back_slot_count))
         moved = bench[src]
@@ -320,7 +318,7 @@ def _disembark_extra(target, front: list, back: list, bench: list,
                 continue
             out.append(CwActionMoveUnitParam(
                 src_domain=src_domain, src_slot=i + 1,
-                dst_domain='bench', dst_slot=free,
+                dst_domain='bench', dst_slot=free + 1,
                 reason='deploy_diff_disembark',
                 back_slot_count=back_slot_count))
             bench[free] = cell

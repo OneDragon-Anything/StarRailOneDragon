@@ -43,14 +43,14 @@ _TRANSFORMED_STAR: int = 1
 
 def _slot_of(bench_slots: list, front_slots: list, back_slots: list,
              domain: str, slot: int) -> tuple[list, int] | None:
-    """域/槽(基随域)→ (工作列表, 0 基下标) 换算;非法域/越界 → None。
+    """域/槽(三域统一 1 基)→ (工作列表, 0 基下标) 换算;非法域/越界 → None。
 
-    front/back 基 1(排内画面槽号),bench 基 0(状态容器槽位表下标)——
+    front/back/bench 一律 1 基(画面物理槽号)——
     单坐标系声明见 ``CwActionMoveUnitParam``。"""
     if domain == 'bench':
-        if not 0 <= slot < len(bench_slots):
+        if not 1 <= slot <= len(bench_slots):
             return None
-        return bench_slots, slot
+        return bench_slots, slot - 1
     if domain == 'front':
         if not 1 <= slot <= len(front_slots):
             return None

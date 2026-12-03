@@ -43,12 +43,13 @@ if TYPE_CHECKING:
 
 
 def _unit_name_at(gs: GameState, domain: str, slot: int) -> str | None:
-    """从当前对局状态按域和槽位反查角色名，查不到或槽位为空返回 None。"""
+    """从当前对局状态按域和 1 基槽位反查角色名，查不到或槽位为空返回 None。"""
+    idx = slot - 1
     if domain == 'bench':
         bview = gs.bench.value
-        if bview is None or not 0 <= slot < len(bview.slots):
+        if bview is None or not 0 <= idx < len(bview.slots):
             return None
-        b = bview.slots[slot]
+        b = bview.slots[idx]
         if b.kind == 'unit' and b.unit is not None:
             return b.unit.char_id
         return None
@@ -56,7 +57,6 @@ def _unit_name_at(gs: GameState, domain: str, slot: int) -> str | None:
     if dview is None:
         return None
     slots = dview.front_slots if domain == 'front' else dview.back_slots
-    idx = slot - 1
     if not 0 <= idx < len(slots):
         return None
     u = slots[idx]
@@ -96,20 +96,18 @@ class CwActionMoveUnitOp(CwOperation):
     起点:货币战争-备战画面(动作执行时);终点:拖动一个角色到目标位;动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
 
     参数面(词表 CwActionMoveUnitParam 为单一源):四元组载荷
-    (src_domain/src_slot/dst_domain/dst_slot,bench 0 基、front/back
-    排内 1 基画面槽号)+ back_slot_count(后排槽位画面物理总数 6-9,
-    src/dst 域均非 back 时忽略,可省缺省 6;直调后排槽按当帧 extras
-    deploy_cap−4 传)+ reason/expect(归因记录与代际防线,词表 docstring
-    申报)+ force(是否允许强制部署,默认 False:按当前对局状态反查角色
-    前后台站位限制,将仅前台角色放到后台或仅后台角色放到前台时直接返回
-    失败不拖拽,传 True 跳过校验强制拖拽)。记账 = 槽位反查产物形态
-    (记账路径总契约第三适用者,词表 docstring 申报)。
+    (src_domain/src_slot/dst_domain/dst_slot,三域一律 1 基画面物理
+    槽号:front 1-4 / back 1-N / bench 1-9)+ back_slot_count(后排槽位
+    画面物理总数 6-9,src/dst 域均非 back 时忽略,可省缺省 6;直调后排
+    槽按当帧 extras deploy_cap−4 传)+ reason/expect(归因记录与代际
+    防线,词表 docstring 申报)+ force(是否允许强制部署,默认 False:按
+    当前对局状态反查角色前后台站位限制,将仅前台角色放到后台或仅后台
+    角色放到前台时直接返回失败不拖拽,传 True 跳过校验强制拖拽)。记账 =
+    槽位反查产物形态(记账路径总契约第三适用者,词表 docstring 申报)。
 
-    与 DragCwChar(operations/actions 域,通用拖拽原语)基差异:其
-    from_idx/to_idx 恒 1 基画面物理槽位(不分域);本 op 四元组按域分基
-    (bench 0 基槽位表下标 / front·back 排内 1 基画面槽号)——同族拖动
-    动作两类基不同,跨类传参先对表,勿互填参数(DragCwChar 类 docstring
-    已有对称声明)。
+    与 DragCwChar(operations/actions 域,通用拖拽原语)坐标系一致:三域
+    slot 均恒为 1 基画面物理槽位(与 extras 的 front_line/back_line/
+    bench.slots 同基零换算)。
 
     :param param: 统一拖动动作参数(字段语义与取值时机见词表类 docstring)。
     :param env: 备战域执行环境(代码内组装传入;可省 = 缺省 None,本 op
@@ -131,19 +129,19 @@ class CwActionMoveUnitOp(CwOperation):
     def run(self) -> OperationRoundResult:
         """统一拖动:源点位 → 目标点位机械拖拽。
 
-        执行坐标边(op 自持):bench = 备战栏 area 序(状态容器下标 =
-        area 序,0 基)/ front = 前排 area 序(排内 1 基画面槽号 - 1)/
-        back = back_slot_count 布局档 area 序(扩格 7-9 槽按档位表解析)。
-        静态合法域(bench 0-8 / front 1-4 / back 1-画面后排槽数;域枚举
+        执行坐标边(op 自持):三域一律 1 基物理槽位,索引 ``pts[slot - 1]``——
+        bench = 备战栏 area 序(1-9)/ front = 前排 area 序(1-4)/
+        back = back_slot_count 布局档 area 序(1-N,扩格 7-9 槽按档位表解析)。
+        静态合法域(bench 1-9 / front 1-4 / back 1-画面后排槽数;域枚举
         外)守卫断言 AssertionError 响亮暴露零拖拽(越界 fail-closed;
-        负下标回环 = 静默错点同防,下界显式闭合)。
+        零值/负下标回环 = 静默错点同防,下界显式闭合)。
         """
         action: CwActionMoveUnitParam = self.param
         from sr_od.application.currency_war.obs.cw_back_layout import (
             _layout_prefixes,
         )
         # —— 守卫断言(参数语义唯一所有者 = op;违法响亮暴露零拖拽,
-        # 禁兜底坐标/禁负下标回环静默错点)——
+        # 禁兜底坐标/禁零值或负下标回环静默错点)——
         back_needed = 'back' in (action.src_domain, action.dst_domain)
         if back_needed and action.back_slot_count not in _layout_prefixes():
             raise AssertionError(
@@ -153,11 +151,11 @@ class CwActionMoveUnitOp(CwOperation):
         def _pt(domain: str, slot: int):
             if domain == 'bench':
                 pts = row_area_centers(self.ctx, '备战栏')
-                if not 0 <= slot < len(pts):
+                if not 1 <= slot <= len(pts):
                     raise AssertionError(
                         f'CwActionMoveUnitParam bench slot={slot} 越界'
-                        f'(0-{len(pts) - 1})')
-                return pts[slot]
+                        f'(1-{len(pts)})')
+                return pts[slot - 1]
             if domain == 'front':
                 pts = row_area_centers(self.ctx, '前排')
                 if not 1 <= slot <= len(pts):

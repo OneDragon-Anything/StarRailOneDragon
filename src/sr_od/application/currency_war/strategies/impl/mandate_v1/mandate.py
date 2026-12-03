@@ -351,25 +351,23 @@ def _bench_container_idx_by_compact(state: GameState, pos: int) -> int | None:
     return None
 
 
-def _deployed_container_idx(state: GameState, victim: Unit) -> int | None:
-    """动作发出面状态容器下标解析·deployed 域(条目对位:生产链 = 同帧同对象
-    身份相等,测试/合成链等值重建兜底;前排命中 = 下标 0-3,后排 = 4+
-    排内 1 基〔SellDeployed 坐标域扩展:值域随 back_capacity_of 动态
-    6-9,扩格帧后排 7-9 可寻址,旧定长 10 截断退役〕;失配 None =
+def _deployed_container_idx(state: GameState,
+                            victim: Unit) -> tuple[str, int] | None:
+    """动作发出面状态容器槽位解析·deployed 域(条目对位:生产链 = 同帧
+    同对象身份相等,测试/合成链等值重建兜底;返回 ``(row, slot)``——
+    row ∈ {'front', 'back'},slot 为排内 1 基画面槽号〔front 1-4 /
+    back 1-N,N 随 back_capacity_of 动态 6-9〕;失配 None =
     fail-closed 跳过)。
     场上同名唯一性不变量下,值相等对位与旧 (身份,槽号) 键等价。"""
-    from sr_od.application.currency_war.kernel.cw_exec_state import (
-        DEPLOYED_FRONT_CAPACITY,
-    )
     view = state.deployed.value
     if view is None or victim is None:
         return None
     for i, u in enumerate(view.front_slots or []):
         if u is victim or (u is not None and u == victim):
-            return i
+            return ('front', i + 1)
     for j, u in enumerate(view.back_slots or []):
         if u is victim or (u is not None and u == victim):
-            return DEPLOYED_FRONT_CAPACITY + j
+            return ('back', j + 1)
     return None
 
 
@@ -779,7 +777,7 @@ def run_mandate(frame: MandateFrame,
                 _count('overflow_clear_sell_stale_idx')
                 return []
             _count('overflow_clear_sell')
-            return [Emitted(CwActionSellBenchParam(bench_idx=_vidx,
+            return [Emitted(CwActionSellBenchParam(slot=_vidx + 1,
                                       reason='m4_fuel_sell'), True,
                             'm4_fuel_sell')]
         _count('overflow_no_fuel')
@@ -869,7 +867,7 @@ def run_mandate(frame: MandateFrame,
                 record_round_sold(session, state, _t1_name_of.get(_s, ''))
                 if _t1_name_of.get(_s, '') in _dp_release:
                     _count('dead_pair_exit_sold_interest')
-                out.append(Emitted(CwActionSellBenchParam(bench_idx=_vidx,
+                out.append(Emitted(CwActionSellBenchParam(slot=_vidx + 1,
                                              reason='interest_prep'), True,
                                    'interest_prep'))
             _count('t1_interest_prep_emit')
@@ -969,7 +967,7 @@ def run_mandate(frame: MandateFrame,
                         # fail-closed 终止环(重放必再失败,同 no_fuel 形态)。
                         no_fuel = True
                         break
-                    out.append(Emitted(CwActionSellBenchParam(bench_idx=_vidx,
+                    out.append(Emitted(CwActionSellBenchParam(slot=_vidx + 1,
                                                  reason='m4_fuel_sell'), True,
                                        'm4_fuel_sell'))
                     bench = [b for b in bench if b is not victim]

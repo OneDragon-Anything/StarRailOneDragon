@@ -147,7 +147,7 @@ def _fmt_action(a: 'Action') -> str:
     if isinstance(a, CwActionRefreshShopParam):
         return 'Refresh'
     if isinstance(a, CwActionSellBenchParam):
-        return f'Sell(bench{a.bench_idx})'
+        return f'Sell(bench{a.slot})'
     return type(a).__name__
 
 

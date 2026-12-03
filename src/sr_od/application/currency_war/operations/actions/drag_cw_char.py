@@ -54,9 +54,8 @@ class DragCwChar(CwOperation):
     构造期校验 1-99;直接取自 extras front_line / back_line / bench.slots 元素的
     ``slot`` 字段,零换算。取值时机 = 调用方按当帧读数传参(本 op 零读屏不现读,坐标
     新鲜度纪律归调用方)。
-    与 CwActionMoveUnitOp(cw_op 域)基差异:其 bench 参数为 0 基状态容器
-    下标、front/back 为排内 1 基画面槽号——同族拖动动作两类基不同,跨类传参
-    前先对表,勿以本 op 口径直填其参数(反之亦然)。back 声明纪律的差异
+    与 CwActionMoveUnitOp(cw_op 域)坐标系一致:三域(front/back/bench)
+    均恒为 1 基画面物理槽位。back 声明纪律的差异
     (仅本 op 侧,MoveUnit 侧不动):MoveUnit 的 back_slot_count 缺省 6——
     其调用方是框架发出点(恒戳当帧真值),缺省只是签名兼容;本 op 主要受众
     是 MCP 直调 agent,缺省 6 会把「没传」静默解释成 6 格,恰复活基线骑界

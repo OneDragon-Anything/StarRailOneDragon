@@ -6,11 +6,10 @@
 运行时元组 + ``action_key`` 幂等键函数同居此处;原族B 词表
 (kernel/cw_prep_actions,物理槽位 1 基)已停用,该模块现仅承载
 备战观察视图 PrepObservation 与采晶矿挑选 kernel 纯函数。坐标系裁定 =
-状态容器槽位表下标(族A 口径,0 基)——动作发出面从状态容器槽位表
-读口直接取下标构造动作;物理槽位号仅存观察写入边与执行坐标边两边界
-(物理槽位→槽位表下标换算归执行边纯函数)。例外 = 坐标参数化机械动作
-(开件三类 OpenBox/OpenTome/OpenBookcard):row/slot 字段按定义 =
-画面物理排槽位 1 基(执行器拖点直取画面 area;字段注释逐类声明)。
+画面物理槽位 1 基(SellBench/SellDeployed/MoveUnit/开件三类等按位置指
+东西的动作参数一律从 1 数,字段名统一用 slot/src_slot/dst_slot,与画面
+area 序及 MCP extras 读数同基;上报层转 0 基 ``slot - 1`` 索引状态容器
+槽位表)。
 穿装与工具原子两类已升级「动态坐标显式传 + row/slot 半固定」形态
 (CwActionWearEquipParam:src_cx/src_cy;工具原子类:tool_cx/tool_cy
 源坐标,equip 模式另带 tgt_cx/tgt_cy 目标坐标——坐标伴随域
@@ -142,22 +141,18 @@ class ShopCard:
 #    「索引/槽位字段必须带定义注释」的正文展开)──────────────────────────
 #
 # 注释模板(三行,坐标系/取值时机必填;防线字段另加写入端):
-#   bench_idx: int
+#   slot: int
 #   # [索引定义] 坐标系: <哪个状态容器的下标 / 画面物理槽位及基>
 #   #            取值时机: <生成期快照(执行期重校验,见 expect) | 生成期=执行期(恒稳) | 事务前快照 | 执行期现读>
 #   #            写入端: <发出点函数/模块>(仅 expect/锚定类防线字段必填)
 #
-# 坐标系(unified-action-factory 归一后单一):bench/deployed 域动作携**状态容器槽位表
-# 下标**(bench = BenchView.slots 下标 / deployed = DeployedView 子表下标,
-# 恒稳——生成期索引 = 执行期索引);动作发出面从状态容器读口
-# (bench_view_slots_of/deployed_rows_of 系)直接取下标构造动作。
-# 画面物理槽位号(1 基)仅存两边界:①观察写入边(observe/reconcile
-# 读链直产 (槽号, Unit) 对);②执行坐标边(deployed 下标→(排,排内
-# 槽号)固定双射内联算术,0-3=前排 1-4 / 4-9=后排 1-6)。坐标参数化
-# 机械动作(开件三类,见备战域节)的 row/slot 字段 = 画面物理排槽位,
-# 属动作参数定义,不在换算边适用范围(穿装 CwActionWearEquipParam 与
-# 工具原子类已升级「动态坐标显式传 + row/slot 半固定」形态,显式坐标
-# = 1080p,不经换算边)。
+# 坐标系(全域 1 基 slot):bench/deployed 域动作(SellBench/SellDeployed/
+# MoveUnit/开件三类)按位置指东西的槽位字段一律 1 基画面物理槽位
+# (bench 1-9 / front 1-4 / back 1-N,与 screen_info area 序及 extras 读数
+# 同基;槽位表恒稳——生成期槽号 = 执行期槽号,卖出/移位置 empty/None
+# 不移位;上报层转 0 基 ``slot - 1`` 索引状态容器 BenchView.slots /
+# DeployedView 子表)。穿装 CwActionWearEquipParam 与工具原子类已升级
+# 「动态坐标显式传 + row/slot 半固定」形态(显式坐标 = 1080p,不经换算边)。
 
 # ``route_tag`` 字段契约(原 CwAction 基类唯一字段,摊平后逐动作类重声明):
 # 策略内部路由键(发出分支的构造事实,不随时间漂移、不维护状态),只回答
@@ -181,7 +176,9 @@ class CwActionBuyCardParam:
 class CwActionSellBenchParam:
     """bench 卖出动作。
 
-    [坐标系] bench_idx = bench 槽位表下标 0-8(定长 9 槽)。
+    [坐标系] slot = 备战栏物理槽位 1-9(1 基,定长 9 槽;对应状态容器
+    ``BenchView.slots[slot - 1]``,与 ``CwSellBenchBySlot.slot`` 及
+    ``extras.bench.slots`` 同基零换算)。
 
     sim↔生产账本 income 对齐:sim 侧卖出回金按
     ``cost`` 1:1(cw_sim L630);生产真值 = ``sell_refund(star, cost)``
@@ -206,9 +203,9 @@ class CwActionSellBenchParam:
     并入停用,expect+income 写端校验并入上述两文件)。
 
     [记账路径总契约(第五适用者;契约正文 = action-op.md「记账路径总契约」
-    条款)]:本族对象住槽位表不住坐标伴随域,记账键 = bench_idx 槽位
-    下标、记账载荷 = 槽位反查产物/状态推导名(卖出单位身份/星级/退款 =
-    按 idx 反查槽现任单位;装备回收 = 反查产物单位的 ``sold.equips``
+    条款)]:本族对象住槽位表不住坐标伴随域,记账键 = slot 备战栏 1 基
+    槽位号、记账载荷 = 槽位反查产物/状态推导名(卖出单位身份/星级/退款 =
+    按 slot - 1 反查槽现任单位;装备回收 = 反查产物单位的 ``sold.equips``
     载体字段——bench 单位 equips 结构性恒空:身份识别链构造 Unit 恒
     equips=[] + bench 读取路径零装备回填 + 穿戴面只作用于 deployed 域,
     回收分支现役休眠,bench 装备若成游戏事实自动激活);溢出分支
@@ -227,11 +224,11 @@ class CwActionSellBenchParam:
     备战画面档(单件会话直调场景 op 跑在备战画面语义正确)。
 
     ``from_dict`` = MCP run_operation JSON 通道构造(共享形态单一源 =
-    ``cw_vocab.action_param_from_dict``);零新增字段 → 旧帧/旧序列化
-    数据零兼容问题。
+    ``cw_vocab.action_param_from_dict``)。
     """
-    bench_idx: int
-    # [索引定义] 坐标系: bench 槽位表下标 0-8(定长 9 槽,空槽 empty)
+    slot: int
+    # [索引定义] 坐标系: 备战栏物理槽位 1-9(1 基,定长 9 槽,对应
+    #             BenchView.slots[slot - 1],空槽 empty)
     #             取值时机: 生成期=执行期(槽位表恒稳,卖出置 empty 不移位);
     #             yield plan 卖步骤 bench 支 = 跨帧队列消化形态,陈旧由
     #             发出点按名现读重推导 fail-closed(记账路径总契约②,
@@ -424,20 +421,20 @@ class CwActionPickEventParam:
 class CwActionSellDeployedParam:
     """卖场上单位(deployed 生命周期开口;不再'只增不减')——契约包 C1。
 
-    [坐标系] deployed_idx = 前排 0-3 / 后排 4+(排内 1 基槽号——
-    SellDeployed 坐标域扩展,unified-deploy-order §4 D4-2:值域随
-    ``back_capacity_of`` 动态 6-9,扩格帧后排 7-9 可直卖;空槽 None,
-    卖出置 None 不移位——索引跨动作组恒稳)。
+    [坐标系] ``(row, slot)`` 排内 1 基画面物理槽位:``row ∈ {'front', 'back'}``,
+    ``slot`` 为排内 1 基槽号(前排 1-4 / 后排 1-N,N 随 ``back_capacity_of``
+    动态 6-9,扩格帧后排 7-9 可直卖;空槽 None,卖出置 None 不移位——
+    索引跨动作组恒稳)。
 
     [记账路径总契约(第四适用者;契约正文 = action-op.md「记账路径总契约」
-    条款)]:本族对象住槽位表不住坐标伴随域,记账键 = deployed_idx 槽位
-    下标、记账载荷 = 槽位反查产物/状态推导名(卖出单位身份/星级/退款 =
-    按 idx 反查槽现任单位;卸装件回收 = 反查产物单位的 ``sold.equips``
-    载体字段——单位对象本身即其携带装备的权威)。「槽位反查」无表形态
-    第二例(MoveUnit 第一例);名称字段零新增(无 item_name/char_name
-    形态),宪法③(名称字段 = 语义参数)对本 op = 空集成立;``expect`` =
-    提案代际防线字段(防线写入端:现役生产发出点恒缺省 ''——填参完整性
-    归提案代际防线批核),非名称语义参数。
+    条款)]:本族对象住槽位表不住坐标伴随域,记账键 = ``(row, slot)`` 1 基
+    槽位、记账载荷 = 槽位反查产物/状态推导名(卖出单位身份/星级/退款 =
+    按 row 选子表、按 ``slot - 1`` 反查槽现任单位;卸装件回收 = 反查产物
+    单位的 ``sold.equips`` 载体字段——单位对象本身即其携带装备的权威)。
+    「槽位反查」无表形态第二例(MoveUnit 第一例);名称字段零新增(无
+    item_name/char_name 形态),宪法③(名称字段 = 语义参数)对本 op = 空集
+    成立;``expect`` = 提案代际防线字段(防线写入端:现役生产发出点恒缺省
+    ''——填参完整性归提案代际防线批核),非名称语义参数。
 
     [交替机制申报] 卖出 aftermath(卸装件回库存)= 装备纯增长方向 =
     穿装批 A1 假设辖域——``cw4_equip_xy_pending`` 零置位端(置位端
@@ -445,30 +442,34 @@ class CwActionSellDeployedParam:
     置位端回退机制零新增);场上摘槽/回金与坐标伴随域零交集。
 
     ``from_dict`` = MCP run_operation JSON 通道构造(共享形态单一源 =
-    ``cw_vocab.action_param_from_dict``);旧帧/旧序列化数据缺
-    back_slot_count 键落缺省 6,历史 deployed_idx ≤ 9 值域全兼容。
+    ``cw_vocab.action_param_from_dict``);缺 back_slot_count 键落缺省 6。
 
     [索引/坐标定义]
-    - deployed_idx: 坐标系 = deployed 视图统一槽位表下标(前排 0-3 /
-      后排 4+ 排内 1 基,固定双射内联算术——DeployedView 类 docstring);
+    - row: 坐标系 = 上阵排别('front' 前排 / 'back' 后排,画面物理排);
+      取值时机 = 生成期=执行期恒稳。
+    - slot: 坐标系 = 排内画面物理槽位 1 基(front 1-4 / back 1-N,对应
+      DeployedView 子表 ``front_slots[slot - 1]`` / ``back_slots[slot - 1]``);
       取值时机 = 生成期=执行期恒稳(槽位表恒稳,卖出置 None 不移位);
       yield plan 卖步骤 = 跨帧队列消化形态,陈旧由发出点按名现读重推导
       + ``step.issued`` 执行失败出口承接(fail-closed)。
     - back_slot_count: 坐标系 = 后排槽位画面物理总数 n(值域 6-9 =
       obs.cw_back_layout._LAYOUT_PREFIX 键域);取值时机 = 生成期快照
-      (发出点 ``back_capacity_of(gs)`` 现读);deployed_idx < 4(前排
-      域)时忽略。
+      (发出点 ``back_capacity_of(gs)`` 现读);row == 'front'(前排域)时忽略。
     """
-    deployed_idx: int
-    # [索引定义] 坐标系: 前排 0-3 / 后排 4+ 排内 1 基(动态容量 6-9,
-    #             back_capacity_of 现读;旧定长 10 截断已随坐标域扩展退役)
+    row: str
+    # [索引定义] 坐标系: 上阵排别('front' 前排 / 'back' 后排,画面物理排)
+    #             取值时机: 生成期=执行期(槽位表恒稳,卖出置 None 不移位)
+    slot: int
+    # [索引定义] 坐标系: 排内画面物理槽位 1 基(front 1-4 / back 1-N,
+    #             N = back_capacity_of 现读 6-9,对应 DeployedView 子表
+    #             front_slots[slot - 1] / back_slots[slot - 1])
     #             取值时机: 生成期=执行期(槽位表恒稳,卖出置 None 不移位);
     #             yield plan 卖步骤 = 跨帧消化,发出点按名现读重推导
     #             fail-closed(记账路径总契约②,本类 docstring 申报)
     back_slot_count: int = 6
     # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
     #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
-    #             deployed_idx < 4(前排域)时忽略
+    #             row == 'front'(前排域)时忽略
     income: int | None = None  # 预期回金(sell_refund 口径;None=未标;记录非指令,同 CwActionSellBenchParam)
     reason: str = ''           # 账本 reason(如 'evict_replaced'/'plugin_recycle')
     expect: str = ''           # 遥测观测字段(降级:槽位恒稳后不再承担
@@ -492,9 +493,9 @@ class CwActionMoveUnitParam:
     语义全域统一 = 游戏规则:目标空 = 放置,有角色 = 交换)。
 
     [坐标系] 单坐标系四元组 ``(src_domain, src_slot, dst_domain,
-    dst_slot)``,域 ∈ {'front','back','bench'};front 槽 1-4 基 1 /
-    back 槽 1-N 动态基 1(N = ``back_capacity_of`` 现值 6-9)/ bench
-    槽 0-8 基 0(沿用 ``CwActionSellBenchParam.bench_idx`` 基 0)。
+    dst_slot)``,域 ∈ {'front','back','bench'};三域一律 1 基画面物理
+    槽位:front 1-4 / back 1-N 动态(N = ``back_capacity_of`` 现值 6-9)/
+    bench 1-9(与 ``DragCwChar`` / ``CwActionSellBenchParam.slot`` 同基)。
     越界 = fail-closed 拒发(执行 op 静态断言 + 上报口零写双防线)。
 
     能力全集:上场(bench→场上空槽)/ 换人(bench→场上占槽交换)/
@@ -507,8 +508,8 @@ class CwActionMoveUnitParam:
     ``GameState.board`` 读时按上阵行现算,无需载荷携带)。
 
     [记账路径总契约(第三适用者;契约正文 = action-op.md「记账路径总契约」
-    条款)]:本族对象住槽位表不住坐标伴随域,记账键 = 槽位下标、记账载荷 =
-    槽位反查产物(按下标反查槽现任单位,名称/星级/费用全状态推导)——
+    条款)]:本族对象住槽位表不住坐标伴随域,记账键 = 1 基槽位号、记账载荷 =
+    槽位反查产物(按 ``slot - 1`` 反查槽现任单位,名称/星级/费用全状态推导)——
     「槽位反查」= 总契约精神在本域的形态(槽位表本身即名称↔位置对照表,
     无需坐标伴随域反查);名称字段零消费,``expect`` = 提案代际防线字段
     (发出点写入、上报层 stale_proposal 拒单消费),非名称语义参数。
@@ -516,9 +517,10 @@ class CwActionMoveUnitParam:
     ``cw_vocab.action_param_from_dict``)。
 
     [索引/坐标定义]
-    - src_slot/dst_slot: 坐标系 = front 1-4 / back 1-N 动态 / bench 0-8
-      (基随域,bench 0 基;槽位表语义取值时机 = 生成期=执行期,槽位表
-      恒稳——卖出/移位置 None/empty 不移位)。
+    - src_slot/dst_slot: 坐标系 = 三域一律 1 基画面物理槽位(front 1-4 /
+      back 1-N 动态 / bench 1-9,对应状态容器槽位表 ``slot - 1``;槽位表
+      语义取值时机 = 生成期=执行期,槽位表恒稳——卖出/移位置 None/empty
+      不移位)。
     - back_slot_count: 坐标系 = 后排槽位画面物理总数 n(值域 6-9 =
       obs.cw_back_layout._LAYOUT_PREFIX 键域);取值时机 = 生成期快照
       (发出点 back_capacity_of(gs) 现读);src/dst 域均非 back 时忽略。
@@ -526,12 +528,12 @@ class CwActionMoveUnitParam:
     src_domain: str
     # 源域('front'|'back'|'bench')
     src_slot: int
-    # [索引定义] 坐标系: front 1-4 / back 1-N 动态 / bench 0-8(基 0)
+    # [索引定义] 坐标系: 三域一律 1 基画面物理槽位(front 1-4 / back 1-N 动态 / bench 1-9)
     #             取值时机: 生成期快照(发出点从状态容器读口现取;执行与
     #             上报按同一坐标直址,槽位表恒稳语义)
     dst_domain: str
     dst_slot: int
-    # [索引定义] 坐标系: 同 src_slot(域内 1 基,bench 例外 0 基)
+    # [索引定义] 坐标系: 同 src_slot(三域一律 1 基画面物理槽位)
     #             取值时机: 生成期快照
     back_slot_count: int = 6
     # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)

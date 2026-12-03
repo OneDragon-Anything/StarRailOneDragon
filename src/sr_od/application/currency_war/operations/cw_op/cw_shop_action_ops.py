@@ -146,7 +146,7 @@ def guard_proposal_vs_expected(action: Action, state: GameState) -> None:
     # 未执行该 import 即引用,UnboundLocalError(实机案例:
     # r2 席满卖人决策被守卫自身炸掉,触发买空店重进崩溃循环)。
     # P4 状态容器形:席位域 = BenchView.slots(BenchSlot),身份经 bench_slot_unit
-    # 解包读口取(动作 bench_idx = 状态容器下标,统一词表坐标系)。
+    # 解包读口取(动作 slot = 备战栏 1 基槽号 1-9,对应 BenchView.slots[slot - 1])。
     from sr_od.application.currency_war.kernel.cw_exec_state import (
         bench_slot_unit,
     )
@@ -166,8 +166,8 @@ def guard_proposal_vs_expected(action: Action, state: GameState) -> None:
         return
     if isinstance(action, CwActionSellBenchParam):
         _slots = bench_view_slots_of(state)
-        tgt = (_slots[action.bench_idx]
-               if 0 <= action.bench_idx < len(_slots) else None)
+        tgt = (_slots[action.slot - 1]
+               if 1 <= action.slot <= len(_slots) else None)
 
         def _cid(s) -> str:
             u = bench_slot_unit(s)
@@ -176,13 +176,13 @@ def guard_proposal_vs_expected(action: Action, state: GameState) -> None:
         if tgt is None:
             raise AssertionError(
                 f'[cw-shop][guard] CwActionSellBenchParam 提案指向空槽/越界:'
-                f'bench_idx={action.bench_idx} expect={action.expect!r} '
+                f'slot={action.slot} expect={action.expect!r} '
                 f'bench={[(_cid(s) if s is not None else None) for s in _slots]}'
                 '(策略器 bug:期望态无此对象)')
         if action.expect and _cid(tgt) != action.expect:
             raise AssertionError(
                 f'[cw-shop][guard] CwActionSellBenchParam 名-槽不一致:'
-                f'idx={action.bench_idx} expect={action.expect!r} '
+                f'slot={action.slot} expect={action.expect!r} '
                 f'实际={_cid(tgt)!r}'
                 '(策略器 bug:跨代际提案)')
 

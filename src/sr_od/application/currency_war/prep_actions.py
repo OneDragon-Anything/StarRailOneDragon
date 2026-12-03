@@ -28,20 +28,14 @@ reconcile 对账;执行回执 ``(progressed, detail)`` 已停用,
   本动作未发出,机械部分完成后返回主循环重观察重决策;
 - 执行异常 → 异常上抛(Director 上抛 = 本环 fail,外层 op retry 接管)。
 
-slot 语义(unified-action-factory 统一后):席位域动作(CwActionSellBenchParam/
-CwActionSellDeployedParam/CwActionMoveUnitParam)携**状态容器槽位表下标**(0 基,词表单一源 =
-kernel/cw_vocab,坐标系裁定见其模块头)。执行坐标边:MoveUnit 已随其
-参数面迁移批改 op 自持(op 内经模块级原语现读点位表——bench 侧 =
-备战栏-N area 序直取;deployed 侧 = 下标→(排,排内槽号)固定双射内联
-算术,0-3=前排 1-4 / 4+=后排 1-N 动态,后排拖点按 back_slot_count 布局
-档静态解析);SellBench 已随其参数面迁移批改 op 自持(bench 侧 =
-备战栏-N area 序直取);SellDeployed 已随其参数面迁移批改 op 自持
-(deployed 侧 = 下标→(排,排内槽号)固定双射内联算术,0-3=前排 1-4 /
-4+=后排 1-N 动态,后排拖点按 back_slot_count 布局档静态解析;tracked
-第二账停用后旧换算族已删)。坐标参数化
-机械动作(开件三类 CwActionOpenBoxParam/CwActionOpenTomeParam/
-CwActionOpenBookcardParam)的 row/slot 字段 = 画面物理排槽位 1 基
-(动作参数定义,拖点直取 area,不经换算);穿装与工具原子两类已升级
+slot 语义(全域 1 基 slot):席位域动作(CwActionSellBenchParam/
+CwActionSellDeployedParam/CwActionMoveUnitParam)与开件三类
+(CwActionOpenBoxParam/CwActionOpenTomeParam/CwActionOpenBookcardParam)一律携
+**画面物理槽位 1 基**(bench 1-9 / front 1-4 / back 1-N,词表单一源 =
+kernel/cw_vocab,坐标系裁定见其模块头)。执行坐标边:MoveUnit、SellBench、
+SellDeployed 均在 op 内自持(经模块级原语现读点位表,按 ``slot - 1`` 索引;
+后排拖点按 back_slot_count 布局档静态解析;tracked 第二账停用后旧换算族已删);
+穿装与工具原子两类已升级
 「动态坐标显式传 + row/slot 半固定」形态(起点 = 1080p 显式坐标,
 槽位拖点经模块级 row_drag_points 静态解析,op 自持零读屏)。
 统一动作工厂并入:动作级
@@ -657,7 +651,7 @@ def guard_bench_overflow_for_battle(op: SrOperation, ctx: SrContext,
         log.warning('[cw!][battle] 席满守卫:告警在场但槽表无角色可卖'
                     '→ 出战未发出,交回外循环重观察')
         return False, '未执行:席满腾位失败(告警在场但无角色可卖)'
-    param = CwActionSellBenchParam(bench_idx=idx,
+    param = CwActionSellBenchParam(slot=idx + 1,
                                    expect=slots[idx].unit.char_id,
                                    reason='self_rescue_sell')
     ex.execute(param)

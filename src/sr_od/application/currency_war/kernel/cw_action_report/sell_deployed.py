@@ -24,12 +24,11 @@ def report_action_sell_deployed_param(gs: GameState, param: Any, sig: ChannelSig
     """卖场上单位上报:deployed 视图摘槽(置 None 不移位)→ 单字段整值
     替换写(羁绊计数不随写,``GameState.board`` 读时按上阵行现算;一次写 =
     一次完整语义变更)+ gold +退款 + 装备回收。
-    deployed_idx 越界/空槽或 expect 失配 = applied=False 零写。
+    row 非法 / slot 越界 / 空槽或 expect 失配 = applied=False 零写。
 
-    deployed_idx = 前排 0-3 / 后排 4+(排内 1 基槽号,值域随
-    ``back_capacity_of`` 动态 6-9 扩格——SellDeployed 坐标域扩展
-    (unified-deploy-order §4:D4-2/D5-2 三落点之一,扩格帧直卖不再
-    截断);读侧直读 deployed 视图子表,不经定长 10 截断桥。"""
+    (row, slot) = 排别('front'/'back') + 排内 1 基画面槽号(front 1-4 /
+    back 1-N,N 随 ``back_capacity_of`` 动态 6-9 扩格;读侧直读 deployed
+    视图子表,不经定长 10 截断桥)。"""
     _validate_sig(sig, ('logic_action',))
     from dataclasses import replace as _dc_replace
 
@@ -50,24 +49,29 @@ def report_action_sell_deployed_param(gs: GameState, param: Any, sig: ChannelSig
     # 后排 7-9 直卖消费位切直读动态视图(桥本体与其余消费方零改动)。
     front: list = list(view.front_slots or []) if view is not None else []
     back: list = list(view.back_slots or []) if view is not None else []
-    idx = int(param.deployed_idx)   # 前排 0-3 / 后排 4+ 排内 1 基直址
-    if not (0 <= idx < len(front) + len(back)) \
-            or (front + back)[idx] is None:
+    row = str(getattr(param, 'row', '') or '')
+    slot = int(param.slot)
+    if row == 'front':
+        arr = front
+    elif row == 'back':
+        arr = back
+    else:
         return LogicOutcome(
-            applied=False, reason=f'deployed_idx_out_of_range:{idx}')
-    _sold = (front + back)[idx]
+            applied=False,
+            reason=f'deployed_slot_out_of_range:{row}{slot}')
+    if not (1 <= slot <= len(arr)) or arr[slot - 1] is None:
+        return LogicOutcome(
+            applied=False,
+            reason=f'deployed_slot_out_of_range:{row}{slot}')
+    _sold = arr[slot - 1]
     if getattr(param, 'expect', '') \
             and _sold.char_id != param.expect:
         return LogicOutcome(
             applied=False,
             reason=(f'stale_proposal:{param.expect}'
                     f'!={_sold.char_id}'))
-    if idx < len(front):
-        sold = front[idx]
-        front[idx] = None
-    else:
-        sold = back[idx - len(front)]
-        back[idx - len(front)] = None
+    sold = arr[slot - 1]
+    arr[slot - 1] = None
     from sr_od.application.currency_war.kernel.cw_game_state import (
         DeployedView,
     )

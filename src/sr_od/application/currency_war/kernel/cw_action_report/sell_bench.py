@@ -58,12 +58,13 @@ def report_action_sell_bench_param(gs: GameState, param: Any,
 
     _bview = gs.bench.value
     bench_slots = list(_bview.slots) if _bview is not None else []
-    idx = int(param.bench_idx)   # 槽位表下标直取(统一坐标系,零换算)
-    if not (0 <= idx < len(bench_slots)) or bench_slots[idx] is None \
+    slot = int(param.slot)   # 备战栏 1 基物理槽位(1-9 → BenchView.slots[slot - 1])
+    idx = slot - 1
+    if not (1 <= slot <= len(bench_slots)) or bench_slots[idx] is None \
             or bench_slots[idx].kind != 'unit' \
             or bench_slots[idx].unit is None:
         return LogicOutcome(
-            applied=False, reason=f'bench_idx_out_of_range:{idx}')
+            applied=False, reason=f'bench_slot_out_of_range:{slot}')
     sold = bench_slots[idx].unit
     if getattr(param, 'expect', '') \
             and sold.char_id != param.expect:

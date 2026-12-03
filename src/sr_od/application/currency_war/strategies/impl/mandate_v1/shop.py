@@ -1097,7 +1097,7 @@ def decide_shop_action(gs: GameState, session: StrategySession,
             _count(f'{counter_key}_rng_tail_hit')
         _mark_processing()
         return CwActionSellBenchParam(
-            bench_idx=vidx, reason=reason,
+            slot=vidx + 1, reason=reason,
             income=sell_refund(int(cand.star or 1),
                                bench_char_cost(cand.unit, gs)),
             expect=cand.char_id)
@@ -1302,7 +1302,7 @@ def decide_shop_action(gs: GameState, session: StrategySession,
                     _count('acquire_swap_sell_rng_tail_hit')
                 _mark_processing()
                 return CwActionSellBenchParam(
-                    bench_idx=vidx, reason='shop_swap',
+                    slot=vidx + 1, reason='shop_swap',
                     income=_refund_of(_v),
                     expect=_v.name)
         # 池穷尽仍不可足 → 机会清单(拦因 gold_short;解拦轴 = 金位

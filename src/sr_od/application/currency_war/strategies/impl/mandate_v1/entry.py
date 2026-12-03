@@ -206,8 +206,8 @@ def truncate_frame_stable(actions: list[CwAction],
     终点(其后必须截断);unknown(词表外/无分类)→ fail-closed 截断
     + 计数披露(``emitter_unknown_action_truncated``)。
 
-    conditional 类的复检(键 = 状态容器槽位表下标,动作发出器生产路径经 bridge
-    供给生成期占用集):
+    conditional 类的复检(键 = 备战栏 1 基物理槽号 1-9,动作发出器生产路径经
+    bridge 供给生成期占用集):
 
     - ``CwActionSellBenchParam``:bench 槽位
       引用对 ``bench_slots`` 复检 + 前序同序列卖出/拖出累积逻辑态(槽位
@@ -218,7 +218,7 @@ def truncate_frame_stable(actions: list[CwAction],
       CwActionCollectOreParam 批次 ⇒ 非末批,常态分支可续;本批为序列内
       最后一批(可能掉箱,掉箱弹 overlay 不可静态预测)⇒ 其后截断(末批
       截断系判型内语义,非失败,不计 ``emitter_conditional_truncated``)。
-    - ``CwActionSellDeployedParam``:deployed 槽表下标恒稳(卖出置 None
+    - ``CwActionSellDeployedParam``:deployed 槽表槽位恒稳(卖出置 None
       不移位),序列内成立 ⇒ 可续。
 
     尾动作丢弃计数:任一截断路径(词表外/复检失败/截断点/终点/
@@ -258,15 +258,15 @@ def truncate_frame_stable(actions: list[CwAction],
                     return _cut()  # 末批可能掉箱 ⇒ 其后截断(判型内语义)
                 continue
             if isinstance(a, CwActionSellBenchParam):
-                if slots is not None and a.bench_idx not in slots:
+                if slots is not None and a.slot not in slots:
                     _count('emitter_conditional_truncated')
                     return _cut()  # 名-槽一致性复检失败:推不出即截断
                 out.append(a)
                 if slots is not None:
-                    slots.discard(a.bench_idx)
+                    slots.discard(a.slot)
                 continue
             if isinstance(a, CwActionMoveUnitParam):
-                # 统一拖动复检(bench 源槽名-槽一致性;场上域无 bench 复检面):
+                # 统一拖动复检(bench 源槽名-槽一致性,与 slots 同为 1 基;场上域无 bench 复检面):
                 # 源 bench 槽发出后保守释放(交换回填/清空两形态后续引用
                 # 均按新观察重建,续发不依赖回填位置);目标 bench 槽登记
                 # 占用(空槽落位/交换占位均变占用态)。
@@ -281,7 +281,7 @@ def truncate_frame_stable(actions: list[CwAction],
                     if a.dst_domain == 'bench':
                         slots.add(a.dst_slot)
                 continue
-            # CwActionSellDeployedParam:deployed 槽表下标恒稳,序列内成立
+            # CwActionSellDeployedParam:deployed 槽表槽位恒稳,序列内成立
             out.append(a)
             continue
         out.append(a)
@@ -340,7 +340,7 @@ def _emit_deploy_moves_scoped(out: list, frame: MandateFrame,
     for bi, row, slot in deploy_slot_plans(bench, up_idx, _comp, state):
         out.append(mandate.Emitted(
             CwActionMoveUnitParam(
-                src_domain='bench', src_slot=int(bi),
+                src_domain='bench', src_slot=int(bi) + 1,
                 dst_domain=row, dst_slot=int(slot),
                 reason='m0_self_rescue_deploy',
                 back_slot_count=_bsc),
@@ -693,14 +693,16 @@ def _step_yield_plan(session: StrategySession,
                     counters.get('yield_plan_step', 0) + 1
                 mandate.record_round_sold(session, gs, step.name)
                 if _on_board:
-                    _didx = _deployed_idx_by_name(gs, step.name)
-                    if _didx is None:
+                    _dpos = _deployed_idx_by_name(gs, step.name)
+                    if _dpos is None:
                         # 名在场但槽位对位失配(陈旧帧)→ fail-closed 走③。
                         _yield_plan_fail(st, counters, plan)
                         return None
+                    _drow, _dslot = _dpos
                     return [Emitted(
                         CwActionSellDeployedParam(
-                            deployed_idx=_didx,
+                            row=_drow,
+                            slot=_dslot,
                             back_slot_count=back_capacity_of(gs)),
                         True, 'yield_plan_sell')]
                 _bidx = mandate._bench_container_idx_by_compact(
@@ -709,7 +711,7 @@ def _step_yield_plan(session: StrategySession,
                     _yield_plan_fail(st, counters, plan)
                     return None
                 return [Emitted(
-                    CwActionSellBenchParam(bench_idx=_bidx,
+                    CwActionSellBenchParam(slot=_bidx + 1,
                                            reason='yield_plan_sell'),
                     True, 'yield_plan_sell')]
             # 目标已不在场/席:未发 = 计划失效(V 不在场形态)→ ③;
@@ -781,9 +783,9 @@ def _bench_compact_idx(gs: GameState, name: str) -> int | None:
     return None
 
 
-def _deployed_idx_by_name(gs: GameState, name: str) -> int | None:
-    """场上名 → deployed 槽位表下标(前排 0-3/后排 4+;场上同名唯一性
-    不变量下首中即真;不在场 = None)。"""
+def _deployed_idx_by_name(gs: GameState, name: str) -> tuple[str, int] | None:
+    """场上名 → deployed (row, 排内 1 基槽号);场上同名唯一性不变量下
+    首中即真;不在场 = None。"""
     _d = mandate._deployed_container_idx(
         gs, next((u for u in _deployed_units_of(gs)
                   if str(u.char_id or '') == name), None))
@@ -846,14 +848,15 @@ def _emit_sell_candidate(session: StrategySession, gs: GameState,
         if cand.rng_tail_hit:
             _rk = f'{counter}_rng_tail_hit'
             st.cw4_counters[_rk] = st.cw4_counters.get(_rk, 0) + 1
-        return [Emitted(CwActionSellBenchParam(bench_idx=vidx,
+        return [Emitted(CwActionSellBenchParam(slot=vidx + 1,
                                                reason=reason),
                         True, tag)]
-    didx = mandate._deployed_container_idx(gs, cand.unit)
-    if didx is None:
+    dpos = mandate._deployed_container_idx(gs, cand.unit)
+    if dpos is None:
         st.cw4_counters[f'{counter}_stale_idx'] = \
             st.cw4_counters.get(f'{counter}_stale_idx', 0) + 1
         return []
+    drow, dslot = dpos
     mandate.record_round_sold(session, gs, cand.char_id)
     st.cw4_counters[counter] = st.cw4_counters.get(counter, 0) + 1
     if cand.tier is not None:
@@ -863,7 +866,8 @@ def _emit_sell_candidate(session: StrategySession, gs: GameState,
         _rk = f'{counter}_rng_tail_hit'
         st.cw4_counters[_rk] = st.cw4_counters.get(_rk, 0) + 1
     return [Emitted(CwActionSellDeployedParam(
-                        deployed_idx=didx,
+                        row=drow,
+                        slot=dslot,
                         back_slot_count=back_capacity_of(gs)),
                     True, tag)]
 

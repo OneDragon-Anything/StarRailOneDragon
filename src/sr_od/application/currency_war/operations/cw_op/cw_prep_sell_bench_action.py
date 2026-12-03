@@ -59,8 +59,8 @@ class CwActionSellBenchOp(CwOperation):
     权威画面经 env 元数据分派);终点:拖动备战槽角色到出售区卖出;动作已
     发出并上报逻辑态,停留原画面(判效归下一帧观察)。非终结。
 
-    参数面(词表 CwActionSellBenchParam 为单一源):bench_idx(bench 槽位表
-    下标 0-8 定长 9 槽,固定槽位形态零布局档参数)+ income/expect/reason/
+    参数面(词表 CwActionSellBenchParam 为单一源):slot(备战栏物理槽位 1-9,
+    1 基定长 9 槽,固定槽位形态零布局档参数)+ income/expect/reason/
     convert_reason/route_tag(记录/代际防线/归因字段,词表 docstring 申报)。
     记账 = 槽位反查产物形态(记账路径总契约第五适用者,词表 docstring 申报)。
 
@@ -75,7 +75,7 @@ class CwActionSellBenchOp(CwOperation):
     合法形态,不触发 ShopExecEnv docstring 所述 AttributeError。
 
     :param param: 卖备战席动作参数(字段语义与取值时机见词表类 docstring;
-        直调传参 = 0 基下标 0-8,与 CwSellBenchBySlot 的 1 基 slot 不同;
+        直调传参 = 1 基物理槽位 1-9,与 CwSellBenchBySlot.slot 同口径;
         kind=unit 才有角色;expect 可选代际防线)。
     :param env: 执行环境(代码内组装传入;可省 = 缺省 None,按备战画面档
         解析坐标——单件会话直调场景 op 跑在备战画面语义正确;商店画面
@@ -97,31 +97,31 @@ class CwActionSellBenchOp(CwOperation):
     def run(self) -> OperationRoundResult:
         """卖备战槽角色:drag 槽中心 → 出售区机械拖拽。
 
-        执行坐标边(op 自持):bench_idx = 状态容器槽位表下标直取备战栏-N
-        area 序(零换算)。守卫断言 AssertionError 响亮暴露零拖拽(越界
-        fail-closed;负下标回环 = 静默错点同防,下界显式闭合;空点表 =
+        执行坐标边(op 自持):slot = 1 基物理槽位(1-9),索引 ``pts[slot - 1]``
+        取备战栏-N area 中心。守卫断言 AssertionError 响亮暴露零拖拽(越界
+        fail-closed;零值/负下标回环 = 静默错点同防,下界显式闭合;空点表 =
         建档漂移哨语义同断言)。
         """
         action: CwActionSellBenchParam = self.param
-        idx = int(action.bench_idx)
+        slot = int(action.slot)
         # —— 域坐标权威画面(env 元数据分派;零副作用元数据读)——
         _screen_name = str(getattr(
             getattr(self.env, 'executor', None), 'screen_name', SCREEN_NAME))
         # —— 点位现读(screen_info 静态档;零截图零识别零 gs)——
         pts = row_area_centers(self.ctx, '备战栏', screen_name=_screen_name)
-        if not (0 <= idx < len(pts)):
+        if not (1 <= slot <= len(pts)):
             # 参数违法由 op 自判(skills/sr-od-dev-currency-war/references/flow/action-op.md §1 决策侧参数现算
             # 契约):越界 = 决策逻辑 bug,守卫断言响亮暴露零拖拽(禁兜底
-            # 坐标/禁负下标回环);len(pts)==0 = 画面档缺失/档案损坏
+            # 坐标/禁零值或负下标回环);len(pts)==0 = 画面档缺失/档案损坏
             # (建档漂移哨,同断言响亮暴露)。
             raise AssertionError(
-                f'CwActionSellBenchParam bench_idx={idx} 越界'
-                f'(0-{len(pts) - 1};画面档={_screen_name})')
+                f'CwActionSellBenchParam slot={slot} 越界'
+                f'(1-{len(pts)};画面档={_screen_name})')
         if cw_sim_ports.mechanical_io_allowed():
             # 实机机械段(失焦守卫 + 统一拖拽原语,中心拖 + hold0;
             # 落点 = 出售区单一源,sell_point 的 area 缺失 RuntimeError
             # 上抛 = 建档漂移哨,共享原语既有形态保留)。
-            drag_char_guarded(self, self.ctx, pts[idx],
+            drag_char_guarded(self, self.ctx, pts[slot - 1],
                               sell_point(self.ctx, screen_name=_screen_name))
             # 卖出动画固定等待(用户口述口径:卖出动画 1s;非判效)。
             time.sleep(1.0)
@@ -142,7 +142,7 @@ class CwActionSellBenchOp(CwOperation):
                 gs, action,
                 ChannelSig(family='logic_action',
                            actor=type(self).__name__, mode='compute'))
-        detail = f'卖备战槽{idx + 1} ✓(发出即记账,落地归观察对账)'
+        detail = f'卖备战槽{slot} ✓(发出即记账,落地归观察对账)'
         if outcome is not None and not outcome.applied:
             # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
             # 机械成功语义不变——拖拽确实已发生;禁补拖:拒单 = 账未落,

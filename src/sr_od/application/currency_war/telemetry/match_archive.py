@@ -762,37 +762,28 @@ def _deployed_multiset(frame: dict[str, Any]) -> Counter | None:
 def _sell_deployed_target_names(frame: dict[str, Any]) -> set[str]:
     """帧动作里 CwActionSellDeployedParam 的卖出目标名集合(按同帧 deployed 解析槽位身份)。
 
-    解析键 = 动作 ``deployed_idx``(= state.deployed 槽位表下标 0-9,
-)——这是唯一能落帧的生产形状:全仓唯一构造点 = kernel
-    cw_state.CwActionSellDeployedParam(cw_evolution 谷底回滚 / sim engine,序列化字段
-    deployed_idx/back_slot_count/income/reason/expect,无 row/slot);cw_prep_actions 的
-    同名 row+slot 类零构造点、且策略覆盖外声明不发出(test_cw_shop_line
-    覆盖外测试),不会出现在 decisions 帧。
-
-    换算命中而非下标直取:serialize_state 落遥测的 deployed 是**紧缩
-    占用序**(None 空槽剔除),帧内列表下标 ≠ 槽位表下标;
-    deployed_idx→(排,排内槽号) 是固定双射(0-3=前排 1-4,4-9=后排
-    1-6,换算族停用后内联算术承载),条目级
-    position_pref/slot 信息位随序列化保留、落位写端按落位下标归一,
-    按此对上。键缺失/越界 = 解析不出身份,不入集合(该件落
-    unexplained,宁缺勿造不炸)。CwActionSellBenchParam 卖的是备战席,
-    不解释场上离场,不入集合。
+    解析键 = 动作 ``row``('front'/'back') + ``slot``(排内 1 基画面槽号:
+    前排 1-4 / 后排 1-9)——与 serialize_state 落遥测的 deployed 条目级
+    ``position_pref`` / ``slot`` 直接对位(deployed 落盘是紧缩占用序,
+    帧内列表下标 ≠ 槽位表下标)。键缺失/越界 = 解析不出身份,不入集合
+    (该件落 unexplained,宁缺勿造不炸)。CwActionSellBenchParam 卖的是
+    备战席,不解释场上离场,不入集合。
     """
     names: set[str] = set()
     dep = (frame.get('state') or {}).get('deployed') or []
     for a in frame.get('actions') or []:
         if not isinstance(a, dict) or a.get('__type__') != 'CwActionSellDeployedParam':
             continue
-        idx = a.get('deployed_idx')
-        if isinstance(idx, bool) or not isinstance(idx, int) \
-                or not 0 <= idx < (DEPLOYED_FRONT_CAPACITY + 9):
-            # 上界 = 前排 4 + 后排布局上界 9(SellDeployed 坐标域扩展后
-            # deployed_idx 值域随 back_capacity_of 动态 6-9;解释器取
+        row = a.get('row')
+        slot_no = a.get('slot')
+        if row not in ('front', 'back'):
+            continue
+        max_slot = DEPLOYED_FRONT_CAPACITY if row == 'front' else 9
+        if isinstance(slot_no, bool) or not isinstance(slot_no, int) \
+                or not 1 <= slot_no <= max_slot:
+            # 后排上界 = 布局上界 9(back_capacity_of 动态 6-9;解释器取
             # 布局上界宽收,宁缺勿造语义不变)。
             continue
-        row = 'front' if idx < DEPLOYED_FRONT_CAPACITY else 'back'
-        slot_no = (idx + 1 if row == 'front'
-                   else idx - DEPLOYED_FRONT_CAPACITY + 1)
         for e in dep:
             if (isinstance(e, dict) and e.get('char_id')
                     and e.get('position_pref') == row
@@ -816,7 +807,7 @@ def _derive_departures(dec: list[dict[str, Any]],
       多重集差;任一侧身份不可知(缺/非列表)整对跳过。战斗不改场上
       (部署/买卖只发生在备战期),帧间差分即备战动作净效果。
     - 通道分键(闭集三值,字面量直写 = 本函数单一源):
-      sell_recorded = 该帧 CwActionSellDeployedParam 按 deployed_idx 换算解析命中
+      sell_recorded = 该帧 CwActionSellDeployedParam 按 (row, slot) 解析命中
       (解析口径见 _sell_deployed_target_names);merge_promoted =
       同名更高星在后帧在场(买牌 3 合 1 的 1★ 副本离场);unexplained =
       其余,首义 = 换人卖出(离场常伴 1:1 到场,行内 same_window_arrivals

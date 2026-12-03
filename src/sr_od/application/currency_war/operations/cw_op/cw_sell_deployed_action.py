@@ -47,14 +47,12 @@ class CwActionSellDeployedOp(CwOperation):
     起点:货币战争-备战画面(动作执行时);终点:拖动上阵角色到出售区卖出;动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
     非终结。
 
-    参数面(词表 CwActionSellDeployedParam 为单一源):deployed_idx
-    (deployed 视图统一槽位表下标,前排 0-3 / 后排 4+ 排内 1 基——
-    排内槽号 = deployed_idx 固定双射内联换算,禁传二元组) +
-    back_slot_count(后排槽位画面物理总数 6-9,deployed_idx < 4 前排
-    域忽略,可省缺省 6;直调后排槽按当帧 extras deploy_cap−4 传)+
-    income/reason/expect(记录与代际防线字段,词表 docstring 申报)。
-    记账 = 槽位反查产物形态(记账路径总契约第四适用者,词表 docstring
-    申报)。
+    参数面(词表 CwActionSellDeployedParam 为单一源):row('front'/'back')+
+    slot(排内 1 基画面物理槽位:前排 1-4 / 后排 1-N)+ back_slot_count(后排
+    槽位画面物理总数 6-9,row=='front' 前排域忽略,可省缺省 6;直调后排槽按
+    当帧 extras deploy_cap−4 传)+ income/reason/expect(记录与代际防线字段,
+    词表 docstring 申报)。记账 = 槽位反查产物形态(记账路径总契约第四适用
+    者,词表 docstring 申报)。
 
     :param param: 卖上阵动作参数(字段语义与取值时机见词表类 docstring)。
     :param env: 备战域执行环境(代码内组装传入;可省 = 缺省 None,本 op
@@ -76,12 +74,12 @@ class CwActionSellDeployedOp(CwOperation):
     def run(self) -> OperationRoundResult:
         """卖上阵角色:排槽中心 → 出售区机械拖拽。
 
-        执行坐标边(op 自持):deployed_idx → (row,排内 1 基物理槽号)
-        固定双射内联算术(0-3=前排 1-4;4+=后排 1-N,拖点按
-        back_slot_count 布局档静态解析——扩格帧后排 7-9 可直卖)。
-        静态合法域(0 ≤ deployed_idx < 前排容量+back_slot_count;槽号
-        ≤ 画面该排点位表)守卫断言 AssertionError 响亮暴露零拖拽
-        (越界 fail-closed;负下标回环 = 静默错点同防,下界显式闭合)。
+        执行坐标边(op 自持):(row, slot) 直接定排与排内 1 基物理槽号
+        (front 1-4 / back 1-N,后排拖点按 back_slot_count 布局档静态解析——
+        扩格帧后排 7-9 可直卖)。静态合法域(row ∈ {'front','back'};
+        前排 1 ≤ slot ≤ 前排容量 / 后排 1 ≤ slot ≤ back_slot_count;
+        slot ≤ 画面该排点位表)守卫断言 AssertionError 响亮暴露零拖拽
+        (越界 fail-closed;零值/负下标回环 = 静默错点同防,下界显式闭合)。
         """
         action: CwActionSellDeployedParam = self.param
         from sr_od.application.currency_war.kernel.cw_exec_state import (
@@ -91,34 +89,34 @@ class CwActionSellDeployedOp(CwOperation):
             _layout_prefixes,
         )
         # —— 守卫断言(参数语义唯一所有者 = op;违法响亮暴露零拖拽,
-        # 禁兜底坐标/禁负下标回环静默错点)——
-        idx = int(action.deployed_idx)
-        if idx >= DEPLOYED_FRONT_CAPACITY \
-                and action.back_slot_count not in _layout_prefixes():
+        # 禁兜底坐标/禁零值或负下标回环静默错点)——
+        row = str(action.row)
+        slot = int(action.slot)
+        if row not in ('front', 'back'):
+            raise AssertionError(
+                f'CwActionSellDeployedParam row={row!r} 非法(front/back)')
+        if row == 'back' and action.back_slot_count not in _layout_prefixes():
             # 布局档键域外禁静默按 6 兜底(前排域不查——域不涉则忽略,
             # MoveUnit 同式)。
             raise AssertionError(
                 f'CwActionSellDeployedParam back_slot_count='
                 f'{action.back_slot_count} 域外(6-9,布局档键域)')
-        cap_total = DEPLOYED_FRONT_CAPACITY + action.back_slot_count
-        if not (0 <= idx < cap_total):
+        cap_row = (DEPLOYED_FRONT_CAPACITY if row == 'front'
+                   else action.back_slot_count)
+        if not (1 <= slot <= cap_row):
             # cap 上界 = 参数静态闭合(原 gs 现读 back_capacity_of 中途
             # 读数已拔除,机械路径零 gs 依赖)。
             raise AssertionError(
-                f'CwActionSellDeployedParam deployed_idx={idx} '
-                f'越界(0-{cap_total - 1};back_slot_count='
-                f'{action.back_slot_count})')
-        row = 'front' if idx < DEPLOYED_FRONT_CAPACITY else 'back'
-        slot_no = (idx + 1 if row == 'front'
-                   else idx - DEPLOYED_FRONT_CAPACITY + 1)
-        prefix = '前排' if row == 'front' \
-            else _layout_prefixes()[action.back_slot_count]
+                f'CwActionSellDeployedParam {row} slot={slot} '
+                f'越界(1-{cap_row};back_slot_count={action.back_slot_count})')
+        prefix = ('前排' if row == 'front'
+                  else _layout_prefixes()[action.back_slot_count])
         pts = row_area_centers(self.ctx, prefix)
-        if not (1 <= slot_no <= len(pts)):
+        if not (1 <= slot <= len(pts)):
             raise AssertionError(
-                f'CwActionSellDeployedParam {row}槽号 {slot_no} 超出画面'
+                f'CwActionSellDeployedParam {row}槽号 {slot} 超出画面'
                 f'点位表({len(pts)} 槽——扩格帧需 screen_info 补建档)')
-        src = pts[slot_no - 1]
+        src = pts[slot - 1]
         if cw_sim_ports.mechanical_io_allowed():
             # 实机机械段(失焦守卫 + 统一拖拽原语,中心拖 + hold0;
             # 落点 = 出售区单一源,sell_point 的 area 缺失 RuntimeError
@@ -138,7 +136,7 @@ class CwActionSellDeployedOp(CwOperation):
                 gs, action,
                 ChannelSig(family='logic_action',
                            actor=type(self).__name__, mode='compute'))
-        detail = f'卖{row}排{slot_no} ✓(发出即记账,落地归观察对账)'
+        detail = f'卖{row}排{slot} ✓(发出即记账,落地归观察对账)'
         if outcome is not None and not outcome.applied:
             # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
             # 机械成功语义不变——拖拽确实已发生;禁补拖:拒单 = 账未落,

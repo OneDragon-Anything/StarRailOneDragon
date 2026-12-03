@@ -59,7 +59,7 @@ def _fmt(actions: list) -> str:
         elif t == 'CwActionRefreshShopParam':
             parts.append('D')
         elif t == 'CwActionSellBenchParam':
-            parts.append(f"Sell({a.bench_idx})")
+            parts.append(f"Sell({a.slot})")
         else:
             parts.append(t)
     return ' '.join(parts) or '(空)'
