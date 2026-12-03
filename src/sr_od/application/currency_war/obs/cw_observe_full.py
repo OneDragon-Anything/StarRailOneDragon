@@ -934,13 +934,13 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '两种值不全的形态:后排格数没认出来时只读得到前排,board 不含后排;'
              '装备模板未加载时上阵行的 equips 为空,board 不含装备授予的羁绊。'
              '供智能体交叉验证而非盲信',
-    'front_line': '前排全槽显式数组(恒 4 元素,下标 = 排内画面槽号-1;元素 {kind,slot,unit}:'
-                  'kind∈unit/empty,slot=排内 1 基画面槽号,unit=Unit dict {char_id,star,equips,uid}'
-                  '或 null——空槽 kind=empty + unit=null 显式在场,无「列表下标 ≠ 槽号」歧义)。'
+    'front_line': '前排全槽显式数组(恒 4 元素;元素 {kind,slot,unit}:'
+                  'kind∈unit/empty,slot=排内 1 基画面槽位号(1..4),unit=Unit dict {char_id,star,equips,uid}'
+                  '或 null——空槽 kind=empty + unit=null 显式在场,按元素的 slot 取槽位号,不用数组下标)。'
                   'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
                   '头像模板未加载→None;开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
-    'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9,下标 = 排内画面槽号-1;'
-                 '元素同 front_line;后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
+    'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9;'
+                 '元素同 front_line,slot=1..N;后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
     'bench': '备战席视图 dict(BenchView:slots=9 元素 dict '
              '{slot: 1..9(1基槽位号,空槽也带), kind: unit/supply_box/tome/bookcard/empty, '
@@ -1026,7 +1026,7 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                       'False 不分「没到 3 档」「到 3 档未首次招聘」「被浮层盖住」三种情形);'
                       'layout 恒 known;capacity 如实 = 4(单排形态)或 8(满羁绊两排形态,'
                       '2×4 两排,第一排相对单排整体上移,几何由画面档两排区域给出);'
-                      'slots = 逐格数组(present=True 时定长 = capacity,下标 = 槽号-1;'
+                      'slots = 逐格数组(present=True 时定长 = capacity;'
                       'present=False 时 None)。元素 {slot, occupied, name, star}:'
                       'slot = 槽号(第一排从左到右 1..4,两排形态第二排 5..8);'
                       'occupied = True 已招 / False 空位爪印 / '
