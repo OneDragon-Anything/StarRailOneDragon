@@ -180,7 +180,7 @@ class CwSelectProtagonist(CwOperation):
         """拖角色判效 = 中央主角槽占用(拖后现读;槽内仍空 = 拖拽被吞,按预算
         重发)。槽内已有上一轮主角的换人场景占用恒真,身份对账归调用方(类
         docstring 边界行)。"""
-        # 抓点 = 画面档槽位 area 中心 + 右半部抓取偏移(读法定义的一部分);
+        # 抓点 = 画面档槽位 area 中心(卡片中部);
         # 槽位档读不出 / 下标越界 = 显式失败,禁回退到别的槽(抓错角色)。
         rows = read_preview_slot_points(self.ctx, back_slot_count(self.ctx))
         if rows is None:

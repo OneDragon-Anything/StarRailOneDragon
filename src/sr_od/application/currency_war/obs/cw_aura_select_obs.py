@@ -59,7 +59,8 @@ AURA_LCS_THRESHOLD: float = 0.75
 AURA_LCS_AMBIGUITY_MARGIN: float = 0.15
 
 # —— 预览槽拖拽源点(排表;坐标来源 = 画面档槽位 area「前排-N/后排-N」,
-#    备战部署同款命名;后台布局按格数选 6/7/8/9 槽对应前缀,未建档格数读空不回退)——
+#    备战部署同款命名;矩形按存档帧上的卡片边界标定,矩形中心 = 卡片中部。
+#    产点不做任何现算偏移:框歪了改档,不在读法里补)——
 #: 预览排键。
 ROW_FRONT: str = 'front'
 ROW_BACK: str = 'back'
@@ -72,21 +73,16 @@ FRONT_SLOT_COUNT: int = 4
 _BACK_PREFIX_BY_COUNT: dict[int, str] = {
     6: '后排-', 7: '后排7槽-', 8: '后排8槽-', 9: '后排9槽-',
 }
-#: 右半部抓取偏移(读法定义的一部分,产点即含——抓预览卡中心 3 试 2 败、
-#: 抓右半部成功,玩家卡四局实证;动作零现算)。
-#: 抓点 y 取槽位档 area 中心(卡高 112,中心在卡的中下部):9 格档排两端卡的
-#: 顶部被左右光环卡面板盖住(面板下沿约 y=730),中心行不受遮挡;实机从被盖
-#: 的顶部行(y=712)也能抓起(面板只画在卡上面,点击判定区仍是整卡),中心行
-#: 是稳妥取法,不是唯一可行行。
-GRAB_RIGHT_OFFSET: int = 20
 
 # —— 中央主角槽(拖角色入此槽 = 选定本轮主角;槽里显示的头像 = 本轮选定的角色)——
 #: 槽占用判定:槽心 ± 本值像素窗的灰度标准差 > :data:`CENTER_SLOT_OCCUPY_STD_THR` = 槽里有卡。
-#: 窗取 40:槽档 140×120,窗落在卡面内、不碰槽框发光边。
+#: 窗取 40:槽框约 116×119,窗落在槽内、四边离框线都在 11 像素以上——框线是亮边,
+#: 进窗会把空槽的标准差顶高。
 CENTER_SLOT_OCCUPY_HALF: int = 40
-#: 槽占用判定阈值。中央槽空态比普通槽亮(槽心有发光装饰):实机帧空槽 25.5、
-#: 有卡 67~70,普通槽的默认阈值 25 离空态只有 0.5 余量,中央槽取分离带中点。
-CENTER_SLOT_OCCUPY_STD_THR: float = 45.0
+#: 槽占用判定阈值 = 空槽与有卡两簇标准差的中点(存档帧实测:空槽 3.1~3.3、
+#: 有卡 61~70)。不用普通槽的默认阈值:中央槽带发光装饰、卡面也比普通槽大,
+#: 两簇的位置要按它自己的实测来定。
+CENTER_SLOT_OCCUPY_STD_THR: float = 32.0
 #: 中央槽身份识别门槛(SIFT 内点;实机帧那刻夏 19 内点稳命中,空槽不出假设)。
 _CENTER_SLOT_MIN_INLIERS: int = 10
 
@@ -106,8 +102,8 @@ class AuraSelectFrameReading:
     aura_right: str = ''
     #: 光环卡中心 (x, y),画面物理序(左, 右);档 area 缺失 = None。
     aura_centers: list[tuple[int, int]] | None = None
-    #: 预览卡拖拽源点排表(键 'front'/'back',各键 = 排内槽位表,产点含
-    #: 右半部抓取偏移);槽位档缺失 = None。
+    #: 预览卡拖拽源点排表(键 'front'/'back',各键 = 排内槽位表,产点 = 槽位档
+    #: 矩形中心);槽位档缺失 = None。
     preview_points: dict[str, list[tuple[int, int]]] | None = None
     #: 中央主角槽占用判定:True = 槽里有卡;False = 空槽;None = 槽区域没建档。
     center_occupied: bool | None = None
@@ -208,7 +204,11 @@ def back_slot_count(ctx: SrContext) -> int:
 def read_preview_slot_points(ctx: SrContext,
                              back_count: int | None = None
                              ) -> dict[str, list[tuple[int, int]]] | None:
-    """预览卡拖拽源点产点(排表):槽位档 area 中心 + 右半部抓取偏移。
+    """预览卡拖拽源点产点(排表):槽位档 area 中心(卡片中部)。
+
+    抓点取卡片中部这一行:9 格档排两端卡的顶部被左右光环卡面板盖住(面板
+    下沿约 y=730),中部行不受遮挡。面板只画在卡上面、点击判定区仍是整卡,
+    实机从被盖的顶部行也能抓起——中部是稳妥取法,不是唯一可行行。
 
     排键 'front'/'back',各键 = 排内槽位表(画面物理序从左到右;拖拽决策
     按「前后台下标」寻址,同备战部署口径)。后台格数 = ``back_count``
@@ -233,7 +233,7 @@ def read_preview_slot_points(ctx: SrContext,
             if rect is None:
                 break
             c = rect.center
-            pts.append((int(c.x) + GRAB_RIGHT_OFFSET, int(c.y)))
+            pts.append((int(c.x), int(c.y)))
             if row == ROW_FRONT and i == FRONT_SLOT_COUNT:
                 break
         if (row == ROW_FRONT and len(pts) != FRONT_SLOT_COUNT) or not pts:

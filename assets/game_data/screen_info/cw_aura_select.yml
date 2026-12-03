@@ -38,10 +38,10 @@ area_list:
 - area_name: 槽-中央主角槽
   area_type: none
   pc_rect:
-  - 875
-  - 385
-  - 1015
-  - 505
+  - 902
+  - 384
+  - 1018
+  - 502
 - area_name: 按钮-确认
   area_type: text
   pc_rect:
@@ -75,182 +75,182 @@ area_list:
 - area_name: 前排-1
   area_type: none
   pc_rect:
-  - 741
+  - 760
   - 564
-  - 839
+  - 852
   - 678
 - area_name: 前排-2
   area_type: none
   pc_rect:
-  - 841
+  - 862
   - 564
-  - 939
+  - 954
   - 678
 - area_name: 前排-3
   area_type: none
   pc_rect:
-  - 941
+  - 965
   - 564
-  - 1039
+  - 1057
   - 678
 - area_name: 前排-4
   area_type: none
   pc_rect:
-  - 1041
+  - 1068
   - 564
-  - 1139
+  - 1160
   - 678
 - area_name: 后排-1
   area_type: none
   pc_rect:
-  - 646
+  - 666
   - 704
-  - 744
+  - 758
   - 816
 - area_name: 后排-2
   area_type: none
   pc_rect:
-  - 746
+  - 766
   - 704
-  - 844
+  - 858
   - 816
 - area_name: 后排-3
   area_type: none
   pc_rect:
-  - 846
+  - 864
   - 704
-  - 944
+  - 956
   - 816
 - area_name: 后排-4
   area_type: none
   pc_rect:
-  - 946
+  - 963
   - 704
-  - 1044
+  - 1055
   - 816
 - area_name: 后排-5
   area_type: none
   pc_rect:
-  - 1046
+  - 1062
   - 704
-  - 1144
+  - 1154
   - 816
 - area_name: 后排-6
   area_type: none
   pc_rect:
-  - 1146
+  - 1161
   - 704
-  - 1244
+  - 1253
   - 816
 - area_name: 后排9槽-1
   area_type: none
   pc_rect:
-  - 500
+  - 519
   - 704
-  - 598
+  - 611
   - 816
 - area_name: 后排9槽-2
   area_type: none
   pc_rect:
-  - 598
+  - 618
   - 704
-  - 696
+  - 710
   - 816
 - area_name: 后排9槽-3
   area_type: none
   pc_rect:
-  - 695
+  - 716
   - 704
-  - 793
+  - 808
   - 816
 - area_name: 后排9槽-4
   area_type: none
   pc_rect:
-  - 793
+  - 814
   - 704
-  - 891
+  - 906
   - 816
 - area_name: 后排9槽-5
   area_type: none
   pc_rect:
-  - 891
+  - 914
   - 704
-  - 989
+  - 1006
   - 816
 - area_name: 后排9槽-6
   area_type: none
   pc_rect:
-  - 988
+  - 1013
   - 704
-  - 1086
+  - 1105
   - 816
 - area_name: 后排9槽-7
   area_type: none
   pc_rect:
-  - 1086
+  - 1111
   - 704
-  - 1184
+  - 1203
   - 816
 - area_name: 后排9槽-8
   area_type: none
   pc_rect:
-  - 1183
+  - 1210
   - 704
-  - 1281
+  - 1302
   - 816
 - area_name: 后排9槽-9
   area_type: none
   pc_rect:
-  - 1281
+  - 1308
   - 704
-  - 1379
+  - 1400
   - 816
 - area_name: 后排7槽-1
   area_type: none
   pc_rect:
-  - 615
-  - 712
+  - 618
+  - 704
   - 710
-  - 808
+  - 816
 - area_name: 后排7槽-2
   area_type: none
   pc_rect:
-  - 715
-  - 712
-  - 807
+  - 716
+  - 704
   - 808
+  - 816
 - area_name: 后排7槽-3
   area_type: none
   pc_rect:
+  - 814
+  - 704
+  - 906
   - 816
-  - 712
-  - 905
-  - 808
 - area_name: 后排7槽-4
   area_type: none
   pc_rect:
-  - 916
-  - 712
-  - 1004
-  - 808
+  - 914
+  - 704
+  - 1006
+  - 816
 - area_name: 后排7槽-5
   area_type: none
   pc_rect:
-  - 1014
-  - 712
-  - 1104
-  - 808
+  - 1013
+  - 704
+  - 1105
+  - 816
 - area_name: 后排7槽-6
   area_type: none
   pc_rect:
   - 1111
-  - 712
-  - 1204
-  - 808
+  - 704
+  - 1203
+  - 816
 - area_name: 后排7槽-7
   area_type: none
   pc_rect:
-  - 1209
-  - 712
-  - 1304
-  - 808
+  - 1210
+  - 704
+  - 1302
+  - 816
