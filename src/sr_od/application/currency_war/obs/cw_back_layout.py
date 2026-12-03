@@ -419,8 +419,8 @@ def select_back_layout(ctx, screen, level: int | None = None,
     """布局选档的窄口(只要格数和前缀)→ ``(槽数, 布局前缀)``。
 
     委托 :func:`resolve_back_slots`(对账语义、各参数含义、返回字段都见它);
-    入参原样透传。主仓库里备战识别入口不调它(入口要整份选档结果,直调后者);
-    外部脚本和测试桩点用这个名。
+    入参原样透传。主仓库里没有调用方:备战识别入口要整份选档结果,直调后者。
+    留着给只要格数和前缀的外部脚本用。
     **布局未知态**(15 号稿 §3.2④,双弃权帧)→ ``(None, '')``——消费方
     按读写分级跳过后排依赖操作(单帧)/冻结止损(连续),禁把空串前缀
     静默当 6 档基线用(那正是本态要防的缺省化复发)。
@@ -439,7 +439,7 @@ _FRONT_SUMMON_EXTRA: dict[str, int] = {
 }
 
 
-def front_summon_extra(front_hits: list[tuple[int, Unit]]) -> int:
+def front_summon_extra(front_hits: list[tuple[int, Unit]] | None) -> int:
     """前排命中对 → 后排要多算的格数(每个在名单上的角色各算各的,累加)。
 
     只看前排:调用方传的是前排命中对。名单见 :data:`_FRONT_SUMMON_EXTRA`;
@@ -639,7 +639,7 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
 
     :param extra_slots: 公式要加的格数,由调用方认完前排用 :func:`front_summon_extra`
         算出——丹恒·饮月在后台召唤的腾荒占一格、不进团队规模数字,公式只看上限和
-        等级会少算一格。加在封顶之后、再封顶 9;不传 = 现行为。公式整条弃权时它不参与
+        等级会少算一格。加在封顶之后、再封顶 9;默认 0、不加项。公式整条弃权时它不参与
         (没有可加的底数,像素实测通道自己判)。
 
     对账:一致 → 公式值;CV 实测存在且不符 → **CV 值**(画面事实>推导)+

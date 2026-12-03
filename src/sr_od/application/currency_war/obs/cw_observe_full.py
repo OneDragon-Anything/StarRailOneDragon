@@ -651,17 +651,17 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     layout_level: int | None = None
     layout: dict = {}
     front_hits: list = []
+    templates = ensure_portrait_templates(ctx)
     if not shop_open:
         layout_trusted: bool | None = _level_trusted(ctx)
         if session is None:
             layout_plane, layout_round = read_phase_round(ctx, frame)
             layout_level = read_level(ctx, frame, layout_plane, layout_round)
             layout_trusted = None
-    templates = ensure_portrait_templates(ctx)
-    # 头像模板无条件取:商店开着的帧,并行段里认备战席也要用。
-    # 认前排排在算后排格数之前:公式要带上「前排有没有饮月召唤的腾荒」,认了前排才知道。
-    if not shop_open and templates is not None:
-        front_hits = identify_front_row(ctx, frame, templates, session=session)
+        # 头像模板没加载就不认前排(命中空表 → 召唤物占格按 0 算),后排格数照常算:它只读
+        # 团队规模上限和等级,不依赖头像模板。不算的话后排格数是空,后排穿戴装备跟着丢。
+        if templates is not None:
+            front_hits = identify_front_row(ctx, frame, templates, session=session)
         layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted,
                                     extra_slots=front_summon_extra(front_hits))
     equip_grays = None if shop_open else ensure_equip_tm_templates(ctx)

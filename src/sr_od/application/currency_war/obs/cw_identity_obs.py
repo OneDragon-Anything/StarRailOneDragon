@@ -1394,7 +1394,11 @@ def read_deployed_rows_tiered(session, ctx: SrContext, screen: MatLike,
                               ) -> tuple[list[tuple[int, Unit]],
                                          list[tuple[int, Unit]]]:
     """:func:`read_deployed_rows` 的带会话版(认角色走三层漏斗,其余与它相同:
-    算后排格数、认完以后的处理)。主仓库里没有调用方,测试仓在用;生产走的是不带会话的那个。
+    算后排格数、认完以后的处理)。**只能在主线程调**(同它)。
+
+    主仓库里没有调用方。两条生产路径都不走它:备战识别入口带着会话分步调
+    :func:`identify_front_row` / :func:`identify_back_row`;对局采集器不带会话,调
+    :func:`read_deployed_rows`。它留给要「带会话、整段调」的离线脚本和测试。
 
     布局未知态语义与 :func:`read_deployed_rows` 同款:单帧未知只返前排(后排命中恒空);
     冻结帧读类退 6 档基线。"""
