@@ -92,15 +92,15 @@ if TYPE_CHECKING:
 class InvestEnvDecision:
     """选卡决策。
 
-    idx = options 列表下标(0 基;候选序 = 调用方传入序,取值时机 =
-    本帧决策期快照);reason = 归因串(总分与四组件分解,仅观测)。
+    slot = 投资环境候选物理槽位 1 基(左→右 1-3,对应 options[slot - 1];
+    候选序 = 调用方传入序,取值时机 = 本帧决策期快照);reason = 归因串(总分与四组件分解,仅观测)。
     margin = 次名分量遥测(词表动作字段通道,遥测正本 =
     skill strategy/strategy-telemetry.md ``pick_margin`` 行,键形
     ``{runner_up, runner_up_total, margin}``,值源 = 决策评分帧 scores
     列表[含转向轴],禁用 option_total;竞争域仅 1 候选 → 三键 null;
     空候选帧不落值 None;仅观测,决策面零消费)。
     """
-    idx: int
+    slot: int
     reason: str
     margin: dict | None = field(default=None, kw_only=True)
 
@@ -400,12 +400,12 @@ def _pick_decision(options: list[str], scores: list[float],
     if best_idx < 0:
         best_idx = _argmax_first(scores, [])
         return InvestEnvDecision(
-            idx=best_idx,
+            slot=best_idx + 1,
             reason='all-excluded-fallback '
                    + _breakdown(best_idx, scores, steers, components),
             margin=_runner_up_margin(options, scores, best_idx, []))
     return InvestEnvDecision(
-        idx=best_idx, reason=_breakdown(best_idx, scores, steers, components),
+        slot=best_idx + 1, reason=_breakdown(best_idx, scores, steers, components),
         margin=_runner_up_margin(options, scores, best_idx, excluded))
 
 
@@ -422,9 +422,8 @@ def decide_pick(options: list[str], gs: GameState, locked_comp: str,
     env_priority = list(getattr(config, 'env_priority', []) or [])
     env_forbid = list(getattr(config, 'env_forbid', []) or [])
     if not options:
-        # 空候选帧(观察层失约形态;旧 kernel decide_event 同输入返回
-        # option_idx=0 的退化行为,本函数镜像防炸,不引入新语义)
-        return InvestEnvDecision(idx=0, reason='empty-frame: 无候选退化')
+        # 空候选帧(观察层失约形态;退化首槽 slot=1,不引入新语义)
+        return InvestEnvDecision(slot=1, reason='empty-frame: 无候选退化')
     basis = _conflict_basis(gs, locked_comp, demoted_endgame)
     scores, steers, components, excluded = _score_frame(
         options, gs, locked_comp, demoted_endgame, frozenset(evicted),
@@ -452,9 +451,8 @@ def decide(options: list[str], gs: GameState, locked_comp: str,
     env_priority = list(getattr(config, 'env_priority', []) or [])
     env_forbid = list(getattr(config, 'env_forbid', []) or [])
     if not options:
-        # 空候选帧(观察层失约形态;旧 kernel decide_event 同输入返回
-        # option_idx=0 的退化行为,本函数镜像防炸,不引入新语义)
-        return InvestEnvDecision(idx=0, reason='empty-frame: 无候选退化')
+        # 空候选帧(观察层失约形态;退化首槽 slot=1,不引入新语义)
+        return InvestEnvDecision(slot=1, reason='empty-frame: 无候选退化')
     basis = _conflict_basis(gs, locked_comp, demoted_endgame)
     scores, steers, components, excluded = _score_frame(
         options, gs, locked_comp, demoted_endgame, frozenset(evicted),

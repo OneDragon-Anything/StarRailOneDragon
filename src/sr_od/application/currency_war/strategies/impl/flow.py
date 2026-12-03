@@ -403,7 +403,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         # margin 拷入(词表动作字段通道,产物透传键契约 = strategy-telemetry
         #键表:决策产物次名分量 → 动作实例,经 decision_payload 钩子
         # 键 pick_margin 透传;建议帧不选卡,自然不拷)。
-        return pick_param_cls(idx=out.idx, reason=out.reason,
+        return pick_param_cls(slot=out.slot, reason=out.reason,
                               margin=out.margin)
 
     def _feed_invest_strategy_signals(self, options: list) -> None:
@@ -473,9 +473,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
             else:
                 self.state.scratch[self._INVEST_ADVICE_MEMO_KEY] = memo_key
                 return CwActionRefreshInvestCardsParam(
-                    slots=tuple(range(len(options))), reason=out.reason)
+                    slots=tuple(range(1, len(options) + 1)), reason=out.reason)
         # margin 拷入(同策略轴侧,产物透传键契约 = strategy-telemetry §2)。
-        return pick_param_cls(idx=out.idx, reason=out.reason,
+        return pick_param_cls(slot=out.slot, reason=out.reason,
                               margin=out.margin)
 
     def decide_supply(self) -> CwActionPickSupplyParam | CwActionRefreshSupplyParam:
@@ -582,7 +582,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                                              'star_tome_opts')
         self._consume_prep_direction_frame()   # 入口内务
         if not options:
-            return CwActionPickStarTomeParam(idx=0)
+            return CwActionPickStarTomeParam(slot=1)
         # 过渡层方向阵营(换源:原读休眠键 transition_framework 的框架
         # 阵营;现读过渡层活跃条目〔锁定条目/候选〕的档 0 键集)
         _fw_facs: set[str] = set()
@@ -609,7 +609,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                 s += PICK_BIAS.tome_framework_faction
             if s > best_s:
                 best_i, best_s = i, s
-        return CwActionPickStarTomeParam(idx=best_i)
+        return CwActionPickStarTomeParam(slot=best_i + 1)
 
     def decide_box_card(self) -> CwActionPickBoxCardParam:
         """武装箱/节点弹窗装备卡 4 选 1(终态零参口;候选 =
@@ -624,7 +624,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                                            'box_card_names')
         self._consume_prep_direction_frame()   # 入口内务
         if not names:
-            return CwActionPickBoxCardParam(idx=0)
+            return CwActionPickBoxCardParam(slot=1)
         _ist = self._ensure_intention(self.state)
         locked = _ist.locked_comp
         key_equips: list[str] = []
@@ -654,10 +654,10 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         from sr_od.application.currency_war.kernel.cw_equip_value import (
             pick_equipment,
         )
-        return CwActionPickBoxCardParam(idx=pick_equipment(
+        return CwActionPickBoxCardParam(slot=pick_equipment(
             names, key_equips=tuple(key_equips),
             owned_spare=spare,
-            owned_total=spare + worn))
+            owned_total=spare + worn) + 1)
 
     # ===== 判据并入 kernel 的新入口(本壳零打分实现,委托同构
     # ===== decide_box_card 先例)=====
@@ -674,7 +674,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         payload = self._require_slot_options(self.gs.expert_invite,
                                              'expert_invite')
         self._consume_prep_direction_frame()   # 入口内务
-        return CwActionPickExpertInviteParam(idx=cw_events.choose_expert_index(
+        return CwActionPickExpertInviteParam(slot=cw_events.choose_expert_index(
             list(payload.card_bonds), dict(payload.board)))
 
     def decide_shop_action(self) -> Action:

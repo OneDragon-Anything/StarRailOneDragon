@@ -4360,9 +4360,10 @@ class SimBackend:
         left_map = dict(self.gs.strategy_refresh_left.value or {})
         new_names = list(names)
         new_counts: dict[int, int] = {}
-        for i in slots:
-            if not 0 <= i < len(names):
+        for s in slots:
+            if not 1 <= s <= len(names):
                 continue
+            i = s - 1
             old = names[i]
             left = int(left_map.get(old, 0) or 0)
             if left <= 0:

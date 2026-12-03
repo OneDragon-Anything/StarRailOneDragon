@@ -113,8 +113,8 @@ DEFINING_BONUS_MIN: int = INVEST_DEFINING
 class InvestStrategyDecision:
     """选卡决策。
 
-    idx = options 列表下标(0 基;候选序 = 调用方传入序,取值时机 =
-    本帧决策期快照);reason = 归因串(总分与六组件分解,仅观测);
+    slot = 投资策略候选物理槽位 1 基(左→右 1-3,对应 options[slot - 1];
+    候选序 = 调用方传入序,取值时机 = 本帧决策期快照);reason = 归因串(总分与六组件分解,仅观测);
     total = 组件总分(统一标尺,分 = 金等价;方向/克制携线分数量级,
     见模块 docstring 量纲申报);components = 六组件分解
     (现金,方向,赠卡,立场,转向轴,克制减分),与总分同帧快照,仅观测。
@@ -123,7 +123,7 @@ class InvestStrategyDecision:
     与边界值表同 invest_env.InvestEnvDecision;取域 = 结构分区竞争域
     [:func:`_pick_domain` 输出],空候选帧不落值 None;仅观测)。
     """
-    idx: int
+    slot: int
     reason: str
     total: float
     components: tuple[float, float, float, float, float]
@@ -136,8 +136,8 @@ class StrategyRefreshSuggestion:
     ——两屏刷新语义不同构:env = 整帧重掷单钮、无槽语义;策略 = 逐槽
     刷新,同名歧义以屏别前缀消解,29 号稿 §4X)。
 
-    slots = 可刷槽位元组(元素 = options 列表下标,0 基;坐标系与取值
-    时机同 idx——本帧决策期快照,handler 槽序循环消费)。
+    slots = 可刷槽位元组(元素 = 物理槽位 1 基,1-3,对应 options[s - 1];
+    坐标系与取值时机同 slot——本帧决策期快照,handler 槽序循环消费)。
     """
     reason: str
     slots: tuple[int, ...]
@@ -482,7 +482,7 @@ def _pick_decision(cands: list[_Cand]) -> InvestStrategyDecision:
         margin = {'runner_up': runner.opt, 'runner_up_total': runner.total,
                   'margin': winner.total - runner.total}
     return InvestStrategyDecision(
-        idx=winner.idx, reason=reason, total=winner.total,
+        slot=winner.idx + 1, reason=reason, total=winner.total,
         components=winner.components, margin=margin)
 
 
@@ -499,11 +499,11 @@ def decide_pick(options: list[str], gs: GameState, locked_comp: str,
     strategy_priority = list(getattr(config, 'strategy_priority', []) or [])
     strategy_forbid = list(getattr(config, 'strategy_forbid', []) or [])
     if not options:
-        # 空候选帧(观察层失约形态;沿 env 落地件先例退化 idx=0 并标注
+        # 空候选帧(观察层失约形态;退化首槽 slot=1 并标注
         # 归因,不抛错不盲发——op 层空候选已 round_fail 拦截,此态仅防御
         # 可达,29 号稿 §3)
         return InvestStrategyDecision(
-            idx=0, reason='empty-frame: 无候选退化', total=0.0,
+            slot=1, reason='empty-frame: 无候选退化', total=0.0,
             components=(0.0,) * 6)
     basis = _conflict_basis(gs, locked_comp, demoted_endgame)
     cands = _score_frame(options, gs, locked_comp, demoted_endgame,
@@ -537,7 +537,7 @@ def decide(options: list[str], gs: GameState, locked_comp: str,
     strategy_forbid = list(getattr(config, 'strategy_forbid', []) or [])
     if not options:
         return InvestStrategyDecision(
-            idx=0, reason='empty-frame: 无候选退化', total=0.0,
+            slot=1, reason='empty-frame: 无候选退化', total=0.0,
             components=(0.0,) * 6)
     basis = _conflict_basis(gs, locked_comp, demoted_endgame)
     cands = _score_frame(options, gs, locked_comp, demoted_endgame,
@@ -586,7 +586,7 @@ def _refresh_slots(cands: list[_Cand],
     # 非血 ∧ N≥2;未锁定帧 = 恒 False——基准缺失帧方向分 0,保守向不保护;
     # 血卡保护语义由血本位三态序覆盖,注册表演化出「血卡+绑定」时按已
     # 登记 J7 申报裁:保护无对象 → 不保护)
-    action = [c.idx for c in cands
+    action = [c.idx + 1 for c in cands
               if c.forbidden or c.off_direction
               or not (c.defining or c.engine
                       or (not c.blood and _alignment_guard(c, locked_frame)))]
@@ -596,7 +596,7 @@ def _refresh_slots(cands: list[_Cand],
     # 选它」的损失分支)。执行期「逐步重估」(覆盖 L1={A,B} 刷 A 后 B 成
     # 唯一的序贯形态)由 handler 槽序循环承载(kernel 单次调用不可表达的
     # 旧纪律原样保留)。
-    l1 = [c.idx for c in cands
+    l1 = [c.idx + 1 for c in cands
           if not c.blood and not c.forbidden and not c.off_direction]
     if len(l1) == 1 and l1[0] in action:
         action.remove(l1[0])

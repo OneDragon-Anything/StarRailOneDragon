@@ -155,16 +155,16 @@ class CwScreenBoxPick(CwOperation):
         # 无 match 局外不设早退支(画面 op 不支持局外单独调用,op-layer.md
         #;用户裁决 全族删门):单跑缺上下文沿正常链路
         # 在此失败即预期,禁回填此类单跑防御分支。
-        idx = self._decide_card_index([n for n, _ in self._cards])
-        chosen = self._cards[idx][0]
+        slot = self._decide_card_slot([n for n, _ in self._cards])
+        chosen = self._cards[slot - 1][0]
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
         from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
             OverlayPickExecEnv,
         )
-        _env = OverlayPickExecEnv(op=self, idx=idx)
-        action_op_for(CwActionPickBoxCardParam(idx=idx), self.ctx,
+        _env = OverlayPickExecEnv(op=self, slot=slot)
+        action_op_for(CwActionPickBoxCardParam(slot=slot), self.ctx,
                       _env).execute()
         log.info(f'[cw][boxpick] 选卡 {chosen} → 点击已发(选卡即终结,'
                  '交回外循环)')
@@ -172,22 +172,22 @@ class CwScreenBoxPick(CwOperation):
             f'选卡 {chosen}(选卡即终结,交回外循环)',
             wait=_OVERLAY_ANIM_WAIT_S)
 
-    def _decide_card_index(self, names: list[str]) -> int:
+    def _decide_card_slot(self, names: list[str]) -> int:
         """选卡决策(局内专用;状态容器写归观察 node 的
         ``report_screen_box_pick_obs`` 调用,本方法只决策):策略契约
         ``decide_box_card``(fail-closed:异常留存证据上抛/越界上抛,禁
         无声回落)。无 match 局外不设早退支(op-layer.md §1.1;用户
-        裁决 全族删门),本方法无兜底分支。"""
+        裁决 全族删门),本方法无兜底分支。返回 1 基槽号(1..len(names))。"""
         try:
-            idx = self.ctx.cw_match.strategy.decide_box_card().idx
+            slot = self.ctx.cw_match.strategy.decide_box_card().slot
         except Exception:   # noqa: BLE001  留存证据后显式上抛,禁无声回落
             import traceback
 
             log.error('[cw!][boxpick] decide_box_card 异常(留证后上抛):\n%s',
                       traceback.format_exc())
             raise
-        if not (0 <= idx < len(names)):
+        if not (1 <= slot <= len(names)):
             raise ValueError(
-                f'decide_box_card 返回越界索引 {idx}(实读卡数 '
+                f'decide_box_card 返回越界槽位 {slot}(实读卡数 '
                 f'{len(names)});策略契约违约 fail-closed,禁回落内联选卡')
-        return idx
+        return slot

@@ -334,10 +334,10 @@ def report_action_pick_expert_invite_param(gs: GameState, param: Any, sig: Chann
     #(精确消费):选卡动作消费同 kind 登记
     # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
     consume_screen_change(gs, 'expert_invite')
-    idx = getattr(param, 'idx', None)
-    if isinstance(idx, int) and idx >= 0:
+    slot = getattr(param, 'slot', None)
+    if isinstance(slot, int) and slot >= 1:
         _emit_defect(field_name='unlocked_experts', expected=None,
-                     actual=(f'已选专家邀请函第 {idx} 卡(名字不可观察,'
+                     actual=(f'已选专家邀请函第 {slot} 卡(名字不可观察,'
                              '解锁登记待候选名观察建档)'),
                      evidence='pick_expert_invite:name_unobserved', sig=sig,
                      kind=EXPERT_UNLOCK_NAME_UNOBSERVED)

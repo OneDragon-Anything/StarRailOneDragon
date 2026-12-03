@@ -69,11 +69,11 @@ class CwActionPickBoxCardOp(CwOperation):
         # 测试语境 = 显式注入坐标域,缺席即炸 = 防线非缺陷)。
         gs = game_state_from_ctx(self.ctx)
         pts = None if gs is None else gs.box_card_names_xy.value
-        if pts is None or not (0 <= self.param.idx < len(pts)):
+        if pts is None or not (1 <= self.param.slot <= len(pts)):
             raise AssertionError(
-                f'box_card_names_xy 坐标域缺席/下标越界(观察上报欠供,'
-                f'禁现算回退): idx={self.param.idx} pts={pts!r}')
-        pt = Point(*pts[self.param.idx])
+                f'box_card_names_xy 坐标域缺席/槽位越界(观察上报欠供,'
+                f'禁现算回退): slot={self.param.slot} pts={pts!r}')
+        pt = Point(*pts[self.param.slot - 1])
         if cw_sim_ports.mechanical_io_allowed():
             op.ctx.controller.mouse_move(pt)
             op.ctx.controller.click(pt)

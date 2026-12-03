@@ -37,7 +37,7 @@ class OverlayPickExecEnv:
     公共字段 ``op``/``match``/``config`` + 域字段 = 机械参数(选卡定位/域载荷 =
     决策半产物,构造时显式传入;确认钮 = 本 op 执行体 ``round_by_find_and_click_area``
     查找点击,不入 env——机械参数适用范围申报单一源 = ``skills/sr-od-dev-currency-war/references/flow/action-op.md`` §5
-    段首,本模块头同文转抄):``idx`` = 生效选中下标(决策半
+    段首,本模块头同文转抄):``slot`` = 生效选中槽位(1 基,决策半
     钳位后)、``target`` = 点卡定位点(已停用——选择坐标观察上报收敛,
     已收敛屏停喂;全族收敛后删字段)、``picked`` = 选定快照(到账登记
     输入)、``unselected`` = 未选中提示在场实证。
@@ -60,8 +60,6 @@ class OverlayPickExecEnv:
     slot: int | None = None   # [索引定义] 坐标系: 候选物理槽位 1 基(左→右,与 param.slot 同基;
     #             取值时机: 决策半本帧快照)。已停用(取点/取名键单一源 = param.slot,
     #             已收敛屏停喂本字段;仅过渡期屏透传,全族收敛后删)
-    idx: int | None = None    # [索引定义] 过渡兼容位(未迁移屏仍按关键字传 idx;待其余
-    #             选卡屏完成 1 基 slot 迁移后删除,本字段无消费点)
     target: Any = None        # 已停用(选择坐标观察上报收敛,已收敛屏停喂;
     #             全族收敛后删字段;其余屏过渡期在用)——历史语义:Point|None
     #             点卡定位点(决策半从 screen_info/OCR 现算)

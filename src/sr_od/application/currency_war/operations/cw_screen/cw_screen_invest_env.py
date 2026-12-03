@@ -240,10 +240,10 @@ class CwScreenInvestEnv(CwOperation):
             if isinstance(act, CwActionRefreshInvestCardsParam):   # 防御:策略未实现去重
                 act = None
         # ===== 选卡确认链(派发即即时上报,本访问结束本次访问)=====
-        if isinstance(act, CwActionPickInvestEnvParam) and 0 <= act.idx < len(opts):
-            chosen, choose_x = opts[act.idx]
+        if isinstance(act, CwActionPickInvestEnvParam) and 1 <= act.slot <= len(opts):
+            chosen, choose_x = opts[act.slot - 1]
             reason = act.reason
-            pick_idx = act.idx
+            pick_slot = act.slot
         else:
             # 决策无有效选卡输出 = bug 面:显式失败(零盲点)。
             return self.round_fail(f'投资环境决策无有效选卡输出: {act!r}')
@@ -282,8 +282,8 @@ class CwScreenInvestEnv(CwOperation):
         )
         # 确认钮不进 env(确认查找 = 动作 op 执行体 round_by_find_and_click_area
         # 全族统一,用户裁定;env.confirm 变体已停用)。
-        _env = OverlayPickExecEnv(op=self, idx=pick_idx, target=target)
-        action_op_for(CwActionPickInvestEnvParam(idx=pick_idx, reason=reason),
+        _env = OverlayPickExecEnv(op=self, slot=pick_slot, target=target)
+        action_op_for(CwActionPickInvestEnvParam(slot=pick_slot, reason=reason),
                       self.ctx, _env).execute()
         # 本访问终结:结果已由动作 op 即时上报写入 game state(active_env
         # 注册 + 赠卡效果;确认未生效 = 代码 bug,见类 docstring)。

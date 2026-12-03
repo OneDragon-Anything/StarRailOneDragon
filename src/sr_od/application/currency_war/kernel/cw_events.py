@@ -422,26 +422,26 @@ def classify_planner_branch(text: str) -> tuple[str, str]:
 
 def choose_expert_index(card_bonds: list[str | None],
                         board: dict[str, int]) -> int:
-    """默认策略:返回应点选的卡下标(0..n-1);-1 = 现金为王。
+    """默认策略:返回应点选的卡槽位(1..n 1 基);0 = 现金为王。
 
     判据(行为保持版=在场浓度版,三级语义原样):
     ① 主力阵营(在场计数最大;并列取名字序首个,保证确定性)同线优先;
     ② 次选任意在场阵营(board 计数 > 0)同线——board 按上阵单位的全部羁绊
     标签(出身标签与装备授予的标签)并计、按上场人数数(口径单一源 =
     ``cw_bond_equips._recount_board``),卡上阵营/流派标签同属一个羁绊命名空间,可直接对键;
-    ③ 全无同线 → -1(现金为王)。
+    ③ 全无同线 → 0(现金为王)。
     board 为空(没有对局对象,或上阵行还没写过)走 ③:选卡无依据时经济兜底优于盲选。
 
     边界:本实现与 13_pick_family.md E9 在案规格(目标线成员优先 → 池
     浓度)是两套语义,分叉已登记为独立行为变更待办——本函数保持实码行为。
     """
     if not card_bonds or not board:
-        return -1
+        return 0
     dominant = max(sorted(board), key=lambda f: board[f])
-    for i, bond in enumerate(card_bonds):
+    for i, bond in enumerate(card_bonds, 1):
         if bond is not None and bond == dominant:
             return i
-    for i, bond in enumerate(card_bonds):
+    for i, bond in enumerate(card_bonds, 1):
         if bond is not None and board.get(bond, 0) > 0:
             return i
-    return -1
+    return 0

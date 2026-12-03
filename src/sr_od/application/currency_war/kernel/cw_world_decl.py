@@ -23,12 +23,11 @@ class WorldDecl:
     next_screen: str
     #: 推进分派类别(advance 分派表);'' = 无。
     trigger: str
-    #: 动作参数槽位载荷(缺省空 = 无载荷)。坐标系按**动作**分档,消费端
-    #: 按动作判载荷(连同上报函数归属判——trigger 单独不足:多动作共用
-    #: trigger=''):
+    #: 动作参数槽位载荷(缺省空 = 无载荷),**全域 1 基**。消费端按动作判
+    #: 载荷(连同上报函数归属判——trigger 单独不足:多动作共用 trigger=''):
     #: - refresh_invest_strategy / refresh_invest_env = 投资界面卡槽物理
-    #:   排位 0 基(CwActionRefreshInvestCardsParam.slots 同款;env 整组
-    #:   刷新为哨兵,不逐槽消费);
+    #:   排位 **1 基**(1-3,与 CwActionRefreshInvestCardsParam.slots 同款;
+    #:   env 整组刷新为哨兵,不逐槽消费);
     #: - open_tome / open_box = 备战栏物理槽 **1 基单元素**(被点开槽,与
     #:   CwActionOpenTomeParam/CwActionOpenBoxParam.slot 同坐标系,开件上报
     #:   透传 param.slot;sim 后端按 slots[0]-1 定位 bench 槽表);

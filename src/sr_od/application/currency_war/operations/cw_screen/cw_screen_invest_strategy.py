@@ -278,23 +278,24 @@ class CwScreenInvestStrategy(CwOperation):
             )
             _left_map = dict(game_state_of(
                 match.session).strategy_refresh_left.value or {})
-            for _i in refresh_slots:
-                if _i >= len(opts):
+            for _s in refresh_slots:
+                if not 1 <= _s <= len(opts):
                     continue
+                _idx = _s - 1
                 # 闸 1:obs 逐槽余量(权威闸;None = 读缺 = 无授权失败安全)。
-                _hit = (obs.refresh_slots[_i]
-                        if _i < len(obs.refresh_slots) else None)
+                _hit = (obs.refresh_slots[_idx]
+                        if _idx < len(obs.refresh_slots) else None)
                 if _hit is None or _hit[0] <= 0:
                     continue
                 # 闸 2:状态容器剩余口径对照(≤0 = 尽)。
-                _left = _left_map.get(normalize_invest_name(names[_i]))
+                _left = _left_map.get(normalize_invest_name(names[_idx]))
                 if _left is not None and _left <= 0:
                     continue
-                # 闸 3:F2 唯一 L1 槽守卫(按当前名集现算)。
+                # 闸 3:F2 唯一 L1 槽守卫(按当前名集现算,1 基槽号)。
                 _l1_now = [j for j, (_ex_flag, _b, _f) in
-                           enumerate(_guard_classify(n, config) for n in names)
+                           enumerate((_guard_classify(n, config) for n in names), 1)
                            if _ex_flag and not _b and not _f]
-                if _l1_now == [_i]:
+                if _l1_now == [_s]:
                     continue
                 # 点钮:该槽「刷新次数N」文本中心 + 偏移(safe_click 带
                 # mouse_move 防吞点击,遭遇屏同款)。
@@ -311,7 +312,7 @@ class CwScreenInvestStrategy(CwOperation):
                 # 分支(槽位重掷 + 计数扣减);声明随 round data 携带
                 #(journal 记账面)。
                 _decl = self._report_refresh_action(act)
-                log.info(f'[cw-strat] 槽{_i}刷新终结交回:重进后重观察重决策')
+                log.info(f'[cw-strat] 槽{_s}刷新终结交回:重进后重观察重决策')
                 return self.round_success('投资策略刷新终结交回(重进重观察重决策)',
                                           wait=1, data=_decl)
             # 三闸全败(建议帧但无可执行刷新)→ 同访问重调落选卡:策略侧
@@ -321,10 +322,10 @@ class CwScreenInvestStrategy(CwOperation):
                 act = None
 
         # ===== 选卡确认链(派发即即时上报,本访问结束本次访问)=====
-        if isinstance(act, CwActionPickInvestStrategyParam) and 0 <= act.idx < len(opts):
-            chosen, choose_x, choose_y = opts[act.idx]
+        if isinstance(act, CwActionPickInvestStrategyParam) and 1 <= act.slot <= len(opts):
+            chosen, choose_x, choose_y = opts[act.slot - 1]
             reason = act.reason
-            pick_idx = act.idx
+            pick_slot = act.slot
         else:
             # 决策无有效选卡输出(策略器契约 = 恰一个动作;此态 = bug 面)
             # = 显式失败,禁盲点(原 fallback(no-decision) 盲点首卡路径废除)。
@@ -354,9 +355,9 @@ class CwScreenInvestStrategy(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
             OverlayPickExecEnv,
         )
-        _env = OverlayPickExecEnv(op=self, idx=pick_idx, target=target)
+        _env = OverlayPickExecEnv(op=self, slot=pick_slot, target=target)
         action_op_for(CwActionPickInvestStrategyParam(
-            idx=pick_idx, norm_name=normalize_invest_name(chosen)), self.ctx,
+            slot=pick_slot, norm_name=normalize_invest_name(chosen)), self.ctx,
             _env).execute()
         # 本访问终结:结果已由动作 op 即时上报写入 game state(确认未生效
         # = 代码 bug,overlay 残留由外循环重识别重派,见类 docstring)。

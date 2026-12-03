@@ -68,11 +68,11 @@ class CwActionPickStarTomeOp(CwOperation):
         # 测试语境 = 显式注入坐标域,缺席即炸 = 防线非缺陷)。
         gs = game_state_from_ctx(self.ctx)
         pts = None if gs is None else gs.star_tome_opts_xy.value
-        if pts is None or not (0 <= action.idx < len(pts)):
+        if pts is None or not (1 <= action.slot <= len(pts)):
             raise AssertionError(
-                f'star_tome_opts_xy 坐标域缺席/下标越界(观察上报欠供,'
-                f'禁现算回退): idx={action.idx} pts={pts!r}')
-        safe_click(op, Point(*pts[action.idx]), tag='cw-pick-tome')
+                f'star_tome_opts_xy 坐标域缺席/槽位越界(观察上报欠供,'
+                f'禁现算回退): slot={action.slot} pts={pts!r}')
+        safe_click(op, Point(*pts[action.slot - 1]), tag='cw-pick-tome')
         time.sleep(1.0)
         # 自上报(机械链发出后;上报选卡即离席清槽——消费登记槽 logic 清
         # 被点开槽,溢出告警在场实机口径不写让实读承接)。上报后一行声明

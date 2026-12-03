@@ -398,16 +398,16 @@ class CwActionPickEventParam:
     per-screen Pick 子类(选卡)+ ``CwActionRefreshInvestCardsParam``
     (刷新建议),不经本类。
     """
-    option_idx: int
-    # [索引定义] 坐标系: 事件选项列表下标(画面选项序,左→右 0 起;
+    slot: int
+    # [索引定义] 坐标系: 事件选项物理槽位 1 基(画面选项序,左→右 1 起;
     #             cw_node_obs 读取时已按左→右排序)
     #             取值时机: 生成期快照(decide 时读到的选项序;执行期
     #             handler 按同一画面序点选,选项集跨代际变化时以画面为准)
     reason: str = ""
     refresh: bool = False
     refresh_slots: tuple[int, ...] = ()
-    # [索引定义] 坐标系: 策略屏逐卡刷新槽位下标(同 option_idx 坐标系:画面
-    #             选项序左→右 0-2,与 handler 逐卡刷新钮/逐卡计数一一对应)
+    # [索引定义] 坐标系: 策略屏逐卡刷新槽位 1 基(同 slot 坐标系:画面
+    #             选项序左→右 1-3,与 handler 逐卡刷新钮/逐卡计数一一对应)
     #             取值时机: 生成期快照(决策期帧级触发判定一次算出)
     #             写入端: 无现役生产端(投资刷新建议载体 =
     #             ``CwActionRefreshInvestCardsParam``);字段随本体保留。
@@ -1111,13 +1111,13 @@ class CwActionStartBattleParam:
 # —— 选择族动作化(纯新增零消费,
 #       decide 接入调用归终态切换批)=====
 
-# 选择族公共契约(原 PickOption 基类,摊平后 12 个叶子逐类重声明 idx/reason):
-# ``idx`` = 该画面候选槽位序号,坐标系 = 对应 payload 槽 options 列表下标
-# (0 基,与写槽时 OCR 顺序一致,槽位表恒稳);取值时机 = 生成期快照。
+# 选择族公共契约(原 PickOption 基类,摊平后 12 个叶子逐类重声明 slot/reason):
+# ``slot`` = 该画面候选物理槽位 1 基(左→右 1 起,对应 payload 槽 options[slot - 1],
+# 与写槽时 OCR 顺序一致,槽位表恒稳);取值时机 = 生成期快照。
 # 12 类全量在注册表分发(统一 pick-op 分发并入,零上报例外撤销):执行 op =
 # ``CwActionPickXxxOp``(机械链 = 选中 → 确认/点卡即选,op 内自上报,零写);
-# 确认后字段写(chosen_*/Confirm* 到账)留在画面 op;``PickExpertInviteParam.idx``
-# = -1 语义 = 现金为王(非候选槽下标)。
+# 确认后字段写(chosen_*/Confirm* 到账)留在画面 op;``PickExpertInviteParam.slot``
+# = 0 语义 = 现金为王(1..4 为候选卡位)。
 
 
 @dataclass
@@ -1181,11 +1181,10 @@ class CwActionPickInvestStrategyParam:
     非选卡出口/空候选帧不落值,经 decision_payload 钩子键 pick_margin
     透传)。
     """
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
+    slot: int
+    # [索引定义] 坐标系: 投资策略候选物理槽位 1 基(左→右 1-3,对应状态容器
+    #             invest_strategy.options[slot - 1],与写槽时 OCR 顺序一致);
+    #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     norm_name: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1203,8 +1202,10 @@ class CwActionPickInvestEnvParam:
     上报完整结果(获得投资环境 → gain_invest_env 整链)。``margin``
     语义同策略屏侧(strategy-telemetry.md §1 键形)。
     """
-    idx: int
-    # [索引定义] 坐标系: 同 CwActionPickInvestStrategyParam.idx。
+    slot: int
+    # [索引定义] 坐标系: 投资环境候选物理槽位 1 基(左→右 1-3,对应状态容器
+    #             invest_env.options[slot - 1],同 CwActionPickInvestStrategyParam.slot);
+    #             取值时机: 生成期快照。
     reason: str = ''
     norm_name: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1293,11 +1294,10 @@ class CwActionPickPlannerParam:
 @dataclass
 class CwActionPickStarTomeParam:
     """星徽秘典选择(替代裸 int 返回)。"""
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
+    slot: int
+    # [索引定义] 坐标系: 星徽秘典候选物理槽位 1 基(左→右 1 起,对应状态容器
+    #             bookcard.options[slot - 1],与写槽时 OCR 顺序一致);
+    #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1306,11 +1306,10 @@ class CwActionPickStarTomeParam:
 @dataclass
 class CwActionPickBoxCardParam:
     """武装箱选择(替代裸 int 返回)。"""
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
+    slot: int
+    # [索引定义] 坐标系: 武装箱候选物理槽位 1 基(左→右 1 起,对应状态容器
+    #             box_pick.options[slot - 1],与写槽时 OCR 顺序一致);
+    #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1320,16 +1319,15 @@ class CwActionPickBoxCardParam:
 class CwActionPickExpertInviteParam:
     """专家邀请函选卡选择(契约扩员 12→15 新增)。
 
-    [索引定义] idx 取值域扩展:0..3 = 候选卡区下标(卡-1..卡-4);
-    **-1 = 现金为王**(经济兜底,非候选卡槽下标;kernel
+    [索引定义] slot 取值域:1..4 = 候选卡区物理槽位 1 基(卡-1..卡-4,对应
+    card_points[slot - 1]);**0 = 现金为王**(经济兜底,非候选卡槽;kernel
     ``choose_expert_index`` 契约原样;动作 op 据此取状态容器 ``cash_point``
     点「卡-现金为王」区,op-layer.md §1.1 :35 坐标单一真相源 = 观察上报)。
     """
-    idx: int
-    # [索引定义] 坐标系: 该画面候选槽位序号,坐标系 = 对应 payload 槽
-    #             options 列表下标(0 基,与写槽时 OCR 顺序一致,槽位表恒稳);
-    #             取值时机 = 生成期快照(原 PickOption 基类契约,摊平后逐类
-    #             重声明;``reason`` = 归因记录字段,''=未标)。
+    slot: int
+    # [索引定义] 坐标系: 专家邀请函选择槽位(0 = 现金为王;1..4 = 候选卡物理槽位 1 基,
+    #             对应状态容器 card_bonds[slot - 1] / card_points[slot - 1]);
+    #             取值时机: 生成期快照(``reason`` = 归因记录字段,''=未标)。
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1364,8 +1362,8 @@ class CwActionRefreshInvestCardsParam:
     判据来源:策略屏 = 策略层 invest_strategy 刷新动作集(29 号稿 §4);
     环境屏 = invest_env 刷新三态(28 号稿 §4,slots = 全帧槽位哨兵)。
 
-    [索引定义] slots = 待刷新投资卡槽位序号集,坐标系 = 投资界面卡槽
-                物理排位(0 基);取值时机 = 生成期快照。三闸点击链
+    [索引定义] slots = 待刷新投资卡物理槽位集,坐标系 = 投资界面卡槽
+                物理排位(1 基,1-3);取值时机 = 生成期快照。三闸点击链
                 留在画面 handler。"""
     slots: tuple[int, ...] = ()
     reason: str = ''

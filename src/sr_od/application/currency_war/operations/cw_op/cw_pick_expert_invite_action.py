@@ -69,19 +69,19 @@ class CwActionPickExpertInviteOp(CwOperation):
         if payload is None:
             raise AssertionError(
                 'expert_invite 坐标域缺席(观察上报欠供,禁现算回退)')
-        # idx=-1 = 词表特形(现金为王):显式分支 = 词表语义消费,非值域改写。
-        if action.idx == -1:
+        # slot=0 = 词表特形(现金为王):显式分支 = 词表语义消费,非值域改写。
+        if action.slot == 0:
             if payload.cash_point is None:
                 raise AssertionError(
                     'cash_point 缺席(观察上报欠供,禁现算回退)')
             pt = Point(*payload.cash_point)
         else:
             if payload.card_points is None or len(payload.card_points) != 4 \
-                    or not (0 <= action.idx < len(payload.card_points)):
+                    or not (1 <= action.slot <= len(payload.card_points)):
                 raise AssertionError(
-                    f'card_points 缺席/下标越界(观察上报欠供,禁现算回退): '
-                    f'idx={action.idx} pts={payload.card_points!r}')
-            pt = Point(*payload.card_points[action.idx])
+                    f'card_points 缺席/槽位越界(观察上报欠供,禁现算回退): '
+                    f'slot={action.slot} pts={payload.card_points!r}')
+            pt = Point(*payload.card_points[action.slot - 1])
         if cw_sim_ports.mechanical_io_allowed():
             op.ctx.controller.mouse_move(pt)
             op.ctx.controller.click(pt)

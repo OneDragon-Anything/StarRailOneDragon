@@ -157,20 +157,20 @@ class CwScreenBookcard(CwOperation):
         if not isinstance(pick, CwActionPickStarTomeParam):
             return self.round_fail(
                 f'decide_star_tome 决策无有效输出(词表外/None): {pick!r}')
-        if not (0 <= pick.idx < len(cards)):
+        if not (1 <= pick.slot <= len(cards)):
             raise AssertionError(
-                f'pick idx 越界(策略器 bug,禁钳位): '
-                f'idx={pick.idx} len(候选)={len(cards)} pick={pick!r}')
-        pick_name = cards[pick.idx][0]
-        log.info('[cw-flow-bookcard] 候选=%s → 选 %s → idx=%d',
-                 [c[0] for c in cards], pick_name, pick.idx)
+                f'pick slot 越界(策略器 bug,禁钳位): '
+                f'slot={pick.slot} len(候选)={len(cards)} pick={pick!r}')
+        pick_name = cards[pick.slot - 1][0]
+        log.info('[cw-flow-bookcard] 候选=%s → 选 %s → slot=%d',
+                 [c[0] for c in cards], pick_name, pick.slot)
         # 机械部分完成即结束本次访问(零验证:用户裁定——动作层不做效果验证,判效归下一帧观察):弹窗关没关由下一轮落地复查(本方法顶部
         # _pick_pending 分支),chosen_tome/ConfirmTome 到账随裁决出口。
         # round_wait 推进循环(不烧节点重试预算,无防御上限)。
         self._pick_pending = pick_name
         # 选卡链经工厂(点卡即选机械链在 ``CwActionPickStarTomeOp`` 内,
         # 本 op 只决策;定位点 = 动作 op 自状态容器 ``star_tome_opts_xy`` 按
-        # idx 取,op-layer.md §1.1 :35)。派发 = 直发策略产实例(idx 即
+        # slot - 1 取,op-layer.md §1.1 :35)。派发 = 直发策略产实例(slot 即
         # 策略产值;守卫①②③派发前置)。
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
@@ -178,7 +178,7 @@ class CwScreenBookcard(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
             OverlayPickExecEnv,
         )
-        _env = OverlayPickExecEnv(op=self, idx=pick.idx)
+        _env = OverlayPickExecEnv(op=self, slot=pick.slot)
         action_op_for(pick, self.ctx, _env).execute()
         return self.round_wait('选卡点击已发,重入观察裁决')
 

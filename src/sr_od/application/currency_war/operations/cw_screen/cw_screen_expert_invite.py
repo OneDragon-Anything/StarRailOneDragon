@@ -135,13 +135,13 @@ class CwScreenExpertInvite(CwOperation):
         落地 → 写 chosen_expert + 到账登记 + success 返回主循环;弹窗仍在 = 未落地
         → 重走。"""
         if self._pick_pending is not None:
-            _idx, _bonds = self._pick_pending
+            _slot, _bonds = self._pick_pending
             self._pick_pending = None
             if not self.round_by_find_area(
                     self.last_screenshot, INVITE_SCREEN, INVITE_MARK_AREA,
                     crop_first=False).is_success:
-                self._record_chosen_expert(_idx, _bonds)
-                if _idx < 0:
+                self._record_chosen_expert(_slot, _bonds)
+                if _slot == 0:
                     from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
                         register_confirm_arrival,
                     )
@@ -167,56 +167,56 @@ class CwScreenExpertInvite(CwOperation):
             return self.round_fail(
                 f'[cw-bookcard] decide_expert_invite 决策无有效输出'
                 f'(词表外/None): {pick!r}')
-        # 守卫②(值域):词表值域 = 0..3 ∨ -1(-1 = 现金为王);域外 =
+        # 守卫②(值域):词表值域 = 1..4 ∨ 0(0 = 现金为王);域外 =
         # 策略器 bug,守卫断言响亮暴露,禁静默并入现金分支
         # (op-layer.md §1.3)。
-        if not (pick.idx == -1 or 0 <= pick.idx < len(CARD_AREAS)):
+        if not (pick.slot == 0 or 1 <= pick.slot <= len(CARD_AREAS)):
             raise AssertionError(
-                f'[cw-bookcard] pick idx 域外(策略器 bug,禁并入现金分支): '
-                f'idx={pick.idx} 值域=0..{len(CARD_AREAS) - 1}∨-1 '
+                f'[cw-bookcard] pick slot 域外(策略器 bug,禁并入现金分支): '
+                f'slot={pick.slot} 值域=1..{len(CARD_AREAS)}∨0 '
                 f'pick={pick!r}')
-        idx = pick.idx
+        slot = pick.slot
         _param = pick
-        pick_desc = ('现金为王(经济兜底)' if idx == -1
-                     else f'卡{idx + 1}(羁绊={card_bonds[idx]})')
+        pick_desc = ('现金为王(经济兜底)' if slot == 0
+                     else f'卡{slot}(羁绊={card_bonds[slot - 1]})')
         # 坐标不在此取(op-layer.md §1.1 :35,坐标单一真相源 = 观察上报,
-        # 禁决策段现算):动作 op 自状态容器 expert_invite.card_points[idx] ∨
-        # cash_point(idx=-1)取点执行(``cw_pick_expert_invite_action.py``)。
+        # 禁决策段现算):动作 op 自状态容器 expert_invite.card_points[slot - 1] ∨
+        # cash_point(slot=0)取点执行(``cw_pick_expert_invite_action.py``)。
         log.info('[cw-bookcard] 邀请函选卡: board=%s 卡羁绊=%s → %s',
                  board, card_bonds, pick_desc)
         # 选卡链经工厂(pick-op-unify 批:点卡即选 + 弹窗关闭动画等待迁入
         # ``CwActionPickExpertInviteOp``,本 op 只决策;定位点 = 动作 op 自
-        # 状态容器 ``expert_invite.card_points[idx]`` ∨ ``cash_point``(idx=-1)
+        # 状态容器 ``expert_invite.card_points[slot - 1]`` ∨ ``cash_point``(slot=0)
         # 取,op-layer.md §1.1 :35,本 op 零坐标现算)。派发 = 直发策略产
-        # 实例(上报 param 即真实选择,含 -1 现金为王语义)。
+        # 实例(上报 param 即真实选择,含 0 现金为王语义)。
         # 机械部分完成即结束本次访问(零验证:用户裁定——动作层不做效果验证,判效归下一帧观察):弹窗关没关由下一轮落地复查(本方法顶部
         # _pick_pending 分支),chosen_expert/ConfirmExpertCash 到账随裁决
         # 出口。round_wait 推进循环(不烧节点重试预算,无防御上限)。
-        self._pick_pending = (idx, card_bonds)
+        self._pick_pending = (slot, card_bonds)
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
         from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
             OverlayPickExecEnv,
         )
-        _env = OverlayPickExecEnv(op=self, idx=idx)
+        _env = OverlayPickExecEnv(op=self, slot=slot)
         action_op_for(_param, self.ctx, _env).execute()
         return self.round_wait('邀请函选卡点击已发,重入观察裁决', wait=1)
 
-    def _record_chosen_expert(self, idx: int, card_bonds: list[str | None]) -> None:
+    def _record_chosen_expert(self, slot: int, card_bonds: list[str | None]) -> None:
         """选卡落地记录面:写 ``chosen_expert``(单次逻辑写入,申报豁免;
         调用点 = 落地复查出口,选卡落地后值才可信)。
 
         真选守卫照 chosen_tome 式(CwScreenBookcard):仅卡分支写,值 = 该卡
-        羁绊原文名(kernel choose_expert_index 仅在羁绊读出时返非负下标);
+        羁绊原文名(kernel choose_expert_index 仅在羁绊读出时返 1..4 槽位);
         「现金
-        为王」兜底分支不写——chosen_expert 语义 = 受邀专家(羁绊),现金 =
+        为王」兜底分支(slot=0)不写——chosen_expert 语义 = 受邀专家(羁绊),现金 =
         无专家受邀,该事实由 ConfirmExpertCash +4 金到账登记通道承载(照旧
         不动)。记录面失败不阻塞收案。"""
         _sess = getattr(getattr(self.ctx, 'cw_match', None), 'session', None)
-        if _sess is None or not (0 <= idx < len(card_bonds)):
+        if _sess is None or not (1 <= slot <= len(card_bonds)):
             return
-        _bond = card_bonds[idx]
+        _bond = card_bonds[slot - 1]
         if not _bond:
             return
         try:
