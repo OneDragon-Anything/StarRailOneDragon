@@ -1,11 +1,11 @@
-"""货币战争 结算确认动作 op(规范 = skills/sr-od-dev-currency-war/references/flow/action-op.md §4 触发点 1;
+"""货币战争 结算确认动作 op(规范 = skills/sr-od-dev-currency-war/references/flow/action-op.md §1 零读屏、§4 触发点 1;
 screens/op-layer.md §2.1 画面框 op 形态;跃迁判定 = kernel
 report_node_advance)。
 
 非策略动作面(不经动作注册表、无 CwAction param;画面框 op 惯例形态,
-动作 op 规范 = skills/sr-od-dev-currency-war/references/flow/action-op.md §1)。职责 = 点击「货币战争-结算/按钮-继续挑战」
-(含长按兜底的点击力学)→ ``report_node_advance(
-trigger='settle_confirm')`` → 返回。
+动作 op 规范 = skills/sr-od-dev-currency-war/references/flow/action-op.md §1)。
+职责 = 点一下「货币战争-结算/按钮-继续挑战」(画面档固定坐标)→
+``report_node_advance(trigger='settle_confirm')`` → 返回。
 
 **去证据门 = 点击即上报**:动作 op 不做任何确认——点了就是
 上报推进;推进里只有 node_pos 为观察态(source==observation 且 value
@@ -17,9 +17,15 @@ reason='match_end',零写入零推进)。转移证据机制(探测识别标志/�
 某次点击落地 → 备战帧读数 = hist → 等值 reanchor 翻锚定 → 下一节点
 解锁(最坏损失 = 幻影那次多 tick 一档发放,用户已知悉接受)。
 
-**归属界定**:随本 op 的仅 = 点击/长按兜底/兑现回调/推进上报;结算
-读点、``_record_round_outcome``、rounds_done 计数等结算链记留宿主
-``CwScreenBattleWait``。战败分支不进本 op、不推进(终局流转,
+**画面由宿主认**(动作 op 零读屏):本 op 不截图、不找钮、不认画面。
+「继续挑战」在不在由宿主 ``CwScreenBattleWait`` 每轮先认,认出结算帧才
+委托——所以本 op 没有「在别的画面上点这个坐标」的路径。一次运行只点
+一下;点击没生效时宿主在下一轮再委托,结算屏一次停留里的停留计数与
+长按兜底的触发放宿主(宿主每轮重入结算分支,本 op 不驻留)。
+
+**归属界定**:随本 op 的仅 = 点击(含长按形态)/兑现回调/推进上报;结算
+读点、``_record_round_outcome``、rounds_done 计数、停留计数等结算链记留
+宿主 ``CwScreenBattleWait``。战败分支不进本 op、不推进(终局流转,
 节点序止于终局)。完成判据白名单(``SETTLE_COMPLETION_ANCHORS``/
 ``hit_settle_completion_anchor``)= 宿主 ③段出口判定独用
 (``cw_screen_battle_wait.py``)。
@@ -44,27 +50,27 @@ if TYPE_CHECKING:
 
 
 class CwOpSettleConfirm(CwOperation):
-    """货币战争-结算确认 原子动作 op(点击 + 长按兜底 + 推进上报;
-    起点:货币战争-结算确认画面(动作执行时);终点:点击结算确认(战斗节点推进上报);动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
-    去证据门形态 = 点击即上报)。
+    """点一下结算画面的「继续挑战」,把战斗节点推进到下一个节点。
+    起点:货币战争-结算画面(宿主战斗等待画面 op 每轮认出结算帧后委托;本 op 不认画面);
+    终点:货币战争-结算画面(点击后留在原画面,转没转走由宿主下一轮判)。
 
-    生产路径 = ``CwScreenBattleWait`` ②段委托本类 ``execute()``。单 node
-    驻留形态:每轮点「继续挑战」(停留 ≥3 轮长按兜底)→ 点击即上报
-    (重复上报被 kernel 观察态门结构性挡,零推进零危害);按钮不在场
-    (流转已发生/过渡帧)→ round_success 返回宿主(出口判定 = 宿主 ③段
-    白名单,非本 op 职责)。上报 = best-effort(局外/session 缺跳过、
-    kernel 观察态门挡零推进,均不炸主流程)。
+    按动作 op 规范零读屏执行:点击点 = 画面档「按钮-继续挑战」中心,不截图、不找钮;
+    一次运行只点一下。模拟局点击段跳过、上报照旧。本 op 不写回执;不要经 MCP 直接调
+    ——它不认画面,点了就按「节点推进」上报。
+
+    :param long_press: 为真时在同一个点按住 0.5 秒。宿主在结算屏一次停留里连续委托
+        满 ``SETTLE_STAY_LONG_PRESS`` 次以后传真,是短点击不响应时的兜底。
     """
 
-    #: 长按兜底(实机对局实证:「继续挑战」点击不响应 → 结算屏停留 ≥3 轮
-    #: → 长按建档 rect 中心兜底推进;长按点语义见 confirm 内注释)。
+    #: 结算屏一次停留里连续进入结算分支多少次以后改长按。计数住在宿主
+    #: (``CwScreenBattleWait`` 的 ``SettlementState.settle_stay_rounds``),
+    #: 常量留在本类:它描述的是这里的点击力学(实机对局实证:「继续挑战」
+    #: 短点击不响应 → 停留到这个次数 → 长按建档区域中心推进)。
     SETTLE_STAY_LONG_PRESS: ClassVar[int] = 3
 
-    def __init__(self, ctx: SrContext):
+    def __init__(self, ctx: SrContext, long_press: bool = False):
         CwOperation.__init__(self, ctx, op_name='货币战争-结算确认')
-        # 结算屏停留计数(长按兜底触发器;单次 execute 内跨轮累积,
-        # 长按后归零)
-        self._stay: int = 0
+        self._long_press = long_press
 
     def _report_node_advance(self) -> LogicOutcome | None:
         """settle_confirm 上报(状态容器获取参照宿主 gs 获取方式:session
@@ -109,48 +115,34 @@ class CwOpSettleConfirm(CwOperation):
         except Exception as e:   # noqa: BLE001  兑现面不阻塞结算
             log.info('[cw-settle-confirm] 兑现回调异常(不阻塞): %s', e)
 
-    @operation_node(name='结算确认', is_start_node=True, node_max_retry_times=400)
-    def confirm(self) -> OperationRoundResult:
-        """驻留轮:点「继续挑战」(停留 ≥3 轮长按兜底)→ 兑现回调 → 点击即上报;
-        按钮不在场 → 返回宿主(出口判定归宿主 ③段白名单)。"""
-        # 帧 = node runner 轮首帧(last_screenshot;screenshot_before_round
-        # 缺省供帧,与 round_by_find_and_click_area 全仓画面 op 通行形态
-        # 一致,禁同轮二次现取——冗余读点)。
-        if self.round_by_find_and_click_area(
-                self.last_screenshot, '货币战争-结算', '按钮-继续挑战',
-                success_wait=1).is_success:
-            self._stay += 1
-            if self._stay >= CwOpSettleConfirm.SETTLE_STAY_LONG_PRESS:
-                log.info('[cw-settle-confirm] 结算屏停留 %s 轮(点击未生效)'
-                         '→ 长按兜底推进', self._stay)
-                if cw_sim_ports.mechanical_io_allowed():
-                    # 长按点 = 建档「按钮-继续挑战」rect 中心(坐标单一源);
-                    # 本分支仅在按钮 area 命中轮内可达,None 态 = 档案损坏,
-                    # 天然不可达的防御臂:降级跳过长按,普通点击链继续。
-                    press_point = area_center(self.ctx, '按钮-继续挑战',
-                                              '货币战争-结算')
-                    if press_point is not None:
-                        self.ctx.controller.click(press_point, press_time=0.5)
-                self.park_cursor(after_wait=0.1)
-                self._stay = 0
-            # 遭遇奖励兑现(推进上报前调:语义顺序 = 先记账后推进;并防御
-            # 下一备战帧观察早到覆写 node 镜像——report_node_advance 只
-            # 推进 node_pos,镜像读值本身不随推进变。本局结算数据就绪性
-            # 由宿主 battle_wait ②段保证:读点先于本 op 派发)。
-            self._claim_encounter_reward()
-            # 点击即上报(去证据门):重复上报被
-            # kernel 观察态门挡(零推进),死点击重试链自愈。
-            # 上报后一行声明喂入(动作后果声明化喂入契约 = design.md
-            #契约 3;实机端口未装 = no-op,sim 装配后驱动后端
-            # node_advance);round 结果 data 携带声明(journal 记账面)。
-            outcome = self._report_node_advance()
-            world_decl: WorldDecl | None = (
-                outcome.world_decl if outcome is not None else None)
-            cw_sim_ports.declare_world(world_decl)
-            log.info('[cw-settle-confirm] 继续挑战点击已发 → settle_confirm '
-                     '上报(advanced=%s)',
-                     outcome.applied if outcome is not None else False)
-            return self.round_wait(wait=1.0, data=world_decl)
-        # 按钮不在场:流转已发生(或过渡帧)→ 返回宿主;宿主 ③段白名单
-        # 出口收尾,miss 则下轮重判/重分派。
-        return self.round_success('结算确认点击已发,交回宿主出口判定')
+    @operation_node(name='结算确认', is_start_node=True)
+    def run(self) -> OperationRoundResult:
+        """点一下「继续挑战」→ 兑现回调 → 推进上报 → 交回宿主(等待归宿主)。"""
+        point = area_center(self.ctx, '按钮-继续挑战', '货币战争-结算')
+        if point is None:
+            # 画面由宿主认出了才委托,走到这里说明画面档缺这一块 = 档案损坏。
+            raise AssertionError('画面档缺 area:货币战争-结算/按钮-继续挑战')
+        if cw_sim_ports.mechanical_io_allowed():
+            self.ctx.controller.click(
+                point, press_time=0.5 if self._long_press else 0)
+            self.park_cursor(after_wait=0.1)
+        # 遭遇奖励兑现(推进上报前调:语义顺序 = 先记账后推进;并防御
+        # 下一备战帧观察早到覆写 node 镜像——report_node_advance 只
+        # 推进 node_pos,镜像读值本身不随推进变。本局结算数据就绪性
+        # 由宿主 battle_wait ②段保证:一次停留的第一次进入先读结算数据)。
+        self._claim_encounter_reward()
+        # 点击即上报(去证据门):重复上报被
+        # kernel 观察态门挡(零推进),死点击重试链自愈。
+        # 上报后一行声明喂入(动作后果声明化喂入契约 = design.md
+        #契约 3;实机端口未装 = no-op,sim 装配后驱动后端
+        # node_advance);round 结果 data 携带声明(journal 记账面)。
+        outcome = self._report_node_advance()
+        world_decl: WorldDecl | None = (
+            outcome.world_decl if outcome is not None else None)
+        cw_sim_ports.declare_world(world_decl)
+        log.info('[cw-settle-confirm] 继续挑战点击已发(%s)→ settle_confirm '
+                 '上报(advanced=%s)',
+                 '长按' if self._long_press else '短点击',
+                 outcome.applied if outcome is not None else False)
+        return self.round_success('继续挑战点击已发,推进已上报', wait=0,
+                                  data=world_decl)

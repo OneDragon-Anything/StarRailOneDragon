@@ -168,7 +168,10 @@ class SettlementState:
       design §2.6);
     - battle_ts = 出战时刻(RunLoop 战斗窗口开窗点注入;op 据此
       判「战斗进行中合法静止」宽限);
-    - saw_settlement = 本窗口已见结算屏(RunLoop 据此关战斗 watch 宽限)。
+    - saw_settlement = 本窗口已见结算屏(RunLoop 据此关战斗 watch 宽限);
+    - settle_stay_rounds = 结算屏一次停留里连续进入结算分支的次数(长按
+      兜底的触发计数,阈值 = ``CwOpSettleConfirm.SETTLE_STAY_LONG_PRESS``;
+      从 0 变 1 的那一次读结算数据,之后只委托点击)。
     """
     last_outcome_hp: int | None = None
     saw_defeat_settlement: bool = False
@@ -193,6 +196,13 @@ class SettlementState:
     # 跨路径重放(胜局覆盖块 + 前往结算补录行)据此零双加——每节点收入
     # 恰一次入账,与 sim 窗口幂等守卫(_window_begun_pos)同构口径。
     interest_counted_pos: tuple[int, int] | None = None
+    # 结算屏一次停留里连续进入结算分支的次数。坐标系 = 计数,0 = 不在结算屏
+    # 停留中;取值时机 = _dispatch_frame 进门现写(结算帧加 1、非结算帧归零),
+    # wait() 的两个出口判定离开时也归零——那条路不经过 _dispatch_frame 的归零
+    # 点,不归零的话下一场战斗的第一次进入会被当成重入、漏读结算数据。长按
+    # 触发后不归零:归了零,长按之后的下一次进入会被当成一次停留的第一次
+    # 进入、重读结算数据。
+    settle_stay_rounds: int = 0
 
 
 class CwScreenBattleWait(CwOperation):
@@ -754,11 +764,13 @@ class CwScreenBattleWait(CwOperation):
         if self.round_by_find_area(screen, '货币战争-大厅', '标识-玩法名',
                                    crop_first=False).is_success:
             log.info('[cw-bwait] 终局分叉:已回大厅 → terminal_lobby(交整局退出收尾)')
+            self._st.settle_stay_rounds = 0
             return self.round_success('terminal_lobby')
 
         # ③出口 A:完成判据白名单任一命中 → 结束本次访问循环分发
         if self._hit_completion_anchor(screen):
             log.info('[cw-bwait] 完成判据白名单命中 → 交回循环分发')
+            self._st.settle_stay_rounds = 0
             return self.round_success('back_to_loop')
         return self._dispatch_frame(screen)
 
@@ -766,29 +778,35 @@ class CwScreenBattleWait(CwOperation):
         """分支链(挑战成功结算/失败页 1f 全链/点空白加速/前往结算链/
         过场屏/战斗宽限/未知帧 bail 的序位即语义,**分支序禁重排**;
         出口判定(终局识别标志/白名单)归 wait() 原位先行)。"""
-        # ②段:挑战成功结算(读点 → 继续挑战;用户口述:
-        # 读点前等 1.5s)
-        if self.round_by_find_area(screen, '货币战争-结算', '按钮-继续挑战').is_success:
+        # ②段:挑战成功结算。结算屏一次停留里,第一次进入读结算数据(按钮
+        # 出现后结算数据约 1.5s 才渲染完,读点前等 1.5s 再重截);之后每次
+        # 进入只委托结算确认 op 点一下——读段有三处重复执行不安全:结算
+        # 观察记录纯追加、残留结算屏的首见标志只在该次首调为真、重读会用
+        # 第二次读数覆盖结算真值。
+        _settle_hit = self.round_by_find_area(
+            screen, '货币战争-结算', '按钮-继续挑战').is_success
+        self._st.settle_stay_rounds = self._st.settle_stay_rounds + 1 if _settle_hit else 0
+        if _settle_hit:
             self._unknown_streak = 0
-            log.info('[cw-bwait][battle_end] 结算屏首见(战斗结束识别标志)')
-            from sr_od.application.currency_war.operations.settle_collect_hooks import (
-                settle_frame_collect,
-            )
-            settle_frame_collect(screen)
-            # 用户口述:按钮出现后结算数据 ~1.5s 才渲染完,
-            # 读点前等 1.5s + 重截;采集钩子仍抓首见帧(时序价值在动画帧)。
-            time.sleep(1.5)
-            screen = self.screenshot()
-            self._record_round_outcome(screen)
-            # 新结算帧才计数(点击不生效循环不虚增 rounds_done)
-            _fp = tuple(sorted((r.data, r.y) for r in
-                               self.ctx.ocr_service.get_ocr_result_list(
-                                   image=screen, rect=None, crop_first=False)))
-            if self._st.last_settle_fp != _fp:
-                self._st.rounds_done += 1
-                self._st.last_settle_fp = _fp
-            time.sleep(0.2)
-            # ②段委托结算确认 op CwOpSettleConfirm:点击/长按兜底/推进
+            if self._st.settle_stay_rounds == 1:
+                log.info('[cw-bwait][battle_end] 结算屏首见(战斗结束识别标志)')
+                from sr_od.application.currency_war.operations.settle_collect_hooks import (
+                    settle_frame_collect,
+                )
+                # 采集钩子仍抓首见帧(时序价值在动画帧)。
+                settle_frame_collect(screen)
+                time.sleep(1.5)
+                screen = self.screenshot()
+                self._record_round_outcome(screen)
+                # 新结算帧才计数(点击不生效循环不虚增 rounds_done)
+                _fp = tuple(sorted((r.data, r.y) for r in
+                                   self.ctx.ocr_service.get_ocr_result_list(
+                                       image=screen, rect=None, crop_first=False)))
+                if self._st.last_settle_fp != _fp:
+                    self._st.rounds_done += 1
+                    self._st.last_settle_fp = _fp
+                time.sleep(0.2)
+            # ②段委托结算确认 op CwOpSettleConfirm:点击(停留够了改长按)/推进
             # 上报随 op(去证据门形态,点击即上报;宿主侧无动作上报);
             # 上方读点与 rounds_done 计数等结算链记留宿主。op 结束后回
             # wait() 顶走 ③段白名单出口收尾(出口判定 = 状态机出口判据,
@@ -796,7 +814,12 @@ class CwScreenBattleWait(CwOperation):
             from sr_od.application.currency_war.operations.cw_op.cw_op_settle_confirm import (
                 CwOpSettleConfirm,
             )
-            _confirm = CwOpSettleConfirm(self.ctx)
+            _long_press = (self._st.settle_stay_rounds
+                           >= CwOpSettleConfirm.SETTLE_STAY_LONG_PRESS)
+            if _long_press:
+                log.info('[cw-bwait] 结算屏停留 %s 轮(点击未生效)→ 长按兜底推进',
+                         self._st.settle_stay_rounds)
+            _confirm = CwOpSettleConfirm(self.ctx, long_press=_long_press)
             _res = _confirm.execute()
             if _res.success:
                 return self.round_wait(wait=1.0)
