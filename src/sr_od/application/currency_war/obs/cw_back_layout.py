@@ -3,7 +3,7 @@
 
 机制(用户口述权威,docs/game/currency_war/research/board_structure.md):
 - **等级只定上场人数 cap,不定格子数**;正常恒 前台 4 格 + 后台 6 格;
-- **后台格数 = 6 + (cap − level)**(口述公式),**值域 {6..9},上限 9**
+- **后台格数 = 6 + (cap − level) + 前排召唤物占格**(口述公式 + 召唤物修正),**值域 {6..9},上限 9**
   (用户口述重申:平常 6,宝钻/召唤物最多 9):钻石/召唤物使
   cap 超过 level,差值即后台扩展量——diff 0 → 6 格基线;diff==1(钻石+1)
   → 7 格**已建档**(佩佩局交互已实测确认+覆盖拖测;几何=**整排居中
@@ -13,6 +13,10 @@
   9 档**已交互建档**(实机交互已实测确认:位面 1-3 lv4/cap7 局拖拽
   逐位落位吻合 + 槽 9 点击开浮窗,screen_info ``后排9槽-1..9``,
   几何 = 居中重排族带 321..1599;CV 判别通路见 :func:`cv_back_slots`)。
+  **召唤物占格**(``extra_slots``,由调用方认完前排算出,:func:`front_summon_extra`):
+  丹恒·饮月在后台召唤的腾荒占后排一格,但**不进团队规模数字**——只看上限和等级会
+  少算一格(等级 9、10/10 的局:公式 7、实际 8),7 格档坐标每格偏半张卡、后排认错。
+  加在封顶之后、再封顶 9;只看前排(饮月在后排的情况不处理)。
 - **back_max 状态容器接入调用(语义裁决·闸门二)**:裁决值经
   :func:`_observe_back_layout_to_container` 随 ``resolve_back_slots``
   observe 进 ``GameState.back_layout``(决策视图 back_max 供数自此取
@@ -20,7 +24,8 @@
 
 **双通道对账**(口述指令追加,两通道都做):
 
-1. **公式通道**::func:`back_slots_from_cap_diff`「6+(cap−level)」——cap =
+1. **公式通道**:「6+(cap−level)+召唤物占格」(纯公式部分见
+   :func:`back_slots_from_cap_diff`)——cap =
    ``read_deploy_cap_debounced``(paddle 直读 + 域防抖:域外重读一帧,
    仍域外拒信退基线,接入;显式传 cap 的调用方自担防抖),
    level = session 等级链(单调链防毒化)。
@@ -89,6 +94,7 @@ from one_dragon.base.geometry.rectangle import Rect
 from sr_od.context.frame_source import frame_is_live, frame_is_readonly
 
 if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_game_state import Unit
     from sr_od.context.sr_context import SrContext
 
 #: 槽数 → screen_info 布局前缀(6 槽 = 基线「后排-N」;7 槽 = 「后排7槽-N」;
@@ -408,18 +414,38 @@ def note_channel_conflict(screen, formula_n: int, cv_n: int,
 
 def select_back_layout(ctx, screen, level: int | None = None,
                        cap: int | None = None,
-                       level_trusted: bool | None = None) -> tuple[int | None, str]:
-    """布局选档单一入口(双通道对账)→ ``(槽数, 布局前缀)``。
+                       level_trusted: bool | None = None,
+                       extra_slots: int = 0) -> tuple[int | None, str]:
+    """布局选档的窄口(只要格数和前缀)→ ``(槽数, 布局前缀)``。
 
-    委托 :func:`resolve_back_slots`(详见其对账语义与各返回字段);
-    消费方只需格数+前缀。停机钩子/保留证据消费 raw 字段请直调后者。
+    委托 :func:`resolve_back_slots`(对账语义、各参数含义、返回字段都见它);
+    入参原样透传。主仓库里备战识别入口不调它(入口要整份选档结果,直调后者);
+    外部脚本和测试桩点用这个名。
     **布局未知态**(15 号稿 §3.2④,双弃权帧)→ ``(None, '')``——消费方
     按读写分级跳过后排依赖操作(单帧)/冻结止损(连续),禁把空串前缀
     静默当 6 档基线用(那正是本态要防的缺省化复发)。
     """
     r = resolve_back_slots(ctx, screen, level=level, cap=cap,
-                           level_trusted=level_trusted)
+                           level_trusted=level_trusted, extra_slots=extra_slots)
     return r['n'], r['prefix']
+
+
+#: 前排有这些角色时,后排要多算的格数——他们召唤的单位占后排格,但不占团队规模数字。
+#: 新增靠效果原文(羁绊 / 角色赋能写明「在后台区域召唤」)加实机确认,不靠推断。
+_FRONT_SUMMON_EXTRA: dict[str, int] = {
+    '丹恒·饮月': 1,
+    # 双龙吟羁绊原文「【丹恒•饮月】在后台区域召唤星级相同的【丹恒•腾荒】」
+    # (data/cw_traits_data.py);不占团队规模数字 = 负责人实机确认。
+}
+
+
+def front_summon_extra(front_hits: list[tuple[int, Unit]]) -> int:
+    """前排命中对 → 后排要多算的格数(每个在名单上的角色各算各的,累加)。
+
+    只看前排:调用方传的是前排命中对。名单见 :data:`_FRONT_SUMMON_EXTRA`;
+    空列表、None、名单外的角色都是 0。
+    """
+    return sum(_FRONT_SUMMON_EXTRA.get(u.char_id, 0) for _s, u in (front_hits or []))
 
 
 def _cv_confirm_readings(ctx, screen, first_cv: int, formula_n: int) -> list[int | None]:
@@ -582,7 +608,8 @@ def _observe_back_layout_to_container(ctx, n: int | None,
 def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
                        level: int | None = None,
                        cap: int | None = None,
-                       level_trusted: bool | None = None) -> dict:
+                       level_trusted: bool | None = None,
+                       extra_slots: int = 0) -> dict:
     """双通道对账全量解析(选档与钩子共用的单一判定源)→ dict:
 
     - ``formula_raw``/``formula_n``:公式裁决值(值域 {6..9},上限 9 =
@@ -594,7 +621,9 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
       未知态帧 = None);
     - ``n``/``prefix``:运行值(未建档档 → 8 格超集,已建档档直读;未知态
       帧 → ``None``/``''``,消费方按读写分级处置,④);
-    - ``cap``/``level``/``diff``:读数快照(判读/保留证据);
+    - ``cap``/``level``/``diff``:读数快照(判读/保留证据);``diff`` = 上限 − 等级,
+      不带召唤物占格;
+    - ``extra_slots``:调用方传进来的「前排召唤物占格」原值(未知态那次也记,供留证判读);
     - ``unknown``/``frozen``/``unknown_streak``:布局未知态三键)——unknown=本帧双弃权;frozen=连续未知达 ``UNKNOWN_FREEZE_FRAMES``
       (写类冻结止损);unknown_streak=当前连续计数(任一已知帧清零);
     - **状态容器接入调用(back_max 语义裁决·闸门二)**:已知帧裁决值随写
@@ -607,6 +636,11 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
     未声明 → 维持现行为(diff=0 退 6 档基线,零行为变更);``True`` =
     observed(参与仲裁,现行为)。可信位单一源 =
     ``cw_identity_obs._level_trusted``(状态容器 level Field.source)。
+
+    :param extra_slots: 公式要加的格数,由调用方认完前排用 :func:`front_summon_extra`
+        算出——丹恒·饮月在后台召唤的腾荒占一格、不进团队规模数字,公式只看上限和
+        等级会少算一格。加在封顶之后、再封顶 9;不传 = 现行为。公式整条弃权时它不参与
+        (没有可加的底数,像素实测通道自己判)。
 
     对账:一致 → 公式值;CV 实测存在且不符 → **CV 值**(画面事实>推导)+
     :func:`note_channel_conflict` 保留证据两值;CV None → 公式值兜底。
@@ -641,8 +675,10 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
     else:
         diff = (cap - level) if (cap is not None and level) else 0
         d = 0 if diff < 0 else min(diff, _CAP_DIFF_MAX)
-        formula_raw = _BACK_SLOTS_BASE + d            # 裁决真值(值域 6..9;9 = 已建档档)
-        formula_n = back_slots_from_cap_diff(diff)    # 同上(残余分离面 = 未来新档 >9:未建档 → 8 格超集)
+        # 裁决真值:纯公式封顶 9 以后再加召唤物占格、再封顶 9(值域仍 6..9;9 = 已建档档)。
+        # 加在封顶之后:召唤物占格和「上限比等级多几」是两回事,不并进 diff。
+        formula_raw = min(_BACK_SLOTS_BASE + d + extra_slots, _BACK_SLOTS_BASE + _CAP_DIFF_MAX)
+        formula_n = formula_raw    # 残余分离面 = 未来新档 >9:未建档 → 8 格超集
     cv_n = cv_back_slots(screen) if screen is not None else None
     cv_readings: list[int | None] | None = None
     _arb_n: int | None = None   # 冲突最终裁决档(None=无冲突/保 CV 旧规)
@@ -672,7 +708,8 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
         return {'formula_raw': None, 'formula_n': None, 'cv_n': None,
                 'cv_readings': None, 'arb_n': None, 'n_raw': None,
                 'n': None, 'prefix': '', 'cap': cap, 'level': level,
-                'diff': None, 'unknown': True, 'frozen': _frozen,
+                'diff': None, 'extra_slots': extra_slots,
+                'unknown': True, 'frozen': _frozen,
                 'unknown_streak': _unknown_streak}
     _unknown_streak = 0   # 已知帧清零复位(B3;= 干净裁决解冻)
     if formula_n is None:
@@ -772,19 +809,19 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
     p = _layout_prefixes().get(n, _LAYOUT_PREFIX[_BACK_SLOTS_BASE])
     try:
         global _last_sel_log
-        _key = (n, formula_n, cv_n, cap, level)
+        _key = (n, formula_n, cv_n, cap, level, extra_slots)
         if _key != _last_sel_log:
             _last_sel_log = _key
             from one_dragon.utils.log_utils import log
             log.info('[cw][layout] 后排选档: %d 格(公式 %s/cv %s;'
-                     'cap=%s lv=%s diff=%s;双通道对账 )',
-                     n, formula_n, cv_n, cap, level, diff)
+                     'cap=%s lv=%s diff=%s 召唤物占格=%s;双通道对账 )',
+                     n, formula_n, cv_n, cap, level, diff, extra_slots)
     except Exception:   # noqa: BLE001
         pass
     return {'formula_raw': formula_raw, 'formula_n': formula_n, 'cv_n': cv_n,
             'cv_readings': cv_readings, 'arb_n': _arb_n,
             'n_raw': n_raw, 'n': n, 'prefix': p, 'cap': cap, 'level': level,
-            'diff': diff, 'unknown': False, 'frozen': False,
+            'diff': diff, 'extra_slots': extra_slots, 'unknown': False, 'frozen': False,
             'unknown_streak': 0}
 
 

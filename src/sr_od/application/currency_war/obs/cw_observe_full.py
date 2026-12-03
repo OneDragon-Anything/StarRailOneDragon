@@ -19,9 +19,11 @@ MCP 的画面观察器调的都是它:它先调本模块认一遍,再按认到�
 3. 放线程里做的只有纯计算的函数:认角色、认穿戴装备(它的日志攒着回主线程写)、找标记(晶矿、前后排
    占用、武装箱)、认图标和图案的五处。读文字的四处(节点行、惊喜盒、开拓商店横幅、幻月游戏面板)和
    数字类读数(它写状态)留在主线程。
-4. 认角色的三步(备战席、前排、后排)在同一个线程里顺着做。三层漏斗的状态挂在局会话上,前排、后排
-   要用备战席这一帧刚认出来的角色。
-5. 后排穿戴的装备要等数字类读数做完才能认:它用的后排格数是那时按状态里刚更新的等级算出来的。
+4. 认前排、算后排格数、认后排有先后:算后排格数要带上「前排有没有饮月召唤的腾荒」,必须在认完前排
+   之后;认后排按算出来的档读,必须在算完之后。备战席和这两个谁先谁后都行(漏斗的「上帧结果」按排分开记,
+   备战席对前排没有数据依赖)。
+5. 后排格数一帧只算一次,三处共用:认后排角色、认后排穿戴装备、交给写状态的格数。算的那一次在并行段之前
+   (主线程);有对局上下文时它用的等级是状态里上一帧的值(状态里的等级由数字类读数更新,那一步排在它后面)。
 """
 from __future__ import annotations
 
@@ -50,8 +52,8 @@ from sr_od.application.currency_war.kernel.cw_reconcile import is_merge_effect_w
 from sr_od.application.currency_war.obs.currency_war_cv import slot_occupied
 from sr_od.application.currency_war.obs.cw_aura_cursor import read_front_aura_slot
 from sr_od.application.currency_war.obs.cw_back_layout import (
+    front_summon_extra,
     resolve_back_slots,
-    select_back_layout,
 )
 from sr_od.application.currency_war.obs.cw_chimera_banner_obs import (
     merge_chimera_garden,
@@ -76,8 +78,9 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
     after_deployed_row_read,
     ensure_portrait_templates,
     find_giftbox_sight,
+    identify_back_row,
     identify_bench_row,
-    identify_deployed_row,
+    identify_front_row,
     identify_slots,
     read_armory_boxes,
     read_ore_sights,
@@ -208,7 +211,8 @@ class PrepFrameReading:
             商店开着时不认,是空列表。
         bench_hits: 备战席认出的角色。槽号 = 备战栏物理槽位(1 基,画面建档「备战栏-N」的 N)。
         bench_view: 备战席视图(含武装箱、秘典这类占槽物品;零占用 → None)。
-        back_layout_slots: 认穿戴装备时用的后排格数;没认出来、或商店开着没解析 → None。
+        back_layout_slots: 这一帧算出来的后排格数;后排角色、后排穿戴装备、交给写状态的格数
+            三处共用它;没算出来(布局未知态)、或商店开着没算 → None。
         owned_hits: 右侧装备栏 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(``EquipHit``),按置信降序;
             角标 = 图标右下角认出的角标名(没认出 = 空字符串);
             模板库里没有的装备名字是 ``EQUIP_UNKNOWN``,只带角标;这件装备和别的装备共用一张图、按角标分不出是哪一条的,
@@ -439,6 +443,8 @@ class UnitRows:
         front_hits: 前排的命中。槽号 = 画面建档「前排-N」的 N(1 基)。
         back_hits: 后排的命中。槽号 = 后排档位前缀里的物理槽号(1 基)。
         back_slots: 后排格数解析时顺带的槽位表 ``[(槽号, 矩形)]``;没解析 → None。
+
+        前排不在这段里认:认完前排才能算后排格数,所以前排由调用方在主线程认好传进来。
     """
 
     bench_hits: list = field(default_factory=list)
@@ -449,10 +455,12 @@ class UnitRows:
 
 def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: dict,
                        session: StrategySession | None, *,
-                       read_deployed: bool = True) -> UnitRows:
-    """认角色:备战席 → 前排 → 后排。纯计算。
+                       read_deployed: bool = True,
+                       front_hits: list | None = None) -> UnitRows:
+    """认角色:备战席 → 后排。纯计算。
 
-    三步必须在同一个线程里顺着做:三层漏斗的状态挂在局会话上,后排要用备战席这一帧刚认出来的角色。
+    两步在同一个线程里顺着做(三层漏斗的状态挂在局会话上)。前排不在这里认:认完前排才能算
+    后排格数,所以前排由调用方在主线程认好,经 ``front_hits`` 传进来、原样放进结果。
     头像模板没加载 → 全空。``read_deployed`` 为假(商店开着:棋盘缩小挪位,备战档的前排、后排槽位
     区域对不上卡片,读出来的不可靠)时只认备战席,不认前排和后排。
     """
@@ -460,10 +468,9 @@ def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: d
         return UnitRows()
     bench_hits = identify_bench_row(ctx, frame, templates, session=session)
     if not read_deployed:
-        return UnitRows(bench_hits=bench_hits)
-    front_hits, back_hits, back_slots = identify_deployed_row(
-        ctx, frame, templates, layout, session=session)
-    return UnitRows(bench_hits=bench_hits, front_hits=front_hits, back_hits=back_hits,
+        return UnitRows(bench_hits=bench_hits, front_hits=list(front_hits or []))
+    back_hits, back_slots = identify_back_row(ctx, frame, templates, layout, session=session)
+    return UnitRows(bench_hits=bench_hits, front_hits=list(front_hits or []), back_hits=back_hits,
                     back_slots=back_slots)
 
 
@@ -599,15 +606,16 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
 
     编排(哪几段同时做、为什么这样排):
 
-    1. 主线程先做准备:金币首读(起探针,记下读数和时刻)、后排格数(要读文字、会留证、会写状态)、
-       取头像和装备的模板。结果 ``layout`` 给认角色那一段用。
+    1. 主线程先做准备:金币首读(起探针,记下读数和时刻)、取头像模板、认前排、算后排格数(要读文字、
+       会留证、会写状态;算的时候带上「前排有没有饮月召唤的腾荒」,所以排在认前排之后)、取装备模板。
+       认出来的 ``front_hits`` 和算出来的 ``layout`` 给认角色那一段用。
     2. 三路同时做,直到全部做完:
-       - 一个线程认角色(:func:`identify_unit_rows`:备战席 → 前排 → 后排)。
+       - 一个线程认角色(:func:`identify_unit_rows`:备战席 → 后排;前排主线程已经认好了)。
        - 一个线程认图标和图案(:func:`read_frame_marks` 找晶矿、前后排占用、武装箱;
          :func:`read_worn_row` 认前排穿戴的装备;:func:`read_icon_signals` 认右侧装备栏等五处)。
        - 主线程:数字类读数 ``read_game_state``(读文字、写状态,它自己上报;商店开着且金币读到 0 时
-         重截重读,调用方给了 ``reread_frame`` 才做)→ 算认穿戴装备要用的后排格数 → 认后排穿戴的装备
-         (要等数字读完、状态里的等级更新了才知道后排是几格)→ :func:`read_text_signals` 读文字的四处。
+         重截重读,调用方给了 ``reread_frame`` 才做)→ 认后排穿戴的装备(后排格数用第 1 步算好的那一
+         份,一帧只算一次)→ :func:`read_text_signals` 读文字的四处。
        数字类读数里有等金币数字稳定的时间,这段时间里两个线程在照常认。
     3. 主线程收尾:按「前排先、后排后」写出穿戴装备的日志;备战席和上阵两排「认完以后的处理」(停机钩子、
        留证、自检);找「备战席已满」横幅、认溢出位角色。
@@ -622,6 +630,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
 
     :param session: 对局会话。有它,认角色先比这一局见过的角色、比不中再对全库;没有就对全库。
         后排格数的公式要用的等级也看它:有对局上下文时取状态里的,没有时读画面上的。
+        商店关着、头像模板加载了的帧,前排在这里认(主线程);否则前排命中是空表。
     :param find_area: 按画面档找区域的判定(同 :func:`read_prep_frame_light`)。
     :param light: 轻段读数(商店开没开、事件浮层已经读过的不重读)。
     :param reread_frame: 重新截图的函数(返回 RGB 画面);None = 金币读到 0 也不重读。
@@ -641,14 +650,20 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     # 那一路,实测给不出数的帧上会按 6 格去认,第 7 格以后的角色就丢了。
     layout_level: int | None = None
     layout: dict = {}
+    front_hits: list = []
     if not shop_open:
         layout_trusted: bool | None = _level_trusted(ctx)
         if session is None:
             layout_plane, layout_round = read_phase_round(ctx, frame)
             layout_level = read_level(ctx, frame, layout_plane, layout_round)
             layout_trusted = None
-        layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted)
     templates = ensure_portrait_templates(ctx)
+    # 头像模板无条件取:商店开着的帧,并行段里认备战席也要用。
+    # 认前排排在算后排格数之前:公式要带上「前排有没有饮月召唤的腾荒」,认了前排才知道。
+    if not shop_open and templates is not None:
+        front_hits = identify_front_row(ctx, frame, templates, session=session)
+        layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted,
+                                    extra_slots=front_summon_extra(front_hits))
     equip_grays = None if shop_open else ensure_equip_tm_templates(ctx)
     # 两排的日志各攒各的,写的时候前排在前、后排在后,和先后无关。
     front_logs: list[EquippedLog] = []
@@ -675,18 +690,19 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
                     receipt = receipt2
                     gold_reread = True
                     break
-        eq_n: int | None = None
+        # 后排穿戴装备用的档和格数取自并行段之前算好的那一份(一帧只算一次,三处共用)。
+        eq_n: int | None = layout.get('n') if layout else None
         worn_back: dict = {}
-        if not shop_open:
-            eq_n, eq_pfx = select_back_layout(ctx, frame, level=layout_level)
-            if equip_grays is not None:
-                worn_back = read_worn_row(ctx, frame, equip_grays, 'back', eq_pfx, eq_n, back_logs)
+        if not shop_open and equip_grays is not None:
+            worn_back = read_worn_row(ctx, frame, equip_grays, 'back', layout.get('prefix', ''),
+                                      eq_n, back_logs)
         return (receipt, gold_reread, eq_n, worn_back,
                 read_text_signals(ctx, frame, session, shop_open=shop_open))
 
     def _job_units() -> UnitRows:
         return identify_unit_rows(
-            ctx, frame, templates, layout, session, read_deployed=not shop_open)
+            ctx, frame, templates, layout, session, read_deployed=not shop_open,
+            front_hits=front_hits)
 
     def _job_icons() -> tuple[FrameMarks, dict, IconSignals]:
         worn_front: dict = {}

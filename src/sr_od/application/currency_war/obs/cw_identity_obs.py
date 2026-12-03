@@ -690,25 +690,48 @@ def _level_trusted(ctx: SrContext) -> bool | None:
         return None
 
 
-def identify_deployed_row(
-    ctx: SrContext, screen: MatLike, templates: AvatarTemplates, layout: dict,
-    session=None,
-) -> tuple[list[tuple[int, Unit]], list[tuple[int, Unit]], list[tuple[int, Rect]] | None]:
-    """只认人:前排、后排角色 → ``(前排命中对, 后排命中对, 后排读的时候用的槽位表)``。
+def identify_front_row(
+    ctx: SrContext, screen: MatLike, templates: AvatarTemplates, session=None,
+) -> list[tuple[int, Unit]]:
+    """只认人:前排 4 格 → ``[(排内 1 基槽号, Unit)]``。
+
+    空槽、认不出 → 不进命中列表(宁缺勿造)。纯计算:没有文字识别、不写日志和证据、
+    不看帧标记,可以放进工作线程。备战识别入口在主线程调它——认完前排才能算后排格数
+    (公式要带上「前排有没有饮月召唤的腾荒」,见 :func:`cw_back_layout.front_summon_extra`),
+    算完才轮到 :func:`identify_back_row`。
+
+    :param session: 局会话。传了认角色走三层漏斗(:func:`identify_slots_tiered`,漏斗状态挂在
+        会话上,读和写都在这一次调用里),不传走全库(:func:`identify_slots`)。
+    """
+    if session is None:
+        return identify_slots(screen, templates, _ctx_slots(ctx, '前排', 4), 'front',
+                              min_inliers=_DEPLOYED_MIN_INLIERS,
+                              live_only=_DEPLOYED_LIVE_ONLY,
+                              center_gate=_DEPLOYED_CENTER_GATE)
+    return identify_slots_tiered(session, screen, templates, _ctx_slots(ctx, '前排', 4),
+                                 'front',
+                                 min_inliers=_DEPLOYED_MIN_INLIERS,
+                                 live_only=_DEPLOYED_LIVE_ONLY,
+                                 center_gate=_DEPLOYED_CENTER_GATE)
+
+
+def identify_back_row(
+    ctx: SrContext, screen: MatLike, templates: AvatarTemplates, layout: dict, session=None,
+) -> tuple[list[tuple[int, Unit]], list[tuple[int, Rect]] | None]:
+    """只认人:后排角色 → ``(后排命中对, 后排读的时候用的槽位表)``。
 
     命中对 = ``(排内 1 基槽号, Unit)``(Unit 无槽位信息位,位置随读链槽位对承载,状态容器写端经
     ``cw_game_state.deployed_view_of_hits`` 合一落视图);空槽、认不出 → 不进命中列表(宁缺勿造)。
     纯计算:没有文字识别、不写日志和证据、不看帧标记,可以放进工作线程。认完以后的处理
     (后排格数没建档时留证、系统单位布局自检)在 :func:`after_deployed_row_read`,只回主线程跑。
 
-    :param layout: :func:`cw_back_layout.resolve_back_slots` 的返回,由调用方在主线程先算好传进来
-        (这里不再调它——它带文字识别、会留证、会写状态,不能进工作线程)。后排读不读、按哪个
-        档位读全看它:单帧未知(``unknown`` 真、``frozen`` 假)→ 只认前排,后排命中恒空表、槽位表
+    :param layout: :func:`cw_back_layout.resolve_back_slots` 的返回,由调用方认完前排、在主线程
+        算好传进来(这里不调它——它带文字识别、会留证、会写状态,不能进工作线程)。后排读不读、
+        按哪个档位读全看它:单帧未知(``unknown`` 真、``frozen`` 假)→ 后排命中恒空表、槽位表
         为 None;冻结(连续未知达到上限)→ 退 6 格基线继续认(读面可重读可纠正,下一帧覆盖;写类
         冻结在消费面 cw_op_deploy 侧);已知 → 按档位前缀取槽位表,画面档缺档退 6 格基线。
-    :param session: 局会话。传了认角色走三层漏斗(:func:`identify_slots_tiered`,漏斗状态挂在
-        会话上,读和写都在这一次调用里),不传走全库(:func:`identify_slots`)。
-    :return: ``(前排命中对, 后排命中对, 后排槽位表)``;槽位表为 None = 后排没读。
+    :param session: 局会话。传了认角色走三层漏斗(:func:`identify_slots_tiered`),不传走全库。
+    :return: ``(后排命中对, 后排槽位表)``;槽位表为 None = 后排没读。
     """
     from sr_od.application.currency_war.obs.cw_back_layout import (
         back_row_slot_rects_ctx,
@@ -718,19 +741,8 @@ def identify_deployed_row(
         back_slots = fallback_back_slots() if layout.get('frozen') else None
     else:
         back_slots = back_row_slot_rects_ctx(ctx, layout['prefix']) or fallback_back_slots()
-    if session is None:
-        front = identify_slots(screen, templates, _ctx_slots(ctx, '前排', 4), 'front',
-                               min_inliers=_DEPLOYED_MIN_INLIERS,
-                               live_only=_DEPLOYED_LIVE_ONLY,
-                               center_gate=_DEPLOYED_CENTER_GATE)
-    else:
-        front = identify_slots_tiered(session, screen, templates, _ctx_slots(ctx, '前排', 4),
-                                      'front',
-                                      min_inliers=_DEPLOYED_MIN_INLIERS,
-                                      live_only=_DEPLOYED_LIVE_ONLY,
-                                      center_gate=_DEPLOYED_CENTER_GATE)
     if back_slots is None:
-        return front, [], None   # 单帧未知:跳过后排身份读(宁缺勿造,同 paddle None 对齐跳过先例)
+        return [], None   # 单帧未知:跳过后排身份读(宁缺勿造,同 paddle None 对齐跳过先例)
     if session is None:
         back = identify_slots(screen, templates, back_slots, 'back',
                               min_inliers=_DEPLOYED_MIN_INLIERS,
@@ -741,7 +753,33 @@ def identify_deployed_row(
                                      min_inliers=_DEPLOYED_MIN_INLIERS,
                                      live_only=_DEPLOYED_LIVE_ONLY,
                                      center_gate=_DEPLOYED_CENTER_GATE)
-    return front, back, back_slots
+    return back, back_slots
+
+
+def identify_deployed_row(
+    ctx: SrContext, screen: MatLike, templates: AvatarTemplates, session=None,
+) -> tuple[list[tuple[int, Unit]], list[tuple[int, Unit]], list[tuple[int, Rect]] | None, dict]:
+    """认前排 → 算后排格数 → 认后排,连着做 → ``(前排命中对, 后排命中对, 后排槽位表, 选档结果)``。
+
+    给不能自己分步的调用方用(对局采集器经 :func:`read_deployed_rows`);备战识别入口
+    自己分步调这三步(入口的并行段要把认前排、算后排格数放在主线程、认后排放进工作线程)。
+    **只能在主线程调**:中间那步算后排格数带文字识别、会留证、会写状态。
+
+    算后排格数时带上「前排召唤物占格」(:func:`cw_back_layout.front_summon_extra`):丹恒·饮月
+    在后排召唤的腾荒占一格、不进团队规模数字,不带的话公式会少算一格、后排每格偏半张卡。
+    等级走 :func:`cw_back_layout.resolve_back_slots` 内部的会话等级链,可信位走
+    :func:`_level_trusted`。选档结果作为第四项返回——外层的 :func:`after_deployed_row_read`
+    要拿它判档、留证。认完以后的处理不在这里做。
+    """
+    from sr_od.application.currency_war.obs.cw_back_layout import (
+        front_summon_extra,
+        resolve_back_slots,
+    )
+    front = identify_front_row(ctx, screen, templates, session=session)
+    layout = resolve_back_slots(ctx, screen, level=None, level_trusted=_level_trusted(ctx),
+                                extra_slots=front_summon_extra(front))
+    back, back_slots = identify_back_row(ctx, screen, templates, layout, session=session)
+    return front, back, back_slots, layout
 
 
 def after_deployed_row_read(
@@ -754,7 +792,7 @@ def after_deployed_row_read(
     - 后排格数没建档时留证(带去重截图,不停机;依据见下方块注释);
     - 系统单位恒最右布局自检(:func:`check_system_unit_layout`)。
 
-    :param layout: 传给 :func:`identify_deployed_row` 的那一份后排格数解析结果。
+    :param layout: 认后排时用的那一份后排格数解析结果(:func:`cw_back_layout.resolve_back_slots` 的返回)。
     :param back: 后排命中对(只消费 char_id)。
     :param back_slots: 后排读的时候用的槽位表;None = 单帧布局未知、后排没读,这时两段都不做。
     :param source: 留证里记的来源名。
@@ -811,47 +849,24 @@ def after_deployed_row_read(
     check_system_unit_layout(screen, back, back_slots, templates, source=source)
 
 
-def _layout_or_resolve(ctx: SrContext, screen: MatLike, level: int | None,
-                             layout: dict | None) -> dict:
-    """调用方传了 ``layout`` 就原样用;没传就现算一次后排格数(带文字识别、会留证、会写状态,
-    只能在主线程调)。"""
-    if layout is not None:
-        return layout
-    from sr_od.application.currency_war.obs.cw_back_layout import (
-        resolve_back_slots,
-    )
-    # 显式传 level = 调用方自己声明的读数,可信位不越权代判(None = 现行为);
-    # 未传 = 走 session 等级链 → 接状态容器 level 的可信门(derived/启发式帧的公式通道弃权)。
-    _lt = None if level is not None else _level_trusted(ctx)
-    return resolve_back_slots(ctx, screen, level=level, level_trusted=_lt)
-
-
 def read_deployed_rows(ctx: SrContext, screen: MatLike, templates: AvatarTemplates,
-                       level: int | None = None,
-                       layout: dict | None = None,
                        ) -> tuple[list[tuple[int, Unit]], list[tuple[int, Unit]]]:
-    """舞台已上阵角色(前排 4 + 后排 N)→ (前排命中对,后排命中对)
-    (全库路径;漏斗版 = :func:`read_deployed_rows_tiered`;只认人 / 认完以后的处理
-    两半见 :func:`identify_deployed_row` / :func:`after_deployed_row_read`)。
+    """舞台已上阵角色(前排 4 + 后排 N)→ (前排命中对,后排命中对):认一遍 + 认完以后的处理。
+
+    顺序 = :func:`identify_deployed_row`(认前排 → 算后排格数 → 认后排),然后
+    :func:`after_deployed_row_read`(后排格数没建档时留证、系统单位布局自检)。
+    **只能在主线程调**(中间算后排格数带文字识别、会留证、会写状态)。
 
     空槽 / 未识别 → 不进该排命中列表(双行全空 = 失读,调用方走 carried,
     宁缺勿造)。排归属 = 本函数行参直接承载。
-    用途:离线重建 / 漂移恢复(**不进 read_game_state**;见模块 docstring)。
-    布局选档 **cap 差公式 + CV 双通道**(旧 level 驱动已废——run 26
-    lv8 无召唤物局按 8 格读板失真实证):现读 read_deploy_cap
-    (未传 level 时 session 等级链);读不到 → 6 槽基线。
-    **布局未知态**(15 号稿 §3.2④):单帧未知 → 只返前排(跳过后排读,
-    后排命中恒空表);冻结帧(连续 3 未知)→ 读类退 6 档基线继续读;每帧
-    JSONL 保留证据在 resolve 侧。未显式传 level 时取状态容器 level 的可信位
-    (``_level_trusted``,derived 帧公式通道弃权)。
-
-    :param level: 调用方自己读到的团队规模等级;不传就用状态容器里的。
-    :param layout: 调用方在主线程算好的 :func:`cw_back_layout.resolve_back_slots` 结果;
-        传了就不再在里面算(同一次读屏里别处已经算过时用)。
+    用途:对局采集器的结构化提取、离线重建 / 漂移恢复(**不进 read_game_state**;见模块 docstring)。
+    布局选档 = cap 差公式(含前排召唤物占格)+ CV 双通道;等级走会话等级链,
+    可信位取状态容器 level 的来源(``_level_trusted``,推算来的帧公式通道弃权)。
+    **布局未知态**:单帧未知 → 只返前排(跳过后排读,后排命中恒空表);冻结帧(连续 3 未知)
+    → 读类退 6 档基线继续读;每帧 JSONL 保留证据在选档那一步。
     """
-    _lay = _layout_or_resolve(ctx, screen, level, layout)
-    front, back, back_slots = identify_deployed_row(ctx, screen, templates, _lay)
-    after_deployed_row_read(ctx, screen, templates, _lay, back, back_slots)
+    front, back, back_slots, layout = identify_deployed_row(ctx, screen, templates)
+    after_deployed_row_read(ctx, screen, templates, layout, back, back_slots)
     return front, back
 
 
@@ -961,7 +976,7 @@ def identify_bench_row(
     """只认人:备战席 9 个槽里的角色 → ``(物理槽号, Unit)`` 命中对(纯计算,可以放进工作线程)。
 
     空槽、认不出、槽里放的是物品(武装箱、秘典这类,不是角色)→ 不进命中列表;物品由
-    :func:`after_bench_row_read` 另认。``session`` 的语义同 :func:`identify_deployed_row`。
+    :func:`after_bench_row_read` 另认。``session`` 的语义同 :func:`identify_front_row`。
     """
     slots = _ctx_slots(ctx, '备战栏', 9)
     if session is None:
@@ -1376,17 +1391,15 @@ def identify_slots_tiered(
 
 def read_deployed_rows_tiered(session, ctx: SrContext, screen: MatLike,
                               templates: AvatarTemplates,
-                              level: int | None = None,
-                              layout: dict | None = None,
                               ) -> tuple[list[tuple[int, Unit]],
                                          list[tuple[int, Unit]]]:
-    """:func:`read_deployed_rows` 的漏斗版(签名多 session;认角色走三层漏斗,其余与全库路径
-    相同:布局解析、后排格数没建档时留证、系统单位自检)。本路径是 heavy 生产主路径。
-    布局未知态语义与全库路径同款:单帧未知只返前排(后排命中恒空);冻结帧读类退 6 档基线。
-    参数 ``level``、``layout`` 的语义同 :func:`read_deployed_rows`。"""
-    _lay = _layout_or_resolve(ctx, screen, level, layout)
-    front, back, back_slots = identify_deployed_row(ctx, screen, templates, _lay, session=session)
-    after_deployed_row_read(ctx, screen, templates, _lay, back, back_slots)
+    """:func:`read_deployed_rows` 的带会话版(认角色走三层漏斗,其余与它相同:
+    算后排格数、认完以后的处理)。主仓库里没有调用方,测试仓在用;生产走的是不带会话的那个。
+
+    布局未知态语义与 :func:`read_deployed_rows` 同款:单帧未知只返前排(后排命中恒空);
+    冻结帧读类退 6 档基线。"""
+    front, back, back_slots, layout = identify_deployed_row(ctx, screen, templates, session=session)
+    after_deployed_row_read(ctx, screen, templates, layout, back, back_slots)
     return front, back
 
 
