@@ -106,7 +106,7 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
 
 - 出战成功:`_battle_ts = monotonic()`(战斗窗口宽限计时起点,宽限常量 `BATTLE_WATCH_GRACE_S` 覆盖战斗全程)+ `_battle_wait_active=True`;
 - 结算:CwScreenBattleWait 完成判据白名单(备战系 = 框架认出备战家族画面、压在备战上的奇遇介绍浮层、或压在备战上的商店面板〔`CwOperation.current_prep_screen` + `cw_screen_battle_wait.py::PREP_ARRIVAL_EXTRA_SCREENS`:战后回到备战时商店自动展开、进新节点时黑市商店自动弹出〕;其余 = 补给 / 遭遇节点 / 投资策略 / BOSS简报的识别标志);`saw_settlement` → `_battle_ts=None`;
-- **节点推进(外循环零写点)**:序号前进唯一动作入口 = kernel `report_node_advance`——战斗节点终结 = `CwOpSettleConfirm` 转移证据后上报 settle_confirm;补给节点终结 = 出战动作上报 supply_finish(宿主参数 = `CwActionStartBattleParam`;补给选卡确认不推进)。观察 id_mark 确认 = 画面 op 观察 node(`CwScreenPrep` 备战顶栏 / `CwScreenSupplyNode` 补给屏节点条 → kernel `observe_node_anchor`)。外循环与观察上报链均不写推进字段;
+- **节点推进(外循环零写点)**:序号前进唯一动作入口 = kernel `report_node_advance`——战斗节点终结 = `CwOpSettleConfirm` 点击即上报 settle_confirm;补给节点终结 = 出战动作上报 supply_finish(宿主参数 = `CwActionStartBattleParam`;补给选卡确认不推进)。观察 id_mark 确认 = 画面 op 观察 node(`CwScreenPrep` 备战顶栏 / `CwScreenSupplyNode` 补给屏节点条 → kernel `observe_node_anchor`)。外循环与观察上报链均不写推进字段;
 - 轮计数 `_settle.rounds_done`(SettlementState;max_rounds 停点消费);
 - 节点真值来自备战画面的观察:备战入口全量观察的调用点(`cw_screen_prep.py::_write_prep_node_chain`)读节点行,写入槽序表与位面节点记录字段。
 

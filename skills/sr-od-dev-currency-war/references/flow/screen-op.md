@@ -68,7 +68,7 @@
 | `cw_invest_env_obs.py` | 投资环境屏读法:认一遍 `read_invest_env_frame`(三张环境卡的名字 + 整组刷新剩余次数;只被 `observe_invest_env_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_invest_strategy_obs.py` | 投资策略屏读法:认一遍 `read_invest_strategy_frame`(三张策略卡的名字 + 逐卡刷新剩余次数;只被 `observe_invest_strategy_screen` 调,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它) |
 | `cw_settlement_obs.py` | 结算画面的读法:认一遍 `read_settlement_frame`(战后生命值、胜负、连胜连败、挑战进度、头部位面轮次与节点类型、等级经验、伤害遥测) + 各解析纯函数 |
-| `cw_trainshop_obs.py` | 开拓商店画面的读法:认一遍 `read_trainshop_frame`(四槽商品 + 开拓力余额 + 帕姆王进度);MCP 的 `analyze_screen` 读整个面板,买卡、全部刷新两个动作 op 只读自己要用的那一小块 |
+| `cw_trainshop_obs.py` | 开拓商店画面的读法:认一遍 `read_trainshop_frame`(四槽商品 + 开拓力余额 + 帕姆王进度);MCP 的 `analyze_screen` 读整个面板,买卡、全部刷新两个原语(`operations/actions/`,不是动作 op)只读自己要用的那一小块 |
 | `cw_plane_detail_obs.py` | 位面详情画面的读法:认一遍 `read_plane_detail_frame`(底部节点条每格的类型和坐标、正在看第几个位面、详情条类型名和首领大图标、词缀横条、敌人难度参考值);接管补采的画面 op `CwScreenPlaneIntel` 和 MCP 的 `analyze_screen` 读的都是它 |
 | `cw_shop_refresh_obs.py` | 商店刷新钮标价/按钮态现场 OCR |
 | `cw_arbitration.py` | 观察层读数多源仲裁统一注册面 |
