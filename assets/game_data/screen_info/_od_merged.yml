@@ -7996,6 +7996,55 @@
     - 704
     - 1379
     - 816
+  - area_name: 后排7槽-1
+    area_type: none
+    pc_rect:
+    - 615
+    - 712
+    - 710
+    - 808
+  - area_name: 后排7槽-2
+    area_type: none
+    pc_rect:
+    - 715
+    - 712
+    - 807
+    - 808
+  - area_name: 后排7槽-3
+    area_type: none
+    pc_rect:
+    - 816
+    - 712
+    - 905
+    - 808
+  - area_name: 后排7槽-4
+    area_type: none
+    pc_rect:
+    - 916
+    - 712
+    - 1004
+    - 808
+  - area_name: 后排7槽-5
+    area_type: none
+    pc_rect:
+    - 1014
+    - 712
+    - 1104
+    - 808
+  - area_name: 后排7槽-6
+    area_type: none
+    pc_rect:
+    - 1111
+    - 712
+    - 1204
+    - 808
+  - area_name: 后排7槽-7
+    area_type: none
+    pc_rect:
+    - 1209
+    - 712
+    - 1304
+    - 808
 - screen_id: cw_prep_protagonist_lock
   screen_name: 货币战争-备战-主角锁定
   pc_alt: false
