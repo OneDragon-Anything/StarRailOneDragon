@@ -1921,27 +1921,29 @@ def bench_item_slots(ctx: SrContext, screen: MatLike, *, fuzzy: bool) -> set[int
 #   在两帧均 0 检出(检测即免疫,无需事后门)。
 #
 # 为什么不用官方平面图标做模板:晶矿在实机是 3D 渲染风 UI,官方四色球图标与实机
-# 渲染球做多尺度 matchTemplate 峰值仅 0.40~0.49(远低于真球 ≥0.74),像素级不可用
-# → 模板取实机裁片 webp(惊喜盒板件同型先例,见下方模板加载函数 docstring)。
+# 渲染球做多尺度 matchTemplate 峰值仅 0.40~0.49(远低于真球),像素级不可用
+# → 模板采用框架标准圆形模板(``assets/template/cw_reward_ore/{gold,blue,gray}/``,
+# 含 ``raw.png`` + 圆形 ``mask.png`` + ``config.yml``,由 ``TemplateLoader`` 加载)。
 #
-# 管线:金/蓝/灰 3 张干净模板各按标定直径 ±(8,10)px 带多尺度 TM_CCOEFF_NORMED
-# 滑扫 → 响应图 3x3 局部极大(向量化 dilate)→ 跨模板合并 NMS(分数优先,中心距 >
-# max(14, d/2) 才双保留)→ 圆心 HSV 颜色分类。单帧耗时 ~200ms(彩色三通道)。
-# 游戏内晶矿仅金/蓝/灰三种,同色球在面板上的直径差异来自 3D 透视(蓝球约 58~68px)。
+# 管线:金/蓝/灰 3 个标准圆形模板在 0.5x 降采样下按标定直径档带圆形 mask 做
+# ``TM_CCOEFF_NORMED`` 滑扫(``np.isfinite`` 防平坦区除零 inf)→ 响应图 3x3 局部极大
+# → 跨模板合并 NMS(分数优先,中心距 > max(14, d/2) 才双保留)→ 原图圆心 HSV 颜色分类。
+# 单帧耗时 ~82ms(彩色三通道 + 圆形掩码,预缩放模板与掩码随加载缓存)。
+# 游戏内晶矿仅金/蓝/灰三种,同色球在面板上的直径差异来自 3D 透视(蓝球约 56~72px)。
 #
-# 标定(全量 70 张备战存档图,sr-od-test/screens/货币战争-备战/):
-# - 真球匹配分 ≥0.622(遮挡灰球 0.622、遮挡蓝球 0.660、清晰球 0.74~1.00);
-# - 非开商店负例帧最高响应 0.445(距阈值 0.62 余量 ≥0.175),全量 37 张负例零误报;
-# - 直径下限 36 的依据:真灰球匹配直径实测 ≥36,下限同时过滤球边缘次级假响应。
-#
-# 已知边界(结构性,设计披露):被大球夹死的重度遮挡小球(可见球面占比小)分数
-# 掉到阈值下 → 漏检。取舍 = 宁漏勿误:误检 → 点击零消失 → 采晶矿环同签名死循环;
-# 漏检 → 该矿本轮不采(下一帧重检/下一清关周期再得),消费链代价低一个量级。
-_ORE_TMPL_NAMES: tuple[str, ...] = ('金晶矿', '蓝晶矿', '灰晶矿')
-_ORE_TMPL_THR: float = 0.62
-_ORE_TMPL_D_LO_MIN: int = 36
-_ORE_TMPL_D_PAD_LO: int = 8
-_ORE_TMPL_D_PAD_HI: int = 10
+# 标定(全量 71 张备战存档图,sr-od-test/screens/货币战争-备战/):
+# - 34 张正例帧顶层晶矿全命中(含 reward_spheres_8 全 8 颗、reward_spheres_15 顶层 13 颗、
+#   shop_closed_lowhp 20 颗、干净双蓝/灰与双金帧),真球匹配分 ≥0.682;
+# - 37 张负例帧全部零误报(非开商店负例最高响应 0.645,开商店帧最高 0.657);
+# - 堆叠约定:互相叠压时仅要求识别顶层晶矿,拾取顶层后下层晶矿露出,下一帧重读继续拾取。
+_ORE_TMPL_SUB_DIR: str = 'cw_reward_ore'
+_ORE_TMPL_SCALES: tuple[tuple[str, tuple[int, ...]], ...] = (
+    ('gold', (82, 86, 90, 94)),
+    ('blue', (56, 60, 64, 68, 72)),
+    ('gray', (36, 38, 40, 44)),
+)
+_ORE_MATCH_DOWNSCALE: float = 0.5
+_ORE_TMPL_THR: float = 0.68
 _ORE_NMS_TOL_MIN: int = 14
 # 两帧持存圆心/半径容差(px;匹配定位亚像素抖动 + 发光呼吸效应)。
 # POS_TOL 公开化(无下划线):kernel 侧晶矿身份容差配对
@@ -1954,36 +1956,43 @@ _SPHERE_PERSIST_R_TOL: int = 6
 _ORE_PHANTOM_MATCH_TOL: int = 18
 
 
-_ore_tmpl_cache: list[tuple[str, MatLike]] | None = None
+#: 预缩放晶矿模板缓存:``[(tid, orig_d, scaled_d, raw_rgb_s, mask_3ch_s)]``。
+_ore_tmpl_cache: list[tuple[str, int, int, MatLike, MatLike | None]] | None = None
 _ore_tmpl_loaded: bool = False
 
 
-def _get_ore_tmpls() -> list[tuple[str, MatLike]]:
-    """加载晶矿裁片模板(RGB 口径;module 级缓存;缺文件 → 空表,本帧不检出)。
+def _get_ore_tmpls(
+    template_loader=None,
+) -> list[tuple[str, int, int, MatLike, MatLike | None]]:
+    """通过框架 ``TemplateLoader`` 加载晶矿标准圆形模板并预缩放缓存(RGB + 3 通道圆形 mask)。
 
-    模板 = 实机裁片 webp,``assets/template/cw_reward_ore/``(来源与
-    分数带见该目录 README.md):
-    - 金晶矿 ← fixture reward_spheres_2_gold_clean.webp (1376,331) r45(90px 稀疏双金球干净源);
-    - 蓝晶矿 ← fixture reward_spheres_2_clean.webp (1328,297) r32(64px 无邻球干净源);
-    - 灰晶矿 ← fixture reward_spheres_11_sparse.png (1451,402) r19(38px 稀疏干净源)。
-    ⚠️ 换模板文件需重启 server(module 级缓存;与星徽秘典/惊喜盒板件同型坑)。
+    模板目录 ``assets/template/cw_reward_ore/{gold,blue,gray}/``(``raw.png`` + ``mask.png`` +
+    ``config.yml``,来源与标定见该目录 README.md)。缺模板目录时跳过该档位(全缺 → 空表)。
+    ⚠️ 换模板文件需重启 server(module 级缓存)。
     """
     global _ore_tmpl_cache, _ore_tmpl_loaded
     if not _ore_tmpl_loaded:
         _ore_tmpl_loaded = True
-        cache: list[tuple[str, MatLike]] = []
-        base = (get_project_root() / 'assets' / 'template' / 'cw_reward_ore')
-        for name in _ORE_TMPL_NAMES:
-            p = base / f'{name}.webp'
-            if not p.is_file():
-                log.warning(f'晶矿模板缺失:{p}(该模板档位本帧不检出)')
+        from one_dragon.base.screen.template_loader import TemplateLoader
+
+        loader = template_loader if template_loader is not None else TemplateLoader()
+        cache: list[tuple[str, int, int, MatLike, MatLike | None]] = []
+        ds_factor = _ORE_MATCH_DOWNSCALE
+        for tid, diameters in _ORE_TMPL_SCALES:
+            ti = loader.get_template(_ORE_TMPL_SUB_DIR, tid)
+            if ti is None or ti.raw is None:
+                log.warning(f'晶矿模板缺失:{_ORE_TMPL_SUB_DIR}/{tid}(该档位本帧不检出)')
                 continue
-            img = cv2.imdecode(np.fromfile(str(p), np.uint8), cv2.IMREAD_COLOR)
-            if img is None:
-                log.warning(f'晶矿模板解码失败:{p}')
-                continue
-            # 模板归档存盘为 RGB 口径,imdecode 读出 BGR,转回 RGB 与 screen 对齐
-            cache.append((name, cv2.cvtColor(img, cv2.COLOR_BGR2RGB)))
+            raw = ti.raw
+            mask = ti.mask
+            for d in diameters:
+                sd = max(8, int(round(d * ds_factor)))
+                t2 = cv2.resize(raw, (sd, sd), interpolation=cv2.INTER_AREA)
+                m3: MatLike | None = None
+                if mask is not None:
+                    m2 = cv2.resize(mask, (sd, sd), interpolation=cv2.INTER_NEAREST)
+                    m3 = np.repeat(m2[:, :, None], 3, axis=2) if m2.ndim == 2 else m2
+                cache.append((tid, d, sd, t2, m3))
         _ore_tmpl_cache = cache
     return _ore_tmpl_cache or []
 
@@ -2050,41 +2059,49 @@ def _session_phantom_points(ctx: SrContext) -> list[Point]:
         return []
 
 
-def find_ore_sights(screen: MatLike, panel_rect: Rect) -> list[tuple[str, Point, int]]:
-    """纯 CV 核心:奖励面板内多尺度模板匹配检晶矿 → ``[(颜色, center, radius)]``(采晶矿用)。
+def find_ore_sights(
+    screen: MatLike,
+    panel_rect: Rect,
+    template_loader=None,
+) -> list[tuple[str, Point, int]]:
+    """纯 CV 核心:奖励面板内带圆形掩码的多尺度模板匹配检晶矿 → ``[(颜色, center, radius)]``。
 
-    颜色 = 'gold' | 'blue' | 'gray'(圆心 HSV 分类;gold=高价值晶矿)。radius 可辅助优先级
+    颜色 = 'gold' | 'blue' | 'gray'(原图圆心 HSV 分类;gold=高价值晶矿)。radius 可辅助优先级
     (金晶矿大)。可离线硬编码 rect 测(同 ``find_armory_boxes`` 分层约定)。
 
-    检测口径与标定(真球/假响应分数带、直径下限依据、遮挡小球盲区披露)见
-    常量块注释;模板清单见 ``_get_ore_tmpls``。区域缺档时上层
+    检测口径与标定见常量块注释;模板清单见 ``_get_ore_tmpls``。区域缺档时上层
     ``read_ore_sights`` 落空读数,本函数不假设 rect 有效性(空裁片 → 空表)。"""
     x1, y1, x2, y2 = panel_rect.x1, panel_rect.y1, panel_rect.x2, panel_rect.y2
     panel = screen[y1:y2, x1:x2]
     if panel.size == 0:
         return []
-    tmpls = _get_ore_tmpls()
+    tmpls = _get_ore_tmpls(template_loader)
     if not tmpls:
         return []
     ph, pw = panel.shape[:2]
-    # 框架 screen 为 RGB;matchTemplate 多通道按通道对位求和,模板/搜索图
-    # 必须同口径(模板已在加载时转 RGB,与 panel 一致)
+    ds_factor = _ORE_MATCH_DOWNSCALE
+    panel_s = cv2.resize(
+        panel,
+        (max(1, int(round(pw * ds_factor))), max(1, int(round(ph * ds_factor)))),
+        interpolation=cv2.INTER_AREA,
+    )
+    psh, psw = panel_s.shape[:2]
+    # 框架 screen 与 TemplateInfo.raw 均为 RGB 口径;带圆形 mask 消除四角背景噪声。
     cands: list[tuple[float, int, int, int, str]] = []
-    for name, t in tmpls:
-        th, tw = t.shape[:2]
-        d0 = th   # 模板边长 = 源球标定直径(方裁片)
-        lo = max(_ORE_TMPL_D_LO_MIN, d0 - _ORE_TMPL_D_PAD_LO)
-        hi = d0 + _ORE_TMPL_D_PAD_HI
-        for d in range(lo, hi + 1, 2):
-            scale = d / d0
-            t2 = cv2.resize(t, (max(8, int(round(tw * scale))),
-                                max(8, int(round(th * scale)))),
-                            interpolation=cv2.INTER_AREA)
-            if t2.shape[0] >= ph or t2.shape[1] >= pw:
-                continue   # 裁片小于模板:面板边缘大球留待其他档位/其他帧
-            res = cv2.matchTemplate(panel, t2, cv2.TM_CCOEFF_NORMED)
-            for score, px, py in _ore_local_peaks(res, _ORE_TMPL_THR):
-                cands.append((score, px, py, d, name))
+    for name, d, sd, t2, m3 in tmpls:
+        if sd >= psh or sd >= psw:
+            continue   # 裁片小于模板:面板边缘大球留待其他档位/其他帧
+        res = cv2.matchTemplate(panel_s, t2, cv2.TM_CCOEFF_NORMED, mask=m3)
+        if m3 is not None:
+            res = np.where(np.isfinite(res), res, -1.0)
+        for score, px, py in _ore_local_peaks(res, _ORE_TMPL_THR):
+            cands.append((
+                score,
+                int(round(px / ds_factor)),
+                int(round(py / ds_factor)),
+                d,
+                name,
+            ))
     hsv = cv2.cvtColor(panel, cv2.COLOR_RGB2HSV)  # RGB 输入必须 RGB2HSV(BGR2HSV 红/蓝 H 错位 → gold 分类失败,webp fixture 实测)
     out: list[tuple[str, Point, int]] = []
     for _score, px, py, d, _name in _ore_nms_merge(cands):
@@ -2119,7 +2136,7 @@ def read_ore_sights(ctx: SrContext, screen: MatLike,
         # (不抛不猜,采晶矿环自然无目标),禁回退硬编码 rect 对陈旧区域
         # 做检测(坐标单一真相源)。
         return []
-    spheres = find_ore_sights(screen, rect)
+    spheres = find_ore_sights(screen, rect, template_loader=getattr(ctx, 'tm', None))
     if prev is not None:
         spheres = filter_persistent_ores(spheres, prev)
     phantom = _session_phantom_points(ctx)

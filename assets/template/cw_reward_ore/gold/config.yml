@@ -1,0 +1,8 @@
+sub_dir: cw_reward_ore
+template_id: gold
+template_name: 金晶矿
+template_shape: circle
+auto_mask: true
+point_list:
+- 1376, 331
+- 1421, 331

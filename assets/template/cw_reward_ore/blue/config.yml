@@ -1,0 +1,8 @@
+sub_dir: cw_reward_ore
+template_id: blue
+template_name: 蓝晶矿
+template_shape: circle
+auto_mask: true
+point_list:
+- 1328, 297
+- 1360, 297
