@@ -135,7 +135,7 @@
 
 ## 5. 动作 op 全量清单(基准 = `cw_action_registry.py`;行数以代码现值为准)
 
-> **阅读口径**:本节按代码现值记录。行内仍写着「找钮」「查按钮」「帧上找」「`round_by_find_and_click_area`」的条目(例:CloseShop、LevelUp、StartBattle,以及事件线选择类的确认钮)是尚未改造完的历史违例,不是 §1 的例外;新写或修改动作 op 一律以 §1 为准(禁止截图找点击目标)。清偿进度记在待跟进事项文件的「动作 op 规范违例清偿」条(文件位置见 `SKILL.md` §3「待跟进事项」行)。
+> **阅读口径**:本节按代码现值记录。行内仍写着「找钮」「查按钮」「帧上找」「`round_by_find_and_click_area`」的条目(例:CloseShop、StartBattle,以及事件线选择类的确认钮)是尚未改造完的历史违例,不是 §1 的例外;新写或修改动作 op 一律以 §1 为准(禁止截图找点击目标)。
 
 **商店族**:
 
@@ -150,7 +150,7 @@
 | 动作类型 | op 类 | 文件 | 说明 |
 |---|---|---|---|
 | SellBench | CwActionSellBenchOp | `cw_prep_sell_bench_action.py` | 卖备战席角色:drag 备战栏槽中心(`slot` = 1 基物理槽位 1-9,与 CwSellBenchBySlot 同口径)→ 出售区,机械执行后自上报(置 empty + 回金 + 装备回收 + 溢出分支)+ 固定等待 1s。 |
-| LevelUp | CwActionLevelUpOp | `cw_prep_level_up_action.py` | 买经验单击:找钮「备战标识-购买经验」单击一次〔找钮 = 待清偿历史违例,§1「零读屏」〕,点击后把鼠标光标移到空白处(防止光标悬停在等级显示区上、让识别读到错误数字);不做授权检查、不做点击计数(击数推导与经验批量支付判断全部上移到动作发出侧代码);金币写入 = op 自上报按 `action.cost`×击数直写。升 N 级需要 N 次点击,N 次点击占 N 帧。 |
+| LevelUp | CwActionLevelUpOp | `cw_prep_level_up_action.py` | 买经验单击:按画面档「备战标识-购买经验」中心单击一次,点击后把鼠标光标移到空白处(防止光标悬停在等级显示区上、让识别读到错误数字);不做授权检查、不做点击计数(击数推导与经验批量支付判断全部上移到动作发出侧代码);金币写入 = op 自上报按 `action.cost`×击数直写。升 N 级需要 N 次点击,N 次点击占 N 帧。 |
 | MoveUnit | CwActionMoveUnitOp | `cw_move_unit_action.py` | 统一拖动(全域移动四元组,唯一拖动承载;旧 DeployMove/SwapDeploy 两类已随部署统一批退役):front/back/bench 任意源 → 任意目标,单坐标系(§2);拖拽语义 = 游戏规则:目标槽空 = 放置、有人 = 交换交互,执行层不判断占位、不拒、禁静默换槽;载荷槽越界(含负下标)= op 内守卫断言。拖后零落地判定 + 固定等待 2s(羁绊徽章动画窗);部署差分序消费见本节末尾「层级区别」。 |
 | SellDeployed | CwActionSellDeployedOp | `cw_sell_deployed_action.py` | 卖上阵角色:drag 排槽中心 → 出售区(直接按 `(row, slot)` 排内 1 基定位),自上报(摘槽 + 回金 + 装备回收)+ 固定等待 1s。 |
 | WearEquip | CwActionWearEquipOp | `cw_wear_equip_action.py` | 穿装备单步(坐标参数化):显式起点 src_cx/src_cy(owned 格心;动作发出侧从 game state 实体坐标字段 `gs.owned_equip_xy` 取,MCP 直调按当帧 extras 传)→ 槽位拖点静态解析(row/slot + back_slot_count → 布局档 area 表,守卫三形越界 = AssertionError,零截图零定位);拖后零落地判定;自上报 = 记账路径总契约首例(按坐标反查件名再写入,反查不到 = `wear_item_xy_unresolved` 拒单零写,round detail 带拒单码);新鲜度 = 装备网格交替标志 `cw4_equip_xy_pending`(cw4 前缀 = 历史策略包代号的遥测键命名残留,该包已删除;置位帧产 `Obs(in_place)`,穿装与工具 aftermath 共用)+ 坐标缺席时跳过该动作、下一帧重观察的自愈双通道。 |
