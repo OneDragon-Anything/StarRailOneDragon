@@ -29,7 +29,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickExpertInviteOp`(`CwActionPickExpertInviteParam`,idx=-1 = 现金为王语义) | 注册表工厂 `action_op_for`(派发实例 = 策略产 `CwActionPickExpertInviteParam`,两守卫后直发;无 match 局外不设早退支——用户裁决 2026-09-22 全族删门,无派发;`OverlayPickExecEnv` = idx-only,零 target——坐标由动作 op 自状态容器 `expert_invite.card_points[idx]` ∨ `cash_point`(idx=-1)取,[op-layer.md](op-layer.md) §1.1「选择坐标观察上报」,缺席/越界 = 守卫断言) | 自上报 `report_action_pick_expert_invite_param`(不写游戏状态的占位上报) | 否(非终结):发出后 `round_wait` 循环推进;落地由落地复查判——「货币战争-备战-专家邀请函.标识-专家邀请函」不在 = 补写 `chosen_expert`(仅卡分支)/ `ConfirmExpertCash` 到账登记(仅现金分支)+ success 返回主循环(见 §5) |
+| `CwActionPickExpertInviteOp`(`CwActionPickExpertInviteParam`,`slot=0` = 现金为王语义,`1..4` = 卡位) | 注册表工厂 `action_op_for`(派发实例 = 策略产 `CwActionPickExpertInviteParam`,两守卫后直发;无 match 局外不设早退支——用户裁决 2026-09-22 全族删门,无派发;`OverlayPickExecEnv` = slot-only,零 target——坐标由动作 op 自状态容器 `expert_invite.card_points[slot - 1]` ∨ `cash_point`(`slot=0`)取,[op-layer.md](op-layer.md) §1.1「选择坐标观察上报」,缺席/越界 = 守卫断言) | 自上报 `report_action_pick_expert_invite_param`(不写游戏状态的占位上报) | 否(非终结):发出后 `round_wait` 循环推进;落地由落地复查判——「货币战争-备战-专家邀请函.标识-专家邀请函」不在 = 补写 `chosen_expert`(仅卡分支)/ `ConfirmExpertCash` 到账登记(仅现金分支)+ success 返回主循环(见 §5) |
 
 决策动作 node 选卡链(整体经动作工厂 `cw_pick_expert_invite_action.py::CwActionPickExpertInviteOp` 派发,选卡动作统一迭代;机械链+自上报不写在动作 op 内;派发 = 直发策略产 `CwActionPickExpertInviteParam` 实例,含 -1 现金为王语义):
 
@@ -44,8 +44,8 @@ pick = decide_expert_invite()(零参;候选读状态容器 expert_invite 槽;
     经济兜底优于盲选)
 + 守卫①(pick 非 CwActionPickExpertInviteParam → round_fail 含原值,
   不发出无依据的动作)
-+ 守卫②(pick.idx 域外 0..3 ∨ -1 → AssertionError)→ idx = pick.idx
-坐标 = 状态容器 expert_invite.card_points[idx] ∨ cash_point(idx=-1;
++ 守卫②(pick.slot 域外 0..4 → AssertionError)→ slot = pick.slot
+坐标 = 状态容器 expert_invite.card_points[slot - 1] ∨ cash_point(slot=0;
   动作 op 内取,缺席/越界 = 守卫断言,op-layer.md §1.1「选择坐标观察上报」)
 → 置选卡 pending → 直发策略产实例派发
   (动作 op 内:状态容器取点 → mouse_move + click → 1.2s[选卡 → 弹窗关闭动画窗]
@@ -82,7 +82,7 @@ pick = decide_expert_invite()(零参;候选读状态容器 expert_invite 槽;
 
 - board 为空(没有对局对象,或上阵行还没写过)→ 现金为王兜底(kernel 判据侧合法缺省 = `choose_expert_index` board 空返 -1,观察域语义,非流程侧决策兜底;决策出口处置见守卫两条)(卡羁绊解析失败态 = None 照报,在用为 [op-layer.md](op-layer.md) §1.1 观察标准化门下登记的待修问题;收敛方向 = 转换失败 round_fail 不写不上报或屏契约登记转换成功性边界——本屏现按后者登记,见 §3 转换成功性边界)。
 - 决策返回契约守卫:decide_expert_invite 返回 None/动作类型清单外的值 = 具名 round_fail,不发出无依据的动作、策略异常自然传播(原「决策链异常降级同直调」停用申报)。
-- 值域守卫:pick idx 域外 = 守卫断言 AssertionError,域 = 0..3 ∨ -1(原「idx<0 静默并入现金分支」停用申报)。
+- 值域守卫:pick slot 域外 = 守卫断言 AssertionError,域 = `0`（现金）∨ `1..4`（卡位）。
 - 选卡坐标缺席/越界 = 动作 op 状态容器取点守卫断言 AssertionError(坐标单一真相源 = 观察上报,[op-layer.md](op-layer.md) §1.1「选择坐标观察上报」,动作 op 按下标自状态容器 `expert_invite` 取,禁现算回退;原「决策半 area 缺坐标 round_fail」随坐标收敛迁出)。
 - 落地判定点写(防未落地轮留下假记录);记录面失败不阻塞收案。
 - 无本屏专属停机钩子;守卫总册 = [../flow/guards.md](../flow/guards.md)。

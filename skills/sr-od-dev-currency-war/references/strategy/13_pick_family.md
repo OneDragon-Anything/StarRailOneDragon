@@ -20,9 +20,9 @@
 | `decide_supply(options)` | E4（补给选装备/出钻 + 重刷 1 次） | **策略层唯一权威实现** = `strategies/impl/mandate_v1/supply.py::decide`（2026-09-24 迁移迭代 3.2 接入调用；kernel 旧三支判据已删，flow 零参口直调，纯值出口在 flow 包装动作类型清单）。三级字典序：钻 > 终局角色 > 装备（凑星 tiebreak）+ 刷新「三级全空才刷」（次数闸内嵌 decide）。**判据权威定义与全部语义 = [30_supply_screen.md](30_supply_screen.md)，本行不复制**。旧 kernel 三支判据（带钻→选/无钻未刷→必刷/成品 +10 + 通用价值定序）已停用，不再适用于本接口 | **有规格**（裁定结构零自由参数，权威版本 = 30 篇）；数学待立项推导（08 E4：组件缺口 = P42 component_demand/hoard_gaps 参数化；重刷期权挂 P40 变体②） |
 | `decide_encounter(options)` | E3（遭遇难度卡二选一，可刷 1 次） | **策略层唯一权威实现** = `strategies/impl/mandate_v1/encounter_pick.py::decide`（2026-09-24 迁移迭代 3.2 接入调用；kernel 旧双核已删，flow 零参口直调，纯值出口在 flow 包装动作类型清单）。战力状态直选：战力状态三档（κ_S：按最近两场战斗胜负把当前作战能力评成「足量/边缘/不足」三档的状态量）+ 边缘档上限 + 经验档层 + 奖励序数平局裁决 + 刷新阀（次数闸内嵌 decide）。**判据权威定义与全部语义 = [31_encounter_screen.md](31_encounter_screen.md)，本行不复制**。旧「双轨」（两套并行意向：基线核委托 kernel `cw_events.decide_encounter`、EV 核在策略层 `mandate_v1/encounter.py`）描述已随迁移整体停用，不再适用于本接口 | **有规格**（立场闸门值 = 【拍】登记 2026-09-24，权威版本 = 31 篇）；数学待立项推导（08 E3：收益侧挂 P26） |
 | `decide_planner(options)` | E16（银狼策划事件：升费卡二选一；2026-08-19 用户定调批次接入策略模块） | 委托 `cw_events.decide_planner`（升费卡打分含银狼线/在场判定；target_comp 决定银狼线加成） | **有规格**（知识判据；2026-08-19 用户定调接入策略模块） |
-| `decide_star_tome(options)` | E17（星徽秘典四选一；2026-08-19 用户定调批次接入策略模块） | 打分：①target_comp.all_factions 命中 +`PICK_BIAS.tome_target_faction`；②board 已有该阵营（板计数 ×`PICK_BIAS.tome_board_hit`）；③当前配方框架阵营命中 +`PICK_BIAS.tome_framework_faction`；无命中 fallback idx=0 | **有规格**（结构打分，非数学门） |
-| `decide_box_card(names)` | E18（武装箱/节点弹窗四选一装备卡；2026-08-19 用户定调批次接入策略模块） | 薄壳：按 locked_comp 两态分支 + 三本库存账 → 共享机器 `pick_equipment`（kernel/cw_equip_value，序数分档：key 直击 > 近兑现 > 材料 > 通用；base = `equip_generic_value` 通用输出先验）；fallback idx=0 | **有规格**（armory-box-value 定稿；零新常数，数值维 = P42 登记待办不变） |
-| `decide_expert_invite()` | E9（专家邀请函选卡;并入契约面） | 委托 `cw_events.choose_expert_index` 三级语义（在场同系优先版,idx=-1 表金为王）;**行为分叉申报**：与 E9 在案规格（终局阵容成员优先 → 按压牌库收益选）分叉,已登记待办的独立行为变更(迁移批 2 报告),入口保持实码行为不擅自切规格 | **有规格**（实码行为;与在案规格的分叉已登记待办申报） |
+| `decide_star_tome(options)` | E17（星徽秘典四选一；2026-08-19 用户定调批次接入策略模块） | 打分：①target_comp.all_factions 命中 +`PICK_BIAS.tome_target_faction`；②board 已有该阵营（板计数 ×`PICK_BIAS.tome_board_hit`）；③当前配方框架阵营命中 +`PICK_BIAS.tome_framework_faction`；无命中 fallback `slot=1` | **有规格**（结构打分，非数学门） |
+| `decide_box_card(names)` | E18（武装箱/节点弹窗四选一装备卡；2026-08-19 用户定调批次接入策略模块） | 薄壳：按 locked_comp 两态分支 + 三本库存账 → 共享机器 `pick_equipment`（kernel/cw_equip_value，序数分档：key 直击 > 近兑现 > 材料 > 通用；base = `equip_generic_value` 通用输出先验）；fallback `slot=1` | **有规格**（armory-box-value 定稿；零新常数，数值维 = P42 登记待办不变） |
+| `decide_expert_invite()` | E9（专家邀请函选卡;并入契约面） | 委托 `cw_events.choose_expert_index` 三级语义（在场同系优先版,`slot=0` 表现金为王,`1..4` 表卡位）;**行为分叉申报**：与 E9 在案规格（终局阵容成员优先 → 按压牌库收益选）分叉,已登记待办的独立行为变更(迁移批 2 报告),入口保持实码行为不擅自切规格 | **有规格**（实码行为;与在案规格的分叉已登记待办申报） |
 
 (原 `decide_equip_pick()` = 选择装备三选一行,已随该屏误判停用删除,2026-09-22。)
 
@@ -67,11 +67,11 @@ pick 族内多画面共用的用户转向轴与选卡克制减分判据归本节
 
 ## 5. 梦境交织共舞(多选确认形态,非 pick 族单选形态)
 
-> `decide_dream_dance()` = 分画面决策口第 16 个(flow/strategy-contract.md §3.2),**不在 pick 族**:pick 族 = 单选(选一张卡 + 确认),本口 = 多选确认(一次产 `CwActionSetDancePartnersParam`,idxs 携 0~2 个候选下标,画面 op 经 `CwActionSetDancePartnersOp` 点满 + 确认;已选满重弹 = idxs 空 → 只确认)。弹窗为强制模态,经主循环阶段一身份分发接管。
+> `decide_dream_dance()` = 分画面决策口第 16 个(flow/strategy-contract.md §3.2),**不在 pick 族**:pick 族 = 单选(选一张卡 + 确认),本口 = 多选确认(一次产 `CwActionSetDancePartnersParam`,`slots` 携 0~2 个 1 基候选槽位,画面 op 经 `CwActionSetDancePartnersOp` 点满 + 确认;已选满重弹 = `slots` 空 → 只确认)。弹窗为强制模态,经主循环阶段一身份分发接管。
 
 **判据(初版启发式,代码 = `strategies/impl/mandate_v1/dream_dance_pick.py`;「初版」标记 = 阵容级舞伴选择策略未立项,现行只做兜底完备性)**:
 
-- `ready`(已选满)= idxs 空(重弹只确认);
+- `ready`(已选满)= `slots` 空(重弹只确认);
 - 未选满:补齐未选候选到 2 名;候选择优 = 输出档(阵容意向的输出位)优先于非输出、星级高优先于星级低、注册表查不到落最低档;上场视图找不到的单位 star 记 0 且 reason 带 `|star-unread`(fail-closed:宁按最低档不猜);
 - 候选不足 2 / 读数矛盾 = 观察层失约,画面 op 具名 round_fail 零点击,禁盲确认。
 

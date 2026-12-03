@@ -54,8 +54,8 @@
 
 | 动作 | 动作类型/op 载体 | 触发判据(指针) |
 |---|---|---|
-| 统一拖动(上场/换人/换排/下场/备战席内挪位) | `MoveUnit`(四元组 `src_domain/src_slot/dst_domain/dst_slot`;front 槽 1-4 基 1 / back 槽 1-N 动态基 1〔N = `back_capacity_of`〕/ bench 槽 0-8 基 0,越界 fail-closed;执行 = `cw_op/cw_move_unit_action.py::CwActionMoveUnitOp`) | 第 6 步部署差分([22_prep_screen.md](22_prep_screen.md) §1 第 6 步)/前置步驱板步骤/第 0 步告警帧态 1 上阵/出战链部署序 |
-| 换星直卖(场上低星副本) | `SellDeployed`(`cw_op/cw_sell_deployed_action.py`;`deployed_idx` 坐标域 = 前排 0-3 / 后排 4+ 排内 1 基,随 `back_capacity_of` 动态 6-9——扩格帧后排 7-9 可直卖) | 差分执行器同名异星对/卖出评估器场景 deployed 支/前置步卖出步骤 |
+| 统一拖动(上场/换人/换排/下场/备战席内挪位) | `MoveUnit`(四元组 `src_domain/src_slot/dst_domain/dst_slot`;三域统一 1 基:front 槽 1-4 / back 槽 1-N 动态〔N = `back_capacity_of`〕/ bench 槽 1-9,越界 fail-closed;执行 = `cw_op/cw_move_unit_action.py::CwActionMoveUnitOp`) | 第 6 步部署差分([22_prep_screen.md](22_prep_screen.md) §1 第 6 步)/前置步驱板步骤/第 0 步告警帧态 1 上阵/出战链部署序 |
+| 换星直卖(场上低星副本) | `SellDeployed`(`cw_op/cw_sell_deployed_action.py`;`row`='front'/'back' + `slot` 排内 1 基,后排随 `back_capacity_of` 动态 1..6-9——扩格帧后排 7-9 可直卖) | 差分执行器同名异星对/卖出评估器场景 deployed 支/前置步卖出步骤 |
 
 ## 3. 能力 vs 策略
 

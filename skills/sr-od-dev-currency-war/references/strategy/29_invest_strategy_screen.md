@@ -59,7 +59,7 @@
 - **克制减分**(counters_dot 硬排除迁移,共用判据单一源 = [13_pick_family.md](13_pick_family.md) 共用判据节,代码 = `pick_common`):选项名含词缀关键词 ∧ 词缀克制名单(直写表 `AFFIX_COUNTERS_FACTIONS`:词缀→受克羁绊名)与基准线羁绊要求档 0 键集有交集的候选给选卡分 −`cw_line_scales.COUNTER_PICK_PENALTY`(克制档,纯加权非排除);触发时序差异申报 = 现行板面 DoT/减益计数 ≥2(成型后)→ 新基准线档 0 键即触发(P1 更早更广),行为变更入 sim。
 - **血本位三态序**(判据 = `is_blood_economy`,kernel 注册表派生零名单):有非血卡可选 → 非血卡内部竞争;只剩非禁血卡可选 → 血卡之间竞争;全部被禁 → 全体候选一起竞争。
 - **候选解析**统一走 `resolve_strategy_canonical`(归一 + LCS 兜底;LCS 兜底命中即告警 = 观测点);组件查表全走 canonical。**env 名防御**:入口对候选做 `get_env(o)` 命中断言(防注册表交叉演化下 env 名 LCS 误中策略名),违例候选跳过解析、0 分垫底。
-- **空候选帧** = 观察层失约:决策退化 `idx=0` 并标注原因,不抛错不盲发(op 层空候选已 round_fail 拦截,此态仅防御可达)。
+- **空候选帧** = 观察层失约:决策退化 `slot=1` 并标注原因,不抛错不盲发(op 层空候选已 round_fail 拦截,此态仅防御可达)。
 - **平分裁决键**:总分 → 无 canonical 候选恒殿后(防并列 0 分帧垃圾名凭槽序压过真卡;垃圾名之间按槽序)→ 品质序(棱彩 > 金 > 银,【注】游戏定义)→ economy 效果有无(谓词 = `economy is not None and economy != EconomyEffect()`,全默认不记 1)→ 槽序(候选序 = 传入序,max 首达)。
 
 ## 4. 刷新判据与输出契约(P81 承接)

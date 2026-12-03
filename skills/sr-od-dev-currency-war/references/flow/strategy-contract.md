@@ -49,7 +49,7 @@
 | `decide_synthesis_overlay` | game state 直读(`gs.synthesis_overlay` 里的按钮坐标) | **恰一个动作**:确认合成 `CwActionSynthesisConfirmParam` ∨ 取消合成 `CwActionSynthesisCancelParam`;策略器不自算坐标 | 合成确认浮层处置(浮层 = 备战的子态,由备战画面 op 的优先分支消费);只在本次访问观察到浮层时被调用,字段不是读数结构 = 观察层失约抛错 |
 | `decide_shop_action` | game state 直读 | **恰一个动作**,「无动作可做」= `CloseShop` 恒可用终结 | 决策本体 = `mandate_v1/shop.py`;game state shop payload 离屏 = 观察层失约抛错 |
 | pick 族:`decide_invest_env` / `decide_invest_strategy` / `decide_supply` / `decide_encounter` / `decide_planner` / `decide_star_tome` / `decide_box_card` / `decide_expert_invite` | game state 槽零参读(候选自各 `*_opts` 槽/payload 槽;离屏 None = 观察层失约抛错) | 恰一个动作:选卡 `CwActionPickXxxParam` ∨ 刷新建议动作,互斥单发 | 选项决策;动作编排归画面 op。决策规格 = `../strategy/13_pick_family.md` |
-| `decide_dream_dance` | game state 槽零参读(`dream_dance_opts`/`_selected_idx`/`_ready`;离屏 None = 观察层失约抛错) | 恰一个动作 `CwActionSetDancePartnersParam`(idxs = 本帧要点选的候选下标 0~2 个;已选满 = 空表 → 只确认) | **多选确认形态,不在 pick 族**(单选族返回 PickEvent,本口直接产选舞伴动作);判据 = `mandate_v1/dream_dance_pick.py`(初版启发式,规格 = `../strategy/13_pick_family.md` §5) |
+| `decide_dream_dance` | game state 槽零参读(`dream_dance_opts`/`_selected_slots`/`_ready`;离屏 None = 观察层失约抛错) | 恰一个动作 `CwActionSetDancePartnersParam`(`slots` = 本帧要点选的 1 基候选槽位 0~2 个;已选满 = 空表 → 只确认) | **多选确认形态,不在 pick 族**(单选族返回 PickEvent,本口直接产选舞伴动作);判据 = `mandate_v1/dream_dance_pick.py`(初版启发式,规格 = `../strategy/13_pick_family.md` §5) |
 
 ### 3.3 内部辅助成员(实现层,不属接口)
 

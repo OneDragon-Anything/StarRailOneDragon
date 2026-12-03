@@ -48,8 +48,8 @@ pick = match.strategy.decide_supply()(零参;候选读状态容器 supply 槽)
 │    (点钮即结束本次访问 = 外循环重进入口重建;新装备面由重进后选项现读承载)
 │    sim =「文本-剩余次数」area 端口点击(基类 sim 改道 → 后端 _supply_refresh)→ 同为终结交回
 └─ 选卡形态:守卫① pick 非 CwActionPickSupplyParam(词表外/None)→ 具名 round_fail 零盲发
-     (消息含策略器原值 repr 留证);守卫② pick.idx 越界 → AssertionError 禁钳位(拦在派发前)
-     → chosen_supply 确认即写(点击链发出前单点直写,数据源 = obs 载体 options[pick.idx]:
+     (消息含策略器原值 repr 留证);守卫② pick.slot 越界 → AssertionError 禁钳位(拦在派发前)
+     → chosen_supply 确认即写(点击链发出前单点直写,数据源 = obs 载体 options[pick.slot - 1]:
        (角色, 装备名列表) 2 元组,OCR 原文 y 序,不带钻字段;空候选/刷新轮不写 = 真选守卫)
      → 内容载荷构造(归一件名 = normalize_registry_equip_name 现算,多/零命中 = '' 禁猜)
      → 机械执行两态:实机 target = _card_points[pick.idx][1](卡身点击点,点卡身不开对话直接选中)
