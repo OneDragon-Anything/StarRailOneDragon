@@ -1920,32 +1920,24 @@ def bench_item_slots(ctx: SrContext, screen: MatLike, *, fuzzy: bool) -> set[int
 # 渲染球做多尺度 matchTemplate 峰值仅 0.40~0.49(远低于真球 ≥0.74),像素级不可用
 # → 模板取实机裁片 webp(惊喜盒板件同型先例,见下方模板加载函数 docstring)。
 #
-# 管线:每模板按其标定直径 ±(6,8)px 带多尺度 TM_CCOEFF_NORMED 滑扫 → 响应图 3x3
-# 局部极大(向量化 dilate)→ 跨模板合并 NMS(分数优先,中心距 > max(14, d/2) 才双
-# 保留)→ 圆心 HSV 颜色分类。单帧耗时 ~220ms(彩色三通道,采晶矿为清关后低频观察,
-# 不构成瓶颈;灰度口径 86ms 但阈值需全量重标,不换)。
+# 管线:金/蓝/灰 3 张干净模板各按标定直径 ±(8,10)px 带多尺度 TM_CCOEFF_NORMED
+# 滑扫 → 响应图 3x3 局部极大(向量化 dilate)→ 跨模板合并 NMS(分数优先,中心距 >
+# max(14, d/2) 才双保留)→ 圆心 HSV 颜色分类。单帧耗时 ~200ms(彩色三通道)。
+# 游戏内晶矿仅金/蓝/灰三种,同色球在面板上的直径差异来自 3D 透视(蓝球约 58~68px)。
 #
-# 标定(fixture 5 帧 + 存证帧离线交叉,fixture = sr-od-test/screens/货币战争-备战/
-# reward_spheres_{4,5,8,15}.* 与 reward_giftbox_phantom / reward_panel_empty):
-# - 真球匹配分 0.741~0.998(最低值出现在跨样式帧 spheres_8 × 新样式模板,同帧
-#   自源模板 ≥0.83);阈值 0.70 真侧余量 ≥0.04;
-# - 假响应(小球模板落在大球边缘渐变上的次级匹配)实测最高 0.652 —— 直径扫描
-#   下限 36 剪掉其 d34 峰(0.706)后的剩余峰;假侧余量 ≥0.048。两维(阈值+直径
-#   下限)合围,双向余量均衡。
-# - 直径下限 36 的依据:真球匹配直径实测 ≥36(spheres_4 标称 r16 灰球检出 d38、
-#   存证帧 r17 灰球检出 d38 —— 匹配直径对标称半径系统性 +2 左右,遮挡补偿);
-#   下限同时把「球边缘假响应」压到 d≥36 的低分域。
+# 标定(全量 70 张备战存档图,sr-od-test/screens/货币战争-备战/):
+# - 真球匹配分 ≥0.622(遮挡灰球 0.622、遮挡蓝球 0.660、清晰球 0.74~1.00);
+# - 非开商店负例帧最高响应 0.445(距阈值 0.62 余量 ≥0.175),全量 37 张负例零误报;
+# - 直径下限 36 的依据:真灰球匹配直径实测 ≥36,下限同时过滤球边缘次级假响应。
 #
 # 已知边界(结构性,设计披露):被大球夹死的重度遮挡小球(可见球面占比小)分数
-# 掉到阈值下 → 漏检。实例:存证帧 (1418,374) r19 夹在两大球之间,蓝小模板分
-# 0.17 —— Hough 靠圆弧几何拟合可检此形态,模板匹配需纹理相似,是结构性盲区。
-# 取舍 = 宁漏勿误:误检 → 点击零消失 → 采晶矿环同签名死循环(实机停机事故形态);
+# 掉到阈值下 → 漏检。取舍 = 宁漏勿误:误检 → 点击零消失 → 采晶矿环同签名死循环;
 # 漏检 → 该矿本轮不采(下一帧重检/下一清关周期再得),消费链代价低一个量级。
-_ORE_TMPL_NAMES: tuple[str, ...] = ('金晶矿', '蓝晶矿_大', '蓝晶矿_中', '蓝晶矿_小', '灰晶矿')
-_ORE_TMPL_THR: float = 0.70
+_ORE_TMPL_NAMES: tuple[str, ...] = ('金晶矿', '蓝晶矿', '灰晶矿')
+_ORE_TMPL_THR: float = 0.62
 _ORE_TMPL_D_LO_MIN: int = 36
-_ORE_TMPL_D_PAD_LO: int = 6
-_ORE_TMPL_D_PAD_HI: int = 8
+_ORE_TMPL_D_PAD_LO: int = 8
+_ORE_TMPL_D_PAD_HI: int = 10
 _ORE_NMS_TOL_MIN: int = 14
 # 两帧持存圆心/半径容差(px;匹配定位亚像素抖动 + 发光呼吸效应)。
 # POS_TOL 公开化(无下划线):kernel 侧晶矿身份容差配对
@@ -1967,14 +1959,9 @@ def _get_ore_tmpls() -> list[tuple[str, MatLike]]:
 
     模板 = 实机裁片 webp,``assets/template/cw_reward_ore/``(来源与
     分数带见该目录 README.md):
-    - 金晶矿 ← fixture reward_spheres_8.webp (1329,192) r42(含金色光晕整体);
-    - 蓝晶矿_大 ← fixture reward_spheres_2_clean.webp (1328,297) r32(64px 方裁片,
-      稀疏 2 球干净源,无邻球与边界线干扰);
-    - 蓝晶矿_中/小 ← fixture reward_spheres_15.png(r30/18,蓝小裁片左下带
-      邻球碎片 —— 全档案帧无合格干净源:其余 36px 蓝球要么被邻球压边,要么为
-      灰白色系小球,对浅蓝系真球跨样式匹配分低于阈值,替换即漏检);
-    - 灰晶矿 ← fixture reward_spheres_11_sparse.png (1451,402) r19(稀疏分离
-      小球帧,裁片无邻球碎片)。
+    - 金晶矿 ← fixture reward_spheres_8.webp (1329,192) r42(84px,含金色光晕);
+    - 蓝晶矿 ← fixture reward_spheres_2_clean.webp (1328,297) r32(64px 无邻球干净源);
+    - 灰晶矿 ← fixture reward_spheres_11_sparse.png (1451,402) r19(38px 稀疏干净源)。
     ⚠️ 换模板文件需重启 server(module 级缓存;与星徽秘典/惊喜盒板件同型坑)。
     """
     global _ore_tmpl_cache, _ore_tmpl_loaded
@@ -2101,9 +2088,10 @@ def find_ore_sights(screen: MatLike, panel_rect: Rect) -> list[tuple[str, Point,
         if not (0 <= ix < pw and 0 <= iy < ph):
             continue
         h, s, _v = hsv[iy, ix]
+        # 实测 232 颗真球饱和度:灰球 44~84(含被邻蓝球映蓝)、蓝球 128~223、金球 128~207(H 22~28)
         if 15 <= h <= 35 and s > 80:
             color = 'gold'
-        elif s < 70:
+        elif s < 105:
             color = 'gray'
         else:
             color = 'blue'
