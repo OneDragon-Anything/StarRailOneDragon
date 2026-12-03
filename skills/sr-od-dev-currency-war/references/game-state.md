@@ -23,7 +23,7 @@
 
 ## 3. 写入规范
 
-- **每屏一个观察上报函数**(`kernel/cw_screen_report/` 每屏一文件,`report_screen_<snake>_obs`)。例外两处:节点推进走 `report_node_advance`;选择落地记录(chosen_*)不进观察上报,归动作上报;
+- **每屏一个观察上报函数**(`kernel/cw_screen_report/` 每屏一文件,`report_screen_<snake>_obs`)。例外:节点推进走 `report_node_advance`;选择落地记录(chosen_*)不进观察上报,归动作上报;
 - **每动作一个动作上报函数**(`kernel/cw_action_report/` 每动作一文件,`report_action_<snake>_param`)。动作执行后不产生任何逻辑态变化的,也要在 kernel 的零变化清单里显式登记,禁悄悄没有;
 - **资产获得走获得链函数**:角色/装备/占席道具/投资资产到手的过程(落位 → 事件回调 → 3 合 1 升星判断 → 升星产物重进)统一走 `kernel/cw_gain_chain.py` 的获得链函数,链式规范住该模块 docstring 与各函数 docstring;获得类效果禁止在效果函数里手写落位与升星时机;
 - **一切写入必经统一写入口**(observe / write_logic / write_logic_rand),绕过写入口直改字段 = 违例。每次写入必带渠道签名,来源封闭集:obs(观察读取)/ logic_action(动作推算)/ logic_hook(内部派生逻辑)(签名的完整字段面与流水侧语义见 [journal.md](journal.md) §4);
