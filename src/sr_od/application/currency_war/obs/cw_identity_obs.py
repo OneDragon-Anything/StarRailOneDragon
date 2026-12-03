@@ -1986,10 +1986,11 @@ def _get_ore_tmpls(
     模板目录 ``assets/template/cw_reward_ore/{gold,blue,gray}/``(``raw.png`` + ``mask.png`` +
     ``config.yml``,来源与标定见该目录 README.md)。缺模板目录时跳过该档位(全缺 → 空表)。
     ⚠️ 换模板文件需重启 server(module 级缓存)。
+    ``template_loader`` = 调用方传入的读取器,须是框架 ``TemplateLoader``(有
+    ``get_template(sub_dir, template_id)``);``None`` = 自建。
     """
     global _ore_tmpl_cache, _ore_tmpl_loaded
     if not _ore_tmpl_loaded:
-        _ore_tmpl_loaded = True
         from one_dragon.base.screen.template_loader import TemplateLoader
 
         loader = template_loader if template_loader is not None else TemplateLoader()
@@ -2011,6 +2012,8 @@ def _get_ore_tmpls(
                     m3 = np.repeat(m2[:, :, None], 3, axis=2) if m2.ndim == 2 else m2
                 cache.append((tid, d, sd, t2, m3))
         _ore_tmpl_cache = cache
+        # 加载成功才置「已加载」:中途抛异常时缓存不留空钉死,下一次调用重新加载
+        _ore_tmpl_loaded = True
     return _ore_tmpl_cache or []
 
 
@@ -2153,7 +2156,11 @@ def read_ore_sights(ctx: SrContext, screen: MatLike,
         # (不抛不猜,采晶矿环自然无目标),禁回退硬编码 rect 对陈旧区域
         # 做检测(坐标单一真相源)。
         return []
-    spheres = find_ore_sights(screen, rect, template_loader=getattr(ctx, 'tm', None))
+    # 读取器取 ctx.template_loader(框架 TemplateLoader,才有 get_template);ctx.tm 是
+    # TemplateMatcher,只做匹配、不读模板。上下文对象没有这个属性时传 None =
+    # 函数内自建读取器(离线硬编码 rect 的测试用最小上下文对象)。
+    spheres = find_ore_sights(screen, rect,
+                             template_loader=getattr(ctx, 'template_loader', None))
     if prev is not None:
         spheres = filter_persistent_ores(spheres, prev)
     phantom = _session_phantom_points(ctx)
