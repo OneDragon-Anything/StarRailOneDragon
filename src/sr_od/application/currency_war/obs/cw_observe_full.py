@@ -200,20 +200,23 @@ class PrepFrameReading:
     Attributes:
         light: 轻段读数(晶矿、商店开没开、事件浮层、前后排占用),三项标记都已补齐。
         read_receipt: 数字类读数(金币、位面轮次、等级、上场人数和上限……),``read_game_state`` 的回执。
+            商店开着时走开店阶段(``PHASE_FIELD_SPEC`` 里只读面板开着的画面上读得到的几项),其余是缺省值。
         portraits_loaded: 角色模板库加载了没有。假 = 没认角色,下面几个跟角色有关的字段都是空的。
         front_hits: 前排认出的角色 ``[(槽号, 角色)]``。槽号 = 前排画面物理槽位(1 基);取值时机 = 本帧现读。
+            商店开着时不认,是空列表。
         back_hits: 后排认出的角色。槽号 = 后排画面物理槽位(1 基,例如系统单位恒在最右格时就是档位数)。
+            商店开着时不认,是空列表。
         bench_hits: 备战席认出的角色。槽号 = 备战栏物理槽位(1 基,画面建档「备战栏-N」的 N)。
         bench_view: 备战席视图(含武装箱、秘典这类占槽物品;零占用 → None)。
-        back_layout_slots: 认穿戴装备时用的后排格数;没认出来 → None。
+        back_layout_slots: 认穿戴装备时用的后排格数;没认出来、或商店开着没解析 → None。
         owned_hits: 右侧装备栏 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(``EquipHit``),按置信降序;
             角标 = 图标右下角认出的角标名(没认出 = 空字符串);
             模板库里没有的装备名字是 ``EQUIP_UNKNOWN``,只带角标;这件装备和别的装备共用一张图、按角标分不出是哪一条的,
-            名字也是 ``EQUIP_UNKNOWN``,候选里是可能是哪几条;识别用的模板没加载 → None。
+            名字也是 ``EQUIP_UNKNOWN``,候选里是可能是哪几条;识别用的模板没加载、或商店开着没读 → None。
         owned_equip_xy: 名字 → [格心坐标...],和 ``owned_hits`` 是同一次识别派生的(同名多条 = 列表多元素)。
         occupied_equips: ``(排, 槽号) → [穿的装备名...]``,排是 ``'front'`` / ``'back'``,槽号是排内 1 基;
-            模板没加载 → None。
-        node_slots: 节点行(``read_node_sequence`` 的返回);读不到 → None。
+            模板没加载、或商店开着没读 → None。
+        node_slots: 节点行(``read_node_sequence`` 的返回);读不到、或商店开着没读 → None。
         substate: ``{'node_seq': 节点行读到没有, 'shop_cards': 商店开着没有}``。
         bench_overflow: 「备战席已满」告警横幅在不在。
         overflow_card: 横幅在场时溢出位那个角色是谁;认不出 → ``''``。
@@ -450,8 +453,8 @@ def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: d
     """认角色:备战席 → 前排 → 后排。纯计算。
 
     三步必须在同一个线程里顺着做:三层漏斗的状态挂在局会话上,后排要用备战席这一帧刚认出来的角色。
-    头像模板没加载 → 全空。``read_deployed`` 为假(商店开着,前排和后排被面板压下移、不可靠)时
-    只认备战席,不认前排和后排。
+    头像模板没加载 → 全空。``read_deployed`` 为假(商店开着:棋盘缩小挪位,备战档的前排、后排槽位
+    区域对不上卡片,读出来的不可靠)时只认备战席,不认前排和后排。
     """
     if templates is None:
         return UnitRows()
@@ -484,7 +487,8 @@ class FrameMarks:
 def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight) -> FrameMarks:
     """找标记:晶矿、前后排占用、备战栏里的武装箱。轻段已经读过的晶矿和占用不再读。纯计算。
 
-    商店开着时奖励区和前后排都被商店面板遮挡或压移,不读晶矿与前后排占用(返回空集合),只认备战栏武装箱。
+    商店开着时不读晶矿和前后排占用(奖励区被商店牌行盖住,检出的会是商品图标;棋盘缩小挪位,
+    前后排的占用判定点落空),返回空,只认备战栏武装箱。
     """
     if light.shop_open:
         return FrameMarks(
@@ -610,6 +614,12 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
 
     关掉并行(``parallel`` 为假)时三路顺着做:主线程那一路先做。
 
+    商店开着时(``light.shop_open``)只认没被面板影响的部分:备战席、武装箱、左侧横幅,加上数字类读数里
+    开店阶段的几项(``read_game_state`` 传 ``phase=PHASE_PREP_SHOP_OPEN``,和商店画面 op 的入口观察是
+    同一份字段)。前排、后排、前后排穿戴的装备、右侧装备栏、晶矿、前后排占用、节点行、主角光环光标、
+    奇兽花园横幅都不读:棋盘缩小挪位,备战档的槽位区域对不上卡片;右侧装备栏、奖励区、节点行被面板
+    盖住(哪些键因此不给 agent 看,见 :data:`_SHOP_OPEN_OMIT_KEYS`)。
+
     :param session: 对局会话。有它,认角色先比这一局见过的角色、比不中再对全库;没有就对全库。
         后排格数的公式要用的等级也看它:有对局上下文时取状态里的,没有时读画面上的。
     :param find_area: 按画面档找区域的判定(同 :func:`read_prep_frame_light`)。
@@ -622,9 +632,13 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     screen_name = SHOP_SCREEN_NAME if shop_open else SCREEN_NAME
 
     gold_probe = start_gold_probe(ctx, frame)
-    # 后排格数的公式要用等级。商店开着时不认前排、后排和穿戴装备,跳过后排格数解析与装备模板加载。
-    # 商店关着时,有对局上下文取状态里的等级(状态里的等级由数字类读数更新,这一步排在它前面,取到的是
-    # 上一帧的值;bot 的画面 op 一直是这样);没有对局上下文时读画面上的位面、轮次与等级。
+    # 商店开着时棋盘缩小挪位、右侧装备栏被面板占着:不认前排、后排和穿戴装备,也就用不着后排格数和
+    # 装备模板(下面两项留空);数字类读数走开店阶段(只读面板开着的画面上读得到的几项,和商店画面 op
+    # 的入口观察是同一份字段)。
+    # 商店关着时,后排格数的公式要用等级。有对局上下文时取状态里的等级(状态里的等级由数字类读数更新,
+    # 这一步排在它前面,取到的是上一帧的值;bot 的画面 op 一直是这样)。没有对局上下文时状态里没有等级,
+    # 读画面上的:位面和轮次先读,等级读不到时按它们估。不读的话公式算不出差值,后排只能靠像素实测
+    # 那一路,实测给不出数的帧上会按 6 格去认,第 7 格以后的角色就丢了。
     layout_level: int | None = None
     layout: dict = {}
     if not shop_open:
@@ -804,7 +818,8 @@ def _free_count_from_button(free: bool | None, free_remaining: int | None) -> in
     return None
 
 
-#: 开商店画面省掉的键。这些字段在商店开着时被面板挡住,读不可靠,不读也不给。
+#: 开商店画面省掉的键。这些字段在商店开着时被商店面板盖住、或者所在区域挪了位置(棋盘缩小),
+#: 读不可靠,不读也不给。
 _SHOP_OPEN_OMIT_KEYS: frozenset[str] = frozenset({
     'front_line', 'back_line', 'board', 'deploy_count', 'deploy_cap',
     'team_size_over_cap',
@@ -1119,7 +1134,8 @@ SHOP_OPEN_PREP_EXTRAS_DOC: dict[str, str] = {
         '商店展开形态不识别前排(front_line)、后排(back_line)、已穿装备、右侧装备栏(owned_equips)、'
         '上阵羁绊(board)、部署数(deploy_count/deploy_cap/team_size_over_cap)、血量(hp)、'
         '奖励晶矿(reward_ores)、主角光环光标(aura_slot)、合成确认浮层(synthesis_overlay)和'
-        '奇兽花园横幅(chimera_garden),对应键整键省略(不代表场上为空、没装备或晶矿消失);'
+        '奇兽花园横幅(chimera_garden)——这些区域在商店展开时被面板盖住,或者随棋盘缩小挪了位置,'
+        '读不可靠;对应键整键省略(不代表场上为空、没装备或晶矿消失);'
         '需要看完整棋盘与装备请先收起商店。'
     ),
 }
