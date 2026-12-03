@@ -58,7 +58,7 @@ CHAPTER_PLAY = 2
 
 TABLE_HEADER: tuple[str, ...] = ('种类', '名字', '关系', '原因')
 RELATION_OPTION: tuple[str, ...] = ('没有它就不建议玩这个阵容', '有它更强', '有它别玩', '有它变弱')
-RELATION_AFFIX: tuple[str, ...] = ('有它别玩', '有它变弱', '有它更强')
+RELATION_AFFIX: tuple[str, ...] = ('有它别玩', '有它变弱', '有它更强', '不怕它')
 # 表里允许的「种类」和它对应的「关系」写法。
 TABLE_KINDS: dict[str, tuple[str, ...]] = {
     '投资环境': RELATION_OPTION,
