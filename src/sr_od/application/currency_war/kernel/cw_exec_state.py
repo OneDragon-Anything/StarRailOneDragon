@@ -239,13 +239,6 @@ def bench_place(bench: list[BenchSlot | None], slot: BenchSlot) -> int | None:
     return None
 
 
-# (换算五函数 deployed_slot_no/deployed_row_slot/deployed_idx_of/
-#  deployed_rows_to_indexed/deployed_indexed_to_rows 已停用:主域 = DeployedView 完整槽位表(下标直址),
-#  工作表桥 = cw_game_state.deployed_indexed_of_view/deployed_view_of_
-#  indexed;残余的下标→(排,排内槽号)固定双射(0-3=前排 1-4 /
-#  4-9=后排 1-6)由消费点内联算术承载,消费面 = 卖场上阵 op 与遥测归档。)
-
-
 # ===== 位面节点序列台账(session 级权威表) ================================
 # 权威依据(用户口述,最高权威):位面内节点类型与数量**只有投资环境选择能改变**
 # (变异位唯一)→ 同一位面内节点序列是常量,可以「进位面时读一次建档 + 投资环境
