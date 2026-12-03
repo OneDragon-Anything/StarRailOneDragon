@@ -1027,6 +1027,7 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                  '(obs/cw_aura_cursor),选择记账(CwScreenAuraSelect 落账)互证',
     'reward_ores': '奖励面板晶矿 list(多尺度模板匹配;元素 {color,cx,cy,r},'
                    'color=gold/blue/gray,cx/cy=采晶矿坐标;通关奖励节点后出现;席满点不动(先开箱腾席);'
+                   '晶矿堆叠时可能只识别出顶层晶矿,拾取顶层后下层露出,重读画面即可继续拾取;'
                    '空→None;开商店画面整键省略(晶矿在商店画面不可见,检出全是商品图标误报)',
     'rail_shop': '左侧开拓银轨商店入口域 dict {present, cx, cy, open_cx, open_cy, balance, buyable}'
                  '(横幅列车图案带内模板匹配 ≥0.7 定位锚;横幅文字带 / 胶囊带按**锚相对偏移**取、带内 OCR;'

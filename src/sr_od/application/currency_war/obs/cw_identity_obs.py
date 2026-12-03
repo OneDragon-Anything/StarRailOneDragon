@@ -1959,7 +1959,7 @@ def _get_ore_tmpls() -> list[tuple[str, MatLike]]:
 
     模板 = 实机裁片 webp,``assets/template/cw_reward_ore/``(来源与
     分数带见该目录 README.md):
-    - 金晶矿 ← fixture reward_spheres_8.webp (1329,192) r42(84px,含金色光晕);
+    - 金晶矿 ← fixture reward_spheres_2_gold_clean.webp (1376,331) r45(90px 稀疏双金球干净源);
     - 蓝晶矿 ← fixture reward_spheres_2_clean.webp (1328,297) r32(64px 无邻球干净源);
     - 灰晶矿 ← fixture reward_spheres_11_sparse.png (1451,402) r19(38px 稀疏干净源)。
     ⚠️ 换模板文件需重启 server(module 级缓存;与星徽秘典/惊喜盒板件同型坑)。

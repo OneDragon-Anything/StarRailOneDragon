@@ -6,7 +6,7 @@
 
 ## 裁剪来源
 
-- **金晶矿** ← fixture `reward_spheres_8.webp` (1329,192) r42 → 84px 方裁片(含金色光晕整体)。
+- **金晶矿** ← fixture `reward_spheres_2_gold_clean.webp` (1376,331) r45 → 90px 方裁片(稀疏双金球干净源,无切边与杂线干扰)。
 - **蓝晶矿** ← fixture `reward_spheres_2_clean.webp` (1328,297) r32 → 64px 方裁片(稀疏 2 球干净源,无邻球与边界线干扰)。
 - **灰晶矿** ← fixture `reward_spheres_11_sparse.png` (1451,402) r19 → 38px 方裁片(稀疏分离小球干净源,球体居中完整)。
 
