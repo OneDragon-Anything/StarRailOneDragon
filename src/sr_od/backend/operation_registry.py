@@ -99,12 +99,24 @@ def _iter_py_modules(pkg: str) -> Iterator[str]:
 
 
 def _annotation_display(annotation: 'Any') -> str:
-    """把类型注解转成可读字符串(``str`` → ``'str'``、``ChargePlanItem`` → ``'ChargePlanItem'``)。"""
+    """把类型注解转成可读字符串(``str`` → ``'str'``、``ChargePlanItem`` → ``'ChargePlanItem'``)。
+
+    要靠 ``__type__`` 选分支的联合类型(两个及以上「数据类 + from_dict」分支)列出各分支的
+    类名——``str(annotation)`` 对它只会显示别名或带模块路径的长串,调用方看不出有哪些类可选。
+    """
     if annotation is inspect.Parameter.empty:
         return 'Any'
     if isinstance(annotation, type):
         return annotation.__name__
+    tagged = _tagged_union_branches(annotation)
+    if tagged:
+        return _tagged_union_display(tagged)
     return str(annotation)
+
+
+#: 多分支联合类型的参数字典里写明参数类名的键(与遥测 ``serialize_action`` 输出里的
+#: ``__type__`` 同名同义:那边记的是「这条动作是哪个参数类」,这边读它来选分支)。
+UNION_TYPE_TAG_KEY: str = '__type__'
 
 
 def _resolve_annotations(cls: type) -> 'dict[str, Any]':
@@ -183,6 +195,41 @@ def _annotation_allows_none(annotation: 'Any') -> bool:
     return (origin is types.UnionType or origin is typing.Union) and type(None) in typing.get_args(annotation)
 
 
+def _tagged_union_branches(annotation: 'Any') -> 'list[type]':
+    """联合类型里要靠 ``__type__`` 选分支的那些:「数据类 + from_dict」分支有两个及以上
+    时返回它们,否则空表(恰好一个时按书写顺序就能唯一定位,照旧不要求带键)。"""
+    origin = typing.get_origin(annotation)
+    if not (origin is types.UnionType or origin is typing.Union):
+        return []
+    branches = [_from_dict_type(a) for a in typing.get_args(annotation)]
+    dataclasses = [b for b in branches if b is not None]
+    return dataclasses if len(dataclasses) >= 2 else []
+
+
+def _tagged_union_display(branches: 'list[type]') -> str:
+    """多分支联合的可读形态(描述与校验报错共用):列出可选类名与传法。"""
+    return f"dict(带 '{UNION_TYPE_TAG_KEY}' = {' | '.join(b.__name__ for b in branches)})"
+
+
+def _coerce_tagged_union(branches: 'list[type]', value: dict) -> 'Any':
+    """多分支联合按字典里的 ``__type__`` 选分支并规整(调用方保证值是 dict)。
+
+    为什么不按字典内容选分支:必填字段组合相同的参数类靠内容分不开(同组合的类不止
+    一个),选错分支不会报错、只会在后面缺字段时炸出误导性的 TypeError。所以类名必须由
+    调用方写明;``__type__`` 只是选分支用的,不进 ``from_dict``。
+
+    Raises:
+        TypeError: 没带 ``__type__``,或名字不在这些分支里(文案列出可选类名)。
+    """
+    by_name = {b.__name__: b for b in branches}
+    tag = value.get(UNION_TYPE_TAG_KEY)
+    if not isinstance(tag, str) or tag not in by_name:
+        raise TypeError(f'参数字典须带 {UNION_TYPE_TAG_KEY!r} 写明参数类名'
+                        f'(可选: {" | ".join(by_name)})')
+    payload = {k: v for k, v in value.items() if k != UNION_TYPE_TAG_KEY}
+    return by_name[tag].from_dict(payload)
+
+
 def _coerce_value(annotation: 'Any', value: 'Any') -> 'tuple[bool, Any]':
     """把 JSON 值规整为注解形态(值→注解的**单一规整源**)。
 
@@ -191,7 +238,9 @@ def _coerce_value(annotation: 'Any', value: 'Any') -> 'tuple[bool, Any]':
 
     - 注解是 ``@dataclass``+``from_dict`` 且值为 dict → 实例;
     - ``Optional``/``Union``:按匹配的非 None 分支递归规整(None 值无需动作,
-      匹配与否归校验的值匹配层);
+      匹配与否归校验的值匹配层);「数据类 + from_dict」分支有两个及以上时,
+      dict 值必须带 ``__type__`` 写明参数类名,按它选分支(见
+      :func:`_coerce_tagged_union`);
     - ``list[X]`` / ``dict[K, X]`` 且 X 为 dataclass+from_dict:值是 list/dict
       且元素全为 dict → 逐元素规整(元素规整只做 list 与 dict 的值,tuple/set
       的定长异构形态不做);
@@ -211,6 +260,9 @@ def _coerce_value(annotation: 'Any', value: 'Any') -> 'tuple[bool, Any]':
     origin = typing.get_origin(annotation)
     if origin is types.UnionType or origin is typing.Union:
         if value is not None:
+            tagged = _tagged_union_branches(annotation)
+            if tagged and isinstance(value, dict):
+                return True, _coerce_tagged_union(tagged, value)
             for branch in typing.get_args(annotation):
                 if branch is type(None):
                     continue
@@ -279,10 +331,14 @@ def _coercible_expectation(annotation: 'Any') -> str:
         return f'dict({tp.__name__} 的字段)'
     origin = typing.get_origin(annotation)
     if origin is types.UnionType or origin is typing.Union:
-        args = typing.get_args(annotation)
-        branches = [a for a in args if a is not type(None)]
-        inner = _coercible_expectation(branches[0]) if branches else '?'
-        if len(branches) < len(args):
+        tagged = _tagged_union_branches(annotation)
+        if tagged:
+            inner = _tagged_union_display(tagged)
+        else:
+            args = typing.get_args(annotation)
+            branches = [a for a in args if a is not type(None)]
+            inner = _coercible_expectation(branches[0]) if branches else '?'
+        if type(None) in typing.get_args(annotation):
             return f'{inner} 或 null'
         return inner
     if origin is list:
@@ -623,8 +679,13 @@ def validate_args(cls: type, args: dict) -> str | None:
         if _annotation_coercible(annotation):
             # 干跑规整判可行性(结果丢弃,实例化前由 coerce_params 真跑,同一函数
             # 不漂移):规整成功放行;失败且值也非注解接受的形态(仅 Optional 的
-            # None)→ 拒,错误信息带期望 JSON 形态供调用方自纠。
-            ok, _ = _coerce_value(annotation, value)
+            # None)→ 拒,错误信息带期望 JSON 形态供调用方自纠。from_dict 自己抛的
+            # 错(缺必填字段、没带 __type__ 选分支)在这里接成报错文案——校验在提交
+            # 运行之前做,文案原样回给调用方,不让它变成一次失败的运行。
+            try:
+                ok, _ = _coerce_value(annotation, value)
+            except (TypeError, ValueError) as e:
+                return f'参数 {p.name} 的值规整失败: {e}'
             if not ok and not (value is None and _annotation_allows_none(annotation)):
                 return (f'参数 {p.name} 的值与注解不符'
                         f'(期望 {_coercible_expectation(annotation)},得到 {type(value).__name__})')
