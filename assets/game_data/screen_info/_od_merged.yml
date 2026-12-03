@@ -3486,10 +3486,10 @@
   - area_name: 文本-剩余血量
     area_type: none
     pc_rect:
-    - 1408
-    - 23
-    - 1498
-    - 103
+    - 1412
+    - 60
+    - 1494
+    - 96
   - area_name: 备战栏-6
     area_type: none
     pc_rect:

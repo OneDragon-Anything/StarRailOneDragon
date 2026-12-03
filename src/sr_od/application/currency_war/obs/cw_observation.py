@@ -272,45 +272,55 @@ def read_refresh_probs(ctx: SrContext, screen: MatLike) -> dict[int, float] | No
     return parse_prob_bar(texts)
 
 
+_HP_DIGITS_RE: re.Pattern[str] = re.compile(r'[0-9]+')
+
+
+def _parse_hp_int(texts: list[str]) -> int | None:
+    """把血量区域的文字识别结果解析为合法血量整数;非纯数字、多候选或越界 → None。
+
+    识别区域 ``文本-剩余血量`` 已收紧至仅含数字本身,正常读数只出现单一纯数字串。
+    拒绝含杂字的串(如边框/图标混入时读出的「6品3」「1广」)与多块候选,避免正则
+    截取首段数字制造假低血读数。
+    """
+    vals: list[int] = []
+    for raw in texts:
+        s = (raw or '').strip()
+        if not s:
+            continue
+        if _HP_DIGITS_RE.fullmatch(s) is None:
+            return None
+        v = int(s)
+        if not (HP_MIN <= v <= HP_MAX):
+            return None
+        vals.append(v)
+    if len(vals) != 1:
+        return None
+    return vals[0]
+
+
 def read_hp_opt(ctx: SrContext, screen: MatLike) -> int | None:
-    """read_hp 的保真版:读不到/越界 → None(默认值由调用方定)。
+    """读取备战画面当前小队剩余血量;读不到、越界或双通道冲突 → None(默认值由调用方定)。
 
-    遥测用(insights 「hp=100 默认值毒化遥测」):read_hp 的 100 默认是决策层
-    安全设计(不触发保血),但遥测记录里「真 100」与「读不到兜底 100」不可区分 → 复盘误判
-    (M19 曾误读「P1 零损」)。遥测/复盘侧用本函数区分。
-
-    两通道对账(原生 + 3x 放大,不一致以放大通道为准并保留证据):
-    hp 数字为美术字,笔画断续时**原生分辨率 det/rec 偶发丢十位**(如 47 读成 4、
-    12 读成 2;obs_conflict 分诊帧 40e3354a/e4746213 离线复现实证:
-    同帧原生读 4/2、3x CUBIC 放大读 47/12,均与画面真值一致)。旧实现「原生命中
-    即短路」让这类错值直接采信——掉十位把健康读成濒死,且错值恰落在下行守卫的
-    拒信/复现通道里制造证据噪声。修法:放大通道**常开**作第二读,两通道一致才
-    静默;不一致 → obs_conflict 保留证据并采放大值。放大通道更可信的依据 = 本函数
-    既有失明回退先例(低血小数值原生 det 漏检、3x 放大即恢复,局21 P2 r4 离线
-    交叉核对)+ 上述掉十位帧的离线复现。代价:每真值帧多一次小裁片(90×80)放大
-    OCR,百毫秒级。
+    原生全图通道(复用帧级缓存)与 3 倍放大通道双读交叉验证:
+    - 仅接受严格纯数字且落在 ``HP_MIN..HP_MAX`` 的单候选结果(见 ``_parse_hp_int``);
+    - 两通道一致或仅单侧有效时采信有效值;
+    - 两通道均读出合法纯数字但数值不同时,不偏信任一侧,记录冲突证据并返回 None
+      (由上层对账保留先前真值,避免把正常血量误写成个位数);
+    - 不做 OTSU 全局二值化兜底:区域被遮挡或暗背景时全局阈值会把边框线条拉白造出
+      假数字,且收紧纯数字框后正常与暗遮罩帧均无需二值化。
     """
     rect = _area_rect(ctx, '文本-剩余血量')
-    v_native = _first_int([r.data for r in _ocr(ctx, screen, rect)])
-    if v_native is not None and not (HP_MIN <= v_native <= HP_MAX):
-        v_native = None
-    v_up = _first_int([r.data for r in _ocr_upscaled(ctx, screen, rect)])
-    if v_up is not None and not (HP_MIN <= v_up <= HP_MAX):
-        v_up = None
+    v_native = _parse_hp_int([r.data for r in _ocr(ctx, screen, rect)])
+    v_up = _parse_hp_int([r.data for r in _ocr_upscaled(ctx, screen, rect)])
     if v_native is not None and v_up is not None and v_native != v_up:
-        obs_conflict('hp', v_native, v_up, screen,
-                  verdict=('采新-双通道对账采放大值(原生/放大不一致:hp 美术字笔画'
-                           '断续,原生通道偶发丢十位,放大通道离线复现全对;'
-                           '处理:采放大值,频发→查原生通道遮挡形态)'),
-                  source='hp_dual_pass')
-        log.warning(f'[cw!] hp 双通道不一致:原生={v_native} 放大={v_up} → 采放大值')
-        return v_up
-    v = v_native if v_up is None else v_up
-    if v is None:
-        v = _first_int([r.data for r in _ocr_upscaled_binarized(ctx, screen, rect)])
-        if v is None or not (HP_MIN <= v <= HP_MAX):
-            return None
-    return v
+        obs_conflict(
+            'hp', v_native, v_up, screen,
+            verdict='拒信-双通道不一致(原生与3倍放大读出不同纯数字,返回None交上层沿用,不偏信单侧)',
+            source='hp_dual_pass',
+        )
+        log.warning(f'[cw!] hp 双通道不一致:原生={v_native} 放大={v_up} → 拒信返回None')
+        return None
+    return v_native if v_up is None else v_up
 
 
 def _ocr_upscaled(ctx: SrContext, screen: MatLike, rect: Rect | None,
