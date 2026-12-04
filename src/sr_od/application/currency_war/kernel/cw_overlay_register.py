@@ -1,25 +1,8 @@
-"""货币战争 overlay 登记簿记(design.md 契约 C-登记/C-簿记;详设 overlay 生命周期契约)。
-
-三个登记入口(固定位置参数,用户裁定):
-- ``register_screen_change(gs, kind, screen_name, source, *, slot=None)``:
-  登记一条待处理弹窗(pending FIFO,同 kind 已登记去重);``slot`` 为
-  keyword-only 可选形参,仅占席件开件上报(OpenTome/OpenBox)透传被点开的
-  备战栏物理槽号,其余登记调用不传(三个固定位置参数契约不变);
-- ``consume_screen_change(gs, kind)``:按 kind 匹配移除(与顺序无关——
-  弹出顺序不可枚举,用户裁定不强断言),**回传被消费条目**(未登记 =
-  None)——占席件选卡上报据此取被点开槽号清席,其余消费方忽略返回值;
-- ``clear_screen_changes(gs)``:整列清空(识别回备战底屏的兜底清)。
-
-存处 = ``GameState.screen_changes`` 状态容器簿记 sidecar(overlay 生命周期契约
-「存处」节裁定):单局生命周期随状态容器建亡、实机/sim 字面同一份存储、
-判据点全在 kernel 手里有 gs;先例 = 非 Field 簿记组(node_books 族)。
-
-kind 词表(识别标志 = 现役选卡动作/画面名,禁新造同物异名;
-overlay 生命周期契约 kind 表):planner / star_tome / box_card / expert_invite / aha。
-sim 现役旧名('fate'/'expert'/'hack')随 3.4 消费面切换正名,本模块不提供别名。
-
-触发簿记(契约 C-簿记;与 pending 同住 sidecar):
-- planner 费用档集合(银狼 LV.999 每费用档首 2★ 一次)。
+"""货币战争 overlay 登记簿记:待处理弹窗的登记/消费/清空入口,存于 ``GameState.screen_changes``
+sidecar(单局生命周期随状态容器建亡,实机/sim 同一份存储)。登记 = register_screen_change
+(pending FIFO,同 kind 去重;slot 仅占席件开件上报透传备战栏物理槽号);消费 = consume_screen_change
+(按 kind 移除并回传条目,未登记 = None);清空 = clear_screen_changes。kind 词表封闭 = SCREEN_CHANGE_KINDS,
+sim 旧名('fate'/'expert'/'hack')不提供别名;触发簿记 = planner 费用档集合(每费用档首 2★ 一次)。
 """
 from __future__ import annotations
 
@@ -34,8 +17,8 @@ SCREEN_CHANGE_KINDS: frozenset[str] = frozenset({
     'aha',            # 阿哈简易装备选择(无上报动作;识别标志 = 备战.标识-简易装备)
 })
 
-#: kind → 分发档名单一源(检测提示标志 = 画面档;aha 无独立画面档,
-#: 识别标志 = 备战屏上的标识区,档名取底层备战屏)。
+# : kind → 分发画面档名(检测标志 = 画面档;aha 无独立画面档,
+# : 识别标志 = 备战屏标识区,档名取底层备战屏)。
 KIND_SCREEN_NAMES: dict[str, str] = {
     'planner': '货币战争-银狼升星',
     'star_tome': '货币战争-星徽秘典弹窗',
@@ -57,14 +40,9 @@ class PendingScreen:
     kind: str
     screen_name: str
     source: str
-    #: [索引定义] 被点开的备战栏**物理槽位,1 基**(与
-    #: CwActionOpenTomeParam/CwActionOpenBoxParam 的 slot 同坐标系,透传
-    #: 不换算;消费端按 slots[idx-1] 定位 bench 槽表)。None = 非占席件
-    #: 开件登记(其余 kind 恒 None)。[取值时机] 开件上报生成期快照
-    #: (开件拍写入、选卡拍消费,期间该槽未变)。[写入端] 仅占席件开件
-    #: 上报经 ``register_screen_change`` 的 ``slot`` 形参写入(OpenTome/
-    #: OpenBox 无条件);消费端 = 选卡上报清槽助手
-    #: (``zero_writes._clear_opened_slot``),登记缺位/槽 None = 不清+披露。
+    # : 被点开的备战栏物理槽位,1 基(与 CwActionOpenTomeParam/CwActionOpenBoxParam 的 slot 同坐标系,透传不换算)。
+    # : None = 非占席件开件登记(其余 kind 恒 None);开件上报生成期快照(开件拍写入、选卡拍消费,期间槽未变)。
+    # : 写入端 = register_screen_change 的 slot 形参;消费端 = zero_writes._clear_opened_slot,登记缺位/槽 None = 不清+披露。
     slot: int | None = None
 
 
@@ -84,12 +62,9 @@ class ScreenChanges:
 def register_screen_change(gs, kind: str, screen_name: str,
                            source: str, *,
                            slot: int | None = None) -> None:
-    """登记一条待处理弹窗(同 kind 已登记不重复)。
-
-    kind 集外 = 编程错误,响亮炸出(词表封闭集纪律)。``slot`` 仅占席件
-    开件上报传入(被点开的备战栏物理槽 1 基快照,索引定义见
-    :class:`PendingScreen`);其余登记调用不传,恒 None。同 kind 去重语义
-    不变:去重命中丢弃后来条目。
+    """登记一条待处理弹窗(同 kind 已登记不重复,去重命中丢弃后来条目)。
+    kind 集外 = 编程错误,响亮炸出。``slot`` 仅占席件开件上报传入(被点开的备战栏物理槽 1 基快照,
+    索引定义见 :class:`PendingScreen`);其余登记调用不传,恒 None。
     """
     if kind not in SCREEN_CHANGE_KINDS:
         raise ValueError(
@@ -103,11 +78,8 @@ def register_screen_change(gs, kind: str, screen_name: str,
 
 
 def consume_screen_change(gs, kind: str) -> PendingScreen | None:
-    """消费:按 kind 匹配移除(与顺序无关;不已登记 = no-op)。
-
-    回传被消费的条目(未登记 = None):占席件选卡上报据此取被点开槽号
-    清席(条目 ``slot`` 索引定义见 :class:`PendingScreen`);其余消费方
-    忽略返回值。同 kind 去重保证至多一条,回传即该条。
+    """消费:按 kind 匹配移除(与顺序无关;不已登记 = no-op),回传被消费条目(未登记 = None)。
+    占席件选卡上报据此取被点开槽号清席(slot 索引定义见 :class:`PendingScreen`),其余消费方忽略返回值。
     """
     sc = gs.screen_changes
     consumed = next((p for p in sc.pending if p.kind == kind), None)

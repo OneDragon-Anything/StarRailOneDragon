@@ -1,17 +1,7 @@
-"""货币战争 茶歇奖励推进 op(极简推进型;迭代 2026-11-20-cw-p0-chain
-design §2.1 op2)。
-
-茶歇奖励页点「开启」= 节点完成触发器(玩家卡明示:未点开启节点不推进),
-做完离开奖励页,交回主循环。结构照 CwScreenPrepLockedReturn 观察 +
-决策动作两段;**无 report 形态**(推进型空决策——obs 构造即弃零保留,
-门判定布尔直接驱动节点流转,零 game state 写点;完备测试分侧断言
-report 函数不在场)。
-
-失配兜底语义:开启后的落点无帧证(design §2.7 存疑 1,推定回备战)——落地
-复查只认「已离开奖励页」(重入时奖励标题不在);落点是不是备战由框架画面
-判定(``current_prep_screen``)如实写进 status,不是备战也交回主循环,由它
-按实际画面分发(安全网天然存在,不做 op 内二次猜测);实机验证任务核对
-落点并回填玩家卡。
+"""货币战争 茶歇奖励推进 op:点「开启」= 节点完成触发器(未点开启节点不推进),做完离开奖励页交回主循环。
+无 report 形态:推进型空决策,obs 构造即弃零保留,门判定布尔直接驱动节点流转,零 game state 写点。
+失配兜底语义:开启后的落点无帧证,推定回备战——落地复查只认「已离开奖励页」(重入时奖励标题不在)。
+落点是不是备战由框架画面判定如实写进 status,不是备战也交回主循环按实际画面分发,不做 op 内二次猜测。
 """
 from __future__ import annotations
 
@@ -31,10 +21,7 @@ from sr_od.context.sr_context import SrContext
 _SCREEN: str = '货币战争-茶歇奖励'
 A_TITLE: str = '标识-奖励标题'
 A_OPEN: str = '按钮-开启'
-#: 点开启连等封顶(含首发;until 等待在框架里是 round_wait 无界——
-#: 点击恒成功锚恒不出现时框架不设限,节点自设封顶,先例 =
-#: CwScreenPrep.SELECT_HERO_CLICK_MAX 同款;超限 = 落点失配形态
-#: design §2.7 存疑 1,fail 交回主循环安全网)。
+# : 点开启连等封顶(含首发):until 等待在框架里无界(锚恒不出现时不设限),节点自设封顶防死循环
 OPEN_CLICK_MAX: int = 3
 
 
@@ -44,12 +31,8 @@ class CwScreenTeaBreakReward(CwOperation):
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-茶歇奖励')
-        # 推进已发标志(零验证形态):区分「首发门 miss = 误分发 fail」与
-        # 「重入门 miss = 已离开本画面 success」(先例 =
-        # CwScreenPrepLockedReturn._advanced_once)。
+        # 推进已发标志:区分「首发门 miss = 误分发,fail」与「重入门 miss = 已离开本画面,success」
         self._advanced_once: bool = False
-        # 点开启轮次计数(round_wait 原样重跑每轮 +1;连等封顶见
-        # OPEN_CLICK_MAX,实例级单 op 生命周期)。
         self._open_rounds: int = 0
 
     def entry_ok(self, screen: MatLike | None) -> bool:
@@ -73,13 +56,9 @@ class CwScreenTeaBreakReward(CwOperation):
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=2)
     def act(self) -> OperationRoundResult:
-        """落地复查(顶部)→ 点「开启」→ 等奖励标题消失(连等封顶
-        OPEN_CLICK_MAX,超限 = 落点失配 fail 交回主循环——until 等待
-        在框架里是 round_wait 无界,画面不变时落地复查恒不过,节点自设
-        封顶防无界;失配兜底语义见模块 docstring)。"""
+        """落地复查(顶部)→ 点「开启」→ 等奖励标题消失(连等封顶 OPEN_CLICK_MAX,超限 = 落点失配 fail 交回主循环)。
+        until 等待在框架里无界,画面不变时落地复查恒不过,节点自设封顶;失配兜底语义见模块 docstring。"""
         if self._advanced_once and not self.entry_ok(self.last_screenshot):
-            # 落地复查:重入时奖励标题已不在 = 已离开本画面 → success;
-            # 落点是不是备战家族画面走框架画面判定,只写进 status 如实交回。
             self._advanced_once = False
             back = self.current_prep_screen(self.last_screenshot) is not None
             return self.round_success(

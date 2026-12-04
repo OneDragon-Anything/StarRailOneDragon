@@ -1,12 +1,6 @@
 """投资策略画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
-
-模块级函数 :func:`observe_invest_strategy_screen` 是识别的底层函数——画面 op(``CwScreenInvestStrategy``,同目录
-cw_screen_invest_strategy.py)与画面观察器(``analyze_screen`` 在投资策略画面上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_invest_strategy_obs``(``read_invest_strategy_frame``);
-本函数负责编排,和把读数写进状态容器。
-
-画面刚淡入时标志还找不到、要等一下重找的那一段是画面 op 的事,不在底层函数里:调用方给进来的必须是
-已经确认在投资策略画面上的那一帧。选卡、刷新是动作,也留在画面 op 的决策节点。
+模块级函数 :func:`observe_invest_strategy_screen` 是识别的底层函数——画面 op(同目录 cw_screen_invest_strategy.py)与画面观察器(``analyze_screen`` 在投资策略画面上写状态的入口)调的都是它:识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_invest_strategy_obs``(``read_invest_strategy_frame``),本函数负责编排和把读数写进状态容器。
+调用方给进来的必须是已经确认在投资策略画面上的那一帧(画面刚淡入时标志重找是画面 op 的事);选卡、刷新是动作,留在画面 op 的决策节点。
 """
 from __future__ import annotations
 
@@ -120,32 +114,9 @@ def observe_invest_strategy_screen(
     *,
     session: StrategySession | None,
 ) -> InvestStrategyObservation:
-    """从一张投资策略画面截图读出全部读数,并写进状态容器。
-
-    画面 op 与画面观察器(``analyze_screen`` 在投资策略画面上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
-    调用方必须给已经确认在投资策略画面上的那一帧:本函数不等画面、不停光标、不截图、不点击。
-
-    它做两步:
-
-    1. 认一遍:调 :func:`read_invest_strategy_frame` 读这一帧的全部读数(卡名 + 归一 + 逐卡刷新次数)。
-    2. 上报:读到了卡名但归一失败 → 什么都不写,交回失败(错名写进状态会一路传到选卡决策;bot 的画面 op
-       收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——没读到卡名时是空候选的载荷,画面 op 的
-       决策节点据此显式失败;``session`` 不为空且读到了卡名时调 ``report_screen_invest_strategy_obs``:
-       卡名(名单里的规范名)写 ``invest_strategy_opts``,每张卡的点击点写 ``invest_strategy_opts_xy``,逐卡次数写 ``strategy_refresh_left``,某张卡的次数
-       读不到时那一张不写。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-
-    Returns:
-        观察载体:读数、上报用的载荷。没读到卡名看 ``names_unread``,归一失败看 ``names_unlisted``。
+    """从一张投资策略画面截图读出全部读数,并写进状态容器;画面 op 与画面观察器(``analyze_screen``)调的都是它,识别的底层只有它。调用方必须给已经确认在投资策略画面上的那一帧:本函数不等画面、不停光标、不截图、不点击。
+    读到卡名但归一失败 = 什么都不写交回失败(错名写进状态会一路传到选卡决策);没读到卡名 = 交回空候选载荷,画面 op 决策节点据此显式失败;``session`` 为 ``None`` = 没有对局上下文,不为空且读到卡名 → 调 ``report_screen_invest_strategy_obs``:卡名(名单里的规范名)写 ``invest_strategy_opts``,每张卡的点击点写 ``invest_strategy_opts_xy``,逐卡次数写 ``strategy_refresh_left``,某张卡的次数读不到时那一张不写。
+    历史图(调用方传图片路径读的图)按「没有对局上下文」处理:读数照出,一步都不写——一张旧图的读数不属于正在跑的那一局。
     """
     if session is not None and not frame_is_live():
         session = None

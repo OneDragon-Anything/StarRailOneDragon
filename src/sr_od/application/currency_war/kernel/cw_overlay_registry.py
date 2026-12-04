@@ -1,26 +1,8 @@
-"""货币战争交互 overlay 生命周期注册表(单一枚举点)。
-
-每个 overlay 一条 :class:`OverlaySpec` 声明(识别标志/语义类/退场动作/派发序),
-五个消费面(P0 清场 / director bail / cw_loop 派发 / 退出恢复链 /
-UPPER_SCREENS 帧态门派生段)按字段派生消费,消灭「新增画面要手工同步多处」的
-结构性缺口(病灶;设计单一源 = 设计收束终版五条定案)。
-
-**切换状态**:注册表 + 一致性断言就绪;
-B 面(director bail 扫描,cw_screen_prep 事件 overlay 检测)已切换为消费
-``derive_decision()``;A 面(P0 清场)已切换为消费 ``derive_clearable()``
-(桥接点 = ``cw_screen_prep.ENTRY_OVERLAY_CLOSE``,派生映射,消费循环
-未变;2026-09-03 gate 清尾批随消费方迁址——gate 模块已停用);其余消费面
-(cw_loop 分支 / 退出链)尚未切换。全部切换完成前,
-本表对未切换面是「声明 + 测试守卫」,不是运行时唯一判定源。
-
-C1 红线(机器化于测试仓 ``test_cw_overlay_registry.py``):
-``semantic='decision'`` ⇒ ``closable is False``——关闭即丢决策内容的交互
-overlay(选卡/选择类,曾实证遭遇节点被清场误关,C1 事故)禁止进清场派生集。
-
-**桶归属 = kernel(共享声明表,零包内依赖)**:UPPER_SCREENS 帧态门拼装在
-kernel(``cw_obs_core``),包布局矩阵禁 kernel→obs 边(kernel 只许依 data);
-本表是纯声明(dataclass + 字符串常量,无任何包内 import),落 kernel 使
-kernel 消费面合法,obs/app 消费面(obs→kernel / app→kernel)同样合法。
+"""货币战争交互 overlay 生命周期注册表(单一枚举点):每个 overlay 一条 OverlaySpec 声明
+(识别标志/语义类/退场动作/派发序),P0 清场 / director bail / cw_loop 派发 / 退出恢复链 /
+UPPER_SCREENS 帧态门按字段派生消费。切换状态:bail 扫描与 P0 清场已切换消费派生函数,
+cw_loop 分支与退出链未切——切换完成前本表对未切面只是「声明 + 测试守卫」。
+C1 红线(test_cw_overlay_registry.py 断言):semantic='decision' ⇒ closable=False,禁进清场派生集。
 """
 from __future__ import annotations
 
@@ -55,9 +37,8 @@ class OverlaySpec:
     # ── 识别 ──
     # 键;必须已建档于 assets/game_data/screen_info(与 screen_info 同键空间)
     screen_name: str
-    # 识别标志 area 名(声明用:登记该 overlay 的主识别标志是哪一块;运行时的在场判定
-    # 不走它——director bail 扫描(cw_observe_full.read_prep_frame_light)和外循环身份分发
-    # 都按画面档的全部识别标志认画面)
+    # 识别标志 area 名(声明用:登记主识别标志是哪一块);运行时在场判定不走它——
+    # bail 扫描与外循环身份分发都按画面档的全部识别标志认画面
     anchor_area: str
     # ── 语义 ──
     # 'decision' | 'display' | 'system'(SEMANTIC_* 常量)
@@ -76,22 +57,19 @@ class OverlaySpec:
     # close_action='point' 时必填(1080p 界内,一致性测试校验)
     close_point: tuple[int, int] | None = None
     # ── 派发与计数 ──
-    # C 面派发优先序(全表唯一,一致性测试断言;非 C 面消费的 gate/退局-only
-    # 条目排在所有分支条目之后)
+    # cw_loop 派发优先序(全表唯一,一致性测试断言;非 cw_loop 消费的 gate/退局-only 条目排在所有分支条目之后)
     dispatch_priority: int = 0
     # 恢复/退局面动作:'back_button'|'handle'|'close'(RECOVERY_* 常量)
     recovery_exit: str = RECOVERY_CLOSE
-    # director bail 同因键后缀('事件overlay:' 前缀由消费方拼;decision 类
-    # 必填且全表唯一,一致性测试断言)
+    # director bail 同因键后缀(「事件overlay:」前缀由消费方拼;decision 类必填且全表唯一,一致性测试断言)
     bail_tag: str = ''
-    # 未建档条目 = False(实机建档后置 True
-    # 并补 screen_name/anchor_area 终值);False 条目不参与任何派生
+    # False = 实机未建档(建档后置 True 并补 screen_name/anchor_area 终值);False 条目不参与任何派生
     # (UPPER_SCREENS/清场集/bail 扫描集),一致性测试豁免其建档断言
     active: bool = True
 
 
-#: 注册表(唯一枚举点)。声明序 = UPPER_SCREENS 派生段顺序(与迁移前常量
-#: 逐位一致);C 面派发序用 dispatch_priority 字段表达,与声明序无关。
+# : 注册表(唯一枚举点)。声明序 = UPPER_SCREENS 派生段顺序;cw_loop 派发序用
+# : dispatch_priority 字段表达,与声明序无关。
 OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
     # ── decision(C1 红线 closable=False)──
     OverlaySpec(
@@ -101,9 +79,7 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         handler_id='CwScreenEncounter',
         close_action=CLOSE_ACTION_HANDLE,
         dispatch_priority=4,
-        # 退局面(2026-09-13 退局调度器架构):退出 op 不再内联处理本画面,
-        # 处理单一源 = CwScreenEncounter(loop 分发);本表 recovery_exit 是
-        # 本表恢复链自身的出口声明,与退出 op 解耦
+        # recovery_exit = 本表恢复链自身的出口声明,与退出 op 解耦
         recovery_exit=RECOVERY_BACK_BUTTON,
         bail_tag='encounter',
     ),
@@ -124,13 +100,11 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         handler_id='CwScreenInvestEnv',
         close_action=CLOSE_ACTION_HANDLE,
         dispatch_priority=7,
-        # 退局面(2026-09-13):本画面由 loop 分发 CwScreenInvestEnv 处理,
-        # 退出 op 不再内联(处理单一源在画面 op)
         recovery_exit=RECOVERY_BACK_BUTTON,
         bail_tag='invest_env',
     ),
     # display/system 交替段(声明序对齐 UPPER_SCREENS 派生段)
-    # 展示型奖励总览:环入口可一键关(清场派生集成员,A 面消费)
+    # 展示型奖励总览:环入口可一键关(清场派生集成员)
     OverlaySpec(
         screen_name='货币战争-积分奖励',
         anchor_area='标识-积分奖励',
@@ -146,8 +120,8 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         semantic=SEMANTIC_SYSTEM,
         handler_id='CwScreenBriefing',
         close_action=CLOSE_ACTION_HANDLE,
-        # P2/P3 开局位面简报(三 boss+词缀+下一步),身份分发最前消化(全屏 OCR
-        # 密集屏,头部 find_area 优先命中绕开全屏 OCR 依赖)
+        # P2/P3 开局位面简报(三 boss+词缀+下一步);全屏 OCR 密集屏,身份分发最前消化,
+        # 头部 find_area 优先命中绕开全屏 OCR 依赖
         dispatch_priority=1,
         recovery_exit=RECOVERY_CLOSE,
     ),
@@ -159,8 +133,7 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         closable=True,
         close_area='按钮-关闭',
         dispatch_priority=16,
-        # 退局链现状 = 点「放弃并结算」(按钮域动作);D 面切换时按按钮域
-        # 载荷精确化,先以点关闭钮作恢复口径
+        # 退局链现状 = 点「放弃并结算」(按钮域动作);恢复口径暂以点关闭钮
         recovery_exit=RECOVERY_CLOSE,
     ),
     OverlaySpec(
@@ -180,13 +153,9 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         dispatch_priority=14,
         recovery_exit=RECOVERY_CLOSE,
     ),
-    # 武装箱弹窗:四选一选卡有专属 handler(CwScreenArmoryBox),但**也是现清场表成员**——
-    # 环入口清它 = 现行生产行为;语义归 system(非 decision)保两维现状:
-    # bail 扫描集(= decision 条目)不加成员、清场派生集不减成员。
-    # 「关闭即丢一次开箱选择」的取舍与补给同型,见补给条注释。
-    # 识别标志 = 族名「武装箱」(非品名):单档泛化覆盖 简易/特权(进阶同款
-    # 直达)弹窗族——LCS 判定分母 = 登记文本长度,text='武装箱' 对「简易武装箱」
-    # 与「特权武装箱」标题均满配命中;品名识别标志对异品名标题只余巧合命中,禁回退。
+    # 有专属 handler(CwScreenArmoryBox)但仍是清场派生集成员,环入口一键关 = 现行生产行为;语义归 system:
+    # bail 扫描集不加成员、清场派生集不减成员;「关闭即丢一次开箱选择」取舍与补给同型,见补给条注释。
+    # 识别标志 = 族名「武装箱」(非品名):text='武装箱' 对「简易武装箱」「特权武装箱」标题均满配命中(LCS 分母 = 登记文本长度),禁回退品名。
     OverlaySpec(
         screen_name='货币战争-武装箱弹窗',
         anchor_area='标识-武装箱',
@@ -201,24 +170,17 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         screen_name='货币战争-商店刷新概率表',
         anchor_area='标识-刷新概率表',
         semantic=SEMANTIC_DISPLAY,
-        # 不进清场派生集(非 closable,零行为前提);现役关屏 = 分发画面 op
-        # CwScreenRefreshOddsPopup 点建档 area「货币战争-商店刷新概率表/
-        # 按钮-关闭概率表」(× 按钮,VLM 实测定位;坐标单一真相源 =
-        # screen_info,cw_loop 分发分支零本条载荷消费)
+        # 不进清场派生集(非 closable);现役关屏 = 画面 op CwScreenRefreshOddsPopup
+        # 点建档 area「按钮-关闭概率表」,坐标真相在 screen_info,本条载荷零运行时消费
         close_action=CLOSE_ACTION_POINT,
-        # 退出恢复链预留载荷(恢复链消费面未切注册表 = 模块头「声明 + 测试守卫」;
-        # RECOVERY_CLOSE = 复用 close_action 载荷离屏):现零运行时消费,
-        # 值 = 上述建档 area 中心,非独立第二源
+        # 恢复链预留载荷(恢复链消费面未切注册表):现零运行时消费,值 = 上述建档 area 中心,非独立第二源
         close_point=(1501, 263),
         dispatch_priority=10,
         recovery_exit=RECOVERY_CLOSE,
     ),
-    # 星徽详情浮窗:纯展示(点星徽弹详情)。对局内消费 = 阶段一身份分发
-    # (判据 = 建档双 id_mark 组合 AND 全命中;cw_loop 星徽详情分支)——
-    # 本条 OverlaySpec 是分类/清场表成员(单识别标志=变体帧同样漏,如实申报);
-    # 入口链守卫 = AND(防御面);op 内 entry_ok = 双重依据其一(OR,接管面
-    # 比分发宽,变体帧经兜底重判后的自愈面)。原「分发 OR/守卫 AND 有意
-    # 分叉」的调和前提在分发并入建档组合 AND 后失效(以本注为准)。
+    # 纯展示(点星徽弹详情)。对局内消费 = 阶段一身份分发(建档双 id_mark AND 全命中);
+    # 本条单识别标志,变体帧同样漏;op 内 entry_ok = 双重依据其一(OR),接管面比分发宽,
+    # 变体帧经兜底重判自愈。
     OverlaySpec(
         screen_name='货币战争-星徽详情',
         anchor_area='标识-套组标题',
@@ -227,11 +189,8 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         dispatch_priority=17,
         recovery_exit=RECOVERY_CLOSE,
     ),
-    # 星徽秘典弹窗:decision 化(设计定案 5)——有选卡价值(CwScreenBookcard 阵营匹配选卡),
-    # 「关闭即丢决策内容」;closable=False ⇒ 不在清场派生集(环入口不再
-    # 一键关,改由 CwScreenBookcard 选卡消化)。
-    # handler_id:CwScreenBookcard(原待办 HandleStarTome 已清——秘典实现
-    # 经命名迁移落 CwScreenBookcard,注册表与身份分发同源)。
+    # 星徽秘典:有选卡价值(CwScreenBookcard 阵营匹配选卡),关闭即丢决策内容;
+    # closable=False ⇒ 不在清场派生集,环入口不再一键关,由 CwScreenBookcard 选卡消化
     OverlaySpec(
         screen_name='货币战争-星徽秘典弹窗',
         anchor_area='标识-星徽秘典',
@@ -252,11 +211,8 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         recovery_exit=RECOVERY_HANDLE,
         bail_tag='bookcard',
     ),
-    # 补给:节点级选卡(CwScreenSupplyNode 生命周期 owner)。语义 decision ⇒
-    # C1 红线 closable=False ⇒ 不在清场派生集——补给 modal 不被环入口
-    # 「返回备战界面」一键离场,改走 bail → CwScreenSupplyNode 消化(与星徽
-    # 秘典同型「严格不劣」论证:少丢一次补给选择;CwScreenSupplyNode._in_node
-    # = 标识-补给阶段 area 命中,覆盖非节点期弹出场景)。
+    # 补给:节点级选卡。decision ⇒ closable=False ⇒ 不在清场派生集——环入口不一键关,
+    # 改走 bail → CwScreenSupplyNode 消化(一键关会丢一次补给选择)
     OverlaySpec(
         screen_name='货币战争-补给',
         anchor_area='标识-补给阶段',
@@ -267,9 +223,8 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         recovery_exit=RECOVERY_HANDLE,
         bail_tag='supply',
     ),
-    # 难度确认:开局难度确认弹窗,长尾——无 cw_loop 消费分支、无专属
-    # handler(设计定案未单独裁决);声明为 system + 推进按钮载荷待办,
-    # 待出现消费需求时再定语义/接 handler
+    # 难度确认:开局难度确认弹窗,长尾——无 cw_loop 消费分支、无专属 handler;
+    # 声明为 system + 推进按钮载荷,待出现消费需求再定语义/接 handler
     OverlaySpec(
         screen_name='货币战争-难度确认',
         anchor_area='标识-当前难度职级',
@@ -278,15 +233,9 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         dispatch_priority=18,
         recovery_exit=RECOVERY_HANDLE,
     ),
-    # 商店卡牌详情弹窗(实机事故建档,2026-09-08):奖励节点采晶矿误触
-    # 开的角色 offer 购买页(商店刷新概率表/星徽详情之后同族第三例)。语义
-    # display(买不买归商店域——本屏分发分支只点 X 关闭返回主循环重新判定,店开时商店
-    # 访问路径接管购买,关闭不丢决策内容);closable=False ⇒ 不进清场
-    # 派生集(弹窗有主 = 阶段一身份行「货币战争-商店卡牌详情」分发
-    # CwScreenShopCardDetailPopup,点 X 关闭返回主循环重新判定,落地判定 = op 内
-    # 落地复查与观察侧对账,非动作层验效——零验证批(用户裁定:动作层不做效果验证,判效归下一帧观察);禁清场旁路双owner)。
-    # 双重依据表达本屏分发判据(购买 ∧ 角色详情,双 id_mark 同帧全中才派发);
-    # close_area 按钮-关闭 = cw_lobby_close 同族模板。
+    # 奖励节点采晶矿误触开的角色 offer 购买页。语义 display:买不买归商店域,分发分支只点 X
+    # 关闭回主循环重判,关闭不丢决策内容;closable=False ⇒ 不进清场派生集(有主:身份分发 CwScreenShopCardDetailPopup)。
+    # 双重依据 = 购买 ∧ 角色详情双 id_mark 同帧全中才派发;close_area 按钮-关闭与 cw_lobby_close 同族模板。
     OverlaySpec(
         screen_name='货币战争-商店卡牌详情',
         anchor_area='按钮-购买',
@@ -296,22 +245,9 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         dispatch_priority=21,
         recovery_exit=RECOVERY_CLOSE,
     ),
-    # 备战-奇遇介绍浮层:进入备战时压在备战界面上的展示型浮层(本局奇遇的伙伴
-    # 与效果说明,点空白关闭,无选择分支)。主循环阶段二把它算作备战认领
-    # (kernel/cw_obs_core.PREP_INTRO_OVERLAY_SCREENS)照样派发备战决策环;本条不进分发、
-    # 不设 handler,只声明 closable:环入口清场段(cw_screen_prep._clear_entry_overlays)在
-    # heavy 观察前点「按钮-空白继续」拿干净备战帧。
-    # 不声明的后果 = 全量观察落在浮层帧上:浮层自身内容(左侧图形块/右侧说明文)
-    # 落进后排 y 带点亮 CV 槽位签名探针,后排布局误判,占用/装备/身份行连环
-    # 污染——读数链的识别标志位门拦不住(该门假设「遮挡 = 信号变弱」,本浮层是
-    # 加对比度的面板);清场是治本位,读数链不另设浮层清单。
-    # 画面档的识别标志 = 「本局奇遇」标题 ∧ 备战底屏的「备战阶段」——只认压在备战
-    # 上的浮层(它也可能压在开局链的投资环境画面上,那种帧认不出本屏);本条的
-    # 识别锚只用标题。关闭区是纯定位区(text/template 皆空 = 恒点区域中心),
-    # 画面级前置判定由识别锚承担。误命中防线 = 画面身份语料
-    # 两向验证(test_id_mark 全量批:别家帧对本屏识别标志零碰撞)。
-    # semantic=display ⇒ 不进 bail 扫描集;关闭无损失(同「积分奖励」先例)。
-    # recovery_exit 为恢复链声明(该消费面未切注册表,现零运行时消费)。
+    # 备战入口压在备战界面上的展示浮层(本局奇遇说明,点空白关闭):不进分发、无 handler,只声明
+    # closable——环入口清场段在 heavy 观察前点「按钮-空白继续」拿干净备战帧;不清场则浮层内容
+    # 污染后排槽位签名探针(读数链标志门拦不住——它假设遮挡 = 信号变弱,本浮层是加对比度面板),清场是治本位。
     OverlaySpec(
         screen_name='货币战争-备战-奇遇介绍',
         anchor_area='读区-奇遇标题',
@@ -321,11 +257,8 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         dispatch_priority=23,
         recovery_exit=RECOVERY_CLOSE,
     ),
-    # 奇兽花园选择面板(招聘/道具使用两种形态,身份锚 = 两面板共有的「选择奇美拉」)。
-    # 面板由游戏按档位/能量弹出;常态弹出时机 = 备战访问中途(拖成员上场触发档位),
-    # 该入口只有本表的 decision 条目能接:Obs(in_place) 重观察扫到 → CwObsOverlayBail
-    # → 备战访问零点击交回 → 主循环阶段一按身份派发 CwScreenChimeraSelect。
-    # 道具使用面板同锚:画面 op 观察节点具名 fail 零点击交回(bot 不处置)。
+    # 奇兽花园选择面板(招聘/道具使用两形态,身份锚 = 共有「选择奇美拉」);常态弹出时机 =
+    # 备战访问中途(拖成员上场触发档位):重观察扫到 → bail 零点击交回 → 阶段一派发 CwScreenChimeraSelect
     OverlaySpec(
         screen_name='货币战争-备战-奇兽花园选择',
         anchor_area='标识-选择奇美拉',
@@ -336,13 +269,9 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         recovery_exit=RECOVERY_HANDLE,
         bail_tag='chimera_select',
     ),
-    # 梦境交织共舞弹窗(强制模态:无关闭钮,选不满 2 名确认灰置;确认 = 推进型,C1 红线
-    # closable=False)。双 id_mark「标题文本 ∧ 副标题文本」——bail 扫描和阶段一身份分发
-    # 都按这两个识别标志全中才算在场(「标题文本」矩形位于顶部标题区,不落左侧羁绊面板的
-    # 同名四字)。
-    # 弹窗在备战访问中途弹出(上新成员触发重弹)时,Obs(in_place) 重观察扫到 →
-    # CwObsOverlayBail → 备战访问零点击交回 → 主循环阶段一按身份派发
-    # CwScreenDreamInterweaveSelect。
+    # 强制模态:无关闭钮,选不满 2 名确认灰置;确认 = 推进型,closable=False。
+    # 双 id_mark「标题文本 ∧ 副标题文本」(标题矩形在顶部标题区,不落左侧羁绊面板的同名四字);
+    # 备战访问中途弹出(上新成员触发重弹)→ bail 零点击交回 → 阶段一派发 CwScreenDreamInterweaveSelect
     OverlaySpec(
         screen_name='货币战争-备战-梦境交织共舞',
         anchor_area='标题文本',
@@ -354,14 +283,9 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         recovery_exit=RECOVERY_HANDLE,
         bail_tag='dream_dance',
     ),
-    # 机心巧匠改装弹窗(强制模态:无关闭钮,未选红条在场、确认不可点;确认 = 推进型,
-    # C1 红线 closable=False)。双 id_mark「标题文本 ∧ 副标题文本」——bail 扫描和阶段一
-    # 身份分发都按这两个识别标志全中才算在场(「标题文本」矩形位于顶部标题区,不落左侧
-    # 羁绊面板的同名四字)。弹窗盖住商店右下「刷新」圆钮,开商店画面档的识别标志在弹窗帧
-    # 上不全中,两者不共命中;模态集先判(CW_MODAL_FIRST_SCREENS)是覆层帧的第二道保险。
-    # 弹窗在备战访问中途弹出(克拉拉类改装触发)时,Obs(in_place) 重观察扫到 →
-    # CwObsOverlayBail → 备战访问零点击交回 → 主循环阶段一按身份派发
-    # CwScreenMachinistModuleSelect。
+    # 强制模态:无关闭钮,未选红条确认不可点;确认 = 推进型,closable=False。双 id_mark「标题文本 ∧ 副标题文本」。
+    # 弹窗盖住商店右下「刷新」圆钮,与商店画面档不共命中(模态集先判 CW_MODAL_FIRST_SCREENS 是第二道保险);
+    # 备战访问中途弹出(克拉拉类改装触发)→ bail 零点击交回 → 阶段一派发 CwScreenMachinistModuleSelect
     OverlaySpec(
         screen_name='货币战争-备战-机心巧匠改装',
         anchor_area='标题文本',
@@ -373,11 +297,9 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         recovery_exit=RECOVERY_HANDLE,
         bail_tag='machinist_module',
     ),
-    # 主角光环替换确认弹窗(目标角色身上已有光环时,选主角光环点确认后弹出;强制模态)。
-    # 点「确认」= 本位面主角绑定生效,是推进型动作,所以挂专属处理 op、不可清场——恢复链
-    # 与退局链遇到它都走处理 op、固定点确认(与 bot 的固定决策同口径),不填关闭区域
-    # (填了恢复链会去点「确认」以外的位置)。背景的光环标题区被弹窗完全模糊、不可命中,
-    # 不与主角光环选择画面共命中,无需 decision 模态条目。
+    # 主角光环替换确认(目标角色已有光环时弹出;强制模态):确认 = 推进型(本位面主角绑定生效),
+    # 挂专属处理 op、不可清场,不填关闭区域(填了恢复链会去点「确认」以外的位置);
+    # 背景光环标题区被弹窗完全模糊不可命中,不与主角光环选择画面共命中,无需 decision 模态条目
     OverlaySpec(
         screen_name='货币战争-主角光环选择-替换确认',
         anchor_area='标识-替换确认文案',
@@ -389,17 +311,15 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
     ),
 )
 
-#: handler 收拢待办集(当前为空集;机制保留:新 handler_id
-#: 先挂此集豁免 import 断言,收拢落地后移除(集合必须 ⊆ registry 引用集)。
+# : handler 收拢待办集(现空;新 handler_id 先挂此集豁免 import 断言,收拢落地后移除;
+# : 集合必须 ⊆ registry 引用集)
 PENDING_HANDLER_IDS: frozenset[str] = frozenset()
 
 
 def derive_upper_screens() -> tuple[str, ...]:
-    """UPPER_SCREENS 派生段:registry 全量激活条目(声明序)。
-
-    帧态门消费方(cw_obs_core.is_prep_like_frame 逐屏判定)再拼
-    ``UPPER_SCREENS_NON_OVERLAY`` 残余段成完整常量;新 overlay 建档 +
-    一条激活 spec 即自动获得帧态门排除。
+    """UPPER_SCREENS 派生段:registry 全量激活条目(声明序)。帧态门消费方
+    (cw_obs_core.is_prep_like_frame)再拼 ``UPPER_SCREENS_NON_OVERLAY`` 残余段成完整常量;
+    新 overlay 建档 + 一条激活 spec 即自动获得帧态门排除。
     """
     return tuple(spec.screen_name for spec in OVERLAY_REGISTRY if spec.active)
 

@@ -1,34 +1,8 @@
 """晶矿奖励附着通道:spheres 观察写端单一挂接入口 + 声明入队/过期电平检查。
-
-晶矿奖励附着通道(kernel 面)经专项迭代对抗评审定稿,设计裁定语义
-已并入本 docstring 与各函数 docstring。
-
-为什么单一入口(通道设计的核心约束):spheres 的写端有两处(live = 备战
-观察写端,sim = 节点面板呈现),附着奖励的身份键与 spheres 坐标耦合——
-容差配对轨迹继承只在写端逐帧交叉核对「写前旧坐标 × 写后新坐标」时可判,散落
-两处即键漂移(声明金被「消失清洗 + 新现重掷」链路静默蒸发)。两端
-(live 3.4 / sim 3.3 接入调用)spheres 写一律经 :func:`report_spheres_observed`,
-禁第二写径。
-(范围注记:「一律经此」辖**观察写径**——动作/获得侧直写 spheres 为
-策略晶矿授予矿新立形(采晶矿上报触发条目 + 策略卡获得链立刻条目),授予矿
-身份若与后续观察真值不配对由步序 5 消失清洗自清,零观察写径污染。)
-
-通道分工(硬约束,依据 = ``cw_game_state.write_logic_rand`` docstring:
-附着奖励在实机是猜测 → 只能走随机态;通道混域会让消费门
-``logic_rand_fields`` 对附着值失灵):
-
-- ``spheres`` 本体 = 画面真值(位置/颜色),观察通道(``observe``);
-- ``ore_rewards`` 附着值 = 可能局面快照,随机态通道
-  (``write_logic_rand``;声明归属不可观察,用户裁定 2026-10-10);
-- ``ore_declared_pending`` / ``ore_declared_done`` = 登记事实,
-  逻辑态(``write_logic``;kernel 确定效果直写先例)。
-
-声明入队/过期 = **电平触发单一规则**(无边沿检测、无帧间记忆、无 op 成员;
-边沿形态已评审否决):入队条件在每判定点现查
-pending+done 双守卫(守卫状态住 GameState,op 每备战环重建无可失忆);
-恢复局两形态(离线回放 done 随快照存续 / live 中断恢复对局 active_env 恒空)
-各自闭合。**次序硬约束 = 入队检查完成先于同帧 spheres 写**(接错次序则
-位面首帧新现生成时声明未入队,若该帧后无新现,声明永不附着)。
+live/sim 两端写 spheres 一律经 report_spheres_observed,禁第二观察写径——
+附着奖励身份键与坐标耦合,散落写端会键漂移,声明金被「消失清洗+新现重掷」静默蒸发。
+通道分工:spheres 本体(画面真值)走 observe;ore_rewards 附着值(猜测快照)走 write_logic_rand
+(混域会让 logic_rand_fields 消费门失灵);pending/done(登记事实)走 write_logic。入队/过期 = 电平触发,次序硬约束 = 先于同帧 spheres 写。
 """
 from __future__ import annotations
 
@@ -46,8 +20,8 @@ from sr_od.application.currency_war.kernel.cw_ore_reward import (
 _ATTACH_PRODUCER: str = 'ore_reward_attach'
 #: 声明域两字段(入队/消费/过期)的写入者标识。
 _DECLARE_PRODUCER: str = 'ore_declared_channel'
-#: 挂接生成采样分支的 rng 具名键(解析口 = cw_action_report.action_sampling_rng;
-#: live 缺省回退现掷,sim 装配方供流键 rng——先例 = collect_ore 分支)。
+# : 挂接生成采样分支的 rng 具名键(经 cw_action_report.action_sampling_rng 解析;
+# : live 缺省回退现掷,sim 装配方供流键 rng)。
 _ORE_GEN_RNG_KEY: str = 'ore_reward_gen'
 
 
@@ -58,22 +32,11 @@ def _ore_key(xy: tuple[int, int]) -> str:
 
 def _pair_tolerance(old_coords: list[tuple[int, int]],
                     new_coords: list[tuple[int, int]]) -> dict[int, int]:
-    """容差配对(身份连续性判定):旧列 × 新列贪心最近
-    一一配对 → ``{旧下标: 新下标}``。
-
-    - 配对门 = 双轴独立 ≤ 持存容差(单一源 = ``cw_identity_obs.
-      SPHERE_PERSIST_POS_TOL``,与 ``filter_persistent_ores`` 同门;
-      **kernel→obs 运行时导入本函数体内 lazy**——模块级反向边破坏
-      kernel←obs 单向分层;禁复制数值);
-    - 排序键 = 欧氏距离(实现用整数平方距离,单调等价且平局判定精确),
-      最近者优先;距离平局 = 枚举序(旧列序 × 新列序)先者优先,**禁
-      随机**——附着是随机态猜测,配对误差不引入系统偏差(sim 侧合成
-      坐标恒稳无歧义);
-    - 误配几何可达域(同帧两矿圆心最小间距由晶矿检测的 NMS 中心距容差
-      保证——量级 = 检出半径,大球 ~34px;跨帧各抖 ±12px 时异矿最窄
-      10px ≤ tol,交叉配对几何可达):贪心最近在
-      真对距离(抖差,常态 ≪ 10px)< 交叉对距离时选真对,常态救回;
-      误配接受并披露(边界披露)。
+    """容差配对(身份连续性判定):旧列 × 新列贪心最近一一配对 → ``{旧下标: 新下标}``。
+    配对门 = 双轴独立 ≤ ``cw_identity_obs.SPHERE_PERSIST_POS_TOL``(kernel→obs 导入在函数体内 lazy——
+    模块级反向边破坏 kernel←obs 单向分层;禁复制数值)。排序键 = 欧氏距离(实现为整数平方距离);
+    距离平局按枚举序(旧列序 × 新列序)先者优先,禁随机——配对不得引入系统偏差。
+    误配几何可达(矿心最小间距由 NMS 中心距容差保证,常态下贪心选真对),误配接受并披露。
     """
     # 函数体内 lazy import 公开名(kernel→obs 单向分层的本迭代立例形态)
     from sr_od.application.currency_war.obs.cw_identity_obs import (
@@ -102,34 +65,17 @@ def report_spheres_observed(gs: GameState, sight: OreSight, *,
                             obs_sig: ChannelSig,
                             hook_sig: ChannelSig,
                             evidence: str) -> None:
-    """spheres 观察写端单一挂接入口(live/sim 共用;步序见下)。
-
-    步序(单一入口,两端写 spheres 一律经此):
-
-    1. 旧坐标列 = 写前 ``gs.spheres.value.points`` 的 (x,y) 列(值 None →
-       空列);
-    2. ``gs.observe(gs.spheres, sight, sig=obs_sig)``(现行为原样,含空读
-       照写 count=0 语义);
-    3. 容差配对(:func:`_pair_tolerance`)→ 配对命中 = 同身份,ore_rewards
-       键 old→new 重挂(write_logic_rand,值不变**不重掷**——声明金由此
-       在坐标抖动下保全;跨面板别名残留同坐标按同身份继承旧附着,
-       sim 侧经济中性,live 侧自愈于观察收尾);
-    4. 生成集 = 无附着的现役身份(重挂后新值坐标中仍无键者——覆盖未配对
-       新现、level 缺读跳过帧、恢复/竞态残留形态):level 缺读 → 本帧不
-       生成(保真防御,下帧自动再进生成集);否则出队当前 plane 声明 →
-       :func:`generate_ore_rewards` → 合并写(write_logic_rand, None 起点
-       从 {} 起);声明消费写 = pending 移除 + done 追加(同一 write_logic
-       承载,消费与标记原子);
-    5. 未配对消失身份:键从 ore_rewards 移除(evidence ``ore_gen_cleanup``;
-       零配对变化 ∧ 零新现 ∧ 零消失 → 零写)。
-
-    - ``obs_sig`` = spheres 观察写的渠道①签名;``hook_sig`` = 挂接写
-      (ore_rewards/声明域)用的 sig(泛指:live = logic_hook 族
-      group_id 'prep:ore-channel',sim = logic_action 族 logic_sig
-      ('sim:ores'),族差异归两端接入调用,sig 形态见模块头通道分工);
-    - ``evidence`` = spheres 观察写证据串(空串按无证据透传);
-    - 点击未真开的回补形态(点击已摘除、下帧矿重现):无旧坐标可配对 →
-      按未配对新现重掷 = 新猜测,无偏;误记金域随机态由观察收尾纠偏。
+    """spheres 观察写端单一挂接入口(live/sim 共用,两端写 spheres 一律经此):
+    1. 旧坐标列 = 写前 ``gs.spheres.value.points`` 的 (x,y) 列(值 None → 空列);
+    2. ``gs.observe(gs.spheres, sight, sig=obs_sig)``,空读照写 count=0;
+    3. 容差配对 → 配对命中 = 同身份,ore_rewards 键 old→new 重挂(write_logic_rand,
+       值不变不重掷——声明金在坐标抖动下保全);
+    4. 生成集 = 重挂后仍无附着的现役身份:level 缺读 → 本帧不生成(保真防御,下帧自动再进);
+       否则出队当前 plane 声明 → generate_ore_rewards → 合并写;声明消费写 = pending 移除 + done 追加;
+    5. 未配对消失身份:键从 ore_rewards 移除(evidence ``ore_gen_cleanup``;零变化 → 零写)。
+    ``obs_sig`` = spheres 观察写签名;``hook_sig`` = 挂接写(ore_rewards/声明域)签名,族形态归两端接入调用;
+    ``evidence`` = spheres 观察写证据串(空串按无证据透传)。
+    点击未真开的回补形态(点击已摘除、下帧矿重现):无旧坐标可配对 → 按未配对新现重掷,新猜测无偏。
     """
     prev = gs.spheres.value
     old_coords = [(int(p[1]), int(p[2]))
@@ -138,8 +84,7 @@ def report_spheres_observed(gs: GameState, sight: OreSight, *,
                sig=obs_sig)
     new_coords = [(int(p[1]), int(p[2])) for p in sight.points]
     node = gs.node.value
-    # plane 未知(首锚定前)用 0 仅作 evidence 面注记(判读可辨「未知」档;
-    # 声明侧 check_ore_declared_level 对 node None 整段跳过,不依赖本值)
+    # plane 未知(首锚定前)用 0,仅作 evidence 注记;声明侧 check_ore_declared_level 对 node None 整段跳过,不依赖本值
     plane = int(node.plane) if node is not None else 0
 
     # —— 步序 3:容差配对 → 键重挂(值不变不重掷)——
@@ -163,15 +108,13 @@ def report_spheres_observed(gs: GameState, sight: OreSight, *,
     if gen_coords:
         level = gs.level.value
         if level is None:
-            # 本帧不生成(种子恒写 level=3,生产近乎不可达,保真防御):
-            # 该批身份仍无键,下帧自动再进生成集;点击侧另有兜底(3.2 覆盖)
+            # 本帧不生成(种子恒写 level=3,生产近乎不可达,保真防御):该批身份仍无键,下帧自动再进生成集
             pass
         else:
             pending = tuple(gs.ore_declared_pending.value or ())
             done = tuple(gs.ore_declared_done.value or ())
-            # 出队当前 plane 声明条目,按生成集大小截断(generate 的
-            # 「构造方保证 declared ≤ coords」契约由此成立;余量留队,
-            # 下帧新现再附着)
+            # 出队当前 plane 声明条目,按生成集大小截断(余量留队,下帧新现再附着;
+            # generate 的「构造方保证 declared ≤ coords」契约由此成立)
             consumed = [e for e in pending if e[1] == plane][:len(gen_coords)]
             from sr_od.application.currency_war.kernel.cw_action_report import (
                 action_sampling_rng,
@@ -179,16 +122,14 @@ def report_spheres_observed(gs: GameState, sight: OreSight, *,
             generated = generate_ore_rewards(
                 tuple(e[2] for e in consumed), tuple(gen_coords), int(level),
                 action_sampling_rng(_ORE_GEN_RNG_KEY, None))
-            # 新 dict 合并(禁就地改步序 3 已落 Field 的同一定对象——
-            # frozen 帧替换语义,持旧引用的读者不被污染)
+            # 新 dict 合并,禁就地改步序 3 已写入 Field 的同一对象(frozen 帧替换语义,持旧引用的读者不被污染)
             merged = dict(rewards)
             merged.update(generated)
             gs.write_logic_rand(
                 gs.ore_rewards, merged, produced_by=_ATTACH_PRODUCER,
                 evidence=f'ore_gen#p{plane}+{len(gen_coords)}', sig=hook_sig)
             if consumed:
-                # 声明消费写 = pending 移除 + done 追加(同一 write_logic
-                # 承载,消费与标记原子;done = 幂等守卫第二分支)
+                # 声明消费写 = pending 移除 + done 追加(消费与标记原子;done = 幂等守卫第二分支)
                 gs.write_logic(
                     gs.ore_declared_pending,
                     tuple(e for e in pending if e not in consumed),
@@ -213,24 +154,11 @@ def report_spheres_observed(gs: GameState, sight: OreSight, *,
 def report_giftbox_sight_observed(gs: GameState, readings: tuple[int, ...], *,
                                   sig: ChannelSig,
                                   evidence: str = '') -> None:
-    """giftbox_sight 观察写端单一挂接入口(live = 备战观察 heavy 段;sim
-    零接入调用——sim 无板件;域语义 = 纯旁路证据观察域,字段登记 =
-    cw_game_state giftbox_sight 字段注释)。
-
-    上报语义(用户裁定 2026-10-19):
-
-    - ``readings`` 空 → no-op **零写**(未检出/OCR 全败/检测异常 = 本帧
-      无样本:域原值与 ``pending_item_opens`` 逻辑态均保持,无「空读」
-      形态——与 spheres「空读照写 count=0」的存在性通道语义分化);
-    - 非空 → 一次 ``gs.observe`` 整条替换写(多件全报;部分件读不出 =
-      可读子集替换写,不可读件上一帧读数随写丢失——整条替换语义,设计
-      披露 4/5)。
-
-    运行时零比较零纠偏:本函数不读 ``pending_item_opens``、不做模型↔观察
-    的任何比较/修正——逻辑态恒由战斗结算/节点推进等模型事件链更新,观察
-    域任何值不得触发队列写端;不一致对账 = 离线校准批(join 快照 prov
-    时间线与队列事件线)。``evidence`` 传非空(空串经 observe 转 None 后
-    prov 无行,校准时间线失效;先例 = spheres live 调用即传空串,勿效仿)。
+    """giftbox_sight 观察写端单一挂接入口(live = 备战观察 heavy 段;sim 零接入,sim 无板件;纯旁路证据观察域)。
+    上报语义:``readings`` 空 → no-op 零写(本帧无样本,无「空读」形态,与 spheres「空读照写 count=0」语义分化);
+    非空 → 一次 ``gs.observe`` 整条替换写(部分件读不出 = 可读子集替换写,不可读件上一帧读数丢失)。
+    运行时零比较零纠偏:不读 ``pending_item_opens``、不做模型↔观察比较,逻辑态恒由模型事件链更新;
+    ``evidence`` 传非空(空串经 observe 转 None 后 prov 无行,校准时间线失效)。
     """
     if not readings:
         return
@@ -239,25 +167,16 @@ def report_giftbox_sight_observed(gs: GameState, readings: tuple[int, ...], *,
 
 
 def check_ore_declared_level(gs: GameState, *, hook_sig: ChannelSig) -> None:
-    """声明入队/过期电平检查(live 判定点 = 每个 heavy 帧
-    ``observe_prep_screen`` 回执后、spheres 写之前;sim = 节点窗起点,接入
-    调用归两端调用点)。
-
-    **电平触发单一规则**(无边沿检测、无帧间记忆、无 op 成员):
-
-    - plane 取值源 = ``gs.node.value.plane``(回执后现值;None = 首锚定前,
-      node 域不在开局种子表 → 本帧不检查,下一 heavy 帧兜住——禁在锚定
-      前后找「旧 plane 现值」,漏斗回执后已无旧值可用);
-    - 入队条件(电平):``env = active_env 现值 ∈ ENV_ORE_GRANTS`` ∧
-      ``(env, plane)`` ∉ pending ∧ ∉ done → 追加
-      ``(env, plane, ENV_ORE_GRANTS[env][plane-1])``(write_logic)。位面 1
-      晚选环境、位面 2/3 过渡、恢复局续跑全部由此一式闭合;
-    - 过期(电平清理):顺手移除 pending/done 中 plane ≠ 当前 plane 的条目
-      (write_logic,evidence 留痕 ``ore_declared_expired#p{old}``,逐旧
-      位面一行)。边界披露:依赖 plane 读数单调(node 域漏斗直写无倒退
-      免疫),plane 误读抖动 = 位面内至多重发一条声明,观察收尾自愈,
-      接受并披露;若实机为自动开启(矿永不出现),pending
-      条目留至位面过渡被清理即终态——零污染。
+    """声明入队/过期电平检查(live 判定点 = 每个 heavy 帧 ``observe_prep_screen`` 回执后、spheres 写之前;
+    sim = 节点窗起点,接入归两端调用点)。电平触发(无边沿检测、无帧间记忆、无 op 成员):
+    - plane 取 ``gs.node.value.plane`` 回执后现值;None = 首锚定前,本帧不检查,下一 heavy 帧兜住
+      (禁找「旧 plane 现值」,回执后已无旧值可用);
+    - 入队(电平):active_env 现值 ∈ ENV_ORE_GRANTS ∧ (env, plane) ∉ pending ∧ ∉ done →
+      追加 ``(env, plane, ENV_ORE_GRANTS[env][plane-1])``;位面 1 晚选环境、位面 2/3 过渡、
+      恢复局续跑同由此一式闭合;
+    - 过期(电平清理):移除 pending/done 中 plane ≠ 当前 plane 的条目
+      (evidence ``ore_declared_expired#p{old}``)。plane 误读抖动 = 位面内至多重发一条声明,
+      观察收尾自愈,接受并披露。
     """
     node = gs.node.value
     if node is None or node.plane is None:
@@ -269,8 +188,7 @@ def check_ore_declared_level(gs: GameState, *, hook_sig: ChannelSig) -> None:
     env = gs.active_env.value
     pending = tuple(gs.ore_declared_pending.value or ())
     done = tuple(gs.ore_declared_done.value or ())
-    # 守卫键 = (env, plane) 投影(pending 元素带第三位 gold,二元组对
-    # 三元组列表做成员判定恒 False,守卫会静默失效)
+    # 守卫键 = (env, plane) 投影(pending 元素带第三位 gold,二元组对三元组列表做成员判定恒 False,守卫会静默失效)
     pending_keys = {(e, p) for e, p, _g in pending}
     golds = ENV_ORE_GRANTS.get(env) if env is not None else None
     if golds is not None and 0 < plane <= len(golds) \

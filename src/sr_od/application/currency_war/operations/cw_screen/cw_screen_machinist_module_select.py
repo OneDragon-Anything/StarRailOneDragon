@@ -1,25 +1,7 @@
-"""机心巧匠改装弹窗画面 op(事件 overlay 族一画面一文件 = ``cw_screen_*.py``;
-入口门由主循环身份分发承担)。
-
-形态(node = 1 + 0 + 策略器):观察 node(入口画面判定 → 认一遍 + 上报,经
-``observe_machinist_module_screen`` 底层函数,与 MCP ``analyze_screen`` 同源)+
-决策动作 node(零参决策 ``strategy.decide_machinist_module()`` → 选模组动作
-``CwActionPickModuleOp``〔单选确认即走,结束本次访问〕)。单动作访问形态:
-一种出口返回主循环。
-
-守卫(防 bug,非决策——「选哪张」全在策略侧,流程侧只守画面事实):
-- 候选空 → round_fail「未读到候选模组」零盲发;
-- 帧自相矛盾(描边说选了 ∧ 红条说没选 / 详情钮多于候选)→ round_fail 带矛盾码
-  零点击——两边都不可信时盲点可能反选,宁可重观察;持续矛盾走到
-  ``OP_FAIL_REDISPATCH_LIMIT`` 停机留证,好过在弹窗里反复 toggle。
-
-「目标卡是否已是选中卡」的比对(要不要先点卡)在动作 op ``CwActionPickModuleOp`` 里按
-观察事实做(自读状态容器 ``machinist_module_selected_slot``),不进策略、也不在画面 op:
-已是选中卡就只确认(点已选卡是否取消未实证,不赌);已选 A、策略要 B = 点 B 再确认,
-两种单选语义下都安全。画面 op 派发后读动作 op 交回的结果,不成功以 ``round_fail`` 结束本次访问。
-
-本屏 sim 分支 = 不适用:后端不呈现本画面(``cw_sim_obs_gen.py`` 覆盖面不含它),本读点在
-sim 局不可达;若被调到,observe 无生成器 = 显式报错(fail loud 兜底),不写静默分支。
+"""机心巧匠改装弹窗画面 op。形态(node = 1 + 0 + 策略器):观察 node(入口画面判定 → 认一遍 + 上报,经 ``observe_machinist_module_screen`` 底层函数,与 MCP ``analyze_screen`` 同源)+ 决策动作 node(零参决策 ``strategy.decide_machinist_module()`` → 选模组动作 ``CwActionPickModuleOp``,单选确认即走,结束本次访问)。
+守卫(防 bug,非决策——「选哪张」全在策略侧,流程侧只守画面事实):候选空 → round_fail「未读到候选模组」零盲发;帧自相矛盾(描边说选了 ∧ 红条说没选 / 详情钮多于候选)→ round_fail 带矛盾码零点击——两边都不可信时盲点可能反选,宁可重观察;持续矛盾走到 ``OP_FAIL_REDISPATCH_LIMIT`` 停机留证。
+「目标卡是否已是选中卡」的比对在动作 op ``CwActionPickModuleOp`` 里按观察事实做(自读状态容器 ``machinist_module_selected_slot``),不在画面 op:已是选中卡就只确认(点已选卡是否取消未实证,不赌);已选 A、策略要 B = 点 B 再确认。画面 op 派发后读动作 op 交回的结果,不成功以 ``round_fail`` 结束本次访问。
+本屏 sim 分支 = 不适用:后端不呈现本画面,本读点在 sim 局不可达;若被调到,observe 无生成器 = 显式报错(fail loud 兜底),不写静默分支。
 """
 from __future__ import annotations
 

@@ -1,22 +1,8 @@
-"""货币战争 等待 1-1 备战 op。
-
-投资环境确认后进 1-1:开局补给动画长且无结束标志(用户裁定特殊等待)。
-主判据 = 框架认出备战画面(``CwOperation.current_prep_screen``,清单 =
-``cw_obs_core.PREP_FAMILY_SCREENS`` 加 ``cw_obs_core.PREP_INTRO_OVERLAY_SCREENS``);
-固定 ~10s(ONE_ONE_MAX_WAIT_S,待校准)仅作超时兜底:一直认不出 = 异常,
-保留证据(存图)交循环。不给备战循环加「现在是 1-1」特殊状态参数。
-
-形态(画面 op 两段式:观察 node → 决策动作 node,继承 ``CwOperation``;
-纯等待型):观察 node = 就绪 / 超时两早退判定——
-备战画面认出 → obs 装载(on_screen)→ 占位
-``report_screen_wait_one_one_obs`` 接入调用(统一形态;本屏零状态容器写点,
-接口为占位,match/gs 缺席跳过)→ round_success 进决策动作 node;超时
-(``_first_seen_ts`` 起 ≥ ``ONE_ONE_MAX_WAIT_S``)→ 存图保留证据 + round_fail
-交循环;未认出且未超时 → round_wait
-(``ONE_ONE_POLL_INTERVAL_S``)自环节点轮询等下一帧(wait 语义不吃重试
-预算,轮询由固定超时兜底)。决策动作 node = 零动作返回节点(纯等待型无
-推进动作,备战就绪即 success 返回主循环)。行为测试 =
-``test_cw_screen_wait_one_one.py``(存档帧 + 假时钟)。
+"""货币战争 等待 1-1 备战 op:投资环境确认后进 1-1,开局补给动画长且无结束标志,轮询等框架认出备战画面。
+主判据 = current_prep_screen;固定 ~10s(ONE_ONE_MAX_WAIT_S)仅作超时兜底:一直认不出 = 异常,存图留证 fail 交循环。
+不给备战循环加「现在是 1-1」特殊状态参数。
+观察 node = 就绪 / 超时两早退:认出 → obs 装载 + 占位 report(本屏零状态容器写点,match/gs 缺席跳过)→ success;未认出且未超时 → round_wait 轮询(wait 语义不吃重试预算)。
+决策动作 node = 零动作返回节点,备战就绪即 success 返回主循环。
 """
 import time
 
@@ -54,12 +40,9 @@ class CwScreenWaitOneOne(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """备战画面认出 / 超时两早退判定 + 认出轮 obs 装载 → 占位 report 接入调用。
-
-        备战画面认出 → obs 装载 + 占位 report(match/gs 缺席跳过)→ round_success
-        进决策动作 node;超时 → 存图保留证据 + round_fail;未认出且未超时 →
-        round_wait 轮询(不吃重试预算)。轮询轮与超时轮不装载 obs(画面判定外
-        零读屏)。"""
+        """备战画面认出 / 超时两早退判定:认出 → obs 装载 + 占位 report(match/gs 缺席跳过)→ success 进决策动作 node;
+        超时 → 存图留证 + round_fail;未认出且未超时 → round_wait 轮询(wait 不吃重试预算)。
+        轮询轮与超时轮不装载 obs(画面判定外零读屏)。"""
         screen = self.last_screenshot
         if self.current_prep_screen(
                 screen, extra_screens=PREP_INTRO_OVERLAY_SCREENS) is not None:
@@ -70,8 +53,7 @@ class CwScreenWaitOneOne(CwOperation):
             if _gs is not None:
                 report_screen_wait_one_one_obs(_gs, obs)
             self._obs = obs
-            # 就绪 = 访问终结交回主循环(非帧内交接):1s 对齐同 op 轮询间隔
-            #(ONE_ONE_POLL_INTERVAL_S),覆盖认出备战画面到备战 UI 稳定残段
+            # wait=1.0 对齐轮询间隔(ONE_ONE_POLL_INTERVAL_S),覆盖认出备战画面到备战 UI 稳定的残段
             return self.round_success(wait=1.0)
         now = _monotonic()
         if self._first_seen_ts is None:

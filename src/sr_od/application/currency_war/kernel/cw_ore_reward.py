@@ -1,24 +1,9 @@
 """晶矿掉落奖励采样器(纯函数离线可测,sim/live 共用)。
-
-**临时建模口径 v0**(用户 2026-09-20 临时人为定为,
-**非核实游戏事实,待实机采集数据优化**):点开晶矿 = 金币/装备/角色 三选一。
-规则参数全部集中本模块常量面(各带披露键),采集校准只改常量与披露键、
-不动结构;校准数据源 = 随机态观察收尾的 ``logic_rand_outcome`` 行(采样值
-vs 实读真值逐局积累)。
-
-已登记冲突调和:用户口述的晶矿去向三形态佐证本口径;
-「箱」与 final_wandi_burn 的「稀有物」两形态为 v0 有意不建模
-——采样错形态时观察收尾兜底(安全的不准确),代价由席满让路门 + 观察
-回补既有裁定承担。
-
-采样语义(随机态采样链口径,规范 =
-skills/sr-od-dev-currency-war/references/game-state.md §4):实机上采样是猜测(标随机态,观察校准);sim 里
-采样即状态副本真值——同一采样函数两副面孔。
-
-矿批附着生成(正本 = flow/projection_contract.md §2 晶矿附着节):
-:func:`generate_ore_rewards` = 矿进入
-状态副本时的附着奖励单一生成入口(声明金先占席、归属 rng 掷、其余逐矿采样),
-live/sim 共用,禁第二实现。
+临时建模口径 v0,非核实游戏事实、待实机采集校准:点开晶矿 = 金币/装备/角色 三选一;
+「箱」与 final_wandi_burn 的「稀有物」两形态有意不建模,采样错形态由观察收尾兜底。
+规则参数全在模块常量面(各带披露键),校准只改常量与披露键,数据源 = 观察收尾 ``logic_rand_outcome`` 行;
+实机采样是猜测(标随机态,观察校准),sim 里采样即状态副本真值。
+generate_ore_rewards = 矿批附着奖励单一生成入口(声明金先占席、其余逐矿采样),live/sim 共用,禁第二实现。
 """
 from __future__ import annotations
 
@@ -41,12 +26,10 @@ REWARD_TYPE_WEIGHTS: dict[str, float] = {'gold': 1.0, 'equip': 1.0, 'char': 1.0}
 GOLD_DROP_MIN: int = 1
 GOLD_DROP_MAX: int = 5
 
-#: 掉落角色星级(临时口径:恒 1★;直出高星无记载,同 sim 发牌 U12 口径;
-#: 披露键 ore_char_star1)
+# : 掉落角色星级(临时口径:恒 1★;直出高星无记载;披露键 ore_char_star1)
 CHAR_DROP_STAR: int = 1
 
-#: 简易装备池(注册表里类别为简易装备的全部装备,字母序确定性;池口径随装备注册表传导,
-#: 类别名单一源 = cw_equipment_categories)
+# : 简易装备池 = 注册表中类别为简易装备的全部装备,字母序保证确定性;随装备注册表传导
 _SIMPLE_EQUIP_POOL: tuple[str, ...] = tuple(sorted(
     name for name, eq in EQUIPMENTS.items() if eq.category == CAT_SIMPLE_EQUIP))
 
@@ -74,12 +57,9 @@ class OreReward:
 
 def roll_ore_reward(rng: random.Random, level: int) -> OreReward:
     """单点晶矿掉落采样(纯函数;rng 注入,sim/live 共用同一采样语义)。
-
-    - level = 当前玩家等级(经济域观察值;报告层守卫保证非 None)。
-      概率表覆盖 Lv1-10,表外档(注册表/状态不一致)显式炸——响亮暴露,
-      禁静默兜底档(采样错档 = 校准数据全废)。
-    - 多点批 = 每点独立调用一次,同一 rng 实例顺序推进(批内序列不重置,
-      跨批经流键 uses 坐标隔离)。
+    level = 当前玩家等级(经济域观察值;报告层守卫保证非 None);概率表覆盖 Lv1-10,
+    表外档显式炸(响亮暴露),禁静默兜底档(采样错档 = 校准数据全废)。
+    多点批 = 每点独立调用一次,同一 rng 实例顺序推进(批内序列不重置,跨批经流键 uses 坐标隔离)。
     """
     if level not in REFRESH_PROB:
         raise ValueError(
@@ -109,24 +89,15 @@ def generate_ore_rewards(
         level: int,
         rng: random.Random) -> dict[str, OreReward]:
     """矿批附着奖励生成(纯函数;rng 注入,live/sim 共用单一入口,禁第二实现)。
-
-    矿进入状态副本时点的内容分配(详设
-    details/ore-reward-channel.md §3):待兑现声明金**逐个先占一席**
-    (``rng.choice`` 剩余坐标不放回——归属不可观察,用户裁定 2026-10-10,
-    占哪个矿必须掷随机),其余坐标逐个 :func:`roll_ore_reward` 采样
-    (临时口径 v0 原状,披露键 ``ORE_ASSUMPTION_KEYS``)。
-
-    - ``declared_gold`` 长度 ≤ ``len(coords)``(构造方 = 挂接入口
-      ``report_spheres_observed`` 保证,按生成集大小截断出队;违者
-      ValueError——静默丢声明 = 声明金蒸发);
-    - ``coords`` 须无重复坐标(输入域由晶矿检测的最小圆心间距 + 两帧持存
-      排除;重复坐标坍缩同键会静默丢矿,构造方不自检);
-    - ``level`` 不在 ``REFRESH_PROB`` → 沿 ``roll_ore_reward`` 显式
-      ValueError(口径错档禁静默兜底,先例同函数);全部坐标被声明占满时
-      无采样发生,level 不参与判定;
+    待兑现声明金逐个先占一席(``rng.choice`` 剩余坐标不放回——归属不可观察,占哪个矿必须掷随机),
+    其余坐标逐个 :func:`roll_ore_reward` 采样(临时口径 v0,披露键 ``ORE_ASSUMPTION_KEYS``)。
+    - ``declared_gold`` 长度 ≤ ``len(coords)``(构造方 ``report_spheres_observed`` 按生成集大小截断保证;
+      违者 ValueError——静默丢声明 = 声明金蒸发);
+    - ``coords`` 须无重复坐标(输入域由晶矿检测保证,本函数不自检;重复坐标坍缩同键会静默丢矿);
+    - ``level`` 不在 ``REFRESH_PROB`` → 沿 ``roll_ore_reward`` 显式 ValueError,禁静默兜底;
+      全部坐标被声明占满时无采样,level 不参与判定;
     - 返回键 = ``'x,y'`` 字符串(与状态容器 ``ore_rewards`` 键制同格);
-    - 掷序契约:声明占位在先、逐矿采样在后(同 rng 实例顺序推进,
-      sim 侧流键确定性依赖此序,改序 = 掷序漂移)。
+    - 掷序契约:声明占位在先、逐矿采样在后(同 rng 实例顺序推进,sim 流键确定性依赖此序,改序 = 掷序漂移)。
     """
     if len(declared_gold) > len(coords):
         raise ValueError(

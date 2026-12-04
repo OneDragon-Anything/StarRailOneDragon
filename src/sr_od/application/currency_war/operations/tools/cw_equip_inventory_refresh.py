@@ -1,30 +1,8 @@
-"""货币战争 装备读帧刷新原语(MCP 直调会话专用观察写端)。
-
-r9 诊断缺陷面 3(H3 坐标新鲜度契约在直调局结构性失效)的处置件:
-``gs.owned_equip_xy`` 伴随域里的坐标得是最近一帧的,否则穿装/工具记账按坐标
-反查恒拒单。手动局里 ``analyze_screen`` 命中备战家族画面时已经把装备名单与
-布局写进状态容器,备战画面不必先调本原语;本原语留给只要刷新装备栏的场合
-(连穿多件之间,比整帧观察便宜)。它做的事:
-读帧 → 读数可信性判定(不可信则拒写)→ 共享读函数 ``read_owned_equips_dual_key``
-(与框架观察环同一次 read_equips 派生,出现序口径单一源)→ ``gs.observe``
-双键整表覆盖。
-
-定位申报(**直调会话专用,框架决策环禁消费**):框架环已有重观察原语
-(``CwActionObsParam``)与入口 heavy 装配点(手动局里 ``analyze_screen`` 的画面
-观察器调的也是这段代码),本原语是第三观察写端,只刷装备名单与布局;
-双驾驶互作 = 直调刷新不清框架侧
-``cw4_equip_xy_pending`` 交替位 → 框架侧按自身节拍多发一帧无害 Obs 重观察
-(fail-safe 方向既有申报已认定安全),量级零。本原语不置位不清位任何交替位
-(交替机制仅在框架决策环内自洽)。
-
-读数可信性判定(不可信 → 拒写,保现值)。这是观察写端的读数有效性条件,不是
-动作前的防线:浮层期 owned_equips 会把「=」产物预览框误读为已入库装备
-(r9 实证形态),角色详情面板盖住装备栏同族误读——读帧刷新在这两种状态下执行
-= 毒化伴随域,宁拒写不毒化;商店面板展开时不识别右侧装备。三样判定都用本 op
-自己截的那一帧:① 角色详情面板 = 画面判定(``货币战争-备战-角色详情`` 的识别
-标志全中);② 商店开着 = 画面判定(``货币战争-备战-开商店`` 的识别标志全中);
-③ 合成确认浮层 = 备战子态识别函数(``obs/cw_synthesis_overlay_obs.py``):
-在场、歧义、有候选但配不成对,任一即拒写。
+"""货币战争 装备读帧刷新原语(MCP 直调会话专用观察写端):读帧 → 读数可信性判定(不可信拒写)→ read_owned_equips_dual_key → gs.observe 双键整表覆盖。
+gs.owned_equip_xy 伴随域坐标必须是最近一帧的,否则穿装/工具记账按坐标反查恒拒单;连穿多件之间用它刷新比整帧观察便宜。
+手动局 analyze_screen 命中备战家族画面时已写装备名单与布局,备战画面不必先调本原语;框架决策环禁消费本原语。
+直调刷新不清框架侧 cw4_equip_xy_pending 交替位 → 框架侧按自身节拍多发一帧无害 Obs 重观察;本原语不置位不清位任何交替位。
+浮层期会把产物预览框误读为已入库装备,角色详情面板盖住装备栏同族误读,商店面板展开时不识别右侧装备——任一在场即拒写保现值,宁拒写不毒化。
 """
 from __future__ import annotations
 
@@ -45,8 +23,7 @@ from sr_od.application.currency_war.obs.cw_observe_full import (
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.context.sr_context import SrContext
 
-#: 按画面判定挡住的三种状态:(画面名, 读数不可信的原因)。这两个画面各有自己的
-#: 识别标志组合,全中才算命中——不靠逐个试按钮。
+# : 按画面判定挡住的状态:(画面名, 读数不可信的原因);画面各有识别标志组合,全中才算命中
 _SCREEN_BLOCKS: tuple[tuple[str, str], ...] = (
     ('货币战争-备战-角色详情', '角色详情面板在场'),
     ('货币战争-备战-开商店', '商店面板展开'),
@@ -54,11 +31,9 @@ _SCREEN_BLOCKS: tuple[tuple[str, str], ...] = (
 
 
 def untrusted_reading_reason(ctx: SrContext, screen: MatLike) -> str | None:
-    """本帧装备栏读数不可信的原因;``None`` = 可信,可以读。
-
-    三样判定都用入参的这一帧:先按画面判定挡角色详情面板与商店开着,再调合成
-    确认浮层的识别函数。按钮模板或装备栏搜索矩形取不到时,识别函数抛
-    ``SynthesisOverlayInputError``——照常上抛(读不准就不读,不判「可信」)。
+    """本帧装备栏读数不可信的原因;None = 可信,可以读。
+    三样判定都用入参这一帧:先画面判定挡角色详情面板与商店开着,再调合成确认浮层识别函数。
+    按钮模板或装备栏搜索矩形取不到时抛 SynthesisOverlayInputError——照常上抛,读不准就不读、不判「可信」。
     """
     for screen_name, reason in _SCREEN_BLOCKS:
         if screen_utils.is_target_screen(ctx, screen, screen_name=screen_name):
@@ -80,21 +55,20 @@ class CwEquipInventoryRefresh(CwOperation):
     gs.owned_equip_xy 已按本帧实读整表覆盖,读数经运行结果 data 返回,停留原画面。
     消耗:零——只读识别 + 状态容器观察写,永不触碰任何扣费控件。
 
-    读数不可信的帧拒写(保现值,宁缺勿造),三种情况:合成确认浮层在场、角色详情
-    面板在场、商店面板展开——这时读到的装备栏会把浮层的产物预览格读成已入库,
-    写进去就是毒化伴随域。处置浮层 / 关面板 / 收起商店之后再调本原语。
+    读数不可信的帧拒写(保现值),三种情况:合成确认浮层在场、角色详情面板在场、
+    商店面板展开——这时会把浮层的产物预览格读成已入库,写进去就是毒化伴随域。
+    处置浮层 / 关面板 / 收起商店之后再调本原语。
 
     直调口径:穿装备、用工具之前,状态容器里的装备名单与布局必须是最近一帧的
-    ——穿着后装备栏 reflow,旧坐标失效,所以**连穿多件时每件之间重新读一次屏**:
-    调 ``analyze_screen``(命中备战家族画面就写了装备名单与布局;回执
-    ``state_sync.written`` 为真才可用)。只想便宜地刷新装备栏时,才在每件之间
-    重调本原语,这时从本 op 的 round data 取 ``owned_equip_xy`` 坐标发穿装/工具
-    调用——「读帧→记账反查」天然同快照。没有对局上下文时(没开一局)本 op 在
-    入口就失败、零读零写:先调开局原语 ``CwMatchContextBegin``。
+    ——穿着后装备栏 reflow,旧坐标失效,所以连穿多件时每件之间重新读一次屏:
+    调 analyze_screen(命中备战家族画面就写了装备名单与布局;回执
+    state_sync.written 为真才可用)。只想便宜地刷新装备栏时,才在每件之间
+    重调本原语,从本 op 的 round data 取 owned_equip_xy 坐标发穿装/工具调用
+    ——「读帧→记账反查」天然同快照。没有对局上下文时(没开一局)本 op 在
+    入口就失败、零读零写:先调开局原语 CwMatchContextBegin。
 
-    双驾驶互作申报:本原语不清框架侧 ``cw4_equip_xy_pending`` 交替位 →
-    框架侧按自身节拍多发一帧无害 Obs 重观察(fail-safe 方向,量级零);
-    框架决策环禁消费本原语(已有重观察原语,双环混用 = 多余第二源)。
+    本原语不清框架侧 cw4_equip_xy_pending 交替位 → 框架侧按自身节拍多发一帧
+    无害 Obs 重观察;框架决策环禁消费本原语(已有重观察原语,双环混用 = 多余第二源)。
     本 op 无业务参数(构造仅 ctx)。
     """
 
@@ -111,8 +85,7 @@ class CwEquipInventoryRefresh(CwOperation):
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         from sr_od.application.currency_war.sim import cw_sim_ports
         if cw_sim_ports.sim_backend_installed():
-            # sim 装配:哨兵帧读 None 本就不写(宁缺);显式门零开销跳过,
-            # 机械面零触及。
+            # sim 装配:哨兵帧读 None 本就不写;显式门提前跳过,不触及机械面
             return self.round_success('sim 装配:零读零写跳过')
         screen = self.screenshot()
         reason = untrusted_reading_reason(self.ctx, screen)
@@ -123,15 +96,12 @@ class CwEquipInventoryRefresh(CwOperation):
                 '——先处置浮层 / 关面板 / 收起商店,再调本原语')
         dual = read_owned_equips_dual_key(self.ctx, screen)
         if dual is None:
-            # 识别域未就绪(模板库/建档缺)→ 不写保现值(宁缺勿造,与
-            # 框架环同守卫),失败交调用方重试。
             return self.round_fail('识别域未就绪(模板库未加载/建档缺),保现值不写')
         names, xy = dual
         data = {'owned_equips': names, 'owned_equip_xy': xy}
         sig = ChannelSig(family='obs', actor='CwEquipInventoryRefresh',
                          mode='read')
-        # 同环同 sig 双键整值覆盖(观察写端,与框架装配点同通道同纪律;
-        # 禁动作逻辑消费方借道本原语写猜值)。
+        # 同 sig 双键整表覆盖(观察写);动作逻辑禁借道本原语写猜值
         gs.observe(gs.equips, names, sig=sig)
         gs.observe(gs.owned_equip_xy, xy, sig=sig)
         log.info('[cw][equip-refresh] 双键已刷新:owned=%d 伴随键=%d',

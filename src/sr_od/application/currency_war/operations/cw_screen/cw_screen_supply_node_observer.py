@@ -1,11 +1,7 @@
 """补给节点画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
-
-模块级函数 :func:`observe_supply_node_screen` 是识别的底层函数——画面 op(``CwScreenSupplyNode``,同目录
-cw_screen_supply_node.py)的实机读链与画面观察器(``analyze_screen`` 在补给节点画面上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_node_obs``(``read_supply_frame``);
-本函数负责编排,和把读数写进状态容器。
-
-选卡、刷新是动作,留在画面 op 的决策节点。模拟后端下的读屏改道(``sim_or_live_observation``)也留在画面 op。
+模块级函数 observe_supply_node_screen 是识别的底层函数:画面 op(cw_screen_supply_node)的实机读链与
+画面观察器(analyze_screen 在补给节点画面上写状态的入口)调的都是它,识别只有这一段。
+选卡、刷新是动作,留在画面 op 的决策节点。
 """
 from __future__ import annotations
 
@@ -100,40 +96,9 @@ def observe_supply_node_screen(
         *,
         session: StrategySession | None,
 ) -> SupplyNodeObservation:
-    """从一张补给节点截图读出全部读数,并写进状态容器。
-
-    画面 op 的实机读链与画面观察器(``analyze_screen`` 在补给节点画面上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
-    调用方必须给已经确认在补给节点画面上的那一帧:本函数不等画面、不停光标、不截图、不点击。
-
-    它做两步:
-
-    1. 认一遍:调 :func:`read_supply_frame` 读各列选项、「剩余次数」、顶部节点条。
-    2. 上报(有对局上下文才做):
-       - 顶部节点条读出 (位面, 轮次) → 调 :func:`observe_node_anchor` 锚定本节点。补给节点有一种
-         「结算确认后直接弹出来、中间没有备战帧」的形态,这个节点条是它唯一的锚定识别标志点;
-         交回的处置标记放进观察载体。
-       - 读到选项 → 调 ``report_screen_supply_node_obs``:选项写 ``supply``、每列点击点写
-         ``supply_opts_xy``、剩余次数写
-         ``supply_refresh_left``,函数末尾顺带跑打捞人才库的条件检查。一列都没读到 → 什么都不写,
-         载荷照样交回但选项为空(画面 op 收到以后零点击结束这次访问,交回主循环重新认画面——
-         选卡确认不可逆,不盲选)。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
-
-    写门 = 「有 session 就写」,容器取口 :func:`gs_of_ctx`(优先 ``ctx.cw_match.gs``,缺省时按 session
-    惰性建旁表容器)。有 session 但 ``gs`` 没填的直构场景也会写(旁表容器);生产漏斗在装配口
-    绑好 ``gs``,同一实例。节点条的轮次上限从同一个容器里取(各位面的节点序列)。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-
-    Returns:
-        观察载体:读数、锚定处置标记、上报用的载荷。选项读缺看 ``options_unread``。
+    """从一张补给节点截图读出全部读数并写进状态容器;画面 op 的实机读链与画面观察器调的都是它。
+    调用方必须给已确认在补给节点画面上的那一帧,本函数不等画面、不停光标、不截图、不点击;screen = 画面(RGB,1920×1080);session None = 没有对局上下文。
+    有对局上下文才写:节点条锚定,选项写 supply、supply_opts_xy、supply_refresh_left;一列都没读 → 什么都不写,载荷选项为空;历史图同无上下文,只读不写。
     """
     if session is not None and not frame_is_live():
         session = None
