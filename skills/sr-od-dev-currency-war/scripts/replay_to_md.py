@@ -137,6 +137,9 @@ class Action:
     #: 标题行下、状态变化表前。空 = 无遥测/未匹配,零差异)
     basis: list[DecisionRecord] = field(default_factory=list)
     deltas: list[Delta] = field(default_factory=list)
+    #: 回执行所在的运行段(行 run_id,空串照记):动作级策略依据按 (run_id, dtag) 找
+    #: 记录——续打的一段里策略实例重建、决策序号从头数,两段的 dtag 会同值
+    run_id: str = ''
 
 
 @dataclass
@@ -199,13 +202,35 @@ class Section:
 
 
 @dataclass
+class Segment:
+    """一个运行段:流水里同一个 run_id 的连续行(续打的一局有两段以上)。
+
+    段内自成「开局 → 节点章 → 未归节」;跨段的同一个节点(续打时对局状态是重建的,
+    节点序位会和前一段重叠)各归各段,不混进同一个章。
+    """
+
+    run_id: str
+    start_ts: Any = None
+    end_ts: Any = None
+    #: 这一段里最后一条 match_final 行载荷;None = 这一段没有局终行
+    final: dict[str, Any] | None = None
+    sections: list[Section] = field(default_factory=list)
+    annex_unattached: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Report:
-    """渲染中间表示顶层(pipeline §6)。"""
+    """渲染中间表示顶层(pipeline §6)。
+
+    ``sections`` / ``annex_unattached`` = 各运行段的依次拼接(单段档案与分段前同形);
+    ``segments`` = 按运行段分开的那一份,多段时按段渲染。
+    """
 
     meta: list[tuple[str, Any]] = field(default_factory=list)
     stats: JournalReadStats = field(default_factory=JournalReadStats)
     sections: list[Section] = field(default_factory=list)
     annex_unattached: list[str] = field(default_factory=list)
+    segments: list[Segment] = field(default_factory=list)
     #: 策略遥测索引(None = 功能关闭:无文件/零记录,局头不加行)
     strategy: StrategyTelemetry | None = None
 
@@ -226,20 +251,24 @@ class DecisionRecord:
     emitted_reason: str
     emitted_route_tag: str
     payload: dict[str, Any]       # 策略载荷(渲染器不解释语义)
+    #: 信封 run_id(与 dtag 一起做动作级索引键;空串 = 信封没写,按全部运行段找)
+    run_id: str = ''
 
 
 @dataclass
 class StrategyTelemetry:
     """策略遥测索引(发现+加载+run 过滤后的 join 面)。
 
-    ``by_dtag`` = 动作级索引(回执 dtag → record,重复 dtag 首现优先);
+    ``by_dtag`` = 动作级索引,键 = (run_id, dtag),同键首现优先——dtag = 策略 id 加
+    决策序号,序号是策略实例上的计数器,续打前重启服务会重建实例、第二段从头数,与第一段
+    同值;带上 run_id 才分得开两段;
     ``by_chapter`` = 章级索引,键 = (entry, plane, round_num),值按 dseq 序
     (同键多章 FIFO 分配源;render-assembly §3);``unattached`` 由 join 收尾
     回填 = 未归属记录(node=null/无归属章,局头「未归属 M 条」计数面)。
     """
 
     records: list[DecisionRecord] = field(default_factory=list)
-    by_dtag: dict[str, DecisionRecord] = field(default_factory=dict)
+    by_dtag: dict[tuple[str, str], DecisionRecord] = field(default_factory=dict)
     by_chapter: dict[tuple[str, Any, Any], list[DecisionRecord]] = field(
         default_factory=dict)
     unattached: list[DecisionRecord] = field(default_factory=list)
@@ -1071,8 +1100,8 @@ def load_strategy_telemetry(path: Path,
     """加载遥测 jsonl(文件入参 = 单文件;目录 = 全部 *.jsonl)并建索引。
 
     逐行 json.loads、非法行跳过不致命;``envelope.run_id`` ∉ 本局运行段
-    (journal 行 run_id 集)的记录过滤丢弃(live 根多 run 段场景);按
-    dtag 建动作级索引、按 (entry, node) 建章级索引(值保加载序 = dseq 序,
+    (journal 行 run_id 集)的记录过滤丢弃(live 根多 run 段场景);按 (run_id, dtag)
+    建动作级索引、按 (entry, node) 建章级索引(值保加载序 = dseq 序,
     章级 FIFO 分配序)。"""
     tele = StrategyTelemetry()
     files = [path] if path.is_file() else sorted(path.glob('*.jsonl'))
@@ -1095,13 +1124,14 @@ def load_strategy_telemetry(path: Path,
             env = obj.get('envelope')
             if not isinstance(env, dict):
                 continue
-            if str(env.get('run_id') or '') not in run_ids:
+            run_id = str(env.get('run_id') or '')
+            if run_id not in run_ids:
                 continue
             dtag = str(env.get('dtag') or '')
             if not dtag:
                 continue
-            if dtag in tele.by_dtag:
-                continue   # 重复 dtag 首现优先(dseq 唯一,重复 = 落盘重放形态)
+            if (run_id, dtag) in tele.by_dtag:
+                continue   # 同运行段重复 dtag 首现优先(dseq 段内唯一,重复 = 落盘重放形态)
             emitted = env.get('emitted')
             em0 = (emitted[0] if isinstance(emitted, list) and emitted
                    and isinstance(emitted[0], dict) else {})
@@ -1115,10 +1145,11 @@ def load_strategy_telemetry(path: Path,
                 emitted_op=str(em0.get('op') or ''),
                 emitted_reason=str(em0.get('reason') or ''),
                 emitted_route_tag=str(em0.get('route_tag') or ''),
-                payload=payload if isinstance(payload, dict) else {})
+                payload=payload if isinstance(payload, dict) else {},
+                run_id=run_id)
             seq += 1
             tele.records.append(rec)
-            tele.by_dtag[dtag] = rec
+            tele.by_dtag[(run_id, dtag)] = rec
             if rec.node is not None:
                 key = (rec.entry, rec.node.get('plane'),
                        rec.node.get('round_num'))
@@ -1131,16 +1162,27 @@ def load_strategy_telemetry(path: Path,
 # ---------------------------------------------------------------------------
 
 
+def _sections_of_run(report: Report, run_id: str) -> list[Section]:
+    """某个运行段的章组(多段档案按段分开找章:两段的节点序位会重叠);``run_id``
+    为空、或档案没有这个运行段 → 全部章组(单段档案与信封没写 run_id 的记录同现状)。"""
+    if run_id:
+        for seg in report.segments:
+            if seg.run_id == run_id:
+                return seg.sections
+    return report.sections
+
+
 def _target_chapters(report: Report, entry: str, plane: Any,
-                     rnd: Any) -> list[Screen]:
+                     rnd: Any, run_id: str = '') -> list[Screen]:
     """(entry, node) → 候选章(章首现序):节点组 (plane, round_num) 匹配 ×
     章键(ENTRY_SCREEN_MAP)匹配。同 title 章相邻合并不影响多实例——
-    备战→商店→备战是三次独立访问,FIFO 按章首现序分配。"""
+    备战→商店→备战是三次独立访问,FIFO 按章首现序分配。
+    ``run_id`` 非空 = 只在它那个运行段的章组里找(多段档案不串段)。"""
     title = ENTRY_SCREEN_MAP.get(entry)
     if not title:
         return []
     out: list[Screen] = []
-    for sec in report.sections:
+    for sec in _sections_of_run(report, run_id):
         if (sec.node is None or sec.node.plane != plane
                 or sec.node.round != rnd):
             continue
@@ -1168,7 +1210,7 @@ def _join_strategy_telemetry(report: Report, tele: StrategyTelemetry) -> None:
                     dtag = str(rcpt.get('dtag') or '')
                     if not dtag:
                         continue   # 无 dtag 回执跳过
-                    rec = tele.by_dtag.get(dtag)
+                    rec = tele.by_dtag.get((act.run_id, dtag))
                     if rec is None or rec.load_seq in consumed:
                         continue   # 陈旧 dtag 无 record = 无依据
                     consumed.add(rec.load_seq)
@@ -1187,17 +1229,22 @@ def _join_strategy_telemetry(report: Report, tele: StrategyTelemetry) -> None:
             continue
         # strict=False 语义 = 章数与记录数可不等:记录多出章数(截断形态)
         # 的余量留未消费 → 未归属计数面;章多出记录 = 多余章无依据。
-        for rec, scr in zip(pending, _target_chapters(report, entry,
-                                                      plane, rnd),
-                            strict=False):
-            consumed.add(rec.load_seq)
-            scr.strategy_records.append(rec)
+        # 同一个 (entry, node) 键下可能混着两个运行段的记录(续打时节点序位
+        # 重叠):按运行段分开,各段对自己的章做 FIFO 分配。
+        by_run: dict[str, list[DecisionRecord]] = {}
+        for r in pending:
+            by_run.setdefault(r.run_id, []).append(r)
+        for run_id, run_recs in by_run.items():
+            chapters = _target_chapters(report, entry, plane, rnd, run_id)
+            for rec, scr in zip(run_recs, chapters, strict=False):
+                consumed.add(rec.load_seq)
+                scr.strategy_records.append(rec)
     for rec in tele.records:
         if rec.load_seq in consumed or rec.entry not in _ACTION_JOIN_ENTRIES:
             continue
         node = rec.node or {}
         chapters = _target_chapters(report, rec.entry, node.get('plane'),
-                                    node.get('round_num'))
+                                    node.get('round_num'), rec.run_id)
         if not chapters:
             continue   # 无归属章 → 未归属计数面
         consumed.add(rec.load_seq)
@@ -1674,7 +1721,7 @@ def _consume_row_into_chapter(row: dict[str, Any], scr: Screen, opened: bool,
                      reason=str(rec.get('reason') or ''),
                      detail=str(rec.get('detail') or ''),
                      screen=rscreen, extra=extra,
-                     chain=[rec])
+                     chain=[rec], run_id=str(row.get('run_id') or ''))
         target.actions.append(act)
         # 因果差分入账:本动作的效果写入(logic_action 家族)先于其回执
         # 落盘,此刻缓冲区 = 自上一回执以来的效果 → 尽数入本节
@@ -2075,11 +2122,39 @@ def _entry_tables(entry: list[tuple[str, Any]], entry_fields: tuple[str, ...]
 # ---------------------------------------------------------------------------
 
 
+def _split_runs(ordered: list[dict[str, Any]]
+                ) -> list[tuple[str, list[tuple[int, dict[str, Any]]]]]:
+    """按 run_id 把按时间排好序的行切成连续的运行段,返回 (run_id, [(全局行号, 行), ...])。
+
+    run_id 为空的行并入它前一行所在的段;段首就是空的,等后一行定了段再并进去。
+    整份流水的 run_id 都空 = 只有一段,run_id 记空串。单段档案与分段前的分组完全一样。
+    """
+    segs: list[tuple[str, list[tuple[int, dict[str, Any]]]]] = []
+    leading: list[tuple[int, dict[str, Any]]] = []
+    for i, r in enumerate(ordered):
+        rid = str(r.get('run_id') or '')
+        if not rid:
+            if segs:
+                segs[-1][1].append((i, r))
+            else:
+                leading.append((i, r))
+            continue
+        if not segs or segs[-1][0] != rid:
+            segs.append((rid, leading))
+            leading = []
+        segs[-1][1].append((i, r))
+    if leading:
+        segs.append(('', leading))
+    return segs
+
+
 def build_report(rows: list[dict[str, Any]], stats: JournalReadStats, *,
                  game_id: str, archive: dict[str, Any] | None = None,
                  strategy: StrategyTelemetry | None = None) -> Report:
     """排序行 → 渲染中间表示(纯函数,零文件 IO)。
 
+    先按运行段切(续打的合并档案有两个 run_id),段内再分「开局 → 节点组 → 未归节」;
+    局头的终局取最后一段的终局行。
     ``strategy`` = 已加载遥测索引(None/records 空 = 功能关闭);章组建完
     后跑两级 join(join 依赖最终章结构)。"""
     report = Report(stats=stats)
@@ -2089,12 +2164,14 @@ def build_report(rows: list[dict[str, Any]], stats: JournalReadStats, *,
         rid = str(r.get('run_id') or '')
         if rid and rid not in runs:
             runs.append(rid)
+    segs = _split_runs(ordered)
+    # 局头的终局键取最后一段的终局行:后一段漏写时不拿前一段的冒充
+    final = (_match_final_of([r for _i, r in segs[-1][1]]) if segs else {})
     report.meta = [
         ('game_id', game_id), ('runs', runs), ('start_ts',
                                                ordered[0].get('ts') if ordered else ''),
         ('end_ts', ordered[-1].get('ts') if ordered else ''),
     ]
-    final = _match_final_of(ordered)
     for key, src in (('code_commit', 'code_commit'),
                      ('registry_fingerprint', 'registry_fingerprint'),
                      ('final_type', 'final_type'), ('final_plane', 'plane'),
@@ -2102,6 +2179,8 @@ def build_report(rows: list[dict[str, Any]], stats: JournalReadStats, *,
                      ('final_gold', 'gold'),
                      ('final_duration_s', 'duration_s')):
         report.meta.append((key, final.get(src) if final else None))
+    if len(segs) > 1 and not final:
+        report.meta.append(('no_final_note', '末段无局终行'))
     if archive is not None and str(archive.get('continuity_note') or ''):
         report.meta.append(('continuity_note', archive['continuity_note']))
 
@@ -2112,38 +2191,45 @@ def build_report(rows: list[dict[str, Any]], stats: JournalReadStats, *,
         return report
     prev_of = _precompute_prevs(ordered)
     board = _BoardDeriver(_precompute_prev_boards(ordered))
-    first_node_idx = len(ordered)
-    for i, r in enumerate(ordered):
-        if node_key_of(r) is not None:
-            first_node_idx = i
-            break
     # 组收集保留全局行序 idx(_precompute_prevs 前值链的键坐标系)
-    open_rows: list[tuple[int, dict[str, Any]]] = []
-    node_map: dict[tuple[int, int], list[tuple[int, dict[str, Any]]]] = {}
-    unattached: list[tuple[int, dict[str, Any]]] = []
-    for i, r in enumerate(ordered):
-        key = node_key_of(r)
-        if key is not None:
-            node_map.setdefault(key, []).append((i, r))
-        elif i < first_node_idx:
-            open_rows.append((i, r))
-        elif has_screen_evidence(r):
-            unattached.append((i, r))
-        else:
-            report.annex_unattached.append(_annex_brief(r))
-    if open_rows:
-        report.sections.append(
-            _build_section('open', None, open_rows, prev_of, board))
-    for key in sorted(node_map):
-        grp = node_map[key]
-        kind_raw = node_kind_of(grp[0][1])  # kind 钉死组内首行(pipeline §2)
-        node = NodeInfo(plane=key[0], round=key[1],
-                        kind_cn=NODE_KIND_CN.get(kind_raw, kind_raw or '?'))
-        report.sections.append(
-            _build_section('node', node, grp, prev_of, board))
-    if unattached:
-        report.sections.append(
-            _build_section('unattached', None, unattached, prev_of, board))
+    for run_id, seg_rows in segs:
+        seg = Segment(run_id=run_id, start_ts=seg_rows[0][1].get('ts'),
+                      end_ts=seg_rows[-1][1].get('ts'),
+                      final=_match_final_of([r for _i, r in seg_rows]) or None)
+        first_node_idx = len(ordered)
+        for i, r in seg_rows:
+            if node_key_of(r) is not None:
+                first_node_idx = i
+                break
+        open_rows: list[tuple[int, dict[str, Any]]] = []
+        node_map: dict[tuple[int, int], list[tuple[int, dict[str, Any]]]] = {}
+        unattached: list[tuple[int, dict[str, Any]]] = []
+        for i, r in seg_rows:
+            key = node_key_of(r)
+            if key is not None:
+                node_map.setdefault(key, []).append((i, r))
+            elif i < first_node_idx:
+                open_rows.append((i, r))
+            elif has_screen_evidence(r):
+                unattached.append((i, r))
+            else:
+                seg.annex_unattached.append(_annex_brief(r))
+        if open_rows:
+            seg.sections.append(
+                _build_section('open', None, open_rows, prev_of, board))
+        for key in sorted(node_map):
+            grp = node_map[key]
+            kind_raw = node_kind_of(grp[0][1])  # kind 钉死组内首行(pipeline §2)
+            node = NodeInfo(plane=key[0], round=key[1],
+                            kind_cn=NODE_KIND_CN.get(kind_raw, kind_raw or '?'))
+            seg.sections.append(
+                _build_section('node', node, grp, prev_of, board))
+        if unattached:
+            seg.sections.append(
+                _build_section('unattached', None, unattached, prev_of, board))
+        report.segments.append(seg)
+        report.sections.extend(seg.sections)
+        report.annex_unattached.extend(seg.annex_unattached)
     if strategy is not None:
         report.strategy = strategy
         _join_strategy_telemetry(report, strategy)
@@ -2265,7 +2351,7 @@ def _kv_meta_lines(report: Report) -> list[str]:
                    f" 金 {m.get('final_gold') if m.get('final_gold') is not None else '—'}"
                    f" 时长 {dur_s}")
     else:
-        out.append('- 终局: —(无局终行)')
+        out.append(f"- 终局: —({m.get('no_final_note') or '无局终行'})")
     st = report.stats
     if st.total_skipped == 0 and st.byte_repair_lines == 0:
         out.append('- 数据完整性: 无')
@@ -2414,15 +2500,10 @@ def _render_screen(prefix: str, scr: Screen) -> list[str]:
     return out
 
 
-def render_markdown(report: Report) -> str:
-    """中间表示 → markdown 全文(render-spec §1 骨架)。"""
-    gid = next((v for k, v in report.meta if k == 'game_id'), '?')
-    parts = [f'# 货币战争复盘 {gid}', '', '## 局头', '']
-    parts += _kv_meta_lines(report)
-    parts.append('')
-    if not report.sections and not report.annex_unattached:
-        parts += ['> 无渲染行(journal 空或被 --run 过滤)。', '']
-    for sec in report.sections:
+def _render_sections(sections: list[Section]) -> list[str]:
+    """章组逐个渲染(开局组 → 节点组 → 未归节组;标题层级 = 单段档案的层级)。"""
+    parts: list[str] = []
+    for sec in sections:
         if sec.kind == 'open':
             if not sec.screens and not sec.opening_notes:
                 continue
@@ -2444,10 +2525,66 @@ def render_markdown(report: Report) -> str:
             parts += ['## 未归节', '']
             for scr in sec.screens:
                 parts += _render_screen('未归节', scr)
-    if report.annex_unattached:
-        parts += ['## 未归行', '']
-        parts += [f'- {a}' for a in report.annex_unattached]
-        parts.append('')
+    return parts
+
+
+def _demote_headings(lines: list[str]) -> list[str]:
+    """段内标题各降一级:多段档案的段标题占二级,开局 / 节点 / 画面 / 动作依次下移一级。"""
+    out: list[str] = []
+    for line in lines:
+        depth = len(line) - len(line.lstrip('#'))
+        out.append('#' + line if 1 <= depth <= 5 and line[depth:depth + 1] == ' '
+                   else line)
+    return out
+
+
+def _hhmm(ts: Any) -> str:
+    """时间戳里的「时:分」(取不到就原样显示)。"""
+    s = str(ts or '—')
+    pos = s.find('T')
+    if pos >= 0 and len(s) >= pos + 6:
+        return s[pos + 1:pos + 6]
+    return s
+
+
+def _segment_final_brief(seg: Segment) -> str:
+    """这一段的终局一句:「中止: stopped, 位面 2 轮 3」/「终局: loss, 位面 3 轮 6」/
+    「无局终行」。"""
+    fin = seg.final
+    if not fin:
+        return '无局终行'
+    kind = str(fin.get('final_type') or '—')
+    head = f'中止: {kind}' if kind in ('stopped', 'abandoned') else f'终局: {kind}'
+    plane, rnd = fin.get('plane'), fin.get('round_num')
+    if plane is not None and rnd is not None:
+        head += f', 位面 {plane} 轮 {rnd}'
+    return head
+
+
+def render_markdown(report: Report) -> str:
+    """中间表示 → markdown 全文(render-spec §1 骨架;多段档案按运行段分段)。"""
+    gid = next((v for k, v in report.meta if k == 'game_id'), '?')
+    parts = [f'# 货币战争复盘 {gid}', '', '## 局头', '']
+    parts += _kv_meta_lines(report)
+    parts.append('')
+    if not report.sections and not report.annex_unattached:
+        parts += ['> 无渲染行(journal 空或被 --run 过滤)。', '']
+    if len(report.segments) > 1:
+        # 多段(续打的合并档案):每段一个二级标题,段内的章组与未归行跟在它下面
+        for no, seg in enumerate(report.segments, 1):
+            parts += [f'## 运行段 {no}  {seg.run_id} ({_hhmm(seg.start_ts)} ~ '
+                      f'{_hhmm(seg.end_ts)}, {_segment_final_brief(seg)})', '']
+            parts += _demote_headings(_render_sections(seg.sections))
+            if seg.annex_unattached:
+                parts += _demote_headings(
+                    ['## 未归行', ''] + [f'- {a}' for a in seg.annex_unattached]
+                    + [''])
+    else:
+        parts += _render_sections(report.sections)
+        if report.annex_unattached:
+            parts += ['## 未归行', '']
+            parts += [f'- {a}' for a in report.annex_unattached]
+            parts.append('')
     parts += ['## 复盘者附加', '']
     return '\n'.join(parts) + '\n'
 
