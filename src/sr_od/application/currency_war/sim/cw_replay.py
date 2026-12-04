@@ -12,8 +12,10 @@ _rebuild_state/_restore_session/--diff 分歧对比/意向 latch 回读/执行�
 
 用法:
   uv run python -m sr_od.application.currency_war.sim.cw_replay \
-      [--run ID] [--rounds N]
+      [--run ID] [--rounds N] [--dir <状态流水目录>]
   不传 --run:回放全部 run(按轮键排序跨局遍历,打警示头)。
+  不传 --dir:读实时目录(对局运行时写状态流水的地方);传了读该目录下的
+  ``state/journal.jsonl``(例:存量对局档案物化出来的目录)。
 
 ⚠️ 结论边界(判读语义,切源后如实申报):
 - **意向/终局阵容锁定的冷启动**:策略态(意向 latch/锁定配方对/经验期望账本)
@@ -26,6 +28,7 @@ _rebuild_state/_restore_session/--diff 分歧对比/意向 latch 回读/执行�
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
@@ -51,7 +54,8 @@ def _fmt(actions: list) -> str:
     for a in actions:
         t = type(a).__name__
         if t == 'CwActionBuyCardParam':
-            parts.append(f"Buy({a.card.name})")
+            # 买牌打槽号与牌名(牌名取提案时的 expect;参数只带槽位)
+            parts.append(f"Buy(槽{a.slot} {a.expect})")
         elif t in ('CwActionLevelUpParam', 'CwActionLevelUpShopParam'):
             # 按动作名字符串分发(历史 journal 重放不依赖词表类型已登记;
             # LevelUpShop 双类型已退役,旧名仅历史数据兼容面)
@@ -70,10 +74,14 @@ def main() -> None:
     args = sys.argv[1:]
     run_id = ''
     rounds = 0
+    replay_dir: Path | None = None
     i = 0
     while i < len(args):
         if args[i] == '--run':
             run_id = args[i + 1]
+            i += 2
+        elif args[i] == '--dir':
+            replay_dir = Path(args[i + 1])
             i += 2
         elif args[i] == '--rounds':
             rounds = int(args[i + 1])
@@ -86,7 +94,7 @@ def main() -> None:
     from sr_od.application.currency_war.strategies.impl.mandate_v1.bridge import (
         MandateV1Strategy,
     )
-    rows = read_journal(DEFAULT_REPLAY_DIR)
+    rows = read_journal(replay_dir if replay_dir is not None else DEFAULT_REPLAY_DIR)
     snaps = round_state_snapshots(rows, run_id)
     if not run_id:
         runs = {k[0] for k in snaps}

@@ -39,7 +39,6 @@ from typing import TYPE_CHECKING
 from one_dragon.base.geometry.point import Point
 from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
-    shop_payload_content_cards,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionBuyCardParam,
@@ -136,10 +135,8 @@ def guard_proposal_vs_expected(action: Action, state: GameState) -> None:
     提案动作引用的对象在期望态中确实存在且未被消费——防策略器算术 bug
     (单动作循环下期望态每动作后即更新,此属天然成立;断言炸出 = 策略器
     bug,禁静默跳过)。覆盖面:CwActionSellBenchParam 的槽位占用与 expect 名一致性;
-    CwActionBuyCardParam 的所购牌名在期望态店中(已买走/陈旧快照牌再提案 = 跨代际
-    提案,炸出;未识别牌 name 空 = 无名可对,跳过名断言交未识别面处理;
-    满栏 merge 买的「一击多张」豁免属 expected-vs-主域双源豁免,
-    本断言不受豁免——提案时点牌仍在店中,名恒可对)。
+    CwActionBuyCardParam 的 expect 非空时,所指向槽里现在的牌名 = expect(过期提案
+    = 刷新后仍按旧帧买,槽里已换成别的牌,炸出;expect 为空 = 调用方不校验)。
     """
     # 状态容器读口在函数顶导入:函数体内任何位置的 import 语句都会
     # 把名字绑定为全函数局部变量——曾放 CwActionBuyCardParam 分支内,CwActionSellBenchParam 分支
@@ -154,15 +151,14 @@ def guard_proposal_vs_expected(action: Action, state: GameState) -> None:
         bench_view_slots_of,
     )
     if isinstance(action, CwActionBuyCardParam):
-        _name = action.card.name or ''
-        _payload = state.shop.value
-        if _name and not any((c.name or '') == _name
-                             for c in shop_payload_content_cards(_payload)):
+        if not action.expect:
+            return
+        _actual = action.card_of(state).name or ''
+        if _actual != action.expect:
             raise AssertionError(
-                f'[cw-shop][guard] CwActionBuyCardParam 提案牌不在期望态店中:'
-                f'name={_name!r} cost={action.card.cost} '
-                f'shop={[(c.name or "") for c in shop_payload_content_cards(_payload)]}'
-                '(策略器 bug:跨代际/已消费提案)')
+                f'[cw-shop][guard] CwActionBuyCardParam 提案槽里的牌与提案时不一致:'
+                f'slot={action.slot} expect={action.expect!r} 实际={_actual!r}'
+                '(策略器 bug:过期提案——刷新后仍按旧帧买)')
         return
     if isinstance(action, CwActionSellBenchParam):
         _slots = bench_view_slots_of(state)

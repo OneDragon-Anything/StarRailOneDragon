@@ -53,6 +53,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 # ===== 旧路径转发(过渡 shim)=====
 # 共享词汇已迁入语义宿主;下列 import 同时是本模块自身运行时的
@@ -96,6 +97,14 @@ from sr_od.application.currency_war.kernel.cw_merge_simulate import (  # noqa: E
 from sr_od.application.currency_war.kernel.cw_run_allocator import (  # noqa: E402
     MatchOutcome,  # noqa: F401
 )
+
+if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_game_state import (
+        GameState,
+    )
+    from sr_od.application.currency_war.kernel.cw_game_state import (
+        ShopCard as ContainerShopCard,
+    )
 
 
 @dataclass
@@ -166,10 +175,46 @@ class ShopCard:
 
 @dataclass
 class CwActionBuyCardParam:
-    card: ShopCard
+    """买牌:买商店牌行里第 ``slot`` 槽的那张牌。
+
+    ``expect`` = 代际防线:提案时那一槽的牌名,'' = 不校验。参数只带槽位以后,
+    提案指向的槽里换成别的牌也对得上,过期提案(刷新后仍按旧帧买)会直接买下槽里
+    现在的牌——这道防线靠它保住。策略生产点构造时传 ``expect=牌名``,agent 不传。
+    """
+
+    # [索引定义] 坐标系: 商店牌行物理槽位 1-5(1 基;= 状态容器 shop 牌面 cards
+    #            下标 + 1,与 screen_info「商店牌-N」area 序、读屏回执 shop_cards[].slot
+    #            同基);
+    #            取值时机: 生成期快照(策略提案帧 / agent 读屏帧;执行期按 expect
+    #            重校验牌名,空槽或认不出时断言)。
+    slot: int
+    # [索引定义] 防线字段: 提案时目标槽的牌名('' = 不校验);
+    #            写入端: 策略生产点 strategies/impl/mandate_v1/shop.py::_emit_buy
+    #            (传牌名);agent 直调不传。
+    expect: str = ''
     reason: str = ''   # 买入分类(① 账本 reason 单一源;line/bridge_seed/p2_core/pair/engine/board_focus/emergency/swap/plan;''=旧调用未标)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionBuyCardParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
+    def card_of(self, gs: GameState) -> ContainerShopCard:
+        """被买的牌 = 对局状态商店牌面里第 ``slot`` 槽的内容牌。
+
+        定位一律以位置为准,牌对象自带的 ``slot`` 属性不校验(快照恢复路径读旧扁平
+        卡字典时它可能是 0 或过期值)。空槽、认不出的槽、越界 → 断言(调用方零点击)。
+        返回的是状态容器版的牌对象(读屏产出的帧版牌进对局状态前已转换)。
+        """
+        payload = gs.shop.value
+        slots = payload.cards if payload is not None else []
+        slot = int(self.slot)
+        target = slots[slot - 1] if 1 <= slot <= len(slots) else None
+        if target is None or target.kind != 'content' or target.card is None:
+            raise AssertionError(f'商店牌槽 {slot} 没有可买的牌(空槽 / 认不出 / 越界)')
+        return target.card
 
 
 @dataclass

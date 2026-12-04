@@ -342,10 +342,6 @@ class MandateV1Strategy(CwFlowStrategy):
         _sig = ChannelSig(family='logic_action', actor='MandateV1Strategy',
                           mode='compute',
                           group_id=f'act:MandateV1Strategy@{gs.write_seq + 1}')
-        # 本访问已买件(carried 融合:R2-N1 刚买件首卖偏好;驱动器在循环
-        # 内登记,与生产执行侧同一载体)。状态宿主 = self.state(终态契约
-        #impl 层;与旧 state_of(session) 同一对象,过渡桥)。
-        self.state.cw4_visit_bought_names = []
         # 段序号置位(驱动器商店 visit 入口;生产对应位 =
         # 商店画面 op 观察 node,一并推进):visit = 腾席拒绝结论的输入不
         # 变性段,入口 +1 使上一 visit/上一域残留 token/标志按序号不等失效。
@@ -355,8 +351,6 @@ class MandateV1Strategy(CwFlowStrategy):
             a = self.decide_shop_action()   # 零参单动作核(终态契约 §2.1)
             if isinstance(a, cw_state.CwActionCloseShopParam):
                 return out
-            if isinstance(a, (cw_state.CwActionBuyCardParam,)):
-                self.state.cw4_visit_bought_names.append(a.card.name or '')
             out.append(a)
             # 续段 token 写入(驱动器位):驱动器采纳并
             # append = 动作确认执行(终结 op 由消费侧执行后重观察,其执行

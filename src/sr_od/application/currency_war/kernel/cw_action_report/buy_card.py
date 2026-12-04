@@ -33,8 +33,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 
 def report_action_buy_card_param(gs: GameState, param: Any, sig: ChannelSig,
                                  executed: ShopActionExecuted | None = None) -> LogicOutcome:
-    """买牌上报:gold −单价×(k−免费张数) + bench 落位 + 合成连锁 + payload −k
-    ((name, star) 计数)+ 免费购买闸(降本增效 uses 余量,按张计免
+    """买牌上报:gold −单价×(k−免费张数) + bench 落位 + 合成连锁 + payload 清槽
+    (先清 param.slot 那一槽,其余 k−1 张按 (name, star) 从左往右清)
+    + 免费购买闸(降本增效 uses 余量,按张计免
     min(k, 余量) 张,全免帧零金写)+ 购买翻星(策略卡购买翻星注册表落位星级判定,
     翻转只改 Unit 构造星,payload 匹配与 on_buy 持购买原星;applied 后
     置一次性标志位 best-effort)+ 升星分支整表覆盖(买前快照三件组基点,快照在
@@ -103,7 +104,8 @@ def report_action_buy_card_param(gs: GameState, param: Any, sig: ChannelSig,
             star=int(getattr(c, 'star', 1) or 1),
             cost_source=str(getattr(c, 'cost_source', '') or 'roster'))
 
-    card = param.card
+    # 牌取自对局状态里被点的那一槽(参数只带槽号;取不到可买的牌 = 断言)。
+    card = param.card_of(gs)
     name = str(getattr(card, 'name', '') or '')
     star = int(getattr(card, 'star', 1) or 1)
     # —— 购买翻星落位判定(「购买的下1个X费角色立刻升到N星」族,注册表
@@ -175,7 +177,14 @@ def report_action_buy_card_param(gs: GameState, param: Any, sig: ChannelSig,
         slots = list(payload.cards)
         while len(slots) < 5:
             slots.append(ShopSlot(kind='empty'))
+        # 清槽顺序:先清被点的那一槽(实机点的是第 N 槽,逻辑态就清第 N 槽——店里
+        # 同名牌〔含试用版与普通版同名牌〕时按名字清第一个匹配槽会让逻辑态与画面
+        # 不一致),其余 k−1 张再按 (name, star) 从左往右清。
         _left = k
+        _clicked = int(param.slot)
+        if 1 <= _clicked <= len(slots) and slots[_clicked - 1].kind == 'content':
+            slots[_clicked - 1] = ShopSlot(kind='empty')
+            _left -= 1
         for _i, s in enumerate(slots):
             if _left <= 0:
                 break

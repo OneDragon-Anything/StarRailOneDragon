@@ -138,7 +138,6 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionCloseShopParam,
     CwActionRefreshShopParam,
     CwActionSellBenchParam,
-    CwActionSellDeployedParam,
     ShopCard,
 )
 from sr_od.application.currency_war.strategies.impl.mandate_v1 import (
@@ -325,7 +324,6 @@ def _refresh_block_key(gs: GameState, gold: int, bench_used: int) -> tuple:
 def shop_unbought_reasons(gs: GameState,
                           comp: Comp | None,
                           k_members: tuple[str, ...],
-                          actions: list[Action],
                           ) -> dict[str, str]:
     """商店波未买牌拒因串(决策帧遥测字段 ``shop_rejects`` 的生产端)。
 
@@ -352,11 +350,9 @@ def shop_unbought_reasons(gs: GameState,
     transition-chars-retirement 迭代)——四键历史
     已停写不另清理,成员统一落 ``non_line``/``owned``。
 
-    口径 = 帧首静态快照 + 逐动作累积投影:金按已发出 CwActionBuyCardParam 总价扣减、\r
-    CwActionSellBenchParam/CwActionSellDeployedParam 的席与回金同步投影(修复:旧版只投影
-    金不投影席——M2 波内先买的成员占掉末席后,同波后续线内件被席闸跳过,
-    会被误标成 missing_no_path 而非 missing_bench_full,复盘归因失真)。
-    拒因串是判读线索,非审计账(精确门序以 shop_ev_*/m2_* 各计数键为准)。
+    口径 = 取值时刻的静态快照(金、席按对局状态现值;唯一调用方在访问动作
+    发出之前取值,没有已发出动作可投影)。拒因串是判读线索,非审计账
+    (精确门序以 shop_ev_*/m2_* 各计数键为准)。
     阵容为 None(K 空窗回退带)时成员分类不可得,统一 ``non_line``。
 
     语境声明:本函数的拒因语义(「金席俱足仍未发出
@@ -371,23 +367,10 @@ def shop_unbought_reasons(gs: GameState,
              | {d.char_id or '' for d in deployed})
     gold = gold_of(gs)
     bench_free = BENCH_CAPACITY - len(bench)
-    for a in actions:
-        if isinstance(a, CwActionBuyCardParam):
-            gold -= card_cost(a.card)
-            bench_free -= 1
-        elif isinstance(a, (CwActionSellBenchParam, CwActionSellDeployedParam)):
-            # 卖出投影:席释放 + 回金(CwActionSellBenchParam.income 缺失按 0 保守——
-            # 金低估只会把拒因推向 unaffordable 侧,不会造假 no_path)
-            bench_free += 1
-            income = getattr(a, 'income', None)
-            if income:
-                gold += income
-    bought_names = {a.card.name or '' for a in actions
-                    if isinstance(a, CwActionBuyCardParam)}
     out: dict[str, str] = {}
     for card in shop_payload_content_cards(gs.shop.value):
         name = card.name or ''
-        if not name or name in out or name in bought_names:
+        if not name or name in out:
             continue
         if name in k_members:
             if name in owned:
@@ -976,7 +959,7 @@ def decide_shop_action(gs: GameState, session: StrategySession,
             _count('p94_exemption_refuse')
     with contextlib.suppress(Exception):
         _st.cw4_shop_rejects = shop_unbought_reasons(
-            gs, k, obligation_members, [])
+            gs, k, obligation_members)
     _t3_protect = mandate.stall_protect_active(
         session, round_num_of(gs), counters=counters)
     _round_sold = mandate.round_sold_names(session, gs)
@@ -1025,6 +1008,16 @@ def decide_shop_action(gs: GameState, session: StrategySession,
         (读数协议记账层①:返利/返利+ 5 费计数——上报链不
         覆盖的单卡「X 动作时 +Y 金」型,双写账面与 gs.gold)。"""
         _buy_name = getattr(card, 'name', '') or ''
+        # 槽号按对象身份在对局状态商店牌面里的位置取(提案的牌就取自这份牌面;
+        # 取不到 = 策略器 bug)。不用牌对象自带的 slot 属性:快照恢复路径的旧扁平
+        # 卡字典不保证它与位置一致。
+        _slot = next((i + 1 for i, s in enumerate(gs.shop.value.cards)
+                      if s.kind == 'content' and s.card is card), None) \
+            if gs.shop.value is not None else None
+        if _slot is None:
+            raise AssertionError(
+                f'[cw-shop][emit] 买入牌不在对局状态商店牌面里:name={_buy_name!r}'
+                '(策略器 bug)')
         record_fresh_buy(session, gs, _buy_name)
         shop_sess.account_buy_companion_gold(gs, card)
         _mark_processing()
@@ -1046,7 +1039,8 @@ def decide_shop_action(gs: GameState, session: StrategySession,
                                     bench_entries_of(gs),
                                     _deployed_units_of(gs)) >= 2:
             sell_gate.consume_on_merge(session, _buy_name)
-            return CwActionBuyCardParam(card=card, reason=reason)
+            return CwActionBuyCardParam(slot=_slot, reason=reason,
+                                        expect=_buy_name)
         _cause = launch_cause
         if _cause is None:
             _cause = sell_gate.launch_cause_of(reason)
@@ -1077,7 +1071,8 @@ def decide_shop_action(gs: GameState, session: StrategySession,
                 plane=(gs.node.value.plane if gs.node.value is not None else None),
                 round_num=int(round_num_of(gs) or 1),
                 star=getattr(card, 'star', 1) or 1)
-        return CwActionBuyCardParam(card=card, reason=reason)
+        return CwActionBuyCardParam(slot=_slot, reason=reason,
+                                    expect=_buy_name)
 
     def _emit_sell_cand(cand, *, reason: str, counter_key: str) \
             -> CwActionSellBenchParam | None:

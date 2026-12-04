@@ -305,8 +305,6 @@ class StrategyState:
     #  对象;kernel swap 机器已随统一部署搜索退役。)
     # 素材滞留首见轮账(名 → 首见帧轮次)。
     cw4_stale_seen_rounds: dict = field(default_factory=dict)
-    # 本次商店访问已买名单(bridge 清账/op 落账跨层共享)。
-    cw4_visit_bought_names: list = field(default_factory=list)
     # 统一发出登记簿(窗口段载体):
     # 名 → (买因,登记轮),买因闭集 = sell_gate.LAUNCH_CAUSES。前身 =
     # T3 垫保簿(N3 闭环登记契约,名→轮 dict)——T3 簿与 ②(b) 压牌库簿

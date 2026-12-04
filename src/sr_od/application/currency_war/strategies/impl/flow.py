@@ -837,8 +837,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                         merge_buy_k,
                     )
                     _front, _back = deployed_rows_of(gs)
+                    _card = a.card_of(gs)
                     _k = max(1, merge_buy_k(
-                        a.card.name, a.card.star or 1, bench_entries_of(gs),
+                        _card.name, _card.star or 1, bench_entries_of(gs),
                         [d for d in (*_front, *_back) if d is not None],
                         shop_payload_content_cards(gs.shop.value)
                         if gs.shop.value is not None else []))

@@ -11,7 +11,7 @@
 方法(逐笔记账差分):
   败轮 N 的备战帧金 g(N) 与下一可读轮 N+1 的备战帧金 g(N+1) 之间,金流 =
   轮内动作净支出 + 卖金钩子 + 补发 + 利息。轮内动作自带金额字段
-  (CwActionBuyCardParam.card.cost / CwActionLevelUpParam.cost / CwActionLevelUpShopParam.cost / CwActionRefreshShopParam.cost),
+  (回执载荷 action.cost——买牌 / 买经验 / 刷新的花费 / CwActionLevelUpShopParam.cost),
   卖金走 exogenous.sell_income 钩子(choice.gold_delta,按 plane+round 归轮),
   CompTransaction 的卖也经该钩子入账。于是
       补发估算 = g(N+1) − g(N) + Σ支出 − Σ卖金 − 利息(g_settle),

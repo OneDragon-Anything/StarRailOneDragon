@@ -48,8 +48,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from sr_od.application.currency_war.kernel.cw_strategy_session import (
-        StrategySession,
+    from sr_od.application.currency_war.kernel.cw_game_state import (
+        GameState,
     )
 
 #: 预算闸拒因键(单一面;调用侧计数消费,禁第二字面量)。
@@ -58,11 +58,12 @@ GATE_BLOCKED_REASON: str = 'launch_arbitrage_budget_blocked'
 KEY_GATE_BLOCKS: str = 'launch_arbitrage_gate_blocked'
 
 
-def launch_spend_cost(action) -> int:
+def launch_spend_cost(action, gs: GameState | None = None) -> int:
     """动作逻辑态成本(预算闸用;零新判据,成本字段随动作类单一来源)。
 
-    - CwActionBuyCardParam:``card.cost``(缺省 3 中费保守估,与评估栈 check_affordable
-      同口径);
+    - CwActionBuyCardParam:被买那张牌的费用,按槽位从对局状态商店牌面取
+      (``action.card_of(gs)``;费用读成 0 按 3 中费保守估,与评估栈 check_affordable
+      同口径);``gs`` 缺省 None 时只对非买牌动作有意义;
     - CwActionLevelUpParam:``cost`` 属性(策略器发出时写入的
       整批单击金;缺省 0 = 无成本动作不覆盖闸);
     - CwActionRefreshShopParam:``cost``(刷价现读随动作;缺省 0);
@@ -75,22 +76,22 @@ def launch_spend_cost(action) -> int:
         CwActionRefreshShopParam,
     )
     if isinstance(action, CwActionBuyCardParam):
-        return int(getattr(getattr(action, 'card', None), 'cost', 0) or 3)
+        return int(action.card_of(gs).cost or 3)
     if isinstance(action, (CwActionLevelUpParam, CwActionRefreshShopParam)):
         return int(getattr(action, 'cost', 0) or 0)
     return 0
 
 
 def launch_arbitration_gate(action, gold: int,
-                            session: StrategySession | None) -> tuple[bool, str]:
+                            gs: GameState | None = None) -> tuple[bool, str]:
     """单动作预算闸(Δ息=0 形:花后金位 ≥ g*;两面共用的判定核)。
 
-    判定式:``gold − launch_spend_cost(action) ≥ saturation_line(
-    cap_resolved_of_session(session))`` ——花穿利息线部分不适用(p70 边界 1),
+    判定式:``gold − launch_spend_cost(action, gs) ≥ saturation_line(
+    cap_resolved_of_session(gs))`` ——花穿利息线部分不适用(p70 边界 1),
     闸拒 = 该动作不执行(消费终止,非跳过续试:评估序 = 既有优先序,
     跳过高位动作改试低位 = 重排,违红线 5;消费机会用尽即收,方向保守)。
 
-    g* 每次闸检现读 session resolved 链(不缓存帧首值):判定与富余段/
+    g* 每次闸检现读对局状态 resolved 链(不缓存帧首值):判定与富余段/
     R1/R2 的 g* 同源同帧语义;cap 在动作发出帧内不变(利息帽覆写只随投资卡
     变,投资卡选择不在动作发出帧发生),现读仅为单一源纪律不为缓存规避。
 
@@ -101,9 +102,9 @@ def launch_arbitration_gate(action, gold: int,
         cap_resolved_of_session,
         saturation_line,
     )
-    cost = launch_spend_cost(action)
+    cost = launch_spend_cost(action, gs)
     if cost <= 0:
         return True, ''
-    if gold - cost >= saturation_line(cap_resolved_of_session(session)):
+    if gold - cost >= saturation_line(cap_resolved_of_session(gs)):
         return True, ''
     return False, GATE_BLOCKED_REASON

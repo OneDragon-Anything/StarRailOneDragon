@@ -272,7 +272,7 @@ def terminal_state_summary(st: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
-def serialize_action(action: Action) -> dict[str, Any]:
+def serialize_action(action: Action, *, card: Any = None) -> dict[str, Any]:
     """单 Action → JSON-safe dict(带 type 标签,便于复盘识别)。
 
     CwActionBuyCardParam 决策帧富化(观察层数据移交批,纯观测零行为):顶层平铺
@@ -287,6 +287,11 @@ def serialize_action(action: Action) -> dict[str, Any]:
     富化只加键不改既有键:旧读端(下钻 card.* 的 query_supply/
     query_economy)零波及,旧记录缺键 .get 兼容。
 
+    买牌参数只带槽位:``card`` = 调用方给的牌快照(上报会清掉被买的槽,快照须在
+    上报前取;动作 op 的回执这么传)。没给快照时 ``card`` 留空字典、``cost`` 记 0、
+    ``char_id`` 记空串(诚实留空,不猜)。输出键集与槽位化之前一致——
+    ``slot`` / ``expect`` 不进输出(读端按键取值,多一个键就是一处可见差异)。
+
     行级归一 ``reason`` 键(提取键序单一源 =
     ``ACTION_REASON_SOURCE_KEYS``):动作行统一附归因串,消费面
     (复盘骨架/归因下钻)不必逐动作类各认各的键。接入调用点 = 本函数
@@ -296,11 +301,14 @@ def serialize_action(action: Action) -> dict[str, Any]:
     d = _to_jsonable(action)
     d["__type__"] = type(action).__name__
     if isinstance(action, CwActionBuyCardParam):
-        d['cost'] = int(getattr(action.card, 'cost', 0) or 0)
+        for _k in ('slot', 'expect'):
+            d.pop(_k, None)
+        d['card'] = _to_jsonable(card) if card is not None else {}
+        d['cost'] = int(getattr(card, 'cost', 0) or 0)
         d['char_id'] = ''
         try:
             from sr_od.application.currency_war.data.cw_chars import get_char
-            _ch = get_char(str(getattr(action.card, 'name', '') or ''))
+            _ch = get_char(str(getattr(card, 'name', '') or ''))
             if _ch is not None:
                 d['char_id'] = str(_ch.name)
         except Exception:   # noqa: BLE001  观测 best-effort,不阻断落盘

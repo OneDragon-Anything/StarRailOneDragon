@@ -141,7 +141,7 @@ def _fmt_action(a: 'Action') -> str:
         CwActionSellBenchParam,
     )
     if isinstance(a, CwActionBuyCardParam):
-        return f'Buy({a.card.faction}/{a.card.name}/{a.card.cost})'
+        return f'Buy(slot{a.slot})'   # 牌名看回执载荷(执行后槽已清,这里不读牌)
     if isinstance(a, CwActionLevelUpParam):
         return f'LvUp({a.cost})'
     if isinstance(a, CwActionRefreshShopParam):
@@ -158,12 +158,7 @@ def apply_action_outcome(
         visit_actions: list) -> None:
     """执行结果落地门(调用环单一源;审查补办清单 C1 调用环级测试的承载体。
 
-    C1 语义 = 旧 return True 使期望账逻辑态与 tracked 实账分叉;应修-2 语义
-    = 已买集无条件追加使检出帧名污染 prefer_names/churn(审查补办审,
-;原清单为会话产物不入库,语义以此为准)。
-
-    未落地(_ok=False,如执行侧检出购买未生效)⇒ **两侧都不动**:不写逻辑态、
-    不入「已买」集(防检出帧名污染 prefer_names/churn,应修-2)。
+    未落地(_ok=False,如执行侧检出购买未生效)⇒ 不动任何账:不写逻辑态。
     状态容器逻辑态直写已随动作 op 重组并入各 op 自上报(op 内直调
     自己的上报函数,op-layer.md §1.2)——原非终结直写块(apply_shop_action_
     logic + 合成升星分支)删除 = 双记防线;终结跳写判断随 op 自覆盖不再需要。
@@ -175,12 +170,7 @@ def apply_action_outcome(
     ``_cur`` = 入口观察回执(plane/round 基准载体 =
     :class:`GameStateReadReceipt`,visit 内 plane/round 恒定不变)。
     """
-    from sr_od.application.currency_war.kernel.cw_vocab import (
-        CwActionBuyCardParam,
-    )
     visit_actions.append(action)
-    if _ok and isinstance(action, CwActionBuyCardParam) and action.card.name:
-        strategy_state_of(match.session).cw4_visit_bought_names.append(action.card.name)
 
 
 def accrue_release_spent(match: 'CurrencyWarMatch',
@@ -432,8 +422,6 @@ class CwScreenShop(CwOperation):
         except Exception:  # noqa: BLE001  遥测 best-effort(降级留痕)
             log.warning('[cw][shop] 店开帧预算披露覆写失败(降级保留 prep 值)',
                         exc_info=True)
-        # 本访问已买件(carried 融合:R2-N1 刚买件首卖偏好)访问级清零。
-        strategy_state_of(match.session).cw4_visit_bought_names = []
         # A2:target 由策略器状态管理(方向刷新写,内化)。
         _tc = getattr(strategy_state_of(match.session), 'target_comp', None)
         target_name = _tc.name if _tc is not None else ''
