@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import time
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from cv2.typing import MatLike
@@ -64,6 +65,9 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_observer impo
     find_area,
     is_screen,
 )
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_observer import (
+    is_screen as is_screen_direct,
+)
 from sr_od.context.frame_source import frame_is_live
 
 if TYPE_CHECKING:
@@ -96,7 +100,7 @@ def observe_prep_screen(
     find_area: Callable[[MatLike, str, str], bool],
     prev_spheres_raw: list | None = None,
     gold_reread: Callable[[], MatLike] | None = None,
-    is_screen: Callable[[MatLike, str], bool] = is_screen,
+    is_screen: Callable[[MatLike, str], bool] | None = None,
 ) -> tuple[PrepObservation, list]:
     """从一张备战画面截图读出全部读数,并写进状态容器。
 
@@ -143,6 +147,9 @@ def observe_prep_screen(
         ``(观察载体, 本帧的晶矿原始读数)``。晶矿原始读数存不存、存在哪,由调用方定。
     """
     obs = PrepObservation()
+    if is_screen is None:
+        # 缺省 = 按框架画面判定直查:框架判定带 ctx(三个参数),绑好再交给按两个参数用的读法
+        is_screen = partial(is_screen_direct, ctx)
     if session is not None and not frame_is_live():
         session = None
     # 轻段 → 认一遍:两段读法都在 obs 层(cw_observe_full);这里只编排、只写状态。
