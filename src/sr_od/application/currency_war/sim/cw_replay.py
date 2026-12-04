@@ -1,29 +1,8 @@
-"""决策回放 harness(journal 新账源,判读走新账)。
-
-用途:策略改动后,对**历史局的状态容器(GameState)真值帧**重放商店决策
-(decide_shop_screen 黑板接口),秒级看到「这个改动动了哪些决策、
-方向对不对」——验证成本从实跑 20-40min 压到秒级。
-
-数据源:state/journal.jsonl(统一 state 状态流水,行行自足)——按
-(run, plane, round) 取每轮最后一次写入的行内 state 快照,经
-:func:`restore_state_snapshot` 恢复进状态容器后决策。旧 decisions.jsonl
-源与其整帧重建/会话恢复面已停用(该流写入端已停写,读死数据;停用面 =
-_rebuild_state/_restore_session/--diff 分歧对比/意向 latch 回读/执行态可信位回读)。
-
-用法:
-  uv run python -m sr_od.application.currency_war.sim.cw_replay \
-      [--run ID] [--rounds N] [--dir <状态流水目录>]
-  不传 --run:回放全部 run(按轮键排序跨局遍历,打警示头)。
-  不传 --dir:读实时目录(对局运行时写状态流水的地方);传了读该目录下的
-  ``state/journal.jsonl``(例:存量对局档案物化出来的目录)。
-
-⚠️ 结论边界(判读语义,切源后如实申报):
-- **意向/终局阵容锁定的冷启动**:策略态(意向 latch/锁定配方对/经验期望账本)
-  不入状态流水,journal 源回放每轮全新创建 session——方向层按状态容器帧键
-  自驱,终局阵容锁定的延续性语义与实跑不可比;分支级(终局阵容锁定相关)决策对比需
-  旧格式语料 + 冻结快照 worktree(历史档案)。
-- 轮真值 = 该轮最后一次状态容器写入的快照(备战决策帧语境;战斗/结算
-  中间态不构成独立轮)。
+"""决策回放 harness:对历史局的 GameState 真值帧重放商店决策(decide_shop_screen),验证策略改动动了哪些决策。
+数据源 = state/journal.jsonl,按 (run, plane, round) 取每轮最后一次写入的 state 快照,经 restore_state_snapshot 恢复后走生产同路决策。
+用法:uv run python -m sr_od.application.currency_war.sim.cw_replay
+    [--run ID] [--rounds N] [--dir <状态流水目录>];不传 --run 回放全部 run,不传 --dir 读实时目录。
+⚠️ 策略态不入流水,每轮全新 session,终局阵容锁定的延续性语义与实跑不可比;轮真值 = 该轮最后一次状态容器写入的快照(战斗/结算中间态不算独立轮)。
 """
 from __future__ import annotations
 
@@ -57,8 +36,7 @@ def _fmt(actions: list) -> str:
             # 买牌打槽号与牌名(牌名取提案时的 expect;参数只带槽位)
             parts.append(f"Buy(槽{a.slot} {a.expect})")
         elif t in ('CwActionLevelUpParam', 'CwActionLevelUpShopParam'):
-            # 按动作名字符串分发(历史 journal 重放不依赖词表类型已登记;
-            # LevelUpShop 双类型已退役,旧名仅历史数据兼容面)
+            # 按类型名字符串分发:旧 journal 流水里有退役的 LevelUpShop 名,两名都认
             parts.append('LvUp')
         elif t == 'CwActionRefreshShopParam':
             parts.append('D')
@@ -89,8 +67,7 @@ def main() -> None:
         else:
             i += 1
 
-    # 单一策略分支 = mandate_v1(统一迁移裁决:与实机/sim 同源;
-    # decision_v2 字符串 = 历史档案别名,接受但同路)。
+    # 回放只走 mandate_v1(与实机/sim 同源);journal 里 decision_v2 是历史档案别名,同路接受
     from sr_od.application.currency_war.strategies.impl.mandate_v1.bridge import (
         MandateV1Strategy,
     )
@@ -110,9 +87,8 @@ def main() -> None:
         if rounds and n_done >= rounds:
             break
         rid, plane, rnd = key
-        # 每轮全新创建 session(策略态不入流水;判读边界见模块 docstring),
+        # 每轮全新创建 session(策略态不入流水,恢复不了;判读边界见模块 docstring),
         # 快照恢复进该 session 的状态容器后走生产同路决策。
-        # 终态契约 §2.1:策略器构造注入 cls(gs, config),每轮全新创建。
         sess = StrategySession()
         _cfg = _Cfg()
         gs: GameState = game_state_of(sess)
