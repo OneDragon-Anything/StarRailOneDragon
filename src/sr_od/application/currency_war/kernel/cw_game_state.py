@@ -262,6 +262,8 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
                                # payload 扩选项坐标字段 card_points/cash_point
                                # (选择坐标观察上报,op-layer.md §1.1);版本 1 =
                                # 契约扩员 12→15)
+    'train_shop': 1,          # 开拓商店三字段 train_shop_balance/train_shop_cards/train_shop_spent
+                               # (观察上报唯一写端;买商品、刷新两个动作 op 上报零写)
     'inventory': 1,         # equips/consumables/免战牌(〔勘误:免战牌权威版本=effect_inventory.remaining_uses——本域不含其字段〕)
     'spheres': 1,           # 晶矿(不占席)
     'ore_rewards': 1,       # 矿附着奖励域(
@@ -460,6 +462,9 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'box_card_names': ('货币战争-备战-武装箱选择', True),
     'box_card_names_xy': ('货币战争-备战-武装箱选择', True),
     'expert_invite': ('货币战争-备战-专家邀请函', True),
+    # 开拓商店商品池四槽(属屏 = 开拓商店面板;离屏即清。同屏的余额、累计消费进度
+    # 两个字段是跨帧存续的事实,不入映射)
+    'train_shop_cards': ('货币战争-备战-开拓商店', True),
     'tea_break_opts': ('货币战争-幕后茶歇', True),
     'tea_break_opts_xy': ('货币战争-幕后茶歇', True),
     'adventure_partner_name': ('货币战争-茶歇对话', True),
@@ -3821,6 +3826,23 @@ class GameState:
     # —— 专家邀请函槽(写端 = 画面 handler 写槽,消费 = flow 零参入口
     #    expert_invite)——
     expert_invite: Field[ExpertInvitePayload | None] = field(default_factory=Field)
+    # —— 开拓商店三字段(写端唯一 = 观察上报 kernel/cw_screen_report/train_shop.py;
+    #    零逻辑写端:买商品、刷新两个动作 op 上报零写,真值归下一帧观察覆盖——
+    #    买完补位是随机的,用确定推算写「待补位」会在下一帧观察制造假失配)——
+    # train_shop_balance = 开拓力余额;train_shop_spent = 本局累计消费进度(帕姆王
+    # 进度「N/500」的 N)。两个都是跨帧存续的事实,不入 _PAYLOAD_DOMAINS(同 gold);
+    # None = 这一局还没读到过,某一帧读不到就不写(沿用旧值)。
+    # [索引定义] train_shop_cards = 商品池,定长 4,下标 = 0 基画面物理槽序(左→右),
+    # 元素自带 1 基 slot = 画面档「商品卡-N」的 N(动作 op 按它换算点击点);
+    # 取值时机 = 本帧观察快照。元素 {slot, kind, card}:kind = content 商品 /
+    # refresh「全部刷新」/ unknown 认不出;card = {name, faction, cost, star, trial,
+    # item_type} 或 None——与给 agent 看的读数 shop_cards 同形(两面键集对得上)。
+    # 不存坐标:四个商品槽是画面档固定矩形,点击点由动作 op 按画面档直算,存坐标
+    # 等于开第二坐标源。面板是展示卡形态、或认不出形态时写 None(画面上没有
+    # 商品池,经 leave_screen);离屏清场经 _PAYLOAD_DOMAINS 登记。
+    train_shop_balance: Field[int | None] = field(default_factory=Field)
+    train_shop_cards: Field[list[dict] | None] = field(default_factory=Field)
+    train_shop_spent: Field[int | None] = field(default_factory=Field)
 
     # —— 三新画面观察域(幕后茶歇/茶歇对话/主角光环选择;选择族
     #    *_opts/*_opts_xy 伴随域家族先例,设计 =

@@ -575,6 +575,17 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='选项坐标伴随域(选择坐标观察上报):与名字域 adventure_card_opts '
               '同一次观察同帧同源写,零逻辑写端'),
+    # —— 开拓商店(bot 不用;买商品、刷新两个动作 op 上报零写)——
+    'train_shop_balance': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='开拓力余额读面,观察上报唯一写端,零逻辑写端'),
+    'train_shop_cards': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='开拓商店商品池四槽读面,观察上报唯一写端,零逻辑写端;'
+              '画面附加域,离屏清场'),
+    'train_shop_spent': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='本局累计消费进度读面,观察上报唯一写端,零逻辑写端'),
     'expert_invite': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='邀请函 payload 读面(§3.4 契约扩员),零逻辑写端'),
