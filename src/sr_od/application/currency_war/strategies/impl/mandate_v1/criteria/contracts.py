@@ -1,19 +1,7 @@
-"""cw4 判据契约层(assume-guarantee 纪律;2026-09-03 用户批准的组合性改进①)。
-
-单一源=本模块 ``CONTRACTS``(循同包 ``BYPASS_TABLE`` 先例:注册表 +
-静态完备性交叉核对测试)。缺陷背景:零刷新/arm1 两案均为「语境前提未被
-核验」类缺陷——r1 EV 输入字面量 ``None`` 绕过前提
-(ZERO_REFRESH_DIAG §4.1 实现缺口)、arm1 拿固定槽表常数当阈值域错位
-(ZERO_REFRESH_DIAG §4.2)。契约化 = 把每个判据的**语境前提**写成谓词级
-契约,接入调用处(entry.py / shop.py 判据消费位)经 ``ensure_contract``
-核验:前提不成立 ⇒ 该判据本帧**弃权**(不发出/不求值)+
-``criteria_contract_violation:<判据名>`` 计数——禁静默执行;fail-closed
-不抛异常不断局(谓词异常同判弃权)。契约层只加前提核验,**禁改判据
-数学**(判据本体函数零触碰)。
-
-覆盖外声明:换线判据族(should_switch/回锁窗/干旱计数/证据门影子评估)
-已删除(随候选-锁定制整体)(见 proof.py 停用申报),
-无行为接入调用遗留。
+"""cw4 判据契约层:每个判据的语境前提写成谓词级契约,注册于本模块 ``CONTRACTS``
+(键集由静态完备性测试与 criteria 公开函数交叉核对)。判据消费位(entry.py / shop.py)经
+``ensure_contract`` 核验:前提不成立 ⇒ 该判据本帧弃权 + ``criteria_contract_violation`` 计数,
+禁静默执行;fail-closed 不抛异常(谓词异常同判弃权)。契约层只加前提核验,禁改判据本体数学。
 """
 from __future__ import annotations
 
@@ -23,27 +11,11 @@ from dataclasses import dataclass, field
 
 @dataclass
 class ContractCtx:
-    """契约核验的决策帧上下文(消费点现读快照;谓词按需取字段)。
-
-    字段取值时机=判据消费点当帧现读(非生成期快照);缺失语义=
-    None(谓词按「语境前提是否成立」各自解读,不在此默认)。
-
-    - k_members:目标线 K 成员名元组(predicates.line_members 产物;
-      空/None=目标线未成型)。
-    - gold:决策帧金(消费位口径——商店波为支出后逻辑态金)。
-    - reserve:S 预留值(消费位现读,如 b_target 组装结果)。
-    - k_target:战略层产物 target_comp **原值**(k_projection 前提的
-      可核验派生输入,原声明位 ``k_none_domain_covered=True`` 改造)。
-    - k_fallback_available:K 回退供给是否在场(消费位从
-      v3_intention 在场性派生;缺供给帧=保守侧不回退,合法)。
-    - k_fallback_resolved:消费位**实解析**的回退成员集(单一源
-      cw_intention 调用的返回物;供给在场而解析为空 = 「回退字面量
-      空元组」复发形态,违例——两带均构造性非空,恒违例)。
-    - k_fallback_band:分带 token(cw_intention.k_empty_window_fallback
-      第二返回值直传,零第二派生)。值域 = p1_gap/p1_lock_band 两带
-      (换轴:旧 p2plus 位面带废除——未终局锁定帧过渡层照常活跃,
-      回退 = 见即买并集构造性非空)。None = 带未知,按保守期待
-      处置(空 = 违例)。
+    """契约核验的决策帧上下文:字段取值时机 = 判据消费点当帧现读(非生成期快照),缺失语义 = None
+    (由各前提谓词自行解读)。k_members 空/None = 目标线未成型;gold 在商店波为支出后逻辑态金;
+    reserve = S 预留值;k_target = target_comp 原值(None = 空窗未锁定);k_fallback_available False =
+    保守侧不回退(合法);k_fallback_resolved 在供给在场时解析为空 = 违例;k_fallback_band 值域
+    p1_gap/p1_lock_band,None = 带未知按保守期待处置(空 = 违例)。
     """
 
     k_members: tuple[str, ...] | None = None
@@ -56,58 +28,21 @@ class ContractCtx:
 
 
 def _s_reserve_line_formed(ctx: ContractCtx) -> bool:
-    """先例①前提:S 预留只在对目标线成型的语境下预留(禁恒预留)。
-
-    规格适用范围裁决(ZERO_REFRESH_DIAG §3 第 3 条,原文):硬约束③ S 预留
-    拦截对象列=「EV 买入面(序 3-5 追加支出,stockpile 等)+ M6」
-    (dominance_buy 行已随通道退役删除——富余买入并入 M6 一星兜底带,
-    20 号稿 §3 出口序申报行;前提=目标线 K 已成型(k_members
-    非空)):
-    无目标线语境下的恒量预留即「语境前提未被核验」缺陷形态
-    (R196 ``_s_reserve`` 恒 54 同型,diag §3 待办项)。
-
-    **带维度非对称期待(修订——换轴后 p2plus 位面带废除)**:两带
-    (p1_gap/p1_lock_band)回退集均构造性非空(见即买并集/条目集),
-    空 = 复发违例(检测力保留);供给缺帧(k_fallback_available
-    False)维持旧违例语义(无评估证据的空 = 复发形态)。"""
+    """S 预留前提:S 预留只在对目标线成型的语境下预留(禁恒预留),前提 = k_members 非空。"""
     return bool(ctx.k_members)
 
 
 def _gold_minus_reserve_ctx(ctx: ContractCtx) -> bool:
-    """先例②前提:r2 预算门消费「金−预留」语境(两个现读输入在场)。
-
-    规格:金−预留 ≥ 刷价才批(refresh.r2_budget);前提=消费位给的是
-    决策帧现读金与预留值(均非 None)——缺任一即语境未核验,弃权。
-    适用范围澄清(diag §3 第 3 条):付费刷新 r2 预算门**不在** S 预留
-    拦截对象列,预留此处是预算语境输入而非硬约束③预留。
+    """r2 预算门前提:决策帧现读金与预留值均非 None(金−预留 ≥ 刷价才批),缺任一即弃权。
+    澄清:付费刷新预算门不在 S 预留拦截对象列——此处预留是预算语境输入,非硬约束预留。
     """
     return ctx.gold is not None and ctx.reserve is not None
 
 
 def _k_projection_domain_full(ctx: ContractCtx) -> bool:
-    """先例(K 空窗回退,第三病灶)前提:战略层产物字段值域全集含
-    空窗期——K 投影域覆盖 None。
-
-    K 投影 None 值域裁定:
-    ``state_of(session).target_comp`` 的值域含 None(P1 空窗=开局常态),消费端
-    把 None 当「已终局阵容锁定状态」直接投影(``line_members(None)→()``)=
-    「单一值域的一端当全域」域错位(arm1 cap 口径/零刷新 r1 输入同型
-    第三例)——空窗死锁环:K 空→零买入→板面零变化→永不锁。
-    **可核验派生形态(防线硬化+R3 扩域)**:值域
-    全集声明覆盖两带(空窗带/候选首位带——换轴后值域,任意位面同判),
-    前提不再采信消费位硬编码声明,而是核验实解析结果——``k_target``
-    非 None(终局锁定状态)= 无回退义务,恒过;``k_target`` None 且
-    供给缺帧(``k_fallback_available`` False)= 保守侧不回退,合法
-    fail 方向(与 committed_authority 缺供给同款);供给在场而
-    ``k_fallback_resolved`` 为空 = 「回退字面量空元组但保留声明」
-    复发形态,违例弃权。回退单一源=cw_intention.k_empty_window_fallback
-    (p1_gap 带 hoard 回退 / p1_lock_band 带候选首位条目见即买集,
-    禁复制见即买并集逻辑)。
-
-    **带维度非对称期待(修订——换轴后 p2plus 位面带废除)**:两带
-    (p1_gap/p1_lock_band)回退集均构造性非空(见即买并集/条目集),
-    空 = 复发违例(检测力保留);供给缺帧(k_fallback_available
-    False)维持旧违例语义(无评估证据的空 = 复发形态)。"""
+    """K 投影前提:target_comp 值域全集含空窗期(None)。把 None 当终局锁定直接投影 = 域错位,
+    空窗死锁环(K 空→零买入→板面零变化→永不锁)。k_target 非 None 恒过;None 且供给缺 = 合法不回退;
+    供给在场而 ``k_fallback_resolved`` 空 = 违例弃权;回退单一源 = ``cw_intention.k_empty_window_fallback``。"""
     if ctx.k_target is not None:
         return True
     if not ctx.k_fallback_available:
@@ -128,9 +63,8 @@ class Contract:
     anchor: str    # 规格基准(现行文档节/引理号/符号名;历史 IMPL_DESIGN 节号已重定基准,映射见 git 历史)
 
 
-#: (模块,函数) → Contract。键集与 criteria 全公开函数交叉核对(静态
-#: 完备性测试,漏登记=测试红);非 criteria 键(三先例+K 空窗回退
-#: 消费位)单列。
+# : (模块,函数) → Contract;键集与 criteria 全公开函数静态交叉核对,漏登记 = 测试红
+# : 非 criteria 键(三先例 + K 空窗回退消费位)单列在表尾
 CONTRACTS: dict[tuple[str, str], Contract] = {
     # —— criteria/buy ——
     ('buy', 'ev_buy_candidates'): Contract(
@@ -147,8 +81,7 @@ CONTRACTS: dict[tuple[str, str], Contract] = {
     ('sell', 'funding_support_sell'): Contract(
         None, '支付支撑通道(两臂同开;触发=金不足自带 gold<need 门)',
         '02_mandate_layer §2/§7+BYPASS_TABLE 行(支付支撑通道)'),
-    # —— criteria/levelup(11 号稿 §2;判据组 = 触发三分派/概率带/
-    #    整买纪律/等级帽/资金线门)——
+    # —— criteria/levelup ——
     ('levelup', 'upgrade_trigger'): Contract(
         None,
         '升级触发单判据三分派(stay_gate/natural):辖锁定后 ∧ '
@@ -206,26 +139,17 @@ CONTRACTS: dict[tuple[str, str], Contract] = {
         _s_reserve_line_formed,
         'M6 压库买入(S 预留消费位):辖 M6,前提=目标线成型',
         'ZERO_REFRESH_DIAG §3 第 3 条+02_mandate_layer §4 ③'),
-    # —— criteria/equipment(D-P3 待办登记载体,勿删)——
-    # 修复池项 OPEN 维持待办登记(定案手段 = 实机 boss 掉血分布交叉核对,
-    # 从未执行),复活须先「交叉核对定案→三形态标注→实现」全流程。
+    # —— criteria/equipment ——
+    # endgame_context 行是待办登记勿删:定案手段 = 实机 boss 掉血分布交叉核对,尚未执行
     ('equipment', 'endgame_context'): Contract(
         None, 'D-P3 修复池项 OPEN 登记成待办不变(定案手段 = 实机 boss 掉血'
         '分布对拍,从未执行),复活须先「对拍定案→三形态标注→已写进代码」'
         '全流程', 'D-P3 修复池(原文考古走 git 历史)'),
-    # —— 第七面「换线」残留件(换线判据族
-    #    (should_switch/signal_arm/证据门影子评估)已随候选-锁定制
-    #    删除——见模块 docstring 覆盖外声明与 proof.py 停用申报)——
+    # —— 第七面「换线」残留件 ——
     ('proof', 'stop_buy'): Contract(
         None, '停买谓词(分类,非发射;输入=K/持有名单)',
         'BYPASS_TABLE 对应行(谓词)+02_mandate_layer §3'),
     # —— 三先例的非 criteria 消费位 ——
-    # (契约键 ('mandate','dominance_buy') 已随 dominance_buy 通道退役
-    # 整删——富余买入并入 M6 一星兜底带(20 号稿 §3 出口序申报行),
-    #  S 预留语境前提由 M6 侧
-    #  ('stockpile','stockpile_buy') 键继续承载。)
-    # (契约键 ('mandate','core_single_card_buy_eligible') 已随 C1 支
-    #  退役整删——卖出身份段退役批。)
     # —— 第三病灶(K 空窗回退)消费位 ——
     ('shop', 'k_projection'): Contract(
         _k_projection_domain_full,
@@ -244,14 +168,9 @@ CONTRACTS: dict[tuple[str, str], Contract] = {
 
 def ensure_contract(fn_key: tuple[str, str], ctx: ContractCtx,
                     counters: dict | None = None) -> bool:
-    """判据契约核验(接入调用消费位入口;纪律单一源=本模块 CONTRACTS)。
-
-    返回 True=前提成立,判据照常求值/发出;False=前提不成立,该判据
-    本帧**弃权** + ``criteria_contract_violation:<模块>.<函数>`` 计数
-    (键写点=本函数计数器,分键=判据名;登记节原文已删除,细节见 git 历史)。
-
-    fail-closed 不抛异常不断局:键未登记(注册完备性缺口)与谓词异常
-    均按违例处置(弃权+计数),由消费位跳过该判据本帧求值。
+    """判据契约核验入口:返回 True = 前提成立照常求值/发出;False = 该判据本帧弃权,并向 ``counters``
+    写 ``criteria_contract_violation:<模块>.<函数>`` 计数。fail-closed 不抛异常不断局:键未登记与
+    谓词异常均按违例处置(弃权 + 计数),消费位跳过本帧求值。
     """
     name = f'{fn_key[0]}.{fn_key[1]}'
     contract = CONTRACTS.get(fn_key)

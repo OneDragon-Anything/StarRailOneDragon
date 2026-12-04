@@ -1,42 +1,25 @@
-"""cw4 EV 判据层(criteria 七面);判据族规格=01_math_framework §3。
+"""cw4 EV 判据层(criteria 包):判据纯函数按域分 buy/sell/levelup/refresh/stockpile 五模块
+(换线面在 proof.line_selector)。本包判据只消费 statefn 派生量,禁自算状态量。
 
-包树:buy/sell/levelup/refresh/stockpile 五模块(第七面
-「换线」在 proof,line_selector,12_line_and_intention §1-)。判据族
-数学口径=01_math_framework §3.1-(本包实现消费 statefn 单一源,
-禁自算状态量)。
-
-**分支①旁路集函数级枚举表**(本模块 ``BYPASS_TABLE``=单一源;
-R5-4 类别分列 + R7-1 第四类「动作发出面」;表内类别字面量沿用
-'动作发出点'/'发射面' 写法)
-= 旁路枚举交叉核对测试的单一源。类别语义 =
-动作发出点('动作发出点')/ 门 / 谓词 / 状态函数 / 动作发出面('发射面',复合)/ 支付支撑通道;
-``arm1`` 列 = 分支①形态(不旁路 / 旁路 / 旁路=门关闭 / 不旁路(两分支同开))。
-
-修复池落点(R189-5 表):D-D(refresh+buy)、
-D-F1(选卡 eval,pick 接口覆盖外——本包登记接口占位)、D-FM1(全局
-candidates+economy sink)、D-P3(待办登记载体 = 表尾 endgame_context 行)、
-D-BUYNOTE(buy 内嵌整买纪律)。
+本模块 ``BYPASS_TABLE`` = (模块,函数) → (类别, 分支①形态, 依据标签) 枚举表,
+旁路枚举交叉核对测试以此为对照;分支①形态取值 = 不旁路/旁路/旁路=门关闭/不旁路(两臂同开)。
 """
 from __future__ import annotations
 
-# (模块,函数) → (类别,分支①形态,依据标签)
-# 类别与分支①形态的合法配对以本表逐行为单一源;谓词/状态函数恒「不旁路」。
+# 键 = (模块,函数),值 = (类别,分支①形态,依据标签);谓词/状态函数恒「不旁路」
 BYPASS_TABLE: dict[tuple[str, str], tuple[str, str, str]] = {
-    # —— criteria/buy(01_math_framework §3.1;支配族 dominance_buy 已随
-    #    通道退役删除——富余买入并入 M6 一星兜底带,comp-structure-
-    #    unification 3.4,本域无)——
+    # —— criteria/buy ——
     ('buy', 'ev_buy_candidates'): (
         '发射面', '旁路', 'R2-2+R7-1(候选生成+否决门一体,整体不发射)'),
     ('buy', 'ev_buy_veto'): (
         '发射面', '旁路', '随 ev_buy_candidates 整体旁路(拆开=fail-open)'),
-    # —— criteria/sell(01_math_framework §3.2;fuel_sell/protected_sell 在 mandate/predicates;
-    #    line_switch_sell 换线清仓出口已删除,勿再登记)——
+    # —— criteria/sell(fuel_sell/protected_sell 在 mandate/predicates)——
     ('sell', 'sell_for_interest'): (
         '发射位', '旁路', 'R5-4 补漏(凑息档 EV 追加发射)'),
     ('sell', 'funding_support_sell'): (
         '支付支撑通道', '不旁路(两臂同开)',
         'R13-5/R14-4(mandate=false+funding_support=true,臂间对称)'),
-    # —— criteria/levelup(11 号稿 §2;触发单判据三分派)——
+    # —— criteria/levelup ——
     ('levelup', 'upgrade_trigger'): (
         '判据/闭式', '不旁路',
         '升级触发单判据三分派(11 号稿 §2:带下界>等级升级 stay_gate/'
@@ -56,18 +39,17 @@ BYPASS_TABLE: dict[tuple[str, str], tuple[str, str, str]] = {
     ('levelup', 'fund_line_gate'): (
         '门', '不旁路', '升级资金线门(11 号稿 §2:现金口径单门,'
         '花后金 ≥ saturation_line;出辖 = 终局域 ALL IN/买断制)'),
-    # —— criteria/refresh(01_math_framework §3.4)——
+    # —— criteria/refresh ——
     ('refresh', 'r2_budget'): (
         '门', '旁路=门关闭', 'R5-4(预算门不批)'),
     ('refresh', 'r2_card_reserve'): (
         '状态函数', '不旁路', 'R2 预留 ρ 单一源(停留目标实费档;'
         '锁定支恒有值,未锁窗口恒 0)'),
-    # —— criteria/stockpile(01_math_framework §3.5;档匹配谓词/V_comp 表在 statefn/vopt)——
+    # —— criteria/stockpile(档匹配谓词/V_comp 表在 statefn/vopt)——
     ('stockpile', 'stockpile_buy'): (
         '发射位', '旁路', 'R2-2 原判'),
-    # —— criteria/equipment(D-P3 待办登记载体,勿删;01_math_framework §3.6)——
-    # 修复池项 OPEN 维持待办登记(定案手段 = 实机 boss 掉血分布交叉核对,
-    # 从未执行),复活须先「交叉核对定案→三形态标注→实现」全流程。
+    # —— criteria/equipment ——
+    # endgame_context 行是待办登记勿删:定案手段 = 实机 boss 掉血分布交叉核对,尚未执行
     ('equipment', 'endgame_context'): (
         '谓词', '不旁路', 'D-P3 修复池项 OPEN 登记成待办不变(定案手段 = '
         '实机 boss 掉血分布对拍,从未执行),复活须先「对拍定案→三形态'

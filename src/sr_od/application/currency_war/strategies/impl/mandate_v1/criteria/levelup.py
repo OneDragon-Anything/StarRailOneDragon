@@ -1,29 +1,8 @@
-"""criteria/levelup——升级面判据(最优概率带单判据 + 单帧原子发射)。
-
-判据体系 = 升级触发统一与资金门重定义批(用户裁定 2026-10-18 四条;
-触发/资金门/删除面权威基准 = skill strategy/11_shop_decisions.md §2)+
-资格门全链判定单一源
-:func:`upgrade_gate_verdict`,支出形态单帧原子,跨画面键退役):
-
-- **触发单判据三分派**(11 号稿 §2 停留门「可达最优等级」模型承接):
-  以锁定线星级目标(need_star)的最优概率带为唯一升级判据——
-  带下界 > 当前等级 → 升级(键 ``stay_gate``);等级 ∈ 带或被推过带上
-  界 → 停留刷新(不触发);无未完成星级目标 → 自然升级(键
-  ``natural``)。辖域 = 锁定后 ∧ plane2_started(P1 与未锁定期零主动
-  升级,阶段保护)。旧五臂(人口位/arm0/富余段-L3/概率账)随批删除
-  ——非带驱动臂都能绕过「等级该不该升」核心判据,与统一裁定冲突;
-- **资金门**(11 号稿 §2 资金线门):下界单一源 =
-  saturation_line(cap_resolved)(当前局最高利息线;买断制 cap=0 ⇒
-  下界 0 ⇒ 门恒过),口径 = 现金(花后金 = 现金 − 整批成本,活期
-  退金不进放行算术);花后破线恒整批推迟等钱,拒因键
-  ``levelup_fund_line_defer``(用户裁定 2026-10-30:不存在升级卖牌
-  凑金——保持最大压牌库,钱够了再升;凑金域分派臂已整删);
-- **支出形态**(单帧原子):判据通过 → 同帧发购买经验整批(实付上界
-  = 发射时授权值,授权不跨帧携带)——「买一半」缺陷(逐帧单击 ×
-  静态阈值逐帧重闸)由发射原子性消解;
-- **拦截层**(11 号稿 §2 拦截层处置):保留 = 资金线门
-  (:func:`levelup_fund_gate`)/ 等级帽闸(``lv9_stop``/
-  ``xp_ledger_stop``)。
+"""criteria/levelup——升级面判据(最优概率带单判据 + 单帧原子发射;权威基准 = skill strategy/11_shop_decisions.md §2)。
+升级触发单判据三分派:带下界 > 当前等级 → 升级(键 ``stay_gate``);等级在带内或已过带上界 → 停留刷新;
+无未完成星级目标 → 自然升级(键 ``natural``);辖域 = 锁定后 ∧ plane2_started(P1 与未锁定期零主动升级)。
+资金门:现金口径,花后金 = 现金 − 整批 ≥ ``saturation_line(cap_resolved)``,破线恒整批推迟等钱
+(拒因键 ``levelup_fund_line_defer``);买断制 cap=0 门恒过。支出单帧原子,授权不跨帧;拦截层 = 资金线门 + 等级帽闸。
 """
 from __future__ import annotations
 
@@ -52,52 +31,18 @@ if TYPE_CHECKING:
 
 
 def lv9_stop(level: int, level_max: int) -> bool:
-    """等级上限停(义务侧消费)。历史键名 'lv9_stop':cap=9 旧语义时代
-    命名,现语义 =「等级达注册表 level_max 即拒发升级」——键串保留
-    不改名(改键牵连判读脚本与历史档案可比性,纯改名无收益)。
-
-    单一源 = 注册表 ``level_max``(kernel/cw_registry.py,实机真值 10,
-    与 cw_economy.xp_apply_clicks「封顶 10」live 机制语义同源);sim 与
-    live 同一规则核共享本单一源(原 ``sim_decision_registry`` 注入视图
-    已停用)。⚠ 与同文件 ``cap_resolved``(利息
-    上限)毫无数值或语义关联,禁接错源。
-
-    ``level_max`` = 消费位传上下文注册表的 ``.level_max``(禁裸常数),
-    **必填**:消费位(备战第 4 步升级检查/商店会话升级意图出口两屏同参)已全量接入调用,
-    过渡缺省通道已拆除;禁新消费位依赖缺省。
+    """等级上限停(义务侧消费):等级达注册表 level_max 即拒发。键名 'lv9_stop' 是历史命名,保留不改
+    (改键牵连判读脚本)。``level_max`` 必填,传上下文注册表的 ``.level_max``(禁裸常数);
+    与同文件 ``cap_resolved``(利息上限)毫无关联,禁接错源。
     """
     return level >= level_max
 
 
 def xp_ledger_stop(xp_progress: tuple[int, int] | None,
                    level_max: int) -> bool:
-    """XP 期望账本升级停判据(lv9_stop 的轮内盲区补位,与 lv9_stop
-    同位合取消费;语义基准 = 推进算子单一源 ``kernel/cw_economy.
-    xp_apply_clicks``)。
-
-    为什么需要(病灶实测):商店域逻辑态直写只写 xp 元组不写 level
-    域(升档等观察覆盖,kernel/cw_action_report 上报函数族买经验行
-    双类型时代遗留;双类型已退役,单类型单行);ALL IN 窗逐击决策环
-    (decide_shop_screen 驱动器
-    逐动作直写推进)内 level 域滞留轮初值 ⇒ lv9_stop 恒 False,而
-    clicks_to_next_level 按推进后元组的新级 need 续算 ⇒ 同窗内连买
-    下级(sim n100 s77000 段 44/100 局 R9 击数超整买上限,批计 ≥864 金,
-    20260913 sim 找问题报告问题 1)。本判据改读「XP 期望账本」——
-
-    判据式:元组不变量 = need 槽恒为 ``XP_TO_NEXT_LEVEL[账本真等级]``
-    (xp_apply_clicks 写端写入,跨门槛推进后 need 槽换新级门槛;门槛表
-    按级严格递增)⇒ ``need >= XP_TO_NEXT_LEVEL[level_max]`` ⟺ 账本真
-    等级 ≥ level_max,即已到/越过升级目标,拒发。
-
-    跨域同构:sim/live 消费同一函数,注入视图 level_max 同源 = 10
-    (``kernel/cw_economy.py::MAX_PLAYER_LEVEL`` 单一尺,sim 重做反转后
-    不存在第二把尺);门槛表键域 3-9 无表项 ⇒ 判据两域恒不覆盖,停止语义
-    两域同由 lv9_stop 承载。
-
-    ``xp_progress`` = 状态容器 ``gs.xp.value`` 原样透传(缺读 None 不覆盖,
-    与 clicks_to_next_level 的缺省兜底方向一致——停判据缺读宁可放行
-    交 lv9_stop/量闸管辖,不制造静默拒)。单一源 = kernel
-    ``cw_economy.XP_TO_NEXT_LEVEL``,禁第二份表。
+    """XP 期望账本升级停判据(lv9_stop 轮内盲区补位,同位合取):商店逻辑态直写只写 xp 元组不写 level 域,
+    升档观察覆盖期间 lv9_stop 恒 False;本判据读 need 槽,``need >= XP_TO_NEXT_LEVEL[level_max]`` 即账本
+    真等级达上限,拒发。``xp_progress`` = ``gs.xp.value`` 原样透传缺读恒放行;表 = ``cw_economy.XP_TO_NEXT_LEVEL``,无表项不覆盖(live=10)。
     """
     if not xp_progress or len(xp_progress) < 2:
         return False
@@ -111,11 +56,8 @@ def xp_ledger_stop(xp_progress: tuple[int, int] | None,
 
 
 def spend_unified(clicks_to_next: int, gold: int, click_cost: int) -> bool:
-    """整买纪律(D-BUYNOTE):整批 XP 放行判据。
-
-    仅当「一次买齐到下一级」的金够付时放行(clicks×click_cost ≤ gold)
-    ——散买 XP(买不够升级)零收益,拦截(整买形态判据位,
-    足支的判据位;整买形态 = Leontief 互补的实现载体)。
+    """整批 XP 放行判据(整买纪律):仅当一次买齐到下一级的金够付(clicks×click_cost ≤ gold)才放行;
+    散买 XP(买不够升级)零收益,拦截。
     """
     if clicks_to_next <= 0:
         return False
@@ -123,8 +65,7 @@ def spend_unified(clicks_to_next: int, gold: int, click_cost: int) -> bool:
 
 
 def _plane_round_of(state: GameState) -> tuple[int, int]:
-    """(plane, round_num) 状态容器读(读口单一源,prep 链结构化段 2 起
-    gs 单形态)。"""
+    """(plane, round_num) 状态容器读。"""
     return plane_of(state), round_num_of(state)
 
 
@@ -132,18 +73,9 @@ def _plane_round_of(state: GameState) -> tuple[int, int]:
 
 
 def prob_band_of_cost(cost: int) -> tuple[int, int]:
-    """费用档 → 最优概率带 (下界,上界)(11 号稿 §2 停留门)。
-
-    带 = **搜索域 1..9 内** REFRESH_PROB 概率峰值的等级区间,平顶整段
-    取全部峰值等级(1 费带 [1,3] 类)——成员由 REFRESH_PROB 直接计算。
-    禁写成「全域最高值区间 ∩ ≤9」:4/5 费全域峰在 lv10(0.40/0.25),
-    截掉得空集;域内峰口径下 4/5 费带 = [9,9](lv9 的 0.30/0.10)。
-
-    lv10 出域依据:停手窗 lv9→10 恒负 + ``peak_refresh_level``
-    在产表即此口径(1..9 域内取峰,cw_plane_table);带成员与该表的
-    关系 = 带上界取 max(带)(单点峰形态,并列取高档),peak_refresh_
-    level 作域上限校验,非带定义本体(11 号稿 §2 带成员
-    规则与在产载体关系申报)。
+    """费用档 → 最优概率带 (下界,上界):带 = 搜索域 1..9 内 REFRESH_PROB 峰值的等级区间,平顶整段取
+    全部峰值等级(如 1 费带 [1,3])。禁写成「全域最高值区间 ∩ ≤9」:4/5 费全域峰在 lv10,截掉得空集,
+    域内峰口径下 4/5 费带 = [9,9];lv10 出域依据 = 停手窗 lv9→10 恒负,``peak_refresh_level`` 仅作域上限校验。
     """
     from sr_od.application.currency_war.data.cw_shop_odds import refresh_prob
     c = min(5, max(1, int(cost)))
@@ -153,11 +85,8 @@ def prob_band_of_cost(cost: int) -> tuple[int, int]:
 
 
 def _held_max_star(state: GameState, name: str) -> int:
-    """同名持有最高星(bench ∪ 场上全场域;未持有 = 0)。
-
-    星级目标完成判定 = 持有最高星 ≥ 必要星级(need_star 以「追到底」
-    语义登记,合成路径的中间拷贝由最高星天然承载(
-    11 号稿 §1 序 1 星级口径)。"""
+    """同名持有最高星(bench ∪ 场上全场域;未持有 = 0)。星级目标完成判定 = 持有最高星 ≥ 必要星级
+    (need_star 以「追到底」语义登记,合成路径中间拷贝由最高星天然承载)。"""
     best = 0
     from sr_od.application.currency_war.kernel.cw_game_state import (
         bench_units_of,
@@ -171,15 +100,9 @@ def _held_max_star(state: GameState, name: str) -> int:
 
 
 def unfinished_star_targets(state: GameState) -> list[tuple[str, int, int]]:
-    """未完成星级目标集(11 号稿 §1 序 1 星级口径;锁定线 need_star
-    驱动)。
-
-    锁定线 need_star 表中持有最高星 < 必要星级的成员,返回
-    (角色名,必要星级,当前实费档)。定义 3★ 就追到底无降档、定义
-    2★ 即完成;辅助 1★ 持有即完成,未持有者入集(首张即目标)。
-    费用档 = ``effective_cost`` 当前实费 resolved 口径(银狼系变费后
-    实档,档漂移时带随之重取)。未锁定期 = 空集(停留门覆盖锁定后,
-    11 号稿 §2)。
+    """未完成星级目标集:锁定线 need_star 表中持有最高星 < 必要星级的成员,返回 (角色名,必要星级,当前实费档)。
+    完成口径:目标 3★ 追到底无降档、2★ 即完成;辅助 1★ 持有即完成,未持有者入集(首张即目标)。
+    费用档 = ``effective_cost`` 当前实费口径(银狼系变费后实档,档漂移时带随之重取);未锁定期 = 空集。
     """
     from sr_od.application.currency_war.kernel.cw_comps import get_comp
     from sr_od.application.currency_war.kernel.cw_economy import (
@@ -203,9 +126,8 @@ def unfinished_star_targets(state: GameState) -> list[tuple[str, int, int]]:
 
 
 def stay_target_of(state: GameState) -> tuple[str, int, int] | None:
-    """当前停留目标 = 未完成星级目标中费用档最低者(11 号稿 §2
-    多目标停留顺序:先低费后高费,与搜牌等级节奏一致;并列取注册表
-    名序,确定性)。"""
+    """当前停留目标 = 未完成星级目标中费用档最低者(先低费后高费,与搜牌等级节奏一致;
+    并列取注册表名序保证确定性)。"""
     targets = unfinished_star_targets(state)
     if not targets:
         return None
@@ -214,13 +136,8 @@ def stay_target_of(state: GameState) -> tuple[str, int, int] | None:
 
 def _locked_and_plane2(state: GameState,
                        session: StrategySession) -> bool:
-    """升级触发单判据的共同适用范围门:锁定后 ∧ plane2_started 双条件。
-
-    P1 硬规则锁定子局星级目标存在仍不覆盖(P1 零主动升级,阶段保护:
-    P1 经验论证在案〔到 7 级为 P2 人口目标,P1 冲级与「P1 恒不刷」及
-    经验账冲突,11 号稿 §2〕;P2 未锁定窗口同样零升级——
-    窗口靠候选缺件刷新,锁定后带驱动接管)。窗口谓词形态 =
-    ``plane2_started_of``(宪法第 2 条合规)。"""
+    """升级触发单判据的共同适用范围门:锁定后 ∧ plane2_started 双条件。P1 零主动升级(阶段保护);
+    P2 未锁定窗口同样零升级——窗口靠候选缺件刷新,锁定后带驱动接管。"""
     from sr_od.application.currency_war.strategies.impl.mandate_v1.session_scope import (
         line_members_view,
         plane2_started_of,
@@ -230,8 +147,7 @@ def _locked_and_plane2(state: GameState,
 
 # ============================================================ 升级触发(单判据三分派)
 
-#: 触发键值域(发出 auth_basis 记录与命中计数键 ``levelup_trigger_<键>``
-#: 共用;11 号稿 §2 三分派一一对应,分派 2 停留无键)。
+# : 触发键值域(发出 auth_basis 记录与命中计数键 ``levelup_trigger_<键>`` 共用;分派②停留刷新无键)
 TRIGGER_STAY_GATE: str = 'stay_gate'
 TRIGGER_NATURAL: str = 'natural'
 
@@ -239,28 +155,9 @@ TRIGGER_NATURAL: str = 'natural'
 def upgrade_trigger(gs: GameState, session: StrategySession,
                     registry: DecisionV2Registry | None = None,
                     ) -> tuple[bool, str]:
-    """升级触发单判据三分派(11 号稿 §2 停留门「可达最优等级」模型;
-    主入口)。
-
-    以锁定线星级目标(need_star)的**最优概率带**为唯一升级判据,
-    三分派互斥完备:
-    ① 存在未完成星级目标 ∧ 其最优带下界 > 当前等级 → 升级(升到带内
-       去刷),键 ``stay_gate``;
-    ② 存在未完成星级目标 ∧ 等级 ∈ 带 ∨ 等级 > 带上界(纯状态描述,
-       历史升级/自然经验所致,单调不可降)→ 停留刷新,不升,无触发
-       命中;
-    ③ 无未完成星级目标(全部追完,或锁定线无追星目标)→ 自然升级
-       (不停留),键 ``natural``。
-
-    辖域 = 锁定后 ∧ plane2_started(:func:`_locked_and_plane2`;P1 与
-    未锁定期零主动升级)。旧五臂(人口位/arm0/富余段-L3/概率账)已删
-    ——四个非带驱动臂都能绕过「等级该不该升」核心判据(用户裁定
-    2026-10-18:升级只保留「目标角色在哪个等级刷出概率最好」一个判据,
-    板面坐满等战力义务触发删除)。
-
-    奖励帧抑制覆盖升级触发(reward_node_suppressed 闸,消费位 = 本函数
-    调用方前置)。返回 (是否触发,触发键;``registry`` 形参 = 调用方
-    统一传参形态保留,判据本体零注册表消费)。
+    """升级触发单判据三分派(互斥完备):存在未完成星级目标 ∧ 最优带下界 > 当前等级 → (True, ``stay_gate``);
+    等级在带内或已推过带上界 → 停留刷新 (False, '');无未完成星级目标 → 自然升级 (True, ``natural``)。
+    辖域 = 锁定后 ∧ plane2_started;奖励帧抑制由调用方前置覆盖;``registry`` 形参仅为统一传参形态,判据本体不消费。
     """
     from sr_od.application.currency_war.kernel.cw_game_state import (
         level_of,
@@ -276,11 +173,10 @@ def upgrade_trigger(gs: GameState, session: StrategySession,
     return False, ''
 
 
-# ============================================================ 发射资格门全链判定(两屏同参单一源)
+# ============================================================ 发射资格门全链判定
 
 
-#: 判定结论值域(:func:`upgrade_gate_verdict`;两屏同参消费——商店会话
-#: 升级意图出口与备战升级执行,资格门全链两屏同参)。
+# : :func:`upgrade_gate_verdict` 的判定结论值域;商店会话升级意图出口与备战升级执行两屏同参消费
 GATE_MISS: str = 'miss'              # 判据未命中(单判据不触发;非门拒)
 GATE_DEFER: str = 'defer'            # 资格门拦(拒因计数已写入 counters)
 GATE_EMIT: str = 'emit'              # 全链通过,可发射
@@ -291,34 +187,9 @@ def upgrade_gate_verdict(gs: GameState,
                          registry: DecisionV2Registry | None = None,
                          counters: dict | None = None,
                          ) -> tuple[str, str, int, int]:
-    """升级发射资格门全链判定(两屏同参单一源;商店会话升级意图出口与
-    备战升级执行两屏同参消费——**禁任一侧子集化或第二实现**,漏报任一
-    门则转场/发射后继不能合法兑现,开/关店环复活)。
-
-    门序 = 现役发射门序:①奖励帧抑制(reward_node_suppressed)
-    ②等级帽(level_max)③升级判据命中(单判据三分派)④击数 > 0
-    ⑤经验批支付门(币种通式:支付币余额 ≥ 整批成本,金本位局直通
-    ——金侧守线在门⑥,币种模式解析 = ``cw_investments.blood_xp_mode``)
-    ⑥资金线门(现金口径:花后金 = 现金 − 整批 ≥ saturation_line;花后
-    破线恒 defer 等钱——凑金域分派臂已整删,用户裁定 2026-10-30:不
-    存在升级卖牌凑金,保持最大压牌库,钱够了再升)。全部通过 →
-    ``emit``。
-
-    返回 ``(verdict, arm_key, clicks, click_cost)``:
-
-    - ``miss``:判据未触发(无拒因计数——判据未命中非门拒);
-    - ``defer``:①-⑥任一门拦,拒因计数键已写入 ``counters``(键域:
-      levelup_reward_node_defer / levelup_reject_level_cap /
-      levelup_zero_clicks_defer / xp_batch_payment_defer /
-      levelup_fund_line_defer;两屏判读面共享同一键域——资金面拒因
-      统一 ``levelup_fund_line_defer``,金不足帧与等级帽/奖励帧 verdict
-      同形,语义按「升级不发射帧」统称);
-    - ``emit``:可发射(血本位局 = 经验批支付门过即 emit;金本位局 =
-      花后守线 ∧ 整买纪律过)。``arm_key`` = 触发键(miss/defer
-      恒 '');``clicks/click_cost`` = 整级批参数(emit 语境有效,
-      miss/defer 恒 0)。
-
-    ``counters`` = None 时静默(契约层同款)。
+    """升级发射资格门全链;商店会话升级意图出口与备战升级执行两屏同参消费,禁任一侧子集化或第二实现。
+    返回 (verdict, arm_key, clicks, click_cost):miss = 判据未触发,不计数;defer = 门拦,拒因计数键已写
+    ``counters``;emit = 可发射,arm_key 与 clicks/click_cost 仅 emit 语境有效;``counters`` = None 时静默。
     """
     from sr_od.application.currency_war.kernel.cw_economy import (
         clicks_to_next_level,
@@ -369,8 +240,7 @@ def upgrade_gate_verdict(gs: GameState,
         _count('xp_batch_payment_defer')
         return GATE_DEFER, '', 0, 0
     if blood_xp_mode(session) is not None:
-        # 血本位局:支付门已过 = 支付可行(血本位无金变现步,资金门无
-        # 对象——花血非花金),可发射。
+        # 血本位局:无金变现步,资金门无对象(花血非花金),支付门已过即可发射
         return GATE_EMIT, arm_key, clicks, click_cost
     # ===== 资格门⑥:资金线门(现金口径单门;花后破线恒 defer)=====
     from sr_od.application.currency_war.strategies.impl.mandate_v1.entry import (
@@ -378,20 +248,18 @@ def upgrade_gate_verdict(gs: GameState,
     )
     gold = gold_of(gs)
     if not _levelup_fund_line_ok(gs, session, gold, clicks, click_cost):
-        # 花后破线 → 整批推迟等钱(凑金域分派臂已整删——用户裁定
-        # 2026-10-30:不存在升级卖牌凑金,保持最大压牌库,钱够了再升;
-        # 拒因键 levelup_fund_line_defer,计数点位 = 本判定函数,
-        # 两屏同参共享)。
+        # 花后破线 → 整批推迟等钱:不存在升级卖牌凑金,保持最大压牌库,钱够了再升
+        # (拒因键 levelup_fund_line_defer)
         _count('levelup_fund_line_defer')
         return GATE_DEFER, '', 0, 0
-    # 花后守线 ⇒ 现金 ≥ 批(线 ≥ 0)结构性蕴含整买纪律;契约核验与
-    # 判据照落(保留面),防御分支保持零计数。
+    # 花后守线 ⇒ 现金 ≥ 整批成本(线 ≥ 0),结构性蕴含整买纪律;
+    # 契约核验与判据保留为防御面,不命中时返回 defer 且零计数
     if contracts.ensure_contract(
             ('levelup', 'spend_unified'),
             contracts.ContractCtx(gold=gold), counters) \
             and spend_unified(clicks, gold, click_cost):
         return GATE_EMIT, arm_key, clicks, click_cost
-    # 防御分支(整买纪律与花后守线同式,结构性不可达):零计数保持。
+    # 防御分支:与花后守线同式,结构性不可达,不写计数
     return GATE_DEFER, '', 0, 0
 
 
@@ -400,10 +268,8 @@ def upgrade_gate_verdict(gs: GameState,
 
 def _plane_last_battle(gs: GameState,
                        session: StrategySession) -> bool:
-    """位面末最后一战判定(cw4 消费面;单一源 =
-    decision_v2.discipline.plane_last_battle 的重导出委托,禁第二实现;
-    模块私有——非判据面函数,不入契约/旁路枚举表)。kernel 侧波 2 已切
-    状态容器签名,状态容器 gs 直读。"""
+    """位面末最后一战判定:委托 ``cw_discipline_rules.plane_last_battle``,禁第二实现;
+    模块私有,非判据面函数,不入契约/旁路枚举表。"""
     from sr_od.application.currency_war.kernel.cw_discipline_rules import (
         plane_last_battle as _plb,
     )
@@ -411,13 +277,8 @@ def _plane_last_battle(gs: GameState,
 
 
 def terminal_all_in(gs: GameState, session: StrategySession) -> bool:
-    """终局域末战 ALL IN 判定(位面末战 ∧ R_全局 ≤ 1)。
-
-    单一源供 :func:`levelup_fund_gate` 豁免支消费(末位面末战后金无
-    任何消费场景,终局清仓恒优/死亡域攥金价值恒零——ALL IN
-    维持花光原语义)。``r_remaining`` 门面场字段自算查表(R 含当前
-    节点,决策帧最小值 = 末位面末战的 1;禁自推位面数——宪法 01 §8-1
-    位面参数化不变量)。
+    """终局域末战 ALL IN 判定:位面末战 ∧ R_全局 ≤ 1;供 ``levelup_fund_gate`` 豁免支消费
+    (末位面末战后金已无消费场景,ALL IN 维持花光)。``r_remaining`` 含当前节点,禁自推位面数。
     """
     if not _plane_last_battle(gs, session):
         return False
@@ -430,27 +291,9 @@ def terminal_all_in(gs: GameState, session: StrategySession) -> bool:
 def levelup_fund_gate(gs: GameState, session: StrategySession,
                       gold: int, clicks: int, click_cost: int,
                       cap_resolved: int) -> bool:
-    """升级资金线门(11 号稿 §2 资金线门行):升级整批发出前的现金口径
-    单门,真 = 放行。
-
-    检查式:花后金 = 现金 − 整批成本,下界单一源 =
-    ``saturation_line(cap_resolved)``(当前局最高利息线;口径 = 现金,
-    活期退金不进放行算术——发射分支不消费活期资产)。花后破线帧的
-    处置 = 恒整批推迟等钱(拒因键 ``levelup_fund_line_defer``;凑金
-    域分派臂已整删——用户裁定 2026-10-30:不存在升级卖牌凑金,保持
-    最大压牌库,钱够了再升),消费位 = :func:`upgrade_gate_verdict`
-    门⑥。
-
-    出辖两支(任一真 = 不设下界,让位语义各有已登记出处):
-    - **终局域**::func:`terminal_all_in` 单一源(ALL IN 维持花光原
-      语义);
-    - **买断制**:cap_resolved = 0 ⇒ saturation_line(0) = 0 ⇒ 门恒过,
-      无特判分支(下界随 resolved 链自动消解)。
-
-    下界推导链(利息线 = 花完仍守当期最高利息线):升级整批花穿金位会
-    归零利息收入,后续刷新金前提(R 预算线)不可达、等级概率收益零
-    兑现——守线使升级不破利息线纪律(与买牌面「跌破利息线要例外理由」
-    同一纪律面,11 号稿 §1 金约束门)。
+    """升级资金线门:现金口径单门,真 = 放行——花后金 = 现金 − 整批成本 ≥ ``saturation_line(cap_resolved)``
+    (当前局最高利息线;活期退金不进放行算术,破线恒整批推迟等钱,拒因键 ``levelup_fund_line_defer``)。
+    出辖两支:终局域 ``terminal_all_in``(ALL IN 花光)与买断制(cap_resolved = 0 ⇒ 下界 0 ⇒ 门恒过)。
     """
     if terminal_all_in(gs, session):
         return True          # 终局域:末位面末战,守线前提失效
