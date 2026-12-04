@@ -54,7 +54,8 @@ cw4_counters 等)不渲染;无收尾章、无局况速览。渲染管线与显�
 
     [--strategy-telemetry <路径>]:策略遥测 jsonl 文件或目录;缺省探测
     journal 同根 strategy/ 目录(--journal = <根>/strategy/,--match =
-    live 根),目录不存在或为空 = 功能关闭(报告与现状零差异)。
+    遥测写入根 <遥测根>/live),目录不存在或为空 = 功能关闭(报告与现状
+    零差异)。
 
 - ``--match``:档案 game_id,只读档案切片 ``slices['state/journal.jsonl']``
   (切片缺 → 退出码 2,不回退 live journal——live 为多局混合流,无档案
@@ -488,8 +489,8 @@ _ALL_ENTRY_KEYS: frozenset[str] = frozenset(
 
 #: 决策入口 → 渲染章键(策略遥测迭代 render-assembly §2,15 行闭集直译;
 #: 章键 = 注册表现名,注册表缺失/更名时以注册表为准修正本表)。适用集
-#: 分两路:prep/shop/supply/合成确认浮层处置走动作级 dtag join(各自确认链
-#: 产回执,见 _ACTION_JOIN_ENTRIES),其余 11 个选择族入口不产回执、走章级
+#: 分两路:动作 op 自写回执的入口走动作级 dtag join(见 _ACTION_JOIN_ENTRIES),
+#: 其余 4 个选择族入口(巨星、伙伴、命运卜者、祈愿试炼)不产回执、走章级
 #: 挂载——两级互斥。合成确认浮层是备战画面的子态,处置记在备战章下。
 ENTRY_SCREEN_MAP: dict[str, str] = {
     'decide_prep_screen': '画面-备战',
@@ -512,12 +513,42 @@ ENTRY_SCREEN_MAP: dict[str, str] = {
     'decide_star_tome': '画面-书卡',
 }
 
-#: 动作级 join 适用集(prep/shop/supply/合成确认浮层处置,各自确认链产回执;
-#: 其余 11 个选择族入口不产回执,其 dtag 出现在回执上 = 陈旧搭错异常形态,
-#: 按失配处理——capture-store §2 适用域申报的渲染侧对偶)。
-_ACTION_JOIN_ENTRIES: frozenset[str] = frozenset(
+#: 动作级 join 的基础适用集(备战 / 商店 / 补给 / 合成确认浮层处置,确认链产回执)。
+_ACTION_JOIN_BASE: frozenset[str] = frozenset(
     {'decide_prep_screen', 'decide_shop_action', 'decide_supply',
      'decide_synthesis_overlay'})
+
+#: 写回执的 10 个选择族决策入口 → 它们的动作 op 写的回执 ``op``(参数类名)。
+#: 入口是动作级 join 适用集的增量;回执 op 名用来判一个运行段是新形态还是旧形态
+#: (见 :func:`_join_strategy_telemetry`)。
+_SELECT_ENTRY_RECEIPT_OP: dict[str, str] = {
+    'decide_invest_env': 'CwActionPickInvestEnvParam',
+    'decide_invest_strategy': 'CwActionPickInvestStrategyParam',
+    'decide_encounter': 'CwActionPickEncounterParam',
+    'decide_chimera_select': 'CwActionPickChimeraParam',
+    'decide_dream_dance': 'CwActionSetDancePartnersParam',
+    'decide_machinist_module': 'CwActionPickModuleParam',
+    'decide_planner': 'CwActionPickPlannerParam',
+    'decide_box_card': 'CwActionPickBoxCardParam',
+    'decide_expert_invite': 'CwActionPickExpertInviteParam',
+    'decide_star_tome': 'CwActionPickStarTomeParam',
+}
+_SELECT_JOIN_ENTRIES: frozenset[str] = frozenset(_SELECT_ENTRY_RECEIPT_OP)
+_SELECT_RECEIPT_OPS: frozenset[str] = frozenset(_SELECT_ENTRY_RECEIPT_OP.values())
+
+#: 动作级 join 适用集(基础四入口 + 写回执的十个选择族入口;新旧档案的分流在
+#: join 里按运行段做)。不在适用集的入口,其 dtag 出现在回执上 = 陈旧搭错异常
+#: 形态,按失配处理——capture-store §2 适用域申报的渲染侧对偶。
+_ACTION_JOIN_ENTRIES: frozenset[str] = _ACTION_JOIN_BASE | _SELECT_JOIN_ENTRIES
+
+#: bot 的重读屏(策略器发出、不产回执):记录不注记「未落地」,也不进未归属计数。
+_REOBSERVE_OP: str = 'CwActionObsParam'
+
+#: 刷新建议参数类:补给 / 遭遇 / 投资环境 / 投资策略四屏的刷新由画面 op 内联执行、
+#: 不产回执;记录不注记「未落地」,改记所在章的汇总注记。
+_REFRESH_ADVICE_OPS: frozenset[str] = frozenset({
+    'CwActionRefreshSupplyParam', 'CwActionRefreshNodeOptionsParam',
+    'CwActionRefreshInvestCardsParam'})
 
 #: 回执 op 命名域归一(render-assembly §3):prep 统一口与商店落地门写
 #: 动作类型名(``type(action).__name__``),open_shop/close_shop/补给确认
@@ -625,6 +656,21 @@ ACTION_WORD_MAP: dict[str, str] = {
     # 代码词表补录(旧流实测有、新账未再现,保留映射)
     'LevelUp': '升级', 'LevelUpShop': '店内升级', 'RefreshShop': '刷新商店',
     'OpenBox': '开箱',
+    # 动作 op 自写回执以后回执一律写参数类名:给新出现的回执补词(选择族的词用
+    # 玩家文档里的叫法)。存量报告里已有的动作节标题不在这里改词。
+    'CwActionOpenShopParam': '开店', 'CwActionCloseShopParam': '收店',
+    'CwActionPickSupplyParam': '补给选择', 'CwActionPickEncounterParam': '遭遇选择',
+    'CwActionPickInvestEnvParam': '投资环境',
+    'CwActionPickInvestStrategyParam': '投资策略',
+    'CwActionPickChimeraParam': '奇美拉选择',
+    'CwActionSetDancePartnersParam': '梦境共舞',
+    'CwActionPickModuleParam': '机心模组', 'CwActionPickPlannerParam': '银狼策划',
+    'CwActionPickBoxCardParam': '武装箱选卡',
+    'CwActionPickExpertInviteParam': '专家邀请',
+    'CwActionPickStarTomeParam': '秘典选卡', 'CwActionPickAuraParam': '选主角光环',
+    'CwActionRefreshChimeraParam': '刷新奇美拉候选',
+    'CwActionBuyTrainShopCardParam': '开拓商店买商品',
+    'CwActionRefreshTrainShopParam': '开拓商店刷新',
 }
 
 #: 状态字段中文映射(render-spec §4.2;journal field → 显示名,未命中显原始名)。
@@ -1124,7 +1170,7 @@ def strategy_telemetry_path(explicit: str | None,
                             journal_root: Path | None) -> Path | None:
     """遥测路径解析:显式入参优先(文件/目录皆可;不存在 = 用法错);
     缺省探测 journal 同根 ``strategy/`` 目录(--journal = ``<根>/strategy/``;
-    --match 无 journal 根 → live 根 = matches 目录父级)。目录不存在或无
+    --match = 遥测写入根 ``live``,即 matches 目录父级下的 ``live/``)。目录不存在或无
     *.jsonl → None = 功能关闭(报告与现状零差异,局头亦不加行)。"""
     if explicit:
         p = Path(explicit)
@@ -1237,15 +1283,32 @@ def _target_chapters(report: Report, entry: str, plane: Any,
 def _join_strategy_telemetry(report: Report, tele: StrategyTelemetry) -> None:
     """两级 join(原地改 report 与 tele.unattached;render-assembly §3):
 
-    1. 动作级(_ACTION_JOIN_ENTRIES = prep/shop/supply):回执 dtag →
-       record;op 经归一映射后与信封指纹比对,匹配 → 依据块挂动作节;
-       失配/选择族 dtag 异常形态 → 回执按无依据处理 + 所在章尾「策略
-       dtag 失配」注记;
-    2. 章级(其余 11 选择族入口):同键多章 FIFO(records dseq 序对章首
-       现序分配);
+    1. 动作级(_ACTION_JOIN_ENTRIES = 备战 / 商店 / 补给 / 合成确认处置,加上写回执的
+       10 个选择族入口):回执 dtag → record;op 经归一映射后与信封指纹比对,匹配 →
+       依据块挂动作节;失配 → 回执按无依据处理 + 所在章尾「策略 dtag 失配」注记;
+    2. 章级(不产回执的 4 个选择族入口;旧形态运行段里的 10 个选择族入口也走这里):
+       同键多章 FIFO(records dseq 序对章首现序分配);
     3. 适用集入口无回执匹配 → 归属章章尾「策略决策未落地」注记(无归属章 →
-       未归属);
-    4. 余量(node=null/无归属)→ 局头「未归属 M 条」计数面,不逐条展开。"""
+       未归属)。重观察记录不注记;刷新建议记录改记所在章的汇总注记;
+    4. 余量(node=null/无归属)→ 局头「未归属 M 条」计数面,不逐条展开。
+
+    新旧档案一套规则:一个运行段里没有任何选择族参数类的回执 = 旧形态(选择族动作
+    op 自写回执之前跑的局),该段的 10 个选择族入口照旧走章级挂载、不写「未落地」
+    注记;否则走动作级挂载。
+    """
+    # 新形态运行段 = 段内出现过选择族参数类的回执
+    new_runs: set[str] = set()
+    for sec in report.sections:
+        for scr in sec.screens:
+            for act in scr.actions:
+                for rcpt in act.chain:
+                    if str(rcpt.get('op') or '') in _SELECT_RECEIPT_OPS:
+                        new_runs.add(act.run_id)
+
+    def _new_form(run_id: str) -> bool:
+        # 信封没写 run_id 的记录按全部运行段找:任一段是新形态就按新形态处理
+        return (run_id in new_runs) if run_id else bool(new_runs)
+
     consumed: set[int] = set()
     for sec in report.sections:
         for scr in sec.screens:
@@ -1266,9 +1329,11 @@ def _join_strategy_telemetry(report: Report, tele: StrategyTelemetry) -> None:
                         continue
                     act.basis.append(rec)
     for (entry, plane, rnd), recs in tele.by_chapter.items():
-        if entry in _ACTION_JOIN_ENTRIES:
-            continue   # 两级互斥:适用集入口不落章级小节(render-assembly §3)
-        pending = [r for r in recs if r.load_seq not in consumed]
+        if entry in _ACTION_JOIN_BASE:
+            continue   # 两级互斥:基础适用集入口不落章级小节(render-assembly §3)
+        pending = [r for r in recs if r.load_seq not in consumed
+                   and (entry not in _SELECT_JOIN_ENTRIES
+                        or not _new_form(r.run_id))]
         if not pending:
             continue
         # strict=False 语义 = 章数与记录数可不等:记录多出章数(截断形态)
@@ -1283,8 +1348,16 @@ def _join_strategy_telemetry(report: Report, tele: StrategyTelemetry) -> None:
             for rec, scr in zip(run_recs, chapters, strict=False):
                 consumed.add(rec.load_seq)
                 scr.strategy_records.append(rec)
+    # 刷新建议汇总注记:按归属章计数(Screen 不可哈希,按对象身份归并)
+    refresh_notes: dict[int, tuple[Screen, int]] = {}
     for rec in tele.records:
         if rec.load_seq in consumed or rec.entry not in _ACTION_JOIN_ENTRIES:
+            continue
+        if rec.entry in _SELECT_JOIN_ENTRIES and not _new_form(rec.run_id):
+            continue   # 旧形态运行段:选择族记录走的是上面的章级挂载,不注记
+        if rec.emitted_op == _REOBSERVE_OP:
+            # 重观察是 bot 的重读屏,不是对局动作:不注记,也不进未归属计数
+            consumed.add(rec.load_seq)
             continue
         node = rec.node or {}
         chapters = _target_chapters(report, rec.entry, node.get('plane'),
@@ -1292,8 +1365,15 @@ def _join_strategy_telemetry(report: Report, tele: StrategyTelemetry) -> None:
         if not chapters:
             continue   # 无归属章 → 未归属计数面
         consumed.add(rec.load_seq)
+        if rec.emitted_op in _REFRESH_ADVICE_OPS:
+            hit = refresh_notes.get(id(chapters[0]))
+            refresh_notes[id(chapters[0])] = (
+                chapters[0], (hit[1] if hit else 0) + 1)
+            continue
         chapters[0].annots.append(
             f'策略决策未落地: {rec.dtag}({rec.emitted_op})')
+    for scr, n in refresh_notes.values():
+        scr.annots.append(f'刷新建议 {n} 条(画面 op 内联执行,无回执)')
     tele.unattached = [r for r in tele.records if r.load_seq not in consumed]
 
 
@@ -2679,7 +2759,9 @@ def main(argv: list[str] | None = None) -> int:
             rows, archive = load_archive_rows(args.match)
             stats = JournalReadStats()
             game_id = args.match
-            journal_root = DEFAULT_MATCHES_DIR.parent   # live 根(matches 父级)
+            # 遥测写入点在 <遥测根>/live/strategy/:与写入点同源(只取 matches 父级
+            # 会探到不存在的 <遥测根>/strategy,策略依据整块不出现)
+            journal_root = DEFAULT_MATCHES_DIR.parent / 'live'
         else:
             jpath = Path(args.journal or '')
             rows, stats = load_journal_rows(jpath)
