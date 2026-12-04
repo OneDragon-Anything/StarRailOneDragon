@@ -58,9 +58,7 @@ class MoveToNextLevelV3(SrOperation):
         self.interact_time: float = 0  # 交互的时间
         self.detect_fail_times: int = 0  # YOLO识别失败的次数
 
-        # 是否出现过交互词
-        # 休整、精英楼层有其它可以交互的内容 因此需要出现过正确交互词才能交互
-        # 其它楼层无脑交互即可
+        # 休整、精英楼层有其它可交互内容,须出现过正确交互词才能交互;其它楼层直接交互即可
         self.existed_interact_word: bool = self.level_type not in [
             SimUniLevelTypeEnum.RESPITE.value,
             SimUniLevelTypeEnum.ELITE.value
@@ -326,12 +324,8 @@ class MoveToNextLevelV3(SrOperation):
     @operation_node(name='确认', node_max_retry_times=10)
     def confirm(self) -> OperationRoundResult:
         """
-        精英层的确认
-        点击「前往下层-确认」后用 until_not_find_all 等确认按钮消失(弹窗关闭)
-        才算成功——弹出动画期的点击会丢失,点击动作成功≠弹窗已关闭
-        (until 机制:每轮新截图先查按钮消失与否,消失=success;仍在=再点,
-        受 node_max_retry_times 有界)。
-        :return:
+        精英层的确认。点击「前往下层-确认」后等确认按钮消失(弹窗关闭)才算成功——
+        弹出动画期的点击会丢失,点击动作成功≠弹窗已关闭。
         """
         self.ctx.controller.stop_moving_forward()
         if self.level_type != SimUniLevelTypeEnum.ELITE.value:

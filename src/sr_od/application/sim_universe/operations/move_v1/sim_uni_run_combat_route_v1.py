@@ -6,9 +6,15 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
-from sr_od.application.sim_universe.operations.move_v1.move_to_next_level import MoveToNextLevel
-from sr_od.application.sim_universe.operations.move_v1.sim_uni_route_op import SimUniRunRouteOp
-from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
+from sr_od.application.sim_universe.operations.move_v1.move_to_next_level import (
+    MoveToNextLevel,
+)
+from sr_od.application.sim_universe.operations.move_v1.sim_uni_route_op import (
+    SimUniRunRouteOp,
+)
+from sr_od.application.sim_universe.sim_uni_challenge_config import (
+    SimUniChallengeConfig,
+)
 from sr_od.application.sim_universe.sim_uni_data import SimUniLevelType
 from sr_od.application.sim_universe.sim_uni_route import SimUniRoute
 from sr_od.context.sr_context import SrContext
