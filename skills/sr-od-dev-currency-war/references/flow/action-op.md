@@ -1,6 +1,6 @@
 # 动作 op(action-op)
 
-> 组件 = `operations/cw_op/`(动作 op 群与注册表)+ `kernel/cw_vocab.py`(统一动作类型清单)+ `kernel/cw_action_report/`(上报函数族)。路径根 = `src/sr_od/application/currency_war/`;代码定位一律用 `文件::符号名`。动作原语(`operations/actions/`,MCP 双消费面)见 SKILL.md §1.4。
+> 组件 = `operations/cw_op/`(动作 op 群与注册表)+ `kernel/cw_vocab.py`(统一动作类型清单)+ `kernel/cw_action_report/`(上报函数族)。路径根 = `src/sr_od/application/currency_war/`;代码定位一律用 `文件::符号名`。动作 op 可被 MCP agent 直接调用(直调形态见 §1「入口不做画面级判定」与 §5 各行;参数面口径见 SKILL.md §1.4)。
 
 ## 目录
 
@@ -21,7 +21,7 @@
 
 **参数直接使用(零防御)**:上款「显式报错修根因」的现役形态 = **参数值直接使用、让 Python 自然抛异常报错**;不为建档缺失/参数非法设置检查分支出口。限定例外:下标/坐标类参数的缺失与越界,按下文「坐标按槽位号取自状态容器」规范设守卫断言(含禁负下标)。本条与观察侧「识别不到就是 bug」的停机规则是同一族规范,分别约束动作 op 与观察上报。
 
-**零读屏**:动作 op 无论执行前还是执行后,都不做画面识别——这是规范,不是取舍。动作 op 的全部职责 = 按坐标点击/拖拽 + 固定等待 + 上报动作事实。范围 = `operations/cw_op/` 下的动作 op(含不经注册表的结算确认 `CwOpSettleConfirm`);`operations/actions/` 下的动作原语按那个目录的模块说明,本条不管它们。
+**零读屏**:动作 op 无论执行前还是执行后,都不做画面识别——这是规范,不是取舍。动作 op 的全部职责 = 按坐标点击/拖拽 + 固定等待 + 上报动作事实。范围 = `operations/cw_op/` 下的动作 op(含不经注册表的结算确认 `CwOpSettleConfirm`)。
 
 禁止的读屏(一律不许):
 - 执行前读屏保留证据;
@@ -36,19 +36,19 @@
 
 画面由调用方在调用前认出(下文「入口不做画面级判定」)。画面状态的读取一律归观察域;动作只经上报函数声明事实,真值归下一帧观察。
 
-**入口不做画面级判定,是特意设计**:范围 = `operations/cw_op/` 下的动作 op 类(含不经注册表的结算确认 `CwOpSettleConfirm`)。同目录的 `cw_op_open_shop.py` 不是 op 类,是备战画面 op 调用的一个点开店钮的函数,做法相同。`operations/actions/` 下的动作原语不在此列,它们的入口做法见那个目录的模块说明。下面几条说的是点击、拖拽类的动作 op。重观察动作 `Obs` 不点也不拖,入口是重新读屏——它的入口同样不判画面,但下面关于坐标和点击的话跟它无关。开店动作 `CwActionOpenShopOp` 只在注册表里占一行,用来放终结判定和等待时长;它的执行体在正常路径上不可达(一执行就报断言错误),本条不管它。
+**入口不做画面级判定,是特意设计**:范围 = `operations/cw_op/` 下的动作 op 类(含不经注册表的结算确认 `CwOpSettleConfirm`)。下面几条说的是点击、拖拽类的动作 op。重观察动作 `Obs` 不点也不拖,入口是重新读屏——它只能经宿主画面 op 调用(不是直调单元),下面关于坐标和点击的话跟它无关。
 
 - 项目规范要求 op 的入口节点先做画面级判定(根目录 `AGENTS.md` §3;通用写 op 的 skill `od-dev-write-operation` 里是同一条要求)。动作 op 不做这一步:入口直接按上面三种来源取坐标动作。
 - 项目规范要求:涉及画面切换的操作,点击以后要等画面转移的证据(`AGENTS.md` §3)。动作 op 不等画面转移的证据,也不验证效果(本节「机械执行」「零读屏」);点击或拖拽以后的固定等待照做。
 - 项目规范禁止靠逐个 area 试命中来推断现在在哪个画面(`AGENTS.md` §3)。动作 op 不找目标,不存在这种试命中。同一个按钮在不同画面形态下文案不同时(例:出战与免战「跳过」),仍按画面档固定坐标直接点,不截图查按钮上的文字;要区分当前是哪种形态,靠调用方认出的画面或状态容器。
-- 在哪个画面由调用方保证。一条龙自动运行时,调用方是正在运行的画面 op;画面 op 由主循环按画面识别的结果派发(`loop.md` §2)。MCP agent 直接调用时,调用方是这个 agent。
+- 在哪个画面由调用方保证。一条龙自动运行时,调用方是正在运行的画面 op;画面 op 由主循环按画面识别的结果派发(`loop.md` §2)。MCP agent 直接调用(下称直调)时,调用方是这个 agent:直调 = 两参构造 `(ctx, param)`、不传执行环境 `env`(重观察动作 `Obs` 除外);agent 调用前先 `analyze_screen` 认出画面,动作 op 要的候选名单与点击坐标由这次读屏写进 game state;调用后用 `get_run_status` 读结果、再读屏对账。
 - 调错画面时,动作 op 不会报「画面不对」——它照常按坐标点击或拖拽、照常上报。所以调用方不能靠动作 op 的返回结果知道画面错了。这算调用方的 bug:修调用方,不给动作 op 加判画面。
 - 前一下点击以后可能弹出、也可能不弹的新弹窗(例:选主角光环点确认后,目标角色已带光环时才弹的「替换确认」),动作 op 不得截图看它出没出。先判「弹窗没出时,点该确认钮的坐标有没有副作用」——有没有副作用,对照无弹窗的画面实测确认:
-  - 已确认无副作用:动作 op 可以按该确认钮的固定坐标直接点,留一个布尔入参给调用方决定这次要不要补点这一下(先例:`CwSelectProtagonist.confirm_replace`);
-  - 有副作用、或没有实测确认:动作 op 不点它,由调用方先认出弹窗再点(一条龙自动运行 = 主循环认出弹窗后派对应画面 op;MCP agent = 先 `analyze_screen` 认出弹窗再调);
+  - 已确认无副作用:动作 op 可以按该确认钮的固定坐标直接点,要不要补点这一下由调用方决定(现役没有走这一分支的动作 op);
+  - 有副作用、或没有实测确认:动作 op 不点它,由调用方先认出弹窗再点(一条龙自动运行 = 主循环认出弹窗后派对应画面 op;MCP agent = 先 `analyze_screen` 认出弹窗再调)。例:选主角光环点确认后、目标角色已有光环时才弹的「替换确认」——选主角光环动作 op `CwActionPickAura` 点完确认就结束,替换确认由独立画面 op `CwScreenAuraReplaceConfirm` 处理;
   - 确认钮本来就在当前这个画面上、不是点完才新弹出的(例:选择类动作选完卡点同屏的确认钮),按固定坐标直接点,不走上面的判断。
 
-**单击原子条款**:动作 op = 取坐标(三种来源见本节「零读屏」)→ 按固定顺序执行点击或拖拽 → 自上报。判据看**连续多步操作之间有没有做画面识别或弹窗收尾**,不看一共点了几下:
+**单击原子条款**:动作 op = 取坐标(三种来源见本节「零读屏」)→ 按固定顺序执行点击或拖拽 → 自上报 → 写回执(§3)。判据看**连续多步操作之间有没有做画面识别或弹窗收尾**,不看一共点了几下:
 - 各步之间零识别、每一步只用三种合法坐标之一(例:选择类动作先点卡再点同屏确认钮;`CollectOre` 依次点参数传入的晶矿坐标列)= 合规;
 - 步骤之间插入任何截图识别(找按钮、找目标、认弹窗都算,带不带条件分支都一样)= 违例。典型违例形态:点击 → 截图认弹窗 → 勾选确认。
 
@@ -56,11 +56,21 @@
 
 **一动作一文件**:每个动作 op 单独一个文件——`operations/cw_op/` 下一个动作 op 类 = 一个独立文件。命名细则:`<action>` = op 类名 snake 化(`CwActionPickXxxOp` → `cw_pick_xxx_action.py`,与上报侧 `kernel/cw_action_report/<action>.py` 一动作一文件对称);备战域保留域前缀惯例(`cw_prep_*_action.py`);一类多清单行(注册表两行同指一 op)随 op 类单文件落。禁新增捆绑文件。
 
-**坐标按槽位号取自状态容器**:选择类动作 op 的点击坐标从 game state 按 1 基 `slot` 获取——策略侧输出 1 基 `slot`(多选用 `slots`),动作 op 按 `param.slot` 从状态容器选项槽取该选项的点击坐标执行;坐标由观察上报写入。键特形:专家邀请函动作类型 `slot = 0`(现金为王)→ 独立 `cash_point` 字段显式分支(`1..4` 取 `card_points[slot - 1]`);商店域键 = 物理槽 slot(BuyCard 动作类型槽 1 基)。坐标域缺席/槽位越界/元素缺坐标 = 守卫断言 AssertionError 显式报错,禁控制流分支、禁回退。禁新增第二坐标源。
+**候选点击坐标报不报,看画面档有没有建档**:观察上报报不报某个候选的点击坐标,看画面档里有没有建这个候选位置的档。
+
+- 没建档的候选(位置或数量不固定:补给、投资环境、投资策略三屏)——观察上报把点击坐标写进 game state 的坐标域(`supply_opts_xy` / `invest_env_opts_xy` / `invest_strategy_opts_xy`,与候选名单同序等长);动作 op 按策略侧给的 1 基 `slot` 读坐标域取点。
+- 建了档的候选(遭遇卡、银狼策划的策划卡)和固定网格(备战栏、前排/后排、装备栏、商店牌、开拓商店商品卡,SKILL.md §1.4 第①②条)——观察只报名单与 1 基 `slot`,坐标不上报;动作 op 按画面档加槽位换算(`kernel/cw_obs_core.py::area_center`,策划卡 = `obs/cw_planner_obs.py::planner_card_point`)。
+- 按钮类固定控件(各屏确认钮、刷新钮、商店开关、购买经验、出战)——动作 op 按画面档直取。
+
+策略侧输出 1 基 `slot`(多选用 `slots`);键特形:专家邀请函动作类型 `slot = 0`(现金为王)→ 独立 `cash_point` 字段显式分支(`1..4` 取 `card_points[slot - 1]`);商店域键 = 物理槽 slot(BuyCard 动作类型槽 1 基)。坐标域缺席/槽位越界/元素缺坐标 = 守卫断言 AssertionError 显式报错,禁控制流分支、禁回退。禁新增第二坐标源。
+
+**离屏清场**:离开某个画面时清掉它的候选名单与坐标域——一条龙主循环与 MCP 观察器的写入路径调同一个内核函数 `kernel/cw_game_state.py::clear_stale_payloads`,所以直调的动作 op 面对的永远是最近一次读屏写进来的名单。
+
+**允许读当屏选中态**:动作 op 可以读 game state 里「当屏哪张卡已被选中」的读数,目标卡已选中就跳过点卡那一步(再点已选卡可能反选)——现役三处:选奇美拉 `chimera_selected`、选机心模组 `machinist_module_selected_slot`、选主角光环 `aura_selected_slot`。这不算本节「禁止的写法」里的判重/防重复保护:那条禁的是为「同一个选择被上报两次」加保护,这里跳过的是会改变游戏状态的一次点击。
 
 **记账路径总契约**:动作 op 上报它实际动过的坐标,kernel 记账层用观察产出的坐标伴随域对照表反查出具体内容再记账——名称从「记账键」降级为「反查产物」;名称字段在 op 机械面与 kernel 记账面均零消费(宪法③原样成立)。三条契约:①反查时序不变式——上报反查消费拖前快照,重观察刷新必须晚于上报;②记账后→重观察前的坐标伴随域陈旧条目窗口禁消费(框架侧由动作/重观察交替保证);③反查唯一性前提 = 同一快照内坐标↔条目一一对应(观察路径逐格分类保证,sim 占位路径唯一化保证);反查不到 = 拒单零写(拒单发生在拖拽后,禁止补拖,处置 = 交还框架决策循环刷新对照表重派);反查命中但名单缺条目 = 禁消费窗口违反,以异常响亮暴露(零防御),非拒单路径。全动作 op 迁移继承本契约,不再逐个报批;八批迁移(穿装 WearEquip/工具原子七类/MoveUnit/SellDeployed/SellBench/OpenBookcard/OpenTome/OpenBox)已全量落地收官,记账形态按反查键域分四型并存:①坐标伴随域反查族(键 = `gs.owned_equip_xy`,反查函数 = kernel `cw_game_state.resolve_item_by_xy` 公共口)——首例 WearEquip = 单键(src_cx/src_cy),拒单码 `wear_item_xy_unresolved`;第二适用者工具原子 = **双键**(源工具坐标七类通用 + equip 模式目标件坐标,冶金炉/特权赋予卡两类),拒单码 `tool_xy_unresolved`(源键;精密扳手 consume=False 豁免 = 不拒单、evidence 注记形态)+ `tool_target_xy_unresolved`(equip 目标键),`tool_target_unit_missing` 槽位解析失败升格拒单,反查产物严格移除/状态推导名容错分裂;②槽位反查族(键 = 1 基槽位号 `slot`,槽位表本身即名称↔位置对照表,零坐标伴随域;记账载荷 = 槽位反查产物/状态推导名)——第三适用者 MoveUnit/第四适用者 SellDeployed(row, slot)/第五适用者 SellBench(slot,bench 装备恒空零改造),代际防线字段 `expect` = 发出点写入、上报层拒单消费(非名称语义参数);③占席件离席直址写族(键 = 槽位下标,占席件槽 kind→empty 直址写零身份反查;不变量 = 每件占席件的离席写端唯一且时点 = 该件的游戏离席时点)——适用者两支:占席件选卡两件 PickStarTome/PickBoxCard(时点 = 选卡落地〔弹窗期件仍占席〕,槽号 = 开件登记携带 `PendingScreen.slot`,登记缺位/槽不符/溢出告警在场 = 不清+披露〔kind `pick_open_slot_uncleared`,evidence 后缀区分出口〕,溢出告警在场实机口径不写让实读承接)+ OpenBookcard 开件上报(第六适用者,**不同态件**:书册卡点开即离席,开件上报腾位直址写即其离席写端,长期保留非候迁;拒单码 `bookcard_slot_missing` 进 round detail,禁补点,处置 = 交还决策循环重读板面按新状态重派;随附纯转移声明 trigger = '',next_screen = `node_screen_now` 底层屏);④零写占位形态(第七/第八适用者 OpenTome/OpenBox,同构)——`param.slot` 读入登记载体与声明载体(非键域反查),零状态容器写端(弹窗期件仍占席),登记(kind `star_tome`/`box_card`)携被点开槽 + 声明携槽(`WorldDecl.slots`),零拒单出口(错槽真值归 heavy 实读对账,总契约三条在本域整族退化;离席归选卡上报清槽,见③)。交替载体 = `StrategyState.cw4_equip_xy_pending`(穿装与工具 aftermath 共置位共用重观察帧;开件三类 aftermath 零置位端)。
 
-**禁止的写法**(禁新增;现存违例登记在待跟进事项文件 `.temp/tracking/currency-war/待跟进事项.md` 的「动作 op 规范违例清偿」条):
+**禁止的写法**(禁新增;截图找钮一类违例已随动作 op 改造清完,现存违例为零——再出现按本节修 op):
 
 - **分两步上报**:点的时候只记一条日志,等确认真的生效了才补写结果(先发出后落地两相形态已全域停用,禁回潮);
 - **等下一轮看画面才补写**:点完不写结果,等下一轮重新截屏、看到弹窗没了,才把选择结果补进 game state;
@@ -80,7 +90,7 @@
 **决策侧参数现算契约**:动作参数的合法性由**现算纪律**保证,不靠 op 侧校验。同帧性承诺(参数依据与动作执行之间不发生状态变更)只适用于单动作决策环(备战 act 与 shop visit act 每个动作都重新 decide、decide 读 game state → 产参数 → op 立即执行,op 面对的是同一个 game state——坏参数只能是决策逻辑 bug,自然异常即正确处置)。
 
 - 边界载体登记(不适用同帧性纪律句):战斗链批量发射(`launch_prepared_battle`,`prep_actions.py`)——一次产整批 MoveUnit 参数,逐个 execute 之间 game state 被自上报改写;其陈旧化治理 = report 静态域拒绝 + 观察 reconcile。
-- 违纪承接双层:纪律下陈旧参数不应存在;违纪现行承接 = ①商店环 proposal 守卫(`cw_shop_action_ops.py::guard_proposal_vs_expected`,loop 级同帧复检)+ ②动作 op 取值自然异常(兜底)。索引类负值形态不炸(to_slot ≤ 0 → `pts[-1]` 合法索引静默错槽)——参数违法类校验收拢到对应动作 op 内、由 op 守卫断言。
+- 违纪承接双层:纪律下陈旧参数不应存在;违纪现行承接 = ①商店环 proposal 守卫(`cw_shop_action_ops.py::guard_proposal_vs_expected`,loop 级同帧复检——买牌参数的 `expect` 非空时,`slot` 槽里现在的牌名必须等于 `expect`,不等 = 过期提案,断言拦下)+ ②动作 op 取值自然异常(兜底)。索引类负值形态不炸(to_slot ≤ 0 → `pts[-1]` 合法索引静默错槽)——参数违法类校验收拢到对应动作 op 内、由 op 守卫断言。
 - **校验落点契约**:动作参数合法性校验的唯一落点 = **对应动作 op 内守卫断言**(`raise AssertionError`,消息含定位信息——动作类型/参数名/非法值/合法域)——op 是参数语义的唯一所有者,校验随语义走;执行器不设集中参数校验。凡负值/零值可合法索引的槽位参数,守卫断言下界必须显式闭合(现役 = MoveUnit 槽位域守卫,bench/front/back slot 越界与 domain 非法,`cw_move_unit_action.py`)。
 
 ## 2. 动作类型清单与注册表
@@ -88,15 +98,16 @@
 - **动作类型清单单一源** = `kernel/cw_vocab.py::CW_ACTION_TYPES`(统一动作类型清单,封闭——新增动作必须同步登记;漏登记 = 执行面拒「未知动作类型」,动作从未真正执行)。
 - **注册表单一源** = `operations/cw_op/cw_action_registry.py`(动作类型清单条目类 → 动作 op 类一张表;`action_op_for`/`action_op_class_for` 全动作唯一注册点;行序 isinstance 首中即返)。清单外类型 = AssertionError 显式报错(非法返回 = 策略器 bug,禁静默跳过)。
 - **备战域动作全集**(参数清单单一源 = `kernel/cw_vocab.py` 词表):`CollectOre(points)`(有序晶矿心坐标点击列,挑选逻辑归决策侧)/`OpenBox(slot)`/`OpenTome(slot)`/`OpenBookcard(slot)`(开件三类 slot 必填,备战栏物理槽 1 基,None 语义已随参数清单迁移废除)/`SellBench(slot, income?, reason)`(slot = 备战栏 1 基物理槽位 1-9;income = 预期回金记录字段)/`SellDeployed(row, slot, back_slot_count, income?, reason)`(row = 'front'/'back',slot = 排内 1 基槽位 1-4 / 1-N)/`MoveUnit(src_domain, src_slot, dst_domain, dst_slot, back_slot_count)`(统一拖动,部署统一批:front/back/bench 任意源 → 任意目标四元组,三域统一 1 基——front 槽 1-4 / back 槽 1-N 动态(N=`back_capacity_of`;op 参数 = `back_slot_count` 布局档快照 6-9,非 back 目标忽略)/ bench 槽 1-9,越界 fail-closed)/`WearEquip(src_cx, src_cy, row, slot, back_slot_count)`(坐标参数化穿装单步)/工具原子七类(`tool_cx, tool_cy` 源坐标七类通用;双模类冶金炉/特权赋予卡另带 `tgt_cx, tgt_cy`,char 模式另带 `row, slot`)/`SynthesisConfirm(cx, cy)`/`SynthesisCancel(cx, cy)`(合成确认浮层处置;cx/cy = 浮层上 ✓ / ✕ 按钮中心的 1080p 画面坐标,来源 = game state `synthesis_overlay` 的 `ok_xy` / `cancel_xy`,MCP 直调 = 当帧 extras 同名读数;发出点 = 策略器 `decide_synthesis_overlay`,经备战画面 op 的优先分支消费)/`LevelUp`/`OpenShop`/`StartBattle`/`Obs(scope)`(重观察动作;`in_place` = 缺省,在当前画面原地重新观察上报,零点击零拖拽、不返回主循环;`outer_loop` = 结束本次画面访问、返回主循环后重新观察;现役只被备战决策环调用)。
-- `SellBench.reason` = 卖出原因备注字段,仅供日志归因、执行代码不读(**记录非指令**);发出侧取值封闭集 = `cw_prep_actions.SELL_BENCH_REASONS`。
+- `SellBench.reason` = 卖出原因备注字段,仅供日志归因、执行代码不读(**记录非指令**);发出侧取值封闭集 = `kernel/cw_vocab.py::SELL_BENCH_REASONS`。
 - 动作实例键 `action_key(action)` = 类型 + 参数字段(词表 `action_key_exclude` 排除面除外:全族 `route_tag` 与 pick 族归因载荷字段);现役消费 = 备战决策环日志标识与终结口透传(屏蔽计数消费者已退役,幂等键语义保留)。
-- 三刷新建议动作(RefreshNodeOptions/RefreshSupply/RefreshInvestCards)不经注册表(分屏形态各异,刷新链由画面 op 内置动作承载);执行语义全域规范 = **刷新即终结、结束本次访问返回主循环重观察 + 闸 = 剩余次数观察真值**。
+- **事件线动作与开拓商店动作**(参数清单单一源同上,执行面见 §5):选择族十个 + 选主角光环 `PickAura(aura_card_slot, row, slot)` + 共舞 `SetDancePartners(slots)` + 刷新奇美拉 `RefreshChimera(reason?)` + 开拓商店 `BuyTrainShopCard(slot)` / `RefreshTrainShop(slot)`。
+- 刷新动作四个:`RefreshChimera`(奇兽花园选择)是注册表里的动作 op(画面 op `CwScreenChimeraSelect` 派发);RefreshNodeOptions / RefreshSupply / RefreshInvestCards 三个刷新建议动作不经注册表(分屏形态各异,刷新链由画面 op 内置动作承载)。执行语义全域规范 = **刷新即终结、结束本次访问返回主循环重观察 + 闸 = 剩余次数观察真值**。
 
 ## 3. 上报函数族与回执契约
 
-- **上报函数族**(`kernel/cw_action_report/`,一动作一文件):每动作恰一个具名函数 = 该动作的字段写操作语义单点(`report_action_<snake>_param`);分派只允许 op 直调与商店序列驱动器(回放/既有序列测试消费)直调;终结跳写(refresh/close 生产不写)与零写族策略声明在包 `__init__`。
+- **上报函数族**(`kernel/cw_action_report/`,一动作一文件):每动作恰一个具名函数 = 该动作的字段写操作语义单点(`report_action_<snake>_param`);分派只允许 op 直调与商店序列驱动器(回放/既有序列测试消费)直调;终结跳写(refresh/close 生产不写)与零写族策略声明在包 `__init__`。取消替换主角光环的回滚 `kernel/cw_action_report/pick_aura.py::rollback_pick_aura` 不是上报函数:它是画面 op `CwScreenAuraReplaceConfirm` 点「取消」时调的撤销写(来源名 = 画面 op 类名),把 `chosen_aura` / `aura_slot` 写回旧值。
 - **点击即上报(全动作通用契约)**:动作 op 不做任何确认、不探下一画面识别标志、不等转移证据——无证据等待 ⇒「上报先于下一节点任何画面渲染」恒成立;节点推进类上报有前置条件检查(kernel 内):只有当 game state 的 `node_pos` 字段已有观察来源(source=observation)的值时,上报才被放行;不满足时把证据写入观察事件行(obs_event),不推进节点。兜底 = 观察 id_mark 确认(kernel `observe_node_anchor` 补推)。推进经生效写入函数 `advance_node_effective` 记入 game state。
-- **回执契约**:回执唯一写点 = `note_action_receipt`(`kernel/cw_game_state.py`),shape = `{op, reason='', detail?, screen?, **extra}`;`reason=''` = 正常发出,非空 = 机械受阻事实码(**封闭词表**,新码先登记再使用)。词表与子码枚举单一源 = `prep_actions.py` 码化映射表。上报函数族出参 `LogicOutcome.applied/reason`(拒绝语义)不是回执字段。
+- **回执契约**:回执唯一写点 = `note_action_receipt`(`kernel/cw_game_state.py`)。谁写:每个执行型动作 op 在机械发出并上报以后,经收尾助手 `operations/cw_op/cw_action_receipt.py::note_receipt` 自己写恰一条(经执行器分派时也是 op 写,执行器不代写);取不到对局状态(局外直调、测试桩)不写;回执的写入与载荷构造都在保护圈里,簿记出错不阻塞动作链。动作 op 之外写回执的只剩一类:分派前的守卫把动作拦下时的受阻行(`prep_actions.py::note_blocked`)。shape = `{op, reason='', detail?, screen?, **extra, dtag?}`:`op` = 参数类名(复盘渲染器按它认领动作节);`reason=''` = 正常发出,非空 = 受阻事实码(现役两个:团队规模超限、茶歇预告帧拦下出战;动作 op 自己不写受阻码——不截图找钮以后没有「找不到」这一步);`screen` = 动作发出画面名(卖备战席、买经验两个动作备战与开商店两屏都能发,按动作从哪个画面发出区分,助手 `note_two_screen_receipt`)。**码词表的权威版本 = `note_action_receipt` 的 docstring**,新码先登记再使用。同来源名约定:回执的来源名 `actor` = 执行动作的 op 类名,与这个动作的上报行来源名相同。`extra` 可带执行面字段(买牌带 `action`,出战跳过带 `skip_substate`,选主角光环带 `choice` / `prev`——`prev` 另随以 `block=True` 调用的运行结果 `data` 回传)。上报函数族出参 `LogicOutcome.applied/reason`(拒绝语义)不是回执字段。
 - **固定等待族(等待不做效果验证)**:动作后的等待全部是固定时长常量(等待归产生动画的操作),无轮询、无「画面就位才算成功」判读;弹窗/画面是否就位交下一帧观察与外循环画面分支接住。
 
 ## 4. 转移动作后果声明与喂入
@@ -131,32 +142,34 @@
 
 `node_advance` 两行(#1/#2)的 `next_screen` 不是固定值:由上报函数按节点序表推导下一画面(推导函数 = `cw_game_state.window_stable_screen_now`,节点序来源 = kernel 后继函数 `sequence_next`,`kernel/cw_node_schedule.py`)。推导规则:进入新位面 → 位面过渡画面;战斗/奖励节点进入稳态 → 自动弹店开商店;补给/遭遇/BOSS 简报这类弹窗型节点 → 备战画面之上叠加节点弹窗。唯一例外:位面 1 第 1 节点稳态停在备战画面。无后继节点 = 局终,声明空画面 `''`。「返回节点屏」声明族(#5/#6/#9/#10/#13-#17/#19/#20,构造单点 = `zero_writes._decl_bottom`/`open_bookcard._decl`)的 `next_screen` 按当前底层画面推导(`node_screen_now`:稳态落点恒为备战画面,位面起点例外 = 位面过渡画面;2026-10-29 呈现改版后旧的「节点类型→画面名」映射表已废弃,表内该族行的备战画面值 = 稳态推导值)。#12 补给 = 现役唯一单 op 多支上报。OpenTome 构造声明 trigger='open_tome'/slots 携开件槽(星徽四选一画面的出现事实由登记 kind `star_tome` 携槽承载;声明 = sim 后端无星徽弹窗呈现面时开件拍代清席的喂入通道)。
 
+选主角光环 `CwActionPickAura` 不在本表:确认后的下一画面不唯一(回备战,或先弹替换确认),模拟后端也没有这一屏,没有可声明的固定下一画面。
+
 **overlay(画面浮层,指弹窗/选卡页等盖在底层画面上的 UI 层)登记与动作上报的关系**:弹窗类「画面出现事实」由 game state 登记(`kernel/cw_overlay_register.py` 三个登记入口 + 登记目录——封闭集,新增类型必须登记)承载,与动作上报的关系分三族——①**开件直登族**:OpenBox/OpenBookcard/OpenTome 上报内登记(OpenBox/OpenTome 登记携被点开槽 `PendingScreen.slot`),弹窗出现与动作落地同点;②**选卡消费族**:选卡上报函数体内消费同 kind 登记(`consume_screen_change`,sim/实机同一行代码),选卡落地即弹窗处理完毕;其中占席件两件 PickStarTome/PickBoxCard 的选卡上报消费登记取槽并 logic 清该槽(选卡即离席 = 占席件离席的单一写端;溢出告警在场实机口径不写让实读承接、sim 口径经包级注入槽写 empty);③**判据登记族**(不经动作 op):planner/阿哈由 kernel 值回调(`kernel/cw_faction_callbacks.py`,deployed 逻辑写尾)或对应上报登记,消费 = 实机在备战画面兜底清空 / sim 懒呈现位。登记生命周期权威版本 = sim/sim-design.md §4。
 
 ## 5. 动作 op 全量清单(基准 = `cw_action_registry.py`;行数以代码现值为准)
 
-> **阅读口径**:本节按代码现值记录。行内仍写着「找钮」「查按钮」「帧上找」「`round_by_find_and_click_area`」的条目(例:CloseShop、StartBattle,以及事件线选择类的确认钮)是尚未改造完的历史违例,不是 §1 的例外;新写或修改动作 op 一律以 §1 为准(禁止截图找点击目标)。
+> **阅读口径**:本节按代码现值记录。全部执行型动作 op 都能直调(`env` 可省、两参构造);各 op 的类说明(经 MCP `describe_operation` 读到的那份)是直调用法的单一源——参数、起点画面、副作用、等待都在那里,本表只记执行链要点。重观察动作 `Obs` 例外:它必须带 `env`(宿主画面 op),不是直调单元。
 
 **商店族**:
 
 | 动作类型 | op 类 | 文件 | 说明 |
 |---|---|---|---|
-| BuyCard | CwActionBuyCardOp | `cw_buy_card_action.py` | 点买一张牌:槽号按期望态 payload 定长槽阵列解析(身份同一性优先,退化按 (name, star))→ screen_info「商店牌-N」中心点击(槽解析失败/槽号越界 = op 内守卫断言,禁兜底坐标静默点击);恒发出即记账;满栏自动多买补差(k = `merge_buy_k`);落地归观察侧对账。 |
-| RefreshShop | CwActionRefreshShopOp | `cw_refresh_shop_action.py` | 刷新商店(终结动作,结束后返回主循环重进 = 入口观察重建牌面):点刷新钮 → 固定等待 1s(`REFRESH_CLICK_SETTLE_WAIT_S`)→ 刷价记账(失读回基价常量)→ 自上报同一上报口三支(计数触发/免费次数扣减分支——None = 未观察保守按付费/随机采样分支 = kernel 采样器 `cw_shop_deal.sample_shop_deal` 经 `write_logic_rand` 写牌面随机态,observe 覆盖差异 = 预期内不进失配告警)。体内零读屏零验证;执行侧零重试。 |
-| CloseShop | CwActionCloseShopOp | `cw_close_shop_action.py` | 关店恒可用终结 op:帧上找「按钮-收起」真点击〔找钮 = 待清偿历史违例,§1「零读屏」〕(miss = 店已关,幂等出口)+ 固定等待 + 自上报清场;零转移验证(点击未生效 = 外循环重分发自然重派)。发出条件 = 商店决策无动作可做时主动选它终结本画面访问(全函数契约要求的恒可用终结)。 |
+| BuyCard | CwActionBuyCardOp | `cw_buy_card_action.py` | 点买一张牌:`param.slot`(商店牌行物理槽位 1-5)→ 画面档「商店牌-slot」中心点击(该槽是空槽或认不出的牌 = op 内守卫断言,禁兜底坐标静默点击);`expect`(提案时的牌名)非空时由商店环守卫在分派前对槽内现牌(§1「决策侧参数现算契约」),直调不传;恒发出即记账;满栏自动多买补差(k = `merge_buy_k`);落地归观察侧对账。点击后等 0.4 秒;回执带 `action`。 |
+| RefreshShop | CwActionRefreshShopOp | `cw_refresh_shop_action.py` | 刷新商店(终结动作,结束后返回主循环重进 = 入口观察重建牌面):按画面档「按钮-刷新」中心点一下 → 固定等待 1s(`REFRESH_CLICK_SETTLE_WAIT_S`)→ 刷价记账(失读回基价常量)→ 自上报同一上报口三支(计数触发/免费次数扣减分支——None = 未观察保守按付费/随机采样分支 = kernel 采样器 `cw_shop_deal.sample_shop_deal` 经 `write_logic_rand` 写牌面随机态,observe 覆盖差异 = 预期内不进失配告警)。体内零读屏零验证;执行侧零重试。 |
+| CloseShop | CwActionCloseShopOp | `cw_close_shop_action.py` | 关店恒可用终结 op:按画面档「按钮-商店开关」中心点一下 + 固定等待 1s(面板收起动画)+ 自上报清场(对局状态里的商店牌面随之清掉);零转移验证(点击未生效 = 外循环重分发自然重派)。直调起点 = 货币战争-备战-开商店;`env` 可省(体内不读)。发出条件 = 商店决策无动作可做时主动选它终结本画面访问(全函数契约要求的恒可用终结)。 |
 
 **备战族**:
 
 | 动作类型 | op 类 | 文件 | 说明 |
 |---|---|---|---|
-| SellBench | CwActionSellBenchOp | `cw_prep_sell_bench_action.py` | 卖备战席角色:drag 备战栏槽中心(`slot` = 1 基物理槽位 1-9,与 CwSellBenchBySlot 同口径)→ 出售区,机械执行后自上报(置 empty + 回金 + 装备回收 + 溢出分支)+ 固定等待 1s。 |
-| LevelUp | CwActionLevelUpOp | `cw_prep_level_up_action.py` | 买经验单击:按画面档「备战标识-购买经验」中心单击一次,点击后把鼠标光标移到空白处(防止光标悬停在等级显示区上、让识别读到错误数字);不做授权检查、不做点击计数(击数推导与经验批量支付判断全部上移到动作发出侧代码);金币写入 = op 自上报按 `action.cost`×击数直写。升 N 级需要 N 次点击,N 次点击占 N 帧。 |
-| MoveUnit | CwActionMoveUnitOp | `cw_move_unit_action.py` | 统一拖动(全域移动四元组,唯一拖动承载;旧 DeployMove/SwapDeploy 两类已随部署统一批退役):front/back/bench 任意源 → 任意目标,单坐标系(§2);拖拽语义 = 游戏规则:目标槽空 = 放置、有人 = 交换交互,执行层不判断占位、不拒、禁静默换槽;载荷槽越界(含负下标)= op 内守卫断言。拖后零落地判定 + 固定等待 2s(羁绊徽章动画窗);部署差分序消费见本节末尾「层级区别」。 |
-| SellDeployed | CwActionSellDeployedOp | `cw_sell_deployed_action.py` | 卖上阵角色:drag 排槽中心 → 出售区(直接按 `(row, slot)` 排内 1 基定位),自上报(摘槽 + 回金 + 装备回收)+ 固定等待 1s。 |
+| SellBench | CwActionSellBenchOp | `cw_prep_sell_bench_action.py` | 卖备战席角色:drag 备战栏槽中心(`slot` = 1 基物理槽位 1-9)→ 出售区,机械执行后自上报(置 empty + 回金 + 装备回收 + 溢出分支)+ 固定等待 1s + 回执。备战与开商店两屏都能发:对局状态里当前画面是开商店时按开商店画面档取坐标,否则按备战画面档(`env` 可省)。拖拽发出后即使对局状态没记这笔也不要补拖(补拖会卖两次)。 |
+| LevelUp | CwActionLevelUpOp | `cw_prep_level_up_action.py` | 买经验:按画面档「备战标识-购买经验」中心连点 `clicks` 下(缺省 1;小于 1 = 守卫断言,零点击),点完把光标移到空白处(防止光标悬停在等级显示区上、让识别读到错误数字)再等 1 秒;`cost`(单击价,0 或正整数;负数 = 守卫断言)可省,不传时取对局状态里现算的单击价;不做授权检查(击数由发出侧定);金币写入 = op 自上报按 `cost × clicks` 直写。直调起点 = 货币战争-备战 或 货币战争-备战-开商店(`env` 可省)。 |
+| MoveUnit | CwActionMoveUnitOp | `cw_move_unit_action.py` | 统一拖动(全域移动四元组,唯一拖动承载;旧 DeployMove/SwapDeploy 两类已随部署统一批退役):front/back/bench 任意源 → 任意目标,单坐标系(§2);拖拽语义 = 游戏规则:目标槽空 = 放置、有人 = 交换交互,执行层不判断占位、不拒、禁静默换槽;载荷槽越界(含负下标)= op 内守卫断言。拖后零落地判定 + 固定等待 2s(羁绊徽章动画窗)。站位闸门:角色只能站前排或后排、拖到另一排 = 守卫断言零拖拽,确要强拖传 `force=True`。`back_slot_count` 可省,起点或终点在后排且没传时取对局状态里的后排格数读数。部署差分序消费见本节末尾「层级区别」。 |
+| SellDeployed | CwActionSellDeployedOp | `cw_sell_deployed_action.py` | 卖上阵角色:drag 排槽中心 → 出售区(直接按 `(row, slot)` 排内 1 基定位),自上报(摘槽 + 回金 + 装备回收)+ 固定等待 1s + 回执。`back_slot_count` 可省,卖后排角色且没传时取对局状态里的后排格数读数。拖拽发出后不要补拖。 |
 | WearEquip | CwActionWearEquipOp | `cw_wear_equip_action.py` | 穿装备单步(坐标参数化):显式起点 src_cx/src_cy(owned 格心;动作发出侧从 game state 实体坐标字段 `gs.owned_equip_xy` 取,MCP 直调按当帧 extras 传)→ 槽位拖点静态解析(row/slot + back_slot_count → 布局档 area 表,守卫三形越界 = AssertionError,零截图零定位);拖后零落地判定;自上报 = 记账路径总契约首例(按坐标反查件名再写入,反查不到 = `wear_item_xy_unresolved` 拒单零写,round detail 带拒单码);新鲜度 = 装备网格交替标志 `cw4_equip_xy_pending`(cw4 前缀 = 历史策略包代号的遥测键命名残留,该包已删除;置位帧产 `Obs(in_place)`,穿装与工具 aftermath 共用)+ 坐标缺席时跳过该动作、下一帧重观察的自愈双通道。 |
-| SynthesisConfirm | CwActionSynthesisConfirmOp | `cw_synthesis_confirm_action.py` | 点合成确认浮层上的 ✓ 一次:按传入坐标单击(坐标守卫 = 非负且在 1080p 画面内,否则 AssertionError 零点击),点完立刻把光标移到装备栏外、再等浮层收起(两段等待 = 模块常量 `COLLAPSE_WAIT_S` + 类属性 `terminal_wait`;先移光标——✓ 中心对着装备栏右列下一行的格子,悬停会弹出框架接不住的装备详情浮窗);零读屏零验证。零写族(上报函数住 `zero_writes.py`):不写 `synthesis_overlay`、不写装备库存——「浮层已处理」与库存真值由下一帧观察覆盖;后果声明 = 仍在备战画面。回执:经执行器分派 = 执行器写、op 不写;直接调用且有对局上下文 = op 自己写一条;没有对局上下文 = 不写。终结动作。 |
+| SynthesisConfirm | CwActionSynthesisConfirmOp | `cw_synthesis_confirm_action.py` | 点合成确认浮层上的 ✓ 一次:按传入坐标单击(坐标守卫 = 非负且在 1080p 画面内,否则 AssertionError 零点击),点完立刻把光标移到装备栏外、再等浮层收起(两段等待 = 模块常量 `COLLAPSE_WAIT_S` + 类属性 `terminal_wait`;先移光标——✓ 中心对着装备栏右列下一行的格子,悬停会弹出框架接不住的装备详情浮窗);零读屏零验证。零写族(上报函数住 `zero_writes.py`):不写 `synthesis_overlay`、不写装备库存——「浮层已处理」与库存真值由下一帧观察覆盖;后果声明 = 仍在备战画面。回执:op 自己写一条(取不到对局状态时不写)。终结动作。 |
 | SynthesisCancel | CwActionSynthesisCancelOp | `cw_synthesis_cancel_action.py` | 与确认合成同构,点的是 ✕,等待更短(各自的 `COLLAPSE_WAIT_S` / `terminal_wait`);材料不动,库存无变化。 |
-| CollectOre | CwActionCollectOreOp | `cw_collect_ore_action.py` | 点晶矿:载荷 = 有序晶矿心坐标点击列,纯机械逐个点,零读屏零排序零截断(大晶矿优先/上界挑选归决策侧 kernel `select_ore_clicks`);固定等待 2s 等飞行动画;自上报(精确摘除晶矿;晶矿获得的金币窗口期登记与摘除晶矿在上报函数内一并完成)。 |
+| CollectOre | CwActionCollectOreOp | `cw_collect_ore_action.py` | 点晶矿:载荷 = 有序晶矿心坐标点击列(`points`,至少 1 个、至多 12 个;任何一个点不在画面档「区域-奖励」矩形内 = 守卫断言,一个都不点),纯机械逐个点,零读屏零排序零截断(大晶矿优先/上界挑选归决策侧 kernel `select_ore_clicks`);固定等待 2s 等飞行动画;自上报(精确摘除晶矿;晶矿获得的金币窗口期登记与摘除晶矿在上报函数内一并完成)。 |
 | OpenBox | CwActionOpenBoxOp | `cw_open_box_action.py` | 开简易武装箱(终结动作,terminal_wait=1.8s;开件三类 slot 必填,None 语义已废除——现算归发出点 `entry._consumable_open_action` 单点;MCP 直调双口径任一:当帧 extras `bench.slots` kind='supply_box' 槽下标+1,或 extras `armory_boxes` 元素 `slot` 字段直传,同一物理槽位号语义):守卫上界 op 内现读备战栏槽位点击坐标表(screen_info 各槽位 area 中心点,1 基,None/越界 = AssertionError 零点击)→ 点「武装箱开启位-{slot}」开启钮区单击(mouse_move 防吞点击;独立 area 族,非备战栏槽本体)→ 固定动画等待;返回主循环按 box_card 登记分发 CwScreenBoxPick 选卡。记账 = 记账路径总契约第八适用者**零写占位形态**:不写任何 game state 字段(弹窗期箱仍占席)+ box_card 登记携被点开槽 + `_decl_bottom(gs,'open_box',slots=(slot,))` 底层屏声明携槽(trigger='open_box' 挂 backend 开箱采样分派);箱体离席归 `pick_box_card` 选卡上报清槽(选卡即离席);本动作没有拒单出口(零写入路径恒 applied=True,错槽真值归全量观察实读对账)。无箱 = 发出点不产动作。 |
 | OpenTome | CwActionOpenTomeOp | `cw_open_tome_action.py` | 开秘密典籍(非终结;开件三类 slot 必填,None 语义已废除——现算归发出点 `entry._consumable_open_action` 单点;MCP 直调 = 当帧 extras `bench.slots` kind='tome' 槽下标+1):守卫上界 op 内现读备战栏槽位点击坐标表(1 基,None/越界 = AssertionError 零点击)→ 点「备战栏-{slot}」槽本体一次开启即弹(单击族,mouse_move 防吞点击)→ 固定动画等待;星徽四选一 overlay 经 director 环 overlay-pending 通用路径交回外循环,分发 CwScreenBookcard 接管选卡。记账 = 记账路径总契约第七适用者**零写占位形态**(与 OpenBox 同构):不写任何 game state 字段(弹窗期典籍仍占席)+ star_tome 登记携被点开槽 + `WorldDecl(trigger='open_tome', slots=(slot,))` 声明携槽(sim 无星徽弹窗呈现面、选卡拍不存在,后端据此在开件拍代清席;round data 携声明);典籍离席归 `pick_star_tome` 选卡上报清槽;零拒单出口(错槽真值归 heavy 实读对账)。 |
 | OpenBookcard | CwActionOpenBookcardOp | `cw_open_bookcard_action.py` | 开书册卡(访问终结,terminal_wait=1.8;开件三类 slot 必填,None 语义已废除——现算归发出点 `entry._consumable_open_action` 单点;MCP 直调 = 当帧 extras `bench.slots` kind='bookcard' 槽下标+1):守卫上界 op 内现读备战栏槽位点击坐标表(1 基,None/越界 = AssertionError 零点击)→ 点「备战栏-{slot}」槽本体单击(单击族,mouse_move 防吞点击)→ 固定动画等待;专家邀请函弹窗 = 新事实,返回主循环按画面分发 CwScreenExpertInvite 选卡。记账 = 记账路径总契约第六适用者**槽位键退化形态**(不同态件:书册卡点开即离席,开件上报直写即其离席写端,非候迁件):按槽位号直接把该槽置空(kind 'bookcard'→empty),不做身份反查;记账拒单 `bookcard_slot_missing` 进 round detail(禁补点,处置 = 重新读 game state 按新状态重派)。随附纯转移声明 WorldDecl(trigger = '',next_screen = `node_screen_now` 底层屏)。 |
@@ -177,8 +190,8 @@
 
 | 动作类型 | op 类 | 文件 | 说明 |
 |---|---|---|---|
-| StartBattle | CwActionStartBattleOp | `cw_start_battle_action.py` | 出战单击(终结动作,terminal_wait=3 覆盖点击后弹窗渲染窗):槽位双形态定位(找「按钮-出战」备战+开商店两屏同查;免战子态查「按钮-跳过」同语义点它〔截图找钮 = 待清偿历史违例,§1「零读屏」〕)→ 单击 ×1 → 自上报(免战递减内聚,跳过子态事实携带;补给节点形态上报走 supply_finish 推进)→ 终结返回主循环重判。点击后弹窗归独立弹窗 op(经主循环阶段一身份分发接管),op 内零弹窗识别零收尾。round 结果 = 单击已执行;找不到按钮 = False,经执行器 `last_launch_ok` 旁路。 |
-| OpenShop | CwActionOpenShopOp | `cw_open_shop_action.py` | 开店注册行 = terminal 承载行:执行抛 AssertionError(开店流程编排截流在 `cw_screen_prep._act_execute_default` → `_open_shop_phase`,开店由该编排直达、主循环的画面分派被绕过);类属性承载终结判定/等待。开店 = 唯一普通形态(无受限变体)。 |
+| StartBattle | CwActionStartBattleOp | `cw_start_battle_action.py` | 出战单击(终结动作,点击后等 3 秒覆盖弹窗渲染与转场):按画面档「按钮-出战」中心点一下(免战形态下「跳过」钮与它同位,同一坐标)→ 自上报(免战递减内聚,跳过子态事实携带;补给节点形态上报走 supply_finish 推进)→ 回执 → 终结返回主循环重判。跳过子态从哪来:bot 路径 = 备战执行器分派前认画面形态后写 `env.skip_substate`;直调 = 读对局状态里免战牌的余量与当前节点类型。直调入口查一处:对局状态里当前画面是「货币战争-备战-开商店」时带原因失败、零点击(面板开着时点这个按钮只会收起面板,先关店、重新读屏再出战);下一节点是茶歇时点了会进茶歇,分派前的茶歇预告帧拦截与团队规模守卫见 guards.md §6。点击后弹窗归独立弹窗 op(经主循环阶段一身份分发接管),op 内零弹窗识别零收尾。 |
+| OpenShop | CwActionOpenShopOp | `cw_open_shop_action.py` | 开店(终结动作):按画面档「按钮-商店开关」中心点一下 + 等待 1 秒(面板展开动画)+ 上报零写 + 回执;`env` 可省(体内不读)。直调起点 = 货币战争-备战(面板已经开着时点同一个开关是收起,调之前先确认画面);下一帧读屏认出开商店画面后牌面写进 game state。bot 路径:`cw_screen_prep._open_shop_phase` 调本 op 并读它的 round 结果(不成功 → `round_fail` 结束本次访问);模拟局不点击,向端口报一次点击源(键 = 「货币战争-备战 / 按钮-商店」,sim-design.md §3.2)。 |
 
 **观察族**:
 
@@ -186,23 +199,30 @@
 |---|---|---|---|
 | Obs | CwActionObsOp | `cw_obs_action.py` | 重观察动作,口径由 `scope` 选(值域封闭集 = `cw_vocab.OBS_SCOPES`)。scope='in_place'(缺省)= 在当前画面原地重新观察上报,不返回主循环:执行体 = 宿主画面 op `reobserve_in_visit` 的全量观察链(heavy = 一次读全部槽位/装备/羁绊的重型识别,定义见 screen-op.md)重跑,经观察上报链直接写入 game state;零点击零拖拽;自上报 = 零写占位;非终结,执行后当前帧的观察完整度标记为 full(完整帧),决策环原地续跑;重观察时看到事件浮层 = 抛 `CwObsOverlayBail` 返回主循环重分发。scope='outer_loop' = 结束本次画面访问、返回主循环后重新观察:决策环在参数校验步骤之前分支拦截(不经本表派发、不进执行器、不写动作记录)。动作发出侧没有重观察能力 = AssertionError 显式报错(策略器 bug)。 |
 
-**事件线 pick 族(域 env = `OverlayPickExecEnv`;op 类体内零决策)**:每屏选择动作 = 一个 `CwActionPickXxxOp`,op 内 = 选中点击 → 确认点击(或点卡即选)→ 自上报;**上报形态 = 全族一步到位**(点完确认或点卡即选后立即按成功写完整结果,不先记日志等确认再补写;确认未生效 = 代码 bug,overlay 残留由外循环按当前画面重识别重派)。确认钮不属机械参数 env 传入范围——确认点击按画面档固定坐标执行(`kernel/cw_obs_core.py::area_center` 取坐标,不截图找钮);现役代码仍用 `round_by_find_and_click_area` 找确认钮的,属待清偿的历史违例(§1「零读屏」),新增或改动一律按 §1。选卡定位终态 = 动作 op 按 1 基 `slot` 从 game state 实体坐标字段自取点击坐标(§1 坐标契约);过渡期形态与例外登记在待跟进事项文件「动作 op 规范违例清偿」条。域载荷逐行 = `slot`/`branch_type`+`norm_item`(策划)/`match`+`picked`(补给)/`entry_keyword`(投资两屏)。
+**事件线 pick 族(op 类体内零决策;`env` 可省,全部可直调)**:每屏选择动作 = 一个 `CwActionPickXxxOp`,op 内 = 选中点击 → 确认点击(或点卡即选)→ 自上报 → 回执;**上报形态 = 全族一步到位**(点完确认或点卡即选后立即按成功写完整结果,不先记日志等确认再补写;确认未生效 = 代码 bug,overlay 残留由外循环按当前画面重识别重派)。确认钮一律按画面档固定坐标点(`kernel/cw_obs_core.py::area_center`,不截图找钮)。选卡点击坐标的来源按画面档有没有建档分(§1「候选点击坐标报不报,看画面档有没有建档」):补给、投资环境、投资策略三屏按 1 基 `slot` 读 game state 的坐标域(`supply_opts_xy` / `invest_env_opts_xy` / `invest_strategy_opts_xy`);遭遇按画面档「遭遇卡-其一/其二」、策划按 `obs/cw_planner_obs.py::planner_card_point`;点卡即选三件读名单域 `star_tome_opts` / `box_card_names` / `expert_invite`。参数一律是 1 基 `slot`;选中的内容(哪个角色、哪件装备、哪个分支)由上报函数按 game state 名单自取,`char_name` / `norm_item` / `norm_name` 这些名字字段降为可选日志字段。
 
 | 动作类型 | op 类 | 文件 | 说明 |
 |---|---|---|---|
 | PickEncounter | CwActionPickEncounterOp | `cw_pick_encounter_action.py` | 遭遇节点选卡确认链:点遭遇卡(`slot=1` 左卡 / `slot=2` 右卡,越界 AssertionError)→ 固定等 0.8s → 「按钮-选择」确认 → 发出即写(值组装 = game state encounter payload 槽所选卡,离屏/越界保留证据不写)。 |
-| PickSupply | CwActionPickSupplyOp | `cw_pick_supply_action.py` | 补给节点选卡确认链:`env.target` 点卡 → 固定等 0.6s → 点「按钮-确认」→ 立即自上报完整结果(owned 规范名 0..n 件 + 单位获得写入 + 装备后果链一口写 + 选卡时点检查);选卡确认零推进(补给节点推进归出战动作 supply_finish)。 |
-| PickPlanner | CwActionPickPlannerOp | `cw_pick_planner_action.py` | 骇入策划确认链:`env.target` 点卡(避开「详情」按钮区的选中点几何归决策半)→ 固定等 1.2s → 「按钮-骇入确认」确认 → 确认点击后立即自上报完整结果(条件分支 rider 先行 → equip 分支入栏+后果链 / upgrade 分支变换窗三态 / unknown 保留证据 / unrouted 兜底零写)。 |
-| PickInvestStrategy | CwActionPickInvestOp | `cw_pick_invest_action.py` | 投资策略屏选择行(与 PickInvestEnv 两行同指一 op):点选中位 → 固定等 0.7s → 点确认钮 → 立即自上报 → 整支走获得链 `gain_invest_strategy`(无效载荷拒绝 → active_strategies 去重追加 → 效果登记表登记 → 效果分派)。 |
-| PickInvestEnv | CwActionPickInvestOp | `cw_pick_invest_action.py` | 投资环境屏选择行(同上共 op):上报 = `param.slot`,名字自 game state `invest_env_opts` 标准名单一源按 1 基槽位提供 → 整支走获得链 `gain_invest_env`。 |
+| PickSupply | CwActionPickSupplyOp | `cw_pick_supply_action.py` | 补给节点选卡确认链:按 `param.slot` 读坐标域 `supply_opts_xy` 点卡 → 固定等 0.6s → 按画面档点「按钮-确认」→ 立即自上报完整结果(owned 规范名 0..n 件 + 单位获得写入 + 装备后果链一口写 + 选卡时点检查);选卡确认零推进(补给节点推进归出战动作 supply_finish)。 |
+| PickPlanner | CwActionPickPlannerOp | `cw_pick_planner_action.py` | 骇入策划确认链:按 `obs/cw_planner_obs.py::planner_card_point` 取卡身下半部的选中点(避开「详情」钮)点卡 → 固定等 1.2s → 按画面档点「按钮-骇入确认」→ 确认点击后立即自上报完整结果(条件分支 rider 先行 → equip 分支入栏+后果链 / upgrade 分支变换窗三态 / unknown 保留证据 / unrouted 兜底零写)。 |
+| PickInvestStrategy | CwActionPickInvestOp | `cw_pick_invest_action.py` | 投资策略屏选择行(与 PickInvestEnv 两行同指一 op;传字典时 `param` 带 `__type__: CwActionPickInvestStrategyParam`):按 `param.slot` 读坐标域 `invest_strategy_opts_xy` 点卡 → 固定等 0.7s → 按画面档微距拖拽点「确认」(胶囊形按钮,静态点击不稳)→ 立即自上报 → 整支走获得链 `gain_invest_strategy`(无效载荷拒绝 → active_strategies 去重追加 → 效果登记表登记 → 效果分派)。 |
+| PickInvestEnv | CwActionPickInvestOp | `cw_pick_invest_action.py` | 投资环境屏选择行(同上共 op;传字典时 `param` 带 `__type__: CwActionPickInvestEnvParam`;点卡坐标读 `invest_env_opts_xy`):上报 = `param.slot`,名字自 game state `invest_env_opts` 标准名单一源按 1 基槽位提供 → 整支走获得链 `gain_invest_env`。 |
 | PickStarTome | CwActionPickStarTomeOp | `cw_pick_star_tome_action.py` | 星徽秘典(点卡即选):选中点击 + 动画等待,零确认步 → 自上报(选卡即离席清槽:消费 star_tome 登记取被点开槽 logic 清;溢出告警在场实机口径不写让实读承接、sim 口径写 empty)。 |
 | PickBoxCard | CwActionPickBoxCardOp | `cw_pick_box_card_action.py` | 武装箱(点卡即选):同上形态;自上报 = 选卡即离席清槽(box_card 登记槽,同上口径)。 |
-| PickExpertInvite | CwActionPickExpertInviteOp | `cw_pick_expert_invite_action.py` | 专家邀请函(点卡即选):`slot=0` = 现金为王(点「卡-现金为王」区),`1..4` = 候选卡槽。 |
+| PickExpertInvite | CwActionPickExpertInviteOp | `cw_pick_expert_invite_action.py` | 专家邀请函(点卡即选):`slot=0` = 现金为王(点「卡-现金为王」区),`1..4` = 候选卡槽(点击坐标读对局状态 `expert_invite` 的 `cash_point` / `card_points`)。 |
+| PickChimera | CwActionPickChimeraOp | `cw_pick_chimera_action.py` | 奇兽花园选择(选中 → 确认):读对局状态 `chimera_selected`,已有选中卡就不再点卡(防反选),没选中才按 `param.slot` 读 `chimera_opts[slot-1].xy` 点卡 → 等 0.6 秒 → 按画面档点「按钮-确认选择」→ 等待 0.9 秒 → 自上报零写 + 回执。 |
+| PickModule | CwActionPickModuleOp | `cw_pick_module_action.py` | 机心巧匠改装(单选 → 确认):读对局状态 `machinist_module_selected_slot`,目标卡已是选中卡就不再点卡,否则按 `machinist_module_opts[slot-1].xy` 点卡 → 等待 → 按画面档点「按钮-确认选择」→ 自上报(按卡面角标价格扣金币)+ 回执。 |
+| SetDancePartners | CwActionSetDancePartnersOp | `cw_set_dance_partners_action.py` | 梦境交织共舞(多选确认,不属 pick 族单选形态):按 `param.slots`(严格升序、互不重复、0~2 个)逐个点还没带「已选择」标记的候选(已带的跳过不点;全部已带或长度 0 = 只确认)→ 等待 → 按画面档点「按钮-确认选择」→ 自上报零写 + 回执。 |
+| PickAura | CwActionPickAura | `cw_pick_aura_action.py` | 选主角光环:读对局状态 `aura_selected_slot`(= 目标卡位就不点卡;读数读不出右卡,目标正是已选中的右卡时会点一下把它取消、这一次确认点不动,重调即选中)→ 按画面档点光环卡 → 把 `row`/`slot` 指的角色预览卡拖进中央主角槽(拖拽时序 = `prep_actions` 统一口径)→ 微距拖拽点「确认」(胶囊形按钮)→ 等 3 秒 → 自上报(`chosen_aura` / `aura_slot` 立即写入;上报前的旧值随运行结果 `data['prev']` 回传,`block=True` 调用才拿得到)+ 回执。光环名单缺席 = 带原因失败零点击(先读主角光环选择画面);卡位/排/槽位越界 = 守卫断言。确认后替换确认弹窗由画面 op `CwScreenAuraReplaceConfirm` 处理,本 op 不看它。 |
+| RefreshChimera | CwActionRefreshChimera | `cw_refresh_chimera_action.py` | 刷新奇兽花园候选(终结动作,画面 op `CwScreenChimeraSelect` 派发):点之前读对局状态里的刷新余量——没读到(画面上没有刷新区,或还没读过这一屏)= 带原因失败;读到了但已用完 = 守卫断言;两种都零点击不写回执。通过后按画面档点「按钮-刷新」→ 等 1.5 秒 → 自上报零写 + 回执。 |
+| BuyTrainShopCard | CwActionBuyTrainShopCard | `cw_buy_train_shop_card_action.py` | 买一张开拓商店商品(点卡即买):`param.slot`(商品槽 1-4)→ 按画面档「商品卡-slot」中心点一下 → 等 1.2 秒 → 自上报零写 + 回执。名单未就绪 / 该槽是「全部刷新」卡或认不出 / 面板是中央展示卡形态 = 失败零点击。 |
+| RefreshTrainShop | CwActionRefreshTrainShop | `cw_refresh_train_shop_action.py` | 刷新开拓商店商品池:`param.slot`(「全部刷新」卡所在槽 1-4)→ 按画面档「商品卡-slot」中心点一下 → 等 1.2 秒 → 自上报零写 + 回执。名单未就绪 / 该槽不是刷新卡 / 展示卡形态 = 失败零点击。 |
 
 **层级区别(动作域之外的组合壳/画面 op,不进注册表)**:
 
-- `_open_shop_phase`(`cw_screen_prep.py`):开店编排——OpenShop 动作的流程层执行半(机械开店 → `visit_open_shop` 商店画面 op 直驱);回执 `(完成事实, detail)` 中完成事实 = 商店访问完整收工(非动作成败回执)。
-- `PrepActionExecutor`(`prep_actions.py`):备战域执行器——备战动作 op 体迁后的替身函数接缝宿主;`PrepExecEnv` 定义处。
+- `_open_shop_phase`(`cw_screen_prep.py`):开店编排——派发开店动作 op `CwActionOpenShopOp` 并读它的 round 结果(不成功 → `round_fail` 结束本次访问),面板展开后 `visit_open_shop` 商店画面 op 直驱;动作的回执由动作 op 自己写,这里不写。
+- `PrepActionExecutor`(`prep_actions.py`):备战域执行器——分派备战动作 op、组装 `PrepExecEnv`(定义处);备战决策环对非终结动作读动作 op 交回的 round 结果,不成功以 `round_fail` 结束本次访问;分派出战前用宿主当轮截图认画面形态(茶歇预告帧不分派、免战帧带跳过子态)。
 - 部署 = 备战决策环的动作(旧「部署画面 op」已删除):统一部署搜索算出目标上场阵容(`deploy_search.search_deploy_target`,经 `mandate.select_deployment` 定型接口)→ 差分执行器生成动作序列(`deploy_diff.deploy_diff_target_actions`)→ `CwActionMoveUnitOp` 机械拖拽 → 自上报;差分序 = 换星直卖 → 缺位者上场(目标槽被占 = 交换)→ 错位者排位修正 → 多余者下场;计划执行期 = 逐个拖动把计划落到场上,拖动与重观察交替(每发一个统一拖动后下一帧发 `Obs(in_place)` 环内重观察对账,连续 2 次无进展 = 级联卡死 → 计划失败出口);新鲜度守卫 = 下场/交换步涉及本帧刚买件跳过挂起(卖出不拦)。
 
 ## 6. 画面 op × 支持的动作 op
@@ -223,5 +243,8 @@
 | 武装箱四选一 CwScreenBoxPick | `cw_screen_box_pick.py` | PickBoxCard |
 | 专家邀请函 CwScreenExpertInvite | `cw_screen_expert_invite.py` | PickExpertInvite |
 | 梦境交织共舞 CwScreenDreamInterweaveSelect | `cw_screen_dream_dance_select.py` | SetDancePartners(多选确认形态——一次动作内点 0~2 张候选卡 + 确认,不在 pick 族单选形态;共舞弹窗为强制模态,经阶段一身份分发接管) |
+| 奇兽花园选择 CwScreenChimeraSelect | `cw_screen_chimera_select.py` | PickChimera(选中 → 确认)+ RefreshChimera(注册表内的动作 op,守「刷新即终结」;画面 op 读它的 round 结果,不成功 → `round_fail`) |
+| 机心巧匠改装 CwScreenMachinistModuleSelect | `cw_screen_machinist_module_select.py` | PickModule(单选 → 确认) |
+| 主角光环选择 CwScreenAuraSelect | `cw_screen_aura_select.py` | PickAura(画面 op 的动作节点调它并读结果;判效节点看到替换确认弹窗在场 → `round_success` 交回主循环,由 `CwScreenAuraReplaceConfirm` 接管) |
 
-注册表外的执行体(不经 `cw_action_registry.py` 派发):三刷新建议动作走各画面 op 内置刷新链(§2,刷新即终结);结算确认 `CwOpSettleConfirm`(`operations/cw_op/cw_op_settle_confirm.py`,上报 settle_confirm 推进节点)住结算画面,非策略决策环产物。
+注册表外的执行体(不经 `cw_action_registry.py` 派发):三个刷新建议动作(RefreshNodeOptions / RefreshSupply / RefreshInvestCards)走各画面 op 内置刷新链(§2,刷新即终结);结算确认 `CwOpSettleConfirm`(`operations/cw_op/cw_op_settle_confirm.py`,上报 settle_confirm 推进节点)住结算画面,非策略决策环产物。
