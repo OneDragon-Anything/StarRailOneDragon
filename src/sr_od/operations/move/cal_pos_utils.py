@@ -29,9 +29,7 @@ MINI_MAP_SCALE_STEP: float = 0.01
 
 def get_mini_map_scale_list_full() -> list[float]:
     """
-    小地图缩放的全部搜索档，从小到大
-
-    每一帧都要能搜到全范围：转向、变速会让缩放停在中途的任意一档上，
+    小地图缩放的全部搜索档,从小到大。每一帧都要能搜到全范围:转向、变速会让缩放停在中途的任意一档上,
     不能按「已经跑了多久」推断它到了哪一档。
     """
     return [round(MINI_MAP_SCALE_MIN + MINI_MAP_SCALE_STEP * i, 2)
@@ -77,11 +75,8 @@ class VerifyPosInfo:
 
 def similar_result(result_list: List[MatchResult], least_result_cnt: int = 2) -> Optional[MatchResult]:
     """
-    使用不同的匹配方法时 只有较小几率会出现多个相同的错误结果
-    判断结果列表中是否有相似的结果 有的话就采用
-    :param result_list: 不同匹配方法得到的结果
-    :param least_result_cnt: 只是需要多少个结果相似 自己也算一个
-    :return:
+    使用不同的匹配方法时只有较小几率会出现多个相同的错误结果,判断结果列表中是否有相似的结果,有的话就采用。
+    least_result_cnt: 需要多少个结果相似,自己也算一个。
     """
     for r1 in result_list:
         if r1 is None:
@@ -105,15 +100,8 @@ def cal_character_pos(ctx: SrContext,
                       retry_without_rect: bool = False,
                       verify: Optional[VerifyPosInfo] = None) -> Optional[MatchResult]:
     """
-    根据小地图 匹配大地图 判断当前的坐标
-    :param ctx: 上下文
-    :param lm_info: 大地图信息
-    :param mm_info: 小地图信息
-    :param lm_rect: 大地图特定区域
-    :param retry_without_rect: 失败时是否去除特定区域进行全图搜索
-    :param show: 是否显示结果
-    :param verify: 校验结果需要的信息
-    :return:
+    根据小地图匹配大地图,判断当前的坐标。lm_rect: 大地图特定区域;retry_without_rect: 失败时是否去除特定区域
+    进行全图搜索;show: 是否显示结果;verify: 校验结果需要的信息。
     """
     # 匹配结果 是缩放后的 offset 和宽高
     result: Optional[MatchResult] = None
@@ -174,15 +162,8 @@ def cal_character_pos_by_gray(ctx: SrContext,
                               scale_list: List[float] = None,
                               show: bool = False) -> Optional[MatchResult]:
     """
-    使用模板匹配 在大地图上匹配小地图的位置 会对小地图进行缩放尝试
-    使用灰度图进行匹配
-    :param ctx: 上下文
-    :param lm_info: 大地图信息
-    :param mm_info: 小地图信息
-    :param lm_rect: 圈定的大地图区域 传入后更准确
-    :param scale_list: 缩放比例
-    :param show: 是否显示调试结果
-    :return:
+    使用模板匹配在大地图上匹配小地图的位置,会对小地图进行缩放尝试,使用灰度图进行匹配。
+    lm_rect: 圈定的大地图区域,传入后更准确;scale_list: 缩放比例;show: 是否显示调试结果。
     """
     source, lm_rect = cv2_utils.crop_image(lm_info.raw, lm_rect)
     source = cv2.cvtColor(source, cv2.COLOR_BGR2GRAY)
@@ -221,16 +202,9 @@ def cal_character_pos_by_raw(ctx: SrContext,
                              scale_list: List[float] = None,
                              match_threshold: float = 0.3) -> Optional[MatchResult]:
     """
-    使用模板匹配 在大地图上匹配小地图的位置 会对小地图进行缩放尝试
-    使用小地图原图 - 需要到这一步 说明背景比较杂乱 因此道路掩码只使用中心点包含的连通块
-    :param ctx: 上下文
-    :param lm_info: 大地图信息
-    :param mm_info: 小地图信息
-    :param lm_rect: 圈定的大地图区域 传入后更准确
-    :param show: 是否显示调试结果
-    :param scale_list: 缩放比例
-    :param match_threshold: 模板匹配的阈值
-    :return:
+    使用模板匹配在大地图上匹配小地图的位置,会对小地图进行缩放尝试。使用小地图原图——需要到这一步说明
+    背景比较杂乱,因此道路掩码只使用中心点包含的连通块。lm_rect: 圈定的大地图区域,传入后更准确;
+    scale_list: 缩放比例;match_threshold: 模板匹配的阈值;show: 是否显示调试结果。
     """
     source, lm_rect = cv2_utils.crop_image(lm_info.raw, lm_rect)
     # 使用道路掩码
@@ -262,14 +236,7 @@ def cal_character_pos_by_raw(ctx: SrContext,
 def cal_character_pos_by_sp_result(ctx: SrContext,
                                    lm_info: LargeMapInfo, mm_info: MiniMapInfo,
                                    lm_rect: Rect = None) -> Optional[MatchResult]:
-    """
-    根据特殊点 计算小地图在大地图上的位置
-    :param ctx: 上下文
-    :param lm_info: 大地图信息
-    :param mm_info: 小地图信息
-    :param lm_rect: 圈定的大地图区域 传入后更准确
-    :return:
-    """
+    """根据特殊点计算小地图在大地图上的位置。lm_rect: 圈定的大地图区域,传入后更准确。"""
     lm_sp_map = ctx.map_data.get_sp_type_in_rect(lm_info.region, lm_rect)
     if len(lm_sp_map) == 0:
         return None
@@ -336,15 +303,8 @@ def cal_character_pos_by_road_mask(ctx: SrContext,
                                    show: bool = False,
                                    scale_list: List[float] = None) -> Optional[MatchResult]:
     """
-    使用模板匹配 在大地图上匹配小地图的位置 会对小地图进行缩放尝试
-    使用处理过后的道路掩码图
-    :param ctx: 上下文
-    :param lm_info: 大地图信息
-    :param mm_info: 小地图信息
-    :param lm_rect: 圈定的大地图区域 传入后更准确
-    :param show: 是否显示调试结果
-    :param scale_list: 缩放比例
-    :return:
+    使用模板匹配在大地图上匹配小地图的位置,会对小地图进行缩放尝试,使用处理过后的道路掩码图。
+    lm_rect: 圈定的大地图区域,传入后更准确;scale_list: 缩放比例;show: 是否显示调试结果。
     """
     source, lm_rect = cv2_utils.crop_image(lm_info.mask, lm_rect)
     # 使用道路掩码
@@ -386,14 +346,8 @@ def template_match_with_scale_list_parallely(ctx: SrContext,
                                              scale_list: List[float],
                                              threshold: float) -> MatchResult:
     """
-    按一定缩放比例进行模板匹配，并行处理不同的缩放比例，返回置信度最高的结果
-    :param ctx: 上下文
-    :param source: 原图
-    :param template: 模板图
-    :param template_mask: 模板掩码
-    :param scale_list: 模板的缩放比例
-    :param threshold: 匹配阈值
-    :return: 置信度最高的结果
+    按一定缩放比例进行模板匹配,并行处理不同的缩放比例,返回置信度最高的结果。
+    scale_list: 模板的缩放比例;threshold: 匹配阈值。
     """
     future_list: List[Future] = []
     for scale in scale_list:
@@ -417,16 +371,7 @@ def template_match_with_scale_list_parallely(ctx: SrContext,
 def template_match_with_scale(ctx: SrContext,
                               source: MatLike, template: MatLike, template_mask: MatLike, scale: float,
                               threshold: float) -> MatchResult:
-    """
-    按一定缩放比例进行模板匹配，返回置信度最高的结果
-    :param ctx: 上下文
-    :param source: 原图
-    :param template: 模板图
-    :param template_mask: 模板掩码
-    :param scale: 模板的缩放比例
-    :param threshold: 匹配阈值
-    :return:
-    """
+    """按一定缩放比例进行模板匹配,返回置信度最高的结果。scale: 模板的缩放比例;threshold: 匹配阈值。"""
     template_scale = cv2_utils.scale_image(template, scale, copy=False)
     template_mask_scale = cv2_utils.scale_image(template_mask, scale, copy=False)
 
@@ -465,14 +410,8 @@ def sim_uni_cal_pos(
         lm_rect: Rect = None, show: bool = False,
         verify: Optional[VerifyPosInfo] = None) -> Optional[MatchResult]:
     """
-    根据小地图 匹配大地图 判断当前的坐标。模拟宇宙中使用
-    :param ctx: 上下文
-    :param lm_info: 大地图信息
-    :param mm_info: 小地图信息
-    :param lm_rect: 大地图特定区域
-    :param show: 是否显示结果
-    :param verify: 校验结果需要的信息
-    :return:
+    根据小地图匹配大地图,判断当前的坐标,模拟宇宙中使用。lm_rect: 大地图特定区域;show: 是否显示结果;
+    verify: 校验结果需要的信息。
     """
     # 匹配结果 是缩放后的 offset 和宽高
     result: Optional[MatchResult] = None
@@ -522,16 +461,8 @@ def sim_uni_cal_pos_by_gray(ctx: SrContext,
                             scale_list: List[float] = None,
                             match_threshold: float = 0.3) -> Optional[MatchResult]:
     """
-    使用模板匹配 在大地图上匹配小地图的位置 会对小地图进行缩放尝试
-    使用模拟宇宙专用的道路掩码图 + 灰度图
-    :param ctx: 上下文
-    :param lm_info: 大地图信息
-    :param mm_info: 小地图信息
-    :param lm_rect: 圈定的大地图区域 传入后更准确
-    :param show: 是否显示调试结果
-    :param scale_list: 缩放比例
-    :param match_threshold: 模板匹配的阈值
-    :return:
+    使用模板匹配在大地图上匹配小地图的位置,会对小地图进行缩放尝试;使用模拟宇宙专用的道路掩码图 + 灰度图。
+    lm_rect: 圈定的大地图区域,传入后更准确;scale_list: 缩放比例;match_threshold: 模板匹配的阈值;show: 是否显示调试结果。
     """
     source, lm_rect = cv2_utils.crop_image(lm_info.raw, lm_rect)
     source = cv2.cvtColor(source, cv2.COLOR_BGR2GRAY)
@@ -569,15 +500,8 @@ def sim_uni_cal_pos_by_raw(ctx: SrContext,
                            scale_list: List[float] = None,
                            match_threshold: float = 0.3) -> Optional[MatchResult]:
     """
-    使用模板匹配 在大地图上匹配小地图的位置 会对小地图进行缩放尝试
-    使用模拟宇宙专用的道路掩码图 + 原图
-    :param ctx: 上下文
-    :param lm_info: 大地图信息
-    :param mm_info: 小地图信息
-    :param lm_rect: 圈定的大地图区域 传入后更准确
-    :param show: 是否显示调试结果
-    :param scale_list: 缩放比例
-    :return:
+    使用模板匹配在大地图上匹配小地图的位置,会对小地图进行缩放尝试;使用模拟宇宙专用的道路掩码图 + 原图。
+    lm_rect: 圈定的大地图区域,传入后更准确;scale_list: 缩放比例;show: 是否显示调试结果。
     """
     source, lm_rect = cv2_utils.crop_image(lm_info.raw, lm_rect)
     # 使用道路掩码
@@ -612,12 +536,9 @@ def is_valid_result_with_possible_pos(result: Optional[MatchResult],
                                       current_angle: Optional[float],
                                       pos_to_cal_angle: Optional[Point] = None) -> bool:
     """
-    判断当前计算坐标是否合理
-    :param result: 坐标结果
-    :param possible_pos: 可能位置 前两个为上一次的坐标，第三个为预估移动距离
-    :param current_angle: 当前人物朝向
-    :param pos_to_cal_angle: 用于计算朝向的位置 通常用移动的开始点比较好 可以防止惯性撞怪导致的偏移（会产生横向移动 路程又短 计算的角度很可以大于30）
-    :return:
+    判断当前计算坐标是否合理。possible_pos: 可能位置,前两个为上一次的坐标,第三个为预估移动距离;
+    current_angle: 当前人物朝向;pos_to_cal_angle: 用于计算朝向的位置,通常用移动的开始点比较好——
+    可防止惯性撞怪导致的偏移(会产生横向移动、路程又短,计算的角度很可能大于 30)。
     """
     if result is None:
         return False
@@ -650,12 +571,7 @@ def is_valid_result_with_possible_pos(result: Optional[MatchResult],
 
 
 def is_valid_result(result: MatchResult, verify: VerifyPosInfo) -> bool:
-    """
-    判断当前计算坐标是否合理
-    :param result: 坐标识别结果
-    :param verify: 验证结果需要的信息
-    :return:
-    """
+    """判断当前计算坐标是否合理。verify: 验证结果需要的信息。"""
     if result is None:
         return False
     if verify is None:
@@ -683,13 +599,7 @@ def save_as_test_case_async(mm: MatLike, region: Region, verify: VerifyPosInfo):
 
 
 def save_as_test_case(mm: MatLike, region: Region, verify: VerifyPosInfo):
-    """
-    保存成测试样例
-    :param mm: 小地图图片
-    :param region: 所属区域
-    :param verify: 验证信息
-    :return:
-    """
+    """保存成测试样例。mm: 小地图图片;region: 所属区域;verify: 验证信息。"""
     now = os_utils.now_timestamp_str()
     log.info('保存样例 %s %s', region.prl_id, now)
     base = os_utils.get_path_under_work_dir('.debug', 'cal_pos_fail',
