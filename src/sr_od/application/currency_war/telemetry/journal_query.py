@@ -1,39 +1,8 @@
-"""统一 state 账本判读读面(离线工具族读新账)。
-
-设计裁定权威版本(记录机制 as-built
-权威版本面 = ``skills/sr-od-dev-currency-war/references/journal.md``;设计
-工作稿存 .debug/temp 为临时档,禁作权威版本指针):判读/装配/策略回溯 = 按行
-直接读(单行自足);跨行对照 = 行间差分(人读/离线),**零机制化重放**。
-本模块 = 统一 state 新账的**唯一**判读读面(journal 为唯一被读账本;
-旧 12 流视图族已随写入端停用,拆除);判读 CLI query 命令唯一走本读面。
-
-行模型(journal.md §3 两行型,写端 = kernel/cw_game_state ``_swap``/
-``note_obs_event``,落盘 = kernel/cw_state_journal 批量 flush 追加 JSONL):
-- 行型 1 ``row='write'``:v/ts/run_id/row/field/after/same_value/state/sig/
-  note/evidence_refs;
-- 行型 2 ``row='obs_event'``:v/ts/run_id/row/event/field/observed/verdict/
-  obs_phase/state/sig/note/evidence_refs。
-
-**宽容读取契约**(本批验收门):核心字段 = ``v``/``ts``/``run_id``/``row``/
-``sig``/``state`` 快照;细节字段(field/after/note/event/verdict/observed/
-obs_phase/evidence_refs)缺位不炸——取值口回退行内快照或显式「缺失」形态,
-不抛不猜。为什么宽容而非严格:行行自足 + 批量 flush 的落盘形态下,读取面
-面对的是崩溃截断尾、跨版本行与未来字段演进;判读工具炸在坏行上会让整段
-语料不可读(obs_conflicts journal 截断行容错读先例,replay_to_md 同判据)。
-
-**撕裂行消费契约全消费方覆盖**(journal.md §7 宽容消费契约:
-批量 flush 的半行/
-坏行 = 逐行跳过 + 坏行计数留痕,判读 CLI/装配器/哨兵统一遵守;写端批量
-flush 崩溃丢失窗 = 未 flush 尾部,半行 = 合法输入):读入口单一源 =
-:func:`read_journal_stats`(逐层计数:JSON 层坏行/非对象行/字节层替换
-修复行,R3.2 起),装配消费方(telemetry.match_archive ``_load_slice``)
-共用该单一源并经 log 申报计数(申报语义先例 =
-cw_loop ``_run_has_outcome_at`` 跳过+计数+log 留痕);字节层宽容 = 以
-``errors='replace'`` 解码(物理截断可劈开多字节字符,替换不抛),含
-U+FFFD 的行计 ``byte_repair_lines`` 后仍走 JSON 判定(坏行照跳)。
-
-本模块 = 判读 CLI 面的新账读入口(旧流消费方迁移面之一,逐消费方迁
-移核对明细归 git 历史)。
+"""统一 state 账本(journal.jsonl)的判读读面,判读 CLI query 唯一读入口。
+机制与行模型权威说明见 skills/sr-od-dev-currency-war/references/journal.md。
+行型两种:row='write'(状态写入行)/ row='obs_event'(观察事件行,零状态变更)。
+宽容读取:核心字段 = v/ts/run_id/row/sig/state;细节字段缺位不炸,取值口
+回退行内快照或显式缺失形态;坏行/半行逐行跳过并计数,字节层 errors='replace' 解码。
 """
 from __future__ import annotations
 
@@ -42,8 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-#: 新账相对 replay 根的路径(与旧流同根,落盘布局单一源 =
-#: kernel/cw_observe 根常量块;写端缺省落点 = kernel/cw_state_journal)。
+# : 新账相对 replay 根的路径(布局根常量在 kernel/cw_observe;写端缺省落点 kernel/cw_state_journal)。
 JOURNAL_REL: str = 'state/journal.jsonl'
 
 #: 行型 1 的 row 值(状态写入行)。
@@ -63,13 +31,9 @@ def journal_path(replay_dir: Path | str) -> Path:
 
 @dataclass(frozen=True)
 class JournalReadStats:
-    """宽容读取逐层计数(设计 §3.3 撕裂行消费契约的「计数留痕」载体)。
-
-    - ``bad_json_lines``:JSON 解析失败行(截断尾/半行/坏行;跳过);
-    - ``non_dict_lines``:JSON 合法但非对象行(跳过);
-    - ``byte_repair_lines``:UTF-8 字节层替换修复行(文本含 U+FFFD;
-      该行随后仍走 JSON 判定,坏则同时计入 ``bad_json_lines``——两层
-      计数量测不同层,双双申报不互斥)。
+    """宽容读取的逐层跳过计数:bad_json_lines = JSON 解析失败行;
+    non_dict_lines = JSON 合法但非对象行;byte_repair_lines = 含 U+FFFD 的
+    字节层替换修复行(该行仍走 JSON 判定,坏则同时计入 bad_json_lines)。
     """
 
     bad_json_lines: int = 0
@@ -84,16 +48,9 @@ class JournalReadStats:
 
 def read_journal_stats(
         replay_dir: Path | str) -> tuple[list[dict[str, Any]], JournalReadStats]:
-    """读新账 → (行 dict 列表,宽容读取计数)。宽容读入口单一源。
-
-    为什么不走 query.read_jsonl:那边 json.loads 失败直接抛(旧流是本框架
-    自己写的行,坏行 = 事故);新账按设计就是「截断尾合法存在」的流
-    (flush 纪律:崩溃丢失窗 = 未 flush 尾部),读面必须容忍并计数。
-    字节层 ``errors='replace'``:物理截断可劈开多字节字符,替换不抛;
-    计数口径按「行内出现 U+FFFD」近似(合法数据天然不含 U+FFFD,误计
-    风险可忽略)。装配消费方(match_archive ``_load_slice``)与判读读面
-    (func:`read_journal`)共用本实现——同流两读法曾各持一契约,装配端
-    严格读在截断尾上崩(R3.1 审查/F3),收拢后契约单源。
+    """读新账 → (行 dict 列表, 宽容读取计数),宽容读的统一入口。
+    不走 query.read_jsonl:那边遇坏行直接抛,新账按设计就有合法截断尾
+    (批量 flush 崩溃丢失窗),读面必须容忍并计数;字节层 errors='replace' 解码。
     """
     p = journal_path(replay_dir)
     if not p.exists():
@@ -122,9 +79,7 @@ def read_journal_stats(
 
 def read_journal(replay_dir: Path | str) -> list[dict[str, Any]]:
     """读新账 → 行 dict 列表(宽容:文件缺 = [];坏行/非 dict 行跳过)。
-
-    :func:`read_journal_stats` 的丢弃计数包装(判读 CLI 用;计数申报面
-    归装配消费方——CLI 行为面测试保持不变)。
+    read_journal_stats 的丢计数包装;要坏行计数走 read_journal_stats。
     """
     rows, _ = read_journal_stats(replay_dir)
     return rows
@@ -181,13 +136,9 @@ def state_values(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def field_value(row: dict[str, Any], name: str) -> tuple[bool, Any]:
-    """字段现值读取(宽容取值口):优先行内快照 values[name](两行型统一,
-    行行自足);快照缺该字段时回退 write 行的 ``after``;两处皆缺 =
-    (False, None)。
-
-    回退顺序为什么快照优先:obs_event 行的 ``field`` 指「观察对象」非写入
-    字段且无 after 键,统一走快照可免行型分支;after 回退只为覆盖
-    「快照面被裁剪的精简行」形态(宽容契约的实战面)。
+    """字段现值读取:优先行内快照 values[name];快照缺时回退 write 行的
+    after;两处皆缺 = (False, None)。快照优先是因为 obs_event 行无 after
+    键且其 field 指观察对象,统一走快照可免行型分支。
     """
     vals = state_values(row)
     if name in vals:
@@ -212,13 +163,9 @@ def node_key_of(row: dict[str, Any]) -> tuple[int, int] | None:
 def round_state_snapshots(
         rows: list[dict[str, Any]], run_id: str = '') -> dict[
         tuple[str, int, int], dict[str, Any]]:
-    """按 (run_id, plane, round_num) 取每轮**最后一次写入**的行内 state
-    快照(波 5 journal 切源读面:Δ池语料源与回放轮真值共用,轮归组
-    单一源禁第三份)。
-
-    轮键取自快照 values['node'](NodeKey 序列化形态;node 未建模帧 =
-    引导窗行,不入结果——诚实缺位);同轮多行取文件序最后一行(= 版本序
-    最新快照)。node 缺 kind 键宽容为 ''(消费方按需判)。"""
+    """按 (run_id, plane, round_num) 取每轮最后一次写入的行内 state 快照。
+    轮键读快照 values['node'],无 node 的行(引导窗)不入结果;
+    同轮多行取文件序最后一行(= 版本序最新)。"""
     out: dict[tuple[str, int, int], dict[str, Any]] = {}
     for row in rows_of(rows, run_id):
         st = row.get('state')
@@ -237,8 +184,7 @@ def round_state_snapshots(
 
 
 # ============================================================ 视图族
-# 返回形态与 query.py 视图同构(list[str] 判读行);输入 = 行列表(纯函数,
-# 便于对任意切片——live 全账/档案切片物化目录——复用同一实现)。
+# 视图族约定:输入 = 行列表(纯函数),返回 list[str] 判读行,与 query.py 视图同构。
 
 
 def _v_s(row: dict[str, Any]) -> str:
@@ -290,7 +236,7 @@ def _value_chain(rows: list[dict[str, Any]], run_id: str,
 
 
 def view_gold(rows: list[dict[str, Any]], run_id: str = '') -> list[str]:
-    """金账(设计 §3.6.2 判读 CLI 行「金账 = 按行读+行间差分」)。"""
+    """金账:gold 字段值链(行间差分,只列变化行)。"""
     return _value_chain(rows, run_id, 'gold')
 
 
@@ -300,10 +246,8 @@ def view_hp(rows: list[dict[str, Any]], run_id: str = '') -> list[str]:
 
 
 def view_rounds(rows: list[dict[str, Any]], run_id: str = '') -> list[str]:
-    """逐轮表(按节点分段;段界 = 行内快照 node 键,「跨行对照 = 行间
-    差分」)。段内 hp/gold 取该段首末快照读数(末值 = 段末账面,与旧视图
-    「代表帧 = 轮末账面」同语义)。开局链段(尚无 node 读数)标「未定节点段」,
-    不猜节点身份。"""
+    """逐轮表:按行内快照 node 键分段,段内 hp/gold 取该段首末快照读数;
+    尚无 node 读数的开局链段标「未定节点段」,不猜节点身份。"""
     out = [f'[逐轮表] run={run_id or "(全部段)"} '
            f'(来源={JOURNAL_REL} 按节点分段;段内 hp/gold=首→末快照)']
     segs: list[dict[str, Any]] = []
@@ -411,8 +355,8 @@ def view_snapshot(rows: list[dict[str, Any]], run_id: str = '') -> list[str]:
                      if u is not None)
     elif isinstance(vals.get('front_row'), list) \
             or isinstance(vals.get('back_row'), list):
-        # 旧档回退(schema 1 行域两键前的 journal):
-        # 历史判读不降级为 '?'(紧缩行直接计数)。
+        # 旧档回退:schema 1 行域两键之前的 journal 走 front_row/back_row 计数,
+        # 历史判读不降级为 '?'。
         front_n = sum(1 for u in (vals.get('front_row') or [])
                       if u is not None)
         back_n = sum(1 for u in (vals.get('back_row') or [])
@@ -429,8 +373,7 @@ def view_snapshot(rows: list[dict[str, Any]], run_id: str = '') -> list[str]:
 
 def match_final_rows(rows: list[dict[str, Any]],
                      run_id: str = '') -> list[dict[str, Any]]:
-    """局终行清单(宽容读取契约:识别判据 = write 行 ∧ field=match_final;
-    field 常量单一源 = kernel ``MATCH_FINAL_FIELD``)。行序 = 版本序。"""
+    """局终行清单:判据 = write 行 ∧ field=MATCH_FINAL_FIELD(kernel 常量),行序 = 版本序。"""
     from sr_od.application.currency_war.kernel.cw_game_state import (
         MATCH_FINAL_FIELD,
     )
@@ -440,11 +383,8 @@ def match_final_rows(rows: list[dict[str, Any]],
 
 
 def view_match_final(rows: list[dict[str, Any]], run_id: str = '') -> list[str]:
-    """局终行视图(判读读面:局终域 match_final 的读取视图)。
-
-    逐行 = 段级终局载荷(final_type/终局快照/段级时长/补写位);无行 =
-    「本段未收尾」与「旧产物无账本」在头行不可分,行缺位本身即判读事实
-    (与 view_events 无行提示同口径)。
+    """局终行视图:一行 = 一段的终局载荷(final_type/终局快照/段级时长/补写位)。
+    无局终行 = 「段未收尾」与「旧产物无账本」不可分,行缺位本身即判读事实。
     """
     out = [f'[局终行] run={run_id or "(全部段)"} '
            f'(局终域 match_final;一段一行,恢复局跨段多行)']
@@ -457,8 +397,8 @@ def view_match_final(rows: list[dict[str, Any]], run_id: str = '') -> list[str]:
         dur = after.get('duration_s')
         dur_s = f'{float(dur):.0f}s' if isinstance(dur, (int, float)) else '?'
         bf = '补写' if after.get('backfilled') else '-'
-        # 版本两戳(runs 停用后两戳 = 策略版本戳唯一在档
-        # 载体,判读 CLI 须可见,免翻 jsonl 载荷;旧产物无戳显 '?')。
+        # 版本两戳:runs 停用后是策略版本戳的唯一在档载体,判读 CLI 直接可见,
+        # 免翻 jsonl 载荷;旧产物无戳显 '?'。
         commit = after.get('code_commit') or '?'
         reg_fp = after.get('registry_fingerprint') or '?'
         out.append(
