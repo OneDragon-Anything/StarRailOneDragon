@@ -13,10 +13,12 @@
   9 档**已交互建档**(实机交互已实测确认:位面 1-3 lv4/cap7 局拖拽
   逐位落位吻合 + 槽 9 点击开浮窗,screen_info ``后排9槽-1..9``,
   几何 = 居中重排族带 321..1599;CV 判别通路见 :func:`cv_back_slots`)。
-  **召唤物占格**(``extra_slots``,由调用方认完前排算出,:func:`front_summon_extra`):
-  丹恒·饮月在后台召唤的腾荒占后排一格,但**不进团队规模数字**——只看上限和等级会
-  少算一格(等级 9、10/10 的局:公式 7、实际 8),7 格档坐标每格偏半张卡、后排认错。
-  加在封顶之后、再封顶 9;只看前排(饮月在后排的情况不处理)。
+  **召唤物占格**(「多一格」的两个信号,有任一个就加 1):①角色信号——调用方认完
+  前排,用 :func:`front_summon_extra` 算出、经 ``extra_slots`` 传进来;②画面信号——
+  :func:`cv_plus_one` 看画面上「数字格数 + 1」那一档最外侧两格在不在,补上召唤者
+  站后排的情况。丹恒·饮月在后台召唤的腾荒占后排一格,但**不进团队规模数字**——
+  只看上限和等级会少算一格(等级 9、10/10 的局:公式 7、实际 8),7 格档坐标每格
+  偏半张卡、后排认错。加在封顶之后、再封顶 9。
 - **back_max 状态容器接入调用(语义裁决·闸门二)**:裁决值经
   :func:`_observe_back_layout_to_container` 随 ``resolve_back_slots``
   observe 进 ``GameState.back_layout``(决策视图 back_max 供数自此取
@@ -94,6 +96,8 @@ from one_dragon.base.geometry.rectangle import Rect
 from sr_od.context.frame_source import frame_is_live, frame_is_readonly
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from sr_od.application.currency_war.kernel.cw_game_state import Unit
     from sr_od.context.sr_context import SrContext
 
@@ -132,7 +136,8 @@ _CAP_DIFF_MAX: int = 3
 #: 后排 y 带(所有布局共用;槽 rect 高约 600-739)
 _BACK_Y1, _BACK_Y2 = 600, 739
 
-# 双通道冲突节流(300s/源)与选档日志去重(值不变不重复打)
+# 冲突留证节流(每个来源 300 秒)与选档日志去重(值不变不重复打)
+_CONFLICT_NOTE_THROTTLE_S: float = 300.0
 _channel_conflict_ts: dict[str, float] = {}
 _last_sel_log: tuple | None = None
 
@@ -361,6 +366,155 @@ def cv_back_slots(screen) -> int | None:
         return None
 
 
+# ===== 画面信号:「数字格数 + 1」那一格在不在(「多一格」的两个信号之一) =====
+
+#: 单格位三态(画面信号的原子判定)。
+_SLOT_CARD: str = 'card'
+_SLOT_PEDESTAL: str = 'pedestal'
+_SLOT_BLANK: str = 'blank'
+
+#: 后排竖带 y∈[604,736):盖住卡片中段到台座底框,避开格子上方的标记和卡片下方的
+#: 装备图标。特征的行范围 [6,126) 从竖带起点算(= 画面 y 610..729)。
+_PLUS_ONE_Y1: int = 604
+_PLUS_ONE_Y2: int = 736
+_PLUS_ONE_ROW1: int = 6
+_PLUS_ONE_ROW2: int = 126
+#: 两半纹理窗 = 格心 ±[6,45),边线窗 = 格心 ∓[50,79)(左 [cx−78,cx−50)、右 [cx+51,cx+79)):
+#: 按格宽 142(半宽 71)取 0.08~0.63 倍、0.70~1.10 倍。纹理窗只看格心两侧,邻格的卡压
+#: 过来时只有一半重。
+_PLUS_ONE_HALF_INNER: int = 6
+_PLUS_ONE_HALF_OUTER: int = 45
+_PLUS_ONE_EDGE_INNER: int = 50
+_PLUS_ONE_EDGE_OUTER: int = 78
+#: 认卡:两半纹理取小 ≥ 本值。标定(测试仓 ``screens/货币战争-备战/`` 这个版本数字
+#: 读得出的画面):有卡最弱 68.1、没格最强 30.5——阈值 48 两侧余量 1.4 / 1.6 倍。
+_PLUS_ONE_CARD_HALF_MIN: float = 48.0
+#: 认台座:两侧边线取小 ≥ 本值。空台座最弱 26.7、没格最强 5.9(旧版本锁定态画面
+#: 背景更亮更蓝,升到 8)——阈值 17 两侧余量 1.6 / 2.1 倍。台座偏暗,整窗 std 探针
+#: (``_probe_state``)在排尾空台座上落进擦线带判不了,边框才是台座稳定的签名。
+_PLUS_ONE_EDGE_MIN: float = 17.0
+#: 居中重排族的排中心与半格距:上下文没有画面档时用它算格心。和画面档相差不超过
+#: 1 像素(8 格档画面档是 464/1458、这里是 463/1457),特征的取值窗有 28~39 列宽,
+#: 不改变判定。
+_PLUS_ONE_ROW_CENTRE_X: int = 960
+_PLUS_ONE_HALF_PITCH: int = 71
+
+#: 「多一格」两个信号不一致的留证判词(每类按 ``_CONFLICT_NOTE_THROTTLE_S`` 节流)。
+_PLUS_ONE_MISMATCH_VERDICT: dict[str, str] = {
+    'front_without_slot': '前排召唤者在场、画面未见多出的那一格;按角色信号加 1——'
+                          '核对前排是否认错人、排尾是否被挡',
+    'split': '多出的那一格两端判断不一致;画面信号弃权,由角色信号决定',
+}
+
+
+def _slot_features(mag: np.ndarray, col: np.ndarray, cx: int) -> tuple[float, float]:
+    """一个格心的两个特征:``(两半纹理取小, 两侧边线取小)``。
+
+    ``mag`` = 后排竖带的梯度幅值(二维),``col`` = 它按行平均(每列一个数)。
+    """
+    r1, r2 = _PLUS_ONE_ROW1, _PLUS_ONE_ROW2
+    half = min(float(mag[r1:r2, cx - _PLUS_ONE_HALF_OUTER:cx - _PLUS_ONE_HALF_INNER].mean()),
+               float(mag[r1:r2, cx + _PLUS_ONE_HALF_INNER:cx + _PLUS_ONE_HALF_OUTER].mean()))
+    edge = min(float(col[cx - _PLUS_ONE_EDGE_OUTER:cx - _PLUS_ONE_EDGE_INNER].max()),
+               float(col[cx + _PLUS_ONE_EDGE_INNER + 1:cx + _PLUS_ONE_EDGE_OUTER + 1].max()))
+    return half, edge
+
+
+def slot_presence(half: float, edge: float) -> str:
+    """单格位三态:两半纹理都重 → 卡;否则两侧边线明显 → 台座;否则无格。"""
+    if half >= _PLUS_ONE_CARD_HALF_MIN:
+        return _SLOT_CARD
+    if edge >= _PLUS_ONE_EDGE_MIN:
+        return _SLOT_PEDESTAL
+    return _SLOT_BLANK
+
+
+def _slot_states(screen: MatLike, xs: tuple[int, int]) -> tuple[str, str] | None:
+    """两个格心各自的单格位判定 ``(左, 右)``;算不了 → None。
+
+    在灰度图后排竖带上算 3×3 Sobel 梯度幅值。纯读 best-effort:画面不是图像、尺寸
+    不对、下标越界一律 None,不抛。输入 ``screen`` 须是 RGB。
+    """
+    try:
+        import cv2
+        import numpy as np
+        gray = cv2.cvtColor(screen[_PLUS_ONE_Y1:_PLUS_ONE_Y2], cv2.COLOR_RGB2GRAY)
+        gray = gray.astype(np.float32)
+        gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+        mag = np.sqrt(gx * gx + gy * gy)
+        col = mag.mean(axis=0)
+        return (slot_presence(*_slot_features(mag, col, xs[0])),
+                slot_presence(*_slot_features(mag, col, xs[1])))
+    except Exception:   # noqa: BLE001  纯读 best-effort,算不了就弃权
+        return None
+
+
+def _plus_one_of_states(states: tuple[str, str] | None) -> bool | None:
+    """两侧判定 → 画面信号:都有格 True、都无格 False、一侧有格一侧没有或算不了 None。"""
+    if states is None:
+        return None
+    blanks = states.count(_SLOT_BLANK)
+    if blanks == 0:
+        return True
+    if blanks == 2:
+        return False
+    return None   # 一侧有格一侧没有:拖拽中的卡停在排尾外一格时正是这个形态,不猜
+
+
+def cv_plus_one(screen: MatLike, xs: tuple[int, int]) -> bool | None:
+    """画面信号:某一档最外侧两个格位在不在 → True / False / None。
+
+    True = 两端都有格子(卡或空台座);False = 两端都是背景;None = 一侧有格一侧没有,
+    或画面算不了。:func:`resolve_back_slots` 用它看「数字格数 + 1」那一档——召唤者
+    站前排还是后排,都能看到多出来的那一格。约 2 毫秒。
+    """
+    return _plus_one_of_states(_slot_states(screen, xs))
+
+
+def _plus_one_centres(ctx: SrContext, n: int) -> tuple[int, int] | None:
+    """第 ``n`` 格档第 1 格、第 ``n`` 格的格心 x(左、右);``n`` 不在已建档的档里 → None。
+
+    坐标取画面档(``后排N槽-1``、``后排N槽-N`` 的矩形中心)。读不到——画面档里没这个
+    区域,或上下文没有画面档加载器(测试里的最小上下文对象;读法直接取
+    ``ctx.screen_loader``,没有这个属性会抛)——退 :data:`_PLUS_ONE_ROW_CENTRE_X` 注里
+    那套居中公式。
+    """
+    prefix = _LAYOUT_PREFIX.get(n)
+    if prefix is None:
+        return None
+    try:
+        rects = back_row_slot_rects_ctx(ctx, prefix)
+    except Exception:   # noqa: BLE001  没有画面档加载器:退静态几何
+        rects = []
+    if len(rects) == n:
+        return rects[0][1].center.x, rects[-1][1].center.x
+    d = _PLUS_ONE_HALF_PITCH * (n - 1)
+    return _PLUS_ONE_ROW_CENTRE_X - d, _PLUS_ONE_ROW_CENTRE_X + d
+
+
+def _note_plus_one_mismatch(kind: str, screen: MatLike | None, front_extra: int,
+                            pic: bool | None, base: int) -> None:
+    """「多一格」两个信号不一致时留证据(每类 300 秒节流;best-effort 不抛)。
+
+    前排没认出召唤者而画面看到多出一格时不调本函数:召唤者站后排时这就是常态,落在
+    返回值的 ``pic_extra`` 和选档日志里。
+    """
+    import time as _time
+    try:
+        now = _time.monotonic()
+        key = f'plus_one:{kind}'
+        if now - _channel_conflict_ts.get(key, -1e9) < _CONFLICT_NOTE_THROTTLE_S:
+            return
+        _channel_conflict_ts[key] = now
+        from sr_od.application.currency_war.kernel.cw_observe import obs_conflict
+        obs_conflict('back_layout_plus_one', front_extra, pic, screen,
+                     verdict=f'(数字格数 {base}){_PLUS_ONE_MISMATCH_VERDICT[kind]}',
+                     source='resolve_back_slots', base=base)
+    except Exception:   # noqa: BLE001
+        pass
+
+
 def _layout_prefixes() -> dict[int, str]:
     """screen_info 里实际存在哪些布局档(静态表;screen_info 变更走 CRUD 后同步登记)。"""
     return dict(_LAYOUT_PREFIX)
@@ -396,7 +550,7 @@ def note_channel_conflict(screen, formula_n: int, cv_n: int,
     import time as _time
     try:
         now = _time.monotonic()
-        if now - _channel_conflict_ts.get(source, -1e9) < 300.0:
+        if now - _channel_conflict_ts.get(source, -1e9) < _CONFLICT_NOTE_THROTTLE_S:
             return
         _channel_conflict_ts[source] = now
         from sr_od.application.currency_war.kernel.cw_observe import obs_conflict
@@ -430,7 +584,9 @@ def select_back_layout(ctx, screen, level: int | None = None,
     return r['n'], r['prefix']
 
 
-#: 前排有这些角色时,后排要多算的格数——他们召唤的单位占后排格,但不占团队规模数字。
+#: 「多一格」的角色信号名单:前排认出这些角色,后排就多算他们召唤的单位所占的
+#: 格数(占后排格、不占团队规模数字)。另一个信号是画面信号(:func:`cv_plus_one`),
+#: 两个有任一个就加;召唤者站后排时只有画面信号看得到。
 #: 新增靠效果原文(羁绊 / 角色赋能写明「在后台区域召唤」)加实机确认,不靠推断。
 _FRONT_SUMMON_EXTRA: dict[str, int] = {
     '丹恒·饮月': 1,
@@ -440,10 +596,11 @@ _FRONT_SUMMON_EXTRA: dict[str, int] = {
 
 
 def front_summon_extra(front_hits: list[tuple[int, Unit]] | None) -> int:
-    """前排命中对 → 后排要多算的格数(每个在名单上的角色各算各的,累加)。
+    """前排命中对 → 「多一格」的角色信号(每个在名单上的角色各算各的,累加)。
 
     只看前排:调用方传的是前排命中对。名单见 :data:`_FRONT_SUMMON_EXTRA`;
-    空列表、None、名单外的角色都是 0。
+    空列表、None、名单外的角色都是 0。召唤者站后排的情况由画面信号
+    :func:`cv_plus_one` 补上。
     """
     return sum(_FRONT_SUMMON_EXTRA.get(u.char_id, 0) for _s, u in (front_hits or []))
 
@@ -623,7 +780,11 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
       帧 → ``None``/``''``,消费方按读写分级处置,④);
     - ``cap``/``level``/``diff``:读数快照(判读/保留证据);``diff`` = 上限 − 等级,
       不带召唤物占格;
-    - ``extra_slots``:调用方传进来的「前排召唤物占格」原值(未知态那次也记,供留证判读);
+    - ``extra_slots``:调用方传进来的角色信号原值(未知态那次也记,供留证判读);
+    - ``pic_extra``:画面信号——「数字格数 + 1」那一档最外侧两格在不在
+      (True / False / None)。``None`` 有几种成因(封顶 9、公式弃权、数字读不出、
+      格心坐标拿不到、两端判断不一致、画面算不了),返回值不区分,分辨靠选档日志
+      和留证行(只有两端不一致留证);
     - ``unknown``/``frozen``/``unknown_streak``:布局未知态三键)——unknown=本帧双弃权;frozen=连续未知达 ``UNKNOWN_FREEZE_FRAMES``
       (写类冻结止损);unknown_streak=当前连续计数(任一已知帧清零);
     - **状态容器接入调用(back_max 语义裁决·闸门二)**:已知帧裁决值随写
@@ -637,10 +798,13 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
     observed(参与仲裁,现行为)。可信位单一源 =
     ``cw_identity_obs._level_trusted``(状态容器 level Field.source)。
 
-    :param extra_slots: 公式要加的格数,由调用方认完前排用 :func:`front_summon_extra`
-        算出——丹恒·饮月在后台召唤的腾荒占一格、不进团队规模数字,公式只看上限和
-        等级会少算一格。加在封顶之后、再封顶 9;默认 0、不加项。公式整条弃权时它不参与
-        (没有可加的底数,像素实测通道自己判)。
+    :param extra_slots: 角色信号——调用方认完前排用 :func:`front_summon_extra` 算出。
+        丹恒·饮月在后台召唤的腾荒占一格、不进团队规模数字,公式只看上限和等级会少算
+        一格。另一个信号是画面信号 :func:`cv_plus_one`(看「数字格数 + 1」那一档
+        最外侧两格在不在),两个有任一个就加 1;加在封顶之后、再封顶 9;默认 0。
+        上限或等级读不出(差值按 0 兜底)、公式整条弃权、数字格数已是 9 这三种情况
+        不看画面:前者是「数字读不出时默认 6 格」那条路径,本函数不改它的行为;
+        后两者没有可加的底数。
 
     对账:一致 → 公式值;CV 实测存在且不符 → **CV 值**(画面事实>推导)+
     :func:`note_channel_conflict` 保留证据两值;CV None → 公式值兜底。
@@ -649,6 +813,8 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
     瞬态,退公式值 + 保留证据(阈值不动,瞬态用重读解)。
     """
     global _unknown_streak
+    pic_extra: bool | None = None
+    pic_states: tuple[str, str] | None = None
     try:
         if level is None or level <= 0:
             from sr_od.application.currency_war.obs.cw_identity_obs import (
@@ -673,12 +839,27 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
         formula_raw = None
         formula_n = None
     else:
-        diff = (cap - level) if (cap is not None and level) else 0
+        # 上限和等级缺一个就不看画面:差值按 0 兜底那条路径(「数字读不出时默认 6 格」)
+        # 不在这里改,画面信号只管数字读得出的帧。
+        numbers_ok = cap is not None and bool(level)
+        diff = (cap - level) if numbers_ok else 0
         d = 0 if diff < 0 else min(diff, _CAP_DIFF_MAX)
-        # 裁决真值:纯公式封顶 9 以后再加召唤物占格、再封顶 9(值域仍 6..9;9 = 已建档档)。
-        # 加在封顶之后:召唤物占格和「上限比等级多几」是两回事,不并进 diff。
-        formula_raw = min(_BACK_SLOTS_BASE + d + extra_slots, _BACK_SLOTS_BASE + _CAP_DIFF_MAX)
+        base = _BACK_SLOTS_BASE + d
+        if screen is not None and numbers_ok and base < _BACK_SLOTS_BASE + _CAP_DIFF_MAX:
+            xs = _plus_one_centres(ctx, base + 1)
+            if xs is not None:
+                pic_states = _slot_states(screen, xs)
+                pic_extra = _plus_one_of_states(pic_states)
+        # 裁决真值:纯公式封顶 9 以后再加「多一格」(两个信号取或)、再封顶 9
+        # (值域仍 6..9;9 = 已建档档)。加在封顶之后:召唤物占格和「上限比等级多几」
+        # 是两回事,不并进 diff。
+        formula_raw = min(base + max(extra_slots, 1 if pic_extra is True else 0),
+                          _BACK_SLOTS_BASE + _CAP_DIFF_MAX)
         formula_n = formula_raw    # 残余分离面 = 未来新档 >9:未建档 → 8 格超集
+        if extra_slots > 0 and pic_extra is False:
+            _note_plus_one_mismatch('front_without_slot', screen, extra_slots, pic_extra, base)
+        elif pic_extra is None and pic_states is not None:
+            _note_plus_one_mismatch('split', screen, extra_slots, pic_extra, base)
     cv_n = cv_back_slots(screen) if screen is not None else None
     cv_readings: list[int | None] | None = None
     _arb_n: int | None = None   # 冲突最终裁决档(None=无冲突/保 CV 旧规)
@@ -708,7 +889,7 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
         return {'formula_raw': None, 'formula_n': None, 'cv_n': None,
                 'cv_readings': None, 'arb_n': None, 'n_raw': None,
                 'n': None, 'prefix': '', 'cap': cap, 'level': level,
-                'diff': None, 'extra_slots': extra_slots,
+                'diff': None, 'extra_slots': extra_slots, 'pic_extra': None,
                 'unknown': True, 'frozen': _frozen,
                 'unknown_streak': _unknown_streak}
     _unknown_streak = 0   # 已知帧清零复位(B3;= 干净裁决解冻)
@@ -809,19 +990,20 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
     p = _layout_prefixes().get(n, _LAYOUT_PREFIX[_BACK_SLOTS_BASE])
     try:
         global _last_sel_log
-        _key = (n, formula_n, cv_n, cap, level, extra_slots)
+        _key = (n, formula_n, cv_n, cap, level, extra_slots, pic_extra)
         if _key != _last_sel_log:
             _last_sel_log = _key
             from one_dragon.utils.log_utils import log
             log.info('[cw][layout] 后排选档: %d 格(公式 %s/cv %s;'
-                     'cap=%s lv=%s diff=%s 召唤物占格=%s;双通道对账 )',
-                     n, formula_n, cv_n, cap, level, diff, extra_slots)
+                     'cap=%s lv=%s diff=%s 召唤物占格=%s 画面多格=%s;双通道对账 )',
+                     n, formula_n, cv_n, cap, level, diff, extra_slots, pic_extra)
     except Exception:   # noqa: BLE001
         pass
     return {'formula_raw': formula_raw, 'formula_n': formula_n, 'cv_n': cv_n,
             'cv_readings': cv_readings, 'arb_n': _arb_n,
             'n_raw': n_raw, 'n': n, 'prefix': p, 'cap': cap, 'level': level,
-            'diff': diff, 'extra_slots': extra_slots, 'unknown': False, 'frozen': False,
+            'diff': diff, 'extra_slots': extra_slots, 'pic_extra': pic_extra,
+            'unknown': False, 'frozen': False,
             'unknown_streak': 0}
 
 
