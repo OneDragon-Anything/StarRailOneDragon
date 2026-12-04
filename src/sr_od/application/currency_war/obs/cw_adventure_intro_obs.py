@@ -1,14 +1,8 @@
-"""货币战争 备战-奇遇介绍浮层的读法:伙伴名、伙伴说明气泡、本局具体效果原文。
-
-入口是 :func:`read_adventure_intro_frame`(认一遍)。全项目只有
-``observe_adventure_intro_screen``(operations/cw_screen/cw_screen_adventure_intro_observer.py)
-调它——MCP 的画面观察器(``analyze_screen`` 在这个画面上的入口)。bot 处理这个浮层时只点空白关掉,
-不读浮层里的文字。
-
-开局简报只给伙伴名和气泡说明句,同一位伙伴、同一句气泡下面都对应多条不同效果;本浮层是局内第一次把
-具体效果原文显示出来的地方。全屏 OCR 只做一次(与画面匹配复用缓存),按识别框中心落在哪个读区
-(``读区-伙伴名`` / ``读区-奇遇气泡`` / ``读区-奇遇说明``)分别归集,多行文字按从上到下、同行从左到右
-拼接。奇遇伙伴在代码里没有静态名单,文字识别结果原样保留、不做名单归一。
+"""货币战争 备战-奇遇介绍浮层的读法:伙伴名、伙伴说明气泡、本局具体效果原文。入口 = read_adventure_intro_frame(认一遍)。
+bot 处理这个浮层只点空白关掉,不读浮层文字;本模块供画面观察器读内容。
+开局简报只给伙伴名和气泡说明句,同一伙伴、同一句气泡下面对应多条不同效果——本浮层是局内第一次显示具体效果原文的地方。
+全屏 OCR 只做一次,按识别框中心落在哪个读区(读区-伙伴名 / 读区-奇遇气泡 / 读区-奇遇说明)归集,多行文字按阅读顺序拼接。
+奇遇伙伴没有静态名单,识别文字原样保留、不做名单归一。
 """
 from __future__ import annotations
 
@@ -59,9 +53,7 @@ def _center_in(o: OcrMatchResult, rect: Rect) -> bool:
 
 def join_ocr_reading_order(items: list[OcrMatchResult]) -> str | None:
     """把多段文字框按中文阅读顺序(从上到下、同行从左到右)拼成一整段;空列表返回 ``None``。
-
-    同一行若被文字识别切成多段,各段纵坐标可能差几像素,因此先按中心纵坐标聚行,
-    行内再按左边界 ``x`` 升序拼接。
+    同一行可能被识别切成多段、各段纵坐标差几像素,故先按中心纵坐标聚行,行内再按左边界 ``x`` 升序拼接。
     """
     valid = [o for o in items if (o.data or '').strip()]
     if not valid:
@@ -88,9 +80,7 @@ def read_adventure_intro_frame(
     ctx: SrContext,
     screen: MatLike,
 ) -> AdventureIntroFrameReading:
-    """认一遍:从一张备战-奇遇介绍截图读出伙伴名、气泡说明与具体效果原文。
-
-    不点击、不截图、不写状态——对局状态里没有奇遇介绍的字段,没有东西可写。
+    """认一遍:从一张备战-奇遇介绍截图读出伙伴名、气泡说明与具体效果原文;不点击、不截图、不写状态(对局状态里没有奇遇介绍的字段,没有东西可写)。
     某个读区在画面档里缺失时对应字段留 ``None``,区域名记进 ``areas_missing``。
     """
     ocr = ctx.ocr_service.get_ocr_result_list(screen, crop_first=False)

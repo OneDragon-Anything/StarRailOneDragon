@@ -1,15 +1,8 @@
 """货币战争 茶歇对话画面的读法:两个子态 + 伙伴名 + 选项卡的选项 + 卡上确认钮。
-
-这个画面是幕后茶歇节点里点「聊一聊」以后进入的对话——茶歇流程的一步,和「货币战争-幕后茶歇」
-「货币战争-茶歇奖励」同一条流程(三块画面顶栏左侧是同一个徽记)。
-
-入口是 :func:`read_adventure_dialog_frame`(认一遍)。这个画面有两个子态,靠「标识-对话箭头」在不在区分:
-对话页(箭头在场)读伙伴卡上的名字;选项卡页(箭头不在场)读右侧的选项卡。每一帧只读所在子态的内容——
-对话页的对话气泡和选项卡画在同一块区域里,气泡里一行短句会被当成选项,所以不在对话页读选项卡。
-伙伴名的读法原样搬自画面 op,不做名单纠名。
-全项目只有 ``observe_adventure_dialog_screen``
-(operations/cw_screen/cw_screen_adventure_dialog_observer.py)调它:画面 op 和画面观察器调的都是那一个函数,
-识别只有这一段。
+画面来自幕后茶歇节点点「聊一聊」,与「货币战争-幕后茶歇」「货币战争-茶歇奖励」同一条流程。
+入口 = read_adventure_dialog_frame(认一遍);两个子态靠「标识-对话箭头」在不在区分:
+对话页(箭头在场)读伙伴卡名字,选项卡页(箭头不在场)读右侧选项卡。
+每帧只读所在子态——对话气泡和选项卡画在同一块区域,气泡短句会被当成选项,所以不在对话页读选项卡。
 """
 from __future__ import annotations
 
@@ -56,13 +49,11 @@ CardUnit = tuple[str, tuple[int, int, int, int]]
 
 @dataclass
 class AdventureDialogFrameReading:
-    """茶歇对话一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
-
-    Attributes:
-        arrow_on_screen: 对话箭头在不在:True = 对话页,False = 选项卡页(或两个子态都不是的过渡帧)。
-        advance_point: 箭头的中心 (x, y),点它推进对话;区域没建档 = None。
-        partner_name: 伙伴名(只在对话页读;读不到 / 不在对话页 = None)。
-        card_options: 选项卡的选项,自上而下;不在选项卡页 / 一张都没读到 = 空表。
+    """茶歇对话一帧的读数(认一遍的产物);坐标是 1920×1080 画面像素。
+    arrow_on_screen: 对话箭头在不在:True = 对话页,False = 选项卡页(或两个子态都不是的过渡帧)。
+    advance_point: 箭头的中心 (x, y),点它推进对话;区域没建档 = None。
+    partner_name: 伙伴名(只在对话页读;读不到 / 不在对话页 = None)。
+    card_options: 选项卡的选项,自上而下;不在选项卡页 / 一张都没读到 = 空表。
     """
 
     arrow_on_screen: bool = False
@@ -98,16 +89,9 @@ def read_partner_name(ctx: SrContext, screen: MatLike) -> str | None:
 
 
 def read_card_units(ctx: SrContext, screen: MatLike) -> list[CardUnit]:
-    """选项卡的选项单元(y 聚合,阈值 :data:`CARD_MERGE_Y`;文本 = 卡内 item 依序拼接,
-    点击框 = 聚合包围盒——中心落卡体,与茶歇分支态同口径)。
-
-    两道单元过滤(归档帧离线实读):
-    - 含「确认」的短词 item 剔除:卡上确认钮词面(选中态展开后钮出现在选中条内,
-      存档帧 sr-od-test/screens/货币战争-茶歇对话/选择卡确认.webp)不是选项内容——不剔会把确认词
-      拼进选中卡文本,重入轮 report 覆盖后决策的词面判断失真;
-    - 首行长度过滤:选项卡首行 = 短词标题(≤ :data:`CARD_HEAD_MAX_LEN` 字),对话气泡长句落在
-      「读区-选项卡按钮区」与气泡重叠带的 item 丢弃——防对话页气泡被误判为卡选项
-      (箭头 miss 过渡帧场景)。"""
+    """选项卡的选项单元:y 聚合(阈值 CARD_MERGE_Y),文本 = 卡内 item 依序拼接,点击框 = 聚合包围盒(与茶歇分支态同口径)。
+    两道过滤:①含「确认」的短词 item 剔除(卡上确认钮词面;不剔会把确认词拼进卡文本,决策的词面判断失真);
+    ②首行超 CARD_HEAD_MAX_LEN 字的组丢弃(首行 = 短标题;对话气泡长句落进本读带,防箭头 miss 过渡帧把气泡误判成卡选项)。"""
     items = [it for it in _read_items(ctx, screen, A_CARD_STRIP)
              if (it.data or '').strip()
              and not (CARD_CONFIRM_WORD in (it.data or '').strip()
@@ -146,9 +130,7 @@ def read_card_confirm_point(ctx: SrContext, screen: MatLike) -> Point | None:
 
 
 def read_adventure_dialog_frame(ctx: SrContext, screen: MatLike) -> AdventureDialogFrameReading:
-    """认一遍:从一张茶歇对话截图读出所在子态和它的内容。
-
-    不点击、不截图、不写状态——写状态在 ``observe_adventure_dialog_screen``。
+    """认一遍:从一张茶歇对话截图读出所在子态和它的内容;不点击、不截图、不写状态(写状态在 observe_adventure_dialog_screen)。
     箭头在场 = 对话页,读伙伴名、取箭头中心;不在场 = 读选项卡(读不到 = 空表,调用方按未在选项卡页处置)。
     """
     if arrow_on_screen(ctx, screen):
