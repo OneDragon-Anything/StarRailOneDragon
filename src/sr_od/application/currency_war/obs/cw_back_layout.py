@@ -3,7 +3,7 @@
 
 机制(用户口述权威,docs/game/currency_war/research/board_structure.md):
 - **等级只定上场人数 cap,不定格子数**;正常恒 前台 4 格 + 后台 6 格;
-- **后台格数 = 6 + (cap − level) + 前排召唤物占格**(口述公式 + 召唤物修正),**值域 {6..9},上限 9**
+- **后台格数 = 6 + (cap − level) + 召唤物占格**(口述公式 + 召唤物修正),**值域 {6..9},上限 9**
   (用户口述重申:平常 6,宝钻/召唤物最多 9):钻石/召唤物使
   cap 超过 level,差值即后台扩展量——diff 0 → 6 格基线;diff==1(钻石+1)
   → 7 格**已建档**(佩佩局交互已实测确认+覆盖拖测;几何=**整排居中
@@ -438,6 +438,9 @@ def _slot_states(screen: MatLike, xs: tuple[int, int]) -> tuple[str, str] | None
     try:
         import cv2
         import numpy as np
+        h, w = screen.shape[:2]
+        if h < _PLUS_ONE_Y2 or w <= xs[1] + _PLUS_ONE_EDGE_OUTER:   # 竖带被截短、边线窗出界
+            return None
         gray = cv2.cvtColor(screen[_PLUS_ONE_Y1:_PLUS_ONE_Y2], cv2.COLOR_RGB2GRAY)
         gray = gray.astype(np.float32)
         gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
@@ -843,8 +846,7 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
         # 不在这里改,画面信号只管数字读得出的帧。
         numbers_ok = cap is not None and bool(level)
         diff = (cap - level) if numbers_ok else 0
-        d = 0 if diff < 0 else min(diff, _CAP_DIFF_MAX)
-        base = _BACK_SLOTS_BASE + d
+        base = back_slots_from_cap_diff(diff)
         if screen is not None and numbers_ok and base < _BACK_SLOTS_BASE + _CAP_DIFF_MAX:
             xs = _plus_one_centres(ctx, base + 1)
             if xs is not None:
