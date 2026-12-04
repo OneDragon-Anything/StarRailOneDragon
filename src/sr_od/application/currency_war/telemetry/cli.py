@@ -1,13 +1,4 @@
-"""判读 CLI(``python -m`` 入口,自 cw_telemetry 拆出)。
-
-(单源直迁,权威版本 = docs/develop/sr_od/application/currency_war/game_state/
-r5-migration-plan.md §2):``--source`` 双读面拆除——旧 12 流视图族随
-流写入端停用,一并删除,journal(\\*:读面 = journal_query)成为
-``query`` 唯一读面;``checks`` 子命令(sim/ledger_hooks 读生产旧流的检查
-器)一并停用;``--sim-batch`` 入口随旧视图删除(sim 批目录无 journal,
-批判读桥期 = skills 侧 cw_batch_stats,journal 侧 sim 视图待 sim 切
-统一状态容器批)。``assemble`` 按局档案装配入口保留(切片含 journal,v12+)。
-"""
+"""货币战争判读 CLI(``python -m`` 入口):``query`` = journal 唯一读面(账本按行读 + 行间差分,零重放);``assemble`` = 按局档案装配入口(切片含 journal)。"""
 
 from __future__ import annotations
 
@@ -40,8 +31,7 @@ def _print_journal_views(rows: list[dict], run_id: str, view: str) -> None:
 
 
 def _query_source(args, replay_dir: Path) -> None:
-    """``query`` 唯一读面 = 统一 state 新账(journal 行行自足,宽容读取;
-    设计 §3.6.2 判读 CLI 行:从账本按行读 + 行间差分,零重放)。"""
+    """``query`` 唯一读面 = 统一 state 新账(journal 行行自足,宽容读取;从账本按行读 + 行间差分,零重放)。"""
     rows = _jq.read_journal(replay_dir)
     if not rows:
         print(f'(无统一 state 新账: {_jq.journal_path(replay_dir)} 不存在或为空'
@@ -62,8 +52,7 @@ def _query_source(args, replay_dir: Path) -> None:
                   f" hp={vals.get('hp', '?')} gold={vals.get('gold', '?')}")
         return
     if args.match:
-        # --match + 新账:档案切片已含 state/journal.jsonl(v12 装配器),
-        # 物化后读同一相对路径(与 --run 同一读面实现,单一源)
+        # --match + 新账:档案切片已含 state/journal.jsonl,物化后读同一相对路径(与 --run 同一读面实现)。
         archive = _arch.load_archive(replay_dir, args.match)
         if archive is None:
             print(f'(档案不存在: {args.match}——先 assemble --game {args.match})')
@@ -75,8 +64,7 @@ def _query_source(args, replay_dir: Path) -> None:
         atexit.register(shutil.rmtree, tmp_root, ignore_errors=True)
         _arch.materialize_slice(archive, tmp_root)
         jrows = _jq.read_journal(tmp_root)
-        # str 守卫(F2,R3.1 审查):畸形/未来格式档案的段条目缺 run_id 时
-        # join 不 TypeError——降级显示 None(判读可见档案畸形),禁静默丢段
+        # str 守卫:畸形/未来格式档案的段条目缺 run_id 时 join 不 TypeError——降级显示 None(判读可见档案畸形),禁静默丢段。
         segs = [str(s.get('run_id')) for s in (archive.get('segments') or [])]
         print(f"=== {archive.get('game_id')} (新账视图) ==="
               f" [{' + '.join(segs)}] 行={len(jrows)}")

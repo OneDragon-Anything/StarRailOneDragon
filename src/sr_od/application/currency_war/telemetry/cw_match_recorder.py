@@ -1,30 +1,7 @@
-"""货币战争 **对局采集器**:任意对局(bot 实跑 / 人类手打)的旁路观测记录器。
-
-用途(用户定调:可复用、进正式代码):
-- **人类演示采集**:用户手打一局/一位面,离线提取完整决策流(板面/上场角色/星级/bench/
-  金/HP/等级/羁绊)供 bot 交叉核对 —— 用户 P1 全胜演示是策略校准的最高权威语料。
-- **bot 对局旁路观测**:与 telemetry(decisions.jsonl,plan 视角)互补,本模块记录**画面真值**
-  (识别器视角),可交叉核对「计划 vs 实际」。
-- 离线重放:对任意历史截图目录重跑提取。
-
-设计:
-- **关键帧门控**:OCR 关键词(备战阶段/结算/商店/补给/失败/简报识别标志)命中才采集;内容哈希
-  去重(与上一帧相同则跳过)。战斗过场/动画帧不采(无法结构化提取)。
-- **结构化提取**:命中帧立即调 ``read_game_state`` + SIFT 身份(``read_deployed_rows`` /
-  ``read_bench_view``)→ 一条 JSONL(帧文件名 + 全部字段);离线分析不用再跑识别。
-- **羁绊计数(`board`)**:只在备战族关键帧记录(识别标志「备战阶段」或「收起」,见
-  :data:`PREP_ANCHORS`),值 = 用本帧 SIFT 读出的上阵行现算
-  (``cw_bond_equips._recount_board``,与状态容器的 ``GameState.board`` 同一个算法)。
-  **商店开着时(标志「收起」)不可靠**:上阵行被牌行遮挡,board 与同一条记录的
-  ``deployed`` 一样只是被遮挡的子集算出来的值;上阵行没读出来的帧记空表。
-  其余关键帧(结算/团灭/补给/刷新概率/简报)一律记空表。
-  口径断点:提交 ``3a59ab4c9`` 起,记录里的 board 是按上阵行现算的值;此前的记录是
-  画面面板读数(商店开着时是面板的不可靠子集)。跨这个断点比对或混用数据时要知道口径不同。
-- 帧文件与 JSONL 同目录(``.debug/temp/currency_war/recording/<session>/``)。
-
-用法(项目根, uv run):
-    uv run python -m sr_od.application.currency_war.telemetry.cw_match_recorder   # 实时采集(Ctrl+C/STOP 停)
-    uv run python -m sr_od.application.currency_war.telemetry.cw_match_recorder --replay <dir>  # 离线重放提取
+"""货币战争对局采集器:任意对局(bot 实跑 / 人类手打)的旁路观测记录器,记录画面真值(识别器视角),与 telemetry(decisions.jsonl,plan 视角)交叉核对「计划 vs 实际」;人类演示采集(用户手打一局/一位面)供 bot 校准。
+关键帧门控:OCR 关键词(KEY_ANCHORS)命中才采集,内容哈希去重(与上一帧相同则跳过),战斗过场/动画帧不采;命中帧立即调 ``read_game_state`` + SIFT 身份 → 一条 JSONL(帧文件名 + 全部字段),离线分析不用再跑识别。
+羁绊计数 ``board``:只在备战族关键帧(「备战阶段」/「收起」,见 PREP_ANCHORS)按本帧上阵行现算;商店开着时(「收起」)上阵行被牌行遮挡,board 与 ``deployed`` 同为被遮挡子集算出的值;上阵行没读出来或其余关键帧一律记空表。
+帧文件与 JSONL 同目录(``.debug/temp/currency_war/recording/<session>/``)。用法(项目根,uv run):``python -m sr_od.application.currency_war.telemetry.cw_match_recorder`` 实时采集(Ctrl+C/STOP 停);加 ``--replay <dir>`` 离线重放提取。
 """
 from __future__ import annotations
 
@@ -94,9 +71,7 @@ def extract_frame(ctx, img, templates, anchor: str | None = None) -> dict:
     """
     rec: dict = {'ts': datetime.now().isoformat(timespec='seconds')}
     try:
-        # round_caps = 场字段现值(实时态语料接入调用:修饰局 r10/r8
-        # 帧记 (1,10)/(2,8);局外/--replay 态无 session → None 回退默认
-        # 口径,披露 10②)。
+        # round_caps = 场字段现值:修饰局帧记 (1,10)/(2,8);局外/--replay 态无 session → None 回退默认口径。
         _caps_gs = game_state_from_ctx(ctx)
         pr = read_phase_round(
             ctx, img,
@@ -108,14 +83,8 @@ def extract_frame(ctx, img, templates, anchor: str | None = None) -> dict:
     try:
         st = read_game_state(ctx, img)
         if st is not None:
-            # r92(redesign 101):hp_readable 保真位必带——recorder 是画面真值交叉核对语料,
-            # 混入假 100 会污染 bot vs 人类 HP 曲线交叉核对(r68 hp 毒化同族)。
-            # hp 失读时沿用 last_hp_real,全无真值帧 hp=None
-            # (已 None 化,无 100 兜底);hp_readable=False 即「读不到」分字段标记;
-            # gold 同款带保真位。
-            # (迁移:输入 = read_game_state 轻量回执,逐字段语义与旧
-            # 帧逐位同;bench_full 改状态容器派生读口——旧帧 bench 恒空表,该
-            # 值此前结构性恒 False,现取真值,判读按新语义。)
+            # hp_readable 保真位必带:本采集是画面真值交叉核对语料,混入假 100 会污染 bot vs 人类 HP 曲线核对。
+            # hp 失读沿用 last_hp_real,全无真值帧 hp=None(无 100 兜底);hp_readable=False 即「读不到」标记;gold 同款带保真位。
             from sr_od.application.currency_war.kernel.cw_game_state import (
                 bench_is_full,
                 game_state_of,
@@ -223,11 +192,7 @@ def record_live(session: str = '', interval: float = 0.8) -> None:
 
 
 def replay_dir(dir_path: Path) -> None:
-    """离线重放:对已有截图目录逐帧提取(frames.jsonl 不存在时生成;存在则版本号递增)。
-
-    r92(redesign 101):旧「存在则写 frames_v2」在 v2 已存在时仍 'w' 覆盖 → 第三次
-    重放丢第二次结果(换阈值交叉核对迭代场景实损)。修:版本号递增(frames_v2/v3/…)。
-    """
+    """离线重放:对已有截图目录逐帧提取(frames.jsonl 不存在时生成;存在则版本号递增 frames_v2/v3/…)。"""
     from sr_od.context.sr_context import SrContext
 
     ctx = SrContext()
