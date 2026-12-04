@@ -1,47 +1,8 @@
-"""统一 state 状态流水落盘(无条件常开)。
-
-设计裁定(journal 无条件常开,无开关无影子期)
-
-(记录机制
-as-built 权威版本面 = ``skills/sr-od-dev-currency-war/references/journal.md``)。
-形态:流程侧唯一落盘流 ``state/journal.jsonl``,每次 state 写入一行,行 =
-改了什么 + 渠道签名 + 版本 id + **写入后完整 state 快照**——行行自足,
-查询直接读行(journal.md §1);无快照基准、无周期节奏、无对账自检、无前溯
-推导(v2 增量账+快照基准+对账自检整套随 v3 根本性纠正作废,禁回归)。
-
-落盘形态(journal.md §7):内存追加 + 规范化序列化,磁盘批量 flush(缓冲满
-阈值落盘)——同步关键路径零逐行 open/write;崩溃丢失窗 = 未 flush 尾部,该窗
-内时点无行 = 诚实缺失,无补建机制。
-
-常开语义:本模块无开关,生产装配接入点两处 = ``currency_war_app`` 的
-``CurrencyWarApp.__init__`` 与手动局开局原语 ``CwMatchContextBegin``,都经
-``decision_assembly.install_match_telemetry`` 无条件调
-:func:`install_state_telemetry` + 局状态容器单例建立点兜底
-(:func:`ensure_journal_assembly`;生产调用方 = kernel/cw_game_state
-:func:`game_state_of` 建立路径——遥测装配 = game state 职责(用户
-裁定:同桶直调,注入漏斗 = establish_new_match
-状态容器建立点);写路径(字段写入/版本分配)
-不因本模块存在与否分支,行落盘另以 sink 在场与 run_id 在场为准——缺实例
-(单元测试/工具环境)= 行不落,诚实缺失。单文件 + 行内 run_id 列(per-run
-分文件候选已否决,journal.md §1);局外写入拒绝(run_id 空 = 不写假行,
-journal.md §7)。
-
-寿命契约(装配端):滚动清理以 **run 段**
-为整体单元(段 = 行内 run_id 归属,整段淘汰禁切半段),已淘汰段的 state_ref
-钉 = 永久 unverified,淘汰动作在本模块 manifest(``journal.retirement.jsonl``,
-journal 同目录)逐段暴露(archived_out;判读者钉解析失败时查 manifest 可辨
-「清理」与「丢数据」)。淘汰分三道闸(策略语义权威版本 = journal.md §9「寿命:
-滚动清理三道闸」):实机段龄窗(跨期语料窗承诺适用范围 = 实机对局语料)/
-非实机段龄窗(sim 批与 harness 段短窗——全消费面不采信,30 天窗对其无效,
-是账面体积无上界的根源)/体积兜底窗(容量失控时从最老段清,可击穿实机窗,
-manifest 暴露保考古)。清理时点 = 装配(:func:`install_state_telemetry`
-前置)——单进程写端未启动,零并发窗;活跃段(最新 run_id)永不清理。
-(同生命周期伴生流联动跟随者槽已随缺陷台账废弃拆除——
-telemetry defect_ledger 段清理随机制整体退役,不再有跟随者注入。)
-
-本模块只管「行进了内存之后」的事(缓冲/序列化/落盘/装配/寿命);行的组装与
-版本分配在写入口(kernel/cw_game_state ``GameState._swap``,分配与状态
-变更同临界区)。
+"""统一 state 状态流水落盘(无条件常开,无开关):流程侧唯一落盘流 ``state/journal.jsonl``,每次 state 写入一行,行 = 改了什么 + 渠道签名 + 版本 id + **写入后完整 state 快照**——行行自足,查询直接读行。
+落盘形态:内存追加 + 规范化序列化,磁盘批量 flush(缓冲满阈值落盘)——同步关键路径零逐行 open/write;崩溃丢失窗 = 未 flush 尾部,该窗内时点无行 = 诚实缺失,无补建机制。
+写路径(字段写入/版本分配)不因本模块存在与否分支,行落盘以 sink 在场与 run_id 在场为准——缺实例(单元测试/工具环境)= 行不落,诚实缺失;局外写入拒绝(run_id 空 = 不写假行)。行的组装与版本分配在写入口(kernel/cw_game_state ``GameState._swap``)。
+寿命契约(装配端):滚动清理以 **run 段**为整体单元(整段淘汰禁切半段),三道闸 = 实机段龄窗/非实机段龄窗/体积兜底窗;清理时点 = 装配前置(单进程写端未启动,零并发窗);活跃段(最新 run_id)永不清理;淘汰逐段写 manifest(``journal.retirement.jsonl``,journal 同目录)暴露。
+本模块只管「行进了内存之后」的事(缓冲/序列化/落盘/装配/寿命)。
 """
 from __future__ import annotations
 
@@ -57,41 +18,26 @@ from typing import Any
 
 from one_dragon.utils.log_utils import log
 
-#: 缺省批量 flush 阈值(行数;崩溃丢失窗上限 = 阈值;量级语义 = skill
-#: journal.md §7 批量落盘——首版取 64,随单局体积实测口径调)。
+# : 缺省批量 flush 阈值(行数;崩溃丢失窗上限 = 未 flush 的尾部行)。
 DEFAULT_FLUSH_EVERY: int = 64
 
-#: 实机形态 run_id 正则(实机段分型判据;telemetry/state.start_run 铸造口径
-#: ``run_%Y%m%d_%H%M%S``)。与 telemetry/match_archive._JOURNAL_RUN_ID_RE 及
-#: 三件哨兵脚本的正选口径同源,一致性由测试钉住(正则各自持字面量:
-#: kernel 禁依 telemetry,哨兵是跨仓独立脚本,无共享 import 面)。
+# : 实机形态 run_id 正则(实机段分型判据;telemetry/state.start_run 铸造口径 ``run_%Y%m%d_%H%M%S``)。
+# : 各消费方各自持字面量(kernel 禁依 telemetry,哨兵是跨仓独立脚本),一致性由测试钉住。
 REAL_RUN_ID_RE: re.Pattern[str] = re.compile(r'^run_[0-9]{8}_[0-9]{6}$')
 
-#: journal 段保留窗(天;实机段,寿命契约保留窗 = 跨期语料窗。
-#: 30 天 = 跨月对照语料窗的保守值;窗口数值随常开化后真实数据积累定,
-#: 无观察窗计时——r5-migration-plan.md §4-5)。
+# : journal 段保留窗(天;只对实机段,跨期语料窗,30 天 = 跨月对照语料窗的保守值)。
 JOURNAL_RETENTION_DAYS: int = 30
 
-#: 非实机段保留窗(天;sim 批 fake_/sim_ 段与 harness 段)。依据 = 常开化后
-#: 真实积累实测(2026-09-12):现役账面 251.6MB 全部 12 段均为非实机段
-#: (零实机段)且段龄 <2 天——30 天窗对其永无效力,账面体积随 sim 批积累
-#: 无上界,是哨兵武装/装配整账读成本线性上涨的体积根源。全消费面(判读
-#: 过滤/档案装配过滤/哨兵正选)均不采信非实机
-#: 段,保留价值 = 批后隔日复查判读,3 天保守足额。
+# : 非实机段保留窗(天;sim 批 fake_/sim_ 段与 harness 段)。
+# : 全消费面均不采信非实机段,保留只为批后隔日复查判读,3 天保守足额。
 JOURNAL_NONLIVE_RETENTION_DAYS: int = 3
 
-#: 现役账面体积兜底上界(字节;三道闸的容量约束):分型天窗清完后仍超,
-#: 从最老段继续淘汰(不分型,实机段也在淘汰序内),直到 ≤ 上限或只剩不可清
-#: 段(活跃段/无 ts 段),超出部分如实保留(段整体单元禁切半段)。取值依据
-#: (实测):非实机段正常积累 ~60MB/日,3 天窗 ≈ 180MB 留余量;压测日
-#: 单段可达 ~145MB(fake_20260908),192MB = 约一个压测段 + 正常积累余量;
-#: 实现时点现役账面 251.6MB 恰超此窗,首次装配即触发首次真实回收。容量失控
-#: 可击穿实机段 30 天承诺窗——被清段经 manifest 逐段暴露保考古
-#: (寿命契约「保留窗下限」语义:正常积累下承诺成立,容量约束优先)。
+# : 现役账面体积兜底上界(字节):天窗清完后仍超 → 从最老段继续淘汰(不分型,实机段也在淘汰序内),
+# : 直到 ≤ 上限或只剩不可清段(活跃段/无 ts 段);整段淘汰禁切半段。容量失控可击穿实机段 30 天窗(正常积累下承诺成立,容量约束优先)。
+# : 取值依据:非实机段正常积累 ~60MB/日,压测日单段可达 ~145MB,192MB ≈ 一个压测段 + 余量;被清段经 manifest 逐段暴露保考古。
 JOURNAL_MAX_BYTES: int = 192 * 1024 * 1024
 
-#: 段淘汰 manifest 文件名(journal 同目录;逐段一行 archived_out 暴露,
-#: 判读者 state_ref 钉解析失败时的「清理 vs 丢数据」判别面)。
+# : 段淘汰 manifest 文件名(journal 同目录;逐段一行 archived_out,判读者 state_ref 钉解析失败时辨「清理 vs 丢数据」)。
 RETIREMENT_MANIFEST_NAME: str = 'journal.retirement.jsonl'
 
 #: manifest 行 ``reason`` 键值域(哪道闸清的;判读考古辨归因)。
@@ -103,12 +49,7 @@ RETIRE_REASONS: dict[str, str] = {
 
 
 class StateJournal:
-    """状态流水单文件追加器(内存缓冲 + 批量 flush)。
-
-    - :meth:`append` 接收写入口组装好的完整行 dict(自足快照行);
-    - 缓冲满 :attr:`flush_every` 行自动落盘;局外行(run_id 空)在写入口
-      已拒,此处再门一道(防御性,装配口可换);
-    - 全链 best-effort:落盘失败不毒化业务流(log.warning 留痕)。
+    """状态流水单文件追加器(内存缓冲 + 批量 flush):缓冲满 :attr:`flush_every` 行自动落盘;:meth:`append` 接收写入口组装好的完整行 dict(自足快照行);局外行(run_id 空)写入口已拒,此处再门一道(防御性);全链 best-effort,落盘失败不毒化业务流(log.warning 留痕)。
     """
 
     def __init__(self, path: Path | str, *, flush_every: int = DEFAULT_FLUSH_EVERY) -> None:
@@ -162,34 +103,9 @@ def enforce_journal_retention(journal_path: Path | str, *,
                               nonlive_retention_days: int = JOURNAL_NONLIVE_RETENTION_DAYS,
                               max_bytes: int = JOURNAL_MAX_BYTES,
                               ) -> dict[str, Any]:
-    """run 段粒度滚动清理(寿命契约;装配前置时点调,单进程写端未启动)。
-
-    契约(策略语义权威版本 = journal.md §9):
-    - 清理单元 = **run 段整体**(行内 run_id 归属;禁切半段——段内版本序
-      完整性是 state_ref 钉解析的前提);
-    - 三道闸按序判定(测试可传参覆写常量):
-      ①实机段龄窗 ``retention_days``(跨期语料窗;只覆盖 :data:`REAL_RUN_ID_RE`
-      实机形态段);②非实机段龄窗 ``nonlive_retention_days``(sim/harness 段
-      短窗);③体积兜底窗 ``max_bytes``(前两道清完后文件仍超 → 按段末时间
-      从最老段继续淘汰,不分型,直到 ≤ 上限或只剩不可清段);
-    - **活跃段永不清理**(最新段 = 现役局,可能与进程内缓冲/下一局续写
-      交叠,段龄判据对其无意义);无 ts 段不判龄不清理(宁保留不误删);
-    - 被淘汰段逐段写 manifest(``journal.retirement.jsonl``,journal 同
-      目录)一行 ``{run_id, archived_out, rows, first_ts, last_ts,
-      retired_at, reason}`` 暴露——钉解析失败 = 查 manifest 辨「清理 vs
-      丢数据」,reason 辨哪道闸;
-    - 文件重写 = 临时文件 + ``os.replace`` 原子改名(中断读者不读半截);
-    - 坏行/无 ts 行/无 run_id 行 = 原样保留(宽容契约:清理面不做判定,
-      禁把半行当合法行删);
-    - 返回 ``{'checked': 段数, 'retired': [run_id...], 'rows_dropped': n,
-      'segments': [run_id...], 'reasons': {run_id: reason}}``。``segments``
-      = 本账面全部段名册(首现序);``reasons`` = **本趟实际淘汰**段的归因,
-      与 ``retired`` 同生死(任一失败路径恒空)。
-
-    为什么挂在装配前置而非收束:装配时点单进程写端未启动(零并发窗),
-    收束时点进程可能即将续写下一局(缓冲/flush 交叠窗);滚动语义由每次生产
-    装配触发承载——进程装配一次,手动局每调一次开局原语又一次(对「保留窗 =
-    天级」绰绰有余)。
+    """run 段粒度滚动清理(装配前置时点调,单进程写端未启动,零并发窗)。清理单元 = run 段整体(行内 run_id 归属,禁切半段);**活跃段(最新段)永不清理**,无 ts 段不判龄不清理(宁保留不误删);坏行/无 ts 行/无 run_id 行原样保留(禁把半行当合法行删)。
+    三道闸按序判定(测试可传参覆写常量):①实机段龄窗 ``retention_days``(只覆盖 :data:`REAL_RUN_ID_RE` 实机形态段);②非实机段龄窗 ``nonlive_retention_days``(sim/harness 段短窗);③体积兜底窗 ``max_bytes``(前两道清完后仍超 → 按段末时间从最老段继续淘汰,不分型)。
+    被淘汰段逐段写 manifest(``journal.retirement.jsonl``,journal 同目录)——钉解析失败时查 manifest 辨「清理 vs 丢数据」,reason 辨哪道闸;文件重写 = 临时文件 + ``os.replace`` 原子改名;返回 ``{'checked', 'retired', 'rows_dropped', 'segments', 'reasons'}``(``reasons`` = 本趟实际淘汰归因,与 ``retired`` 同生死,失败路径恒空)。
     """
     path = Path(journal_path)
     summary: dict[str, Any] = {'checked': 0, 'retired': [],
@@ -197,8 +113,7 @@ def enforce_journal_retention(journal_path: Path | str, *,
                                'segments': [], 'reasons': {}}
     if not path.exists():
         return summary
-    # epoch 归一基准:naive 串按本地时区解释(生产写端 = 本地 naive ISO 串),
-    # aware 串自带时区正确转 epoch;两端同走 epoch 比较无 naive/aware 混算。
+    # epoch 归一基准:naive 串按本地时区解释(生产写端写本地 naive ISO 串),aware 串自带时区正确转,两端同走 epoch 比较。
     now_epoch = (now or datetime.now()).timestamp()
     rows: list[dict[str, Any]] = []
     with path.open('r', encoding='utf-8', errors='replace') as f:
@@ -212,8 +127,7 @@ def enforce_journal_retention(journal_path: Path | str, *,
                 rows.append(line)   # 坏行原样保留(宽容契约,清理面不判定)
                 continue
             rows.append(parsed if isinstance(parsed, dict) else parsed)
-    # 段账:run_id → 行下标集 + 段内最大 ts + 段字节量(体积窗判据;行字节
-    # 含换行,与逐行读出的文件内容一致)
+    # 段账:run_id → 行下标集 + 段内最大 ts + 段字节量(体积窗判据;行字节含换行,与逐行读出的文件内容一致)。
     seg_rows: dict[str, list[int]] = {}
     seg_last_ts: dict[str, str] = {}
     seg_bytes: dict[str, int] = {}
@@ -316,11 +230,8 @@ def enforce_journal_retention(journal_path: Path | str, *,
                     f.write(row + '\n')
                 else:
                     f.write(json.dumps(row, ensure_ascii=False) + '\n')
-        # 原子改名带退避重试:Windows 上读端(哨兵尾读/判读 CLI)以共享读
-        # 短持句柄打开目标时 MoveFileEx 报 WinError 5(共享冲突)——读端
-        # 读完即关,0.5s 退避重试即可过;耗尽则顺延下一轮装配。实测
-        # (实测):常驻哨兵在岗时单次 replace 可连败,manifest 逐轮重复
-        # 记账(判别面语义一致但清理永不落地)——重试是共享冲突的治本面。
+        # Windows 上读端(哨兵尾读/判读 CLI)持共享读短句柄时 os.replace(MoveFileEx)报 WinError 5(共享冲突):
+        # 读端读完即关,0.5s 退避重试即可过;耗尽则顺延下一轮装配重试。
         last_err: Exception | None = None
         for _ in range(3):
             try:
@@ -333,9 +244,8 @@ def enforce_journal_retention(journal_path: Path | str, *,
         if last_err is not None:
             raise last_err
     except Exception as e:  # noqa: BLE001  重写失败不阻塞装配(原文件未损,
-        # 下一轮装配重试;manifest 已记账 → 判别面仍一致:记录了的段可能
-        # 尚在,消费方以文件实况为准,manifest 只增不改);失败 tmp 清除
-        # (实测残留 ~217MB/个,泄漏即占盘)。
+        # 下一轮装配重试即可;manifest 已记账,判别面仍一致——记录了的段可能尚在,
+        # 消费方以文件实况为准(manifest 只增不改)。失败清除 tmp 残留,防占盘。
         log.warning('[cw!][state-journal] journal 重写失败(段清理顺延): %s', e)
         if tmp_name is not None:
             Path(tmp_name).unlink(missing_ok=True)   # 失败 tmp 残留即占盘
@@ -364,11 +274,8 @@ def state_journal_instance() -> StateJournal | None:
 
 
 def default_journal_path() -> Path:
-    """生产缺省落盘路径(``<live 根>/state/journal.jsonl``;与旧流同根)。
-
-    单独成函数 = 测试隔离缝:conftest autouse 把本口重定向到 tmp 根,
-    兜底装配(见 :func:`ensure_journal_assembly`)在测试进程里永远落 tmp,
-    零真实账面写入(kernel 自身禁依测试设施,重定向只能由测试侧注入)。
+    """生产缺省落盘路径(``<live 根>/state/journal.jsonl``)。
+    单独成函数 = 测试隔离缝:conftest autouse 把本口重定向到 tmp 根,兜底装配在测试进程里永远落 tmp,零真实账面写入。
     """
     from sr_od.application.currency_war.kernel.cw_observe import LIVE_DIR
     return LIVE_DIR / 'state' / 'journal.jsonl'
@@ -377,27 +284,15 @@ def default_journal_path() -> Path:
 def install_state_telemetry(path: Path | str | None = None, *,
                             flush_every: int = DEFAULT_FLUSH_EVERY,
                             run_id_provider: Callable[[], str] | None = None) -> StateJournal:
-    """装配状态流水(幂等:重入先复位再装,防双槽叠加)。
-
-    - 常开化:本口无开关语义,生产经 ``decision_assembly.install_match_telemetry``
-      无条件调用(接入点两处 = ``CurrencyWarApp.__init__`` 与手动局开局原语
-      ``CwMatchContextBegin``);影子双写/缺省关纪律已销案(被推翻);
-    - path = 流水落盘路径;None = 生产缺省 ``<live 根>/state/journal.jsonl``
-      (落盘根:与旧流同根,哨兵/装配路径习惯延续);
-    - run_id_provider = run 归属读取函数(必传,生产 = telemetry 现读口;
-      kernel 禁依 telemetry——桶依赖矩阵锁,依赖倒置经本参数注入);
-      None = 行全视为局外拒写(装配只启半,生产勿用);
-    - 装配 = StateJournal 实例 + 注册为 GameState 写入口的行外送钩子与
-      run 归属供给槽(:func:`cw_game_state.set_state_journal_sink` /
-      ``set_run_id_provider``)——写路径不因本槽分支,sink 缺席 = 行不落。
+    """装配状态流水(幂等:重入先复位再装,防双槽叠加);生产经 ``decision_assembly.install_match_telemetry`` 无条件调用。
+    path = 流水落盘路径,None = 生产缺省 ``<live 根>/state/journal.jsonl``;run_id_provider = run 归属读取函数(必传;kernel 禁依 telemetry,依赖倒置经本参数注入),None = 行全视为局外拒写(装配只启半,生产勿用)。
+    装配 = StateJournal 实例 + 注册为 GameState 写入口的行外送钩子与 run 归属供给槽;写路径不因本槽分支,sink 缺席 = 行不落。
     """
     global _ACTIVE_JOURNAL
     reset_state_telemetry()
     if path is None:
         path = default_journal_path()
-    # 寿命契约清理(装配端):写端未启动的零并发窗,每次生产装配触发
-    # 一次段粒度滚动清理(进程装配一次,手动局每调一次开局原语又一次;见
-    # enforce_journal_retention 注);失败不阻塞装配。
+    # 寿命契约清理(装配端):写端未启动的零并发窗,每次生产装配触发一次段粒度滚动清理;失败不阻塞装配。
     try:
         enforce_journal_retention(path)
     except Exception as e:  # noqa: BLE001  装配主路径不受清理面故障波及
@@ -419,32 +314,9 @@ def install_state_telemetry(path: Path | str | None = None, *,
 
 def ensure_journal_assembly(
         run_id_provider: Callable[[], str] | None) -> None:
-    """流水装配兜底(幂等,已装配 = 零成本直过)。
-
-    为什么存在(实测修复):装配契约 = 「生产装配接入点两处
-    (``CurrencyWarApp.__init__`` 与手动局开局原语 ``CwMatchContextBegin``,都经
-    ``decision_assembly.install_match_telemetry``)显式接通」;九流写入端已停用,
-    绕过 app 直跑 op 的生产
-    入口(MCP ``run_operation`` 直调 CwLoop——接管/残局续跑的标准姿势,
-    哨兵以「指令[ 货币战争-对局循环 ]」日志行为活动签名)失去旧 lazy
-    recorder 单例的隐式覆盖 → sink 缺席,整局行按「诚实缺失」静默不落
-    (实证:2026-09-14 18:56 起 8 连局零 state 行零档案,深检
-    run_20260915_054718.md §0「journal state 流断流」)。
-
-    落位点(用户裁定 2026-09-15,精化令同日):遥测数据的保存 = game
-    state 职责——生产调用方 = kernel/cw_game_state :func:`game_state_of`
-    局状态容器单例建立路径(触发只钉该建立点,GameState 构造器零装配逻辑——
-    画面解析草稿状态容器直构路径结构性不可能触发;构造/建立参数显式注入 run
-    归属读取函数;同桶直调,旧「kernel
-    禁依 telemetry」约定的依赖倒置包袱随记录器本在 kernel 消解;注入漏斗
-    = ``establish_new_match`` 状态容器建立点)。仍走
-    :func:`install_state_telemetry` 同一显式装配口(幂等),非 lazy 写面
-    复活。
-
-    测试纪律:本口「未装配即自动装真实现」只允许发生在生产进程——测试
-    侧由 conftest autouse 把 :func:`default_journal_path` 重定向到 tmp 根,
-    兜底装配永远落 tmp;测试自己显式装配的自管实例走「已装配直过」分支
-    不被本口顶掉。
+    """流水装配兜底(幂等,已装配 = 零成本直过):绕过 app 直跑 op 的生产入口(MCP ``run_operation`` 直调 CwLoop)没有显式装配接通,sink 缺席会让整局行静默不落——由本口兜底。
+    生产调用方 = kernel/cw_game_state :func:`game_state_of` 局状态容器单例建立路径;仍走 :func:`install_state_telemetry` 同一显式装配口(幂等)。
+    「未装配即自动装真实现」只允许发生在生产进程——测试侧由 conftest autouse 把 :func:`default_journal_path` 重定向到 tmp 根,兜底装配永远落 tmp。
     """
     if _ACTIVE_JOURNAL is not None:
         return
@@ -453,24 +325,15 @@ def ensure_journal_assembly(
 
 def flush_pending() -> int:
     """现役流水缓冲批量落盘(返回本次落盘行数;无实例 = 0)。
-
-    消费方 = run 收束单点(telemetry.state.close_run):批量 flush 阈值
-    (64 行)之间收束时,局终行与段尾行还在内存缓冲,收束后紧随的档案
-    装配读盘会漏行(实证:g_20260915_070645 档案缺 endgame.match_final,
-    行随进程终止永失)。收束时点落盘把崩溃丢失窗上界收敛到收束后残段,
-    与 :meth:`StateJournal.close` 的「局终收束 flush」设计意图对齐。
+    消费方 = run 收束单点(telemetry.state.close_run):批量 flush 阈值之间收束时,局终行与段尾行还在内存缓冲,收束后紧随的档案装配读盘会漏行;收束时点落盘把崩溃丢失窗上界收敛到收束后残段。
     """
     journal = _ACTIVE_JOURNAL
     return journal.flush() if journal is not None else 0
 
 
 def reset_state_telemetry() -> None:
-    """复位流水实例(收束 flush + 摘钩子与 run 归属供给槽;测试 teardown 与
-    重装前调)。
-
-    为什么收束成单点:槽 = 进程级全局,残留会把后续局的流水行带进旧句柄
-    (与 telemetry.state 复位簇同病理);生产重装经 install 的幂等口,
-    本函数亦为其前置。
+    """复位流水实例(收束 flush + 摘钩子与 run 归属供给槽;测试 teardown 与重装前调)。
+    槽 = 进程级全局,残留会把后续局的流水行带进旧句柄,收束成单点防残留;生产重装经 install 的幂等口,本函数亦为其前置。
     """
     global _ACTIVE_JOURNAL
     journal = _ACTIVE_JOURNAL

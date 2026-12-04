@@ -1,21 +1,7 @@
-"""货币战争 策略会话载体。
-
-`StrategySession` = 一局跨步状态载体(纯 dataclass 字段,零行为;
-框架每局新建、局终销毁)。职责单一(用户 2026-09-06 裁定,设计件
-`docs/develop/sr_od/application/currency_war/flow/session.md` as-designed):本类**只承载
-「从游戏画面观察到的数据」**(框架读屏与识别层守卫产生;策略器只读)
-+ 框架设施(rng 种子契约基准 / performance 观测反馈)+ ``strategy_state``
-黑盒引用。策略器推导产生的中间状态归实现包私有的状态对象
-(mandate_v1 = ``StrategyState``,经 ``create_state`` 工厂按局每局全新创建)。
-执行层不设独立状态载体(执行层状态类目已停用):
-op/流程侧产生的状态按其语义各自归位——局内事实写 GameState 状态容器
-(Field 组与非 Field 簿记组,宿主 ``kernel/cw_game_state.py``),
-防重入由决策面读状态容器计数自行裁决。
-
-驻 kernel 理由:kernel 判据层以本类为观察数据载体消费(经
-``strategy_state_of`` 访问函数取策略状态——None-safe 不每局全新创建;kernel
-不持有策略内部结构的字段注解,运行时零 impl 包 import,
-TYPE_CHECKING 承载)。类体逐字段无 app 引用。
+"""货币战争 策略会话载体:``StrategySession`` = 一局跨步状态载体(纯 dataclass 字段,零行为;框架每局新建、局终销毁)。
+只承载「从游戏画面观察到的数据」(框架读屏与识别层守卫产生,策略器只读)+ 框架设施(rng 种子契约基准 / performance 观测反馈)+ ``strategy_state`` 黑盒引用;策略器推导产生的中间状态归实现包私有的状态对象(mandate_v1 = ``StrategyState``,经 ``create_state`` 工厂按局每局全新创建)。
+执行层不设独立状态载体:op/流程侧产生的局内事实写 GameState 状态容器(宿主 ``kernel/cw_game_state.py``),防重入由决策面读状态容器计数自行裁决。
+驻 kernel:kernel 判据层以本类为观察数据载体消费;kernel 不持有策略内部结构的字段注解,运行时零 impl 包 import(TYPE_CHECKING 承载)。
 """
 from __future__ import annotations
 
@@ -27,13 +13,9 @@ from sr_od.application.currency_war.kernel.cw_performance import (
     PerformanceTracker,
 )
 
-#: 策略器状态工厂注入槽(kernel 不识策略状态具体类型——依赖矩阵禁 kernel→impl
-#: 边,连 TYPE_CHECKING 引用也在分层纪律禁域(该纪律归 review 与代码规范
-#: 守卫);先例 =
-#: set_merge_effect_gate/set_obs_reset_hook 注入槽)。注册点 =
-#: ``strategies/impl/mandate_v1/__init__``(包被导入即安装,三方策略不装
-#: = 缺省关)。kernel 写路径(drive_intention/_bump_obs)经
-#: :func:`strategy_state_lazy` 惰性取状态;读路径用 :func:`strategy_state_of`。
+# : 策略器状态工厂注入槽(kernel 不识策略状态具体类型——依赖矩阵禁 kernel→impl 边)。
+# : 注册点 = ``strategies/impl/mandate_v1/__init__``(包被导入即安装,三方策略不装 = 缺省关)。
+# : kernel 写路径(drive_intention/_bump_obs)经惰性附着取状态,读路径用 :func:`strategy_state_of`。
 _STATE_FACTORY: Callable[[], object] | None = None
 
 
@@ -44,10 +26,7 @@ def install_strategy_state_factory(factory: Callable[[], object]) -> None:
 
 
 def ensure_strategy_state_attached(session) -> object:
-    """读+惰性附着:无状态对象且工厂已注册 → 每局全新创建并写回 session。
-
-    装配点 = ``CurrencyWarMatch.__post_init__``(局状态容器建立即保证当局
-    状态对象在位)+ kernel 写路径。工厂未注册 → None(不代建)。"""
+    """读+惰性附着:无状态对象且工厂已注册 → 每局全新创建并写回 session;装配点 = ``CurrencyWarMatch.__post_init__``(局状态容器建立即保证当局状态对象在位)+ kernel 写路径。工厂未注册 → None(不代建)。"""
     st = strategy_state_of(session)
     if st is not None:
         return st
@@ -60,29 +39,9 @@ def ensure_strategy_state_attached(session) -> object:
 
 
 def strategy_state_of(session: StrategySession) -> object:
-    """策略器状态访问函数(kernel/遥测/sim/ops 统一读口;设计 §3.1 条款 1)。
-
-    返回 ``session.strategy_state``(黑盒引用;类型收窄注解以 object
-    承载——依赖矩阵禁 kernel→impl 边,策略状态内部结构对 kernel 不
-    可见,消费面走 getattr)。
-
-    None 契约与调用方前提**(B4 收缩申报,「落位裁量」):
-    None = 策略器状态未装配(裸构造 session 且工厂未注册 / 第三方策略
-    未覆写 ``create_state``)。内置策略路径由 create_session 接入调用 +
-    局状态容器 ``__post_init__`` 附着 + kernel 写路径
-    惰性兜底保证在位。两类读面形态:
-
-    - **判据/披露面**(kernel 判据、遥测披露键):字段在异型状态对象上
-      可能缺席 → ``getattr(strategy_state_of(s), 'x', d)`` 防御形态,
-      缺席退缺省(与迁移前动态属性缺席行为一致);
-    - **行为面读点**(ops 主链决策输入等):直接解引用,覆盖**内置策略**;
-      None 态解引用 = AttributeError **显式炸错**(mis-assembly 信号,
-      不静默降级产 None 假数据)——「存量第三方策略零破坏」承诺收缩为
-      「ABC 非 abstract 缺省不炸构造与 create_session」,不承诺框架行为
-      面读点容忍 None 态。
-
-    **禁直读 session 猜策略字段**——迁移后策略状态不在 session 上,
-    遥测可见性唯一通道 = 本访问函数(session.md §3.1 条款 4)。
+    """策略器状态访问函数(kernel/遥测/sim/ops 统一读口):返回 ``session.strategy_state`` 黑盒引用——类型注解以 object 承载(依赖矩阵禁 kernel→impl 边,策略状态内部结构对 kernel 不可见,消费面走 getattr)。
+    None = 策略器状态未装配(裸构造 session 且工厂未注册 / 第三方策略未覆写 ``create_state``);内置策略路径由 create_session + ``__post_init__`` 附着 + kernel 写路径惰性兜底保证在位。判据/披露面读法 = ``getattr(strategy_state_of(s), 'x', d)`` 防御形态(异型状态对象字段可能缺席,缺席退缺省)。
+    行为面读点(ops 主链决策输入等)直接解引用,None 态 = AttributeError 显式炸错(mis-assembly 信号,不静默降级产 None 假数据);禁直读 session 猜策略字段——遥测可见性唯一通道 = 本访问函数。
     """
     return getattr(session, 'strategy_state', None)
 
@@ -90,61 +49,16 @@ def strategy_state_of(session: StrategySession) -> object:
 @dataclass(eq=False)
 class StrategySession:
     """一局货币战争的观察数据载体(框架每局新建,局终销毁)。
-
-    ``rng`` 可种子化(公平/replay;default=固定种子 0 的独立实例,确定
-    性由构造保证,真实随机面由消费方显式注入);``performance`` 是观测
-    反馈(掉血/胜负)。``strategy_state`` 是策略器状态黑盒引用(框架只
-    搬运引用,不识内部;所有权归策略器)。``eq=False``:session 是身份
-    对象(局状态容器/执行侧旁表按键引用),值相等语义无消费面。
+    ``rng`` 可种子化(公平/replay):default = 固定种子 0 的独立实例,确定性由构造保证,真实随机面由消费方显式注入;``performance`` 是观测反馈(掉血/胜负)。
+    ``strategy_state`` 是策略器状态黑盒引用(框架只搬运引用,不识内部;所有权归策略器)。
+    ``eq=False``:session 是身份对象(局状态容器/执行侧旁表按键引用),值相等语义无消费面。
     """
-    # (last_state 槽已停用:三写点(备战观察×2/
-    #  买牌融合段)与全部遗留读者已切状态容器单例(game_state_of);备战
-    #  快照的现役宿主 = 状态容器,观察喂入 = read_game_state 漏斗。)
-    # (防御缓存已删:结算 hp 基准 last_hp/last_hp_t、对账基准
-    #  last_hp_real/last_hp_real_node、hp 下行拒信通道 hp_suspect、左移
-    #  推断族 last_node_type/upcoming_types/nodeseq_probe_anchor、node
-    #  识别值 node_type_current——真值职责归 gs(覆盖写端 + carried +
-    #  node_kind_of 推导),失准走识别优化批。)
-    # (探针族宿主迁移:plane_node_table/plane_node_table_plane/
-    #  plane_lengths_seen session 份停用——单一源 = gs.node_books
-    #  (NodeBooks,写端 = prep 采集,读端 = cw_plane_table 经桥)。)
-    # (last_streak session 份停用——结算带符号真值由结算
-    #  覆盖写端直入 gs.streak,economy/观察消费读状态容器。)
-    # (重复账停用:active_strategies/active_env/last_owned_equips
-    #  session 份已删——单一源 = gs(write_logic 选择写点),kernel/obs 消费读状态容器。)
-    # (briefing_affixes/briefing_bosses session 份已停用:
-    #  单一源 = gs.enemy_affixes/gs.plane_bosses,写端 = 简报/位面详情采集/
-    #  prep 补采直写/获得链删除分支〔敌后破坏失效删除 + 退化策略条目取尾
-    #  删除,随机态写 + 位面详情补观察转正〕;affixes 幂等
-    #  覆盖读+采、bosses 恒覆写含读空清、保位 None 不滤语义全部上移状态容器
-    #  写端。)
-    # (selected_difficulty/enemy_difficulty session 份已停用:
-    #  单一源 = gs.selected_difficulty/gs.enemy_difficulty,写端 = 入口链
-    #  漏斗/briefing 写端直写。)
-    # (active_env session 份已停用——单一源 = gs.active_env。)
-    # ⚠️ 显式种子化:default 禁止 OS 熵种子,default=
-    # 固定种子 0 的独立实例;真实随机面由消费方显式注入——生产 run loop
-    # 按 cw_config.strategy_seed 覆盖(operations/cw_loop.py)。
+    # 显式种子化:default = 固定种子 0 的独立实例,禁止 OS 熵种子;
+    # 真实随机面由消费方显式注入——生产 run loop 按 cw_config.strategy_seed 覆盖(operations/cw_loop.py)。
     # 本字段是公开随机接口的种子契约基准。
     rng: random.Random = field(default_factory=lambda: random.Random(0))
     performance: PerformanceTracker = field(default_factory=PerformanceTracker)  # 观测反馈(双侧 OCR)
-    # (prep_obs_frame 黑板帧槽已停用——迭代
-    #  黑板帧停用 阶段 3.5:名单/装备/占用/晶矿全部状态容器
-    #  域承载,策略器唯读状态容器契约归位;观察控制信号降级为备战环 op 局部
-    #  对象,不经 session。)
-    # (黑板帧刷新代次标注 prep_frame_class/shop_frame_class
-    #  session 槽已停用——迁 gs 非 Field 双槽 frame_class_prep/
-    #  frame_class_shop(值域/消费协议/写点面全量随迁,详 gs 字段注);
-    #  语义:full = 入口主观察帧(方向重估全程);view = 派生帧(只刷视图);
-    #  none = 逻辑态直写/续段/未持新观察。读后即清,消费 = flow 层
-    #  _consume_*_direction_frame。)
-    # pending_round_outcomes 槽已停用——结算真值
-    # 归宿 = gs 结算覆盖写端(apply_settlement_cover)+ performance.history。
-    # —— 策略器状态黑盒引用(session.md §3.1 裁决 1)——
-    # 类型由实现包自定义(mandate_v1 = StrategyState,改名归位);
-    # 框架经 create_state 工厂按局每局全新创建、只搬运引用不识内部(所有权归策略器;
-    # 生命周期 = 一局,局终随 session 销毁)。第三方策略未覆写 create_state
-    # → None(其策略器沿用惰性建模式;B4 兼容承诺的收缩口径 = 「缺省 None
-    # 不炸构造与 create_session」,不承诺框架行为面读点容忍 None 态——
-    # None 契约与调用方前提见 strategy_state_of docstring/)。
+    # 策略器状态黑盒引用:类型由实现包自定义(mandate_v1 = StrategyState);
+    # 框架经 create_state 工厂按局每局全新创建,只搬运引用不识内部(所有权归策略器;生命周期 = 一局,局终随 session 销毁)。
+    # 第三方策略未覆写 create_state → None,None 契约见 :func:`strategy_state_of` docstring。
     strategy_state: object = None
