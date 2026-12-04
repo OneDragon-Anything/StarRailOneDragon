@@ -111,14 +111,9 @@ class EnterGame(SrOperation):
         if battle_exit_result is not None:
             return battle_exit_result
 
-        # 未知画面兜底:连续多轮全不命中才点右上角返回,处理新角色跃迁画面(每个
-        # 版本更新后弹出的整屏版本宣传页:右上角关闭钮无文字、全图无稳定文本锚,
-        # OCR 词兜底失效;关闭钮与「菜单-右上角返回」坐标一致,实机点击一次即关闭验证)。
-        # 三道闸防误触(登录页右上角是公告等菜单按钮热区,坐标与返回钮重叠,曾误开公告):
-        # ①登录页未通过前整个不启用(登录后才有宣传页);②连续 UNKNOWN_FALLBACK_ROUNDS
-        # 轮全不命中(转场/加载/弹回空窗只持续 1-2 轮);③本轮 OCR 有登录页标志词则跳过。
-        # pc_alt 按最坏光标态点(未知态可能是锁光标恢复态,自由光标下 Alt+点击无害);
-        # round_retry 计入节点 retry 上限,点击无效时有界失败不永动。
+        # 未知画面兜底:连续 UNKNOWN_FALLBACK_ROUNDS 轮全不命中才点右上角返回,覆盖新角色
+        # 跃迁宣传页(整屏无稳定文本锚,OCR 词兜底失效;关闭钮与「菜单-右上角返回」坐标一致)。
+        # 登录页未通过前不启用、本轮 OCR 有登录页标志词跳过——登录页右上角是公告等菜单按钮热区,防误触。
         self._unknown_rounds += 1
         if self._login_clicked and self._unknown_rounds >= UNKNOWN_FALLBACK_ROUNDS:
             login_mark_map = (ocr_utils.match_all_words(self._last_ocr_map, [LOGIN_PAGE_MARK_WORD])
@@ -302,13 +297,9 @@ class EnterGame(SrOperation):
 
     def check_story_reminder(self, ocr_result_map: dict[str, MatchResultList]) -> OperationRoundResult | None:
         """
-        检测每个版本出现一次的剧情提醒弹窗(新版本主线引导,按钮组如「开始/稍后再看/
-        观看前情提要」),命中则点「稍后再看」跳过——bot 不应自动开始版本主线剧情。
-
-        判据:判定词全部同时存在才动作(常量 STORY_REMINDER_WORDS 注释里的误配理由);
-        点击后 round_retry 逐帧重识别——点击可能不落地,WAIT 不消耗 retry 会死循环
-        (同 BackToNormalWorldPlus 弹窗分支先例);点掉后下一轮由「角色图标」分支 SUCCESS。
-
+        检测每个版本出现一次的剧情提醒弹窗(新版本主线引导),命中则点「稍后再看」跳过——
+        bot 不应自动开始版本主线剧情。判定词全部同时存在才动作;点击后 round_retry 逐帧重识别
+        (点击可能不落地,WAIT 不消耗 retry 会死循环)。
         :param ocr_result_map: 复用 check_screen_to_interact 已跑的全屏 OCR 结果
         :return: 命中并点击后返回 round 结果;未命中返回 None
         """

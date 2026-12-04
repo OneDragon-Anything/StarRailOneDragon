@@ -1,27 +1,8 @@
-"""米游社 game_record 中文码表快照与三层查表助手。
-
-设计出处：docs/develop/sr_od/backend/mys.md「sr_od/mys（崩铁特有封装）」节
-（三层查表，miss 不抛异常）。映射内容的权威草案：四源交叉验证的码表侦察稿——
-本模块只固化其映射，禁自行增删改；未来新码一律走兜底而非进表。
-
-三层查表契约：
-1. 响应原生词典优先：调用方透传 ``avatar/info`` 的 ``data.property_info``
-   （56 码官方词典，随响应更新、自动前向兼容新码）。**键须先归一为 int**——
-   响应原生键是字符串。显示名取词条内「干净可用值」（非空且不含 ``#``），
-   ``property_name_relic`` 优先、``name`` 兜底：实测词典存在两形态占位符——
-   pt=36 的 name 带 ``#1[f1]%``（靠 relic 字段规避）、pt=26/28/30 的
-   property_name_relic 带 ``#1[i]``（靠 name 字段规避），对偶处理；
-2. 硬编码快照兜底：下方 ``PROPERTY_INFO_SNAPSHOT``（2026-11-03 实测词典 56 码
-   逐键固化）与四张小表；
-3. 终兜底：「未知属性(pt=N)」等文案 + warning，不抛异常（官方有预占码位习惯；
-   新码等响应词典带名后经层 1 自动前向兼容）。
-
-模块纪律：零外部 IO、零状态——纯常量 + 纯函数；词典参数由调用方传入并在
-调用侧归一键型，本模块不做缓存。
-
-撞域纪律：星魂 ``ranks[].pos`` 同取 1-6 但语义是星魂序号，与遗器部位码撞值域
-（同码不同义）——``RELIC_POS_CN`` / ``resolve_relic_pos_cn``
-只许服务遗器/饰品 pos 字段，两处禁共用。
+"""米游社 game_record 中文码表快照与三层查表助手,miss 不抛异常。
+层 1 响应原生词典优先:键须先归一为 int;显示名取干净可用值(非空且不含 #),property_name_relic 优先、name 兜底(pt=36 靠 relic 字段、pt=26/28/30 靠 name 字段规避占位符)。
+层 2 硬编码快照(PROPERTY_INFO_SNAPSHOT 与四张小表),层 3 终兜底「未知属性(pt=N)」+ warning。
+本模块只固化映射,禁自行增删改码;新码走兜底不进表,等响应词典带名后经层 1 自动前向兼容。
+零外部 IO、零状态,词典由调用方传入并在调用侧归一键型,不缓存;星魂 ranks[].pos 同取 1-6 但语义是星魂序号,RELIC_POS_CN / resolve_relic_pos_cn 只许服务遗器/饰品 pos。
 """
 
 from collections.abc import Mapping
@@ -31,26 +12,18 @@ from one_dragon.utils.log_utils import log
 
 
 class PropertyNameInfo(TypedDict, total=False):
-    """``avatar/info`` 响应原生 property_info 单条（轻类型）。
-
-    只声明显示名两字段；icon 等 URL 字段不进本契约（不透传）。键可缺失
-    （total=False），值可为空串——官方空名占位码实测如此（pt=8/61）。
-
-    Attributes:
-        name: 词典 name 字段；可能带模板占位符（实测 pt=36
-            ``受治疗量提高#1[f1]%``）。
-        property_name_relic: 词条语境显示名；多数码与 name 同值，个别码带
-            占位符（实测 pt=26/28/30 ``基础生命值提高#1[i]``）。
+    """avatar/info 响应原生 property_info 单条(轻类型):只声明显示名两字段,icon 等 URL 字段不进本契约(不透传)。
+    键可缺失(total=False),值可为空串——官方空名占位码实测如此(pt=8/61)。
+    name:词典 name 字段;可能带模板占位符(实测 pt=36 受治疗量提高#1[f1]%)。
+    property_name_relic:词条语境显示名,多数码与 name 同值,个别码带占位符(实测 pt=26/28/30 基础生命值提高#1[i])。
     """
 
     name: str
     property_name_relic: str
 
 
-# ---- 表 1：property_type → 属性中文名 ----
-# 2026-11-03 实测词典 56 码逐键固化：53 实名 + 2 空名占位如实存空串 + 1 占位符
-# 修正码（36）。三域编号独立（面板/主词条/副词条），
-# 双层兜底下按码查名即可，无需分域接口。
+# ---- 表 1:property_type → 属性中文名 ----
+# 56 码逐键固化:53 实名 + 2 空名占位如实存空串 + 1 占位符修正码(36);三域编号独立(面板/主词条/副词条),按码查名即可
 PROPERTY_INFO_SNAPSHOT: dict[int, str] = {
     # 面板码 1-11（64 角色全员出现）
     1: '生命值',
@@ -119,11 +92,9 @@ PROPERTY_INFO_SNAPSHOT: dict[int, str] = {
     72: '欢愉度',
 }
 
-# ---- 表 2：base_type 命途 → 中文 ----
-# 全集 = 9：官方 wiki 筛选器全集、接口实测码域 1-9、genshin.py StarRailPath
-# 枚举、StarRailRes paths.json 四源同构（任务书曾假设 14，被三源证伪，勿扩
-# 10-14）。基准：9=欢愉（开拓者 id 8010，wiki「开拓者•欢愉」词条双确认）、
-# 3=智识（姬子）。
+# ---- 表 2:base_type 命途 → 中文 ----
+# 全集 9 码(官方 wiki 筛选器/接口实测码域 1-9/genshin.py StarRailPath/StarRailRes paths.json 四源一致),勿扩 10-14
+# 基准:9=欢愉(开拓者 id 8010)、3=智识(姬子)
 BASE_TYPE_CN: dict[int, str] = {
     1: '毁灭',
     2: '巡猎',
@@ -136,10 +107,9 @@ BASE_TYPE_CN: dict[int, str] = {
     9: '欢愉',
 }
 
-# ---- 表 3：element 英文码 → 属性中文（wiki 筛选器措辞）----
-# element_id 掩码族 = 1/2/4/8/16/32/64（2 的幂位掩码，与响应 element_id 字段
-# 一一对应）；封装以字符串码为准、element_id 仅作掩码运算用。陷阱：接口字符串
-# 用 lightning，社区 StarRailRes 内部名用 Thunder——两套名字勿混淆。
+# ---- 表 3:element 英文码 → 属性中文(wiki 筛选器措辞)----
+# element_id 掩码族 = 1/2/4/8/16/32/64(2 的幂位掩码,与响应 element_id 字段一一对应);封装以字符串码为准,element_id 仅作掩码运算
+# 陷阱:接口字符串用 lightning,社区 StarRailRes 内部名用 Thunder,勿混淆
 ELEMENT_CN: dict[str, str] = {
     'physical': '物理',  # element_id=1
     'fire': '火',  # element_id=2
@@ -150,9 +120,9 @@ ELEMENT_CN: dict[str, str] = {
     'imaginary': '虚数',  # element_id=64
 }
 
-# ---- 表 4：遗器 pos → 部位中文 ----
-# 1-4 = 隧洞遗器、5-6 = 位面饰品（wiki 遗器详情页逐部位措辞）。
-# 撞域纪律：星魂 ranks[].pos 同取 1-6 但语义是星魂序号——两处禁共用本表。
+# ---- 表 4:遗器 pos → 部位中文 ----
+# 1-4 = 隧洞遗器、5-6 = 位面饰品(wiki 遗器详情页逐部位措辞)
+# 只许传遗器/饰品 pos;星魂 ranks[].pos 同取 1-6 但语义是星魂序号,禁共用本表
 RELIC_POS_CN: dict[int, str] = {
     1: '头部',
     2: '手部',
@@ -162,9 +132,8 @@ RELIC_POS_CN: dict[int, str] = {
     6: '连结绳',
 }
 
-# 表 4 附：部位 → 主词条可选集（配置封闭集，StarRailRes 四稀有度档交叉一致）。
-# 供 validate_relic_main_affix 做轻校验；脚部 34（防御%）
-# 属配置集但实测账号未观测到，如实保留。
+# 表 4 附:部位 → 主词条可选集(配置封闭集,与 StarRailRes 四稀有度档交叉一致),供 validate_relic_main_affix 做轻校验
+# 脚部 34(防御%)属配置集但实测账号未观测到,如实保留
 RELIC_MAIN_AFFIX_ALLOWED: dict[int, frozenset[int]] = {
     1: frozenset({27}),  # 头部：生命值平坦（物理约束恒成立）
     2: frozenset({29}),  # 手部：攻击力平坦（物理约束恒成立）
@@ -189,20 +158,9 @@ def _clean_display(text: object) -> str | None:
 
 
 def resolve_property_cn(pt: int, property_info: Mapping[int, PropertyNameInfo] | None) -> str:
-    """property_type → 属性显示名（三层查表，miss 不抛异常）。
-
-    层 1 动态词典：词条内按「干净可用值」取名，property_name_relic 优先、
-    name 兜底，任一字段含 ``#`` 占位符或为空即弃用（实测 pt=36 靠 relic 字段
-    规避占位符、pt=26/28/30 靠 name 字段规避）。层 2 硬编码快照。层 3 终兜底
-    （官方有预占码位习惯，新码等响应词典带名后经层 1 自动前向兼容）。
-
-    Args:
-        pt: property_type 数字码。
-        property_info: 响应原生词典透传（键须已归一为 int）；None = 无词典，
-            直接走快照。
-
-    Returns:
-        属性中文名；三层全 miss（含快照空名占位码）时返回 ``未知属性(pt=N)``。
+    """property_type → 属性显示名(三层查表,miss 不抛异常;分层规则见模块 docstring)。
+    property_info 键须已归一为 int;None = 无词典,直接走快照。
+    返回属性中文名;三层全 miss(含快照空名占位码)时返回「未知属性(pt=N)」。
     """
     if property_info is not None:
         entry = property_info.get(pt)
@@ -254,17 +212,9 @@ def resolve_relic_pos_cn(pos: int) -> str:
 
 
 def validate_relic_main_affix(pos: int, pt: int) -> bool:
-    """遗器主词条合法性校验：pt 是否在 pos 部位的主词条可选集内。
-
-    纯检查、不落日志——映射层拿返回值做 warning 哨兵（False = 数据异常，
-    由调用方决定告警方式），本函数只给判值。
-
-    Args:
-        pos: 遗器部位码（1-6；未知部位一律 False）。
-        pt: 主词条 property_type 码。
-
-    Returns:
-        pt 属于该部位配置封闭集时 True，否则 False。
+    """遗器主词条合法性校验:pt 是否在 pos 部位的主词条可选集内;纯检查不落日志,由调用方拿返回值决定告警方式。
+    pos 传遗器部位码 1-6,未知部位一律 False。
+    返回 True = 合法,False = 数据异常。
     """
     allowed = RELIC_MAIN_AFFIX_ALLOWED.get(pos)
     if allowed is None:

@@ -1,20 +1,8 @@
-"""任意画面 → 角色详情画面(不经过角色列表)的导航 operation。
-
-角色养成系列 op 的入口步(与负责人对齐的四步分工):本 op 只负责到达详情画面,
-停在进入时的默认角色;打开列表选角色、切等级画面、升级动作由后续 op 承担。
-
-设计:
-- 主路径:大世界右上角角色头像按钮直达详情(2026-11-07 实机验证——不经角色列表,
-  详情显示头像对应的队伍角色);关闭该画面经右上按钮-关闭返回原场景(建档 goto_list
-  记录为菜单,实测从大世界进入时落回大世界)。
-- 链上画面:角色-详情(终点)/ 五个子页(光锥/行迹/遗器/星魂/信息——与详情同框,
-  点 TAB-详情 切回)/ 大世界;不在链上的画面交给 BackToNormalWorldPlus 回大世界
-  再走主路径(兜底 op 内含公告/各玩法退出分支,与 goto_treasures_lightward 同源)。
-- 大世界为锁光标画面(screen 级 pc_alt=true),框架 find_and_click_area 按
-  area.pc_alt 自动按住 Alt,代码无需手动处理。
-
-画面证据:docs/game/screens/ 角色相关 doc;2026-11-07 实机:末日幻影选关 →关闭X
-→ 大世界 →右上头像→ 详情 全链走通。
+"""任意画面 → 角色详情画面(不经过角色列表)的导航 operation,角色养成系列 op 的入口步
+(选角色、切等级画面、升级动作由后续 op 承担)。
+主路径:大世界右上角角色头像按钮直达详情;链上画面 = 角色-详情(终点)/五个子页
+(光锥/行迹/遗器/星魂/信息)/大世界;不在链上的画面交给 BackToNormalWorldPlus
+回大世界再走主路径。大世界为锁光标画面(screen 级 pc_alt=true),框架按 area.pc_alt 自动按住 Alt。
 """
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -119,10 +107,8 @@ class GotoCharacterDetail(SrOperation):
     @node_from(from_name='识别当前画面', status='AT_DETAIL')
     @operation_node(name='详情收尾', node_max_retry_times=4)
     def detail_settle(self) -> OperationRoundResult:
-        """到达验证收尾:详情标题 + 属性详情按钮双锚(详情 TAB 激活态)命中即成功。
-
-        从子页/头像进入都落在本节点统一验证;若进入时有弹窗盖住锚点,
-        重试轮持续等待(弹窗分支待实测暴露后在此补充处理)。"""
+        """到达验证收尾:详情标题 + 属性详情按钮双锚(详情 TAB 激活态)命中即成功;
+        从子页/头像进入都落在本节点统一验证,弹窗盖住锚点时重试轮持续等待。"""
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, _DETAIL_SCREEN, '标题-角色详情').is_success
                 and self.round_by_find_area(screen, _DETAIL_SCREEN, '按钮-属性详情').is_success):

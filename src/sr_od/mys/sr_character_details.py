@@ -1,18 +1,8 @@
-"""角色静态基础信息快照常量：行迹（满级）与星魂（全 6 层）。
-
-数据源：官方 wiki 角色词条详情（channel 18，rpg 模块的行迹/星魂模块），
-解析后固化为常量；行迹仅存满级行数值（tableData 末行），效果描述为官方
-原文剥标签透传（含【】梯度标记不清洗——展示原样）。
-
-索引键 = 游戏内部角色数字 id（avatarId，与 character_const.Character.avatar_id
-同源；权威表双源锚定）。账号运行时的星魂/行迹（含解锁与练度状态）走
-mys_get_roster_detail（SrRank/SrSkill），本模块是**全量静态定义**（不随账号变）。
-
-版本刷新：游戏新版本后重跑官方 wiki 角色详情抓取并重新生成本模块
-（生成器 skills/sr-od-dev-character-data/scripts/gen_character_details.py，随本仓
-维护），生成后人工审阅 diff。
-
-模块纪律：零外部 IO、零状态——纯常量（同 sr_relic_sets 模块纪律）。
+"""角色静态基础信息快照常量:行迹(满级)与星魂(全 6 层),全量静态定义、不随账号变;账号运行时的星魂/行迹走 mys_get_roster_detail。
+数据源:官方 wiki 角色词条详情(channel 18, rpg 模块),解析后固化为常量;行迹仅存满级行数值(tableData 末行),效果描述为官方原文剥标签透传(含【】梯度标记不清洗,展示原样)。
+索引键 = 游戏内部角色数字 id(avatarId,与 character_const.Character.avatar_id 同源)。
+游戏新版本后重跑官方 wiki 角色详情抓取并重新生成本模块(生成器 skills/sr-od-dev-character-data/scripts/gen_character_details.py)。
+零外部 IO、零状态,纯常量。
 """
 
 from dataclasses import dataclass

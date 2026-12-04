@@ -63,21 +63,15 @@ class GuideChooseMission(SrOperation):
 
             return self.round_retry(wait=2)
         else:
-            # 先 mouse_move 到传送按钮、稍停再点 + 等待:click 后紧接的鼠标移动(下个 op 的 before_screenshot
-            # 移光标到角落做截图卫生)会被游戏判拖拽 → 传送没触发。mouse_move 让 click 零移动、sleep+wait
-            # 留间隔避开(同 TalkInteract 的隐蔽 bug,per-op 补丁)
+            # 先 mouse_move 到传送按钮、稍停再点:click 后紧接的鼠标移动会被游戏判拖拽,传送不触发
+            # (如下个 op 截图前移光标);mouse_move 让点击零移动,sleep+wait 拉开间隔
             self.ctx.controller.mouse_move(tp_point)
             time.sleep(0.1)
             self.ctx.controller.click(press_time=0.1)
             return self.round_success(wait=0.5)
 
     def find_transport_btn(self, screen: MatLike) -> Optional[Point]:
-        """
-        在右侧栏中找到传送按钮的位置
-        找在目标副本名称下方 最近的一个传送按钮
-        :param screen: 屏幕截图
-        :return: 传送按钮的点击位置
-        """
+        """在右侧栏找到传送按钮的位置:取目标副本名称下方最近的一个。"""
         area = self.ctx.screen_loader.get_area('星际和平指南', '副本列表')
         part = cv2_utils.crop_image_only(screen, area.rect)
 
