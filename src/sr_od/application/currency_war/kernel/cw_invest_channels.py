@@ -1,33 +1,8 @@
-"""货币战争 投资通道派生(环境 83/策略 335 → 线加分;正本 = 29_invest_strategy_screen.md §3 方向分
-+ 12_line_and_intention.md §1.1 数量级表,下文简称「29 号稿」「12 号稿」)。
-
-替代退役的 ``ENV_COMP_AFFINITY``/``AUGMENT_COMP_AFFINITY`` 两亲和表:
-投资-线关联的运行时单一源改为本模块的效果原文
-通道派生。通道与档值(29 号稿 §3 + 12 号稿 §1.1 数量级表):
-
-- ①送人(立即):跳过——赠达角色入持有面,线分证据分量自动覆盖
-  (选卡侧另有赠卡分承载;通道自身 0 分);
-- ②定向刷新率(概念股类目):强档 +300;
-- ③星徽(邀请类目/策略效果「【X星徽】」原文):中档 +150(实证近硬绑
-  条目升强档 +750,见 ``EVIDENCE_UPGRADE``);
-- ④期货任务链(契约类目):强档 +300;
-- ⑤引擎匹配(策略侧手编知识表):中档 +150——效果原文解析不了的逐条
-  人工判(必查源 = lock_rules 现登记 + final_comps README A3;解析不了
-  的登记于此,随机类记 0)。
-
-通用类线分 0(29 号稿 §3:经济/规则/时代三类目——**专家类目例外**:
-顾问入商店通道,批 2 落地,见 ``ENV_ADVISOR_CHARS``;顾问所赠角色
-在场时另走证据分量,与通道分无冲突)。
-
-**加分目标线**(29 号稿 §3):通道②③④⑤按羁绊命中——羁绊 ∈ 目标线
-档 0 键 = 全档;仅 ∈ 档 ≥1(加分层)或 ``flex_factions``
-= 降档(强→+30 软档/中→0);未命中 0。``EVIDENCE_UPGRADE``/``DEFINING_CARDS``
-为点名登记(线名直指,不走羁绊命中,不降档)。
-(加分层键降档 = 副档语义修正:旧读法副档键命中 0 分,属消费面未接副档字段的历史遗留,按优先级
-本义修正为同 flex 降档规则,副档强档命中 0 → +30。)
-
-查询防线:入口一律先 ``normalize_invest_name``(OCR 间隔号形变不静默
-miss,run_20260826_004527 缺陷链先例;沿 augment_affinity 查表口径)。
+"""货币战争 投资通道派生:投资环境/策略 → 目标线加分。通道档值:②定向刷新率(概念股)+300;
+③星徽(邀请类目/策略「【X星徽】」原文)+150(实证近硬绑升 +750,见 ``EVIDENCE_UPGRADE``);
+④期货任务链(契约)+300;⑤引擎手编表 +150;①送人跳过(证据分量自动覆盖);通用类 0;
+专家类目走顾问入商店通道(见 ``ENV_ADVISOR_CHARS``)。加分按羁绊命中:∈ 线档 0 键 = 全档,
+仅 ∈ 档 ≥1 或 flex = 降档(强→+30/中→0),未命中 0;``DEFINING_CARDS`` 点名登记不走羁绊命中。入口先 ``normalize_invest_name`` 归一。
 """
 from __future__ import annotations
 
@@ -45,62 +20,37 @@ from sr_od.application.currency_war.kernel.cw_line_scales import (
     INVEST_STRONG,
 )
 
-#: 实证覆盖升档表(12 号稿 §1.1 数量级表「实证覆盖升档」行:量子星徽×3→希儿
-#: (0.9 近硬绑)/罗刹→列车)。键 = (规范卡名, 线名);值升强档 +750,
-#: 覆盖通道③默认 +150。出处 = final_comps/README.md A3 开局信号分层
-#: (类专属策略/策略驱动层)——「直接记载 > 类间概括 > 机制推定」的实证半边。
-#: V4.7 换季退役声明:原 5 行的卡名(量子同频邀请/量子同频星徽/量子同频
-#: 星徽套组/本姑娘就是罗刹)全部退场,表暂空;实证升档重采归建模期
-#: (出处判据与键形不变,新卡落线证据随 final_comps 证据链重建)。
+#: 实证覆盖升档表:键 = (规范卡名, 线名);值 = 升强档 +750,覆盖通道③默认 +150。
+#: 出处 = final_comps/README.md A3 开局信号分层。V4.7 换季原卡全部退场,表暂空,
+#: 新卡实证升档随 final_comps 证据链重建后重采。
 EVIDENCE_UPGRADE: dict[tuple[str, str], int] = {
 }
 
-#: 定义卡表(12 号稿 §1.1 数量级表「投资定义卡」:黑塔纪元/专家邀请/飞光——
-#: 「拿到即定义线」的手编登记,效果原文解析不出,逐条人工判定)。
-#: 键 = 策略规范名;值 = (线名, 依据)。环境侧无定义卡条目(专家类目 10
-#: 个全属通用类 0,29 号稿 §3 类目计数)。
-#: V4.7 换季退役声明:原 4 张定义卡(黑塔纪元/飞光·映月/飞光·传剑/
-#: 骇客专家:银狼)全部退场,表暂空;定义卡重采归建模期(效果原文解析
-#: 不出、逐条人工判定的口径不变,新卡落线证据随 final_comps 证据链重建)。
+#: 定义卡表:「拿到即定义线」的手编登记(效果原文解析不出,逐条人工判定)。
+#: 键 = 策略规范名;值 = (线名, 依据)。V4.7 换季原卡全部退场,表暂空,
+#: 新卡定义登记随 final_comps 证据链重建后重采。
 DEFINING_CARDS: dict[str, tuple[tuple[str, ...], str]] = {
 }
 
-#: ⑤引擎匹配手编表(29 号稿 §3 通道⑤:战斗增益 × 引擎类型,键 = 羁绊,
-#: 走羁绊命中/降档规则;姬子拆分前双轴任一 hit 即中档归批 3)。
-#: 登记口径 = 效果原文绑定某羁绊成员/引擎的战斗增益策略(必查源 =
-#: lock_rules 现登记 + README A3;随机类记 0)。批 1 三张。
-#:
-#: ⚠️ **v4.7 换赛季退役标注**:手编策略表,value 轴 = V4.4 羁绊名
-#: (量子同频×2/减益,均入消失档)——命中规则在新注册表下永不命中,
-#: 本迭代只加本标注**不更新内容**(禁为消失键换名保留;待策略批按
-#: v4.7 战斗增益 × 羁绊效果重采重组;消费面
-#: :func:`_faction_hit_bonus`/迭代面对空表/未命中键天然 fail-open 归 0,
-#: 不炸)。
+#: ⑤引擎匹配手编表:战斗增益策略 → 羁绊键,走羁绊命中/降档规则;随机类记 0。
+#: v4.7 换赛季:原 value 轴为 V4.4 羁绊名(量子同频×2/减益),均入退场档,命中规则在新注册表下永不命中——
+#: 不为消失键换名续命,待按新版本效果重采;未命中键归 0 不炸。
 ENGINE_SYNERGY_FACTIONS: dict[str, tuple[str, ...]] = {
 }
-# 姬子拆分(批 3)通道命中声明:通道②③④(类目派生)与⑤引擎表按羁绊键
-# 命中——列车系两套档 0 同键(列车同行 4)→ 加分相同(语义正确:
-# 环境通道服务羁绊供给,不分引擎结算方向)。A/B 差异面归线分装备证据
-# 分量与词缀吃怕表(A 受击流不吃速度类增益/B 大招流吃充能类增益——
-# 未来引擎表新增列车条目时按 cw_affinity_table.LINE_ENGINE_KIND 轴挂)。
+# 通道②③④与⑤引擎表按羁绊键命中,不分引擎结算方向(列车系两套档 0 同键加分相同,属预期);
+# 未来引擎表新增条目按 ``cw_affinity_table.LINE_ENGINE_KIND`` 轴挂。
 
-#: 环境类目 → 通道档(29 号稿 §3;经济/规则/时代三类目通用类不在表 =
-#: 线分 0;**专家类目走顾问入商店通道**——见 ``_advisor_line_bonus``)。
+#: 环境类目 → 通道档:经济/规则/时代三类目不在表 = 线分 0;
+#: 专家类目走顾问入商店通道——见 ``_advisor_line_bonus``。
 _ENV_CATEGORY_TIER: dict[str, int] = {
     '概念股': INVEST_STRONG,   # ②定向刷新率
     '邀请': INVEST_MID,        # ③星徽
     '契约': INVEST_STRONG,     # ④期货任务链
 }
 
-#: 特邀专家顾问入商店卡 → 顾问角色名(统一阵容评分;效果原文
-#: 「获得专家顾问【X】,并使其在本局游戏中加入商店」直读)。
-#: 通道语义判(对照 29 号稿 §3 通道②概念股):29 号稿 §3 通道②概念股
-#: = 送人+入池+提率三件套(强档 +300);顾问卡 = 入池单条效果条目(顾问不免费
-#: 入席、需付费购买、不提率)——供给改写幅度弱一档,取**中档 +150**
-#: (「使其加入商店」= 该角色可购性 0→1 的定向供给,0 分漏掉;强档
-#: 高估——概念股的提率条目不存在)。
-#: 目标线 = 顾问角色羁绊(factions∪schools)∩ 线核心键羁绊命中
-#: (:func:`_faction_hit_bonus` 同一降档规则——flex 弱关联仍归 0)。
+#: 特邀专家顾问入商店卡 → 顾问角色名(效果原文「获得专家顾问【X】,并使其在本局游戏中加入商店」直读)。
+#: 档位 = 中档 +150:顾问卡只有入池效果(不免费入席、需付费购买、不提率),比概念股弱一档。
+#: 目标线 = 顾问角色羁绊(factions∪schools)∩ 线核心键,同 ``_faction_hit_bonus`` 降档规则(flex 归 0)。
 ENV_ADVISOR_CHARS: dict[str, str] = {
 }
 
@@ -121,12 +71,8 @@ _EMBLEM_PATTERN = re.compile(r'【(.{1,8}?)星徽】')
 
 
 def _faction_hit_bonus(faction: str, tier: int, comp) -> int:
-    """羁绊命中档判定(29 号稿 §3「加分目标」):
-
-    - ``faction`` ∈ 目标线档 0 键 → 全档值;
-    - 仅 ∈ 档 ≥1(加分层)或 ``flex_factions`` → 降档
-      (强档 → 软档 +30/中档 → 0);
-    - 未命中 → 0(通用卡)。
+    """羁绊命中档判定:faction ∈ 目标线档 0 键 → 全档值;
+    仅 ∈ 档 ≥1(加分层)或 ``flex_factions`` → 降档(强档 → 软档 +30/中档 → 0);未命中 → 0(通用卡)。
     """
     if not faction:
         return 0
@@ -140,9 +86,8 @@ def _faction_hit_bonus(faction: str, tier: int, comp) -> int:
 
 
 def _advisor_line_bonus(advisor_name: str, comp) -> int:
-    """顾问入商店通道(批 2;档位与目标线语义见 ``ENV_ADVISOR_CHARS``
-    表注):顾问角色羁绊 ∩ 线核心键 → 中档;仅 flex → 0(中档降档规则);
-    顾问角色不在注册表 → 0(fail 方向不误伤)。"""
+    """顾问入商店通道(档位与目标线语义见 ``ENV_ADVISOR_CHARS`` 表注):顾问角色羁绊 ∩ 线核心键 → 中档;
+    仅 flex → 0(中档降档规则);顾问角色不在注册表 → 0(fail 方向不误伤)。"""
     from sr_od.application.currency_war.data.cw_chars import get_char
     ch = get_char(advisor_name)
     if ch is None:
@@ -171,14 +116,9 @@ def env_line_bonus(env_name: str, comp) -> int:
 
 
 def strategy_line_bonus(strategy_name: str, comp) -> int:
-    """投资策略 → 单线加分(线分「投资策略分」分量/选卡方向分)。
-
-    查序 = 实证覆盖升档 → 定义卡 → ⑤引擎匹配手编表 → ③星徽效果原文 →
-    顾问入商店通道(批 2,``STRATEGY_ADVISOR_CHARS``——与 env 侧同语义,
-    定义卡/引擎表在前短路防双计);通道①送人跳过(证据分自动覆盖);
-    ②④策略侧现无对应效果条目(随机/装备类未来条目按效果文本在此扩展)。
-    未注册名 → 0(OCR 形变经 ``normalize_invest_name`` 先归一,
-    fail 方向 = 0 分不误伤)。
+    """投资策略 → 单线加分(线分「投资策略分」分量/选卡方向分)。查序 = 实证覆盖升档 → 定义卡 → 引擎匹配表 →
+    星徽效果原文 → 顾问通道(定义卡/引擎表在前短路防双计);①送人跳过(证据分自动覆盖);②④策略侧现无对应条目。
+    未注册名 → 0(OCR 形变先经 ``normalize_invest_name`` 归一,fail 方向 = 0 分不误伤)。
     """
     norm = normalize_invest_name(strategy_name)
     upgraded = EVIDENCE_UPGRADE.get((norm, comp.name))
@@ -213,13 +153,8 @@ def env_line_bonuses(env_name: str) -> dict[str, int]:
 
 
 def env_strong_lines(env_name: str) -> tuple[str, ...]:
-    """环境名 → **全档命中**线名元组(羁绊 ∈ 线档 0;降档
-    弱关联线不入——加分层与 flex 同为弱关联,不构成「为谁服务」面)。
-
-    消费 = 阵容冲突护栏指向集(``cw_investments.env_faction_scope`` 通道
-    派生分支):护栏问强方向冲突,弱关联线(线分里 +30/0 降档)不该制造
-    兼容性。与线分的 flex 降档规则分工:线分回答「值几分」(flex 弱关联
-    仍值软档分),本函数回答「是否定向」(flex 不算)。
+    """环境名 → 全档命中线名元组(羁绊 ∈ 线档 0 才算;加分层与 flex 弱关联线不入)——本函数回答「是否定向」,
+    与线分的 flex 降档规则分工(线分回答「值几分」,flex 仍值软档分);供阵容冲突护栏取指向集。
     """
     from sr_od.application.currency_war.kernel.cw_comps import COMP_LIBRARY
     norm = normalize_invest_name(env_name)
@@ -234,9 +169,7 @@ def env_strong_lines(env_name: str) -> tuple[str, ...]:
 
 
 def strategy_line_bonuses(strategy_name: str) -> dict[str, int]:
-    """策略名 → {线名: 加分}(全库扫描;flow 遥测喂入的替换查询口,
-    替代退役的 ``augment_affinity``;判读口径 = 通道派生线分加分,
-    非 0..1 亲和权重)。"""
+    """策略名 → {线名: 加分}(全库扫描;flow 遥测喂入的查询口,判读口径 = 通道派生线分加分,非 0..1 亲和权重)。"""
     from sr_od.application.currency_war.kernel.cw_comps import COMP_LIBRARY
     norm = normalize_invest_name(strategy_name)
     return {c.name: v for c in COMP_LIBRARY
@@ -244,10 +177,8 @@ def strategy_line_bonuses(strategy_name: str) -> dict[str, int]:
 
 
 def _validate_manual_tables() -> None:
-    """构建校验(import 即炸):手编表卡名必须落在对应注册表(版本改名/
-    移除后静默失联防线,沿 ENV_ECONOMY 孤儿键校验先例);顾问表卡名落
-    对应注册表 + 顾问角色名 ∈ 角色注册表(GUARD_CHARACTER_ROSTER,
-    写错名 = 通道静默 0)。"""
+    """构建校验(import 即炸):手编表卡名必须落在对应注册表,防版本改名后静默失联;
+    顾问表卡名落对应注册表,顾问角色名必须 ∈ 角色注册表(写错名 = 通道静默 0)。"""
     from sr_od.application.currency_war.data.cw_dropped_names import (
         GUARD_CHARACTER_ROSTER,
     )
