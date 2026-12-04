@@ -122,15 +122,13 @@ class CwScreenChimeraSelect(CwOperation):
             opts = _gs.chimera_opts.value or []
             log.info(f'[cw-chimera] candidates={[o.name for o in opts]} pick=slot{decision.slot} '
                      f'{decision.reason}')
-            need_select = not _gs.chimera_selected.value
             from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
                 action_op_for,
             )
-            from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-                OverlayPickExecEnv,
-            )
-            action_op_for(decision, self.ctx,
-                          OverlayPickExecEnv(op=self, need_select=need_select)).execute()
+            res = action_op_for(decision, self.ctx).execute()
+            fail = self.round_fail_if_action_op_failed(res, 'pick_chimera')
+            if fail is not None:
+                return fail
             # 选完即走:结束本次访问返回主循环。
             return self.round_success(f'奇兽花园已选 slot={decision.slot}', wait=PICK_DONE_WAIT_S)
         return self.round_fail(

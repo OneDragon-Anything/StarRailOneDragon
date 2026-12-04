@@ -60,7 +60,6 @@ from sr_od.application.currency_war.kernel.cw_investments import (
     is_blood_economy,
     normalize_invest_name,
 )
-from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.invest_strategy import (
     CwScreenInvestStrategyObs,
 )
@@ -337,27 +336,16 @@ class CwScreenInvestStrategy(CwOperation):
             if _n not in ('?',) and get_strategy(_n) is None:
                 log.warning(f'[cw-strat] 投资策略名不在注册表(数据缺口): {_n!r}')
 
-        # 点最优卡的**卡名**选中(Y = 建档「区域-卡名行」rect 中心,缺失显式
-        # 失败不再兜底常量)+ 确认链经工厂派发(机械链 + 即时上报在动作 op 内:
-        # 定位点决策半现算经 env 显式传入;确认钮 = 动作 op 执行体
-        # round_by_find_and_click_area 查找点击,全族统一)。实机点验画面事实:
-        # 点卡名 → 白边选中 → 确认亮 → 确认推进;点卡底/描述区不选中 →
-        # 确认灰置 → 整局阻塞风险。
-        _sel = area_center(self.ctx, '区域-卡名行', CwScreenInvestStrategy.SCREEN_NAME)
-        if _sel is None:
-            # 选卡动作发出前显式失败交回主循环(与上方「决策无有效选卡输出」
-            # 同位同语义;生产 area 恒在,此态 = 档案损坏)。
-            return self.round_fail('area 缺失:区域-卡名行(货币战争-投资策略)')
-        target = Point(choose_x, _sel.y)
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        _env = OverlayPickExecEnv(op=self, slot=pick_slot, target=target)
-        action_op_for(CwActionPickInvestStrategyParam(slot=pick_slot),
-                      self.ctx, _env).execute()
+        res = action_op_for(
+            CwActionPickInvestStrategyParam(slot=pick_slot),
+            self.ctx,
+        ).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'pick_invest_strategy')
+        if fail is not None:
+            return fail
         # 本访问终结:结果已由动作 op 即时上报写入 game state(确认未生效
         # = 代码 bug,overlay 残留由外循环重识别重派,见类 docstring)。
         return self.round_success(f'{chosen} 已派发(结果即时上报)', wait=2.0)

@@ -13,9 +13,10 @@
   零点击——两边都不可信时盲点可能反选,宁可重观察;持续矛盾走到
   ``OP_FAIL_REDISPATCH_LIMIT`` 停机留证,好过在弹窗里反复 toggle。
 
-「目标卡是否已是选中卡」的比对(``need_select``)在流程侧按观察事实比,不进策略:
+「目标卡是否已是选中卡」的比对(要不要先点卡)在动作 op ``CwActionPickModuleOp`` 里按
+观察事实做(自读状态容器 ``machinist_module_selected_slot``),不进策略、也不在画面 op:
 已是选中卡就只确认(点已选卡是否取消未实证,不赌);已选 A、策略要 B = 点 B 再确认,
-两种单选语义下都安全。
+两种单选语义下都安全。画面 op 派发后读动作 op 交回的结果,不成功以 ``round_fail`` 结束本次访问。
 
 本屏 sim 分支 = 不适用:后端不呈现本画面(``cw_sim_obs_gen.py`` 覆盖面不含它),本读点在
 sim 局不可达;若被调到,observe 无生成器 = 显式报错(fail loud 兜底),不写静默分支。
@@ -116,9 +117,6 @@ class CwScreenMachinistModuleSelect(CwOperation):
         assert 1 <= decision.slot <= len(opts), (
             f'[cw-machinist] decision.slot 越界 machinist_module_opts 槽(策略器 bug): '
             f'slot={decision.slot} len={len(opts)}')
-        # 目标卡是否已是选中卡是画面事实(观察上报),不是决策:已是选中卡就只确认
-        # (点已选卡是否取消未实证,不赌);已选另一张 = 点目标卡再确认(换选)。
-        need_select = _gs.machinist_module_selected_slot.value != decision.slot
         log.info(f'[cw-machinist] candidates='
                  f'{[(o.name, o.cost) for o in opts]} '
                  f'selected_slot={_gs.machinist_module_selected_slot.value} '
@@ -127,11 +125,10 @@ class CwScreenMachinistModuleSelect(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        action_op_for(decision, self.ctx,
-                      OverlayPickExecEnv(op=self, need_select=need_select)).execute()
+        res = action_op_for(decision, self.ctx).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'pick_module')
+        if fail is not None:
+            return fail
         # 单选确认即走:结束本次访问返回主循环。
         return self.round_success(
             f'改装已选定并确认 slot={decision.slot}', wait=PICK_DONE_WAIT_S)

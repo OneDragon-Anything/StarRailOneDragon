@@ -175,12 +175,12 @@ class CwScreenBookcard(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        _env = OverlayPickExecEnv(op=self, slot=pick.slot)
-        action_op_for(pick, self.ctx, _env).execute()
-        return self.round_wait('选卡点击已发,重入观察裁决')
+        res = action_op_for(pick, self.ctx).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'pick_star_tome')
+        if fail is not None:
+            return fail
+        # 动作 op 自己已等过选中动画;这里不额外等待,直接重入观察裁决。
+        return self.round_wait('选卡点击已发,重入观察裁决', wait=0)
 
     def _settle_picked_tome(self, pick_name: str) -> None:
         """落地复查出口的登记面(弹窗已关 = 选卡落地):到账登记(ConfirmTome:

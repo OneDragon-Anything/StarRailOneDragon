@@ -247,14 +247,9 @@ class CwScreenEncounter(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        env = OverlayPickExecEnv(op=self)
-        # 直发策略产实例(无重建无钳位,idx/reason 单一源 = 策略产值,
-        # 流程侧零值域改写):词表外/None = 具名 fail 零盲发(守卫①),
-        # idx 越界 = 守卫断言(守卫②),两守卫均在派发前、零点击;
-        # 空候选零点击结束本次访问为另一条合规路径。
-        action_op_for(act, self.ctx, env).execute()
+        res = action_op_for(act, self.ctx).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'pick_encounter')
+        if fail is not None:
+            return fail
         return self.round_success('遭遇选卡确认链已派发,本访问终结交回',
                                   wait=2.0)

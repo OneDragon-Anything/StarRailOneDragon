@@ -196,11 +196,10 @@ class CwScreenExpertInvite(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        _env = OverlayPickExecEnv(op=self, slot=slot)
-        action_op_for(_param, self.ctx, _env).execute()
+        res = action_op_for(_param, self.ctx).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'pick_expert_invite')
+        if fail is not None:
+            return fail
         return self.round_wait('邀请函选卡点击已发,重入观察裁决', wait=1)
 
     def _record_chosen_expert(self, slot: int, card_bonds: list[str | None]) -> None:

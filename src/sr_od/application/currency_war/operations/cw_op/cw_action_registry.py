@@ -6,8 +6,8 @@
 **op 形态(sim 统一批换父)**:动作 op =
 ``CwActionXxxOp``,继承 CW 操作基类 ``CwOperation``
 (operations/cw_operation_base;原 ``ActionOp`` ABC 删除),构造
-签名 = ``(ctx, param, env)``,域依赖经 env 结构化传入(``PrepExecEnv``/
-``ShopExecEnv``/``OverlayPickExecEnv``);op 内机械执行后直调自己的上报
+签名 = ``(ctx, param)`` 或 ``(ctx, param, env)``(备战/商店域经 ``PrepExecEnv``/
+``ShopExecEnv`` 传入,选择族两参构造无 env);op 内机械执行后直调自己的上报
 函数(映射单一源 = ``kernel/cw_action_report`` 同名上报函数,
 op-layer.md §1.2)。
 
@@ -256,14 +256,17 @@ def action_op_class_for(action: Action) -> type[SrOperation]:
         '(:非法返回 = 策略器 bug,禁静默跳过)')
 
 
-def action_op_for(action: Action, ctx: SrContext, env: object) -> SrOperation:
-    """动作词表 → 动作 op 实例(构造 helper:注册表类级解析 +
-    (ctx, param, env) 组装,新壳构造签名)。
+def action_op_for(action: Action, ctx: SrContext,
+                  env: object = None) -> SrOperation:
+    """动作词表 → 动作 op 实例(构造 helper:注册表类级解析 + 组装)。
 
     消费面 = overlay act 段(经工厂分派保持「意图类型 → 点击链」单一
-    映射);执行器/商店落地门按 op 形态权威版本(skills/sr-od-dev-currency-war/references/flow/action-op.md §1)直接走
-    ``action_op_class_for(action)(ctx, action, env=...)``。env 形参 =
-    域执行环境结构化包(运行时不检查,项目既有风格)。词表外类型
+    映射);选择族动作 op 为两参 ``(ctx, param)`` 构造(``env=None``);
+    执行器/商店落地门按 op 形态权威版本(skills/sr-od-dev-currency-war/references/flow/action-op.md §1)直接走
+    ``action_op_class_for(action)(ctx, action, env=...)``。词表外类型
     AssertionError 响亮暴露(语义同上)。"""
-    return action_op_class_for(action)(ctx, action, env)
+    op_cls = action_op_class_for(action)
+    if env is None:
+        return op_cls(ctx, action)
+    return op_cls(ctx, action, env)
 

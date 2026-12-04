@@ -31,12 +31,8 @@ pick 族「状态容器槽零参读」+ 同族 9 决策面 op 既成约定):候�
 派发前、零点击。
 
 机械执行两态(分流判别式 = ``cw_sim_ports.mechanical_io_allowed()``):实机
-点击点 = 执行载体 ``_card_points[pick.slot - 1][1]``(读链产物,经
-``OverlayPickExecEnv.target`` 传入动作 op);sim = ``env.target`` 传 None
-(动作 op 机械执行分支端口检查自动跳过,状态副本反应由上报声明链驱动:上报真内容 →
-内容载荷分支入账 → ``WorldDecl(pick_supply)`` → 后端读 ``chosen_supply`` 现值
-派生宝钻发放分支)。``_card_points``/``_refresh_point`` = 实机专用执行载体:
-只被机械执行消费,**禁承载决策输入、禁作决策门槛**。
+点击点由动作 op 按 ``param.slot`` 读对局状态 ``supply_opts_xy``;sim 路径
+动作 op 跳过点击,状态副本反应由上报声明链驱动。
 
 **刷新 = 终结动作**:decide_supply 建议刷新 ∧ 对照闸放行 → 点钮一次后本访问
 终结交回(op 返回主循环重进 = 入口重建,新装备面由重进后的入口观察现读承载,
@@ -72,7 +68,8 @@ T#103:确认按钮进 screen_info(货币战争-补给 按钮-确认);卡身点�
 也是它,识别单一源;读法住 ``obs/cw_node_obs``:选项 + 刷新剩余次数 + 顶部节点条同帧,
 每访问恰一次,迁移不增加读屏)→ 底层函数做节点条锚定、经 ``report_screen_supply_node_obs``
 落状态容器 ``supply`` + ``supply_refresh_left``(空 = 读缺零点击终结路径,
-闸在 report 内;有对局上下文就写,局外不写)→ obs + 点卡/刷新钮定位点 + 锚定处置标记挂实例属性。决策动作 node = 空候选零点击终结 / 刷新终结 /
+闸在 report 内;有对局上下文就写,局外不写)→ obs + 刷新钮定位点 + 锚定处置标记挂实例属性
+(点卡坐标经同名 report 进状态容器 ``supply_opts_xy``,由动作 op 按 slot 自取,本 op 不持有)。决策动作 node = 空候选零点击终结 / 刷新终结 /
 选卡派发,全部出口终结本访问(点击发出后即结束本次访问权威版本 =
 `screens/op-layer.md` §1.1、`skills/sr-od-dev-currency-war/references/flow/action-op.md` §5:动作 op 确认
 点击后立即上报完整结果,零落地复查、零旧机制补写面——确认未生效 =
@@ -91,9 +88,6 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.kernel.cw_events import (
-    SupplyOption,
-)
 from sr_od.application.currency_war.kernel.cw_screen_report.supply_node import (
     CwScreenSupplyNodeObs,
 )
@@ -131,12 +125,11 @@ class CwScreenSupplyNode(CwOperation):
         # 唯一来源 = 本载体 ``options``(两态同构:实机 = _observe_live
         # 同帧产物;sim = 生成器产物),禁改挂其它载体。
         self._obs: CwScreenSupplyNodeObs | None = None
-        # 实机专用执行载体 = 读链产物 [(选项, 点击点)]:只被机械执行消费
-        # (``[idx][1]`` 取点传动作 op)。**禁承载决策输入、禁作决策门槛**——
-        # 候选与门槛一律读 ``self._obs.options``(sim 观察改道不回填本载体,
-        # 门槛挂错载体 = sim 策略器结构性不可达,决策链接入调用迭代根修对象)。
-        # ``_refresh_point`` 同为执行载体(刷新钮文本识别标志),处置同。
-        self._card_points: list[tuple[SupplyOption, Point]] | None = None
+        # 实机专用执行载体 = 刷新钮文字中心(读链产物):只被刷新分支的机械执行
+        # 消费。**禁承载决策输入、禁作决策门槛**——候选与门槛一律读
+        # ``self._obs.options``(sim 观察改道不回填本载体,门槛挂错载体 = sim
+        # 策略器结构性不可达,决策链接入调用迭代根修对象)。点卡坐标不走本载体:
+        # 经观察上报进状态容器 ``supply_opts_xy``,动作 op 自取。
         self._refresh_point: Point | None = None
         # 来源 C 形态门(T-27 利息条件分支,中途审查复裁):观察轮节点条
         # 锚定返回 'reanchor' = 备战帧已锚定本节点(常规形态,基座 = 备战帧
@@ -177,7 +170,7 @@ class CwScreenSupplyNode(CwOperation):
 
     def _observe_live(self) -> CwScreenSupplyNodeObs:
         """live 观察读链:调底层函数 ``observe_supply_node_screen`` 一次(认一遍 + 节点条锚定 + 上报),
-        把机械执行要用的点卡点、刷新钮文字中心、锚定处置标记记到实例上。sim 生成器产物不走本链。
+        把刷新分支机械执行要用的刷新钮文字中心、锚定处置标记记到实例上。sim 生成器产物不走本链。
 
         节点条锚定在底层函数里做(补给「自动弹」形态——结算确认直接弹补给屏,无备战帧
         可锚定——的唯一识别标志点;处置规则表 = kernel observe_node_anchor 注释)。
@@ -187,7 +180,6 @@ class CwScreenSupplyNode(CwOperation):
         漏计一刻,宁缺勿造向),无多计向。"""
         result = observe_supply_node_screen(
             self.ctx, self.last_screenshot, session=self._session())
-        self._card_points = list(result.reading.options)
         rp = result.reading.refresh_point
         self._refresh_point = Point(rp[0], rp[1]) if rp is not None else None
         self._prep_anchored = result.anchor_token == 'reanchor'
@@ -325,16 +317,6 @@ class CwScreenSupplyNode(CwOperation):
                 f'slot={pick.slot} len(options)={len(options)} pick={pick!r}')
         # 选定内容自 obs 载体取用(供下方 chosen_supply / unchosen_supply 写入)。
         _opt = options[pick.slot - 1]
-        # 选定快照(角色/首件装备/附加装备/钻;refresh_left=状态容器剩
-        # 余次数现值快照,可 None——布尔键随计数闸消亡,left 供读端
-        # 按剩余分型,无「本局初始授予数」基线故携带而非推导)——
-        # 选定事实现场载荷,现役消费面 = 零(遥测接入调用候批;复盘
-        # 渲染方 = skills/sr-od-dev-currency-war/scripts/replay_to_md.py「画面-补给」画面章)。
-        picked = {'char': _opt.char, 'equip': _opt.equip,
-                  'has_diamond': _opt.has_diamond,
-                  'extra_equips': _opt.extra_equips,
-                  'kind': _opt.kind, 'anchor_text': _opt.anchor_text,
-                  'refresh_left': _left}
         # GameState 选定记录(chosen_supply)——**确认即写**(口径分叉
         # 显式申报:supply 直写,chosen_tome 维持「出口验真后写」家族
         # 口径不变——差异理由 = supply 的中转暂存宿主已随执行层状态
@@ -379,26 +361,15 @@ class CwScreenSupplyNode(CwOperation):
         log.info('[cw-supply] options=%s pick=slot%d %s left=%s',
                  [(o.char, o.equip, o.has_diamond, o.kind) for o in options],
                  pick.slot, pick.reason, _left)
-        # 机械执行两态:实机点击点 = 执行载体 ``_card_points[pick.slot - 1][1]``
-        # (读链产物);sim = None(动作 op 机械执行分支端口检查自动跳过,状态副本
-        # 反应由上报声明链驱动)。
-        _click_target = (self._card_points[pick.slot - 1][1]
-                         if cw_sim_ports.mechanical_io_allowed() else None)
-        # 点卡选中 → 确认机械半经工厂(刷新圆钮机械点击留在上方——刷新链 =
-        # CwActionRefreshSupplyParam 建议的执行半,
-        # pick execute 语义 = 点卡选中 → 确认)。派发实例携真实选中槽位与
-        # 开出内容载荷(上报 param 即真实选择+内容;动作 op 确认点击后
-        # 立即一口写 owned/单位入账分支/后果分支)。点击发出后即结束本次访问。
+        # 点卡选中 → 确认机械半经工厂(坐标与内容均由动作 op 按 slot 读对局状态自取)。
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        _env = OverlayPickExecEnv(op=self, match=match, slot=pick.slot,
-                                  target=_click_target, picked=picked)
         _param = CwActionPickSupplyParam(slot=pick.slot)
-        action_op_for(_param, self.ctx, _env).execute()
+        res = action_op_for(_param, self.ctx).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'pick_supply')
+        if fail is not None:
+            return fail
         # 来源 C 计数刻 = 领取补给动作完成后(收入已入账,推算+计数归组
         # 清晰;T-27 设计 §2.5)。
         self._count_interest_after_pick(match)

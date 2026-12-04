@@ -133,11 +133,10 @@ class CwScreenDreamInterweaveSelect(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        action_op_for(decision, self.ctx,
-                      OverlayPickExecEnv(op=self, need_select=False)).execute()
+        res = action_op_for(decision, self.ctx).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'set_dance_partners')
+        if fail is not None:
+            return fail
         # 选满即走:结束本次访问返回主循环。
         return self.round_success(
             f'舞伴已选定并确认 slots={list(decision.slots)}', wait=PICK_DONE_WAIT_S)

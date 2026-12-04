@@ -1,11 +1,9 @@
-"""专家邀请函选卡链动作 op(:class:`CwActionPickExpertInviteOp` 单类
-文件,一 op 一文件 = op-layer.md :48;族契约与共享 env 见
-``cw_overlay_pick_env``)。
+"""专家邀请函选卡链动作 op(:class:`CwActionPickExpertInviteOp` 单类文件)。
 
-机械语义:点选(点击点 = 状态容器 ``expert_invite.card_points[slot - 1]`` ∨
-``cash_point``(slot=0;词表特形显式分支),op-layer.md §1.1 :35 坐标
-单一真相源 = 观察上报)+ 弹窗关闭动画固定等待,无确认钮;机械链发出后
-直调自上报唯一入口 ``report_action_pick_expert_invite_param``。
+机械语义:按对局状态 ``expert_invite`` 点选(``slot=0`` 读 ``cash_point``,
+``slot=1..4`` 读 ``card_points[slot - 1]``)+ 弹窗关闭动画固定等待,无确认钮 →
+自上报 ``report_action_pick_expert_invite_param`` → 写回执 ``note_receipt``。
+零读屏、零查找。
 """
 from __future__ import annotations
 
@@ -14,6 +12,7 @@ import time
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_action_report.zero_writes import (
     report_action_pick_expert_invite_param,
 )
@@ -24,80 +23,91 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickExpertInviteParam,
 )
-from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-    OverlayPickExecEnv,
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
+    safe_click,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
+EXPERT_INVITE_SCREEN: str = '货币战争-备战-专家邀请函'   # = cw_screen_expert_invite.INVITE_SCREEN(本层不依画面 op,字面量同值)
+
 
 class CwActionPickExpertInviteOp(CwOperation):
-    """专家邀请函选卡链(统一 pick-op 分发并入;点卡即选,无确认钮)。
-    起点:货币战争-专家邀请函画面(动作执行时);终点:点选一张卡(即选即定);动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
+    """在专家邀请函弹窗点选一张卡或现金为王(点选即定,弹窗自己关闭)。
+    起点:货币战争-备战-专家邀请函画面(调用前先调 analyze_screen 认出本画面);终点:点选
+    已发出,结果由下一帧读屏确认。
+    副作用:用掉这封专家邀请函,不可逆——选卡 = 邀请该羁绊的专家,选现金为王 = 不邀请
+    专家、改拿金币。
+    等待:点选后 1.2 秒;``env`` 不传(两参构造,自己当宿主)。
 
-    点选(点击点 = 状态容器 ``expert_invite.card_points[slot - 1]`` ∨ ``cash_point``
-    (slot=0;观察上报写入,op-layer.md §1.1 :35),动作 op 按 1 基槽位自取,
-    缺席/越界 = 守卫断言)→ 弹窗关闭动画固定等待。``chosen_expert``/
-    ConfirmExpertCash 到账登记留在画面 op 落地复查出口(动作事实边界),
-    本 op 零状态容器写。"""
+    :param param: ``CwActionPickExpertInviteParam``,可传字典 ``{'slot': 1, 'reason': ''}``;
+        ``slot`` 取值 0 或 1–4(0 = 现金为王,1–4 = 候选卡 1 基卡位)。
+    """
 
-    #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False
     terminal_wait = 0.0
 
-    def __init__(self, ctx: SrContext, param: CwActionPickExpertInviteParam,
-                 env: OverlayPickExecEnv):
+    def __init__(self, ctx: SrContext, param: CwActionPickExpertInviteParam):
         CwOperation.__init__(self, ctx, op_name='CwActionPickExpertInviteOp',
                              need_check_game_win=False)
         self.param = param
-        self.env = env
 
     @operation_node(name='pick_expert_invite', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """机械执行(点选 + 弹窗关闭动画等待;轮次结果经旁路回传)。"""
-        action = self.param
-        env = self.env
-        op = env.op
-        # 点击点 = 观察上报状态容器(op-layer.md §1.1 :35 坐标单一真相源);
-        # 禁回退 env.target、禁 area_center 二次现取(均 = 第二坐标源)。
-        # 缺席/越界 = 守卫断言 AssertionError 响亮暴露零点击(防 bug 路栏,
-        # 非控制流;直构动作 op 的测试语境 = 显式注入坐标域,缺席即炸 =
-        # 防线非缺陷)。
+        """入口校验 → 点卡前读名单与坐标 → 机械执行 → 上报 → 写回执。"""
         gs = game_state_from_ctx(self.ctx)
-        payload = None if gs is None else gs.expert_invite.value
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
+        action = self.param
+        slot = action.slot
+        payload = gs.expert_invite.value
         if payload is None:
-            raise AssertionError(
-                'expert_invite 坐标域缺席(观察上报欠供,禁现算回退)')
-        # slot=0 = 词表特形(现金为王):显式分支 = 词表语义消费,非值域改写。
-        if action.slot == 0:
-            if payload.cash_point is None:
-                raise AssertionError(
-                    'cash_point 缺席(观察上报欠供,禁现算回退)')
-            pt = Point(*payload.cash_point)
+            log.error('[cw-pick-expert] 专家邀请函候选未就绪(expert_invite=None)')
+            return self.round_fail('专家邀请函候选未就绪:先 analyze_screen 再动作', wait=0)
+        if slot == 0:
+            opt_name = '现金为王'
         else:
-            if payload.card_points is None or len(payload.card_points) != 4 \
-                    or not (1 <= action.slot <= len(payload.card_points)):
+            if not (1 <= slot <= 4):
                 raise AssertionError(
-                    f'card_points 缺席/槽位越界(观察上报欠供,禁现算回退): '
-                    f'slot={action.slot} pts={payload.card_points!r}')
-            pt = Point(*payload.card_points[action.slot - 1])
+                    f'[cw-pick-expert] 槽位越界:slot={slot}(可用值 0 或 1..4)')
+            # 卡的羁绊原文是回执里的名字;羁绊漏读(None)时卡位仍可点,名字退成槽号。
+            bonds = payload.card_bonds
+            bond = bonds[slot - 1] if slot <= len(bonds) else None
+            opt_name = str(bond) if bond else f'slot{slot}'
+        target_pt: Point | None = None
         if cw_sim_ports.mechanical_io_allowed():
-            op.ctx.controller.mouse_move(pt)
-            op.ctx.controller.click(pt)
-        # else sim:机械执行分支静默成功(直连旁路 port 检查,sim-design.md §6.5)
-        time.sleep(1.2)   # 选卡 → 弹窗关闭动画窗
-        # 自上报(机械链发出后;零写,契约面统一)。上报后一行声明喂入
-        # (动作后果声明化喂入契约 = design.md §2.2 契约 3;实机端口未装
-        # = no-op,sim 装配后驱动后端纯转移分支结束本次访问);round data 携带
-        # 声明(journal 记账面)。
-        world_decl = None
-        if gs is not None:
-            outcome = report_action_pick_expert_invite_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
-            world_decl = outcome.world_decl
-            cw_sim_ports.declare_world(world_decl)
-        return self.round_success('邀请函选卡点击已发(结果经旁路回传)',
-                                  data=world_decl)
+            if slot == 0:
+                xy = payload.cash_point
+                if xy is None:
+                    log.error('[cw-pick-expert] cash_point 坐标未就绪')
+                    return self.round_fail('坐标未就绪，先 analyze_screen 再动作', wait=0)
+            else:
+                pts = payload.card_points
+                if pts is None:
+                    log.error('[cw-pick-expert] card_points 坐标未就绪')
+                    return self.round_fail('坐标未就绪，先 analyze_screen 再动作', wait=0)
+                if len(pts) != 4 or not (1 <= slot <= len(pts)):
+                    raise AssertionError(
+                        f'[cw-pick-expert] card_points 越界:slot={slot} pts={pts!r}')
+                xy = pts[slot - 1]
+            if not (isinstance(xy, (tuple, list)) and len(xy) == 2
+                    and isinstance(xy[0], int) and isinstance(xy[1], int)):
+                raise AssertionError(
+                    f'[cw-pick-expert] 坐标元素非法:slot={slot} xy={xy!r}')
+            target_pt = Point(xy[0], xy[1])
+        if target_pt is not None:
+            safe_click(self, target_pt, tag='cw-pick-expert')
+        time.sleep(1.2)
+        outcome = report_action_pick_expert_invite_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
+        world_decl = outcome.world_decl
+        cw_sim_ports.declare_world(world_decl)
+        note_receipt(self, action, detail=f'slot={slot} name={opt_name}',
+                     screen=EXPERT_INVITE_SCREEN)
+        return self.round_success('邀请函选卡点击已发', data=world_decl, wait=0)

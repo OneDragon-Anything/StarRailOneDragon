@@ -1,11 +1,9 @@
-"""银狼策划 pick 确认链动作 op(:class:`CwActionPickPlannerOp` 单类
-文件,一 op 一文件 = op-layer.md :48;族契约与共享 env 见
-``cw_overlay_pick_env``)。
+"""银狼策划 pick 确认链动作 op(:class:`CwActionPickPlannerOp` 单类文件)。
 
-机械语义:点卡选中 → 确认(建档「按钮-骇入确认」查找点击,确认钮查找
-全族统一 = ``round_by_find_and_click_area``);确认点击后立即自上报完整
-效果分支(``report_action_pick_planner_param``,分支类型与归一件名由上报函数按
-``param.slot`` 读对局状态 ``planner_opts`` 现算)。
+机械语义:按 ``planner_card_point`` 推算卡身选中点(避开详情按钮区)→ 按画面档
+「按钮-骇入确认」中心机械确认 + 固定等待;机械链发出后立即自上报
+``report_action_pick_planner_param``(分支类型与归一件名由上报函数按 slot 读
+``gs.planner_opts`` 现算)并写回执 ``note_receipt``。零读屏、零查找。
 """
 from __future__ import annotations
 
@@ -13,6 +11,7 @@ import time
 
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_action_report.pick_planner import (
     report_action_pick_planner_param,
 )
@@ -20,82 +19,83 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
 )
+from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickPlannerParam,
 )
-from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-    OverlayPickExecEnv,
+from sr_od.application.currency_war.obs.cw_planner_obs import (
+    planner_card_point,
+)
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
-from sr_od.application.currency_war.operations.cw_screen.cw_screen_yinlang import (
-    CwScreenYinLang,
+from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
+    safe_click,
 )
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
+PLANNER_SCREEN: str = '货币战争-银狼升星'
+CLICK_PRESS_TIME: float = 0.15
+
 
 class CwActionPickPlannerOp(CwOperation):
-    """银狼策划 pick 确认链(统一动作工厂 迁入)。
-    起点:货币战争-银狼策划画面(动作执行时);终点:点选方案并确认;动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
+    """在银狼策划的「我来当策划」二选一里选定一个方案并确认,把方案效果记进对局状态。
+    起点:货币战争-银狼升星画面(调用前先调 analyze_screen 认出本画面);终点:确认点击
+    已发出,结果由下一帧读屏确认。
+    副作用:选定策划方案(升费或获得装备等),不可逆。
+    等待:点卡后 1.2 秒,点确认后 1.0 秒;``env`` 不传(两参构造,自己当宿主)。
 
-    点卡选中(避开卡内「详情」按钮区的选中点几何归决策半 ``_card_point``
-    单一源)→ 确认(建档「按钮-骇入确认」查找点击,全族统一;详情面板
-    防御已拆,面板若真弹出归下一帧外循环自愈——用户裁定
-)。**即时上报**(skills/sr-od-dev-currency-war/references/flow/action-op.md §1):确认点击后立即
-    一口写完整效果分支(equip 入栏+后果链 / upgrade 变换+档行 / unknown
-    留存证据 / unrouted 兜底零写),无发出/落地两相、无证据标志——确认未生效
-    = 代码 bug,overlay 残留由外循环按当前画面重识别重派。"""
+    :param param: ``CwActionPickPlannerParam``,可传字典 ``{'slot': 1, 'reason': ''}``;
+        ``slot`` = 策划卡 1 基卡位,取值 1–2(1 = 左卡,2 = 右卡)。
+    """
 
-    #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False
     terminal_wait = 0.0
 
-    def __init__(self, ctx: SrContext, param: CwActionPickPlannerParam,
-                 env: OverlayPickExecEnv):
+    def __init__(self, ctx: SrContext, param: CwActionPickPlannerParam):
         CwOperation.__init__(self, ctx, op_name='CwActionPickPlannerOp',
                              need_check_game_win=False)
         self.param = param
-        self.env = env
 
     @operation_node(name='pick_planner', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """机械执行(点卡 → 选中动画等待 → 确认)+ 立即上报完整结果。"""
-        action = self.param
-        env = self.env
-        op = env.op
-        target = env.target
-        # 3. 点卡选中(⚠️ 避开卡内「详情」按钮区 x~880-950/y~420-450——手动
-        # 点验 (755,400) 触发详情面板的实证;点卡身上部 y=310)
-        if cw_sim_ports.mechanical_io_allowed():
-            op.ctx.controller.mouse_move(target)
-            op.ctx.controller.click(target, press_time=op.CLICK_PRESS_TIME)
-        # else sim:机械执行分支静默成功(直连旁路 port 检查,sim-design.md §6.5)
-        time.sleep(1.2)   # 等选中动画
-        # 点卡 = 机械单发(用户裁定:详情面板检测拆;用户定性
-        # = 详情弹出 = 点错所致,该面归选中点几何治理,面板检测是症状侧
-        # 补丁)。面板若真弹出,后果归下一帧:本屏分发即门,外循环按当前画面
-        # 重分派(详情 overlay 族分支/本 op 重走链)自愈。
-        # 4. 点确认 = 建档「按钮-骇入确认」查找点击(round_by_find_and_click_area
-        # 全族统一,用户裁定;不带 until = 动作 op 禁验证——防线
-        # 语义由外循环重识别+预算耗尽 bail 承接,验关半拆除——用户裁定
-        #;area 缺失 = 显式失败交框架轮次,兜底常量 CONFIRM 随批
-        # 停用)。
-        env.round_result = op.round_by_find_and_click_area(
-            op.screenshot(), CwScreenYinLang.CARD_AREA_SCREEN, '按钮-骇入确认',
-            success_wait=1.0)
-        # 立即自上报完整结果(确认点击后一口写分支类型分派效果——点完即按成功上报,
-        # 零判效零证据标志;分支类型与归一件名由上报函数按 slot 读对局状态名单现算)。
-        # 上报后一行声明喂入(动作后果声明化喂入契约 = design.md §2.2 契约 3;实机
-        # 端口未装 = no-op,sim 装配后驱动后端 pick_planner 出队+结束本次访问);
-        # round data 携带声明(journal 记账面)。
-        world_decl = None
+        """入口校验 → 点卡前读名单与画面档坐标 → 机械执行 → 上报 → 写回执。"""
         gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            outcome = report_action_pick_planner_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
-            world_decl = outcome.world_decl
-            cw_sim_ports.declare_world(world_decl)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
+        action = self.param
+        slot = action.slot
+        opts = gs.planner_opts.value
+        if not opts:
+            log.error('[cw-pick-planner] 银狼策划候选名单未就绪(planner_opts=%r)', opts)
+            return self.round_fail('银狼策划候选名单未就绪:先 analyze_screen 再动作', wait=0)
+        if not (1 <= slot <= len(opts)):
+            raise AssertionError(
+                f'[cw-pick-planner] 银狼策划槽位越界:slot={slot}(可用值 1..{len(opts)})')
+        opt_name = str(opts[slot - 1].text)
+        target = planner_card_point(self.ctx, slot)
+        if target is None:
+            raise AssertionError(
+                f'[cw-pick-planner] 卡位 area 缺失:slot={slot}({PLANNER_SCREEN})')
+        confirm_pt = area_center(self.ctx, '按钮-骇入确认', PLANNER_SCREEN)
+        if confirm_pt is None:
+            raise AssertionError(
+                f'[cw-pick-planner] 画面档缺 area:按钮-骇入确认({PLANNER_SCREEN})')
+        if cw_sim_ports.mechanical_io_allowed():
+            self.ctx.controller.mouse_move(target)
+            self.ctx.controller.click(target, press_time=CLICK_PRESS_TIME)
+        time.sleep(1.2)
+        safe_click(self, confirm_pt, tag='cw-pick-planner-confirm')
+        time.sleep(1.0)
+        outcome = report_action_pick_planner_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
+        world_decl = outcome.world_decl
+        cw_sim_ports.declare_world(world_decl)
+        note_receipt(self, action, detail=f'slot={slot} name={opt_name}',
+                     screen=PLANNER_SCREEN)
         return self.round_success('策划选择确认链已发(结果已即时上报)',
-                                  data=world_decl)
+                                  data=world_decl, wait=0)

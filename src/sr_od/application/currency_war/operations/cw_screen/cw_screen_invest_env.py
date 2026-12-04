@@ -49,7 +49,6 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     game_state_from_ctx,
 )
 from sr_od.application.currency_war.kernel.cw_investments import is_known_env
-from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.invest_env import (
     CwScreenInvestEnvObs,
 )
@@ -251,16 +250,6 @@ class CwScreenInvestEnv(CwOperation):
         # 选择事实零状态容器写(active_env 注册在动作落地获得链 gain_invest_env,
         # 动作 op 即时上报;权威版本 = kernel/cw_gain_chain.py 模块 docstring)。
 
-        # 点最优卡的**描述行**选中(Y = 建档「区域-卡牌描述行」rect 中心,缺失
-        # 显式失败不再兜底常量)+ 确认链经工厂派发。实机点验画面事实:点立绘
-        # 不选中且开角色详情,点描述行(立绘下方)才选中;x 随 OCR 命中。
-        _sel = area_center(self.ctx, '区域-卡牌描述行', CwScreenInvestEnv.SCREEN_NAME)
-        if _sel is None:
-            # 选卡动作发出前显式失败交回主循环(与上方「决策无有效选卡输出」
-            # 同位同语义;生产 area 恒在,此态 = 档案损坏)。
-            return self.round_fail('area 缺失:区域-卡牌描述行(货币战争-投资环境)')
-        target = Point(choose_x, _sel.y)
-
         # 台账(节点序列表):确认前开「投资环境变异窗」豁免——环境选择是
         # 位面节点序列唯一变异源(用户口述),确认到节点行重读刷新之间查表
         # 与逐帧校验的不一致是合法变异,三票校验不得告警。重读成功后关窗(置 0)。
@@ -277,14 +266,13 @@ class CwScreenInvestEnv(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        # 确认钮不进 env(确认查找 = 动作 op 执行体 round_by_find_and_click_area
-        # 全族统一,用户裁定;env.confirm 变体已停用)。
-        _env = OverlayPickExecEnv(op=self, slot=pick_slot, target=target)
-        action_op_for(CwActionPickInvestEnvParam(slot=pick_slot, reason=reason),
-                      self.ctx, _env).execute()
+        res = action_op_for(
+            CwActionPickInvestEnvParam(slot=pick_slot, reason=reason),
+            self.ctx,
+        ).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'pick_invest_env')
+        if fail is not None:
+            return fail
         # 本访问终结:结果已由动作 op 即时上报写入 game state(active_env
         # 注册 + 赠卡效果;确认未生效 = 代码 bug,见类 docstring)。
         return self.round_success(f'{chosen} 已派发(结果即时上报)', wait=2.0)

@@ -1209,6 +1209,11 @@ class CwActionPickEncounterParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickEncounterParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
 
 @dataclass
 class CwActionPickSupplyParam:
@@ -1234,6 +1239,13 @@ class CwActionPickSupplyParam:
                                               metadata={'action_key_exclude': True})
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickSupplyParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        if 'extra_norm_items' in d and isinstance(d['extra_norm_items'], list):
+            d = {**d, 'extra_norm_items': tuple(str(x) for x in d['extra_norm_items'])}
+        return action_param_from_dict(cls, d)
 
 
 @dataclass
@@ -1261,6 +1273,11 @@ class CwActionPickInvestStrategyParam:
     margin: dict | None = field(default=None, kw_only=True,
                                 metadata={'action_key_exclude': True})
 
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickInvestStrategyParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
 
 @dataclass
 class CwActionPickInvestEnvParam:
@@ -1282,6 +1299,11 @@ class CwActionPickInvestEnvParam:
     margin: dict | None = field(default=None, kw_only=True,
                                 metadata={'action_key_exclude': True})
 
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickInvestEnvParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
 
 @dataclass
 class CwActionPickChimeraParam:
@@ -1298,6 +1320,11 @@ class CwActionPickChimeraParam:
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickChimeraParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
 
 
 @dataclass
@@ -1318,6 +1345,11 @@ class CwActionPickModuleParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickModuleParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
 
 @dataclass
 class CwActionSetDancePartnersParam:
@@ -1336,6 +1368,13 @@ class CwActionSetDancePartnersParam:
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionSetDancePartnersParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        if 'slots' in d and isinstance(d['slots'], list):
+            d = {**d, 'slots': tuple(int(x) for x in d['slots'])}
+        return action_param_from_dict(cls, d)
 
 
 @dataclass
@@ -1358,6 +1397,11 @@ class CwActionPickPlannerParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickPlannerParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
 
 @dataclass
 class CwActionPickStarTomeParam:
@@ -1370,6 +1414,11 @@ class CwActionPickStarTomeParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickStarTomeParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
 
 @dataclass
 class CwActionPickBoxCardParam:
@@ -1381,6 +1430,11 @@ class CwActionPickBoxCardParam:
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickBoxCardParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
 
 
 @dataclass
@@ -1399,6 +1453,11 @@ class CwActionPickExpertInviteParam:
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickExpertInviteParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
 
 
 @dataclass

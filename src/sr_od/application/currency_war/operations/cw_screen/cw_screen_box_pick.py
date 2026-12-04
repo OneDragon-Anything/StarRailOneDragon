@@ -160,12 +160,10 @@ class CwScreenBoxPick(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
-        from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
-            OverlayPickExecEnv,
-        )
-        _env = OverlayPickExecEnv(op=self, slot=slot)
-        action_op_for(CwActionPickBoxCardParam(slot=slot), self.ctx,
-                      _env).execute()
+        res = action_op_for(CwActionPickBoxCardParam(slot=slot), self.ctx).execute()
+        fail = self.round_fail_if_action_op_failed(res, 'pick_box_card')
+        if fail is not None:
+            return fail
         log.info(f'[cw][boxpick] 选卡 {chosen} → 点击已发(选卡即终结,'
                  '交回外循环)')
         return self.round_success(
