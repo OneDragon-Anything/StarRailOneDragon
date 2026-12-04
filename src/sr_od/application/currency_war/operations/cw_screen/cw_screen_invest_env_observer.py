@@ -1,10 +1,6 @@
 """投资环境画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
-
-模块级函数 :func:`observe_invest_env_screen` 是识别的底层函数——画面 op(``CwScreenInvestEnv``,同目录
-cw_screen_invest_env.py)与画面观察器(``analyze_screen`` 在投资环境画面上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_invest_env_obs``(``read_invest_env_frame``);
-本函数负责编排,和把读数写进状态容器。
-
+observe_invest_env_screen 是识别的底层函数,画面 op(CwScreenInvestEnv)与画面观察器(analyze_screen 在本画面写状态的入口)调的都是它,识别只有这一段;
+读画面的代码在 obs/cw_invest_env_obs(read_invest_env_frame),本函数负责编排与写状态容器。
 选卡、刷新是动作,不在底层函数里:留在画面 op 的决策节点。
 """
 from __future__ import annotations
@@ -120,31 +116,19 @@ def observe_invest_env_screen(
     *,
     session: StrategySession | None,
 ) -> InvestEnvObservation:
-    """从一张投资环境画面截图读出全部读数,并写进状态容器。
-
-    画面 op 与画面观察器(``analyze_screen`` 在投资环境画面上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
+    """从一张投资环境画面截图读出全部读数,并写进状态容器(识别底层,画面 op 与画面观察器共用)。
     调用方必须给已经稳定的那一帧:本函数不停光标、不截图、不点击。
-
-    它做两步:
-
-    1. 认一遍:调 :func:`read_invest_env_frame` 读这一帧的全部读数。
-    2. 上报:读到了卡名但归一失败 → 什么都不写,交回失败(错名写进状态会一路传到选卡决策;
-       bot 的画面 op 收到以后这一轮失败,回主循环重新观察)。其余情况交回上报用的载荷;
-       ``session`` 不为空时调 ``report_screen_invest_env_obs``——卡名写 ``invest_env_opts``,
-       刷新次数写 ``env_refresh_left``;没读到卡名时它自己不写,次数读不到时不写次数。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
+    读到了卡名但归一失败 → 什么都不写,交回失败(错名写进状态会一路传到选卡决策);
+    session 不为空时调 report_screen_invest_env_obs——卡名写 invest_env_opts,刷新次数写 env_refresh_left,读缺的项不写。
+    历史图(调用方传图片路径读的图)按「没有对局上下文」处理:读数照出,一步都不写——一张旧图的读数不属于正在跑的那一局。
 
     Args:
         ctx: 运行上下文。
         screen: 画面(RGB,1920×1080)。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
+        session: 对局 session;None = 没有对局上下文。给的是历史图时本函数自己当空处理。
 
     Returns:
-        观察载体:读数、上报用的载荷。失败与否看 ``names_unread``、``names_unlisted``。
+        观察载体:读数、上报用的载荷。失败与否看 names_unread、names_unlisted。
     """
     obs = InvestEnvObservation()
     if session is not None and not frame_is_live():
