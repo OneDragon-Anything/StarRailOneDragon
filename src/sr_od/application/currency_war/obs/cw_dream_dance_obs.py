@@ -1,18 +1,6 @@
-"""货币战争 梦境交织共舞弹窗画面的读法:候选舞伴 + 选中归属 + 确认可点性。
-
-入口是 :func:`read_dream_dance_frame`(认一遍)。全项目只有
-``observe_dream_dance_screen``(operations/cw_screen/cw_screen_dream_dance_observer.py)调它:
-画面 op 和画面观察器调的都是那一个函数,识别只有这一段。
-
-双词根对应(检索提示):画面建档名「货币战争-备战-梦境交织共舞」↔ 机制口径名
-「梦境交织」(玩家 skill 机制篇)——代码族词根 = ``dream_dance``,画面 op 类名 =
-``CwScreenDreamInterweaveSelect``。
-
-候选定位依据(标定 = 探索报告 explore.md §3 四帧实测,证据帧目录
-``.debug/autonomous/2026-11-19-cw-exit-insurance/manual-onboarding/dream-interweave/``):
-候选卡数 2/3 随局变、卡位随候选数重排,固定卡位 area 只对两卡形态成立——识别依据放
-「候选卡带」内的纵向子带文字,不放固定矩形:名字行 y 340–375、详情行 y 397–424、
-「已选择」行 y 177–206 三带互不覆盖(两卡/三卡形态一致)。
+"""货币战争 梦境交织共舞弹窗画面的读法:候选舞伴 + 选中归属 + 确认可点性。入口 read_dream_dance_frame(认一遍);全项目只有 observe_dream_dance_screen(operations/cw_screen/cw_screen_dream_dance_observer.py)调它,识别只有这一段。
+双词根对应(检索提示):画面建档名「货币战争-备战-梦境交织共舞」↔ 机制口径名「梦境交织」(玩家 skill 机制篇)——代码族词根 = dream_dance,画面 op 类名 = CwScreenDreamInterweaveSelect。
+候选定位(四帧实测标定):候选卡数 2/3 随局变、卡位随候选数重排,固定卡位 area 只对两卡形态成立——识别依据放「候选卡带」内的纵向子带文字,不放固定矩形;名字行 y 340–375、详情行 y 397–424、「已选择」行 y 177–206 三带互不覆盖(两卡/三卡形态一致)。
 """
 from __future__ import annotations
 
@@ -39,9 +27,8 @@ DREAM_DANCE_SCREEN: str = '货币战争-备战-梦境交织共舞'
 A_CANDIDATE_BAND: str = '候选卡带'
 A_RED_BAR: str = '红提示条'
 
-#: 子带(相对「候选卡带」顶边 y=150 的纵带,像素):名字 / 详情 / 已选择。
-#: 标定依据 = explore.md §3:名字行画面 y 325–390、详情行 390–430、已选择行 165–225,
-#: 三带互不覆盖且两卡/三卡形态一致;带留上下余量。
+# : 子带(相对「候选卡带」顶边 y=150 的纵带,像素):名字 / 详情 / 已选择。
+# : 标定实测:名字行画面 y 325–390、详情行 390–430、已选择行 165–225,三带互不覆盖且两卡/三卡形态一致;带留上下余量。
 NAME_BAND: tuple[int, int] = (175, 240)
 DETAIL_BAND: tuple[int, int] = (240, 280)
 SELECTED_BAND: tuple[int, int] = (15, 75)
@@ -53,7 +40,7 @@ _CLUSTER_GAP_PX: int = 60
 #: 「已选择」标记归属门(像素):标记中心 x = 卡名字中心 x − 48(四帧一致),卡距一半 119 > 110
 #: → 门内唯一归属;四/五卡形态若卡距收缩须实机复验(orphan_marks=0 且归属正确为过)。
 _ASSOCIATE_MAX_DX_PX: int = 110
-#: 「已选择」标记中心 x 与卡名字中心 x 的固定偏移(explore.md §3 四帧实测)。
+# : 「已选择」标记中心 x 与卡名字中心 x 的固定偏移(四帧实测)。
 SELECTED_MARK_OFFSET_PX: int = 48
 
 #: 选中标记判定:文本与「已选择」(3 字)的最长公共子序列 ≥ 2 字(≈0.67),低于即杂散文本。

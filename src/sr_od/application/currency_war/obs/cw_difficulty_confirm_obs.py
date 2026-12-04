@@ -1,14 +1,6 @@
-"""货币战争 难度确认画面的读法:当前职级代号、焦点带选中档位序号、底部敌人难度数值。
-
-入口是 :func:`read_difficulty_confirm_frame`(认一遍)。全项目只有
-``observe_difficulty_confirm_screen``(operations/cw_screen/cw_screen_difficulty_confirm_observer.py)
-调它——MCP 的画面观察器(``analyze_screen`` 在这个画面上的入口)。
-另外,开局入口 ``CwEntryStart`` 通过 :func:`read_selected_difficulty` 读当前职级代号,
-共用同一套职级读法与解析纯函数。
-
-三块读区先走全屏文字识别缓存(``crop_first=False``),全屏漏检时再对单块读区裁剪重读
-(``crop_first=True``):焦点带的大字档位号在全屏识别下会偶发漏检;裁剪重读时若当前档位带锁,
-锁图标可能被误读成小号数字,因此排除中心落在「标识-当前档位锁定」内的识别框,并取最高的一块。
+"""货币战争 难度确认画面的读法:当前职级代号、焦点带选中档位序号、底部敌人难度数值。入口 read_difficulty_confirm_frame(认一遍);全项目只有 observe_difficulty_confirm_screen(operations/cw_screen/cw_screen_difficulty_confirm_observer.py)调它——MCP 的画面观察器(analyze_screen 在这个画面上的入口)。
+开局入口 CwEntryStart 经 read_selected_difficulty 读当前职级代号,共用同一套职级读法与解析纯函数。
+三块读区先走全屏文字识别缓存,全屏漏检时再对单块读区裁剪重读(焦点带的大字档位号在全屏识别下偶发漏检);裁剪重读时排除中心落在「标识-当前档位锁定」内的识别框并取最高——锁图标可能被误读成小号数字。
 """
 from __future__ import annotations
 
