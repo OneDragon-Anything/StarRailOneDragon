@@ -1,25 +1,8 @@
-"""遗器位 → 替换遗器 operation(为当前角色装备指定套装的指定部位遗器)。
-
-角色养成系列的装备线 op(与 EquipLightConeOp 同构,定位算法同源——
-本域自含实现见 relic_list_recognizer)。交互链实机摸底:
-- 角色遗器着装页**点目标遗器位直达该部位的替换界面**(部位筛选已锁定,
-  无需先点「替换」再选部位);4 列卡片网格;
-- 卡片上无遗器名(单件名只在选中后右侧详情可读);同套装同部位件名相同
-  (单件名由套装+部位唯一确定)——定位走 RelicReplaceRecognizer.recognize_for_pos
-  部位先验整屏识别(替换界面已按部位筛选,候选收缩到单部位),目标件名按
-  常量表名称直配;候选未装备件优先,
-  同套装多件同屏时票分裂到多列但件名相同,选任一件均满足意图;
-- 选中未装备件后底部按钮「卸下」变「替换」;点「替换」即装备(实测即时
-  生效,给已由他人装备的件会直接从对方身上换下)。
-- 重进替换列表后、扫描前执行排序前置(打开排序弹窗 → 关「遗器建议排序」
-  开关 → 选「等级」基础排序 → 确认):建议排序按匹配度动态重排,重掷动画
-  期间评分持续变化 → 持续重排 + 滚动自动回顶,「识别 → 点击」间隔超 2 秒
-  即落空;静态排序下列表稳定。快速路径(复用已在正确部位的列表)不重进
-  ——排序设置只在重进时被重置,复用时排序已静态,不重复执行前置。
-
-前置:角色遗器着装页(由 GotoCharacterDetail + SelectCharacterOp +
-SwitchCharacterTabOp('遗器') 保证);起点不符显式失败。
-⚠️ 装备即时生效且可能从其他角色身上换下,调用方须确认目标正确。
+"""遗器位 → 替换遗器 operation(为当前角色装备指定单件名遗器;与
+EquipLightConeOp 同构,定位算法见 relic_list_recognizer)。着装页点目标
+遗器位直达该部位替换界面(部位筛选已锁定);卡片无件名,定位走部位先验
+整屏识别按常量表名直配。重进列表先关「遗器建议排序」转静态——动态重排
+下「识别→点击」间隔超 2 秒即落空。⚠️ 装备即时生效且可能从他人身上换下,调用方须确认目标正确。
 """
 
 
@@ -43,10 +26,8 @@ _RELIC_TAB_SCREEN: str = '角色-遗器'
 _REPLACE_SCREEN: str = '遗器-替换'
 _SORT_RULE_SCREEN: str = '遗器-排序规则'
 
-# 网格几何:4 列,首列中心相对列表区 x1 偏移 66px、列间距 123px
-# (实机亮度剖面实测列中心 99/224/346/469;列表区 rect 见 screen_info
-# 「区域-遗器列表」,等分推导不成立 —— 左边距与卡间距不均匀,故用偏移+
-# 间距双常量声明,坐标系 = 列表区 rect 内像素)
+# 网格几何:首列中心相对列表区 x1 偏移 66px、列间距 123px,坐标系 = 列表区
+# rect 内像素(左边距与卡间距不均匀,等分推导不成立,故用偏移+间距双常量)
 _GRID_COL_OFFSET: int = 66
 _GRID_COL_GAP: int = 123
 # 每屏扫描的滚动拖拽:列表中心上移 300px(约 2 行卡位,避免跳行)
@@ -77,13 +58,9 @@ def _relic_col_centers(list_rect) -> list[float]:
 
 def _filter_candidates(matched: list[dict], allow_take_over: bool,
                        rob_cells: set[tuple[int, int]]) -> list[dict]:
-    """候选过滤与排序(纯函数,allow_take_over 语义的单一实现点)。
-
-    False(默认):仅无主件(owner=None),且弹框取消过的格(_rob_cells)不再试
-    —— owner 漏报的已装备件由弹框分支兜底取消后记入,防同格反复弹框死循环
-    (实机教训)。True(交换语义):被穿着件也作候选,但无主件稳定排前 —— 先试
-    无主件,减少对他人配装的扰动;_rob_cells 防线只属取消路径,True 走确认
-    不维护。
+    """候选过滤与排序(allow_take_over 语义的单一实现点)。False:仅无主件,
+    且弹框取消过的格(_rob_cells)不再试——owner 漏报的已装备件靠弹框取消
+    记入,防同格反复弹框死循环。True:被穿着件也作候选,无主件稳定排前。
     """
     if allow_take_over:
         kept = [item for item in matched
@@ -103,9 +80,9 @@ class EquipRelicOp(SrOperation):
     结果状态:ALREADY_EQUIPPED(已装备,幂等成功)/ RELIC_EQUIPPED(替换完成,
     着装页套装效果读区含目标套装名核对)。
     失败:PIECE_NOT_FOUND(件名不在常量表)/ 列表扫完未找到(未拥有或识别失败)。
-    装备语义(用户裁定,与光锥同):遗器装备 = 交换——目标件在他人身上时,
-    对方拿到当前角色脱下的件,不产生空手。默认 allow_take_over=False 不主动
-    动他人装备(候选只取无主件+弹框一律取消),True 才允许交换。
+    装备语义(与光锥同):遗器装备 = 交换——目标件在他人身上时,对方拿到
+    当前角色脱下的件,不产生空手。默认 allow_take_over=False 不主动动他人
+    装备(候选只取无主件+弹框一律取消),True 才允许交换。
     """
 
     def __init__(self, ctx: SrContext, piece_name: str, expected_character: str | None = None,
@@ -113,15 +90,15 @@ class EquipRelicOp(SrOperation):
         """
         :param ctx: 上下文
         :param piece_name: 遗器单件名(如「先驱的绝热围壳」;套装+部位唯一确定,
-            同套装同部位的多件副本任意一件均满足)
+        同套装同部位的多件副本任意一件均满足)
         :param expected_character: 目标角色中文名(替换界面标题下「命途/角色名」
-            核对,防在错误角色上换装;None = 跳过核对)。角色名经 OCR fuzzy 比对,
-            OCR 误读(如「布洛妮娅」读缺字)不判失败,仅明显不同才判。
-        :param allow_take_over: 是否允许占用他人装备中的件(用户裁定:遗器装备
-            与光锥同为交换机制,对方拿到当前角色脱下的件,不产生空手)。False
-            (默认)=候选只取无主件,误点被穿着件时弹框一律取消;True=被穿着件
-            也作为候选(仍无主件优先),弹框点确认完成交换。True 前调用方必须
-            向用户确认——交换会改变对方配装。
+        核对,防在错误角色上换装;None = 跳过核对)。角色名经 OCR fuzzy 比对,
+        OCR 误读(如「布洛妮娅」读缺字)不判失败,仅明显不同才判。
+        :param allow_take_over: 是否允许占用他人装备中的件(遗器装备与光锥同为
+        交换机制,对方拿到当前角色脱下的件,不产生空手)。False(默认)=候选
+        只取无主件,误点被穿着件时弹框一律取消;True=被穿着件也作为候选
+        (仍无主件优先),弹框点确认完成交换。True 前调用方必须向用户确认
+        ——交换会改变对方配装。
         """
         piece_def = PIECE_TO_SET.get(piece_name)
         if piece_def is None:
@@ -156,10 +133,9 @@ class EquipRelicOp(SrOperation):
         return texts[idx] if idx is not None else None
 
     def _check_character_on_replace_screen(self) -> OperationRoundResult | None:
-        """替换界面标题下「命途/角色名」核对目标角色(expected_character 提供
-        时才核;防在错误角色上换装的安全校验)。OCR 读整行(如「虚无/黄泉」),
-        角色名精确子串命中即过;个别字 OCR 误读按字符覆盖率 ≥0.5 兜底;
-        核对通过返回 None,失败返回 round_fail。"""
+        """替换界面标题下「命途/角色名」核对目标角色(expected_character 提供时才核,
+        防在错误角色上换装)。OCR 读整行(如「虚无/黄泉」),角色名子串命中即过,
+        个别字 OCR 误读按字符覆盖率 ≥0.5 兜底;通过返回 None,失败返回 round_fail。"""
         if self.expected_character is None:
             return None  #: 调用方未要求核对,整体跳过(连读区 OCR 也省)
         screen = self.screenshot()
@@ -179,14 +155,8 @@ class EquipRelicOp(SrOperation):
 
     @operation_node(name='入口核对并进入部位', is_start_node=True, node_max_retry_times=8)
     def check_entry(self) -> OperationRoundResult:
-        """入口核对:点目标遗器位直达该部位替换界面。
-
-        着装页遗器位与替换界面返回箭头均为**纯坐标区**(无文本/模板,find
-        不命中)—— 一律坐标点击;转移验证:点遗器位后查替换界面标题,点返回
-        后靠节点重入(重入时替换界面应已关)。重入已在替换界面时读部位筛选:
-        与目标一致则直接复用本列表(先滚回顶部作干净扫描起点)——重进会把
-        用户手动切换的排序设置重置回「建议排序」(实机复现:动态重排下卡面
-        识别大面积漂移,故静态列表能复用就不重进);不一致才返回着装页重进。"""
+        """入口核对:点目标遗器位直达该部位替换界面;着装页遗器位与替换界面返回箭头均为纯坐标区(无文本/模板),一律坐标点击。
+        重入已在替换界面时读部位筛选:与目标一致则直接复用本列表(先滚回顶部)——重进会把排序设置重置回「建议排序」致动态重排识别漂移,能复用就不重进;不一致才返回着装页重进。"""
         screen = self.last_screenshot
 
         if self.round_by_find_area(screen, _REPLACE_SCREEN, '标题-遗器替换').is_success:
@@ -210,8 +180,8 @@ class EquipRelicOp(SrOperation):
             return self.round_fail(f'部位 pos={self.pos} 无对应遗器位 area')
         slot = self.ctx.screen_loader.get_area(_RELIC_TAB_SCREEN, slot_area)
         self.ctx.controller.click(slot.rect.center)
-        # 先等过渡动画再验证标题 —— 点完立即查必查不到(动画中),而重入的
-        # 返回分支会把这个刚开对的界面关掉形成死循环(实机复现)
+        # 先等过渡动画再验证:点完立即查必查不到(动画中),重入的返回分支会把
+        # 刚开对的界面关掉形成死循环
         time.sleep(1.5)
         result = self.round_by_find_area(self.screenshot(), _REPLACE_SCREEN, '标题-遗器替换')
         if result.is_success:
@@ -224,12 +194,9 @@ class EquipRelicOp(SrOperation):
     @node_from(from_name='入口核对并进入部位', status='ENTERED_REPLACE')
     @operation_node(name='打开排序弹窗', node_max_retry_times=6)
     def open_sort_dialog(self) -> OperationRoundResult:
-        """点替换屏「按钮-排序设置」(纯坐标区)打开排序规则弹窗。
-
-        按钮条文本随排序形态变化(建议排序=「遗器建议排序」/ 静态排序=
-        「稀有度|暴击率,速度」形态),文本 find 不恒命中 → 纯坐标直点
-        (与入口核对节点的遗器位点击同模式);转移验证 = 弹窗标题出现,
-        未出现重入再点(点击被吞由节点重试兜住)。"""
+        """点替换屏「按钮-排序设置」(纯坐标区)打开排序规则弹窗。按钮条文本随排序
+        形态变化(建议排序/静态排序),文本 find 不恒命中 → 纯坐标直点;转移
+        验证 = 弹窗标题出现,未出现重入再点(点击被吞由节点重试兜住)。"""
         if self.round_by_find_area(self.last_screenshot, _SORT_RULE_SCREEN,
                                    '标题-排序规则').is_success:
             return self.round_success(status='SORT_DIALOG_OPENED')
@@ -244,19 +211,9 @@ class EquipRelicOp(SrOperation):
     @node_from(from_name='打开排序弹窗')
     @operation_node(name='关建议排序', node_max_retry_times=6)
     def disable_suggested_sort(self) -> OperationRoundResult:
-        """把「遗器建议排序」开关关掉(模板命中 = 开关橙色 ON)。
-
-        开关开着时列表按建议匹配度动态重排(重掷动画期间评分持续变化 →
-        持续重排 + 滚动自动回顶),「识别 → 点击」间隔超 2 秒即落空,是
-        扫描失败的根因;本节点把它转静态。开关已关(模板不命中)时跳过
-        ——防呆:不重复点击已关闭的开关。
-        until 的真实验证机制:not_find_all 预检与入口防呆读同一帧(能走
-        到点击说明模板仍命中,预检恒不成功),真正验证 = until 使点击成功
-        返回 round_wait(operation.round_by_find_and_click_area,点击后无
-        until 参数才直接 round_success)强制本节点重入,重入轮以新帧重跑
-        入口防呆——模板已消失即走跳过分支确认翻转,点击被吞则再次点击。
-        until 参数不可删:删除则失去重入验证,开关点击被游戏吞掉时会静默
-        带病下行(动态重排扫描落空的原病无声回归)。"""
+        """把「遗器建议排序」开关关掉(模板命中 = 开关橙色 ON):开关开着时列表动态
+        重排,「识别→点击」间隔超 2 秒即落空,已关时跳过防重复点击。until 参数
+        不可删:删除则点击被游戏吞掉时失去重入验证,动态重排扫描落空会无声回归。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(screen, _SORT_RULE_SCREEN,
                                        '开关-建议排序').is_success:
@@ -270,18 +227,9 @@ class EquipRelicOp(SrOperation):
     @node_from(from_name='关建议排序')
     @operation_node(name='选等级排序', node_max_retry_times=6)
     def select_level_sort(self) -> OperationRoundResult:
-        """基础排序选「等级」(静态排序;等级未选中时灰 radio 模板命中)。
-
-        等级已选中(橙色 radio 模板命中)时跳过——radio 点击幂等但防呆
-        不重复点。
-        until 的真实验证机制:find_all 预检与入口防呆读同一帧(能走到点击
-        说明选中态模板未命中,预检恒不成功),真正验证 = until 使点击成功
-        返回 round_wait(operation.round_by_find_and_click_area,点击后无
-        until 参数才直接 round_success)强制本节点重入,重入轮以新帧重跑
-        入口防呆——选中态模板命中即走跳过分支确认生效,点击被吞则再次
-        点击。until 参数不可删:删除则失去重入验证,radio 点击被游戏吞掉
-        时弹窗带着「等级未选」状态被下一节点确认关闭,等级排序意图静默
-        落空且无下游拦截。"""
+        """基础排序选「等级」(静态排序;等级未选中时灰 radio 模板命中),已选中
+        跳过防重复点击。until 参数不可删:删除则 radio 点击被游戏吞掉时弹窗带
+        「等级未选」被下一节点确认关闭,等级排序意图静默落空且无下游拦截。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, _SORT_RULE_SCREEN,
                                    '单选-等级选中').is_success:
@@ -334,12 +282,8 @@ class EquipRelicOp(SrOperation):
     @operation_node(name='定位并选卡', node_max_retry_times=30)
     def find_and_select(self) -> OperationRoundResult:
         """识别器驱动的整屏识别定位目标件候选 → 逐个点击;屏内候选耗尽滚动重扫。
-
-        定位走 RelicReplaceRecognizer.recognize_for_pos(部位先验子集:替换界面
-        已按部位筛选锁定,候选收缩到单部位;与 MCP analyze_screen 同一识别链)
-        —— 整屏识别一次给出全部件清单,目标件名按常量表名称直配(识别层
-        argmax 输出即常量表名,无 OCR 误差)。候选排序:未装备(owner=None)
-        优先 —— 同套装多副本场景下避免抢走他人装备的件。"""
+        定位走 RelicReplaceRecognizer.recognize_for_pos(部位先验,候选收缩到单部位),
+        目标件名按常量表直配无 OCR 误差;候选未装备件(owner=None)优先,避免抢走他人装备的件。"""
         if self._scan_screens >= _SCAN_MAX_SCREENS:
             return self.round_fail(f'滚动 {_SCAN_MAX_SCREENS} 屏未找到 {self.piece_name}'
                                    f'(未拥有或识别失败)')
@@ -390,16 +334,9 @@ class EquipRelicOp(SrOperation):
     @node_from(from_name='验证选中', status='SELECTED_MATCHED')
     @operation_node(name='确认替换', node_max_retry_times=6)
     def confirm_replace(self) -> OperationRoundResult:
-        """点「替换」即装备。**与光锥不同:遗器替换后停在替换界面不回着装页**,
-        列表重排且选中态自动切到新装备件 —— 按钮从「替换」变回「卸下」即
-        装备生效的可靠锚(until)。
-        抢件确认框:owner 漏报/被穿着件点击后游戏弹「遗器已被 X 装备,
-        是否替换?」—— allow_take_over=False(默认)点取消并记录该格不再点击,
-        转回定位换下一候选;True 点确认完成交换(遗器装备=交换,对方拿到当前
-        角色脱下的件)。取消/确认均用 area 中心直点 + 显式等待消失
-        (round_by_find_and_click 的 0.8s until 判定实测误报失败)。
-        ⚠️ 确认按钮 area 尚未实机建档(候实机抓坐标),True 时弹框出现会显式
-        失败不误跑。"""
+        """点「替换」即装备。与光锥不同:遗器替换后停在替换界面不回着装页——按钮从「替换」变回「卸下」即装备生效的可靠锚(until)。
+        抢件确认框(游戏弹「遗器已被 X 装备,是否替换?」):allow_take_over=False 点取消并记录该格不再点击,True 点确认完成交换(遗器装备=交换,对方拿到当前角色脱下的件)。
+        确认按钮 area 尚未实机建档,True 时弹框出现会显式失败不误跑。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, _REPLACE_SCREEN, '文本-抢件确认').is_success:
             if self.allow_take_over:

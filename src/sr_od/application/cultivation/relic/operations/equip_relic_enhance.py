@@ -1,29 +1,7 @@
-"""背包-遗器选中件 → 强化 operation(遗器养成线,含自动置入档位与目标等级)。
-
-装备养成三件套之一(识别/强化/替换,与 EquipRelicOp/EquipLightConeOp 同族)。
-交互链实机摸底(2026-11-10 全流程):
-- 入口 = 背包-遗器**选中件**底部按钮:未满级显示「强化」、满级显示「重掷」
-  (按钮位互斥,按文本区分——满级件无强化入口);
-- 强化页 = 遗器详情框架的「强化」tab:右侧「+N」与「N/M」经验读数、消耗
-  材料槽区(2×4)、「4星及以下」筛选与「自动置入」;
-- **「max」档自动置入一次填满**(实机:一键置入经验材料堆,+0 件预览直通
-  +15、消耗信用点 11.4 万量级);实机确认强化界面**没有**「每次+3」独立
-  置入档位控件(口径出处:skills/sr-od-game-coach/references/mechanics/
-  relic-enhancement.md),plus3 档当前不可用——需 op 改造为逐槽置入才能
-  支撑,支撑前显式失败;
-- 强化执行后弹「等级提升」结果横幅(等级0»等级15 + 词条前后对比),
-  点空白处关闭回强化页;
-- 满级态:右上角绿字「满级」、底部按钮位变灰字「已强化至当前等级上限」。
-
-前置:背包-遗器界面且目标件已选中(前置导航 = SelectBagRelicOp,按部位
-+可选套装选中目标件);起点不符显式失败。结果状态:MAX_LEVEL(强化至
-满级)/ REACHED_TARGET(达 target_level 停)/ ALREADY_MAX(起点已满)。
-target_level 配 max 档可中途停档;「逐节点验收」的 plus3 步进档当前
-不可用(见上),决策知识见 game-coach relic-enhancement.md。
-
-⚠️ 真实消耗:经验材料(自动置入按「4星及以下」筛选填入)+ 信用点(满强化
-11 万+/件)。调用方发起前自行确认消耗可接受——低星废弃料喂狗粮是常规
-养成路径,不涉及稀缺资源。
+"""背包-遗器选中件 → 强化 operation(遗器养成线,与 EquipRelicOp/EquipLightConeOp 同族)。
+入口 = 选中件底部按钮:未满级「强化」、满级「重掷」(按钮位互斥,满级件无强化入口)。max 档自动置入一次填满;强化界面没有「每次+3」独立置入控件,plus3 档不可用(需逐槽置入改造),机制口径见 skills/sr-od-game-coach/references/mechanics/relic-enhancement.md。
+前置:背包-遗器界面且目标件已选中(前置导航 = SelectBagRelicOp);起点不符显式失败。
+⚠️ 真实消耗:经验材料(自动置入按「4星及以下」筛选填入)+ 信用点(满强化 11 万+/件),发起前自行确认消耗可接受。
 """
 
 import re
@@ -60,16 +38,13 @@ class EquipRelicEnhanceOp(SrOperation):
                  target_level: int | None = None):
         """
         :param ctx: 上下文
-        :param auto_insert: 自动置入档位——'max' = 一键填满(默认,实测直通
-            满级);'plus3' = 每次+3 档(实机确认强化界面无该独立置入档位
-            控件,当前显式失败,候 op 逐槽置入改造);'off' = 不自动置入
-            (手动放材料交互未实机摸底,当前显式失败)。注解用 str 而非 Literal:合法值由下方运行时校验,
-            MCP run_operation 的参数反射按注解判 JSON 可序列化,Literal
-            判 false 导致该参数经 MCP 传值被整体拒收(sr_od/backend/
-            operation_registry._annotation_json_serializable 不识别 Literal)。
-        :param target_level: 目标等级 1-15;None = 拉满。到达即停
-            (REACHED_TARGET)——plus3 档 + 分次调 target 可实现逐节点验收
-            (省材料路线:到 +3 看词条,歪了不再续)。
+        :param auto_insert: 自动置入档位——'max' = 一键填满(默认,实测直通满级);
+        'plus3' = 每次+3 档(强化界面无该独立置入控件,当前显式失败,候逐槽置入
+        改造);'off' = 不自动置入(手动放材料交互未实机摸底,当前显式失败)。
+        注解用 str 而非 Literal:MCP run_operation 参数反射按注解判 JSON 可序列化,
+        Literal 判 false 会导致该参数经 MCP 传值被整体拒收。
+        :param target_level: 目标等级 1-15;None = 拉满,到达即停(REACHED_TARGET)
+        ——plus3 档 + 分次调 target 可实现逐节点验收(到 +3 看词条,歪了不再续)。
         """
         if auto_insert not in ('off', 'plus3', 'max'):
             raise ValueError(f'auto_insert {auto_insert!r} 不在 off/plus3/max')
@@ -101,13 +76,9 @@ class EquipRelicEnhanceOp(SrOperation):
         return None
 
     def _read_stat_lines(self) -> list[str]:
-        """强化页右侧词条区 OCR 原始行(词条识别基线素材;解析器候实机校准)。
-
-        行形态实机样本:「攻击力 6.9%」(主词条,金色列首)、「速度 6②」/
-        「暴击率 5.5%①」(副词条带强化次数圈标)、「生命值 (+3可激活) 38」
-        (未激活第 4 词条灰字)。圈数字 OCR 识别率未实测,先原样保留文本行,
-        结构化解析候实机样本后迭代——当前只用于强化前后行级对比(行集合
-        差异 = 词条变化的可读证据)。"""
+        """强化页右侧词条区 OCR 原始行(解析器候实机校准,先原样保留文本行)。行
+        形态如「攻击力 6.9%」(主词条)、「速度 6②」(副词条带强化次数圈标)、
+        「生命值 (+3可激活) 38」(未激活第 4 词条);当前只用于强化前后行级对比。"""
         screen = self.screenshot()
         area = self.ctx.screen_loader.get_area(_ENHANCE_SCREEN, '读区-词条列表')
         results = self.ctx.ocr_service.get_ocr_result_list(
@@ -162,14 +133,8 @@ class EquipRelicEnhanceOp(SrOperation):
     @node_from(from_name='打开强化页')
     @operation_node(name='强化循环', node_max_retry_times=16)
     def enhance_loop(self) -> OperationRoundResult:
-        """flat loop:结果弹层 → 满级/达标判定 → 置入+强化执行。
-
-        每轮分类(优先级):
-        ① 「等级提升」结果横幅在 → 点空白关闭,重入循环;
-        ② 底部灰字「已强化至当前等级上限」在 → 读最终等级+词条变化,关页收尾;
-        ②b target_level 提供且已达标 → 读词条变化,关页收尾(REACHED_TARGET);
-        ③ 强化页裸露 → 按档位置入 → 点「强化」执行 → 等动画重入。
-        max 档自动置入一次填满,循环通常 1-2 轮;轮次预算兜底异常。"""
+        """flat loop:结果横幅 → 满级/达标判定 → 置入+强化执行(每轮分类见方法体内
+        ①-③ 编号注释)。max 档自动置入一次填满,循环通常 1-2 轮;轮次预算兜底异常。"""
         screen = self.last_screenshot
 
         # ① 结果横幅:点空白处关闭 → 回强化页
