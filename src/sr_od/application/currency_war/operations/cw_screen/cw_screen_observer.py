@@ -13,7 +13,11 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 from one_dragon.base.screen import screen_utils
 from one_dragon.base.screen.screen_observer import ScreenObserver
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum
-from sr_od.application.currency_war.kernel.cw_game_state import mcp_write_path
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    clear_stale_payloads,
+    gs_of_ctx,
+    mcp_write_path,
+)
 from sr_od.application.currency_war.kernel.cw_obs_core import stop_hook_fired_on
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.frame_source import frame_is_live
@@ -88,6 +92,11 @@ class CwScreenObserverBase(ScreenObserver, Generic[_TObs]):
     1. 装了模拟后端 → 不产生回执。模拟装配下实机读链不该跑(它的截图与点击一碰就报错)。
     2. 取对局上下文:有对局容器就拿它的 session,没有就是空。
     3. 调 :meth:`read_and_report` 一次。是哪个画面由认画面那一步区分,观察器不判画面状态。
+       写完顺手清场:这一帧是实时帧、又有对局上下文时,把不属于这个画面的画面附加载荷清成空
+       (:func:`clear_stale_payloads`,和 bot 主循环路由点调的是同一个函数)。手动局不跑主循环,
+       不清的话上一屏留下的候选名单、点击点会一直留着,动作 op「名单缺席、坐标没就绪就失败」
+       这道门只拦得住没读过的屏,拦不住别的屏留下的旧值。读过压在别的画面上的浮层(敌人信息、
+       奇遇介绍这类)以后,底下画面的候选也被清掉,回原画面要重新读屏再动作——不会误点,多一次往返。
     4. 定回执,原因的先后:传的是历史图 → 没写(读数照样给);没有对局上下文 → 没写;
        这个画面自己的原因(:meth:`unwritten_reason`)→ 没写;这一帧有采集停机钩子触发过 →
        写了但不可用,带上原因代码。停机钩子那一条:读数已经写进去了,撤不回来(bot 的做法
@@ -112,6 +121,10 @@ class CwScreenObserverBase(ScreenObserver, Generic[_TObs]):
         session = getattr(match, 'session', None)
         with mcp_write_path():
             obs = self.read_and_report(ctx, image, session)
+            screen_name = getattr(screen_info, 'name', None)
+            if live and session is not None and screen_name:
+                clear_stale_payloads(gs_of_ctx(ctx, session), screen_name,
+                                     actor='mcp_route_clear')
         halt_reason = stop_hook_fired_on(image)
         reason: str | None
         if not live:

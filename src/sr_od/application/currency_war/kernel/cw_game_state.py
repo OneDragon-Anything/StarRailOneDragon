@@ -1609,6 +1609,35 @@ def payload_xy_value(points: list[tuple[int, int]] | None,
     return [(int(x), int(y)) for x, y in points]
 
 
+def clear_stale_payloads(gs: GameState, screen_name: str | None, *,
+                         actor: str) -> None:
+    """画面附加域离屏清点:把不属于当前画面的画面附加载荷清成 None。
+
+    bot 主循环的路由点(``CwLoop._route_clear_stale_payloads``)和 MCP 的画面观察器
+    (``CwScreenObserverBase.observe``)调的都是这一个函数。手动局不跑主循环:少了
+    后一条路径,上一屏留下的旧名单、旧坐标会一直留着,动作 op「名单缺席 / 坐标域为
+    None 就失败」这道门只拦得住「这一局没读过这个屏」,拦不住上一次路过同类屏留下的
+    旧值——按旧坐标点卡、把入账写进对局状态。
+
+    - ``screen_name`` = 当前认出的画面名;``None`` = 没识别出画面;
+    - 属屏等于 ``screen_name`` 的槽是当前画面的载荷,留着;其余可清的槽都清——
+      映射外的建档屏、没识别出画面时,可清的槽全部清;
+    - ``_PAYLOAD_DOMAINS`` 里 ``route_clearable`` 为假的槽跳过(清点由它自己的显式口独占);
+    - 已经是 None 的槽不写:不占 ``write_seq``、不落流水行;
+    - ``actor`` = 清点行来源名(两条路径各用自己的名字,流水里分得出是谁清的)。
+    """
+    for slot_name, (own_screen, route_clearable) in _PAYLOAD_DOMAINS.items():
+        if not route_clearable:
+            continue
+        if screen_name is not None and own_screen == screen_name:
+            continue
+        slot = getattr(gs, slot_name)
+        if slot.value is None:
+            continue
+        gs.leave_screen(slot, sig=ChannelSig(family='obs', actor=actor,
+                                             screen=screen_name or '', mode='read'))
+
+
 def note_action_receipt(gs: GameState, *, op: str,
                         reason: str = '', detail: str = '',
                         screen: str = '',
