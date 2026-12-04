@@ -1,19 +1,8 @@
-"""遗器 TAB → 打开替换遗器列表(浏览/换装的列表前置导航 op)。
-
-职责单一:确保画面停在「遗器-替换」列表、部位筛选 = 目标部位且列表滚回
-顶部 —— 浏览清单(清单由调用方经 MCP analyze_screen 的 extras 读取)与
-换装 op(EquipRelicOp,自含导航无需此前置)之外的场景前置,如强化选件
-前的清单查看。
-
-交互事实(与 EquipRelicOp 同源实机摸底):着装页**点目标遗器位直达该部位
-的替换界面**(部位筛选已锁定);着装页「按钮-替换」仅替换当前选中件,不进
-浏览列表。已在替换界面时**重入的筛选部位可能与目标不符**(实机复现:
-EquipRelicOp 教训)—— 用部位筛选 tab 的白条判据读当前部位(与
-RelicReplaceRecognizer 同一识别链),不符先点返回回着装页再点目标位。
-
-前置:遗器着装页(由 GotoCharacterDetail + SelectCharacterOp +
-SwitchCharacterTabOp('遗器') 保证);已在正确部位的替换列表则幂等成功。
-入口与转移一律画面级判定,禁单区域命中。
+"""遗器 TAB → 打开替换遗器列表(浏览/换装的列表前置导航 op):确保画面停在
+「遗器-替换」列表、部位筛选 = 目标部位且列表滚回顶部。前置:遗器着装页
+(由 GotoCharacterDetail + SelectCharacterOp + SwitchCharacterTabOp('遗器')
+保证);已在正确部位的替换列表则幂等成功。浏览清单由调用方经 MCP
+analyze_screen 的 extras 读取;换装 EquipRelicOp 自含导航无需此前置。
 """
 
 from one_dragon.base.geometry.point import Point
@@ -59,7 +48,7 @@ class OpenRelicReplaceOp(SrOperation):
     @operation_node(name='入口核对', is_start_node=True, node_max_retry_times=5)
     def check_entry(self) -> OperationRoundResult:
         """画面级判定当前屏:已在替换列表时读部位筛选——目标部位幂等进入
-        打开节点,不符先点返回回着装页(重入部位不符,EquipRelicOp 实机教训)。"""
+        打开节点,不符先点返回回着装页(重入的筛选部位可能与目标不符)。"""
         current = self.check_and_update_current_screen(
             self.last_screenshot, screen_name_list=_ENTRY_SCREENS)
         if current == _REPLACE_SCREEN:
@@ -88,8 +77,8 @@ class OpenRelicReplaceOp(SrOperation):
             self.last_screenshot, screen_name_list=_ENTRY_SCREENS)
         if current == _RELIC_TAB_SCREEN:
             slot_name = f'遗器位-{RELIC_POS_CN[self.pos]}'
-            # 遗器位是纯坐标区(无文本/模板,find 不命中,EquipRelicOp 实机教训)
-            # —— 直接坐标点击,转移由下轮画面判定确认
+            # 遗器位是纯坐标区(无文本/模板,find 不命中),直接坐标点击;
+            # 转移由下轮画面判定确认
             slot = self.ctx.screen_loader.get_area(_RELIC_TAB_SCREEN, slot_name)
             self.ctx.controller.click(slot.rect.center)
             # 点遗器位后立即查标题必查不到(过渡动画中,EquipRelicOp 实机复现)

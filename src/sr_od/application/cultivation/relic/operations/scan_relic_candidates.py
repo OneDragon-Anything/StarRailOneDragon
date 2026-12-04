@@ -1,25 +1,8 @@
-"""替换屏候选单屏扫描 op(「筛选 → 逐件看词缀 → 人定 → 替换」流程的取数端)。
-
-职责:对当前视口的替换列表逐卡点选、读词缀详情,产出候选档案 JSON——
-**单屏语义**(用户裁定「先给一屏」):只扫当前视口,翻页续扫由调用方滚动后
-再调;``bottom_reached`` 告知调用方是否还有下一屏。
-
-前置:已在替换屏 + 部位正确 + **静态排序**(入口检查排序摘要读区 =「遗器
-建议排序」时显式失败——建议排序按匹配度动态重排 + 重掷动画滚动自动回顶,
-点选→读取会漂移,EquipRelicOp 已档教训;先跑 ``FilterRelicReplaceOp`` 或
-手动设静态排序)。
-
-行为事实(2026-11-12 摸底,F17-F21 见迭代设计 design.md §2.1):
-- 点选列表卡后右侧详情面板 = 选中件完整词条(F17);点选→详情刷新等待
-  1.2s(实机动画标定)。
-- masked 卡(重掷动画遮罩)的卡面不可识别(F21),但点选后**右侧详情读区
-  正常可读**——件名以详情 OCR 为准(F21),TM 身份仅作先验兜底;masked 卡
-  照常进档案。
-- owner(穿着者)只在卡面角标上(TMY 识别),详情面板无此信息——档案的
-  owner 取列表识别值。
-
-副作用边界:只改列表选中态,不触 卸下/替换/重掷(F17 帧;点击坐标 =
-识别输出的卡矩形中心,不在副作用按钮区)。
+"""替换屏候选单屏扫描 op(「筛选 → 逐件看词缀 → 人定 → 替换」流程的取数端):
+对当前视口的替换列表逐卡点选、读词缀详情,产出候选档案 JSON;单屏语义,
+只扫当前视口,翻页续扫由调用方滚动后再调,bottom_reached 告知是否还有下一屏。
+前置:已在替换屏 + 部位正确 + 静态排序(「遗器建议排序」动态重排态下点选→读取
+会漂移,入口显式失败)。只改列表选中态,不触卸下/替换/重掷。
 """
 
 import json
@@ -66,8 +49,8 @@ class ScanRelicCandidatesOp(SrOperation):
         """
         :param pos: 部位号 1-6(1=头部 2=手部 3=躯干 4=脚部 5=位面球
             6=连结绳,与 SrRelicPieceDef.pos 同坐标系)。
-        :param expected_character: 目标角色中文名(替换界面「命途/角色名」
-            核对,语义与 EquipRelicOp 同源;None = 跳过核对)。
+        :param expected_character: 目标角色中文名(替换界面「命途/角色名」核对;
+            None = 跳过核对)。
         """
         if pos not in (1, 2, 3, 4, 5, 6):
             raise ValueError(f'部位 pos={pos} 超出 1-6')
@@ -78,8 +61,7 @@ class ScanRelicCandidatesOp(SrOperation):
                              node_max_retry_times=8)
 
     def _check_character(self) -> OperationRoundResult | None:
-        """替换界面「命途/角色名」核对(同源复制 EquipRelicOp._check_character_
-        on_replace_screen;防在错误角色的列表上扫描)。核对通过返回 None。"""
+        """替换界面「命途/角色名」核对,防在错误角色的列表上扫描;核对通过返回 None。"""
         if self.expected_character is None:
             return None  #: 调用方未要求核对,整体跳过(连读区 OCR 也省)
         screen = self.screenshot()
@@ -156,10 +138,9 @@ class ScanRelicCandidatesOp(SrOperation):
 
     def _merge_candidate(self, item: dict, detail: dict | None) -> dict:
         """列表识别值与详情读区合并为候选档案。
-
-        件名/主副词条/等级以详情 OCR 为准(F21);详情读不到(点选未生效或
-        面板异常)时退列表识别值(TM 身份先验),subs 置空并标 times_confirmed
-        =False(无词缀数据,约束判定按不满足)。"""
+        件名/主副词条/等级以详情 OCR 为准;详情读不到(点选未生效或面板异常)时
+        退列表识别值(TM 身份先验),subs 置空并标 times_confirmed =False
+        (无词缀数据,约束判定按不满足)。"""
         candidate: dict = {
             'cell': item['cell'],
             'owner': item.get('owner'),

@@ -1,28 +1,8 @@
-"""背包-遗器列表 → 按意图(部位+套装)筛选并选中目标件(强化选件导航 op)。
-
-装备养成线的前置导航(补全 EquipRelicEnhanceOp 的「选件导航由调用方保证」
-边界):从意图(部位 + 可选套装)到背包-遗器列表选中指定件。交互链:
-部位筛选行点目标部位 →(提供套装时)筛选漏斗开面板 → 套装「点击选择」开
-筛选规则弹窗 → 按套装类别切 tab → OCR 扫行找套装名点行文本中心勾选 →
-确认 → 列表网格逐卡点选并核对 → 终点 = 背包-遗器且目标件选中(底部
-强化/重掷按钮可点),后续接 EquipRelicEnhanceOp(本 op 不执行强化)。
-
-实测行为与语义(实机摸底见进展目录 recon/bag-relic-screen.md):
-- 部位筛选行为纯图标(无文本无模板),坐标点击;点后列表刷新无强转移锚,
-  漏筛由选卡后的件名核对拦截;
-- 筛选规则弹窗「确认」后弹窗与筛选面板同时收起、列表已按筛选刷新,漏斗
-  出现「筛选中」角标;
-- 筛选面板开着时点列表卡不刷新右侧详情 —— 必须走完确认链再选卡;
-- 弹窗滚动列表后点击系统性偏移一行 —— 只点 OCR 行文本中心(命中即给坐标);
-- 弹窗列表滚动拖拽按人工实机标定参数(rect 高度 80% 处起手、上滑 220px、
-  0.5s;见模块尾常量出处),拖拽后以行文本签名变化判定滚动生效,连续空滚
-  快速失败;
-- 背包筛选状态跨屏持久(替换列表继承):进入时已有「筛选中」角标属历史态,
-  本 op 不清除,历史筛选与本 op 意图叠加时由件名核对诚实失败暴露。
-
-前置:背包-遗器(调用方从大世界打开背包并切遗器页签保证;入口画面级判定,
-不符显式失败)。main_stat 参数暂不实现:主属性选择弹窗未实机摸底(无
-fixture 帧与交互证据),传入显式失败,候实机补档后按弹窗建档接链。
+"""背包-遗器列表 → 按意图(部位+套装)筛选并选中目标件(强化选件导航 op,
+本 op 不执行强化,后续接 EquipRelicEnhanceOp)。前置:背包-遗器(调用方从
+大世界打开背包并切遗器页签保证);入口画面级判定,不符显式失败。
+main_stat 暂不实现,传入显式失败。背包筛选状态跨屏持久:进入时已有
+「筛选中」角标属历史态,本 op 不清除,与意图叠加时由件名核对失败暴露。
 """
 
 from one_dragon.base.geometry.point import Point
@@ -42,8 +22,8 @@ _FILTER_SCREEN: str = '背包-遗器-筛选'
 _RULE_SCREEN: str = '遗器筛选弹窗'
 
 # 网格几何:8 列 5 行,首列/首行中心相对列表区 rect 偏移 + 等间距
-# (实机 2026-11-11 摸底实测列中心 210/330/…/1050、行中心 260/425/…/920;
-# 列表区 rect 见 screen_info「区域-遗器列表」,坐标系 = 列表区 rect 内像素)
+# (坐标系 = 列表区 rect 内像素,rect 见 screen_info「区域-遗器列表」;
+# 实测列中心 210/330/…/1050、行中心 260/425/…/920)
 _GRID_COL_OFFSET: int = 65
 _GRID_COL_GAP: int = 120
 _GRID_ROW_OFFSET: int = 60
@@ -53,11 +33,9 @@ _GRID_COLS: int = 8
 _MAX_CARD_TRIES: int = 16
 # 弹窗套装列表滚动屏数上限(隧洞 34 套/位面 28 套,每屏约 10 行,预算留余量)
 _SCAN_MAX_DRAGS: int = 8
-# 弹窗列表滚动拖拽参数(人工实机标定,凭据:进展目录 evidence/live-verify-T4-select-bag.md):
-# 起点 = 列表区 rect 高度 80% 处(实机有效起点 y=650 ≈ rect[405,712] 的 80%),
-# 手指上滑 220px、时长 0.5s,连击三次滚动成功;首版 300px/起点贴 rect 底缘
-# (y=708,可视行末之下)实机空滚八屏列表纹丝未动 —— 起点落在滚动区边缓、
-# 拖距过大均偏离有效标定。x 取 rect 水平中心(两列行间缝隙,无行按压风险)。
+# 弹窗列表滚动拖拽参数(实机标定):起点 = 列表区 rect 高度 80% 处,手指上滑
+# 220px、时长 0.5s;起点贴 rect 底缘(可视行末之下)或拖距过大,实机空滚列表不动。
+# x 取 rect 水平中心(两列行间缝隙,无行按压风险)。
 _DIALOG_DRAG_Y_ANCHOR: float = 0.8
 _DIALOG_DRAG_PX: int = 220
 _DIALOG_DRAG_DURATION: float = 0.5
@@ -83,10 +61,8 @@ class SelectBagRelicOp(SrOperation):
         :param pos: 部位号 1-6(1=头部 2=手部 3=躯干 4=脚部 5=位面球
             6=连结绳,与 SrRelicPieceDef.pos 同坐标系)。
         :param set_name: 目标套装官方全名(常量表 RELIC_SETS 内;None = 不筛
-            套装,选中该部位列表首件)。筛选后选卡以「套装+部位确定的单件名」
-            核对,防误选。
-        :param main_stat: 主词条偏好——暂未实现(主属性选择弹窗未实机摸底),
-            传入显式失败,候实机补档。
+            套装,选中该部位列表首件)。筛选后选卡以「套装+部位确定的单件名」核对防误选。
+        :param main_stat: 主词条偏好,暂未实现,传入显式失败。
         """
         if pos not in (1, 2, 3, 4, 5, 6):
             raise ValueError(f'部位 pos={pos} 超出 1-6')
@@ -156,8 +132,7 @@ class SelectBagRelicOp(SrOperation):
     @node_from(from_name='入口核对', status='ON_BAG')
     @operation_node(name='部位筛选', node_max_retry_times=6)
     def apply_pos_filter(self) -> OperationRoundResult:
-        """点部位筛选行目标部位(纯图标坐标点击,EquipRelicOp 遗器位同款)。
-
+        """点部位筛选行目标部位(纯图标坐标点击)。
         列表刷新无强转移锚(图标选中态无模板),漏筛由选卡件名核对拦截。"""
         area_name = f'部位筛选-{RELIC_POS_CN[self.pos]}'
         slot = self.ctx.screen_loader.get_area(_BAG_SCREEN, area_name)
@@ -196,9 +171,8 @@ class SelectBagRelicOp(SrOperation):
     @node_from(from_name='打开套装弹窗', status='DIALOG_OPEN')
     @operation_node(name='切套装类别', node_max_retry_times=6)
     def switch_set_tab(self) -> OperationRoundResult:
-        """位面饰品套装先切「位面饰品」tab(弹窗默认开在隧洞遗器,实测帧;
-        隧洞套装免切)。tab 选中态无文本差异,切换是否生效由扫描结果验证
-        ——扫完未找到即诚实失败。"""
+        """位面饰品套装先切「位面饰品」tab(弹窗默认开在隧洞遗器,隧洞套装免切)。
+        tab 选中态无文本差异,切换是否生效由扫描结果验证——扫完未找到即诚实失败。"""
         set_def = _SET_BY_NAME[self.set_name]
         if set_def.kind != 'ornament':
             return self.round_success(status='TAB_OK')
@@ -211,10 +185,9 @@ class SelectBagRelicOp(SrOperation):
     @node_from(from_name='切套装类别')
     @operation_node(name='扫描并勾选套装', node_max_retry_times=20)
     def scan_and_check_set(self) -> OperationRoundResult:
-        """OCR 扫弹窗套装列表找目标套装 → 点行文本中心勾选(命中即给坐标,
-        实测坑:滚动后点击系统性偏移一行,只点行文本中心)。未找到滚动一屏
-        重扫;拖拽后行文本签名连续不变 = 滚动失效,达上限诚实失败(防静默
-        空滚烧尽预算)。"""
+        """OCR 扫弹窗套装列表找目标套装 → 点行文本中心勾选(命中即给坐标;
+        滚动后点击系统性偏移一行,只点行文本中心)。未找到滚动一屏重扫;拖拽后
+        行文本签名连续不变 = 滚动失效,达上限诚实失败(防静默空滚烧尽预算)。"""
         screen = self.screenshot()
         list_area = self.ctx.screen_loader.get_area(_RULE_SCREEN, '区域-套装列表')
         results = self.ctx.ocr_service.get_ocr_result_list(
@@ -254,9 +227,8 @@ class SelectBagRelicOp(SrOperation):
     @node_from(from_name='扫描并勾选套装', status='ROW_CLICKED')
     @operation_node(name='确认筛选', node_max_retry_times=6)
     def confirm_filter(self) -> OperationRoundResult:
-        """点「确认」提交筛选;until = 弹窗标题消失(实测:确认后弹窗与
-        筛选面板同时收起、列表按筛选刷新)。面板开着点卡不刷新详情,故必须
-        走完本节点再选卡。"""
+        """点「确认」提交筛选;until = 弹窗标题消失(确认后弹窗与筛选面板同时
+        收起、列表按筛选刷新)。面板开着点卡不刷新详情,故必须走完本节点再选卡。"""
         return self.round_by_find_and_click_area(
             self.last_screenshot, _RULE_SCREEN, '按钮-确认',
             until_not_find_all=[(_RULE_SCREEN, '标题-筛选规则')],
@@ -269,13 +241,10 @@ class SelectBagRelicOp(SrOperation):
     @node_from(from_name='核对选中件名', status='NEXT_CARD')
     @operation_node(name='选卡', node_max_retry_times=24)
     def select_card(self) -> OperationRoundResult:
-        """点选当前格卡片(行优先;无套装意图时即列表首件,落实「选中该
-        部位列表首件」契约——不点卡复用历史预选中件时,选中的未必是首件),
-        读名/证据核对拆到「核对选中件名」的新轮:详情面板刷新滞后于点击,
-        点后同轮零间隔读名会读到上一卡的名字 → 下一轮才命中目标名时实际
-        选中高亮已是下一卡(错位静默选错件,下游强化消耗真实材料);
-        CLICKED(wait=1.2) 留出刷新间隔,核对前画面已 settle(同族
-        equip_relic.py「定位并选卡→验证选中」同款拆分)。"""
+        """点选当前格卡片(行优先;无套装意图时即列表首件——不点卡会复用历史预选中件,
+        选中的未必是首件)。读名/证据核对拆到「核对选中件名」的新轮:详情面板
+        刷新滞后于点击,点后同轮零间隔读名会读到上一卡的名字,错位时实际选中
+        已是下一卡(静默选错件);CLICKED(wait=1.2) 留出刷新间隔,核对前画面已 settle。"""
         if self._card_idx >= _MAX_CARD_TRIES:
             return self.round_fail(
                 f'选卡 {_MAX_CARD_TRIES} 格未取得选中件'
