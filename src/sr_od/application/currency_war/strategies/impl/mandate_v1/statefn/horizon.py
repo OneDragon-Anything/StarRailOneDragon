@@ -1,22 +1,8 @@
-"""视界层:R_全局/R_剩余/R_截(场字段自算)+ Δ利息流̂ 增量算子。
-
-单一源纪律(位面轮次单一源):长度唯一真值源 =
-GameState 场字段 ``node_seq_by_plane``(环境注册刻一次性落全量:修饰局
-P1=10/P2=8、默认局 9/7;None = 未注册态,开局 P1 前段/裸 session,读侧
-回退默认表 ``cw_node_schedule.PLANE_NODE_TABLES``)。
-**本层禁新建任何长度常量**——PLANE_LENGTHS_TRUTH 冻结元组形态已淘汰
-(它是 TOTAL_NODES=27 病灶的复发形态)。
-
-**裁决点 9 契约(框架不供视界量)**:位面轮次族(r_remaining/r_global/
-r_remaining_in_plane)已自 kernel/cw_plane_table 停用,本层为策略侧自算
-单一消费面(kernel 禁 import strategies 层边界不动;kernel 判据点就地
-求和,禁回引本层)。视界封顶 modeled planes(场字段键集 = 默认表键集
-P1+P2+P3,全序列真值在表)——**位面 ∉ 序列表键集(≥4)契约:返回 0**
-(表外位面无剩余轮;禁 KeyError/异常形态)。
-
-Φ(未来纯金流)口径:终态 E[局终金−g];**全量 Φ/W_floor/
-W_flow 数值模块私有、类型上不对外暴露**——Φ 只在增量
-算子(Δ利息流̂)与区间敞口比较 API 内部使用,对外输出列不含 Φ 数值。
+"""视界层:R_全局/R_剩余/R_截(场字段自算)+ Δ利息流̂ 增量算子。位面长度唯一真值源 =
+GameState 场字段 node_seq_by_plane(修饰局 P1=10/P2=8、默认局 9/7;None = 未注册态,
+读侧回退默认表 cw_node_schedule.PLANE_NODE_TABLES)——本层禁新建任何长度常量。
+位面 ∉ 序列表键集(≥4)契约:返回 0(表外位面无剩余轮),禁 KeyError。全量 Φ/W_floor/
+W_flow 数值模块私有,对外输出列不含 Φ 数值(Φ 只在增量算子与区间敞口比较内部使用)。
 """
 from __future__ import annotations
 
@@ -49,16 +35,9 @@ def r_remaining_in_plane(node_in_plane: int, plane_length: int) -> int:
 
 
 def r_global(session: object, plane: int, node_in_plane: int) -> int:
-    """R_全局 = 当前节点 + 后续位面按**场字段实际长度**求和
-    (01_math_framework §2「R_全局」行;策略侧场字段自算)。
-
-    ``remaining = Σ_{p>plane} len(seq[p]) + (len(seq[plane]) − round + 1)``
-    (含当前节点,到局终;与停用前 kernel 实现半部逐值同式)。长度全部
-    来自 ``gs.node_seq_by_plane`` 场字段(None 回退默认表),禁任何路径
-    引用位面长度字面量替代。视界封顶 modeled planes:序列表键集 =
-    P1+P2+P3(全序列真值在表)。
-    **位面 ∉ 序列表键集(≥4)契约**:返回 0 = 表外位面无剩余轮
-    (纯防御面,现役调用点先于 kernel 局终短路),禁 KeyError/异常形态。
+    """R_全局 = 当前节点 + 后续位面按场字段实际长度求和(含当前节点,到局终);长度全部来自
+    gs.node_seq_by_plane 场字段(None 回退默认表),禁任何路径引用位面长度字面量替代。
+    位面 ∉ 序列表键集(≥4)契约:返回 0 = 表外位面无剩余轮,禁 KeyError。
     """
     seqs = _probe_seqs(session)
     tables = seqs if seqs is not None else PLANE_NODE_TABLES
@@ -75,23 +54,17 @@ def r_remaining(session: object, plane: int, node_in_plane: int) -> int:
 
 
 def r_trunc() -> int:
-    """R_截 = λ₃ 视界(3 轮窗累积危险率的截断口径)。
-
-    值取 proof_consts.LAMBDA3_WINDOW(常数白名单)——本层禁
-    新建长度常量纪律覆盖「位面长度」维;R_截系证明声明常数,归宿在白名单模块。
+    """R_截 = λ₃ 视界(3 轮窗累积危险率的截断口径),值取 proof_consts.LAMBDA3_WINDOW
+    (常数白名单);本层禁新建长度常量,该常数归白名单模块。
     """
     return proof_consts.LAMBDA3_WINDOW
 
 
 def delta_interest_flow(refund: int, cap_sup: int = INTEREST_CAP_SUP,
                         trunc: int | None = None) -> int:
-    """Δ利息流̂ 生产式(上界形态;cap 消费 cap_sup 而非现值)。
-
-    ``min(⌈r/10⌉, cap_sup) + cap_sup × max(0, R_截−1)``
-
-    方向保证:生产式 ≥ 轨迹真值 Σ_t Δ息_t 且 ≤ 复合安全界 cap_sup×R_截
-    (交叉核对基准 §5.3「Δ利息流交叉核对」行,升帽注入反例基准在测试侧构造)。
-    卖出抬高 g 使后续利息流严格增加;第二项按现值 cap 组装即红。
+    """Δ利息流̂ 生产式(上界形态;cap 消费 cap_sup 而非现值)。方向保证:生产式 ≥ 轨迹真值
+    Σ_t Δ息_t 且 ≤ cap_sup×R_截;第二项若按现值 cap 组装,保证即破——卖出抬高 g,
+    后续利息流严格增加。
     """
     if trunc is None:
         trunc = r_trunc()
@@ -101,11 +74,9 @@ def delta_interest_flow(refund: int, cap_sup: int = INTEREST_CAP_SUP,
 
 def delta_w_increment(lambda_upper: float, refund: int,
                       cap_sup: int = INTEREST_CAP_SUP) -> int:
-    """V_power 增量敞口第一项系数通道:λ_U × (refund + Δ利息流̂)。
-
-    修正后的卖面消费形态——全量 W_floor=λ×(g+Φ) 在 Φ 取下界时卖出门槛
-    系统性下偏(fail-open),卖面消费改为**增量敞口**(refund + Δ利息流̂ 组装
-    保守上界)。λ 端点由 lambda_death 层供给(判据侧禁自持端点)。
+    """V_power 增量敞口第一项系数通道:λ_U × (refund + Δ利息流̂)。不改用全量 W_floor = λ×(g+Φ):
+    Φ 取下界时卖出门槛系统性下偏(fail-open),故卖面消费增量敞口。λ 端点由 lambda_death
+    层供给,判据侧禁自持端点。
     """
     return int(lambda_upper * (refund + delta_interest_flow(refund, cap_sup)))
 

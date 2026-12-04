@@ -1,30 +1,8 @@
-"""货币战争 装备价值共享机器(选装入口单一源;判据正本 = skill strategy/13_pick_family.md §1 E18 行·armory-box-value 定稿「装备价值做成通用机器,禁第二套」,下文「13 号稿」同指)。
-
-四件套:
-- ``EQUIP_GENERIC_VALUE`` / ``equip_generic_value``:通用输出先验表
-  (自 cw_events._EQUIP_VALUE 逐值平移,值零变化;
-  审计链随表迁移);
-- ``equip_material_generality``:注册表配方引用条数(诚实派生;计数
-  单位 = 配方**条数**,自对配方成员双槽只计 1 条;箱打分不消费——
-  简易域内恒值无序,13 号稿 §1);
-- ``key_recipe_pairs`` / ``key_fit_names``:锁定阵容契合全集
-  (成品 ∪ 材料对成员;key_fit_names 由 pairs 派生,单一推导);
-- ``equip_tier`` / ``pick_equipment``:通用选装入口(序数分档制,
-  13 号稿 §1;「候选全部为装备的多选一」场景禁第二套打分)。
-
-  (原第五件 ``decide_equip_overlay_pick`` = 选择装备 overlay 三选一判据
-  已停用——屏不存在,见外循环停用号 0a0。)
-
-档位语义(13 号稿 §1,零参数):
-- tier 3:key 直击且需求未满足(持有数_total < 需求件数);
-- tier 2:近兑现(选卡解锁首对——选前对数 0 ∧ 选后 ≥1;对数按备用账,
-  栏内合成的输入面在装备区库存);
-- tier 1:key 材料(∃ 未满足 K,x ∈ 其材料对);
-- tier 0:其余(未锁态全体落此档,纯 base 排序)。
-
-账口径(13 号稿 §1):owned_spare = 装备区备用库存账;owned_total =
-总持有账(备用 + 部署位穿戴 + 备战席穿戴,需求守卫用)。已知失真
-通道见上文 ``equip_material_generality`` 行(箱打分不消费)。
+"""货币战争 装备价值共享机器(选装入口单一源)。
+四件:EQUIP_GENERIC_VALUE 通用输出先验表、equip_material_generality 配方引用条数、
+key_recipe_pairs/key_fit_names 阵容契合全集、equip_tier/pick_equipment 选装入口
+(候选全为装备的多选一场景禁第二套打分)。档位:3 = key 直击且需求未满足;
+2 = 近兑现(选卡解锁首对);1 = key 材料;0 = 其余。owned_spare = 备用库存账,owned_total = 总持有账。
 """
 from __future__ import annotations
 
@@ -33,43 +11,16 @@ from collections.abc import Sequence
 
 from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
 
-# 通用装备价值(V4.4 meta 先验;**值在代码单一源,不进 strategy doc**;实玩校准)。
-# 设计原则:带钻 > 鞋(找鞋战争;速度阵容命脉)> 电池 > 花/通用。具体值随版本。
-# 键必须 ⊆ EQUIPMENT_ROSTER(注册表单一源)——
-# 死名不入表(表残留经游戏语料核裁删除:超级电池=超充站 buff 词非装备/
-# 能量饮料=全语料零出现/翁瓦克=局外遗器名被 误收);翁瓦克 4 分
-# 按功能对位转投蓄能帆(行动值回能,同为充能系)。
+# 通用装备价值 meta 先验,实玩校准;设计原则:带钻 > 鞋(速度阵容命脉)> 电池 > 花/通用。
+# 值只在代码维护不进 strategy doc;键必须 ⊆ EQUIPMENT_ROSTER,死名不入表(超级电池/能量饮料/翁瓦克均非注册表装备)。
 EQUIP_GENERIC_VALUE: dict[str, int] = {
     "反重力皮靴": 5, "轮滑鞋": 4,
     "永动机": 4, "光能电池": 3,
     "物质分解液": 3, "绝对热量": 2, "蓄能帆": 4,
-    # (各阵容装备段 + 核心机制):核心输出装补缺 —— 缺失 = 全 0 分 →
-    # 补给/装备决策系统性低估 core 装备(火力风暴潮 = 伤害征服核心乘区,最高优先)。
+    # 核心输出装段:缺失 = 全 0 分 → 决策系统性低估 core 装备(火力风暴潮 = 伤害征服核心乘区)。
     "火力风暴潮": 6, "高周波电锯": 5, "冷笑话引擎": 4,
-    # (装备价值表补值批):策略层 key_equips 全量缺值修复。
-    # 方法 = 数学先行对位基准(值取现表档位序 + 注册表 props/effect 数值
-    # 对位,禁拍值;出处 = equipment_mechanics.md §2/§5 + 08 号稿 E4):
-    # - 光速螺旋桨 5 = 对位反重力皮靴 5 档:速度→强度换算乘区(effect
-    #   每 10 速度→2% 前台/1% 后台),速度系阵容(5 comps)命脉放大器。
-    # - 动能激发剑 4 = 对位冷笑话引擎 4 档:回合回战技点经济件(机制
-    # 文档 §5 战技点族同域),基础面板(40% 前台+25% 破)同档。
-    # - 系核心乘区件对位高周波电锯 5 档:虫洞掘进钻头(击破特攻 250%,
-    #   钻头系首位 key);碎星斩舰刀(60% 前台+15% 伤,静态非堆叠)与
-    #   动能激发剑同档 4。
-    # - 充能系对位蓄能帆 4 档:电光履(回合回能量上限 10%,唯一)。
-    # - 条件/成长/窄域件 3 档:热血沸腾拳(HP 条件暴击)/自适应外骨骼
-    #   (双向异效含嘲讽前置)/斩首行动(对精英首领条件伤)/战场进化手册
-    #   (逐星成长,成型前弱)/电磁弹射器(后台一次性行动提前)。
-    # - 窄域件 2 档:反卫星狙击枪(后台条件+幸运一击伤害),对位绝对
-    #   热量 2 档。
-    # - 体系件 4 档:以牙还牙甲(反甲流团队护盾+反伤核心,流内需 3 件)。
-    # 变体适用范围(白昼/特权):与同名基础件**同值**——变体 = 基础件效果
-    # 的数值强化(注册表 effect 直读:光速螺旋桨·特权 4%/2% vs 底版
-    # 2%/1%;火力风暴潮·特权叠 16% vs 底版),消费场景(羁绊队/特权)
-    # 只强化不改定位,无实测量化依据禁拍差异化值。白昼·光速螺旋桨
-    # effect 与底版逐字一致,直对位。以牙还牙甲·特权(反甲流 key,
-    # 判读报告 15 名清单漏计、扩全量检查披露后现身)同适用范围对位底版
-    # 4 档——全量披露检查正是为抓这一类盲区。
+    # 补值方法 = 对位基准:值取现表档位序 + 注册表 props/effect 数值对位,禁凭空定值(出处 = equipment_mechanics.md §2/§5)。
+    # 白昼/特权变体与同名基础件同值——变体只强化数值不改定位,无实测量化依据禁拍差异化值。
     "光速螺旋桨": 5, "动能激发剑": 4,
     "虫洞掘进钻头": 5, "电光履": 4, "以牙还牙甲": 4, "碎星斩舰刀": 4,
     "热血沸腾拳": 3, "自适应外骨骼": 3, "斩首行动": 3,
@@ -81,17 +32,13 @@ EQUIP_GENERIC_VALUE: dict[str, int] = {
 
 
 def equip_generic_value(name: str) -> int:
-    """装备名 → 通用输出先验(表外 0;同形先例 = 原 cw_events._equip_value)。"""
+    """装备名 → 通用输出先验(表外 0)。"""
     return EQUIP_GENERIC_VALUE.get(name, 0)
 
 
 def equip_material_generality(name: str) -> int:
-    """装备名 → 注册表配方引用**条数**(自对配方双槽只计 1 条;缺名/非材料 = 0)。
-
-    诚实派生,手工梯度表已停用。直调现状(2026-09-12 实跑):简易 8 件
-    各 10 条完全同值、蓝钻/红钻各 11 条、垃圾袋 2 条、进阶 0 条——简易域
-    内恒值无序,故箱打分不消费本函数(13 号稿 §1);保留供非箱消费位
-    与注册表形态审计(V2 快照测试)。
+    """装备名 → 注册表配方引用条数(自对配方双槽只计 1 条;缺名/非材料 = 0)。
+    简易 8 件各 10 条恒值无序,箱打分不消费本函数。
     """
     count = 0
     for eq in EQUIPMENTS.values():
@@ -102,11 +49,8 @@ def equip_material_generality(name: str) -> int:
 
 
 def key_recipe_pairs(key_equips) -> dict[str, tuple[tuple[str, str], ...]]:
-    """key_equip 成品名(可含重复)→ 其全部合成材料对(注册表 recipes 平移)。
-
-    缺名/无配方 → 空对。recipes 结构 = 配方元组的元组,每条 = (材料a,材料b)
-    (flow.py decide_box_card 内 recipes 字段名修正注释);自对配方形如
-    (X, X)。
+    """key_equip 成品名(可含重复)→ 其全部合成材料对(注册表 recipes 平移);缺名/无配方 → 空对。
+    recipes 每条 = (材料a,材料b);自对配方形如 (X, X)。
     """
     result: dict[str, tuple[tuple[str, str], ...]] = {}
     for k in key_equips:
@@ -119,12 +63,9 @@ def key_recipe_pairs(key_equips) -> dict[str, tuple[tuple[str, str], ...]]:
 
 def _near_redeem(name: str, pairs_by_key: dict[str, tuple[tuple[str, str], ...]],
                  unmet_keys: list[str], spare_counts: Counter) -> bool:
-    """近兑现判定(13 号稿 §1,意图锚定「选卡解锁首对」):∃ 未满足 K 的
-    材料对 (A, B),选 name 使该对从 0 对变为 ≥1 对。
-
-    操作条件:交叉对 = name 为零侧且另一侧 ≥1;自对 = 持 1 补第 2 只
-    (cnt 恰 1;持 0 不成对、持 ≥2 已可合,均不升档)。对数净增加的
-    宽定义(第 2+ 件 K)不进序数档。"""
+    """近兑现判定:∃ 未满足 K 的材料对 (A, B),选 name 使该对从 0 对变为 ≥1 对。
+    交叉对 = name 为零侧且另一侧 ≥1;自对 = 持 1 补第 2 只(持 0 不成对、持 ≥2 已可合,均不升档)。
+    对数净增加的宽定义(第 2+ 件 K)不进序数档。"""
     for k in unmet_keys:
         for a, b in pairs_by_key.get(k, ()):
             if name != a and name != b:
@@ -144,12 +85,9 @@ def _near_redeem(name: str, pairs_by_key: dict[str, tuple[tuple[str, str], ...]]
 def equip_tier(name: str, *, key_equips: Sequence[str] = (),
                owned_spare: Sequence[str] = (),
                owned_total: Sequence[str] | None = None) -> int:
-    """装备名 → 档位 3/2/1/0(13 号稿 §1)。
-
-    key_equips = 锁定阵容关键装备**可含重复序列**(需求件数 = 原序列
-    count;禁 frozenset——去重会丢「阿雅需 2 皮靴」类需求);空序列 =
-    未锁态。owned_spare = 备用库存账(近兑现对数);owned_total = 总持有
-    账(备用 + 已穿戴,需求守卫;None → 取 owned_spare)。"""
+    """装备名 → 档位 3/2/1/0。``key_equips`` 可含重复序列(需求件数 = 原序列 count),
+    禁 frozenset——去重会丢「需 2 件」类重复需求;空序列 = 未锁态。
+    ``owned_spare`` = 备用库存账;``owned_total`` = 总持有账,None → 取 owned_spare。"""
     keys = list(key_equips)
     if not keys:
         return 0
@@ -173,11 +111,9 @@ def equip_tier(name: str, *, key_equips: Sequence[str] = (),
 def pick_equipment(names: list[str], *, key_equips: Sequence[str] = (),
                    owned_spare: Sequence[str] = (),
                    owned_total: Sequence[str] | None = None) -> int:
-    """装备名列表 → 选中索引((tier, base) 字典序 argmax,并列取输入序先者)。
-
-    key_equips 空 = 未锁态(全体 tier 0 → 纯 base 排序);names 空 → 0。
-    base = 通用输出先验(equip_generic_value);材料通用性不进 base
-    (简易域恒值无序,13 号稿 §1)。"""
+    """装备名列表 → 选中索引((tier, base) 字典序 argmax,并列取输入序先者);names 空 → 0。
+    key_equips 空 = 未锁态(全体 tier 0,纯 base 排序);base = 通用输出先验。
+    材料通用性不进 base(简易域恒值无序)。"""
     if not names:
         return 0
     best_i = 0

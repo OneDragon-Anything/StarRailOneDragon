@@ -1,18 +1,7 @@
-"""λ_death 分层表(PL 键位面键)。
-
-单一源与键结构(PL 键=位面键;键结构与消费语义以本模块为单一源):
-- 表 = ``data/lambda_death_pl_v33.json``:键 = 难度带(2)×血带(3)×
-  位面(P1/P2+)×节点类型(4),共 48 格(非空 38 / 空格 10);板面/bench 维
-  **不入键**。数值为实机语料的死亡危险率校准估计(生成脚本与推导文档已随
-  数学证明体系整体废弃删除,考古走 git 历史),含逐格消费标签与空格回退处置。
-  **启动必载**:import 时即加载;加载失败或格值 None = 运行时损坏守卫 +
-  报警,不作合法缺省姿态。
-- **现行消费面 = 查表基础设施**(difficulty_band 派生审计登记/
-  HP_BAND_NEAR_DEATH 血带结构基准 predicates 观测件消费);原决策消费族
-  (λ 顾问/exposure 比较/差分复合项/升档器排序键/floor_eff 保利息门)已随
-  血线地板/λ 顾问/升档器删除链与拦截层删除链停用,键构造维(四维键串与
-  血带映射)已随 hp 判据删除面孤儿化撤除——新增决策消费须先过 λ 表使用
-  纪律审查(区间敞口比较 + 保守端 + 单调约束;禁边际引用、禁闸门)。
+"""λ_death 分层表(PL 键位面键):键 = 难度带(2)×血带(3)×位面(P1/P2+)×节点类型(4),共 48 格
+(非空 38/空格 10);板面/bench 维不入键。数值为实机语料的死亡危险率校准估计,含逐格消费
+标签与空格回退处置。启动必载:import 时即加载,加载失败或格值 None = 损坏守卫 + 报警,
+不作合法缺省。新增决策消费约束:区间敞口比较 + 保守端 + 单调约束,禁边际引用、禁闸门。
 """
 from __future__ import annotations
 
@@ -28,8 +17,7 @@ if TYPE_CHECKING:
 #: 表工件路径(与本模块同目录 data/ 下;启动必载)
 _TABLE_PATH: Path = Path(__file__).parent / 'data' / 'lambda_death_pl_v33.json'
 
-#: 濒死带边界(血带结构基准单一源;消费 = statefn/predicates 濒死带观测
-#: 谓词阈值。血带维其余键结构已随 hp 判据删除面撤除)
+# : 濒死带边界
 HP_BAND_NEAR_DEATH: int = 15
 #: 难度带分界(难度带定界数据分布驱动:(103,108)/(108,132))
 DIFFICULTY_BAND_BOUND: int = 108
@@ -38,9 +26,7 @@ DIFFICULTY_BAND_BOUND: int = 108
 @dataclass(frozen=True)
 class LambdaCell:
     """λ3 表单格(3 轮窗累积危险率的单调 PAV 估计 + cluster bootstrap CI)。
-
-    label 取值:``可消费`` / ``仅方向`` / ``禁用`` / ``空格``(空格=表状态机
-    第四态,空格≠域外≠损坏;fallback=表侧权威回退处置文案)。
+    label 取值:可消费/仅方向/禁用/空格(空格 = 表内第四态,≠域外≠损坏);fallback = 表侧回退处置文案。
     """
 
     n: int
@@ -52,20 +38,15 @@ class LambdaCell:
 
 
 class LambdaTableCorruptError(RuntimeError):
-    """λ 表损坏守卫(:启动必载失败/格值缺失时抛出并报警。
-
-    消费纪律:判据侧捕获后按「缺输入=最保守信号面」处置(规格③:
-    动作面降 signal-only;本模块只负责守卫与报警,不替判据定行为。
+    """λ 表损坏守卫:启动必载失败/格值缺失时抛出并报警。判据侧捕获后按「缺输入 = 最保守
+    信号面」处置(动作面降 signal-only);本模块只负责守卫与报警,不替判据定行为。
     """
 
 
 def _load_table() -> dict[str, LambdaCell]:
-    """启动必载 + 损坏守卫(:import 期执行,失败即报警并置损坏态。
-
-    损坏态的载体选择:抛错会打断整个包 import(把「表损坏」升级成「核不存在」,
-    两态不可辨),故损坏态=空 dict + 一次性 ``[cw!][lambda]`` 报警——查表返回
-    None(与域外同判:缺输入=同判,不另立第三读),守卫测试经
-    ``_ALARM_FIRED`` 探针断言报警确发。
+    """启动必载 + 损坏守卫:import 期执行,失败即一次性 ``[cw!][lambda]`` 报警并置损坏态。
+    损坏态 = 空 dict 而非抛错:抛错会打断整个包 import(表损坏与核不存在两态不可辨),
+    查表返回 None(与域外同判)。
     """
     global _ALARM_FIRED
     try:
@@ -102,12 +83,9 @@ def table_loaded() -> bool:
 
 
 def difficulty_band(difficulty_value: int | None) -> str | None:
-    """难度→难度带(D0/D1)。
-
-    难度维=局内敌方难度读数读取真值优先(语料覆盖 90%)+公式 interim 兜底(残差中位 0,
-    实机校准表键构造);真值缺失(None)时**返回 None 交由键查询落域外**,
-    不在本函数内静默兜底——interim 公式系数系【推·语料拟合】量(随语料分布
-    漂移,其形态登记在 audit/derived.py,标定批注入前禁产假真值。
+    """难度 → 难度带(D0/D1):局内敌方难度读数真值优先,公式 interim 兜底。真值缺失(None)
+    时返回 None 交由键查询落域外,不在本函数静默兜底——interim 公式系数系【推·语料拟合】
+    量(随语料分布漂移),禁在此产假真值。
     """
     if difficulty_value is None:
         return None
