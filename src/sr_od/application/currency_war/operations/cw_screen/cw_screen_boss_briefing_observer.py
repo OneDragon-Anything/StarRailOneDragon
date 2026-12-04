@@ -1,12 +1,7 @@
 """BOSS 简报画面的观察函数与画面观察器:认下这一帧,并写进状态容器。
-
-模块级函数 :func:`observe_boss_briefing_screen` 是识别的底层函数——画面 op(``CwScreenBossBriefing``,同目录
-cw_screen_boss_briefing.py)的实机读链与画面观察器(``analyze_screen`` 在 BOSS 简报画面上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。
-
-这个画面不读内容:横幅在画面上这件事本身就是要上报的全部。上报做两件事——把这个节点直定成首领节点
+这个画面不读内容:横幅在画面上这件事本身就是要上报的全部。上报把这个节点直定成首领节点
 (简报画面是首领类型的权威来源),再顺带跑一次首领节点的环境条件发放检查。
-点空白推进是动作,留在画面 op 的决策节点。模拟后端下的读屏改道(``sim_or_live_observation``)也留在画面 op。
+识别的底层函数是 :func:`observe_boss_briefing_screen`;点空白推进与模拟后端的读屏改道留在画面 op。
 """
 from __future__ import annotations
 
@@ -68,10 +63,8 @@ def boss_briefing_extras_of(obs: BossBriefingObservation) -> dict:
 
 
 def _trigger_boss_grants(gs: GameState) -> None:
-    """首领节点条件发放的触发(条件单一源 = kernel ``check_env_boss_grants``)。
-
-    「进入首领节点」的真值生产点就是这一屏(节点位置已被结算确认推进到首领节点,和上面的类型直定同一个目标);
-    模拟后端那一半在它自己的节点窗收尾里做,两边互斥、不会重复发。观测面不阻塞对局:发放检查出错只记告警。
+    """触发首领节点的环境条件发放(具体实现在 kernel ``check_env_boss_grants``)。
+    模拟后端那一半在它自己的节点窗收尾里做,两边互斥、不会重复发;发放检查出错只记告警,不阻塞对局。
     ``rng=None`` = 由被调方自己掷随机数。
     """
     try:
@@ -90,33 +83,9 @@ def observe_boss_briefing_screen(
         *,
         session: StrategySession | None,
 ) -> BossBriefingObservation:
-    """认下一张 BOSS 简报截图,并写进状态容器。
-
-    画面 op 的实机读链与画面观察器(``analyze_screen`` 在 BOSS 简报画面上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
-    调用方必须给已经确认在 BOSS 简报画面上的那一帧:本函数不判画面、不等画面、不停光标、不截图、不点击。
-
-    它做两步:
-
-    1. 认一遍:这个画面没有要读的内容,只记下推进点(「区域-空白点击」的中心)。
-    2. 上报:``session`` 不为空时调 ``report_screen_boss_briefing_obs``(把这个节点直定成首领节点),
-       再调 :func:`_trigger_boss_grants` 跑首领节点的环境条件发放检查。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
-
-    写门 = 「有 session 就写」,容器取口 :func:`gs_of_ctx`(优先 ``ctx.cw_match.gs``,缺省时按 session
-    惰性建旁表容器)。有 session 但 ``gs`` 没填的直构场景也会写(旁表容器);生产漏斗在装配口
-    绑好 ``gs``,同一实例。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-
-    Returns:
-        观察载体:上报用的载荷、推进点。
+    """认下一张 BOSS 简报截图,并写进状态容器;调用方必须给已经确认在 BOSS 简报画面上的那一帧,
+    本函数不判画面、不等画面、不停光标、不截图、不点击。``session`` 为 ``None`` = 没有对局上下文,只产读数不写;
+    历史图(调用方传图片路径读的图)也按没有对局上下文处理。``screen``: 画面(RGB,1920×1080)。返回观察载体:上报用的载荷、推进点。
     """
     if session is not None and not frame_is_live():
         session = None

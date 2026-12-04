@@ -1,30 +1,8 @@
-"""选主角光环动作 op(CwActionPickAura)——点光环卡 → 拖角色进中央主角槽 → 微距拖拽点确认,
-然后上报、写回执。
-
-零读屏(flow/action-op.md §1):不截图、不找钮,点击坐标全部来自画面档固定坐标(光环卡区、
-预览槽位档、中央主角槽、确认钮);要不要点卡看对局状态里「被选中的卡位」(观察上报的
-``aura_selected_slot``)。画面由调用方在调用前认出:bot = 主循环按画面身份派发画面 op
-``CwScreenAuraSelect``,agent = ``analyze_screen``。
-
-点卡之前的检查只依赖参数、画面档和对局状态,全放在点卡之前:对局状态没就绪(光环名单
-缺席)→ ``round_fail`` 带原因,首轮即返回;参数不合法(卡位 / 排 / 槽位越界)→ 守卫断言。
-两种失败点击计数都恒为 0——断言经 ``execute()`` 派发时引擎会重试整个节点,重试预算内
-每一遍都在点卡之前断言,不会第一遍把真实选择点了出去、后几遍在转场后的画面上继续点。
-
-交互手法(缺一不可,实机验证过的现成做法):
-- 光环卡选中 = 静态点击卡面(白框亮起即选中;先选卡才能拖角色)。点目标卡,除非确知目标卡
-  就是已选中那张(对局状态读数 = 目标卡位):读数是 ``None`` 时照点——没有卡被选中,或者
-  选中的是右卡而读数读不出右卡;目标正是那张已选中的右卡时,这一下会取消选中,确认键灰置
-  点不动,重调一次即选中,多一次调用、不会确认错卡;
-- 放主角 = 拖拽:角色预览卡 → 中央主角槽;拖拽时序用货币战争拖拽的统一口径(按下先停再移、
-  到点定住再松,``prep_actions`` 常量)——不传 timing 时框架是按下即移,游戏还没把角色拾起来,
-  拖拽落空;
-- 确认 = 微距拖拽(按下 → 横移几像素 → 抬起):胶囊按钮,静态点击免疫。
-
-记账时机 = 确认点击发出后立即上报(与其他动作 op 同形,「点完即写」):确认点击没生效时
-``chosen_aura`` 停在没生效的新值,直到重调;下一帧读屏看到还在光环画面就重调,重调后账与
-画面一致。上报前的旧值随运行结果 ``data['prev']`` 回传——确认后目标角色已有光环会弹替换
-确认弹窗,点「取消」时画面 op ``CwScreenAuraReplaceConfirm`` 拿这份旧值回滚。
+"""选主角光环动作 op(CwActionPickAura):点光环卡 → 拖角色进中央主角槽 → 微距拖拽点确认,然后上报、写回执。
+不截图、不找钮,点击坐标全部来自画面档固定坐标;要不要点卡看对局状态里「被选中的卡位」(观察上报的 aura_selected_slot);画面由调用方在调用前认出(agent 用 analyze_screen)。
+点卡之前的检查全放在点卡之前:光环名单缺席 → round_fail 带原因首轮返回,参数越界 → 守卫断言,两种失败点击计数恒为 0。
+交互手法:先点目标卡选中才能拖角色(读数 None 时照点;点已选中的那张会取消选中,重调一次即选中);拖角色预览卡进中央主角槽,时序按下先停再移、到点定住再松(不传 timing 时按下即移,拖拽落空);确认钮胶囊按钮静态点击免疫,用微距拖拽。
+点完即写:确认点击没生效时 chosen_aura 停在没生效的新值直到重调;上报前的旧值随运行结果 data['prev'] 回传,替换确认弹窗点「取消」时由 CwScreenAuraReplaceConfirm 拿旧值回滚。
 """
 from __future__ import annotations
 
@@ -68,8 +46,7 @@ from sr_od.application.currency_war.prep_actions import (
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
-#: 画面档里的确认钮 area 名(胶囊按钮,位置在两种形态——首次选择 / 带「放弃」钮的重选——里不同,
-#: 矩形取两者都罩得住的范围)。
+#: 画面档确认钮 area 名:胶囊按钮,两种形态(首次选择 / 带「放弃」钮的重选)位置不同,矩形取两者都罩得住的范围。
 _CONFIRM_AREA: str = '按钮-确认'
 #: 点卡后的固定等待(选中白框亮起)。
 _CARD_CLICK_WAIT_S: float = 1.0
@@ -152,8 +129,8 @@ class CwActionPickAura(CwOperation):
                 f'画面档缺 area:{_CONFIRM_AREA}({AURA_SELECT_SCREEN}),零点击')
         aura_name = str(opts[int(action.aura_card_slot) - 1])
         choice = [int(action.aura_card_slot), action.row, int(action.slot)]
-        # 上报前的旧值:aura_slot 只在这一笔会写它时才带(光环给前排角色)——调用方回滚时
-        # 按「键在不在」区分「这次没写 aura_slot」和「旧值本来就是空」。
+        # 上报前的旧值:aura_slot 只在这笔会写它时才带(光环给前排角色)。
+        # 回滚方按「键在不在」区分「这次没写 aura_slot」和「旧值本来就是空」。
         prev: dict = {'chosen_aura': gs.chosen_aura.value}
         if action.row == ROW_FRONT:
             prev['aura_slot'] = gs.aura_slot.value
@@ -165,8 +142,8 @@ class CwActionPickAura(CwOperation):
                 self.ctx.controller.mouse_move(card)
                 self.ctx.controller.click(card)
                 time.sleep(_CARD_CLICK_WAIT_S)
-            # 光标先到起点停稳再按下(从上一处滑过来的途中按下会被吞);
-            # 时序 = 按下先停 TOOL_DRAG_PRESS_WAIT_S 再移,到点定住再松(框架常量)。
+            # 光标先到起点停稳再按下:从上一处滑过来的途中按下会被吞。
+            # 拖拽时序 = 按下先停再移、到点定住再松(框架常量口径)。
             self.ctx.controller.mouse_move(source)
             time.sleep(PREP_DRAG_SETTLE_WAIT_S)
             self.ctx.controller.drag_to(

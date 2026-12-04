@@ -1,10 +1,6 @@
 """简报画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
-
-模块级函数 :func:`observe_briefing_screen` 是识别的底层函数——画面 op(``CwScreenBriefing``,同目录
-cw_screen_briefing.py)与画面观察器(``analyze_screen`` 在简报画面上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_briefing_obs``(``read_briefing_frame``);
-本函数负责编排,和把读数写进状态容器。
-
+识别的底层函数是 :func:`observe_briefing_screen`(画面 op 与画面观察器调的都是它),
+它负责编排和把读数写进状态容器;读画面的代码在 ``obs/cw_briefing_obs``(``read_briefing_frame``)。
 点词缀看效果是动作,不在底层函数里:它在画面 op 里,排在读数之后。
 """
 from __future__ import annotations
@@ -90,34 +86,10 @@ def observe_briefing_screen(
     *,
     session: StrategySession | None,
 ) -> BriefingObservation:
-    """从一张简报画面截图读出全部读数,并写进状态容器。
-
-    画面 op 与画面观察器(``analyze_screen`` 在简报画面上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
-    调用方必须给已经稳定的那一帧:本函数不停光标、不截图、不点击。
-
-    它做两步:
-
-    1. 认一遍:调 :func:`read_briefing_frame` 读这一帧的全部读数。
-    2. 上报:首领读到了名字、其中有的对不上名单,或词缀读到了名字、其中有的纠不回名单
-       → 什么都不写,交回失败(错名写进状态会直接进线分的 boss/词缀分量;bot 的画面 op
-       收到以后这一轮失败,回主循环重新观察)。
-       其余情况写状态容器——敌人词缀(纠名后的规范名)、位面首领、敌人难度
-       (``report_screen_briefing_obs``:读到非空就覆写,读空不写),再把词缀登记进效果账本。
-       ``session`` 为空(没有对局上下文)时不写,只产读数。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-
-    Returns:
-        观察载体:读数、上报用的载荷(失败时是 ``None``)。失败与否看 ``boss_name_unlisted``
-        和 ``affix_name_unlisted``。
+    """从一张简报画面截图读出全部读数,并写进状态容器;调用方必须给已经稳定的那一帧,本函数不停光标、不截图、不点击。
+    首领名或词缀名对不上名单时什么都不写,交回失败(错名写进状态会直接进线分);其余情况经 ``report_screen_briefing_obs`` 写入(读到非空就覆写,读空不写)。
+    ``session`` 为空或给的是历史图时按没有对局上下文处理,只产读数不写;``screen``: 画面(RGB,1920×1080)。
+    返回观察载体:读数、上报用的载荷(失败时是 ``None``),失败与否看 ``boss_name_unlisted``/``affix_name_unlisted``。
     """
     obs = BriefingObservation()
     if session is not None and not frame_is_live():
@@ -141,10 +113,8 @@ def observe_briefing_screen(
 
 
 def _register_affixes(session: StrategySession, names: list[str]) -> None:
-    """把这一局的敌人词缀登记进效果账本。
-
-    登记体自己按已登记条目去重(每次进简报屏都重读)。命中结构化注册的词缀才入账本;
-    登记失败不阻塞(登记面是 best-effort)。
+    """把这一局的敌人词缀登记进效果账本;登记体自己按已登记条目去重(每次进简报屏都重读),
+    命中结构化注册的词缀才入账本,登记失败不阻塞。
     """
     if not names:
         return
