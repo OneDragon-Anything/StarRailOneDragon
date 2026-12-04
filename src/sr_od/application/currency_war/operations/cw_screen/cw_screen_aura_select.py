@@ -1,35 +1,8 @@
-"""货币战争 主角光环选择画面 op(1+N)。
-
-位面末 BOSS 战前强制选择:观察(认一遍 + 上报)→ 决策(固定规则)→ 动作(调选主角光环
-动作 op ``CwActionPickAura``:点卡 → 拖主角 → 微距确认)→ 判效,做完交回主循环。
-
-形态(观察/决策/动作/判效):
-
-- 观察 node = 入口门(标识-主角光环标题,miss = round_fail 交回主循环)+ 调底层函数
-  ``observe_aura_select_screen`` 一次(认一遍 + 上报,识别单一源与画面观察器共用;读法住
-  ``obs/cw_aura_select_obs``:光环名两段纠名〔注册表 ``data/cw_spot_lights.py``〕、光环卡
-  中心、预览槽拖拽源点档产点〔槽位 area「前排-N/后排-N」排表;后台格数按对局状态
-  ``back_layout`` 选布局档〕、被选中的卡位;名字没读到 / 对不上名单 / 卡区或槽位区没建档
-  = 观察失败 round_fail 早退交外环重读,禁带病上报)
-  → report 落 ``aura_select_opts`` / ``aura_selected_slot`` / ``aura_protagonist``(坐标不上报:
-  槽位是固定建档几何,动作 op 直接读画面档〔备战部署同口径〕,agent 坐标走 analyze_screen
-  extras);obs 经 report 写入后即弃,op 内零观察数据副本。
-- 决策 = op 内固定规则 v1(常量化,**策略钩子升级位声明**:光环认知决策归后续策略批,
-  消费既有 ``aura_select_opts`` 零参读,升级批零 game state 改动):光环卡 = 左卡
-  (``aura_card_slot=1``)+ 前排第一张预览卡(= 画面档「前排-1」)。
-- 动作 node = ``CwActionPickAura(self.ctx, CwActionPickAuraParam(...)).run()`` 并读它交回的
-  结果(不成功 → 以失败结束本次访问,共用助手 ``round_fail_if_action_op_failed``)。选主角
-  光环的记账(光环名写 ``chosen_aura``、归属槽写 ``aura_slot``)由动作 op 在确认点击发出后
-  写,本 op 不写。
-- 判效 node = 回到备战家族画面(框架画面判定 ``current_prep_screen``)∧ 光环屏标题消失 双锚
-  (**非 until 原语承载**——until 系 area 点击原语专属,本 op 的动作是动作 op)。判效 miss 不
-  重试(确认没落地是事实而非偶发),带双锚现场 round_fail 交外环。替换确认弹窗在场(目标
-  角色身上已有光环)同样以成功交回主循环——主循环下一帧按画面身份派
-  ``CwScreenAuraReplaceConfirm``。
-  **固定选左卡 + 板已满 + 左卡是「占用 2 团队规模」光环 = 超限态**(出战被游戏静默拒绝;
-  备战帧读出 X > Y 由出战前规模超限守卫拦下,解除动作归策略侧)——光环代价进状态容器后
-  此形态可算,选哪张卡的决策升级位同上。
-  **不消费「按钮-返回备战界面」**(放弃 = 主角未选 = 堵主线持续,fail 交外环如实暴露)。
+"""货币战争 主角光环选择画面 op:位面末 BOSS 战前强制选择,观察 → 决策 → 动作(调 ``CwActionPickAura``)→ 判效,做完交回主循环。
+观察 node = 入口门(miss = round_fail 交回主循环)+ 调 ``observe_aura_select_screen`` 认一遍并上报;名字没读到 / 对不上名单 / 区域没建档 = 观察失败交外环重读,禁带病上报。
+决策 = 固定规则 v1:左卡(``aura_card_slot=1``)+ 前排第一张预览卡(画面档「前排-1」);记账(光环名写 ``chosen_aura``、归属槽写 ``aura_slot``)由动作 op 在确认点击发出后写,本 op 不写。
+判效 = 双锚:回备战家族画面 ∧ 光环屏标题消失,miss 不重试交外环;替换确认弹窗在场同样算成功交回主循环(下一帧派 ``CwScreenAuraReplaceConfirm``)。
+坑:板已满且左卡是「占用 2 团队规模」光环 = 超限态,出战被游戏静默拒绝(解除归策略侧);不消费「按钮-返回备战界面」——放弃 = 主角未选,堵主线。
 """
 from __future__ import annotations
 
@@ -88,11 +61,8 @@ class CwScreenAuraSelect(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """入口门 + 调底层函数一次(认一遍 + 上报)→ 动作。
-
-        门 miss = round_fail 交回主循环重判;光环名没读到 / 任一槽归一失败 /
-        档 area 缺失(卡中心取不出)= 观察失败 round_fail 早退交外环重读
-        (底层函数零写零上报,禁带病上报——门全域语义)。"""
+        """入口门 + 调 ``observe_aura_select_screen`` 一次(认一遍 + 上报)→ 动作。
+        门 miss = round_fail 交回主循环重判;光环名没读到 / 归一失败 / 档 area 缺失 = 观察失败 round_fail 交外环重读(底层函数零写零上报,禁带病上报)。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(screen, AURA_SELECT_SCREEN, A_TITLE).is_success:
             return self.round_fail('非主角光环选择屏')
@@ -137,9 +107,7 @@ class CwScreenAuraSelect(CwOperation):
     @node_from(from_name='动作')
     @operation_node(name='判效')
     def verify(self) -> OperationRoundResult:
-        """判效:替换确认弹窗在场 → 成功交回主循环(下一帧派弹窗 op);回到备战家族画面
-        (框架画面判定)∧ 光环屏标题消失 → 成功;都不成立 → 失败交回主循环,不重试
-        (**非 until 原语承载**,见模块 docstring)。"""
+        """判效:替换确认弹窗在场 → 成功交回主循环(下一帧派弹窗 op);回到备战家族画面(框架画面判定)∧ 光环屏标题消失 → 成功;都不成立 → 失败交回主循环,不重试。"""
         screen = self.last_screenshot
         if self.at_screen(screen, AURA_REPLACE_CONFIRM_SCREEN):
             return self.round_success('替换确认弹窗在场,交回主循环处理弹窗', wait=0.5)

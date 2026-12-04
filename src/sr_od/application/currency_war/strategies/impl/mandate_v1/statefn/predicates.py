@@ -1,13 +1,6 @@
-"""板面/目标线谓词(目标线 K/零重叠)+ 卖出资格物理谓词。
-
-目标线 K 的在产实现:终局成员集(core ∪ shared,成员集单一源 =
-cw_comps.Comp.members;口径 = skill strategy/12_line_and_intention.md
-与 strategy-telemetry `k_members` 行)与零重叠资格。升级触发不落
-本模块——单判据三分派单一源 = criteria/levelup.upgrade_trigger。
-
-(「挂后台效果」资格谓词族 bench_effect_qualified/bench_effect_context
-已随旧评估器退役删除——统一让位优先级迭代 3.4:四处消费位整批退役,
-该维度由统一序列档 9 判定承载。)
+"""板面/目标线谓词(目标线 K/零重叠)+ 卖出资格物理谓词。目标线 K = 终局成员集(core ∪
+shared,成员集单一源 = Comp.members)与零重叠资格(口径见 skill
+strategy/12_line_and_intention.md)。升级触发不落本模块,单一源 = criteria/levelup.upgrade_trigger。
 """
 from __future__ import annotations
 
@@ -31,11 +24,8 @@ if TYPE_CHECKING:
 
 
 def line_members(comp: Comp | None) -> tuple[str, ...]:
-    """目标线 K = 阵容 的终局成员集(core ∪ shared,COMP_LIBRARY 运行时
-    可判定;线内/线外分类的基准,skill strategy/12_line_and_intention.md §2
-    与 strategy-telemetry `k_members` 行)。阵容 缺 → 空元组(零重叠全开,
-    fail 方向=可逆面默认做)。成员集单一源 = Comp.members,本函数只承载
-    None 语义与 strategies 层入口。"""
+    """目标线 K = 阵容的终局成员集(core ∪ shared,成员集单一源 = Comp.members)。
+    阵容缺(None)→ 空元组(零重叠全开,fail 方向 = 可逆面默认做)。"""
     return comp.members if comp is not None else ()
 
 
@@ -46,60 +36,26 @@ def zero_overlap(name: str, k: tuple[str, ...]) -> bool:
 
 
 def item_slot_unsellable(unit: BenchSlot) -> bool:
-    """占位件物理门(腾席卖出资格跨通道共享谓词;三通道资格循环首门)。
-
-    真值 = 备战席槽位 kind ∈ ('tome','bookcard','supply_box')
-    (观察写端按状态容器观察 kind 落位)——备战槽非角色占席物品(补给箱/星徽秘典/典籍书册等)
-    无卖出交互且无金币现值——实机采证:同参数拖拽出售,角色 9 连全卖、
-    箱零效果;宝箱面 = 4 选 1 装备面板,无金币现值、无出售项。任何星级
-    不可变现 ⇒ 恒不入腾席卖出资格集。知识基准 =
-    docs/game/currency_war/research/board_structure.md §备战栏
-    「备战槽可被非角色物品占据」。
-
-    消费位 = ``mandate.fuel_sell_candidates``(M4 燃料)/ ``criteria/sell.
-    sell_for_interest``(凑息)/ ``criteria/sell.funding_support_sell``
-    (支付变现)三通道资格循环首门,判读先于其余资格门;生产观察层
-    SIFT 不产占位件条目,sim 假环境经观察面直喂 bench——本门 = 各卖出
-    通道发出前唯一的占位件资格防线。新卖出通道必须经本谓词,禁第三处
-    kind 判定内联复制(静态测试 = sr-od-test
-    test_sell_candidates.py 占位件物理门段)。与部署侧 ``cw_deploy_logic``
-    'item_slot' 恒 held 同谓词同向(该面防误上,本面防误卖)。
-    缺省 False = 无标记形态不误伤(与部署侧同款防御读)。
+    """占位件物理门(腾席卖出资格跨通道共享):备战槽非角色占席物品(tome/bookcard/supply_box)
+    无卖出交互且无金币现值,任何星级不可变现 ⇒ 恒不入卖出资格集(实机采证见
+    docs/game/currency_war/research/board_structure.md 备战栏)。新卖出通道必须经本谓词,禁内联复制 kind 判定;缺省 False 不误伤。
     """
     return bench_slot_unit(unit) is None
 
 
 def is_unsellable_system_unit(name: str) -> bool:
-    """系统召唤单位物理门(SYSTEM_UNITS 注册单位,卖出资格跨通道共享谓词)。
-
-    真值 = 注册表系统单位段登记(现行 = 佩佩/狸小虎/狸小龙/狸职狸狸/
-    姵姵——投资策略召唤单位,恒占后排、不可拖/不可卖,数据基准 =
-    cw_chars.py SYSTEM_UNITS 人工段)。真卖出系统单位是游戏无效交互;
-    同时非购买单位若混进卖出序,实费档缺失会按中费 3 估(priority 档
-    10 概率分档),让位排序对它产生无意义键值——本门 = 场景判据件池构
-    建面唯一的系统单位防线,与 :func:`item_slot_unsellable`(占位件物
-    理门)同向互补:那面防「非角色占席」误卖,本面防「系统单位」误卖。
-    未登记名(识别残缺)不拦——按 mid-fee 估参与排序,卖出失败由上报
-    链负结果兜底。
+    """系统召唤单位物理门:真值 = cw_chars.py SYSTEM_UNITS 注册段(投资策略召唤单位,不可卖
+    ——真卖是无效交互,且混进卖出序会按中费 3 估、让位排序出无意义键值)。与
+    item_slot_unsellable 互补:那面防非角色占席误卖,本面防系统单位误卖;未登记名不拦(卖出失败由上报链兜底)。
     """
     from sr_od.application.currency_war.data.cw_chars import SYSTEM_UNIT_ROSTER
     return name in SYSTEM_UNIT_ROSTER
 
 
 def p1_blood_floor(state: GameState) -> bool:
-    """P1 濒死带域谓词(hp ≤ HP_BAND_NEAR_DEATH ∧ plane 1 ∧ 可信)。
-
-    **现行消费面 = 纯观测**(entry.py 形态⑥金滞留观测的带判定/
-    flow.py 锁生成可行性观察件共谓词)——决策面消费(血线硬地板
-    解锁包三件:经验停付让位/凑息禁令/跌破利息档批解锁)已随血线地板
-    删除链停用(11 号稿 §2 拦截层 血线地板解锁行;正典依据 口述条目 39(登记簿已退役)「HP 不作决策依据」——濒死响应 = 修经济/阵容本身)。本谓词
-    保留为观测分键的带判定读口。
-
-    判定:信任门 = ``hp_decision_trusted``(kernel 单一源;不可信帧/
-    hp 无值帧 fail 向不判线);位面域 = 仅 plane 1(P2+ 半边 =
-    :func:`p2_blood_floor`,两域互补且不交);阈值常量单一源 =
-    ``lambda_death.HP_BAND_NEAR_DEATH``(血带结构基准,禁本处字面量
-    第二份)。
+    """P1 濒死带域谓词(hp ≤ HP_BAND_NEAR_DEATH ∧ plane == 1 ∧ hp 可信),现行消费面 = 纯观测
+    (观测分键的带判定读口,不作决策依据)。不可信帧/hp 无值帧 fail 向不判线;P2+ 半边 =
+    p2_blood_floor,两域互补不交;阈值单一源 = lambda_death.HP_BAND_NEAR_DEATH,禁字面量第二份。
     """
     from sr_od.application.currency_war.kernel.cw_discipline_rules import (
         hp_decision_trusted,
@@ -118,20 +74,9 @@ def p1_blood_floor(state: GameState) -> bool:
 
 
 def p2_blood_floor(state: GameState) -> bool:
-    """P2 濒死带域谓词(与 p1_blood_floor 同构的 P2+ 半边)。
-
-    **现行消费面 = 纯观测**(flow.py 锁生成可行性观察件的 boss 濒死
-    死区分键 / entry.py 形态⑥金滞留观测的带判定)——决策面消费
-    (解锁包三件:M3 停付让位/凑息禁令/濒死解锁)已删除(随血线地板删除链;
-    11 号稿 §2 拦截层 血线地板解锁行),本谓词保留为观测分键的
-    带判定读口,不再有解锁包合成口(原 ``p2_blood_floor_unlock``
-    随决策消费面消亡)。
-
-    判定(同构不同域,与同族 p1 谓词镜像):
-    - 信任门 = ``hp_decision_trusted``(kernel 单一源,同 p1);
-    - 位面域 = plane ≥ 2(与 p1 的 plane==1 互补且不交);
-    - 阈值常量单一源 = ``lambda_death.HP_BAND_NEAR_DEATH``(血带结构
-      基准,禁本处字面量第二份)。
+    """P2+ 濒死带域谓词(plane ≥ 2,与 p1_blood_floor 同构同阈、互补不交),现行消费面 = 纯观测
+    (观测分键的带判定读口,不作决策依据)。信任门 = hp_decision_trusted(不可信帧 fail 向
+    不判线);阈值单一源 = lambda_death.HP_BAND_NEAR_DEATH,禁字面量第二份。
     """
     from sr_od.application.currency_war.kernel.cw_discipline_rules import (
         hp_decision_trusted,
@@ -151,33 +96,17 @@ def p2_blood_floor(state: GameState) -> bool:
 
 def t5_p1_false(gold: int, spend: int, rounds: int, net_income: int,
                 cap_resolved: int) -> bool:
-    """T5 未锁定止血买的结构判据支撑谓词(判据 = loss_exact 现算,
-    不按任何帧集清单)。
-
-    ``L(g,c,R_全局,Ī,cap) == 0`` ⟺ P1 假 ⟺ 该帧出否决域(D =
-    P1∧P2∧P3 恒假;P1/P2/P3 系函数名承袭的历史谓词名)——无需 E_rev、无需 V_deploy、无需 P2 分析,止血买
-    的正当性由「占用集合基数严格扩 + 全额可退可逆 + 息账零损」三结构量
-    的支配论证独立承载(仅作「有比没有强」接受
-    形态的已登记先例,适用范围限定同节)。判据全为注册表派生量,零 hp/胜率/
-    掉血先验/板面评分消费——不在 00_framework §3 硬闸门适用范围,无开关。
-
-    ``net_income`` 形参 = 逐节点净收入 Ī 的现算值(调用方经
-    cw_economy.net_income 供给;非 i_bar 常量,命名随 cw_economy
-    docstring 术语口径)。边界:cap=0(买断制)局 L≡0 ⇒ 全帧 P1 假
-    ⇒ T5 全开,方向安全;P1 真帧(现算 L>0)结构层
-    不发出,落行为层挂起(V_deploy 候用户逐项授权,宪法硬闸,禁自裁)。
+    """T5 未锁定止血买结构判据支撑:L(...) == 0 ⟺ 该帧出否决域(D = P1∧P2∧P3 恒假;P1/P2/P3 系
+    历史谓词名承袭);判据全为注册表派生量,零 hp/胜率先验消费。net_income = 逐节点净收入
+    Ī 现算值(调用方经 cw_economy.net_income 供给);cap=0 局 L≡0 ⇒ T5 全开方向安全;P1 真帧结构层不发出。
     """
     return loss_exact(gold, spend, rounds, net_income, cap_resolved) == 0
 
 
-# ===== 前窗/零成型谓词族(设计权威版本 =
-# 11 号稿 §3.1 前窗行)=====
+# ===== 前窗/零成型谓词族 =====
 
-#: 零战斗节点词集(节点表查表的战斗性判定的非战斗半边):生产表中文词
-#: (就地展开;原 ``P1_NODE_TEMPLATE`` 词表/``tools/cw_node_validate`` 校验器
-#: 已随死代码清偿移除)+ 英文词;英文半边的单一源 =
-#: kernel cw_line_switch._ZERO_LOSS_NODE_KINDS 同集(此处展开因该常量
-#: 为模块私有,战斗性判定需中英并集,勿再散落第三份)。
+# : 零战斗节点词集 = 生产表中文词 + 英文词(战斗性判定的非战斗半边)。英文词与 kernel
+# : cw_line_switch._ZERO_LOSS_NODE_KINDS 同集,因其模块私有就地展开,勿再散落第三份。
 _FRONT_NONCOMBAT_NODES: frozenset[str] = frozenset(
     {'reward', 'supply', '奖励', '补给'})
 
@@ -190,22 +119,9 @@ def front_window_table_ready(gs: GameState) -> bool:
 
 
 def front_window_frame(state: GameState) -> bool:
-    """P1 前窗备战帧谓词(v3 面①;位面参数化 = 节点表查表定义,禁位面
-    字面量,01 §8-1)。
-
-    语义 = plane==1 ∧ 当前轮 ≤ 首个战斗节点槽位(前窗 = 首战前窗,含
-    首战备战帧——v3 面①(b)「r3 备战帧上」的 r3 即查表产物,P1 众数
-    表下 = 第 3 轮)。节点表单一源 = ``gs.node_books.plane_node_table``
-    (开局帧实读槽序;唯一写端 = cw_screen_prep_observer.store_plane_table 每
-    位面首帧写,读端同源先例 = cw_plane_table.nodes_of_plane);位面
-    基准 = ``node_books.plane_node_table_plane``(防旧表滞留跨位面误
-    读);战斗性判定 = 槽词不在 ``_FRONT_NONCOMBAT_NODES`` 零战斗词集
-    (中英并集,出处见常量注)。
-
-    fail-closed 边界:表缺/基准不符 ⇒ False(前窗行为不发生 = 现行为),
-    调用方分键 ``p90_front_table_missing`` 暴露;表全为零战斗词(脏表,
-    每位面必有战斗的结构下退化域)⇒ 静默 False **不落分键**(审查
-    H4 修:暴露主张收窄至表缺/基准不符两支)。
+    """P1 前窗备战帧谓词:plane==1 ∧ 当前轮 ≤ 首个战斗节点槽位(前窗含首战备战帧);节点表现读
+    gs.node_books.plane_node_table(位面基准 plane_node_table_plane 防旧表跨位面误读),战斗性 =
+    槽词不在 _FRONT_NONCOMBAT_NODES。fail-closed:表缺/基准不符 ⇒ False(分键 p90_front_table_missing);全零战斗词脏表 ⇒ 静默 False 不落分键。
     """
     plane = plane_of(state)
     round_num = round_num_of(state)
@@ -226,19 +142,9 @@ def front_window_frame(state: GameState) -> bool:
 
 
 def zero_form_frame(deployed: list) -> bool:
-    """零成型帧谓词(适用范围 e=0;谓词原文 = per-体系
-    ``board_factions[s] < 羁绊注册表[s].tiers[0]``,V4.4 希儿系复合判据
-    已随希儿系退役删除)。
-
-    体系集 = TRANSITION_TRAITS 同注册表派生式——SYSTEM_CARDS ×
-    羁绊注册表(trait_by_name) tiers[0](strategies→knowledge 非法桶边
-    故本地同式派生,零漂移契约同款:同一注册表派生不存在字面双源,
-    禁写字面阈值;v4.7 换赛季后派生自动收窄至沿用档 DOT 卡——V4.4
-    希儿系复合判据〔kernel ``seele_system_formed``〕随希儿掉出角色
-    注册表退役)。板面计数 = 已上场全羁绊计数(kernel
-    ``deployed_bond_counts`` 单一源,bench 持有不计——激活档是板面档)。
-    ``engines_count`` 为体系合计标量,禁作 per-体系谓词(设计轮一低
-    8③ 口径),本函数逐体系比较。
+    """零成型帧谓词:per-体系 board_factions[s] < 羁绊注册表[s].tiers[0];体系集 = SYSTEM_CARDS ×
+    羁绊注册表 tiers[0] 本地同注册表派生(禁写字面阈值)。板面计数 = deployed_bond_counts
+    单一源(bench 持有不计,激活档是板面档);engines_count 是体系合计标量,禁作 per-体系谓词。
     """
     from sr_od.application.currency_war.data.cw_traits_data import (
         trait_by_name,
@@ -261,15 +167,9 @@ def zero_form_frame(deployed: list) -> bool:
 
 
 def advances_four_system(name: str) -> bool:
-    """体系推进件判定(零成型帧排序层前移对象;方向级背书,
-    非金量纲、不构成支出放行)。
-
-    推进件 = 角色羁绊标签命中体系键(SYSTEM_CARDS × 羁绊注册表同注册表
-    派生,zero_form_frame 同源注释)。零成型帧上全部体系 < tiers[0],
-    任一体系成员买入都单调推进激活进度。
-    (V4.4 希儿系贡献件分支〔kernel ``is_seele_system_member``:希儿本人
-    + 量子/贝放大器〕随希儿系退役删除——两放大器羁绊消失、希儿掉出
-    角色注册表,纯标签命中即 v4.7 数据下的完整语义。)
+    """体系推进件判定:角色羁绊标签命中体系键(SYSTEM_CARDS × 羁绊注册表派生,同
+    zero_form_frame);零成型帧上全部体系 < tiers[0],任一体系成员买入都单调推进激活进度。
+    方向级判定,非金量纲、不构成支出放行。
     """
     if not name:
         return False

@@ -1,24 +1,8 @@
-"""货币战争 通用插件注册表(判断层,手编;C4 契约)。
-
-**建库基准(leader 裁决,防名单迭代残留)**:单卡名单取
-「组件元素与插件」深度研读笔记 的
-**三B 节(单卡插件名单定稿,用户裁定纯效果序)**;小羁绊名单取
-**三C 节(小羁绊名单定稿)**——即文档内**最晚定稿节**。
-勿从旧节(三/三A/插件池数据定级版)取名单——旧节名单已被后续定稿
-推翻(椒丘/巡海游侠1 出池即例)。
-
-定位(comp_elements 三·二):通用插件 = 小羁绊(2-3 人凑一档)与单卡(1 人即生效),
-不限费用,判据「占用少的槽位发挥作用」(槽位效率)。它是**不属于任何一套最终阵容骨架**
-的公共资源层,填充台阶间空位;可回收(正料到位卖出近无损)。
-
-**互补不重叠(唯一硬规则)**:插件身份是「在当前这套阵容里不是骨架」——同一张卡在
-A 套是插件、在 B 套是正料,完全正常。``majority_lines`` 字段承载线内身份标注
-(已是骨架的家族/套——插件身份不在这些线成立,非踢出);过半线刷新走**单一写入口**
-(流派统计刷新动作同时改本表 majority_lines 与对应阵容的 ``faction_reqs``
-加分层,不做两处可独立编辑的开关——防双源)。
-
-消费方:decision_v2 层1 插件买门、C3 fill_gap 空位规则
-(能开新档 > 单卡效果 > 散件)、禁用表查表(买门拒绝 reason 带 matrix 键)。
+"""货币战争 通用插件注册表(判断层,手编)。
+通用插件 = 小羁绊(2-3 人凑一档)与单卡(1 人即生效),是不属于任何一套最终阵容骨架的
+公共资源层,填充台阶间空位;可回收(正料到位卖出近无损)。
+硬规则:插件身份 = 「在当前这套阵容里不是骨架」——同一张卡在 A 套是插件、在 B 套是正料,
+完全正常;``majority_lines`` 字段承载线内身份标注。
 """
 from __future__ import annotations
 
@@ -28,18 +12,10 @@ from dataclasses import dataclass, field, replace
 @dataclass(frozen=True)
 class PluginEntry:
     """一个通用插件(单卡或小羁绊)的注册条目。
-
-    - ``plugin_id``:稳定 id(单卡=角色规范名;小羁绊=<羁绊名><档位>);
-    - ``kind``:'unit'(单卡)| 'small_faction'(小羁绊);
-    - ``tier``:'T1'(稀缺职能)/ 'T2'(标准增益)/ 'T3'(条件件·对症才买)
-      ——单卡分界=T1/T2 职能稀缺性、T3 稳定性差/条件触发(三B);小羁绊分界=
-      效果给谁(三C:全队通用/混合型/队员口径);
-    - ``effect_scope``:'team'(全队通用)| 'member'(队员口径)| 'char'(角色特定);
-    - ``majority_lines``:线内身份标注——该插件的全部**过半线家族列表**
-      (过半线统计搬运,完整列表;单一写入口同步见文件尾);
-      单卡条目从 ``W16_MAJORITY_LINES`` 程序同步(单一写入口),小羁绊
-      条目手注(三C 口径);家族键 = ``cw_comps.V2_FAMILIES``;
-    - ``source``:证据指针(comp_elements_and_plugins 三B/三C 定稿节)。
+    - plugin_id:稳定 id(单卡 = 角色规范名;小羁绊 = <羁绊名><档位>);kind:'unit' | 'small_faction';
+    - tier:'T1'(稀缺职能)/'T2'(标准增益)/'T3'(条件件·对症才买);effect_scope:'team'(全队)/'member'(队员口径)/'char'(角色特定)
+    - majority_lines:过半线家族列表(单卡由 W16_MAJORITY_LINES 程序同步,小羁绊手注;家族键 = cw_comps.V2_FAMILIES);
+    - source:证据指针(出处文本)。
     """
     plugin_id: str
     kind: str                                  # 'unit' | 'small_faction'
@@ -49,7 +25,7 @@ class PluginEntry:
     source: str = ''
 
 
-# ===== 单卡插件(22 张;三B 定稿 v3 纯效果序)=====
+# ===== 单卡插件 =====
 # T1=职能稀缺(有没有第二家能给同样效果);T2=标准增益(内部按强度);T3=条件件/对症才买。
 # 不进池:线核心 carry / 独立羁绊绑死件(昔涟/布洛妮娅)/ 开拓者双形态(形态字段疑混待核)。
 _UNIT_PLUGINS: tuple[PluginEntry, ...] = (
@@ -59,9 +35,8 @@ _UNIT_PLUGINS: tuple[PluginEntry, ...] = (
     PluginEntry("瓦尔特", "unit", "T1", "team", frozenset({"姬子列车"}),
                 source="三B T1:推条+延后倒计时;姬子A 反震流必拿(时间死穴解药)"),
     PluginEntry("银狼", "unit", "T1", "team", source="三B T1:全体降防"),
-    # plugin_id 必须是注册表规范名「银狼」(cw_chars.CHARACTERS 键,
-    #   与升费链 carry「银狼LV.999」是两个条目)——非规范名不在 CHARACTERS,
-    #   买门按名匹配永不命中(PluginEntry docstring 承诺单卡=角色规范名)。
+    # plugin_id 必须是注册表规范名「银狼」(与升费链 carry「银狼LV.999」是两个条目):
+    # 非规范名不在 CHARACTERS,买门按名匹配永不命中
     PluginEntry("花火", "unit", "T1", "team", source="三B T1:拉条+产战技点"),
     PluginEntry("星期日", "unit", "T1", "team", source="三B T1:拉条+能量+蒙福者"),
     # --- T2 标准增益(7)---
@@ -86,11 +61,9 @@ _UNIT_PLUGINS: tuple[PluginEntry, ...] = (
     PluginEntry("杰帕德", "unit", "T3", "team", source="三B T3(盾系→万敌禁用)"),
 )
 
-# ===== 小羁绊插件(15 个;三C 定稿版)=====
-# T1 全队通用(仅 3)/T2 混合型+双向效果/T3 队员口径(只 buff 本羁绊成员,对症才碰);
-# 另有角色特定型 2 个。出池:巡海游侠1(自 buff 不给全队,「槽位效率最高」作废);
-# DOT2 归体系卡(P1 层);独立羁绊 7 个绑死单卡,不进池。
-# 注:名单共 15 个,与三C T3 定稿名单对齐(测试 smalls==15)。
+# ===== 小羁绊插件 =====
+# T1 全队通用 / T2 混合型+双向效果 / T3 队员口径(只 buff 本羁绊成员,对症才碰);另有角色特定型 2 个。
+# 不进池:巡海游侠1(自 buff 不给全队)/ DOT2(归体系卡 P1 层)/ 独立羁绊 7 个(绑死单卡)。
 _SMALL_FACTION_PLUGINS: tuple[PluginEntry, ...] = (
     # --- T1 全队通用(3)---
     PluginEntry("列车2", "small_faction", "T1", "team", source="三C T1:撞击+20% 全体强度"),
@@ -113,9 +86,8 @@ _SMALL_FACTION_PLUGINS: tuple[PluginEntry, ...] = (
     PluginEntry("公司2", "small_faction", "T3", "member", source="三C T3:混合型(同上)"),
     PluginEntry("击破2", "small_faction", "T3", "member", frozenset({"黄泉减益"}),
                 source="三C T3;黄泉线 58% 升格候选(加分层登记)"),
-    # 圣杯2(三C T3 定稿成员):效果=命运圣杯 2 档开祈愿试炼任务链
-    # (产出 Archer;comp_elements 三·4 圣杯任务系统)。
-    # majority_lines 不标:圣杯双C 两线它是主档骨架(档 0 命运圣杯 3),插件身份不在该线成立。
+    # 效果 = 命运圣杯 2 档开祈愿试炼任务链(产出 Archer);
+    # majority_lines 不标:圣杯双C 两线它是主档骨架,插件身份不在该线成立
     PluginEntry("圣杯2", "small_faction", "T3", "member",
                 source="三C T3 定稿(15 件全落);命运圣杯 2 档开祈愿试炼任务链,队员口径对症才碰"),
     # --- 角色特定型(按交集逻辑用;三C)---
@@ -123,13 +95,9 @@ _SMALL_FACTION_PLUGINS: tuple[PluginEntry, ...] = (
     PluginEntry("盛会之星2", "small_faction", "T3", "char", source="三C 角色特定:逐角色条款(巨星绑定)"),
 )
 
-# ===== 过半线统计(线内身份标注单一源)=====
-# 来源:深度研读报告 A2(过滤②,N=809 帖
-# v4.4+沙盒过滤口径)——「某线出现率 ≥50%」的家族键集合(V2_FAMILIES;绯英/银狼
-# 两线同归欢愉族 → 家族键去重后计数少于线数)。**数据搬运非新统计**。
-# 覆盖:8 张骨架件(≥3 线过半;千冶·刃/开拓者·记忆不在插件池——骨架身份,
-# 但跨线骨架派生 CROSS_LINE_SKELETON 需要它们的过半数据)+ 4 张边界卡
-# (恰 2 线过半且全局 ≥15%,研读报告 A2 边界组;开拓者·欢愉两线同族 → 1 键)。
+# ===== 过半线统计 =====
+# 每名 → 「某线出现率 ≥50%」的家族键集合;来源:深度研读报告(N=809 帖,v4.4+沙盒过滤口径)。
+# 家族键去重(绯英/银狼同归欢愉族 → 计数少于线数);含插件池外的名字(千冶·刃等,跨线骨架派生要用)。
 W16_MAJORITY_LINES: dict[str, frozenset[str]] = {
     # --- 8 张骨架件(A2 表)---
     '瓦尔特': frozenset({'姬子列车', '黄泉减益', 'DOT卡芙卡', '欢愉族',
@@ -152,16 +120,9 @@ W16_MAJORITY_LINES: dict[str, frozenset[str]] = {
 
 
 def cross_line_skeleton() -> tuple[str, ...]:
-    """跨线骨架名单派生(strategy_v4 点0 弱意向囤货集)。
-
-    规则(研读报告 A2 口径,数据源 = W16_MAJORITY_LINES):
-    - **≥3 线过半**(家族键数 ≥3)→ 骨架件(8 张);
-    - **恰 2 家族过半的边界卡**,排除「过半线中以它为 carry 的线级定义件」
-      (carry 名读口 = ``cw_comps.carry_anchor``;姬子·启行 = 姬子线 carry,
-      该线采购本就含它,无跨线信息)→ 双身份 2 张(三月七/藿藿;开拓者·欢愉
-      两线同族 1 键,天然不进边界)。
-
-    派生结果与原手写 10 名快照一致(cw_intention 测试;不等 = 数据错)。
+    """跨线骨架名单派生,数据源 = W16_MAJORITY_LINES:家族键数 ≥3 → 骨架件;
+    恰 2 家族过半的边界卡也进,但排除「过半线中以它为 carry 的线级定义件」
+    (该线采购本就含它,无跨线信息)。
     """
     from sr_od.application.currency_war.kernel.cw_comps import (
         COMP_LIBRARY,
@@ -177,10 +138,8 @@ def cross_line_skeleton() -> tuple[str, ...]:
 
 PLUGIN_LIBRARY: dict[str, PluginEntry] = {p.plugin_id: p for p in (*_UNIT_PLUGINS, *_SMALL_FACTION_PLUGINS)}
 
-# 单卡插件的 majority_lines 与过半线统计表**程序同步**
-# (单一写入口——过半线刷新只改 W16_MAJORITY_LINES,上方的字面量
-# 被全集覆盖;小羁绊插件的 majority_lines 仍手注[三C 口径,无单卡
-# 统计])。测试交叉核对两侧一致。
+# 单卡插件的 majority_lines 由下方代码从 W16_MAJORITY_LINES 覆盖(过半线刷新只改这张表);
+# 小羁绊插件的 majority_lines 手注,不走这张表
 
 PLUGIN_LIBRARY.update({
     p.plugin_id: replace(p, majority_lines=W16_MAJORITY_LINES[p.plugin_id])

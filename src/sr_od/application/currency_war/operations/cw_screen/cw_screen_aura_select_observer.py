@@ -1,12 +1,5 @@
-"""主角光环选择画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
-
-模块级函数 :func:`observe_aura_select_screen` 是识别的底层函数——画面 op(``CwScreenAuraSelect``,同目录
-cw_screen_aura_select.py)与画面观察器(``analyze_screen`` 在主角光环选择画面上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_aura_select_obs``(``read_aura_select_frame``);
-本函数负责编排,和把读数写进状态容器。
-
-画面刚淡入时标志还找不到、要等一下重找的那一段是画面 op 的事,不在底层函数里:调用方给进来的必须是
-已经确认在主角光环选择画面上的那一帧。选卡、拖主角、确认是动作,也留在画面 op 的动作节点。
+"""主角光环选择画面的观察函数与画面观察器:``observe_aura_select_screen`` 是识别的底层函数,画面 op(``CwScreenAuraSelect``)与画面观察器(``analyze_screen`` 写状态的入口)调的都是它。
+读画面的代码在 ``obs/cw_aura_select_obs``(``read_aura_select_frame``);本模块负责编排与把读数写进状态容器。调用方必须给已确认在本画面上的那一帧(画面刚淡入的等待归画面 op);选卡、拖主角、确认等动作也留在画面 op。
 """
 from __future__ import annotations
 
@@ -121,36 +114,9 @@ def observe_aura_select_screen(
         *,
         session: StrategySession | None,
 ) -> AuraSelectObservation:
-    """从一张主角光环选择画面截图读出全部读数,并写进状态容器。
-
-    画面 op 与画面观察器(``analyze_screen`` 在主角光环选择画面上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
-    调用方必须给已经确认在主角光环选择画面上的那一帧:本函数不等画面、不停光标、不截图、不点击。
-
-    它做两步:
-
-    1. 认一遍:调 :func:`read_aura_select_frame` 读这一帧的全部读数(左右卡名 + 归一 + 光环卡中心
-       + 预览槽拖拽源点 + 中央主角槽角色;后台格数按对局状态 ``back_layout`` 选布局档)。
-    2. 上报:名字没读到 / 对不上名单 / 光环卡或预览槽区域没建档 → 什么都不写,交回失败(错名写进状态会
-       一路传到选卡记账;bot 的画面 op 收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——
-       ``session`` 不为空时调 ``report_screen_aura_select_obs``:光环名(名单里的规范名)写
-       ``aura_select_opts``,被选中的卡位写 ``aura_selected_slot``,中央主角槽角色写
-       ``aura_protagonist``(空槽明确写空)。中央槽的读数
-       不进失败门:槽区域没建档 / 有卡没认出只让这一项不写,光环名照常上报。坐标不上报:卡中心与
-       预览槽是固定建档几何,bot 动作直接读画面档(备战部署同口径),给 agent 的坐标走 ``extras``。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-
-    Returns:
-        观察载体:读数、上报用的载荷。名字没读到看 ``names_unread``,对不上名单看 ``names_unlisted``,
-        光环卡区域没建档看 ``centers_missing``,预览槽区域没建档看 ``slots_missing``。
+    """从一张主角光环选择画面截图读出全部读数并写进状态容器;画面 op 与 ``analyze_screen`` 画面观察器共用这一个识别底层。
+    调用方必须给已确认在本画面上的那一帧:本函数不等画面、不停光标、不截图、不点击。名字没读到 / 对不上名单 / 区域没建档 = 什么都不写交回失败;中央主角槽读数不进失败门(没认出只让该项不写)。
+    历史图按「没有对局上下文」处理:读数照出,一步都不写。失败诊断看 ``names_unread`` / ``names_unlisted`` / ``centers_missing`` / ``slots_missing``。
     """
     if session is not None and not frame_is_live():
         session = None
