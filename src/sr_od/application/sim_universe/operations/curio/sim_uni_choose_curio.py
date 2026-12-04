@@ -69,14 +69,6 @@ class SimUniChooseCurio(SrOperation):
         self.first_screen_check: bool = True  # 是否第一次检查画面状态
 
     def handle_init(self) -> OperationRoundResult | None:
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         self.first_screen_check = True
         self.choose_curio_time: float | None = None  # 点确认选择的时间(转场等待窗口起点)
 
@@ -186,12 +178,9 @@ class SimUniChooseCurio(SrOperation):
     @operation_node(name='确认后等待结束', node_max_retry_times=20)
     def _check_after_confirm(self) -> OperationRoundResult:
         """
-        选择确认后 轮询等待画面离开【选择奇物】再退出(与祝福的等待结束同构)。
-        本 op 只负责一次选择:确认后 title 在 3s 内消失=选择生效;3s 仍在=
-        选择未生效或连续奇物页,返回 STATUS_STILL_CURIOS 交上层分派再起一轮。
-        确认后的页面收起+转场期为黑屏模糊帧,OCR 读不出(实证:''/i/Si 类乱码
-        连续多轮)——等待而非失败。转场期点空白落空无害,保留原点击防页面残留。
-        :return:
+        选择确认后 轮询等待画面离开【选择奇物】:title 在 3s 内消失 = 选择生效;
+        3s 仍在 = 选择未生效或连续奇物页,返回 STATUS_STILL_CURIOS 交上层分派再起一轮。
+        转场期页面收起画面为黑屏模糊帧,OCR 读不出,等待而非失败。
         """
         screen = self.last_screenshot
         state = sim_uni_screen_state.get_sim_uni_screen_state(
@@ -245,14 +234,6 @@ class SimUniDropCurio(SrOperation):
         self.skip_first_screen_check: bool = skip_first_screen_check  # 是否跳过第一次的画面状态检查 用于提速
 
     def handle_init(self) -> OperationRoundResult | None:
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         self.first_screen_check = True  # 是否第一次检查画面状态
         self.curio_cnt_type: int = 3  # 奇物数量类型 3 2 1
 
@@ -409,8 +390,8 @@ class SimUniDropCurio(SrOperation):
         if op_result.success:
             return self.round_success()
         else:
-            # 只有2个奇物的时候，使用3个奇物的第1个位置 可能会识别到奇物(名字位置重叠) 这时候点击第1个位置是会失败的
-            # 所以每次重试 curio_cnt_type-=1 即重试的时候 需要排除调3个奇物的位置 尝试2个奇物的位置
+            # 只有 2 个奇物时按 3 奇物的第 1 个位置识别会因名字位置重叠而点击失败,
+            # 重试时 curio_cnt_type-=1:排除 3 奇物的位置,改试 2 奇物的位置。
             self.curio_cnt_type -= 1
             if self.curio_cnt_type > 0:
                 return self.round_success(status=SimUniDropCurio.STATUS_RETRY)
