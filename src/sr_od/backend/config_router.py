@@ -257,9 +257,8 @@ def _trailblaze_power_item_from_dict(data: dict) -> object:
 
 
 def _trailblaze_power_validate_item(ctx: 'SrContext', item: object) -> str | None:
-    # mission_id 可解析性由 add_plan_item 校验(需 guide_data,与 init_plan_list 同源);
-    # 这里只做数值边界,提前拦截明显的坏参数。
-    # plan_times=0 是合法语义 = 该项不排产(负责人裁定:周本急刷时其余项置 0 禁用);
+    # mission_id 可解析性由 add_plan_item 校验(需 guide_data),这里只做数值边界,提前拦截明显的坏参数。
+    # plan_times=0 是合法语义 = 该项不排产(周本急刷单项时其余项置 0 禁用);
     # run_times ≤ plan_times 保证「run_times < plan_times 为未完成」的跳过判定不被破坏。
     if not item.mission_id:  # type: ignore[attr-defined]
         return 'mission_id 不能为空'

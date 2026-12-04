@@ -1,20 +1,7 @@
-"""虚构叙事完整挑战(组合 op):编队选人 → 战意效果与荒腔走板装配 → 进入故事 →
-节点战斗推进 → 结算返回。
-
-子 op 按职责拆分(与末日幻影同构的组合模式):
-
-- :class:`team_fill.TlPfTeamFillOp` 编队选人:清空两行 + 按目标填 8 人;
-  起点 = 虚构叙事-编队,终点 = 编队屏(已填满)。
-- :class:`buff_equip.TlPfBuffEquipOp` 增益装配:左栏战意效果单选 + 两行
-  荒腔走板弹窗三选一装配;起点 = 编队屏(已填人),终点 = 编队屏(已装配)。
-- :class:`battle.TlPfBattleOp` 节点战斗推进:进入故事 → 关卡简报关闭 →
-  前进+秘技+开战 → 战斗等待 → 结算返回;起点 = 编队屏(已装配),终点 = 虚构叙事选关。
-- :class:`TlPureFictionChallengeOp` 组合:入口多态 → 选人 → 装配 → 战斗推进。
-
-前置:``GotoTreasuresLightward(TLMode.PURE_FICTION)`` 到虚构叙事选关 → 点目标
-关卡纸鹤进编队屏后调用本 op(本 op 不做选关→编队的跳转)。
-
-交互模型详见各子 op 模块 docstring(编队选人 / 增益装配 / 节点战斗)。
+"""虚构叙事完整挑战(组合 op):编队选人 → 增益装配 → 节点战斗推进 → 结算返回,
+子 op 按职责拆分(TlPfTeamFillOp / TlPfBuffEquipOp / TlPfBattleOp,与末日幻影同构),
+各子 op 交互模型见其模块 docstring。前置:GotoTreasuresLightward(TLMode.PURE_FICTION)
+到虚构叙事选关 → 点目标关卡纸鹤进编队屏后调用(本 op 不做选关→编队的跳转)。
 """
 from __future__ import annotations
 

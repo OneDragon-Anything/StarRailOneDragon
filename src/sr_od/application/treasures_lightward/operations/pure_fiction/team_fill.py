@@ -1,17 +1,8 @@
 """虚构叙事编队选人(清空两行 + 按目标填 8 人;落位回验驱动)。
-
-模式与末日幻影填充循环(``apocalyptic_shadow.challenge``)同款 —— 均从同一轮死循环排查沉淀:
-锚驱动列表识别 / 跳过已落位目标(**点击已在编队中的角色 = 将其移除**,不移除
-会在搜索时把已填角色点掉) / 页签名集合到底判定 / 点卡带 press_time。
-
+点击已在编队中的角色 = 将其移除,搜索时必须跳过已落位目标(不移除会把已填角色点掉)。
 前置 = 虚构叙事-编队屏(选关点关卡纸鹤进入,本 op 不做跳转)。
-交互模型(当期虚构叙事,游戏内期名「取象为文」):
-- 编队屏两行×4 槽,每行对应战斗的一个节点;点槽位 = 展开左栏角色列表 + 选中
-  该行(白框);点角色卡 = 加入当前选中行的下一个空槽;
-- PF 的垃圾桶只清「当前选中行」,非全清(与忘却之庭编队屏的全清语义不同);
-- 行选中守卫:点卡落在「当前选中的行」,点卡前必须显式点目标行槽位确保选中;
-  列表展开态下直接点另一行槽位的选中切换不可靠(实测行为) → 收起列表后
-  点目标行槽位(一步展开+选中)。
+交互模型:两行×4 槽,每行对应一个战斗节点;点槽位 = 展开左栏角色列表 + 选中该行(白框);
+点角色卡 = 加入当前选中行的下一个空槽;PF 垃圾桶只清「当前选中行」非全清;展开态跨行点槽位选中不可靠,须收起后点目标行槽位。
 """
 from __future__ import annotations
 
@@ -73,10 +64,8 @@ class TlPfTeamFillOp(SrOperation):
     @operation_node(name='清空编队', is_start_node=True, node_max_retry_times=8)
     def _clear_teams(self) -> OperationRoundResult:
         """确认在编队屏并逐行清空(点行槽位选中 → 点垃圾桶,两行各一次)。
-
-        ⚠️ PF 的垃圾桶只清「当前选中行」,非全清——仅点一次时行 2 残留成员从
-        列表隐藏,填充将找不到目标;与忘却之庭编队屏的全清语义不同。清空幂等,
-        对空行无副作用;点完直接 success 转入填充循环。"""
+        ⚠️ PF 的垃圾桶只清「当前选中行」非全清——只点一次时行 2 残留成员从列表隐藏,
+        填充将找不到目标;清空幂等,对空行无副作用。"""
         screen = self.last_screenshot
         if not (self.round_by_find_area(screen, _TEAM_SCREEN, '标题-虚构叙事行').is_success
                 and self.round_by_find_area(screen, _TEAM_SCREEN, '标题-编队行').is_success):
@@ -95,10 +84,8 @@ class TlPfTeamFillOp(SrOperation):
     @operation_node(name='填充循环', node_max_retry_times=160)
     def _fill_loop(self) -> OperationRoundResult:
         """逐行逐角色填充:行选中守卫 → 读行成员回验落位 → 回顶 → 逐页找目标 → 点卡。
-
-        落位回验是推进的唯一依据(点卡可能不落位):目标出现在行成员里才推进
-        游标,否则重找重点同一目标。行选中守卫:点卡落在「当前选中的行」,
-        点卡前必须显式点目标行槽位确保选中。"""
+        落位回验是推进的唯一依据(点卡可能不落位):目标出现在行成员里才推进游标,
+        否则重找重点同一目标。"""
         image = self.last_screenshot
         if self._row_idx >= len(self.teams):
             # 全部落位:收起左栏列表,交装配环节
@@ -149,8 +136,7 @@ class TlPfTeamFillOp(SrOperation):
 
         cells = read_character_cells_by_level(self.ctx, image)
 
-        # 回顶 = 固定大幅快拖 3 次,不验证到位(列表天然止于顶部,拖过头无副作用;
-        # 定案与实现同 apocalyptic_shadow.challenge._return_to_top)
+        # 回顶 = 固定大幅快拖 3 次,不验证到位(列表天然止于顶部,拖过头无副作用)
         if self._need_top:
             for _ in range(3):
                 self.ctx.controller.drag_to(

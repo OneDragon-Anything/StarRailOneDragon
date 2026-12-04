@@ -190,10 +190,8 @@ class RunSlot:
         self.failed_node: str | None = None
         self.future: Future | None = None
         self.current_op: Operation | None = None
-        # 最近一次 _start 拒绝的原因;None = 拒绝源于本进程已有运行(历史语义)。
-        # 跨进程窗口占用与本进程已有 run 须可区分(2026-08-24 双进程交替操作事故
-        # 的排查教训:笼统的「已有运行在进行中」把排障引向错误进程),受理成功时
-        # 清空。start 类入口经 run_refusal_response(HTTP dict)/ run_refusal_error(MCP 异常)消费。
+        # 最近一次 _start 拒绝的原因;None = 拒绝源于本进程已有运行。
+        # 跨进程窗口占用与本进程已有 run 须可区分,受理成功时清空。
         self.last_refusal_reason: str | None = None
 
     def is_running(self) -> bool:
@@ -246,10 +244,9 @@ class RunSlot:
                 # 响应回落「已有运行在进行中」历史文案(每次拒绝只记自己的因)。
                 self.last_refusal_reason = None
                 return False, None                         # 单跑道:已在跑就拒(拒绝路径不刷新配置)
-            # 跨进程窗口占用探测:本槽空闲但游戏窗口被他进程驱动时,受理前即拒
-            # (2026-08-24 双进程交替操作事故)。权威判定仍在运行门
-            # (ApplicationRunContext.start_running 真实取锁),此处是快速拒绝的
-            # 提示层;探测存在竞态窗口,竞态漏过时由运行门兜住、运行快速失败。
+            # 跨进程窗口占用探测:本槽空闲但游戏窗口被他进程驱动时,受理前即拒。
+            # 权威判定仍在运行门(start_running 真实取锁),此处只是快速拒绝的提示层;
+            # 探测有竞态窗口,漏过时由运行门兜住、运行快速失败。
             blocker = window_run_mutex.describe_window_blocker(self._ctx.controller)
             if blocker is not None:
                 self.last_refusal_reason = f'游戏窗口被他进程占用({blocker})'
@@ -369,14 +366,9 @@ class RunSlot:
         except Exception as e:  # noqa: BLE001 兜底:refresh_config/run_application 等抛异常也固化,避免卡 RUNNING
             result = OperationResult(success=False, status=f'执行异常: {e}')
         finally:
-            # —— 固化终态(任何路径都执行,镜像原 RunSlot finally)——
-            # 内层再兜一层异常(2026-08-24 终态残留 bug):此前 finally 内任何一处
-            # 抛异常(候选:status=None 时 startswith / _node_name 属性链)会让 future
-            # 以异常态完成且被 executor 静默吞掉——线程回池、future done,但
-            # terminal_state 永不赋值 → /game/status 恒 running(daemon restart 守卫
-            # 被误拒),而 stop_run/新 _start 又认为无运行(sim 3 次实证 19:27/21:09/
-            # 21:58,py-spy 全线程 idle + future done + status=running 三证齐)。
-            # 兜底保证固化不变量「finally 必达」:异常时强制 FAILED + 栈留痕。
+            # —— 固化终态(任何路径都执行)——
+            # 此处任何一处抛异常会让 future 异态完成且被 executor 静默吞掉,terminal_state 永不赋值、状态恒报 running
+            # (stop_run/新 _start 又认为无运行);内层再兜一层:异常时强制 FAILED + 栈留痕。
             try:
                 _status = result.status if (result is not None and result.status) else ''
                 terminal = (RunState.SUCCESS if (result is not None and result.success)
@@ -429,10 +421,9 @@ class RunSlot:
                 return RunStatusResult(state=RunState.IDLE.value, source=source)
         # 进度句柄:op 路径读 current_op,app 路径(current_op=None)读 run_context.current_application
         progress = op if op is not None else self._ctx.run_context.current_application
-        # 沿节点挂载的子 op 下钻到最深执行层:节点执行子 op 时 node.op 就是那个
-        # 阻塞中的实例(execute 同步),一条龙顶层 app 的节点只报「跑某应用」,
-        # 查询方需要的是真正在执行的子 op 与其节点;子 op 已受理未进节点时其
-        # _current_node 为 None,下钻到该层终止,当前层仍如实返回
+        # 沿节点挂载的子 op 下钻到最深执行层:节点执行子 op 时 node.op 就是阻塞中的实例,
+        # 一条龙顶层 app 的节点只报「跑某应用」,查询方需要的是真正在执行的子 op 与其节点;
+        # 子 op 已受理未进节点时 _current_node 为 None,下钻到该层终止,当前层仍如实返回。
         while progress is not None:
             node = getattr(progress, '_current_node', None)
             if node is None or getattr(node, 'op', None) is None:
@@ -571,18 +562,9 @@ def _build_record_cmd(
         # -t 让 ffmpeg 录满自停:正常收尾写 moov trailer,产出干净 mp4。
         cmd += ['-t', str(duration)]
     else:
-        # start 模式 = kill-safe fragmented mp4。四件缺一不可(ffmpeg 7.1 gdigrab
-        # + nvenc 4K 桌面逐项实测定论),少任何一件被 kill 后都不可播:
-        # - movflags 必须是 empty_moov(带下划线的 mp4 muxer 合法 flag);误拼
-        #   emptymoov 会让 ffmpeg 在解析 movflags 时直接退出、产出 0 字节文件
-        #   (.debug/record/ 下历史 0 字节 startstop 产物即此根因);
-        # - g=fps(1 秒一个关键帧)驱动 frag_keyframe 每秒切一个 fragment——
-        #   nvenc 默认关键帧间隔太长,不强制则 fragment 迟迟不落盘;
-        # - flush_packets=1 把每个 fragment 立刻写盘,否则低码率开头会滞留
-        #   在 AVIO 缓冲里,kill 时连 ftyp+moov 都没到磁盘;
-        # - h264_nvenc 须加 delay=0:其默认 delay=INT_MAX 把编码包攒到 EOF 才
-        #   一次性吐出,mid-run kill 全部丢失(fragmented muxer 无包可切)。
-        #   libx264 无 delay 选项,传了直接报错,故仅 nvenc 携带。
+        # start 模式 = kill-safe fragmented mp4,四个参数缺一不可,少任何一件被 kill 后都不可播:
+        # empty_moov 误拼会让 ffmpeg 直接退出、产出 0 字节文件;g=fps 让 frag_keyframe 每秒切一个 fragment;
+        # flush_packets=1 把每个 fragment 立刻写盘;nvenc 须 delay=0(默认攒到 EOF 才吐包,kill 全丢;libx264 无此选项)。
         cmd += ['-g', str(fps),
                 '-movflags', '+frag_keyframe+empty_moov+default_base_moof',
                 '-flush_packets', '1']
@@ -654,12 +636,9 @@ class SrBackendContext:
         """
         self._ctx: SrContext = ctx
         self.run_slot: RunSlot = RunSlot(ctx)
-        # 画面档案写档互斥(fail-fast):同一时刻只放行一个写档调用,防并发写
-        # _od_merged.yml 全量重写互相覆盖。作用域=单次写档调用全程(校验→改内存
-        # →写分文件+merged 全量重写→reload),不只包 save 一步:save() 遍历共享
-        # 内存结构(_id_2_screen)写盘、reload 重建路由图,并发的改内存/插删画面
-        # 会让遍历炸迭代或写出交叠文件内容。MCP 与 HTTP 适配器共用同一 backend
-        # 实例,收敛层加锁两通道全覆盖;持锁方任何异常经 finally 释放,不留死锁。
+        # 画面档案写档互斥:同一时刻只放行一个写档调用,防并发写 _od_merged.yml 全量重写互相覆盖。
+        # 作用域=单次写档调用全程(校验→改内存→写分文件+merged 全量重写→reload),不只包 save 一步
+        # (并发改内存会让遍历炸迭代或写出交叠内容);MCP 与 HTTP 适配器共用同一实例,此处加锁两通道全覆盖。
         self._screen_write_lock = threading.Lock()
         # 录屏状态(dev-only record_screen 用);observe 类,独立于单跑道,可与 bot run 并行。
         self._recorder_lock = threading.Lock()
@@ -1055,20 +1034,17 @@ class SrBackendContext:
             if image is None:
                 raise AnalyzeScreenError(f'读取截图失败: {resolved}')
             live = False
-        # 历史图打标点是本入口且只在这里打(实时分支是空上下文):打标范围 = 从画面匹配起到
-        # 观察器止——下游的停机钩子 / 补采门 / 留证汇点 / 状态容器写端都靠 frame_is_live()
-        # 判定,取帧与停光标(只在实时分支发生)不在块内。
+        # 离线帧上下文只在这里套(实时分支是空上下文):范围 = 从画面匹配起到观察器止,
+        # 下游的停机钩子 / 状态容器写端都靠 frame_is_live() 判定;取帧与停光标只在实时分支发生,不在块内。
         with contextlib.nullcontext() if live else offline_frame():
             try:
                 screens = find_screen_matches(self._ctx, image)
 
                 if should_save:
                     saved_path = _save_screenshot(image)  # 写盘失败抛错,由本 except 兜住
-                # crop_first=False:与下方 find_screen_matches 内 find_area_with_detail(color_range=None)复用
-                # 同一份全图 OCR 缓存(cache key 含 crop_first;True/False 不复用会触发两次全图 OCR)。
-                # rect=None 时 crop_first 不影响 OCR 结果(都全图),只改 cache key。
-                # 注意:全图 OCR 总是要跑(find_screen_matches 的文字 area 匹配依赖它),
-                # include_ocr 只控制是否把散落文本回传给调用方。
+                # crop_first=False:与 find_screen_matches 内的全图 OCR 复用同一份缓存(cache key 含 crop_first,
+                # 不复用会触发两次全图 OCR);rect=None 时该值不影响 OCR 结果,只改 cache key。
+                # 全图 OCR 总是要跑(find_screen_matches 的文字 area 匹配依赖它),include_ocr 只控制是否回传。
                 ocr_texts: list[OcrText] = []
                 if include_ocr:
                     ocr_result_list = self._ctx.ocr_service.get_ocr_result_list(image=image, crop_first=False)
@@ -1119,10 +1095,9 @@ class SrBackendContext:
                 msg = f'{e}(本次截图已存: {saved_path})' if saved_path else str(e)
                 raise AnalyzeScreenError(msg) from e
 
-            # 观察器放在上面那段通用异常兜底之外调:它抛出的任何异常都要包成固定文案,被兜底
-            # 接住会改写文案(多出存盘路径)、原异常也不直接挂在 __cause__ 上。回执转成
-            # StateSync 也放在这段里:观察器交回的字典与 StateSync 的字段对不上时观察已经做完,
-            # 调用方不知道状态写没写,同样按「写对局状态时出错」报,不裸抛类型错误。
+            # 观察器放在上面那段通用异常兜底之外调:它抛出的任何异常都要包成固定文案,被兜底接住会改写文案。
+            # 回执转成 StateSync 也放在这段里:交回的字典与 StateSync 字段对不上时观察已做完、状态写没写未知,
+            # 同样按「写对局状态时出错」报,不裸抛类型错误。
             state_sync: StateSync | None = None
             if observer is not None:
                 try:
@@ -1477,11 +1452,9 @@ class SrBackendContext:
                 time.sleep(1.5)  # 等转场动画,下一轮截图再识别(同 op 层 success_wait 口径)
             return interrupted(f'超过 max_steps={max_steps} 步未到达 {target_screen_name}(路由可能成环)')
         except StopRunInterrupted:
-            # goto_screen 不做 stop_guard_exemption(与手动单次输入族不同):本方法
-            # 连点可达 max_steps=30 次,停机后「零游戏输入」不变式优先——守卫拦截
-            # 是本方法真实可达的主路径(run 被停后、下次运行开始前,手动导航的
-            # 第一次点击即被拦)。拦截转中断结果(带现场)而非异常:
-            # BaseException 不穿透,agent 仍可拿 current_screen/steps 排障。
+            # goto_screen 不做 stop_guard_exemption(与手动单次输入族不同):本方法连点可达 max_steps 次,
+            # 停机后「零游戏输入」不变式优先,守卫拦截是本方法真实可达的主路径;
+            # 拦截转中断结果(带现场)而非异常,agent 仍可拿 current_screen/steps 排障。
             return interrupted('运行已被停机中断(守卫拦截本次导航点击)')
 
     def close_game(self) -> str:
@@ -1524,8 +1497,7 @@ class SrBackendContext:
         controller = self._ctx.controller
         if controller is None or not controller.is_game_window_ready:
             raise BackendNotReadyError('游戏窗口未就绪')
-        # 手动入口 = 停机后的显式外部接管:本地豁免不清全局停机一次性标志位(
-        # 旧 consume 清标志位会在 run 收尾期摘守卫放幽灵输入)。豁免按线程隔离,
+        # 手动入口 = 停机后的显式外部接管:本地豁免不清全局停机一次性标志位,豁免按线程隔离,
         # unwind 中的 run 线程输入仍被守卫拦截。
         with stop_guard_exemption():
             controller.active_window()

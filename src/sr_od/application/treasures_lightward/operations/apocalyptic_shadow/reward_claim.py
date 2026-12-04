@@ -1,14 +1,8 @@
 """逐光捡金奖励领取:选关屏礼物盒入口 → 永劫/终局祭礼弹窗一键全领 → 关闭返回。
-
-交互模型(2026-11-07 实机建档,详见 docs/game/screens/末日幻影-祭礼奖励.md):
-- 领取形态 = **一键全领**:点任一「领取」按钮即发放该 tab 全部可领档位,
-  无确认弹窗;领取后弹「获得物品」覆盖页,点空白处关闭;
-- 奖励行三态:可领 = 金色「领取」按钮;已领取 = 灰色对勾圆圈;未达成 = 「进行中」;
-  无可领判定 = 按钮列区域无「领取」文本;
-- 两个 tab(**永劫祭礼** = 期次星数累计 / **终局祭礼** = 各难度首通)需分别各领一次;
-- 「奇珍琳琅」袋子入口打开的是兑换商店(消耗代币),与本 op 无关,勿混淆。
-
-起点 = 末日幻影-选关(或已在祭礼弹窗);终点 = 末日幻影-选关(两 tab 均无可领)。
+交互模型详见 docs/game/screens/末日幻影-祭礼奖励.md:领取形态 = 一键全领,点任一
+「领取」按钮即发放该 tab 全部可领档位;领取后弹「获得物品」覆盖页,点空白处关闭。
+两个 tab(永劫祭礼 = 期次星数累计 / 终局祭礼 = 各难度首通)需分别各领一次。
+「奇珍琳琅」袋子入口打开的是兑换商店,与本 op 无关,勿混淆。
 """
 from __future__ import annotations
 
@@ -45,10 +39,7 @@ class TlRewardClaimOp(SrOperation):
 
     @operation_node(name='进入祭礼弹窗', is_start_node=True, node_max_retry_times=6)
     def _enter_dialog(self) -> OperationRoundResult:
-        """入口分派:已在弹窗直接接续 / 在选关屏点礼物盒并等弹窗锚出现。
-
-        选关屏判定用「标题+难度-01」双锚(与 GotoTreasuresLightward 到达验证
-        同口径);until 用弹窗双 tab 锚 —— 点击落地且弹窗真弹出才算成功。"""
+        """入口分派:已在弹窗直接接续 / 在选关屏点礼物盒并等弹窗锚出现。"""
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, _GIFT_SCREEN, 'tab-永劫祭礼').is_success
                 or self.round_by_find_area(screen, _GIFT_SCREEN, 'tab-终局祭礼').is_success):
@@ -72,11 +63,8 @@ class TlRewardClaimOp(SrOperation):
     @operation_node(name='切换终局祭礼', node_max_retry_times=6)
     def _switch_final(self) -> OperationRoundResult:
         """切到终局祭礼 tab,转移验证 = 终局列表「难度」行锚出现。
-
-        为什么不用 tab 文字验证切换:两 tab 文字同屏恒在,OCR 分不出选中态;
-        终局列表行含期名+「难度0N」(期名随期轮换,「难度」为 UI 固定词,
-        永劫列表行只有「累计获得N」与奖励图标,无「难度」字样)——列表区
-        rect 限定下的「难度」锚跨期稳定且永劫态天然不命中。"""
+        不用 tab 文字验证:两 tab 文字同屏恒在,OCR 分不出选中态;
+        「难度」为 UI 固定词(期名随期轮换),永劫列表行无「难度」字样,跨期稳定不误命中。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, _GIFT_SCREEN, '列表-终局难度行').is_success:
             return self.round_success('已在终局祭礼', wait=1)
@@ -107,9 +95,8 @@ class TlRewardClaimOp(SrOperation):
 
     def _claim_round(self, tab_label: str) -> OperationRoundResult:
         """单 tab 领取循环的一轮:覆盖页 → 领取 → 无可领收口。
-
-        三分支是同一弹窗的状态机轮转(获得物品覆盖页/可领列表/无可领),
-        不是多画面 if-elif;每轮只推进一小步,由 round_wait 重入收敛。"""
+        三分支是同一弹窗的三种状态(获得物品覆盖页/可领列表/无可领),不是三个画面;
+        每轮只推进一小步,由 round_wait 重入收敛。"""
         screen = self.last_screenshot
         # 获得物品覆盖页判定必须在「领取」之前:覆盖页盖住列表,若 OCR 仍从
         # 暗化背景误读出「领取」,先关覆盖页再领取,避免点在覆盖页上

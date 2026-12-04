@@ -1,24 +1,8 @@
 """忘却之庭(混沌回忆)编队屏:清空编队并按角色名填充两节点队伍。
-
-⚠️ 适用范围:仅忘却之庭的编队屏(screen = 忘却之庭-编队,槽位/建议属性/预设卡
-area 均按混沌回忆布局标定)。虚构叙事/末日幻影各有自己的填充 op
-(``pure_fiction.team_fill.TlPfTeamFillOp`` / ``apocalyptic_shadow.challenge`` 内嵌填充循环)。
-
-前置:已在本画面(``GotoTreasuresLightward`` 到选关 → 点关卡水晶 → 编队屏)。
-交互模型(2026-11-04 实机实测):
-- 点左栏角色卡 = 加入「当前选中行」的下一个空槽(行选中态 = 白框);
-- 点队伍行敌人预览区 = 选中该行;右端垃圾桶(按钮-清空编队)= 全清,无确认弹窗;
-- 左列表拖动滚动,每屏 16 格。
-
-填充目标按角色中文名给出(与脸库识别名一致)。模式与末日幻影填充循环
-(``apocalyptic_shadow.challenge``)同款 —— 均从同一轮死循环排查沉淀:
-- 列表识别用**等级锚驱动**(``read_character_cells_by_level``,滚动停驻位置无关),
-  不用固定网格(要求停驻与标定帧一致,拖动误差累积会整页错位);
-- 回验锚未读到 ≠ 成员为空(降级空列表会误判「已落位/已清空」死循环点卡)→ 重读;
-- 找卡命中 = 置信名或候选第一名(与回验同口径,减少「识别得出但找不到」的分叉);
-- 点卡带 press_time(短点击偶发不落地,重试会再点同一张);
-- 回顶 = 固定大幅快拖 3 次,不验证到位(列表天然止于顶部,拖过头无副作用);
-- 翻页停滞用见过的页签名集合判(同页反复出现 = 到底),空识别帧不计停滞。
+⚠️ 仅适用忘却之庭编队屏(screen = 忘却之庭-编队,槽位/建议属性/预设卡 area 按混沌回忆布局标定);
+虚构叙事/末日幻影各有自己的填充 op,勿套用。
+交互模型:点左栏角色卡 = 加入「当前选中行」的下一个空槽;点队伍行敌人预览区 = 选中该行;
+右端垃圾桶 = 全清无确认弹窗。填充目标 = 角色中文名(与脸库识别名一致);前置 = 已在本画面。
 """
 from __future__ import annotations
 
@@ -53,8 +37,7 @@ class TlFhTeamFillOp(SrOperation):
     _SCROLL_FROM: Point = Point(300, 850)
     _SCROLL_TO: Point = Point(300, 450)
     _SCROLL_DURATION: float = 0.5
-    #: 回顶(固定大幅快拖 3 次,任何起点都到顶;不验证到位 —— 定案见
-    #: apocalyptic_shadow.challenge._return_to_top 注释)
+    #: 回顶(固定大幅快拖 3 次,任何起点都到顶;不验证到位——列表天然止于顶部,拖过头无副作用)
     _TOP_FROM: Point = Point(300, 200)
     _TOP_TO: Point = Point(300, 1000)
     _TOP_DURATION: float = 0.3
@@ -112,14 +95,12 @@ class TlFhTeamFillOp(SrOperation):
         return self.round_success()
 
     @node_from(from_name='清空编队')
-    # 填充循环的节点内重跑由 round_wait/round_retry 机制自动完成,不声明自环
-    # (自环出边会让成功结果也沿边回到本节点,操作永不结束 —— 2026-11-04 实测)
+    # 节点内重跑由 round_wait/round_retry 机制自动完成,不声明自环
+    # (自环出边会让成功结果也沿边回到本节点,操作永不结束)
     @operation_node(name='填充循环', node_max_retry_times=140)
     def _fill_loop(self) -> OperationRoundResult:
         """逐节点逐角色填充主循环:每轮做一个原子动作,用节点识别回验落位。
-
-        每个角色的搜索都先滚回列表顶部再逐页向下(人类老莫 2026-11-04 要求):
-        滚动中途直接搜会因列表页序漂移丢失目标。"""
+        每个角色的搜索都先滚回列表顶部再逐页向下:滚动中途直接搜会因列表页序漂移丢失目标。"""
         image = self.last_screenshot
         tab = read_left_tab(self.ctx, image)
         if tab != '角色列表':

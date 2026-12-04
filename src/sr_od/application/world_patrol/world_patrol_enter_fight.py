@@ -35,8 +35,6 @@ class WorldPatrolEnterFight(SrOperation):
                  first_state: Optional[str] = None,
                  disposable: bool = False):
         """
-        :param ctx: 上下文
-        :param technique_fight: 使用秘技开怪
         :param technique_only: 仅使用秘技开怪(不普攻)
         :param first_state: 调用方已知的初始画面状态(跳过首轮判定提速)
         :param disposable: 攻击对象是可破坏物(打完即走,无法用秘技)
@@ -48,14 +46,6 @@ class WorldPatrolEnterFight(SrOperation):
         self.disposable: bool = disposable  # 是否攻击可破坏物 开启时无法使用秘技
 
     def handle_init(self) -> Optional[OperationRoundResult]:
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         now = time.time()
         self.last_attack_time: float = now - WorldPatrolEnterFight.ATTACK_INTERVAL
         self.last_alert_time: float = now  # 上次警报时间
@@ -102,19 +92,10 @@ class WorldPatrolEnterFight(SrOperation):
             return self.round_retry('未知画面', wait=1)
 
     def _update_in_world(self):
-        """
-        在大世界画面的更新
-        :return:
-        """
         if self.last_state != common_screen_state.ScreenState.NORMAL_IN_WORLD.value:
             self._update_not_in_world_time()
 
     def _try_attack(self, screen: MatLike) -> OperationRoundResult:
-        """
-        尝试主动攻击
-        :param screen: 屏幕截图
-        :return:
-        """
         now_time = time.time()
         if self.disposable:
             result = self._attack(now_time)
@@ -187,11 +168,6 @@ class WorldPatrolEnterFight(SrOperation):
         return self.round_wait(wait=0.5)
 
     def _update_not_in_world_time(self, delta: float = None):
-        """
-        不在移动画面的情况
-        更新一些统计时间
-        :return:
-        """
         if delta is None:
             now = time.time()
             self.last_not_in_world_time = now
@@ -209,10 +185,6 @@ class WorldPatrolEnterFight(SrOperation):
         self._update_not_in_world_time()
 
     def _handle_not_in_world(self, screen: MatLike) -> OperationRoundResult:
-        """
-        统一处理不在大世界的情况
-        :return:
-        """
         self.ctx.last_use_tech_time = 0
         state = world_patrol_screen_state.get_world_patrol_screen_state(
             self.ctx, screen,
@@ -236,10 +208,6 @@ class WorldPatrolEnterFight(SrOperation):
             return self.round_retry('未知画面', wait=1)
 
     def _in_battle(self) -> OperationRoundResult:
-        """
-        战斗
-        :return:
-        """
         self.with_battle = True
         self.ctx.technique_used = False
         self.first_tech_after_battle = True

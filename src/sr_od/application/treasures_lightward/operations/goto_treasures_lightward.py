@@ -1,19 +1,8 @@
 """任意画面 → 逐光捡金分类入口/对应玩法画面的导航 operation。
-
-设计(2026-11-04 与负责人对齐):
-- 前置链共用:判定当前画面 → 在入口链上(大世界/星际和平指南/指南-逐光捡金/逐光捡金/编队屏)就从所在位置接续;
-  不在链上先跑 :class:`BackToNormalWorldPlus` 回大世界,再走 大世界→指南→逐光捡金tab→分类页。
-- 分类页节点按 mode 显式点左侧目标分类(默认选中项两次实测不同,勿依赖默认态),
-  之后按 mode 分叉到各自的「点入口按钮→到达验证」节点。
-- 到达验证锚:忘却之庭=选关混沌回忆视图双锚(FH_TITLE+标题-混沌回忆行)+紊流弹窗处理;
-  虚构叙事=新期开场页(点开启故事)→选关(PF_TITLE);末日幻影=新期开场页(点前往挑战)
-  →选关(标题+难度条双锚);异相仲裁=目标画面未建档,点击入口按钮后显式失败并登记成待办。
-- 起点已在选关/编队屏且目标非忘却之庭时,经右上关闭X 退回大世界,再走手机菜单链
-  (左上菜单图标→菜单屏指南图标)进指南——不走右上指南快捷按钮(车厢场景无此按钮)。
-
-画面证据:docs/game/screens/{指南-逐光捡金,逐光捡金,忘却之庭-编队}.md(2026-11-04 实机建档)。
+在入口链上(大世界/指南/分类页/选关/编队屏)就从所在位置接续,不在链上先回大世界再走菜单链;
+分类页按 mode 显式点左侧目标分类(默认选中项不固定,勿依赖默认态)。
 英文名依据国际服官方译名:逐光捡金=Treasures Lightward,忘却之庭=Forgotten Hall,
-虚构叙事=Pure Fiction,末日幻影=Apocalyptic Shadow,异相仲裁=Anomaly Arbitration(Fandom wiki)。
+虚构叙事=Pure Fiction,末日幻影=Apocalyptic Shadow,异相仲裁=Anomaly Arbitration。
 """
 
 from enum import Enum
@@ -86,13 +75,9 @@ class GotoTreasuresLightward(SrOperation):
 
     @operation_node(name='识别当前画面', is_start_node=True, node_max_retry_times=5)
     def classify(self) -> OperationRoundResult:
-        """按 入口链画面 优先级识别当前位置,分流到对应接续节点。
-
-        判序:紊流弹窗(模态盖底,先于底屏锚)→ 编队屏 → 选关 → 分类页 → 指南 → 大世界。
-        逐光捡金用 FH_TITLE 判(三视图共用标题行,回忆视图也算在链上,由收尾节点切回)。
-        AT_TREASURES 按模式分叉:FORGOTTEN_HALL 直接选关收尾;其余模式选关不是终点,
-        需先关闭选关回大世界再走 指南→分类页 重入(2026-11-05 实测:选关界面无到分类
-        页的直达出口,右上关闭X 是唯一出口,落点=进入前的场景,可能为列车车厢)。
+        """按入口链画面优先级识别当前位置,分流到对应接续节点。
+        判序:紊流弹窗 → 编队屏 → 选关 → 分类页 → 指南 → 大世界。
+        非 FH 模式在选关不是终点:选关无到分类页的直达出口,需经右上关闭X 退出回大世界重入。
         """
         screen = self.last_screenshot
 
@@ -119,9 +104,7 @@ class GotoTreasuresLightward(SrOperation):
     @operation_node(name='回大世界', node_max_retry_times=3)
     def back_to_world(self) -> OperationRoundResult:
         """不在入口链上:交给兜底 op 回大世界(其内含公告/各玩法退出分支)。
-
-        延迟导入:BackToNormalWorldPlus 模块级导入会级联拉起货币战争全图,
-        本 op 的导入不应被其传递依赖绑架(该图任何文件语法态变化都会波及)。"""
+        BackToNormalWorldPlus 必须延迟导入:模块级导入会级联拉起货币战争全图依赖。"""
         from sr_od.operations.back_to_normal_world_plus import BackToNormalWorldPlus
 
         op = BackToNormalWorldPlus(self.ctx)
@@ -146,8 +129,8 @@ class GotoTreasuresLightward(SrOperation):
     @node_from(from_name='识别当前画面', status='AT_TEAM_OTHER')
     @operation_node(name='非忘却之庭回大世界', node_max_retry_times=6)
     def leave_for_world(self) -> OperationRoundResult:
-        """非 FH 模式:从选关/编队屏经右上关闭X 退出到大世界(2026-11-05 实测
-        关闭X 是选关唯一出口;编队屏先点返回箭头到选关再由本节点处理选关出口)。"""
+        """非 FH 模式:从选关/编队屏经右上关闭X 退出到大世界(关闭X 是选关唯一出口;
+        编队屏先点返回箭头到选关再处理选关出口)。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, _TEAM_SCREEN, '按钮-返回箭头').is_success:
             self.round_by_find_and_click_area(
@@ -167,14 +150,9 @@ class GotoTreasuresLightward(SrOperation):
     @node_from(from_name='非忘却之庭回大世界')
     @operation_node(name='大世界打开菜单', node_max_retry_times=6)
     def open_phone_menu(self) -> OperationRoundResult:
-        """大世界(含列车车厢)经左上手机图标打开电话菜单。
-
-        不走右上指南快捷按钮:2026-11-05 实测退出选关的落点可能是列车车厢,
-        车厢右上无指南按钮(且车厢与开阔大世界在 screen_info 里同为
-        「大世界-普通」无法区分),手机菜单链在任何大世界场景都可用。
-        大世界为锁光标场景,点击需按住 Alt(锁光标场景点击规范)。
-        先判后点:重试轮菜单可能已被上轮点击打开,再点手机图标会点中
-        菜单内同位置的「狸狸通信」图标(2026-11-05 实机踩坑)。"""
+        """大世界(含列车车厢)经左上手机图标打开电话菜单;不走右上指南快捷按钮
+        (退出选关落点可能是列车车厢,车厢无此按钮,手机菜单链任何场景都可用)。
+        先判后点:菜单可能已被上轮点开,再点手机图标会点中菜单内同位置的「狸狸通信」。"""
         from one_dragon.base.geometry.point import Point
 
         screen = self.last_screenshot
@@ -198,14 +176,8 @@ class GotoTreasuresLightward(SrOperation):
     @operation_node(name='菜单进指南', node_max_retry_times=6)
     def menu_to_guide(self) -> OperationRoundResult:
         """菜单屏点指南图标 → 星际和平指南。
-
-        用全屏 OCR 找「指南」而非固定坐标:菜单会因「玩法更新」等新增条目
-        动态重排(固定 rect 被挤位点中相邻图标);菜单屏内「指南」文字仅此
-        一处,lcs 0.9 无误匹配风险。
-        点击后验证转移:菜单打开动画期内点击会落空——round_by_ocr_and_click
-        只回报点击动作成功、无 until 验证,落空后下节点在菜单屏找不到指南页
-        tab 整链失败(实机复现);菜单屏锚(开拓等级)消失=指南页已打开,
-        未消失视为落空,round_retry 交由本节点重试。"""
+        用全屏 OCR 找「指南」而非固定坐标:菜单条目动态重排,固定 rect 会被挤位点中相邻图标。
+        点击后须验证转移(菜单屏锚「开拓等级」消失才算成功):菜单动画期内点击会落空。"""
         screen = self.last_screenshot
         result = self.round_by_ocr_and_click(
             screen, '指南', lcs_percent=0.9,
@@ -223,11 +195,8 @@ class GotoTreasuresLightward(SrOperation):
     @operation_node(name='指南切逐光捡金tab', node_max_retry_times=6)
     def guide_to_category(self) -> OperationRoundResult:
         """指南切到逐光捡金 tab。
-
-        先短路判已在目标 tab:指南记住上次激活 tab,逐光捡金重入时该 tab 常已
-        激活——激活态图标变宽移位,收紧的模板 rect 命不中(实机复现),而此时
-        分类页标题直接可见,无需点击。
-        tab 图标位随激活 tab 宽度微移,area 已按实测收紧到第 4 图标位。"""
+        先短路判已在目标 tab:指南记住上次激活 tab,重入时常已激活——激活态图标
+        变宽移位,收紧的模板 rect 命不中,而分类页标题此时直接可见。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, _CATEGORY_SCREEN, '标识-标题-逐光捡金').is_success:
             return self.round_success(status='AT_CATEGORY', wait=0.5)
@@ -306,10 +275,8 @@ class GotoTreasuresLightward(SrOperation):
     @operation_node(name='虚构叙事收尾', node_max_retry_times=12)
     def pf_settle(self) -> OperationRoundResult:
         """到达验证:新期先落「虚构叙事-开场」介绍页(点开启故事)→ 选关(PF_TITLE)。
-
-        2026-11-05 实测:新期(取象为文)传送后先进开场页,右下「开启故事」。
-        开场页判定必须双锚(标题+已更新标签):开场页与选关的标题文本同文同位
-        (虚构叙事),单标题锚在选关帧也命中 → 会把选关误判成开场页无限点空按钮。"""
+        开场页判定必须双锚(标题+已更新标签):开场页与选关的标题文本同文同位,
+        单标题锚在选关帧也命中 → 会把选关误判成开场页无限点空按钮。"""
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, '虚构叙事-开场', '标题-虚构叙事行').is_success
                 and self.round_by_find_area(screen, '虚构叙事-开场', '标签-已更新').is_success):
@@ -325,7 +292,7 @@ class GotoTreasuresLightward(SrOperation):
     @node_from(from_name='分类页选目标', status='ENTER_APOCALYPTIC_SHADOW')
     @operation_node(name='末日幻影进入', node_max_retry_times=8)
     def as_enter(self) -> OperationRoundResult:
-        """卡片式传送,落点为「末日幻影-开场」介绍页(2026-11-05 实测),由收尾节点处理。"""
+        """卡片式传送,落点为「末日幻影-开场」介绍页,由收尾节点处理。"""
         screen = self.last_screenshot
         result = self.round_by_find_and_click_area(
             screen, _CATEGORY_SCREEN, '按钮-传送-卡片式',
@@ -339,10 +306,8 @@ class GotoTreasuresLightward(SrOperation):
     @operation_node(name='末日幻影收尾', node_max_retry_times=12)
     def as_settle(self) -> OperationRoundResult:
         """到达验证:开场介绍页(点前往挑战)→ 选关(标题+难度条双锚)。
-
-        开场页判定双锚(已更新+前往挑战):开场页整屏无「末日幻影」标题文本
-        (纯美术字,OCR 不可读),标题锚失效;已更新只在开场页出现,选关页
-        有前往挑战但无已更新,双锚可区分两屏。"""
+        开场页判定双锚(已更新+前往挑战):开场页整屏无「末日幻影」标题文本(纯美术字,
+        OCR 不可读),标题锚失效;已更新只在开场页出现,双锚可区分开场页与选关。"""
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, '末日幻影-开场', '标签-已更新').is_success
                 and self.round_by_find_area(screen, '末日幻影-开场', '按钮-前往挑战').is_success):

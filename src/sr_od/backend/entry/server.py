@@ -35,13 +35,9 @@ if TYPE_CHECKING:
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 24001
 
-# MCP server 进程的框架日志专属文件。
-# 职责划分(2026-08-24 定):一个进程一个日志文件,文件即进程身份——
+# MCP server 进程的框架日志专属文件。一个进程一个日志文件,文件即进程身份:
 # GUI/调度器写 .log/log.txt,MCP server 写 .log/mcp_server.log,
-# stdout.log 只留 stdout 兜底(uvicorn 启动行/print/traceback)。
-# 修前:server 的框架日志默认双写(log.txt + console→stdout.log),
-# 与 GUI 同写 log.txt 混进程身份,且轮转(midnight rename)双进程竞态;
-# stdout.log 还会被继承 stdout fd 的直驱进程混写,不可作运行日志载体。
+# stdout.log 只留 stdout 兜底(uvicorn 启动行/print/traceback),不作运行日志载体。
 MCP_SERVER_LOG_FILE_NAME = 'mcp_server.log'
 
 
@@ -82,8 +78,8 @@ def _configure_root_logger_single_channel() -> None:
     """
     root = logging.getLogger()
     if root.handlers:
-        # 跳过必须可观测:前置条件若被 import 期第三方 basicConfig 破坏,
-        # 静默跳过=双信道漂移无声回归(与单一信道修所治病同构)。
+        # 跳过必须可观测:root 若被 import 期第三方 basicConfig 抢先配置,
+        # 静默跳过会让双信道漂移无声回归。
         logging.getLogger(__name__).warning(
             'root logger 已有 handler(%s),跳过单一信道配置——'
             '出现双信道日志漂移时先查此处',
@@ -161,10 +157,9 @@ async def _serve(host: str, port: int, mode: str = MCP_MODE_PLAYER) -> None:
         port: 监听端口。
         mode: MCP 运行模式（player/dev），默认玩家。
     """
-    # 日志分流必须在 SrContext() 之前:上下文构造期间(地图数据/实例配置加载)
-    # 就会打框架日志,分流未做时这些行走默认双写 —— console→stdout.log
-    # (stdout 兜底日志混入框架日志,进程身份失真)与共享 log.txt(与 GUI 跨进程
-    # 竞态窗口)。实证:stdout.log 各次重启头部都有一段框架日志泄漏。
+    # 日志分流必须在 SrContext() 之前:上下文构造期间(地图数据/实例配置加载)就会打框架日志,
+    # 分流未做时这些行走默认双写——console→stdout.log(stdout 兜底混入框架日志,进程身份失真)
+    # 与共享 log.txt(与 GUI 跨进程竞态)。
     _configure_server_logging()
     # root 单一信道(见函数 docstring)也必须在 SrContext/FastMCP 构造前:
     # SrContext init 期间已有 getLogger(__name__) 型日志,晚了这段会走裸 stderr。
@@ -174,26 +169,18 @@ async def _serve(host: str, port: int, mode: str = MCP_MODE_PLAYER) -> None:
     _route_uvicorn_logs_to_mcp_log()
     ctx = SrContext()
     backend = SrBackendContext(ctx)
-    # 构建指纹守卫(W596/W593 方案①):启动首行记本进程运行的代码构建
-    # (git 短 hash+脏标记;另落盘 .debug/sr_od_mcp/build_fingerprint.txt)。
-    # 「改代码必须重启 server 才生效」——旧进程在飞时磁盘代码与行为错位,
-    # 此行让「哪个构建的进程在跑」随时可 grep(局22 worn=0 定位成本实证)。
+    # 构建指纹守卫:启动首行记本进程运行的代码构建(git 短 hash+脏标记,
+    # 另落盘 .debug/sr_od_mcp/build_fingerprint.txt)。「改代码必须重启 server 才生效」,
+    # 此行让「哪个构建的进程在跑」随时可 grep。
     from sr_od.backend.build_info import log_build_fingerprint
     log_build_fingerprint()
     try:
         framework_log.info("SR 后端：初始化 SrContext（线程池，不阻塞事件循环）……")
         await backend.start()
         app = create_app(backend, mode=mode)
-        # GUI 会主动轮询 /health 和 /game/status；关闭 access log，避免日志被访问记录刷屏。
-        # log_config=None 的真实因果(2026-09-02 tmp 日志探针实证):uvicorn 缺省
-        # log_config 会给自己的 logger 族挂 stderr StreamHandler,每次重启的启动块
-        # (Started server process/Uvicorn running 等)都写进被 daemon 重定向的
-        # stdout.log —— 该文件 mtime 每次重启都会一度变新,哨兵按「两候选
-        # mtime 最新」选活性信道时随之来回切换(日志信道漂移的另一写端)。
-        # None = uvicorn 不自配 logging,其 logger 族保持默认 propagate=True →
-        # 经 root 的 mcp_server.log 文件 handler 落盘(探针实证主路径不失明;
-        # root 被外来占位的脆弱分支由 _route_uvicorn_logs_to_mcp_log 兜底),
-        # 单一信道不破,stdout.log 保持 stdout 兜底职责。
+        # GUI 会主动轮询 /health 和 /game/status,关 access log 避免日志被访问记录刷屏。
+        # log_config=None:uvicorn 缺省会给自己 logger 族挂 stderr handler,启动块写进 stdout.log 扰乱信道;
+        # None 则其 logger 保持 propagate=True → 经 root 落 mcp_server.log(root 被外来占位时由 _route_uvicorn_logs_to_mcp_log 兜底)。
         config = uvicorn.Config(app, host=host, port=port, log_level="info",
                                 access_log=False, log_config=None)
         server = uvicorn.Server(config)

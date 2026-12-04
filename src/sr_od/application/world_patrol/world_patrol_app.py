@@ -77,10 +77,6 @@ class WorldPatrolApp(SrApplication):
     @node_from(from_name='取消任务追踪')
     @operation_node(name='选择配队')
     def _choose_team(self) -> OperationRoundResult:
-        """
-        选择配队
-        :return:
-        """
         team_num = self.ctx.world_patrol_config.team_num if self.team_num is None else self.team_num
         if team_num == 0:
             return self.round_success('无配队配置')
@@ -122,27 +118,8 @@ class WorldPatrolApp(SrApplication):
         return self.round_success()
 
     def save_record(self, route_id: str, time_cost: float):
-        """
-        保存当天运行记录
-        :param route_id: 路线ID
-        :param time_cost: 使用时间
-        :return:
-        """
+        """保存当天运行记录。"""
         self.ctx.world_patrol_record.add_record(route_id, time_cost)
-
-    # def estimate_end_time(self):
-    #     """
-    #     剩余路线预估的完成时间
-    #     :return:
-    #     """
-    #     total = - (time.time() - self.current_route_start_time)
-    #     for i in range(self.current_route_idx, len(self.route_id_list)):
-    #         total += self.ctx.world_patrol_record.get_estimate_time(self.route_id_list[i])
-    #
-    #         if total < 0:  # 只有第一条，也就是当前线路时会为负
-    #             total = 0
-    #
-    #     return total
 
     def after_operation_done(self, result: OperationResult):
         SrApplication.after_operation_done(self, result)
