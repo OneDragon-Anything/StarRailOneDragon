@@ -1,32 +1,8 @@
-"""货币战争 中断恢复补采位面情报 op(编排单一源,独立可调起入口)。
-
-职责:接管场景(对局进行中但状态容器(GameState)无位面序真值——MCP 重启丢内存 /
-bot 未走过简报链 / 人工要补)下,一键完成「进位面详情 → 委派实采 →
-关闭位面详情」。两条调用路共用本份编排:①CwScreenPrep 观察 node 触发
-委派(触发谓词 = 状态容器无位面真值);②MCP ``run_operation`` 手动调起。
-
-节点图(四 node,@node_from 显式边):
-- ``门``(start):对局中(session 在)→ 画面合法(备战/位面详情,其它屏
-  = 调用时机错误快速 fail 并存证截图,不空转 retry 烧预算)→ 真值跳过
-  (位面真值已有 **∧** 词缀非随机态 → 零点击直通成功,防手动调起白开
-  白关详情屏;词缀随机态时放行补观察转正——T-45 扩面;放在屏幕门之后,
-  错屏先报错屏,别让跳过门吞掉真实状态信号);
-- ``打开位面详情``:已在详情屏直通(委派失败详情屏留场的自愈分支——
-  失败后不加专用清理,下一轮再进时跳过打开直接委派);备战屏点当前
-  节点图标开详情(点任意节点图标都开,不依赖 current 识别标志;证据 =
-  位面详情标题出现);
-- ``委派识别``:CwScreenPlaneIntel 6 node 管线执行,结果透传(失败 =
-  本 op round_fail 交调用方失败链,不自旋);
-- ``关闭位面详情``:点 X 验标题消失(真转移)→ success。
-
-真值落状态容器 = 子 op 上报节点的写门(kernel 屏文件唯一一份);本 op 零
-字段写操作。坐标全走 screen_info area;fixture 验证用 sr-od-test/screens
-存档帧离线跑,不触实机。
-
-sim 形态(词缀转正闭环,T-440):节点条读法经 ``cw_sim_ports.sim_or_live_
-node_sequence`` 改道(实机裸 CV 读零变化);开/关详情两处直连点击在 sim
-改走 ``click_answer`` 点击源(后端按备战节点条点击/X 点击处理模态呈现
-转移)——委派链在 sim 状态副本上可完整走通,词缀随机态得以转正。
+"""货币战争 中断恢复补采位面情报 op(独立可调起入口):对局进行中但状态容器(GameState)
+无位面序真值(MCP 重启丢内存/bot 未走过简报链/人工要补)时,一键完成
+「进位面详情 → 委派实采 → 关闭位面详情」。节点图:门(对局中→画面合法→真值已有
+且词缀非随机则零点击直通)→ 打开位面详情(已在详情屏直通留场自愈)→ 委派识别
+(CwScreenPlaneIntel 管线,失败透传不自旋)→ 关闭位面详情(验标题消失)。
 """
 import logging
 import time
@@ -49,8 +25,7 @@ _log = logging.getLogger(__name__)
 _PD_SCREEN: str = '货币战争-位面详情'
 _PREP_SCREEN: str = '货币战争-备战'
 
-# 用户定值等待:备战点节点图标 → 位面详情开屏动画落定(~3s,再由
-# 「标题出现」证据判定;不足时走 node 重试账)。
+# 位面详情开屏动画落定等待;不足时由「标题出现」证据判定走 node 重试。
 _DETAIL_OPEN_WAIT_S: float = 3.0
 _CLOSE_WAIT_S: float = 1.5
 
@@ -101,9 +76,8 @@ class CwEntryPlaneIntel(CwOperation):
                 f'不在货币战争对局画面(需{_PREP_SCREEN}或{_PD_SCREEN}),无法补采')
 
         # 真值已在(简报链早前采过/上一轮本 op 成功)→ 零点击直接结论。
-        # 跳过门扩面(正本 = screens/plane_intel.md 编排门三重节):位面真值已有 **∧** 词缀非随机态才跳过——词缀
-        # 随机态(敌后破坏删除分支猜测名单/开局种子)时放行补观察,防旧门
-        # 把「正常局 boss 真值已在 + 词缀随机态待转正」拦在委派之外。
+        # 跳过条件 = 位面真值已有 ∧ 词缀非随机态(正本 = screens/plane_intel.md 编排门三重节):
+        # 词缀随机态时放行补观察,否则「真值已在+词缀待转正」的局会被拦在委派之外。
         _gs = gs_of_ctx(self.ctx, sess)
         if _gs.plane_bosses.value \
                 and 'enemy_affixes' not in _gs.logic_rand_fields():
@@ -130,9 +104,8 @@ class CwEntryPlaneIntel(CwOperation):
         from sr_od.application.currency_war.obs.cw_observation import (
             read_node_sequence,
         )
-        # 节点条读法 sim 改道(转正闭环配套,与守卫同口):实机 = 裸 CV 读
-        # (像素定位当前节点圆心);sim = 后端状态副本直答(sim 帧无 CV 可
-        # 识别节点条,裸读恒 None = 委派链在 sim 永远进不了详情屏)。
+        # 节点条读法 sim 改道:实机 = 裸 CV 读(像素定位当前节点圆心);
+        # sim = 后端状态副本直答(sim 帧无 CV 可识别节点条,裸读恒 None)。
         slots = cw_sim_ports.sim_or_live_node_sequence(
             lambda: read_node_sequence(self.ctx, screen))
         cur = next((s for s in (slots or []) if s.state == 'current'), None) or (
@@ -141,17 +114,16 @@ class CwEntryPlaneIntel(CwOperation):
             return self.round_retry('备战节点条未读出(半开帧/渲染态),重试')
         r = _area_rect(self.ctx, '区域-节点条', _PREP_SCREEN)
         if r is None:
-            # 缺失态显式失败交调用方失败链(node 预算 3):不再静默兜底旧字面量。
+            # area 缺失显式失败交调用方失败链(node 预算 3)。
             return self.round_fail('区域-节点条 area 缺失(货币战争-备战)')
         # 节点圆心相对坐标的基准 = 节点条 rect 左上原点(cur.cx/cy 为条内相对值)。
         ox, oy = (r.x1, r.y1)
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.click(Point(cur.cx + ox, cur.cy + oy))
         else:
-            # sim:点击 = 后端点击源(备战节点条点击 → 位面详情开屏),
-            # 必须过 click_answer 端口——直连旁路撞桩即炸且状态副本零反应
-            # (sim/sim-design.md §6 直连旁路逐点 port 检查;转移证据由下方标题
-            # 复查承接,与实机同判据)。
+            # sim:点击走 click_answer 后端点击源(备战节点条点击 → 位面详情开屏)——
+            # 直连旁路撞桩即炸且状态副本零反应(sim/sim-design.md §6);
+            # 转移证据由下方标题复查承接,与实机同判据。
             cw_sim_ports.click_answer(
                 self, _PREP_SCREEN, '区域-节点条', None, None)
         time.sleep(_DETAIL_OPEN_WAIT_S)

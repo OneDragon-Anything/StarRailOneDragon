@@ -1,31 +1,11 @@
-# 退局调度器架构(重写,用户设计):
-#   退出 op 的职责 = 调度,不是画面处理——旧版在单节点内联十几个全屏 OCR
-#   分支复制各画面 op 的处理逻辑,复制体随时间漂移:「角色详情」
-#   裸词直接当识别标志用(与商店卡牌详情弹窗同词全等,垄断 26 分钟),退出 op 的复制体
-#   未同步 → 大世界详情页误命中,30 轮全打空 fail(日志实证)。治本 = 画面
-#   处理单一源回到各画面 op / CwLoop,本 op 只做识别与跳转。
-# 画面识别单一源 = cw_screen_state.get_in_match_screen_name(建档 id_mark
-#   精准匹配的框架实现);点击与推进判定 = round_by_find_and_click_area:
-#   until_find_all = 点击后进入下一预期画面;until_not_find_all = 点击后
-#   离开当前画面;按钮未现(演出中)→ round_retry 等待;节点预算兜底。
-# 节点链(用户定稿,星形):节点1 画面路由(识别→按屏名跳转)为唯一中枢,
-#   流程节点做完单动作即回路由重识别;lobby_check 为终点(SUCCESS = op 完成);
-#   例外:弹窗放弃后直边进挑战失败节点——失败演出帧(单识别标志态)对建档精准
-#   匹配不可见,回路由会被误判未识别,演出等待在该节点内由 retry 承载;
-#   委托对局循环为表外画面的默认去处(cw-exit-dispatch)。
-"""从货币战争对局中退出(放弃+结算)回大厅(退局调度器,三分发结构)。
-
-任何可识别的对局内态(备战/战斗中/事件 overlay/胜负结算)→ 识别分发,
-认出的画面必有去处,识别结果不丢弃(cw-exit-dispatch 迭代,治的
-事故形态:表外画面无去处 → 被当成干净备战帧误派 → 原地空转):
+# 本 op 只做识别与跳转,画面处理归各画面 op / CwLoop 委托;星形节点链:
+# 路由为唯一识别中枢,流程节点做完单动作回路由重识别,lobby_check 为终点。
+# 例外:弹窗放弃后直边进挑战失败节点——失败演出帧建档精准匹配不可见,回路由会被误判未识别。
+"""从货币战争对局中退出(放弃+结算)回大厅(退局调度器,三分发结构):认出的画面必有去处。
 - 退出流程画面(ROUTE_BY_SCREEN)→ 逐节点建档点击走完 弹窗→挑战失败→结算页→大厅;
-- A 类备战态(含免战 / 茶歇预告两个出战钮形态变体)→ 点门形「退出对局」图标(替代旧 ESC,误弹中断挑战史);
-- 其余对局中画面 → 默认委托 CwLoop(stop_at_prep=True) 处理到可交还备战态
-  (零特判:全部表外画面同一去处;敌人信息浮层等清理型浮层由 loop 阶段一
-  身份分发派对应画面 op,终态形态见待跟进事项「敌人信息浮层建画面 op」条);
-- 认不出(未建档/过渡帧)→ 重试数拍后按连续计数判战斗中 → 右上 X → 撤退;
-  右上 X 节点每轮先认画面,认出非战斗自家画面即回路由重识别(误入时的回头路)。
-全链零 ESC、零全屏 OCR(识别走框架建档精准匹配,点击走框架建档原语)。
+- A 类备战态(含免战/茶歇预告两个出战钮形态变体)→ 点门形「退出对局」图标;
+- 其余对局中画面 → 默认委托 CwLoop(stop_at_prep=True) 到可交还备战态(零特判);
+- 认不出 → 计数判战斗中 → 右上 X → 撤退;全链零 ESC、零全屏 OCR。
 """
 from typing import ClassVar
 
@@ -63,38 +43,30 @@ ST_GIVEUP_CONFIRM: str = '结束结算确认弹窗'
 #: 只是过渡帧,连续多轮全不识别才进;防过渡帧误点 X)
 BATTLE_STREAK_ENTER: int = 4
 
-#: 右上 X 兜底的静态页哨:连续多少轮节点重入截图逐像素不变即提前失败。
-#: 对无 X 控件的页面(未建档报告页/建档锚漂移),area 定位是静态 rect 直点,
-#: 画面永不变化 → until 永不命中,原路径唯一硬边界是节点 180s 超时(框架
-#: 对 WAIT 不计 retry 且清零计数,retry 网在此路径从不生效)。取 3:计数自
-#: 基线帧之后的重入轮起算,共 4 次节点重入 ≈ 12s(每轮 until 等待 ~3s),
-#: 足够排除「点击已落地但画面渲染慢」的转场帧(转场在 route ⑥ 已耗 4 拍)。
+# : 右上 X 静态页哨:连续多少轮节点重入截图逐像素不变即提前失败——
+# : 对无 X 控件的页面 area 直点恒成功、画面永不变化,until 永不命中,否则只能耗到 180s 超时。
+# : 取 3:共 4 次节点重入 ≈ 12s,足够排除点击已落地但渲染慢的转场帧。
 BATTLE_X_DEAD_CLICK_LIMIT: int = 3
 
 #: 「战斗中点右上X」返回成功、状态为本值 = 认出了一个路由有去处的画面,不点、
 #: 回路由重识别(边匹配键)。
 ST_SCREEN_RECOGNIZED: str = '认出画面'
 
-#: 「战斗中点右上X」每轮先认画面时的豁免名单 = 「点 X → 弹出暂停」这条路自己
-#: 经过、且建档识别认得出的两个画面。认出它们按认不出处理(继续点 X):
-#: 战斗画面若回头,真战斗永远点不了 X;暂停画面是点 X 成功后的下一轮画面,
-#: 回头会改变点 X 之后的既有走法。也不计入重复认出计数(真战斗连续多轮认出
-#: 战斗画面是常态,计数会把正常战斗判成失败)。
+# : 「战斗中点右上X」认画面时的豁免名单 = 「点 X → 弹出暂停」这条路自己经过的两个画面:
+# : 认出它们按认不出处理(继续点 X)——战斗画面回头则永远点不了 X,暂停画面回头会
+# : 改变点 X 之后的既有走法;也不计入重复认出计数(正常战斗会连续多轮认出战斗画面)。
 BATTLE_X_OWN_SCREENS: frozenset[str] = frozenset({
     '货币战争-战斗', '货币战争-战斗暂停',
 })
 
-#: 「战斗中点右上X」不点就退出时,连续认出同一个画面名多少次即判失败。
-#: 新分支只认路由有去处的画面,正常不会路由处理不动;但路由判「战斗中」
-#: 返回的是成功,引擎对非重试结果清零节点重试与超时预算,路由↔点 X 两个节点
-#: 互踢没有任何一层预算会耗尽。第 1 次认出回路由是正常回头路,第 2 次同名
-#: = 路由没把它处理掉,失败比空转对。
+# : 「战斗中点右上X」连续认出同一个画面名多少次即判失败。
+# : 路由对「战斗中」返回的是成功,引擎清零重试与超时预算,路由↔点X互踢没有任何预算会耗尽,
+# : 只能靠本计数兜底;第 1 次认出回路由是正常回头,第 2 次同名 = 路由处理不动,失败比空转对。
 BATTLE_X_RECOGNIZED_REPEAT_LIMIT: int = 2
 
-#: 挂起对局入口两屏(白名单屏,不在对局中名单内):判定走 route ④b 显式
-#: 点名,不进 ROUTE_BY_SCREEN(该表只收 get_in_match_screen_name 可见的
-#: 对局中屏);处置链下半段(挑战失败→详情→战报→大厅)与既有节点完全同构。
-#: 模块级常量:消费方(返回大世界 op/入口链/测试委托假类)不经类身份引用。
+# : 挂起对局入口两屏(白名单屏,不在对局中名单内):判定走 route ④b 显式点名,
+# : 不进 ROUTE_BY_SCREEN(该表只收 get_in_match_screen_name 可见的对局中屏)。
+# : 模块级常量:消费方不经类身份引用。
 MODE_ONGOING_SCREEN: str = '货币战争-模式选择-进行中'
 GIVEUP_CONFIRM_SCREEN: str = '货币战争-模式选择-结束结算确认'
 
@@ -109,11 +81,9 @@ class CwEntryExit(CwOperation):
 
     STATUS_AT_LOBBY: ClassVar[str] = '已返回货币战争大厅'
 
-    #: 对局中屏名 → 路由状态(退出流程画面;识别单一源 =
-    #: cw_screen_state.get_in_match_screen_name,建档精准匹配)。
-    #: 不含「货币战争-战斗暂停」:该屏无 id_mark,建档精准匹配结构性
-    #: 不可达,入表即死项;实际入口 = 「战斗中点右上X」节点的直边
-    #: (until 单识别标志命中「标识-战斗暂停」),勿再依赖路由表到达它。
+    # : 对局中屏名 → 路由状态(退出流程画面;识别源 = cw_screen_state.get_in_match_screen_name)。
+    # : 不含「货币战争-战斗暂停」:该屏无 id_mark,建档精准匹配不可达,入表即死项;
+    # : 实际入口 = 「战斗中点右上X」节点的直边,勿再依赖路由表到达它。
     ROUTE_BY_SCREEN: ClassVar[dict[str, str]] = {
         '货币战争-中断挑战弹窗': ST_DIALOG,
         '货币战争-结算-战报': ST_REPORT,
@@ -137,10 +107,7 @@ class CwEntryExit(CwOperation):
         self._battle_x_recognized_name: str | None = None
         self._battle_x_recognized_times: int = 0
 
-    # ---- 节点1:画面路由(循环;唯一识别中枢) ----
-    # 出边骨架(星形):流程节点的 SUCCESS 均经兜底边回本节点重识别;
-    # 例外两条精确直边:战斗中点右上X →(弹出暂停)→ 战斗暂停撤退;
-    # lobby_check 为终点(SUCCESS 无出边 = op 完成)。
+    # ---- 节点1:画面路由 ----
 
     @node_from('备战退局发起')
     @node_from('弹窗放弃并结算')
@@ -158,27 +125,21 @@ class CwEntryExit(CwOperation):
     @operation_node(name='画面路由', is_start_node=True, node_max_retry_times=40,
                     timeout_seconds=600)
     def route(self) -> OperationRoundResult:
-        """三分发路由(cw-exit-dispatch §2.1,判定序即设计表序①-⑥)。
-
-        认出的画面必有去处:②③④⑤各自精确跳转,⑤兜住全部表外画面;
-        仅 None(认不出)走⑥计数兜底。②与③之间不再有任何「看到备战的局部区域就当干净备战」的判定
-        ——「能不能点退出」由③的屏名名单表达(按局部区域认备战是事故根因)。
+        """三分发路由(判定序①-⑥):认出的画面必有去处——②③④⑤各自精确跳转,⑤兜住全部表外画面,
+        仅 None(认不出)走⑥计数兜底。
+        「能不能点退出」由③的屏名名单表达,不做按局部区域认备战的判定。
         """
         screen = self.last_screenshot
 
-        # ① 全集建档识别(单一源) → ② 退出过程画面分发表
         name = get_in_match_screen_name(self.ctx, screen)
         st = self.ROUTE_BY_SCREEN.get(name) if name is not None else None
         if st is not None:
             self._miss_streak = 0
             return self.round_success(st)
 
-        # ③ A 类:可直接点门形图标退出的备战态(含出战钮形态变体;屏名白名单,
-        # 非识别标志判定——变体画面「出战」识别标志被「跳过」/「幕后茶歇」替换,
-        # 识别标志判定恒 False)
-        # 另加一个条件:合成确认浮层不在场。浮层在场的备战帧是全局模态,点门形
-        # 图标会被它吞掉——这种帧不满足本条,落到⑤委托,由对局循环派备战画面 op
-        # 先处置浮层,下一帧再交还。
+        # ③ A 类备战态(屏名白名单,非识别标志判定——变体画面「出战」标志被
+        # 「跳过」/「幕后茶歇」替换,识别标志判定恒 False);合成确认浮层在场的帧
+        # 是全局模态点图标会被吞,落到⑤委托处置浮层。
         if is_exit_safe_prep_frame(self.ctx, screen, name):
             self._miss_streak = 0
             return self.round_success(ST_PREP)
@@ -189,10 +150,9 @@ class CwEntryExit(CwOperation):
                 == self.LOBBY_SCREEN:
             return self.round_success(ST_LOBBY)
 
-        # ④b 挂起对局入口两屏(白名单屏,同④显式点名;不进 ROUTE_BY_SCREEN——
-        # 该表只收 get_in_match_screen_name 可见的对局中屏,两屏经白名单排除)。
-        # 判定 = 屏级全 id_mark AND(双锚:「进行中」∧「结束并结算」),同族
-        # 模拟宇宙-世界详情页有结束并结算但无「进行中」分类,凑不齐组合。
+        # ④b 挂起对局入口两屏(白名单屏,同④显式点名,不进 ROUTE_BY_SCREEN,详见常量注释)。
+        # 判定 = 屏级全 id_mark AND(双锚:「进行中」∧「结束并结算」)——模拟宇宙-世界详情页
+        # 有结束并结算但无「进行中」,凑不齐组合,不会误判。
         pending_name = get_match_screen_name(
             self.ctx, screen,
             screen_name_list=[MODE_ONGOING_SCREEN, GIVEUP_CONFIRM_SCREEN])
@@ -208,9 +168,8 @@ class CwEntryExit(CwOperation):
             self._miss_streak = 0
             return self.round_success(ST_DELEGATE)
 
-        # ⑥ 认不出(未建档/过渡帧):重试数拍等画面稳定,连续仍认不出按
-        # 计数判战斗中 → 右上 X 兜底。不做 CwLoop 委托——已建档画面在⑤
-        # 全部有去处,落到此的未建档画面委托对局循环同样无力(纯冗余,删)。
+        # ⑥ 认不出(未建档/过渡帧):重试数拍等画面稳定,连续仍认不出按计数判战斗中 → 右上 X 兜底。
+        # 不做 CwLoop 委托——已建档画面在⑤全部有去处,落到此的未建档画面委托同样无力。
         self._miss_streak += 1
         if self._miss_streak <= BATTLE_STREAK_ENTER:
             return self.round_retry('未识别(过渡帧/未建档),等待画面稳定',
@@ -224,12 +183,9 @@ class CwEntryExit(CwOperation):
     @operation_node(name='委托对局循环', node_max_retry_times=10,
                     timeout_seconds=600)
     def delegate_loop(self) -> OperationRoundResult:
-        # CwLoop 复用其既有身份分发与停滞看门狗(单一出口,退出链不维护
-        # 第二张「屏名→op」映射表);stop_at_prep 停机位与路由③共用 A 类
-        # 名单常量 → 两侧对「是否已到可交还态」结论恒一致,无互踢往返。
-        # cleanup_delegate=True = 委托清理模式(loop 耗尽出口维持 fail 由
-        # 本节点重试承接):委托实例失败计数从零重算,若用默认参,粘滞
-        # 耗尽会以交接 success 返回 → 本节点误判清理完成,残局遗留。
+        # stop_at_prep 与路由③共用 A 类名单常量,两侧对「是否已到可交还态」结论一致,无互踢往返。
+        # cleanup_delegate=True = 委托清理模式:失败计数从零重算;若用默认参,粘滞耗尽会以
+        # success 返回,本节点误判清理完成、残局遗留。
         res = CwLoop(self.ctx, stop_at_prep=True,
                      cleanup_delegate=True).execute()
         log.info('[cw-exit] 委托对局循环返回 success=%s status=%s',
@@ -244,18 +200,15 @@ class CwEntryExit(CwOperation):
     @operation_node(name='备战退局发起', node_max_retry_times=10,
                     timeout_seconds=120)
     def prep_exit(self) -> OperationRoundResult:
-        # 备战档「按钮-退出对局」纯定位区对 A 类各屏共用:变体画面门形
-        # 图标同位同款(各变体归档帧实证),无需独立 area。
+        # 备战档「按钮-退出对局」纯定位区对 A 类各屏共用(变体画面门形图标同位同款),无需独立 area。
         return self.round_by_find_and_click_area(
             self.last_screenshot, self.PREP_SCREEN, '按钮-退出对局',
             until_find_all=[('货币战争-中断挑战弹窗', '标识-中断挑战')],
             success_wait=2)
 
     # ---- 节点:中断挑战弹窗 → 放弃并结算 ----
-    # ⚠️ 退出语义本体,内联本 op:弹窗的常规消费方 CwScreenInterruptDialog
-    # 有「绝不点放弃并结算」语义红线(误触场景要继续对局),不可复用。
-    # 进入下一预期画面 = 失败演出标题(「下一步」按钮此时未出现,由下一
-    # 节点的 retry 等待承载)。
+    # 内联本 op 不复用 CwScreenInterruptDialog:它有「绝不点放弃并结算」红线(误触场景要继续对局)。
+    # until 下一预期画面 = 失败演出标题(「下一步」未出现,由下一节点 retry 等待承载)。
 
     @node_from('画面路由', status=ST_DIALOG)
     @node_from('战斗暂停撤退')
@@ -268,9 +221,8 @@ class CwEntryExit(CwOperation):
             success_wait=2)
 
     # ---- 节点:模式选择-进行中 → 结束并结算(挂起对局处置入口) ----
-    # ⚠️ 「放弃并结算」语义红线同「弹窗放弃并结算」节点:此处是本 op 的
-    # 退局语义本体(挂起局一律弃局,见类 docstring);弹窗的「关闭」钮
-    # (取消语义 = 留在挂起态)无生产消费方,不建退出分支,area 在档备用。
+    # 挂起局一律弃局(见类 docstring),「放弃并结算」语义红线同「弹窗放弃并结算」节点。
+    # 弹窗「关闭」钮(取消 = 留在挂起态)无消费方,不建退出分支,area 在档备用。
 
     @node_from('画面路由', status=ST_MODE_ONGOING)
     @operation_node(name='模式选择放弃挂起局', node_max_retry_times=10,
@@ -304,8 +256,7 @@ class CwEntryExit(CwOperation):
             success_wait=2)
 
     # ---- 节点:战败结算 → 前往结算(进对局详情) ----
-    # 战败演出未完成时「前往结算」未出现 → retry 等待(演出自动完成);
-    # 旧「点空白加速演出」为可选加速,收敛时删(慢几秒换结构简单)。
+    # 战败演出未完成时「前往结算」未出现 → retry 等待(演出自动完成)。
 
     @node_from('画面路由', status=ST_FAIL_STEP)
     @operation_node(name='战败结算推进', node_max_retry_times=15,
@@ -365,8 +316,8 @@ class CwEntryExit(CwOperation):
         return self.round_success(CwEntryExit.STATUS_AT_LOBBY)
 
     # ---- 节点:战斗中 → 右上 X(弹出战斗暂停) ----
-    # 战斗画面无稳定 id 识别标志(自动战斗 UI 多变),由路由节点排除法进入
-    #(连续未识别);X 坐标实证,建档挂「货币战争-战斗」档。
+    # 战斗画面无稳定 id_mark(自动战斗 UI 多变),由路由连续未识别排除法进入;
+    # X 坐标建档挂「货币战争-战斗」档。
 
     @node_from('画面路由', status=ST_BATTLE)
     @operation_node(name='战斗中点右上X', node_max_retry_times=15,
@@ -374,12 +325,9 @@ class CwEntryExit(CwOperation):
     def battle_x(self) -> OperationRoundResult:
         cur = self.last_screenshot
 
-        # ① 认画面(误入本节点时的回头路,每轮重入、点击之前先跑):本节点唯一
-        # 成功条件是「战斗暂停」出现,点击把画面点到别处(如备战的「数据统计」
-        # 钮与右上X区域重叠)后出不去,原路只能耗到节点超时。只认路由有去处
-        # 的画面——对局中画面名单(路由②③⑤全接)与大厅(路由④,同函数同参数);
-        # 大厅态白名单里的弹窗画面路由没有去处,认了就是两节点互踢空转,留给
-        # 下方点 X 老路顺手关掉。认不出 = 与改前一样走哨、点 X。
+        # ① 认画面(每轮重入、点击之前先跑):误入本节点时的回头路——本节点唯一成功条件
+        # 是「战斗暂停」出现,点错画面只能耗到超时。只认路由有去处的画面(对局中名单+大厅);
+        # 大厅白名单里的弹窗画面路由无去处,认了会互踢空转,留给点 X 老路顺手关掉。
         name = get_in_match_screen_name(self.ctx, cur)
         if name is None:
             name = get_match_screen_name(self.ctx, cur,
@@ -403,14 +351,9 @@ class CwEntryExit(CwOperation):
         self._battle_x_recognized_name = None
         self._battle_x_recognized_times = 0
 
-        # ② 静态页哨(认画面之后、点击之前,每轮重入都跑):「按钮-右上X」是纯定位区,对无 X
-        # 控件的页面恒点击恒成功、画面永不变化 → until 永不命中,原路径
-        # 唯一硬边界是本节点 180s 超时(WAIT 不计 retry 且清零计数,retry
-        # 网在此路径从不生效)。连续 BATTLE_X_DEAD_CLICK_LIMIT 轮与上一轮
-        # 帧逐像素不变 → 立即失败,把此类失效从 3 分钟压到 ~12s。判据 =
-        # np.array_equal 全等(静态页逐帧同图,事故连拍字节全等实证);
-        # 上一帧为 None / shape 不符 / 比较异常一律按「帧变化」清零——
-        # 截屏损坏帧真实存在(事故连拍含不可解码帧),不中断节点。
+        # ② 静态页哨(认画面之后、点击之前,每轮重入都跑):「按钮-右上X」是纯定位区,
+        # 对无 X 控件的页面恒点击恒成功、画面永不变化,本哨把此类失效从 180s 超时压到 ~12s(阈见常量注释);
+        # 判据 = np.array_equal 全等,None / shape 不符 / 异常一律按「帧变化」清零(损坏帧真实存在)。
         prev = self._battle_x_prev_frame
         changed = True
         if prev is not None and prev.shape == cur.shape:

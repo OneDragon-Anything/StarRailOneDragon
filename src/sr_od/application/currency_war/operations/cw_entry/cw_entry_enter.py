@@ -15,19 +15,14 @@ from sr_od.interastral_peace_guide.open_guide import GuideOpen
 
 
 class CwEntryEnter(CwOperation):
-    """从大世界进入「货币战争」大厅(入口流程 M1)。
+    """从大世界进入「货币战争」大厅。
     起点:大世界;终点:货币战争大厅(弹窗守卫自动处理沿途一次性弹窗)。
-
     路径:打开指南(星际和平指南)→ 旷宇纷争 TAB → (货币战争分类默认选中)→ 前往参与
     → 关一次性弹窗(「点击空白处关闭」类 / 版本公告轮播,见 wait_lobby)→ 货币战争大厅。
-
     repo guide_data / screen_info 尚无货币战争,故 TAB 用现有「星际和平指南-TAB-旷宇纷争」area,
     其余用 OCR 点击(非 GuideTransport)。
     """
 
-    # 点空白关闭「点击空白处关闭」类弹窗:区域 = kernel 共享常量 CW_BLANK_CLICK_RECT
-    #(跨屏消费,不建档理由见该常量注释)
-    # 大厅 screen_info 画面名;到达判定经 round_by_find_area(替代全屏 ocr)
     LOBBY_SCREEN: ClassVar[str] = '货币战争-大厅'
 
     STATUS_AT_LOBBY: ClassVar[str] = '已在货币战争大厅'
@@ -43,7 +38,6 @@ class CwEntryEnter(CwOperation):
     @node_from(from_name='打开指南')
     @operation_node(name='选择旷宇纷争TAB')
     def choose_tab(self) -> OperationRoundResult:
-        # 复用 GuideChooseTab:检测当前 tab + find_and_click_area 真正点击(旷宇纷争在 repo guide_data 内)
         tab = self.ctx.guide_data.best_match_tab_by_name('旷宇纷争')
         if tab is None:
             return self.round_fail(status='指南数据无「旷宇纷争」TAB')
@@ -58,10 +52,8 @@ class CwEntryEnter(CwOperation):
         result = self.round_by_ocr_and_click(screen, '前往参与', retry_wait=1, success_wait=2)
         if result.is_success:
             return result
-        # 按钮不在 ≠ 失败(实测事故:传送已落地/恢复场景下本节点判死
-        # 「找不到 前往参与」,而画面已在朝露公馆入口只差按 F)。交 wait_lobby 分流 ——
-        # 它已有全部下游分支:仍在指南页则重点击 / 入口按 F / 弹窗消化 / 大厅即成功,
-        # 真到不了大厅由它的节点预算兜底退出。
+        # 「前往参与」不在画面 ≠ 失败:可能已传送到入口/加载中,交 wait_lobby 分流
+        # (它含指南页重点击/按 F/弹窗消化/大厅成功全部分支,到不了由其节点预算兜底)。
         log.info('[cw-entry] 「前往参与」不在画面(可能已传送/加载中)→ 交等待大厅节点分流')
         return self.round_success(status='前往参与不在画面,交下游分流')
 
@@ -70,20 +62,15 @@ class CwEntryEnter(CwOperation):
     def wait_lobby(self) -> OperationRoundResult:
         screen = self.last_screenshot
 
-        # 入口链弹窗守卫(注册表统一入口,supply→jade→badge 序位见
-        # cw_entry_start.ENTRY_POPUP_GUARDS;/):纵深调用点——
-        # 弹窗可盖在指南页/朝露公馆入口任意一帧上,不接住则下方「前往参与」/
-        # 大厅识别标志/F 分支全部落空 → 节点预算耗尽。
+        # 入口链弹窗守卫(序位见 cw_entry_start.ENTRY_POPUP_GUARDS):弹窗可盖在
+        # 指南页/入口任意一帧,不先接住则下方各分支全部落空,节点预算耗尽。
         popup = try_handle_entry_popups(self, screen)
         if popup is not None:
             return popup
 
-        # 到达大厅:左上角玩法名标题「货币战争」(大厅独有识别标志;lobby screen_info
-        # area 判定)。v4.7 大厅改版:旧锚「创业指南」左菜单已不存在;曾换锚赛季名
-        # 「入画奇航」,但赛季名每赛季必漂移(v4.7 赛季「零和博弈」实帧失配)——换锚
-        # 「货币战争」玩法名标题:玩法名不随赛季更替,是标题区唯一跨赛季稳定文本。
-        # 不用「开始「货币战争」」——会与旷宇纷争页「货币战争」分类文本 LCS 误匹配
-        # (玩法名标题 rect 对准指南页左上「旷宇纷争」标题下沿,带内无文本,实测不失配)。
+        # 到达大厅判定:左上角玩法名标题「货币战争」area(大厅独有锚)。
+        # 不用赛季名作锚——赛季名每赛季必漂移,玩法名跨赛季稳定。
+        # 不用「开始「货币战争」」——会与旷宇纷争页「货币战争」分类文本 LCS 误匹配。
         if self.round_by_find_area(screen, CwEntryEnter.LOBBY_SCREEN, '标识-玩法名').is_success:
             log.info('[cw-entry] 到达货币战争大厅')
             return self.round_success(CwEntryEnter.STATUS_AT_LOBBY)
@@ -98,42 +85,31 @@ class CwEntryEnter(CwOperation):
             # round_retry 非 success:传送落地只是中转,终点仍是大厅
             return self.round_retry('已确认传送', wait=4)
 
-        # 任务面板「前往」后的传送地图(导航/大地图):点「传送」传到任务点
-        # (朝露公馆),落地后由下方 F 分支进大厅。
-        # ⚠️ 须先于下方任务面板分支:地图右下也有「停止追踪」按钮,顺序颠倒
-        # 会在地图帧误入任务面板分支、点到两按钮间空位空转(实机 28 重试卡死根因)。
+        # 任务面板「前往」后的传送地图(导航/大地图):点「传送」传到任务点,
+        # 落地后由下方 F 分支进大厅。
+        # ⚠️ 须先于下方任务面板分支:地图帧也有「停止追踪」,顺序颠倒会误入任务面板分支空转。
         if self.round_by_ocr(screen, '传送', lcs_percent=0.7).is_success:
             log.info('[cw-entry] 传送地图 → 点「传送」')
             self.round_by_ocr_and_click(screen, '传送', success_wait=4,
                                         retry_wait=2)
-            # round_retry 非 success:op 终点 = 大厅,传送只是链路中转
-            # (success 会提前结束整个 op,实机停在大世界 F 分支未跑,已修)。
+            # 用 round_retry 不用 success:传送只是中转,success 会提前结束整个 op,F 分支跑不到。
             return self.round_retry('已点传送,等待落地', wait=5)
 
-        # v4.7 新手任务门(实机两次卡死根因):新手关未完成时,旷宇纷争页
-        # 「前往参与」改为弹出任务面板(货币战争•入画奇航/试用货币战争新系统),
-        # 不再直接传送。面板含「货币战争」字样且无「前往参与」→ 下方旧 F 分支
-        # 误触发按 F 死循环(面板不响应 F)。处理 = 点面板内「前往」(按钮位 =
-        # 「按钮-开始追踪」area,追踪态文案变体,位置一致)→ 落传送地图 →
-        # 由上方地图传送分支接力;面板识别锚 =「停止追踪」(面板与地图右下
-        # 按钮共有,故本分支必须排在地图分支之后)。
+        # 新手关未完成时,旷宇纷争页「前往参与」改为弹出任务面板(不再直接传送)。
+        # 面板含「货币战争」字样且无「前往参与」,不接住会误触下方 F 分支死循环(面板不响应 F)。
+        # 锚 =「停止追踪」(与地图右下按钮共有,故本分支必须排在地图分支之后)。
         if self.round_by_ocr(screen, '停止追踪', lcs_percent=0.7).is_success:
             log.info('[cw-entry] v4.7 新手任务面板 → 点「前往」走地图传送链')
-            # 纯定位点「前往」:按钮文案随追踪态在 前往/开始追踪 间切换,
-            # find_and_click 按建档文本「开始追踪」匹配会恒 miss(实机 30 重试失败根因),
-            # 改点「按钮-开始追踪」area 中心(位置恒定);面板本身已由
-            # 「停止追踪」OCR 锚确认,不靠按钮文案复核。
+            # 纯定位点 area 中心:按钮文案随追踪态在 前往/开始追踪 间切换,
+            # find_and_click 按建档文本匹配会恒 miss;面板已由「停止追踪」锚确认,
+            # 不靠按钮文案复核。
             self.round_by_click_area('任务', '按钮-开始追踪',
                                      pre_delay=0.3, success_wait=3)
             return self.round_retry('任务面板已点前往', wait=2)
 
-        # 仍在指南页(「前往参与」还在 = 上个节点的 transport click 没落地,仍在加载)→ 重点击。
-        # 否则停在指南页(「货币战争」分类 + 「前往参与」按钮都在)→ 下方 F 分支(NOT 前往参与)被跳过
-        # → 无分支命中 → 死循环重试(全流程跑 37x 重试失败根因)。
-        # ⚠️ lcs_percent=0.7 防误配(实测事故):朝露公馆大世界左侧任务追踪文本
-        # 「请前往匹诺康尼-飞翔时针号」与「前往参与」LCS=前往(2/4=0.5)恰过默认阈值 → 存在性检查
-        # 假阳性 → 永远走本分支重点击 → F 分支被饿死,对局 8s 内失败。真按钮 OCR 4/4(一字形变 3/4=0.75),
-        # 0.7 同时容忍形变与拒绝该假阳性;round_by_ocr_and_click 有 difflib 预筛不受此扰。
+        # 仍在指南页(上个节点点击没落地)→ 重点击「前往参与」;不接住则无分支命中死循环重试。
+        # lcs_percent=0.7 的依据:任务追踪文本「请前往匹诺康尼…」与「前往参与」
+        # 在默认阈值假阳性,0.7 拒该假阳性且容忍按钮一字形变。
         if self.round_by_ocr(screen, '前往参与', lcs_percent=0.7).is_success:
             return self.round_by_ocr_and_click(screen, '前往参与', success_wait=2)
 
@@ -144,12 +120,9 @@ class CwEntryEnter(CwOperation):
             self.ctx.controller.click(CW_BLANK_CLICK_RECT.center)
             return self.round_retry(wait=1)
 
-        # 版本公告轮播(「贪饕」侵蚀版本):游戏级公告弹窗可盖在
-        # 入口流程任意画面上(待机自动弹出)。项目新规禁键输入——旧实现对公告类
-        # 弹窗(赛季扩充说明)按 ESC 关闭,已废;改与 BackToNormalWorldPlus 同款
-        # 点击链:标题 id_mark(两页共享)正面识别公告屏 → 第 2 页(「关闭」钮可见)
-        # 点关闭露出底下画面 / 第 1 页点右箭头翻页 → round_retry 逐帧重识别,
-        # 点掉后由上方各分支接管。坐标全走 screen_info area,零键输入。
+        # 游戏级版本公告弹窗可盖在入口流程任意画面(待机自动弹出):第 2 页点「关闭」,第 1 页点右箭头翻页,
+        # round_retry 逐帧重识别,点掉后由上方各分支接管。
+        # 项目禁键输入,公告关闭全程走 screen_info 点击,不用 ESC。
         if self.round_by_find_area(screen, '版本公告轮播', '标识-贪饕侵蚀').is_success:
             if self.round_by_find_area(screen, '版本公告轮播', '按钮-关闭').is_success:
                 self.round_by_find_and_click_area(screen, '版本公告轮播', '按钮-关闭')
