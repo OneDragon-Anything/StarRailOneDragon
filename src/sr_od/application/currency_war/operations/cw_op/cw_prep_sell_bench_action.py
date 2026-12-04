@@ -58,33 +58,18 @@ if TYPE_CHECKING:
 
 
 class CwActionSellBenchOp(CwOperation):
-    """卖备战槽角色:drag 槽中心 → 出售区(落点经 ``sell_point`` 单一源)。
-    起点:货币战争-备战或货币战争-备战-开商店画面(动作执行时,域坐标
-    权威画面经 env 元数据分派);终点:拖动备战槽角色到出售区卖出;动作已
-    发出并上报逻辑态,停留原画面(判效归下一帧观察)。非终结。
+    """卖备战席角色:把备战栏一个槽里的角色拖到出售区卖掉,换金币。
+    起点:货币战争-备战 或 货币战争-备战-开商店画面(调用前先调 analyze_screen 认出画面;
+    对局状态里当前画面是开商店时按开商店画面档取坐标,否则按备战画面档);终点:拖拽已发出,
+    仍在原画面,角色离席与金币由下一帧读屏确认。
+    副作用:该槽角色被卖掉,不可逆。拖拽已经发出后即使对局状态没记这笔也不要补拖
+    (补拖会卖两次):看运行结果里的状态文案,重新读屏后再决定下一步。
+    等待:拖后等 1 秒(卖出动画);``env`` 不传(两参构造)。
 
-    参数面(词表 CwActionSellBenchParam 为单一源):slot(备战栏物理槽位 1-9,
-    1 基定长 9 槽,固定槽位形态零布局档参数)+ income/expect/reason/
-    convert_reason/route_tag(记录/代际防线/归因字段,词表 docstring 申报)。
-    记账 = 槽位反查产物形态(记账路径总契约第五适用者,词表 docstring 申报)。
-
-    双域执行说明:备战域经 ``PrepExecEnv``、商店域经 ``ShopExecEnv``——
-    env 仅消费两处元数据:①``executor.screen_name``(域坐标权威画面分派:
-    备战 runner 无该属性缺省回落备战画面档,商店域 = 商店开画面档,两档
-    自备同名 备战栏/出售区 area);②``ledger``(商店访问账卖出计数,备战
-    env 无该字段跳过)。其余零消费——点位表 op 内现读(row_area_centers)、
-    守卫双域统一生效(商店域不再 getattr 容缺跳过越界守卫)。
-    ``executor=None`` 形态 = 缺省备战档 + ledger 照走(getattr 容缺读):
-    现役装配面恒注入完整 executor,None = MCP 直调等「无 env 可用」的
-    合法形态,不触发 ShopExecEnv docstring 所述 AttributeError。
-
-    :param param: 卖备战席动作参数(字段语义与取值时机见词表类 docstring;
-        直调传参 = 1 基物理槽位 1-9,与 CwSellBenchBySlot.slot 同口径;
-        kind=unit 才有角色;expect 可选代际防线)。
-    :param env: 执行环境(代码内组装传入;可省 = 缺省 None,按备战画面档
-        解析坐标——单件会话直调场景 op 跑在备战画面语义正确;商店画面
-        直调卖备战席需传带 ShopActionExecutor 的 env 以按商店档解析)。
-    """
+    :param param: ``CwActionSellBenchParam``,可传字典 ``{'slot': 3}``;``slot`` = 备战栏物理
+        槽位,取值 1 到 9,越界时报错、零拖拽。``expect``(可省)= 提案时该槽的角色名,bot 路径
+        的过期提案防线(直接调用不用传);``income`` / ``reason`` / ``convert_reason``(可省)
+        只进记录。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False

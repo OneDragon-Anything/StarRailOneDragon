@@ -97,28 +97,22 @@ def _check_position_violation(
 
 
 class CwActionMoveUnitOp(CwOperation):
-    """统一拖动(front/back/bench 任意源 → 任意目标)。非终结。
-    起点:货币战争-备战画面(动作执行时);终点:拖动一个角色到目标位;动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
+    """拖动一个角色:把前排、后排或备战栏一个槽里的角色拖到另一个槽(目标槽空着就是放过去,
+    目标槽有角色就是两人对调)。
+    起点:货币战争-备战画面(调用前先调 analyze_screen 认出本画面);终点:拖拽已发出,仍在
+    备战画面,位置变化由下一帧读屏确认。
+    等待:拖后等 2 秒(羁绊徽章动画);``env`` 不传(两参构造)。
 
-    参数面(词表 CwActionMoveUnitParam 为单一源):四元组载荷
-    (src_domain/src_slot/dst_domain/dst_slot,三域一律 1 基画面物理
-    槽号:front 1-4 / back 1-N / bench 1-9)+ back_slot_count(后排槽位
-    画面物理总数 6-9,src/dst 域均非 back 时忽略,可省——不传时动作 op 取对局
-    状态里后排格数的观察值,没有观察值带原因失败)+ reason/expect(归因记录与代际
-    防线,词表 docstring 申报)+ force(是否允许强制部署,默认 False:按
-    当前对局状态反查角色前后台站位限制,将仅前台角色放到后台或仅后台
-    角色放到前台时守卫断言 AssertionError 零拖拽——这道闸门管的是参数契约,
-    要跨排拖动必须显式传 True;传 True 跳过校验强制拖拽)。记账 =
-    槽位反查产物形态(记账路径总契约第三适用者,词表 docstring 申报)。
-
-    与 DragCwChar(operations/actions 域,通用拖拽原语)坐标系一致:三域
-    slot 均恒为 1 基画面物理槽位(与 extras 的 front_line/back_line/
-    bench.slots 同基零换算)。
-
-    :param param: 统一拖动动作参数(字段语义与取值时机见词表类 docstring)。
-    :param env: 备战域执行环境(代码内组装传入;可省 = 缺省 None,本 op
-        机械半自持后零 env 消费,形参保留 = 注册表构造签名兼容)。
-    """
+    :param param: ``CwActionMoveUnitParam``,可传字典
+        ``{'src_domain': 'bench', 'src_slot': 1, 'dst_domain': 'front', 'dst_slot': 2}``;
+        ``src_domain`` / ``dst_domain`` = 'front'(前排)/ 'back'(后排)/ 'bench'(备战栏);
+        ``src_slot`` / ``dst_slot`` = 该域的物理槽位,前排 1 到 4、后排 1 到后排格数、备战栏
+        1 到 9,越界时报错、零拖拽。``back_slot_count``(可省)= 后排格数 6 到 9,起点或终点在
+        后排时才用,不传时取对局状态里后排格数的读数,没有读数时带原因失败。``force``
+        (可省,缺省 False):角色有只能站前排或只能站后排的站位限制,拖到另一排时报错、
+        零拖拽;要强行跨排拖动必须传 True。``expect``(可省)= 提案时源槽的角色名,bot 路径的
+        过期提案防线(直接调用不用传);``reason`` 只进记录。
+    :param env: 备战域执行环境(代码内组装传入;直接调用时不传)。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False

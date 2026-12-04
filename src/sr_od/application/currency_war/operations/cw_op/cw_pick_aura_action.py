@@ -86,6 +86,8 @@ class CwActionPickAura(CwOperation):
     起点:货币战争-主角光环选择画面(调用方先认出);终点:确认点击已发出,画面在转场
     (回备战,或先弹替换确认弹窗——弹窗由 CwScreenAuraReplaceConfirm 处理)。
     副作用:确认后本位面的主角绑定生效,不可逆;目标角色已有光环时旧光环被替换。
+    等待:需要点光环卡时点卡后 1 秒;拖角色前光标先停稳 0.5 秒、拖后 1.5 秒;点确认后等
+    3 秒(转场动画)。``env`` 不传(两参构造)。
 
     运行结果 ``data`` = ``{'choice': [光环卡位, 排, 槽位], 'prev': 上报前的旧值}``;
     ``prev`` 里 ``chosen_aura`` 必有,``aura_slot`` 只在这次给了前排角色时才有。要拿 ``data``
@@ -94,8 +96,7 @@ class CwActionPickAura(CwOperation):
     :param ctx: 框架上下文(MCP 反射协议字段)。
     :param param: 选哪张光环卡、给哪个角色(字段见 CwActionPickAuraParam)。光环名单缺席时
         失败并带原因(先 analyze_screen 读一次本画面再调);卡位 / 排 / 槽位越界时断言,
-        零点击。
-    """
+        零点击。"""
 
     #: 非终结动作(本 op 由画面 op 或 agent 直接调,不经备战决策环)。
     terminal = False

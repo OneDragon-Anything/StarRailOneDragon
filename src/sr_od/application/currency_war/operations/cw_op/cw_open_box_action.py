@@ -66,22 +66,16 @@ if TYPE_CHECKING:
 
 
 class CwActionOpenBoxOp(CwOperation):
-    """开简易武装箱:slot 必填/越界双形守卫 → 点「武装箱开启位-N」开启钮
-    (建档坐标)→ 固定动画等待。
-    起点:货币战争-备战画面(动作执行时);终点:点击开启武装箱;动作已
-    发出并上报,停留原画面(判效归下一帧观察)。终结动作(动作发出
-    点 = 策略器 entry ① prep 实体面卡片分支与第 0 步溢出自救态共用
-    ``_consumable_open_action``;武装箱选择画面由外循环按画面分发
-    :mod:`cw_screen_box_pick` 选卡,选卡决策单一源 = 策略 ``decide_box_card``
-    契约)。
+    """开简易武装箱:点一下备战栏里简易武装箱的开启钮,弹出武装箱选择画面。
+    起点:货币战争-备战画面(调用前先调 analyze_screen 认出本画面);终点:点击已发出,武装箱
+    选择画面出现,由下一帧读屏确认。
+    副作用:简易武装箱在选完卡后离席,不可逆。
+    等待:点击后等 1.8 秒(选择画面弹出动画);``env`` 不传(两参构造)。
+    选卡另调 ``CwActionPickBoxCard``。
 
-    :param param: 开简易武装箱动作参数(slot 必填,字段语义与取值时机见
-        词表类 docstring;直调传参双口径 = 当帧 extras ``bench.slots`` 中
-        kind='supply_box' 槽的下标 + 1,或 extras ``armory_boxes`` 元素的
-        ``slot`` 字段直接传)。
-    :param env: 执行环境(代码内组装传入;可省 = 缺省 None,按缺省备战
-        画面档解析坐标——单件会话直调场景 op 跑在备战画面语义正确)。
-    """
+    :param param: ``CwActionOpenBoxParam``,可传字典 ``{'slot': 1}``;``slot`` = 简易武装箱所在
+        的备战栏物理槽位,取值 1 到 9,越界时报错、零点击;取自最近一次读屏回执里备战栏清单
+        (``bench.slots`` 中 kind='supply_box' 槽的下标加 1),传错槽时点了不会开箱。"""
 
     #: 终结动作(开箱即引入新事实,返回主循环分发选卡)。
     terminal = True

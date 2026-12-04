@@ -65,71 +65,38 @@ if TYPE_CHECKING:
 
 
 class CwActionToolUseOp(CwOperation):
-    """工具消耗单步(工具原子七类共用机械半;显式坐标源/目标)。
-    起点:货币战争-备战画面(动作执行时);终点:拖曳工具图标到目标使用;
-    动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
-    非终结(terminal=False);机械执行零判效:发出即记账,拖后零读屏,
-    落地归下一入口 heavy 实读对账,重派 = 决策循环按新观察自然承接。
+    """用一件工具:把装备栏里的工具拖到一件装备或一个角色身上,工具生效一次。
+    起点:货币战争-备战画面(调用前先调 analyze_screen 认出本画面);终点:拖拽已发出,仍在
+    备战画面,效果由下一帧读屏确认。
+    副作用:多数工具用掉一件(精密拆装扳手不消耗);各工具的效果见参数段。
+    等待:拖前 0.5 秒,拖后 1.5 秒;``env`` 不传(两参构造)。
 
-    参数面三分法(词表 cw_vocab 各工具类为单一源):
-    - 动态坐标源(七类通用):tool_cx/tool_cy = owned 工具条目格心
-      (1080p),从最近一帧 analyze_screen extras.owned_equips 元素 cx/cy
-      取(读完立刻用);记账 = 按此坐标反查工具名(用户裁定「动作 op
-      上报坐标,game state 根据坐标找到内容」);
-    - 动态坐标目标(equip 模式,冶金炉/特权赋予卡双模类):tgt_cx/tgt_cy
-      = owned 目标件格心(extras.owned_equips 同源取);0 = 未传哨兵
-      (守卫断言拒零);
-    - 半固定槽位(char 模式):row('front'|'back') + slot(排内画面物理
-      槽位 1 基,前排 1-4/后排 1-N) + back_slot_count(画面后排物理格数
-      6-9;可省——不传时动作 op 取对局状态里后排格数的观察值,没有观察值
-      带原因失败;front 行忽略);
-    - 语义参数(纯日志,机械面与记账面均零消费,可省):item_name(equip
-      目标件名)/char_name(目标角色名)仅进日志与 round detail。
+    :param param: 七个工具参数类之一,传字典时必须带 ``__type__`` 写明是哪个工具(七类的必填
+        字段只有两种组合,光看字段分不出工具):
+        - ``CwActionFurnaceUseParam``(冶金炉):``target_kind='equip'`` 拖到一件装备上,把它
+          变成同类随机的一件;``target_kind='char'`` 拖到角色上,卸下它的全部装备并把每件变异。
+        - ``CwActionPrivilegeCardUseParam``(特权赋予卡):``target_kind='equip'`` 拖到一件装备
+          上,把它变成对应的特权装备;``target_kind='char'`` 现不支持。
+        - ``CwActionWrenchUseParam``(拆装扳手):拖到角色上,卸下它的全部装备,工具少一件。
+        - ``CwActionPrecisionWrenchUseParam``(精密拆装扳手):同拆装扳手,工具不减少。
+        - ``CwActionStaffProjectorUseParam``(员工投影仪):拖到角色上,在备战席生成该角色的
+          1 星复制(只对 3 费及以下的角色生效)。
+        - ``CwActionPerfectProjectorUseParam``(完美投影仪):同员工投影仪,没有费用限制。
+        - ``CwActionLuckyTokenUseParam``(好运令牌):拖到角色上,获得它的一件推荐进阶装备;
+          对局状态里暂不记这笔效果。
+        坐标字段:``tool_cx`` / ``tool_cy`` = 工具在装备栏里的格子中心(1080p 画面坐标),取自
+        最近一次读屏回执里装备栏清单(``owned_equips`` 元素的 cx/cy),读完立刻用;拖到装备上
+        时另带目标装备的格子中心 ``tgt_cx`` / ``tgt_cy``;拖到角色上时带 ``row``('front' /
+        'back')与 ``slot``(排内物理槽位,前排 1 到 4,后排 1 到后排格数),后排另可带
+        ``back_slot_count``(6 到 9;不传时取对局状态里后排格数的读数,没有读数时带原因
+        失败)。``item_name`` / ``char_name``(可省)只进日志。
+        拖一次装备栏会重排,旧坐标随之失效:连用多件时每用一件前重新读屏取新坐标。
+        ``run_operation`` 传字典示例(冶金炉拖到装备)::
 
-    [记账反查契约(三条;正文 = flow/action-op.md「记账路径总契约」条款)]
-    1. 反查时序不变式:上报反查消费拖前快照;重观察刷新必须晚于上报;
-    2. 记账后→重观察前的坐标伴随域陈旧条目窗口禁消费(框架侧由装备网格
-       新鲜度交替标志 cw4_equip_xy_pending 保证,穿装与工具共用);
-    3. 反查唯一性前提:同一快照内坐标↔装备一一对应(观察路径 = 单格单件
-       逐格分类保证);反查不到 = 记账拒单(源键 ``tool_xy_unresolved`` /
-       equip 目标键 ``tool_target_xy_unresolved``,拖拽已发生、账未落;
-       round detail 会带拒单码)。**拒单后禁止补拖**(拖拽已发生,再拖 =
-       二次拖拽)——处置 = 交还框架决策循环(由框架观察链刷新对照表后
-       自然重派),勿自行换坐标重试(重读 extras 取新坐标解不了对照表
-       陈旧,恒拒单)。直调刷新手段 = 刷新原语 ``CwEquipInventoryRefresh``
-       (operations/tools/cw_equip_inventory_refresh.py,读帧整表刷新
-       equips/owned_equip_xy 伴随域,浮层期拒写):直调口径 =
-       **「刷新 → 单用 → 再刷新」循环**(tool_cx/tool_cy 与 equip 模式
-       tgt 坐标取自原语 round data 的 owned_equip_xy——读帧→记账反查
-       天然同快照;连用多件每件之间重调原语,reflow 后旧坐标失效)。
-       原语缺席时拒单属预期(机械拖拽已发生、禁补拖),处置 = 交还框架
-       决策循环;没有对局上下文时本 op 在入口就失败(零拖拽、不上报不写回执)。
-
-    MCP run_operation 示例(冶金炉 equip 模式):
-      args={"param": {"__type__": "CwActionFurnaceUseParam",
-                      "target_kind": "equip", "tool_cx": 1660, "tool_cy": 120,
-                      "tgt_cx": 1740, "tgt_cy": 210, "item_name": "量产型装甲"}}
-    MCP run_operation 示例(拆装扳手 char 模式):
-      args={"param": {"__type__": "CwActionWrenchUseParam",
-                      "tool_cx": 1620, "tool_cy": 120, "row": "front", "slot": 2,
-                      "back_slot_count": 6, "char_name": "银狼"}}
-
-    守卫断言清单(AssertionError 响亮暴露零拖拽,禁兜底坐标):
-    - 双模类 target_kind 非法(值域 equip/char);
-    - equip 模式缺目标件坐标(tgt_cx/tgt_cy 为 0 哨兵)/ 源与目标同格;
-    - char 模式 row 非法 / back_slot_count 布局档键域外(6-9)/ slot
-      越界(拖点表现读)。
-
-    :param param: 工具动作参数,七个工具参数类之一:CwActionFurnaceUseParam(冶金炉)、
-        CwActionPrivilegeCardUseParam(特权赋予卡)、CwActionWrenchUseParam(拆装扳手)、
-        CwActionPrecisionWrenchUseParam(精密拆装扳手)、CwActionStaffProjectorUseParam
-        (员工投影仪)、CwActionPerfectProjectorUseParam(完美投影仪)、
-        CwActionLuckyTokenUseParam(好运令牌);字段语义与取值时机见各词表类 docstring。
-        ``run_operation`` 传字典时必须带 ``"__type__"`` 写明参数类名:七类的必填字段
-        只有两种组合,靠字典里的字段分不开是哪个工具。
-    :param env: 备战域执行环境(代码内组装传入;可省 = 缺省 None,本 op
-        机械半自持后零 env 消费,形参保留 = 注册表构造签名兼容)。
-    """
+            args={"param": {"__type__": "CwActionFurnaceUseParam",
+                            "target_kind": "equip", "tool_cx": 1660, "tool_cy": 120,
+                            "tgt_cx": 1740, "tgt_cy": 210, "item_name": "量产型装甲"}}
+    :param env: 备战域执行环境(代码内组装传入;直接调用时不传)。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False

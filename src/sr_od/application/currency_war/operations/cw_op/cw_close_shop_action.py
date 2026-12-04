@@ -46,9 +46,15 @@ _SHOP_TOGGLE_AREA: str = '按钮-商店开关'
 
 
 class CwActionCloseShopOp(CwOperation):
-    """关店 = 恒可用终结动作 op(恒可用终结不变量 = screens/op-layer.md
-    §1.4;终结集总表 = screens/README.md §6):执行即本画面访问结束、
-    返回主循环。"""
+    """关店:点一下商店开关,收起金币商店面板,回到备战画面。
+    起点:货币战争-备战-开商店画面(调用前先调 analyze_screen 认出本画面);终点:收起点击已
+    发出,画面回到货币战争-备战,由下一帧读屏确认。
+    副作用:消耗零 —— 只收起面板,不花任何资源。对局状态里的商店牌面随之清掉,再开店后
+    重新读屏才有牌面。
+    等待:点击后 1 秒(面板收起动画);``env`` 不传(两参构造,体内不读)。
+
+    :param param: ``CwActionCloseShopParam``,可传字典 ``{'reason': ''}``;``reason``(可省)
+        只进记录。"""
 
     #: 终结动作(执行即本画面访问结束,返回主循环)。
     terminal = True

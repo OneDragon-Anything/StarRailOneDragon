@@ -59,18 +59,16 @@ if TYPE_CHECKING:
 
 
 class CwActionOpenBookcardOp(CwOperation):
-    """开书册卡:slot 必填/越界双形守卫 → 点槽中心(建档坐标)→ 固定动画等待
-    起点:货币战争-备战画面(动作执行时);终点:点击书册卡槽开启;动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
-    (纯机械执行)。终结动作(动作发出点 = 策略器 entry ① prep 实体面卡片
-    分支,screens/README §5.5;弹专家邀请函 = 新事实 → 结束本次访问,与
-    OpenBox 终结化同构,规范基准 = op-layer.md §1.4)。
+    """开书册卡:点一下备战栏里的书册卡,弹出专家邀请函。
+    起点:货币战争-备战画面(调用前先调 analyze_screen 认出本画面);终点:点击已发出,专家
+    邀请函弹窗出现,由下一帧读屏确认。
+    副作用:用掉这张书册卡(点开即离席),不可逆。
+    等待:点击后等 1.8 秒(弹窗动画);``env`` 不传(两参构造)。
+    选专家另调 ``CwActionPickExpertInvite``。
 
-    :param param: 开书册卡动作参数(slot 必填,字段语义与取值时机见词表
-        类 docstring;直调传参 = 当帧 extras ``bench.slots`` 中
-        kind='bookcard' 槽的下标 + 1)。
-    :param env: 执行环境(代码内组装传入;可省 = 缺省 None,按缺省备战
-        画面档解析坐标——单件会话直调场景 op 跑在备战画面语义正确)。
-    """
+    :param param: ``CwActionOpenBookcardParam``,可传字典 ``{'slot': 1}``;``slot`` = 书册卡所在
+        的备战栏物理槽位,取值 1 到 9,越界时报错、零点击;取自最近一次读屏回执里备战栏清单
+        (``bench.slots`` 中 kind='bookcard' 槽的下标加 1),传错槽时点了不会开卡。"""
 
     #: 终结动作(专家邀请函弹窗在场 = 新事实,返回主循环重新分发选卡)。
     terminal = True

@@ -51,14 +51,15 @@ class CwScreenAuraReplaceConfirm(CwOperation):
     起点:货币战争-主角光环选择-替换确认(弹窗在场);终点:弹窗消失(回到主角光环选择
     画面或备战)。运行结果 ``data`` = ``{'replaced': 是否替换}``。
     副作用:点「确认」后本位面的主角绑定生效,不可逆。
+    等待:点击前 0.3 秒;点后等到弹窗的识别标志消失(没消失每秒再点一次),标志消失后停
+    1.5 秒。
 
     :param ctx: 框架上下文(MCP 反射协议字段)。
     :param decision: 'confirm' = 点「确认」替换;'cancel' = 点「取消」保住原光环并把对局
         状态改回旧值。缺省 'confirm'。
     :param prev: decision='cancel' 时必填:选主角光环动作 op(CwActionPickAura)以
         block=True 调用时运行结果 data 里的 prev(旧值字典,原样传回,至少含 chosen_aura 键)。
-        decision='confirm' 时不传。
-    """
+        decision='confirm' 时不传。"""
 
     SCREEN_NAME: ClassVar[str] = AURA_REPLACE_CONFIRM_SCREEN
 

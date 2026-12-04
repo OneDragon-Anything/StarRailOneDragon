@@ -55,13 +55,12 @@ _OP_NAME: str = 'CwActionSynthesisCancelOp'
 class CwActionSynthesisCancelOp(CwOperation):
     """取消一次装备合成:点掉备战画面上的合成确认浮层,材料原样保留。
     起点:货币战争-备战画面,合成确认浮层在场;终点:仍在备战画面,浮层收起。
+    副作用:消耗零 —— 只收起浮层,两件材料都不动。
+    等待:点击后等 1.5 秒(浮层收起动画);``env`` 不传(两参构造)。
 
-    :param param: 取消合成动作参数。cx/cy = 浮层上 ✕ 按钮中心的 1080p 画面坐标
-        (直接调用时取当帧 extras 的 ``synthesis_overlay.cancel_xy``);字段语义与取值
-        时机见词表类 docstring。
-    :param env: 执行环境。经备战执行器分派时传入;直接调用时缺省 None。回执一律由
-        本 op 自己写,两种调用同形。
-    """
+    :param param: ``CwActionSynthesisCancelParam``,可传字典 ``{'cx': 1707, 'cy': 325}``;
+        ``cx`` / ``cy`` = 浮层上 ✕ 按钮中心的 1080p 画面坐标,取自最近一次读屏回执里的
+        ``synthesis_overlay.cancel_xy``。"""
 
     #: 终结动作(浮层收起后的备战画面要全量重读,返回主循环)。
     terminal = True
