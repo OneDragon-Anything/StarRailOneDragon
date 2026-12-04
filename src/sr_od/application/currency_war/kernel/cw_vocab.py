@@ -1456,11 +1456,17 @@ class CwActionSetDancePartnersParam:
 
 @dataclass
 class CwActionRefreshChimeraParam:
-    """奇兽花园选择面板刷新建议(**纯建议**)——是否真刷由画面 op 决定(画面有刷新区才点,刷新即终结);
+    """奇兽花园选择面板刷新建议——执行体 = 动作 op ``CwActionRefreshChimera``(点画面档
+    「按钮-刷新」中心,刷新即终结;画面上有没有刷新区由动作 op 读对局状态的刷新剩余次数把关);
     「该不该刷」的判据全在策略侧(``mandate_v1/chimera_pick.py``,同节点至多建议一次)。"""
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionRefreshChimeraParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
 
 
 @dataclass

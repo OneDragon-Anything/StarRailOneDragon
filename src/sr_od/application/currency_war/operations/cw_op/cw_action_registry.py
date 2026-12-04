@@ -63,6 +63,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickSupplyParam,
     CwActionPrecisionWrenchUseParam,
     CwActionPrivilegeCardUseParam,
+    CwActionRefreshChimeraParam,
     CwActionRefreshShopParam,
     CwActionRefreshTrainShopParam,
     CwActionSellBenchParam,
@@ -140,6 +141,9 @@ from sr_od.application.currency_war.operations.cw_op.cw_prep_level_up_action imp
 )
 from sr_od.application.currency_war.operations.cw_op.cw_prep_sell_bench_action import (
     CwActionSellBenchOp,
+)
+from sr_od.application.currency_war.operations.cw_op.cw_refresh_chimera_action import (
+    CwActionRefreshChimera,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_refresh_shop_action import (
     CwActionRefreshShopOp,
@@ -223,6 +227,7 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     CwActionPickEncounterParam: CwActionPickEncounterOp,
     CwActionPickSupplyParam: CwActionPickSupplyOp,
     CwActionPickChimeraParam: CwActionPickChimeraOp,   # 奇兽花园选择招聘面板(选中→确认)
+    CwActionRefreshChimeraParam: CwActionRefreshChimera,   # 奇兽花园选择面板刷新(刷新即终结,画面 op CwScreenChimeraSelect 派发)
     CwActionPickModuleParam: CwActionPickModuleOp,   # 机心巧匠改装弹窗(单选→确认)
     CwActionSetDancePartnersParam: CwActionSetDancePartnersOp,   # 梦境交织共舞弹窗(多选确认,不属 pick 族)
     CwActionPickPlannerParam: CwActionPickPlannerOp,

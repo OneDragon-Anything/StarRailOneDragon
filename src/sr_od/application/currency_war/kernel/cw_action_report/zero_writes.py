@@ -370,11 +370,12 @@ def report_action_synthesis_cancel_param(gs: GameState, param: Any, sig: Channel
 
 
 
-# —— 刷新建议三动作(遭遇/补给/投资):参数类已登记(CW_ACTION_TYPES)。
+# —— 刷新建议四动作(遭遇/补给/投资/奇美拉):参数类已登记(CW_ACTION_TYPES)。
 #    投资刷新已接入调用生产面(2026-10-19 用户裁定「sim 与实机一致提供刷新
 #    次数」批):生产动作发出面 = 画面 op 刷新链自上报本函数取声明喂入
-#    (``cw_sim_ports.declare_world``);遭遇/补给两函数仍零生产调用方
-#    (在场 = 包级命名规约 lazy 解析落点,禁当死代码删除)。——
+#    (``cw_sim_ports.declare_world``);奇美拉刷新的生产动作发出面 = 动作 op
+#    ``CwActionRefreshChimera`` 点击后自上报本函数;遭遇/补给两函数仍零生产
+#    调用方(在场 = 包级命名规约 lazy 解析落点,禁当死代码删除)。——
 
 
 
@@ -417,6 +418,14 @@ def report_action_refresh_invest_cards_param(gs: GameState, param: Any, sig: Cha
                       slots=tuple(getattr(param, 'slots', ()) or ()))
     return _report_zero_write(gs, param, sig,
                               'zero_write(refresh_invest_cards)', decl=decl)
+
+
+
+def report_action_refresh_chimera_param(gs: GameState, param: Any,
+                                        sig: ChannelSig) -> LogicOutcome:
+    """刷新奇兽花园候选上报:零字段写——刷新后的候选名单与剩余刷新次数由下一帧读屏写入
+    (面板不走画面登记簿,没有后果声明可喂)。"""
+    return _report_zero_write(gs, param, sig, 'zero_write(refresh_chimera)')
 
 
 

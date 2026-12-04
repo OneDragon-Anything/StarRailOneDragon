@@ -2,26 +2,25 @@
 
 形态(node = 1 + 0 + 策略器):观察 node(入口画面判定 → 认一遍 + 上报,经
 ``observe_chimera_select_screen`` 底层函数,与 MCP ``analyze_screen`` 同源)+ 决策动作 node
-(零参决策 ``strategy.decide_chimera_select()`` → 刷新建议 = 画面 op 内置刷新链〔刷新即终结,结束本次访问〕
-∨ pick 动作 ``CwActionPickChimeraOp``〔选完即走,结束本次访问〕)。单动作访问形态:两种出口都返回主循环。
+(零参决策 ``strategy.decide_chimera_select()`` → 刷新建议 = 刷新动作 ``CwActionRefreshChimera``
+〔刷新即终结,结束本次访问〕∨ pick 动作 ``CwActionPickChimeraOp``〔选完即走,结束本次访问〕)。
+单动作访问形态:两种出口都返回主循环。
 
-守卫(防 bug,非决策——「该不该刷」全在策略侧,流程侧只守画面事实):
+守卫(防 bug,非决策——「该不该刷」全在策略侧):
 - 道具使用面板(``gs.chimera_panel_kind == 'item'``)→ 具名 round_fail「道具使用面板不由 bot 处置」:bot 不拖道具,
   该面板在 bot 局里理论不可达;出现即异常,禁照常选卡确认(那会消耗道具);
-- 刷新建议 ∧ 画面无刷新区(``gs.chimera_refresh_left`` None 或 ≤ 0)→ AssertionError(策略器 bug);
+- 画面上有没有刷新区由刷新动作 op 把关(没读到剩余次数 = 带原因失败,次数用完还刷 = 断言),
+  本 op 读它交回的结果:不成功以失败结束本次访问;
 - 候选空 → round_fail 零盲发交回。
 
 本屏 sim 分支 = 不适用(sim 无此画面段)。
 """
 from __future__ import annotations
 
-import time
-
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickChimeraParam,
     CwActionRefreshChimeraParam,
@@ -29,10 +28,11 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.obs.cw_chimera_select_obs import (
     CHIMERA_SELECT_SCREEN,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
-from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
-    safe_click,
+from sr_od.application.currency_war.operations.cw_op.cw_refresh_chimera_action import (
+    REFRESH_SETTLE_WAIT_S,
+    CwActionRefreshChimera,
 )
+from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_chimera_select_observer import (
     ChimeraSelectObservation,
     observe_chimera_select_screen,
@@ -40,8 +40,6 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_chimera_selec
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
-#: 刷新点击后的固定等待(候选卡换牌动画;零判效)。
-REFRESH_SETTLE_WAIT_S: float = 1.5
 #: 选卡确认后结束访问的等待(面板关闭动画)。
 PICK_DONE_WAIT_S: float = 2.0
 
@@ -106,18 +104,15 @@ class CwScreenChimeraSelect(CwOperation):
         _gs = _match.gs
         decision = _match.strategy.decide_chimera_select()
         if isinstance(decision, CwActionRefreshChimeraParam):
-            # 守卫:流程侧只守「画面上有刷新区」这一事实;不满足 = 策略器 bug。
-            left = _gs.chimera_refresh_left.value
-            assert left is not None and left > 0, (
-                f'[cw-chimera] 刷新建议但画面无刷新区(策略器 bug): refresh_left='
-                f'{left!r} reason={decision.reason!r}')
-            pt = area_center(self.ctx, '按钮-刷新', CHIMERA_SELECT_SCREEN)
-            assert pt is not None, '[cw-chimera] 画面档缺「按钮-刷新」area'
-            log.info(f'[cw-chimera] 刷新候选: {decision.reason} left={left}')
-            safe_click(self, pt, tag='cw-chimera')
-            time.sleep(REFRESH_SETTLE_WAIT_S)
-            # 刷新即终结:结束本次访问返回主循环重观察(闸 = 剩余次数观察真值,收敛由策略侧节点键保障)。
-            return self.round_success(f'奇兽花园候选已刷新(left={left})', wait=REFRESH_SETTLE_WAIT_S)
+            # 刷新即终结:点刷新钮与记账都在动作 op 里,画面上有没有刷新区由它把关;
+            # 这里只读它交回的结果。成功 = 结束本次访问返回主循环重观察
+            # (闸 = 剩余次数观察真值,收敛由策略侧节点键保障);结束访问再等一段换牌动画,
+            # 免得主循环下一帧读到换牌中途的候选卡。
+            result = CwActionRefreshChimera(self.ctx, decision).run()
+            fail = self.round_fail_if_action_op_failed(result, 'refresh_chimera')
+            if fail is not None:
+                return fail
+            return self.round_success('奇兽花园候选已刷新', wait=REFRESH_SETTLE_WAIT_S)
         if isinstance(decision, CwActionPickChimeraParam):
             opts = _gs.chimera_opts.value or []
             log.info(f'[cw-chimera] candidates={[o.name for o in opts]} pick=slot{decision.slot} '
