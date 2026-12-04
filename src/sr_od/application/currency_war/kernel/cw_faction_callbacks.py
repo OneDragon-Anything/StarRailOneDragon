@@ -1,35 +1,8 @@
-"""货币战争 值域回调级联(deployed 逻辑写尾的阵营触发判据级联;判据/登记/簿记
-
-回调挂 **deployed 值变更**(非动作)——部署/卖出/替换/合成落场/穿戴,
-凡改场上名单或装备,同一套回调;判据只看「值从什么变成什么」。观察写
-零回调(观察 = 重新确认已发生的事实与纠偏,reactive 兜底);插入位置单一 =
-``GameState._write_logic_frame`` 的 deployed 分支尾(logic/logic_rand
-两逻辑通道同经,获得链递归每步语义完整)。
-
-回调族(固定位置参数,用户裁定):
-- ``on_units_changed(gs, added_units, removed_units, source)``:按名
-  diff 的成员增/减(事件通知层);
-- ``on_equips_changed(gs, changed_pairs, source)``:同名存活单位
-  (旧,新) 对中 equips 有差者(事件通知层);
-- ``on_qualification_changed(gs, old_sets, new_sets, source)``:盯的
-  资格名集(弹窗羁绊表 + ENV_BOND_TIER_GRANTS 羁绊,注册表
-  驱动)旧/新(派生存值)→ 判 S1a 跨档;
-- ``on_star_changed(gs, old_star, new_star, source)``:场上银狼星级
-  (派生存值,无/1/2/3)→ 判 S3 planner;
-- ``check_env_bond_tier_grants(gs, new_sets, source)``:羁绊档位条件
-  发放判据(ENV_BOND_TIER_GRANTS 注册表驱动;挂 deployed 写尾**门外**
-  必查,电平 + 每档一次性 done 封账,发放原语住 cw_env_grants;
-  v4.7 中间态表空——击破档位换代,条目待投资域 v4.7 重采)。
-
-资格集与羁绊计数(board)分立:资格集 = 名集合(判据面;出身 ∨
-持徽,贡献单一源 cw_bond_equips.unit_bond_tags);
-board = 多集口径(卡带系多计,策略消费口)——两者非视图关系。
-
-level 域同款值回调见 ``cw_levelup_callbacks``(升级连锁调度器,
-宿主挂 ``_write_logic_frame`` level 分支尾)。
-
-判据簿记(住 cw_overlay_register.ScreenChanges sidecar):
-planner 每费用档一次。
+"""货币战争 值域回调级联:回调挂 deployed 值变更(凡改场上名单或装备的写都触发;观察写零回调),
+插入位置 = GameState._write_logic_frame 的 deployed 分支尾。
+回调族:on_units_changed(成员增/减)/on_equips_changed(equips 有差的存活对)/
+on_qualification_changed(资格集旧/新 → S1a 跨档)/on_star_changed(银狼星级 → S3)/
+check_env_bond_tier_grants(羁绊档位条件发放,挂写尾门外必查)。
 """
 from __future__ import annotations
 
@@ -40,13 +13,11 @@ if TYPE_CHECKING:
         Unit,
     )
 
-#: 盯的羁绊 → 跨档弹窗 kind(注册表驱动小表「判据归位」表:羁绊→弹窗
-#: 映射 + 羁绊注册表档位表,零硬编码档线)。当前版本没有按羁绊档位弹的
-#: 画面,表为空;新画面出现时在此登记,S1a 循环骨架即生效。
+# : 盯的羁绊 → 跨档弹窗 kind(羁绊与弹窗 kind 映射,档线读羁绊注册表,不硬编码)。
+# : 当前版本没有按羁绊档位弹的画面,表为空;新画面出现时在此登记,S1a 循环即生效。
 _FACTION_POPUP_KINDS: dict[str, str] = {}
 
-#: S3 planner 的星级跟踪角色(银狼 LV.999;与 deploy_move 升费分支/
-#: lv999_cost_tier 同名同源;场上同名唯一 =  裁决 1 已登记守卫)。
+# : S3 planner 的星级跟踪角色,必须与 deploy_move 升费分支 / lv999_cost_tier 保持同名同源。
 _PLANNER_CHAR: str = '银狼LV.999'
 
 
@@ -63,15 +34,9 @@ def _iter_field_units(view) -> list[Unit]:
 
 
 def _qualification_sets(view) -> dict[str, set[str]]:
-    """视图 → 盯的资格名集(派生存值;注册表驱动扩容)。
-
-    资格 = 出身 ∨ 持该羁绊星徽(装备贡献单一源 = cw_bond_equips.
-    unit_bond_tags:出身/卡带/星徽全量口径;名不在注册表/未知 → 零标签,
-    该名对所有羁绊无资格)。
-
-    watched = 弹窗羁绊表 + ENV_BOND_TIER_GRANTS 羁绊(羁绊档位发放判据
-    要按资格计数判档,资格集一并盯;扩容零干扰 = 既有判据只读各自羁绊,
-    不读本扩容集)。
+    """视图 → 盯的资格名集(派生存值;watched = 弹窗羁绊表 + ENV_BOND_TIER_GRANTS 羁绊)。
+    资格 = 出身 ∨ 持该羁绊星徽(贡献读 cw_bond_equips.unit_bond_tags 出身/卡带/星徽全量口径);
+    名不在注册表/未知 → 零标签,该名对所有羁绊无资格。
     """
     from sr_od.application.currency_war.kernel.cw_bond_equips import (
         unit_bond_tags,
@@ -93,10 +58,7 @@ def _qualification_sets(view) -> dict[str, set[str]]:
 
 
 def _planner_star(view) -> int | None:
-    """场上银狼 LV.999 星级(派生存值;不在场 = None)。
-
-    场上同名唯一(裁决 1 入口守卫已登记)⇒ 至多一值;防御性取首见。
-    """
+    """场上银狼 LV.999 星级(派生存值;不在场 = None)。场上同名唯一 ⇒ 至多一值,防御性取首见。"""
     for u in _iter_field_units(view):
         if str(u.char_id) == _PLANNER_CHAR:
             return int(u.star)
@@ -105,9 +67,7 @@ def _planner_star(view) -> int | None:
 
 def _diff_by_name(old_view, new_view
                   ) -> tuple[list, list, list]:
-    """一次 deployed 写按名分解三类事件(
-    语义」节):成员增(名新现)/ 成员减(名消失)/ 存活对(同名且
-    (星, equips) 有差的 (旧单位,新单位) 对)。"""
+    """一次 deployed 写按名分解三类事件:成员增(名新现)/ 成员减(名消失)/ 存活对(同名且 (星, equips) 有差的 (旧,新) 对)。"""
     old_by_name: dict[str, Unit] = {
         str(u.char_id): u for u in _iter_field_units(old_view)}
     new_by_name: dict[str, Unit] = {
@@ -121,8 +81,7 @@ def _diff_by_name(old_view, new_view
 
 
 def on_units_changed(gs, added_units, removed_units, source: str) -> None:
-    """角色变动回调(事件通知层:喂资格集——资格集在派生维护入口
-    按视图总量对算,本层 = 契约 seam,未来成员类消费面插入位置)。"""
+    """角色变动回调(事件通知层,判据不住此层):资格集在派生维护入口按视图总量对算;本层留作未来成员类消费面的插入位置。"""
     # 通知层无独立判据(回调表口径:overlay 判据不住此)。
     return
 
@@ -133,12 +92,9 @@ def on_equips_changed(gs, changed_pairs, source: str) -> None:
 
 
 def on_qualification_changed(gs, old_sets, new_sets, source: str) -> None:
-    """资格集变更回调 → S1a 跨档判据
-    (全部资格集判据,判据归位 = 值回调单一源)。
-    """
-    # —— S1a 档位跨越:有弹窗的羁绊资格集大小上穿任一档线,单写至多
-    #    一次。无来源排除(合成继承星徽致跨档同弹;经典合成名集合不变
-    #    天然不进本回调)。
+    """资格集变更回调 → S1a 跨档判据。"""
+    # 档位跨越:有弹窗的羁绊资格集大小上穿任一档线,单写至多一次。
+    # 无来源排除:合成继承星徽导致的跨档同弹也发(经典合成名单集合不变,天然不进本回调)。
     from sr_od.application.currency_war.data.cw_traits_data import (
         trait_by_name,
     )
@@ -159,16 +115,13 @@ def on_qualification_changed(gs, old_sets, new_sets, source: str) -> None:
 
 
 def on_star_changed(gs, old_star, new_star, source: str) -> None:
-    """星级回调 → S3 planner 判据:新值 ≥ 2 ∧ 该费用档未弹过
-    (旧值无关——覆盖无→2 / 1→2 / 无→3[暂按会弹,实机复核标注 =
-     / 2→3 不弹[档已弹];口径同上
-    值域回调级联表)。费用档读 ``gs.lv999_cost_tier``(未观察 None =
-    语义起始档 3,与 cw_economy.effective_cost 同缺省口径)。"""
+    """星级回调 → S3 planner 判据:新值 ≥ 2 ∧ 该费用档未弹过(旧值无关;2→3 不弹——档已弹)。
+    费用档读 gs.lv999_cost_tier,未观察 None = 语义起始档 3(与 cw_economy.effective_cost 同缺省口径)。"""
     if new_star is None or new_star < 2:
         return
     tier = int(gs.lv999_cost_tier.value or 3)
     if tier in gs.screen_changes.planner_tiers_fired:
-        return   # 每费用档首 2★ 一次(错过不补,用户裁定)
+        return  # 每费用档首 2★ 一次,错过不补
     gs.screen_changes.planner_tiers_fired.add(tier)
     from sr_od.application.currency_war.kernel.cw_overlay_register import (
         KIND_SCREEN_NAMES,
@@ -180,26 +133,9 @@ def on_star_changed(gs, old_star, new_star, source: str) -> None:
 
 
 def check_env_bond_tier_grants(gs, new_sets, source: str) -> None:
-    """羁绊档位条件发放判据(ENV_BOND_TIER_GRANTS 注册表驱动;调用点 =
-    ``on_deployed_logic_write`` 尾部**门外**——on_qualification_changed
-    的 sets-changed 门辖不到「不改任何 watched 资格集的板面写」(卖非
-    已登记阵营场上件/穿非羁绊装备/换位等),电平重试性要求任意板面写后
-    必查,done 封账保幂等;new_sets 复用入口无条件现算值,零额外派生
-    成本)。
-
-    判定 = **电平 + 每档一次性**(用户裁定 2026-10-24「每个档位只发
-    一次奖励」):new_sets 资格计数 ≥ 档位 ∧ (env, bond_tier_{档位})
-    ∉ env_grants_done → 发 1 件;降档再回不重发。equips 未观察跳过不标 done,下一次
-    任意板面写自动重试(宁缺勿造守卫住发放原语 grant_env_bond_tier)。
-
-    - env 门(active_env 读法沿 cw_env_grants.check_env_streak_grants
-      先例)→ 表门 → 逐档电平判定;
-    - ``source`` = 宿主写 produced_by(契约对称形参,本判据零消费面
-      ——发放证据串已含 env/bond/tier 三维,归因走写台账 evidence,
-      预留按来源排除的扩展位);
-    - 资格集口径披露:资格集 = 按名去重(出身 ∨ 持星徽);击破现无
-      卡带类装备,资格集与 board 多集计数对击破恒相等;未来出现「击破
-      计数+1」类装备时本判据口径需复审(资格集会少计)。
+    """羁绊档位条件发放判据(调用点 = on_deployed_logic_write 尾部门外——sets-changed 门辖不到的板面写也要必查;done 封账保幂等)。
+    判定 = 电平 + 每档一次性:资格计数 ≥ 档位 ∧ (env, bond_tier_{档位}) 未封账 → 发 1 件,降档再回不重发;
+    equips 未观察跳过不标 done,下一次任意板面写自动重试。资格集 = 按名去重(出身 ∨ 持星徽)。
     """
     env = gs.active_env.value
     if not env:
@@ -229,19 +165,9 @@ def check_env_bond_tier_grants(gs, new_sets, source: str) -> None:
 
 
 def on_deployed_logic_write(gs, old_view, new_view, source: str) -> None:
-    """deployed 逻辑写尾的派生维护单一入口(插入位置 = cw_game_state
-    ``_write_logic_frame`` deployed 分支;观察写不经此)。
-
-    数据流(「资格集语义」):按名分解 diff →
-    事件回调(通知层)→ 资格集一次提交 → 资格集回调一次(三判据);
-    银狼星级同为派生存值 → 星级回调。值等(两视图占用全等)零回调。
-    羁绊档位条件发放判据挂尾部**门外**(任意板面写必查——sets-changed
-    门辖不到的板面写也要重查悬置补发,done 封账保幂等)。
-
-    事件面契约:``on_equips_changed`` 只收 equips 有差的存活对(裁决 =
-    按契约过滤;纯星变/开拓者形态变对不进该口——星级面归
-    ``on_star_changed`` 存值路径,资格集在下方按视图总量对算,两者
-    均不受此过滤影响)。
+    """deployed 逻辑写尾的派生维护单一入口(插入位置 = cw_game_state._write_logic_frame 的 deployed 分支;观察写不经此)。
+    数据流:按名分解 diff → 事件回调 → 资格集提交回调;银狼星级回调;值等(两视图占用全等)零回调;羁绊档位发放判据挂尾部门外必查。
+    on_equips_changed 只收 equips 有差的存活对:纯星变/形态变对不进该口(星级归 on_star_changed,资格集按视图总量对算,不受此过滤影响)。
     """
     added, removed, changed = _diff_by_name(old_view, new_view)
     if added or removed:
@@ -258,8 +184,6 @@ def on_deployed_logic_write(gs, old_view, new_view, source: str) -> None:
     new_star = _planner_star(new_view)
     if old_star != new_star:
         on_star_changed(gs, old_star, new_star, source)
-    # —— 羁绊档位条件发放(ENV_BOND_TIER_GRANTS):sets-changed 门外的
-    #    必查分支——不改任何 watched 资格集的板面写(卖非已登记阵营场上件/
-    #    穿非羁绊装备等)也要重查悬置补发;new_sets 复用入口现算值零额外
-    #    成本,done 封账保幂等(判定语义单一源 = check_env_bond_tier_grants)。
+    # 羁绊档位条件发放:挂在 sets-changed 门外的必查分支——不改 watched 资格集的板面写
+    # (卖非登记阵营场上件/穿非羁绊装备等)也要重查悬置补发;done 封账保幂等。
     check_env_bond_tier_grants(gs, new_sets, source)
