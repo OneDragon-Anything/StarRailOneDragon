@@ -1,31 +1,7 @@
-"""字段投影完备性审计注册面(观察对账族架构收束)。
-
-**问题域**:统一观察对账失配告警把「游戏侧
-状态变更未投影进逻辑态」逐帧暴露为停局——逐例打补丁不可收敛(2026-09-18
-五连停局实证,``.debug/temp/incidents/20260918-reconcile/``),本注册面把
-**全部 GameState 状态容器字段**对「游戏侧变更是否会造成 observe 失配」做
-一次性三分类申报,并锁「无写端无规则」集合清零:
-
-1. ``write_end``:游戏侧该域的合法变更都有动作/结算/派生**投影写端**
-   (bot 动作后逻辑态随写,或从观察数据派生写入);
-2. ``absorb_rule``:存在**吸收规则**承接无写端的游戏侧变更(结算真值收束
-   ``settle_truth``、豁免注册表、行内纯重排采新
-   ``deploy_slot_reorder``);
-3. ``observation_only``:字段**有观察读端但零逻辑写端**——observe 覆盖
-   逻辑态不存在,失配比对(``observe()`` 仅在 ``target.source == 'logic'``
-   分支路由)结构上不可达,天然无停局面;
-4. ``process_only``:字段**无观察读端**(bot 自有事实/派生面/回执)——
-   观察覆盖永不触及,同属结构上不可失配。
-
-三/四态的关系:任务口径的三分类里,「无写端无规则」= 可失配面(status ∈
-{write_end, absorb_rule} 才合法出现)中既无写端也无规则的缺口,经本次审计收束
-后**恒空**(由测试仓 test_board_derived_and_reorder.py 完备性测试);
-observation_only / process_only 是「结构上不可失配」的声明性收束,非缺口。
-
-**维护纪律**:新增 GameState 状态容器字段必须在 :data:`PROJECTION_AUDIT`
-登记行(登记缺失 = 完备性测试红);行内容变更走 review 可见,禁运行时
-改写。人读镜像 = 迭代目录 ``projection-audit.md``(生成自本表,改表须
-同步改镜像)。
+"""字段投影完备性审计注册面:把全部 GameState 状态容器字段按「游戏侧变更是否会造成 observe 失配」
+分类申报。四态:write_end = 变更都有投影写端;absorb_rule = 有吸收规则承接无写端变更;
+observation_only = 有观察读端零逻辑写端;process_only = 无观察读端——后两态结构上不可失配。
+维护:新增字段必须在 PROJECTION_AUDIT 登记行(缺失 = 完备性测试红),行内容禁运行时改写。
 """
 from __future__ import annotations
 
@@ -44,19 +20,16 @@ AUDIT_STATUSES: tuple[str, ...] = (
 @dataclass(frozen=True)
 class ProjectionAuditRow:
     """一个状态容器字段的投影完备性申报行。
-
-    - ``status``:四态之一(:data:`AUDIT_STATUSES`);
-    - ``basis``:一行持久依据(写端 evidence 名 / 吸收规则符号名 /
-      不可失配的结构理由);basis 是 review 面与排障入口,写机制名不写
-      会话局部指代。
+    - status:四态之一(AUDIT_STATUSES);
+    - basis:一行依据(写端机制名 / 吸收规则符号名 / 不可失配的结构理由),写机制名不写会话局部指代。
     """
 
     status: str
     basis: str
 
 
-#: 全字段审计表(键 = GameState 状态容器字段名;完备性测试:GameState 全部
-#: Field 域 ⊆ 本表,本表键 ⊆ Field 域,双向对齐)。分组注释与表行同序。
+# : 全字段审计表,键 = GameState 状态容器字段名(完备性测试:
+# : GameState 全部 Field 域 ⊆ 本表,本表键 ⊆ Field 域)。分组注释与表行同序。
 PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
     # —— 节点族(观察覆盖,派生规则写端)——
     'node': ProjectionAuditRow(
@@ -73,11 +46,8 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_WRITE_END,
         basis='开局写定恒稳,整局不被链读覆盖'),
     # —— 单位域(可失配面核心;吸收规则族)——
-    # 星级读数 = 席位单元属性(非独立状态容器字段),其识别层单帧抖动的吸收
-    # 规则 = star_two_frame_gate(kernel/cw_reconcile 槽位锚定 + 两帧一致
-    # 才采新),随席位三域写路径一并申报(出处 run_20260915_054718 §5)。
-    # 星级抖动门对 logic_rand 以外的基线(observation / carried / logic)生效
-    # (logic_rand 基线直采,星差归 observe 随机态分支收尾)。
+    # 星级读数 = 席位单元属性(非独立状态容器字段),识别层单帧抖动的吸收规则 =
+    # star_two_frame_gate(槽位锚定 + 两帧一致才采新;logic_rand 基线直采不入门,其余基线生效)。
     'deployed': ProjectionAuditRow(
         status=AUDIT_ABSORB_RULE,
         basis='deploy/sell/swap 投影写端(单字段视图整值替换,'
@@ -195,9 +165,8 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='刷新费现场 OCR(live)+ sim 开店呈现写回(观察通道,'
               'kernel 渲染 world_shop_refresh_cost 现算;零逻辑写端)'),
-    # (刷新计数组口径(2026-09-21 Field 化):免费刷新剩余次数升格状态容器
-    #  字段 free_refresh_left(审计行见下方家族块);付费/全量两计数留
-    #  效果账本 ActiveEffectInventory,审计面 = 账本自身测试面。)
+    # 免费刷新剩余次数 = 状态容器字段 free_refresh_left(审计行见下方家族块);
+    # 付费/全量两计数在效果账本 ActiveEffectInventory,不在本表
     'prev_node_spent': ProjectionAuditRow(
         status=AUDIT_PROCESS_ONLY,
         basis='上节点花费位(§3.3.9,仅逻辑写)'),
@@ -410,8 +379,7 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='晶矿视觉域(§3.2.8,点击目标非席位居民),零逻辑写端'
               '(点击摘除 = write_logic_rand 随机态写,非 write_logic)'),
-    # —— 晶矿附着奖励与声明通道(
-    #    通道分工 = 附着值走随机态独立域,不进 spheres 观察面)——
+    # —— 晶矿附着奖励与声明通道(附着值走随机态独立域,不进 spheres 观察面)——
     'ore_rewards': ProjectionAuditRow(
         status=AUDIT_PROCESS_ONLY,
         basis='附着奖励随机态域(键 = 矿身份最新观察坐标,容差配对轨迹'
@@ -707,14 +675,13 @@ def audit_stale_keys(field_names: list[str]) -> list[str]:
 
 
 def audit_bad_status_keys() -> list[str]:
-    """状态枚举外/缺口态的键(「无写端无规则」恒空的表内表达:
-    合法状态只有四态,可失配面必须落在 write_end/absorb_rule)。"""
+    """状态枚举外的键(合法状态只有四态,可失配面必须落在 write_end/absorb_rule)。"""
     return [k for k, row in PROJECTION_AUDIT.items()
             if row.status not in AUDIT_STATUSES]
 
 
-#: 已知停局家族的机制必含关键词(完备性测试的抽检半边:五连停局各域的
-#: 收束机制必须仍在其位——防后续重构悄悄拔掉吸收/派生面)。
+# : 已知停局家族各域必须保留的机制关键词(完备性抽检:
+# : 各域收束机制名必须仍在其审计行 basis 里,防重构悄悄拔掉)
 _STOP_FAMILY_MECHANISMS: dict[str, tuple[str, ...]] = {
     'bench': ('star_two_frame_gate',),
     'gold': ('settle_truth',),
