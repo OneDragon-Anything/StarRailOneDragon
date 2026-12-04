@@ -520,8 +520,8 @@ class TrainShopFrameReading:
 def read_trainshop_frame(ctx: SrContext, screen: MatLike) -> TrainShopFrameReading:
     """认一遍:从一张开拓商店截图读出面板、余额、帕姆王进度。
 
-    不点击、不截图、不写状态——对局状态里没有开拓商店的字段,没有东西可写(买卡、全部刷新
-    两个动作 op 也不往状态容器里写东西)。
+    不点击、不截图、不写状态——只读;写对局状态由调它的底层函数在上报那一步做
+    (operations/cw_screen/cw_screen_train_shop_observer.py)。
     """
     return TrainShopFrameReading(
         panel=read_trainshop_panel(ctx, screen),
