@@ -1,19 +1,8 @@
 """货币战争 机心巧匠改装弹窗画面的读法:候选模组卡 + 价格 + 选中归属 + 确认可点性。
-
-入口是 :func:`read_machinist_module_frame`(认一遍)。全项目只有
-``observe_machinist_module_screen``(operations/cw_screen/cw_screen_machinist_module_observer.py)
-调它:画面 op 和画面观察器调的都是那一个函数,识别只有这一段。
-
-双词根对应(检索提示):画面建档名「货币战争-备战-机心巧匠改装」↔ 机制口径名
-「机心巧匠」(玩家 skill 机制篇)——代码族词根 = ``machinist_module``,画面 op 类名 =
-``CwScreenMachinistModuleSelect``。
-
-候选定位依据(标定 = 三帧实机证据帧的 OCR 行位置实测与像素试探,证据帧 =
-测试仓 fixture ``sr-od-test/screens/货币战争-备战-机心巧匠改装/``):
-候选卡数 3/4 随局变、卡位随候选数重排(三卡间距 397 / 四卡间距 298),固定卡位 area 只对
-三卡形态成立——识别依据放「候选卡带」内的纵向子带文字 + 卡底白描边几何,不放固定矩形:
-效果行 y 258–335、卡名行 y 361–389、详情钮 y 410–440、卡底描边 y 396–398 四带互不覆盖
-(两形态一致)。选中态无文字徽标(OCR 不可见),选中判定 = 卡底近白描边连续段,不用 OCR。
+入口 :func:`read_machinist_module_frame`(认一遍)。双词根对应(检索提示):代码词根 machinist_module ↔
+画面建档名「货币战争-备战-机心巧匠改装」↔ 机制口径名「机心巧匠」。
+候选卡数 3/4 随局变、卡位随候选数重排 → 识别走「候选卡带」内纵向子带文字 + 卡底白描边几何,不用固定卡位矩形;
+选中态无文字徽标(OCR 不可见),选中判定 = 卡底近白描边连续段,不用 OCR。
 """
 from __future__ import annotations
 
@@ -39,16 +28,12 @@ MACHINIST_MODULE_SCREEN: str = '货币战争-备战-机心巧匠改装'
 A_CANDIDATE_BAND: str = '候选卡带'
 A_RED_BAR: str = '红提示条'
 
-#: 子带(相对「候选卡带」顶边 y=150 的纵带,像素):卡名 / 效果 / 详情 / 卡底描边。
-#: 标定依据 = 证据帧实测:卡名行画面 y 361–389、效果行 258–335、详情钮 410–440、
-#: 卡底描边 396–398;带留上下余量。
+# : 候选卡带内的纵向子带(值为相对「候选卡带」顶边 y=150 的偏移,像素):卡名 / 效果 / 详情 / 卡底描边;
+# : 行位按证据帧实测标定,带留上下余量。
 NAME_BAND: tuple[int, int] = (205, 245)
 DESC_BAND: tuple[int, int] = (95, 195)
 DETAIL_BAND: tuple[int, int] = (255, 295)
-#: 描边带下沿从 391 起而非卡名行末(389–391 之间):**带内禁含任何文字行**——卡名是
-#: OCR 可读的白字,带内混入文字行时未选卡的卡名列可能拼出假描边段;描边本体
-#: y 396–398 在带内仍完整覆盖(证据帧像素试探:已选帧描边段 284 px,
-#: 两张未选帧该带零近白)。
+# : 描边带内禁含任何文字行:卡名是 OCR 可读的白字,混入会拼出假描边段;带下界从画面 y 391 起,避开卡名行(至 389)。
 BORDER_BAND: tuple[int, int] = (241, 256)
 
 #: 名字最短汉字数:价格角标单字符与「Q」类噪声不足两个汉字不当作卡名。
@@ -113,21 +98,14 @@ class MachinistModuleFrameReading:
 
     @property
     def consistent(self) -> bool:
-        """详情钮每卡一个:读到的卡不该少于钮数,钮数多 = 有卡的名字漏读、候选表不完整。
-
-        漏读 fail-loud 不自愈的理由:详情钮多出的那枚虽给出漏读卡位置,但补一个无名候选
-        等于让策略对一张名字/价格/效果都可能没读到的卡下点击,而弹窗确认不可逆;
-        重派间隔内 OCR 复读是主要自愈面,持续漏读 = 停机留证,比盲选便宜。
-        """
+        """详情钮每卡一个:读到的卡不该少于钮数;钮数多 = 有卡的名字漏读、候选表不完整。漏读 fail-loud,不补无名候选(弹窗确认不可逆)。"""
         return self.detail_count <= len(self.candidates)
 
     @property
     def contradiction(self) -> str:
-        """帧内自相矛盾码('' = 无矛盾):
-
-        - ``''``(红条为准):红条消失但描边没找到——描边漏检是已知形态,以红条为准;
-        - ``border-without-ready``:描边说选了、红条说没选——两边都不可信,调用方禁下点击;
-        - ``detail-count-exceeds-candidates``:详情钮多于候选——有卡名字漏读。
+        """帧内自相矛盾码('' = 无矛盾;红条消失但描边没找到不判矛盾——描边漏检是已知形态,以红条为准):
+        ``border-without-ready`` = 描边说选了、红条说没选,两边都不可信,调用方禁下点击;
+        ``detail-count-exceeds-candidates`` = 详情钮多于候选,有卡名字漏读。
         """
         if (not self.ready) and self.selected_slot is not None:
             return 'border-without-ready'
@@ -142,10 +120,9 @@ def _cjk_count(text: str) -> int:
 
 def cluster_machinist_names(
         names: list[tuple[str, int, int]]) -> list[tuple[str, int, int]]:
-    """卡名并簇(纯函数):输入 ``(名字片段, 片段中心 x, 片段中心 y)`` 已按 x 升序,
-    相邻 x 差 < ``_CLUSTER_GAP_PX`` 并为一簇,一簇一候选;簇名 = 片段按 x 序拼接,
-    簇中心 x = 各片段中心 x 均值取整,簇中心 y = 各片段中心 y 均值取整。
-    与梦境线 ``cluster_dream_names`` 同构,本文件自带一份不跨 obs 模块 import。"""
+    """卡名并簇(纯函数):输入 ``(名字片段, 片段中心 x, 片段中心 y)`` 须已按 x 升序,
+    相邻 x 差 < ``_CLUSTER_GAP_PX`` 并为一簇,一簇一候选;簇中心 = 各片段中心均值取整。
+    与梦境线 ``cluster_dream_names`` 同构,本文件自带一份、不跨 obs 模块 import。"""
     clusters: list[list[tuple[str, int, int]]] = []
     for name, x, y in names:
         if clusters and x - clusters[-1][-1][1] < _CLUSTER_GAP_PX:
@@ -168,12 +145,8 @@ def _cost_int_of(text: str) -> int | None:
 
 
 def _owner_right(cxs: list[int], x: int) -> int | None:
-    """右侧元素(价格角标、详情钮)归属:卡名中心 x ≤ x 的候选里最靠右的那个下标;
-    比第一个候选还靠左 → None。
-
-    依据:卡名左对齐(行首 = 卡左 + 6~8),角标右对齐在卡右缘、详情钮在卡中心——
-    两者的中心 x 都落在「本卡卡名中心 ≤ x < 下一卡卡名中心」区间(证据帧实测:
-    三卡卡 1 名心 513 < 详情 657 < 角标 814 < 下一卡名心 910;四卡同款)。
+    """右侧元素(价格角标、详情钮)归属:卡名中心 x ≤ x 的候选里最靠右的那个下标;比第一个候选还靠左 → None。
+    依据:卡名左对齐,角标/详情钮的中心 x 都落在「本卡卡名中心 ≤ x < 下一卡卡名中心」区间(证据帧实测)。
     """
     owner: int | None = None
     for i, cx in enumerate(cxs):
@@ -184,12 +157,7 @@ def _owner_right(cxs: list[int], x: int) -> int | None:
 
 def _owner_nearest(cxs: list[int], x: int) -> int:
     """效果行归属:卡名中心 x 与 x 最近的候选下标(并列取左)。
-
-    为什么不用右侧规则:效果行行首 = 卡左 + 5 < 卡名中心,读法消费的是 OCR 结果
-    **中心 x**——短行(行宽 ≲ 卡名宽)的中心会落到本卡卡名中心左侧,右侧规则会归给
-    左邻或丢弃;最近规则只要求行文本不越出本卡横向范围(等价于以相邻卡名中心的中点
-    作分界),三卡/四卡两形态的全部效果行实测都满足(证据帧实测:行首 ≈ 卡左 + 5,
-    行尾 ≤ 卡右 − 20)。
+    不用右侧规则的原因:效果行行首在卡名中心左侧,短行的中心 x 会落到本卡名心左边,右侧规则会归给左邻或丢弃。
     """
     best = 0
     best_d = abs(cxs[0] - x)
@@ -203,12 +171,8 @@ def _owner_nearest(cxs: list[int], x: int) -> int:
 def _selected_slot_of(ctx: SrContext, screen: MatLike,
                       rect, candidates: list[MachinistModuleCandidate],
                       reading: MachinistModuleFrameReading) -> None:
-    """卡底白描边几何判定,回填 ``reading.selected_slot``(1 基或 None)/ ``reading.border_orphan``。
-
-    在卡带裁片的 :data:`BORDER_BAND` 行里取近白掩码,按列取「任一行为白」得列向量,
-    找最长的连续段;长度达 :data:`_BORDER_RUN_MIN_PX` → 选中卡 x 范围,卡名中心落入
-    (扩 ``_BORDER_PAD_PX``)的候选即已选卡(恰一个;多于一个取离段中心最近者并记
-    orphan;无候选落入记 orphan)。只扫卡底带——卡顶带另有非描边亮元素,不用。
+    """卡底白描边几何判定,回填 reading.selected_slot(1 基或 None)与 reading.border_orphan。
+    只扫卡底带:卡顶带另有非描边亮元素,不能扫。
     """
     reading.border_orphan = False
     reading.selected_slot = None

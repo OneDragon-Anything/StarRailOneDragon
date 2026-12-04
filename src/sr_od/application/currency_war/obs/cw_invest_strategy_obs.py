@@ -1,15 +1,6 @@
 """货币战争 投资策略画面的读法:三张候选卡的名字 + 逐卡刷新剩余次数。
-
-入口是 :func:`read_invest_strategy_frame`(认一遍):卡名读一次、刷新次数读一次,再把次数按横坐标
-配到三张卡上,最后给卡名做一次归一。全项目只有 ``observe_invest_strategy_screen``
-(operations/cw_screen/cw_screen_invest_strategy_observer.py)调它:画面 op 和画面观察器调的都是那一个函数,
-识别只有这一段。
-
-卡名要归一成名单(``INVESTMENT_STRATEGIES``)里的规范名(规范 = screens/op-layer.md §1.1 观察标准化门):
-读错一个字的名字归回原名,下游按名字查效果才查得到;对不上名单、或者两张卡对上同一个名字 = 归一失败,
-调用方据此判这一帧观察失败、什么都不写(和投资环境同一套规矩)。
-
-卡名从哪读、怎么筛、怎么归一,只在这里有一份(画面档的区域「区域-卡名行」)。
+入口 :func:`read_invest_strategy_frame`(认一遍)。卡名要归一成名单 ``INVESTMENT_STRATEGIES`` 里的规范名,
+对不上名单、或两张卡对上同一个名字 = 归一失败,调用方据此判这一帧观察失败、什么都不写。
 """
 from __future__ import annotations
 
@@ -89,13 +80,8 @@ def read_invest_strategy_card_names(
 
 def standardize_invest_strategy_options(
         options: list[tuple[str, int, int]]) -> list[tuple[str, int, int]] | None:
-    """把读到的卡名归一成名单里的规范名(观察标准化门,op-layer.md §1.1)。
-
-    逐个候选两段转换:①形变归一(``normalize_invest_name``,分隔符、全半角)后精确命中名单;
-    ②不中再做最长公共子序列匹配(下限 ``STRATEGY_LCS_THRESHOLD``,并且最高分和次高分的差不能小于
-    ``STRATEGY_LCS_AMBIGUITY_MARGIN``)。任一个候选两段都不中、或者两个候选对上了同一个名字
-    (三张卡互不相同,重名一定是读错了)= 归一失败,返回 ``None``;调用方据此判这一帧观察失败,
-    什么都不写(错名写进状态会一路传到选卡决策)。
+    """把读到的卡名归一成名单里的规范名。任一候选对不上名单、或两个候选对上同一个名字 = 归一失败,
+    返回 ``None``;调用方据此判这一帧观察失败、什么都不写(错名写进状态会一路传到选卡决策)。
     """
     registry = list(INVESTMENT_STRATEGIES)
     resolved: list[tuple[str, int, int]] = []

@@ -1,11 +1,7 @@
 """货币战争 节点图标匹配:拿官方节点图标库做模板匹配,认出一条节点上每个图标是哪一种。
-
-三处节点条都调它——位面详情底部的节点条、位面过渡画面底部那一行(整条扫描找图标)、备战画面顶部的
-节点行(先找圆,再在圆心附近认图标):三处画的是同一套图标,只是位置不同,渲染大小靠多尺度兜住。
-模板 = 官方节点图标原图,``assets/template/cw_plane_node_icons/``;每个图标叫什么、哪些名字有实机标签证据,
-见那个目录的 README.md。
-
-纯 CV:输入是灰度图裁片和它在 1080p 画面上的左上角,输出是 1080p 坐标;模板加载走 module 级缓存。
+三处节点条(位面详情底部节点条、位面过渡底部一行、备战画面顶部节点行)都用它:同一套图标、位置不同,渲染大小靠多尺度兜住。
+模板 = 官方节点图标原图(assets/template/cw_plane_node_icons/;各图标叫什么、哪些名字有实机标签证据,见该目录 README.md)。
+纯 CV:输入灰度图裁片 + 它在 1080p 画面上的左上角,输出 1080p 坐标;模板加载走 module 级缓存。
 """
 from __future__ import annotations
 
@@ -21,20 +17,15 @@ from one_dragon.utils.log_utils import log
 if TYPE_CHECKING:
     from cv2.typing import MatLike
 
-#: 模板匹配阈值。分离度(灰度多尺度口径,位面详情存档帧族 + 实机帧实测):真节点 0.84-0.95
-#: (最低 = 当前节点的金环高亮态 0.842);噪声(当前节点的位置标记、伙伴贴纸碎片、连接线端点)全部 ≤0.75,
-#: 且中心 y 都落在节点行中线之外 → 阈值 0.80,调用方另按位置收窄。
-#: 标定与回归:测试仓 test_cw_plane_detail_obs.py(位面详情)、test_cw_plane_transition_obs.py(位面过渡)、
-#: test_cw_node_reader.py(备战节点行)。
+# : 模板匹配阈值。分离度(灰度多尺度实测):真节点 0.84-0.95(最低 = 当前节点金环高亮态 0.842),噪声全部 ≤0.75。
+# : 噪声中心 y 都落在节点行中线之外,调用方另按位置收窄。
 ICON_TM_THR: float = 0.80
 
-#: 节点图标多尺度扫描档:官方图标原尺寸 128px,实机渲染整徽约 32-36px(比例 ≈0.25-0.28);
-#: 跨帧渲染尺度微变(当前节点金环放大渲染实测掉到 0.28 档以下会丢分)→ 0.20-0.32 七档取最高分,
-#: 步长 0.02 覆盖 ±10% 尺度漂移(先例 = cw_left_panels_obs._BANNER_TM_SCALES 的多尺度纪律)。
+# : 节点图标多尺度扫描档:官方图标原尺寸 128px,实机渲染整徽约 32-36px(比例 ≈0.25-0.28);
+# : 渲染尺度跨帧微变(金环放大态会掉到 0.28 档以下)→ 0.20-0.32 七档取最高分,覆盖 ±10% 尺度漂移。
 ICON_TM_SCALES: tuple[float, ...] = (0.20, 0.22, 0.24, 0.26, 0.28, 0.30, 0.32)
 
-#: 同一个节点被多个模板、多个尺度命中时,各响应的中心重合;相邻节点的圆心距在两条节点上都 ≥135
-#: (位面详情实测 135.6 ~ 181.2,位面过渡底部那一行实测 136 ~ 182)→ 去重容差取其半,两侧余量充足。
+# : 同一节点的多个模板/尺度命中中心重合;相邻节点圆心距实测 ≥135 → 去重容差取其半,两侧余量充足。
 ICON_MERGE_TOL: int = 60
 
 #: 圆心附近认图标的小窗半径:图标整徽约 32-36px,外圈圆约 46px,找圆得到的圆心有两三个像素的抖动,
@@ -47,11 +38,9 @@ NODE_ICON_NAMES: tuple[str, ...] = (
     'boss', 'diamond', 'main_star', 'planet', 'skip',
 )
 
-#: 图标名 → 节点类型(写进节点序列和节点台账用的词,词表 = ``cw_node_schedule.NODE_KINDS``)。
-#: 只收游戏里见过类型名标签的图标:交叉剑 = 战斗、三叉箭头 = 遭遇、星徽宝箱 = 奖励(位面详情、备战顶部
-#: 节点行下方的节点名标签直证),购物袋 = 补给、翼形徽章 = 首领(README.md 的证据栏)。菱形(diamond)是
-#: 什么节点没有核实,不在表里;茶杯和另外三种图标没有对应的类型词。表里没有的图标,消费方记成「没认出」,
-#: 图标名照样给。
+# : 图标名 → 节点类型(词表 = ``cw_node_schedule.NODE_KINDS``);只收游戏里见过类型名标签证据的图标,
+# : 各图标的图形与证据对应关系见 assets/template/cw_plane_node_icons/README.md。
+# : 表里没有的图标,消费方记成「没认出」,图标名照样给。
 ICON_NODE_KINDS: dict[str, str] = {
     'battle': 'battle', 'encounter': 'encounter', 'supply': 'supply',
     'reward': 'reward', 'boss': 'boss',
@@ -87,17 +76,9 @@ def load_node_icon_templates() -> dict[str, MatLike] | None:
 
 def collect_icon_peaks(band_gray: MatLike, x1: int, y1: int,
                        thr: float = ICON_TM_THR) -> list[tuple[float, str, int, int]]:
-    """节点条灰度裁片 × 全部模板 × 全部尺度做模板匹配,取峰值。
-
-    Args:
-        band_gray: 节点条裁片(灰度)。
-        x1: 裁片左上角在 1080p 画面上的 x。
-        y1: 裁片左上角在 1080p 画面上的 y。
-        thr: 匹配分数下限。
-
-    Returns:
-        ``(score, 图标名, cx, cy)`` 列表,cx/cy = 峰值中心的 1080p 坐标;峰值 = 3x3 邻域内最大的那些点。
-        同一个节点会有多条(多个模板、多个尺度各一条),去重见 :func:`merge_icon_peaks`。
+    """节点条灰度裁片 × 全部模板 × 全部尺度做模板匹配取峰值,thr = 分数下限。
+    返回 ``(score, 图标名, cx, cy)`` 列表,cx/cy = 峰值中心的 1080p 坐标(x1/y1 = 裁片左上角的画面坐标);
+    同一节点会有多条(多个模板、多个尺度各一条),去重见 :func:`merge_icon_peaks`。
     """
     cands: list[tuple[float, str, int, int]] = []
     for name, tm in (load_node_icon_templates() or {}).items():
@@ -134,20 +115,9 @@ def merge_icon_peaks(cands: list[tuple[float, str, int, int]],
 
 def match_icon_near(gray: MatLike, cx: int, cy: int,
                     templates: dict[str, MatLike] | None) -> tuple[float, str] | None:
-    """已经知道圆心时认这一格的图标:在圆心附近的小窗里,全部图标 × 全部尺度做模板匹配,取最像的那个。
-
-    和整条扫描(:func:`collect_icon_peaks`)的匹配口径相同(同一组尺度、同样的灰度归一化相关),
-    只是把搜索范围收到一个圆的周围,所以同一格只会给出一个答案,不需要再去重。
-
-    Args:
-        gray: 节点行灰度图。
-        cx: 圆心 x(灰度图坐标)。
-        cy: 圆心 y(灰度图坐标)。
-        templates: 图标名 → 灰度模板(:func:`load_node_icon_templates` 的产物);空 = 不认。
-
-    Returns:
-        ``(匹配分, 图标名)``;模板为空、或小窗装不下任何一档模板 = None。匹配分不到 ``ICON_TM_THR``
-        的这里照样返回最像的那个和它的分数,由调用方按「没认出」处理。
+    """已知圆心时认这一格的图标:圆心附近小窗内全部图标 × 全部尺度做模板匹配取最像,同一格只给一个答案、无需去重。
+    gray = 节点行灰度图,cx/cy = 圆心(灰度图坐标),templates = 图标名 → 灰度模板(:func:`load_node_icon_templates` 的产物;空 = 不认)。
+    返回 ``(匹配分, 图标名)``;模板为空、或小窗装不下任何一档模板 = None;分数不到 ``ICON_TM_THR`` 的照样返回,由调用方按「没认出」处理。
     """
     if not templates:
         return None

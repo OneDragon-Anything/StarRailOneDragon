@@ -1,14 +1,7 @@
 """货币战争 位面过渡画面的读法:底部节点行(金色圆盘那个位面的全部节点)、当前位面号、点空白推进的坐标。
-
-这块画面上,底部那一行是金色圆盘那个位面的节点,从左到右排成一排圆:走过的格子图标变灰,没走过的亮着,
-最右一格是首领头像。格数不固定(默认位面 1 九格、位面 2 和 3 七格;带「人身意外险」这类会加节点的投资环境
-会更多),所以每次从画面上找圆,不按固定格数排。开局和刚换位面时全是亮的;画面在位面中途也会出现
-(存档帧:位面 1 打到奖励节点时),那时有灰有亮。
-
-入口是 :func:`read_plane_transition_frame`(认一遍),不点击、不截图、不写状态——写状态在
-``observe_plane_transition_screen``。链值构造 :func:`build_transition_chain` 把读数拼成状态容器的节点序列。
-全项目只有 ``observe_plane_transition_screen``(operations/cw_screen/cw_screen_plane_transition_observer.py)
-调它们:画面 op 和画面观察器调的都是那一个函数,识别只有这一段。
+节点行从左到右一排圆:走过的格子图标变灰,没走的亮着,最右一格是首领头像。格数不固定(默认位面 1 九格、位面 2 和 3 七格,带「人身意外险」这类会加节点的投资环境更多),所以每次从画面上找圆,不按固定格数排。
+开局和刚换位面时全是亮的;位面中途也会出现(存档帧:位面 1 打到奖励节点时),那时有灰有亮。
+入口是 :func:`read_plane_transition_frame`(认一遍),不点击、不截图、不写状态——写状态在 ``observe_plane_transition_screen``;全项目只有它调这组函数。
 """
 from __future__ import annotations
 
@@ -63,25 +56,17 @@ PASSED_BRIGHT_MAX: float = 0.15
 #: 图标匹配中心离圆心不超过这么多像素,就算这个圆的图标(存档帧实测两者相差 ≤2)。
 HIT_ASSIGN_TOL: int = 20
 
-#: 首领头像比对的取样半径(存档帧实测:半径 28 能比,22 不够、40 太大)。裁片先放大再比
-#: (``cw_node_reader.BOSS_SMALL_PATCH_SCALES``):这一屏的头像小、偏暗,原尺寸比时分不开;当前版本两张存档帧
-#: 放大后都认得出(标定见测试 test_cw_plane_transition_obs.py);比不中时最右一格在节点序列里记 none。
+# : 首领头像比对的取样半径(存档帧实测:半径 28 能比,22 不够、40 太大)。裁片先放大再比(``cw_node_reader.BOSS_SMALL_PATCH_SCALES``):这一屏的头像小、偏暗,原尺寸比时分不开;
+# : 比不中时最右一格在节点序列里记 none(标定见测试 test_cw_plane_transition_obs.py)。
 BOSS_PATCH_R: int = 28
 
 
 @dataclass
 class TransitionNode:
-    """底部节点行的一格。坐标是 1920×1080 画面上的像素。
-
-    Attributes:
-        idx: 格号,从左到右从 0 数(= 该位面第 idx+1 轮)。
-        cx: 圆心 x。
-        cy: 圆心 y。
-        passed: 走过了(图标变灰)。最右一格恒 False。
-        icon: 认出的图标名(``cw_node_icon_matcher.NODE_ICON_NAMES`` 之一);走过的格子 / 没认出 / 最右一格 = None。
-        score: 图标匹配分(0-1);icon 为 None 时 None。
-        boss: 最右一格:首领头像比对命中的首领名;没命中 / 不是最右一格 = None。
-        boss_good: 首领头像比对的好匹配数;没命中 = None。
+    """底部节点行的一格,坐标是 1920×1080 画面上的像素。
+    idx: 格号,从左到右从 0 数(= 该位面第 idx+1 轮)。cx / cy: 圆心。passed: 走过了(图标变灰),最右一格恒 False。
+    icon: 认出的图标名(``cw_node_icon_matcher.NODE_ICON_NAMES`` 之一),走过 / 没认出 / 最右一格 = None。score: 图标匹配分(0-1),icon 为 None 时 None。
+    boss: 最右一格首领头像比对命中的首领名,没命中 / 不是最右一格 = None。boss_good: 首领头像比对的好匹配数,没命中 = None。
     """
 
     idx: int
@@ -110,12 +95,7 @@ class PlaneTransitionFrameReading:
 
 
 def read_gold_plane(ctx: SrContext, screen: MatLike) -> int | None:
-    """三个位面圆盘里哪个是金的 → 位面号;读区没建档 / 没有够金的 → None。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
-    """
+    """三个位面圆盘里哪个是金的 → 位面号;读区没建档 / 没有够金的 → None。"""
     best: int | None = None
     best_frac = 0.0
     for plane, area in enumerate(A_DISCS, start=1):
@@ -132,11 +112,8 @@ def read_gold_plane(ctx: SrContext, screen: MatLike) -> int | None:
 
 
 def detect_row_circles(band_gray: MatLike) -> list[tuple[int, int, int]]:
-    """节点行灰度裁片 → 圆点列表 ``[(cx, cy, r)]``(裁片坐标,左→右)。
-
-    HoughCircles 在 3 倍放大图上找;放大后先做一次 5×5 平滑——走过的格子图标是灰的、边缘弱,
-    不平滑找不到它们(存档帧:平滑前 9 个里只找到 2 个,平滑后 9 个全找到)。这组参数在存档帧上
-    位面 1 九格、位面 2 和 3 各七格都全找到、不多找。
+    """节点行灰度裁片 → 圆点列表 ``[(cx, cy, r)]``(裁片坐标,左→右)。HoughCircles 在 3 倍放大图上找;放大后先做一次 5×5 平滑——走过的格子图标是灰的、边缘弱,不平滑找不到它们。
+    这组参数在存档帧上位面 1 九格、位面 2 和 3 各七格都全找到、不多找。
     """
     big = cv2.resize(band_gray, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
     big = cv2.GaussianBlur(big, (5, 5), 0)
@@ -166,14 +143,8 @@ def is_passed(band_rgb: MatLike, cx: int, cy: int) -> bool:
 
 
 def read_plane_transition_frame(ctx: SrContext, screen: MatLike) -> PlaneTransitionFrameReading:
-    """认一遍:从一张位面过渡截图读出当前位面号、底部节点行、推进点。
-
-    不点击、不截图、不写状态。节点行:找圆定格子 → 每格先分走过 / 没走过 → 没走过的格子用官方图标库
-    认图标(图标匹配只认位置,认出来再归到离它最近的圆上)→ 最右一格拿首领头像比对。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
+    """认一遍:从一张位面过渡截图读出当前位面号、底部节点行、推进点。不点击、不截图、不写状态。
+    节点行流程:找圆定格子 → 每格先分走过 / 没走过 → 没走的格子用官方图标库认图标(图标匹配只认位置,认出来再归到离它最近的圆上)→ 最右一格拿首领头像比对。
     """
     rect = _area_rect(ctx, A_NODE_ROW, PLANE_TRANSITION_SCREEN)
     blank = _area_rect(ctx, A_BLANK, PLANE_TRANSITION_SCREEN)
@@ -213,11 +184,8 @@ def read_plane_transition_frame(ctx: SrContext, screen: MatLike) -> PlaneTransit
 
 def build_transition_chain(reading: PlaneTransitionFrameReading) -> NodeChain | None:
     """读数 → 节点序列(状态容器的值,和备战顶部那一行写的是同一个字段、同一种记法)。
-
-    每格:走过的 → dim;最右一格 → 首领头像比对命中记 boss,没命中记 none;没走过的 → 图标在
-    :data:`~sr_od.application.currency_war.obs.cw_node_icon_matcher.ICON_NODE_KINDS` 里记对应的类型,
-    其余(菱形、茶歇、没认出)记 none。图标格的匹配距离记在 icon_dist(1 − 图标匹配分,越小越像,
-    和备战顶部同一记法);首领格的好匹配数记在 boss_good。位面号读不出 / 一格都没有 → None。
+    每格:走过的 → dim;最右一格 → 首领头像比对命中记 boss、没命中记 none;没走过的 → 图标在 ``cw_node_icon_matcher.ICON_NODE_KINDS`` 里记对应的类型,其余(菱形、茶歇、没认出)记 none。
+    图标格的匹配距离记在 icon_dist(1 − 图标匹配分,越小越像,和备战顶部同一记法);首领格的好匹配数记在 boss_good。位面号读不出 / 一格都没有 → None。
     """
     if reading.plane is None or not reading.nodes:
         return None

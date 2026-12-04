@@ -1,11 +1,6 @@
 """货币战争 银狼「我来当策划」策划事件 overlay 画面的读法:左右两卡各自的文字 + 点卡身的点。
-
-入口是 :func:`read_planner_frame`(认一遍):整帧文字识别一次,文字按中心点落在哪张卡的建档矩形里归到那张卡,
-同一张卡的文字按读出顺序用空格接起来;两张卡恒在,哪张卡没读到字就是空字符串。点卡身的点由建档矩形按比例推出来
-(:func:`planner_card_point`),画面 op 点卡和给 agent 的点击点都从它取。
-全项目只有 ``observe_planner_screen``
-(operations/cw_screen/cw_screen_yinlang_observer.py)调它:画面 op 和画面观察器调的都是那一个函数,
-识别只有这一段。
+入口是 :func:`read_planner_frame`(认一遍):整帧文字识别一次,文字按中心点落在哪张卡的建档矩形里归到那张卡,同一张卡的文字按读出顺序用空格接起来;两张卡恒在,哪张卡没读到字就是空字符串。
+点卡身的点由建档矩形按比例推出来(:func:`planner_card_point`),画面 op 点卡和给 agent 的点击点都从它取;全项目只有 ``observe_planner_screen`` 调它。
 """
 from __future__ import annotations
 
