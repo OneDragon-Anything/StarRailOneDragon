@@ -9,7 +9,8 @@ docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 (备战部署同口径),给 agent 的坐标走 analyze_screen extras。
 report 摄入点 = operations/cw_screen/cw_screen_aura_select_observer.py 的
 ``observe_aura_select_screen``(画面 op 与画面观察器都调它);
-适用范围边界:确认动作事实不并入(归 CwSelectProtagonist 域)。
+适用范围边界:确认动作的记账不并入(归选主角光环动作 op ``CwActionPickAura`` 的上报,
+kernel/cw_action_report/pick_aura)。
 """
 from __future__ import annotations
 

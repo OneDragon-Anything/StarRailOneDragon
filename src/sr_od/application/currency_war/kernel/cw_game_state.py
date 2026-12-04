@@ -3908,7 +3908,7 @@ class GameState:
     # [索引定义] aura_protagonist = 中央主角槽里显示的角色规范名(本轮选定的主角)。
     # 值 = 角色规范名(与 deployed/bench 的 Unit.char_id 同一注册表口径);
     # 取值时机 = 观察期快照(主角光环选择画面每帧现读:拖角色入槽即变、换人即变,
-    #   确认前就可读;与 chosen_aura/aura_slot〔确认落地后动作记账写〕是两个阶段:
+    #   确认前就可读;与 chosen_aura/aura_slot〔确认点击发出后动作上报写〕是两个阶段:
     #   本字段 = 「槽里现在是谁」,那两个 = 「最终定了谁」);
     # 写入端 = 观察上报 report_screen_aura_select_obs(识别单一实现 =
     #   obs/cw_aura_select_obs.read_center_slot);None = 空槽 / 没认出,读缺不写;
@@ -3933,10 +3933,11 @@ class GameState:
     # 取值时机 = 观察期快照(备战 heavy 观察帧顺带读);None = 未观察
     #   (开局初值)/失读(读不到不写,沿用旧值纪律同全库);
     # 写入端 = ①观察:CwScreenPrep heavy 观察顺带读(识别单一实现 =
-    #   obs/cw_aura_cursor,给 agent 看的读数同源消费);②选择记账:
-    #   CwScreenAuraSelect 判效双锚过后按末次拖拽落点槽写 logic_action
-    #   (kernel/cw_action_report/aura_select 单一写函数;重试换抓点漂移
-    #   落后排 = 越本域值域跳写,交下一备战观察收尾);
+    #   obs/cw_aura_cursor,给 agent 看的读数同源消费);②选主角光环动作上报
+    #   kernel/cw_action_report/pick_aura.report_action_pick_aura_param(确认点击
+    #   发出后写;光环给后排角色时这一笔不写本字段——后排槽号越本域值域,观察
+    #   也读不到后排的持有者);③取消替换的回滚 rollback_pick_aura(替换确认弹窗
+    #   点「取消」后按动作 op 回传的旧值写回);
     # 识别域边界(登记后续口):识别面 = 前排四槽头顶带(用户裁定取舍;
     #   主角落后排形态未采样——识别不到保旧值,可能携带跨位面陈值);
     #   接管局真值补采 = 点开左上角奇遇/光环角落详情面板识别(面板形态
@@ -3949,9 +3950,10 @@ class GameState:
     # 取值时机 = 选择落地事件驱动(非逐帧);None = 未选 / 未记(开局初值;
     # sim 无光环选择呈现面恒 None;接管局 / 恢复局恒 None——备战屏无可识别的
     # 光环名,左上角角落不建档系既有用户裁定,不建观察写端)。
-    # 写入端 = 唯一:动作上报 report_action_aura_select_param(主角光环选择
-    # 判效双锚过后,与 aura_slot 同拍;名字由 aura_select_opts 按序号单一源
-    # 提供,上报层零名字转换);位面重选覆盖写。光环被其他效果改主 / 重选
+    # 写入端 = 选主角光环动作上报 report_action_pick_aura_param(确认点击发出后
+    # 写,光环给前排角色时与 aura_slot 同拍;名字由 aura_select_opts 按卡位单一源
+    # 提供,上报层零名字转换)+ 取消替换的回滚 rollback_pick_aura(写回旧值);
+    # 位面重选覆盖写。光环被其他效果改主 / 重选
     # (替罪羊 / 领猎人 / 意志传承)无写端 = 已知边界,值可能陈旧。
     # 消费面 = 上阵规模占用派生 team_size_used_of(持有者额外占用按光环代价
     # 计,knowledge/cw_aura_facts)+ 出战前规模超限守卫披露行。

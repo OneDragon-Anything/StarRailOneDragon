@@ -373,6 +373,20 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
         recovery_exit=RECOVERY_HANDLE,
         bail_tag='machinist_module',
     ),
+    # 主角光环替换确认弹窗(目标角色身上已有光环时,选主角光环点确认后弹出;强制模态)。
+    # 点「确认」= 本位面主角绑定生效,是推进型动作,所以挂专属处理 op、不可清场——恢复链
+    # 与退局链遇到它都走处理 op、固定点确认(与 bot 的固定决策同口径),不填关闭区域
+    # (填了恢复链会去点「确认」以外的位置)。背景的光环标题区被弹窗完全模糊、不可命中,
+    # 不与主角光环选择画面共命中,无需 decision 模态条目。
+    OverlaySpec(
+        screen_name='货币战争-主角光环选择-替换确认',
+        anchor_area='标识-替换确认文案',
+        semantic=SEMANTIC_SYSTEM,
+        handler_id='CwScreenAuraReplaceConfirm',
+        close_action=CLOSE_ACTION_HANDLE,
+        dispatch_priority=19,
+        recovery_exit=RECOVERY_HANDLE,
+    ),
 )
 
 #: handler 收拢待办集(当前为空集;机制保留:新 handler_id

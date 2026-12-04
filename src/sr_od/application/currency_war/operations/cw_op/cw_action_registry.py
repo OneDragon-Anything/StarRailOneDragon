@@ -49,6 +49,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionOpenShopParam,
     CwActionOpenTomeParam,
     CwActionPerfectProjectorUseParam,
+    CwActionPickAuraParam,
     CwActionPickBoxCardParam,
     CwActionPickChimeraParam,
     CwActionPickEncounterParam,
@@ -98,6 +99,9 @@ from sr_od.application.currency_war.operations.cw_op.cw_open_shop_action import 
 )
 from sr_od.application.currency_war.operations.cw_op.cw_open_tome_action import (
     CwActionOpenTomeOp,
+)
+from sr_od.application.currency_war.operations.cw_op.cw_pick_aura_action import (
+    CwActionPickAura,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_box_card_action import (
     CwActionPickBoxCardOp,
@@ -196,6 +200,8 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     # 转场族
     CwActionStartBattleParam: CwActionStartBattleOp,   # 终结(返回主循环战斗分支)
     CwActionOpenShopParam: CwActionOpenShopOp,         # terminal 承载行(执行抛,正常路径不可达)
+    # 主角光环选择(画面 op CwScreenAuraSelect 或 agent 直接调,不经备战决策环)
+    CwActionPickAuraParam: CwActionPickAura,
     # 观察族(策略发出 CwActionObs = 环内重观察上报,不返回主循环;
     # 现役接入调用域 = 备战决策环,重观察执行半 = 宿主 CwScreenPrep
     # .reobserve_in_visit;其他域发出 = 宿主能力缺失 AssertionError 响亮暴露)

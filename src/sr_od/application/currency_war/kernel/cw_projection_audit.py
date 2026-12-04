@@ -153,16 +153,21 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='识别口径真值(「X/Y」的 X 团队规模占用数,超限读数双帧一致'
               '采信门 read_paddle_pair_confirmed),零逻辑写端'),
-    # —— 主角光环选中卡位(观察上报唯一写端;选主角光环动作 op 点卡前读)——
+    # —— 主角光环(选中卡位 / 归属槽 / 光环名)——
     'aura_selected_slot': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='被选中的光环卡位读面(光束读区),观察上报唯一写端,零逻辑写端;'
               '画面附加域,离屏清场'),
+    'aura_slot': ProjectionAuditRow(
+        status=AUDIT_WRITE_END,
+        basis='写端 = 备战光标观察(obs/cw_aura_cursor,读前排四槽头顶带)+ 选主角光环'
+              '动作上报 report_action_pick_aura_param(仅光环给前排角色时写)+ 取消替换'
+              '回滚 rollback_pick_aura;识别域只到前排,光环给后排角色时观察纠正不到'),
     'chosen_aura': ProjectionAuditRow(
         status=AUDIT_WRITE_END,
-        basis='主角光环选择记账 report_action_aura_select_param(判效双锚'
-              '过后 write_logic,位面重选覆盖);零观察读端(备战屏无光环名'
-              '识别)——观察覆盖逻辑态结构上不可达'),
+        basis='选主角光环动作上报 report_action_pick_aura_param(确认点击发出后'
+              ' write_logic,位面重选覆盖)+ 取消替换回滚 rollback_pick_aura;'
+              '零观察读端(备战屏无光环名识别)——观察覆盖逻辑态结构上不可达'),
     # —— 局级事实(开局写定恒稳族)——
     'selected_difficulty': ProjectionAuditRow(
         status=AUDIT_WRITE_END,

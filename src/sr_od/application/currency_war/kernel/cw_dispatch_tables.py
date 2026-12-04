@@ -75,6 +75,10 @@ CW_DISPATCH_SCREENS: tuple[str, ...] = (
     # 与压在备战上的奇遇介绍浮层不入本表——归阶段二备战分支按框架认画面认领
     # (清单 = kernel/cw_obs_core.PREP_FAMILY_SCREENS + PREP_INTRO_OVERLAY_SCREENS)。
     '货币战争-备战-开拓商店', '货币战争-备战-黑市商店',
+    # 主角光环替换确认弹窗(目标角色身上已有光环时,选主角光环点确认后弹出):处理器 =
+    # CwScreenAuraReplaceConfirm(固定点「确认」)。点确认 = 本位面主角绑定生效,属推进型,
+    # 不登记 FAIL_STREAK_NON_CLEARING_JOURNALS(那张表只收「成功不改变对局内容」的清理型弹窗)。
+    '货币战争-主角光环选择-替换确认',
 )
 
 #: 模态优先集:身份判定第一趟的扫描清单 = overlay 注册表 decision 条目与

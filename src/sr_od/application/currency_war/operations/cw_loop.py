@@ -53,6 +53,9 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_aha_equip_pic
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_armory_box import (
     CwScreenArmoryBox,
 )
+from sr_od.application.currency_war.operations.cw_screen.cw_screen_aura_replace_confirm import (
+    CwScreenAuraReplaceConfirm,
+)
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_aura_select import (
     CwScreenAuraSelect,
 )
@@ -1269,6 +1272,15 @@ class CwLoop(CwOperation):
             return self._dispatch_screen_op(
                 CwScreenAuraSelect(self.ctx), journal_name='主角光环',
                 frame_tag='flow_aura_select', wait=2.0)
+
+        if name == '货币战争-主角光环选择-替换确认':
+            # 目标角色身上已有光环时,选主角光环点确认后弹出的替换确认弹窗。固定点「确认」:
+            # bot 的光环固定决策是「左卡 + 前排 1」,换光环是那个决策的自然后果。对局状态
+            # 在动作 op 点确认时已记新值,本 op 的确认分支零写。
+            return self._dispatch_screen_op(
+                CwScreenAuraReplaceConfirm(self.ctx, decision='confirm'),
+                journal_name='主角光环替换确认',
+                frame_tag='flow_aura_replace_confirm', wait=1.5)
 
         if name == '货币战争-大厅':
             return self._lobby_return_collect(screen)

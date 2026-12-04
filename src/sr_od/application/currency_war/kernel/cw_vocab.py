@@ -1107,6 +1107,36 @@ class CwActionStartBattleParam:
                            metadata={'action_key_exclude': True})
 
 
+@dataclass
+class CwActionPickAuraParam:
+    """选主角光环:点光环卡、把目标角色拖进中央主角槽、点确认(确认点击发出即记账)。
+
+    ``aura_card_slot`` 与 ``slot`` 指的是两个不同位置,别混:前者指画面上方两张
+    光环卡里的哪一张,后者指预览区里哪个角色当主角。
+
+    确认后目标角色身上已有光环时,游戏会弹替换确认弹窗:点「确认」才替换;点「取消」
+    保住原光环,由画面 op ``CwScreenAuraReplaceConfirm`` 把对局状态里的光环记录改回
+    旧值(旧值在本动作的运行结果 ``data['prev']`` 里,要以 ``block=True`` 调用才拿得到)。"""
+    # [索引定义] 坐标系: 光环卡位,1 基画面物理序(1 = 左卡「卡-左光环」/ 2 = 右卡
+    #             「卡-右光环」,与状态容器 aura_select_opts 同序);
+    #             取值时机: 生成期快照(调用方按最近一次读屏回执定)。
+    aura_card_slot: int
+    # [索引定义] 坐标系: 目标角色所在排,'front' = 前排 / 'back' = 后台;
+    #             取值时机: 生成期快照。
+    row: str
+    # [索引定义] 坐标系: 目标角色在所在排的槽位号,1 基画面物理序(前排 1-4 / 后台
+    #             1-N,N = 当前后台格数;对应画面档「前排-N / 后台N槽-N」);
+    #             取值时机: 生成期快照。
+    slot: int
+    route_tag: str = field(default='', kw_only=True,
+                           metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickAuraParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
+
 # 动作全集白名单(统一词表运行时元组;注册完备测试的遍历单一源;消费 = 逐类断言注册表解析可命中。新动作加入全集时同步此处——漏登记
 # ⚠️ 教训(原 PREP_ACTION_TYPES 先例):**新增动作必须同步登记本白名单**
 # —— 选择族动作化(纯新增零消费,
@@ -1423,6 +1453,7 @@ CwAction = (
         CwActionPickBoxCardParam | CwActionPickExpertInviteParam |
         CwActionRefreshNodeOptionsParam | CwActionRefreshSupplyParam | CwActionRefreshInvestCardsParam |
         CwActionRefreshChimeraParam |
+        CwActionPickAuraParam |
         CwActionObsParam
 )
 # ——漏登记时注册表解析拒「动作词表外类型」(AssertionError 响亮暴露),
@@ -1449,6 +1480,7 @@ CW_ACTION_TYPES: tuple = (
     CwActionPickExpertInviteParam,
     CwActionRefreshNodeOptionsParam, CwActionRefreshSupplyParam, CwActionRefreshInvestCardsParam,
     CwActionRefreshChimeraParam,
+    CwActionPickAuraParam,
     CwActionObsParam,
 )
 
