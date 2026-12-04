@@ -1,8 +1,5 @@
-"""点晶矿动作 op(CwActionCollectOreOp)——动作 op 重组换壳
-(原 ``CollectOreOp``,ActionOp ABC → 框架 SrOperation;机械执行后
-**op 内直调自己的上报函数** ``report_action_collect_ore_param``,零分派,
-op-layer.md §1.2 动作 op 契约)。载荷 = kernel ``select_ore_clicks``
-产出的有序点击列,本 op 纯机械逐个点。非终结。"""
+"""点晶矿动作 op:载荷 = kernel ``select_ore_clicks`` 产出的有序点击列,本 op 纯机械逐个点,
+机械执行后直调自己的上报函数。非终结。"""
 from __future__ import annotations
 
 import time
@@ -63,14 +60,9 @@ class CwActionCollectOreOp(CwOperation):
 
     @operation_node(name='collect_ore', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """逐坐标采晶矿(R4 机械执行半;载荷 = kernel ``select_ore_clicks``
-        产出的有序点击列)。
-
-        大晶矿优先/上界挑选归决策侧 kernel 单一源(动作发出点构造载荷),本方法
-        纯机械逐个点(用户指导:晶矿
-        飞行动画最长 ~2s → 点完等满动画;去向 = 备战/商店/装备栏)。零读屏
-        零排序零截断;席满时部分晶矿可能没点开——由后续 heavy 观察自然回补。
-        掉箱感知随之删除(掉箱归下一帧观察 → CwActionOpenBoxParam 分支)。
+        """逐坐标采晶矿(载荷 = kernel ``select_ore_clicks`` 产出的有序点击列;挑选归决策侧)。
+        零读屏零排序零截断,纯机械逐个点;席满时部分晶矿可能没点开,由后续 heavy 观察自然回补。
+        掉箱归下一帧观察(CwActionOpenBoxParam 分支)。
         """
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
@@ -78,9 +70,7 @@ class CwActionCollectOreOp(CwOperation):
         action: CwActionCollectOreParam = self.param
         host = self.env.op if self.env is not None else self
         if not action.points:
-            # 参数违法由 op 自判(skills/sr-od-dev-currency-war/references/flow/action-op.md §1 决策侧参数现算
-            # 契约):空载荷 = 挑选面无对象(挑选归决策侧 kernel 单一源),
-            # 守卫断言响亮暴露零点击。
+            # 空载荷 = 挑选面无对象(挑选归决策侧 kernel),守卫断言零点击
             raise AssertionError(
                 'CwActionCollectOreParam 载荷为空'
                 '(挑选归决策侧 kernel,空载荷 = 无对象)')
@@ -89,10 +79,9 @@ class CwActionCollectOreOp(CwOperation):
                 f'CwActionCollectOreParam 载荷 {len(action.points)} '
                 f'超硬上限 {ORE_CLICK_HARD_CAP}(挑选越权)')
         if cw_sim_ports.mechanical_io_allowed():
-            # 不读屏的落点检查:坐标是调用方给的,晶矿只在奖励区里;有一个点不在
-            # 奖励区 = 参数给错,全部查完再点(不许点了一半才发现)。只挡要真点
-            # 的那一面——模拟局的晶矿坐标是状态副本合成的身份键,不在画面坐标系
-            # 里,也没有机械点击可挡,不查。
+            # 不读屏的落点检查:晶矿只在奖励区里,有一个点不在 = 参数给错;
+            # 全部查完再点,不许点了一半才发现。模拟局晶矿坐标是状态副本合成的身份键,
+            # 不在画面坐标系里,不查。
             area = self.ctx.screen_loader.get_area(SCREEN_NAME, _REWARD_AREA)
             rect = area.pc_rect if area is not None else None
             if rect is None:
@@ -109,9 +98,9 @@ class CwActionCollectOreOp(CwOperation):
                 self.ctx.controller.mouse_move(center)   # 防吞点击(截图前移光标)
                 self.ctx.controller.click(center)
             host.park_cursor(after_wait=0.1)
-        # 用户口径:飞行动画最长 ~2s → 等满(固定等待归产生动画的操作)
+        # 晶矿飞行动画最长 ~2s,等满
         time.sleep(2.0)
-        # —— 自上报(机械发出后;op-layer.md §1.2):摘晶矿 + 收入待吸收窗 ——
+        # 自上报(机械发出后):摘晶矿 + 收入待吸收窗
         report_action_collect_ore_param(
             gs, action,
             ChannelSig(family='logic_action',

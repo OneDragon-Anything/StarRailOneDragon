@@ -1,35 +1,8 @@
-"""全动作单一注册表(动作 op 重组):词表类 → 动作 op 类一张表,
-``action_op_class_for`` = 类级查询(终结判定/executor/落地门消费面),
-``action_op_class_for_type`` = 词表**类**级查询(注册完备测试消费口),
-``action_op_for`` = 构造helper(ctx + param + env 组装新壳 op)。
-
-**op 形态(sim 统一批换父)**:动作 op =
-``CwActionXxxOp``,继承 CW 操作基类 ``CwOperation``
-(operations/cw_operation_base;原 ``ActionOp`` ABC 删除),构造
-签名 = ``(ctx, param)`` 或 ``(ctx, param, env)``(备战/商店域经 ``PrepExecEnv``/
-``ShopExecEnv`` 传入,选择族两参构造无 env);op 内机械执行后直调自己的上报
-函数(映射单一源 = ``kernel/cw_action_report`` 同名上报函数,
-op-layer.md §1.2)。
-
-**并入状态**:商店域五行首批已登记;备战域已并入登记;事件线 pick 族
-已并入登记。注册完备测试(sr-od-test test_action_registry)
-以本表为机械约束对象:遍历统一词表 ``cw_vocab.CW_ACTION_TYPES`` +
-事件线 pick 族 ``cw_events.PICK_ACTION_TYPES``,逐类断言本表解析可命中。
-(原 CompTransaction 行已随 unified-action-factory R3 删除——整档
-替换宏动作全链停用。)
-
-**同名动作双域行更替申报**:词表归一后 ``CwActionSellBenchParam``/
-``CwActionLevelUpParam`` 两类为商店/备战共用词表,单一表一键一行——两行
-指向备战域 op(``CwActionSellBenchOp``/``CwActionLevelUpOp``)。依据:发出
-面策略收缩至备战期后(flow/screens-actions-capability §5 先例),两类的
-生产发出只在备战域,备战 op 即唯一活执行路径;原商店域 op 类随文件
-删除(cw_sell_bench_action.py / cw_level_up_action.py,生产不可达),本
-注记 = 其注销登记。商店域升级双类型已随 2026-10-17
-迭代 T-4 退役删除(商店域发射面 T-1 已退役,单类型回归)。
-
-**注册行顺序敏感**:``action_op_class_for`` 按行序 isinstance 首中即返
-——is-a 链的父类行必须在子类可独立匹配处之前兜底(子类共享父 op 时
-父行即足;子类需独立 op 时其行必须插在父行之前)。"""
+"""全动作单一注册表:词表类 → 动作 op 类一张表;action_op_class_for = 实例 → op 类查询,
+action_op_class_for_type = 词表类级查询(注册完备测试消费口),action_op_for = 构造 helper。
+动作 op 继承 CwOperation,构造 (ctx, param) 或 (ctx, param, env),机械执行后直调自己的上报函数。
+SellBench/LevelUp 两类为商店/备战双域共用词表,两行指向备战 op。
+注册行顺序敏感:按行序 isinstance 首中即返,子类需独立 op 时其行必须插在父行之前。"""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -182,17 +155,11 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     CwActionBuyCardParam: CwActionBuyCardOp,
     CwActionRefreshShopParam: CwActionRefreshShopOp,
     CwActionCloseShopParam: CwActionCloseShopOp,
-    # 备战族(CwActionSellBenchParam/CwActionLevelUpParam 两行 = 双域共用词表
-    # 指向备战 op,见模块头「同名动作双域行更替申报」节。LevelUpShop
-    # 双类型已退役,单类型单行)
+    # 备战族(CwActionSellBenchParam/CwActionLevelUpParam 两行 = 商店/备战双域共用词表,指向备战 op)
     CwActionSellBenchParam: CwActionSellBenchOp,
     CwActionLevelUpParam: CwActionLevelUpOp,
-    # (CwActionDeployMoveParam/CwActionSwapDeployParam 注册行已随部署统一
-    #  批戊批纳入统一管理时删除:零发出点,词表类同批退役——unified-deploy-order
-    # 统一拖动 = 唯一拖动承载)
     CwActionSellDeployedParam: CwActionSellDeployedOp,
-    # 统一拖动(部署统一批:全域移动四元组;旧 DeployMove/SwapDeploy
-    # 两类随消费面切换退役,本行 = 唯一拖动承载)
+    # 统一拖动:全域移动四元组(唯一拖动承载)
     CwActionMoveUnitParam: CwActionMoveUnitOp,
     CwActionWearEquipParam: CwActionWearEquipOp,
     CwActionCollectOreParam: CwActionCollectOreOp,
@@ -217,13 +184,10 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     # 开拓商店(agent 直接调;bot 不调,sim 不接;上报零写)
     CwActionBuyTrainShopCardParam: CwActionBuyTrainShopCard,
     CwActionRefreshTrainShopParam: CwActionRefreshTrainShop,
-    # 观察族(策略发出 CwActionObs = 环内重观察上报,不返回主循环;
-    # 现役接入调用域 = 备战决策环,重观察执行半 = 宿主 CwScreenPrep
-    # .reobserve_in_visit;其他域发出 = 宿主能力缺失 AssertionError 响亮暴露)
+    # 观察族:环内重观察上报,不返回主循环;只在备战决策环可用
+    # (其他域发出 = 宿主缺重观察能力,断言响亮暴露)
     CwActionObsParam: CwActionObsOp,
-    # 事件线 pick 族(overlay act 段经工厂,机械体 = 各 overlay 画面
-    # op act 确认链迁移体。终态契约:策略器产出 = 词表 Pick 子类型,kernel
-    # Pick 族 = 纯函数内部返回值,不再进注册表)。
+    # 事件线 pick 族(overlay act 段经工厂分派;kernel Pick 族返回值不进本表)
     CwActionPickEncounterParam: CwActionPickEncounterOp,
     CwActionPickSupplyParam: CwActionPickSupplyOp,
     CwActionPickChimeraParam: CwActionPickChimeraOp,   # 奇兽花园选择招聘面板(选中→确认)
@@ -231,7 +195,7 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     CwActionPickModuleParam: CwActionPickModuleOp,   # 机心巧匠改装弹窗(单选→确认)
     CwActionSetDancePartnersParam: CwActionSetDancePartnersOp,   # 梦境交织共舞弹窗(多选确认,不属 pick 族)
     CwActionPickPlannerParam: CwActionPickPlannerOp,
-    CwActionPickInvestEnvParam: CwActionPickInvestOp,   # 投资两屏拆类后两行同指一 op(机械链同构;上报按 param 类型分派,投资两屏迁移批)
+    CwActionPickInvestEnvParam: CwActionPickInvestOp,  # 投资两屏两行同指一 op,上报按 param 类型分派
     CwActionPickInvestStrategyParam: CwActionPickInvestOp,
     CwActionPickStarTomeParam: CwActionPickStarTomeOp,   # pick-op-unify 并入(点卡即选)
     CwActionPickBoxCardParam: CwActionPickBoxCardOp,   # pick-op-unify 并入(点卡即选)
@@ -240,13 +204,8 @@ _REGISTRY: dict[type, type[SrOperation]] = {
 
 
 def action_op_class_for_type(action_type: type) -> type[SrOperation]:
-    """词表**类** → 动作 op 类(类级解析,不构造动作实例;注册完备测试
-    消费口)。
-
-    行序语义与 :func:`action_op_class_for` 的 isinstance 首中同构:实例
-    解析 ``isinstance(a, K)`` ⟺ 类级 ``issubclass(type(a), K)``,故按行
-    序 issubclass 首中即同语义。词表外类型 AssertionError 响亮暴露
-    (非法返回 = 策略器 bug,禁静默跳过)。"""
+    """词表类 → 动作 op 类(类级解析,不构造实例;注册完备测试消费口)。
+    行序语义同 action_op_class_for:按行序 issubclass 首中;词表外类型断言响亮暴露,禁静默跳过。"""
     for cls, op_cls in _REGISTRY.items():
         if issubclass(action_type, cls):
             return op_cls
@@ -256,14 +215,8 @@ def action_op_class_for_type(action_type: type) -> type[SrOperation]:
 
 
 def action_op_class_for(action: Action) -> type[SrOperation]:
-    """词表实例 → 动作 op **类**(类级查询,不构造 op 实例)。
-
-    消费面 = 终结判定与 ``terminal``/``terminal_wait`` 类属性读取
-    (消费点经注册表读类属性,禁消费点私表)与执行器/商店落地门的
-    (ctx, param, env) 组装构造(op 形态权威版本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §1);
-    行序语义同构造 helper。
-    词表外类型 AssertionError 响亮暴露(语义:非法返回
-    = 策略器 bug,禁静默跳过;文案中性,注册表现跨域共用)。"""
+    """词表实例 → 动作 op 类(类级查询,不构造实例;按行序 isinstance 首中即返)。
+    词表外类型断言响亮暴露(非法返回 = 策略器 bug,禁静默跳过)。"""
     for cls, op_cls in _REGISTRY.items():
         if isinstance(action, cls):
             return op_cls
@@ -274,13 +227,8 @@ def action_op_class_for(action: Action) -> type[SrOperation]:
 
 def action_op_for(action: Action, ctx: SrContext,
                   env: object = None) -> SrOperation:
-    """动作词表 → 动作 op 实例(构造 helper:注册表类级解析 + 组装)。
-
-    消费面 = overlay act 段(经工厂分派保持「意图类型 → 点击链」单一
-    映射);选择族动作 op 为两参 ``(ctx, param)`` 构造(``env=None``);
-    执行器/商店落地门按 op 形态权威版本(skills/sr-od-dev-currency-war/references/flow/action-op.md §1)直接走
-    ``action_op_class_for(action)(ctx, action, env=...)``。词表外类型
-    AssertionError 响亮暴露(语义同上)。"""
+    """动作词表 → 动作 op 实例(注册表类级解析 + 组装;选择族两参构造 env=None,
+    执行器/商店落地门传 env)。词表外类型断言响亮暴露。"""
     op_cls = action_op_class_for(action)
     if env is None:
         return op_cls(ctx, action)

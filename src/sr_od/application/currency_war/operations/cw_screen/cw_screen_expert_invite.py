@@ -1,54 +1,8 @@
-"""货币战争 专家邀请函弹窗画面 op(选卡;2026-08-30 停机钩子实机建档后实现)。
-
-「书册卡」= 备战席占槽道具(青蓝卡+白色书册 icon+「开启」,模板
-``assets/template/cw_supply/书册卡_未知.png``,find_bookcards 识别):
-其开卡动作 = 备战词表 ``CwActionOpenBookcardParam``(``kernel/cw_vocab.py``);
-用户裁定 2026-09-19 开卡时机归策略实现管后,动作发出点 = 策略器 entry ①
-prep 实体面卡片分支(原备战环入口清场段代发撤销)——本 op 只覆盖
-**弹窗已开后的选卡**:点选一个 → 该角色加入商店(由正常商店逻辑接管)/
-或 +4 金 → 弹窗关回备战。
-
-处理链(开卡半 = 备战词表 ``CwActionOpenBookcardParam`` 链承接;弹窗由外
-循环阶段一身份分发进本 op,分发判定单一源 = ``skills/sr-od-dev-currency-war/references/flow/loop.md`` §2):
-  弹窗在场门 → 选卡(按上阵阵容的羁绊计数 → 默认策略选卡)→ 机械部分完成即结束本次访问(落地复查收案)。
-  交互事实来源 = 2026-08-30 实机人工处理实录(点槽开弹窗;点停云卡 → 弹窗关、
-  回备战、停云入商店)。
-
-默认策略判据(普查迁移 并入 kernel:单一源 =
-``kernel/cw_events.choose_expert_index``,三级语义原样=在场浓度版):
-用状态容器的上阵羁绊计数(board,按上阵行读时现算;没有对局对象 = 空表)→ ①选与**主力
-阵营**(在场计数最大)同线的卡;②无主力同线 → 选与任一在场阵营同线的卡
-(凑档边际仍正);③全无同线 → 现金为王(经济兜底,不引入板外新阵营)。
-实机首例:board 仙舟3 → 四选一人工选停云(仙舟),与本判据一致。
-消费唯一入口 = 策略器零参 ``decide_expert_invite()``,
-写槽(弹窗载体 = 卡羁绊解析 + 上阵阵容的羁绊计数)→ 零参决策,handler 零判据实现。
-行为分叉申报:E9 在案规格(13_pick_family.md §2,目标线成员优先 → 池
-浓度)与实码(在场计数版)分叉,已登记待办:独立行为变更(迁移报告),
-迁移保持实码行为。
-
-形态(screens/op-layer.md 两 node 形态):观察 node + 决策动作 node 两
-段直继承 SrOperation。观察 node = 弹窗在场门(标识-专家邀请函,miss =
-round_fail 返回主循环重新识别)+ 调底层函数 ``observe_expert_invite_screen``
-一次(认一遍 + 上报,识别单一源与画面观察器共用;读法住
-``obs/cw_expert_invite_obs``:四卡区羁绊解析〔全屏 OCR 一次,各卡取落在区内
-的文本,三级解析:命中羁绊注册表 → 含注册表键 → 角色名取首个羁绊〕+ 四卡区中心
-与现金为王点解算;上阵阵容的羁绊计数不读画面、取自状态容器按上阵行现算,
-没有对局上下文 = 空表)→
-``report_screen_expert_invite_obs`` 落状态容器 ``expert_invite``(payload 打包:
-card_bonds/board/card_points/cash_point 四字段同门一并上报,op-layer.md
-选择坐标观察上报;卡区或现金区没建档 = 观察失败 round_fail 零写零上报)
-→ obs 挂实例属性进决策 node。决策动作 node = 重入
-裁决顶部(选卡点击已发 → 弹窗不在 = 选卡落地 → 此刻才写 chosen_expert +
-现金为王到账登记 + success 返回主循环;在 = 点击未落地 → 清标志重走)→ 决策从
-状态容器零参读(两守卫:返回词表外/None = 具名 fail 零盲发;idx 域外 = 守卫
-断言;策略异常自然传播;无 match 局外不设早退支,用户裁决 2026-09-22
-全族删门)→ 点选 → round_wait 循环(不烧节点
-重试预算,无防御上限)。chosen_expert 与
-ConfirmExpertCash 到账登记 = 落地复查点留在原位(动作事实边界,不进 report;
-ConfirmExpertCash 逻辑推进 = gold +4 直推);本屏 sim 分支 = 不适用(sim 无
-对应画面段,事件浮层族即时落定),等价判据主支撑 = 实机已登记行为测试与
-`test_cw_screen_expert_invite.py`(观察上报的羁绊计数取自状态容器;上阵行给定
-→ 选卡结果与三级判据一致,见 screens/expert_invite.md §9)。
+"""货币战争 专家邀请函弹窗画面 op,只覆盖弹窗已开后的选卡(开卡动作归备战词表 CwActionOpenBookcardParam 链):
+点选一个 → 该角色加入商店,或 +4 金(现金为王)→ 弹窗关回备战。
+默认策略判据(kernel choose_expert_index):按状态容器上阵羁绊计数 board——①选与主力阵营(在场计数最大)同线的卡;
+②无主力同线选任一在场阵营同线;③全无同线选现金为王(不引入板外新阵营)。
+观察 node = 弹窗在场门 + observe_expert_invite_screen 一次(四卡羁绊解析 + 点击点解算,board 取自状态容器;卡区没建档 = round_fail 零写零上报),决策动作 node = 落地复查 + 点选,sim 不适用。
 """
 from __future__ import annotations
 
@@ -93,24 +47,17 @@ class CwScreenExpertInvite(CwOperation):
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-书册卡处理')
-        # 选卡点击已发待落地复查的 (idx, card_bonds)(零验证(用户裁定:动作层不做效果验证,判效归下一帧观察)形态):
-        # 落地复查由决策动作 node 顶部承载(弹窗不在 = 选卡落地)→ 此刻才写
-        # chosen_expert + 到账登记;弹窗仍在 = 点击未落地 → 重走。
+        # 选卡点击已发待落地复查的 (idx, card_bonds):落地复查在决策动作 node 顶部,
+        # 弹窗不在 = 选卡落地,此刻才写 chosen_expert + 到账登记;弹窗仍在 = 点击未落地 → 重走。
         self._pick_pending: tuple[int, list[str | None]] | None = None
-        # 观察结果(观察 node 产物,决策动作 node 消费;card_bonds = 弹窗帧一次读,
-        # board = 状态容器的上阵羁绊计数)。
+        # 观察结果;card_bonds = 弹窗帧一次读,board = 状态容器的上阵羁绊计数。
         self._obs: CwScreenExpertInviteObs | None = None
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """弹窗在场门 + 调底层函数一次(认一遍 + 上报)→ 决策动作。
-
-        门 miss = round_fail 早退(弹窗不在 → 返回主循环重新识别,外循环按下一帧画面
-        重分发自愈;开卡缺位由备战词表 CwActionOpenBookcardParam 链承接,与本 op 无关)。
-        门后调底层函数 ``observe_expert_invite_screen``:四卡羁绊解析 + 点击点解算 +
-        上阵羁绊计数(取自状态容器,不读画面;没有对局上下文 = 空表,选卡走「现金为王」兜底)
-        → ``report_screen_expert_invite_obs`` 四字段同门一并写 ``expert_invite``。
-        卡区或现金区没建档 = 观察失败 round_fail 早退、零写零上报。"""
+        """弹窗在场门 + 调 observe_expert_invite_screen 一次:四卡羁绊解析 + 点击点解算 +
+        上阵羁绊计数(取自状态容器不读画面;没有对局上下文 = 空表,选卡走「现金为王」兜底)
+        → report 四字段一并写 expert_invite。门 miss = round_fail 返回主循环重新识别;卡区/现金区没建档 = round_fail 零写零上报。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, INVITE_SCREEN, INVITE_MARK_AREA,
@@ -130,10 +77,7 @@ class CwScreenExpertInvite(CwOperation):
     @operation_node(name='决策动作', node_max_retry_times=6)
     def act(self) -> OperationRoundResult:
         """落地复查(顶部)→ 零参决策 → 点选 → round_wait。
-
-        落地复查(观察驱动,零验证(用户裁定:动作层不做效果验证,判效归下一帧观察)形态):上轮选卡已发 → 弹窗不在 = 选卡
-        落地 → 写 chosen_expert + 到账登记 + success 返回主循环;弹窗仍在 = 未落地
-        → 重走。"""
+        上轮选卡已发 ∧ 弹窗不在 = 选卡落地 → 写 chosen_expert + 到账登记 + success 返回主循环;弹窗仍在 = 未落地 → 重走。"""
         if self._pick_pending is not None:
             _slot, _bonds = self._pick_pending
             self._pick_pending = None
@@ -153,23 +97,16 @@ class CwScreenExpertInvite(CwOperation):
         obs = self._obs
         board = obs.board if obs is not None else {}
         card_bonds = (list(obs.card_bonds) if obs is not None else [])
-        # 选卡判据(单一源 = kernel choose_expert_index,经策略器消费状态容器
-        # expert_invite 槽;唯一入口 = 策略对象,handler 零自拟判据)。
-        # 写槽已由 report 落状态容器 → 零参决策。
+        # 选卡判据在 kernel choose_expert_index,经策略器消费状态容器 expert_invite 槽
+        # (写槽已由 report 落状态容器,这里零参决策)。
         _match = getattr(self.ctx, 'cw_match', None)
-        # 无 match 局外不设早退支(画面 op 不支持局外单独调用,op-layer.md
-        #;用户裁决 2026-09-22 全族删门):单跑缺上下文沿正常链路
-        # 在此失败即预期,禁回填此类单跑防御分支。
+        # 不给缺 match 上下文设早退支:画面 op 不支持局外单独调用,缺上下文在此失败即预期,禁回填单跑防御分支。
         pick = _match.strategy.decide_expert_invite()
-        # 守卫①(返回契约):词表外/None = 决策无有效输出,具名 fail
-        # 零盲发(op-layer.md §1.1 出口③);消息含原值 repr = 保留证据。
         if not isinstance(pick, CwActionPickExpertInviteParam):
             return self.round_fail(
                 f'[cw-bookcard] decide_expert_invite 决策无有效输出'
                 f'(词表外/None): {pick!r}')
-        # 守卫②(值域):词表值域 = 1..4 ∨ 0(0 = 现金为王);域外 =
-        # 策略器 bug,守卫断言响亮暴露,禁静默并入现金分支
-        # (op-layer.md §1.3)。
+        # 词表值域 = 1..4 ∨ 0(0 = 现金为王);域外 = 策略器 bug,禁静默并入现金分支。
         if not (pick.slot == 0 or 1 <= pick.slot <= len(CARD_AREAS)):
             raise AssertionError(
                 f'[cw-bookcard] pick slot 域外(策略器 bug,禁并入现金分支): '
@@ -179,19 +116,13 @@ class CwScreenExpertInvite(CwOperation):
         _param = pick
         pick_desc = ('现金为王(经济兜底)' if slot == 0
                      else f'卡{slot}(羁绊={card_bonds[slot - 1]})')
-        # 坐标不在此取(op-layer.md §1.1 :35,坐标单一真相源 = 观察上报,
-        # 禁决策段现算):动作 op 自状态容器 expert_invite.card_points[slot - 1] ∨
-        # cash_point(slot=0)取点执行(``cw_pick_expert_invite_action.py``)。
+        # 坐标不在此取:动作 op 自状态容器 expert_invite.card_points[slot - 1]
+        # ∨ cash_point(slot=0)取点执行。
         log.info('[cw-bookcard] 邀请函选卡: board=%s 卡羁绊=%s → %s',
                  board, card_bonds, pick_desc)
-        # 选卡链经工厂(pick-op-unify 批:点卡即选 + 弹窗关闭动画等待迁入
-        # ``CwActionPickExpertInviteOp``,本 op 只决策;定位点 = 动作 op 自
-        # 状态容器 ``expert_invite.card_points[slot - 1]`` ∨ ``cash_point``(slot=0)
-        # 取,op-layer.md §1.1 :35,本 op 零坐标现算)。派发 = 直发策略产
-        # 实例(上报 param 即真实选择,含 0 现金为王语义)。
-        # 机械部分完成即结束本次访问(零验证:用户裁定——动作层不做效果验证,判效归下一帧观察):弹窗关没关由下一轮落地复查(本方法顶部
-        # _pick_pending 分支),chosen_expert/ConfirmExpertCash 到账随裁决
-        # 出口。round_wait 推进循环(不烧节点重试预算,无防御上限)。
+        # 点卡即选 + 弹窗关闭动画等待都在动作 op 内,本 op 只决策;派发直发策略产实例(0 = 现金为王)。
+        # 机械部分完成即结束本次访问,弹窗关没关由下一轮落地复查裁决(顶部 _pick_pending 分支),
+        # chosen_expert/到账登记随该出口写。round_wait 推进,不烧节点重试预算。
         self._pick_pending = (slot, card_bonds)
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
@@ -203,15 +134,9 @@ class CwScreenExpertInvite(CwOperation):
         return self.round_wait('邀请函选卡点击已发,重入观察裁决', wait=1)
 
     def _record_chosen_expert(self, slot: int, card_bonds: list[str | None]) -> None:
-        """选卡落地记录面:写 ``chosen_expert``(单次逻辑写入,申报豁免;
-        调用点 = 落地复查出口,选卡落地后值才可信)。
-
-        真选守卫照 chosen_tome 式(CwScreenBookcard):仅卡分支写,值 = 该卡
-        羁绊原文名(kernel choose_expert_index 仅在羁绊读出时返 1..4 槽位);
-        「现金
-        为王」兜底分支(slot=0)不写——chosen_expert 语义 = 受邀专家(羁绊),现金 =
-        无专家受邀,该事实由 ConfirmExpertCash +4 金到账登记通道承载(照旧
-        不动)。记录面失败不阻塞收案。"""
+        """选卡落地后记录:仅卡分支写 chosen_expert,值 = 该卡羁绊原文名(kernel choose_expert_index 仅在羁绊读出时返 1..4 槽位)。
+        现金为王(slot=0)不写——chosen_expert 语义 = 受邀专家(羁绊),现金 = 无专家受邀,该事实由 ConfirmExpertCash +4 金到账登记承载。
+        记录失败不阻塞收案。"""
         _sess = getattr(getattr(self.ctx, 'cw_match', None), 'session', None)
         if _sess is None or not (1 <= slot <= len(card_bonds)):
             return

@@ -1,8 +1,5 @@
-"""买开拓商店商品动作 op(:class:`CwActionBuyTrainShopCard` 单类文件)。
-
-机械语义:按画面档「商品卡-N」中心点一下(N = ``param.slot``;点卡即买,没有确认步)
-→ 固定等待 → 自上报 ``report_action_buy_train_shop_card_param``(零字段写)→ 写回执
-``note_receipt``。点击坐标按画面档直算,不存坐标(四个商品槽是画面档固定矩形);
+"""买开拓商店商品动作 op:按画面档「商品卡-N」中心点一下(N = ``param.slot``;点卡即买,没有确认步)
+→ 固定等待 → 自上报(零字段写)→ 写回执。点击坐标按画面档直算不存坐标(四槽是固定矩形),
 零读屏、零查找。
 """
 from __future__ import annotations
@@ -47,10 +44,7 @@ _CARDS_UNREADY_FAIL: str = '开拓商店商品池没读到:先调一次 analyze_
 
 
 def _train_shop_entry(gs: GameState, slot: int) -> dict:
-    """按 1 基商品槽号取对局状态商品池里的一格(取不到就守卫断言,零点击)。
-
-    越界是参数不合法,守卫断言;断言文案经运行日志回给调用方。
-    """
+    """按 1 基商品槽号取对局状态商品池里的一格(越界 = 参数不合法,守卫断言)。"""
     cards = gs.train_shop_cards.value
     if not cards:
         raise AssertionError('开拓商店商品池为空(动作 op 入口已查过,这里不该到)')

@@ -1,16 +1,8 @@
-"""统一拖动动作 op(CwActionMoveUnitOp)——部署统一批(用户指令
-2026-10-30「统一拖动角色 Op」):全域移动四元组载荷,机械拖拽源点位 →
-目标点位。坐标参数面迁移形态:机械半自持(op 内静态解析点位表,零
-executor 点表;对局状态只读两处——没传后排格数时取它的观察值、站位闸门),拖点 = row_area_centers 裸中心(角色拖动族权威
-派生式,拖点权威分域申报见 prep_actions.row_area_centers docstring)。
-非终结。
-
-机械执行零判效:拖后不做像素验证,落地事实归观察侧 reconcile 对账;
-拖拽静默不生效属执行环境噪声,由下一入口 heavy 实读对账暴露,重试 =
-决策循环按新观察自然重派。换位交互提示(单局实机样本申报):占槽换位
-存在「前排未生效/后排成功」的不一致样本(未钉结论)——本 op 不判断
-占位、不拒、禁静默换槽(拖拽语义 = 游戏规则),失败治理归计划执行期
-拖动与重观察交替 + 级联卡死出口 + 决策循环重派,零动作层补丁。
+"""统一拖动动作 op:全域移动四元组载荷,机械拖拽源点位 → 目标点位;点位表 op 内自持,
+拖点 = row_area_centers 裸中心(派生式见 prep_actions.row_area_centers docstring)。非终结。
+机械执行零判效:拖后零验证,静默不生效由下一入口 heavy 实读对账暴露。
+已知坑:占槽换位存在「前排未生效/后排成功」的不一致实机样本(未钉结论)——
+本 op 不判断占位、不拒、禁静默换槽,失败治理归计划执行期重观察与决策循环重派。
 """
 from __future__ import annotations
 
@@ -127,14 +119,9 @@ class CwActionMoveUnitOp(CwOperation):
 
     @operation_node(name='move_unit', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """统一拖动:源点位 → 目标点位机械拖拽。
-
-        执行坐标边(op 自持):三域一律 1 基物理槽位,索引 ``pts[slot - 1]``——
-        bench = 备战栏 area 序(1-9)/ front = 前排 area 序(1-4)/
-        back = back_slot_count 布局档 area 序(1-N,扩格 7-9 槽按档位表解析)。
-        静态合法域(bench 1-9 / front 1-4 / back 1-画面后排槽数;域枚举
-        外)守卫断言 AssertionError 响亮暴露零拖拽(越界 fail-closed;
-        零值/负下标回环 = 静默错点同防,下界显式闭合)。
+        """统一拖动:源点位 → 目标点位机械拖拽。三域一律 1 基物理槽位,索引 ``pts[slot - 1]``:
+        bench = 备战栏序(1-9)/ front = 前排序(1-4)/ back = 布局档序(1-N,扩格 7-9 按档位表解析)。
+        域外/越界守卫断言零拖拽(零值/负下标回环 = 静默错点,下界显式闭合)。
         """
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
@@ -143,13 +130,11 @@ class CwActionMoveUnitOp(CwOperation):
         from sr_od.application.currency_war.obs.cw_back_layout import (
             _layout_prefixes,
         )
-        # —— 守卫断言(参数语义唯一所有者 = op;违法响亮暴露零拖拽,
-        # 禁兜底坐标/禁零值或负下标回环静默错点)——
+        # 守卫断言:参数违法响亮暴露零拖拽(禁兜底坐标,禁零值/负下标回环静默错点)
         back_needed = 'back' in (action.src_domain, action.dst_domain)
         back_slot_count = action.back_slot_count
         if back_needed and back_slot_count is None:
-            # 没传格数:取对局状态里的观察值;没有观察值 = 对局状态没就绪,带原因
-            # 失败(先读屏是调用方下一步做得到的事),零拖拽。
+            # back_slot_count 没传:取对局状态观察值;没有观察值 = 对局状态没就绪,带原因失败零拖拽
             back_slot_count = observed_back_slot_count(gs)
             if back_slot_count is None:
                 return self.round_fail_back_layout_unready('CwActionMoveUnitParam')
@@ -189,22 +174,18 @@ class CwActionMoveUnitOp(CwOperation):
         src = _pt(action.src_domain, int(action.src_slot))
         dst = _pt(action.dst_domain, int(action.dst_slot))
         if not action.force:
-            # 站位闸门 = 参数契约守卫:要把只能站一排的角色拖到另一排,必须显式传
-            # force=True。它管的是参数合不合法,不是「该不该放这个动作过」的许可
-            # 判断(许可归策略侧);bot 策略发出越限拖动 = 策略器 bug,守卫断言
-            # 响亮暴露、零拖拽、不产行。
+            # 站位闸门:把只能站一排的角色拖到另一排必须显式传 force=True;
+            # 管参数合法性不管许可(许可归策略侧);越限拖动 = 策略器 bug,断言零拖拽
             violation = _check_position_violation(gs, action)
             if violation is not None:
                 raise AssertionError(f'CwActionMoveUnitParam {violation}')
         if cw_sim_ports.mechanical_io_allowed():
             # 实机机械段(失焦守卫 + 统一拖拽原语,中心拖 + hold0)。
             drag_char_guarded(self, self.ctx, src, dst)
-            # 拖动触发的羁绊徽章动画口径(用户口述「都等 2s」
-            # 简单方案;固定时长等待,非判效)。
+            # 等羁绊徽章动画(固定 2s 等待,非判效)
             time.sleep(2.0)
         else:
-            # sim:机械拖拽静默跳过(直连旁路 port 检查,sim-design.md
-            # );自上报照走(两执行面同源)。
+            # sim:机械拖拽静默跳过,自上报照走(两执行面同源)
             pass
         # —— 自上报(机械发出后;槽位反查记账,op 零感知)——
         outcome = report_action_move_unit_param(
@@ -215,9 +196,7 @@ class CwActionMoveUnitOp(CwOperation):
                   f'->{action.dst_domain}{action.dst_slot} ✓'
                   '(发出即记账,落地归观察对账)')
         if not outcome.applied:
-            # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
-            # 机械成功语义不变——拖拽确实已发生;不分支重试、不读屏验证,
-            # 零判效/零重试纪律不受触及)。
+            # 记账拒单如实进 round detail(拖拽确实已发生,机械成功语义不变);不分支重试、不读屏验证
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
         log.info(f'[cw][move] {detail}')
         note_receipt(self, action, detail=detail, screen=SCREEN_NAME)

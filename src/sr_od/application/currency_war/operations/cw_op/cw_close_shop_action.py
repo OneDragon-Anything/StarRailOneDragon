@@ -1,10 +1,5 @@
-"""关店动作 op(CwActionCloseShopOp)。一 op 一文件。
-
-机械语义:点画面档「按钮-商店开关」中心(开关金币商店面板的可点击面是面板主体,
-不点「收起」文字区)+ 固定等待 → 自上报 ``report_action_close_shop_param``
-(leave_screen 结构离屏清场)→ 写回执 ``note_receipt``。零读屏、零查找:画面由
-调用方在调用前认出(bot 商店环只在开商店画面发关店;agent ``analyze_screen`` 认出
-开商店再调);零转移验证,落地归下一帧观察侧对账。``env`` 可省(体内不读)。
+"""关店动作 op:点画面档「按钮-商店开关」中心(可点击面是面板主体,不点「收起」文字区)
+→ 固定等待 → 离屏清场上报 → 写回执。画面由调用方在调用前认出;零转移验证,落地归下一帧观察。
 """
 from __future__ import annotations
 
@@ -71,14 +66,8 @@ class CwActionCloseShopOp(CwOperation):
     @operation_node(name='close_shop', is_start_node=True)
     def run(self) -> OperationRoundResult:
         """入口校验 → 点画面档「按钮-商店开关」中心 → 固定等待 → 清场上报 → 写回执。
-
-        没有对局上下文 → 首轮即返回失败,零点击、不上报、不写回执。画面档缺
-        area → 守卫断言,零点击不产行。收起与否归下一帧观察;点击未生效 = 外循环
-        下一帧重认开商店画面重派。
-
-        清场上报后一行声明喂入(动作后果声明化喂入契约 = design.md §2.2 契约 3;
-        实机端口未装 = no-op,sim 装配后驱动后端纯转移分支结束本次访问备战);
-        round data 携带声明(journal 记账面)。
+        没有对局上下文 → 首轮即失败零点击;画面档缺 area → 守卫断言;收起与否归下一帧观察。
+        清场上报后一行声明喂入(实机端口未装 = no-op,sim 装配后驱动后端结束本次访问);round data 携带声明。
         """
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
@@ -98,11 +87,8 @@ class CwActionCloseShopOp(CwOperation):
                                   data=world_decl)
 
     def _report_leave_screen(self, gs: GameState) -> WorldDecl | None:
-        """清场上报(``report_action_close_shop_param`` = leave_screen 结构
-        离屏写):已关残留同样陈旧故同清;失败不阻塞动作链。返回声明并经端口
-        喂入(上报后一行喂入,动作后果声明化喂入契约)。
-
-        :param gs: 对局状态(入口取到的那个;没有对局状态的分派在入口已失败)。
+        """清场上报(leave_screen 结构离屏写):已关残留同样陈旧故同清;失败不阻塞动作链。
+        返回声明并经端口喂入。
         """
         try:
             outcome = report_action_close_shop_param(

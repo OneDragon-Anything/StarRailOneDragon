@@ -1,20 +1,8 @@
-"""买牌动作 op(CwActionBuyCardOp)——动作 op 重组换壳
-(ActionOp ABC → 框架 SrOperation,构造 = (ctx, param, env=None);机械执行后
-**op 内直调自己的上报函数** `report_action_buy_card_param`,零分派,
-op-layer.md §1.2 动作 op 契约;上报后自己写一条回执 ``note_receipt``,
-店内形态 = 无 detail、载荷带整张牌)。一 op 一文件。
-
-``env``(商店执行环境)可省:bot 的商店循环派发时传入(宿主 = 商店画面 op,带进店时
-按画面档取好的点击点表与访问账);agent 直调不传,点击点按画面档「商店牌-N」现取、
-访问账不记。
-
-买牌张数:备战席已满时一击买进多张,张数 = ``merge_buy_k`` 单一源;上报与访问账
-同值。
-
-机械执行零判效(用户裁定「动作 op = 机械执行」,落地判定归观察侧
-reconcile 对账):点击后零像素验证零读屏,发出即记账。点击静默不生效属
-执行环境噪声,由下一入口 heavy 实读对账暴露(shop+gold 失配 → 失配告警停 →
-按真 bug 修),重试 = 决策循环按新观察自然重派。
+"""买牌动作 op(CwActionBuyCardOp):机械点击买下商店牌,op 内直调自己的上报函数
+report_action_buy_card_param 并写回执 note_receipt(店内形态 = 无 detail、载荷带整张牌)。
+``env`` 可省:商店循环派发时传入(宿主 = 商店画面 op,带进店点击点表与访问账);agent 直调不传,
+点击点按画面档「商店牌-N」现取、访问账不记。备战席已满时一击买进多张,张数 = merge_buy_k。
+机械执行零判效:点击后零验证零读屏;静默不生效由下一入口 heavy 实读对账暴露,重试归决策循环重派。
 """
 from __future__ import annotations
 
@@ -68,7 +56,7 @@ class CwActionBuyCardOp(CwOperation):
         报错、零点击。``expect`` 与 ``reason`` 可省:``expect`` 是 bot 路径的过期提案防线
         (策略器填,直接调用不用传),``reason`` 只进记录。"""
 
-    #: 非终结动作(每类显式声明,无基类缺省;op-layer.md §1.2)。
+    #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False
     terminal_wait = 0.0
 
@@ -96,8 +84,7 @@ class CwActionBuyCardOp(CwOperation):
         _slot_no = int(action.slot)
         if env is not None:
             # 点击坐标 = 宿主进店时按画面档「商店牌-N」取好的点表里的第 slot 槽;
-            # 槽号越界 / 点位缺失 = 槽号-点表不一致,守卫断言(坐标单一真相源,
-            # 禁兜底坐标静默点击)。
+            # 槽号越界/点位缺失 = 槽号与点表不一致,守卫断言(禁兜底坐标静默点击)
             if not (1 <= _slot_no <= len(env.click_pts)):
                 raise AssertionError(
                     f'商店牌槽号越界/点位缺失:{A_SHOP_CARD_PREFIX}'
@@ -134,9 +121,8 @@ class CwActionBuyCardOp(CwOperation):
             _bench_occ = (sum(1 for s in _view.slots if s.kind != 'empty')
                           if _view is not None else 0)
             if _bench_occ >= BENCH_CAPACITY:
-                # 满栏例外(merge_mechanics §2.5 方案 A):一击多张,张数
-                # 单一源 = merge_buy_k(禁执行侧重算);金账无折扣 = 总价
-                # k×单价,执行账补差 (k−1)×单价。
+                # 满栏例外:一击多张,张数 = merge_buy_k(禁执行侧重算);
+                # 金账无折扣 = 总价 k×单价,执行账补差 (k−1)×单价
                 _cnt = max(1, merge_buy_k(
                     card.name, card.star or 1,
                     (list(_view.slots) if _view is not None else []),
