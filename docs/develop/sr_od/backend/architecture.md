@@ -89,7 +89,7 @@ src/one_dragon/base/screen/
 - `scan_operations(ctx, refresh=False)`：扫描 `sr_od.operations` 承载包（SR 仅此一个 operation 承载包），三重过滤（`__module__` 守卫 + 显式抽象基类集 + `*Base` 兜底 + 排除 `Application` 子类），纯反射 `__init__` 参数（**不实例化**），结果缓存。
 - `resolve_op_class(op_id)`：按 `<dotted module path>.<ClassName>` 解析出 Operation 子类（`importlib` + `__module__` 守卫 + `issubclass(cls, Operation)`）。
 - `validate_args(cls, args)`：校验必填参数齐全 + 参数类型可传入(JSON 标量/列表/字典,或 `@dataclass`+`from_dict` 可从 dict 反序列化);其余复杂数据类拒绝(提示走 application)+ 值可 JSON 序列化。
-- `coerce_dataclass_params(cls, args)`：实例化前把 `@dataclass`+`from_dict` 参数的 dict 值用 `from_dict` 反序列化为实例;`run_operation` 构造 op 前调用,使这类参数可经 JSON dict 传入(SR 当前业务 op 暂无此类参数,能力前置就绪)。
+- `coerce_params(cls, args)`：实例化前把 `@dataclass`+`from_dict` 参数的 dict 值用 `from_dict` 反序列化为实例;`run_operation` 构造 op 前调用,使这类参数可经 JSON dict 传入(货币战争的动作 op 都是这个形态)。联合类型(多个数据类分支)的参数,字典须带 `__type__` 键写明参数类名(例:`{'__type__': 'CwActionPickInvestEnvParam', 'slot': 1}`),没带、或名字不在分支里就报错并列出可选类名;单分支的 `Optional` 不用带。
 - `describe_operation(ctx, op_id)`：纯反射返回单个 op 的参数 schema(每个参数标 `json_serializable` + `coercible`——后者表示 `@dataclass`+`from_dict` 可从 dict 反序列化;整体 `debuggable` = 必填参数都可传入)。
 
 `run_operation` 在适配器侧组合上述能力：`resolve_op_class` + `validate_args` 先校验，通过后把 `cls` + `args` 烤进闭包 `op_factory = lambda ctx: cls(ctx, **args)`，提交 `run_slot._start`（op 路径，`display_name=op_id`）。槽只认统一签名 `op_factory(ctx) → Operation`，对 `open_game` 与自定义 op 一视同仁。
