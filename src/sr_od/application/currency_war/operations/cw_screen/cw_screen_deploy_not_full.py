@@ -1,25 +1,9 @@
 
-"""货币战争 出战确认弹窗(「可出战角色人数未达上限」)处理 op(从主循环拆出)。
-
-勾「本局不再提示」+ 确认,解除未达上限警告阻塞出战。
-
-勾选/确认坐标进 screen_info(``currency_war_deploy_not_full``):``勾选-本局不再提示`` +
-``按钮-确认``;本 op 经 ``cw_obs_core.area_center`` 读,area 缺失显式失败
-(round_fail 交主循环,无兜底常量)。
-
-形态(画面 op 两段式:观察 node → 决策动作 node,继承 CwOperation,
-轻屏统一形态):观察 node = 标识门(id_mark「标识-未达上限警告」,miss
-未发 = round_fail 交编排壳按步分流)+ 门内 obs{on_screen} → 调占位
-``report_screen_deploy_not_full_obs``(统一形态;本屏现役零状态容器写点,
-接口为占位,match/gs 缺席跳过)→ obs 挂实例属性进决策 node。决策动作
-node = 落地复查顶部(确认已发 → 识别标志不在 = 弹窗已关 → success 返回主循环;识别标志在场
-= 确认未落地 → 重做勾选确认)→ 勾「勾选-本局不再提示」safe_click+0.3s
-→ 确认 emit_overlay_confirm → 置位 → round_wait 循环推进(不烧节点重试
-预算;不收敛 = 动作 bug 响亮暴露,无防御上限)。本屏 sim 分支 = 不适用
-(sim 无对应画面段)。
-
-角色 = 未达上限弹窗处理主路径:经阶段一身份分发直派,接管出战点击后的
-弹窗帧(动作 op 单击原子,出战点击后零弹窗收尾,弹窗收尾职责归本 op)。
+"""货币战争 出战确认弹窗(「可出战角色人数未达上限」)处理 op:勾「本局不再提示」+ 确认,解除警告对出战的阻塞。
+经阶段一身份分发直派到本 op,接管出战点击后弹出的弹窗帧(弹窗收尾职责归本 op)。
+勾选/确认坐标在 screen_info(勾选-本局不再提示 + 按钮-确认),经 area_center 读,area 缺失 = round_fail 显式失败、无兜底常量。
+观察 node = 标识门「标识-未达上限警告」+ 占位 report(本屏零状态容器写点,接口为占位,match/gs 缺席跳过);
+决策动作 node = 顶部落地复查(确认已发 → 标识不在 = 弹窗已关 → success;标识在场 = 未落地 → 重做)→ 勾选 → 确认 → round_wait。sim 不适用。
 """
 import time
 from typing import ClassVar
@@ -48,9 +32,8 @@ class CwScreenDeployNotFull(CwOperation):
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-未达上限确认')
-        # 确认已发待落地复查标志(单 op 生命周期):区分「首发识别标志 miss = 误分发
-        # fail 返回主循环」与「重入识别标志 miss = 弹窗已关 success 返回主循环」(零验证(用户裁定:动作层不做效果验证,判效归下一帧观察)形态:
-        # 用户裁定 2026-09-10 动作 op 禁验证,落地由下一轮重入入口观察裁决)。
+        # 确认已发待落地复查标志:用它区分「首发识别标志 miss = 误分发 fail 返回主循环」与
+        # 「重入识别标志 miss = 弹窗已关 success 返回主循环」
         self._confirm_pending: bool = False
         # 观察结果(观察 node 产物;门早退轮不装载)。
         self._obs: CwScreenDeployNotFullObs | None = None
@@ -62,8 +45,8 @@ class CwScreenDeployNotFull(CwOperation):
         门 miss = round_fail 早退交编排壳按步分流(现役首闸同 status);
         门 hit → obs 装载 + 占位 report(match/gs 缺席跳过)。"""
         screen = self.last_screenshot
-        # 用 screen_info id_mark area(标识-未达上限警告)位置区分,非全屏 LCS:防「能量上限」(投资策略描述)
-        # 与「未达上限」共享「上限」(2/4=0.5)误匹配(旧 0d 分支误匹配实证,停用对号 = flow/outer_loop.md §2.3)。area 位置不同 → 不命中。
+        # 用 id_mark area(标识-未达上限警告)位置区分,不做全屏文本匹配:防「能量上限」与
+        # 「未达上限」共享「上限」二字误匹配;area 位置不同则不命中
         if not self.round_by_find_area(
                 screen, CwScreenDeployNotFull.SCREEN_NAME,
                 '标识-未达上限警告').is_success:
@@ -80,12 +63,8 @@ class CwScreenDeployNotFull(CwOperation):
     @operation_node(name='决策动作', node_max_retry_times=10)
     def act(self) -> OperationRoundResult:
         """落地复查(顶部)→ 勾选 + 确认 → round_wait。
-
-        落地复查(观察驱动,零验证(用户裁定:动作层不做效果验证,判效归下一帧观察)形态):上轮确认已发 → 识别标志不在 = 弹窗
-        已关(落地与否归下一帧观察侧重分发;此处只认「本画面处理完结」)
-        → success 返回主循环;识别标志在场 = 确认未落地 → 重做勾选确认。循环推进 =
-        round_wait(不烧节点重试预算;不收敛 = 动作 bug 响亮暴露,无防御
-        上限)。"""
+        上轮确认已发而标识不在 = 弹窗已关 → success 返回主循环(success 只认「本画面处理完结」,
+        落地与否归下一帧观察侧重分发);标识在场 = 确认未落地 → 重做勾选确认。"""
         if self._confirm_pending:
             self._confirm_pending = False
             if not self.round_by_find_area(
@@ -101,15 +80,12 @@ class CwScreenDeployNotFull(CwOperation):
         _check = area_center(self.ctx, '勾选-本局不再提示', CwScreenDeployNotFull.SCREEN_NAME)
         _confirm = area_center(self.ctx, '按钮-确认', CwScreenDeployNotFull.SCREEN_NAME)
         if _check is None or _confirm is None:
-            # 缺失态显式失败(close_detail 先例形态;生产 area 恒在,此态 =
-            # 档案损坏):不再静默兜底点旧常量坐标。
+            # area 缺失 = 档案损坏,显式失败;禁静默兜底点旧常量坐标
             return self.round_fail('area 缺失:勾选-本局不再提示/按钮-确认'
                                    '(货币战争-未达上限警告)')
         safe_click(self, _check, tag='cw-deploywarn')
         time.sleep(0.3)
-        # 确认 + 机械部分完成即结束本次访问(零验证(用户裁定:动作层不做效果验证,判效归下一帧观察):不读屏判「弹窗关没关」,落地由下一轮重入
-        # 入口观察裁决;识别标志仍在 = 重做一次)。勾选未生效的弹窗滞留 flat-loop
-        # 防线 = 落地复查。
+        # 点确认后不读屏判「弹窗关没关」,落地由下一轮重入入口观察裁决;识别标志仍在 = 重做一次勾选确认
         self._confirm_pending = True
         emit_overlay_confirm(self, confirm_point=_confirm, entry_keyword='未达上限',
                              lcs_percent=0.8, success_wait=3.0, tag='cw-deploywarn')

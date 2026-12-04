@@ -1,11 +1,7 @@
-"""星徽秘典弹窗画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
-
-模块级函数 :func:`observe_bookcard_screen` 是识别的底层函数——画面 op(``CwScreenBookcard``,同目录
-cw_screen_bookcard.py)与画面观察器(``analyze_screen`` 在星徽秘典弹窗上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_bookcard_obs``(``read_bookcard_frame``);
-本函数负责编排,和把读数写进状态容器。
-
-选卡是动作,留在画面 op 的决策节点;弹窗关没关的落地复查也留在画面 op(动作事实边界)。
+"""星徽秘典弹窗画面的观察函数与画面观察器。
+observe_bookcard_screen 是识别的底层函数:画面 op(CwScreenBookcard)与画面观察器(analyze_screen 写状态的入口)调的都是它,
+读画面的代码在 obs/cw_bookcard_obs(read_bookcard_frame),本函数只负责编排与写状态容器。
+选卡动作与弹窗关没关的落地复查留在画面 op 的决策节点,不在这里。
 """
 from __future__ import annotations
 
@@ -97,36 +93,9 @@ def observe_bookcard_screen(
         *,
         session: StrategySession | None,
 ) -> BookcardObservation:
-    """从一张星徽秘典弹窗截图读出全部读数,并写进状态容器。
-
-    画面 op 与画面观察器(``analyze_screen`` 在星徽秘典弹窗上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
-    调用方必须给已经确认在星徽秘典弹窗上的那一帧:本函数不等画面、不停光标、不截图、不点击。
-
-    它做两步:
-
-    1. 认一遍:调 :func:`read_bookcard_frame` 读这一帧的全部读数(四张卡的阵营名 + 归一 + 点击点)。
-    2. 上报:一张卡都没读到 / 纠不回名单 / 星徽卡区域没建档 → 什么都不写,交回失败(错名写进状态会
-       一路传到选卡;bot 的画面 op 收到以后这一轮失败,回主循环重新观察)。读到卡且全部纠回 →
-       交回载荷——``session`` 不为空时调 ``report_screen_bookcard_obs``:阵营名写 ``star_tome_opts``、
-       点击点写 ``star_tome_opts_xy``(同门同写;选卡动作从这里取坐标,是坐标单一真相源)。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
-
-    写门 = 「有 session 就写」,容器取口 :func:`gs_of_ctx`(优先 ``ctx.cw_match.gs``,缺省时按 session
-    惰性建旁表容器)。有 session 但 ``gs`` 没填的直构场景也会写(旁表容器);生产漏斗在装配口
-    绑好 ``gs``,同一实例。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-
-    Returns:
-        观察载体:读数、上报用的载荷。没读到卡看 ``cards_unread``,纠不回看 ``factions_unlisted``,
-        星徽卡区域没建档看 ``cards_missing``。
+    """从一张星徽秘典弹窗截图读出全部读数并写进状态容器;画面 op 与画面观察器共用的唯一识别入口。
+    调用方必须给已确认在弹窗上的那一帧:本函数不等画面、不停光标、不截图、不点击。
+    session None = 无对局上下文(历史图也按此处理):读数照出、一步不写;失败原因看 cards_unread/factions_unlisted/cards_missing。
     """
     if session is not None and not frame_is_live():
         session = None

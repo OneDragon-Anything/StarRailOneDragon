@@ -1,29 +1,8 @@
-"""货币战争 简报 op(开局序列第一步)。
-
-简报观察(敌人词缀/位面序 boss/敌人难度)+ 词缀效果采集(best-effort)
-+ 点「下一步」,完成承诺 = 固定时长(BRIEFING_SETTLE_S,识别标志命中后 ~1s)。
-
-下游链路(不变):状态容器 ``enemy_affixes`` → 线分词缀分量(cw_affinity_table
-吃怕表,统一阵容评分迭代起);
-``plane_bosses``(位面序真值,字段语义 = cw_game_state 对应字段注释)
-→ 线分 boss 分量。
-
-形态(画面 op 两段式:观察 node → 决策动作 node,直继承 SrOperation):
-观察 node = 画面身份门(id_mark「标识-本场对局首领」,miss = round_fail
-返回主循环重新判定)+ 调底层函数 ``observe_briefing_screen`` 一次(同目录
-cw_screen_briefing_observer.py:认一遍 + 上报——三读数落状态容器,统一写语义:读到非空恒覆写 /
-读空跳过写;词缀登记进效果账本。``analyze_screen`` 在简报画面上调的也是它,识别只有那一段)。
-首领名归一失败 / 词缀名纠名失败 = 这一轮失败,零写零上报返回主循环重新观察;词缀失败
-那一路效果点采先照跑(采集名用原样名字,新词缀靠它进名单,下一轮纠名就精确命中)。成功以后
-点词缀采效果(依赖 OCR 逐词缀点采,摸帧逻辑不进 kernel;点哪里取自认一遍的读数、点采名用
-纠名后的规范名;每次进简报屏都重读重采,点采对注册表比对自身幂等,一致即跳过,无重复收集)。决策动作 node = 落地复查顶部(「下一步」
-已发 → 标识不在 = 已离开简报 → success 返回主循环(wait=BRIEFING_SETTLE_S);标识在 =
-点击未落地 → 重点)→ 点「下一步」+ 置位 → round_wait 循环推进(不烧节点重试预算;
-不收敛 = 策略实现 bug 响亮暴露,无防御上限)。装了模拟后端时观察结果由它出(读屏点经
-``sim_or_live_observation`` 改道),不走上面的实机读链;行为支撑 = 画面 op、底层函数、读法
-各自的测试 + 入口链上的接线测试(测试面 = sr-od-test 的
-operations/cw_screen/test_cw_screen_briefing.py、test_cw_screen_briefing_observer.py、
-operations/test_cw_entry_start.py)。
+"""货币战争 简报 op(开局序列第一步):观察敌人词缀/位面序 boss/敌人难度(落状态容器 enemy_affixes/plane_bosses)
++ 词缀效果采集(best-effort)+ 点「下一步」,完成承诺固定时长 BRIEFING_SETTLE_S。
+观察 node = 画面身份门「标识-本场对局首领」+ 调 observe_briefing_screen(三读数:读到非空恒覆写/读空跳过写);
+首领名归一失败/词缀纠名失败 = 失败零写零上报返回主循环,词缀失败那一路效果点采先照跑(采集名用原样名字,新词缀靠它进名单)。
+成功后点词缀采效果(点采对注册表比对幂等,一致即跳过);决策动作 node = 顶部落地复查(标识不在 = 已离开 → success)后点「下一步」。
 """
 import contextlib
 import time
@@ -65,35 +44,25 @@ class CwScreenBriefing(CwOperation):
     """简报:识别简报 → 读词缀/boss/难度(report 落状态容器)+ 词缀效果采集 → 点下一步(落地复查后返回主循环)。
     起点:货币战争-简报画面;终点:读完词缀/boss/难度并点下一步,画面离开(返回主循环)。"""
 
-    #: screen_info 画面(currency_war_briefing.yml):id_mark 标识-本场对局首领
-    #: + 按钮-下一步 + 区域-词缀行 + 区域-首领行。
     SCREEN_NAME: ClassVar[str] = '货币战争-简报'
     MARK_AREA: ClassVar[str] = '标识-本场对局首领'
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-简报(开局序列)')
-        # 「下一步」已发待落地复查标志:落地复查住决策动作 node 顶部——
-        # 标识不在 = 已离开简报(过渡完成)→ success 返回主循环;标识在 =
-        # 点击未落地 → 重点。
+        # 「下一步」已发待落地复查标志:决策动作 node 顶部复查,标识不在 = 已离开简报 → success;
+        # 标识在 = 点击未落地 → 重点
         self._click_pending: bool = False
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """画面身份门 + 调底层函数一次(认一遍 + 上报)→ 成功后点词缀采效果。
-
-        门 miss = round_fail 早退交编排壳按步分流(现役首闸同 status)。
-        门 hit → 底层函数把这一帧的读数写进状态容器(sim 装配下换成生成器产物)。
-        三读数每次进简报屏都重读(无已读跳过守卫——一局内恒定,重读成本 = 区域 OCR,
-        自愈首次误读);词缀效果点采对注册表比对自身幂等;点采失败不阻塞推进
-        (best-effort;write_affix_effects 本轮内存不生效,下轮 import 生效)。"""
+        """画面身份门 + 调底层函数一次(认一遍 + 上报)→ 成功后点词缀采效果;门 miss = round_fail 交编排壳按步分流。
+        三读数每次进简报屏都重读(一局内恒定,重读成本 = 区域 OCR,还能自愈首次误读);
+        词缀效果点采对注册表幂等,失败不阻塞推进(best-effort;write_affix_effects 本轮内存不生效,下轮 import 生效)。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, CwScreenBriefing.SCREEN_NAME, CwScreenBriefing.MARK_AREA,
                 crop_first=False).is_success:
             return self.round_fail('非简报屏')
-        # 读屏点改道(sim 统一金路径生成器):装了后端 → 生成器产物
-        #(经同名 report 落状态容器);否则调底层函数。首领归一失败 = round_fail
-        # 原样返回主循环。
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenBriefing.SCREEN_NAME, self._observe_live)
         if isinstance(obs, OperationRoundResult):
@@ -102,11 +71,8 @@ class CwScreenBriefing(CwOperation):
 
     def _observe_live(self) -> 'CwScreenBriefingObs | OperationRoundResult':
         """live 观察读链:调底层函数一次,成功以后点词缀采效果(sim 生成器产物不走本链)。
-
-        读数都取自没点过词缀的画面(效果浮层都弹出来以后不读数)。首领名归一失败 /
-        词缀名纠名失败 = round_fail 早退(零写零上报),由调用 node 原样返回主循环;
-        词缀失败那一路效果点采先照跑(采集名用原样名字——新词缀靠这一步进名单文件,
-        下一轮重读纠名就精确命中)。"""
+        读数都取自没点过词缀的画面(效果浮层弹出来以后不读数)。首领名归一/词缀纠名失败 = round_fail 零写零上报,
+        词缀失败那一路效果点采先照跑(采集名用原样名字,新词缀靠它进名单,下一轮纠名精确命中)。"""
         result = observe_briefing_screen(
             self.ctx, self.last_screenshot, session=self._session())
         briefing = result.briefing
@@ -118,9 +84,8 @@ class CwScreenBriefing(CwOperation):
         affixes_pos = result.reading.affixes_pos
         if affixes_pos:
             log.info('简报词缀读得(观察): %s', [n for n, _ in affixes_pos])
-            # 词缀效果采集(随迁职责):每词缀点采 OCR 效果,与注册表比对,新名/不一致
-            # → 截图 + 写回注册表(best-effort)。采集名 = 纠名后的规范名(tooltip 标题
-            # 按它找才找得到,误读名也不会被当成新名写进名单);纠名失败时用原样名字。
+            # 词缀效果采集(best-effort):采集名必须用纠名后的规范名——tooltip 标题按它才找得到,
+            # 误读名不会被当成新名写进名单;纠名失败用原样名字
             collect_names = (result.reading.affixes_canonical
                              if result.reading.affixes_canonical is not None
                              else [n for n, _ in affixes_pos])
@@ -153,11 +118,8 @@ class CwScreenBriefing(CwOperation):
     @operation_node(name='决策动作', node_max_retry_times=10)
     def act(self) -> OperationRoundResult:
         """落地复查(顶部)→ 点「下一步」+ 置位 → round_wait。
-
-        落地复查(观察驱动,零验证(用户裁定:动作层不做效果验证,判效归下一帧观察)形态):上轮「下一步」已发 → 标识不在
-        = 已离开简报 → success 返回主循环;标识在 = 点击未落地 → 重点。循环推进
-        = round_wait(不烧节点重试预算;不收敛 = 策略实现 bug 响亮暴露,
-        无防御上限)。"""
+        上轮已发而标识不在 = 已离开简报 → success 返回主循环;标识在 = 点击未落地 → 重点。
+        循环推进用 round_wait 不烧节点重试预算(不收敛 = 策略实现 bug,无防御上限)。"""
         if self._click_pending:
             self._click_pending = False
             if not self.round_by_find_area(
@@ -173,18 +135,15 @@ class CwScreenBriefing(CwOperation):
         )
         if not _click.is_success:
             return self.round_retry('未找到「下一步」按钮')
-        # 机械部分完成即结束本次访问(零验证(用户裁定:动作层不做效果验证,判效归下一帧观察):不读屏判「是否已转移」——已离开与否由下一轮
-        # 重入的标识观察裁决,裁决 success 的返回等待 = BRIEFING_SETTLE_S,
-        # 识别标志命中后动画完结口径不变)。
+        # 点「下一步」后不读屏判是否已转移:由下一轮重入的标识观察裁决,
+        # success 的返回等待 = BRIEFING_SETTLE_S
         self._click_pending = True
         return self.round_wait('点「下一步」已发,重入观察裁决')
 
     def _collect_affix_effects(self, affixes_pos: dict[str, Point]) -> dict[str, str]:
-        """固定采集:每词缀点采 OCR 效果 → 跟注册表文件(``affix_effects_data.py`` 最新)比,新名/不一致 → 截图 + 收集(写回注册表)。
-
-        对比目标 = 注册表文件最新(``load_affix_effects_from_file``);没该词缀(新名)
-        或效果不一致 → 存 tooltip 截图(``affix_shots/<词缀>.png``)+ 收集;一致 → 跳过。
-        tooltip 机制(实机):点词缀弹效果 tooltip(词缀条上方,切换不关旧)。
+        """固定采集:每词缀点采 OCR 效果 → 跟注册表文件(affix_effects_data.py,经 load_affix_effects_from_file)比,
+        新名/不一致 → 存 tooltip 截图(affix_shots/<词缀>.png)+ 收集写回注册表;一致 → 跳过。
+        tooltip 机制:点词缀弹效果 tooltip(词缀条上方,切换不关旧)。
         """
         _registered = load_affix_effects_from_file()       # 注册表文件最新(对比目标)
         updates: dict[str, str] = {}
@@ -197,8 +156,8 @@ class CwScreenBriefing(CwOperation):
                 log.info('[cw-briefing] 词缀 %s 效果未采到(OCR 失败)', name)
                 continue
             if _effect == _registered.get(name, ''):
-                continue  # 注册表有且采到一致 → 跳过(已准,不用对账)
-            save_affix_screenshot(_shot, name)             # 存截图(对账,文件名=词缀名)
+                continue  # 注册表已有且效果一致,跳过不重采
+            save_affix_screenshot(_shot, name)  # 截图文件名 = 词缀名
             updates[name] = _effect
             log.info('[cw-briefing] 词缀 %s 与注册表不一致/新名(注册:%r 采到:%r)→ 截图 + 收集',
                      name, _registered.get(name, ''), _effect)

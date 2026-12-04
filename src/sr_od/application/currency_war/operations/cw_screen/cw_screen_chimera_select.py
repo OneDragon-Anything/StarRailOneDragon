@@ -1,19 +1,8 @@
-"""奇兽花园选择画面 op(事件 overlay 族一画面一文件 = ``cw_screen_*.py``;入口门由主循环身份分发承担)。
-
-形态(node = 1 + 0 + 策略器):观察 node(入口画面判定 → 认一遍 + 上报,经
-``observe_chimera_select_screen`` 底层函数,与 MCP ``analyze_screen`` 同源)+ 决策动作 node
-(零参决策 ``strategy.decide_chimera_select()`` → 刷新建议 = 刷新动作 ``CwActionRefreshChimera``
-〔刷新即终结,结束本次访问〕∨ pick 动作 ``CwActionPickChimeraOp``〔选完即走,结束本次访问〕)。
-单动作访问形态:两种出口都返回主循环。
-
-守卫(防 bug,非决策——「该不该刷」全在策略侧):
-- 道具使用面板(``gs.chimera_panel_kind == 'item'``)→ 具名 round_fail「道具使用面板不由 bot 处置」:bot 不拖道具,
-  该面板在 bot 局里理论不可达;出现即异常,禁照常选卡确认(那会消耗道具);
-- 画面上有没有刷新区由刷新动作 op 把关(没读到剩余次数 = 带原因失败,次数用完还刷 = 断言),
-  本 op 读它交回的结果:不成功以失败结束本次访问;
-- 候选空 → round_fail 零盲发交回。
-
-本屏 sim 分支 = 不适用(sim 无此画面段)。
+"""奇兽花园选择画面 op:观察 node(入口画面判定 → observe_chimera_select_screen 认一遍 + 上报)+ 决策动作 node
+(零参决策 decide_chimera_select → 刷新 = CwActionRefreshChimera〔刷新即终结〕∨ 选卡 = CwActionPickChimeraOp〔选完即走〕,两种出口都返回主循环)。
+守卫(防 bug 非决策,「该不该刷」全在策略侧):道具使用面板(chimera_panel_kind == 'item')→ 具名 round_fail,
+bot 不拖道具、禁照常选卡确认(那会消耗道具);候选空 → round_fail 零盲发交回;
+画面上有没有刷新区由刷新动作 op 把关(没读到剩余次数 = 带原因失败,次数用完还刷 = 断言),本 op 读它交回的结果。
 """
 from __future__ import annotations
 
@@ -104,10 +93,8 @@ class CwScreenChimeraSelect(CwOperation):
         _gs = _match.gs
         decision = _match.strategy.decide_chimera_select()
         if isinstance(decision, CwActionRefreshChimeraParam):
-            # 刷新即终结:点刷新钮与记账都在动作 op 里,画面上有没有刷新区由它把关;
-            # 这里只读它交回的结果。成功 = 结束本次访问返回主循环重观察
-            # (闸 = 剩余次数观察真值,收敛由策略侧节点键保障);结束访问再等一段换牌动画,
-            # 免得主循环下一帧读到换牌中途的候选卡。
+            # 刷新即终结:点刷新钮与记账都在 CwActionRefreshChimera 内,画面上有没有刷新区由它把关,本 op 只读它交回的结果;
+            # 成功 = 结束本次访问返回主循环重观察,结束访问再等一段换牌动画,免得下一帧读到换牌中途的候选卡
             result = CwActionRefreshChimera(self.ctx, decision).run()
             fail = self.round_fail_if_action_op_failed(result, 'refresh_chimera')
             if fail is not None:

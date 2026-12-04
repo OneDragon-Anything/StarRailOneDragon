@@ -1,33 +1,8 @@
-"""货币战争 星徽秘典四选一画面 op。
-
-OCR 卡名 → decide_star_tome 选卡(点卡即选,弹窗自关);入口 id_mark 校验 +
-出口由落地复查判落地(弹窗不在 = 选卡落地)+ 完成承诺固定时长
-``CW_OVERLAY_SETTLE_S``。
-
-形态(screens/op-layer.md 两 node 形态):观察 node + 决策动作 node 两
-段直继承 SrOperation。观察 node = 入口门(标识-星徽秘典,miss = round_fail
-返回主循环重新判定)+ 调底层函数 ``observe_bookcard_screen`` 一次(认一遍 +
-上报,识别单一源与画面观察器共用;读法住 ``obs/cw_bookcard_obs``:四张卡的
-阵营名全屏 OCR、过观察标准化门〔羁绊注册表两段转换:精确命中 → LCS 相似 +
-次高分差拒判;任一张转换失败/歧义/多张归到同一注册名 = 观察失败 round_fail
-零写零上报返回主循环重读,op-layer.md §1.1〕、点击点解算〔点 = OCR x 中心 +
-x 近邻「星徽卡-N」建档中心 y;任一建档缺失 = 观察失败 round_fail 双域零写〕
-→ ``report_screen_bookcard_obs`` 落状态容器 ``star_tome_opts`` /
-``star_tome_opts_xy``(空候选不写,闸在 report 内,双域一体,同门同写,
-op-layer.md §1.1 :35))→ 读数挂实例属性进决策 node。
-决策动作 node = 落地复查顶部(选卡点击已发 → 弹窗不在 = 选卡落地 → 此刻
-才写 chosen_tome + 到账登记 + success 返回主循环;在 = 点击未落地 → 清标志重走
-重选)→ 决策出口守卫(无 match 局外不设早退支,用户裁决 2026-09-22
-全族删门;候选空/返回 None/词表外 = 具名 fail 零盲发[出口③];idx 越界
-= 守卫断言[])→ 决策从状态容器零参读 → 点卡
-(坐标 = 动作 op 自状态容器 ``star_tome_opts_xy`` 按 idx 取,op-layer.md §1.1
-:35)→ round_wait 循环(不烧节点重试预算,无防御上限)。chosen_tome 与
-ConfirmTome 到账登记 = 落地复查点留在原位(动作事实边界,不进 report;
-ConfirmTome 逻辑推进 = owned 本体直推);本屏 sim 分支 = 不适用(sim 无对应
-画面段,事件浮层族即时落定),等价判据主支撑 = 实机已登记行为测试
-(test_game_state chosen_record_face chosen_tome 测试 +
-test_screen_two_node_family 形态测试;典籍通道真 op 测试补档 =
-开放设计注,见 screens/bookcard.md §9)。
+"""货币战争 星徽秘典四选一画面 op:OCR 卡名 → decide_star_tome 选卡(点卡即选,弹窗自关),完成承诺固定时长 CW_OVERLAY_SETTLE_S。
+观察 node = 入口 id_mark 校验 + 调 observe_bookcard_screen 落状态容器 star_tome_opts/star_tome_opts_xy;
+阵营标准化失败/星徽卡建档缺失 = 观察失败 round_fail 零写零上报返回主循环重读。
+决策动作 node = 顶部落地复查(弹窗不在 = 选卡落地,此刻才写 chosen_tome + 到账登记)
++ 出口守卫(候选空/返回 None/词表外 = fail,slot 越界 = 断言)后点卡。
 """
 from __future__ import annotations
 
@@ -59,15 +34,11 @@ if TYPE_CHECKING:
 
 
 class CwScreenBookcard(CwOperation):
-    """星徽秘典四选一:OCR 卡名 → decide_star_tome 选卡(点卡即选,弹窗自关)。
+    """星徽秘典四选一画面 op:OCR 卡名 → decide_star_tome 选卡(点卡即选,弹窗自关)。
     起点:货币战争-星徽秘典四选一画面;终点:选卡完成弹窗自关(返回主循环)。
-
-    决策面 = 策略器零参决策(打分:target 阵营/board 已有/配方框架;单一
-    源 = ``strategies/impl/flow.py::decide_star_tome``),本 op 零选卡倾向
-    判断——决策出口守卫:无 match 局外不设早退支(用户裁决 2026-09-22
-    全族删门);候选空/返回 None/词表外 = 具名 fail 零盲发(出口③);
-    pick idx 越界 = 守卫断言。选卡坐标 = 动作 op 自状态容器 ``star_tome_opts_xy`` 按 idx
-    取(坐标单一真相源 = 观察上报,op-layer.md §1.1 :35)。
+    决策面 = 策略器零参决策(打分逻辑在 strategies/impl/flow.py::decide_star_tome),本 op 零选卡倾向判断。
+    决策出口守卫(全部在任何点击之前):候选空/返回 None/词表外 = 具名 fail 零盲发;
+    pick idx 越界 = 断言 AssertionError。选卡坐标 = 自状态容器 star_tome_opts_xy 按 idx 取。
     """
 
     SCREEN_NAME: ClassVar[str] = '货币战争-星徽秘典弹窗'
@@ -75,13 +46,10 @@ class CwScreenBookcard(CwOperation):
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-星徽秘典')
-        # 选卡点击已发待落地复查的星徽名(零验证(用户裁定:动作层不做效果验证,判效归下一帧观察)形态):落地复查由决策
-        # 动作 node 顶部承载(弹窗不在 = 选卡落地)→ 此刻才写 chosen_tome
-        # + 到账登记;弹窗仍在 = 点击未落地 → 重走重选(不留幻影登记)。
+        # 选卡点击已发、待落地复查的星徽名:决策动作 node 顶部复查,弹窗不在 = 选卡落地
+        # (此刻才写 chosen_tome + 到账登记);弹窗仍在 = 点击未落地 → 清标志重走重选
         self._pick_pending: str | None = None
-        # 观察结果(观察 node 产物,决策动作 node 消费)与候选名读数
-        # (坐标生产输入 x 近邻识别标志留观察侧;坐标经 obs ``option_points``
-        # 入状态容器 ``star_tome_opts_xy``,op-layer.md §1.1 :35)。
+        # _obs = 观察 node 的识别结果,_cards = 候选卡名读数,均供决策动作 node 消费
         self._obs: CwScreenBookcardObs | None = None
         self._cards: list[tuple[str, int]] = []
 
@@ -91,14 +59,9 @@ class CwScreenBookcard(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """入口门 + 调底层函数一次(认一遍 + 上报)→ 决策动作。
-
-        门 miss = round_fail 早退(返回主循环重新判定)。门后调底层函数
-        ``observe_bookcard_screen``:卡名 OCR → 标准化门 → 解点 → report 落状态容器
-        ``star_tome_opts`` / ``star_tome_opts_xy``。纠不回名单 / 星徽卡区域没建档 =
-        观察失败 round_fail 早退、零写零上报返回主循环重读。一张卡都没读到 =
-        不算观察失败(候选空由决策动作节点的出口守卫具名 fail 零盲发);
-        局外(无对局上下文)不写(底层函数按 session 判)。"""
+        """入口门 + 调 observe_bookcard_screen 落状态容器 star_tome_opts/star_tome_opts_xy。
+        门 miss / 阵营标准化失败 / 星徽卡建档缺失 = round_fail 零写零上报返回主循环重读。
+        一张卡都没读到不算观察失败,候选空由决策动作节点的出口守卫具名 fail 兜;局外(无对局上下文)不写。"""
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, self.SCREEN_NAME, self.MARK_AREA, crop_first=False).is_success:
@@ -118,20 +81,9 @@ class CwScreenBookcard(CwOperation):
     @node_from(from_name='观察')
     @operation_node(name='决策动作', node_max_retry_times=5)
     def act(self) -> OperationRoundResult:
-        """落地复查(顶部)→ 决策出口守卫 → 零参决策 → 派发 → round_wait。
-
-        落地复查(观察驱动,零验证(用户裁定:动作层不做效果验证,判效归下一帧观察)形态):上轮选卡已发 → 弹窗不在 =
-        选卡落地 → 补写 chosen_tome + 到账登记 + success 返回主循环;弹窗仍在 =
-        点击未落地 → 重走(重读重选)。
-
-        决策出口守卫(次序:候选空分支 → 返回契约 → 值域;各守卫均在任何
-        点击之前——派发即点卡、弹窗自关,选择不可逆,必须派发前拦):
-        无 match 局外不设早退支(op-layer.md §1.1;用户裁决 2026-09-22
-        全族删门),单跑缺上下文沿正常链路失败即预期——原「盲点卡 1」
-        停用申报;候选空 = 具名 fail 零盲发(出口③);返回 None/词表外
-        = 具名 fail 零盲发(出口③,消息含原值);idx 越界 = 守卫断言
-        AssertionError(op-layer.md §1.3,禁钳位——原「静默钳 0」停用
-        申报)。"""
+        """落地复查(顶部)→ 决策出口守卫 → 零参决策 → 派发点卡 → round_wait。
+        上轮选卡已发而弹窗不在 = 选卡落地 → 补写 chosen_tome + 到账登记后 success 返回主循环;
+        弹窗仍在 = 点击未落地 → 清标志重读重选。守卫必须全部在任何点击之前(点卡不可逆)。"""
         if self._pick_pending is not None:
             _p = self._pick_pending
             self._pick_pending = None
@@ -142,14 +94,8 @@ class CwScreenBookcard(CwOperation):
                 return self.round_success('星徽秘典选卡完成(重入观察裁决)',
                                           wait=CW_OVERLAY_SETTLE_S)
         cards = self._cards
-        # 决策出口守卫(次序 = 候选空分支 → 返回契约 → 值域;均在任何点击
-        # 之前):候选空 = 具名 fail 零盲发(op-layer.md §1.1 出口③)/
-        # 返回 None/词表外 = 具名 fail 零盲发(出口③)/idx 越界 = 守卫
-        # 断言(op-layer.md §1.3)。
         _match = getattr(self.ctx, 'cw_match', None)
-        # 无 match 局外不设早退支(画面 op 不支持局外单独调用,op-layer.md
-        #;用户裁决 2026-09-22 全族删门):单跑缺上下文沿正常链路
-        # 在此失败即预期,禁回填此类单跑防御分支。
+        # 无 match = 局外单跑缺上下文,属预期:沿正常链路失败即可,禁加缺 match 的防御分支
         if not cards:
             return self.round_fail(
                 f'决策无有效输出零盲发(候选={len(cards)})')
@@ -164,14 +110,10 @@ class CwScreenBookcard(CwOperation):
         pick_name = cards[pick.slot - 1][0]
         log.info('[cw-flow-bookcard] 候选=%s → 选 %s → slot=%d',
                  [c[0] for c in cards], pick_name, pick.slot)
-        # 机械部分完成即结束本次访问(零验证:用户裁定——动作层不做效果验证,判效归下一帧观察):弹窗关没关由下一轮落地复查(本方法顶部
-        # _pick_pending 分支),chosen_tome/ConfirmTome 到账随裁决出口。
-        # round_wait 推进循环(不烧节点重试预算,无防御上限)。
+        # 点卡后不做效果验证:弹窗关没关由下一轮顶部 _pick_pending 落地复查裁决,
+        # chosen_tome/ConfirmTome 到账随裁决出口写;用 round_wait 推进循环不烧重试预算
         self._pick_pending = pick_name
-        # 选卡链经工厂(点卡即选机械链在 ``CwActionPickStarTomeOp`` 内,
-        # 本 op 只决策;定位点 = 动作 op 自状态容器 ``star_tome_opts_xy`` 按
-        # slot - 1 取,op-layer.md §1.1 :35)。派发 = 直发策略产实例(slot 即
-        # 策略产值;守卫①②③派发前置)。
+        # 点卡的机械动作在 CwActionPickStarTomeOp 内(它自 star_tome_opts_xy 按 slot-1 取坐标),本 op 只决策
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_for,
         )
@@ -195,16 +137,12 @@ class CwScreenBookcard(CwOperation):
         _sess = getattr(getattr(self.ctx, 'cw_match', None), 'session', None)
         register_confirm_arrival(_sess, 'ConfirmTome', _eq_name,
                                  produced_by='CwScreenBookcard')
-        # GameState 写端(chosen_tome = 卡名,选卡落地后写;单次逻辑写入,
-        # 申报豁免)。候选读取链在役
-        # +建档已登记,tome 非「暂无画面建档」屏——写端自此接通。
         if _sess is not None:
             from sr_od.application.currency_war.kernel.cw_game_state import (
                 ChannelSig,
                 game_state_of,
             )
-            # 渠道②签名(②类属 = op 类名;sig 必填,校验单一源 =
-            # ``kernel/cw_game_state.py::_validate_sig``)
+            # ChannelSig 的 actor 填本 op 类名;sig 必填,校验在 kernel/cw_game_state.py::_validate_sig
             game_state_of(_sess).write_logic(
                 game_state_of(_sess).chosen_tome,
                 pick_name,

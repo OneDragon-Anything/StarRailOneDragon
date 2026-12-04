@@ -1,36 +1,8 @@
-"""货币战争 BOSS 简报 op。
-
-boss 节点前弹「强敌来袭」简报横幅:识别阵营徽记模板识别标志「标识-阵营徽记」/
-「强敌」片段判别兜底(按用户指定的识别方式建档;识别标志从标题 OCR 换徽记模板,标题 OCR 会被
-误读击穿而徽记像素稳定)→ 点空白推进 → **直接返回主循环重新判定**——
-游戏行为 = 点掉后回备战并自动弹商店(用户口述,自动开店的触发时机之一);接管局例外 =
-战斗中崩溃重进的局商店被游戏侧锁死只能出战、不弹店(单一源 =
-economy.md「恢复局商店锁死」条)。
-
-接入调用教训(实机走查已实测确认):主循环判定序无此分支时,boss 简报帧(横幅遮挡
-观察,SIFT 双空读)误落备战分支反复空转 598s(SENTINEL-STALL)——分支
-必须**先于阶段二的备战认领**(`CwOperation.current_prep_screen`,框架认画面)。
-
-形态(画面 op 两段式:观察 node → 决策动作 node,继承 CwOperation,
-轻屏统一形态):观察 node = 横幅门(徽记模板识别标志 miss → 「强敌」片段判别
-兜底;不在 = 已推进 → 早退 success 返回主循环重新判定,obs 不装载)+ 门内
-读屏点改道(装了模拟后端 → 生成器产物;否则调底层函数 ``observe_boss_briefing_screen``
-一次——``analyze_screen`` 在 BOSS 简报画面上写状态的入口调的也是它,识别单一源):
-boss 类型直定写端,目标 = 现 hist——自旧 BOSS 简报分支迁移;
-直定前置同源守卫见 kernel 屏文件,有对局上下文就写)→ obs 挂实例属性进
-决策 node。决策动作 node = 点空白一次推进 → success 结束本次访问(本屏一次点击
-即终结,横幅退场裁决 = 外循环重派后的下一次入口门,不做 op 内轮询)。
-**判别单一源红线**:迁移只改宿主类,禁改 ``BOSS_BRIEFING_TOKENS``/
-``is_boss_briefing_texts`` 判别面——三处消费同源(op 内识别标志兜底/
-``CwScreenBattleWait._hit_completion_anchor`` 完成白名单/loop 阶段一位
-面过渡身份分支排他)不变。本屏 sim 分支 = 读屏点改道生成器
-(``gen_boss_briefing`` 经同名 report 落状态容器,boss 类型直定同口;非 live
-读链,``_observe_live`` 仅 live 执行);首领节点条件发放
-(劳务派遣合同分支2)的触发接入调用在两端各自「进入事实」生产点——live =
-底层函数 ``observe_boss_briefing_screen`` 观察后 best-effort 调 ``check_env_boss_grants``,
-sim = ``cw_sim_backend`` 节点窗收尾 boss 分支,两支天然互斥零双发,本屏
-观察链只承载 live 半边。等价判据主要支撑 = 实机已登记行为测试(测试面 =
-sr-od-test test_cw_obs_arch_phase_screens.py + test_cw_anchor_exclusion.py)。
+"""货币战争 BOSS 简报 op:识别阵营徽记模板「标识-阵营徽记」(「强敌」片段判别兜底)
+→ 点空白推进 → 直接返回主循环重新判定。游戏行为 = 点掉后回备战并自动弹商店
+(例外:战斗中崩溃重进的局商店被游戏侧锁死只能出战,见 economy.md「恢复局商店锁死」)。
+本分支必须先于阶段二的备战认领(CwOperation.current_prep_screen):boss 简报帧横幅遮挡观察,误落备战分支会反复空转。
+观察 node = 横幅门 + 读屏(sim 后端走生成器产物,否则调 observe_boss_briefing_screen);决策动作 node = 点空白一次即 success。
 """
 from __future__ import annotations
 
@@ -57,19 +29,12 @@ if TYPE_CHECKING:
         StrategySession,
     )
 
-# ===== 两画面判别单一源 =====
-#
-# boss 简报与位面过渡**共享「点击空白处继续」交互文案**(共享文案不作判据,
-# od-dev-screen-onboarding(判别要求:识别标志必须是画面专属特征));而旧识别标志
-# 「标识-强敌来袭」(OCR+LCS)被误读形态击穿——一局全帧 OCR 把「强敌来袭」
-# 读成「强敌米」(来袭→米)→ BOSS 简报旧识别标志不接管 → 位面过渡误分发 → fail 循环。
-# 判别单一源 = 「强敌」二字高区分片段,op 内识别标志兜底 /
-# CwScreenBattleWait 完成白名单 / loop 阶段一位面过渡身份分支排他
-# 三处消费同源。
+# ===== boss 简报两画面判别 =====
+# 用「强敌」片段判别而不用交互文案:boss 简报与位面过渡共享「点击空白处继续」文案,共享文案不作判据
+# 三处共用本判别(op 内兜底/CwScreenBattleWait 完成白名单/loop 位面过渡身份分支),改判别面须三处同步
 
-#: 「强敌」判别片段(误读鲁棒;勿改回全词「强敌来袭」——来袭二字可误读)。
-#: 双形态:简体「强敌」 + 繁首「強敌」——同一横幅标题的 OCR 输出随渲染波动
-#: (实证:一局读「强敌米」,另一局读「強敌来袭」繁首,analyze 已实测确认)。
+#: 「强敌」判别片段,双形态:简体「强敌」+繁首「強敌」,OCR 输出随渲染波动。
+#: 勿改回全词「强敌来袭」:「来袭」二字可误读。
 BOSS_BRIEFING_TOKENS: tuple[str, ...] = ('强敌', '強敌')
 
 
@@ -89,9 +54,7 @@ class CwScreenBossBriefing(CwOperation):
     起点:货币战争-BOSS 简报出现;终点:已点空白推进,画面离开(返回主循环)。"""
 
     SCREEN_NAME: ClassVar[str] = '货币战争-BOSS简报'
-    # 横幅识别标志 = 阵营徽记模板(二值化模板匹配,OCR 误读免疫;从标题 OCR 识别标志
-    # 「标识-强敌来袭」换装——标题识别标志被「强敌米」/「強敌来袭」实测帧击穿,
-    # 徽记为固定资产,简报三家阵营卡与横幅旗标同资产实证)。
+    # 横幅识别标志用阵营徽记模板(二值化匹配,免疫 OCR 误读);标题 OCR 会被误读,不能作识别标志
     MARK_AREA: ClassVar[str] = '标识-阵营徽记'
     PROMPT_AREA: ClassVar[str] = '提示-点击空白处继续'
     BLANK_AREA: ClassVar[str] = '区域-空白点击'
@@ -103,30 +66,20 @@ class CwScreenBossBriefing(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """横幅门 + obs{on_screen} → report 接入调用(boss 类型直定)。
-
-        门判定:徽记模板识别标志「标识-阵营徽记」miss → 「强敌」片段判别兜底
-        (``is_boss_briefing_texts``,判别单一源,**禁顺手复制判别逻辑**;
-        横幅动画相位致模板 miss 时,片段判别按全帧 OCR 文本补一刀)。不在
-        = 已推进 → 早退 success 返回主循环重新判定(loop 全分支识别点掉后的
-        任何画面——boss 战/备战/流转);在 → obs 装载 + report(boss 类型
-        直定,目标 = 现 hist;match/gs 缺席跳过)。"""
+        """横幅门:徽记模板 miss → 「强敌」片段判别兜底(判别面三处共用,禁顺手复制);
+        不在 = 已推进 → 早退 success 返回主循环重新判定。
+        在 → obs 装载 + report(boss 类型直定,目标 = 现 hist;match/gs 缺席跳过)。"""
         screen = self.last_screenshot
         banner_hit = self.round_by_find_area(
             screen, CwScreenBossBriefing.SCREEN_NAME, CwScreenBossBriefing.MARK_AREA,
             crop_first=False).is_success
         if not banner_hit:
-            # 识别标志加固纵深:徽记模板识别标志已是 OCR 误读免疫(二值化模板匹配),
-            # 片段判别兜底仍保留(判别单一源;横幅动画相位致模板 miss 时,
-            # 片段判别按全帧 OCR 文本补一刀)。
+            # 模板命中后仍做片段判别兜底:横幅动画相位可能致模板 miss,按全帧 OCR 文本再判一次
             banner_hit = is_boss_briefing_texts(read_ocr_texts(self.ctx, screen))
         if not banner_hit:
             # 横幅已退 = 点空白已生效推进 → 直接失败返回主循环重判。
             log.info('[cw-flow-boss] 横幅已退(点空白已生效)→ 交回外循环重判')
             return self.round_success('BOSS 简报推进完成,交回外循环重判')
-        # 读屏点改道(sim 统一 3.3 金路径生成器批):装了后端 → 生成器产物
-        #(经同名 report 落状态容器,boss 类型直定);否则原读链(obs 装载 +
-        # report 接入调用)。
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenBossBriefing.SCREEN_NAME, self._observe_live)
         self._obs = obs
@@ -158,11 +111,8 @@ class CwScreenBossBriefing(CwOperation):
             self.ctx.controller.mouse_move(blank)
             self.ctx.controller.click(blank)
         else:
-            # sim:本点击是后端点击源(空白点击 → battle_resolve 推进),
-            # 必须过 click_answer 端口——直连旁路静默跳过 = 状态副本零反应,
-            # 横幅永驻 → 外循环重派风暴(sim/sim-design.md §6 直连旁路逐点
-            # port 检查;动作 op 族「状态副本反应由自上报承接」形态不适用
-            # 本屏,推进通道只有点击源)。
+            # sim 模式下本点击必须走 click_answer 端口:直连点击会让 sim 状态副本零反应、横幅永驻,
+            # 外循环重派风暴;本屏推进通道只有这个点击源
             cw_sim_ports.click_answer(
                 self, CwScreenBossBriefing.SCREEN_NAME,
                 CwScreenBossBriefing.BLANK_AREA, None, None)

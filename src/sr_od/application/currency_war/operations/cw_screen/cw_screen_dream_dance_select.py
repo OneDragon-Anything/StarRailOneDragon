@@ -1,24 +1,8 @@
-"""梦境交织共舞弹窗画面 op(事件 overlay 族一画面一文件 = ``cw_screen_*.py``;
-入口门由主循环身份分发承担)。
-
-形态(node = 1 + 0 + 策略器):观察 node(入口画面判定 → 认一遍 + 上报,经
-``observe_dream_dance_screen`` 底层函数,与 MCP ``analyze_screen`` 同源)+ 决策动作 node
-(零参决策 ``strategy.decide_dream_dance()`` → 选舞伴动作 ``CwActionSetDancePartnersOp``
-〔选满即走,结束本次访问〕)。单动作访问形态:一种出口返回主循环。
-
-守卫(防 bug,非决策——「选谁」全在策略侧,流程侧只守画面事实):
-- 候选空 → round_fail「未读到候选舞伴」零盲发;
-- 帧自相矛盾(标记 ≥2 ∧ 红条在场)→ round_fail 带矛盾码零点击——两边都不可信时盲点可能
-  反选,宁可重观察;持续矛盾走到 ``OP_FAIL_REDISPATCH_LIMIT`` 停机留证,好过在弹窗里反复
-  toggle;
-- ``(not ready) ∧ len(candidates) < 2`` → round_fail「候选不足 2 名,选不满」(机制上
-  不可达——弹窗要求选 2 名;出现即异常,留证交回)。
-
-决策动作 node 断言(策略器 bug 即 AssertionError):ready 为真时 slots 必须为空(已选满还
-点卡);ready 为假时 ``len(slots) + selected_count == 2``(少了确认点不动,多了无意义)。
-
-本屏 sim 分支 = 不适用:后端不呈现本画面(``cw_sim_obs_gen.py`` 覆盖面不含它),本读点在
-sim 局不可达;若被调到,observe 无生成器 = 显式报错(fail loud 兜底),不写静默分支。
+"""梦境交织共舞弹窗画面 op:观察 node(入口画面判定 → observe_dream_dance_screen 认一遍 + 上报)
++ 决策动作 node(零参决策 decide_dream_dance → 选舞伴 CwActionSetDancePartnersOp 选满即走,一种出口返回主循环)。
+守卫(防 bug 非决策):候选空 = fail 零盲发;帧自相矛盾(标记 ≥2 ∧ 红条在场)= fail 零点击,两边都不可信盲点可能反选,
+宁可重观察(持续矛盾走到 OP_FAIL_REDISPATCH_LIMIT 停机留证);(not ready) ∧ 候选 <2 = fail(机制上不可达)。
+决策断言:ready 时 slots 必须为空,not ready 时 len(slots)+selected_count == 2。sim 不适用:后端不呈现本画面,被调到 = observe 显式报错。
 """
 from __future__ import annotations
 
@@ -123,8 +107,8 @@ class CwScreenDreamInterweaveSelect(CwOperation):
                 f'[cw-dream] 补选数 + 已选数 != 2(策略器 bug): '
                 f'slots={decision.slots} selected={reading.selected_count}')
         opts = _gs.dream_dance_opts.value or []
-        # len(candidates) 与 detail_count 的差值是幻影候选(名字带混入杂散 ≥2 汉字片段)的
-        # 唯一现场线索,没有结构性守卫(名字读到而详情漏读是合法形态),靠日志判读。
+        # 幻影候选(OCR 名字混入 ≥2 汉字杂散片段)的唯一现场线索 = len(candidates) 与 detail_count 的差值;
+        # 名字读到而详情漏读是合法形态,无结构性守卫,只能靠这条日志判读
         selected_list = [i for i, c in enumerate(reading.candidates, 1) if c.selected]
         log.info(f'[cw-dream] candidates={[(o.name, o.selected) for o in opts]} '
                  f'selected={selected_list} '
