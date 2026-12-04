@@ -25,6 +25,7 @@ from sr_od.application.currency_war.cw_screen_state import (
 from sr_od.application.currency_war.kernel import cw_dispatch_tables
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
+    clear_stale_payloads,
     game_state_of,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import (
@@ -937,37 +938,24 @@ class CwLoop(CwOperation):
         复用当轮识别结果零二次识别。
 
         语义三定义(design §2.3):命中映射内屏 = 只清属屏 ≠ 它的槽;
-        映射外建档屏 / 非身份分支 / 未识别 = 清全部十槽(该语境无任何 decide
+        映射外建档屏 / 非身份分支 / 未识别 = 清全部可清的槽(该语境无任何 decide
         消费,清点只影响审计面);`shop` route_clearable=False 此插入位置跳过
         (清点源 = CwActionCloseShopParam 分支 + prep 相位 miss 分支两处显式口独占)。
         已 None 跳过(不占 write_seq 不落 journal)。早退轮(stop_at_prep)
         发生在识别前,本插入位置不执行、顺延下次路由周期——陈旧窗口内无 decide
         消费(早退屏非映射属屏)。
 
-        sig: family/mode 同既有 CwActionCloseShopParam 分支清点行常量源(family='obs',
-        mode='read'),actor 单列 'cw_loop_route_clear' 供 journal 行过滤。
-        状态容器未建立(loop 兜底直跑早期)
-        静默跳过(best-effort;无状态容器 = 无可陈旧面)。
+        清点循环体住内核 :func:`clear_stale_payloads`(MCP 的画面观察器走同一个函数,
+        手动局不跑主循环也有这一步)。sig: family/mode 同既有 CwActionCloseShopParam
+        分支清点行常量源(family='obs', mode='read'),actor 单列 'cw_loop_route_clear'
+        供 journal 行过滤。状态容器未建立(loop 兜底直跑早期)静默跳过(best-effort;
+        无状态容器 = 无可陈旧面)。
         """
-        from sr_od.application.currency_war.kernel.cw_game_state import (
-            _PAYLOAD_DOMAINS,
-            ChannelSig,
-        )
         _match = getattr(self.ctx, 'cw_match', None)
         _gs = getattr(_match, 'gs', None)
         if _gs is None:
             return
-        for slot_name, (own_screen, route_clearable) in _PAYLOAD_DOMAINS.items():
-            if not route_clearable:
-                continue
-            if match_name is not None and own_screen == match_name:
-                continue   # 属屏在屏:本槽是当前画面 payload,保活
-            slot = getattr(_gs, slot_name)
-            if slot.value is None:
-                continue   # 已 None 跳过:不占 write_seq 不落 journal
-            _gs.leave_screen(slot, sig=ChannelSig(
-                family='obs', actor='cw_loop_route_clear',
-                screen=match_name or '', mode='read'))
+        clear_stale_payloads(_gs, match_name, actor='cw_loop_route_clear')
 
     def _dispatch_identity_screen(self, name: str, screen) -> OperationRoundResult:
         """阶段一身份命中的画面处理器(键 = 建档屏名,判据 = 各画面 id_mark 组合)。
