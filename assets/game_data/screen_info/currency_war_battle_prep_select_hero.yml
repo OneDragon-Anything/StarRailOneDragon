@@ -12,6 +12,8 @@ area_list:
   - 774
   text: 选择主角
   lcs_percent: 0.5
+  goto_list:
+  - 货币战争-主角光环选择
 - area_name: 标识-前台区域
   area_type: text
   id_mark: true
