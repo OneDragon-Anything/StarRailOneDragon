@@ -21,9 +21,10 @@ CW operations 树全部操作类的唯一父类(实机路径行为零变化):继
   框架画面判定(限定画面清单,调用方可追加画面),sim 走后端画面身份。
 - ``at_screen()`` —— 「这帧是不是某个指定画面」的统一答口(子态判定用):实机走
   框架画面判定(该画面档识别标志全中),sim 走后端画面身份。
-- ``prep_claim_extra_screens()`` / ``round_fail_if_action_op_failed()`` —— 跨画面 op
-  共用的两个助手(主循环当备战认领的附加画面清单 / 读动作 op 交回的结果),实机与
-  sim 同一条路径。
+- ``prep_claim_extra_screens()`` / ``round_fail_if_action_op_failed()`` /
+  ``round_fail_back_layout_unready()`` —— 跨 op 共用的三个助手(主循环当备战
+  认领的附加画面清单 / 读动作 op 交回的结果 / 后排格数没有观察值时的失败出口),
+  实机与 sim 同一条路径。
 
 其余 round_by_* / screen_utils 助手一律 ``super()`` 透传(全量清点表 =
 sim/sim-design.md 端口语义口节);直连 controller 旁路不在本类覆写(逐点 port 检查
@@ -43,6 +44,7 @@ from cv2.typing import MatLike
 from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.base.screen.screen_utils import is_target_screen
+from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel import cw_obs_core
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
@@ -50,6 +52,11 @@ from sr_od.operations.sr_operation import SrOperation
 
 #: 哨兵帧缓存(sim 模式全程共用同一空白帧;纯零内容,消费者只读)。
 _SENTINEL_FRAME: np.ndarray | None = None
+
+#: 动作 op 没传后排格数、对局状态里也没有它的观察值时的失败文案(对局状态
+#: 没就绪的一类;四个用到后排格数的动作 op 共用)。
+BACK_LAYOUT_UNREADY_FAIL: str = (
+    '没传后排格数,状态容器里还没有有效的观察值;先调一次 analyze_screen 再动作')
 
 
 def _sentinel_frame() -> np.ndarray:
@@ -247,3 +254,14 @@ class CwOperation(SrOperation):
             return None
         status = str(getattr(result, 'status', '') or '')
         return self.round_fail(f'{action_key} 未成功:{status}', wait=1.0)
+
+    def round_fail_back_layout_unready(self, action_name: str) -> OperationRoundResult:
+        """动作 op 没传后排格数、对局状态里也没有它的观察值时的失败出口。
+
+        对局状态没就绪的一类:先读屏是调用方下一步做得到的事,所以带原因回给
+        调用方、首轮即返回不重试。bot 路径都显式传格数,命中 = 流程 bug,记错误
+        日志。
+        """
+        log.error('[cw][%s] 没传后排格数,对局状态里也没有后排格数的观察值',
+                  action_name)
+        return self.round_fail(BACK_LAYOUT_UNREADY_FAIL, wait=0)

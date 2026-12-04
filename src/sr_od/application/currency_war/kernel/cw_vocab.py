@@ -452,7 +452,8 @@ class CwActionSellDeployedParam:
     置位端回退机制零新增);场上摘槽/回金与坐标伴随域零交集。
 
     ``from_dict`` = MCP run_operation JSON 通道构造(共享形态单一源 =
-    ``cw_vocab.action_param_from_dict``);缺 back_slot_count 键落缺省 6。
+    ``cw_vocab.action_param_from_dict``);缺 back_slot_count 键 = 没传,动作
+    op 取对局状态里的观察值。
 
     [索引/坐标定义]
     - row: 坐标系 = 上阵排别('front' 前排 / 'back' 后排,画面物理排);
@@ -464,7 +465,9 @@ class CwActionSellDeployedParam:
       + ``step.issued`` 执行失败出口承接(fail-closed)。
     - back_slot_count: 坐标系 = 后排槽位画面物理总数 n(值域 6-9 =
       obs.cw_back_layout._LAYOUT_PREFIX 键域);取值时机 = 生成期快照
-      (发出点 ``back_capacity_of(gs)`` 现读);row == 'front'(前排域)时忽略。
+      (发出点 ``back_capacity_of(gs)`` 现读);不传时动作 op 取对局状态
+      ``back_layout`` 的观察值,没有观察值带原因失败;row == 'front'
+      (前排域)时忽略。
     """
     row: str
     # [索引定义] 坐标系: 上阵排别('front' 前排 / 'back' 后排,画面物理排)
@@ -476,10 +479,11 @@ class CwActionSellDeployedParam:
     #             取值时机: 生成期=执行期(槽位表恒稳,卖出置 None 不移位);
     #             yield plan 卖步骤 = 跨帧消化,发出点按名现读重推导
     #             fail-closed(记账路径总契约②,本类 docstring 申报)
-    back_slot_count: int = 6
+    back_slot_count: int | None = None
     # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
     #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
-    #             row == 'front'(前排域)时忽略
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;row == 'front'(前排域)时忽略
     income: int | None = None  # 预期回金(sell_refund 口径;None=未标;记录非指令,同 CwActionSellBenchParam)
     reason: str = ''           # 账本 reason(如 'evict_replaced'/'plugin_recycle')
     expect: str = ''           # 遥测观测字段(降级:槽位恒稳后不再承担
@@ -533,7 +537,9 @@ class CwActionMoveUnitParam:
       不移位)。
     - back_slot_count: 坐标系 = 后排槽位画面物理总数 n(值域 6-9 =
       obs.cw_back_layout._LAYOUT_PREFIX 键域);取值时机 = 生成期快照
-      (发出点 back_capacity_of(gs) 现读);src/dst 域均非 back 时忽略。
+      (发出点 back_capacity_of(gs) 现读);不传时动作 op 取对局状态
+      ``back_layout`` 的观察值,没有观察值带原因失败;src/dst 域均非 back
+      时忽略。
     """
     src_domain: str
     # 源域('front'|'back'|'bench')
@@ -545,10 +551,11 @@ class CwActionMoveUnitParam:
     dst_slot: int
     # [索引定义] 坐标系: 同 src_slot(三域一律 1 基画面物理槽位)
     #             取值时机: 生成期快照
-    back_slot_count: int = 6
+    back_slot_count: int | None = None
     # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
     #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
-    #             src/dst 域均非 back 时忽略
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;src/dst 域均非 back 时忽略
     reason: str = ''   # 归因记录字段(非指令;''=未标)
     expect: str = ''   # 代际校验期望名(''=不校验,不符→拒绝;源槽
     #             期望名——与 CwActionSellBenchParam.expect 同形)
@@ -844,13 +851,18 @@ class CwActionWearEquipParam:
       定位键(按 row/slot 反查槽现任单位,槽空 = 拒单)。
     - back_slot_count: 坐标系 = 后排槽位画面物理总数 n(值域 6-9 =
       obs.cw_back_layout._LAYOUT_PREFIX 键域);取值时机 = 生成期快照
-      (gs.back_layout 现读,双弃权缺省 6);row='front' 时忽略。
+      (发出点 gs.back_layout 现读);不传时动作 op 取对局状态 ``back_layout``
+      的观察值,没有观察值带原因失败;row='front' 时忽略。
     """
     src_cx: int         # 1080p 拖拽起点 x(owned 装备条目格心;兼记账反查键)
     src_cy: int         # 1080p 拖拽起点 y(owned 装备条目格心;兼记账反查键)
     row: str            # 'front' | 'back'(见上方通用坐标系声明)
     slot: int           # 画面物理槽位 1 基(前排 1-4 / 后排 1-N)
-    back_slot_count: int = 6   # 后排槽位画面物理总数(6-9;front 行忽略)
+    back_slot_count: int | None = None
+    # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
+    #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;front 行忽略
     item_name: str = ''   # 语义参数(纯日志,机械面与记账面均零消费,可省)
     char_name: str = ''   # 语义参数(纯日志,机械面与记账面均零消费,可省)
     route_tag: str = field(default='', kw_only=True,
@@ -906,7 +918,8 @@ class CwActionFurnaceUseParam:
     - slot: 排内画面物理槽位 1 基(前排 1-4 / 后排 1-N;char 模式必填;
       生成期快照,记账面兼目标定位键——按 row/slot 反查槽现任单位)。
     - back_slot_count: 后排槽位画面物理总数 n(值域 6-9 =
-      obs.cw_back_layout._LAYOUT_PREFIX 键域;front 行忽略)。
+      obs.cw_back_layout._LAYOUT_PREFIX 键域;不传时动作 op 取对局状态
+      ``back_layout`` 的观察值,没有观察值带原因失败;front 行忽略)。
     """
     target_kind: str    # 'equip' | 'char'(作用对象模式;值域封闭)
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
@@ -915,7 +928,11 @@ class CwActionFurnaceUseParam:
     tgt_cy: int = 0     # equip 模式目标件格心 y(0 = 未传哨兵,op 守卫拒零)
     row: str = ''        # target_kind='char':见上方通用坐标系声明
     slot: int = 0        # target_kind='char':画面物理槽位 1 基
-    back_slot_count: int = 6   # 后排槽位画面物理总数(6-9;front 行忽略)
+    back_slot_count: int | None = None
+    # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
+    #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;front 行忽略
     item_name: str = ''  # 语义参数(equip 模式目标件名;纯日志,机械面与记账面零消费)
     char_name: str = ''  # 语义参数(char 模式目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
@@ -964,7 +981,11 @@ class CwActionPrivilegeCardUseParam:
     tgt_cy: int = 0     # equip 模式目标件格心 y(0 = 未传哨兵,op 守卫拒零)
     row: str = ''        # target_kind='char':见上方通用坐标系声明
     slot: int = 0        # target_kind='char':画面物理槽位 1 基
-    back_slot_count: int = 6   # 后排槽位画面物理总数(6-9;front 行忽略)
+    back_slot_count: int | None = None
+    # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
+    #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;front 行忽略
     item_name: str = ''  # 语义参数(equip 模式目标件名;纯日志,机械面与记账面零消费)
     char_name: str = ''  # 语义参数(char 模式目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
@@ -997,13 +1018,18 @@ class CwActionWrenchUseParam:
     - row: 'front'|'back'(画面物理排,通用坐标系声明同上)。
     - slot: 排内画面物理槽位 1 基(前排 1-4 / 后排 1-N;生成期快照,
       记账面兼目标定位键)。
-    - back_slot_count: 后排槽位画面物理总数 n(值域 6-9;front 行忽略)。
+    - back_slot_count: 后排槽位画面物理总数 n(值域 6-9;不传时动作 op 取
+      对局状态 ``back_layout`` 的观察值,没有观察值带原因失败;front 行忽略)。
     """
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
     tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
-    back_slot_count: int = 6   # 后排槽位画面物理总数(6-9;front 行忽略)
+    back_slot_count: int | None = None
+    # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
+    #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;front 行忽略
     char_name: str = ''  # 语义参数(目标角色名;纯日志,机械面与记账面零消费,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1029,7 +1055,11 @@ class CwActionPrecisionWrenchUseParam:
     tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;记账 evidence 归因键)
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
-    back_slot_count: int = 6   # 后排槽位画面物理总数(6-9;front 行忽略)
+    back_slot_count: int | None = None
+    # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
+    #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;front 行忽略
     char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1056,7 +1086,11 @@ class CwActionStaffProjectorUseParam:
     tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
-    back_slot_count: int = 6   # 后排槽位画面物理总数(6-9;front 行忽略)
+    back_slot_count: int | None = None
+    # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
+    #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;front 行忽略
     char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1079,7 +1113,11 @@ class CwActionPerfectProjectorUseParam:
     tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
-    back_slot_count: int = 6   # 后排槽位画面物理总数(6-9;front 行忽略)
+    back_slot_count: int | None = None
+    # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
+    #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;front 行忽略
     char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
@@ -1108,7 +1146,11 @@ class CwActionLuckyTokenUseParam:
     tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心)
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
-    back_slot_count: int = 6   # 后排槽位画面物理总数(6-9;front 行忽略)
+    back_slot_count: int | None = None
+    # [索引定义] 坐标系: 后排槽位画面物理总数 n(6-9,布局档键域)
+    #             取值时机: 生成期快照(发出点 back_capacity_of 现读);
+    #             缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,
+    #             没有观察值时带原因失败;front 行忽略
     char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})

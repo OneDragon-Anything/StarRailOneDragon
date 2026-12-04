@@ -1,7 +1,7 @@
 """统一拖动动作 op(CwActionMoveUnitOp)——部署统一批(用户指令
 2026-10-30「统一拖动角色 Op」):全域移动四元组载荷,机械拖拽源点位 →
 目标点位。坐标参数面迁移形态:机械半自持(op 内静态解析点位表,零
-executor 点表零 gs 读),拖点 = row_area_centers 裸中心(角色拖动族权威
+executor 点表;对局状态只读两处——没传后排格数时取它的观察值、站位闸门),拖点 = row_area_centers 裸中心(角色拖动族权威
 派生式,拖点权威分域申报见 prep_actions.row_area_centers docstring)。
 非终结。
 
@@ -28,6 +28,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
     game_state_from_ctx,
+    observed_back_slot_count,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionMoveUnitParam
@@ -102,8 +103,8 @@ class CwActionMoveUnitOp(CwOperation):
     参数面(词表 CwActionMoveUnitParam 为单一源):四元组载荷
     (src_domain/src_slot/dst_domain/dst_slot,三域一律 1 基画面物理
     槽号:front 1-4 / back 1-N / bench 1-9)+ back_slot_count(后排槽位
-    画面物理总数 6-9,src/dst 域均非 back 时忽略,可省缺省 6;直调后排
-    槽按当帧 extras deploy_cap−4 传)+ reason/expect(归因记录与代际
+    画面物理总数 6-9,src/dst 域均非 back 时忽略,可省——不传时动作 op 取对局
+    状态里后排格数的观察值,没有观察值带原因失败)+ reason/expect(归因记录与代际
     防线,词表 docstring 申报)+ force(是否允许强制部署,默认 False:按
     当前对局状态反查角色前后台站位限制,将仅前台角色放到后台或仅后台
     角色放到前台时守卫断言 AssertionError 零拖拽——这道闸门管的是参数契约,
@@ -151,10 +152,17 @@ class CwActionMoveUnitOp(CwOperation):
         # —— 守卫断言(参数语义唯一所有者 = op;违法响亮暴露零拖拽,
         # 禁兜底坐标/禁零值或负下标回环静默错点)——
         back_needed = 'back' in (action.src_domain, action.dst_domain)
-        if back_needed and action.back_slot_count not in _layout_prefixes():
+        back_slot_count = action.back_slot_count
+        if back_needed and back_slot_count is None:
+            # 没传格数:取对局状态里的观察值;没有观察值 = 对局状态没就绪,带原因
+            # 失败(先读屏是调用方下一步做得到的事),零拖拽。
+            back_slot_count = observed_back_slot_count(gs)
+            if back_slot_count is None:
+                return self.round_fail_back_layout_unready('CwActionMoveUnitParam')
+        if back_needed and back_slot_count not in _layout_prefixes():
             raise AssertionError(
                 f'CwActionMoveUnitParam back_slot_count='
-                f'{action.back_slot_count} 域外(6-9,布局档键域)')
+                f'{back_slot_count} 域外(6-9,布局档键域)')
 
         def _pt(domain: str, slot: int):
             if domain == 'bench':
@@ -173,12 +181,12 @@ class CwActionMoveUnitOp(CwOperation):
                 return pts[slot - 1]
             if domain == 'back':
                 pts = row_area_centers(
-                    self.ctx, _layout_prefixes()[action.back_slot_count])
+                    self.ctx, _layout_prefixes()[back_slot_count])
                 if not 1 <= slot <= len(pts):
                     raise AssertionError(
                         f'CwActionMoveUnitParam back slot={slot} 越界'
                         f'(1-{len(pts)};back_slot_count='
-                        f'{action.back_slot_count})')
+                        f'{back_slot_count})')
                 return pts[slot - 1]
             raise AssertionError(
                 f'CwActionMoveUnitParam domain={domain!r} 非法'

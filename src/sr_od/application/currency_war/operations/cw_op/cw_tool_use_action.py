@@ -33,6 +33,7 @@ from sr_od.application.currency_war.kernel.cw_action_report.tool_use import (
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
+    observed_back_slot_count,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import (
@@ -80,8 +81,8 @@ class CwActionToolUseOp(CwOperation):
       (守卫断言拒零);
     - 半固定槽位(char 模式):row('front'|'back') + slot(排内画面物理
       槽位 1 基,前排 1-4/后排 1-N) + back_slot_count(画面后排物理格数
-      6-9:基线恒 6,只有财富宝钻/召唤物扩格才到 7-9,拿不准传 6;
-      front 行可省);
+      6-9;可省——不传时动作 op 取对局状态里后排格数的观察值,没有观察值
+      带原因失败;front 行忽略);
     - 语义参数(纯日志,机械面与记账面均零消费,可省):item_name(equip
       目标件名)/char_name(目标角色名)仅进日志与 round detail。
 
@@ -215,24 +216,31 @@ class CwActionToolUseOp(CwOperation):
         else:
             # char 模式行槽直取布局档拖点列:row 非法会静默落到错误档,
             # back_slot_count 键域外禁静默按 6 兜底(穿装批同款守卫),
-            # slot 越界按拖点表现读闭合(负下标回环同族)。
+            # slot 越界按拖点表现读闭合(负下标回环同族)。没传格数时取对局
+            # 状态里的观察值;没有观察值 = 对局状态没就绪,带原因失败,零拖拽。
             if action.row not in ('front', 'back'):
                 raise AssertionError(
                     f'{type(action).__name__} row={action.row!r} '
                     '非法(front/back)')
+            back_slot_count = action.back_slot_count
+            if action.row == 'back' and back_slot_count is None:
+                back_slot_count = observed_back_slot_count(gs)
+                if back_slot_count is None:
+                    return self.round_fail_back_layout_unready(
+                        type(action).__name__)
             if action.row == 'back' \
-                    and action.back_slot_count not in _layout_prefixes():
+                    and back_slot_count not in _layout_prefixes():
                 raise AssertionError(
                     f'{type(action).__name__} back_slot_count='
-                    f'{action.back_slot_count} 域外(6-9,布局档键域)')
+                    f'{back_slot_count} 域外(6-9,布局档键域)')
             prefix = ('前排' if action.row == 'front'
-                      else _layout_prefixes()[action.back_slot_count])
+                      else _layout_prefixes()[back_slot_count])
             pts = row_drag_points(self.ctx, prefix)
             if not (1 <= action.slot <= len(pts)):
                 raise AssertionError(
                     f'{type(action).__name__} slot={action.slot} '
                     f'越界(1-{len(pts)};row={action.row} '
-                    f'back_slot_count={action.back_slot_count})')
+                    f'back_slot_count={back_slot_count})')
             end = pts[action.slot - 1]
             tgt_desc = f'{action.row}-{action.slot}'
         start = Point(int(action.tool_cx), int(action.tool_cy))

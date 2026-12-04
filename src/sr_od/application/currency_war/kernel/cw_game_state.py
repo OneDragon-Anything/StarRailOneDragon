@@ -5891,6 +5891,21 @@ def back_capacity_of(gs: GameState) -> int:
     return int(back) if back is not None else 6
 
 
+def observed_back_slot_count(gs: GameState) -> int | None:
+    """后排格数的观察读口:字段来源是观察且值非空才返回,否则 None。
+
+    没传 ``back_slot_count`` 的动作 op(拖角色、穿装备、用工具、卖场上角色)用它取
+    点击档位。开局预填的 6 来源是 ``logic_rand``、不是读到的画面;没预填过的容器
+    来源缺省是观察但值为空——两种都说明还没读过屏,调用方按「对局状态没就绪」带
+    原因失败。与 :func:`back_capacity_of`(未观察退基线 6)分工:那个给策略算容量,
+    这个给动作 op 取档位,不许拿基线顶上。
+    """
+    layout = gs.back_layout
+    if layout.source == 'observation' and layout.value is not None:
+        return int(layout.value)
+    return None
+
+
 def deployed_count_of(gs: GameState) -> int:
     """上阵**单位数**读口(状态容器原生;两行现值单位计数,deployed_rows_of
     缺行 = 空行缺省)。团队规模占用数口径见 :func:`team_size_used_of`

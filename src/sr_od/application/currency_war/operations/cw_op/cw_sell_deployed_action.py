@@ -1,8 +1,8 @@
 """卖上阵角色动作 op(CwActionSellDeployedOp)——动作 op 重组换壳
 (原 ``SellDeployedOp``)。参数面迁移形态:机械半自持(op 内现读点位表
 + 模块级 ``drag_char_guarded`` 原语 + ``sell_point`` 出售区单一源,零
-executor 点表零 gs 读——cap 守卫改 back_slot_count 参数静态闭合,
-决策侧参数现算契约),拖点 = row_area_centers 裸中心(角色拖动族权威
+executor 点表;对局状态只在没传后排格数时读一次观察值——cap 守卫按
+格数静态闭合,决策侧参数现算契约),拖点 = row_area_centers 裸中心(角色拖动族权威
 派生式,拖点权威分域申报见 prep_actions.row_area_centers docstring)。
 机械执行后 op 内直调自己的上报函数 ``report_action_sell_deployed_param``
 (零分派,op-layer.md §1.2 动作 op 契约)。非终结。
@@ -27,6 +27,7 @@ from sr_od.application.currency_war.kernel.cw_action_report.sell_deployed import
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
+    observed_back_slot_count,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionSellDeployedParam
@@ -53,8 +54,8 @@ class CwActionSellDeployedOp(CwOperation):
 
     参数面(词表 CwActionSellDeployedParam 为单一源):row('front'/'back')+
     slot(排内 1 基画面物理槽位:前排 1-4 / 后排 1-N)+ back_slot_count(后排
-    槽位画面物理总数 6-9,row=='front' 前排域忽略,可省缺省 6;直调后排槽按
-    当帧 extras deploy_cap−4 传)+ income/reason/expect(记录与代际防线字段,
+    槽位画面物理总数 6-9,row=='front' 前排域忽略,可省——不传时动作 op 取对局
+    状态里后排格数的观察值,没有观察值带原因失败)+ income/reason/expect(记录与代际防线字段,
     词表 docstring 申报)。记账 = 槽位反查产物形态(记账路径总契约第四适用
     者,词表 docstring 申报)。
 
@@ -102,22 +103,31 @@ class CwActionSellDeployedOp(CwOperation):
         if row not in ('front', 'back'):
             raise AssertionError(
                 f'CwActionSellDeployedParam row={row!r} 非法(front/back)')
-        if row == 'back' and action.back_slot_count not in _layout_prefixes():
-            # 布局档键域外禁静默按 6 兜底(前排域不查——域不涉则忽略,
-            # MoveUnit 同式)。
-            raise AssertionError(
-                f'CwActionSellDeployedParam back_slot_count='
-                f'{action.back_slot_count} 域外(6-9,布局档键域)')
-        cap_row = (DEPLOYED_FRONT_CAPACITY if row == 'front'
-                   else action.back_slot_count)
+        back_slot_count = action.back_slot_count
+        if row == 'front':
+            cap_row = DEPLOYED_FRONT_CAPACITY
+        else:
+            # 没传格数:取对局状态里的观察值;没有观察值 = 对局状态没就绪,带原因
+            # 失败(先读屏是调用方下一步做得到的事),零拖拽。
+            if back_slot_count is None:
+                back_slot_count = observed_back_slot_count(gs)
+                if back_slot_count is None:
+                    return self.round_fail_back_layout_unready(
+                        'CwActionSellDeployedParam')
+            if back_slot_count not in _layout_prefixes():
+                # 布局档键域外禁静默按 6 兜底(前排域不查——域不涉则忽略,
+                # MoveUnit 同式)。
+                raise AssertionError(
+                    f'CwActionSellDeployedParam back_slot_count='
+                    f'{back_slot_count} 域外(6-9,布局档键域)')
+            cap_row = back_slot_count
         if not (1 <= slot <= cap_row):
             # cap 上界 = 参数静态闭合(原 gs 现读 back_capacity_of 中途
             # 读数已拔除,机械路径零 gs 依赖)。
             raise AssertionError(
                 f'CwActionSellDeployedParam {row} slot={slot} '
-                f'越界(1-{cap_row};back_slot_count={action.back_slot_count})')
-        prefix = ('前排' if row == 'front'
-                  else _layout_prefixes()[action.back_slot_count])
+                f'越界(1-{cap_row};back_slot_count={back_slot_count})')
+        prefix = ('前排' if row == 'front' else _layout_prefixes()[cap_row])
         pts = row_area_centers(self.ctx, prefix)
         if not (1 <= slot <= len(pts)):
             raise AssertionError(
