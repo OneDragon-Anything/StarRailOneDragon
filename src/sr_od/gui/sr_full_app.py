@@ -181,28 +181,17 @@ try:
             self._check_first_run()
 
         def _on_instance_active_event(self, event) -> None:
-            """
-            切换实例后 更新title 这是context的事件 不能更新UI
-            :return:
-            """
+            """切换实例后更新 title;这是 context 的事件回调,不能更新 UI。"""
             self._context_event_signal.instance_changed.emit()
 
         def _on_instance_active_signal(self) -> None:
-            """
-            切换实例后 更新title 这是Signal 可以更新UI
-            :return:
-            """
+            """切换实例后更新 title;这是 Signal 回调,可以更新 UI。"""
             self.setWindowTitle(
                 f'{gt(self.ctx.project_config.project_name)} '
                 f'{self.ctx.one_dragon_config.current_active_instance.name}'
             )
 
         def _update_version(self, versions: tuple[str, str]) -> None:
-            """
-            更新版本显示
-            @param ver:
-            @return:
-            """
             self.titleBar.setLauncherVersion(versions[0])
             self.titleBar.setCodeVersion(versions[1])
 

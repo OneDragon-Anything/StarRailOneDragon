@@ -50,7 +50,7 @@ NOISY_ACCESS_LOG_PARTS = (
     '"GET /health HTTP/1.1" 200 OK',
     '"GET /game/status HTTP/1.1" 200 OK',
     '"GET /mcp HTTP/1.1" 404 Not Found',
-    '"GET /mcp HTTP/1.1" 405 Method Not Allowed',  # server 已改无状态模式,GET SSE 通道不再 404
+    '"GET /mcp HTTP/1.1" 405 Method Not Allowed',  # server 为无状态模式，GET SSE 通道响应 405 而非 404
 )
 NOISY_CONNECTION_RESET_START = 'Exception in callback _ProactorBasePipeTransport._call_connection_lost'
 NOISY_CONNECTION_RESET_END = 'ConnectionResetError:'
@@ -187,12 +187,9 @@ def _start_server(port: int) -> str:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     cmd = _server_command(root, port)
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-    # GUI 不直接持有 server 对象，只保留子进程日志供页面尾读展示。
-    # append 对齐 daemon 的 r95 审计修(截断销毁上一 run 的 op 级证据不可诊断);
-    # 职责划分(2026-08-24)后此文件只承接 stdout 兜底(uvicorn/print/traceback),
-    # server 框架日志在 .log/mcp_server.log,截断危害已消但 append 仍更稳。
-    # W604:GUI 启动路径此前不轮转(GUI 拉起的 server 日志无限增长);
-    # copytruncate helper(与 daemon 同一单一源)不要求独占句柄,尾读/tail 不被踢。
+    # GUI 不直接持有 server 对象，只保留子进程日志供页面尾读展示
+    # 此文件只承接 stdout 兜底日志（uvicorn/print/traceback），server 框架日志在 .log/mcp_server.log
+    # 用 append 而非截断轮转：copytruncate helper 不要求独占句柄，尾读/tail 不被踢
     from one_dragon.utils.log_utils import rotate_large_stdout_log
     rotate_large_stdout_log(log_path)
     with open(log_path, 'a', encoding='utf-8') as log_file:
