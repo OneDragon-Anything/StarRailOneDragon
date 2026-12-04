@@ -1,11 +1,7 @@
 """位面过渡画面的观察函数与画面观察器:从一张截图读出底部节点行,拼成节点序列,写进状态容器。
-
-模块级函数 :func:`observe_plane_transition_screen` 是识别的底层函数——画面 op(``CwScreenPlaneTransition``,同目录
-cw_screen_plane_transition.py)的实机读链与画面观察器(``analyze_screen`` 在位面过渡画面上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_plane_transition_obs``(``read_plane_transition_frame``
-+ ``build_transition_chain``);本函数负责编排,和把节点序列写进状态容器。
-
-点空白推进是动作,留在画面 op 的决策节点。模拟后端下的读屏改道(``sim_or_live_observation``)也留在画面 op。
+模块级函数 :func:`observe_plane_transition_screen` 是识别的底层函数:画面 op 的实机读链与 ``analyze_screen`` 在位面过渡画面上写状态的入口调的都是它,识别只有这一段。
+读画面的代码在 ``obs/cw_plane_transition_obs``;本函数负责编排和把节点序列写进状态容器。
+点空白推进是动作,留在画面 op 的决策节点;模拟后端下的读屏改道(``sim_or_live_observation``)也留在画面 op。
 """
 from __future__ import annotations
 
@@ -104,10 +100,9 @@ def plane_transition_extras_of(obs: PlaneTransitionObservation) -> dict:
 
 
 def _write_ledger(session: StrategySession, chain: NodeChain) -> None:
-    """节点序列按位合并进节点台账(来源 transition_row)。
-
-    和备战顶部那一处的台账写入同一个守卫:投资环境变异窗内不写(选完环境到节点行重读之间,节点行
-    正在合法变化)。走过的格子、没认出的格子是 None,合并时不动旧值。
+    """节点序列按位合并进节点台账(来源 transition_row)。和备战顶部那一处的台账写入同一个守卫:
+    投资环境变异窗内不写(选完环境到节点行重读之间,节点行正在合法变化)。
+    走过的格子、没认出的格子是 None,合并时不动旧值。
     """
     from sr_od.application.currency_war.kernel.cw_exec_state import (
         get_node_ledger,
@@ -125,33 +120,15 @@ def observe_plane_transition_screen(
         *,
         session: StrategySession | None,
 ) -> PlaneTransitionObservation:
-    """从一张位面过渡截图读出底部节点行,拼成节点序列,写进状态容器。
-
-    画面 op 的实机读链与画面观察器(``analyze_screen`` 在位面过渡画面上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
+    """从一张位面过渡截图读出底部节点行,拼成节点序列,写进状态容器;画面 op 的实机读链与画面观察器(``analyze_screen`` 在位面过渡画面上写状态的入口)调的都是它,识别只有这一段。
     调用方必须给已经确认在位面过渡画面上的那一帧:本函数不判画面、不等画面、不停光标、不截图、不点击。
-
-    它做两步:
-
-    1. 认一遍:调 :func:`read_plane_transition_frame` 读位面号、节点行、推进点。
-    2. 节点序列 + 上报(有对局上下文才做):调 :func:`build_transition_chain` 把读数拼成节点序列;
-       序列在 → 调 ``report_screen_plane_transition_obs`` 写 ``node_path``(开局的第一次另写
-       ``node_path_baseline``,防御逐位在 report 内),再按位合并进节点台账。
-       一行都没读到 / 看不出是哪个位面 → 序列缺位,什么都不写,载荷照样交回(链为空)。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
-
-    写门 = 「有 session 就写」,容器取口 :func:`gs_of_ctx`(优先 ``ctx.cw_match.gs``,缺省时按 session
-    惰性建旁表容器)。有 session 但 ``gs`` 没填的直构场景也会写(旁表容器);生产漏斗在装配口
-    绑好 ``gs``,同一实例。
+    有对局上下文才拼节点序列并上报写状态(防御逐位在 report 内);一行没读到 / 看不出位面 → 序列缺位,什么都不写,载荷照样交回(链为空)。
+    历史图按「没有对局上下文」处理:读数照出,一步都不写——一张旧图的读数不属于正在跑的那一局。
 
     Args:
         ctx: 运行上下文。
         screen: 画面(RGB,1920×1080)。
         session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-
     Returns:
         观察载体:读数、上报用的载荷。节点序列缺位看 ``chain_unread``。
     """
