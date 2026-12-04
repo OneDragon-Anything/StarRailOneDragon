@@ -19,9 +19,11 @@
 章归属基准 = 回执 ``screen`` 字段 = **动作发出画面**——转移类动作(如开
 商店)的回执在切屏写入行之后落窗,按发出画面回搜本章组已开画面章归位,
 不按位置落到变更后画面(旧数据 screen=目标画面语义 → 位置归属回退);
-章内状态差分因果归属 = ``logic_action`` 家族写入行挂其后最近回执的
-动作节(动作的效果写入先于其回执落盘;组尾无回执认领 → 章内变化块;
-非 logic_action 非 obs 写入挂组内最近动作节);board 写入行自己不入变化表
+章内状态差分因果归属 = ``logic_action`` 家族写入行按写入者分桶缓冲、
+由同名的动作 op 回执认领进该动作节(桶的键由回执 ``op`` 名推出,不读
+回执行的来源名;动作的效果写入先于其回执落盘;组尾无回执认领 → 章内
+变化块并注记来源;非 logic_action 非 obs 写入挂组内最近动作节);board
+写入行自己不入变化表
 ——变化表里的 board 行是派生行:后值 = 写入行快照的 ``values.board``,前值
 = 基线(流水里上一条快照带 board 键的写入行的 board;快照缺键的行 board
 不可知,不动基线;局终行之后第一条可知的行是空表时,基准先复位成空表),
@@ -195,10 +197,11 @@ class Section:
     #: 构建期临时:组内最近动作节(journal 序;重试链合并判据——回执按
     #: 发出画面归章后,重试两脚可能异章落窗,链判据必须跨章)
     _last_action: Action | None = None
-    #: 构建期临时:待认领动作效果写入(logic_action 家族;动作的效果写入
-    #: 先于其回执落盘,缓冲至该动作回执行到达时入其动作节),组尾无回执
-    #: 认领 → 尾扫入最后画面章章内变化块(防静默丢行)
-    _pending_deltas: list[Delta] = field(default_factory=list)
+    #: 构建期临时:待认领动作效果写入,按写入者分桶(键 = 行的来源名;发出点
+    #: 随行字段归表值那个动作 op)。动作的效果写入先于其回执落盘,回执行
+    #: 到达时按回执 op 名推出的动作 op 类名认领同名的桶、入其动作节;组尾
+    #: 没人认领的桶 → 尾扫入最后画面章章内变化块,每行注记来源(防静默丢行)
+    _pending_by_actor: dict[str, list[Delta]] = field(default_factory=dict)
 
 
 @dataclass
@@ -525,6 +528,47 @@ _OP_NAME_NORMALIZE: dict[str, str] = {
     'CwActionCloseShopOp': 'CwActionCloseShopParam',
     'CwActionPickSupplyOp': 'CwActionPickSupplyParam',
 }
+
+#: 回执 op 名 → 写效果行的动作 op 类名:注册表里多行指向同一个动作 op 的
+#: 组合(用工具七类共用一个 op、投资两类共用一个 op)。其余回执 op 名是参数
+#: 类名,去掉 ``Param`` 后缀按规则名还原成 op 类名;与注册表的一致性由
+#: ``test_effect_claim.py`` 逐行对账。
+_RECEIPT_OP_TO_ACTOR: dict[str, str] = {
+    **dict.fromkeys((
+        'CwActionFurnaceUseParam', 'CwActionPrivilegeCardUseParam',
+        'CwActionWrenchUseParam', 'CwActionPrecisionWrenchUseParam',
+        'CwActionStaffProjectorUseParam', 'CwActionPerfectProjectorUseParam',
+        'CwActionLuckyTokenUseParam'), 'CwActionToolUseOp'),
+    'CwActionPickInvestEnvParam': 'CwActionPickInvestOp',
+    'CwActionPickInvestStrategyParam': 'CwActionPickInvestOp',
+}
+
+#: 类名不带 ``Op`` 后缀的动作 op:回执 op 名去掉 ``Param`` 后缀就是类名。
+_NEW_STYLE_ACTION_OPS: frozenset[str] = frozenset({
+    'CwActionPickAura', 'CwActionRefreshChimera',
+    'CwActionBuyTrainShopCard', 'CwActionRefreshTrainShop'})
+
+#: 发出点随行字段:策略器在发出动作的同一拍写的字段(来源名不是动作 op)归到
+#: 表值那个动作 op 的桶,随它的回执进动作节;买入意图被截断丢弃、后面没有
+#: 买牌回执时照常落章内变化。
+_EMIT_SIDE_FIELDS: dict[str, str] = {'round_fresh_buys': 'CwActionBuyCardOp'}
+
+
+def _claim_actor_of_receipt(rec: dict[str, Any]) -> str:
+    """回执 → 写效果行的动作 op 类名(待认领桶的键)。
+
+    不读回执行的来源名:存量档案的回执行由外层代写(来源名是执行器或商店
+    画面 op),效果行的来源名才是动作 op 类名;按回执来源名选桶,存量档案的
+    效果行全部无人认领。新流水里推出的名字与效果行来源名相同,新旧档案一套
+    规则。
+    """
+    op = str(rec.get('op') or '?')
+    op = _OP_NAME_NORMALIZE.get(op, op)
+    actor = _RECEIPT_OP_TO_ACTOR.get(op)
+    if actor is not None:
+        return actor
+    base = op[:-len('Param')] if op.endswith('Param') else op
+    return base if base in _NEW_STYLE_ACTION_OPS else f'{base}Op'
 
 
 def _actor_of(row: dict[str, Any]) -> str:
@@ -1686,7 +1730,8 @@ def _consume_row_into_chapter(row: dict[str, Any], scr: Screen, opened: bool,
         if rec is None:
             scr.annots.append(f'缺口: 回执行 after 空/畸形(ts={row.get("ts")})')
             return
-        pending = sec._pending_deltas
+        # 待认领效果的桶:键由回执 op 名推出,不读回执行的来源名
+        pending = sec._pending_by_actor.pop(_claim_actor_of_receipt(rec), [])
         op = str(rec.get('op') or '?')
         last = sec._last_action
         if (last is not None and last.chain
@@ -1724,8 +1769,10 @@ def _consume_row_into_chapter(row: dict[str, Any], scr: Screen, opened: bool,
                      chain=[rec], run_id=str(row.get('run_id') or ''))
         target.actions.append(act)
         # 因果差分入账:本动作的效果写入(logic_action 家族)先于其回执
-        # 落盘,此刻缓冲区 = 自上一回执以来的效果 → 尽数入本节
+        # 落盘,此刻它的桶 = 自上一条同类回执以来的效果 → 尽数入本节
         act.deltas.extend(pending)
+        # 桶清空:回挂锚点按「列表 + 那条变化行」的身份找,桶里留着已搬走的行,
+        # 后到的挂钩行的派生行会插进这个已经不在报告里的列表
         pending.clear()
         sec._last_action = act
         return
@@ -1828,10 +1875,13 @@ def _consume_row_into_chapter(row: dict[str, Any], scr: Screen, opened: bool,
         board.note_dropped(scr, row, idx, BOARD_NOTE_UNREGISTERED)
         return
     if family == 'logic_action':
-        # 动作效果因果归属:效果写入先于其回执落盘 → 缓冲,待该动作回执
-        # 行到达时入其动作节(修「效果显影滞后一节」);组尾无回执认领的
-        # 由 _build_section 尾扫入章内变化块
-        board.attach(sec._pending_deltas, delta, row, idx)
+        # 动作效果因果归属:效果写入先于其回执落盘 → 按写入者分桶缓冲,待该
+        # 写入者的回执行到达时入其动作节(修「效果显影滞后一节」)。不追加到
+        # 已落盘的最近动作节:同一动作 op 连发时,后一次动作先于回执落盘的
+        # 效果会被吸进前一次动作节。发出点随行字段归表值那个动作 op 的桶。
+        # 组尾无回执认领的由 _build_section 尾扫入章内变化块
+        owner = _EMIT_SIDE_FIELDS.get(f) or actor
+        board.attach(sec._pending_by_actor.setdefault(owner, []), delta, row, idx)
         return
     # 非 logic_action 非 obs 写入(效果钩子等派生事实):非动作因果 →
     # 挂组内最近动作节(无则章内变化块)
@@ -1927,8 +1977,12 @@ def _build_section(kind: str, node: NodeInfo | None,
     # 组尾扫尾:无回执认领的挂起效果写入(组末动作的效果在组边界前落盘、
     # 回执随节点翻转行归入下一组等形态)→ 最后画面章章内变化块(防静默
     # 丢行);挂起区跨章时归最后章(罕见形态,可见性优先于章精确)。
-    if sec._pending_deltas and sec.screens:
-        sec.screens[-1].trailing_changes.extend(sec._pending_deltas)
+    if sec.screens:
+        for owner, bucket in sec._pending_by_actor.items():
+            for d in bucket:
+                d.note = f'{d.note} ' if d.note else ''
+                d.note += f'(未认领,来源 {owner})'
+            sec.screens[-1].trailing_changes.extend(bucket)
     for s in sec.screens:
         # 未注册画面 op 聚合尾注(pipeline §4「挂尾注 + 记缺口」;同章同
         # actor 一条带计数,按 actor 名排序保确定性)
