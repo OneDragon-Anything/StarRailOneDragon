@@ -1,14 +1,8 @@
-"""工具消耗动作 op(CwActionToolUseOp)——坐标参数化机械动作(工具原子
-七类;显式坐标源/目标,op 机械面零读屏零定位:拖拽起点 = 参数
-tool_cx/tool_cy,目标 = equip 模式 tgt_cx/tgt_cy 显式坐标 / char 模式
-槽位参数 + back_slot_count 静态解析)。机械执行后 **op 内直调自己的
-上报函数**(七工具参数共用机械半,上报 = 各自状态容器写函数,按 param
-类型一行解析;零分派语义 = op-layer.md §1.2;记账 = 坐标反查,字段写
-权威版本 = ``kernel/cw_action_report/tool_use``)。非终结。
-
-一个 op 类覆盖工具原子七类(R8 按消耗品各立词表类,机械半同构)。
-注册表七行(每词表类一行)同指本 op,消费语义逐类一致。零消耗确认
-交叉核对(裁决 3:消耗交叉核对由观察承接)。"""
+"""工具消耗动作 op:坐标参数化机械动作,一个 op 类覆盖工具原子七类(注册表七行同指本 op)。
+拖拽起点 = 参数 tool_cx/tool_cy;目标 = equip 模式 tgt_cx/tgt_cy 显式坐标,或 char 模式
+槽位参数 + back_slot_count 静态解析。机械执行后 op 内直调自己的上报函数(七工具参数共用
+机械半,按 param 类型一行解析);记账 = 坐标反查,字段写在 kernel/cw_action_report/tool_use。
+非终结。"""
 from __future__ import annotations
 
 import time
@@ -102,8 +96,7 @@ class CwActionToolUseOp(CwOperation):
     terminal = False
     terminal_wait = 0.0
 
-    #: 工具词表类 → 注册名(round detail 日志前缀;机械定位职责已随显式
-    #: 坐标消失,本表不参与定位)。
+    #: 工具词表类 → 注册名,只作 round detail 日志前缀,不参与定位。
     _TOOL_NAME_BY_CLASS: ClassVar[dict[type, str]] = {
         CwActionFurnaceUseParam: '冶金炉',
         CwActionPrivilegeCardUseParam: '特权赋予卡',
@@ -114,8 +107,7 @@ class CwActionToolUseOp(CwOperation):
         CwActionLuckyTokenUseParam: '好运令牌',
     }
 
-    #: 工具词表类 → 自身上报函数(每动作一个具名接口;op 组装后按自身
-    #: param 类型一行解析,零分派语义 = 直调自己的上报,op-layer.md §1.2)。
+    #: 工具词表类 → 对应的上报函数,按 param 类型直调,不做分支分派。
     _REPORT_BY_CLASS: ClassVar[dict[type, Callable]] = {
         CwActionFurnaceUseParam: report_action_furnace_use_param,
         CwActionPrivilegeCardUseParam: report_action_privilege_card_use_param,
@@ -135,28 +127,18 @@ class CwActionToolUseOp(CwOperation):
 
     @operation_node(name='tool_use', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """工具消耗单步(七类共用机械半:显式坐标起点 → 目标拖曳)。
-
-        流程 = 守卫断言 → 拖点静态解析(equip = 显式 tgt 坐标;char =
-        row/slot/back_slot_count → 布局档 area 表,零截图零定位)→ 实机
-        机械段(mouse_move 防吞点击 → 拖前固定等待 → 单次拖拽 → 拖后
-        固定等待;拖拽链参数与穿装批统一,D-36 校准申报继承)→
-        park_cursor → 自上报(记账侧坐标反查,反查不到 = 拒单进 round
-        detail)。机械执行零判效:发出即记账,拖后零读屏零落地判定;
-        拖拽静默不生效由下一入口观察对账暴露,重派 = 决策循环按新观察
-        自然承接。
-
-        [索引定义] 拖拽坐标 = tool_cx/tool_cy(参数显式传入,owned 工具
-        条目格心 1080p)→ 目标 = equip 模式 tgt 显式坐标 / char 模式
-        screen_info 建档派生拖点(slot = 排内画面物理槽位 1 基)。
+        """工具消耗单步:守卫断言 → 拖点解析 → 机械段(mouse_move 防吞点击 → 拖前等待 → 单次拖拽 → 拖后等待)
+        → park_cursor → 自上报(记账侧坐标反查,反查不到 = 拒单进 round detail)。
+        机械执行零判效:发出即记账,拖后零读屏;拖拽静默不生效由下一入口观察对账暴露。
+        [索引定义] 拖拽坐标 = tool_cx/tool_cy(参数显式传入,owned 工具条目格心 1080p)→ 目标 =
+        equip 模式 tgt 显式坐标 / char 模式 screen_info 建档派生拖点(slot = 排内画面物理槽位 1 基)。
         """
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwToolUseAction = self.param
         tool_name = self._TOOL_NAME_BY_CLASS[type(action)]
-        # —— 参数守卫(参数语义唯一所有者 = op,flow/action-op.md §1
-        # 校验落点契约;违法响亮暴露零拖拽,禁兜底坐标/禁负下标回环)——
+        # —— 参数守卫:违法直接断言失败、零拖拽;禁兜底坐标、禁负下标回环 ——
         from sr_od.application.currency_war.obs.cw_back_layout import (
             _layout_prefixes,
         )
@@ -181,10 +163,8 @@ class CwActionToolUseOp(CwOperation):
             end = Point(int(action.tgt_cx), int(action.tgt_cy))
             tgt_desc = f'equip({action.tgt_cx},{action.tgt_cy})'
         else:
-            # char 模式行槽直取布局档拖点列:row 非法会静默落到错误档,
-            # back_slot_count 键域外禁静默按 6 兜底(穿装批同款守卫),
-            # slot 越界按拖点表现读闭合(负下标回环同族)。没传格数时取对局
-            # 状态里的观察值;没有观察值 = 对局状态没就绪,带原因失败,零拖拽。
+            # row 非法会静默落到错误档,back_slot_count 域外禁静默兜底,slot 越界断言暴露。
+            # 没传格数时取对局状态里的观察值;没有观察值 = 对局状态没就绪,带原因失败,零拖拽。
             if action.row not in ('front', 'back'):
                 raise AssertionError(
                     f'{type(action).__name__} row={action.row!r} '
@@ -212,13 +192,10 @@ class CwActionToolUseOp(CwOperation):
             tgt_desc = f'{action.row}-{action.slot}'
         start = Point(int(action.tool_cx), int(action.tool_cy))
         if cw_sim_ports.mechanical_io_allowed():
-            # 实机机械段(拖拽链 = 穿装批权威链:mouse_move → 拖前固定
-            # 等待 → 单次拖拽(时序与穿装同一组)→ 拖后固定等待;等待全部
-            # 固定时长常量,非判效)。
             self.ctx.controller.mouse_move(start)   # 防吞点击(截图前移光标)
             time.sleep(PREP_DRAG_SETTLE_WAIT_S)   # 拖前固定等待(非判效)
-            # 传 timing 是为了按下后先停 0.5 秒再移(不传时按下即移);松开前的
-            # 定住取框架常量,和其它拖拽用同一份防惯性等待。
+            # 传 timing 是为了按下后先停 0.5 秒再移(不传时按下即移);松开前的定住
+            # 用框架常量,与其它拖拽同一份防惯性等待。
             self.ctx.controller.drag_to(
                 start=start, end=end,
                 timing=DragTiming(press_wait=TOOL_DRAG_PRESS_WAIT_S,
@@ -226,9 +203,7 @@ class CwActionToolUseOp(CwOperation):
                                   release_wait=PcControllerBase.SLEEP_BEFORE_DRAG_END))
             time.sleep(TOOL_DRAG_POST_WAIT_S)   # MCP drag 异步落地(memory mcp-click-async-sleep-rule)
         else:
-            # sim:显式坐标(实读格心/占位哨兵)不被机械消费,机械拖拽
-            # 静默跳过(直连旁路 port 检查,sim-design.md §6.5);自上报
-            # 照走(占位坐标反查记账,穿装批已申报语义)。
+            # sim:机械拖拽静默跳过(显式坐标不被机械消费),自上报照走(占位坐标反查记账)。
             pass
         self.park_cursor(after_wait=0.1)
         # —— 自上报(机械发出后;记账侧坐标反查,op 零感知)——
@@ -242,9 +217,8 @@ class CwActionToolUseOp(CwOperation):
         detail = f'{tool_name}' + (f'({names})' if names else '') + \
             f' → {tgt_desc} 拖曳已发(发出即记账,落地归观察对账)'
         if not outcome.applied:
-            # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
-            # 机械成功语义不变——拖拽确实已发生;不分支重试、不读屏验证,
-            # 零判效/零重试纪律不受触及)。
+            # 记账拒单如实进 round detail;机械成功语义不变(拖拽确实已发生),
+            # 不分支重试、不读屏验证。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
         log.info(f'[cw][tool] {detail}')
         note_receipt(self, action, detail=detail, screen=SCREEN_NAME)

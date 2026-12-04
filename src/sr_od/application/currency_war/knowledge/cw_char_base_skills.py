@@ -1,13 +1,7 @@
 """货币战争角色 → 常规玩法技能原文。
-
-货币战争角色的 ``skills``(``cw_chars`` 注册表)是「角色赋能」。官方口径是「使角色本体
-技能得到强化,或者获得全新的战斗技能」——它加在角色本体技能上,不是角色的全部技能。
-角色站前台时照常用本体技能(普攻 / 战技 / 终结技 / 天赋,加会改动这些技能的额外能力),本体技能的原文住
-``sr_character_details.CHARACTER_TRACES``(官方 wiki 镜像,按角色数字 id 索引)。
-
-本模块只做对接,不复制数据:货币战争角色名 → 常规角色 → 行迹里的技能条。零 IO、零状态;
-两个数据源各自随版本更新(常规角色走角色数据管道,货币战争角色走赛季适配),新角色
-对不上由测试报出,不在 import 期校验。
+货币战争注册表的 ``skills`` 是「角色赋能」,加在角色本体技能上,不是角色的全部技能;站前台时照常用本体技能,
+本体技能原文住 ``sr_character_details.CHARACTER_TRACES``(官方 wiki 镜像,按角色数字 id 索引)。
+本模块只做对接不复制数据,零 IO、零状态;两个数据源各自随版本更新,对不上由测试报出,不在 import 期校验。
 """
 from __future__ import annotations
 
@@ -16,10 +10,8 @@ from dataclasses import dataclass
 from sr_od.config.character_const import CHARACTER_LIST, Character
 from sr_od.mys.sr_character_details import CHARACTER_TRACES
 
-# 行迹类型里收的:四个基础技能,命途专属技能(欢愉命途的欢愉技、记忆命途的忆灵技与
-# 忆灵天赋、星神★阿哈的星神权能),和额外能力。额外能力会改动基础技能怎么结算(例:
-# 卡芙卡的「折磨」让终结技结算敌人身上所有持续伤害,不只触电),站前台的角色用得到。
-# 不收的:秘技只在优势布局「战前动员」下于战斗开始时触发;属性加成只是数值。
+# 不收秘技(只在优势布局「战前动员」下战斗开始时触发)和属性加成(只是数值);
+# 额外能力要收——它改动基础技能怎么结算,站前台的角色用得到。
 _BASE_SKILL_TAGS: frozenset[str] = frozenset({
     '普攻', '战技', '终结技', '天赋', '欢愉技', '忆灵技', '忆灵天赋', '星神权能', '额外能力',
 })
@@ -36,8 +28,7 @@ _FORM_OVERRIDES: dict[str, str] = {
 # 货币战争专属、常规玩法里没有这个角色的:没有本体技能可给。
 _NO_BASE_CHARS: frozenset[str] = frozenset({'帕姆王'})
 
-# 常规角色表里有他、官方 wiki 词条的行迹数据空缺的:登记在这里给不出;词条补齐并重跑
-# 角色数据管道后从本集合删掉。当前没有登记角色。
+# 常规角色表里有他、官方 wiki 词条的行迹数据空缺的:登记在这里给不出;词条补齐并重跑角色数据管道后从本集合删掉。
 _BASE_DATA_MISSING: frozenset[str] = frozenset()
 
 # 间隔号在各数据源里写法不一(「丹恒·饮月」/「丹恒•饮月」),对名时去掉
@@ -63,11 +54,8 @@ _AVATAR_ID_BY_NAME: dict[str, int] = _build_avatar_id_by_name()
 @dataclass(frozen=True)
 class CharBaseSkill:
     """角色在常规玩法里的一条技能(官方 wiki 原文透传)。
-
-    Attributes:
-        tag: 技能类型(普攻/战技/终结技/天赋,欢愉技/忆灵技这类命途专属技能,或额外能力)。
-        name: 技能名;官方没给名字的为空字符串。
-        desc: 效果原文;带【低级/满级】数值梯度,未清洗。
+    tag: 技能类型(普攻/战技/终结技/天赋,欢愉技/忆灵技这类命途专属技能,或额外能力);
+    name: 技能名,官方没给名字的为空字符串;desc: 效果原文,带【低级/满级】数值梯度,未清洗。
     """
 
     tag: str

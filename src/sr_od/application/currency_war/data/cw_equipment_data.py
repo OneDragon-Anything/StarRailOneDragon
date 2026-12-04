@@ -1,32 +1,15 @@
-"""货币战争 装备领域模型(Equipment + EQUIPMENTS 全量注册表;meta 层,数据基准 v4.7)。
-
-**生成**:本文件由 ``skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py`` 生成(**勿手改**;
-重跑 ``uv run python skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py``,加 ``--refresh``
-会先重新拉官方配置和 BWIKI 页面;覆盖写前先对拍旧文件,stdout 掉出/新增清单)。
-
-**数据来源(三路,来处写在每条的 ``source`` 里)**:
-- 官方攻略广场配置 ``equipment_list``(快照 ``.debug/game_data/currency_war/plaza/config_v*.json``):每条含效果全文、
-  结构化基础属性、合成配方链;合成材料从各条目的合成路线里展开,类别取官方写在材料条目上的类别名
-  (「简易装备」8 件、红钻蓝钻是「钻石」、垃圾袋是「?」)。特权条目独立登记(「XX·特权」自带数值翻倍)。
-  ``source`` = 官方数字 id。
-- BWIKI(玩家编辑站,不是官方数据):官方配置里没有的装备,现为银狼LV.999 的骇客改件。同一件按档分几页,
-  并成一条,效果里一档一行。``source`` = ``bwiki:<页面名>``。效果原文可能和游戏里有出入,用的人自己判断。
-- 手工登记(``data/cw_equipment_extra_data.py``,没有任何在线来源):名字、类别照抄,效果留空。``source`` 为空。
-装备图标模板不在本文件——模板库人工入库,每条用哪张见下面的「模板」。
-
-**基础名称(basic_names)**:看图标就能叫出的名字。生成器按
-``data/cw_equipment_basic_names_data.py`` 的 ``CATEGORY_BASIC_NAMES`` / ``ITEM_BASIC_NAMES`` 填;
-形态(阿哈装备、剧本装备)不在这里——同一件装备可带可不带,读画面时认出角标才带上。
-规范 = 开发 skill ``references/equipment-definition.md``。
-
-**别名(aliases)**:装备名照游戏里的叫法写,不改。名字里有不好打、不好读的符号时给它起别名,查询时用别名也查得到
-(``get_equip`` 认别名)。图标文件名可以是装备名,也可以是它的别名。
-
-**模板(template)**:认这件装备用的图标模板名(图标库 ``assets/template/cw_equip`` 里文件名去掉后缀)。生成器按
-``with_templates`` 填:每条默认用自己的装备名(有别名用第一个别名);官方数据里图标地址相同的几条共用一张,
-都写其中类别不带角标那一条的。认画面时共用一张图的几条按角标分,在 ``cw_equipment.py``。
-
-**用途**:装备规范名单一真相源 —— COMP_LIBRARY.key_equips / 补给决策 / equip_fit 引用规范装备名。
+"""货币战争装备领域模型(Equipment + EQUIPMENTS 全量注册表;meta 层,数据基准 v4.7)。
+生成文件,勿手改:由 skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py 生成,重跑可再生成(加 --refresh 会先重新拉官方配置和 BWIKI 页面)。
+数据来源三路,来处写在每条的 source 里:
+- 官方攻略广场配置 equipment_list:效果全文、结构化基础属性、合成配方链;合成材料从各条目合成路线展开,
+类别取官方写在材料条目上的类别名(简易装备/钻石/?);特权条目独立登记。source = 官方数字 id。
+- BWIKI(玩家编辑站,非官方数据):官方配置里没有的装备;同一件按档分几页并成一条,效果里一档一行。
+source = bwiki:<页面名>;效果原文可能和游戏有出入,用的人自己判断。
+- 手工登记(data/cw_equipment_extra_data.py):名字、类别照抄,效果留空,source 为空。
+basic_names = 看图标就能叫出的名字,名录和规则在 cw_equipment_basic_names_data;形态(阿哈装备、剧本装备)不在这里,读画面时认出角标才带上。规范 = 开发 skill references/equipment-definition.md。
+aliases = 别名,装备名照游戏里的叫法不改;名字里有不好打、不好读的符号时起别名,get_equip 认别名。
+template = 认这件装备用的图标模板名(assets/template/cw_equip 文件名去后缀);官方数据里图标地址相同的几条共用一张,识别按角标分(在 cw_equipment.py)。
+用途:装备规范名权威表,COMP_LIBRARY.key_equips / 补给决策 / equip_fit 引用规范装备名;
 装备身份默认 bot 跟踪(部署/备战栏),视觉库作恢复旁路。
 """
 from __future__ import annotations
@@ -38,14 +21,14 @@ from dataclasses import dataclass
 class Equipment:
     """单件装备。"""
     name: str           # 规范名(• 统一 ·)
-    category: str       # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;合成材料按官方材料条目上的类别名(简易装备/钻石/?);BWIKI 来的按它写的类型(骇客改件)
+    category: str  # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;合成材料按官方类别名(简易装备/钻石/?),BWIKI 条目按其写的类型
     effect: str         # 效果纯文本(desc 剥富文本标签;\n 为字面换行)
     stacking: bool      # 效果可叠加(「可叠加/叠加N层」→True;文本推断,实机抽检另账)
     source: str = ""    # 来处:官方数字 id / bwiki:<页面名> / 空 = 手工登记
     recipes: tuple[tuple[str, ...], ...] = ()   # 官方合成路线(材料名组),多路线全收;空 = 该条无 compose(特权/固有等)
     props: tuple[tuple[str, str], ...] = ()     # 结构化基础属性 (属性名, 数值) —— plaza properties 直取
     basic_names: tuple[str, ...] = ()           # 基础名称(看图标就能叫出的名字);名录和对应规则在 cw_equipment_basic_names_data,别处不写
-    aliases: tuple[str, ...] = ()               # 别名(查询时可以用来代替装备名);装备名照游戏里的叫法不改,别名的单一源在 cw_equipment_extra_data 的 EQUIP_ALIASES
+    aliases: tuple[str, ...] = ()  # 别名,查询时可代替装备名(get_equip 认);别名登记在 cw_equipment_extra_data.EQUIP_ALIASES
     template: str = ""                          # 认这件装备用的图标模板名(assets/template/cw_equip 里文件名去掉后缀);两条共用一张图时相同,识别按角标分
 
 
@@ -89,7 +72,7 @@ check_strategy_empty_equip_xp 的「消耗品除外」豁免);禁再写本地平
 (同 EQUIP_TOOL_CATEGORY 消费面);实机确认 v4.7 消耗品形态后重裁迁移。"""
 
 
-# ===== EQUIPMENTS 全量注册表(127 件;宝钻 1 / 餐品改件 6 / 列车改件 6 / 进阶装备 36 / 特权装备 36 / 固有装备 1 / 星徽 21 / 钻石 2 / 简易装备 8 / ? 1 / 骇客改件 9)=====
+# ===== EQUIPMENTS 全量注册表 =====
 EQUIPMENTS: dict[str, Equipment] = {e.name: e for e in [
     # —— 宝钻(1) ——
     _eq("财富宝钻", "宝钻", "拥有宝钻可以使团队规模上限+1，无论是否被角色穿戴。装备者每3个备战阶段提供1金币。\n\n「拥有财富宝钻就等于拥有了最强超能力——创造财富的能力。」", False, "350701", recipes=(('红钻', '红钻'), ('红钻', '蓝钻'), ('蓝钻', '蓝钻')), basic_names=('宝钻',), template='财富宝钻'),

@@ -1,17 +1,8 @@
-"""取消合成动作 op(CwActionSynthesisCancelOp):按坐标点一次合成确认浮层上的 ✕。
-
-合成确认浮层是备战画面的子态(不是独立画面):框架在装备栏内找到成对的 ✕/✓ 定位
-浮层,把按钮中心写进状态容器 ``synthesis_overlay`` 字段,策略器据此发出本动作。本 op
-只负责把这一下点出去——零读屏、零验证、零重试:点击落没落地由下一帧观察判定(点击
-没生效时下一帧仍读到浮层,会再进一次这个动作;连续未收起的出口 = 备战画面 op 的
-处置计数)。形态与确认合成动作 op 同构,只是等待更短——取消没有合成入账的动画。
-
-机械执行后 op 内直调自己的上报函数 ``report_action_synthesis_cancel_param``
-(零写:材料不动,状态容器不写任何字段),再写回执——回执由本 op 自己写,经
-备战执行器分派与直接调用同形(``cw_action_receipt.note_receipt``)。
-
-终结动作:点完返回主循环重新观察——浮层收起后的备战画面要全量重读。两段等待分开:
-op 内等待 = 浮层收起动画,终结口等待 = 访问结束后的余量。
+"""取消合成动作 op:按坐标点一次合成确认浮层上的 ✕。浮层是备战画面的子态(不是独立画面),
+按钮中心来自状态容器 ``synthesis_overlay`` 字段,策略器据此发出本动作。
+零读屏、零验证、零重试:点击落没落地由下一帧观察判定(没生效时下一帧仍读到浮层,会再进一次本动作)。
+机械执行后直调上报(零写:材料不动、状态容器不写任何字段),再写回执。
+终结动作:点完返回主循环重新观察——浮层收起后的备战画面要全量重读。
 """
 from __future__ import annotations
 
@@ -90,10 +81,10 @@ class CwActionSynthesisCancelOp(CwOperation):
                 f'画面 0-{_SCREEN_WIDTH - 1} × 0-{_SCREEN_HEIGHT - 1},零点击')
         target = Point(cx, cy)
         if cw_sim_ports.mechanical_io_allowed():
-            self.ctx.controller.mouse_move(target)   # 防吞点击(先例 = 开箱动作 op)
+            self.ctx.controller.mouse_move(target)  # 防吞点击
             self.ctx.controller.click(target)
-            # 与确认动作同一个理由:✕ 中心也对着装备栏右列下一行的格子,不移开的话
-            # 浮层收起后会弹出装备详情浮窗,那个浮窗框架接不住。
+            # park_cursor 原因:✕ 中心对着装备栏右列下一行的格子,不移开的话浮层收起后
+            # 会弹出装备详情浮窗,框架接不住。
             self.park_cursor(before_wait=0.0, after_wait=0.1)
             time.sleep(COLLAPSE_WAIT_S)
         # else sim:机械分支静默跳过(sim 不呈现这个浮层),自上报照走。
