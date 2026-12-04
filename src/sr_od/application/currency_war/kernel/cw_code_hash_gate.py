@@ -1,25 +1,8 @@
-"""起局前置码哈希结构闸:混合码事故(部署失败×7)的结构防线。
-
-设计口径/覆盖边界/豁免申报的持久单一源 = 本模块 docstring。
-
-语义(如实申报):闸比对「当前工作树文件内容」与「git HEAD 内容」,工作树 ≠ HEAD
-即拒绝起局——含义是「你即将运行的码 ≠ 已提交的码」。server 为常驻进程,其模块
-加载态 = import 时快照,进程内存不可回读;故以 sys.modules 中 currency_war 前缀
-模块的文件集合近似「server 实际使用的码面」,再逐文件做现盘内容 vs HEAD 内容
-哈希比对:在飞编辑/未提交批次存在时,磁盘与 HEAD 必然分叉,闸即拦截。
-覆盖边界:延迟加载模块起局时刻不在 sys.modules(实测覆盖 ≈43%
-包文件),闸是纪律防线不是完备机制,「在飞批禁起局」人工纪律不因此解除。
-
-豁免:已知合法不一致走默认豁免名单(锚定完整相对路径匹配,防同尾缀路径
-静默漏扫)。旧唯一已登记豁免 `src/sr_od/application/currency_war/data/
-cw_delta_pool_data.py`(Δ池快照,由局终自动再生管线写入)
-已停用面(Δ池生成器与消费面整删)
-一并移除,名单现为空——新增豁免须逐条给理由,禁宽豁免。
-
-零行为副作用:闸只拦起局并输出结构化不一致清单,不改任何游戏逻辑;可经
-`CurrencyWarConfig.code_hash_gate` 配置关闭(缺省开)。git 自身不可用
-(含 git 二进制缺失)按 fail-closed 处理(安全闸宁拦勿放),reason 如实申报;
-即 git 缺失 = 起局被拒,git 是起局硬依赖。
+"""起局前置码哈希结构闸:比对「当前工作树文件内容」与「git HEAD 内容」,工作树 ≠ HEAD 即拒绝起局。
+以 sys.modules 中 currency_war 前缀已加载模块的文件集合近似「server 实际使用的码面」;
+延迟加载模块起局时刻不在 sys.modules(实测覆盖 ≈43% 包文件),闸是纪律防线不是完备机制。
+可经 CurrencyWarConfig.code_hash_gate 配置关闭(缺省开)。
+git 不可用(含 git 二进制缺失)按 fail-closed 拦截:git 缺失 = 起局被拒,git 是起局硬依赖。
 """
 from __future__ import annotations
 
@@ -36,10 +19,7 @@ from one_dragon.utils.file_utils import get_project_root
 # 闸适用范围:currency_war 应用模块前缀(sys.modules 过滤用)
 MODULE_PREFIX: str = 'sr_od.application.currency_war'
 
-# 默认豁免名单(锚定完整相对路径,仓库根相对——非后缀匹配:endswith 会让适用范围内
-# 未来任何同尾缀路径静默漏扫)。旧唯一条目 Δ池快照
-# (cw_delta_pool_data.py)已停用面移除(其生成器/消费面
-# 同批删除,文件不存在后豁免条目即死路径登记),名单现为空。
+# 豁免条目 = 仓库根相对的完整路径,非后缀匹配(endswith 会让同尾缀路径静默漏扫)
 DEFAULT_EXEMPTION_PATHS: tuple[str, ...] = ()
 
 # 不一致类别
@@ -59,11 +39,7 @@ class GateResult:
 
 
 def collect_currency_war_module_files() -> list[Path]:
-    """从 sys.modules 收集 currency_war 前缀已加载模块的文件集合(去重稳定序)。
-
-    闸运行于 server 进程内,此刻 sys.modules 即 server 实际加载的模块面——
-    这是「server 用的码」的最近真值近似(常驻进程无内存回读手段,见模块 docstring)。
-    """
+    """从 sys.modules 收集 currency_war 前缀已加载模块的文件集合(去重稳定序)。"""
     files: set[Path] = set()
     for name, mod in list(sys.modules.items()):
         if not name.startswith(MODULE_PREFIX):
@@ -75,15 +51,10 @@ def collect_currency_war_module_files() -> list[Path]:
 
 
 def default_head_reader(repo_root: Path, rel: str) -> bytes | None:
-    """读 git HEAD 中 rel 路径的原始内容;不在 HEAD 返回 None;git 故障抛 RuntimeError。
-
-    git 二进制缺失(subprocess 抛 FileNotFoundError)统一包成 RuntimeError,
-    让调用方只需面对单一故障类型即能 fail-closed。
-    """
+    """读 git HEAD 中 rel 路径的原始内容;不在 HEAD 返回 None;git 故障(含 git 二进制缺失)统一抛 RuntimeError。"""
     try:
-        # LC_ALL=C 固定 git 报文语言:untracked 判据认英文报文子串,非英文 locale
-        # 的报文本地化会让判据失配(失配去向是 fail-closed 拦截——安全不受损,
-        # 但「合法新文件」退化成硬拦,可用性受损)。
+        # LC_ALL=C 固定 git 报文为英文:下面的 untracked 判据按英文报文子串匹配,
+        # 非英文 locale 会失配,合法新文件会被硬拦
         _env = dict(os.environ)
         _env['LC_ALL'] = 'C'
         proc = subprocess.run(
@@ -95,11 +66,9 @@ def default_head_reader(repo_root: Path, rel: str) -> bytes | None:
         raise RuntimeError(f'git 不可用:{e}') from e
     if proc.returncode == 0:
         return proc.stdout
-    # untracked 判定:git 对「HEAD 中无此路径」的报文随版本有两种形态——
-    # "path 'x' does not exist in 'HEAD'" 与 "path 'x' exists on disk, but
-    # not in 'HEAD'"(后者 = 实机演练实测形态);公共子串 in 'HEAD' 同判,
-    # 误判会把合法新文件当 git 故障、闸永远走不到真比对。判据只认 rc=128
-    # 且报文指认 HEAD 内缺失,其余故障仍 fail-closed 抛 RuntimeError。
+    # untracked 判定:git 对「HEAD 中无此路径」的报文有两种形态,公共子串
+    # "in 'HEAD'" 同判;只有 rc=128 且报文指认 HEAD 内缺失才算新文件,
+    # 其余返回码按 git 故障抛 RuntimeError 拦截(闸宁可错拦不放行)
     if proc.returncode == 128 and b"in 'HEAD'" in (proc.stderr or b''):
         return None
     raise RuntimeError(f'git show HEAD:{rel} 失败 rc={proc.returncode}: {(proc.stderr or b"")[:200]!r}')
@@ -126,8 +95,7 @@ def check_workspace_matches_head(
         try:
             rel = f.relative_to(root).as_posix()
         except ValueError:
-            # 模块文件不在项目根下(安装态/编辑器缓存)——超出「工作树 vs HEAD」
-            # 比对语义,如实跳过并计数
+            # 模块文件不在项目根下(安装态/缓存路径):不在「工作树 vs HEAD」比对范围,跳过但计入已扫
             scanned += 1
             continue
         if rel in exemption_paths:
@@ -136,15 +104,13 @@ def check_workspace_matches_head(
         try:
             head = reader(root, rel)
         except (RuntimeError, OSError) as e:
-            # OSError 兜底:注入的自定义 reader 抛文件系统级异常同样按
-            # git 不可用处理——闸语义是安全闸,任何「无法比对」都宁拦勿放
+            # 自定义 reader 抛的文件系统级异常同样按 git 不可用处理——无法比对就拦,不放行
             return GateResult(ok=False, scanned=scanned,
                               reason=f'git 不可用无法比对(fail-closed):{e}')
         try:
             disk_sha = _sha(_normalize_eol(f.read_bytes()))
         except OSError:
-            # 已加载模块盘上被删:进程内存是唯一副本,盘/HEAD 对不上「即将
-            # 运行的码」,按不一致拦(与 untracked 同级的结构脏)
+            # 盘上被删:进程内存是唯一副本,盘上已没有即将运行的码,按不一致拦
             mismatches.append({'path': rel, 'kind': _KIND_MISSING_ON_DISK})
             continue
         if head is None:
@@ -158,11 +124,8 @@ def check_workspace_matches_head(
 
 
 def _normalize_eol(b: bytes) -> bytes:
-    """CRLF→LF 归一后再哈希(实机演练实测教训):Windows checkout
-    (core.autocrlf)下盘上 CRLF、HEAD blob LF 是稳态而非编辑——raw 字节
-    比对会对 git status 判净的文件全量假阳性,洁净树也被拦死,防线等于
-    永久误报。归一口径与 git 自身一致:纯换行差异不算改动,内容改动
-    (含换行之外的任何字节差)照拦。
+    """CRLF→LF 归一后再哈希:Windows checkout(core.autocrlf)下盘上 CRLF、HEAD blob LF 是稳态而非编辑,
+    raw 字节比对会对洁净树全量假阳性。纯换行差异不算改动,换行之外的任何字节差照拦。
     """
     return b.replace(b'\r\n', b'\n')
 
