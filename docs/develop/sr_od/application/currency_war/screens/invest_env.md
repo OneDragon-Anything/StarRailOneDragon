@@ -30,7 +30,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickInvestOp`(`CwActionPickInvestEnvParam`,投资两屏拆类后两行同指一 op) | 注册表工厂 `action_op_for`(决策半组装 `OverlayPickExecEnv`:定位点/确认钮/裁决词) | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_env_param` → `gain_invest_env` 整链(active_env 注册 + portal 登记 + 环境赠卡入席;reason=`gain_chain_applied`,见 §6)——不分步、不等落地证据 | **是(访问终结)**:派发后 `round_success` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
+| `CwActionPickInvestOp`(`CwActionPickInvestEnvParam`,投资两屏拆类后两行同指一 op) | 注册表工厂 `action_op_for(decision, ctx)`,两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界或坐标元素非法 = 守卫断言,都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `invest_env_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心(胶囊形按钮,微距拖拽点),不截图不找钮 | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_env_param` → `gain_invest_env` 整链(active_env 注册 + portal 登记 + 环境赠卡入席;reason=`gain_chain_applied`,见 §6)——不分步、不等落地证据;随后自己写回执(`detail` = `slot=N name=…`) | **是(访问终结)**:动作 op 交回成功后 `round_success` 结束本次访问,交回失败以 `round_fail` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
 | 整组重掷刷新(无注册表动作 op;`CwActionRefreshInvestCardsParam` 仅策略建议载体) | 画面 op 内置动作(`_decide_and_act` 刷新终结分支:「剩余次数」文本锚定偏移 `safe_click`) | 无自上报(计数读数只作零效果保留证据,缺陷分键 `invest_env.refresh_no_effect`) | **是(访问终结)**:点击 + 动画窗 + 保留证据重读后 `round_success` 即结束本次访问;外循环重进 = 入口重建 |
 
 单决策体 `_decide_and_act`(零参,输入 = 观察轮 obs 载体):
@@ -70,12 +70,13 @@ act = match.strategy.decide_invest_env()(零参,输入 = 状态容器标准名
 │    ENV_GRACE_S)——环境选择是位面节点序列唯一变异源,确认到节点行
 │    重读之间的查表不一致是合法变异,三票校验不得告警
 │    (关窗迁备战帧链写端)
-└─ 选卡确认链:派发 CwActionPickInvestOp(机械链在动作 op 内,点完确认
-     立即上报完整结果经获得链记;派发 param 携真实选中 idx(纯 idx 上报,
+└─ 选卡确认链:派发 CwActionPickInvestOp(两参构造;机械链在动作 op 内,点完确认
+     立即上报完整结果经获得链记、写回执;派发 param 携真实选中 slot(纯 slot 上报,
      名字自状态容器标准名单一源按序号提供——规范 = op-layer.md §1.1),
-     定位点 = 「区域-卡牌描述行」center.y[兜底常量 450] + 该卡 center-x
-     [点立绘/卡名不选中,点描述区才选中],确认钮 = 「按钮-确认」建档查找
-     点击(动作 op 内,全族统一),裁决词「投资环境」)
+     点卡坐标 = 状态容器坐标伴随域 invest_env_opts_xy[观察上报:候选 OCR 命中的
+     横坐标 + 画面档卡行中心 y;点立绘/卡名不选中,点描述区才选中],
+     确认钮 = 画面档「按钮-确认」中心微距拖拽,裁决词「投资环境」;
+     交回失败时本次访问以 round_fail 结束)
      → round_success = 本访问终结返回主循环
 ```
 

@@ -32,7 +32,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickInvestOp`(`CwActionPickInvestStrategyParam`,投资两屏拆类后两行同指一 op) | 注册表工厂 `action_op_for`(决策半组装 `OverlayPickExecEnv`:定位点/确认钮/裁决词) | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_strategy_param` → `gain_invest_strategy` 整链(无效载荷拒绝/持卡面按名字去重追加/登记分支/效果分派;reason=`gain_chain_applied`)——不分步、不等落地证据 | **是(访问终结)**:派发后 `round_success` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
+| `CwActionPickInvestOp`(`CwActionPickInvestStrategyParam`,投资两屏拆类后两行同指一 op) | 注册表工厂 `action_op_for(decision, ctx)`,两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界或坐标元素非法 = 守卫断言,都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `invest_strategy_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心(胶囊形按钮,微距拖拽点),不截图不找钮 | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_strategy_param` → `gain_invest_strategy` 整链(无效载荷拒绝/持卡面按名字去重追加/登记分支/效果分派;reason=`gain_chain_applied`)——不分步、不等落地证据;随后自己写回执(`detail` = `slot=N name=…`) | **是(访问终结)**:动作 op 交回成功后 `round_success` 结束本次访问,交回失败以 `round_fail` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
 | 逐卡刷新(无注册表动作 op;`CwActionRefreshInvestCardsParam` 仅策略建议载体) | 画面 op 内置动作(`_decide_and_act` 逐卡刷新终结分支:obs 携带余量闸 + 文本锚定偏移 `safe_click`) | 无自上报(刷新计数 = 剩余语义,写端 = 观察 report 摄入;访问内不比对,刷后不重读) | **是(访问终结)**:点击 + 1.5s 动画窗后 `round_success` 即结束本次访问;外循环重进 = 入口重建 |
 
 决策动作 node 单决策体 `_decide_and_act`(零参,输入 = 观察轮 obs 载体):
@@ -64,11 +64,11 @@ act = match.strategy.decide_invest_strategy()(零参,候选读状态容器 inves
 │      (访问内不比对:刷后不重读不比对不重决策;新事实归重进访问重建)
 ├─ 决策无有效选卡输出 → round_fail 显式失败(不盲选)
 └─ 选卡确认链:派发 CwActionPickInvestOp
-     (机械链在动作 op 内,点完确认立即上报完整结果;派发 param 携真实选中
-      idx + 归一名,定位点 = 「货币战争-投资策略.区域-卡名行」center
-      (缺失兜底常量 CARD_CLICK_Y)+ 该卡 center-x,确认钮 =
-      「货币战争-投资策略.按钮-确认」建档查找点击(动作 op 内,全族统一),
-      裁决词「投资策略」)
+     (两参构造;机械链在动作 op 内,点完确认立即上报完整结果、写回执;派发 param
+      携真实选中 slot,归一名由上报函数按 slot 读状态容器候选名单自取;
+      点卡坐标 = 状态容器坐标伴随域 invest_strategy_opts_xy,确认钮 =
+      「货币战争-投资策略.按钮-确认」中心微距拖拽,裁决词「投资策略」;
+      交回失败时本次访问以 round_fail 结束)
      → round_success = 本访问终结返回主循环
 ```
 

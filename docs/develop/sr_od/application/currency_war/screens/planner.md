@@ -21,26 +21,27 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickPlannerOp`(`CwActionPickPlannerParam`) | 注册表工厂 `action_op_for`(决策半组装 `OverlayPickExecEnv`:选中点/`branch_type`/`norm_item` 载荷) | 即时单相 `report_action_pick_planner_param`(动作 op 确认点击后一口写,宿主 = `kernel/cw_action_report/pick_planner.py`:条件效果分支 rider 先行 → 装备效果分支入栏+获得后果链 / 升费效果分支变换窗三态+`lv999_cost_tier` 档行 / unknown 保留证据 / unrouted 兜底零写) | 是(发出即终结):点卡+确认链发出并上报后 `round_success` 结束本次访问、返回主循环;确认未生效由外循环重识别重派(见 §5) |
+| `CwActionPickPlannerOp`(`CwActionPickPlannerParam`) | 注册表工厂 `action_op_for(decision, ctx)`,两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪 = 首轮返回带原因的失败,`slot` 越界 = 守卫断言,都零点击零回执;点卡坐标 = 动作 op 自己调 `planner_card_point(ctx, slot)` 按画面档「骇入选项-左卡/右卡」推导(画面 op 不算点);确认钮 = 画面档「按钮-骇入确认」中心,不截图不找钮 | 即时单相 `report_action_pick_planner_param`(动作 op 确认点击后一口写,宿主 = `kernel/cw_action_report/pick_planner.py`:条件效果分支 rider 先行 → 装备效果分支入栏+获得后果链 / 升费效果分支变换窗三态+`lv999_cost_tier` 档行 / unknown 保留证据 / unrouted 兜底零写;分支类型与归一名由上报函数按 `slot` 读状态容器 `planner_opts` 现判,参数只带 `slot`),随后自己写回执(`detail` = `slot=N name=…`) | 是(发出即终结):点卡+确认链发出并上报后 `round_success` 结束本次访问、返回主循环;动作 op 交回失败以 `round_fail` 结束本次访问;确认未生效由外循环重识别重派(见 §5) |
 
-决策动作 node 选卡+确认链(点卡+确认+即时自上报整体经动作工厂 `cw_pick_planner_action.py::CwActionPickPlannerOp`,派发 param 携真实选中 idx;决策半留在画面 op 侧):
+决策动作 node 选卡+确认链(点卡+确认+即时自上报+回执整体经动作 op `cw_pick_planner_action.py::CwActionPickPlannerOp`,派发 param 携真实选中 `slot`;取点与确认都在动作 op 里,画面 op 只做决策出口守卫):
 
 ```
 options = 观察轮 obs 载体(恒两卡;候选空 = 守卫① 具名 round_fail 零盲发)
 → decide_planner()(零参;候选读状态容器 planner_opts 槽)
 → 守卫② 返回动作类型清单外/None = 具名 round_fail(含原值);
-  守卫③ pick.idx 越界 = 守卫断言 AssertionError(禁钳位;守卫均在取点与派发前)
-target = _card_point(idx):卡 area(「骇入选项-左卡/右卡」)rect 相对几何推导
-  = 中心 x + 71% 高度(卡下半部选中),详情钮避让 clamp(底缘上移 11% 比例);
-  area 缺失 = act round_fail 零派发零点击返回主循环重新识别画面(禁兜底坐标)
-→ 派发 CwActionPickPlannerOp(target 经 env;机械链在动作 op 内):
+  守卫③ pick.slot 越界 = 守卫断言 AssertionError(禁钳位;守卫均在派发前)
+→ 派发 action_op_for(pick, self.ctx).execute()(两参构造;取点、确认、上报、回执都在动作 op 内):
+  取点 = planner_card_point(slot)(obs/cw_planner_obs.py):卡 area(「骇入选项-左卡/右卡」)
+  rect 相对几何推导 = 中心 x + 71% 高度(卡下半部选中),详情钮避让 clamp(底缘上移 11% 比例);
+  area 缺失 = 断言,零点击(禁兜底坐标)
   mouse_move + click(press_time 0.15 常量,输入管线半死态短按下不采样的加固)
   → 1.2s 等选中动画
-→ 确认:「按钮-骇入确认」建档查找点击(round_by_find_and_click_area,全族统一;
-  area 缺失 = 显式失败交框架轮次,禁兜底坐标;机械部分完成即结束本次访问零判效——零判效 =
+→ 确认:「按钮-骇入确认」中心固定坐标点一下(area_center,不截图不找钮;
+  area 缺失 = 断言;机械部分完成即结束本次访问零判效——零判效 =
   执行侧不判定动作是否生效,落地事实归下一帧观察,下同)
-→ 动作 op 确认点击后即时自上报完整结果(单相一口写)
-→ 点击发出后 round_success 结束本次访问、返回主循环
+→ 动作 op 确认点击后即时自上报完整结果(单相一口写)→ 写回执
+→ 画面 op 读动作 op 的结果:成功 = round_success 结束本次访问、返回主循环;
+  失败 = round_fail 结束本次访问
 ```
 
 交互陷阱:点卡上半部 = 弹「属性详情」非选中(选中点击几何治理,见 §7);布局漂移下绝对 y 常数会落卡外 → 选中失败 → 确认无效,防线 = 相对几何(只更 yml rect,本方法零改)。
@@ -60,11 +61,11 @@ target = _card_point(idx):卡 area(「骇入选项-左卡/右卡」)rect 相对�
 
 ## 7. 子态与 overlay
 
-「属性详情」面板 = 点卡上半部误触发的伴随形态,**未建模独立处理**(点卡 = 机械单发;面板若真弹出,后果归下一帧重入:外循环按当前画面重分派——详情 overlay 族分支或本 op 重走链;族注 = [README.md](README.md) §5.5)。
+「属性详情」面板 = 点卡上半部误触发的伴随形态,**未建模独立处理**(点卡 = 机械单发;面板若真弹出,后果归下一帧重入:外循环按当前画面重分派——详情 overlay 族分支或本 op 重走链;族注 = [README.md](README.md) §5.5)。不检测这个面板、也不为它建画面档:选卡点固定落在卡下半部,正常操作点不出它;点出来了说明点错了位置,按误触发处理,不另立防线。
 
 ## 8. 守卫与防线
 
-- 决策出口守卫(选卡族守卫序,合同 = [op-layer.md](op-layer.md) §1.1 出口③ / §1.3;三守卫均在取点与派发前、零点击):① 候选空 = 具名 round_fail,不发出无依据的动作;② `decide_planner` 返回动作类型清单外的值/None = 具名 round_fail(消息含策略器原值 repr);③ pick.idx 越界 = 守卫断言 AssertionError(禁钳位;`_card_point` 的卡位索引与决策日志行同索引,同受其保护)。
+- 决策出口守卫(选卡族守卫序,合同 = [op-layer.md](op-layer.md) §1.1 出口③ / §1.3;三守卫均在派发前、零点击):① 候选空 = 具名 round_fail,不发出无依据的动作;② `decide_planner` 返回动作类型清单外的值/None = 具名 round_fail(消息含策略器原值 repr);③ `slot` 越界 = 守卫断言 AssertionError(禁钳位;这里拦的是策略产值,动作 op 入口对对局状态名单再查一次)。
 - 选中点 = area rect 相对几何(SELECT_Y_RATIO / DETAIL_MARGIN_RATIO 两比例,rect 单一源 = 建档;布局再漂移只更 yml)。
 - press_time 加固(点卡与确认同参数;短按下不被采样的输入管线形态)。
 - 详情面板检测分支已拆除(症状侧补丁已停用;根治理 = 选中点几何)。
@@ -81,12 +82,7 @@ target = _card_point(idx):卡 area(「骇入选项-左卡/右卡」)rect 相对�
 - chosen_hack 字段位仍无写端(单相上报写的是效果分支域,非选择存证;cw_game_state 字段注释申报不变)。
 - 选中点击高度比例(71%)为单次交互实证的经验值,半区归属的充分统计待补。
 - 观察捕获集变化(旧 y 带 → 卡全域 rect)的实机交叉核对待实机窗口。
-- 选择坐标观察上报待修问题(用户裁定 2026-09-22,op-layer.md §1.1「选择坐标
-  观察上报」条款;全域/族级登记 = skills/sr-od-dev-currency-war/references/flow/action-op.md §5「坐标源待修问题」段,
-  字段面 = cw_game_state planner_opts/坐标伴随域):
-  planner_opts 观察载荷在用形态零坐标(observe 组装 PlannerOption(idx, text)),
-  选中点几何位于决策半(_card_point 避开详情钮的点位推导)经 env.target 传入
-  动作 op——收敛终态 = 坐标与归一化同次观察入状态容器(坐标单一真相源 = 观察
-  上报)、策略只出下标、动作 op 按 idx 从状态容器取点执行;收敛归 pick 族
-  族级统一改动(无对局上下文时 kernel 直调的兜底分支已删——用户裁决
-  2026-09-22 全族删门,非「收敛保留」形态)。
+- 选卡坐标不进状态容器:银狼策划的候选卡位置在画面档里建了档(「骇入选项-左卡/右卡」),
+  按动作 op 规范([op-layer.md](op-layer.md) §1.1「选择坐标观察上报」)建了档的不上报坐标——
+  动作 op 按画面档加 `slot` 换算点击位置(`planner_card_point`),状态容器 `planner_opts`
+  只存候选文案(observe 组装 PlannerOption(slot, text)),策略只出 `slot`。
