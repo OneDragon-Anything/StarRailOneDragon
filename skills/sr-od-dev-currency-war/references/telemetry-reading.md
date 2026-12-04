@@ -9,7 +9,7 @@ uv run python -m sr_od.application.currency_war.telemetry.cli query --recent N [
 ```
 
 - **模块入口直接 `uv run` 运行**(无需环境变量前缀,可编辑安装已解析 src 包;`.env` 不放导入路径类变量,DSH 启动校验会拒绝)。仓内无独立 `cw_telemetry` 可执行命令,help 的 prog 名显示为 cw_telemetry 而已。
-- **按局档案(跨 run 段免拼段)**:正常局局终自动装配(切片含 journal,v12+);`--match <game_id>` 直读单局档案(物化切片后与 live 同一读面;崩溃局补装配 `assemble --game <game_id>`);`--recent N` 概览 = 状态流水 run 清单行扫描,不依赖档案。
+- **按局档案(跨 run 段免拼段)**:bot 跑的局局终自动装配,agent 手动打的局在调结束原语 `CwMatchContextEnd` 时装配(切片含 journal,v12+);`--match <game_id>` 直读单局档案(物化切片后与 live 同一读面;崩溃局补装配 `assemble --game <game_id>`);`--recent N` 概览 = 状态流水 run 清单行扫描,不依赖档案,找 `game_id` 从这里看。
 
 - 视图族已迁移到统一的 state 日志查询(判读读面单一源 = `src/sr_od/application/currency_war/telemetry/journal_query.py`):rounds=逐轮表(段界=行内快照 node 键);gold=金币行间差分;hp=血量变化序列(写入时拦截语义,快照即真读值);events=观察事件行(row='obs_event');snapshot=末行快照摘要;final=局终行(match_final)。旧 12 流视图族(supply/anomalies/economy 等)已随旧流拆除,深维度按「新复盘需求=新视图」纪律按行差分直读。
 - **单局深度复盘报告**由渲染器生成:`uv run python skills/sr-od-dev-currency-war/scripts/replay_to_md.py --match <game_id>`(或 `--journal <journal路径>`);报告结构与判读分工(定位用视图查询、复盘用渲染报告)见 [match-review.md](match-review.md)。
@@ -56,6 +56,10 @@ uv run python -m sr_od.application.currency_war.telemetry.cli query --recent N [
 | shop_locked | **空**(reader 未建,无写入行) | 锁店策略维持 |
 | active_env | journal `active_env` 写入行 | 环境选择与路线匹配 |
 | active_strategies | journal `active_strategies` 写入行(局级累计追加,单次选择 = 相邻行差分) | 持卡演进(选了什么/何时) |
+| train_shop_balance / train_shop_spent | journal 同名写入行(备战章与开拓商店章的 0 观察各显示「开拓力余额」「帕姆王进度」两行) | 开拓商店的余额与本局累计消费进度(只有 agent 手动打的局会用开拓商店,bot 只收面板) |
+| train_shop_cards | journal `train_shop_cards` 写入行(开拓商店章的牌面表:槽号、名字、标价) | 开拓商店买了什么、该买没买 |
+| supply_opts_xy / invest_env_opts_xy / invest_strategy_opts_xy | journal 同名写入行(候选卡的点击坐标;**复盘 0 观察不显示**——渲染器的显示键集不收,它是动作 op 的执行输入) | 要查「动作 op 点的是哪个位置」时按行读 |
+| aura_selected_slot | journal `aura_selected_slot` 写入行(被选中的光环卡位,1 基;**复盘 0 观察不显示**) | 选主角光环前哪张卡已选中(取消替换时旧值写回的对照) |
 
 ### 局环境与难度
 | 字段 | 标记点 | 复盘问题 |

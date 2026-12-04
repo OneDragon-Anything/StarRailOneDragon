@@ -24,6 +24,7 @@ game state 怎么设计字段、值怎么写入,见 [game-state.md](game-state.m
 
 - **写入行**:`v`(版本号)/ `ts` / `run_id` / `row='write'` / `field`(本次写入的字段寻址)/ `after`(新值)/ `same_value` / `state`(写入后完整快照)/ `sig`(渠道签名)/ `note` / `evidence_refs`。
 - **观察事件行(obs_event)**:零状态变更的观察证据落行——拒读仲裁、失读保留证据、popup、类型直定冲突、获得链 diff 等。同样占版本号、内嵌当时 state。`event` 词是登记清单非全量(在用 obs_conflicts 写入位置逐点并入 + 新登记项);全量 miss 不保留证据行(在用纪律)。
+- **回执行**:回执是 `receipts` 域的一次写入,由动作 op 自己在机械执行、上报之后写(唯一写点 `note_action_receipt`,`logic_action` 渠道);回执记录的 `op` 写动作参数类的类名,行来源名(`sig.actor`)写执行它的动作 op 类名。对局状态没就绪时动作 op 首轮就返回,不上报、不写回执;受阻码只来自分派动作之前的守卫。
 - 归属注记:obs_event 仲裁行 `field='gold_delta'`(备战帧账面金与实读金的对账证据行)属于观察对账证据,不是动作回执字段——与已删除的回执扩展键无关,判读时不要混用。
 
 ## 4. 渠道签名(ChannelSig)
@@ -35,7 +36,7 @@ game state 怎么设计字段、值怎么写入,见 [game-state.md](game-state.m
 | family | 谁 | mode 取值 |
 |---|---|---|
 | `obs` | 画面 op 观察 | `read`(真读)/ `carried`(失读沿用)/ `prior`(先验)/ `synthesized`(sim 合成) |
-| `logic_action` | 动作 op 逻辑计算 | 恒 `compute`(买卖扣金/升级/回执写入位置等) |
+| `logic_action` | 动作 op 逻辑计算;动作上报的撤销(取消替换主角光环的回滚 `rollback_pick_aura`,调用方是画面 op) | 恒 `compute`(买卖扣金/升级/回执写入位置等) |
 | `logic_hook` | game state 内部派生逻辑 | 恒 `compute`(节点推进派生/效果推进/局终收尾/接管中继) |
 
 carried(失读沿用旧值)/ prior(先验预填)/ synthesized(sim 合成)是 obs 渠道内的三个子模式,**不是独立的第四种写入来源**。
@@ -43,7 +44,7 @@ carried(失读沿用旧值)/ prior(先验预填)/ synthesized(sim 合成)是 obs
 签名字段(每次写入必带):
 
 - `family` + `mode`:必填;族构造期过封闭校验(`CHANNEL_FAMILIES`,集外即报错),缺签名 = 调用期显式报错,全行 actor 非空。
-- `actor`:写入者身份(画面 op 类名 / 观察汇聚模块 / 动作 op 类名 / 派生规则登记名 / 接管协议 / 局终收尾)。
+- `actor`:写入者身份(画面 op 类名 / 观察汇聚模块 / 动作 op 类名 / 派生规则登记名 / 接管协议 / 局终收尾)。观察上报函数的来源名是常量:多半写对应的画面 op 类名——agent 经 MCP 读屏写出的行也一样(观察器和画面 op 调的是同一个上报函数);没有画面 op 的两处写观察器类名(`TrainShopObserver`、`PlaneDetailObserver`)。撤销动作上报的回滚行写画面 op 类名 `CwScreenAuraReplaceConfirm`。MCP 这条路写出的行,行里的 `actor` 带 `@mcp` 后缀(常量 `MCP_ACTOR_SUFFIX`;「这一行写在 MCP 路径上」或「现在的对局容器是手动局的」成立其一就加,`group_id` 里的名字不加)——按来源名整名比对的地方靠它分开两种行,按写入者本名查登记表的地方查表前先剥掉后缀。
 - `screen` / `frame`:画面建档名;carried 行必带 `frame`(沿用来源帧键)。
 - `quality`:字段级质量标记 `{字段名: 标记}`,记录「这个值是怎么读到的」(如 hp=real_read / settlement_fresh / same_node_carried / prior;商店卡 cost=badge / roster / roster_fallback)。首写字段须登记申报值域。
 - `group_id`:一次逻辑计算的打包组标识(动作 = `act:<op类名>@<seq>`,派生 = `hook:<登记名>@<序>`)。
