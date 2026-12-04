@@ -1,12 +1,8 @@
-"""推导量计算器注册表(01_math_framework §6 第 2 形态;原 design_economy
-第 2 条已删除,沿革见 git 历史)。
-
-登记全部推导量的入口函数与依赖注册表清单——审计时按此表核对
-「数值随注册表重算,无自由参数」(01_math_framework §3.2)。**子形态·语料拟合**:
-系数系对实机语料回归、残差中位 0 的拟合量(随语料分布漂移),
-非「可从注册表重算的推导量」——审计不得按机制推导量放行,须按
-「系数随重算物版本重算 + 漂移哨兵(对账持续偏差)
-在线监督」口径单独核;单列禁与机制推导量混列放行。
+"""推导量计算器注册表:登记全部推导量的入口函数与依赖注册表清单,
+审计按此表核对「数值随注册表重算,无自由参数」。
+子形态·语料拟合:系数是对实机语料回归的拟合量(残差中位 0,随语料分布漂移),
+不是可从注册表重算的推导量——审计须按「系数随重算物版本重算 + 漂移哨兵(对账持续偏差)在线监督」
+单独核,禁与机制推导量混列放行。
 """
 from __future__ import annotations
 
@@ -27,7 +23,7 @@ class DerivedEntry:
     subtag: str = ''              # '语料拟合' = 语料拟合子形态
 
 
-#: 登记表(审计单一源;数值实现本体在 statefn 各模块)
+# : 推导量登记表(审计按此表核对;数值实现本体在 statefn 各模块)
 ENTRIES: tuple[DerivedEntry, ...] = (
     DerivedEntry(
         'L_loss_exact', 'statefn.interest.loss_exact',
@@ -66,20 +62,15 @@ ENTRIES: tuple[DerivedEntry, ...] = (
     DerivedEntry(
         'r_global', 'statefn.horizon.r_global',
         ('cw_game_state.node_seq_by_plane',),
-        # R_全局(长度唯一真值源=场字段 node_seq_by_plane,None
-        # 回退默认表;策略侧自算,禁新建长度常量 §6.1)
+        # R_全局:长度唯一真值源 = 场字段 node_seq_by_plane,None 回退默认表;
+        # 长度由策略侧自算,禁另建长度常量。
     ),
     DerivedEntry(
         'difficulty_interim', 'statefn.lambda_death.difficulty_band',
         ('cw_investments.INVESTMENT_STRATEGIES',),
-        # 【登记对齐】interim 兜底公式(难度=108基础
-        # +品质加成[银0/金3/棱彩6,远见豁免]+遭遇等级[缺位置0]+特殊[伟大
-        # 征服+当前连胜])**未实现**——现行实现
-        # difficulty_band 仅承载「真值优先」半边(局内敌方难度读数读取真值→分带;
-        # 缺读 None 直返 None 落域外,不产 interim 假真值,与函数 docstring
-        # 一致)。实现归属=λ 表重建批(公式需品质/遭遇/特殊三分量的
-        # 可观测载体,现观察面未载);subtag 维持「语料拟合」——系数
-        # 归宿不变(重算物),实现后按同 subtag 单独核。
+        # interim 兜底公式未实现(品质/遭遇/特殊三分量缺可观测载体):
+        # 公式 = 难度 108基础 + 品质加成[银0/金3/棱彩6,远见豁免] + 遭遇等级[缺位置0]
+        # + 特殊[伟大征服+当前连胜];现行 difficulty_band 只做真值优先半边,缺读 None 直返 None 落域外。
         subtag='语料拟合',
     ),
 )

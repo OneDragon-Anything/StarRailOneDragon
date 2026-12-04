@@ -1,26 +1,8 @@
-"""货币战争 主流程驱动核(CwFlowStrategy;自 decision_v2/strategy.py 迁入,
-策略统一迁移批——底稿 MAP ⓪ A1「迁移白名单」)。
-
-适用范围 = mandate_v1 未覆写的域实现:
-
-- 生命周期并入后的唯一每局全新创建入口 create_session(策略器状态工厂挂接 + live
-  初值 v3_phase='FORM' 一并在此落位)与策略器状态工厂 create_state;
-- 方向节拍内化(:meth:`_refresh_direction`;:方向重估从流程侧
-  ops 直调收进策略器,触发信号 = 黑板帧刷新代次标注,键守卫贵段每
-  game-round 恰一次 + 便宜派生视图段);
-- pick 族(decide_invest/supply/encounter/chimera_select/dream_dance/
-  machinist_module/planner/star_tome/box_card/expert_invite);
-- 商店序列兼容驱动器 decide_shop_screen 缺省实现(降格出 ABC;
-  回放/序列测试消费,mandate 记账在其覆写)与商店单动作
-  接口 decide_shop_action(委托 mandate_v1/shop)。
-
-- live 备战决策链 = cw_screen_prep → mandate_v1.bridge → entry.emit
-  三遍编排。
-
-本类 ``_abstract=True``(中间辅助 ABC,StrategyManager 不注册;
-decide_prep_screen 保持 abstract——具现 =
-``strategies.impl.mandate_v1.bridge.MandateV1Strategy``,生产注册壳 =
-``strategies/mandate_v1_strategy.py``)。
+"""货币战争 主流程驱动核(CwFlowStrategy),提供 mandate_v1 未覆写的域实现:
+生命周期(create_session/create_state)、方向节拍内化(_refresh_direction)、
+pick 族(各 decide_*)、商店单动作接口 decide_shop_action 与商店序列兼容驱动器 decide_shop_screen 缺省实现。
+本类为中间辅助 ABC(_abstract=True,不注册);具现 = mandate_v1.bridge.MandateV1Strategy,
+生产注册壳 = strategies/mandate_v1_strategy.py。
 """
 from __future__ import annotations
 
@@ -88,19 +70,13 @@ from sr_od.application.currency_war.strategies.impl.pick_bias import (
 if TYPE_CHECKING:
     pass
 
-# config 属 app 层,impl 层禁 import(cw_strategy.py 字符串注解先例);
-# 实例由调用方按参注入。
+# config 在 app 层,impl 层禁 import,这里用字符串注解;实例由调用方注入。
 CurrencyWarConfig = 'CurrencyWarConfig'
 
 class CwFlowStrategy(CwStrategy[StrategyState]):
     """主流程驱动核(生命周期 + 战略层意向 + pick 族 + 备战主流程栈)。
-
-    泛型绑定(设计权威版本 §1/§8.5/§8.6-6):本核即 mandate_v1
-    流程核,``_TState`` 在此绑定为本实现的私有状态类型 StrategyState
-    (基类 ``create_state`` 返回类型随之收窄)——框架基类仍只以泛型参数
-    携带,零感知字段;kernel/one_dragon 零 import 本类型(布局锁定约束)。
-
-    行为参照见各方法 docstring 与 sim 契约测试。
+    本核即 mandate_v1 流程核:泛型 _TState 在此绑定为 StrategyState;
+    kernel/one_dragon 不 import 本类型。
     """
 
     STRATEGY_ID: str = ''            # 中间辅助 ABC,不注册(_abstract=True)
@@ -108,20 +84,15 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
     _abstract: bool = True
 
     def __init__(self, gs, config, registry: DecisionV2Registry | None = None):
-        """终态契约 §2.1 构造注入(gs/config 归基类);registry 可注入
-        (A/B:两套注册表各跑一分支);缺省=标定版。"""
+        """构造注入(gs/config 归基类);registry 可注入(A/B 两套注册表各跑一分支),缺省 = 标定版。"""
         super().__init__(gs, config)
         self.registry = registry or DEFAULT_REGISTRY
 
-    # ===== 生命周期(终态契约 §2.1:状态 = 实例属性,构造即每局全新创建)=====
+    # ===== 生命周期 =====
 
     def _create_state(self) -> StrategyState:
-        """策略器状态对象工厂钩子实现(session.md §3.1/§5.1;决策-2)。
-
-        每局全新创建 StrategyState(本核即 mandate_v1 流程核)。live 初值
-        v3_phase='FORM'(原 on_match_start 的唯一非零缺省随
-        生命周期并入迁入每局全新创建入口;原 sim 侧相位注入入口已随死代码清偿
-        移除——sim 直构不经本钩子时相位恒缺省 '')。
+        """每局全新创建 StrategyState(本核即 mandate_v1 流程核),live 初值 v3_phase='FORM'。
+        sim 直构不经本钩子时相位恒缺省 ''。
         """
         st = StrategyState()
         st.v3_phase = 'FORM'
@@ -131,34 +102,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
 
     def write_shop_mirrors(self, state: GameState,
                            _ms: StrategyState) -> None:
-        """逐帧写 ``v3_b_t`` 板面目标线支撑计数(纯遥测观测面)。
-
-        口径 = B_t(件级单一源 ``cw_deploy_logic.
-        board_target_line_weight``:deployed 中全羁绊 ∩
-        SYSTEM_LINE_FACTIONS 非空件数,希儿本人单卡计入;bench 囤件
-        不计入)。选 B_t 替代的依据:旧 ``v3_form_score``(min(2,
-        engines+0.3×frac)/2 封顶连续量)在决策关键帧(boss 前/终局)
-        恒常数 1.0 零方差、预测力为零;B_t 全样本有方差且是唯一
-        p<0.001 显著代理(判读边界:预测力集中于 boss 战存活深度,
-        对伤害差/终局 hp 仅弱正)。
-
-        边界:本方法写 ``v3_b_t`` 与 ``v3_form_ok`` 两个观测键——旧
-        ``v3_form_score`` 随本口径替换停用(历史账本只读,不再有写者)。
-        ``v3_form_ok`` 写端已从停用 v2 相位机接回板面现读(死镜像处置批
-        form_ok 死镜像处置:旧写端在 mandate_v1 下无写者恒 False,与
-        发出判据核 出战就绪现读对账必然全量不一致——判读单一源 =
-        第三十四局前后判读已定案);判据单一源 =
-        ``cw_launch_admission.readiness_form_ok``(与发出 出战就绪同式,
-        零第二实现)。``v3_phase`` 维持无写端停用缺省 ''(相位机已亡,
-        无现读语义可接)。``v3_mirror_key`` 轮键戳照常盖章(键语义 =
-        「本轮已写」,重复写守卫据此不重复触发)。纯遥测恢复:
-        两字段不进任何判据(「form_score 降级纯遥测观测,不进
-        判据」口径由 B_t 延续),写者本身零行为面。
-        已知边界(如实声明):生产侧商店观察帧若 board 未播种,
-        form_progress 现读恒 False——该帧族的 form_ok 读数是「观察帧
-        board 口径」,与部署放行判定「轮入口全量 state 口径」存在帧差,判读
-        时以 sim 账本(全量 state)为准。
-        (终态契约 §2.5 impl 层:状态宿主 = 显式 ``_ms`` 形参)
+        """逐帧写 v3_b_t 板面目标线支撑计数与 v3_form_ok 板面现读(纯遥测,不进判据)。
+        B_t = deployed 中全羁绊 ∩ SYSTEM_LINE_FACTIONS 非空件数(希儿本人单卡计入,bench 囤件不计)。
+        v3_form_ok = readiness_form_ok 现读(与出战就绪判据同源);board 未播种的观察帧 form_ok 恒 False,判读以 sim 账本为准。
         """
         from sr_od.application.currency_war.kernel.cw_deploy_logic import (
             board_target_line_weight,
@@ -171,13 +117,10 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         )
         front, back = deployed_rows_of(state)
         deployed = [d for d in (*front, *back) if d is not None]
-        # (无回退补缺:策略层禁读执行侧簿记,消费口只剩 game
-        #  state——状态容器 deployed 空 = 板面真空的事实态,照写 0 不虚构。)
-        # 件级计数:名字列表保留重复件(同名多件各计 1,禁 frozenset 去重)
+        # deployed 空 = 板面真空的事实态,照写 0 不虚构(策略层禁读执行侧簿记,无回退补缺)。
+        # 名字列表保留重复件(同名多件各计 1),禁 frozenset 去重。
         dep_names = [(getattr(d, 'char_id', '') or '') for d in deployed]
         _ms.v3_b_t = board_target_line_weight(dep_names)
-        # form_ok 镜像现读写端(死镜像处置,见 docstring;判据单一源 =
-        # readiness_form_ok,与发出 出战就绪同式)
         from sr_od.application.currency_war.kernel.cw_game_state import (
             plane_of as _plane_of,
         )
@@ -188,12 +131,10 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
             state, getattr(_ms, 'target_comp', None))
         _ms.v3_mirror_key = (_plane_of(state), _round_num_of(state))
 
-    # ===== 方向节拍内化(原战略层 update_target 并入为策略器私有
-    #       刷新,触发信号 = 黑板帧刷新代次标注,非契约成员)=====
+    # ===== 方向节拍内化 =====
 
     def _ensure_intention(self, _ms) -> IntentionState:
-        """意向状态机惰性就位(原 update_target 首段,原样保留;
-        view 类帧刷新同样需要 ist 在位,故独立成共用段)。"""
+        """意向状态机惰性就位;view 类帧刷新同样需要 ist 在位,故独立成共用段。"""
         ist = _ms.v3_intention
         if not isinstance(ist, IntentionState):
             ist = _ms.v3_intention = IntentionState()
@@ -201,19 +142,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
 
     def _refresh_direction(self, state: GameState,
                            _ms: StrategyState) -> None:
-        """方向节拍贵段(每 game-round 恰一次;键守卫)。
-
-        贵段 = **过渡候选机器驱动**(``update_transition_candidates``
-        ——计分/候选 top3/候选内成型锁定;``st=_ms`` 传参使过渡候选槽
-        随贵段写入,写端单一)。窗口守卫换轴(用户裁定 2026-11-04):
-        过渡机制开闭读**终局锁定态**(锁定线槽非空即停驱)——原位面
-        谓词(plane2_started)随过渡层生命周期挂钩终局锁定事件废除;
-        位面 2 未终局锁定的帧过渡层照常活跃,终局锁定写入点
-        (session_scope.write_line_lock)同点清空候选槽与过渡锁定态。
-        终局线选择不经本段——候选-锁定制在 session_scope 前置段
-        (``refresh_line_if_needed``,两入口先于本段执行)。便宜段 =
-        派生视图刷新(:meth:`_refresh_direction_views`),每次 full
-        帧入口一次。
+        """方向节拍贵段,每 game-round 恰一次(键守卫):驱动过渡候选机器(计分/候选/成型锁定)。
+        过渡机制开闭读终局锁定态:锁定线槽非空即停驱;位面 2 未终局锁定的帧过渡层照常活跃。
+        终局线选择不经本段,在 session_scope.refresh_line_if_needed 前置段(两入口先于本段执行)。
         """
         ist = self._ensure_intention(_ms)
         key = (plane_of(state), round_num_of(state))
@@ -226,16 +157,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
     def _refresh_direction_views(self, state: GameState,
                                  _ms: StrategyState) -> None:
         """派生视图刷新(便宜段;view 类帧入口只走本段)。
-
-        键面归一后的写位分布(物化链退役:``opening_recipe_comp`` 键
-        不再写——部署开局面方向改由 ``session_scope.direction_comp_of``
-        四层优先现读,无状态物化):
-
-        - ``target_comp``(锁定线槽)**本段零写**——终态单写者 =
-          ``session_scope.write_line_lock``;
-        - ``v3_core_names`` = 现行方向核心名(经 direction_comp_of
-          组合读口,锁定线 > 终局候选首位 > 过渡锁定条目 > 过渡候选
-          首位)。
+        v3_core_names = 现行方向核心名,经 direction_comp_of 现读,优先级:锁定线 > 终局候选首位 > 过渡锁定条目 > 过渡候选首位。
+        target_comp 本段零写,唯一写端 = session_scope.write_line_lock。
         """
         ist = self._ensure_intention(_ms)
         direction = session_scope.direction_comp_of(state)
@@ -249,15 +172,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
     # ===== 决策入口统一内务:黑板帧代次消费=====
 
     def _consume_prep_direction_frame(self) -> None:
-        """备战黑板帧代次消费(备战入口与 pick 族入口共用;触发面)。
-
-        帧 = full → :meth:`_refresh_direction` 全程(键新则状态机 + 评分遥测);
-        帧 = view(破墙派生帧/finalize 买后暂存帧)→ 只刷派生视图;帧 = none
-        → 读后复位即返回。
-        读后即复位 'none'(消费即清,防同帧重复刷新;
-        复位 = 读协议半部,非新鲜度宣告——帧类写点收敛归流程观察段,/D6)。
-        刷新失败不阻塞决策(沿用原 ops 侧守卫语义,日志哨兵 [cw!] 保持)。
-        终态契约 §2.1:决策输入一律 self.gs/self.state 自取(零参)。"""
+        """备战黑板帧代次消费(备战入口与 pick 族入口共用):full → 全程刷新,view → 只刷派生视图,none → 读后复位即返回。
+        读后即复位 'none'(消费即清,防同帧重复刷新)。刷新失败不阻塞决策(日志哨兵 [cw!])。"""
         cls = self.gs.frame_class_prep
         if cls not in ('full', 'view'):
             return
@@ -271,12 +187,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
             log.warning('[cw!][strategy] 方向刷新异常(沿用旧方向): %s', e)
 
     def _consume_shop_direction_frame(self) -> None:
-        """商店黑板帧代次消费(decide_shop_action 入口)。
-
-        visit 首段 full 帧 → 刷新(键同只刷视图,视图源 = 商店入口帧 state);
-        续段 none 帧 → 保持首段值(= 旧 ``_target_seeded``「仅首段重估」语义)。
-        不捕获异常:与原 ops 侧 ``cw_op_buy_cards`` 首段直调的失败面一致
-        (无守卫)。终态契约 §2.1:决策输入一律 self.gs/self.state 自取。"""
+        """商店黑板帧代次消费(decide_shop_action 入口):visit 首段 full 帧 → 刷新,续段 none → 保持首段值(仅首段重估)。
+        不捕获异常(无守卫):失败面与执行侧首段直调一致。"""
         cls = self.gs.frame_class_shop
         if cls not in ('full', 'view'):
             return
@@ -286,25 +198,17 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         else:
             self._refresh_direction_views(self.gs, self.state)
 
-    # ===== pick 族(事件/选卡决策;判据单源 = 策略层 mandate_v1(投资两屏
-    # ===== /遭遇) / kernel cw_events/cw_comps(其余画面))=====
-    # 终态契约 §2.1/§2.2:入口零参(候选 = gs payload 槽;离屏 None =
-    # 观察层失约抛错,details §2.1 三分语义),输出 = 单一 CwAction——
-    # 选卡 = per-screen 子类型,刷新建议 = 三刷新动作(与选卡互斥单发,
-    # kernel 纯函数返回值由入口包装转动作,判据零触碰)。
+    # ===== pick 族(事件/选卡决策)=====
+    # 入口一律零参:候选 = gs payload 槽,离屏(None)抛错,禁静默按空候选决策;
+    # 输出恰一个动作,刷新建议与选卡互斥单发。
 
     #: invest 刷新建议同帧去重键(StrategyState.scratch 键,局级生命周期)。
     _INVEST_ADVICE_MEMO_KEY = 'cw4_flow_invest_advice_key'
 
     def _require_slot_options(self, slot: object, slot_name: str) -> list:
-        """payload 槽候选读口(黑板契约:进决策时 None = 观察层失约抛错,
-        禁静默按空候选决策;details §2.1)。
-
-        **选卡族失效触发集中调用点**(读数协议②失效族,criteria/shop_session.py 头注;
-        ):本读口 = 全部 pick 决策入口(三选一/二选一选卡族)共用
-        的候选槽读口,prep/shop 决策不经此口——任何选卡帧在此失效金位
-        账面(选中即失效实读,不枚举单项效果;刷新建议帧同样适用 = 保守侧,
-        多失效一拍的代价 = 下次实读锚定)。
+        """payload 槽候选读口,全部 pick 决策入口共用(prep/shop 决策不经此口):
+        候选为 None = 观察层失约,抛错,禁静默按空候选决策。
+        任何选卡帧在此失效金位账面(选中即失效实读),刷新建议帧同样适用(保守侧,代价 = 下次实读锚定)。
         """
         from sr_od.application.currency_war.strategies.impl.mandate_v1.criteria import (
             shop_session as _shop_sess,
@@ -331,32 +235,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
 
     def _decide_invest(self, kind: str, slot: object, slot_name: str,
                        pick_param_cls: type) -> CwActionPickInvestStrategyParam | CwActionPickInvestEnvParam | CwActionRefreshInvestCardsParam:
-        """投资策略/投资环境共用决策核(原 decide_invest 双相拆分)。
-        ``pick_param_cls`` = 屏别词表类(词表拆类后由各入口显式传入,
-        输出 = 该类实例)。
-        两轴判据单一源均在策略层(kind 分派;宪法五「衍生估值/评序归
-        策略层」;意向解析留 flow,三参同源直通):
-        - env → ``invest_env.decide``/``decide_pick``
-          (:meth:`_decide_invest_env_frame`;判据权威版本 = skill strategy/
-          28 号稿);
-        - strategy → ``invest_strategy.decide``/``decide_pick``
-          (:meth:`_decide_invest_strategy_frame`;判据权威版本 =
-          skill strategy/29_invest_strategy_screen.md)。
-        (用户裁定 2026-09-08「投资选卡优先经济、然后是终局阵容,
-        不为过渡阵容服务」):两轴对齐源均 = 意向状态 D*① 三参
-        (locked_comp/demoted_endgame/evicted 同源 ist)传入策略层;旧
-        ``target_comp`` 对 invest kind 不消费(P1 期它是过渡配方对物化的
-        伪阵容,适用范围错位;encounter 等 pick 族消费面不变,supply 已随
-        补给画面策略迁移同源改挂 ist——解析后传 comp 对象)。
-        选卡结果喂 CommitSignals——**建议帧跳过喂入、选卡帧保留**(喂入
-        面申报见 :meth:`_feed_invest_strategy_signals`;env 侧喂入已随环境
-        轴迁移删除)。
-        三闸点击链留 handler——闸全败帧 handler 同访问再调本入口取选卡:
-        同帧去重 memo(scratch 键 = (kind,候选元组))保证「建议帧首调发
-        建议、紧随重调落选卡后键清」——重入访问(新候选/同候选)恢复首调
-        语义。memo 命中的落选卡改调策略层 ``decide_pick`` 纯选卡口(decide
-        是纯函数,重调仍返建议;缺此口则建议帧三闸全败时 op round_fail,
-        现实可达路径)。
+        """投资策略/投资环境共用决策核,kind 分派;意向解析留本层,三参(locked_comp/demoted_endgame/evicted)同源直通策略层。
+        投资选卡优先经济、然后终局阵容,不为过渡阵容服务(target_comp 对 invest 不消费)。
+        同帧去重 memo(scratch 键 = (kind, 候选元组)):首调发建议,handler 三闸全败回退的重调落选卡并清键。
         """
         options = list(self._require_slot_options(slot, slot_name))
         # 入口内务(:pick 入口入触发面;消费最近一次备战黑板帧)
@@ -369,13 +250,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
     def _decide_invest_strategy_frame(self, options: list, pick_param_cls: type,
                                       ist: IntentionState,
                                       ) -> CwActionPickInvestStrategyParam | CwActionRefreshInvestCardsParam:
-        """投资策略轴决策(策略层单一源 = ``invest_strategy.decide``;判据
-        权威版本 = skill strategy/ 投资策略画面篇):纯值出口在此包装动作词表,
-        op handler 与观察写槽零改动。同帧去重 memo 语义与 env 侧同构
-        (键 = (kind,候选元组)):建议帧首调发逐卡刷新建议(slots = 策略层
-        动作集,与选卡互斥——旧 kernel 单一入口非互斥返回的语义分界),紧随
-        重调落选卡走 :func:`invest_strategy.decide_pick` 同一评分基线,
-        零选卡漂移。"""
+        """投资策略轴决策:判据 = invest_strategy.decide,纯值出口在此包装动作词表。
+        建议帧发逐卡刷新建议(slots = 策略层动作集,与选卡互斥单发);重调落选卡走 decide_pick 同一评分基线。"""
         out = invest_strategy.decide(
             options, self.gs,
             locked_comp=ist.locked_comp,
@@ -385,8 +261,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         memo_key = ('strategy', tuple(options))
         if isinstance(out, invest_strategy.StrategyRefreshSuggestion):
             if self.state.scratch.get(self._INVEST_ADVICE_MEMO_KEY) == memo_key:
-                # 同帧重调(handler 三闸全败回退)= 建议已发,落选卡并清键
-                #(键清 = 下一访问恢复首调建议语义)。
+                # 同帧重调(handler 三闸点击全败后回退)= 建议已发过,这里改落选卡并清键;
+                # 清键后下次访问恢复首调发建议语义。
                 self.state.scratch.pop(self._INVEST_ADVICE_MEMO_KEY, None)
                 out = invest_strategy.decide_pick(
                     options, self.gs,
@@ -400,28 +276,14 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                                                        reason=out.reason)
         # 选卡结果喂 CommitSignals(条件活遥测;建议帧不落此段)。
         self._feed_invest_strategy_signals(options)
-        # margin 拷入(词表动作字段通道,产物透传键契约 = strategy-telemetry
-        #键表:决策产物次名分量 → 动作实例,经 decision_payload 钩子
-        # 键 pick_margin 透传;建议帧不选卡,自然不拷)。
+        # margin 拷入动作字段:经 decision_payload 钩子按 pick_margin 透传;建议帧不选卡,不经过这里。
         return pick_param_cls(slot=out.slot, reason=out.reason,
                               margin=out.margin)
 
     def _feed_invest_strategy_signals(self, options: list) -> None:
-        """所选帧对各线的通道派生线分加分 → 阵容分贡献(纯遥测,
-        决策面零消费——投资源不参与证明自身的反自馈检查现状即合规)。
-        判读口径申报(29 号稿 §4 遥测条款:遥测流保持不断,
-        改读新派生函数):值 = 投资通道派生线分加分(cw_line_scales
-        数量级:实证升档 750/定义卡 500/强档 300/中档 150/flex 软档
-        30;批 2 起含顾问入商店通道中档),**非**旧 ``augment_affinity``
-        的 0..1 亲和权重——跨批判读勿混读两口径。喂入面申报(29 号稿
-        遥测条款):建议帧跳过喂入——常规建议帧被帧级门拦顶级卡
-        → 通道加分键喂入恒空,跳过即零漂移;E-豁免角例外 = 被禁顶级卡
-        不拦建议帧,该帧会喂入非空加分,跳过 = 纯遥测漂移(决策面零
-        消费、罕见角,如实申报)。词缀/boss 敌情分口径(批 2 申报):
-        本遥测**不含**词缀/boss 分量——那是敌方克制分(线分 LineScore
-        affix/boss 分量,读数经状态容器 enemy_affixes/plane_bosses 观察上报
-        自成遥测面),与投资源贡献不同源,判读勿并入本键。
-        best-effort:信号喂入失败不影响决策。"""
+        """所选帧对各线的通道派生线分加分 → 阵容分贡献(纯遥测,决策面零消费)。
+        值 = cw_line_scales 数量级(实证升档 750/定义卡 500/强档 300/中档 150/flex 软档 30),非旧 augment_affinity 的 0..1 亲和权重,勿混读;
+        不含词缀/boss 敌情分(另属敌方克制分遥测面)。best-effort:喂入失败不影响决策。"""
         try:
             from sr_od.application.currency_war.kernel.cw_invest_channels import (
                 strategy_line_bonuses,
@@ -445,13 +307,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
     def _decide_invest_env_frame(self, options: list, pick_param_cls: type,
                                  ist: IntentionState,
                                  ) -> CwActionPickInvestEnvParam | CwActionRefreshInvestCardsParam:
-        """投资环境轴决策(策略层单一源 = ``invest_env.decide``;判据权威版本
-        = skill strategy/28_invest_env_screen.md):纯值出口在此包装动作词表,
-        op handler 与观察写槽零改动。
-        同帧去重 memo 语义不变(键同策略轴结构 = (kind,候选元组)):
-        建议帧首调发建议——环境屏 = 整组重掷(单全局钮,handler 只消费
-        slots 真值哨兵,输出契约 = slots 全帧槽位);紧随重调落选卡——decide 是纯函数,再调仍返建议,落选卡走
-        :func:`invest_env.decide_pick` 同一评分基线,零选卡漂移。"""
+        """投资环境轴决策:判据 = invest_env.decide,纯值出口在此包装动作词表。
+        环境屏 = 整组重掷(单全局钮):建议帧 slots = 全帧槽位;重调落选卡走 decide_pick 同一评分基线。"""
         out = invest_env.decide(
             options, self.gs,
             locked_comp=ist.locked_comp,
@@ -461,8 +318,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         memo_key = ('env', tuple(options))
         if isinstance(out, invest_env.RefreshSuggestion):
             if self.state.scratch.get(self._INVEST_ADVICE_MEMO_KEY) == memo_key:
-                # 同帧重调(handler 刷新闸全败回退)= 建议已发,落选卡并清键
-                #(键清 = 下一访问恢复首调建议语义)。
+                # 同帧重调(handler 刷新点击全败后回退)= 建议已发过,这里改落选卡并清键;
+                # 清键后下次访问恢复首调发建议语义。
                 self.state.scratch.pop(self._INVEST_ADVICE_MEMO_KEY, None)
                 out = invest_env.decide_pick(
                     options, self.gs,
@@ -474,18 +331,13 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                 self.state.scratch[self._INVEST_ADVICE_MEMO_KEY] = memo_key
                 return CwActionRefreshInvestCardsParam(
                     slots=tuple(range(1, len(options) + 1)), reason=out.reason)
-        # margin 拷入(同策略轴侧,产物透传键契约 = strategy-telemetry §2)。
         return pick_param_cls(slot=out.slot, reason=out.reason,
                               margin=out.margin)
 
     def decide_supply(self) -> CwActionPickSupplyParam | CwActionRefreshSupplyParam:
-        """补给选装备/出钻(终态零参口;候选 = ``gs.supply`` payload)。
-        判据单一源 = 策略层 ``supply.decide``(三级字典序 钻>终局角色>
-        装备 + 刷新「三级全空才刷」,次数闸内嵌 decide;纯值出口在此包装
-        动作词表,op handler 与观察写槽零改动)。意向解析照 invest 兄弟
-        入口同源 ist:locked_comp 套名经 get_comp 解析(空串 = 未锁 None
-        无告警,解析失败 None + 告警哨兵,decide_box_card 同款)、
-        demoted_endgame 直通。"""
+        """补给选装备/出钻(零参口;候选 = gs.supply payload)。
+        判据 = 策略层 supply.decide:三级字典序 钻>终局角色>装备,三级全空才刷,次数闸内嵌 decide。
+        locked_comp 套名经 get_comp 解析:空串 = 未锁(None 无告警);解析失败 = None + 告警哨兵。"""
         options = self._require_slot_options(self.gs.supply,
                                              'supply').options
         self._consume_prep_direction_frame()   # 入口内务
@@ -497,8 +349,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                 # 注册表漂移:按未锁口径选卡(保守向——漏提权非错提权)
                 log.warning('[cw!][supply] locked_comp 解析失败(%s),'
                             '按未锁口径选卡', _ist.locked_comp)
-        # config 透传 = 补给第 2 级虚拟全局评估的随机流种子供给
-        #(统一让位优先级迭代 3.2;策略 seed 单一来源 = config.strategy_seed)。
+        # config 透传 = 给补给第 2 级虚拟全局评估供随机种子(种子来源 config.strategy_seed)。
         out = supply.decide(options, self.gs, locked_comp,
                             _ist.demoted_endgame, config=self.config)
         if isinstance(out, supply.SupplyRefreshSuggestion):
@@ -506,14 +357,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         return CwActionPickSupplyParam(slot=out.slot, reason=out.reason)
 
     def decide_encounter(self) -> CwActionPickEncounterParam | CwActionRefreshNodeOptionsParam:
-        """遭遇选档/分支刷新(终态零参口;候选 = ``gs.encounter`` payload)。
-        判据单一源 = 策略层 ``encounter_pick.decide``(能力态直通形:κ_S
-        三态 + 经验档层 + 奖励序数 tiebreak + 刷新阀;判据权威版本 =
-        skill strategy/31 号稿);刷新次数闸内嵌 decide(读
-        ``gs.encounter_refresh_left`` 剩余语义,用户裁定 2026-09-21,
-        全域规范 = op-layer.md §1.4;None = 未观察 → 不可刷 fail-closed),
-        不设 refresh_used 预计算。纯值出口在此包装动作词表,op handler
-        与观察写槽零改动(照 decide_supply 先例)。"""
+        """遭遇选档/分支刷新(零参口;候选 = gs.encounter payload)。判据 = 策略层 encounter_pick.decide。
+        刷新次数闸内嵌 decide,读 gs.encounter_refresh_left 剩余次数;None = 未观察 → 不可刷(fail-closed)。"""
         options = self._require_slot_options(self.gs.encounter,
                                              'encounter').options
         self._consume_prep_direction_frame()   # 入口内务
@@ -523,10 +368,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         return CwActionPickEncounterParam(slot=out.slot, reason=out.reason)
 
     def decide_chimera_select(self) -> CwActionPickChimeraParam | CwActionRefreshChimeraParam:
-        """奇兽花园招聘面板选奇美拉(终态零参口;候选 = 状态容器 ``chimera_opts``,名字 = 画面原文
-        不归一):委托 ``chimera_pick.decide``——档序 专属未持有 > 专属已持有(升星)> 其余 > 经济型 >
-        道具候选;最佳落低档且可刷且本节点未建议过 → 刷新建议(刷新即终结,同节点至多一次)。
-        候选空不可达(画面 op 守卫 fail 零盲发)。"""
+        """奇兽花园招聘面板选奇美拉(零参口;候选 = 状态容器 chimera_opts,名字 = 画面原文不归一)。
+        判据 = chimera_pick.decide:档序 专属未持有 > 专属已持有(升星) > 其余 > 经济型 > 道具候选;
+        最佳落低档且可刷且本节点未建议过 → 刷新建议(刷新即终结,同节点至多一次)。候选空不可达(画面 op 守卫零盲发)。"""
         options = self._require_slot_options(self.gs.chimera_opts,
                                              'chimera_opts')
         self._consume_prep_direction_frame()   # 入口内务
@@ -536,10 +380,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         return CwActionPickChimeraParam(slot=out.slot, reason=out.reason)
 
     def decide_dream_dance(self) -> CwActionSetDancePartnersParam:
-        """梦境交织共舞弹窗选舞伴(终态零参口;候选 = 状态容器 ``dream_dance_opts``,名字 = 画面原文
-        不归一):委托 ``dream_dance_pick.decide``——初版启发式「输出位 > 非输出,同档星高优先,
-        注册表查不到落最低档」;已选满(ready)→ 空选只确认;已选舞伴保留不换人。
-        候选空不可达(画面 op 守卫 fail 零盲发)。"""
+        """梦境交织共舞弹窗选舞伴(零参口;候选 = 状态容器 dream_dance_opts,名字 = 画面原文不归一)。
+        判据 = dream_dance_pick.decide:输出位 > 非输出,同档星高优先,注册表查不到落最低档;
+        已选满(ready)→ 空选只确认,已选舞伴保留不换人。候选空不可达(画面 op 守卫零盲发)。"""
         options = self._require_slot_options(self.gs.dream_dance_opts,
                                              'dream_dance_opts')
         self._consume_prep_direction_frame()   # 入口内务
@@ -547,11 +390,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         return CwActionSetDancePartnersParam(slots=out.slots, reason=out.reason)
 
     def decide_machinist_module(self) -> CwActionPickModuleParam:
-        """机心巧匠改装弹窗选模组(终态零参口;候选 = 状态容器 ``machinist_module_opts``,
-        名字/效果 = 画面原文不归一):委托 ``machinist_module_pick.decide``——初版启发式
-        「价格优先(角标漏读视同 0 价),同价取最左」;目标卡是否已选是画面事实
-        (``machinist_module_selected_slot``),由画面 op 按 need_select 比,不进策略。
-        候选空不可达(画面 op 守卫 fail 零盲发)。"""
+        """机心巧匠改装弹窗选模组(零参口;候选 = 状态容器 machinist_module_opts,名字/效果 = 画面原文不归一)。
+        判据 = machinist_module_pick.decide:价格优先(角标漏读视同 0 价),同价取最左。
+        目标卡是否已选是画面事实(machinist_module_selected_slot),由画面 op 按 need_select 比,不进策略。候选空不可达。"""
         options = self._require_slot_options(self.gs.machinist_module_opts,
                                              'machinist_module_opts')
         self._consume_prep_direction_frame()   # 入口内务
@@ -559,11 +400,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         return CwActionPickModuleParam(slot=out.slot, reason=out.reason)
 
     def decide_planner(self) -> CwActionPickPlannerParam:
-        """银狼策划事件(终态零参口;候选 = ``gs.planner_opts``;r104 用户定调:
-        接入策略模块由它定;委托 cw_events.decide_planner)。
-
-        升费卡打分含银狼线/在场判定(state.bench+deployed 的 char_id),
-        target_comp 决定银狼线加成。"""
+        """银狼策划事件(零参口;候选 = gs.planner_opts),判据委托 cw_events.decide_planner。
+        升费卡打分含银狼线/在场判定(state.bench+deployed 的 char_id),target_comp 决定银狼线加成。"""
         options = self._require_slot_options(self.gs.planner_opts,
                                              'planner_opts')
         self._consume_prep_direction_frame()   # 入口内务
@@ -572,19 +410,15 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         return CwActionPickPlannerParam(slot=pick.slot, reason=pick.reason)
 
     def decide_star_tome(self) -> CwActionPickStarTomeParam:
-        """星徽秘典四选一(终态零参口;候选 = ``gs.star_tome_opts``;r104 接入
-        策略模块;原 loop 内联 board 匹配迁此)。
-
-        打分:①target_comp.all_factions 命中(终局线需要的阵营星徽 = +40);
-        ②board 已有该阵营(板上已有=边际价值高,board 计数 ×8);
-        ③当前配方框架阵营命中(双轨期过渡配方需要,+15)。无命中 fallback slot=1。"""
+        """星徽秘典四选一(零参口;候选 = gs.star_tome_opts)。
+        打分:①target_comp.all_factions 命中 +40(终局线需要的阵营);②board 已有该阵营(板上已有 = 边际价值高,board 计数 ×8);
+        ③当前配方框架阵营命中 +15(双轨期过渡配方需要)。无命中 fallback slot=1。"""
         options = self._require_slot_options(self.gs.star_tome_opts,
                                              'star_tome_opts')
         self._consume_prep_direction_frame()   # 入口内务
         if not options:
             return CwActionPickStarTomeParam(slot=1)
-        # 过渡层方向阵营(换源:原读休眠键 transition_framework 的框架
-        # 阵营;现读过渡层活跃条目〔锁定条目/候选〕的档 0 键集)
+        # 过渡层方向阵营 = 过渡层活跃条目(锁定条目/候选)的档 0 键集。
         _fw_facs: set[str] = set()
         from sr_od.application.currency_war.kernel.cw_intention import (
             transition_active_entries,
@@ -612,14 +446,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         return CwActionPickStarTomeParam(slot=best_i + 1)
 
     def decide_box_card(self) -> CwActionPickBoxCardParam:
-        """武装箱/节点弹窗装备卡 4 选 1(终态零参口;候选 =
-        ``gs.box_card_names``;薄壳;打分机器单一源 = kernel/cw_equip_value.py)。
-        打分基准 = 意向状态 locked_comp 两态(get_comp 失败落未锁 +
-        日志哨兵,保守向);打分唯一住共享机器 ``pick_equipment``(序数
-        分档 + 近兑现 + 通用输出先验,单一源同上),本壳零打分实现。
-        库存账(同上单一源装备账口径):备用 ``gs.equips`` 现值(近兑现对数)+
-        部署位/备战席穿戴账(合计进总持有,需求守卫)。
-        无信息 fallback slot=1(机器 names 空契约)。"""
+        """武装箱/节点弹窗装备卡 4 选 1(零参口;候选 = gs.box_card_names)。打分唯一住共享机器 pick_equipment(kernel/cw_equip_value.py),本壳零打分。
+        打分基准 = 意向 locked_comp 两态(get_comp 失败落未锁 + 日志哨兵,保守向)。
+        库存账 = 备用 gs.equips 现值(近兑现对数)+ deployed/bench 穿戴账;无信息 fallback slot=1。"""
         names = self._require_slot_options(self.gs.box_card_names,
                                            'box_card_names')
         self._consume_prep_direction_frame()   # 入口内务
@@ -636,11 +465,10 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                             locked)
             else:
                 key_equips = list(comp.key_equips or ())
-        # 终态契约 §B:spare 库存打分源 = gs.equips(镜像停用)。
+        # spare 库存打分源 = gs.equips 现值(镜像已停用)。
         spare = list(self.gs.equips.value or [])
-        # 在身装备(game state 唯一消费口:策略禁读执行侧
-        # 簿记)—— deployed 单成员带
-        # equips,bench 槽位视图成员 = Unit(含 equips 透传)。
+        # 在身装备只从 game state 读(策略禁读执行侧簿记):
+        # deployed 成员带 equips,bench 槽位视图成员 = Unit(含 equips 透传)。
         from sr_od.application.currency_war.kernel.cw_game_state import (
             bench_units_of,
             deployed_rows_of,
@@ -659,18 +487,12 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
             owned_spare=spare,
             owned_total=spare + worn) + 1)
 
-    # ===== 判据并入 kernel 的新入口(本壳零打分实现,委托同构
-    # ===== decide_box_card 先例)=====
+    # ===== 判据并入 kernel 的新入口(本壳零打分,委托 kernel 同 decide_box_card)=====
 
     def decide_expert_invite(self) -> CwActionPickExpertInviteParam:
-        """专家邀请函选卡(终态零参口;候选 = ``gs.expert_invite`` 弹窗
-        载体(卡羁绊解析 + 板面羁绊计数,写端 = CwScreenExpertInvite);
-        判据单一源 = kernel ``choose_expert_index`` 三级语义原样(在场
-        浓度版),slot = 0 表现金为王,1..4 表卡位。
-
-        行为分叉申报:kernel 判据与 13_pick_family.md E9 在案规格(目标线
-        成员优先 → 池浓度)分叉,已登记待办:独立行为变更(迁移报告),本
-        入口保持实码行为、不擅自切规格。"""
+        """专家邀请函选卡(零参口;候选 = gs.expert_invite 弹窗载体:卡羁绊解析 + 板面羁绊计数,写端 = CwScreenExpertInvite)。
+        判据 = kernel choose_expert_index 三级语义原样(在场浓度版);slot = 0 表现金为王,1..4 表卡位。
+        kernel 判据与 13_pick_family.md E9 在案规格分叉,本入口保持实码行为,不擅自切规格。"""
         payload = self._require_slot_options(self.gs.expert_invite,
                                              'expert_invite')
         self._consume_prep_direction_frame()   # 入口内务
@@ -678,50 +500,23 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
             list(payload.card_bonds), dict(payload.board)))
 
     def decide_shop_action(self) -> Action:
-        """商店单动作决策接口(/2/5;升格入契约面;
-        终态零参口 §2.1:决策输入一律 self.gs/self.state/self.config)。
-
-        输入 = gs 状态容器(黑板契约结构化,设计件《商店黑板容器化方案》
-        入口观察/单动作逻辑态直写/状态副本写点);输出 = **恰一个
-        动作**,全函数永不 None——「无动作可做」由 ``CwActionCloseShopParam`` 恒可用
-        终结表达(决策 5/6)。决策本体 = ``mandate_v1/shop.
-        decide_shop_action``(选择序 = 决策本体候选扫描序,逐帧恰取一个
-        动作)。执行侧单动作循环逐帧调用本接口;sim/兼容路径走
-        :meth:`decide_shop_screen` 驱动器(同核循环化)。
-        观察帧缺失 = 观察层失约,抛错(禁静默按空态决策)。
-        入口内务 = 帧代次消费(:meth:`_consume_shop_direction_frame`;
-        方向刷新在决策读视图之前完成,内化位点)。
-        受限会话自限(分层依据 = flow/README.md §1 决策控制分层铁律):
-        决策本体产出唯一提案后,受限会话活跃帧(出战就绪 ∧ 金超利息线
-        派生标记,每帧现算 = bridge.launch_restricted_session_active)经
-        kernel ``launch_arbitration_gate`` 谓词检(与 flow 闸同源同参,零
-        判定数学复制)——拒 = 决策改发 ``CwActionCloseShopParam``(消费
-        终止非改试次优,金出口族红线 5),受阻分键 ``launch_arbitrage_
-        gate_blocked`` 落策略器状态 cw4_counters;非受限会话帧现行为逐位
-        不变。生产单动作循环与回放/序列驱动器同经本口,两面同源自限
-        (kernel 模块头「两面共用判定核」拓扑)。"""
+        """商店单动作决策接口:输入 = gs 状态容器,输出恰一个动作、永不 None——「无动作可做」由恒可用的 CwActionCloseShopParam 表达。
+        观察帧缺失(shop=None)= 观察层失约,抛错;受限会话活跃帧(出战就绪 ∧ 金超利息线)经 kernel launch_arbitration_gate 谓词检,
+        拒 = 改发 CwActionCloseShopParam(本动作不执行,不改试次优),受阻计数 launch_arbitrage_gate_blocked 落 cw4_counters。"""
         from sr_od.application.currency_war.strategies.impl.mandate_v1 import (
             shop,
         )
-        # 决策入口状态容器契约(设计件《商店黑板容器化方案》):
-        # 输入 = 状态容器单例,无二次快照;在屏前置 = ``gs.shop.value is not
-        # None`` 才可决策——离屏帧进决策 = 观察层失约同型抛错(黑板契约
-        # None 检查的状态容器等价物,「禁静默按空牌面决策」语义不变)。开店态
-        # OCR 失读窗 = 状态容器沿用上一开店牌面(喂入口失读不写),照旧决策、
-        # 执行侧核对兜底。
+        # 决策输入 = 状态容器单例,不做二次快照;shop 离屏(None)抛错,禁静默按空牌面决策。
+        # 开店态 OCR 失读窗:容器沿用上一开店牌面(喂入口失读不写),照旧决策,执行侧核对兜底。
         gs = self.gs
         if gs.shop.value is None:
             raise ValueError(
                 'decide_shop_action: 状态容器商店 payload 离屏(shop=None)'
                 '(黑板契约容器化:在屏前置 gs.shop.value is not None;'
                 'None=观察层失约,禁静默按空态决策)')
-        # 未观察门(观察态落状态容器字段,策略消费只走 game state):主域观察基准
-        # 主账未按屏幕真值锚定(接管/重置/账失效事件后,备战环 heavy 观察
-        # 尚未置位)时商店决策的关键输入(席面)不可信——返回恒可用终结
-        # CwActionCloseShopParam 交商店画面 op 执行收店,外循环全分支重判自然落回备战节点,heavy
-        # 观察完成锚定后再进店;店内不做任何原地重建(读屏重建出口已停用)。
-        # 判定单一源 = kernel cw_game_state.tracked_unobserved;跳过事件
-        # 留痕与连续跳过熔断在执行侧商店画面 op 的 CwActionCloseShopParam 出口。
+        # 未观察门:主账未按屏幕真值锚定(接管/重置/账失效后 heavy 观察未置位)时席面输入不可信,
+        # 发恒可用终结 CwActionCloseShopParam 收店,外循环重判落回备战节点,锚定完成后再进店;
+        # 店内不做原地重建。判定 = kernel cw_game_state.tracked_unobserved。
         from sr_od.application.currency_war.kernel.cw_game_state import (
             tracked_unobserved,
         )
@@ -731,20 +526,15 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
             return CwActionCloseShopParam()
         # 入口刷新先于镜像/决策(方向视图 = 本帧语境;内化位点)
         self._consume_shop_direction_frame()
-        # v3_b_t 逐帧镜像写者(纯遥测,零行为面;口径与边界见
-        # write_shop_mirrors docstring。旧 v3_form_score 已随口径
-        # 替换停用,历史账本只读)。写位 = 决策核入口 = 生产单
-        # 动作循环与序列驱动器(decide_shop_screen)共同必经点。
+        # v3_b_t 逐帧镜像写者(纯遥测,零行为面;口径与边界见 write_shop_mirrors docstring);
+        # 写位 = 决策核入口,生产单动作循环与序列驱动器共同必经点。
         self.write_shop_mirrors(gs, self.state)
-        # 决策本体宿主 = gs(state_of(gs) → 同源挂接策略器状态;
-        # game_state_of(gs) 本体直通——经 self.state 传递会让 kernel 侧
-        # game_state_of 解析到一次性空状态容器,禁)。
+        # 决策本体宿主传 gs:state_of(gs) 同源挂接策略器状态;
+        # 传 self.state 会让 kernel 侧 game_state_of 解析到一次性空状态容器,禁。
         action = shop.decide_shop_action(gs, gs, self.config,
                                          registry=self.registry)
-        # 动作发出帧受限消费·策略侧自限(launch 仲裁段退役后的策略侧落地,
-        # 22 号稿 §1 第 9 步 受限商店访问帧语义——自限先拦,闸永不触拒,行为逐位一致)。标记
-        # 派生与谓词皆 kernel 单一源直调;金读 = 状态容器读口 gold_of,与 flow
-        # 闸闭包同帧同值(决策与检之间零动作,期望态无推进)。
+        # 动作发出帧受限消费·策略侧自限:标记派生与谓词都直调 kernel,零复制;
+        # 金读走状态容器读口 gold_of,与 flow 闸同帧同值(决策与检之间零动作)。
         from sr_od.application.currency_war.kernel.cw_launch_arbitrage import (
             KEY_GATE_BLOCKS,
             launch_arbitration_gate,
@@ -757,11 +547,8 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         _ok, _why = launch_arbitration_gate(action, gold_of(gs), gs)
         if _ok:
             return action
-        # 拒 = 消费终止:本动作不执行,决策改发 CloseShop 收访问(评估序
-        # 不变、不跳过高位改试低位 = 金出口族红线 5 逐位平移,非改试次优)。
-        # 受阻遥测分键 = kernel 常量 KEY_GATE_BLOCKS(写入 cw4_counters,
-        # 闸停用后本写点为唯一写点,
-        # 分键宿主随拒拍落 strategy_state)。
+        # 拒 = 消费终止:本动作不执行,改发 CloseShop 收访问,不改试次优动作。
+        # 受阻计数按 kernel 常量 KEY_GATE_BLOCKS 计入 cw4_counters。
         _ct = getattr(self.state, 'cw4_counters', None)
         if isinstance(_ct, dict):
             _ct[KEY_GATE_BLOCKS] = _ct.get(KEY_GATE_BLOCKS, 0) + 1
@@ -770,17 +557,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
     def decide_shop_screen(self, session: StrategySession | None = None,
                            config: CurrencyWarConfig | None = None
                            ) -> list[Action]:
-        """商店序列兼容驱动器(缺省实现;降格出 ABC;形参 = 兼容宿主
-        (回放/序列测试调用面照旧传),决策已零参化,本体不消费)。
-
-        回放/既有序列测试消费(生产执行侧走单动作循环):逐帧调
-        :meth:`decide_shop_action`(单动作核,帧代次消费在核入口)+ 逐动作
-        直调上报函数推进期望态(kernel/cw_action_report 函数族;零
-        simulate 前瞻消费),终结动作(CwActionRefreshShopParam)截停、
-        ``CwActionCloseShopParam`` 收尾不入序列。本缺省 = 通用
-        循环(不绑 mandate 判据);mandate 特有记账(已买件/段序号/续段
-        token)在 ``MandateV1Strategy.decide_shop_screen`` 覆写。观察帧
-        缺失 = 观察层失约,抛错。"""
+        """商店序列兼容驱动器(回放/序列测试消费;生产执行侧走单动作循环)。形参 = 兼容宿主,本体不消费。
+        逐帧调 decide_shop_action + 逐动作直调上报函数推进期望态;RefreshShop 截停,CloseShop 收尾不入序列;观察帧缺失抛错。
+        mandate 特有记账(已买件/段序号/续段 token)在 MandateV1Strategy.decide_shop_screen 覆写。"""
         from sr_od.application.currency_war.kernel import cw_vocab as cw_state
         from sr_od.application.currency_war.kernel.cw_action_report.buy_card import (
             report_action_buy_card_param,
@@ -797,12 +576,9 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
         from sr_od.application.currency_war.kernel.cw_game_state import (
             ChannelSig,
         )
-        # 驱动器同路(设计件 §2.2-3):决策读状态容器单例 + 期望态
-        # 推进 = 逐动作直调上报函数(动作 op 重组:快照三件组已内聚
-        # 买牌上报,双抄写段停用);逐域期望态由投影测试钉住
-        # (cw_action_report/test_<动作>.py 按被测方法拆分,测试 M1)。
-        # 帧缺失 = 状态容器离屏 =
-        # 观察层失约同型抛错(在屏前置)。
+        # 驱动器同路:决策读状态容器单例,期望态推进 = 逐动作直调上报函数;
+        # 逐域期望态由投影测试钉住(cw_action_report/test_<动作>.py)。
+        # 帧缺失 = 状态容器离屏,同型抛错。
         gs = self.gs
         if gs.shop.value is None:
             raise ValueError(
@@ -814,13 +590,10 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
                           group_id=f'act:CwFlowStrategy@{gs.write_seq + 1}')
 
         def _report(a) -> None:
-            """逐动作直调上报函数(上报函数族分支;离线驱动无落地门,k 判据
-            与生产执行侧 merge_buy_k 同源派生,禁按动作对象预估的第二实现)。"""
+            """逐动作直调上报(离线驱动无落地门);k 判据与生产执行侧 merge_buy_k 同源派生,禁按动作对象预估第二实现。"""
             if isinstance(a, cw_state.CwActionBuyCardParam):
-                # 满席才评多买(状态容器 kind 口逐槽占用;与旧「槽表全占用」
-                # 形态逐位等价——刻意不走 bench_is_full,其随 BenchView.
-                # capacity 走,节省工位改写帧读数不同,本驱动器改形不改
-                # 语义;bench 未观察 = 不满 = 单买,零漂移)。
+                # 满席才评多买:按状态容器 kind 逐槽占用判满,刻意不走 bench_is_full
+                # (其随 BenchView.capacity 走,读数不同);bench 未观察 = 不满 = 单买。
                 _k = 1
                 from sr_od.application.currency_war.kernel.cw_game_state import (
                     slot_occupies,
@@ -855,7 +628,7 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
 
         out: list[Action] = []
         for _ in range(512):   # 防御上界:决策循环不收敛 = 策略器 bug 响亮暴露
-            a = self.decide_shop_action()   # 零参单动作核(终态契约 §2.1)
+            a = self.decide_shop_action()
             if isinstance(a, cw_state.CwActionCloseShopParam):
                 return out
             out.append(a)
