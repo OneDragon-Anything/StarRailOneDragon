@@ -1,25 +1,8 @@
-"""语料抽取器(旧流 decisions/outcomes → 训练样本行;sim-power-model §8-1)。
-
-canonical 口径单一源 = sim-power-model §5.1(join 键/快照规则/去重与
-降级/坏局排除/标签);特征算术 = 同包 :mod:`features`(双侧同源,本模
-块只做行适配)。产物落 ``.debug/currency_war/sim_power_model_v1/
-extraction/``(gitignored 区),零主流程副作用;本模块仅在显式运行
-(``python -m ...corpus_extract``)时读遥测与写产物,import 无副作用。
-
-三铁律落点(sim-power-model §1):
-- 铁律 2(sim 永不进训练集)= 三道防线:①目录守卫(源目录禁在
-  sim 批根下,先例 = 已停用 Δ池生成器 ``_assert_guards``);②具名
-  文件白名单(许可集恰为各源目录的 ``decisions.jsonl``/``
-  outcomes.jsonl`` 两个解析后绝对路径,禁目录级 glob——同目录旁路
-  .jsonl 众多,glob 会双计/卷脏数据,权威版本 §8-1);③run 级隔离
-  (``fake_``/``sim_`` 前缀规则 + 显式事故名单,run 粒度拦「进错目录
-  的 run」,先例同 Δ池生成器)。
-- 铁律 3(HP 不入胜负模型)= 训练样本行零 HP 字段;HP 量只进幅度
-  样本表(幅度层,供直方估计,不回喂胜负模型;sim-power-model §6.1)。
-
-产物头部 = 源指纹(输入文件集 sha256 + 抽取器版本)+ 三数重钉
-(战斗类结局/有标签/胜事件)+ 丢弃分桶(source×位面)+ MNAR 缺失率
-+ target_comp 覆盖率与值域构成 + 许可集普查记录。
+"""语料抽取器:旧流 decisions/outcomes → 训练样本行;canonical 口径权威 = sim-power-model,特征算术在同包 features。
+产物落 .debug/currency_war/sim_power_model_v1/extraction/(gitignored);仅显式运行时读遥测写产物,import 无副作用。
+铁律 2「sim 永不进训练集」三道防线:目录守卫 + 具名文件白名单(禁目录级 glob)+ run 级隔离(fake_/sim_ 前缀 + 显式名单)。
+铁律 3「HP 不入胜负模型」:训练样本行零 HP 字段,HP 量只进幅度样本表(供直方估计,不回喂胜负模型)。
+产物头部 = 源指纹(文件集 sha256 + 抽取器版本)+ 三数重钉 + 丢弃分桶 + MNAR 缺失率 + target_comp 覆盖率 + 许可集普查记录。
 """
 from __future__ import annotations
 
@@ -51,47 +34,36 @@ from sr_od.application.currency_war.telemetry.cw_replay_reader import (
 )
 
 #: 抽取器版本(产物头部指纹域;特征/口径语义变更时递增)。
-#: v2 = required-deployed-retirement:final_form_progress 特征语义变更
-#: (点名件折条源 = 定义件/core 统一表达式;含 best_line argmax 的
-#: core_star_depth 连带漂移)——语料需按新版本重建。
+#: v2 = required-deployed-retirement 口径(final_form_progress 特征语义已变),语料需按此版本重建。
 EXTRACTOR_VERSION: str = 'v2'
 
-#: 产物默认落点(gitignored 区;sim-power-model §8-1 指定)。
+#: 产物默认落点(gitignored 区)。
 DEFAULT_OUT_DIR: Path = (get_project_root() / '.debug' / 'currency_war'
                          / 'sim_power_model_v1' / 'extraction')
 
-#: 默认许可源 = 已核实实机流根(待盘点候选经普查裁定
-#: sim 后不进许可集,裁定记录随产物)。
+#: 默认许可源 = 已核实实机流根(普查后不进许可集的候选,裁定记录随产物)。
 DEFAULT_LICENSE_DIRS: tuple[Path, ...] = (LIVE_DIR,)
 
-#: 具名文件白名单(许可集恰为各源目录下这两个文件;权威版本 §8-1)。
+#: 具名文件白名单:许可集恰为各源目录下这两个文件。
 LICENSED_BASENAMES: frozenset[str] = frozenset(
     {'decisions.jsonl', 'outcomes.jsonl'})
 
-#: run 隔离·前缀规则(类别级;先例 = 已停用 Δ池生成器
-#: QUARANTINED_RUN_PREFIXES,考古走 git 历史)。消费统一走
-#: :func:`run_quarantine_reason`,禁散写 startswith 判断。
+#: run 隔离前缀规则(类别级);消费统一走 run_quarantine_reason,禁散写 startswith 判断。
 QUARANTINED_RUN_PREFIXES: dict[str, str] = {
-    # 假游戏/调试注入局:行内数值是造数非屏面观测,入训练集 =
-    # 「用编造的对局训练真实策略模型」;前缀规则按类别拦截,不逐例登记。
+    # 假游戏/调试注入局:行内数值是造数非屏面观测,入训练集等于用编造对局训练真实模型。
     'fake_': '假游戏/调试注入局(非真实对局观测)',
-    # sim 批 run(sim 批以批目录名为 run_id 前缀,目录形如
-    # sim_<stamp>_n..._s...):sim 产出进训练集 = 「sim 校准 sim」
-    # 自中毒回路(sim-power-model 铁律 2)。
+    # sim 批 run:run_id 以批目录名为前缀(目录形如 sim_<stamp>_n..._s...);sim 产出进训练集 = 「sim 校准 sim」自中毒。
     'sim_': 'sim 批 run(铁律 2:sim 永不进训练集)',
 }
 
-#: run 隔离·显式名单(个例级事故局;按当期事故局记录重建,先例 =
-#: Δ池生成器时代 QUARANTINED_RUNS。双进程写竞争事故局来自旧遥测根,
-#: 保留条目防历史文件回流许可集)。
+#: run 隔离显式名单(个例级事故局);旧遥测根的双进程写竞争事故局保留条目,防历史文件回流许可集。
 QUARANTINED_RUNS: dict[str, str] = {
     'run_20260822_185613': '双进程写竞争事故局(局55)',
     'run_20260822_191028': '双进程写竞争事故局(局56/57 重启交错)',
 }
 
-#: outcomes source 档次(权威版本 §5.1-4:带标签行内按 source 档次,
-#: 小值优先):'' 与缺失(旧 schema 真值)> loss_page(败页回填)>
-#: 其余回填族。
+#: outcomes source 档次(带标签行内按 source 档次,小值优先):
+#: '' 与缺失 = 旧 schema 真值 > loss_page(败页回填) > 其余回填族。
 _SOURCE_TIER: dict[str, int] = {'': 0, 'loss_page': 1}
 
 
@@ -101,9 +73,8 @@ def source_tier(source: str | None) -> int:
 
 
 def run_quarantine_reason(run_id: object) -> str | None:
-    """run 隔离判据单一源:前缀规则优先(类别级),显式名单兜底。
-
-    返回隔离原因(命中,不入训练集)或 None(放行)。"""
+    """run 隔离判据统一入口:前缀规则优先(类别级),显式名单兜底。
+    返回隔离原因(命中即不入训练集)或 None(放行)。"""
     rid = run_id if isinstance(run_id, str) else ''
     for prefix, reason in QUARANTINED_RUN_PREFIXES.items():
         if rid.startswith(prefix):
@@ -111,24 +82,13 @@ def run_quarantine_reason(run_id: object) -> str | None:
     return QUARANTINED_RUNS.get(rid)
 
 
-# ===== 输入守卫(解析后路径精确相等断言;先例 = 权威版本 §8-1)=====
+# ===== 输入守卫 =====
 
 def assert_input_guards(license_dirs: list[Path] | tuple[Path, ...],
                         sim_root: Path | None = None) -> dict[Path, dict[str, Path]]:
-    """输入守卫:逐许可目录断言两文件解析后路径,返回许可路径集。
-
-    三道断言(全部按 ``Path.resolve()`` 后比较,防符号链/相对段穿透
-    文件名检查):
-    1. 目录守卫:源目录不得等于 sim 批根、不得位于其下(sim 批回灌 =
-      自中毒回路,先例 = Δ池生成器 ``_assert_guards``);
-    2. 具名白名单:许可集恰为 ``{dir}/decisions.jsonl`` 与
-      ``{dir}/outcomes.jsonl``,调用方传入的其他文件名一律拒绝;
-    3. 路径存在性由读端处理(缺文件 = 空流,规范读端语义),守卫只辖
-      「名字与位置」。
-
-    :param sim_root: sim 批根(默认取 :data:`SIM_ROOT`;测试经 monkeypatch
-        换桩,禁在测试中触真实 .debug)。
-    :raises RuntimeError: 任一断言失败(响亮失败,不静默收窄)。
+    """输入守卫:逐许可目录断言 decisions/outcomes 两文件的解析后路径(全部 Path.resolve() 后比较,防符号链/相对段穿透),返回许可路径集。
+    三道断言:源目录不得等于/位于 sim 批根下(防 sim 批回灌自中毒);文件名白名单,传入其他文件名一律拒;路径存在性归读端(缺文件 = 空流)。
+    任一断言失败抛 RuntimeError(响亮失败);sim_root 默认取 SIM_ROOT,测试经 monkeypatch 换桩,禁触真实 .debug。
     """
     resolved_root = (sim_root or SIM_ROOT).resolve()
     licensed: dict[Path, dict[str, Path]] = {}
@@ -168,12 +128,8 @@ def _sha256_of(path: Path) -> str:
 
 def load_licensed_corpus(license_dirs: list[Path] | tuple[Path, ...],
                          sim_root: Path | None = None) -> list[CorpusInput]:
-    """守卫后载入各许可目录两流(规范读端;缺文件 = 空流)。
-
-    行保留裸 dict 形态(规范读端类型化对象经 ``asdict`` 还原——读端
-    负责缺字段/未知键归一,管线按 ``.get`` 宽容读历史行形态);源指纹
-    = 逐文件 sha256 + 原始行数(守卫在指纹之前——被守卫拒收的目录不
-    产生指纹)。"""
+    """守卫后载入各许可目录两流,缺文件 = 空流;行保留裸 dict 形态,管线按 .get 宽容读历史行形态。
+    源指纹 = 逐文件 sha256 + 原始行数;守卫在指纹之前,被拒收的目录不产生指纹。"""
     licensed = assert_input_guards(license_dirs, sim_root)
     out: list[CorpusInput] = []
     for src, files in licensed.items():
@@ -197,9 +153,7 @@ def load_licensed_corpus(license_dirs: list[Path] | tuple[Path, ...],
 
 def source_fingerprint(inputs: list[CorpusInput]) -> dict[str, Any]:
     """产物头部源指纹:抽取器版本 + 逐文件哈希/行数 + 组合哈希。
-
-    组合哈希 = 按「路径:哈希」行排序后拼接再 sha256(输入文件集哈希;
-    防同目录旁路文件/映射漂移两类静默污染,权威版本 §5.1 末条)。"""
+    组合哈希 = 按「路径:哈希」行排序后拼接再 sha256(输入文件集哈希,防同目录旁路文件/映射漂移两类静默污染)。"""
     entries = [
         {'dir': str(inp.dir_path), 'file': name,
          'sha256': inp.file_sha256.get(name, ''),
@@ -217,11 +171,10 @@ def source_fingerprint(inputs: list[CorpusInput]) -> dict[str, Any]:
     }
 
 
-# ===== canonical 对齐(权威版本 §5.1)=====
+# ===== canonical 对齐 =====
 
 def _join_key(row: dict[str, Any]) -> tuple[str, int, int]:
-    """三元 join 键 (run_id, plane, round_num)(round_num 按位面重置,
-    两段键会跨位面撞——权威版本 §5.1-1)。"""
+    """三元 join 键 (run_id, plane, round_num);round_num 按位面重置,两段键会跨位面撞。"""
     return (str(row.get('run_id') or ''), int(row.get('plane') or 0),
             int(row.get('round_num') or 0))
 
@@ -244,17 +197,9 @@ class CanonicalAlignment:
 
 def canonical_align(outcome_rows: list[dict[str, Any]],
                     quarantine_counts: dict[str, int]) -> CanonicalAlignment:
-    """outcomes 行 → 逐键权威 outcome(权威版本 §5.1-4 去重与降级)。
-
-    规则(逐键):
-    1. 剔除 recovered 行(schema 注释明言「训练侧可剔」);
-    2. 带标签行优先(killed≠None 的行存在时只在其中选——晚行 None 会
-       系统性覆盖早行标签,且丢的偏向负局);
-    3. 带标签行内按 source 档次('' /缺失 > loss_page > 其余回填族);
-    4. 同档并行取 ts 最新(ISO 字符串字典序 = 时序;并列取流内后行,
-       append-only 下即后写);
-    5. 全行 killed=None 才丢标签(降级自然吸收:优先档行 None 而低档行
-       有标签时低档行胜出,挽回数单列披露)。
+    """outcomes 行 → 逐键权威 outcome(去重与降级):先剔 recovered 行;存在 killed≠None 的行则只在带标签行中选
+    (晚行 None 会系统性覆盖早行标签,且丢的偏向负局);带标签行内按 source 档次,同档取 ts 最新(并列取流内后行)。
+    仅当该键全部行 killed=None 才丢标签(降级自然吸收,挽回数单列披露)。
     """
     by_key: dict[tuple[str, int, int], list[tuple[int, dict[str, Any]]]] = (
         defaultdict(list))
@@ -304,9 +249,8 @@ def canonical_align(outcome_rows: list[dict[str, Any]],
 def align_decisions_snapshots(
     decision_rows: list[dict[str, Any]],
 ) -> tuple[dict[tuple[str, int, int], dict[str, Any]], int]:
-    """decisions 行 → (逐键末帧快照, 隔离行数)(权威版本 §5.1-3:快照 = 该键
-    最后一帧,不问帧的 node_type——持卡改节点局恰是最会改节点的局,
-    按帧类型过滤 = 选择偏差)。"""
+    """decisions 行 → (逐键末帧快照, 隔离行数):快照 = 该键最后一帧,不按帧 node_type 过滤
+    (持卡改节点的局恰是最会改节点的局,按帧类型过滤 = 选择偏差)。"""
     by_key: dict[tuple[str, int, int], tuple[int, dict[str, Any]]] = {}
     quarantined = 0
     for idx, row in enumerate(decision_rows):
@@ -320,10 +264,8 @@ def align_decisions_snapshots(
 # ===== 训练样本行与幅度样本表 =====
 
 def is_censored_hp(hp_after: int) -> bool:
-    """删失判定单一口径:hp_after ∈ {0,1} 即删失。
-
-    伤害被血量吸收——归零行与首保底剩 1 行均属截断观测(真实采样值
-    ≥ 观测值);偶然落在 {0,1} 的未截断行会被误标,误标率如实披露。
+    """删失判定统一口径:hp_after ∈ {0,1} 即删失(伤害被血量吸收——归零行与首保底剩 1 行均属截断观测,真实采样值 ≥ 观测值)。
+    偶然落在 {0,1} 的未截断行会被误标,误标率如实披露。
     """
     return int(hp_after) in (0, 1)
 
@@ -380,8 +322,7 @@ def extract_training_corpus(
             continue
         battle_keys += 1
         battle_rows += align.key_row_counts.get(key, 1)
-        # source 族标签:'' = 旧 schema 真值族(设计期敏感性表口径
-        # 「真值行」;规范读端保证键在场且缺省 '');None 防御同 ''。
+        # source 族标签:'' = 旧 schema 真值族;None 防御同 ''。
         src_family = str(outcome.get('source') or '')
         mnar[src_family]['keys'] += 1
 
@@ -395,8 +336,7 @@ def extract_training_corpus(
         if killed is None:
             keys_no_label += 1
             drop(outcome, 'no_label_key')
-            # MNAR 缺失率只计「标签缺失」键(无帧丢弃是另一类丢弃,
-            # 不混入缺失率分母语义;权威版本 §5.1 敏感性表口径)。
+            # MNAR 缺失率只计「标签缺失」键;无帧丢弃是另一类丢弃,不进缺失率分母。
             mnar[src_family]['missing'] += 1
             continue
 
@@ -479,11 +419,8 @@ _TRANSITION_LABEL_PREFIX = '过渡配方·'
 
 
 def target_comp_stats(decision_rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """顶层 target_comp 覆盖率与值域构成(两族 + 其他逐值披露)。
-
-    覆盖率 = 非空行数 / 总行数;值域两族 = 注册套名(COMP_LIBRARY
-    注册名)/ 组合标签(「过渡配方·」前缀);两族都不命中 = 其他
-    (逐值计数,不猜归类)。"""
+    """顶层 target_comp 覆盖率与值域构成:覆盖率 = 非空行数 / 总行数。
+    值域两族 = 注册套名(COMP_LIBRARY 注册名)/ 组合标签(「过渡配方·」前缀);两族都不命中 = 其他,逐值计数不猜归类。"""
     comp_names = {c.name for c in COMP_LIBRARY}
     total = 0
     non_null = 0
@@ -526,15 +463,12 @@ def target_comp_stats(decision_rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-# ===== 许可集普查(逐目录 source 裁定)=====
+# ===== 许可集普查 =====
 
 def survey_directory(dir_path: Path) -> dict[str, Any]:
-    """单目录普查证据(首尾行 run_id/ts/schema 指纹;缺文件如实标注)。
-
-    裁定规则(证据 → source):run_id 带 ``sim_`` 前缀 = sim 批;
-    state 子键含 ``board_factions`` = sim 批(该键名仅见于 sim 批产物,
-    );两证皆无 = 实机。拿不准(证据缺失/矛盾)→ 标
-    pending 并给证据。本函数是运行时普查工具,只读不写。"""
+    """单目录普查证据:首尾行 run_id/ts/schema 指纹,缺文件如实标注。
+    裁定规则:run_id 带 sim_ 前缀 = sim 批;state 子键含 board_factions = sim 批(该键名仅见于 sim 批产物);两证皆无 = 实机;证据缺失/矛盾 → 标 pending 并给证据。
+    运行时普查工具,只读不写。"""
     dec_path = dir_path / 'decisions.jsonl'
     out_path = dir_path / 'outcomes.jsonl'
     evidence: dict[str, Any] = {
@@ -583,10 +517,8 @@ def adjudicate_source(evidence: dict[str, Any]) -> str:
 
 
 def build_survey_record() -> dict[str, Any]:
-    """许可集普查记录(sim-power-model §8-1 第①步;运行时读候选目录证据)。
-
-    覆盖面:已核实实机(live)/ 待盘点候选(p3_ab 4 目录 + gs1 smoke
-    2 目录)/ 默认排除面(sim 批根逐文件计数,铁律 2)。"""
+    """许可集普查记录(运行时读候选目录证据)。
+    覆盖面:已核实实机 / 待盘点候选(p3_ab 4 目录 + gs1 smoke 2 目录)/ 默认排除面(sim 批根逐文件计数)。"""
     root = get_project_root()
     candidates = [
         root / '.debug' / 'currency_war' / 'p3_ab' / 'ab_base_head',
@@ -650,8 +582,7 @@ def write_artifacts(result: dict[str, Any], out_dir: Path,
 
 
 def post_quarantine_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """行集的 run 隔离过滤(统计口径单一入口;run_extraction 的
-    target_comp 统计传隔离后行 = 抽取语料口径)。"""
+    """行集的 run 隔离过滤统一入口;run_extraction 的 target_comp 统计传隔离后行(抽取语料口径)。"""
     return [r for r in rows
             if run_quarantine_reason(r.get('run_id')) is None]
 

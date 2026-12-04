@@ -1,24 +1,8 @@
-"""金路径观察生成器 + 档名注册表(sim-design.md §3.1/§6.4)。
-
-生成器 = 「sim 状态副本 → 屏契约观察产物」的直译:从状态副本真值(状态容器
-``GameState`` + 后端画面状态机运行时)填 ``CwScreenXxxObs`` 结构体,
-零截图零识别。**写通道铁律**:产物必须经 ``kernel/cw_screen_report/``
-同名上报函数落状态容器(与实机观察上报同一条写通道);观察口径(字段
-映射/归一化/缺省语义)单一源在 report 消费端,生成器只产数据。
-
-**注册表键 = screen_info 档名(唯一)**;子态不设独立键——同档名子态
-(晶矿子态 / wait_one_one 变体 / 整店锁)由该档名生成器按状态机子态
-内部分派出对应观察产物。金路径档名清单(权威 =
-``sim-design.md`` §3.1):备战(含晶矿子态、wait_one_one 变体)、商店、
-battle_wait(战斗结算窗)、补给、投资环境、投资策略、简报、boss 简报、
-位面过渡、遭遇、开箱、planner。**非金路径屏不出注册表**:
-后端状态机呈现未注册屏时 ``observe`` = :class:`LookupError` 具名响错
-(防静默失真——sim 不会走到的屏出现观察请求 = 调用点接错或适用范围外屏,
-响亮暴露而非产空产物)。
-
-合成坐标约定:实机观察产物里的点击坐标(x/y 中心等)在 sim 状态副本无
-画面语义,生成器以「下标派生的合成值」填充(身份键用途,同后端呈现
-写点 ``(i+1)*10`` 形);决策面只消费名字/选项载荷,不消费坐标。
+"""金路径观察生成器 + 档名注册表:生成器把状态副本真值直译成 CwScreenXxxObs,零截图零识别。
+产物必须经 kernel/cw_screen_report 同名上报函数落状态容器(与实机观察同一写通道);生成器只产数据,观察口径在 report 消费端。
+注册表键 = screen_info 档名;同档名子态(晶矿/wait_one_one/整店锁)由该生成器内部分派,不设独立键。
+未注册档名 observe 直接抛 LookupError(防静默失真——sim 走不到的屏出现观察请求 = 调用点接错,响亮暴露)。
+点击坐标等画面语义 sim 无,以下标派生合成值填充;决策面只消费名字/选项载荷,不消费坐标。
 """
 from __future__ import annotations
 
@@ -102,8 +86,7 @@ if TYPE_CHECKING:
     _GenFn = Callable[[SimBackend], object]
     _ReportFn = Callable[[GameState, object], None]
 
-#: 金路径档名清单(sim-design.md §3.1 权威口径的代码镜像;
-#: 注册表覆盖核对测试消费 = 清单逐行有生成器)。
+#: 金路径档名清单(每一项都有对应生成器,测试按清单逐行核对)
 GOLDEN_PATH_SCREEN_NAMES: tuple[str, ...] = (
     SCREEN_PREP,              # 备战(含晶矿子态、wait_one_one 变体)
     SCREEN_SHOP,              # 商店
@@ -120,9 +103,8 @@ GOLDEN_PATH_SCREEN_NAMES: tuple[str, ...] = (
 )
 
 
-# ============================================================ 生成器群
-# (逐屏一函数:状态副本真值 → CwScreenXxxObs;screen 识别域载体恒 None
-#  ——sim 无帧,消费面禁读该域。)
+# ===== 生成器群 =====
+# 逐屏一函数:状态副本真值 → CwScreenXxxObs;screen 识别域恒 None(sim 无帧,禁读该域)
 
 
 def _node_pos_or_default(backend: SimBackend) -> tuple[int, int, str]:
@@ -134,22 +116,9 @@ def _node_pos_or_default(backend: SimBackend) -> tuple[int, int, str]:
 
 
 def gen_prep(backend: SimBackend) -> CwScreenPrepObs:
-    """备战档生成器(晶矿子态 / wait_one_one 变体按 ``_sub`` 内部分派)。
-
-    - 控制信号(sim-design.md §3:状态机已知商店开合与 overlay 呈现态):
-      ``shop_open`` = 商店模态在场(状态机真值,观察备战时恒 False——
-      模态在场则档名为开商店,非本生成器覆盖);``event_overlay`` = overlay
-      呈现态(同理由,备战档在场 = 无 overlay 压顶,恒 None);
-      ``substate`` = 备战子态可读性标注(ore / wait_one_one / 常规)。
-    - ``front_occupied``/``back_occupied`` = live 观察链的识别交叉核对轻
-      字段(方法内即弃消费),sim 产物不挂(零识别面)。
-    - ``node_path_chain`` = None 诚实缺位:节点行读 = 实机画面识别域,
-      sim 状态副本无此识别面。sim 合成口写链裁剪为不写——sim 决策的
-      node.kind 消费不经链,写与不写零行为差;由此 node_path/
-      node_path_baseline 在 sim 恒空、chain_diff 结构性恒空、sim 档案
-      零 chain_diff 行(如实申报的边界,非缺陷;引擎中途改写建模落地时
-      恢复合成写链,届时合成单元 TokenCell 填 channel='none'、
-      icon_dist 与 boss_good 留空,evidence 恒带 sim:synthesized)。
+    """备战档生成器,晶矿子态/wait_one_one 变体按 _sub 内部分派。
+    shop_open 恒 False、event_overlay 恒 None(商店模态或 overlay 在场时档名就不是备战,轮不到本生成器);
+    node_path_chain 恒 None(node 行读是实机识别域,sim 无此面),node_path/chain_diff 随之恒空。
     """
     sub = backend._sub
     if sub == PREP_SUB_WAIT_ONE_ONE:
@@ -167,12 +136,8 @@ def gen_prep(backend: SimBackend) -> CwScreenPrepObs:
 
 
 def gen_shop(backend: SimBackend) -> CwScreenShopObs:
-    """商店档生成器(入口回执镜像域,状态容器真值直填)。
-
-    gold/hp/level/board 全部状态容器现值;``shop`` = 状态容器 ShopPayload.cards
-    (遗留读牌列表形态的 sim 承载,kind 三态槽直透);``*_readable``/
-    ``hp_trusted`` = True(sim 状态容器即状态副本真值,无 OCR 失读维度);plane/
-    round/node_type 自状态容器节点键。
+    """商店档生成器:gold/hp/level/board 全为状态容器现值;shop = ShopPayload.cards(读牌列表形态,kind 三态槽直透)。
+    *_readable/hp_trusted 恒 True(状态副本即真值,无 OCR 失读);plane/round/node_type 自状态容器节点键。
     """
     gs = backend.gs
     plane, round_num, node_kind = _node_pos_or_default(backend)
@@ -213,9 +178,8 @@ def gen_supply(backend: SimBackend) -> CwScreenSupplyNodeObs:
 
 
 def gen_invest_env(backend: SimBackend) -> CwScreenInvestEnvObs:
-    """投资环境档生成器(候选名自状态容器 opts 槽;x = 下标派生合成值;整组
-    刷新剩余自状态容器现读——环境屏呈现写点落 1,重掷状态副本侧分支落 0;未呈现态
-    None = report 跳写,2026-10-19 用户裁定批接入呈现)。"""
+    """投资环境档生成器:候选名自状态容器 opts 槽;x 为下标派生合成值;整组刷新剩余取状态容器现读。
+    未呈现态写 None = report 侧跳写。"""
     names = list(backend.gs.invest_env_opts.value or [])
     left = backend.gs.env_refresh_left.value
     return CwScreenInvestEnvObs(
@@ -226,10 +190,8 @@ def gen_invest_env(backend: SimBackend) -> CwScreenInvestEnvObs:
 
 
 def gen_invest_strategy(backend: SimBackend) -> CwScreenInvestStrategyObs:
-    """投资策略档生成器(候选名自状态容器 opts 槽;逐卡刷新剩余自状态容器按槽名
-    现读——可刷新窗由后端授权簿记判定,联席额外槽等不可刷新窗 = 空
-    refresh_slots(report 逐槽跳写);键缺 = None 元素 = op 闸无授权失败
-    安全。2026-10-19 用户裁定批接入呈现)。"""
+    """投资策略档生成器:候选名自状态容器 opts 槽;逐卡刷新剩余按槽名现读,不可刷新窗(联席额外槽等)= 空 refresh_slots(report 逐槽跳写)。
+    键缺 = None 元素 = op 闸无授权失败安全。"""
     names = list(backend.gs.invest_strategy_opts.value or [])
     left_map = dict(backend.gs.strategy_refresh_left.value or {})
     refresh_slots = ([(int(left_map[n]), (i + 1) * 10, 20)
@@ -301,8 +263,7 @@ def gen_planner(backend: SimBackend) -> CwScreenPlannerObs:
 
 # ============================================================ 注册表
 
-#: 档名 → (生成器,同名上报函数)。(生成器只产数据,落状态容器 =
-#: 上报函数单一源;两者成对注册 = 写通道铁律的注册表形态。)
+#: 档名 → (生成器, 同名上报函数);生成器只产数据,写状态容器只走上报函数
 _REGISTRY: dict[str, tuple[Callable[[SimBackend], object],
                            Callable[[object, object], None]]] = {
     SCREEN_PREP: (gen_prep, report_screen_prep_obs),
@@ -329,13 +290,9 @@ def registered_screens() -> tuple[str, ...]:
 
 
 def observe_screen(backend: SimBackend, screen_name: str) -> object:
-    """注册表分派:档名 → 生成器产物经同名上报函数落状态容器并返回。
-
-    未注册档名 = :class:`LookupError` 具名响错(状态机呈现未注册屏 =
-    sim 适用范围外/调用点接错,防静默失真;sim-design.md §3 锁)。判定基准 =
-    注册表键集,非「当前呈现屏匹配」——观察请求与呈现屏错位由流程侧
-    visible 门承接(且 wait_one_one 惰性完成会在问询间隙合法翻屏,
-    身份断言会误伤)。
+    """注册表分派:档名 → 生成器产物经同名上报函数落状态容器并返回;未注册档名抛 LookupError(防静默失真)。
+    判定基准 = 注册表键集,不匹配当前呈现屏——观察请求与呈现屏错位由流程侧 visible 门承接
+    (wait_one_one 惰性完成会在问询间隙合法翻屏,身份断言会误伤)。
     """
     entry = _REGISTRY.get(screen_name)
     if entry is None:
