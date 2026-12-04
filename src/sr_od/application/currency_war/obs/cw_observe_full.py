@@ -1,29 +1,8 @@
 """货币战争备战画面「认一遍」的读法:从一张截图读出全部读数,交给底层函数去上报。
-
-底层函数 = ``operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen``。bot 的画面 op 和
-MCP 的画面观察器调的都是它:它先调本模块认一遍,再按认到的读数写对局状态。本模块只管认,不写对局
-状态——唯一的例外是 ``read_game_state``:它本来就是「认数字 + 上报」一体,这里原样调用。
-
-本模块的三个函数:
-
-- :func:`read_prep_frame_light`:轻段。商店开没开、事件浮层;调用方要的话连晶矿和前后排占用一起读。
-- :func:`read_prep_frame`:认一遍,返回 :class:`PrepFrameReading`(这一帧的全部读数)。哪几段并行见函数说明。
-- :func:`prep_extras_of`:把读数拼成给 agent 看的结果(``analyze_screen`` 返回的 ``extras``)。
-
-并行段里的线程规矩(改并行段之前先看):
-
-1. 文字识别只在主线程调。文字识别服务的缓存没有锁。
-2. 证据图、留证行、停机只在主线程。帧来源(实时 / 历史)和「正在 MCP 写状态的路上」这两个标记是
-   随线程走的上下文变量,新开的线程里拿到的是缺省值(实时)。进了工作线程的函数不能看这些标记,
-   也不能停机、落盘、留证。普通日志可以在工作线程里打(记录器自己带锁)。
-3. 放线程里做的只有纯计算的函数:认角色、认穿戴装备(它的日志攒着回主线程写)、找标记(晶矿、前后排
-   占用、武装箱)、认图标和图案的五处。读文字的四处(节点行、惊喜盒、开拓商店横幅、幻月游戏面板)和
-   数字类读数(它写状态)留在主线程。
-4. 认前排、算后排格数、认后排有先后:算后排格数要带上「多一格」的角色信号(前排有没有饮月召唤的腾荒),
-   必须在认完前排之后(画面上多出的那一格在不在,算格数的那一步自己看);认后排按算出来的档读,必须在
-   算完之后。备战席和这两个谁先谁后都行(漏斗的「上帧结果」按排分开记,备战席对前排没有数据依赖)。
-5. 后排格数一帧只算一次,三处共用:认后排角色、认后排穿戴装备、交给写状态的格数。算的那一次在并行段之前
-   (主线程);有对局上下文时它用的等级是状态里上一帧的值(状态里的等级由数字类读数更新,那一步排在它后面)。
+底层函数 = ``operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen``,bot 的画面 op 和 MCP 的画面观察器都调它。
+本模块只管认,不写对局状态——唯一例外 ``read_game_state``:「认数字 + 上报」一体,原样调用。
+线程规矩:文字识别只在主线程调(缓存没有锁);进工作线程的只有纯计算函数,不能留证、停机、读帧来源标记。
+认前排 → 算后排格数 → 认后排有先后(后排格数要带前排「多一格」信号,一帧只算一次、三处共用)。
 """
 from __future__ import annotations
 
@@ -134,16 +113,11 @@ PREP_READ_PARALLEL: bool = True
 
 @dataclass(frozen=True)
 class PrepFrameLight:
-    """轻段读数。调用方不要的几项留空(None),由 :func:`read_prep_frame` 在并行段补读。
-
-    Attributes:
-        ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``;留空 = 还没读。
-        shop_open: 商店开着吗(框架认不认得出「货币战争-备战-开商店」画面)。
-        event_overlay: 挡操作的事件浮层在场时是哪一个(浮层注册表里的 bail 标签);没有 → None。
-        front_occupied: 前排哪几格有人(看像素)。槽号 = 画面建档「前排-N」的 N(1 基,画面物理槽位);
-            取值时机 = 本帧现读。留空 = 还没读。
-        back_occupied: 后排哪几格有人。槽号 = 画面建档「后排-N」按 N 升序的位置(1 基,不是档位前缀里的
-            物理槽号);取值时机 = 本帧现读。留空 = 还没读。
+    """轻段读数。调用方不要的几项留空(None),由 :func:`read_prep_frame` 在并行段补读,留空 = 还没读。
+    ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``;shop_open: 商店开着吗;event_overlay: 在场的事件浮层(浮层注册表里的 bail 标签),没有 → None。
+    front_occupied: 前排哪几格有人;槽号 = 画面建档「前排-N」的 N(1 基,画面物理槽位)。
+    back_occupied: 后排哪几格有人;槽号 = 画面建档「后排-N」按 N 升序的位置(1 基,不是档位前缀里的物理槽号)。
+    取值时机都是本帧现读。
     """
 
     ores_raw: list | None = None
@@ -163,21 +137,15 @@ def _row_occupied(ctx: SrContext, screen: MatLike, prefix: str) -> frozenset[int
 def read_prep_frame_light(ctx: SrContext, screen: MatLike, *,
                           marks: bool = True, is_screen: IsScreen) -> PrepFrameLight:
     """轻段读数:商店开没开、事件浮层;``marks`` 为真时连晶矿和前后排占用一起读。
-
-    商店开没开 = 框架认不认得出「货币战争-备战-开商店」画面;哪个事件浮层在场 =
-    注册表里各 decision 画面按各自画面档的全部识别标志认(frame identity),与外循环
-    阶段一身份分发同一判法。
-
-    :param marks: 晶矿和前后排占用要不要在这里读。只做轻段的调用方传真;做重段的调用方传假,
-        这三样留给 :func:`read_prep_frame` 的并行段去读,主线程不花这段时间。
+    商店开没开 = 框架认不认得出「货币战争-备战-开商店」画面。:param marks: 只做轻段的调用方传真;做重段的传假,这三样留给 :func:`read_prep_frame` 的并行段去读,主线程不花这段时间。
     :param is_screen: 「这帧是不是某个画面」的判定,见 :data:`IsScreen`。
     """
     from sr_od.application.currency_war.kernel.cw_overlay_registry import (
         derive_decision,
     )
     shop_open = is_screen(screen, SHOP_SCREEN_NAME)
-    # 事件浮层(挡操作:deploy/equip 全灭):各 decision overlay 是全屏顶层弹窗,单帧识别标志
-    # 互斥,先命中哪个即哪个在场;任一在场的外层行为相同(即刻 bail 交外环 handler)。
+    # 事件浮层:全屏顶层弹窗,在场时 deploy/equip 全被挡;识别标志互斥,先命中哪个即哪个在场,
+    # 任一浮层在场的处理相同:立刻交给外层循环处理。
     event_overlay: str | None = None
     for spec in derive_decision():
         if is_screen(screen, spec.screen_name):
@@ -274,12 +242,8 @@ class PrepFrameReading:
 def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], ...],
                    *, parallel: bool) -> tuple[Any, list[Any]]:
     """编排一段「同时做」的活:``main_job`` 在调用线程里做,``jobs`` 各开一个线程同时做,全部做完一起交回。
-
-    ``parallel`` 为假 = 不开线程:``main_job`` 先做,``jobs`` 按传入顺序顺着做。关掉并行以后读数应当和
-    并行完全相同(对拍用)。
-
-    ``main_job`` 抛了异常也要等工作线程做完再往外抛:线程里的函数还拿着这一帧的上下文,不能扔下不管。
-    工作线程里的异常,等全部收完以后在调用线程里重新抛出;调用线程自己也出了异常时,线程里的异常只记日志。
+    ``parallel`` 为假 = 不开线程:``main_job`` 先做,``jobs`` 按传入顺序顺着做,读数和并行完全相同(对拍用)。
+    ``main_job`` 抛了异常也要等工作线程做完再往外抛;工作线程的异常等全部收完后在调用线程重抛,调用线程自己也出了异常时,线程异常只记日志。
     """
     if not parallel:
         return main_job(), [job() for job in jobs]
@@ -349,9 +313,7 @@ def owned_names_of(hits: list[EquipHit]) -> list[str]:
 
 
 def _owned_dual_key_of(hits: list[EquipHit]) -> tuple[list[str], dict]:
-    """装备栏读数 → ``(名单, 坐标伴随域)``。
-
-    条目序 = 识别命中序,即发出面「同名多条按出现序游标消费」的出现序口径;只在这里派生一次。
+    """装备栏读数 → ``(名单, 坐标伴随域)``。条目序 = 识别命中序,只在这里派生一次。
     名单和坐标不带角标和「只能给谁装备」:这两样只给 agent 看(``prep_extras_of``),不进对局状态。
     """
     names = owned_names_of(hits)
@@ -364,14 +326,9 @@ def _owned_dual_key_of(hits: list[EquipHit]) -> tuple[list[str], dict]:
 
 def read_owned_equips_dual_key(ctx: SrContext,
                                frame: MatLike) -> tuple[list[str], dict] | None:
-    """装备栏 owned **双键**→ ``(名单, 坐标伴随域)`` | None。
-
-    消费方 = MCP 直调刷新原语 ``CwEquipInventoryRefresh``(operations/tools/cw_equip_inventory_refresh.py)。
-    备战画面的观察走 :func:`read_prep_frame`,它记下原始读数 ``owned_hits``,名单和坐标从那一份派生。
-
-    Returns:
-        ``(names, xy)``;``None`` = 识别域未就绪(装备模板库未加载 / screen_info 区域-道具装备 缺失,
-        原因记警告日志),消费方按 None 走「不写保现值」守卫(宁缺勿造)。
+    """装备栏 owned 双键 → ``(名单, 坐标伴随域)`` | None。备战画面的观察走 :func:`read_prep_frame`,名单和坐标从它记下的原始读数 ``owned_hits`` 派生。
+    ``None`` = 识别域未就绪(装备模板库未加载 / screen_info 缺「区域-道具装备」,原因记警告日志)。
+    消费方按 None 走「不写保现值」守卫(宁缺勿造)。
     """
     hits = read_owned_equips_hits(ctx, frame)
     return None if hits is None else _owned_dual_key_of(hits)
@@ -379,11 +336,9 @@ def read_owned_equips_dual_key(ctx: SrContext,
 
 def _read_synthesis_overlay(ctx: SrContext, frame: MatLike, equip_grays: dict | None,
                             shop_open: bool) -> tuple[str | None, dict | None]:
-    """合成确认浮层 → ``(状态, 读数)``:在场 ``'present'``(带读数)/ 不在场 ``'none'``(常量
-    ``cw_synthesis_overlay_obs.STATE_PRESENT`` / ``STATE_ABSENT``)/ None 本帧给不出。
-
-    给不出的两种情况:商店开着(右侧装备栏被面板挡着,不读);读不准——按钮模板或搜索矩形取不到(识别函数
-    这时会抛异常),或者按钮候选配不成对、有歧义。给不出时不当成「不在场」,调用方看到 None 就知道这个读数没有。
+    """合成确认浮层 → ``(状态, 读数)``:在场 ``'present'``(带读数)/ 不在场 ``'none'``(常量 ``cw_synthesis_overlay_obs.STATE_PRESENT`` / ``STATE_ABSENT``)/ None 本帧给不出。
+    给不出的两种情况:商店开着(右侧装备栏被面板挡着,不读);读不准——按钮模板或搜索矩形取不到(识别函数这时会抛异常),或者按钮候选配不成对、有歧义。
+    给不出时不当成「不在场」:调用方看到 None 就知道这个读数没有。
     """
     if shop_open or equip_grays is None:
         return None, None
@@ -431,20 +386,14 @@ def _rows_n(front: list, back: list) -> int:
 
 
 # ===== 认一遍的几组读法 =====
-# 下面四个函数各认一组东西,谁也不依赖另一组的结果。前三个是纯计算,可以放线程里做;
-# 最后一个要读文字,只能在主线程调(线程规矩见模块说明)。
 
 @dataclass
 class UnitRows:
     """认角色的结果。
-
-    Attributes:
-        bench_hits: 备战席的命中 ``[(槽号, 角色)]``。槽号 = 画面建档「备战栏-N」的 N(1 基,画面物理槽位)。
-        front_hits: 前排的命中。槽号 = 画面建档「前排-N」的 N(1 基)。
-        back_hits: 后排的命中。槽号 = 后排档位前缀里的物理槽号(1 基)。
-        back_slots: 后排格数解析时顺带的槽位表 ``[(槽号, 矩形)]``;没解析 → None。
-
-        前排不在这段里认:认完前排才能算后排格数,所以前排由调用方在主线程认好传进来。
+    bench_hits: 备战席的命中 ``[(槽号, 角色)]``,槽号 = 画面建档「备战栏-N」的 N(1 基,画面物理槽位)。
+    front_hits: 前排的命中,槽号 = 画面建档「前排-N」的 N(1 基)。back_hits: 后排的命中,槽号 = 后排档位前缀里的物理槽号(1 基)。
+    back_slots: 后排格数解析时顺带的槽位表 ``[(槽号, 矩形)]``,没解析 → None。
+    前排不在这段里认:认完前排才能算后排格数,所以前排由调用方在主线程认好传进来。
     """
 
     bench_hits: list = field(default_factory=list)
@@ -457,12 +406,9 @@ def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: d
                        session: StrategySession | None, *,
                        read_deployed: bool = True,
                        front_hits: list | None = None) -> UnitRows:
-    """认角色:备战席 → 后排。纯计算。
-
-    两步在同一个线程里顺着做(三层漏斗的状态挂在局会话上)。前排不在这里认:认完前排才能算
-    后排格数,所以前排由调用方在主线程认好,经 ``front_hits`` 传进来、原样放进结果。
-    头像模板没加载 → 全空。``read_deployed`` 为假(商店开着:棋盘缩小挪位,备战档的前排、后排槽位
-    区域对不上卡片,读出来的不可靠)时只认备战席,不认前排和后排。
+    """认角色:备战席 → 后排,纯计算,两步在同一个线程里顺着做。前排不在这里认:认完前排才能算后排格数,前排由调用方在主线程认好、经 ``front_hits`` 传进来,原样放进结果。
+    头像模板没加载 → 全空。
+    ``read_deployed`` 为假(商店开着:棋盘缩小挪位,备战档的前排、后排槽位区域对不上卡片,读出来的不可靠)时只认备战席,不认前排和后排。
     """
     if templates is None:
         return UnitRows()
@@ -477,12 +423,8 @@ def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: d
 @dataclass
 class FrameMarks:
     """找标记的结果。
-
-    Attributes:
-        ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``。
-        front_occupied: 前排哪几格有人(槽号口径同 :class:`PrepFrameLight`)。
-        back_occupied: 后排哪几格有人。
-        armory_boxes: 备战栏里的武装箱 ``[(槽号, 中心点, 箱型名)]``。
+    ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``;front_occupied / back_occupied: 前 / 后排哪几格有人,槽号口径同 :class:`PrepFrameLight`。
+    armory_boxes: 备战栏里的武装箱 ``[(槽号, 中心点, 箱型名)]``。
     """
 
     ores_raw: list | None = None
@@ -492,10 +434,8 @@ class FrameMarks:
 
 
 def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight) -> FrameMarks:
-    """找标记:晶矿、前后排占用、备战栏里的武装箱。轻段已经读过的晶矿和占用不再读。纯计算。
-
-    商店开着时不读晶矿和前后排占用(奖励区被商店牌行盖住,检出的会是商品图标;棋盘缩小挪位,
-    前后排的占用判定点落空),返回空,只认备战栏武装箱。
+    """找标记:晶矿、前后排占用、备战栏里的武装箱;轻段已经读过的晶矿和占用不再读。纯计算。
+    商店开着时不读晶矿和前后排占用(奖励区被商店牌行盖住、棋盘缩小挪位使占用判定点落空),返回空,只认备战栏武装箱。
     """
     if light.shop_open:
         return FrameMarks(
@@ -515,12 +455,9 @@ def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight) -> F
 
 def read_worn_row(ctx: SrContext, frame: MatLike, equip_grays: Any, row: str, prefix: str,
                   n: int | None, logs: list[EquippedLog]) -> dict:
-    """认一排角色穿戴的装备 → ``{(排, 槽号): [件名]}``。纯计算。
-
-    :param row: ``'front'`` / ``'back'``,只用来拼结果的键。
-    :param prefix: 这一排槽位在画面建档里的前缀(如 ``'前排'``、``'后排7槽'``)。
-    :param n: 这一排的格数;前缀或格数为空(后排格数没认出来)= 这一排不采集,返回空。
-    :param logs: 这一带认到的关注日志和证据图原料攒在这里,由调用方回到主线程按攒的顺序写。
+    """认一排角色穿戴的装备 → ``{(排, 槽号): [件名]}``。纯计算。:param row: ``'front'`` / ``'back'``,只用来拼结果的键。
+    :param prefix: 这一排槽位在画面建档里的前缀(如 ``'前排'``、``'后排7槽'``)。:param n: 这一排的格数;前缀或格数为空 = 这一排不采集,返回空。
+    :param logs: 认到的关注日志和证据图原料攒在这里,由调用方回到主线程按攒的顺序写。
     """
     occupied: dict = {}
     if not prefix or not n:
@@ -547,11 +484,9 @@ class IconSignals:
 
 def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
                       shop_open: bool) -> IconSignals:
-    """认图标和图案的几处读数:合成确认浮层、右侧装备栏、主角光环光标、合成特效窗、
-    欢愉横幅、奇兽花园横幅(纯 CV 半)。纯计算。
-
-    商店开着时,右侧装备栏、合成确认浮层、主角光环光标和奇兽花园横幅均被商店面板遮挡,
-    不读(返回 None)。合成确认浮层所需的装备栏灰度模板未加载时也返回 None。
+    """认图标和图案的几处读数:合成确认浮层、右侧装备栏、主角光环光标、合成特效窗、欢愉横幅、奇兽花园横幅(纯 CV 半)。纯计算。
+    商店开着时,右侧装备栏、合成确认浮层、主角光环光标和奇兽花园横幅均被商店面板遮挡,不读(返回 None)。
+    合成确认浮层所需的装备栏灰度模板未加载时也返回 None。
     """
     synthesis_state, synthesis_reading = _read_synthesis_overlay(ctx, frame, equip_grays, shop_open)
     owned_cells = None if shop_open else read_owned_equips_cells(ctx, frame)
@@ -579,9 +514,8 @@ class TextSignals:
 def read_text_signals(ctx: SrContext, frame: MatLike,
                       session: StrategySession | None, *,
                       shop_open: bool = False) -> TextSignals:
-    """读文字的几处读数:节点行(当前节点的名字)、惊喜盒(角标上的数字)、开拓商店横幅、幻月游戏面板。
-
-    要读文字,只能在主线程调。商店开着时顶部节点行被商店面板挡住,不读(返回 None)。
+    """读文字的几处读数:节点行(当前节点的名字)、惊喜盒(角标上的数字)、开拓商店横幅、幻月游戏面板。要读文字,只能在主线程调。
+    商店开着时顶部节点行被商店面板挡住,不读(返回 None)。
     惊喜盒只在对局里认;检测出错按「这一帧没有」处理,观察链不断。
     """
     giftbox: tuple = ()
@@ -601,54 +535,18 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
                     find_area: FindArea, light: PrepFrameLight,
                     reread_frame: Callable[[], MatLike] | None = None,
                     parallel: bool | None = None) -> PrepFrameReading:
-    """认一遍:一张备战画面截图 → 这一帧的全部读数。全项目只有 ``observe_prep_screen`` 调它
-    (轻段 :func:`read_prep_frame_light` 之外的那一层)。
-
-    编排(哪几段同时做、为什么这样排):
-
-    1. 主线程先做准备:金币首读(起探针,记下读数和时刻)、取头像模板、认前排、算后排格数(要读文字、
-       会留证、会写状态;算的时候带上「多一格」的角色信号「前排有没有饮月召唤的腾荒」,所以排在认前排
-       之后;画面上多出的那一格在不在,算格数时顺带看)、取装备模板。
-       认出来的 ``front_hits`` 和算出来的 ``layout`` 给认角色那一段用。
-    2. 三路同时做,直到全部做完:
-       - 一个线程认角色(:func:`identify_unit_rows`:备战席 → 后排;前排主线程已经认好了)。
-       - 一个线程认图标和图案(:func:`read_frame_marks` 找晶矿、前后排占用、武装箱;
-         :func:`read_worn_row` 认前排穿戴的装备;:func:`read_icon_signals` 认右侧装备栏等五处)。
-       - 主线程:数字类读数 ``read_game_state``(读文字、写状态,它自己上报;商店开着且金币读到 0 时
-         重截重读,调用方给了 ``reread_frame`` 才做)→ 认后排穿戴的装备(后排格数用第 1 步算好的那一
-         份,一帧只算一次)→ :func:`read_text_signals` 读文字的四处。
-       数字类读数里有等金币数字稳定的时间,这段时间里两个线程在照常认。
-    3. 主线程收尾:按「前排先、后排后」写出穿戴装备的日志;备战席和上阵两排「认完以后的处理」(停机钩子、
-       留证、自检);找「备战席已满」横幅、认溢出位角色。
-
-    关掉并行(``parallel`` 为假)时三路顺着做:主线程那一路先做。
-
-    商店开着时(``light.shop_open``)只认没被面板影响的部分:备战席、武装箱、左侧横幅,加上数字类读数里
-    开店阶段的几项(``read_game_state`` 传 ``phase=PHASE_PREP_SHOP_OPEN``,和商店画面 op 的入口观察是
-    同一份字段)。前排、后排、前后排穿戴的装备、右侧装备栏、晶矿、前后排占用、节点行、主角光环光标、
-    奇兽花园横幅都不读:棋盘缩小挪位,备战档的槽位区域对不上卡片;右侧装备栏、奖励区、节点行被面板
-    盖住(哪些键因此不给 agent 看,见 :data:`_SHOP_OPEN_OMIT_KEYS`)。
-
-    :param session: 对局会话。有它,认角色先比这一局见过的角色、比不中再对全库;没有就对全库。
-        后排格数的公式要用的等级也看它:有对局上下文时取状态里的,没有时读画面上的。
-        商店关着、头像模板加载了的帧,前排在这里认(主线程);否则前排命中是空表。
-    :param find_area: 按画面档找区域的判定(同 :func:`read_prep_frame_light`)。
-    :param light: 轻段读数(商店开没开、事件浮层已经读过的不重读)。
-    :param reread_frame: 重新截图的函数(返回 RGB 画面);None = 金币读到 0 也不重读。
-    :param parallel: 并行段开不开。缺省跟模块常量 :data:`PREP_READ_PARALLEL`。
+    """认一遍:一张备战画面截图 → 这一帧的全部读数。全项目只有 ``observe_prep_screen`` 调它;编排与线程规矩见模块 docstring。
+    商店开着时(``light.shop_open``)只认没被面板影响的部分:备战席、武装箱、左侧横幅,加开店阶段的数字类读数;前排、后排、穿戴装备、右侧装备栏、晶矿、占用、节点行、光环光标、奇兽花园横幅都不读(省掉的 extras 键见 :data:`_SHOP_OPEN_OMIT_KEYS`)。
+    :param session: 有它认角色先比这一局见过的角色、比不中再对全库,后排格数的等级取状态里的。:param reread_frame: None = 金币读到 0 也不重读。:param parallel: 缺省跟 :data:`PREP_READ_PARALLEL`。
     """
     use_parallel = PREP_READ_PARALLEL if parallel is None else parallel
     shop_open = light.shop_open
     screen_name = SHOP_SCREEN_NAME if shop_open else SCREEN_NAME
 
     gold_probe = start_gold_probe(ctx, frame)
-    # 商店开着时棋盘缩小挪位、右侧装备栏被面板占着:不认前排、后排和穿戴装备,也就用不着后排格数和
-    # 装备模板(下面两项留空);数字类读数走开店阶段(只读面板开着的画面上读得到的几项,和商店画面 op
-    # 的入口观察是同一份字段)。
-    # 商店关着时,后排格数的公式要用等级。有对局上下文时取状态里的等级(状态里的等级由数字类读数更新,
-    # 这一步排在它前面,取到的是上一帧的值;bot 的画面 op 一直是这样)。没有对局上下文时状态里没有等级,
-    # 读画面上的:位面和轮次先读,等级读不到时按它们估。不读的话公式算不出差值,后排只能靠像素实测
-    # 那一路,实测给不出数的帧上会按 6 格去认,第 7 格以后的角色就丢了。
+    # 商店关着时后排格数的公式要用等级:有对局上下文取状态里的等级,拿到的是上一帧的值
+    # (状态等级由数字类读数更新,取值排在更新之前);没有对局上下文就读画面上的(位面和轮次先读,读不到按它们估)。
+    # 不读的话公式算不出差值,后排靠像素实测;实测给不出数的帧按 6 格认,第 7 格以后的角色就丢了。
     layout_level: int | None = None
     layout: dict = {}
     front_hits: list = []
@@ -659,9 +557,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
             layout_plane, layout_round = read_phase_round(ctx, frame)
             layout_level = read_level(ctx, frame, layout_plane, layout_round)
             layout_trusted = None
-        # 头像模板没加载就不认前排(命中空表 → 「多一格」的角色信号按 0 算),后排格数照常算:它读
-        # 团队规模上限和等级、看画面上多出的那一格,不依赖头像模板。不算的话后排格数是空,后排穿戴
-        # 装备跟着丢。
+        # 头像模板没加载就不认前排(命中空表 → 「多一格」的角色信号按 0 算);后排格数照常算:
+        # 它读团队规模上限和等级,不依赖头像模板。不算的话后排格数是空,后排穿戴装备跟着丢。
         if templates is not None:
             front_hits = identify_front_row(ctx, frame, templates, session=session)
         layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted,
@@ -678,8 +575,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
             gold_probe=gold_probe)
         gold_reread = False
         if receipt.gold == 0 and reread_frame is not None and shop_open:
-            # 重读 = 重新截图,换进来的是 0.3 到 0.9 秒之后的另一帧,整份数字读数一并替换;
-            # 只在商店开着时做(关店时金币读数不可信,重读只是白付时间和识别)。
+            # 重读换进来的是 0.3 到 0.9 秒之后的另一帧,整份数字读数一并替换;只在商店开着时做
+            # (关店时金币读数不可信,重读只是白付时间和识别)。
             for _ in range(3):
                 time.sleep(0.3)
                 try:
@@ -718,9 +615,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
 
     if not shop_open:
         write_equipped_logs(front_logs + back_logs)
-    # 奇兽花园横幅收尾(主线程):文字半以 CV 半的 board_ok 为门(横幅不在场的帧零
-    # OCR 付出;商店开着两半都不读,chimera_garden_cv 已是 None),合成函数 = 唯一
-    # 判定点(obs/cw_chimera_banner_obs 模块说明)。
+    # 奇兽花园横幅收尾:文字半以 CV 半的 board_ok 为门,横幅不在场的帧零 OCR 付出(商店开着两半都不读)。
+    # 在场与否的最终判定在合成函数里(见 obs/cw_chimera_banner_obs 模块说明)。
     chimera_cv = icons.chimera_garden_cv
     chimera_text = (read_chimera_energy_text(ctx, frame,
                                              two_row=bool(chimera_cv.get('two_row')))
@@ -781,12 +677,9 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
 # ===== 拼给 agent 看的结果 =====
 
 def _deploy_slot_dict(slot: int, unit: Unit | None) -> dict:
-    """上阵行单槽 → ``{kind, slot, unit}``(全槽显式数组的元素构造单一源)。
-
-    - ``slot`` = 排内 1 基画面槽号(前排 1..4 / 后排 1..布局档位数;坐标系 = 画面物理槽位;
-      写入端 = :func:`prep_extras_of` 的全槽数组构造,恒在场);
-    - ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid)或 None;
-    - ``kind`` = 'unit' / 'empty'(同构先例 BenchSlot.kind;空槽 unit=None 显式在场)。
+    """上阵行单槽 → ``{kind, slot, unit}``。
+    ``slot`` = 排内 1 基画面槽号(前排 1..4 / 后排 1..布局档位数),坐标系 = 画面物理槽位。
+    ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid)或 None;``kind`` = 'unit' / 'empty',空槽 unit=None 显式在场。
     """
     return {'kind': ('unit' if unit is not None else 'empty'),
             'slot': int(slot),
@@ -871,8 +764,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
         if reading.back_layout_slots:
             back_line = [_deploy_slot_dict(s, back_units.get(s))
                          for s in range(1, reading.back_layout_slots + 1)]
-        # 羁绊计数 = 这一帧读出的上阵行现算(全项目唯一算法)。输入是不截断的前排 + 后排:
-        # 前排空、后排有时照常算。
+        # 羁绊计数按这一帧读出的上阵行现算;输入是不截断的前排 + 后排:前排空、后排有时照常算。
         board = _recount_board(list(front_units.values()) + list(back_units.values()))
     bench: dict | None = None
     bv = reading.bench_view
