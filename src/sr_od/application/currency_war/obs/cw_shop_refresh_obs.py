@@ -72,10 +72,8 @@ _COUNT_MAX: int = 9999
 
 def _parse_free_count(texts: list[str]) -> int | None:
     """免费态次数 rect OCR 文本 → int | None(纯函数可单测)。
-
-    识别结构 = 纯数字渲染(免费帧钮内无金币图标,历史帧实证:
-    「免费刷新」+次数上下两行)——无付费帧的图标并入前缀问题,逐条取首个
-    落可信域的整数;全部不可信 → None。
+    识别结构 = 纯数字渲染(免费帧钮内无金币图标)——无付费帧的图标并入前缀问题,
+    逐条取首个落可信域的整数;全部不可信 → None。
     """
     for t in texts:
         m = re.search(r'\d+', (t or '').upper().replace('O', '0'))
@@ -104,11 +102,11 @@ def _free_anchor_hit(ctx: SrContext, screen: MatLike) -> bool | None:
 
 @dataclass(frozen=True)
 class ShopRefreshButton:
-    """刷新钮单帧三态读数(纯读,无行为)。三态:免费态(免费余额>0,金色圆钮,「免费刷新」+剩余次数)/付费耗尽态(余额 0 可负担,白亮圆钮,「刷新」+金币图标+标价)/不可用灰态(金<标价,渲染与耗尽态逐字相同仅变暗,文本面无法表达)。
+    """刷新钮单帧三态读数(纯读,无行为)。三态:免费态(免费余额>0,金色圆钮,「免费刷新」+剩余次数)/
+    付费耗尽态(余额 0 可负担,白亮圆钮,「刷新」+金币图标+标价)/不可用灰态(金<标价,渲染与耗尽态逐字相同仅变暗,文本面无法表达)。
     灰态判别 = 逻辑面金价对比(金现读 vs 标价,置灰 ⟺ 金<标价)。
-    字段:``free`` True=免费态(识别标志命中)/ False=付费域(识别标志未中∧标价读出)/ None=判不出(回退逻辑账,禁当 False)。
-    ``free_remaining`` = 免费态钮内剩余次数,非免费态/失读 = None;``price`` = 付费态标价,免费态恒 None。
-    ``affordable`` = 付费态金现读 ≥ 标价,免费态恒 True,金或价失读 = None。
+    free: True=免费态(识别标志命中)/ False=付费域(识别标志未中∧标价读出)/ None=判不出(回退逻辑账,禁当 False);
+    free_remaining = 免费态钮内剩余次数,非免费态/失读 = None;price = 付费态标价,免费态恒 None;affordable = 付费态金现读 ≥ 标价,免费态恒 True,金或价失读 = None。
     """
 
     free: bool | None

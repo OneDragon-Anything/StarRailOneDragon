@@ -1,10 +1,7 @@
 """货币战争画面观察器的公共部分:取对局上下文、调底层函数、定回执。
-
-每个画面的画面观察器都从 :class:`CwScreenObserverBase` 长出来,只写三样:调哪个底层函数、
-怎么拼给 agent 看的结果、这个画面有没有自己的「没写」原因。回执的四个键、原因的先后、
-来源标记,都只在这里有一份。
-
-住在这个目录而不住 ``obs/`` 的理由同 ``cw_screen_prep_observer``:这是「写进哪个容器」的编排。
+每个画面的画面观察器都从 CwScreenObserverBase 长出来,只写三样:调哪个底层函数、怎么拼给 agent 看的结果、这个画面有没有自己的「没写」原因。
+回执的四个键、原因的先后、来源标记,都只在这里有一份。
+住在这个目录而不住 obs/ 的理由同 cw_screen_prep_observer:这是「写进哪个容器」的编排。
 """
 from __future__ import annotations
 
@@ -43,15 +40,9 @@ OFFLINE_FRAME_REASON: str = '传的是历史图，只读不写对局状态'
 def observer_receipt(*, written: bool, reason: str | None = None,
                      halt_reason: str | None = None,
                      extras: dict | None = None) -> dict:
-    """画面观察器的回执,四个键。
-
-    - ``written``:状态容器里的观察数据现在能不能当作这一帧的结果来用;
-    - ``reason``:``written`` 为假的原因,为真时是 ``None``;
-    - ``halt_reason``:这一帧触发过的采集停机钩子的原因代码,没有就是 ``None``;
-    - ``extras``:这一帧给 agent 看的读数(键和字段说明见观察器的 ``extras_doc``)。
-
-    后端 ``analyze`` 拿前三个键拼状态同步的回执,第四个键进工具响应的 ``extras``。
-    前三键少一个、或多出别的键,都整次报错。
+    """画面观察器的回执,四个键:written = 状态容器里的观察数据能不能当作这一帧的结果来用;
+    reason = written 为假的原因(为真时 None);halt_reason = 这一帧触发过的采集停机钩子的原因代码(没有 = None);
+    extras = 这一帧给 agent 看的读数(键和字段说明见观察器的 extras_doc)。前三键少一个、或多出别的键,都整次报错。
     """
     return {'written': written, 'reason': reason, 'halt_reason': halt_reason,
             'extras': extras}
@@ -59,11 +50,9 @@ def observer_receipt(*, written: bool, reason: str | None = None,
 
 def find_area(ctx: SrContext, screen: MatLike, screen_name: str,
               area_name: str) -> bool:
-    """按画面档找区域,不经 op 实例(观察器给底层函数的 ``find_area``)。
-
-    与画面 op 的 ``round_by_find_area(...).is_success`` 同义:框架那个方法只是把
-    ``screen_utils.find_area`` 的结果包成成功 / 重试 / 失败三种。op 那一层对模拟后端的
-    改道这里没有——观察器在模拟后端下不干活。
+    """按画面档找区域,不经 op 实例(观察器给底层函数的 find_area)。
+    与画面 op 的 round_by_find_area(...).is_success 同义;
+    op 那一层对模拟后端的改道这里没有——观察器在模拟后端下不干活。
     """
     return screen_utils.find_area(
         ctx, screen, screen_name, area_name,
@@ -79,11 +68,11 @@ def is_screen(ctx: SrContext, screen: MatLike, screen_name: str) -> bool:
 
 
 class CwScreenObserverBase(ScreenObserver, Generic[_TObs]):
-    """货币战争画面观察器的基类:类名以 ``Base`` 结尾——观察器扫描器不登记以 ``Base`` 结尾的类,本类不是运行单元。
-    ``analyze_screen`` 在画面上精准命中之后调 :meth:`observe`:把这一帧的观察写进对局状态容器,并把给 agent 看的读数交回去。写的动作与画面 op 的入口观察是同一个函数(子类的 :meth:`read_and_report` 调它);本类调它时包在 :func:`mcp_write_path` 里,期间写出的每一行来源名带 ``@mcp``,两路靠来源标记区分。
-    observe 按序做:1) 装了模拟后端 → 不产生回执(模拟装配下实机读链不该跑,它的截图与点击一碰就报错);2) 取对局上下文(有对局容器就拿它的 session,没有就是空);3) 调 :meth:`read_and_report` 一次(是哪个画面由认画面那一步区分,观察器不判画面状态)。
-    写完顺手清场:这一帧是实时帧、又有对局上下文时,把不属于这个画面的画面附加载荷清成空(:func:`clear_stale_payloads`,和 bot 主循环路由点调的是同一个函数)——手动局不跑主循环,不清的话上一屏留下的候选名单、点击点会一直留着,动作 op「名单缺席、坐标没就绪就失败」这道门拦不住别的屏留下的旧值;读过压在别的画面上的浮层后,底下画面的候选也被清掉,回原画面要重新读屏再动作(不会误点,多一次往返)。
-    定回执,原因先后:传历史图 → 没写(读数照样给);没有对局上下文 → 没写;这个画面自己的原因(:meth:`unwritten_reason`)→ 没写;这一帧有采集停机钩子触发过 → 写了但不可用,带原因代码(读数已写入撤不回来,「停」由回执承载——调用方见到就停下回报,不照这一帧做动作);其余情况回执可用,带读数。
+    """货币战争画面观察器的基类:类名以 Base 结尾——观察器扫描器不登记以 Base 结尾的类,本类不是运行单元。
+    analyze_screen 精准命中画面后调 observe:把这一帧的观察写进对局状态容器,并把给 agent 看的读数交回去;本类调它包在 mcp_write_path 里,期间写出的行来源名带 @mcp。
+    observe 按序:1) 装了模拟后端 → 不产生回执;2) 取对局上下文(有对局容器拿它的 session,没有 = 空);3) 调 read_and_report 一次(观察器不判画面状态)。
+    实时帧 + 有对局上下文时顺手清场:把不属于本画面的画面附加载荷清成空(clear_stale_payloads)——不清的话上一屏留下的候选名单、点击点会一直留着。
+    回执原因先后:传历史图 → 没写(读数照样给);没有对局上下文 → 没写;画面自己的原因(unwritten_reason)→ 没写;有停机钩子触发过 → 写了但不可用带原因代码;其余可用带读数。
     """
 
     #: 给 agent 看的字段说明(键集 = ``extras_of`` 返回的键集)。

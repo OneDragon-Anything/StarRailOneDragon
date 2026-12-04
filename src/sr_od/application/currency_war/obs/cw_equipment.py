@@ -959,11 +959,9 @@ def _local_peaks(corr: np.ndarray) -> list[tuple[int, int, float]]:
 
 
 def _board_mask_integral(crop_rgb: MatLike) -> np.ndarray:
-    """矩形判空用的积分图:棋盘底色像素记 1,其余记 0(判据与棋盘底色的取法见 ``_EQUIP_BG_MAX`` 注释)。
-
-    :param crop_rgb: below-avatar 搜索区(RGB)。
-    :return: ``cv2.integral`` 的结果;矩形 (x, y, w, h) 内的底色像素数 =
-        ``ii[y + h, x + w] - ii[y, x + w] - ii[y + h, x] + ii[y, x]``。
+    """矩形判空用的积分图:棋盘底色像素记 1,其余记 0(判据与棋盘底色的取法见 _EQUIP_BG_MAX 注释);crop_rgb = below-avatar 搜索区(RGB)。
+    :return: cv2.integral 的结果;矩形 (x, y, w, h) 内的底色像素数 =
+    ii[y + h, x + w] - ii[y, x + w] - ii[y + h, x] + ii[y, x]。
     """
     bottom = np.vstack([crop_rgb[-1, :30], crop_rgb[-1, -30:]]).astype(np.int16)
     board = (np.abs(crop_rgb.astype(np.int16) - np.median(bottom, axis=0)[None, None, :]).max(axis=2) <= _EQUIP_BG_TOL)
@@ -971,12 +969,9 @@ def _board_mask_integral(crop_rgb: MatLike) -> np.ndarray:
 
 
 def _find_count_badges(crop_rgb: MatLike) -> list[tuple[int, int, int, int]]:
-    """搜索区里的数量数字,返回每个数字的框 ``[(x1, y1, x2, y2), ...]``(含端点)。
-
-    一位数字 = 白字连通块,高、宽、像素数在 ``_EQUIP_DIGIT_*`` 范围内,且外扩 2 像素的一圈里黑像素够多
-    (见 ``_EQUIP_BADGE_RING_BLACK``);同一个数字的几位是一行里相邻的白块,按行合并后总宽要在 ``_EQUIP_BADGE_W`` 内。
-
-    :param crop_rgb: below-avatar 搜索区(RGB)。
+    """搜索区里的数量数字,返回每个数字的框 [(x1, y1, x2, y2), ...](含端点);crop_rgb = below-avatar 搜索区(RGB)。
+    一位数字 = 白字连通块,高、宽、像素数在 _EQUIP_DIGIT_* 范围内,且外扩 2 像素的一圈里黑像素够多(见 _EQUIP_BADGE_RING_BLACK);
+    同一数字的几位是一行里相邻的白块,按行合并后总宽要在 _EQUIP_BADGE_W 内。
     """
     white = (crop_rgb.min(axis=2) >= _EQUIP_BADGE_WHITE).astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(white, connectivity=8)

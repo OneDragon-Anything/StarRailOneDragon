@@ -1,8 +1,7 @@
-"""备战执行器 CwScreenPrep(备战决策环画面 op,三 node)。
-观察 node = 子态识别五查(命中即跳前置段直达处置)+ 环装配前置 + 环入口清场 + 开商店收起 +
-heavy 观察(CwScreenPrepObs 可选域落状态容器)+ 事件 overlay 早退 + 接管补采委派;选择主角处置
-node = 备战变体态跨画面处置(经状态词条件边接入);决策动作 node = 特殊流程三处置 + 单动作决策循环
-(循环内零读屏,无防御上限)。合成确认浮层(全局模态)优先于一切:观察 node 最顶部识别上报,在场走零点击观察通道,读不准的帧直接失败。
+"""备战执行器 CwScreenPrep(备战决策环画面 op,三 node):观察 / 选择主角处置 / 决策动作。
+观察 node = 子态识别五查(命中即跳前置段直达处置)+ 环装配前置 + 环入口清场 + 开商店收起 + heavy 观察(CwScreenPrepObs 可选域落状态容器)+ 事件 overlay 早退 + 接管补采委派。
+选择主角处置 node = 备战变体态跨画面处置(经状态词条件边接入);决策动作 node = 特殊流程三处置 + 单动作决策循环(循环内零读屏,无防御上限)。
+合成确认浮层(全局模态)优先于一切:观察 node 最顶部识别上报,在场走零点击观察通道,读不准的帧直接失败。
 """
 
 from __future__ import annotations
@@ -187,12 +186,8 @@ class CwScreenPrep(CwOperation):
                 screen_name_list=list(UPPER_SCREENS), crop_first=False))
 
     def _observe(self, heavy: bool, screen: MatLike | None = None) -> PrepObservation:
-        """组装备战观察。heavy = 画面 op 入口单次,期望态重建的唯一读屏点(即对账);调用点 = 单轮入口 /
-        reobserve_in_visit(CwActionObs 环内重观察)。读屏与写状态容器的实现不在本方法,在 observe_prep_screen
-        (画面观察器调的也是它);本方法只做三件事:heavy 时停光标;取帧(没传图就自己截);把本帧的晶矿原始
-        读数存回实例属性,给下一帧做两帧持存过滤。screen 传入时(调用方持有已验证稳定帧)复用该帧不重截——
-        稳定帧的全图 OCR 已按 id(image) 缓存,后续读取全部缓存命中;且观察的就是「已验证稳定」的那一帧,
-        而非稳定后又隔一拍的帧。
+        """组装备战观察。heavy = 画面 op 入口单次,期望态重建的唯一读屏点;读屏与写状态容器的实现在 observe_prep_screen,本方法只做:heavy 停光标、取帧(没传图就自己截)、把本帧晶矿原始读数存回实例属性供下一帧两帧持存过滤。
+        screen 传入 = 调用方持有已验证稳定帧,复用不重截:稳定帧全图 OCR 已按 id(image) 缓存,且观察的就是「已验证稳定」的那一帧,不是稳定后再隔一拍的帧。
         """
         if heavy:
             self.park_cursor()
@@ -213,11 +208,8 @@ class CwScreenPrep(CwOperation):
         return obs
 
     def reobserve_in_visit(self) -> PrepObservation:
-        """访问内重观察(CwActionObs 动作执行通道):决策环内策略显式发出 CwActionObs 才触发的 heavy 观察链重跑,
-        结果直写状态容器。适用范围 = 最小重观察:入口专属段(环入口清场/开商店收起/接管补采等)不在本通道;
-        帧代次不写(归决策循环写点);event_overlay 由调用方裁决(动作 op 抛 CwObsOverlayBail 返回主循环重新分发)。
-        唯一调用方 = CwActionObsOp。sim 装配后由后端观察生成器直出(控制信号在 .prep 域,getattr 归一),
-        禁直跑 live 链(sim controller 桩触碰即炸)。
+        """访问内重观察(CwActionObs 动作执行通道):策略显式发出 CwActionObs 才触发 heavy 观察链重跑,结果直写状态容器;入口专属段(环入口清场/开商店收起/接管补采)不在本通道,帧代次不写(归决策循环写点),event_overlay 由调用方裁决(动作 op 抛 CwObsOverlayBail 返回主循环重新分发)。
+        唯一调用方 = CwActionObsOp。sim 装配后由后端观察生成器直出,禁直跑 live 链(sim controller 桩触碰即炸)。
         """
         _screen_obs = cw_sim_ports.sim_or_live_observation(
             '货币战争-备战', lambda: self._observe(heavy=True))
@@ -253,18 +245,9 @@ class CwScreenPrep(CwOperation):
 
     def _read_synthesis_overlay_at_entry(
             self, match: CurrencyWarMatch | None) -> OperationRoundResult | None:
-        """观察 node 最顶部的合成确认浮层优先分支(先于子态五查):浮层是备战画面的子态、全局模态,
-        在场时备战识别标志照样全中,而一切点击都会被它吞掉,所以每次访问先处理它。
-        序列:先探商店开态(只认不点)——商店开着的帧不识别浮层、不写状态、不清处置计数,按原路径走
-        (这道探测兜的是商店开合动画里被认成备战的过渡帧);商店没开则识别浮层并立即上报,识别状态记在
-        ``_synthesis_overlay_state`` 上,决策动作 node 的处置函数只认它。
-        不在场 → 处置计数清零、原路径照走;配不成对/配对歧义/按钮模板或搜索矩形取不到 → 直接失败交外循环
-        重读(判成不在场的话探针点击被吞、失真装备读数会写进状态容器);在场 → 零点击观察通道,只做上报、
-        过 match 缺席门、构建执行器,其余步骤全部跳过、延到浮层收起后的下一访问。
-        Args:
-        match: 观察节点入口取到的对局容器(可为 ``None``,局外)。
-        Returns:
-        ``None`` = 按原路径继续;其余 = 结束观察 node 的结果。
+        """观察 node 最顶部的合成确认浮层优先分支(先于子态五查):浮层是备战画面的子态、全局模态,在场时备战识别标志照样全中而一切点击都被它吞掉,所以每次访问先处理它。
+        序列:先探商店开态(只认不点,兜商店开合动画里被认成备战的过渡帧),商店没开才识别浮层并立即上报,识别状态记 _synthesis_overlay_state,决策动作 node 的处置函数只认它。不在场 = 处置计数清零、原路径照走;配不成对/配对歧义/按钮模板或搜索矩形取不到 = 直接失败交外循环重读(判成不在场会让失真装备读数写进状态容器);在场 = 零点击观察通道,其余步骤延到浮层收起后的下一访问。
+        Args: match = 观察节点入口取到的对局容器(可为 None,局外)。Returns: None = 按原路径继续;其余 = 结束观察 node 的结果。
         """
         screen = self.last_screenshot
         if self.at_screen(screen, SHOP_SCREEN_NAME):
@@ -314,13 +297,9 @@ class CwScreenPrep(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """环装配前置 + 数据观察 + 对账。
-        序列:合成确认浮层优先分支(最顶部,见 _read_synthesis_overlay_at_entry;浮层在场或读不准时本 node
-        即刻结束)→ 段1 子态识别五查(优先序 0 > 选择主角 > a > b > c;非常规子态帧命中即跳过全部既有前置段
-        ——heavy 观察在锁定帧上执行会把板面真值写入状态容器,恢复局同步步的部署计划会从「空计划零部署」
-        漂移为「真部署」)→ 执行器构建 + 缓存复位 → 环入口清场 → 开商店收起探针 → heavy 观察
-        (CwScreenPrepObs 经 report_screen_prep_obs 落状态容器)→ 帧代次标注 → 事件 overlay 早退 →
-        接管补采委派。书册卡不入口代清:识别 kind 进状态容器,开卡时机由策略器 entry ① 卡片分支裁决。"""
+        """环装配前置 + 数据观察 + 对账。序列:合成确认浮层优先分支(浮层在场或读不准时本 node 即刻结束,见 _read_synthesis_overlay_at_entry)→ 段1 子态识别五查(优先序 0 > 选择主角 > a > b > c)→ 执行器构建 + 缓存复位 → 环入口清场 → 开商店收起探针 → heavy 观察 → 帧代次标注 → 事件 overlay 早退 → 接管补采委派。
+        五查命中即跳过全部既有前置段:heavy 观察在锁定帧上执行会把板面真值写入状态容器,恢复局同步步的部署计划会从「空计划零部署」漂移为「真部署」。
+        书册卡不入口代清:识别 kind 进状态容器,开卡时机由策略器 entry ① 卡片分支裁决。"""
         match = self._match()
         # ===== 合成确认浮层优先分支(先于子态五查)=====
         _overlay_rr = self._read_synthesis_overlay_at_entry(match)
@@ -411,11 +390,9 @@ class CwScreenPrep(CwOperation):
     @node_from(from_name='观察', status=SELECT_HERO_SUBSTATE_STATUS)
     @operation_node(name='选择主角处置')
     def handle_select_hero(self) -> OperationRoundResult:
-        """选择主角变体态处置(独立 node,经状态词条件边接入,独立于段3):点「按钮-选择主角」切主角光环屏,
-        until 光环屏标题出现才算成功——跨画面转移验证,点了≠成了。连等封顶 = SELECT_HERO_CLICK_MAX
-        (含首发点击;每轮重入 +1,超限 round_fail 交外循环——框架的 until 等待无界,须节点自设封顶;
-        点击目标中途消失走框架 retry 预算,双界并存取小)。成功 = round_success 专属状态词,访问结束交回主循环,
-        下帧身份分发命中主角光环屏派 CwScreenAuraSelect。
+        """选择主角变体态处置(独立 node,经状态词条件边接入,独立于段3):点「按钮-选择主角」切主角光环屏,until 光环屏标题出现才算成功——跨画面转移验证,点了≠成了。
+        连等封顶 = SELECT_HERO_CLICK_MAX(含首发点击,每轮重入 +1,超限 round_fail 交外循环;点击目标中途消失走框架 retry 预算,双界并存取小)。
+        成功 = round_success 专属状态词,访问结束交回主循环,下帧身份分发命中主角光环屏派 CwScreenAuraSelect。
         """
         from one_dragon.base.operation.operation_round_result import (
             OperationRoundResultEnum,
@@ -436,13 +413,8 @@ class CwScreenPrep(CwOperation):
     @node_from(from_name='观察')
     @operation_node(name='决策动作')
     def act(self) -> OperationRoundResult:
-        """单动作决策循环:入口 heavy 一次观察 → 逐动作『决策(状态容器直读)→ F3 校验 → 执行 → 逻辑态直写』
-        循环,循环内零读屏(已登记例外 = CwActionObs 环内重观察:策略显式发出才触发宿主观察链重跑)。
-        已知画面出口(开店/出战/开箱)= 终结 op,执行即本访问结束返回主循环;动作机械执行(无成败回执);
-        动作 op 交回的结果照读:非终结动作不成功(对局状态没就绪类 round_fail)= 以失败结束本次访问,
-        不在原地重新决策。段3 特殊流程三处置(先于段序号置位):a 返回按钮 → 点返回交回(下轮进投资策略屏);
-        b 锁定 → locked_resume_sync_and_battle 同步步+出战(未执行 = retry 保锁,预算耗尽 → 访问 fail);
-        c 补给未确认 → 点返回补给阶段交回(下轮进补给屏)。a/c 点击成败均交回:下轮重识别自然重试。
+        """单动作决策循环:入口 heavy 一次观察 → 逐动作『决策(状态容器直读)→ F3 校验 → 执行 → 逻辑态直写』,循环内零读屏(例外 = CwActionObs 环内重观察,策略显式发出才触发)。已知画面出口(开店/出战/开箱)= 终结 op,执行即结束本访问返回主循环;非终结动作不成功(对局状态没就绪类 round_fail)= 以失败结束本次访问,不在原地重新决策。
+        段3 特殊流程三处置(先于段序号置位):a 返回按钮 → 点返回交回(下轮进投资策略屏);b 锁定 → locked_resume_sync_and_battle 同步步+出战(未执行 = retry 保锁,预算耗尽 → 访问 fail);c 补给未确认 → 点返回补给阶段交回(下轮进补给屏);a/c 点击成败均交回,下轮重识别自然重试。
         合成确认浮层处置在 node 顶部(先于段3 与段序号置位),见 _handle_synthesis_overlay。
         """
         match = self._match()
@@ -560,14 +532,9 @@ class CwScreenPrep(CwOperation):
 
     def _handle_synthesis_overlay(self, match: CurrencyWarMatch
                                   ) -> OperationRoundResult | None:
-        """合成确认浮层处置(决策动作 node 顶部,单一调用点;先于段3 三处置与段序号置位)。
-        触发条件 = 本次访问观察 node 的识别结果为在场。不拿状态容器字段判触发:该字段留着上一帧的值,
-        商店开着与读不准的帧上不写——上一帧在场时它就是一组旧坐标,拿字段判会按旧坐标再点一次。
-        处置不是备战期动作:不动 cw4_segment_serial、不写续段 token;锁定态下段3 的锁定出战本次不执行,
-        浮层收起后的下一访问照常走。访问内不设第二个调用点:决策环里的重观察不写该字段,访问中途出现的
-        浮层由下一访问接住。连续未收起的出口:处置计数每执行一次 +1,进入时已达上限则不再点击、直接失败。
-        Returns:
-        ``None`` = 本次访问不是浮层帧,原路径继续;其余 = 结束本次访问的结果。
+        """合成确认浮层处置(决策动作 node 顶部,单一调用点,先于段3 三处置与段序号置位)。触发 = 本次访问观察 node 识别为在场;不拿状态容器字段判触发——商店开着与读不准的帧不写该字段,上一帧在场时它是一组旧坐标,拿字段判会按旧坐标再点一次。
+        处置不是备战期动作:不动 cw4_segment_serial、不写续段 token;锁定态下段3 的锁定出战本次不执行,浮层收起后的下一访问照常走;访问内不设第二个调用点,访问中途出现的浮层由下一访问接住。
+        连续未收起出口:处置计数每执行一次 +1,进入时已达上限 = 不再点击直接失败。Returns: None = 本次访问不是浮层帧,原路径继续;其余 = 结束本次访问的结果。
         """
         if self._synthesis_overlay_state != STATE_PRESENT:
             return None
@@ -612,12 +579,9 @@ class CwScreenPrep(CwOperation):
                        op_cls: type[SrOperation],
                        round_result: OperationRoundResult | None
                        ) -> OperationRoundResult:
-        """终结动作返回主循环:终结判定与等待时长读注册表 op 类 terminal/terminal_wait 类属性
-        (消费点经注册表读类属性,禁私表)。round_result = 本拍动作 op 的 round 结果
-        (执行器分派留档;出战链执行体无 op round 结果 = None):失败如实转 round_fail
-        (访问仍结束、收尾照常,外环连败防线可数 → 有界;此前失败伪装成成功 = 终结口无界重进)。
+        """终结动作返回主循环:终结判定与等待时长读注册表 op 类 terminal/terminal_wait 类属性(禁私表)。失败如实转 round_fail——访问仍结束、收尾照常,外环连败防线可数有界;失败伪装成成功 = 终结口无界重进。
         终结语义(访问结束)与成败语义(本拍动作发没发出)正交分层。
-        调用契约 = 仅 op_cls.terminal 为真时进入;非终结动作到达 = 终结集与消费面失配,响亮暴露。
+        调用契约:仅 op_cls.terminal 为真时进入,非终结动作到达 = 失配,响亮暴露。
         """
         if round_result is not None and not round_result.is_success:
             return self.round_fail(
@@ -685,14 +649,9 @@ class CwScreenPrep(CwOperation):
 
     def _delegate_plane_intel_if_needed(self, session: StrategySession
                                         ) -> OperationRoundResult | None:
-        """接管补采委派:编排(门/开关详情屏/委派实采/真值落状态容器)全在 CwEntryPlaneIntel,本方法只判触发与透传。
-        触发谓词两支取或:① gs.plane_bosses 空(本局尚无位面序真值;重复委派由编排的真值跳过门兜住,
-        委派失败交外循环失败链,无自带计数/放弃分支);② enemy_affixes ∈ gs.logic_rand_fields()(词缀随机态:
-        策略器消费前必须先去位面详情补观察转正)。「节点条可读」守卫 = 半开帧(过场/overlay)时读法经
-        sim_or_live_node_sequence 改道:sim 自状态副本直答——裸 CV 读恒 None 会把本守卫封死成
-        「随机态永远等不到可读帧」的活锁。第一支命中遇不可读帧 = return None(等下轮免费重判,不烧失败链);
-        仅第二支命中遇不可读帧 = 封死(round_wait 非重试等待,不烧重试预算防自旋;静默放行会让决策消费
-        未转正的随机态值)。委派结果透传:成功 = round_success 返回主循环重新识别;失败 = round_fail 走外循环失败链。
+        """接管补采委派:编排(门/开关详情屏/委派实采/真值落状态容器)全在 CwEntryPlaneIntel,本方法只判触发与透传。触发两支取或:① gs.plane_bosses 空(本局尚无位面序真值,重复委派由编排的真值跳过门兜住);② enemy_affixes ∈ gs.logic_rand_fields()(词缀随机态,策略器消费前必须先补观察转正)。
+        「节点条可读」守卫读法经 sim_or_live_node_sequence 改道(sim 自状态副本直答,裸 CV 读恒 None 会把本守卫封死成活锁);第一支命中遇不可读帧 = return None 等下轮免费重判;仅第二支命中遇不可读帧 = round_wait 封死(不烧重试预算防自旋,静默放行会让决策消费未转正的随机态值)。
+        委派结果透传:成功 = round_success 返回主循环重新识别;失败 = round_fail 走外循环失败链。
         """
         _gs = gs_of_ctx(getattr(self, 'ctx', None), session)
         _boss_missing = not _gs.plane_bosses.value
@@ -761,10 +720,7 @@ class CwScreenPrep(CwOperation):
             time.sleep(ENTRY_OVERLAY_SETTLE_S)
 
     def _try_collapse_open_shop(self) -> bool:
-        """环入口遇开商店稳定态(战斗胜利后新回合游戏可能自动开)→ 收起返回 True;非开态(真特效/overlay)返回 False。
-        主防线在外循环 0n 分支(按「货币战争-备战-开商店」屏名路由,商店态禁部署/出战调度),本守卫为
-        纵深防御二层(0n 分支漏收帧或入口绕过路由时兜底)。唯一调用方 = 观察 node 环入口,开商店收起探针
-        仅此一探(自动开商店晚于本探的帧交外循环 0n 路由兜住)。HP/gold 读取语义要求关态。
+        """环入口遇开商店稳定态(战斗胜利后新回合游戏可能自动开)→ 收起返回 True;非开态(真特效/overlay)返回 False。主防线在外循环 0n 分支(按「货币战争-备战-开商店」屏名路由,商店态禁部署/出战调度),本守卫是纵深防御二层;自动开商店晚于本探的帧交外循环 0n 路由兜住,HP/gold 读取语义要求关态。
         离线契约:探测/点击异常 → False(放行,不让离线 mock 测试炸掉)。
         """
         try:
@@ -781,14 +737,8 @@ class CwScreenPrep(CwOperation):
     # ===== 流程层商店编排(整段买牌解体的承接)=====
 
     def _open_shop_phase(self) -> tuple[OperationRoundResult | None, str]:
-        """CwActionOpenShopParam 动作的流程层编排:开店动作 op CwActionOpenShopOp(发出即职责完成,
-        面板开没开归下一帧观察侧对账)→ visit_open_shop(商店访问编排)。面板已开的判定不在开店动作 op 里:
-        外循环按开商店画面的识别标志直接进商店访问,不走本段。商店访问失败路径不收店
-        (店留着交上层/外环重新识别)。
-        Returns:
-        (开店动作 op 交回的失败 round 结果, 摘要)。开店动作 op 失败 → 第一项 = 它的 round 结果,调用方经终结出口
-        把它转成失败、结束本次访问(店没开就没有后面的访问);开店已发出 → 第一项 = None(之后的商店访问成败
-        不是动作 op 的 round 结果,访问失败时店开着交回外循环重新识别)。
+        """CwActionOpenShopParam 动作的流程层编排:开店动作 op CwActionOpenShopOp(发出即职责完成,面板开没开归下一帧观察侧对账)→ visit_open_shop。面板已开的判定不在开店动作 op:外循环按开商店画面的识别标志直接进商店访问,不走本段;商店访问失败路径不收店,店留着交上层重新识别。
+        Returns: (开店动作 op 交回的失败 round 结果, 摘要)。开店动作 op 失败 = 第一项为它的 round 结果,调用方经终结出口转成失败、结束本次访问;开店已发出 = 第一项 None(之后的商店访问成败不是动作 op 的 round 结果,访问失败时店开着交回外循环重新识别)。
         """
         match = self._match()
         if match is None:
@@ -799,14 +749,9 @@ class CwScreenPrep(CwOperation):
         return None, self.visit_open_shop()[1]
 
     def visit_open_shop(self) -> tuple[bool, str]:
-        """店已开态的商店访问编排(外循环 0n 分支入口):入口观察现读当前牌面重建期望态 → 策略器逐动作决策
-        (买/卖/升/刷)→ CwActionCloseShopParam 终结收店返回主循环(收店点击由商店画面 op 执行体承担)。
-        不调开店动作 op——店已开由外循环按开商店画面的识别标志判定确认,直接跳过开店动作;「收不收」由
-        策略器基于期望态决定(CwActionCloseShopParam = 商店画面 op 的一等终结动作),路由层不硬编码收起
-        (访问内 hp 决策消费统一经 decision_hp 状态容器读口,显式开店路径与 0n 路径同源)。
-        本方法 = 商店画面 op 驱动的唯一编排点(显式开店路径与 0n 转交路径共用):构造 CwScreenShop 直驱
-        节点函数,不经框架 execute 循环(轮间零截图)。失败判定 = 轮结果 is_success;执行账 = op.ledger.total_*。
-        失败路径不收店(店留着交上层重新识别,同 _open_shop_phase)。
+        """店已开态的商店访问编排(外循环 0n 分支入口;显式开店路径与 0n 转交路径共用的唯一编排点):入口观察现读当前牌面重建期望态 → 策略器逐动作决策(买/卖/升/刷)→ CwActionCloseShopParam 终结收店返回主循环(收店点击由商店画面 op 执行体承担)。
+        不调开店动作 op(店已开由外循环按开商店画面的识别标志判定);「收不收」由策略器基于期望态决定,路由层不硬编码收起;构造 CwScreenShop 直驱节点函数,不经框架 execute 循环(轮间零截图);失败判定 = 轮结果 is_success,执行账 = op.ledger.total_*。
+        失败路径不收店,店留着交上层重新识别(同 _open_shop_phase)。
         """
         match = self._match()
         if match is None:

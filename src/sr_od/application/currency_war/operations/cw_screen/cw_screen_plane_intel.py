@@ -1,8 +1,8 @@
-"""货币战争 位面情报采集 op(位面详情屏纯识别,6 node 管线):识别位面1 → 点开位面2 → 识别位面2 → 点开位面3 → 识别位面3 → 上报;点开节点带转移证据(查看态白环命中位优先、当前位面金环兜底,命中位 = 目标位面,信号不依赖 OCR 参数)。识别失败重试预算:识别 node = 3、点开 node = 2,耗尽 = op fail(瞬时噪声由框架重试覆盖)。
-三位面 boss:每个识别 node 点该位面卡 → 认一遍这一帧(节点条 + 详情条;读法在 ``obs/cw_plane_detail_obs.read_plane_detail_frame``,和 ``analyze_screen`` 读这个画面是同一份)→ 点节点条最右一格(位置先验「首领 = 位面最后节点」)→ 再认一遍 → 详情条「首领」标签验证 → 大图标 SIFT 交叉核对 cw_boss_avatar 模板库(锁态小图 SIFT 特征坍缩认不出,大图标增熵破局)。boss 有多种渲染态,SIFT 未命中 = 模板库缺该公司/该渲染(图鉴 20 公司外的新赛季公司属此因,变体缺口逐步补采,证据帧在 sr-od-test/screens/货币战争-位面详情/),属识别能力缺口非游戏侧不透露;识别失败 = node 重试,耗尽 = op fail 响亮暴露,无 None/占位/降级分支(模板库未覆盖的 boss,含该 boss 的对局接管会响亮失败,属预期失败暴露)。
-敌人词缀:位面详情词缀横条随采(位面1 同帧读一次,词缀不随位面卡切换变;空 = 无词缀,上报走幂等门);位面节点带随采存(上报 node 统一落账);难度参考值每个识别 node 同帧顺带读(上报 node 逐位面落账;生产难度主源 = 备战画面敌方难度读数)。
-入口/出口契约:前提已在位面详情屏,本 op 不开屏不关屏(开/关转场归编排 op CwEntryPlaneIntel);入口 node 内置门,非位面详情屏 = round_fail + 存证截图(调用时机错误,不进重试空转);出口留在位面详情屏。上报经 :func:`report_screen_plane_intel_obs` 写门落状态容器(唯一一份写门住 kernel 屏文件),台账/难度/词缀登记走 session 通道(best-effort,不阻塞上报主链)。
-sim 形态:读法经 ``cw_sim_ports.sim_or_live_plane_intel_view`` 改道(后端状态副本直出一份和认一遍同形的读数);位面卡/首领节点两处直连点击在 sim 改走 ``click_answer`` 点击源。坐标全走 screen_info area,首领节点的圆心从节点条读数里取(节点数随位面/投资策略变,不硬编码)。
+"""货币战争 位面情报采集 op(位面详情屏纯识别,6 node 管线):识别位面1 → 点开位面2 → 识别位面2 → 点开位面3 → 识别位面3 → 上报。
+boss = 点位面卡 → 认帧 → 点节点条最右格 → 再认 → 详情条「首领」验证 → 大图标 SIFT 核对 cw_boss_avatar 模板库(锁态小图 SIFT 特征坍缩认不出)。
+SIFT 未命中 = 模板库缺该公司/该渲染态,属识别能力缺口;重试预算:识别 node 3 次、点开 node 2 次,耗尽 = op fail,无 None/占位/降级分支。
+前提已在位面详情屏,本 op 不开屏不关屏,出口留在位面详情屏;上报经 report_screen_plane_intel_obs 写门落状态容器,台账/难度/词缀登记走 session 通道(best-effort,不阻塞上报主链)。
+sim:读法经 sim_or_live_plane_intel_view 改道,点击改走 click_answer;坐标全走 screen_info area,首领节点圆心从节点条读数取(节点数随位面/投资策略变,不硬编码)。
 """
 import contextlib
 import logging
@@ -85,11 +85,8 @@ class CwScreenPlaneIntel(CwOperation):
         return pd if pd is not None else read_plane_detail_frame(self.ctx, screen)
 
     def _selected_plane_no(self, screen: MatLike) -> int | None:
-        """当前查看位面号判据(1 基)| None(未联动)。判法在 ``read_viewing_plane``:
-        查看态白环命中位优先,当前位面金环兜底;sim 改道 = 后端直出。
-
-        点「已生效」必须验联动:点击可能没落,下一个识别节点会在错误位面上继续跑;两族环全 miss =
-        未联动(过渡帧/动画中),由调用方按未联动处置。
+        """当前查看位面号(1 基)| None = 未联动。判法在 read_viewing_plane:查看态白环命中位优先,当前位面金环兜底。
+        两族环全 miss = 未联动(过渡帧/动画中),调用方按未联动处置;sim 改道 = 后端直出。
         """
         pd = self._pd_view()
         if pd is not None:
@@ -97,12 +94,8 @@ class CwScreenPlaneIntel(CwOperation):
         return read_viewing_plane(self.ctx, screen)
 
     def _select_plane(self, plane_no: int) -> OperationRoundResult | None:
-        """点位面卡切换查看位面 + 转移证据(查看位面联动)。
-
-        点「已生效」必须验联动:点击可能没落,下一个识别节点会在错误
-        位面上继续跑。证据 = 查看位面判据命中位 == 目标位面(白环优先/
-        金环兜底,见 :meth:`_selected_plane_no`);未联动 = round_retry
-        (点开 node 重试账),None = 已切换继续。
+        """点位面卡切换查看位面 + 转移证据:查看位面判据命中位 == 目标位面(白环优先/金环兜底,见 _selected_plane_no)。
+        点击可能没落,不验联动下一识别节点会在错误位面上继续跑;未联动 = round_retry(点开 node 重试账),None = 已切换继续。
         """
         card = self._area_center(_PLANE_CARD_AREAS[plane_no - 1])
         if card is None:
@@ -134,13 +127,9 @@ class CwScreenPlaneIntel(CwOperation):
         return Point(int(last['cx']), int(last['cy']))
 
     def _recognize_current_plane(self, plane_no: int) -> OperationRoundResult:
-        """单位面识别(现机制复用,识别 node 1/3/5 共用体)。
-
-        流程:认一遍 → 点节点条最右一格(首领)→ 再认一遍 → 详情条标签验「首领」→
-        大图标 SIFT。失败语义(响亮暴露,无 None/占位/降级分支):节点条读不出 /
-        标签未读出 / 非首领 / SIFT 未命中 = round_retry(识别 node 重试账,
-        耗尽 = op fail)。第一帧同帧顺带采集:词缀横条(仅位面1)、敌人难度
-        参考值(逐位面)、节点序列采集面(上报 node 统一落账)。
+        """单位面识别(识别 node 1/3/5 共用):认一遍 → 点节点条最右一格(首领)→ 再认 → 详情条标签验「首领」→ 大图标 SIFT。
+        失败语义响亮暴露,无 None/占位/降级分支:节点条读不出/标签未读出/非首领/SIFT 未命中 = round_retry,耗尽 = op fail。
+        第一帧同帧顺带采集:词缀横条(仅位面1)、敌人难度参考值(逐位面)、节点序列采集面(上报 node 统一落账)。
         """
         screen = self.screenshot()
         reading = self._read_frame(screen)
@@ -235,13 +224,8 @@ class CwScreenPlaneIntel(CwOperation):
     @node_from(from_name='识别位面3')
     @operation_node(name='上报')
     def report(self) -> OperationRoundResult:
-        """整理观察数据上报:写门落状态容器(gs 通道)+ 台账/难度/词缀登记
-        (session 通道,与写门同居本簇但分通道;异常口径 = best-effort,
-        台账/登记异常不阻塞上报主链)。
-
-        写门 = :func:`report_screen_plane_intel_obs`(唯一一份,住 kernel
-        屏文件):boss 已有真值不覆写、词缀幂等门。session 缺席(不在对局)
-        = 无处落真值,响亮 fail 不静默丢。
+        """整理观察数据上报:写门 report_screen_plane_intel_obs 落状态容器(boss 已有真值不覆写、词缀幂等门);台账/难度/词缀登记走 session 通道,best-effort 不阻塞上报主链。
+        session 缺席(不在对局)= 无处落真值,响亮 fail 不静默丢。
         """
         sess = getattr(getattr(self.ctx, 'cw_match', None), 'session', None)
         if sess is None:

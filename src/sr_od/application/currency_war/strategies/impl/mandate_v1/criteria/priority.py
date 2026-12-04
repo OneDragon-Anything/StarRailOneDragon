@@ -1,8 +1,6 @@
 """criteria/priority——角色统一让位优先级判据件。
-全部卖出/获取消费点只消费本模块 sort_key / sell_order,禁第二排序实现
-(判定规格见 skill strategy/32_unified_sell_priority.md)。
-让路方向 = key 大者先卖(档位编号大 = 先卖);「后卖」类属性取负号、
-「先卖」类属性取正号。
+全部卖出/获取消费点只消费本模块 sort_key / sell_order,禁第二排序实现(判定规格见 skill strategy/32_unified_sell_priority.md)。
+让路方向 = key 大者先卖(档位编号大 = 先卖);「后卖」类属性取负号、「先卖」类属性取正号。
 """
 from __future__ import annotations
 
@@ -200,11 +198,9 @@ def assemble_priority_context(
         deployed_names: frozenset[str],
         held_copies: dict[str, list[int]] | None = None,
         rng: random.Random | None = None) -> PriorityContext:
-    """PriorityContext 生产装配:``deployed_names`` = 部署接口(select_deployment)
-    输出;``held_copies`` 缺省 = 状态容器现读快照,虚拟重算传入升星模拟后的
-    虚拟快照;``rng`` 缺省 = session.rng。两态名单:终局锁定帧 = 锁定线名单
-    (过渡层恒空),未锁定帧 = 实候选三线并集 ∪ 过渡层贡献名单;need_star
-    过渡条目点名成员按条目值入表(同名取最大),未点名过渡成员缺省 1。
+    """PriorityContext 生产装配:deployed_names = 部署接口(select_deployment)输出;held_copies 缺省 = 状态容器现读快照,虚拟重算传入升星模拟后的虚拟快照;rng 缺省 = session.rng。
+    两态名单:终局锁定帧 = 锁定线名单(过渡层恒空);未锁定帧 = 实候选三线并集 ∪ 过渡层贡献名单。
+    need_star 过渡条目点名成员按条目值入表(同名取最大),未点名过渡成员缺省 1。
     """
     from sr_od.application.currency_war.kernel.cw_comps import (
         get_comp,
@@ -298,11 +294,9 @@ def assemble_candidate_eval(
         name: str, star: int, cost: int,
         config: object | None = None,
 ) -> tuple[PriorityContext, list[HeldUnit | ShopUnit]]:
-    """候选评估装配整函数(获取让位与补给选角的统一入口):虚拟持牌全量快照 →
-    优先级装配 → 让位池构造。候选名只从档 1 名集减去、不从 ``target`` 本体
-    剔除——候选 = 假设性入场者,进档 1 保护会让「末位 = 候选 → 放弃买入」
-    分支不可达。返回 ``(ctx, units)``:``units`` 末位恒为候选 ShopUnit;
-    部署定型内件与系统召唤件不入池。
+    """候选评估装配整函数(获取让位与补给选角的统一入口):虚拟持牌全量快照 → 优先级装配 → 让位池构造。
+    候选名只从档 1 名集减去、不从 target 本体剔除——候选 = 假设性入场者,进档 1 保护会让「末位 = 候选 → 放弃买入」分支不可达。
+    返回 (ctx, units):units 末位恒为候选 ShopUnit;部署定型内件与系统召唤件不入池。
     """
     from sr_od.application.currency_war.kernel.cw_economy import (
         effective_cost,
@@ -432,11 +426,9 @@ def interest_exempt_member(name: str, ctx: PriorityContext) -> bool:
 
 def is_kept_unit(unit: HeldUnit | ShopUnit, unit_star: int,
                  copies: list[int]) -> bool:
-    """保留张谓词(档 2/档 4 完成品保护共用):本张星级 == 名下最高星 且 该
-    最高星仅此一张(``copies`` = 该名全部副本星级聚合快照)。同星多张时全部
-    不属保留张,任一张卖出后剩余最高星张自动恢复保留身份。仅 HeldUnit 可为
-    保留张,ShopUnit 恒 False——将获取的候选不享受完成品保护,「末位 =
-    候选 → 放弃买入」分支保持可达。
+    """保留张谓词(档 2/档 4 完成品保护共用):本张星级 == 名下最高星 且 该最高星仅此一张(copies = 该名全部副本星级聚合快照)。
+    同星多张时全部不属保留张,任一张卖出后剩余最高星张自动恢复保留身份。
+    仅 HeldUnit 可为保留张,ShopUnit 恒 False——将获取的候选不享受完成品保护。
     """
     if not isinstance(unit, HeldUnit):
         return False
@@ -446,11 +438,9 @@ def is_kept_unit(unit: HeldUnit | ShopUnit, unit_star: int,
 
 def sort_key(unit: HeldUnit | ShopUnit,
              ctx: PriorityContext) -> PriorityKey:
-    """统一优先级排序键:十档判定按序命中即出 + 档内键 + 退金损失 + 在手旗标 +
-    随机尾键;key 大者先卖(「后卖」类属性取小键、「先卖」类属性取大键)。
-    在手旗标 手持 = 0 / 将获取 = 1;随机尾键 = ctx.rng 现抽,仅全部子键相等
-    时参与定序。落档边界:「名下最高星/总星级数」以角色名聚合全部在场+备战
-    副本,排序单位 = 单张牌;档 10 概率分档按概率值,同值并入同档低费先卖。
+    """统一优先级排序键:十档判定按序命中即出 + 档内键 + 退金损失 + 在手旗标 + 随机尾键;key 大者先卖(「后卖」类属性取小键、「先卖」类属性取大键)。
+    在手旗标 手持 = 0 / 将获取 = 1;随机尾键 = ctx.rng 现抽,仅全部子键相等时参与定序。
+    落档边界:「名下最高星/总星级数」以角色名聚合全部在场+备战副本,排序单位 = 单张牌;档 10 概率分档按概率值,同值并入同档低费先卖。
     """
     name = unit.name
     in_hand = 0 if isinstance(unit, HeldUnit) else 1

@@ -1219,12 +1219,8 @@ def _get_adv_box_gray() -> MatLike | None:
 
 
 def _get_aha_box_gray() -> MatLike | None:
-    """加载阿哈·简易武装箱模板灰度图(模块级缓存;
-    ``assets/template/cw_supply/阿哈·简易武装箱.png`` 缺 → None)。
-
-    模板 = 阿哈箱实拍帧箱体本体裁片(90x80,槽内对齐偏移与银灰/特权模板同构,
-    无「开启」钮字),裁片规格与加载方式均镜像银灰箱(分型档案见区块注释
-    「箱族分型」节;官方平面图标缺位故取实机裁片)。
+    """加载阿哈·简易武装箱模板灰度图(模块级缓存;assets/template/cw_supply/阿哈·简易武装箱.png 缺 → None)。
+    模板 = 阿哈箱实拍帧箱体本体裁片(90x80,无「开启」钮字),裁片规格与加载方式均镜像银灰箱;官方平面图标缺位故取实机裁片。
     """
     global _aha_box_gray, _aha_box_loaded
     if not _aha_box_loaded:
@@ -1480,11 +1476,8 @@ def filter_persistent_ores(
         r_tol: int = _SPHERE_PERSIST_R_TOL,
 ) -> list[tuple[str, Point, int]]:
     """两帧持存交叉验证(纯函数):cur 中与 prev 某晶矿同位置同半径的才采信。
-
-    依据:真晶矿在面板停留期间逐帧稳定(位置/半径仅检测抖动级浮动);
-    瞬态特效/动画帧的偶发假圆下一帧即消失。``prev=None``(首帧/无历史)
-    → 原样返回(宁缺勿造的反向:首帧采信由纹理门 + 点击后零消失检测兜底,
-    不因缺历史而漏晶矿)。"""
+    依据:真晶矿逐帧稳定(位置/半径仅检测抖动级浮动),瞬态特效/动画帧的偶发假圆下一帧即消失;
+    prev=None(首帧/无历史)→ 原样返回(首帧采信由纹理门 + 点击后零消失检测兜底,不因缺历史而漏晶矿)。"""
     if not prev:
         return list(cur)
     out: list[tuple[str, Point, int]] = []
@@ -1511,13 +1504,9 @@ def find_ore_sights(
     panel_rect: Rect,
     template_loader=None,
 ) -> list[tuple[str, Point, int]]:
-    """纯 CV 核心:奖励面板内带圆形掩码的多尺度模板匹配检晶矿 → ``[(颜色, center, radius)]``。
-
-    颜色 = 'gold' | 'blue' | 'gray'(原图圆心 HSV 分类;gold=高价值晶矿)。radius 可辅助优先级
-    (金晶矿大)。可离线硬编码 rect 测(同 ``find_armory_boxes`` 分层约定)。
-
-    检测口径与标定见常量块注释;模板清单见 ``_get_ore_tmpls``。区域缺档时上层
-    ``read_ore_sights`` 落空读数,本函数不假设 rect 有效性(空裁片 → 空表)。"""
+    """纯 CV 核心:奖励面板内带圆形掩码的多尺度模板匹配检晶矿 → [(颜色, center, radius)]。
+    颜色 = 'gold' | 'blue' | 'gray'(原图圆心 HSV 分类;gold=高价值晶矿)。可离线硬编码 rect 测。
+    区域缺档时上层 read_ore_sights 落空读数,本函数不假设 rect 有效性(空裁片 → 空表)。"""
     x1, y1, x2, y2 = panel_rect.x1, panel_rect.y1, panel_rect.x2, panel_rect.y2
     panel = screen[y1:y2, x1:x2]
     if panel.size == 0:
@@ -1571,12 +1560,9 @@ def find_ore_sights(
 def read_ore_sights(ctx: SrContext, screen: MatLike,
                     prev: list[tuple[str, Point, int]] | None = None,
                     ) -> list[tuple[str, Point, int]]:
-    """奖励面板晶矿(screen_info「区域-奖励」)→ ``[(颜色, center, radius)]``(采晶矿 op 用)。
-
-    ``prev`` = 上一帧原始读数(两帧持存交叉验证;None = 首帧单帧采信,
-    语义见 ``filter_persistent_ores``)。另:会话幻晶矿黑名单
-    (会话属性 ``ore_phantom_points``,当前零写端恒空)在此读侧过滤 ——
-    黑名单坐标不再进返回值,采晶矿环由此获得「放弃该目标」的出口。"""
+    """奖励面板晶矿(screen_info「区域-奖励」)→ [(颜色, center, radius)](采晶矿 op 用)。
+    prev = 上一帧原始读数(两帧持存交叉验证;None = 首帧单帧采信,语义见 filter_persistent_ores)。
+    会话幻晶矿黑名单(会话属性 ore_phantom_points)坐标在此读侧过滤,不再进返回值,采晶矿环由此获得「放弃该目标」的出口。"""
     rect = _area_rect(ctx, '区域-奖励')
     if rect is None:
         # 区域缺档(建档漂移/档案损坏)→ 空读数(不抛不猜,采晶矿环自然无目标);禁回退硬编码 rect 对陈旧区域做检测。
@@ -1628,11 +1614,8 @@ def _get_giftbox_gray() -> MatLike | None:
 
 def _giftbox_badge_reading(text: str) -> int | None:
     """徽章 OCR 文本 → ⏳N 读数(已知结构规则修复);读不出/越界 → None。
-
-    已知结构 = 沙漏徽记 + 1-2 位数字:徽记在首且可被 OCR 误读成形近字符
-    (字母/汉字/数字皆可),真数字恒在尾部 → 修复 = 取尾 2 字符(位数
-    上界 2,见 :data:`_GIFTBOX_READ_MAX`)做 l/I/i/| → 1 形近修复后取
-    数字;越界(徽记误读成数字并位的典型形态)= 误读,作废不上报。
+    已知结构 = 沙漏徽记 + 1-2 位数字:徽记在首且可被 OCR 误读成形近字符(字母/汉字/数字皆可),真数字恒在尾部
+    → 修复 = 取尾 2 字符做 l/I/i/| → 1 形近修复后取数字;越界(徽记误读成数字并位)= 误读,作废不上报。
     """
     s = str_utils.remove_whitespace(text)
     if len(s) > 2:
@@ -1735,14 +1718,9 @@ def read_row_equipped(
     count: int,
     deferred_logs: list[EquippedLog] | None = None,
 ) -> dict[int, list[str]]:
-    """某排(前排/后排/备战栏)每槽 below-avatar 已穿装备 → ``{slot_idx: [装备名]}``(纯读)。
-
-    从 ctx screen_info 取 ``{prefix}-1..{count}`` avatar rect → ``avatar_to_below`` → ``read_equipped_below``。
-    空槽 → 该 slot 不在 dict;读不清的名字 / 格子是 ``cw_equipment.EQUIP_UNKNOWN``。与 ``read_deployed_rows``(角色身份)
-    互补:角色 + 装备 = 完整槽位态。
-
-    纯读(只 TM screen + templates,不写 session/全局),可进认一遍的工作线程(并发安全)。
-    ``deferred_logs`` 原样交给 ``read_equipped_below``:工作线程里跑时要传,见该函数说明。
+    """某排(前排/后排/备战栏)每槽 below-avatar 已穿装备 → {slot_idx: [装备名]}(纯读)。
+    空槽 → 该 slot 不在 dict;读不清的名字 / 格子是 cw_equipment.EQUIP_UNKNOWN。与 read_deployed_rows(角色身份)互补。
+    纯读可进认一遍的工作线程(并发安全);deferred_logs 原样交给 read_equipped_below,工作线程里跑时要传。
     """
     below_rects = [(idx, avatar_to_below(r, prefix)) for idx, r in _ctx_slots(ctx, prefix, count)]
     return read_equipped_below(screen, tmpl_grays, below_rects, icon_top_y=equip_icon_top_y(prefix),

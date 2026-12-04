@@ -166,48 +166,11 @@ def read_prep_frame_light(ctx: SrContext, screen: MatLike, *,
 
 @dataclass(frozen=True)
 class PrepFrameReading:
-    """一帧备战画面认出来的全部读数(给底层函数上报、给 :func:`prep_extras_of` 拼结果用)。
-
-    Attributes:
-        light: 轻段读数(晶矿、商店开没开、事件浮层、前后排占用),三项标记都已补齐。
-        read_receipt: 数字类读数(金币、位面轮次、等级、上场人数和上限……),``read_game_state`` 的回执。
-            商店开着时走开店阶段(``PHASE_FIELD_SPEC`` 里只读面板开着的画面上读得到的几项),其余是缺省值。
-        portraits_loaded: 角色模板库加载了没有。假 = 没认角色,下面几个跟角色有关的字段都是空的。
-        front_hits: 前排认出的角色 ``[(槽号, 角色)]``。槽号 = 前排画面物理槽位(1 基);取值时机 = 本帧现读。
-            商店开着时不认,是空列表。
-        back_hits: 后排认出的角色。槽号 = 后排画面物理槽位(1 基,例如系统单位恒在最右格时就是档位数)。
-            商店开着时不认,是空列表。
-        bench_hits: 备战席认出的角色。槽号 = 备战栏物理槽位(1 基,画面建档「备战栏-N」的 N)。
-        bench_view: 备战席视图(含武装箱、秘典这类占槽物品;零占用 → None)。
-        back_layout_slots: 这一帧算出来的后排格数;后排角色、后排穿戴装备、交给写状态的格数
-            三处共用它;没算出来(布局未知态)、或商店开着没算 → None。
-        owned_hits: 右侧装备栏 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(``EquipHit``),按置信降序;
-            角标 = 图标右下角认出的角标名(没认出 = 空字符串);
-            模板库里没有的装备名字是 ``EQUIP_UNKNOWN``,只带角标;这件装备和别的装备共用一张图、按角标分不出是哪一条的,
-            名字也是 ``EQUIP_UNKNOWN``,候选里是可能是哪几条;识别用的模板没加载、或商店开着没读 → None。
-        owned_equip_xy: 名字 → [格心坐标...],和 ``owned_hits`` 是同一次识别派生的(同名多条 = 列表多元素)。
-        occupied_equips: ``(排, 槽号) → [穿的装备名...]``,排是 ``'front'`` / ``'back'``,槽号是排内 1 基;
-            模板没加载、或商店开着没读 → None。
-        node_slots: 节点行(``read_node_sequence`` 的返回);读不到、或商店开着没读 → None。
-        substate: ``{'node_seq': 节点行读到没有, 'shop_cards': 商店开着没有}``。
-        bench_overflow: 「备战席已满」告警横幅在不在。
-        overflow_card: 横幅在场时溢出位那个角色是谁;认不出 → ``''``。
-        armory_boxes: 备战席里的武装箱 ``[(槽号, 槽中心, 类型名)]``。槽号 = 备战栏物理槽位(1 基)。
-        aura_slot: 前排主角光环光标在第几槽(前排物理槽位,1 基);没命中或商店开着 → None。
-        synthesis_overlay_state: 合成确认浮层:在场 ``'present'`` / 不在场 ``'none'``(常量
-            ``cw_synthesis_overlay_obs.STATE_PRESENT`` / ``STATE_ABSENT``)/ None 读不准,或商店开着没读。
-        synthesis_overlay_reading: 浮层在场时的读数;其余 → None。
-        merge_effect: 这一帧是不是合成特效动画期间(这期间星级读数不可信)。
-        giftbox: 惊喜盒读数 ``(N, ...)``;没有对局上下文时不读,给空元组。
-        gold_reread: 金币读到 0 时有没有重截重读过(只在商店开着时做)。
-        rail_shop: 左侧的开拓银轨商店横幅读数。
-        moon_game: 左侧的幻月游戏面板读数。
-        elation_banner: 左侧的欢愉横幅读数。
-        chimera_garden: 左上角奇兽花园横幅读数(已招奇美拉/星级/奇美能量/能量条,
-            字典形状见 :data:`PREP_EXTRAS_DOC` 的 ``chimera_garden`` 条);商店开着没读
-            → None(键也不出现在 extras);画面档缺区域 → None(键在)。
-
-    除 ``light`` 和 ``read_receipt`` 外都带缺省值,缺省 = 这一项没读。
+    """一帧备战画面认出来的全部读数(给底层函数上报、给 prep_extras_of 拼结果用)。
+    除 light 和 read_receipt 外都带缺省值,缺省 = 这一项没读;商店开着时不认角色(front_hits/back_hits/bench_hits = 空表)、多项读数 → None。
+    front_hits/back_hits: [(槽号, 角色)] 槽号 = 画面物理槽位 1 基;bench_hits 槽号 = 画面建档「备战栏-N」的 N(1 基)。
+    owned_hits: [(名字, 格心坐标, 分数, 角标, 候选)] 按置信降序,模板库没有的装备名 = EQUIP_UNKNOWN;
+    back_layout_slots = 本帧后排格数,后排角色、后排穿戴装备、写状态三处共用(没算出来 → None);merge_effect = 合成特效期间(星级读数不可信)。
     """
 
     light: PrepFrameLight
@@ -741,10 +704,8 @@ _SHOP_OPEN_OMIT_KEYS: frozenset[str] = frozenset({
 
 def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     """把一帧读数拼成给 agent 看的结果。
-
-    :param reading: :func:`read_prep_frame` 的返回。
-    :param full_read: 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉
-        :data:`_SHOP_OPEN_OMIT_KEYS` 里被面板挡住的键(键不出现,和「读了但没读到」区分开)。
+    full_read 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉 _SHOP_OPEN_OMIT_KEYS 里被面板挡住的键
+    (键不出现,和「读了但没读到」区分开)。
     """
     receipt = reading.read_receipt
     paddle_x = receipt.deploy_count if full_read else None

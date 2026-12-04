@@ -1,8 +1,6 @@
-"""统一部署搜索(评分制;部署判据件,策略层 mandate_v1)。
-回答「谁上场、去哪一排、选哪颗星」,输出 target_board = {角色名:
-(排, 选定星)}。段 0 枚举准备 → 段 1 圈人骨架 → 段 2 补人候选
-→ 段 3 全量终评取优;评分三层 L1(10⁹)> L2(10⁶,仅锁定窗)
-> L3 计数制。金币维零交互(CW 部署免费);rng 由局面哈希播种。
+"""统一部署搜索(评分制;部署判据件,策略层 mandate_v1):回答「谁上场、去哪一排、选哪颗星」,输出 target_board = {角色名: (排, 选定星)}。
+段 0 枚举准备 → 段 1 圈人骨架 → 段 2 补人候选 → 段 3 全量终评取优;评分三层 L1(10⁹)> L2(10⁶,仅锁定窗)> L3 计数制。
+金币维零交互(CW 部署免费);rng 由局面哈希播种。
 """
 from __future__ import annotations
 
@@ -64,12 +62,8 @@ _L3_OTHER: int = 1
 @dataclass(frozen=True)
 class SearchUnit:
     """枚举基本单位(段 0 产物;唯一性键归一)。
-
-    [索引定义] ``origin`` = 'board'(现役场上,带现排)| 'bench';
-    ``key`` = 唯一性键(开拓者各排形态归一;char_id 空 = None 未知件,
-    段 0 已剔除不出现在 units);``star`` = 落场后形态星级(银狼 3★
-    上场即 1★,正本 §1.1 星级形态);``raw_star`` = 换算前的星级,羁绊的
-    激活计数读它(档位按单位自己的星级算,不吃形态换算)。
+    [索引定义] origin = 'board'(现役场上,带现排)| 'bench';star = 落场后形态星级(银狼 3★ 上场即 1★);raw_star = 换算前的星级,羁绊的激活计数读它(档位按单位自己的星级算,不吃形态换算)。
+    key = 唯一性键(开拓者各排形态归一);char_id 空 = None 未知件,段 0 已剔除,不出现在 units。
     """
 
     key: str
@@ -180,16 +174,9 @@ def selection_score(panel: DeploySearchPanel,
                     line_keys: tuple[str, ...],
                     tag_cache: dict[str, tuple[str, ...]] | None = None,
                     ) -> tuple[float, float, int]:
-    """选人分全量终评(段 3 对每个完整候选板重算;DP 组得分只是候选
-    生成内部度量,本函数才是最终板面分)。
-    返回 (L1, L2, L3) 三层分数(层间数量级隔离,调用方字典序承载):
-    - L1 = named 层(点名件在场率)× 10⁹ + 档位层(角色完成度 ×
-      档位完成度的加权平均,权重 = 目标档激活人数)× 10⁸;空羁绊线
-      分支见函数体;
-    - L2 = 加分层档位完成度加权平均 × 10⁶(仅锁定窗;键集 = 仅
-      ``bonus_faction_reqs``,flex_factions 恒 L3);
-    - L3 = 计数制单位序(羁绊键按已达档、万金油按件)。
-    角色完成度读 ``_tag_counts``,已到档数读 ``_activation_counts``。
+    """选人分全量终评(段 3 对每个完整候选板重算;DP 组得分只是候选生成内部度量,本函数才是最终板面分)。返回 (L1, L2, L3) 三层分数,层间数量级隔离,调用方字典序承载:
+    L1 = named 层(点名件在场率)× 10⁹ + 档位层(角色完成度 × 档位完成度加权平均,权重 = 目标档激活人数)× 10⁸;L2 = 加分层档位完成度加权平均 × 10⁶(仅锁定窗,键集 = 仅 bonus_faction_reqs,flex_factions 恒 L3);L3 = 计数制单位序(羁绊键按已达档、万金油按件)。
+    角色完成度读 _tag_counts,已到档数读 _activation_counts;空羁绊线分支见函数体。
     """
     counts = _tag_counts(units, tag_cache)
     activation = _activation_counts(units, tag_cache)
@@ -417,12 +404,9 @@ def _situation_seed(panel: DeploySearchPanel) -> int:
 def search_deploy_target(panel: DeploySearchPanel,
                          margin_out: dict | None = None,
                          ) -> dict[str, tuple[str, int]]:
-    """统一部署搜索主入口(三段;纯函数零 IO)。
-    返回 target_board = {角色名: (排, 选定星, 槽位或 None)}:槽位 =
-    char_positions 槽位级登记的排内 1 基槽号,None = 执行层自适应落位。
+    """统一部署搜索主入口(三段;纯函数零 IO)。返回 target_board = {角色名: (排, 选定星, 槽位或 None)}:槽位 = char_positions 槽位级登记的排内 1 基槽号,None = 执行层自适应落位。
     候选全不可排(容量矛盾)→ 返回空 dict,消费端按现板定型。
-    ``margin_out`` = 可选次名分量收集出参(挑边差距遥测):传入非 None
-    dict 且搜索成功时填值;缺省 None 不收集;搜索返 {} 时保持空。
+    margin_out = 可选次名分量收集出参(挑边差距遥测):传入非 None dict 且搜索成功时填值;缺省 None 不收集;搜索返 {} 时保持空。
     """
     rng = random.Random(_situation_seed(panel))
     comp_pos = panel.locked_comp if panel.locked else None
@@ -564,14 +548,9 @@ def search_deploy_target(panel: DeploySearchPanel,
 
     def _dp_fill(skel: tuple[SearchUnit, ...],
                  line_keys: tuple[str, ...]) -> list[list[SearchUnit]]:
-        """分组背包 DP 补人候选:骨架 + 线内件优先占席后,剩余席位按
-        「羁绊分组 + 万金油特组」背包联合分配,补贪心序与单组变体都
-        覆盖不到的多组部分凑档形态(两组各差 1-2 件成档时,贪心全局序
-        可能致两组成档皆失,单组变体只保一组)。
-        近似口径(段 3 全量终评兜底):组值 = 组键已达档增量 × L3 系数
-        (按首标签归属单键计,件的次标签贡献不可见);万金油组按件 ×2。
-        组内选件序 = _group_order_key(只数三星的组先比换算前的星级)
-        → _unit_sort_key;DP 取优后剩余席位按同序垫满。"""
+        """分组背包 DP 补人候选:骨架 + 线内件优先占席后,剩余席位按「羁绊分组 + 万金油特组」背包联合分配,补贪心序与单组变体都覆盖不到的多组部分凑档形态(两组各差 1-2 件成档时,贪心全局序可能致两组成档皆失,单组变体只保一组)。
+        近似口径(段 3 全量终评兜底):组值 = 组键已达档增量 × L3 系数(按首标签归属单键计,件的次标签贡献不可见);万金油组按件 ×2。
+        组内选件序 = _group_order_key(只数三星的组先比换算前的星级)→ _unit_sort_key;DP 取优后剩余席位按同序垫满。"""
         skel_keys = {u.key for u in skel}
         rest = [u for u in panel.units if u.key not in skel_keys]
         budget = panel.k_budget - len(skel)
@@ -776,10 +755,7 @@ def search_deploy_target(panel: DeploySearchPanel,
 def build_deploy_panel(session: StrategySession, gs: GameState,
                        frame: MandateFrame | None = None,
                        ) -> DeploySearchPanel:
-    """搜索面板生产装配(状态容器读口一次现取)。
-    段 0 过滤在此执行:上场锁件不入枚举(虚拟件 uid=None 按名命中
-    锁名单也视为锁,fail-closed);召唤物/系统件(SYSTEM_UNIT_ROSTER)
-    固定后台末位剔除;未知身份件不入枚举但占 K 占格。
+    """搜索面板生产装配(状态容器读口一次现取)。段 0 过滤在此执行:上场锁件不入枚举(虚拟件 uid=None 按名命中锁名单也视为锁,fail-closed);召唤物/系统件(SYSTEM_UNIT_ROSTER)固定后台末位剔除;未知身份件不入枚举但占 K 占格。
     无上场窗口硬约束:上场时机由骨架/L1 完成度自适应。
     """
     from sr_od.application.currency_war.data.cw_chars import SYSTEM_UNIT_ROSTER
@@ -932,11 +908,8 @@ def _all_units(gs: GameState) -> list:
 def panel_from_virtual(session: StrategySession, gs: GameState,
                        bench_slots: list, field_units: list,
                        ) -> DeploySearchPanel:
-    """虚拟路径面板:生产面板读口 + 虚拟 bench/场上单位替换
-    (获取让位评估 / can_deploy_single 快照用)。
-    ``bench_slots`` = 虚拟 bench 槽位条目(升星连锁模拟产物,
-    SimAcquisition.bench 的 BenchSlot);``field_units`` = 虚拟场上单位
-    (排映射 = 现板同名保持原排、新上者 back 兜底)。
+    """虚拟路径面板:生产面板读口 + 虚拟 bench/场上单位替换(获取让位评估 / can_deploy_single 快照用)。
+    bench_slots = 虚拟 bench 槽位条目(升星连锁模拟产物,SimAcquisition.bench 的 BenchSlot);field_units = 虚拟场上单位(排映射 = 现板同名保持原排、新上者 back 兜底)。
     锁/容量过滤与生产装配同一管道。
     """
     panel = build_deploy_panel(session, gs)

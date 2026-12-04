@@ -113,14 +113,10 @@ class SynthesisSlotReading:
 @dataclass(frozen=True)
 class SynthesisOverlayResult:
     """一次识别的结果。
-
-    ``state`` = 四态之一(模块常量 ``STATE_*``)。
-    ``reading`` = 仅在场时有值,其余三态为 ``None``;结构 =
-    ``{'ok_xy': (x, y), 'cancel_xy': (x, y), 'panel_rect': [x1, y1, x2, y2],
-    'inputs': [槽读数, 槽读数], 'product': 槽读数}``(槽读数 =
-    ``{'name', 'conf', 'cx', 'cy'}``;坐标都是 1080p 游戏空间的帧内坐标)。
-    ``ok_candidates`` / ``cancel_candidates`` / ``pairs`` = 本次的候选明细,
-    供「读不准」的帧写日志与失败文案。
+    state = 四态之一(模块常量 STATE_*)。
+    reading = 仅在场时有值,其余三态为 None;结构 = {'ok_xy': (x, y), 'cancel_xy': (x, y), 'panel_rect': [x1, y1, x2, y2],
+    'inputs': [槽读数, 槽读数], 'product': 槽读数}(槽读数 = {'name', 'conf', 'cx', 'cy'};坐标都是 1080p 游戏空间的帧内坐标)。
+    ok_candidates / cancel_candidates / pairs = 本次的候选明细,供「读不准」的帧写日志与失败文案。
     """
 
     state: str
@@ -214,17 +210,9 @@ def _best_template_score(crop: np.ndarray, gray: np.ndarray) -> float:
 def read_overlay_slot(screen: MatLike, cx: int, cy: int,
                       equip_grays: dict[str, MatLike] | None, *,
                       is_product: bool = False) -> SynthesisSlotReading:
-    """读框内一个装备格:格中心取固定窗口裁片,对装备图标灰度模板库多尺度匹配。
-
-    原料格与产物预览格的过线条件不同(常量区 ``INPUT_NAME_*`` / ``PRODUCT_NAME_*``)。
-    模板库缺席(目录不存在或没有模板)时返回未识别、分数 0.0——配对定位不依赖装备
-    模板库,没有库也必须能把浮层收起。
-
-    :param screen: 备战画面截图(RGB,1080p)
-    :param cx: 格中心的帧内横坐标
-    :param cy: 格中心的帧内纵坐标
-    :param equip_grays: 装备图标灰度模板库(``{模板名: 灰度图}``),可为 ``None``
-    :param is_product: 是否产物预览格(用产物格的过线条件)
+    """读框内一个装备格:格中心取固定窗口裁片,对装备图标灰度模板库多尺度匹配;原料格与产物预览格的过线条件不同(INPUT_NAME_* / PRODUCT_NAME_*)。
+    模板库缺席(目录不存在或没有模板)时返回未识别、分数 0.0——配对定位不依赖装备模板库,没有库也必须能把浮层收起。
+    screen: 备战画面截图(RGB,1080p);cx/cy: 格中心的帧内坐标;equip_grays: {模板名: 灰度图} 可为 None;is_product: 是否产物预览格(用产物格过线条件)。
     """
     if not equip_grays:
         return SynthesisSlotReading(name=None, conf=0.0, cx=cx, cy=cy)
@@ -254,17 +242,9 @@ def read_synthesis_overlay(screen: MatLike, ok_template: TemplateInfo | None,
                            cancel_template: TemplateInfo | None,
                            search_rect: Rect | None,
                            equip_grays: dict[str, MatLike] | None) -> SynthesisOverlayResult:
-    """识别合成确认浮层:成对配对定位 + 框内装备读取。
-
-    :param screen: 备战画面截图(RGB,1080p)
-    :param ok_template: ✓ 按钮模板(``OK_TEMPLATE_DIR``),取不到时传 ``None``
-    :param cancel_template: ✕ 按钮模板(``CANCEL_TEMPLATE_DIR``),取不到时传 ``None``
-    :param search_rect: 装备栏搜索矩形(画面档「区域-道具装备」的 pc_rect),
-        取不到时传 ``None``
-    :param equip_grays: 装备图标灰度模板库(``ensure_equip_tm_templates`` 的返回值),
-        目录缺席时传 ``None``
-    :return: 四态与读数,见 ``SynthesisOverlayResult``
-    :raises SynthesisOverlayInputError: 按钮模板或搜索矩形取不到——不判「不在场」
+    """识别合成确认浮层:成对配对定位 + 框内装备读取。screen: 备战画面截图(RGB,1080p);
+    ok_template/cancel_template: ✓/✕ 按钮模板,取不到时传 None;search_rect: 装备栏搜索矩形(画面档「区域-道具装备」的 pc_rect),取不到传 None;
+    equip_grays: 装备图标灰度模板库,目录缺席传 None。按钮模板或搜索矩形取不到 → 抛 SynthesisOverlayInputError(不判「不在场」)。
     """
     if search_rect is None:
         raise SynthesisOverlayInputError('装备栏搜索矩形缺失(画面档取不到「区域-道具装备」)')

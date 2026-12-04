@@ -108,11 +108,9 @@ ENCOUNTER_REFRESH_BTN_DX: int = -100
 @dataclass
 class EncounterFrameReading:
     """遭遇节点一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
-
-    Attributes:
-        options: 候选卡(难度档 + 奖励),画面从左到右;一张都没读到 = 空表。
-        refresh_left: 「剩余次数:N」里的 N;读缺 = None。
-        refresh_point: 「剩余次数:N」文字的中心;读缺 = None。
+    options: 候选卡(难度档 + 奖励),画面从左到右;一张都没读到 = 空表。
+    refresh_left: 「剩余次数:N」里的 N;读缺 = None。
+    refresh_point: 「剩余次数:N」文字的中心;读缺 = None。
     """
 
     options: list[EncounterOption] = field(default_factory=list)
@@ -284,11 +282,9 @@ def _group_supply_columns(
         equips: list[tuple[int, int, str]],
         sift_hits: list[tuple[int, int]] | None = None,
 ) -> list[tuple[SupplyOption, int]]:
-    """补给选项归并纯函数(离线单测入口,OCR 读链只喂坐标与文本):卡名行文本定列骨架,装备簇按 x 就近归列。
-    anchors_in = (卡名行文本中心 x, kind, 文本);equips = (装备名中心 x, y, OCR 原名);sift_hits = SIFT 命中点 (x, y) 可选;坐标 = 1080p 像素。
-    输出按画面物理列序左→右:(SupplyOption, 点击 x),slot 1 基;点击 x = 有装备列簇首件(y 序)文本中心 x,无装备列 = 卡名行 x。
-    卡身点击 y 恒 _SUPPLY_CARD_CLICK_Y,由调用方补 Point;char 非空恒 = 注册表可入席角色。
-    未被认领的装备簇(超容差/零识别标志兜底)自成孤儿列,char/kind 空缺省,不并入邻列;无簇识别标志 = 无装备列(equip='')。
+    """补给选项归并纯函数(离线单测入口,OCR 读链只喂坐标与文本):卡名行文本定列骨架,装备簇按 x 就近归列;
+    输出按画面物理列序左→右 (SupplyOption, 点击 x),slot 1 基;点击 x = 有装备列簇首件(y 序)文本中心 x,无装备列 = 卡名行 x;
+    未被认领的装备簇(超容差/零识别标志兜底)自成孤儿列(char/kind 空缺省),不并入邻列;无簇识别标志 = 无装备列(equip='')。
     """
     sift_hits = list(sift_hits or ())
     # 1) 装备 x 链式聚簇:相邻间距 ≤ 阈值即同簇;列距远大于阈值,不会裂簇或并簇。
@@ -459,12 +455,10 @@ def read_supply_node_bar(ctx: SrContext, screen: MatLike,
 @dataclass
 class SupplyFrameReading:
     """补给节点一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
-
-    Attributes:
-        options: 各列选项和点卡身的点击点,画面从左到右;一列都没读到 = 空表。
-        refresh_left: 「剩余次数:N」里的 N;读缺 = None。
-        refresh_point: 「剩余次数:N」文字的中心;读缺 = None。
-        node_pos: 顶部节点条读出的 ``(位面, 轮次)``;读不到 = None。
+    options: 各列选项和点卡身的点击点,画面从左到右;一列都没读到 = 空表。
+    refresh_left: 「剩余次数:N」里的 N;读缺 = None。
+    refresh_point: 「剩余次数:N」文字的中心;读缺 = None。
+    node_pos: 顶部节点条读出的 (位面, 轮次);读不到 = None。
     """
 
     options: list[tuple[SupplyOption, Point]] = field(default_factory=list)

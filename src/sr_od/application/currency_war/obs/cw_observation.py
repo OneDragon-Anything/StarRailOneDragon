@@ -880,10 +880,8 @@ def _resolve_paddle_digits(text_digits: str, glyph_digit_n: int, slash_idx: int 
                            ) -> tuple[int | None, int | None,
                                       list[tuple[int, int, bool]]]:
     """位置感知解析核心(纯逻辑,可构造测试):OCR 框文本数字串对齐连通域数字字形,返回 (x, y, candidates)。
-    text_digits = OCR 数字串(斜杠可能被读成数字,图标可能贡献前缀);glyph_digit_n = 连通域数字字形个数(几何真值,图标已剔除);
-    slash_idx=None = 斜杠字形未识别走候选拆分;digit_glyph_shapes=None = 不做同形收口,取法必须与调用方数 glyph_digit_n 是同一循环同一分支(两套规则各自表述时清单与字形数会对不上)。
-    对齐候选 = 直接 / 去首 / 去斜杠位 / 去首+去斜杠位四式(末式五前提齐备才试,详见函数内注释);有 direct 取 direct(唯一);
-    多候选歧义且恰两字形同形(宽差/面积比达标)→ 收口只留 x==y;收口后仍多候选 → (None, None, 候选清单)交调用方保留证据。
+    对齐候选 = 直接 / 去首 / 去斜杠位 / 去首+去斜杠位四式;有 direct 取 direct(唯一);多候选歧义且恰两字形同形 → 收口只留 x==y;
+    收口后仍多候选 → (None, None, 候选清单)交调用方保留证据。glyph_digit_n 的取法必须与调用方数它是同一循环同一分支。
     """
     x_n: int | None = None if slash_idx is None else slash_idx
     y_n: int | None = None if x_n is None else glyph_digit_n - x_n
@@ -1810,9 +1808,9 @@ PHASE_FIELD_SPEC: dict[str, frozenset[str]] = {
 class GameStateReadReceipt:
     """read_game_state 轻量回执:本帧逐面读数 + 保真位(状态容器直写已在读取过程内完成,状态容器单例 game_state_of(session) 才是决策真值源)。
     gold 失读 raw 0(gold_readable=False);hp = 对账层决策值(hp_readable/hp_trusted 位);level = 三源解析值(level_readable 阶段跳过帧按缺省 True)。
-    board = 状态容器按现有上阵行现算的羁绊计数,不是本帧读数(本漏斗不读羁绊面板、不写上阵行,可能滞后本帧画面;没有对局上下文 = 空表)。
-    shop 读数域 None(离屏/店未开,三态契约)在回执域归并为空载荷,三态区分归状态容器域 gs.shop.value。
-    后加字段:deploy_count/deploy_cap = 「X/Y」一次读的两个数;streak = 带符号连胜连败值(结算值优先);refresh_btn = 刷新钮按钮态读数(仅开店动作期、或全量路径且画面是开商店画面时读);analyze_screen 的 extras 从这里取,没读的阶段是缺省值。
+    board = 状态容器按现有上阵行现算的羁绊计数,不是本帧读数(可能滞后本帧画面;没有对局上下文 = 空表)。
+    shop 读数域 None(离屏/店未开)在回执域归并为空载荷,三态区分归状态容器域 gs.shop.value;deploy_count/deploy_cap = 「X/Y」两个数,streak = 带符号连胜连败值(结算值优先)。
+    refresh_btn = 刷新钮按钮态读数(仅开店动作期、或全量路径且画面是开商店画面时读);analyze_screen 的 extras 从这里取,没读的阶段是缺省值。
     """
 
     gold: int = 0
@@ -1871,11 +1869,9 @@ def read_game_state(ctx: SrContext, screen: MatLike,
                     phase: str | None = None,
                     screen_name: str | None = None,
                     gold_probe: GoldProbe | None = None) -> GameStateReadReceipt:
-    """备战屏截图 → 状态容器直写(obs 族 sig)+ 轻量回执(GameStateReadReceipt;逐字段门单一源 = PHASE_FIELD_SPEC,状态容器单例 game_state_of(session) 才是决策真值源)。
-    :param phase: 规范入口序列阶段键——prep_clean = P1 干净备战期全量基线(含 hp 真读主路径);prep_shop_open = P2a 开店动作期(仅买牌决策所需);battle_or_transit = 战斗/过渡帧(仅位面轮次);None = 全量路径;未注册阶段名 → warning + 全量(fail-open:未知态不猜,回退现行为)。
-    :param screen_name: 调用方已知的当前画面建档名(失配豁免键 = 画面×字段×写端,sig.screen 在场是精确键可命中的前提);不知道画面名的调用点传 None;漏斗内不自跑画面匹配(拒绝的备选:读路径热,每次读附赠一次全画面匹配成本)。
-    :param gold_probe: 调用方事先做好的金币首读,给稳定门当首帧、省掉补采前的那段等待;不传 = 这里自己读首帧。历史图(frame_is_live() 为假,即调用方传图片路径读的图)只读不写:读数照常进回执,状态容器一个字段都不动——一张旧图的读数不属于正在跑的那一局,写进去会盖掉这一局的真值。
-    各字段 OCR 失败 → 安全默认(见各 reader);level 不可 OCR → _expected_level 兜底;hp 读不到 → reconcile_hp 对账(开局先验或 None 诚实未知);本漏斗不写席位域(v1 不读 bench/deployed 身份)。
+    """备战屏截图 → 状态容器直写(obs 族 sig)+ 轻量回执(GameStateReadReceipt);phase: prep_clean/prep_shop_open/battle_or_transit 阶段键,None = 全量路径。
+    历史图(frame_is_live() 为假)只读不写:读数照常进回执,状态容器一个字段都不动——旧图的读数不属于正在跑的那一局,写进去会盖掉这一局的真值。
+    各字段 OCR 失败 → 安全默认;level 不可 OCR → _expected_level 兜底;hp 读不到 → reconcile_hp 对账;本漏斗不写席位域(v1 不读 bench/deployed 身份)。
     """
     from sr_od.application.currency_war.kernel import cw_observe as _obs_mod
     _spec = PHASE_FIELD_SPEC.get(phase) if phase is not None else None

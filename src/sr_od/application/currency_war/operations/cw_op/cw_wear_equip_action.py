@@ -73,11 +73,9 @@ class CwActionWearEquipOp(CwOperation):
 
     @operation_node(name='wear_equip', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """穿装备单步:守卫断言 → 拖点静态解析(row/slot/back_slot_count,零截图)→
-        机械段(mouse_move 防吞点击 → 拖前等待 → 单次拖拽 → 拖后等待)→ park_cursor → 自上报。
-        机械执行零判效:发出即记账,拖后零读屏;拖拽静默不生效由下一入口观察对账暴露。
-        [索引定义] 拖拽坐标 = src_cx/src_cy(参数显式传入,owned 装备条目格心 1080p)→
-        目标排 avatar 拖点(screen_info 建档派生,slot = 排内画面物理槽位 1 基)。
+        """穿装备单步:守卫断言 → 拖点静态解析(row/slot/back_slot_count,零截图)→ 机械段(mouse_move 防吞点击 → 拖拽)→ park_cursor → 自上报。
+        机械执行零判效:发出即记账,拖后零读屏;拖拽静默不生效由下一入口观察对账暴露。[索引定义]
+        拖拽坐标 = src_cx/src_cy(owned 装备条目格心 1080p)→ 目标排 avatar 拖点(screen_info 建档派生,slot = 排内画面物理槽位 1 基)。
         """
         gs = game_state_from_ctx(self.ctx)
         if gs is None:

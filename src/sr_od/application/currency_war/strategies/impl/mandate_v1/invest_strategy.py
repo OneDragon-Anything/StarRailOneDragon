@@ -1,8 +1,6 @@
-"""投资策略画面策略(mandate_v1)。评分模型 = 统一加法标尺:1 分 := 1 金等价。
-总分 = 现金分 + 方向分 + 赠卡分 + 立场分 + 转向轴加分 + 克制减分;
+"""投资策略画面策略(mandate_v1)。评分模型 = 统一加法标尺:1 分 := 1 金等价;总分 = 现金分 + 方向分 + 赠卡分 + 立场分 + 转向轴加分 + 克制减分。
 结构分区选卡序 = 阵容冲突护栏出域 → 禁选排除 → 血本位三态 → 组件总分 argmax。
-输出::func:`decide` 返回纯值 dataclass(不含动作词表),动作包装留 flow;
-设计正本 = skill strategy/29_invest_strategy_screen.md。
+decide 返回纯值 dataclass(不含动作词表),动作包装留 flow;设计正本 = skill strategy/29_invest_strategy_screen.md。
 """
 from __future__ import annotations
 
@@ -60,10 +58,8 @@ DEFINING_BONUS_MIN: int = INVEST_DEFINING
 @dataclass(frozen=True)
 class InvestStrategyDecision:
     """选卡决策。
-    slot = 候选物理槽位 1 基(左→右 1-3,对应 options[slot - 1]),本帧决策期快照;
-    reason = 归因串(总分与六组件分解,仅观测);total = 组件总分(分 = 金等价);
-    components = 六组件分解(现金,方向,赠卡,立场,转向轴,克制减分),同帧快照,仅观测;
-    margin = 竞争域次名遥测,域内不足 2 候选时三键均为 None。
+    slot = 候选物理槽位 1 基(左→右 1-3,对应 options[slot - 1]),本帧决策期快照;reason = 归因串(总分与六组件分解,仅观测);total = 组件总分(分 = 金等价)。
+    components = 六组件分解(现金,方向,赠卡,立场,转向轴,克制减分),同帧快照,仅观测;margin = 竞争域次名遥测,域内不足 2 候选时三键均为 None。
     """
     slot: int
     reason: str
@@ -191,10 +187,8 @@ def _components(canonical: str | None, opt: str, gs: GameState,
 @dataclass(frozen=True)
 class _Cand:
     """单候选评分存档。
-    idx = options 列表下标(0 基,本帧决策期快照);exact = 归一后精确命中注册表
-    (LCS 兜底命中不入刷新分类,fail-closed);defining = 给基准线加分 ≥
-    DEFINING_BONUS_MIN 的派生顶级位;align_n = 终局阵容锁定帧绑定元素命中数
-    (未锁定帧恒 0);off_direction = 护栏出域标记(基准空帧/通用卡恒 False)。
+    idx = options 列表下标(0 基,本帧决策期快照);exact = 归一后精确命中注册表(LCS 兜底命中不入刷新分类,fail-closed)。
+    defining = 给基准线加分 ≥ DEFINING_BONUS_MIN 的派生顶级位;align_n = 终局阵容锁定帧绑定元素命中数(未锁定帧恒 0);off_direction = 护栏出域标记(基准空帧/通用卡恒 False)。
     """
     idx: int
     opt: str
