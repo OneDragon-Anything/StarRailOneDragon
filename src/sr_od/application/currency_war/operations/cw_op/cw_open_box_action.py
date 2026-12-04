@@ -71,11 +71,11 @@ class CwActionOpenBoxOp(CwOperation):
     选择画面出现,由下一帧读屏确认。
     副作用:简易武装箱在选完卡后离席,不可逆。
     等待:点击后等 1.8 秒(选择画面弹出动画);``env`` 不传(两参构造)。
-    选卡另调 ``CwActionPickBoxCard``。
+    选卡另调 ``CwActionPickBoxCardOp``。
 
     :param param: ``CwActionOpenBoxParam``,可传字典 ``{'slot': 1}``;``slot`` = 简易武装箱所在
         的备战栏物理槽位,取值 1 到 9,越界时报错、零点击;取自最近一次读屏回执里备战栏清单
-        (``bench.slots`` 中 kind='supply_box' 槽的下标加 1),传错槽时点了不会开箱。"""
+        (``bench.slots`` 中 kind='supply_box' 槽的 ``slot`` 字段),传错槽时点了不会开箱。"""
 
     #: 终结动作(开箱即引入新事实,返回主循环分发选卡)。
     terminal = True
@@ -113,7 +113,7 @@ class CwActionOpenBoxOp(CwOperation):
         if action.slot is None:
             raise AssertionError(
                 'CwActionOpenBoxParam slot 必填(备战栏物理槽 1-9 基 1;'
-                '直调按当帧 extras bench.slots kind=supply_box 槽下标+1 或 '
+                '直调按当帧 extras bench.slots kind=supply_box 槽的 slot 字段 或 '
                 'extras.armory_boxes 元素 slot 字段直传;slot=None 现算语义'
                 '已随参数面迁移批废除,现算归发出点 '
                 'entry._consumable_open_action),零点击')

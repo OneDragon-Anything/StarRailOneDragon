@@ -70,11 +70,11 @@ class CwActionOpenTomeOp(CwOperation):
     四选一弹窗出现,由下一帧读屏确认。
     副作用:秘密典籍在选完星徽后离席,不可逆。
     等待:点击后等 1.8 秒(弹窗动画);``env`` 不传(两参构造)。
-    选星徽另调 ``CwActionPickStarTome``。
+    选星徽另调 ``CwActionPickStarTomeOp``。
 
     :param param: ``CwActionOpenTomeParam``,可传字典 ``{'slot': 1}``;``slot`` = 秘密典籍所在
         的备战栏物理槽位,取值 1 到 9,越界时报错、零点击;取自最近一次读屏回执里备战栏清单
-        (``bench.slots`` 中 kind='tome' 槽的下标加 1),传错槽时点了不会开典籍。"""
+        (``bench.slots`` 中 kind='tome' 槽的 ``slot`` 字段),传错槽时点了不会开典籍。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False
@@ -109,7 +109,7 @@ class CwActionOpenTomeOp(CwOperation):
         if action.slot is None:
             raise AssertionError(
                 'CwActionOpenTomeParam slot 必填(备战栏物理槽 1-9 基 1;'
-                '直调按当帧 extras bench.slots kind=tome 槽下标+1 传;'
+                '直调按当帧 extras bench.slots kind=tome 槽的 slot 字段传;'
                 'slot=None 现算语义已随参数面迁移批废除,现算归发出点 '
                 'entry._consumable_open_action),零点击')
         slot = int(action.slot)

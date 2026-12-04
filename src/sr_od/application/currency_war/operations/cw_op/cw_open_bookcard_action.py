@@ -64,11 +64,11 @@ class CwActionOpenBookcardOp(CwOperation):
     邀请函弹窗出现,由下一帧读屏确认。
     副作用:用掉这张书册卡(点开即离席),不可逆。
     等待:点击后等 1.8 秒(弹窗动画);``env`` 不传(两参构造)。
-    选专家另调 ``CwActionPickExpertInvite``。
+    选专家另调 ``CwActionPickExpertInviteOp``。
 
     :param param: ``CwActionOpenBookcardParam``,可传字典 ``{'slot': 1}``;``slot`` = 书册卡所在
         的备战栏物理槽位,取值 1 到 9,越界时报错、零点击;取自最近一次读屏回执里备战栏清单
-        (``bench.slots`` 中 kind='bookcard' 槽的下标加 1),传错槽时点了不会开卡。"""
+        (``bench.slots`` 中 kind='bookcard' 槽的 ``slot`` 字段),传错槽时点了不会开卡。"""
 
     #: 终结动作(专家邀请函弹窗在场 = 新事实,返回主循环重新分发选卡)。
     terminal = True
@@ -105,7 +105,7 @@ class CwActionOpenBookcardOp(CwOperation):
         if action.slot is None:
             raise AssertionError(
                 'CwActionOpenBookcardParam slot 必填(备战栏物理槽 1-9 基 1;'
-                '直调按当帧 extras bench.slots kind=bookcard 槽下标+1 传;'
+                '直调按当帧 extras bench.slots kind=bookcard 槽的 slot 字段传;'
                 'slot=None 现算语义已随参数面迁移批废除,现算归发出点 '
                 'entry._consumable_open_action),零点击')
         slot = int(action.slot)
