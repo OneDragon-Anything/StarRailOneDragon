@@ -60,15 +60,7 @@ description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战�
                                     │ 域耦合执行器(领域 param+env):  │
                                     │ 买/卖/升/刷/关店/开卡/装备/编排│
                                     └───────────────────────────────┘
-                                                    │ 组合复用
-                                                    ▼
-                                    ┌────────────────────────────┐
-                                    │ 动作原语(operations/actions)│
-                                    │ 纯动作:点击/拖拽/固定序列;  │
-                                    │ 零效果验证·零决策·简单参数,   │
-                                    │ MCP 可直调(与 flow 层共用)  │
-                                    └────────────────────────────┘
-                                                      ⑤ 执行(点击/拖拽)
+                                    │ ⑤ 执行(点击/拖拽)
                                                     ▼
                                     ┌───────────────┐
                                     │ 环境:真机画面 /│
@@ -86,7 +78,7 @@ description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战�
 | ② | game state → 策略层 | 策略唯一消费口:策略只读 game state,不读屏、不点鼠标 |
 | ③ | 策略层 → 画面 op → 动作 op | 策略产出动作提案交画面 op;画面 op 调用动作 op 执行 |
 | ④ | 动作 op → game state | 动作上报:经 apply_* 函数族写入逻辑态;动作 op 不自己记账 |
-| ⑤ | 动作 op(经 actions 原语)→ 环境 | 执行点击/拖拽,作用于真机画面或 sim 模拟画面 |
+| ⑤ | 动作 op → 环境 | 执行点击/拖拽,作用于真机画面或 sim 模拟画面;MCP agent 也可直接调动作 op(§1.4) |
 | 回环 | 环境 → 画面 op | 画面变化后再观察,循环到局终 |
 
 ### 1.2 各层职责
@@ -95,8 +87,7 @@ description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战�
 |---|---|---|
 | 入口编排 | `currency_war_app` / `operations/cw_entry` / `cw_loop` | 应用组装、入局与中断局的恢复接管、对局主循环与看门狗 |
 | 画面 op | `operations/cw_screen`(一画面一 op) | 该画面的识别、交互、观察上报、调动作 op;自身是「观察→决策→执行→上报」循环 |
-| 动作 op | `operations/cw_op` | 动作提案的执行器:理解动作语义(带领域参数与局内状态),执行并上报;机械部分组合 actions 原语 |
-| 动作原语 | `operations/actions` | 纯动作(点击/拖拽/固定序列),不做判定不做决策;flow 层与 MCP agent 共用(纪律见 §1.4) |
+| 动作 op | `operations/cw_op` | 动作提案的执行器:理解动作语义(带领域参数),执行、上报并写回执;可被 MCP agent 直接调用 |
 | 策略 | `strategies/impl/mandate_v1` | 读 game state、产出动作提案;量化判据(criteria)与状态函数(statefn) |
 | 内核 | `kernel/` | GameState(game state)+ 经济/阵容/装备等领域纯函数 |
 | 观察 | `obs/`(一屏一解析器 + `recognizers/`) | 读屏解析;`analyze_screen` 经画面观察器或识别器读它(§1.4) |
@@ -134,30 +125,30 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 ```text
                analyze_screen:extras 读数 + state_sync 回执
 ┌────────────┐                            ┌────────────────────┐
-│ MCP agent   │  ────────────────────────►│ 画面观察器·recognizers│
+│ MCP agent   │  ────────────────────────►│ 画面观察器(observers) │
 │ (经项目 MCP)│                              │ (都与画面 op 观察同源)│
 └────────────┘   run_operation:直调         └────────────────────┘
                  ─────────►┌──────────────────┐
-                           │ actions/* 动作原语│
-                           │ (零效果验证·零决策)  │
+                           │ 动作 op(cw_op/*)  │
+                           │ (可直调·零读屏)     │
                            └──────────────────┘
-回环:agent 执行后再 analyze_screen 观察对账(点击生效与否由调用方验证)
+回环:agent 执行后读运行结果,再 analyze_screen 观察对账(点击生效与否由调用方验证)
 ```
 
-- **动作原语 `operations/actions/`**:动作 op 的纯动作部分抽出,构造参数只用 JSON 简单类型,可被 MCP `run_operation` 直接运行。三条纪律:**零效果验证**(点击后不验证是否生效,对账归调用方下一帧观察)、**零决策**(买哪张/选哪个/何时做归调用方,槽位/坐标/次数全为参数)、**坐标默认从 screen_info 画面档静态解析或由调用方传入**(拾晶矿原语在内部识别晶矿,是该目录模块说明登记的例外;动作 op 一律不读屏,见 [references/flow/action-op.md](references/flow/action-op.md) §1「零读屏」)。
-- **参数面与读数位置口径规范（全部动作原语与画面读数的目标形态）**:
-  - **统一编号规则**：所有按位置指东西的读数字段与 MCP 工具参数一律从 **1** 数（数组第 1 个元素的 `slot = 1`，空格也带 `slot`）；读数列表元素自带 `slot` 字段，不让调用方数数组下标，也不拆成「名字数组 + 坐标数组」平行数组；元素内点击坐标统一叫 `cx`/`cy`（1080p 整数）；MCP 工具参数名统一为 `slot`（或 `from_slot`/`to_slot`、`source_slot`、`slots`），与读数同名同基、零换算透传。新写读数通过 `obs/cw_slot_schema.py`（`indexed_item` / `indexed_point_item`）构造，靠结构本身保证不漏 `slot`，禁写扫源码做断言的守门测试。
+- **动作 op 可直调**:全部执行型动作 op(`operations/cw_op/`,清单见 [references/flow/action-op.md](references/flow/action-op.md) §5)都能被 MCP `run_operation` 直接运行:两参构造 `(ctx, param)`,不传执行环境 `env`;参数只用 JSON 简单类型(参数类是联合类型时——七件工具、投资环境/投资策略——字典带 `__type__` 写明参数类名)。agent 直调时自己就是调用方,三条纪律不变:**零效果验证**(点完不验证,对账归调用方下一帧观察)、**零决策**(买哪张/选哪个/何时做归调用方,槽位/坐标/次数全为参数)、**零读屏**(坐标从画面档静态解析、参数或对局状态取,动作 op 不截图,见 action-op.md §1)。agent 直调的做法:调用前 `analyze_screen` 认出画面(动作 op 要的候选名单、点击坐标由这次读屏写进对局状态)→ `run_operation` → `get_run_status` 读结果 → 再读屏对账。两件不是动作 op、但同样是 agent 可直接调的机械操作:`CwCapsuleDragClick`(`operations/cw_entry/`,胶囊按钮的微距拖拽点击)与 `CwUseChimeraItemOnBanner`(`operations/cw_screen/`,把奇美拉道具拖到奇兽花园横幅上)——不记账、不写回执,agent 调它们前后自己读屏。
+- **参数面与读数位置口径规范（全部动作 op 参数与画面读数的规范形态）**:
+  - **统一编号规则**：所有按位置指东西的读数字段与 MCP 工具参数一律从 **1** 数（数组第 1 个元素的 `slot = 1`，空格也带 `slot`）；读数列表元素自带 `slot` 字段，不让调用方数数组下标，也不拆成「名字数组 + 坐标数组」平行数组；元素内点击坐标统一叫 `cx`/`cy`（1080p 整数）；MCP 工具参数名与读数同名同基、零换算透传:单选用 `slot`,多选用 `slots`,拖动角色用 `src_domain`/`src_slot`/`dst_domain`/`dst_slot`,选主角光环的光环卡位用 `aura_card_slot`。新写读数通过 `obs/cw_slot_schema.py`（`indexed_item` / `indexed_point_item`）构造，靠结构本身保证不漏 `slot`，禁写扫源码做断言的守门测试。
   - ①固定槽位/固定网格:传 1 基 `slot`——商店牌 1..5、开拓商店 1..4、备战栏 1..9、前排 1..4、装备栏 1..15（按填充序：1..3 材料带右→左，4..9 装备区右列上→下，10..15 左列上→下），坐标由动作 op 按 screen_info 建档直算
   - ②布局随局变化的槽位:传 1 基 `slot`——后排槽数 6/7/8/9 随部署上限与等级的差变化,格数在 game state `back_layout`,动作 op 自己取;调用方不传格数
   - ③动态元素:显式传 (cx,cy) + 语义参数(如确认/取消)——仅限位置随局浮动、坐标无法由槽位号换算的目标(晶矿、合成浮层钮),坐标来自调用方当帧读数(MCP extras 读数或 game state)
   - 名称字段(装备名/角色名)= 语义参数:可选传入,不参与定位与校验,仅决定 op 日志内容
-  - 执行路径读 game state 只限两种用途:按下标换算坐标所需的布局数据(后台格数、横幅位移),与自上报记账(点完即写);不读它做决策;参数缺失 = 参数校验显式报错(禁静默兜底);取不到布局数据(没有对局上下文、横幅位移未读到)同样显式报错
+  - 执行路径读 game state 只限登记过的用途,不读它做决策:①按下标换算坐标所需的布局数据(后台格数、横幅位移);②自上报记账(点完即写);③当屏哪张卡已被选中(选奇美拉、选机心模组、选主角光环三个动作 op——目标卡已选中就不再点卡,再点会反选);④两屏都能做的动作,回执里写哪个画面名(卖备战席、买经验:看对局状态里的当前画面是不是开商店);⑤买经验的单击价(参数没传 `cost` 时现算);⑥选主角光环上报前的旧值(随运行结果 `data['prev']` 回传,给取消替换时回滚用);⑦回执 `detail` 里写当帧候选的名字;⑧拖角色的站位闸门(角色只能站前排或后排、拖到另一排又没传 `force` = 守卫断言);⑨直调出战时判免战跳过形态(对局状态里免战牌在场且本节点可跳过 → 点的是「跳过」),以及入口查商店面板开没开(开着 = 带原因失败)。参数缺失 = 参数校验显式报错(禁静默兜底);取不到布局数据(没有对局上下文、横幅位移未读到)同样显式报错
   - 坐标新鲜度纪律归调用方:op 纯机械不做落点前校验;坐标须来自当帧读数,读完即用
   - 参数 dataclass 统一补 `from_dict`(run_operation JSON 通道构造要求);配套的 game state 给实体记录定位信息(下标或坐标,按实体归属的参数分类,策略层从 game state 取定位传参的前提)
   - 迁移按 op 切迭代(每 op 所有牵涉面一次改净),流程 = 设计→review→实施→review 四角色子代理流水线;设计稿归 CW 设计文档区 changes/ 迭代目录
-- **画面读数的两个入口**(都在 `analyze_screen` 精准命中画面后自动调,按画面名查表):
+- **画面读数的入口**(在 `analyze_screen` 精准命中画面后自动调,按画面名查表):
   - 画面观察器(公共包基类 `ScreenObserver`,扫描器 `backend/screen_observer_scan.py`):读画面并写对局状态,交回读数(`extras`)和回执(`state_sync`,写明状态写没写进去、不能用时的原因)。货币战争备战家族五个画面(备战、免战、选择主角、茶歇预告、开商店)登记的是它——底层函数是 `operations/cw_screen/cw_screen_prep_observer.py::observe_prep_screen`,bot 的画面 op 和 MCP 的 `analyze_screen` 调的都是它;它先调 `obs/cw_observe_full.py::read_prep_frame` 认一遍,再按认到的读数写对局状态。
-  - 画面识别器(`obs/recognizers/`,公共包基类 `ScreenRecognizer`):只交回读数、不写状态。货币战争的简报、投资环境、投资策略、结算、开拓商店、位面详情现在登记的是它。这些画面改成画面观察器以前,别往识别器里加新的读法;要加读法,先把这个画面统一成画面观察器。
+  - 货币战争里带读数的画面现在登记的全部是画面观察器(简报、投资环境、投资策略、结算、开拓商店、位面详情原先是画面识别器——公共包基类 `ScreenRecognizer`,只交回读数、不写状态——已全部统一成观察器)。别再往画面识别器里加读法;新画面的读数一律做成画面观察器。
 
 ### 1.5 影响面申报要对照的三样
 
@@ -174,7 +165,7 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | 改策略 / 迭代算法 | strategy-work 按流水线走:改前(判读上局→读文档→定位→设计)→开关落地→验证→单帧测试 | strategy-work |
 | 改外循环(分发路由/轮次推进/循环结构/停机遥测钩子) | 改前必读 [references/flow/loop.md](references/flow/loop.md)(两阶段身份分发/备战进入序/循环上限规范;新增画面三处缺一不可 = 建档+处理器分支+CW_DISPATCH_SCREENS 登记) | flow/loop |
 | 改画面 op / 观察解析(obs) | 改前必读 [references/flow/screen-op.md](references/flow/screen-op.md)(职责四段·node=1+N+策略器按需/唯一读屏点/观察上报;完整细则在 docs screens/,后续批次迁) | flow/screen-op |
-| 改动作 op(cw_op)/ 上报函数族 | 改前必读 [references/flow/action-op.md](references/flow/action-op.md)(规范集:零验证/零重试/点完即写/零读屏/一动作一文件/坐标契约;全量清单与转移声明表) | flow/action-op |
+| 改动作 op(cw_op)/ 上报函数族 | 改前必读 [references/flow/action-op.md](references/flow/action-op.md)(规范集:零验证/零重试/点完即写/零读屏/一动作一文件/坐标契约/直调形态;全量清单与转移声明表) | flow/action-op |
 | 改入口链 / 退出链 / 弹窗守卫族 | 改前必读 [references/flow/entry-exit.md](references/flow/entry-exit.md)(三层结构/退出分发序/A 类名单与停机位同源契约) | flow/entry-exit |
 | 改守卫 / 停机 / 降级链 | 改前必读 [references/flow/guards.md](references/flow/guards.md)(重派上限/未知兜底/停机处理流程/降级链表) | flow/guards |
 | 改策略契约面 / 状态分离(session/StrategyState/GameState 分工) | 改前必读 [references/flow/strategy-contract.md](references/flow/strategy-contract.md)(四身份分离/17 接口/三条契约) | flow/strategy-contract |
@@ -218,7 +209,7 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | **CW 工具脚本**(数据采集生成器/哨兵组/复盘渲染/calibration——全家住本 skill `scripts/`,usage 看各脚本 docstring) | `scripts/`(采集生成器 data-collection、哨兵 runtime-ops、渲染 match-review) |
 | **测试分层**(T1 快速集 `uv run pytest sr-od-test/test/sr_od/application/currency_war -m "not slow"` ≈2.5min/T2=T1+受影响域点名/T3 全量 `uv run pytest sr-od-test/ -m "not slow"` ≈3.5min 仅 commit 前;禁跳到实机试错,实机运行期=做便宜层的窗口;改名注:原 L1/L2/L3 与部署评分层 L1/L2/L3 撞名,测试族改 T 前缀消歧——部署评分层与验证阶梯 L0+L1 的 L 编号不变) | 策略验证阶梯单一源 = strategy-work「验证」 |
 | **实机局数据判读**(判读流程/查询工具/观察面全量/已知缺口) | [references/telemetry-reading.md](references/telemetry-reading.md) |
-| **单局复盘协议**(局终深度复盘:粒度=外层循环画面op调用序,报告按画面章组织——每画面 op 一章,章内 0 观察+动作节×N+策略评价,报告由渲染器 skills/sr-od-dev-currency-war/scripts/replay_to_md.py 生成,复盘者填判定与文末复盘者附加;判定尺=玩法文档+既有规范,算法自洽≠合格;产出含算法缺陷候选;app 自动流程跑局的局终后由编排者按需派单执行,产出的缺陷候选交编排者按问题处置循环分诊=autonomous/orchestrator.md §2.4;自主推进场景一的对局由 agent 自己手动打、没有对局运行记录,不派) | [references/match-review.md](references/match-review.md) |
+| **单局复盘协议**(局终深度复盘:粒度=外层循环画面op调用序,报告按画面章组织——每画面 op 一章,章内 0 观察+动作节×N+策略评价,报告由渲染器 skills/sr-od-dev-currency-war/scripts/replay_to_md.py 生成,复盘者填判定与文末复盘者附加;判定尺=玩法文档+既有规范,算法自洽≠合格;产出含算法缺陷候选;app 自动流程跑局的局终后由编排者按需派单执行,产出的缺陷候选交编排者按问题处置循环分诊=autonomous/orchestrator.md §2.4;自主推进场景一的对局由 agent 自己手动打——调过 `CwMatchContextBegin` / `CwMatchContextEnd` 的局,局终后同样可派) | [references/match-review.md](references/match-review.md) |
 | **实机运维细则**(单跑道 MCP 一次一 run;**改代码必须重启 server 才生效;重启会丢 server 自己在跑的对局 → 改动集中到局间一次重启,局中不改**;实机探索 agent 自己打的对局:代码改了随时可以,重启要等它这一局打完或先让它停下,见 autonomous/orchestrator.md §6.4;重启/早停/残局清理/监控栈与哨兵;效率剖析与巡检阈值回填=「一局时间花在哪」的拆分方法与巡检阈值回填去向) | [references/runtime-ops.md](references/runtime-ops.md) |
 | **自主推进模式运转框架**(开启/停止 checklist/需求线流水线/并行度与实机占用) | `od-dev-agent-autonomous-mode`(公共 skill);货币战争的部分见 §2 分诊表「自主推进」行;迭代流程与迭代内进度(tasks.md)归 od-dev-run-iteration |
 | 系统设计 as-built(为什么有 v2/架构/决策链/模块地图/边界)+ 设计 why | `skills/sr-od-dev-currency-war/references/strategy/README.md`(分篇入口;判据权威 = skill strategy/ 各编号篇;决策 why 收敛于设计文档动机段与代码注释) |
