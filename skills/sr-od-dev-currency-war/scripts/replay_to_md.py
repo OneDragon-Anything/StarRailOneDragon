@@ -145,6 +145,8 @@ class Screen:
 
     screen_id: str                # 画面注册表键或原样 id
     title: str
+    #: 本章 0 观察的注册键集(= 开章规格;未注册画面是空元组)
+    entry_fields: tuple[str, ...] = ()
     entry: list[tuple[str, Any]] = field(default_factory=list)
     entry_tables: list[tuple[str, list[str], list[list[str]]]] = field(
         default_factory=list)
@@ -272,10 +274,16 @@ SCREEN_REGISTRY: dict[str, ScreenSpec] = {
         ('gold', 'hp', 'level', 'xp', 'level_up_cost', 'streak', 'deployed',
          'bench', 'back_layout', 'board', 'equips', 'occupied_equips',
          'spheres', 'overflow_warning', 'overflow_card', 'active_strategies',
-         'active_env')),
+         'active_env', 'train_shop_balance', 'train_shop_spent')),
     '货币战争-备战-开商店': ScreenSpec(
         '画面-商店', True,
         ('gold', 'free_refresh_left', 'shop_refresh_cost', 'level', 'shop')),
+    # 开拓商店面板:bot 只收起面板、不读,读数只由手动局的画面观察器写。
+    # 余额与累计消费进度是跨帧存续的事实(离开面板后备战章照显示),所以两处
+    # 都登记;商品池离开面板即清,只在本章
+    '货币战争-备战-开拓商店': ScreenSpec(
+        '画面-开拓商店', True,
+        ('train_shop_balance', 'train_shop_spent', 'train_shop_cards')),
     '货币战争-战斗等待': ScreenSpec(
         '画面-战斗', False, ('deployed', 'enemy_difficulty',
                              'enemy_affixes')),
@@ -355,6 +363,11 @@ ACTOR_REGISTRY: dict[str, ScreenSpec] = {
     # ——两边的行落同一个章名
     'PlaneDetailObserver': ScreenSpec('画面-位面转场', False,
                                        ('node_seq_by_plane', 'enemy_affixes')),
+    # 开拓商店面板的观察器:这一屏没有画面 op(bot 只收起面板),读数只由 MCP 的
+    # 画面观察器写,来源名 = 观察器类名;规格同 SCREEN_REGISTRY 的开拓商店那一行
+    'TrainShopObserver': ScreenSpec('画面-开拓商店', True,
+                                    ('train_shop_balance', 'train_shop_spent',
+                                     'train_shop_cards')),
     'CwScreenMegastar': ScreenSpec('画面-巨星', True, ('megastar_opts',)),
     'CwScreenChimeraSelect': ScreenSpec('画面-奇兽花园选择', True,
                                         ('chimera_opts',)),
@@ -560,6 +573,9 @@ FIELD_CN_MAP: dict[str, str] = {
     'shop_refresh_cost': '商店刷新价', 'free_refresh_left': '免费刷新',
     'diamond_count': '钻石', 'round_fresh_buys': '本轮新买',
     'ore_rewards': '晶矿奖励', 'prev_node_spent': '上节点已消费',
+    # 开拓商店(开拓力余额 / 帕姆王进度 = 本局累计消费 / 商品池四槽)
+    'train_shop_balance': '开拓力余额', 'train_shop_spent': '帕姆王进度',
+    'train_shop_cards': '开拓商店商品',
     # 投资域
     'invest_env_opts': '投资环境候选', 'env_refresh_left': '环境刷新余量',
     'invest_strategy_opts': '投资策略候选',
@@ -741,6 +757,25 @@ def _shop_brief(v: Any) -> str:
     return out
 
 
+def _train_shop_brief(v: Any) -> str:
+    """开拓商店商品池 → '开拓者15、全部刷新1(识别失败×1)'(名字+开拓力标价;
+    「全部刷新」是商品池里的一张卡;认不出的槽计数)。"""
+    if not isinstance(v, list):
+        return _short(v, 40)
+    names: list[str] = []
+    unknown = 0
+    for s in v:
+        card = s.get('card') if isinstance(s, dict) else None
+        if isinstance(card, dict):
+            cost = card.get('cost')
+            names.append(f"{card.get('name') or '?'}"
+                         + (str(cost) if cost is not None else '—'))
+        else:
+            unknown += 1
+    out = '、'.join(names) if names else '(无内容)'
+    return out + (f'(识别失败×{unknown})' if unknown else '')
+
+
 def _board_brief(v: Any) -> str:
     """board → '仙舟×1、治疗×1' / '(空)'。"""
     if isinstance(v, dict) and v:
@@ -917,6 +952,7 @@ _VALUE_BRIEFS: dict[str, Any] = {
     'round_fresh_buys': _round_fresh_buys_brief,
     'pending_loss': _pending_loss_brief, 'supply': _supply_brief,
     'encounter': _supply_brief,
+    'train_shop_cards': _train_shop_brief,
     'strategy_refresh_used': _board_brief,  # 卡名→已用次数,同名×n 形态
 }
 
@@ -1450,7 +1486,7 @@ class _BoardDeriver:
 
 def _open_screen(spec: ScreenSpec, screen_id: str) -> Screen:
     return Screen(screen_id=screen_id, title=spec.title,
-                  has_decision=spec.decision)
+                  has_decision=spec.decision, entry_fields=spec.entry_fields)
 
 
 def _locate_screen(row: dict[str, Any], base: Screen | None,
@@ -1520,7 +1556,7 @@ def _locate_screen(row: dict[str, Any], base: Screen | None,
 def _fill_entry(scr: Screen, spec: ScreenSpec, row: dict[str, Any]) -> None:
     """开章行快照 → 0 观察(∩ 注册键集,只显有值行)。"""
     scr.entry = _entry_pairs(state_values(row), spec.entry_fields)
-    scr.entry_tables = _entry_tables(scr.entry, spec)
+    scr.entry_tables = _entry_tables(scr.entry, spec.entry_fields)
 
 
 def _action_title(receipt: dict[str, Any]) -> str:
@@ -1676,6 +1712,14 @@ def _consume_row_into_chapter(row: dict[str, Any], scr: Screen, opened: bool,
             return
         brief = _value_brief(f, after)
         if f in _ALL_ENTRY_KEYS:
+            if (f in scr.entry_fields and actor == scr.screen_id
+                    and not any(ef == f for ef, _ in scr.entry)):
+                # 开章的写入者接着写本章的注册键、而开章行的快照里还没有它:开章行
+                # 是同一轮观察里更早写的一行(快照只带到那一刻),这个键是这一轮
+                # 才第一次读到的——补进 0 观察;不补,后面的回读都被下面这句跳过,
+                # 这一轮读到的它在报告里就看不到了
+                scr.entry.append((f, after))
+                scr.entry_tables = _entry_tables(scr.entry, scr.entry_fields)
             return  # 注册键 = 开章快照已显示,观察回读是重复显示(§5 修订判据)
         if f not in scr._obs_entries:
             scr._obs_entries[f] = brief
@@ -1900,6 +1944,25 @@ def _shop_table(v: Any) -> tuple[list[str], list[list[str]]] | None:
     return (['槽', '牌名', '阵营', '费用', '星级'], rows)
 
 
+def _train_shop_table(v: Any) -> tuple[list[str], list[list[str]]] | None:
+    """开拓商店商品池牌面表(槽/名字/标价;标价 = 开拓力,读不到留 —;
+    「全部刷新」占的槽照列它自己;认不出的槽名字写「识别失败」)。"""
+    if not isinstance(v, list):
+        return None
+    rows: list[list[str]] = []
+    for i, s in enumerate(v):
+        no = str(s.get('slot')) if isinstance(s, dict) and s.get('slot') is not None \
+            else str(i + 1)
+        card = s.get('card') if isinstance(s, dict) else None
+        if isinstance(card, dict):
+            cost = card.get('cost')
+            rows.append([no, _esc(str(card.get('name') or '?')),
+                         str(cost) if cost is not None else '—'])
+        else:
+            rows.append([no, '识别失败', ''])
+    return (['槽', '名字', '标价'], rows)
+
+
 def _bench_table(v: Any) -> tuple[list[str], list[list[str]]] | None:
     """备战席槽位表(§4.3:2 行×9 列横排——表头 = 槽号 1-9,数据行 = 内容;
     内容 = 名★级 / 空 / 道具名 / 未识别,四态同 ShopSlot 三态 + 道具名态:
@@ -1979,7 +2042,7 @@ def _options_table(v: Any, *, kind: str) -> tuple[list[str], list[list[str]]] | 
     return (['列', '内容'], rows)
 
 
-def _entry_tables(entry: list[tuple[str, Any]], spec: ScreenSpec
+def _entry_tables(entry: list[tuple[str, Any]], entry_fields: tuple[str, ...]
                   ) -> list[tuple[str, list[str], list[list[str]]]]:
     """0 观察中的表格型键 → entry_tables(商品牌面/上阵/备战席/选项面)。
 
@@ -1994,12 +2057,14 @@ def _entry_tables(entry: list[tuple[str, Any]], spec: ScreenSpec
             tbl = _shop_table(v)
         elif f == 'bench':
             tbl = _bench_table(v)
-        elif f == 'deployed' and 'bench' in spec.entry_fields:
+        elif f == 'deployed' and 'bench' in entry_fields:
             tbl = _deployed_table(v)
         elif f == 'supply.options':
             tbl = _options_table(v, kind='supply')
         elif f == 'encounter.options':
             tbl = _options_table(v, kind='encounter')
+        elif f == 'train_shop_cards':
+            tbl = _train_shop_table(v)
         if tbl is not None:
             out.append((f, tbl[0], tbl[1]))
     return out
@@ -2115,7 +2180,8 @@ def _entry_lines(entry: list[tuple[str, Any]],
                     f'{k}→{int(round(float(n) * 100))}%'
                     for k, n in probs.items()))
             continue  # 牌面走 entry_tables
-        if f in ('bench', 'supply.options', 'encounter.options'):
+        if f in ('bench', 'supply.options', 'encounter.options',
+                 'train_shop_cards'):
             continue  # 表格型,见 entry_tables
         if f == 'xp':
             xp = _xp_brief(v)
