@@ -14,12 +14,10 @@ from typing import Any
 
 from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
-
 from sr_od.application.currency_war.knowledge.cw_line_facts import _CORE_TRIO
 from sr_od.application.currency_war.telemetry.cw_win_features import (
     features_from_deployed,
 )
-
 
 #: 模型产物目录(离线训练输出;gitignored,模型走运行时资产惯例不进 git)。
 _MODEL_DIR = Path('.debug/temp/currency_war/cw_dev/win_model_v0')
