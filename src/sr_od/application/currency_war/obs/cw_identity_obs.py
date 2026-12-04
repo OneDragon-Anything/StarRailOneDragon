@@ -697,8 +697,9 @@ def identify_front_row(
 
     空槽、认不出 → 不进命中列表(宁缺勿造)。纯计算:没有文字识别、不写日志和证据、
     不看帧标记,可以放进工作线程。备战识别入口在主线程调它——认完前排才能算后排格数
-    (公式要带上「前排有没有饮月召唤的腾荒」,见 :func:`cw_back_layout.front_summon_extra`),
-    算完才轮到 :func:`identify_back_row`。
+    (「多一格」的角色信号要从认前排的结果算,见 :func:`cw_back_layout.front_summon_extra`;
+    另一个信号——画面上多出的那一格在不在——由 :func:`cw_back_layout.resolve_back_slots`
+    自己看),算完才轮到 :func:`identify_back_row`。
 
     :param session: 局会话。传了认角色走三层漏斗(:func:`identify_slots_tiered`,漏斗状态挂在
         会话上,读和写都在这一次调用里),不传走全库(:func:`identify_slots`)。
@@ -765,9 +766,11 @@ def identify_deployed_row(
     自己分步调这三步(入口的并行段要把认前排、算后排格数放在主线程、认后排放进工作线程)。
     **只能在主线程调**:中间那步算后排格数带文字识别、会留证、会写状态。
 
-    算后排格数时带上「前排召唤物占格」(:func:`cw_back_layout.front_summon_extra`):丹恒·饮月
-    在后排召唤的腾荒占一格、不进团队规模数字,不带的话公式会少算一格、后排每格偏半张卡。
-    等级走 :func:`cw_back_layout.resolve_back_slots` 内部的会话等级链,可信位走
+    算后排格数时带上「多一格」的两个信号(见 :mod:`cw_back_layout` 模块 docstring「召唤物占格」):
+    丹恒·饮月在后排召唤的腾荒占一格、不进团队规模数字,不带的话公式会少算一格、后排每格偏
+    半张卡。角色信号(:func:`cw_back_layout.front_summon_extra`,从认前排的结果算)在这里算好
+    传进去;画面信号(画面上多出的那一格在不在)由 :func:`cw_back_layout.resolve_back_slots`
+    自己看。等级走 :func:`cw_back_layout.resolve_back_slots` 内部的会话等级链,可信位走
     :func:`_level_trusted`。选档结果作为第四项返回——外层的 :func:`after_deployed_row_read`
     要拿它判档、留证。认完以后的处理不在这里做。
     """
@@ -860,7 +863,7 @@ def read_deployed_rows(ctx: SrContext, screen: MatLike, templates: AvatarTemplat
     空槽 / 未识别 → 不进该排命中列表(双行全空 = 失读,调用方走 carried,
     宁缺勿造)。排归属 = 本函数行参直接承载。
     用途:对局采集器的结构化提取、离线重建 / 漂移恢复(**不进 read_game_state**;见模块 docstring)。
-    布局选档 = cap 差公式(含前排召唤物占格)+ CV 双通道;等级走会话等级链,
+    布局选档 = cap 差公式(含「多一格」的两个信号)+ CV 双通道;等级走会话等级链,
     可信位取状态容器 level 的来源(``_level_trusted``,推算来的帧公式通道弃权)。
     **布局未知态**:单帧未知 → 只返前排(跳过后排读,后排命中恒空表);冻结帧(连续 3 未知)
     → 读类退 6 档基线继续读;每帧 JSONL 保留证据在选档那一步。
