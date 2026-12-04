@@ -183,7 +183,8 @@ def battle_chain_deploy_params(session: StrategySession) -> list:
 
     frame 装配 = 状态容器现读(出战链不装配选人输入,24 号稿 §1.3/§1.4——
     出战链只调策略层计划
-    入口)。空板面/定型收敛 = 空 move 序(CwActionStartBattleParam 照发)。"""
+    入口)。空板面/定型收敛 = 空 move 序(CwActionStartBattleParam 照发);
+    计划执行完前排仍全空 → 追加一步前排补位(:mod:`deploy_front_filler`)。"""
     from sr_od.application.currency_war.kernel.cw_game_state import (
         game_state_of,
     )
@@ -191,12 +192,16 @@ def battle_chain_deploy_params(session: StrategySession) -> list:
         deploy_diff,
         deploy_search,
     )
+    from sr_od.application.currency_war.strategies.impl.mandate_v1.deploy_front_filler import (
+        front_filler_moves,
+    )
     gs = game_state_of(session)
     panel = deploy_search.build_deploy_panel(session, gs)
     target = deploy_search.search_deploy_target(panel)
     if not target:
-        return []   # 候选全不可排 fail-closed(容量矛盾,结构不可达防御)
-    return deploy_diff.deploy_diff_target_actions(session, gs, target)
+        return front_filler_moves(gs, [])   # 候选全不可排 fail-closed(容量矛盾,结构不可达防御)
+    moves = deploy_diff.deploy_diff_target_actions(session, gs, target)
+    return moves + front_filler_moves(gs, moves)
 
 
 # ============================================================ 发射准入/预检新面
