@@ -21,8 +21,8 @@ from sr_od.application.currency_war.strategies.impl.cw_strategy_manager import (
 from sr_od.application.currency_war.telemetry import state
 from sr_od.context.sr_context import SrContext
 
-# : 开新局才经过的三张画面。难度确认、模式选择不在对局中态画面名单里,要单列;
-# : 带存档的「模式选择-进行中」不在其中,故被拒绝;简报本来就在名单里,列出是为让新局路径自足
+#: 开新局才经过的三张画面。难度确认、模式选择不在对局中态画面名单里,要单列;
+#: 带存档的「模式选择-进行中」不在其中,故被拒绝;简报本来就在名单里,列出是为让新局路径自足
 _NEW_MATCH_SCREENS: tuple[str, ...] = (
     '货币战争-难度确认', '货币战争-模式选择', '货币战争-简报')
 

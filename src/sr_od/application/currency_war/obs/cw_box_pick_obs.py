@@ -36,17 +36,17 @@ CARD_Y: int = 290
 #: sorted 定序保证同分取注册表序首个,确定性不随 frozenset 迭代序漂移)。
 EQUIP_ROSTER_LIST: list[str] = sorted(EQUIPMENT_ROSTER)
 
-# : OCR 卡名行读数闸上限 = 装备注册表最长名长度(派生,禁手抄常数——新更长注册名自动跟上;
-# : 下限 2 滤 OCR 单字噪声)。读数闸先于归一化,手抄上限会把更长的注册名静默丢弃 = 候选集残缺,策略照常选卡不报错。
+#: OCR 卡名行读数闸上限 = 装备注册表最长名长度(派生,禁手抄常数——新更长注册名自动跟上;
+#: 下限 2 滤 OCR 单字噪声)。读数闸先于归一化,手抄上限会把更长的注册名静默丢弃 = 候选集残缺,策略照常选卡不报错。
 CARD_NAME_LEN_MAX: int = max(len(n) for n in EQUIP_ROSTER_LIST)
 #: OCR 卡名行读数闸下限(字数)。
 CARD_NAME_LEN_MIN: int = 2
 
-# : 第二段 LCS 相似阈值(LCS 占比,相对注册表名长度;与 kernel/cw_events _EQUIP_NORM_LCS_FLOOR 同值,
-# : 段一唯一命中与段二最高分同门槛):降阈值 = 放行低质错配,选错不可逆。
+#: 第二段 LCS 相似阈值(LCS 占比,相对注册表名长度;与 kernel/cw_events _EQUIP_NORM_LCS_FLOOR 同值,
+#: 段一唯一命中与段二最高分同门槛):降阈值 = 放行低质错配,选错不可逆。
 EQUIP_LCS_THRESHOLD: float = 0.75
-# : 歧义拒判分差(与阈值同量纲):过阈值的最高分与次高分之差低于本值 = 注册表内歧义不可分辨,
-# : 转换失败,禁直接取最高分(共享词素族阈值挡不住跨名借分,近分必有误读)。
+#: 歧义拒判分差(与阈值同量纲):过阈值的最高分与次高分之差低于本值 = 注册表内歧义不可分辨,
+#: 转换失败,禁直接取最高分(共享词素族阈值挡不住跨名借分,近分必有误读)。
 EQUIP_LCS_AMBIGUITY_MARGIN: float = 0.15
 
 

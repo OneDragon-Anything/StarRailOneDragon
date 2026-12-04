@@ -6,10 +6,10 @@
 """
 from __future__ import annotations
 
-# : 重开级(词缀/boss)与万敌无燃料底线:排除 = 极大减分,任何构局正项和都追不上。
+#: 重开级(词缀/boss)与万敌无燃料底线:排除 = 极大减分,任何构局正项和都追不上。
 RESTART_PENALTY: int = -100_000
 
-# : carry·anchor(线基准核心,每名):基准核心单卡即战力,单 anchor 压过一切环境正和。基准判定读口 = cw_comps.carry_anchor(core[0] 派生)。
+#: carry·anchor(线基准核心,每名):基准核心单卡即战力,单 anchor 压过一切环境正和。基准判定读口 = cw_comps.carry_anchor(core[0] 派生)。
 CARRY_ANCHOR: int = 8_000
 
 #: carry·其余 core(每名):非基准 core 减半(攻略主次语义——基准与辅助分档)。
@@ -33,7 +33,7 @@ INVEST_DEFINING: int = 500
 #: 投资强档(期货任务链/定向刷新:契约/概念股)。
 INVEST_STRONG: int = 300
 
-# : 实证覆盖升档条目值:通道③默认 +150,个别条目按实证升强档(取值依据:直接记载 > 类间概括 > 机制推定)。
+#: 实证覆盖升档条目值:通道③默认 +150,个别条目按实证升强档(取值依据:直接记载 > 类间概括 > 机制推定)。
 EVIDENCE_UPGRADE_BONUS: int = 750
 
 #: 投资中档(星徽默认/引擎匹配)。
@@ -45,5 +45,5 @@ INVEST_SOFT: int = 30
 #: 怕(词缀/boss)。
 FEAR_PENALTY: int = -150
 
-# : 选卡克制减分:克制 top1 线主派的卡给选卡分 −750(克制档,与实证升档同量级)。
+#: 选卡克制减分:克制 top1 线主派的卡给选卡分 −750(克制档,与实证升档同量级)。
 COUNTER_PICK_PENALTY: int = -750

@@ -52,15 +52,15 @@ if TYPE_CHECKING:
 # 此绑定只是注解名的占位(字符串),config 实例由调用方按参注入。
 CurrencyWarConfig = 'CurrencyWarConfig'
 
-# : 策略器私有状态的泛型参数;框架不感知具体类型、零 import,
-# : 具体绑定由各策略实现在自己的类声明上完成(内置 = mandate_state.StrategyState)。
+#: 策略器私有状态的泛型参数;框架不感知具体类型、零 import,
+#: 具体绑定由各策略实现在自己的类声明上完成(内置 = mandate_state.StrategyState)。
 _TState = TypeVar('_TState')
 
 
 # ===== 策略遥测捕获缝 =====
 
-# : 决策入口显式闭集(= 本模块抽象入口全集);禁按名称前缀通配——
-# : 前缀规则会把 decide_shop_screen(返回 list 的序列驱动器)卷进「恰一动作」信封语义。
+#: 决策入口显式闭集(= 本模块抽象入口全集);禁按名称前缀通配——
+#: 前缀规则会把 decide_shop_screen(返回 list 的序列驱动器)卷进「恰一动作」信封语义。
 DECISION_ENTRY_NAMES: frozenset[str] = frozenset({
     'decide_prep_screen', 'decide_shop_action', 'decide_invest_strategy',
     'decide_invest_env', 'decide_supply', 'decide_encounter',
@@ -343,9 +343,9 @@ class CurrencyWarMatch:
         ensure_strategy_state_attached(self.session)
 
 
-# : obs 读口注入槽(缺省关):清 obs 模块级 last-known-good 缓存的回调。
-# : 分包依赖禁 decision→obs 直依,由装配点注入;未注入 = 跳过缓存清理
-# : (状态隔离由 session 全量重建承担)。
+#: obs 读口注入槽(缺省关):清 obs 模块级 last-known-good 缓存的回调。
+#: 分包依赖禁 decision→obs 直依,由装配点注入;未注入 = 跳过缓存清理
+#: (状态隔离由 session 全量重建承担)。
 _RESET_PHASE_ROUND_CACHE: Callable[[], None] | None = None
 
 
@@ -355,8 +355,8 @@ def set_obs_reset_hook(reset_phase_round_cache: Callable[[], None]) -> None:
     _RESET_PHASE_ROUND_CACHE = reset_phase_round_cache
 
 
-# : 策略遥测 sink 注入槽:决策信封落盘回调,缺省 None = 零写(单测零副作用)。
-# : 策略包禁 import telemetry,槽位与写盘分离——写盘与 run_id 供给都归 telemetry 侧实现。
+#: 策略遥测 sink 注入槽:决策信封落盘回调,缺省 None = 零写(单测零副作用)。
+#: 策略包禁 import telemetry,槽位与写盘分离——写盘与 run_id 供给都归 telemetry 侧实现。
 _DECISION_SINK: Callable[[dict], None] | None = None
 
 

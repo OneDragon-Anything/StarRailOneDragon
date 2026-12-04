@@ -33,21 +33,21 @@ if TYPE_CHECKING:
         StrategySession,
     )
 
-# : 卖出通道闭集:interest = 节末凑息;m4_fuel = 备战域晶矿腾位/告警自救;projection = 投影视图读端。
-# : 新通道必须先在此登记再接入调用,枚举外值拒收。
+#: 卖出通道闭集:interest = 节末凑息;m4_fuel = 备战域晶矿腾位/告警自救;projection = 投影视图读端。
+#: 新通道必须先在此登记再接入调用,枚举外值拒收。
 SELL_CHANNELS: frozenset[str] = frozenset({
     'interest', 'm4_fuel', 'projection',
 })
 
-# : 买因闭集(买入分支 → 因果类映射的值域):闭集外值拒收,新买入分支必须归入某因果类。
+#: 买因闭集(买入分支 → 因果类映射的值域):闭集外值拒收,新买入分支必须归入某因果类。
 LAUNCH_CAUSES: frozenset[str] = frozenset({
     'obligation', 'press', 'stall_protect',
 })
 
-# : 窗口段适用买因:press 与 stall_protect 同轮有效(登记轮==当前轮);obligation 类不轮界过期,由卖出/部署/合成/换线出口闭合,登记仅作账本观测面。
+#: 窗口段适用买因:press 与 stall_protect 同轮有效(登记轮==当前轮);obligation 类不轮界过期,由卖出/部署/合成/换线出口闭合,登记仅作账本观测面。
 WINDOW_LAUNCH_CAUSES: frozenset[str] = frozenset({'press', 'stall_protect'})
 
-# : 买入分支 → 因果类全映射;新分支必须先入本表再可发出。窗口段两类由 shop 动作发出点 _emit_buy 统一登记。
+#: 买入分支 → 因果类全映射;新分支必须先入本表再可发出。窗口段两类由 shop 动作发出点 _emit_buy 统一登记。
 LAUNCH_CAUSE_BY_ARM: dict[str, str] = {
     'm2_line_member': 'obligation',
     'm2_locked_member': 'obligation',
@@ -78,7 +78,7 @@ def launch_cause_of(reason: str) -> str | None:
     return LAUNCH_CAUSE_BY_ARM.get(reason)
 
 
-# : 统一动作发出登记簿的 StrategyState 字段名:执行侧 cw_op_deploy 禁 import 策略模块、按鸭子属性读本名,改名 = 静默断供给(读 None → 部署销恒 0)。
+#: 统一动作发出登记簿的 StrategyState 字段名:执行侧 cw_op_deploy 禁 import 策略模块、按鸭子属性读本名,改名 = 静默断供给(读 None → 部署销恒 0)。
 LAUNCH_REGISTRY_ATTR: str = 'cw4_fuel_filler_stall_buys'
 
 
@@ -264,7 +264,7 @@ def _close_switched_obligations(session: StrategySession,
 
 # ===== 义务镜像簿与换线孤儿证明 =====
 # 换线闭合读点会就地销账义务类登记,同帧更早读点销账后登记面无法再辨「曾义务」;镜像簿与登记账分离、跨销账存活,作换线孤儿证明载体。
-# : 义务类买入镜像簿 scratch 键(shop 动作发出点 _emit_buy 写,义务类登记落账同步落);孤儿证明读点必须与本键同源同键,禁第二份键。
+# 义务类买入镜像簿 scratch 键(shop 动作发出点 _emit_buy 写,义务类登记落账同步落);孤儿证明读点必须与本键同源同键,禁第二份键。
 _OBLIGATION_BOOK_KEY: str = 'shop_obligation_buy_rounds'
 
 
@@ -301,10 +301,10 @@ def _autonomous_round(session: StrategySession) -> int | None:
 # ===== 种子年龄豁免登记簿 =====
 
 
-# : 种子获取名集的 StrategyState 载体属性名({名: (位面,获取轮)});duck-typed 属性契约,改名 = 静默断供给。
+#: 种子获取名集的 StrategyState 载体属性名({名: (位面,获取轮)});duck-typed 属性契约,改名 = 静默断供给。
 SEED_ACQUISITIONS_ATTR: str = 'cw4_seed_acquisitions'
 
-# : 种子保护窗(轮)。设计定值非拟合(与判据表「种子 ≥2 轮不回卖 0 容忍」同值),禁调参。
+#: 种子保护窗(轮)。设计定值非拟合(与判据表「种子 ≥2 轮不回卖 0 容忍」同值),禁调参。
 SEED_WINDOW_ROUNDS: int = 2
 
 
@@ -406,16 +406,16 @@ def seed_exclusions(session: StrategySession,
 # ===== 持久获取账与死库存对退出判据(G-S1 退出通道)=====
 
 
-# : 持久获取账的 StrategyState 载体属性名({名: (位面,最新获取轮)});duck-typed 属性契约,改名 = 静默断供给。
-# : 与统一动作发出登记簿(临时账,出口销账)生命周期解耦:本账是素材对退出判据的唯一轮读源,按动作发出登记簿读会恒 no-op(临时账轮界即销)。
+#: 持久获取账的 StrategyState 载体属性名({名: (位面,最新获取轮)});duck-typed 属性契约,改名 = 静默断供给。
+#: 与统一动作发出登记簿(临时账,出口销账)生命周期解耦:本账是素材对退出判据的唯一轮读源,按动作发出登记簿读会恒 no-op(临时账轮界即销)。
 ACQUISITION_LEDGER_ATTR: str = 'cw4_acquisition_ledger'
 
-# : 素材对退出判据的年龄下界 N = SEED_WINDOW_ROUNDS + 1:再小会卖掉种子窗仍开的对,再大保护无载体的意图;时钟起点 = 较晚成员的获取账登记轮(非种子获取轮)。
+#: 素材对退出判据的年龄下界 N = SEED_WINDOW_ROUNDS + 1:再小会卖掉种子窗仍开的对,再大保护无载体的意图;时钟起点 = 较晚成员的获取账登记轮(非种子获取轮)。
 DEAD_PAIR_EXIT_MIN_AGE: int = SEED_WINDOW_ROUNDS + 1
 
-# : 死库存对退出遥测键族(事件口径,名×轮去重;键以本清单与写点为准,禁消费位裸写):
-# : - dead_pair_exit_released = 进入释放集的名数(释放评估量);
-# : - dead_pair_exit_guard_kept_* = 在位未释放,分子键 _k 义务基座 / _no_entry 账缺口 / _young 真窗内 / _chain 3★链1★。
+#: 死库存对退出遥测键族(事件口径,名×轮去重;键以本清单与写点为准,禁消费位裸写):
+#: - dead_pair_exit_released = 进入释放集的名数(释放评估量);
+#: - dead_pair_exit_guard_kept_* = 在位未释放,分子键 _k 义务基座 / _no_entry 账缺口 / _young 真窗内 / _chain 3★链1★。
 DEAD_PAIR_EXIT_RELEASED_KEY: str = 'dead_pair_exit_released'
 DEAD_PAIR_EXIT_KEPT_PREFIX: str = 'dead_pair_exit_guard_kept'
 
@@ -606,7 +606,7 @@ def sell_hold_exclusions(session: StrategySession,
 # ===== 空板止损守卫(后态单条件判定,零自由参数)=====
 
 
-# : 空板止损守卫拒因分键:判据函数拒帧计数与测试同消费,禁裸写。
+#: 空板止损守卫拒因分键:判据函数拒帧计数与测试同消费,禁裸写。
 EMPTY_BOARD_SELL_GUARD_KEY: str = 'empty_board_sell_guard'
 
 

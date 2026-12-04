@@ -20,8 +20,8 @@ from sr_od.application.currency_war.kernel.cw_ore_reward import (
 _ATTACH_PRODUCER: str = 'ore_reward_attach'
 #: 声明域两字段(入队/消费/过期)的写入者标识。
 _DECLARE_PRODUCER: str = 'ore_declared_channel'
-# : 挂接生成采样分支的 rng 具名键(经 cw_action_report.action_sampling_rng 解析;
-# : live 缺省回退现掷,sim 装配方供流键 rng)。
+#: 挂接生成采样分支的 rng 具名键(经 cw_action_report.action_sampling_rng 解析;
+#: live 缺省回退现掷,sim 装配方供流键 rng)。
 _ORE_GEN_RNG_KEY: str = 'ore_reward_gen'
 
 

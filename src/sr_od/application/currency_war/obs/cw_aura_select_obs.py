@@ -46,39 +46,39 @@ A_SELECT_STATE: str = '读区-选择状态'
 A_BEAM_L: str = '读区-左光束'
 A_BEAM_R: str = '读区-右光束'
 
-# : 光束判定:读区里灰度超过 :data:`AURA_BEAM_GRAY_GATE` 的像素占比超过
-# : :data:`AURA_BEAM_BRIGHT_RATIO_THR` = 这张卡被选中。
-# : 阈值取存档帧两簇之间:未选中 0.000~0.005、选中 0.863~0.874。
+#: 光束判定:读区里灰度超过 :data:`AURA_BEAM_GRAY_GATE` 的像素占比超过
+#: :data:`AURA_BEAM_BRIGHT_RATIO_THR` = 这张卡被选中。
+#: 阈值取存档帧两簇之间:未选中 0.000~0.005、选中 0.863~0.874。
 AURA_BEAM_GRAY_GATE: int = 165
 AURA_BEAM_BRIGHT_RATIO_THR: float = 0.30
 
-# : 光环域标准注册表名(82 条 SpotLight.name,plaza 官方口径镜像,观察标准化门适用)。
+#: 光环域标准注册表名(82 条 SpotLight.name,plaza 官方口径镜像,观察标准化门适用)。
 _AURA_NAMES: list[str] = [x.name for x in SPOT_LIGHTS]
-# : LCS 相似解析阈值/歧义分差(0.75/0.15,值同 cw_screen_bookcard)。
-# : 注册表 4-6 字名为主,1 字误读 4 字名恰过阈。
+#: LCS 相似解析阈值/歧义分差(0.75/0.15,值同 cw_screen_bookcard)。
+#: 注册表 4-6 字名为主,1 字误读 4 字名恰过阈。
 AURA_LCS_THRESHOLD: float = 0.75
 AURA_LCS_AMBIGUITY_MARGIN: float = 0.15
 
 # —— 预览槽拖拽源点排表(坐标来源 = 画面档槽位 area「前排-N/后排-N」,矩形中心 = 卡片中部)——
 # 产点不做现算偏移:框歪了改档,不在读法里补
-# : 预览排键。
+# 预览排键。
 ROW_FRONT: str = 'front'
 ROW_BACK: str = 'back'
 #: 前排槽位档 area 前缀(恒四格)。
 _FRONT_AREA_PREFIX: str = '前排-'
 #: 前排格数(部署布局固定结构:前排恒 4)。
 FRONT_SLOT_COUNT: int = 4
-# : 后台格数 → 槽位档 area 前缀(格数取 game state ``back_layout``)。
+#: 后台格数 → 槽位档 area 前缀(格数取 game state ``back_layout``)。
 _BACK_PREFIX_BY_COUNT: dict[int, str] = {
     6: '后排-', 7: '后排7槽-', 8: '后排8槽-', 9: '后排9槽-',
 }
 
 # —— 中央主角槽 ——
-# : 槽占用判定:槽心 ± 本值像素窗的灰度标准差 > :data:`CENTER_SLOT_OCCUPY_STD_THR` = 槽里有卡。
-# : 窗取 40:槽框约 116×119,窗四边离亮框线都在 11 像素以上,框线进窗会顶高空槽标准差。
+#: 槽占用判定:槽心 ± 本值像素窗的灰度标准差 > :data:`CENTER_SLOT_OCCUPY_STD_THR` = 槽里有卡。
+#: 窗取 40:槽框约 116×119,窗四边离亮框线都在 11 像素以上,框线进窗会顶高空槽标准差。
 CENTER_SLOT_OCCUPY_HALF: int = 40
-# : 槽占用判定阈值 = 空槽与有卡两簇标准差的中点(存档帧实测:空槽 3.1~3.3、有卡 61~70)。
-# : 不用普通槽默认阈值:中央槽带发光装饰、卡面更大,两簇位置按它自己的实测定。
+#: 槽占用判定阈值 = 空槽与有卡两簇标准差的中点(存档帧实测:空槽 3.1~3.3、有卡 61~70)。
+#: 不用普通槽默认阈值:中央槽带发光装饰、卡面更大,两簇位置按它自己的实测定。
 CENTER_SLOT_OCCUPY_STD_THR: float = 32.0
 #: 中央槽身份识别门槛(SIFT 内点;实机帧那刻夏 19 内点稳命中,空槽不出假设)。
 _CENTER_SLOT_MIN_INLIERS: int = 10

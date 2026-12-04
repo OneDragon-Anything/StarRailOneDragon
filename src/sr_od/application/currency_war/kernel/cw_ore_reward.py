@@ -26,10 +26,10 @@ REWARD_TYPE_WEIGHTS: dict[str, float] = {'gold': 1.0, 'equip': 1.0, 'char': 1.0}
 GOLD_DROP_MIN: int = 1
 GOLD_DROP_MAX: int = 5
 
-# : 掉落角色星级(临时口径:恒 1★;直出高星无记载;披露键 ore_char_star1)
+#: 掉落角色星级(临时口径:恒 1★;直出高星无记载;披露键 ore_char_star1)
 CHAR_DROP_STAR: int = 1
 
-# : 简易装备池 = 注册表中类别为简易装备的全部装备,字母序保证确定性;随装备注册表传导
+#: 简易装备池 = 注册表中类别为简易装备的全部装备,字母序保证确定性;随装备注册表传导
 _SIMPLE_EQUIP_POOL: tuple[str, ...] = tuple(sorted(
     name for name, eq in EQUIPMENTS.items() if eq.category == CAT_SIMPLE_EQUIP))
 

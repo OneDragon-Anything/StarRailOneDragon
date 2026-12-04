@@ -23,7 +23,7 @@ from sr_od.application.currency_war.obs.cw_observe_full import (
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.context.sr_context import SrContext
 
-# : 按画面判定挡住的状态:(画面名, 读数不可信的原因);画面各有识别标志组合,全中才算命中
+#: 按画面判定挡住的状态:(画面名, 读数不可信的原因);画面各有识别标志组合,全中才算命中
 _SCREEN_BLOCKS: tuple[tuple[str, str], ...] = (
     ('货币战争-备战-角色详情', '角色详情面板在场'),
     ('货币战争-备战-开商店', '商店面板展开'),

@@ -43,7 +43,7 @@ _SELL_MULT: dict[int, int] = {1: 1, 2: 3, 3: 9, 4: 27}  # 星级 → cost 倍数
 XP_PER_BUY: int = 4
 XP_TO_NEXT_LEVEL: dict[int, int] = {3: 4, 4: 6, 5: 20, 6: 40, 7: 52, 8: 72, 9: 84}
 XP_CLICK_COST_FALLBACK: int = 4   # 单击经验花金兜底(level_up_cost OCR 缺失时;telemetry lv5 实测 4 金/击)
-# : 玩家等级封顶:10 级后购买经验无效。
+#: 玩家等级封顶:10 级后购买经验无效。
 MAX_PLAYER_LEVEL: int = 10
 
 
@@ -136,8 +136,8 @@ _LV999_ID: str = '银狼LV.999'   # 规范名(单一源 = cw_chars 注册名;档
                             # 动作报告写端族)
 _YINGYUE_ID: str = '景元'  # 规范名 = cw_chars 注册名;飞光·映月赋予型变费成员:特殊 1 费随镜流星级 3/5 费(档载体 gs.yingyue_cost_tier)
 
-# : 飞光·映月「商店经济跟随费用档」读法 v0 披露键(未实测;读法 = 全场同名同档,含商店在架卡)。
-# : 依据是攻略语非官方机制文,若真值不跟随属过量建模(读数不入合法倍数集走观察侧兜底)。
+#: 飞光·映月「商店经济跟随费用档」读法 v0 披露键(未实测;读法 = 全场同名同档,含商店在架卡)。
+#: 依据是攻略语非官方机制文,若真值不跟随属过量建模(读数不入合法倍数集走观察侧兜底)。
 STRATEGY_YINGYUE_TIER_SHOP_FOLLOW_V0: str = (
     'strategy_yingyue_tier_shop_follow_v0')
 
@@ -176,10 +176,10 @@ def streak_gold(streak: int) -> int:
 
 # ===== 息账/收入日程 =====
 
-# : 默认利息帽 = 息封顶金位/10 的结构派生(机制真值),禁在本模块另写裸 5。
+#: 默认利息帽 = 息封顶金位/10 的结构派生(机制真值),禁在本模块另写裸 5。
 DEFAULT_INTEREST_CAP: int = GOLD_CAP_INTEREST // 10
 
-# : 注册表 interest_cap 值域上界(10);消费位一律用本上确界,不用决策帧现值 cap_resolved。
+#: 注册表 interest_cap 值域上界(10);消费位一律用本上确界,不用决策帧现值 cap_resolved。
 INTEREST_CAP_SUP: int = 10
 
 
@@ -421,22 +421,22 @@ def round_start_income(
                             total=base + interest_amt + streak_amt)
 
 
-# : 各节点基础收入的统一近似值;真实值随节点变(1-1=3/1-2=4,
-# : 见 docs/game/currency_war/research/economy.md「基础奖励」行),奖励采集成表后替换为查表。
+#: 各节点基础收入的统一近似值;真实值随节点变(1-1=3/1-2=4,
+#: 见 docs/game/currency_war/research/economy.md「基础奖励」行),奖励采集成表后替换为查表。
 BASE_INCOME: int = 5
 
-# : 败轮收入按节点类型固定(实机 gold 差分实证;见 docs/develop/sr_od/application/currency_war/
-# : decisions/0439-sim-economy-income-caliber.md)。独立常量,不动 STREAK_GOLD_TABLE:
-# : 那是胜轮弹窗真值(streak≥1 域),败轮走本表。
+#: 败轮收入按节点类型固定(实机 gold 差分实证;见 docs/develop/sr_od/application/currency_war/
+#: decisions/0439-sim-economy-income-caliber.md)。独立常量,不动 STREAK_GOLD_TABLE:
+#: 那是胜轮弹窗真值(streak≥1 域),败轮走本表。
 LOSS_GOLD_BY_NODE: dict[str, int] = {'battle': 2, 'encounter': 4, 'boss': 4}
 
-# : 奖励节点基础收入查表(弹窗 VLM 判读实测:P1 1-1=3 / 1-2=4;
-# : 其余轮与全部非奖励节点仍按 BASE_INCOME 近似)。与奖励轮 streak 分量成对:
-# : BASE_INCOME=5 恰好盖住奖励轮照发的连胜金 table[0]=1,单独改 streak 不改本表会让奖励轮多发 1。
+#: 奖励节点基础收入查表(弹窗 VLM 判读实测:P1 1-1=3 / 1-2=4;
+#: 其余轮与全部非奖励节点仍按 BASE_INCOME 近似)。与奖励轮 streak 分量成对:
+#: BASE_INCOME=5 恰好盖住奖励轮照发的连胜金 table[0]=1,单独改 streak 不改本表会让奖励轮多发 1。
 REWARD_BASE_GOLD_BY_ROUND: dict[int, int] = {1: 3, 2: 4}
 
-# : P1 之外各轮基础奖励的统一近似值(与 BASE_INCOME 同值,禁在本模块另写裸 5;
-# : P2r1=5 有实测定案,P3r1=5 是无直读样本的近似——详见 reward_base_gold)。
+#: P1 之外各轮基础奖励的统一近似值(与 BASE_INCOME 同值,禁在本模块另写裸 5;
+#: P2r1=5 有实测定案,P3r1=5 是无直读样本的近似——详见 reward_base_gold)。
 _REWARD_BASE_DEFAULT: int = BASE_INCOME
 
 # streak 带符号(连胜 + / 连败 −);真值归宿 = gs.streak 结算覆盖写端
@@ -567,7 +567,7 @@ def xp_batch_payment_gate_for(gs: GameState | None,
 
 
 
-# : 刷新基价别名,非第二源:改值只改 REFRESH_COST_BASE,禁在此另写数值。
+#: 刷新基价别名,非第二源:改值只改 REFRESH_COST_BASE,禁在此另写数值。
 SHOP_REFRESH_COST: int = REFRESH_COST_BASE
 
 
@@ -594,9 +594,9 @@ class NodeGoal:
     spend_mode: str             # saving/interest/level/hold/spend/allin/adaptive(经济档位)
                                 # 'release' 档现役无生产位(义务语义归 economy_cycle 义务核算/disclose_budget 披露面)
     action_focus: str = ""      # 描述辅(d_search/chase_star/rush_level;指导动作偏好,不直接驱评分)
-    # : DP 授权的可刷次数上界:消费侧与 plan 层 _refresh_cap 合并
-    # : (release 是义务下界,激活时义务优先,未激活时许可取交)。
-    # : None = 无 DP 信息,不参与合并,许可侧取原值。
+    #: DP 授权的可刷次数上界:消费侧与 plan 层 _refresh_cap 合并
+    #: (release 是义务下界,激活时义务优先,未激活时许可取交)。
+    #: None = 无 DP 信息,不参与合并,许可侧取原值。
     refresh_budget: int | None = None
 
 

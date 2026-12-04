@@ -13,17 +13,17 @@ from sr_od.application.currency_war.kernel.cw_investments import (
     GiftGrant,
 )
 
-# : 赠卡档分,键 = cw_comps.gift_hit_tier 返回档('core'|'shared'|'off')。
-# : core=50(白得一条 A 线核心 ≈ 半条 A 线方向分量级);shared=20(常用成员);off=0(无消费方)。
-# : 三档任一缺键由 invest_env 构建期校验拦下。
+#: 赠卡档分,键 = cw_comps.gift_hit_tier 返回档('core'|'shared'|'off')。
+#: core=50(白得一条 A 线核心 ≈ 半条 A 线方向分量级);shared=20(常用成员);off=0(无消费方)。
+#: 三档任一缺键由 invest_env 构建期校验拦下。
 GIFT_TIER_SCORE: dict[str, float] = {
     'core': 50.0,
     'shared': 20.0,
     'off': 0.0,
 }
 
-# : advisor 折减系数:同档分 × 0.5。付费顾问还要再花店价并占购买预算,
-# : 同档价值严格低于白得,故打折。
+#: advisor 折减系数:同档分 × 0.5。付费顾问还要再花店价并占购买预算,
+#: 同档价值严格低于白得,故打折。
 ADVISOR_DISCOUNT: float = 0.5
 
 

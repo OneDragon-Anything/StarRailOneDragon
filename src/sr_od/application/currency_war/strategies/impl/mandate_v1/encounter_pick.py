@@ -22,11 +22,11 @@ if TYPE_CHECKING:
 # 任一常量置 None = 立场未过目 → :func:`decide` 走回退态:
 # 恒最低档零刷新,reason = 'e3-simple|dark-fallback:stance-unconfirmed'。
 
-# : 边缘态可及难度天花板:κ_S = 边缘时难度档 t ≤ 本值才可及(保守向取值)。
+#: 边缘态可及难度天花板:κ_S = 边缘时难度档 t ≤ 本值才可及(保守向取值)。
 EDGE_CAP: int | None = 2
 
-# : 奖励偏好序闸:True = 下方 reward_tier 档序(钻 0 < 装备 1 < 金币 2 < 末档 3)已确认;
-# : None = 未确认 → decide 走回退态。
+#: 奖励偏好序闸:True = 下方 reward_tier 档序(钻 0 < 装备 1 < 金币 2 < 末档 3)已确认;
+#: None = 未确认 → decide 走回退态。
 REWARD_ORDER_APPROVED: bool | None = True
 
 # ===== fill 双定案槽 + 策略层注入面 =====
@@ -38,11 +38,11 @@ PROGRESS_BAR_DIRECTION: str | None = None
 #: 累计,败局 fill 分级证据不采信)/None = 未定案 → fill 分支不激活。
 BAR_SEMANTICS: str | None = None
 
-# : 败局侧 fill 判「不足」的阈值(节点内归一语义的对称中点);
-# : 条语义/方向未定案前 fill 分支不激活,删失分支独立成立。
+#: 败局侧 fill 判「不足」的阈值(节点内归一语义的对称中点);
+#: 条语义/方向未定案前 fill 分支不激活,删失分支独立成立。
 _FILL_EDGE_THRESHOLD = 0.5
 
-# : 注入口合法键 = fill 双键(与 kernel 侧 D_ENC_VARIANT 注入口互不相通)。
+#: 注入口合法键 = fill 双键(与 kernel 侧 D_ENC_VARIANT 注入口互不相通)。
 _CALIBRATABLE = ('PROGRESS_BAR_DIRECTION', 'BAR_SEMANTICS')
 
 

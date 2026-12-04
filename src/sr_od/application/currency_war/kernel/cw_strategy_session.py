@@ -13,9 +13,9 @@ from sr_od.application.currency_war.kernel.cw_performance import (
     PerformanceTracker,
 )
 
-# : 策略器状态工厂注入槽(kernel 不识策略状态具体类型——依赖矩阵禁 kernel→impl 边)。
-# : 注册点 = ``strategies/impl/mandate_v1/__init__``(包被导入即安装,三方策略不装 = 缺省关)。
-# : kernel 写路径(drive_intention/_bump_obs)经惰性附着取状态,读路径用 :func:`strategy_state_of`。
+#: 策略器状态工厂注入槽(kernel 不识策略状态具体类型——依赖矩阵禁 kernel→impl 边)。
+#: 注册点 = ``strategies/impl/mandate_v1/__init__``(包被导入即安装,三方策略不装 = 缺省关)。
+#: kernel 写路径(drive_intention/_bump_obs)经惰性附着取状态,读路径用 :func:`strategy_state_of`。
 _STATE_FACTORY: Callable[[], object] | None = None
 
 

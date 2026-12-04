@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-# : 新账相对 replay 根的路径(布局根常量在 kernel/cw_observe;写端缺省落点 kernel/cw_state_journal)。
+#: 新账相对 replay 根的路径(布局根常量在 kernel/cw_observe;写端缺省落点 kernel/cw_state_journal)。
 JOURNAL_REL: str = 'state/journal.jsonl'
 
 #: 行型 1 的 row 值(状态写入行)。

@@ -35,7 +35,7 @@ if TYPE_CHECKING:
         StrategySession,
     )
 
-# : 状态路由键:须与 round_success 返回的状态词逐字一致,故常量化
+#: 状态路由键:须与 round_success 返回的状态词逐字一致,故常量化
 STATUS_BRANCH: str = '分支态选项在场,直达分支选卡'
 STATUS_HOME: str = '首页双卡态,直达首页交互'
 

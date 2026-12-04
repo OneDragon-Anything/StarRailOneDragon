@@ -30,12 +30,12 @@ LIVE_DIR: Path = TELEMETRY_ROOT / 'live'
 MATCHES_ROOT: Path = TELEMETRY_ROOT / 'matches'
 SIM_ROOT: Path = TELEMETRY_ROOT / 'sim'
 
-# : 实时流根:遥测 recorder/query/match_archive 的「replay_dir」参数语义 = 本目录。
+#: 实时流根:遥测 recorder/query/match_archive 的「replay_dir」参数语义 = 本目录。
 DEFAULT_REPLAY_DIR: Path = LIVE_DIR
 
 # ===== 停用旧根 =====
 # 升为常量是为了让禁写守卫一并覆盖:停用根必须与生产根同级受守卫,直到旧根目录物理清除。
-# : 字面量按段拼装,免被停用声明扫描命中:本声明是停用声明本身,不是回流写点。
+# 字面量按段拼装,免被停用声明扫描命中:本声明是停用声明本身,不是回流写点。
 RETIRED_STREAMS_ROOT: Path = (get_project_root() / '.debug' / 'temp'
                               / 'currency_war' / 'replay')
 RETIRED_SIM_ROOT: Path = (get_project_root() / '.debug' / 'temp'
@@ -113,14 +113,14 @@ def set_obs_phase(phase: str | None) -> None:
 # 新旧观察冲突时持久化结构化证据,供离线调研(哪个字段在哪个画面毒化频次最高):
 # 证据行落统一 state 账本 obs_event 行(GameState.note_obs_event);历史冲突行仍可经判读 CLI 旧视图读(不迁移)。
 
-# : 冲突截图节流窗(秒):同 (field, verdict) 在窗内只存一张——慢性状态冲突画面每帧微变,
-# : 内容哈希去重不命中,不节流会每帧存图。罕见新 verdict 不受影响照存;证据行不受节流。
+#: 冲突截图节流窗(秒):同 (field, verdict) 在窗内只存一张——慢性状态冲突画面每帧微变,
+#: 内容哈希去重不命中,不节流会每帧存图。罕见新 verdict 不受影响照存;证据行不受节流。
 _CONFLICT_SHOT_THROTTLE_S: float = 300.0
 _conflict_shot_ts: dict[tuple[str, str], float] = {}
 
 
-# : gold_delta 告警门:|gap|>10 → warning 级告警行(可 grep),≤10 只留证据行不告警。
-# : 门取 10 的依据:OCR 单帧噪声实测 ≤3,>10 已是账面与实读系统性错位的量级。
+#: gold_delta 告警门:|gap|>10 → warning 级告警行(可 grep),≤10 只留证据行不告警。
+#: 门取 10 的依据:OCR 单帧噪声实测 ≤3,>10 已是账面与实读系统性错位的量级。
 GOLD_DELTA_ALARM_GAP: int = 10
 
 

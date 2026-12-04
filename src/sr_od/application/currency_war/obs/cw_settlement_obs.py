@@ -153,11 +153,11 @@ def parse_settlement_assets(ocr_texts: list[str]) -> dict[str, int | None]:
     return out
 
 
-# : 结算屏右上角金币存量 area(screen「货币战争-结算」),只框数字区、排除左邻的金币图标(与备战 read_gold 同一收紧做法)。
+#: 结算屏右上角金币存量 area(screen「货币战争-结算」),只框数字区、排除左邻的金币图标(与备战 read_gold 同一收紧做法)。
 A_SETTLE_GOLD: str = '结算-右上金币存量'
 
-# : 金存量稳定门补采:入账计数器单调向上,单帧可能拿到入账前旧值,两帧一致才采信 / 取末帧(含义与量级出处 = cw_observation.read_gold_settled)。
-# : 结算屏停留短,补采上限比备战侧少一帧。
+#: 金存量稳定门补采:入账计数器单调向上,单帧可能拿到入账前旧值,两帧一致才采信 / 取末帧(含义与量级出处 = cw_observation.read_gold_settled)。
+#: 结算屏停留短,补采上限比备战侧少一帧。
 SETTLE_GOLD_MAX_POLLS: int = 2
 SETTLE_GOLD_INTERVAL_S: float = 0.5
 
@@ -246,14 +246,14 @@ def _read_settle_gold_gated(ctx: SrContext, screen: MatLike) -> int | None:
 # 面板行序(有息实拍帧定标):获得金币总览 / 基础奖励 / 利息 / 连胜 / 分隔线 / 掉落晶矿——息行在连胜之上(文档「基础收入+连胜奖励+利息」是枚举语序非空间行序);
 # 息 = 0 时息行整行缺席、基础与连胜相邻(缺席 = 零值形态,不是失读)。
 
-# : 「获得金币总览」面板读数带 area(screen「货币战争-结算」)。
-# : 读数走本带裁剪 + 放大 OCR:整帧文字识别对金币列的小数值系统性漏检,裁剪放大后识别标志 / 息值 / 三分量全可读。
+#: 「获得金币总览」面板读数带 area(screen「货币战争-结算」)。
+#: 读数走本带裁剪 + 放大 OCR:整帧文字识别对金币列的小数值系统性漏检,裁剪放大后识别标志 / 息值 / 三分量全可读。
 A_SETTLE_COIN_PANEL: str = '结算-金币总览面板带'
 
-# : 息行基准带 area(息行在场时的行位定标)。无息形态该带被上移的连胜行占据:息行判别靠标签内容(「利息」)不靠行位,本带不作运行时候选过滤。
+#: 息行基准带 area(息行在场时的行位定标)。无息形态该带被上移的连胜行占据:息行判别靠标签内容(「利息」)不靠行位,本带不作运行时候选过滤。
 A_SETTLE_INTEREST_ROW: str = '结算-利息行'
 
-# : 面板读数放大倍率:裁剪后放大再 OCR,面板整体 2x 已可读全分量,倍率再高无益。
+#: 面板读数放大倍率:裁剪后放大再 OCR,面板整体 2x 已可读全分量,倍率再高无益。
 _SETTLE_COIN_PANEL_SCALE: int = 2
 
 
@@ -453,11 +453,11 @@ def parse_settlement_damage(items: list) -> int | None:
 # 设计出处:docs/develop/currency_war/strategy/05_observation.md §3.1。
 # 读不到 = None:读数缺失显式可辨,不造假值。
 
-# : 掉血说明 tooltip「小队生命值结算说明」整体区域(1080p;帧实测见 fixtures/settle_ocr/end_boss_win_with_breakdown_panel.png)。
-# : tooltip 是进页瞬态子件(进页 2s 后即读不到),读点必须在进页窗口内(页 1 即读 / 钩子帧即读),miss 记 None 不阻塞。
+#: 掉血说明 tooltip「小队生命值结算说明」整体区域(1080p;帧实测见 fixtures/settle_ocr/end_boss_win_with_breakdown_panel.png)。
+#: tooltip 是进页瞬态子件(进页 2s 后即读不到),读点必须在进页窗口内(页 1 即读 / 钩子帧即读),miss 记 None 不阻塞。
 _SETTLE_DMG_PANEL_RECT = Rect(1237, 485, 1702, 682)
-# : 挑战进度条全槽(1080p;帧实测,end_loss/end_final_fail 两帧条槽左右端一致)。
-# : 总格数未在帧内暴露,只产出 fill_ratio,格数换算由读端乘——避免 schema 绑死总格数。
+#: 挑战进度条全槽(1080p;帧实测,end_loss/end_final_fail 两帧条槽左右端一致)。
+#: 总格数未在帧内暴露,只产出 fill_ratio,格数换算由读端乘——避免 schema 绑死总格数。
 _SETTLE_PROGRESS_BAR_RECT = Rect(710, 422, 1210, 444)
 #: 列扫描判「该列已填充」的红像素占比阈值(条体 y 高 ~18px,抗边缘半红/压缩噪声)。
 _PROGRESS_COL_FILL_RATIO = 0.3

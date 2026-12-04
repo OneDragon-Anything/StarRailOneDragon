@@ -25,8 +25,8 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 
-# : 免战形态(右下主按钮「跳过(N/N)」)/ 茶歇预告形态(「幕后茶歇」)的画面名,
-# : 都是 kernel/cw_obs_core.PREP_FAMILY_SCREENS 成员,四个画面档同布局只有主按钮文案不同。
+#: 免战形态(右下主按钮「跳过(N/N)」)/ 茶歇预告形态(「幕后茶歇」)的画面名,
+#: 都是 kernel/cw_obs_core.PREP_FAMILY_SCREENS 成员,四个画面档同布局只有主按钮文案不同。
 _SKIP_FORM_SCREEN_NAME: str = '货币战争-备战-免战'
 _TEA_BREAK_FORM_SCREEN_NAME: str = '货币战争-备战-茶歇预告'
 
@@ -34,20 +34,20 @@ _TEA_BREAK_FORM_SCREEN_NAME: str = '货币战争-备战-茶歇预告'
 #: :func:`_prep_receipt_block_code` 映射,词表登记 = note_action_receipt docstring)。
 _TEA_BREAK_BLOCK_DETAIL: str = '未执行:下一节点是幕后茶歇'
 
-# : overlay 弹出/关闭的固定动画等待;只等动画不判效,弹窗是否就位由下一帧观察。
+#: overlay 弹出/关闭的固定动画等待;只等动画不判效,弹窗是否就位由下一帧观察。
 OVERLAY_ANIM_WAIT_S: float = 1.8
 
-# : 商店收起动画固定等待(约 1s 后备战画面稳定);画面状态判断归建档识别层,这里只等动画。
+#: 商店收起动画固定等待(约 1s 后备战画面稳定);画面状态判断归建档识别层,这里只等动画。
 SHOP_CLOSE_ANIM_S: float = 1.0
-# : 商店打开动画固定等待;开态判定由下一帧观察侧识别标志承载。
-# : 自动开店场景不经此处——cw_loop 备战分支按「备战阶段」识别。
+#: 商店打开动画固定等待;开态判定由下一帧观察侧识别标志承载。
+#: 自动开店场景不经此处——cw_loop 备战分支按「备战阶段」识别。
 SHOP_OPEN_ANIM_S: float = 1.0
-# : 穿戴拖前固定等待,等备战面板/上件 reflow 动画收尾(非判效);
-# : reflow 未收尾会按压抓空 = 未发出形态,下一入口观察对账暴露、决策环重派。禁恢复轮询。
+#: 穿戴拖前固定等待,等备战面板/上件 reflow 动画收尾(非判效);
+#: reflow 未收尾会按压抓空 = 未发出形态,下一入口观察对账暴露、决策环重派。禁恢复轮询。
 PREP_DRAG_SETTLE_WAIT_S: float = 0.5
-# : 工具族拖拽链三常量(穿装备/使用工具/拖道具到奇兽花园横幅 三处共用):
-# : 按下后先停再移时长 / 移动时长 / 松开后固定等待;松开前定住取框架常量 SLEEP_BEFORE_DRAG_END。
-# : 「拖后」用 POST 不用 SETTLE,避免与拖前的 PREP_DRAG_SETTLE_WAIT_S 同名异义。
+#: 工具族拖拽链三常量(穿装备/使用工具/拖道具到奇兽花园横幅 三处共用):
+#: 按下后先停再移时长 / 移动时长 / 松开后固定等待;松开前定住取框架常量 SLEEP_BEFORE_DRAG_END。
+#: 「拖后」用 POST 不用 SETTLE,避免与拖前的 PREP_DRAG_SETTLE_WAIT_S 同名异义。
 TOOL_DRAG_PRESS_WAIT_S: float = 0.5
 TOOL_DRAG_MOVE_DURATION_S: float = 1.3
 TOOL_DRAG_POST_WAIT_S: float = 1.5
@@ -55,9 +55,9 @@ TOOL_DRAG_POST_WAIT_S: float = 1.5
 
 # ============================================================ 回执受阻码(分派前守卫专用)
 
-# : 分派前守卫的受阻 detail 前缀 → 回执受阻码;表项 = (status 前缀, 受阻码),首中即返。
-# : 未登记 status 走 _prep_receipt_block_code 原文兜底(受阻事实不静默)。
-# : 受阻码词表登记在 kernel/cw_game_state.note_action_receipt docstring。
+#: 分派前守卫的受阻 detail 前缀 → 回执受阻码;表项 = (status 前缀, 受阻码),首中即返。
+#: 未登记 status 走 _prep_receipt_block_code 原文兜底(受阻事实不静默)。
+#: 受阻码词表登记在 kernel/cw_game_state.note_action_receipt docstring。
 _PREP_RECEIPT_BLOCK_CODES: tuple[tuple[str, str], ...] = (
     # 出战前团队规模超限守卫(guard_team_size_over_cap_for_battle)
     ('未执行:团队规模超限', '未执行:团队规模超限(规模占用>上限)'),
@@ -359,8 +359,8 @@ def _battle_chain_deploy_moves(session) -> list:
 
 # ============================================================ 出战前置席满守卫(执行前输入契约守卫)
 
-# : 席满腾位守卫卖出后的告警复查等待:卖出 op 已自等卖出动画,本等待覆盖告警横幅消失的过场窗;
-# : 游戏机制:告警 = 有未安置单位,卖 1 腾 1 后横幅消失;取卖出动画之外的保守余量。
+#: 席满腾位守卫卖出后的告警复查等待:卖出 op 已自等卖出动画,本等待覆盖告警横幅消失的过场窗;
+#: 游戏机制:告警 = 有未安置单位,卖 1 腾 1 后横幅消失;取卖出动画之外的保守余量。
 _BENCH_OVERFLOW_SETTLE_S: float = 0.8
 
 

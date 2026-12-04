@@ -23,7 +23,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
 )
 
-# : 难度数值合理带;缺失口径 = None 或带外。
+#: 难度数值合理带;缺失口径 = None 或带外。
 DIFFICULTY_VALID_RANGE: tuple[int, int] = (20, 300)
 
 #: rung 分档上界(rung 四档 0-3;钳位依据见模块 docstring)。
@@ -35,7 +35,7 @@ BATTLE_NODE_TYPES: frozenset[str] = frozenset({'battle', 'encounter', 'boss'})
 #: node_type one-hot 的参考档(并入截距,不出现在向量位中)。
 NODE_TYPE_REFERENCE: str = 'battle'
 
-# : outcomes node_type 中文 → 英文规范名映射;查不到的键原样返回(ASCII 恒等)。
+#: outcomes node_type 中文 → 英文规范名映射;查不到的键原样返回(ASCII 恒等)。
 NODE_TYPE_CN_TO_EN: dict[str, str] = {
     '普通战斗': 'battle',
     '遭遇': 'encounter',
@@ -80,7 +80,7 @@ class FeatureVector:
         return {name: float(getattr(self, name)) for name in FEATURE_NAMES}
 
 
-# : 特征名序:训练脚本与产物消费按名对齐。
+#: 特征名序:训练脚本与产物消费按名对齐。
 FEATURE_NAMES: tuple[str, ...] = tuple(
     f.name for f in FeatureVector.__dataclass_fields__.values()  # type: ignore[attr-defined]
 )

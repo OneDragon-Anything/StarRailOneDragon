@@ -17,8 +17,8 @@ from sr_od.application.currency_war.kernel.cw_economy import (
     sell_refund,
 )
 
-# : 凑息/搜牌场景的缺省 (k_need, j_owned):1-4 费 (3,1)/5 费 (9,7),均差 2 张;
-# : 场景参数,非拟合值。
+#: 凑息/搜牌场景的缺省 (k_need, j_owned):1-4 费 (3,1)/5 费 (9,7),均差 2 张;
+#: 场景参数,非拟合值。
 SCEN_KJ: dict[int, tuple[int, int]] = {1: (3, 1), 2: (3, 1), 3: (3, 1),
                                        4: (3, 1), 5: (9, 7)}
 #: DP 内连胜数上限(表饱和于 6,12 足够)

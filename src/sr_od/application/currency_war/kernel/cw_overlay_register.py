@@ -17,8 +17,8 @@ SCREEN_CHANGE_KINDS: frozenset[str] = frozenset({
     'aha',            # 阿哈简易装备选择(无上报动作;识别标志 = 备战.标识-简易装备)
 })
 
-# : kind → 分发画面档名(检测标志 = 画面档;aha 无独立画面档,
-# : 识别标志 = 备战屏标识区,档名取底层备战屏)。
+#: kind → 分发画面档名(检测标志 = 画面档;aha 无独立画面档,
+#: 识别标志 = 备战屏标识区,档名取底层备战屏)。
 KIND_SCREEN_NAMES: dict[str, str] = {
     'planner': '货币战争-银狼升星',
     'star_tome': '货币战争-星徽秘典弹窗',
@@ -40,9 +40,9 @@ class PendingScreen:
     kind: str
     screen_name: str
     source: str
-    # : 被点开的备战栏物理槽位,1 基(与 CwActionOpenTomeParam/CwActionOpenBoxParam 的 slot 同坐标系,透传不换算)。
-    # : None = 非占席件开件登记(其余 kind 恒 None);开件上报生成期快照(开件拍写入、选卡拍消费,期间槽未变)。
-    # : 写入端 = register_screen_change 的 slot 形参;消费端 = zero_writes._clear_opened_slot,登记缺位/槽 None = 不清+披露。
+    #: 被点开的备战栏物理槽位,1 基(与 CwActionOpenTomeParam/CwActionOpenBoxParam 的 slot 同坐标系,透传不换算)。
+    #: None = 非占席件开件登记(其余 kind 恒 None);开件上报生成期快照(开件拍写入、选卡拍消费,期间槽未变)。
+    #: 写入端 = register_screen_change 的 slot 形参;消费端 = zero_writes._clear_opened_slot,登记缺位/槽 None = 不清+披露。
     slot: int | None = None
 
 

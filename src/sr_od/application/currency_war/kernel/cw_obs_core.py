@@ -28,8 +28,8 @@ SHOP_SCREEN_NAME: str = '货币战争-备战-开商店'
 # 开拓银轨商店浮层画面(currency_war_battle_prep_pioneer_shop.yml);收店控件 = 左缘浮动徽记(非面板开关)。
 PIONEER_SHOP_SCREEN_NAME: str = '货币战争-备战-开拓商店'
 
-# : 备战家族画面名:四个画面档同布局、同全量可读,只有右下角主按钮文字不同(出战/跳过/选择主角/茶歇预告)。
-# : observe_prep_screen 按本名单在四个画面上读同一份备战全量读数并写状态;只收普通备战一个名字的话,其余三种帧上状态就断了。
+#: 备战家族画面名:四个画面档同布局、同全量可读,只有右下角主按钮文字不同(出战/跳过/选择主角/茶歇预告)。
+#: observe_prep_screen 按本名单在四个画面上读同一份备战全量读数并写状态;只收普通备战一个名字的话,其余三种帧上状态就断了。
 PREP_FAMILY_SCREENS: tuple[str, ...] = (
     SCREEN_NAME,
     '货币战争-备战-免战',
@@ -37,19 +37,19 @@ PREP_FAMILY_SCREENS: tuple[str, ...] = (
     '货币战争-备战-茶歇预告',
 )
 
-# : 压在备战界面上的展示型浮层(点空白关闭,无选择分支):出现 = 备战界面已在底下。
-# : 只供「到没到备战」「备战就绪没有」这类问法把它算作备战;要操作备战界面的调用方不算(浮层在时点击落不到备战界面上)。
+#: 压在备战界面上的展示型浮层(点空白关闭,无选择分支):出现 = 备战界面已在底下。
+#: 只供「到没到备战」「备战就绪没有」这类问法把它算作备战;要操作备战界面的调用方不算(浮层在时点击落不到备战界面上)。
 PREP_INTRO_OVERLAY_SCREENS: tuple[str, ...] = ('货币战争-备战-奇遇介绍',)
 # 翡翠(独立羁绊「黑市主理人」)在场上时的专属商店面板,压在备战上半部(画面档 cw_prep_black_market.yml)
 BLACK_MARKET_SCREEN_NAME: str = '货币战争-备战-黑市商店'
-# : 压在备战界面上的商店面板(金币商店展开/开拓商店/黑市商店):面板在时点击落不到备战界面上。
-# : 战斗结束回备战时金币商店自动展开、进新节点时黑市商店自动弹出、开拓商店首次开张自动弹出——「已回到备战」这类到达判定要把它们算进去。
-# : 「这一帧是不是备战画面」的认领判定不该算(收面板归主循环按画面身份派发各自的处理器)。
+#: 压在备战界面上的商店面板(金币商店展开/开拓商店/黑市商店):面板在时点击落不到备战界面上。
+#: 战斗结束回备战时金币商店自动展开、进新节点时黑市商店自动弹出、开拓商店首次开张自动弹出——「已回到备战」这类到达判定要把它们算进去。
+#: 「这一帧是不是备战画面」的认领判定不该算(收面板归主循环按画面身份派发各自的处理器)。
 PREP_PANEL_SCREENS: tuple[str, ...] = (
     SHOP_SCREEN_NAME, PIONEER_SHOP_SCREEN_NAME, BLACK_MARKET_SCREEN_NAME)
 
-# : 补给锁定画面(在补给里点「返回备战界面」后的备战形态:右上角是「返回补给阶段」钮)。
-# : 备战识别标志含右上角「数据银行」「数据统计」两图标,锁定态上被返回钮盖掉,故锁定态不会被认成备战(其余锁定画面同理)。
+#: 补给锁定画面(在补给里点「返回备战界面」后的备战形态:右上角是「返回补给阶段」钮)。
+#: 备战识别标志含右上角「数据银行」「数据统计」两图标,锁定态上被返回钮盖掉,故锁定态不会被认成备战(其余锁定画面同理)。
 SUPPLY_LOCK_SCREEN_NAME: str = '货币战争-备战-补给锁定'
 #: 补给锁定画面档里的返回钮(识别标志之一;点它回补给画面)。
 SUPPLY_LOCK_RETURN_AREA: str = '按钮-返回补给阶段'
@@ -131,8 +131,8 @@ def _contained_in_longer_name(name: str, registry: list[str]) -> bool:
                for other in registry)
 
 
-# : 角色名里间隔号的文字识别变体:注册表规范名用「·」(U+00B7),画面上同一位置两种读法都出现过。
-# : 按名查注册表之前先把这一族换成间隔号。
+#: 角色名里间隔号的文字识别变体:注册表规范名用「·」(U+00B7),画面上同一位置两种读法都出现过。
+#: 按名查注册表之前先把这一族换成间隔号。
 CHAR_NAME_SEP_CANON: str = '·'
 CHAR_NAME_SEP_RE: re.Pattern[str] = re.compile('[•‧∙・]')   # U+2022 圆点 / U+2027 / U+2219 / U+30FB
 
@@ -176,7 +176,7 @@ def _ocr(ctx: SrContext, screen: MatLike, rect: Rect | None,
                                                crop_first=crop_first)
 
 
-# : 小窗裁下来后放大的倍数:只含几个字符的小图原尺寸识别检不出或不稳,放大到此倍数才读得出。
+#: 小窗裁下来后放大的倍数:只含几个字符的小图原尺寸识别检不出或不稳,放大到此倍数才读得出。
 MAGNIFIED_OCR_SCALE: float = 3.0
 
 
@@ -192,7 +192,7 @@ def ocr_magnified(ctx: SrContext, screen: MatLike, rect: Rect) -> list:
     return ctx.ocr_service.ocr_matcher.ocr(big, 0, -1)
 
 
-# : 非 overlay 上层屏残余段(UPPER_SCREENS 第二段):会盖备战底层 UI 但不是 overlay 生命周期对象的画面——无 handler、无退场动作,overlay 注册表覆盖不到,在此显式列出。
+#: 非 overlay 上层屏残余段(UPPER_SCREENS 第二段):会盖备战底层 UI 但不是 overlay 生命周期对象的画面——无 handler、无退场动作,overlay 注册表覆盖不到,在此显式列出。
 UPPER_SCREENS_NON_OVERLAY: tuple[str, ...] = (
     # 位面过渡:过渡帧(无交互对象),钩子/帧态门需排除
     '货币战争-位面过渡',
@@ -210,8 +210,8 @@ UPPER_SCREENS_NON_OVERLAY: tuple[str, ...] = (
     '货币战争-模式选择',
 )
 
-# : 上层屏名单 = overlay 注册表派生段 + 非 overlay 残余段(防回归断言「常量 = 派生值」在测试仓 test_cw_overlay_registry.py)。
-# : **逐个**判定,不能把名单与备战屏合并成一次 get_match_screen_name 调用——框架按注册序返首个命中,备战在前则上层帧照样先中备战。
+#: 上层屏名单 = overlay 注册表派生段 + 非 overlay 残余段(防回归断言「常量 = 派生值」在测试仓 test_cw_overlay_registry.py)。
+#: **逐个**判定,不能把名单与备战屏合并成一次 get_match_screen_name 调用——框架按注册序返首个命中,备战在前则上层帧照样先中备战。
 UPPER_SCREENS: tuple[str, ...] = (
     derive_upper_screens() + UPPER_SCREENS_NON_OVERLAY
 )
@@ -221,22 +221,22 @@ UPPER_SCREENS: tuple[str, ...] = (
 _GOLD_INFO_ANCHOR_AREA: str = '标识-金币说明'
 _GOLD_INFO_ANCHOR_TEXT: str = '金币说明'
 
-# : 合成确认浮层识别的按帧缓存上限(条):缓存只为同帧只算一次,不同帧之间不复用,不设上限会随对局帧数一直长。
-# : 每条持一整张 1080p 帧(约 6 MB),只需盖住在飞的帧(对局线程 + analyze_screen 线程,至多两三张),取 8 条留足余量。
+#: 合成确认浮层识别的按帧缓存上限(条):缓存只为同帧只算一次,不同帧之间不复用,不设上限会随对局帧数一直长。
+#: 每条持一整张 1080p 帧(约 6 MB),只需盖住在飞的帧(对局线程 + analyze_screen 线程,至多两三张),取 8 条留足余量。
 _SYNTHESIS_OVERLAY_CACHE_MAX: int = 8
 
-# : 合成确认浮层识别的按帧缓存(只给 is_prep_like_frame 用):键 = 帧对象 id,值 = (帧引用, 识别状态);末位插入,从最旧一条起淘汰。
-# : 条目必须持帧引用——帧被回收后其 id 可能被新帧复用,只按 id 查会把上一帧的结果回给新帧;持有帧则 id 不会被复用。
-# : OrderedDict 单方法调用在解释器锁下原子,账自身不加锁(对局线程和 analyze_screen 线程都可能调到)。
+#: 合成确认浮层识别的按帧缓存(只给 is_prep_like_frame 用):键 = 帧对象 id,值 = (帧引用, 识别状态);末位插入,从最旧一条起淘汰。
+#: 条目必须持帧引用——帧被回收后其 id 可能被新帧复用,只按 id 查会把上一帧的结果回给新帧;持有帧则 id 不会被复用。
+#: OrderedDict 单方法调用在解释器锁下原子,账自身不加锁(对局线程和 analyze_screen 线程都可能调到)。
 _SYNTHESIS_OVERLAY_CACHE: OrderedDict[int, tuple[MatLike, str]] = OrderedDict()
 
-# : 采集停机钩子触发账的条数上限(条):理由同 _SYNTHESIS_OVERLAY_CACHE_MAX(每条持一整帧约 6 MB,只需盖住在飞的帧,取 8 留余量)。
-# : 超上限时最旧条目被挤掉,那一帧的停机钩子触发过的事实查不到。
+#: 采集停机钩子触发账的条数上限(条):理由同 _SYNTHESIS_OVERLAY_CACHE_MAX(每条持一整帧约 6 MB,只需盖住在飞的帧,取 8 留余量)。
+#: 超上限时最旧条目被挤掉,那一帧的停机钩子触发过的事实查不到。
 _STOP_HOOK_LEDGER_MAX: int = 8
 
-# : 采集停机钩子触发账(按帧记):键 = 帧对象 id,值 = (帧引用, 原因代码);条目寿命 = 记下到被上限淘汰,不主动清除。
-# : 条目必须持帧引用——帧被回收后其 id 可能被新帧复用,只按 id 查会把上一帧的记录回给新帧;持有帧则 id 不会被复用。
-# : 新帧记在末尾,同一帧再记只改原因不挪位置;从最旧一条起淘汰(对局线程和 analyze_screen 线程都可能写,OrderedDict 单方法调用原子,账不加锁)。
+#: 采集停机钩子触发账(按帧记):键 = 帧对象 id,值 = (帧引用, 原因代码);条目寿命 = 记下到被上限淘汰,不主动清除。
+#: 条目必须持帧引用——帧被回收后其 id 可能被新帧复用,只按 id 查会把上一帧的记录回给新帧;持有帧则 id 不会被复用。
+#: 新帧记在末尾,同一帧再记只改原因不挪位置;从最旧一条起淘汰(对局线程和 analyze_screen 线程都可能写,OrderedDict 单方法调用原子,账不加锁)。
 _STOP_HOOK_LEDGER: OrderedDict[int, tuple[MatLike, str]] = OrderedDict()
 
 

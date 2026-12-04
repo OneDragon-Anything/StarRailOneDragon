@@ -180,9 +180,9 @@ def note_levelup_emission(gs: GameState, new_level: int) -> None:
         invalidate_gold_ledger(gs, 'level9')
 
 
-# : 计数达阈族阈值(卡面文本:二手市场「商店刷新 20 次后获得 30 金币」/长线利好「花费金币进行 30 次刷新后,获得 20 金币」)。
-# : 计数单一源 = ``gs.effects.refresh_total/refresh_paid``(刷新上报 ``record_refresh`` 唯一入口直加——本协议不自建第二计数器)。
-# : 二手市场 +30 / 长线利好 +20 金均由上报尾部 ``check_env_refresh_grants`` 写 gs.gold,失效语义降为阈值帧兜底。
+#: 计数达阈族阈值(卡面文本:二手市场「商店刷新 20 次后获得 30 金币」/长线利好「花费金币进行 30 次刷新后,获得 20 金币」)。
+#: 计数单一源 = ``gs.effects.refresh_total/refresh_paid``(刷新上报 ``record_refresh`` 唯一入口直加——本协议不自建第二计数器)。
+#: 二手市场 +30 / 长线利好 +20 金均由上报尾部 ``check_env_refresh_grants`` 写 gs.gold,失效语义降为阈值帧兜底。
 SECONDHAND_MARKET_TOTAL: int = 20
 LONG_TERM_PAID_REFRESH: int = 30
 

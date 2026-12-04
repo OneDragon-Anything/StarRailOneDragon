@@ -8,8 +8,8 @@ from __future__ import annotations
 # 信号源按到达顺序:简报词缀 → P1 投资策略 → P1 投资环境 → P1 商店供给倾向
 # → 最晚 P2-3 投资策略/环境(最后一次有经济量转型的节点,之后锁死)。权重 = 该信号对阵容强度的证据量。
 
-# : 信号源 → 权重,仅遥测/诊断:累积分只进 sess_commit_scores 遥测,禁作决策门消费。
-# : 权重为相对证据强度的经验排序,未证——不进任何行为判据。
+#: 信号源 → 权重,仅遥测/诊断:累积分只进 sess_commit_scores 遥测,禁作决策门消费。
+# 权重为相对证据强度的经验排序,未证——不进任何行为判据。
 SIGNAL_WEIGHTS: dict[str, float] = {
     'briefing_affix': 1.5,      # 开局词缀(克制/加成直接改阵容强度;mechanics_fit 主分)
     'invest_strategy': 2.0,     # 投资策略(定义型如黑塔纪元 affinity≥0.9 = 资源入口级)

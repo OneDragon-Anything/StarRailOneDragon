@@ -31,9 +31,9 @@ if TYPE_CHECKING:
 # 「计分」= v1 通道公式可算;「待建模」= 有字段分支但价值模型缺(fail-closed = 0,建模落地自动进);「不计」= 结构登记永不为分。
 # 字段分类校验覆盖「有字段分支」;卡级登记(PENDING_MODELING)覆盖「无字段分支 ∪ 字段已登记未挂值分支」,两适用范围不重叠。
 
-# : 计分通道字段(v1 公式直算,值全 = 注册表游戏定义直读)。
-# : gold_at_final_supply:「进入最后一个补给阶段后」金——触发 = 展平全序列最末 supply 位,必经节点,面值交付。
-# : gold_next_nodes_amount/count 两半配对用,半字段缺席即分类校验炸出;xp 通道 × XP_GOLD_RATE 折算。
+#: 计分通道字段(v1 公式直算,值全 = 注册表游戏定义直读)。
+#: gold_at_final_supply:「进入最后一个补给阶段后」金——触发 = 展平全序列最末 supply 位,必经节点,面值交付。
+#: gold_next_nodes_amount/count 两半配对用,半字段缺席即分类校验炸出;xp 通道 × XP_GOLD_RATE 折算。
 _CASH_SCORED_FIELDS: frozenset[str] = frozenset({
     'instant_gold',
     'gold_at_final_supply',
@@ -42,8 +42,8 @@ _CASH_SCORED_FIELDS: frozenset[str] = frozenset({
     'xp_per_node', 'xp_instant',
 })
 
-# : 待建模通道字段:有字段分支但价值模型缺,fail-closed = 0,建模落地自动进现金分。
-# : 分族:息 cap 覆写/升级流/时点大额族/刷新族/XP 通道/轨迹依赖/合成触发族/购买触发族/刷新触发族/血补偿族/状态置位族(streak_set/keep_streak_on_loss 的金流变化轨迹依赖)。
+#: 待建模通道字段:有字段分支但价值模型缺,fail-closed = 0,建模落地自动进现金分。
+#: 分族:息 cap 覆写/升级流/时点大额族/刷新族/XP 通道/轨迹依赖/合成触发族/购买触发族/刷新触发族/血补偿族/状态置位族(streak_set/keep_streak_on_loss 的金流变化轨迹依赖)。
 _PENDING_MODELING_FIELDS: frozenset[str] = frozenset({
     'interest_cap_override',
     'gold_per_level_up',
@@ -72,9 +72,9 @@ _PENDING_MODELING_FIELDS: frozenset[str] = frozenset({
     'shop_rewrite_forced_cost', 'shop_rewrite_forced_unique',
 })
 
-# : 不计分通道字段(结构登记、永不为分):
-# : xp_buy_hp_cost/hp_gold_swap 由血本位分区排除覆盖;hp 系(hp_instant/回血)= hp 定价通道作废永不折金;难度族需战力建模;负向登记无正账可折。
-# : 策略侧等级判据仍读注册表 level_max,与 level_cap_override 禁混读;level_cap_override 零金流结构登记。
+#: 不计分通道字段(结构登记、永不为分):
+#: xp_buy_hp_cost/hp_gold_swap 由血本位分区排除覆盖;hp 系(hp_instant/回血)= hp 定价通道作废永不折金;难度族需战力建模;负向登记无正账可折。
+#: 策略侧等级判据仍读注册表 level_max,与 level_cap_override 禁混读;level_cap_override 零金流结构登记。
 _NOT_SCORED_FIELDS: frozenset[str] = frozenset({
     'xp_buy_hp_cost', 'hp_gold_swap', 'boss_end_heal_hp',
     'battle_end_heal_hp',

@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 # 质量闸观测分键名;写点 = cw_loop 达标分支判定位,消费面禁字面量散写,键名改这里即全链跟随。
 LAUNCH_QUALITY_DEFER_FRAMES_KEY: str = 'launch_quality_defer_frames'
-# : 质量评估异常帧分键:quality=None 时区分「评估异常 fail-open」与「配方不完备」常态帧。
+#: 质量评估异常帧分键:quality=None 时区分「评估异常 fail-open」与「配方不完备」常态帧。
 LAUNCH_QUALITY_EVAL_ERROR_KEY: str = 'launch_quality_eval_error'
 
 

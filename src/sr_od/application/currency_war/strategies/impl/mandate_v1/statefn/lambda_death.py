@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 #: 表工件路径(与本模块同目录 data/ 下;启动必载)
 _TABLE_PATH: Path = Path(__file__).parent / 'data' / 'lambda_death_pl_v33.json'
 
-# : 濒死带边界
+#: 濒死带边界
 HP_BAND_NEAR_DEATH: int = 15
 #: 难度带分界(难度带定界数据分布驱动:(103,108)/(108,132))
 DIFFICULTY_BAND_BOUND: int = 108

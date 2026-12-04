@@ -58,5 +58,5 @@ class PerformanceTracker:
         self.history.append(outcome)
 
 
-# : OCR 置信度门槛:低于此值的 hp_after 不落状态容器真值,防 OCR 抖动污染结算覆盖
+#: OCR 置信度门槛:低于此值的 hp_after 不落状态容器真值,防 OCR 抖动污染结算覆盖
 HP_CONFIDENCE_THRESHOLD: float = 0.7

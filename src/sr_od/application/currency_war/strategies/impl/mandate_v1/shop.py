@@ -145,8 +145,8 @@ def _r2_card_reserve(gs: GameState) -> int:
     return crit_refresh.r2_card_reserve(gs)
 
 
-# : 冷启动臂成员域 = 过渡库全体条目见即买并集。
-# : 死循环防线:见即买 → 持有 → 计分 > 0 → 候选形成。
+#: 冷启动臂成员域 = 过渡库全体条目见即买并集。
+#: 死循环防线:见即买 → 持有 → 计分 > 0 → 候选形成。
 _COLD_START_NAMES: frozenset[str] = cw_intention.transition_library_buy_now_union()
 
 
@@ -327,8 +327,8 @@ def spot2_direct_out_card(cands: list[ShopCard], name: str, level: int,
     return spot if (spot.cost or 3 * base) <= diy else None
 
 
-# : p=0 帧再遇窗无界时的入账上限(计入累计会稀释均值读数);
-# : 概率可行帧的窗 ≤ 10^3 量级,远达不到此值。
+#: p=0 帧再遇窗无界时的入账上限(计入累计会稀释均值读数);
+#: 概率可行帧的窗 ≤ 10^3 量级,远达不到此值。
 _REMEET_WINDOW_CAP_FRAMES: int = 999_999
 
 
@@ -371,12 +371,12 @@ def check_settlement_line(gold: int, cost: int, g_star: int) -> tuple[bool, str]
 # ===== 会话循环 =====
 
 
-# : 机会清单的序类值域。
+#: 机会清单的序类值域。
 ORDER_CLASSES: frozenset[str] = frozenset({
     'order_1', 'order_2', 'order_3', 'order_4', 'order_5',
 })
 
-# : 会话内累积机会清单的暂存 scratch 键,收工时按收工时牌面过滤后落库。
+#: 会话内累积机会清单的暂存 scratch 键,收工时按收工时牌面过滤后落库。
 _BLOCKED_SCRATCH_KEY: str = 'shop36_blocked_records'
 
 

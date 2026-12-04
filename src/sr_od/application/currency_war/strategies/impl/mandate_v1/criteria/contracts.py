@@ -63,8 +63,8 @@ class Contract:
     anchor: str    # 规格基准(现行文档节/引理号/符号名;历史 IMPL_DESIGN 节号已重定基准,映射见 git 历史)
 
 
-# : (模块,函数) → Contract;键集与 criteria 全公开函数静态交叉核对,漏登记 = 测试红
-# : 非 criteria 键(三先例 + K 空窗回退消费位)单列在表尾
+#: (模块,函数) → Contract;键集与 criteria 全公开函数静态交叉核对,漏登记 = 测试红
+#: 非 criteria 键(三先例 + K 空窗回退消费位)单列在表尾
 CONTRACTS: dict[tuple[str, str], Contract] = {
     # —— criteria/buy ——
     ('buy', 'ev_buy_candidates'): Contract(

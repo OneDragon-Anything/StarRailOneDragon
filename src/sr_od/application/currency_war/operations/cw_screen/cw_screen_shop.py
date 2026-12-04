@@ -156,12 +156,12 @@ def accrue_release_spent(match: 'CurrencyWarMatch',
 
 # ===== 未观察商店访问:跳过留痕与连续跳过熔断( ④)=====
 
-# : 连续「未观察跳过」熔断上限(对局级,载体 = strategy_state.cw4_counters)。
-# : K=2:连续两次跳过 = 两轮完整备战观察均未锚定,非单帧瞬时;继续静默循环 = 无界重试,禁。
+#: 连续「未观察跳过」熔断上限(对局级,载体 = strategy_state.cw4_counters)。
+#: K=2:连续两次跳过 = 两轮完整备战观察均未锚定,非单帧瞬时;继续静默循环 = 无界重试,禁。
 SHOP_UNOBSERVED_SKIP_LIMIT: int = 2
 
-# : 连续跳过计数的载体键(cw4_counters):_note_shop_skip_unobserved 递增,
-# : 访问完成出口复位,熔断谓词消费。
+#: 连续跳过计数的载体键(cw4_counters):_note_shop_skip_unobserved 递增,
+#: 访问完成出口复位,熔断谓词消费。
 CW4_KEY_SHOP_SKIP_UNOBSERVED_STREAK = 'shop_skipped_unobserved_streak'
 
 

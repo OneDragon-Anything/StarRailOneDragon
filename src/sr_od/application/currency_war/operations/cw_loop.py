@@ -160,14 +160,14 @@ from sr_od.application.currency_war.strategies.impl.cw_strategy import StrategyS
 from sr_od.application.currency_war.telemetry import state
 from sr_od.context.sr_context import SrContext
 
-# : 大厅完成形态:终局结算回大厅、收尾簿记完成的出口文本。
+# 大厅完成形态:终局结算回大厅、收尾簿记完成的出口文本。
 STATUS_LOBBY_DONE: str = '对局结束,回大厅'
-# : 异常交接出口文本前缀:完整文本 = 前缀 + 触发计数键,带动态后缀
-# : 不能走节点边的文本全等匹配,判定方按 startswith 消费。
+#: 异常交接出口文本前缀:完整文本 = 前缀 + 触发计数键,带动态后缀
+#: 不能走节点边的文本全等匹配,判定方按 startswith 消费。
 STATUS_HANDOFF_PREFIX: str = '异常退出交接:'
 
-# : 备战锁定族「屏名 → 返回按钮识别标志」对照表:一份 op 类服务多个画面档,
-# : 分发处传命中的那对带参构造;新增锁定族画面档在此加一行,分发分支不改。
+#: 备战锁定族「屏名 → 返回按钮识别标志」对照表:一份 op 类服务多个画面档,
+#: 分发处传命中的那对带参构造;新增锁定族画面档在此加一行,分发分支不改。
 _LOCK_RETURN_AREAS: dict[str, str] = {
     '货币战争-备战-策略锁定': '按钮-返回投资策略选择',
     '货币战争-备战-遭遇锁定': '按钮-返回遭遇选择',
@@ -235,16 +235,16 @@ class CwLoop(CwOperation):
     # 过渡帧 1-2 轮内被上面分支接走,不累计。
     UNKNOWN_FAIL_THRESHOLD: ClassVar[int] = 15
     UNKNOWN_RETRY_WAIT_S: ClassVar[float] = 1.0
-    # : 同一分发 op 连续 fail 达本值 → 显式停机交上层(出口按 cleanup_delegate 分流,
-    # : 双出口契约见 _dispatch_screen_op docstring);链形透传分支(3c)不经本网。
-    # : 清零只由推进型成功触发,清理型 op(cw_dispatch_tables.FAIL_STREAK_NON_CLEARING_JOURNALS)的成功保留计数窗。
+    #: 同一分发 op 连续 fail 达本值 → 显式停机交上层(出口按 cleanup_delegate 分流,
+    #: 双出口契约见 _dispatch_screen_op docstring);链形透传分支(3c)不经本网。
+    #: 清零只由推进型成功触发,清理型 op(cw_dispatch_tables.FAIL_STREAK_NON_CLEARING_JOURNALS)的成功保留计数窗。
     OP_FAIL_REDISPATCH_LIMIT: ClassVar[int] = 5
-    # : 战斗窗口 watch 宽限:出战后合法静止上限;实测战斗 4-5.5min,600s 留余量后仍可由哨兵兜真挂死。
+    #: 战斗窗口 watch 宽限:出战后合法静止上限;实测战斗 4-5.5min,600s 留余量后仍可由哨兵兜真挂死。
     BATTLE_WATCH_GRACE_S: ClassVar[float] = 600.0
 
-    # : 主循环全部分支判定的识别标志清单(画面名.area 名),阶段一身份分发画面集与预检枚举源。
-    # : 运行时画面加载只读 _od_merged.yml,分文件改名后 merged 漏再生会让清单过期。
-    # : 清单不含备战家族/补给锁定(阶段二处理)、阿哈装备(阶段三处理)。
+    #: 主循环全部分支判定的识别标志清单(画面名.area 名),阶段一身份分发画面集与预检枚举源。
+    #: 运行时画面加载只读 _od_merged.yml,分文件改名后 merged 漏再生会让清单过期。
+    #: 清单不含备战家族/补给锁定(阶段二处理)、阿哈装备(阶段三处理)。
     CW_DISPATCH_SCREENS: ClassVar[tuple[str, ...]] = \
         cw_dispatch_tables.CW_DISPATCH_SCREENS
 

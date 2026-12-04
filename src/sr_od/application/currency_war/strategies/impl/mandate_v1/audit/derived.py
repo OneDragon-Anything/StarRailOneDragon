@@ -23,7 +23,7 @@ class DerivedEntry:
     subtag: str = ''              # '语料拟合' = 语料拟合子形态
 
 
-# : 推导量登记表(审计按此表核对;数值实现本体在 statefn 各模块)
+#: 推导量登记表(审计按此表核对;数值实现本体在 statefn 各模块)
 ENTRIES: tuple[DerivedEntry, ...] = (
     DerivedEntry(
         'L_loss_exact', 'statefn.interest.loss_exact',

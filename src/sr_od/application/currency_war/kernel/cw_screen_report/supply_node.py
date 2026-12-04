@@ -29,8 +29,8 @@ class CwScreenSupplyNodeObs:
     in_node: bool = False
     options: list[SupplyOption] = field(default_factory=list)
     refresh_left: int | None = None
-    # : 选项点击点 ``tuple[int, int]``(x, y,1080p):下标 = 0 基画面列序,与 ``options`` 同长同序,取值时机 = 本帧观察快照。
-    # : None = 本帧没有点击点(模拟局不读画面);report 据此写 ``supply_opts_xy``(None = 写 None)。
+    #: 选项点击点 ``tuple[int, int]``(x, y,1080p):下标 = 0 基画面列序,与 ``options`` 同长同序,取值时机 = 本帧观察快照。
+    #: None = 本帧没有点击点(模拟局不读画面);report 据此写 ``supply_opts_xy``(None = 写 None)。
     points: list[tuple[int, int]] | None = None
     #: 稳定帧引用(实机识别域载体,与现役观察类一致)。
     screen: Any = None

@@ -13,11 +13,11 @@ if TYPE_CHECKING:
         Unit,
     )
 
-# : 盯的羁绊 → 跨档弹窗 kind(羁绊与弹窗 kind 映射,档线读羁绊注册表,不硬编码)。
-# : 当前版本没有按羁绊档位弹的画面,表为空;新画面出现时在此登记,S1a 循环即生效。
+#: 盯的羁绊 → 跨档弹窗 kind(羁绊与弹窗 kind 映射,档线读羁绊注册表,不硬编码)。
+#: 当前版本没有按羁绊档位弹的画面,表为空;新画面出现时在此登记,S1a 循环即生效。
 _FACTION_POPUP_KINDS: dict[str, str] = {}
 
-# : S3 planner 的星级跟踪角色,必须与 deploy_move 升费分支 / lv999_cost_tier 保持同名同源。
+#: S3 planner 的星级跟踪角色,必须与 deploy_move 升费分支 / lv999_cost_tier 保持同名同源。
 _PLANNER_CHAR: str = '银狼LV.999'
 
 

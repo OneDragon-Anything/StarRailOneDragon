@@ -150,8 +150,8 @@ def e_rounds(comp: Comp, gs: GameState,
     return dist / per_round
 
 
-# : P2 位面节点模板(economy.md §10.2;表缺/位面基准不符时的投影回退):
-# : 实测表第 7 节点为「?」占位,按保守规则转战斗(未知多算一场损失 → 存活估计更短 → 门更紧)。
+#: P2 位面节点模板(economy.md §10.2;表缺/位面基准不符时的投影回退):
+#: 实测表第 7 节点为「?」占位,按保守规则转战斗(未知多算一场损失 → 存活估计更短 → 门更紧)。
 _P2_NODE_TEMPLATE: list[str] = ['battle', 'battle', 'encounter', 'reward',
                                 'encounter', 'reward', 'battle', 'boss']
 

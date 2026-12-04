@@ -25,8 +25,8 @@ _MODEL_PATH = _MODEL_DIR / 'w30_lr_killed.joblib'
 _META_PATH = _MODEL_DIR / 'w30_meta.json'
 _SHADOW_LOG = _MODEL_DIR / 'shadow_predictions.jsonl'
 
-# : 引擎实体单一源:DOT 件池只收 ≤2 费过渡件(海瑟音4/黑天鹅5 这类终局件不进池),
-# : 旧训练 meta 若仍列已下架的 seele 特征列,向量装配缺列按 0 兜底不炸。
+#: 引擎实体单一源:DOT 件池只收 ≤2 费过渡件(海瑟音4/黑天鹅5 这类终局件不进池),
+#: 旧训练 meta 若仍列已下架的 seele 特征列,向量装配缺列按 0 兜底不炸。
 _TRIO = tuple(sorted(_CORE_TRIO))
 _DOT_POOL = tuple(sorted(
     m for m in trait_by_name['持续伤害'].members
@@ -34,10 +34,10 @@ _DOT_POOL = tuple(sorted(
 _NODE_TYPES = ('普通战斗', '遭遇', 'boss')
 
 # ── plaza 先验面样本权重 ──
-# : 无 use 计数帖的基础权重(与遥测行权重同级,先验面最低话语权)。
+#: 无 use 计数帖的基础权重(与遥测行权重同级,先验面最低话语权)。
 PLAZA_BASE_WEIGHT: float = 1.0
-# : 先验面份额:plaza 全量权重和归一到「等效遥测局数」的倍数,
-# : =1.0 即先验面与遥测集同话语权,防生存者语料淹没遥测基准。
+#: 先验面份额:plaza 全量权重和归一到「等效遥测局数」的倍数,
+#: =1.0 即先验面与遥测集同话语权,防生存者语料淹没遥测基准。
 PLAZA_PRIOR_FACE_N: float = 1.0
 
 

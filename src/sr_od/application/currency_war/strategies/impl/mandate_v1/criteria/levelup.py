@@ -147,7 +147,7 @@ def _locked_and_plane2(state: GameState,
 
 # ============================================================ 升级触发(单判据三分派)
 
-# : 触发键值域(发出 auth_basis 记录与命中计数键 ``levelup_trigger_<键>`` 共用;分派②停留刷新无键)
+#: 触发键值域(发出 auth_basis 记录与命中计数键 ``levelup_trigger_<键>`` 共用;分派②停留刷新无键)
 TRIGGER_STAY_GATE: str = 'stay_gate'
 TRIGGER_NATURAL: str = 'natural'
 
@@ -176,7 +176,7 @@ def upgrade_trigger(gs: GameState, session: StrategySession,
 # ============================================================ 发射资格门全链判定
 
 
-# : :func:`upgrade_gate_verdict` 的判定结论值域;商店会话升级意图出口与备战升级执行两屏同参消费
+#: :func:`upgrade_gate_verdict` 的判定结论值域;商店会话升级意图出口与备战升级执行两屏同参消费
 GATE_MISS: str = 'miss'              # 判据未命中(单判据不触发;非门拒)
 GATE_DEFER: str = 'defer'            # 资格门拦(拒因计数已写入 counters)
 GATE_EMIT: str = 'emit'              # 全链通过,可发射

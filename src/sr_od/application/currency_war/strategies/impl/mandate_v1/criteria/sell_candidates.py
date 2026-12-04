@@ -54,9 +54,9 @@ if TYPE_CHECKING:
 # ============================================================ 场景注册表(三触发)
 
 
-# : 资格面取值:``self_rescue_full`` = 自救扩展面(全放行,仅占位件物理门);
-# : ``regular`` = 常规面(循环防线:窗口段/L1 同轮禁卖/种子年龄豁免经
-# : sell_exclusions 装配 + 合成素材拒入守卫含释放集旁路)。
+#: 资格面取值:``self_rescue_full`` = 自救扩展面(全放行,仅占位件物理门);
+#: ``regular`` = 常规面(循环防线:窗口段/L1 同轮禁卖/种子年龄豁免经
+#: sell_exclusions 装配 + 合成素材拒入守卫含释放集旁路)。
 FACE_SELF_RESCUE: str = 'self_rescue_full'
 FACE_REGULAR: str = 'regular'
 
@@ -83,8 +83,8 @@ class SellSceneSpec:
     (动机二分)。"""
 
 
-# : 场景注册表(闭集,三触发三场景;禁再立筹资/凑金/腾位类场景——
-# : 金不足与席满统一走获取让位评估)。
+#: 场景注册表(闭集,三触发三场景;禁再立筹资/凑金/腾位类场景——
+#: 金不足与席满统一走获取让位评估)。
 SCENE_SPECS: dict[str, SellSceneSpec] = {
     'self_rescue': SellSceneSpec(
         'self_rescue', FACE_SELF_RESCUE, None),
@@ -95,16 +95,16 @@ SCENE_SPECS: dict[str, SellSceneSpec] = {
         cross_tier_only=True, exempt_unmet_members=True),
 }
 
-# : 场景闭集:新场景必须先在此登记再接入调用,枚举外值抛错。
+#: 场景闭集:新场景必须先在此登记再接入调用,枚举外值抛错。
 SELL_SCENARIOS: frozenset[str] = frozenset(SCENE_SPECS)
 
-# : 候选池/资格面过滤后为空的拒因键;消费位按各自场景的「无候选」路径处置
-# : (自救场景 = 点消耗品出路承接)。
+#: 候选池/资格面过滤后为空的拒因键;消费位按各自场景的「无候选」路径处置
+#: (自救场景 = 点消耗品出路承接)。
 REJECT_NO_CANDIDATES: str = 'no_candidates'
 
-# : 凑息豁免剔光帧观测键:节末凑息跨档止盈后的可行池全为线内未达标成员、
-# : 被豁免剔空 → 零卖出动作的帧计数。写点 = :func:`evaluate_sell_candidates`
-# : (counters 载体);键名族登记 = telemetry/schema.py 键表节。
+#: 凑息豁免剔光帧观测键:节末凑息跨档止盈后的可行池全为线内未达标成员、
+#: 被豁免剔空 → 零卖出动作的帧计数。写点 = :func:`evaluate_sell_candidates`
+#: (counters 载体);键名族登记 = telemetry/schema.py 键表节。
 INTEREST_EXEMPT_DEPLETED_KEY: str = 'node_end_interest_exempt_depleted'
 
 

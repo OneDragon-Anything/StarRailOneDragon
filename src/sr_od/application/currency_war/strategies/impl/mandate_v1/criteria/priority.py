@@ -46,16 +46,16 @@ if TYPE_CHECKING:
         SimAcquisition,
     )
 
-# : 排序键 = (档位, *档内子键, 退金损失, 在手旗标, 随机尾键),字典序比较;
-# : 成员档(2/3/4/5/7)①键为 (层, 位次) 二元组。
+#: 排序键 = (档位, *档内子键, 退金损失, 在手旗标, 随机尾键),字典序比较;
+#: 成员档(2/3/4/5/7)①键为 (层, 位次) 二元组。
 PriorityKey = tuple[int | float | tuple[int, int], ...]
 
-# : member_rank 判定端缺省(表外/非候选成员)= 过渡层末位 (1, CANDIDATE_TOP_N)
-# : ——与第三候选并列垫底,由后续键判别。
+#: member_rank 判定端缺省(表外/非候选成员)= 过渡层末位 (1, CANDIDATE_TOP_N)
+#: ——与第三候选并列垫底,由后续键判别。
 RANK_TRANSITION_BOTTOM: tuple[int, int] = (1, CANDIDATE_TOP_N)
 
-# : 档 9 羁绊名单(盛会之星/量子同频/护盾/减益,对应巨星独特加成/
-# : 敌人受伤提高+同频/护盾强度+伤害增幅/敌人挂离火)。
+#: 档 9 羁绊名单(盛会之星/量子同频/护盾/减益,对应巨星独特加成/
+#: 敌人受伤提高+同频/护盾强度+伤害增幅/敌人挂离火)。
 TIER7_BOND_NAMES: frozenset[str] = frozenset(
     {'盛会之星', '量子同频', '护盾', '减益'})
 
@@ -283,8 +283,8 @@ def assemble_priority_context(
     )
 
 
-# : 随机流派生流在策略器状态 scratch 上的挂载键;生命周期 = 局级
-# : (状态对象每局全新创建,自然隔离)。
+#: 随机流派生流在策略器状态 scratch 上的挂载键;生命周期 = 局级
+#: (状态对象每局全新创建,自然隔离)。
 _PRIORITY_RNG_SCRATCH_KEY: str = 'priority.tier_rng'
 
 

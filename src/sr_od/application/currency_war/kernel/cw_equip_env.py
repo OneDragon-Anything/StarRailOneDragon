@@ -346,9 +346,9 @@ def resolve_affix_priority_order(comp, view,
 
 # ===== 工具件消费判据面 =====
 
-# : G1 动作发出点准入标志(开分支判据):工具动作是新的执行动作类,不走穿戴通道。
-# : 拒因分键:判据拒原样透传,准入拒(TOOL_REJECT_G1_NOT_ADMITTED)仅在通道未开时出现。
-# : 对照测试 sr-od-test/test_cw_tools_exec_channel.py。
+#: G1 动作发出点准入标志(开分支判据):工具动作是新的执行动作类,不走穿戴通道。
+#: 拒因分键:判据拒原样透传,准入拒(TOOL_REJECT_G1_NOT_ADMITTED)仅在通道未开时出现。
+#: 对照测试 sr-od-test/test_cw_tools_exec_channel.py。
 TOOL_EXEC_CHANNEL_READY: bool = True
 
 TOOL_REJECT_G1_NOT_ADMITTED: str = 'g1_not_admitted(执行通道未建档)'

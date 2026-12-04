@@ -18,26 +18,26 @@ from typing import Any
 
 from one_dragon.utils.log_utils import log
 
-# : 缺省批量 flush 阈值(行数;崩溃丢失窗上限 = 未 flush 的尾部行)。
+#: 缺省批量 flush 阈值(行数;崩溃丢失窗上限 = 未 flush 的尾部行)。
 DEFAULT_FLUSH_EVERY: int = 64
 
-# : 实机形态 run_id 正则(实机段分型判据;telemetry/state.start_run 铸造口径 ``run_%Y%m%d_%H%M%S``)。
-# : 各消费方各自持字面量(kernel 禁依 telemetry,哨兵是跨仓独立脚本),一致性由测试钉住。
+#: 实机形态 run_id 正则(实机段分型判据;telemetry/state.start_run 铸造口径 ``run_%Y%m%d_%H%M%S``)。
+#: 各消费方各自持字面量(kernel 禁依 telemetry,哨兵是跨仓独立脚本),一致性由测试钉住。
 REAL_RUN_ID_RE: re.Pattern[str] = re.compile(r'^run_[0-9]{8}_[0-9]{6}$')
 
-# : journal 段保留窗(天;只对实机段,跨期语料窗,30 天 = 跨月对照语料窗的保守值)。
+#: journal 段保留窗(天;只对实机段,跨期语料窗,30 天 = 跨月对照语料窗的保守值)。
 JOURNAL_RETENTION_DAYS: int = 30
 
-# : 非实机段保留窗(天;sim 批 fake_/sim_ 段与 harness 段)。
-# : 全消费面均不采信非实机段,保留只为批后隔日复查判读,3 天保守足额。
+#: 非实机段保留窗(天;sim 批 fake_/sim_ 段与 harness 段)。
+#: 全消费面均不采信非实机段,保留只为批后隔日复查判读,3 天保守足额。
 JOURNAL_NONLIVE_RETENTION_DAYS: int = 3
 
-# : 现役账面体积兜底上界(字节):天窗清完后仍超 → 从最老段继续淘汰(不分型,实机段也在淘汰序内),
-# : 直到 ≤ 上限或只剩不可清段(活跃段/无 ts 段);整段淘汰禁切半段。容量失控可击穿实机段 30 天窗(正常积累下承诺成立,容量约束优先)。
-# : 取值依据:非实机段正常积累 ~60MB/日,压测日单段可达 ~145MB,192MB ≈ 一个压测段 + 余量;被清段经 manifest 逐段暴露保考古。
+#: 现役账面体积兜底上界(字节):天窗清完后仍超 → 从最老段继续淘汰(不分型,实机段也在淘汰序内),
+#: 直到 ≤ 上限或只剩不可清段(活跃段/无 ts 段);整段淘汰禁切半段。容量失控可击穿实机段 30 天窗(正常积累下承诺成立,容量约束优先)。
+#: 取值依据:非实机段正常积累 ~60MB/日,压测日单段可达 ~145MB,192MB ≈ 一个压测段 + 余量;被清段经 manifest 逐段暴露保考古。
 JOURNAL_MAX_BYTES: int = 192 * 1024 * 1024
 
-# : 段淘汰 manifest 文件名(journal 同目录;逐段一行 archived_out,判读者 state_ref 钉解析失败时辨「清理 vs 丢数据」)。
+#: 段淘汰 manifest 文件名(journal 同目录;逐段一行 archived_out,判读者 state_ref 钉解析失败时辨「清理 vs 丢数据」)。
 RETIREMENT_MANIFEST_NAME: str = 'journal.retirement.jsonl'
 
 #: manifest 行 ``reason`` 键值域(哪道闸清的;判读考古辨归因)。

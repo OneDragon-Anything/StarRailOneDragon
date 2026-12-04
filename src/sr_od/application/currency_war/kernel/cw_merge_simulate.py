@@ -57,7 +57,7 @@ class MergeSimResult:
     chain: list[MergeStep]
     buy_k: int               # 实际购入张数(含满栏自动多买;0 = 满栏且不可触发 → 拒买)
     multi_buy: bool = False  # 满栏自动多买是否发生(buy_k > 请求张数)
-    # : 满栏多买 + 合成腾槽后仍无处安放的散牌(已知建模缺口);对账只评 1-9 槽,本列表供证据落证,不抛。
+    #: 满栏多买 + 合成腾槽后仍无处安放的散牌(已知建模缺口);对账只评 1-9 槽,本列表供证据落证,不抛。
     overflow: list[BenchSlot] = field(default_factory=list)
 
 

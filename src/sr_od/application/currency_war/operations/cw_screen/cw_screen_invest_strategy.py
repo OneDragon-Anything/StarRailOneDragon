@@ -70,8 +70,8 @@ class CwScreenInvestStrategy(CwOperation):
     起点:货币战争-投资策略 3 选 1 画面;终点:选卡并确认完成,画面离开(返回主循环)。"""
 
     SCREEN_NAME: ClassVar[str] = '货币战争-投资策略'   # screen_info 画面(currency_war_invest_strategy.yml)
-    # : 入口识别标志复探窗(动画帧容忍):派发帧 → 本 op 首帧之间落在入场过渡段,首帧采样可 miss 标志;
-    # : 首 miss → 短窗后新截图复探,窗口内命中即继续;超窗仍 miss 才 round_retry(防无限等真非目标屏)。执行层时序常量,非策略数值。
+    #: 入口识别标志复探窗(动画帧容忍):派发帧 → 本 op 首帧之间落在入场过渡段,首帧采样可 miss 标志;
+    #: 首 miss → 短窗后新截图复探,窗口内命中即继续;超窗仍 miss 才 round_retry(防无限等真非目标屏)。执行层时序常量,非策略数值。
     ENTRY_REPROBE_TIMES: ClassVar[int] = 4
     ENTRY_REPROBE_WAIT_S: ClassVar[float] = 0.8
     # 逐卡刷新圆钮中心 = 「刷新次数N」文本中心 + 固定偏移(文本锚定,固定 area 不可行:单帧证据不足判文本漂移形态)。

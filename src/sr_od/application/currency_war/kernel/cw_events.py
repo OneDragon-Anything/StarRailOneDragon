@@ -195,14 +195,14 @@ def decide_planner(options: list[PlannerOption], gs: GameState,
 # 只答「这张卡怎么记账」,与 decide_planner 的选卡打分词表是两套语义,禁互相复用
 # (混用会把装备卡按决策词表误判 → 记账缺位;碰撞例:破解芯片卡文含「弱化」而实为装备卡)。
 
-# : 分支类型词表(封闭集):upgrade=升费分支 / equip=装备入账分支 / unknown=未识别。
-# : 含弱化词且装备识别标志未命中的卡文落 unknown(零记账)。
+#: 分支类型词表(封闭集):upgrade=升费分支 / equip=装备入账分支 / unknown=未识别。
+#: 含弱化词且装备识别标志未命中的卡文落 unknown(零记账)。
 PLANNER_LEG_UPGRADE: str = 'upgrade'
 PLANNER_BRANCH_EQUIP: str = 'equip'
 PLANNER_LEG_UNKNOWN: str = 'unknown'
 
-# : 装备域基准名单 = 有「只能给谁穿」限制的装备名,直取 restricted_equipment_names(),
-# : 禁复制成第二源;longest-first 构建期定序,防短名截胡归一。
+#: 装备域基准名单 = 有「只能给谁穿」限制的装备名,直取 restricted_equipment_names(),
+#: 禁复制成第二源;longest-first 构建期定序,防短名截胡归一。
 _PLANNER_EQUIP_ANCHORS: tuple[str, ...] = tuple(
     sorted(restricted_equipment_names(), key=len, reverse=True))
 

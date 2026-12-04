@@ -49,9 +49,9 @@ _RED_SLASH_ASPECT_MAX: float = 1.4
 #: (~1.7)与横向红条碎片(远超)不入选。
 _RED_SLASH_SURROUND_PAD: int = 3
 _RED_SLASH_SURROUND_DARK_MIN: float = 0.9
-# : 禁止符判定的环带纯暗门:bbox 外扩 3px 的环带内暗像素(max(RGB)<120)占比下限。
-# : 禁止符叠深色徽章底,外扩环带全为深底(实测占比 1.00);红底徽章亮红碎片环带含亮像素(实测 0.59/0.76)不入选。
-# : 门的方向 = 失败放行:斜杠叠红底徽章时漏判 → 被禁词缀照旧上报;反向误判(把有效词缀删出读数)丢策略输入,代价更高,故不放宽。
+#: 禁止符判定的环带纯暗门:bbox 外扩 3px 的环带内暗像素(max(RGB)<120)占比下限。
+#: 禁止符叠深色徽章底,外扩环带全为深底(实测占比 1.00);红底徽章亮红碎片环带含亮像素(实测 0.59/0.76)不入选。
+#: 门的方向 = 失败放行:斜杠叠红底徽章时漏判 → 被禁词缀照旧上报;反向误判(把有效词缀删出读数)丢策略输入,代价更高,故不放宽。
 
 
 def find_disabled_affix_x_intervals(screen: MatLike, rect: Rect) -> list[tuple[int, int]]:
@@ -118,8 +118,8 @@ def is_disabled_affix_box(box_x1: float, box_x2: float,
     return any(ix1 - m < box_x2 and box_x1 < ix2 + m for ix1, ix2 in disabled_intervals)
 
 
-# : 词缀章最左的图标会被 OCR 认成符号或数字粘在名字前(带数字的会被后面的筛整条丢掉);名字本身是汉字、中间可有「·」,所以只去掉开头不是汉字、也不是「·」的字符。
-# : 简报词缀行和位面详情词缀横条共用(位面详情的读法在 cw_plane_detail_obs)。
+#: 词缀章最左的图标会被 OCR 认成符号或数字粘在名字前(带数字的会被后面的筛整条丢掉);名字本身是汉字、中间可有「·」,所以只去掉开头不是汉字、也不是「·」的字符。
+#: 简报词缀行和位面详情词缀横条共用(位面详情的读法在 cw_plane_detail_obs)。
 AFFIX_NAME_PREFIX = re.compile(r'^[^一-鿿·]+')
 
 
@@ -204,12 +204,12 @@ def read_oddity_partner_name(ctx: SrContext, screen: MatLike) -> str:
     return ''
 
 
-# : boss 名两段转换参考表 = cw_enemy_data.BOSS_MECHANICS 的规范公司名 key(state.plane_bosses 的下游按这套名字匹配)。
-# : 简报卡 boss 名可能是俗称/简称或 OCR 形变:①normalize_boss_name 精确命中;②LCS 相似归一;两段皆不中或歧义 = 失败返回 None,禁原名透传。
-# : 取 0.75 而非通用 0.5:名单内名字读错/漏读一字都能归回原名;0.5 时名单外名字与名单内共用两字(如「金筹博弈资本」对「猎星资本」)即被错归。
+#: boss 名两段转换参考表 = cw_enemy_data.BOSS_MECHANICS 的规范公司名 key(state.plane_bosses 的下游按这套名字匹配)。
+#: 简报卡 boss 名可能是俗称/简称或 OCR 形变:①normalize_boss_name 精确命中;②LCS 相似归一;两段皆不中或歧义 = 失败返回 None,禁原名透传。
+#: 取 0.75 而非通用 0.5:名单内名字读错/漏读一字都能归回原名;0.5 时名单外名字与名单内共用两字(如「金筹博弈资本」对「猎星资本」)即被错归。
 _LCS_CLEAN_THRESHOLD: float = 0.75
-# : LCS 歧义拒判分差(与阈值同量纲;过阈值的最高分与次高分之差低于本值 = 注册表内歧义不可分辨 → 转换失败,禁直接取最高分)。
-# : 注册表含共享词素族(造梦兄弟影业/造梦互动娱乐),近分必有误读禁猜。
+#: LCS 歧义拒判分差(与阈值同量纲;过阈值的最高分与次高分之差低于本值 = 注册表内歧义不可分辨 → 转换失败,禁直接取最高分)。
+#: 注册表含共享词素族(造梦兄弟影业/造梦互动娱乐),近分必有误读禁猜。
 _LCS_CLEAN_AMBIGUITY_MARGIN: float = 0.15
 
 

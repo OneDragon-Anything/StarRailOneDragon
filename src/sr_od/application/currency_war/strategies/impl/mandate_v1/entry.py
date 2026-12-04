@@ -85,7 +85,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-# : ev_arm 值域;备战域 EV pass 不在十段工序内,本常量供商店域 shop.py 校验消费。
+#: ev_arm 值域;备战域 EV pass 不在十段工序内,本常量供商店域 shop.py 校验消费。
 EV_ARM_VALUES: tuple[str, ...] = ('skeleton_only', 'full')
 
 
@@ -102,16 +102,16 @@ def _ore_bench_free(gs: GameState) -> int:
     return BENCH_CAPACITY if _free is None else max(0, int(_free))
 
 
-# : 单帧采晶矿点击预算上界(防线常量,非做/不做闸门):席满时越界点击落空,
-# : 批间由晶矿计数自然回补。执行层另有硬帽 kernel ORE_CLICK_HARD_CAP;
-# : kernel select_ore_clicks 消费本常量为预算参数,禁再内联字面 3。
+#: 单帧采晶矿点击预算上界(防线常量,非做/不做闸门):席满时越界点击落空,
+#: 批间由晶矿计数自然回补。执行层另有硬帽 kernel ORE_CLICK_HARD_CAP;
+#: kernel select_ore_clicks 消费本常量为预算参数,禁再内联字面 3。
 ORE_CLICK_BATCH_MAX_K: int = 3
 
 # ===== 帧稳定截断分类(增删条目须同步 skills/sr-od-dev-currency-war/references/flow/action-op.md)=====
 
-# : 截断点:该动作可作序列最后一个动作发出,其后截断。
-# : 武装箱选卡 = 画面 op 分发,非动作词表成员;
-# : 穿戴/工具原子在列:穿戴即合成/网格 reflow,后续画面不可静态预测。
+#: 截断点:该动作可作序列最后一个动作发出,其后截断。
+#: 武装箱选卡 = 画面 op 分发,非动作词表成员;
+#: 穿戴/工具原子在列:穿戴即合成/网格 reflow,后续画面不可静态预测。
 _TRUNCATION_POINTS: tuple[type, ...] = (
     CwActionOpenBoxParam, CwActionOpenTomeParam, CwActionOpenShopParam,
     CwActionOpenBookcardParam,
@@ -127,9 +127,9 @@ _CONTINUABLE: tuple[type, ...] = (
     # 满足「可续」;发出面 = 备战决策环无动作可发帧,单一动作级发出。
     CwActionObsParam,
 )
-# : 条件续:bench 索引结构恒稳 + 名-槽一致性复检,board 空位/星级合成按
-# : 前序动作静态推出,推不出即截断(CwActionCollectOreParam 常态可续,
-# : 末批可能掉箱后截断)。
+#: 条件续:bench 索引结构恒稳 + 名-槽一致性复检,board 空位/星级合成按
+#: 前序动作静态推出,推不出即截断(CwActionCollectOreParam 常态可续,
+#: 末批可能掉箱后截断)。
 _CONDITIONAL: tuple[type, ...] = (
     CwActionSellBenchParam, CwActionSellDeployedParam,
     CwActionMoveUnitParam,                      # 统一拖动(部署统一批;bench 源/目标槽复检同 SellBench 形)

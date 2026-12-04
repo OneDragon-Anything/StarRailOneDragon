@@ -62,8 +62,8 @@ class EconomyEstimate:
     cutoff: str
 
 
-# : 估算注册表:缺位 = 相关通道 fail-closed,补数据登记后自动恢复。
-# : reward_node_bonus_normal/super 未登记:遥测无扑满战利品独立字段,增益混入奖励轮净支出不可分离。
+#: 估算注册表:缺位 = 相关通道 fail-closed,补数据登记后自动恢复。
+#: reward_node_bonus_normal/super 未登记:遥测无扑满战利品独立字段,增益混入奖励轮净支出不可分离。
 ENV_ECONOMY_ESTIMATES: dict[str, EconomyEstimate] = {
     # —— 位面到达率(原 invest-env 迭代需估参数①;完成局命中 110/114 与 10/114)——
     'plane_arrival_p2': EconomyEstimate(
@@ -251,19 +251,19 @@ _validate_estimates_governance()
 # μ_E 实测不随品质单调(银 3.31 > 金 2.42),直入现金分会出病态序 → 两参数表保持空,通道恒 fail-closed。
 # 转正须过「全通道重算 + 序一致性检验」两道门;重采入口 = skills/sr-od-dev-currency-war/scripts/env_pool_rewrite_estimates.py
 
-# : 取卡序 k(1 基,同 StrategyPoolRewrite.rewrite_picks 坐标系)→ 取卡后剩余节点视界 H_k
-# : (按 25 节点结构日程先验从档案实采;重采入口 = skills/sr-od-dev-currency-war/scripts/env_pool_rewrite_estimates.py)。
-# : k=3 有效样本 n=3 低于注册门 20 未登记,需 H_3 的通道缺参 fail-closed。
+#: 取卡序 k(1 基,同 StrategyPoolRewrite.rewrite_picks 坐标系)→ 取卡后剩余节点视界 H_k
+#: (按 25 节点结构日程先验从档案实采;重采入口 = skills/sr-od-dev-currency-war/scripts/env_pool_rewrite_estimates.py)。
+#: k=3 有效样本 n=3 低于注册门 20 未登记,需 H_3 的通道缺参 fail-closed。
 _STRAT_PICK_HORIZONS: dict[int, int] = {1: 23, 2: 15}
 
-# : μ_E per (品质, 视界):品质子池受限通道金流均值估算(值/CI/来源/截止)。
-# : 键 = 注册表品质名('棱彩'/'金'/'银')× H_k;缺位 = 恒 fail-closed。
-# : 本表保持空:层 E 转正准入门未过(全通道 μ_E 银≥金),复过后随批落参。
+#: μ_E per (品质, 视界):品质子池受限通道金流均值估算(值/CI/来源/截止)。
+#: 键 = 注册表品质名('棱彩'/'金'/'银')× H_k;缺位 = 恒 fail-closed。
+#: 本表保持空:层 E 转正准入门未过(全通道 μ_E 银≥金),复过后随批落参。
 STRAT_POOL_ECON_MEANS: dict[tuple[str, int], EconomyEstimate] = {}
 
-# : π_offer per 取卡序 k(1 基):无改写时第 k 次取卡的 offer 品质分布(品质 → EconomyEstimate)。
-# : 「未解析」份额不单列建模,入式前按已知三品质份额归一;缺位该 k = 缺参 fail-closed。
-# : 本表与 STRAT_POOL_ECON_MEANS 同批落参(层 E 转正准入门未过,现保持空)。
+#: π_offer per 取卡序 k(1 基):无改写时第 k 次取卡的 offer 品质分布(品质 → EconomyEstimate)。
+#: 「未解析」份额不单列建模,入式前按已知三品质份额归一;缺位该 k = 缺参 fail-closed。
+#: 本表与 STRAT_POOL_ECON_MEANS 同批落参(层 E 转正准入门未过,现保持空)。
 OFFER_QUALITY_DIST: dict[int, dict[str, EconomyEstimate]] = {}
 
 

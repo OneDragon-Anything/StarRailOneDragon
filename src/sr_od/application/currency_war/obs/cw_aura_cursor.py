@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from sr_od.context.sr_context import SrContext
 
 
-# : TM 匹配阈值(与画面档「标识-主角光环光标」template_match_threshold 保持一致)。
+#: TM 匹配阈值(与画面档「标识-主角光环光标」template_match_threshold 保持一致)。
 _AURA_CURSOR_TM_THR: float = 0.7
 
 #: 光标搜索带 area 名(前排四槽头顶带,坐标单一真相源 = screen_info)。

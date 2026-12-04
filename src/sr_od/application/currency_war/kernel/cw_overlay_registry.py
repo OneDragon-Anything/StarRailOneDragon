@@ -68,8 +68,8 @@ class OverlaySpec:
     active: bool = True
 
 
-# : 注册表(唯一枚举点)。声明序 = UPPER_SCREENS 派生段顺序;cw_loop 派发序用
-# : dispatch_priority 字段表达,与声明序无关。
+#: 注册表(唯一枚举点)。声明序 = UPPER_SCREENS 派生段顺序;cw_loop 派发序用
+#: dispatch_priority 字段表达,与声明序无关。
 OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
     # ── decision(C1 红线 closable=False)──
     OverlaySpec(
@@ -311,8 +311,8 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
     ),
 )
 
-# : handler 收拢待办集(现空;新 handler_id 先挂此集豁免 import 断言,收拢落地后移除;
-# : 集合必须 ⊆ registry 引用集)
+#: handler 收拢待办集(现空;新 handler_id 先挂此集豁免 import 断言,收拢落地后移除;
+#: 集合必须 ⊆ registry 引用集)
 PENDING_HANDLER_IDS: frozenset[str] = frozenset()
 
 

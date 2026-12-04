@@ -20,7 +20,7 @@ def _probe_books(session):
 # ===== 经济先验 =====
 GOLD_CAP_INTEREST: int = 50   # 息封顶(10 金 1 息、5 档封顶)
 
-# : nodes_of_plane 表缺回退告警的一次性指纹,防每帧刷屏
+#: nodes_of_plane 表缺回退告警的一次性指纹,防每帧刷屏
 _NODES_OF_PLANE_WARNED: set[str] = set()
 
 

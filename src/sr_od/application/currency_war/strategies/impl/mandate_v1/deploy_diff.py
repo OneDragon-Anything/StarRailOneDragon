@@ -19,7 +19,7 @@ if TYPE_CHECKING:
         GameState,
     )
 
-# : 防御上限(动作序列长度上界;K ≤ 10 时换血全序列 ≤ ~3K),超限 = 生成器 bug 防死循环。
+#: 防御上限(动作序列长度上界;K ≤ 10 时换血全序列 ≤ ~3K),超限 = 生成器 bug 防死循环。
 _DIFF_ACTION_CAP: int = 40
 
 

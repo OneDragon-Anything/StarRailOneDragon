@@ -28,8 +28,8 @@ class ProjectionAuditRow:
     basis: str
 
 
-# : 全字段审计表,键 = GameState 状态容器字段名(完备性测试:
-# : GameState 全部 Field 域 ⊆ 本表,本表键 ⊆ Field 域)。分组注释与表行同序。
+#: 全字段审计表,键 = GameState 状态容器字段名(完备性测试:
+#: GameState 全部 Field 域 ⊆ 本表,本表键 ⊆ Field 域)。分组注释与表行同序。
 PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
     # —— 节点族(观察覆盖,派生规则写端)——
     'node': ProjectionAuditRow(
@@ -680,8 +680,8 @@ def audit_bad_status_keys() -> list[str]:
             if row.status not in AUDIT_STATUSES]
 
 
-# : 已知停局家族各域必须保留的机制关键词(完备性抽检:
-# : 各域收束机制名必须仍在其审计行 basis 里,防重构悄悄拔掉)
+#: 已知停局家族各域必须保留的机制关键词(完备性抽检:
+#: 各域收束机制名必须仍在其审计行 basis 里,防重构悄悄拔掉)
 _STOP_FAMILY_MECHANISMS: dict[str, tuple[str, ...]] = {
     'bench': ('star_two_frame_gate',),
     'gold': ('settle_truth',),

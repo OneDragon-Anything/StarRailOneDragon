@@ -49,9 +49,9 @@ if TYPE_CHECKING:
     )
 
 
-# : 结算完成判据白名单 = 「已回备战系画面」的宽到达判定,面板处置归主循环。
-# : 位面简报不在切换链上(仅入场出现一次),不列;备战系也不在表里——判据是框架认出备战家族画面,清单见 :data:`PREP_ARRIVAL_EXTRA_SCREENS`。
-# : BOSS简报识别标志 = 阵营徽记模板(OCR 标题误读免疫)。
+#: 结算完成判据白名单 = 「已回备战系画面」的宽到达判定,面板处置归主循环。
+#: 位面简报不在切换链上(仅入场出现一次),不列;备战系也不在表里——判据是框架认出备战家族画面,清单见 :data:`PREP_ARRIVAL_EXTRA_SCREENS`。
+#: BOSS简报识别标志 = 阵营徽记模板(OCR 标题误读免疫)。
 SETTLE_COMPLETION_ANCHORS: tuple[tuple[str, str], ...] = (
     ('货币战争-补给', '标识-补给阶段'),
     ('货币战争-遭遇节点', '标识-遭遇节点'),
@@ -140,15 +140,15 @@ class CwScreenBattleWait(CwOperation):
     """战斗等待 op:等结算 → 结算处理 → 白名单完成判据 / 团灭终局分叉。
     起点:货币战争-战斗/结算画面;终点:结算完成,回到备战画面(返回主循环)。"""
 
-    # : 结算页1 掉血说明 tooltip 渲染延迟门:面板进页 ~2-4s 才出现;面板 visible 或超时才放行推进(超时兜底覆盖面板整块不出现的胜轮)。
+    #: 结算页1 掉血说明 tooltip 渲染延迟门:面板进页 ~2-4s 才出现;面板 visible 或超时才放行推进(超时兜底覆盖面板整块不出现的胜轮)。
     SETTLE_PANEL_WAIT_S: ClassVar[float] = 4.0
-    # : 败局标志次级证据的节点序位下限:(位面,轮) 字典序比较,序位 ≥ 本值(默认局 18 节点的中位)+ 面板负分量,双证据才置位败局标志。
+    #: 败局标志次级证据的节点序位下限:(位面,轮) 字典序比较,序位 ≥ 本值(默认局 18 节点的中位)+ 面板负分量,双证据才置位败局标志。
     SETTLE_DEFEAT_LATCH_MIN_POS: ClassVar[tuple[int, int]] = (2, 5)
     #: relaunch 残留结算屏判据宽限。
     RELAUNCH_SETTLE_GRACE_S: ClassVar[float] = 30.0
     #: 出战宽限:战斗进行中合法静止,不进未知帧计数。
     BATTLE_WATCH_GRACE_S: ClassVar[float] = 600.0
-    # : 未知帧上限:连续超限 = 留存证据 + 失败交主循环未知画面分支超时兜底;战斗特效长帧期已由 BATTLE_WATCH_GRACE_S 挡在计数外,本值只覆盖「结算后卡死」形态。
+    #: 未知帧上限:连续超限 = 留存证据 + 失败交主循环未知画面分支超时兜底;战斗特效长帧期已由 BATTLE_WATCH_GRACE_S 挡在计数外,本值只覆盖「结算后卡死」形态。
     UNKNOWN_BAIL_N: ClassVar[int] = 10
     # 点空白区用 kernel 共享常量 CW_BLANK_CLICK_RECT(跨屏消费,不建档,理由见该常量注释)。
 

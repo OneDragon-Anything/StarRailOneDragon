@@ -105,8 +105,8 @@ def t5_p1_false(gold: int, spend: int, rounds: int, net_income: int,
 
 # ===== 前窗/零成型谓词族 =====
 
-# : 零战斗节点词集 = 生产表中文词 + 英文词(战斗性判定的非战斗半边)。英文词与 kernel
-# : cw_line_switch._ZERO_LOSS_NODE_KINDS 同集,因其模块私有就地展开,勿再散落第三份。
+#: 零战斗节点词集 = 生产表中文词 + 英文词(战斗性判定的非战斗半边)。英文词与 kernel
+#: cw_line_switch._ZERO_LOSS_NODE_KINDS 同集,因其模块私有就地展开,勿再散落第三份。
 _FRONT_NONCOMBAT_NODES: frozenset[str] = frozenset(
     {'reward', 'supply', '奖励', '补给'})
 

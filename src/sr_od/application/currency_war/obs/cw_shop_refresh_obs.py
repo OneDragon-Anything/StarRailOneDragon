@@ -23,11 +23,11 @@ from sr_od.application.currency_war.obs.cw_observation import (
 )
 from sr_od.context.sr_context import SrContext
 
-# : 标价 OCR area(screen「货币战争-备战-开商店」的「文本-刷新价格」;bbox 依据见该 area 建档)。
+#: 标价 OCR area(screen「货币战争-备战-开商店」的「文本-刷新价格」;bbox 依据见该 area 建档)。
 _PRICE_AREA_NAME: str = '文本-刷新价格'
 
-# : 标价可信域。下界 1:付费刷新无 0 金价(0 金即免费),OCR 产出 0 一律拒信(免费帧读不到 ≠ 标价 0)。
-# : 上界 9:钮内标价为一位数字渲染,两位数无已登记改价效果;越界按失读(None),不猜测截位。
+#: 标价可信域。下界 1:付费刷新无 0 金价(0 金即免费),OCR 产出 0 一律拒信(免费帧读不到 ≠ 标价 0)。
+#: 上界 9:钮内标价为一位数字渲染,两位数无已登记改价效果;越界按失读(None),不猜测截位。
 _PRICE_MIN: int = 1
 _PRICE_MAX: int = 9
 
@@ -60,12 +60,12 @@ def read_shop_refresh_price(ctx: SrContext, screen: MatLike) -> int | None:
 
 # ===== 刷新钮按钮态读数 =====
 
-# : 免费态文本识别标志(screen「货币战争-备战-开商店」「标识-免费刷新」)。
-# : lcs_percent=0.7 的依据:付费帧「刷新」两字与「免费刷新」的相似度 2/4=0.5,不会误中。
+#: 免费态文本识别标志(screen「货币战争-备战-开商店」「标识-免费刷新」)。
+#: lcs_percent=0.7 的依据:付费帧「刷新」两字与「免费刷新」的相似度 2/4=0.5,不会误中。
 _FREE_ANCHOR_AREA: str = '标识-免费刷新'
 
-# : 免费态次数可信域。下界 1:次数为 0 不渲染免费钮(免费钮在场即余额>0)。
-# : 上界 = 注册表最大一次性额度(高效决策 9999);越界按失读(None),不猜测截位。
+#: 免费态次数可信域。下界 1:次数为 0 不渲染免费钮(免费钮在场即余额>0)。
+#: 上界 = 注册表最大一次性额度(高效决策 9999);越界按失读(None),不猜测截位。
 _COUNT_MIN: int = 1
 _COUNT_MAX: int = 9999
 

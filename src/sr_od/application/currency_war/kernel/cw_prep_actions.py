@@ -14,7 +14,7 @@ if TYPE_CHECKING:
         PrepFrameReading,
     )
 
-# : 采晶矿单批硬上限(挑选上界归挑选函数,执行器只机械点;防识别抖动死循环)
+#: 采晶矿单批硬上限(挑选上界归挑选函数,执行器只机械点;防识别抖动死循环)
 ORE_CLICK_HARD_CAP: int = 12
 
 

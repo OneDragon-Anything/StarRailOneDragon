@@ -9,10 +9,10 @@ from sr_od.application.currency_war.kernel.cw_line_scales import (
     COUNTER_PICK_PENALTY,
 )
 
-# : user-priority 软偏好分(固定立场系数;两屏同值——是偏好不是支配)。
+#: user-priority 软偏好分(固定立场系数;两屏同值——是偏好不是支配)。
 STEERING_PRIORITY_BONUS: float = 30.0
 
-# : 词缀 → 它克制的羁绊名。
+#: 词缀 → 它克制的羁绊名。
 AFFIX_COUNTERS_FACTIONS: dict[str, list[str]] = {
     '净化身心': ['持续伤害', '减益'],   # 克 DOT队/专家桑博DOT/黄泉减益/千冶减益
     '永久创伤': ['燃血'],              # 克 万敌单C

@@ -17,15 +17,15 @@ from one_dragon.utils.log_utils import log
 if TYPE_CHECKING:
     from cv2.typing import MatLike
 
-# : 模板匹配阈值。分离度(灰度多尺度实测):真节点 0.84-0.95(最低 = 当前节点金环高亮态 0.842),噪声全部 ≤0.75。
-# : 噪声中心 y 都落在节点行中线之外,调用方另按位置收窄。
+#: 模板匹配阈值。分离度(灰度多尺度实测):真节点 0.84-0.95(最低 = 当前节点金环高亮态 0.842),噪声全部 ≤0.75。
+#: 噪声中心 y 都落在节点行中线之外,调用方另按位置收窄。
 ICON_TM_THR: float = 0.80
 
-# : 节点图标多尺度扫描档:官方图标原尺寸 128px,实机渲染整徽约 32-36px(比例 ≈0.25-0.28);
-# : 渲染尺度跨帧微变(金环放大态会掉到 0.28 档以下)→ 0.20-0.32 七档取最高分,覆盖 ±10% 尺度漂移。
+#: 节点图标多尺度扫描档:官方图标原尺寸 128px,实机渲染整徽约 32-36px(比例 ≈0.25-0.28);
+#: 渲染尺度跨帧微变(金环放大态会掉到 0.28 档以下)→ 0.20-0.32 七档取最高分,覆盖 ±10% 尺度漂移。
 ICON_TM_SCALES: tuple[float, ...] = (0.20, 0.22, 0.24, 0.26, 0.28, 0.30, 0.32)
 
-# : 同一节点的多个模板/尺度命中中心重合;相邻节点圆心距实测 ≥135 → 去重容差取其半,两侧余量充足。
+#: 同一节点的多个模板/尺度命中中心重合;相邻节点圆心距实测 ≥135 → 去重容差取其半,两侧余量充足。
 ICON_MERGE_TOL: int = 60
 
 #: 圆心附近认图标的小窗半径:图标整徽约 32-36px,外圈圆约 46px,找圆得到的圆心有两三个像素的抖动,
@@ -38,9 +38,9 @@ NODE_ICON_NAMES: tuple[str, ...] = (
     'boss', 'diamond', 'main_star', 'planet', 'skip',
 )
 
-# : 图标名 → 节点类型(词表 = ``cw_node_schedule.NODE_KINDS``);只收游戏里见过类型名标签证据的图标,
-# : 各图标的图形与证据对应关系见 assets/template/cw_plane_node_icons/README.md。
-# : 表里没有的图标,消费方记成「没认出」,图标名照样给。
+#: 图标名 → 节点类型(词表 = ``cw_node_schedule.NODE_KINDS``);只收游戏里见过类型名标签证据的图标,
+#: 各图标的图形与证据对应关系见 assets/template/cw_plane_node_icons/README.md。
+#: 表里没有的图标,消费方记成「没认出」,图标名照样给。
 ICON_NODE_KINDS: dict[str, str] = {
     'battle': 'battle', 'encounter': 'encounter', 'supply': 'supply',
     'reward': 'reward', 'boss': 'boss',

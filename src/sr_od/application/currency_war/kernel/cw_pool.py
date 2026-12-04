@@ -26,8 +26,8 @@ from sr_od.application.currency_war.kernel.cw_investments import (
 #: 专家入池副本数(首版建模假设,标注待核;普通卡 3/4/5 费同为 9)。
 EXPERT_COPIES_ASSUMED: int = 9
 
-# : 授予出口 v0 披露键(未实测):授予采样是否受商店「持有 ≥9 清空」约束,
-# : 现态 = 不受
+#: 授予出口 v0 披露键(未实测):授予采样是否受商店「持有 ≥9 清空」约束,
+#: 现态 = 不受
 GRANT_BUCKET_NO_NINE_FILTER_V0: str = 'grant_bucket_no_nine_filter_v0'
 
 #: 授予出口 v0 披露键·维度二(未实测):消费方抽名分布 = **按名均匀**,

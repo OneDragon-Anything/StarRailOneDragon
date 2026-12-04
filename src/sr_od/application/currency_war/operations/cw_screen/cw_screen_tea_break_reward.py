@@ -21,7 +21,7 @@ from sr_od.context.sr_context import SrContext
 _SCREEN: str = '货币战争-茶歇奖励'
 A_TITLE: str = '标识-奖励标题'
 A_OPEN: str = '按钮-开启'
-# : 点开启连等封顶(含首发):until 等待在框架里无界(锚恒不出现时不设限),节点自设封顶防死循环
+#: 点开启连等封顶(含首发):until 等待在框架里无界(锚恒不出现时不设限),节点自设封顶防死循环
 OPEN_CLICK_MAX: int = 3
 
 
