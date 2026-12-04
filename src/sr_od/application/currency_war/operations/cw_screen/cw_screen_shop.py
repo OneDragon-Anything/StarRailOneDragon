@@ -1,23 +1,8 @@
-"""货币战争商店画面 op(两 node 规范形态;op-layer §1.1 单动作 round_wait
-循环)。
-
-- 观察 node(每访问恰一次,唯一读屏点):兜底建核(独立单跑)→ 入口
-  观察(读 + 未识别卡停机闸两段单一实现 = :func:`_shop_entry_read`)
-  → obs 镜像 → 段首簿记(segment serial / 帧代次 full / 预算披露 /
-  状态行日志 / shop_entry 决策帧)。
-- 决策动作 node(round_wait 单动作循环,循环内零读屏零拦截零闸):
-  决策(状态容器零参读)→ 守卫 → 注册表派发 execute(全动作统一路径,
-  含 CloseShop 真点击)→ 簿记 → 终结读注册表:非终结 round_wait,
-  终结(RefreshShop/CloseShop)round_success 返回主循环。
-
-生产调用点(0n 转交与显式开店同口 ``cw_screen_prep.visit_open_shop``、
-``run_operation`` 单跑)构造本类并节点函数直驱(不经框架 execute 循环,
-决策循环轮间零截图)。出参交接契约(正本 =
-skills/sr-od-dev-currency-war/references/flow/action-op.md §1):失败判定 = 轮结果
-``is_success``;执行账 = 实例 :attr:`CwScreenShop.ledger`(run 完成
-后有效)。节点行观察已归备战观察域(正本 =
-flow/projection_contract.md 备战观察行,宿主 =
-``cw_screen_prep_observer._write_prep_node_chain``),商店域零探针。
+"""货币战争商店画面 op(两 node 形态)。观察 node 每访问恰一次、唯一读屏点:兜底建核(独立单跑)
+→ 入口观察(读 + 未识别卡停机闸,= _shop_entry_read)→ obs 镜像 → 段首簿记。
+决策动作 node = round_wait 单动作循环,循环内零读屏:决策 → 守卫 → 注册表派发 execute →
+簿记;非终结 round_wait,终结(RefreshShop/CloseShop)round_success 返回主循环。
+出参交接:失败判定 = 轮结果 is_success;执行账 = 实例 ledger(run 完成后有效);生产调用点节点函数直驱,不经框架 execute 循环。
 """
 
 import contextlib
@@ -61,8 +46,7 @@ from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
-    # 注解专用。运行时消费 = 函数内 lazy import(注册表/账本/守卫住
-    # cw_op 桶,保持画面 op 桶 → 动作 op 桶单向惰性依赖)。
+    # 仅注解用;运行时走函数内 lazy import,保持画面 op → 动作 op 单向惰性依赖。
     from sr_od.application.currency_war.kernel.cw_comps import Comp
     from sr_od.application.currency_war.kernel.cw_vocab import (
         Action,
@@ -83,21 +67,9 @@ if TYPE_CHECKING:
 def _shop_entry_read(op: SrOperation, match: 'CurrencyWarMatch',
                      ) -> tuple[GameStateReadReceipt | None, Any,
                                 OperationRoundResult | None]:
-    """商店入口观察读半部(唯一读屏点的读+停机闸两段;
-    生产读屏路径与观察 node 共用单一实现,零第二转录)。
-
-    - read_game_state 直连(漏斗状态容器直写 + 原生回执);
-    - 单次读零防抖(用户裁定:店开防抖没必要——开店转场帧读缺交决策
-      前置门响亮失败,禁重读等待);
-    - 商店未识别卡停机(迁移+框架化,用户裁定「识别不到就是
-      bug」):判据 = 读链终判(read_shop_cards 内部易误判重观察之后)仍含
-      unknown 槽;处置 = stop_running(框架截图留存证据 + [stop] 日志行)+
-      round_fail,协作停机窗内不续波,返回主循环收尾。处理流程知识归
-      guards.md §3。
-
-    Returns:
-        (入口回执,入口帧, None) 正常;(None, None, round_fail) 停机闸
-        命中(stop_running 已发,调用方以 (round_fail, None) 收工)。
+    """商店入口观察读半部(读 + 未识别卡停机闸两段):单次读零防抖(开店转场帧读缺交决策前置门
+    响亮失败,禁重读等待);读链终判仍含 unknown 槽 = stop_running 截图留证 + round_fail。
+    Returns:正常 (入口回执,入口帧,None);停机闸命中 (None,None,round_fail),调用方照此收工。
     """
     _entry_shot = op.screenshot()
     _entry = read_game_state(op.ctx, _entry_shot,
@@ -118,12 +90,7 @@ def _shop_entry_read(op: SrOperation, match: 'CurrencyWarMatch',
 
 
 def _form_progress(comp: 'Comp', session) -> float:
-    """fp 遥测 helper(代码审查要求:fp 轨迹可观测;调用方保证阵容非 None)。
-
-    输入域 = 段顶入口观察帧(非 simulate 推演态):该帧在 visit 段顶
-    已合成进 session 状态容器单例,本读直取单例(羁绊计数由同一帧读入的上阵行算出),
-    state 侧过渡桥的消费随之清零。
-    """
+    """fp 遥测 helper(调用方保证阵容非 None):从 session 状态容器单例现读(入口观察帧已在段顶合成进去)。"""
     from sr_od.application.currency_war.kernel.cw_comps import form_progress
     return form_progress(comp, game_state_of(session))
 
@@ -156,19 +123,9 @@ def apply_action_outcome(
         _ok: bool, _cur: 'GameStateReadReceipt',
         match: 'CurrencyWarMatch', ledger: 'ShopVisitLedger',
         visit_actions: list) -> None:
-    """执行结果落地门(调用环单一源;审查补办清单 C1 调用环级测试的承载体。
-
-    未落地(_ok=False,如执行侧检出购买未生效)⇒ 不动任何账:不写逻辑态。
-    状态容器逻辑态直写已随动作 op 重组并入各 op 自上报(op 内直调
-    自己的上报函数,op-layer.md §1.2)——原非终结直写块(apply_shop_action_
-    logic + 合成升星分支)删除 = 双记防线;终结跳写判断随 op 自覆盖不再需要。
-    本门保留面:卖出 route-tag 泄漏暴露。(效果账本 BUY 计数已迁买牌
-    上报函数获取计算完时点的 ``gs.effects.on_buy`` 回调单点——live/sim
-    同源,消除落地门计数分叉;刷新侧计数与免费分支扣减 = 刷新 op 自上报
-    经上报函数唯一入口,见 cw_action_report/refresh_shop。)
-
-    ``_cur`` = 入口观察回执(plane/round 基准载体 =
-    :class:`GameStateReadReceipt`,visit 内 plane/round 恒定不变)。
+    """执行结果落地门:未落地(_ok=False,如执行侧检出购买未生效)⇒ 不动任何账、不写逻辑态。
+    本门保留面 = 卖出 route-tag 泄漏暴露(其余计数已并入各动作 op 自上报)。
+    ``_cur`` = 入口观察回执(visit 内 plane/round 恒定)。
     """
     visit_actions.append(action)
 
@@ -176,21 +133,9 @@ def apply_action_outcome(
 def accrue_release_spent(match: 'CurrencyWarMatch',
                          action: 'CwActionBuyCardParam | CwActionRefreshShopParam | CwActionSellBenchParam | CwActionLevelUpParam | CwActionCloseShopParam',
                          ok: bool) -> None:
-    """v3_release_spent 执行回执位记账(写点)。
-
-    首版口径 = **只计刷新实花**(「宁窄勿虚」的遥测诚实性选择:买牌/
-    升级是否计入「义务实花」全渠道口径在 mandate_v1 语义下未经证明,
-    混入会虚高——扩口径挂 待裁)。刷新单通道前提:R1 = 今日
-    唯一刷新发出点(kernel/cw_state.CwActionRefreshShopParam.reason 值域契约)。
-    记账位语义 = 动作执行成功回执(本函数在 apply_action_outcome 之后
-    调用),轮键 = 状态容器读口现读(迁移:原入口帧 plane/round 形参
-    随黑板帧停用删除;visit 内轮键恒定,状态容器同值)。
-
-    F4 栈守卫:仅当披露面轮键戳 == 当前 (plane, round)(即 mandate_v1
-    本轮 prep 装配已跑)才累计——非 mandate_v1 栈(异型策略状态对象无
-    键戳)或键戳过期帧不累计,防「spent>0 而预算三字段=None」的混合行
-    形态(recorder「default 栈帧无写点 → None 语义」声明)。字段经防御
-    getattr 访问(披露面形态;B4 收缩申报)。
+    """v3_release_spent 记账,只计刷新实花(买牌/升级计入「义务实花」口径未证明,混入会虚高)。
+    仅当披露面键戳 == 当前 (plane, round)(mandate_v1 本轮 prep 已装配)才累计,防
+    「spent>0 而预算三字段=None」的混合行;在 apply_action_outcome 之后调用。
     """
     from sr_od.application.currency_war.kernel.cw_vocab import (
         CwActionRefreshShopParam,
@@ -211,33 +156,20 @@ def accrue_release_spent(match: 'CurrencyWarMatch',
 
 # ===== 未观察商店访问:跳过留痕与连续跳过熔断( ④)=====
 
-#: 连续「未观察跳过」熔断上限(对局级,载体 = strategy_state.cw4_counters)。
-#: K=2 论证(改值前先驳):跳过链 = 策略关店 → 编排壳收店 → 外循环备战
-#: 分支 heavy 观察(reconcile 置 observed)→ 再进店。连续两次跳过 = 两轮
-#: 完整 heavy 观察均未锚定(识别域未就绪/读链退化类结构性形态),非单帧
-#: 瞬时;继续静默循环 = 无界重试,禁。
+# : 连续「未观察跳过」熔断上限(对局级,载体 = strategy_state.cw4_counters)。
+# : K=2:连续两次跳过 = 两轮完整备战观察均未锚定,非单帧瞬时;继续静默循环 = 无界重试,禁。
 SHOP_UNOBSERVED_SKIP_LIMIT: int = 2
 
-#: 连续跳过计数的载体键(cw4_counters;执行控制键非纯观测:参与熔断
-#: 谓词,判读同表)。写点 = _note_shop_skip_unobserved 递增 / 访问完成
-#: 出口复位;消费点 = 本函数熔断谓词。
+# : 连续跳过计数的载体键(cw4_counters):_note_shop_skip_unobserved 递增,
+# : 访问完成出口复位,熔断谓词消费。
 CW4_KEY_SHOP_SKIP_UNOBSERVED_STREAK = 'shop_skipped_unobserved_streak'
 
 
 def _note_shop_skip_unobserved(op: SrOperation,
                                match: Any) -> OperationRoundResult | None:
-    """未观察态商店访问跳过的留痕与熔断( ④;CwActionCloseShopParam 出口消费)。
-
-    触发形态:策略未观察门(strategies/impl/flow.py decide_shop_action)
-    返回恒可用终结 CwActionCloseShopParam → 本 visit 零动作收工。每次跳过 =
-    连续计数 +1(防静默留痕 = log.warning 行);计数达
-    ``SHOP_UNOBSERVED_SKIP_LIMIT`` = 锚定失败显式出口(round_fail 交兜底
-    链,禁无限静默重试)。载体缺席(非 mandate 生产形态)= 只留日志
-    不计数不熔断(无停机语义可落,保守端与缺省口径一致)。
-
-    Returns:
-        None = 留痕完成,调用方照常收工;OperationRoundResult = 熔断停机
-        支,调用方以 (round_fail, None) 收工。
+    """未观察态商店访问跳过的留痕与熔断:每次跳过计数 +1(warning 留痕),达 SHOP_UNOBSERVED_SKIP_LIMIT
+    = round_fail 交兜底链,禁无限静默重试;载体缺席 = 只留日志不计数不熔断。
+    Returns:None = 留痕完成照常收工;OperationRoundResult = 熔断停机支,调用方以 (round_fail, None) 收工。
     """
     _ct = getattr(strategy_state_of(match.session), 'cw4_counters', None)
     _streak = 0
@@ -261,33 +193,19 @@ def _note_shop_skip_unobserved(op: SrOperation,
 class CwScreenShop(CwOperation):
     """货币战争商店画面 op(两 node 规范形态)。
     起点:货币战争-商店画面;终点:商店决策循环至终结动作(离开商店,返回主循环)。
-
-    生产两路(外循环 0n 转交与备战显式开店同口 ``visit_open_shop``、
-    ``run_operation`` 单跑)构造本类并节点函数直驱(观察 node 恰一次 →
-    决策动作 node round_wait 循环至终结)。出参交接契约:实例暴露
-    :attr:`ledger`(访问执行账,run 完成后有效);失败判定 = 轮结果
-    ``is_success``。
-
-    - 观察 node(每访问恰一次,唯一读屏点)= 兜底建核(独立单跑)→
-      点击点位/升级钮/刷新钮 screen_info 锚定(缺失 = 建档漂移显式
-      round_fail,禁兜底坐标静默点击)→ settle + park + 入口观察
-      (:func:`_shop_entry_read`,读 + 未识别卡停机闸两段,单次读零防抖)
-      → obs 镜像 → 段首簿记:段序号 +1(visit 边界 = op 边界,腾位拒绝
-      结论的输入不变性段,跨 visit 伪命中封死)/ 帧代次 ``frame_class_shop
-      = 'full'``(每访问入口;刷新后新访问重估方向视图,限频由方向重算
-      既有键守卫「每 game-round 恰一次」承载)/ 店开帧预算披露覆写 /
-      本访问已买件清零 / 状态行日志 / ``save_decision_frame('shop_entry')``
-      (每访问一帧)。入口观察漏斗自带刷新次数观察锚定(观察写端在
-      read_game_state 漏斗 shop-open 段,本 op 零额外调用)。
-    - 决策动作 node(round_wait 单动作循环,与单选族节点循环同形)=
-      决策(``decide_shop_action`` 终态零参口,状态容器零参读;异常留存证据后
-      上抛)→(CloseShop 且 tracked 未观察 → 留痕/熔断,留痕后照常执行)
-      → proposal 守卫 → 注册表类级解析 + ``ShopExecEnv`` 组装 + execute
-      (全动作统一路径,零特例拦截零闸;CloseShop = 真点击)→ 簿记
-      (落地门/续段 token/义务实花;回执由各动作 op 自己写)→ 终结读
-      注册表:非终结 round_wait(帧不消费,零读屏);终结 round_success
-      返回主循环(访问动作日志行结束本次访问前 log,round status = 执行账汇总串)。
-      刷新无次数上限(无限刷新环 = 策略实现 bug,框架不兜底)。
+    生产两路(外循环转交 ``visit_open_shop``、``run_operation`` 单跑)构造本类并节点函数直驱
+    (观察 node 恰一次 → 决策动作 node round_wait 循环至终结)。出参交接:实例暴露
+    :attr:`ledger`(访问执行账,run 完成后有效);失败判定 = 轮结果 ``is_success``。
+    观察 node(每访问恰一次,唯一读屏点)= 兜底建核(独立单跑)→ 点击点位/升级钮/刷新钮
+    screen_info 锚定(缺失 = 建档漂移显式 round_fail,禁兜底坐标静默点击)→ settle + park +
+    入口观察(:func:`_shop_entry_read`,读 + 未识别卡停机闸两段,单次读零防抖)→ obs 镜像 →
+    段首簿记(段序号 +1 / 帧代次 ``frame_class_shop = 'full'`` / 店开帧预算披露覆写 /
+    本访问已买件清零 / 状态行日志 / ``save_decision_frame('shop_entry')``)。
+    决策动作 node = round_wait 单动作循环(循环内零读屏):决策(异常留存证据后上抛)→
+    (CloseShop 且 tracked 未观察 → 留痕/熔断,留痕后照常执行)→ proposal 守卫 →
+    注册表解析 + ``ShopExecEnv`` 组装 + execute(CloseShop = 真点击)→ 簿记 →
+    非终结 round_wait;终结 round_success 返回主循环(回执 detail = 执行账汇总串)。
+    刷新无次数上限(无限刷新环 = 策略实现 bug,框架不兜底)。
     """
 
     def __init__(self, ctx: SrContext):
@@ -295,15 +213,10 @@ class CwScreenShop(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_shop_action_ops import (
             ShopVisitLedger,
         )
-        # 访问执行账(出参交接契约:run 完成后调用方读本属性;失败路径
-        # 由薄壳映射为 None,消费面以 is_success 判定为准)。类型 =
-        # ShopVisitLedger(operations/cw_op/cw_shop_action_ops)。
+        # 访问执行账(run 完成后调用方读本属性;失败路径由外层薄壳映射为 None,成败以轮结果 is_success 判定)。
         self.ledger = ShopVisitLedger()
-        # 观察 node 产物:入口回执镜像(obs,决策侧/测试消费面)与每访问
-        # 一次的装配(config/点击点位/升级钮/刷新钮/动作累积),决策动作
-        # node 消费。
-        # (改道后两载合一:obs 与回执位同为 CwScreenShopObs
-        #  ——入口回执同面镜像,字段名逐位同源。)
+        # 观察 node 产物,决策动作 node 消费:_obs = 入口观察结果;_entry = 入口回执位。
+        # sim 改道后两载同为 CwScreenShopObs(逐字段同源镜像)。
         self._obs: CwScreenShopObs | None = None
         self._entry: GameStateReadReceipt | CwScreenShopObs | None = None
         self._config: Any = None
@@ -319,17 +232,9 @@ class CwScreenShop(CwOperation):
         config = CurrencyWarConfig(self.ctx.current_instance_idx)
         match = getattr(self.ctx, 'cw_match', None)
         if match is None:
-            # 防御:无对局态(独立 run_operation 调本 op)→ 兜底建核,直调
-            # 引导漏斗同款序(establish_new_match = 生产唯一状态容器建立漏斗)。
-            # 此前裸构造 CurrencyWarMatch 与漏斗实差三处行为——rng 种子(漏斗
-            # 按 config.strategy_seed 播 session.rng)/布局未知态计数复位
-            # (reset_layout_unknown_state 新局起点)/遥测 run_id_provider
-            # (局状态容器建立点注入 journal 装配)。「局外不复用」语义保持:
-            # 先弃置残留状态容器再建(每次独立 run_operation 新建;与入口链
-            # CwEntryStart 的 discard+establish 同款衔接),漏斗幂等分支经
-            # 前一步清场必走新建。opened_via='takeover':局外兜底 = 缺口
-            # 接管语义(对局面无知,探针门覆盖;判据 = 2026-11-19-resume-
-            # rebuild design §2.2 写入端第三处)。
+            # 防御:独立 run_operation 无对局态 → 兜底建核,必须走生产建立漏斗 establish_new_match,
+            # 不能裸构造(裸构造差 rng 种子/布局未知态计数复位/遥测 run_id_provider 三处);
+            # 先弃置残留状态容器再建(局外不复用,每次独立 run_operation 新建)。
             from sr_od.application.currency_war.strategies.impl.cw_strategy import (
                 discard_stale_match_container,
             )
@@ -340,16 +245,10 @@ class CwScreenShop(CwOperation):
             establish_new_match(self.ctx, config, 'takeover')
             match = self.ctx.cw_match
         self._config = config
-        # 牌位/升级/刷新中心从 screen_info 直取;area 缺失 = 建档漂移,显式
-        # round_fail(信息带 area 名),禁兜底坐标静默点击(坐标单一真相源)。
-        # 方向视图由策略器决策入口内化刷新(帧代次标注触发)。
         self._click_pts = shop_card_click_points(self.ctx)
         if len(self._click_pts) < 5:
-            # 商店牌行 = 定长 5 槽结构,不存在合法的少于 5 槽形态;
-            # shop_card_click_points 对缺失槽静默缩短列表,部分缺失下按位
-            # 取点 = 错槽 → 访问不开始(fail fast):逐槽复查收缺失 area 名,
-            # 形态与升级钮/刷新钮行一致(失败治理出口,非决策闸:建档漂移
-            # 是环境事实,报告失败交修档)。
+            # 商店牌行定长 5 槽,不存在少于 5 槽的合法形态;shop_card_click_points 对缺失槽静默缩短列表,
+            # 不逐槽复查就按位取点会点错槽,故 fail fast 收缺失 area 名报告失败交修档。
             _miss_cards = [f'商店牌-{i}' for i in range(1, 6)
                            if area_center(self.ctx, f'商店牌-{i}',
                                           SHOP_SCREEN_NAME) is None]
@@ -365,52 +264,31 @@ class CwScreenShop(CwOperation):
         if self._refresh_btn is None:
             return self.round_fail(
                 f'area 缺失:按钮-刷新({SHOP_SCREEN_NAME}),禁兜底点击')
-        # 等 board 面板 settle + 光标 parking(审计 P0):park
-        # 后再读。
+        # 等 board 面板稳定 + 停放光标后再读入口帧。
         time.sleep(0.3)
         self.park_cursor(after_wait=0.1)
-        # ---- 入口观察(唯一读屏点,即对账)----
-        # 读屏点改道(sim 统一 3.3 金路径生成器批):装了后端 → 生成器产物
-        #(CwScreenShopObs = 入口回执同面镜像,经同名 report 落状态容器);
-        # 否则原入口读链(读漏斗 + 停机闸)。live 停机闸早退形态原样结束本次访问。
+        # ---- 入口观察(本 op 唯一读屏点)----
+        # 装了 sim 后端 → 生成器产物(经同名 report 落状态容器);否则 live 读链(读漏斗 + 停机闸)。
         obs = cw_sim_ports.sim_or_live_observation(
             SHOP_SCREEN_NAME, lambda: self._entry_read_live(match))
         if isinstance(obs, OperationRoundResult):
             return obs
         self._obs = obs
-        # 回执位承载 = obs 本体(CwScreenShopObs 与入口回执逐字段同源镜像;
-        # 后段簿记/日志/落地门只读该值域面,两模式同径)。
         self._entry = obs
-        # (免费刷新的事实可见性宿主 = 状态容器字段 free_refresh_left 的观察
-        #  锚定失配失配告警 + 效果账本计数:入口锚定写端 = 观察漏斗 shop-open
-        #  段刷新钮三态(漏斗自带,本 op 零额外调用);本文件无金/牌面
-        #  快照比对对账件。)
-        #  段序号置位(商店 visit 开始):visit = 腾位拒绝结论的输入
-        # 不变性段,入口 +1 使上一 visit/上一域(备战)残留的续段 token/
-        # 结论标志按序号不等自动失效(跨 visit/跨战斗伪命中封死)。状态对象
-        # 缺席(第三方策略面/桩)= 无缓存载体,跳过置位(缺席退缺省口径,
-        # 决策核侧每局全新创建自 0 起 = 恒重推导,保守端安全)。
+        # 免费刷新次数的观察写入在入口观察漏斗 shop-open 段(刷新钮三态),本 op 零额外调用;
+        # 段序号 +1(visit 开始):上一 visit/备战残留的续段 token、结论标志按序号不等自动失效
+        # (跨 visit 伪命中封死);状态对象缺席 = 跳过置位。
         _st_seg = strategy_state_of(match.session)
         if _st_seg is not None:
             _st_seg.cw4_segment_serial += 1
-        # (tracked_bench_chars 播种日志暴露块已停用:播种已取消,日志消费面为零;
-        #  双响防御(提案守卫 expected-vs-主域)由 cw_shop_action_ops.
-        #  guard_proposal_vs_expected 读主域单点承载。)
         if not self._entry.shop:
             log.info('[cw] 店开入口牌面空(买空/OCR 失读窗):离屏语义关断,'
                      '状态容器沿用现值牌面决策')
-        # 帧代次标注:每访问入口 = full(方向视图由
-        # decide_shop_action 入口消费刷新;刷新后新访问 = 全新入口重估,
-        # 限频由方向重算键守卫「每 game-round 恰一次」承载)。
+        # 帧代次 = full(每访问入口):方向视图由 decide_shop_action 入口重估,限频每 game-round 恰一次。
         game_state_of(match.session).frame_class_shop = 'full'
-        # 店开观察帧披露覆写(双写第二写点):备战
-        # 决策入口披露帧关店态 gold 过 F2 门不可得 ⇒ overflow/budget 在
-        # prep 帧恒 0(金未采语义);此处店开帧 gold 为真值,经同一现算链
-        # (economy_cycle.disclose_budget)覆写三预算字段
-        # (overflow/budget=帧现值;键戳同轮不清 spent,
-        # 轮界清零由键戳承载)。遥测 best-effort:失败降级保留 prep 帧值
-        # 不阻塞动作循环,warning 留痕(防无声退化 no-op,识别标志⑤缺陷无声
-        # 复发)。
+        # 店开帧预算披露覆写:prep 帧关店态读不到金币,overflow/budget 恒 0;此处店开帧 gold 为真值,
+        # 经 disclose_budget_at_shop_frame 覆写三预算字段。遥测 best-effort:失败保留 prep 帧值
+        # 不阻塞动作循环,warning 留痕。
         try:
             from sr_od.application.currency_war.strategies.impl.mandate_v1.economy_cycle import (
                 disclose_budget_at_shop_frame,
@@ -426,8 +304,6 @@ class CwScreenShop(CwOperation):
         _tc = getattr(strategy_state_of(match.session), 'target_comp', None)
         target_name = _tc.name if _tc is not None else ''
         _fp_v = _form_progress(_tc, match.session) if _tc is not None else -1.0
-        # r295(判读必须看节点类型):state 行带 node(本节点类型,gs 推导
-        # 单一源,终态契约 §A′)+next(upcoming 源停用,'?' 降级申报 §1.3)。
         from sr_od.application.currency_war.kernel.cw_game_state import (
             node_kind_of,
         )
@@ -442,20 +318,14 @@ class CwScreenShop(CwOperation):
                  f'target={target_name!r} fp={_fp_v:.2f} '
                  f'bench={len(bench_entries_of(game_state_of(match.session)))}')
         self._visit_actions = []
-        # 未观察态的锚定 = 「策略关店 → 备战环 heavy 观察」链,店内零
-        # 重建,观察态 = 状态容器字段 GameState.tracked_account_observed,出口
-        # 跳过留痕/熔断见 :func:`_note_shop_skip_unobserved`;连续跳过计数
-        # 复位在访问终结出口。
+        # 未观察态靠备战环 heavy 观察锚定,店内不重建;观察态 = GameState.tracked_account_observed。
+        # 跳过留痕/熔断见 _note_shop_skip_unobserved,连续跳过计数复位在访问终结出口。
         return self.round_success(wait=0)
 
     def _entry_read_live(self,
                          match) -> 'CwScreenShopObs | OperationRoundResult':
-        """live 入口观察链(读屏点改道原样迁移;sim 生成器产物不走本链)。
-
-        读漏斗(read_game_state 状态容器直写)+ 停机闸(未识别卡 stop_running +
-        round_fail,stop 形态原样结束本次访问调用 node)→ obs 镜像 + 原始帧留存证据。
-        返回的 CwScreenShopObs 与入口回执逐字段同源(shop.py 模块头
-        「同面镜像」),调用 node 以之同时承载 ``self._entry`` 回执位。"""
+        """live 入口观察链(sim 生成器产物不走本链):读漏斗 + 未识别卡停机闸 → obs 镜像 + 原始帧留存证据。
+        返回的 CwScreenShopObs 与入口回执逐字段同源,调用 node 以之同时承载 ``self._entry`` 回执位。"""
         _entry, _entry_shot, _stop = _shop_entry_read(self, match)
         if _stop is not None:
             return _stop
@@ -474,9 +344,7 @@ class CwScreenShop(CwOperation):
     @operation_node(name='决策动作')
     def act(self) -> OperationRoundResult:
         """单动作 round_wait 循环(每轮恰一动作;循环内零读屏,帧不消费)。
-
-        全动作统一路径零特例拦截零闸:受限消费政策 = 策略侧自限
-        (正本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §5 OpenShop 行,决策入口提案后经谓词检);本循环零政策闸。
+        受限消费政策 = 策略侧自限,本循环零政策闸。
         """
         from sr_od.application.currency_war.kernel.cw_vocab import (
             CwActionCloseShopParam,
@@ -500,28 +368,20 @@ class CwScreenShop(CwOperation):
             _tb = traceback.format_exc()
             log.error('[cw!][plan] decide_shop_action 异常(留证后上抛):\n%s', _tb)
             raise
-        # 未观察态的策略关店 = 跳过访问,留痕 + 连续跳过熔断
-        # (锚定失败显式出口);观察态(含已观察空账)零感知。留痕后
-        # 照常走统一执行路径(未观察跳过 = 零消费动作,仅执行关店离店,
-        # 备战环 heavy 观察锚定后再进店)。
+        # 未观察态的策略关店 = 跳过本次访问:留痕 + 连续跳过熔断后仍照常执行关店(零消费动作),
+        # 备战环 heavy 观察锚定后再进店。
         if isinstance(action, CwActionCloseShopParam) \
                 and tracked_unobserved(match.session):
             _stop = _note_shop_skip_unobserved(self, match)
             if _stop is not None:
                 return _stop
-        # 守卫/env 读点 = 状态容器单例(提案动作的对象在期望态中存在且未被
-        # 消费,炸出 = 策略器 bug)。
+        # proposal 守卫:提案动作的对象应在期望态中存在且未被消费,炸出 = 策略器 bug。
         _cur_gs = game_state_of(match.session)
         guard_proposal_vs_expected(action, _cur_gs)
-        # 动作 op 重组:op 经注册表类级解析 + (ctx, param, env) 组装;
-        # 上报与回执都由 op 自己写,落地门只留计数。(执行器端口分支已随画面
-        # op 基类停用删除:直调节点函数 = 唯一路径;重试/停机查归包络与
-        # 结束本次访问面,动作层零重试;节点异常原样上抛 = 执行异常通道不变。)
+        # 动作 op 经注册表类级解析后组装运行;上报与回执由动作 op 自己写,本层落地门只留计数。
         _op_cls = action_op_class_for(action)
-        # 执行器端口(商店执行链端口接入调用):备战域共用词表动作
-        # (SellBench/LevelUp 族 op 经 env.executor 消费 _ctx/_op + 域
-        # 坐标权威画面)在商店域的适配注入;商店原生动作(买/刷/关)
-        # 不经此端口,行为零影响。
+        # env.executor = 执行器端口:备战域共用动作(SellBench/LevelUp 族)在商店域的适配注入,
+        # 商店原生动作(买/刷/关)不经此端口。
         _env = ShopExecEnv(
             op=self, match=match, config=self._config,
             click_pts=self._click_pts, level_btn=self._level_btn,
@@ -530,50 +390,34 @@ class CwScreenShop(CwOperation):
             executor=ShopActionExecutor(self, self.ctx))
         _result = _op_cls(self.ctx, action, env=_env).run()
         _ok = bool(_result.is_success)
-        # 回执不由本循环写:每个动作 op 执行完自己写恰一条(店内形态 = 无 detail、
-        # 载荷带动作;两域共用动作按发出画面区分,见 cw_action_receipt),外层再写
-        # = 双写。异常终止的分派在 op 内断言,不产行。
+        # 回执由每个动作 op 执行完自己写恰一条,本循环再写 = 双写;异常终止的分派在 op 内断言,不产行。
         apply_action_outcome(action, _ok, self._entry, match,
                              self.ledger, self._visit_actions)
-        #  续段 token 写入(生产商店循环执行位):动作确认已执行
-        # 后置位 (动作型名,当前段序号);未执行路径不写。策略器入口读后
-        # 即清,下一帧据其判定 M2 停摆续段缓存命中。状态对象缺席 = 跳过
-        # (B4 口径)。
+        # 续段 token:动作确认执行后置位 (动作型名, 当前段序号),策略器入口读后即清;
+        # 未执行路径不写,状态对象缺席 = 跳过。
         if _ok:
             _st_tok = strategy_state_of(match.session)
             if _st_tok is not None:
                 _st_tok.cw4_frame_action_record = (
                     type(action).__name__, _st_tok.cw4_segment_serial)
-        # 义务实花回执位记账(只在 execute 成功回执后累计,F4 栈
-        # 守卫见函数注)。
         accrue_release_spent(match, action, _ok)
         if not _op_cls.terminal:
-            # 宿主动作后结束本次访问(overlay 生命周期契约「实机
-            # 消费」表):pending 非空 = 触发动作已落地、弹窗将现(典型 =
-            # 买分支三合一 planner 叠商店弹)→ 确定性提前返回主循环,取代
-            # 等重观察发现;非终结帧的 round_wait 让位本出口。
+            # pending 非空 = 触发动作已落地、弹窗将现(典型 = 买分支三合一 planner 叠商店弹)→ 提前交回
+            # 主循环分发,不等重观察发现;非终结帧的 round_wait 让位本出口。
             _pending_n = len(game_state_of(match.session).screen_changes.pending)
             if _pending_n:
                 log.info('[cw][plan] overlay 已登记 %d 项 → 交回外循环分发',
                          _pending_n)
                 return self.round_success(
                     f'overlay 已登记 {_pending_n} 项,交回外循环分发', wait=0.8)
-            # 非终结:round_wait(帧不消费,零读屏;决策循环无防御上限,
-            # 不收敛 = 策略实现 bug)。
             return self.round_wait(wait=0.8)
-        # 访问终结(RefreshShop/CloseShop):访问动作日志行(plan=…,随轮
-        # 累积)结束本次访问前 log;round_success 回执 detail = 执行账汇总串。结束本次访问
-        # 外循环零额外动作——节点行观察归备战观察域,商店域零探针。
         log.info('[cw] shop=%s plan=%s',
                  [(s.kind,
                    (s.card.name, s.card.faction, s.card.cost)
                    if s.card else None) for s in (self._obs.shop
                                                   if self._obs else [])],
                  [_fmt_action(a) for a in self._visit_actions])
-        # 连续跳过计数复位(编排者核进):复位条件 = 「完成了一次
-        # 未跳过的正常访问」——本 visit 观察态已锚定且完整收工才重开熔断
-        # 计数窗,K=2 数的是连续因未观察跳过,非任意间隔;跳过 visit
-        # (未观察)与中途停机支都不复位。载体缺席静默跳过 = 无计数面。
+        # 连续跳过计数复位条件 = 完成了一次未跳过的正常访问;跳过 visit 与中途停机都不复位。
         if not tracked_unobserved(match.session):
             _ct_fin = getattr(strategy_state_of(match.session),
                               'cw4_counters', None)

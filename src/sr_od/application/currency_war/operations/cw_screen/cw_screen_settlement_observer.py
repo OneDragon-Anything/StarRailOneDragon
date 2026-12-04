@@ -1,16 +1,9 @@
 """结算画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
-
-模块级函数 :func:`observe_settlement_screen` 是识别的底层函数——MCP 的画面观察器(``analyze_screen`` 在
-结算画面上写状态的入口)调它一次:认一遍(``read_settlement_frame``)、读一次右上角金币、上报
-(:func:`report_settlement_frame`)。bot 这边读结算画面的是战斗等待状态机
-(``CwScreenBattleWait._record_round_outcome``):它调的是同两个零件——认一遍、上报——中间夹着只有
-bot 才有的事(拼遥测行、把第一页暂存的进度并进去、用带稳定门的读法读金币),所以它不调底层函数、
-自己把两个零件连起来。读画面的代码在 ``obs/cw_settlement_obs``;本模块负责上报,和把读数拼成给
-agent 看的结果。
-
-结算有三类画面:「货币战争-结算」(带「继续挑战」的那一页)、「货币战争-结算-失败」(败局页)、
-「货币战争-挑战失败」(团灭页),三类画面登记的是同一个读法。推进结算页(点「继续挑战」
-「前往结算」)是动作,不在底层函数里。
+``observe_settlement_screen`` 是 MCP 画面观察器调用的底层入口(认一遍、读右上角金币、上报);
+bot 侧(战斗等待状态机)复用「认一遍 + 上报」两个零件但自己连接——中间夹着 bot 专属步骤
+(拼遥测行、并第一页进度、带稳定门读金币)。读画面代码住 ``obs/cw_settlement_obs``。
+三类结算画面(「货币战争-结算」「货币战争-结算-失败」「货币战争-挑战失败」)登记同一读法,
+推进结算页是动作,不在底层函数里。
 """
 from __future__ import annotations
 
@@ -105,15 +98,9 @@ def report_settlement_frame(gs: GameState, reading: SettlementFrameReading, *,
                             gold: int | None = None,
                             outcome: RoundOutcome | None = None,
                             note: str = '') -> None:
-    """上报:把一帧的结算读数写进状态容器。结算真值(生命值、连胜、胜负、进度、金币、等级、经验)
-    只从这里写进去,bot 和 MCP 两条路都调它。
-
-    生命值要过置信度门才写(读不到的不写,不拿 0 冒充);其余读数读不到的不写。
-    ``outcome`` 是 bot 拼出来的遥测行:bot 跨两页记账,胜负和进度可能在那一行上被补过
-    (第一页的进度并进来、按进度符号定胜负),给了就用那一行上的这两样,不给就用读数里的。
-    ``note`` 是结算记录行的注记,缺省写 ``battle_done:<节点类型>``(节点类型读不到时写「未知」)。
-    写进台账的来源名沿用自动流程里读这个画面的类名(``apply_settlement_cover`` 里定死的),
-    MCP 这条路写的行靠来源名后面的 ``@mcp`` 后缀区分。
+    """上报:把一帧结算读数写进状态容器,结算真值的唯一写入口(bot 与 MCP 两路都调)。生命值过
+    置信度门才写(读不到不写,不拿 0 冒充),其余读数读不到不写。``outcome`` = bot 跨两页记账的
+    遥测行(胜负/进度可能在行上被补过,给了优先用行上的);``note`` 缺省写 ``battle_done:<节点类型>``。
     """
     from sr_od.application.currency_war.kernel.cw_performance import (
         HP_CONFIDENCE_THRESHOLD,
@@ -140,29 +127,11 @@ def observe_settlement_screen(
     *,
     session: StrategySession | None,
 ) -> SettlementObservation:
-    """从一张结算画面截图读出全部读数,并写进状态容器。
-
-    MCP 的画面观察器(``analyze_screen`` 在结算画面上写状态的入口)调的就是这一个函数。
-    调用方必须给已经稳定的那一帧:本函数不停光标、不点击、不截图。
-
-    它做三步:
-
-    1. 认一遍:调 :func:`read_settlement_frame` 读这一帧的全部读数。
-    2. 读右上角金币:调 :func:`read_settle_gold` 一次。
-    3. 上报:``session`` 不为空、并且这一帧读到了东西时调 :func:`report_settlement_frame`——
-       生命值过置信度门写 ``hp``,连胜(带正负号)写 ``streak``,胜负和进度写进结算记录,金币、等级、经验
-       读到了才写。什么都没读到的那一帧不写。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080)。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-
-    Returns:
-        观察载体:读数、右上角金币。什么都没读到看 ``nothing_read``。
+    """从一张结算画面截图读出全部读数,并写进状态容器;MCP 画面观察器调的就是这个函数。
+    调用方必须给已经稳定的那一帧:本函数不停光标、不点击、不截图。``session`` 给 ``None`` =
+    没有对局上下文;历史图(调用方传图片路径读的)同此处理——读数照出,一步都不写,旧图读数
+    不属于正在跑的那一局。``screen`` = 画面(RGB,1920×1080)。返回观察载体:读数、右上角金币,
+    什么都没读到看 ``nothing_read``。
     """
     if session is not None and not frame_is_live():
         session = None
