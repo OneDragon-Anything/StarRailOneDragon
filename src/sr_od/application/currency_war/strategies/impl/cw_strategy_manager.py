@@ -1,22 +1,8 @@
-"""货币战争 策略发现管理器(StrategyManager + StrategyInfo)。
-
-对标 ``ApplicationFactoryManager`` 的「约定式文件扫描 + BUILTIN/THIRD_PARTY 双源 + 元数据 +
-去重 + 热重载」,但**省掉 factory 间接层**(策略比应用简单:无 config/run_record 机制,``cls()``
-即可实例化)。复用 ``one_dragon.utils.plugin_module_loader``。
-
-两个来源(同 app 插件):
-- ``BUILTIN``:``src/sr_od/application/currency_war/strategies/``(内置策略注册壳)。
-  扫描**忽略 ``impl/`` 子包**(实现本体住那里,只有顶层 ``*_strategy.py``
-  注册壳可注册);且 ``discover`` 收尾**强制注册 mandate_v1**(活策略核,
-  不依赖扫描发现——注册壳缺失/扫描失败时注册面仍有唯一被测体)。
-- ``THIRD_PARTY``:项目根 ``plugins/currency_war_strategies/<子目录>/``(参赛者放这;**不能直接放根**,
-  须在子目录里 —— 同 app 插件规则)。
-
-约定(比 app 插件更轻):
-- 扫描目录下所有 ``.py``(**无后缀过滤** —— 区别 app 插件的 ``*_factory.py`` rglob),找 ``CwStrategy``
-  的子类(``__module__`` 匹配本文件,排除导入的基类 + ``_abstract=True`` 中间辅助 ABC)。
-- **一个文件只注册一个策略**(多真实策略取首个);``STRATEGY_ID`` 唯一性强校验(重复报错,指明首注册位)。
-- 无 ``_factory.py`` / ``_const.py`` 配对(元数据全类属性)→ 实例化 ``cls``(无参)。
+"""货币战争策略发现管理器(StrategyManager + StrategyInfo):约定式文件扫描 + 双源 + 去重 + 热重载,
+省掉 factory 间接层(元数据全类属性,cls() 无参实例化)。
+两个来源:BUILTIN = strategies/ 顶层注册壳(忽略 impl/ 子包),THIRD_PARTY =
+plugins/currency_war_strategies/<子目录>/(不能直接放根)。
+约定:扫描所有 .py 无后缀过滤、一个文件只注册一个策略、STRATEGY_ID 重复报错;discover 收尾强制注册 mandate_v1。
 """
 from __future__ import annotations
 
@@ -42,44 +28,9 @@ if TYPE_CHECKING:
 
 
 def establish_new_match(ctx: SrContext, config, opened_via: str) -> bool:
-    """进对局时建立 match 对象(「match 生命周期前置」纪律;返回 True=本次新建)。
-
-    为什么前移:原建立点 = CwLoop.handle_init(run 首帧)——
-    简报观察(CwScreenBriefing,P3)要**直写 session**,而简报屏先于 run loop 出现;
-    session 不存在 = 观察无写目标。现把建立时机前移到入口链的新局确凿信号处
-    (难度确认/模式选择/简报屏,``CwEntryStart`` 调用),与本模块
-    ``discard_stale_match_container``(残留弃置)同址衔接:先弃置
-    残留 match 对象,再建立本局 match 对象。
-
-    三段式顺序(落法唯一;run 归属规范 = skill sr-od-dev-currency-war
-    references/journal.md §10「run 先于容器首行铸造」):先铸/认领 run
-    (owner=session)→ 建容器 → 职级就地吸收 → 记 ``created_run_id``。
-    run 必须先于容器第一行铸好:状态容器在 :func:`game_state_of` 构造时
-    即写开局种子行,每行的 run 取「写的那一刻」进程当前号——铸号若排在建
-    容器之后,种子行与职级吸收行就挂进上一个 run(同一容器的行被劈成两个
-    run 号)。token 取 session 而非容器 / match 包装:session 在容器建立前
-    即存在(kernel 局身份),建立后各认领点(入口链三分支 / loop __init__
-    传 ctx.cw_match)归一到同一 session → 恒等认领,``created_run_id`` 与
-    handle_init 时点的 run 不错位。
-
-    - 已有 match 对象 → False 幂等直过(不覆盖;跨 run 残留容器的弃置
-      归 loop handle_init 重建判据与本模块 discard 的调用点,不在本分支)。
-    - ``opened_via`` 开局方式事实(消费面 = Match.opened_via 字段注):
-      四生产调用点显式传参——入口链 = 'new_game'(新局确凿信号)/ loop
-      handle_init 兜底 = 'takeover'(绕过入口链/继续进度直达备战)/
-      商店防御兜底 = 'takeover'(局外独立单跑 = 缺口接管语义)/
-      手动局的开局原语 ``CwMatchContextBegin`` = 'takeover'(没经过 bot 的
-      入口链、直接进到对局里;它每调一次都先弃置已有容器再调本函数新建);
-    - match 对象建立即初始化局状态容器单例 GameState 并注入 run 归属读取函数
-      (用户裁定 2026-09-15:遥测装配 = game state 初始化职责;
-      本函数 = CwEntryStart 前移点、CwLoop handle_init 兜底、商店防御
-      兜底与手动局开局原语四生产调用方的公共注入漏斗);
-    - 职级(ctx.cw_selected_difficulty,难度确认屏先读)就地写
-      gs.selected_difficulty(观察事实,遥测/对账消费);
-    - run loop handle_init 的建立分支保留作兜底(绕过入口链直跑 loop 的
-      场景,如 run_operation 单跑),同一 helper 无逻辑分叉。
-
-    Returns: True = 本次新建 match 对象;False = 已存在(幂等直过)。
+    """进对局时建立 match 对象(返回 True=本次新建,已有 → False 幂等直过)。
+    三段式顺序:先铸 run → 建容器 → 职级就地吸收;run 必须先铸——状态容器构造即写开局种子行,
+    行归属取写入时点的当前 run 号,铸晚了种子行会挂进上一个 run。opened_via 取值口径见 Match.opened_via 注。
     """
     if getattr(ctx, 'cw_match', None) is not None:
         return False
@@ -87,9 +38,8 @@ def establish_new_match(ctx: SrContext, config, opened_via: str) -> bool:
     from sr_od.application.currency_war.strategies.impl.cw_strategy import (
         CurrencyWarMatch,
     )
-    # 终态契约 §2.1:每局全新创建 = session(旁表键位/兼容位)+ 状态容器单例 +
-    # 策略器构造注入 cls(gs, config)。布局未知态计数复位 = 漏斗职责
-    # (新局起点顺带复位)。
+    # 每局全新创建 = session + 状态容器单例 + 策略器构造注入 cls(gs, config)。
+    # 布局未知态计数在新局起点顺带复位。
     _session = StrategySession()
     if config.strategy_seed is not None:
         _session.rng = random.Random(config.strategy_seed)
@@ -102,46 +52,32 @@ def establish_new_match(ctx: SrContext, config, opened_via: str) -> bool:
         pass
     from sr_od.application.currency_war.kernel.cw_game_state import game_state_of
     from sr_od.application.currency_war.telemetry import state as _telemetry_state
-    # ===== 铸/认领 run(三段式段1,先于容器第一行)=====
-    # 新 session 恒 ≠ 上次铸造的 token → 本函数恒铸新段(一容器一 run);
-    # difficulty 实参在吸收段取走 ctx 前捕获。created_run_id 恒非 None
-    # (loop handle_init 重建判据的比对基准)。
+    # ===== 铸/认领 run =====
+    # 新 session 恒 ≠ 上次铸造的 token → 恒铸新段(一容器一 run);difficulty 在吸收段取走 ctx 前先捕获。
+    # created_run_id 恒非 None(loop handle_init 重建判据的比对基准)。
     _run_difficulty = getattr(ctx, 'cw_selected_difficulty', None) or ''
     _created_run_id = _telemetry_state.ensure_run_started(
         owner=_session, difficulty=_run_difficulty)
-    # ===== 建容器(三段式段2;种子行此刻落 _created_run_id)=====
-    # GameState 初始化即遥测装配(用户裁定 2026-09-15:遥测数据的保存
-    # = game state 职责;精化令:触发只钉正主单例建立路径 = kernel
-    # game_state_of 局状态容器建立点,GameState 构造器零装配逻辑)。match 对象建立即
-    # 惰性新建局状态容器单例并注入 run 归属读取函数(kernel 禁依 telemetry,
-    # 依赖倒置 = 建立点参数;幂等已装配零成本直过)——「未初始化状态容器首写前
-    # 装配已发生」,覆盖本函数四个生产调用方(CwEntryStart 进对局前移点 /
-    # CwLoop handle_init 兜底 / 商店防御兜底 / 手动局开局原语
-    # CwMatchContextBegin);注入收拢本生产专用漏斗 =
-    # sim/测试不经本函数(直建 session),
-    # game_state_of 缺省 None=不装配口径不受影响。
+    # ===== 建容器 =====
+    # game_state_of 惰性新建局状态容器单例并注入 run 归属读取函数(kernel 禁依 telemetry,
+    # 依赖倒置 = 建立点参数);sim/测试不经本函数(直建 session),缺省 None = 不装配口径不受影响。
     _gs = game_state_of(_session, run_id_provider=_telemetry_state.current_run_id)
-    # 策略器构造注入(终态契约 §2.1):实例持 gs 只读引用,不跨局。
+    # 策略器构造注入:实例持 gs 只读引用,不跨局。
     _strategy = StrategyManager(
         ctx, ctx.currency_war_strategy_plugin_dirs).instantiate(
         config.strategy_id, _gs, config)
-    # 状态同源挂接(终态契约 §2.6 过渡桥):session 键位状态 = 策略器
-    # 实例状态同一对象——旧读法 state_of(session) 与新读法 self.state
-    # 等价,实现/夹具可渐进迁移(session 兼容位删除时旧读法随之消亡)。
+    # 状态同源挂接:session 键位状态与策略器实例状态是同一对象——
+    # 旧读法 state_of(session) 与新读法 self.state 等价,可渐进迁移。
     _session.strategy_state = _strategy.state
-    # (gs 宿主挂接 = CwStrategy.state setter 内建,构造即挂 gs.strategy_state。)
-    # Match 终形:{gs, strategy, performance} + session 兼容位
-    #(session 兼容类移除时随删)。opened_via = 开局方式事实,建立时一次写入。
+    # gs 宿主挂接由 CwStrategy.state setter 内建,构造即挂 gs.strategy_state。
+    # opened_via = 开局方式事实,建立时一次写入。
     ctx.cw_match = CurrencyWarMatch(_strategy, _session, _gs,
                                     performance=getattr(_session, 'performance', None),
                                     opened_via=opened_via)
     ctx.cw_match.created_run_id = _created_run_id
-    # ===== 职级就地吸收(三段式段3)=====
-    # 难度确认屏先于本调用读存 ctx(入口链难度读取段已挪到 establish 之前,
-    # 同节点相邻段);铸段的 difficulty 实参已在段1捕获。简报词缀/boss 读数
-    # 在本调用之后才产生,由 run loop 统一吸收;容器已建而难度未读的形态
-    # (首个新局信号早于难度确认屏)由 loop handle_init 兜底吸收。
-    # 终态契约 §B:直写 gs.selected_difficulty(session 份已删除)。
+    # ===== 职级就地吸收 =====
+    # 难度确认屏先于本调用读存 ctx;简报词缀/boss 读数在本调用之后才产生,由 run loop 统一吸收。
+    # 容器已建而难度未读的形态(首个新局信号早于难度确认屏)由 loop handle_init 兜底吸收。
     if getattr(ctx, 'cw_selected_difficulty', None):
         from sr_od.application.currency_war.kernel.cw_game_state import (
             ChannelSig,
@@ -178,9 +114,7 @@ class StrategyInfo:
 
 class StrategyManager:
     """货币战争策略发现管理器(扫描 / 加载 / 刷新 / 实例化)。
-
-    构造签名对标 ``ApplicationFactoryManager``(收 ctx + plugin_dirs 元组列表),但发现逻辑为策略
-    定制(无 ``_factory``/``_const`` 配对、无 default group/priority)。
+    发现逻辑为策略定制:无 _factory/_const 配对,元数据全类属性,cls() 无参实例化。
     """
 
     def __init__(self, ctx: SrContext, plugin_dirs: list[tuple[Path, PluginSource]]):
@@ -244,11 +178,8 @@ class StrategyManager:
     def _scan_directory(self, directory: Path, reload_modules: bool,
                         source: PluginSource) -> None:
         """扫描目录下所有 ``.py``,逐文件尝试加载策略(无后缀过滤,区别 app 插件)。
-
-        BUILTIN 源忽略 ``impl/`` 子包:那是策略实现本体(接口基类/主流程
-        驱动核/mandate_v1 机器),其中的策略类经顶层注册壳接入注册面——
-        直接扫进来会与壳子类撞 ``STRATEGY_ID``(唯一性强校验报错),且
-        实现包对注册面不可实例化(无参构造约束仅对注册壳成立)。
+        BUILTIN 源忽略 ``impl/`` 子包:实现本体的策略类经顶层注册壳接入注册面,直接扫进来
+        会与壳子类撞 ``STRATEGY_ID``(强校验报错),且实现包不可无参实例化。
         """
         for f in sorted(directory.rglob("*.py")):
             if source == PluginSource.BUILTIN and 'impl' in f.relative_to(
@@ -262,12 +193,9 @@ class StrategyManager:
                 log.warning(f"[cw-strategy] 加载策略文件 {f} 失败: {error_msg}")
 
     def _ensure_core_registered(self) -> None:
-        """强制注册活策略核 mandate_v1(不依赖扫描发现)。
-
-        扫描是「约定式发现」,壳文件缺失/加载失败时注册面会静默少一个
-        选项 → config.strategy_id='mandate_v1' 实例化时才炸。活策略核
-        (生产唯一被测体)不允许这种脆弱性:discover 收尾直接 import
-        注册壳模块显式登记(已注册则幂等跳过,不与扫描结果重复)。
+        """强制注册活策略核 mandate_v1(不依赖扫描发现):壳文件缺失/扫描失败时注册面会静默少一个选项,
+        到 config.strategy_id='mandate_v1' 实例化时才炸——discover 收尾直接 import 注册壳显式登记
+        (已注册则幂等跳过)。
         """
         if 'mandate_v1' in self._infos:
             return
@@ -381,13 +309,9 @@ class StrategyManager:
         return self._classes.get(strategy_id)
 
     def instantiate(self, strategy_id: str, *args, **kwargs) -> CwStrategy:
-        """按 id 实例化策略(终态契约 §2.1:透传构造参 ``cls(gs, config)``)。
-        未注册 id → 显式报错(禁静默回退)。
-
-        旧「回退 DefaultCwStrategy」分支已删除:静默回退会
-        把配置拼错降级成「跑另一个栈」,值域错必须前置暴露(合法值域 =
-        ``mandate_v1``(唯一活策略核),config
-        构造期同校验)。
+        """按 id 实例化策略(透传构造参 ``cls(gs, config)``)。
+        未注册 id → 显式报错,禁静默回退:回退会把配置拼错降级成「跑另一个栈」,
+        值域错必须前置暴露(合法值域 = mandate_v1,config 构造期同校验)。
         """
         cls = self.get_strategy_class(strategy_id)
         if cls is None:
