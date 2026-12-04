@@ -1,25 +1,8 @@
-"""线可行性原语:E_rounds 估计与线距(候选-锁定制下的保留面,12 号篇 §1.4)。
-
-换线判据(θ 滞回 + D_min 驻留切换裁决 ``should_switch_e`` 与适用范围门
-``switch_allowed``)不存于本模块——锁定为一次性决策、锁后不换线,无换线
-判据对象;registry 四参数
-line_switch_enabled/theta/debias_delta/min_dwell 为零消费死字段,
-清理归后续批。本模块保留项(在产消费面):
-
-- ``tier_progress``/``line_distance``/``e_rounds``:线距与期望轮数
-  估计——P1 配方链三姊妹门(门槛/易手可行性/超窗出口)历史消费
-  (已随配方决策层退役);现行消费面 = 迁移恒等快照测试。
-- ``shop_supply``/``_P2_NODE_TEMPLATE``/``node_loss_kind``:供给门与
-  节点型归一——cw_first_passage 掉血分布消费。
-
-核心公式(候选线 c,候选集=过渡引擎池方向):
-
-    distance(c) = need(c) − held(c) − shelf(c)   # 需求张数 − 持有 − 货架可见可买
-    E_rounds(c) ≈ distance(c) / per_round(c)
-    per_round(c) = (1 + 可负担刷次数) × p̄(c, lv) # 自然刷 1 次/轮 + 买刷;截断到 bench 空位
-
-p̄ 同超几何模型(cw_shop_odds 实值;**p̄ 乐观偏差**:理论满池值未扣
-NPC 消耗/争夺,系统性偏乐观 10-20%,消费侧方向判读时知悉)。
+"""线可行性原语:E_rounds 估计与线距。换线判据(θ 滞回 + D_min 驻留切换裁决)不存于本模块——锁定为一次性决策、锁后不换线;registry 四参数 line_switch_enabled/theta/debias_delta/min_dwell 为零消费死字段。
+保留项(在产消费面):tier_progress/line_distance/e_rounds(现行消费面 = 迁移恒等快照测试);shop_supply/_P2_NODE_TEMPLATE/node_loss_kind(cw_first_passage 掉血分布消费)。
+核心公式(候选线 c):distance(c) = need(c) − held(c) − shelf(c)(需求张数 − 持有 − 货架可见可买);E_rounds(c) ≈ distance(c) / per_round(c)。
+per_round(c) = (1 + 可负担刷次数) × p̄(c, lv):自然刷 1 次/轮 + 买刷,截断到 bench 空位。
+p̄ 同超几何模型(cw_shop_odds 实值;p̄ 乐观偏差:理论满池值未扣 NPC 消耗/争夺,系统性偏乐观 10-20%,消费侧方向判读时知悉)。
 """
 from __future__ import annotations
 
@@ -50,9 +33,7 @@ def char_has_tag(ch, tag: str) -> bool:
 
 def p_bar_faction(tag: str, level: int) -> float:
     """p̄:单次刷新至少出 1 张「该标签(阵营∪流派)」件的概率(超几何)。
-
-    多标签联合分布按标签独立取(DESIGN §附5 诚实列表:联合概率高估,
-    设计内承认的近似)。
+    多标签联合分布按标签独立取——设计内承认的近似,联合概率高估。
     """
     from sr_od.application.currency_war.data.cw_chars import (
         CHARACTERS,
@@ -94,13 +75,8 @@ def p_bar_faction(tag: str, level: int) -> float:
 
 
 def tier_progress(comp: Comp, gs: GameState) -> dict[str, tuple[int, int, int]]:
-    """逐档进度 {档: (需求,已持,货架)}——线距离口径的分解单一源。
-
-    消费端:``line_distance``(标量和)与 strategies 侧线缺口分解
-    (evidence_gate 输入,proof.py)共用本式,禁第二实现漂移。
-    口径(原 line_distance 逐字,超档不计):held_t = min(需求,板面档
-    计数);shelf_t = 本回合 shop 中该档阵营可见件数,仅当板面档计数
-    仍低于需求时计(买走即 held,不计入刷出期望)。
+    """逐档进度 {档: (需求,已持,货架)},线距离口径的分解单一源;消费端 = ``line_distance``(标量和)与 strategies 侧线缺口分解(proof.py),禁第二实现。
+    held_t = min(需求,板面档计数),超档不计;shelf_t = 本回合 shop 中该档阵营可见件数,仅当板面档计数仍低于需求时计(买走即 held,不计入刷出期望)。
     """
     tiers = comp.core_faction_reqs
     board = gs.board.value or {}
@@ -119,12 +95,8 @@ def tier_progress(comp: Comp, gs: GameState) -> dict[str, tuple[int, int, int]]:
 
 def line_distance(comp: Comp, gs: GameState) -> int:
     """distance(c) = need − held − shelf(需求张数 − 持有 − 货架可见可买)。
-
-    held 取 board(场上)对阵营档位的占有(超档不计);shelf=本回合 shop
-    中「缺档阵营」的可见件数(买走即 held,不计入刷出期望)。逐档进度
-    分解单一源 = ``tier_progress``;全局 clamp 是本函数(E_rounds 标量
-    距离)的既有意口径——超持仓可跨档抵扣,与逐档 clamp 的缺口分解
-    (proof.py)服务不同消费端,两形态并存已申报。
+    held 取 board(场上)对阵营档位的占有(超档不计);shelf = 本回合 shop 中「缺档阵营」的可见件数(买走即 held,不计入刷出期望);逐档进度分解单一源 = ``tier_progress``。
+    全局 clamp 是本函数的既有意口径——超持仓可跨档抵扣,与逐档 clamp 的缺口分解(proof.py)服务不同消费端。
     """
     prog = tier_progress(comp, gs)
     if not prog:
@@ -138,17 +110,9 @@ def line_distance(comp: Comp, gs: GameState) -> int:
 def e_rounds(comp: Comp, gs: GameState,
              registry: DecisionV2Registry | None = None,
              session: StrategySession | None = None) -> float:
-    """E_rounds(c) ≈ distance / per_round(per_round 见模块注释)。
-
-    distance=0 → 0.0(已完成);p̄=0(该等级刷不出)→ inf(静态不可达;
-    「实测断供」归 drought bail 旁路,DESIGN §附4)。
-
-    可负担窗的保利息线 = session resolved 链单一源
-    (``saturation_line(cap_resolved_of_session(session))``
-    随批接入调用:旧 ``reg.interest_floor()`` 不随持卡语境动——买断制局
-    刷新可负担窗被 50 金地板压死,囤金经本车道部分存活);
-    ``session=None``(无 session 调用形态/旧测试桩)退注册表派生值,
-    与既有调用形状零漂移。
+    """E_rounds(c) ≈ distance / per_round(per_round 见模块注释)。distance=0 → 0.0(已完成);p̄=0(该等级刷不出)→ inf(静态不可达;实测断供归 drought bail 旁路)。
+    可负担窗的保利息线 = session resolved 链(``saturation_line(cap_resolved_of_session(session))``):旧 ``reg.interest_floor()`` 不随持卡语境动,买断制局刷新可负担窗被 50 金地板压死,囤金经本车道部分存活。
+    ``session=None``(无 session 调用形态/旧测试桩)退注册表派生值,与既有调用形状零漂移。
     """
     reg = registry or DEFAULT_REGISTRY
     dist = line_distance(comp, gs)
@@ -169,18 +133,15 @@ def e_rounds(comp: Comp, gs: GameState,
         refresh_cost_effective,
         saturation_line,
     )
-    # 刷价单一源消费 = refresh_cost_effective(现值→None 退建模基价;
-    # economy 接缝注「字段读统一经状态容器读口单一源,禁各消费点自写兜底」
-    # ——禁在本判据内联第二份读式/裸魔数兜底)。
+    # 刷价读 refresh_cost_effective(现值 None 退建模基价);禁在本判据内联第二份读式或裸魔数兜底。
     cost = refresh_cost_effective(gs=gs)
     if session is not None:
         floor = saturation_line(cap_resolved_of_session(session))
     else:
         floor = reg.interest_floor()
     affordable = max(0, (gold_of(gs) - floor) // cost)
-    # 席空数单一源 = bench_free_slots(裁定:跟随 BenchView.capacity,
-    # 节省工位改写帧按实席数截断买刷;bench 未观察 = None → 全席可用
-    # 缺省,与停用槽表「未观察 = 全空」口径同向)。
+    # 席空数 = bench_free_slots(跟随 BenchView.capacity,按实席数截断买刷);
+    # bench 未观察 = None → 全席可用缺省(与停用槽表「未观察 = 全空」口径同向)。
     _free_raw = bench_free_slots(gs)
     bench_free = (BENCH_CAPACITY if _free_raw is None
                   else max(0, int(_free_raw)))
@@ -189,10 +150,8 @@ def e_rounds(comp: Comp, gs: GameState,
     return dist / per_round
 
 
-#: P2 位面节点模板(economy.md §10.2;表缺/位面基准不符时的投影回退):
-#: [战斗,战斗,遭遇,奖励,遭遇,奖励,战斗, boss]——实测表第 7 节点为「?」
-#: 占位,按保守规则转战斗+normal 档(未知多算一的一场损失=存活估计更
-#: 短=门更紧,保守方向显式声明,多局开局帧复核后改)。
+# : P2 位面节点模板(economy.md §10.2;表缺/位面基准不符时的投影回退):
+# : 实测表第 7 节点为「?」占位,按保守规则转战斗(未知多算一场损失 → 存活估计更短 → 门更紧)。
 _P2_NODE_TEMPLATE: list[str] = ['battle', 'battle', 'encounter', 'reward',
                                 'encounter', 'reward', 'battle', 'boss']
 
@@ -200,11 +159,9 @@ _ZERO_LOSS_NODE_KINDS: frozenset[str] = frozenset({'reward', 'supply'})
 
 
 def node_loss_kind(node_type: str) -> str:
-    """节点型 → 损血档归一(单一源;阈值层投影
-    cw_first_passage._loss_dist 消费,registry.p2_cond_loss_table 同表分档)。boss/遭遇→同名档;奖励/补给→零损档(投影日历轮照走、
-    损血 0);其余(普通战斗/精英/缺读/'?' 占位)→ normal 档——未知
-    战斗节点按 normal 档(战斗频率最高档)、未知非战斗节点由调用方
-    先归零损档,两类缺读不共用一个兜底。"""
+    """节点型 → 损血档归一(阈值层投影 cw_first_passage._loss_dist 消费,registry.p2_cond_loss_table 同表分档)。
+    boss/遭遇→同名档;奖励/补给→零损档(投影日历轮照走、损血 0);其余(普通战斗/精英/缺读/'?' 占位)→ normal 档。
+    未知战斗节点按 normal 档(战斗频率最高档),未知非战斗节点由调用方先归零损档——两类缺读不共用一个兜底。"""
     if node_type == 'boss':
         return 'boss'
     if node_type in ('encounter', 'encounter_v2', '遭遇'):
@@ -213,13 +170,3 @@ def node_loss_kind(node_type: str) -> str:
         return 'reward'
     return 'normal'
 
-
-# (C4 换线存活轮数门机械已删除(随旧方案清退)——开关族
-#  line_switch_survival_gate_enabled / rounds_two_state_enabled 出局,
-# 清查报告 OLD_MIX_AUDIT §1.3;连同删除 rounds_alive / gate_need /
-#  gate_counterfactual / survival_gate / register_gate_block 与
-#  cw_intention._switch_gate_open 接入调用、v3_line_gate_* 决策位/标志、
-#  line_gate_blocked/line_gate_cf_blocked 遥测键。损血档归一
-#  node_loss_kind 与 p2_cond_loss_table 保留——阈值层
-#  cw_first_passage._loss_dist 仍消费;两态 p_win 表 p_win_p2_by_rung
-#  保留——cw_plane_table.p_win_p2 阈值层映射仍消费。)

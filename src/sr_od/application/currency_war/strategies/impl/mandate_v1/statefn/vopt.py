@@ -1,11 +1,7 @@
-"""V_opt / V_slot / V_comp / ΔP̂ / ΔV_streak 等派生价值量(含 M6 档匹配/
-gap_depth 谓词与 refund_full_star_ok 星级纪律共享谓词)。
-
-档匹配谓词与 V_comp 表生成在本模块单一源——M6(mandate 侧)与
-stockpile_buy(criteria 侧)同源消费,防分支①旁路误拆 M6 买入口。
-V_opt 消费处金可行性截断:逐格取值时现检可支金,金不足以执行
-该格通道下界(当前刷)的格退 A7 下界——缺截断 ⇒ V_opt
-系统性高估 ⇒ E_rev 豁免偏松。
+"""V_opt / V_slot / V_comp / ΔP̂ / ΔV_streak 等派生价值量(含 M6 档匹配
+与 refund_full_star_ok 星级纪律共享谓词)。
+V_opt 消费处金可行性截断:逐格取值时现检可支金,金不足以执行该格
+通道下界(当前刷)的格退 A7 下界——缺截断 ⇒ V_opt 系统性高估。
 """
 from __future__ import annotations
 
@@ -21,8 +17,8 @@ from sr_od.application.currency_war.kernel.cw_economy import (
     sell_refund,
 )
 
-#: 凑息/搜牌场景缺省 (k_need, j_owned)(目标件差 2 张带
-#: 1-4费 (3,1)/5费 (9,7);场景参数,非拟合)
+# : 凑息/搜牌场景的缺省 (k_need, j_owned):1-4 费 (3,1)/5 费 (9,7),均差 2 张;
+# : 场景参数,非拟合值。
 SCEN_KJ: dict[int, tuple[int, int]] = {1: (3, 1), 2: (3, 1), 3: (3, 1),
                                        4: (3, 1), 5: (9, 7)}
 #: DP 内连胜数上限(表饱和于 6,12 足够)
@@ -70,10 +66,7 @@ def _p_shop_cached(level: int, cost: int, j: int, taken_c: int) -> float:
 
 def v_slot(bench_free: int, blocked_net_evs: list[float]) -> float:
     """V_slot(bench 槽价):有空槽=0;free≤1 = max 被阻断动作净 EV。
-
-    合成完备购不入阻断集;标定后组装规格=逐阻断动作按该动作目标
-    卡落位格取该消费位端点后取 max(
-    端点注入随标定批,本函数收净 EV 列表)。"""
+    合成完备购不入阻断集;本函数收净 EV 列表,端点组装在调用方。"""
     if bench_free > 1:
         return 0.0
     return max(blocked_net_evs, default=0.0)
@@ -83,10 +76,8 @@ def v_comp_marginal(cost: int, level: int, taken: int = 0,
                     scen: tuple[int, int] | None = None,
                     refresh_cost: int = 2) -> float:
     """第 taken+1 张同费杂牌的边际压缩价值 Δ金(交叉核对基准)。
-
-    = (E[refreshes](taken) − E[refreshes](taken+1)) × c_eff(条件值:窗口
-    全程付费刷);E 走 expected_refreshes 精确超几何 DP。
-    线性律失效边界:仿射性在非目标池近耗尽(≳90%)处失效,带外禁外推。"""
+    公式 = (E[refreshes](taken) − E[refreshes](taken+1)) × c_eff(条件值:窗口全程付费刷)。
+    E 走 expected_refreshes 精确超几何 DP。仿射性在非目标池近耗尽(≳90%)处失效,带外禁外推。"""
     k, j = scen if scen is not None else SCEN_KJ[cost]
     p = refresh_prob(level, cost)
     if p <= 0:
@@ -100,9 +91,8 @@ def v_comp_marginal(cost: int, level: int, taken: int = 0,
 
 def v_comp_table(levels: tuple[int, ...] = (4, 5, 6, 7, 8, 9, 10),
                  refresh_cost: int = 2) -> dict[int, dict[int, float]]:
-    """V_comp 边际压缩价值二维表(费用档×等级;文档表=誊录,
-    本生成器=单一源)。resolved 池突变(v_c/a_c 变)下整体重生成
-    (01_math_framework §3.4 #1 池构成族接入调用)。"""
+    """V_comp 边际压缩价值二维表(费用档×等级)生成器,文档表由本表誊录。
+    resolved 池突变(v_c/a_c 变)下整体重生成。"""
     table: dict[int, dict[int, float]] = {}
     for cost in (1, 2, 3, 4, 5):
         row: dict[int, float] = {}
@@ -115,8 +105,7 @@ def v_comp_table(levels: tuple[int, ...] = (4, 5, 6, 7, 8, 9, 10),
 
 
 def tier_match(card_cost: int, t_search: frozenset[int]) -> bool:
-    """M6 档匹配谓词(目标档匹配=必要条件,跨档购零
-    压缩系模型结构事实)。M6 侧与 stockpile_buy 侧全适用范围同源消费。"""
+    """M6 档匹配谓词:目标档匹配 = 必要条件,跨档购零压缩(模型结构事实)。"""
     return card_cost in t_search
 
 
@@ -127,25 +116,21 @@ def gap_depth(k_need: int, j_owned: int) -> int:
 
 def refund_full_star_ok(star: int, cost: int) -> bool:
     """星级纪律共享谓词:= 1★ ∧ sell_refund 全额可退(注册表直读)。
-    档匹配发出谓词 = 档匹配 ∧ 本谓词(M6 侧与 stockpile_buy 侧同源消费,
-    禁动作发出点内联星级判断)。"""
+    档匹配发出谓词 = 档匹配 ∧ 本谓词;禁在动作发出点内联星级判断。"""
     return star == 1 and sell_refund(star, cost) == cost
 
 
 def p_complete(missing: list[tuple[int, float]], refreshes: int) -> float:
-    """P̂(集齐|H,B) = Π Binomial 尾(闭式带;01_math_framework §2「ΔP̂」行)。
-
-    missing = [(该卡还差张数 m_i,单格命中概率 q_i)];B(refreshes)=付费
-    刷次数。阈值边际 ≥8-10pp 时闭式可用,深缺口走精确 DP(判据层消费时
-    按带声明选路;+8pp 乐观偏差已带内声明,01_math_framework §3.2)。"""
+    """P̂(集齐|H,B) = Π Binomial 尾(闭式带)。
+    missing = [(该卡还差张数 m_i,单格命中概率 q_i)];B(refreshes) = 付费刷次数。
+    阈值边际 ≥8-10pp 时闭式可用,深缺口走精确 DP;+8pp 乐观偏差已带内声明。"""
     prod = 1.0
     for m, q in missing:
         if q <= 0:
             return 0.0
-        # P(命中 ≥ m) = 1 − Σ_{x<m} C(n,x) q^x (1−q)^(n−x)(闭式带的
-        # 尾概率式;求和域开区间 [0, m−1]——含 x=m 项即算成 P(≥m+1),
-        # 边界系统性左移一档,IMPL_ADV_R200 症1 勘误)。
-        # 边界 m>refreshes:B(n) 支撑 [0,n] ⇒ P(≥m)=0(乘零短路)。
+        # P(命中 ≥ m) = 1 − Σ_{x<m} C(n,x) q^x (1−q)^(n−x);求和域开区间 [0, m−1],
+        # 误含 x=m 项会算成 P(≥m+1),边界左移一档。
+        # 边界 m>refreshes:二项支撑 [0,n] ⇒ P(≥m)=0。
         if m > refreshes:
             return 0.0
         tail = 1.0 - sum(
@@ -194,9 +179,7 @@ def _streak_v_table(rounds: int, p: float, loss: int) -> list[list[float]]:
 
 def delta_v_streak(s: int, rounds: int, delta_p: float, p: float,
                    loss: int = LOSS_GOLD_BY_NODE['battle']) -> float:
-    """ΔV_streak = 引擎口径 DP 两次求值相减(01_math_framework §2「ΔV_streak」行;
-    d_eng(s+1)−d_eng(s) 的胜转移增量 × Δp 换算;换算 Δp 带 CI 系消费方
-    职责,01_math_framework §3.3 #10)。"""
+    """ΔV_streak = 引擎口径 DP 两次求值相减的胜转移增量;Δp 自带 CI 的换算由消费方负责。"""
     v_win = _streak_v_table(rounds, min(1.0, p + delta_p), loss)
     v_base = _streak_v_table(rounds, p, loss)
     return v_win[min(s + 1, _SMAX)][0] - v_base[min(s + 1, _SMAX)][0]

@@ -1,35 +1,8 @@
-"""商店单动作动作 op 集(/10;flow 实施批)。
-
-动作基类单方法(execute;原 execute+project 两方法契约
-的 project 半已删—— 纯规则路线裁定(用户):策略与实机
-操作链零 simulate 前瞻消费,期望态推进改走状态容器逻辑态直写
-(上报函数族单点,kernel/cw_action_report;
-kernel 规则单一源,与序列驱动器同形;写语义由投影测试钉
-(测试 M1,cw_action_report/test_<动作>.py 按被测方法拆分;守卫
-测试 = 本文件镜像 test_cw_shop_action_ops.py)):
-
-- ``execute(env)``:机械执行(点击/拖拽;op 框架既有的重试/等待语义
-  在此层),无判断。
-
-**知识缺口申报(边界注;merge_mechanics 通篇未载)**:
-非满栏常态时合成槽位买的一击张数无 research 记载——本实现取保守假设
-**一击一张**(kernel 规则面同判:常态单击单张,满栏例外按 merge_buy_k
-一击多张),规则模型误差由入口
-对账兜底(下一画面入口观察 = 事实重建,决策 8)。实机冻结解除后补档
-验证:验证未过则该买面升格为终结 op(原 fallback 载体 CompTransactionOp 已随 unified-action-factory  R3 删除,终结语义收敛于 CwActionRefreshShopParam/CwActionCloseShopParam)。
-
-守卫断言(决策 9):执行侧检查 = 防 bug 路栏非控制流分支,非法返回 =
-策略器 bug 响亮暴露——``guard_proposal_vs_expected``(提案动作的对象在
-期望态中存在且未被消费,防策略器算术 bug)。原 ``guard_expected_vs_
-tracked``(期望态 vs tracked 双账交叉核对)已停用(用户裁定·对账
-归属原则:对账 = 观察 vs 逻辑的双态比对,唯一合法时点 = 画面 op 上报
-观察数据进入 game state 的观察边界,由 kernel cw_reconcile 执行;规则
-文本 = screens/op-layer.md §1.3)——逻辑态建模 bug 的检出归观察边界
-reconcile 纠漂暴露(以实际观察为准),op 层不再做双态比对。
-
-执行侧零观测(action_ops §1 动作 op 无论执行前后不做观察识别
-——机械执行 + 上报动作事实;画面事实的真值与对账归观察侧 reconcile,
-证据职能 = 下一入口观察)。
+"""商店单动作 op 集。动作 op 单方法 execute(env):机械执行(点击/拖拽),无判断;
+op 框架的重试/等待语义在这一层。
+非满栏常态下合成槽位买的一击张数无 research 记载,本实现保守取一击一张
+(满栏例外按 merge_buy_k 一击多张),误差由下一入口的观察对账兜底。
+动作 op 执行前后不做观察识别:机械执行 + 上报动作事实;双态对账归 kernel cw_reconcile,op 层不做。
 """
 from __future__ import annotations
 
@@ -51,17 +24,12 @@ if TYPE_CHECKING:
     from sr_od.operations.sr_operation import SrOperation  # noqa: F401
 
 
-# ---------------------------------------------------------------------------
-# 访问账本与执行环境
-# ---------------------------------------------------------------------------
+# ===== 访问账本与执行环境 =====
 
 @dataclass
 class ShopVisitLedger:
-    """商店访问执行账(旧访问循环闭包计数器的具名化)。
-
-    消费面 = 执行回执 detail 汇总串与上报 executed 计数单一源
-    (``total_buy``/``total_xp_buy``/``total_refresh``;编排侧 zero-consume
-    分键同读此处)。
+    """商店访问执行账:各计数是执行回执 detail 汇总串与上报 executed 计数的唯一来源
+    (total_buy/total_xp_buy/total_refresh;编排侧分键同读此处)。
     """
 
     total_buy: int = 0
@@ -76,12 +44,8 @@ class ShopVisitLedger:
 
 @dataclass
 class ShopExecEnv:
-    """动作 op 执行环境(画面 op 注入;动作 op 不自持画面层状态)。
-
-    ``executor`` = 备战域共用词表动作 op(``CwActionSellBenchOp``/
-    ``CwActionLevelUpOp`` 等,体内经 ``env.executor`` 消费 ``_ctx``/``_op``)
-    在商店域的执行器端口适配(商店执行链端口接入调用;None = 端口未注入,
-    该族动作发出即 AttributeError 响亮暴露)。
+    """动作 op 执行环境(画面 op 注入,动作 op 不自持画面层状态)。
+    executor 为 None = 执行器端口未注入,该族动作发出即 AttributeError。
     """
 
     op: SrOperation
@@ -91,24 +55,16 @@ class ShopExecEnv:
     level_btn: Point
     refresh_btn: Point
     ledger: ShopVisitLedger
-    # 当前期望态(波 4 结构化,设计件 §2.4-2:执行侧读点改状态容器单例
-    # game_state_of(match.session);满栏 k 计等消费经席位/payload 读口)
+    # 当前期望态:执行侧经状态容器单例 game_state_of(match.session) 读。
     state: GameState
     executor: ShopActionExecutor | None = None
 
 
 class ShopActionExecutor:
-    """商店域动作执行器端口适配(商店执行链端口接入调用)。
-
-    备战域动作 op 经 ``env.executor`` 消费的最小端口面 = ``_ctx``
-    (SrContext)/``_op``(宿主画面 op:拖拽原语/光标 parking 经其取
-    controller);商店域以宿主商店画面 op 适配该端口(备战域同端口 =
-    ``PrepActionExecutor``,prep_actions.py 备战 runner 包络)。
-
-    ``screen_name`` = 域坐标权威画面:备战域共用词表动作的 area 读
-    (备战栏/出售区/购买经验按钮)在商店域必须解析到商店开画面档
-    (该档自备同名 area,坐标地基单一源 = 本域画面档);备战 runner
-    无本属性,消费点 getattr 缺省回落备战画面。
+    """商店域动作执行器端口适配。
+    最小端口面 = _ctx(SrContext) / _op(宿主画面 op:拖拽原语与光标 parking 经其取 controller)。
+    screen_name = 域坐标权威画面:备战域共用动作的 area 读(备战栏/出售区/购买经验按钮)
+    在商店域必须解析到商店画面档;备战 runner 无本属性,消费点 getattr 缺省回落备战画面。
     """
 
     def __init__(self, op: SrOperation, ctx: SrContext) -> None:
@@ -125,25 +81,16 @@ def _plane_of(state: GameState) -> int:
     return plane_of(state)
 
 
-# ---------------------------------------------------------------------------
-# 守卫断言(决策 9:防 bug 路栏,非法 = 响亮暴露)
-# ---------------------------------------------------------------------------
+# ===== 守卫断言 =====
 
 def guard_proposal_vs_expected(action: Action, state: GameState) -> None:
-    """proposal-vs-expected 断言(§守卫两属 (i))。
-
-    提案动作引用的对象在期望态中确实存在且未被消费——防策略器算术 bug
-    (单动作循环下期望态每动作后即更新,此属天然成立;断言炸出 = 策略器
-    bug,禁静默跳过)。覆盖面:CwActionSellBenchParam 的槽位占用与 expect 名一致性;
-    CwActionBuyCardParam 的 expect 非空时,所指向槽里现在的牌名 = expect(过期提案
-    = 刷新后仍按旧帧买,槽里已换成别的牌,炸出;expect 为空 = 调用方不校验)。
+    """防策略器算术 bug 的守卫断言:提案动作引用的对象在期望态中存在且未被消费,
+    断言炸出 = 策略器 bug,禁静默跳过。CwActionSellBenchParam 校验槽位占用与 expect 名一致;
+    CwActionBuyCardParam 的 expect 非空时校验槽里现在的牌名 = expect(expect 为空 = 不校验)。
     """
-    # 状态容器读口在函数顶导入:函数体内任何位置的 import 语句都会
-    # 把名字绑定为全函数局部变量——曾放 CwActionBuyCardParam 分支内,CwActionSellBenchParam 分支
-    # 未执行该 import 即引用,UnboundLocalError(实机案例:
-    # r2 席满卖人决策被守卫自身炸掉,触发买空店重进崩溃循环)。
-    # P4 状态容器形:席位域 = BenchView.slots(BenchSlot),身份经 bench_slot_unit
-    # 解包读口取(动作 slot = 备战栏 1 基槽号 1-9,对应 BenchView.slots[slot - 1])。
+    # 状态容器读口必须在函数顶导入:分支内 import 会把名字绑定为全函数局部变量,
+    # 未执行该分支就引用会 UnboundLocalError。
+    # 席位域 = BenchView.slots(BenchSlot),身份经 bench_slot_unit 解包;动作 slot = 备战栏 1 基槽号,对应 slots[slot - 1]。
     from sr_od.application.currency_war.kernel.cw_exec_state import (
         bench_slot_unit,
     )
@@ -183,8 +130,5 @@ def guard_proposal_vs_expected(action: Action, state: GameState) -> None:
                 '(策略器 bug:跨代际提案)')
 
 
-# 商店单动作 op 族住动作文件:动作 op = CwActionXxxOp(SrOperation,
-# 换壳;原 ActionOp ABC 随动作 op 重组停用)。六动作 = 各自
-# cw_<action>_action.py;词表→op 工厂 = cw_action_registry.py(单一注册
-# 表)。本文件 = 账本+守卫+执行支撑(ShopExecEnv/ShopVisitLedger 单一源;
-# ShopExecEnv 为 op 构造的域执行环境结构化包,起构造时传入)。
+# 商店单动作 op 各住 cw_<action>_action.py;词表→op 工厂 = cw_action_registry.py。
+# 本文件 = 账本 + 守卫 + 执行支撑:ShopExecEnv(op 构造时传入的域执行环境结构化包)与 ShopVisitLedger 定义在此。
