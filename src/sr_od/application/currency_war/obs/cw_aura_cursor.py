@@ -57,10 +57,6 @@ def find_aura_cursor(screen: MatLike, rect: Rect) -> tuple[float, int, int] | No
     """纯 CV 核心:光标带内 TM 匹配 → (score, cx, cy) | None(离线可测,无 ctx 依赖)。
     cx/cy = 匹配中心(1080p 绝对坐标,槽位映射消费,非点击点)。
     通道口径:输入 ``screen`` 为 RGB 三通道帧(框架截图口径),不产出图像。
-
-    Args:
-        screen: 备战画面截图。
-        rect: 搜索带(画面档「标识-主角光环光标」pc_rect)。
     """
     tm = _get_marker_gray()
     if tm is None:
@@ -79,13 +75,8 @@ def find_aura_cursor(screen: MatLike, rect: Rect) -> tuple[float, int, int] | No
 
 def map_aura_x_to_slot(cx: int, slot_rects: list[Rect]) -> int | None:
     """光标命中中心 x → 前排物理槽号(纯函数,离线可测)。
-
-    Args:
-        cx: TM 命中中心 x(1080p 绝对坐标)。
-        slot_rects: 前排槽域 rect 列表(建档「前排-N」升序,下标 = 槽号-1)。
-
-    Returns:
-        槽号 1 基;cx 落在全部槽域之外 = None(读链漂移信号,宁缺勿造)。
+    slot_rects: 前排槽域 rect 列表(建档「前排-N」升序,下标 = 槽号-1)。
+    返回槽号 1 基;cx 落在全部槽域之外 = None(读链漂移信号,宁缺勿造)。
     """
     for i, r in enumerate(slot_rects):
         if r.x1 <= cx <= r.x2:

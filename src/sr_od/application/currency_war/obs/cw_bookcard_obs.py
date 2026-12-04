@@ -39,15 +39,11 @@ FACTION_LCS_AMBIGUITY_MARGIN: float = 0.15
 
 @dataclass
 class BookcardFrameReading:
-    """星徽秘典弹窗一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
-
-    Attributes:
-        raw_cards: 全屏 OCR 读到的卡 ``[(画面上的原样名, x 中心)]``,左 → 右;一张都没读到 = 空表。
-        cards: 过完标准化门的卡 ``[(阵营规范名, x 中心)]``,与 ``raw_cards`` 同序。
-            任一张纠不回 / 多张归到同一个名字 = 空表(整帧观察失败,看 ``standardize_failed``)。
-        points: 各卡的点击点 ``(x, y)``,与 ``cards`` 同序等长;x = OCR 读到的卡名中心,
-            y = x 最近那张「星徽卡-N」的建档中心。任一「星徽卡-N」区域没建档 = None(看
-            ``cards_missing``,一张卡都没读到时也报);标准化失败时是空表(不与缺档混淆)。
+    """星徽秘典弹窗一帧的读数(认一遍的产物);坐标是 1920×1080 画面上的像素。
+    raw_cards: 全屏 OCR 读到的卡 [(画面上的原样名, x 中心)],左 → 右;一张都没读到 = 空表。
+    cards: 过完标准化门的卡 [(阵营规范名, x 中心)],与 raw_cards 同序;
+    任一张纠不回 / 多张归到同一个名字 = 空表(整帧观察失败,看 standardize_failed)。
+    points: 各卡点击点 (x, y) 与 cards 同序等长;任一「星徽卡-N」没建档 = None(看 cards_missing),标准化失败时为空表。
     """
 
     raw_cards: list[tuple[str, int]] = field(default_factory=list)
@@ -82,12 +78,9 @@ def read_card_factions(ctx: SrContext, screen: MatLike) -> list[tuple[str, int]]
 
 
 def standardize_faction(name: str) -> str:
-    """观察标准化门:画面上的阵营名 → 羁绊注册表规范名。
-
-    两段转换:①精确命中 ``trait_by_name``;②不中再 LCS 相似
-    (阈值 :data:`FACTION_LCS_THRESHOLD` ∧ 最高分与次高分差 ≥ :data:`FACTION_LCS_AMBIGUITY_MARGIN`
-    ——分差过近 = 注册表内歧义不可分辨,禁直接取最高分)。两段皆不中或歧义 = 转换失败,返回 ''。
-    只剥首尾空白(读链已做),内部空白不剥:注册表名无空格,带内部空格的读数走 LCS 按分数判。
+    """观察标准化门:画面上的阵营名 → 羁绊注册表规范名。两段转换:①精确命中 trait_by_name;
+    ②不中再 LCS 相似(阈值 FACTION_LCS_THRESHOLD ∧ 最高分与次高分差 ≥ FACTION_LCS_AMBIGUITY_MARGIN,
+    分差过近 = 注册表内歧义不可分辨,禁直接取最高分);两段皆不中或歧义 = 转换失败,返回 ''。
     """
     word = (name or '').strip()
     if not word:
@@ -124,10 +117,8 @@ def resolve_option_points(ctx: SrContext, cards: list[tuple[str, int]]
 
 def read_bookcard_frame(ctx: SrContext, screen: MatLike) -> BookcardFrameReading:
     """认一遍:从一张星徽秘典弹窗截图读出全部读数。
-
-    不点击、不截图、不写状态——写状态在 ``observe_bookcard_screen``。
-    全屏 OCR 读卡名,每张过标准化门;任一张转换失败 / 多张归到同一个名字 = ``cards`` 置空表
-    (``standardize_failed``;调用方据此零写零上报)。点击点在这一帧一次解出。
+    不点击、不截图、不写状态——写状态在 observe_bookcard_screen。
+    任一张转换失败 / 多张归到同一个名字 = cards 置空表(standardize_failed;调用方据此零写零上报)。
     """
     raw = read_card_factions(ctx, screen)
     resolved: list[tuple[str, int]] = []

@@ -52,13 +52,11 @@ EQUIP_LCS_AMBIGUITY_MARGIN: float = 0.15
 
 @dataclass
 class BoxPickFrameReading:
-    """武装箱选择一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
-
-    Attributes:
-        raw_cards: 区域 OCR 读到的卡 ``[(画面上的原样名, x 中心)]``,左 → 右;一张都没读到 = 空表。
-        cards: 过完标准化门的卡 ``[(装备规范名, x 中心)]``,与 ``raw_cards`` 同序(重复名合法)。
-            任一张纠不回 = 空表(整帧观察失败,看 ``standardize_failed``)。
-        points: 各卡的点击点 ``(x, CARD_Y)``,与 ``cards`` 同序等长。
+    """武装箱选择一帧的读数(认一遍的产物);坐标是 1920×1080 画面上的像素。
+    raw_cards: 区域 OCR 读到的卡 [(画面上的原样名, x 中心)],左 → 右;一张都没读到 = 空表。
+    cards: 过完标准化门的卡 [(装备规范名, x 中心)],与 raw_cards 同序(重复名合法);
+    任一张纠不回 = 空表(整帧观察失败,看 standardize_failed)。
+    points: 各卡的点击点 (x, CARD_Y),与 cards 同序等长。
     """
 
     raw_cards: list[tuple[str, int]] = field(default_factory=list)
@@ -93,11 +91,9 @@ def read_card_names(ctx: SrContext, screen: MatLike) -> list[tuple[str, int]]:
 
 
 def standardize_equip_name(name: str) -> str:
-    """观察标准化门:画面上的装备名 → 装备注册表规范名。
-
-    两段转换:①``normalize_registry_equip_name``(注册表分层归一单一源)精确命中;②不中再 LCS 相似
-    (阈值 :data:`EQUIP_LCS_THRESHOLD` ∧ 最高分与次高分差 ≥ :data:`EQUIP_LCS_AMBIGUITY_MARGIN`
-    ——分差过近 = 注册表内歧义不可分辨,禁直接取最高分)。两段皆不中或歧义 = 转换失败,返回 ''。
+    """观察标准化门:画面上的装备名 → 装备注册表规范名。两段转换:①normalize_registry_equip_name 精确命中;
+    ②不中再 LCS 相似(阈值 EQUIP_LCS_THRESHOLD ∧ 最高分与次高分差 ≥ EQUIP_LCS_AMBIGUITY_MARGIN,
+    分差过近 = 注册表内歧义不可分辨,禁直接取最高分);两段皆不中或歧义 = 转换失败,返回 ''。
     """
     canon = normalize_registry_equip_name(name)
     if canon in EQUIPMENT_ROSTER:
@@ -110,10 +106,8 @@ def standardize_equip_name(name: str) -> str:
 
 def read_box_pick_frame(ctx: SrContext, screen: MatLike) -> BoxPickFrameReading:
     """认一遍:从一张武装箱选择截图读出全部读数。
-
-    不点击、不截图、不写状态——写状态在 ``observe_box_pick_screen``。
-    区域 OCR 读卡名,每张过标准化门;任一张转换失败 = ``cards`` 置空表(``standardize_failed``;
-    调用方据此零写零上报)。点击点在这一帧一次解出。
+    不点击、不截图、不写状态——写状态在 observe_box_pick_screen。
+    区域 OCR 读卡名,每张过标准化门;任一张转换失败 = cards 置空表(standardize_failed;调用方据此零写零上报)。
     """
     raw = read_card_names(ctx, screen)
     resolved: list[tuple[str, int]] = []

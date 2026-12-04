@@ -261,20 +261,11 @@ class CwActionPickEventParam:
 
 @dataclass
 class CwActionSellDeployedParam:
-    """卖场上单位(deployed 生命周期开口;不再'只增不减')。
-    [坐标系] ``(row, slot)`` 排内 1 基画面物理槽位:``row ∈ {'front', 'back'}``,
-    ``slot`` 为排内 1 基槽号(前排 1-4 / 后排 1-N,N 随 ``back_capacity_of``
-    动态 6-9,扩格帧后排 7-9 可直卖;空槽 None,卖出置 None 不移位)。
-    [索引/坐标定义]
-    - row: 坐标系 = 上阵排别('front' 前排 / 'back' 后排,画面物理排);
-      取值时机 = 生成期=执行期恒稳。
-    - slot: 坐标系 = 排内画面物理槽位 1 基(front 1-4 / back 1-N,对应
-      DeployedView 子表 ``front_slots[slot - 1]`` / ``back_slots[slot - 1]``);
-      取值时机 = 生成期=执行期恒稳(槽位表恒稳,卖出置 None 不移位)。
-    - back_slot_count: 坐标系 = 后排槽位画面物理总数 n(值域 6-9 =
-      obs.cw_back_layout._LAYOUT_PREFIX 键域);取值时机 = 生成期快照
-      (发出点 ``back_capacity_of(gs)`` 现读);不传时动作 op 取对局状态
-      ``back_layout`` 的观察值,没有观察值带原因失败;row == 'front'(前排域)时忽略。
+    """卖场上单位(deployed 生命周期开口)。[索引/坐标定义]
+    row: 上阵排别 'front'/'back' 画面物理排,生成期=执行期恒稳。
+    slot: 排内 1 基画面物理槽位(front 1-4 / back 1-N 随 back_capacity_of 动态 6-9,扩格帧后排 7-9 可直卖;
+    空槽 None,卖出置 None 不移位)。
+    back_slot_count: 后排槽位画面物理总数(6-9),生成期快照(发出点 back_capacity_of 现读);不传时动作 op 取对局状态 back_layout 的观察值,没有观察值带原因失败。
     """
     row: str
     # [索引定义] 上阵排别('front' 前排 / 'back' 后排,画面物理排);生成期=执行期恒稳(卖出置 None 不移位)。
@@ -300,22 +291,11 @@ class CwActionSellDeployedParam:
 
 @dataclass
 class CwActionMoveUnitParam:
-    """统一拖动(全域移动:front/back/bench 任意源 → 任意目标);拖拽语义全域统一 =
-    游戏规则:目标空 = 放置,有角色 = 交换。
-    [坐标系] 四元组 ``(src_domain, src_slot, dst_domain, dst_slot)``,域 ∈
-    {'front','back','bench'};三域一律 1 基画面物理槽位:front 1-4 / back 1-N
-    动态(N = ``back_capacity_of`` 现值 6-9)/ bench 1-9。越界 = fail-closed 拒发。
-    能力全集:上场 / 换人 / 纯下场 / 排错修正 / 备战席内部挪位。
-    ``faction`` 不入动作字段:上报侧从状态容器槽位表现读派生(阵营不落字段,
-    羁绊计数 ``GameState.board`` 读时按上阵行现算)。
-    [索引/坐标定义]
-    - src_slot/dst_slot: 坐标系 = 三域一律 1 基画面物理槽位(front 1-4 /
-      back 1-N 动态 / bench 1-9,对应状态容器槽位表 ``slot - 1``;取值时机 =
-      生成期=执行期,槽位表恒稳——卖出/移位置 None/empty 不移位)。
-    - back_slot_count: 坐标系 = 后排槽位画面物理总数 n(值域 6-9 =
-      obs.cw_back_layout._LAYOUT_PREFIX 键域);取值时机 = 生成期快照
-      (发出点 back_capacity_of(gs) 现读);不传时动作 op 取对局状态
-      ``back_layout`` 的观察值,没有观察值带原因失败;src/dst 域均非 back 时忽略。
+    """统一拖动(全域移动:front/back/bench 任意源 → 任意目标);拖拽语义 = 目标空 = 放置,有角色 = 交换,越界 = fail-closed 拒发。
+    [索引/坐标定义] src_slot/dst_slot: 三域一律 1 基画面物理槽位(front 1-4 / back 1-N 动态 / bench 1-9,
+    对应状态容器槽位表 slot-1;生成期=执行期恒稳,卖出/移位置 None/empty 不移位)。
+    back_slot_count: 后排槽位画面物理总数(6-9),生成期快照(back_capacity_of 现读);不传时动作 op 取
+    对局状态 back_layout 的观察值,没有观察值带原因失败。
     """
     src_domain: str
     # 源域('front'|'back'|'bench')
@@ -392,16 +372,11 @@ class CwActionCollectOreParam:
 
 @dataclass
 class CwActionSynthesisConfirmParam:
-    """确认合成(点合成确认浮层上的 ✓ 一次;浮层收起,合成产物入库)。
-    浮层是备战画面的子态:框架在装备栏内找到成对的 ✕/✓,把按钮中心写进
-    状态容器 ``synthesis_overlay``。本动作只按坐标点一下,不读屏、不验证;
-    终结动作——点击没生效时下一帧仍读到浮层,会再进一次这个动作。
-    [索引/坐标定义]
-    - cx/cy: 坐标系 = 1080p 全局像素(✓ 按钮中心);取值时机 = 观察帧现读
-      (框架跑局 = 状态容器 ``synthesis_overlay`` 的 ``ok_xy``,由观察上报写入;
-      MCP 直接调用 = 当帧 extras 的 ``synthesis_overlay.ok_xy``,读完即用);
-      写入端 = 观察上报(策略器不自算坐标)。op 只守卫坐标非负且在画面内,
-      不做落点前校验。
+    """确认合成(点合成确认浮层上的 ✓ 一次;浮层收起,合成产物入库);本动作只按坐标点一下,不读屏、不验证;
+    终结动作——点击没生效时下一帧仍读到浮层,会再进一次这个动作。[索引/坐标定义]
+    cx/cy: 坐标系 = 1080p 全局像素(✓ 按钮中心);取值时机 = 观察帧现读(框架跑局 = 状态容器
+    synthesis_overlay 的 ok_xy,由观察上报写入;MCP 直接调用 = 当帧 extras 的 synthesis_overlay.ok_xy,读完即用);
+    写入端 = 观察上报(策略器不自算坐标)。op 只守卫坐标非负且在画面内,不做落点前校验。
     """
     cx: int         # 1080p 点击点 x(✓ 按钮中心)
     cy: int         # 1080p 点击点 y(✓ 按钮中心)
@@ -436,14 +411,11 @@ class CwActionSynthesisCancelParam:
 
 @dataclass
 class CwActionOpenBoxParam:
-    """开简易武装箱(点「武装箱开启位-N」开启钮 → 弹武装箱四选一;弹窗期
-    箱仍占席,选完才离席)。
-    点完开启本动作即终结返回主循环,武装箱选择画面由外循环分发 ``CwScreenBoxPick`` 选卡。
-    slot 必填(None 语义已废除):缺 slot 键 = ``from_dict`` 构造面 TypeError;
-    显式传 null = op 守卫 AssertionError。
-    MCP 直调传参双口径任一:①当帧 extras ``bench.slots`` 中 kind='supply_box'
-    槽的下标 + 1;②当帧 extras ``armory_boxes`` 元素的 ``slot`` 字段直接传
-    (无需 +1,与口径①同一物理槽位号语义等价)。
+    """开简易武装箱(点「武装箱开启位-N」开启钮 → 弹武装箱四选一;弹窗期箱仍占席,选完才离席);
+    点完开启本动作即终结返回主循环,武装箱选择画面由外循环分发 CwScreenBoxPick 选卡。
+    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = op 守卫 AssertionError。
+    MCP 直调传参双口径任一:①当帧 extras bench.slots 中 kind='supply_box' 槽的下标 + 1;
+    ②当帧 extras armory_boxes 元素的 slot 字段直接传(无需 +1,与口径①同一物理槽位号语义等价)。
     """
     slot: int  # [索引定义] 备战栏画面物理槽位 1 基(area 序);取值时机 = 生成期快照,发出点按 bench kind='supply_box' 槽现算
     route_tag: str = field(default='', kw_only=True,
@@ -459,12 +431,9 @@ class CwActionOpenBoxParam:
 @dataclass
 class CwActionOpenTomeParam:
     """开秘密典籍(点槽一次即开:单击即弹星徽四选一;弹窗期典籍仍占席,选完才离席;
-    外循环分发 CwScreenBookcard 接管选卡)。
-    秘密典籍道具占备战席 1 槽(类补给箱);本动作只负责把典籍点开,选卡决策在
-    CwScreenBookcard。非终结动作(星徽四选一弹窗交回外循环分发)。
-    slot 必填(None 语义已废除):缺 slot 键 = ``from_dict`` 构造面 TypeError;
-    显式传 null = op 守卫 AssertionError。
-    MCP 直调传参 = 当帧 extras ``bench.slots`` 中 kind='tome' 槽的下标 + 1
+    外循环分发 CwScreenBookcard 接管选卡,非终结动作)。秘密典籍道具占备战席 1 槽(类补给箱)。
+    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = op 守卫 AssertionError。
+    MCP 直调传参 = 当帧 extras bench.slots 中 kind='tome' 槽的下标 + 1
     (注意与 OpenBox 的 kind='supply_box' 不同串)。
     """
     slot: int  # [索引定义] 备战栏画面物理槽位 1 基(area 序);取值时机 = 生成期快照,发出点按 bench kind='tome' 槽现算
@@ -480,12 +449,10 @@ class CwActionOpenTomeParam:
 
 @dataclass
 class CwActionOpenBookcardParam:
-    """开书册卡(点槽「开启」→ 弹专家邀请函五选一;开卡即腾席)。
-    书册卡 = 备战席占槽道具(与补给箱/秘密典籍并列第三件);选卡决策不在本执行链,
-    弹窗由外循环分发 ``CwScreenExpertInvite`` 选卡。终结动作(返回主循环重新观察)。
-    slot 必填(None 语义已废除):缺 slot 键 = ``from_dict`` 构造面 TypeError;
-    显式传 null = op 守卫 AssertionError。
-    MCP 直调传参 = 当帧 extras ``bench.slots`` 中 kind='bookcard' 槽的下标 + 1。
+    """开书册卡(点槽「开启」→ 弹专家邀请函五选一;开卡即腾席);书册卡 = 备战席占槽道具,
+    弹窗由外循环分发 CwScreenExpertInvite 选卡,本动作终结(返回主循环重新观察)。
+    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = op 守卫 AssertionError。
+    MCP 直调传参 = 当帧 extras bench.slots 中 kind='bookcard' 槽的下标 + 1。
     """
     slot: int  # [索引定义] 备战栏画面物理槽位 1 基(area 序);取值时机 = 生成期快照,发出点按 bench kind='bookcard' 槽现算
     route_tag: str = field(default='', kw_only=True,
@@ -512,25 +479,11 @@ def action_param_from_dict(cls, d: dict):
 
 @dataclass
 class CwActionWearEquipParam:
-    """穿装备(装备库 owned 件 → 目标角色物理槽位;显式起点坐标 + 半固定槽位,
-    op 机械面零读屏零定位)。
-    op 上报实际动过的坐标(src_cx/src_cy),kernel 记账层用坐标伴随域
-    gs.owned_equip_xy 反查出装备名再记账;名称字段零消费(纯日志);
-    反查不到 = 记账拒单(wear_item_xy_unresolved),拒单后禁止补拖。
-    [索引/坐标定义]
-    - src_cx/src_cy: 坐标系 = 1080p 全局像素(owned 装备条目格心);
-      取值时机 = 发出面决策帧的坐标伴随域快照(MCP 直调 = 当帧 analyze
-      extras.owned_equips 元素 cx/cy,读完即用);写入端 = 发出点(策略
-      mandate/entry 经 wear_param_steps_of,或直调方按当帧读数传)。
-      op 不做落点前校验(坐标新鲜度归调用方)。
-    - row: 'front'|'back'(画面物理排)。
-    - slot: 坐标系 = 排内画面物理槽位 1 基(前排 1-4 / 后排 1-N,非列表
-      下标);取值时机 = 生成期快照(计划步,pass 内恒稳);记账面兼目标
-      定位键(按 row/slot 反查槽现任单位,槽空 = 拒单)。
-    - back_slot_count: 坐标系 = 后排槽位画面物理总数 n(值域 6-9 =
-      obs.cw_back_layout._LAYOUT_PREFIX 键域);取值时机 = 生成期快照
-      (发出点 gs.back_layout 现读);不传时动作 op 取对局状态 ``back_layout``
-      的观察值,没有观察值带原因失败;row='front' 时忽略。
+    """穿装备(装备库 owned 件 → 目标角色物理槽位;显式起点坐标 + 半固定槽位,op 机械面零读屏零定位)。
+    op 上报实际动过的坐标(src_cx/src_cy),记账层按坐标伴随域 gs.owned_equip_xy 反查装备名记账,名称字段零消费(纯日志);
+    反查不到 = 记账拒单(wear_item_xy_unresolved),拒单后禁止补拖。[索引/坐标定义]
+    src_cx/src_cy: 1080p owned 装备条目格心,发出面决策帧坐标伴随域快照(MCP 直调 = 当帧 extras.owned_equips 元素 cx/cy,读完即用);
+    slot: 排内 1 基画面物理槽位(前排 1-4/后排 1-N 非列表下标),生成期快照,记账面兼目标定位键(槽空 = 拒单)。
     """
     src_cx: int         # 1080p 拖拽起点 x(owned 装备条目格心;兼记账反查键)
     src_cy: int         # 1080p 拖拽起点 y(owned 装备条目格心;兼记账反查键)
@@ -556,26 +509,11 @@ class CwActionWearEquipParam:
 
 @dataclass
 class CwActionFurnaceUseParam:
-    """冶金炉(双模式;动态坐标显式传(tool_cx/tool_cy 源;equip 模式另带
-    tgt_cx/tgt_cy 目标)+ row/slot 半固定(char 模式 + back_slot_count))。
-    kernel 记账层用坐标伴随域 gs.owned_equip_xy 按上报坐标反查内容记账,
-    名称字段零消费(纯日志);反查不到 = 记账拒单(源键 tool_xy_unresolved /
-    equip 目标键 tool_target_xy_unresolved),拒单后禁止补拖。
-    - target_kind='equip':拖装备 = 原地变异同类型随机(target = owned 目标件
-      格心 tgt_cx/tgt_cy)。
-    - target_kind='char':拖角色 = 全拆 + 每件变异随机(target = 角色槽位
-      ``row``/``slot``;变异面不走获得链不触发获得回调)。
-    [索引/坐标定义]
-    - tool_cx/tool_cy: 坐标系 = 1080p 全局像素 owned 工具条目格心;
-      取值时机 = 发出面决策帧的坐标伴随域快照(MCP 直调 = 当帧 analyze
-      extras.owned_equips 元素 cx/cy,读完即用);op 不做落点前校验。
-    - tgt_cx/tgt_cy: 同域 owned 目标件格心(equip 模式必填;0 = 未传哨兵,
-      op 守卫断言拒零值;与源同格 = 守卫断言拒)。
-    - row: 'front'|'back'(char 模式;画面物理排)。
-    - slot: 排内画面物理槽位 1 基(前排 1-4 / 后排 1-N;char 模式必填;
-      生成期快照,记账面兼目标定位键——按 row/slot 反查槽现任单位)。
-    - back_slot_count: 后排槽位画面物理总数 n(值域 6-9;不传时动作 op 取
-      对局状态 ``back_layout`` 的观察值,没有观察值带原因失败;front 行忽略)。
+    """冶金炉(双模式:动态坐标显式传 tool_cx/tool_cy 源,equip 模式另带 tgt_cx/tgt_cy 目标,char 模式带 row/slot + back_slot_count)。
+    记账层用坐标伴随域 gs.owned_equip_xy 按上报坐标反查内容记账,名称字段零消费(纯日志);
+    反查不到 = 记账拒单(源键 tool_xy_unresolved / equip 目标键 tool_target_xy_unresolved),拒单后禁止补拖。
+    target_kind='equip':拖装备 = 原地变异同类型随机;'char':拖角色 = 全拆 + 每件变异随机(变异面不走获得链不触发获得回调)。
+    [索引/坐标定义] tgt_cx/tgt_cy: 同域 owned 目标件格心,0 = 未传哨兵(op 守卫拒零值),与源同格 = 守卫拒;slot: 排内 1 基画面物理槽位。
     """
     target_kind: str    # 'equip' | 'char'(作用对象模式;值域封闭)
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
@@ -601,20 +539,11 @@ class CwActionFurnaceUseParam:
 
 @dataclass
 class CwActionPrivilegeCardUseParam:
-    """特权赋予卡(两条分支;参数面三分法 = 动态坐标显式传(tool_cx/tool_cy 源;
-    equip 模式另带 tgt_cx/tgt_cy 目标)+ row/slot 半固定(char 模式 + back_slot_count))。
+    """特权赋予卡(两条分支;动态坐标显式传 tool_cx/tool_cy 源,equip 模式另带 tgt_cx/tgt_cy 目标,
+    char 模式带 row/slot + back_slot_count;字段坐标定义同 CwActionFurnaceUseParam)。
     反查不到 = 记账拒单零写,拒单后禁止补拖(拒单码同 CwActionFurnaceUseParam 族)。
-    - target_kind='equip'(库存分支,现役执行分支):反查产物件名替换为对应·特权名
-      (映射 = ``cw_effect_inventory.privilege_counterpart``)。
-    - target_kind='char'(拖角色入账分支):不支持——上报侧收到 char 分支 =
-      零写留存证据(tool_privilege_worn_unsupported)。
-    [索引/坐标定义]
-    - tool_cx/tool_cy: 1080p owned 工具条目格心,发出面决策帧坐标伴随域快照
-      (同 CwActionFurnaceUseParam)。
-    - tgt_cx/tgt_cy: 同域 owned 目标件格心(equip 模式必填;0 = 未传哨兵,
-      op 守卫拒零;与源同格 = 守卫拒)。
-    - row/slot/back_slot_count: char 模式画面物理排槽位 1 基 + 后排档
-      (同 CwActionFurnaceUseParam)。
+    target_kind='equip'(库存分支,现役执行分支):反查产物件名替换为对应·特权名
+    (映射 = cw_effect_inventory.privilege_counterpart);'char'(拖角色入账分支)不支持——收到 char 分支 = 零写留存证据(tool_privilege_worn_unsupported)。
     """
     target_kind: str    # 'equip' | 'char'(值域封闭,同 CwActionFurnaceUseParam)
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
@@ -639,19 +568,11 @@ class CwActionPrivilegeCardUseParam:
 
 @dataclass
 class CwActionWrenchUseParam:
-    """拆装扳手(参数面三分法 = 动态坐标显式传(tool_cx/tool_cy 源)+ row/slot
-    半固定(+ back_slot_count)):target = 角色槽位(取下该角色全部穿戴,
-    装备归属面回区);工具消耗品 −1。上报 = 两笔 logic 合并写(equips 严格
-    移除工具 ∧ 追加穿戴件;行域穿戴清空)。
-    源键反查不到 = 记账拒单(tool_xy_unresolved),拒单后禁止补拖。
-    [索引/坐标定义]
-    - tool_cx/tool_cy: 1080p owned 工具条目格心,发出面决策帧坐标伴随域快照
-      (同 CwActionFurnaceUseParam)。
-    - row: 'front'|'back'(画面物理排)。
-    - slot: 排内画面物理槽位 1 基(前排 1-4 / 后排 1-N;生成期快照,
-      记账面兼目标定位键)。
-    - back_slot_count: 后排槽位画面物理总数 n(值域 6-9;不传时动作 op 取
-      对局状态 ``back_layout`` 的观察值,没有观察值带原因失败;front 行忽略)。
+    """拆装扳手(动态坐标显式传(tool_cx/tool_cy 源)+ row/slot 半固定(+ back_slot_count)):target = 角色槽位
+    (取下该角色全部穿戴,装备归属面回区);工具消耗品 −1。上报 = 两笔 logic 合并写
+    (equips 严格移除工具 ∧ 追加穿戴件;行域穿戴清空)。源键反查不到 = 记账拒单(tool_xy_unresolved),拒单后禁止补拖。
+    [索引/坐标定义] tool_cx/tool_cy 同 CwActionFurnaceUseParam;slot: 排内 1 基画面物理槽位(前排 1-4/后排 1-N),生成期快照,记账面兼目标定位键;
+    back_slot_count: 后排槽位画面物理总数(6-9);不传时动作 op 取对局状态 back_layout 的观察值,没有观察值带原因失败;front 行忽略。
     """
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
     tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
@@ -745,11 +666,9 @@ class CwActionPerfectProjectorUseParam:
 
 @dataclass
 class CwActionLuckyTokenUseParam:
-    """好运令牌(参数面三分法同 CwActionWrenchUseParam):拖到角色 →
-    从其推荐进阶装备中获得一件。
-    现役 fail-closed 永不进准入(``cw_equip_env.evaluate_tool_actions``
-    rc_missing 拒因已登记),动作发出点禁无判据发出;上报侧 = 零写留存证据
-    (tool_token_not_admitted 注记)。
+    """好运令牌(参数面三分法同 CwActionWrenchUseParam):拖到角色 → 从其推荐进阶装备中获得一件。
+    现役 fail-closed 永不进准入(cw_equip_env.evaluate_tool_actions rc_missing 拒因已登记),
+    动作发出点禁无判据发出;上报侧 = 零写留存证据(tool_token_not_admitted 注记)。
     [索引/坐标定义] 逐字段同 CwActionWrenchUseParam。
     """
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心)

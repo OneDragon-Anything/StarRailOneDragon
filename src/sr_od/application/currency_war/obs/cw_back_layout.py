@@ -265,10 +265,8 @@ def _plus_one_of_states(states: tuple[str, str] | None) -> bool | None:
 
 def cv_plus_one(screen: MatLike, xs: tuple[int, int]) -> bool | None:
     """画面信号:某一档最外侧两个格位在不在 → True / False / None。
-
-    True = 两端都有格子(卡或空台座);False = 两端都是背景;None = 一侧有格一侧没有,
-    或画面算不了。:func:`resolve_back_slots` 用它看「数字格数 + 1」那一档——召唤者
-    站前排还是后排,都能看到多出来的那一格。约 2 毫秒。
+    True = 两端都有格子(卡或空台座);False = 两端都是背景;None = 一侧有格一侧没有或画面算不了。
+    resolve_back_slots 用它看「数字格数 + 1」那一档:召唤者站前排还是后排都能看到多出来的那一格。
     """
     return _plus_one_of_states(_slot_states(screen, xs))
 
@@ -374,10 +372,8 @@ _FRONT_SUMMON_EXTRA: dict[str, int] = {
 
 def front_summon_extra(front_hits: list[tuple[int, Unit]] | None) -> int:
     """前排命中对 → 「多一格」的角色信号(每个在名单上的角色各算各的,累加)。
-
-    只看前排:调用方传的是前排命中对。名单见 :data:`_FRONT_SUMMON_EXTRA`;
-    空列表、None、名单外的角色都是 0。召唤者站后排的情况由画面信号
-    :func:`cv_plus_one` 补上。
+    名单见 _FRONT_SUMMON_EXTRA;空列表、None、名单外的角色都是 0。
+    只看前排;召唤者站后排的情况由画面信号 cv_plus_one 补上。
     """
     return sum(_FRONT_SUMMON_EXTRA.get(u.char_id, 0) for _s, u in (front_hits or []))
 
@@ -488,19 +484,9 @@ def resolve_back_slots(ctx: SrContext, screen: MatLike | None,
                        cap: int | None = None,
                        level_trusted: bool | None = None,
                        extra_slots: int = 0) -> dict:
-    """双通道对账全量解析(选档与钩子共用的判定源)→ dict:
-    - formula_raw/formula_n:公式裁决值(值域 {6..9};公式弃权帧 = None);
-    - cv_n:CV 实测格数(None = 不可判,语义 = 退公式);
-    - cv_readings:防抖重读序列(仅 CV 读出新格数时非 None);
-    - n_raw:对账后原始格数(不一致采 CV;未建档值保留原值供钩子判档;未知态帧 = None);
-    - n/prefix:运行值(未建档档 → 8 格超集;未知态帧 → None/'');
-    - cap/level/diff:读数快照;diff = cap − 等级,不带召唤物占格;
-    - extra_slots:调用方传入的角色信号原值;pic_extra:画面信号 True/False/None(None 成因多样,返回值不区分,分辨靠选档日志和留证行);
-    - unknown/frozen/unknown_streak:布局未知态三键——unknown = 本帧双弃权;frozen = 连续未知达 UNKNOWN_FREEZE_FRAMES(写类冻结止损);unknown_streak = 连续计数(任一已知帧清零)。
-    level_trusted 三态:False = level 未过可信门 → 公式通道弃权(CV 也不可判 → 双弃权进未知态);None = 调用方未声明 → 维持 diff=0 退 6 档基线;True = observed,参与仲裁。
-    :param extra_slots: 角色信号,调用方认完前排用 front_summon_extra 算出:召唤物占后排格、不进团队规模数字,公式只看上限和等级会少算一格;与画面信号 cv_plus_one 有任一个就加 1,加在封顶之后、再封顶 9;默认 0。上限/等级读不出、公式弃权、数字格数已是 9 这三种情况不看画面。
-    对账:一致 → 公式值;CV 不符 → 采 CV 值(画面事实>推导)+ note_channel_conflict 留证两值;CV None → 公式值兜底。
-    防抖:CV 读出未建档新格数(≠公式 且 ∉ 已建档档)单帧不行动——重读 2 次三次一致才采 CV 值;任一不一致 = 瞬态,退公式值 + 留证。
+    """双通道对账全量解析(公式 + CV,选档与钩子共用的判定源):一致采公式值,CV 不符采 CV 值
+    (画面事实>推导),CV None = 不可判退公式兜底。extra_slots = 角色信号(front_summon_extra 算出):
+    召唤物占后排格,公式只看上限和等级会少算一格,加 1 后再封顶 9。
     """
     global _unknown_streak
     pic_extra: bool | None = None
