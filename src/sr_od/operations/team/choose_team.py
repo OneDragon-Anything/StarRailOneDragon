@@ -47,9 +47,8 @@ class ChooseTeam(SrOperation):
         num_pos = self.get_all_num_pos(screen)
 
         if self.team_num not in num_pos:
-            # 正常情况应该识别到这么多数字
-            # 如果没有的话 可能会是别角色遮挡了 issue #522
-            # 先按间距推理补全数字的位置 点击后高亮了就能识别了
+            # 正常应能识别到全部数字;识别不全可能是被角色遮挡
+            # 先按间距推理补全数字位置,点击后高亮了就能识别
             if len(num_pos) < 7:
                 new_num_pos = self.infer_num_pos(num_pos)
                 if self.team_num in new_num_pos:
@@ -103,9 +102,6 @@ class ChooseTeam(SrOperation):
         mask1 = cv2.inRange(part, (250, 225, 185), (255, 235, 195))
         mask2 = cv2.inRange(part, (135, 135, 135), (165, 165, 165))
         mask = cv2.bitwise_or(mask1, mask2)
-        # cv2_utils.show_image(mask1, win_name='mask1')
-        # cv2_utils.show_image(mask2, win_name='mask2')
-        # cv2_utils.show_image(mask, win_name='get_all_num_pos', wait=0)
 
         to_ocr = cv2.bitwise_or(part, part, mask=mask)
         ocr_map = self.ctx.ocr.run_ocr(to_ocr)

@@ -19,11 +19,9 @@ from sr_od.sr_map.mini_map_info import MiniMapInfo
 
 def cal_little_map_pos(screen: MatLike) -> MiniMapPos:
     """
-    计算小地图的坐标
-    通过截取屏幕左上方部分 找出最大的圆圈 就是小地图。
+    计算小地图的坐标 通过截取屏幕左上方部分 找出最大的圆圈 就是小地图。
     部分场景无法准确识别 所以使用一次校准后续读取配置使用。
     最容易匹配地点在【空间站「黑塔」】【基座舱段】【接待中心】传送点
-    :param screen: 屏幕截图
     """
     # 左上角部分
     x, y = 0, 0
@@ -114,12 +112,7 @@ def get_arrow_mask(mm: MatLike):
 
 
 def analyse_arrow_and_angle(mini_map: MatLike):
-    """
-    在小地图上获取小箭头掩码和角度
-    没有性能问题
-    :param mini_map: 小地图图片
-    :return:
-    """
+    """在小地图上获取小箭头掩码和角度"""
     center_arrow_mask, arrow_mask = get_arrow_mask(mini_map)
     angle = mini_map_angle_alas.calculate(mini_map)
     return center_arrow_mask, arrow_mask, angle
@@ -135,11 +128,6 @@ def init_sp_mask_by_feature_match(ctx: SrContext, mm_info: MiniMapInfo,
     """
     在小地图上找到特殊点 使用特征匹配 每个模板最多只能找到一个
     特征点提取匹配、画掩码耗时都很少 主要花费在读模板 真实运行有缓存就没问题
-    :param ctx: 上下文
-    :param mm_info: 小地图信息
-    :param sp_types: 限定种类的特殊点
-    :param show: 是否展示结果
-    :return:
     """
     if mm_info.sp_mask is not None:
         return
@@ -192,10 +180,6 @@ def init_sp_mask_by_feature_match(ctx: SrContext, mm_info: MiniMapInfo,
                 rect1, rect2 = cv2_utils.get_overlap_rect(sp_mask, one_sp_mask, mr.x, mr.y)
                 sx_start, sy_start, sx_end, sy_end = rect1
                 tx_start, ty_start, tx_end, ty_end = rect2
-                # sp_mask[sy_start:sy_end, sx_start:sx_end] = cv2.bitwise_or(
-                #     sp_mask[sy_start:sy_end, sx_start:sx_end],
-                #     one_sp_mask[ty_start:ty_end, tx_start:tx_end]
-                # )
                 sp_mask[sy_start:sy_end, sx_start:sx_end] = 255
 
             if show:
@@ -223,13 +207,8 @@ def is_under_attack(mm: MatLike,
                     strict: bool = False,
                     show: bool = False) -> bool:
     """
-    根据小地图边缘 判断是否被锁定
-    红色色道应该有一个圆
-    约1ms
-    :param mm: 小地图截图
+    根据小地图边缘 判断是否被锁定 红色色道应该有一个圆 约1ms
     :param strict: 是否严格判断 只有红色的框认为是被锁定
-    :param show: debug用 显示中间结果图片
-    :return: 是否被锁定
     """
     w, h = mm.shape[1], mm.shape[0]
     cx, cy = w // 2, h // 2
@@ -433,7 +412,6 @@ def get_mini_map_radio_mask(mm: MatLike, angle: float = None, another_floor: boo
     else:  # 圆形兜底
         cv2.circle(radio_mask, center, radius, color, thickness)  # 画扇形
     radio_map = cv2.bitwise_and(mm, mm, mask=radio_mask)
-    # cv2_utils.show_image(radio_map, win_name='radio_map')
     # 当前层数的
     lower_color = np.array([45, 70, 70], dtype=np.uint8)
     upper_color = np.array([65, 130, 130], dtype=np.uint8)
@@ -454,12 +432,6 @@ def get_mini_map_radio_mask(mm: MatLike, angle: float = None, another_floor: boo
 
 def merge_all_map_mask(gray_image: MatLike,
                        road_mask, sp_mask):
-    """
-    :param gray_image:
-    :param road_mask:
-    :param sp_mask:
-    :return:
-    """
     usage = gray_image.copy()
 
     # 稍微膨胀一下
@@ -507,12 +479,9 @@ def get_edge_mask(raw: MatLike, road_mask: MatLike, another_floor: bool = False)
 def find_one_enemy_pos(mm: Optional[MatLike] = None,
                        mm_del_radio: Optional[MatLike] = None) -> Optional[Point]:
     """
-    在小地图上找到敌人红点的位置
-    目前只能处理一个红点的情况
-    :param mm: 小地图图片 与下二选一
-    :param mm_del_radio: 去除雷达的小地图图片 与上二选一
-    :param im: 图片匹配器
-    :return: 红点位置
+    在小地图上找到敌人红点的位置 目前只能处理一个红点的情况
+    :param mm: 小地图图片 与 mm_del_radio 二选一
+    :param mm_del_radio: 去除雷达的小地图图片
     """
     if mm is None and mm_del_radio is None:
         return None

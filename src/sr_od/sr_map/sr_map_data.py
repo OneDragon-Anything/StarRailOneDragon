@@ -651,10 +651,9 @@ class SrMapData:
     @staticmethod
     def get_large_map_image(region: Region, mt: str = 'raw') -> MatLike:
         """
-        保存某张地图
+        获取某张地图
         :param region: 区域
         :param mt: 地图类型
-        :return:
         """
         path = SrMapData.get_map_path(region, mt)
         return cv2_utils.read_image(path)

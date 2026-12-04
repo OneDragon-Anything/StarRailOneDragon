@@ -87,7 +87,6 @@ def parse_region_node(data: dict) -> MysSrRegionNode:
 def get_map_image(image_url: str, resize: int = 120) -> Image:
     """
     获取地图图片
-    请求 https://uploadstatic.mihoyo.com/sr-wiki/2023/02/14/288909604/400d12a7066c8d959e57357be056cafa_1241479384043926194.png?x-oss-process=image/resize,p_100/crop,x_0,y_256,w_256,h_256
     :param image_url: 图片链接
     :param resize: 缩放比例
     :return: 地图图片
@@ -144,7 +143,6 @@ if __name__ == "__main__":
     pil_with_background = Image.new('RGB', pil_image.size, (205, 205, 205))  # 白色背景
     pil_with_background.paste(pil_image, mask=pil_image.split()[3])  # 使用 alpha 通道作为蒙版
     cv_image = np.array(pil_with_background)
-    # cv2_utils.save_image(cv_image, 'downloaded_image_with_background.png')
 
     test_map = cv2_utils.read_image(
         os.path.join(

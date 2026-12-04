@@ -92,11 +92,7 @@ class MoveDirectly(SrOperation):
     def handle_init(self):
         """
         执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
+        可以返回判断结果:成功时跳过本指令 失败时立刻返回失败 不返回则正常运行本指令
         """
         now = time.time()
         self.last_rec_time = now - 1

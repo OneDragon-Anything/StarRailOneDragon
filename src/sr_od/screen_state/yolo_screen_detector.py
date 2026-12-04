@@ -32,8 +32,7 @@ class YoloScreenDetector:
                  standard_resolution_w: int = 1920,
                  standard_resolution_h: int = 1080
                  ):
-        # 本类不持有上下文，两个模型的下载根地址由构造它的一方按模型配置算好传进来，
-        # 之后每次构造检测器都用这两个地址
+        # 本类不持有上下文,两个模型的下载根地址由构造方按模型配置算好传入
         self.sim_uni_model_download_url: str = sim_uni_model_download_url
         self.world_patrol_model_download_url: str = world_patrol_model_download_url
 
@@ -199,8 +198,7 @@ class YoloScreenDetector:
                 # 目前没有识别到警告 或者 有警告在上一次的反方向的 优先用反方向
                 return with_alert, OPPOSITE_DIRECTION[last_direction]
 
-        # 其他情况 优先取警告最多的方向
-        # 没有告警时候优先向后攻击 因为这是来的方向 向后的话不容易陷入卡死
+        # 其他情况优先取警告最多的方向;无告警时向后攻击(来的方向,向后不易陷入卡死)
         target_direction = 's' if max_direction is None else max_direction
         return with_alert, target_direction
 

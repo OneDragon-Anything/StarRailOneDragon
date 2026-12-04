@@ -93,12 +93,9 @@ class ChooseRegion(SrOperation):
 
     def get_region_pos_list(self, screen: MatLike, confidence:int = 0.3) -> List[MatchResult]:
         """
-        获取当前屏幕显示的区域
         MatchResult.data = Region
         匹配全部显示的区域，是为了可以明确知道最后需要往哪个方向滚动。随机滚动存在卡死的可能。
-        :param screen:
-        :param confidence: 文本匹配的阈值 后续考虑替换掉 lcs_percent
-        :return:
+        :param confidence: 文本匹配的阈值
         """
         area = self.ctx.screen_loader.get_area('大地图', '区域列表')
         part = cv2_utils.crop_image_only(screen, area.rect)
@@ -124,10 +121,9 @@ class ChooseRegion(SrOperation):
             if len(match) == 0:
                 continue
 
-            # 理论上 可能出现两个区域(real_region)都匹配到一个目标(ocr_word)上
-            # 例如 基座舱段 和 收容舱段 (real_region) 都匹配到了 收容舱段(ocr_word) 上
-            # 但如果截图上就只有 收容舱段(ocr_word) 想要选择 基座舱段(real_region) 也会点击到 收容舱段(ocr_word) 上
-            # 这时候先保存下来，再用 收容舱段(ocr_word) 匹配一个最佳的 real_region
+            # 两个区域(real_region)可能模糊匹配到同一个词(ocr_word) 例如 基座舱段 和 收容舱段 都匹配到 收容舱段
+            # 截图上只有 收容舱段 时 想选 基座舱段 也会点到 收容舱段 上——先把匹配结果都存下来
+            # 最后再用 收容舱段(ocr_word) 反向匹配一个最佳的 real_region
             if match[0] not in word_2_region_list:
                 word_2_region_list[match[0]] = [real_region]
             else:

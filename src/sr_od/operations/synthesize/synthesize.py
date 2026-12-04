@@ -116,12 +116,9 @@ class Synthesize(SrOperation):
 
         if result is None:
             if self.item.quantity_mode == QUANTITY_MODE_PLUS_MONTHLY:
-                # 首屏判定(用户裁定:可合成时恒居列表左上首位,不可用沉底,
-                # 同兑换商店月限商品排序律)——不拖拽深扫,沉底项深处位置
-                # 不定,深扫不可达。前提 = 列表在顶:进页/切页签默认回顶;
-                # 视口不在顶(中途人工滚动过)时先点分类页签强制回顶再判
-                # 一次,仍未见才结论首屏未见。额度用尽/材料不足的裁定归
-                # 调用方按运行记录当月锚(见 STATUS_ITEM_ABSENT)
+                # 首屏判定:可合成时物品恒居列表左上首位,不可用即沉底(深处位置不定,深扫不可达)。
+                # 前提 = 列表在顶:视口不在顶(人工滚动过)时先点分类页签强制回顶再判一次,仍未见才结论首屏未见。
+                # 额度用尽/材料不足的裁定归调用方(见 STATUS_ITEM_ABSENT)。
                 if not self._category_reset_done:
                     self._category_reset_done = True
                     self.round_by_click_area(
@@ -182,16 +179,9 @@ class Synthesize(SrOperation):
 
     def _choose_num_plus_monthly(self) -> OperationRoundResult:
         """
-        月限物品数量拉满:滑条拖满 + 置灰判顶(拖动手法与滑条点选同源,
-        拖到轨道右端取精确上限,不受上限值大小影响)。
-
-        每轮顺序:材料不足判失败(裁定:材料不足是失败,不标本周期完成,
-        由调用方后续补跑)→ 置灰命中:本轮已拖 = 拉满完成;入口即置灰为
-        歧义态(额度用完 / 已被材料约束到顶),读「本月还可合成」消歧:0 =
-        无事可做;≥1 = 已到顶,合成当前数量;读不出 = 判失败不冒险。未置灰
-        = 拖手柄到轨道右端后重试(起点 = 手柄最小值位,新开合成页数量恒回
-        1 实测;手柄不在最小值位时按住轨道会先跳到该位、拖到右端仍归位上限)。
-        :return:
+        月限物品数量拉满:拖手柄到轨道右端取精确上限,「+」置灰判顶;材料不足判失败(由调用方后续补跑)。
+        每轮:置灰且已拖 = 拉满完成;入口即置灰是歧义态(额度用完/材料约束到顶),读「本月还可合成」消歧:
+        0 = 无事可做;≥1 = 已到顶,合成当前数量;读不出 = 判失败不冒险。未置灰 = 拖满后重试。
         """
         screen = self.last_screenshot
 
@@ -247,10 +237,7 @@ class Synthesize(SrOperation):
     def quota_done(self) -> OperationRoundResult:
         """
         本月额度已用完的终止节点:原样带状态成功收尾,不点合成。
-
-        该精确边必须显式声明——「选择数量」的无状态边是兜底边(仅在无精确
-        边命中时接管),缺此边时 QUOTA_EXHAUSTED 会被兜底误送去点合成。
-        :return:
+        该精确边必须显式声明:缺此边时 QUOTA_EXHAUSTED 会被「选择数量」的兜底边误送去点合成。
         """
         return self.round_success(STATUS_QUOTA_EXHAUSTED)
 
@@ -259,10 +246,7 @@ class Synthesize(SrOperation):
     def item_absent(self) -> OperationRoundResult:
         """
         月限物品首屏未见(本期不可合成)的终止节点:原样带状态成功收尾。
-
-        精确边必须显式声明,否则该状态会被「选择合成物品」的兜底边误送进
-        数量节点,对自动选中的无关物品执行合成(真实消耗风险)。
-        :return:
+        精确边必须显式声明:缺此边时该状态会被兜底边误送进数量节点,对自动选中的无关物品执行合成(真实消耗风险)。
         """
         return self.round_success(STATUS_ITEM_ABSENT)
 

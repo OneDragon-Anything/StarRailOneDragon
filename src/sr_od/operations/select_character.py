@@ -1,28 +1,8 @@
-"""角色详情画面 → 打开角色列表 → 选中指定角色 → 收起列表的 operation。
-
-角色养成系列 op 第二步(与负责人对齐的四步分工):第一步进详情画面
-(:class:`sr_od.operations.goto_character_detail.GotoCharacterDetail`),
-本步选中目标角色;切等级画面与升级动作由后续 op 承担。
-
-交互行为(2026-11-07 实机):
-- 详情页左下「按钮-角色列表」打开列表浮层(左半网格,右半详情保留);
-- 点网格格 = 选中 + 右侧详情同步切换,列表保持打开;
-- ⚠️ 列表打开时左下同位置按钮变为「筛选规则」入口,不可再点列表按钮;
-- 点详情页「点击区-详情空白」收起列表,选中保留。
-
-找角色 = 复用逐光捡金编队识别链
-(:func:`sr_od.application.treasures_lightward.obs.tl_team_obs.read_character_cells_by_level`,
-本屏已实测 20/20 置信命中):等级底标 OCR 锚定位 + 整页头像模板匹配 +
-裁片兜底,格子直接带识别中文名——按名字找格,无需自己匹配头像。
-
-滚动遍历 = 末日幻影编队选人(op apocalyptic_shadow/team_fill)的同款标定与判定:
-- 页签名(可见格识别名集合)重复 = 到底;首见页重扫一轮(锚 OCR 单帧漏卡);
-- 回顶 = 快拖惯性 + 页签钳制验证(不验证会停在半路,顶部目标永久漏扫);
-- ⚠️ 拖距吸附档位与本机鼠标 DPI/速度相关(换机需重标),本屏行距 158px
-  与 AS 编队屏(165px)不同,400px 实测档位需随实机行为复核。
-
-起点 = 角色详情画面(列表开/关均可,本 op 自行处理);终点 = 详情画面·列表
-已收起·当前角色 = 目标角色。不在详情画面时显式失败(前置导航归调用方编排)。
+"""角色详情画面 → 打开角色列表 → 按名字选中目标角色 → 收起列表的 operation。
+交互:详情页左下「按钮-角色列表」打开列表浮层;点格 = 选中且列表保持打开;
+⚠️ 列表打开时左下同位置按钮变为「筛选规则」入口,不可再点列表按钮;
+找角色复用逐光捡金编队识别链(格子带识别中文名),滚动标定与判定见下方常量注释。
+起点 = 角色详情画面(列表开/关均可);终点 = 列表已收起且当前角色 = 目标;不在详情画面时显式失败。
 """
 
 from __future__ import annotations
@@ -51,16 +31,12 @@ if TYPE_CHECKING:
 _DETAIL_SCREEN: str = '角色-详情'
 _LIST_SCREEN: str = '角色-列表'
 
-# ---------------------------------------------------------------------------
-# 列表滚动(角色-列表浮层;标定来源与边界见模块 docstring):
-# 向下翻页 = 慢拖无惯性(快拖触发惯性跳页,禁用);本屏行距实测 158px
-# (首行 y≈187,行序 187/343/502/657/820),拖 400px ≈ 2.5 行 → 吸 2 行,
-# 一屏可见 5 行时重叠 3 行,防边界行单页可见的漏扫(AS 实证教训)。
+# ===== 列表滚动(角色-列表浮层) =====
+# 向下翻页 = 慢拖无惯性(快拖触发惯性跳页,禁用);行距 158px,拖 400px 吸 2 行(一屏 5 行时重叠 3 行防漏扫)
 _SCROLL_FROM: Point = Point(300, 850)
 _SCROLL_TO: Point = Point(300, 530)
 _SCROLL_DURATION: float = 0.5
-# 回顶 = 快拖惯性(单次 800px/0.3s 滚约 4+ 页,到顶自动钳住),3 连拖后
-# 以页签钳制验证到位(不验证会停半路——AS 回顶实测教训)
+# 回顶 = 快拖惯性(单次滚约 4+ 页,到顶自动钳住),3 连拖后以页签钳制验证到位(不验证会停半路)
 _TOP_FROM: Point = Point(300, 200)
 _TOP_TO: Point = Point(300, 1000)
 _TOP_DURATION: float = 0.3
@@ -209,8 +185,7 @@ class SelectCharacterOp(SrOperation):
                      self.cn_name, int(hit.center.x), int(hit.center.y))
             return self.round_wait(f'点击 {self.cn_name},下轮读名验证', wait=1.5)
 
-        # 首见页重扫一轮:「等级」锚 OCR 单帧会漏卡(AS 实证 16 格只读出 14),
-        # 重扫 = 重掷一次识别,防止把目标页落在身后
+        # 首见页重扫一轮:「等级」锚 OCR 单帧会漏卡,重掷一次识别防止把目标页落在身后
         sig = self._page_sig(cells)
         if sig != self._last_page_sig:
             self._last_page_sig = sig
@@ -229,11 +204,9 @@ class SelectCharacterOp(SrOperation):
         return self.round_wait('向下翻页', wait=2)
 
     def _return_to_top(self) -> OperationRoundResult:
-        """回顶并验证到位:连拖后扫页签,相邻两次相同 = 列表钳住不再滚动。
-
-        每次拖拽后等惯性滚动结束再起下一次(背靠背连拖会打断惯性并把
-        列表触摸锁死,实机整列表卡死);空识别帧(滚动余动中)不算钳制,
-        继续拖。耗尽未钳制 = 显式失败(列表可能卡死,不假报到位)。"""
+        """回顶并验证到位:连拖后扫页签,相邻两次相同 = 列表钳住不再滚动;
+        每次拖拽后等惯性结束再起下一次(背靠背连拖会打断惯性并锁死列表触摸);
+        空识别帧不算钳制,继续拖;耗尽未钳制 = 显式失败。"""
         prev_sig = ''
         verified = False
         for _round in range(6):
@@ -276,11 +249,8 @@ class SelectCharacterOp(SrOperation):
     @operation_node(name='收尾验证', node_max_retry_times=8)
     def settle(self) -> OperationRoundResult:
         """终点验证:属性详情按钮(详情 TAB 激活锚) + 读名 = 目标名。
-
-        不用标题「角色详情」作锚:变体角色(姬子•启行等)详情页立绘特效
-        常驻横穿标题区,特效帧 OCR 读不出标题(实测);读名区在右侧面板,
-        不受立绘特效影响。重试预算拉长到 8 轮:选人后立绘重渲染慢,
-        短预算会在特效期耗尽(首轮实测 4 轮即失败,但选中已生效)。"""
+        不用标题「角色详情」作锚:变体角色详情页立绘特效常驻横穿标题区,特效帧 OCR 读不出标题;
+        重试预算 8 轮:选人后立绘重渲染慢,短预算会在特效期耗尽。"""
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, _DETAIL_SCREEN, '按钮-属性详情').is_success
                 and self._name_matched(self._read_detail_name())):

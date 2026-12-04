@@ -95,7 +95,6 @@ def parse_region_node(data: dict) -> MysSrRegionNode:
 def get_map_image(image_url: str, resize: int = 120) -> Image:
     """
     获取地图图片
-    请求 https://uploadstatic.mihoyo.com/sr-wiki/2023/02/14/288909604/400d12a7066c8d959e57357be056cafa_1241479384043926194.png?x-oss-process=image/resize,p_100/crop,x_0,y_256,w_256,h_256
     :param image_url: 图片链接
     :param resize: 缩放比例
     :return: 地图图片
@@ -214,8 +213,7 @@ def get_region_set_list(planet_name: str) -> list[RegionSet]:
                     # 如果无法解析楼层数字，跳过
                     continue
 
-            # 如果没有楼层信息，默认为0层
-            # 部分数据单层也会有个1层的数据
+            # 没有楼层信息 默认0层 部分数据单层也会有个1层的数据
             if len(floors) <= 1:
                 floors = [0]
 

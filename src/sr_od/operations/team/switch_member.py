@@ -90,8 +90,7 @@ class SwitchMember(SrOperation):
 
         if (not result.success
                 or '取消' == result.status):
-            # 指令出错 或者 没药复活 导致切换失败
-            # 将当前角色设置成一个非法的下标 这样就可以让所有依赖这个的判断失效
+            # 切换失败时(指令出错或没药复活)把当前角色置为 -1 非法下标,让依赖它的判断失效
             self.ctx.team_info.current_active = -1
         else:
             self.ctx.team_info.current_active = self.num - 1

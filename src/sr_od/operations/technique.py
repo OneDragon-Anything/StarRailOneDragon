@@ -160,8 +160,7 @@ class UseTechnique(SrOperation):
 
         # 不在大世界的情况 可以慢一点判断
 
-        # 不在大世界 要么进入了战斗 要么是出现了快恢复对话框 都可以认为秘技已经生效
-        # 可以将上次使用时间设置为0
+        # 不在大世界 = 进入了战斗或出现快恢复对话框,秘技都已生效,上次使用时间置 0
         self.ctx.last_use_tech_time = 0
         result = self.round_by_find_area(screen, '快速恢复对话框', '快速恢复标题')
         if not result.is_success:

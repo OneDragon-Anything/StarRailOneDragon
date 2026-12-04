@@ -82,10 +82,7 @@ class Region:
 
     @property
     def r_id(self) -> str:
-        """
-        星球+区域ID 用于不区分楼层的场景
-        :return:
-        """
+        """编号+区域ID 用于不区分楼层的场景"""
         return 'R%02d_%s' % (self.num, self.id)
 
     @property
@@ -98,10 +95,7 @@ class Region:
 
     @property
     def l_str(self) -> str:
-        """
-        层数 正数用 l1 负数用 b1
-        :return:
-        """
+        """层数 正数用 F1 负数用 B1"""
         if self.floor == 0:
             return ''
         elif self.floor > 0:

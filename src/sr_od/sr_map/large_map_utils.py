@@ -83,7 +83,6 @@ def get_active_region_name(ctx: SrContext, screen: MatLike) -> Optional[str]:
         return None
     rect = Rect(left[0] - 10, top[1] - 10, right[0] + 10, bottom[1] + 10)
     to_ocr: MatLike = cv2_utils.crop_image_only(part, rect)
-    # cv2_utils.show_image(to_ocr, win_name='get_active_region_name', wait=0)
     return ctx.ocr.run_ocr_single_line(to_ocr, strict_one_line=False)
 
 

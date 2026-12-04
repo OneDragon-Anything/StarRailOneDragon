@@ -58,8 +58,8 @@ class BuyStoreItem(SrOperation):
             self.ctx.controller.drag_to(end_point, start_point)
             return self.round_retry(status=f'未找到商品{self.item.cn}', wait=0.5)
         else:
-            # 先 mouse_move 到商品上、稍停再点 + 等待:click 后紧接的鼠标移动(下个 op 的 before_screenshot
-            # 移光标到角落做截图卫生)会被游戏判拖拽 → 没点中。mouse_move 让 click 零移动、sleep+wait 留间隔避开。
+            # 先 mouse_move 到商品上、稍停再点:click 后紧接的鼠标移动会被游戏判拖拽导致没点中,
+            # mouse_move 让 click 零移动,sleep+wait 留开间隔。
             self.ctx.controller.mouse_move(pos)
             time.sleep(0.1)
             self.ctx.controller.click(press_time=0.1)

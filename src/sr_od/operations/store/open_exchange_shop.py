@@ -1,25 +1,7 @@
-"""商店导航:任意画面 → 常驻商店·兑换商店列表页。
-
-效果:一条无参导航链(画面判定 → 开菜单 → 点入口-商店 → 点tab-常驻商店),
-画面停在兑换商店列表页;落点子 tab 不指定(菜单会记住上次子 tab),业务
-方用 [ShopSwitchTabOp](shop_switch_tab.py) 自行切换——「去哪个子 tab」
-是业务决策,不进导航 op。
-
-用途:
-- app 导航段复用(一处维护);
-- MCP agent 单独调用即可到兑换商店(无参构造,registry 可直接实例化;
-  对照 ClickPhoneMenuItem 的 PhoneMenuItem 参数无法经 MCP 构造)。
-
-流转(全部点击带 until 转移验证,点了 ≠ 成了):
-    [任意画面] --画面级判定(已在商店→跳到末跳)--> [非商店]
-      --OpenPhoneMenu(内部:在菜单=成功/大世界=按菜单键/其他=兜底回大世界)--> 菜单
-      --点 入口-商店, until tab-常驻商店 可见(过场 ≤9s,建档 8-10s)--> 商店·推荐页
-      --点 tab-常驻商店, until tab-余烬兑换 可见--> 商店·兑换商店列表页 [结束]
-
-健壮性:「点击恒成功但锚恒不出现」在框架里是 round_wait 无界(WAIT 不烧
-重试预算)——两个点击跳各自设连等封顶,超限诚实 FAIL,不挂死一条龙。
-
-红线:无真实消耗、无不可逆操作(纯导航)。
+"""商店导航:任意画面 → 常驻商店·兑换商店列表页(无参导航链:画面判定 → 开菜单 → 点入口-商店 → 点tab-常驻商店)。
+落点子 tab 不指定(菜单记住上次子 tab),业务方用 ShopSwitchTabOp 自行切换。
+全部点击带 until 转移验证;点击生效但锚不出现时设连等封顶,超限显式 FAIL,不挂死一条龙。
+无真实消耗、无不可逆操作(纯导航)。
 """
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -63,10 +45,7 @@ class OpenExchangeShop(SrOperation):
 
     @operation_node(name='到达商店判定', is_start_node=True)
     def check_screen(self) -> OperationRoundResult:
-        """入口画面级判定:已在商店页 → 直接末跳(幂等);否则经菜单前往。
-
-        不做逐 area 试命中推断,画面级判定后交 OpenPhoneMenu 兜底任意起点。
-        """
+        """入口画面级判定:已在商店页 → 直接末跳(幂等);否则经菜单前往。"""
         screen = self.check_and_update_current_screen(
             screen_name_list=[_STORE_SCREEN])
         if screen == _STORE_SCREEN:
@@ -81,9 +60,7 @@ class OpenExchangeShop(SrOperation):
     @operation_node(name='进商店')
     def enter_store(self) -> OperationRoundResult:
         """点菜单 入口-商店,until 商店页顶栏(tab-常驻商店)出现。
-
-        过场期间点击目标消失走 retry 预算(≤9s 过场,10 次预算足够);
-        点击持续生效但锚不出现走连等封顶(防 WAIT 无界挂死)。
+        过场期点击目标消失走 retry 预算;点击生效但锚不出现走连等封顶(防 WAIT 无界挂死)。
         """
         if self.node_clicked:
             self._enter_click_rounds += 1
@@ -99,9 +76,8 @@ class OpenExchangeShop(SrOperation):
     @operation_node(name='切常驻商店')
     def switch_to_exchange(self) -> OperationRoundResult:
         """点 tab-常驻商店进兑换商店,until 兑换子 tab(tab-余烬兑换)出现。
-
-        推荐页/兑换页顶栏均有 tab-常驻商店(点击幂等:已在兑换页时锚立即
-        满足);tab-余烬兑换 未选中白字常显,作「兑换列表页已打开」证据。
+        推荐页/兑换页顶栏均有 tab-常驻商店(点击幂等,已在兑换页时锚立即满足);
+        tab-余烬兑换 未选中白字常显,作「兑换列表页已打开」证据。
         """
         if self.node_clicked:
             self._switch_click_rounds += 1
