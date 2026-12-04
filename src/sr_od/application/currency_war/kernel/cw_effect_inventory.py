@@ -117,11 +117,9 @@ class UnitBuffRef:
 
 @dataclass(frozen=True)
 class EffectSpec:
-    """一条投资策略的效果规格。id/name 必须与 cw_invest_data.PLAZA_AUGMENTS 官方条目一致(构建层
-    校验,改名/移除 import 即炸);payload 类型与 category 对应:ECONOMY/STATE→EconomyEffect、
-    BATTLEFIELD→BattlefieldEffect、UNIT_BUFF→UnitBuffRef,环境源经济条目 ECONOMY→
-    EnvEconomyEffect(构建层校验)。pending=True = 效果文本二义未实采定案,消费端必须走
-    notes 声明的保守支。
+    """一条投资策略的效果规格。id/name 必须与 cw_invest_data.PLAZA_AUGMENTS 官方条目一致(构建层校验,改名/移除 import 即炸)。
+    payload 类型与 category 对应:ECONOMY/STATE→EconomyEffect、BATTLEFIELD→BattlefieldEffect、UNIT_BUFF→UnitBuffRef;
+    环境源经济条目 ECONOMY→EnvEconomyEffect(构建层校验)。pending=True = 效果文本二义未实采定案,消费端必须走 notes 声明的保守支。
     """
     id: str                       # plaza 稳定 id(cw_invest_data 主键)
     name: str                     # 规范名(canon,=注册表键;禁昵称,如 Gemi狸 的
@@ -448,8 +446,7 @@ class ActiveEffectInventory:
 
 
 # ============================================================ portal 登记端(环境源)
-# 结构化条目 = 经济环境(payload 复用 ENV_ECONOMY 表内同一实例);未入模环境登记
-# UnitBuffRef 占位(效果原文存档,bot 零响应)。
+# 结构化条目 = 经济环境(payload 复用 ENV_ECONOMY 表内同一实例);未入模环境登记 UnitBuffRef 占位(效果原文存档,bot 零响应)。
 # 表是惰性构建函数而非模块级常量:payload 需 cw_investments 真类,模块级 import 它会成环(它反向 import 本模块)。
 
 #: 经济环境 EffectSpec 条目缓存(首调 :func:`env_portal_effects` 填充;
@@ -761,9 +758,8 @@ def apply_board_rewrite(gs: GameState, spec: EffectSpec, *,
 
 
 # ============================================================ 账本→字段桥·装备改写写端
-# 写形按触发窗口独占性分三类:写端桥(apply_/spawn_/grant_/transform_ 前缀)窗口天然独占,write_logic 直写;
-# 贡献算术(equip_*_gold 纯函数)窗口与轮首收入/战利品共享,零直写,组合写归结算载体;
-# 随机面/真值同拍送达面零直写(独立直写会双计或失配告警刷屏)。宿主放本侧同板面重写桥(免模块级成环)。
+# 写形按触发窗口独占性分三类:写端桥(apply_/spawn_/grant_/transform_ 前缀)窗口天然独占,write_logic 直写;贡献算术(equip_*_gold)与轮首收入/战利品共享窗口,零直写,组合写归结算载体;
+# 随机面/真值同拍送达面零直写(独立直写会双计或失配告警刷屏);宿主放本侧同板面重写桥(免模块级成环)。
 
 
 def _equip_bridge_sig(gs: GameState) -> ChannelSig:
@@ -979,9 +975,8 @@ def transform_equip_to_privilege(gs: GameState, source_name: str, *,
 
 
 # ============================================================ 节点边界金结算载体
-# 两窗结构:节点边界窗(settle_node_boundary_gold)= 轮首收入(单一源 round_start_income)+ 财富/宝钻
-# 贡献合并为单次 write_logic;获得回执窗(settle_wrench_duplicate_gold)= 精密扳手重复获得金,
-# 窗口独占直接直写。到账战利品金面仍走观察覆盖,不进组合写。
+# 两窗结构:节点边界窗(settle_node_boundary_gold)= 轮首收入(单一源 round_start_income)+ 财富/宝钻贡献合并为单次 write_logic;
+# 获得回执窗(settle_wrench_duplicate_gold)= 精密扳手重复获得金,窗口独占直接直写。到账战利品金面仍走观察覆盖,不进组合写。
 
 
 @dataclass(frozen=True)
@@ -1052,9 +1047,8 @@ def settle_wrench_duplicate_gold(gs: GameState, *, frame: str = '') -> int:
 
 
 # ============================================================ 工具执行批·穿域特权化分支
-# 特权赋予卡拖角色入账分支:选定后变换确定性(36 进阶 ↔ 36 特权后缀映射,privilege_counterpart)
-# → 逻辑写;「选择」面归调用侧,本载体只管选定后的写端。本分支现役不接
-# (上报侧 char 分支 fail-closed 留证,库存分支走工具上报合并单笔消费);实机证可拖即升格接入。
+# 特权赋予卡拖角色入账分支:选定后变换确定性(36 进阶 ↔ 36 特权后缀映射,privilege_counterpart)→ 逻辑写;「选择」面归调用侧,本载体只管选定后的写端。
+# 本分支现役不接(上报侧 char 分支 fail-closed 留证,库存分支走工具上报合并单笔消费);实机证可拖即升格接入。
 
 
 def transform_worn_equip_to_privilege(gs: GameState, target: Unit,
@@ -1115,8 +1109,7 @@ def transform_worn_equip_to_privilege(gs: GameState, target: Unit,
 
 
 # ============================================================ 拷贝仪参与计数载体
-# 数据拷贝仪族「每参与 N 场战斗得自身 1★ 复制」:参与计数走装备效果进度侧栏(bump_equip_progress),
-# 成熟判定 = 计数整除阈值,成熟写端 = 入席桥 spawn_equip_bench_unit。
+# 数据拷贝仪族「每参与 N 场战斗得自身 1★ 复制」:参与计数走装备效果进度侧栏(bump_equip_progress),成熟判定 = 计数整除阈值,成熟写端 = 入席桥 spawn_equip_bench_unit。
 # 参战者 = 战斗结算时点前台+后台已登记单位(备战席未上场不参战);随机/伤害增幅分支不在本载体。
 
 #: 拷贝仪族成熟阈值(官方文「每参与 N 场战斗」;数值单一源在本表,

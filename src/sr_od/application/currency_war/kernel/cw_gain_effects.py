@@ -1,7 +1,5 @@
-"""货币战争 获得效果面(cw_gain_effects):策略卡「获得时效果」的注册表 + 效果函数体 +
-骇客改件采样池 + 随机装备泛化发放表。过程语义(链原语/合成/回调枚举)住
-``cw_gain_chain.py``;本模块效果体函数内惰性 import 链原语(运行时解析破环),
-链模块模块级 import 本模块的 ``PICK_INVEST_EFFECTS``。
+"""货币战争 获得效果面(cw_gain_effects):策略卡「获得时效果」的注册表 + 效果函数体 + 骇客改件采样池 + 随机装备泛化发放表。过程语义住 ``cw_gain_chain.py``。
+本模块效果体函数内惰性 import 链原语(运行时解析破环),链模块模块级 import 本模块的 ``PICK_INVEST_EFFECTS``。
 rand 两通道分野:同为「选卡时点获得具名装备」,env 侧即时装备支 = rand=True 恒随机态,策略卡侧具名分支 = rand=False 确定发放,禁跨通道「对齐」。
 """
 from __future__ import annotations
@@ -1143,30 +1141,14 @@ PICK_INVEST_EFFECTS: dict[str, Callable[..., list[str]]] = {
     # 入队 4 节拍;「4个节点后，获得一个【战场进化手册】」延时效果条目;rand=
     # False 确定发放)。
     '完美进化': _make_delayed_grant_effect('完美进化'),
-    # 都是这家伙的错！ = 获得时点两条效果条目组合登记行(卡文「获得【命运圣杯星徽】
-    # 和10金币」语序直读:徽→金):条目1 徽 = 具名确定发放(rand=False 策略卡
-    # 侧具名条目通道归属,分野即终态口径见模块头;命运圣杯星徽 ∉ 精密
-    # 金面判据映射 gate 恒 None 走纯发放循环);金条目 = STRATEGY_ECONOMY
-    # instant_gold=10 已登记承载,金面禁直写不进效果体;救援效果条目(「视为完美
-    # 通关」条件改写)系结算时点条件触发非获得时点,另域分治 =
-    # cw_investments.STRATEGY_PERFECT_RESCUE_GRANTS + kernel/cw_env_grants
-    # .check_strategy_perfect_rescue 三件套;登记面 STRATEGY_GRANTS 零登记
-    # (装备效果条目唯一出现点纪律,控制规模同物同形);不入泛化表防撞键;rng
-    # 零消费。
+    # 都是这家伙的错！= 获得时点两条效果条目组合登记行(卡文「获得【命运圣杯星徽】和10金币」语序直读:徽→金):
+    # 徽条目 = 具名确定发放(rand=False),∉ 精密金面判据映射 gate 恒 None 走纯发放循环;金条目 = STRATEGY_ECONOMY instant_gold=10 已登记承载,金面禁直写不进效果体。
+    # 救援效果条目(「视为完美通关」条件改写)系结算时点条件触发非获得时点,另域分治不进本行;不入泛化表防撞键,rng 零消费。
     '都是这家伙的错！': _compose_grant_legs(
         _make_named_equip_grant_effect('命运圣杯星徽', 1)),
-    # 摸个鱼吧III = 摸个鱼吧族收官卡两条效果条目分治登记行(卡文「摸到了！获得18个
-    # 【青雀】和2个【好运令牌】！」,「和」连接两条效果条目、「获得」句首辖青雀效果条目):
-    # 本行只辖令牌效果条目——好运令牌 = 工具类装备(cw_equipment_data
-    # category='工具'),归 equips 装备库存域禁入占席道具通道(快请专家·彩
-    # 在码裁定:入 items 会错进 BENCH_ITEM_NAMES 被当占席道具),不在精密
-    # 金面判据映射内(gate 恒 None)走纯发放循环,获得零级联(∉ EQUIP_ACQUIRE_
-    # CONSEQUENCES);count=2 = 卡面明写,循环逐件一条确定发放(rand=False
-    # 卡文无随机词,零 rng 消费),即时具名令牌效果条目族内首例 ×2(先例好运令牌·
-    # 金/·彩均 ×1);送卡效果条目不入本行:登记面镜像 = cw_investments.STRATEGY_
-    # GRANTS 同卡行(已登记 chars_immediate 单元素——「18个」数量失真族
-    # 先例申报,估值档机器只读 chars 集合零影响;非 advisor 无运行时消费道,
-    # 送卡状态副本写端缺口族级维持);条目参数唯一出现点,不入泛化表防撞键。
+    # 摸个鱼吧III = 族收官卡两条效果条目分治登记行(卡文「摸到了！获得18个【青雀】和2个【好运令牌】！」,「和」连接两条、「获得」句首辖青雀):本行只辖令牌效果条目。
+    # 好运令牌 = 工具类装备,归 equips 装备库存域禁入占席道具通道(入 items 会错进 BENCH_ITEM_NAMES 被当占席道具);gate 恒 None 走纯发放循环,获得零级联(∉ EQUIP_ACQUIRE_CONSEQUENCES)。
+    # count=2 = 卡面明写,循环逐件一条确定发放(rand=False 零 rng);送卡效果条目不入本行(登记面镜像 = cw_investments.STRATEGY_GRANTS 同卡行);条目参数唯一出现点,不入泛化表防撞键。
     '摸个鱼吧III': _make_named_equip_grant_effect('好运令牌', 2),
     # 琼玉专家:青雀:只辖「获得2个【冶金炉】」句;「装备着3个随机星徽」穿戴句零建模(披露键 strategy_worn_equip_unmodeled)。
     '琼玉专家:青雀': _make_named_equip_grant_effect('冶金炉', 2),

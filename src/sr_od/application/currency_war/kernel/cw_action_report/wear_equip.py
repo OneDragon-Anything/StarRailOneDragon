@@ -1,24 +1,8 @@
-"""货币战争动作上报:穿装备(report_action_wear_equip_param)。
-动作上报函数族拆分件(每动作一文件;族规约与解析入口 = 包
-``cw_action_report.__init__`` docstring)。
-
-游戏规则出处 = docs/game/currency_war/research/equipment_mechanics.md
-「穿着即合成」。穿戴落位与合成在同一写序内完成——owned 摘件 →
-worn 集合成 → 目标域整表重建写(bench/deployed 两域,合成产物落
-worn 集尾)。持转换卡局合成产物经 cw_gain_chain 转换预测面替换。
-融合召唤:穿戴时同进阶对合成对应特权件(净减 1 件),与基础档边同入
-``_wear_synthesis`` 循环逐轮求值;特权档产物非进阶件,不经转换改写,
-同属「合成装备时」事件,计入 ``apply_on_merge_refresh_grant`` 的
-merged 计数。锻冶专家:刃:刃栏内合成进阶装备变为特权装备(次数账限次),
-变换折叠进 worn 单笔,次数扣减独立成笔。
-
-拒绝 = 零写 + 留存证据:
-- 坐标伴随域反查不到 → ``wear_item_xy_unresolved``(记账 = 坐标反查,
-  契约正文 = skills/sr-od-dev-currency-war/references/flow/action-op.md
-  「记账路径总契约」条款);
-- 目标槽位解析失败(越界/空槽 = 陈旧提案)→ ``wear_target_unit_missing``;
-- 合成后仍超 ``WEAR_LIMIT`` → ``wear_over_cap_rejected``(上限按合成后计:
-  穿着即合成可能净减件数)。
+"""货币战争动作上报:穿装备(report_action_wear_equip_param)。动作上报函数族拆分件(每动作一文件;族规约与解析入口 = 包 ``cw_action_report.__init__`` docstring)。
+游戏规则出处 = docs/game/currency_war/research/equipment_mechanics.md「穿着即合成」。穿戴落位与合成同一写序完成:owned 摘件 → worn 集合成 → 目标域整表重建写(合成产物落 worn 集尾)。
+融合召唤:穿戴时同进阶对合成对应特权件(净减 1 件),与基础档边同入 ``_wear_synthesis`` 循环逐轮求值;锻冶专家:刃:刃栏内合成进阶装备变为特权装备,变换折叠进 worn 单笔、次数扣减独立成笔。
+拒绝 = 零写 + 留存证据:坐标反查不到 → ``wear_item_xy_unresolved``;槽位解析失败(越界/空槽 = 陈旧提案)→ ``wear_target_unit_missing``;
+合成后仍超 ``WEAR_LIMIT`` → ``wear_over_cap_rejected``(上限按合成后计:穿着即合成可能净减件数)。
 """
 
 from __future__ import annotations
@@ -54,22 +38,9 @@ def _wear_synthesis(equips: list[str],
                     convert: Callable[[str], str] | None = None,
                     fuse_privilege: Callable[[str], str | None] | None = None,
                     ) -> tuple[list[str], bool]:
-    """穿着即合成(worn 集内两两配方,循环至无可合成;K8 闭合保证终止:
-    基础件对数有限,每次合成件数 −1)。
-
-    convert = 合成产物获得转换注入(持「合成与获得进阶装备时改为获得Y」
-    卡局的产物替换;None = 零转换感知)。转换产物以替换名入 worn 集——
-    登记目标不属配方组件域(recipes 空),不再参与后续配方,终止性不变。
-    转换只辖基础档边(进阶产物);特权档产物非进阶件不在改写域。
-
-    fuse_privilege = 融合召唤特权档边注入(持卡局回调:入参名属进阶且
-    对应特权件已登记 → 返回特权名,否则 None;None = 零特权感知)。
-    特权档边与基础档边同入不动点循环逐轮求值;特权件 recipes 空,
-    不属配方组件域,双档闭包天然终止。
-
-    Returns:
-        ``(合成后 worn 集, 是否发生特权档合成)``——第二元 = evidence
-        后缀标记的判定输入。
+    """穿着即合成(worn 集内两两配方,循环至无可合成;基础件对数有限、每次合成件数 −1,保证终止)。
+    convert = 合成产物获得转换注入(None = 零转换感知),产物以替换名入 worn 集、不再参与后续配方,只辖基础档边;fuse_privilege = 融合召唤特权档边注入(None = 零特权感知),特权件 recipes 空不属配方组件域。
+    Returns:``(合成后 worn 集, 是否发生特权档合成)``——第二元 = evidence 后缀标记的判定输入。
     """
     items = list(equips)
     fused_privilege = False
@@ -137,16 +108,9 @@ def _synthesis_fuse_privilege(
 
 def _apply_forge_privilege(gs: GameState, unit: Unit, worn: list[str],
                            inputs: list[str], sig: ChannelSig) -> bool:
-    """刃锻特权化支(锻冶专家:刃效果条目2):原位变换 ``worn`` 并独立扣减
-    次数笔,返回是否发生特权化(evidence 后缀段判定输入)。门①持卡 ∧
-    门②刃栏辖域(char_id 判定)由调用侧前置。门③产物判定 = 名字计数差分
-    (Counter 正增量项,计数控各取穿戴输入前/收敛后的多重集;禁名字集差分
-    ——重名产物场景刃栏已有同名进阶件时名字集差恒空而计数差非零),逐产物
-    过进阶类别门 + 特权件已登记校验(映射为后缀拼接非查表);特权产物与
-    融合召唤净减件不在门③键域,两卡分支零重入。门④次数:charges_left
-    现值 > 0 才逐件变换(缺省 1 = 基础次数),多产物 × 次数不足按 worn 序
-    最左优先。次数扣减 = 独立 evidence 笔(``forge_privilege_consume``,
-    与变换写不同字段)。"""
+    """刃锻特权化支(锻冶专家:刃效果条目2):原位变换 ``worn`` 并独立扣减次数笔,返回是否发生特权化(evidence 后缀段判定输入)。门①持卡 ∧ 门②刃栏辖域由调用侧前置。
+    门③产物判定 = 名字计数差分(禁名字集差分——重名产物场景刃栏已有同名进阶件时名字集差恒空而计数差非零),逐产物过进阶类别门 + 特权件已登记校验;特权产物与融合召唤净减件不在门③键域,两卡分支零重入。
+    门④次数:``charges_left`` 现值 > 0 才逐件变换(缺省 1),多产物 × 次数不足按 worn 序最左优先;次数扣减 = 独立 evidence 笔(与变换写不同字段)。"""
     from sr_od.application.currency_war.kernel.cw_effect_inventory import (
         FORGE_PRIVILEGE_CARD,
         FORGE_PRIVILEGE_CHAR,
@@ -183,13 +147,9 @@ def _apply_forge_privilege(gs: GameState, unit: Unit, worn: list[str],
 
 
 def _locate_unit(gs: GameState, row: str, slot: int) -> tuple[str, int, Unit] | None:
-    """按物理槽位定位穿戴目标单位:机械拖拽的真实落点 = 该槽位 avatar,
-    槽位解析失败(越界/空槽)= 拒单,禁静默改目标。
-    [索引定义] row ∈ 'front'|'back',slot = 画面物理槽位 1 基
-    (= DeployedView 子表下标 + 1);取值时机 = 执行期现读。
-
-    Returns:
-        ``(域键, 下标, 单位)``;未命中 = None。
+    """按物理槽位定位穿戴目标单位:机械拖拽的真实落点 = 该槽位 avatar;槽位解析失败(越界/空槽)= 拒单,禁静默改目标。
+    [索引定义] row ∈ 'front'|'back',slot = 画面物理槽位 1 基(= DeployedView 子表下标 + 1);取值时机 = 执行期现读。
+    Returns:``(域键, 下标, 单位)``;未命中 = None。
     """
     view = gs.deployed.value
     if view is None or row not in ('front', 'back') or slot < 1:
@@ -229,16 +189,9 @@ def _write_mutated_domain(gs: GameState, domain: str, idx: int,
 
 def report_action_wear_equip_param(gs: GameState, param: Any,
                                    sig: ChannelSig) -> LogicOutcome:
-    """穿装备上报(穿戴原子,发出即记账):坐标伴随域反查件名(param.src_cx/
-    src_cy = 动作 op 实际拖过的坐标)→ worn 集穿着即合成 → 目标单位所在域
-    整表重建单写。row/slot = 画面物理槽位(计划步恒戳,机械拖拽落点),
-    目标定位 = ``_locate_unit`` 纯槽位反查。
-
-    拒绝分支(零写 + 留存证据):坐标反查不到 / 目标槽位解析失败 / 合成后
-    超上限。applied 出口 = 目标域整表重建写 + owned 摘件 + 合成事件发放条目。
-
-    反查产物名直走 owned.remove 不加名单校验——反查表与名单同源产出,反查
-    命中逻辑上必在名单;不一致态让它抛 ValueError 响亮暴露,不加防御出口。
+    """穿装备上报(穿戴原子,发出即记账):坐标伴随域反查件名(param.src_cx/src_cy = 动作 op 实际拖过的坐标)→ worn 集穿着即合成 → 目标单位所在域整表重建单写。
+    row/slot = 画面物理槽位(计划步恒戳,机械拖拽落点),目标定位 = ``_locate_unit`` 纯槽位反查;拒绝分支(零写 + 留存证据):坐标反查不到 / 目标槽位解析失败 / 合成后超上限。
+    反查产物名直走 owned.remove 不加名单校验——反查表与名单同源产出,反查命中逻辑上必在名单;不一致态让它抛 ValueError 响亮暴露,不加防御出口。
     """
     _validate_sig(sig, ('logic_action',))
     from dataclasses import replace as _dc_replace

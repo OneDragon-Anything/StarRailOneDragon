@@ -1,7 +1,6 @@
 """货币战争画面状态判定。只依赖 screen_utils 基础原语,不依赖 CurrencyWarApp / Operation,
-供「返回普通大世界」等上层兜底 op 复用对局中画面判定(与 ``CurrencyWarApp._in_match`` 第①层同实现)。
+供「返回普通大世界」等上层兜底 op 复用对局中画面判定。
 对局中名单(前缀 − 大厅态白名单)与大厅态白名单互补,各配一个画面匹配函数;
-图鉴查询页名单(CODEX_STATE_SCREENS)是大厅态白名单的子集,供退出链按屏名清单识别图鉴页。
 例外:is_exit_safe_prep_frame 在函数内惰性导入合成确认浮层识别,模块级不导入。
 """
 from typing import TYPE_CHECKING
@@ -58,15 +57,9 @@ def in_match_screen_names(screen_info_list: list) -> list[str]:
 
 def is_exit_safe_prep_frame(ctx: 'SrContext', screen: MatLike,
                             screen_name: str | None = None) -> bool:
-    """当前帧是不是「可安全交还退出调度」的备战态。
-    两个条件同时成立:屏名在 PREP_DIRECT_EXIT_SCREENS 里,且合成确认浮层不在场。
-    退出链路由与对局循环 stop_at_prep 停机位共用本判定,两侧判定分叉会互踢死循环。
-    合成确认浮层是全局模态,在场时备战识别标志照样全中,只看屏名会误把浮层帧当可交还备战态
-    直接点门形图标,点击被浮层吞掉、退局必败;浮层在场/按钮候选配不成对/配对歧义都判否。
-    开商店画面不在名单里,商店开着的帧不进这道判定、不读右侧装备。
-
-    Args:
-        screen_name: 调用方已认过的屏名;缺省时现做一次对局中画面全集识别,已有就传省一次识别。
+    """当前帧是不是「可安全交还退出调度」的备战态:屏名在 PREP_DIRECT_EXIT_SCREENS 里,且合成确认浮层不在场。
+    合成确认浮层是全局模态,在场时备战识别标志照样全中,只看屏名会误把浮层帧当可交还备战态,点击被吞、退局必败。
+    screen_name: 调用方已认过的屏名;缺省时现做一次对局中画面全集识别,已有就传省一次识别。
     """
     if screen_name is None:
         screen_name = get_in_match_screen_name(ctx, screen)
@@ -97,11 +90,8 @@ def get_in_match_screen_name(ctx: 'SrContext', screen: MatLike) -> str | None:
 
 def get_lobby_state_screen_name(ctx: 'SrContext', screen: MatLike) -> str | None:
     """当前画面是否为大厅态白名单画面(对局前 / 非对局建档屏),是则返回其屏名,否则 None。
-    与 ``get_in_match_screen_name`` 互补:两名单互斥,合起来覆盖带前缀的全部建档画面。
-    用途 = 关键词启发式之前先问「是不是已知的非对局屏」:白名单只过滤对局中名单,
-    对关键词兜底不可见(对局前建档页带「投资策略图鉴」字样会被关键词误判为对局中)。
-    边界:白名单成员未建档时自然跳过;无 id_mark 的建档屏不可命中(精确匹配 = 全 id_mark AND)。
-    匹配异常时 log.warning 后返回 None,调用方不短路、退回既有兜底;异常必须留日志,不静默。
+    用途 = 关键词启发式之前先问「是不是已知的非对局屏」:对局前建档页带「投资策略图鉴」字样会被关键词误判为对局中。
+    匹配异常时 log.warning 后返回 None,调用方不短路、退回既有兜底。
     """
     try:
         from one_dragon.base.screen.screen_utils import get_match_screen_name

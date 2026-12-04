@@ -1,47 +1,8 @@
-"""货币战争动作上报:补给节点选择(report_action_pick_supply_param)。
-
-即时单相上报(权威版本 =
-skills/sr-od-dev-currency-war/references/flow/action-op.md §5 PickSupply 行):
-``CwActionPickSupplyOp`` 确认点击后一口写全部效果逻辑态,无发出/落地
-两相、无证据标志。写序:
-
-1. 内容全未知(兜底点卡路径,char_name/norm_item/extra_norm_items 三载荷
-   全空):bench/equips 值不变翻来源 + ``pick_supply_content_unresolved``
-   留存证据行(内容不可辨禁猜);
-2. 单位入账分支(param.char_name):角色入备战席 + 合成级联
-   (:func:`grant_bench_unit_cascade`,与商店购买同语义;入席星级 1★ =
-   获取面单位恒 1★、升星仅经合成的先验口径,先验错 = 确定面响停修因);
-3. 装备入账分支 0..n 件(列 = 角色+装备组):集合 = ``(norm_item,
-   *extra_norm_items)``,写序 = 主件 → 附加件(画面 y 序),同 sig 同窗
-   相邻(同一确认动作的原子面)。非空件逐件同形写入:owned += 归一规范名
-   (账面恒标准名——``read_equips`` 观察摄取的就是本产规范名)+ 获得后果链
-   (命中后果表则送角色入账分支 → bench + 级联);'' 件(归一未解析)逐件
-   禁猜 → equips 值不变翻来源 + 留存证据行 fail-closed(错名不入账),
-   已解析件照常入账(不整批弃)。
-
-零装备名分支(char_name 非空 ∧ 装备入账分支集合无非空件):装备域零写
-+ 留存证据 ``pick_supply_no_equip_column``(日志行 + 返回 reason 载体;
-装备域无写帧,evidence 参数无处挂)、不发缺陷。语义 = 该列零装备名读数,
-覆盖两形态:char-only 列(人才储备类,合法无装备)/ 列有装备行但件名全
-失读——读链层面两形态不可分;失配仍由 equips 观察整表覆盖下一帧暴露
-(fail-visible)。
-
-装备入栏/后果分支的写语义单点 = 本函数(补给确认无第二写边)。
-
-后果声明:applied 出口构造 ``WorldDecl``(trigger = ``pick_supply``;
-``next_screen`` = 商店档——补给选完 overlay 关闭回备战,游戏自动弹出
-商店,出战即完成节点)。
-
-选卡时点检查(R-choice):三个 applied 出口前统一调
-``cw_effect_inventory.check_strategy_take_all_supply``(全都要族发放
-条目:银配额 1/金配额 2/彩 recurring 无配额)——选择确认动作的
-kernel 唯一入口,live 真选/兜底两态均经此;选择事件即耗 1 格配额
-(int 配额卡,事件消耗制,含内容全未知兜底轮;彩恒放行零配额格),
-发放源 = 场字段 ``unchosen_supply``(检查函数内读,真选分支确认窗已
-同窗写入本阶段快照)。未持卡局该检查零写零一次性标志位,全链零变化。
-
-动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.
-__init__`` docstring)。本包 → 状态容器单向依赖。
+"""货币战争动作上报:补给节点选择(report_action_pick_supply_param)。即时单相上报:确认点击后一口写全部效果逻辑态,无发出/落地两相、无证据标志。
+写序:内容全未知(三载荷全空)→ bench/equips 值不变翻来源 + ``pick_supply_content_unresolved`` 留存证据行;角色名分支 → 入备战席 + 合成级联(grant_bench_unit_cascade,与商店购买同语义)。
+装备分支 0..n 件,主件 → 附加件(画面 y 序):'' 件逐件禁猜,值不变翻来源 + 留存证据 fail-closed(错名不入账),已解析件照常入账(不整批弃);char-only 列(零装备名)装备域零写 + ``pick_supply_no_equip_column`` 留存证据、不发缺陷。
+三个 applied 出口前统一调 ``cw_effect_inventory.check_strategy_take_all_supply``:选择事件即耗 1 格配额(银 1/金 2/彩 recurring 无配额),发放源 = 场字段 ``unchosen_supply``。
+动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.__init__`` docstring)。本包 → 状态容器单向依赖。
 """
 from __future__ import annotations
 
@@ -83,11 +44,8 @@ _DECL: WorldDecl = WorldDecl(next_screen=SCREEN_SHOP_PANEL,
 def resolve_supply_slot_content(
         gs: GameState, slot: int) -> tuple[str, tuple[str, ...]]:
     """按 1 基槽位从对局状态 ``gs.supply`` 取出 (角色名, 归一件名元组)。
-
-    坐标系: ``slot`` 为补给候选列 1 基物理槽位(1..len(options)),对应
-    ``gs.supply.value.options[slot - 1]``;取值时机: 上报/回执执行期现读。
-    装备件名统一经 ``normalize_registry_equip_name`` 归一(主件在前,附加件按
-    画面 y 序随后;未解析件为 ``''``)。名单缺席或槽位越界 → AssertionError。
+    ``slot`` = 补给候选列 1 基物理槽位(1..len(options));取值时机: 上报/回执执行期现读。
+    装备件名经 ``normalize_registry_equip_name`` 归一(主件在前,附加件按画面 y 序;未解析件为 ``''``);名单缺席或槽位越界 → AssertionError。
     """
     supply = gs.supply.value
     opts = supply.options if supply is not None else ()
@@ -106,13 +64,8 @@ def resolve_supply_slot_content(
 def report_action_pick_supply_param(gs: GameState, param: Any,
                                     sig: ChannelSig) -> LogicOutcome:
     """补给节点选择上报(即时单相:确认点击后一口写全部效果逻辑态)。
-
-    按 1 基 ``param.slot`` 经 :func:`resolve_supply_slot_content` 从
-    ``gs.supply`` 现读角色与归一件名(名单缺席或越界 → AssertionError)。
-    写序 = 模块头 ①内容全未知翻来源留存证据 / ②单位入账分支 / ③装备入账分支 0..n 件
-    (主件 → 附加件画面 y 序;'' 件逐件 fail-closed;零装备名列 = 装备域零写 +
-    ``pick_supply_no_equip_column`` 留存证据、不发缺陷)。出参 applied=True =
-    动作受理,出口构造后果声明(:data:`_DECL`)。
+    按 1 基 ``param.slot`` 经 :func:`resolve_supply_slot_content` 从 ``gs.supply`` 现读角色与归一件名(名单缺席或越界 → AssertionError)。
+    写序 = 模块头;出参 applied=True = 动作受理,出口构造后果声明(:data:`_DECL`)。
     """
     _validate_sig(sig, ('logic_action',))
     char_name, equip_items = resolve_supply_slot_content(gs, param.slot)

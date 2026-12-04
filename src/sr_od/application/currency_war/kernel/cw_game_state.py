@@ -1,8 +1,7 @@
 """货币战争 GameState:局内已知事实快照,单例每局新建,只描述「此刻」;画面 op 与决策 op 写,策略器读。
-字段来源两态 + 随机扩展:observation(观察)/logic(动作推算直写,策略器立即可读)/logic_rand(随机效果采样,
-观察覆盖差异预期内非 bug);历史序列归遥测不经本结构,派生量(席空数/席满/羁绊计数等)现算不存储。
-以实际观察为准:下一帧实读覆盖 logic,失配落缺陷台账;状态遥测无条件常开,sink 缺席只是行不落盘、写路径照常。
-字段级规格见各字段定义处注释;状态容器行为规范见 skills/sr-od-dev-currency-war/references/game-state.md。
+字段来源两态 + 随机扩展:observation(观察)/logic(动作推算直写,策略器立即可读)/logic_rand(随机效果采样,观察覆盖差异预期内非 bug);
+历史序列归遥测不经本结构,派生量(席空数/席满/羁绊计数等)现算不存储;以实际观察为准:下一帧实读覆盖 logic。
+状态遥测无条件常开,sink 缺席只是行不落盘、写路径照常;字段与行为规格见 skills/sr-od-dev-currency-war/references/game-state.md。
 """
 from __future__ import annotations
 
@@ -328,10 +327,9 @@ def _validate_sig(sig: ChannelSig, allowed_families: tuple[str, ...]) -> None:
 @dataclass(frozen=True)
 class ChannelSig:
     """渠道签名:每次写入携带的「谁写的、从哪写的、质量如何」标注,随状态流水行落盘。
-    - family = 渠道族(CHANNEL_FAMILIES 封闭集);actor = 写入者身份标注(不设白名单闸);
+    - family = 渠道族(CHANNEL_FAMILIES 封闭集);actor = 写入者身份标注;group_id = 一次逻辑计算打包的组标识
     - screen = 画面标识(obs = 画面建档 screen_name / logic_hook = 关联画面 / logic_action = None);
-    - mode = 渠道族子模(obs 族 OBS_MODES / logic 两族恒 compute);quality = 字段名→标记(真读/兜底可分);
-    - group_id = 一次逻辑计算打包的组标识。frozen 行内不被改写;quality dict 勿就地变更(冻结只保引用位)。
+    - mode = 渠道族子模(obs 族 OBS_MODES / logic 两族恒 compute);quality = 字段名→标记(真读/兜底可分);quality dict 勿就地变更(冻结只保引用位)。
     """
 
     family: str
@@ -383,8 +381,7 @@ class Field(Generic[_T]):
     """一个字段:值 + 来源 + 可选源注记,只存正式值。
     - observation = 亲眼看到的;logic = 动作推算的预期效果(策略器立即可读,保持不翻 observation 直到下次观察覆盖);
     - logic_rand = 随机效果动作的采样快照(观察覆盖差异预期内,策略消费前必须重观察);
-    - carried = 失读沿用上次好值,evidence 必带 ``carried:<来源帧>``;prior = 历史遥测先验(开局 hp),仅限显式申报条目;
-    - frozen = 写入只能经 GameState API 换新帧,禁原地改旧帧后跨耗时段写回。
+    - carried = 失读沿用上次好值,evidence 必带 ``carried:<来源帧>``;prior = 历史遥测先验(开局 hp),仅限显式登记条目;frozen = 写入只能经 GameState API 换新帧,禁原地改旧帧后跨耗时段写回。
     """
 
     value: Any | None = None
@@ -754,9 +751,8 @@ _REGISTRY_FINGERPRINT: str = _resolve_registry_fingerprint()
 class MatchFinal:
     """局终域行载荷:一段一行;恢复局跨段 = 多行,game 级聚合取段序末行。
     - final_type = MATCH_FINAL_TYPES 封闭集;abnormal = 异常终局段内补写(backfilled = True,行注记 recovered 区分真伪);
-    - at_version = 本行自身版本 id(与行头 ``v`` 恒等);code_commit/registry_fingerprint = 写入时点版本戳(进程内恒定);
-    - 终局快照七读数(level/hp/gold/streak/plane/round_num/node_kind)= 写入时点各域现值直读;
-    - duration_s = 段级对局时长,恢复局跨段各行,跨段总时长由判读侧按段序聚合。
+    - at_version = 本行自身版本 id(与行头 ``v`` 恒等);code_commit/registry_fingerprint = 写入时点版本戳;
+    - 终局快照七读数(level/hp/gold/streak/plane/round_num/node_kind)= 写入时点各域现值直读;duration_s = 段级对局时长,跨段总时长由判读侧按段序聚合。
     """
 
     final_type: str
@@ -1121,11 +1117,9 @@ def note_action_receipt(gs: GameState, *, op: str,
                         reason: str = '', detail: str = '',
                         screen: str = '',
                         actor: str, extra: dict | None = None) -> None:
-    """动作执行回执写入(receipts 域唯一写点):回执 = 动作 op 自报的机械事实,本口零成败判定
-    (禁读屏核验、禁落地推断)。回执记录 = {op, reason, detail?, screen?, **extra, dtag?};
-    reason = '' = 动作已正常发出,非空 = 未发出/受阻码,现役码(只由分派前守卫写出):
-    「未执行:团队规模超限(规模占用>上限)」「未执行:下一节点是幕后茶歇」。
-    invariant:动作发出并上报后恰写一条,op 内部失败(round_fail/参数守卫断言)不写;滚动窗 = RECEIPTS_WINDOW_CAP 条先进先出;异常不阻塞动作链。
+    """动作执行回执写入(receipts 域唯一写点):回执 = 动作 op 自报的机械事实,本口零成败判定(禁读屏核验、禁落地推断)。
+    reason = '' = 动作已正常发出,非空 = 未发出/受阻码:「未执行:团队规模超限(规模占用>上限)」「未执行:下一节点是幕后茶歇」;
+    动作发出并上报后恰写一条,op 内部失败(round_fail/参数守卫断言)不写;滚动窗 = RECEIPTS_WINDOW_CAP 条先进先出。
     """
     try:
         receipt: dict = {'op': str(op), 'reason': str(reason or '')}
@@ -1198,10 +1192,8 @@ def apply_effect_plane_refire_grant(gs: GameState, spec: Any, *,
 def grant_effect_node_refresh_balance(gs: GameState, *,
                                       frame: str = '') -> None:
     """桥·每节点发放:节点边界一次,把全部在场条目声明的每节点免费刷新额度累加进免费刷新剩余次数
-    (静态载体 = payload.free_refresh_per_node + free_refresh_on_node_enter,缺省 0,并存求和;
-    条件载体按 gs.gold 现值与上节点花费位评估,金未读(None)/花费位未写(None)= 该条目本拍零授予,
-    禁猜)。仅在 advance_node 返回 advanced=True 时调用(每节点恰一次,重复调用即双计);
-    剩余次数 None = 0 起算;位面开始段(固定理财)不归本桥,归 apply_effect_plane_start_grant。
+    (静态载体 = payload.free_refresh_per_node + free_refresh_on_node_enter;条件载体按 gs.gold 现值与上节点花费位评估,金/花费位未读 = 本拍零授予,禁猜)。
+    仅在 advance_node 返回 advanced=True 时调用(重复调用即双计);剩余次数 None = 0 起算;位面开始段(固定理财)归 apply_effect_plane_start_grant。
     """
     per_node = 0
     srcs: list[str] = []
@@ -1392,10 +1384,8 @@ def _record_lv8_window_start(gs: GameState) -> None:
 
 def grant_effect_node_xp(gs: GameState, *, frame: str = '') -> None:
     """桥·升级窗口发放形态(每节点边界一次,调用方已由 advanced 位闸保证每节点恰一次):
-    达成位未记录 → 先走达成检测(_record_lv8_window_start),当拍不发放(「接下来 N 个节点」=
-    达成当拍的后继 N 节点);有达成位 ∧ 当前生效位 > 达成位 ∧ 剩余 > 0 → 每节点 grant_xp 一次,
-    已发放计数经 CounterKey.XP_GRANTED 单调 +1(剩余 = 窗口节点数 − 已发放,计算侧导出,
-    state 不存『剩余』);窗口耗尽条目留置不删(环境整局在场);生效位未锚定(None)→ 本拍零动作。
+    达成位未记录 → 先走达成检测(_record_lv8_window_start),当拍不发放(「接下来 N 个节点」= 达成当拍的后继 N 节点);
+    有达成位 ∧ 生效位 > 达成位 ∧ 剩余 > 0 → 每节点 grant_xp 一次,已发放经 CounterKey.XP_GRANTED 单调 +1;生效位未锚定(None)→ 本拍零动作。
     """
     effective = effective_node_pos(gs)
     if effective is None:
@@ -1438,11 +1428,9 @@ def active_capacity_limit(gs: GameState) -> int:
 
 
 def project_effect_capacity(gs: GameState) -> None:
-    """桥·容量逻辑态直写:按账本已登记容量声明回写备战席容量——激活期 capacity=N,条目到期移除后
-    自动回默认 9(声明 = payload.capacity_limit;多声明取 min,推导单一源 = active_capacity_limit;
-    零携带 → 直写恒等于默认 9,幂等 no-op;bench 从未观察(值 None)= 跳过)。槽表归一:目标容量 <
-    槽表长度时,容量之外全为空槽 → 尾截断到容量长(无损);容量之外有占席槽 → 不截断(禁丢真值)+
-    log 缺陷级留证(披露键 bench_capacity_shrink_overflow_unmodeled),容量字段照写。
+    """桥·容量逻辑态直写:按账本已登记容量声明回写备战席容量——激活期 capacity=N,条目到期移除后自动回默认 9
+    (多声明取 min;零携带 → 直写默认 9 幂等;bench 从未观察(None)= 跳过)。槽表归一:目标容量 < 槽表长度且容量外全空槽 → 尾截断到容量长;
+    容量外有占席槽 → 不截断(禁丢真值)+ log 缺陷级留证(披露键 bench_capacity_shrink_overflow_unmodeled),容量字段照写。
     """
     target = active_capacity_limit(gs)
     view = gs.bench.value
@@ -1520,11 +1508,9 @@ def apply_settlement_cover(gs: GameState, *, hp_after: int | None,
                            level: int | None = None,
                            xp: tuple[int, int] | None = None,
                            note: str = '') -> None:
-    """结算屏真值覆盖(接入调用点 = cw_screen_battle_wait 结算块;全部 observation 写入):
-    本屏字段可读性:hp/streak 带方向真值(备战幅度读数无方向);金币仅胜局(败局结算屏无收入面板);
-    等级/经验仅胜局结算页可读。本口 = hp 的战局唯一结算真值入口,无条件观察覆盖(仅调用方置信度门;
-    唯一能与本覆盖失配的 = 逻辑态推算写端如宝物加血,失配按推算 bug 暴露,非「保旧」)。
-    note = settlement 域行注记透传(接入调用点传 ``battle_done:<node_type>``;hp/gold 等逐字段行不带注记)。
+    """结算屏真值覆盖(接入调用点 = cw_screen_battle_wait 结算块;全部 observation 写入):hp 的战局唯一结算真值入口。
+    本屏可读性:hp/streak 带方向真值;金币/等级/经验仅胜局结算页可读;唯一能失配的 = 推算写端如宝物加血,失配按推算 bug 暴露非保旧。
+    note = settlement 域行注记透传(接入调用点传 ``battle_done:<node_type>``)。
     """
     _sig = ChannelSig(family='obs', actor='CwScreenBattleWait', mode='read')
     if hp_after is not None:
@@ -1625,11 +1611,9 @@ def write_match_final(gs: GameState, *, final_type: str,
                       backfilled: bool = False,
                       cw4_counters: dict[str, int] | None = None,
                       note: str = '') -> bool:
-    """局终收束写口(局终域唯一写点):终局类型 + 版本 id/版本戳 + 终局快照 + 段级时长一次写入装配成
-    单笔 MatchFinal 落一行;duration_s 缺省 = 段级时长自算;cw4_counters = 策略行为观测计数局终聚合。
-    写前查重 = 段内幂等:本段已有终局行 → no-op 返 False(返回 True = 本调用落了终局行)。
-    backfilled=True = 异常终局补写(载荷 final_type='abnormal' + backfilled 位,注记缺省 'recovered'),
-    仅限当前段——历史段补写禁走本口(run_id 挂现读段必错归属)。
+    """局终收束写口(局终域唯一写点):终局类型 + 版本 id/版本戳 + 终局快照 + 段级时长装配成单笔 MatchFinal 落一行;duration_s 缺省 = 段级时长自算。
+    写前查重 = 段内幂等:本段已有终局行 → no-op 返 False(返回 True = 本调用落了终局行);cw4_counters = 策略行为观测计数局终聚合。
+    backfilled=True = 异常终局补写(final_type='abnormal' + backfilled 位,注记缺省 'recovered'),仅限当前段,历史段补写禁走本口。
     """
     if final_type not in MATCH_FINAL_TYPES:
         raise ValueError(
@@ -1927,9 +1911,8 @@ class NodeBooks:
 @dataclass(frozen=True)
 class TokenCell:
     """链观察单格读数(逐格元数据随读数落载体)。
-    token = 类型 token(封闭集 battle/supply/encounter/reward/boss + 仅标签通道
-    elite/megastar/invest;None = 本帧未辨)。channel 封闭集 {icon, label, sift, none, dim}:
-    icon = 节点图标匹配 / label = 节点名标签 / sift = boss 命中 / none = 未辨 / dim = 已过暗格。
+    token = 类型 token(封闭集 battle/supply/encounter/reward/boss + 仅标签通道 elite/megastar/invest;None = 本帧未辨)。
+    channel 封闭集 {icon, label, sift, none, dim}:icon = 节点图标匹配 / label = 节点名标签 / sift = boss 命中 / none = 未辨 / dim = 已过暗格。
     icon_dist = 1 − 图标匹配分(0 到 1,越小越像);boss_good = 首领头像比对的好匹配数,仅 sift 格记,其余通道两栏 None。
     """
 
@@ -3299,8 +3282,7 @@ _LABEL_ONLY_TOKENS: frozenset[str] = frozenset({'elite', 'megastar', 'invest'})
 @dataclass(frozen=True)
 class ChainDiff:
     """基线链 vs 现行链的结构差异(实机与 sim 共用)。
-    rewrites = 改写位集(双 token 非 None 且不等,且差非通道受限);channel_limited =
-    通道受限差位集(基线 icon、现行 label 且现行 token ∈ 仅标签集——识别能力差异,非改写);
+    rewrites = 改写位集(双 token 非 None 且不等,且差非通道受限);channel_limited = 通道受限差位集(基线 icon、现行 label 且现行 token ∈ 仅标签集——识别能力差异,非改写);
     length_changed = 链长差;first_diff_pos = 首个差异位(0 基,无 = None);
     baseline_coverage = 基线 None 洞位集(基线首写帧未辨位)。
     """

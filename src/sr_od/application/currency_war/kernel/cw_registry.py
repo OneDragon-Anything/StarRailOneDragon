@@ -1,7 +1,6 @@
 """决策框架 v2 注册表:评分表 / 剪枝 / 标签优先与互斥 / 过滤链 / 约束清单 / 完备性审计表全部集中在此,
-``DecisionV2Registry`` 可整体注入(A/B:两套注册表各跑一分支,sim 配对对照)。
-禁止隐式排序、禁止散落硬编码。kernel 与 decision_v2 必须共享同一 registry 实例
-(A/B 注入契约:同一调用链全部接缝传同一实例,拆开会造双实例破契约)。
+``DecisionV2Registry`` 可整体注入(A/B:两套注册表各跑一分支,sim 配对对照)。禁止隐式排序、禁止散落硬编码。
+kernel 与 decision_v2 必须共享同一 registry 实例(同一调用链全部接缝传同一实例,拆开会造双实例破契约)。
 数值部分已标定:refresh 族/目标件持有基线四参按实机标定,其余仍为骨架初值。
 """
 from __future__ import annotations
@@ -104,9 +103,8 @@ class DecisionV2Registry:
     p1_exit_downgrade_enabled: bool = True
 
     # ===== 概率校准的刷新预算 =====
-    # 塌缩带归零线 ω:refresh_prob(当前级,目标费)/refresh_prob(峰值级,目标费)
-    #: < ω → 该帧刷新预算归零;比值由 cw_shop_odds.REFRESH_PROB 表逐帧导出,
-    #: 禁第二概率口径(标定字段,网格 {0.05,0.1,0.2} 多分支同过取最小者)
+    #: 塌缩带归零线 ω:refresh_prob(当前级,目标费)/refresh_prob(峰值级,目标费) < ω → 该帧刷新预算归零
+    #: (比值由 cw_shop_odds.REFRESH_PROB 表逐帧导出;标定字段,网格 {0.05,0.1,0.2} 多分支同过取最小者)
     omega_collapse_ratio: float = 0.1
     #: 有望帧帽真分位 q:帽 = ⌈−ln(1−q)·E_find⌉;E_find 来自
     #: cw_shop_odds.expected_refreshes_for_card(level,目标费,target_star=2,owned=j);
@@ -123,9 +121,8 @@ class DecisionV2Registry:
     terminal_survival_eps: float = 0.03
 
     # ===== 成型停手纪律 =====
-    #: 停手语义恒接入调用。本值 = 停手覆盖轮全局下界,实际覆盖轮 =
-    #: max(锁定线 typical_form_round, 此值);用下界而非固定轮,避免固化
-    #: 「早成型阵容多买两轮」偏差
+    #: 停手覆盖轮全局下界,实际覆盖轮 = max(锁定线 typical_form_round, 此值)
+    #: 用下界而非固定轮,避免固化「早成型阵容多买两轮」偏差
     formed_stop_min_round: int = 7
     # 等级不作为独立门槛:等级通过上场完整性进入 form_ok 判定
 
@@ -219,9 +216,8 @@ class DecisionV2Registry:
     merge_progress_unit: float = 3.0
     off_target_sell_bias: float = 0.5
     # ===== 成型补充偏置 =====
-    #: 未成型(引擎<2)+ 引擎件候选在跌破利息档窗(r≥5 P1,非应急)时,
-    #: 把 0/小负分买入顶成正分;只顶 val ∈ [-interest_rounds, +0.5]
-    #: (emergency 息崖与深负分不被翻越),0 = 关闭
+    #: 未成型(引擎<2)+ 引擎件候选在跌破利息档窗(r≥5 P1,非应急)时,把 0/小负分买入顶成正分
+    #: 只顶 val ∈ [-interest_rounds, +0.5](emergency 息崖与深负分不被翻越),0 = 关闭
     forming_bias: float = 5.0
     #: 成型补充偏置的顶分上沿(原分 > 此值不加偏置——不叠加已正分买入,
     #: 防「高单位下进度件挤掉目标件」过冲)
@@ -231,9 +227,8 @@ class DecisionV2Registry:
     #: 引擎件不生成候选(散买断,空窗/成型可开新);False = 全引擎件见即买
     engine_affinity_enabled: bool = True
     # ===== 买侧通道锁定目标约束 =====
-    #: 锁定帧(cw_intention.locked_buy_scope 非 None)时,off_lock_buy_tags 覆盖的
-    #: 买通道候选中「目标件 ∉ 锁定目标体系集」者层3评分减 off_lock_buy_penalty
-    #: (降级非禁绝,板面差分显著为正仍可过;填充通道不硬禁)
+    #: 锁定帧(cw_intention.locked_buy_scope 非 None)时,off_lock_buy_tags 覆盖的买通道候选中
+    #: 「目标件 ∉ 锁定目标体系集」者层3评分减 off_lock_buy_penalty(降级非禁绝,板面差分显著为正仍可过;填充通道不硬禁)
     buy_lock_constraint_enabled: bool = True
     #: 约束覆盖的买标签:line_opportunistic / bond_fallback 两通道
     off_lock_buy_tags: frozenset[str] = frozenset({
@@ -248,38 +243,32 @@ class DecisionV2Registry:
     #: 目标件+填充(bond_fallback)不覆盖
     off_lock_final_fence_enabled: bool = True
     # ===== evolve 换人事务锁定目标件保护 =====
-    #: 锁定帧(cw_intention.locked_faction_scope 非 None)时,演进提案中
-    #: 「目标体系 ∉ 锁定体系集」者在最优选择序(_best_option)减
-    #: evolve_off_lock_penalty(降级非禁换——禁换会伤,全部机会均 off-lock 时照选最优)
+    #: 锁定帧(cw_intention.locked_faction_scope 非 None)时,演进提案中「目标体系 ∉ 锁定体系集」者
+    #: 在最优选择序(_best_option)减 evolve_off_lock_penalty(降级非禁换,全部机会均 off-lock 时照选最优)
     evolve_lock_constraint_enabled: bool = True
     #: off-lock 演进提案降级分(与 off_lock_buy_penalty 同阶设计:
     #: 让非锁定线提案在同轮竞争中让位锁定线;量级=一档
     #: _TIER_WEIGHT 的 3 倍,跨档压制单档优势)
     evolve_off_lock_penalty: float = 3.0
     # ===== 成型后引擎丢失修法(两件独立 A/B 通道) =====
-    #: 件1·引擎下界守卫:True 时 execute_replacement 若事务净效果使过渡引擎数
-    #: (cw_battle_calib._engines_count 口径)从 ≥2 跌破 2,被拆体系的 deployed
-    #: 贡献件获新线同级留场资格(「换人可以,拆引擎不行」;只保「不卖」不保「在场」,末轮无回场窗)
+    #: 件1·引擎下界守卫:True 时 execute_replacement 若事务净效果使过渡引擎数(cw_battle_calib._engines_count 口径)
+    #: 从 ≥2 跌破 2,被拆体系的 deployed 贡献件获新线同级留场资格(只保「不卖」不保「在场」,末轮无回场窗)
     evolve_engine_guard_enabled: bool = True
     #: 件2·末轮演进冻结:True 时位面末窗(剩 ≤1 轮;位面轮数 = 节点序列场字段
     #: 现值长度,默认 P1=9/P2=7)的演进换档(undeploy/sell 非空的拆板事务)
     #: 冻结不发出,纯加深(deploy-only)与填位照旧——末轮换档无回场窗
     evolve_final_freeze_enabled: bool = True
     # ===== 引擎补完守卫 =====
-    # ===== 补完缺口 owned 口径 =====
-    # 补完事务缺口判定的 owned 计数口径,True = distinct 名单数:同名副本是
-    # 3合1 升星素材非配方件,board 同名唯一 → 副本永远不可上,逐件计数会造出
-    #: 「永远填不满的幻影缺口」;False = 全羁绊逐件计数(首版口径)
+    # 补完缺口 owned 计数口径,True = distinct 名单数:同名副本是 3合1 升星素材非配方件,副本永远不可上
+    #: 逐件计数会造出「永远填不满的幻影缺口」;False = 全羁绊逐件计数
     engine_complete_distinct_owned: bool = True
     # ===== 补完保护集分级 =====
-    #: 触发 = 补完事务 undeploy 常规候选枯竭(deployed 全保护)且缺口体系
-    #: 连续被选 ≥4 轮。按分级序降级换人:G0 非引擎锁定线件 → G1 未成型
-    #: 引擎件 → G2 已成型引擎件/pair 成员/希儿系贡献件恒不可动;False = 不硬拆
+    #: 触发 = 补完事务 undeploy 常规候选枯竭(deployed 全保护)且缺口体系连续被选 ≥4 轮
+    #: 按分级序降级换人:G0 非引擎锁定线件 → G1 未成型引擎件 → G2 已成型引擎件/pair 成员/希儿系贡献件恒不可动;False = 不硬拆
     engine_complete_grade_down: bool = True
     # ===== P1 早期新件买入门(双条件窗:缺件密度 × 利息档口径) =====
-    #: True 时 arbiter.gold_floor 对满足窗的 CwActionBuyCardParam 放行
-    #: 「买入后同利息档」的购买(窗语义见 discipline.p1_early_gate_open 与
-    #: arbiter 的逐笔利息档/单轮上限检查);False = FORM 地板照旧全拒(A/B 基线分支)
+    #: True 时 arbiter.gold_floor 对满足窗的 CwActionBuyCardParam 放行「买入后同利息档」的购买
+    #: 窗语义见 discipline.p1_early_gate_open 与 arbiter 的逐笔利息档/单轮上限检查;False = FORM 地板照旧全拒(A/B 基线分支)
     p1_early_gate_enabled: bool = True
     #: 窗的缺件密度门槛:配方对方向未持有 distinct 对成员数 ≥ 此值才开窗。
     #: 现行无行为消费点(读端已随旧决策栈退役,配置项保留);取 6 =

@@ -1,8 +1,7 @@
-"""货币战争 overlay 登记簿记:待处理弹窗的登记/消费/清空入口,存于 ``GameState.screen_changes``
-sidecar(单局生命周期随状态容器建亡,实机/sim 同一份存储)。登记 = register_screen_change
-(pending FIFO,同 kind 去重;slot 仅占席件开件上报透传备战栏物理槽号);消费 = consume_screen_change
-(按 kind 移除并回传条目,未登记 = None);清空 = clear_screen_changes。kind 词表封闭 = SCREEN_CHANGE_KINDS,
-sim 旧名('fate'/'expert'/'hack')不提供别名;触发簿记 = planner 费用档集合(每费用档首 2★ 一次)。
+"""货币战争 overlay 登记簿记:待处理弹窗的登记/消费/清空入口,存于 ``GameState.screen_changes`` sidecar
+(单局生命周期随状态容器建亡,实机/sim 同一份存储)。登记 = register_screen_change(pending FIFO,同 kind 去重,
+slot 仅占席件开件上报透传备战栏物理槽号);消费 = consume_screen_change(按 kind 移除并回传条目,未登记 = None);清空 = clear_screen_changes。
+kind 词表封闭 = SCREEN_CHANGE_KINDS,sim 旧名('fate'/'expert'/'hack')不提供别名;触发簿记 = planner 费用档集合(每费用档首 2★ 一次)。
 """
 from __future__ import annotations
 
@@ -31,10 +30,7 @@ KIND_SCREEN_NAMES: dict[str, str] = {
 @dataclass(frozen=True)
 class PendingScreen:
     """一条待处理弹窗登记(pending 条目)。
-
-    [索引定义] kind ∈ SCREEN_CHANGE_KINDS(封闭集);screen_name = 分发
-    档名(检测提示单一源);source = 来源注记(判据/写点,诊断与对账用,
-    如 'open_box')。
+    [索引定义] kind ∈ SCREEN_CHANGE_KINDS(封闭集);screen_name = 分发档名;source = 来源注记(诊断用,如 'open_box')。
     """
 
     kind: str
@@ -49,9 +45,7 @@ class PendingScreen:
 @dataclass
 class ScreenChanges:
     """overlay 登记簿记 sidecar(GameState.screen_changes 值载体)。
-
-    - pending:登记队列(FIFO;同 kind 去重——多判据同帧命中同屏只留
-      一条,弹出顺序不可枚举);
+    - pending:登记队列(FIFO;同 kind 去重——多判据同帧命中同屏只留一条,弹出顺序不可枚举);
     - planner_tiers_fired:planner 已触发费用档集合(银狼每费用档一次)。
     """
 

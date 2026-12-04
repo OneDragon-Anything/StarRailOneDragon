@@ -1,8 +1,6 @@
 """货币战争 装备穿戴计划构造(kernel 层):计划构造唯一入口 = ``_build_equip_wear_plan``,
-机械执行宿主 = ``cw_wear_equip_action.CwActionWearEquipOp``(op 只做定位/拖拽/报告,
-禁二次求值判据);``EquipWearStep`` 及排序 helper 同住本模块。
-kernel 不得依 operations/app/context(依赖方向),形参 duck 类型 Any;
-坐标伴随域 = gs.owned_equip_xy,:func:`wear_param_steps_of` 为发出面唯一消费口。
+机械执行宿主 = ``cw_wear_equip_action.CwActionWearEquipOp``(op 只做定位/拖拽/报告,禁二次求值判据);``EquipWearStep`` 及排序 helper 同住本模块。
+kernel 不得依 operations/app/context(依赖方向),形参 duck 类型 Any;坐标伴随域 = gs.owned_equip_xy,:func:`wear_param_steps_of` 为发出面唯一消费口。
 """
 from __future__ import annotations
 
@@ -52,11 +50,9 @@ def _prioritize_wearable(
 
 @dataclass(frozen=True)
 class EquipWearStep:
-    """单件穿戴计划步(计划随指令下发的契约载体),产出位 = ``_build_equip_wear_plan``;
-    op 对计划只做机械执行(定位/拖拽/报告),禁二次求值。本步不带坐标,
-    坐标 = 发出点经 :func:`wear_param_steps_of` 从状态容器取。
-    字段坐标系:``row`` = 'front'|'back';``slot`` = 物理槽位 1-based(前排 1-4 / 后排
-    1-选档 N,非列表下标),产出期快照;``char_name`` = '' 表示 front-only 回退步。
+    """单件穿戴计划步(计划随指令下发的契约载体),产出位 = ``_build_equip_wear_plan``;op 对计划只做机械执行(定位/拖拽/报告),禁二次求值。
+    本步不带坐标,坐标 = 发出点经 :func:`wear_param_steps_of` 从状态容器取。
+    字段坐标系:``row`` = 'front'|'back';``slot`` = 物理槽位 1-based(前排 1-4 / 后排 1-选档 N,非列表下标),产出期快照;``char_name`` = '' 表示 front-only 回退步。
     """
     item_name: str
     char_name: str
@@ -66,10 +62,8 @@ class EquipWearStep:
 
 @dataclass(frozen=True)
 class EquipPlanBuild:
-    """装备穿戴计划产出(``_build_equip_wear_plan`` 返回载体)。
-    ``steps`` = EquipWearStep 列表(产出期快照);``branch`` = 'm7'(角色级分配)| 'front_only'(身份读失败回退)。
-    ``empty_reason`` = 计划空时的具名原因(遥测分键消费),非空计划时 '';
-    ``fail_reason`` = 资源前置缺失原因(ok 标志不置位,下帧重派),非空时 steps=[] 且不与 empty_reason 并用;
+    """装备穿戴计划产出(``_build_equip_wear_plan`` 返回载体)。``steps`` = EquipWearStep 列表(产出期快照);``branch`` = 'm7'(角色级分配)| 'front_only'(身份读失败回退)。
+    ``empty_reason`` = 计划空时的具名原因(遥测分键消费),非空计划时 '';``fail_reason`` = 资源前置缺失原因(ok 标志不置位,下帧重派),非空时 steps=[] 且不与 empty_reason 并用;
     ``owned_wearable_names`` = 本帧可穿名单快照,测试消费。
     """
     steps: list = field(default_factory=list)

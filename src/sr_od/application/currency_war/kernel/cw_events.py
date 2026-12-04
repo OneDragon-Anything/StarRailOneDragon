@@ -33,8 +33,7 @@ if TYPE_CHECKING:
 class EncounterOption:
     """一个遭遇分支:难度档 + 敌人词缀 + 奖励(OCR 读,read_encounter_options 阶段5)。
     slot:画面物理卡位 1 基(左→右,1=遭遇卡-其一 / 2=遭遇卡-其二,对应 encounter.options[slot - 1]);取值时机 = 本帧观察快照。
-    difficulty:难度档 1-6,越高敌人越强、奖励越好(画面标题「遭遇其X」派生,OCR 漏读「一」→ 1)。
-    affixes:敌人词缀 OCR 原名;写端恒空列表(遭遇选项 UI 不显词缀,画面无数据源)。
+    difficulty:难度档 1-6,越高敌人越强、奖励越好(画面标题「遭遇其X」派生,OCR 漏读「一」→ 1);affixes:敌人词缀 OCR 原名,写端恒空列表(遭遇选项 UI 不显词缀,画面无数据源)。
     rewards:奖励(钻/装备/金币)。
     """
     slot: int
@@ -53,8 +52,7 @@ class EncounterOption:
 class SupplyOption:
     """一个补给选项 = 一列(卡名行识别标志 + 随选装备组;选中一并获得,非穿戴语义——装备入栏)。
     slot:补给列物理槽位 1 基(左→右,对应 supply.options[slot - 1]);取值时机 = 本帧观察快照。
-    equip/extra_equips:列内装备名 OCR 原文未归一(归一发生在选卡上报);extra_equips 默认 () = 单装备布局。
-    has_diamond:装备位带三钻之一(红钻/蓝钻/财富宝钻)。
+    equip/extra_equips:列内装备名 OCR 原文未归一(归一发生在选卡上报);extra_equips 默认 () = 单装备布局;has_diamond:装备位带三钻之一(红钻/蓝钻/财富宝钻)。
     kind:'char'/'supply_box'/'unknown' 封闭三值,原文保留在 anchor_text 禁丢禁猜;char 非空 = 可入席角色的唯一判据。
     """
     slot: int
@@ -78,8 +76,7 @@ def _equip_value(equip: str) -> int:
 class ChimeraOption:
     """一个奇美拉候选(奇兽花园选择画面;读法 = obs/cw_chimera_select_obs.py::read_chimera_select_frame)。
     slot:画面物理卡位 1 基(左→右,对应 chimera_opts[slot - 1]);取值时机 = 本帧观察快照。
-    name:名字原文,不归一(奇美拉没有代码注册表)。
-    effect:卡面效果文字原文(道具面板卡无效果文字 = 空串);含「→」= 升星版卡。
+    name:名字原文,不归一(奇美拉没有代码注册表);effect:卡面效果文字原文(道具面板卡无效果文字 = 空串),含「→」= 升星版卡。
     xy:点击坐标 (x, y,1080p;观察期快照,动作执行期恒稳);None = 未观察。
     """
     slot: int
@@ -95,9 +92,8 @@ class ChimeraOption:
 class DreamDanceOption:
     """一个候选舞伴(梦境交织共舞弹窗;读法 = obs/cw_dream_dance_obs.py::read_dream_dance_frame)。
     slot:画面物理卡位 1 基(左→右 = 观察顺序);取值时机 = 本帧观察快照。
-    name:名字原文,不归一(策略层按角色注册表精确查,查不到落最低档)。
+    name:名字原文,不归一(策略层按角色注册表精确查,查不到落最低档);selected:本帧是否已带「已选择」标记(已选的卡不再点)。
     xy:点击坐标 (x, y,1080p,点在卡面名字行中心);None = 未观察。
-    selected:本帧是否已带「已选择」标记(已选的卡不再点)。
     """
     slot: int
     # [索引定义] 坐标系: 候选舞伴物理卡位 1 基(左→右,对应 dream_dance_opts[slot - 1])
@@ -112,9 +108,8 @@ class DreamDanceOption:
 class MachinistModuleOption:
     """一个候选模组卡(机心巧匠改装弹窗;读法 = obs/cw_machinist_module_obs.py::read_machinist_module_frame)。
     slot:画面物理卡位 1 基(左→右 = 观察顺序);取值时机 = 本帧观察快照。
-    name:名字原文,不归一(初版策略不查注册表)。
-    desc:卡面效果文字原文(按行序拼接)。cost:价格角标数字(按角标扣金币;None = 角标漏读,不伪造 0)。
-    xy:点击坐标 (x, y,1080p,点在卡面名字行中心;观察期快照,动作执行期恒稳)。
+    name:名字原文,不归一(初版策略不查注册表);cost:价格角标数字(按角标扣金币;None = 角标漏读,不伪造 0)。
+    desc:卡面效果文字原文(按行序拼接);xy:点击坐标 (x, y,1080p,点在卡面名字行中心;观察期快照,动作执行期恒稳)。
     """
     slot: int
     # [索引定义] 坐标系: 候选模组物理卡位 1 基(左→右,对应 machinist_module_opts[slot - 1])
@@ -132,8 +127,7 @@ class PlannerOption:
     """一个策划选项(OCR 卡文字)。
     slot:策划选项物理卡位 1 基(1=左卡 / 2=右卡);取值时机 = 本帧观察快照。
     text:卡描述全文;「提升费用」字样判升费卡由本模块打分表达,handler 不写死。
-    升费分支结果 = 变为下一个费用档的 1 星银狼LV.999(单位身份保持、费用档升一级、星级为 1 星;
-    机制见 docs/game/currency_war/research/equipment_mechanics.md)。
+    升费分支结果 = 变为下一个费用档的 1 星银狼LV.999(单位身份保持、费用档升一级、星级为 1 星;机制见 docs/game/currency_war/research/equipment_mechanics.md)。
     """
     slot: int
     # [索引定义] 坐标系: 策划选项物理卡位 1 基(1=左卡 / 2=右卡,对应 planner_opts[slot - 1])

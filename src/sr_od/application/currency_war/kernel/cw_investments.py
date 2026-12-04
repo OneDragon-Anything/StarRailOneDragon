@@ -1,7 +1,6 @@
 """货币战争 投资策略 + 投资环境领域模型(meta 层)。
 两层架构:base 事实层 = cw_invest_data.py(gen_plaza_invest.py 从米游社攻略广场官方 API 生成,勿手编);
-本文件 = 手维护建模增量(经济效果/环境分类与阵营/语义绑定/具名发放/阵容指向集)+ 合并层(base × overlay → 注册表,overlay 孤儿键 import 即炸)。
-版本更新工作流:重跑 skills/sr-od-dev-currency-war/scripts/gen_plaza_invest.py → 看 diff 报告 → 修 overlay 孤儿键。
+本文件 = 手维护建模增量 + 合并层(base × overlay → 注册表,overlay 孤儿键 import 即炸);版本更新重跑 skills/sr-od-dev-currency-war/scripts/gen_plaza_invest.py 后看 diff、修 overlay 孤儿键。
 键约定:canon 归一名(半角冒号/逗号、·、拉丁数字),与 OCR 精确匹配层一致;OCR 形变走 resolve_strategy_canonical 的 LCS 兜底。
 """
 from __future__ import annotations
@@ -70,10 +69,9 @@ class InvestmentEnv:
 
 @dataclass(frozen=True)
 class EconomyEffect:
-    """投资策略/环境的可数值化经济效果;只收能进策略层算账的效果(给金/免费刷新/利息/经验/连胜倍率),战力类不在此。全 0/None = 无经济效果。字段语义:
+    """投资策略/环境的可数值化经济效果;只收能进策略层算账的效果(给金/免费刷新/利息/经验/连胜倍率),战力类不在此;全 0/None = 无经济效果。
     - free_refresh_cond_gold_above/step/cap: 三字段齐备(>0)才激活;每进新节点,金 > above 每额外 step 金 +1 次免费刷、至多 cap 次。
-    - free_refresh_cond_prev_node_unspent: 上节点未花费才授予该值次数;未写(None) = 保守零授予。
-    - level_cap_override: 等级帽覆写(控制规模「最大等级变为7级」= 7;None = 不改写);策略侧 lv 规划读注册表 level_max,禁与本字段混读。
+    - prev_node_unspent: 上节点未花费才授予该值次数,None = 保守零授予;level_cap_override: 等级帽覆写,None = 不改写,策略侧 lv 规划读注册表 level_max 禁混读。
     - gold_per_20hp_lost: 每损 20HP 给金,故意不进经济分(损血换钱是反向激励,仅建档)。
     """
     instant_gold: int = 0
@@ -297,8 +295,7 @@ def strategy_loss_battle_modifier(active_names: list[str]) -> tuple[int, bool]:
 class EnvEconomyEffect:
     """投资环境的整局经济通道结构,区别于 EconomyEffect 的 per-node/一次性形态(环境 = 整局规则改写);字段全部带缺省值,无通道 = 全缺省。
     白名单制:只收 ENV_ECONOMY 显式登记条目,禁从效果原文自动猜装。
-    - gold_per_plane_start: 每位面开局金,元组下标 = 位面−1;晶矿→金兑现按自动开启建模,证非自动则该通道 fail-closed。
-    - xp_after_level = (等级,节点数,每节点XP);gold_after_refreshes = (刷新阈值,返金);refresh_cost_after = (刷新阈值,新成本)。
+    - gold_per_plane_start: 每位面开局金,元组下标 = 位面−1;xp_after_level = (等级,节点数,每节点XP);gold_after_refreshes = (刷新阈值,返金);refresh_cost_after = (刷新阈值,新成本)。
     - gold_per_strategy_coef: 每取一张策略 +coef×含本张已持有数;reward_node_bonus: C 类通道在场哨兵(1.0 = 通道在,真值在策略层估算注册表)。
     """
     gold_per_plane_start: tuple[int, ...] = ()
@@ -313,9 +310,8 @@ class EnvEconomyEffect:
 @dataclass(frozen=True)
 class RandomCharSpec:
     """随机赠卡规格(采样轴二选一:费用档或阵营;到手星级 + 类型过滤;「随机N费赠卡」与「随机【阵营】赠卡」两族共载体,禁第三形状)。
-    - cost: 费用轴采样 1-5(chars_by_cost 输入域);与 faction 互斥,恰好一轴非空,构建期校验;None = 非费用轴。
-    - faction: 阵营轴采样(chars_by_faction 默认含流派匹配);效果原文「获得【X】角色」的 X 为流派名非角色名,不入 chars_immediate 具名检查域。
-    - star: 到手星级 1-3;desc 未标 = 填 1 的先验值(desc 明写才是结构值)。
+    - cost: 费用轴采样 1-5,与 faction 互斥,恰好一轴非空,构建期校验,None = 非费用轴;faction: 阵营轴采样(chars_by_faction 默认含流派匹配)。
+    - 效果原文「获得【X】角色」的 X 为流派名非角色名,不入 chars_immediate 具名检查域;star: 到手星级 1-3,desc 未标 = 填 1 的先验值(desc 明写才是结构值)。
     - type_tag: 非空 = 角色 category_tags 须含该标签才入池;空 = 不过滤。
     """
     cost: int | None = None
@@ -327,9 +323,8 @@ class RandomCharSpec:
 @dataclass(frozen=True)
 class GiftGrant:
     """投资环境的具名发放结构(送卡/送道具估值);发放分「当场到手(即时)」与「满足条件后到手(条件)」,估值只对确定性部分给足档,条件部分降档。
-    送卡价值判据 = 所赠角色是否被候选终局阵容使用;档位不经经济入口;随机发放字段(chars_random_immediate/equips_random_immediate)不进档位机器。
-    数量 = 元素重复次数(items_*/equips_* 同约定);chars_conditional = (角色, 条件摘要),注释性字段不进判据。
-    - advisor: True = 专家顾问入商店(需再花店价,价值低于同档白得),False = 直接送卡白得;items_scheduled = (节点键, 道具名)定时道具。
+    送卡价值判据 = 所赠角色是否被候选终局阵容使用;随机发放字段不进档位机器;数量 = 元素重复次数(items_*/equips_* 同约定)。
+    - advisor: True = 专家顾问入商店(需再花店价,价值低于同档白得),False = 直接送卡白得;items_scheduled = (节点键, 道具名)定时道具;chars_conditional = (角色, 条件摘要)。
     分域:装备进 equips 不占席,道具占席进 bench——装备名禁入 items 通道,道具名禁入装备通道;replaces_opening_supply=True 须产出替代者(角色支非空)。
     """
     chars_immediate: tuple[str, ...] = ()
@@ -2619,18 +2614,10 @@ _validate_endorse_choice_disclosure()
 @dataclass(frozen=True)
 class StrategyPoolRewrite:
     """投资环境的策略池品质改写结构;字段值 = cw_invest_data 效果原文直读,对账 id 见 ENV_POOL_REWRITE 各条注释。
-    - rewrite_quality: 改写目标品质('棱彩'/'金'/'银'),空 = 非品质全改写型(银·金·彩为 offer 结构改写、联席决策为数量通道)
-    - rewrite_picks: 被改写的取卡序号,坐标系 = 本局投资策略取卡全局序,1 基;取值时机 = 注册表登记期常量,非执行期现读
-    - offer_structure: offer 结构改写语义标记('silver_gold_prism_slots' = 银·金·彩三槽按位面对应品质),与 slot_qualities 同有同无
-    - slot_qualities: offer 三槽品质按位承诺,坐标系 = 投资界面卡槽物理排位,左→右 0..2,
-      与 CwActionRefreshInvestCardsParam.slots 同坐标系;取值时机 = 注册表登记期常量;
-      值 = 品质词集成员、长度恒 3;槽位品质承诺跨逐卡刷新保持
-    - extra_pick_refreshes: 策略取卡刷新次数增量(银·金·彩 +2);live 不经本字段——bot 读屏幕现值
-    - extra_strategy_offer_node: 额外策略三选一插入位置所在节点,坐标系 = (位面, 轮次) 单点,两元各 1 基;None = 无额外策略三选一
-    - extra_strategy_grant_node: 额外策略直接发放插入位置所在节点,坐标系同上;同条目与 offer 字段互斥;None = 无直接发放
-    - difficulty_exempt: 敌人难度不随高品质策略提高(白银时代第二条效果;精确口径见 docs/game/currency_war/research/economy.md)
-    - pending_notes: 效果原文歧义待办,pending 条目必填;settled 条目亦以非空 notes 记录定案结论
-    - rewrite_settled: rewrite_picks 覆盖范围已定案标记;全改写型 picks==(1,2,3) 结构形状即已定案,设 True 冗余但不校验
+    - rewrite_quality: 改写目标品质('棱彩'/'金'/'银'),空 = 非品质全改写型;rewrite_picks: 被改写的取卡序号,坐标系 = 本局投资策略取卡全局序,1 基;取值时机 = 注册表登记期常量,非执行期现读。
+    - slot_qualities: offer 三槽品质按位承诺,坐标系 = 投资界面卡槽物理排位,左→右 0..2,与 CwActionRefreshInvestCardsParam.slots 同坐标系;取值时机 = 登记期常量,长度恒 3,跨逐卡刷新保持。
+    - extra_pick_refreshes: 取卡刷新次数增量(银·金·彩 +2),live 不经本字段(bot 读屏幕现值);extra_strategy_offer_node/grant_node: 插入位置所在节点,坐标系 = (位面, 轮次) 两元各 1 基,None = 无,grant 与 offer 字段互斥。
+    - difficulty_exempt: 敌人难度不随高品质策略提高(详见 docs/game/currency_war/research/economy.md);pending_notes: 效果原文歧义待办,pending 条目必填;rewrite_settled: rewrite_picks 覆盖范围已定案标记。
     """
     rewrite_quality: str = ''
     rewrite_picks: tuple[int, ...] = ()
@@ -3306,9 +3293,8 @@ _validate_env_shop_two_star_deal_prob()
 
 
 # ===== 环境羁绊档位条件发放注册表(白名单制)=====
-# 键 = 环境规范名,值 = (羁绊名, 发放装备名);档位不入表,档位单一源 =
-# trait_by_name[bond].tiers,跨档判据住 kernel/cw_faction_callbacks。
-# 表外环境禁自动猜装,与 ENV_GIFTS 同键并存合法;现为空(加拉赫条目因 v4.7 击破档位换代退役,待卡面重采恢复)。
+# 键 = 环境规范名,值 = (羁绊名, 发放装备名);档位不入表,档位取 trait_by_name[bond].tiers,跨档逻辑在 kernel/cw_faction_callbacks。
+# 表外环境禁自动猜装,与 ENV_GIFTS 同键并存合法;现为空,待卡面重采恢复。
 ENV_BOND_TIER_GRANTS: dict[str, tuple[str, str]] = {}
 
 
@@ -3443,8 +3429,7 @@ _validate_strategy_delayed_offers()
 
 
 # ===== 策略卡条件发放登记表(白名单制)=====
-# 「首次达成状态副本条件后发放具名装备」。条件不在拿卡时点查,在节点边界
-# tick 对状态容器现值求值(获路全集不可枚举,tick 单钩覆盖全获路)。
+# 「首次达成状态副本条件后发放具名装备」。条件不在拿卡时点查,在节点边界 tick 对状态容器现值求值(获路全集不可枚举,tick 单钩覆盖全获路)。
 # 表外卡一律无条目,禁从效果原文自动猜装;异形条件(非同名计数)另案。
 
 @dataclass(frozen=True)
@@ -3492,9 +3477,8 @@ def _validate_strategy_conditional_grants() -> None:
 
 
 # ===== 策略卡首购经验登记表(白名单制)=====
-# 「获得本投资策略后,首次购买X费角色时,获得Y点经验值」。值下标 = 费用−1
-# (费用域 1..5,表外费用零发放);一次性标志位 = strategy_conditional_done
-# 复合键 ``first_buy_xp#<费用>``(费用粒度五桶各一发)。表外卡禁自动猜装。
+# 「获得本投资策略后,首次购买X费角色时,获得Y点经验值」。值下标 = 费用−1(费用域 1..5,表外费用零发放);
+# 一次性标志位 = strategy_conditional_done 复合键 ``first_buy_xp#<费用>``(五桶各一发)。表外卡禁自动猜装。
 
 STRATEGY_FIRST_BUY_XP_GRANTS: dict[str, tuple[int, int, int, int, int]] = {
     # 孪生素数:官方原文「首次购买1/2/3/4/5费角色时,获得2/3/5/7/11点经验值」
@@ -3519,9 +3503,8 @@ _validate_strategy_first_buy_xp_grants()
 
 
 # ===== 策略卡装备获得转换登记表(白名单制)=====
-# 「将要获得一件X装备时,改为获得Y」;拦截在获得原语 gain_equipment 顶段(获路全集不可枚举,原语内拦截全域覆盖)。
-# 键 = 卡规范名,值 = (源, 目标名);源两形 = 类别词 str(池判)或名单集 tuple(成员判),双命中名单集行胜。
-# 目标 ∈ BENCH_ITEM_NAMES → 占席道具分支,否则装备分支;表外卡禁自动猜装。
+# 「将要获得一件X装备时,改为获得Y」;拦截在获得原语 gain_equipment 顶段(获路全集不可枚举),表外卡禁自动猜装。
+# 键 = 卡规范名,值 = (源, 目标名):源 = 类别词 str(池判)或名单集 tuple(成员判),双命中名单集行胜;目标 ∈ BENCH_ITEM_NAMES → 占席道具分支。
 STRATEGY_EQUIP_GAIN_CONVERSIONS: dict[
     str, tuple[str, str] | tuple[tuple[str, ...], str]] = {
     # 自由市场:「将要获得一件简易装备,改为获得1个【简易武装箱】」原文直读(id 130601 对账同 id 行)
@@ -3554,9 +3537,8 @@ def _validate_strategy_equip_gain_conversions() -> None:
 
 
 # ===== 策略卡战后触发发放注册表(白名单制)=====
-# 键 = 策略规范名,值 = 战后发放占席道具名元组;只收「遭遇节点战斗结算后」
-# 形状(节点条件内嵌触发函数,表不设节点键,扩形状各建各表)。与 GiftGrant
-# items_immediate 的边界:那条 = 选卡当场发放,本表 = 战后事件 + 可重复(无 done)。表外策略禁自动猜装。
+# 键 = 策略规范名,值 = 战后发放占席道具名元组;只收「遭遇节点战斗结算后」形状(节点条件内嵌触发函数,扩形状各建各表)。
+# 与 GiftGrant items_immediate 的边界:那条 = 选卡当场发放,本表 = 战后事件 + 可重复(无 done)。表外策略禁自动猜装。
 STRATEGY_ENCOUNTER_BATTLE_GRANTS: dict[str, tuple[str, ...]] = {
     # 每次遭遇节点战斗后获得 1 个简易武装箱(id 101501 原文直读,对账同 id 行);
     # 卡面「获得6金币」条目归 STRATEGY_ECONOMY instant_gold,不进本表。
@@ -3588,8 +3570,7 @@ _validate_strategy_encounter_battle_grants()
 
 
 # ===== 策略首领战后发放注册表(白名单制)=====
-# 键 = 策略规范名,值 = (装备类别词, 件数),发放物 = 类别池随机采样
-# (与 STRATEGY_ENCOUNTER_BATTLE_GRANTS 占席道具确定发放异构不共表)。
+# 键 = 策略规范名,值 = (装备类别词, 件数),发放物 = 类别池随机采样(与 STRATEGY_ENCOUNTER_BATTLE_GRANTS 确定发放异构,不共表)。
 # 卡面无「胜利」限定 = 败局存活也发;无「首次」限定 = 可重复,无 done 一次性标志位。
 STRATEGY_BOSS_BATTLE_GRANTS: dict[str, tuple[str, int]] = {
     # 每次 boss 节点战斗结算后 1 件随机简易装备(枪在手 id 200501 原文直读);
@@ -3617,9 +3598,8 @@ _validate_strategy_boss_battle_grants()
 
 
 # ===== 策略卡首领节点完成固定集发放注册表(白名单制)=====
-# 「下个首领节点完成后发放装备固定全集」:键 = 策略规范名,值 = (id, 装备名元组),
-# 发放物 = 简易池全集逐件 1 个(判读申报,实机发放清单可证伪)。「下个」恰一次 =
-# strategy_conditional_done 纯卡名一次性标志位。
+# 「下个首领节点完成后发放装备固定全集」:键 = 策略规范名,值 = (id, 装备名元组),发放物 = 简易池全集逐件 1 个(判读申报)。
+# 「下个」恰一次 = strategy_conditional_done 纯卡名一次性标志位。
 @dataclass(frozen=True)
 class StrategyBossCompletionGrant:
     """策略卡「下个首领节点完成后发放装备固定集」登记结构(策略卡首领完成发放通道专属登记表,首例武器批发商;字段语义 = 卡面原文直读)。
@@ -3674,9 +3654,8 @@ def _validate_strategy_boss_completion_grants() -> None:
 
 
 # ===== 策略卡羁绊条件战后发放注册表(白名单制)=====
-# 「激活 N 个羁绊并完成一场战斗后,进入节点时获得 M 个随机 X 装备」;值 =
-# (羁绊激活数阈值, 装备类别词, 件数)。两拍制:结算拍评估「持卡 ∧ 战斗完成 ∧
-# 激活羁绊数 ≥ 阈值」写武装标记 strategy_bond_battle_armed,下一节点窗开时发放,可重复无 done。
+# 「激活 N 个羁绊并完成一场战斗后,进入节点时获得 M 个随机 X 装备」;值 = (羁绊激活数阈值, 装备类别词, 件数)。
+# 两拍制:结算拍评估「持卡 ∧ 战斗完成 ∧ 激活羁绊数 ≥ 阈值」写武装标记 strategy_bond_battle_armed,下一节点窗开时发放,可重复无 done。
 STRATEGY_BOND_BATTLE_GRANTS: dict[str, tuple[int, str, int]] = {
     # 激活8个羁绊并完成一场战斗后,进入节点时获得5个随机星徽
     # (id 200901 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id 行;
@@ -3700,9 +3679,8 @@ _validate_strategy_bond_battle_grants()
 
 
 # ===== 策略卡胜利结算条件金注册表(白名单制)=====
-# 「战斗胜利且未损失小队生命值时,每有一个佩佩提供1金币」;键 = 策略规范名,
-# 值 = 每佩佩金数。与 STRATEGY_ECONOMY instant_gold 的边界:那条 = 获得时点
-# 一次性金,本表 = 每战斗结算重查可重复(无 done)。表外策略禁自动猜装。
+# 「战斗胜利且未损失小队生命值时,每有一个佩佩提供1金币」;键 = 策略规范名,值 = 每佩佩金数。
+# 与 STRATEGY_ECONOMY instant_gold 的边界:那条 = 获得时点一次性金,本表 = 每战斗结算重查可重复(无 done)。表外策略禁自动猜装。
 STRATEGY_WIN_GOLD_GRANTS: dict[str, int] = {
     # 招财狗(id 103501 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id
     # 行;卡面两数值明写:每佩佩 1 金)
@@ -3726,9 +3704,8 @@ _validate_strategy_win_gold_grants()
 
 
 # ===== 策略卡完美通关穿戴注册表(白名单制)=====
-# 「每完美通关一个战斗节点,佩佩穿戴一件进阶装备」;值 = (装备类别词, 件数)。
-# ⚠️ 类别词 = 装备注册表类别(roll_random_equip 采样参数),与 STRATEGY_BOSS_BATTLE_GRANTS 同形异义,禁复用其解析器;
-# 穿戴 = Unit.equips 直写不走 gain_equipment——旁路转换拦截,持好运来局穿戴件不转换;可重复,无 done。
+# 「每完美通关一个战斗节点,佩佩穿戴一件进阶装备」;值 = (装备类别词, 件数);⚠️ 类别词与 STRATEGY_BOSS_BATTLE_GRANTS 同形异义,禁复用其解析器。
+# 穿戴 = Unit.equips 直写不走 gain_equipment(持好运来局穿戴件不转换);可重复,无 done。
 STRATEGY_KECHUAN_WEAR_GRANTS: dict[str, tuple[str, int]] = {
     # 佩佩客串(id 331001):每完美通关 1 件随机进阶装备(卡文直读,
     # cw_invest_data.PLAZA_AUGMENTS 同 id 行)
@@ -3751,8 +3728,7 @@ _validate_strategy_kechuan_wear_grants()
 
 
 # ===== 策略卡周期离场倒计时注册表(白名单制)=====
-# 「进入5个节点后,阿兰接走佩佩们并留下所有装备」;键 = 策略规范名,
-# 值 = 离场后继节点数,计数口径 = 后继 N(拿卡节点不计入,第 N 个后继节点窗收尾触发)。
+# 「进入5个节点后,阿兰接走佩佩们并留下所有装备」;键 = 策略规范名,值 = 离场后继节点数(拿卡节点不计入,第 N 个后继节点窗收尾触发)。
 # 离场装备走 gain_equipment 原语入栏、转换跟随(持好运来局留下的进阶件变令牌,与穿戴条目不转换形成对照)。
 STRATEGY_KECHUAN_LEAVE_GRANTS: dict[str, int] = {
     # 佩佩客串(id 331001):拿卡后第 5 个后继节点窗收尾离场(卡文
@@ -3776,8 +3752,7 @@ _validate_strategy_kechuan_leave_grants()
 
 
 # ===== 策略卡首领通关价值金注册表(白名单制)=====
-# 「通关下一个首领节点后,获得等同于场上和备战席所有角色价值的金币」。
-# 值 = None = 标记形:金量非静态注册数值,发放时按场上+备战席全体角色价值求值(口径同 sell_refund 现星卖出回金);
+# 「通关下一个首领节点后,获得等同于场上和备战席所有角色价值的金币」。值 = None = 标记形:金量发放时按场上+备战席全体角色价值求值(算法同 sell_refund);
 # 「通关」= 战斗胜利,「下一个」一次性 = strategy_conditional_done 纯卡名标志位;表外策略禁自动猜装。
 STRATEGY_BOSS_CLEAR_GOLD_GRANTS: dict[str, None] = {
     '搜打撤': None,

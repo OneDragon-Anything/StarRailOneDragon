@@ -1,29 +1,8 @@
 """货币战争动作上报:银狼策划「我来当策划」选择(report_action_pick_planner_param)。
-
-即时单相上报(权威版本 =
-skills/sr-od-dev-currency-war/references/flow/action-op.md §5 PickPlanner 行):
-``CwActionPickPlannerOp`` 确认点击后一口写完整效果逻辑态,无发出/落地两相、
-无证据标志。写序:
-
-- 条件分支授予(:func:`_grant_joy_conditional`)先于分支类型分派执行——
-  弹窗出现即触发,与选择哪条分支无关(授予失败不阻塞分支类型分派);
-- equip:件名命中 → 装备入栏 + 获得后果链;未解析 → 禁猜,equips 值不变
-  重写一行 + 落缺陷证据行;
-- upgrade:变换窗三态 + 档行(见 :func:`_apply_upgrade_transform`);
-- unknown:零记账 + 留存证据行(含弱化词且装备识别标志未命中的卡文落此)。
-
-其余未路由分支类型 = 终态兜底零写(reason = ``unrouted_leg_zero_write``)。
-
-确认点击未生效被重派时,效果分支可能重复应用,此风险接受、不设防
-(升费分支二次上报走零枚零写,档行不会 +1 两次);效果分支的写语义
-单点 = 本函数(确认后无第二写边)。
-
-applied 出口构造 ``WorldDecl``(trigger = ``pick_planner``;``next_screen`` =
-当前节点屏,推导 = :func:`node_screen_now`——planner 弹在节点窗底层屏上,
-选完结束本次访问);applied=False 出口(升费前置硬校验拒)= 声明 None。
-
-动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.
-__init__`` docstring)。本包 → 状态容器单向依赖。
+即时单相上报:``CwActionPickPlannerOp`` 确认点击后一口写完整效果逻辑态,无发出/落地两相、无证据标志。
+条件分支授予先于分支类型分派执行——弹窗出现即触发,与选择哪条分支无关;授予失败不阻塞分支类型分派。
+确认点击未生效被重派时,效果分支可能重复应用,此风险接受、不设防(升费分支二次上报走零枚零写,档行不会 +1 两次)。
+动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.__init__`` docstring)。本包 → 状态容器单向依赖。
 """
 from __future__ import annotations
 
@@ -77,19 +56,9 @@ def _with_decl(gs: GameState, outcome: LogicOutcome) -> LogicOutcome:
 def report_action_pick_planner_param(gs: GameState, param: Any, sig: ChannelSig,
                                      *,
                                      rng: random.Random | None = None) -> LogicOutcome:
-    """银狼策划选择上报(即时单相:确认点击后一口写完整效果逻辑态)。
-
-    写序:按 1 基 ``param.slot`` 读 ``gs.planner_opts`` 调 ``classify_planner_branch``
-    得到分支类型与归一件名(名单缺席或槽位越界 → AssertionError);条件分支
-    授予(:func:`_grant_joy_conditional`)先于分支类型分派;随后分支类型分派
-    逐步应用,逐字段各落一行遥测(单次动作报告多次写遥测 = 预期行为):
-    equip 入栏+后果链 / upgrade 变换窗三态+档行 / unknown 零记账+留存证据
-    / 未路由分支类型终态兜底零写。applied 出口构造后果声明(:func:`_decl`;
-    拒出口 None)。
-
-    - ``rng`` = 条件分支采样注入点(缺省 None = 实机未播种猜测语义,与
-      骇客改件采样同约定;sim 传流键 = 状态副本真值);
-    - 出参 applied=True = 动作受理(拒分支走该分支的域守卫,不整批拒)。
+    """银狼策划选择上报(即时单相:确认点击后一口写完整效果逻辑态);分支分派逐字段各落一行遥测(单次动作多次写遥测 = 预期行为)。
+    按 1 基 ``param.slot`` 读 ``gs.planner_opts`` 得分支类型与归一件名;名单缺席或槽位越界 → AssertionError(调用方 bug)。
+    ``rng`` = 条件分支采样注入点(缺省 None = 实机未播种猜测语义;sim 传流键 = 状态副本真值)。
     """
     _validate_sig(sig, ('logic_action',))
     opts = gs.planner_opts.value
@@ -123,19 +92,9 @@ def report_action_pick_planner_param(gs: GameState, param: Any, sig: ChannelSig,
 
 def _grant_joy_conditional(gs: GameState, sig: ChannelSig,
                            rng: random.Random | None) -> None:
-    """欢愉契约条件分支授予:planner 上报 = 头号玩家选项弹窗被处理的触发事件。
-    ``active_env`` 归一等于「欢愉契约」→ 从 ``ENV_GIFTS['欢愉契约'].
-    chars_conditional`` 名集均匀采样一枚,``gain_character(1★, rand=True)``
-    走获得链固定时序(落位 → 回调 → 单级合成,4 费单位正常参与 3 合 1;
-    evidence = ``joy_conditional:<单位名>``)。
-
-    rand 语义:授予体含采样(二选一),``rand=True`` 全通道走 logic_rand
-    (rand 形参优先于锚定标志,锚定后仍走 logic_rand 采样面);校准对照 =
-    ``logic_rand_outcome`` 行(模型选中单位 vs 观察实见单位成对数据)。
-
-    本调用点是链零吞错纪律的显式例外:授予与选项应用是两条独立因果,
-    授予失败不拖垮分支类型分派——异常记日志 + 落缺陷证据后照常继续;
-    链内部照旧零吞错。
+    """欢愉契约条件分支授予:``active_env`` 归一等于「欢愉契约」→ 从 ``ENV_GIFTS['欢愉契约'].chars_conditional`` 名集均匀采样一枚,
+    ``gain_character(1★, rand=True)`` 走获得链固定时序。
+    rand=True 全通道走 logic_rand(rand 形参优先于锚定标志);授予失败不拖垮分支类型分派(链零吞错的显式例外:异常记日志后照常继续)。
     """
     if normalize_invest_name(gs.active_env.value or '') != '欢愉契约':
         return
@@ -186,22 +145,9 @@ def _apply_equip_branch(gs: GameState, norm_item: str,
 
 def _apply_upgrade_transform(gs: GameState,
                              sig: ChannelSig) -> LogicOutcome:
-    """升费分支 = 变换窗三态 + 档行:前置硬校验对上报时观察态(bench ∪ deployed
-    多重集)的 (银狼LV.999, 2★) 计数(确认点击到本调用之间状态容器零写入,
-    对观察态计数即对落地态计数):
-
-    - 现档 ≥ 5(误走本分支:5 费升 2 星两选项皆装备,upgrade 不应出现)→
-      不写变换不写档,留存证据行(kind=``planner_upgrade_tier_ceiling``);
-    - 恰一枚 → 工作副本变换(−2★ +1★,槽位无关,观察为真值)→ 档行(变换
-      落行后、级联前;现档 = :func:`effective_cost`,档 +1 = 升费后池桶归属
-      迁到新费用档)→ 级联(费用档不同时存在,分组键无跨档歧义)→ 受影响域
-      各落一行(write_logic);
-    - 多枚(二次升费现实可发)→ 触发单位不可辨(禁猜)→ 受影响域值不变翻
-      来源 + 留存证据行(kind=planner_upgrade_ambiguous),档不动;
-    - 零枚/未观察 → 不写 + 留存证据行(真异常,fail-closed 禁猜),档不动。
-
-    费用档不建模于单位:档 = 状态容器字段 ``lv999_cost_tier``,本分支即其
-    写端;「新费档银狼刷进商店」由档行兼任(池桶归属随档迁移),不另造申报行。
+    """升费分支 = 变换窗三态 + 档行:前置硬校验对上报时观察态(bench ∪ deployed)的 (银狼LV.999, 2★) 计数——确认点击到本调用之间状态容器零写入,对观察态计数即对落地态计数。
+    现档 ≥ 5 或零枚/未观察 → 不写变换不写档、留存证据行(真异常,禁猜);恰一枚 → 副本变换(−2★ +1★)→ 档行 → 级联;多枚 → 触发单位不可辨(禁猜)→ 值不变翻来源 + 留存证据行,档不动。
+    费用档不建模于单位:档 = 状态容器字段 ``lv999_cost_tier``,本分支即其写端;档 +1 = 升费后池桶归属迁到新费用档。
     """
     from sr_od.application.currency_war.kernel.cw_game_state import (
         bench_view_of_working,

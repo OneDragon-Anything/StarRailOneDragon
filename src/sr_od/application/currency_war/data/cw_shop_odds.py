@@ -1,15 +1,6 @@
 """货币战争 刷新找牌期望模型(A4 牌池概率;纯逻辑,可测,不碰游戏)。
-依据(米游社 V4.4 权威计算):
-- https://www.miyoushe.com/sr/article/77124902 刷新找牌期望表补充(计算方法)
-- https://www.miyoushe.com/sr/article/77074467 刷新找牌期望表主文(30 场景表)
-模型(详 docs/game/currency_war/research/economy.md):
-1. 每次刷新 5 格,每格独立以概率 p 出目标费用 → 出目标费用数 M ~ 二项 B(5, p)。
-2. m 张目标费用里,出 x 张目标牌 = 超几何(剩余目标副本 a−j / 剩余同费非目标副本 (v−1)a−c)。
-3. 状态转移方程算期望刷新次数 E_j(找 k 张目标牌,从手上有 j 张起)。
-池参数:
-- a = 每种牌副本数(1/2费=27 可升4星 / 3/4/5费=9 最高3星;权威源 V3.7 必修二)
-- v = 同费用种类数(由角色注册表 CHARACTERS 派生,专家顾问与官方隐藏态排除;现值 = DISTINCT_CARDS_PER_COST)
-- p(level, cost) = 刷新概率(Lv1-10 × 1-5费 权威表,游戏内「商店刷新概率」实机 OCR,见 REFRESH_PROB)
+依据米游社 V4.4 权威计算:主文(30 场景表) https://www.miyoushe.com/sr/article/77074467
+补充(计算方法) https://www.miyoushe.com/sr/article/77124902 ;模型详 docs/game/currency_war/research/economy.md。
 供刷新找牌蒙特卡洛估值用:当期望刷新次数 × 刷新成本 < 买到目标牌的收益时才值得 D。
 """
 from __future__ import annotations
@@ -77,10 +68,8 @@ ROTATION_CHANCE: float = 0.2
 
 def rotation_probs(level: int, tier: int) -> dict[int, float] | None:
     """轮岗翻倍 ``tier`` 档后的完整概率表(供 sim 抽店 / A-B 用)。
-    模型(与 parse_prob_bar 读到的概率条同构,基线某档 ×2):
-    - 翻倍档 p' = 2p(轮岗帧的档概率 = 基线×2);
-    - 其余档按剩余质量重归一 p' = p·(1−2p)/(1−p);
-    - 该档基线 p=0(该等级不出此费)或 2p≥1(无剩余质量可吃,如 lv1-3 纯 1 费)→ 轮岗不可能落此档,返 None。
+    翻倍档 p' = 2p,其余档按剩余质量重归一 p' = p·(1−2p)/(1−p)。
+    该档基线 p=0(该等级不出此费)或 2p≥1(无剩余质量可吃,如 lv1-3 纯 1 费)→ 返 None。
     """
     base = REFRESH_PROB.get(level, {})
     p = base.get(tier, 0.0)
@@ -120,14 +109,7 @@ def _refresh_dist(p: float, v: int, a: int, c: int, k_need: int, j: int) -> list
 
 def expected_refreshes(p: float, v: int, a: int, c: int, k: int, j: int = 0) -> float:
     """找 k 张目标牌(2星 k=3、3星 k=9)的**期望刷新次数**(从手上有 j 张起)。
-
-    状态转移:E_j = (1 + Σ_{x≥1} P_j(x)·E_{j+x}) / (1 − P_j(0)),边界 E_k=0,从 k−1 倒推到 j。
-    :param p: 目标费用刷新概率
-    :param v: 同费用种类数
-    :param a: 每种牌副本数
-    :param c: 同费非目标牌已被拿走数(牌池操纵:买同费非目标 → c↑ → 目标相对更密 → 期望↓)
-    :param k: 想要的目标牌总数(2星=3、3星=9)
-    :param j: 手上已有的目标牌数
+    c = 同费非目标牌已被拿走数(牌池操纵:买同费非目标 → c↑ → 目标相对更密 → 期望↓)。
     :return: 期望刷新次数;p≤0 或 j≥k → 0;P_j(0)≈1(几乎刷不到)→ inf
     """
     if p <= 0 or k <= 0:

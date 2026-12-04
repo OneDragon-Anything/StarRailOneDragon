@@ -1,8 +1,7 @@
 """货币战争 可观测框架(统一日志 + 截图,CW 各模块共用)。
 CW 任何模块直接调 ``cw_log`` / ``cw_shot``,不需透传 logger/shot_dir 参数。
 日志格式:``[cw]/[cw!]`` + ``[op][step][target]``(step/target 可空)+ fields + ``| shot=``;
-前缀两族与检索口径的单一源 = skill strategy/15_observation_multisource_arbitration.md。
-logger 只读并发安全;``cw_shot`` 同名覆盖最新,并发竞争可接受;纯函数可用。
+logger 只读并发安全;``cw_shot`` 同名覆盖最新,并发竞争可接受。
 """
 from __future__ import annotations
 
@@ -51,14 +50,9 @@ def cw_log(
     shot: str | None = None,
     **fields,
 ) -> None:
-    """记 CW 结构化日志。``[cw]/[cw!]`` + ``[op][step][target]`` + fields + ``| shot=``。
-
-    :param op: 模块(read_equipped / read_equips / deploy / recognize ...)。
-    :param step: 节点/步骤(可空)。
-    :param target: 对象(slot=前排-1 / screen=备战 / char=飞霄;可空)。
-    :param attn: True → ``[cw!]`` 需关注(漏检/异常/未知画面);False → ``[cw]`` 普通。
-    :param shot: ``cw_shot`` 返的截图名,grep MISS 后看截图定位根因(可空)。
-    :param fields: 任意 key=value(equips / val_top / MISS / UNKNOWN_screen ...)。
+    """记 CW 结构化日志。``[cw]/[cw!]`` + ``[op][step][target]`` + fields + ``| shot=``;op = 模块名,step/target = 节点步骤与对象(可空)。
+    attn=True → ``[cw!]`` 需关注(漏检/异常/未知画面),False → ``[cw]`` 普通;shot = ``cw_shot`` 返的截图名,grep MISS 后看图定位根因。
+    fields = 任意 key=value(如 equips / MISS / UNKNOWN_screen)。
     """
     prefix = '[cw!]' if attn else '[cw]'
     tags = f'[{op}]' + (f'[{step}]' if step else '') + (f'[{target}]' if target else '')
@@ -126,16 +120,9 @@ GOLD_DELTA_ALARM_GAP: int = 10
 
 def obs_conflict(field: str, old, new, screen: MatLike | None = None, *,
                  verdict: str = '', **ctx) -> None:
-    """观察冲突 hook:证据行进统一 state 账本(obs_event)+ 去重截图。best-effort,失败不抛不阻塞。
-    :param field: 冲突字段(level/gold/hp/deploy_paddle...)
-    :param old: 上次观察值(session 持久)
-    :param new: 本次读值
-    :param screen: 冲突帧(传则存去重截图,文件名进证据行;同 (field,verdict) 300s 内只存一张)
-    :param verdict: 仲裁结果描述(如 '保旧-单调守卫'/'采新-XP确认'/'待研')
-    :param ctx: 附加上下文(plane/round/source/note...)
-    当前帧非实时帧(``frame_is_live()`` 为假)时:``screen`` 当作 None(不进节流、不存图)、跳过写证据行
-    (旧图的读数冲突不属于正在跑的那一局),末尾日志行照打但 ``attn`` 降为 False 并带 ``offline=1``
-    (免得哨兵按 ``[cw!]`` 检索误报)。实时帧逐位不变。
+    """观察冲突 hook:证据行进统一 state 账本(obs_event)+ 去重截图(同 (field,verdict) 300s 内只存一张)。best-effort,失败不抛不阻塞。
+    离线帧(``frame_is_live()`` 为假):screen 当 None 不存图、跳过写证据行(旧图冲突不属本局),日志照打但 ``attn`` 降 False 带 ``offline=1``。
+    field/old/new = 冲突字段与新旧值;verdict = 仲裁结果描述(如 '保旧-单调守卫');ctx = 附加上下文(plane/round/source/note...);实时帧逐位不变。
     """
     import datetime
     import time as _time

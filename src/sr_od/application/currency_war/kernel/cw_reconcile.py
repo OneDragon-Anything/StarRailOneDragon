@@ -130,16 +130,9 @@ def _apply_star_holds(reads, holds: dict[int, int]):
 
 def _gate_star_jitter(session, bench, deployed, screen, *,
                       source: str) -> tuple:
-    """星级抖动门本体(语义与出处见上方门注释块)。
-
-    辖区 = logic_rand 以外的基线(observation / carried / logic)保旧;基线来源为
-    logic_rand 时门让路 —— 星差不保旧、不登记候选,读星直采并落披露行
-    (verdict 前缀 = :data:`STAR_ADOPT_RAND_BASELINE_PREFIX`)。
-    保旧写账经 replace 副本承载(frozen 状态容器形状不可就地改写),返回门后副本;单帧抖动不进 drift 判定与写回,同帧观察写端消费门后值。
-    基准上身份未锚定(空槽/换人/占位件)与读失败侧(None)不覆盖,候选随基准作废防陈旧假确认;读侧已取得但基准未出现(部分缺读)= 证据中断,该基准候选清除重计(整帧双空读的候选清除在对账守卫分支,本函数不可达)。
-
-    Returns:
-        (门后 bench 视图,门后 deployed 视图)。
+    """星级抖动门本体(语义与出处见上方门注释块):辖区 = logic_rand 以外的基线保旧;基线来源为 logic_rand 时门让路——读星直采并落披露行(verdict 前缀 = STAR_ADOPT_RAND_BASELINE_PREFIX)。
+    保旧写账经 replace 副本承载,返回门后副本;单帧抖动不进 drift 判定与写回;基准侧身份未锚定(空槽/换人/占位件)或读失败侧 None 不覆盖,候选随基准作废防陈旧假确认。
+    读侧已取得但基准未出现(部分缺读)= 证据中断,该基准候选清除重计;返回 (门后 bench 视图, 门后 deployed 视图)。
     """
     gs = game_state_of(session)
     pending = _star_gate_pending(session)
@@ -291,27 +284,9 @@ def reconcile_tracking(session, bench: BenchView | None,
                        deployed, screen=None, *,
                        source: str = 'reconcile', ctx=None,
                        ) -> tuple[bool, BenchView | None, object]:
-    """tracking 对账统一入口:新 SIFT 读 vs 旧 session tracking,守卫后写回。入参即
-    状态容器形状(bench = :class:`BenchView`,deployed = :class:`DeployedView`);
-    空视图 = 空读(可触发双空读守卫/清账)。
-
-    守卫:双空读守卫(新读双空 + 前值非空 = 疑 SIFT 过渡帧 → 保旧不写——空读是
-    读失败,不是「板真没了」);漂移留存证据(新旧不一致 → obs_conflict(裁决=
-    采新-对账纠漂)+ [cw!] 日志,一致 → 静默)。写回前过星级抖动门(两帧一致才
-    采新,辖区 = logic_rand 以外的基线)与合成特效窗冻结;窗判别实现经
-    ``set_merge_effect_gate`` 注入(分包禁 kernel→obs 直依),缺省关 = 无窗。
-
-    Args:
-        session: StrategySession(主域 bench/deployed 由调用方 director 观察)
-        bench/deployed: 新读状态容器形状;None = 该侧失读(不写该侧、星级门不覆盖、候选态保持)
-        screen: 冲突帧(传则 obs_conflict 存去重截图)
-        source: 证据行来源标记(deploy_bench/director)
-        ctx: 兼容形参,不消费
-
-    Returns:
-        ``(是否写回, 门后 bench 视图, 门后 deployed 视图)``。门后副本 = 星级门
-        保旧 + 装备续接后的读副本,供同帧状态容器观察写端消费。是否写回 False 仅
-        双空读守卫与 session 为 None 两处早退产生(门保旧仍属写回,计数 True)。
+    """tracking 对账统一入口:新 SIFT 读 vs 旧 session tracking,守卫后写回;空视图 = 空读,可触发双空读守卫/清账。
+    双空读守卫 = 新读双空 + 前值非空 → 保旧不写(空读是读失败不是「板真没了」);新旧不一致 → obs_conflict + [cw!] 日志,一致 → 静默;写回前过星级抖动门与特效窗冻结(经 ``set_merge_effect_gate`` 注入,缺省关)。
+    返回 ``(是否写回, 门后 bench 视图, 门后 deployed 视图)``,门后副本供同帧观察写端消费;False 仅双空读守卫与 session None 两处早退,门保旧仍属写回。
     """
     if session is None:
         return False, bench, deployed
@@ -382,15 +357,8 @@ def reconcile_tracking(session, bench: BenchView | None,
 
 def reconcile_hp(session, new_hp: int | None, screen=None, *,
                  source: str = 'read_game_state') -> tuple[int | None, bool]:
-    """hp 对账统一入口(简化形态):读不到走开局初值表先验,真值帧直传。
-
-    Args:
-        session: StrategySession(开局先验输入面;None=离线/测试,只透传)
-        new_hp: read_hp_opt 现读(None=读不到,shop 开态血量区空)
-        screen/source: 留存证据兼容形参
-
-    Returns:
-        (决策用 hp,是否真读):真值帧=(新读, True);读不到=(先验或 None, False)——诚实未知。
+    """hp 对账统一入口(简化形态):读不到走开局初值表先验,真值帧直传;session None = 离线/测试只透传。
+    返回 (决策用 hp, 是否真读):真值帧 = (新读, True);读不到 = (先验或 None, False)——诚实未知。
     """
     if new_hp is None:
         # 开局全无真值 → 初值表先验:基础 82、「开局不利」62,无实证档 → None。
