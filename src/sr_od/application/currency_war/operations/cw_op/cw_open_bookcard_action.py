@@ -73,7 +73,7 @@ class CwActionOpenBookcardOp(CwOperation):
     #: 终结动作(专家邀请函弹窗在场 = 新事实,返回主循环重新分发选卡)。
     terminal = True
 
-    #: 结束本次访问等待 = 开卡动画等待值(与 prep_actions._OVERLAY_ANIM_WAIT_S
+    #: 结束本次访问等待 = 开卡动画等待值(与 prep_actions.OVERLAY_ANIM_WAIT_S
     #: 逐字等价,漂移由等价测试暴露)。
     terminal_wait = 1.8
 
@@ -130,9 +130,9 @@ class CwActionOpenBookcardOp(CwOperation):
             self.ctx.controller.mouse_move(center)   # 防吞点击(同开箱/采晶矿口径)
             self.ctx.controller.click(center)
             from sr_od.application.currency_war.prep_actions import (
-                _OVERLAY_ANIM_WAIT_S,
+                OVERLAY_ANIM_WAIT_S,
             )
-            time.sleep(_OVERLAY_ANIM_WAIT_S)
+            time.sleep(OVERLAY_ANIM_WAIT_S)
         # else sim:机械执行分支静默成功(直连旁路 port 检查,sim-design.md §6.5)
         detail = f'开书册卡槽{slot} ✓(发出即记账,落地归观察对账)'
         # —— 自上报(机械发出后;op-layer.md §1.2 动作 op 契约):开卡腾位 ——

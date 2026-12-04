@@ -30,7 +30,7 @@ applied=True,无 slot 校验):直调错传 slot 的后果 = 点错槽开启失�
 
 终结动作(R7 终结化):点完「开启」本动作即返回主循环,武装箱选择
 画面由外循环按 box_card 登记分发独立画面 op 选卡。terminal_wait = 开箱
-动画等待,与 runner 包络 ``_OVERLAY_ANIM_WAIT_S`` 等价(等价测试 =
+动画等待,与 runner 包络 ``OVERLAY_ANIM_WAIT_S`` 等价(等价测试 =
 test_action_registry 终结集测试)。
 """
 from __future__ import annotations
@@ -80,7 +80,7 @@ class CwActionOpenBoxOp(CwOperation):
     #: 终结动作(开箱即引入新事实,返回主循环分发选卡)。
     terminal = True
 
-    #: 返回等待 = 开箱动画等待值(与 prep_actions._OVERLAY_ANIM_WAIT_S
+    #: 返回等待 = 开箱动画等待值(与 prep_actions.OVERLAY_ANIM_WAIT_S
     #: 逐字等价,漂移由等价测试暴露)。
     terminal_wait = 1.8
 
@@ -141,9 +141,9 @@ class CwActionOpenBoxOp(CwOperation):
             self.ctx.controller.mouse_move(open_point)   # 防吞点击
             self.ctx.controller.click(open_point)
             from sr_od.application.currency_war.prep_actions import (
-                _OVERLAY_ANIM_WAIT_S,
+                OVERLAY_ANIM_WAIT_S,
             )
-            time.sleep(_OVERLAY_ANIM_WAIT_S)
+            time.sleep(OVERLAY_ANIM_WAIT_S)
         # else sim:机械执行分支静默成功(直连旁路 port 检查,sim-design.md §6.5)
         detail = (f'开箱槽{slot} ✓(发出即上报:零写族+登记携槽+声明携槽,'
                   '落地归观察对账)')

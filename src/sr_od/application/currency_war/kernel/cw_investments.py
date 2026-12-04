@@ -1847,7 +1847,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     # (invest_effects.md 战力类行:不进经济模型;EffectKind.UNIT_BUFF
     # 「游戏侧自算,bot 仅登记」),同形先例 = 全队的希望/溜佩佩/溜佩佩+/
     # 团队力量·银 条目。条件「后排至少有4个角色」= 上阵后排计数(与备战栏
-    # 分立,drag_cw_char.py:39 _ROWS 三键;后排容量 6-9),进入战斗时由
+    # 分立,站位三域 front / back / bench;后排容量 6-9),进入战斗时由
     # 游戏评估施加,bot 零消费(back_capacity_of 观察读口未接入调用);15%
     # 速度增幅由游戏自算。本族首张条件卡(条件与数值均游戏侧评估施加,
     # 区别于无条件光环形态)。
@@ -1893,7 +1893,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     # 团队力量·银/应援团/正能量 条目。条件「关卡进度<50%」由游戏在战斗中
     # 评估(战斗内进度条机制见 docs/game/currency_war/research/combat.md
     # 「遭遇奖励=伤害进度达标制」条),读数定义游戏侧,bot 零消费未接入调用;
-    # 「前/后台」与代码词表「前排/后排」(drag_cw_char.py:39 _ROWS)字面
+    # 「前/后台」与代码词表「前排/后排」(front / back)字面
     # 不同字,对应系判读非直译——全队两排泛用增幅无位置限定,零行为后果;
     # 数值 40% 由游戏自算。本族首张战中条件窗口卡(desc 明文「战斗中」窗口,
     # 区别于应援团的入场拍评估)。
@@ -1927,7 +1927,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     # bot 零消费(kernel cost 读口群 card_cost/bench_char_cost/effective_cost/
     # sell_refund 系经济域观察读口,非效果建模件,零接入调用);速度/伤害减免真值
     # 全游戏侧,sim 不建模(全域零命中)。「场上」= 上阵编队(与备战栏分立,
-    # drag_cw_char.py _ROWS 三键)。本族首张费用轴逐体计数卡。
+    # front / back / bench 三域分立)。本族首张费用轴逐体计数卡。
     '基层贡献': EffectSpec(
         id='150701', name='基层贡献',
         trigger=TriggerKind.PLANE_START,

@@ -61,7 +61,7 @@ from sr_od.application.currency_war.operations.cw_operation_base import CwOperat
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_box_pick_observer import (
     observe_box_pick_screen,
 )
-from sr_od.application.currency_war.prep_actions import _OVERLAY_ANIM_WAIT_S
+from sr_od.application.currency_war.prep_actions import OVERLAY_ANIM_WAIT_S
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
@@ -168,7 +168,7 @@ class CwScreenBoxPick(CwOperation):
                  '交回外循环)')
         return self.round_success(
             f'选卡 {chosen}(选卡即终结,交回外循环)',
-            wait=_OVERLAY_ANIM_WAIT_S)
+            wait=OVERLAY_ANIM_WAIT_S)
 
     def _decide_card_slot(self, names: list[str]) -> int:
         """选卡决策(局内专用;状态容器写归观察 node 的

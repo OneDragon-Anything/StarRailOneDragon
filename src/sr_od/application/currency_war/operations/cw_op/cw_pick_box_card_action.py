@@ -58,7 +58,7 @@ class CwActionPickBoxCardOp(CwOperation):
     def run(self) -> OperationRoundResult:
         """入口校验 → 点卡前读名单与坐标 → 机械执行 → 上报 → 写回执。"""
         from sr_od.application.currency_war.prep_actions import (
-            _OVERLAY_ANIM_WAIT_S,
+            OVERLAY_ANIM_WAIT_S,
         )
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
@@ -90,7 +90,7 @@ class CwActionPickBoxCardOp(CwOperation):
             target_pt = Point(xy[0], xy[1])
         if target_pt is not None:
             safe_click(self, target_pt, tag='cw-pick-box')
-        time.sleep(_OVERLAY_ANIM_WAIT_S)
+        time.sleep(OVERLAY_ANIM_WAIT_S)
         outcome = report_action_pick_box_card_param(
             gs, action,
             ChannelSig(family='logic_action',

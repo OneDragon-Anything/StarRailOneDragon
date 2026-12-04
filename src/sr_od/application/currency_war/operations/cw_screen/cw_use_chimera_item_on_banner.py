@@ -1,5 +1,5 @@
-"""拖道具到奇兽花园横幅(公用底层动作原语;MCP agent 直调)。
-与 ``cw_op/`` 域耦合动作 op 的分界见包 ``__init__`` docstring。
+"""拖道具到奇兽花园横幅 op(agent 经 MCP 直调;bot 没有对应动作,对局状态里也没有
+横幅的账,所以不写回执)。
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class CwUseChimeraItemOnBanner(CwOperation):
 
     注意事项:
     - 道具不在道具行 / 拖到横幅外 = 面板不弹,不消耗,可以重试;
-    - 面板弹出后用 ``CwChimeraPanelPick``(传 card_cx/card_cy)选奇美拉确认。
+    - 面板弹出后调选卡动作 op ``CwActionPickChimeraOp`` 选奇美拉确认。
 
     :param tool_cx: 道具图标中心 x(1080p;agent 当帧看图取右上道具行该图标中心,**读完即用**——
         道具行图标位置会漂,坐标旧了会拖到别的道具)。

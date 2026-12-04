@@ -222,8 +222,7 @@ class CwActionSellBenchParam:
     """bench 卖出动作。
 
     [坐标系] slot = 备战栏物理槽位 1-9(1 基,定长 9 槽;对应状态容器
-    ``BenchView.slots[slot - 1]``,与 ``CwSellBenchBySlot.slot`` 及
-    ``extras.bench.slots`` 同基零换算)。
+    ``BenchView.slots[slot - 1]``,与 ``extras.bench.slots`` 同基零换算)。
 
     sim↔生产账本 income 对齐:sim 侧卖出回金按
     ``cost`` 1:1(cw_sim L630);生产真值 = ``sell_refund(star, cost)``
@@ -564,7 +563,7 @@ class CwActionMoveUnitParam:
     [坐标系] 单坐标系四元组 ``(src_domain, src_slot, dst_domain,
     dst_slot)``,域 ∈ {'front','back','bench'};三域一律 1 基画面物理
     槽位:front 1-4 / back 1-N 动态(N = ``back_capacity_of`` 现值 6-9)/
-    bench 1-9(与 ``DragCwChar`` / ``CwActionSellBenchParam.slot`` 同基)。
+    bench 1-9(与 ``CwActionSellBenchParam.slot`` 同基)。
     越界 = fail-closed 拒发(执行 op 静态断言 + 上报口零写双防线)。
 
     能力全集:上场(bench→场上空槽)/ 换人(bench→场上占槽交换)/

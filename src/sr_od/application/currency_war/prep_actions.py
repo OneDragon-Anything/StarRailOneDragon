@@ -91,7 +91,7 @@ _TEA_BREAK_BLOCK_DETAIL: str = '未执行:下一节点是幕后茶歇'
 #: .debug/temp/currency_war/w417_duration_audit/REPORT.md
 #: 「需验证·出战链」的最坏耗时上界(判效已拆,用户裁定动作 op 只机械
 #: 执行);弹窗就位与否交下一帧观察。
-_OVERLAY_ANIM_WAIT_S: float = 1.8
+OVERLAY_ANIM_WAIT_S: float = 1.8
 
 #: 商店收起动画时长(操作完成自等动画;用户口述「收起过场动画 ~1s 即备战
 #: 画面稳定」。op 完成后显式等待,替代
@@ -170,8 +170,8 @@ def row_area_centers(ctx: SrContext, prefix: str,
 
     [拖点权威分域(角色拖动族)]:本函数裸中心(rect 中心)= 角色拖动族
     (MoveUnit/SellDeployed/SellBench 阵型操作)的拖点权威派生式——该族
-    交互 = 整卡可拖、卡中心拖 + hold0(实测背书,机制单一源 =
-    operations/actions/drag_cw_char.py 模块头);装备 icon→角色卡族
+    交互 = 整卡可拖、卡中心拖(实测背书,机制单一源 =
+    本模块 ``drag_char`` 的说明);装备 icon→角色卡族
     (WearEquip/工具 char 模式)的权威派生式 = ``row_drag_points`` +21
     (D-36 校准,落点须命中卡内头像区)。两族交互机制不同,派生式按交互族
     分域,互不外溢。
@@ -241,19 +241,40 @@ def sell_point(ctx: SrContext, screen_name: str = SCREEN_NAME) -> Point:
     return pt
 
 
+def drag_char(op: SrOperation, src: Point, dst: Point) -> None:
+    """统一角色拖拽原语:从卡中心把角色从 ``src`` 拖到 ``dst``(全仓角色拖拽的单一源)。
+
+    机械执行、不判生效:发出即职责完成,落地事实归下一帧的入口观察对账。
+    消费方 = :func:`drag_char_guarded`(拖角色 / 卖备战席 / 卖上阵角色三个动作 op 都经它拖)。
+
+    机制(实机):
+    - 整张卡可拖;从**卡中心**拖、**按下即移**就拾取上阵。别从头像左上角的小圆拖
+      (那是星标不是头像),也别长按(容易被判成长按,或松开时点开角色详情)。
+    - 先 ``mouse_move`` 到源再拖:框架截图前会把光标挪到角落,紧接着拖拽会落空。
+    - 拖完把光标停到中立区:光标停在画面元素上会挡住后续识别,也会让下一次拖拽落空。
+    - 上阵角色直接拖回备战席不生效:游戏的规则是「备战席角色拖到上阵角色上 = 两人交换」。
+      要把上阵角色换下去,拿备战席角色拖到它身上。
+
+    Args:
+        op: 调用方 op(取 ``op.ctx.controller`` 操作,拖完由它把光标停到中立区)。
+        src / dst: 源 / 目标槽中心(1080p 画面像素)。
+    """
+    op.ctx.controller.mouse_move(src)   # 先到源
+    time.sleep(0.2)
+    op.ctx.controller.drag_to(start=src, end=dst, duration=1.0)
+    time.sleep(0.5)
+    op.park_cursor(after_wait=0.3)
+
+
 def drag_char_guarded(op: SrOperation, ctx: SrContext,
                       src: Point, dst: Point) -> None:
-    """角色拖拽机械原语(失焦守卫 + 统一拖拽原语;sim 分支静默)。
+    """角色拖拽机械原语(失焦守卫 + 统一拖拽原语;模拟局整段静默)。
 
-    构成:sim 模式(``sim_backend_installed``)整段静默返回(机械执行分支
-    静默成功,自上报照走——直连旁路 port 检查)→ 失焦守卫(窗口后台化时
-    拖拽输入静默丢,拖前验焦点先激活)→ ``DragCwChar.drag_char``(统一
-    角色拖拽原语:中心拖 + hold0,机械执行零判效,发出即职责完成)。
+    构成:模拟局(``sim_backend_installed``)整段静默返回(机械执行分支静默成功,
+    自上报照走)→ 失焦守卫(窗口在后台时拖拽输入会被静默丢弃,拖前先验焦点、
+    失焦就激活)→ :func:`drag_char`。
 
-    阵型拖动动作(MoveUnit)与卖出共享原语 ``drag_bench_to_sell`` 共用
-    本函数 = 失焦守卫单一宿主(原散落 executor._drag 与
-    drag_bench_to_sell 两份内联副本收敛至此;executor._drag 已随开件族
-    收官批物理退役,全部拖拽消费 op 均走本宿主)。
+    拖角色、卖备战席、卖上阵角色三个动作 op 共用本函数 = 失焦守卫的单一宿主。
     """
     from sr_od.application.currency_war.sim.cw_sim_ports import (
         sim_backend_installed,
@@ -268,37 +289,7 @@ def drag_char_guarded(op: SrOperation, ctx: SrContext,
             time.sleep(0.3)
     except Exception:   # noqa: BLE001  焦点守卫 best-effort
         pass
-    from sr_od.application.currency_war.operations.actions.drag_cw_char import (
-        DragCwChar,
-    )
-    DragCwChar.drag_char(op, src, dst)
-
-
-def drag_bench_to_sell(op: SrOperation, ctx: SrContext, slot: int,
-                       screen_name: str = SCREEN_NAME) -> None:
-    """拖备战槽(1 基物理槽位 1-9)→ 出售区(共享卖原语,设计章 2.10)。
-
-    现役消费者 = MCP 动作原语 ``CwSellBenchBySlot`` 单一(备战域 op
-    CwActionSellBenchOp 已随其参数面迁移批改 op 内自持现读,不再经本
-    helper):「拖→出售区」机械一段(发出即职责完成,落地事实归观察侧
-    reconcile 对账);内置点表越界守卫 = MCP 直调原语面兜底。拖拽机械半
-    = ``drag_char_guarded``(失焦守卫单一宿主)。
-
-    Args:
-        op: 调用方 op(取 ctx.controller 操作)。
-        ctx: SrContext。
-        slot: 1 基物理备战栏槽位号(1-9,= extras.bench.slots 元素的 slot);
-            越界 = 调用方 bug,响亮上抛(守卫非判效)。
-        screen_name: 拖拽两端的坐标权威画面(缺省备战画面;商店域
-            传商店开画面——该画面档自备 备战栏/出售区 area)。
-    """
-    pts = row_area_centers(ctx, '备战栏', screen_name=screen_name)
-    if not (1 <= slot <= len(pts)):
-        raise AssertionError(
-            f'[cw][guard] 卖出拖拽槽位越界:slot={slot}'
-            f'(备战栏 area 数={len(pts)};调用方 bug 响亮暴露)')
-    drag_char_guarded(op, ctx, pts[slot - 1],
-                      sell_point(ctx, screen_name=screen_name))
+    drag_char(op, src, dst)
 
 
 # (装备穿戴计划构造单一源 = kernel/cw_equip_wear_plan(原子通路);
@@ -336,8 +327,8 @@ class PrepActionExecutor:
 
     宿主 op = CwScreenPrep(SrOperation);机械执行(点击/拖拽/等待),落地
     判定归观察侧 reconcile(用户裁定)。角色拖拽统一拖拽原语 = 模块级
-    ``drag_char_guarded``(失焦守卫 + DragCwChar.drag_char 中心拖 + hold0,
-    2026-08-13 实测验证);机械动作执行体已逐个迁 ``operations/cw_op/``
+    ``drag_char_guarded``(失焦守卫 + 本模块 ``drag_char`` 中心拖);
+    机械动作执行体已逐个迁 ``operations/cw_op/``
     各 op 文件(点表属性与 ``_drag`` 方法已随开件族收官批物理退役——
     全部消费 op 已随各自参数面迁移批改 op 内现读 ``row_area_centers``
     /消费模块级拖拽原语)。

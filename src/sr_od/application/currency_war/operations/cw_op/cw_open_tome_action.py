@@ -134,9 +134,9 @@ class CwActionOpenTomeOp(CwOperation):
             self.ctx.controller.mouse_move(center)   # 防吞点击(同开箱/采晶矿口径)
             self.ctx.controller.click(center)        # 单击:开启即弹
             from sr_od.application.currency_war.prep_actions import (
-                _OVERLAY_ANIM_WAIT_S,
+                OVERLAY_ANIM_WAIT_S,
             )
-            time.sleep(_OVERLAY_ANIM_WAIT_S)
+            time.sleep(OVERLAY_ANIM_WAIT_S)
         # else sim:机械执行分支静默成功(直连旁路 port 检查,sim-design.md §6.5)
         detail = f'开典籍槽{slot} ✓(发出即上报:零写族+登记携槽+声明携槽,落地归观察对账)'
         # —— 自上报(机械发出后;op-layer.md §1.2 动作 op 契约):零写族

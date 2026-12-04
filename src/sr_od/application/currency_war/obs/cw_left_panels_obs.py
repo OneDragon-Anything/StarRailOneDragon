@@ -27,7 +27,8 @@ y 位置随羁绊面板布局浮动,谁压在谁上面、谁在不在场都随�
 端到端 OCR 读数在存档帧上回归(两者都在测试仓 ``test_cw_left_panels_obs.py``)。
 开拓商店浮层的**收店**点击仍锚
 菱形徽记(画面档「标识-银轨商店徽记」,浮层态徽记在场而横幅被盖,唯一稳定锚;
-见 ``cw_toggle_shop_panel``)。
+见 ``operations/cw_screen/cw_screen_pioneer_shop_close.py`` 的
+``toggle_pioneer_shop_panel``)。
 
 **幻月游戏面板(``moon_game``)**:阵营羁绊「幻月游戏」的左侧面板 —— 面板图案锚命中 →
 present + 锚中心 + 「等级 N/M」读数;读不到的字段 None(不伪造)。**只覆盖已采样的
