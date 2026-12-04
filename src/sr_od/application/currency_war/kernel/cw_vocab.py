@@ -385,8 +385,8 @@ class CwActionCloseShopParam:
     op,取代旧「空序列 = 决策完成」契约;全函数契约(决策 5)要求动作空间
     至少含一个恒可用终结(决策 6)——本类即商店画面的该终结。执行侧语义
     = 本画面 op 结束、返回主循环(关店点击由动作 op 执行体
-    CwActionCloseShopOp 真机械执行:找「按钮-收起」miss = 幂等已关,
-    命中 = 点击 + 固定等待 + leave_screen 清场上报);期望态随终结作废,
+    CwActionCloseShopOp 真机械执行:点画面档「按钮-商店开关」中心 + 固定等待
+    + leave_screen 清场上报,写一条回执);期望态随终结作废,
     由下一次入口观察重建(原单步应用器 ``simulate`` 已停用)。
     """
     reason: str = ''   # 账本 reason(''=默认)

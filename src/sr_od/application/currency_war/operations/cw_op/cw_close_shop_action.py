@@ -1,9 +1,10 @@
 """关店动作 op(CwActionCloseShopOp)。一 op 一文件。
 
-执行体 = 机械关店(找「按钮-收起」:miss = 定位缺失,动作未发出;
-命中 = 点击 + 固定等待)+ 自上报 ``report_action_close_shop_param``
-(leave_screen 结构离屏清场,两出口同调)。零转移验证,落地归下一帧
-观察侧对账(skills/sr-od-dev-currency-war/references/flow/action-op.md §1)。
+机械语义:点画面档「按钮-商店开关」中心(开关金币商店面板的可点击面是面板主体,
+不点「收起」文字区)+ 固定等待 → 自上报 ``report_action_close_shop_param``
+(leave_screen 结构离屏清场)→ 写回执 ``note_receipt``。零读屏、零查找:画面由
+调用方在调用前认出(bot 商店环只在开商店画面发关店;agent ``analyze_screen`` 认出
+开商店再调);零转移验证,落地归下一帧观察侧对账。
 """
 from __future__ import annotations
 
@@ -16,8 +17,19 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_action_report.close_shop import (
     report_action_close_shop_param,
 )
-from sr_od.application.currency_war.kernel.cw_obs_core import SHOP_SCREEN_NAME
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    ChannelSig,
+    GameState,
+    game_state_from_ctx,
+)
+from sr_od.application.currency_war.kernel.cw_obs_core import (
+    SHOP_SCREEN_NAME,
+    area_center,
+)
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionCloseShopParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_op.cw_shop_action_ops import (
     ShopExecEnv,
 )
@@ -25,39 +37,16 @@ from sr_od.application.currency_war.operations.cw_operation_base import CwOperat
 from sr_od.application.currency_war.prep_actions import SHOP_CLOSE_ANIM_S
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
-from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 
-
-def _note_receipt(op: SrOperation, reason: str) -> None:
-    """关商店动作回执(receipts 域,渠道②,唯一写点 = kernel 口;
-    reason = 动作事实码,'' = 已正常发出,词表见 kernel docstring)。
-
-    两出口全簿记(每动作 op 恰一条回执行):点击已发 = reason='';
-    定位缺失(动作没发出)= reason=定位缺失(按钮-收起)——零观察 op
-    辨不出「已关/未开/环境故障」,报机械事实不报业务态。发出即簿记
-    非验证;journal 常开回执写入无条件,无局跳过在 kernel 口。
-    """
-    try:
-        from sr_od.application.currency_war.kernel.cw_game_state import (
-            game_state_from_ctx,
-            note_action_receipt,
-        )
-        gs = game_state_from_ctx(getattr(op, 'ctx', None))
-        if gs is None:
-            return
-        note_action_receipt(gs, op='CwActionCloseShopOp',
-                            reason=reason, screen=SHOP_SCREEN_NAME,
-                            actor='CwActionCloseShopOp')
-    except Exception as e:  # noqa: BLE001  回执失败不阻塞动作链
-        log.warning('[cw][receipt] 关商店回执写入失败(不阻塞): %s', e)
+#: 开关金币商店面板的 area(开商店画面档;矩形罩住整个面板主体,中心点即实锤可点处)。
+_SHOP_TOGGLE_AREA: str = '按钮-商店开关'
 
 
 class CwActionCloseShopOp(CwOperation):
     """关店 = 恒可用终结动作 op(恒可用终结不变量 = screens/op-layer.md
-    起点:货币战争-商店画面(动作执行时);终点:点关闭按钮离店(终结动作);动作已发出并上报逻辑态,停留原画面(判效归下一帧观察)。
     §1.4;终结集总表 = screens/README.md §6):执行即本画面访问结束、
     返回主循环。"""
 
@@ -75,47 +64,41 @@ class CwActionCloseShopOp(CwOperation):
 
     @operation_node(name='close_shop', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """机械关店两出口(均 round_success = 结束本次访问;零转移验证):
+        """入口校验 → 点画面档「按钮-商店开关」中心 → 固定等待 → 清场上报 → 写回执。
 
-        - 帧上找「按钮-收起」miss = 定位缺失(点击目标获取失败,动作
-          未发出)→ 回执 reason=定位缺失(按钮-收起)(报机械事实不报
-          业务态)+ 清场上报;两出口均 round_success——定位缺失含
-          「店已关」良性态,灌 round_fail 会误计数熔断;
-        - 命中 → 点击 + 固定等待 ``SHOP_CLOSE_ANIM_S`` → 回执
-          reason='' + 清场上报。收起消失与否归下一帧观察;点击未生效
-          = 外循环 0n 重分发自然重派,重派即重试。
+        没有对局上下文 → 首轮即返回失败,零点击、不上报、不写回执。画面档缺
+        area → 守卫断言,零点击不产行。收起与否归下一帧观察;点击未生效 = 外循环
+        下一帧重认开商店画面重派。
 
-        清场上报后一行声明喂入(动作后果声明化喂入契约 = design.md §2.2
-        契约 3;实机端口未装 = no-op,sim 装配后驱动后端纯转移分支结束本次访问
-        备战);round data 携带声明(journal 记账面)。
+        清场上报后一行声明喂入(动作后果声明化喂入契约 = design.md §2.2 契约 3;
+        实机端口未装 = no-op,sim 装配后驱动后端纯转移分支结束本次访问备战);
+        round data 携带声明(journal 记账面)。
         """
-        # 「按钮-收起」融合判定点击(动作 op 体内点击目标定位 = 瞄准,
-        # skills/sr-od-dev-currency-war/references/flow/action-op.md §1 已登记允许形态)。
-        if not self.round_by_find_and_click_area(
-                self.screenshot(), SHOP_SCREEN_NAME, '按钮-收起').is_success:
-            _note_receipt(self, '定位缺失(按钮-收起)')
-            world_decl = self._report_leave_screen()
-            return self.round_success('定位缺失(按钮-收起)',
-                                      data=world_decl)
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
+        pt = area_center(self.ctx, _SHOP_TOGGLE_AREA, SHOP_SCREEN_NAME)
+        if pt is None:
+            raise AssertionError(
+                f'画面档缺 area:{_SHOP_TOGGLE_AREA}({SHOP_SCREEN_NAME}),零点击')
+        if cw_sim_ports.mechanical_io_allowed():
+            self.ctx.controller.mouse_move(pt)   # 防吞点击(同买牌/刷新口径)
+            self.ctx.controller.click(pt)
+        log.info(f'[cw-shop] Close click @({pt.x},{pt.y})')
         time.sleep(SHOP_CLOSE_ANIM_S)
-        _note_receipt(self, '')
-        world_decl = self._report_leave_screen()
+        world_decl = self._report_leave_screen(gs)
+        note_receipt(self, self.param, screen=SHOP_SCREEN_NAME)
         return self.round_success('关店点击已发(机械交回,零转移验证)',
                                   data=world_decl)
 
-    def _report_leave_screen(self) -> WorldDecl | None:
+    def _report_leave_screen(self, gs: GameState) -> WorldDecl | None:
         """清场上报(``report_action_close_shop_param`` = leave_screen 结构
-        离屏写):两出口同调,已关残留同样陈旧故同清;状态容器缺席/已离屏在
-        上报函数内静默跳过,失败不阻塞动作链。返回声明并经端口喂入
-        (上报后一行喂入,动作后果声明化喂入契约)。"""
+        离屏写):已关残留同样陈旧故同清;失败不阻塞动作链。返回声明并经端口
+        喂入(上报后一行喂入,动作后果声明化喂入契约)。
+
+        :param gs: 对局状态(入口取到的那个;没有对局状态的分派在入口已失败)。
+        """
         try:
-            from sr_od.application.currency_war.kernel.cw_game_state import (
-                ChannelSig,
-                game_state_from_ctx,
-            )
-            gs = game_state_from_ctx(getattr(self, 'ctx', None))
-            if gs is None:
-                return None
             outcome = report_action_close_shop_param(
                 gs, self.param,
                 ChannelSig(family='logic_action',

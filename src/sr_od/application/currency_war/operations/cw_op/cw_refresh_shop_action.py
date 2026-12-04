@@ -12,7 +12,8 @@ op 自上报统一触发**(``report_action_refresh_shop_param``:付费/全量
 ``gs.free_refresh_left`` Field 值判定与扣减,未观察保守按付费——次数
 是记账面非决策闸,判定职能收尾观察边界,本 op 零读屏)。sim 与生产
 同一段 op 代码同口自上报同一上报函数(驱动器不执行刷新——终结动作
-截停序列后由消费侧 op 执行,刷新事实唯一生产点 = 本 op 的自上报)。
+截停序列后由消费侧 op 执行,刷新事实唯一生产点 = 本 op 的自上报);
+上报后自己写一条回执 ``note_receipt``(店内形态 = 无 detail、载荷带动作)。
 """
 from __future__ import annotations
 
@@ -21,8 +22,19 @@ import time
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
+from sr_od.application.currency_war.kernel.cw_action_report.refresh_shop import (
+    report_action_refresh_shop_param,
+)
 from sr_od.application.currency_war.kernel.cw_economy import REFRESH_COST_BASE
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    ChannelSig,
+    game_state_from_ctx,
+)
+from sr_od.application.currency_war.kernel.cw_obs_core import SHOP_SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionRefreshShopParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_op.cw_shop_action_ops import (
     ShopExecEnv,
 )
@@ -63,6 +75,9 @@ class CwActionRefreshShopOp(CwOperation):
 
     @operation_node(name='refresh_shop', is_start_node=True)
     def run(self) -> OperationRoundResult:
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         env = self.env
         op, _match, ledger, state = (env.op, env.match, env.ledger,
                                      env.state)
@@ -87,19 +102,20 @@ class CwActionRefreshShopOp(CwOperation):
         # 自上报 = 刷新计数统一触发 + Field 免费分支扣减 + payload 随机态
         # 采样(见模块头与上报函数 docstring)。free 传 None = 上报函数
         # Field 值判定;金账不喂(生产观察覆盖)。
-        from sr_od.application.currency_war.kernel.cw_action_report.refresh_shop import (
-            report_action_refresh_shop_param,
-        )
-        from sr_od.application.currency_war.kernel.cw_game_state import (
-            ChannelSig,
-            game_state_from_ctx,
-        )
-        _gs_rpt = game_state_from_ctx(self.ctx)
-        if _gs_rpt is not None:
-            report_action_refresh_shop_param(
-                _gs_rpt, self.param,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
+        report_action_refresh_shop_param(
+            gs, self.param,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
+
+        def _payload() -> dict:
+            from sr_od.application.currency_war.telemetry.schema import (
+                serialize_action,
+            )
+            return {'action': serialize_action(self.param)}
+
+        # 写回执(店内形态:无 detail,载荷带动作;载荷构造在保护圈里求值)。
+        note_receipt(self, self.param, screen=SHOP_SCREEN_NAME,
+                     extra_factory=_payload)
         # 结束本次访问:真值不写(观察覆盖),期望态下段入口重建。
         return self.round_success(
             f'刷新已发(刷价 {_refresh_fee};终结交回,期望态下段入口重建)')

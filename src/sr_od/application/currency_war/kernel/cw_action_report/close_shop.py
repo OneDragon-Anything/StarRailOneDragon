@@ -36,8 +36,8 @@ def report_action_close_shop_param(gs: GameState, param: Any, sig: ChannelSig) -
     (返回位面过渡屏)对本场景失真——位面过渡屏只在窗起点存在、早被
     点掉,关店恒回备战)。
 
-    消费面 = ``CwActionCloseShopOp`` 执行体自上报(幂等已关/点击已发两
-    出口同调,关店时点清场);sim 后端消费 = 声明喂入
+    消费面 = ``CwActionCloseShopOp`` 执行体点击发出后自上报(关店时点
+    清场);sim 后端消费 = 声明喂入
     (``cw_sim_ports.declare_world``)驱动 advance 纯转移分支结束本次访问。
     """
     _validate_sig(sig, ('logic_action',))

@@ -1,7 +1,8 @@
 """买牌动作 op(CwActionBuyCardOp)——动作 op 重组换壳
 (ActionOp ABC → 框架 SrOperation,构造 = (ctx, param, env);机械执行后
 **op 内直调自己的上报函数** `report_action_buy_card_param`,零分派,
-op-layer.md §1.2 动作 op 契约)。一 op 一文件。
+op-layer.md §1.2 动作 op 契约;上报后自己写一条回执 ``note_receipt``,
+店内形态 = 无 detail、载荷带整张牌)。一 op 一文件。
 
 机械执行零判效(用户裁定「动作 op = 机械执行」,落地判定归观察侧
 reconcile 对账):点击后零像素验证零读屏,发出即记账。点击静默不生效属
@@ -36,6 +37,9 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionBuyCardParam,
 )
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_op.cw_shop_action_ops import (
     ShopExecEnv,
 )
@@ -68,6 +72,9 @@ class CwActionBuyCardOp(CwOperation):
 
     @operation_node(name='buy_card', is_start_node=True)
     def run(self) -> OperationRoundResult:
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionBuyCardParam = self.param
         env = self.env
         op, ledger, state = env.op, env.ledger, env.state
@@ -160,16 +167,24 @@ class CwActionBuyCardOp(CwOperation):
             ledger.buy_purchases.append(BuyPurchase(
                 name=action.card.name, star=action.card.star,
                 count=_cnt, unit_cost=action.card.cost or 0))
-        # —— 自上报(机械发出后;op-layer.md §1.2):k 取执行落地事实 ——
+        # —— 自上报(机械发出后):k 取执行落地事实 ——
         _k = 1
         if action.card.name and ledger.buy_purchases:
             _k = max(1, int(ledger.buy_purchases[-1].count or 1))
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            report_action_buy_card_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'),
-                executed=ShopActionExecuted(bought_count=_k))
+        report_action_buy_card_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'),
+            executed=ShopActionExecuted(bought_count=_k))
+
+        def _payload() -> dict:
+            from sr_od.application.currency_war.telemetry.schema import (
+                serialize_action,
+            )
+            return {'action': serialize_action(action)}
+
+        # 写回执(店内形态:无 detail,载荷带动作;载荷构造在保护圈里求值)。
+        note_receipt(self, action, screen=SHOP_SCREEN_NAME,
+                     extra_factory=_payload)
         return self.round_success(
             f'买牌 slot={_slot_no} {action.card.name or "?"}×{_k}')
