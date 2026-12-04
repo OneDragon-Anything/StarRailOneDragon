@@ -555,6 +555,26 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='选项坐标伴随域(选择坐标观察上报):与同名名字域同一次观察'
               '同帧同源写,零逻辑写端'),
+    'supply_opts_xy': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='选项坐标伴随域(选择坐标观察上报):与名字域 supply 同一次观察'
+              '同帧同源写,零逻辑写端'),
+    'invest_env_opts_xy': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='选项坐标伴随域(选择坐标观察上报):与名字域 invest_env_opts 同一次'
+              '观察同帧同源写,零逻辑写端'),
+    'invest_strategy_opts_xy': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='选项坐标伴随域(选择坐标观察上报):与名字域 invest_strategy_opts '
+              '同一次观察同帧同源写,零逻辑写端'),
+    'tea_break_opts_xy': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='选项坐标伴随域(选择坐标观察上报):与名字域 tea_break_opts 同一次观察'
+              '同帧同源写,零逻辑写端'),
+    'adventure_card_opts_xy': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='选项坐标伴随域(选择坐标观察上报):与名字域 adventure_card_opts '
+              '同一次观察同帧同源写,零逻辑写端'),
     'expert_invite': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='邀请函 payload 读面(§3.4 契约扩员),零逻辑写端'),

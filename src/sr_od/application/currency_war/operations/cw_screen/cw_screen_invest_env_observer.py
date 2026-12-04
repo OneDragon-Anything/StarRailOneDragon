@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_game_state import gs_of_ctx
+from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.invest_env import (
     CwScreenInvestEnvObs,
     report_screen_invest_env_obs,
@@ -42,7 +43,8 @@ ENV_NAMES_UNLISTED_REASON: str = '环境卡的名字对不上名单，本帧的�
 
 #: 给 agent 看的字段说明(键集 = ``invest_env_extras_of`` 返回的键集)。
 INVEST_ENV_EXTRAS_DOC: dict[str, str] = {
-    'envs': '候选环境卡 list(最多三张),按画面从左到右,每项 {slot, name}:slot 从 1 数,name 为画面上的原名;'
+    'envs': '候选环境卡 list(最多三张),按画面从左到右,每项 {slot, name, cx, cy}:slot 从 1 数,'
+            'name 为画面上的原名;cx, cy 是这一张卡的点击坐标(点卡名正下方的描述行才选中)。'
             '一张都没读到是 []。名字对应的效果用 MCP cw_invest_lookup 查。',
     'refresh_left': '整组刷新剩余次数 int(画面下方「剩余次数:N」,三张卡共用一个);0 = 用完了;'
                     '读不到是 null。',
@@ -69,15 +71,47 @@ class InvestEnvObservation:
         return bool(self.reading.options) and self.reading.options_canonical is None
 
 
-def invest_env_extras_of(reading: InvestEnvFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(envs=[{slot, name}], 1 基 slot)。"""
-    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
+def invest_env_extras_of(reading: InvestEnvFrameReading,
+                         points: list[tuple[int, int]] | None = None) -> dict:
+    """把这一帧的读数拼成给 agent 看的结果(envs=[{slot, name, cx, cy}], 1 基 slot)。
 
+    ``points`` = 上报载荷里的点击点(与 ``reading.options`` 同长同序);给了就随每张卡输出
+    ``cx`` / ``cy``——agent 自己点卡用得上的就是它。没给(画面档缺区域、或调用方只有读数)
+    就只有 ``slot`` 和 ``name``。
+    """
+    from sr_od.application.currency_war.obs.cw_slot_schema import (
+        indexed_item,
+        indexed_point_item,
+    )
+
+    envs: list[dict] = []
+    for slot_no, (name, _x) in enumerate(reading.options, 1):
+        if points is not None and slot_no <= len(points):
+            cx, cy = points[slot_no - 1]
+            envs.append(indexed_point_item(slot_no, cx, cy, name=name))
+        else:
+            envs.append(indexed_item(slot_no, name=name))
     return {
-        'envs': [indexed_item(slot_no, name=name)
-                 for slot_no, (name, _) in enumerate(reading.options, 1)],
+        'envs': envs,
         'refresh_left': reading.refresh[0] if reading.refresh is not None else None,
     }
+
+
+#: 选卡时点的那一行在画面档里的区域:点卡名正下方的描述行才选中(点立绘会打开角色详情、不选中)。
+_CARD_CLICK_ROW_AREA: str = '区域-卡牌描述行'
+
+
+def _card_points(ctx: SrContext,
+                 options: list[tuple[str, int]]) -> list[tuple[int, int]] | None:
+    """每张卡的点击点:x = 卡名文字框中心横坐标(读数给的),y = 画面档「区域-卡牌描述行」
+    中心——与画面 op 选卡用的点是同一个算法,动作 op 和 agent 点的都是它。
+
+    区域没建档(档案损坏)→ None:这一帧不给坐标,动作 op 走「坐标未就绪」的失败。
+    """
+    row = area_center(ctx, _CARD_CLICK_ROW_AREA, INVEST_ENV_SCREEN)
+    if row is None:
+        return None
+    return [(int(x), int(row.y)) for _name, x in options]
 
 
 def observe_invest_env_screen(
@@ -124,6 +158,7 @@ def observe_invest_env_screen(
         hit=True,
         options=reading.options_canonical or [],
         refresh=reading.refresh,
+        points=_card_points(ctx, reading.options_canonical or []),
         screen=screen)
     if session is not None:
         # ===== 上报:写语句只在这里 =====
@@ -153,4 +188,5 @@ class InvestEnvObserver(CwScreenObserverBase[InvestEnvObservation]):
 
     def extras_of(self, obs: InvestEnvObservation) -> dict:
         """把这一帧的读数拼成给 agent 看的结果。"""
-        return invest_env_extras_of(obs.reading)
+        points = obs.invest_env.points if obs.invest_env is not None else None
+        return invest_env_extras_of(obs.reading, points)

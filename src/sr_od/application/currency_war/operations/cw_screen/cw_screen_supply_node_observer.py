@@ -114,7 +114,8 @@ def observe_supply_node_screen(
        - 顶部节点条读出 (位面, 轮次) → 调 :func:`observe_node_anchor` 锚定本节点。补给节点有一种
          「结算确认后直接弹出来、中间没有备战帧」的形态,这个节点条是它唯一的锚定识别标志点;
          交回的处置标记放进观察载体。
-       - 读到选项 → 调 ``report_screen_supply_node_obs``:选项写 ``supply``、剩余次数写
+       - 读到选项 → 调 ``report_screen_supply_node_obs``:选项写 ``supply``、每列点击点写
+         ``supply_opts_xy``、剩余次数写
          ``supply_refresh_left``,函数末尾顺带跑打捞人才库的条件检查。一列都没读到 → 什么都不写,
          载荷照样交回但选项为空(画面 op 收到以后零点击结束这次访问,交回主循环重新认画面——
          选卡确认不可逆,不盲选)。
@@ -141,6 +142,8 @@ def observe_supply_node_screen(
         ctx, screen, None if gs is None else gs.node_seq_by_plane.value)
     supply = CwScreenSupplyNodeObs(
         in_node=True, options=[o for o, _pt in reading.options],
+        # 每列的点击点随名单一并上报(动作 op 按槽位从对局状态取点,与给 agent 看的坐标同一个来源)。
+        points=[(int(pt.x), int(pt.y)) for _o, pt in reading.options],
         refresh_left=reading.refresh_left, screen=screen)
     anchor_token: str | None = None
     if gs is not None and reading.node_pos is not None:

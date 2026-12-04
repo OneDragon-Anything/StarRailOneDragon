@@ -18,6 +18,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
     _validate_sig,
+    payload_xy_value,
 )
 
 
@@ -42,6 +43,11 @@ class CwScreenInvestStrategyObs:
     options: list[tuple[str, int, int]] = field(default_factory=list)
     refresh_slots: list[tuple[int, int, int] | None] = field(
         default_factory=list)
+    #: [索引定义] 策略卡点击点 ``tuple[int, int]``(x, y,1080p 游戏空间)列表,下标 = 0 基
+    #: 画面卡位序,与 ``options`` 同长同序(x = 卡名文字框中心横坐标,y = 画面档「区域-卡名
+    #: 行」中心——点卡名才选中);取值时机 = 本帧观察快照。None = 这一帧没有点击点
+    #: (模拟局不读画面);report 据此写 ``invest_strategy_opts_xy``(None = 写 None)。
+    points: list[tuple[int, int]] | None = None
     #: 稳定帧引用(实机识别域载体,与现役观察类一致)。
     screen: Any = None
 
@@ -67,6 +73,10 @@ def report_screen_invest_strategy_obs(gs: GameState,
     if not names:
         return
     gs.write_logic(gs.invest_strategy_opts, list(names),
+                   produced_by='CwScreenInvestStrategy', sig=sig)
+    # 选项坐标与名单同一次调用一并写(同长同序由这里保证):动作 op 按槽位从这里取点。
+    # 没有点击点(模拟局)写 None——把上一帧实机读到的旧坐标清掉,不让动作 op 拿旧点去点。
+    gs.write_logic(gs.invest_strategy_opts_xy, payload_xy_value(obs.points, len(names)),
                    produced_by='CwScreenInvestStrategy', sig=sig)
     # 刷新剩余次数观察写端(与 options 同帧一次读全;键 = 规范卡名)
     from sr_od.application.currency_war.kernel.cw_investments import (

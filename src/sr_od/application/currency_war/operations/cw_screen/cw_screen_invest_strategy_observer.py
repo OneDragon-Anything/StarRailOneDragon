@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_game_state import gs_of_ctx
+from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.invest_strategy import (
     CwScreenInvestStrategyObs,
     report_screen_invest_strategy_obs,
@@ -43,10 +44,10 @@ STRATEGY_NAMES_UNLISTED_REASON: str = '策略卡的名字对不上名单，本�
 
 #: 给 agent 看的字段说明(键集 = ``invest_strategy_extras_of`` 返回的键集)。
 INVEST_STRATEGY_EXTRAS_DOC: dict[str, str] = {
-    'strategies': '候选策略卡 list(最多三张),按画面从左到右,每项 {slot, name, refresh_count}:'
-                  'slot 从 1 数(可直接传 CwPickInvestStrategy.slot);name 为画面上的写法;'
-                  'refresh_count 为该卡剩余刷新次数(读不到是 null)。一张都没读到是 []。'
-                  '名字对应的效果用 MCP cw_invest_lookup 查。',
+    'strategies': '候选策略卡 list(最多三张),按画面从左到右,每项 {slot, name, refresh_count, cx, cy}:'
+                  'slot 从 1 数(选卡动作 op 的 param.slot 直接用它);name 为画面上的写法;'
+                  'refresh_count 为该卡剩余刷新次数(读不到是 null);cx, cy 是这一张卡的点击坐标'
+                  '(点卡名才选中)。一张都没读到是 []。名字对应的效果用 MCP cw_invest_lookup 查。',
 }
 
 
@@ -70,17 +71,47 @@ class InvestStrategyObservation:
         return bool(self.reading.options) and self.reading.options_canonical is None
 
 
-def invest_strategy_extras_of(reading: InvestStrategyFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(合并为 strategies=[{slot, name, refresh_count}])。"""
-    from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
+def invest_strategy_extras_of(reading: InvestStrategyFrameReading,
+                              points: list[tuple[int, int]] | None = None) -> dict:
+    """把这一帧的读数拼成给 agent 看的结果(合并为 strategies=[{slot, name, refresh_count, cx, cy}])。
+
+    ``points`` = 上报载荷里的点击点(与 ``reading.options`` 同长同序);给了就随每张卡输出
+    ``cx`` / ``cy``。没给(画面档缺区域、或调用方只有读数)就没有这两个键。
+    """
+    from sr_od.application.currency_war.obs.cw_slot_schema import (
+        indexed_item,
+        indexed_point_item,
+    )
 
     refresh_slots = reading.refresh_slots
     strategies: list[dict] = []
     for slot_no, (name, _x, _y) in enumerate(reading.options, 1):
         r_slot = refresh_slots[slot_no - 1] if slot_no - 1 < len(refresh_slots) else None
         refresh_count = r_slot[0] if r_slot is not None else None
-        strategies.append(indexed_item(slot_no, name=name, refresh_count=refresh_count))
+        if points is not None and slot_no <= len(points):
+            cx, cy = points[slot_no - 1]
+            strategies.append(indexed_point_item(
+                slot_no, cx, cy, name=name, refresh_count=refresh_count))
+        else:
+            strategies.append(indexed_item(slot_no, name=name, refresh_count=refresh_count))
     return {'strategies': strategies}
+
+
+#: 选卡时点的那一行在画面档里的区域:点卡名才选中(点卡底、描述区不选中,确认钮会灰着)。
+_CARD_CLICK_ROW_AREA: str = '区域-卡名行'
+
+
+def _card_points(ctx: SrContext,
+                 options: list[tuple[str, int, int]]) -> list[tuple[int, int]] | None:
+    """每张卡的点击点:x = 卡名文字框中心横坐标(读数给的),y = 画面档「区域-卡名行」中心
+    ——与画面 op 选卡用的点是同一个算法,动作 op 和 agent 点的都是它。
+
+    区域没建档(档案损坏)→ None:这一帧不给坐标,动作 op 走「坐标未就绪」的失败。
+    """
+    row = area_center(ctx, _CARD_CLICK_ROW_AREA, INVEST_STRATEGY_SCREEN)
+    if row is None:
+        return None
+    return [(int(x), int(row.y)) for _name, x, _y in options]
 
 
 def observe_invest_strategy_screen(
@@ -102,7 +133,7 @@ def observe_invest_strategy_screen(
     2. 上报:读到了卡名但归一失败 → 什么都不写,交回失败(错名写进状态会一路传到选卡决策;bot 的画面 op
        收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——没读到卡名时是空候选的载荷,画面 op 的
        决策节点据此显式失败;``session`` 不为空且读到了卡名时调 ``report_screen_invest_strategy_obs``:
-       卡名(名单里的规范名)写 ``invest_strategy_opts``,逐卡次数写 ``strategy_refresh_left``,某张卡的次数
+       卡名(名单里的规范名)写 ``invest_strategy_opts``,每张卡的点击点写 ``invest_strategy_opts_xy``,逐卡次数写 ``strategy_refresh_left``,某张卡的次数
        读不到时那一张不写。
 
     历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
@@ -128,6 +159,7 @@ def observe_invest_strategy_screen(
         entry_ok=True,
         options=[(name, x, y) for name, x, y in canonical],
         refresh_slots=list(reading.refresh_slots),
+        points=_card_points(ctx, [(name, x, y) for name, x, y in canonical]),
         screen=screen)
     if session is not None and not obs.names_unread:
         # ===== 上报:写语句只在这里 =====
@@ -157,4 +189,6 @@ class InvestStrategyObserver(CwScreenObserverBase[InvestStrategyObservation]):
 
     def extras_of(self, obs: InvestStrategyObservation) -> dict:
         """把这一帧的读数拼成给 agent 看的结果。"""
-        return invest_strategy_extras_of(obs.reading)
+        points = (obs.invest_strategy.points
+                  if obs.invest_strategy is not None else None)
+        return invest_strategy_extras_of(obs.reading, points)

@@ -238,6 +238,9 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'star_tome_opts_xy': 1,    # 星徽秘典选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'box_card_names': 1,       # 武装箱候选槽(str)
     'box_card_names_xy': 1,    # 武装箱选项坐标伴随域(键名随名字域 box_card_names;选择坐标观察上报,op-layer.md §1.1)
+    'supply_opts_xy': 1,       # 补给选项坐标伴随域(候选点击位置没建档 → 观察上报,动作 op 按槽位读)
+    'invest_env_opts_xy': 1,   # 投资环境选项坐标伴随域(同上)
+    'invest_strategy_opts_xy': 1,  # 投资策略选项坐标伴随域(同上)
     'tea_break_opts': 1,       # 幕后茶歇交互选项槽(str;随局随机无标准注册表,不适用观察标准化门)
     'tea_break_opts_xy': 1,    # 幕后茶歇选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'adventure_partner_name': 1,  # 茶歇对话伙伴名(str;观察数据唯一去处 = game state,白话禁令裁定)
@@ -433,8 +436,11 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'shop': ('货币战争-备战-开商店', False),
     'encounter': ('货币战争-遭遇节点', True),
     'supply': ('货币战争-补给', True),
+    'supply_opts_xy': ('货币战争-补给', True),
     'invest_strategy_opts': ('货币战争-投资策略', True),
+    'invest_strategy_opts_xy': ('货币战争-投资策略', True),
     'invest_env_opts': ('货币战争-投资环境', True),
+    'invest_env_opts_xy': ('货币战争-投资环境', True),
     # 奇兽花园选择面板四槽(属屏 = 奇兽花园选择;离屏四槽同清,漏一个 = 跨屏携陈值)
     'chimera_opts': ('货币战争-备战-奇兽花园选择', True),
     'chimera_panel_kind': ('货币战争-备战-奇兽花园选择', True),
@@ -1582,6 +1588,19 @@ def game_state_from_ctx(ctx: object) -> GameState | None:
         return game_state_of(session)
     except Exception:   # noqa: BLE001  供给口不炸调用链
         return None
+
+
+def payload_xy_value(points: list[tuple[int, int]] | None,
+                     expected_len: int) -> list[tuple[int, int]] | None:
+    """把观察载体里的点击点整成选项坐标伴随域(``*_opts_xy`` 族)的值。
+
+    整数对列表;None 或长度与名单对不上 → None——长度对不上 = 观察侧组装出错,宁可当
+    没有坐标(动作 op 走「坐标未就绪」的失败),也不用一组错位的点。三个观察上报函数
+    (补给、投资环境、投资策略)共用;写 None 的语义是把上一帧读到的旧坐标清掉。
+    """
+    if points is None or len(points) != expected_len:
+        return None
+    return [(int(x), int(y)) for x, y in points]
 
 
 def note_action_receipt(gs: GameState, *, op: str,
@@ -3726,6 +3745,19 @@ class GameState:
     #    零消费——写端接入调用归 3.4/3.5,现役无写无读)——
     invest_strategy_opts: Field[list[str] | None] = field(default_factory=Field)
     invest_env_opts: Field[list[str] | None] = field(default_factory=Field)
+    # —— 补给、投资环境、投资策略三屏的选项坐标伴随域 ——
+    # [索引定义] 值 = list[tuple[int, int]] | None,下标 = 0 基画面卡位序(左→右),
+    # 与各自的名字域(supply.options / invest_env_opts / invest_strategy_opts)同长同序,
+    # 动作 op 取第 slot 个(slot 1 基,先减 1);取值时机 = 本帧观察快照。
+    # 为什么要进状态:这三屏的候选点击位置没有在画面档里建档,坐标只能随观察上报
+    # (画面档里建了档的候选——秘典选卡、武装箱选卡、遭遇、银狼策划——由动作 op 按
+    # 画面档换算,不在这一族);模拟局不读画面,恒 None。
+    # 写端 = 各屏观察上报函数,与名字域同一次调用一并写(同长同序由写端保证);
+    # 读端 = 各屏的动作 op(坐标域为 None = 对局状态没就绪,带原因失败);离屏清场
+    # 经 _PAYLOAD_DOMAINS 与名字域同格。
+    supply_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
+    invest_env_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
+    invest_strategy_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
     # —— 奇兽花园选择面板四槽(观察写端唯一 = kernel/cw_screen_report/chimera_select.py;
     #    零逻辑写端;三态 = None(未观察/离屏,离屏清场经 _PAYLOAD_DOMAINS 登记)/ 读缺不写
     #    (候选空 = 不写 opts,决策入口拿到 None = 观察层失约显式报错)/ 已观察整表覆盖)——
