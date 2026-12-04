@@ -46,7 +46,8 @@ class CwActionCollectOreOp(CwOperation):
     参数(``CwActionCollectOreParam``):``points`` = 按点击顺序排列的晶矿
     坐标 ``(x, y)`` 列表(1080p 画面坐标,取自最近一次读屏回执里的晶矿坐标),
     至少 1 个、至多 ``ORE_CLICK_HARD_CAP`` 个;每个点必须落在备战画面档
-    「区域-奖励」矩形内——有任何一个不落在里面就报错,一个都不点。
+    「区域-奖励」矩形内——有任何一个不落在里面就报错,一个都不点(只管要真点
+    的那一面;模拟局的坐标是合成的身份键,不查)。
 
     ``env`` 不传 = 直接调用,行为与 bot 路径相同。席满时部分晶矿可能没点开,
     由后续观察回补。"""
@@ -89,18 +90,21 @@ class CwActionCollectOreOp(CwOperation):
             raise AssertionError(
                 f'CwActionCollectOreParam 载荷 {len(action.points)} '
                 f'超硬上限 {ORE_CLICK_HARD_CAP}(挑选越权)')
-        # 不读屏的落点检查:坐标是调用方给的,晶矿只在奖励区里;有一个点不在
-        # 奖励区 = 参数给错,全部查完再点(不许点了一半才发现)。
-        area = self.ctx.screen_loader.get_area(SCREEN_NAME, _REWARD_AREA)
-        rect = area.pc_rect if area is not None else None
-        if rect is None:
-            raise AssertionError(
-                f'画面档缺 area:{_REWARD_AREA}({SCREEN_NAME}),零点击')
-        for _x, _y in action.points:
-            if not (rect.x1 <= _x <= rect.x2 and rect.y1 <= _y <= rect.y2):
+        if cw_sim_ports.mechanical_io_allowed():
+            # 不读屏的落点检查:坐标是调用方给的,晶矿只在奖励区里;有一个点不在
+            # 奖励区 = 参数给错,全部查完再点(不许点了一半才发现)。只挡要真点
+            # 的那一面——模拟局的晶矿坐标是状态副本合成的身份键,不在画面坐标系
+            # 里,也没有机械点击可挡,不查。
+            area = self.ctx.screen_loader.get_area(SCREEN_NAME, _REWARD_AREA)
+            rect = area.pc_rect if area is not None else None
+            if rect is None:
                 raise AssertionError(
-                    f'CwActionCollectOreParam 点({_x}, {_y}) 不在'
-                    f'{_REWARD_AREA} 矩形 {rect} 内,一个都不点')
+                    f'画面档缺 area:{_REWARD_AREA}({SCREEN_NAME}),零点击')
+            for _x, _y in action.points:
+                if not (rect.x1 <= _x <= rect.x2 and rect.y1 <= _y <= rect.y2):
+                    raise AssertionError(
+                        f'CwActionCollectOreParam 点({_x}, {_y}) 不在'
+                        f'{_REWARD_AREA} 矩形 {rect} 内,一个都不点')
         for _x, _y in action.points:
             center = Point(_x, _y)
             if cw_sim_ports.mechanical_io_allowed():
