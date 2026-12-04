@@ -18,6 +18,7 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_action_report.pick_supply import (
     report_action_pick_supply_param,
+    resolve_supply_slot_content,
 )
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
@@ -113,17 +114,21 @@ class CwActionPickSupplyOp(CwOperation):
         # cw_op_open_shop.py::_note_receipt):实机确认定位缺失 =
         # 未发出事实码;sim 点击经端口受理恒按已发出簿记(reason='',
         # 不读 confirm 结果判读——屏门 retry 是转移后可见性语义)。
-        # detail = slot + 内容摘要(char/norm_item,可空场景照实省略)。
+        # detail = slot + 内容摘要(char/item 取自对局状态名单,可空场景照实省略)。
+        gs = game_state_from_ctx(self.ctx)
         if cw_sim_ports.mechanical_io_allowed():
             receipt_reason = ('' if confirm_result.is_success
                               else '定位缺失(按钮-确认)')
         else:
             receipt_reason = ''
         detail = f'slot={action.slot}'
-        if action.char_name:
-            detail += f' char={action.char_name}'
-        if action.norm_item:
-            detail += f' item={action.norm_item}'
+        if gs is not None and gs.supply.value is not None and (
+                1 <= action.slot <= len(gs.supply.value.options)):
+            _char, _equips = resolve_supply_slot_content(gs, action.slot)
+            if _char:
+                detail += f' char={_char}'
+            if _equips and _equips[0]:
+                detail += f' item={_equips[0]}'
         _note_receipt(self, receipt_reason, detail)
         # 立即自上报完整结果(单相:owned += norm_item 规范名
         # + 单位入账分支 + 装备后果分支;norm_item 未解析 = 翻来源留存证据)。
@@ -133,7 +138,6 @@ class CwActionPickSupplyOp(CwOperation):
         # 旧「确认点击落地即 report_node_advance(supply_confirm)」随该
         # 语义废止。round data 携带 pick_supply 声明(落点 = 商店档)。
         world_decl: WorldDecl | None = None
-        gs = game_state_from_ctx(self.ctx)
         if gs is not None:
             pick_outcome = report_action_pick_supply_param(
                 gs, action,

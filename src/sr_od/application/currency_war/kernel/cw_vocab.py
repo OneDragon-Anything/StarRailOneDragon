@@ -1139,14 +1139,9 @@ class CwActionPickSupplyParam:
     """补给节点选择(策略层载体 = ``strategies/impl/mandate_v1/supply.py``
     ``SupplyDecision`` 的动作包装;刷新建议另发 CwActionRefreshSupplyParam)。
 
-    开出内容载荷(确定性通道,照 PickInvest 载荷扩展先例):``char_name`` = 选中列角色名
-    (read_supply_options roster 校验产物;'' = 列无角色/兜底点卡路径);
-    ``norm_item`` = 选中列首件装备归一件名(``normalize_registry_equip_name``
-    注册表级分层归一,OCR 原始名不静默改写由 handler 持有;'' = 未解析);
-    ``extra_norm_items`` = 列内附加装备归一件名元组(画面 y 序 = norm_item
-    之后;'' 元素 = 该件归一未解析,上报侧逐件 fail-closed;默认 () = 单
-    装备布局,既有构造点零变化)。
-    三字段不入动作实例键(归因载荷不改变动作身份,``route_tag`` 先例);
+    ``char_name`` / ``norm_item`` / ``extra_norm_items`` 为可选日志字段(缺省空、
+    不入动作实例键),不再是上报与回执的数据源——上报函数与回执 ``detail`` 均按
+    1 基 ``slot`` 从对局状态 ``gs.supply`` 现读角色与归一件名。
     动作 op 确认点击后立即上报,按实际开出内容应用(单位入账分支 + 装备入账分支
     0..n 件 + 后果链,即时单相;正本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §1「点完即写」)。
     """
@@ -1169,12 +1164,9 @@ class CwActionPickSupplyParam:
 class CwActionPickInvestStrategyParam:
     """投资策略屏选择(投资策略 3 选 1;投资环境屏 = CwActionPickInvestEnvParam)。
 
-    拆类(用户裁定 2026-09-21:原两屏共用一词表类 + source 字符串运行时
-    分流是绕路,每屏一词表类,上报族「一类恰一具名函数」机械规约回归,
-    屏别分流靠类型)。``norm_name`` = 选中卡归一规范名
-    (``normalize_invest_name``,OCR 原始名不静默改写由 handler 持有)。
-    动作 op 点完确认**立即自上报完整结果**(写入 game state;用户裁定
-    「选择动作执行就按成功处理,没有选到就是代码 bug」,原分步上报废除)。
+    ``norm_name`` 为可选日志字段(缺省空、不入动作实例键),不再是上报与回执的数据源——
+    上报函数按 1 基 ``slot`` 从对局状态 ``invest_strategy_opts`` 现读卡名并归一。
+    动作 op 点完确认**立即自上报完整结果**(写入 game state)。
     norm_name/route_tag/margin 不入动作实例键(归因载荷不改变动作身份,
     同 route_tag 先例)。``margin`` = 次名分量遥测载荷(决策评分帧的
     竞争域次名,键形正本 = skill strategy/strategy-telemetry.md §1(pick_margin 行);None =

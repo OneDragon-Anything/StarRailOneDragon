@@ -45,6 +45,7 @@ from sr_od.application.currency_war.kernel.cw_events import (
     PLANNER_BRANCH_EQUIP,
     PLANNER_LEG_UNKNOWN,
     PLANNER_LEG_UPGRADE,
+    classify_planner_branch,
 )
 from sr_od.application.currency_war.kernel.cw_gain_chain import gain_character
 from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -80,24 +81,30 @@ def _with_decl(gs: GameState, outcome: LogicOutcome) -> LogicOutcome:
 
 
 def report_action_pick_planner_param(gs: GameState, param: Any, sig: ChannelSig,
-                                     *, branch_type: str = '',
-                                     norm_item: str = '',
+                                     *,
                                      rng: random.Random | None = None) -> LogicOutcome:
     """银狼策划选择上报(即时单相:确认点击后一口写完整效果逻辑态)。
 
-    写序 = 模块头:条件分支 rider(:func:`_grant_joy_conditional`)先于
+    写序 = 模块头:按 1 基 ``param.slot`` 读 ``gs.planner_opts`` 调
+    ``classify_planner_branch`` 得到分支类型与归一件名(名单缺席或槽位越界
+    → AssertionError);条件分支 rider(:func:`_grant_joy_conditional`)先于
     分支类型分派;随后分支类型分派逐步应用,逐字段各落一行遥测(单次动作报告
     多次写遥测 = 预期行为):equip 入栏+后果链 / upgrade 变换窗三态+档行
     / unknown 零记账+留存证据 / 未路由分支类型终态兜底零写。applied 出口构造
     后果声明(:func:`_decl`;拒出口 None)。
 
-    - ``branch_type``/``norm_item`` = 决策半分支类型载荷(classify_planner_branch
-      产物,经 OverlayPickExecEnv 随派发透传);
     - ``rng`` = 条件分支采样注入点(缺省 None = 实机未播种猜测语义,与
       骇客改件采样同约定;sim 传流键 = 状态副本真值);
     - 出参 applied=True = 动作受理(拒分支走该分支的域守卫,不整批拒)。
     """
     _validate_sig(sig, ('logic_action',))
+    opts = gs.planner_opts.value
+    if not opts or not (1 <= param.slot <= len(opts)):
+        raise AssertionError(
+            f'[cw-pick-planner] 银狼策划候选名单缺席或槽位越界: '
+            f'slot={param.slot}, 可用槽位=1..{len(opts) if opts else 0}, '
+            f'planner_opts={opts!r}')
+    branch_type, norm_item = classify_planner_branch(opts[param.slot - 1].text)
     #(精确消费):选卡动作消费同 kind 登记
     # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
     from sr_od.application.currency_war.kernel.cw_overlay_register import (

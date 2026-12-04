@@ -4,7 +4,8 @@
 
 机械语义:点卡选中 → 确认(建档「按钮-骇入确认」查找点击,确认钮查找
 全族统一 = ``round_by_find_and_click_area``);确认点击后立即自上报完整
-效果分支(``report_action_pick_planner_param``,branch_type/norm_item 经 env 透传)。
+效果分支(``report_action_pick_planner_param``,分支类型与归一件名由上报函数按
+``param.slot`` 读对局状态 ``planner_opts`` 现算)。
 """
 from __future__ import annotations
 
@@ -82,10 +83,9 @@ class CwActionPickPlannerOp(CwOperation):
         env.round_result = op.round_by_find_and_click_area(
             op.screenshot(), CwScreenYinLang.CARD_AREA_SCREEN, '按钮-骇入确认',
             success_wait=1.0)
-        # 立即自上报完整结果(确认点击后一口写
-        # 分支类型分派效果——点完即按成功上报,零判效零证据标志;
-        # branch_type/norm_item 经 env kwargs 形态保持)。上报后一行声明
-        # 喂入(动作后果声明化喂入契约 = design.md §2.2 契约 3;实机
+        # 立即自上报完整结果(确认点击后一口写分支类型分派效果——点完即按成功上报,
+        # 零判效零证据标志;分支类型与归一件名由上报函数按 slot 读对局状态名单现算)。
+        # 上报后一行声明喂入(动作后果声明化喂入契约 = design.md §2.2 契约 3;实机
         # 端口未装 = no-op,sim 装配后驱动后端 pick_planner 出队+结束本次访问);
         # round data 携带声明(journal 记账面)。
         world_decl = None
@@ -94,8 +94,7 @@ class CwActionPickPlannerOp(CwOperation):
             outcome = report_action_pick_planner_param(
                 gs, action,
                 ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'),
-                branch_type=env.branch_type, norm_item=env.norm_item)
+                           actor=type(self).__name__, mode='compute'))
             world_decl = outcome.world_decl
             cw_sim_ports.declare_world(world_decl)
         return self.round_success('策划选择确认链已发(结果已即时上报)',

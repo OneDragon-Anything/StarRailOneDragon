@@ -59,6 +59,9 @@ from sr_od.application.currency_war.kernel.cw_effect_inventory import (
     check_strategy_take_all_supply,
     grant_bench_unit_cascade,
 )
+from sr_od.application.currency_war.kernel.cw_events import (
+    normalize_registry_equip_name,
+)
 from sr_od.application.currency_war.kernel.cw_game_state import (
     SCREEN_SHOP_PANEL,
     ChannelSig,
@@ -87,22 +90,42 @@ _DECL: WorldDecl = WorldDecl(next_screen=SCREEN_SHOP_PANEL,
                              trigger=_DECL_TRIGGER)
 
 
+def resolve_supply_slot_content(
+        gs: GameState, slot: int) -> tuple[str, tuple[str, ...]]:
+    """按 1 基槽位从对局状态 ``gs.supply`` 取出 (角色名, 归一件名元组)。
+
+    坐标系: ``slot`` 为补给候选列 1 基物理槽位(1..len(options)),对应
+    ``gs.supply.value.options[slot - 1]``;取值时机: 上报/回执执行期现读。
+    装备件名统一经 ``normalize_registry_equip_name`` 归一(主件在前,附加件按
+    画面 y 序随后;未解析件为 ``''``)。名单缺席或槽位越界 → AssertionError。
+    """
+    supply = gs.supply.value
+    opts = supply.options if supply is not None else ()
+    if not opts or not (1 <= slot <= len(opts)):
+        raise AssertionError(
+            f'[cw-pick-supply] 补给候选名单缺席或槽位越界: '
+            f'slot={slot}, 可用槽位=1..{len(opts)}, supply={supply!r}')
+    opt = opts[slot - 1]
+    char_name = str(opt.char or '')
+    norm_item = normalize_registry_equip_name(opt.equip)
+    extra_norm = tuple(
+        normalize_registry_equip_name(e) for e in opt.extra_equips)
+    return char_name, (norm_item, *extra_norm)
+
+
 def report_action_pick_supply_param(gs: GameState, param: Any,
                                     sig: ChannelSig) -> LogicOutcome:
     """补给节点选择上报(即时单相:确认点击后一口写全部效果逻辑态)。
 
+    按 1 基 ``param.slot`` 经 :func:`resolve_supply_slot_content` 从
+    ``gs.supply`` 现读角色与归一件名(名单缺席或越界 → AssertionError)。
     写序 = 模块头 ①内容全未知翻来源留存证据 / ②单位入账分支 / ③装备入账分支 0..n 件
-    (集合 = norm_item + extra_norm_items,主件 → 附加件画面 y 序;'' 件
-    逐件 fail-closed;零装备名列 = 装备域零写 + ``pick_supply_no_equip_
-    column`` 留存证据、不发缺陷)。出参 applied=True = 动作受理,出口构造
-    后果声明(:data:`_DECL`)。
+    (主件 → 附加件画面 y 序;'' 件逐件 fail-closed;零装备名列 = 装备域零写 +
+    ``pick_supply_no_equip_column`` 留存证据、不发缺陷)。出参 applied=True =
+    动作受理,出口构造后果声明(:data:`_DECL`)。
     """
     _validate_sig(sig, ('logic_action',))
-    char_name = str(getattr(param, 'char_name', '') or '')
-    item = str(getattr(param, 'norm_item', '') or '')
-    extras = tuple(str(e) for e in (getattr(param, 'extra_norm_items', ())
-                                    or ()))
-    equip_items = (item, *extras)
+    char_name, equip_items = resolve_supply_slot_content(gs, param.slot)
     steps: list[str] = []
     if not char_name and not any(equip_items):
         # 内容全未知(兜底点卡路径):禁猜,受影响域值不变翻来源 + 留存证据。

@@ -49,8 +49,9 @@ def report_action_pick_invest_strategy_param(
         session: object | None = None) -> LogicOutcome:
     """投资策略选择上报(即时形态):按成功应用完整结果。
 
-    - ``param.norm_name`` = 选中卡归一规范名(handler 持有 OCR 原始名);
-      归一后空/'?' = 无效载荷,链内零写 + 缺陷留存证据;
+    - 按 1 基 ``param.slot`` 读 ``gs.invest_strategy_opts`` 取卡名再归一
+      (名单缺席或槽位越界 → AssertionError);归一后空/'?' = 无效载荷,
+      链内零写 + 缺陷留存证据;
     - ``session`` = 策略会话(效果账本登记分支消费;kernel 禁自取上下文,
       由动作 op 显式传入;``None`` = 登记分支跳过[局外/测试形态],字段写
       照常);
@@ -58,16 +59,17 @@ def report_action_pick_invest_strategy_param(
     - 出参 applied=True = 受理;reason = ``gain_chain_applied``(获得链
       结果可辨形态,投资双支对齐);出口构造后果声明
       (:data:`_DECL_TRIGGER`,next_screen = :func:`window_stable_screen_now`
-      窗稳态预测——2026-10-29 流程模型对齐:offer 选完 overlay 关闭回
-      备战,游戏自动弹出商店(用户口述:投资策略选完后属于自动开店的
-      触发情形);offer 槽
-      节点多为 battle 型(稳态 = 商店档),改节点序列环境(战争边疆
-      P3 战斗→遭遇)下为遭遇模态屏,推导单一源收尾),旧「返回当前
-      节点屏(node_screen_now)」随 sim 呈现改造废止——reconcile 断言
-      对象 = 顶层屏,备战档声明对弹店后商店态必失配)。
+      窗稳态预测——offer 选完 overlay 关闭回备战,游戏自动弹出商店,
+      改节点序列环境下为遭遇模态屏,推导单一源收尾)。
     """
     _validate_sig(sig, ('logic_action',))
-    canon = _canon_invest_name(str(getattr(param, 'norm_name', '') or ''))
+    opts = gs.invest_strategy_opts.value
+    if not opts or not (1 <= param.slot <= len(opts)):
+        raise AssertionError(
+            f'[cw-pick-invest-strategy] 投资策略候选名单缺席或槽位越界: '
+            f'slot={param.slot}, 可用槽位=1..{len(opts) if opts else 0}, '
+            f'invest_strategy_opts={opts!r}')
+    canon = _canon_invest_name(opts[param.slot - 1])
     from sr_od.application.currency_war.kernel.cw_action_report import (
         action_sampling_rng,
     )

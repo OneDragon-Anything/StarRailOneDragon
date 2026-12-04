@@ -356,9 +356,8 @@ class CwScreenInvestStrategy(CwOperation):
             OverlayPickExecEnv,
         )
         _env = OverlayPickExecEnv(op=self, slot=pick_slot, target=target)
-        action_op_for(CwActionPickInvestStrategyParam(
-            slot=pick_slot, norm_name=normalize_invest_name(chosen)), self.ctx,
-            _env).execute()
+        action_op_for(CwActionPickInvestStrategyParam(slot=pick_slot),
+                      self.ctx, _env).execute()
         # 本访问终结:结果已由动作 op 即时上报写入 game state(确认未生效
         # = 代码 bug,overlay 残留由外循环重识别重派,见类 docstring)。
         return self.round_success(f'{chosen} 已派发(结果即时上报)', wait=2.0)

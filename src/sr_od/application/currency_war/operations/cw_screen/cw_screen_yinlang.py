@@ -46,9 +46,6 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.kernel.cw_events import (
-    classify_planner_branch,
-)
 from sr_od.application.currency_war.kernel.cw_screen_report.planner import (
     CwScreenPlannerObs,
 )
@@ -177,19 +174,14 @@ class CwScreenYinLang(CwOperation):
             return self.round_fail(
                 f'卡位 area 缺失:{CARD_AREAS[pick.slot - 1]}'
                 f'({CwScreenYinLang.CARD_AREA_SCREEN}),禁兜底坐标交回重读')
-        # 分支类型载荷:判定单源 = kernel
-        # classify_planner_branch(装备域优先);随 env 透传给动作 op 上报
-        # (确认点击后立即写完整效果分支,单相即时上报)。slot 合法性已由
-        # 守卫③ 保证,此处直取(无静默回落——回落 = 禁钳位条款反例)。
         _opt_text = options[pick.slot - 1].text
-        branch_type, norm_item = classify_planner_branch(_opt_text)
-        log.info('[cw][planner] 策划决策:%s → %s卡(%s) branch=%s/%s',
+        log.info('[cw][planner] 策划决策:%s → %s卡(%s)',
                  pick.reason, '左' if pick.slot == 1 else '右',
-                 _opt_text[:24], branch_type, norm_item or '-')
+                 _opt_text[:24])
         # 点卡选中 → 确认链经注册表工厂 ``action_op_for`` 派发
         # ``CwActionPickPlannerOp``(替身函数的接缝(stub seam)= 工厂派发调用点,测试经
         # monkeypatch ``action_op_for`` 承接);
-        # 决策半(策略选卡/分支类型判定)见上方,派发实例 = 策略 pick 本体,
+        # 分支类型与归一件名由上报函数按 slot 读对局状态名单现算,派发实例 = 策略 pick 本体,
         # 机械参数 target 经 env 传递。派发即 round_success 终结返回主循环
         # (效果分支已在动作 op 内即时上报;确认未生效 = 代码 bug,外循环
         # 按当前画面重识别重派)。
@@ -199,7 +191,6 @@ class CwScreenYinLang(CwOperation):
         from sr_od.application.currency_war.operations.cw_op.cw_overlay_pick_env import (
             OverlayPickExecEnv,
         )
-        _env = OverlayPickExecEnv(op=self, target=target,
-                                  branch_type=branch_type, norm_item=norm_item)
+        _env = OverlayPickExecEnv(op=self, target=target)
         action_op_for(pick, self.ctx, _env).execute()
         return self.round_success('策划选卡已派发(结果已即时上报)')

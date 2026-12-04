@@ -93,7 +93,6 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_events import (
     SupplyOption,
-    normalize_registry_equip_name,
 )
 from sr_od.application.currency_war.kernel.cw_screen_report.supply_node import (
     CwScreenSupplyNodeObs,
@@ -324,18 +323,8 @@ class CwScreenSupplyNode(CwOperation):
             raise AssertionError(
                 f'[cw-supply] pick slot 越界(策略器 bug,禁钳位): '
                 f'slot={pick.slot} len(options)={len(options)} pick={pick!r}')
-        # 选定内容载荷自 obs 载体构造(决策输入单一源;与执行载体同帧同源
-        # ——实机 _observe_live 同帧赋值,sim = 生成器产物,两态一致)。
+        # 选定内容自 obs 载体取用(供下方 chosen_supply / unchosen_supply 写入)。
         _opt = options[pick.slot - 1]
-        # 开出内容载荷(归一件名 = 注册表级分层归一
-        # ``normalize_registry_equip_name`` 现算:精确快道 →
-        # containment longest-first → 相似救援唯一命中;多/零命中
-        # = '' 禁猜,报告侧逐件翻来源留存证据)。
-        picked_char = _opt.char
-        picked_norm_item = normalize_registry_equip_name(_opt.equip)
-        picked_extra_norm = tuple(
-            normalize_registry_equip_name(e)
-            for e in _opt.extra_equips)
         # 选定快照(角色/首件装备/附加装备/钻;refresh_left=状态容器剩
         # 余次数现值快照,可 None——布尔键随计数闸消亡,left 供读端
         # 按剩余分型,无「本局初始授予数」基线故携带而非推导)——
@@ -408,10 +397,7 @@ class CwScreenSupplyNode(CwOperation):
         )
         _env = OverlayPickExecEnv(op=self, match=match, slot=pick.slot,
                                   target=_click_target, picked=picked)
-        _param = CwActionPickSupplyParam(slot=pick.slot,
-                                         char_name=picked_char,
-                                         norm_item=picked_norm_item,
-                                         extra_norm_items=picked_extra_norm)
+        _param = CwActionPickSupplyParam(slot=pick.slot)
         action_op_for(_param, self.ctx, _env).execute()
         # 来源 C 计数刻 = 领取补给动作完成后(收入已入账,推算+计数归组
         # 清晰;T-27 设计 §2.5)。
