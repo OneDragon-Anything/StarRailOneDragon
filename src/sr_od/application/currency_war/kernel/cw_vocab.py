@@ -1099,9 +1099,10 @@ class CwActionOpenShopParam:
 
 @dataclass
 class CwActionStartBattleParam:
-    """出战(环出口;单击原子)。零收尾零验证机械单发:定位按钮后点击一次即
-    返回主循环(未发出 = 找不到按钮返 False),点击后的弹窗渲染与画面转移
-    归返回后下一帧观察裁决(弹窗处理归独立弹窗 op)。"""
+    """出战(环出口;单击原子)。零收尾零验证机械单发:按画面档固定坐标点一次
+    右下主按钮即返回主循环(动作 op 恒发出;茶歇预告帧上的出战由备战执行器在
+    分派前拦下,不经动作 op),点击后的弹窗渲染与画面转移归返回后下一帧观察
+    裁决(弹窗处理归独立弹窗 op)。"""
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 

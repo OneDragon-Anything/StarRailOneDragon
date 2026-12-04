@@ -52,6 +52,9 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     area_center,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionOpenTomeParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import row_area_centers
 from sr_od.application.currency_war.sim import cw_sim_ports
@@ -105,6 +108,9 @@ class CwActionOpenTomeOp(CwOperation):
         决策,板上阵营匹配在 CwScreenBookcard),弹窗就位与否交下一帧
         观察(外循环分发重判)。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionOpenTomeParam = self.param
         if action.slot is None:
             raise AssertionError(
@@ -143,17 +149,14 @@ class CwActionOpenTomeOp(CwOperation):
         # ——star_tome 登记携被点开槽 + 后果声明(trigger='open_tome',slots
         # 携槽),状态容器零写(弹窗期典籍在席,离席归选卡上报清槽)。上报后
         # 一行声明喂入(实机端口未装 = no-op,sim 装配后驱动后端 open_tome
-        # 分支代清席);round data 携声明(journal 记账面)。gs 缺席 = 无处
-        # 记账跳过(零上报零声明零异常,既有行为保留)。零拒单段(零写族恒
+        # 分派代清席);round data 携声明(journal 记账面)。零拒单段(零写族恒
         # applied=True,无 slot/kind 校验出口)。
-        world_decl = None
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            outcome = report_action_open_tome_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
-            world_decl = outcome.world_decl
-            cw_sim_ports.declare_world(world_decl)
+        outcome = report_action_open_tome_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
+        world_decl = outcome.world_decl
+        cw_sim_ports.declare_world(world_decl)
         log.info(f'[cw][tome] {detail}')
+        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail, data=world_decl)

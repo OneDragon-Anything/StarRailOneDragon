@@ -46,6 +46,9 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     area_center,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionOpenBookcardParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import row_area_centers
 from sr_od.application.currency_war.sim import cw_sim_ports
@@ -97,6 +100,9 @@ class CwActionOpenBookcardOp(CwOperation):
         由外循环按画面分发 ``CwScreenExpertInvite`` 选卡(选卡决策不在本
         执行链);弹窗就位与否交下一帧观察。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionOpenBookcardParam = self.param
         if action.slot is None:
             raise AssertionError(
@@ -134,21 +140,18 @@ class CwActionOpenBookcardOp(CwOperation):
         # —— 自上报(机械发出后;op-layer.md §1.2 动作 op 契约):开卡腾位 ——
         # 上报后一行声明喂入(动作后果声明化喂入契约;实机端口未装 = no-op,
         # sim 装配后驱动后端纯转移分支呈现专家邀请函);round data 携带声明
-        # (journal 记账面)。gs 缺席 = 无处记账跳过(零上报零声明零异常,
-        # 既有行为保留)。
-        world_decl = None
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            outcome = report_action_open_bookcard_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
-            world_decl = outcome.world_decl
-            cw_sim_ports.declare_world(world_decl)
-            if not outcome.applied:
-                # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
-                # 机械成功语义不变——点击确实已发生;禁补点:拒单 = 腾位账
-                # 未落,补点会重复开卡,处置 = 重读板面按新状态重派)。
-                detail += f'；记账拒单:{outcome.reason}(点击已发生,账未落)'
+        # (journal 记账面)。
+        outcome = report_action_open_bookcard_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
+        world_decl = outcome.world_decl
+        cw_sim_ports.declare_world(world_decl)
+        if not outcome.applied:
+            # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
+            # 机械成功语义不变——点击确实已发生;禁补点:拒单 = 腾位账
+            # 未落,补点会重复开卡,处置 = 重读板面按新状态重派)。
+            detail += f'；记账拒单:{outcome.reason}(点击已发生,账未落)'
         log.info(f'[cw][bookcard] {detail}')
+        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail, data=world_decl)

@@ -19,10 +19,14 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
 )
+from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_prep_actions import (
     ORE_CLICK_HARD_CAP,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionCollectOreParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
@@ -61,6 +65,9 @@ class CwActionCollectOreOp(CwOperation):
         零排序零截断;席满时部分晶矿可能没点开——由后续 heavy 观察自然回补。
         掉箱感知随之删除(掉箱归下一帧观察 → CwActionOpenBoxParam 分支)。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionCollectOreParam = self.param
         env = self.env
         ex = env.executor
@@ -84,15 +91,14 @@ class CwActionCollectOreOp(CwOperation):
         # 用户口径:飞行动画最长 ~2s → 等满(固定等待归产生动画的操作)
         time.sleep(2.0)
         # —— 自上报(机械发出后;op-layer.md §1.2):摘晶矿 + 收入待吸收窗 ——
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            report_action_collect_ore_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'),
-                session=getattr(getattr(self.ctx, 'cw_match', None),
-                                'session', None))
+        report_action_collect_ore_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'),
+            session=getattr(getattr(self.ctx, 'cw_match', None),
+                            'session', None))
         detail = (f'采晶矿 {len(action.points)} 个(载荷机械点;'
                   f'动画等待 2s,晶矿未消由下一帧观察回补)')
         log.info(f'[cw][ore] {detail}')
+        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail)

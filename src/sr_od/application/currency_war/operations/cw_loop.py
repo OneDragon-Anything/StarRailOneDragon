@@ -30,7 +30,6 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     BLACK_MARKET_SCREEN_NAME,
     PIONEER_SHOP_SCREEN_NAME,
-    PREP_INTRO_OVERLAY_SCREENS,
     SUPPLY_LOCK_RETURN_AREA,
     SUPPLY_LOCK_SCREEN_NAME,
 )
@@ -42,7 +41,6 @@ from sr_od.application.currency_war.kernel.cw_strategy_session import strategy_s
 from sr_od.application.currency_war.obs.cw_observation import (
     read_game_state,
     reset_phase_round_cache,
-    supply_divert_needed,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_adventure_dialog import (
@@ -1504,15 +1502,14 @@ class CwLoop(CwOperation):
             return self.round_wait(wait=1.0)
 
         _supply_locked = self.at_screen(screen, SUPPLY_LOCK_SCREEN_NAME)
-        _prep_extra = PREP_INTRO_OVERLAY_SCREENS
-        if _supply_locked and not supply_divert_needed(self.ctx, screen):
-            _prep_extra = (*PREP_INTRO_OVERLAY_SCREENS, SUPPLY_LOCK_SCREEN_NAME)
+        # 附加清单取自共用方法:备战执行器分派出战前认画面形态用的是同一份。
+        _prep_extra = self.prep_claim_extra_screens(screen)
 
         # 1. 备战阶段 → 备战单轮 op(CwScreenPrep 单轮五段:观察→对账→决策→
         #    期望态→执行,结束本次访问本循环; P3b 返工定稿:内环已拆,外循环是
         #    唯一循环)。注:遭遇/武装箱选择 等 event overlay 已在阶段一身份分发处理。
         # 茶歇预告形态(下一节点是幕后茶歇,右下钮是「幕后茶歇」)同样是备战布局,照常认领;
-        # 出战动作只认「出战 / 跳过」两钮,这种帧上出战会显式失败交回本循环。
+        # 这种帧上的出战由备战执行器在分派前拦下(写受阻回执),以失败交回本循环。
         if self.current_prep_screen(screen, extra_screens=_prep_extra) is not None:
             self._fallback_clear_pending()
             # (原 PREP_SETTLE_S 子态稳定门 + _post_settle_auto_shop 自动开店判稳

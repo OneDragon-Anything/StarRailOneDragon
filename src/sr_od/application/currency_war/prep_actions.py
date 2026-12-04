@@ -10,11 +10,19 @@ runner 包络)与出战发出链(``launch_battle_unified`` 统一执行器 +
 忽略)+ 出战前团队规模超限守卫(``guard_team_size_over_cap_for_battle``,
 「X/Y」双帧确认占用 > 上限时**不发点击**带受阻码交回外循环——超限态出战
 同样被游戏静默忽略;解除〔撤/卖场上单位或升上限〕归策略侧,守卫零策略
-语义),非动作后判效——动作落地判定仍归观察侧
+语义)+ 分派出战前的茶歇预告帧拦截(``PrepActionExecutor._dispatch_action``:
+备战帧右下钮在下一节点是幕后茶歇时文案是「幕后茶歇」,点了是进茶歇不是出战,
+认出这种帧就不分派、写受阻码交回外循环),非动作后判效——动作落地判定仍归观察侧
 reconcile 对账,与「机械执行、不含玩法判断」申报不抵。出战链两道执行前
 防线(屏态复验/浮层闸门)已退役(2026-11-19 用户裁定)——
 错屏/浮层下的误发出由阶段一身份分发(每帧)+ 调用方
 retry 网承接。
+
+**回执归属**:经本执行器分派的动作 op 自己写回执
+(``operations/cw_op/cw_action_receipt.note_receipt``,恒 ``reason=''``),本模块
+不代写;本模块只在守卫于分派动作 op **之前**把动作拦下时写受阻回执
+(``note_blocked``)——现役两处 = 出战前团队规模超限守卫、分派出战前的茶歇预告帧
+拦截(受阻码词表 = ``kernel/cw_game_state.note_action_receipt`` docstring)。
 
 框架层:本模块**不含玩法判断**(何时收晶矿/卖谁/何时出战 = 策略层 CwStrategy.decide_prep_screen),
 只负责「机械执行一个动作」(用户裁定:动作 op 只管机械执行,
@@ -41,7 +49,8 @@ SellDeployed 均在 op 内自持(经模块级原语现读点位表,按 ``slot - 
 统一动作工厂并入:动作级
 机械执行体已逐字迁入 ``operations/cw_op/`` 备战 op 类(一 op 一文件),
 分派改查单一注册表 ``action_op_for``(_dispatch_action);本模块保留
-runner 包络(刹车/回执登记与机械原语)与薄委托族(替身函数的接缝(stub seam):九桩零调用
+runner 包络(刹车 / 分派前守卫的受阻回执 / 分派出战前认画面形态)与薄委托族
+(替身函数的接缝(stub seam):九桩零调用
 已删,``_open_bookcard`` 随其参数面迁移批删除——其保留理由所引单帧测试已
 不存在,全仓零消费)。
 """
@@ -55,6 +64,7 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SCREEN_NAME,
+    SUPPLY_LOCK_SCREEN_NAME,
     area_center,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
@@ -65,6 +75,16 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
+
+#: 备战帧右下主按钮是「跳过(N/N)」的免战形态画面名 / 是「幕后茶歇」的茶歇预告
+#: 形态画面名(都是 ``kernel/cw_obs_core.PREP_FAMILY_SCREENS`` 的成员,按名取用;
+#: 四个画面档同布局,只有右下主按钮的文案不同)。
+_SKIP_FORM_SCREEN_NAME: str = '货币战争-备战-免战'
+_TEA_BREAK_FORM_SCREEN_NAME: str = '货币战争-备战-茶歇预告'
+
+#: 分派出战前认出茶歇预告帧时的受阻 detail(受阻码经
+#: :func:`_prep_receipt_block_code` 映射,词表登记 = note_action_receipt docstring)。
+_TEA_BREAK_BLOCK_DETAIL: str = '未执行:下一节点是幕后茶歇'
 
 #: overlay 弹出/关闭的固定动画等待(等待归产生动画的操作)。
 #: 值依据:单局耗时审计报告
@@ -96,46 +116,29 @@ TOOL_DRAG_MOVE_DURATION_S: float = 1.3
 TOOL_DRAG_POST_WAIT_S: float = 1.5
 
 
-# ============================================================ 回执受阻码(统一口 round_fail status 闭集映射)
+# ============================================================ 回执受阻码(分派前守卫专用)
 
-#: round_fail status 前缀 → 回执受阻码(闭集映射;词表暂住本表,回执契约
-#: 权威版本 = cw_game_state.note_action_receipt docstring)。表项 = (status 前缀, 受阻码):
-#: 受阻码自带族前缀——``未执行:`` = 点击前失败(定位缺失/无对象/
-#: 输入契约拒绝,动作没发出)。映射键 = 各动作 op round_fail status 的
-#: 首段字面前缀(status 由 op 固定字面量产出);**新 round_fail status
-#: 必须同步登记本表**——漏登走 :func:`_prep_receipt_block_code` 原文
-#: 兜底(受阻事实不静默,复盘以原样 status 在日志里暴露促登记)。特定前缀先于
-#: 泛化前缀(表序 = 匹配序,首中即返)。
-#: (terminal-fail-status 迭代收缩:参数违法类三个登记入口(BuyCard 槽解析/槽号
-#: 越界、DeployMove 落位越界)改 op 内守卫断言、建档缺失类检查段
-#: (LevelUp/StartBattle 主口与弹窗/WearEquip 槽位坐标)删除 = 自然
-#: 异常报错——上述形态零 round_fail 供给,对应映射行随批退役;
-#: ``未生效:*`` 族(StartBattle 弹窗收尾)随之零供给退役。开件三动作
-#: (箱/典籍/书册卡)执行前识别读门随状态容器槽位直点形态拆除:判空 fail
-#: (无简易武装箱/无秘密典籍/无书册卡)零 round_fail 供给,映射行退役
-#: ——状态容器陈旧「件不在」的治理归观察对账域,非动作 op 失败分支。
-#: 「owned 网格未定位」三行(工具/目标件/泛化)随工具原子族坐标显式化
-#: 退役(两供给方 = 穿装批退 WearEquip、本批退工具,全仓零 round_fail
-#: 供给;定位落空治理 = 发出面坐标缺席跳过 + 记账拒单通道)。)
+#: 分派前守卫的受阻 detail 前缀 → 回执受阻码(闭集映射;词表登记 =
+#: ``kernel/cw_game_state.note_action_receipt`` docstring 的「现役两个」)。
+#: 经本执行器分派的动作 op 自己写回执、恒 ``reason=''``;受阻码只剩守卫在分派
+#: 动作 op **之前**把动作拦下这一类,两个守卫都住本模块。表项 = (status 前缀,
+#: 受阻码),首中即返;未登记 status 走 :func:`_prep_receipt_block_code` 原文兜底
+#: (受阻事实不静默,复盘以原样 status 暴露促登记)。
 _PREP_RECEIPT_BLOCK_CODES: tuple[tuple[str, str], ...] = (
-    # —— 出战(点击前):按钮定位失败 = 动作没发出 ——
-    ('未执行:找不到按钮', '未执行:定位缺失(按钮-出战)'),
-    ('area 缺失:按钮-出战', '未执行:定位缺失(按钮-出战)'),
-    ('area 缺失:按钮-跳过', '未执行:定位缺失(按钮-跳过)'),
-    # —— 出战前团队规模超限守卫(guard_team_size_over_cap_for_battle;执行前
-    #     防 bug 守卫,动作没发出。词表登记 = cw_game_state.note_action_receipt
-    #     docstring 同名条)——
+    # 出战前团队规模超限守卫(guard_team_size_over_cap_for_battle)
     ('未执行:团队规模超限', '未执行:团队规模超限(规模占用>上限)'),
+    # 分派出战前认出茶歇预告帧(PrepActionExecutor._dispatch_action)
+    ('未执行:下一节点是幕后茶歇', '未执行:下一节点是幕后茶歇'),
 )
 
 
 def _prep_receipt_block_code(status: str) -> str:
-    """round_fail status → 回执受阻码(闭集映射单一源
+    """守卫的受阻 detail → 回执受阻码(闭集映射单一源
     = :data:`_PREP_RECEIPT_BLOCK_CODES`)。
 
-    未登记 status = 原文兜底(``未执行:<status>``):机械事实
-    「没发出」由 round_fail 通道保证,受阻细节以原样 status 进子码槽
-    不丢真;出现兜底形态 = 词表漏登,登记义务见词表注释。
+    未登记 status = 原文兜底(``未执行:<status>``):机械事实「没发出」由守卫
+    调用点保证,受阻细节以原样 status 进子码槽不丢真;出现兜底形态 = 词表
+    漏登,登记义务见词表注释。
     """
     for prefix, code in _PREP_RECEIPT_BLOCK_CODES:
         if status.startswith(prefix):
@@ -310,11 +313,13 @@ class PrepExecEnv:
     """备战动作 op 执行环境(域依赖结构化包)。
 
     域依赖结构化包,op 构造时传入(原 execute 时刻注入改为构造时)。
-    ``executor`` = 备战 runner 包络引用(坐标槽位表/机械原语/tracked 账
-    同步的单一宿主;op 体经此消费,执行包络留在 runner)。``detail`` =
-    prep 域遗留旁路字段(机械执行摘要,字段值不再被包络消费);发出
-    事实归 round 结果成功态(executor 局部派生,不经 env 字段承载);
-    ``skip_substate`` 仍被包络消费(回执 extra 保留证据)。
+    ``executor`` = 备战 runner 包络引用(机械原语的单一宿主;执行包络留在
+    runner)。``detail`` = prep 域遗留旁路字段(机械执行摘要,字段值不再被
+    包络消费);发出事实归 round 结果成功态。
+    ``skip_substate`` = 出战的免战「跳过」子态标记:**执行器写、出战 op 读**——
+    执行器分派出战前认画面形态后写(实机 = 认出免战形态画面;模拟局 = 问端口
+    可见性),出战 op 读它把子态事实随上报携带(免战次数递减)并写进回执
+    ``extra``。False = 常规出战。
     """
 
     op: SrOperation
@@ -322,8 +327,7 @@ class PrepExecEnv:
     config: object = None    # 协议公共面(备战动作执行面零 config 消费)
     executor: PrepActionExecutor | None = None
     detail: str = ''
-    # 免战跳过子态标记(StartBattleOp 上报通道;op 写、runner 包络
-    # _dispatch_action 读一次转发 game state 上报路径。False = 常规出战)
+    # 免战跳过子态标记(执行器分派前写、出战 op 读;False = 常规出战)
     skip_substate: bool = False
 
 
@@ -346,19 +350,14 @@ class PrepActionExecutor:
         # 回执——端口无返回,摘经由本属性旁路供 on_outcome detail)。
         self.last_detail: str = ''
         # 出战点击事实(出战域重设计收缩语义):True = StartBattleOp
-        # 点击已执行(单击原子,op 内零弹窗收尾);False = 找不到按钮/area
-        # 缺失等未执行形态。消费方 = 出战发出核 launch_prepared_battle
+        # 点击已执行(单击原子,op 内零弹窗收尾);False = 分派前被拦下
+        # (茶歇预告帧)。消费方 = 出战发出核 launch_prepared_battle
         # (本模块,返回值旁路)。getattr 容缺(__new__ 桩形态)。
         self.last_launch_ok: bool | None = None
-        # 最近一次分派的动作 op round 结果(QC 终结口失败透传的取数口;
-        # 逐分派覆盖 = 恒本拍动作,防上拍残留误透传)。消费方 =
-        # cw_screen_prep._act_execute_default 终结口入参;非终结动作
-        # 零消费。getattr 容缺(__new__ 桩形态)。
+        # 最近一次分派的动作 op round 结果(调用方读动作 op 结果的取数口:
+        # cw_screen_prep._act_execute_default 透传;逐分派覆盖 = 恒本拍动作,
+        # 防上拍残留误透传;分派前被拦下 = None)。getattr 容缺(__new__ 桩形态)。
         self.last_round_result: OperationRoundResult | None = None
-        # StartBattleOp 上报的免战跳过子态标记(op 写 env.skip_substate,
-        # dispatch 后由本 runner 读取一次,只进回执 extra 保留证据——递减本体
-        # = op 自上报)。getattr 容缺(__new__ 桩形态)。
-        self._last_skip_substate: bool = False
 
     # ===== 执行入口(机械执行,无返回;参数守卫已收拢各动作 op 内
     #       守卫断言,skills/sr-od-dev-currency-war/references/flow/action-op.md §1 决策侧参数现算契约)=====
@@ -372,6 +371,10 @@ class PrepActionExecutor:
         停机短路(语义与触发判据见类 docstring;run 27 实证覆盖绕环路径)。
         调用方捕获后返回主循环,下轮 loop 顶见 STOP 退出。
 
+        回执由动作 op 自己写(``operations/cw_op/cw_action_receipt.note_receipt``),
+        本包络不代写;只有守卫在分派之前把动作拦下时由本包络写受阻回执
+        (现役 = 分派出战前的茶歇预告帧拦截)。
+
         发出即登记(期望态推进门/标志/清键门 = 发出即登记 + 对账纠偏,
         不按回执门控;执行前输入契约拒绝 = 动作未发出,不登记)。
         """
@@ -380,24 +383,11 @@ class PrepActionExecutor:
             log.info('[cw][battle] 停机标志已设 → 拒绝执行 %s'
                      '(W209j 刹车)', type(action).__name__)
             raise StopBrakeShortCircuit('已停止[W209j刹车]')
-        # 免战跳过子态标记每动作复位(上动作残留禁跨动作流入;op 上报经
-        # _dispatch_action 写入,回执 extra 消费)。
-        self._last_skip_substate = False
         detail, op_success = self._dispatch_action(action)
         self.last_detail = detail
-        _extra = None
-        if isinstance(action, CwActionStartBattleParam) and self._last_skip_substate:
-            # 跳过子态标记进回执 extra(上报动作事实的遥测面;递减本体 =
-            # op 自上报,回执只保留证据)。
-            _extra = {'skip_substate': True}
-        self._note_action_receipt(action, op_success, detail, extra=_extra)
         if isinstance(action, CwActionStartBattleParam):
-            # 出战点击事实(出战域重设计):真执行链 = 注册表分派
-            # CwActionStartBattleOp 单击(单击原子,op 内零收尾零验证),
-            # round 结果成功态即发出事实
-            # (round_fail = 找不到按钮/area 缺失,已登记例外 =
-            # skills/sr-od-dev-currency-war/references/flow/action-op.md §3);
-            # 执行缝(假环境)不经真分派 = round 成功态原值透传。
+            # 出战点击事实(单击原子):round 结果成功态即发出事实;False =
+            # 分派前被拦下(茶歇预告帧)。
             self.last_launch_ok = op_success
         # (S1 清键执行侧落地门已停用删除
         # 备战期开店标志废止,清键门无对象。)]
@@ -407,28 +397,18 @@ class PrepActionExecutor:
         log.info('[cw][exec] %s → %s', type(action).__name__,
                  detail or '(无摘要)')
 
-    def _note_action_receipt(self, action: CwAction, op_success: bool,
-                             detail: str,
+    def _note_action_receipt(self, action: CwAction, detail: str,
                              extra: dict | None = None) -> None:
-        """动作执行回执 → GameState receipts 域
+        """分派前守卫的受阻回执 → GameState receipts 域
         (渠道② logic_action,唯一写点 = kernel note_action_receipt)。
 
-        - **纯动作事实簿记,不是验证**(R2 报告重构期的『发出即簿记非
-          验证』裁定):本写点零成败判定——不读屏、不做落地推断
-          (「拖3次源槽未变」类像素验回执已停用),落地判定归观察侧
-          reconcile;
-        - reason = 动作事实码:op_success(round 结果成功态,局部派生事实)
-          为真 = ``''``(已正常发出);为假 = round_fail status 经
-          :func:`_prep_receipt_block_code` 闭集映射取受阻码
-          (收缩后词表 = ``未执行:*`` 现读落空族,词表见映射表注释;
-          异常终止的分派在本口之前抛出 = 不产行)。
-          op_success 的在役消费两管道 = ①锁定恢复局守卫
-          (``last_launch_ok``)②本口受阻码供给;
-        - 回执行以分派为单位:每分派恰一条 logic_action 行(受阻
-          动作也产行 = reason 非空受阻码;停机短路在分派之前抛出 =
-          执行被拒不产行——停机非动作);
-        - ``extra`` = 执行面结构化字段透传(质量词表执行面;
-          现役唯一项 = 免战跳过子态 ``skip_substate``);
+        - **纯动作事实簿记,不是验证**:零成败判定——不读屏、不做落地推断,
+          落地判定归观察侧 reconcile;
+        - reason = 受阻码:守卫的受阻 detail 经 :func:`_prep_receipt_block_code`
+          闭集映射;detail 原文随行;
+        - 每次拦截恰一条 logic_action 行;停机短路在分派之前抛出 = 不产行
+          (停机非动作);
+        - ``extra`` = 守卫的披露字段透传;
         - journal 常开(影子闸折叠)回执写入无条件;无局
           (session 缺)跳过;best-effort 不阻塞动作链。
         """
@@ -442,7 +422,7 @@ class PrepActionExecutor:
                 return
             note_action_receipt(
                 gs, op=type(action).__name__,
-                reason='' if op_success else _prep_receipt_block_code(detail),
+                reason=_prep_receipt_block_code(detail),
                 detail=detail,
                 screen=SCREEN_NAME, actor=type(self).__name__, extra=extra)
         except Exception as e:  # noqa: BLE001  回执失败不阻塞执行
@@ -452,10 +432,75 @@ class PrepActionExecutor:
                      extra: dict | None = None) -> None:
         """执行前守卫拦截的披露行:动作未发出也落一条**受阻回执**
         (reason = ``_prep_receipt_block_code(detail)`` 受阻码,detail/extra
-        透传)——「受阻动作也产行」契约对守卫拦截路径的同款兑现,让拦截
-        事实进 receipts 域(遥测 / 判读可数),不只剩日志行与 round_fail
-        status。现役调用方 = 出战前团队规模超限守卫。"""
-        self._note_action_receipt(action, False, detail, extra=extra)
+        透传),让拦截事实进 receipts 域(遥测 / 判读可数),不只剩日志行。
+        现役调用方 = 出战前团队规模超限守卫、分派出战前的茶歇预告帧拦截。"""
+        self._note_action_receipt(action, detail, extra=extra)
+
+    def _claim_start_battle_form(self, action: CwAction,
+                                 env: PrepExecEnv) -> bool:
+        """分派出战前认一次宿主当轮截图的画面形态:决定发不发、带不带免战跳过子态。
+
+        备战帧右下主按钮有三种文案(出战 / 跳过 / 幕后茶歇),是同一个整钮——
+        出战 op 按画面档固定坐标点它、不读屏,点的是哪一种只能由调用方在这里
+        先认出来。用宿主当轮截图(``last_screenshot``),不新截图。
+
+        Returns:
+            True = 照常分派(免战形态已把 ``env.skip_substate`` 置真);False =
+            已拦下——不分派、写受阻回执、本拍动作 op 结果置 None。
+
+        形态清单与主循环当备战认领用的同源(宿主 ``current_prep_screen`` +
+        ``prep_claim_extra_screens``):主循环当备战认领的帧,备战 op 才会在上面
+        走到出战分派——补给选过以后的「货币战争-备战-补给锁定」就是补给节点的
+        常规备战形态(右上角是「返回补给阶段」钮,右下仍是出战钮),买经验、
+        拖角色、出战都在它上面发。清单少这一项,bot 每个补给节点都会在出战
+        分派前断言。
+
+        - 「货币战争-备战」「货币战争-备战-补给锁定」→ 照常分派;
+        - 「货币战争-备战-免战」→ 分派前写 ``env.skip_substate = True``;
+        - 「货币战争-备战-茶歇预告」→ 不分派,写受阻回执;下游与守卫拦下同一条
+          失败链(``last_launch_ok=False`` → 备战画面 op 失败交回主循环);
+        - 其余 → ``AssertionError``,零点击:认不出(过渡帧)、奇遇介绍浮层还在
+          (入口清场以后不该还在)都算;没登记的形态出现在出战分派前 = 流程 bug,
+          响亮暴露。
+
+        模拟局:后端没有免战画面身份(备战帧一律答「货币战争-备战」),免战形态
+        改问端口可见性——「按钮-出战」不可见且「按钮-跳过」可见。两问的次序是
+        后端 ``visible`` 的既定读法:「按钮-跳过」在非战斗节点恒答可见,必须先
+        确认「按钮-出战」不在。
+        """
+        from sr_od.application.currency_war.sim import cw_sim_ports
+        host = self._op
+        shot = host.last_screenshot
+        live = cw_sim_ports.mechanical_io_allowed()
+        if shot is None and live:
+            raise AssertionError(
+                '[cw][battle] 分派出战前宿主当轮截图缺席(last_screenshot=None),'
+                '认不出画面形态,零点击')
+        form = host.current_prep_screen(
+            shot, extra_screens=host.prep_claim_extra_screens(shot))
+        if form == _TEA_BREAK_FORM_SCREEN_NAME:
+            # 茶歇预告帧上点右下钮是进茶歇、不是出战;bot 没有「点幕后茶歇」的
+            # 动作 op,这一帧过不了,以失败交回外循环(连续失败由外循环重派上限治理)。
+            log.warning('[cw!][battle] 分派出战前认出茶歇预告帧(下一节点是幕后茶歇)'
+                        '→ 不分派,受阻回执交回外循环')
+            self.last_round_result = None
+            self.note_blocked(action, _TEA_BREAK_BLOCK_DETAIL)
+            return False
+        if form not in (SCREEN_NAME, SUPPLY_LOCK_SCREEN_NAME,
+                        _SKIP_FORM_SCREEN_NAME):
+            raise AssertionError(
+                f'[cw][battle] 分派出战前的画面形态不在登记清单内:{form!r}'
+                '(登记 = 货币战争-备战 / 货币战争-备战-补给锁定 照常分派,'
+                '货币战争-备战-免战 带跳过子态,货币战争-备战-茶歇预告 拦下;'
+                '认不出 = 过渡帧或浮层未清 = 流程 bug),零点击')
+        if live:
+            skip_substate = form == _SKIP_FORM_SCREEN_NAME
+        else:
+            skip_substate = (
+                not cw_sim_ports.visible(form, '按钮-出战')
+                and cw_sim_ports.visible(form, '按钮-跳过'))
+        env.skip_substate = skip_substate
+        return True
 
     def _dispatch_action(self, action: CwAction) -> tuple[str, bool]:
         """动作分派(经注册表类级解析 + (ctx, param,
@@ -463,28 +508,26 @@ class PrepActionExecutor:
         结果;op 形态权威版本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §1)。
 
         返回 ``(机械执行摘要, 是否实际发出)``。op_success = round 结果成功态
-        (``round_success`` = 已发出;``round_fail`` = 定位失败等未发出
-        通道,零重试即失败结束本次访问)。机械摘要 = round 结果 status。词表外
-        类型 = 注册表 AssertionError 响亮暴露(参数守卫单一形态 =
-        守卫断言,op 内/注册表两静态域同款)。
+        (``round_success`` = 已发出;分派前被拦下 = False)。机械摘要 = round 结果
+        status(分派前被拦下 = 受阻 detail)。词表外类型 = 注册表 AssertionError
+        响亮暴露(参数守卫单一形态 = 守卫断言,op 内/注册表两静态域同款)。
+        分派出战前先过 :meth:`_claim_start_battle_form` 认画面形态。
         """
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_class_for,
         )
         env = PrepExecEnv(op=self._op, match=self._ctx.cw_match, config=None,
                           executor=self)
+        if isinstance(action, CwActionStartBattleParam) \
+                and not self._claim_start_battle_form(action, env):
+            return _TEA_BREAK_BLOCK_DETAIL, False
         op = action_op_class_for(action)(self._ctx, action, env=env)
         # 直调节点函数(单节点 op;不走 Operation.execute() 循环:重试/
         # 超时/停机查归本 runner 包络与结束本次访问的出口面所有,动作层零重试语义——
         # 节点异常原样上抛 = 执行异常通道不变)
         result = op.run()
-        # op round 结果留档(QC 终结口失败透传取数口;逐分派覆盖)
+        # op round 结果留档(调用方读动作 op 结果的取数口;逐分派覆盖)
         self.last_round_result = result
-        if isinstance(action, CwActionStartBattleParam):
-            # 免战跳过子态标记转发(op 写 env.skip_substate;递减本体 =
-            # op 自上报,回执 extra 保留证据消费;getattr 容缺 = 桩 env 形态)
-            self._last_skip_substate = bool(getattr(env, 'skip_substate',
-                                                    False))
         return (result.status or ''), bool(result.is_success)
 
     # ===== 装备/工具原子域(工具按消耗品各立类;机械原语
@@ -741,15 +784,17 @@ def launch_prepared_battle(op, ctx, *, sync_once: bool = False):
       被「每局恰一次」标志拦截 = C1 明令防的双源病)。
 
     返回 ``(launch_ok, detail)`` = 出战**点击已执行**(出战域重设计
-     收缩语义,单击原子;执行器 last_launch_ok 旁路;False = 找不到按钮/area
-    缺失/席满腾位守卫失败等未执行形态——旧「动作发出点内部事实」判效面
-    随 op 重写停用,结束后画面状态由外循环下一帧重判)。
+     收缩语义,单击原子;执行器 last_launch_ok 旁路;False = 分派前被拦下的
+     未执行形态——席满腾位守卫失败 / 团队规模超限守卫拦截 / 茶歇预告帧拦截。
+     动作落地判效面随 op 只机械执行停用,结束后画面状态由外循环下一帧重判)。
     刹车短路(停机标志
     已设)→ 返回 (False, '已停止[W209j刹车]'),返回主循环由 loop 顶退出。
 
     执行序 = 部署原子序 → 席满守卫(:func:`guard_bench_overflow_for_battle`,
     两 face 共同生效;失败 = ``(False, detail)`` 零出战交回外循环)→ 团队
-    规模超限守卫(:func:`guard_team_size_over_cap_for_battle`,同上)→ 出战单击。
+    规模超限守卫(:func:`guard_team_size_over_cap_for_battle`,同上)→ 出战单击
+    (分派前认画面形态:茶歇预告帧拦下 = ``(False, detail)``,见
+    :meth:`PrepActionExecutor._claim_start_battle_form`)。
     """
     ex = PrepActionExecutor(op, ctx)
     try:

@@ -89,9 +89,8 @@ class CwEquipInventoryRefresh(CwOperation):
     调 ``analyze_screen``(命中备战家族画面就写了装备名单与布局;回执
     ``state_sync.written`` 为真才可用)。只想便宜地刷新装备栏时,才在每件之间
     重调本原语,这时从本 op 的 round data 取 ``owned_equip_xy`` 坐标发穿装/工具
-    调用——「读帧→记账反查」天然同快照。无局(session 缺)时 data 照返回但
-    不写状态容器——记账将恒拒单(机械拖拽已发生、禁补拖),docstring 契约
-    见穿装/工具 op。
+    调用——「读帧→记账反查」天然同快照。没有对局上下文时(没开一局)本 op 在
+    入口就失败、零读零写:先调开局原语 ``CwMatchContextBegin``。
 
     双驾驶互作申报:本原语不清框架侧 ``cw4_equip_xy_pending`` 交替位 →
     框架侧按自身节拍多发一帧无害 Obs 重观察(fail-safe 方向,量级零);
@@ -105,7 +104,11 @@ class CwEquipInventoryRefresh(CwOperation):
 
     @operation_node(name='刷新装备读数', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """截图 → 读数可信性判定(不可信则拒写)→ 共享读 → observe 双键(无局只读)。"""
+        """入口查对局状态 → 截图 → 读数可信性判定(不可信则拒写)→ 共享读 → observe 双键。"""
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            # 没有对局状态就没处写:在动手之前失败(不截图、不读、不写)。
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         from sr_od.application.currency_war.sim import cw_sim_ports
         if cw_sim_ports.sim_backend_installed():
             # sim 装配:哨兵帧读 None 本就不写(宁缺);显式门零开销跳过,
@@ -125,10 +128,6 @@ class CwEquipInventoryRefresh(CwOperation):
             return self.round_fail('识别域未就绪(模板库未加载/建档缺),保现值不写')
         names, xy = dual
         data = {'owned_equips': names, 'owned_equip_xy': xy}
-        gs = game_state_from_ctx(self.ctx)
-        if gs is None:
-            # 无局:不写,data 照返回(调用方取坐标可拖,但须知记账恒拒单)。
-            return self.round_success('无局只读(伴随域未写)', data=data, wait=0)
         sig = ChannelSig(family='obs', actor='CwEquipInventoryRefresh',
                          mode='read')
         # 同环同 sig 双键整值覆盖(观察写端,与框架装配点同通道同纪律;

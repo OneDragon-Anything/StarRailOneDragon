@@ -29,7 +29,11 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     game_state_from_ctx,
 )
+from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionMoveUnitParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import (
     drag_char_guarded,
@@ -67,7 +71,7 @@ def _check_position_violation(
     gs: GameState,
     action: CwActionMoveUnitParam,
 ) -> str | None:
-    """校验本次拖动是否触发角色前后台站位冲突，冲突时返回失败文案，否则返回 None。"""
+    """校验本次拖动是否触发角色前后台站位冲突，冲突时返回违例说明，否则返回 None。"""
     checks: list[tuple[str, str]] = []
     if action.dst_domain in ('front', 'back'):
         src_char = _unit_name_at(gs, action.src_domain, int(action.src_slot))
@@ -102,7 +106,8 @@ class CwActionMoveUnitOp(CwOperation):
     槽按当帧 extras deploy_cap−4 传)+ reason/expect(归因记录与代际
     防线,词表 docstring 申报)+ force(是否允许强制部署,默认 False:按
     当前对局状态反查角色前后台站位限制,将仅前台角色放到后台或仅后台
-    角色放到前台时直接返回失败不拖拽,传 True 跳过校验强制拖拽)。记账 =
+    角色放到前台时守卫断言 AssertionError 零拖拽——这道闸门管的是参数契约,
+    要跨排拖动必须显式传 True;传 True 跳过校验强制拖拽)。记账 =
     槽位反查产物形态(记账路径总契约第三适用者,词表 docstring 申报)。
 
     与 DragCwChar(operations/actions 域,通用拖拽原语)坐标系一致:三域
@@ -136,6 +141,9 @@ class CwActionMoveUnitOp(CwOperation):
         外)守卫断言 AssertionError 响亮暴露零拖拽(越界 fail-closed;
         零值/负下标回环 = 静默错点同防,下界显式闭合)。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionMoveUnitParam = self.param
         from sr_od.application.currency_war.obs.cw_back_layout import (
             _layout_prefixes,
@@ -178,12 +186,14 @@ class CwActionMoveUnitOp(CwOperation):
 
         src = _pt(action.src_domain, int(action.src_slot))
         dst = _pt(action.dst_domain, int(action.dst_slot))
-        gs = game_state_from_ctx(self.ctx)
-        if not action.force and gs is not None:
+        if not action.force:
+            # 站位闸门 = 参数契约守卫:要把只能站一排的角色拖到另一排,必须显式传
+            # force=True。它管的是参数合不合法,不是「该不该放这个动作过」的许可
+            # 判断(许可归策略侧);bot 策略发出越限拖动 = 策略器 bug,守卫断言
+            # 响亮暴露、零拖拽、不产行。
             violation = _check_position_violation(gs, action)
             if violation is not None:
-                log.warning(f'[cw][move] {violation}')
-                return self.round_fail(violation)
+                raise AssertionError(f'CwActionMoveUnitParam {violation}')
         if cw_sim_ports.mechanical_io_allowed():
             # 实机机械段(失焦守卫 + 统一拖拽原语,中心拖 + hold0)。
             drag_char_guarded(self, self.ctx, src, dst)
@@ -192,22 +202,21 @@ class CwActionMoveUnitOp(CwOperation):
             time.sleep(2.0)
         else:
             # sim:机械拖拽静默跳过(直连旁路 port 检查,sim-design.md
-            #);自上报照走(两执行面同源)。
+            # );自上报照走(两执行面同源)。
             pass
         # —— 自上报(机械发出后;槽位反查记账,op 零感知)——
-        outcome = None
-        if gs is not None:
-            outcome = report_action_move_unit_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
+        outcome = report_action_move_unit_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
         detail = (f'拖动{action.src_domain}{action.src_slot}'
                   f'->{action.dst_domain}{action.dst_slot} ✓'
                   '(发出即记账,落地归观察对账)')
-        if outcome is not None and not outcome.applied:
+        if not outcome.applied:
             # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
             # 机械成功语义不变——拖拽确实已发生;不分支重试、不读屏验证,
             # 零判效/零重试纪律不受触及)。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
         log.info(f'[cw][move] {detail}')
+        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail)

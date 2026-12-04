@@ -225,13 +225,14 @@ def note_shop_action_receipt(match: 'CurrencyWarMatch', action: 'Action', *,
                              include_payload: bool = True) -> None:
     """商店动作执行回执(R2 §3.2.5;receipts 域,渠道② logic_action)。
 
-    决策动作 node 的逐动作执行落地写点:每动作 op 一条 logic_action 行,
+    决策动作 node 的逐动作执行落地写点:每动作一条 logic_action 行,
     纯动作事实簿记非验证(R2 报告重构期的『发出即簿记非验证』裁定):
-    受阻事实由 reason 码单通道承载,零成败判定。CloseShop **不写**
-    (「终结不入 decisions 行」契约;执行事实回执由动作 op 自身承担)。
+    受阻事实由 reason 码单通道承载,零成败判定。三类**不写**:CloseShop
+    (「终结不入 decisions 行」契约;执行事实回执由动作 op 自身承担)与两域
+    共用动作(卖备战席 / 买经验——回执由动作 op 自己写,本循环再写 = 双写)。
     journal 常开回执写入无条件,无局跳过在 kernel 口
     (:func:`~...kernel.cw_game_state.note_action_receipt`,reason 码词表
-    暂住其 docstring);
+    住其 docstring);
     best-effort 不阻塞循环。
 
     ``include_payload``:True = 回执行附带 ``action`` 键(serialize_action
@@ -337,7 +338,7 @@ class CwScreenShop(CwOperation):
       上抛)→(CloseShop 且 tracked 未观察 → 留痕/熔断,留痕后照常执行)
       → proposal 守卫 → 注册表类级解析 + ``ShopExecEnv`` 组装 + execute
       (全动作统一路径,零特例拦截零闸;CloseShop = 真点击)→ 簿记
-      (回执/落地门/续段 token/义务实花;CloseShop 跳过回执)→ 终结读
+      (回执/落地门/续段 token/义务实花;CloseShop 与两域共用动作跳过回执)→ 终结读
       注册表:非终结 round_wait(帧不消费,零读屏);终结 round_success
       返回主循环(访问动作日志行结束本次访问前 log,回执 detail = 执行账汇总串)。
       刷新无次数上限(无限刷新环 = 策略实现 bug,框架不兜底)。
@@ -535,6 +536,8 @@ class CwScreenShop(CwOperation):
         """
         from sr_od.application.currency_war.kernel.cw_vocab import (
             CwActionCloseShopParam,
+            CwActionLevelUpParam,
+            CwActionSellBenchParam,
         )
         from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
             action_op_class_for,
@@ -585,15 +588,15 @@ class CwScreenShop(CwOperation):
             executor=ShopActionExecutor(self, self.ctx))
         _result = _op_cls(self.ctx, action, env=_env).run()
         _ok = bool(_result.is_success)
-        # 执行落地回执(R2 回执域,逐动作 op 一条 logic_action 行):
-        # reason = 动作事实码——round_success(含业务拒绝 outcome 被丢弃)
-        # = ''(业务拒绝可见性 = outcome 冒泡,后续批);round_fail 机械
-        # 早退 = status 原文进 reason(槽解析/槽号越界两防御口已随
-        # terminal-fail-status 迭代改 op 内守卫断言 = 异常终止的分派
-        # 不产行,本口零映射表),发出即簿记非验证——本行零新增读屏
-        # 零成败判定。CloseShop 跳过:「终结不入 decisions
-        # 行」契约(执行事实回执由关店动作 op 自身承担)。
-        if not isinstance(action, CwActionCloseShopParam):
+        # 执行落地回执(R2 回执域,逐动作一条 logic_action 行):商店原生动作
+        # (买牌 / 刷新)由本循环代写,reason = 动作事实码——round_success = '',
+        # round_fail = status 原文(异常终止的分派在 note 之前抛出 = 不产行);
+        # 发出即簿记非验证。两类不在本循环写:CloseShop(「终结不入 decisions
+        # 行」契约,执行事实回执由关店动作 op 自身承担)与两域共用动作
+        # (卖备战席 / 买经验——回执由动作 op 自己写,形态与店内发同形,
+        # cw_action_receipt.note_two_screen_receipt;外层再写 = 双写)。
+        if not isinstance(action, (CwActionCloseShopParam, CwActionSellBenchParam,
+                                   CwActionLevelUpParam)):
             note_shop_action_receipt(
                 match, action,
                 reason='' if _ok else str(_result.status or ''))

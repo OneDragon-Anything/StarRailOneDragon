@@ -53,6 +53,9 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     area_center,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionOpenBoxParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import row_area_centers
 from sr_od.application.currency_war.sim import cw_sim_ports
@@ -109,6 +112,9 @@ class CwActionOpenBoxOp(CwOperation):
         按 box_card 登记分发 ``CwScreenBoxPick`` 选卡(选卡决策不在本执行
         链);弹窗就位与否交下一帧观察。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionOpenBoxParam = self.param
         if action.slot is None:
             raise AssertionError(
@@ -151,17 +157,14 @@ class CwActionOpenBoxOp(CwOperation):
         # ——box_card 登记携被点开槽 + 底层屏声明(trigger='open_box',slots
         # 携槽),状态容器零写(弹窗期箱在席,离席归选卡上报清槽)。上报后
         # 一行声明喂入(实机端口未装 = no-op,sim 装配后驱动后端 open_box
-        # 分派);round data 携声明(journal 记账面)。gs 缺席 = 无处记账
-        # 跳过(零上报零声明零异常,既有行为保留)。零拒单段(零写族恒
+        # 分派);round data 携声明(journal 记账面)。零拒单段(零写族恒
         # applied=True,无 slot 校验出口)。
-        world_decl = None
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            outcome = report_action_open_box_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
-            world_decl = outcome.world_decl
-            cw_sim_ports.declare_world(world_decl)
+        outcome = report_action_open_box_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
+        world_decl = outcome.world_decl
+        cw_sim_ports.declare_world(world_decl)
         log.info(f'[cw][box] {detail}')
+        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail, data=world_decl)

@@ -28,7 +28,11 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
 )
+from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionSellDeployedParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import (
     drag_char_guarded,
@@ -81,6 +85,9 @@ class CwActionSellDeployedOp(CwOperation):
         slot ≤ 画面该排点位表)守卫断言 AssertionError 响亮暴露零拖拽
         (越界 fail-closed;零值/负下标回环 = 静默错点同防,下界显式闭合)。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionSellDeployedParam = self.param
         from sr_od.application.currency_war.kernel.cw_exec_state import (
             DEPLOYED_FRONT_CAPACITY,
@@ -129,18 +136,16 @@ class CwActionSellDeployedOp(CwOperation):
             #);自上报照走(两执行面同源)。
             pass
         # —— 自上报(机械发出后;槽位反查记账,op 零感知)——
-        outcome = None
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            outcome = report_action_sell_deployed_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
+        outcome = report_action_sell_deployed_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
         detail = f'卖{row}排{slot} ✓(发出即记账,落地归观察对账)'
-        if outcome is not None and not outcome.applied:
+        if not outcome.applied:
             # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
             # 机械成功语义不变——拖拽确实已发生;禁补拖:拒单 = 账未落,
             # 补拖会双卖,处置 = 重读板面按新状态重派)。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
         log.info(f'[cw][sell_deployed] {detail}')
+        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail)

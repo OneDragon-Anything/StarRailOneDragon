@@ -34,6 +34,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
 )
+from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwAction,
     CwActionFurnaceUseParam,
@@ -43,6 +44,9 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPrivilegeCardUseParam,
     CwActionStaffProjectorUseParam,
     CwActionWrenchUseParam,
+)
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import (
@@ -97,8 +101,8 @@ class CwActionToolUseOp(CwOperation):
        **「刷新 → 单用 → 再刷新」循环**(tool_cx/tool_cy 与 equip 模式
        tgt 坐标取自原语 round data 的 owned_equip_xy——读帧→记账反查
        天然同快照;连用多件每件之间重调原语,reflow 后旧坐标失效)。
-       原语缺席/无局时拒单属预期(机械拖拽已发生、禁补拖),处置 =
-       交还框架决策循环。
+       原语缺席时拒单属预期(机械拖拽已发生、禁补拖),处置 = 交还框架
+       决策循环;没有对局上下文时本 op 在入口就失败(零拖拽、不上报不写回执)。
 
     MCP run_operation 示例(冶金炉 equip 模式):
       args={"target_kind":"equip","tool_cx":1660,"tool_cy":120,
@@ -171,6 +175,9 @@ class CwActionToolUseOp(CwOperation):
         条目格心 1080p)→ 目标 = equip 模式 tgt 显式坐标 / char 模式
         screen_info 建档派生拖点(slot = 排内画面物理槽位 1 基)。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwAction = self.param
         tool_name = self._TOOL_NAME_BY_CLASS[type(action)]
         # —— 参数守卫(参数语义唯一所有者 = op,flow/action-op.md §1
@@ -243,22 +250,20 @@ class CwActionToolUseOp(CwOperation):
             pass
         self.park_cursor(after_wait=0.1)
         # —— 自上报(机械发出后;记账侧坐标反查,op 零感知)——
-        outcome = None
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            outcome = self._REPORT_BY_CLASS[type(action)](
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
+        outcome = self._REPORT_BY_CLASS[type(action)](
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
         # 名称唯一机械面消费 = 日志(语义参数;记账面零消费)。
         names = '/'.join(n for n in (getattr(action, 'item_name', ''),
                                      getattr(action, 'char_name', '')) if n)
         detail = f'{tool_name}' + (f'({names})' if names else '') + \
             f' → {tgt_desc} 拖曳已发(发出即记账,落地归观察对账)'
-        if outcome is not None and not outcome.applied:
+        if not outcome.applied:
             # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
             # 机械成功语义不变——拖拽确实已发生;不分支重试、不读屏验证,
             # 零判效/零重试纪律不受触及)。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
         log.info(f'[cw][tool] {detail}')
+        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail)

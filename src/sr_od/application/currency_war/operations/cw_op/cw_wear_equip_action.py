@@ -27,7 +27,11 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
 )
+from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionWearEquipParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import (
     PREP_DRAG_SETTLE_WAIT_S,
@@ -78,8 +82,9 @@ class CwActionWearEquipOp(CwOperation):
        equips/owned_equip_xy 伴随域,浮层期拒写):直调口径 =
        **「刷新 → 单穿 → 再刷新」循环**(坐标取自原语 round data 的
        owned_equip_xy——读帧→记账反查天然同快照;连穿多件每件之间必须
-       重调原语,reflow 后旧坐标失效)。原语缺席/无局时拒单属预期
-       (机械拖拽已发生、禁补拖),处置 = 交还框架决策循环。
+       重调原语,reflow 后旧坐标失效)。原语缺席时拒单属预期(机械拖拽已
+       发生、禁补拖),处置 = 交还框架决策循环;没有对局上下文时本 op 在
+       入口就失败(零拖拽、不上报不写回执)。
 
     MCP run_operation 示例:
       args={"src_cx":1740,"src_cy":210,"row":"front","slot":2,
@@ -120,6 +125,9 @@ class CwActionWearEquipOp(CwOperation):
         条目格心 1080p)→ 目标排 avatar 拖点(screen_info 建档派生,
         slot = 排内画面物理槽位 1 基)。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionWearEquipParam = self.param
         # —— 守卫断言三形(参数语义唯一所有者 = op;违法响亮暴露零拖拽,
         # 禁兜底坐标/禁负下标回环静默错点)——
@@ -167,20 +175,18 @@ class CwActionWearEquipOp(CwOperation):
             pass
         self.park_cursor(after_wait=0.1)
         # —— 自上报(机械发出后;上报侧坐标反查记账,op 零感知)——
-        outcome = None
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            outcome = report_action_wear_equip_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
+        outcome = report_action_wear_equip_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
         detail = (f'穿戴 {action.item_name}/{action.char_name}'
                   f' → ({action.row}-{action.slot}) 已发(发出即记账,'
                   '落地归观察对账)')
-        if outcome is not None and not outcome.applied:
+        if not outcome.applied:
             # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
             # 机械成功语义不变——拖拽确实已发生;不分支重试、不读屏验证,
             # 零判效/零重试纪律不受触及)。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
         log.info(f'[cw][wear] {detail}')
+        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail)

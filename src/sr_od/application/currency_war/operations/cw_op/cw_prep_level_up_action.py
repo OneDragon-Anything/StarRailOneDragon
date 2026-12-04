@@ -33,6 +33,9 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     area_center,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionLevelUpParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_two_screen_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
@@ -80,6 +83,9 @@ class CwActionLevelUpOp(CwOperation):
         ×clicks 直写,cost = 动作发出面 xp_click_cost 现算装载)+ 下一帧
         观察对账族双通道。单击价本处现算仅作 detail 暴露。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionLevelUpParam = self.param
         env = self.env
         ex = env.executor
@@ -128,18 +134,17 @@ class CwActionLevelUpOp(CwOperation):
         except Exception as e:   # noqa: BLE001  观测失败不阻塞对局
             log.warning('[cw][levelup] effect inventory 插入位置失败(不阻塞): %s', e)
         # —— 自上报(机械发出后;op-layer.md §1.2):击数 = 本批实际连点数 ——
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            out = report_action_level_up_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'),
-                executed=ShopActionExecuted(levelup_clicks=clicks))
-            # 动作后果声明喂入(声明化单轨,op「上报后一行喂入」同形;
-            # 商业间谍升级回调状态副本侧分支 = spy_shop_refresh 触发,实机端口
-            # 未装 = no-op)。其余触发面无声明(world_decl None 本层直返)。
-            cw_sim_ports.declare_world(out.world_decl)
+        out = report_action_level_up_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'),
+            executed=ShopActionExecuted(levelup_clicks=clicks))
+        # 动作后果声明喂入(声明化单轨,op「上报后一行喂入」同形;
+        # 商业间谍升级回调状态副本侧分支 = spy_shop_refresh 触发,实机端口
+        # 未装 = no-op)。其余触发面无声明(world_decl None 本层直返)。
+        cw_sim_ports.declare_world(out.world_decl)
         detail = (f'买经验整批 {clicks} 击花金{_price * clicks}'
                   f'(单价{_price};级真值=下一帧观察 reconcile)')
         log.info(f'[cw][levelup] {detail}')
+        note_two_screen_receipt(self, action, self.env, gs, detail=detail)
         return self.round_success(detail)

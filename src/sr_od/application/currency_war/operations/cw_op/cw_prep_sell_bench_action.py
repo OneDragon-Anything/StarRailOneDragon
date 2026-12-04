@@ -3,8 +3,9 @@
 出售区单一源,零 executor 点表零 gs 读),拖点 = row_area_centers 裸中心
 (角色拖动族权威派生式,拖点权威分域申报见 prep_actions.row_area_centers
 docstring)。机械执行后 op 内直调自己的上报函数
-``report_action_sell_bench_param``(零分派,op-layer.md §1.2 动作 op 契约)。
-非终结。
+``report_action_sell_bench_param``(零分派,op-layer.md §1.2 动作 op 契约),
+再写回执(两屏动作:画面名与形态按动作从备战还是商店发出区分,
+``cw_action_receipt.note_two_screen_receipt``)。非终结。
 
 双域词表动作(备战域经 ``PrepExecEnv``、商店域经 ``ShopExecEnv`` 执行链):
 env 仅消费两处元数据——``executor.screen_name``(域坐标权威画面分派)与
@@ -37,6 +38,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionSellBenchParam
+from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
+    note_two_screen_receipt,
+)
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import (
     drag_char_guarded,
@@ -102,6 +106,9 @@ class CwActionSellBenchOp(CwOperation):
         fail-closed;零值/负下标回环 = 静默错点同防,下界显式闭合;空点表 =
         建档漂移哨语义同断言)。
         """
+        gs = game_state_from_ctx(self.ctx)
+        if gs is None:
+            return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionSellBenchParam = self.param
         slot = int(action.slot)
         # —— 域坐标权威画面(env 元数据分派;零副作用元数据读)——
@@ -135,18 +142,16 @@ class CwActionSellBenchOp(CwOperation):
         if _led is not None:
             _led.total_sell += 1
         # —— 自上报(机械发出后;槽位反查记账,op 零感知)——
-        outcome = None
-        gs = game_state_from_ctx(self.ctx)
-        if gs is not None:
-            outcome = report_action_sell_bench_param(
-                gs, action,
-                ChannelSig(family='logic_action',
-                           actor=type(self).__name__, mode='compute'))
+        outcome = report_action_sell_bench_param(
+            gs, action,
+            ChannelSig(family='logic_action',
+                       actor=type(self).__name__, mode='compute'))
         detail = f'卖备战槽{slot} ✓(发出即记账,落地归观察对账)'
-        if outcome is not None and not outcome.applied:
+        if not outcome.applied:
             # 记账拒单如实进 round detail(直调方经 round 结果感知拒单;
             # 机械成功语义不变——拖拽确实已发生;禁补拖:拒单 = 账未落,
             # 补拖会双卖,处置 = 重读板面按新状态重派)。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
         log.info(f'[cw][sell_bench] {detail}')
+        note_two_screen_receipt(self, action, self.env, gs, detail=detail)
         return self.round_success(detail)

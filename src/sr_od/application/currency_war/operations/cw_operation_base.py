@@ -21,6 +21,9 @@ CW operations 树全部操作类的唯一父类(实机路径行为零变化):继
   框架画面判定(限定画面清单,调用方可追加画面),sim 走后端画面身份。
 - ``at_screen()`` —— 「这帧是不是某个指定画面」的统一答口(子态判定用):实机走
   框架画面判定(该画面档识别标志全中),sim 走后端画面身份。
+- ``prep_claim_extra_screens()`` / ``round_fail_if_action_op_failed()`` —— 跨画面 op
+  共用的两个助手(主循环当备战认领的附加画面清单 / 读动作 op 交回的结果),实机与
+  sim 同一条路径。
 
 其余 round_by_* / screen_utils 助手一律 ``super()`` 透传(全量清点表 =
 sim/sim-design.md 端口语义口节);直连 controller 旁路不在本类覆写(逐点 port 检查
@@ -194,3 +197,53 @@ class CwOperation(SrOperation):
             (screen_name,),
             lambda: screen_name if is_target_screen(
                 self.ctx, screen, screen_name=screen_name) else None) is not None
+
+    def prep_claim_extra_screens(self, screen: MatLike) -> tuple[str, ...]:
+        """主循环把当前帧当备战认领时,备战家族四画面之外额外算作备战的画面清单。
+
+        恒含压在备战上的奇遇介绍浮层(浮层出现 = 备战界面已经在底下);当前帧是
+        「货币战争-备战-补给锁定」且不用回补给画面(判据 = supply_divert_needed)
+        时再加它——补给选过以后,带「返回补给阶段」钮的备战帧就是补给节点的常规
+        备战形态,买经验、拖角色、出战都在它上面发。
+
+        主循环阶段二认领备战与备战执行器分派出战前认画面形态
+        (prep_actions.PrepActionExecutor._dispatch_action)调同一个方法:主循环当
+        备战认领的帧,备战 op 才会在上面走到出战分派,两处的清单必须同源。
+        「是不是补给锁定画面」走 self.at_screen——模拟局由后端画面身份回答,
+        不跑真识别。
+        """
+        extra = cw_obs_core.PREP_INTRO_OVERLAY_SCREENS
+        if self.at_screen(screen, cw_obs_core.SUPPLY_LOCK_SCREEN_NAME):
+            from sr_od.application.currency_war.obs.cw_observation import (
+                supply_divert_needed,
+            )
+            if not supply_divert_needed(self.ctx, screen):
+                extra = (*extra, cw_obs_core.SUPPLY_LOCK_SCREEN_NAME)
+        return extra
+
+    def round_fail_if_action_op_failed(
+            self,
+            result: OperationRoundResult | OperationResult | None,
+            action_key: str,
+    ) -> OperationRoundResult | None:
+        """画面 op 派发动作 op 以后读它交回的结果:不成功就出 round_fail 结束本次访问。
+
+        入参两种结果都收——动作 op ``run()`` 的 round 结果,或子 op ``execute()`` 的
+        运行结果;成功或 None(调用点拿不到动作 op 的结果)返回 None,调用点照常往下走。
+        不读结果的话,动作 op 里「对局状态没就绪」的 round_fail 在 bot 路径上没人
+        接:画面 op 原地重新决策、不停机。状态文案带动作 op 的 status,进主循环的
+        连败治理;等待时长与「交回外循环重观察」的出口同值。
+
+        :param result: 动作 op 交回的结果。
+        :param action_key: 动作标识(进状态文案,调用方与日志用同一个)。
+        """
+        if result is None:
+            return None
+        if isinstance(result, OperationRoundResult):
+            ok = result.is_success
+        else:
+            ok = bool(getattr(result, 'success', False))
+        if ok:
+            return None
+        status = str(getattr(result, 'status', '') or '')
+        return self.round_fail(f'{action_key} 未成功:{status}', wait=1.0)

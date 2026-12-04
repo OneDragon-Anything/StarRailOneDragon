@@ -612,7 +612,9 @@ class CwScreenPrep(CwOperation):
         验证段+恢复原语分支停用(用户裁定 2026-09-10):
         动作机械执行(无成败回执),无进展治理归外循环 stall
         防线,落地判定归观察侧 reconcile。决策循环无防御上限
-        (用户裁定:不收敛 = 策略实现 bug)。
+        (用户裁定:不收敛 = 策略实现 bug)。动作 op 交回的结果照读:非终结
+        动作不成功(对局状态没就绪那类 round_fail)= 以失败结束本次访问,不在
+        原地重新决策(``round_fail_if_action_op_failed``)。
 
         段3 特殊流程三处置(位于段序号置位之前;子态识别在观察 node 段1,
         三处置共享本 node 顶部,迭代 2026-11-18-prep-special-flow §2.7-3):
@@ -718,7 +720,7 @@ class CwScreenPrep(CwOperation):
             # 通道(:817 except → round_fail)上抛,拒绝语义同由断言消息
             # 在日志里暴露,本环零前置校验分支。
             key = action_key(action)
-            # —— 执行(机械执行,无成败回执;发出即职责完成)
+            # —— 执行(机械执行,发出即职责完成;动作 op 交回的结果在下方读)
             #      执行体 = _act_execute_default(现役点击链 / 流程编排分流)。
             try:
                 _act_rr = self._act_execute_default(action)
@@ -738,6 +740,13 @@ class CwScreenPrep(CwOperation):
             except Exception as e:  # noqa: BLE001  执行异常上抛 = 本轮 fail
                 log.warning(f'[cw!][director] 执行异常 {key}: {e}')
                 return self.round_fail(status=f'执行异常 {key}: {e}')
+            # —— 读动作 op 交回的结果:非终结动作不成功 → 以失败结束本次访问。
+            #      不读的话,动作 op 里「对局状态没就绪」的失败在 bot 路径上没人
+            #      接:本环原地重新决策、不停机。终结动作的失败透传在终结口里。
+            if not action_op_class_for(action).terminal:
+                _failed_rr = self.round_fail_if_action_op_failed(_act_rr, key)
+                if _failed_rr is not None:
+                    return _failed_rr
             # 续段 token 写入(生产 prep 循环执行位;CwActionOpenShopParam 分支与
             # 执行器分支在此合流):发出即写。状态对象缺席 = 无缓存载体,跳过
             # (缺席退缺省口径)。
@@ -900,11 +909,12 @@ class CwScreenPrep(CwOperation):
         商店编排(_open_shop_phase);其余 = 执行器机械执行。
         机械摘要仅落各分支的执行日志(log.info 行)。
 
-        返回 = 本拍动作 op 的 round 结果(QC 终结口失败透传入参;执行器
-        分派留档 ``executor.last_round_result`` 透传)。出战链 / 开店编排
-        两分支无本口 op round 结果(出战点击事实经 ``last_launch_ok``
+        返回 = 本拍动作 op 的 round 结果(执行器分派留档
+        ``executor.last_round_result`` 透传):终结动作 = 终结口失败透传入参,
+        非终结动作 = 决策环经 ``round_fail_if_action_op_failed`` 读它。出战链 /
+        开店编排两分支无本口 op round 结果(出战点击事实经 ``last_launch_ok``
         旁路消费;开店返回 = 商店访问级完成事实,非动作 op round 结果)
-        = None,终结口透传不适用。"""
+        = None。"""
         if isinstance(action, CwActionStartBattleParam):
             # 出战意图执行 = 统一执行器(face=armed:部署原子序→席满守卫→
             # 出战点击链——策略前置动作发出点的意图在此落执行;执行器住
@@ -917,8 +927,8 @@ class CwScreenPrep(CwOperation):
                                                          face='armed')
             log.info(f'[cw][director] {action_key(action)} → {_detail_lbu}')
             if not _ok_lbu:
-                # 出战未发出(席满腾位守卫失败/团队规模超限守卫拦截/按钮
-                # 定位缺失)→ 终结口失败
+                # 出战未发出(席满腾位守卫失败/团队规模超限守卫拦截/茶歇
+                # 预告帧拦下)→ 终结口失败
                 # 透传语义(既有 QC 通道,见 _terminal_exit docstring):
                 # 失败如实转 round_fail 交回外循环重观察重判——伪装成功
                 # 交战斗分支会让外循环无界白等(战斗窗等不到)。

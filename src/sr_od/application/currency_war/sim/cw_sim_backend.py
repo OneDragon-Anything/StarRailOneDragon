@@ -1931,15 +1931,16 @@ class SimBackend:
         底层屏区域不可见)。3.4 联调细化 = 不可呈现浮层的在场识别标志恒
         False(:data:`_UNPRESENTED_OVERLAY_ANCHORS`,呈现态查询语义)。
         免战牌按钮替换子态(免战牌建模批):备战/开商店两屏上持卡且
-        余量 > 0 且节点在跳过辖域 → 出战按钮替换为跳过(与出战 op
-        「查不到出战 fallback 查跳过」的双屏查找同构;独立于静态排除表,
+        余量 > 0 且节点在跳过辖域 → 出战按钮替换为跳过(独立于静态排除表,
         后者零改动)。等待变体(wait_one_one)在问询时立即完成(sim
         状态副本瞬时呈现,动画无时间维)。
 
         跳过识别标志真值域边界:「按钮-跳过」在出辖域节点不走替换分支 → 落
         默认「不在排除表即 True」(呈现态查询语义),与实机真值(出辖域
         右下恒出战)不符——消费面必须以「出战 miss」为前置条件再探跳过
-        (现役唯一消费 = 出战 op 双查找序,满足);禁把跳过识别标志单独当出战按钮在场判据。"""
+        (现役唯一消费 = 备战执行器分派出战前的免战形态问询
+        ``prep_actions.PrepActionExecutor._claim_start_battle_form``,满足);
+        禁把跳过识别标志单独当出战按钮在场判据。"""
         self._maybe_finish_wait()
         self._sync_shop_record()
         if screen_name != self._screen:
@@ -1961,7 +1962,7 @@ class SimBackend:
     def _skip_card_active(self) -> bool:
         """免战牌跳过子态开关(免战牌 entry 在场且 ``remaining_uses > 0``);
         问询屏与节点辖域限定由调用方承担——按钮 area 单源归备战屏,
-        开商店叠加帧同位(出战 op 双屏查找同构)。"""
+        开商店叠加帧同位(备战执行器分派出战前经 ``visible`` 问询)。"""
         entry = self.gs.effects.first(STRATEGY_EFFECTS['免战牌'].id)
         return entry is not None and (entry.remaining_uses or 0) > 0
 
