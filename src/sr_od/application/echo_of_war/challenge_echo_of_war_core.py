@@ -26,13 +26,13 @@ from sr_od.sr_map.operations.transport_to_recover import TransportToRecover
 # 挑战按钮点击走 ClickChallenge 的「挑战副本」通用几何,与画面档无冲突)
 SCREEN_WEEKLY: str = '挑战副本-历战余响'
 
-# 结算交互封顶:「点击恒成功但锚恒不出现」的 until 无界等待防线。
-# 退出关卡/再来一次是即时交互,不搬 25 分钟战斗等待窗口径。
+# 结算交互封顶:防「点击恒成功但锚恒不出现」的 until 无界等待;退出关卡/再来一次
+# 是即时交互,3 分钟足够,不用战斗等待窗的 25 分钟
 RESULT_SETTLE_TIMEOUT_SECONDS: int = 3 * 60
 
-# 战斗等待窗家族口径:单一源在 challenge_mission/battle_wait_windows(WAIT_RESULT_TIMEOUT_SECONDS,
-# 贪饕侵蚀实测最坏 20分49秒 + 余量;周本实测约 2分23秒/场,属兜底口径挪用)。
-# 主窗(等待战斗结果)与二次观察窗(战斗超时收尾)同取,二次窗内仍无结算才是真死锁。
+# 战斗等待窗常量取自 challenge_mission/battle_wait_windows(按贪饕侵蚀实测最坏
+# 20分49秒 + 余量);主窗(等待战斗结果)与二次观察窗(战斗超时收尾)同取,
+# 二次窗内仍无结算才是真死锁
 
 # 对外出口 status(模块层常量:包装层按名导入做全名单分支,不随类被桩替换漂移)
 STATUS_NOT_IN_CHALLENGE_SCREEN: str = '不在历战余响挑战画面'
@@ -51,7 +51,7 @@ class ChallengeEchoOfWarCore(SrOperation):
     挑战画面或大世界(有阵亡角色复活后),以运行结果 status 为准。
     副作用:消耗周本挑战次数与开拓力(30/次,指南档位数据),真实不可逆;
     调用方发起前须向用户说明并获同意。
-    战斗失败走版本更新新形态适配(共享失败继续件),连败 5 次放弃。
+    战斗失败由共享失败继续件处理,连败 5 次放弃。
 
     :param ctx: 上下文
     :param team_num: 队伍编号,从 1 起;0 = 不切队沿用当前编队
@@ -60,9 +60,8 @@ class ChallengeEchoOfWarCore(SrOperation):
         包装层完成,本 op 兜底归一:'none' 与 None 同样跳过支援)
     """
 
-    # 内部路由 status(非对外出口,类体内以裸名供 @node_from 引用):
-    # 弹窗取消点击结果、弹窗迟到等待、战斗态值、超时收尾分流
-    # (对外出口 status 在模块层常量,包装层/测试按名导入,类内不设副本防双源)
+    # 内部路由 status(非对外出口):弹窗取消点击结果、弹窗迟到等待、战斗态值、
+    # 超时收尾分流。对外出口 status 在模块层常量,包装层/测试按名导入,类内不设副本
     _ROUTE_DEATH_CANCEL: ClassVar[str] = '阵亡弹框-取消'
     _ROUTE_NO_DIALOG: ClassVar[str] = '无对话框'
     _ROUTE_RETRY_INITIATE: ClassVar[str] = '重试再发起'
@@ -87,10 +86,7 @@ class ChallengeEchoOfWarCore(SrOperation):
 
     @operation_node(name='入口核对', is_start_node=True, node_max_retry_times=5)
     def entry_check(self) -> OperationRoundResult:
-        """
-        画面级判定:只认周本挑战画面,不符显式失败(禁逐 area 试命中推断)
-        :return:
-        """
+        """画面级判定:只认周本挑战画面,不符显式失败"""
         screen = self.last_screenshot
         matched = self.check_and_update_current_screen(
             screen, screen_name_list=[SCREEN_WEEKLY])
@@ -170,8 +166,8 @@ class ChallengeEchoOfWarCore(SrOperation):
 
     @node_from(from_name='编队后确认', success=False, status=_ROUTE_NO_DIALOG)
     @node_from(from_name='再来一次后确认', success=False, status=_ROUTE_NO_DIALOG)
-    # 上限仅为防真死锁的兜底窗(家族口径,单一源见 use_trailblaze_power 常量注释);
-    # 正常战斗按结算画面信号识别结束,超时到点转「战斗超时收尾」继续观察
+    # 上限仅为防真死锁的兜底窗(常量来源见 use_trailblaze_power 注释);正常战斗按
+    # 结算画面信号识别结束,超时到点转「战斗超时收尾」继续观察
     @operation_node(name='等待战斗结果', timeout_seconds=WAIT_RESULT_TIMEOUT_SECONDS)
     def wait_battle_result(self) -> OperationRoundResult:
         """
@@ -262,8 +258,8 @@ class ChallengeEchoOfWarCore(SrOperation):
         return self.round_by_op_result(op_result)
 
     @node_from(from_name='等待战斗结果', success=False, status=Operation.STATUS_TIMEOUT)
-    # 与主等待窗统一取家族常量口径:主窗语义 = 战斗死锁兜底,超时后不清场继续
-    # 观察至结算(贪饕教训防战场残留,机制照 use_trailblaze_power 同名节点)
+    # 与主等待窗同取战斗等待常量:主窗超时后不清场,继续观察至结算(防战场残留),
+    # 机制同 use_trailblaze_power 同名节点
     @operation_node(name='战斗超时收尾', timeout_seconds=WAIT_RESULT_CLEANUP_TIMEOUT_SECONDS)
     def wait_battle_result_timeout(self) -> OperationRoundResult:
         """
@@ -319,11 +315,8 @@ class ChallengeEchoOfWarCore(SrOperation):
 
     def _check_dialogs(self, screen: MatLike) -> OperationRoundResult | None:
         """
-        三弹窗防线:开拓力不足 / 本周次数耗尽 / 有阵亡角色(结构照家族
-        use_trailblaze_power.check_dialog,识别区域用周本挑战画面镜像副本)
-        命中并处理返回对应结果;无弹窗返回 None(调用方 round_retry 等待)
-        :param screen: 游戏截图
-        :return:
+        三弹窗防线:开拓力不足 / 本周次数耗尽 / 有阵亡角色(识别区域用周本挑战画面镜像副本)。
+        命中并处理返回对应结果;无弹窗返回 None,由调用方 round_retry 等待。
         """
         # 开拓力不足
         result = self.round_by_find_area(screen, SCREEN_WEEKLY, '开拓力弹框-标题')

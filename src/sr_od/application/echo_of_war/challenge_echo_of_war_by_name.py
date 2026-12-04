@@ -54,8 +54,7 @@ class ChallengeEchoOfWarByName(SrOperation):
         self.mission_obj: GuideMission = mission_obj
         self.plan_times: int = plan_times
         self.team_num: int = plan.team_num
-        # 'none' 翻译是编排层职责(ChooseSupportInTeam 只认 None,编排层翻译先例
-        # trailblaze_power_app.py);核心另有兜底归一防线
+        # 'none' 在编排层翻译为 None(ChooseSupportInTeam 只认 None);核心另有兜底归一
         self.support: str | None = None if plan.support in (None, 'none') else plan.support
 
         if self.team_num == 0:
@@ -148,8 +147,8 @@ class ChallengeEchoOfWarByName(SrOperation):
             if status == STATUS_TIMES_EXHAUSTED:
                 # 带使命语义层的记账动作:清剩余次数(镜像 app 侧同款职责)
                 self.ctx.echo_of_war_run_record.left_times = 0
-            # 实际消耗记账由日志承载(设计口径):六类成功都可能带非零成功次数,
-            # 连败放弃/次数耗尽分支同样可能已消耗部分开拓力
+            # 实际消耗记账由日志承载:六类成功都可能带非零成功次数,连败放弃/次数耗尽
+            # 分支同样可能已消耗部分开拓力
             log.info('实际消耗 开拓力 %d×%d 次 + 周本次数 %d 次',
                      self.mission_obj.power, core.battle_success_times,
                      core.battle_success_times)

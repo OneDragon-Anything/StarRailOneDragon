@@ -5,8 +5,12 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
-from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUniEnterFight
-from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
+from sr_od.application.sim_universe.operations.sim_uni_enter_fight import (
+    SimUniEnterFight,
+)
+from sr_od.application.sim_universe.sim_uni_challenge_config import (
+    SimUniChallengeConfig,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.battle.start_fight_for_elite import StartFightForElite
 from sr_od.operations.sr_operation import SrOperation
@@ -43,9 +47,8 @@ class SimUniFightElite(SrOperation):
         """
         now = time.time()
         screen = self.last_screenshot
-        # crop_first=True:怪物头顶「等级84+名字」全图 OCR 会并成一个检测框,
-        # 按 area.rect 过滤(重叠≥70%)永远不够 → 静默漏检;先裁剪再 OCR 从并框中
-        # 切出等级部分(第 3 条,同 中断挑战弹窗 文本-小队生命值 先例)。
+        # crop_first=True:怪物头顶等级+名字全图 OCR 会并成一个检测框,
+        # 按 area.rect 过滤(重叠≥70%)不够 → 静默漏检;先裁剪再 OCR 切出等级部分。
         result = self.round_by_find_area(screen, '模拟宇宙', '怪物上方等级', crop_first=True)
 
         if result.is_success:

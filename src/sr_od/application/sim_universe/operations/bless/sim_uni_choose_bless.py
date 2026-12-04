@@ -57,14 +57,6 @@ class SimUniChooseBless(SrOperation):
         self.before_level_start: bool = before_level_start  # 在真正楼层开始前 即选择开拓祝福时
 
     def handle_init(self) -> OperationRoundResult | None:
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         self.first_screen_check = True
         self.choose_bless_time: float | None = None  # 选择祝福的时间
 
@@ -89,11 +81,9 @@ class SimUniChooseBless(SrOperation):
         bless_pos_list: list[SimUniBlessPos] = bless_utils.get_bless_pos(self.ctx, screen)
 
         if len(bless_pos_list) == 0:
-            # 空列表分两类处理:
-            # ①title 已消失 = 祝福页被游戏关闭(连续祝福选完自动收页/收页动画完成),
-            #   选择流程实际已结束 → 正常返回。残轮对着楼层世界空识别会误报 FAIL
-            #   并让 SimUniEnterFight 带病继续。
-            # ②title 仍在 = 页面在但卡片未渲染完成(战斗结算动画期) → 留证+等待。
+            # 空列表分两类:title 已消失 = 祝福页被游戏关闭(连续祝福选完自动收页/收页动画完成),
+            # 选择流程实际已结束 → 正常返回(否则对着已关闭页面空识别会误报 FAIL);
+            # title 仍在 = 页面在但卡片未渲染完成(战斗结算动画期) → 等待。
             if not sim_uni_screen_state.in_sim_uni_choose_bless(self.ctx, screen):
                 return self.round_success('祝福页已关闭')
             # 采集钩子(临时,采证后整段删除):「在页但空」的真异常留证,bot 不停
@@ -159,15 +149,9 @@ class SimUniChooseBless(SrOperation):
     @operation_node(name='选择后等待结束', node_max_retry_times=20)
     def wait_not_in_bless(self) -> OperationRoundResult:
         """
-        选择祝福后 轮询等待画面离开【选择祝福】(快速返回设计,见
-        docs/develop/sr_od/application/sim_universe.md「快速返回设计」节):
-        title 消失(收祝福动画完成)立即成功返回,让 SimUniEnterFight 尽早恢复
-        攻击判定,避免被怪先手;确认后仍在页超过 3s = 连续祝福页刷新,返回
-        STATUS_STILL_BLESS 交上层分派再起一轮(设计上连续祝福页刷新近乎立即,
-        实际会等满窗口,每连续祝福轮多约 1.5s,换取不与收页动画竞态)。
-        替代旧的固定 1s 等待——动画超 1s 时父 op 会误判仍有祝福再起一轮,
-        对着已关闭页面空识别至 FAIL。
-        :return:
+        选择祝福后 轮询等待画面离开【选择祝福】:title 消失(收祝福动画完成)立即成功返回,
+        让 SimUniEnterFight 尽早恢复攻击判定,避免被怪先手;确认后仍在页超过 3s = 连续祝福页刷新,
+        返回 STATUS_STILL_BLESS 交上层分派再起一轮(实际会等满窗口,每连续祝福轮多约 1.5s,换取不与收页动画竞态)。
         """
         screen = self.last_screenshot
         if sim_uni_screen_state.in_sim_uni_choose_bless(self.ctx, screen):

@@ -61,12 +61,8 @@ class ChallengeOrnamentExtraction(SrOperation):
 
     def handle_init(self) -> OperationRoundResult | None:
         """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
+        执行前的初始化(本 op 覆写):返回成功则跳过本指令,失败则立刻返回失败,
+        不返回则正常运行本指令。
         """
 
         self.battle_fail_times: int = 0
@@ -90,33 +86,6 @@ class ChallengeOrnamentExtraction(SrOperation):
         """
         op = GuideTransport(self.ctx, self.mission)
         return self.round_by_op_result(op.execute())
-
-    # def choose_diff(self) -> OperationRoundResult:
-    #     """
-    #     选择难度
-    #     :return:
-    #     """
-    #     if self.diff == 0:
-    #         return self.round_success('默认难度')
-    #     if self.diff < 0 or self.diff > 5:
-    #         return self.round_fail('难道只支持1~5')
-    #
-    #     diff_opts = [
-    #         ScreenGuide.OE_DIFF_OPT_1.value,
-    #         ScreenGuide.OE_DIFF_OPT_2.value,
-    #         ScreenGuide.OE_DIFF_OPT_3.value,
-    #         ScreenGuide.OE_DIFF_OPT_4.value,
-    #         ScreenGuide.OE_DIFF_OPT_5.value
-    #     ]
-    #
-    #     self.ctx.controller.click(ScreenGuide.OE_DIFF_DROPDOWN.value.center)
-    #     time.sleep(0.5)
-    #
-    #     area = diff_opts[self.diff - 1]
-    #     self.ctx.controller.click(area.center)
-    #     time.sleep(0.5)
-    #
-    #     return self.round_success()
 
     @node_from(from_name='传送')
     @operation_node(name='选择存档', screenshot_before_round=False)
@@ -196,13 +165,9 @@ class ChallengeOrnamentExtraction(SrOperation):
     @operation_node(name='等待副本加载', node_max_retry_times=20)
     def wait_mission_loaded(self) -> OperationRoundResult:
         """
-        等待副本加载。
-        途中可能弹对话框(编队角色位空缺等),只认「角色图标」会盲等超时
-        (2026-08-24 实证:支援角色未找到 → 编队 3 人 → 「当前编队中仍有
-        角色位空缺,是否继续出战?」弹窗卡住 20 次失败)。
-        处置:默认选「确认」继续出战——外层开拓力计划按「计划次数未完成
-        会一直重试」的语义循环,点取消+FAIL 会死循环重进同一弹窗;继续出战
-        让战斗进行,打不过(battle_fail_times≥5)反而是可靠的中断器(用户定调)。
+        等待副本加载。途中可能弹对话框(如编队角色位空缺),只认「角色图标」会盲等
+        超时——默认选「确认」继续出战:点取消 + FAIL 会死循环重进同一弹窗,继续出战
+        让战斗进行,打不过(battle_fail_times ≥ 5)反而是可靠的中断器。
         """
         screen = self.last_screenshot
 
@@ -240,11 +205,9 @@ class ChallengeOrnamentExtraction(SrOperation):
     @operation_node(name='进入战斗')
     def start_fight(self) -> OperationRoundResult:
         """
-        开战(上秘技后攻击进战)。攻击落空(仍在大世界)时不再原地连按——
-        原地重按大概率继续落空(2026-09-25 一条龙实证:4 次攻击全部
-        「未进入战斗」后整体失败,本局 0/3 体力未消耗),正确闭环是
-        重新索敌走位一次再开战——停点与敌人实际站位有偏差时,重走位
-        即可命中。限重试 1 次(共 2 次开战机会),超过仍有界失败交上层。
+        开战(上秘技后攻击进战)。攻击落空(仍在大世界)时不原地连按(大概率继续
+        落空),而是重新索敌走位一次再开战——停点与敌人实际站位有偏差时,重走位即可
+        命中。限重试 1 次(共 2 次开战机会),超过仍有界失败交上层。
         """
         op = StartFightForElite(self.ctx, skip_point_check=True, skip_resurrection_check=True)
         op_result = op.execute()
@@ -259,11 +222,8 @@ class ChallengeOrnamentExtraction(SrOperation):
     @operation_node(name='等待战斗结果')
     def wait_battle_result(self) -> OperationRoundResult:
         """
-        等待战斗结果。
-        副本载入后不会自动开战,由前置的 向红点移动/进入战斗 索敌开怪,本节点只等
-        结果并兜底补一次攻击(try_attack)。周边防护独立成立:载入期提示类弹窗在
-        wait_mission_loaded 处理,战败退出在 after_battle_result/wait_back 处理,
-        不依赖本节点。
+        等待战斗结果。副本载入后不会自动开战,由前置节点索敌开怪,本节点只等结果并
+        兜底补一次攻击(try_attack);载入期弹窗与战败退出分别由前序节点处理。
         """
         op = WaitBattleResult(self.ctx, try_attack=True)
         op_result = op.execute()
@@ -291,9 +251,8 @@ class ChallengeOrnamentExtraction(SrOperation):
         screen = self.last_screenshot
 
         # 饰品提取战败结算 = 「大世界-战斗失败」屏:没有 再来一次/退出关卡 按钮,
-        # 唯一交互是「点击空白区域继续」→ 回模式首页(无直接重开入口)。
-        # 处理:点空白后按已退出路由交 wait_back;等不到大世界则 FAIL,
-        # 由外层开拓力计划的重试语义整体重进(传送→存档→弹窗确认链路已自动化)。
+        # 唯一交互是「点击空白区域继续」回模式首页。点空白后按已退出路由交 wait_back;
+        # 等不到大世界则 FAIL,由外层开拓力计划的重试语义整体重进。
         if self.round_by_find_area(screen, '大世界-战斗失败', '标题-战斗失败').is_success:
             result = self.round_by_find_and_click_area(
                 screen, '大世界-战斗失败', '点击空白区域继续',

@@ -91,10 +91,7 @@ class SimUniRunRecord(AppRunRecord):
 
     @property
     def elite_daily_times(self) -> int:
-        """
-        每天挑战的次数
-        :return:
-        """
+        """每天挑战精英的次数"""
         return self.get('elite_daily_times', 0)
 
     @elite_daily_times.setter

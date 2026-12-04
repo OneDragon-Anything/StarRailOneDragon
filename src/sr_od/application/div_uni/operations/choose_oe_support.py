@@ -38,9 +38,8 @@ class ChooseOeSupport(SrOperation):
         :return:
         """
         if self.character_id is None or self.character_id == '':
-            # 无支援请求:直接成功结束。检测替换图标的入边按 status 过滤,
-            # 此处若无出边匹配则 op 就地成功——否则空 character_id 会流进
-            # 支援检测循环(找不到等级)无限重试(2026-08-31 实证)。
+            # 无支援请求:直接成功结束。若无此出边,空 character_id 会流进
+            # 支援检测循环(找不到等级)无限重试。
             return self.round_success('无需支援')
 
         screen = self.last_screenshot

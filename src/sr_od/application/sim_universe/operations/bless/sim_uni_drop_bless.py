@@ -8,8 +8,12 @@ from one_dragon.utils.i18_utils import gt
 from sr_od.application.sim_universe import sim_uni_screen_state
 from sr_od.application.sim_universe.operations.bless import bless_utils
 from sr_od.application.sim_universe.operations.bless.bless_utils import SimUniBlessPos
-from sr_od.application.sim_universe.operations.bless.sim_uni_choose_bless import SimUniChooseBless
-from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
+from sr_od.application.sim_universe.operations.bless.sim_uni_choose_bless import (
+    SimUniChooseBless,
+)
+from sr_od.application.sim_universe.sim_uni_challenge_config import (
+    SimUniChallengeConfig,
+)
 from sr_od.application.sim_universe.sim_uni_data import SimUniBless
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.click_dialog_confirm import ClickDialogConfirm
@@ -44,14 +48,6 @@ class SimUniDropBless(SrOperation):
         self.skip_first_screen_check: bool = skip_first_screen_check  # 是否跳过第一次的画面状态检查 用于提速
 
     def handle_init(self) -> Optional[OperationRoundResult]:
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         self.first_screen_check = True  # 是否第一次检查画面状态
         self.bless_cnt_type: int = 3  # 祝福数量类型
 
