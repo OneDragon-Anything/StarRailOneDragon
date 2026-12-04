@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING
 from sr_od.application.currency_war.kernel.cw_vocab import (
     Action,
     CwActionBuyCardParam,
+    CwActionBuyTrainShopCardParam,
     CwActionCloseShopParam,
     CwActionCollectOreParam,
     CwActionFurnaceUseParam,
@@ -63,6 +64,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPrecisionWrenchUseParam,
     CwActionPrivilegeCardUseParam,
     CwActionRefreshShopParam,
+    CwActionRefreshTrainShopParam,
     CwActionSellBenchParam,
     CwActionSellDeployedParam,
     CwActionSetDancePartnersParam,
@@ -75,6 +77,9 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 )
 from sr_od.application.currency_war.operations.cw_op.cw_buy_card_action import (
     CwActionBuyCardOp,
+)
+from sr_od.application.currency_war.operations.cw_op.cw_buy_train_shop_card_action import (
+    CwActionBuyTrainShopCard,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_close_shop_action import (
     CwActionCloseShopOp,
@@ -139,6 +144,9 @@ from sr_od.application.currency_war.operations.cw_op.cw_prep_sell_bench_action i
 from sr_od.application.currency_war.operations.cw_op.cw_refresh_shop_action import (
     CwActionRefreshShopOp,
 )
+from sr_od.application.currency_war.operations.cw_op.cw_refresh_train_shop_action import (
+    CwActionRefreshTrainShop,
+)
 from sr_od.application.currency_war.operations.cw_op.cw_sell_deployed_action import (
     CwActionSellDeployedOp,
 )
@@ -202,6 +210,9 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     CwActionOpenShopParam: CwActionOpenShopOp,         # terminal 承载行(执行抛,正常路径不可达)
     # 主角光环选择(画面 op CwScreenAuraSelect 或 agent 直接调,不经备战决策环)
     CwActionPickAuraParam: CwActionPickAura,
+    # 开拓商店(agent 直接调;bot 不调,sim 不接;上报零写)
+    CwActionBuyTrainShopCardParam: CwActionBuyTrainShopCard,
+    CwActionRefreshTrainShopParam: CwActionRefreshTrainShop,
     # 观察族(策略发出 CwActionObs = 环内重观察上报,不返回主循环;
     # 现役接入调用域 = 备战决策环,重观察执行半 = 宿主 CwScreenPrep
     # .reobserve_in_visit;其他域发出 = 宿主能力缺失 AssertionError 响亮暴露)

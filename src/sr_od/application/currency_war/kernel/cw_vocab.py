@@ -1224,6 +1224,41 @@ class CwActionPickAuraParam:
         return action_param_from_dict(cls, d)
 
 
+@dataclass
+class CwActionBuyTrainShopCardParam:
+    """买开拓商店商品:点一下商品池里第 ``slot`` 张商品卡,点卡即买(没有确认步)。
+
+    ``slot`` = 商品槽 1 到 4,画面物理槽序(左→右,= 画面档「商品卡-N」的 N);取自最近
+    一次读屏回执里开拓商店商品池 ``shop_cards[].slot``。刷新卡所在的槽不能买(动作 op
+    报错、零点击);面板是中央展示卡形态时商品池没写进对局状态,动作 op 带原因失败。
+    """
+    slot: int
+    route_tag: str = field(default='', kw_only=True,
+                           metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionBuyTrainShopCardParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
+
+@dataclass
+class CwActionRefreshTrainShopParam:
+    """刷新开拓商店商品池:点一下「全部刷新」卡,消耗 1 开拓力。
+
+    ``slot`` = 刷新卡所在的商品槽 1 到 4(刷新卡轮转占位,四个槽里任选一个;取自最近一次
+    读屏回执的 ``refresh_slot``)。该槽不是刷新卡时动作 op 报错、零点击。
+    """
+    slot: int
+    route_tag: str = field(default='', kw_only=True,
+                           metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionRefreshTrainShopParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
+
 # 动作全集白名单(统一词表运行时元组;注册完备测试的遍历单一源;消费 = 逐类断言注册表解析可命中。新动作加入全集时同步此处——漏登记
 # ⚠️ 教训(原 PREP_ACTION_TYPES 先例):**新增动作必须同步登记本白名单**
 # —— 选择族动作化(纯新增零消费,
@@ -1600,6 +1635,7 @@ CwAction = (
         CwActionRefreshNodeOptionsParam | CwActionRefreshSupplyParam | CwActionRefreshInvestCardsParam |
         CwActionRefreshChimeraParam |
         CwActionPickAuraParam |
+        CwActionBuyTrainShopCardParam | CwActionRefreshTrainShopParam |
         CwActionObsParam
 )
 # ——漏登记时注册表解析拒「动作词表外类型」(AssertionError 响亮暴露),
@@ -1627,6 +1663,8 @@ CW_ACTION_TYPES: tuple = (
     CwActionRefreshNodeOptionsParam, CwActionRefreshSupplyParam, CwActionRefreshInvestCardsParam,
     CwActionRefreshChimeraParam,
     CwActionPickAuraParam,
+    # 开拓商店(买商品 / 刷新商品池;bot 不调,sim 不接)
+    CwActionBuyTrainShopCardParam, CwActionRefreshTrainShopParam,
     CwActionObsParam,
 )
 

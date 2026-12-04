@@ -425,3 +425,27 @@ def report_action_obs_param(gs: GameState, param: Any, sig: ChannelSig) -> Logic
     漏斗本体(宿主 heavy 观察链直写,观察边界对账),动作上报面零写;
     函数在场 = 包级命名规约 lazy 解析落点 + op 自上报回执统一形态。"""
     return _report_zero_write(gs, param, sig, 'zero_write(obs)')
+
+
+
+def report_action_buy_train_shop_card_param(gs: GameState, param: Any,
+                                            sig: ChannelSig) -> LogicOutcome:
+    """买开拓商店商品上报:零字段写。买后的开拓力余额、商品池、累计消费进度归下一帧
+    观察覆盖——补位是随机的,按推算写「待补位」会在下一帧制造假失配。披露行带上买了第
+    几槽的什么(牌名取点击前对局状态里的商品池;动作 op 点击前已查过该槽有牌)。"""
+    _validate_sig(sig, ('logic_action',))
+    slot = int(param.slot)
+    cards = gs.train_shop_cards.value or []
+    entry = cards[slot - 1] if 1 <= slot <= len(cards) else None
+    card = (entry or {}).get('card') or {}
+    return _report_zero_write(
+        gs, param, sig,
+        f'zero_write(buy_train_shop_card):slot={slot} name={card.get("name", "")}')
+
+
+
+def report_action_refresh_train_shop_param(gs: GameState, param: Any,
+                                           sig: ChannelSig) -> LogicOutcome:
+    """刷新开拓商店商品池上报:零字段写——刷新后的商品池与余额归下一帧观察覆盖。"""
+    _validate_sig(sig, ('logic_action',))
+    return _report_zero_write(gs, param, sig, 'zero_write(refresh_train_shop)')
