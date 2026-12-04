@@ -109,7 +109,7 @@
 
 ### 3.1 动作 op 指什么
 
-本文说的动作 op,指实机探索 agent 能用 run_operation 单独调用的一次动作。开发 skill 入口文件 §1.2 按代码目录把动作分成「动作 op」「动作原语」,那是讲代码怎么分层,和这里不是一种分法。新做一个动作 op 该放哪一层,按 od-dev-write-operation。
+本文说的动作 op,指实机探索 agent 能用 run_operation 单独调用的一次动作,和开发 skill 入口文件 §1.2 的叫法一致。新做一个动作 op 该放哪一层,按 od-dev-write-operation。
 
 ### 3.2 哪些动作该有动作 op
 
