@@ -9,10 +9,6 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     Action,
     CwActionBuyCardParam,
 )
-
-# 符号解耦(淘汰计划 第 1 项):本模块消费的注册数据/序列化符号权威
-# 副本迁 knowledge/(cw_engine_facts/cw_line_facts/cw_serialize),
-# 不再依赖 kernel/cw_deploy_logic、kernel/cw_intention(死刑判据文件)
 from sr_od.application.currency_war.knowledge.cw_engine_facts import TRANSITION_TRAITS
 from sr_od.application.currency_war.knowledge.cw_line_facts import (
     SEELE_SYSTEM,
@@ -20,15 +16,11 @@ from sr_od.application.currency_war.knowledge.cw_line_facts import (
 )
 from sr_od.application.currency_war.knowledge.cw_serialize import _to_jsonable
 
-# 默认 replay 目录单一源已下沉 kernel/cw_observe(sim 桶消费它而
-# sim 禁依 telemetry;本模块经上行 import 取用)。replay 序列化符号
-# (_to_jsonable/serialize_intention)权威副本已迁 knowledge/cw_serialize
-# (淘汰计划)。
 SCHEMA_VERSION: int = 1   # 决策迹 schema 版本(字段名稳定;改 schema 升版本号)
 
 
 
-# ===== ρ 实测观测面(R-A;设计=同目录设计件 §2.1 辅通道口径)=====
+# ===== ρ 实测观测面 =====
 
 RHO_SYSTEM_KEYS: tuple[str, ...] = (
     *(b for b, _t in TRANSITION_TRAITS),
@@ -42,18 +34,9 @@ RHO_SHOP_OBS_FIELDS: tuple[str, ...] = ('systems', 'pair', 'n_shop')
 
 
 def rho_shop_obs(shop: list, pair: str = '') -> dict[str, Any]:
-    """shop 单帧 ρ 实测分子:各体系「当前可买且对 form 有贡献」的在店件数。
-
-    - 口径出处:R-A 设计件 §2.1——ρ(s,t)=观测窗 W 内体系 s 成员在店帧
-      占比(辅通道)。本函数只记**单帧分子计数**;W 窗占比由读端
-      按帧聚合,窗口假设不进采集点。消费=理论口径(E_rounds 超几何)
-      的交叉核对与牌池结构变化检出,决策消费主通道不经此。
-    - 成员判定 = ``knowledge.cw_line_facts.bond_members``(阵营∪流派全成员;
-      多标签件在各命中体系各计 1,Σ systems 可超 n_shop——与
-      OutcomeRecord.board_before 人次口径同判据)。
-    - ``pair`` = 当前方向标签(过渡锁定条目名优先,次过渡候选首位;
-      ''=空窗),读端 join decisions 行 sess_p1_pair 对齐方向与供给。
-    - 纯函数契约:只读 shop 元素 name;未识别卡不属任何体系(只进 n_shop)。
+    """shop 单帧 ρ 实测分子:各体系「当前可买且对 form 有贡献」的在店件数(观测窗占比由读端按帧聚合)。
+    成员判定用 bond_members:多标签件在各命中体系各计 1,Σ systems 可超 n_shop;未识别卡不属任何体系(只进 n_shop)。
+    pair = 当前方向标签(过渡锁定条目名优先,次过渡候选首位;''=空窗),读端 join decisions 行 sess_p1_pair。
     """
     names = [str(getattr(c, 'name', None)
                  if not isinstance(c, dict) else c.get('name')) or ''
@@ -67,12 +50,7 @@ def rho_shop_obs(shop: list, pair: str = '') -> dict[str, Any]:
 
 
 
-# ===== F7 / D_ε 判读面观察键(判前锁 v6 登记的待办行 7/11/13;键语义单一源=
-# 本文件键声明;清单与登记键节原文已删档)=====
-# 本段是**判读面键名声明**(v6 text 行判据=键名在本文件可检索),
-# 非记录端接入调用:三键的行为面/计数端载体分别在 decision 层计数器与
-# audit/provisional.py 槽位(判读批只产建议事件,编排器/人工单点注入),
-# 判读器与本文件只消费键名与语义,禁自造第二语义。
+# ===== F7 / D_ε 判读面观察键 =====
 
 F7_CONTINGENCY_ARMED: str = 'f7_contingency_armed'
 """F7 应急中间姿态独立分键(判前锁 v6 行 7;原行判据载体
@@ -141,112 +119,19 @@ id+时间戳)」;键节原文已删档,考古走 git 历史)。
 """
 
 
-# ===== 统一让位优先级观测键面(键表;键名登记单一源 = 本节 +
-# 各键写点注释——判读读本节键族与停产/保留面,触发时机语义读写点)=====
-# 载体 = 策略器状态 ``cw4_counters`` 计数容器(局终快照链承载局终聚合)。
-#
-# 【停产键族】(判据退役后写点已删,生产恒缺键;读历史 cw4_counters
-# 按退役语义读,勿当在役键):
-# - shop_refresh_target_unbuyable:刷新预测门拒因(刷新时点「刷出后
-#   能否买到」不可算,判据收敛三分派);
-# - core_* 出口键族 / core_numeric_fail_closed / core_candidate_rejected:
-#   C1 单卡核心囤积规则出口键族(规则作废,锁后不换线无兑现通道);
-# - protection_hoard_hit/_no_fuel/_unaffordable:保护囤货臂出口键族
-#   (囤换线期权前提消亡,囤货臂退役);
-# - hub_option*:乙分支枢纽期权键族(hub 与候选体系重叠空心化,死链
-#   拆除——生产中零出现);
-# - kept_identity:死库存对保留因分键(dead_pair_exit_guard_kept_identity;
-#   卖出身份段退役后释放即可卖,观察位无对象);
-# - interest_round_protected_block:凑息保护档阻断观测键(凑息身份
-#   排除退役,反事实支无对象);
-# - protection_member_rejected:商店拒因标签(囤货面归属,囤货臂退役;
-#   shop_rejects 值域成员,历史行成员归并 non_line/owned);
-# - transition_hold_locked_frame:保护集持有关计数键(保护集买卖
-#   消费面全退役后无判读对象);
-# - shop_k_fallback_p2plus:K 甲臂兜底回退计数(K 目标未锁期源切换 =
-#   策略层候选快照三线并集 ∪ 配方成员;p2plus 带恒合法空集不进写支,
-#   p1_gap/p1_lock_band 两键在役);
-# - levelup_liquidate_sell 取用键族(levelup_liquidate_sell /
-#   _tier_<1..8> / _rng_tail_hit):升级凑金卖出取用计数族——备战
-#   第 4 步凑金卖出臂随凑金链整删(用户裁定 2026-10-30:不存在升级
-#   卖牌凑金,保持最大压牌库,钱够了再升),取用动作发出点退役,
-#   键族停产;
-# - levelup_stockpile_wait:商店会话升级意图出口的凑金待付窗计数
-#   (gold_short 分支唯一行为)——分支随 gold_short 臂整删停产。
-# - session_funding_sell 取用键族(session_funding_sell/_tier_<1..8>/
-#   _rng_tail_hit)与 session_funding_exhausted:会话内筹资键族——
-# 随统一获取让位评估并入统一结构退役(11 号稿 §4.0
-#   第 4 项 + 用户裁定 2026-10-30:金不足与席满同一评估,session_
-#   funding 场景行/funding 通道/专属计数整链删除),取用计数并入
-#   acquire_swap_sell 键族。
-#
-# 【保留键】(逐键核消费位后在役):
-# - shop_refresh_blocked_memory_skip:刷新负结果记忆跳过计数——金线
-#   不足置位分支在役,免费与付费同闸(写点 = mandate_v1/shop.py 记忆
-#   闸段);
-# - fuel_victim_protect_demoted:T3 同轮保留防线的转化类豁免分键词汇
-#   (cw_vocab.SELL_BENCH_CONVERT_REASONS 成员;M4 腾席被保垫件末位
-#   牺牲场景,非身份保护键——归循环防线保留清单)。
-#
-# 【新增观测键】(acquisition §6;写点 = 各卖出取用动作发出点,键值
-# 来源 = 评估器候选行 tier/rng_tail_hit 观测载荷):
-# - <take>_tier_<1..10>:各触发取用档位分布——take = 该触发的卖出
-#   计数键,值 = 被取用件统一序列排序键的档位分量;take 域 =
-#   {acquire_swap_sell, self_rescue_sell, ore_pad_sell,
-#   node_end_interest_sell}(acquire_swap_sell = mandate_v1/shop.py
-#   会话域统一获取让位评估〔阶段 3 起含原会话内筹资取用〕,其余 =
-#   mandate_v1/entry.py 备战域;levelup_liquidate_sell 已随凑金链整删、
-#   session_funding_sell 已随筹资场景退役出 take 域,停产登记见上
-#   「停产键族」节);
-# - <take>_rng_tail_hit:随机尾键命中——被取用件与池内另一件排序键
-#   去尾后全同(等价牌群内部随机定序对该取用实际生效)的取用计数
-#   (随机域判读:非等价件命中即键构造异常哨兵);
-# - node_end_interest_exempt_depleted(凑息豁免剔光帧观测键,
-# 32 号稿 §9):凑息豁免
-#   剔光帧计数——节末凑息跨档止盈后的可行池全为线内未达标成员、被
-#   豁免剔空 → 零卖出动作(该帧形态在豁免落地前不可观测;
-# 无豁免时该帧会卖出在建阵容件 → 有豁免零动作,「凑息频率
-#   略降」判读落到此形态的份额)。写点 = criteria/sell_candidates.
-#   evaluate_sell_candidates(counters 载体;消费位 = mandate_v1/
-#   entry.py 第 8 步传 cw4_counters);
-# - acquire_swap_sell / acquire_swap_declined:统一获取让位成功/拒绝
-#   (末位/扩位遇 X 放弃;含金不足语境,拦因分键 =
-#   机会清单 blocked_by 字段而非计数键);
-# - acquire_yield_*(统一获取让位评估,11 号稿 §4.0):
-#   acquire_yield_exhausted(池穷尽)/acquire_yield_restricted_skip
-#   (受限会话帧跳过)/acquire_swap_field_victim(victim = 场上件,
-#   写跨画面计划);
-# - yield_plan_* 计划变量生命周期四计数(S5-9;写点 =
-#   mandate_v1/shop.py 写端 + mandate_v1/entry.py 前置步):写入
-#   yield_plan_written / 执行 yield_plan_step(每消化一动作)/完成
-#   yield_plan_completed(序列空清槽)/执行失败 yield_plan_failed_
-#   priority_insufficient|_gold(按计划语境分键;节点戳失效 =
-#   yield_plan_stamp_mismatch)。
+# ===== 统一让位优先级观测键(载体 = 策略器状态 cw4_counters 计数容器,均为事件计数;停产键族勿当在役键)=====
+# 在役键:<take>_tier_<1..10>/<take>_rng_tail_hit(take ∈ acquire_swap_sell/self_rescue_sell/
+# ore_pad_sell/node_end_interest_sell)、acquire_swap_declined、acquire_yield_*、yield_plan_*。
 
 
 # ===== 序列化(dataclass → JSON-safe dict)=====
 
 
 def terminal_state_summary(st: dict[str, Any] | None) -> dict[str, Any]:
-    """轮「战后终态」板面计数(档案逐轮 ``terminal`` 列的单一源;纯函数)。
-
-    - 背景(w936_deploy_fill 移交①):档案逐轮 deployed/bench/equips 列取自
-      「决策帧」(``_best_decision_frame``,决策时点快照),而备战期动作执行
-      (部署/装备原子序)在决策之后的同备战期——复盘把决策帧当战后板面读 =
-      快照时序误读(实证:g_20260831_032006 r9 决策帧 4/6,实机执行后 6/6)。
-      本函数与决策帧列并列,读端一眼区分「决策时」vs「执行后」。
-    - 取值时机:输入 = 该轮决策迹流内**最晚 ts 帧**的 state(该轮备战执行后、
-      战斗前);战斗不改板面,故该帧板面 = 该轮战后终态。取帧在装配端
-      (match_archive._last_decision_frame),本函数只做计数。⚠️ 边界
-      (审计 P2-5):步进帧记录于动作执行前,异常出口收尾的轮最晚帧滞后一个
-      动作——可信度由档案逐轮 terminal_closure 区分(start_battle=执行后
-      定型 / mid_prep=执行前末观察),本函数不判收尾。
-    - 坐标系:deployed_count = state.deployed 定长槽位表占用数(None 剔除,
-      紧缩口径);bench_count = state.bench 槽位表占用数;
-      equips_worn = Σ deployed[].equips 件数(已穿上身);equips_owned =
-      state.equips 件数(list/dict 均按元素数;未穿上身 owned 池)。
-    - 输入是 serialize_state 产物 dict;缺键/非 dict 安全退化 0/空
-      (旧数据与残缺帧不炸)。
+    """轮「战后终态」板面计数(档案逐轮 terminal 列的单一源;纯函数):输入 = 该轮决策迹流内最晚 ts 帧的 state(该轮备战执行后、战斗前;战斗不改板面,故该帧板面 = 该轮战后终态)。
+    坐标系:deployed_count = state.deployed 定长槽位表占用数(None 剔除);bench_count = state.bench 槽位表占用数;
+    equips_worn = Σ deployed[].equips 件数(已穿上身);equips_owned = state.equips 件数(list/dict 均按元素数)。
+    缺键/非 dict 安全退化 0/空;异常出口收尾的轮最晚帧可能滞后一个动作,本函数不判收尾(可信度看档案逐轮 terminal_closure)。
     """
     out: dict[str, Any] = {'deployed_count': 0, 'bench_count': 0,
                            'equips_worn': 0, 'equips_owned': 0}
@@ -255,8 +140,7 @@ def terminal_state_summary(st: dict[str, Any] | None) -> dict[str, Any]:
     dep = st.get('deployed')
     if isinstance(dep, list):
         out['deployed_count'] = sum(1 for d in dep if d is not None)
-        # worn 计数下探元素内字段类型(审计 P3-6):残缺帧的 equips
-        # 可能是标量——非 list/dict 计 0(str 不得按字符数计,len(int) 不炸)。
+        # 残缺帧的 equips 可能是标量;非 list/dict 计 0,str 不按字符数计
         for d in dep:
             if d is None or not isinstance(d, dict):
                 continue
@@ -273,30 +157,9 @@ def terminal_state_summary(st: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def serialize_action(action: Action, *, card: Any = None) -> dict[str, Any]:
-    """单 Action → JSON-safe dict(带 type 标签,便于复盘识别)。
-
-    CwActionBuyCardParam 决策帧富化(观察层数据移交批,纯观测零行为):顶层平铺
-    ``char_id`` 与 ``cost``——此前买入角色只以 OCR 原名嵌在
-    ``card.name`` 里,跨流对账(spend_ledger 采购账/补给行/ BenzChar
-    char_id 侧)拿不到注册表规范名,费用也要下钻 card 嵌套。
-    - ``char_id`` = ``data.cw_chars.CHARACTERS`` 规范名(OCR 名精确
-      命中注册表才写,未命中/查询失败 = ''——诚实缺省,不猜);
-    - ``cost`` = ``ShopCard.cost`` 平铺(OCR 真值;0 = OCR 失读,
-      消费方按缺口对待,不用注册表值冒充——多源混写是 board_before
-      人次口径已付过的学费)。
-    富化只加键不改既有键:旧读端(下钻 card.* 的 query_supply/
-    query_economy)零波及,旧记录缺键 .get 兼容。
-
-    买牌参数只带槽位:``card`` = 调用方给的牌快照(上报会清掉被买的槽,快照须在
-    上报前取;动作 op 的回执这么传)。没给快照时 ``card`` 留空字典、``cost`` 记 0、
-    ``char_id`` 记空串(诚实留空,不猜)。输出键集与槽位化之前一致——
-    ``slot`` / ``expect`` 不进输出(读端按键取值,多一个键就是一处可见差异)。
-
-    行级归一 ``reason`` 键(提取键序单一源 =
-    ``ACTION_REASON_SOURCE_KEYS``):动作行统一附归因串,消费面
-    (复盘骨架/归因下钻)不必逐动作类各认各的键。接入调用点 = 本函数
-    (动作序列化唯一单点,decisions 行与执行回执载荷同源同键);
-    只加键,提取是纯读,零行为面。
+    """单 Action → JSON-safe dict(带 __type__ 标签,便于复盘识别)。
+    买牌参数顶层平铺 char_id(注册表规范名,未命中='')与 cost(OCR 真值,0=OCR 失读);slot/expect 不进输出。
+    card = 调用方给的牌快照,须在上报前取(上报会清掉被买的槽);没给则 card={}/cost=0/char_id=''。
     """
     d = _to_jsonable(action)
     d["__type__"] = type(action).__name__
@@ -317,8 +180,7 @@ def serialize_action(action: Action, *, card: Any = None) -> dict[str, Any]:
 
 
 
-# ===== 动作计划理由溯源(统一state R4;策略侧决策行动作计划
-# 逐项理由溯源,判据名持久索引)=====
+# ===== 动作计划理由溯源 =====
 
 ACTION_REASON_SOURCE_KEYS: tuple[str, ...] = (
     'reason', 'route_tag', 'auth_basis', 'convert_reason',
@@ -357,10 +219,7 @@ def action_reason_of(item: dict[str, Any]) -> str:
 
 
 def apply_action_reason(item: dict[str, Any]) -> dict[str, Any]:
-    """给序列化动作项归一附 ``reason`` 键(只加键不改既有键;原地返回)。
-
-    接入调用点 = ``serialize_action``(动作序列化唯一单点;decisions 行与
-    执行回执的 action 载荷同经此序列化,归一键随行同源)。"""
+    """给序列化动作项归一附 ``reason`` 键(只加键不改既有键;原地返回)。"""
     item['reason'] = action_reason_of(item)
     return item
 
@@ -377,196 +236,93 @@ class DecisionTrace:
     difficulty: str = ""                          # A1..A8(调用方传)
     round_num: int = 0                            # 位面内轮次
     plane: int = 0
-    state: dict[str, Any] = field(default_factory=dict)        # 决策时点 state 快照(状态容器(GameState)期 = serialize_state 产物,full_state_snapshot 形状;状态收敛批前的历史行 = 旧帧序列化形状,读端按 dict 宽容分型)
+    state: dict[str, Any] = field(default_factory=dict)  # 决策时点 state 快照(serialize_state 产物,full_state_snapshot 形状;历史行 = 旧帧形状,读端按 dict 宽容分型)
     target_comp: str = ""                         # 选中的 target 阵容名
     candidate_scores: dict[str, float] = field(default_factory=dict)  # {comp_name: comp_score}
     eval_breakdown: dict[str, float] = field(default_factory=dict)    # target 阵容的特征分解
     actions: list[dict[str, Any]] = field(default_factory=list)       # action plan(每项带 __type__)
-    hp: int | None = 0                            # 决策时 HP(冗余于 state,便于快速筛;r1 备战帧读失败=None 诚实未知——r1 血量固定但不恒 100,默认 100 兜底在 r1 是错误值,写入口径见 recorder.record_decision)
-    hp_readable: bool = True                      # hp 值来源可读位(True 可信度等同真读:①真读=OCR 备战 HP 区;②结算=结算屏经新鲜度门;False=读不到,:hp=None 即无真值帧(沿用帧例外),100 兜底已废止)
+    hp: int | None = 0  # 决策时 HP(r1 备战帧读失败=None;r1 血量不恒 100,拿 100 兜底是错的,写入口径见 recorder.record_decision)
+    hp_readable: bool = True  # False=读不到(hp=None 即无真值帧,100 兜底已废止);True=真读(OCR 备战 HP 区/结算屏新鲜度门)
     gold: int = 0                                 # 决策时 gold(冗余,便于 gold 轨迹)
     gold_readable: bool = True                    # gold 真读到?(cw_screen_prep「gold 不可信」日志升级为字段,对齐 hp_readable)
-    level_readable: bool = True                   # level 真读到?(对齐 hp_readable;False=纯 _expected_level 启发式兜底帧——「兜底 4」与「真读 4」判读可分;旧档案缺省 True=按现有判读处理)
+    level_readable: bool = True  # False=纯 _expected_level 启发式兜底帧(与真读可分);旧档案缺省 True
     # —— live 观测扩容(strategy/05_observation;全部可选,回放/影子对齐)——
     active_strategies: list[str] = field(default_factory=list)   # 持卡(台账/效果解回放)
-    # 商店波未买牌拒因串({牌名: 拒因};生产端 = cw4/shop.shop_unbought_
-    # reasons,旧行缺省空 dict)。值域闭集单一源 = 生产端 docstring;
-    # 统一让位优先级退役标签(protection_member_rejected/
-    # hub_option/core_candidate_rejected)停写,历史行按退役语义读
-    # (成员归并 non_line/owned 面,退役登记 = 上方键表节停产键族)。
+    # 商店波未买牌拒因串({牌名: 拒因};旧行缺省空 dict)。
+    # protection_member_rejected/hub_option/core_candidate_rejected 已停写,历史行按退役语义读。
     shop_rejects: dict[str, str] = field(default_factory=dict)
-    refresh_trigger: dict[str, int] = field(default_factory=dict)  # 刷新触发源分键({reason: 次数};生产端=recorder 自决策行 actions 统计(sim 账本行同名键同语义),'' 归 other 桶;旧行缺省空 dict)
+    refresh_trigger: dict[str, int] = field(default_factory=dict)  # 刷新触发源分键({reason: 次数};'' 归 other 桶,旧行缺省空 dict)
     dp_posture: dict[str, Any] = field(default_factory=dict)     # 影子 DP 姿态(tag/level_up/refresh_budget/v)
-    # (ledger_fingerprint 台账指纹已停用——写端恒缺键、
-    #  全域零读端;旧语料行该键按缺键读,schema 兼容。)
-    # —— r101 session 态快照(redesign/102 前提改造:回放 harness/快照回归库需要完整
-    # 决策输入;缺这些,单帧重放 plan 会系统性偏差——session 态决定 decision_target
-    # 走哪条路线/攒利息门/定型判定)。全可选,旧记录缺省 None 不破坏 schema。
+    # —— session 态快照(回放/快照回归需要完整决策输入)——
     sess_dual_track: bool | None = None           # 双轨期(定型与否)
-    sess_drought: int | None = None               # (原 target_drought 断供计数;写端已停用,恒缺键,旧语料兼容读)
-    # (sess_pivot_cooldown 已停用;旧语料该键经
-    #  extra.get 读缺省 None,schema 兼容)
+    sess_drought: int | None = None  # 写端已停用,恒缺键;旧语料兼容读
     sess_commit_scores: dict[str, float] = field(default_factory=dict)  # CommitSignals 累积分
     sess_active_env: str = ""                     # 已选投资环境(portal 偏置源)
-    # —— 策略 v2(LineStrategy)字段(遥测扩展:
-    # 模式/终局阵容已锁定/桥——AB 交叉核对与三层置信的数据源)——
+    # —— 策略 v2(LineStrategy)字段 ——
     strategy_id: str = ""                          # 本局策略 id(B2:分组键)
-    ev_arm: str = ""                               # 分支位(R1-1:skeleton_only/full;仅 mandate_v1 写,legacy 恒空——判栈二元组 (strategy_id, ev_arm) 第二维)
+    ev_arm: str = ""  # 分支位 skeleton_only/full;仅 mandate_v1 写,legacy 恒空(判栈 (strategy_id, ev_arm) 第二维)
     v2_mode: str = ""                             # economy/war(滞回当前模式)
     v2_locked_line: str = ""                      # 锁定线 id(""=未锁)
     v2_bridge: str = ""                           # 当前桥线 id(""=无)
-    # (sess_v2_state v2 相位机元组已随 v2 机制停用删除——生产写端
-    #  v2_state 恒 None、全域零读端;旧语料行
-    #  该键按缺键读 None,schema 兼容。)
-    # —— 迁移审计/相位影子观测(经济循环总模型步①;零消费):
-    # phase(v2 相位机停用,无写端恒缺省)/form_ok(sim71 批死镜像处置后
-    # 写端 = write_shop_mirrors 接 readiness_form_ok 板面现读;旧记录
-    # 均为停用恒 False)。可选,旧记录缺省不破坏 schema。
+    # phase 已无写端恒缺省;form_ok 写端 = write_shop_mirrors 接 readiness_form_ok 板面现读,
+    # 旧记录恒 False。
     phase: str = ""
     form_ok: bool = False
-    # 已停用字段(历史数据只读):form_score 旧口径(min(2, engines+
-    # 0.3×frac)/2 连续量)在决策关键帧恒常数零方差、预测力为零,
-    # 已由 b_t 替代披露;新写端不再写,读历史账本仍取到原值。
+    # form_score 已停用不再写(由 b_t 替代披露);读历史账本仍取到原值。
     form_score: float = 0.0
-    # B_t 板面目标线支撑计数(form_score 替代披露口径;kernel
-    # cw_deploy_logic.board_target_line_weight 单一源,禁第二实现)。
-    # 纯遥测观测面,不进判据(纯遥测口径延续);旧记录缺省 0。
+    # B_t 板面目标线支撑计数(form_score 的替代披露);纯遥测观测面,不进判据。
     b_t: int = 0
-    # 成型停手态(层2 写;检查器豁免/判读基准点)——补挂
-    # DecisionTrace 字段:shop/cw_screen_prep 均已在 extra 传
-    # 'formed_stop',但 recorder 映射缺失导致该键被静默丢弃
-    # (recorder 映射缺口已补;旧记录缺省 False)
+    # 成型停手态(层 2 写;检查器豁免/判读基准点)。
     formed_stop: bool = False
-    # —— 迁移审计/授权依据 trace(经济循环总模型步②「切授权」):
-    # dp_posture=当轮 DP 日程表姿态 tag(存息/升级/D 预算;""=查询
-    # 失败/default 栈)。EV 放行值在 decisions 行 log 的 ev_auth 键
-    # (arbiter 执行 log)。可选,旧记录缺省不破坏 schema。
+    # dp_posture = 当轮 DP 日程表姿态 tag(存息/升级/D 预算;""=查询失败/default 栈)。
+    # EV 放行值在 decisions 行 log 的 ev_auth 键。
     dp_posture: str = ""
-    # ↺:扑满节点识别(过热局 reward 帧;②b 观测/实机建档
-    # 数据面——识别≠深花授权)。可选,旧记录缺省 False。
+    # 扑满节点识别(过热局 reward 帧;识别 ≠ 深花授权)。
     piggy_reward: bool = False
-    # —— 迁移审计v3 意向状态(cw_intention.IntentionState 全量序列化;
-    # 后 v2_locked_line/v2_mode 恒空,锁定真值在此)——
-    # None=无意向状态机(default 栈);dict 且 phase='unlocked'=有意向
-    # 未锁;phase='locked' 时 locked_comp=锁定目标(COMP_LIBRARY 套名)。
-    # 可选,旧记录缺省 None 不破坏 schema。
+    # v3 意向状态(IntentionState 全量序列化);v2_locked_line/v2_mode 恒空,锁定真值在此。
+    # None=无意向状态机;phase='locked' 时 locked_comp=锁定目标(COMP_LIBRARY 套名)。
     v3_intention: dict[str, Any] | None = None
-    # —— `w224_handoff/`/P2 承接快照(纯观测;plane>=2 本位面首帧
-    # decide_prep 入口算一次的七维向量+派生档位,decision_v2.handoff.
-    # HandoffSnapshot.as_dict)。None=未进 P2/旧记录;仅 P2 首轮行非空。
+    # P2 承接快照:plane>=2 本位面首帧 decide_prep 入口算一次(HandoffSnapshot.as_dict)。
+    # None=未进 P2/旧记录;仅 P2 首轮行非空。
     handoff: dict[str, Any] | None = None
-    # —— 过渡方向平铺观测(判读上游;键名 sess_p1_pair 沿用历史遥测面)——
-    # 取值 = 本 record 调用时点的过渡层方向(过渡锁定条目名,次选候选首位
-    # 条目名),与 cw_intention transition_locked/transition_candidates 同源;
-    # ''=空窗/未锁/无意向状态机。平铺目的是 P1 备战步进行(decisions 行)
-    # 不用解析嵌套 v3_intention 即可读方向产物。可选,旧记录缺省 '' 不破坏
-    # schema。(旧配方对/体系键 '+' 拼接写源已随配方决策层退役。)
+    # 过渡方向平铺观测:取值 = 本 record 调用时点的过渡层方向(过渡锁定条目名,次选候选首位条目名);
+    # ''=空窗/未锁/无意向状态机。平铺让 decisions 行不用解析嵌套 v3_intention 就能读方向。
     sess_p1_pair: str = ""
 
-    # —— `w603_telemetry_wiring/` 披露键序列化(末窗降格触发面/经验账本)——
-    # session 披露键此前「有写点、无遥测落盘」(decisions.jsonl 全文检索
-    # 零命中,判读盲区)。接出点=recorder 统一自 _CTX_MATCH_REF 的 session 取
-    # (shop.py 的 extra 通道不动;record_outcome 板深快照同款模块槽先例)。
-    # None/缺省 = 无 match 注册(离线/测试)或取值失败,旧 schema 不破坏。
-    # 血预算停手·终止分支决策位。⚠️ 与旧 sim 账本行键 terminal_release
-    # 同名不同体(该账本已停用):本 schema 字段 = recorder
-    # 侧实机透传位,写入面已接回 terminal_release_bit 单一源(recorder.py;
-    # 原判据载体 sim/checks/segments.terminal_release_bit 随引擎停用,
-    # 设计出处 = v2 设计 §5.1 R4)。读实机豁免位读本字段。
+    # 血预算停手·终止分支决策位(读实机豁免位读本字段);⚠️ 与旧 sim 账本行键 terminal_release
+    # 同名不同体。None/缺省 = 无 match 注册(离线/测试)或取值失败。
     sess_terminal_release: bool | None = None
-    # P1-a 末窗支出降格触发面:取值=本 record 调用时点按 state +
-    # DEFAULT_REGISTRY + match session(标志位含位面内触发标志)
-    # 现算(生产 DecisionV2Strategy 缺省即 DEFAULT_REGISTRY;sim A/B
-    # 注入分支行不带此语义保证,判读按 strategy_id 分栈)。None=现算失败/
-    # 依赖缺失。
+    # P1-a 末窗支出降格触发面:本 record 调用时点现算;sim A/B 注入行不带此语义保证,判读按
+    # strategy_id 分栈。None=现算失败/依赖缺失。
     p1_downgrade_active: bool | None = None
-    # —— `w611_econ_cycle/` 储备/义务披露(经济循环总模型;实机验证队列
-    # 「死时带金/闲置金」判读的帧级数据源;接出点同 `w603_telemetry_wiring/` 汇点)——
-    # None/缺省 = 无 match 注册或 decide_prep 未跑(离线/测试/default 栈)。
-    # 储备线 R*(=保利利息线 saturation_line;原「利息线+窗口排程升级费」
-    # 的排程升级分量已随排程升级接缝删除;strategy_state_of(session).v3_reserve_cap 透传)。
+    # 储备/义务披露。None/缺省 = 无 match 注册或 decide_prep 未跑(离线/测试/default 栈)。
+    # 储备线 R* = 保利利息线 saturation_line(strategy_state_of(session).v3_reserve_cap 透传)。
     sess_reserve_cap: int | None = None
     # 富余 (g−R*)+(义务压力原料;闲置金判据=本字段的帧均值)。
     sess_reserve_overflow: int | None = None
     # 当轮 release 义务预算(金;0=无 release 帧或零预算结转帧)。
     sess_release_budget: int | None = None
-    # 义务来源(''/'flip'/'third_path'/'reserve_admission'/
-    # 'must_spend';'must_spend'=富余帧写点新增值域——shop 富余段段
-    # 帧内 last-wins,轮界清零在披露键戳(写端 = economy_cycle.
-    # disclose_budget)。现役 mandate_v1
-    # 只产 ''/'must_spend',其余值为历史来源,存量数据按旧口径读)。
+    # 义务来源:''/'flip'/'third_path'/'reserve_admission'/'must_spend'。
+    # 现役 mandate_v1 只产 ''/'must_spend',其余值为历史来源。
     sess_release_reason: str | None = None
-    # 当轮 release 帧实际消费(金;strategy_state_of(session).v3_release_spent 透传,每轮
-    # 入口清零,清零承载 = 策略状态 v3_disclosure_key 键戳)。
-    # 口径(收窄申报):首版只计**刷新实花**(记账位 =
-    # cw_screen_shop 执行回执位 accrue_release_spent;决策帧值 = 轮内截至采样时点累计)——
-    # 买牌/升级是否计入「全渠道义务实花」在 mandate_v1 语义下未经证明,
-    # 裁决前收窄防虚高(宁窄勿虚)。
-    # 开分支判据②的「实花面分项账」数据源:富余段刷新实花按本字段计,
-    # sess_release_budget 记账面(预算许可)不作兑现证据。
-    # (判读注:本注释原文枚举的「危机帧兑换」消费面已随 hp 判据族删除删除——
-    #  危机释放通道不在产,字段现役消费面 = 富余段刷新实花披露;存量数据按
-    #  写端口径读,注释仅作历史判读依据。)
+    # 当轮 release 实际消费(金):只计刷新实花,买牌/升级不计;每轮入口清零,
+    # 决策帧值 = 轮内截至采样时点累计。
     sess_release_spent: int | None = None
-    # (位面 2 支出授权历史字段 sess_p2_auth_intercept/sess_p2_auth_water
-    #  已删(已定案清理链收尾:写端早已停用,全域零读端);
-    #  旧语料行该两键按缺键读 None,schema 兼容。)
-    # (支出门·买侧收门拒因枚举计数键已停用——旧方案清退批,
-    # 旧键名见清查报告 OLD_MIX_AUDIT §1.3;存量 runs.jsonl 判读脚本按
-    #  缺键读 None。)
-    # 预算-回执契约·对账门声明(预注册判据;
-    # strategy_state_of(session).v3_posture_unfulfilled 透传):{auth_id, channel, reason,
-    # channels, action}——授权未兑现帧的显式归档(reason=四枚举
-    # no_premise/no_channel/no_candidate/no_budget;action=allocator/
-    # crisis_release/downgrade)。None=无未兑现帧/开关关/无 match 注册。
-    # 开分支判读主判据「授权未兑现帧占比」的数据源(判前预注册
-    # 预注册判据档案已失)。
+    # 授权未兑现帧的显式归档:{auth_id, channel, reason, channels, action};
+    # reason ∈ no_premise/no_channel/no_candidate/no_budget,action ∈ allocator/
+    # crisis_release/downgrade。None=无未兑现帧/开关关/无 match 注册。
     posture_unfulfilled: dict[str, Any] | None = None
-    # (sess_pv_bench_block 已停用;存量 runs.jsonl
-    #  判读脚本如遇旧键按历史台账读,新数据不再写。)
-    # —— R-A  方向重估决策面观测(纯观测零行为;设计=.debug/temp/
-    # currency_war/w919_ra_obs/DESIGN.md 采集点2,方向供给感知)——
-    # 适用范围=plane==1 ∧ 有意向状态机;P2+ 方向=locked_comp 已由 v3_intention
-    # 嵌套行携带不重复平铺。缺省 None=无意向/采集失败/旧记录(不破坏 schema)。
-    # (方向重估三观测键(sess_dir_candidate/switch/supply_drought)的
-    #  写入面已停用——旧方案清退批,清查报告
-    # OLD_MIX_AUDIT §1.3;字段按历史数据只读口径保留,新数据恒 None)
-    # 补给轮决策行采集(观察层数据移交批):补给节点选卡确认后的合成
-    # 决策帧(extra.phase='supply_pick')携带的选定快照——
-    # {char, equip, has_diamond, refresh_left, options:[{char,equip,has_diamond}...],
-    # n_options}(布尔键
-    # refreshed 随计数闸停用——历史行该键按只读口径保留,判读端 .get
-    # 容忍;新行携 refresh_left = 状态容器 supply_refresh_left 现值快照,
-    # 可 None=未观察,供读端按剩余分型;无「本局初始授予数」基线,布尔
-    # 不可由 left 等价导出,故改携带而非推导)。None=非补给帧/兜底点卡
-    # 路径(决策帧照写,读端按 None 分型)。此前决策行只有空壳快照,
-    # 「补给选了什么/牌面给了什么」要等 outcomes 合成行 join 才可读;
-    # 平铺进决策行后单行自足。可选末尾追加字段,旧记录缺省 None 不破坏
-    # schema。
+    # 补给节点选卡确认后的合成决策帧(extra.phase='supply_pick')携带的选定快照:
+    # {char, equip, has_diamond, refresh_left, options:[{char,equip,has_diamond}...], n_options}。
+    # refresh_left 可 None=未观察;字段 None=非补给帧/兜底点卡路径。
     supply_pick: dict[str, Any] | None = None
-    # —— 决策时点挂起期望态快照(期望态 infra 遥测批;**写入端已随
-    # 两态制停用**:expected_state 条目表拆除,新数据恒 None——
-    # 字段按历史数据只读口径保留,旧行读端分型不变)——
-    # 历史快照语义 = record 调用时点执行侧期望态载体(已停用)的
-    # 未确认条目摘要 [{path, value, produced_by, at_round, kind}]。读端三态:
-    # 旧行无此键 = 迁移前数据(不修复);旧行 [] = 无挂起期望;旧行非空 =
-    # 决策基于含期望推进值的画面。可选末尾追加字段,旧记录缺省 None 不破坏
-    # schema。
+    # 写入端已停用,新数据恒 None。历史语义 = 未确认期望条目摘要
+    # [{path, value, produced_by, at_round, kind}];旧行无键=迁移前数据,[]=无挂起期望,
+    # 非空=决策基于含期望推进值的画面。
     expected_paths: list[dict[str, Any]] | None = None
-    # —— 统一state R4 策略侧遥测演进(策略侧 state_ref 版本钉;
-    # 返工方案 A 钉读点 = 决策读取完成时点)——
-    # 决策行关联流程侧账本版本钉:``state_ref = '{run_id}#{v}'``,v =
-    # 「决策读取完成时点」的 ``kernel.cw_game_state.game_state_of(session)
-    # .current_version``(读口:读不写、不占版本)。捕获时点 = 段入口观察
-    # 完成处(决策开始依据该 state 版本计算),由调用方捕获经
-    # ``record_decision(state_ref_version=)`` 传入落钉——观察完成与行落盘
-    # 之间段内动作回执会推进版本,钉值不得漂移到落盘时点(关联
-    # 序:决策行钉版本 ≤ 其动作的落地行版本;观察与落盘间零写入交错的
-    # 调用点,recorder 入口现读等价)。回溯语义 = 直接读该 run 记录流中
-    # v 行的 state 字段(行行自足,零重放);行缺失(清理淘汰/崩溃丢失窗/
-    # 影子关)= unverified,不猜。'' = 无 match 注册(离线/测试)或读取
-    # 失败——诚实缺省。可选末尾追加字段,旧记录缺省 '' 不破坏 schema
-    # (判读读面宽容)。
+    # state 版本钉:state_ref = '{run_id}#{v}',v = 决策读取完成时点的 game_state_of(session).current_version;
+    # 观察与落盘之间段内动作回执会推进版本,钉值不得漂移到落盘时点(经 record_decision(state_ref_version=) 传入)。
+    # ''=无 match 注册(离线/测试)或读取失败;行缺失 = unverified,不猜。
     state_ref: str = ""
 
 
@@ -589,73 +345,41 @@ class OutcomeRecord:
     killed: bool | None = None
     progress_delta: int | None = None   # 结算屏「挑战进度 ±N」(胜负+扣血真值,输轮也记)
     streak: int | None = None           # 连胜/连败带符号(r68:RoundOutcome 有此字段但序列化丢弃 → 补)
-    # —— 结算三项遥测(结算 OCR 面遥测字段;镜像 cw_performance.RoundOutcome 同名字段)——
-    # progress_fill_ratio:挑战进度条填充率 [0,1](幅度绝对值;±N 在 progress_delta);
-    # damage_base/damage_unfinished_progress:掉血说明 tooltip 两分量(tooltip 进页瞬态,
-    # miss=None=删失显式可辨);damage_breakdown_visible:tooltip 在场与否(区分
-    # 「不在场」vs「在场解析失败」)。旧记录缺字段,读取端 .get 容忍。
+    # 结算 OCR 遥测:progress_fill_ratio = 进度条填充率 [0,1](±N 在 progress_delta);
+    # damage_base/damage_unfinished_progress = 掉血 tooltip 两分量,None=删失;
+    # damage_breakdown_visible = tooltip 在场与否(区分不在场 vs 在场解析失败)。
     progress_fill_ratio: float | None = None
     damage_base: int | None = None
     damage_unfinished_progress: int | None = None
     damage_breakdown_visible: bool = False
-    # —— 补链:tooltip 第三行「长线作战」战斗回血分量(恒 ≥0,
-    # 实机常量 +2/场,口述+连胜轨迹实证)。此前解析器已读但本 schema
-    # 缺字段 → 静默丢弃,L_node 判读「tooltip 幅度 = hp 链差 + 2」偏移只能靠
-    # 猜。补齐后偏移可直接从行内验证:链差(净变化)= 掉血两分量 + heal_longline。
-    # 可选字段追加(关键字序列化,位置无关),旧记录缺省 None 不破坏 schema
-    # (读取端 .get 容忍)。
+    # tooltip 第三行「长线作战」回血分量(恒 ≥0,实机常量 +2/场)。
+    # 链差(净变化)= 掉血两分量 + heal_longline。
     heal_longline: int | None = None
-    # 遭遇选档观测扩字段(与 cw_performance.RoundOutcome 同 schema;难度快照
-    # live 位为门,遭遇行随读点已定案两变体)
+    # 遭遇选档观测扩字段(与 cw_performance.RoundOutcome 同 schema)。
     difficulty_node: float | None = None
     encounter_tier: int | None = None
-    # —— r339 板深快照(板深→胜率模型校准数据源;复盘发现 sim
-    # 天花板 8%>=60 vs 实机 3/3 达标的矛盾根因=模型缺板深机制,
-    # 而逐轮板面×掉血对就是拟合数据):战前板面+上阵深度。
-    # board_before 语义(match archive 二期③④文档化):{阵营: 人次}——
-    # **不是板深**。多标签角色在每个命中阵营各计 1,Σ人数 ≥ 实际在场数;
-    # 板深粗代理 = Σ人数(下界),精确在场数 = state.deployed 占用数
-    # (decisions 帧)。读端拿它做板深校准时按人次口径降权
-    # (telemetry-reading「已知缺口」同一判据)。
+    # 战前板面+上阵深度(board_before 是 {阵营: 人次} 口径,不是板深):
+    # 多标签角色在每个命中阵营各计 1,Σ人数 ≥ 实际在场数;板深粗代理 = Σ人数(下界),
+    # 精确在场数 = decisions 帧 state.deployed 占用数。
     board_before: dict[str, int] = field(default_factory=dict)   # 战前 {阵营:人数}
     bench_count: int = 0               # 战前 bench 数(板深第二维;占用数口径)
-    # —— 迁移审计(行来源标记,镜像 RunSummary.source/惯例):''=结算屏真值行;
-    # 'recovered'=relaunch 残留结算屏(启动宽限内首见,round_num 已按屏面「X-Y」
-    # 尽力校正,训练侧可剔);'synthetic_supply'=补给节点合成行(无结算屏节点的
-    # 遥测补行,hp 用 last_state 快照非屏面真值)。
+    # 行来源标记:''=结算屏真值行;'recovered'=relaunch 残留结算屏(round_num 已按屏面「X-Y」尽力校正,
+    # 训练侧可剔);'synthetic_supply'=补给节点合成行(hp 用 last_state 快照,非屏面真值)。
     source: str = ""
-    # —— 迁移审计boss 身份采集(迁移审计数据缺口补齐)——
-    # 位面序 boss 全量快照(3 元素保位;None=简报源未读得——实采源恒全识别,
-    # 识别失败响亮暴露不留 None,**保位勿滤**:滤掉会让后续位面名字左移错位,
-    # 迁移审计)。
-    # boss Δ 双峰归因的数据源(迁移审计结论④:schema 无 boss 身份→不可分层)。
-    # 记录时点快照,行间可能因实采进度而异;旧记录无此字段(读取端 .get 容忍)。
+    # 位面序 boss 快照(3 元素保位;None=简报源未读得)。保位勿滤:滤掉会让后续位面名字左移错位。
+    # 旧记录无此字段(读取端 .get 容忍)。
     boss_names: list[str | None] | None = None
-    # 本局职级(A1..A8;session.selected_difficulty 快照,迁移审计难度分层缺口)。
-    # ''=未采/旧记录缺字段。
+    # 本局职级(A1..A8;session.selected_difficulty 快照)。''=未采/旧记录缺字段。
     selected_difficulty: str = ""
-    # 简报词缀(session.briefing_affixes 快照,迁移审计affix 分层缺口)。空=未采。
+    # 简报词缀(session.briefing_affixes 快照)。空=未采。
     enemy_affixes: list[str] = field(default_factory=list)
-    # —— 迁移审计补给选择快照(仅 source='synthetic_supply' 行携带):补给节点选定+
-    # 确认时的 {char, equip, has_diamond, refresh_left, gold}——choices/效果归因数据源
-    # (治疗/装备生效判读原无法挂回补给轮;rounds 视图 P1 r5 全缺的语义补齐)。
-    # refresh_left=该次确认时点状态容器 supply_refresh_left 现值快照(可 None=未观察;
-    # 布尔键 refreshed 已停用,
-    # 历史行 refreshed 按只读口径保留,读端 .get 容忍);
-    # gold=完成时点 last_state.gold(gold_readable=False 缺省不写,不冒认真值)。
-    #options=[{char,equip,has_diamond}...] + n_options=实际识别列数
-    # (动态探测,通常 4/augment 3-5,逐列内容不假定结构;漏读审计与交叉核对源)。
-    # dict 键缺失容忍(兜底点卡路径无 options → 只有 gold);None=非补给行/旧记录。
+    # 补给选择快照(仅 source='synthetic_supply' 行携带):
+    # {char, equip, has_diamond, refresh_left, gold, options, n_options=实际识别列数}。
+    # refresh_left 可 None=未观察;gold_readable=False 时不写 gold;None=非补给行/旧记录。
     supply_pick: dict[str, Any] | None = None
-    # —— 收尾终局行标记(实机末轮 outcome 采集补全):''=普通结算行
-    # (屏面真值/'recovered'/'synthetic_supply');'stopped'/'abandoned'=
-    # 对局收尾终局行(对局循环中止收尾时补写,写点 = cw_loop._write_terminal_
-    # outcome_row)。终局行 killed 语义切换为**对局级**:False = 对局终了时
-    # 通关击杀未达成(中止局可证未通关,权威口径可判),**不是该轮
-    # 战斗结算**(该轮战斗可能根本未打完);hp_after 恒 None、hp_confidence
-    # 恒 0.0(不发任何 hp/战斗真值——Δ池配对按 hp_after=None 前置剔除、
-    # hp 步进链按可信门退出,零新过滤)。可选字段追加(关键字序列化,位置
-    # 无关),旧记录缺省 '' 不破坏 schema(读取端 .get 容忍)。
+    # 收尾终局行标记:''=普通结算行;'stopped'/'abandoned'=对局收尾终局行(对局循环中止收尾时补写)。
+    # 终局行 killed 为对局级语义:False=对局终了时通关击杀未达成,不是该轮战斗结算;
+    # 且 hp_after 恒 None、hp_confidence 恒 0.0。
     match_result: str = ""
 
 
@@ -667,7 +391,7 @@ class RunSummary:
     ts: str = ""
     run_id: str = ""
     difficulty: str = ""
-    result: str = ""                # "win" / "loss" / "abandoned" / "stopped"(迁移审计:停止路径)
+    result: str = ""  # "win" / "loss" / "abandoned" / "stopped"
     plane_reached: int = 0          # 到达的最高位面
     rounds_survived: int = 0
     final_hp: int = 0
@@ -678,12 +402,10 @@ class RunSummary:
     # —— live 观测扩容(strategy/05_observation)——
     death_window: str = ""          # 39 号免费窗口登记:""=竞争局 / "must_die" / "free"(局终判定)
     strategies_held: list[str] = field(default_factory=list)   # 终局持卡(台账回放)
-    # —— (F2):行来源标记。''=正常终局/stop 路径写;'recovered'=
-    # 兜底回填(从 outcomes/decisions 重算,盖 FAIL/崩溃/重启杀局路径)。
+    # 行来源标记:''=正常终局/stop 路径写;'recovered'=兜底回填(从 outcomes/decisions 重算)。
     source: str = ""
-    # —— 策略版本戳(match archive 二期②):本段 run 实际跑的代码版本,
-    # recorder.record_run_summary 写入时点打戳(单一源=telemetry/version_stamp;
-    # 装配端只透传不重算)。''=未采/旧记录(消费端读空 = 版本未知,不猜)。
+    # 策略版本戳:本段 run 实际跑的代码版本,record_run_summary 写入时点打戳。
+    # ''=未采/旧记录,读空 = 版本未知,不猜。
     code_commit: str = ""
     registry_fingerprint: str = ""
 
@@ -691,11 +413,8 @@ class RunSummary:
 
 @dataclass
 class ExecEvent:
-    """执行事件 schema(停用流的保留槽)。
-
-    exec_events 流写入端已停用——发出语义下动作 op 无成败知识,动作失败
-    可见性归 journal(停用申报住地:telemetry/recorder.py 模块头注)。
-    字段表保留供后续恢复写入端时复用,现役零生产者。
+    """执行事件 schema。exec_events 流写入端已停用(动作失败可见性归 journal),现役零生产者;
+    字段表保留供后续恢复写入端时复用。
     """
     ts: str = ""
     run_id: str = ""
@@ -710,41 +429,26 @@ class ExecEvent:
 
 @dataclass
 class ExogenousEvent:
-    """外生事件(exogenous.jsonl;22 号预案触发频率 + 31 号 journal 外生族)。
-
-    节点类型转换/弹窗/简报/高利害条件触发——预案层的 trigger 频率统计与
-    journal 常开的语料基础。
-    """
+    """外生事件(exogenous.jsonl):节点类型转换/弹窗/简报/高利害条件触发。"""
     ts: str = ""
     run_id: str = ""
     round_num: int = 0
     kind: str = ""                  # node_enter/popup/briefing/event_choice/level_up(收敛到
-    # 有生产者的值,git 历史):前三种见 22/31 号预案;event_choice(迁移审计,遥测审计 G1)=
-    # overlay 选项选择族(遭遇/策划/武装箱选卡等)统一 kind;
-    # sell_income(迁移审计,遥测审计 G2)= 卖牌执行点实收回金(shop.py CwActionSellBenchParam
-    # 执行分支,执行前后 gold 差——decisions 行的 actions 是执行前快照,
-    # 实际回金只有执行点可知)。event_choice/sell_income 的结构化载荷在 choice
-    # (detail 只放一行人读摘要);hp_pay= 血购执行回执
-    # (prep_actions.record_hp_pay_event 两通道共用写点,粒度=击数),载荷在
-    # choice:{plane/round_num/currency/hp_delta/mode/clicks/basis='modeled'};
-    # **遥测禁入决策输入**(隔离申报)。
+    # 有生产者的值,其余见 git 历史):event_choice=overlay 选项选择族(遭遇/策划/武装箱选卡等);
+    # sell_income=卖牌执行点实收回金(执行前后 gold 差;decisions 行 actions 是执行前快照);
+    # hp_pay=血购执行回执(粒度=击数),载荷均在 choice。遥测禁入决策输入。
     detail: str = ""
     state_snapshot: dict[str, Any] = field(default_factory=dict)   # 触发时的关键字段(hp/gold/bench…)
-    choice: dict[str, Any] | None = None   # 结构化载荷(迁移审计event_choice:{event/options/
+    choice: dict[str, Any] | None = None  # 结构化载荷:event_choice={event/options/n_options/pick_idx/reason};sell_income={slot/char/gold_delta}
 
-    # n_options/pick_idx/reason};迁移审计sell_income:{slot/char/gold_delta})。
     # 旧记录与其它 kind 恒 None(缺省兼容)。
 
 
 @dataclass
 class SpendUnitRecord:
-    """购买单元账框架行(spend_ledger.jsonl;`w494_spend_ledger/`,纯观测)。
-
-    一个购买单元(开店→买牌/升级/刷新→关店);本行只记
-    director 执行边界的**单元框架事实**(边界/耗时/执行结果),plan 动作清单
-    与金真值不在此复制——它们已在 decisions.jsonl(shop plan 行)与
-    obs_conflicts.jsonl(gold_delta 冲突行),读端 query_spend_ledger join 三流
-    成账(单一源,不建第二套金读数)。
+    """购买单元账框架行(spend_ledger.jsonl;纯观测)。一个购买单元 = 开店→买牌/升级/刷新→关店;
+    本行只记 director 执行边界的单元框架事实(边界/耗时/执行结果),plan 动作清单与金真值不在此复制
+    ——它们已在 decisions.jsonl(shop plan 行)与 obs_conflicts.jsonl(gold_delta 冲突行),读端 query_spend_ledger join 三流成账。
     """
     schema_version: int = SCHEMA_VERSION
     ts: str = ""
@@ -756,24 +460,20 @@ class SpendUnitRecord:
     progressed: bool = False        # executor.execute 的进展判定
     duration_s: float = 0.0         # execute 耗时(秒)
     detail: str = ""                # execute detail(截断;执行失败原因的下钻入口)
-    # gold_before = 单元开时点 director 观察 gold。F2:director 时点店关,gold
-    # 恒不可信——诚实记录不冒充真值,只作辅助交叉核对;trusted 恒 False 是常态而非异常。
+    # gold_before = 单元开时点 director 观察 gold;该时点店已关,金恒不可信,只作辅助交叉核对,
+    # trusted 恒 False 是常态而非异常。
     gold_before: int | None = None
     gold_before_trusted: bool = False
-    # gold_close = 关店实读金,真值唯一来源是 shop.py 关店交叉核对点 read_gold
-    #(经 ``set_unit_gold_close`` 暂存、单元关闭落账时消费填充;读失败=None,
-    # 读端分类器记 unknown 不猜)。
+    # gold_close = 关店实读金,经 set_unit_gold_close 暂存、单元关闭落账时消费填充;
+    # 读失败=None,读端分类器记 unknown 不猜。
     gold_close: int | None = None
     gold_close_trusted: bool = False
-    # 执行侧「计划≠尝试」可见化(读端 join 面保留,现无生产
-    # 写入端,恒缺省 False)。
+    # 现无生产写入端,恒缺省 False。
     plan_truncated: bool = False     # True=plan 里有动作未尝试(至终结动作截断丢弃)——口径差非执行失败
     refresh_skipped: str | None = None  # 刷新被跳过的原因(数据行已登记取值含 'max_cap',读端兼容;现无生产写入端);None=未跳过
     refresh_attempted: bool = False  # 本单元内至少点击过一次刷新
     # 刷新点击后牌面是否已变(两帧一致门+牌名集交叉核对);None=未尝试/不可判。
-    # 现无生产写入端:唯一消费(失配告警 free_refresh_proc 豁免判定输入)随
-    # proc 通道停用,函数本体 refresh_board_changed_of 已删(退役申报
-    # grep 定夺);字段保留读存量行。
+    # 现无生产写入端,字段保留读存量行。
     refresh_board_changed: bool | None = None
 
 
