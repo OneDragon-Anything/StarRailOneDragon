@@ -77,6 +77,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from sr_od.application.currency_war.kernel.cw_game_state import MCP_ACTOR_SUFFIX
 from sr_od.application.currency_war.telemetry.journal_query import (
     JOURNAL_REL,
     ROW_OBS_EVENT,
@@ -349,6 +350,11 @@ ACTOR_REGISTRY: dict[str, ScreenSpec] = {
                                       ('node_seq_by_plane', 'enemy_affixes')),
     'CwScreenPlaneIntel': ScreenSpec('画面-位面转场', False,
                                      ('node_seq_by_plane', 'enemy_affixes')),
+    # 位面详情画面的观察器(MCP 的 analyze_screen 经它写),写者名不带画面 op
+    # 的类名前缀;与 CwScreenPlaneIntel 写同一组字段、同画面,规格同它那一行
+    # ——两边的行落同一个章名
+    'PlaneDetailObserver': ScreenSpec('画面-位面转场', False,
+                                       ('node_seq_by_plane', 'enemy_affixes')),
     'CwScreenMegastar': ScreenSpec('画面-巨星', True, ('megastar_opts',)),
     'CwScreenChimeraSelect': ScreenSpec('画面-奇兽花园选择', True,
                                         ('chimera_opts',)),
@@ -386,6 +392,10 @@ ACTOR_REGISTRY: dict[str, ScreenSpec] = {
     'CwScreenEnemyInfo': ScreenSpec('CwScreenEnemyInfo'),
     'CwScreenPioneerShopClose': ScreenSpec('CwScreenPioneerShopClose'),
     'CwScreenBlackMarketClose': ScreenSpec('CwScreenBlackMarketClose'),
+    # 主角光环选择的替换确认弹窗(独立画面 op):辅助 op 形态——无观察键、
+    # 非决策面,章名取画面名不取类名。取消替换时写回旧光环的那一行没有
+    # 同来源回执,按来源名单独落本章
+    'CwScreenAuraReplaceConfirm': ScreenSpec('画面-主角光环替换确认'),
     # —— cw-p0chain 四新画面 op(观察键 = 各屏 obs report 写入的
     #    game state 字段;茶歇奖励推进型零写点 = 辅助 op 形态)——
     'CwScreenTeaBreak': ScreenSpec('画面-幕后茶歇', True,
@@ -475,8 +485,29 @@ _OP_NAME_NORMALIZE: dict[str, str] = {
 }
 
 
+def _actor_of(row: dict[str, Any]) -> str:
+    """行的来源名(``sig.actor``)去掉 MCP 来源标记后的写入者本名——拿来源名查
+    登记表、做比对时的唯一读法。
+
+    写端给 MCP 这条路写出的行在来源名后面加来源标记后缀
+    (:data:`MCP_ACTOR_SUFFIX`,单一源在 ``kernel/cw_game_state.py``),「@」前面
+    才是写入者本名。登记表的键都是写入者本名,带后缀的名字查表会全部落空:
+    画面 op 被判成未注册写入者、弹层切不出章。后缀只说明这一行从哪条路来,
+    不改变渲染语义——手动局的行和 bot 局的行走同一套渲染规则,查表前统一
+    剥掉。
+
+    只供「拿来源名查表 / 比对」的地方用;把来源名原样显示给读者的地方
+    (未归行清单摘要)不经过这里,读者仍看得到这一行是不是 MCP 这条路写的。
+    """
+    actor = str(row_sig(row).get('actor') or '')
+    return actor.removesuffix(MCP_ACTOR_SUFFIX)
+
+
 def _is_unregistered_screen_actor(actor: str) -> bool:
     """未注册画面 op 判定(pipeline §4「未注册 actor」的适用对象)。
+
+    入参 ``actor`` = 写入者本名(调用方经 :func:`_actor_of` 取得,不带 MCP
+    来源标记)。
 
     画面 op 类名约定 = CwScreen 前缀(operations/cw_screen/ 实测 33 类全部
     此前缀);命中注册表 / 快照章形态 / 已知动作类豁免外的前缀类 = 未注册,
@@ -1154,7 +1185,7 @@ def has_screen_evidence(row: dict[str, Any]) -> bool:
     """画面证据 = current_screen 键在场 或 actor 命中注册表(pipeline §3)。"""
     if 'current_screen' in state_values(row):
         return True
-    return str(row_sig(row).get('actor') or '') in ACTOR_REGISTRY
+    return _actor_of(row) in ACTOR_REGISTRY
 
 
 def _annex_brief(row: dict[str, Any]) -> str:
@@ -1440,7 +1471,7 @@ def _locate_screen(row: dict[str, Any], base: Screen | None,
       仍在屏的底层画面,占位清零的判据面);
     - 无画面证据:挂当前章;无当前章(组首行)→ 占位章 + 缺口。
     """
-    actor = str(row_sig(row).get('actor') or '')
+    actor = _actor_of(row)
     spec = ACTOR_REGISTRY.get(actor)
     if spec is not None:
         if cur is not None and cur.screen_id == actor:
@@ -1617,7 +1648,7 @@ def _consume_row_into_chapter(row: dict[str, Any], scr: Screen, opened: bool,
         return
     if row.get('same_value') is True:
         return  # no-op 写入零信息
-    actor = str(row_sig(row).get('actor') or '')
+    actor = _actor_of(row)
     unreg = _is_unregistered_screen_actor(actor)
     if unreg:
         # 未注册画面 op(pipeline §4):不切分,记缺口待聚合尾注显示;
@@ -1728,7 +1759,7 @@ def _opening_note(row: dict[str, Any]) -> str:
     - CwScreen 前缀未注册写入者保留缺口显示(响亮暴露,不因换桶静默)。
     """
     kind = row_kind(row)
-    actor = str(row_sig(row).get('actor') or '—')
+    actor = _actor_of(row) or '—'
     if kind == ROW_OBS_EVENT:
         observed = row.get('observed') if isinstance(row.get('observed'), dict) else {}
         return (f"仲裁 {row.get('field') or '—'}: "
@@ -1762,7 +1793,7 @@ def _is_opening_unattributed(row: dict[str, Any]) -> bool:
         return False
     if str(row.get('field') or '') == 'receipts':
         return False
-    actor = str(row_sig(row).get('actor') or '')
+    actor = _actor_of(row)
     return (actor not in ACTOR_REGISTRY
             and 'current_screen' not in state_values(row))
 
