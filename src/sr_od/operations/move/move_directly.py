@@ -343,19 +343,14 @@ class MoveDirectly(SrOperation):
         :return:
         """
         try:
-            real_move_time = self.ctx.controller.get_move_time()
             next_pos = cal_pos_utils.cal_character_pos(
                 self.ctx, self.lm_info, mm_info,
                 lm_rect=lm_rect, retry_without_rect=False,
-                running=self.ctx.controller.is_moving,
-                real_move_time=real_move_time,
                 verify=verify)
             if next_pos is None and self.next_lm_info is not None:
                 next_pos = cal_pos_utils.cal_character_pos(
                     self.ctx, self.next_lm_info, mm_info,
                     lm_rect=lm_rect, retry_without_rect=False,
-                    running=self.ctx.controller.is_moving,
-                    real_move_time=real_move_time,
                     verify=verify)
         except Exception:
             next_pos = None

@@ -1,4 +1,3 @@
-import math
 from concurrent.futures import Future
 
 import concurrent.futures
@@ -21,67 +20,22 @@ from sr_od.sr_map.sr_map_def import Region
 
 cal_pos_executor = concurrent.futures.ThreadPoolExecutor(thread_name_prefix='sr_od_cal_pos')
 
+# 小地图缩放 = 小地图模板放大多少倍后能与大地图重合。角色静止时小地图显示最近、缩放最小；
+# 疾跑稳定后显示变远、缩放最大。
+MINI_MAP_SCALE_MIN: float = 1.00
+MINI_MAP_SCALE_MAX: float = 1.35
+MINI_MAP_SCALE_STEP: float = 0.01
 
-def get_mini_map_scale_list(running: bool, real_move_time: float = 0, is_debug: bool = False):
+
+def get_mini_map_scale_list_full() -> list[float]:
     """
-    :param running: 是否在移动
-    :param real_move_time: 真正按住移动的时间
-    :return:
+    小地图缩放的全部搜索档，从小到大
+
+    每一帧都要能搜到全范围：转向、变速会让缩放停在中途的任意一档上，
+    不能按「已经跑了多久」推断它到了哪一档。
     """
-    if is_debug:
-        return get_mini_map_scale_list_new(running, real_move_time)
-    else:
-        return get_mini_map_scale_list_old(running, real_move_time)
-
-
-def get_mini_map_scale_list_new(running: bool, real_move_time: float = 0):
-    """
-    :param running: 是否在移动
-    :param real_move_time: 真正按住移动的时间
-    :return:
-    """
-    max_scale = 1.35
-    old_max_scale = 1.25
-    min_scale = 1.00
-    if running:
-        # 每0.6秒最小缩放比例增加 0.05
-        min_scale = round(min_scale + 0.05 * math.floor(real_move_time // 0.6), 2)
-        if min_scale > old_max_scale:
-            min_scale = old_max_scale
-    else:
-        # 不移动的时候可以尝试所有缩放比例 因为这时候没有效率的要求
-        pass
-
-    scale_list = [min_scale]
-    while min_scale < max_scale:
-        min_scale = round(min_scale + 0.01, 2)
-        scale_list.append(min_scale)
-
-    return scale_list
-
-
-def get_mini_map_scale_list_old(running: bool, real_move_time: float = 0):
-    """
-    :param running: 是否在移动
-    :param real_move_time: 真正按住移动的时间
-    :return:
-    """
-    scale = 1.25
-    scale_list = [scale]
-    if running:
-        # 0 ~ 3秒 每0.6秒减少一个缩放比例
-        max_to_add = 5 - math.floor(real_move_time // 0.6)
-        if max_to_add < 0:
-            max_to_add = 0
-    else:
-        # 不移动的时候可以尝试所有缩放比例 因为这时候没有效率的要求
-        max_to_add = 5
-
-    for i in range(max_to_add):
-        scale = round(scale - 0.05, 2)
-        scale_list.append(scale)
-
-    return scale_list
+    return [round(MINI_MAP_SCALE_MIN + MINI_MAP_SCALE_STEP * i, 2)
+            for i in range(int(round((MINI_MAP_SCALE_MAX - MINI_MAP_SCALE_MIN) / MINI_MAP_SCALE_STEP)) + 1)]
 
 
 class VerifyPosInfo:
@@ -149,8 +103,6 @@ def cal_character_pos(ctx: SrContext,
                       lm_info: LargeMapInfo, mm_info: MiniMapInfo,
                       lm_rect: Rect = None, show: bool = False,
                       retry_without_rect: bool = False,
-                      running: bool = False,
-                      real_move_time: float = 0,
                       verify: Optional[VerifyPosInfo] = None) -> Optional[MatchResult]:
     """
     根据小地图 匹配大地图 判断当前的坐标
@@ -160,15 +112,13 @@ def cal_character_pos(ctx: SrContext,
     :param lm_rect: 大地图特定区域
     :param retry_without_rect: 失败时是否去除特定区域进行全图搜索
     :param show: 是否显示结果
-    :param running: 角色是否在移动 移动时候小地图会缩小
-    :param real_move_time: 真实移动时间
     :param verify: 校验结果需要的信息
     :return:
     """
     # 匹配结果 是缩放后的 offset 和宽高
     result: Optional[MatchResult] = None
 
-    scale_list = get_mini_map_scale_list(running, real_move_time, is_debug=ctx.env_config.is_debug)
+    scale_list = get_mini_map_scale_list_full()
     r1 = None
     r2 = None
     r3 = None
@@ -202,7 +152,7 @@ def cal_character_pos(ctx: SrContext,
 
     if result is None:
         if lm_rect is not None and retry_without_rect:  # 整张大地图试试
-            return cal_character_pos(ctx, lm_info, mm_info, running=False, show=show)
+            return cal_character_pos(ctx, lm_info, mm_info, show=show)
         else:
             return None
 
@@ -514,7 +464,6 @@ def sim_uni_cal_pos(
         ctx: SrContext,
         lm_info: LargeMapInfo, mm_info: MiniMapInfo,
         lm_rect: Rect = None, show: bool = False,
-        running: bool = False, real_move_time: float = 0,
         verify: Optional[VerifyPosInfo] = None) -> Optional[MatchResult]:
     """
     根据小地图 匹配大地图 判断当前的坐标。模拟宇宙中使用
@@ -523,18 +472,15 @@ def sim_uni_cal_pos(
     :param mm_info: 小地图信息
     :param lm_rect: 大地图特定区域
     :param show: 是否显示结果
-    :param running: 角色是否在移动 移动时候小地图会缩小
-    :param real_move_time: 真正按住移动的时间
     :param verify: 校验结果需要的信息
     :return:
     """
     # 匹配结果 是缩放后的 offset 和宽高
     result: Optional[MatchResult] = None
 
-    scale_list = get_mini_map_scale_list(running, real_move_time, is_debug=ctx.env_config.is_debug)
+    scale_list = get_mini_map_scale_list_full()
     r1 = None
     r2 = None
-    r3 = None
 
     # 模拟宇宙中 不需要考虑特殊点
     # 模拟宇宙中 由于地图都是裁剪的 小地图缺块 不能直接使用道路掩码匹配（误报率非常高）

@@ -32,7 +32,6 @@ class SrPcController(PcControllerBase):
         self.walk_speed: float = 20
         self.is_moving: bool = False
         self.is_running: bool = False  # 是否在疾跑
-        self.start_move_time: float = 0
 
     def close_game(self):
         """
@@ -92,7 +91,6 @@ class SrPcController(PcControllerBase):
         if direction not in ['w', 's', 'a', 'd']:
             log.error('非法的方向移动 %s', direction)
             return False
-        self.start_move_time = time.time()
         if press_time > 0:
             self.btn_press(direction)
             self.is_moving = True
@@ -118,13 +116,6 @@ class SrPcController(PcControllerBase):
             time.sleep(0.02)
             self.btn_tap('mouse_right')
             self.is_running = False
-
-    def get_move_time(self) -> float:
-        """
-        获取跑动的时间
-        :return:
-        """
-        return time.time() - self.start_move_time if self.is_moving else 0
 
     def start_moving_forward(self, run: bool = False):
         """

@@ -73,8 +73,6 @@ def cal_pos_by_screenshot(ctx: SrContext, route: WorldPatrolRoute, debug: bool =
         next_pos = cal_pos_utils.cal_character_pos(
             ctx, lm_info, mm_info,
             lm_rect=lm_rect, retry_without_rect=False,
-            running=True,
-            real_move_time=move_time,
             verify=verify,
             show=debug
         )
@@ -90,8 +88,6 @@ def cal_pos_by_screenshot(ctx: SrContext, route: WorldPatrolRoute, debug: bool =
         #         next_pos = cal_pos_utils.cal_character_pos(
         #             ctx, next_lm_info, mm_info,
         #             lm_rect=lm_rect, retry_without_rect=False,
-        #             running=True,
-        #             real_move_time=move_time,
         #             verify=verify,
         #             show=debug
         #         )
