@@ -116,7 +116,7 @@ def is_item_with_alert(ctx: SrContext, screen: MatLike, item_result: MatchResult
 
 
 def get_alert_pos(ctx: SrContext, screen: MatLike, rect: Rect) -> MatchResultList:
-    """获取省略号的位置。rect: 屏幕的特定范围。"""
+    """获取红色感叹号提示图标的位置。rect: 屏幕的特定范围。"""
     part, _ = cv2_utils.crop_image(screen, rect)
     # cv2_utils.show_image(part, win_name='get_alert_pos')
     return ctx.tm.match_template(part, 'phone_menu', 'ui_alert', threshold=0.7)
