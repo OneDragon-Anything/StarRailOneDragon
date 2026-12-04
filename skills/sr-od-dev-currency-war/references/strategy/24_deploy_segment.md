@@ -44,6 +44,7 @@
 ### 1.4 消费端与接口契约
 
 - **三路共用定型**:卖出评估器档 1 名集([11_shop_decisions.md](11_shop_decisions.md) §4.0)、获取让位评估步 3(同上)、出战链(`deploy_plan.battle_chain_deploy_params`,恢复局同步步/达标分支共用)——全部经 `mandate.select_deployment` 定型口;虚拟路径(快照 + X)= `virtual_bench`/`virtual_field` 传升星连锁模拟产物,成员域分阶段声明(部署枚举池 = 全部真实单位,名单只辖买/卖面)。
+- **出战链前排补位** = `deploy_front_filler.front_filler_moves`,接在 `battle_chain_deploy_params` 的差分动作之后:计划执行完前排仍全空 → 追加一步,把备战席里(团队规模已满则后排里)第一个能站前排的角色放上前排 1 号位(注册站位 `front`/`common`;`back` 只能站后排);两边都没有 → 不补,此时点「出战」会被游戏拒绝(提示「前台区域无角色,无法出战」)。
 - **档 1 可上场买预检** = `deploy_plan.can_deploy_single_unified`:快照 + X 跑搜索、X ∈ target 判定——预检语义 = 定型含 X 判定(**序有关**:组合效应使可买性依赖其余手牌,非旧「单候选可入性」的序无关判定)。
 - **发射准入部署在途谓词** = `deploy_plan.launch_deploy_pending(_virtual)`:定型后 diff 非空 =「还有部署可做」→ 质量推迟帧让部署先收敛(kernel readiness 的 `deploy_pending_fn` 注入单一实现,依赖倒置)。
 - **SellDeployed 在役发出点恰三处**:① 卖出评估器场景 deployed 支(溢出自救/晶矿腾位/凑息的场上件 victim 通用);② 跨画面计划变量执行位(前置步卖出步骤,22 §1 前置步);③ 同名异星换星直卖(本篇 §1.3)。
