@@ -58,12 +58,12 @@ GATE_BLOCKED_REASON: str = 'launch_arbitrage_budget_blocked'
 KEY_GATE_BLOCKS: str = 'launch_arbitrage_gate_blocked'
 
 
-def launch_spend_cost(action, gs: GameState | None = None) -> int:
+def launch_spend_cost(action, gs: GameState) -> int:
     """动作逻辑态成本(预算闸用;零新判据,成本字段随动作类单一来源)。
 
     - CwActionBuyCardParam:被买那张牌的费用,按槽位从对局状态商店牌面取
       (``action.card_of(gs)``;费用读成 0 按 3 中费保守估,与评估栈 check_affordable
-      同口径);``gs`` 缺省 None 时只对非买牌动作有意义;
+      同口径),所以 ``gs`` 必传;
     - CwActionLevelUpParam:``cost`` 属性(策略器发出时写入的
       整批单击金;缺省 0 = 无成本动作不覆盖闸);
     - CwActionRefreshShopParam:``cost``(刷价现读随动作;缺省 0);

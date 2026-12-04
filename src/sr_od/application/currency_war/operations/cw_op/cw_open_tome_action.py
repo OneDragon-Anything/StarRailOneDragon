@@ -74,7 +74,7 @@ class CwActionOpenTomeOp(CwOperation):
 
     :param param: ``CwActionOpenTomeParam``,可传字典 ``{'slot': 1}``;``slot`` = 秘密典籍所在
         的备战栏物理槽位,取值 1 到 9,越界时报错、零点击;取自最近一次读屏回执里备战栏清单
-        (``bench.slots`` 中 kind='tome' 槽的下标加 1),传错槽时点了不会开箱。"""
+        (``bench.slots`` 中 kind='tome' 槽的下标加 1),传错槽时点了不会开典籍。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False
