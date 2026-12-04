@@ -1,30 +1,7 @@
-"""兑换商店按商品名购买 —— 常驻商店·兑换商店(Exchange Shop)通用购买 op。
-
-效果:按传入的商品名在兑换商店购买指定数量,画面停在商店列表页,
-购买结果(实际数量/单价/余额/月限剩余)经运行结果 data 返回。
-起点:商店页常驻商店任意 tab(列表滚动位任意,op 自行回顶;或兑换弹窗重入);
-终点:商店页目标 tab 列表页。
-副作用:消耗星芒/余烬等兑换材料,不可逆。仅限用户明确授权的购买请求调用。
-
-兑换商店五个 tab(星芒兑换/余烬兑换/星尘之礼/光锥呈现/戏言成真)共用同一
-画面结构(6 列商品网格 + 同款兑换弹窗),本 op 的流程与 tab 无关;tab 差异
-只体现在切换锚(:class:`ShopSwitchTabOp`)与商品清单(:data:`_GOODS_META`),
-新 tab 启用 = 补锚建档 + 加映射条目,不改本类代码。当前实测开放星芒/余烬/
-光锥呈现(光锥呈现单把定价,弹窗带数量滑条,单次兑换上限 5 张)。
-
-:param goods: 商品英文标识符(官方英文名主体词 snake_case),如 ``pass``(星轨
-    通票 Star Rail Pass)/``special_pass``(星轨专票)/``tracks_of_destiny``
-    (命运的足迹);未注册的标识符构造时抛 ValueError 并列出可用值。
-    同名商品在双 tab 在售时(票类三件套)默认指余烬月限渠道——折扣价优先
-    用完月度额度;要走星芒不限量渠道须显式传 ``tab='starlight'``。
-:param count: 购买数量;``None`` = 拉满(受月限剩余与余额共同限制)。
-    指定数量超月限剩余或超余额时**直接失败,不静默截断**——静默减量违背
-    用户意图,须显式失败让调用方改传拉满或减量。
-:param tab: 目标 tab,``embers``=余烬兑换 / ``starlight``=星芒兑换 /
-    ``light_cone_manifest``=光锥呈现;
-    ``None`` = 按 :data:`_GOODS_META` 的默认 tab。
-:param scroll_search: 商品不在当前首屏时是否滚动扫描;``False`` = 只在
-    首屏找、找不到直接失败——确定商品在首屏时(如票类三件套)传 False 提速。
+"""兑换商店按商品名购买:常驻商店·兑换商店(Exchange Shop)通用购买 op,购买结果(实际数量/单价/余额/月限剩余)经运行结果 data 返回。
+副作用:消耗星芒/余烬等兑换材料,不可逆,仅限用户明确授权的购买请求调用。
+五个 tab 共用同一画面结构,流程与 tab 无关;tab 差异只在切换锚(ShopSwitchTabOp)与商品清单(_GOODS_META),新 tab 启用 = 补锚建档 + 加映射条目,不改本类代码。
+当前开放星芒/余烬/光锥呈现(光锥呈现单把定价,弹窗带数量滑条,单次兑换上限 5 张);参数语义见类 docstring。
 """
 
 import re
@@ -119,8 +96,7 @@ _SKIP_POS: Point = Point(1875, 68)
 关闭」的可关区,一笔通吃;商店页识别命中时不会走到此点击(该位置在商店页
 是关闭 X,误点会关店,故点击严格放在画面识别为非商店页之后)"""
 
-# 商品网格几何/卡定位/角标读取管线平移至 shop_goods_scan 单一源模块
-# (识别器与购买 op 共用;本模块经上方别名导入消费)
+# 商品网格几何/卡定位/角标读取管线在 shop_goods_scan 单一源模块(识别器与购买 op 共用;本模块经上方别名导入消费)
 
 _SCROLL_STEP: int = 300
 """单次滚动拖距(px),行高 325 且列表按行吸附,300 拖距吸附 1 行,连续帧
@@ -151,11 +127,9 @@ _TITLE_MATCH_LCS: float = 0.8
 足迹」标题 OCR 为「命运的足跡」,LCS=0.8);阈值须高于易混对的相似度
 (星轨通票/星轨专票 LCS=0.75,低于阈值不误放行)"""
 
-# 弹窗中部控件行几何(锚定推导):弹窗中部布局随描述文字行数浮动(实测两
-# 变体——余烬月限型 2026-11-12 实拍、光锥呈现型 2026-11-13 实拍——滑条行
-# y 相差 35px),固定矩形撑不住;「兑换数量：N」标签是弹窗结构元素,两变体
-# 相对偏移一致(滑条行 +24px、价格行 +55px),以标签 OCR 框中心为锚推导控件位。
-# x 为两变体恒定值:滑条行 减号 778 / 加号 1378 / 拉满 1453,价格框 x 1050-1230。
+# 弹窗中部控件行几何(锚定推导):布局随描述文字行数浮动(两变体滑条行 y 相差 35px),固定矩形撑不住
+# 「兑换数量：N」标签是弹窗结构元素,两变体相对偏移一致(滑条行 +24px、价格行 +55px),以标签 OCR 框中心为锚推导控件位
+# x 为两变体恒定值:滑条行 减号 778 / 加号 1378 / 拉满 1453,价格框 x 1050-1230
 _ROW_DY: int = 24
 _MINUS_X: int = 778
 _PLUS_X: int = 1378
@@ -177,11 +151,8 @@ _BALANCE_TOLERANCE: int = 2
 """余额差值终验容差(顶部货币读数的 OCR 个位抖动)"""
 
 _GOODS_META: dict[str, tuple[str, str, str]] = {
-    # 值 = (shop, tab, 商品名 OCR 关键词)
     # 英文标识符(官方英文名主体词) → (shop, tab, 商品名 OCR 关键词)
     # 关键词 = 卡面商品名的唯一子串(去书名号/逗号等装饰,防 OCR 抖动)
-    # ——对照表来源:2026-11-12 实机中英双态走查(见 .debug/temp/operation-explore/
-    #   2026-11-12-shop-buy-goods/screen-flow.md,永久副本归档后指针随测试固化)
     # 月限三件套关键词引自 shop_goods_scan.MONTHLY_TRIO(识别器共用单一源)
     'special_pass': (_SHOP_EXCHANGE, TAB_EMBERS, MONTHLY_TRIO['special_pass']),
     'pass': (_SHOP_EXCHANGE, TAB_EMBERS, MONTHLY_TRIO['pass']),
@@ -272,7 +243,7 @@ _GOODS_META: dict[str, tuple[str, str, str]] = {
     'gepard': (_SHOP_STELLAR_CONVERGENCE, _SC_TAB_CHARACTER, '杰帕德'),
     'yanqing': (_SHOP_STELLAR_CONVERGENCE, _SC_TAB_CHARACTER, '彦卿'),
     'bailu': (_SHOP_STELLAR_CONVERGENCE, _SC_TAB_CHARACTER, '白露'),
-    # 聚灵铸星光锥兑换 tab(4 蓝徽,常驻 5 星光锥;英文名 2026-11-13 英文态实采)
+    # 聚灵铸星光锥兑换 tab(4 蓝徽,常驻 5 星光锥;英文名为英文态实采)
     'those_many_springs': (_SHOP_STELLAR_CONVERGENCE, _SC_TAB_LIGHT_CONE, '那无数个春天'),
     'dance_at_sunset': (_SHOP_STELLAR_CONVERGENCE, _SC_TAB_LIGHT_CONE, '落日时起舞'),
     'flowing_nightglow': (_SHOP_STELLAR_CONVERGENCE, _SC_TAB_LIGHT_CONE, '夜色流光溢彩'),
@@ -295,8 +266,8 @@ _GOODS_META: dict[str, tuple[str, str, str]] = {
     'herta_contract_resource_supply_v2': (_SHOP_CONTRACT, None, '材料支持协议'),
 }
 
-# parse_monthly_left 已平移至 shop_goods_scan(斜杠对单一源),本模块经
-# 顶部导入保留同名符号(存量 import 兼容);re 仅供 _slider_cap 上限条解析。
+# parse_monthly_left 实现在 shop_goods_scan(斜杠对单一源),本模块经顶部导入保留同名符号(存量 import 兼容)
+# re 仅供 _slider_cap 上限条解析
 
 
 class ExchangeShopBuyGoods(SrOperation):
@@ -445,7 +416,6 @@ class ExchangeShopBuyGoods(SrOperation):
                 f'起点不在商店页(当前: {screen or "未识别"}),'
                 f'请先导航到商店(常驻商店)')
         # 前台点击/拖拽要求游戏窗口激活:窗口失焦时手势落在窗外全部无效
-        # (实机对照:MCP 工具每次 active_window 后有效,op 中途失焦后无效)
         self.ctx.controller.active_window()
         if self._shop == _SHOP_EXCHANGE:
             switch_op = ShopSwitchTabOp(self.ctx, tab=self._tab)
@@ -460,15 +430,8 @@ class ExchangeShopBuyGoods(SrOperation):
     @node_from(from_name='准备商店', status='SHOP_READY')
     @operation_node(name='回顶列表', node_max_retry_times=20)
     def reset_scroll(self) -> OperationRoundResult:
-        """扫描前把商品列表回滚到顶:起点滚动位置不定(上一 op 可能留在中途),
-        从顶部起扫才能覆盖全列表。回顶 = 手指下滑(内容上移),拖一次 → 等吸附
-        → OCR 全文对比判静止,连续静止即到顶——连发拖拽会被后续手势打断
-        吸附,净位移只剩最后一拖,不能一次拖到位。
-
-        拖拽 x 取列表右缘空白带(第 6 列卡右缘之外):卡面手势可能被判定为
-        点击卡而非列表滚动。duration ≥0.5:更快的快速手势不被识别为拖拽
-        (实机对照,同参数 0.5 有效 0.3 无效)。
-
+        """扫描前把商品列表回滚到顶:起点滚动位置不定(上一 op 可能留在中途),从顶部起扫才能覆盖全列表。
+        回顶 = 手指下滑(内容上移),拖一次 → 等吸附 → OCR 全文对比判静止,连续静止即到顶(连发拖拽会被后续手势打断吸附,不能一次拖到位);拖拽 x 取列表右缘空白带,duration ≥0.5(更快的快速手势不被识别为拖拽;卡面手势可能被判成点击卡,故取卡右缘之外)。
         协议商店单页(约 1.2 行,无滚动)直接跳过回顶。
         """
         if self._shop == _SHOP_CONTRACT:
@@ -489,8 +452,7 @@ class ExchangeShopBuyGoods(SrOperation):
             self.screenshot()  # 节点内主动取新帧(last_screenshot 仅轮次开头更新)
             new_text = self._scan_goods(self.last_screenshot)[1]
             if new_text == full_text:
-                # 同帧 + 顶行商品可见 = 真到顶;同帧但顶行不在 = 拖拽被偶发
-                # 吞掉(实机:首拖无效曾误判到顶,列表实际留在原地),继续强拖
+                # 同帧 + 顶行商品可见 = 真到顶;同帧但顶行不在 = 拖拽被偶发吞掉(列表实际留在原地),继续强拖
                 if self._top_row_visible():
                     break
             full_text = new_text
@@ -618,14 +580,12 @@ class ExchangeShopBuyGoods(SrOperation):
             self._area_count_text(self.last_screenshot, _POPUP_SCREEN, _AREA_COUNT))
         if current is None and price is not None and self._unit_price is not None \
                 and self._unit_price > 0 and price % self._unit_price == 0:
-            # 数量 OCR 噪声兜底:弹窗价格恒 = 单价×数量(实测数量 4 全图/裁剪
-            # 双读皆败、价格 '800' 稳定),整除反推数量;非整除视为垃圾值不采用。
+            # 数量 OCR 噪声兜底:弹窗价格恒 = 单价×数量,整除反推数量;非整除视为垃圾值不采用
             current = price // self._unit_price
         if current is None and price is not None:
-            # 数量与单价双盲(重入弹窗即遇噪声数字,单价无法由「成功读数×价格」
-            # 自举):+ 一击测单价——点前记价,下一轮价差=单价;价差 0 = 已到
-            # 滑条顶,数量与单价由上限条(单次兑换上限N张)反推。目标过冲会被
-            # 减号分支走回,无多买风险(确认仅在 current==count 时发生)。
+            # 数量与单价双盲(重入弹窗即遇噪声数字,单价无法由「成功读数×价格」自举):点「+」一击测单价——点前记价,下一轮价差=单价
+            # 价差 0 = 已到滑条顶,数量与单价由上限条(单次兑换上限N张)反推
+            # 目标过冲会被减号分支走回,无多买风险(确认仅在 current==count 时发生)
             cap = self._slider_cap()
             if self._probe_price is not None and price == self._probe_price:
                 if cap is not None:

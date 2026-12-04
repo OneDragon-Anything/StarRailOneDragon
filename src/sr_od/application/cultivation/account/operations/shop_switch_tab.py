@@ -1,21 +1,8 @@
-"""商店内切换兑换 tab —— 余烬兑换 / 星芒兑换 / 光锥呈现。
-
-商店默认打开在星芒兑换 tab(角色转化材料「未熄的星芒」,官方英文
-Undying Starlight:换票 20 星芒/张,不限量);余烬兑换 tab 是光锥转化
-材料页(「未熄的余烬」,官方英文 Undying Embers:换票 90 余烬/张,
-**每月限量 5 张**)。
-
-切换验证锚 = 目标 tab 的**选中态 area**(OCR + color_range 锁白:
-选中白字 ≥200 亮度像素占 22-24%,未选中灰字最高 135,绝对亮度完全分离)
-——旧方案「选中态模板」废弃:TM_CCOEFF_NORMED 对亮度缩放不变,白字与
-灰字相关性 ~1.0,两模板任何时候同时命中(until 空转);「含下划线条带
-模板」路线同样实测不可行(下划线与未选中分隔线粗细相同、仅亮度差,
-分离度 <0.03)。旧方案「第 1 行第 4 列槽位商品互斥文本」更早废弃:
-版本内商品增删会把卡片挤后移(实测 2026-11-12 该槽位从冒险记录变为
-凝缩以太),商品文本锚随列表内容漂移;tab 选中态是页面结构元素,
-与商品列表内容无关。实机证实切 tab 后商品列表自动回顶。
-
-入口从跃迁页进商店见 [EnterShopFromWarpOp](enter_shop_from_warp.py)。
+"""商店内切换兑换 tab(余烬兑换 / 星芒兑换 / 光锥呈现)。
+商店默认打开在星芒兑换 tab;余烬兑换 tab 的兑换材料每月限量 5 张。
+切换验证锚 = 目标 tab 的选中态 area(OCR + color_range 锁白:选中白字 ≥200 亮度像素占 22-24%,未选中灰字最高 135,亮度完全分离)。
+不要改回模板匹配或商品文本锚:模板对亮度缩放不变,选中/未选中两模板会同时命中;商品文本锚随版本内商品增删漂移,tab 选中态是页面结构元素与列表内容无关。
+切 tab 后商品列表自动回顶;入口从跃迁页进商店见 enter_shop_from_warp.py。
 """
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -153,9 +140,7 @@ class ShopSwitchTabOp(SrOperation):
         return ''.join(result.data for result in ocr_result_list)
 
     def _area_count_text(self, screen, screen_name: str, area_name: str) -> str | None:
-        """读数量型 area:两层取数(实现见 shop_goods_scan 单一源,强化版口径
-        ——原弱化版首层非空即返回,漏触发放大兜底;行为升级为强化的唯一
-        变化点,健壮性提升)。"""
+        """读数量型 area:两层取数(实现见 shop_goods_scan 单一源,强化版口径:非数字一律放大重试)"""
         area = self.ctx.screen_loader.get_area(screen_name, area_name)
         return _read_count_two_pass_of(self.ctx.ocr_service, self.ctx.ocr,
                                        screen, area)

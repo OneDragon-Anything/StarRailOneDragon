@@ -1,10 +1,6 @@
 """兑换商店商品卡扫描与角标解析的单一源模块。
-
-消费方:购买 op([shop_buy_goods])与商店识别器
-([store_exchange_recognizer])共用网格几何 / 卡定位 / 角标读取管线;
-斜杠对解析与两层取数在此收拢——原两 op 各持一份实现且已漂移
-(shop_switch_tab 两层取数为弱化版:首层非空即返回;shop_buy_goods 为
-强化版:非数字一律放大重试),同族第二件升单一源,统一强化版口径。
+消费方:购买 op(shop_buy_goods)与商店识别器(store_exchange_recognizer)共用网格几何/卡定位/角标读取管线;
+两层取数统一为强化版口径:非数字一律放大重试(弱化版首层非空即返回,会漏触发兜底)。
 """
 
 import re
@@ -30,9 +26,8 @@ NAME_OFFSET_FROM_TOP: int = 195
 test_shop_buy_goods 流程测试素材)"""
 LIST_Y_MIN: int = 110
 """卡顶反推的合理上界(列表区上沿之上视为异帧残留,拒绝)"""
-# 卡左上角限额角标区(「可兑换 X/Y」/「已达上限」/「已售罄」/「未解锁」),
-# 按卡槽 rect 推演;角标为悬挂样式(文字框左缘超出卡左缘约 25px,实拍标定),
-# x1 需左移容纳;窗口 y 不盖住角标下方的倒计时文本框
+# 卡左上角限额角标区(「可兑换 X/Y」/「已达上限」/「已售罄」/「未解锁」),按卡槽 rect 推演
+# 角标为悬挂样式,文字框左缘超出卡左缘约 25px(实拍标定),x1 需左移容纳;y 不盖住角标下方的倒计时文本框
 BADGE_OFFSET: tuple[int, int, int, int] = (-25, 8, 175, 52)
 
 MONTHLY_TRIO: dict[str, str] = {
@@ -91,11 +86,8 @@ def locate_cards(ocr_result_list: list,
 
 def parse_exchange_pair(text: str | None) -> tuple[int, int] | None:
     """「可兑换 X/Y」角标文本 → (剩余次数 X, 期限总量 Y)。
-
-    斜杠对须用 ``\\d+\\s*/\\s*\\d+`` 分别取值——get_positive_digits 对
-    「5/5」会取成 55;本函数是全仓斜杠对解析的单一源(购买 op 与
-    ShopSwitchTabOp.finish 的同款正则收拢于此)。解析失败(文本空/无
-    斜杠对)返回 None,调用方按软读数缺失处理。
+    斜杠对须用 ``\\d+\\s*/\\s*\\d+`` 分别取值——get_positive_digits 对「5/5」会取成 55;
+    解析失败(文本空/无斜杠对)返回 None,调用方按软读数缺失处理。
     """
     if not text:
         return None
@@ -129,11 +121,7 @@ def ocr_rect_text(ocr_service, screen, rect: Rect) -> str | None:
 
 def read_count_two_pass(ocr_service, ocr, screen, area) -> str | None:
     """读数量型 area:两层取数——全图 OCR+rect 过滤 → 非数字时 3 倍放大裁剪兜底。
-
-    全图 OCR 对单个小数字易出噪声字形(实测兑换数量 4 全图读成 'a'/'O',
-    静态 rect 命中非空但不可解析),只判空会漏触发兜底;非数字结果一律走
-    放大裁剪二次识别,数字可读性显著更好。本实现 = 原 shop_buy_goods
-    强化版口径(shop_switch_tab 的弱化版已收拢至此统一)。
+    全图 OCR 对单个小数字易出噪声字形(如兑换数量 4 全图读成 'a'/'O',命中非空但不可解析),只判空会漏触发兜底;非数字结果一律走放大裁剪二次识别。
     """
     ocr_result_list = ocr_service.get_ocr_result_list(screen, rect=area.rect)
     if len(ocr_result_list) > 0:

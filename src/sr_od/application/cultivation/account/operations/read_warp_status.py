@@ -1,19 +1,7 @@
-"""跃迁页状态读取 op —— 导航到跃迁页,读当前池名/池类型/星琼/票数,零消耗。
-
-职责:任意画面起点 → 跃迁页 → 读右上货币栏与左上池名 → 可选回大世界收摊。
-纯观察类:不触碰「跃迁1次/跃迁10次」消耗控件(抽卡属高消耗决策,bot 永不
-代点,见 skills/sr-od-game-consume 消耗红线)。
-
-画面事实(建档见 ``docs/game/screens/跃迁.md``,2026-11-12 六池实机走查):
-- 当前池名在左上固定位置(文本-当前池名 100,30-480,100),卡池列表数量随
-  版本变,但池名/标签/货币栏位置固定 —— 池子数量不定不影响本 op 读数;
-- 标签区(330,170-530,212)文本即池类型:「角色活动跃迁」/「光锥活动跃迁」/
-  「XX联动跃迁」/「常驻跃迁」;
-- 货币栏两种形态:活动池 = 跃迁进度(N/3200,万象和鸣入口) + 专票数量 +
-  星琼数量;常驻池 = 星票数量 + 星琼数量(无进度条)。两种形态由池类型分流
-  读取,不在错误形态下读另一个 area(活动池态下星票 area 会扫到专票数字
-  左半,读了必错);
-- 联动池(Fate[UBW]联动跃迁)票种与角色池同(星轨专票),归活动池读法。
+"""跃迁页状态读取 op:导航到跃迁页,读当前池名/池类型/星琼/票数,零消耗。
+纯观察类:不触碰「跃迁1次/跃迁10次」消耗控件(抽卡属高消耗决策,bot 永不代点,见 skills/sr-od-game-consume 消耗红线)。
+画面事实(建档见 docs/game/screens/跃迁.md):当前池名在左上固定位置,卡池列表数量随版本变,但池名/标签/货币栏位置固定,池子数量不定不影响读数;
+标签区文本即池类型;货币栏两种形态由池类型分流读取,不在错误形态下读另一个 area(活动池态下星票 area 会扫到专票数字左半,读了必错);联动池票种与角色池同,归活动池读法。
 """
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -109,11 +97,8 @@ def _area_text(ctx: SrContext, screen, screen_name: str, area_name: str) -> str 
 
 def _area_count_text(ctx: SrContext, screen, screen_name: str, area_name: str) -> str | None:
     """读数量型 area(纯数字):两层取数——全图 OCR+rect 过滤 → 3 倍放大裁剪 OCR 兜底。
-
-    引擎边界(实测):det 对孤立单字符(个位数票数如「7」)在全图检出漏检,
-    裁剪小图的 det 响应又随输入尺寸浮动——两种路径互补,先走稳定路径
-    (全图过滤,多位数恒定),null 再走放大兜底(个位数部分检出,3 倍实测
-    优于 2 倍);仍 None 由调用方容错(读数 null 不阻塞,精确值以游戏内为准)。
+    OCR 引擎对孤立单字符在全图会漏检,裁剪小图的响应又随输入尺寸浮动,两路径互补(3 倍优于 2 倍);
+    仍 None 由调用方容错(读数 null 不阻塞,精确值以游戏内为准)。
     """
     area = ctx.screen_loader.get_area(screen_name, area_name)
     ocr_result_list = ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect)
@@ -159,13 +144,8 @@ class ReadWarpStatusOp(SrOperation):
     @operation_node(name='前往跃迁页', is_start_node=True)
     def go_to_warp(self) -> OperationRoundResult:
         """画面分发:跃迁页(画面级判定)→ 读数;大世界 → 点跃迁入口;其他 → 回大世界重判。
-
-        大世界判定不用画面级:大世界/大世界-普通均无 id_mark,check_and_update
-        限定列表对无锚屏恒 None —— 用惯例函数 is_normal_in_world(角色图标 area,
-        与 BackToNormalWorldPlus 同款);goto 也不可用(其内部全库精准匹配认不出
-        无锚起点),改直接点「按钮-跃迁」(area.pc_alt 自动处理锁光标)+until
-        验证到跃迁页。回大世界分支必须 retry 重入本节点 —— 子 op 成功转
-        round_success 后无匹配出边,op 提前终结(2026-11-12 实测)。
+        大世界判定不用画面级/goto(两屏均无 id_mark,无锚起点二者都认不出),用 is_normal_in_world 判定,直接点「按钮-跃迁」(area.pc_alt 自动处理锁光标)+until 验证到跃迁页。
+        回大世界分支必须 retry 重入本节点:子 op 成功转 round_success 后无匹配出边,op 提前终结。
         """
         if self.check_and_update_current_screen(
                 screen_name_list=[_WARP_SCREEN]) == _WARP_SCREEN:

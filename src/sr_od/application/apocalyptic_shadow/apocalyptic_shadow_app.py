@@ -1,14 +1,7 @@
-"""末日幻影独立应用:导航 → 编队屏探测规模 → 随机选人 → 挑战 → 领奖 → 回大世界。
-
-编排按四段式骨架(设计依据见迭代设计稿 §3/§5):
-① 导航段 = ``GotoTreasuresLightward``(任意画面 → 末日幻影选关,实机验证);
-② 玩法段 = 探测节点(选关→编队屏,实读节点行数定 8/12 人)+ 随机选人(纯逻辑)
-   + ``TlApocalypticShadowChallengeOp``(编队→装配→挑战→战斗→结算→回选关);
-③ 领奖段 = ``TlRewardClaimOp``(祭礼两 tab 一键全领,失败不阻塞收尾);
-④ 返回段 = ``BackToNormalWorldPlus``(回大世界,与开拓力 app 同款收尾)。
-
-选人策略为随机占位(用户裁定 2026-11-16),真策略接缝在共享
-``treasures_lightward/random_team.py``(与虚构叙事 app 共用)。
+"""末日幻影独立应用:导航 → 编队屏探测规模 → 随机选人 → 挑战 → 领奖 → 回大世界,四段式编排。
+① 导航段 = GotoTreasuresLightward(任意画面 → 末日幻影选关);② 玩法段 = 探测节点(实读节点行数定 8/12 人)+ 随机选人 + TlApocalypticShadowChallengeOp(编队→装配→挑战→战斗→结算→回选关);
+③ 领奖段 = TlRewardClaimOp(祭礼两 tab 一键全领,失败不阻塞收尾);④ 返回段 = BackToNormalWorldPlus(回大世界)。
+选人策略为随机占位,真策略接缝在共享 treasures_lightward/random_team.py(与虚构叙事 app 共用)。
 """
 from __future__ import annotations
 
@@ -91,14 +84,9 @@ class ApocalypticShadowApp(SrApplication):
     @node_from(from_name='前往末日幻影')
     @operation_node(name='进编队屏探测规模', node_max_retry_times=10)
     def probe_team_size(self) -> OperationRoundResult:
-        """选关屏 → 编队屏,实读节点行数定选人数量。
-
-        进入分支与挑战组合 op 的入口节点同款(challenge.py 进入编队屏,
-        实机验证语义):未通关难度 = 「前往挑战」;已通关 = 「重新挑战」;
-        已有编队 = 「更换编队」(+可能弹确认,确认按钮先判防止点穿)。
-        首领简报横幅 = 编队满员态进编队屏会自动弹(挑战已用旧队发起)——
-        本 app 要换随机队,此态不可继续,显式失败让调用方先处理进行中的挑战。
-        到达验证 = 编队屏双锚,到达后行数实读失败按重试(遮挡容错)。"""
+        """选关屏 → 编队屏,实读节点行数定选人数量。入口按钮:未通关难度 =「前往挑战」;已通关 =「重新挑战」;已有编队 =「更换编队」(+可能弹确认,先判确认按钮防点穿)。
+        首领简报横幅 = 编队满员态进编队屏会自动弹(挑战已用旧队发起)——本 app 要换随机队,此态不可继续,显式失败让调用方先处理进行中的挑战。
+        到达验证 = 编队屏双锚;到达后行数实读失败按重试(遮挡容错)。"""
         screen = self.last_screenshot
         if self.round_by_find_area(
                 screen, _BANNER_SCREEN, '提示-点击空白处关闭').is_success:
@@ -145,11 +133,8 @@ class ApocalypticShadowApp(SrApplication):
     @operation_node(name='执行挑战', node_max_retry_times=2)
     def challenge(self) -> OperationRoundResult:
         """挑战组合 op(带换人重选):编队 → 装配 → 前往挑战 → 战斗推进 → 返回选关。
-
-        填充失败的已知形态 = 「列表到底未找到 X」(候选名在编队屏角色列表
-        实扫不到;2026-11-16 实测:狩猎版三月七整列表遍历从未出卡,根因待查,
-        证据见迭代设计稿 §10)。此形态剔除该名重选重试——填充 op 先清空
-        再填,可安全重入;重试预算耗尽或非此形态失败 → 按设计中止。"""
+        填充失败的已知形态 =「列表到底未找到 X」(候选名在编队屏角色列表实扫不到):此形态剔除该名重选重试——填充 op 先清空再填,可安全重入;
+        重试预算耗尽或非此形态失败 → 按设计中止。"""
         excluded: set[str] = set()
         last: OperationRoundResult | None = None
         for _ in range(self._MAX_CHALLENGE_ATTEMPTS):

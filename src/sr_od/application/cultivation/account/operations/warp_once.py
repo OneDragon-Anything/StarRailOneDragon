@@ -1,29 +1,8 @@
-"""跃迁抽卡 op —— 在跃迁页执行跃迁 1 次 / 10 次，抽完停在结果总览页供用户看出货。
-
-⚠️ 消耗红线（skills/sr-od-game-consume）：跃迁按钮是消耗控件，点击即扣专票/
-星票；本 op 只应在用户明确授权的抽卡请求下调用（agent 不得自行发起）。
-票不足时的星琼兑换（160/张）是追加消耗决策，``allow_jade_exchange=True``
-同样必须先获用户明确授权。
-
-流程（2026-11-12 实机探索建档）：
-- 跃迁页点「跃迁1次/10次」→ 抽卡动画（数秒）→ 跃迁-结果画面逐件展示 →
-  10 连推进到「跃迁-结果总览」页（全部出货汇总）后**停止**，用户直接在
-  总览页看出货；单抽展示自动结束回跃迁页（单抽无总览页）。
-- 逐件展示的推进 = 未识别帧点右上角**跳过**（直达总览页）。跳过与总览页
-  右上 × 同位异钮——总览页在处理节点的精确识别分支先行分流，走到未识别
-  分支即「左上无结果展示标题」= 非总览页，右上角此刻不可能是关闭。
-- 逐件展示中点击转化卡面误入角色详情页（养成系统既有屏「角色-详情」）
-  的旧坑随中央翻页退役而消失；处理节点保留其关闭按钮自愈分支当防线。
-- 专票不足时游戏会弹星琼兑换确认（160 星琼/张，跃迁-兑换确认屏已建档）——
-  由「兑换确认闸」节点按 allow_jade_exchange 分流；确认后星琼仍不足会**接着
-  弹古老梦华兑换确认**（1 梦华=1 星琼按需补差额，跃迁-梦华兑换屏已建档）——
-  按 allow_oneiric_exchange 分流（古老梦华官方英文 Oneiric Shard）。两者都
-  是追加消耗决策，传 True 前必须获用户明确授权；任一未授权则点取消干净失败。
-
-「结束抽卡」收摊（用户明示后）：跑 ReadWarpStatusOp {back_to_world: true}，
-其导航链从结果总览页/跃迁页回大世界。
-
-导航逻辑与 [ReadWarpStatusOp](read_warp_status.py) 同款（起点任意画面）。
+"""跃迁抽卡 op:在跃迁页执行跃迁 1 次/10 次,抽完停在结果总览页供用户看出货。
+⚠️ 消耗红线(skills/sr-od-game-consume):跃迁按钮是消耗控件,点击即扣专票/星票,本 op 只应在用户明确授权的抽卡请求下调用(agent 不得自行发起)。
+票不足时的星琼兑换(160/张)与星琼不足时的古老梦华兑换(1 梦华=1 星琼)是追加消耗决策:对应授权参数传 True 前必须获用户明确授权,任一未授权则点取消干净失败。
+流程:点「跃迁1次/10次」→ 抽卡动画 → 结果逐件展示 → 10 连推进到「跃迁-结果总览」页后停止(单抽无总览页,展示自动结束回跃迁页);逐件展示的推进 = 未识别帧点右上角跳过(直达总览页)。
+跳过与总览页右上 × 同位异钮(总览页在精确分支先行分流,未识别分支右上角此刻不可能是关闭);「结束抽卡」收摊 = 用户明示后跑 ReadWarpStatusOp 回大世界,导航逻辑与其同款(起点任意画面)。
 """
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -118,9 +97,8 @@ class WarpOp(SrOperation):
             return self.round_fail(f'不支持的跃迁次数: {self._times}（仅支持 1/10）',
                                    status='STAY_ENTRY')
         area_name = '按钮-跃迁1次' if self._times == WARP_TIMES_ONE else '按钮-跃迁10次'
-        # until 模式：框架内部「点击→重入本节点→先查 until（跃迁页离开=按钮文本
-        # 消失）→满足即 success」已闭环；此处 success 分支必须 round_success 流转
-        # 到下一节点——若误用 round_wait 会重跑本节点造成无限自环（实测 6s/圈）。
+        # until 模式:框架内部「点击→重入本节点→先查 until→满足即 success」已闭环;success 分支必须 round_success 流转到下一节点
+        # 误用 round_wait 会重跑本节点造成无限自环
         result = self.round_by_find_and_click_area(
             self.last_screenshot, _WARP_SCREEN, area_name,
             until_not_find_all=[(_WARP_SCREEN, '文本-跃迁1次')],
@@ -133,17 +111,9 @@ class WarpOp(SrOperation):
     @node_from(from_name='点跃迁按钮', status='WARP_CLICKED')
     @operation_node(name='兑换确认闸')
     def exchange_gate(self) -> OperationRoundResult:
-        """票不足的二级弹窗链，按授权逐级分流。
-
-        - 一级「跃迁-兑换确认」（星轨专票不足，N 星琼买 M 张）：
-          allow_jade_exchange=True 点确认；False 点取消干净失败。
-        - 确认后星琼不足会**接着弹二级「跃迁-梦华兑换」**（古老梦华按需兑换）：
-          allow_oneiric_exchange=True 点确认继续抽；False 点取消干净失败。
-        - 两个弹窗都不在 = 票足直接进抽卡动画，放行。
-
-        点击必须带 press_time=0.1（游戏弹窗按钮对极短点击不响应,与结果画面
-        同款坑）——显式点击+手动验证弹窗消失才算生效(框架 until 曾被 OCR
-        偶发漏检误满足造成假成功)。
+        """票不足的二级弹窗链,按授权逐级分流。
+        一级「跃迁-兑换确认」(星轨专票不足,N 星琼买 M 张)按 allow_jade_exchange 分流;确认后星琼不足接着弹二级「跃迁-梦华兑换」(古老梦华按需兑换)按 allow_oneiric_exchange 分流;False 一律点取消干净失败。
+        两个弹窗都不在 = 票足直接进抽卡动画放行。点击必须带 press_time=0.1(游戏弹窗按钮对极短点击不响应,与结果画面同款坑)——显式点击+手动验证弹窗消失才算生效。
         """
         screen = self.check_and_update_current_screen(screen_name_list=[
             _WARP_EXCHANGE_SCREEN, _WARP_ONEIRIC_SCREEN])
