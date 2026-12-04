@@ -12,14 +12,14 @@
 |---|---|---|---|
 | 无画面 op——部署 = 备战决策环动作 `CwActionDeployMoveOp`(`CwActionDeployMoveParam`,注册表已登记行;备战访问执行面经注册表 `action_op_for` 分派,原 `prep_actions.py::PrepActionExecutor._deploy_move` 薄委托已随死代码清偿移除) | 动作发出核 = `strategies/impl/mandate_v1/mandate.py` R2〔原子部署〕步的动作发出点逐帧发序 | 自上报 `report_action_deploy_move_param`(`kernel/cw_action_report/deploy_move.py`;bench→deployed 槽位平移) | 否(非终结,`terminal=False`):部署序在备战决策环内消化,机械执行零判效,落地归下一帧观察对账、拖拽静默未生效由决策循环按新观察自然重派;本访问不因部署终结,结束本次访问由备战画面 op(`CwScreenPrep`)自身出口承载 |
 
-部署拖点坐标全部来自备战建档(`货币战争-备战.备战栏-N` → `货币战争-备战.前排-N`/`货币战争-备战.后排-N` 中心,`DragCwChar.drag_char` 中心拖 + hold0)。
+部署拖点坐标全部来自备战建档(`货币战争-备战.备战栏-N` → `货币战争-备战.前排-N`/`货币战争-备战.后排-N` 中心,`prep_actions.drag_char_guarded` 中心拖 + hold0)。
 
 | 环节 | 单一源 |
 |---|---|
 | 部署选人/排路由/槽位计划 | `strategies/impl/mandate_v1/deploy_plan.py`(`select_deployments_reasoned`/`deploy_row_pref`/`deploy_slot_plans`/`deploy_plan_moves`) |
 | 围栏常量与共用判定谓词 | `kernel/cw_deploy_logic.py`(`recipe_floor_holds`/`select_swap_plan`/`residual_fill_plan`) |
 | 动作类型清单 | `kernel/cw_vocab.py::CwActionDeployMoveParam`(槽位表下标 0 基) |
-| 拖拽执行 | `operations/cw_op/cw_deploy_move_action.py::CwActionDeployMoveOp`(原语 = `operations/dev/drag_cw_char.py::DragCwChar.drag_char`,中心拖 + hold0) |
+| 拖拽执行 | `operations/cw_op/cw_deploy_move_action.py::CwActionDeployMoveOp`(拖拽 = `prep_actions.py::drag_char_guarded`,中心拖 + hold0) |
 | 部署逻辑态 | `kernel/cw_action_report/deploy_move.py::report_action_deploy_move_param`(bench→deployed 槽位平移) |
 | 落地对账 | 备战环下一帧入口观察(以实际观察为准;星级抖动门/两态仲裁驻 `kernel/cw_reconcile.py`) |
 | 后排布局选档 | `obs/cw_back_layout.py::resolve_back_slots`(单一入口:公式「6 + (上限 − 等级)+ 召唤物占格」与像素实测双通道对账,未知态写类冻结;由备战识别入口在认完前排之后调、一帧一次(角色信号要从认前排的结果算;画面信号 `cv_plus_one` 由它自己看画面)。`select_back_layout` 是只要格数和前缀的透传包装,主仓库里没有调用方) |

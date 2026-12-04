@@ -23,7 +23,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| 无注册表动作 op——继续挑战推进分支(挑战成功结算段) | 宿主采集与结算链(采集钩子 `settle_frame_collect` → 读点前等 1.5s + 重截 → `_record_round_outcome` → 新帧指纹计数)后**委托 `CwOpSettleConfirm`**:点击『货币战争-结算.按钮-继续挑战』→ 停留 ≥`CwOpSettleConfirm.SETTLE_STAY_LONG_PRESS` 轮长按 `SETTLEMENT_NEXT` 兜底 → 遭遇奖励兑现回调(`kernel/cw_encounter_selection.py::claim_encounter_reward`)→ `report_node_advance(trigger='settle_confirm')` 点击即上报;宿主对 op 失败 `round_fail` 退出 | 节点推进上报 settle_confirm([skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4;宿主侧无动作上报) | 否(非终结):op `round_success` 返回宿主 `round_wait` 驻留,出口判定 = 宿主 ③段白名单 |
+| 无注册表动作 op——继续挑战推进分支(挑战成功结算段) | 宿主每轮认出结算帧后**委托 `CwOpSettleConfirm`**(一次运行只点一下画面档「按钮-继续挑战」中心,不截图不找钮)。一次停留的第一次进入先做结算链(采集钩子 `settle_frame_collect` → 读点前等 1.5s + 重截 → `_record_round_outcome` → 新帧指纹计数),之后每次进入只委托;宿主的停留计数 `SettlementState.settle_stay_rounds` 满 `CwOpSettleConfirm.SETTLE_STAY_LONG_PRESS` 次以后以 `long_press=True` 委托(在同一个点按住 0.5 秒兜底)。op 里:点击 → 遭遇奖励兑现回调(`kernel/cw_encounter_selection.py::claim_encounter_reward`)→ `report_node_advance(trigger='settle_confirm')` 点击即上报;宿主对 op 失败 `round_fail` 退出 | 节点推进上报 settle_confirm([skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4;宿主侧无动作上报) | 否(非终结):op `round_success` 返回宿主 `round_wait` 驻留,出口判定 = 宿主 ③段白名单 |
 | 无注册表动作 op——败局链按钮族推进分支(失败结算页/前往结算链) | 画面 op 内置动作(OCR 按钮族「前往结算/下一页/下一步/返回货币战争」命中即点;全 miss 点空白 `BLANK`) | 无自上报(败局补录 `_record_loss_page` = telemetry-only 观察写端) | 否(非终结):发出后 `round_wait` 逐页推进 |
 | 无注册表动作 op——点空白加速分支(结算页1 动画帧) | 画面 op 内置动作(OCR「点击空白加速」命中点空白) | 无自上报(progress/三项暂存 = 观察写端) | 否(非终结):发出后 `round_wait` |
 | 无注册表动作 op——过场屏推进分支 | 画面 op 内置动作(OCR「总伤害」∨「货币战争-结算.标识-数据统计」命中点空白) | 无自上报 | 否(非终结):发出后 `round_wait` |
@@ -34,7 +34,7 @@
 
 | 分支 | 判定识别标志 | 动作与等待语义 |
 |---|---|---|
-| 挑战成功结算 | 「货币战争-结算.按钮-继续挑战」 | 采集钩子 → 读点前等 1.5s + 重截(结算数据后于按钮渲染,用户口述)→ `_record_round_outcome` → 新帧指纹计数(`last_settle_fp` 同屏指纹,点击不生效不虚增 `rounds_done`)→ 委托 `CwOpSettleConfirm`(点击/长按兜底/兑现回调/settle_confirm 推进上报随 op);op 失败 → bail 交外循环兜底链 |
+| 挑战成功结算 | 「货币战争-结算.按钮-继续挑战」 | 一次停留的第一次进入:采集钩子 → 读点前等 1.5s + 重截(结算数据后于按钮渲染,用户口述)→ `_record_round_outcome` → 新帧指纹计数(`last_settle_fp` 同屏指纹,点击不生效不虚增 `rounds_done`);每次进入:停留计数加 1 → 委托 `CwOpSettleConfirm`(点击〔停留满了改长按〕/兑现回调/settle_confirm 推进上报随 op);op 失败 → bail 交外循环兜底链 |
 | 失败结算页 | 「货币战争-结算-失败.标识-挑战进度」∧「标识-挑战结束」∧ 无继续挑战 | 进度符号(`settle_page1_progress_sign`):neg → 置败局标志;面板延迟门(`SETTLE_PANEL_WAIT_S`:伤害说明面板 visible 或超时才放行推进,超时兜底覆盖胜轮面板整块不现);页1 三项暂存(`settle_page1_progress`/`settle_page1_settle`,消费时同窗校验 `settle_p1_battle_ts == battle_ts`);`_record_loss_page`(telemetry-only 补录,同屏指纹防重)→ 按钮族 OCR(`前往结算/下一页/下一步/返回货币战争`)命中即点,全 miss 点空白 `BLANK` |
 | 点空白加速 | OCR「点击空白加速」 | progress/三项暂存 + 面板延迟门 → 点空白加速(结算页1 动画帧) |
 | 前往结算链 | OCR 按钮族(同上四按钮) | 「前往结算」帧补 outcome 行(指纹防重);「下一步」∧ OCR「挑战失败」→ hp=0 补录 + 置败局标志;命中即点 |
@@ -76,7 +76,7 @@
 
 - **出战宽限(口径)**:`BATTLE_WATCH_GRACE_S` 内未见结算屏 = 战斗进行中合法静止,不进未知帧计数;关窗 = 见结算屏(`saw_settlement`)。`battle_ts` 由外循环注入。
 - 未知帧 bail 上界 `UNKNOWN_BAIL_N`(节点作用域预算;战斗特效长帧期已由宽限挡在计数外,本值只适用于「结算后卡死」形态)。
-- 结算屏点击未生效的长按兜底(宿主 = `cw_op/cw_op_settle_confirm.py`:`SETTLE_STAY_LONG_PRESS` 轮阈值 + `SETTLEMENT_NEXT` 长按点;见 §4 分支表);同屏指纹防重(`last_settle_fp`/`last_loss_fp`);败局标志 `saw_defeat_settlement` 的判定取两类证据之一:进度符号为负;或面板出现负数条目且其位置序号不小于 `SETTLE_DEFEAT_LATCH_MIN_POS`(= `(2, 5)`,按元组比较)——次级证据裁决 = `_defeat_latch_by_secondary`,节点真值键 = 状态容器 node 读口,证据不足时不置败局标志;relaunch 残留结算屏判据宽限 `RELAUNCH_SETTLE_GRACE_S`。
+- 结算屏点击未生效的长按兜底(停留计数 `settle_stay_rounds` 归宿主,阈值常量 `SETTLE_STAY_LONG_PRESS` 与长按点击在 `CwOpSettleConfirm`;中间出现非结算帧计数归零;见 §4 分支表);同屏指纹防重(`last_settle_fp`/`last_loss_fp`);败局标志 `saw_defeat_settlement` 的判定取两类证据之一:进度符号为负;或面板出现负数条目且其位置序号不小于 `SETTLE_DEFEAT_LATCH_MIN_POS`(= `(2, 5)`,按元组比较)——次级证据裁决 = `_defeat_latch_by_secondary`,节点真值键 = 状态容器 node 读口,证据不足时不置败局标志;relaunch 残留结算屏判据宽限 `RELAUNCH_SETTLE_GRACE_S`。
 - 自动战斗检测连续命中计时(防单帧误判);开关动作后 wait 覆盖切换生效窗。
 
 ## 9. 遥测与测试面

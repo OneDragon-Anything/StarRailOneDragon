@@ -24,7 +24,7 @@
 
 | op | 点击 | 动作本体 |
 |---|---|---|
-| `CwScreenPioneerShopClose` | 画面左缘的开拓银轨徽记(y 随羁绊面板浮动,带内模板定位) | 委托 `operations/actions/cw_toggle_shop_panel.py::CwToggleShopPanel(screen_name=开拓商店)`——agent 经 MCP 收店也是这个 op,徽记定位单一源;它失败(徽记不在场)→ 本 op `round_fail`,状态文案带它的状态 |
+| `CwScreenPioneerShopClose` | 画面左缘的开拓银轨徽记(y 随羁绊面板浮动,带内模板定位) | 委托同文件的模块级函数 `toggle_pioneer_shop_panel(ctx, screen_name=开拓商店)`(徽记定位单一源;agent 收店走关店动作 op `CwActionCloseShopOp`,不经本画面 op);它失败(徽记不在场)→ 本 op `round_fail`,状态文案带它的状态 |
 | `CwScreenBlackMarketClose` | 「货币战争-备战-黑市商店.区域-空白关闭」中心(纯定位区) | `round_by_find_and_click_area` |
 
 开拓商店的**首开空池锁住态**(面板无关闭钮、徽记不渲染,只有消费一发商品才解锁)点不到徽记 → op 显式失败 → 主循环连续失败达上限停局。bot 不使用开拓商店、不代买解锁。

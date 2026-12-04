@@ -69,7 +69,7 @@
 | 领取类 | `CwActionCollectOreParam`/`CwActionOpenTomeParam` | 同名 `_action.py` op(`cw_open_tome_action.py` 等) | 非终结 |
 | 领取类(开书册卡) | `CwActionOpenBookcardParam` | 同名 `_action.py` op(`cw_open_bookcard_action.py`) | **访问终结**(§6) |
 | 穿戴/工具 | `CwActionWearEquipParam`/`CwActionFurnaceUseParam`/`CwActionPrivilegeCardUseParam`/`CwActionWrenchUseParam`/`CwActionPrecisionWrenchUseParam`/`CwActionStaffProjectorUseParam`/`CwActionPerfectProjectorUseParam`/`CwActionLuckyTokenUseParam` | `cw_wear_equip_action.py::CwActionWearEquipOp`/`cw_tool_use_action.py::CwActionToolUseOp` | 非终结 |
-| 转场 | `CwActionOpenShopParam`/`CwActionStartBattleParam` | `cw_open_shop_action.py::CwActionOpenShopOp`(terminal 承载行,执行抛,正常路径不可达)/`cw_start_battle_action.py::CwActionStartBattleOp`(返回值已登记例外) | 备战环终结/备战访问终结 |
+| 转场 | `CwActionOpenShopParam`/`CwActionStartBattleParam` | `cw_open_shop_action.py::CwActionOpenShopOp`(真 op:点画面档「按钮-商店开关」面板中部、写回执)/`cw_start_battle_action.py::CwActionStartBattleOp`(返回值已登记例外) | 备战环终结/备战访问终结 |
 
 组合壳(RunDeploy/RunEquip/RunTools)已随动作类型清单统一而停用:部署 = 动作发出点逐帧现算 DeployMove 原子序,穿戴 = WearEquip 原子,工具 = 工具原子类经 `CwActionToolUseOp`;部署机画面 op `CwScreenDeploy` 已停用删除——部署无画面 op 载体,路径速查 = [deploy.md](deploy.md)。
 
@@ -104,10 +104,10 @@
 |---|---|---|---|---|
 | 上阵(拖备战栏→前排/后排空槽) | 等级=可上阵数(`data/gameplay.md`);站位前台/后台激活角色赋能 | `DeployMove`(部署 = 动作发出点逐帧现算原子序,备战决策环动作;路径速查 = [deploy.md](deploy.md)) | 备战期(22/24 号篇) | 非终结 |
 | 换排(上阵单位前排↔后排拖拽) | 同上 | `DeployMove`(to_row 重拖,策略发;错排事实归备战环入口观察对账) | 备战期 | 同上 |
-| 卖备战(拖备战栏→区域-出售区) | 卖出退金(`research/economy.md` §3;单一源 `kernel/cw_economy.py::sell_refund`) | `CwActionSellBenchOp`(注册行)+ `prep_actions.py::drag_bench_to_sell` | 备战期:腾位(M4)/凑利息/筹资/换线塌缩(22 号篇) | 非终结 |
+| 卖备战(拖备战栏→区域-出售区) | 卖出退金(`research/economy.md` §3;单一源 `kernel/cw_economy.py::sell_refund`) | `CwActionSellBenchOp`(注册行;拖拽在 op 内) | 备战期:腾位(M4)/凑利息/筹资/换线塌缩(22 号篇) | 非终结 |
 | 卖上阵(拖上阵位→出售区) | 同上 | `CwActionSellDeployedOp`(换人判定单一源 = `swap_sell_exclusion_reason`,转型域 = `swap_bond_gate_domain` 判别子分派的双门资格面) | 备战期/部署期换人(24 号篇) | 非终结 |
 | 买经验(点「备战标识-购买经验」) | 4 金/击=+4 经验,升级=过门槛表(`research/xp-rules.md` §2;表值 = `kernel/cw_economy.py::XP_TO_NEXT_LEVEL`) | `CwActionLevelUpOp` 备战连点 | 备战期(22 号篇;商店期收缩后的唯一买经验期) | 非终结 |
-| 开商店(点「按钮-商店」) | 商店每节点自动刷新 1 次(`data/gameplay.md`) | `OpenShop`;编排 = `cw_screen_prep.py` 商店访问段(文档 = [shop.md](shop.md)) | 备战期(进商店访问的唯一入口动作) | **备战环终结**:执行 = 商店访问编排(open_shop → 商店画面 op 两 node 访问 → 收店),完成后返回主循环重识别 |
+| 开商店(点「按钮-商店」) | 商店每节点自动刷新 1 次(`data/gameplay.md`) | `OpenShop`;编排 = `cw_screen_prep.py` 商店访问段(文档 = [shop.md](shop.md)) | 备战期(进商店访问的唯一入口动作) | **备战环终结**:执行 = 商店访问编排(`CwActionOpenShopOp` 开店 → 商店画面 op 两 node 访问 → 收店),完成后返回主循环重识别 |
 | 出战(点「按钮-出战」) | 未在行动值内取胜扣血(`data/gameplay.md`) | `CwActionStartBattleOp`(单击原子);发出意图 = mandate_v1 决策链最先检查的发出点(判据 = `kernel/cw_launch_admission.py::readiness_launch_decision`);执行 = 统一执行器 `prep_actions.py::launch_battle_unified` | 备战期出口(唯一完成态) | **备战访问终结**:返回主循环战斗分支 |
 | 出战被拒确认弹窗(前台无角色) | 出战时前台区无角色,游戏弹确认提示阻塞战斗开始(`data/gameplay.md`) | `cw_screen_no_front_hint.py::CwScreenNoFrontHint`(阶段一身份分发,空决策形态;单篇 = [toast_no_front.md](toast_no_front.md)) | 无策略归属(推进为流程义务) | 点确认即终结(零恢复动作:不重部署不补发出,重判归主循环下一帧) |
 | 点晶矿(区域-奖励) | 晶矿飞行动画 ≤2s(用户口述) | `CollectOre`(批式:一次全点→固定等待 2s→自上报结束本次访问;席满未点开的晶矿由下一帧观察回补;席满让路门 = `strategies/impl/mandate_v1/entry.py` 席满探针段) | 备战期 | 非终结 |
@@ -127,7 +127,7 @@
 
 投资策略/补给/遭遇(货币战争-遭遇节点)/银狼升星(`cw_screen_yinlang.py`)/星徽秘典四选一/专家邀请函/武装箱选择(货币战争-备战-武装箱选择,`cw_screen_box_pick.py`)。决策 = 策略器各屏的 pick 族零参接口 + `decide_box_card`,规格 = skill strategy/ 13 号篇(原选择装备随该屏误判停用删除,2026-09-22)。
 
-**选卡动作执行载体(选卡动作统一迭代起统一;事件屏统一迭代更新)**:各屏的选卡动作各有一个 `CwActionPickXxxOp` 注册行(投资两屏拆类 = `CwActionPickInvestStrategyParam`/`CwActionPickInvestEnvParam` 两行同指一 op),画面 op 决策半只决策与组装机械参数,选中→确认(或点卡即选)机械链 + 自上报在动作 op 内。**上报形态 = 点完立即按成功写入**:这批画面的选卡动作都是「点完立刻把完整结果写进游戏状态,不等下一帧确认」(旧的先记发出、再等落地证据的两步机制已全部删除;用户裁定 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §1「用户裁定(点完即写)」)。写入内容:投资两屏的选择事实+效果经获得链 `gain_invest_strategy`/`gain_invest_env` 记;补给在动作发出时一次性写入:获得道具、上场的单位及其效果、获得后果链(`kernel/cw_action_report/pick_supply.py`);遭遇在动作发出时立即写 `chosen_encounter`(`kernel/cw_action_report/pick_encounter.py`);策划按效果类型分支写入:附带条件分支(代码 branch_type='rider')先行,装备写入与升费(费用档提升)写入含 `lv999_cost_tier` 档行(`kernel/cw_action_report/pick_planner.py`)——画面 op 不写游戏状态、点击发出后即结束本次访问,确认未生效由外循环重识别重派。契约权威版本 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4。
+**选卡动作执行载体(选卡动作统一迭代起统一;事件屏统一迭代更新)**:各屏的选卡动作各有一个 `CwActionPickXxxOp` 注册行(投资两屏拆类 = `CwActionPickInvestStrategyParam`/`CwActionPickInvestEnvParam` 两行同指一 op),画面 op 只做决策,动作 op 两参构造(画面 op 不再给它构造执行环境),选中→确认(或点卡即选)机械链 + 自上报 + 回执在动作 op 内。**上报形态 = 点完立即按成功写入**:这批画面的选卡动作都是「点完立刻把完整结果写进游戏状态,不等下一帧确认」(旧的先记发出、再等落地证据的两步机制已全部删除;用户裁定 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §1「点完即写」)。写入内容:投资两屏的选择事实+效果经获得链 `gain_invest_strategy`/`gain_invest_env` 记;补给在动作发出时一次性写入:获得道具、上场的单位及其效果、获得后果链(`kernel/cw_action_report/pick_supply.py`);遭遇在动作发出时立即写 `chosen_encounter`(`kernel/cw_action_report/pick_encounter.py`);策划按效果类型分支写入:附带条件分支(代码 branch_type='rider')先行,装备写入与升费(费用档提升)写入含 `lv999_cost_tier` 档行(`kernel/cw_action_report/pick_planner.py`)——画面 op 不写游戏状态、点击发出后即结束本次访问,确认未生效由外循环重识别重派。契约权威版本 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §3。
 
 | 游戏可用动作 | 机制依据 | 我们的 op | 访问终结语义 |
 |---|---|---|---|
