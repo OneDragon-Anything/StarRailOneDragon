@@ -1,13 +1,6 @@
 """货币战争 备战-聘用书选择弹窗画面的读法:标题里的费用档、四张候选角色卡的名字 / 羁绊 / 试用标 / 点击点。
-
-入口是 :func:`read_hire_letter_frame`(认一遍)。全项目只有 ``observe_hire_letter_screen``
-(operations/cw_screen/cw_screen_hire_letter_observer.py)调它——MCP 的画面观察器(``analyze_screen`` 在这个
-画面上的入口)。这个弹窗不在 bot 的分发清单里,bot 没有读它的地方。
-
-弹窗横排四张角色卡:立绘、几行羁绊名、底部的名字条;带「试用」标的是试用卡。全屏 OCR 只做一次,
-按文字中心落在哪张卡的区域里分给那张卡:落在「区域-卡名行」里的 = 名字,名字行以上、卡区域以内的 = 羁绊。
-名字归一到角色名单(间隔号的识别变体一并归一,:func:`canonical_char_name`);羁绊名归一到羁绊名单,
-查不到的保留原文——两样都不丢识别原文的依据,查不到时不猜。
+入口是 :func:`read_hire_letter_frame`(认一遍)。全项目只有 observe_hire_letter_screen 调它——MCP 的画面观察器;这个弹窗不在 bot 的分发清单里,bot 没有读它的地方。
+弹窗横排四张角色卡:立绘、几行羁绊名、底部的名字条;带「试用」标的是试用卡。名字归一到角色名单,羁绊名归一到羁绊名单,查不到的保留原文——查不到时不猜。
 """
 from __future__ import annotations
 

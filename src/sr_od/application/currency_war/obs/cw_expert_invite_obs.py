@@ -1,11 +1,6 @@
 """货币战争 备战-专家邀请函弹窗画面的读法:四张卡的羁绊 + 各卡的点击点 + 现金为王点。
-
 入口是 :func:`read_expert_invite_frame`(认一遍):四张卡区各取落在区内的 OCR 文本解析羁绊名,点击点从画面档取。
-全项目只有 ``observe_expert_invite_screen``
-(operations/cw_screen/cw_screen_expert_invite_observer.py)调它:画面 op 和画面观察器调的都是那一个函数,
-识别只有这一段。
-
-上阵阵容的羁绊计数(``board``)不是画面读数——它取自状态容器,由底层函数读;本模块只读画面。
+上阵阵容的羁绊计数(board)不是画面读数——它取自状态容器,由底层函数读;本模块只读画面。
 """
 from __future__ import annotations
 
@@ -87,12 +82,9 @@ def resolve_bond_from_texts(texts: list[str]) -> str | None:
 
 
 def read_expert_invite_frame(ctx: SrContext, screen: MatLike) -> ExpertInviteFrameReading:
-    """认一遍:从一张专家邀请函弹窗截图读出全部读数。
-
-    不点击、不截图、不写状态——写状态在 ``observe_expert_invite_screen``。
-    全屏 OCR 只做一次,四张卡各取落在自己区域内的文本解析羁绊;点击点(四卡中心 + 现金为王点)
-    在这一帧一次解出,任一区域没建档 = 对应项 None(卡区坐标整域 None,不半截收敛——部分列表会
-    错位下标坐标系)。
+    """认一遍:从一张专家邀请函弹窗截图读出全部读数。不点击、不截图、不写状态——写状态在 observe_expert_invite_screen。
+    全屏 OCR 只做一次,点击点(四卡中心 + 现金为王点)在这一帧一次解出,任一区域没建档 = 对应项 None。
+    卡区没建档 = card_points 整域 None,不半截收敛——部分列表会错位下标坐标系。
     """
     ocr = ctx.ocr_service.get_ocr_result_list(screen, crop_first=False)
     card_bonds: list[str | None] = []
