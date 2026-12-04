@@ -150,6 +150,11 @@ GOLD_SETTLE_INTERVAL_S: float = 0.5
 #: 数字带 y>=55,取 48 留双向安全距。``_ocr_difficulty_binarized`` 据此抹带。
 _DIFFICULTY_EMBLEM_BAND_Y: int = 48
 
+#: 「文本-难度」数字带内,一列的黑像素占比不低于这个值就当旗外背景抹白:
+#: OTSU 阈值随数字明暗浮动,灰字帧里旗外背景会被归成黑、被读成数字前的「1」;
+#: 数字没有贯穿整个数字带的竖笔。
+_DIFFICULTY_SOLID_COL_RATIO: float = 0.9
+
 #: 难度合理带下限(根除单帧噪声:OTSU 纹理噪声/徽记残影可读出 0/1 类一位数)。
 #: 推导:难度恒为两至三位数;观测最小真值 39(低职级局 fixture 实读);
 #: 压低类词缀叠加最坏情形(难度修改器 -4 + 简单模式 -3 + 退化 -5)自 base
@@ -799,7 +804,8 @@ def _ocr_difficulty_binarized(ctx: SrContext, screen: MatLike, rect: Rect | None
     - 白色艺术字数字 + 深色纹理旗底 + 顶部徽记贴边,原生直读 0/58;
     - OTSU 把数字从纹理旗底分离;反转成黑字白底(paddle 对白底黑字稳);
     - 徽记在同区域上半(裁片 y<48,实测:徽记占 y 0..45、数字带 y>=55),
-      不剔除会被 OCR 混入图形噪声;按 y 分带即可,无需连通域。
+      不剔除会被 OCR 混入图形噪声;按 y 分带即可,无需连通域;
+    - 旗外背景落在数字带里是整列全黑的竖条,按 ``_DIFFICULTY_SOLID_COL_RATIO`` 整列抹白。
     """
     if rect is None:
         return []
@@ -815,6 +821,9 @@ def _ocr_difficulty_binarized(ctx: SrContext, screen: MatLike, rect: Rect | None
     _, bw = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     inv = 255 - bw
     inv[:_DIFFICULTY_EMBLEM_BAND_Y * scale, :] = 255   # 徽记带抹白(黑字白底)
+    band_top = _DIFFICULTY_EMBLEM_BAND_Y * scale
+    solid_dark = (inv[band_top:, :] < 128).mean(axis=0) >= _DIFFICULTY_SOLID_COL_RATIO
+    inv[:, solid_dark] = 255
     return ctx.ocr_service.get_ocr_result_list(image=cv2.cvtColor(inv, cv2.COLOR_GRAY2RGB))
 
 
