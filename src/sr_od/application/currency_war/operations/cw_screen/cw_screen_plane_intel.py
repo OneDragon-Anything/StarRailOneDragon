@@ -1,45 +1,8 @@
-"""货币战争 位面情报采集 op(位面详情屏纯识别,6 node 管线)。
-
-职责:在「货币战争-位面详情」屏恒全采三位面情报:
-- **三位面 boss**:每识别 node 点该位面卡 → 认一遍这一帧(节点条 + 详情条;读法在
-  ``obs/cw_plane_detail_obs.read_plane_detail_frame``,和 ``analyze_screen`` 读这个画面是同一份)→
-  点节点条最右一格(位置先验「首领 = 位面最后节点」)→ 再认一遍 → 详情条类型名标签验「首领」→
-  大图标 SIFT 交叉核对 cw_boss_avatar 模板库(锁态小图 SIFT 特征坍缩认不出,
-  大图标增熵破局)。**boss 节点多种渲染态**:图鉴头像态(SIFT 命中)与
-  变体渲染(节点=金色纹章图案等)——大图标 SIFT 未命中 = 模板库缺该
-  公司/该渲染(图鉴 20 公司外的新赛季公司属此因;深渊育种科技已实机
-  补采,其余变体仍缺口),属**识别能力缺口** 非「游戏侧不透露身份」,
-  证据帧 = sr-od-test/screens/货币战争-位面详情/位面详情-纹章风头像-
-  run30.png。各态统一走同一失败语义:**识别
-  失败 = node 重试,耗尽 = op fail 响亮暴露,无 None/占位/降级分支**
-  (把识别失败降级为 None 违反对账真值纪律;模板库未覆盖的 boss,
-  含该 boss 的对局接管会响亮失败,属预期失败暴露);
-- **敌人词缀**:位面详情词缀横条随采(位面1 同帧读一次,词缀不随位面卡
-  切换变;空 = 无词缀,上报走幂等门);
-- **位面节点带**/难度参考值:节点序列随采存(上报 node 统一落账);难度
-  参考值每个识别 node 同帧顺带读(上报 node 逐位面落账;生产难度主源 =
-  备战画面敌方难度读数两级管线不变)。
-
-入口/出口契约:
-- 入口:已在位面详情屏(前提;开/关转场归编排 op CwEntryPlaneIntel,
-  本 op 不开屏不关屏)。入口 node 内置门:非位面详情屏 = round_fail +
-  存证截图(调用时机错误,不进重试空转);
-- 出口:留在位面详情屏(关闭归编排 op);上报经
-  :func:`report_screen_plane_intel_obs` 写门落状态容器(唯一一份写门住
-  kernel 屏文件),台账/难度/词缀登记走 session 通道(上报 node 簇,
-  best-effort 不阻塞上报主链)。
-
-节点图(6 node,@node_from 显式边):识别位面1 → 点开位面2 → 识别位面2
-→ 点开位面3 → 识别位面3 → 上报。点开节点带转移证据(查看位面联动:
-查看态白环命中位优先、当前位面金环兜底,命中位 = 目标位面——环的
-渲染语义见画面档,信号不依赖 OCR 参数);识别失败重试预算:识别 node = 3、
-点开 node = 2,耗尽 = op fail(瞬时噪声由框架重试覆盖)。
-
-坐标全走 screen_info area;首领节点的圆心从节点条读数里取(节点数随位面/投资策略变,不硬编码)。
-
-sim 形态:读法经 ``cw_sim_ports.sim_or_live_plane_intel_view`` 改道(后端状态副本直出一份和认一遍
-同形的读数:正在看的位面/节点条/词缀/详情条标签/首领名,真值零识别直出);位面卡/首领节点两处
-直连点击在 sim 改走 ``click_answer`` 点击源。实机读链 = 认一遍本身(未装后端 = 分支不触)。
+"""货币战争 位面情报采集 op(位面详情屏纯识别,6 node 管线):识别位面1 → 点开位面2 → 识别位面2 → 点开位面3 → 识别位面3 → 上报;点开节点带转移证据(查看态白环命中位优先、当前位面金环兜底,命中位 = 目标位面,信号不依赖 OCR 参数)。识别失败重试预算:识别 node = 3、点开 node = 2,耗尽 = op fail(瞬时噪声由框架重试覆盖)。
+三位面 boss:每个识别 node 点该位面卡 → 认一遍这一帧(节点条 + 详情条;读法在 ``obs/cw_plane_detail_obs.read_plane_detail_frame``,和 ``analyze_screen`` 读这个画面是同一份)→ 点节点条最右一格(位置先验「首领 = 位面最后节点」)→ 再认一遍 → 详情条「首领」标签验证 → 大图标 SIFT 交叉核对 cw_boss_avatar 模板库(锁态小图 SIFT 特征坍缩认不出,大图标增熵破局)。boss 有多种渲染态,SIFT 未命中 = 模板库缺该公司/该渲染(图鉴 20 公司外的新赛季公司属此因,变体缺口逐步补采,证据帧在 sr-od-test/screens/货币战争-位面详情/),属识别能力缺口非游戏侧不透露;识别失败 = node 重试,耗尽 = op fail 响亮暴露,无 None/占位/降级分支(模板库未覆盖的 boss,含该 boss 的对局接管会响亮失败,属预期失败暴露)。
+敌人词缀:位面详情词缀横条随采(位面1 同帧读一次,词缀不随位面卡切换变;空 = 无词缀,上报走幂等门);位面节点带随采存(上报 node 统一落账);难度参考值每个识别 node 同帧顺带读(上报 node 逐位面落账;生产难度主源 = 备战画面敌方难度读数)。
+入口/出口契约:前提已在位面详情屏,本 op 不开屏不关屏(开/关转场归编排 op CwEntryPlaneIntel);入口 node 内置门,非位面详情屏 = round_fail + 存证截图(调用时机错误,不进重试空转);出口留在位面详情屏。上报经 :func:`report_screen_plane_intel_obs` 写门落状态容器(唯一一份写门住 kernel 屏文件),台账/难度/词缀登记走 session 通道(best-effort,不阻塞上报主链)。
+sim 形态:读法经 ``cw_sim_ports.sim_or_live_plane_intel_view`` 改道(后端状态副本直出一份和认一遍同形的读数);位面卡/首领节点两处直连点击在 sim 改走 ``click_answer`` 点击源。坐标全走 screen_info area,首领节点的圆心从节点条读数里取(节点数随位面/投资策略变,不硬编码)。
 """
 import contextlib
 import logging
@@ -90,16 +53,13 @@ class CwScreenPlaneIntel(CwOperation):
 
     def __init__(self, ctx: SrContext):
         CwOperation.__init__(self, ctx, op_name='货币战争-位面情报采集')
-        # 三位面 boss 身份(3 槽保位;识别 node 只落非 None 值,失败即 op
-        # 级响亮失败——到上报节点时三槽恒全有值,状态容器侧 None 槽语义 =
-        # 简报源未读得,不由本 op 产生)。
+        # 三位面 boss 身份,3 槽按位面顺序保位;识别 node 只落非 None 值,读不出即 op 级响亮失败,到上报节点时三槽恒全有值。
+        # 状态容器侧 None 槽语义 = 简报源未读得,不由本 op 产生。
         self._plane_bosses: list[str | None] = [None, None, None]
         self._affixes: list[str] = []     # 词缀横条(位面1 同帧读一次)
-        # 位面节点序列采集面(键 = 位面号 1 基;值 = 槽类型序,下标 i =
-        # 第 i+1 轮;上报 node 经台账口统一落账并回填 boss 位)。
+        # 位面节点序列采集面:键 = 位面号(1 基);值 = 槽类型序,下标 i = 第 i+1 轮;上报 node 经台账口统一落账并回填 boss 位。
         self._detail_seqs: dict[int, list[str | None]] = {}
-        # 敌人难度参考值采集面(键 = 位面号 1 基;识别 node 同帧顺带读,
-        # 上报 node 逐位面落账)。
+        # 敌人难度参考值采集面:键 = 位面号(1 基);识别 node 同帧顺带读,上报 node 逐位面落账。
         self._difficulty_refs: dict[int, int] = {}
         # 上报节点产物(统一形态观察类,挂实例属性供测试与留存证据)。
         self._obs: CwScreenPlaneIntelObs | None = None
@@ -151,8 +111,7 @@ class CwScreenPlaneIntel(CwOperation):
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.click(card)
         else:
-            # sim:位面卡点击 = 后端点击源(切卡 → 详情条联动),必须过
-            # click_answer 端口(sim/sim-design.md §6 直连旁路逐点 port 检查);
+            # sim:位面卡点击 = 后端点击源(切卡 → 详情条联动),必须过 click_answer 端口(sim/sim-design.md §6);
             # 联动证据由下方 _selected_plane_no 复查承接。
             cw_sim_ports.click_answer(
                 self, _PD_SCREEN, _PLANE_CARD_AREAS[plane_no - 1], None, None)
@@ -189,8 +148,7 @@ class CwScreenPlaneIntel(CwOperation):
         if boss_pt is None:
             return self.round_retry(f'位面{plane_no} 节点条未读出(过渡帧/渲染态)')
         if not self._affixes and plane_no == 1:
-            # 采集名 = 纠名后的规范名(状态容器与效果账本都吃规范名);读到了但有纠不回
-            # 名单的名字时本帧不采(半截名单会把对局状态里那份顶掉),下一轮补采重读。
+            # 采集名 = 纠名后的规范名(状态容器与效果账本都吃规范名);有纠不回名单的名字时本帧不采(半截名单会顶掉对局状态里那份),下一轮补采重读。
             self._affixes = list(reading.affixes_canonical or [])
             if self._affixes:
                 _log.info('[cw-plane-intel] 词缀随采(位面详情横条):%s',
@@ -198,20 +156,18 @@ class CwScreenPlaneIntel(CwOperation):
             elif reading.affixes:
                 _log.info('[cw-plane-intel] 词缀纠名失败(有对不上名单的名字),本帧不采:%s',
                           reading.affixes)
-        # 敌人难度参考值(同帧顺带;只存参考,生产难度主源 = 备战画面敌方难度读数
-        # 两级管线不变;sim 未建模 = 读数里恒 None,本读只在实机有意义)。
+        # 敌人难度参考值(同帧顺带,只存参考:生产难度主源 = 备战画面敌方难度读数;
+        # sim 未建模 → 读数里恒 None,本读只在实机有意义)。
         if reading.difficulty_ref is not None:
             self._difficulty_refs[plane_no] = reading.difficulty_ref
-        # 节点序列采集面:该位面全节点预览序列随采随存(上报 node 统一落账
-        # 并按位置先验回填 boss 位)。图标名 → 台账用的词见 ``ICON_NODE_KINDS``;
-        # 表里没有的图标名(幕后茶歇、没核实名字的图标、unknown)台账里没有对应的词,写空。
+        # 节点序列采集面:全节点预览序列随采随存,上报 node 统一落账并按位置先验回填 boss 位。
+        # 图标名 → 台账词的映射见 ICON_NODE_KINDS;表里没有的图标名(幕后茶歇、未核实名字的图标、unknown)写空。
         self._detail_seqs[plane_no] = [
             ICON_NODE_KINDS.get(n['type']) for n in reading.nodes]
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.click(boss_pt)
         else:
-            # sim:首领节点点击 = 后端点击源(详情条「首领」标签呈现态),
-            # 必须过 click_answer 端口(sim/sim-design.md §6 直连旁路逐点 port 检查)。
+            # sim:首领节点点击 = 后端点击源(详情条「首领」标签呈现态),必须过 click_answer 端口(sim/sim-design.md §6)。
             cw_sim_ports.click_answer(
                 self, _PD_SCREEN, '区域-节点条', None, None)
         time.sleep(_BOSS_CLICK_WAIT_S)
@@ -296,8 +252,7 @@ class CwScreenPlaneIntel(CwOperation):
                                     enemy_affixes=list(self._affixes))
         self._obs = obs
         report_screen_plane_intel_obs(gs_of_ctx(self.ctx, sess), obs)
-        # 节点序列台账落账(session 通道):详情条源 + boss 位按「首领 =
-        # 位面最后节点」位置先验回填(回填依据 = 本 op 标签验证语义)。
+        # 节点序列台账落账(session 通道):详情条源;boss 位按「首领 = 位面最后节点」位置先验回填(依据 = 本 op 标签验证语义)。
         with contextlib.suppress(Exception):
             from sr_od.application.currency_war.kernel.cw_exec_state import (
                 fill_boss_by_position,
@@ -320,10 +275,8 @@ class CwScreenPlaneIntel(CwOperation):
                 for _p, _dv in sorted(self._difficulty_refs.items()):
                     _ledger.difficulty_ref[_p] = _dv
                     _log.info('[cw-plane-intel] 位面%d 敌人难度参考=%d', _p, _dv)
-        # 词缀效果账本登记(上报后登记;中断恢复的对局这是词缀登记唯一活源——
-        # 简报侧登记插入位置在中断恢复的对局不运行)。命中结构化注册才入账本,登记
-        # 体按已登记条目幂等(补采重跑不双登记;登记面纪律 =
-        # 效果域词缀源同轨,skill effect-inventory.md §6)。
+        # 词缀效果账本登记(上报后登记):中断恢复的对局这是词缀登记唯一活源(简报侧登记插入位置在那种对局不运行)。
+        # 命中结构化注册才入账本;登记体按已登记条目幂等,补采重跑不双登记(登记面与效果域词缀源同轨,见 skill effect-inventory.md)。
         if self._affixes:
             with contextlib.suppress(Exception):
                 from sr_od.application.currency_war.kernel.cw_affix_effects import (
