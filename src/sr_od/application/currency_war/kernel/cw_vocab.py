@@ -1462,6 +1462,17 @@ PICK_ACTION_TYPES: tuple = (
     CwActionPickExpertInviteParam,
 )
 
+#: 工具原子七类的联合类型别名(用工具动作 op ``CwActionToolUseOp`` 的 ``param`` 注解)。
+#: ``run_operation`` 传字典时靠 ``__type__`` 写明参数类名来选分支:注解只列这七类,
+#: op 描述里才列得出可选类名,写别的参数类名才会被拒(注解写成 ``CwAction`` 时
+#: 可选的是全词表)。
+CwToolUseAction = (
+        CwActionFurnaceUseParam | CwActionPrivilegeCardUseParam |
+        CwActionWrenchUseParam | CwActionPrecisionWrenchUseParam |
+        CwActionStaffProjectorUseParam | CwActionPerfectProjectorUseParam |
+        CwActionLuckyTokenUseParam
+)
+
 
 def action_key(action: CwAction) -> str:
     """动作实例键 = ``类型名(排除后字段 dict)``;带 ``action_key_exclude``

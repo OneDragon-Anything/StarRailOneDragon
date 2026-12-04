@@ -36,7 +36,6 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import (
-    CwAction,
     CwActionFurnaceUseParam,
     CwActionLuckyTokenUseParam,
     CwActionPerfectProjectorUseParam,
@@ -44,6 +43,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPrivilegeCardUseParam,
     CwActionStaffProjectorUseParam,
     CwActionWrenchUseParam,
+    CwToolUseAction,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
@@ -105,11 +105,13 @@ class CwActionToolUseOp(CwOperation):
        决策循环;没有对局上下文时本 op 在入口就失败(零拖拽、不上报不写回执)。
 
     MCP run_operation 示例(冶金炉 equip 模式):
-      args={"target_kind":"equip","tool_cx":1660,"tool_cy":120,
-            "tgt_cx":1740,"tgt_cy":210,"item_name":"量产型装甲"}
+      args={"param": {"__type__": "CwActionFurnaceUseParam",
+                      "target_kind": "equip", "tool_cx": 1660, "tool_cy": 120,
+                      "tgt_cx": 1740, "tgt_cy": 210, "item_name": "量产型装甲"}}
     MCP run_operation 示例(拆装扳手 char 模式):
-      args={"tool_cx":1620,"tool_cy":120,"row":"front","slot":2,
-            "back_slot_count":6,"char_name":"银狼"}
+      args={"param": {"__type__": "CwActionWrenchUseParam",
+                      "tool_cx": 1620, "tool_cy": 120, "row": "front", "slot": 2,
+                      "back_slot_count": 6, "char_name": "银狼"}}
 
     守卫断言清单(AssertionError 响亮暴露零拖拽,禁兜底坐标):
     - 双模类 target_kind 非法(值域 equip/char);
@@ -117,8 +119,13 @@ class CwActionToolUseOp(CwOperation):
     - char 模式 row 非法 / back_slot_count 布局档键域外(6-9)/ slot
       越界(拖点表现读)。
 
-    :param param: 工具动作参数(词表七类之一;字段语义与取值时机见词表
-        类 docstring)。
+    :param param: 工具动作参数,七个工具参数类之一:CwActionFurnaceUseParam(冶金炉)、
+        CwActionPrivilegeCardUseParam(特权赋予卡)、CwActionWrenchUseParam(拆装扳手)、
+        CwActionPrecisionWrenchUseParam(精密拆装扳手)、CwActionStaffProjectorUseParam
+        (员工投影仪)、CwActionPerfectProjectorUseParam(完美投影仪)、
+        CwActionLuckyTokenUseParam(好运令牌);字段语义与取值时机见各词表类 docstring。
+        ``run_operation`` 传字典时必须带 ``"__type__"`` 写明参数类名:七类的必填字段
+        只有两种组合,靠字典里的字段分不开是哪个工具。
     :param env: 备战域执行环境(代码内组装传入;可省 = 缺省 None,本 op
         机械半自持后零 env 消费,形参保留 = 注册表构造签名兼容)。
     """
@@ -151,7 +158,7 @@ class CwActionToolUseOp(CwOperation):
         CwActionLuckyTokenUseParam: report_action_lucky_token_use_param,
     }
 
-    def __init__(self, ctx: SrContext, param: CwAction,
+    def __init__(self, ctx: SrContext, param: CwToolUseAction,
                  env: PrepExecEnv | None = None):
         CwOperation.__init__(self, ctx, op_name='CwActionToolUseOp',
                              need_check_game_win=False)
@@ -178,7 +185,7 @@ class CwActionToolUseOp(CwOperation):
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
-        action: CwAction = self.param
+        action: CwToolUseAction = self.param
         tool_name = self._TOOL_NAME_BY_CLASS[type(action)]
         # —— 参数守卫(参数语义唯一所有者 = op,flow/action-op.md §1
         # 校验落点契约;违法响亮暴露零拖拽,禁兜底坐标/禁负下标回环)——
