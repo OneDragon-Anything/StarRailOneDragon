@@ -1,25 +1,17 @@
 """货币战争动作上报:选主角光环记账(:func:`report_action_pick_aura_param`)与取消替换的
-回滚(:func:`rollback_pick_aura`)。
-
-选主角光环 = 位面末 BOSS 战前的强制选择(确认后本位面主角绑定生效,光环随位面重选)。
-选择落地记录归动作上报(动作 op 的确认点击发出后立即写,与其他动作 op 同形):
+回滚(:func:`rollback_pick_aura`)。选主角光环 = 位面末 BOSS 战前的强制选择;
 上报函数的唯一调用方 = 动作 op ``CwActionPickAura`` 自己。
 
 两字段同拍写(同一选择落地事件的两个事实):
 
 - ``chosen_aura`` = 选中的光环标准名,按 ``param.aura_card_slot``(1 基,左卡 1 / 右卡 2)转
-  0 基序号取自 ``aura_select_opts`` 名单(观察标准化产物)——上报层零名字转换;
-  名单缺席 / 序号越界 = AssertionError(动作 op 点卡前已按同一规则查过一遍,这里是第二道)。
-- ``aura_slot`` = 光环归属前排槽(值域 = 前排物理槽 1 基,坐标系申报住 ``aura_slot`` 字段注释)。
-  只有 ``param.row == 'front'`` 时写:它的值域装不下后排的持有者,观察也读不到后排的
-  持有者(``aura_slot`` 的识别域 = 前排四槽头顶带),所以光环给后排角色时这一笔不写
-  ``aura_slot``(保留旧值),只写光环名。
+  0 基序号取自 ``aura_select_opts`` 名单;名单缺席 / 序号越界 = AssertionError(第二道校验)。
+- ``aura_slot`` = 光环归属前排槽(前排物理槽 1 基)。只有 ``param.row == 'front'`` 时写:
+  识别读不到后排持有者,光环给后排角色时只写光环名、不写 ``aura_slot``(保留旧值)。
 
-取消替换的回滚(:func:`rollback_pick_aura`)不是上报函数族成员:不叫 ``report_action_*``、
-不出 ``LogicOutcome``,由替换确认弹窗的画面 op ``CwScreenAuraReplaceConfirm`` 的取消分支
-直调,是「动作上报的撤销」——它撤销的是一笔动作上报写出的字段(选择落地记录域),取值来自
-那条动作的运行结果。渠道族归 ``logic_action`` 而非 ``logic_hook``:后者是 game state 内部
-派生逻辑(节点推进 / 效果推进 / 局终收尾),这里没有派生。
+取消替换的回滚(:func:`rollback_pick_aura`)由替换确认弹窗画面 op
+``CwScreenAuraReplaceConfirm`` 的取消分支直调,撤销一笔动作上报写出的字段,
+取值来自那条动作的运行结果。
 
 动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.__init__`` docstring)。
 本包 → 状态容器单向依赖。
@@ -60,8 +52,8 @@ def report_action_pick_aura_param(gs: GameState, param: CwActionPickAuraParam,
 
     Raises:
         ValueError: ``sig`` 的渠道族不对;或 ``row == 'front'`` 而 ``slot`` 不在 1..前排容量
-            (值域守卫显式报错,禁钳位禁静默)。两项校验都在写之前做完,任一失败整笔零写。
-        AssertionError: 光环名单缺席,或 ``aura_card_slot`` 越界(动作 op 点卡前已查过,这里是第二道)。
+            (禁钳位禁静默)。两项校验都在写之前做完,任一失败整笔零写。
+        AssertionError: 光环名单缺席,或 ``aura_card_slot`` 越界(调用方 bug)。
     """
     _validate_sig(sig, ('logic_action',))
     opts = list(gs.aura_select_opts.value or [])
@@ -91,14 +83,13 @@ def rollback_pick_aura(gs: GameState, prev: dict, *, sig: ChannelSig) -> None:
         gs: 局内状态容器。
         prev: 动作 op 上报前读到的旧值(随它的运行结果 ``data['prev']`` 回传,由调用方显式传回)。
             ``chosen_aura`` 键必有;``aura_slot`` 键只在那一笔写过它时有(光环给了前排角色)——
-            有这个键才写回,没有就不动(那一笔没写过它)。
+            有这个键才写回,没有就不动。
         sig: 渠道②签名(logic_action;来源名 = 画面 op 类名 :data:`ROLLBACK_ACTOR`)。
 
     Raises:
         ValueError: ``sig`` 的渠道族不对;或 ``prev`` 里的值不合字段值域(光环名不是字符串,
             槽号不是 1..前排容量的整数)——旧值来自调用方传回的字典,写进状态容器之前显式校验。
-        AssertionError: ``prev`` 缺 ``chosen_aura`` 键(画面 op 的构造函数已按「取消必带旧值」
-            校验过,这里是第二道)。
+        AssertionError: ``prev`` 缺 ``chosen_aura`` 键(调用方 bug)。
     """
     _validate_sig(sig, ('logic_action',))
     if not isinstance(prev, dict) or 'chosen_aura' not in prev:

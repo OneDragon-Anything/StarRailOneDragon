@@ -1,21 +1,17 @@
 """零写动作族上报集中件(状态容器零写,等观察覆盖)。
-
 族策略:视觉域/转场/选择类动作的字段写语义 = 零(逐类函数体 =
-三行委托 :func:`_report_zero_write`),集中一文件不逐类开文件
-(无逐类专覆盖内容);包级 ``__getattr__`` 未命中落本模块(命名规约无
-专项完备测试,现役锁 = 动作 op 注册表测试)。语义权威版本 = 各函数
-docstring(自 cw_game_state 逐字迁移)。
+三行委托 :func:`_report_zero_write`),集中一文件不逐类开文件;
+包级 ``__getattr__`` 未命中落本模块(命名规约无专项完备测试,
+现役锁 = 动作 op 注册表测试)。
 
-**唯一非零写例外 = 占席件选卡上报的前置清槽步**(:func:`_clear_opened_slot`,
+唯一非零写例外 = 占席件选卡上报的前置清槽步(:func:`_clear_opened_slot`,
 星徽秘典/武装箱选卡两件共用):占席件离席建模为「开件零写 + 选卡清槽」
-两拍契约——开件上报(开典籍/开箱)零状态容器写、登记携被点开槽;选卡上报
-消费登记取槽 logic 清该槽 = 离席单一写端。清槽四个出口(登记缺位 /
-bench 未观察 / 槽不符 / 溢出告警在场实机口径)均零写仅披露。
+两拍契约——开件上报零状态容器写、登记携被点开槽;选卡上报消费登记
+清该槽。清槽四个出口均零写仅披露。
 
 工具原子七类(冶金炉/特权赋予卡/拆装扳手/精密拆装扳手/员工投影仪/
-完美投影仪/好运令牌)不在零写族:上报升格为字段写(机械执行直接
-上报写状态容器),分步实现权威版本 = 同包 ``tool_use``;包级 ``__getattr__``
-命名规约解析具名模块先于本模块。
+完美投影仪/好运令牌)不在零写族:上报升格为字段写,实现 = 同包
+``tool_use``;包级 ``__getattr__`` 命名规约解析具名模块先于本模块。
 """
 
 from __future__ import annotations
@@ -45,73 +41,54 @@ if TYPE_CHECKING:
         PendingScreen,
     )
 
-#: 专家邀请函选卡·解锁名不可观察申报 kind(语义申报非缺陷;沿
-#: cw_gain_chain.ENV_REROLL_DECL 先例不入 DEFECT_ 词表——解锁状态缺登记
-#: 是观察数据缺口非运行缺陷,真值归观察覆盖,候选名观察建档批接入调用后
-#: 本 kind 退役)。
+#: 语义申报 kind 非缺陷(不入 DEFECT_ 词表):解锁名缺登记是观察数据缺口,
+#: 真值归观察覆盖。
 EXPERT_UNLOCK_NAME_UNOBSERVED: str = 'pick_expert_name_unobserved'
 
-#: 占席件选卡上报「被点开槽未清」语义申报 kind(非缺陷;沿
-#: :data:`EXPERT_UNLOCK_NAME_UNOBSERVED` 先例不入 DEFECT_ 词表——真值归
-#: 下一 heavy 实读覆盖,evidence 后缀区分出口,见
-#: :func:`_clear_opened_slot`)。
+#: 占席件选卡「被点开槽未清」语义申报 kind,非缺陷不入 DEFECT_ 词表;
+#: 真值归下一 heavy 实读覆盖,evidence 后缀区分出口(见 _clear_opened_slot)。
 PICK_OPEN_SLOT_UNCLEARED: str = 'pick_open_slot_uncleared'
 
-# —— 转移动作声明构造(动作后果声明化详设 world-decl.md §2 表 #5/#9/
-#    #10/#13-#17;画面档名字面值权威 = assets/game_data/screen_info 档名;
-#    trigger 封闭集单一源 = sim 后端 advance 分派表键集,值零新词沿用
-#    现役动作名)——
-# 「返回节点屏」声明族按当前生效节点推导(单一源 = node_screen_now):
-# 节点窗压住的底层屏随节点 kind 分档(遭遇/补给/boss 各归其档),硬编码
-# 备战仅对 battle/reward 槽成立(改节点序列环境使 offer/overlay 落到
-# 非备战槽,历史常量声明即漂移)。降级形态(生效序位缺位)回退备战档。
+# —— 转移动作声明构造(trigger 沿用现役动作名,封闭集 = sim 后端 advance 分派表键集)——
+# 「返回节点屏」按当前生效节点推导(遭遇/补给/boss 各归其档),硬编码备战
+# 会在 overlay 落到非备战槽时漂移;节点缺位回退备战档。
 
-#(声明改底层屏):open_box 声明 next_screen 回归
-# 底层屏——武装箱选择画面的出现事实改由登记(kind = box_card,上报内
-# register)承载;trigger='open_box' 保留(backend 开箱采样过程仍挂触发分派)。
+# open_box 声明 next_screen = 底层屏(武装箱选择画面的出现事实由 box_card
+# 登记承载);trigger='open_box' 保留——backend 开箱采样仍挂触发分派。
 
 
 def _decl_bottom(gs: GameState, trigger: str,
                  slots: tuple[int, ...] = ()) -> WorldDecl:
-    """底层屏声明构造(trigger 沿用动作名;next_screen = 当前节点屏,
-    推导单一源 = ``node_screen_now``)。``slots`` = 占席件开件上报透传的
-    被点开槽(备战栏物理槽 1 基单元素,``WorldDecl.slots`` 索引定义),
-    其余动作缺省空元组(现调用零变)。"""
+    """底层屏声明构造(trigger 沿用动作名;next_screen = 当前节点屏)。
+    ``slots`` = 占席件开件上报透传的被点开槽(备战栏物理槽 1 基单元素,
+    ``WorldDecl.slots`` 索引定义);其余动作缺省空元组。"""
     return WorldDecl(next_screen=node_screen_now(gs), trigger=trigger,
                      slots=slots)
 
-# —— 零写动作族(视觉域/转场/选择族:状态容器零写,消费真值归观察;
-#    函数在场 = 包级命名规约 lazy 解析落点,
-#    调用方统一入口不必分型)——
+# —— 零写动作族(状态容器零写,真值归观察;函数在场 = 包级 __getattr__ 命名规约解析落点,禁当死代码删除)——
 
 
 def _clear_opened_slot(gs: GameState, entry: PendingScreen | None,
                        kind: str, sig: ChannelSig,
                        produced_by: str) -> None:
     """占席件「选卡即离席」清槽(星徽秘典/武装箱选卡上报共用的唯一实现)。
-
     被点开槽 = 开件拍登记携带的 ``entry.slot``(备战栏物理槽 1 基快照,
     ``PendingScreen.slot`` 索引定义)→ 整表 logic 写、他槽原样保留
-    (evidence ``pick_open_slot_clear``,写形同 kernel 上报 = 推算 →
-    ``write_logic``)。槽件两态:无溢出告警 = ``BenchSlot(kind='empty')``;
-    溢出告警在场 = 经包级注入槽 ``overflow_pick_resolver(gs)`` 取被腾槽
-    终态——返回 None(实机缺省)**不写** bench 与 overflow 两字段、仅披露
-    ``overflow_in_play``,bench 留原源由下一 heavy 实读承接真实终态
-    (「点开消耗品 → 溢出件归位」仓内未实证——机制实证仅覆盖卖出路径,
-    不写未证机制;归位/不归位两形态均 obs 覆盖 obs 静默)/ 返回槽件
-    (sim 装配方注入 = empty 槽件;sim 无 bench 观察通道,不写即占席件
+    (evidence ``pick_open_slot_clear``)。槽件两态:无溢出告警 =
+    ``BenchSlot(kind='empty')``;溢出告警在场 = 经包级注入
+    ``overflow_pick_resolver(gs)`` 取被腾槽终态——返回 None(实机缺省)
+    不写 bench/overflow 两字段、仅披露 ``overflow_in_play``,bench 留原源
+    由下一 heavy 实读承接真实终态(归位机制未实证,不写未证机制)/
+    返回槽件(sim 注入 = empty 槽件;sim 无 bench 观察通道,不写即占席件
     永不离席 → 重发活锁)。
 
-    四个不清槽出口均**零写仅披露**(kind = :data:`PICK_OPEN_SLOT_UNCLEARED`,
-    evidence 后缀区分):登记缺位(``entry`` None 或 ``slot`` None——识别
-    miss 窗内被外循环兜底清收走)/ bench 未观察 / 槽越界·该槽 None·
-    kind ≠ 登记件 kind(决策陈旧/错槽帧/已被他路清;禁全 kind 清——
-    「终身学习」跨位面累积多件同席合法,只清被点开的一枚)/ 溢出在场
-    实机口径。
+    四个不清槽出口均零写仅披露(kind = :data:`PICK_OPEN_SLOT_UNCLEARED`,
+    evidence 后缀区分):登记缺位 / bench 未观察 / 槽越界·该槽 None·
+    kind ≠ 登记件 kind(禁全 kind 清——「终身学习」跨位面累积多件同席合法,
+    只清被点开的一枚)/ 溢出在场。
 
     签名校验前置:``write_logic`` 接受 logic_action/logic_hook 两族而
-    ``_report_zero_write`` 只接受 logic_action,校验若后置则 logic_hook
-    族 sig 下 bench 已写后才抛;生产 op 恒传 logic_action,一行前置消解。
+    ``_report_zero_write`` 只接受 logic_action,校验若后置则 bench 已写后才抛。
     """
     _validate_sig(sig, ('logic_action',))
 
@@ -155,8 +132,7 @@ def _report_zero_write(gs: GameState, param: Any, sig: ChannelSig,
                         note: str,
                         decl: WorldDecl | None = None) -> LogicOutcome:
     """零写动作统一实现(状态容器零写,等观察覆盖;applied=True = 动作受理,
-    非拒绝)。转移类动作随附后果声明(构造义务 = 动作后果声明化迭代
-    总纲 design.md §2.2 契约 2;非转移类 decl 缺省 None = 无声明可喂)。"""
+    非拒绝)。转移类动作随附后果声明 decl,非转移类缺省 None。"""
     _validate_sig(sig, ('logic_action',))
     return LogicOutcome(applied=True, reason=note or 'zero_write',
                         world_decl=decl)
@@ -170,22 +146,17 @@ def report_action_open_tome_param(gs: GameState, param: Any, sig: ChannelSig) ->
     (trigger='open_tome',slots=(被点开槽,)——sim 无星徽弹窗呈现面、选卡拍
     不存在,sim 后端据此在开件拍代清席)。
 
-    两拍契约(占席件开件-选卡):开件拍零写使弹窗瞬态窗逻辑态与游戏
-    事实一致——弹窗识别 miss 使备战环重观察踩中弹窗期时,实读 tome 对
-    logic tome 零失配;离席 durable 性由选卡拍 logic 清槽保证(全空备战栏
-    形态不滞留——观察写端全空读 = 失读保旧)。可复核指针 =
+    开件拍零写使弹窗瞬态窗逻辑态与游戏事实一致——弹窗识别 miss 使备战环
+    重观察踩中弹窗期时,实读 tome 对 logic tome 零失配;离席由选卡拍 logic
+    清槽保证(全空备战栏形态不滞留)。可复核指针 =
     ``sr-od-test/test/sr_od/application/currency_war/kernel/cw_action_report/test_zero_writes.py``
-    瞬态窗主剧本即复现锁。
+    瞬态窗主剧本。
 
-    param 消费口径:本函数唯一 param 读 = ``param.slot`` 进登记载体与
-    声明载体(非键域反查),零状态容器写语义不变(与零写族「函数体零读」
-    口径的偏离显式申报;OpenBox 同形)。晶矿谓词保守偏置:弹窗期 bench
-    席空数少计一席(少买不误买,方向保守),选卡清槽后即时修正;偏置窗
-    ≈ 弹窗期(弹窗识别在场时备战环 bail 交外环,决策不插跑)。
-
-    零拒单出口(零写族恒 applied=True,无 slot/kind 校验——错槽真值归
-    heavy 实读对账)。slot 必填口径单一源 = 词表 ``CwActionOpenTomeParam``
-    类 docstring。"""
+    param 唯一读 = ``param.slot``,进登记与声明载体(零写族「函数体零读」
+    口径的显式偏离;OpenBox 同形)。弹窗期晶矿谓词把 bench 席空数少计一席
+    (少买不误买,方向保守),选卡清槽后即时修正。零拒单出口(零写族恒
+    applied=True,无 slot/kind 校验,错槽真值归 heavy 实读对账);slot 必填
+    口径见词表 ``CwActionOpenTomeParam`` 类 docstring。"""
     slot = int(param.slot)
     register_screen_change(
         gs, 'star_tome', KIND_SCREEN_NAMES['star_tome'],
@@ -203,13 +174,10 @@ def report_action_open_box_param(gs: GameState, param: Any, sig: ChannelSig) -> 
     (open_box;武装箱选择画面出现;喂入与消费面 = ``cw_sim_ports.declare_world``
     / sim 后端 advance,声明 next_screen 语义 = 底层屏)。
 
-    [记账路径总契约第八适用者](契约正文 = flow/action-op.md L32):
-    零写占位形态——``param.slot`` 读入登记载体与声明载体(非键域反查),
-    零状态容器写端 + box_card 登记 + 底层屏声明;与 OpenTome 同构(零键域
-    零反查,总契约三条整族退化),零拒单出口(零写族恒 applied=True,无
-    slot 校验——错槽真值归 heavy 实读对账)。slot 必填口径单一源 = 词表
-    ``CwActionOpenBoxParam`` 类 docstring(None 语义已随参数面迁移批废除,
-    现算归发出点 entry._consumable_open_action)。"""
+    与 OpenTome 同构:``param.slot`` 读入登记与声明载体,零状态容器写,
+    零拒单出口(零写族恒 applied=True,无 slot 校验,错槽真值归 heavy 实读
+    对账);slot 必填口径见词表 ``CwActionOpenBoxParam`` 类 docstring
+    (slot 由发出点 entry._consumable_open_action 计算)。"""
     slot = int(param.slot)
     register_screen_change(
         gs, 'box_card', KIND_SCREEN_NAMES['box_card'],
@@ -219,13 +187,9 @@ def report_action_open_box_param(gs: GameState, param: Any, sig: ChannelSig) -> 
                                                 slots=(slot,)))
 
 
-# 工具族七上报(report_action_furnace_use_param / report_action_privilege_card_
-# use_param / report_action_wrench_use_param / report_action_precision_wrench_
-# use_param / report_action_staff_projector_use_param / report_action_perfect_
-# projector_use_param / report_action_lucky_token_use_param)= 字段写形态,
-# 单一源 = 同包 tool_use(冶金炉采样池 sim 同源 + 投影仪走获得链);包级
-# ``__getattr__`` 命名规约解析具名模块先于本模块,直接 import 零写委托
-# 的旧消费面已改直取具名模块。
+# 工具族七上报(冶金炉/特权赋予卡/拆装扳手/精密拆装扳手/员工投影仪/
+# 完美投影仪/好运令牌七函数)不在本文件:字段写形态,实现 = 同包 tool_use;
+# 包级 __getattr__ 命名规约解析具名模块先于本模块。
 
 
 
@@ -241,17 +205,9 @@ def report_action_pick_event_param(gs: GameState, param: Any, sig: ChannelSig) -
     策略器不发出),状态容器零写。"""
     return _report_zero_write(gs, param, sig, 'zero_write(pick_event)')
 
-# report_action_pick_invest_param / report_action_pick_equip_param /
-# report_action_pick_supply_param / report_action_pick_encounter_param
-# 不在零写族(移具名模块):pick_equip / pick_supply = 分步→即时实现
-# (同包具名模块);pick_invest 拆为
-# pick_invest_strategy / pick_invest_env(即时上报形态:机械链发出即按
-# 成功写完整结果,skills/sr-od-dev-currency-war/references/flow/action-op.md §1 增补 2;策略支整支走获得链
-# gain_invest_strategy,环境支走 gain_invest_env);pick_encounter 在同包
-# pick_encounter.py(发出即写 chosen_encounter,选择事实 =
-# 动作执行时产生,用户裁定 2026-09-21)。包级 ``__getattr__`` 命名规约
-# 解析具名模块先于本模块,直接 import 零写委托的旧消费面已改直取
-# 具名模块。
+# report_action_pick_invest_param / pick_equip / pick_supply / pick_encounter
+# 四上报不在零写族,实现在同包具名模块(pick_invest 拆为 strategy/env 两函数
+# 走获得链;pick_encounter 发出即写 chosen_encounter);包级 __getattr__ 解析具名模块先于本模块。
 
 
 
@@ -290,10 +246,8 @@ def report_action_pick_module(gs: GameState, param: Any, sig: ChannelSig) -> Log
 def report_action_pick_star_tome_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """星徽秘典选择上报:选卡即离席——消费 star_tome 登记取被点开槽 logic
     清该槽(整表写、他槽不动;溢出告警在场实机口径不写让实读承接,
-    :func:`_clear_opened_slot`)+ 零写委托。applied 出口构造后果声明(纯转移
-    返回当前节点屏,详设 world-decl.md §2 表 #16)。"""
-    #(精确消费):选卡动作消费同 kind 登记,回传条目携被点开槽
-    # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
+    :func:`_clear_opened_slot`)+ 零写委托。applied 出口构造后果声明
+    (纯转移返回当前节点屏)。"""
     entry = consume_screen_change(gs, 'star_tome')
     _clear_opened_slot(gs, entry, 'tome', sig,
                        produced_by='CwActionPickStarTomeParam')
@@ -306,10 +260,7 @@ def report_action_pick_box_card_param(gs: GameState, param: Any, sig: ChannelSig
     """武装箱选择上报:选卡即离席——消费 box_card 登记取被点开槽 logic
     清该槽(整表写、他槽不动;溢出告警在场实机口径不写让实读承接,
     :func:`_clear_opened_slot`)+ 零写委托。applied 出口构造后果声明
-    (pick_box_card;选卡即终结返回当前节点屏,详设 world-decl.md §2 表 #9;
-    装备入栏归 backend)。"""
-    #(精确消费):选卡动作消费同 kind 登记,回传条目携被点开槽
-    # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
+    (pick_box_card;选卡即终结返回当前节点屏;装备入栏归 backend)。"""
     entry = consume_screen_change(gs, 'box_card')
     _clear_opened_slot(gs, entry, 'supply_box', sig,
                        produced_by='CwActionPickBoxCardParam')
@@ -320,19 +271,14 @@ def report_action_pick_box_card_param(gs: GameState, param: Any, sig: ChannelSig
 
 def report_action_pick_expert_invite_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """专家邀请函选卡上报:状态容器零写(现金为王回金 = dict 确认族通道)。
-    applied 出口构造后果声明(纯转移返回当前节点屏,详设 world-decl.md
-    表 #17)。
+    applied 出口构造后果声明(纯转移返回当前节点屏)。
 
     专家解锁登记缺口申报:选中卡(slot≥1)对应的专家名不可观察
-    (``expert_invite`` payload 只有羁绊解析无候选名;羁绊 → 名非唯一
-    映射,如停云/青雀同仙舟)→ 只落 ``_emit_defect`` 语义申报一行
+    (``expert_invite`` payload 只有羁绊解析无候选名;羁绊 → 名非唯一映射,
+    如停云/青雀同仙舟)→ 只落 ``_emit_defect`` 语义申报一行
     (kind = :data:`EXPERT_UNLOCK_NAME_UNOBSERVED`,留存证据不停机),
-    ``gs.unlocked_experts`` 解锁写端待候选名观察建档批接入调用;真值归观察
-    覆盖(实机商店采样猜测分支在该通道解锁后仍按无专家猜,采样偏差由
-    ``logic_rand_outcome`` 台账收束)。slot=0(现金为王)= 无专家解锁,
-    零申报。"""
-    #(精确消费):选卡动作消费同 kind 登记
-    # (实机和模拟器两边同一行代码;overlay 生命周期契约「实机消费·生命周期」)。
+    ``gs.unlocked_experts`` 解锁写端暂缺,真值归观察覆盖。slot=0
+    (现金为王)= 无专家解锁,零申报。"""
     consume_screen_change(gs, 'expert_invite')
     slot = getattr(param, 'slot', None)
     if isinstance(slot, int) and slot >= 1:
@@ -370,12 +316,9 @@ def report_action_synthesis_cancel_param(gs: GameState, param: Any, sig: Channel
 
 
 
-# —— 刷新建议四动作(遭遇/补给/投资/奇美拉):参数类已登记(CW_ACTION_TYPES)。
-#    投资刷新已接入调用生产面(2026-10-19 用户裁定「sim 与实机一致提供刷新
-#    次数」批):生产动作发出面 = 画面 op 刷新链自上报本函数取声明喂入
-#    (``cw_sim_ports.declare_world``);奇美拉刷新的生产动作发出面 = 动作 op
-#    ``CwActionRefreshChimera`` 点击后自上报本函数;遭遇/补给两函数仍零生产
-#    调用方(在场 = 包级命名规约 lazy 解析落点,禁当死代码删除)。——
+# —— 刷新建议四动作(遭遇/补给/投资/奇美拉):投资刷新 = 画面 op 刷新链自上报取声明
+#    喂入 cw_sim_ports.declare_world,奇美拉刷新 = 动作 op CwActionRefreshChimera
+#    点击后自上报;遭遇/补给两函数零生产调用方,在场 = 包级命名规约解析落点,禁当死代码删除。——
 
 
 
@@ -393,22 +336,21 @@ def report_action_refresh_supply_param(gs: GameState, param: Any, sig: ChannelSi
 
 def report_action_refresh_invest_cards_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """投资逐卡刷新建议上报:状态容器零写(刷新真值归观察覆盖——刷后计数与
-    候选由重入观察 report 落状态容器);applied 出口构造刷新状态副本声明(喂入与
-    消费面 = ``cw_sim_ports.declare_world`` / sim 后端 advance 分派)。
+    候选由重入观察 report 落状态容器);applied 出口构造刷新状态副本声明
+    (喂入与消费面 = ``cw_sim_ports.declare_world`` / sim 后端 advance 分派)。
 
-    trigger 推导(依据 = ``gs.active_env`` ∨ ``gs.env_refresh_left`` 现值,
-    三状态全 Sound——T-427 验收 F-1 修正:RunConfig.env_present 缺省
-    False 是合法无环境支路配置,该局 active_env 恒空而固定日程策略 offer
-    照常呈现计数,「环境选择恒先于策略 offer」的前提在该局不成立,单一
-    active_env 依据会把策略刷新误派 env 分支造成静默活锁):
+    trigger 推导依据 = ``gs.active_env`` ∨ ``gs.env_refresh_left`` 现值;
+    不能只看 active_env:无环境局(RunConfig.env_present 缺省 False 是合法
+    配置)active_env 恒空而策略 offer 照常呈现计数,误派 env 分支会造成
+    静默活锁。
     - active_env 非空 = 投资策略屏 → 逐卡刷新(slots 原样透传,坐标系 =
       投资界面卡槽物理排位 1 基);
-    - active_env 空 ∧ env_refresh_left 非 None = 投资环境选择屏(环境屏
-      呈现写点 = 该字段唯一写端,在屏决策时点必已落值)→ 整组刷新
+    - active_env 空 ∧ env_refresh_left 非 None = 投资环境选择屏 → 整组刷新
       (slots 哨兵,不逐槽消费);
     - active_env 空 ∧ env_refresh_left None = 无环境局策略屏 → 逐卡刷新。
+
     屏名内联声明:kernel→operations 反向 import 禁止,screen_info 档名
-    同形内联(sim ``_SIM_KIND_TO_RING_LABEL`` 先例;权威 = screen_info 档)。"""
+    同形内联(权威 = screen_info 档)。"""
     if str(gs.active_env.value or '') \
             or gs.env_refresh_left.value is None:
         _trigger, _screen = 'refresh_invest_strategy', '货币战争-投资策略'
