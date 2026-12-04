@@ -1,23 +1,7 @@
-"""刷新商店动作 op(CwActionRefreshShopOp)——动作 op 重组换壳
-(ActionOp ABC → 框架 SrOperation;op-layer.md §1.2 动作 op 契约)。一 op 一文件。
-
-**终结跳写申报**:金账扣费 = 上报函数状态容器直读当次刷价(费用单一源 =
-``gs.shop_refresh_cost`` 状态容器;2026-10-16 用户裁决:刷新与买牌/升级/
-卖牌同款,上报即按当次价扣金,实机和模拟器两边逻辑态——推翻 2026-09-21「金仍不写」
-旧裁定;环境刷新触发器的发放金 = 环境通道,见 kernel/cw_env_grants);
-刷后牌面 = ``write_logic_rand`` 随机态
-(用户裁定,以实际观察为准;真值 = 下一入口观察)。**刷新计数由本
-op 自上报统一触发**(``report_action_refresh_shop_param``:付费/全量
-计数经 ``gs.effects.record_refresh`` 唯一入口;免费分支 = 状态容器字段
-``gs.free_refresh_left`` Field 值判定与扣减,未观察保守按付费——次数
-是记账面非决策闸,判定职能收尾观察边界,本 op 零读屏)。sim 与生产
-同一段 op 代码同口自上报同一上报函数(驱动器不执行刷新——终结动作
-截停序列后由消费侧 op 执行,刷新事实唯一生产点 = 本 op 的自上报);
-上报后自己写一条回执 ``note_receipt``(店内形态 = 无 detail、载荷带动作)。
-
-``env``(商店执行环境)可省:bot 的商店循环派发时传入(宿主 = 商店画面 op,带进店时
-按画面档取好的刷新钮与访问账);agent 直调不传,刷新钮按画面档「按钮-刷新」现取、
-访问账不记。
+"""刷新商店动作 op(CwActionRefreshShopOp):上报后自己写一条回执(店内形态 = 无 detail、载荷带动作)。
+金账扣费 = 上报函数按状态容器当次刷价(gs.shop_refresh_cost)直写;刷后牌面 = 随机态推算,真值 = 下一入口观察。
+刷新计数由本 op 自上报统一触发:免费分支按 gs.free_refresh_left 判定与扣减,未观察保守按付费,本 op 零读屏。
+env(商店执行环境)可省:bot 商店循环派发时传入(带进店时取好的刷新钮与访问账);agent 直调不传,刷新钮按画面档「按钮-刷新」现取、访问账不记。
 """
 from __future__ import annotations
 
@@ -49,9 +33,8 @@ from sr_od.application.currency_war.operations.cw_operation_base import CwOperat
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
-# 刷新点击后固定等待(重掷动画收敛):固定时长即收的时长常量,与买牌
-# 点击后固定 sleep 同风格。等待不是判效——牌面/金真值判读不在动作内
-# 自证,交下一入口观察对账。
+# 刷新点击后固定等待(重掷动画收敛),与买牌点击后固定 sleep 同风格。
+# 等待不是判效:牌面/金真值不在动作内自证,交下一入口观察。
 REFRESH_CLICK_SETTLE_WAIT_S: float = 1.0
 
 
@@ -84,8 +67,8 @@ class CwActionRefreshShopOp(CwOperation):
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         env = self.env
-        # 宿主:经商店循环派发时是商店画面 op(经它拿控制器、记访问账);直调没有宿主,
-        # 自己当宿主,刷新钮按画面档现取、访问账不记。
+        # 宿主:经商店循环派发时 = 商店画面 op(经它拿控制器、记访问账)。
+        # 直调没有宿主,自己当宿主:刷新钮按画面档现取、访问账不记。
         host = env.op if env is not None else self
         if env is not None:
             btn = env.refresh_btn
@@ -99,9 +82,9 @@ class CwActionRefreshShopOp(CwOperation):
             host.ctx.controller.click(btn)
         log.info(f'[cw-shop] Refresh click @({btn.x},{btn.y})')
         time.sleep(REFRESH_CLICK_SETTLE_WAIT_S)
-        # 当次刷价进访问账:免费帧记 0(免费刷新真路径实扣 0;免费与否与上报函数
-        # 同源同式 = free_refresh_left 值判定);非免费帧刷价在场用现值,未观察 / 0
-        # 回基价。读数走 .value 读口(Field 对象直接进算术会报错)。
+        # 当次刷价进访问账:免费帧记 0(免费与否按 free_refresh_left 值判定,与上报函数同源);
+        # 非免费帧刷价在场用现值,未观察或 0 回基价。
+        # 读数走 .value 读口:Field 对象直接进算术会报错。
         _left = gs.free_refresh_left.value
         _free_frame = _left is not None and int(_left) > 0
         _refresh_fee = 0 if _free_frame else (
@@ -109,9 +92,8 @@ class CwActionRefreshShopOp(CwOperation):
         if env is not None:
             env.ledger.spend_executed += _refresh_fee
             env.ledger.total_refresh += 1
-        # 自上报 = 刷新计数统一触发 + Field 免费分支扣减 + payload 随机态
-        # 采样(见模块头与上报函数 docstring)。free 传 None = 上报函数
-        # Field 值判定;金账不喂(生产观察覆盖)。
+        # 自上报 = 刷新计数统一触发 + Field 免费分支扣减 + payload 随机态采样(见上报函数 docstring)。
+        # free 传 None 由上报函数按 Field 值判定;金账不喂(生产观察覆盖)。
         report_action_refresh_shop_param(
             gs, self.param,
             ChannelSig(family='logic_action',
