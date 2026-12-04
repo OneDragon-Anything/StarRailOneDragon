@@ -1,24 +1,8 @@
-"""米游社遗器套装快照常量与套装效果助手。
-
-设计出处：docs/develop/sr_od/application/account_profile/mys-data.md §1
-（游戏静态定义，用户裁定禁 JSON 数据文件、数据写代码）。映射内容的权威
-快照：官方 wiki 遗器频道 2026-11-04 抓取
-（版本 3.7；62 套 = 隧洞 34 + 位面饰品 28）+ 4.7 新增两套位面饰品（官方
-版本公告原文为文本源，效果数值经公告与社区 wiki 双源交叉核验；两大官方
-wiki 频道均未收录）——共 64 套 = 隧洞 34 + 位面饰品 30、件名 196 唯一、
-2 件效果 64/64、4 件效果 34/34 齐备——本模块固化其内容，
-禁自行增删改；固化后本模块即唯一权威载体（快照 JSON 为易失本地件）。
-
-``desc`` = 单件描述（官方 wiki 原文透传）；``obtain`` = 套装获取途径。
-wiki 词条偶有错字/缺段（实测 8 套 effects/件名与已固化常量不一致）——
-effects 与件名一律以本模块原有常量为准，wiki 只作新增字段来源。
-
-识别模板规范库见 ``sr_od/application/cultivation/relic/relic_tpl_store.py``（空 id 套装暂缓入库）。
-
-版本刷新走 ``sr-od-dev-relic-data`` skill 工序；新套装未及固化时由
-``resolve_set_name`` 兜底（warning 不抛异常），勿临时塞未经抓取核验的数据。
-
-模块纪律：零外部 IO、零状态——纯常量 + 纯函数（同 sr_codes 模块纪律）。
+"""米游社遗器套装快照常量与套装效果助手:共 64 套(隧洞 34 + 位面饰品 30)、件名 196 唯一;数据源 = 官方 wiki 遗器频道抓取 + 版本公告与社区 wiki 双源核验的新增套。
+本模块固化快照内容,禁自行增删改;desc = 单件描述(官方 wiki 原文透传),obtain = 套装获取途径。
+wiki 词条偶有错字/缺段——effects 与件名一律以本模块原有常量为准,wiki 只作新增字段来源。
+版本刷新走 sr-od-dev-relic-data skill 工序;新套装未及固化时由 resolve_set_name 兜底(warning 不抛异常),勿临时塞未经抓取核验的数据。
+零外部 IO、零状态,纯常量 + 纯函数。
 """
 
 from collections.abc import Mapping
@@ -45,21 +29,14 @@ class SrRelicPieceDef:
 
 @dataclass(frozen=True)
 class RelicSetDef:
-    """套装定义（快照 sets[] 固化 + obtain 增量）。
-
+    """套装定义(快照 sets[] 固化 + obtain 增量)。
     Attributes:
-        id: 套装英文 id = 官方英文名归一化（小写仅字母数字，符号全剥，
-            与 ``sr_light_cones.LightConeDef.id`` 同规）；数据源 = 国际服
-            wiki（en-us）。国际服未收录的套装留空串（宁缺勿错），名单由
-            测试白名单锁定，国际服同步后回填。
-        set_name: 官方套装全名（社区简称不入表；基准：「骇域漫游的信使」/
-            「生命的翁瓦克」）。
-        kind: ``'cavern'``=隧洞遗器（4 件套，2/4 件效果）、``'ornament'``=
-            位面饰品（2 件套，仅 2 件效果，effects 无 ``'4'`` 键）。
-        pieces: 全部件定义（隧洞 4 件 / 饰品 2 件，pos 见 SrRelicPieceDef）。
-        effects: 套装效果文案，键 ``'2'``/``'4'``（官方 wiki 原文透传，
-            不清洗富文本）。
-        obtain: 套装获取途径（官方 wiki 原文透传，如副本名；纯展示）。
+    id: 套装英文 id = 官方英文名归一化(小写仅字母数字,符号全剥,与 sr_light_cones.LightConeDef.id 同规);数据源 = 国际服 wiki(en-us),未收录的套装留空串(宁缺勿错),同步后回填。
+    set_name: 官方套装全名(社区简称不入表;基准:「骇域漫游的信使」/「生命的翁瓦克」)。
+    kind: 'cavern'=隧洞遗器(4 件套,2/4 件效果)、'ornament'=位面饰品(2 件套,仅 2 件效果,effects 无 '4' 键)。
+    pieces: 全部件定义(隧洞 4 件 / 饰品 2 件,pos 见 SrRelicPieceDef)。
+    effects: 套装效果文案,键 '2'/'4'(官方 wiki 原文透传,不清洗富文本)。
+    obtain: 套装获取途径(官方 wiki 原文透传,如副本名;纯展示)。
     """
 
     id: str
@@ -1015,16 +992,14 @@ PIECE_TO_SET: dict[str, RelicSetDef] = {
     for piece in relic_set.pieces
 }
 
-# 套装名 → 定义索引（内部件）：build_set_effects 按 set_name 分组后回查定义用，
-# 与 PIECE_TO_SET 同源同载入（件名键 ≠ 套装名键，两索引不可互查）。
+# 套装名 → 定义索引(内部件):build_set_effects 按 set_name 分组后回查定义用
+# 件名键 ≠ 套装名键,与 PIECE_TO_SET 两索引不可互查
 _SET_BY_NAME: dict[str, RelicSetDef] = {
     relic_set.set_name: relic_set for relic_set in RELIC_SETS
 }
 
-#: 部位号 → 部位英文官方术语归一化（小写仅字母数字）。pos 坐标系同
-#: SrRelicPieceDef（隧洞 1-4 / 位面 5-6）；原文 = 国际服 wiki 词条 Set 块
-#: pos 字段（Head/Hands/Body/Feet/Planar Sphere/Link Rope）。
-#: 消费方：识别模板 template_id 公式（``f'{RelicSetDef.id}_{RELIC_POS_EN[pos]}'``）。
+#: 部位号 → 部位英文官方术语(小写仅字母数字);pos 坐标系同 SrRelicPieceDef(隧洞 1-4 / 位面 5-6)
+#: 原文 = 国际服 wiki 词条 Set 块 pos 字段;识别模板 template_id 公式用:f'{RelicSetDef.id}_{RELIC_POS_EN[pos]}'
 RELIC_POS_EN: dict[int, str] = {
     1: 'head',
     2: 'hands',
@@ -1035,16 +1010,8 @@ RELIC_POS_EN: dict[int, str] = {
 }
 
 def resolve_set_name(piece_name: str) -> str | None:
-    """件名 → 套装名（miss 兜底不抛异常）。
-
-    新版本套装未入常量时 miss 返回 None 并 warning（由映射层落「未知套装」），
-    不抛异常；warning 前缀 ``sr_relic_sets:`` 便于日志定位来源。
-
-    Args:
-        piece_name: 遗器/饰品件名（game_record 的 name 字段）。
-
-    Returns:
-        命中时返回官方套装全名；miss 返回 None。
+    """件名 → 套装名(miss 兜底不抛异常):新版本套装未入常量时返回 None 并 warning(前缀 sr_relic_sets:,由映射层落「未知套装」)。
+    piece_name 传遗器/饰品件名(game_record 的 name 字段);命中返回官方套装全名,miss 返回 None。
     """
     relic_set = PIECE_TO_SET.get(piece_name)
     if relic_set is None:
@@ -1054,16 +1021,8 @@ def resolve_set_name(piece_name: str) -> str | None:
 
 
 def resolve_set_kind(set_name: str) -> str | None:
-    """套装名 → 类别（``'cavern'``=隧洞 / ``'ornament'``=位面饰品）。
-
-    替换屏筛选弹窗按类别切 TAB 用；miss（新版本套装未入常量或名字拼错）
-    返回 None，调用方显式失败，不猜类别。
-
-    Args:
-        set_name: 官方套装全名。
-
-    Returns:
-        ``RelicSetDef.kind``；miss 返回 None。
+    """套装名 → 类别('cavern'=隧洞 / 'ornament'=位面饰品),替换屏筛选弹窗按类别切 TAB 用。
+    miss(新套装未入常量或名字拼错)返回 None,调用方显式失败,不猜类别;set_name 传官方套装全名。
     """
     relic_set = _SET_BY_NAME.get(set_name)
     return relic_set.kind if relic_set is not None else None
@@ -1073,28 +1032,11 @@ def build_set_effects(
     relic_piece_names: list[str],
     ornament_piece_names: list[str],
 ) -> list[dict]:
-    """按套装分组统计佩戴件，产出已激活的套装效果条目列表。
-
-    入参是件名字符串列表（非 SrRelic 对象），避免 mys 数据层与本常量模块的
-    循环导入。两个入参的分桶由调用方按部位负责（pos 1-4 遗器 / 5-6 饰品），
-    本函数信任分桶不再校验 pos。
-
-    每个套装产出一条::
-
-        {'set_name', 'kind', 'piece_count', 'pieces': [实际佩戴件名],
-          'activated': [{'count': 2, 'desc': ...}, {'count': 4, 'desc': ...}]}
-
-    只列已激活档：count=2 需 piece_count≥2；count=4 需 piece_count≥4（且该
-    套 effects 带 ``'4'`` 键，即隧洞套——饰品套常量层面无 ``'4'`` 键）。均未
-    激活（如饰品只戴 1 件）不产出条目。快照 miss 的件名跳过不产出条目、
-    不落 warning——告警责任在 ``resolve_set_name``（映射层逐件调用时触发），
-    本函数保持纯函数零日志。
-
-    排序：piece_count 降序、同级按 set_name 升序（中文按码点序，仅供稳定
-    输出，无展示语义）。
-
-    Returns:
-        套装效果条目列表；无任何激活档时返回空列表。
+    """按套装分组统计佩戴件,产出已激活的套装效果条目列表;入参是件名字符串列表(非 SrRelic 对象,避免循环导入)。
+    分桶由调用方按部位负责(pos 1-4 遗器 / 5-6 饰品),本函数信任分桶不再校验 pos。
+    每套装产出一条 {'set_name','kind','piece_count','pieces':[实际佩戴件名],'activated':[{'count','desc'},...]}。
+    只列已激活档:count=2 需 piece_count≥2,count=4 需 ≥4 且该套 effects 带 '4' 键(隧洞套);均未激活或快照 miss 的件名跳过不产出、不落 warning(告警责任在 resolve_set_name)。
+    排序:piece_count 降序、同级按 set_name 升序(中文按码点序,仅供稳定输出);无任何激活档返回空列表。
     """
     worn: dict[str, list[str]] = {}  # set_name → 实际佩戴件名（入参出现顺序）
     for piece_name in (*relic_piece_names, *ornament_piece_names):
