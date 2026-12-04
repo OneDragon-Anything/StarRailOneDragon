@@ -1,18 +1,8 @@
 """备战画面的观察函数与画面观察器:从一张截图读出全部读数,并写进状态容器。
-
-模块级函数 :func:`observe_prep_screen` 是识别的底层函数——画面 op(``CwScreenPrep._observe``,同目录
-cw_screen_prep.py)与画面观察器(``analyze_screen`` 在备战家族画面上写状态的入口)调的都是它:
-识别只有这一段,两边只是调用方不同。读画面的代码在 ``obs/cw_observe_full``(轻段、认一遍、拼给
-agent 看的结果);本函数负责编排,和把读数写进状态容器。
-
-画面观察器(模块末尾,基类 :class:`BattlePrepObserverBase` 下五个子类,一个画面一个)。
-``analyze_screen`` 画面精准命中后按画面名取它调:它调 :func:`observe_prep_screen` 一次,
-拼出给 agent 看的结果,出一份回执。取对局上下文、回执的形状、原因的先后,在各画面共用的
-基类里(同目录 cw_screen_observer)。
-
-住在这个目录而不住 ``obs/`` 的理由:``obs/`` 的模块只回答「读到什么、可不可信」,
-不持有「写进哪个容器的哪一段」的编排;这段编排与画面 op 同住一个目录。
-导入方向只有一个——画面 op 的模块导入本模块,本模块不导入画面 op 的模块。
+模块级函数 observe_prep_screen 是识别的底层函数——画面 op 与画面观察器(analyze_screen 在备战家族画面上写状态的入口)调的都是它,识别只有这一段。
+读画面的代码在 obs/cw_observe_full,本函数负责编排和把读数写进状态容器。
+画面观察器在模块末尾(基类 BattlePrepObserverBase 下五个子类,一个画面一个),analyze_screen 画面精准命中后按画面名取它调。
+住本目录不住 obs/ 的理由:obs/ 只回答「读到什么、可不可信」,不持有「写进哪个容器的哪一段」;导入方向只有一个——画面 op 导入本模块,本模块不导入画面 op。
 """
 from __future__ import annotations
 
@@ -76,17 +66,13 @@ if TYPE_CHECKING:
     )
     from sr_od.context.sr_context import SrContext
 
-#: 晶矿奖励通道挂接写 sig(live 侧;详设 ore-reward-channel §5 sig 形态:
-#: logic_hook 族 = 观察 op 内流程 hook 的逻辑写,非动作 op 上报):
-#: 声明入队/过期/消费与附着 rekey/生成/清洗全部挂接写共用,组标识恒
-#: 'prep:ore-channel'(判读面按组过滤本通道全部写行)。
+#: 晶矿奖励通道的挂接写 sig(live 侧):声明入队/过期/消费与附着 rekey/生成/清洗全部挂接写共用,组标识恒 'prep:ore-channel'
+#: (判读面按组过滤本通道全部写行)。logic_hook 族 = 观察 op 内流程 hook 的逻辑写,非动作 op 上报。
 _ORE_HOOK_SIG: ChannelSig = ChannelSig(
     family='logic_hook', actor='CwScreenPrep', group_id='prep:ore-channel')
 
-#: 持续伤害契约观察证实写 sig(live 侧;T-28 设计稿 §2.2):logic_hook
-#: 族 = 观察 op 内流程 hook 的逻辑写(先例 = _ORE_HOOK_SIG 同族——obs
-#: 族 sig 进写通道即炸渠道族校验),组标识 'prep:env-dot'(判读面按组
-#: 过滤本通道全部写行)。
+#: 持续伤害契约观察证实写 sig(live 侧):logic_hook 族(与 _ORE_HOOK_SIG 同族——obs 族 sig 进写通道会被渠道族校验拒),组标识 'prep:env-dot'
+#: (判读面按组过滤本通道全部写行)。
 _DOT_HOOK_SIG: ChannelSig = ChannelSig(
     family='logic_hook', actor='CwScreenPrep', group_id='prep:env-dot')
 
@@ -102,49 +88,9 @@ def observe_prep_screen(
     gold_reread: Callable[[], MatLike] | None = None,
     is_screen: Callable[[MatLike, str], bool] | None = None,
 ) -> tuple[PrepObservation, list]:
-    """从一张备战画面截图读出全部读数,并写进状态容器。
-
-    画面 op 与画面观察器(``analyze_screen`` 在备战家族画面上写状态的入口)调的都是这一个函数:
-    识别的底层只有它,两边只是调用方不同。
-
-    调用方必须保证给的是鼠标已停好的那一帧:本函数不停光标、不截图、不点击。
-    读数函数在实时帧上的自己重读(金币稳定门等)照常做,不在此限。
-
-    它做三步:
-
-    1. 轻段(每次都做):商店开没开、事件浮层、前后排占用;只做轻段时连晶矿一起读。
-       结果填进观察载体的 ``shop_open`` / ``event_overlay`` / ``front_occupied`` / ``back_occupied``。
-    2. 认一遍(``heavy`` 为真时):调 :func:`cw_observe_full.read_prep_frame` 认这一帧的全部读数
-       (轻段读数交给它,不重读),结果在观察载体的 ``reading`` 里。
-    3. 上报(``heavy`` 为真时):把读数写进状态容器——备战席、场上阵容、主角光环光标、节点行、
-       装备三路、晶矿、惊喜盒、溢出告警,再做两项审计。``session`` 为空(没有对局上下文)时
-       不写,只产观察载体和读数。
-
-    商店开着时(轻段认出「货币战争-备战-开商店」)认一遍不读场上阵容、装备三路、晶矿这些被面板
-    影响的项(原因见 :func:`cw_observe_full.read_prep_frame`),上报也跳过它们:对局状态里留着
-    关店时读到的值,不上场位不给对账(传「未读」),两项审计也不做。
-
-    历史图(调用方传图片路径读的图,不是刚从游戏窗口截的)按「没有对局上下文」处理:读数照出,
-    一步都不写——一张旧图的读数不属于正在跑的那一局,写进去会盖掉这一局的真值。认一遍里各个
-    读法自己的写(数字类读数、位面轮次的记忆)同样各自看这个标记不写。
-
-    Args:
-        ctx: 运行上下文。
-        screen: 画面(RGB,1920×1080),调用方已停好光标的那一帧。
-        heavy: 是否做认一遍和上报。
-        session: 对局 session;``None`` = 没有对局上下文。给的是历史图时本函数自己当空处理。
-        find_area: 按画面档找区域的判定 ``(screen, screen_name, area_name) -> 是否找到``(重段
-            找横幅这类区域用)。画面 op 传它自己的 ``round_by_find_area(...).is_success``(模拟后端的
-            改道保留在那边);不经 op 实例的调用方传按画面档直查的函数。
-        prev_spheres_raw: 上一帧的晶矿原始读数,给两帧持存过滤用;``None`` = 不过滤。
-        gold_reread: 重新截图的函数(返回 RGB 画面),商店开着且金币读到 0 时用;
-            ``None`` = 不重读。
-        is_screen: 「这帧是不是某个画面」的判定 ``(screen, screen_name) -> 是不是``,轻段判
-            商店开没开、哪个事件浮层在场用。画面 op 传它自己的 ``at_screen``;缺省 = 按框架
-            画面判定直查(观察器用)。
-
-    Returns:
-        ``(观察载体, 本帧的晶矿原始读数)``。晶矿原始读数存不存、存在哪,由调用方定。
+    """从一张备战画面截图读出全部读数,并写进状态容器;画面 op 与画面观察器调的都是这一个函数,识别的底层只有它。
+    调用方必须给鼠标已停好的那一帧:本函数不停光标、不截图、不点击。session 为空或传的是历史图 = 没有对局上下文,读数照出但一步都不写(旧图读数写进去会盖掉这一局真值)。
+    商店开着时场上阵容/装备三路/晶矿不读、上报跳过(状态里留关店帧的值);返回 (观察载体, 本帧晶矿原始读数),存不存由调用方定。
     """
     obs = PrepObservation()
     if is_screen is None:
@@ -161,11 +107,9 @@ def observe_prep_screen(
             reread_frame=gold_reread)
         light = obs.reading.light
     _spheres_raw = light.ores_raw
-    # 晶矿读带两帧持存交叉验证(奖励域防幻检):瞬态特效假圆下一帧
-    # 即消失,不采信;上一帧原始读数(含黑名单过滤)由调用方经
-    # prev_spheres_raw 传入,本帧的经返回值带回,存不存由调用方定
-    #(画面 op 把它存在实例属性上:跨步存活,CwScreenPrep 每备战环重建
-    # → 跨环不残留,语义 = 环内连续帧)。
+    # 晶矿读带两帧持存交叉验证(奖励域防幻检):瞬态特效假圆下一帧即消失,不采信;
+    # 上一帧原始读数由调用方经 prev_spheres_raw 传入,本帧的经返回值带回,存不存由调用方定
+    # (画面 op 存实例属性:CwScreenPrep 每备战环重建 → 跨环不残留,语义 = 环内连续帧)。
     _sph_list = (filter_persistent_ores(_spheres_raw, prev_spheres_raw)
                  if prev_spheres_raw else _spheres_raw)
     obs.shop_open = light.shop_open
@@ -180,12 +124,9 @@ def observe_prep_screen(
     if session is not None:
         # ===== 上报:把这一帧的读数写进状态容器(写语句只在这里)=====
         _bench_view = _reading.bench_view
-        # P6 观察链直产:认出来的就是状态容器形状(备战席 BenchView /
-        # 上场位 (前排命中对,后排命中对)——读侧
-        # 仍分排读屏,落状态容器 = 一次 observe 写 DeployedView(两排同帧
-        # 合一,视图构造单一源 = kernel deployed_view_of_hits)。商店开着时
-        # 棋盘缩小挪位、认一遍不认上场位 → 传 None 给对账(不覆盖、不报漂移);
-        # 商店关着但头像模板未加载 → 换空载体(与旧 [] 等价)。
+        # 直产形态:认出来的就是状态容器形状(备战席 BenchView / 上场位 DeployedView)。读侧仍分排读屏,
+        # 落状态容器 = 一次 observe 写 DeployedView(两排同帧合一,视图构造 = kernel deployed_view_of_hits)。
+        # 商店开着时棋盘缩小挪位、认一遍不认上场位 → 传 None 给对账(不覆盖、不报漂移);头像模板未加载 → 换空载体。
         _dep_view_in = (None if light.shop_open or not _reading.portraits_loaded else
                         deployed_view_of_hits(
                             _reading.front_hits,
@@ -207,61 +148,39 @@ def observe_prep_screen(
             _dep_reconcile_in,
             screen, source='director', ctx=ctx)
         _gs_obs = gs_of_ctx(ctx, session)
-        # 备战帧节点锚定(观察锚定 = kernel
-        # observe_node_anchor;写端申报见 flow/README.md 推进喂入节):heavy 观察回执携带本帧
-        # plane/round → observe_node_anchor(处置规则 = kernel
-        # helper 单一源:first_anchor/advance 补推/reanchor/
-        # stale_dropped)。锚定输入与旧备战分支同源(read_phase_round
-        # 直读/缓存/守卫语义不变);漏斗已退出推进域,本写端 = 干净
-        # 备战帧的唯一生产识别标志点(外循环仲裁路径的 prep_clean 漏斗读
-        # 不挂锚定,攻击 R4 适用范围界定)。读数缺位 = 跳过(禁猜,
-        # best-effort 不阻塞观察链)。
+        # 备战帧节点锚定:heavy 观察回执携带本帧 plane/round → kernel observe_node_anchor
+        # (处置规则 = first_anchor/advance 补推/reanchor/stale_dropped,在 kernel helper);本写点 = 干净备战帧的唯一锚定写点。
+        # 读数缺位 = 跳过(禁猜,best-effort 不阻塞观察链)。
         if _st.plane is not None and _st.round_num is not None:
             with contextlib.suppress(Exception):
-                # 锚定输入即键((位面,轮) 元组直传;键表示下调用方
-                # 零坐标换算义务)——
-                # 备战帧锚定是位面内全部战斗/奖励节点含 boss 的唯一
-                # node_pos 观察写端(漏传/错读的越域形态由 kernel
-                # 位面在表守卫丢弃保留证据)。
+                # 锚定输入即键:(位面, 轮) 元组直传,调用方零坐标换算。
+                # 备战帧锚定 = 位面内全部战斗/奖励节点(含 boss)的唯一 node_pos 观察写端;漏传/错读的越域形态由 kernel 位面在表守卫丢弃。
                 observe_node_anchor(
                     _gs_obs,
                     (int(_st.plane), int(_st.round_num)),
                     trigger_screen='货币战争-备战',
                     actor='CwScreenPrep')
-        # 备战渠道签名:备战帧观察写入 = 渠道①,actor=CwScreenPrep
-        # (画面 op 与观察器两条路径同名,写出的行同形)、
-        # screen=备战建档名、quality=真读标记(承接现役真读/兜底可分
-        # 语义)。
+        # 备战渠道签名:备战帧观察写入,actor=CwScreenPrep、screen=备战建档名、quality=真读标记。
+        # 画面 op 与画面观察器两条路径都用它,写出的行同形。
         _prep_sig = ChannelSig(family='obs', actor='CwScreenPrep',
                                screen='货币战争-备战', mode='read',
                                quality={'bench': 'real_read'})
-        # 备战席观察写端(观察写端=本屏;P6 直产):认出来的
-        # 就是状态容器视图(占位件 kind 识别期细分,零换形),对账门后
-        # 副本随写(星级保旧/装备续接同帧共享)。
-        # 空视图 = 失读非全空(overlay 残留/动画帧/识别退化)——
-        # 走 carried(失读保旧值;宁缺勿造,先例=商店空牌面观察漏斗
-        # shop_cards 分支),禁把「9 槽全空」当 observation 入记录
-        # (席空数派生误报 free=9 污染席满决策)。
+        # 备战席观察写端:认出来的就是状态容器视图(占位件 kind 识别期细分,零换形),对账门后随写(星级保旧/装备续接同帧共享)。
+        # 空视图 = 失读非全空(overlay 残留/动画帧/识别退化)→ 走 carried 失读保旧值,
+        # 禁把「9 槽全空」当 observation 入记录(席空数派生误报 free=9,污染席满决策)。
         if _bench_obs is not None and any(
                 s.kind != 'empty' for s in _bench_obs.slots):
-            # 合成特效窗态门:星爆动画窗(≥2 帧)内 read_star 读旧星
-            # (reconcile_tracking 防抖同口径,读数物理不可信)——本帧
-            # **不写观察**(保 bench 的 logic 逻辑态值,失读保旧值的
-            # 同族语义),下帧干净帧实读覆盖:逻辑态与实读一致 = 零缺陷
-            # 行;失配 = 逻辑态 bug 保留证据。
+            # 合成特效窗门:星爆动画窗(≥2 帧)内 read_star 读旧星,读数物理不可信(reconcile_tracking 防抖同口径)——本帧不写观察,
+            # 保 bench 的 logic 逻辑态值,下帧干净帧实读覆盖。
+            # 逻辑态与实读一致 = 零缺陷行;失配 = 逻辑态 bug 保留证据。
             if _reading.merge_effect:
                 log.info('[cw][gs] 合成特效窗内读数不可信 → 本帧观察'
                          '不写(保 logic 逻辑态值,下帧干净帧覆盖)')
             else:
                 _gs_obs.observe(_gs_obs.bench, _bench_obs, sig=_prep_sig)
-                # —— 持续伤害契约观察证实(T-28;插入位置 = bench 整表
-                # 观察同步点,证实消费本帧观察值):观察含黑天鹅 &&
-                # env active && 未证实 → done 封账(不区分来源,
-                # v2-5 裁定;观察无 → 零写,猜测态由观察覆盖契约
-                # 抹除、下次结算重写 = 自愈循环)。特效窗门内/空视图
-                # 失读帧不写观察 → 本证实同帧不触发(宁缺语义自洽,
-                # 下帧干净帧补证);条件单一源 = kernel
-                # check_env_dot_grants,写径 logic 通道(_DOT_HOOK_SIG)。
+                # 持续伤害契约观察证实(挂在 bench 整表观察同步点,证实消费本帧观察值):
+                # 观察含黑天鹅 && env active && 未证实 → done 封账(不区分来源);观察无 → 零写,猜测态由观察覆盖抹除、下次结算重写(自愈循环)。
+                # 特效窗门内/空视图失读帧不写观察 → 本证实同帧不触发,下帧干净帧补证;条件本体在 kernel check_env_dot_grants,写径 = logic 通道(_DOT_HOOK_SIG)。
                 check_env_dot_grants(_gs_obs, sig=_DOT_HOOK_SIG,
                                      bench_observation=_bench_obs)
         else:
@@ -270,13 +189,9 @@ def observe_prep_screen(
                           sig=ChannelSig(
                               family='obs', actor='CwScreenPrep',
                               screen='货币战争-备战', mode='carried'))
-        # 上场席位观察写端(与 bench 写端同环同纪律;P6 直产;
-        # 合一写):读侧仍分排读屏,落状态容器 =
-        # 一次 observe 写 DeployedView(两排同帧合一——换排/重排/
-        # 容量变化都是单字段整值替换,无跨字段中间态);商店开着时上场位
-        # 未读,跳过不写(保关店帧读到的值);空读(两排全空)= 失读非全空
-        # → carry,禁「全场无人」假观察;特效窗门同 bench(star 读数物理不可信):
-        # 窗内不写(保 logic 逻辑态,下帧干净帧实读覆盖),不落 carried 假新鲜度。
+        # 上场席位观察写端:读侧分排读屏,落状态容器 = 一次 observe 写 DeployedView(两排同帧合一,换排/重排/容量变化都是单字段整值替换)。
+        # 商店开着时上场位未读,跳过不写(保关店帧读到的值);空读(两排全空)= 失读非全空 → carry,禁「全场无人」假观察。
+        # 合成特效窗门同 bench:窗内不写(保 logic 逻辑态,下帧干净帧实读覆盖),不落 carried 假新鲜度。
         if not light.shop_open:
             _dep_carried_sig = ChannelSig(
                 family='obs', actor='CwScreenPrep',
@@ -293,43 +208,27 @@ def observe_prep_screen(
                 _gs_obs.carry(_gs_obs.deployed,
                               frame=f'p{_st.plane}-r{_st.round_num}',
                               sig=_dep_carried_sig)
-        # 主角光环光标观察写端(备战 heavy 帧顺带读;光环归属标记,
-        # 用户设计裁定 = 备战帧读前排头顶蓝标取数走状态,不点左上角
-        # 角落):识别单一实现 = obs/cw_aura_cursor(给 agent 看的
-        # 读数同源),命中才写(读不到不写保旧值,全库纪律);商店开态
-        # 牌行盖住前排卡,这时认一遍不读光标(读数为空);合成特效窗
-        # 闪光盖标记,窗内不写——失读语义与 bench/deployed 写端同族。
+        # 主角光环光标观察写端(备战 heavy 帧顺带读,光环归属标记):取数 = 备战帧读前排头顶蓝标,不点左上角角落;
+        # 识别实现 = obs/cw_aura_cursor(与给 agent 看的读数同源),命中才写,读不到不写保旧值。
+        # 商店开态牌行盖住前排卡不读光标;合成特效窗闪光盖标记,窗内不写——失读语义与 bench/deployed 写端同族。
         if not _reading.merge_effect and _reading.aura_slot is not None:
             _gs_obs.observe(_gs_obs.aura_slot, _reading.aura_slot,
                             sig=_prep_sig)
-        # 备战帧现行链写端:节点行的读数在认一遍里读好了(回传 slots),
-        # 写状态容器在这里(单写者);逐格映射/写门/基线回填语义见
-        # ``_write_prep_node_chain``。
-        # 节点行观察消费位同帧同点(正本 =
-        # flow/projection_contract.md 备战观察行):槽序表/台账/图标
-        # 采集写点随迁此处,识别复用现役读零新增。
+        # 备战帧现行链写端:节点行的读数在认一遍里读好(回传 slots),写状态容器在这里(单写者);
+        # 逐格映射/写门/基线回填语义见 ``_write_prep_node_chain``。
         _write_prep_node_chain(session, _reading.node_slots,
                                _prep_sig, screen=screen)
-        # 装备库存观察写端:owned 采集在认一遍里,写端在这里
-        # (原写点 = prep_actions._build_equip_wear_plan 两分支,随其三路
-        # 现读停用消失)。全量名单入记录(采集层无权
-        # 丢数据,工具件照录);失读(None)= 识别域未就绪
-        # 不写保现值(宁缺勿造,同 bench 空集守卫族;装备区读不受
-        # 合成特效窗影响,无需特效窗门)。
+        # 装备库存观察写端:owned 采集在认一遍里,写端在这里。全量名单入记录(采集层不丢数据,工具件照录);
+        # 失读(None)= 识别域未就绪,不写保现值(宁缺勿造,同 bench 空集守卫族);
+        # 装备区读不受合成特效窗影响,无需特效窗门。
         if _reading.owned_hits is not None:
-            # gs.equips 观察写端即单一源,商店线权重/
-            # flow 打分/库存 ±1 分支全部读状态容器。
             # 认不出名字的装备(EQUIP_UNKNOWN,只认出角标)没有名字,不进名单;agent 从 extras 的 owned_equips 看得到它。
             _gs_obs.observe(_gs_obs.equips,
                             cw_observe_full.owned_names_of(_reading.owned_hits),
                             sig=_prep_sig)
             if _reading.owned_equip_xy is not None:
-                # 装备库存坐标伴随域平行写(同环同 sig,整表覆盖):
-                # 名 → 格心坐标列表,与名单同一次 read_equips 派生
-                # (认一遍的产物双键);消费面 = 发出面
-                # 坐标源 + 记账面反查键(语义/禁写端条款见
-                # gs.owned_equip_xy 字段注释)。宁缺勿造守卫同族:
-                # 产物无键(资源未就绪)不写保现值。
+                # 装备库存坐标伴随域平行写(同环同 sig,整表覆盖):名 → 格心坐标列表,与名单同一次 read_equips 派生(认一遍的产物双键);
+                # 语义/禁写端条款见 gs.owned_equip_xy 字段注释。产物无键(资源未就绪)不写保现值。
                 _gs_obs.observe(_gs_obs.owned_equip_xy,
                                 _reading.owned_equip_xy,
                                 sig=_prep_sig)
@@ -343,25 +242,13 @@ def observe_prep_screen(
                  for (row, slot), names
                  in _reading.occupied_equips.items()},
                 sig=_prep_sig)
-        # 声明入队/过期电平检查(
-        # 详设 ore-reward-channel §5 live 接入调用规约):判定点固定在
-        # 数字类读数的回执之后、spheres 写前——node 域 plane 的写点
-        # 在回执内的 read_game_state 漏斗,回执前无「旧 plane 现值」
-        # 可交叉核对(observe_node_anchor 只推进序号不更新 plane);次序
-        # 硬约束 = 入队完成先于同帧 spheres 写(接反则位面首帧新现
-        # 生成时声明未入队,该帧后无新现即永不附着)。电平规则本体
-        # (无边沿/无 op 成员,守卫住 GameState)单一源在 kernel,
-        # 本点只接入调用;node 未锚定 = 函数内自跳过(下一 heavy 帧兜住)。
+        # 声明入队/过期电平检查:判定点固定在数字类读数的回执之后、spheres 写前
+        # (次序硬约束 = 入队完成先于同帧 spheres 写,接反则位面首帧新现生成时声明未入队,之后无新现即永不附着)。
+        # 电平规则本体在 kernel(check_ore_declared_level),本点只接入调用;node 未锚定 = 函数内自跳过(下一 heavy 帧兜住)。
         check_ore_declared_level(_gs_obs, hook_sig=_ORE_HOOK_SIG)
-        # 晶矿点击目标观察写端(空读照写 count=0——空读 = 真无晶矿,
-        # 跳写会留上一帧残留假晶矿坐标喂进点击载荷(幽灵晶矿);
-        # 商店开着时奖励区被商店牌行盖住、没读晶矿,跳过不写(照写会把已有晶矿清掉);
-        # 两帧持存防抖已在 _sph_list 现读链完成(本点只做形态搬运)。
-        # 写一律过挂接入口(单一写径,禁第二写径):容差配对轨迹
-        # 继承/声明出队生成/消失清洗都在入口对「写前旧坐标 × 写后
-        # 新坐标」逐帧判定,散写即身份键漂移(声明金被「消失清洗 +
-        # 新现重掷」链路静默蒸发,正本 = flow/projection_contract.md §2
-        # 晶矿附着节)。
+        # 晶矿点击目标观察写端:空读照写 count=0——空读 = 真无晶矿,跳写会留上一帧残留假晶矿坐标喂进点击载荷(幽灵晶矿);
+        # 商店开着时奖励区被牌行盖住、没读晶矿,跳过不写(照写会把已有晶矿清掉);两帧持存防抖已在 _sph_list 现读链完成,本点只做形态搬运。
+        # 写一律过挂接入口,禁第二写径:容差配对轨迹继承/声明出队生成/消失清洗都在入口逐帧判定,散写即身份键漂移(正本 = flow/projection_contract.md §2 晶矿附着节)。
         if not light.shop_open:
             _sph_pts = tuple((color, int(p.x), int(p.y), int(r))
                              for color, p, r in _sph_list)
@@ -373,16 +260,9 @@ def observe_prep_screen(
                         c for c, _p, _r in _sph_list)),
                     points=_sph_pts),
                 obs_sig=_prep_sig, hook_sig=_ORE_HOOK_SIG, evidence='')
-        # 惊喜盒板件 ⏳N 读数观察写端(设计 giftbox-piece-obs §2.3,
-        # 与 spheres 写同段 = 同帧序位一致):检测→上报经写入口
-        # 单一写径,读到数字才整条替换写,读不到 → no-op 零写
-        # (域原值与 pending_item_opens 逻辑态均保持;运行时零比较
-        # 零纠偏,纯旁路留证)。检测异常 = 本帧无样本不上报(上报
-        # 矩阵「不停机」行;认一遍里按空读数处理)。evidence 非空(空串经
-        # observe 转 None 后 prov 无行,校准时间线失效;spheres 先例 live 传
-        # 空串系既有债,勿效仿)。序位注记取本帧 node 现值(锚定
-        # 已在回执后完成);未锚定用 0 仅作 evidence 面注记(判读
-        # 可辨「未知」档,同 spheres 入口 plane 缺省惯例)。
+        # 惊喜盒板件 ⏳N 读数观察写端:检测→上报经写入口单一写径,读到数字才整条替换写,读不到 → no-op 零写(域原值与 pending_item_opens 逻辑态保持,纯旁路留证)。
+        # 检测异常 = 本帧无样本不上报(认一遍里按空读数处理);evidence 必须非空——空串经 observe 转 None 后 prov 无行,校准时间线失效。
+        # 序位注记取本帧 node 现值;未锚定用 0,仅作 evidence 面注记(判读可辨「未知」档)。
         _gb_node = _gs_obs.node.value
         _gb_plane = (int(_gb_node.plane)
                      if _gb_node is not None
@@ -393,20 +273,15 @@ def observe_prep_screen(
         report_giftbox_sight_observed(
             _gs_obs, _reading.giftbox, sig=_prep_sig,
             evidence=f'giftbox#p{_gb_plane}-r{_gb_round}')
-        # 溢出告警观察写端(2026-09-15 实机建档 prep.md 告警/溢出节):横幅 = 游戏侧权威信号(出战被游戏忽略的
-        # 处理门,策略消费 = mandate 溢出门强收窄);溢出位 SIFT =
-        # 入位对象身份旁路(CwActionSellBenchParam 溢出分支;缺读 '' = 未识别,
-        # 分支降级槽留空等下帧)。两读独立;横幅在场 = 唯一门语义,
-        # 身份只作 tracked 闭合不作门。
+        # 溢出告警观察写端:横幅 = 游戏侧权威信号(出战被游戏忽略的处理门,策略消费 = mandate 溢出门强收窄);
+        # 溢出位 SIFT = 入位对象身份旁路(CwActionSellBenchParam 溢出分支;缺读 '' = 未识别,分支降级槽留空等下帧)。
+        # 两读独立;横幅在场 = 唯一门语义,身份只作 tracked 闭合不作门。
         _gs_obs.observe(_gs_obs.overflow_warning, _reading.bench_overflow,
                         sig=_prep_sig)
         _gs_obs.observe(_gs_obs.overflow_card, _reading.overflow_card,
                         sig=_prep_sig)
-        # 奇兽花园横幅观察写端(obs/cw_chimera_banner_obs 读数;出现条件 = 奇兽花园
-        # 3 档并完成首次招聘,横幅不在场的帧报 present=False 的字典,值 None =
-        # 没读/画面档缺区域不写保现值(observe 拒 None,门在调用侧,宁缺勿造族)。
-        # 写端直接 observe 先例 = 同函数的 overflow_warning / aura_slot(规范例外
-        # 登记见迭代设计 §2.8,备战观察上报统一迁 report_screen_prep_obs 时随迁)。
+        # 奇兽花园横幅观察写端(obs/cw_chimera_banner_obs 读数):出现条件 = 奇兽花园 3 档并完成首次招聘,
+        # 横幅不在场的帧报 present=False 的字典;值 None = 没读/画面档缺区域,不写保现值(observe 拒 None,门在调用侧)。
         if _reading.chimera_garden is not None:
             _gs_obs.observe(_gs_obs.chimera_garden, _reading.chimera_garden,
                             sig=_prep_sig)
@@ -417,12 +292,9 @@ def observe_prep_screen(
     # 上方已早退。
     cap = _st.deploy_cap
     _audit_level = _st.level
-    # 观察冲突审计(2026-08-16 立,2026-08-23 再适配):财富宝钻官方
-    # 效果「拥有即可使团队规模上限+1,无论是否被角色穿戴」可叠加
-    # (局38 r2 实证 cap5/lv3=两宝钻)。布局与 cap 无关(level 驱动)
-    # 后本检查只剩:
-    # - cap < level → 不可能(读错/毒化)→ 保留证据;
-    # - cap ≥ level → 合法(cap>level=宝钻叠加,debug 记宝钻数)。
+    # 观察冲突审计:财富宝钻官方效果「拥有即可使团队规模上限+1,无论是否被角色穿戴」可叠加(宝钻数 = cap−level)。
+    # cap < level → 不可能(读错/毒化)→ 保留证据;
+    # cap ≥ level → 合法(cap>level = 宝钻叠加,debug 记宝钻数)。
     if cap is not None and _audit_level is not None \
             and cap < _audit_level:
         from sr_od.application.currency_war.kernel.cw_observe import (
@@ -436,32 +308,19 @@ def observe_prep_screen(
                               '单次按 OCR 噪声忽略,复现 ≥3 次才排期)'),
                      source='paddle_cap')
     elif cap is not None and _audit_level is not None:
-        # cap>level(宝钻/钻石叠加)不只
-        # 是经济信息——口述
-        # 公式「后台格数 = 6+(cap−level)」使 cap 差直接驱动布局选档
-        # (cw_back_layout.select_back_layout,含 7 格未建档保留证据)。
-        # cap==level 是常态(无宝钻),别打
-        # "宝钻×0"误导判读;仅真叠加(cap>level)才记
+        # cap>level(宝钻叠加)不只是经济信息:公式「后台格数 = 6+(cap−level)」使 cap 差直接驱动布局选档(cw_back_layout.select_back_layout)。
+        # cap==level 是常态(无宝钻),别打「宝钻×0」误导判读;仅真叠加(cap>level)才记。
         if cap > _audit_level:
             log.debug('[cw][obs] cap=%d(宝钻×%d 叠加,合法;后排扩展 +%d 格)',
                       cap, cap - _audit_level, cap - _audit_level)
     dep_n = _st.deploy_count
     _cv_occ = len(obs.front_occupied) + len(obs.back_occupied)
-    # (frame.deploy_vacancy 为 frame 属性现算,仲裁值仅在下方
-    #  交叉核对注册面就地消费。)
-    # deployed 总数双源交叉核对(同帧全齐):paddle X(读 deployed_count)
-    # vs CV 占用(front+back)。
-    # ⚠️ board 的 X 是「该阵营在场人数」非「角色数」——
-    # 一个角色贡献多阵营(藿藿=仙舟+治疗,4 人可贡献 11 阵营次),
-    # board_sum 系统性 ≥ 部署数,board 根本给不出角色数 →
-    # **移出交叉核对**,交叉核对保持双源(paddle X vs CV 占用)。
+    # deployed 总数双源交叉核对(同帧全齐):paddle X(读 deployed_count) vs CV 占用(front+back)。
+    # board 的 X 是「该阵营在场人数」非「角色数」——一个角色贡献多阵营(如藿藿=仙舟+治疗),
+    # board_sum 系统性 ≥ 部署数,board 给不出角色数 → 移出交叉核对,保持双源(paddle X vs CV 占用)。
     if dep_n is not None:
-        # 交叉核对裁决迁仲裁注册面(15_observation_multisource_arbitration.md;
-        # 注册键 deployed_count,
-        # 计数类取低值+spread>1 告警带):divergent 判定经注册面,
-        # 保留证据行/分键仍在此处按键发出——行数/field/新旧值/verdict
-        # 文本逐字节不变(零行为验收交叉核对)。cap 随读数传入 = 超限态
-        # (paddle X > cap,光环持有者额外占用)不取低值的裁决辅助输入。
+        # 双源分歧裁决走仲裁注册面(注册键 deployed_count:计数类取低值 + spread>1 告警带),证据行/分键仍在此处按键发出。
+        # cap 随读数传入 = 超限态裁决输入(paddle X > cap,光环持有者额外占用 → 不取低值)。
         from sr_od.application.currency_war.obs.cw_arbitration import (
             arbitrate,
         )
@@ -487,23 +346,15 @@ def observe_prep_screen(
 
 # ===== 节点行观察消费位(归位:识别零新增,写点自商店域迁入)=====
 
-#: 未识别节点图标采集防抖(idx → 上次采集时刻)。module-level:备战/商店画面
-#: op 每轮重建,实例属性跨环零存活 → 300s 窗失效(同 idx 每环各采一张,
-#: 内容哈希对帧微变不设防)。
+#: 未识别节点图标采集防抖(idx → 上次采集时刻)。module-level 常量:画面 op 每轮重建、实例属性跨环零存活,
+#: 300s 窗靠它跨环存活(同 idx 每环各采一张;内容哈希对帧微变不设防)。
 _NODE_ICON_SHOT_TS: dict[int, float] = {}
 
 
 def store_plane_table(sess, seq: list[str], plane: int | None) -> bool:
-    """开局帧槽序表的**每位面首帧**写入。
-
-    write-once 守卫会使 P1 的 9 槽表整局滞留:进 P2 后 7 槽真值永不落盘 →
-    nodes_of_plane / battles_left_p2 等本位面轮数消费口
-    全读错(表「在」但是错的)。按 ``plane_node_table_plane`` 锚定,位面变更即
-    重写(位面内恒定语义不变,同位面多次 probe 不覆写);同时 append
-    ``plane_lengths_seen``(位面长度真值序列,P3 进表即自适应)。
-
-    返回是否写入(供调用方记日志)。纯簿记写入,无画面依赖,可单测。
-    (终态契约 §A′:宿主 = gs.node_books,session 中转停用)
+    """开局槽序表的**每位面首帧**写入:write-once 会让 P1 的 9 槽表整局滞留,P2 的 7 槽真值永不落盘 → 本位面轮数消费口全读错(表「在」但是错的)。
+    按 ``plane_node_table_plane`` 锚定,位面变更即重写(同位面多次 probe 不覆写);同时 append ``plane_lengths_seen``(位面长度真值序列)。
+    返回是否写入(供调用方记日志);纯簿记写入,无画面依赖。
     """
     if not seq or plane is None:
         return False
@@ -521,11 +372,8 @@ def store_plane_table(sess, seq: list[str], plane: int | None) -> bool:
 
 def _capture_unrecognized_node_icons(screen: MatLike, slots: list,
                                      node_row_rect: tuple[int, int, int, int]) -> None:
-    """未识别图标采集(版本前哨):未来格的图标在官方图标库里对不上任何一个 → 裁图标存盘(内容哈希去重)。
-
-    仅 upcoming 槽;RGB 裁剪存盘(颜色信息保留,模板同样 RGB)。
-    同 idx 300s 时间窗防抖 —— 内容哈希去重防不住备战帧微变
-    (光标/金币动画/抗锯齿 → 哈希必新),同 idx 每帧重采刷屏;
+    """未识别图标采集(版本前哨):未来格的图标在官方图标库里对不上任何一个 → 裁图标存盘(内容哈希去重);仅 upcoming 槽。
+    RGB 裁剪存盘(颜色信息保留,模板同样 RGB)。同 idx 300s 时间窗防抖——内容哈希防不住备战帧微变(光标/金币动画/抗锯齿 → 哈希必新),同 idx 每帧重采刷屏。
     库里已有、只是没有类型词的图标(菱形、茶歇)对得上模板,不算未识别,不采。
     """
     import time as _time
@@ -553,31 +401,9 @@ def _capture_unrecognized_node_icons(screen: MatLike, slots: list,
 def _write_prep_node_chain(session: object, slots: list | None,
                            sig: ChannelSig,
                            screen: MatLike | None = None) -> None:
-    """备战帧现行链写端 + 节点行观察消费位(现行链 evidence=prep_row,
-    轮位对齐门才写)。
-
-    插入位置 = 备战入口 heavy 观察的节点行读(认一遍里 ``read_node_sequence`` 读好后
-    回传 slots——识别零新增;写状态容器在这里)。节点行观察已自商店域归位本消费位
-    (原宿主 = 商店访问
-    尾探针 ``cw_screen_shop.probe_node_type``,随其停用整体迁入,
-    守卫逐位随迁;触发面 = 每次备战入口 heavy 观察,覆盖 ≥ 现役仅商店尾
-    触发):同帧同点依次落——
-    - 未识别图标采集(300s 防抖;``screen`` 缺席 = 跳过,离线/测试零 IO);
-    - 槽序表 :func:`store_plane_table`(按位面首帧写,含 ``plane_lengths_seen``);
-    - 节点台账按位合并(:func:`ledger_update_plane` 'prep_row' 源;守卫 =
-      轮位对齐门 current idx == round_num−1 + 环境宽限窗关,窗关判定在
-      本写端关窗之前评估 = 探针时点语义逐位平移)。
-    写端 = :func:`report_screen_prep_obs` ``node_path_chain`` 域(kernel 屏
-    文件:node_path 双写 + 基线幂等回填,evidence='prep_row'/'prep_row_first'
-    原值);其后的台账变异窗关闭与链 diff 触发留本侧——台账经
-    ``get_node_ledger(session)`` 访问(session 通道,kernel 屏文件只有 gs
-    无 session)。
-
-    变异窗语义:对齐 clean 读成功即关 env_grace_until(投资环境原短窗
-    重读职责由本读承接);台账写受窗关守卫,**链写不设变异窗门**——窗内
-    错读由现行链整帧覆盖自愈 + diff 两帧门拦截误报;diff 触发(窗内
-    豁免清候选,窗关后按两帧确认补比对)。纯观测写点:异常不阻塞观察链
-    (链读失败对应字段保持未写,诚实缺失)。
+    """备战帧现行链写端 + 节点行观察消费位(slots 由认一遍读好回传,识别零新增)。
+    依次落三件:未识别图标采集(300s 防抖;screen 缺席 = 跳过,离线/测试零 IO)、槽序表按位面首帧写(含 plane_lengths_seen)、节点台账按位合并(守卫 = 轮位对齐门 + 环境宽限窗关)。
+    台账写受窗关守卫,链写不设变异窗门——窗内错读由现行链整帧覆盖自愈 + diff 两帧门拦误报;纯观测写点,异常不阻塞观察链。
     """
     if not slots:
         # 读器非 clean 备战帧空转守卫随迁(模板未加载 / 圆数不足 → 跳过等下轮)。
@@ -588,17 +414,14 @@ def _write_prep_node_chain(session: object, slots: list | None,
         f'{s.idx}:{s.state}:{s.node_type}' + (f'({s.icon_dist:.1f})' if s.icon_dist else '')
         for s in _sorted_slots)
     log.info(f'[cw-director][nodeseq] n={len(slots)} | {_summary}')
-    # 未识别图标采集钩子(版本前哨,保留):未来格的图标在官方图标库里对不上 → 裁图标存盘。
-    # 真新类型出现时本钩子是唯一自动捕获渠道,保留。
     if screen is not None:
         try:
             from sr_od.application.currency_war.obs.cw_node_reader import NODE_ROW_RECT
             _capture_unrecognized_node_icons(screen, slots, NODE_ROW_RECT)
         except Exception:   # noqa: BLE001  采集 best-effort,不阻塞观察链
             pass
-    # 槽序表写点(按位面首帧;write-once-per-plane 守卫在函数内,无对齐门
-    # ——随迁原语义)。位面基准 = 状态容器节点读口(节点未观察 = None,首帧
-    # 写入退开局语义不变)。
+    # 槽序表写点(按位面首帧,write-once-per-plane 守卫在函数内,无对齐门)。
+    # 位面基准 = 状态容器节点读口:节点未观察 = None,首帧写入退开局语义。
     try:
         _nd_now = game_state_of(session).node.value
         _plane_now = (_nd_now.plane if _nd_now is not None else None)
@@ -623,12 +446,9 @@ def _write_prep_node_chain(session: object, slots: list | None,
         report_screen_prep_obs(gs, CwScreenPrepObs(node_path_chain=_chain),
                                sig=sig)
         ledger = get_node_ledger(session)
-        # 台账写点·备战行源(遥测观测面):读数按位合并进权威表
-        # (槽 idx(0-based)= 该位面第 idx+1 轮,与台账 seq 下标同基)。合并
-        # 语义(None 位保旧)下 past 槽 None 不覆盖历史非 None 读数。守卫
-        # 随迁:轮位对齐门(检测圆漏检 → 槽枚举左移的错位帧拒写)+ 环境
-        # 宽限窗(投资环境变异窗内节点行合法变异中,不写——窗关判定在下方
-        # 关窗之前评估)。纯观测写入:失败不阻塞观察链。
+        # 台账写点·备战行源(遥测观测面):读数按位合并进权威表(槽 idx 0-based = 该位面第 idx+1 轮,与台账 seq 下标同基);
+        # 合并语义 = None 位保旧,past 槽 None 不覆盖历史非 None 读数。
+        # 守卫:轮位对齐门(检测圆漏检 → 槽枚举左移的错位帧拒写)+ 环境宽限窗(变异窗内不写,窗关判定在下方关窗之前评估)。纯观测写入,失败不阻塞观察链。
         if ledger is not None:
             try:
                 _align_cur = next(
@@ -663,24 +483,11 @@ def _write_prep_node_chain(session: object, slots: list | None,
 
 
 class BattlePrepObserverBase(CwScreenObserverBase[cw_observe_full.PrepFrameReading]):
-    """备战家族画面的观察器:子类共用本类,各设 ``screen_name`` 和 ``extras_doc``。
-
+    """备战家族画面的观察器基类:子类共用本类,各设 ``screen_name`` 和 ``extras_doc``。
     类名以 ``Base`` 结尾——观察器扫描器不登记以 ``Base`` 结尾的类,本类不是运行单元。
-
-    ``analyze_screen`` 在备战家族画面上精准命中之后调它:调 :func:`observe_prep_screen` 一次,
-    从读数拼出给 agent 看的结果。是哪个画面由认画面那一步区分——商店开着,命中的就是
-    开商店的画面,走 :class:`BattlePrepShopOpenObserver`。
-
-    画面 op 的入口观察会做、本观察器不做的事,以及为什么可以不做:
-
-    - 停光标:由 ``analyze_screen`` 在截图之前做(缺省先挪鼠标再截图,全程一张);
-    - 入口清场(点掉可一键关闭的弹窗)、收店探针(点「收起」):观察器不点击。弹窗由调用方
-      处置,处置完再读;
-    - 接管探针、接管补采、合成确认浮层的读数上报、帧代次标注:只有 bot 的决策入口读
-      这些结论,手动局的决策由调用方自己做;
-    - 晶矿的两帧持存过滤(没有上一帧)、金币读到 0 时的重读(要重新截图,观察器不截)、
-      进第一次备战前的就绪等待(动画期间的帧一般凑不齐备战的识别标志,进不了观察器;
-      万一进了,调用方过几秒再读一次就覆盖)。
+    analyze_screen 精准命中后调 observe_prep_screen 一次,从读数拼出给 agent 看的结果;商店开着命中的就是开商店画面,走 BattlePrepShopOpenObserver。
+    与画面 op 的入口观察不同,本观察器不点击(入口清场/收店探针不做,弹窗由调用方处置完再读)、不停光标(analyze_screen 截图前已做)。
+    也不做只有 bot 决策入口才消费的步骤:接管探针/补采、合成浮层上报、帧代次标注、晶矿两帧持存过滤、金币为 0 的重读、进首次备战前的就绪等待。
     """
 
     #: 给 agent 看的字段说明(键集 = ``extras_of`` 返回的键集)。
