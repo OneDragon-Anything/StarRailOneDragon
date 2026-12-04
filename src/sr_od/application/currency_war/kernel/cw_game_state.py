@@ -241,6 +241,7 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'supply_opts_xy': 1,       # 补给选项坐标伴随域(候选点击位置没建档 → 观察上报,动作 op 按槽位读)
     'invest_env_opts_xy': 1,   # 投资环境选项坐标伴随域(同上)
     'invest_strategy_opts_xy': 1,  # 投资策略选项坐标伴随域(同上)
+    'aura_selected_slot': 1,   # 被选中的光环卡位(主角光环选择画面观察上报;动作 op 点卡前读)
     'tea_break_opts': 1,       # 幕后茶歇交互选项槽(str;随局随机无标准注册表,不适用观察标准化门)
     'tea_break_opts_xy': 1,    # 幕后茶歇选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
     'adventure_partner_name': 1,  # 茶歇对话伙伴名(str;观察数据唯一去处 = game state,白话禁令裁定)
@@ -472,6 +473,7 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'adventure_card_opts_xy': ('货币战争-茶歇对话', True),
     'aura_select_opts': ('货币战争-主角光环选择', True),
     'aura_protagonist': ('货币战争-主角光环选择', True),
+    'aura_selected_slot': ('货币战争-主角光环选择', True),
 }
 
 
@@ -3912,6 +3914,15 @@ class GameState:
     #   obs/cw_aura_select_obs.read_center_slot);None = 空槽 / 没认出,读缺不写;
     # 离屏清场(_PAYLOAD_DOMAINS 登记):离开主角光环选择画面即清。
     aura_protagonist: Field[str | None] = field(default_factory=Field)
+    # [索引定义] aura_selected_slot = 被选中的光环卡位,1 基画面物理序(1 = 左卡;
+    # 右卡这一版读不出,读区已建档、阈值没有实证);取值时机 = 观察期快照(主角光环
+    #   选择画面每帧现读光束读区),动作 op 点卡前读;
+    # 写入端唯一 = 观察上报 report_screen_aura_select_obs,每帧整写(None 也写——
+    #   上一帧选中的卡这一帧可能已被换掉);读端 = 选主角光环动作 op(防反选:
+    #   目标卡就是已选中那张时不再点卡);
+    # 三态 = None(没有卡被选中 / 右卡被选中 / 读区没建档 / 离屏清场)/ 1(左卡被选中);
+    # 离屏清场(_PAYLOAD_DOMAINS 登记):离开主角光环选择画面即清。
+    aura_selected_slot: Field[int | None] = field(default_factory=Field)
 
     # —— 主角光环归属标记(备战前排蓝色光标;用户设计裁定:左上角
     #    奇遇/光环角落太小不建档识别,光环在谁头上 = 备战光标观察 +

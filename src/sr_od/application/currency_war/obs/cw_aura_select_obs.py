@@ -1,9 +1,9 @@
 """货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点
-+ 中央主角槽里显示的角色。
++ 中央主角槽里显示的角色 + 选中态(哪张卡被选中、有没有卡被选中)。
 
 入口是 :func:`read_aura_select_frame`(认一遍):左右两卡名各读一次、各归一一次,光环卡中心与
 预览槽拖拽源点从画面档取(槽位 area「前排-N/后排-N」,备战部署同款命名),中央主角槽
-先判有没有卡、有卡认身份。全项目只有 ``observe_aura_select_screen``
+先判有没有卡、有卡认身份,再读两个选中态。全项目只有 ``observe_aura_select_screen``
 (operations/cw_screen/cw_screen_aura_select_observer.py)调它:画面 op 和画面观察器调的都是那一个函数,
 识别只有这一段。
 
@@ -49,6 +49,18 @@ A_CARD_L: str = '卡-左光环'
 A_CARD_R: str = '卡-右光环'
 #: 中央主角槽(拖角色入此槽 = 选定本轮主角;槽里显示的头像 = 本轮选定的角色)。
 A_CENTER_SLOT: str = '槽-中央主角槽'
+#: 选中态的两个读区:横幅(显示第一个没满足的条件;主角和光环都选了才消失)与帽子射向
+#: 被选中卡的那段光束(左右各一区)。
+A_SELECT_STATE: str = '读区-选择状态'
+A_BEAM_L: str = '读区-左光束'
+A_BEAM_R: str = '读区-右光束'
+
+#: 光束判定:读区里灰度超过 :data:`AURA_BEAM_GRAY_GATE` 的像素占比超过
+#: :data:`AURA_BEAM_BRIGHT_RATIO_THR` = 这张卡被选中。两簇离得远——存档帧
+#: (sr-od-test/screens/货币战争-主角光环选择/,用例在 obs/test_cw_aura_select_obs.py)
+#: 左区未选中 0.000~0.005、左卡选中 0.863~0.874,阈值取两簇之间。
+AURA_BEAM_GRAY_GATE: int = 165
+AURA_BEAM_BRIGHT_RATIO_THR: float = 0.30
 
 #: 光环域标准注册表名(82 条 SpotLight.name,plaza 官方口径镜像;
 #: 观察标准化门适用,design §2.8)。
@@ -109,6 +121,49 @@ class AuraSelectFrameReading:
     center_occupied: bool | None = None
     #: 中央主角槽里的角色规范名(本轮选定主角)。空槽 / 没认出来 / 没建档 = None。
     center_char: str | None = None
+    #: 哪张卡被选中:1 = 左卡;None = 没有卡被选中、右卡被选中(这一版读不出右卡)、
+    #: 或光束读区没建档。
+    selected_slot: int | None = None
+    #: 有没有卡被选中(看横幅文字);横幅读区没建档 = None。
+    card_selected: bool | None = None
+
+
+def beam_bright_ratio(screen: MatLike, rect: Rect) -> float | None:
+    """光束读区里亮像素(灰度超过 :data:`AURA_BEAM_GRAY_GATE`)的占比。纯计算;
+    ``screen`` = RGB 画面;读区裁出来没有像素(越界)= ``None``。"""
+    crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    if crop.size == 0:
+        return None
+    gray = cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
+    return float((gray > AURA_BEAM_GRAY_GATE).mean())
+
+
+def read_aura_selected_slot(ctx: SrContext, screen: MatLike) -> int | None:
+    """哪张卡被选中:左光束读区的亮像素占比超阈 → 1(左卡被选中);其余 ``None``。
+
+    右光束读区一并建档,但这一版只按左区给值:右卡被选中的存档帧一张都没有,右区的
+    阈值没有实证——右卡被选中现在和「没有卡被选中」读出来都是 ``None``,给值留待后续迭代。
+    读区没建档 → ``None``。
+    """
+    rect = _area_rect(ctx, A_BEAM_L, AURA_SELECT_SCREEN)
+    if rect is None:
+        return None
+    ratio = beam_bright_ratio(screen, rect)
+    return 1 if ratio is not None and ratio > AURA_BEAM_BRIGHT_RATIO_THR else None
+
+
+def read_aura_card_selected(ctx: SrContext, screen: MatLike) -> bool | None:
+    """有没有卡被选中:看横幅(「读区-选择状态」)的文字。
+
+    横幅显示的是第一个没满足的条件,主角和光环都选了才消失:含「光环」= 还没有卡被选中
+    → False;读出了字但不含「光环」(主角还没选、光环已选)→ True;横幅整条消失、文字读成空
+    → True;读区没建档 → None(档缺口不当成横幅消失)。
+    """
+    rect = _area_rect(ctx, A_SELECT_STATE, AURA_SELECT_SCREEN)
+    if rect is None:
+        return None
+    text = ''.join((it.data or '') for it in _ocr(ctx, screen, rect))
+    return '光环' not in text
 
 
 def center_slot_occupied(screen: MatLike, rect: Rect) -> bool:
@@ -247,7 +302,7 @@ def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameRe
 
     不点击、不截图、不写状态——写状态在 ``observe_aura_select_screen``。
     左右两卡名在同一帧上读、各自过标准化门;光环卡中心与预览槽拖拽源点
-    从画面档取;中央主角槽判占用、有卡认身份。
+    从画面档取;中央主角槽判占用、有卡认身份;最后读两个选中态。
     """
     raw_left, raw_right = read_aura_card_names(ctx, screen)
     center_occupied, center_char = read_center_slot(ctx, screen)
@@ -257,4 +312,6 @@ def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameRe
         aura_right=standardize_aura_name(raw_right),
         aura_centers=read_aura_centers(ctx),
         preview_points=read_preview_slot_points(ctx, back_slot_count(ctx)),
-        center_occupied=center_occupied, center_char=center_char)
+        center_occupied=center_occupied, center_char=center_char,
+        selected_slot=read_aura_selected_slot(ctx, screen),
+        card_selected=read_aura_card_selected(ctx, screen))

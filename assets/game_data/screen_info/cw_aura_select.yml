@@ -45,9 +45,9 @@ area_list:
 - area_name: 按钮-确认
   area_type: text
   pc_rect:
-  - 745
+  - 860
   - 925
-  - 1155
+  - 1150
   - 985
   text: 确认
   lcs_percent: 0.5
@@ -70,7 +70,7 @@ area_list:
   pc_rect:
   - 745
   - 875
-  - 1155
+  - 1305
   - 910
 - area_name: 前排-1
   area_type: none
@@ -254,3 +254,17 @@ area_list:
   - 704
   - 1302
   - 816
+- area_name: 读区-左光束
+  area_type: none
+  pc_rect:
+  - 630
+  - 250
+  - 820
+  - 340
+- area_name: 读区-右光束
+  area_type: none
+  pc_rect:
+  - 1100
+  - 250
+  - 1290
+  - 340

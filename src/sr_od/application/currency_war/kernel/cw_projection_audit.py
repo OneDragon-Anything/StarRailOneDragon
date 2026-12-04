@@ -153,6 +153,11 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='识别口径真值(「X/Y」的 X 团队规模占用数,超限读数双帧一致'
               '采信门 read_paddle_pair_confirmed),零逻辑写端'),
+    # —— 主角光环选中卡位(观察上报唯一写端;选主角光环动作 op 点卡前读)——
+    'aura_selected_slot': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='被选中的光环卡位读面(光束读区),观察上报唯一写端,零逻辑写端;'
+              '画面附加域,离屏清场'),
     'chosen_aura': ProjectionAuditRow(
         status=AUDIT_WRITE_END,
         basis='主角光环选择记账 report_action_aura_select_param(判效双锚'

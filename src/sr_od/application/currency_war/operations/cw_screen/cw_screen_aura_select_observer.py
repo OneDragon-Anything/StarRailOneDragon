@@ -53,6 +53,11 @@ AURA_SELECT_EXTRAS_DOC: dict[str, str] = {
     'slot_points': '预览区拖拽源点排表:键 front/back,各键 = [{slot, cx, cy}] 列表'
                    '(slot 从 1 数,画面从左到右,cx/cy = 该格卡片的中心,1080p 像素);'
                    '后台格数按对局状态里的格数选布局档,该布局没建档时整项是 null。',
+    'aura_selected_slot': '被选中的光环卡位:1 = 左卡;null = 没有卡被选中,或者选中的是右卡'
+                          '(这一版读不出右卡)。选主角光环前看它:目标卡已经选中就不用再点卡。',
+    'aura_card_selected': '有没有卡被选中(看横幅提示):true / false;横幅区域没建档是 null。'
+                          '要与 aura_selected_slot 一起看——它为 true 而 aura_selected_slot 是 null,'
+                          '选中的就是右卡。',
 }
 
 
@@ -105,6 +110,8 @@ def aura_select_extras_of(reading: AuraSelectFrameReading) -> dict:
         'aura_right': reading.aura_right or reading.raw_right or None,
         'protagonist': reading.center_char,
         'slot_points': slot_points,
+        'aura_selected_slot': reading.selected_slot,
+        'aura_card_selected': reading.card_selected,
     }
 
 
@@ -128,7 +135,8 @@ def observe_aura_select_screen(
     2. 上报:名字没读到 / 对不上名单 / 光环卡或预览槽区域没建档 → 什么都不写,交回失败(错名写进状态会
        一路传到选卡记账;bot 的画面 op 收到以后这一轮失败,回主循环重新观察)。其余情况交回载荷——
        ``session`` 不为空时调 ``report_screen_aura_select_obs``:光环名(名单里的规范名)写
-       ``aura_select_opts``,中央主角槽角色写 ``aura_protagonist``(空槽明确写空)。中央槽的读数
+       ``aura_select_opts``,被选中的卡位写 ``aura_selected_slot``,中央主角槽角色写
+       ``aura_protagonist``(空槽明确写空)。中央槽的读数
        不进失败门:槽区域没建档 / 有卡没认出只让这一项不写,光环名照常上报。坐标不上报:卡中心与
        预览槽是固定建档几何,bot 动作直接读画面档(备战部署同口径),给 agent 的坐标走 ``extras``。
 
@@ -158,7 +166,7 @@ def observe_aura_select_screen(
     obs.aura_select = CwScreenAuraSelectObs(
         on_screen=True, aura_left=reading.aura_left, aura_right=reading.aura_right,
         center_occupied=reading.center_occupied, protagonist=reading.center_char,
-        screen=screen)
+        selected_slot=reading.selected_slot, screen=screen)
     if session is not None:
         # ===== 上报:写语句只在这里 =====
         report_screen_aura_select_obs(gs_of_ctx(ctx, session), obs.aura_select)

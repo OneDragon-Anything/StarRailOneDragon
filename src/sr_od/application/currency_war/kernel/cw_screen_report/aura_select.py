@@ -3,7 +3,8 @@ docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
 观察面 = 入口门后的光环名一次读(观察标准化门两段转换后上报,
 注册表 = data/cw_spot_lights.py,转换失败 = 观察失败不上报)
-+ 中央主角槽里的角色(本轮选定主角;拖进去就变、确认前就可读)。
++ 中央主角槽里的角色(本轮选定主角;拖进去就变、确认前就可读)
++ 哪张卡被选中(光束读区;选主角光环动作 op 点卡前读它,防反选)。
 坐标不上报:光环卡中心与预览槽拖拽源点是固定建档几何,动作直接读画面档
 (备战部署同口径),给 agent 的坐标走 analyze_screen extras。
 report 摄入点 = operations/cw_screen/cw_screen_aura_select_observer.py 的
@@ -33,6 +34,9 @@ class CwScreenAuraSelectObs:
     ``aura_protagonist`` 怎么写:有卡认出 = 写名;空槽 = 写 None(明确写空,
     不沿用旧值——换下 / 清空后沿用旧值会报一个不在槽里的人);有卡没认出 /
     没判 = 不写。
+    [索引定义] ``selected_slot`` = 被选中的光环卡位(1 基画面物理序:1 = 左卡;
+    None = 没有卡被选中、右卡被选中〔这一版读不出右卡〕或读区没建档),取值时机 =
+    本帧观察快照;每一帧都整写(包括 None——上一帧选中的卡这一帧可能已被换掉)。
     """
 
     on_screen: bool = False
@@ -40,6 +44,7 @@ class CwScreenAuraSelectObs:
     aura_right: str | None = None
     center_occupied: bool | None = None
     protagonist: str | None = None
+    selected_slot: int | None = None
     #: 稳定帧引用(实机识别域载体,与现役观察类一致)。
     screen: Any = None
 
@@ -47,7 +52,8 @@ class CwScreenAuraSelectObs:
 def report_screen_aura_select_obs(gs: GameState, obs: CwScreenAuraSelectObs, *,
                                   sig: ChannelSig | None = None) -> None:
     """主角光环选择屏观察上报:光环名写 ``aura_select_opts``(标准化后
-    标准名,固定二槽 [左, 右]);中央主角槽角色按 :class:`CwScreenAuraSelectObs`
+    标准名,固定二槽 [左, 右]);被选中的卡位写 ``aura_selected_slot``(每帧整写,
+    None 也写);中央主角槽角色按 :class:`CwScreenAuraSelectObs`
     的三态写 ``aura_protagonist``。
 
     写点定位 = cw_screen_aura_select_observer.py 的 ``observe_aura_select_screen``
@@ -63,6 +69,8 @@ def report_screen_aura_select_obs(gs: GameState, obs: CwScreenAuraSelectObs, *,
     if not all(names):
         return
     gs.write_logic(gs.aura_select_opts, names,
+                   produced_by='CwScreenAuraSelect', sig=sig)
+    gs.write_logic(gs.aura_selected_slot, obs.selected_slot,
                    produced_by='CwScreenAuraSelect', sig=sig)
     if obs.center_occupied is False:
         gs.write_logic(gs.aura_protagonist, None,
