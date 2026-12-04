@@ -1,29 +1,8 @@
-"""光锥替换列表画面识别器:分层定位 + 分层识别(自含实现,不跨域共用)。
-
-``analyze_screen`` 精准命中「光锥-替换」后,按「列表 / 网格内容识别范式」识别
-(od-dev-write-operation references/list-grid-content-recognition.md):
-**定位层**——每卡底部「等级N」文本锚点 + 轮廓补充(锚点漏读真卡) + 网格刚性
-拓扑补全(行带内补列 / 行带间插行,只在证实行带之间补,不外推);列表按命途
-分组、组末行常不满,补位须过内容证据门槛(空格是纯星空背景),滚动裁切卡
-(可见高度不足、图案只露部分)信息不全,不识别;
-**身份层**——masked 模板匹配(TM):卡面 = 图标构图贴图 × UI 缩放常量合成。
-模板正源(卡面库单一入口 light_cone_tpl_store.card_faces,TemplateLoader 规范目录
-light_cone_icon/<id>/raw.webp,256×256)与实机列表卡面**同构图同源**——「列表
-只渲染立绘一部分」发生在立绘→构图贴图一步,不发生在贴图→卡面一步,卡面是
-构图贴图的等比缩小(实测 ~0.39),逐像素比对成立(实机 27 卡单尺度全对、
-NCC 0.981-0.995,错误模板天花板 0.961)。按绝对目标像素缩放(主档 100px;
-选中卡白框放大 ~6% → 106px 双档级联),前景 mask(底色距分割)后
-TM_CCORR_NORMED 匹配,低于拒答门槛诚实返回 None 不硬猜。缩放按模板原始
-尺寸换算——卡面渲染像素才是常量,比例随模板分辨率派生,混合尺寸模板库
-禁用「比例」参数(遗器连结绳 512 件按 256 比例缩半全帧误判实证)。
-**占用者**——角标区角色头像 SIFT 匹配。
-
-网格定位/TM 身份/角标匹配的实现为本模块内副本(relic_list_recognizer 各持
-一份,两域零 import——域自治裁定见域正本
-docs/develop/sr_od/application/cultivation/README.md §2「分域即分治」
-与 §3「识别器自含口径」)。卡片上无装备名称文本(名字只在选中后右侧详情出现)——定位与
-装备某件走 ``EquipLightConeOp``。并发安全:recognize 纯读,模板预处理缓存均为
-只读懒加载(幂等)。
+"""光锥替换列表画面识别器:分层定位 + 分层识别(自含实现,不跨域共用),在 analyze_screen
+精准命中「光锥-替换」后调用。定位层 = 每卡「等级N」文本锚点 + 轮廓补充 + 网格补全;
+身份层 = masked 模板匹配(模板正源 light_cone_tpl_store.card_faces);占用者 = 角标区
+角色头像 SIFT 匹配。卡片上无装备名称文本,定位与装备某件走 EquipLightConeOp。
+并发安全:recognize 纯读,模板预处理缓存只读懒加载(幂等)。
 """
 from __future__ import annotations
 
@@ -51,8 +30,7 @@ if TYPE_CHECKING:
 
 _LEVEL_VALUE_RE = re.compile(r'(\d{1,3})')
 
-# masked TM 身份层参数(实机替换列表 27 卡标定:真值卡彩色 NCC 0.981-0.995、
-# 同款多副本(最多 9 连)判名一致、次高模板天花板 0.961)
+# masked TM 身份层参数(实机 27 卡标定:真卡 NCC 0.981-0.995,错误模板天花板 0.961)
 _TM_CASCADE_GATE = 0.97    # 级联门槛:主档 NCC 低于此的卡再跑选中档(选中卡主档 ~0.97,
                            # 正常卡 ≥0.981 不触发,增量成本可忽略)
 _TM_SEARCH_PAD = 22        # 卡矩形外扩(吸收定位偏差与版本间网格漂移)
@@ -64,18 +42,15 @@ _GRID_ROW_GAP_PX: int = 172
 # 插行判定的间距容差(锚点行带 cy 有个位数噪声)
 _GRID_ROW_GAP_TOL_PX: int = 40
 
-# 插值补全位的语义证据窗:卡底等级文本的纵向容差(卡底=行带 cy+12,文本 cy
-# 落在 [卡底-60, 卡底+10])与横向半径(文本宽度波动)
+# 插值补全位的语义证据窗:卡底 = 行带 cy+12,文本 cy 容差 [卡底-60, 卡底+10]、横向半径 60
 _LEVEL_TEXT_ZONE_DY = (60, 10)
 _LEVEL_TEXT_ZONE_DX = 60
 
 # 与锚点卡去重的 IoU 门槛(轮廓矩形与锚点矩形重叠过半视为同一卡)
 _DEDUPE_IOU = 0.5
 
-# 轮廓补充卡的网格吸附半径:中心 x 距列中心 / 中心 y 距锚点行带(卡中心)的
-# 最大偏差。真卡(含 OCR 漏锚卡)中心必与「列中心 × 锚点行带」交点吻合,
-# 网格间隙纹理的伪矩形中心落在列与列之间,以此区分,不吸附且不贴列表边缘
-# 的轮廓矩形丢弃。
+# 轮廓补充卡的网格吸附半径:x 距列中心 / y 距锚点行带中心的最大偏差;真卡中心必落在
+# 「列中心 × 锚点行带」交点上,网格间隙纹理的伪矩形落在列间,以此区分
 _CONTOUR_COL_SNAP_PX = 28
 _CONTOUR_ROW_SNAP_PX = 70
 
@@ -118,15 +93,9 @@ class _EquipListRecognizerBase(ScreenRecognizer):
 
     def _locate_cards(self, ctx: SrContext, image: MatLike,
                       list_area) -> tuple[list[Rect], list]:
-        """定位层:等级文本锚点 + 轮廓补充,去重合并后按网格吸附过滤。
-
-        轮廓补充的误检源实机实证:网格间隙的装饰底纹会形成闭合轮廓,矩形
-        尺寸恰好落进卡尺寸窗,但中心不落在任何网格交点上;真卡(含 OCR 漏
-        锚卡)中心必与「列中心 × 锚点行带」交点吻合。过滤规则:与锚点卡
-        同列同行 → 保留(锚点漏读的真卡,信息完整);可见高度不足 → 丢弃
-        (滚动裁切卡,等级文本已滚出、图案只露部分,信息不全不识别,见
-        _filter_contour_offgrid);其余丢弃。
-
+        """定位层:等级文本锚点 + 轮廓补充,去重合并后按网格吸附过滤(规则见
+        _filter_contour_offgrid):与锚点卡同列同行保留;可见高度不足丢弃(滚动裁切卡,
+        信息不全不识别);其余丢弃。
         :return: (卡矩形清单, 全图 OCR 结果)
         """
         ocr_results = ctx.ocr_service.get_ocr_result_list(image=image, crop_first=False)
@@ -147,20 +116,11 @@ class _EquipListRecognizerBase(ScreenRecognizer):
     def _keep_evidenced_interps(self, merged: list[Rect], interp_rects: list[Rect],
                                 contour_rects: list[Rect],
                                 ocr_results: list) -> list[Rect]:
-        """网格插值补全位的证据门槛:有轮廓证据或等级文本证据的才出卡。
-
-        光锥替换列表按命途分组,组末行常不满(如 28 张 = 3 满行 + 1)——网格
-        补位若无条件出卡,会把空格(纯星空背景)也补成卡;空格 TM 可达
-        0.90-0.95(高于拒答门槛,实机幻影条目实证)。补全位判定:
-        ①与已出卡(锚点/轮廓卡)重叠 → 同一卡,不重复出;
-        ②轮廓证据:卡尺寸窗的闭合卡形区域被 Canny 检出(星点碎块过不了
-        卡尺寸窗);
-        ③语义证据:卡底「等级」文本在 OCR 结果中在场(列表真卡必有等级
-        徽章,星点闪烁变不出文字)。
-        都不满足 → 丢弃(难定的算了,滚动后完整卡会以锚点形态出现,不损失
-        召回)。⚠️ 曾用「矩形内边缘像素数 ≥ 阈值」判空——星空背景有闪烁
-        动画,边缘数逐帧漂移(空格实测 636 → 换帧超阈),固定阈值不鲁棒,
-        已废弃。"""
+        """网格插值补全位的证据门槛:有轮廓证据或等级文本证据的才出卡——列表按命途分组,
+        组末行常不满,无条件补位会把空格(纯星空背景)也补成卡,且空格 TM 可达 0.90-0.95
+        (高于拒答门槛)。判定:与已出卡重叠不重复出;轮廓证据 = 卡尺寸窗闭合卡形被 Canny
+        检出;语义证据 = 卡底「等级」文本在场。都不满足丢弃(滚动后完整卡会以锚点形态
+        重现,不损失召回)。"""
         kept: list[Rect] = []
         for rect in interp_rects:
             if any(_iou(rect, m) >= _DEDUPE_IOU for m in merged):
@@ -189,14 +149,9 @@ class _EquipListRecognizerBase(ScreenRecognizer):
 
     def _filter_contour_offgrid(self, merged: list[Rect],
                                 anchor_rects: list[Rect], list_rect: Rect) -> list[Rect]:
-        """丢弃不吸附锚点网格的轮廓误检矩形与滚动裁切卡。
-
-        锚点卡(行列解耦换算)天然在网格上,原样保留;仅对轮廓补充卡校验:
-        中心 x 吸附列中心(固定列先验)、中心 y 与某锚点卡中心同行带,两者
-        同时成立视为网格上的真卡(锚点 OCR 漏读场景);可见高度不足的轮廓卡
-        是滚动裁切卡,直接丢弃——裁切卡等级文本已滚出可视区(输出必缺等级)、
-        图案只露部分,识别无消费价值;完整卡在滚动后必以完整形态出现,不损失
-        召回(多目标识别范式「不与任何预期区域重叠的命中丢弃」)。
+        """丢弃不吸附锚点网格的轮廓误检矩形与滚动裁切卡。锚点卡原样保留;轮廓补充卡要求
+        中心 x 吸附列中心且中心 y 与某锚点卡同行带(真卡必在网格交点上);可见高度不足
+        是滚动裁切卡,直接丢弃——完整卡滚动后会以完整形态出现,不损失召回。
         """
         col_centers = self._col_centers(list_rect)
         kept: list[Rect] = []
@@ -211,14 +166,11 @@ class _EquipListRecognizerBase(ScreenRecognizer):
                 # 列吸附是硬条件:真卡(含滚动裁切卡)x 方向必在列上;网格间隙
                 # 纹理矩形顶到列表上边缘也不在列上
                 continue
-            # 裁切判据 = 可见高度不足(轮廓只包住卡的一部分),而非「贴列表边缘」
-            # ——网格行1 卡 y1 会略超列表区上界(area 标定偏大/版本网格漂移),
-            # 完整卡按贴边误杀会整行丢失(遗器侧 4.7 实机实证)
+            # 裁切判据 = 可见高度不足,不是「贴列表边缘」:行1 卡 y1 会略超列表区上界,按贴边误杀会整行丢失
             if (rect.y2 - rect.y1) < _CONTOUR_MIN_CARD_H:
                 continue  # 部分可见卡:图案不全,识别无消费价值,丢弃
             if not anchor_rects:
-                # 无锚点(OCR 全空极端位)时轮廓是唯一信息源:行检查豁免,
-                # 列吸附与部分卡检查照走(丢弃语义与有锚一致)
+                # 无锚点(OCR 全空)时轮廓是唯一信息源:豁免行检查,列吸附与裁切检查照走
                 kept.append(rect)
                 continue
             row_ok = min(abs(cy - (a.y1 + a.y2) / 2) for a in anchor_rects) <= _CONTOUR_ROW_SNAP_PX
@@ -242,9 +194,7 @@ class LightConeReplaceRecognizer(_EquipListRecognizerBase):
     }
 
     def _badge_rect(self, card_rect: Rect) -> Rect:
-        # 角标区 = 角标整圆(含白描边)外接正方形 44×44:圆心 ≈ 卡内
-        # (x1+117, y1+31)、外径 ≈44px(Canny 环带点拟合 7 卡一致 + 径向
-        # 亮度峰值交叉验证;网格规整,相对位置恒定)。
+        # 角标区 = 角标整圆(含白描边)外接正方形 44×44,圆心 ≈ 卡内 (x1+117, y1+31)
         return Rect(card_rect.x1 + 95, card_rect.y1 + 9,
                     card_rect.x1 + 139, card_rect.y1 + 53)
 
@@ -258,18 +208,10 @@ class LightConeReplaceRecognizer(_EquipListRecognizerBase):
     def _read_superimpose(self, ctx: SrContext, image: MatLike,
                           card_rect: Rect) -> int | None:
         """卡左缘叠影圆标 → 叠影数(1-5);无法判定返回 None。
-
-        流程(固定相对坐标 + 放大窗滑动匹配,不找圆——网格卡矩形规整一致,
-        圆在卡内的相对位置恒定,实机目检圆心 ≈ 卡内 (+27,+62)、r 11-15):
-        ① 探针 = 卡左缘放大窗 (x+2,y+42) 起 40×40(含圆完整+滑动余量;左界
-        收 x+2 吸收卡 rect 可能的右偏漂移,避免圆左缘被窗缘切掉导致匹配
-        失败;卡面装饰竖线在 x+50 外,不进窗);
-        ② 与分档紧圆模板(assets/template/light_cone_superimpose/<叠影数>/
-        raw.webp,26×26=圆心 ±13,TemplateLoader 规范 webp 存储)
-        TM_CCOEFF_NORMED 滑动匹配取最高分,≥0.6 判定——位置漂移由滑动
-        吸收,无需逐卡找圆。模板 id 带 -dark 后缀 = 暗底金字态(同档异态
-        相关系数为负,必须分模板),rank 取 id 前缀数字。
-        III/IV 档候实机采样补档,当前该两档判 None。"""
+        探针 = 卡左缘放大窗 (x+2,y+42) 起 40×40(左界收 x+2 吸收卡 rect 右偏漂移,避免圆
+        左缘被窗缘切掉),与分档紧圆模板(assets/template/light_cone_superimpose/<叠影数>/
+        raw.webp)滑动匹配 ≥0.6 判定。模板 id 带 -dark 后缀 = 暗底金字态(同档异态相关系数
+        为负,必须分模板)。III/IV 档尚未采样补档,当前判 None。"""
         templates = _superimpose_templates(ctx)
         if not templates:
             return None
@@ -344,12 +286,8 @@ class LightConeReplaceRecognizer(_EquipListRecognizerBase):
 
 def _tm_templates_all(ctx: SrContext) -> dict[str, list[tuple[np.ndarray, np.ndarray]]]:
     """光锥名 → [(RGB 模板, 前景 mask), ...] 按档位,已缩放到目标像素(ctx 级 store 懒构建)。
-
-    模板经卡面库单一入口 ctx.light_cone_tpl_store.card_faces 取(规范目录
-    assets/template/light_cone_icon/<id>/raw.webp;空 id 锥暂缺不入库,等
-    国际版 wiki 同步补 id 自动生效)。缩放按模板原始尺寸归一:256 正源 →
-    主档 100px / 选中档 106px——卡面渲染像素才是常量,比例随模板分辨率
-    派生;双档覆盖列表常态与选中卡(白框)的放大渲染。
+    模板经卡面库 ctx.light_cone_tpl_store.card_faces 取(空 id 锥暂缺不入库,补 id 后自动生效);
+    缩放按模板原始尺寸归一(256 正源 → 主档 100px / 选中档 106px),卡面渲染像素才是常量。
     """
     return ctx.light_cone_tpl_store.tm_prep_tpls
 
@@ -365,14 +303,10 @@ def _tm_template_lists(ctx: SrContext) -> tuple[list, list]:
 def _tm_identify_cells(image: MatLike, main_templates: list[tuple[str, np.ndarray, np.ndarray]],
                        sel_templates: list[tuple[str, np.ndarray, np.ndarray]],
                        card_rects: list[Rect]) -> dict[int, tuple[float, str]]:
-    """逐卡 masked TM 身份匹配,返回 {卡序号: (NCC, 光锥名)};低于门槛不返回。
-
-    每卡搜索区 = 卡矩形外扩 _TM_SEARCH_PAD(吸收定位偏差与版本间网格漂移);
-    模板前景 mask 后 TM_CCORR_NORMED(逐像素真实比对,无 SIFT 的特征库存量
-    偏差——argmax 认成的是最万金油模板而非最近似件的缺陷不复现)。级联:
-    先跑主档,低于 _TM_CASCADE_GATE 的卡再跑选中档(选中卡白框渲染放大 ~6%,
-    相似件分数接近时主档会被次优件反超)取两档最高;仍低于 _TM_GATE 不进
-    结果(无有效身份的诚实拒答,不硬猜)。
+    """逐卡 masked TM 身份匹配,返回 {卡序号: (NCC, 光锥名)};低于 _TM_GATE 不返回(不硬猜)。
+    搜索区 = 卡矩形外扩 _TM_SEARCH_PAD(吸收定位偏差与网格漂移)。级联:先跑主档,低于
+    _TM_CASCADE_GATE 的卡再跑选中档(选中卡白框放大渲染,相似件分数接近时主档会被次优件
+    反超)取两档最高。
     """
 
     def _run(templates: list[tuple[str, np.ndarray, np.ndarray]],
@@ -422,21 +356,16 @@ def _superimpose_rank_of(template_id: str) -> int | None:
     return int(rank) if rank.isdigit() else None
 
 
-#------------------- 装备替换列表卡位:等级文本锚点(识别器用) -------------------#
-# 替换列表每张卡底部都有等级徽章文本(光锥「等级N」)——OCR 命中位置即卡位
-# 锚点,滚动 / 命途分组头 / 空格天然免疫;固定网格几何在滚动后失效,已废弃。
+# --------------- 装备替换列表卡位:等级文本锚点(识别器用) ---------------
+# 每张卡底部都有等级徽章文本(光锥「等级N」),OCR 命中位置即卡位锚点
 
 _LEVEL_TEXT_RE = re.compile(r'^等级\d+$')
 
 
 def detect_card_rects_contours(screen_gray: np.ndarray, list_rect: Rect) -> list[Rect]:
     """轮廓检测定位列表卡(等级文本锚点的补充锚):Canny+外轮廓,按卡尺寸窗过滤。
-
-    价值在「不完整卡位」:滚动到列表边缘被裁切的卡没有等级文本锚(文本滚出
-    可视区),但可见部分的轮廓仍可检出 —— 检出矩形可能只是卡的一部分(不完整),
-    调用方据此标记该卡为部分可见。与锚点卡去重(IoU 重叠)后合并使用。
-
-    :return: 检出的卡矩形(可见部分),按 (行, 列) 排序。
+    价值在裁切卡:滚动到边缘的卡没有等级文本锚,但可见部分的轮廓仍可检出,检出矩形
+    可能只是卡的一部分(不完整),与锚点卡去重(IoU 重叠)后合并使用。
     """
     roi = screen_gray[list_rect.y1:list_rect.y2, list_rect.x1:list_rect.x2]
     edges = cv2.Canny(roi, 40, 120)
@@ -458,27 +387,16 @@ def detect_card_rects_contours(screen_gray: np.ndarray, list_rect: Rect) -> list
 
 def detect_card_anchors(ocr_results: list, list_rect: Rect,
                         col_centers: list[float]) -> list[Rect]:
-    """从全图 OCR 结果提取光锥卡的等级文本锚点,按**网格刚性拓扑**换算卡矩形。
-
-    行列解耦(替代逐锚点独立换算):锚点 OCR 框的 **cx 随文本长度漂移**
-    (短文本框偏差实测 ±20px),不可信;**列位置用固定列中心先验**(列距恒定,
-    实测误差 ≤1px),锚点 cx 仅用于吸附到最近列;**行位置用锚点 cy 的聚类
-    众数**(同行多锚点取均值,单锚 y 噪声被平均;OCR 的 y 定位实测稳定)。
-
-    **网格插值补卡**(网格刚性拓扑下锚点只是采样点,漏采样不改变网格):
-    ①行带内补列——同行带锚点数 < 列数时缺列按固定列先验补出;②行带间
-    插行——相邻行带间距为标准行距整数倍时,中间必夹整行漏锚卡,按网格
-    插值补出。**只在证实行带之间插补,不向最高行带之上/最低行带之下外推**
-    (列表边界/滚动裁切/组末不满行的不确定性留在边缘)。**补位 ≠ 出卡**:
-    列表按命途分组,组末行常不满(如 28 张 = 3 满行 + 1),无条件补位会把
-    空格也补成卡(实机幻影条目实证)——补位候选单列返回,由调用方按轮廓/
-    内容证据取舍(见 ``_keep_evidenced_interps``)。
-
+    """从全图 OCR 结果提取光锥卡「等级N」文本锚点,按网格刚性拓扑换算卡矩形。
+    行列解耦:锚点 cx 随文本长度漂移不可信,列位置吸附固定列中心先验,行位置取同行
+    锚点 cy 聚类众数。网格插补只在证实行带之间补,不向最高行带之上/最低行带之下外推;
+    补位 ≠ 出卡(组末行常不满,无条件补位会把空格补成卡),补位候选单列返回,由调用方
+    按轮廓/内容证据取舍(见 _keep_evidenced_interps)。
     :param ocr_results: 全图 OCR 结果列表(OcrMatchResult,含 .data/.rect)
     :param list_rect: 列表区(锚点须落在其内,排除右侧详情面板等)
     :param col_centers: 固定列中心 x 列表(9 列,由列表区 rect 按实测列距推导)
-    :return: (锚点证据卡矩形清单, 网格补位候选清单),各自按 (行, 列) 排序。
-        换算标定:光锥卡 139×155、卡底=锚点行带 cy+12。
+    :return: (锚点证据卡矩形清单, 网格补位候选清单),各自按 (行, 列) 排序;光锥卡
+        139×155、卡底 = 锚点行带 cy+12。
     """
     # 1. 收集锚点 (cx, cy)
     anchors = []
@@ -495,9 +413,7 @@ def detect_card_anchors(ocr_results: list, list_rect: Rect,
     if not anchors:
         return []
 
-    # 2. 行带聚类:锚点 cy 排序后按间隔分簇(行距 ~172px,簇内间隔阈值 100px),
-    #    每簇行带取 cy 整数**众数**(出现频次最高的值)——均值会被离群锚点拉偏,
-    #    众数反映最多锚点的共识位置
+    # 2. 行带聚类:锚点 cy 按间隔分簇,每簇取 cy 整数众数——均值会被离群锚点拉偏
     anchors.sort(key=lambda a: a[1])
     row_bands: list[float] = []
     cluster_cys: list[float] = []
@@ -515,9 +431,8 @@ def detect_card_anchors(ocr_results: list, list_rect: Rect,
         int_cys = [int(round(c)) for c in cluster_cys]
         row_bands.append(Counter(int_cys).most_common(1)[0][0])
 
-    # 2.5 网格插行:相邻行带间距为标准行距整数倍时,中间必夹整行漏锚卡,
-    #     按网格插值补出中间行带(间距容差内才插,异常间距不乱补);
-    #     最高行带之上/最低行带之下不外推(边缘不确定性,见 docstring)
+    # 2.5 网格插行:相邻行带间距为标准行距整数倍时,中间按网格插值补出漏锚行带;
+    # 最高行带之上/最低行带之下不外推
     grid_rows: list[int] = []
     for i, band in enumerate(row_bands):
         if i > 0:
@@ -528,9 +443,7 @@ def detect_card_anchors(ocr_results: list, list_rect: Rect,
                     grid_rows.append(row_bands[i - 1] + round(j * gap / k))
         grid_rows.append(band)
 
-    # 3. 锚点位(证据卡)与网格补位(候选)分开出:锚点吸附的 (行带, 列) 为
-    #    锚点证据位,其余(缺列补位 + 插值行全位)为补位候选,由调用方按
-    #    证据取舍;光锥卡 139×155
+    # 3. 锚点吸附的 (行带, 列) 为证据卡,其余(缺列补位 + 插值行)为补位候选,由调用方按证据取舍;光锥卡 139×155
     anchor_cells: set[tuple[int, int]] = set()
     for cx, cy, _text in anchors:
         col = min(range(len(col_centers)), key=lambda i: abs(cx - col_centers[i]))
@@ -559,8 +472,7 @@ _TEMPLATE_SIZE: int = 44
 _ZONE_PAD: int = 16
 # Lowe 比值阈值(见模块 docstring 第 2 条:0.75+ 会让假一致内点过阈)
 _LOWES_RATIO: float = 0.7
-# 内点判定阈(光锥真角标 18-61 / 无角标卡面 ≤11;遗器真 16-30 / 无角标 4-8
-# —— 两界面共用,偏真侧留漏报余量)
+# 内点判定阈:光锥真角标 18-61 / 无角标卡面 ≤11,遗器真 16-30 / 无角标 4-8,两界面共用
 OWNER_MATCH_MIN_INLIERS: int = 15
 # 颜色验证闸:最高内点模板的直方图距离全库排名须小于此值
 _HIST_RANK_MAX: int = 5
@@ -569,9 +481,8 @@ _AMBIG_RATIO: float = 0.75
 # 场景侧直方图采样圆半径(zone 76×76 内的角标内圆)
 _ZONE_HIST_RADIUS: int = 19
 
-# 角标头像模板库及其 SIFT 特征 / HSV 直方图 = ctx 级 store 视图
-# (light_cone_tpl_store.icon_tpls / icon_feats / icon_hists);上采样倍率
-# 与 SIFT 实例与构建侧同参,自 store import(单一源)。
+# 角标头像模板库及其 SIFT 特征 / HSV 直方图读 ctx 级 store(light_cone_tpl_store);
+# 上采样倍率与 SIFT 实例自 store import,与构建侧同参
 _MATCHER = cv2.BFMatcher()
 
 
@@ -594,19 +505,14 @@ def _inliers_at_scale(kp_z: list, des_z: np.ndarray | None,
 def match_owner(screen_rgb: np.ndarray, badge_rect: Rect,
                 min_inliers: int = OWNER_MATCH_MIN_INLIERS,
                 *, ctx: SrContext) -> tuple[str | None, int]:
-    """识别角标区的占用角色,返回**中文角色名**(如「黄泉」)。
-
-    流程:角标窗扩边 → 场景 SIFT 特征(每尺度一次)→ 全库模板双尺度比对
-    → 内点阈 → 直方图距离排名验证 → 歧义降级 → 中文名。
-
+    """识别角标区的占用角色,返回 (中文角色名, 最高内点数)。
     :param screen_rgb: 整屏截图(RGB)
-    :param badge_rect: 角标检测区(调用方按所在界面的角标偏移换算,见各 op 常量;
-        窗须完整含角标圆,内部自动扩边吸收定位偏差)
+    :param badge_rect: 角标检测区(调用方按所在界面的角标偏移换算;窗须完整含角标圆,
+        内部自动扩边吸收定位偏差)
     :param min_inliers: RANSAC 内点数判定阈
     :param ctx: 模板特征 / 直方图读 ctx 级 store(light_cone_tpl_store,懒构建)
-    :return: (中文角色名, 最高内点数);任一道判定不过返回 (None, 最高内点数) ——
-        未装备 / 角标角色不在模板库 / 证据歧义,不猜测。中文映射缺失的角色
-        兜底返回模板英文 id。
+    :return: 任一道判定不过返回 (None, 最高内点数)——未装备 / 角标角色不在模板库 /
+        证据歧义,不猜测;中文映射缺失的角色兜底返回模板英文 id。
     """
     x1 = max(0, badge_rect.x1 - _ZONE_PAD)
     y1 = max(0, badge_rect.y1 - _ZONE_PAD)
@@ -663,10 +569,7 @@ def _zone_hist(zone_rgb: np.ndarray) -> np.ndarray:
 
 def _owner_cn(template_name: str) -> str:
     """模板名 → 中文角色名;皮肤模板(`<角色id>_skin<衣装号>`)剥后缀归一。
-
-    模板文件名 = Character.id(生成器按 character_const 保证),
-    character_const 直接可查;未收录的角色(库先于角色录入更新)兜底
-    返回模板名原串,不猜测。"""
+    模板文件名 = Character.id;未收录的角色兜底返回模板名原串,不猜测。"""
     character = get_character_by_id(template_name)
     if character is not None:
         return character.cn

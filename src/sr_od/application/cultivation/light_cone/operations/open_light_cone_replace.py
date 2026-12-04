@@ -1,19 +1,8 @@
-"""光锥 TAB → 打开替换光锥列表(浏览/换装的列表前置导航 op)。
-
-职责单一:确保画面停在「光锥-替换」列表且列表滚回顶部 —— 浏览清单
-(清单由调用方经 MCP analyze_screen 的 extras 读取)与换装 op
-(EquipLightConeOp,起点要求在列表画面)的前置。
-
-交互事实:光锥 TAB 底部入口按钮按装备态二态——已装备态「替换」、无装备态
-(装第一把)「装备」,点击都进光锥替换界面;替换界面无独立关闭
-按钮建档,退出靠界面左上返回控件(未建档,浏览收尾用 analyze_screen 定位
-后 click_game)。
-
-前置:光锥 TAB(由 GotoCharacterDetail + SelectCharacterOp +
-SwitchCharacterTabOp('光锥') 保证);已在替换列表则幂等成功(仍滚顶)。
-入口与转移一律画面级判定,禁单区域命中 —— 两屏左上角标题「角色光锥 /
-光锥替换」同位形近,单区域 OCR 相似度可互判命中(实机事故:未点按钮即
-认定已在列表)。
+"""光锥 TAB → 打开替换光锥列表并滚回顶部,浏览清单(MCP analyze_screen 读 extras)与换装
+op(EquipLightConeOp)的前置导航。前置:光锥 TAB(GotoCharacterDetail + SelectCharacterOp +
+SwitchCharacterTabOp('光锥') 保证);已在替换列表则幂等成功(仍滚顶)。TAB 入口按钮按装备
+态二态(「替换」/「装备」),点击都进替换界面;替换界面无独立关闭按钮建档,退出靠左上
+返回控件(analyze_screen 定位后 click_game)。判定一律画面级,禁单区域命中(两屏标题形近可互判)。
 """
 
 from one_dragon.base.geometry.point import Point
@@ -68,8 +57,7 @@ class OpenLightConeReplaceOp(SrOperation):
         current = self.check_and_update_current_screen(
             self.last_screenshot, screen_name_list=_ENTRY_SCREENS)
         if current == _LC_TAB_SCREEN:
-            # 入口按钮按角色装备态二选一:已装备态「替换」,无装备态(装第一把)
-            # 「装备」,两按钮点击都进光锥-替换列表
+            # 入口按钮按装备态二态:已装备态「替换」/ 无装备态「装备」,点击都进光锥-替换列表
             for btn_name in ('按钮-替换', '按钮-装备'):
                 if screen_utils.find_area(self.ctx, self.last_screenshot,
                                           _LC_TAB_SCREEN, btn_name) == FindAreaResultEnum.TRUE:

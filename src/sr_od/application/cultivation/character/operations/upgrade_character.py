@@ -1,55 +1,8 @@
-"""角色详情页晋阶升级 operation(把角色升到 80 级满级/材料耗尽判停)。
-
-角色养成系列 op 第四步(与负责人对齐的四步分工):前三步进详情/选角色/切
-「详情」TAB 后,本步执行等级提升与晋阶,直到 80 级满级或材料不足判停。
-
-交互模型(实机摸底:等级1角色全形态链路):
-- 详情 TAB 右下按钮三态:等级未满上限 =「升级」;到上限未满 80 =「晋阶」;
-  80/80 = 无按钮(已满判据)。两个按钮点开同一个「角色-等级提升」界面;
-- 界面「快速升级」开关恒开(op 不动开关):材料自动预填到可达等级;
-- 界面右下按钮分流(白/灰底文本直接区分,find 按 text 天然互斥):
-  材料足 = 白底「快速升级」,点击直接执行;缺专属材料但通用材料(灵之珠泪,
-  量大不稀缺)够 = 白底「使用通用材料补全」→「材料补全」确认框 → **确认即
-  执行**(升级态补经验材料后继续升;晋阶态补晋阶材料后直接晋阶),弹对应
-  结果横幅;全缺 = 灰底「材料不足」;
-- 升到当前上限后界面自动切晋阶态(当前→下一阶段对比视图),晋阶材料需求
-  单独列出,执行晋阶后上限提升,继续升级——升级与晋阶交替直到 80;
-- 执行后横幅两种标题:升级 =「等级提升」、晋阶 =「角色晋阶」,点空白关闭;
-- 右下「快速刷取」(新版交互实机摸底):点开弹「培养还需获取资源」
-  窗口(缺料材料清单,每行「开拓力30 + 进入」)→ 点「进入」直达对应副本挑战
-  画面 → 两条刷取路线由 use_fast_ticket 分流:True = 副本画面左下「快速刷取」
-  (快速刷取券)→ 确认框「消耗开拓力30+券3」→ 确认免战斗直接领奖;
-  False = 正常「挑战」→ 编队「开始挑战」→ 自动战斗 → 结算「退出关卡」。
-  刷完逐层回退(副本 X → 资源窗口 X)回等级提升界面,材料齐后继续升级——
-  每轮刷取次数 = farm_times_per_round(确认框内 OCR 现读 + 点「+」设置),
-  材料够不够由右下按钮状态自反馈,不足再走刷取直至预算(farm_rounds_max
-  轮)耗尽。
-
-返回链差异(手动战斗兼容,与光锥线实测对照):
-- 券路线:副本「关闭X」按浮层栈回退 →「培养还需获取资源」→ 角色-等级提升;
-- 手动路线:进入战斗时浮层栈被游戏卸载,「退出关卡」后副本画面为重建态,
-  「关闭X」直接回**大世界**——需重走入口链:大世界右上角色图标 → 角色详情
-  (不记忆上次角色,显示列表首位)→ 重选角色 → 切「详情」TAB。
-  角色名在入口核对时从详情页左上读名区 OCR 记下(格式「命途/名字」)。
-
-副本类型锚(挑战副本画面左上标题):角色线缺料副本两类——拟造花萼(金,
-经验材料)与凝滞虚影(晋阶材料,开拓力 30/次),标题同槽位同版式(副本详情
-共用版式,凝滞虚影锚坐标经实机截图 OCR 核验与拟造花萼同位)。⚠️「挑战
-按钮」area 与编队画面「开始编队挑战」坐标重叠、文本 LCS 互恰,编队态判定
-必须双锚(队伍标题在 + 副本类型标题不在);锚只覆盖上述两类副本,其他类型
-实机遇到时补建档再泛化。
-
-补料路线与优先级(负责人裁定):通用材料补全 → 快速刷取券 → 手动战斗
-——通用材料非稀缺优先消耗;券免战斗次之;手动战斗场耗开拓力最后。
-角色线行为后缀:右下「使用通用材料补全」按钮在场 = 缺口可由合成覆盖,
-授权补全(fill_generic 默认 True)时优先补全、不刷取——刷取会被游戏以
-无可刷缺口拒绝;未授权补全时判停。右下全灰(「材料不足」)时由
-farm_dungeon 控制:False(默认,安全)= 判停收尾(零额外消耗);True =
-走刷取路线,按 use_fast_ticket 分流(刷取真实消耗开拓力 30/次,消耗
-记账以确认框实际设到的次数为准,配置值 -1 是「拉满」指令而非次数)。
-
-前置:角色详情画面·详情 TAB·列表已收起(前三步保证);本 op 不选角色、
-不切页签——起点不符显式失败,组合编排归调用方。
+"""角色详情页晋阶升级 operation:前三步进详情/选角色/切「详情」TAB 后,把角色升到 80 级满级或材料耗尽判停。
+升级与晋阶在「角色-等级提升」界面交替执行(升到上限自动切晋阶态);缺料路线按优先级:通用材料补全
+(灵之珠泪)→ 快速刷取券(开拓力 30 + 券 3/次,券免战斗)→ 手动战斗(开拓力 30/场),由
+fill_generic/farm_dungeon/use_fast_ticket 控制。手动刷取返回落大世界,需凭入口记名重选角色
+(角色详情不记忆上次角色,显示列表首位)。前置:角色详情·详情 TAB·列表已收起;本 op 不选角色、不切页签,起点不符显式失败。
 """
 
 
@@ -94,7 +47,7 @@ _FARM_TICKET_PER: int = 3
 _ENTRY_BTN_RISE: str = '按钮-升级'
 _ENTRY_BTN_ASCEND: str = '按钮-晋阶'
 
-# 本线接入参数(线私有值单一源;消耗常量定义保留在上方,spec 只作入参搬运)
+# 本线接入参数:消耗常量定义保留在上方,spec 只作入参搬运
 _SPEC = upgrade_common.UpgradeLineSpec(
     log_prefix='晋阶',
     stop_status='MATERIAL_CAPPED',
@@ -108,11 +61,9 @@ _SPEC = upgrade_common.UpgradeLineSpec(
     ticket_per=_FARM_TICKET_PER,
 )
 
-# 返回分类机械清场层表(顺序与拆并前逐条一致:结果框→补充弹窗→选次数框→
-# 资源窗口→编队画面;结算层与副本画面层是策略段留节点体内):
-# - 补充弹窗「确认」是星琼购开拓力,永不触碰,点其取消清场;
-# - 编队画面(队伍标题在场)点右上 X 回副本画面再逐层回退——X 与副本关闭
-#   钮同槽位,点击生效以队伍锚消失验证。
+# 返回分类机械清场层表(结算层与副本画面层留节点体内):
+# 补充弹窗「确认」是星琼购开拓力,永不触碰,点其取消清场;
+# 编队画面点右上 X 回副本画面再逐层回退(X 与副本关闭钮同槽位,生效以队伍锚消失验证)
 _BACK_CLEAR_LAYERS = (
     upgrade_common.OverlayLayer(
         probe_screen=_FAST_FARM_RESULT, probe_area='按钮-关闭刷取结果',
@@ -154,8 +105,8 @@ class UpgradeCharacterOp(SrOperation):
     fill_generic 走确认框(消耗灵之珠泪合成补齐);灰底「材料不足」判停。
     升到上限后自动切晋阶态,晋阶执行后继续升级循环。
 
-    fill_generic=True(默认)会消耗通用材料灵之珠泪(非稀缺,用户裁定的
-    最优先路线);farm_dungeon=True 会真实刷副本,消耗随路线分列:
+    fill_generic=True(默认)会消耗通用材料灵之珠泪(非稀缺的最优先路线);
+    farm_dungeon=True 会真实刷副本,消耗随路线分列:
     - 券路线(use_fast_ticket=True,默认)= 券刷次数合计 ×(开拓力 30 +
       快速刷取券 3)——券只免战斗,开拓力照扣,券不可自然恢复;
     - 手动路线 = 手动场数 × 开拓力 30(不耗券)。
@@ -173,25 +124,25 @@ class UpgradeCharacterOp(SrOperation):
         """
         :param ctx: 上下文
         :param fill_generic: 缺料时是否用「使用通用材料补全」路线(消耗通用
-            材料灵之珠泪合成补齐)。True(默认) = 自动确认材料补全弹窗——
-            灵之珠泪量大不稀缺,是官方默认补全路径;调用方发起前向用户提示
-            即可。False = 不消耗通用材料。
+        材料灵之珠泪合成补齐)。True(默认) = 自动确认材料补全弹窗——
+        灵之珠泪量大不稀缺,是官方默认补全路径;调用方发起前向用户提示
+        即可。False = 不消耗通用材料。
         :param farm_dungeon: 右下全灰(材料不足,通用材料补全不可用/未授权)
-            时是否刷副本补料。False(默认,安全) = 不刷,直接判停收尾;True =
-            走「快速刷取 → 资源窗口 → 进入副本」路线刷补材料继续升级
-            (**真实消耗开拓力**)。启用前调用方必须向用户说明并获同意。
+        时是否刷副本补料。False(默认,安全) = 不刷,直接判停收尾;True =
+        走「快速刷取 → 资源窗口 → 进入副本」路线刷补材料继续升级
+        (**真实消耗开拓力**)。启用前调用方必须向用户说明并获同意。
         :param use_fast_ticket: farm_dungeon=True 时的刷取方式。
-            True(默认) = 副本内用「快速刷取」券免战斗直接领奖(**每次刷取
-            消耗开拓力 30 + 快速刷取券 3,券只免战斗开拓力照扣,券不可自然
-            恢复**)。False = 正常挑战自动战斗(每场消耗开拓力 30,不耗券,
-            耗时约 2 分钟/轮)。
+        True(默认) = 副本内用「快速刷取」券免战斗直接领奖(**每次刷取
+        消耗开拓力 30 + 快速刷取券 3,券只免战斗开拓力照扣,券不可自然
+        恢复**)。False = 正常挑战自动战斗(每场消耗开拓力 30,不耗券,
+        耗时约 2 分钟/轮)。
         :param farm_times_per_round: 每轮刷取次数。正数 = 确认框内设置的固定
-            次数(OCR 现读 + 点「+」设到目标;滑条上限随副本类型 8/24,超出
-            部分由游戏封顶)。默认 -1 = 点「^」拉满——材料是共享库存,多余
-            可给其他角色或留未来用,用户裁定的默认策略。
+        次数(OCR 现读 + 点「+」设到目标;滑条上限随副本类型 8/24,超出
+        部分由游戏封顶)。默认 -1 = 点「^」拉满——材料是共享库存,多余
+        可给其他角色或留未来用。
         :param farm_rounds_max: 整个运行允许的刷取轮数上限(耗尽判停收尾,
-            调用方可续跑)。默认 1 = 只刷一轮(拉满),回来不够即判停报告
-            ——多轮连刷的缺口应由调用方按剩余预算显式续跑。
+        调用方可续跑)。默认 1 = 只刷一轮(拉满),回来不够即判停报告
+        ——多轮连刷的缺口应由调用方按剩余预算显式续跑。
         """
         upgrade_common.validate_farm_params(farm_times_per_round, farm_rounds_max)
         self.fill_generic: bool = fill_generic
@@ -240,26 +191,16 @@ class UpgradeCharacterOp(SrOperation):
         return upgrade_common.read_level_ratio(self, _ASCEND_SCREEN, '读区-当前等级')
 
     def _read_character_name(self) -> str | None:
-        """角色详情 / 等级提升 左上读名区 OCR「命途/角色名」取「/」后段
-        (两界面左上布局同位,分别建档)。
-
-        用途:手动刷取返回链会落到大世界,角色详情不记忆上次角色(实测显示
-        列表首位),需凭此名重选;ALREADY_ASCEND 就地起跑(中断现场直落等级
-        提升界面,详情页锚不可见)时读名区取自等级提升画面。
-
-        area 未建档/读不出返回 None:某画面读名区未建档时 get_area 返回
-        None,该画面跳过不报错(等级提升读名区缺档期间由详情画面单屏兜底);
-        两屏皆读不出走入口 fail-fast,不影响升级主流程。"""
+        """角色详情 / 等级提升 左上读名区 OCR「命途/角色名」取「/」后段(两界面左上布局同位)。
+        用途:手动刷取返回链落大世界后凭此名重选角色(角色详情不记忆上次角色,显示列表首位)。
+        area 未建档/读不出返回 None:未建档画面跳过不报错;两屏皆读不出走入口 fail-fast。"""
         return upgrade_common.read_character_name(self, _SPEC)
 
     def _guard_unnamed_manual_farm(self, *, hint: str | None = None
                                    ) -> OperationRoundResult | None:
-        """入口 ALREADY_ASCEND 出口统一记名防线(直入与 None 帧探针共用):
-        就地起跑也读名——手动刷取返回链落大世界后凭记名重选角色(角色详情
-        不记忆上次角色),漏读会在战后重选防线处白烧一场开拓力,故消耗前
-        拦截。读名成功写入 _char_name 返回 None;手动链(farm_dungeon 且
-        非券路线)授权且读名失败返回 round_fail;券路线/未授权刷取无需
-        记名,读名失败不拦截。"""
+        """入口 ALREADY_ASCEND 出口统一记名防线:就地起跑也读名,漏读会在战后重选防线白烧一场开拓力,故消耗前拦截。
+        读名成功写入 _char_name 返回 None;手动链(farm_dungeon 且非券路线)授权且读名失败返回 round_fail;
+        券路线/未授权刷取无需记名,读名失败不拦截。"""
         return upgrade_common.guard_unnamed_manual_farm(self, _SPEC, hint=hint)
 
     def _in_dungeon_state(self, screen) -> bool:
@@ -306,20 +247,9 @@ class UpgradeCharacterOp(SrOperation):
 
     @operation_node(name='入口核对', is_start_node=True, node_max_retry_times=5)
     def check_entry(self) -> OperationRoundResult:
-        """画面级判定分流:常规起点 = 角色-详情·详情TAB(记名 + 右下按钮
-        三态);刷取链残留现场(中断遗留的等级提升界面/副本/大世界)按画面
-        分流接管。
-
-        画面判定未命中(None:模态弹窗盖住画面 id_mark/战斗结算/过渡帧)时
-        逐锚接管,锚序 = 三类残留弹窗标题 → 战斗结算退出钮 → 副本挑战锚 →
-        等级提升标题 → 详情页锚;全 MISS 显式失败(禁止对未知画面盲操作)。
-
-        列表浮层开着会遮挡入口按钮(遮挡态),显式失败提示先收列表。刷取链
-        残留现场按画面接管(直入/逐锚探针),全部 ALREADY_ASCEND 出口经
-        统一记名防线(_guard_unnamed_manual_farm):手动刷取链(farm_dungeon
-        + 非 use_fast_ticket)授权时读名失败 = 消耗前判停——返回链落大世界
-        后需凭记名重选角色(角色详情不记忆上次角色),打完一场才发现无名会
-        白烧开拓力。"""
+        """画面级判定分流:常规起点 = 角色-详情·详情TAB;刷取链残留现场(等级提升/副本/大世界)
+        按画面分流接管;画面判定 None 时逐锚接管,全 MISS 显式失败;列表遮挡态显式失败先收列表。
+        全部 ALREADY_ASCEND 出口经统一记名防线:手动链授权时读名失败 = 消耗前判停(白烧开拓力)。"""
         screen = self.last_screenshot
         current = self.check_and_update_current_screen(
             screen, screen_name_list=[_DETAIL_SCREEN, _ASCEND_SCREEN,
@@ -407,23 +337,9 @@ class UpgradeCharacterOp(SrOperation):
     @node_from(from_name='重走入口链', status='FARMED')  # 手动链收口:大世界重走入口链回到养成界面
     @operation_node(name='升级循环', node_max_retry_times=40)
     def upgrade_loop(self) -> OperationRoundResult:
-        """flat loop:确认框 → 横幅 → 判停收尾 → 详情判 → 按钮分流。
-
-        round_retry 内建重入本节点,不设自环出边——本节点发出的
-        round_success(MATERIAL_CAPPED/MAX_LEVEL) 无出边匹配 = op 成功结束。
-
-        每轮分类(优先级):
-        ① 「材料补全」确认框在 → fill_generic 确认继续 / 未授权取消判停;
-        ② 执行结果横幅(升级「等级提升」/晋阶「角色晋阶」)在 → 点空白关
-           (沿计数:横幅新出现才计入统计,关闭重试重入轮不重计);
-        ③ 已判停(_capped) → 返回箭头回详情页,到了就 MATERIAL_CAPPED 成功;
-        ④ 不在等级提升界面 → 详情页判:入口按钮在 = 开界面,都不在 = 满 80;
-        ⑤ 界面内右下按钮分流(白/灰底文本直接区分):
-           「快速升级」= 材料足,点执行;「使用通用材料补全」= 缺料通用够,
-           fill_generic 点(等确认框下一轮)/未授权判停;auto_farm 授权时缺料
-           优先走快速刷取子流程(确认弹窗/连刷中/结果框/打开弹窗四态);
-           「晋阶执行」= 晋阶态材料足,点执行;全部不命中 = 灰底全缺,判停。
-        异常形态(材料足但点击没生效)由节点重试预算兜底耗尽显式失败。"""
+        """flat loop:确认框 → 横幅 → 判停收尾 → 详情判 → 按钮分流。round_retry 内建重入本节点,
+        不设自环出边——本节点发出的 round_success(MATERIAL_CAPPED/MAX_LEVEL) 无出边匹配 = op 成功结束。
+        每轮分类优先级见节点体内 ⓪-⑥ 注释;异常形态(材料足但点击没生效)由重试预算兜底耗尽显式失败。"""
         screen = self.last_screenshot
         # 起始等级(统计口径):首次抵达晋阶界面时读,收尾报「起始→结束」
         if self._start_level is None and self.round_by_find_area(
@@ -455,8 +371,7 @@ class UpgradeCharacterOp(SrOperation):
             self._capped_level = self._read_ascend_level()
             return self.round_retry('取消材料补全,返回收尾', wait=1.5)
 
-        # ② 执行结果横幅(升级/晋阶共用关闭动作;横幅计数=补全合成触发自动
-        # 升级/晋阶的统计口径,这类执行不经按钮)
+        # ② 执行结果横幅(升级/晋阶共用关闭动作):横幅计数 = 补全合成触发的自动升级/晋阶数(这类执行不经按钮)
         upgrade_banner = self.round_by_find_area(
             screen, _ASCEND_SCREEN, '标题-升级结果').is_success
         promotion_banner = self.round_by_find_area(
@@ -529,9 +444,7 @@ class UpgradeCharacterOp(SrOperation):
 
         if self.round_by_find_area(screen, _ASCEND_SCREEN, '按钮-通用材料补全').is_success:
             if not self.fill_generic:
-                # 与光锥线的差异决策:光锥缺料且未授权补全时转 NEED_FARM 刷取;
-                # 角色线右下按钮可点 = 缺口可由通用材料覆盖,按补料优先级
-                # (通用补全优先于刷取,见模块 docstring)直接判停不进刷取
+                # 缺口可由通用材料覆盖(右下按钮可点),补全优先于刷取:未授权补全直接判停不进刷取
                 self._capped = True
                 self._capped_level = self._read_ascend_level()
                 log.info('晋阶: 缺料且 fill_generic 未授权,判停于等级 %s', self._capped_level)
@@ -564,15 +477,8 @@ class UpgradeCharacterOp(SrOperation):
     @operation_node(name='打开资源窗口', node_max_retry_times=3)
     def open_farm_window(self) -> OperationRoundResult:
         """界面左下点「快速刷取」→「培养还需获取资源」窗口(until=窗口标题)。
-
-        ⚠️ 无可刷缺口形态:缺口可由合成覆盖时按钮白底可 OCR 可点,点击
-        被游戏拒绝并弹 toast(实测显示 1~2s)——正判:前两个轮探测 toast
-        (首轮无害预探+首次点击后的重入轮,帧落 toast 可见窗;计数 ≥2
-        抑制——慢开窗时冗余二次点击被拒再弹的 toast 不得误读为无可刷
-        缺口),命中即判停收口;helper 的 WAIT(not-found 的 RETRY 同)
-        不计重试,toast 漏检由连等 4 轮封顶兜底判停(第 4 轮先于引擎
-        重试预算生效,第 3 次 RETRY 后引擎仍重跑本节点不转 FAIL);
-        is_fail 仅「区域未配置」可达(全区已建档,兜底防线)。"""
+        ⚠️ 缺口可由合成覆盖时点击被游戏拒绝并弹 toast(显示 1~2s):前两轮门控探测 toast,命中即判停收口,
+        toast 漏检由连等 4 轮封顶兜底判停(helper 的 WAIT 不计重试);细节见 upgrade_common.open_farm_window_step。"""
         return upgrade_common.open_farm_window_step(self, _SPEC)
 
     @node_from(from_name='打开资源窗口')
@@ -599,18 +505,9 @@ class UpgradeCharacterOp(SrOperation):
     @node_from(from_name='副本刷取', status='USE_TICKET')
     @operation_node(name='券确认刷取', node_max_retry_times=6)
     def confirm_ticket_farm(self) -> OperationRoundResult:
-        """确认框内把刷取次数设到 farm_times_per_round(OCR 现读 + 点「+」
-        补偿;游戏会记住上次次数,故只增不减,超滑条上限由游戏封顶)→ 点确认
-        → until 结果框「关闭」按钮出现(结果框为独立画面「快速刷取结果弹窗」,
-        与确认框同名不同位;结果框出现 = 领奖完成)。
-
-        记账口径(幂等,以 _farm_times_set 非零为未记账判据):确认点击生效
-        的两个等效证据 = 重入轮看到结果框(领奖完成,主记账点)/ helper 返回
-        success——带 until 的 helper 一次调用只点击一次、until 验证在下一次
-        调用开头,重入时结果框探测先于 helper 命中,记账必须两处共用
-        _settle_farm_accounting,只挂 helper success 则生产时序下不可达
-        (预算失效+统计恒 0);确认被开拓力不足拦截 = 本轮未成交未记账,
-        作废本轮次数记录即可,不动历史账。"""
+        """确认框内把刷取次数设到 farm_times_per_round(游戏记住上次次数,只增不减)→ 点确认,until 结果框出现 = 领奖完成。
+        记账:确认点击生效的两个等效证据(重入轮看到结果框/helper 返回 success)必须共用 _settle_farm_accounting,
+        只挂 helper success 生产时序下不可达;确认被开拓力拦截 = 本轮未成交,作废本轮次数记录即可。"""
         return upgrade_common.confirm_ticket_farm_step(self, _SPEC)
 
     def _settle_farm_accounting(self) -> None:
@@ -620,11 +517,9 @@ class UpgradeCharacterOp(SrOperation):
         upgrade_common.settle_farm_accounting(self, _SPEC)
 
     def _set_farm_times(self, target: int) -> OperationRoundResult:
-        """快速刷取确认框内把次数设到目标:target=-1 = 点「^」拉满(滑条
-        上限,随副本类型 8/24);正数 = OCR 读「刷取次数 N」现值 → 点「+」
-        补差值 → OCR 复核达标即成。实际设到的值写 _farm_times_set(消耗
-        统计口径:配置值 -1 是拉满指令,真实消耗以读数为准)。失败显式
-        返回,交由节点预算兜底。"""
+        """快速刷取确认框内把次数设到目标:target=-1 = 点「^」拉满(滑条上限随副本类型 8/24);
+        正数 = OCR 读「刷取次数 N」现值 → 点「+」补差值 → OCR 复核达标即成。实际设到的值写
+        _farm_times_set(配置值 -1 是拉满指令,真实消耗以读数为准)。失败显式返回交节点预算兜底。"""
         return upgrade_common.set_farm_times(self, _SPEC, target)
 
     def _read_farm_times(self) -> int | None:
@@ -634,17 +529,12 @@ class UpgradeCharacterOp(SrOperation):
     @node_from(from_name='副本刷取', status='MANUAL_FIGHT')
     @operation_node(name='手动挑战战斗', node_max_retry_times=30)
     def manual_fight(self) -> OperationRoundResult:
-        """编队态确认并点开始挑战;战斗/结算/退出交返回分类(结算分支点
-        「退出关卡」)。
-
-        ⚠️ 编队态判定必须双锚:「队伍标题」在 + 副本类型标题(拟造花萼/
-        凝滞虚影)不在——「开始编队挑战」area 的 rect/text 与副本态「挑战
-        按钮」坐标重叠、文本 LCS 互恰,单 area 判定会在副本画面误命中导致
-        连环误开战(光锥线同位实测事故,资源被连环消耗)。"""
+        """编队态确认并点开始挑战;战斗/结算/退出交返回分类(结算分支点「退出关卡」)。
+        ⚠️ 编队态判定必须双锚:「队伍标题」在 + 副本类型标题(拟造花萼/凝滞虚影)不在——「开始编队挑战」与副本态
+        「挑战按钮」坐标重叠、文本 LCS 互恰,单 area 判定会在副本画面误命中导致连环误开战(实测事故)。"""
         screen = self.last_screenshot
-        # 开拓力不足时「开始挑战」点击无反应或弹补充框拦路:识别即判停,原路
-        # 清场返回——盲点重试会空烧战斗轮预算(char 计场在离开编队态时发生,
-        # 拦截即未开战,作废旗标经 on_intercept 回调注入)
+        # 开拓力不足时「开始挑战」点击无反应或弹补充框拦路:识别即判停,原路清场返回——
+        # 盲点重试会空烧战斗轮预算;拦截即未开战,作废旗标经 on_intercept 回调注入
 
         def _void_squad_flag() -> None:
             self._squad_clicked = False  # 未开战,本旗标作废(计场在离开编队态时)
@@ -677,34 +567,17 @@ class UpgradeCharacterOp(SrOperation):
     @node_from(from_name='入口核对', status='LEFTOVER')
     @operation_node(name='返回养成界面', node_max_retry_times=30, timeout_seconds=300)
     def back_to_ascend(self) -> OperationRoundResult:
-        """刷取后返回分类(flat):每轮识别当前画面,点对应层的关闭控件,
-        直到回到等级提升界面重入升级循环。手动路线与券路线落点不同——
-
-        - 券路线:副本「关闭X」按浮层栈回退,沿途经结果框/资源窗口 → 等级提升;
-        - 手动路线:浮层栈已卸载,结算「退出关卡」→ 副本「关闭X」直接回
-          大世界 → BACK_TO_WORLD 交重走入口链。
-
-        战斗期等待:手动路线整场战斗(单场约 2 分钟)落末位过渡帧分支
-        (全锚 MISS),以 round_wait 慢询——不烧重试预算(30 次 retry 约
-        90s 即耗尽,会战斗中途 FAIL 且战场残留游戏内继续自打污染后续
-        入口判定),超时兜底交节点 timeout_seconds。
-
-        残留弹窗两类(开拓力不足判停/中断现场遗留,盖住副本/养成锚致整帧
-        识别 None):点取消清场后重入分类——补充弹窗「确认」是星琼购开拓力,
-        永不触碰。编队画面(队伍标题在场,手动路线开拓力被拦/编队残留的
-        落点)点右上 X 回副本画面再逐层回退。副本画面判定走挑战锚探测 +
-        非编队态要求:凝滞虚影类副本无画面级精准判定(画面 id_mark 只含
-        拟造花萼),而「挑战按钮」area 与编队画面「开始挑战」文本互恰,
-        编队画面会误命中。"""
+        """刷取后返回分类(flat):每轮识别画面点对应关闭控件,直到回等级提升界面重入升级循环。券路线按浮层栈回退;
+        手动路线浮层栈已卸载,结算「退出关卡」→ 副本「关闭X」直接回大世界(BACK_TO_WORLD 交重走入口链)。
+        战斗期(全锚 MISS,单场约 2 分钟)用 round_wait 慢询不烧重试预算(重试耗尽会战斗中途 FAIL),超时交节点 timeout_seconds。
+        残留弹窗点取消清场——补充弹窗「确认」是星琼购开拓力,永不触碰;副本画面判定 = 挑战锚 + 非编队态(两处文本互恰,编队画面会误命中)。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, _ASCEND_SCREEN, '标题-等级提升').is_success:
             log.info('晋阶: 刷取完成回到养成界面,已刷 %d 轮', self._farm_rounds)
             return self.round_success(status='FARMED')
-        # 失败画面(新形态,标题锚):委托共享失败继续件回挑战画面。两态锚不
-        # 互斥(旧结算画面的「战斗失败」大字落入标题搜索区会误命中),误命中
-        # 代价 = 共享件按新形态空转 5 轮(~10s)后转旧形态恢复,行为收敛正确;
-        # 形态判定真相源在共享件,本分支只做疑似失败态快筛。委托 fail 原样
-        # 透传(现场交调用方)。
+        # 失败画面:委托 ResumeFromBattleFail 回挑战画面,委托 fail 原样透传(现场交调用方)。
+        # 两态锚不互斥(旧结算画面「战斗失败」大字会误命中标题搜索区),误命中代价 =
+        # 共享件按新形态空转 5 轮(~10s)后转旧形态恢复,行为收敛正确
         if self.round_by_find_area(screen, _BATTLE_FAIL_SCREEN, '标题-战斗失败').is_success:
             op = ResumeFromBattleFail(self.ctx)
             op_result = op.execute()
@@ -735,15 +608,12 @@ class UpgradeCharacterOp(SrOperation):
             if result.is_success:
                 return self.round_retry('结算已退出,重入分类', wait=2)
             return result
-        # 机械清场层表(结果框/补充弹窗/选次数框/资源窗口/编队画面,顺序见
-        # _BACK_CLEAR_LAYERS):命中层点其关闭控件重入分类——补充弹窗「确认」
-        # 是星琼购开拓力,永不触碰(红线声明在层表注释)
+        # 机械清场层表:命中层点其关闭控件重入分类;补充弹窗「确认」永不触碰(见 _BACK_CLEAR_LAYERS 注释)
         result = upgrade_common.close_matching_overlay(self, _BACK_CLEAR_LAYERS)
         if result is not None:
             return result
-        # 副本画面(拟造花萼精准判定在/凝滞虚影仅锚可证):关闭后按路线落点
-        # 重判(券路线回资源窗口、手动路线回大世界)——编队态不进此分支
-        # (挑战按钮锚与编队「开始挑战」文本互恰,队伍标题作反证)
+        # 副本画面:关闭后按路线落点重判(券路线回资源窗口、手动路线回大世界)。
+        # 编队态不进此分支:挑战按钮锚与编队「开始挑战」文本互恰,队伍标题作反证
         if (self.round_by_find_area(screen, _CHALLENGE_SCREEN, '挑战按钮').is_success
                 and not self.round_by_find_area(screen, _CHALLENGE_SCREEN, '队伍标题').is_success):
             result = self.round_by_find_and_click_area(
@@ -772,16 +642,9 @@ class UpgradeCharacterOp(SrOperation):
     @node_from(from_name='入口核对', status='BACK_TO_WORLD')
     @operation_node(name='重走入口链', node_max_retry_times=30)
     def reenter_from_world(self) -> OperationRoundResult:
-        """手动刷取返回链收口:副本关闭落到大世界/角色页(浮层栈已卸载),
-        重走 角色详情 入口链回等级提升。
-
-        步骤:大世界点右上角色图标(大世界锁光标,点击需 pc_alt) → 角色详情
-        → SelectCharacterOp(入口记下的角色名) → 切「详情」TAB → FARMED 交回
-        升级循环(入口按钮三态由循环④重探——刷取后升/晋阶态可能已变化)。
-
-        防升错防线:无入口记名时不得接管——角色详情不记忆上次角色(显示
-        列表首位),重选必须凭记名;无记名显式失败让调用方从目标角色详情
-        重新发起。"""
+        """手动刷取返回链收口:大世界点右上角色图标(锁光标,点击需 pc_alt)→ 角色详情 → SelectCharacterOp
+        (入口记下的角色名)→ 切「详情」TAB → FARMED 交回升级循环(入口按钮三态由升级循环重探)。
+        防升错:角色详情不记忆上次角色(显示列表首位),无入口记名时显式失败,不得接管重选。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, _ASCEND_SCREEN, '标题-等级提升').is_success:
             log.info('晋阶: 已回到养成界面,重入升级循环')
