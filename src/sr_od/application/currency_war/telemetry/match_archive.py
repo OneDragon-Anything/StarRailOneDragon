@@ -1531,36 +1531,69 @@ def load_archive(replay_dir: Path | str, game_id: str,
     return archive
 
 
-def rebuild_index(replay_dir: Path | str) -> None:
-    """从全部档案重建 index.jsonl(一行一局摘要;原子写)。
+#: 档案摘要的进程内缓存:档案路径 → (修改时间纳秒, 字节数, 摘要)。档案只被原子覆盖,
+#: 改过必变前两项;全量解析一遍档案目录要十几秒,同一次装配里三处收尾共用这一份。
+_ARCHIVE_SUMMARY_CACHE: dict[Path, tuple[int, int, dict[str, Any]]] = {}
 
-    摘要字段刻意最小(游戏面身份 + 终局 + 轮数),细节回档案。
-    """
-    md = matches_dir(replay_dir)
-    entries: list[dict[str, Any]] = []
-    for p in sorted(md.glob('match_*.json')):
+
+def _archive_summary(a: dict[str, Any]) -> dict[str, Any]:
+    """档案 → ``index.jsonl`` 的一行摘要(身份、段集、终局、轮数、策略版本戳)。"""
+    endgame = a.get('endgame') or {}
+    sv = a.get('strategy_version') or {}
+    return {
+        'game_id': a.get('game_id'),
+        'segments': [s.get('run_id') for s in (a.get('segments') or [])],
+        'start_ts': a.get('start_ts'), 'end_ts': a.get('end_ts'),
+        'result': endgame.get('result'),
+        'abandoned': endgame.get('abandoned'),
+        'plane_reached': endgame.get('plane_reached'),
+        'rounds_survived': endgame.get('rounds_survived'),
+        'final_hp': endgame.get('final_hp'),
+        'n_rounds': len(a.get('rounds') or []),
+        'n_loss_nodes': len(a.get('loss_nodes') or []),
+        # 策略版本戳(二期②):''=旧档案/未采 = 版本未知
+        'code_commit': sv.get('code_commit') or '',
+        'registry_fingerprint': sv.get('registry_fingerprint') or '',
+    }
+
+
+def _scan_archive_summaries(rd: Path) -> dict[Path, dict[str, Any]]:
+    """全部档案的摘要(档案路径 → 摘要):自上次扫描没改动的档案直接用缓存,
+    改动过和新出现的才解析;半截/损坏档案跳过(原子写使概率极低)。"""
+    out: dict[Path, dict[str, Any]] = {}
+    for p in sorted(matches_dir(rd).glob('match_*.json')):
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        cached = _ARCHIVE_SUMMARY_CACHE.get(p)
+        if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+            out[p] = cached[2]
+            continue
         try:
             with p.open('r', encoding='utf-8') as f:
                 a = json.load(f)
         except (OSError, json.JSONDecodeError):
-            continue   # 半截/损坏档案不进 index(原子写使概率极低)
-        endgame = a.get('endgame') or {}
-        entries.append({
-            'game_id': a.get('game_id'),
-            'segments': [s.get('run_id') for s in (a.get('segments') or [])],
-            'start_ts': a.get('start_ts'), 'end_ts': a.get('end_ts'),
-            'result': endgame.get('result'),
-            'abandoned': endgame.get('abandoned'),
-            'plane_reached': endgame.get('plane_reached'),
-            'rounds_survived': endgame.get('rounds_survived'),
-            'final_hp': endgame.get('final_hp'),
-            'n_rounds': len(a.get('rounds') or []),
-            'n_loss_nodes': len(a.get('loss_nodes') or []),
-            # 策略版本戳(二期②):''=旧档案/未采 = 版本未知
-            'code_commit': (a.get('strategy_version') or {}).get('code_commit') or '',
-            'registry_fingerprint': (a.get('strategy_version') or {})
-            .get('registry_fingerprint') or '',
-        })
+            continue
+        entry = _archive_summary(a)
+        _ARCHIVE_SUMMARY_CACHE[p] = (st.st_mtime_ns, st.st_size, entry)
+        out[p] = entry
+    for stale in set(_ARCHIVE_SUMMARY_CACHE) - set(out):
+        del _ARCHIVE_SUMMARY_CACHE[stale]
+    return out
+
+
+def rebuild_index(replay_dir: Path | str,
+                  summaries: dict[Path, dict[str, Any]] | None = None) -> None:
+    """从全部档案重建 index.jsonl(一行一局摘要;原子写)。
+
+    摘要字段刻意最小(游戏面身份 + 终局 + 轮数),细节回档案。``summaries`` =
+    :func:`_scan_archive_summaries` 的结果,装配收尾几处共用;不传 = 现扫。
+    """
+    md = matches_dir(replay_dir)
+    entries: list[dict[str, Any]] = list(
+        (summaries if summaries is not None
+         else _scan_archive_summaries(Path(replay_dir))).values())
     entries.sort(key=lambda e: e.get('start_ts') or '')
     md.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(md), prefix='index.jsonl.', suffix='.tmp')
@@ -1594,7 +1627,8 @@ def _assemble_game_once(replay_dir: Path | str,
 
 
 def find_cross_archive_segment_dups(
-        replay_dir: Path | str) -> list[dict[str, Any]]:
+        replay_dir: Path | str,
+        summaries: dict[Path, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """跨档案段归属核验(纯读):同段 run_id 出现在多个档案的段集即违例。
 
     违例形态即「跨档段重复入账」:同一 journal 行集被两个档案各自内嵌
@@ -1604,20 +1638,17 @@ def find_cross_archive_segment_dups(
     过滤(单一写端契约),「同段跨档案」⇒「同段行跨档案」,段级判据即
     行级双计的充分条件;行级逐行对账是档案完整性问题(手改/半截),不属
     本核验适用范围。返回 ``[{run_id, archives: [game_id...]}]``,空 = 通过。
+    ``summaries`` = :func:`_scan_archive_summaries` 的结果;不传 = 现扫。
     """
-    md = matches_dir(replay_dir)
+    entries = (summaries if summaries is not None
+               else _scan_archive_summaries(Path(replay_dir))).values()
     owners: dict[str, list[str]] = {}
-    for p in sorted(md.glob('match_*.json')):
-        try:
-            with p.open('r', encoding='utf-8') as f:
-                a = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            continue   # 半截/损坏档案跳过(与 rebuild_index 同契约)
-        gid = str(a.get('game_id') or '')
+    for e in entries:
+        gid = str(e.get('game_id') or '')
         if not gid:
             continue
-        for s in a.get('segments') or []:
-            rid = str(s.get('run_id') or '')
+        for rid in e.get('segments') or []:
+            rid = str(rid or '')
             if not rid:
                 continue
             owners.setdefault(rid, [])
@@ -1627,9 +1658,11 @@ def find_cross_archive_segment_dups(
             for rid, gids in sorted(owners.items()) if len(gids) > 1]
 
 
-def _warn_cross_archive_dups(rd: Path) -> list[dict[str, Any]]:
+def _warn_cross_archive_dups(rd: Path,
+                             summaries: dict[Path, dict[str, Any]] | None = None,
+                             ) -> list[dict[str, Any]]:
     """装配收尾核验:违例逐条 WARNING 暴露(判读可见,不阻塞装配)。"""
-    dups = find_cross_archive_segment_dups(rd)
+    dups = find_cross_archive_segment_dups(rd, summaries)
     for d in dups:
         log.warning('[cw][archive] 段 %s 同时存在于 %d 个档案 %s——'
                     '跨档段重复入账,跨档对照会双计(装配守卫未能收敛,'
@@ -1674,7 +1707,8 @@ def _prune_foreign_segments(path: Path, archive: dict[str, Any],
 
 
 def _converge_cross_archive_ownership(
-        rd: Path, games: list[dict[str, Any]]) -> list[str]:
+        rd: Path, games: list[dict[str, Any]],
+        summaries: dict[Path, dict[str, Any]] | None = None) -> list[str]:
     """跨档案归属收敛守卫:档案段集中「当前分组归他局」的段全部摘除。
 
     根因:旧装配口径时代的存量档案可能错误持有后续才归前局的
@@ -1689,25 +1723,22 @@ def _converge_cross_archive_ownership(
     已清且无第二档案持有)不覆盖——孤本是唯一存档,禁动。
     返回被收敛(重装配或剪枝)的 game_id 列表。收敛方向单向(每次触发
     严格减少全局多余段数),循环内联处理全部违例档案,不递归套守卫。
+    ``summaries`` = :func:`_scan_archive_summaries` 的结果;不传 = 现扫。
     """
     owner: dict[str, str] = {}
     for g in games:
         for rid in g['segments']:
             owner[rid] = g['game_id']
     known_games = {g['game_id'] for g in games}
-    md = matches_dir(rd)
+    scanned = (summaries if summaries is not None
+               else _scan_archive_summaries(rd))
     touched: list[str] = []
-    for p in sorted(md.glob('match_*.json')):
-        try:
-            with p.open('r', encoding='utf-8') as f:
-                a = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            continue
-        gid = str(a.get('game_id') or '')
+    for p, entry in sorted(scanned.items()):
+        gid = str(entry.get('game_id') or '')
         if not gid:
             continue
-        foreign = [rid for rid in (str(s.get('run_id') or '')
-                                   for s in a.get('segments') or [])
+        foreign = [rid for rid in (str(rid or '')
+                                   for rid in entry.get('segments') or [])
                    if rid and owner.get(rid, gid) != gid]
         if not foreign:
             continue
@@ -1722,6 +1753,11 @@ def _converge_cross_archive_ownership(
             log.warning('[cw][archive] 档案 %s 有多余段 %s 且本局在分组'
                         '但重装配失败——保持原样交核验暴露', gid, foreign)
             continue
+        try:
+            with p.open('r', encoding='utf-8') as f:
+                a = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            continue   # 半截/损坏档案跳过(与 rebuild_index 同契约)
         pruned = _prune_foreign_segments(p, a, foreign, owner)
         touched.append(gid)
         log.info('[cw][archive] 档案 %s(源流已清)定向剪枝多余段 %s'
@@ -1742,8 +1778,9 @@ def assemble_game(replay_dir: Path | str, game_id: str) -> dict[str, Any] | None
     archive = _assemble_game_once(rd, game_id)
     if archive is None:
         return None
-    _converge_cross_archive_ownership(rd, assign_games(rd))
-    _warn_cross_archive_dups(rd)
+    _converge_cross_archive_ownership(rd, assign_games(rd),
+                                      _scan_archive_summaries(rd))
+    _warn_cross_archive_dups(rd, _scan_archive_summaries(rd))
     return archive
 
 
@@ -1827,8 +1864,9 @@ def assemble_pending(replay_dir: Path | str) -> list[str]:
         # 首次启用:只记账不回填(边界:旧段 shop 刷新波已丢,回填也残缺)
         _write_watermark(rd, _latest_end_ts(games))
         # 首跑目录也可能有手工放置的存量档案,跨档守卫不因早退缺席
-        _converge_cross_archive_ownership(rd, games)
-        _warn_cross_archive_dups(rd)
+        summaries = _scan_archive_summaries(rd)
+        _converge_cross_archive_ownership(rd, games, summaries)
+        _warn_cross_archive_dups(rd, _scan_archive_summaries(rd))
         return done
     for g in games:
         if (g['end_ts'] or '') <= wm:
@@ -1865,13 +1903,16 @@ def assemble_pending(replay_dir: Path | str) -> list[str]:
                 continue   # 已入档、版本最新、段集无增长——不重复写
         _atomic_write_json(p, build_archive(rd, g))
         done.append(g['game_id'])
+    # 新写出的档案要进摘要;没改动的存量档案走缓存不重新解析
+    summaries = _scan_archive_summaries(rd)
     if done:
-        rebuild_index(rd)
+        rebuild_index(rd, summaries)
         _write_watermark(rd, _latest_end_ts(games))
     # 跨档归属收敛 + 核验:水位线上方新装配的局可能并入存量档案
-    # 错误持有的续段(该档案常落水位线以下,只随本守卫收敛,双计才可消)
-    _converge_cross_archive_ownership(rd, games)
-    _warn_cross_archive_dups(rd)
+    # 错误持有的续段(该档案常落水位线以下,只随本守卫收敛,双计才可消)。
+    # 守卫可能重写档案,核验用守卫之后再扫的摘要
+    _converge_cross_archive_ownership(rd, games, summaries)
+    _warn_cross_archive_dups(rd, _scan_archive_summaries(rd))
     return done
 
 
