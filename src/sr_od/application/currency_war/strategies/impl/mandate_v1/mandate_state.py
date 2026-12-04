@@ -1,48 +1,5 @@
-"""货币战争 mandate_v1 策略器状态对象(StrategyState;session.md as-designed
-裁决 1 与设计权威版本 §8.5/§8.6-6 的落地载体)。
-
-**命名归位**:本类即设计所称 StrategyState,消费面一律
-import StrategyState(历史名 MandateState 已无兼容别名)。**归属判据**(设计 §1):换一个
-策略实现就不存在的字段归这里;归策略实现层私有,框架策略器基类仅以泛型
-参数携带(``CwStrategy``/``CwFlowStrategy`` 链的 ``_TState``),kernel/
-one_dragon 零 import 本类。
-
-设计 §8.5 结构草图的五个语义槽在本类的落位(as-built 映射;草图 = 槽位
-清单,本类 = 默认策略实现的全量 realization):
-
-- **K 方向**(配方方向)→ ``target_comp``(锁定线槽,键面
-  归一后 = 候选-锁定制终态单写者键)/``bridge_id`` 意向面键(原 ``locked_line``/``transition_framework`` 等
-  死槽字段已随各自迭代删除,
-  ``pending_deploys`` 死槽字段已随死代码清偿移除);
-- **义务账本** → ``cw4_fuel_filler_stall_buys``(统一发出登记簿,五出口
-  生命周期)+ 义务披露面(``v3_release_spent``/``v3_release_budget``/
-  ``v3_release_reason``;原 ``v3_release`` 泄息指令死槽已随死代码
-  清偿移除);
-- **CommitSignals** → ``commit_signals``(定型信号累积器〔评估数据表,
-  意向层机器停用后的边界外保留项〕,投资选卡帧惰性建);
-- **S1 开店标志/S2 wanted 残差** → 已删除
-  (会话标记/会话循环承接);
-- **刷新推论** → 无独立字段(原 ``v3_dir_refresh_used``/``v2_round_refreshes``
-  死槽已随死代码清偿移除;刷新推论 = 期望态新鲜度派生);
-- **S3 升级检查不立变量**——升级检查 = 期望态
-  新鲜度派生,非存储旗标,本类禁新增对应字段。
-
-职责来源裁定(用户 2026-09-06,flow/session.md 头注):session 只承载「从游戏
-画面观察到的数据」;策略推导产生的中间状态(目标意向/定型信号/回退集/
-纪律计数/遥测分键表/推导缓存)是**策略器的内容**,由实现包私有定义、
-一局内存活、自己持有。框架经 ``CwStrategy.create_state`` 工厂钩子按局
-创建实例、写入 ``session.strategy_state``,此后**框架只搬运引用,不读
-不写其内部**(黑盒契约);类型定义、字段、更新语义全部在本实现包。
-
-原 ``session.memory`` scratch dict 按设计 §6.3 随切换直接消解:一次性键落
-本类的 ``scratch`` dict(纪律条款原样平移:键名加模块前缀、局级生命
-周期、不入 decisions 遥测;高频共用/需类型与守卫的状态升本类具名字段)。
-
-边界(kernel 消费面):kernel 判据层对策略状态的消费经
-``kernel.cw_strategy_session.strategy_state_of`` 访问函数(返回
-``StrategyState | None``,None = 无状态对象的裸构造/第三方策略面——
-调用方按原 getattr 缺省语义保守处理),kernel 不持有本类字段注解、
-运行时零本包 import(TYPE_CHECKING 承载)。
+"""货币战争 mandate_v1 策略器的状态对象(StrategyState):只放「换一个策略实现就不存在的字段」,一局内存活;框架只搬运引用,不读写它的内部。
+kernel 经 ``kernel.cw_strategy_session.strategy_state_of`` 访问,不 import 本模块。
 """
 from __future__ import annotations
 
@@ -58,18 +15,8 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class ShopOpportunity:
-    """未消费机会清单记录(判据通过但被资源拦下的牌)。
-
-    写入端 = 商店会话正常收工位(已接通调用);消费端 = 备战第 4
-    步入口的解拦复核(判定函数由商店会话域承载)。字段集 = 解拦判定所需最小面
-    (金位解除线 = 注册表价 `price` 比对、`order_class` = 解拦后重评的
-    归属序)。
-
-    `blocked_by` = 'priority_insufficient_gold'(金不足/叠加态语境的统一
-    获取让位拒绝,统一获取让位评估的分键契约)记录
-    必带 `gold_snapshot`/`gold_gap`/`shelf_signature` 三字段(解拦分轴
-    数据载体);其余键三字段缺省 None(各自解拦轴不
-    消费)。
+    """未消费机会清单记录:判据通过但被资源拦下的牌。
+    商店会话正常收工时写入,备战第 4 步入口拿它做解拦复核。
     """
 
     card_name: str    # 牌名(注册表规范名)
@@ -96,12 +43,8 @@ class ShopOpportunity:
 
 @dataclass
 class YieldPlanStep:
-    """获取让位计划的单步骤(通用有序步骤序列;统一获取让位评估的
-    写端载荷契约 + 用户裁定补录「载荷 = 通用有序步骤序列」)。
-
-    ``kind`` 值域:'sell'(卖出前缀件——场上件经 SellDeployed 执行,备战
-    件经 SellBench 执行,落位由执行端按 name 现读分派)/ 'deploy'(驱
-    板面至 T——目标板名集覆盖判定,零搜索执行算术)。
+    """获取让位计划的单一步骤。
+    ``kind``:'sell'(卖出 ``name`` 指定的角色)| 'deploy'(把板面驱到目标,``name`` 恒空)。
     """
 
     kind: str                # 'sell' | 'deploy'
@@ -114,19 +57,11 @@ class YieldPlanStep:
 
 @dataclass
 class YieldPlan:
-    """获取让位跨画面计划变量(商店决策一次定型,备战照单执行零重验;
-    统一获取让位评估契约 + 用户裁定补录「跨画面计划变量终版」)。
-
-    - ``steps`` = 卖前缀件(让位序,末位先卖)→(席位语境)驱板面至 T;
-      纯金语境无 deploy 步骤(``target_board`` = None,场位缺口由常规
-      部署步自然补);
-    - ``context`` = 'seat' | 'gold' 计划语境(写入时定格;执行失败记键
-      按此分键:席位 → priority_insufficient / 纯金 →
-      priority_insufficient_gold);
-    - ``cursor`` = 执行态游标(下一未完成步骤下标,0 基;步骤完成判定
-      通过后推进);
-    - ``node_stamp`` = 节点戳 (plane, round_num) 均 1 基(跨节点残留
-      双保险——重置表为主,戳不等 = 失效清槽,同 shop_handled 形态)。
+    """获取让位的跨画面计划:商店决策时一次定好,备战照单执行、不重新验证。
+    - ``steps``:先卖(末位先卖),席位语境再驱板面;纯金语境没有 deploy 步骤(``target_board`` = None)。
+    - ``context``:'seat' | 'gold',决定执行失败时记哪个拒因键。
+    - ``cursor``:执行游标 = 下一个未完成步骤的下标(0 基)。
+    - ``node_stamp``:(plane, round_num),均 1 基;节点边界重置为主,戳不等即失效。
     """
 
     steps: list[YieldPlanStep] = field(default_factory=list)
@@ -155,21 +90,9 @@ class YieldPlan:
 
 @dataclass
 class StrategyState:
-    """mandate_v1 策略器一局状态(局首由工厂每局全新创建,局终随 session 销毁)。
+    """mandate_v1 策略器的一局状态:每局由工厂全新创建,局终随 session 销毁,禁止跨局复用实例。"""
 
-    即设计权威版本 §8.5 的 StrategyState(改名归位见模块 docstring;五
-    语义槽映射亦在彼)。生命周期契约(session.md §3.1 条款 2):每局新建
-    即天然清零,禁跨局复用实例;意向状态机段级重入守卫
-    (``v3_intention_key``)语义自原 session 字段原样平移,不变。字段
-    分组与产生者/消费者/生命周期注释平移自原 ``kernel/cw_strategy_
-    session.py`` 对应字段(语义零变更,值域与缺省一致——含
-    on_match_start 原逐项初始化值,改由缺省值承载:状态对象每局全新创建 =
-    天然初值,清零段整体消失)。
-    """
-
-    # ===== 方向键面(键面归一:锁定线槽 = target_comp 终态单写者
-    #       = session_scope.write_line_lock;方向读口 =
-    #       session_scope.direction_comp_of 四层优先现读)=====
+    # ===== 方向 =====
     target_comp: Comp | None = None
     """锁定线槽(候选-锁定制的锁定产物,Comp 对象;None = 未锁定)。
 
@@ -177,337 +100,149 @@ class StrategyState:
     兜底帧一次性写入,锁后只读——候选-锁定制无换目标;旧配方物化键
     已随配方决策层退役,无第二写者)。kernel 消费面经 ist.locked_comp
     派生缓存续读(session_scope 同步)。"""
-    # 过渡框架(仙舟/列车,''=未定):双轨期买/上/卖三侧的统一临时 target。
-    # (现役无写端、消费面按 '' 缺省只读——历史保留键,读端见
-    # (休眠键 transition_framework 已随配方决策层退役删除——
-    #  无写端恒空,框架阵营消费面已换过渡层条目。)
 
-    # ===== 定型面(定型信号推导;局)=====
-    # CommitSignals(定型信号累积器,评估数据表——意向层机器停用后的
-    # 边界外保留项;投资选卡帧惰性建并喂入,纯遥测决策面零消费)。
+    # 定型信号累积器(CommitSignals):只供遥测,决策不读
     commit_signals: object = None
 
-    # ===== 相位面(桥线 id;A2 改判迁出——活读端 =
-    # 商店执行回执 decisions 行,写点 = cw_screen_shop)=====
     bridge_id: str | None = None                       # 当前桥线 id(None=无)
 
-    # ===== 意向(v3 决策框架载体;局/轮)=====
+    # ===== 意向 =====
     v3_intention: object = None      # cw_intention.IntentionState(终局阵容锁定/撤销状态机)
-    v3_core_names: set = field(default_factory=set)   # 意向核心名集
+    v3_core_names: set = field(default_factory=set)
     v3_last_intention_event: str = ''    # 意向事件去重(判读日志基准)
     v3_intention_key: tuple | None = None   # 意向状态机驱动轮键(段级重入守卫)
 
-    # ===== 策略行为观测分键(单一分键表;载体 = 本策略状态对象,
-    # 键归属已定案:全部键=策略行为键零效果域键,
-    # 键全集登记底稿 = 逐键审计 256 字面+16 闭族+9 开放族)=====
-    # 局终级全键聚合 = 局终域行载荷 MatchFinal.cw4_counters(cw_loop 两
-    # 收尾点现读快照);sim 轮差分账本/A/B 披露照旧读本表,不经流。
+    # 策略行为观测计数,只做遥测;局终由 cw_loop 的收尾点整表读出
     cw4_counters: dict = field(default_factory=dict)
 
-    # ===== 装备网格伴随域新鲜度交替位(坐标伴随域 owned_equip_xy 新鲜度机制载体)=====
-    # [索引定义] 写入端 = 穿装发出点(mandate M7 发出面 / entry 第 7 步,
-    # 两点同构)+ 工具原子发出点(entry 第 7 步工具段)——两类会变异 owned
-    # 装备网格的动作共置位、共用同一重观察帧:True = 本帧已发穿装或工具
-    # 原子动作、下一决策帧应产 CwActionObsParam(scope='in_place') 环内
-    # 重观察后清位——与部署扫描 pending_reobserve 读后清同构(先例形态)。
-    # fail-safe 方向安全:动作 op 异常致标志残留 → 下帧多发一帧
-    # Obs(in_place)(无害重观察)→ 清标志续发。生命周期 = session 级
-    # (局间随每局全新创建自然清零)。语义 = 坐标伴随域 owned_equip_xy
-    # 三条契约之「陈旧窗口禁消费」的执行载体(契约正文 = action-op.md
-    # 「记账路径总契约」条款);覆盖 aftermath = 穿装合成/reflow + 工具
-    # 消耗/reflow(获得类 aftermath = 穿装批 A1 假设辖域另案)。
+    # 发出会改变已穿装备网格的动作(穿装、工具)后置 True:下一决策帧先原位重观察一次再清位,
+    # 免得读到陈旧的 owned_equip_xy。标志残留只会多一次无害的重观察。
     cw4_equip_xy_pending: bool = False
 
-    # ===== 相位与镜像(每轮重算;write_shop_mirrors 写)=====
-    # 相位观测缺省 = ''(absence 语义;live 初值 'FORM' 由 create_session
-    # 唯一每局全新创建口写入——生命周期并入;
-    # sim 直构 session 不经每局全新创建口 → 恒 '',两条路径的旧读数各自保真)。
+    # ===== 相位与镜像(每轮重算)=====
+    # v3_phase 缺省 '' = 未观察;实战初值 'FORM' 由 create_session 写入,sim 直构的会话恒为 ''
     v3_phase: str = ''
     v3_form_ok: bool = False         # 镜像现读写端(write_shop_mirrors/sim 动作发出帧)
     v3_b_t: int = 0                  # 板面目标线支撑计数(每轮重算)
-    v3_mirror_key: tuple | None = None   # 镜像族轮键戳(单源=write_shop_mirrors)
+    v3_mirror_key: tuple | None = None  # 镜像族的轮键戳
 
-    # ===== 义务实花披露(遥测键 sess_release_spent 透传源)=====
-    # 写端=商店执行
-    # 回执位(cw_screen_shop.accrue_release_spent,首版只计刷新实花,
-    # 「宁窄勿虚」口径申报,轮界清零承载=v3_disclosure_key
-    # 键戳(economy_cycle.disclose_budget 写端);读端=recorder sess_*
-    # 透传。披露面字段,禁决策判据消费
+    # 义务实花披露:只供遥测(键 sess_release_spent),决策不读;只计刷新的实花
     v3_release_spent: int = 0
 
-    # ===== 消费侧惰性建(缺省值 = 原惰性初值)=====
-    # A/B 注册表注入通道(cw_economy._registry_of 消费;None=缺省表)。
+    # A/B 注册表注入通道;None = 用缺省表
     v3_registry: object = None
-    # 储备线披露(遥测键 sess_reserve_cap 透传源;写端=economy_cycle.
-    # disclose_budget 每备战决策帧幂等覆写;读端=recorder sess_* 透传。
-    # 披露面字段,禁决策判据消费
+    # 储备线披露:只供遥测(键 sess_reserve_cap),决策不读
     v3_reserve_cap: int = 0
 
-    # ===== 账外补充(实施时按 §6.1 并入的策略侧动态属性;产生者/消费
-    # 面注释见原写入/读出点)=====
-    # 储备富余披露(遥测键 sess_reserve_overflow 透传源;写端=economy_
-    # cycle.disclose_budget,读端=recorder sess_* 透传 + cw_decision_
-    # trace 披露族。披露面字段,禁决策判据消费)。
+    # 储备富余披露:只供遥测(键 sess_reserve_overflow),决策不读
     v3_reserve_overflow: int = 0
-    # 义务预算披露(遥测键 sess_release_budget 透传源;写端/读端同上)。
+    # 义务预算披露:只供遥测(键 sess_release_budget)
     v3_release_budget: int = 0
-    # 义务来源披露(遥测键 sess_release_reason 透传源;写端=shop 富余段
-    # 段「must_spend」帧内 last-wins + 披露键戳轮界清零,读端同上)。
+    # 义务来源披露:只供遥测(键 sess_release_reason)
     v3_release_reason: str = ''
-    # 披露面轮键戳(轮界清零承载):坐标系=(plane, round) 二元组
-    #(位面号/位面内轮次,均 1 基);取值时机=披露帧现读
-    #(状态容器读口 plane_of/round_num_of);写入端=economy_cycle.
-    # disclose_budget 单一写点(商店执行回执位只比较不写)。键戳 ≠
-    # 当前 (plane, round) ⇒ v3_release_spent/v3_release_reason 清零并
-    # 盖新戳。
+    # 披露字段的轮键戳:(位面, 轮),均 1 基,披露帧现读。
+    # 键戳与当前 (位面, 轮) 不一致时,先把上面的披露字段清零再盖新戳。
     v3_disclosure_key: tuple[int, int] | None = None
-    # 商店拒因遥测(shop.py 逐帧刷新;期望态即逻辑态后真值)。
+    # 商店拒因遥测
     cw4_shop_rejects: dict = field(default_factory=dict)
-    # 利息上限覆写单一源 = session.active_strategies 经 aggregate_economy
-    # 聚合(cw_economy.cap_resolved_of_session 消费)。
 
-    # ===== M2 停摆续段缓存(必花分支重试风暴;段标识/结论标志/帧动作
-    # token 三载体;为什么需要 = 商店/备战帧循环对「输入不变 ⇒ 拒绝不变」
-    # 的腾席拒绝无记忆重推导,把一次停摆事件逐帧放大成 N 个事件帧——
-    # 缓存命中帧跳过扫描且事件键不增,恢复诚实停摆的事件粒度语义)=====
-    # 段序号。构成:会话态单调递增 int;置位:各段入口 +1(商店 visit
-    # 开始[商店画面 op 观察 node 入口 / bridge.decide_shop_screen
-    # 入口=回放/序列测试]、备战期
-    # 开始[生产 prep 访问循环入口]);比较:只作相等比较、不作阈值,
-    # 递增值不承载任何决策量。段 = 停摆结论的输入不变性区间;跨段残留
-    # token/标志按序号不等自动失效(域切换=必过段入口,跨域伪命中被同一
-    # 比较拦截)。
+    # 段序号:每个商店访问段、备战段的入口 +1,只作相等比较。
+    # 上一段残留的停摆结论、帧动作记录按序号不等自动失效。
     cw4_segment_serial: int = 0
-    # M4 腾席拒绝结论标志:None=无结论。写入端=两决策位(shop/mandate 的
-    # M2 停摆块)在「全量重推导得出腾席无候选」时写 (True,当前段序号);
-    # 有候选但不可逆护栏拒=非本结论,不写。命中判定要求标志序号 == 当前
-    # 段序号(与 token 序号两道独立,任一不等即失效重推导)。
+    # 腾席拒绝结论:(True, 段序号) = 本段全量推导得出腾席无候选,None = 无结论。
+    # 序号不等于当前段序号即视为失效,重新推导。
     cw4_m2_stall_latch: tuple[bool, int] | None = None
-    # 帧动作记录 token(载体单一源):None=无记录。写入端=动作执行/逻辑态直写
-    # 层确认已执行后写 (动作型名 type().__name__,当前段序号),物理写入
-    # 位三处:①生产商店循环(商店画面 op 决策动作 node 执行位);
-    # ②序列驱动器(bridge.decide_shop_screen 逻辑态直写位);③生产 prep
-    # 循环主环(cw_screen_prep 决策循环 CwActionOpenShopParam/执行器分支合流执行位)。
-    # 调用方申报:备战期开店循环
-    #(cw_screen_prep 开店分支逐动作调 decide_shop_action)无 token 写入
-    # 无段序号置位 ⇒ 域内缓存恒不命中(保守端=现行为,读清单点覆盖
-    # 无伪命中),收益面窄化,不接入调用。读清协议 = decide_shop_action 入口
-    # 读取后立即清除(防重复消费);任何调用方首帧(槽空/型外/序号不等)
-    # 默认全量重推导。
+    # 帧动作记录 token:(动作类型名, 段序号);decide_shop_action 入口读取后立即清除,
+    # 防同一条记录被消费两次。首次进入或序号不等的帧默认全量重推导。
     cw4_frame_action_record: tuple[str, int] | None = None
 
 
-    # ===== 账外补充·第二波(实施收尾扫描时按 §6.1 并入的策略侧动态
-    # 属性;写入端均在 mandate_v1,消费面含执行侧经访问函数只读)=====
-    # (M1″ pending 载体 cw4_m1p_arm_pending/cw4_m1p_plan_pending 与 seam
-    #  门旗 cw4_m1p_seam_verified 已随部署统一批丁丁纳入统一管理时删除——
-    #  emit_swap_redeploy 发射缝随 kernel swap 机器退役,载体失去判读
-    #  对象;kernel swap 机器已随统一部署搜索退役。)
-    # 素材滞留首见轮账(名 → 首见帧轮次)。
+    # 素材滞留首见轮账(名 → 首见帧轮次)
     cw4_stale_seen_rounds: dict = field(default_factory=dict)
-    # 统一发出登记簿(窗口段载体):
-    # 名 → (买因,登记轮),买因闭集 = sell_gate.LAUNCH_CAUSES。前身 =
-    # T3 垫保簿(N3 闭环登记契约,名→轮 dict)——T3 簿与 ②(b) 压牌库簿
-    # 完全合一(编者裁);属性名沿用旧簿:执行侧 cw_op_deploy 按鸭子
-    # 属性读本名(部署销/held 暴露,属性契约级接入调用禁 import 策略模块),
-    # 改名 = 供给静默断裂,语义升级由本注释承载。
-    # 写端单一源 = sell_gate.register_launch(shop 动作发出点 _emit_buy +
-    # mandate.stall_buys_register 兼容 shim);读端单一源 =
-    # sell_gate.active_window(窗口段,press/垫保两类,活跃 = 登记轮
-    # ==当前轮)/ sell_gate.stall_protect_active(T3 单类视图)。
-    # 生命周期四出口(11 号稿 §4.1;①卖出销/②部署销/②′合成销/
-    # ③轮界销):consume_on_sell / prune_on_deploy / consume_on_merge /
-    # 读端轮界过期;obligation/hold 类 τ=∞ 不轮界过期,由出口①②②′
-    # 与换线闭合(close_on_switch)承载。账闭合按五键分键
-    #(close_on_sell/deploy/merge/round/switch)落 cw4_counters。
+    # 统一发出登记簿:名 → (买因, 登记轮)。
+    # 属性名不能改:执行侧 cw_op_deploy 按这个名字读,改了会静默断掉。
     cw4_fuel_filler_stall_buys: dict = field(default_factory=dict)
 
-    # ===== 备战旗标状态机(S1 开店标志/S2 wanted 残差已删除,由会话标记/
-    #       会话循环承接;旗标族字段已删除——本节仅存存活字段)=====
-    # 武装段受限访问旗(动作发出帧仲裁;前置动作发出点载体):True = 本武装段已产
-    # 出受限访问意图(段 = 出战就绪连续期,失武装帧复位——复位后若再武装且
-    # 仍命中,允许新段再访,合法形态例 = 访问内升级抬利息上限)。取值时机 =
-    # 前置动作发出点逐帧现读现写。写端单一源 = bridge._launch_front_check。
+    # 武装段受限访问旗:True = 本武装段已发出过受限访问意图,失武装帧复位;
+    # 复位后再次武装仍命中时可以再访问一次。
     cw4_launch_spend_visited: bool = False
 
-    # ===== 奇兽花园选择刷新收敛(节点键集;判据 = chimera_pick.decide)=====
+    # ===== 奇兽花园选择刷新 =====
     """[索引定义] 已发过刷新建议的节点键集,键 = ``gs.node_pos`` 的 (位面, 节点)(1 基位面号 /
     节点序号,与对局状态节点位置同一坐标系;位面/节点读不到时为 None);取值时机 = 策略器发刷新建议
     帧加键,同一节点内恒在。同节点至多建议一次刷新——即使点刷新后次数条形态是「置灰、文字不变」,
     也不会挂死。每局随状态对象新建 = 天然清零。"""
     chimera_refreshed_nodes: set[tuple[int | None, int | None]] = field(default_factory=set)
 
-    # ===== 节点作用域与方向状态键(session 作用域键基建;读写单一源 =
-    #       session_scope 模块函数族,节点作用域键的重置清单唯一所有者
-    #       = session_scope._NODE_SCOPE_RESET_TABLE——新键登记进表,
-    #       禁各自散写重置逻辑)=====
-    # [索引定义] shop_handled = 「本节点已处理」商店会话标记:
-    # 值 = 最后正常收工处理的节点号二元组
-    # (位面,轮)(均 1 基);取值时机 = 正常收工帧现读生效节点序位
-    # (写入端单一源 = session_scope.mark_shop_handled);None = 本节点
-    # 未处理(局首天然缺省 = 未处理)。跨节点失效 = 节点边界重置清值
-    # + 值比对双保险(session_scope.shop_handled_for_current_node)。
+    # ===== 节点作用域键(新增的键必须登记进 session_scope._NODE_SCOPE_RESET_TABLE)=====
+    # 最后正常收工处理的节点:(位面, 轮),均 1 基;None = 当前节点未处理。
     shop_handled: tuple[int, int] | None = None
-    # 未消费机会清单:判据通过但被资源拦下的牌
-    # 记录(ShopOpportunity 元组序,记录序 = 追加序);正常收工写、
-    # 节点边界重置清空;读写单一源 = session_scope 存储函数族。
+    # 判据通过但被资源拦下的牌(按追加序);正常收工时写入,节点边界清空
     shop_opportunities: tuple[ShopOpportunity, ...] = ()
-    # [索引定义] node_boundary_last_pos = 节点边界处理函数的判重键:
-    # 上次执行边界重置的生效节点序位 (位面,轮)(均 1 基);取值时机
-    # = 边界函数执行时现读覆盖(写入端单一源 = session_scope.
-    # handle_node_boundary);None = 本局尚未执行过边界处理。
+    # 上次执行边界重置的节点:(位面, 轮),均 1 基;None = 本局还没执行过边界处理
     node_boundary_last_pos: tuple[int, int] | None = None
-    # 「第二位面已启动」窗口谓词标志(时点兜底
-    # 载体):node_hist_pos 序位首入 (2,*) 段时置位,单调置位永不复位
-    #(不进节点边界重置清单——历史事实非节点作用域态);消费端 = 3.7
-    # 时点兜底,读布尔标志(session_scope.plane2_started_of)非位面
-    # 元组字面量比较(宪法第 2 条合规的窗口谓词形态)。
+    # 节点序位首次进入第 2 位面时置位,之后不复位(是历史事实,不进节点边界重置)
     plane2_started: bool = False
 
-    # ===== 获取让位跨画面计划变量(统一获取让位评估契约;节点作用域——重置表登记 + 节点戳双保险;写端单一源
-    #       = shop.py 统一获取让位评估,执行端单一源 = entry.py 前置步
-    #       计划游标)=====
-    # [索引定义] yield_plan = 待执行计划槽:None = 无计划(扫描正常推进);
-    # 非 None = 前置步优先于第 1-9 步逐帧消化(含第 5 步开店与第 9 步
-    # 出战——计划未完成不出战);bridge 前置动作发出点让位谓词消费同一
-    # 槽。写入端 = 商店买入臂 victim = 场上件帧(关店不置标记 = 返程);
-    # 清空点三处:序列空(完成)/执行失败出口/节点边界重置+戳双保险。
+    # 待执行的让位计划:None = 无计划。非 None 时前置步先于第 1-9 步逐帧执行,
+    # 计划没执行完不出战。
     yield_plan: YieldPlan | None = None
-    # [索引定义] x_path_failed = X 路径失败标记:True = 本节点内 X 的
-    # 场上件让位路径已失败(计划执行失败置位),商店重评时让位评估排除
-    # 场上件 victim(只走备战件路径或池穷尽机会清单)。独立节点作用域
-    # 布尔(失败信息独立字段——新计划覆写 yield_plan 不丢本标记);写端
-    # 单一源 = entry 前置步失败出口。
+    # True = 本节点内让位「场上件」的路径已失败,重评时只走备战件;
+    # 写 yield_plan 不会清它,所以单独成字段。
     x_path_failed: bool = False
 
-    # ===== 方向状态键(方向状态契约;载体落位;
-    #       键面归一:锁定线槽 = target_comp〔意向面段,终态单写者 =
-    #       session_scope.write_line_lock〕+ 候选快照 + 过渡候选槽;
-    #       line_locked_comp 过渡键与配方物化键 opening_recipe_comp
-    #       已随配方决策层退役)=====
-    # 候选 top3 快照(线名元组,分数降序——line_select 字典序:环境分级
-    # → 持有证据级 → 攻略热度,注册序终局):每帧派生快照非持久状态,
-    # 随方向证据签名重算自然更新;锁定写入时**清空**并停算(连带动作
-    #③——锁定后读本键恒 = 空集,消费端无需另查锁定旗标)。
+    # 候选 top3 线名(分数降序),每帧重算;锁定阵容后清空并停算
     line_candidates: tuple[str, ...] = ()
-    # [索引定义] transition_candidates = 过渡候选槽(kernel 过渡候选
-    # 机器的输出快照):值 = 过渡条目名的有序元组(坐标系 =
-    # cw_comps.TRANSITION_LIBRARY 条目名闭集),序 = 候选排序键
-    # ((持有分降序,注册序))下的前 3 位(与终局候选数同值复用)。
-    # 取值时机 = 每 game-round 过渡候选机器重算帧现算覆写(写入端
-    # 单一源 = cw_intention.update_transition_candidates 的 st 鸭子
-    # 类型参数,flow 贵段传入本对象;窗口守卫 = 未终局锁定帧);
-    # 终局锁定由 session_scope.write_line_lock 过渡层退役清空同点
-    # 清空。非节点作用域键(候选随持有/词缀事件重排,节点边界不重置);
-    # 开局零持有合法空(冷启动兜底归商店臂,见即买并集键域)。
+    # 过渡候选槽:过渡条目名的有序元组(前 3 位),每个对局轮重算;终局锁定后清空
     transition_candidates: tuple[str, ...] = ()
-    # 方向证据签名(上次评估签名;幂等
-    # 跳过的判据):签名同值跳过重算;节点边界重置置 None 失效(强制
-    # 下帧重算)。写入端单一源 = session_scope.refresh_line_if_needed。
+    # 上次评估方向的证据签名:相同就跳过重算,节点边界置 None 强制重算
     line_eval_signature: tuple | None = None
-    # [索引定义] p2_pick_baseline = P2 选卡完成侦测基线(frozenset;
-    # None = 尚无任何方向重算帧)。取值时机 = **P1 滑动基线**(每次 P1
-    # 方向重算帧现读覆写,进 P2 冻结——P1 期间获得的策略〔加场卡〕入
-    # 基线不计增长;review-37 R2:P2 首帧快照会把先于首决策帧完成的
-    # 开局三选一吞进基线)。写入端单一源 =
-    # session_scope._update_p2_pick_done。非节点作用域键(时点兜底
-    # 触发分支的单调事实基线,节点边界不清)。
+    # P2 选卡侦测基线:P1 期间每帧覆写,进 P2 后冻结;None = 还没有任何重算帧。
+    # 冻结后 active_strategies 相对它的增长,才算 P2 起拿到的新策略。
+    # 不能改成进 P2 时才取快照,那样会把开局的三选一吞进基线。
     p2_pick_baseline: frozenset[str] | None = None
-    # [索引定义] p2_strategy_pick_done = P2 起首次投资策略获得(「第 10
-    # 结点起首次投资策略三选一完成帧」的判读层侦测:active_strategies
-    # 相对 baseline 增长)单调旗标;置位后恒真(节点边界不清);消费端
-    # = 时点兜底触发分支之二(line_select.evaluate_lock 经 session_scope
-    # 传入)。
+    # P2 起首次拿到新投资策略的单调旗标,置位后不清;靠 active_strategies 相对基线增长判出
     p2_strategy_pick_done: bool = False
 
-    # (过渡锁定状态槽 transition_locked_systems 已随 comp-structure-
-    #  unification 3.3 合并裁定删除:职责(锁定后的保护对象载体)由
-    #  v3_intention.transition_locked 承接——写端 = 过渡候选机器,
-    #  清空点 = 终局锁定写入;旧「幂等只增」点亮语义随候选内成型
-    #  锁定替代,不并存两套锁定态。)
 
-    # ===== 商店会话读数协议与会话循环键(读写单一源 =
-    #       criteria/shop_session 协议函数族与会话循环动作发出点——新键在
-    #       session_scope._NODE_SCOPE_RESET_TABLE 显式登记的以表为准)=====
-    # [索引定义] gold_ledger = 金位读数账面(读数协议):
-    # 真金最优估计;None = 失效待再锚定(节点边界重置/事件级失效触发置
-    # None;会话入口实读再锚定覆写)。取值时机 = 会话入口锚定帧 + 记账
-    # 钩子增量维护。备战域金位唯一供给(第 4 步攒批/第 8 步节末凑息/第 5 步
-    # 解拦复核金位分支消费)。
+    # ===== 金位读数与会话循环 =====
+    # 真金的最优估计:商店会话入口实读锚定,之后由记账钩子增量维护;
+    # None = 已失效,等待重新锚定。
     gold_ledger: int | None = None
-    # 金位账面的 visit 锚定判重键:上次锚定时的商店访问段序号(对比
-    # cw4_segment_serial——生产 op 观察 node 与 sim 驱动器两路均在访问
-    # 入口 +1,单一锚定信号);-1 = 本局尚未锚定。非节点作用域键(节点
-    # 边界不清——账面本身已清,判重键保留避免边界帧重复锚定日志)。
+    # 上次锚定金位时的商店访问段序号(对比 cw4_segment_serial);-1 = 本局还没锚定过
     gold_ledger_visit_serial: int = -1
-    # 序 2 场况插件的会话累计额度(序 2 口径:会话开始帧
-    # 快照 deploy_cap − deployed,买入递减,会话内不读现场——店内
-    # deployed 恒定,现读每帧同值永不递减)。每 visit 入口重取快照
-    # (店内 deployed 不变 ⇒ 与会话开始帧等值)。
+    # 场况插件的会话累计额度:会话开始帧取快照 deploy_cap − deployed,买入时递减
+    # (店内 deployed 不变,现读的话额度永远不减)。
     shop_plugin_budget: int = 0
     # 返利族 5 费购买计数(伴生入金:每购买 3 个 5 费角色 +3;局级单调)。
     shop_five_cost_buys: int = 0
-    # 读数会话意图标记(读数开店路径③):备战侧读数开店动作发出点
-    # 置 True;收工消费——True ∧ 本会话零处理动作 ⇒ 不置标记(非处理性
-    # 会话,同节点后续真实会话不受污染)。任意关店出口清位。
+    # 为读数而开店时置 True:这次会话没发出处理动作的话,收工不写商店会话标记
     shop_read_intent: bool = False
-    # 本 visit 受限访问标记(动作发出帧仲裁授权的溢出段消费;受限
-    # visit 豁免条款):visit 入口按 launch_restricted_session_active 现算快照——
-    # 受限 visit 的关店不置标记、不受会话标记覆盖。
+    # 本次商店访问是受限访问:它的关店不写商店会话标记
     shop_visit_restricted: bool = False
-    # 会话内处理动作旗标(收工写标记的判定输入):本会话内任一处理
-    # 动作(买/卖/刷)发出即 True;读数会话零处理 + 意图标记 ⇒ 收工
-    # 不置标记。
+    # 本次会话内发出过买、卖、刷任一动作即 True,是收工时写不写商店会话标记的依据
     shop_session_processing: bool = False
-    # 持有 3★ 名集快照(合成族失效的帧差检测基线;criteria/shop_session
-    # .detect_merge_result_frame 单一写端)。
+    # 持有的 3 星角色名集快照,用来做合成结果的帧差检测
     held_3star_snapshot: dict = field(default_factory=dict)
-    # [索引定义] refresh_blocked = 刷新负结果记忆标记(W11,刷新改造
-    # 迭代;与既有计数器/孤儿字段行区不重叠):值 = 比对键四元组 (生效节点序位, 金, 席位
-    # 快照, 星级目标键),键构造与读取单一源 = shop._refresh_block_key;
-    # None = 无标记。取值时机 = 置位帧/消费帧各现读一次(置位 = 刷新提案
-    # 被拒〔目标可买 False ∨ 金线不足〕帧,写端 = shop.py 刷新提案段三
-    # 拒绝位;消费 = 重进商店帧刷新提案段入口,三元组无变化 → 跳过刷新
-    # 提案)。生命周期 = 节点级(键含节点序位分量,跨节点残留经值比对
-    # 失效,同 ``shop_handled`` 双保险读法——不进节点边界重置表);状态
-    # 变化(金变/席位变/星级目标完成)同经键比对清标记。
+    # 刷新提案被拒时的记忆:(节点序位, 金, 席位快照, 星级目标键);None = 无标记。
+    # 重进商店时四项都没变就不再提刷新,金、席位、目标一变自然解锁。
     refresh_blocked: tuple | None = None
 
-    # ===== 部署定型次名分量遥测槽(挑边差距遥测的私有槽通道;遥测
-    #       正本 = skill strategy/strategy-telemetry.md;帧定界 = 入口清
-    #       +读后清双保险)=====
-    # [索引定义] deploy_margin = 部署定型(备战第 6 步 select_deployment
-    # 真实出口)的次名分量键值:键形 = {runner_up: 挑战者
-    # 板签名(排序名列表)|null, first_diff_layer: 首异层号(0-3)|null,
-    # layer_gap: 层差|null},diff 空收敛帧 = {"diff_empty": True} 形态。
-    # 坐标系/取值时机 = 决策帧出口时点快照(非持久状态,单帧定界);
-    # 写入端单一源 = entry._step5_deploy 在 deploy_diff 计算后写入
-    # (搜索返 {} 不落值);消费端 = decision_payload 键 deploy_margin,
-    # 读后清挂 bridge.decision_payload 覆写(该模块零写纪律不动),
-    # 入口清挂 bridge.decide_prep_screen 入口(防跨帧陈旧;异常路径
-    # 残留由下一 prep 帧入口清兜底)。None = 无定型遥测(非部署帧/
-    # 已消费/搜索失败)。
+    # 部署定型的遥测槽(挑边差距的分量),只在决策帧出口有效:入口清、读后清;None = 无。
+    # 键形见 sr-od-dev-currency-war skill 的 strategy/strategy-telemetry.md。
     deploy_margin: dict | None = None
 
-    # ===== scratch(原 session.memory 消解宿主;纪律平移)=====
-    # 策略实现层私有 scratch——临时变量不再逐个升字段。纪律:
-    # ①键名加模块前缀防冲突;②生命周期 = 局级(状态对象每局新建自然
-    # 清零),节点级清理归使用者;③不入 decisions 遥测;④高频共用/需
-    # 类型与守卫的状态仍应升具名字段;⑤禁重复框架已提供的对局事实。
+    # 策略实现层的私有临时变量(原 session.memory):键名加模块前缀,不进遥测;
+    # 高频共用或需要类型守卫的状态仍应升为具名字段。
     scratch: dict[str, Any] = field(default_factory=dict)
 
 
 def state_of(session: StrategySession) -> StrategyState:
-    """策略器侧状态读口:取 ``session.strategy_state`` 并收窄类型。
-
-    终态契约 §2.6 过渡桥:入参即 StrategyState 本体 → 直返(零参 decide
-    以 self.state 作宿主参传 mandate 链的通道)。None/异型(裸构造
-    session、第三方策略未覆写 create_state)→ 惰性每局全新创建并写回(与原
-    cw_intention 惰性建同构;设计 §5.1 B4 兼容条款的实现面)。
-    mandate_v1 链内统一经本函数消费状态对象。
+    """策略器侧的状态读口:取 ``session.strategy_state`` 并收窄类型。
+    入参已是 StrategyState 时原样返回;是 None 或别的类型(裸构造的 session、没覆写 create_state 的第三方策略)时新建一个并写回 session。
     """
     if isinstance(session, StrategyState):
-        return session   # 终态:状态本体直通
+        return session
     st = getattr(session, 'strategy_state', None)
     if not isinstance(st, StrategyState):
         st = StrategyState()
