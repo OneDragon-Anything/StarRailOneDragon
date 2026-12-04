@@ -39,7 +39,10 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     game_state_of,
     gs_of_ctx,
 )
-from sr_od.application.currency_war.kernel.cw_obs_core import SHOP_SCREEN_NAME
+from sr_od.application.currency_war.kernel.cw_obs_core import (
+    SHOP_SCREEN_NAME,
+    UPPER_SCREENS,
+)
 from sr_od.application.currency_war.kernel.cw_overlay_registry import (
     derive_clearable,
 )
@@ -203,6 +206,9 @@ class CwScreenPrep(CwOperation):
         # 未识别(商店开着的帧不识别)。同样不跨访问存活。处置函数只认它、不读状态
         # 容器该字段:字段在商店开着与读不准的帧上不写,留着的是上一帧的值。
         self._synthesis_overlay_state: str | None = None
+        # 入口 heavy 观察那一帧认出的上层画面名(投资策略这类压在备战上的浮层);
+        # 非 None = 本帧没读棋盘,观察 node 据此交回外循环重识别。
+        self._observe_upper_screen: str | None = None
         # 选择主角处置连等封顶计数(round_wait 无界红线:点击恒成功锚恒
         # 不出现 = 连等无界,框架 round_by_find_and_click_area docstring
         # 要求节点自设封顶;重入重跑整个 node 函数 → 计数挂实例,每 visit
@@ -220,6 +226,20 @@ class CwScreenPrep(CwOperation):
         # 单点,刷新 = report_action_refresh_shop_param 唯一入口)。
 
     # ===== 观察(只由现成 reader 产出)=====
+
+    def _upper_screen_of(self, screen: MatLike) -> str | None:
+        """这一帧若是压在备战上的上层画面(名单 = ``UPPER_SCREENS``)→ 画面名;不是或认不出 → None。
+
+        入口认画面到 heavy 观察隔了几秒(清场点击、收店动画),战后延迟弹出的浮层
+        (投资策略等)可能已经盖上来;在它上面读棋盘读到的是空板,对账会把场上账清空并停机。
+        只拦认得出的上层画面:认不出的过渡帧照旧往下读(测试注入态的空白帧也走这条路)。
+        """
+        from one_dragon.base.screen import screen_utils
+        return cw_sim_ports.sim_or_live_identity(
+            UPPER_SCREENS,
+            lambda: screen_utils.get_match_screen_name(
+                ctx=self.ctx, screen=screen,
+                screen_name_list=list(UPPER_SCREENS), crop_first=False))
 
     def _observe(self, heavy: bool, screen: MatLike | None = None) -> PrepObservation:
         """组装备战观察(heavy = 画面 op 入口单次——期望态
@@ -241,6 +261,10 @@ class CwScreenPrep(CwOperation):
         if heavy:
             self.park_cursor()
         screen = screen if screen is not None else self.screenshot()
+        self._observe_upper_screen = self._upper_screen_of(screen) if heavy else None
+        if self._observe_upper_screen is not None:
+            self._prev_spheres_raw = None
+            return PrepObservation(), []
         obs, spheres_raw = observe_prep_screen(
             self.ctx, screen, heavy=heavy, session=self._session(),
             find_area=lambda screen, screen_name, area_name:
@@ -534,6 +558,11 @@ class CwScreenPrep(CwOperation):
         #(无 .prep 属性,getattr 原样返回),sim 产物取其 ``.prep`` 域。
         _screen_obs = cw_sim_ports.sim_or_live_observation(
             '货币战争-备战', lambda: self._observe(heavy=True))
+        if self._observe_upper_screen is not None:
+            log.info('[cw-prep] 观察帧是上层画面 %s,不是备战 → 不读棋盘,交回外循环重识别',
+                     self._observe_upper_screen)
+            return self.round_success(
+                f'观察帧是{self._observe_upper_screen},交回外循环重识别', wait=0.5)
         obs = getattr(_screen_obs, 'prep', _screen_obs)
         # 帧代次标注:入口 heavy 主观察帧 = full;消费归
         # 决策入口(含经 overlay 防线反弹的 pick 子路径)。

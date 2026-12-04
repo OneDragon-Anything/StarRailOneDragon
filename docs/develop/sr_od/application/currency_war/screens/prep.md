@@ -48,6 +48,7 @@
 | `CwActionOpenBookcardOp`(`CwActionOpenBookcardParam`,终结) | 注册表工厂(执行器 `_dispatch_action`) | 自上报 `report_action_open_bookcard_param` | **是(访问终结)**:专家邀请函弹窗在场 = 新事实 → `_terminal_exit` round_success 返回主循环重新分发(专家邀请函身份分支,terminal_wait=1.8) |
 | 无注册表动作 op——环入口清场分支(`_clear_entry_overlays`,观察 node 序列) | 画面 op 内置动作(内置动作 = 画面 op 内部代码直接执行的固定动作,不经动作注册表派发;按清场注册表 `ENTRY_OVERLAY_CLOSE` 逐屏探测识别标志,命中点该屏关闭 area) | 无自上报(纯清场,零字段写操作) | 否(非终结):清完继续观察 node 序列 |
 | 无注册表动作 op——开商店收起探针(`_try_collapse_open_shop`,观察 node 序列) | 画面 op 内置动作(点「货币战争-备战-开商店.按钮-收起」) | 无自上报 | 否(非终结):收起后继续 heavy 观察 |
+| 无注册表动作 op——heavy 观察前的画面门(`_upper_screen_of`,观察 node 序列) | 画面 op 内置判定(不点击):入口 heavy 观察取的那一帧若被框架认成压在备战上的上层画面(名单 = `cw_obs_core.UPPER_SCREENS`),不读棋盘 | 无(不读棋盘、不写状态) | 是(本次访问结束):以「交回外循环重识别」返回主循环。入口认画面到取帧隔了几秒,战后延迟弹出的浮层(投资策略等)会盖上来,在它上面读棋盘读到的是空板;认不出上层画面的帧照旧 heavy 观察 |
 
 单动作决策循环(`while True`,循环内零读屏——已登记例外 = CwActionObs 环内重观察,见下方通道行;无防御上限——不收敛 = 策略 bug 响亮暴露,不加兜底帽):
 
