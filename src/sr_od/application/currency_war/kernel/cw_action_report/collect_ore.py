@@ -1,43 +1,10 @@
-"""货币战争动作上报:点晶矿(report_action_collect_ore_param)。
-
-**逻辑随机态首个落地动作**(状态容器随机写语义单一源 =
-:meth:`GameState.write_logic_rand`):
-
-- **逐点顺序推演**:载荷为批式坐标列表,逐点独立守卫/独立采样/独立
-  逐步写(每步一行,同组 group_id,evidence 带点序 ``#ore<k>``);
-- **席满即该点无效**:该点时备战席无空位(含前点角色奖励耗席后的
-  累计判)→ 晶矿留在 spheres 字段现值中(不摘除、不采样),等下轮
-  重派(用户口述的晶矿批式口径同源);
-- **全部字段写均为随机态**(rand = :meth:`GameState.write_logic_rand`):
-  spheres 终值同样依随机链而变(后续晶矿开否取决于采样奖励是否耗席),
-  本动作不存在确定面写;观察覆盖差异 = 随机效果落地预期内
-  (``logic_rand_outcome`` 台账行),策略消费前必须重观察;
-- **奖励来源 = ore_rewards 附着值兑现**(正本 = flow/projection_contract.md §2 晶矿族四域;
-  掷骰已前移到生成侧挂接入口 ``cw_ore_channel``,点击只兑现):
-  命中附着键 → 直接应用**零掷骰**;缺项(挂接入口不变量破坏的罕见态)
-  → 兜底 ``kernel/cw_ore_reward.py::roll_ore_reward``(临时口径 v0,
-  假设档披露键已登记),该点全部写行 evidence 前缀
-  ``ore_reward_attach_missing#``;缺项 ∧ level 缺读 → 该点跳过不采
-  (reason ``ore_reward_attach_missing_level``,矿留 spheres 下帧补
-  生成);开成即随 spheres 摘除同点随机态写移除附着键(evidence
-  ``ore_reward_detach#ore{k}``)。rng 解析口不变——实机缺省未播种
-  (兜底采样是猜测),sim 传流键 rng(采样即状态副本真值,零自算)。
-
-动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.
-__init__`` docstring)。本包 → 状态容器单向依赖。
-
-动作分支清单:①**计数分支** = 批内开成点数经 ``gs.effects.record_ore_open``
-唯一入口入账(「点开才计数」:席满/缺项∧level 缺读跳点不入账;计数载体 =
-``cw_effect_inventory.ore_open_total``,消费方 = 战技点契约触发器);
-②**环境条件发放分支**(``cw_investments.ENV_ORE_OPEN_GRANTS`` 已登记环境:
-战技点契约) = 计数入账后尾部触发检查(``check_env_ore_open_grants``,
-与 refresh_shop 环境条件发放分支同构);③**策略卡晶矿开启发放分支**
-(``cw_investments.STRATEGY_ORE_OPEN_EFFECTS`` 已登记策略卡:黄晶矿工首例)
-= 契约条目后独立触发检查(``check_strategy_ore_open_effects``,逐开掷
-低一档条目 + 授予矿状态副本写;开成点色档列按载荷序收集,跳点不入列)——
-状态副本发放域,不属计数/采样语义;sim 与生产同段 op 代码同口,单点覆盖
-实机和模拟器两边。窗序确定:晶矿自身奖励写(含合并升星触发分支)→ 晶矿开启计数
-入账 → 战技点契约触发分支 → 策略卡晶矿开启触发分支。
+"""货币战争动作上报:点晶矿(report_action_collect_ore_param)。逻辑随机态首个落地动作(随机写一律走 :meth:`GameState.write_logic_rand`)。
+- 逐点顺序推演:载荷为批式坐标列表,逐点独立守卫/独立采样/独立逐步写(每步一行,同组 group_id,evidence 带点序 ``#ore<k>``)。
+- 席满即该点无效:该点时备战席无空位(含前点角色奖励耗席后的累计判)→ 晶矿留在 spheres 字段现值中(不摘除、不采样),等下轮重派。
+- 全部字段写均为随机态: spheres 终值依随机链而变(后续晶矿开否取决于采样奖励是否耗席),本动作不存在确定面写;观察覆盖差异 = 随机效果落地预期内(``logic_rand_outcome`` 台账行),策略消费前必须重观察。
+- 奖励来源 = ore_rewards 附着值兑现(掷骰已前移到生成侧挂接入口 ``cw_ore_channel``,点击只兑现):命中附着键 → 直接应用零掷骰;缺项 → 兜底 ``kernel/cw_ore_reward.py::roll_ore_reward``,该点全部写行 evidence 前缀 ``ore_reward_attach_missing#``;缺项 ∧ level 缺读 → 该点跳过不采(reason ``ore_reward_attach_missing_level``,矿留 spheres 下帧补生成);开成即随 spheres 摘除同点随机态写移除附着键(evidence ``ore_reward_detach#ore{k}``)。rng 解析口:实机缺省未播种(兜底采样是猜测),sim 传流键 rng。
+动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.__init__`` docstring);本包 → 状态容器单向依赖。
+动作分支清单:①计数分支 = 批内开成点数经 ``gs.effects.record_ore_open`` 唯一入口入账(「点开才计数」:席满/缺项∧level 缺读跳点不入账);②环境条件发放分支 = 计数入账后尾部触发检查(``check_env_ore_open_grants``);③策略卡晶矿开启发放分支 = 逐开掷低一档条目 + 授予矿状态副本写(``check_strategy_ore_open_effects``;开成点色档列按载荷序收集,跳点不入列)。窗序确定:晶矿自身奖励写(含合并升星触发分支)→ 晶矿开启计数入账 → 战技点契约触发分支 → 策略卡晶矿开启触发分支。
 """
 from __future__ import annotations
 
@@ -75,8 +42,7 @@ from sr_od.application.currency_war.kernel.cw_ore_reward import (
 
 _PRODUCER = 'CwActionCollectOreParam'
 
-#: 缺项兜底路径的点级 evidence 前缀(详设 ore-click-consume §1):不变量
-#: 破坏的响亮标注——该点全部写行带前缀,判读可辨「非附着兑现」。
+#: 缺项兜底路径的点级 evidence 前缀:不变量破坏的响亮标注,该点全部写行带前缀,判读可辨「非附着兑现」。
 _MISSING_EVIDENCE_PREFIX: str = 'ore_reward_attach_missing#'
 #: 缺项需兜底掷 ∧ level 缺读的跳点 reason(零写跳过不落写行,reason 是
 #: 唯一可断言通道;优先于 ore_partial_open_skipped 表达具体原因)。
@@ -86,45 +52,14 @@ _MISSING_LEVEL_REASON: str = 'ore_reward_attach_missing_level'
 def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
                                     session: object = None,
                                     rng: random.Random | None = None) -> LogicOutcome:
-    """点晶矿上报(逐点顺序推演 + 随机态逐步写;全表推演 = 本模块头
-    「逐点顺序推演」节)。
-
-    - **整批拒(零写)**:spheres 未观察(现行为)/载荷无交集(现行为)/
-      bench 未观察('bench_unobserved'——席满守卫与角色落点均不可判)。
-      level 缺读不再整批拒(语义收窄,详设 ore-click-consume §1):
-      附着命中不需 level,原 'level_unread' 守卫随采样停用到缺项兜底
-      路径(见逐点守卫);
-    - **逐点守卫**:该点时备战席无空位 → 该晶矿留在 spheres、不采样
-      (裁决 3:满栏点击无效;前点奖励耗席累计判);缺项需兜底掷 ∧
-      level 缺读 → 同族跳过不采(矿留 spheres 不摘零写,证据通道 =
-      reason 'ore_reward_attach_missing_level';下帧挂接入口补生成
-      后再点);
-    - **写序**(每点):spheres 摘除 → 附着键移除(命中路径,随摘除
-      同点随机态写,evidence 'ore_reward_detach#ore{k}')→ 未抽中域
-      标记(值不变,现值非 None 才标)→ 奖励应用(金 +N/装备 +件/
-      角色落位 + 3合1 连锁——每级合并后受影响域各落一行;抽中域现值
-      None = 跳该采样写留观察,
-      诚实缺失);缺项路径该点全部写行 evidence 前缀
-      'ore_reward_attach_missing#';
-    - **动作级出参**:全部开成 = applied=True;混合批 =
-      'ore_partial_open_skipped';全部席满跳过 = applied=False
-      'bench_full_no_open';存在缺项∧level 缺读跳点 =
-      'ore_reward_attach_missing_level'(优先于前两条表达具体原因——
-      批内含非席满跳点即非「全部席满跳过」,全跳批亦报此 reason)。
-
-    P1 状态容器原生:bench 工作副本 = BenchView 槽序、deployed =
-    行域下标派生表;整表写 = bench_view_of_working 直构(原
-    ``_bench_view_keep_items`` 占位件保留补丁随换形口停用自然消失——
-    工作表元素即状态容器 BenchSlot,占位件 kind 原样保留,零降级路径)。
-    合并升星触发发放:角色奖励分支级联采集升星事实,整批全部写毕后收尾
-    发火(引擎 A 内嵌发火会被后续点整表写覆盖;触发分支 best-effort 不
-    阻塞上报主链)。
-    晶矿开启计数与战技点契约触发发放:整批奖励写毕后 ``opened`` 经
-    ``record_ore_open`` 唯一入口入账,再尾部触发检查(check_env_ore_open_
-    grants;计数先入账后检查,窗序 = 矿奖励 → 计数 → 触发分支;
-    opened == 0 早退路径零计数零触发——分支清单详见模块头)。策略卡晶矿
-    开启触发发放条目同尾部独立调用块(契约条目后;开成点色档列消费,持卡
-    掷点授予矿,check_strategy_ore_open_effects,窗序 = 契约分支后)。
+    """点晶矿上报(逐点顺序推演 + 随机态逐步写;推演全表见模块头)。
+    - 整批拒(零写):spheres 未观察/载荷无交集/bench 未观察('bench_unobserved'——席满守卫与角色落点均不可判)。level 缺读不整批拒:附着命中不需 level,level 门只在缺项兜底路径点级(见逐点守卫)。
+    - 逐点守卫:该点时备战席无空位 → 该晶矿留在 spheres、不采样(满栏点击无效;前点奖励耗席累计判);缺项需兜底掷 ∧ level 缺读 → 同族跳过不采(矿留 spheres 不摘零写,证据通道 = reason 'ore_reward_attach_missing_level';下帧挂接入口补生成后再点)。
+    - 写序(每点):spheres 摘除 → 附着键移除(命中路径,随摘除同点随机态写,evidence 'ore_reward_detach#ore{k}')→ 未抽中域标记(值不变,现值非 None 才标)→ 奖励应用(金 +N/装备 +件/角色落位 + 3合1 连锁——每级合并后受影响域各落一行;抽中域现值 None = 跳该采样写留观察);缺项路径该点全部写行 evidence 前缀 'ore_reward_attach_missing#'。
+    - 动作级出参:全部开成 = applied=True;混合批 = 'ore_partial_open_skipped';全部席满跳过 = applied=False 'bench_full_no_open';存在缺项∧level 缺读跳点 = 'ore_reward_attach_missing_level'(优先于前两条表达具体原因;全跳批亦报此 reason)。
+    bench 工作副本 = BenchView 槽序、deployed = 行域下标派生表;整表写 = bench_view_of_working 直构(工作表元素即状态容器 BenchSlot,占位件 kind 原样保留)。
+    合并升星触发发放:角色奖励分支级联采集升星事实,整批全部写毕后收尾发火(引擎内嵌发火会被后续点整表写覆盖;触发分支 best-effort 不阻塞上报主链)。
+    晶矿开启计数与触发发放:整批奖励写毕后 ``opened`` 经 ``record_ore_open`` 唯一入口入账,再尾部触发检查(窗序 = 矿奖励 → 计数 → 触发分支;opened == 0 早退路径零计数零触发);策略卡晶矿开启触发发放条目同尾部独立调用块(详见模块头分支清单)。
     """
     _validate_sig(sig, ('logic_action',))
     from sr_od.application.currency_war.kernel.cw_action_report import (
@@ -138,9 +73,7 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
     orig_bench = gs.bench.value
     if orig_bench is None:
         return LogicOutcome(applied=False, reason='bench_unobserved')
-    # level 不再整批拒(语义收窄,详设 ore-click-consume §1):附着兑现
-    # 不需 level,原 'level_unread' 守卫随采样停用——缺项兜底路径的
-    # level 门下沉到点级(见循环内 missing_level 跳点)
+    # level 缺读不整批拒:附着兑现不需 level,只有缺项兜底路径要 level(点级跳点,见循环内 missing_level)
     level = gs.level.value
 
     # 载荷 ∩ 现值,按载荷序保序去重(同坐标重复点 = 单点)
@@ -188,9 +121,7 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
             skipped += 1
             continue   # 席满即该点无效:晶矿留在 spheres,不摘不采
 
-        # —— 奖励来源 = ore_rewards 附着值兑现(掷骰已前移到生成侧)——
-        # 键制 'x,y' 与挂接入口 cw_ore_channel 同格(接口契约见 cw_game_state
-        # ore_rewards 字段注释)
+        # —— 奖励来源 = ore_rewards 附着值兑现(掷骰已前移到生成侧);键制 'x,y' 与挂接入口 cw_ore_channel 同格——
         attach_key = f'{xy[0]},{xy[1]}'
         attached = (gs.ore_rewards.value or {}).get(attach_key)
         if attached is not None:
@@ -253,9 +184,8 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
                         f'{ev_prefix}proj_ore_reward_equip#ore{k}')
                 written.add('equips')
         else:
-            # 角色奖励:落备战席首空槽 → 3合1 连锁(每级合并后受影响域
-            # 各落一行)。bench 整表写
-            # = 工作槽表直构(占位件 kind 原样保留,见函数头 P1 申报)
+            # 角色奖励:落备战席首空槽 → 3合1 连锁(每级合并后受影响域各落一行);
+            # bench 整表写 = 工作槽表直构(占位件 kind 原样保留)
             bench_place(work_bench, BenchSlot(
                 kind='unit', unit=Unit(char_id=reward.char_id,
                                        star=reward.char_star)))
@@ -269,8 +199,7 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
             def on_step(_k: int = k,
                         _written: set[str] = written,
                         _evp: str = ev_prefix) -> None:
-                # 默认参数绑定本点序/本点登记集/本点前缀(B023:回调内聚
-                # 合同步调用,绑定义为调用刻值,防循环变量晚绑隐患)
+                # 默认参数绑定本点序/本点登记集/本点前缀(绑定义为调用刻值,防循环变量晚绑隐患)
                 nonlocal merge_no, last_bs, last_ds
                 merge_no += 1
                 ev = f'{_evp}proj_ore_merge#{merge_no}#ore{_k}'
@@ -300,11 +229,8 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
                             f'{ev_prefix}proj_ore_mark_deployed#ore{k}')
                     written.add('deployed')
 
-    # —— 合并升星触发发放分支(整批级联写毕后收尾发火:引擎 A 内嵌发火会被
-    #    后续点的 bench 整表写覆盖,故采集在级联、发火在顶层全部写毕后;
-    #    sig 沿动作分支 _grp_sig 口径。best-effort:触发分支异常不阻塞上报
-    #    主链,沿 buy_card on_buy 回调分支同纪律。kernel 反向模块级零
-    #    import 契约:函数内惰性取。)——
+    # —— 合并升星触发发放分支(整批级联写毕后收尾发火:引擎内嵌发火会被后续点的 bench 整表写覆盖,
+    #    故采集在级联、发火在全部写毕后;sig 沿动作分支 _grp_sig 口径)。best-effort:异常不阻塞上报主链。——
     if merge_facts:
         try:
             from sr_od.application.currency_war.kernel.cw_env_grants import (
@@ -314,11 +240,9 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
         except Exception as e:  # noqa: BLE001  触发分支失败不阻塞(留 log)
             log.warning(f'[cw-ore] 合并升星触发发放分支失败(不阻塞):'
                         f'{merge_facts} {e}')
-        # —— 策略卡合成触发发放条目(「合成2星2费角色时获得砂金」族,
-        #    注册表 = STRATEGY_MERGE_GRANTS):事件源 = 本函数既有
-        #    merge_facts 采集复用,判据 = 产物星级+费用双匹配。函数内
-        #    自门 sim 装配(live 零写);与上方条目独立 try 互不短路。
-        #    best-effort:发放分支异常不阻塞上报主链(上方条目同纪律)。——
+        # —— 策略卡合成触发发放条目(「合成2星2费角色时获得砂金」族,注册表 = STRATEGY_MERGE_GRANTS):
+        #    事件源 = 本函数既有 merge_facts 采集复用,判据 = 产物星级+费用双匹配;函数内自门 sim 装配
+        #    (live 零写),与上方条目独立 try 互不短路。best-effort:发放分支异常不阻塞上报主链。——
         try:
             from sr_od.application.currency_war.kernel.cw_gain_chain import (
                 check_strategy_merge_grants,
@@ -328,21 +252,15 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
             log.warning(f'[cw-ore] 策略卡合成发放分支失败(不阻塞):'
                         f'{merge_facts} {e}')
 
-    # —— 晶矿开启计数分支 + 环境条件发放分支(整批奖励写毕后收尾:窗序
-    #    确定 = 矿奖励写(含合并升星触发分支)→ 计数入账 → 战技点契约
-    #    触发分支 → 策略卡开启触发分支;计数先入账后检查,检查时计数现值
-    #    含本批。「点开才计数」:opened 只计开成点,席满/缺项∧level 缺读
-    #    跳点不入账;opened == 0 早退路径零计数零触发)——
+    # —— 晶矿开启计数分支 + 环境条件发放分支(整批奖励写毕后收尾,窗序 = 矿奖励写(含合并升星触发分支)
+    #    → 计数入账 → 战技点契约触发分支 → 策略卡开启触发分支;计数先入账后检查,检查时计数现值含本批)。
+    #    「点开才计数」:opened 只计开成点,席满/缺项∧level 缺读跳点不入账;opened == 0 早退零计数零触发。——
     if opened:
         gs.effects.record_ore_open(opened)
         check_env_ore_open_grants(gs, _grp_sig)
-        # —— 策略卡晶矿开启触发发放条目(「开启晶矿时」族,黄晶矿工 id
-        #    302101 首例,注册表 = STRATEGY_ORE_OPEN_EFFECTS):逐开掷
-        #    低一档条目 + 授予矿状态副本写;live 同口掷 = 预测写(观察覆盖自愈),
-        #    sim = 状态副本真值。函数内自门持卡交集(未持卡零写零流键消耗);
-        #    与契约条目独立 try 互不短路。best-effort:发放分支异常不阻塞
-        #    上报主链(合并升星触发分支同纪律)。kernel 反向模块级零
-        #    import 契约:函数内惰性取。——
+        # —— 策略卡晶矿开启触发发放条目(「开启晶矿时」族,注册表 = STRATEGY_ORE_OPEN_EFFECTS):逐开掷
+        #    低一档条目 + 授予矿状态副本写;live 同口掷 = 预测写(观察覆盖自愈),sim = 状态副本真值;
+        #    自门持卡交集(未持卡零写零流键消耗),与契约条目独立 try 互不短路。best-effort 不阻塞上报主链。——
         try:
             from sr_od.application.currency_war.kernel.cw_gain_chain import (
                 check_strategy_ore_open_effects,
@@ -354,9 +272,8 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
                         f'{e}')
 
     if opened == 0:
-        # 批内含缺项∧level 缺读跳点即非「全部席满跳过」——具体原因
-        # reason 优先于 bench_full_no_open 表达(详设 ore-click-consume
-        #:reason 是零写跳过的唯一可断言通道)
+        # 批内含缺项∧level 缺读跳点即非「全部席满跳过」:reason 优先于 bench_full_no_open 表达具体原因
+        # (reason 是零写跳过的唯一可断言通道)
         if missing_level:
             return LogicOutcome(applied=False, reason=_MISSING_LEVEL_REASON)
         return LogicOutcome(applied=False, reason='bench_full_no_open')

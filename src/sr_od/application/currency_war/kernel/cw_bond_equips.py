@@ -1,31 +1,7 @@
-"""货币战争 羁绊口径单一源(判断层,手维护)。
-
-**board 口径的 per-unit 标签函数**——各消费方共用本函数,规则同源(一个函数):
-
-- 羁绊计数:``_recount_board``(本模块;board 的唯一算法);
-- 资格判定与部署搜索:``cw_faction_callbacks``、``strategies/impl/mandate_v1/deploy_search.py``。
-
-口径分层(sim-wiring.md「羁绊口径分层」节):
-
-- **L1 纯羁绊全集**:factions + schools + independent(三类都从角色注册表直取);
-- **L2 装备羁绊贡献(雏形,本模块落地)**:**星徽 = 额外增加一个羁绊**
-  (add-if-absent;装备者已拥有该羁绊时不重复计数,用户口述裁定)/
-  欢愉卡带与星核猎手卡带 = **计数 +1**
-  (无条件,可双计)——装备授予的羁绊计入羁绊计数(缺计会让带星徽的
-  对局档位系统性低估)。例外:只数三星的羁绊上星徽带来的成员要穿着者
-  自己到 3 星才计数(实机口径:千星商会星徽戴在非 3 星单位上,面板人数
-  与激活计数都不含它;过滤见 ``badge_sole_bonds`` + ``_star3_badge_gate``);
-- L3 全战力(装备 props 强度/投资环境/档位效果数值)**不在本模块**,
-  归 win_model 迭代(分层裁决)。
-
-**激活计数**——判「激活到第几档」的唯一算法,和面板人数是两件事:面板人数按上场
-人数数(本模块 ``_recount_board``);激活计数拿去对照羁绊注册表的档位
-(``Trait.tiers``)。只数三星的羁绊(注册表 ``count_mode`` = STAR3,千星商会)要两道门
-都过才算激活:星级门在 ``_credit_by_star``,上场人数的门在 ``_star3_active``(由 ``_gated``
-调);恰好型的羁绊(``count_mode`` = EXACT,少女乐队)档位要计数等于档位才亮,判在
-``achieved_tiers`` 调的 ``_tier_lit``。调用方一律调对外的这几个函数,不自己判。
-规则的依据(官方攻略广场记录里游戏自己写的逐层激活标记,加实机画面)见
-``docs/game/currency_war/research/bond_traits.md``。
+"""货币战争 羁绊口径单一源:单位羁绊标签、board 羁绊计数、激活计数的唯一算法;调用方一律调本模块对外函数,不自己判。
+单位标签 = 出身全集(factions+schools+independent)+装备贡献:星徽 = 额外增加一个羁绊(add-if-absent,已有不重复计数),
+卡带(欢愉/星核猎手系)= 计数 +1(无条件,可双计);只数三星的羁绊(千星商会)上星徽成员要穿着者自己 3 星才计入。
+激活计数(对照注册表档位)与面板人数(按上场人数数)是两回事。规则依据见 docs/game/currency_war/research/bond_traits.md。
 """
 from __future__ import annotations
 
@@ -46,8 +22,7 @@ from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 if TYPE_CHECKING:
     from sr_od.application.currency_war.data.cw_traits_data import Trait
 
-# 星徽:「装备者加入【X】羁绊。」(装备注册表 22 张星徽 desc 统一句式,
-# cw_equipment_data.py:102-123;数据层 plaza API 溯源)
+# 星徽:「装备者加入【X】羁绊。」——装备注册表星徽 desc 统一句式(数据层 plaza API 溯源)。
 _RX_BADGE = re.compile(r'加入【(.+?)】羁绊')
 # 骇客卡带:「装备者加入「X」羁绊,若…已是…成员,则…计数+1」(欢愉卡带系)
 _RX_TAPE = re.compile(r'加入「(.+?)」羁绊')
@@ -56,11 +31,8 @@ _RX_TAPE_COUNT = re.compile(r'「(.+?)」羁绊计数\+1')
 
 
 def _parse_badge(eq) -> tuple[str, ...]:
-    """星徽的羁绊贡献 → (羁绊名) 或 ()。
-
-    **语义(用户口述裁定,最高权威)**:星徽 = 给装备者**额外增加一个羁绊**
-    ——只把没有该羁绊的单位变成成员;装备者已是该羁绊成员时**不重复计数**
-    (≠ 卡带的「计数+1」)。unit_bond_tags 按 add-if-absent 消费本表。
+    """星徽的羁绊贡献 → (羁绊名) 或 ():星徽 = 给装备者额外增加一个羁绊(add-if-absent),
+    装备者已是该羁绊成员时不重复计数(≠ 卡带的「计数+1」)。
     """
     if eq is None or eq.category != CAT_STAR_BADGE:
         return ()
@@ -69,12 +41,8 @@ def _parse_badge(eq) -> tuple[str, ...]:
 
 
 def _parse_tape(eq) -> tuple[str, ...]:
-    """骇客卡带的羁绊贡献 → (羁绊名) 或 ()。
-
-    两系卡带都是**无条件计数 +1**(可双计,区别于星徽):
-    - 欢愉卡带系「加入…若已是成员,则计数+1」——净效果无条件 +1
-      (非成员:加入即 +1;已是成员:条款保证仍 +1);
-    - 星核猎手卡带系「计数+1」直接无条件。
+    """骇客卡带的羁绊贡献 → (羁绊名) 或 ():两系卡带都是无条件计数 +1(可双计,区别于星徽)。
+    欢愉卡带系「加入…若已是成员,则计数+1」净效果仍是无条件 +1;星核猎手卡带系「计数+1」直接无条件。
     """
     if eq is None or eq.category != CAT_HACKER_MOD:
         return ()
@@ -88,10 +56,8 @@ def _parse_tape(eq) -> tuple[str, ...]:
 
 
 def _parse_grants(eq) -> tuple[str, ...]:
-    """单件装备的羁绊贡献解析(星徽+卡带并集)→ (羁绊名, ...)。
-
-    仅作查询面兼容(equip_bond_grants 消费);计数语义的分流
-    (星徽 add-if-absent / 卡带无条件+1)在 unit_bond_tags 内按类别表执行。
+    """单件装备的羁绊贡献解析(星徽+卡带并集)→ (羁绊名, ...)。仅作查询面兼容(equip_bond_grants 消费);
+    计数语义分流(星徽 add-if-absent / 卡带无条件+1)在 :func:`unit_bond_tags` 内按类别表执行。
     """
     return _parse_badge(eq) or _parse_tape(eq)
 
@@ -116,19 +82,9 @@ def equip_bond_grants(equip_name: str) -> tuple[str, ...]:
 
 
 def unit_bond_tags(bc) -> tuple[str, ...]:
-    """一个已上阵单位的羁绊标签**多集**(L1 全集 + L2 装备贡献)。
-
-    - 角色:CHARACTERS 注册表 factions + schools + independent 全集;
-    - 装备分两类语义(用户口述裁定,最高权威):
-      * **星徽 = 额外增加一个羁绊**(add-if-absent):只把没有该羁绊的
-        单位变成成员;装备者已拥有该羁绊(自报或其他装备已授)时**不重复计数**;
-      * **卡带(欢愉/星核猎手系)= 计数 +1**(无条件,可双计:成员佩戴者
-        对该羁绊贡献 2 = 自身 1 + 卡 1);
-    - 身份未知(char_id 空/'?'/不在注册表)→ **空元组**:该单位对任何羁绊
-      零贡献(``_recount_board`` 不计它,也不回退别的字段)。
-
-    duck-typed:凡带 char_id/equips 属性(Unit 或
-    SimpleNamespace shim)皆可——实机/sim/检查三侧同函数。
+    """一个已上阵单位的羁绊标签**多集**:出身全集(factions+schools+independent)+装备贡献。
+    星徽 = 额外增加一个羁绊(add-if-absent,已有不重复计数);卡带 = 计数 +1(无条件,可双计);
+    身份未知(char_id 空/'?'/不在注册表)→ 空元组,该单位对任何羁绊零贡献。duck-typed:带 char_id/equips 属性皆可。
     """
     cid = getattr(bc, 'char_id', '') or ''
     if not cid or cid == '?':
@@ -141,9 +97,8 @@ def unit_bond_tags(bc) -> tuple[str, ...]:
         tags.append(ch.independent)
     seen = set(tags)
     equips = list(getattr(bc, 'equips', None) or [])
-    # 两遍法(幂等性):第一遍收齐全部门卡带授予集 T̄——星徽的「已有不重复」
-    # 以终局成员身份为准,与装备穿戴顺序无关(「卡带X+星徽X」无论先后均计 1);
-    # 第二遍星徽判 x∉seen∪T̄、卡带无条件 +1(可双计,不查 seen)。
+    # 两遍法保证与装备穿戴顺序无关:先收齐全部卡带授予集,星徽的「已有不重复」以终局成员身份判定
+    # (「卡带X+星徽X」无论先后均计 1);第二遍星徽判不在出身∪卡带集中才加,卡带无条件 +1(可双计,不查 seen)。
     tape_grants = {b for eq in equips for b in _TAPE_BOND_GRANTS.get(eq, ())}
     for eq in equips:
         for b in _TAPE_BOND_GRANTS.get(eq, ()):
@@ -156,13 +111,8 @@ def unit_bond_tags(bc) -> tuple[str, ...]:
 
 
 def badge_sole_bonds(bc) -> frozenset[str]:
-    """星徽**独占**带来的羁绊:出身没有、卡带也没有、由星徽补进来的成员资格
-    (与 :func:`unit_bond_tags` 的 add-if-absent 同口径,同一羁绊多件星徽仍算一员)。
-
-    只数三星的羁绊(``counts_star3_only``)的计数方拿它做星级门:星徽带来的成员
-    要穿着者自己到 3 星才计数——实机口径:千星商会星徽戴在非 3 星单位上,面板
-    人数与激活计数都不含它。出身成员没有这道门(任意星级都算人数,面板实测
-    1 星的千星商会成员照计)。
+    """星徽**独占**带来的羁绊:出身没有、卡带也没有、由星徽补进来的成员资格(同一羁绊多件星徽仍算一员)。
+    只数三星的羁绊的计数方拿它做星级门:星徽成员要穿着者自己 3 星才计数;出身成员没有这道门(任意星级都算人数)。
     """
     cid = getattr(bc, 'char_id', '') or ''
     if not cid or cid == '?':
@@ -191,31 +141,13 @@ def _star3_badge_gate(tags: Sequence[str], badge_sole: frozenset[str],
         if not (t in badge_sole and counts_star3_only(t) and not _star_counts(star)))
 
 
-# ============================================================
-# 羁绊计数(board)
-# _recount_board:构建于本模块 unit_bond_tags 之上,board 的唯一算法。
-# ============================================================
+# ===== 羁绊计数(board)=====
 
 
 def _recount_board(deployed: list) -> dict[str, int]:
-    """上阵单位的羁绊计数(board 的唯一算法,读时现算)。
-
-    输入 = **不截断的平铺列表**:前排单位 + 后排单位的全子表
-    (``cw_game_state.deployed_rows_of_view`` 返回的两段拼起来)。后排第 7–9
-    格的单位必须在表里——传定长 10 格工作表(``deployed_indexed_of_view``)
-    会把它们截掉,计数随之偏少。空表或 None → ``{}``,表内的空槽(None)跳过。
-
-    口径:
-
-    - 单位标签 = :func:`unit_bond_tags`(出身羁绊 + 装备授予的羁绊);
-    - **按上场人数数,不看星级**:单位身上有一个标签就为它计 1。计数是画面
-      面板上的数字——实测 1 星的千星商会成员在场,面板写「千星商会 1」。
-      羁绊注册表的 ``count_mode`` 讲的是激活几档(千星商会每位 3 星成员激活
-      一档),不是面板上的数字,本函数不读它;激活到第几档见本模块的激活计数;
-    - **星徽星级门**:只数三星的羁绊上,星徽独占带来的成员要穿着者自己 3 星
-      才计(见 :func:`badge_sole_bonds`);
-    - **未知身份的单位不计**(char_id 空 / '?' / 不在注册表 → 零贡献),
-      同表其余单位照计。
+    """上阵单位的羁绊计数(board 的唯一算法,读时现算;按上场人数数,不看星级)。
+    输入 = 不截断的平铺列表(前排+后排全子表拼起)——传定长 10 格工作表会把后排第 7–9 格截掉,计数偏少;
+    空表/None → {} ,空槽跳过;星徽独占成员过星级门;未知身份单位不计,其余照计。本函数不读 count_mode(那是激活档位口径)。
     """
     out: dict[str, int] = {}
     for d in (deployed or []):
@@ -228,21 +160,15 @@ def _recount_board(deployed: list) -> dict[str, int]:
     return out
 
 
-# ============================================================
-# 激活计数
-# 「激活到第几档」的唯一算法,与面板人数(_recount_board)分开:面板人数按上场
-# 人数数;激活计数拿去对照羁绊注册表的档位。规则都收在本段,调用方不自己判。
-# 依据见 docs/game/currency_war/research/bond_traits.md。
-# ============================================================
+# ===== 激活计数 =====
 
 #: 羁绊注册表 ``Trait.count_mode`` 的值:激活计数只数 3 星的单位(千星商会)。
 COUNT_MODE_STAR3 = 'STAR3'
 #: 羁绊注册表 ``Trait.count_mode`` 的值:档位要激活计数恰好等于档位才亮(少女乐队)。
 COUNT_MODE_EXACT = 'EXACT'
-#: 只数三星的羁绊算激活所需的最少上场单位数(带该羁绊标签的单位;星徽带来的
-#: 成员要穿着者自己 3 星才计入,见 :func:`badge_sole_bonds`)。
-#: 官方攻略广场记录里,场上只有 1 个千星商会单位的阵容阶段游戏都没有把它算作
-#: 激活,3 星的也不例外(bond_traits.md §3.2)。
+#: 只数三星的羁绊过激活门所需的最少上场单位数(带该羁绊标签的单位;星徽带来的成员
+#: 要穿着者自己 3 星才计入,见 :func:`badge_sole_bonds`)。
+#: 依据 = 官方攻略广场记录:场上只有 1 个千星商会单位(3 星也一样)游戏不算激活(bond_traits.md §3.2)。
 STAR3_ACTIVE_HEAD = 2
 
 
@@ -259,10 +185,8 @@ def _star_counts(star: object) -> bool:
 
 
 def _credit_by_star(tags: Sequence[str], star: object) -> dict[str, int]:
-    """一份标签过了星级门以后各计几(星级门只在这里设)。
-
-    标签属于只数三星的羁绊时,星级够 3 星才计,否则不计;其余羁绊每个标签计 1
-    (卡带的「计数 +1」在标签里多出现一次,自然多计 1)。
+    """一份标签过了星级门以后各计几(星级门只在这里设):只数三星的羁绊要星级够 3 星才计,否则不计;
+    其余羁绊每标签计 1(卡带的「计数 +1」在标签里多出现一次,自然多计 1)。
     """
     ok = _star_counts(star)
     out: dict[str, int] = {}
@@ -289,14 +213,9 @@ def _gated(level: Mapping[str, int], head: Mapping[str, int]) -> dict[str, int]:
 def recount_activation_tagged(
     tagged: Iterable[tuple[Sequence[str], object]],
 ) -> dict[str, int]:
-    """各羁绊的激活计数:输入一串 (标签, 星级),每个元素是一个单位。
-
-    激活计数是拿去对照注册表档位(``Trait.tiers``)的数。人数型羁绊 = 带标签的单位数
-    (与面板人数相同);只数三星的羁绊 = 其中 3 星的单位数,且带标签的单位不到
-    ``STAR3_ACTIVE_HEAD`` 个时记 0。没有带标签单位的羁绊不出现在结果里(取值按 0)。
-
-    带标签的单位数按单位数,不按标签出现次数(卡带的「计数 +1」不多算一个单位);
-    它只用来过只数三星的羁绊那道上场人数的门。
+    """各羁绊的激活计数:输入一串 (标签, 星级),每个元素是一个单位;计数拿去对照注册表档位(``Trait.tiers``)。
+    人数型羁绊 = 带标签的单位数;只数三星的羁绊 = 其中 3 星的单位数,且带标签单位不足 ``STAR3_ACTIVE_HEAD`` 记 0;
+    人数按单位数不按标签出现次数(卡带「计数+1」不多算单位)。没有带标签单位的羁绊不出现在结果里(取值按 0)。
     """
     level: dict[str, int] = {}
     head: dict[str, int] = {}
@@ -309,13 +228,9 @@ def recount_activation_tagged(
 
 
 def recount_activation(units: Iterable) -> dict[str, int]:
-    """各羁绊的激活计数,读时现算:对每个单位取 (``unit_bond_tags``, 星级) 交给
-    :func:`recount_activation_tagged`。
-
-    输入与 ``_recount_board`` 相同:不截断的平铺列表(前排单位 + 后排单位),空槽
-    (None)跳过;单位没有星级属性时按星级缺失处理(对只数三星的羁绊不计)。
-    人数门统计的是过了星徽星级门(:func:`_star3_badge_gate`)以后的标签——
-    星徽带来的非 3 星成员不算成员,也不进 ``STAR3_ACTIVE_HEAD`` 的人数门。
+    """各羁绊的激活计数,读时现算:对每个单位取 (``unit_bond_tags``, 星级) 交给 :func:`recount_activation_tagged`。
+    输入与 ``_recount_board`` 相同:不截断的平铺列表(前排+后排),空槽跳过;无星级属性按缺失处理(只数三星不计)。
+    人数门统计过星徽星级门后的标签——星徽带来的非 3 星成员不算成员,也不进 ``STAR3_ACTIVE_HEAD`` 人数门。
     """
 
     def _tagged():
@@ -337,11 +252,8 @@ def _tier_lit(faction: Trait, tier: int, count: int) -> bool:
 
 
 def achieved_tiers(tag: str, count: int) -> int:
-    """激活到第几档:亮着的档里序号最大的一档是第几档(从 1 数);一档没亮 = 0,
-    不在注册表的羁绊 = 0。
-
-    人数型和只数三星的羁绊亮着的档是连着的,这个数也就是亮了几档;恰好型的羁绊
-    (少女乐队)只有一档亮,这个数是那一档的序号(4 个人 = 第 2 档)。
+    """激活到第几档:亮着的档里序号最大的一档(从 1 数);一档没亮 = 0,不在注册表 = 0。
+    人数型和只数三星的羁绊亮着的档是连着的,这个数 = 亮了几档;恰好型(少女乐队)只有一档亮,这个数 = 那一档序号(4 人 = 第 2 档)。
     """
     faction = trait_by_name.get(tag)
     if faction is None:
@@ -354,11 +266,8 @@ def achieved_tiers(tag: str, count: int) -> int:
 
 
 def count_activated_bonds(units: Iterable) -> int:
-    """已激活的羁绊个数(输入同 :func:`recount_activation`)。
-
-    激活 = 激活到第 1 档以上;不在注册表、或没有档位的羁绊不算。只数三星的羁绊
-    (千星商会)带标签的单位够了 ``STAR3_ACTIVE_HEAD``、其中却没有 3 星时一档不亮,
-    不算激活——实机画面上这种场面那一行的档位是暗的(bond_traits.md §3.2)。
+    """已激活的羁绊个数(输入同 :func:`recount_activation`):激活 = 激活到第 1 档以上;不在注册表或无档位不算。
+    只数三星的羁绊带标签单位够 ``STAR3_ACTIVE_HEAD``、其中无 3 星时一档不亮,不算激活(实机画面该行档位暗;bond_traits.md §3.2)。
     """
     return sum(1 for tag, n in recount_activation(units).items()
                if achieved_tiers(tag, n) > 0)

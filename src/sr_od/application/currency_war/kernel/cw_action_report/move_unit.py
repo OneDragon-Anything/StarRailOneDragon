@@ -1,23 +1,13 @@
 """货币战争动作上报:统一拖动(report_action_move_unit_param)。
-
-动作上报函数族拆分件(每动作一文件;族规约与解析入口 = 包
-``cw_action_report.__init__`` docstring)。状态容器、写入口与观察写
-端留在 ``kernel/cw_game_state``,本包 → 状态容器单向依赖。
-语义权威版本 = 函数 docstring。
-
-统一拖动(部署统一批,用户指令 2026-10-30):四元组全域移动,
-字段写侧按「源域 × 目标域 × 目标槽占用态」写分支(推演矩阵正本 =
-skills/sr-od-dev-currency-war/references/flow/action-op.md §2 统一动作清单「MoveUnit」行):
+动作上报函数族拆分件(每动作一文件;族规约与解析入口 = 包 ``cw_action_report.__init__`` docstring);状态容器、写入口与观察写端留在 ``kernel/cw_game_state``,本包 → 状态容器单向依赖。
+统一拖动:四元组全域移动,字段写侧按「源域 × 目标域 × 目标槽占用态」写分支:
 - bench→场上空槽 = 直落(锁校验 + 银狼变换窗 + 开拓者形态);
 - bench→场上被占槽 = 交换(被占者回 bench 源槽;锁校验辖上场者);
-- 场上→场上 = 纯换位(目标被占 = 场上互换;**无锁无变换**);
+- 场上→场上 = 纯换位(目标被占 = 场上互换;无锁无变换);
 - 场上→bench 空槽 = 下场(开拓者保守归一);
-- 场上→bench 被占槽 = 交换(被挤出 bench 件上 field——**锁校验辖
-  此新上场件**);
+- 场上→bench 被占槽 = 交换(被挤出 bench 件上 field——锁校验辖此新上场件);
 - bench→bench = 席内挪位。
-锁校验辖「新单位入场上」全形态;变换窗只 bench→上场触发;开拓者
-按目标排定形态、下场取保守归一(原样保留场上形态名 = 不变换即
-保守,现行 deploy_move/swap_deploy 同款边界申报)。
+锁校验辖「新单位入场上」全形态;变换窗只 bench→上场触发;开拓者按目标排定形态、下场取保守归一(原样保留场上形态名 = 不变换即保守)。
 """
 
 from __future__ import annotations
@@ -32,10 +22,6 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 )
 
 #: 变换窗触发单位(银狼LV.999,3★):拖上场变下一费用档 1★
-#: (正本 = skill strategy/24_deploy_segment.md;名单与星级 = 定案口径,机制单一源 =
-#: docs/game/currency_war/research/equipment_mechanics.md §7「银狼 2 星升费」;
-#: 常量宿主原 = deploy_move 上报模块,随其戊批纳入统一管理删除迁入——
-#: 现役唯一消费者 = 本模块上场分支)。
 _TRANSFORM_CHAR_ID: str = '银狼LV.999'
 _TRANSFORM_STAR: int = 3
 _TRANSFORMED_STAR: int = 1
@@ -64,18 +50,9 @@ def _slot_of(bench_slots: list, front_slots: list, back_slots: list,
 
 def report_action_move_unit_param(gs: GameState, param: Any,
                                   sig: ChannelSig) -> LogicOutcome:
-    """统一拖动上报:四元组载荷按推演矩阵写 bench/deployed 两状态容器
-    (一次写 = 一次完整语义变更,两域各单字段整值替换)。
-
-    拖拽语义 = 游戏规则:目标槽空 = 放置,有角色 = 交换——执行层
-    零判效,本函数按同一规则推演字段写;源槽空/域外/槽越界/expect
-    失配 = applied=False 零写(陈旧提案)。上场分支(scr=bench ∧
-    dst=场上,含交换挤出形态)带三守卫:唯一性键(上场者与场上现存
-    无同名,``board_unique_key``)/ 上场锁(``deploy_lock_block_
-    reason``)/ 银狼变换窗(落场写下一费用档 1★ + 档行 + 级联,与
-    旧 deploy_move 上报同核,随其戊批纳入统一管理并入本核)。场上→场上纯换位与
-    下场/席内挪位无锁无变换。
-
+    """统一拖动上报:四元组载荷按推演矩阵写 bench/deployed 两状态容器(一次写 = 一次完整语义变更,两域各单字段整值替换)。
+    拖拽语义 = 游戏规则:目标槽空 = 放置,有角色 = 交换——执行层零判效,本函数按同一规则推演字段写;源槽空/域外/槽越界/expect 失配 = applied=False 零写(陈旧提案)。
+    上场分支(scr=bench ∧ dst=场上,含交换挤出形态)带三守卫:唯一性键(``board_unique_key``)/ 上场锁(``deploy_lock_block_reason``)/ 银狼变换窗(落场写下一费用档 1★ + 档行 + 级联)。场上→场上纯换位与下场/席内挪位无锁无变换。
     bench/deployed 写后不必写羁绊计数:``GameState.board`` 读时按上阵行现算(禁手写)。
     """
     _validate_sig(sig, ('logic_action',))
@@ -173,8 +150,7 @@ def report_action_move_unit_param(gs: GameState, param: Any,
         occupier_unit = raw_dst
     if occupier_unit is not None and src_domain == 'bench' \
             and not (getattr(occupier_unit, 'char_id', '') or ''):
-        # 场上目标为未知身份件(char_id 空):差分执行器禁挤未知件
-        # (禁挤未知件口径,与差分执行器同源),上报侧同款 fail-closed。
+        # 场上目标为未知身份件(char_id 空):禁挤(与差分执行器同口径),上报侧 fail-closed
         return LogicOutcome(
             applied=False,
             reason=f'dst_unknown_unit:{dst_domain}{param.dst_slot}')

@@ -1,25 +1,7 @@
-"""货币战争 词缀吃怕表注册表(逐线 × 词缀;判据正本 = skill strategy/12_line_and_intention.md §1.1,下文「正本」同指)。
-
-结构 = ``{线名: {词缀注册名: AffixStance}}``;键名空间 =
-data/affix_effects_data 的 ``AFFIX_EFFECTS`` 注册名(52 词缀,运行时采集
-入库的官方名)。俗称(怪物提速/满愿)不入死键——见 :data:`AFFIX_ALIASES_PENDING`
-(俗称→注册名映射待实机采集归位,采集前不猜键)。
-
-数据源 = docs/game/currency_war/research/final_comps/ 各篇 counter 节
-(逐线攻略实证;**直接记载 > 类间概括 > 机制推定**三级证据序,本表只收
-直接记载)。登记分两批落地:批 1 = 注册表结构 + 万敌行;批 2 =
-其余 11 已审线扩行 + 未登记线兜底层(方向保守:只给怕不给吃)。
-
-同词缀方向逐线相反是本表存在理由(设计原则「词缀吃怕是阵容
-特定知识」):正当防卫对万敌 +900、其余登记线均怕(−150,列车系 A/B
-两套亦怕正当防卫);列车同行·反震另吃受击触发族(忍无可忍/同步行动)
-+750(敌方多动=反震燃料;·直伤 B 无吃行)。
-
-万敌无燃料底线(正本 §1.1 独例):开局词缀 ∩ 燃料集 = 空 →
-:data:`cw_line_scales.RESTART_PENALTY`(与重开级同档);燃料集 =
-本表万敌行**正值**词缀名的投影(吃怕表为源,投影派生单一源)。
-「反伤类」= 正当防卫族同义(正本表注:AFFIX_EFFECTS 当前无
-独立「反伤」注册名,万敌篇词条矩阵「强吃…反伤类」的族指即正当防卫本名)。
+"""货币战争 词缀吃怕表注册表(逐线 × 词缀):``{线名: {词缀注册名: AffixStance}}``。
+词缀键必须用 data/affix_effects_data 的 ``AFFIX_EFFECTS`` 注册名;俗称不入死键,
+见 :data:`AFFIX_ALIASES_PENDING`(俗称→注册名映射待实机采集,采集前不猜键——错键 = 分值静默失效)。
+数据源 = docs/game/currency_war/research/final_comps/ 各篇 counter 节(只收直接记载)。
 """
 from __future__ import annotations
 
@@ -39,14 +21,9 @@ from sr_od.application.currency_war.kernel.cw_line_scales import (
 @dataclass(frozen=True)
 class AffixStance:
     """单线单词缀吃怕立场(吃=正/怕=负/重开级=极大负)。
-
     - ``score``:主阶段(成型常态)分值,现行帧消费值;
-    - ``stage_overrides``:双面词条的阶段条件覆写((阶段名, 分值) 序列)。
-      当前唯一双面词条 = 万敌×灼热轰炸(低血期怕 −150/成型后吃 +750,
-      正本 §1.1):低血期判定输入面 = 运行时血量阈值现读(血量占当前
-      上限比例低于阈值即低血期),血量未观察帧不覆写(主阶段分值兜底,
-      fail 方向 = 成型常态);
-    - ``note``:分值依据(攻略篇/设计节号)——手编数据的防漂移基准。
+    - ``stage_overrides``:双面词条的阶段条件覆写((阶段名, 分值) 序列),血量未观察帧不覆写,主阶段分值兜底;
+    - ``note``:分值依据(攻略篇/设计节号)。
     """
 
     score: int
@@ -54,28 +31,25 @@ class AffixStance:
     note: str = ''
 
 
-#: 俗称/别名待采集登记(正本 §1.1「俗称建映射,未采集词条待实机采集
-#: 归位,俗称键不入表」):攻略原话里的俗称在 AFFIX_EFFECTS 无对应注册名,
-#: 禁猜键(错键 = 分值静默失效);实机简报词缀行采集到该词条后,在此建
-#: 俗称→注册名映射并把分值登记进对应线行。
+#: 攻略俗称 → 注册名待采集映射(值 = '' 表示还没采到注册名)。
+#: 俗称禁直接做吃怕表键(错键 = 分值静默失效);实机采到注册名后
+#: 在此填映射,并把分值登记进对应线行。
 AFFIX_ALIASES_PENDING: dict[str, str] = {
-    # 姬子列车吃「怪物提速」(final_jizi_train A 节:「吃忍无可忍/同步行动/
-    # 怪物提速」)——52 词缀表无此名;候选(随从强化/首领强化等敌方提速族)
-    # 语义均不唯一,待实机词缀行 OCR 采到原词再归位。
+    # 姬子列车吃「怪物提速」(final_jizi_train A 节),52 词缀表无此名;
+    # 候选语义均不唯一,待实机词缀行 OCR 采到原词再归位。
     '怪物提速': '',
     # 圣杯类怕「满愿」(final_grail_dual:「遇到满愿一定要刷掉!」)——
     # 52 词缀表无此名,待实机采集。
     '满愿': '',
 }
 
-#: 吃怕表本体(批 2 = 12 已审线全量;长尾 8 线无 counter 记载不登吃行,
-#: 走兜底层)。逐行数据源 = final_comps 各篇 counter 节(原话注释保真)。
+#: 吃怕表本体(数据源 = final_comps 各篇 counter 节)。无 counter 记载的
+#: 线不登行,由兜底层泛化给怕。
 AFFINITY_TABLE: dict[str, dict[str, AffixStance]] = {
     # ===== 万敌单C(批 1 直入;final_wandi_burn 词条矩阵节)=====
     '万敌单C': {
-        # 强吃·顶级:正当防卫(反伤)——「反伤类」族同义注释:当前
-        # AFFIX_EFFECTS 无独立「反伤」注册名,族指即正当防卫本名
-        # (万敌篇「强吃:正当防卫/忍无可忍/应激反应/灼热轰炸/一鼓作气/反伤类」)。
+        # 攻略「强吃…反伤类」的「反伤类」指正当防卫本名(AFFIX_EFFECTS 无独立
+        # 「反伤」注册名)。
         '正当防卫': AffixStance(
             score=AFFIX_STRONG_TOP,
             note='final_wandi_burn 反伤利燃血(debuff=buff 典型);design §2 词缀强吃·顶级档'),
@@ -93,8 +67,7 @@ AFFINITY_TABLE: dict[str, dict[str, AffixStance]] = {
         '一鼓作气': AffixStance(
             score=AFFIX_STRONG_FUEL,
             note='敌方行动增益=受击频率增益=燃血燃料(design §4 万敌行直入清单)'),
-        # 重开级:掉血削上限对燃血是双损(掉血→减上限),机制反例 counter
-        # (选卡克制表 pick_common.AFFIX_COUNTERS_FACTIONS「永久创伤→克燃血」同源)。
+        # 重开级:掉血削上限对燃血是双损(掉血→减上限)。
         '永久创伤': AffixStance(
             score=RESTART_PENALTY,
             note='final_wandi_burn「重开级:永久创伤」;design §2 重开级(排除=极大减分)'),
@@ -116,19 +89,15 @@ AFFINITY_TABLE: dict[str, dict[str, AffixStance]] = {
             score=RESTART_PENALTY, note='final_seele_quantum「重开级」(攻略多帖)'),
         '以人为本': AffixStance(
             score=RESTART_PENALTY, note='final_seele_quantum「重开级」(攻略多帖)'),
-        # 正当防卫「挡不住」二义标待核不登(final_seele_quantum L78「观察:
-        # 正当防卫(攻略:『挡不住』——三星怪也能启动,免死金牌也挡不住)」
-        # ——「挡不住」主语二义(希儿再现挡不住 or 希儿扛不住反伤),直接
-        # 记载语义不可判,待实机核;登记期不猜方向)。
+        # 正当防卫攻略原文「挡不住」主语二义,语义不可判,待实机核,暂不登记
+        # (登记期不猜方向,见 final_seele_quantum L78)。
     },
-    # ===== 命运圣杯红A(圣杯双核心类级 counter;final_grail_dual)=====
-    # 注:双王圣杯(Saber 能量线)属长尾 8 线不登吃行——其能量逃逸怕由
-    # 兜底层大招流轴泛化覆盖(圣杯篇构造机理「能量逃逸(克 Saber 路线)」)。
+    # ===== 命运圣杯红A(final_grail_dual)=====
+    # 注:双王圣杯不登吃行(长尾线),能量逃逸怕由兜底层大招流轴泛化覆盖。
     '命运圣杯红A': {
-        # 「counter 词条:正当防卫/复仇心切/一鼓作气/永久创伤/能量逃逸/满愿
-        #  (遇到满愿一定要刷掉!)/极速制冷/量子熄火」(final_grail_dual L56-57)
-        # + 构造机理「榜样激励(史料级:克高倍率单核)」;满愿俗称待采集不入
-        # (AFFIX_ALIASES_PENDING)。
+        # 「counter 词条:正当防卫/复仇心切/一鼓作气/永久创伤/能量逃逸/满愿/
+        #  极速制冷/量子熄火」+ 构造机理「榜样激励」(final_grail_dual L56-57);
+        # 满愿俗称待采集不入(见 AFFIX_ALIASES_PENDING)。
         '正当防卫': AffixStance(score=FEAR_PENALTY, note='final_grail_dual counter 节'),
         '复仇心切': AffixStance(score=FEAR_PENALTY, note='final_grail_dual counter 节'),
         '一鼓作气': AffixStance(score=FEAR_PENALTY, note='final_grail_dual counter 节'),
@@ -180,8 +149,7 @@ AFFINITY_TABLE: dict[str, dict[str, AffixStance]] = {
     },
     # ===== 龙丹战技点(final_longtail_others 龙丹节)=====
     '龙丹战技点': {
-        # 「开局怕:正当防卫/极速制冷/丢失幸运类词条」(final_longtail_others
-        # L49 攻略原文细节补记)——开局怕(攻略口径);现行消费面为全局
+        # 「开局怕」(final_longtail_others L49,攻略原文细节补记);消费面为全局
         # 线分,延展全局(保守向压分)。
         '正当防卫': AffixStance(score=FEAR_PENALTY, note='final_longtail_others 龙丹节「开局怕」;延展全局(保守向压分)'),
         '极速制冷': AffixStance(score=FEAR_PENALTY, note='final_longtail_others 龙丹节「开局怕」;延展全局(保守向压分)'),
@@ -189,10 +157,9 @@ AFFINITY_TABLE: dict[str, dict[str, AffixStance]] = {
     },
     # ===== 列车同行·反震(A 主体;final_jizi_train A 反震节;批 3 拆分)=====
     '列车同行·反震': {
-        # 「词条:吃忍无可忍/同步行动/怪物提速;怕正当防卫/能量逃逸/时间刺客」
-        # (final_jizi_train L25,A 反震主体形态)——怪物提速俗称待采集
-        # (AFFIX_ALIASES_PENDING);+750=受击触发类燃料档(正本 §1.1 姬子A
-        # 「吃…(+750 受击触发类)」,反震吃敌方多动)。
+        # 「吃忍无可忍/同步行动/怪物提速;怕正当防卫/能量逃逸/时间刺客」
+        # (final_jizi_train L25,A 反震主体形态);怪物提速俗称待采集
+        # (AFFIX_ALIASES_PENDING);+750 = 受击触发类燃料档(反震吃敌方多动)。
         '忍无可忍': AffixStance(
             score=AFFIX_STRONG_FUEL,
             note='final_jizi_train A 节「吃忍无可忍」(受击触发类燃料)'),
@@ -204,47 +171,36 @@ AFFINITY_TABLE: dict[str, dict[str, AffixStance]] = {
             score=FEAR_PENALTY,
             note='final_jizi_train §6 脆弱点「能量逃逸(150 能量大招受能量逃逸影响)」(史料级)'),
         '时间刺客': AffixStance(score=FEAR_PENALTY, note='final_jizi_train A 节「怕时间刺客」'),
-        # 重症难题:脆弱点「重症难题(治疗/护盾削弱)克三月七盾循环
-        # (史料级)」(final_jizi_train L212-213)。
+        # 重症难题(治疗/护盾削弱)克三月七盾循环(final_jizi_train L212-213,史料级)。
         '重症难题': AffixStance(score=FEAR_PENALTY, note='final_jizi_train §6 脆弱点「克三月七盾循环」(史料级)'),
     },
     # ===== 列车同行·直伤(B;final_jizi_train B 输出节无词条记载)=====
     '列车同行·直伤': {
-        # 怕集同 A 保守复制(正本 §1.1「B 节无记载保守复制」——A 节类级
-        # counter 证据覆盖两形态);无吃行(受击燃料档属 A 反震引擎,B
-        # 直伤不吃)。注:机制推演 B 可能更怕正当防卫(直伤高频攻击吃
-        # 反伤),无实证不升档(正本 §1.1)。
+        # B 节无词条记载,怕集同 A 保守复制(A 节类级 counter 覆盖两形态);
+        # 无吃行(受击燃料档属 A 反震引擎,B 直伤不吃)。机制推演 B 可能更怕
+        # 正当防卫,无实证不升档。
         '正当防卫': AffixStance(score=FEAR_PENALTY, note='B 节无记载,怕集同 A 保守复制(design §5)'),
         '能量逃逸': AffixStance(score=FEAR_PENALTY, note='B 节无记载,怕集同 A 保守复制(design §5)'),
         '时间刺客': AffixStance(score=FEAR_PENALTY, note='B 节无记载,怕集同 A 保守复制(design §5)'),
         '重症难题': AffixStance(score=FEAR_PENALTY, note='B 节无记载,怕集同 A 保守复制(design §5)'),
     },
-    # ===== 昼神阿雅 / 反甲白厄:词缀面无实证记载,不建行(走兜底层)=====
-    # 昼神阿雅:counter 仅 boss 面(「counter:电视机 boss → 避」,boss 表辖)。
-    # 反甲白厄:忌「燃血类/回血 buff 减行动值」均无注册名(52 词缀表无对应
-    #   词条,待实机采集);受击触发类两推断打架(受击多→反甲触发多 vs
-    # 受击多→白厄本体先死)标 0 待 sim 不登(正本 §1.1 白厄节)。
+    # 昼神阿雅/反甲白厄词缀面无实证记载,不建行(走兜底层):阿雅 counter
+    # 仅 boss 面;白厄忌的「燃血类/回血 buff 减行动值」无注册名,受击触发类
+    # 两推断打架(反甲触发多 vs 本体先死),不猜方向不登。
 }
 
-#: 无燃料底线登记线(正本 §1.1:词缀依赖独例 = 万敌;开局词缀 ∩
-#: 燃料集 = 空 → 重开级)。出现第二条依赖线时在此扩名即可——燃料集恒按
-#: 「该线吃怕表行正值投影」现算,无第二份名单。
+#: 无燃料底线登记线:开局词缀与该线燃料集无交集 → 重开级(当前独例 = 万敌)。
+#: 新依赖线在此扩名;燃料集按吃怕表行正值投影现算,不手抄名单。
 FUEL_BOTTOM_LINES: frozenset[str] = frozenset({'万敌单C'})
 
 
-# ===== 兜底层(未登记线的效果原文泛化;方向保守:只给怕不给吃)=====
-# 正本 §1.1:「效果原文分档作未登记词缀默认兜底(方向保守:只给怕不给吃)」
-# + 批 2 任务:「未登记线(长尾 8 线 + 词缀面空白的已审线)由兜底层覆盖
-# 怕向;已登记强吃线(万敌/列车同行)的未登记词条记 0 不罚」。
-# 判定边界:线在 AFFINITY_TABLE 有非空行 = 已登记线(只查表,缺键记 0);
-# 无行/空行 = 未登记线(泛化层给怕)。泛化规则只收效果原文无歧义项
-# (有向争议词缀如正当防卫/时间刺客不泛化——机制泛化不预判方向)。
+# ===== 兜底层(未登记线泛化,只给怕不给吃)=====
+# 边界:线在 AFFINITY_TABLE 有非空行 = 已登记线(只查表,缺键记 0);
+# 无行/空行走泛化。泛化只收效果原文无歧义项,正当防卫等有向争议词缀不泛化。
 
-#: 主C属性列(属性熄火×7 判定;正本 §1.1:「大黑塔冰/希儿量子等,
-#: 从 final_comps 引擎节核」)。仅收直接证据(词缀 counter 记载/装备效果
-#: 原文中的属性字眼);核不出的线不入(该线属性熄火不泛化——CW 注册表
-#: 无属性字段,用本体游戏知识补全属机制推定,违反证据序)。当前三条
-#: 证据全部位于已登记线(泛化层暂无作用对象),表为版本重跑扩行基准。
+#: 主C属性列(属性熄火判定用)。仅收直接证据(词缀 counter 记载/装备
+#: 效果原文的属性字眼,出自 final_comps 引擎节);核不出的线不入——
+#: 用本体游戏知识补全属机制推定,不泛化。
 LINE_MAINC_ELEMENT: dict[str, str] = {
     '希儿量子': '量子',      # final_seele_quantum 量子熄火重开级(量子同频主C)
     '大黑塔银河学者': '冰',  # final_daheita_aoe 冰之熄火怕(攻略共识)
@@ -276,12 +232,9 @@ BACK_LINES: frozenset[str] = frozenset({
     '火花星间旅人',    # 花火 back(注册表)
 })
 
-#: B1 引擎型分类(21 线,批 3 姬子拆分;README B1 三类 + final_comps 各篇
-#: 引擎节/cw_comps 条目注释补核)。消费 = 兜底层泛化(大招流×能量逃逸;
-#: dot×净化身心)——A/B 两套均有词缀登记行走表不走泛化,轴值此处作
-#: 分类标注/文档引用(通道⑤未来条目挂轴声明:A 受击流不吃速度类增益/
-#: B 大招流吃充能类增益)。旧「姬子拆分前双轴任一 hit 即中档」声明随
-#: 拆分退役,各归各轴。
+#: 引擎型分类(21 线全量;数据 = README B1 三类 + final_comps 各篇引擎节
+#: /cw_comps 条目注释)。消费 = 兜底层泛化(大招流×能量逃逸;dot×净化身心);
+#: 已登记行走的线走表不走泛化,轴值仅作分类标注。
 LINE_ENGINE_KIND: dict[str, str] = {
     '列车同行·反震': '受击',   # 盾反姬子 A 主体(README B1 受击流)
     '列车同行·直伤': '大招',   # B 输出姬子:助战技直伤+风暴潮叠层(final_jizi B 节;批 3 归轴)
@@ -327,20 +280,8 @@ _ELEMENT_AFFIXES: dict[str, str] = {
 
 def generic_fear_bonus(line_name: str,
                         enemy_affixes: tuple[str, ...]) -> int:
-    """兜底层泛化分(正本 §1.1:未登记线 × 未登记词缀,效果原文泛化
-    **只给怕不给吃**;方向保守 = 有向争议词缀不泛化)。
-
-    规则集(最小无歧义集;每条 = 效果原文直读,不依赖攻略实证):
-    - 属性熄火×7 → 主C属性命中(:data:`LINE_MAINC_ELEMENT`,当前证据
-      全在已登记线,泛化暂无作用对象);
-    - 前台/后台/前后台熄火 → 前后台主力轴命中(「…伤害只能造成1点」
-      克该排主力);
-    - 丢失幸运(幸运一击率 −25%)→ 暴击引擎轴;
-    - 净化身心(解所有负面+回血)→ dot 轴(DOT=负面状态被整解;
-      减益线同被克,但已登记线黄泉减益无此记载=记 0,未登记线千冶减益
-      不泛化减益轴保持两线口径一致,版本重跑补);
-    - 能量逃逸(攻击者能量 −4)→ 大招流轴(能量循环引擎受损;
-      final_grail_dual 构造机理「能量逃逸(克 Saber 路线)」佐证)。
+    """未登记线 × 未登记词缀的兜底泛化分:每命中一条泛化规则记 :data:`FEAR_PENALTY`,只给怕不给吃,
+    有向争议词缀不泛化(泛化只收效果原文无歧义项)。
     """
     total = 0
     for affix in enemy_affixes:
@@ -375,8 +316,7 @@ def affix_row_of(line_name: str) -> dict[str, AffixStance]:
 
 
 def fuel_set_of(line_name: str) -> frozenset[str]:
-    """线燃料集 = 吃怕表该行**正值**词缀名投影(正本 §1.1:吃怕表为源,
-    投影派生单一源——禁手抄第二份名单;行登记变动燃料集自动跟随)。"""
+    """线燃料集 = 吃怕表该行正值词缀名的投影(吃怕表为源,禁止另抄一份名单,行登记变动燃料集自动跟随)。"""
     return frozenset(
         affix for affix, stance in affix_row_of(line_name).items()
         if stance.score > 0)
@@ -384,14 +324,9 @@ def fuel_set_of(line_name: str) -> frozenset[str]:
 
 def affix_line_score(line_name: str,
                      enemy_affixes: tuple[str, ...]) -> int:
-    """线词缀分(统一评分公式的词缀分量,正本 §1.1;线分引擎消费)。
-
-    = Σ 本线吃怕表[开局词缀] 主阶段分值 + 无燃料底线(登记线 ∧ 开局词缀 ∩
-    燃料集 = 空 → 重开级)。登记边界(正本 §1.1):线有非空吃怕行 =
-    已登记线——未登记词条记 0 不罚(强吃线的未登记词条尤其不误伤);线
-    无行 = 未登记线(长尾 8 线+词缀面空白的已审线)——泛化层只给怕
-    (:func:`generic_fear_bonus`)。双面词条阶段覆写:低血期判定需运行时
-    血量,本函数(开局简报消费点)不覆写,主阶段分值兜底。
+    """线词缀分 = Σ 本线吃怕表[开局词缀] 主阶段分值 + 无燃料底线(登记线 ∧ 开局词缀 ∩ 燃料集 = 空 → 重开级)。
+    未登记词条缺键记 0 不罚;线无吃怕行 = 未登记线,走 :func:`generic_fear_bonus` 泛化只给怕。
+    本函数不做双面词条阶段覆写(需运行时血量),主阶段分值兜底。
     """
     row = affix_row_of(line_name)
     total = sum(row[a].score for a in enemy_affixes if a in row)
@@ -406,11 +341,8 @@ def affix_line_score(line_name: str,
 
 def affix_restart_hit(line_name: str,
                       enemy_affixes: tuple[str, ...]) -> bool:
-    """线词缀面重开级命中判定(设计 §6 配方锁联动消费;kernel 侧原语——
-    cw_intention 禁 import 策略层线分引擎,重开级命中 = 本表可判的子集)。
-
-    True ⟺ 本线吃怕行任一开局词缀分值 = 重开级 ∨ 无燃料底线触发。
-    泛化层恒不给重开级(只怕 −150),不参与本判定。
+    """线词缀面重开级命中判定(kernel 侧原语——cw_intention 禁 import 策略层线分引擎)。
+    True ⟺ 本线吃怕行任一开局词缀分值 = 重开级 ∨ 无燃料底线触发;泛化层恒不给重开级,不参与本判定。
     """
     row = affix_row_of(line_name)
     if any(row[a].score <= RESTART_PENALTY for a in enemy_affixes if a in row):
@@ -423,9 +355,8 @@ def affix_restart_hit(line_name: str,
 
 
 def _validate_affinity_table() -> None:
-    """构建校验(import 即炸):词缀键必须在 AFFIX_EFFECTS 注册名空间
-    (手编表写错名 = 分值静默失效);线名必须在 COMP_LIBRARY(同理);
-    泛化层轴表覆盖全 21 线(缺行 = 该线泛化静默失效)。
+    """构建校验(import 即炸):词缀键必须在 AFFIX_EFFECTS 注册名空间,线名必须在 COMP_LIBRARY
+    (手编表写错名 = 分值静默失效);泛化层轴表覆盖全 21 线(缺行 = 该线泛化静默失效)。
     boss 面校验见 :func:`_validate_boss_table`(同文件)。"""
     from sr_od.application.currency_war.kernel.cw_comps import COMP_LIBRARY
     line_names = {c.name for c in COMP_LIBRARY}
@@ -437,8 +368,7 @@ def _validate_affinity_table() -> None:
                 raise ValueError(
                     f'吃怕表词缀键不在 AFFIX_EFFECTS 注册名空间:'
                     f'{line!r}×{affix!r}')
-    # 泛化层轴覆盖校验(主C属性/引擎轴为部分覆盖——属性列只收直接证据,
-    # 覆盖校验只辖全集轴)。
+    # 覆盖校验只辖全集轴;主C属性列只收直接证据,是部分覆盖,不做全集校验。
     if set(LINE_ENGINE_KIND) != line_names:
         raise ValueError('LINE_ENGINE_KIND 必须恰好覆盖 COMP_LIBRARY 全部线')
     for line in (*FRONT_LINES, *BACK_LINES, *CRIT_ENGINE_LINES):
@@ -454,9 +384,7 @@ def _validate_affinity_table() -> None:
 _validate_affinity_table()
 
 
-# ============================================================
-# BOSS 面 + 非 boss 强敌(正本 §1.1 敌情克制分;开局简报前置决策)
-# ============================================================
+# ===== BOSS 面 + 非 boss 强敌(开局简报敌情克制分)=====
 
 @dataclass(frozen=True)
 class BossStance:
@@ -470,19 +398,13 @@ class BossStance:
     note: str = ''
 
 
-#: boss 吃怕表(键 = boss 规范公司名,BOSS_MECHANICS 名空间;俗称经
-#: ``normalize_boss_name`` 归位)。数据依据 = 4 线攻略实证(正本 §1.1:
-#: 姬子 4 只〔扑满归强敌段〕/希儿蕉研组/阿雅电视机/白厄史瓦罗)——
-#: **无直接记载不登记**(D4 清单唯红绿灯带类级括注且适用线均已实证,
-#: 其余条目无类级指向不外推);其余 16 线 boss 面空白声明接受(表尾注),
-#: 版本重跑攻略 boss 记载补登;boss 面初版单向(只登怕/重开级,无吃档)。
+#: boss 吃怕表(键 = boss 规范公司名,俗称经 ``normalize_boss_name`` 归位)。
+#: 只登攻略直接记载(无记载不登记、不外推),其余线 boss 面空白为声明接受;
+#: 只登怕/重开级,无吃档。
 BOSS_AFFINITY: dict[str, dict[str, BossStance]] = {
-    # ===== 列车同行 A/B 两套(final_jizi_train 节奏与 counter 节)=====
-    # 「counter:扑满(拖时间)/死龙/酒杯怪/电视机/存护星神/红绿灯(白厄子
-    # 形态)」(L77)——姬子线 boss 克制引擎结算双形态同源(类级记载),
-    # 两套同登记;扑满/红绿灯归非 boss 强敌段;存护星神待验证映射表;
-    # 红绿灯「(白厄子形态)」注记正名 = 克白厄子形态非姬子(正本 §1.1,
-    # 与 README「红绿灯→转姬子」一致,不登本行)。
+    # 「counter:扑满/死龙/酒杯怪/电视机/存护星神/红绿灯(白厄子形态)」
+    # (final_jizi_train L77,类级记载):A/B 两套同登记;扑满/红绿灯归非 boss
+    # 强敌段,存护星神在 BOSS_NAME_PENDING,红绿灯克白厄子形态非姬子不登本行。
     '列车同行·反震': {
         '灰手生命科技': BossStance(   # 死龙(BOSS_NICKNAMES 归位)
             score=FEAR_PENALTY, note='final_jizi_train counter 节「死龙」(A/B 双形态同源)'),
@@ -509,33 +431,21 @@ BOSS_AFFINITY: dict[str, dict[str, BossStance]] = {
         '造梦互动娱乐': BossStance(   # 电视机
             score=FEAR_PENALTY, note='final_longtail_others 昼神节「counter:电视机 boss → 避」(史料+plaza 双源)'),
     },
-    # ===== 反甲白厄(final_baie_reflect「红绿灯/史瓦罗/祸源萨姆 = 重开级(攻略多帖共识)」)=====
-    # 祸源萨姆→虫人兵器映射待实机校验(两名各含「祸源/萨姆」词素:虫人兵器
-    # 代表「示死祸源:深魇蝗灾」vs 火线动力机甲代表「星核猎手·萨姆」,不
-    # 臆造),入 BOSS_NAME_PENDING;红绿灯 = 非 boss 强敌(下段)。
+    # ===== 反甲白厄(final_baie_reflect:红绿灯/史瓦罗/祸源萨姆 = 重开级)=====
+    # 祸源萨姆 → 虫人兵器映射待实机校验,暂入 BOSS_NAME_PENDING(不臆造);
+    # 红绿灯 = 非 boss 强敌(下段)。
     '反甲白厄': {
         '深穹智械科技': BossStance(   # 史瓦罗(BOSS_NICKNAMES 补映射)
             score=RESTART_PENALTY,
             note='final_baie_reflect「史瓦罗 = 重开级(攻略多帖共识)」'),
     },
-    # ===== 其余 16 线 boss 面空白声明(正本 §1.1「D4 类级清单兜底或
-    # 声明接受」二选一,选声明接受)=====
-    # README D4 清单逐项核:唯红绿灯带类级括注「反甲系」——其适用线
-    # (反甲白厄/万敌单C)已经实证登记(红绿灯归非 boss 强敌段,万敌见
-    # final_wandi_burn 词条矩阵);蕉研组/扑满/死龙/酒杯怪/电视机/存护
-    # 星神在 D4 原文**无类级指向**,其余线不据此外推(「无直接记载不
-    # 登记」——类推自图鉴机制的克制行属推断,不作为登记依据);圣杯
-    # 两线(命运圣杯红A/双王圣杯)boss 面空白接受,版本重跑攻略 boss
-    # 记载补登。
+    # 其余 16 线 boss 面空白 = 声明接受(不据 D4 类级清单外推);版本重跑
+    # 有攻略 boss 记载再补登。
 }
 
-#: 非 boss 强敌吃怕表(设计 §3.4「单列知识条目,作用点=开局线分」)。
-#: 键 = 强敌俗称(独立强敌名空间,非 boss 规范名/非词缀注册名):
-#: - 「红绿灯」:小怪非 boss(用户确认 2026-08-17)且在 52 词缀表外——
-#:   简报词缀行 OCR 命中即扣(词缀读链透传原名,无需注册)。
-#: - 「扑满」:非 boss 强敌(奖励节点替换为扑满战斗)——出现条件 =
-#:   持有扑满环境(经济过热/经济严重过热,PIGGY_ENV_NAMES 单一源派生),
-#:   开局投资环境三选一持有即见(经济环境产物)。
+#: 非 boss 强敌吃怕表,键 = 强敌俗称(独立名空间,非 boss 规范名/非词缀注册名)。
+#: 红绿灯 = 小怪,简报词缀行 OCR 命中原名即扣,无需注册;
+#: 扑满 = 奖励节点替换战斗,持有扑满环境(经济过热/严重过热)时出现。
 STRONG_ENEMY_AFFINITY: dict[str, dict[str, BossStance]] = {
     # 红绿灯重开级:白厄(final_baie_reflect「红绿灯…重开级」+ 红绿灯预案
     # 「有红绿灯的,转启行队!」)/万敌(final_wandi_burn「重开级:永久创伤/
@@ -550,12 +460,9 @@ STRONG_ENEMY_AFFINITY: dict[str, dict[str, BossStance]] = {
             score=RESTART_PENALTY,
             note='final_wandi_burn 词条矩阵「重开级:永久创伤/红绿灯(机械 counter)」'),
     },
-    # 扑满怕档(counter 有解降档,正本 §1.1):姬子反震慢速「打不动扑满
-    # 拖到结束」,但瓦尔特延后倒计时是机制解(final_jizi_train「老杨必拿」)
-    # → 降档为怕 −150 而非重开级(A/B 双形态同登记——拖时间克慢速对直伤
-    # 形态同向,B 无独立解记载)。定性出处注:拖时间克反震慢速为
-    # final_jizi_train A 节记载;「扑满 = 经济环境产物」的实机呈现面
-    # (过热环境局奖励节点扑满化)出处 = invest_effects.md 经济过热条。
+    # 姬子反震「打不动扑满拖到结束」,但瓦尔特延后倒计时是机制解
+    # (final_jizi_train「老杨必拿」)→ 降档为怕 −150 而非重开级;
+    # A/B 双形态同登记(拖时间克慢速对直伤同向,B 无独立解记载)。
     '列车同行·反震': {
         '扑满': BossStance(
             score=FEAR_PENALTY,
@@ -568,14 +475,9 @@ STRONG_ENEMY_AFFINITY: dict[str, dict[str, BossStance]] = {
     },
 }
 
-#: boss 旧名待验证映射表(正本 §1.1「旧名:存护星神/贝洛伯格加血机器入
-#: 待验证映射表(不静默丢)」;版本重跑核,不臆造规范名指向)。
-#: - 存护星神:姬子 counter 节记载(final_jizi_train L77),20 boss 图鉴
-#:   无对应名,候选不可辨——实机简报 boss 行采集到后再归位;
-#: - 贝洛伯格加血机器:万敌 counter(final_wandi_burn「counter:贝洛伯格
-#: 加血机器/攻击频率不高的怪」),同上;
-#: - 祸源萨姆:白厄重开级三 boss 之一,虫人兵器(示死祸源)vs 火线动力
-#:   机甲(萨姆)词素两可,实机校验后入 BOSS_NICKNAMES+反甲白厄行。
+#: boss 旧名待验证映射表(值空 = 待实机采集;不臆造规范名指向)。
+#: 存护星神/贝洛伯格加血机器:攻略有记载但图鉴无对应名,候选不可辨;
+#: 祸源萨姆:「虫人兵器?」为词素推断候选,实机校验后入 BOSS_NICKNAMES+反甲白厄行。
 BOSS_NAME_PENDING: dict[str, str] = {
     '存护星神': '',
     '贝洛伯格加血机器': '',
@@ -585,11 +487,8 @@ BOSS_NAME_PENDING: dict[str, str] = {
 
 def boss_line_score(line_name: str,
                     plane_bosses: tuple[str, ...]) -> int:
-    """线 boss 分(正本 §1.1「boss 分 = Σ三只克制」;开局简报 3 boss
-    候选集均权——位面真值 = CollectPlaneIntel 后逐位面,权重精细档先均权,
-    即开局即按简报全集求和)。boss 名经 :func:`normalize_boss_name` 归位
-    规范公司名再查表(俗称/简称输入合法);未登记 boss/线记 0(16 线空白
-    boss 面 = 类级兜底后声明接受的幅度)。
+    """线 boss 分 = Σ 三只开局简报 boss 的克制分(均权;位面真值待 CollectPlaneIntel 后逐位面)。
+    boss 名经 :func:`normalize_boss_name` 归位规范公司名再查表(俗称/简称输入合法);未登记 boss/线记 0。
     """
     from sr_od.application.currency_war.data.cw_enemy_data import (
         normalize_boss_name,
@@ -603,12 +502,9 @@ def boss_line_score(line_name: str,
 def strong_enemy_score(line_name: str,
                        enemy_affixes: tuple[str, ...],
                        held_invest: frozenset[str]) -> int:
-    """非 boss 强敌分(正本 §1.1 敌情克制分;作用点 = 开局线分,与 boss 分量合并
-    进 LineScore.boss)。
-
-    可观察性双通道:红绿灯 = 简报词缀行 OCR 原名透传命中(词缀读链不注册
-    白名单,未知名原样入 enemy_affixes);扑满 = 持有扑满环境
-    (:data:`PIGGY_ENV_NAMES` 单一源派生,经济环境产物开局可见)。
+    """非 boss 强敌分(作用点 = 开局线分,与 boss 分量合并进 LineScore.boss)。
+    红绿灯:简报词缀行 OCR 原名透传命中(词缀读链无白名单,未知名原样入 enemy_affixes);
+    扑满:持有扑满环境(:data:`PIGGY_ENV_NAMES`)即命中。
     """
     from sr_od.application.currency_war.kernel.cw_reward_node import (
         PIGGY_ENV_NAMES,
@@ -626,9 +522,8 @@ def boss_restart_hit(line_name: str,
                      plane_bosses: tuple[str, ...],
                      enemy_affixes: tuple[str, ...] = (),
                      held_invest: frozenset[str] = frozenset()) -> bool:
-    """线 boss/强敌面重开级命中判定(设计 §6 配方锁联动消费;与
-    :func:`affix_restart_hit` 同族 kernel 原语)。True ⟺ boss 表或强敌表
-    任一命中分值 = 重开级。
+    """线 boss/强敌面重开级命中判定(与 :func:`affix_restart_hit` 同族 kernel 原语)。
+    True ⟺ boss 表或强敌表任一命中分值 = 重开级。
     """
     from sr_od.application.currency_war.data.cw_enemy_data import (
         normalize_boss_name,

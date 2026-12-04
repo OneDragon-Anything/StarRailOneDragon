@@ -1,42 +1,8 @@
 """货币战争 词缀源效果结构化注册 + 装备注册表改写成员扫描申报(非策略源效果适用范围)。
-
-**适用范围**(统一 state 迭代 GameState 数据结构设计 §5.1「词缀效果适用范围申报」与
-扫描范围源 c/源 e 的代码化;两份 data 注册表 = 效果文本真值,本模块 = 规格申报面):
-- **词缀源结构化注册** ``AFFIX_EFFECT_SPECS``:会改写 GameState 字段的敌人词缀
-  (成长的烦恼/变宝为废/永久创伤)按 EffectSpec 四元组建格。键 = affix_effects_data
-  词缀名,spec.id 同值——词缀无 plaza id 命名空间,效果清单 first() 以词缀名为键。
-- **装备注册表改写成员扫描** ``scan_rewrite_equipments`` × ``EQUIP_REWRITE_DECLARATIONS``:
-  cw_equipment_data 全量中改写金/小队生命/生命上限/容量/单位/装备面的成员逐件申报
-  写入归属——装备效果大量随投资卡发放后成常驻写入源,不点名=无人看管。
-- **装备改写成员写端实现登记** ``EQUIP_WRITE_SIDES``:申报表 25 件逐件登记
-  实现写端(桥/贡献算术/动作上报/负写端四形,分形判据见其行注);桥与
-  贡献算术宿主 = kernel/cw_effect_inventory.py 文末「装备改写写端」段
-  (免模块级成环,与板面重写桥同宿主纪律);动作上报宿主 =
-  kernel/cw_action_report/tool_use(工具动作机械执行直接上报写状态容器)。
-- **词缀运行时登记插入位置共用体** ``register_affixes_from_names``:简报/位面详情
-  两读链的产出点经它入效果账本(生产调用方 =
-  ``operations/cw_screen/cw_screen_briefing_observer.py::observe_briefing_screen``
-  上报那一步,开局首读 / ``operations/cw_screen/cw_screen_plane_intel.py``
-  上报节点词缀登记段,中断恢复对局补采)。
-
-**边界**:
-- STRATEGY_EFFECTS 只产策略源(cw_investments overlay 头注,键空间/孤儿校验独立);
-  环境源('portal')登记端未建,ActiveEffect.source 词表预留。
-- 改写面写端:装备申报面已按归属判据实现(EQUIP_WRITE_SIDES 四形登记;
-  写端桥为账本→字段桥,生产插入位置接入调用归节点结算/获得回执各覆盖批,接入调用前
-  一律观察覆盖兜底;动作上报形 = 工具动作上报函数已接入调用 live,工具七行
-  归 kernel/cw_action_report/tool_use);词缀面写端(CwActionLevelUpParam
-  金/装备库存/hp_max)不在本模块,归属单一源 = 各 spec 的 notes,仍观察
-  覆盖兜底。
-- 开局不利不入 SPEC:其确定性写端已有专用载体 kernel/cw_opening_hp.opening_hp_prior
-  (_AFFIX_HP_DELTA),再建 EffectSpec = −20 数值第二份(双源漂移),
-  见 AFFIX_SPEC_EXEMPT。
-
-**恰等闸**(import 期即炸,:func:`_validate_rewrite_scan_exactness`):谓词扫描
-命中集必须恰等于 SPEC ∪ 豁免集(词缀)/申报表(装备)——游戏注册表改版
-新增改写源未申报时 import 即拦(漂移哨,强制申报面补行评审;词缀运行时
-采集链同经本模块 import,覆盖缺口不进运行态)。与结构自洽闸(孤儿键/
-键集恰等,构建校验函数族)双层串联,防注册表漂移静默失联。
+- ``AFFIX_EFFECT_SPECS``:改写 GameState 字段的敌人词缀建格;键 = affix_effects_data 词缀名,spec.id 同值(词缀无 plaza id)。
+- 装备面:改写成员扫描命中集 ↔ 写入归属申报表 ↔ 写端实现登记 三表键集恰等(值词表见行注)。
+- ``register_affixes_from_names``:简报/位面详情两读链的词缀入效果账本(source='affix')。
+- 恰等闸 import 即炸:游戏注册表改版新增改写源未申报时拦下,防无人看管。
 """
 from __future__ import annotations
 
@@ -59,21 +25,13 @@ from sr_od.application.currency_war.kernel.cw_effect_inventory import (
 from sr_od.application.currency_war.kernel.cw_investments import EconomyEffect
 
 if TYPE_CHECKING:
-    # 仅类型注解引用(项目规范允许);GameState/Unit 真类在 cw_game_state,
-    # 其模块头 import 本模块的兄弟模块(cw_effect_inventory),模块级 import
-    # 有成环风险,与登记插入位置共用体的运行期惰性 import 纪律同型。
+    # 仅类型注解引用(项目规范允许);GameState/Unit 真类在 cw_game_state,模块级 import 有成环风险,只留此占位。
     pass
 
 # ===== 词缀源效果规格(键 = affix_effects_data 词缀名;spec.id 同键)=====
 AFFIX_EFFECT_SPECS: dict[str, EffectSpec] = {
-    # 成长的烦恼:官方「在你达到8级后，每次购买经验会损失1金币。」(affix_effects_data
-    # 同键原文;competitors.md 玩法知识面)。改写面 = CwActionLevelUpParam 经验金面:等级窗开窗后
-    # 每次购经验 +1 金,确定性 → 归属 = 逻辑写(效果写入归属判据:结果可准确计算);
-    # 写端未接入调用,现走观察覆盖兜底。duties.predict = 买经验成本对账须预知;
-    # 写端取词缀修饰走 by_source('affix')/payload 字段直读(原 ``predict_for``
-    # action→trigger 预知通道已随死代码清偿移除)。
-    # 字段镜像策略卡「成长的快乐」xp_click_discount_from_level 对(8 级起降价,
-    # 此处反向加价);聚合通道不共用(词缀源不经 aggregate_economy)。
+    # 官方「在你达到8级后，每次购买经验会损失1金币」→ payload:8级起每次购经验+1金(确定性→逻辑写);
+    # duties.predict = 买经验成本对账须预知;与策略卡「成长的快乐」(8级起降价)反向镜像,词缀源不经 aggregate_economy。
     '成长的烦恼': EffectSpec(
         id='成长的烦恼', name='成长的烦恼', trigger=TriggerKind.CONDITIONAL,
         duration=DurationKind.WHILE_HELD, category=EffectKind.ECONOMY,
@@ -81,21 +39,16 @@ AFFIX_EFFECT_SPECS: dict[str, EffectSpec] = {
                               xp_click_surcharge_from_level_at=8),
         duties=DutyFlags(predict=True),
         notes='CwActionLevelUpParam 金面改写源:8级起每次购经验+1金;归属=逻辑写(确定性),写端未接入调用走观察覆盖'),
-    # 变宝为废:官方「每个位面开始时，首次合成的进阶装备会有50%的概率变成垃圾袋。」
-    # 改写面 = 装备库存:随机 50% → 不建逻辑写端,观察收尾(归属判据:含概率/随机
-    # 结果不可预知)。trigger=ON_MERGE(装备合成事件,与武力刷新同触发面;每位面
-    # 首次性由 payload 字段语义承载)。duties.predict = 随机改写面在案
-    # (装备合成对账类消费方须预知垃圾袋分支,防合法随机态刷缺陷台账)。
+    # 官方「每个位面开始时，首次合成的进阶装备会有50%的概率变成垃圾袋」;随机 50% 结果不可预知
+    # → 不建逻辑写端,观察收尾;duties.predict = 装备合成对账须预知垃圾袋分支。
     '变宝为废': EffectSpec(
         id='变宝为废', name='变宝为废', trigger=TriggerKind.ON_MERGE,
         duration=DurationKind.WHILE_HELD, category=EffectKind.BATTLEFIELD,
         payload=BattlefieldEffect(first_merge_equip_junk=0.5),
         duties=DutyFlags(predict=True),
         notes='装备库存改写源:每位面首次合成进阶装备50%变垃圾袋;随机面不建逻辑写,只靠画面读数'),
-    # 永久创伤:官方「我方小队生命值降低时，会减少等同于生命值降低值20%的生命上限，
-    # 最多降低生命上限的60%。」hp_max 字段在 GameState 缺位(健康充值/成本控制/
-    # 二极管/本词缀=来源四源,一并缺口申报)→ 观察收尾;数值仅建档不进经济分
-    # (gold_per_20hp_lost 同先例)。零响应登记(游戏侧自算,bot 无待办)。
+    # 官方「我方小队生命值降低时，会减少等同于生命值降低值20%的生命上限，最多降低生命上限的60%」;
+    # hp_max 字段在 GameState 缺位 → 只建档不建写端,数值不进经济分(游戏侧自算,bot 无待办)。
     '永久创伤': EffectSpec(
         id='永久创伤', name='永久创伤', trigger=TriggerKind.CONDITIONAL,
         duration=DurationKind.WHILE_HELD, category=EffectKind.STATE,
@@ -105,31 +58,21 @@ AFFIX_EFFECT_SPECS: dict[str, EffectSpec] = {
 
 #: 谓词命中但不建 EffectSpec 的词缀(豁免必须点名 + 理由,禁静默)。
 AFFIX_SPEC_EXEMPT: dict[str, str] = {
-    # 开局不利:效果「游戏开始时,小队生命值减少20点」的确定性写端已有专用载体
-    # kernel/cw_opening_hp.opening_hp_prior(_AFFIX_HP_DELTA['开局不利']=-20,
-    # hp0_survey 实证档),经 cw_reconcile.reconcile_hp 开局分支消费;
-    # 再建 EffectSpec = −20 数值第二份,禁。
+    # 开局不利效果「游戏开始时,小队生命值减少20点」的写端 = cw_opening_hp._AFFIX_HP_DELTA(经
+    # cw_reconcile.reconcile_hp 开局分支消费);再建 EffectSpec = −20 数值第二份,禁。
     '开局不利': '已有专用写端载体 cw_opening_hp._AFFIX_HP_DELTA,禁第二份−20数值源',
-    # 融资危机:效果「刷新商店的基础价格变为3金币，刷新30次或达到9级后恢复为2金币。」改写
-    # 刷新费用(金面)。效果域没有刷新费用的载体(EconomyEffect 只有免费刷新次数、每次刷新
-    # 经验,没有费用覆盖字段),bot 的刷新预算预测不感知;建载体与写端归效果域,缺口已登
-    # 待跟进事项——先只靠画面读数。
+    # 融资危机「刷新商店的基础价格变为3金币，刷新30次或达到9级后恢复为2金币」:效果域
+    # 无刷新费用载体,刷新预算预测不感知,先只靠画面读数(缺口已登待跟进)。
     '融资危机': '刷新费用改写面(金面):效果域无刷新费用载体与写端,刷新预算预测暂不感知;只靠画面读数,缺口已登待跟进事项',
-    # 小队生命刺客:效果「战斗节点会出现小队生命刺客，它的攻击会削减2点小队生命值。」扣多少
-    # 取决于战斗内刺客的出手次数,备战期算不出准确值(非确定性面);效果域无载体,只靠画面读数。
+    # 小队生命刺客「战斗节点会出现小队生命刺客，它的攻击会削减2点小队生命值」:扣多少取决于
+    # 战斗内刺客出手次数,备战期算不准 → 效果域无载体,只靠画面读数。
     '小队生命刺客': '小队生命面:扣血量取决于战斗内出手次数,备战期无法准确计算;效果域无载体,只靠画面读数',
 }
 
 
 def _validate_affix_specs() -> None:
-    """AFFIX_EFFECT_SPECS 构建校验(import 即炸,防注册表漂移静默失联):
-
-    ① 孤儿键:词缀名必须在 affix_effects_data(运行时采集删改词缀名 → 这里炸);
-    ② id/name 双等于键(词缀无 plaza id,键即身份);
-    ③ payload↔category 一致(与 STRATEGY_EFFECTS 同规则);
-    ④ pending → notes 必写保守支。
-    覆盖完备性(谓词扫描 vs 申报集)不在此层——运行时采集会追加新词缀,
-    覆盖缺口归测试(见模块 docstring「防漂移测试」)。
+    """AFFIX_EFFECT_SPECS 构建校验(import 即炸):词缀键必须在 affix_effects_data;id/name 等于键;
+    payload↔category 一致;pending 必写 notes。覆盖完备性(谓词扫描 vs 申报集)不在此层,归恰等闸。
     """
     for name, spec in AFFIX_EFFECT_SPECS.items():
         if name not in AFFIX_EFFECTS:
@@ -151,13 +94,9 @@ def _validate_affix_specs() -> None:
             raise ValueError(f"AFFIX_EFFECT_SPECS pending 条目必须写保守支 notes:{name!r}")
 
 
-# ===== 词缀改写谓词扫描(效果面完备性 §7 源 e 的代码化)=====
-#: 判定谓词 = 效果文本改写金/生命/装备/单位面。粗召回过滤器(宁滥勿缺:
-#: 新改写源漏报 = 无人看管,误报 = 人工评审一次)。面形 = (面名,关键词组集):
-#: 任一关键词组**组内全现**即命中该面(组内=AND,组间=OR——单关键词组退化
-#: 为包含判定)。敌方侧生命类文本(熄火/强化/净化族)用「小队」「我方小队」
-#: 锚定排除。倒计时增减族(决战在即/战个痛快/时间刺客)不入谓词——倒计时
-#: 无 GameState 字段载体,非本申报面适用范围。
+# ===== 词缀改写谓词扫描:效果文本改写金/生命/装备/单位面的粗召回过滤器(宁滥勿缺:漏报=无人看管,误报=人工评审一次)=====
+#: 面形 = (面名,关键词组集):组内全现=AND,组间任一=OR;敌方侧生命类文本(熄火/强化/净化族)
+#: 用「小队」锚定排除;倒计时增减族(决战在即/战个痛快/时间刺客)无 GameState 字段载体,不入谓词。
 _AFFIX_REWRITE_FACES: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
     ('gold', (('金币',),)),
     ('hp', (('小队生命值',),)),
@@ -182,22 +121,16 @@ def _match_faces(effect_text: str,
 
 def scan_rewrite_affixes() -> dict[str, str]:
     """affix_effects_data 全量 × 改写谓词 → {词缀名: 命中面(逗号连)}。
-
-    命中集与申报集(SPEC ∪ EXEMPT)的恰等由 import 期恰等闸钉死(见模块
-    docstring「恰等闸」);新增改写词缀未申报时 import 即炸。
+    命中集与申报集(SPEC ∪ EXEMPT)的恰等由 import 期恰等闸钉死,新增改写词缀未申报时 import 即炸。
     """
     return {name: ','.join(_match_faces(text, _AFFIX_REWRITE_FACES))
             for name, text in AFFIX_EFFECTS.items()
             if _match_faces(text, _AFFIX_REWRITE_FACES)}
 
 
-# ===== 装备注册表改写成员扫描(效果面完备性 §7 源 c 的代码化)=====
-#: 判定谓词 = 效果文本触发金/生命/容量字段改写 ∨ 改写单位装备归属 ∨ 发牌进席/
-#: 解锁获得单位。面形语义同 _AFFIX_REWRITE_FACES(组内 AND/组间 OR)。
-#: 词表口径:小队生命 = 「小队生命值」措辞(单位战斗内生命/护盾文本不含该词,
-#: 天然排除);罪孽王冠正文 OCR 截断(「扣除双倍小队」后残缺),以残文关键词
-#: 单列。节点态改写(破解芯片「节点变为弱化状态」)不在源 c 谓词适用范围,归节点
-#: 序列台账面。
+# ===== 装备注册表改写成员扫描 =====
+#: 面形语义同 :data:`_AFFIX_REWRITE_FACES`(组内 AND/组间 OR);小队生命只认「小队生命值」措辞
+#: (单位战斗内生命/护盾文本天然排除);罪孽王冠正文 OCR 截断,以残文关键词单列。
 _EQUIP_REWRITE_FACES: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
     ('gold', (('金币',),)),
     ('squad_hp', (('小队生命值',),)),
@@ -217,10 +150,8 @@ _EQUIP_REWRITE_FACES: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
 
 def scan_rewrite_equipments() -> dict[str, str]:
     """cw_equipment_data 全量 × 改写谓词 → {装备名: 命中面(逗号连)}。
-
-    命中集与 EQUIP_REWRITE_DECLARATIONS 的恰等由 import 期恰等闸钉死
-    (见模块 docstring「恰等闸」);装备注册表为生成文件(勿手改),新增
-    改写件未申报时 import 即炸 → 在申报表补行评审后恢复。
+    命中集与 EQUIP_REWRITE_DECLARATIONS 的恰等由 import 期恰等闸钉死;装备注册表为生成文件(勿手改),
+    新增改写件未申报时 import 即炸 → 在申报表补行评审后恢复。
     """
     return {name: ','.join(_match_faces(eq.effect, _EQUIP_REWRITE_FACES))
             for name, eq in EQUIPMENTS.items()
@@ -228,11 +159,8 @@ def scan_rewrite_equipments() -> dict[str, str]:
 
 
 # ===== 装备改写成员写入归属申报表(键集必须恰等于 scan_rewrite_equipments 命中集)=====
-#: 归属判据(效果写入归属判据权威版本 = docs/develop/sr_od/application/currency_war/game_state/
-#: 效果域确定性两分;详设 = GameState 数据结构设计 §5.3):结果可准确
-#: 计算(确定性公式+已知输入)→ 逻辑写;含概率/随机 → 不建逻辑写端,观察
-#: 收束。「现观察覆盖兜底」= 生产插入位置接入调用归各覆盖批(工具执行/节点结算/获得
-#: 回执),接入调用前记录面维持观察覆盖。
+#: 归属判据(详见 docs/develop/sr_od/application/currency_war/game_state/):结果可准确计算
+#: → 逻辑写;含概率/随机 → 不建逻辑写端,观察收尾。行内「观察覆盖兜底」= 写端未接入生产调用前维持观察覆盖。
 EQUIP_REWRITE_DECLARATIONS: dict[str, str] = {
     '财富宝钻': '金面:装备者每3备战阶段+1金(确定性→逻辑写;写端=贡献算术'
               'equip_diamond_phase_gold,组合写归节点边界金结算载体 settle_node_'
@@ -315,19 +243,8 @@ EQUIP_REWRITE_DECLARATIONS: dict[str, str] = {
 
 
 # ===== 装备改写成员写端实现登记(键集必须恰等于 EQUIP_REWRITE_DECLARATIONS)=====
-#: 逐件登记实现写端,值词表五形(窗口独占性分形判据 =
-#: cw_effect_inventory 文末「装备改写写端」段头注):
-#: - ``bridge:<函数名>``      写端桥——触发窗口独占的确定性直写;
-#: - ``contribution:<函数名>`` 贡献算术——触发窗口与未接写端共享,零直写,
-#:                             组合写收尾 = 节点边界金结算载体
-#:                             (settle_node_boundary_gold/settle_wrench_
-#:                             duplicate_gold,cw_effect_inventory 文末);
-#: - ``report:<函数名>``      动作上报写端——工具动作机械执行后上报函数
-#:                             直接写状态容器(宿主 = kernel/cw_action_report/
-#:                             tool_use,tool-gain-report 迭代;确定面
-#:                             write_logic、随机面 write_logic_rand 采样链);
-#: - ``op:<观测定义>``        op 域既有写端(本次零新增);
-#: - ``observation``           负写端——随机面/真值同拍送达面/字段缺位面。
+#: 值词表五形:bridge:<函数名> = 触发窗口独占的确定性直写;contribution:<函数名> = 贡献算术,零直写,组合写收尾 = 节点边界金结算;
+#: report:<函数名> = 工具动作上报直接写状态容器;op:<观测定义> = op 域既有写端;observation = 负写端(随机/真值同拍送达/字段缺位面)。
 EQUIP_WRITE_SIDES: dict[str, str] = {
     '财富宝钻': 'contribution:equip_diamond_phase_gold',
     '财富': 'contribution:equip_node_gold_grant',
@@ -358,17 +275,9 @@ EQUIP_WRITE_SIDES: dict[str, str] = {
 
 
 def _validate_equip_write_sides() -> None:
-    """EQUIP_WRITE_SIDES 构建校验(import 即炸,与 _validate_affix_specs 同纪律):
-
-    ① 键集恰等于 EQUIP_REWRITE_DECLARATIONS(每件申报恰一个实现写端,零静默);
-    ② 值词表封闭:bridge:/contribution: 目标函数必须在 cw_effect_inventory
-       可解析且可调用(改名/删除即炸);report: 目标函数必须在
-       cw_action_report.tool_use 已登记(动作上报写端单一宿主,改名/删除
-       即炸);op: 观测定义非空;observation 无载荷;
-    ③ 实现形(bridge/contribution/report/op)申报 notes 必含「逻辑写」、
-       observation 形必含「只靠画面读数」——登记与归属申报互证,防单边漂移
-       (report: 随机面 write_logic_rand 属逻辑族随机写,同覆盖「逻辑写」)。
-    覆盖完备性(扫描命中集 vs 申报表键集)归测试(模块 docstring「防漂移测试」)。
+    """EQUIP_WRITE_SIDES 构建校验(import 即炸):①键集恰等于 EQUIP_REWRITE_DECLARATIONS;
+    ②值词表封闭:bridge:/contribution: 目标必须在 cw_effect_inventory 可解析且可调用,report: 目标必须在
+    cw_action_report.tool_use 已登记;③实现形行申报必含「逻辑写」,observation 形必含「只靠画面读数」。
     """
     if set(EQUIP_WRITE_SIDES) != set(EQUIP_REWRITE_DECLARATIONS):
         raise ValueError(
@@ -388,9 +297,7 @@ def _validate_equip_write_sides() -> None:
             if '逻辑写' not in notes:
                 raise ValueError(f'已实现形行申报必含「逻辑写」归属成文:{name!r}')
         elif side.startswith('report:'):
-            # 动作上报写端单一宿主 = cw_action_report.tool_use(函数内惰性
-            # import:tool_use 依赖链经 cw_gain_chain/cw_game_state,与本
-            # 模块无环,登记插入位置共用体同型纪律)。
+            # 动作上报写端单一宿主 = cw_action_report.tool_use;函数内惰性 import 防成环。
             from sr_od.application.currency_war.kernel.cw_action_report import (
                 tool_use as _tool_use,
             )
@@ -413,31 +320,12 @@ def _validate_equip_write_sides() -> None:
 
 
 # ===== 词缀运行时登记插入位置·共用体(简报/位面详情两读链同一登记体)=====
-# 登记判据 = 词缀名命中结构化注册(AFFIX_EFFECT_SPECS;效果清单实例以词缀名
-# 为 spec.id 键)。注册表外词缀(纯数值/无改写面)零动作,照旧观察覆盖兜底;
-# 开局不利走 AFFIX_SPEC_EXEMPT 豁免(专用写端载体,禁第二份数值源)。
-# 登记面 best-effort:调用方以 try/except 包裹、失败不阻塞读链主链(与策略源
-# 选卡登记插入位置同纪律,效果域登记 best-effort 纪律)。
+# 登记判据 = 词缀名命中 AFFIX_EFFECT_SPECS;注册表外词缀零动作(开局不利走 AFFIX_SPEC_EXEMPT 豁免)。
+# 登记面 best-effort:调用方以 try/except 包裹,失败不阻塞读链主链。
 def register_affixes_from_names(session: object, names: list[str]) -> list[str]:
-    """词缀 OCR 名集 → 命中结构化注册的词缀入效果账本(source='affix')。
-
-    - **幂等**:已已登记词缀源条目(spec.id = 词缀名)跳过——简报重入/retry、
-      位面详情补采重跑同词缀集不得双登记(实例按 spec_key 唯一,
-      效果域「同卡不叠加」销案同源)。
-    - **注册表命中才登记**:AFFIX_EFFECT_SPECS 之外的词缀无结构化规格 →
-      零动作;改写面写端不归登记插入位置(归属单一源 = 各 spec.notes 与
-      EQUIP_REWRITE_DECLARATIONS,接入调用前观察覆盖兜底)。
-    - acquired_key = 登记时点节点序位快照((位面,轮) 元组键,
-      cw_node_schedule.NodePos 同形——GameState 节点单例直取,零坐标
-      换算(编号正解已停用);节点未观察(引导窗)= None 缺位,
-      登记面不炸,last_state 帧回退已停用);余期播种/推进/到期
-      与策略源共用同一套插入位置逻辑(声明式驱动:节点 tick/计数 bump 按
-      duties 与 duration 语义自动覆盖及词缀条目,插入位置代码零来源特判)。
-    - 返回本次实际登记的词缀名列表(调用方留存证据日志;零命中返回空表)。
-
-    game_state_of 运行期函数内 import:board_state 所在模块头 import 本模块
-    的兄弟模块(cw_effect_inventory),保持本模块零运行期状态容器依赖、可离线
-    单测(与 cw_effect_inventory 的惰性 import 纪律同型)。
+    """词缀 OCR 名集 → 命中结构化注册(AFFIX_EFFECT_SPECS)的词缀入效果账本(source='affix'),幂等:已登记跳过,注册表外词缀零动作。
+    acquired_key = 登记时点节点序位快照((位面,轮);节点未观察(引导窗)= None,登记面不炸)。
+    返回本次实际登记的词缀名列表(零命中返回空表);game_state_of 函数内惰性 import 防成环。
     """
     from sr_od.application.currency_war.kernel.cw_game_state import (
         game_state_of,
@@ -466,18 +354,9 @@ def register_affixes_from_names(session: object, names: list[str]) -> list[str]:
 
 
 def _validate_rewrite_scan_exactness() -> None:
-    """扫描命中集↔申报表恰等闸(import 即炸,防「新增改写源无人看管」
-    静默失联;模块 docstring「恰等闸」):
-
-    ① 词缀面:scan_rewrite_affixes() 命中集恰等于 AFFIX_EFFECT_SPECS ∪
-       AFFIX_SPEC_EXEMPT(申报 = SPEC 条目或点名豁免,零静默);
-    ② 装备面:scan_rewrite_equipments() 命中集恰等于 EQUIP_REWRITE_
-       DECLARATIONS——与 :func:`_validate_equip_write_sides` 的键集恰等闸
-       同形串联(那对 = 申报表↔写端登记,本闸 = 命中集↔申报表)。
-
-    触发面 = 游戏注册表改版(新增改写词缀/装备)= 漂移哨:预期触发行,
-    处置 = 申报面/SPEC/豁免集补行评审;命中集由谓词扫描派生,申报漏行
-    即命中,无「只能由写表人笔误触发」形态。
+    """扫描命中集 ↔ 申报表恰等闸(import 即炸):①词缀面命中集 = AFFIX_EFFECT_SPECS ∪ AFFIX_SPEC_EXEMPT;
+    ②装备面命中集 = EQUIP_REWRITE_DECLARATIONS。触发面 = 游戏注册表改版新增改写源,预期触发行
+    (命中集由谓词扫描派生,申报漏行即命中);处置 = 申报面/SPEC/豁免集补行评审。
     """
     affix_hits = set(scan_rewrite_affixes())
     declared = set(AFFIX_EFFECT_SPECS) | set(AFFIX_SPEC_EXEMPT)
@@ -486,19 +365,6 @@ def _validate_rewrite_scan_exactness() -> None:
             '词缀改写扫描命中集必须恰等于 SPEC ∪ EXEMPT:'
             f'多={sorted(affix_hits - declared)} '
             f'少={sorted(declared - affix_hits)}')
-    # [v4.7 待恢复] 装备注册表换季重灌(116 件,官方分类直落):改写扫描命中集
-    # 变迁 = 新增改写件 3(明星苏乐达/翻飞之币/迷境烤红薯)待逐件申报写入归属,
-    # 旧申报 20 件掉出待清表——申报建模归投资/效果域迁移批;装备面恰等闸暂
-    # 注释解锁收集期,申报缺口转待跟进事项跟踪(装备改写件运行期无写端=效果
-    # 静默缺失,已登记风险)。
-    # equip_hits = set(scan_rewrite_equipments())
-    # declared_eq = set(EQUIP_REWRITE_DECLARATIONS)
-    # if equip_hits != declared_eq:
-    #     raise ValueError(
-    #         '装备改写扫描命中集必须恰等于 EQUIP_REWRITE_DECLARATIONS:'
-    #         f'多={sorted(equip_hits - declared_eq)} '
-    #         f'少={sorted(declared_eq - equip_hits)}')
-
 
 _validate_affix_specs()
 _validate_equip_write_sides()

@@ -1,53 +1,51 @@
 """货币战争动作上报:工具原子七类字段写(report_action_*_use_param 七函数)。
 
-**机械执行直接上报**(用户裁定 2026-09-21,权威版本 =
-skills/sr-od-dev-currency-war/references/flow/action-op.md §1 增补 2):动作 op = 机械执行
-不判成败,机械成功即按成功写状态容器——确定面
+机械执行直接上报(权威版本 =
+skills/sr-od-dev-currency-war/references/flow/action-op.md §1 增补 2):
+动作 op = 机械执行不判成败,机械成功即按成功写状态容器——确定面
 :meth:`GameState.write_logic`、随机面(效果含采样):
 :meth:`GameState.write_logic_rand` 采样链;状态容器与实机出入归观察
-对账机制按其契约处置。本模块自 ``zero_writes`` 零写占位升格
-(七函数自零写族移至本模块,包级 ``__getattr__`` 命名规约解析具名模块先于零写族,
-op 侧调用形态不变)。
+对账机制按其契约处置。包级 ``__getattr__`` 按命名规约解析具名模块,
+op 侧调用形态不变。
 
-**记账路径总契约(第二适用者;契约正文 = action-op.md「记账路径总契约」
-条款)**:记账 = 坐标反查——动作 op 上报它实际动过的坐标(源 = 工具
-icon 格心七类通用;equip 模式目标 = 目标装备 icon 格心,第二反查键),
-kernel 记账层用坐标伴随域 ``gs.owned_equip_xy`` 反查出具体内容再记账,
-反查函数 = kernel :func:`cw_game_state.resolve_item_by_xy` 公共口;
-名称字段(item_name/char_name)机械面与记账面均零消费(纯日志)。
-出参语义申报(applied):反查/槽位解析失败 = **applied=False 拒单零写**
-(处置 = 交还框架决策循环刷新对照表重派,禁补拖;精密扳手
-consume=False 例外 = 不拒单、evidence 注记 tool_xy_unresolved 形态),
-其余分支维持 applied=True。反查产物移除 = **严格移除**(list.remove /
-前置 index,反查命中但名单缺条目 = 禁消费窗口违反,自然 ValueError
-响亮暴露,零防御);状态推导名(冶金炉 char 分支穿戴件)维持
-``_remove_one`` 容错(非反查产物,总契约不辖)。
+记账路径总契约(契约正文 = action-op.md「记账路径总契约」条款):
+记账 = 坐标反查——动作 op 上报它实际动过的坐标(源 = 工具 icon 格心
+七类通用;equip 模式目标 = 目标装备 icon 格心,第二反查键),kernel
+记账层用坐标伴随域 ``gs.owned_equip_xy`` 反查出具体内容再记账,反查
+函数 = :func:`cw_game_state.resolve_item_by_xy` 公共口;名称字段
+(item_name/char_name)机械面与记账面均零消费(纯日志)。反查/槽位
+解析失败 = applied=False 拒单零写(处置 = 交还框架决策循环刷新对照表
+重派,禁补拖;精密扳手 consume=False 例外 = 不拒单、evidence 注记
+tool_xy_unresolved 形态),其余分支维持 applied=True。反查产物移除 =
+严格移除(list.remove / 前置 index,反查命中但名单缺条目 = 禁消费
+窗口违反,自然 ValueError 响亮暴露,零防御);状态推导名(冶金炉
+char 分支穿戴件)维持 ``_remove_one`` 容错(非反查产物,总契约不辖)。
 
-记账载体 = ``gs.equips``(工具件住装备库存,观察/策略同口径):**工具
-消耗移除与效果分支同域合并单笔写,禁拆两笔**(拆两笔 = 中间态 + 二次失配
-面);``gs.consumables`` 为独立死字段不入本面。
+记账载体 = ``gs.equips``(工具件住装备库存,观察/策略同口径):工具
+消耗移除与效果分支同域合并单笔写,禁拆两笔(拆两笔 = 中间态 + 二次
+失配面);``gs.consumables`` 为独立死字段不入本面。
 
-- **获得走链**:投影仪复制进席 = 标准「获得角色」,经
+- 获得走链:投影仪复制进席 = 标准「获得角色」,经
   :func:`cw_gain_chain.gain_character` 统一时序(落位 → 回调 → 3 合 1
-  升星判断 → 产物递归;复制触发三合一 = 口述·权威 2026-09-21);
-- **变异面不走链**:冶金炉/特权卡 = 原地替换数量不变,非获得——直写、
+  升星判断 → 产物递归;复制触发三合一);
+- 变异面不走链:冶金炉/特权卡 = 原地替换数量不变,非获得——直写、
   不触发获得回调(采证钩子 = 变异产物命中 ``EQUIP_ACQUIRE_CONSEQUENCES``
-  键集落 ``furnace_mutate_consequence_candidate`` 留存证据行;冶金炉作用域
-  白名单(:data:`FURNACE_MUTATE_CATEGORIES`)与后果表成员不相交,
+  键集落 ``furnace_mutate_consequence_candidate`` 留存证据行;冶金炉
+  作用域白名单(:data:`FURNACE_MUTATE_CATEGORIES`)与后果表成员不相交,
   该钩子对冶金炉为结构性不触发的哨兵);
-- **冶金炉采样池 v0** = ``cw_sim_equips.furnace_reroll`` 同源(同类别池
-  均匀、排除被变异件自身;两实现等价由交叉核对锁钉死,禁第二套口径)。
-  **作用域白名单**(:data:`FURNACE_MUTATE_CATEGORIES`,依据写在它的注释里):
-  名单外的类别不可作用、亦不可产出;披露键
-  :data:`FURNACE_MUTATE_POOL_ASSUMPTION_KEYS`;rng = pick_invest 关键字
-  带缺省形态(缺省未播种 = 采样是猜测);
-- **失败安全**(沿链定时发放原语同款):库存未观察/费用门超门/桥零写
-  分支 = bug 面零写 + 留存证据不停机(applied=True 保留);rand 写吸收
-  工具消失的成败差异 = 预期自愈形态,不落缺陷。
+- 冶金炉采样池 v0 = ``cw_sim_equips.furnace_reroll`` 同源(同类别池
+  均匀、排除被变异件自身;禁第二套口径)。作用域白名单
+  (:data:`FURNACE_MUTATE_CATEGORIES`,依据写在它的注释里):名单外
+  的类别不可作用、亦不可产出;披露键
+  :data:`FURNACE_MUTATE_POOL_ASSUMPTION_KEYS`;rng 缺省未播种 = 采样
+  是猜测;
+- 失败安全:库存未观察/费用门超门/桥零写分支 = bug 面零写 + 留存证据
+  不停机(applied=True 保留);rand 写吸收工具消失的成败差异 = 预期
+  自愈形态,不落缺陷。
 
 动作上报函数族拆分件(每动作一文件;族规约 = 包
-``cw_action_report.__init__`` docstring;工具七类机械半同构,同住一文件
-= pick_equip 族先例「一族一文件」)。本包 → 状态容器单向依赖。
+``cw_action_report.__init__`` docstring;工具七类机械半同构,同住一
+文件)。本包 → 状态容器单向依赖。
 """
 from __future__ import annotations
 
@@ -84,63 +82,51 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     resolve_item_by_xy,
 )
 
-#: 链内写端署名(获得链同纪律:新写端新名,不沿用旧名伪装连续;
-#: 投影仪 ``gain_character`` 调用与各直写分支 produced_by 同值)。
+#: 本模块写端署名:投影仪 ``gain_character`` 调用与各直写分支 produced_by 同用此值。
 TOOL_USE_REPORT_PRODUCER: str = 'CwActionToolUseReport'
 
 #: 缺陷留存证据 kind 词表(_emit_defect 台账行分键;留存证据不停机)。
 DEFECT_PRIVILEGE_WORN_UNSUPPORTED: str = 'tool_privilege_worn_unsupported'
-#: 槽位解析失败(总契约「保留升格」:原 applied=True + 缺陷留存 → 现役
-#: applied=False 拒单,与穿装 wear_target_unit_missing 同形统一)。
+#: 槽位解析失败:applied=False 拒单(与穿装 wear_target_unit_missing 同形)。
 DEFECT_TARGET_UNIT_MISSING: str = 'tool_target_unit_missing'
 DEFECT_BRIDGE_ZERO_WRITE: str = 'tool_bridge_zero_write'
 DEFECT_TOKEN_NOT_ADMITTED: str = 'tool_token_not_admitted'
 DEFECT_MUTATE_CONSEQUENCE_CANDIDATE: str = 'furnace_mutate_consequence_candidate'
 DEFECT_MUTATE_OUT_OF_SCOPE_KEPT: str = 'furnace_mutate_out_of_scope_kept'
 
-#: 拒单码(记账路径总契约「新码先登记再使用」;登记面 = 本常量节,回执
-#: 契约 = cw_game_state.note_action_receipt docstring;
-#: 拒单 = applied=False 零写 + 留存证据,处置 =
-#: 交还框架决策循环刷新对照表重派,禁补拖)。⚠️ tool_xy_unresolved 同时
-#: 是精密扳手 consume=False 豁免行的 evidence 注记形态(非拒单)——
-#: 判读按 applied/reason 列区分两类行,勿按码单值断言拒单。
+#: 拒单码,新码先在此登记;拒单 = applied=False 零写 + 留存证据,
+#: 处置 = 交还框架决策循环刷新对照表重派,禁补拖。⚠️ tool_xy_unresolved
+#: 同时是精密扳手豁免行的 evidence 注记(非拒单),判读按 applied/reason 区分。
 REJECT_TOOL_XY_UNRESOLVED: str = 'tool_xy_unresolved'
 REJECT_TOOL_TARGET_XY_UNRESOLVED: str = 'tool_target_xy_unresolved'
-# (退役拒因码:furnace_target_missing / privilege_target_missing——名称
-#  在库检查随坐标反查路径退役,反查产物取代;tool_xy_unresolved /
-#  tool_target_xy_unresolved 承接其拒单面。)
 
-#: 冶金炉采样池 v0 建模假设档披露键(pick_invest 先例形态):池语义 =
-#: 同类别均匀、排除自身,成员资格轴 = 注册表 category(作用域白名单 =
-#: :data:`FURNACE_MUTATE_CATEGORIES`,属定案非假设)。已知边角:简易池 8 件 vs 实机
-#: 7 件(光能电池归属)在 game 侧待实测,已登记待校准批。
+#: 冶金炉采样池建模假设披露键:池语义 = 同类别均匀、排除自身,
+#: 成员资格轴 = 注册表 category(白名单 :data:`FURNACE_MUTATE_CATEGORIES` 属定案非假设)。
+#: 已知边角:简易池 8 件 vs 实机 7 件(光能电池归属)待实测。
 FURNACE_MUTATE_POOL_ASSUMPTION_KEYS: tuple[str, ...] = (
     'furnace_mutate_pool_v0_same_category',
 )
 
-#: 冶金炉作用域类别白名单 = 玩家文档 ``05-装备与道具.md``「冶金炉」一节记下的用法:拖到一件装备上变成
-#: 同类的随机装备,星徽、特权装备上也能用(变的还是特权装备),红钻会变成蓝钻(钻石类里随机)。
-#: 没有记下能用的类别(餐品改件、列车改件、骇客改件、宝钻、固有装备、垃圾袋)不在名单里:
-#: 对它们用冶金炉不记账(池不可用 → fail-closed),记下来反而是猜。
+#: 冶金炉作用域白名单,依据 = 玩家文档 ``05-装备与道具.md``「冶金炉」节:
+#: 拖装备变同类随机(星徽/特权装备可用,红钻变蓝钻);未记下可用的类别
+#: (餐品/列车/骇客改件、宝钻、固有装备、垃圾袋)不在名单——用了不记账,记了反而是猜。
 FURNACE_MUTATE_CATEGORIES: frozenset[str] = frozenset({
     CAT_SIMPLE_EQUIP, CAT_ADVANCED_EQUIP, CAT_PRIVILEGE_EQUIP, CAT_STAR_BADGE, CAT_DIAMOND,
 })
 
-#: 模块级缺省 rng(rng=None 时取用;缺省未播种 = 实机采样是猜测,
-#: sim/live 同语义,真实度归观察对账;注入槽模式测试同种子可复现)。
+#: 模块级缺省 rng(rng=None 时取用):缺省未播种 = 实机采样是猜测,
+#: 真实度归观察对账;注入测试传同种子可复现。
 _DEFAULT_RNG: random.Random = random.Random()
 
 
-# ============================================================ 采样池(sim 同源)
+# ===== 采样池 =====
 
 def furnace_mutate_pool(item_name: str) -> list[str] | None:
-    """冶金炉同类别变异池(采样池单一源对齐 sim
-    ``cw_sim_equips.furnace_reroll``:同 category 池升序、排除被变异件
-    自身)。**作用域白名单**(口述·权威 2026-09-21):目标与产物类别均须
-    ∈ ``FURNACE_MUTATE_CATEGORIES``(简易/进阶;特殊/骇客——含银狼升星
-    奖励专属 10 件——不可作用、亦不可产出)。目标件不在注册表或类别越
-    白名单 → None(调用侧 fail-closed 禁猜);空池 → [](无同类别可
-    替换件)。"""
+    """冶金炉同类别变异池(与 sim ``cw_sim_equips.furnace_reroll`` 同源:
+    同 category 池升序、排除被变异件自身)。作用域白名单:目标与产物类别
+    均须 ∈ ``FURNACE_MUTATE_CATEGORIES``,名单外类别不可作用、亦不可产出。
+    目标件不在注册表或类别越白名单 → None(调用侧 fail-closed 禁猜);
+    空池 → [](无同类别可替换件)。"""
     src = get_equip(item_name)
     if src is None or src.category not in FURNACE_MUTATE_CATEGORIES:
         return None
@@ -149,9 +135,9 @@ def furnace_mutate_pool(item_name: str) -> list[str] | None:
 
 
 def furnace_mutate_sample(rng: random.Random, item_name: str) -> str | None:
-    """冶金炉单次变异采样(:func:`furnace_mutate_pool` 均匀取一;
-    采样算子与 sim furnace_reroll 同形 ``pool[rng.randrange(len(pool))]``,
-    同种子同输入逐次等值由交叉核对锁钉死)。池不可用 → None。"""
+    """冶金炉单次变异采样(:func:`furnace_mutate_pool` 均匀取一;采样算子与
+    sim furnace_reroll 同形 ``pool[rng.randrange(len(pool))]``,同种子同
+    输入逐次等值)。池不可用 → None。"""
     pool = furnace_mutate_pool(item_name)
     if not pool:
         return None
@@ -225,7 +211,7 @@ def _reject(sig: ChannelSig, reason: str, *, field_name: str,
             expected: str, actual: str, evidence: str) -> LogicOutcome:
     """记账拒单统一出口(总契约拒单条款):applied=False 零写 + 留存证据
     ——拒单发生在拖拽之后,处置 = 交还框架决策循环刷新对照表重派,
-    禁补拖(与穿装批 _reject 同形)。"""
+    禁补拖。"""
     _emit_defect(field_name=field_name, expected=expected, actual=actual,
                  evidence=evidence, sig=sig, kind=reason)
     return LogicOutcome(applied=False, reason=reason)
@@ -237,7 +223,7 @@ def report_action_furnace_use_param(gs: GameState, param: Any, sig: ChannelSig,
                                     *, rng: random.Random | None = None
                                     ) -> LogicOutcome:
     """冶金炉上报(变异面,双模式;字段写形态):
-    - ``target_kind='equip'``(拖装备):**单笔 write_logic_rand 合并写**
+    - ``target_kind='equip'``(拖装备):单笔 write_logic_rand 合并写
       equips = 移除工具 ∧ 目标件 → 同类别采样替换;
     - ``target_kind='char'``(拖角色):①equips 单笔 write_logic_rand
       合并写 = 移除工具 ∧ 移除穿戴件 ∧ 追加各穿戴件同类别采样替换;
@@ -246,8 +232,8 @@ def report_action_furnace_use_param(gs: GameState, param: Any, sig: ChannelSig,
     采样命中 ``EQUIP_ACQUIRE_CONSEQUENCES`` 键集 → 留存证据行
     (kind=``furnace_mutate_consequence_candidate``,变异产物是否触发后果
     的实机采证钩子)。
-    ``rng`` = 采样注入(pick_invest 先例关键字带缺省;None = 模块级缺省
-    rng,实机缺省未播种 = 采样是猜测,sim 传流键 = 采样即状态副本真值)。
+    ``rng`` = 采样注入(关键字带缺省;None = 模块级缺省 rng,实机缺省
+    未播种 = 采样是猜测,sim 传流键 = 采样即状态副本真值)。
     """
     _validate_sig(sig, ('logic_action',))
     from sr_od.application.currency_war.kernel.cw_action_report import (
@@ -258,8 +244,7 @@ def report_action_furnace_use_param(gs: GameState, param: Any, sig: ChannelSig,
         return _furnace_equip_branch(gs, param, sig, roll_rng)
     if param.target_kind == 'char':
         return _furnace_char_branch(gs, param, sig, roll_rng)
-    # 词表外 target_kind = bug 面:零写留存证据禁猜(禁猜出口保持受理,
-    # 消费真值归观察)。
+    # 词表外 target_kind = 调用方 bug:零写 + 留存证据禁猜,出口保持 applied=True。
     _defect_zero_write(sig, DEFECT_BRIDGE_ZERO_WRITE,
                        field_name='equips',
                        expected="target_kind ∈ {'equip', 'char'}",
@@ -285,16 +270,14 @@ def _furnace_equip_branch(gs: GameState, param: Any, sig: ChannelSig,
     item = resolve_item_by_xy(gs, param.tgt_cx, param.tgt_cy)
     tool = resolve_item_by_xy(gs, param.tool_cx, param.tool_cy)
     if tool is None:
-        # 源键反查不到 = 记账拒单(工具消耗笔辖域,总契约拒单条款;
-        # 源键 = 七类通用主键,先于 equip 目标键判定)。
+        # 源键反查不到 = 记账拒单;源键 = 七类通用主键,先于 equip 目标键判定。
         return _reject(sig, REJECT_TOOL_XY_UNRESOLVED,
                        field_name='equips',
                        expected='owned_equip_xy 含 (tool_cx, tool_cy) 条目',
                        actual=f'xy=({param.tool_cx},{param.tool_cy})',
                        evidence='tool_furnace_equip')
     if item is None:
-        # equip 目标键反查不到 = 记账拒单(替换原名称在库检查
-        # furnace_target_missing;处置 = 交还决策循环刷新对照表重派)。
+        # equip 目标键反查不到 = 记账拒单,处置 = 交还决策循环刷新对照表重派。
         return _reject(sig, REJECT_TOOL_TARGET_XY_UNRESOLVED,
                        field_name='equips',
                        expected='owned_equip_xy 含 (tgt_cx, tgt_cy) 条目',
@@ -331,7 +314,7 @@ def _furnace_char_branch(gs: GameState, param: Any, sig: ChannelSig,
     未采证,v0 保留);②行域穿戴清空 logic 写(全拆,清空本身无随机)。
     工具端 = 反查产物严格移除;穿戴件名 = 状态推导名(unit.equips),维持
     ``_remove_one`` 容错(总契约不辖);槽位解析失败 = 拒单
-    (tool_target_unit_missing 升格 applied=False)。"""
+    (tool_target_unit_missing,applied=False)。"""
     unit = _resolve_row_unit(gs, param.row, param.slot)
     if unit is None:
         return _reject(sig, DEFECT_TARGET_UNIT_MISSING,
@@ -354,8 +337,7 @@ def _furnace_char_branch(gs: GameState, param: Any, sig: ChannelSig,
     for w in worn:
         w_cat = getattr(get_equip(w), 'category', None)
         if w_cat not in FURNACE_MUTATE_CATEGORIES:
-            # 作用域白名单名单外的穿戴件不可变异 → v0 保留原样(未采证),
-            # 聚合留存证据不停机。
+            # 白名单外穿戴件不可变异:v0 保留原样,聚合留存证据不停机。
             kept_out_of_scope.append(w)
             continue
         new_item = furnace_mutate_sample(rng, w)
@@ -385,9 +367,8 @@ def _furnace_char_branch(gs: GameState, param: Any, sig: ChannelSig,
                            evidence='tool_furnace_char',
                            detail='equips_unobserved')
         return LogicOutcome(applied=True, reason='furnace_equips_unobserved')
-    # ①合并单笔 rand:反查产物严格移除工具 ∧ 移除全部穿戴(状态推导名
-    #   _remove_one 容错,总契约不辖)∧ 追加(白名单件采样替换 +
-    #   越白名单件原样保留)。
+    # ①合并单笔 rand 写:移除工具(反查产物,严格移除)+ 移除全部穿戴
+    # (状态推导名,_remove_one 容错)+ 追加替换与保留件。
     new_inv = list(inv)
     new_inv.remove(tool)
     for w in worn:
@@ -413,8 +394,8 @@ def _emit_consequence_candidates(gs: GameState, sig: ChannelSig,
                                  pairs: list[tuple[str, str]], *,
                                  evidence: str) -> None:
     """变异后果采证钩子:采样命中 ``EQUIP_ACQUIRE_CONSEQUENCES`` 键集成员
-    → 留存证据行,供实机局判读比对「变异产物是否触发后果」(推翻「变异不
-    触发」即升格 ``on_equipment_gained``;采证点正本 = kernel/cw_gain_chain.py 枚举回调)。"""
+    → 留存证据行,供实机局判读「变异产物是否触发后果」
+    (采证点正本 = kernel/cw_gain_chain.py 枚举回调)。"""
     for src, new_item in pairs:
         if new_item in EQUIP_ACQUIRE_CONSEQUENCES:
             _emit_defect(field_name='equips',
@@ -430,15 +411,14 @@ def report_action_privilege_card_use_param(gs: GameState, param: Any,
                                            sig: ChannelSig) -> LogicOutcome:
     """特权赋予卡上报(两条分支):
     - ``target_kind='equip'``(库存分支):双键反查(源工具 + 目标件)→
-      **单笔 write_logic 合并写** equips = 严格移除工具 ∧ 反查产物件名 →
+      单笔 write_logic 合并写 equips = 严格移除工具 ∧ 反查产物件名 →
       ``privilege_counterpart`` 替换(映射桥;同名多件全替换与库存桥
       ``transform_equip_to_privilege`` 同口径,禁第二套;前置 index 自然
       ValueError 防静默空变换);反查不到 = 记账拒单零写(tool_xy_
       unresolved / tool_target_xy_unresolved,总契约处置);
-    - 其余(拖角色入账分支):**fail-closed 零写** + 留存证据
-      (kind=``tool_privilege_worn_unsupported``;用户裁定 2026-09-21 按
-      不能拖角色处理待实机测试,判据面现役只产库存分支,收到 char 分支 =
-      bug 面留存证据)。
+    - 其余(拖角色入账分支):fail-closed 零写 + 留存证据
+      (kind=``tool_privilege_worn_unsupported``;按不能拖角色处理待实机
+      测试,判据面现役只产库存分支,收到 char 分支 = bug 面留存证据)。
     变异面(数量不变的原地变换)不走获得链、不触发获得回调。
     """
     _validate_sig(sig, ('logic_action',))
@@ -470,17 +450,15 @@ def report_action_privilege_card_use_param(gs: GameState, param: Any,
                        actual=f'xy=({param.tool_cx},{param.tool_cy})',
                        evidence='tool_privilege_equip')
     if item is None:
-        # equip 目标键反查不到 = 记账拒单(替换原名称在库检查
-        # privilege_target_missing)。
+        # equip 目标键反查不到 = 记账拒单。
         return _reject(sig, REJECT_TOOL_TARGET_XY_UNRESOLVED,
                        field_name='equips',
                        expected='owned_equip_xy 含 (tgt_cx, tgt_cy) 条目',
                        actual=f'xy=({param.tgt_cx},{param.tgt_cy})',
                        evidence='tool_privilege_equip')
     target = privilege_counterpart(item)
-    # 合并单笔:反查产物严格移除工具 ∧ 变换同笔(映射桥 privilege_counterpart;
-    # 禁拆两笔——拆两笔 = 中间态 + 二次失配面)。前置 index 自然 ValueError
-    # 防静默空变换(反查命中但名单缺条目 = 禁消费窗口违反响亮暴露)。
+    # 合并单笔写(禁拆两笔——拆开会有中间态、二次失配)。前置 index:
+    # 反查命中但名单缺条目时自然 ValueError,防静默空变换。
     inv.index(item)
     new_inv = list(inv)
     new_inv.remove(tool)
@@ -572,11 +550,11 @@ def _projector_report(gs: GameState, param: Any, sig: ChannelSig, *,
                       tool_name: str, cost_gate: int) -> LogicOutcome:
     """投影仪族共用实现:源工具反查 → ①equips ``write_logic`` 反查产物
     严格移除;②获得走链 ``gain_character(char, 1★)``(复制进席触发
-    3 合 1 = 口述·权威 2026-09-21;席满溢出/落点 = 链语义承接)。
+    3 合 1;席满溢出/落点 = 链语义承接)。
     费用门(≤3,注册表现读 ``bench_char_cost``)前置查 = 防御纵深(动作
     发出点判据面已覆盖),超门 = 留存证据零写(applied=True 保留);
     源键反查不到 = 记账拒单(tool_xy_unresolved,消耗笔辖域);槽位解析
-    失败 = 拒单(tool_target_unit_missing 升格 applied=False)。"""
+    失败 = 拒单(tool_target_unit_missing,applied=False)。"""
     _validate_sig(sig, ('logic_action',))
     unit = _resolve_row_unit(gs, param.row, param.slot)
     if unit is None:
@@ -598,8 +576,7 @@ def _projector_report(gs: GameState, param: Any, sig: ChannelSig, *,
             return LogicOutcome(applied=True, reason='projector_cost_gate')
     tool = resolve_item_by_xy(gs, param.tool_cx, param.tool_cy)
     if tool is None:
-        # 源键反查不到 = 记账拒单(工具消耗笔辖域;费用门在先 = 门内分支
-        # 先拦,反查拒单不改变门语义)。
+        # 源键反查不到 = 记账拒单;费用门在先,反查拒单不改变门语义。
         return _reject(sig, REJECT_TOOL_XY_UNRESOLVED,
                        field_name='equips',
                        expected='owned_equip_xy 含 (tool_cx, tool_cy) 条目',
@@ -644,9 +621,9 @@ def report_action_perfect_projector_use_param(gs: GameState, param: Any,
 
 def report_action_lucky_token_use_param(gs: GameState, param: Any,
                                         sig: ChannelSig) -> LogicOutcome:
-    """好运令牌上报:**零写 + 留存证据**(kind=``tool_token_not_admitted``
-    注记)。动作发出点判据面 fail-closed 永不准入(R9 判据批待办,禁无判据
-    发出),写端随 R9 判据批;本函数在场 = 命名规约完备测试对象。"""
+    """好运令牌上报:零写 + 留存证据(kind=``tool_token_not_admitted`` 注记)。
+    判据面 fail-closed 永不准入(待办:禁无判据发出,写端随判据批补);
+    本函数在场 = 命名规约完备测试对象。"""
     _validate_sig(sig, ('logic_action',))
     _ = gs
     _emit_defect(field_name='equips',
