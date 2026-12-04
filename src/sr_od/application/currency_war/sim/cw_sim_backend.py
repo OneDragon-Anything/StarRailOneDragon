@@ -1256,27 +1256,34 @@ def encounter_options() -> tuple[EncounterOption, ...]:
         for i in range(1, ENCOUNTER_TIER_COUNT + 1))
 
 
-def encounter_options_for(strategy_names: list[str]) -> tuple[EncounterOption, ...]:
-    """遭遇呈现集(持卡收窄;二极管 = 全档两端派生 + slot 重排)。
+def encounter_options_for(strategy_names: list[str],
+                          rng: random.Random | None = None,
+                          ) -> tuple[EncounterOption, ...]:
+    """遭遇呈现集:恒两张卡(实机遭遇画面中央左右各一张,动作 op 只收槽位 1–2)。
 
-    辖域 = 注册表 ``encounter_tier_extremes_only`` 全体(任一持卡命中即
-    收窄,「本场对局中」= 局级持续语义),payload 读法沿
+    持卡收窄 = 注册表 ``encounter_tier_extremes_only`` 全体(任一持卡命中即收窄,
+    「本场对局中」= 局级持续语义):两张卡固定是档位全集的最低档与最高档;不持卡
+    = 两张卡的档位从档位全集(:func:`encounter_options`)随机取两个不同的,按难度
+    升序摆左右。``rng`` 缺省 None = 不随机、取全集前两档(只给不带种子的调用面;
+    对局呈现面传节点专属种子流,不影响其它随机流)。payload 读法沿
     ``cw_sim_enemy._strategy_delta_of`` 同款单一形状(get_strategy ×
-    normalize_invest_name,禁新立读法)。端点 = :func:`encounter_options`
-    首/尾派生,零新数值(档数单一源 = ``ENCOUNTER_TIER_COUNT``,U22 校准
-    自动跟随);slot 重建 = 呈现集 1 基位次——三消费方同域起决定作用(策略器
-    输出 ``o.slot`` / 上报 ``options[param.slot - 1]`` 取载荷 / 机械链两卡位),
-    不重排则策略器输出原档位槽号越界,守卫 AssertionError。零 rng:确定
-    性收窄,种子流无漂移;无命中返回全集原样(现行为零变化)。
+    normalize_invest_name,禁新立读法)。
+
+    slot = 呈现集 1 基位次——三消费方同域起决定作用(策略器输出 ``o.slot`` /
+    上报 ``options[param.slot - 1]`` 取载荷 / 机械链两卡位),不重排则策略器输出
+    原档位槽号越界,守卫 AssertionError。
     """
     opts = encounter_options()
-    for raw in strategy_names:
-        s = get_strategy(normalize_invest_name(raw))
-        if s is not None and s.economy is not None \
-                and s.economy.encounter_tier_extremes_only:
-            return tuple(
-                replace(o, slot=i) for i, o in enumerate((opts[0], opts[-1]), 1))
-    return opts
+    if any(s is not None and s.economy is not None
+           and s.economy.encounter_tier_extremes_only
+           for s in (get_strategy(normalize_invest_name(raw))
+                     for raw in strategy_names)):
+        pair: tuple[EncounterOption, ...] = (opts[0], opts[-1])
+    elif rng is not None:
+        pair = tuple(sorted(rng.sample(opts, 2), key=lambda o: o.difficulty))
+    else:
+        pair = (opts[0], opts[1])
+    return tuple(replace(o, slot=i) for i, o in enumerate(pair, 1))
 
 
 def is_piggy_node(gs: GameState) -> bool:
@@ -4446,7 +4453,8 @@ class SimBackend:
         if kind == 'encounter':
             report_screen_encounter_obs(self.gs, CwScreenEncounterObs(
                 options=list(encounter_options_for(
-                    list(self.gs.active_strategies.value or []))),
+                    list(self.gs.active_strategies.value or []),
+                    rng=stream_rng(self.seed, f'M16/enc/p{plane}/r{r}'))),
                 refresh_left=None))
             self._present_modal(SCREEN_ENCOUNTER)
             return

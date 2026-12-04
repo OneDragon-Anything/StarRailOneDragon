@@ -14,11 +14,18 @@ D2-1——槽不进判定)→ 统一拖动/换星直卖动作序列;diff 空 = �
 新鲜度守卫(D2-17):下场/交换步涉及 fresh 件(本帧刚买)→ 跳过该步
 挂起(防同帧买入即被换下抖动);不拦卖出(卖出归卖出场景/计划变量,
 卖侧自有新鲜度排除)。
+
+站位守卫:角色注册站位只能站一排(cw_chars.position = 'front' / 'back')
+而目标排是另一排 → 该角色的上场 / 换排步不产(留在原处,无动作帧)。
+统一拖动动作 op 对这种拖动是守卫断言(参数契约),策略器发出去 = 每次
+访问失败、连败停机;目标排与注册站位冲突是目标数据的问题,差分器不替
+它硬拖——要跨排只能由调用方显式传 force。
 """
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionMoveUnitParam,
     CwActionSellDeployedParam,
@@ -231,6 +238,14 @@ def _fresh_ok(cell, fresh: frozenset[str]) -> bool:
     return cell is not None and cell[0] in fresh
 
 
+def _position_conflict(name: str, row: str) -> bool:
+    """站位守卫:角色只能站一排而目标排是另一排 → True(两排都能站、
+    查不到注册 → False)。判据与统一拖动动作 op 的站位闸门同源
+    (cw_chars.position)。"""
+    ch = get_char(name)
+    return ch is not None and ch.position in ('front', 'back') and ch.position != row
+
+
 def _place_missing(target, front: list, back: list, bench: list,
                    fresh: frozenset[str], out: list,
                    back_slot_count: int = 6) -> bool:
@@ -242,6 +257,8 @@ def _place_missing(target, front: list, back: list, bench: list,
     for name, (row, _star, t_slot) in sorted(target.items()):
         if name in on_board:
             continue
+        if _position_conflict(name, row):
+            continue   # 只能站另一排:留在备战席,无动作帧
         src = next((i for i, bc in enumerate(bench)
                     if bc is not None and bc[0] == name), None)
         if src is None:
@@ -278,6 +295,8 @@ def _fix_misrow(target, front: list, back: list,
             t_row, _t_star, t_slot = target[cell[0]]
             if t_row == src_domain:
                 continue
+            if _position_conflict(cell[0], t_row):
+                continue   # 只能站现在这排:留在原处,无动作帧
             if _fresh_ok(cell, fresh):
                 continue   # fresh 件换排跳过挂起
             dst_list = front if t_row == 'front' else back
