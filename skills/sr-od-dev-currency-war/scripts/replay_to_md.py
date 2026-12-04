@@ -656,8 +656,21 @@ ACTION_WORD_MAP: dict[str, str] = {
     # 代码词表补录(旧流实测有、新账未再现,保留映射)
     'LevelUp': '升级', 'LevelUpShop': '店内升级', 'RefreshShop': '刷新商店',
     'OpenBox': '开箱',
-    # 动作 op 自写回执以后回执一律写参数类名:给新出现的回执补词(选择族的词用
-    # 玩家文档里的叫法)。存量报告里已有的动作节标题不在这里改词。
+    # 动作 op 自写回执以后回执一律写参数类名:词表覆盖动作 op 注册表里的每一个参数类
+    # (新增动作 op 时补词,测试按注册表逐行核),没词的标题会退化成原类名。选择族的词
+    # 用玩家文档里的叫法,开件与工具的词用游戏里的道具名。
+    'CwActionRefreshShopParam': '刷新商店',
+    'CwActionSellDeployedParam': '卖上阵', 'CwActionMoveUnitParam': '换位',
+    'CwActionOpenBoxParam': '开武装箱', 'CwActionOpenTomeParam': '开秘密典籍',
+    'CwActionOpenBookcardParam': '开书册卡',
+    'CwActionFurnaceUseParam': '用冶金炉',
+    'CwActionPrivilegeCardUseParam': '用特权赋予卡',
+    'CwActionWrenchUseParam': '用拆装扳手',
+    'CwActionPrecisionWrenchUseParam': '用精密拆装扳手',
+    'CwActionStaffProjectorUseParam': '用员工投影仪',
+    'CwActionPerfectProjectorUseParam': '用完美投影仪',
+    'CwActionLuckyTokenUseParam': '用好运令牌',
+    'CwActionObsParam': '重读画面',
     'CwActionOpenShopParam': '开店', 'CwActionCloseShopParam': '收店',
     'CwActionPickSupplyParam': '补给选择', 'CwActionPickEncounterParam': '遭遇选择',
     'CwActionPickInvestEnvParam': '投资环境',
