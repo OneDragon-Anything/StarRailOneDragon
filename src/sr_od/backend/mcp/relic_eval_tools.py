@@ -27,8 +27,7 @@ from sr_od.mys.sr_relic_stats import (
     resolve_roster_stat as _resolve_roster_stat,
 )
 
-#: 主词条核对参与的部位（规则 5：头部/手部主词条物理恒定，不核对不进
-#: main_stat_check，头/手副词条照常计数）
+#: 主词条核对参与的部位：头部/手部主词条物理恒定，不核对、不进 main_stat_check（头/手副词条照常计数）
 MAIN_CHECK_SLOTS: frozenset[str] = frozenset({'躯干', '脚部', '位面球', '连结绳'})
 
 #: roster_data 结构非法信封文案（规则 10 定死语义）
@@ -146,8 +145,7 @@ def _evaluate_one(entry: dict, criteria_entry: dict) -> dict:
             standard = _resolve_roster_stat(sub.get('name_cn'), sub.get('value'))
             total_rolls += times
             if standard is None:
-                # 规则 1：未识别词按无效处理并显式告警；无标准名可键，只计
-                # 总次数（不进浪费分布，避免用非标准名污染出参键）
+                # 未识别副词条名按无效处理并告警：只计总次数，不进浪费分布（避免用非标准名污染出参键）
                 warnings.append(
                     f'未识别副词条名「{sub.get("name_cn")}」（{slot}），按无效词条处理'
                 )
@@ -233,8 +231,7 @@ def _evaluate_one(entry: dict, criteria_entry: dict) -> dict:
     elif thresholds is not None and not isinstance(thresholds, dict):
         warnings.append('stat_thresholds 需为对象（词条 → 数值），已跳过')
 
-    # 规则 7：最弱件（浪费最高，并列取命中更低，仍并列取遍历序先者；
-    # 无副词条数据置 null）
+    # 最弱件 = 浪费最高，并列取命中更低，仍并列取遍历序先者；无副词条数据置 null
     weakest_piece: dict | None = None
     if pieces and total_rolls > 0:
         best = 0

@@ -123,9 +123,7 @@ def _scan_class_annotations(
             non_node_edge_methods.append(name)
             continue
         for desc in edge_descs:
-            # to 恒取边注解所在方法自己的节点(镜像运行时对
-            # edge.node_to_name 的构建期填充;该实例字段可能被历史运行
-            # 实例污染,静态不读它)
+            # to 恒取边注解所在方法自己的节点；实例字段可能被历史运行实例污染，静态分析不读它
             raw_edges.append(_RawEdge(
                 from_name=desc.node_from_name,
                 to_cn=node.cn,
@@ -189,8 +187,7 @@ def _analyse(entries: list[_NodeEntry], edges: list[_EdgeEntry],
         start_cn = explicit_cns[0]
         start_cns = [start_cn]
     elif len(explicit_cns) > 1:
-        # 不同名显式多起点才报;同名双显式起点归 duplicate_node_name
-        # (运行时判定条件 start_node.cn != node.cn 同样放过同名)
+        # 不同名显式多起点才报；同名双显式起点归 duplicate_node_name（运行时同样放过同名）
         start_cns = sorted(explicit_cns)
         diagnostics.append({
             'level': 'error',
@@ -198,14 +195,12 @@ def _analyse(entries: list[_NodeEntry], edges: list[_EdgeEntry],
             'message': f'存在多个起始节点: {", ".join(start_cns)}',
         })
     elif not entries:
-        # 零节点基类(从不单独运行,节点由子类提供)不做起点判定:空图上
-        # no_start 是噪音而非编排错误,图论诊断对空图无意义
+        # 零节点基类（从不单独运行，节点由子类提供）不做起点判定：空图上 no_start 是噪音而非编排错误
         start_cns = []
     else:
         in_degree: dict[str, int] = {}
         for e in edges:
-            # 断名边没有 from 节点、不构成可达路径,不计入度(否则唯一节点
-            # 会被断名边指成有入度,误报 no_start)
+            # 断名边没有 from 节点、不构成可达路径，不计入度（否则会误报 no_start）
             if e.from_cn is not None:
                 in_degree[e.to_cn] = in_degree.get(e.to_cn, 0) + 1
         zero_in = sorted(cn for cn in grouped if in_degree.get(cn, 0) == 0)
@@ -244,8 +239,7 @@ def _analyse(entries: list[_NodeEntry], edges: list[_EdgeEntry],
     cn_order = order + unreachable
 
     if not any(d['code'] == 'no_start' for d in diagnostics):
-        # no_start 已说明全图不可达,逐节点 warn 是刷屏噪音,由
-        # nodes[].reachable 全 false 表达
+        # no_start 已说明全图不可达，逐节点告警是刷屏噪音；由 nodes[].reachable 全 false 表达
         for cn in unreachable:
             diagnostics.append({
                 'level': 'warn',
@@ -256,8 +250,7 @@ def _analyse(entries: list[_NodeEntry], edges: list[_EdgeEntry],
     fallback_groups: dict[tuple[str, bool], list[_EdgeEntry]] = {}
     for e in edges:
         if e.from_cn is not None and e.ignore_status:
-            # 兜底边冲突按 (from, success 方向) 分组:不同方向的兜底边
-            # 运行时先被 success 过滤,互不冲突
+            # 兜底边冲突按 (from, success 方向) 分组：不同方向的兜底边运行时先被 success 过滤，互不冲突
             fallback_groups.setdefault((e.from_cn, e.success), []).append(e)
     for (from_cn, success), items in sorted(fallback_groups.items()):
         if len(items) < 2:
@@ -432,8 +425,7 @@ def extract_operation_flow(cls: type, mermaid: bool = False) -> dict:
         edge_count/flow/mermaid/nodes/edges/diagnostics/notes)。
     """
     entries, raw_edges, non_node_edge_methods = _scan_class_annotations(cls)
-    # 遍历序即 getmembers 字母序,同名条目后者覆盖前者 —— 镜像运行时
-    # node_name_map 的构建语义,边解析与运行时命中同一个节点
+    # 同名条目后者覆盖前者（getmembers 字母序遍历），与运行时 node_name_map 构建语义一致，边解析命中同一节点
     node_name_map = {entry.cn: entry for entry in entries}
     edges = [_resolve_edge(raw, node_name_map) for raw in raw_edges]
     analysis = _analyse(entries, edges, non_node_edge_methods)

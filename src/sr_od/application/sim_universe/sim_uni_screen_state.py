@@ -46,30 +46,15 @@ class ScreenState(Enum):
 
 def _normalize_level_region_name(region_name: str) -> str:
     """楼层名 OCR 形变规范化(无歧义形变,方向唯一):
-
-    2026-08-24 实证形变(裁剪小图 OCR 的系统性误读):
-    - '区域-战斗' → '·区域一战斗'(连接符 '-' 读成 '一';前导装饰点 '·')
-    分隔符 '一'/'/'/'|' → '-' 是无歧义方向(楼层名只含 '区域-XX' 一种结构);
-    '·'/'·'/空格 为装饰/噪声直接剔。
+    裁剪小图 OCR 会把连接符 '-' 读成 '一' 并带前导装饰点 '·';分隔符 '一'/'/'/'|' 归一为 '-'(楼层名只含「区域-XX」一种结构,方向无歧义),装饰点与空格直接剔除。
     """
     return region_name.replace('一', '-').replace('·', '').replace(' ', '').replace('/', '-').replace('|', '-')
 
 
 def get_level_type(ctx: SrContext, screen: MatLike) -> SimUniLevelType | None:
     """
-    获取当前画面的楼层类型
-
-    OCR 结果先过形变规范化(_normalize_level_region_name)再做子串全等:
-    楼层名是「区域-XX」固定结构短文本,互为兄弟类型(区域-战斗/区域-遭遇
-    只差 1 字),LCS 模糊匹配在容错 1 字形变的阈值下与兄弟误配同分,不可用;
-    规范化把无歧义形变('-'→'一' 等)归一后,子串全等零误配面。
-    (rect 曾把 '区' 切掉致 '域-战斗',已修 rect x1 50→25。)
-
-    子串全等无命中时的兜底(2026-08-31 实证 '区域-战斗' 被读成 '区域-战身',
-    conf≈0.68 的低质量读数会丢「斗」字):取 '-' 后缀与各类型后缀做 difflib
-    取最高分。兄弟类型后缀(战斗/遭遇/休整/事件/交易/历战)互差 ≥2 字,
-    丢单字后与真类型相似度 0.5、与其他类型 0,0.5 阈值无跨类型误配面。
-
+    获取当前画面的楼层类型。楼层名是「区域-XX」固定结构短文本,兄弟类型只差 1 字,LCS 模糊匹配在容错 1 字形变的阈值下会与兄弟类型误配——OCR 结果先过形变规范化再做子串全等。
+    子串全等无命中时的兜底:取 '-' 后缀与各类型后缀做 difflib 取最高分(兄弟类型后缀互差 ≥2 字,丢单字后与真类型相似度 0.5、与其他类型 0,0.5 阈值无跨类型误配)。
     :param ctx: 上下文
     :param screen: 游戏画面
     :return:
@@ -129,7 +114,7 @@ def get_sim_uni_screen_state(
     :param reward: 可能在沉浸奖励
     :param fast_recover: 可能在快速恢复
     :param express_supply: 可能在列车补给
-    :param sim_uni: 2.3版本新增 宇宙开始时选择祝福显示的是 模拟宇宙
+    :param sim_uni: 宇宙开始时选择祝福显示的是 模拟宇宙
     :return:
     """
     if in_world and common_screen_state.is_normal_in_world(ctx, screen):

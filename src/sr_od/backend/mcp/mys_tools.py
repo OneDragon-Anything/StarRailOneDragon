@@ -72,8 +72,7 @@ STATE_AWAITING_TICKET: str = 'awaiting_ticket'
 #: 验证重试上限（验证循环：最多重复解题 3 次）
 MAX_VERIFY_ATTEMPTS: int = 3
 
-#: 数据接口风控（1034）专属文案（mys_get_characters 错误分支原文；
-#: 1034 验证链为后续迭代事项）
+#: 数据接口风控（1034）专属文案（mys_get_characters 错误分支原文）
 RISK_CONTROL_1034_MESSAGE: str = '数据接口触发风控验证，本版本未实现该验证链，请稍后重试或反馈'
 
 #: 会话过期信封文案（mys_get_characters 原文语义）
@@ -131,8 +130,7 @@ class MysAccessController:
         self._verify_url: str | None = None
         self._current_challenge: AigisChallenge | None = None
         self._attempt: int = 0
-        # 验证循环超限/失败的留档错误；信封在用户下次调用时体现 error 一次
-        # （验证循环第 2 步）。None = 无留档错误。
+        # 验证循环超限/失败时留档的错误，在用户下次调用时以 error 信封体现一次；None = 无留档错误
         self._last_error: str | None = None
 
     @property
@@ -190,8 +188,6 @@ class MysAccessController:
         device.json 设备锚）+ awaiting 期取消验证轮 + 清留档错误。"""
         with self._lock:
             if self._state == STATE_AWAITING_TICKET:
-                # awaiting 期登出 = 取消验证：状态复位 +
-                # verifier 关闭；此后迟到票据被 _on_ticket 状态闸丢弃
                 self._reset_verification()
             self._client.logout()
             self._last_error = None
@@ -498,8 +494,6 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
               ——角色明细数组）。
         """
         if roster_data is None:
-            # 缺省自拉：非 success 信封（session_expired/verification_required/
-            # error）原样透传（信封透传契约）
             fetched = _get_controller(backend).get_roster_detail()
             if fetched.get('status') != 'success':
                 return fetched

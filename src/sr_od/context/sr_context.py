@@ -88,7 +88,7 @@ class TeamInfo:
     @property
     def is_attack_technique(self) -> bool:
         """
-        当前角色使用的秘技是否buff类型
+        当前角色使用的秘技是否攻击类型
         :return:
         """
         if self.character_list is None or len(self.character_list) == 0:
@@ -211,11 +211,10 @@ class SrContext(OneDragonContext):
         self.sim_uni_info = SimUniInfo()
         self.detect_info: DetectInfo = DetectInfo()
 
-        # 货币战争对局运行时态(策略插件,D-34):CwLoop.__init__ 每局创建 CurrencyWarMatch
-        # 挂此,局终置 None 防跨局污染。None = 不在对局中。reload_instance_config 也重置(同 pos_info 模式)。
+        # 货币战争对局运行时（策略插件）：CwLoop.__init__ 每局创建 CurrencyWarMatch 挂此，局终置 None 防跨局污染
+        # None = 不在对局中；reload_instance_config 也重置
         self.cw_match: 'CurrencyWarMatch | None' = None  # noqa: UP037  字符串注解免运行时 import cw_strategy
-        # 本局职级(A1..A8;CwEntryStart 难度确认屏 read_selected_difficulty 读 → loop __init__
-        # copy 到 session.selected_difficulty → 策略层填 state;3.5.1)
+        # 本局职级（A1..A8），难度确认屏读取后供策略层使用
         self.cw_selected_difficulty: str | None = None
 
         # 秘技相关
@@ -257,15 +256,12 @@ class SrContext(OneDragonContext):
 
     @cached_property
     def currency_war_strategy_plugin_dirs(self) -> list[tuple[Path, PluginSource]]:
-        """货币战争策略插件目录(BUILTIN 内置 + THIRD_PARTY 参赛;D-34/§11.5)。
-
-        区别 ``application_plugin_dirs``:策略扫 ``currency_war/strategies`` + ``plugins/currency_war_strategies``,
-        扫描规则也不同(无 ``*_factory`` 后缀,见 ``StrategyManager``)。仅借 ``(dir, PluginSource)`` 元组 +
-        ``is_dir()`` 守卫(目录不存在返空)的形式。来源 SR 业务(放 SrContext 不污染公共框架)。
+        """货币战争策略插件目录（BUILTIN 内置 + THIRD_PARTY 参赛）。
+        区别 ``application_plugin_dirs``：策略扫 ``currency_war/strategies`` + ``plugins/currency_war_strategies``，扫描规则也不同（无 ``*_factory`` 后缀，见 ``StrategyManager``）。
+        目录不存在返回空。
         """
         from one_dragon.utils import file_utils
         dirs: list[tuple[Path, PluginSource]] = []
-        # BUILTIN: sr_od/application/currency_war/strategies(sr_context.py 在 sr_od/context/)
         builtin = Path(__file__).parent.parent / 'application' / 'currency_war' / 'strategies'
         if builtin.is_dir():
             dirs.append((builtin, PluginSource.BUILTIN))
@@ -279,13 +275,9 @@ class SrContext(OneDragonContext):
 
     @cached_property
     def light_cone_tpl_store(self) -> 'LightConeTplStore':
-        """光锥域识别模板 store(卡面库单一入口 + 六个只读派生视图)。
-
-        静态资产派生懒构建:视图全部由盘上模板资产 + mys 常量表确定性派生,
-        与实例配置无关,不进 ``reload_instance_config()`` 重置(那是
-        ``cw_match`` 类每局运行态的事);生命周期随 ctx,ctx 亡则亡。
-        store 模块惰性 import 于体内,避免顶部依赖环(store 不 import SrContext);
-        返回注解用字符串(同 ``cw_match`` 先例,免运行时 import)。
+        """光锥域识别模板 store：卡面库单一入口 + 六个只读派生视图，由盘上模板资产 + mys 常量表确定性派生。
+        与实例配置无关，不进 ``reload_instance_config()`` 重置；生命周期随 ctx。
+        store 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
         """
         from sr_od.application.cultivation.light_cone.light_cone_tpl_store import (
             LightConeTplStore,
@@ -294,13 +286,9 @@ class SrContext(OneDragonContext):
 
     @cached_property
     def relic_tpl_store(self) -> 'RelicTplStore':
-        """遗器域识别模板 store(模板库单一入口 + 五个只读派生视图)。
-
-        静态资产派生懒构建:视图全部由盘上模板资产 + mys 常量表确定性派生,
-        与实例配置无关,不进 ``reload_instance_config()`` 重置(那是
-        ``cw_match`` 类每局运行态的事);生命周期随 ctx,ctx 亡则亡。
-        store 模块惰性 import 于体内,避免顶部依赖环(store 不 import SrContext);
-        返回注解用字符串(同 ``cw_match`` 先例,免运行时 import)。
+        """遗器域识别模板 store：模板库单一入口 + 五个只读派生视图，由盘上模板资产 + mys 常量表确定性派生。
+        与实例配置无关，不进 ``reload_instance_config()`` 重置；生命周期随 ctx。
+        store 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
         """
         from sr_od.application.cultivation.relic.relic_tpl_store import RelicTplStore
         return RelicTplStore(self.template_loader)
@@ -325,9 +313,8 @@ class SrContext(OneDragonContext):
             standard_height=self.project_config.screen_standard_height
         )
         self.controller.set_window_title(self._get_win_title())
-        # 停机守卫接入:controller 输入入口读 run_context 停机中断一次性标志位,
-        # 停机后任何游戏输入(click/drag/按键/滚轮/输入/移光标)前抛 StopRunInterrupted。
-        # 注意挂谓词(lambda 延迟读属性)而非属性值(布尔不可调用)。
+        # 停机守卫：controller 输入入口在每次游戏输入前读此谓词，停机后抛 StopRunInterrupted
+        # 挂谓词（lambda 延迟读属性）而非布尔值——布尔不可调用
         _run_context = self.run_context
         self.controller.stop_guard = lambda: _run_context.is_stop_interrupted
 

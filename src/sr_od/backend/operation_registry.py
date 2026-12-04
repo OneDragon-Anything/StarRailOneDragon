@@ -33,11 +33,8 @@ if TYPE_CHECKING:
     from sr_od.context.sr_context import SrContext
 
 
-# 扫描根(枚举 operation 承载包)。
-# - ``sr_od.operations``:通用 SR operation(与大世界/菜单/战斗等共用流程)。
-# - ``sr_od.application``:各 app 包内的工具型 operation(约定放 ``<app>/tools/`` 子包)。
-#   app 本身的 Application 子类被 _ABSTRACT_BASES 过滤,不纳入;
-#   只有 bare Operation(工具 op)被收。新增 app 的 tools/ 自动被发现,无需改这里。
+# 扫描根：sr_od.operations = 通用 op；sr_od.application = 各 app 的 tools/ 工具 op
+# app 的 Application 子类被 _ABSTRACT_BASES 过滤只收 bare Operation；新增 tools/ 自动被发现
 _SCAN_ROOTS: list[str] = [
     'sr_od.operations',
     'sr_od.application',
@@ -114,8 +111,7 @@ def _annotation_display(annotation: 'Any') -> str:
     return str(annotation)
 
 
-#: 多分支联合类型的参数字典里写明参数类名的键(与遥测 ``serialize_action`` 输出里的
-#: ``__type__`` 同名同义:那边记的是「这条动作是哪个参数类」,这边读它来选分支)。
+#: 联合类型参数字典里标参数类名的键，按它选分支；与遥测 serialize_action 的 __type__ 同名同义
 UNION_TYPE_TAG_KEY: str = '__type__'
 
 
@@ -164,17 +160,15 @@ def _annotation_json_serializable(annotation: 'Any') -> bool:
         if isinstance(annotation, type):
             return issubclass(annotation, _JSON_SCALAR_TYPES) or annotation is type(None)
         return False
-    # 泛型:元素类型决定可传性——list[str]/dict[str, str]/tuple[...] → True;
-    # 元素含不可传类型(如 list[普通自定义类]) → False(元素级判定,防 dict 元素
-    # 借容器通道静默直达 __init__)
+    # 泛型按元素级判定可传性：list[str] 等元素可传 → True；元素含不可传类型 → False
+    # 元素级判定是防 dict 元素借容器通道静默直达 __init__
     if origin in (list, dict, tuple, set):
         args = [a for a in typing.get_args(annotation) if a is not Ellipsis]
         if not args:
             return True  # 未参数化容器
         return all(_annotation_json_serializable(a) for a in args)
-    # Optional/Union(PEP 604 ``X | Y`` 或 typing.Union):非 None 分支判定——
-    # None 分支不算可序列化证据,防 Optional[自定义类] 因「能传 None」洗白为
-    # 可直传(其 dict 值需规整,归 coercible 判定)
+    # Union 按 非 None 分支判定：None 分支不算可序列化证据，防 Optional[自定义类] 因能传 None 误判为可直传
+    # 其值的规整归 coercible 判定
     if origin is types.UnionType or origin is typing.Union:
         non_none = [a for a in typing.get_args(annotation) if a is not type(None)]
         return any(_annotation_json_serializable(a) for a in non_none)
@@ -677,11 +671,9 @@ def validate_args(cls: type, args: dict) -> str | None:
         if not _annotation_json_serializable(annotation) and not _annotation_coercible(annotation):
             return f'参数 {p.name} 为不支持的数据类型({_annotation_display(annotation)}),请走 application'
         if _annotation_coercible(annotation):
-            # 干跑规整判可行性(结果丢弃,实例化前由 coerce_params 真跑,同一函数
-            # 不漂移):规整成功放行;失败且值也非注解接受的形态(仅 Optional 的
-            # None)→ 拒,错误信息带期望 JSON 形态供调用方自纠。from_dict 自己抛的
-            # 错(缺必填字段、没带 __type__ 选分支)在这里接成报错文案——校验在提交
-            # 运行之前做,文案原样回给调用方,不让它变成一次失败的运行。
+            # 干跑规整判可行性（结果丢弃；实例化前 coerce_params 用同一函数真跑，判定不漂移）
+            # 规整成功放行；失败且值也非注解接受形态（仅 Optional 的 None）→ 拒，错误信息带期望 JSON 形态
+            # from_dict 自抛的错（缺必填字段、没带 __type__ 选分支）在此接成报错文案，不让它变成一次失败的运行
             try:
                 ok, _ = _coerce_value(annotation, value)
             except (TypeError, ValueError) as e:
@@ -723,10 +715,8 @@ def _describe_single(cls: type) -> dict:
         'op_id': f'{cls.__module__}.{cls.__name__}',
         'class_name': cls.__name__,
         'module': cls.__module__,
-        # 本类 docstring 整段透传:远程使用者看不到源码,op 语义(做什么/起终点
-        # 画面/副作用/参数含义)对它的唯一来源就是这里。必须取 ``cls.__dict__``
-        # 而非 ``cls.__doc__``——后者沿 MRO 继承,本类未写时会把基类描述错安到
-        # 所有未写 docstring 的 op 头上。
+        # op 的 docstring 整段透传给远程使用者（看不到源码，这里是 op 语义唯一来源）
+        # 必须取 cls.__dict__ 而非 cls.__doc__：后者沿 MRO 继承，会把基类描述错安到未写 docstring 的 op 头上
         'docstring': _own_docstring(cls),
         'params': [
             {

@@ -31,7 +31,7 @@ _CARD_RECTS: list[tuple[int, int, int, int]] = [
 #: 卡内名称行裁窗(x 固定 820-1100;y 相对卡片顶)
 _NAME_X1, _NAME_X2 = 820, 1100
 _NAME_DY1, _NAME_DY2 = 0, 50
-#: 「装备中」角标裁窗(x 固定 1755-1880;y 相对卡片顶;实测标签 y 顶+10~+52)
+#: 「装备中」角标裁窗;y 相对卡片顶(实测标签在卡顶+10~+52)
 _TAG_X1, _TAG_X2 = 1755, 1880
 _TAG_DY1, _TAG_DY2 = 0, 70
 _EQUIPPED_TEXT: str = '装备中'

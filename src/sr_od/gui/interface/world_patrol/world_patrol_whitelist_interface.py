@@ -32,10 +32,6 @@ class WorldPatrolWhitelistInterface(VerticalScrollInterface):
         self.chosen_route: Optional[WorldPatrolRoute] = None
 
     def get_content_widget(self) -> QWidget:
-        """
-        子界面内的内容组件 由子类实现
-        :return:
-        """
         content_widget = QWidget()
         # 创建 QVBoxLayout 作为主布局
         main_layout = QVBoxLayout(content_widget)
@@ -163,10 +159,6 @@ class WorldPatrolWhitelistInterface(VerticalScrollInterface):
         self.update_region_opt()
 
     def update_display_by_config(self) -> None:
-        """
-        根据选择配置更新显示
-        :return:
-        """
         chosen = self.chosen_config is not None
 
         self.update_existed_opt()
@@ -191,10 +183,6 @@ class WorldPatrolWhitelistInterface(VerticalScrollInterface):
         self.update_route_table()
 
     def update_existed_opt(self) -> None:
-        """
-        更新已有列表选项
-        :return:
-        """
         self.existed_yml_btn.blockSignals(True)
         self.existed_yml_btn.clear()
 
@@ -213,10 +201,6 @@ class WorldPatrolWhitelistInterface(VerticalScrollInterface):
         self.existed_yml_btn.blockSignals(False)
 
     def update_planet_opt(self) -> None:
-        """
-        更新星球选项
-        :return:
-        """
         self.planet_btn.blockSignals(True)
 
         self.planet_btn.clear()
@@ -232,10 +216,6 @@ class WorldPatrolWhitelistInterface(VerticalScrollInterface):
         self.planet_btn.blockSignals(False)
 
     def update_region_opt(self) -> None:
-        """
-        更新区域选项
-        :return:
-        """
         self.region_btn.blockSignals(True)
         self.region_btn.clear()
 
@@ -267,10 +247,6 @@ class WorldPatrolWhitelistInterface(VerticalScrollInterface):
         self.region_btn.blockSignals(False)
 
     def update_route_opt(self) -> None:
-        """
-        更新路线选项
-        :return:
-        """
         self.route_btn.blockSignals(True)
 
         self.route_btn.clear()
@@ -292,10 +268,6 @@ class WorldPatrolWhitelistInterface(VerticalScrollInterface):
         self.route_btn.blockSignals(False)
 
     def update_route_table(self) -> None:
-        """
-        更新路线列表的显示
-        :return:
-        """
         if self.chosen_config is None:
             self.route_table.setRowCount(0)
             return

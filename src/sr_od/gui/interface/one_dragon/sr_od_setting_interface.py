@@ -30,11 +30,9 @@ from sr_od.context.sr_context import SrContext
 
 
 class ExchangeOrderCard(MultiLineSettingCard):
-    """兑换顺序卡:一行三个 pill,横向拖动交换位置(方案 A,2026-11-14)。
-
-    序号徽标 = 条目文本前缀「N␣␣名称」,拖动后按落位重排重渲染;仅
-    「余烬不够换满」时顺序才有意义(先到先得)。清单读写走配置的自愈
-    读取(缺失补尾/未知剔除/去重),拖拽只写显式顺序。
+    """兑换顺序卡:一行三个 pill,横向拖动交换位置。
+    序号徽标 = 条目文本前缀「N␣␣名称」,拖动后按落位重排重渲染;仅「余烬不够换满」时顺序才有意义(先到先得)。
+    清单读写走配置的自愈读取(缺失补尾/未知剔除/去重),拖拽只写显式顺序。
     """
 
     def _pill_qss(self) -> str:
@@ -100,8 +98,7 @@ class ExchangeOrderCard(MultiLineSettingCard):
             content=gt('拖动交换位置;仅余额不够换满时有意义(先到先得)'),
             line_list=[[self._list]],
         )
-        # 不加高:与其他设置卡保持一致的 60px 标准单行高
-        # (pill 压缩到 36px,塞进 60px 卡的内容区;主题色经 isDarkTheme 取)
+        # 不加高:与其他设置卡保持一致的 60px 标准单行高(pill 压到 36px 后放得下)
 
     def _reload(self, order: list[str]) -> None:
         """按顺序清单重建条目(构造与拖动落位后的序号重排共用)。"""

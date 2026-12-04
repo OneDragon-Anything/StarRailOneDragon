@@ -131,9 +131,9 @@ class Character:
     def __init__(self, id: str, cn: str, path: CharacterPath, combat_type: CharacterCombatType, level: int, technique_type: CharacterTechniqueType,
                  buff_lasting_seconds: float = 20, avatar_id: int = 0):
         """
-        角色秘技类型
+        角色
         :param id: 角色唯一标识
-        :param cn: 备注
+        :param cn: 角色中文名称
         :param path: 命途
         :param combat_type: 属性
         :param level:

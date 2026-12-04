@@ -198,7 +198,7 @@ class GameConfig(BasicGameConfig):
     @property
     def key_open_map(self) -> str:
         """
-        秘技按钮
+        打开地图的按键
         :return:
         """
         return self.get('key_open_map', 'm')
@@ -206,7 +206,7 @@ class GameConfig(BasicGameConfig):
     @key_open_map.setter
     def key_open_map(self, new_value):
         """
-        更新秘技按钮
+        更新打开地图的按键
         :return:
         """
         self.update('key_open_map', new_value)

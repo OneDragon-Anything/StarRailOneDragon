@@ -76,13 +76,8 @@ class TrailblazePowerConfig(YamlConfig):
 
     def add_plan_item(self, item: TrailblazePowerPlanItem, idx: Optional[int] = None) -> None:
         """
-        新增一条计划并落盘(MCP 通用配置路由 ``add_config_item`` 的领域方法)
-
-        一条龙按 plan_list 顺序执行(get_next_plan 顺序取第一个未完成计划),
-        插入位置即执行顺位:idx=None 尾部追加;指定 idx 插到现有第 idx 项之前。
-        与 init_plan_list 同源经 guide_data 关联 mission(一条龙运行按 item.mission 导航)。
-        失败抛 ValueError:新增是显式动作,失败必须可知 —— 区别于 init_plan_list
-        对无法解析旧数据的静默过滤。
+        新增一条计划并落盘(MCP 通用配置路由 ``add_config_item`` 的领域方法)。
+        一条龙按 plan_list 顺序执行(get_next_plan 顺序取第一个未完成计划),插入位置即执行顺位:idx=None 尾部追加;指定 idx 插到现有第 idx 项之前。
         :param idx: 插入下标(0 基,合法域 0~当前列表长度)
         :raises ValueError: mission_id 不在指南数据中,或 idx 越界
         """
@@ -255,7 +250,7 @@ class TrailblazePowerConfig(YamlConfig):
         获取下一个未完成的计划任务。
         如果提供了 last_tried_plan，则从该任务之后开始查找。
         如果未提供，则从列表的开头查找第一个未完成任务。
-        不再在此方法内调用 reset_plans，重置逻辑由调用方（ChargePlanApp）管理。
+        计划重置不由本方法负责，由调用方管理。
         """
         len_plan_list = len(self.plan_list)
         if len_plan_list == 0:
@@ -263,8 +258,7 @@ class TrailblazePowerConfig(YamlConfig):
 
         start_index = 0
         if last_tried_plan is not None:
-            # 1. 从上次尝试的计划之后开始查找
-            # 倒序查找避免用户配置两个相同关卡后循环查找到前一个关卡从而无法达到计划末尾
+            # 倒序查找上次尝试的计划(取其下标):用户配置两个相同关卡时,正序会匹配到前一个重复关卡,start_index 永远到不了计划末尾
             last_tried_index = -1
             for j in range(len_plan_list):
                 i = len_plan_list - 1 - j

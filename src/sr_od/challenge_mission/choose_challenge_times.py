@@ -14,11 +14,10 @@ class ChooseChallengeTimes(SrOperation):
 
     def __init__(self, ctx: SrContext, total_times: int, mission_type: str):
         """
-        在挑战副本的选择难度页面
-        选择挑战次数
+        在挑战副本的选择难度页面选择挑战次数
         :param ctx:
-        :param total_times: 总共挑战次数 <=6
-        :param mission_type 挑战类型, 饰品提取/其他
+        :param total_times: 总共挑战次数，<=6
+        :param mission_type: 挑战类型，饰品提取/其他
         """
         SrOperation.__init__(self, ctx, op_name=gt('选择挑战次数'))
         self.total_times: int = total_times

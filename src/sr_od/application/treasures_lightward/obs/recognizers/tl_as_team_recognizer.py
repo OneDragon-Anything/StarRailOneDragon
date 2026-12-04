@@ -81,8 +81,7 @@ class TlAsTeamRecognizer(ScreenRecognizer):
             ) is FindAreaResultEnum.TRUE
 
         difficulty: str | None = None
-        # 04 先判:两徽章同 rect,「难度04」帧对 03 徽章 lcs 0.75,靠 area 阈值
-        # (0.85)拦截;顺序倒转作第二道防(旧帧实测 03 先判误命中)
+        # 难度04 先判:两徽章同 rect,「难度04」帧对 03 徽章 lcs 0.75,靠 area 阈值(0.85)拦截;03 先判会误命中
         for badge in ('难度04', '难度03'):
             if _hit(f'徽章-{badge}'):
                 difficulty = badge

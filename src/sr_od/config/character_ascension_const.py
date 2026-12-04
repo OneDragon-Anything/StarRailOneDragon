@@ -2865,12 +2865,9 @@ for _name in _ASCENSION_DATA:
 
 
 def find_character_ascension(character_cn: str) -> CharacterAscension | None:
-    """角色定义中文名 → 晋阶材料表;比 get_character_ascension 多一层归一化匹配。
-
-    角色定义的中文名(如「开拓者·毁灭·男」带性别后缀)与晋阶表键
-    (「开拓者·毁灭」)不完全一致:归一化去分隔符后按前缀匹配——性别后缀
-    不改变晋阶表(男/女同表),常规角色名精确等同。表内无该角色返回 None
-    (裸「开拓者」不带命途也无法唯一定位,同返回 None,由调用方提示用全名)。
+    """角色定义中文名 → 晋阶材料表；比 get_character_ascension 多一层归一化匹配。
+    角色定义的中文名带性别后缀（如「开拓者·毁灭·男」），与晋阶表键（如「开拓者·毁灭」）不完全一致：归一化去分隔符后按前缀匹配——性别后缀不改变晋阶表（男/女同表），常规角色名精确等同。
+    返回 None = 表内无该角色；裸「开拓者」不带命途也无法唯一定位，同返回 None，由调用方提示用全名。
     """
     if character_cn in _ASCENSION_DATA:
         return get_character_ascension(character_cn)

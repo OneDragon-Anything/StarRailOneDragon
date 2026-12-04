@@ -43,10 +43,6 @@ class WorldPatrolDrawRouteInterface(VerticalScrollInterface):
         self.chosen_route: Optional[WorldPatrolRoute] = None
 
     def get_content_widget(self) -> QWidget:
-        """
-        子界面内的内容组件 由子类实现
-        :return:
-        """
         content_widget = QWidget()
         # 创建 QVBoxLayout 作为主布局
         main_layout = QVBoxLayout(content_widget)
@@ -321,10 +317,6 @@ class WorldPatrolDrawRouteInterface(VerticalScrollInterface):
         self.ctx.unlisten_all_event(self)
 
     def update_display_by_route(self) -> None:
-        """
-        根据选择配置更新显示
-        :return:
-        """
         chosen = self.chosen_route is not None
 
         self.existed_route_opt.setDisabled(chosen)
@@ -368,10 +360,6 @@ class WorldPatrolDrawRouteInterface(VerticalScrollInterface):
             self.route_text.setPlainText('')
 
     def update_planet_opt(self) -> None:
-        """
-        更新星球选项
-        :return:
-        """
         if self.chosen_planet is None:
             self.chosen_planet = self.ctx.map_data.planet_list[0]
 
@@ -381,10 +369,6 @@ class WorldPatrolDrawRouteInterface(VerticalScrollInterface):
         )
 
     def update_region_without_level_opt(self) -> None:
-        """
-        更新区域选项
-        :return:
-        """
         region_list: List[Region] = []
         for region in self.ctx.map_data.region_list:
             if self.chosen_planet is not None and region.planet.np_id != self.chosen_planet.np_id:
@@ -462,10 +446,6 @@ class WorldPatrolDrawRouteInterface(VerticalScrollInterface):
             self.tp_opt.set_items([])
 
     def update_existed_route_opt(self) -> None:
-        """
-        更新路线选项
-        :return:
-        """
         if self.chosen_route is not None:  # 已经选择了路线
             return
 
@@ -596,10 +576,6 @@ class WorldPatrolDrawRouteInterface(VerticalScrollInterface):
         self.update_large_map_image()
 
     def get_region_level(self) -> Optional[int]:
-        """
-        获取当前选择的区域楼层
-        :return:
-        """
         floor: Optional[int] = None
         if self.chosen_region_without_level is not None:
             floor = self.chosen_region_without_level.floor

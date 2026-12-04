@@ -216,8 +216,7 @@ class UseTrailblazePower(SrOperation):
     @node_from(from_name='开始挑战后')
     @node_from(from_name='再来一次后确认')
     @node_from(from_name='再来一次后确认', success=False, status='无对话框')
-    # 上限仅为防真死锁的兜底(见 WAIT_RESULT_TIMEOUT_SECONDS 注释);正常战斗按下方
-    # 结算画面信号识别结束,超时到点转「战斗超时收尾」节点继续处理,不直接放弃
+    # 超时上限仅为防真死锁的兜底:正常战斗按结算画面信号识别结束,超时到点转「战斗超时收尾」节点继续处理,不直接放弃
     @operation_node(name='等待战斗结果', timeout_seconds=WAIT_RESULT_TIMEOUT_SECONDS)
     def _wait_battle_result(self) -> OperationRoundResult:
         """
@@ -247,13 +246,7 @@ class UseTrailblazePower(SrOperation):
     def _wait_battle_result_timeout(self) -> OperationRoundResult:
         """
         等待战斗结果超时的收尾(孤 battle 防残留)。
-
-        根因实证(run 48,2026-08-27):「贪饕侵蚀」机制把战斗拖得比旧窗口长,op 放弃后
-        战斗仍在游戏内自打约 20 分钟才结束 —— 战场残留会让下一个 app 的入口导航误判。
-        因此超时后不清场不放弃:本节点继续观察至出现结算画面,主动点退出关卡,
-        把画面交还给后续流程;若二次观察窗内仍未结算才是真死锁,按失败交上层处理。
-
-        :return:
+        op 放弃后战斗仍在游戏内自打、战场残留会让下一个 app 的入口导航误判——因此超时后不清场不放弃:本节点继续观察至出现结算画面,主动点退出关卡,把画面交还给后续流程;二次观察窗内仍未结算才是真死锁,按失败交上层处理。
         """
         screen = self.screenshot()
 
@@ -271,8 +264,7 @@ class UseTrailblazePower(SrOperation):
             return self._click_exit_after_result(screen)
         elif state == battle_screen_state.ScreenState.BATTLE_FAIL.value:
             log.info('超时后战斗结束 战斗失败')
-            # 失败画面已切新形态(无退出关卡按钮可点):委托共享失败继续件回挑战
-            # 画面后关副本收尾;超时语境不重试(连败阈值不适用)
+            # 失败画面无「退出关卡」按钮可点:委托共享失败继续件回挑战画面后关副本收尾;超时语境不重试(连败阈值不适用)
             op = ResumeFromBattleFail(self.ctx)
             op_result = op.execute()
             if not op_result.success:
@@ -296,14 +288,8 @@ class UseTrailblazePower(SrOperation):
     @operation_node(name='失败画面继续')
     def after_battle_fail(self) -> OperationRoundResult:
         """
-        战斗失败 → 委托共享失败继续件回挑战画面,按连败阈值分流重发/关副本退出。
-
-        失败画面已切新形态(无结算按钮,点空白回挑战画面):ResumeFromBattleFail
-        (challenge_mission 包)自带两态分流,周本挑战核心「失败画面继续」同款委托
-        先例。失败场不计完成次数、不触发回调(记账语义见 _wait_battle_result);
-        委托 fail 原样透传(现场交调用方,不收尾)。重发回「选择次数」节点——
-        滑条按 plan_times-finish_times 重算本轮次数,记账自洽。
-        :return:
+        战斗失败 → 委托共享失败继续件(ResumeFromBattleFail)回挑战画面,按连败阈值分流重发/关副本退出。
+        失败场不计完成次数、不触发回调;重发回「选择次数」节点,滑条按 plan_times-finish_times 重算本轮次数。
         """
         op = ResumeFromBattleFail(self.ctx)
         op_result = op.execute()
@@ -384,8 +370,6 @@ def __debug_op():
     tab = ctx.guide_data.best_match_tab_by_name('生存索引')
     category = ctx.guide_data.best_match_category_by_name('拟造花萼（赤）', tab)
     mission = ctx.guide_data.best_match_mission_by_name('存护之蕾', category, '克劳克影视乐园')
-    # category = ctx.guide_data.best_match_category_by_name('培养目标', tab)
-    # mission = ctx.guide_data.best_match_mission_by_name('培养目标', category, None)
 
     op = UseTrailblazePower(ctx, mission, 2, 2, support='hyacine')
 
