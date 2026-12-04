@@ -421,6 +421,11 @@ class CwActionRefreshShopParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionRefreshShopParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
 
 @dataclass
 class CwActionCloseShopParam:
@@ -437,6 +442,11 @@ class CwActionCloseShopParam:
     reason: str = ''   # 账本 reason(''=默认)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionCloseShopParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
 
 
 @dataclass

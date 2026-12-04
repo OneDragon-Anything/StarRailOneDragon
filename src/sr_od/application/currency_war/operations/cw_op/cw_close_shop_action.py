@@ -4,7 +4,7 @@
 不点「收起」文字区)+ 固定等待 → 自上报 ``report_action_close_shop_param``
 (leave_screen 结构离屏清场)→ 写回执 ``note_receipt``。零读屏、零查找:画面由
 调用方在调用前认出(bot 商店环只在开商店画面发关店;agent ``analyze_screen`` 认出
-开商店再调);零转移验证,落地归下一帧观察侧对账。
+开商店再调);零转移验证,落地归下一帧观察侧对账。``env`` 可省(体内不读)。
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ class CwActionCloseShopOp(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionCloseShopParam,
-                 env: ShopExecEnv):
+                 env: ShopExecEnv | None = None):
         CwOperation.__init__(self, ctx, op_name='CwActionCloseShopOp',
                              need_check_game_win=False)
         self.param = param

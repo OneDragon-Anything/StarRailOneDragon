@@ -1,8 +1,12 @@
 """买牌动作 op(CwActionBuyCardOp)——动作 op 重组换壳
-(ActionOp ABC → 框架 SrOperation,构造 = (ctx, param, env);机械执行后
+(ActionOp ABC → 框架 SrOperation,构造 = (ctx, param, env=None);机械执行后
 **op 内直调自己的上报函数** `report_action_buy_card_param`,零分派,
 op-layer.md §1.2 动作 op 契约;上报后自己写一条回执 ``note_receipt``,
 店内形态 = 无 detail、载荷带整张牌)。一 op 一文件。
+
+``env``(商店执行环境)可省:bot 的商店循环派发时传入(宿主 = 商店画面 op,带进店时
+按画面档取好的点击点表与访问账);agent 直调不传,点击点按画面档「商店牌-N」现取、
+访问账不记。
 
 机械执行零判效(用户裁定「动作 op = 机械执行」,落地判定归观察侧
 reconcile 对账):点击后零像素验证零读屏,发出即记账。点击静默不生效属
@@ -33,6 +37,7 @@ from sr_od.application.currency_war.kernel.cw_merge_simulate import merge_buy_k
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     A_SHOP_CARD_PREFIX,
     SHOP_SCREEN_NAME,
+    area_center,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionBuyCardParam,
@@ -54,8 +59,8 @@ class CwActionBuyCardOp(CwOperation):
     规则定、上报按 merge_buy_k 计——方案 A 补裁)。
 
     自上报(op-layer.md §1.2):机械发出后直调
-    ``report_action_buy_card_param``,executed.bought_count 直接取
-    ``ledger.buy_purchases[-1]``(执行落地事实,单一源);出参
+    ``report_action_buy_card_param``,executed.bought_count = 本次买的张数
+    (满栏例外按 merge_buy_k 算,单一源;有访问账时同值记进账本);出参
     LogicOutcome 忽略(live 调用点忽略出参 = 行为零变化)。
     """
 
@@ -64,7 +69,7 @@ class CwActionBuyCardOp(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionBuyCardParam,
-                 env: ShopExecEnv):
+                 env: ShopExecEnv | None = None):
         CwOperation.__init__(self, ctx, op_name='CwActionBuyCardOp',
                              need_check_game_win=False)
         self.param = param
@@ -77,35 +82,48 @@ class CwActionBuyCardOp(CwOperation):
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionBuyCardParam = self.param
         env = self.env
-        op, ledger = env.op, env.ledger
+        # 宿主:经商店循环派发时是商店画面 op(经它拿控制器、记访问账);直调没有宿主,
+        # 自己当宿主,点击点按画面档现取、访问账不记。
+        host = env.op if env is not None else self
+        ledger = env.ledger if env is not None else None
         # 被买的牌 = 对局状态商店牌面里第 slot 槽的那张(参数只带槽号;空槽 /
         # 认不出 = 断言,零点击)。上报会清掉这一槽,这份引用同时是回执载荷的快照。
         card = action.card_of(gs)
-        # 点击坐标 = 宿主进店时按画面档「商店牌-N」取好的点表里的第 slot 槽;
-        # 槽号越界 / 点位缺失 = 槽号-点表不一致,守卫断言(坐标单一真相源,
-        # 禁兜底坐标静默点击)。
         _slot_no = int(action.slot)
-        if not (1 <= _slot_no <= len(env.click_pts)):
-            raise AssertionError(
-                f'商店牌槽号越界/点位缺失:{A_SHOP_CARD_PREFIX}'
-                f'{_slot_no}({SHOP_SCREEN_NAME}),slot={_slot_no} '
-                f'click_pts={len(env.click_pts)}(槽号-点表不一致),'
-                f'禁兜底点击')
-        pt = env.click_pts[_slot_no - 1]
+        if env is not None:
+            # 点击坐标 = 宿主进店时按画面档「商店牌-N」取好的点表里的第 slot 槽;
+            # 槽号越界 / 点位缺失 = 槽号-点表不一致,守卫断言(坐标单一真相源,
+            # 禁兜底坐标静默点击)。
+            if not (1 <= _slot_no <= len(env.click_pts)):
+                raise AssertionError(
+                    f'商店牌槽号越界/点位缺失:{A_SHOP_CARD_PREFIX}'
+                    f'{_slot_no}({SHOP_SCREEN_NAME}),slot={_slot_no} '
+                    f'click_pts={len(env.click_pts)}(槽号-点表不一致),'
+                    f'禁兜底点击')
+            pt = env.click_pts[_slot_no - 1]
+        else:
+            # 直调:按画面档「商店牌-N」现取中心(区域没建档 = 断言,零点击)。
+            pt = area_center(self.ctx, f'{A_SHOP_CARD_PREFIX}{_slot_no}',
+                             SHOP_SCREEN_NAME)
+            if pt is None:
+                raise AssertionError(
+                    f'画面档缺 area:{A_SHOP_CARD_PREFIX}{_slot_no}'
+                    f'({SHOP_SCREEN_NAME}),零点击')
         if cw_sim_ports.mechanical_io_allowed():
-            op.ctx.controller.mouse_move(pt)   # 防吞点击(同开箱/采晶矿口径)
-            op.ctx.controller.click(pt)
+            host.ctx.controller.mouse_move(pt)   # 防吞点击(同开箱/采晶矿口径)
+            host.ctx.controller.click(pt)
         log.info(f'[cw-shop] Buy click slot={_slot_no} @({pt.x},{pt.y}) '
                  f'{card.faction}/{card.name}/{card.cost}')
         time.sleep(0.4)
-        ledger.total_buy += 1
-        ledger.spend_executed += card.cost
-        if card.name:
-            ledger.bought_names.append(card.name)
+        if ledger is not None:
+            ledger.total_buy += 1
+            ledger.spend_executed += card.cost
+            if card.name:
+                ledger.bought_names.append(card.name)
         _payload_cards = (shop_payload_content_cards(gs.shop.value)
                           if gs.shop.value is not None else [])
+        _cnt = 1
         if card.name:
-            _cnt = 1
             # 满栏判定(状态容器原生读):席占用 = BenchView 槽 kind ≠ empty
             # (unit+占位件均占席)。
             _view = gs.bench.value
@@ -120,17 +138,16 @@ class CwActionBuyCardOp(CwOperation):
                     (list(_view.slots) if _view is not None else []),
                     deployed_indexed_of_view(gs.deployed.value),
                     _payload_cards))
+            if ledger is not None:
+                from sr_od.application.currency_war.kernel.cw_prep_expect import (
+                    BuyPurchase,
+                )
                 ledger.spend_executed += (card.cost or 0) * (_cnt - 1)
-            from sr_od.application.currency_war.kernel.cw_prep_expect import (
-                BuyPurchase,
-            )
-            ledger.buy_purchases.append(BuyPurchase(
-                name=card.name, star=card.star,
-                count=_cnt, unit_cost=card.cost or 0))
+                ledger.buy_purchases.append(BuyPurchase(
+                    name=card.name, star=card.star,
+                    count=_cnt, unit_cost=card.cost or 0))
         # —— 自上报(机械发出后):k 取执行落地事实 ——
-        _k = 1
-        if card.name and ledger.buy_purchases:
-            _k = max(1, int(ledger.buy_purchases[-1].count or 1))
+        _k = _cnt
         report_action_buy_card_param(
             gs, action,
             ChannelSig(family='logic_action',
