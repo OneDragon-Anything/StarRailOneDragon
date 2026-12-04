@@ -211,7 +211,7 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     CwActionSynthesisCancelParam: CwActionSynthesisCancelOp,
     # 转场族
     CwActionStartBattleParam: CwActionStartBattleOp,   # 终结(返回主循环战斗分支)
-    CwActionOpenShopParam: CwActionOpenShopOp,         # terminal 承载行(执行抛,正常路径不可达)
+    CwActionOpenShopParam: CwActionOpenShopOp,         # 终结(面板展开后本次访问结束)
     # 主角光环选择(画面 op CwScreenAuraSelect 或 agent 直接调,不经备战决策环)
     CwActionPickAuraParam: CwActionPickAura,
     # 开拓商店(agent 直接调;bot 不调,sim 不接;上报零写)

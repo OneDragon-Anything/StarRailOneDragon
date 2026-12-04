@@ -856,7 +856,7 @@ class CwScreenPrep(CwOperation):
         返回 detail 文案逐动作保持原样(零行为)。
 
         终结口失败透传(QC):``round_result`` = 本拍动作 op 的 round
-        结果(执行器分派留档;开店/出战链执行体无 op round 结果 = None)
+        结果(执行器分派留档;出战链执行体无 op round 结果 = None)
         ——失败如实转 round_fail(访问仍结束、收尾照常,外环 5 连败防线
         可数 → 有界;此前失败伪装成成功 = 现读落空族终结口无界重进)。
         终结语义(访问结束)与成败语义(本拍动作发没发出)正交分层。
@@ -911,10 +911,10 @@ class CwScreenPrep(CwOperation):
 
         返回 = 本拍动作 op 的 round 结果(执行器分派留档
         ``executor.last_round_result`` 透传):终结动作 = 终结口失败透传入参,
-        非终结动作 = 决策环经 ``round_fail_if_action_op_failed`` 读它。出战链 /
-        开店编排两分支无本口 op round 结果(出战点击事实经 ``last_launch_ok``
-        旁路消费;开店返回 = 商店访问级完成事实,非动作 op round 结果)
-        = None。"""
+        非终结动作 = 决策环经 ``round_fail_if_action_op_failed`` 读它。出战链
+        分支无本口 op round 结果(出战点击事实经 ``last_launch_ok`` 旁路消费)
+        = None;开店编排分支 = 开店动作 op 的失败 round 结果(开店已发出时
+        后面的商店访问级完成事实不是动作 op round 结果)= None。"""
         if isinstance(action, CwActionStartBattleParam):
             # 出战意图执行 = 统一执行器(face=armed:部署原子序→席满守卫→
             # 出战点击链——策略前置动作发出点的意图在此落执行;执行器住
@@ -940,9 +940,9 @@ class CwScreenPrep(CwOperation):
             # 开店 = 唯一普通形态(正本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §5 OpenShop 行:受限访问截流分支
             # 已停用;受限会话进出店 = 本普通路径,访问内消费由策略
             # 侧自限)。
-            _, detail = self._open_shop_phase()
+            open_result, detail = self._open_shop_phase()
             log.info(f'[cw][director] {action_key(action)} → {detail}')
-            return None
+            return open_result
         self._executor.execute(action)
         _detail = getattr(self._executor, 'last_detail', '')
         log.info(f'[cw][director] {action_key(action)} → {_detail}')
@@ -1071,24 +1071,29 @@ class CwScreenPrep(CwOperation):
 
     # ===== 流程层商店编排(整段买牌解体的承接)=====
 
-    def _open_shop_phase(self) -> tuple[bool, str]:
+    def _open_shop_phase(self) -> tuple[OperationRoundResult | None, str]:
         """CwActionOpenShopParam 动作的流程层编排。
 
-        显式开店:open_shop(幂等,已开不点)→ visit_open_shop(商店访问
-        编排单一源:入口观察 → 商店单动作循环,关店并入进商店画面 op)。
-        波循环失败路径不开收(店留着交上层/外环重新识别)。
+        显式开店:开店动作 op ``CwActionOpenShopOp``(发出即职责完成,面板开没开
+        归下一帧观察侧对账)→ visit_open_shop(商店访问编排单一源:入口观察 →
+        商店单动作循环,关店并入进商店画面 op)。面板已开的判定不在开店动作 op
+        里:外循环按开商店画面的识别标志直接进商店访问,不走本段。
+        商店访问失败路径不开收(店留着交上层/外环重新识别)。
+
+        Returns:
+            (开店动作 op 交回的失败 round 结果, 摘要)。开店动作 op 失败(对局
+            状态没就绪)→ 第一项 = 它的 round 结果,调用方经终结出口把它转成
+            失败、结束本次访问(店没开就没有后面的访问);开店已发出 → 第一项
+            = None:之后的商店访问成败不是动作 op 的 round 结果(访问失败时店
+            开着交回外循环重新识别,由外循环的开商店画面分支接手)。
         """
-        from sr_od.application.currency_war.operations.cw_op.cw_op_open_shop import (
-            open_shop,
-        )
         match = self._match()
         if match is None:
-            return False, '无 cw_match(对局未初始化)'
-        # 零验证(用户裁定:动作层不做效果验证,判效归下一帧观察)(用户裁定 2026-09-10:调用方不问成败):
-        # open_shop 的验关型失败回执消费删除——发出即职责完成,店实际开没开
-        # 由下一帧观察侧对账自然闭环(0n 三个识别标志/备战帧读互斥)。
-        _ = open_shop(self)
-        return self.visit_open_shop()
+            return None, '无 cw_match(对局未初始化)'
+        result = CwActionOpenShopOp(self.ctx, CwActionOpenShopParam()).run()
+        if not result.is_success:
+            return result, result.status or ''
+        return None, self.visit_open_shop()[1]
 
     def visit_open_shop(self) -> tuple[bool, str]:
         """店已开态的商店访问编排(外循环 0n 分支入口)。
@@ -1096,9 +1101,9 @@ class CwScreenPrep(CwOperation):
         语义 = 「从店已开状态进入」(单动作循环的入口形态):
         入口观察现读当前牌面重建期望态 → 策略器逐动作决策(买/卖/升/刷)
         → CwActionCloseShopParam 终结收店返回主循环(收店点击由商店画面 op
-        执行体承担)。**不调 open_shop**——店已开由外循环按开商店画面的
-        识别标志判定确认,直接跳过开店动作(比依赖 open_shop
-        幂等性更进一步:已开连点都不发);「收不收」由策略器基于期望态
+        执行体承担)。**不调开店动作 op**——店已开由外循环按开商店画面的
+        识别标志判定确认,直接跳过开店动作(已开连点都不发);「收不收」由
+        策略器基于期望态
         决定(CwActionCloseShopParam = 商店画面 op 的一等终结动作),路由层不硬编码收起。
 
         (访问内 hp 决策消费统一经 decision_hp 状态容器读口,显式开店路径与

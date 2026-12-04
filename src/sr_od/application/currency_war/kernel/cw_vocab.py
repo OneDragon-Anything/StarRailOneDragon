@@ -1220,8 +1220,10 @@ class CwActionLuckyTokenUseParam:
 class CwActionOpenShopParam:
     """开商店意图(EnsureShop 意图停用后的承接形态;唯一普通形态)。
 
-    显式开店 → 流程层编排商店访问(open_shop 幂等开店 → 商店画面 op:
-    入口观察 → decide_shop_action 逐动作循环,关店并入进 op)。
+    显式开店:动作 op ``CwActionOpenShopOp`` 点商店开关把面板打开(面板已开
+    时重复点会把面板收起,调前先认画面)。bot 的流程层在开店后接着编排商店
+    访问(商店画面 op:入口观察 → decide_shop_action 逐动作循环,关店并入
+    进 op);agent 直调只开店,之后的商店动作另调。
 
     受限会话(出战就绪 ∧ 金超利息线)同走本普通开店形态:前置动作发出点发出
     普通开店动作,访问内消费 = 策略侧自限(flow.decide_shop_action 提案后
@@ -1231,6 +1233,11 @@ class CwActionOpenShopParam:
     """
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionOpenShopParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
 
 
 @dataclass
