@@ -1,42 +1,8 @@
-r"""经济循环总模型:储备制(R*/义务/通道容量)。
-
-设计规格:本头注即 as-built 语义权威。核心语义:金账从「地板制」(只
-规定花后下限)改为「储备制」——任何时刻金 g 与储备上限 R* 的差
-``(g − R*)+`` 是负有转化义务的死钱,每轮必须经三条转化通道(升级/
-刷新/买牌)之一转成战力,义务 = max(既有分支义务, min(富余, C_t))。
-
-- **R\* = 保利利息线**(利息线以内持有弱占优;升级攒批资金保护不经
-  R\* 预算层——升级侧 = 资格门⑥资金线门(现金口径花后守
-  ``saturation_line``,凑金域由备战侧凑金收敛),刷新侧 = 判据
-  「升级优先」支资金序与金线闸预留(g\* + 停留目标实费档 ρ =
-  ``criteria.refresh.r2_card_reserve``);
-  刷新 EV 预算 = ``refresh_ev_budget`` 确定性预算式)。
-- **C_t 通道容量**(结构上限,由既有层逐帧算出):可买非期权件账
-  (bench 余量约束)+ 备战空位填补账(``bench_fill_account``)+ 刷价×
-  刷新预算(refresh_ev_budget 预算式,值域 [0,6])。
-  **A-1 修复**:formation_gold_account 对未跨档件给
-  ``d_rem × engine_jump_gold`` 的正账是「按兑现价卖期权」(已实测
-  死法),这类期权件**不计入容量**——容量只计当帧跨档件
-  (买入后四体系达成数 +1,``_crosses_engine_tier`` 结构性判定)与
-  3合1 合成件(买入即 2★ 完成);**A-2 修复(声明+约束)**:每买
-  一件占一个 bench 槽,槽位是下一轮跨档件的物理前置——容量按 bench
-  空槽逐件扣减计入该机会成本(合成件净腾槽不占)。
-- **义务帧兑现**:义务核算(``overflow``/``obligation``)作预算下界
-  经披露面(``disclose_budget``)与卖出闸/商店决策侧消费(原
-  posture_release 独立模块已随死代码清偿移除)。
-- **利息计算基数守卫收窄**:利息线以内的常态帧(g≤R*)行为零漂移(义务只在
-  富余段激活;I-1 基准)。
-
-接缝下沉:refresh_ev_budget
-与其依赖族(reserve_cap/_registry_of/_vd_core_of/REFRESH_ROLL_CAP)
-下沉 kernel 层 cw_economy(物理居包根)
-(原 kernel→decision 断环边:cw_economy.get_node_goal 标量投影体内懒
-import 决策包)。本模块只余容量/义务核算层;接缝符号在函数内懒 import
-自 cw_economy——monkeypatch 桩点重钉至 cw_economy 符号后,属性动态
-解析保证拦截语义不变。
-
-P2 刷新容量 12 < 收入 13-19 的扩容评估 = 披露面(判读层义务帧兑现率
-分布),本模块不改刷新帽。
+"""经济循环总模型(储备制):金 g 超过储备上限 R* 的部分 ``(g − R*)+``
+是死钱,义务 = min((g − R*)+, C_t)。C_t 通道容量 = 非期权可买账 +
+备战空位填补账 + 刷价×刷新预算;升级支出不经容量预算。容量只计
+当帧跨档件与 3合1 合成件(期权件不计,合成件不占槽),按 bench
+空槽逐件扣减。本模块不改刷新帽。
 """
 from __future__ import annotations
 
@@ -69,13 +35,9 @@ if TYPE_CHECKING:
 
 
 def _crosses_engine_tier(gs: GameState, name: str) -> bool:
-    """店内件「当帧跨档」判定(结构性:买入后四体系达成数 +1)。
-
-    判据单一源=cw_deploy_logic.engines_count(与 deploy/形态维同一把
-    尺);板面羁绊计数取 state.board,候选贡献经 CHARACTERS 阵营/流派
-    ∩ TRANSITION_TRAITS(与 scoring._cand_system_bonds 同口径)。
-    A-1 刀法:仅此判定为真的件计入容量,未跨档期权件(q<1,`w469_convergence_ab/`
-    已实测死法)不计。"""
+    """店内件「当帧跨档」判定:买入后四体系达成数 +1 才算真。
+    板面羁绊计数取 state.board,候选贡献 = 角色阵营/流派 ∩
+    TRANSITION_TRAITS(与 scoring._cand_system_bonds 同口径)。"""
     from sr_od.application.currency_war.data.cw_chars import get_char
     from sr_od.application.currency_war.kernel.cw_deploy_logic import (
         TRANSITION_TRAITS,
@@ -100,13 +62,10 @@ def _crosses_engine_tier(gs: GameState, name: str) -> bool:
 def _scan_shop_buy_accounts(gs: GameState,
                             registry: DecisionV2Registry,
                             ) -> tuple[list[int], list[int]]:
-    """店内件两路账单单次扫描(防双计;调用方按需取路)。
-
-    - countable:非期权正账件费用(A-1 刀法:当帧跨档 ∪ 3合1 合成,
-      合成件不占槽);
-    - fill:O1 备战空位填补件费用(其余件;A-2 同一槽位账——槽位
-      先扣跨档件已占数,满槽后不再扩账);升序返回(容量口径取最便宜
-      k 件=保守侧,买入质量序在 candidates/scoring 放行面)。
+    """店内件两路账单一次扫描(防双计;调用方按需取路):
+    - countable:非期权正账件费用 = 当帧跨档 ∪ 3合1 合成(合成件不占槽);
+    - fill:其余件的备战空位填补费用;升序返回(容量口径取最便宜 k 件
+      = 保守侧)。满槽帧不再扩账。
     """
     costs: list[int] = []
     fill: list[int] = []
@@ -116,9 +75,8 @@ def _scan_shop_buy_accounts(gs: GameState,
     )
     _entries = bench_entries_of(gs)
     _payload_cards = shop_payload_content_cards(gs.shop.value)
-    # 席空数单一源 = bench_free_slots(裁定:跟随 BenchView.capacity,
-    # 节省工位改写帧按实席数扩账;bench 未观察 = None → registry 基线
-    # 缺省,与旧槽表「未观察 = 全空」口径同向)。
+    # 席空数取 bench_free_slots:bench 未观察(None)→ 回退 registry 基线;
+    # 已观察帧跟随 BenchView.capacity 的实席数。
     _free_raw = bench_free_slots(gs)
     bench_free = (registry.bench_capacity if _free_raw is None
                   else max(0, int(_free_raw)))
@@ -145,26 +103,18 @@ def _scan_shop_buy_accounts(gs: GameState,
 
 def _countable_buy_costs(gs: GameState, session: StrategySession | None,
                          registry: DecisionV2Registry) -> list[int]:
-    """店内「非期权」正账件费用表(A-1 刀法)。
-
-    countable = ①当帧跨档完成件(买入后四体系达成数 +1)∪ ②3合1
-    合成件(买入即 2★ 完成,价值在星级阶梯非板面差分)。原配对信号
-    退回后,跨档判定改本结构性口径——语义与 S1/S2 的
-    「当帧跨档」同一集合(信号判定的核心即此跨档事实)。
+    """店内「非期权」正账件费用表:当帧跨档件(买入后四体系达成数 +1)
+    ∪ 3合1 合成件(买入即 2★ 完成,价值在星级阶梯非板面差分)。
     """
     return _scan_shop_buy_accounts(gs, registry)[0]
 
 
 def bench_fill_account(gs: GameState, registry: DecisionV2Registry) -> int:
-    """O1 备战空位填补通道的容量分量(`w611_econ_cycle/` 设计 §1.2/§1.3)。
-
-    富余帧备战有空位时,店内其余件(非跨档非合成)按费用升序取「剩余
-    空槽」件的费用和计入 C_t——义务在「无目标帧」的容量不再结构性为
-    0(局20/局23 支出冻结的根:阵容空→正 EV 帧空→C_t=0→义务恒 0)。
-    数学依据=设计 §1.3:富余段买 1★ 退全款+利息不减(利息帽截断),
-    已实现成本 0、收益≥0(压牌库+bench 期权),弱占优、参数无关。
-    买入放行面([31] 限域质量序)在 candidates/scoring,随 `w607_affix_consumption/` 二波
-    后接入调用;本分量先接通 flip/义务预算的容量判定与存息准入门。
+    """O1 备战空位填补通道的容量分量:富余帧备战有空位时,店内其余件
+    (非跨档非合成)按费用升序取「剩余空槽」件的费用和计入 C_t——
+    无目标帧的容量不再结构性为 0。
+    依据:富余段买 1★ 退全款 + 利息不减(利息帽截断),已实现成本 0、
+    收益 ≥ 0,弱占优。
     """
     return sum(_scan_shop_buy_accounts(gs, registry)[1])
 
@@ -172,14 +122,10 @@ def bench_fill_account(gs: GameState, registry: DecisionV2Registry) -> int:
 def channel_capacity(gs: GameState, session: StrategySession,
                      registry: DecisionV2Registry) -> int:
     """C_t = 非期权可买账 + 备战空位填补账 + 刷价×刷新预算。
-
-    C_t 无升级分量:升级支出不经容量预算——升级攒批资金保护由升级
-    资格门⑥资金线门(现金口径花后守 saturation_line)与刷新判据
-    「升级优先」支资金序承载。刷新分量取 ``refresh_ev_budget``
-    预算式(查表核单一址;合法 0 帧契约见该函数
-    docstring)。接缝符号懒 import 自 kernel 侧 cw_economy(局部别名
-    绑定):monkeypatch 桩点重钉至 cw_economy 符号后经属性访问动态
-    解析,拦截语义不变。
+    C_t 无升级分量:升级支出不经容量预算,由升级资金线门(花后守
+    ``saturation_line``)与刷新判据资金序另行保护;刷新分量取
+    ``refresh_ev_budget`` 预算式。接缝符号函数内懒 import 自 cw_economy
+    ——monkeypatch 重钉 cw_economy 符号后属性动态解析,拦截语义不变。
     """
     from sr_od.application.currency_war.kernel import cw_economy as _ke
     total = 0
@@ -191,17 +137,14 @@ def channel_capacity(gs: GameState, session: StrategySession,
 
 
 def overflow(gs: GameState, session: StrategySession) -> int:
-    """富余段 (g − R*)+(义务压力的原料;≤0 = 无义务帧)。
-
-    R* 单一源 = kernel cw_economy.reserve_cap(模块级 import:纯查表
-    函数,无桩点契约;保利利息线分量已归一 session resolved 链,registry
-    旋钮不再约束本缝——)。"""
+    """富余段 (g − R*)+:义务压力的原料;≤0 = 无义务帧。
+    R* 来自 kernel cw_economy.reserve_cap(模块级 import,纯查表无桩点)。"""
     return max(0, gold_of(gs) - reserve_cap(gs, session))
 
 
 def obligation(gs: GameState, session: StrategySession,
                registry: DecisionV2Registry) -> int:
-    """义务花销 f = min((g − R*)+, C_t)(设计 §1.4;0=无义务)。"""
+    """义务花销 f = min((g − R*)+, C_t);0 = 无义务。"""
     r = overflow(gs, session)
     if r <= 0:
         return 0
@@ -211,33 +154,15 @@ def obligation(gs: GameState, session: StrategySession,
 
 def disclose_budget(state: Any, session: StrategySession,
                     registry: DecisionV2Registry | None = None) -> None:
-    """预算现算 + 遥测披露面写点(合并体;决策环数据流断链修复,
-    算值直写披露字段)。
-
-    装配纪律(派生值不落 session)的立法目的 = 根治**决策输入**读跨帧
-    旧共享态的污染类缺陷;本写点四字段 + 键戳是**遥测披露面**,不入
-    决策输入——决策输入 = obs(黑板)+ session 状态容器直读,披露面字段
-    禁决策消费(语义基准 = mandate_state.py 披露字段注释与守卫测试
-    test_economy 预算遥测披露节;禁令防线 = review 与代码规范:禁读约束
-    已申报于本包模块 docstring)。写端只有本函数与商店执行回执位
-    (operations/cw_screen/cw_screen_shop.accrue_release_spent,
-    只累计 spent);读端 = recorder sess_* 透传(telemetry/schema.py
-    sess_reserve_cap 族)。
-
-    逐字段语义(合并验收基准):
-    - ``state``:session 状态容器单例(帧轴 plane/round 与金读的单一来源;
-      None = 缺省取 ``game_state_of(session)``,店开帧调用通道);
+    """预算现算 + 遥测披露面写点:四字段 + 键戳是遥测披露,禁作决策
+    输入(决策输入 = obs 黑板 + session 状态容器直读)。
+    - ``state``:session 状态容器;None = 缺省取 ``game_state_of(session)``;
     - reserve_cap/obligation:现算值幂等覆写(同帧同值,重入无副作用);
-    - overflow:``max(0, gold − reserve_cap)`` 纯派生直算——禁二次调
-      ``economy_cycle.overflow``(其内部再调 reserve_cap,双算分叉面);
-    - 键戳 (plane, round) 变更 ⇒ spent/reason 轮界清零后盖新戳:与
-      schema「sess_release_spent 每轮入口清零」「sess_release_reason
-      当轮义务来源」两契约对齐(F5 裁决二选一之①:reason 并入键戳
-      清零块,杜绝跨轮陈读);不复用 v3_release_round(旧轮语义);
-      同键重入不清 spent;
-    - ``registry``:P6 注入单源——各接缝消费同一 registry
-      实例,None → DEFAULT_REGISTRY(禁混用 state_of(session).
-      v3_registry 死通道)。
+    - overflow:``max(0, gold − reserve_cap)`` 直算,禁再调
+      ``economy_cycle.overflow``(内部再调 reserve_cap,双算分叉);
+    - 键戳 (plane, round) 变更 ⇒ spent/reason 先清零再盖新戳;同键
+      重入不清 spent;
+    - ``registry``:None → DEFAULT_REGISTRY,各接缝须用同一实例。
     """
     from sr_od.application.currency_war.kernel.cw_economy import (
         reserve_cap,
@@ -269,15 +194,10 @@ def disclose_budget_at_shop_frame(state: Any, session: StrategySession,
                                   registry: DecisionV2Registry | None = None,
                                   ) -> None:
     """店开观察帧披露覆写(双写语义第二写点)。
-
-    备战决策入口披露帧处于关店态,F2 门(cw_screen_prep:gold 仅店开态
-    可信,关店读空)使披露态 gold 不可得(缺省 0)⇒ overflow/obligation
-    在 prep 帧恒 0——「金未采」已知语义,非真 0(实机首局
-    g_20260907_025608 基准⑤定案)。本写点在商店入口观察帧(店开,gold
-    过 F2 门为真值)走同一现算链重算并覆写三预算字段:
-    overflow/budget 变帧现值;键戳同轮 ⇒ 不清 spent(轮界清零由键戳
-    承载,本写点只比较不盖戳)。豁免面与「禁决策消费」禁令同
-    ``disclose_budget``;调用方 = operations/cw_screen/cw_screen_buy_
-    cards 段顶(best-effort,失败降级保留 prep 值)。
+    备战决策入口披露帧处于关店态,gold 仅店开态可信(关店读空 →
+    缺省 0),overflow/obligation 在 prep 帧恒 0 是「金未采」占位,非真 0。
+    本写点在商店入口观察帧(店开,gold 为真值)走同一现算链重算并
+    覆写三预算字段;键戳同轮 ⇒ 不清 spent(轮界清零由键戳承载)。
+    调用方 = cw_screen_buy_cards 段顶(best-effort,失败保留 prep 值)。
     """
     disclose_budget(state, session, registry)

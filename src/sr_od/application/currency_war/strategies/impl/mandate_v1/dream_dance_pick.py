@@ -1,17 +1,8 @@
-"""梦境交织共舞弹窗选舞伴策略(mandate_v1;一画面一策略文件)。
-
-**初版启发式**(依据 = 玩家 skill 机制篇 §4「常规选伤害核心——共舞合击与强度转化跟着舞伴走」;
-候选池与实战校准未做,标「初版」):优先输出位候选,其次非输出;同档星级高者优先;注册表查不到
-的名字(OCR 异体字如「巻/卷」、表外新角色)落最低档。「已选的舞伴保留」——换人要反选,反选
-语义未实证(机制篇 §5 开放项),本线不做。
-
-「已选的卡不再点」:带「已选择」标记的候选不进补选池(设计 §2.6 绕开未实证的反选语义)。
-
-单位星级来源:上场视图 ``gs.deployed``(front_slots + back_slots)里找 ``char_id`` 与候选名
-相同的 ``Unit`` 取 ``.star``(Unit.char_id = cw_chars 规范名,与注册表查询键同一词表);
-找不到 = 星级 0 且 reason 披露 ``|star-unread``(候选必在场上,找不到 = 上场视图漏读)。
-
-输出契约:纯值 dataclass(:class:`DancePartnersDecision`),不含动作词表——动作包装留 flow。
+"""梦境交织共舞弹窗选舞伴策略(初版启发式):优先输出位候选,其次非
+输出,同档星级高者优先;注册表查不到的名字(OCR 异体字如「巻/卷」)
+落最低档;带「已选择」标记的候选不进补选池(已选舞伴保留)。
+星级 = gs.deployed 里 char_id 与候选名相同的 Unit.star,找不到 = 0
+且 reason 披露 ``|star-unread``。输出 = 纯值 dataclass,动作包装留 flow。
 """
 from __future__ import annotations
 
@@ -29,7 +20,6 @@ _TIER_DAMAGE: int = 0
 _TIER_OTHER: int = 1
 _TIER_UNKNOWN: int = 3
 
-#: 弹窗要选满的舞伴数(机制篇 §1)。
 _PARTNERS_NEEDED: int = 2
 
 
@@ -60,13 +50,11 @@ def unit_star_of(name: str, gs: GameState) -> int:
 
 def decide(options: list[DreamDanceOption], gs: GameState) -> DancePartnersDecision:
     """梦境交织共舞弹窗选舞伴决策(初版启发式;纯值出口,flow 包装动作词表)。
-
-    - ready(确认已可点,红条不在场)→ 空选只确认(reason ``dream|confirm-only``;
-      重弹继承的直接确认,机制篇 §1);
-    - 否则 keep = 已选候选槽位集(保留),need = 2 − len(keep);从未选候选里按档键
-      ``(tier, −star, slot)``(小 = 优)取前 need 个;
-    - tier:``get_char(name)`` 注册表精确查——None → 3(认不出/异体字);「输出」∈
-      category_tags → 0;否则 1;star = 上场单位星级(找不到 = 0 且披露)。
+    - ready(确认已可点)→ 空选只确认(reason ``dream|confirm-only``);
+    - 否则 keep = 已选候选槽位集(保留),need = 2 − len(keep);从未选
+      候选里按档键 ``(tier, −star, slot)``(小 = 优)取前 need 个;
+    - tier:``get_char(name)`` 注册表精确查——None → 3(认不出/异体字);
+      「输出」∈ category_tags → 0;否则 1;star = 上场单位星级(找不到 = 0 且披露)。
     """
     if gs.dream_dance_ready.value:
         return DancePartnersDecision(slots=(), reason='dream|confirm-only')
