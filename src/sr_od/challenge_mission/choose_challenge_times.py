@@ -14,10 +14,8 @@ class ChooseChallengeTimes(SrOperation):
 
     def __init__(self, ctx: SrContext, total_times: int, mission_type: str):
         """
-        在挑战副本的选择难度页面选择挑战次数
-        :param ctx:
-        :param total_times: 总共挑战次数，<=6
-        :param mission_type: 挑战类型，饰品提取/其他
+        在挑战副本的选择难度页面选择挑战次数。
+        total_times: 总共挑战次数(<=6);mission_type: 挑战类型,饰品提取/其他。
         """
         SrOperation.__init__(self, ctx, op_name=gt('选择挑战次数'))
         self.total_times: int = total_times
@@ -55,12 +53,7 @@ class ChooseChallengeTimes(SrOperation):
         return str_utils.get_positive_digits(ocr_result, err=0)
 
     def _click_plus(self, screen: MatLike, click_times: int) -> bool:
-        """
-        找到加号并点击
-        :param screen: 屏幕截图
-        :param click_times: 需要点击的次数
-        :return: 是否点击成功
-        """
+        """找到加号并点击。click_times: 需要点击的次数;返回是否点击成功。"""
         area = self.ctx.screen_loader.get_area('挑战副本', '次数加-' + self.mission_type)
         result = self.round_by_find_area(screen, '挑战副本', '次数加-' + self.mission_type)
 
@@ -76,12 +69,7 @@ class ChooseChallengeTimes(SrOperation):
         return True
 
     def _click_minus(self, screen: MatLike, click_times: int) -> bool:
-        """
-        找到减号并点击
-        :param screen: 屏幕截图
-        :param click_times: 需要点击的次数
-        :return: 是否点击成功
-        """
+        """找到减号并点击。click_times: 需要点击的次数;返回是否点击成功。"""
         area = self.ctx.screen_loader.get_area('挑战副本', '次数减-' + self.mission_type)
         result = self.round_by_find_area(screen, '挑战副本', '次数减-' + self.mission_type)
 

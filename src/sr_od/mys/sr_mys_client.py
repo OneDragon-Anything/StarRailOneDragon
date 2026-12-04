@@ -36,13 +36,8 @@ UNKNOWN_SET_NAME: str = '未知套装'
 
 @dataclass(frozen=True)
 class ConeSummary:
-    """光锥摘要（冻结字段集）：name/level/rank/rarity。
-
-    Attributes:
-        name: 光锥名称。
-        level: 光锥等级。
-        rank: 光锥叠影数。
-        rarity: 光锥稀有度（4-5 星）。
+    """光锥摘要（冻结字段集）：name/level/rank/rarity。name: 光锥名称；level: 光锥等级；
+    rank: 光锥叠影数；rarity: 光锥稀有度（4-5 星）。
     """
 
     name: str
@@ -53,19 +48,10 @@ class ConeSummary:
 
 @dataclass(frozen=True)
 class SrCharacter:
-    """崩铁角色(v1 八字段 + v2 中文两字段,冻结字段集——字段增删即契约失败;新字段只追加在尾部,存量消费方按既有字段序取值不受影响)。
-    icon/image 等大体积字段不透传。
-    Attributes:
-    id: 角色数字 id(游戏内部 id,如 1217)。
-    name: 角色名(中文)。
-    level: 角色等级。
-    rarity: 稀有度(4-5 星)。
-    rank: 星魂数(0-6)。
-    element: 属性英文标识(如 fire/ice/wind/lightning)。
-    base_type: 命途 id(数字)。
-    equip: 装备光锥摘要;未装备为 None(实测存在此形态)。
-    element_cn: 属性中文名(ELEMENT_CN 查表;miss 落「未知元素(el)」)。
-    base_type_cn: 命途中文名(BASE_TYPE_CN 查表;miss 落「未知命途(bt=N)」)。
+    """崩铁角色(冻结字段集:字段增删即契约失败,新字段只追加在尾部,存量消费方按既有字段序取值不受影响)。
+    icon/image 等大体积字段不透传。id: 角色数字 id(游戏内部 id,如 1217);name: 角色名(中文);level: 等级;
+    rarity: 稀有度(4-5 星);rank: 星魂数(0-6);element: 属性英文标识;base_type: 命途 id(数字);equip: 装备光锥摘要,未装备为 None;
+    element_cn: 属性中文名(查表,miss 落「未知元素(el)」);base_type_cn: 命途中文名(查表,miss 落「未知命途(bt=N)」)。
     """
 
     id: int
@@ -82,11 +68,8 @@ class SrCharacter:
 
 @dataclass(frozen=True)
 class SrPropertyEntry:
-    """遗器词条(主/副同构,冻结字段集)。
-    Attributes:
-    name_cn: 属性显示中文名(sr_codes 三层查表:响应原生词典 → 快照 → 「未知属性(pt=N)」终兜底,miss 不抛异常)。
-    value: 词条数值字符串(原样透传,如 705 / 43.2%)。
-    times: 强化次数;主词条无强化恒为 0(照常透传 0)。
+    """遗器词条(主/副同构,冻结字段集)。name_cn: 属性显示中文名(sr_codes 三层查表,miss 不抛异常落「未知属性(pt=N)」);
+    value: 词条数值字符串(原样透传,如 705 / 43.2%);times: 强化次数,主词条无强化恒为 0(照常透传 0)。
     """
 
     name_cn: str
@@ -96,20 +79,10 @@ class SrPropertyEntry:
 
 @dataclass(frozen=True)
 class SrRelic:
-    """遗器/位面饰品单件（两数组同构，冻结字段集）。
-
-    Attributes:
-        name: 件名（官方中文，如「翔鹰的长喙头盔」）。
-        pos: 部位码——遗器/饰品坐标系：1-4=隧洞遗器、5-6=位面饰品，
-            与 RELIC_POS_CN 同域；⚠️ 与星魂 ranks[].pos（星魂序号）撞值域，
-            两处禁共用映射。
-        pos_cn: 部位中文名（resolve_relic_pos_cn 查表；miss 落「未知部位」）。
-        rarity: 稀有度（实测账号均为 5 星）。
-        level: 强化等级（0-15）。
-        main: 主词条。
-        subs: 副词条列表（未出副词条为空列表）。
-        set_name: 所属套装官方全名（resolve_set_name 件名反查；miss 落
-            「未知套装」，告警在 resolve 层）。
+    """遗器/位面饰品单件（两数组同构，冻结字段集）。name: 件名（官方中文，如「翔鹰的长喙头盔」）；pos: 部位码
+    ——1-4=隧洞遗器、5-6=位面饰品，与 RELIC_POS_CN 同域；⚠️ 与星魂 ranks[].pos 撞值域，两处禁共用映射；
+    pos_cn: 部位中文名（查表，miss 落「未知部位」）；rarity: 稀有度（实测账号均为 5 星）；level: 强化等级（0-15）；
+    main: 主词条；subs: 副词条列表（未出副词条为空列表）；set_name: 所属套装官方全名（件名反查；miss 落「未知套装」）。
     """
 
     name: str
@@ -124,12 +97,9 @@ class SrRelic:
 
 @dataclass(frozen=True)
 class SrRank:
-    """星魂(冻结字段集)。
-    Attributes:
-    pos: 星魂序号——坐标系:星魂第 1-6 层,恒 1-6;⚠️ 与遗器部位码撞值域但语义无关,禁查 RELIC_POS_CN(本结构不设 pos_cn 字段即结构性防混淆)。
-    name: 星魂名(官方中文)。
-    desc: 星魂效果描述(官方中文)。
-    is_unlocked: 是否已解锁——全量透传不过滤(解锁状态是消费方要的信息;ranks[] 实测恒 6 条,未解锁层照常在列)。
+    """星魂(冻结字段集)。pos: 星魂序号,恒 1-6;⚠️ 与遗器部位码撞值域但语义无关,禁查 RELIC_POS_CN
+    (本结构不设 pos_cn 字段即结构性防混淆)。name: 星魂名(官方中文);desc: 星魂效果描述(官方中文);
+    is_unlocked: 是否已解锁,全量透传不过滤(ranks[] 实测恒 6 条,未解锁层照常在列)。
     """
 
     pos: int
@@ -140,12 +110,8 @@ class SrRank:
 
 @dataclass(frozen=True)
 class SrSkillStage:
-    """行迹分段文案（冻结字段集契约 4）。
-
-    Attributes:
-        name: 分段名（官方中文，如技能名）。
-        desc: 分段效果描述（官方中文）。
-        level: 该分段对应行迹等级。
+    """行迹分段文案（冻结字段集契约 4）。name: 分段名（官方中文，如技能名）；desc: 分段效果描述（官方中文）；
+    level: 该分段对应行迹等级。
     """
 
     name: str
@@ -155,14 +121,9 @@ class SrSkillStage:
 
 @dataclass(frozen=True)
 class SrSkill:
-    """行迹（冻结字段集）。
-
-    Attributes:
-        name: 技能类型标签（取响应 ``remake`` 字段，官方中文实测词表：普攻/战技/
-            终结技/天赋/秘技/额外能力/属性加成/欢愉技）。
-        level: 行迹等级。
-        is_activated: 是否已激活。
-        stages: 分段文案列表（终结技等多段技能一条以上）。
+    """行迹（冻结字段集）。name: 技能类型标签（取响应 ``remake`` 字段；官方中文实测词表:普攻/战技/终结技/
+    天赋/秘技/额外能力/属性加成/欢愉技）；level: 行迹等级；is_activated: 是否已激活；
+    stages: 分段文案列表（终结技等多段技能一条以上）。
     """
 
     name: str
@@ -173,14 +134,9 @@ class SrSkill:
 
 @dataclass(frozen=True)
 class SrPanelProperty:
-    """角色面板属性行（冻结字段集）。
-
-    Attributes:
-        name_cn: 属性显示中文名（sr_codes 三层查表，同 SrPropertyEntry）。
-        base: 基础值字符串（面板码 base/add/final 实测均为字符串，整数不带
-            ``%``、百分比带 ``%``，展示层直接用；数值解析是消费方职责）。
-        add: 词条加成值字符串。
-        final: 最终面板值字符串。
+    """角色面板属性行（冻结字段集）。name_cn: 属性显示中文名（sr_codes 三层查表，同 SrPropertyEntry）；
+    base: 基础值字符串（实测均为字符串，整数不带 ``%``、百分比带 ``%``，展示层直接用；数值解析是消费方职责）；
+    add: 词条加成值字符串；final: 最终面板值字符串。
     """
 
     name_cn: str
@@ -203,15 +159,10 @@ class SrSetEffectEntry:
 
 @dataclass(frozen=True)
 class SrSetEffect:
-    """角色已激活套装效果条目(冻结字段集)。
-    由佩戴件名按套装分组统计产出(build_set_effects);未入套装常量的件名不产出条目。
-    列表排序:piece_count 降序、同级按 set_name 升序(稳定输出语义)。
-    Attributes:
-    set_name: 官方套装全名。
-    kind: 套装类别——'cavern'=隧洞遗器、'ornament'=位面饰品。
-    piece_count: 该套实际佩戴件数。
-    pieces: 该套实际佩戴件名列表(佩戴顺序 = 响应数组顺序)。
-    activated: 已激活档列表(隧洞套 2 件档 + piece_count=4 时的 4 件档;饰品套 2 件档)。
+    """角色已激活套装效果条目(冻结字段集)。由佩戴件名按套装分组统计产出(build_set_effects);未入套装常量的
+    件名不产出条目。排序:piece_count 降序、同级按 set_name 升序(稳定输出)。set_name: 官方套装全名;
+    kind: 'cavern'=隧洞遗器、'ornament'=位面饰品;piece_count: 该套实际佩戴件数;pieces: 佩戴件名列表
+    (佩戴顺序 = 响应数组顺序);activated: 已激活档列表(隧洞套 2 件档 + piece_count=4 时的 4 件档;饰品套 2 件档)。
     """
 
     set_name: str
@@ -223,25 +174,11 @@ class SrSetEffect:
 
 @dataclass(frozen=True)
 class CharacterDetail:
-    """角色全量明细(冻结字段集——字段增删即契约失败):hkrpg/api/avatar/info 富映射,hkrpg/api/index 只有轻口径字段、不含明细;轻口径 10 字段语义不变,追加遗器/饰品/星魂/行迹/面板/已激活套装效果六组明细。
-    desc/icon/figure/URL/point_id 等大体积与内部形态字段一律不透传。
-    Attributes:
-    id: 角色数字 id(游戏内部 id)。
-    name: 角色名(中文)。
-    level: 角色等级。
-    rarity: 稀有度(4-5 星)。
-    rank: 星魂数(0-6)。
-    element: 属性英文标识。
-    element_cn: 属性中文名(查表)。
-    base_type: 命途 id(数字)。
-    base_type_cn: 命途中文名(查表)。
-    equip: 装备光锥摘要;未装备为 None。
-    relics: 隧洞遗器列表(pos 1-4)。
-    ornaments: 位面饰品列表(pos 5-6,与遗器同构映射)。
-    ranks: 星魂列表(恒 6 条,解锁状态全量透传)。
-    skills: 行迹列表。
-    properties: 面板属性行列表(遍历渲染,不按固定行数假设)。
-    set_effects: 已激活套装效果条目列表(build_set_effects 分组统计;无任何激活档〔如全未佩戴〕为空列表)。
+    """角色全量明细(冻结字段集——字段增删即契约失败):hkrpg/api/avatar/info 富映射;轻口径 10 字段语义不变,
+    追加遗器/饰品/星魂/行迹/面板/已激活套装效果六组明细;desc/icon 等大体积与内部形态字段不透传。
+    id/name/level/rarity/rank/element/base_type/equip 与 SrCharacter 同义(element_cn/base_type_cn 查表);
+    relics: 隧洞遗器(pos 1-4);ornaments: 位面饰品(pos 5-6);ranks: 星魂(恒 6 条);skills: 行迹;
+    properties: 面板属性行;set_effects: 已激活套装效果(无任何激活档为空列表)。
     """
 
     id: int
@@ -272,12 +209,9 @@ class SrMysClient:
         self._store: SessionStore = store
 
     def get_characters(self) -> list[SrCharacter]:
-        """获取崩铁角色列表(过期短路 → 角色定位 → index → 冻结字段映射)。
-        本地会话已标记过期时直接抛 MysSessionExpired,不发起注定失败的请求;角色定位读 role.json 缓存(server 取缓存值,不硬编码),无缓存则走角色自动发现并写回缓存。
-        请求 hkrpg/api/index 取 data.avatar_list 逐条映射 SrCharacter;缺失 avatar_list 按协议错误上抛,不静默返回空列表掩盖响应形态漂移。
-        Raises:
-        MysSessionExpired: 本地过期标记命中,或服务端会话失效码(透传)。
-        MysApiError: 角色发现失败 / 响应形态漂移 / 其它业务错误(透传)。
+        """获取崩铁角色列表(过期短路 → 角色定位 → index → 冻结字段映射)。本地会话已标记过期时直接抛 MysSessionExpired,
+        不发起注定失败的请求;角色定位读 role.json 缓存,无缓存则自动发现并写回缓存。
+        缺失 avatar_list 按协议错误上抛(不静默返回空列表);抛 MysSessionExpired / MysApiError(透传)。
         """
         if self._store.is_expired():
             raise MysSessionExpired(LOCAL_EXPIRED_CODE, '本地会话已标记过期，请重新登录')
@@ -289,12 +223,9 @@ class SrMysClient:
         return [_map_character(avatar) for avatar in avatar_list]
 
     def get_characters_detail(self) -> list[CharacterDetail]:
-        """获取崩铁角色全量明细(hkrpg/api/avatar/info 富映射口径;管线前置与轻口径一致:过期短路 → 角色定位)。
-        avatar/info 需带 need_wiki=true 才回 property_info 等词典与全量明细数组,一次调用只打一次接口;property_info(键为字符串)归一 int 后透传给词条/面板中文名查表。
-        avatar_list 逐条富映射 CharacterDetail;缺失 avatar_list 按协议错误上抛,不静默返回空列表掩盖响应形态漂移。
-        Raises:
-        MysSessionExpired: 本地过期标记命中,或服务端会话失效码(透传)。
-        MysApiError: 角色发现失败 / 响应形态漂移 / 其它业务错误(透传)。
+        """获取崩铁角色全量明细(hkrpg/api/avatar/info 富映射;管线前置与轻口径一致:过期短路 → 角色定位)。
+        avatar/info 需带 need_wiki=true 才回 property_info 等词典与全量明细数组;缺失 avatar_list 按协议错误上抛,
+        不静默返回空列表;抛 MysSessionExpired / MysApiError(透传)。
         """
         if self._store.is_expired():
             raise MysSessionExpired(LOCAL_EXPIRED_CODE, '本地会话已标记过期，请重新登录')
@@ -324,13 +255,9 @@ class SrMysClient:
         return self._discover_role()
 
     def _discover_role(self) -> tuple[str, str]:
-        """角色自动发现：binding 域 getUserGameRolesByCookie（绝对 URL 形态，
-        查询 game_biz=hkrpg_cn）→ 过滤崩铁国服区服 → is_chosen 优先否则首个
-        → role_id 字符串化 → 写入 role.json 缓存。
-
-        Raises:
-            MysApiError: 响应缺 list / 无崩铁国服角色（定位参数无从取得，
-                后续 index 必败，不上抛原始空结果掩盖语义）。
+        """角色自动发现:binding 域 getUserGameRolesByCookie(查询 game_biz=hkrpg_cn)→ 过滤崩铁国服区服 →
+        is_chosen 优先否则首个 → role_id 字符串化 → 写入 role.json 缓存。响应缺 list 或无崩铁国服角色时抛
+        MysApiError(定位参数无从取得,后续 index 必败)。
         """
         data = self._client.request(ROLE_LIST_URL, {'game_biz': HSR_GAME_BIZ})
         roles = data.get('list')
@@ -352,11 +279,9 @@ class SrMysClient:
 
 
 def _normalize_property_info(raw: object) -> dict[int, PropertyNameInfo]:
-    """响应 ``data.property_info`` → 键归一 int 的动态词典（sr_codes 层 1 入参）。
-
-    实测响应键是字符串（如 ``"1"``），sr_codes 契约要求调用侧归一；只投影
-    显示名两字段（icon 等 URL 字段不进契约）；非 dict 词条与非整型键跳过而
-    非抛错——词典局部异常不该中断整份角色明细映射（缺词典时查表自动退快照）。
+    """响应 ``data.property_info`` → 键归一 int 的动态词典（sr_codes 层 1 入参）。实测响应键是字符串（如 ``"1"``）,
+    sr_codes 契约要求调用侧归一;只投影显示名两字段(icon 等 URL 字段不进契约);非 dict 词条与非整型键跳过
+    而非抛错——词典局部异常不该中断整份角色明细映射（缺词典时查表自动退快照）。
     """
     if not isinstance(raw, dict):
         return {}

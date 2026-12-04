@@ -39,13 +39,9 @@ _EQUIPPED_TEXT: str = '装备中'
 
 @dataclass
 class AxiomBuffOption:
-    """单条增益卡片读取结果。
-
-    Attributes:
-        slot: 增益卡片序号(画面从上到下 1 基;装配点击按此序)。
-        name: 增益名称(卡片标题行 OCR;读不出 None)。
-        equipped: 是否当前装备(卡片右上角「装备中」角标命中)。
-        desc: 增益效果描述(卡片内除名称/角标外的文本合并;读不出空串)。
+    """单条增益卡片读取结果。slot: 增益卡片序号(画面从上到下 1 基,装配点击按此序);
+    name: 增益名称(卡片标题行 OCR,读不出 None);equipped: 是否当前装备(右上角「装备中」角标命中);
+    desc: 增益效果描述(卡片内除名称/角标外的文本合并,读不出空串)。
     """
 
     slot: int
@@ -56,12 +52,8 @@ class AxiomBuffOption:
 
 @dataclass
 class AxiomView:
-    """终焉公理弹窗单帧结构化事实。
-
-    Attributes:
-        node_no: 弹窗对应的节点号(左栏「节点一/节点二」;读不出 None)。
-        boss_name: 该节点首领名(节点行 OCR;读不出 None)。
-        buffs: 三条增益选项(按画面上下序;items 全量返回,无编辑裁剪)。
+    """终焉公理弹窗单帧结构化事实。node_no: 弹窗对应的节点号(左栏「节点一/节点二」,读不出 None);
+    boss_name: 该节点首领名(节点行 OCR,读不出 None);buffs: 三条增益选项(按画面上下序,items 全量返回)。
     """
 
     node_no: int | None

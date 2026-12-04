@@ -84,12 +84,7 @@ class ChooseSpecialPoint(SrOperation):
         return self.round_retry()
 
     def check_and_click_transport(self, screen: MatLike):
-        """
-        判断右侧是否出现传送 已经是否对应的传送点
-        如果是 则点击
-        :param screen: 屏幕截图
-        :return: 是否点击传送
-        """
+        """判断右侧是否出现传送 以及是否对应的传送点,是则点击;返回是否点击传送。"""
         area = self.ctx.screen_loader.get_area('大地图', '按钮-传送')
         tp_btn_part, _ = cv2_utils.crop_image(screen, area.rect)
         # cv2_utils.show_image(tp_btn_part, win_name='tp_btn_part')
@@ -133,12 +128,7 @@ class ChooseSpecialPoint(SrOperation):
         return False
 
     def get_tp_pos(self, screen_part: MatLike, offset: MatchResult):
-        """
-        在当前屏幕地图上匹配传送点 在传送点位置
-        :param screen_part: 屏幕上的地图部分
-        :param offset: 屏幕上的地图在完整大地图上的偏移量
-        :return:
-        """
+        """在当前屏幕地图上匹配传送点;screen_part 为屏幕上的地图部分 offset 为屏幕上的地图在完整大地图上的偏移量。"""
         if self.tp.lm_pos is not None:
             sm_offset_x = self.tp.lm_pos.x - offset.x
             sm_offset_y = self.tp.lm_pos.y - offset.y
@@ -162,12 +152,7 @@ class ChooseSpecialPoint(SrOperation):
             return result.max
 
     def check_and_click_sp_cn(self, screen) -> bool:
-        """
-        判断地图中间是否有目标点中文可选 两个特殊点重叠的时候会出现
-        发现的话进行点击
-        :param screen: 屏幕截图
-        :return:
-        """
+        """判断地图中间是否有目标点中文可选(两个特殊点重叠的时候会出现) 发现的话进行点击。"""
         screen_map_rect = large_map_utils.get_screen_map_rect(self.tp.region)
         screen_map = cv2_utils.crop_image_only(screen, screen_map_rect)
 

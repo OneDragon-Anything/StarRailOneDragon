@@ -29,14 +29,11 @@ class SrRelicPieceDef:
 
 @dataclass(frozen=True)
 class RelicSetDef:
-    """套装定义(快照 sets[] 固化 + obtain 增量)。
-    Attributes:
-    id: 套装英文 id = 官方英文名归一化(小写仅字母数字,符号全剥,与 sr_light_cones.LightConeDef.id 同规);数据源 = 国际服 wiki(en-us),未收录的套装留空串(宁缺勿错),同步后回填。
-    set_name: 官方套装全名(社区简称不入表;基准:「骇域漫游的信使」/「生命的翁瓦克」)。
-    kind: 'cavern'=隧洞遗器(4 件套,2/4 件效果)、'ornament'=位面饰品(2 件套,仅 2 件效果,effects 无 '4' 键)。
-    pieces: 全部件定义(隧洞 4 件 / 饰品 2 件,pos 见 SrRelicPieceDef)。
-    effects: 套装效果文案,键 '2'/'4'(官方 wiki 原文透传,不清洗富文本)。
-    obtain: 套装获取途径(官方 wiki 原文透传,如副本名;纯展示)。
+    """套装定义(快照 sets[] 固化 + obtain 增量)。id: 套装英文 id = 官方英文名归一化(小写仅字母数字,符号全剥,
+    与 sr_light_cones.LightConeDef.id 同规);数据源 = 国际服 wiki(en-us),未收录的套装留空串(宁缺勿错),同步后回填。
+    set_name: 官方套装全名(社区简称不入表);kind: 'cavern'=隧洞遗器(4 件套,2/4 件效果)、'ornament'=位面饰品
+    (2 件套,仅 2 件效果,effects 无 '4' 键);pieces: 全部件定义(pos 见 SrRelicPieceDef);effects: 套装效果文案,
+    键 '2'/'4'(官方 wiki 原文透传,不清洗富文本);obtain: 套装获取途径(官方 wiki 原文透传;纯展示)。
     """
 
     id: str
@@ -1032,11 +1029,9 @@ def build_set_effects(
     relic_piece_names: list[str],
     ornament_piece_names: list[str],
 ) -> list[dict]:
-    """按套装分组统计佩戴件,产出已激活的套装效果条目列表;入参是件名字符串列表(非 SrRelic 对象,避免循环导入)。
-    分桶由调用方按部位负责(pos 1-4 遗器 / 5-6 饰品),本函数信任分桶不再校验 pos。
-    每套装产出一条 {'set_name','kind','piece_count','pieces':[实际佩戴件名],'activated':[{'count','desc'},...]}。
-    只列已激活档:count=2 需 piece_count≥2,count=4 需 ≥4 且该套 effects 带 '4' 键(隧洞套);均未激活或快照 miss 的件名跳过不产出、不落 warning(告警责任在 resolve_set_name)。
-    排序:piece_count 降序、同级按 set_name 升序(中文按码点序,仅供稳定输出);无任何激活档返回空列表。
+    """按套装分组统计佩戴件,产出已激活的套装效果条目列表;入参是件名字符串列表(非 SrRelic 对象,避免循环导入),
+    分桶由调用方按部位负责(pos 1-4 遗器 / 5-6 饰品),本函数信任分桶不再校验 pos。只列已激活档(count=2 需佩戴≥2,
+    count=4 需 ≥4 且该套 effects 带 '4' 键;快照 miss 的件名跳过),排序 piece_count 降序、set_name 升序,均未激活返回空列表。
     """
     worn: dict[str, list[str]] = {}  # set_name → 实际佩戴件名（入参出现顺序）
     for piece_name in (*relic_piece_names, *ornament_piece_names):

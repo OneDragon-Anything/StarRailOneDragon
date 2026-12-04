@@ -130,15 +130,7 @@ class Character:
 
     def __init__(self, id: str, cn: str, path: CharacterPath, combat_type: CharacterCombatType, level: int, technique_type: CharacterTechniqueType,
                  buff_lasting_seconds: float = 20, avatar_id: int = 0):
-        """
-        角色
-        :param id: 角色唯一标识
-        :param cn: 角色中文名称
-        :param path: 命途
-        :param combat_type: 属性
-        :param level:
-        :param technique_type:
-        """
+        """角色。id: 角色唯一标识;cn: 角色中文名称;path: 命途;combat_type: 属性。"""
 
         self.id: str = id
         """角色唯一标识"""
@@ -411,13 +403,7 @@ SPECIAL_ATTACK_CHARACTER_LIST = [
 
 
 def is_attack_character(character_id: str) -> bool:
-    """
-    是否输出位角色
-    - 巡猎、毁灭、智识 命途
-    - 其它命途的特殊角色
-    :param character_id:
-    :return:
-    """
+    """是否输出位角色:巡猎、毁灭、智识 命途,或其它命途的特殊角色。"""
     character = get_character_by_id(character_id)
     if character is None:
         return False
@@ -427,12 +413,7 @@ def is_attack_character(character_id: str) -> bool:
 
 
 def is_survival_character(character_id: str) -> bool:
-    """
-    是否生存位角色
-    - 存护、丰饶 命途
-    :param character_id:
-    :return:
-    """
+    """是否生存位角色:存护、丰饶 命途。"""
     character = get_character_by_id(character_id)
     if character is None:
         return False
@@ -440,12 +421,7 @@ def is_survival_character(character_id: str) -> bool:
 
 
 def is_support_character(character_id: str) -> bool:
-    """
-    是否辅助位角色
-    - 同谐、虚无 命途
-    :param character_id:
-    :return:
-    """
+    """是否辅助位角色:同谐、虚无 命途。"""
     character = get_character_by_id(character_id)
     if character is None:
         return False

@@ -95,14 +95,7 @@ class YoloScreenDetector:
         )
 
     def detect_should_attack_in_world(self, screen: MatLike, detect_time: float) -> DetectFrameResult:
-        """
-        大世界画面下使用 识别当前的可攻击状态
-        - 有被怪物锁定的标志
-        - 有可攻击的标志
-        :param screen: 游戏画面
-        :param detect_time: 识别时间
-        :return:
-        """
+        """大世界画面下使用 识别当前的可攻击状态(有被怪物锁定的标志、有可攻击的标志)。"""
         yolo = None
         if self.world_patrol_yolo is not None:
             yolo = self.world_patrol_yolo
@@ -118,25 +111,14 @@ class YoloScreenDetector:
         return self.last_detect_result
 
     def should_attack_in_world(self, screen: MatLike, detect_time: float) -> bool:
-        """
-        同步阻塞的方法
-        大世界画面下使用 判断目前是否处于应该攻击的状态
-        :param screen: 游戏画面
-        :param detect_time: 识别时间
-        :return:
-        """
+        """同步阻塞的方法;大世界画面下判断目前是否处于应该攻击的状态。"""
         frame_result = self.detect_should_attack_in_world(screen, detect_time)
         return len(frame_result.results) > 0
 
     def detect_should_attack_in_world_async(self, screen: MatLike, detect_time: float) -> tuple[bool, concurrent.futures.Future | None]:
         """
-        异步进行运算，如果上一次还没有结束，则放弃本次运算。
-        大世界画面下使用 识别当前的可攻击状态。
-        - 有被怪物锁定的标志
-        - 有可攻击的标志
-        :param screen: 游戏画面
-        :param detect_time: 识别时间
-        :return: 是否提交成功, 提交后的回调
+        异步识别大世界的可攻击状态(被怪物锁定的标志、可攻击的标志);上一次运算还没结束则放弃本次。
+        返回 (是否提交成功, 提交后的回调)。
         """
         if self.last_async_future is not None and not self.last_async_future.done():
             return False, None
@@ -144,13 +126,7 @@ class YoloScreenDetector:
         return True, self.last_async_future
 
     def should_attack_in_world_last_result(self, detect_time: float, timeout_seconds: float = 0.5) -> bool:
-        """
-        取上一次的结果
-        大世界画面下使用 判断目前是否处于应该攻击的状态
-        :param detect_time: 识别时间
-        :param timeout_seconds: 多久秒之前的结果被认为是无效的
-        :return:
-        """
+        """取上一次的结果 判断目前是否处于应该攻击的状态;timeout_seconds: 多少秒之前的结果被认为是无效的。"""
         if self.last_detect_result is None:
             return False
 
@@ -163,13 +139,8 @@ class YoloScreenDetector:
                              last_direction: str | None,
                              detect_time: float) -> tuple[bool, str]:
         """
-        根据画面结果 判断下一次的攻击方向
-        多个候选方向时 优先选上一次反方向的 防止产生的位置越走越远
-        :param screen: 游戏画面
-        :param last_direction: 上一次的攻击方向
-        :param
-        :param detect_time: 识别时间
-        :return: 是否有警告, 攻击方向
+        根据画面结果 判断下一次的攻击方向;last_direction 为上一次的攻击方向。
+        多个候选方向时 优先选上一次反方向的 防止产生的位置越走越远。返回 (是否有警告, 攻击方向)。
         """
         direction_cnt: dict[str, int] = {'w': 0, 'a': 0, 's': 0, 'd': 0}
 

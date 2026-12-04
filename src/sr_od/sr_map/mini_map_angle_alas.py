@@ -18,16 +18,7 @@ def RotationRemapData(d: int):
 
 
 def peak_confidence(arr, **kwargs):
-    """
-    Evaluate the prominence of the highest peak
-
-    Args:
-        arr (np.ndarray): Shape (N,)
-        **kwargs: Additional kwargs for signal.find_peaks
-
-    Returns:
-        float: 0-1
-    """
+    """Evaluate the prominence of the highest peak; returns a float 0-1."""
     para = {
         'height': 0,
         'prominence': 10,
@@ -50,26 +41,12 @@ def peak_confidence(arr, **kwargs):
 
 
 def convolve(arr, kernel=3):
-    """
-    Args:
-        arr (np.ndarray): Shape (N,)
-        kernel (int):
-
-    Returns:
-        np.ndarray:
-    """
+    """Convolve arr (np.ndarray, Shape (N,)) with kernel."""
     return sum(np.roll(arr, i) * (kernel - abs(i)) // kernel for i in range(-kernel + 1, kernel))
 
 
 def calculate(minimap: MatLike, scale: int = 1):
-    """
-    计算小地图上角色的朝向 参考自 ALAZ
-    https://github.com/LmeSzinc/StarRailCopilot/wiki/MinimapTracking#%E6%98%9F%E7%A9%B9%E9%93%81%E9%81%93%E8%A7%86%E9%87%8E%E6%9C%9D%E5%90%91%E8%AF%86%E5%88%AB
-    https://github.com/LmeSzinc/StarRailCopilot/blob/db3e78498ea06b0d3548263773b0f2bfa9adba0d/tasks/map/minimap/minimap.py#L261
-    :param minimap:
-    :param scale:
-    :return: 1.875倍数的角度
-    """
+    """计算小地图上角色的朝向 参考自 ALAS(StarRailCopilot);返回 1.875倍数的角度。"""
     d = minimap.shape[0]
 
     # Extract

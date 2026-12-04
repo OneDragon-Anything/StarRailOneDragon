@@ -50,13 +50,7 @@ def get_region_id(
         planet_name: str,
         region_name: str,
 ) -> int | None:
-    """
-    获取某个区域的ID
-    :param tree_list: 地图树列表
-    :param planet_name: 星球名称
-    :param region_name: 区域名称
-    :return:
-    """
+    """获取某个区域的ID。"""
 
     for planet_node in tree_list:
         if planet_node.name == planet_name:
@@ -85,12 +79,7 @@ def parse_region_node(data: dict) -> MysSrRegionNode:
 
 
 def get_map_image(image_url: str, resize: int = 120) -> Image:
-    """
-    获取地图图片
-    :param image_url: 图片链接
-    :param resize: 缩放比例
-    :return: 地图图片
-    """
+    """获取地图图片,resize 为缩放比例。"""
     url = f'{image_url}?x-oss-process=image/resize,p_{resize}'
     response = requests.get(url, stream=True)
     image_data = io.BytesIO(response.content)
@@ -98,12 +87,7 @@ def get_map_image(image_url: str, resize: int = 120) -> Image:
 
 
 def download_map_image(planet_name: str, region_name: str) -> dict[int, np.ndarray]:
-    """
-    下载地图图片
-    :param planet_name: 星球名称
-    :param region_name: 区域名称
-    :return: key=楼层 value=图片
-    """
+    """下载地图图片;返回 key=楼层 value=图片。"""
     tree_arr = get_map_tree()
     region_id = get_region_id(tree_arr, planet_name, region_name)
     if region_id is None:

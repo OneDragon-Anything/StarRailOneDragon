@@ -80,11 +80,9 @@ def read_character_grid(ctx: SrContext, image: MatLike) -> list[GridCell]:
 
 def _match_page_characters(image: MatLike, area_rect: Rect,
                            templates: list[AvatarTemplate]) -> list[PageHit]:
-    """整页多目标模板匹配(常量块注释的动机与边界)。
-
-    对列表区大图提取一次特征,脸库逐模板做比值测试 + RANSAC 单应估计,
-    模板四角投影得命中框,内点数过门槛才算命中。返回命中集(乱序;
-    锚归属与冲突仲裁是调用方职责——同一卡位可能有多模板命中,按内点数取最高)。
+    """整页多目标模板匹配:对列表区大图提取一次特征,脸库逐模板做比值测试 + RANSAC 单应估计,
+    模板四角投影得命中框,内点数过门槛才算命中。返回命中集(乱序);锚归属与冲突仲裁是调用方职责
+    ——同一卡位可能有多模板命中,按内点数取最高。
     """
     page = image[area_rect.y1:area_rect.y2, area_rect.x1:area_rect.x2]
     page_kp, page_desc = cv2_utils.feature_detect_and_compute(page)
@@ -130,13 +128,9 @@ def _match_page_characters(image: MatLike, area_rect: Rect,
 
 
 def _guess_by_page_hits(page_hits: list[PageHit], avatar_rect: Rect) -> MemberGuess | None:
-    """整页命中按头像区归属为单格结论;无重叠命中返回 None(调用方走裁片兜底)。
-
-    归属判定:投影框中心落在头像区内,或与头像区 IoU 过门槛(投影框因模板
-    与游戏渲染的缩放差可能略大于头像区,纯中心判定会漏贴合偏移的命中)。
-    同位多模板按内点数降序取最高;仅一候选或 top1/top2 内点比过歧义门槛才给
-    置信结论,否则候选诚实返回(char=None)。candidates 数值分量为内点率
-    (0-1,与裁片路径的 SIFT 置信量纲不同,仅供排序与展示)。
+    """整页命中按头像区归属为单格结论(投影框中心落在头像区内,或与头像区 IoU 过门槛——投影框可能
+    略大于头像区,纯中心判定会漏);无重叠命中返回 None(调用方走裁片兜底)。同位多模板按内点数
+    取最高,歧义比不足则候选诚实返回(char=None);candidates 分值 = 内点率 0-1,仅供排序与展示。
     """
     cands: list[PageHit] = []
     for hit in page_hits:
@@ -170,18 +164,9 @@ def _guess_by_page_hits(page_hits: list[PageHit], avatar_rect: Rect) -> MemberGu
 
 def read_character_cells_by_level(ctx: SrContext, image: MatLike,
                                   screen_name: str = SCREEN_NAME) -> list[AnchorCell]:
-    """等级文本锚驱动的角色列表识别(滚动停驻位置无关)。
-
-    OCR 找列表区全部「等级」文本锚(每张卡下方一条「等级NN」),角色身份
-    主路径 = 整页多目标模板匹配(见 ``_match_page_characters``):命中投影框
-    与锚上方头像区重叠归属,同位多模板按内点数仲裁,歧义比不足则候选诚实
-    返回;整页无命中的锚走锚上方裁片匹配兜底——模板特征贫乏的角色在整页
-    比值测试下好匹配不足,小裁片环境可过 RANSAC。返回按 (y, x) 排序
-    (自上而下、自左而右)。
-
-    screen_name:识别哪屏的角色网格区(「区域-角色网格」area 须在该屏建档)。
-    同构列表(如角色详情页的角色列表浮层)按屏独立建档后传屏名复用本识别;
-    不传 = 逐光捡金编队屏(默认)。"""
+    """等级文本锚驱动的角色列表识别(滚动停驻位置无关):OCR 找全部「等级」文本锚,身份主路径 = 整页多目标
+    模板匹配(见 ``_match_page_characters``),无命中的锚走裁片匹配兜底;返回按 (y, x) 排序(自上而下、自左而右)。
+    screen_name:识别哪屏的角色网格区(area 须在该屏建档),不传 = 默认逐光捡金编队屏。"""
     area_rect = get_area_rect(ctx, '区域-角色网格', screen_name=screen_name)
     templates = iter_avatar_templates(ctx)
     cells: list[AnchorCell] = []

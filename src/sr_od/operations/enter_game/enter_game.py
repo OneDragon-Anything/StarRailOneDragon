@@ -46,10 +46,8 @@ class EnterGame(SrOperation):
 
     def __init__(self, ctx: SrContext, switch: bool = False) -> None:
         """
-        :param ctx: 上下文
-        :param switch: 是否强制切换账号(登出当前账号后重新登录)。
-            不传 switch 时是否强制重新登录由配置决定:界面上勾了「强制重新登录」，
-            或者跑全部账号且同一类客户端的账号多于一个;没配置登录信息时不强制。
+        switch: 是否强制切换账号(登出当前账号后重新登录);不传 switch 时由配置决定:界面勾了「强制重新登录」,
+        或跑全部账号且同一类客户端的账号多于一个;没配置登录信息时不强制。
         """
         SrOperation.__init__(self, ctx, op_name=gt('进入游戏'))
 
@@ -272,15 +270,7 @@ class EnterGame(SrOperation):
         return None
 
     def check_sim_uni(self, screen: MatLike) -> OperationRoundResult | None:
-        """
-        判断是否有模拟宇宙相关的画面
-
-        Args:
-            screen: 游戏画面
-
-        Returns:
-            是否有相关操作 有的话返回对应操作结果
-        """
+        """判断是否有模拟宇宙相关的画面;有的话返回对应操作结果。"""
         state = sim_uni_screen_state.get_sim_uni_screen_state(
             self.ctx, screen,
             bless=True, drop_bless=True,
@@ -297,11 +287,9 @@ class EnterGame(SrOperation):
 
     def check_story_reminder(self, ocr_result_map: dict[str, MatchResultList]) -> OperationRoundResult | None:
         """
-        检测每个版本出现一次的剧情提醒弹窗(新版本主线引导),命中则点「稍后再看」跳过——
-        bot 不应自动开始版本主线剧情。判定词全部同时存在才动作;点击后 round_retry 逐帧重识别
-        (点击可能不落地,WAIT 不消耗 retry 会死循环)。
-        :param ocr_result_map: 复用 check_screen_to_interact 已跑的全屏 OCR 结果
-        :return: 命中并点击后返回 round 结果;未命中返回 None
+        检测每个版本出现一次的剧情提醒弹窗,命中则点「稍后再看」跳过——bot 不应自动开始版本主线剧情。
+        判定词全部同时存在才动作;点击后 round_retry 逐帧重识别(点击可能不落地,WAIT 不消耗 retry 会死循环)。
+        ocr_result_map: 复用 check_screen_to_interact 已跑的全屏 OCR 结果;命中返回 round 结果,未命中返回 None。
         """
         match_map = ocr_utils.match_all_words(ocr_result_map, STORY_REMINDER_WORDS)
         if len(match_map) < len(STORY_REMINDER_WORDS):
@@ -318,12 +306,8 @@ class EnterGame(SrOperation):
     def check_battle_exit_chain(self, screen: MatLike) -> OperationRoundResult | None:
         """
         识别战斗退出链恢复态(确认弹窗 → 暂停面板 → 战斗结算页)并做对应退出操作。
-
-        分支序固定弹窗先于面板:弹窗态下面板的识别锚是否仍可见随玩法形态而异,
-        取防御侧排序,避免面板分支对被弹窗遮住的退出位重复点击。
-        命中任意分支即返回其结果;全不中返回 None,交由调用方走未知兜底。
-
-        :param screen: 当前画面截图
+        分支序固定弹窗先于面板:弹窗态下面板识别锚是否仍可见随玩法形态而异,取防御侧排序,
+        避免面板分支对被弹窗遮住的退出位重复点击。命中任意分支返回其结果,全不中返回 None。
         """
         result = self.check_battle_exit_confirm(screen)
         if result is not None:
@@ -337,18 +321,9 @@ class EnterGame(SrOperation):
 
     def check_battle_exit_confirm(self, screen: MatLike) -> OperationRoundResult | None:
         """
-        识别逐光捡金战斗退出确认弹窗(正文「是否结束本场战斗」+「确认」按钮)并点「确认」。
-
-        双锚同时命中才动作:识别锚用弹窗正文专属文案——通用「提示」弹窗族的
-        成员弹窗(未达上限警告/跃迁兑换确认等)与本弹窗「提示」标题、「确认」
-        按钮同位同文,位置锚无法区分族员,各族员以各自正文建档(锚词避法与
-        族员清单见 docs/game/screens/treasures_light_battle_exit_confirm.md)。
-        取 area 中心点击不用 OCR 词点击——按钮位置固定;pc_alt 按最坏光标态点
-        (恢复态可能锁光标,自由光标下 Alt+点击无害)。点击可能不落地,round_retry
-        逐帧重识别,计入节点 retry 上限有界失败;不用 round_wait(不消耗 retry,
-        弹窗没点掉会永动)。
-
-        :param screen: 当前画面截图
+        识别逐光捡金战斗退出确认弹窗(正文「是否结束本场战斗」+「确认」按钮)并点「确认」;双锚同时命中才动作
+        (通用「提示」弹窗族同位同文,靠正文专属文案区分,族员清单见 docs/game/screens/treasures_light_battle_exit_confirm.md)。
+        取 area 中心点击、pc_alt 按最坏光标态点;点击可能不落地,round_retry 逐帧重识别,不用 round_wait(不消耗 retry 会永动)。
         """
         body_result = self.round_by_find_area(screen, '逐光捡金-战斗退出确认弹窗', '正文-是否结束本场战斗')
         confirm_result = self.round_by_find_area(screen, '逐光捡金-战斗退出确认弹窗', '按钮-确认')
@@ -364,13 +339,9 @@ class EnterGame(SrOperation):
 
     def check_battle_pause_panel(self, screen: MatLike) -> OperationRoundResult | None:
         """
-        识别战斗暂停面板并点「退出位」按钮。
-
-        退出位按位置不按文案:末日幻影/虚构叙事/货币战争的退出位按钮同位异文案
-        (结束战斗并结算/返回虚构叙事/撤退),未建档玩法的形态差异大概率在文案维度,
-        位置由同族 UI 布局保证。出口语义同确认弹窗分支(round_retry 逐帧重识别)。
-
-        :param screen: 当前画面截图
+        识别战斗暂停面板并点「退出位」按钮。退出位按位置不按文案:末日幻影/虚构叙事/货币战争的退出位
+        同位异文案,未建档玩法的形态差异大概率在文案维度,位置由同族 UI 布局保证。出口语义同确认弹窗分支
+        (round_retry 逐帧重识别)。
         """
         pause_result = self.round_by_find_area(screen, '战斗-暂停面板', '标识-战斗暂停')
         if not pause_result.is_success:
@@ -385,12 +356,9 @@ class EnterGame(SrOperation):
 
     def check_battle_settle_page(self) -> OperationRoundResult | None:
         """
-        识别战斗结算页(判定词见 ``BATTLE_SETTLE_PAGE_WORD``)并点「退出」词。
-
-        结算页是退出链必经中间站:右上角无按钮、无「确认」词,不处理会落未知兜底
-        做无效点击循环。判定词与点击词同帧 OCR(复用 check_screen_to_interact 已跑
-        的全屏结果,同一帧无需重跑);「退出」词未命中(结算页形态差异)则不动作,
-        交由未知兜底有界失败。
+        识别战斗结算页(判定词见 ``BATTLE_SETTLE_PAGE_WORD``)并点「退出」词。结算页是退出链必经中间站,
+        不处理会落未知兜底做无效点击循环。判定词与点击词同帧 OCR(复用 check_screen_to_interact 已跑的全屏结果);
+        「退出」词未命中(结算页形态差异)则不动作,交由未知兜底有界失败。
         """
         if self._last_ocr_map is None:
             return None

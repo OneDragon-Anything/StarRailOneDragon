@@ -68,10 +68,8 @@ _ARC_SLOT_SIZE: int = 56                #: 槽位裁片边长(方)
 
 def ensure_element_templates(ctx: SrContext) -> dict[str, TemplateInfo]:
     """元素弱点模板(元素名→TemplateInfo;assets/template/element_weakness/<元素>/raw.png)。
-
-    模板源 = 官方元素图标(64px RGBA),入库前预合成到实采底板色(RGB 31,30,50)上
-    —— 与游戏内「暗色圆板 + 彩色纹样」渲染一致。缓存 ctx(只读资源,幂等,并发安全);
-    缺失降级为空 dict(走色相域回退)。
+    模板源 = 官方元素图标(64px RGBA),预合成到实采底板色(RGB 31,30,50)上,与游戏内渲染一致。
+    缓存 ctx(只读资源,幂等,并发安全);缺失降级为空 dict(走色相域回退)。
     """
     cached = getattr(ctx, 'tl_element_templates', None)
     if cached:
@@ -87,12 +85,9 @@ def ensure_element_templates(ctx: SrContext) -> dict[str, TemplateInfo]:
 
 
 def ensure_boss_weakness_map(ctx: SrContext) -> dict[str, list[str]]:
-    """boss 名 → 弱点表(全玩法扁平;assets/game_data/tl_boss_weaknesses.yml)。
-
-    弱点主路径:「建议属性」图标过小且 boss 卡底板带 tint,雷紫/量子蓝色相域
-    跨场景渲染重叠,像素颜色识别无法稳定仲裁紫色系;boss 名为大字高置信 OCR,
-    以名查表为弱点唯一来源,颜色识别仅作表未收录 boss 的降级。表未命中 = 空
-    dict(纯降级,不报错)。缓存 ctx(只读资源,幂等,并发安全)。
+    """boss 名 → 弱点表(全玩法扁平;assets/game_data/tl_boss_weaknesses.yml)。以名查表为弱点唯一来源
+    (「建议属性」图标过小,颜色识别无法稳定仲裁紫色系),颜色识别仅作表未收录 boss 的降级。
+    表未命中 = 空 dict(纯降级,不报错)。缓存 ctx(只读资源,幂等,并发安全)。
     """
     cached = getattr(ctx, 'tl_boss_weakness_map', None)
     if cached is not None:
@@ -126,15 +121,9 @@ def _weakness_hue_element(hue: int) -> str | None:
 
 
 def _classify_weakness_blob(crop: MatLike, templates: dict[str, TemplateInfo]) -> str | None:
-    """弱点图块裁片 → 元素名。
-
-    TM 主判:元素模板缩放到色块尺寸后 CCOEFF_NORMED(模板已含底板,
-    与游戏渲染一致;CCOEFF 去均值抑制底色差)。两道交叉:
-    - 白色纹样直判:blob 内白像素占优(相邻图标边缘可能渗入少量彩像素,按占比裁断)
-      → 物理(白色双剑=物理,实机帧标定);
-    - 紫对仲裁:TM 最佳为 雷/量子 且色相明确落在另一域 → 按色相纠正(同色不同相,
-      TM 色彩主导会互串,实机帧实测雷/量子互错);
-    - 低分回退:TM < 阈值 → 色相域判定(全 blob 标定全对)。
+    """弱点图块裁片 → 元素名。TM 主判(模板缩放到色块尺寸后 CCOEFF_NORMED,模板已含底板,与游戏渲染一致);
+    白色纹样直判:白像素占优 → 物理(白色双剑=物理);紫对仲裁:TM 最佳为 雷/量子 且色相明确落在另一域
+    → 按色相纠正(TM 色彩主导雷/量子互串);TM < 阈值 → 色相域判定。
     """
     bh, bw = crop.shape[:2]
     hsv = cv2.cvtColor(crop, cv2.COLOR_RGB2HSV)
@@ -196,11 +185,8 @@ def _detect_weakness_blobs(zone: MatLike,
 def _match_boss_weaknesses(ocr_results: list,
                            anchor_y: int,
                            mapping: dict[str, list[str]]) -> list[str] | None:
-    """锚行上方的 boss 名 OCR 文本 → 弱点表值;未命中返回 None。
-
-    boss 名行(「节点N | boss名」标题行)在其节点锚行上方同一 boss 卡内;
-    OCR 可能将「节点一」与 boss 名粘为一条,故按「文本含表名」匹配,
-    多命中取距锚最近者(同一卡内唯一,跨卡由距离上限拦截)。
+    """锚行上方的 boss 名 OCR 文本 → 弱点表值;未命中返回 None。OCR 可能将「节点一」与 boss 名粘为一条,
+    故按「文本含表名」匹配,多命中取距锚最近者(同一卡内唯一,跨卡由距离上限拦截)。
     """
     best_name: str | None = None
     best_dy: int | None = None
@@ -224,19 +210,9 @@ def read_team_nodes(ctx: SrContext, image: MatLike,
                     screen_name: str = '忘却之庭-编队',
                     weakness_layout: str = _WEAKNESS_LAYOUT_BELOW,
                     boss_weakness_map: dict[str, list[str]] | None = None) -> list[NodeInfo]:
-    """按「建议属性」锚行装配节点列表(每锚 = 一节点,数量实读)。
-
-    每节点绑定:该节点弱点属性 + 该节点当前编队成员(槽位 area 按行号取,
-    area 未建档的行 members = [],不返回不完整列表,不编造)。锚未读到 = 空列表
-    (降级不编造)。screen_name:槽位 area 的归属屏——逐光捡金各编队屏行结构
-    同构但槽位坐标逐屏独立建档(FH=忘却之庭-编队 / PF=虚构叙事-编队 /
-    AS=末日幻影-编队,槽间距 90px vs 65px)。
-    weakness_layout:弱点图块带相对锚行的布局,'below'=锚行正下方(忘却之庭/
-    虚构叙事), 'inline'=与锚文字同行紧贴其右(末日幻影 boss 卡);
-    布局错配 = 图块带落在搜索区外,弱点恒为空列表(不报错,降级语义)。
-    boss_weakness_map:boss 名 → 弱点表(ensure_boss_weakness_map)。命中时
-    覆盖该节点颜色识别结果(主路径);boss 名取锚行上方同卡标题行的 OCR 文本
-    (含即命中,最近优先,距离上限 300px 防跨卡误配)。"""
+    """按「建议属性」锚行装配节点列表(每锚 = 一节点;锚未读到 = 空列表降级,area 未建档的行 members = [])。
+    screen_name:槽位 area 归属屏(各编队屏槽位坐标独立建档);weakness_layout:'below'=锚行正下方,
+    'inline'=同行紧贴其右(错配则弱点恒为空);boss_weakness_map:命中时覆盖颜色识别(距离上限 300px 防跨卡)。"""
     from sr_od.config.avatar_templates import iter_avatar_templates
 
     templates = iter_avatar_templates(ctx)

@@ -116,15 +116,9 @@ def read_left_tab(ctx: SrContext, image: MatLike) -> str | None:
 
 @dataclass
 class MemberGuess:
-    """单头像识别结果(诚实歧义:无把握不给单一结论)。
-
-    Attributes:
-        char: 置信通过时 = 角色中文名;空槽/歧义/低置信 = None。
-        confident: True = char 可信(过置信门槛且歧义比达标)。
-        candidates: (角色名, 分值) 降序,歧义时供消费方裁决;空槽为 []。
-            分值量纲随识别路径不同(整页路径 = 内点率,裁片路径 = SIFT 置信),
-            仅供排序与展示。
-        empty: True = 空槽/空格(黑色占位图标)。
+    """单头像识别结果(诚实歧义:无把握不给单一结论)。char: 置信通过时 = 角色中文名,空槽/歧义/低置信 = None;
+    confident: True = char 可信(过置信门槛且歧义比达标);empty: True = 空槽/空格(黑色占位图标);
+    candidates: (角色名, 分值) 降序,歧义时供消费方裁决;分值量纲随识别路径不同,仅供排序与展示。
     """
 
     char: str | None
@@ -135,11 +129,8 @@ class MemberGuess:
 
 @dataclass
 class PresetTeam:
-    """预设编队卡(成员按卡内位置绑组返回)。
-
-    Attributes:
-        team_idx: 预设卡序号,1 基,画面从上到下(恒稳,卡与账号预设一一对应)。
-        members: 卡内 4 个头像识别结果,按下标位序(左→右)。
+    """预设编队卡(成员按卡内位置绑组返回)。team_idx: 预设卡序号,1 基,画面从上到下(恒稳,卡与账号预设一一对应);
+    members: 卡内 4 个头像识别结果,按下标位序(左→右)。
     """
 
     team_idx: int
@@ -148,12 +139,8 @@ class PresetTeam:
 
 @dataclass
 class GridCell:
-    """角色列表网格单格。
-
-    Attributes:
-        row: 行,0 基,画面从上到下(本帧可见行;滚动后坐标复用)。
-        col: 列,0 基,画面从左到右。
-        guess: 该格头像识别结果。
+    """角色列表网格单格。row: 行,0 基,画面从上到下(本帧可见行;滚动后坐标复用);col: 列,0 基,画面从左到右;
+    guess: 该格头像识别结果。
     """
 
     row: int
@@ -163,13 +150,9 @@ class GridCell:
 
 @dataclass
 class AnchorCell:
-    """角色列表锚点识别单元(等级文本锚驱动,滚动停驻位置无关)。
-
-    Attributes:
-        center: 头像点击中心(全图坐标)。
-        guess: 该卡头像识别结果。
-        rect: 头像区矩形(全图坐标,即 center 所在裁片区)。供按格命中判定,
-            如「队伍N」标记框中心是否落在某卡头像区内 = 该卡已入队。
+    """角色列表锚点识别单元(等级文本锚驱动,滚动停驻位置无关)。center: 头像点击中心(全图坐标);
+    guess: 该卡头像识别结果;rect: 头像区矩形(全图坐标,即 center 所在裁片区),供按格命中判定——
+    如「队伍N」标记框中心落在某卡头像区内 = 该卡已入队。
     """
 
     center: Point
@@ -179,14 +162,9 @@ class AnchorCell:
 
 @dataclass
 class PageHit:
-    """整页匹配单模板命中(见 tl_character_list_obs 的 ``_match_page_characters``)。
-
-    Attributes:
-        character: 命中角色(皮肤条目指向本体角色)。
-        template_id: 命中模板目录名(可区分默认/皮肤变体)。
-        inliers: RANSAC 内点数(置信量纲,越大越可信)。
-        inlier_ratio: 内点数 / 比值测试通过数(0-1)。
-        rect: 模板四角经单应矩阵投影到页面的外接框(全图坐标)。
+    """整页匹配单模板命中(见 tl_character_list_obs 的 ``_match_page_characters``)。character: 命中角色
+    (皮肤条目指向本体角色);template_id: 命中模板目录名(可区分默认/皮肤变体);inliers: RANSAC 内点数
+    (越大越可信);inlier_ratio: 内点数 / 比值测试通过数(0-1);rect: 模板四角经单应投影的外接框(全图坐标)。
     """
 
     character: Character
@@ -198,17 +176,10 @@ class PageHit:
 
 @dataclass
 class NodeInfo:
-    """单节点识别结果:该节点敌人弱点 + 该节点当前编队成员。
-
-    节点 = 关卡的一段战斗(编队屏一行队伍槽 = 一支 4 人队;常规关卡 2 节点、
-    星启关卡 3 节点,术语定案见 skill sr-od-treasures-lightward references/gameplay.md)。
-
-    Attributes:
-        node_idx: 节点序号,1 基,画面从上到下(每节点一行队伍槽;数量按「建议属性」
-            锚行实读,混忆常规 2 节点,星启 3 节点,其他模式可能不同)。
-        weaknesses: 该节点敌人弱点属性名(「建议属性」图标带,左右序)。
-        members: 该节点当前编队成员(4 元素按槽位序 0 基;该行槽位 area 未建档时 = [],
-            不返回不完整列表,不编造)。
+    """单节点识别结果:该节点敌人弱点 + 该节点当前编队成员。节点 = 关卡的一段战斗(编队屏一行队伍槽 = 一支 4 人队;
+    常规 2 节点、星启 3 节点,其他模式可能不同)。node_idx: 节点序号,1 基,画面从上到下(数量按「建议属性」
+    锚行实读);weaknesses: 该节点敌人弱点属性名(「建议属性」图标带,左右序);members: 该节点当前编队成员
+    (4 元素按槽位序 0 基;槽位 area 未建档时 = [],不返回不完整列表)。
     """
 
     node_idx: int
@@ -218,16 +189,10 @@ class NodeInfo:
 
 @dataclass
 class TlTeamView:
-    """编队画面单帧结构化事实。
-
-    Attributes:
-        stage_name: 右上关卡名(如 物竞天择其一)。
-        environment_text: 环境效果全文(关卡名下方描述区,本期记忆紊流文本)。
-        star_targets: 挑战目标行(满星条件,通常 3 行)。
-        left_tab: 左侧当前激活 tab('角色列表' | '预设编队');识别失败 None。
-        nodes: 节点列表(每节点绑定 弱点 + 当前编队;锚行实读,锚未读到 = 空列表降级)。
-        character_grid: 角色列表 tab 的可见网格;非该 tab 为 None。
-        preset_teams: 预设编队 tab 的队伍组;非该 tab 为 None。
+    """编队画面单帧结构化事实。stage_name: 右上关卡名(如 物竞天择其一);environment_text: 环境效果全文;
+    star_targets: 挑战目标行(满星条件,通常 3 行);left_tab: 左侧当前激活 tab('角色列表' | '预设编队'),识别失败 None;
+    nodes: 节点列表(锚行实读,锚未读到 = 空列表降级);character_grid: 角色列表 tab 的可见网格;
+    preset_teams: 预设编队 tab 的队伍组;非该 tab 为 None。
     """
 
     stage_name: str | None

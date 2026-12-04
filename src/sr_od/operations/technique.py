@@ -14,13 +14,7 @@ from sr_od.screen_state import common_screen_state
 
 
 def pc_can_use_technique(ctx: SrContext, screen: MatLike, key: str) -> bool:
-    """
-    PC端使用 判断当前是否可以使用秘技 - 秘技按钮上有显示快捷键
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :param key: 秘技按键
-    :return:
-    """
+    """PC端使用:判断当前是否可以使用秘技(秘技按钮上显示的快捷键与传入的 key 相同即可用)。"""
     area = ctx.screen_loader.get_area('大世界', '秘技-快捷键')
     part = cv2_utils.crop_image_only(screen, area.rect)
     # cv2_utils.show_image(part, win_name='pc_can_use_technique', wait=0)
@@ -33,12 +27,7 @@ def pc_can_use_technique(ctx: SrContext, screen: MatLike, key: str) -> bool:
 
 
 def get_technique_point(ctx: SrContext, screen: MatLike) -> Optional[int]:
-    """
-    识别剩余的秘技点数
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
-    """
+    """识别剩余的秘技点数。"""
     area_name_list = ['秘技-点数-1', '秘技-点数-2']
     for area_name in area_name_list:
         area = ctx.screen_loader.get_area('大世界', area_name)
@@ -91,13 +80,9 @@ class UseTechnique(SrOperation):
                  exit_after_use: bool = True,
                  ):
         """
-        :param ctx: 上下文
-        :param max_consumable_cnt: 秘技点不足时最多吃的消耗品个数(0=不吃)
-        :param need_check_available: 先检查秘技是否可用(大世界战斗后有一段冷却期)
-        :param need_check_point: 使用前检测剩余秘技点,没点又不能吃消耗品就不施放
-            (OCR 较慢,默认不开)
-        :param trick_snack: 只使用奇巧零食补点
-        :param exit_after_use: 秘技可用时必须施放完才结束
+        秘技点不足时最多吃 max_consumable_cnt 个消耗品(0=不吃);trick_snack=True 只使用奇巧零食补点。
+        need_check_available: 先检查秘技是否可用(大世界战斗后有一段冷却期);need_check_point: 使用前检测剩余秘技点,
+        没点又不能吃消耗品就不施放(OCR 较慢,默认不开);exit_after_use: 秘技可用时必须施放完才结束。
         """
         SrOperation.__init__(self, ctx, op_name=gt('施放秘技'))
 
@@ -376,12 +361,7 @@ class FastRecover(SrOperation):
 
     @staticmethod
     def choose_consumable(op: SrOperation, screen: MatLike) -> bool:
-        """
-        选择特定的消耗品 目前固定使用
-        :param op: 当前运行的指令
-        :param screen:
-        :return: 是否找到目标消耗品
-        """
+        """选择特定的消耗品 目前固定使用奇巧零食;返回是否找到目标消耗品。"""
         result = op.round_by_find_and_click_area(screen, '快速恢复对话框', '奇巧零食')
         return result.is_success
 

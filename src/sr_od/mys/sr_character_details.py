@@ -10,14 +10,9 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class CharacterTraceDef:
-    """行迹节点（满级口径）。
-
-    Attributes:
-        tag: 行迹类型官方中文（普攻/战技/终结技/天赋/秘技/属性加成/额外能力/欢愉技）.
-        name: 行迹名。
-        max_level: 满级等级文本（如「等级12」）。
-        max_values: 满级行数值（tableData 末行，顺序对齐 headers 数值列）。
-        desc: 效果描述（官方原文剥 HTML 透传，含【】梯度标记）。
+    """行迹节点（满级口径）。tag: 行迹类型官方中文（普攻/战技/终结技/天赋/秘技/属性加成/额外能力/欢愉技）；
+    name: 行迹名；max_level: 满级等级文本（如「等级12」）；max_values: 满级行数值（tableData 末行，顺序对齐
+    headers 数值列）；desc: 效果描述（官方原文剥 HTML 透传，含【】梯度标记）。
     """
 
     tag: str
@@ -29,12 +24,8 @@ class CharacterTraceDef:
 
 @dataclass(frozen=True)
 class CharacterEidolonDef:
-    """星魂层（官方原文透传）。
-
-    Attributes:
-        pos: 星魂序号 1-6（坐标系：星魂第 N 层，恒稳）。
-        name: 星魂名。
-        desc: 效果描述（官方原文剥 HTML 透传）。
+    """星魂层（官方原文透传）。pos: 星魂序号 1-6（坐标系：星魂第 N 层，恒稳）；name: 星魂名；
+    desc: 效果描述（官方原文剥 HTML 透传）。
     """
 
     pos: int

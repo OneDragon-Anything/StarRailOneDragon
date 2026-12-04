@@ -1,9 +1,7 @@
-"""虚构叙事-荒腔走板弹画面额外识别器(per-screen recognizer)。
-
-``analyze_screen`` 精准命中「虚构叙事-荒腔走板」后按 ``screen_name`` 查表调用,
-把增益装配弹窗的结构化事实(当前节点 / 三选一增益的名称与装备态)塞进
-``extras``——增益名称随期轮换不可锚定,按卡片位置(建档 rect)裁片 OCR 读取;
-「装备中」角标只出现在当前装备卡的右上角(实机帧标定),据此判装备态。
+"""虚构叙事-荒腔走板弹画面额外识别器(per-screen recognizer):``analyze_screen`` 精准命中
+「虚构叙事-荒腔走板」后按 ``screen_name`` 查表调用,把增益装配弹窗的结构化事实(当前节点 /
+三选一增益的名称与装备态)塞进 ``extras``——增益名称随期轮换不可锚定,按卡片位置(建档 rect)
+裁片 OCR 读取;「装备中」角标只出现在当前装备卡的右上角(实机帧标定),据此判装备态;
 结构与末日幻影终焉公理弹窗同构,识别参数沿用其标定(名称 x 窗/角标 x 窗一致)。
 """
 from __future__ import annotations
@@ -40,13 +38,9 @@ _EQUIPPED_TEXT: str = '装备中'
 
 @dataclass
 class CacophonyBuffOption:
-    """单条增益卡片读取结果。
-
-    Attributes:
-        slot: 增益卡片序号(画面从上到下 1 基;装配点击按此序)。
-        name: 增益名称(卡片标题行 OCR;读不出 None)。
-        equipped: 是否当前装备(卡片右上角「装备中」角标命中)。
-        desc: 增益效果描述(卡片内除名称/角标外的文本合并;读不出空串)。
+    """单条增益卡片读取结果。slot: 增益卡片序号(画面从上到下 1 基,装配点击按此序);
+    name: 增益名称(卡片标题行 OCR,读不出 None);equipped: 是否当前装备(右上角「装备中」角标命中);
+    desc: 增益效果描述(卡片内除名称/角标外的文本合并,读不出空串)。
     """
 
     slot: int
@@ -57,11 +51,8 @@ class CacophonyBuffOption:
 
 @dataclass
 class CacophonyView:
-    """荒腔走板弹窗单帧结构化事实。
-
-    Attributes:
-        node_no: 弹窗对应的节点号(左栏「节点1/节点2」,阿拉伯数字;读不出 None)。
-        buffs: 三条增益选项(按画面上下序;items 全量返回,无编辑裁剪)。
+    """荒腔走板弹窗单帧结构化事实。node_no: 弹窗对应的节点号(左栏「节点1/节点2」,阿拉伯数字,读不出 None);
+    buffs: 三条增益选项(按画面上下序,items 全量返回)。
     """
 
     node_no: int | None

@@ -50,12 +50,7 @@ def cal_little_map_pos(screen: MatLike) -> MiniMapPos:
 
 
 def cut_mini_map(screen: MatLike, mm_pos: MiniMapPos) -> MatLike:
-    """
-    从整个游戏窗口截图中 裁剪出小地图部分
-    :param screen: 屏幕截图
-    :param mm_pos: 小地图位置的配置
-    :return:
-    """
+    """从整个游戏窗口截图中 裁剪出小地图部分。"""
     return screen[mm_pos.ly:mm_pos.ry, mm_pos.lx:mm_pos.rx]
 
 
@@ -321,13 +316,7 @@ def remove_radio(mm: MatLike, radio_to_del: MatLike) -> MatLike:
 
 
 def init_road_mask_for_world_patrol(mm_info: MiniMapInfo, another_floor: bool = False):
-    """
-    获取道路掩码 用于原图的模板匹配
-    不考虑特殊点
-    :param mm_info: 小地图信息
-    :param another_floor: 可能有另一层的地图
-    :return:
-    """
+    """获取道路掩码 用于原图的模板匹配 不考虑特殊点;another_floor=True 表示可能有另一层的地图。"""
     if mm_info.road_mask is not None:
         return
 
@@ -383,23 +372,12 @@ def init_road_mask_for_world_patrol(mm_info: MiniMapInfo, another_floor: bool = 
 
 
 def init_road_mask_for_sim_uni(mm_info: MiniMapInfo):
-    """
-    获取道路掩码 模拟宇宙专用
-    不需要考虑特殊点 以及其它楼层
-    :param mm_info: 小地图信息
-    :return:
-    """
+    """获取道路掩码 模拟宇宙专用 不需要考虑特殊点 以及其它楼层。"""
     init_road_mask_for_world_patrol(mm_info, another_floor=False)
 
 
 def get_mini_map_radio_mask(mm: MatLike, angle: float = None, another_floor: bool = True):
-    """
-    小地图中心雷达区的掩码
-    :param mm: 小地图图片
-    :param angle: 当前人物角度
-    :param another_floor: 是否有其它楼层
-    :return:
-    """
+    """小地图中心雷达区的掩码;angle 为当前人物角度 another_floor 为是否有其它楼层。"""
     radio_mask = np.zeros(mm.shape[:2], dtype=np.uint8)  # 圈出雷达区的掩码
     center = (mm.shape[1] // 2, mm.shape[0] // 2)  # 中心点坐标
     radius = 55  # 扇形半径 这个半径内
@@ -445,13 +423,7 @@ def merge_all_map_mask(gray_image: MatLike,
 
 
 def get_edge_mask(raw: MatLike, road_mask: MatLike, another_floor: bool = False):
-    """
-    小地图道路边缘掩码 暂时不需要
-    :param raw: 小地图图片
-    :param road_mask: 道路掩码
-    :param another_floor: 是否有另一层
-    :return:
-    """
+    """小地图道路边缘掩码 暂时不需要。"""
     lower_color = np.array([170, 170, 170], dtype=np.uint8)
     upper_color = np.array([230, 230, 230], dtype=np.uint8)
     edge_mask_1 = cv2.inRange(raw, lower_color, upper_color)
@@ -596,12 +568,7 @@ def with_enemy_nearby(mm_del_radio: MatLike):
 
 
 def get_enemy_mask(mm_info: MiniMapInfo, with_radio: bool = False) -> MatLike:
-    """
-    获取敌人红点的掩码
-    :param mm_info: 小地图信息
-    :param with_radio: 是否包含雷达部分
-    :return: 敌人红点的掩码
-    """
+    """获取敌人红点的掩码;with_radio 为是否包含雷达部分。"""
     mm_del_radio = mm_info.raw_del_radio
     # cv2_utils.show_image(mm_del_radio, win_name='get_enemy_mask')
     r, g, b = cv2.split(mm_del_radio)
