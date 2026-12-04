@@ -1,21 +1,7 @@
-"""观察层读数多源仲裁·统一注册面(15 号稿 §2.4)。
-
-设计出处 = ``skills/sr-od-dev-currency-war/references/strategy/15_observation_multisource_arbitration.md``
-(量纲分类与泛化规则)(统一注册面)。病灶 = 家族内六处成型仲裁各自
-私写裁决规则/分歧带/保留证据键,判读侧要拼多文件才能回答「这个量现在怎么裁」;
-本模块把「裁决规则 + 分歧带」收敛为声明式注册表,证据通道**不新建**
-——原始证据行仍走 ``kernel.cw_observe.obs_conflict``,注册面只统一
-「谁在什么键下调用它们」。(不一致率分键面已随缺陷台账废弃拆除——
-注册表 defect_kind 字段退役;分歧证据现役归宿 = obs_conflict 证据行。)
-
-**本批严格零行为变更**:迁移语义不变性由交叉核对测试(注册面语义/迁移
-交叉核对:deployed 全格交叉核对)钉死;裁决值/schema
-锁死,obs_conflict 的 verdict 提示文本允许随迁移改写(A13 声明,交叉核对不校验)。
-
-量纲四类:count(计数,朝声明方向取值或弃权)/nominal(标称,优先级+
-否决+帧态门)/scalar(连续标量,显式通道优先序)/layout(布局,实测>推导+
-未知态)。hp/level 通道仲裁**暂不迁**(⑥:先例最复杂迁移收益最低);
-布局三信号归后续批,本模块先立 ``DIM_LAYOUT`` 与 unknown verdict 的注册面形态。
+"""观察层读数多源仲裁的统一注册面:把各量的裁决规则与分歧带收敛为声明式注册表。
+原始证据行不在这里发,仍走 kernel.cw_observe.obs_conflict,注册面只统一「谁在什么键下调用它们」。
+量纲四类:count(计数)/nominal(标称)/scalar(连续标量)/layout(布局);hp/level 通道与布局三信号尚未注册。
+设计出处:skills/sr-od-dev-currency-war/references/strategy/15_observation_multisource_arbitration.md
 """
 from __future__ import annotations
 
@@ -41,14 +27,11 @@ VERDICT_UNKNOWN: str = 'unknown'        # 全源弃权(布局未知态等;后续
 
 @dataclass(frozen=True)
 class ArbitrationRule:
-    """单量仲裁声明(注册面 schema;交叉核对锁 schema 面)。
-
-    - ``combine``:类内泛化规则的量实例(纯函数,``**readings`` 按源名传参),
-      返回 ``(采信值, 是否真分歧)``;
-    - ``band``:分歧带,带内 = 合法读数差(噪声,不行动不保留证据);
-    - ``obs_field``:证据层 obs_conflict 的 field 键;
-    - ``fail_closed_side``:计数/布局类必填的「廉价侧/弃权语义」声明 + 依据
-      (防后人照抄 min;A14:弃权也是合法方向,如 cap 失读=拒信 None 门失效)。
+    """单量仲裁声明。
+    - combine:纯函数,**readings 按源名传参,返回 (采信值, 是否真分歧)
+    - band:分歧带,带内 = 合法读数差(噪声,不行动不保留证据)
+    - obs_field:证据层 obs_conflict 的 field 键
+    - fail_closed_side:计数/布局类必填的弃权语义声明 + 依据(弃权也是合法方向)
     """
     key: str
     dim_class: str
@@ -67,19 +50,14 @@ def register(rule: ArbitrationRule) -> None:
     _RULES[rule.key] = rule
 
 
-# ===== 裁决内核(由各私写实现原样迁入;迁移前后逐字节等价,交叉核对钉死)=====
+# ===== 裁决内核 =====
 
 def combine_deployed_count(paddle_x: int | None,
                            cv_occupied: int | None,
                            cap: int | None = None) -> tuple[int | None, bool]:
-    """deployed 计数双源仲裁内核(计数类;原 ``cw_observation.
-    arbitrate_deployed_count`` 私写法迁入,取低值 fail-closed + spread>1
-    告警带,零新阈值;规则依据见该函数 docstring)。
-
-    ``cap`` = deploy cap 已知值(裁决辅助输入,非第三源):X 是团队**规模占用数**
-    (主角光环持有者可占 2 点),CV 占用只数单位——超限态(X > cap)取低值会把
-    多出来的占用压掉(6 压回 5 = 机器人看不见超限态的一环),故该态直接采 X;
-    分歧告警带 |Δ|>1 判据不变。cap 未知(None)→ 无从分辨超限与误读,退回取低值。"""
+    """deployed 计数双源仲裁:取低值 fail-closed,分歧告警带 |Δ|>1。
+    cap = deploy cap 已知值(辅助输入,非第三源):paddle_x 是团队规模占用数(主角光环持有者可占 2 点),CV 占用只数单位。
+    超限态(paddle_x > cap)取低值会把多出的占用压掉,故直接采 paddle_x;cap 未知(None)无从分辨超限与误读,退回取低值。"""
     if paddle_x is None and cv_occupied is None:
         return None, False
     if paddle_x is None:
@@ -113,14 +91,9 @@ register(ArbitrationRule(
 
 def arbitrate(key: str, readings: dict[str, Any],
               ctx: Any = None) -> tuple[Any, str, bool]:
-    """按注册规则裁决 → ``(采信值, verdict, 是否真分歧)``。
-
-    - verdict 语义:双源齐且一致=ok;带内分歧=noise(调用方不行动不保留证据);
-      带外分歧=arbitrated(调用方按键保留证据);缺席源=rejected(单源
-      可用,弃权声明生效);全源缺席=unknown(布局未知态等,后续批主消费)。
-    - ``ctx`` 预留(证据发出的帧上下文);本批证据发出仍在各消费点
-      (行数/分键逐字节不变是验收第一判据),注册面统一发出点随后续批收尾。
-    - 未注册 key → KeyError(禁静默:注册面漏登记要当场炸,不是退直调)。
+    """按注册规则裁决 → (采信值, verdict, 是否真分歧)。
+    verdict 语义:双源齐且一致=ok;带内分歧=noise(调用方不行动不保留证据);带外分歧=arbitrated(调用方按键保留证据);
+    缺席源=rejected(单源可用,弃权声明生效);全源缺席=unknown。ctx 预留(证据发出的帧上下文)。未注册 key → KeyError。
     """
     rule = _RULES.get(key)
     if rule is None:

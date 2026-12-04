@@ -1,17 +1,8 @@
-"""货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点
-+ 中央主角槽里显示的角色 + 选中态(哪张卡被选中、有没有卡被选中)。
-
-入口是 :func:`read_aura_select_frame`(认一遍):左右两卡名各读一次、各归一一次,光环卡中心与
-预览槽拖拽源点从画面档取(槽位 area「前排-N/后排-N」,备战部署同款命名),中央主角槽
-先判有没有卡、有卡认身份,再读两个选中态。全项目只有 ``observe_aura_select_screen``
-(operations/cw_screen/cw_screen_aura_select_observer.py)调它:画面 op 和画面观察器调的都是那一个函数,
-识别只有这一段。
-
-光环名要归一成名单(``SPOT_LIGHTS``)里的规范名(规范 = screens/op-layer.md §1.1 观察标准化门):
-读错一个字的名字归回原名,下游按名字查效果才查得到;对不上名单 = 该槽归一失败,调用方据此判
-这一帧观察失败、什么都不写。左右两槽独立解析,重复名合法(两个独立展示槽,不是互斥候选集)。
-
-卡名从哪读、怎么归一、拖拽源点怎么产,只在这里有一份(画面档的区域「卡-左光环」「卡-右光环」)。
+"""货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点 + 中央主角槽角色 + 选中态。
+入口是 :func:`read_aura_select_frame`(认一遍):左右两卡名各读一次、各归一一次,中央主角槽先判有没有卡、有卡认身份。
+光环名要归一成名单(``SPOT_LIGHTS``)里的规范名:读错一个字的名字归回原名,下游按名字查效果才查得到;
+对不上名单 = 该槽归一失败,调用方据此判这一帧观察失败、什么都不写。左右两槽独立解析,重复名合法。
+全项目只有 ``observe_aura_select_screen`` 调本模块(画面 op 与画面观察器都走那一个函数)。
 """
 from __future__ import annotations
 
@@ -55,45 +46,39 @@ A_SELECT_STATE: str = '读区-选择状态'
 A_BEAM_L: str = '读区-左光束'
 A_BEAM_R: str = '读区-右光束'
 
-#: 光束判定:读区里灰度超过 :data:`AURA_BEAM_GRAY_GATE` 的像素占比超过
-#: :data:`AURA_BEAM_BRIGHT_RATIO_THR` = 这张卡被选中。两簇离得远——存档帧
-#: (sr-od-test/screens/货币战争-主角光环选择/,用例在 obs/test_cw_aura_select_obs.py)
-#: 左区未选中 0.000~0.005、左卡选中 0.863~0.874,阈值取两簇之间。
+# : 光束判定:读区里灰度超过 :data:`AURA_BEAM_GRAY_GATE` 的像素占比超过
+# : :data:`AURA_BEAM_BRIGHT_RATIO_THR` = 这张卡被选中。
+# : 阈值取存档帧两簇之间:未选中 0.000~0.005、选中 0.863~0.874。
 AURA_BEAM_GRAY_GATE: int = 165
 AURA_BEAM_BRIGHT_RATIO_THR: float = 0.30
 
-#: 光环域标准注册表名(82 条 SpotLight.name,plaza 官方口径镜像;
-#: 观察标准化门适用,design §2.8)。
+# : 光环域标准注册表名(82 条 SpotLight.name,plaza 官方口径镜像,观察标准化门适用)。
 _AURA_NAMES: list[str] = [x.name for x in SPOT_LIGHTS]
-#: LCS 相似解析阈值/歧义分差(值沿 cw_screen_bookcard 同款先例 0.75/0.15;
-#: 注册表 4-6 字名为主,1 字误读 4 字名恰过阈)。
+# : LCS 相似解析阈值/歧义分差(0.75/0.15,值同 cw_screen_bookcard)。
+# : 注册表 4-6 字名为主,1 字误读 4 字名恰过阈。
 AURA_LCS_THRESHOLD: float = 0.75
 AURA_LCS_AMBIGUITY_MARGIN: float = 0.15
 
-# —— 预览槽拖拽源点(排表;坐标来源 = 画面档槽位 area「前排-N/后排-N」,
-#    备战部署同款命名;矩形按存档帧上的卡片边界标定,矩形中心 = 卡片中部。
-#    产点不做任何现算偏移:框歪了改档,不在读法里补)——
-#: 预览排键。
+# —— 预览槽拖拽源点排表(坐标来源 = 画面档槽位 area「前排-N/后排-N」,矩形中心 = 卡片中部)——
+# 产点不做现算偏移:框歪了改档,不在读法里补
+# : 预览排键。
 ROW_FRONT: str = 'front'
 ROW_BACK: str = 'back'
 #: 前排槽位档 area 前缀(恒四格)。
 _FRONT_AREA_PREFIX: str = '前排-'
 #: 前排格数(部署布局固定结构:前排恒 4)。
 FRONT_SLOT_COUNT: int = 4
-#: 后台格数 → 槽位档 area 前缀(备战同款四档命名;格数取 game state
-#: ``back_layout``)。
+# : 后台格数 → 槽位档 area 前缀(格数取 game state ``back_layout``)。
 _BACK_PREFIX_BY_COUNT: dict[int, str] = {
     6: '后排-', 7: '后排7槽-', 8: '后排8槽-', 9: '后排9槽-',
 }
 
-# —— 中央主角槽(拖角色入此槽 = 选定本轮主角;槽里显示的头像 = 本轮选定的角色)——
-#: 槽占用判定:槽心 ± 本值像素窗的灰度标准差 > :data:`CENTER_SLOT_OCCUPY_STD_THR` = 槽里有卡。
-#: 窗取 40:槽框约 116×119,窗落在槽内、四边离框线都在 11 像素以上——框线是亮边,
-#: 进窗会把空槽的标准差顶高。
+# —— 中央主角槽 ——
+# : 槽占用判定:槽心 ± 本值像素窗的灰度标准差 > :data:`CENTER_SLOT_OCCUPY_STD_THR` = 槽里有卡。
+# : 窗取 40:槽框约 116×119,窗四边离亮框线都在 11 像素以上,框线进窗会顶高空槽标准差。
 CENTER_SLOT_OCCUPY_HALF: int = 40
-#: 槽占用判定阈值 = 空槽与有卡两簇标准差的中点(存档帧实测:空槽 3.1~3.3、
-#: 有卡 61~70)。不用普通槽的默认阈值:中央槽带发光装饰、卡面也比普通槽大,
-#: 两簇的位置要按它自己的实测来定。
+# : 槽占用判定阈值 = 空槽与有卡两簇标准差的中点(存档帧实测:空槽 3.1~3.3、有卡 61~70)。
+# : 不用普通槽默认阈值:中央槽带发光装饰、卡面更大,两簇位置按它自己的实测定。
 CENTER_SLOT_OCCUPY_STD_THR: float = 32.0
 #: 中央槽身份识别门槛(SIFT 内点;实机帧那刻夏 19 内点稳命中,空槽不出假设)。
 _CENTER_SLOT_MIN_INLIERS: int = 10
@@ -140,10 +125,7 @@ def beam_bright_ratio(screen: MatLike, rect: Rect) -> float | None:
 
 def read_aura_selected_slot(ctx: SrContext, screen: MatLike) -> int | None:
     """哪张卡被选中:左光束读区的亮像素占比超阈 → 1(左卡被选中);其余 ``None``。
-
-    右光束读区一并建档,但这一版只按左区给值:右卡被选中的存档帧一张都没有,右区的
-    阈值没有实证——右卡被选中现在和「没有卡被选中」读出来都是 ``None``,给值留待后续迭代。
-    读区没建档 → ``None``。
+    只按左区给值:右卡被选中的存档帧一张都没有,右区阈值没有实证——右卡被选中读出来也是 ``None``,与「没有卡被选中」不可区分。读区没建档 → ``None``。
     """
     rect = _area_rect(ctx, A_BEAM_L, AURA_SELECT_SCREEN)
     if rect is None:
@@ -212,9 +194,7 @@ def standardize_aura_name(raw: str) -> str:
 
 def read_aura_card_names(ctx: SrContext, screen: MatLike) -> tuple[str, str]:
     """左右两卡名字带 OCR → (左卡原文, 右卡原文)(空白剥离;读不到 = '')。
-
-    卡 area 内取 y 最小 item(图标无文本,名字 = 卡内首个文本 item;效果全文在
-    名字带之下,帧证 205441);区域没建档 = ''。
+    取卡 area 内 y 最小文本 item:图标无文本,名字 = 卡内首个文本 item(效果全文在名字带之下);区域没建档 = ''。
     """
     out: list[str] = []
     for area_name in (A_CARD_L, A_CARD_R):
@@ -244,9 +224,8 @@ def read_aura_centers(ctx: SrContext) -> list[tuple[int, int]] | None:
 
 
 def back_slot_count(ctx: SrContext) -> int:
-    """后台格数(game state ``back_layout``,备战三信号裁决随时更新):
-    无对局上下文 / 未写 → 6 基线(开局种子同值);>9 → 8 格超集,
-    同 back_layout 域口径。"""
+    """后台格数(取 game state ``back_layout``):无对局上下文 / 未写 → 6 基线;
+    >9 → 8 格超集(同 back_layout 域口径)。"""
     gs = game_state_from_ctx(ctx)
     count = gs.back_layout.value if gs is not None else None
     if count is None or count < 6:
@@ -259,21 +238,9 @@ def back_slot_count(ctx: SrContext) -> int:
 def read_preview_slot_points(ctx: SrContext,
                              back_count: int | None = None
                              ) -> dict[str, list[tuple[int, int]]] | None:
-    """预览卡拖拽源点产点(排表):槽位档 area 中心(卡片中部)。
-
-    抓点取卡片中部这一行:9 格档排两端卡的顶部被左右光环卡面板盖住(面板
-    下沿约 y=730),中部行不受遮挡。面板只画在卡上面、点击判定区仍是整卡,
-    实机从被盖的顶部行也能抓起——中部是稳妥取法,不是唯一可行行。
-
-    排键 'front'/'back',各键 = 排内槽位表(画面物理序从左到右;拖拽决策
-    按「前后台下标」寻址,同备战部署口径)。后台格数 = ``back_count``
-    (调用方取自 :func:`back_slot_count`;缺省 6 基线,>9 → 8 格超集),
-    据此选后台布局档前缀(备战同款「后排/后排7槽/后排8槽/后排9槽」)——
-    该格数档没建档 = 读不出,不回退别的档(错档坐标会骑真实槽边界,
-    备战基线骑界事故同款)。前排读「前排-1..4」须全在(恒四格);后台读
-    「<前缀>1..N」逐格读到缺档为止。前排缺任一格 ∨ 后台一格都没有
-    = None(调用方观察失败早退)。给 agent 的坐标走 analyze_screen
-    extras(同源同帧),不进对局状态。"""
+    """预览卡拖拽源点产点(排表):键 'front'/'back',各键 = 排内槽位表(画面物理序从左到右),点 = 槽位档 area 矩形中心(卡片中部)。
+    抓中部行:9 格档排两端卡顶部被左右光环卡面板盖住(面板下沿约 y=730),中部不受遮挡。
+    back_count 缺省 / 未写 → 6 基线,>9 → 8 格超集;对应格数档没建档 = 读不出,不回退别的档(错档坐标会骑真实槽边界);前排缺任一格 ∨ 后台一格都没有 = None。"""
     if back_count is None or back_count < 6:
         back_count = 6
     elif back_count > 9:
@@ -299,10 +266,7 @@ def read_preview_slot_points(ctx: SrContext,
 
 def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameReading:
     """认一遍:从一张主角光环选择截图读出全部读数。
-
     不点击、不截图、不写状态——写状态在 ``observe_aura_select_screen``。
-    左右两卡名在同一帧上读、各自过标准化门;光环卡中心与预览槽拖拽源点
-    从画面档取;中央主角槽判占用、有卡认身份;最后读两个选中态。
     """
     raw_left, raw_right = read_aura_card_names(ctx, screen)
     center_occupied, center_char = read_center_slot(ctx, screen)
