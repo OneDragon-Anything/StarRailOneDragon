@@ -33,11 +33,9 @@ class SimUniRunCombatRouteV2(SimUniRunRouteBaseV2):
 
     def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.COMBAT.value):
         """
-        区域-战斗
-        1. 检测地图是否有红点
-        2. 如果有红点 移动到最近的红点 并进行攻击。攻击一次后回到步骤1判断。
-        3. 如果没有红点 识别敌对物种位置，向最大的移动，并进行攻击。攻击一次后回到步骤1判断。
-        4. 如果没有红点也没有识别到敌对物种，检测下层入口位置，发现后进入下层移动。未发现则选择视角返回步骤1判断。
+        区域-战斗:1.检测地图是否有红点,有则移动到最近的红点并攻击,攻击一次后回到步骤1判断
+        2.没有红点时识别敌对物种位置,向最大的移动并攻击,回到步骤1判断
+        3.都没有时检测下层入口位置,发现后进入下层移动,未发现则选择视角返回步骤1判断
         """
         SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type)
 
@@ -46,12 +44,7 @@ class SimUniRunCombatRouteV2(SimUniRunRouteBaseV2):
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_route(self) -> OperationRoundResult:
-        """
-        路线开始前
-        1. 按照小地图识别初始的朝向
-        2. 如果是 buff秘技 且需要 秘技开怪，先使用秘技
-        :return:
-        """
+        """路线开始前:1.按照小地图识别初始的朝向 2.如果是 buff秘技 且需要 秘技开怪,先使用秘技"""
         screen = self.last_screenshot
         self.check_angle(screen)
 

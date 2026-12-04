@@ -6,11 +6,20 @@ from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils import cv2_utils
 from one_dragon.yolo import detect_utils
-from sr_od.application.sim_universe.operations.move_v1.sim_uni_move_to_interact_by_detect import SimUniMoveToInteractByDetect
-from sr_od.application.sim_universe.operations.move_v2.sim_uni_run_route_base_v2 import SimUniRunRouteBaseV2
-from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUniEnterFight
+from sr_od.application.sim_universe.operations.move_v1.sim_uni_move_to_interact_by_detect import (
+    SimUniMoveToInteractByDetect,
+)
+from sr_od.application.sim_universe.operations.move_v2.sim_uni_run_route_base_v2 import (
+    SimUniRunRouteBaseV2,
+)
+from sr_od.application.sim_universe.operations.sim_uni_enter_fight import (
+    SimUniEnterFight,
+)
 from sr_od.application.sim_universe.operations.sim_uni_event import SimUniEvent
-from sr_od.application.sim_universe.sim_uni_data import SimUniLevelType, SimUniLevelTypeEnum
+from sr_od.application.sim_universe.sim_uni_data import (
+    SimUniLevelType,
+    SimUniLevelTypeEnum,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.interact.move_interact import MoveInteract
 from sr_od.operations.move.move_without_pos import MoveWithoutPos
@@ -33,11 +42,7 @@ class SimUniRunRespiteRouteV2(SimUniRunRouteBaseV2):
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_route(self) -> OperationRoundResult:
-        """
-        路线开始前
-        1. 按照小地图识别初始的朝向
-        :return:
-        """
+        """路线开始前:按照小地图识别初始的朝向"""
         screen = self.last_screenshot
         self.check_angle(screen)
         return self.round_success()

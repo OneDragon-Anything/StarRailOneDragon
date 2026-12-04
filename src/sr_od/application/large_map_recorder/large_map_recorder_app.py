@@ -58,15 +58,6 @@ class RegionRecorderCheckPoint(YamlOperator):
         self.update('max_column', new_value)
 
 def _get_checkpoint_path(region: Region) -> str:
-    """
-    获取检查点文件位置
-
-    Args:
-        region: 区域
-
-    Returns:
-        检查点文件位置
-    """
     return os.path.join(
         os_utils.get_path_under_work_dir('.debug', 'world_patrol', region.pr_id, 'recorder_checkpoint'),
         f'{region.prl_id}.yml'
@@ -277,7 +268,6 @@ class LargeMapRecorder(SrApplication):
     @node_from(from_name='截图')
     @operation_node(name='合并大地图')
     def merge_screenshot(self) -> OperationRoundResult:
-        # best_mys_resize: int = large_map_recorder_mys_utils.get_best_mys_image_resize_for_all(self.region_list, row, col)
 
         for region in self.region_list:
             merge = large_map_recorder_utils.merge_parts_into_one(
@@ -427,12 +417,7 @@ class LargeMapRecorder(SrApplication):
         self.col = 1
 
     def _drag_to_not_empty_row(self) -> None:
-        """
-        滑动到一个非空白行 进来的时候肯定是一个空白
-
-        Returns:
-            None
-        """
+        """滑动到一个非空白行(进入时必在空白行)。"""
         go_down: bool = True  # 是否往下拉
         empty_times_max: int = 3  # 允许出现空白的次数
         empty_times: int = 0  # 拖动后出现空白的次数
@@ -459,12 +444,7 @@ class LargeMapRecorder(SrApplication):
                 empty_times = 0
 
     def _drag_to_not_empty_col(self) -> None:
-        """
-        滑动到一个非空白列 进来的时候肯定是一个空白
-
-        Returns:
-            None
-        """
+        """滑动到一个非空白列(进入时必在空白列)。"""
         go_right: bool = True  # 是否往右拉
         empty_times_max: int = 3  # 允许出现空白的次数
         empty_times: int = 0  # 出现空白的次数
@@ -697,9 +677,6 @@ def __debug(planet_name, region_name, run_mode: str = 'all'):
     sc = {
         'ctx': ctx,
         'region': region,
-        # 'floor_list_to_record': [1],
-        # 'row_list_to_record': [10, 11, 12],
-        # 'col_list_to_record': [1, 2, 3]
     }
 
     app = LargeMapRecorder(**sc)

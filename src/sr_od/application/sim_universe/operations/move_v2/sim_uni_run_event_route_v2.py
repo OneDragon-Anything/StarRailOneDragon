@@ -6,10 +6,17 @@ from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils import cv2_utils
 from one_dragon.yolo import detect_utils
-from sr_od.application.sim_universe.operations.move_v1.sim_uni_move_to_interact_by_detect import SimUniMoveToInteractByDetect
-from sr_od.application.sim_universe.operations.move_v2.sim_uni_run_route_base_v2 import SimUniRunRouteBaseV2
+from sr_od.application.sim_universe.operations.move_v1.sim_uni_move_to_interact_by_detect import (
+    SimUniMoveToInteractByDetect,
+)
+from sr_od.application.sim_universe.operations.move_v2.sim_uni_run_route_base_v2 import (
+    SimUniRunRouteBaseV2,
+)
 from sr_od.application.sim_universe.operations.sim_uni_event import SimUniEvent
-from sr_od.application.sim_universe.sim_uni_data import SimUniLevelType, SimUniLevelTypeEnum
+from sr_od.application.sim_universe.sim_uni_data import (
+    SimUniLevelType,
+    SimUniLevelTypeEnum,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.interact.move_interact import MoveInteract
 from sr_od.operations.move.move_without_pos import MoveWithoutPos
@@ -25,14 +32,7 @@ class SimUniRunEventRouteV2(SimUniRunRouteBaseV2):
     """
 
     def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.EVENT.value):
-        """
-        区域-事件
-        1. 识别小地图上是否有事件图标 有的话就移动
-        2. 小地图没有事件图标时 识别画面上是否有事件牌 有的话移动
-        3. 交互
-        4. 进入下一层
-        :param ctx:
-        """
+        """区域-事件"""
         SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type)
         self.move_by_mm_time: int = 0  # 按小地图移动的次数
         self.mm_icon_pos: Optional[Point] = None  # 小地图上事件的坐标
@@ -40,11 +40,7 @@ class SimUniRunEventRouteV2(SimUniRunRouteBaseV2):
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_route(self) -> OperationRoundResult:
-        """
-        路线开始前
-        1. 按照小地图识别初始的朝向
-        :return:
-        """
+        """路线开始前:按照小地图识别初始的朝向"""
         screen = self.last_screenshot
         self.check_angle(screen)
         return self.round_success()

@@ -2,7 +2,9 @@ from typing import List, Optional
 
 from one_dragon.base.config.yaml_config import YamlConfig
 from one_dragon.utils.i18_utils import gt
-from sr_od.application.trailblaze_power.trailblaze_power_config import TrailblazePowerPlanItem
+from sr_od.application.trailblaze_power.trailblaze_power_config import (
+    TrailblazePowerPlanItem,
+)
 from sr_od.interastral_peace_guide.guide_data import SrGuideData
 from sr_od.interastral_peace_guide.guide_def import GuideMission
 
@@ -91,8 +93,7 @@ class EchoOfWarConfig(YamlConfig):
     @property
     def next_plan_item(self) -> Optional[TrailblazePowerPlanItem]:
         """
-        按规划配置列表，找到第一个还没有完成的去执行
-        如果都完成了 选择第一个
+        按规划配置列表,找到第一个还没有完成的去执行
         :return: 下一个需要执行的计划
         """
         for item in self.plan_list:

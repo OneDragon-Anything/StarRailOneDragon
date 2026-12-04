@@ -62,8 +62,8 @@ class SimUniRunRouteBaseV2(SrOperation):
         self.previous_angle: float = 0  # 之前的朝向 识别到目标时应该记录下来 后续可以在这个方向附近找下一个目标
         self.turn_direction_when_nothing: int = 1  # 没有目标时候的转动方向 正数向右 负数向左
         self.detect_move_timeout_times: int = 0  # 识别移动的超时失败次数
-        # 0.6 实证标定(2026-09-26 事件层失败现场帧):入口在侧前方+文字标签遮挡时
-        # 匹配距离略超 0.5(24 圈全空),0.6 恰好命中且 0.6/0.7 区间无误报,0.8 起出假匹配
+        # 阈值 0.6 的依据:入口在侧前方且被文字标签遮挡时,匹配距离略超 0.5
+        # 0.6 能命中,0.6/0.7 区间无误报,0.8 起出假匹配
         self.check_next_entry_knn: float = 0.6  # 特征匹配下层入口的阈值 越小精度越高
         self.detect_entry: bool = False  # 识别到入口 只有yolo识别的才认可
         self.next_entry_direction: int = -1  # 下层入口的方向 1=右边 -1=左边
@@ -102,11 +102,8 @@ class SimUniRunRouteBaseV2(SrOperation):
         screen: MatLike = self.screenshot()
         entry_list = sim_uni_screen_state.match_next_level_entry(self.ctx, screen, knn_distance_percent=self.check_next_entry_knn)
         if len(entry_list) == 0:
-            # SIFT 图标匹配失败时 用 YOLO 兜底:入口距离远或视角偏离正面时,
-            # 小图标纹理匹配不到,但传送门本体 YOLO 可检(2026-09-26 实证:
-            # 事件层处理完事件后贴墙,激活的战斗入口在视野内,仅靠 SIFT
-            # 转圈 24 次全空判败)。检测到即按方向返回 WITH_ENTRY,
-            # 由 move_to_next 的 V3 两段式(YOLO 转向→靠近→图标匹配)精确交互。
+            # SIFT 图标匹配失败时用 YOLO 兜底:入口距离远或视角偏离正面时,小图标纹理匹配不到
+            # 但传送门本体 YOLO 可检;检测到即按方向返回 WITH_ENTRY,由 move_to_next 精确交互
             frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
             left = 0
             right = 0
@@ -178,10 +175,8 @@ class SimUniRunRouteBaseV2(SrOperation):
         当前画面识别不到任何内容时候 转动一下
         :return:
         """
-        # 「识别不到内容」的一个常见原因是 获得奇物/祝福提示 等「点击空白处关闭」
-        # 弹窗还盖着画面(事件/战斗结算后弹出),检测器看不见目标、楼层标题 OCR
-        # 也在暗罩下失效 → 11 次后楼层校验 FAIL(2026-08-30 实证:事件→获得奇物
-        # 弹窗未关,休整层 route 整体失败)。弹窗是蜂巢流程合法中间态,先点掉再转。
+        # 识别不到内容的常见原因:获得奇物/祝福提示等「点击空白处关闭」弹窗还盖着画面
+        # 检测器看不见目标,楼层标题 OCR 也在暗罩下失效;弹窗是流程合法中间态,先点掉再转
         if self.round_by_find_area(self.last_screenshot, '模拟宇宙', '点击空白处关闭').is_success:
             self.round_by_click_area('模拟宇宙', '点击空白处关闭')
             return self.round_wait(wait=1)
@@ -198,9 +193,8 @@ class SimUniRunRouteBaseV2(SrOperation):
         if self.nothing_times >= 23:
             return self.round_fail(SimUniRunRouteBaseV2.STATUS_NOTHING)
 
-        # angle = (25 + 10 * self.nothing_times) * (1 if self.nothing_times % 2 == 0 else -1)  # 来回转动视角
-        # 由于攻击之后 人物可能朝反方向了 因此要转动多一点
-        # 不要被360整除 否则转一圈之后还是被人物覆盖了看不到
+        # 攻击之后人物可能朝反方向了,因此要转动多一点
+        # 转动角度不要被360整除,否则转一圈之后还是被人物覆盖了看不到
         angle = 35 * self.turn_direction_when_nothing
         self.ctx.controller.turn_by_angle(angle)
         time.sleep(0.5)

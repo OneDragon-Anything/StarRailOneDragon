@@ -90,11 +90,7 @@ class ChallengeEchoOfWar(SrOperation):
     @node_from(from_name='点击再来一次后确认', status='开拓力弹框-取消')
     @operation_node(name='体力不足')
     def exit_first_challenge_without_tp(self) -> OperationRoundResult:
-        """
-        点击挑战后 开拓力不足退出
-        说明之前识别开拓力错了
-        :return:
-        """
+        """点击挑战后 开拓力不足退出"""
         if self.on_battle_success is not None:
             self.on_battle_success(0, 200)  # 清空开拓力
         op = BackToNormalWorldPlus(self.ctx)
@@ -158,10 +154,6 @@ class ChallengeEchoOfWar(SrOperation):
     @node_from(from_name='点击再来一次后确认')
     @operation_node(name='等待战斗结果')
     def _wait_battle_result(self) -> OperationRoundResult:
-        """
-        等待战斗结果
-        :return:
-        """
         screen = self.screenshot()
 
         state = battle_screen_state.get_tp_battle_screen_state(self.ctx, screen, battle_success=True, battle_fail=True)

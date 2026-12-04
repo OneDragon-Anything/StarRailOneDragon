@@ -27,17 +27,7 @@ class SimUniRunEliteRouteV2(SimUniRunRouteBaseV2):
     def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.ELITE.value,
                  max_reward_to_get: int = 0,
                  get_reward_callback: Optional[Callable[[int, int], None]] = None,):
-        """
-        区域-精英
-        1. 检查小地图是否有红点 有就向红点移动
-        2. 开怪
-        3. 领取奖励
-        4. 朝下层移动
-        :param ctx: 上下文
-        :param level_type: 楼层类型
-        :param max_reward_to_get: 最多获取多少次奖励
-        :param get_reward_callback: 获取奖励后的回调
-        """
+        """区域-精英"""
         SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type)
 
         self.had_fight: bool = False  # 已经进行过战斗了
@@ -47,11 +37,7 @@ class SimUniRunEliteRouteV2(SimUniRunRouteBaseV2):
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_route(self) -> OperationRoundResult:
-        """
-        路线开始前
-        1. 按照小地图识别初始的朝向
-        :return:
-        """
+        """路线开始前:按照小地图识别初始的朝向"""
         screen = self.last_screenshot
         self.check_angle(screen)
         return self.round_success()
@@ -79,11 +65,8 @@ class SimUniRunEliteRouteV2(SimUniRunRouteBaseV2):
     @operation_node(name='无红点处理')
     def _move_forward_if_no_red(self) -> OperationRoundResult:
         """
-        没红点时 又是没有战斗的情况
-        - 重试进来没有精英怪
-        - 精英怪太远了
-        先尝试往前走一段距离 再进行后续识别 否则YOLO识别到入口 但老方法识别不到
-        :return:
+        没红点时 又是没有战斗的情况:重试进来没有精英怪 或 精英怪太远了
+        先尝试往前走一段距离 再进行后续识别,否则YOLO识别到入口 但老方法识别不到
         """
         if not self.had_fight:
             self.ctx.controller.move('w', 2)

@@ -5,7 +5,9 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
-from sr_od.application.sim_universe.operations.entry.choose_sim_uni_num import ChooseSimUniNum
+from sr_od.application.sim_universe.operations.entry.choose_sim_uni_num import (
+    ChooseSimUniNum,
+)
 from sr_od.application.sim_universe.operations.entry.sim_uni_start import SimUniStart
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.interact.move_interact import MoveInteract
@@ -34,10 +36,6 @@ class ResetSimUniLevel(SrOperation):
 
     @operation_node(name='暂离', node_max_retry_times=10, is_start_node=True)
     def _temp_leave(self) -> OperationRoundResult:
-        """
-        暂离
-        :return:
-        """
         screen = self.last_screenshot
         result = self.round_by_find_and_click_area(screen, '模拟宇宙', '菜单-暂离')
         if result.is_success:
@@ -69,10 +67,6 @@ class ResetSimUniLevel(SrOperation):
     @node_from(from_name='黑塔办公室交互')
     @operation_node(name='选择宇宙')
     def _choose_uni(self) -> OperationRoundResult:
-        """
-        选择宇宙
-        :return:
-        """
         op = ChooseSimUniNum(self.ctx, num=self.world_num)  # 继续之前的 哪个宇宙没所谓
         op_result = op.execute()
         if op_result.success:

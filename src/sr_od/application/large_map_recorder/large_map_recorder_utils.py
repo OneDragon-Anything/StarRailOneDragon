@@ -54,15 +54,6 @@ def get_floor_image_path(region: Region) -> str:
     )
 
 def get_floor_image(region: Region) -> MatLike:
-    """
-    获取某个楼层的大地图
-
-    Args:
-        region: 区域
-
-    Returns:
-        MatLike: 大地图图片
-    """
     return cv2_utils.read_image(get_floor_image_path(region))
 
 
@@ -89,20 +80,13 @@ def merge_parts_into_one(
         max_col: int,
 ) -> MatLike:
     """
-    将所有碎片地图合并成一个完整的大地图
-    1. 找出地图掩码最大的一个碎片
-    2. 从这个碎片开始，使用bfs，不断拓展四个方向的碎片，进行模板匹配找到两个碎片之间的重叠宽度或者高度，然后把新碎片拼接到上一个碎片的相邻位置
-    3. 合并过程中，动态扩展图像大小，空白区域使用 rgb=(205, 205, 205) 填充
-    4. 最终返回合并后的大地图
-
-    Args:
-        region: 当前合并的区域
-        max_row: 碎片图片的最大行数 从1开始到max_row
-        max_col: 碎片图片的最大列数 从1开始到max_col
-
-    Returns:
-        合并后的大地图图像
-
+    将所有碎片地图合并成一个完整的大地图:找出地图掩码最大的一个碎片,从它开始
+    使用 bfs 不断向四个方向拓展碎片,模板匹配求两碎片间的重叠宽度或高度后拼接;
+    合并过程中动态扩展图像大小,空白区域使用 rgb=(205, 205, 205) 填充。
+    :param region: 当前合并的区域
+    :param max_row: 碎片图片的最大行数,从 1 开始到 max_row
+    :param max_col: 碎片图片的最大列数,从 1 开始到 max_col
+    :return: 合并后的大地图图像
     """
     log.info(f'[{region.prl_id}] 开始合并碎片地图，行数: {max_row}, 列数: {max_col}')
 
@@ -187,17 +171,6 @@ def _get_most_road_pos(
         max_row: int,
         max_col: int,
 ) -> tuple[int, int]:
-    """
-    找到道路最多的那个碎片
-
-    Args:
-        region: 当前合并的区域
-        max_row: 碎片图片的最大行数 从1开始到max_row
-        max_col: 碎片图片的最大列数 从1开始到max_col
-
-    Returns:
-        道路最多的碎片的位置
-    """
     max_road_pixels = 0
     start_pos = (1, 1)
     for row in range(1, max_row + 1):
@@ -228,17 +201,7 @@ def _cal_part_position(
         next_part: MatLike,
         direction: tuple[int, int],
 ) -> tuple[int | None, int | None]:
-    """
-    计算两个碎片的重叠区域 返回下一个碎片在当前碎片的相对位置
-
-    Args:
-        current_part: 当前碎片的图像
-        next_part: 下一个碎片的图像
-        direction: 方向
-
-    Returns:
-        下一个碎片在当前碎片的相对位置
-    """
+    """计算两个碎片的重叠区域,返回下一个碎片在当前碎片的相对位置。"""
     if direction[1] == 0:
         return _cal_part_position_in_vertical(current_part, next_part, direction)
     else:
@@ -250,17 +213,7 @@ def _cal_part_position_in_vertical(
         next_part: MatLike,
         direction: tuple[int, int],
 ) -> tuple[int | None, int | None]:
-    """
-    计算两个碎片在垂直方向上的重叠区域 返回下一个碎片在当前碎片的相对位置
-
-    Args:
-        current_part: 当前碎片的图像
-        next_part: 下一个碎片的图像
-        direction: 方向
-
-    Returns:
-        下一个碎片在当前碎片的相对位置
-    """
+    """计算两个碎片在垂直方向上的重叠区域,返回下一个碎片在当前碎片的相对位置。"""
     if direction[0] == -1:
         up_part = next_part
         down_part = current_part
@@ -285,7 +238,6 @@ def _cal_part_position_in_vertical(
             template_mask = _get_non_background_mask(template)
             mrl = cv2_utils.match_template(source, template, mask=template_mask, threshold=0.9, ignore_inf=True)
             if mrl.max is not None:
-                # cv2_utils.show_overlap(source, template, mrl.max.x, mrl.max.y, wait=0)
                 down_dx = cut_x - mrl.max.x
                 down_dy = cut_y - mrl.max.y
                 break
@@ -296,7 +248,6 @@ def _cal_part_position_in_vertical(
             template_mask = _get_non_background_mask(template)
             mrl = cv2_utils.match_template(source, template, mask=template_mask, threshold=0.9, ignore_inf=True)
             if mrl.max is not None:
-                # cv2_utils.show_overlap(source, template, mrl.max.x, mrl.max.y, wait=0)
                 down_dx = mrl.max.x - cut_x
                 down_dy = mrl.max.y
                 break
@@ -306,8 +257,6 @@ def _cal_part_position_in_vertical(
 
     if down_dx is None or down_dy is None:
         return None, None
-
-    # cv2_utils.show_overlap(up_part, down_part, x=down_dx, y=down_dy, wait=0)
 
     if direction[0] == -1:
         return -down_dx, -down_dy
@@ -320,17 +269,7 @@ def _cal_part_position_in_horizontal(
         next_part: MatLike,
         direction: tuple[int, int],
 ) -> tuple[int | None, int | None]:
-    """
-    计算两个碎片在水平方向上的重叠区域 返回下一个碎片在当前碎片的相对位置
-
-    Args:
-        current_part: 当前碎片的图像
-        next_part: 下一个碎片的图像
-        direction: 方向
-
-    Returns:
-        下一个碎片在当前碎片的相对位置
-    """
+    """计算两个碎片在水平方向上的重叠区域,返回下一个碎片在当前碎片的相对位置。"""
     if direction[1] == -1:
         left_part = next_part
         right_part = current_part
@@ -355,7 +294,6 @@ def _cal_part_position_in_horizontal(
             template_mask = _get_non_background_mask(template)
             mrl = cv2_utils.match_template(source, template, mask=template_mask, threshold=0.9, ignore_inf=True)
             if mrl.max is not None:
-                # cv2_utils.show_overlap(source, template, mrl.max.x, mrl.max.y, wait=0)
                 right_dx = cut_x - mrl.max.x
                 right_dy = cut_y - mrl.max.y
                 break
@@ -366,7 +304,6 @@ def _cal_part_position_in_horizontal(
             template_mask = _get_non_background_mask(template)
             mrl = cv2_utils.match_template(source, template, mask=template_mask, threshold=0.9, ignore_inf=True)
             if mrl.max is not None:
-                # cv2_utils.show_overlap(source, template, mrl.max.x, mrl.max.y, wait=0)
                 right_dx = mrl.max.x
                 right_dy = mrl.max.y - cut_y
                 break
@@ -376,8 +313,6 @@ def _cal_part_position_in_horizontal(
 
     if right_dx is None or right_dy is None:
         return None, None
-
-    # cv2_utils.show_overlap(left_part, right_part, x=right_dx, y=right_dy, wait=0)
 
     if direction[1] == -1:
         return -right_dx, -right_dy
@@ -398,26 +333,10 @@ def _get_non_background_mask(
 def _get_background_mask(
         map_image: MatLike,
 ) -> MatLike:
-    """
-    获取背景部分的掩码
-    Args:
-        map_image: 地图图片
-
-    Returns:
-        背景掩码图
-    """
     return cv2_utils.color_in_hsv_range(map_image, [0, 0, 79], [0, 0, 90])
 
 
 def _get_road_mask(map_image: MatLike) -> MatLike:
-    """
-    获取大地图的道路部分的掩码
-    Args:
-        map_image: 地图图片
-
-    Returns:
-        道路掩码图
-    """
     return cv2_utils.color_in_hsv_range(map_image, [0, 0, 20], [0, 0, 55])
 
 
@@ -427,18 +346,6 @@ def _merge_part_into_whole(
         part_dx: int,
         part_dy: int,
 ) -> MatLike:
-    """
-    将碎片添加到完整的图像中
-
-    Args:
-        whole_image: 完整的图像
-        part_image: 要添加的碎片
-        part_dx: 碎片在完整图像上的偏移量
-        part_dy: 碎片在完整图像上的偏移量
-
-    Returns:
-        添加碎片后的完整图像
-    """
     # 计算合并后图片的代销
     min_x = min(part_dx, 0)
     max_x = max(part_dx + part_image.shape[1], whole_image.shape[1])
@@ -457,9 +364,6 @@ def _merge_part_into_whole(
         whole_dy = -part_dy
         part_dy = 0
 
-    # 创建一个大图
-    # cv2_utils.show_image(whole_image, max_width=3820, max_height=2160, win_name='whole_image', wait=0)
-    # cv2_utils.show_image(part_image, max_width=3820, max_height=2160, win_name='part_image', wait=0)
     new_image = np.full((new_height, new_width, 3), 205, dtype=np.uint8)
     new_image[whole_dy:whole_dy + whole_image.shape[0], whole_dx:whole_dx + whole_image.shape[1]] = whole_image
     new_image[part_dy:part_dy + part_image.shape[0], part_dx:part_dx + part_image.shape[1]] = part_image
@@ -468,14 +372,6 @@ def _merge_part_into_whole(
 
 
 def is_empty_part(map_image: MatLike) -> bool:
-    """
-    判断当前地图图片是否空白
-    Args:
-        map_image: 地图图片
-
-    Returns:
-        bool: 是否空白
-    """
     road_mask = _get_road_mask(map_image)
     # cv2_utils.show_image(road_mask, win_name="road_mask", wait=0)
     road_cnt: int = np.count_nonzero(road_mask)
@@ -490,15 +386,6 @@ def is_empty_part(map_image: MatLike) -> bool:
 
 
 def _load_merge_checkpoint(region: Region) ->  RegionMergeCheckpoint | None:
-    """
-    加载合并检查点
-
-    Args:
-        region: 区域
-
-    Returns:
-        合并检查点
-    """
 
     merge_checkpoint_path = _get_region_checkpoint_path(region)
     if not os.path.exists(merge_checkpoint_path):
@@ -520,16 +407,6 @@ def _load_merge_checkpoint(region: Region) ->  RegionMergeCheckpoint | None:
 
 
 def _save_merge_checkpoint(region: Region, checkpoint: RegionMergeCheckpoint) -> None:
-    """
-    保存合并的进度
-
-    Args:
-        region: 区域
-        checkpoint: 检查点数据
-
-    Returns:
-        None
-    """
     file_path = _get_region_checkpoint_path(region)
 
     data = {
@@ -551,14 +428,6 @@ def _save_merge_checkpoint(region: Region, checkpoint: RegionMergeCheckpoint) ->
 
 
 def _get_region_checkpoint_path(region: Region) -> str:
-    """
-    获取区域的合并检查点文件路径
-    Args:
-        region: 区域
-
-    Returns:
-        合并检查点文件路径
-    """
     return os.path.join(
         os_utils.get_path_under_work_dir('.debug', 'world_patrol', region.pr_id, 'merge_checkpoint'),
         f'{region.prl_id}.yml'
@@ -570,17 +439,9 @@ def expand_large_map(
         mm_pos: MiniMapPos,
 ) -> None:
     """
-    对大地图的四周进行拓展 以适应下述情况
-
-    1. 使用小地图匹配坐标时，使用的是模板匹配，因此大地图上最边缘的道路需要和地图边缘保留至少半个小地图的距离
-    2. 在传送找传送点时，需要使用游戏中大地图局部画面和完整大地图进行模板匹配，如果局部画面和完整画面大小一致，则可能会报错，因此需要拓展一点点距离
-
-    Args:
-        region: 区域
-        mm_pos: 小地图位置
-
-    Returns:
-        None
+    对大地图的四周进行拓展,以适应下述情况:使用小地图匹配坐标时走模板匹配,
+    大地图最边缘的道路需要和地图边缘保留至少半个小地图的距离;传送找传送点时
+    需要用大地图局部画面和完整大地图做模板匹配,两者大小一致时可能报错,需要拓展一点距离。
     """
     log.info(f'开始对大地图四周进行拓展 {region.display_name}')
     large_map = get_floor_image(region)
@@ -606,9 +467,9 @@ def expand_large_map(
 
 def get_expand_arr(raw: MatLike, mm_pos: MiniMapPos, screen_map_rect: Rect) -> tuple[int, int, int, int]:
     """
-    如果道路太贴近大地图边缘 使用小地图模板匹配的时候会匹配失败
-    如果最后截图高度或宽度跟大地图圈定范围CUT_MAP_RECT一致 则choose_transport_point中两个大地图做模板匹配可能会报错
-    这些情况需要拓展一下大地图
+    道路太贴近大地图边缘时,小地图模板匹配会失败;截图宽高与大地图圈定范围
+    CUT_MAP_RECT 一致时,choose_transport_point 中两个大地图做模板匹配可能报错
+    —— 这些情况需要拓展一下大地图。
     :param raw: 大地图原图
     :param mm_pos: 小地图位置
     :param screen_map_rect: 屏幕上大地图的区域
@@ -638,16 +499,6 @@ def get_expand_arr(raw: MatLike, mm_pos: MiniMapPos, screen_map_rect: Rect) -> t
 
 
 def adjust_to_sames_size(r1: Region, r2: Region) -> bool:
-    """
-    调整两个大地图的大小至相同
-
-    Args:
-        r1: 区域1
-        r2: 区域2
-
-    Returns:
-        bool: 是否进行了调整
-    """
     log.info(f'开始调楼层地图的大小: {r1.l_str} {r2.l_str}')
     f1 = get_floor_image(r1)
     f2 = get_floor_image(r2)
@@ -702,8 +553,6 @@ def adjust_to_sames_size(r1: Region, r2: Region) -> bool:
     adjust_f2 = np.full((final_height, final_width, 3), 205, dtype=np.uint8)
     adjust_f2[d2y:d2y + f2.shape[0], d2x:d2x + f2.shape[1], :] = f2
 
-    # cv2_utils.show_image(adjust_f1, max_width=3840, max_height=2160, win_name='adjust_f1', wait=0)
-    # cv2_utils.show_image(adjust_f2, max_width=3840, max_height=2160, win_name='adjust_f2', wait=0)
     save_floor_image(r1, adjust_f1)
     save_floor_image(r2, adjust_f2)
 
@@ -711,16 +560,6 @@ def adjust_to_sames_size(r1: Region, r2: Region) -> bool:
 
 
 def save_region(ctx: SrContext, region: Region) -> None:
-    """
-    最终保存一个区域的最终使用大地图信息
-
-    Args:
-        ctx: 上下文
-        region: 区域
-
-    Returns:
-        None
-    """
     log.info(f'开始保存区域 {region.display_name}')
     large_map = get_floor_image(region)
 
@@ -752,16 +591,6 @@ def save_region(ctx: SrContext, region: Region) -> None:
 
 
 def get_sp_list_in_map(ctx: SrContext, region: Region) -> list[SpecialPoint]:
-    """
-    在大地图上，匹配出所有的特殊点，使用模板匹配
-
-    Args:
-        ctx: 上下文
-        region: 区域
-
-    Returns:
-        list[SpecialPoint]: 特殊点列表
-    """
     log.info('开始并发匹配特殊点')
     executor = ThreadPoolExecutor(thread_name_prefix='large_map_recorder', max_workers=os.cpu_count())
     large_map = get_floor_image(region)

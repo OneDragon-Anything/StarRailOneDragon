@@ -51,9 +51,7 @@ class SimUniEnterFight(SrOperation):
                  no_attack: bool = False,
                  first_state: str | None = None):
         """
-        :param ctx: 上下文
-        :param config: 挑战配置(秘技开怪等);None 用 ctx 的当前配置。
-            非 MCP 传参单元:此参数为运行时配置对象,仅限代码内调用
+        :param config: 挑战配置(秘技开怪等);None 用 ctx 的当前配置。非 MCP 传参单元:此参数为运行时配置对象,仅限代码内调用
         :param disposable: 攻击对象是可破坏物(打完即走,不等战斗)
         :param no_attack: 不主动攻击(只等被袭进战斗)
         :param first_state: 调用方已知的初始画面状态(跳过首轮判定提速)
@@ -70,11 +68,7 @@ class SimUniEnterFight(SrOperation):
     def handle_init(self) -> OperationRoundResult | None:
         """
         执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
+        可以返回初始化后判断的结果:成功时跳过本指令 失败时立刻返回失败 不返回时正常运行本指令
         """
         now = time.time()
         self.last_attack_time: float = now - SimUniEnterFight.ATTACK_INTERVAL
@@ -101,10 +95,8 @@ class SimUniEnterFight(SrOperation):
     def enter_fight(self) -> OperationRoundResult:
         screen = self.last_screenshot
 
-        # 差分宇宙系入口(饰品提取等)首次开战会弹「当前不存在任何存档,是否直接
-        # 开始战斗?」确认框,画面压暗后既不像大世界也不像战斗,落进未知态就会
-        # 无限等待。本 op 语义就是开战,提示类弹窗一律点确认继续
-        # (先例:ChallengeOrnamentExtraction.wait_mission_loaded 编队空缺弹窗同语义)。
+        # 差分宇宙系入口(饰品提取等)首次开战会弹「当前不存在任何存档,是否直接开始战斗?」确认框
+        # 画面压暗后既不像大世界也不像战斗,落进未知态会无限等待;本 op 就是开战,提示类弹窗一律点确认
         if self.round_by_find_area(screen, '挑战副本', '提示弹框-标题').is_success:
             result = self.round_by_find_and_click_area(
                 screen, '挑战副本', '提示弹框-确认',
@@ -348,12 +340,8 @@ class SimUniEnterFight(SrOperation):
 
     def _fast_recover(self) -> OperationRoundResult:
         """
-        两种情况会出现在"快速恢复"画面
-        - 由于追求连续攻击 使用秘技后仅在较短时间内判断"快速恢复"对话框是否出现 部分机器运行慢的话 对话框较久才会出现 但已经被脚本判断为无需使用消耗品
-        - 模拟宇宙 黄泉连续使用秘技时 弹出快速恢复的话 会触发前一次还没出现的祝福 因此处理完祝福 还需要处理快速恢复
-        因此 在这里做一个兜底判断
-        同时，由于追求在【快速恢复】后尽快攻击，关闭【快速恢复】对话框后，可能对话框还没有消失又进行了截图判断，认为还在对话框，因此多加一个时间间隔判断
-        :return:
+        两种情况会出现在「快速恢复」画面:追求连续攻击时秘技后短时间判断,机器慢的话对话框较久才出现;黄泉连续用秘技时,弹出的快速恢复会触发前一次还没出现的祝福。因此这里做兜底判断
+        另外关闭对话框后可能还没消失就截图判断,认为还在对话框,因此多加一个时间间隔判断
         """
         if time.time() - self.finish_fast_cover_time < 1:  # 距离上一次快速恢复必须大于1秒
             return self.round_wait(wait_round_time=0.02)
