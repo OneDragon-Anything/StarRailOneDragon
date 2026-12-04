@@ -34,7 +34,6 @@ from sr_od.application.currency_war.operations.cw_operation_base import CwOperat
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
-from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 #: 画面档里商品卡 area 的名字前缀(后接槽号 1–4)。
@@ -110,7 +109,6 @@ class CwActionBuyTrainShopCard(CwOperation):
             gs, action,
             ChannelSig(family='logic_action',
                        actor=type(self).__name__, mode='compute'))
-        cw_sim_ports.declare_world(outcome.world_decl)
         name = (entry.get('card') or {}).get('name', '')
         detail = f'买开拓商店商品 slot={slot} name={name}'
         log.info('[cw-buy-train-shop-card] %s', detail)

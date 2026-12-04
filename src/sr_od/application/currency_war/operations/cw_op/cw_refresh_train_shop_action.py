@@ -38,7 +38,6 @@ from sr_od.application.currency_war.operations.cw_operation_base import CwOperat
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
-from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 #: 回执 detail(刷新后的商品池看下一帧读屏)。
@@ -94,7 +93,6 @@ class CwActionRefreshTrainShop(CwOperation):
             gs, action,
             ChannelSig(family='logic_action',
                        actor=type(self).__name__, mode='compute'))
-        cw_sim_ports.declare_world(outcome.world_decl)
         log.info('[cw-refresh-train-shop] %s(slot=%d)', _DETAIL, slot)
         note_receipt(self, action, detail=_DETAIL, screen=PIONEER_SHOP_SCREEN_NAME)
         return self.round_success(_DETAIL, data=outcome.world_decl, wait=0)
