@@ -1,8 +1,6 @@
-"""缺料跳转刷取 operation:晋阶画面(光锥-等级提升)实读缺料格 → 材料详情弹窗「获取途径」
-跳转副本 → 委托 UseTrailblazePower(skip_transport=True) 刷取。导航靠游戏自己的跳转,
-静态表 MATERIAL_MISSIONS 只用于预期校验与日志。缺料判定用计数条红色像素统计,不用 OCR
-(红字会被漏读);弹窗途径行 Y 随描述长度漂移,按静态表预期 OCR 定位后点击;无可刷副本
-的材料关弹窗显式失败。⚠️ 消耗开拓力 times × mission.power,发起前必须向用户说明并获同意。
+"""缺料跳转刷取 operation:晋阶画面(光锥-等级提升)实读缺料格 → 材料详情弹窗「获取途径」跳转副本 → 委托 UseTrailblazePower(skip_transport=True) 刷取。
+导航靠游戏自己的跳转,静态表 MATERIAL_MISSIONS 只用于预期校验与日志;缺料判定用计数条红色像素统计,不用 OCR(红字会被漏读)。
+弹窗途径行 Y 随描述长度漂移,按静态表预期 OCR 定位后点击;无可刷副本的材料关弹窗显式失败。⚠️ 消耗开拓力 times × mission.power,发起前必须向用户说明并获同意。
 """
 
 import time
@@ -52,21 +50,16 @@ _CATEGORY_STEM: dict[str, str] = {
 
 class FarmLightConeMaterialOp(SrOperation):
     """在晋阶画面实读第一个缺料材料,经游戏内「获取途径」跳转副本并刷取。
-    起点:光锥-等级提升(材料栏可见);终点:UseTrailblazePower 战斗收尾状态,
-    无缺料或无可刷副本时停在原画面。
-    结果状态:FARMED(刷取完成)/ NO_LACKING(材料栏无缺料)/
-    MATERIAL_NO_DUNGEON(缺料材料无可刷副本,途径均为掉落/合成类)。
+    起点:光锥-等级提升(材料栏可见);终点:UseTrailblazePower 战斗收尾状态,无缺料或无可刷副本时停在原画面。
+    结果状态:FARMED(刷取完成)/ NO_LACKING(材料栏无缺料)/ MATERIAL_NO_DUNGEON(缺料材料无可刷副本,途径均为掉落/合成类)。
     ⚠️ 消耗开拓力(times × 副本单次消耗),调用方发起前须获用户同意。
     """
 
     def __init__(self, ctx: SrContext, times: int, team_num: int = 0,
                  support: str | None = None):
         """
-        :param ctx: 上下文
-        :param times: 计划挑战次数(>0;超过单次上限部分由 UseTrailblazePower
-            按副本类型分批)
-        :param team_num: 配队编号(0 = 游戏内当前配队)
-        :param support: 支援角色 id,None = 不用
+        :param times: 计划挑战次数(>0;超过单次上限部分由 UseTrailblazePower 按副本类型分批)
+        :param team_num: 配队编号(0 = 游戏内当前配队);support: 支援角色 id,None = 不用
         """
         if times <= 0:
             raise ValueError(f'times 必须 > 0, 得到 {times}')

@@ -51,12 +51,9 @@ class MoveToNextLevel(SrOperation):
                  config: Optional[SimUniChallengeConfig] = None,
                  random_turn: bool = True):
         """
-        :param ctx: 上下文
         :param level_type: 当前楼层类型(精英层交互需确认)
-        :param route: 当前使用的路线(无则盲找入口)
-        :param current_pos: 当前人物坐标(无则自动定位)
-        :param config: 挑战配置
-        :param random_turn: 找不到入口时随机转向
+        :param route: 当前使用的路线(无则盲找入口);current_pos: 当前人物坐标(无则自动定位)
+        :param config: 挑战配置;random_turn: 找不到入口时随机转向
         """
         SrOperation.__init__(self, ctx, op_name='%s %s' % (gt('模拟宇宙', 'game'), gt('向下一层移动')),)
         self.level_type: SimUniLevelType = level_type
@@ -168,23 +165,13 @@ class MoveToNextLevel(SrOperation):
 
     @staticmethod
     def get_target_entry(type_list: List[MatchResult], config: Optional[SimUniChallengeConfig]) -> MatchResult:
-        """
-        获取需要前往的入口
-        :param type_list: 入口类型
-        :param config: 模拟宇宙挑战配置
-        :return:
-        """
+        """获取需要前往的入口;type_list 为入口类型列表,config 为模拟宇宙挑战配置"""
         idx = MoveToNextLevel.match_best_level_type(type_list, config)
         return type_list[idx]
 
     @staticmethod
     def match_best_level_type(type_list: List[MatchResult], config: Optional[SimUniChallengeConfig]) -> int:
-        """
-        根据优先级 获取最优的入口类型
-        :param type_list: 入口类型 保证长度大于0
-        :param config: 挑战配置
-        :return: 下标
-        """
+        """根据优先级获取最优的入口类型;type_list 保证长度大于 0,返回下标"""
         if config is None:
             return 0
 
@@ -212,13 +199,7 @@ class MoveToNextLevel(SrOperation):
         self.is_moving = True
 
     def _get_angle_to_turn(self, target: MatchResult) -> float:
-        """
-        获取需要转向的角度
-        角度的定义与 game_controller.turn_by_angle 一致
-        正数往右转 人物角度增加；负数往左转 人物角度减少
-        :param target:
-        :return:
-        """
+        """获取需要转向的角度;角度定义与 game_controller.turn_by_angle 一致:正数往右转(人物角度增加)、负数往左转(人物角度减少)"""
         # 小地图用的角度 正右方为0 顺时针为正
         mm_angle = cal_utils.get_angle_by_pts(MoveToNextLevel.CHARACTER_CENTER, target.center)
 

@@ -1,7 +1,6 @@
-"""商店内切换兑换 tab(余烬兑换 / 星芒兑换 / 光锥呈现)。
-商店默认打开在星芒兑换 tab;余烬兑换 tab 的兑换材料每月限量 5 张。
-切换验证锚 = 目标 tab 的选中态 area(OCR + color_range 锁白:选中白字 ≥200 亮度像素占 22-24%,未选中灰字最高 135,亮度完全分离)。
-不要改回模板匹配或商品文本锚:模板对亮度缩放不变,选中/未选中两模板会同时命中;商品文本锚随版本内商品增删漂移,tab 选中态是页面结构元素与列表内容无关。
+"""商店内切换兑换 tab(余烬兑换 / 星芒兑换 / 光锥呈现);商店默认打开在星芒兑换 tab,余烬兑换的兑换材料每月限量 5 张。
+切换验证锚 = 目标 tab 的选中态 area(OCR + color_range 锁白,选中/未选中亮度完全分离)。
+不要改回模板匹配或商品文本锚:模板对亮度缩放不变会两态同时命中,商品文本锚随版本内商品增删漂移;tab 选中态是页面结构元素与列表内容无关。
 切 tab 后商品列表自动回顶;入口从跃迁页进商店见 enter_shop_from_warp.py。
 """
 
@@ -60,25 +59,15 @@ _COUNT_OCR_SCALE: float = 3.0
 
 class ShopSwitchTabOp(SrOperation):
     """在商店页切换兑换 tab(余烬兑换 / 星芒兑换 / 光锥呈现)。
-
-    切换验证用目标 tab 的选中态模板(见模块 docstring)——框架 until 模式:
-    点 tab → 重入查锚 → 锚在即已在目标 tab(until_find 出现型,偶发漏检
-    只会多一次无害点击,无假满足风险)。
-
+    切换验证用目标 tab 的选中态模板(见模块 docstring),until 模式:点 tab → 重入查锚 → 锚在即已在目标 tab(偶发漏检只会多一次无害点击,无假满足风险)。
     结果状态:
-    - ``EMBERS_TAB`` / ``STARLIGHT_TAB`` / ``LIGHT_CONE_MANIFEST_TAB``:
-      目标 tab 已切换完成;
+    - ``EMBERS_TAB`` / ``STARLIGHT_TAB`` / ``LIGHT_CONE_MANIFEST_TAB``:目标 tab 已切换完成;
     - ``STAY_ENTRY``:tab 非法;
     失败:起点不在商店页。
     """
 
     def __init__(self, ctx: SrContext, tab: str = TAB_EMBERS):
-        """
-        :param ctx: 上下文
-        :param tab: 目标 tab,``embers``=余烬兑换 / ``starlight``=星芒兑换 /
-            ``light_cone_manifest``=光锥呈现
-            (取值 = 官方英文名主体词 snake_case)
-        """
+        """:param tab: 目标 tab(embers=余烬兑换 / starlight=星芒兑换 / light_cone_manifest=光锥呈现,取值 = 官方英文名主体词 snake_case)"""
         self._tab: str = tab
         SrOperation.__init__(self, ctx, op_name=gt('商店切换兑换页'),
                              node_max_retry_times=15)
@@ -108,12 +97,9 @@ class ShopSwitchTabOp(SrOperation):
     @node_from(from_name='切换兑换页', status='LIGHT_CONE_MANIFEST_TAB')
     @operation_node(name='收尾')
     def finish(self) -> OperationRoundResult:
-        """终点节点:附带读数(货币数量+首列月限角标)入 data。
-
-        货币数量用两层取数(全图过滤→3 倍放大兜底,个位数兜底,同
-        ReadWarpStatusOp);首列月限角标「可兑换：X/Y」格式:分子=本期限
-        剩余次数,分母=月限总量;get_positive_digits 对「5/5」会取成 55,
-        须用斜杠对正则分别取值。星芒页首列无月限商品,角标读数为 None。
+        """终点节点:附带读数(货币数量+首列月限角标)入 data;货币数量用两层取数兜底。
+        首列月限角标「可兑换：X/Y」:分子=本期限剩余次数、分母=月限总量;get_positive_digits 对「5/5」会取成 55,须用斜杠对正则分别取值。
+        星芒页首列无月限商品,角标读数为 None。
         """
         data: dict = {
             'tab': self._tab,

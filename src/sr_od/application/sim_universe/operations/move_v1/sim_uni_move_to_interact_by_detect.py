@@ -35,11 +35,8 @@ class SimUniMoveToInteractByDetect(SrOperation):
                  interact_word: str,
                  interact_during_move: bool = False):
         """
-        :param ctx: 上下文
-        :param interact_class: 交互目标类型(显示名)
-        :param interact_word: 交互按钮文本
-        :param interact_during_move: 移动过程中不断尝试交互(开启后不再用 OCR 判
-            交互文本;使用前须满足:移动途中任何交互都能接受、交互后离开大世界)
+        :param interact_class: 交互目标类型(显示名);interact_word: 交互按钮文本
+        :param interact_during_move: 移动过程中不断尝试交互(开启后不再用 OCR 判交互文本;使用前须满足:移动途中任何交互都能接受、交互后离开大世界)
         """
         SrOperation.__init__(self, ctx, op_name=gt(f'向 {interact_class} 移动', 'ui'))
 
@@ -83,12 +80,7 @@ class SimUniMoveToInteractByDetect(SrOperation):
             return self.handle_not_in_world(screen, now)
 
     def handle_in_world(self, screen: MatLike, now: float) -> Optional[OperationRoundResult]:
-        """
-        处理在大世界的情况
-        :param screen: 游戏画面
-        :param now: 当前时间
-        :return:
-        """
+        """处理在大世界的情况"""
         need_ocr = len(self.existed_interact_word) > 0 or not self.interact_during_move
 
         if not need_ocr:
@@ -176,12 +168,7 @@ class SimUniMoveToInteractByDetect(SrOperation):
         return self.round_wait()
 
     def handle_not_in_world(self, screen: MatLike, now: float) -> Optional[OperationRoundResult]:
-        """
-        处理不在大世界的情况 暂时只有交互成功会进入
-        :param screen: 游戏画面
-        :param now: 当前时间
-        :return:
-        """
+        """处理不在大世界的情况,暂时只有交互成功会进入"""
         self.ctx.controller.stop_moving_forward()
         return self.round_success(status=SimUniMoveToInteractByDetect.STATUS_INTERACT)
 

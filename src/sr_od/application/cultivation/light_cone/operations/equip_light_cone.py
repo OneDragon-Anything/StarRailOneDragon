@@ -1,9 +1,7 @@
-"""替换光锥 operation:在光锥-替换列表中找到指定光锥并为当前角色装备。前置:已在替换列表
-画面(由 OpenLightConeReplaceOp 保证),不在则显式失败。卡片上没有光锥名,名字仅选中后
-右侧对比栏可读;确认按钮按角色装备态二态(「替换」/「装备」),点击直接生效并自动回
-光锥 TAB。⚠️ 装备即时生效,调用方须确认目标正确;allow_take_over=True 会抢走他人装备,
-须用户明确授权。「光锥建议排序」开着时连续换装会因列表实时重排漏扫(重跑即愈),
-两次 op 之间留数秒间隔或失败重试一次。
+"""替换光锥 operation:在光锥-替换列表中找到指定光锥并为当前角色装备。前置:已在替换列表画面(由 OpenLightConeReplaceOp 保证),不在则显式失败。
+卡片上没有光锥名,名字仅选中后右侧对比栏可读;确认按钮按角色装备态二态(「替换」/「装备」),点击直接生效并自动回光锥 TAB。
+⚠️ 装备即时生效,调用方须确认目标正确;allow_take_over=True 会抢走他人装备,须用户明确授权。
+「光锥建议排序」开着时连续换装会因列表实时重排漏扫(重跑即愈),两次 op 之间留数秒间隔或失败重试一次。
 """
 
 
@@ -69,23 +67,17 @@ class EquipLightConeOp(SrOperation):
     """在光锥-替换列表中找到指定光锥(模板识别+滚动扫描)并为当前角色装备。
     起点:光锥-替换列表画面;终点:角色-光锥 TAB(替换后游戏自动回 TAB)。
     结果状态:ALREADY_EQUIPPED(目标已装备当前角色,幂等成功)/ LIGHT_CONE_EQUIPPED(替换完成)。
-    失败:不在替换列表画面 / 列表扫完未找到(未拥有或识别失败)/ 仅见被占用件
-    (默认不抢语义,allow_take_over=True 可占用)。
-    ⚠️ 装备即时生效,调用方须确认目标光锥正确;allow_take_over=True 会抢走他人装备
-    改变其配装,须用户明确授权。
+    失败:不在替换列表画面 / 列表扫完未找到(未拥有或识别失败)/ 仅见被占用件(默认不抢语义,allow_take_over=True 可占用)。
+    ⚠️ 装备即时生效,调用方须确认目标光锥正确;allow_take_over=True 会抢走他人装备改变其配装,须用户明确授权。
     """
 
     def __init__(self, ctx: SrContext, cone_name: str,
                  rank: int | None = None, level: int | None = None,
                  allow_take_over: bool = False):
         """
-        :param ctx: 上下文
-        :param cone_name: 目标光锥全名(如「行于流逝的岸」;须与光锥列表显示名
-            一致)
-        :param rank: 叠影数过滤(1-5,可选)——同名多副本时精确定位
-        :param level: 等级过滤(1-80,可选)——进一步收窄候选
-        :param allow_take_over: 允许占用他人已装备的件;False(默认)= 只装
-            未装备件,目标全部被占用 → 显式失败;True 须用户明确授权
+        :param cone_name: 目标光锥全名(如「行于流逝的岸」;须与光锥列表显示名一致)
+        :param rank: 叠影数过滤(1-5,同名多副本时精确定位);level: 等级过滤(1-80),进一步收窄候选
+        :param allow_take_over: 允许占用他人已装备的件;False(默认)= 只装未装备件,目标全部被占用 → 显式失败;True 须用户明确授权
         """
         if rank is not None and not 1 <= rank <= 5:
             raise ValueError(f'rank {rank} 超出 1-5')

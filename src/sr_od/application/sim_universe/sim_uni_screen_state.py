@@ -54,10 +54,7 @@ def _normalize_level_region_name(region_name: str) -> str:
 def get_level_type(ctx: SrContext, screen: MatLike) -> SimUniLevelType | None:
     """
     获取当前画面的楼层类型。楼层名是「区域-XX」固定结构短文本,兄弟类型只差 1 字,LCS 模糊匹配在容错 1 字形变的阈值下会与兄弟类型误配——OCR 结果先过形变规范化再做子串全等。
-    子串全等无命中时的兜底:取 '-' 后缀与各类型后缀做 difflib 取最高分(兄弟类型后缀互差 ≥2 字,丢单字后与真类型相似度 0.5、与其他类型 0,0.5 阈值无跨类型误配)。
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
+    子串全等无命中时兜底:取 '-' 后缀与各类型后缀做 difflib 取最高分(兄弟类型后缀互差 ≥2 字,0.5 阈值无跨类型误配)。
     """
     area = ctx.screen_loader.get_area('模拟宇宙', '楼层类型')
     part = cv2_utils.crop_image_only(screen, area.rect)
@@ -98,24 +95,8 @@ def get_sim_uni_screen_state(
         sim_uni: bool = False
 ) -> str | None:
     """
-    获取模拟宇宙中的画面状态
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :param in_world: 可能在大世界
-    :param empty_to_close: 可能点击空白处关闭
-    :param bless: 可能在选择祝福
-    :param drop_bless: 可能在丢弃祝福
-    :param upgrade_bless: 可能在祝福强化
-    :param curio: 可能在选择奇物
-    :param drop_curio: 可能在丢弃奇物
-    :param event: 可能在事件
-    :param battle: 可能在战斗
-    :param battle_fail: 可能在战斗失败
-    :param reward: 可能在沉浸奖励
-    :param fast_recover: 可能在快速恢复
-    :param express_supply: 可能在列车补给
-    :param sim_uni: 宇宙开始时选择祝福显示的是 模拟宇宙
-    :return:
+    获取模拟宇宙中的画面状态;各布尔参数表示对应画面可能在场。
+    sim_uni 特殊:宇宙开始时选择祝福显示的是「模拟宇宙」。
     """
     if in_world and common_screen_state.is_normal_in_world(ctx, screen):
         return ScreenState.NORMAL_IN_WORLD.value
@@ -183,12 +164,7 @@ def get_sim_uni_screen_state(
 
 
 def is_empty_to_close(ctx: SrContext, screen: MatLike) -> bool:
-    """
-    是否点击空白处关闭
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
-    """
+    """是否点击空白处关闭"""
     return (
         screen_utils.find_area(ctx, screen, '模拟宇宙', '点击空白处关闭') == FindAreaResultEnum.TRUE
         or
@@ -198,52 +174,27 @@ def is_empty_to_close(ctx: SrContext, screen: MatLike) -> bool:
 
 
 def is_sim_uni_get_reward(ctx: SrContext, screen: MatLike) -> bool:
-    """
-    是否在模拟宇宙-沉浸奖励画面
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
-    """
+    """是否在模拟宇宙-沉浸奖励画面"""
     return screen_utils.find_area(ctx, screen, '模拟宇宙', '沉浸奖励') == FindAreaResultEnum.TRUE
 
 
 def in_sim_uni_choose_bless(ctx: SrContext, screen: MatLike) -> bool:
-    """
-    是否在模拟宇宙-选择祝福页面
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
-    """
+    """是否在模拟宇宙-选择祝福页面"""
     return common_screen_state.in_secondary_ui(ctx, screen, ScreenState.SIM_BLESS.value, lcs_percent=0.55)
 
 
 def in_sim_uni_choose_curio(ctx: SrContext, screen: MatLike) -> bool:
-    """
-    是否在模拟宇宙-选择奇物页面
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
-    """
+    """是否在模拟宇宙-选择奇物页面"""
     return common_screen_state.in_secondary_ui(ctx, screen, ScreenState.SIM_CURIOS.value, lcs_percent=0.55)
 
 
 def in_sim_uni_event(ctx: SrContext, screen: MatLike) -> bool:
-    """
-    是否在模拟宇宙-事件页面
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
-    """
+    """是否在模拟宇宙-事件页面"""
     return common_screen_state.in_secondary_ui(ctx, screen, ScreenState.SIM_EVENT.value)
 
 
 def get_sim_uni_initial_screen_state(ctx: SrContext, screen: MatLike) -> str | None:
-    """
-    获取模拟宇宙应用开始时的画面
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
-    """
+    """获取模拟宇宙应用开始时的画面"""
     if common_screen_state.is_normal_in_world(ctx, screen):
         level = get_level_type(ctx, screen)
         if level is not None:
@@ -266,13 +217,7 @@ def get_sim_uni_initial_screen_state(ctx: SrContext, screen: MatLike) -> str | N
 
 
 def in_sim_uni_secondary_ui(ctx: SrContext, screen: MatLike, title: str = ScreenState.SIM_TYPE_NORMAL.value) -> bool:
-    """
-    判断是否在模拟宇宙的页面
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :param title: 标题
-    :return:
-    """
+    """判断是否在模拟宇宙的页面;title 为页面标题(默认 SIM_TYPE_NORMAL)"""
     return common_screen_state.in_secondary_ui(
         ctx, screen, title,
         screen_name='模拟宇宙', area_name='左上角标题'  # 左上角界面名称的位置 事件和选择祝福的框是不一样位置的 这里取了两者的并集
@@ -280,24 +225,12 @@ def in_sim_uni_secondary_ui(ctx: SrContext, screen: MatLike, title: str = Screen
 
 
 def in_sim_uni_choose_path(ctx: SrContext, screen: MatLike) -> bool:
-    """
-    是否在模拟宇宙-选择命途页面
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return:
-    """
+    """是否在模拟宇宙-选择命途页面"""
     return in_sim_uni_secondary_ui(ctx, screen, ScreenState.SIM_PATH.value)
 
 
 def match_next_level_entry(ctx: SrContext, screen: MatLike, knn_distance_percent: float=0.7) -> list[MatchResult]:
-    """
-    获取当前画面中的下一层入口
-    MatchResult.data 是对应的类型 SimUniLevelType
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :param knn_distance_percent: 越小要求匹配程度越高
-    :return:
-    """
+    """获取当前画面中的下一层入口,MatchResult.data 为对应类型 SimUniLevelType;knn_distance_percent 越小要求匹配程度越高"""
     source_kps, source_desc = cv2_utils.feature_detect_and_compute(screen)
 
     result_list: list[MatchResult] = []

@@ -1,18 +1,8 @@
 """每月余烬兑换 app:自动兑换常驻商店·兑换商店余烬 tab 的月限三件套。
-编排四段式:
-① 导航段 OpenExchangeShop(任意画面 → 兑换商店列表页)
-② 兑换段 按配置顺序(exchange_order 清单 + 开关)逐项
-ExchangeShopBuyGoods(count=None, scroll_search=False):
-按购买 op 的 data.fail_status 分支:
-售罄/不可购/未找到 → 跳过记 skip_note 继续;
-余额不足 → 终止循环,其后项记 SKIP_BALANCE(换到换不动为止);
-其余失败(无 fail_status)= 非预期 → 尽力返回大世界后 FAIL 不标完成。
-③ 领奖段 无(获得物品弹窗在购买 op 内)
-④ 返回段 BackToNormalWorldPlus(一条龙在大世界干净交接)
-运行语义:周期 MONTHLY(额度自然月刷新)——每月首跑换到换不动为止,
-预期内完成(含全部售罄/零购买/全部关闭/余额终止)标本月完成,
-月内不再跑;「不重买」由购买 op 售罄拦截兜底。业务字段随循环逐项即时
-写入运行记录。
+编排:OpenExchangeShop 导航→按 exchange_order+开关 ExchangeShopBuyGoods(count=None, scroll_search=False)→BackToNormalWorldPlus。
+购买分支:售罄/不可购/未找到 → 跳过记 skip_note 继续;余额不足 → 终止循环,其后项记 SKIP_BALANCE;其余失败(无 fail_status)= 非预期 → 尽力返回大世界后 FAIL 不标完成。
+运行语义:周期 MONTHLY(额度自然月刷新),每月首跑换到换不动为止,预期内完成(含全部售罄/零购买/全部关闭/余额终止)标本月完成、月内不再跑。
+「不重买」由购买 op 售罄拦截兜底;业务字段随循环逐项即时写入运行记录。
 """
 
 from one_dragon.base.operation.application_run_record import AppRunRecord
@@ -55,11 +45,8 @@ _CLASSIFY_SKIP: set[str] = {'SOLD_OUT', 'CARD_UNAVAILABLE', 'NOT_FOUND'}
 
 def resolve_exchange_order(
         order: list[str], enabled: dict[str, bool]) -> list[str]:
-    """兑换顺序解析:顺序清单按开关过滤。
-    :param order: 配置的兑换顺序清单(英文标识符;config.exchange_order
-    已做过缺失补尾/未知剔除/去重自愈,本函数再防一层:未知项按关闭处理)
-    :param enabled: 各商品开关(键=英文标识符;未收录键视作关闭)
-    :return: 实际兑换顺序
+    """兑换顺序解析:顺序清单按开关过滤,返回实际兑换顺序。
+    order 为配置的兑换顺序清单(英文标识符;config.exchange_order 已做过缺失补尾/未知剔除/去重自愈,本函数再防一层:未知项按关闭处理);enabled 为各商品开关,未收录键视作关闭。
     """
     result: list[str] = []
     for goods in order:
@@ -72,12 +59,8 @@ def resolve_exchange_order(
 
 def classify_purchase_result(
         success: bool, fail_status: str | None) -> str:
-    """购买结果 → 编排分支。
-    :param success: 购买 op 是否成功(PURCHASED)
-    :param fail_status: 失败时的 data.fail_status(成功时忽略)
-    :return: ``BOUGHT``=换到继续下一项 / ``SKIP``=预期内跳过继续下一项
-    (售罄/不可购/未找到) / ``STOP_BALANCE``=余额不足终止循环 /
-    ``ABORT``=非预期失败中止
+    """购买结果 → 编排分支;success 为购买 op 是否成功,fail_status 为失败时的 data.fail_status(成功时忽略)。
+    :return: ``BOUGHT``=换到继续下一项 / ``SKIP``=预期内跳过继续下一项(售罄/不可购/未找到)/ ``STOP_BALANCE``=余额不足终止循环 / ``ABORT``=非预期失败中止
     """
     if success:
         return 'BOUGHT'

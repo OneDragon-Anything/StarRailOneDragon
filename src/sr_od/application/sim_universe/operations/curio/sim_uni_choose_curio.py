@@ -57,9 +57,7 @@ class SimUniChooseCurio(SrOperation):
     def __init__(self, ctx: SrContext, config: SimUniChallengeConfig | None = None,
                  skip_first_screen_check: bool = True):
         """
-        :param ctx: 上下文
-        :param config: 挑战配置(奇物优先级);None 用 ctx 的当前配置。
-            非 MCP 传参单元:此参数为运行时配置对象,仅限代码内调用
+        :param config: 挑战配置(奇物优先级);None 用 ctx 的当前配置——运行时配置对象,仅限代码内调用,非 MCP 传参单元
         :param skip_first_screen_check: 跳过首轮画面检查(调用方确信在奇物页时提速)
         """
         SrOperation.__init__(self, ctx, op_name=f"{gt('模拟宇宙', 'game')} {gt('选择奇物')}")
@@ -115,12 +113,7 @@ class SimUniChooseCurio(SrOperation):
         return []
 
     def _get_curio_pos_by_rect(self, screen: MatLike, rect_list: list[Rect]) -> list[MatchResult]:
-        """
-        获取屏幕上的奇物的位置
-        :param screen: 屏幕截图
-        :param rect_list: 指定区域
-        :return: MatchResult.data 中是对应的奇物 SimUniCurio
-        """
+        """获取屏幕上指定区域内的奇物位置;:return: MatchResult.data 为对应的奇物 SimUniCurio"""
         curio_list: list[MatchResult] = []
 
         for rect in rect_list:
@@ -156,12 +149,7 @@ class SimUniChooseCurio(SrOperation):
 
     @staticmethod
     def get_curio_by_priority(curio_list: list[SimUniCurio], config: SimUniChallengeConfig | None) -> int | None:
-        """
-        根据优先级选择对应的奇物
-        :param curio_list: 可选的奇物列表
-        :param config: 挑战配置
-        :return: 选择的下标
-        """
+        """根据优先级选择对应的奇物,返回选择的下标"""
         if config is None:
             return 0
 
@@ -223,9 +211,7 @@ class SimUniDropCurio(SrOperation):
     def __init__(self, ctx: SrContext, config: SimUniChallengeConfig | None = None,
                  skip_first_screen_check: bool = True):
         """
-        :param ctx: 上下文
-        :param config: 挑战配置(奇物优先级);None 用 ctx 的当前配置。
-            非 MCP 传参单元:此参数为运行时配置对象,仅限代码内调用
+        :param config: 挑战配置(奇物优先级);None 用 ctx 的当前配置——运行时配置对象,仅限代码内调用,非 MCP 传参单元
         :param skip_first_screen_check: 跳过首轮画面检查(调用方确信在丢弃页时提速)
         """
         SrOperation.__init__(self, ctx, op_name='%s %s' % (gt('模拟宇宙', 'game'), gt('丢弃奇物', 'game')))
@@ -291,12 +277,7 @@ class SimUniDropCurio(SrOperation):
         return []
 
     def _get_curio_pos_by_rect(self, screen: MatLike, rect_list: list[Rect]) -> list[MatchResult]:
-        """
-        获取屏幕上的奇物的位置
-        :param screen: 屏幕截图
-        :param rect_list: 指定区域
-        :return: MatchResult.data 中是对应的奇物 SimUniCurio
-        """
+        """获取屏幕上指定区域内的奇物位置;:return: MatchResult.data 为对应的奇物 SimUniCurio"""
         curio_list: list[MatchResult] = []
 
         for rect in rect_list:
@@ -332,12 +313,7 @@ class SimUniDropCurio(SrOperation):
 
     @staticmethod
     def get_curio_by_priority(curio_list: list[SimUniCurio], config: SimUniChallengeConfig | None) -> int | None:
-        """
-        根据优先级选择对应的奇物 要丢弃的应该是优先级最低的
-        :param curio_list: 可选的奇物列表
-        :param config: 挑战配置
-        :return: 选择的下标
-        """
+        """根据优先级选择对应的奇物(丢弃应选优先级最低的),返回选择的下标"""
         if config is None:
             return 0
 

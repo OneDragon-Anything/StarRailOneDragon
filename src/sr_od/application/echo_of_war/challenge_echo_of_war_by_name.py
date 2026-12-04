@@ -24,19 +24,12 @@ from sr_od.operations.sr_operation import SrOperation
 
 
 class ChallengeEchoOfWarByName(SrOperation):
-    """按关卡名或关卡 ID 挑战历战余响(周本)指定成功次数:回大世界 → 指南传送 →
-    挑战循环 → 收尾回大世界。
-    起点:任意可控画面(自行导航);终点:大世界(成功分支恒定落点);失败分支原样
-    透传、画面停原地交调用方处置。
-    配队不从参数传,固定取周本计划该关卡项(team_num=0 时沿用当前编队,日志显性
-    提示——当前编队可能是上个玩法残留,周本败场照扣开拓力);支援 'none' 翻译为
-    不用支援。运行日志打印计划配队与消耗预估/实际消耗供调用方向用户汇报。
-    副作用:消耗周本挑战次数与开拓力(30/次),真实不可逆;调用方发起前须向用户
-    说明并获同意。
-
-    :param ctx: 上下文
-    :param mission: 周本关卡中文名(如「坏灭的喜剧」,与关卡名互相包含即命中)或
-        关卡 ID(周本计划 mission_id,精确匹配);多命中/零命中抛 ValueError 带候选
+    """按关卡名或关卡 ID 挑战历战余响(周本)指定成功次数:回大世界 → 指南传送 → 挑战循环 → 收尾回大世界。
+    起点:任意可控画面(自行导航);终点:大世界(成功分支恒定落点);失败分支原样透传、画面停原地交调用方处置。
+    配队不从参数传,固定取周本计划该关卡项(team_num=0 时沿用当前编队,日志显性提示——当前编队可能是上个玩法残留,周本败场照扣开拓力);支援 'none' 翻译为不用支援。
+    运行日志打印计划配队与消耗预估/实际消耗供调用方向用户汇报。
+    副作用:消耗周本挑战次数与开拓力(30/次),真实不可逆;调用方发起前须向用户说明并获同意。
+    :param mission: 周本关卡中文名(如「坏灭的喜剧」,与关卡名互相包含即命中)或关卡 ID(周本计划 mission_id,精确匹配);多命中/零命中抛 ValueError 带候选
     :param plan_times: 计划成功次数,>=1
     """
 
@@ -71,12 +64,7 @@ class ChallengeEchoOfWarByName(SrOperation):
 
     @staticmethod
     def _resolve_mission(ctx: SrContext, mission: str) -> GuideMission:
-        """
-        解析关卡:ID 精确匹配优先,其次中文名互相包含匹配
-        :param ctx: 上下文
-        :param mission: 关卡名或关卡 ID(去空白后)
-        :return: 唯一命中的关卡
-        """
+        """解析关卡:ID 精确匹配优先,其次中文名互相包含匹配;mission 为关卡名或关卡 ID(去空白后),返回唯一命中的关卡"""
         war_list = get_war_mission_list(ctx.guide_data)
         exact = [m for m in war_list if m.unique_id == mission]
         if len(exact) == 1:
@@ -94,13 +82,7 @@ class ChallengeEchoOfWarByName(SrOperation):
     @staticmethod
     def _find_plan_item(ctx: SrContext,
                         mission_obj: GuideMission) -> TrailblazePowerPlanItem:
-        """
-        按关卡查周本计划项(计划是配队单一源;plan_list 全量补齐保证必存在,
-        缺失属配置异常态,显式报错不静默兜底)
-        :param ctx: 上下文
-        :param mission_obj: 已解析关卡
-        :return: 周本计划项
-        """
+        """按关卡查周本计划项(配队以周本计划为准;plan_list 全量补齐保证必存在,缺失属配置异常态,显式报错不静默兜底),返回周本计划项"""
         for plan in ctx.echo_of_war_config.plan_list:
             if plan.mission_id == mission_obj.unique_id:
                 return plan

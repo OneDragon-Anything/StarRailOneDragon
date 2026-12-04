@@ -274,39 +274,22 @@ class ExchangeShopBuyGoods(SrOperation):
     """按商品名在兑换商店购买指定数量。
     起点:商店页常驻商店任意 tab(或兑换弹窗重入);终点:商店页目标 tab 列表页。
     副作用:消耗星芒/余烬等兑换材料,不可逆;仅限用户明确授权的购买请求调用。
-
     结果状态:
-    - ``PURCHASED``:购买完成回列表页,data 带 ``goods``/``tab``/``bought``
-      (实际购买数量)/``unit_price``(单价)/``balance_left``(购买后余额)/
-      ``monthly_left``(期限限购商品的购买后剩余额度;不限量商品为 None);
-    失败分类(供编排分支的机器可读语义,``status`` 保持人读诊断句不变):
-    失败出口的 data 带 ``fail_status`` 与英文标识符口径的 ``goods``——
-    ``SOLD_OUT``=本期额度已尽(列表角标已售罄/弹窗横条已售罄)、
-    ``CARD_UNAVAILABLE``=卡面不可购(角标已达上限/未解锁)、
-    ``NOT_FOUND``=商品不在列表(到底未命中/首屏未命中/滚动上限)、
-    ``INSUFFICIENT_MATERIALS``=余额/额度不够换满(弹窗横条兑换材料不足/
-    余额预判/超月限预判);其余失败 data 无 ``fail_status`` = 非预期失败
-    (起点不在商店页/弹窗商品名不符/确认未生效/余额终验不符/画面未回
-    商店页等,编排方按中止处理)。
-    其余失败:起点不在商店页、商品标识符未注册、tab 切换失败、商品不在列表
-    (滚动到底未命中)、目标卡不可购(已售罄/已达上限/未解锁)、弹窗状态
-    横条(售罄/兑换材料不足)、数量超月限或超余额(不截断)、数量调不到
-    目标、确认未生效、余额差值终验不符、确认后画面未回商店页(此时购买
-    可能已完成,失败 data 带尽力读的余额供人工对账)。
+    - ``PURCHASED``:购买完成回列表页,data 带 ``goods``/``tab``/``bought``(实际购买数量)/``unit_price``(单价)/
+    ``balance_left``(购买后余额)/``monthly_left``(期限限购商品的购买后剩余额度;不限量商品为 None)。
+    失败出口 data 带 ``fail_status`` 与英文标识符的 ``goods``(``status`` 保持人读诊断句不变):
+    ``SOLD_OUT``=本期额度已尽、``CARD_UNAVAILABLE``=卡面不可购(已达上限/未解锁)、``NOT_FOUND``=商品不在列表、
+    ``INSUFFICIENT_MATERIALS``=余额/额度不够换满;其余失败 data 无 ``fail_status`` = 非预期失败,编排方按中止处理;
+    预算烧尽时购买可能已完成,失败 data 带尽力读的余额供人工对账。
     """
 
     def __init__(self, ctx: SrContext, goods: str, count: int | None = None,
                  tab: str | None = None, shop: str | None = None,
                  scroll_search: bool = True):
         """
-        :param ctx: 上下文
-        :param goods: 商品英文标识符,见类 docstring(未注册抛 ValueError)
-        :param count: 购买数量;``None`` = 拉满。**消耗参数:仅限用户明确授权的购买请求传入。**
-        :param tab: 目标 tab,``embers``=余烬兑换 / ``starlight``=星芒兑换 /
-            ``light_cone_manifest``=光锥呈现;``None`` = 按 :data:`_GOODS_META` 默认
-        :param shop: 目标子商店(exchange/stellar_convergence/contract);
-            ``None`` = 按 :data:`_GOODS_META` 默认
-        :param scroll_search: 商品不在首屏时是否滚动扫描(默认 True)
+        参数:goods=商品英文标识符(未注册抛 ValueError);count=购买数量,``None`` = 拉满——消耗参数,仅限用户明确授权的购买请求传入
+        tab=目标 tab(``embers``=余烬兑换 / ``starlight``=星芒兑换 / ``light_cone_manifest``=光锥呈现),``None`` = 按 _GOODS_META 默认
+        shop=目标子商店(exchange/stellar_convergence/contract),``None`` 同上;scroll_search=商品不在首屏时是否滚动扫描(默认 True)
         """
         meta = _GOODS_META.get(goods)
         if meta is None:
@@ -374,13 +357,8 @@ class ExchangeShopBuyGoods(SrOperation):
 
     @operation_node(name='准备商店', is_start_node=True)
     def setup_shop(self) -> OperationRoundResult:
-        """入口画面级判定,分发:目标子商店页 → 回顶扫描;弹窗 → 商品名核验后调数量。
-
-        画面不在预期集合直接失败(不做逐 area 试命中推断)。导航:
-        - exchange → ShopSwitchTabOp(目标 tab 选中态模板锚)
-        - stellar_convergence/contract → 左侧菜单入口点击 → until 页特征锚
-          (聚灵铸星=双 tab 词、协议=首卡商品名)
-        目标子商店已是当前页时跳过导航点击(幂等)。
+        """入口画面级判定分发:目标子商店页 → 回顶扫描;弹窗 → 商品名核验后调数量;已是当前页跳过导航点击(幂等)。
+        exchange 走 ShopSwitchTabOp(目标 tab 选中态模板锚),stellar_convergence/contract 走左侧菜单入口;画面不在预期集合直接失败。
         """
         screen = self.check_and_update_current_screen(screen_name_list=[
             _SHOP_SCREEN, _SC_SCREEN, _CT_SCREEN, _POPUP_SCREEN, _GIFT_SCREEN])
@@ -546,15 +524,8 @@ class ExchangeShopBuyGoods(SrOperation):
     @operation_node(name='调整数量', node_max_retry_times=40)
     def adjust_count(self) -> OperationRoundResult:
         """按 count 调整兑换数量,完成时记录实际数量与单价,进入确认。
-
-        count=None:点「拉满」一键到滑条上限(期限商品=月限剩余,不限量商品
-        受余额截断),两轮读数同值判到顶(余额/月限只够 1 张时 current==1 也
-        是终态,不能用 >1 判生效);count=N:先做月限与余额预判(超限 fail 不
-        截断),再读当前数量 c,c<N 点「+」,c==N 记 bought 进确认,c>N 点「-」
-        (弹窗默认 1,理论上 c<=N 恒成立,减号分支为兜底)。数量读取带价格
-        互推兜底:单价确立后,数量 OCR 噪声轮由「价格整除单价」反推。
-
-        礼包确认形态(协议商店,无数量滑条):数量恒 1,打开即视为 COUNT_READY。
+        count=None 点「拉满」到滑条上限,两轮读数同值判到顶(余额/月限只够 1 张时 current==1 也是终态,不能用 >1 判生效);
+        count=N 先做月限与余额预判(超限不截断)再逐步调整,数量读取带「价格整除单价」反推兜底;礼包确认形态(协议商店无滑条)数量恒 1,打开即视为 COUNT_READY。
         """
         if self._popup_is_gift:
             if not self._gift_popup_visible():
@@ -695,12 +666,8 @@ class ExchangeShopBuyGoods(SrOperation):
     @node_from(from_name='确认购买', status='CONFIRMED')
     @operation_node(name='后购收尾', node_max_retry_times=60)
     def post_confirm(self) -> OperationRoundResult:
-        """确认生效后的画面收敛:识别回商店页即终验,其余画面一律点右上角。
-
-        后购画面不可枚举(4星光锥全屏展示动画/获得物品弹窗/过渡帧),共性 =
-        右上角为跳过键或「点击空白处关闭」可关区,点 _SKIP_POS 一笔通吃;
-        点击严格放在画面识别为非商店页之后,不做盲点。预算烧尽时购买可能
-        已完成,失败信息带尽力读的余额供人工对账。
+        """确认生效后的画面收敛:识别回商店页即终验,其余画面一律点右上角(后购画面不可枚举,右上角为跳过键或「点击空白处关闭」可关区)。
+        点击严格放在画面识别为非商店页之后,不做盲点;预算烧尽时购买可能已完成,失败信息带尽力读的余额供人工对账。
         """
         self._post_rounds += 1
         if self.check_and_update_current_screen(
@@ -830,10 +797,7 @@ class ExchangeShopBuyGoods(SrOperation):
 
     def _top_row_visible(self) -> bool:
         """列表顶行(吸附后标准首行)是否有商品名:回顶判定辅助。
-
-        顶行卡顶恒定(吸附列表顶部=tab 栏下方),商品名中心 = 卡顶+
-        _NAME_OFFSET_FROM_TOP → 顶行名字带固定;顶行不可见说明列表未到顶
-        (顶部截断态)或拖拽无效。
+        顶行卡顶恒定(吸附列表顶部=tab 栏下方),顶行不可见说明列表未到顶(顶部截断态)或拖拽无效。
         """
         area = self.ctx.screen_loader.get_area(self._shop_screen, _AREA_LIST_REGION)
         y_center = area.rect.y1 + _NAME_OFFSET_FROM_TOP

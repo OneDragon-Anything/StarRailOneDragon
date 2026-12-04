@@ -1,8 +1,6 @@
-"""替换屏候选单屏扫描 op(「筛选 → 逐件看词缀 → 人定 → 替换」流程的取数端):
-对当前视口的替换列表逐卡点选、读词缀详情,产出候选档案 JSON;单屏语义,
-只扫当前视口,翻页续扫由调用方滚动后再调,bottom_reached 告知是否还有下一屏。
-前置:已在替换屏 + 部位正确 + 静态排序(「遗器建议排序」动态重排态下点选→读取
-会漂移,入口显式失败)。只改列表选中态,不触卸下/替换/重掷。
+"""替换屏候选单屏扫描 op(「筛选 → 逐件看词缀 → 人定 → 替换」流程的取数端):对当前视口的替换列表逐卡点选、读词缀详情,产出候选档案 JSON。
+单屏语义,只扫当前视口,翻页续扫由调用方滚动后再调,bottom_reached 告知是否还有下一屏。
+前置:已在替换屏 + 部位正确 + 静态排序(「遗器建议排序」动态重排态下点选→读取会漂移,入口显式失败);只改列表选中态,不触卸下/替换/重掷。
 """
 
 import json
@@ -35,22 +33,17 @@ _BOTTOM_ROW_SPLIT_PX: int = 100
 class ScanRelicCandidatesOp(SrOperation):
     """扫描当前视口的替换列表候选,产出逐卡词缀档案(JSON,经 data 返回)。
     起点:遗器-替换列表(部位筛选正确);终点:原画面(纯读数,列表位置不变)。
-
     结果状态:SCANNED(data = ``{"pos", "candidates", "bottom_reached"}``;
-    candidates 元素 = ``{cell, piece, set, pos_cn, level, owner, main, subs,
-    times_confirmed}``,times_confirmed = 该卡全部副词条次数均已确证——
-    有未确证行(角标数字 OCR 失败)时为 False,供约束判定与人审复核)。
-    失败:不在替换界面 / 部位不符 / 角色核对失败 / 建议排序动态重排态 /
-    列表识别为空。
+    candidates 元素 = ``{cell, piece, set, pos_cn, level, owner, main, subs, times_confirmed}``)。
+    times_confirmed = 该卡全部副词条次数均已确证——有未确证行(角标数字 OCR 失败)时为 False,供约束判定与人审复核。
+    失败:不在替换界面 / 部位不符 / 角色核对失败 / 建议排序动态重排态 / 列表识别为空。
     """
 
     def __init__(self, ctx: SrContext, pos: int,
                  expected_character: str | None = None):
         """
-        :param pos: 部位号 1-6(1=头部 2=手部 3=躯干 4=脚部 5=位面球
-            6=连结绳,与 SrRelicPieceDef.pos 同坐标系)。
-        :param expected_character: 目标角色中文名(替换界面「命途/角色名」核对;
-            None = 跳过核对)。
+        :param pos: 部位号 1-6(1=头部 2=手部 3=躯干 4=脚部 5=位面球 6=连结绳,与 SrRelicPieceDef.pos 同坐标系)
+        :param expected_character: 目标角色中文名(替换界面「命途/角色名」核对;None = 跳过核对)
         """
         if pos not in (1, 2, 3, 4, 5, 6):
             raise ValueError(f'部位 pos={pos} 超出 1-6')

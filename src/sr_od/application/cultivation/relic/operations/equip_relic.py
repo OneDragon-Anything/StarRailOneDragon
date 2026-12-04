@@ -1,8 +1,7 @@
-"""遗器位 → 替换遗器 operation(为当前角色装备指定单件名遗器;与
-EquipLightConeOp 同构,定位算法见 relic_list_recognizer)。着装页点目标
-遗器位直达该部位替换界面(部位筛选已锁定);卡片无件名,定位走部位先验
-整屏识别按常量表名直配。重进列表先关「遗器建议排序」转静态——动态重排
-下「识别→点击」间隔超 2 秒即落空。⚠️ 装备即时生效且可能从他人身上换下,调用方须确认目标正确。
+"""遗器位 → 替换遗器 operation(为当前角色装备指定单件名遗器;与 EquipLightConeOp 同构,定位算法见 relic_list_recognizer)。
+着装页点目标遗器位直达该部位替换界面(部位筛选已锁定);卡片无件名,定位走部位先验整屏识别按常量表名直配。
+重进列表先关「遗器建议排序」转静态——动态重排下「识别→点击」间隔超 2 秒即落空。
+⚠️ 装备即时生效且可能从他人身上换下,调用方须确认目标正确。
 """
 
 
@@ -74,31 +73,18 @@ def _filter_candidates(matched: list[dict], allow_take_over: bool,
 
 class EquipRelicOp(SrOperation):
     """为当前角色装备指定遗器(按单件名定位套装与部位)。
-    起点:遗器-替换列表(部位筛选正确);终点:遗器着装页(目标件已装备,
-    套装效果读区含目标套装名核对)。
-
-    结果状态:ALREADY_EQUIPPED(已装备,幂等成功)/ RELIC_EQUIPPED(替换完成,
-    着装页套装效果读区含目标套装名核对)。
-    失败:PIECE_NOT_FOUND(件名不在常量表)/ 列表扫完未找到(未拥有或识别失败)。
-    装备语义(与光锥同):遗器装备 = 交换——目标件在他人身上时,对方拿到
-    当前角色脱下的件,不产生空手。默认 allow_take_over=False 不主动动他人
-    装备(候选只取无主件+弹框一律取消),True 才允许交换。
+    起点:遗器-替换列表(部位筛选正确);终点:遗器着装页(目标件已装备,套装效果读区含目标套装名核对)。
+    结果状态:ALREADY_EQUIPPED(已装备,幂等成功)/ RELIC_EQUIPPED(替换完成)。失败:PIECE_NOT_FOUND(件名不在常量表)/ 列表扫完未找到(未拥有或识别失败)。
+    装备语义(与光锥同):遗器装备 = 交换——目标件在他人身上时,对方拿到当前角色脱下的件,不产生空手。
+    默认 allow_take_over=False 不主动动他人装备(候选只取无主件+弹框一律取消),True 才允许交换。
     """
 
     def __init__(self, ctx: SrContext, piece_name: str, expected_character: str | None = None,
                  allow_take_over: bool = False):
         """
-        :param ctx: 上下文
-        :param piece_name: 遗器单件名(如「先驱的绝热围壳」;套装+部位唯一确定,
-        同套装同部位的多件副本任意一件均满足)
-        :param expected_character: 目标角色中文名(替换界面标题下「命途/角色名」
-        核对,防在错误角色上换装;None = 跳过核对)。角色名经 OCR fuzzy 比对,
-        OCR 误读(如「布洛妮娅」读缺字)不判失败,仅明显不同才判。
-        :param allow_take_over: 是否允许占用他人装备中的件(遗器装备与光锥同为
-        交换机制,对方拿到当前角色脱下的件,不产生空手)。False(默认)=候选
-        只取无主件,误点被穿着件时弹框一律取消;True=被穿着件也作为候选
-        (仍无主件优先),弹框点确认完成交换。True 前调用方必须向用户确认
-        ——交换会改变对方配装。
+        :param piece_name: 遗器单件名(如「先驱的绝热围壳」;套装+部位唯一确定,同套装同部位的多件副本任意一件均满足)
+        :param expected_character: 目标角色中文名(替换界面「命途/角色名」核对,防在错误角色上换装;None = 跳过核对)。OCR fuzzy 比对,OCR 误读不判失败,仅明显不同才判
+        :param allow_take_over: 是否允许占用他人装备中的件;False(默认)候选只取无主件、误点被穿着件弹框一律取消;True 前调用方必须向用户确认——交换会改变对方配装
         """
         piece_def = PIECE_TO_SET.get(piece_name)
         if piece_def is None:

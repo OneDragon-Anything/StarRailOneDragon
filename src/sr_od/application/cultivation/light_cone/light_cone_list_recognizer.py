@@ -1,7 +1,6 @@
-"""光锥替换列表画面识别器:分层定位 + 分层识别(自含实现,不跨域共用),在 analyze_screen
-精准命中「光锥-替换」后调用。定位层 = 每卡「等级N」文本锚点 + 轮廓补充 + 网格补全;
-身份层 = masked 模板匹配(模板正源 light_cone_tpl_store.card_faces);占用者 = 角标区
-角色头像 SIFT 匹配。卡片上无装备名称文本,定位与装备某件走 EquipLightConeOp。
+"""光锥替换列表画面识别器:分层定位 + 分层识别(自含实现,不跨域共用),在 analyze_screen 精准命中「光锥-替换」后调用。
+定位层 = 每卡「等级N」锚点+轮廓补充+网格补全;身份层 = masked 模板匹配(模板正源 light_cone_tpl_store.card_faces);占用者 = 角标区头像 SIFT 匹配。
+卡片上无装备名称文本,定位与装备某件走 EquipLightConeOp。
 并发安全:recognize 纯读,模板预处理缓存只读懒加载(幂等)。
 """
 from __future__ import annotations
@@ -387,16 +386,9 @@ def detect_card_rects_contours(screen_gray: np.ndarray, list_rect: Rect) -> list
 
 def detect_card_anchors(ocr_results: list, list_rect: Rect,
                         col_centers: list[float]) -> list[Rect]:
-    """从全图 OCR 结果提取光锥卡「等级N」文本锚点,按网格刚性拓扑换算卡矩形。
-    行列解耦:锚点 cx 随文本长度漂移不可信,列位置吸附固定列中心先验,行位置取同行
-    锚点 cy 聚类众数。网格插补只在证实行带之间补,不向最高行带之上/最低行带之下外推;
-    补位 ≠ 出卡(组末行常不满,无条件补位会把空格补成卡),补位候选单列返回,由调用方
-    按轮廓/内容证据取舍(见 _keep_evidenced_interps)。
-    :param ocr_results: 全图 OCR 结果列表(OcrMatchResult,含 .data/.rect)
-    :param list_rect: 列表区(锚点须落在其内,排除右侧详情面板等)
-    :param col_centers: 固定列中心 x 列表(9 列,由列表区 rect 按实测列距推导)
-    :return: (锚点证据卡矩形清单, 网格补位候选清单),各自按 (行, 列) 排序;光锥卡
-        139×155、卡底 = 锚点行带 cy+12。
+    """从全图 OCR 结果(元素 OcrMatchResult,含 .data/.rect)提取光锥卡「等级N」文本锚点换算卡矩形;锚点 cx 随文本长度漂移不可信,列位置吸附固定列中心先验,行取同行锚点 cy 聚类众数。
+    网格插补只在证实行带之间补、不外推;补位 ≠ 出卡(组末行常不满),补位候选单列返回,由调用方按轮廓/内容证据取舍(见 _keep_evidenced_interps)。
+    :param list_rect: 列表区(锚点须落在其内);col_centers: 固定列中心 x(9 列)。:return: (证据卡矩形, 补位候选)各自按 (行, 列) 排序;光锥卡 139×155、卡底 = 锚点行带 cy+12
     """
     # 1. 收集锚点 (cx, cy)
     anchors = []
@@ -505,14 +497,9 @@ def _inliers_at_scale(kp_z: list, des_z: np.ndarray | None,
 def match_owner(screen_rgb: np.ndarray, badge_rect: Rect,
                 min_inliers: int = OWNER_MATCH_MIN_INLIERS,
                 *, ctx: SrContext) -> tuple[str | None, int]:
-    """识别角标区的占用角色,返回 (中文角色名, 最高内点数)。
-    :param screen_rgb: 整屏截图(RGB)
-    :param badge_rect: 角标检测区(调用方按所在界面的角标偏移换算;窗须完整含角标圆,
-        内部自动扩边吸收定位偏差)
-    :param min_inliers: RANSAC 内点数判定阈
-    :param ctx: 模板特征 / 直方图读 ctx 级 store(light_cone_tpl_store,懒构建)
-    :return: 任一道判定不过返回 (None, 最高内点数)——未装备 / 角标角色不在模板库 /
-        证据歧义,不猜测;中文映射缺失的角色兜底返回模板英文 id。
+    """识别角标区的占用角色,返回 (中文角色名, 最高内点数);screen_rgb 整屏截图(RGB),badge_rect 角标检测区(调用方按所在界面角标偏移换算)。
+    badge_rect 窗须完整含角标圆,内部自动扩边吸收定位偏差;任一道判定不过返回 (None, 最高内点数)——未装备 / 角标角色不在模板库 / 证据歧义,不猜测。
+    中文映射缺失的角色兜底返回模板英文 id。
     """
     x1 = max(0, badge_rect.x1 - _ZONE_PAD)
     y1 = max(0, badge_rect.y1 - _ZONE_PAD)

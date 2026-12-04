@@ -1,8 +1,7 @@
 """无名客的荣勋(大月卡)购买 op:导航到无名勋礼主面板购买入口,可选点「解锁无名客的荣勋」打开付款弹窗;终点态供调用方转告用户扫码完成真实支付。
 消耗门:open_pay=False(默认)止步购买入口零消耗;open_pay=True = 发起购买,调用方须先确认购买意愿;bot 永不代付,不触碰「确认放弃本次支付?」以外的任何支付确认控件。
-交互事实(建档见 docs/game/screens/无名勋礼.md):周期首进先落推广页,点「开启无名勋礼」是查看/继续语义不付费,经「等级加速弹窗」(点弹窗内提示位关闭,点外部无效)到主面板;
-未购买态判据 =「解锁立即获得」提示条(已购买态按钮仍在但提示条消失);点解锁按钮先落购买档位页两档价格卡,点荣勋档 ¥68 → 扫码支付弹窗;
-弹窗渠道为并排 tab(默认支付宝),当前渠道以二维码下方标注判;二维码有时效,过期态中央刷新按钮重出码;支付完成落「获得物品:星琼×680」弹窗(点空白关闭)。
+交互事实(建档见 docs/game/screens/无名勋礼.md):周期首进先落推广页,点「开启无名勋礼」是查看/继续语义不付费,经「等级加速弹窗」(点弹窗内提示位关闭)到主面板;
+未购买态判据 =「解锁立即获得」提示条;点荣勋档 ¥68 → 扫码支付弹窗,渠道为并排 tab(默认支付宝),二维码有时效,过期态中央刷新按钮重出码。
 """
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -33,26 +32,19 @@ def _area_hit(ctx: SrContext, screen, screen_name: str, area_name: str) -> bool:
 
 class BuyNamelessHonorPassOp(SrOperation):
     """导航到无名勋礼(大月卡)购买入口,可选点击购买打开付款弹窗摆付款码。
-    起点:任意可控画面;终点:主面板购买入口可见(open_pay=False)/付款弹窗
-    已打开且渠道就绪(open_pay=True,等用户扫码)。
-    副作用:open_pay=True 语义为发起购买(真实支付由用户扫码完成,bot 不代付);
-    False 为零消耗浏览。
-
+    起点:任意可控画面;终点:主面板购买入口可见(open_pay=False)/付款弹窗已打开且渠道就绪(open_pay=True,等用户扫码)。
+    副作用:open_pay=True 语义为发起购买(真实支付由用户扫码完成,bot 不代付);False 为零消耗浏览。
     结果状态:
     - ``AT_ENTRY``:已到主面板且未购买态购买入口可见(open_pay=False,零消耗);
-    - ``PAY_OPENED``:付款弹窗已打开且渠道就绪(open_pay=True),
-      等用户扫码付款;
-    失败:菜单/无名勋礼导航失败、周期首进退出链异常、未购买态入口缺失
-    (可能本期已解锁付费轨)、付款弹窗渠道按钮异常。
+    - ``PAY_OPENED``:付款弹窗已打开且渠道就绪(open_pay=True),等用户扫码付款;
+    失败:菜单/无名勋礼导航失败、周期首进退出链异常、未购买态入口缺失(可能本期已解锁付费轨)、付款弹窗渠道按钮异常。
     """
 
     def __init__(self, ctx: SrContext, open_pay: bool = False,
                  pay_channel: str = PAY_CHANNEL_ALIPAY):
         """
-        :param ctx: 上下文
         :param open_pay: 是否点击购买(True = 发起购买,摆付款码给用户)
-        :param pay_channel: 支付渠道(PAY_CHANNEL_ALIPAY / PAY_CHANNEL_WECHAT),
-            仅 open_pay=True 时生效;默认支付宝(与商店支付弹窗同构假设)
+        :param pay_channel: 支付渠道(PAY_CHANNEL_ALIPAY / PAY_CHANNEL_WECHAT),仅 open_pay=True 时生效;默认支付宝(与商店支付弹窗同构假设)
         """
         if pay_channel not in _PAY_CHANNELS:
             raise ValueError(f'不支持的支付渠道: {pay_channel},可选 {_PAY_CHANNELS}')

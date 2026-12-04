@@ -1,7 +1,7 @@
 """列车补给凭证(小月卡)充值 op:导航到凭证详情页,可选打开扫码支付弹窗摆付款码;终点态供调用方转告用户扫码完成真实支付。
 消耗门:open_qr=False(默认)止步详情页,零消耗;open_qr=True = 发起购买,调用方须先向用户确认购买意愿。
 bot 永不代付:不触碰「确认放弃本次支付?」以外的任何支付确认控件。
-交互事实(画面建档见 docs/game/screens/store.md):菜单点「商店」有较长开屏过场,核对到店按宽等待轮询;详情页点「购买/续订 ¥30.00」直接弹扫码支付(无中间确认步)。
+交互事实(建档见 docs/game/screens/store.md):菜单点「商店」有较长开屏过场;详情页点「购买/续订 ¥30.00」直接弹扫码支付(无中间确认步)。
 扫码弹窗默认支付宝码,「其他支付方式」切微信(两按钮同槽位互斥);月卡生效 ≥179 天时游戏禁购,按钮可能不出现 → 显式失败。
 """
 
@@ -33,26 +33,19 @@ def _area_hit(ctx: SrContext, screen, screen_name: str, area_name: str) -> bool:
 
 class BuyExpressSupplyPassOp(SrOperation):
     """导航到列车补给凭证(小月卡)详情页,可选打开扫码支付弹窗摆付款码。
-    起点:任意可控画面;终点:凭证详情页(open_qr=False)/扫码支付弹窗已
-    打开且渠道就绪(open_qr=True,等用户扫码)。
-    副作用:open_qr=True 语义为发起购买(真实支付由用户扫码完成,bot 不代付);
-    False 为零消耗浏览。
-
+    起点:任意可控画面;终点:凭证详情页(open_qr=False)/扫码支付弹窗已打开且渠道就绪(open_qr=True,等用户扫码)。
+    副作用:open_qr=True 语义为发起购买(真实支付由用户扫码完成,bot 不代付);False 为零消耗浏览。
     结果状态:
     - ``ON_PAGE``:已到详情页(open_qr=False,零消耗);
-    - ``QR_OPENED``:扫码支付弹窗已打开且渠道就绪(open_qr=True),
-      等用户扫码付款;
-    失败:菜单/商店导航失败、商店内找不到凭证入口、购买按钮缺失
-    (可能生效 ≥179 天禁购)、扫码弹窗渠道按钮异常。
+    - ``QR_OPENED``:扫码支付弹窗已打开且渠道就绪(open_qr=True),等用户扫码付款;
+    失败:菜单/商店导航失败、商店内找不到凭证入口、购买按钮缺失(可能生效 ≥179 天禁购)、扫码弹窗渠道按钮异常。
     """
 
     def __init__(self, ctx: SrContext, open_qr: bool = False,
                  pay_channel: str = PAY_CHANNEL_ALIPAY):
         """
-        :param ctx: 上下文
         :param open_qr: 是否打开扫码支付弹窗(True = 发起购买,摆付款码给用户)
-        :param pay_channel: 支付渠道(PAY_CHANNEL_ALIPAY / PAY_CHANNEL_WECHAT),
-            仅 open_qr=True 时生效;默认支付宝(游戏默认渠道)
+        :param pay_channel: 支付渠道(PAY_CHANNEL_ALIPAY / PAY_CHANNEL_WECHAT),仅 open_qr=True 时生效;默认支付宝(游戏默认渠道)
         """
         if pay_channel not in _PAY_CHANNELS:
             raise ValueError(f'不支持的支付渠道: {pay_channel},可选 {_PAY_CHANNELS}')

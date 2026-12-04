@@ -492,24 +492,12 @@ class LargeMapRecorder(SrApplication):
         self.col += 1
 
     def fix_all_after_map_record(self, region: Region, dx: int, dy: int):
-        """
-        大地图重新绘制后 修改对应的文件
-        :param region: 区域
-        :param dx: 新地图与旧地图的偏移量
-        :param dy: 新地图与旧地图的偏移量
-        :return:
-        """
+        """大地图重新绘制后,修改对应的文件;dx/dy = 新地图与旧地图的偏移量"""
         self.fix_world_patrol_route_after_map_record(region, dx, dy)
         self.fix_sim_uni_route_after_map_record(region, dx, dy)
 
     def fix_world_patrol_route_after_map_record(self, region: Region, dx: int, dy: int):
-        """
-        大地图重新绘制后 修改对应的路线
-        :param region: 区域
-        :param dx: 新地图与旧地图的偏移量
-        :param dy: 新地图与旧地图的偏移量
-        :return:
-        """
+        """大地图重新绘制后,修改对应的路线;dx/dy = 新地图与旧地图的偏移量"""
 
         to_fix_op = [
             operation_const.OP_MOVE,
@@ -539,13 +527,7 @@ class LargeMapRecorder(SrApplication):
                 route.save()
 
     def fix_sim_uni_route_after_map_record(self, region: Region, dx: int, dy: int):
-        """
-        大地图重新绘制后 修改模拟宇宙对应的路线
-        :param region: 区域
-        :param dx: 新地图与旧地图的偏移量
-        :param dy: 新地图与旧地图的偏移量
-        :return:
-        """
+        """大地图重新绘制后,修改模拟宇宙对应的路线;dx/dy = 新地图与旧地图的偏移量"""
 
         to_fix_op = [
             operation_const.OP_MOVE,
