@@ -247,7 +247,7 @@ class DecisionRecord:
     load_seq: int                 # 全局加载序(0 基;FIFO 分配与去重稳定基准)
     dtag: str                     # <strategy_id>:<dseq>,动作级 join 键
     strategy_id: str
-    entry: str                    # 决策入口名(15 闭集,ENTRY_SCREEN_MAP 键)
+    entry: str                    # 决策入口名(闭集,ENTRY_SCREEN_MAP 键)
     #: 决策帧节点 {plane, round_num, kind}(gs.node 现读);None = null 帧,
     #: 不入章级挂载,计数进局头「未归属」(render-assembly §3)
     node: dict[str, Any] | None
@@ -487,7 +487,7 @@ _ALL_ENTRY_KEYS: frozenset[str] = frozenset(
     for key in spec.entry_fields)
 
 
-#: 决策入口 → 渲染章键(策略遥测迭代 render-assembly §2,15 行闭集直译;
+#: 决策入口 → 渲染章键(键集 = 策略器全部决策入口名,闭集;
 #: 章键 = 注册表现名,注册表缺失/更名时以注册表为准修正本表)。适用集
 #: 分两路:动作 op 自写回执的入口走动作级 dtag join(见 _ACTION_JOIN_ENTRIES),
 #: 其余 4 个选择族入口(巨星、伙伴、命运卜者、祈愿试炼)不产回执、走章级
