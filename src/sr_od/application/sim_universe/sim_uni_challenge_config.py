@@ -96,10 +96,7 @@ class SimUniChallengeConfig(YamlConfig):
 
     @property
     def curio_priority(self) -> List[str]:
-        """
-        楼层优先级
-        :return:
-        """
+        """奇物优先级"""
         return self.get('curio_priority', [])
 
     @curio_priority.setter

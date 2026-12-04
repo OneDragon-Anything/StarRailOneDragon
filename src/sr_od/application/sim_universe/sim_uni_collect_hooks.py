@@ -1,15 +1,7 @@
 """模拟宇宙 采集钩子(临时,采证后整段删除本文件 + 两处调用 + 对应 import,不留开关/参数)。
-
-背景(2026-08-27 游戏 run 48 实证):昨天游戏版本更新后,模拟宇宙 app 内
-①「选择祝福」三轮识别到祝福=[](祝福卡未渲染完就 OCR?无现场帧无法定位);
-②「向下一层移动」未找到下一层入口。
-本文件给上述两个失败分支各埋一个采集钩子:失败时存现场截图(bot 不停),下个实机 run 自动留证。
-
-手法约定(SR 项目口径):
-- 无条件触发:只在识别失败分支内调用,不加任何开关/配置;
-- 内容哈希去重:按缩略灰度图哈希去重(简版 cw_shot_unique 手法,cw_observe.py 在禁触碰清单,故此处独立实现);
-- 前置门(reader 锚点):画面态锚点不命中时「空读」是伪信号,直接跳过不存样本(runtime-iteration 随机态钩子分流判据);
-- best-effort:钩子任何异常都不阻塞识别/对局。
+失败时存现场截图(bot 不停),下个实机 run 自动留证。
+手法约定:无条件触发,只在识别失败分支内调用;内容按缩略灰度图哈希去重;
+画面态锚点不命中时空读是伪信号,直接跳过不存样本;钩子任何异常都不阻塞识别/对局。
 """
 import hashlib
 from pathlib import Path
@@ -52,20 +44,14 @@ def collect_bless_empty(ctx: SrContext, screen: MatLike, retry_times: int) -> No
     :param screen: 当前游戏截图(RGB)
     :param retry_times: 节点重试次数(轮次上下文,进文件名便于区分同一次 op 内第几轮)
     """
-    # 无前置门(2026-08-31 实证修正):曾用 in_sim_uni_choose_bless(title OCR)
-    # 作前置门,但暗转场/暗主题下 title 与卡片一起 OCR 失效——真信号恰好被
-    # 门挡掉,两天零留证。调用点已在 choose() 空列表分支内,分支本身即天然锚
-    # (同 collect_next_floor_miss 的「调用点即锚」模式);过渡帧伪信号由哈希去重兜底。
+    # 无前置门:调用点已在 choose() 空列表分支内,分支本身即天然锚
+    # 过渡帧伪信号由哈希去重兜底
     _shot_unique(screen, f'bless_empty_retry{retry_times}')
 
 
 def collect_level_type_fail(screen: MatLike, retry_times: int) -> None:
     """采集钩子③:「识别楼层类型」返回 None 时存现场截图。
-
-    2026-08-31 实证:祝福 FAIL 后流程带病推进,新楼层识别连续失败
-    (匹配楼层类型失败 ×4),现场帧缺失。调用点在 _check_level_type 的
-    level_type=None 分支内,分支本身即天然锚。
-
+    调用点在 _check_level_type 的 level_type=None 分支内,分支本身即天然锚。
     :param screen: 当前游戏截图(RGB)
     :param retry_times: 节点重试次数(轮次上下文)
     """
