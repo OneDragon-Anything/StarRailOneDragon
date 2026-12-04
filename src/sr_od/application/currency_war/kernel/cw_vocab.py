@@ -332,7 +332,11 @@ SELL_BENCH_ORPHAN_REASONS: frozenset[str] = frozenset({
 
 @dataclass
 class CwActionLevelUpParam:
-    cost: int        # 本次「购买经验」单击花金(一次点击 = +XP_PER_BUY 经验,非整级;凑够门槛才升级)
+    cost: int | None = None
+    # 本次「购买经验」单击花金(一次点击 = +XP_PER_BUY 经验,非整级;凑够门槛才升级)。
+    # 可省:None = 动作 op 取对局状态现算的单击价(上报写进对局状态的金币数按
+    # cost × clicks 直写,调用方照旧帧手填的价会在下一帧制造假失配);bot 路径
+    # 照传;op 内断言 cost >= 0。
     clicks: int = 1
     # 本动作携带的购买击数(整批发出形态;正本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §5 BuyCard 行
     # 单帧原子:判据同帧重评后一次发整批,实付上界 = 发射时授权值)。
@@ -347,6 +351,12 @@ class CwActionLevelUpParam:
     # CwActionSellBenchParam.income「记录不是指令」形态。
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionLevelUpParam:
+        """dict → 动作实例(MCP run_operation JSON 通道;共享形态单一源 =
+        cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
 
 
 # (CwActionDeployMoveParam 已随部署统一批戊批纳入统一管理删除:统一拖动 = CwActionMoveUnitParam 承载全部 bench→board/换位交互——unified-deploy-order §2.7/§4; 执行 op/report/registry 同批退役)
@@ -568,6 +578,27 @@ Action = (CwActionBuyCardParam | CwActionSellBenchParam | CwActionLevelUpParam |
 #   取值时机 = 生成期快照(动作发出点从备战观察/状态容器槽位表现读;同一 visit
 #   内 tracked 账随动,槽位跨动作组恒稳——置 None 不移位坐标系);
 
+def _points_from_json(raw: object) -> tuple[tuple[int, int], ...]:
+    """JSON 形态的坐标点列表 → 整数对元组(动作参数 JSON 通道;拾晶矿 ``points`` 用)。
+
+    合法形态 = 二维列表,每个点 ``[x, y]`` 两个整数(1080p 画面坐标);bool 不算
+    整数。转不成 → ValueError,文案带可用值(调用方照着改)。
+    """
+    if not isinstance(raw, (list, tuple)):
+        raise ValueError(
+            f'points 必须是坐标点列表,如 [[1300, 400], [1450, 430]];收到 {raw!r}')
+    out: list[tuple[int, int]] = []
+    for i, pt in enumerate(raw, start=1):
+        ok = (isinstance(pt, (list, tuple)) and len(pt) == 2
+              and all(isinstance(v, int) and not isinstance(v, bool) for v in pt))
+        if not ok:
+            raise ValueError(
+                f'points 第 {i} 项必须是 [x, y] 两个整数(1080p 画面坐标),'
+                f'如 [1300, 400];收到 {pt!r}')
+        out.append((int(pt[0]), int(pt[1])))
+    return tuple(out)
+
+
 @dataclass
 class CwActionCollectOreParam:
     """点晶矿(R4 坐标参数化机械动作:载荷 = 有序晶矿坐标点击列表)。
@@ -580,6 +611,14 @@ class CwActionCollectOreParam:
     points: tuple[tuple[int, int], ...] = ()
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionCollectOreParam:
+        """dict → 动作实例(MCP run_operation JSON 通道;共享形态单一源 =
+        cw_vocab.action_param_from_dict);``points`` 的每个点从列表转成整数对,
+        转不成抛带可用值的 ValueError。"""
+        return action_param_from_dict(
+            cls, {**d, 'points': _points_from_json(d.get('points', ()))})
 
 
 @dataclass
@@ -1105,6 +1144,12 @@ class CwActionStartBattleParam:
     裁决(弹窗处理归独立弹窗 op)。"""
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionStartBattleParam:
+        """dict → 动作实例(MCP run_operation JSON 通道;共享形态单一源 =
+        cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
 
 
 @dataclass
