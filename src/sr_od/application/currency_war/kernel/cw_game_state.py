@@ -851,6 +851,77 @@ def _rows_unit_key(u: Any) -> tuple[str, int, tuple[str, ...]]:
             tuple(sorted(str(e) for e in (getattr(u, 'equips', None) or []))))
 
 
+def _unknown_slot_anchors(field_name: str, view: Any) -> list[tuple[str, int]]:
+    """备战席 / 上阵视图里未知格的位置(别的字段、类型不对或没有未知格 = 空表)。
+    [索引定义] 元素 = (域, 槽号),域取 'bench' / 'front' / 'back',槽号 = 该域 1 基物理槽号(= 表下标 + 1)。"""
+    if field_name == 'bench' and isinstance(view, BenchView):
+        return [('bench', i + 1) for i, s in enumerate(view.slots)
+                if bench_slot_is_unknown(s)]
+    if field_name == 'deployed' and isinstance(view, DeployedView):
+        return [(row, i + 1)
+                for row, sub in (('front', view.front_slots),
+                                 ('back', view.back_slots))
+                for i, u in enumerate(sub or []) if unit_is_unknown(u)]
+    return []
+
+
+def _fill_unknown_slots(field_name: str, logic: Any, observed: Any) -> Any:
+    """观察视图里的未知格换成推算值同一格的内容:只给失配比对用的副本,不写回;
+    推算值类型不对或够不着的格子原样留着。"""
+    if field_name == 'bench' and isinstance(logic, BenchView) \
+            and isinstance(observed, BenchView):
+        return BenchView(
+            slots=[logic.slots[i] if (bench_slot_is_unknown(s)
+                                      and i < len(logic.slots)) else s
+                   for i, s in enumerate(observed.slots)],
+            capacity=observed.capacity)
+    if field_name == 'deployed' and isinstance(logic, DeployedView) \
+            and isinstance(observed, DeployedView):
+        def _row(logic_sub, obs_sub):
+            return [logic_sub[i] if (unit_is_unknown(u)
+                                     and i < len(logic_sub or [])) else u
+                    for i, u in enumerate(obs_sub or [])]
+
+        return DeployedView(
+            front_slots=_row(logic.front_slots, observed.front_slots),
+            back_slots=_row(logic.back_slots, observed.back_slots))
+    return observed
+
+
+def _slot_brief(slot: Any) -> str:
+    """一格的简写(逐格差异日志用):空 / 未知 / 名字★星级;备战席物品写件名。"""
+    if slot is None or (isinstance(slot, BenchSlot) and slot.kind == 'empty'):
+        return '空'
+    if isinstance(slot, BenchSlot):
+        if bench_slot_is_unknown(slot):
+            return '未知'
+        if slot.unit is None:
+            return str(slot.item or slot.kind)
+        slot = slot.unit
+    return '未知' if unit_is_unknown(slot) else f'{slot.char_id}★{slot.star}'
+
+
+def _slot_diff_text(field_name: str, logic: Any, observed: Any) -> str:
+    """两个席位视图逐格不同的位置,形如「前排2: 未知→刃★1;后排1: 姬子★1→空」。
+    [索引定义] 位置里的数字 = 该域 1 基物理槽号(备战席 / 前排 / 后排)。"""
+    if field_name == 'bench':
+        rows = (('备战席', getattr(logic, 'slots', None),
+                 getattr(observed, 'slots', None)),)
+    else:
+        rows = (('前排', getattr(logic, 'front_slots', None),
+                 getattr(observed, 'front_slots', None)),
+                ('后排', getattr(logic, 'back_slots', None),
+                 getattr(observed, 'back_slots', None)))
+    out: list[str] = []
+    for name, logic_sub, obs_sub in rows:
+        for i in range(max(len(logic_sub or []), len(obs_sub or []))):
+            a = (logic_sub or [])[i] if i < len(logic_sub or []) else None
+            b = (obs_sub or [])[i] if i < len(obs_sub or []) else None
+            if a != b:
+                out.append(f'{name}{i + 1}: {_slot_brief(a)}→{_slot_brief(b)}')
+    return ';'.join(out) or '无'
+
+
 def _route_logic_mismatch(*, field_name: str, expected: Any, actual: Any,
                           observed_evidence: str | None,
                           logic_evidence: str | None,
@@ -2582,7 +2653,7 @@ class GameState:
                 note: str = '') -> None:
         """观察写入:亲眼看,覆盖旧值(observation)。
         value=None 拒绝(失读不是观察值,走 :meth:`carry` 或画面附加域 :meth:`leave_screen`;字段一旦有过正式值任何失读不得清成 None)。
-        覆盖 logic 来源值且失配 → 三分流处置(:func:`_route_logic_mismatch`;失配默认失配告警停机,MCP 这条路上只告警不停机)。覆盖 logic_rand 来源值且差异 → 预期内(随机效果落地,非 bug):只落 ``logic_rand_outcome`` 台账行,覆盖照常 = 随机结果采新。sig = 渠道①签名必填;note = 可选行注记。
+        覆盖 logic 来源值且失配 → 先过未知格吸收(:func:`_absorb_unknown_slots`,bench / deployed 带未知格的差异不算真失配,只留证据),再三分流处置(:func:`_route_logic_mismatch`;失配默认失配告警停机,MCP 这条路上只告警不停机)。覆盖 logic_rand 来源值且差异 → 预期内(随机效果落地,非 bug):只落 ``logic_rand_outcome`` 台账行,覆盖照常 = 随机结果采新。sig = 渠道①签名必填;note = 可选行注记。
         """
         if value is None:
             raise ValueError('observe 不接受 None(§2.2:失读走 carry/'
@@ -2599,16 +2670,53 @@ class GameState:
                          kind='logic_rand_outcome')
         elif target.source == 'logic' and target.value is not None \
                 and target.value != value:
-            if self._absorb_slot_reorder(name, target, value,
-                                         evidence, sig):
+            absorbed, filled = self._absorb_unknown_slots(
+                name, target, value, evidence, sig)
+            if absorbed:
+                pass   # 带未知格的差异已吸收(台账行已落),覆盖照常 = 采观察值
+            elif self._absorb_slot_reorder(name, target, filled,
+                                           evidence, sig):
                 pass   # 行内纯重排吸收已落台账行,覆盖照常 = 采新
             else:
                 _route_logic_mismatch(field_name=name, expected=target.value,
-                                      actual=value, observed_evidence=evidence,
+                                      actual=filled,
+                                      observed_evidence=evidence,
                                       logic_evidence=target.evidence, sig=sig)
         self._swap(name, Field(value=value, source='observation',
                                evidence=evidence),
                    sig=sig, note=note)
+
+    def _absorb_unknown_slots(self, field_name: str, target: Field, value: Any,
+                              observed_evidence: str | None,
+                              sig: ChannelSig) -> tuple[bool, Any]:
+        """未知格吸收(bench / deployed 专属),返回 (是否吸收, 填好的观察值)。
+        推算值里有未知格 → 落 logic_with_unknown_mismatch 台账行,吸收(推算本身可能就是错的,和 bug 分不清)。
+        只有观察值里有未知格 → 用推算值同一格的内容填上;填完相等落 unknown_slot_masked 行并吸收,不等不吸收。
+        规则出处 game-state.md §6。"""
+        if field_name not in ('bench', 'deployed'):
+            return False, value
+        if _unknown_slot_anchors(field_name, target.value):
+            _emit_defect(field_name=field_name, expected=target.value,
+                         actual=value, evidence=observed_evidence, sig=sig,
+                         logic_evidence=target.evidence,
+                         kind='logic_with_unknown_mismatch')
+            log.info('[cw][gs] 推算值带未知格,差异只留证据不下结论:'
+                     f'{field_name} 逐格差异 '
+                     f'{_slot_diff_text(field_name, target.value, value)}'
+                     '(logic_with_unknown_mismatch 留证)')
+            return True, value
+        if not _unknown_slot_anchors(field_name, value):
+            return False, value
+        filled = _fill_unknown_slots(field_name, target.value, value)
+        if filled != target.value:
+            return False, filled
+        _emit_defect(field_name=field_name, expected=target.value,
+                     actual=value, evidence=observed_evidence, sig=sig,
+                     logic_evidence=target.evidence,
+                     kind='unknown_slot_masked')
+        log.info('[cw][gs] 观察值里的未知格按推算值同一格填上后相等,'
+                 f'覆盖照常:{field_name}(unknown_slot_masked 留证)')
+        return True, value
 
     def _absorb_slot_reorder(self, field_name: str, target: Field,
                              value: Any, observed_evidence: str | None,

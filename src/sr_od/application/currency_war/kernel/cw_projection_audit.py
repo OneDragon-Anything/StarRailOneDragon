@@ -57,7 +57,9 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
               '吸收口径 = 子表内单元级多重集相等,换排不吸收)'
               ' + 星级抖动门采新(star_two_frame_gate,槽位锚定+两帧一致)'
               ';星级抖动门对 logic_rand 以外的基线(observation / carried /'
-              ' logic)生效(logic_rand 基线直采)'),
+              ' logic)生效(logic_rand 基线直采)'
+              ' + 未知格吸收(unknown_slot_masked:观察值的未知格按推算值同一格'
+              '填上后相等;logic_with_unknown_mismatch:推算值自带未知格,差异只留证据)'),
     'bench': ProjectionAuditRow(
         status=AUDIT_ABSORB_RULE,
         basis='buy/sell/deploy/swap 投影写端 + 星级抖动门采新'
@@ -65,7 +67,9 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
               '随机授予现无写端无吸收(申报表族 2026-09-19 拆除待重设计),'
               '命中照真失配停'
               ';星级抖动门对 logic_rand 以外的基线(observation / carried /'
-              ' logic)生效(logic_rand 基线直采)'),
+              ' logic)生效(logic_rand 基线直采)'
+              ' + 未知格吸收(unknown_slot_masked:观察值的未知格按推算值同一格'
+              '填上后相等;logic_with_unknown_mismatch:推算值自带未知格,差异只留证据)'),
     'back_layout': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='识别口径真值(三信号裁决 = cw_back_layout,观察侧写),'
