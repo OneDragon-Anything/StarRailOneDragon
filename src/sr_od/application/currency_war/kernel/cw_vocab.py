@@ -422,7 +422,7 @@ class CwActionSynthesisCancelParam:
 class CwActionOpenBoxParam:
     """开简易武装箱(点「武装箱开启位-N」开启钮 → 弹武装箱四选一;弹窗期箱仍占席,选完才离席);
     点完开启本动作即终结返回主循环,武装箱选择画面由外循环分发 CwScreenBoxPick 选卡。
-    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = op 守卫 AssertionError。
+    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = 构造 op 时抛 `ValueError`。
     MCP 直调传参双口径任一:①当帧 extras bench.slots 中 kind='supply_box' 槽的下标 + 1;
     ②当帧 extras armory_boxes 元素的 slot 字段直接传(无需 +1,与口径①同一物理槽位号语义等价)。
     """
@@ -441,7 +441,7 @@ class CwActionOpenBoxParam:
 class CwActionOpenTomeParam:
     """开秘密典籍(点槽一次即开:单击即弹星徽四选一;弹窗期典籍仍占席,选完才离席;
     外循环分发 CwScreenBookcard 接管选卡,非终结动作)。秘密典籍道具占备战席 1 槽(类补给箱)。
-    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = op 守卫 AssertionError。
+    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = 构造 op 时抛 `ValueError`。
     MCP 直调传参 = 当帧 extras bench.slots 中 kind='tome' 槽的下标 + 1
     (注意与 OpenBox 的 kind='supply_box' 不同串)。
     """
@@ -460,7 +460,7 @@ class CwActionOpenTomeParam:
 class CwActionOpenBookcardParam:
     """开书册卡(点槽「开启」→ 弹专家邀请函五选一;开卡即腾席);书册卡 = 备战席占槽道具,
     弹窗由外循环分发 CwScreenExpertInvite 选卡,本动作终结(返回主循环重新观察)。
-    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = op 守卫 AssertionError。
+    slot 必填(None 语义已废除):缺 slot 键 = from_dict 构造面 TypeError;显式传 null = 构造 op 时抛 `ValueError`。
     MCP 直调传参 = 当帧 extras bench.slots 中 kind='bookcard' 槽的下标 + 1。
     """
     slot: int  # [索引定义] 备战栏画面物理槽位 1 基(area 序);取值时机 = 生成期快照,发出点按 bench kind='bookcard' 槽现算

@@ -43,6 +43,15 @@ _SCREEN_HEIGHT: int = 1080
 _OP_NAME: str = 'CwActionSynthesisCancelOp'
 
 
+def _reject_caller_fixable(action: CwActionSynthesisCancelParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError。"""
+    cx, cy = int(action.cx), int(action.cy)
+    if not (0 <= cx < _SCREEN_WIDTH and 0 <= cy < _SCREEN_HEIGHT):
+        raise ValueError(
+            f'CwActionSynthesisCancelParam 坐标越界({cx},{cy});'
+            f'画面 0-{_SCREEN_WIDTH - 1} × 0-{_SCREEN_HEIGHT - 1},零点击')
+
+
 class CwActionSynthesisCancelOp(CwOperation):
     """取消一次装备合成:点掉备战画面上的合成确认浮层,材料原样保留。
     起点:货币战争-备战画面,合成确认浮层在场;终点:仍在备战画面,浮层收起。
@@ -61,6 +70,7 @@ class CwActionSynthesisCancelOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionSynthesisCancelParam,
                  env: PrepExecEnv | None = None):
+        _reject_caller_fixable(param)
         CwOperation.__init__(self, ctx, op_name=_OP_NAME,
                              need_check_game_win=False)
         self.param = param
@@ -68,17 +78,12 @@ class CwActionSynthesisCancelOp(CwOperation):
 
     @operation_node(name='synthesis_cancel', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """取消合成:坐标守卫 → 点 ✕ 一次 → 光标移到装备栏外 → 等浮层收起 → 上报 → 写回执。"""
+        """取消合成:点 ✕ 一次 → 光标移到装备栏外 → 等浮层收起 → 上报 → 写回执。"""
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionSynthesisCancelParam = self.param
         cx, cy = int(action.cx), int(action.cy)
-        if not (0 <= cx < _SCREEN_WIDTH and 0 <= cy < _SCREEN_HEIGHT):
-            # 坐标违法 = 决策逻辑 bug 或调用方传错,守卫断言响亮暴露,零点击。
-            raise AssertionError(
-                f'CwActionSynthesisCancelParam 坐标越界({cx},{cy});'
-                f'画面 0-{_SCREEN_WIDTH - 1} × 0-{_SCREEN_HEIGHT - 1},零点击')
         target = Point(cx, cy)
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.mouse_move(target)  # 防吞点击

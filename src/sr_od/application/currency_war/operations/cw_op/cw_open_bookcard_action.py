@@ -1,5 +1,5 @@
 """开书册卡动作 op(CwActionOpenBookcardOp):点完即弹出专家邀请函,本动作终结返回主循环,弹窗由外循环分发 CwScreenExpertInvite 选卡。
-slot 必填 = 备战栏物理槽 1 基,MCP 直调传 {"slot": N},N = 当帧 extras bench.slots 中 kind='bookcard' 槽的下标 + 1;env 缺省 None = 缺省备战画面档,op 体零 env 消费;显式传 null = 守卫 AssertionError。
+slot 必填 = 备战栏物理槽 1 基,MCP 直调传 {"slot": N},N = 当帧 extras bench.slots 中 kind='bookcard' 槽的下标 + 1;env 缺省 None = 缺省备战画面档,op 体零 env 消费;显式传 null = 构造 op 时抛 `ValueError`。
 记账拒单(bookcard_slot_missing = 目标槽非 bookcard kind)如实进 round detail:拒单 = 点击已发生但腾位账未落,禁补点(补点会重复开卡),处置 = 重读板面按新状态重派。
 """
 from __future__ import annotations
@@ -25,13 +25,32 @@ from sr_od.application.currency_war.kernel.cw_vocab import CwActionOpenBookcardP
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.prep_actions import row_area_centers
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
+
+
+def _reject_caller_fixable(ctx: SrContext, action: CwActionOpenBookcardParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;点表为空时不报,留给 run 里的哨兵。"""
+    if action.slot is None:
+        raise ValueError(
+            'CwActionOpenBookcardParam slot 必填(备战栏物理槽 1-9 基 1;'
+            '直调按当帧 extras bench.slots kind=bookcard 槽的 slot 字段传;'
+            'slot=None 现算语义已随参数面迁移批废除,现算归发出点 '
+            'entry._consumable_open_action),零点击')
+    slot = slot_int(action.slot, 'slot')
+    pts = row_area_centers(ctx, '备战栏')
+    if pts and not 1 <= slot <= len(pts):
+        raise ValueError(
+            f'CwActionOpenBookcardParam slot={slot} 越界'
+            f'(1-{len(pts)};画面档={SCREEN_NAME})')
 
 
 class CwActionOpenBookcardOp(CwOperation):
@@ -54,6 +73,7 @@ class CwActionOpenBookcardOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionOpenBookcardParam,
                  env: PrepExecEnv | None = None):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionOpenBookcardOp',
                              need_check_game_win=False)
         self.param = param
@@ -61,24 +81,16 @@ class CwActionOpenBookcardOp(CwOperation):
 
     @operation_node(name='open_bookcard', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """开书册卡:slot 必填/越界双形守卫 → 点槽中心 → 固定动画等待。"""
+        """开书册卡:点表为空的哨兵 → 点槽中心 → 固定动画等待。"""
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionOpenBookcardParam = self.param
-        if action.slot is None:
-            raise AssertionError(
-                'CwActionOpenBookcardParam slot 必填(备战栏物理槽 1-9 基 1;'
-                '直调按当帧 extras bench.slots kind=bookcard 槽的 slot 字段传;'
-                'slot=None 现算语义已随参数面迁移批废除,现算归发出点 '
-                'entry._consumable_open_action),零点击')
         slot = int(action.slot)
         pts = row_area_centers(self.ctx, '备战栏')
-        if not (1 <= slot <= len(pts)):
-            # 越界 = 决策逻辑 bug:断言失败、零点击,不做兜底坐标,禁负下标回环。
+        if not pts:
             raise AssertionError(
-                f'CwActionOpenBookcardParam slot={slot} 越界'
-                f'(1-{len(pts)};画面档={SCREEN_NAME})')
+                f'画面档缺 area:备战栏-*({SCREEN_NAME}),零点击')
         # 点击点按名直查建档坐标(备战栏-{slot});area 缺档让它自然报错,不推算兜底。
         center = area_center(self.ctx, f'备战栏-{slot}')
         if cw_sim_ports.mechanical_io_allowed():
