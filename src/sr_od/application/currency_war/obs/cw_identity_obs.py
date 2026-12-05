@@ -380,8 +380,7 @@ def identify_slots(
                 else:
                     avatar_id = avatar_id.split('#')[0]
         if avatar_id is None:
-            # 亮度 ≥50 的 miss = 应有内容但识别失败 → unknown 显态(本判定只解除「失读与真空」沉默二义,写端仍不写);
-            # <50 = 确证空位,良性 miss 不留痕(与 shop 亮度判定表同源)。
+            # 认不出的格子不进命中列表;它是空还是有东西认不出,由读链后面的占用判断定(未知格候选)。
             continue
         name = resolve_char_name(avatar_id)
         if name is None:
@@ -732,9 +731,9 @@ def identify_bench_row(
     """只认人:备战席 9 个槽里的角色 → ``(物理槽号, Unit)`` 命中对(纯计算,可以放进工作线程)。
 
     空槽、认不出、槽里放的是物品(武装箱、秘典这类,不是角色)→ 不进命中列表;物品由
-    :func:`after_bench_row_read` 另认。``session`` 的语义同 :func:`identify_front_row`。
+    :func:`after_bench_row_read` 另认,占用却认不出的格子也由它记成未知格。``session`` 的语义同 :func:`identify_front_row`。
     物品模板精确档认出的槽位不做放大重比(原尺寸认不出时才对那一格跑物品模板):那一格的身份由模板定,
-    放大后也认不出角色;模板没认出的物品变体不在其中,照旧走放大重比、照旧认不出,停机钩子(:func:`_summon_unknown_hook`)的行为不变。
+    放大后也认不出角色;模板没认出的物品变体不在其中,照旧走放大重比、照旧认不出,记成未知格。
     """
     slots = _ctx_slots(ctx, '备战栏', 9)
     item_slots = _BenchItemSlots(screen, slots)
@@ -746,15 +745,32 @@ def identify_bench_row(
 
 def after_bench_row_read(
     ctx: SrContext, screen: MatLike, hits: list[tuple[int, Unit]], session=None,
+    *, confirmed: Mapping[int, tuple[str, Unit | None]] | None = None,
+    item_by_slot: Mapping[int, tuple[str, str]] | None = None,
 ) -> BenchView | None:
-    """认完备战席角色以后的处理,只回主线程跑 → :class:`BenchView` | None:占用却认不出的槽交给停机钩子(:func:`_summon_unknown_hook`),角色命中与占槽物品(kind 识别期细分)合成槽位视图。
+    """认完备战席角色以后的处理,只回主线程跑 → :class:`BenchView` | None:角色命中、占槽物品(kind 识别期细分)
+    和未知格(占用却认不出,候选见 :func:`bench_unknown_candidates`)合成槽位视图。
+    ``confirmed`` = 确认门给备战席的结果(格号 → ``('unit', 角色)`` / ``('empty', None)`` / ``('unknown', None)``):
+    判成角色的并进命中,判成空的留空格,判成未知的和不在结果里的候选格记成未知格;
+    不传 = 没有复核,候选格直接是未知格。
+    ``item_by_slot`` = :func:`_bench_item_kind_by_slot` 的结果,调用方已经算过的就不重算。
     表长 = 活跃备战席容量(kernel ``active_capacity_limit``,缺省 9)——防容量时限效果激活期观察按 9 槽覆盖 logic 容量值;零占用 → None(失读非全空):overlay 残留 / 动画帧 / 识别退化都会产空读,禁把「全槽空」当观察,调用方走 carried。
     :param session: 局会话;视图容量从它对应的状态容器取(不传 = 当前局)。
     """
-    _summon_unknown_hook(ctx, screen, hits)
     gs = gs_of_ctx(ctx, session)
-    return _bench_view_of(hits, _bench_item_kind_by_slot(ctx, screen),
-                          capacity=active_capacity_limit(gs))
+    capacity = active_capacity_limit(gs)
+    items = (_bench_item_kind_by_slot(ctx, screen) if item_by_slot is None
+             else item_by_slot)
+    candidates = bench_unknown_candidates(ctx, screen, hits, capacity=capacity,
+                                          item_by_slot=items)
+    verdicts = dict(confirmed or {})
+    merged = list(hits or [])
+    named = {int(s) for s, _u in merged}
+    merged += [(s, u) for s, (verdict, u) in verdicts.items()
+               if verdict == 'unit' and u is not None and s not in named]
+    unknown = {s for s in set(candidates) | set(verdicts)
+               if verdicts.get(s, ('unknown', None))[0] == 'unknown'}
+    return _bench_view_of(merged, items, capacity=capacity, unknown_slots=unknown)
 
 
 def read_bench_view(ctx: SrContext, screen: MatLike, templates: AvatarTemplates) -> BenchView | None:
@@ -790,7 +806,7 @@ _validate_pinned_names_match_bridge()
 def _bench_item_kind_by_slot(
         ctx: SrContext, screen: MatLike) -> dict[int, tuple[str, str]]:
     """备战栏占槽物品「(kind, 品名)」细分映射 → ``{物理槽号: (kind, 品名)}``(品名 ∈ 简易武装箱 / 进阶武装箱 / 特权武装箱 / 阿哈·简易武装箱 / 星徽秘典 / 专家邀请函 / 5费聘用书)。
-    占位物品同样占备战席 1 槽,漏记 = 席满帧被当有空位,策略照幻影空位发买牌、游戏侧全部拒买;识别面 = 精确识别族,泛扫描档不入账(未建档变体归召唤物停机钩子);构造序 boxes → tomes → bookcards → hire_letters,同槽多命中后写者胜。
+    占位物品同样占备战席 1 槽,漏记 = 席满帧被当有空位,策略照幻影空位发买牌、游戏侧全部拒买;识别面 = 精确识别族,泛扫描档不入账(未建档变体记成未知格);构造序 boxes → tomes → bookcards → hire_letters,同槽多命中后写者胜。
     [索引定义] 键 = 备战栏物理槽 1..9(1 基,与 BenchView.slots 下标+1 同系);取值时机 = 调用帧现读快照(与 SIFT 命中同帧,跨帧失效)。
     """
     slots9 = _ctx_slots(ctx, '备战栏', 9)
@@ -811,10 +827,12 @@ def _bench_item_kind_by_slot(
 
 def _bench_view_of(hits: list[tuple[int, Unit]],
                    kind_by_slot: dict[int, tuple[str, str]],
-                   capacity: int = BENCH_CAPACITY_DEFAULT) -> BenchView | None:
-    """SIFT 命中 + 占槽物品 (kind, 品名) → 备战席状态容器视图:slot 件 = ``BenchSlot(kind, item=品名)``;SIFT 命中先落槽,占槽物品只填空槽(身份胜出)。
+                   capacity: int = BENCH_CAPACITY_DEFAULT, *,
+                   unknown_slots: Iterable[int] = ()) -> BenchView | None:
+    """SIFT 命中 + 占槽物品 (kind, 品名) + 未知格 → 备战席状态容器视图:slot 件 = ``BenchSlot(kind, item=品名)``;SIFT 命中先落槽,占槽物品只填空槽(身份胜出),未知格最后填剩下的空槽。
     例外:5费聘用书槽身份胜过 SIFT——金色聘用书卡 SIFT 立绘会误命中假角色,模板命中槽(经三方交叉核对)先从 hits 剔除再落槽。
-    ``capacity`` = 活跃备战席容量(kernel ``active_capacity_limit``,缺省 9);槽位越界(> capacity)命中丢弃并 log 保留证据(读链漂移信号);零占用 → None(失读非全空)。
+    ``unknown_slots`` = 占用却认不出的格子号(1 基),落 ``BenchSlot(kind='unknown')``;只填空槽——角色和物品都认不出的格子才是未知格。
+    ``capacity`` = 活跃备战席容量(kernel ``active_capacity_limit``,缺省 9);槽位越界(> capacity)命中丢弃并 log 保留证据(读链漂移信号);零占用 → None(失读非全空),有未知格就不算零占用。
     """
     hire_slots = {s for s, (k, item_name) in (kind_by_slot or {}).items()
                   if k == 'bookcard' and item_name == '5费聘用书'}
@@ -831,85 +849,12 @@ def _bench_view_of(hits: list[tuple[int, Unit]],
     for s, (k, item_name) in kind_by_slot.items():
         if 1 <= s <= capacity and slots[s - 1].kind == 'empty':
             slots[s - 1] = BenchSlot(kind=k, item=item_name)
+    for s in unknown_slots:
+        if 1 <= s <= capacity and slots[s - 1].kind == 'empty':
+            slots[s - 1] = BenchSlot(kind='unknown')
     if all(sl.kind == 'empty' for sl in slots):
         return None
     return BenchView(slots=slots, capacity=capacity)
-
-
-def _summon_unknown_hook(ctx: SrContext, screen: MatLike,
-                         hits: list[tuple[int, Unit]]) -> None:
-    """召唤物/物品停机钩子:备战席槽占用但全部识别路径都不认识 → 停机保画面留现场建档。
-    两条读链路径都必须挂:「占用未识别」的槽若被静默丢弃,跟踪席数少 1 → 席满被当有空位,策略照幻影空位发买牌、游戏全拒。离线帧(``frame_is_live()`` 为假)只记一行日志、不停机不留证,判定放在面板守卫之前——离线帧下后面每一步要么白花时间要么会写盘。
-    确认「占用且认不出」时另记一笔停机钩子触发账(``cw_obs_core.note_stop_hook_fired``):没有任务在跑的路径上停机停不了任何东西,靠这本账把这一帧报成不可用。
-    """
-    if not frame_is_live():
-        log.info('[cw-hook][summon] 离线帧:占用未识别判定跳过(不停机、不留证)')
-        return
-    # 触发 = 槽位占用且全部识别路径不认识 = 兜一切未知物品变体(比临时建档面宽):真删了,新物品变体会被当空槽乱操作,比停机贵;识别覆盖新变体后自然不再触发。
-    # 角色详情面板开着时跳过:面板(x1400+)盖住备战栏右端(slot7-9),被遮槽 SIFT 看到的是面板 UI → 假「占用未识别」反复停机;面板识别标志在场 → 本帧不判。
-    # 防抖:同内容哈希只停一次(cw_shot_unique 返 None = 已采过),防同一单位整局反复停机。
-    try:
-        from sr_od.application.currency_war.kernel.cw_obs_core import _ocr
-        from sr_od.application.currency_war.kernel.cw_observe import cw_shot_unique
-        # 「按钮-装备推荐」area 在「货币战争-备战-角色详情」子屏,_area_rect 默认查备战屏恒 None → 枚举两屏查,任一命中即面板开、本帧不判。
-        _panel_open = False
-        for _scr_name in ('货币战争-备战-角色详情', '货币战争-备战'):
-            _r = _area_rect(ctx, '按钮-装备推荐', _scr_name)
-            if _r is not None and _ocr(ctx, screen, _r):
-                _panel_open = True
-                break
-        if _panel_open:
-            return
-        # 商店开态不挤压备战席,slot1「开启」是占槽物品的开启按钮、非购买经验 UI——不要按商店开态跳过识别(会掩盖真问题)。
-        # 走到这里 = 物品是箱/卡包的变体渲染,精确识别族全没认出;排除集统一消费 bench_item_slots 模糊档。
-        # 书册卡(专家邀请函)已建档进排除集,开启处理链 = operations/cw_screen/cw_screen_expert_invite.py。
-        _bench_slots9 = _ctx_slots(ctx, '备战栏', 9)
-        _obj_slots = bench_item_slots(ctx, screen, fuzzy=True)
-        _named = {s for s, _u in (hits or [])} if hits else set()
-        for _slot, _rect in _bench_slots9:
-            if _slot in _named or _slot in _obj_slots:
-                continue
-            from sr_od.application.currency_war.obs.currency_war_cv import slot_occupied
-            if slot_occupied(screen, _rect.x1 + (_rect.x2 - _rect.x1) // 2,
-                             _rect.y1 + (_rect.y2 - _rect.y1) // 2):
-                # 记停机钩子触发账的位置在「槽位占用且认不出」确认之后、三道门(帧态门/金币说明/按内容去重)之前——
-                # 三道门只管 bot 停不停;画面观察器要写状态的帧里有过不了帧态门的,记在门后这些帧上账是空的、回执却报成可用。
-                from sr_od.application.currency_war.kernel.cw_obs_core import (
-                    note_stop_hook_fired,
-                )
-                note_stop_hook_fired(screen, 'summon_unknown')
-                # 帧态门:停机只在备战类精准帧,过渡帧跳过防误采。
-                from sr_od.application.currency_war.kernel.cw_obs_core import (
-                    is_prep_like_frame,
-                )
-                if not is_prep_like_frame(ctx, screen):
-                    from one_dragon.utils.log_utils import log as _lg0
-                    _lg0.info('[cw-hook][summon] slot%s 占用未识别但帧非备战态'
-                              '→ 跳过(过渡帧防误触)', _slot)
-                    break
-                # 金币说明 overlay 无独立画面档案、进不了帧态门的两段式 → 补 OCR 识别标志排除:overlay 盖住备战栏右端,固定 slot rect 裁到 overlay 内容 → SIFT 零匹配成假「占用未识别」停机。
-                # 识别标志命中 → 本帧跳过判定(不 flag 不停机),等下一帧 overlay 关了再判;全屏类 overlay(阿哈大悦等)由帧态门第一段天然覆盖。
-                from sr_od.application.currency_war.kernel.cw_obs_core import (
-                    gold_info_overlay_open,
-                )
-                if gold_info_overlay_open(ctx, screen):
-                    from one_dragon.utils.log_utils import log as _lg1
-                    _lg1.info('[cw-hook][summon] slot%s 占用未识别但金币说明'
-                              'overlay 开着 → 跳过(rev 识别标志段)', _slot)
-                    break
-                _shot = cw_shot_unique(screen, 'summon_unknown')
-                if _shot is not None and ctx.run_context is not None:
-                    from one_dragon.utils.log_utils import log as _log
-                    _log.warning('[cw!][summon] 备战 slot%s 占用未识别'
-                                 '(物品变体或召唤物)→ 停机留证待建档'
-                                 ' shot=%s(处理流程归 guards.md;用户'
-                                 ' 2026-08-20 裁决:未建档物品被当空槽/'
-                                 '普通占用乱操作比停机贵)', _slot, _shot)
-                    ctx.run_context.stop_running(
-                        reason='hook:summon_unknown', save_screenshot=True)
-                break
-    except Exception:   # noqa: BLE001  采集 best-effort,绝不阻塞身份读取
-        pass
 
 
 # ===== 未知格:候选格、双帧确认门、复核窗口与留证间隔 =====
@@ -1063,7 +1008,7 @@ _FUNNEL_SEEN: str = 'cw_idfunnel_seen'
 
 #: L1/L2 子集命中的加严倍数(子集命中门槛 = 调用方 min_inliers × 本值;基准档 10 → 20,部署排 15 → 30)。
 #: 为什么存在:子集仲裁无法复现全局歧义比,真身缺席时基准线上的弱命中恒称王(实测弱命中带 10~18 内点、同帧干净真身 ≥27)→ 2× 线把弱命中全部压到 L3 仲裁,真身快配不受影响。
-#: 代价:内点在 [基准线, 2× 线) 窗的真命中多付一次全库扫描(性能面,非正确性);真身本帧跌破加严线致 L3 再败丢读时,防线在召唤物停机钩子,不在本参数。
+#: 代价:内点在 [基准线, 2× 线) 窗的真命中多付一次全库扫描(性能面,非正确性);真身本帧跌破加严线致 L3 再败丢读时,这一格按未知格上报(可见),不靠本参数兜。
 _FUNNEL_SUBSET_MIN_INLIERS_FACTOR: int = 2
 
 
@@ -1183,7 +1128,7 @@ def read_deployed_rows_tiered(session, ctx: SrContext, screen: MatLike,
 
 def read_bench_view_tiered(session, ctx: SrContext, screen: MatLike,
                            templates: AvatarTemplates) -> BenchView | None:
-    """:func:`read_bench_view` 的漏斗版(识别走三层漏斗),heavy 生产主路径;占用未识别的槽若只静默丢弃,跟踪席数失真会直通策略决策(见 :func:`_summon_unknown_hook`)。
+    """:func:`read_bench_view` 的漏斗版(识别走三层漏斗),heavy 生产主路径;占用却认不出的槽记成未知格(跟踪席数才不失真),这一条路不复核,见 :func:`after_bench_row_read`。
     空读语义(零占用 → None)与全库路径同款。"""
     hits = identify_bench_row(ctx, screen, templates, session=session)
     return after_bench_row_read(ctx, screen, hits, session=session)
@@ -1500,10 +1445,9 @@ def find_tomes(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple[int
 
 
 # 备战栏偶现的发光金卡 = 合成/到账类瞬态动画帧,不是可点道具——不得再按道具建模(「试用角色揭示卡」检测链已整链删除,勿以任何形态复活)。
-# 正确处置 = 等动画播完的下一帧自然可读;若反复触发 summon 停机钩子,复现频次足够时再给 is_merge_effect_frame 补 bench 带签名(现签名只覆盖前排带)。
+# 正确处置 = 等动画播完的下一帧自然可读;这类帧若反复被记成未知格,复现频次足够时再给 is_merge_effect_frame 补 bench 带签名(现签名只覆盖前排带)。
 
-# ===== 占槽物品排除集(停机钩子与部署扫描共用的单一名单)=====
-# 部署扫描若不消费本名单,物件槽会被装配成 char_id='' 伪槽进部署计划 → 游戏「无法移动该目标至场上」白耗;禁再各写一份排除集。
+# ===== 物品模板精确档认出的槽位(认备战席角色时,这些格子不做放大重比,身份由物品模板定)=====
 
 
 def _precise_item_slots(screen: MatLike, slots: list[tuple[int, Rect]]) -> set[int]:
@@ -1530,43 +1474,6 @@ class _BenchItemSlots:
             self._is_item[slot_idx] = slot_idx in _precise_item_slots(
                 self._screen, [(slot_idx, self._rects[slot_idx])])
         return self._is_item[slot_idx]
-
-
-def bench_item_slots(ctx: SrContext, screen: MatLike, *, fuzzy: bool) -> set[int]:
-    """备战栏占槽物品槽位集(双置信档)→ **1 基**物理槽号集合。
-    [索引定义] 返回值 = 备战栏物理槽号(1 基,与 :class:`BenchView` slots 下标+1 同系),消费方转 0-based 须显式 −1(部署面 ``bench_occ`` 为 0-based,勿混);取值时机 = 生成期现读快照(调用方持帧自洽,跨帧失效)。
-    精确档(``fuzzy=False``)= find_armory_boxes ∪ find_tomes ∪ find_bookcards ∪ find_hire_letters,部署面只许消费本档——泛扫描是模糊判据,真角色立绘极端帧可能弱匹配过阈,误排真角色 = 战力真空;模糊档(``fuzzy=True``)= 精确档 ∪ 泛 TM 低阈扫描(0.45 阈),仅 summon 停机钩子消费(误排最多少停机一次,下帧重判)。
-    """
-    slots9 = _ctx_slots(ctx, '备战栏', 9)
-    out = _precise_item_slots(screen, slots9)
-    if fuzzy:
-        # 泛 TM 低阈扫描:兜已知形态全部漏认的低分渲染物品变体(如卡包变体 TM 0.54 漏检型);模板集随武装箱模板分型扩族。
-        _item_tms = [t for t in (_get_armory_box_gray(), _get_adv_box_gray(),
-                                 _get_priv_box_gray(), _get_aha_box_gray())
-                     if t is not None]
-        _tm_gs = _get_star_tome_grays()
-        if _item_tms:
-            _gray_full = cv2.cvtColor(screen, cv2.COLOR_RGB2GRAY)
-            for _i, _rect in slots9:
-                if _i in out:
-                    continue
-                _c = _gray_full[_rect.y1:_rect.y2, _rect.x1:_rect.x2]
-                _gs = 0.0
-                for _it in _item_tms:
-                    if _c.shape[0] < _it.shape[0] or _c.shape[1] < _it.shape[1]:
-                        continue
-                    _gs = max(_gs, cv2.minMaxLoc(
-                        cv2.matchTemplate(_c, _it, cv2.TM_CCOEFF_NORMED))[1])
-                if _gs <= 0.45:
-                    continue
-                _ts = 0.0
-                for _t in _tm_gs:
-                    if _c.shape[0] >= _t.shape[0] and _c.shape[1] >= _t.shape[1]:
-                        _ts = max(_ts, cv2.minMaxLoc(
-                            cv2.matchTemplate(_c, _t, cv2.TM_CCOEFF_NORMED))[1])
-                if _gs >= _ts:
-                    out.add(_i)   # 箱/卡包/武装箱类物件(低分渲染),排除
-    return out
 
 
 # ===== 晶矿识别(奖励节点清关后「区域-奖励」面板)=====
