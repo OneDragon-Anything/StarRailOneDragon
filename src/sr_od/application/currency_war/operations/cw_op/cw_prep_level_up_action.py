@@ -71,6 +71,17 @@ def _level_up_clicks(gs: GameState, clicks: int) -> set[int]:
     return out
 
 
+def _reject_caller_fixable(action: CwActionLevelUpParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError。"""
+    clicks = int(action.clicks)
+    if clicks < 1:
+        raise ValueError(
+            f'CwActionLevelUpParam clicks={clicks} 不合法(至少 1 击)')
+    if action.cost is not None and int(action.cost) < 0:
+        raise ValueError(
+            f'CwActionLevelUpParam cost={action.cost} 不合法(单击价不能为负)')
+
+
 class CwActionLevelUpOp(CwOperation):
     """买经验:连点「购买经验」按钮,花金币换经验(经验够了会升级)。
     起点:货币战争-备战 或 货币战争-备战-开商店画面(调用前先调 analyze_screen 认出画面);
@@ -89,6 +100,7 @@ class CwActionLevelUpOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionLevelUpParam,
                  env: PrepExecEnv | ShopExecEnv | None = None):
+        _reject_caller_fixable(param)
         CwOperation.__init__(self, ctx, op_name='CwActionLevelUpOp',
                              need_check_game_win=False)
         self.param = param
@@ -104,12 +116,6 @@ class CwActionLevelUpOp(CwOperation):
         env = self.env
         host = env.op if env is not None else self
         clicks = int(action.clicks)
-        if clicks < 1:
-            raise AssertionError(
-                f'CwActionLevelUpParam clicks={clicks} 不合法(至少 1 击)')
-        if action.cost is not None and int(action.cost) < 0:
-            raise AssertionError(
-                f'CwActionLevelUpParam cost={action.cost} 不合法(单击价不能为负)')
         btn = area_center(self.ctx, _LEVEL_BTN_AREA)
         if btn is None:
             raise AssertionError(

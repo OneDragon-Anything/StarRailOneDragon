@@ -22,7 +22,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import CwActionSellDeployedP
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.prep_actions import (
     drag_char_guarded,
     row_area_centers,
@@ -33,6 +36,41 @@ from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
+
+
+def _reject_caller_fixable(ctx: SrContext, action: CwActionSellDeployedParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;后排格数没有观察值时不报,留给 run。"""
+    from sr_od.application.currency_war.kernel.cw_exec_state import (
+        DEPLOYED_FRONT_CAPACITY,
+    )
+    from sr_od.application.currency_war.obs.cw_back_layout import (
+        _layout_prefixes,
+    )
+    row = str(action.row)
+    slot = slot_int(action.slot, 'slot')
+    if row not in ('front', 'back'):
+        raise ValueError(
+            f'CwActionSellDeployedParam row={row!r} 非法(front/back)')
+    back_slot_count = action.back_slot_count
+    if row == 'front':
+        cap_row = DEPLOYED_FRONT_CAPACITY
+    else:
+        if back_slot_count is None:
+            gs = game_state_from_ctx(ctx)
+            back_slot_count = observed_back_slot_count(gs) if gs is not None else None
+            if back_slot_count is None:
+                return
+        else:
+            back_slot_count = slot_int(back_slot_count, 'back_slot_count')
+        if back_slot_count not in _layout_prefixes():
+            raise ValueError(
+                f'CwActionSellDeployedParam back_slot_count='
+                f'{back_slot_count} 域外(6-9,布局档键域)')
+        cap_row = back_slot_count
+    if not (1 <= slot <= cap_row):
+        raise ValueError(
+            f'CwActionSellDeployedParam {row} slot={slot} '
+            f'越界(1-{cap_row};back_slot_count={back_slot_count})')
 
 
 class CwActionSellDeployedOp(CwOperation):
@@ -55,6 +93,7 @@ class CwActionSellDeployedOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionSellDeployedParam,
                  env: PrepExecEnv | None = None):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionSellDeployedOp',
                              need_check_game_win=False)
         self.param = param
@@ -63,7 +102,7 @@ class CwActionSellDeployedOp(CwOperation):
     @operation_node(name='sell_deployed', is_start_node=True)
     def run(self) -> OperationRoundResult:
         """卖上阵角色:排槽中心 → 出售区机械拖拽。
-        (row, slot) 定排与排内 1 基物理槽号(front 1-4 / back 1-N),后排拖点按 back_slot_count 布局档静态解析(扩格帧后排 7-9 可直卖);越界守卫断言,零拖拽。
+        (row, slot) 定排与排内 1 基物理槽号(front 1-4 / back 1-N),后排拖点按 back_slot_count 布局档静态解析(扩格帧后排 7-9 可直卖);参数不合法在构造 op 时拒绝;画面档点位表不够长时断言,零拖拽。
         """
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
@@ -75,12 +114,8 @@ class CwActionSellDeployedOp(CwOperation):
         from sr_od.application.currency_war.obs.cw_back_layout import (
             _layout_prefixes,
         )
-        # 守卫断言:违法响亮失败、零拖拽,禁兜底坐标与零值/负下标回环。
         row = str(action.row)
         slot = int(action.slot)
-        if row not in ('front', 'back'):
-            raise AssertionError(
-                f'CwActionSellDeployedParam row={row!r} 非法(front/back)')
         back_slot_count = action.back_slot_count
         if row == 'front':
             cap_row = DEPLOYED_FRONT_CAPACITY
@@ -91,16 +126,7 @@ class CwActionSellDeployedOp(CwOperation):
                 if back_slot_count is None:
                     return self.round_fail_back_layout_unready(
                         'CwActionSellDeployedParam')
-            if back_slot_count not in _layout_prefixes():
-                # 布局档键域外禁静默按 6 兜底(前排域不涉及,不查)。
-                raise AssertionError(
-                    f'CwActionSellDeployedParam back_slot_count='
-                    f'{back_slot_count} 域外(6-9,布局档键域)')
             cap_row = back_slot_count
-        if not (1 <= slot <= cap_row):
-            raise AssertionError(
-                f'CwActionSellDeployedParam {row} slot={slot} '
-                f'越界(1-{cap_row};back_slot_count={back_slot_count})')
         prefix = ('前排' if row == 'front' else _layout_prefixes()[cap_row])
         pts = row_area_centers(self.ctx, prefix)
         if not (1 <= slot <= len(pts)):

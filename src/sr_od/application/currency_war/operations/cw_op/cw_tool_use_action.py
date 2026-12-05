@@ -43,7 +43,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.prep_actions import (
     PREP_DRAG_SETTLE_WAIT_S,
     TOOL_DRAG_MOVE_DURATION_S,
@@ -56,6 +59,58 @@ from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
+
+
+def _reject_caller_fixable(ctx: SrContext, action: CwToolUseAction) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。"""
+    from sr_od.application.currency_war.obs.cw_back_layout import (
+        _layout_prefixes,
+    )
+    dual_mode = isinstance(action, (CwActionFurnaceUseParam,
+                                    CwActionPrivilegeCardUseParam))
+    if dual_mode:
+        if action.target_kind not in ('equip', 'char'):
+            raise ValueError(
+                f'{type(action).__name__} target_kind='
+                f'{action.target_kind!r} 非法(equip/char)')
+    is_equip = dual_mode and action.target_kind == 'equip'
+    if is_equip:
+        if action.tgt_cx == 0 or action.tgt_cy == 0:
+            raise ValueError(
+                f'{type(action).__name__} equip 分支缺目标件坐标'
+                '(tgt_cx/tgt_cy=0 为未传哨兵,1080p 真实坐标恒非零)')
+        if (action.tgt_cx, action.tgt_cy) == \
+                (action.tool_cx, action.tool_cy):
+            raise ValueError(
+                f'{type(action).__name__} 源与目标同格'
+                '((tool_cx,tool_cy)==(tgt_cx,tgt_cy),同格自拖非法)')
+        return
+    if action.row not in ('front', 'back'):
+        raise ValueError(
+            f'{type(action).__name__} row={action.row!r} '
+            '非法(front/back)')
+    back_slot_count = action.back_slot_count
+    if action.row == 'back':
+        if back_slot_count is None:
+            gs = game_state_from_ctx(ctx)
+            back_slot_count = observed_back_slot_count(gs) if gs is not None else None
+            if back_slot_count is None:
+                return
+        else:
+            back_slot_count = slot_int(back_slot_count, 'back_slot_count')
+        if back_slot_count not in _layout_prefixes():
+            raise ValueError(
+                f'{type(action).__name__} back_slot_count='
+                f'{back_slot_count} 域外(6-9,布局档键域)')
+    prefix = ('前排' if action.row == 'front'
+              else _layout_prefixes()[back_slot_count])
+    pts = row_drag_points(ctx, prefix)
+    slot = slot_int(action.slot, 'slot')
+    if pts and not 1 <= slot <= len(pts):
+        raise ValueError(
+            f'{type(action).__name__} slot={slot} '
+            f'越界(1-{len(pts)};row={action.row} '
+            f'back_slot_count={back_slot_count})')
 
 
 class CwActionToolUseOp(CwOperation):
@@ -120,6 +175,7 @@ class CwActionToolUseOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwToolUseAction,
                  env: PrepExecEnv | None = None):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionToolUseOp',
                              need_check_game_win=False)
         self.param = param
@@ -127,7 +183,7 @@ class CwActionToolUseOp(CwOperation):
 
     @operation_node(name='tool_use', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """工具消耗单步:守卫断言 → 拖点解析 → 机械段(mouse_move 防吞点击 → 拖前等待 → 单次拖拽 → 拖后等待)
+        """工具消耗单步:拖点解析(含点表为空的哨兵) → 机械段(mouse_move 防吞点击 → 拖前等待 → 单次拖拽 → 拖后等待)
         → park_cursor → 自上报(记账侧坐标反查,反查不到 = 拒单进 round detail)。
         机械执行零判效:发出即记账,拖后零读屏;拖拽静默不生效由下一入口观察对账暴露。
         [索引定义] 拖拽坐标 = tool_cx/tool_cy(参数显式传入,owned 工具条目格心 1080p)→ 目标 =
@@ -138,56 +194,29 @@ class CwActionToolUseOp(CwOperation):
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwToolUseAction = self.param
         tool_name = self._TOOL_NAME_BY_CLASS[type(action)]
-        # —— 参数守卫:违法直接断言失败、零拖拽;禁兜底坐标、禁负下标回环 ——
         from sr_od.application.currency_war.obs.cw_back_layout import (
             _layout_prefixes,
         )
         dual_mode = isinstance(action, (CwActionFurnaceUseParam,
                                         CwActionPrivilegeCardUseParam))
-        if dual_mode:
-            if action.target_kind not in ('equip', 'char'):
-                raise AssertionError(
-                    f'{type(action).__name__} target_kind='
-                    f'{action.target_kind!r} 非法(equip/char)')
         is_equip = dual_mode and action.target_kind == 'equip'
         if is_equip:
-            if action.tgt_cx == 0 or action.tgt_cy == 0:
-                raise AssertionError(
-                    f'{type(action).__name__} equip 分支缺目标件坐标'
-                    '(tgt_cx/tgt_cy=0 为未传哨兵,1080p 真实坐标恒非零)')
-            if (action.tgt_cx, action.tgt_cy) == \
-                    (action.tool_cx, action.tool_cy):
-                raise AssertionError(
-                    f'{type(action).__name__} 源与目标同格'
-                    '((tool_cx,tool_cy)==(tgt_cx,tgt_cy),同格自拖非法)')
             end = Point(int(action.tgt_cx), int(action.tgt_cy))
             tgt_desc = f'equip({action.tgt_cx},{action.tgt_cy})'
         else:
-            # row 非法会静默落到错误档,back_slot_count 域外禁静默兜底,slot 越界断言暴露。
             # 没传格数时取对局状态里的观察值;没有观察值 = 对局状态没就绪,带原因失败,零拖拽。
-            if action.row not in ('front', 'back'):
-                raise AssertionError(
-                    f'{type(action).__name__} row={action.row!r} '
-                    '非法(front/back)')
             back_slot_count = action.back_slot_count
             if action.row == 'back' and back_slot_count is None:
                 back_slot_count = observed_back_slot_count(gs)
                 if back_slot_count is None:
                     return self.round_fail_back_layout_unready(
                         type(action).__name__)
-            if action.row == 'back' \
-                    and back_slot_count not in _layout_prefixes():
-                raise AssertionError(
-                    f'{type(action).__name__} back_slot_count='
-                    f'{back_slot_count} 域外(6-9,布局档键域)')
             prefix = ('前排' if action.row == 'front'
                       else _layout_prefixes()[back_slot_count])
             pts = row_drag_points(self.ctx, prefix)
-            if not (1 <= action.slot <= len(pts)):
+            if not pts:
                 raise AssertionError(
-                    f'{type(action).__name__} slot={action.slot} '
-                    f'越界(1-{len(pts)};row={action.row} '
-                    f'back_slot_count={back_slot_count})')
+                    f'画面档缺 area:{prefix}-*({SCREEN_NAME}),零拖拽')
             end = pts[action.slot - 1]
             tgt_desc = f'{action.row}-{action.slot}'
         start = Point(int(action.tool_cx), int(action.tool_cy))

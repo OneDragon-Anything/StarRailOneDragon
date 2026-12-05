@@ -28,7 +28,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import CwActionWearEquipPara
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.prep_actions import (
     PREP_DRAG_SETTLE_WAIT_S,
     TOOL_DRAG_MOVE_DURATION_S,
@@ -41,6 +44,38 @@ from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
+
+
+def _reject_caller_fixable(ctx: SrContext, action: CwActionWearEquipParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。"""
+    from sr_od.application.currency_war.obs.cw_back_layout import (
+        _layout_prefixes,
+    )
+    if action.row not in ('front', 'back'):
+        raise ValueError(
+            f'CwActionWearEquipParam row={action.row!r} 非法(front/back)')
+    back_slot_count = action.back_slot_count
+    if action.row == 'back':
+        if back_slot_count is None:
+            gs = game_state_from_ctx(ctx)
+            back_slot_count = observed_back_slot_count(gs) if gs is not None else None
+            if back_slot_count is None:
+                return
+        else:
+            back_slot_count = slot_int(back_slot_count, 'back_slot_count')
+        if back_slot_count not in _layout_prefixes():
+            raise ValueError(
+                f'CwActionWearEquipParam back_slot_count='
+                f'{back_slot_count} 域外(6-9,布局档键域)')
+    prefix = ('前排' if action.row == 'front'
+              else _layout_prefixes()[back_slot_count])
+    pts = row_drag_points(ctx, prefix)
+    slot = slot_int(action.slot, 'slot')
+    if pts and not 1 <= slot <= len(pts):
+        raise ValueError(
+            f'CwActionWearEquipParam slot={slot} '
+            f'越界(1-{len(pts)};row={action.row} '
+            f'back_slot_count={back_slot_count})')
 
 
 class CwActionWearEquipOp(CwOperation):
@@ -66,6 +101,7 @@ class CwActionWearEquipOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionWearEquipParam,
                  env: PrepExecEnv | None = None):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionWearEquipOp',
                              need_check_game_win=False)
         self.param = param
@@ -73,7 +109,7 @@ class CwActionWearEquipOp(CwOperation):
 
     @operation_node(name='wear_equip', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """穿装备单步:守卫断言 → 拖点静态解析(row/slot/back_slot_count,零截图)→ 机械段(mouse_move 防吞点击 → 拖拽)→ park_cursor → 自上报。
+        """穿装备单步:拖点静态解析(含点表为空的哨兵;row/slot/back_slot_count,零截图)→ 机械段(mouse_move 防吞点击 → 拖拽)→ park_cursor → 自上报。
         机械执行零判效:发出即记账,拖后零读屏;拖拽静默不生效由下一入口观察对账暴露。[索引定义]
         拖拽坐标 = src_cx/src_cy(owned 装备条目格心 1080p)→ 目标排 avatar 拖点(screen_info 建档派生,slot = 排内画面物理槽位 1 基)。
         """
@@ -81,13 +117,8 @@ class CwActionWearEquipOp(CwOperation):
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionWearEquipParam = self.param
-        # —— 守卫断言:违法直接断言失败、零拖拽;禁兜底坐标、禁负下标回环静默错点 ——
-        if action.row not in ('front', 'back'):
-            raise AssertionError(
-                f'CwActionWearEquipParam row={action.row!r} 非法(front/back)')
-        # 后排布局档前缀静态解析:back_slot_count 键域外 = 无 area 档可解析,禁静默按 6 兜底。
-        # 现役 6-9 档全量已建档(后排 slot 7-9 可用)。没传格数时取对局状态里的观察值;
-        # 没有观察值 = 对局状态没就绪,带原因失败,零拖拽。
+        # 后排布局档前缀静态解析(现役 6-9 档全量已建档,后排 slot 7-9 可用)。
+        # 没传格数时取对局状态里的观察值;没有观察值 = 对局状态没就绪,带原因失败,零拖拽。
         from sr_od.application.currency_war.obs.cw_back_layout import (
             _layout_prefixes,
         )
@@ -96,19 +127,12 @@ class CwActionWearEquipOp(CwOperation):
             back_slot_count = observed_back_slot_count(gs)
             if back_slot_count is None:
                 return self.round_fail_back_layout_unready('CwActionWearEquipParam')
-        if action.row == 'back' \
-                and back_slot_count not in _layout_prefixes():
-            raise AssertionError(
-                f'CwActionWearEquipParam back_slot_count='
-                f'{back_slot_count} 域外(6-9,布局档键域)')
         prefix = ('前排' if action.row == 'front'
                   else _layout_prefixes()[back_slot_count])
         pts = row_drag_points(self.ctx, prefix)
-        if not (1 <= action.slot <= len(pts)):
+        if not pts:
             raise AssertionError(
-                f'CwActionWearEquipParam slot={action.slot} '
-                f'越界(1-{len(pts)};row={action.row} '
-                f'back_slot_count={back_slot_count})')
+                f'画面档缺 area:{prefix}-*({SCREEN_NAME}),零拖拽')
         target = pts[action.slot - 1]
         start = Point(int(action.src_cx), int(action.src_cy))
         if cw_sim_ports.mechanical_io_allowed():

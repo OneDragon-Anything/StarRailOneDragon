@@ -22,7 +22,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import CwActionSellBenchPara
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_two_screen_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.prep_actions import (
     drag_char_guarded,
     row_area_centers,
@@ -36,6 +39,18 @@ if TYPE_CHECKING:
         ShopExecEnv,
     )
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
+
+
+def _reject_caller_fixable(ctx: SrContext, action: CwActionSellBenchParam,
+                           env: PrepExecEnv | ShopExecEnv | None) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;点表为空时不报,留给 run 里的哨兵。"""
+    screen_name = str(getattr(getattr(env, 'executor', None), 'screen_name', SCREEN_NAME))
+    pts = row_area_centers(ctx, '备战栏', screen_name=screen_name)
+    slot = slot_int(action.slot, 'slot')
+    if pts and not 1 <= slot <= len(pts):
+        raise ValueError(
+            f'CwActionSellBenchParam slot={slot} 越界'
+            f'(1-{len(pts)};画面档={screen_name})')
 
 
 class CwActionSellBenchOp(CwOperation):
@@ -58,6 +73,7 @@ class CwActionSellBenchOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionSellBenchParam,
                  env: PrepExecEnv | ShopExecEnv | None = None):
+        _reject_caller_fixable(ctx, param, env)
         CwOperation.__init__(self, ctx, op_name='CwActionSellBenchOp',
                              need_check_game_win=False)
         self.param = param
@@ -66,7 +82,7 @@ class CwActionSellBenchOp(CwOperation):
     @operation_node(name='sell_bench', is_start_node=True)
     def run(self) -> OperationRoundResult:
         """卖备战槽角色:drag 槽中心 → 出售区机械拖拽。
-        slot = 1 基物理槽位(1-9),索引 pts[slot - 1] 取备战栏-N area 中心;越界/空点表守卫断言,零拖拽。
+        slot = 1 基物理槽位(1-9),索引 pts[slot - 1] 取备战栏-N area 中心;空点表守卫断言,零拖拽。
         """
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
@@ -78,12 +94,10 @@ class CwActionSellBenchOp(CwOperation):
             getattr(self.env, 'executor', None), 'screen_name', SCREEN_NAME))
         # —— 点位现读(screen_info 静态档;零截图零识别零 gs)——
         pts = row_area_centers(self.ctx, '备战栏', screen_name=_screen_name)
-        if not (1 <= slot <= len(pts)):
-            # 越界 = 决策逻辑 bug:断言失败、零拖拽,不做兜底坐标,禁零值或负下标回环。
-            # 空点表(len(pts)==0)= 画面档缺失/损坏,同款断言暴露。
+        # 空点表(len(pts)==0)= 画面档缺失/损坏,哨兵暴露(槽位越界在构造 op 时拒绝)。
+        if not pts:
             raise AssertionError(
-                f'CwActionSellBenchParam slot={slot} 越界'
-                f'(1-{len(pts)};画面档={_screen_name})')
+                f'画面档缺 area:备战栏-*({_screen_name}),零拖拽')
         if cw_sim_ports.mechanical_io_allowed():
             # 实机机械段:统一拖拽原语从槽中心拖到出售区。
             # sell_point 的 area 缺失时 RuntimeError 直接上抛(不兜底)。
