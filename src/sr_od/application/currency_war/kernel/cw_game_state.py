@@ -13,7 +13,7 @@ import subprocess
 import time
 import weakref
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -66,6 +66,9 @@ from sr_od.application.currency_war.kernel.cw_state_journal import (
     ensure_journal_assembly,
 )
 from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
+from sr_od.application.currency_war.knowledge.cw_aura_facts import (
+    DEFAULT_TEAM_SIZE_PER_UNIT,
+)
 
 if TYPE_CHECKING:
     pass
@@ -425,10 +428,14 @@ class DeployedView:
 
 
 def deployed_view_of_hits(front_hits: list, back_hits: list,
-                          back_capacity: int | None = None) -> DeployedView:
+                          back_capacity: int | None = None, *,
+                          unknown_front: Iterable[int] = (),
+                          unknown_back: Iterable[int] = ()) -> DeployedView:
     """观察读链命中 → 上阵视图。
     - hits 元素 = (排内 1 基槽号, Unit)(Unit 本体无槽位信息位,位置只在读链局部存在);
-    - back_capacity = 后排读到的槽位数,缺省按 6 基线,合法命中(≤ 布局上界 9)可越给定提示扩容;槽位越界命中丢弃并 log。
+    - back_capacity = 后排读到的槽位数,缺省按 6 基线,合法命中(≤ 布局上界 9)可越给定提示扩容;槽位越界命中丢弃并 log;
+    - unknown_front / unknown_back = 上场未知格的排内 1 基槽号(取值时机 = 调用方本帧确认门的结论),这些槽位放 :func:`unknown_unit`;
+      槽位越界的号丢弃并 log,同命中越界。
     """
     front: list[Unit | None] = [None] * DEPLOYED_FRONT_CAPACITY_DEFAULT
     for s, u in (front_hits or []):
@@ -438,6 +445,12 @@ def deployed_view_of_hits(front_hits: list, back_hits: list,
             log.warning('[cw!][identity] 上阵读链前排槽位越界丢弃:'
                         'slot=%s char=%s(SIFT/星级读链漂移信号)',
                         s, getattr(u, 'char_id', ''))
+    for s in (unknown_front or ()):
+        if 1 <= int(s) <= DEPLOYED_FRONT_CAPACITY_DEFAULT:
+            front[int(s) - 1] = unknown_unit()
+        else:
+            log.warning('[cw!][identity] 上阵读链前排未知格槽位越界丢弃:'
+                        'slot=%s(>前排 4 格,读链漂移信号)', s)
     cap = max(int(back_capacity or 0), 6)
     back: list[Unit | None] = [None] * cap
     for s, u in (back_hits or []):
@@ -450,6 +463,15 @@ def deployed_view_of_hits(front_hits: list, back_hits: list,
             log.warning('[cw!][identity] 上阵读链后排槽位越界丢弃:'
                         'slot=%s char=%s(>布局上界 9,读链漂移信号)',
                         s, getattr(u, 'char_id', ''))
+    for s in (unknown_back or ()):
+        _s = int(s)
+        if 1 <= _s <= DEPLOYED_BACK_CAPACITY_MAX:
+            while len(back) < _s:
+                back.append(None)   # 同命中:合法槽位越提示容量 → 扩容落位
+            back[_s - 1] = unknown_unit()
+        else:
+            log.warning('[cw!][identity] 上阵读链后排未知格槽位越界丢弃:'
+                        'slot=%s(>布局上界 9,读链漂移信号)', s)
     return DeployedView(front_slots=front, back_slots=back)
 
 
@@ -513,18 +535,36 @@ def deployed_view_of_indexed(dep: list[Unit | None] | None,
 
 @dataclass(frozen=True)
 class BenchSlot:
-    """备战席一槽:五种内容之一(unit/supply_box/tome/bookcard/empty)。
-    占席 = slot_occupies:unit/supply_box/tome/bookcard 占 1 槽,empty 不占(晶矿不占席,它是点击目标不是席位居民);
+    """备战席一槽:六种内容之一(unit/supply_box/tome/bookcard/unknown/empty)。
+    占席 = slot_occupies:unit/supply_box/tome/bookcard/unknown 占 1 槽,empty 不占(晶矿不占席,它是点击目标不是席位居民);
     sim 合成帧「箱不占席」是 sim 内部约定,本记录模型按实机真值。
     bookcard = 书册卡细分(成员 = 专家邀请函 + 5费聘用书):开卡动作按 kind 分派,误当开箱处理必败。
+    unknown = 有东西但认不出:占位、不算角色、不可操作。
     """
 
-    kind: Literal['unit', 'supply_box', 'tome', 'bookcard', 'empty'] = 'empty'
+    kind: Literal['unit', 'supply_box', 'tome', 'bookcard', 'unknown', 'empty'] = 'empty'
     unit: Unit | None = None        # kind='unit' 时有效
     # 道具类 kind 必带钉名道具名;一致性权威 = cw_investments.BENCH_ITEM_KINDS,授予通道
-    # 道具类槽一律 item=<名> 且 kind == BENCH_ITEM_KINDS[item];unit/empty 恒 None,旧档缺键容 None。
+    # 道具类槽一律 item=<名> 且 kind == BENCH_ITEM_KINDS[item];unit/unknown/empty 恒 None,旧档缺键容 None。
     # tome=星徽秘典按「席位内容物」建模即占席(待实机证实,证伪时改归不占席域)。
     item: str | None = None
+
+
+def unknown_unit() -> Unit:
+    """上场未知格:这一格看得出有东西、认不出是谁。char_id 空是唯一的判据;
+    star 填 1 只因为字段是整数、读它的代码按 1..3 处理,不表示读到了星级。
+    规则出处 game-state.md「读不到就不写」的例外(格子的身份)。"""
+    return Unit(char_id='', star=1)
+
+
+def unit_is_unknown(u: Unit | None) -> bool:
+    """上场一格是不是未知格。全仓判未知只走它,不直接比空字符串。"""
+    return u is not None and u.char_id == ''
+
+
+def bench_slot_is_unknown(s: BenchSlot) -> bool:
+    """备战席一格是不是未知格(有东西但认不出;占位、不算角色、不可操作)。"""
+    return s.kind == 'unknown'
 
 
 @dataclass(frozen=True)
@@ -3683,26 +3723,39 @@ def deployed_count_of(gs: GameState) -> int:
     return len(front) + len(back)
 
 
+def team_size_of_units(units: Iterable[Unit | None], aura_cost: int,
+                       aura_slot: int | None) -> int:
+    """上阵规模占用数 = 单位数 + 主角光环持有者的额外占用。
+    [索引定义] units = 上阵槽位表按物理槽序摊平:前排 4 格在前(DEPLOYED_FRONT_CAPACITY_DEFAULT 个位置,空格为 None)、
+    后排接在后面;aura_slot = 前排 1 基物理槽号(1..4),取值时机 = 调用方给的那一刻(读链给当帧读数、
+    读口给对局状态现值);aura_cost = 所选光环的团队规模代价,代价不大于 1 或归属槽上没有单位时不加。"""
+    slots = list(units)
+    size = sum(1 for u in slots if u is not None)
+    if aura_slot is None or aura_cost <= DEFAULT_TEAM_SIZE_PER_UNIT:
+        return size
+    slot = int(aura_slot)
+    if not (1 <= slot <= DEPLOYED_FRONT_CAPACITY_DEFAULT) or slot > len(slots):
+        return size
+    if slots[slot - 1] is None:
+        return size
+    return size + aura_cost - DEFAULT_TEAM_SIZE_PER_UNIT
+
+
 def team_size_used_of(gs: GameState) -> int:
     """上阵规模占用数读口 = 上阵单位数 + 主角光环持有者的额外占用;额外占用只在「持有者在场上 ∧ 所选光环代价 > 1」(``chosen_aura`` × ``aura_slot`` 指向的前排槽非空)时计入,对应官方原文「**上阵**该角色占用 N 团队规模」。
     光环代价事实单一源 = :func:`knowledge.cw_aura_facts.aura_team_size_cost`(注册表效果原文派生);持有者不在场/归属槽未知/无光环/代价 1 → 与 :func:`deployed_count_of` 逐位相同;sim 无光环选择呈现面,恒等于单位数。
     板满/空位判定消费本读口(``max_units_of`` 为上限):占用 > 上限即超限态(游戏红字告警、出战被静默拒绝),常规口径「上限 − 单位数」识别不出它。"""
     from sr_od.application.currency_war.knowledge.cw_aura_facts import (
-        DEFAULT_TEAM_SIZE_PER_UNIT,
         aura_team_size_cost,
     )
-    size = deployed_count_of(gs)
     cost = aura_team_size_cost(gs.chosen_aura.value)
-    if cost <= DEFAULT_TEAM_SIZE_PER_UNIT:
-        return size
     slot = gs.aura_slot.value
     view = gs.deployed.value
-    if slot is None or view is None:
-        return size
-    front = view.front_slots or []
-    if not (1 <= int(slot) <= len(front)) or front[int(slot) - 1] is None:
-        return size
-    return size + cost - DEFAULT_TEAM_SIZE_PER_UNIT
+    if view is None:
+        return team_size_of_units((), cost, slot)
+    front = list(view.front_slots or [])
+    front += [None] * (DEPLOYED_FRONT_CAPACITY_DEFAULT - len(front))
+    return team_size_of_units(front + list(view.back_slots or []), cost, slot)
 
 
 def team_size_over_cap_of(gs: GameState) -> bool:
