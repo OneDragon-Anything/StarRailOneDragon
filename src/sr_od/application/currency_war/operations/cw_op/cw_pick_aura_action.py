@@ -1,6 +1,6 @@
 """选主角光环动作 op(CwActionPickAura):点光环卡 → 拖角色进中央主角槽 → 微距拖拽点确认,然后上报、写回执。
 不截图、不找钮,点击坐标全部来自画面档固定坐标;要不要点卡看对局状态里「被选中的卡位」(观察上报的 aura_selected_slot);画面由调用方在调用前认出(agent 用 analyze_screen)。
-点卡之前的检查全放在点卡之前:光环名单缺席 → round_fail 带原因首轮返回,参数越界 → 守卫断言,两种失败点击计数恒为 0。
+点卡之前的检查全放在点卡之前:光环名单缺席 → round_fail 带原因首轮返回,参数越界 → 构造 op 时抛 `ValueError`,两种失败点击计数恒为 0。
 交互手法:先点目标卡选中才能拖角色(读数 None 时照点;点已选中的那张会取消选中,重调一次即选中);拖角色预览卡进中央主角槽,时序按下先停再移、到点定住再松(不传 timing 时按下即移,拖拽落空);确认钮胶囊按钮静态点击免疫,用微距拖拽。
 点完即写:确认点击没生效时 chosen_aura 停在没生效的新值直到重调;上报前的旧值随运行结果 data['prev'] 回传,替换确认弹窗点「取消」时由 CwScreenAuraReplaceConfirm 拿旧值回滚。
 """
@@ -36,7 +36,10 @@ from sr_od.application.currency_war.obs.cw_aura_select_obs import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.prep_actions import (
     PREP_DRAG_SETTLE_WAIT_S,
     TOOL_DRAG_MOVE_DURATION_S,
@@ -58,6 +61,29 @@ _CONFIRM_TRANSITION_WAIT_S: float = 3.0
 _ROWS: tuple[str, ...] = (ROW_FRONT, ROW_BACK)
 
 
+def _reject_caller_fixable(ctx: SrContext, action: CwActionPickAuraParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。"""
+    if action.row not in _ROWS:
+        raise ValueError(f'CwActionPickAuraParam row 只能是 front/back,得到 {action.row!r}')
+    slot = slot_int(action.slot, 'slot')
+    if slot < 1:
+        raise ValueError(f'CwActionPickAuraParam slot 必须 ≥ 1,得到 {action.slot}')
+    gs = game_state_from_ctx(ctx)
+    opts = list(gs.aura_select_opts.value or []) if gs is not None else []
+    aura_card_slot = slot_int(action.aura_card_slot, 'aura_card_slot')
+    if opts and not 1 <= aura_card_slot <= len(opts):
+        raise ValueError(
+            f'CwActionPickAuraParam aura_card_slot={action.aura_card_slot} 越界'
+            f'(光环名单 {len(opts)} 张)')
+    rows = read_preview_slot_points(ctx, back_slot_count(ctx))
+    if rows is None:
+        return
+    pts = rows[action.row]
+    if slot > len(pts):
+        raise ValueError(
+            f'CwActionPickAuraParam {action.row} 槽 {action.slot} 越界(该排 {len(pts)} 格)')
+
+
 class CwActionPickAura(CwOperation):
     """选主角光环:点光环卡,把目标角色拖进中央主角槽,点确认;对局状态里记下选了哪张光环、给了谁。
     起点:货币战争-主角光环选择画面(调用方先认出);终点:确认点击已发出,画面在转场
@@ -72,7 +98,7 @@ class CwActionPickAura(CwOperation):
 
     :param ctx: 框架上下文(MCP 反射协议字段)。
     :param param: 选哪张光环卡、给哪个角色(字段见 CwActionPickAuraParam)。光环名单缺席时
-        失败并带原因(先 analyze_screen 读一次本画面再调);卡位 / 排 / 槽位越界时断言,
+        失败并带原因(先 analyze_screen 读一次本画面再调);卡位 / 排 / 槽位越界时报错并带原因,
         零点击。"""
 
     #: 非终结动作(本 op 由画面 op 或 agent 直接调,不经备战决策环)。
@@ -80,6 +106,7 @@ class CwActionPickAura(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionPickAuraParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionPickAura',
                              need_check_game_win=False)
         self.param = param
@@ -91,8 +118,6 @@ class CwActionPickAura(CwOperation):
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionPickAuraParam = self.param
-        if action.row not in _ROWS:
-            raise AssertionError(f'CwActionPickAuraParam row 只能是 front/back,得到 {action.row!r}')
         # —— 点卡之前的检查(只依赖参数、画面档、对局状态;失败都在零点击时停下)——
         opts = list(gs.aura_select_opts.value or [])
         if not opts:
@@ -100,13 +125,6 @@ class CwActionPickAura(CwOperation):
                       '或离屏清场已清),零点击返回失败')
             return self.round_fail(
                 '光环名单没读到:先 analyze_screen 读一次主角光环选择画面再调', wait=0)
-        if not 1 <= int(action.aura_card_slot) <= len(opts):
-            raise AssertionError(
-                f'CwActionPickAuraParam aura_card_slot={action.aura_card_slot} 越界'
-                f'(光环名单 {len(opts)} 张)')
-        if int(action.slot) < 1:
-            raise AssertionError(
-                f'CwActionPickAuraParam slot 必须 ≥ 1,得到 {action.slot}')
         centers = read_aura_centers(self.ctx)
         if centers is None:
             raise AssertionError(f'画面档缺 area:光环卡区({AURA_SELECT_SCREEN}),零点击')
@@ -115,9 +133,6 @@ class CwActionPickAura(CwOperation):
         if rows is None:
             raise AssertionError(f'画面档缺 area:预览槽位档({AURA_SELECT_SCREEN}),零点击')
         pts = rows[action.row]
-        if int(action.slot) > len(pts):
-            raise AssertionError(
-                f'CwActionPickAuraParam {action.row} 槽 {action.slot} 越界(该排 {len(pts)} 格)')
         source = Point(*pts[int(action.slot) - 1])
         slot_area = self.ctx.screen_loader.get_area(AURA_SELECT_SCREEN, A_CENTER_SLOT)
         if slot_area is None or slot_area.pc_rect is None:

@@ -2,7 +2,7 @@
 (零参决策 decide_chimera_select → 刷新 = CwActionRefreshChimera〔刷新即终结〕∨ 选卡 = CwActionPickChimeraOp〔选完即走〕,两种出口都返回主循环)。
 守卫(防 bug 非决策,「该不该刷」全在策略侧):道具使用面板(chimera_panel_kind == 'item')→ 具名 round_fail,
 bot 不拖道具、禁照常选卡确认(那会消耗道具);候选空 → round_fail 零盲发交回;
-画面上有没有刷新区由刷新动作 op 把关(没读到剩余次数 = 带原因失败,次数用完还刷 = 断言),本 op 读它交回的结果。
+画面上有没有刷新区由刷新动作 op 把关(没读到剩余次数 = 带原因失败,次数用完还刷 = 构造刷新动作 op 时报错),本 op 读它交回的结果。
 """
 from __future__ import annotations
 

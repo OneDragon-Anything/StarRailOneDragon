@@ -1,7 +1,7 @@
 """刷新奇兽花园候选动作 op(:class:`CwActionRefreshChimera` 单类文件)。
 
 机械语义:点之前先读对局状态里的刷新剩余次数——没读到(画面上没有刷新区,或者还没读过
-这一屏)→ 带原因失败;读到了但已经没有剩余 → 守卫断言;两种都零点击、不写回执。通过后
+这一屏)→ 带原因失败;读到了但已经没有剩余 → 构造 op 时抛 `ValueError`;两种都零点击、不写回执。通过后
 点画面档「按钮-刷新」中心 + 固定等待 → 自上报 ``report_action_refresh_chimera_param``
 (零字段写)→ 写回执 ``note_receipt``。点击坐标按画面档直算;零读屏、零查找。
 """
@@ -44,6 +44,18 @@ _REFRESH_LEFT_UNREAD_FAIL: str = (
     '刷新余量没读到:画面上没有刷新区,或者还没读屏(先 analyze_screen 再调)')
 
 
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionRefreshChimeraParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;刷新余量没读到时不报,留给 run 入口。"""
+    gs = game_state_from_ctx(ctx)
+    left = gs.chimera_refresh_left.value if gs is not None else None
+    if left is None:
+        return
+    if left <= 0:
+        raise ValueError(
+            f'[cw-refresh-chimera] 刷新次数已用完还调刷新(调用方 bug):left={left}')
+
+
 class CwActionRefreshChimera(CwOperation):
     """刷新奇兽花园候选:点一下刷新钮,换一批候选奇美拉。
     起点:货币战争-备战-奇兽花园选择画面(调用前先调 analyze_screen 认出本画面,刷新剩余次数
@@ -53,7 +65,7 @@ class CwActionRefreshChimera(CwOperation):
 
     :param param: ``CwActionRefreshChimeraParam``,可传字典 ``{'reason': '候选都不合适'}``
         (``reason`` 只进日志)。画面上没有刷新区、或还没读过这一屏时带原因失败;刷新次数
-        已用完还调时断言。两种都零点击。
+        已用完还调时报错并带原因。两种都零点击。
     """
 
     #: 刷新即终结(发出去就结束本次访问,回主循环重观察);等待已在 op 内睡完。
@@ -61,6 +73,7 @@ class CwActionRefreshChimera(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionRefreshChimeraParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionRefreshChimera',
                              need_check_game_win=False)
         self.param = param
@@ -78,9 +91,6 @@ class CwActionRefreshChimera(CwOperation):
             # 对局状态没就绪:画面上没有刷新区(3 档面板),或者还没读过这一屏。
             log.error('[cw-refresh-chimera] 刷新剩余次数未就绪(refresh_left=None)')
             return self.round_fail(_REFRESH_LEFT_UNREAD_FAIL, wait=0)
-        if left <= 0:
-            raise AssertionError(
-                f'[cw-refresh-chimera] 刷新次数已用完还调刷新(调用方 bug):left={left}')
         pt = area_center(self.ctx, _REFRESH_AREA, CHIMERA_SELECT_SCREEN)
         if pt is None:
             raise AssertionError(

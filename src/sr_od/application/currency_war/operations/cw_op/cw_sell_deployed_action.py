@@ -47,10 +47,10 @@ def _reject_caller_fixable(ctx: SrContext, action: CwActionSellDeployedParam) ->
         _layout_prefixes,
     )
     row = str(action.row)
-    slot = slot_int(action.slot, 'slot')
     if row not in ('front', 'back'):
         raise ValueError(
             f'CwActionSellDeployedParam row={row!r} 非法(front/back)')
+    slot = slot_int(action.slot, 'slot')
     back_slot_count = action.back_slot_count
     if row == 'front':
         cap_row = DEPLOYED_FRONT_CAPACITY
