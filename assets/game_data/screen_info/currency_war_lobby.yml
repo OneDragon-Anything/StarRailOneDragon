@@ -73,3 +73,14 @@ area_list:
   lcs_percent: 0.9
   goto_list:
   - 货币战争-数据银行
+- area_name: 入口-积分奖励
+  area_type: text
+  pc_rect:
+  - 38
+  - 937
+  - 418
+  - 1020
+  text: 积分
+  lcs_percent: 0.9
+  goto_list:
+  - 货币战争-积分奖励

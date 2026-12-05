@@ -34,7 +34,18 @@ area_list:
 - area_name: 按钮-关闭
   area_type: none
   pc_rect:
-  - 1815
-  - 35
-  - 1900
-  - 95
+  - 1784
+  - 310
+  - 1844
+  - 370
+  goto_list:
+  - 货币战争-大厅
+- area_name: 按钮-规则说明
+  area_type: text
+  pc_rect:
+  - 1565
+  - 316
+  - 1690
+  - 366
+  text: 规则说明
+  lcs_percent: 0.5
