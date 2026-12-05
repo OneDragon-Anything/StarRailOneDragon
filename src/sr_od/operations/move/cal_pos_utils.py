@@ -1,5 +1,3 @@
-from concurrent.futures import Future
-
 import concurrent.futures
 import cv2
 import numpy as np
@@ -10,7 +8,7 @@ from typing import List, Optional, Tuple
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.matcher.match_result import MatchResult, MatchResultList
-from one_dragon.utils import cal_utils, cv2_utils, os_utils, thread_utils
+from one_dragon.utils import cal_utils, cv2_utils, os_utils
 from one_dragon.utils.log_utils import log
 from sr_od.context.sr_context import SrContext
 from sr_od.sr_map import mini_map_utils
@@ -34,6 +32,12 @@ def get_mini_map_scale_list_full() -> list[float]:
     """
     return [round(MINI_MAP_SCALE_MIN + MINI_MAP_SCALE_STEP * i, 2)
             for i in range(int(round((MINI_MAP_SCALE_MAX - MINI_MAP_SCALE_MIN) / MINI_MAP_SCALE_STEP)) + 1)]
+
+
+# 掩码内大地图取值几乎不变的位移,归一化的除数趋近 0,分数不可信
+MIN_VALID_SOURCE_VAR: float = 4 * 255 * 255
+# 道路掩码法的各档结果里,置信度与最高的相差不到这个值的算并列,并列时优先取通过位置校验的
+NEAR_TIE_CONFIDENCE_MARGIN: float = 0.01
 
 
 class VerifyPosInfo:
@@ -113,7 +117,8 @@ def cal_character_pos(ctx: SrContext,
     r4 = None
 
     if result is None:  # 使用模板匹配 用道路掩码的
-        r1 = cal_character_pos_by_road_mask(ctx, lm_info, mm_info, lm_rect=lm_rect, scale_list=scale_list, show=show)
+        r1 = cal_character_pos_by_road_mask(ctx, lm_info, mm_info, lm_rect=lm_rect, scale_list=scale_list,
+                                           show=show, verify=verify)
         if is_valid_result(r1, verify):
             result = r1
 
@@ -174,8 +179,7 @@ def cal_character_pos_by_gray(ctx: SrContext,
     mini_map_utils.init_road_mask_for_world_patrol(mm_info, another_floor=lm_info.region.another_floor)
     template_mask = mm_info.road_mask_with_edge
 
-    target: MatchResult = template_match_with_scale_list_parallely(ctx, source, template, template_mask,
-                                                                   scale_list, 0.3)
+    target: MatchResult = template_match_with_scale_list(source, template, template_mask, scale_list, 0.3)
 
     if show:
         scale = target.template_scale if target is not None else 1
@@ -212,8 +216,8 @@ def cal_character_pos_by_raw(ctx: SrContext,
     mini_map_utils.init_road_mask_for_world_patrol(mm_info, another_floor=lm_info.region.another_floor)
     template_mask = mm_info.road_mask_with_edge
 
-    target: MatchResult = template_match_with_scale_list_parallely(ctx, source, template, template_mask,
-                                                                   scale_list, match_threshold)
+    target: MatchResult = template_match_with_scale_list(source, template, template_mask,
+                                                         scale_list, match_threshold)
 
     if show:
         scale = target.template_scale if target is not None else 1
@@ -301,9 +305,12 @@ def cal_character_pos_by_road_mask(ctx: SrContext,
                                    lm_info: LargeMapInfo, mm_info: MiniMapInfo,
                                    lm_rect: Rect = None,
                                    show: bool = False,
-                                   scale_list: List[float] = None) -> Optional[MatchResult]:
+                                   scale_list: List[float] = None,
+                                   verify: VerifyPosInfo | None = None) -> Optional[MatchResult]:
     """
     使用模板匹配在大地图上匹配小地图的位置,会对小地图进行缩放尝试,使用处理过后的道路掩码图。
+    不同缩放档常有两个得分几乎一样的位置,只差小数点后三位,哪个更高取决于数值误差;
+    verify: 校验结果需要的信息,传入后这几个并列的位置里优先取通过校验的。
     lm_rect: 圈定的大地图区域,传入后更准确;scale_list: 缩放比例;show: 是否显示调试结果。
     """
     source, lm_rect = cv2_utils.crop_image(lm_info.mask, lm_rect)
@@ -312,9 +319,19 @@ def cal_character_pos_by_road_mask(ctx: SrContext,
     template = cv2.bitwise_or(mm_info.road_mask, mm_info.arrow_mask)  # 需要把中心补上
     template_mask = mm_info.circle_mask
 
-    target: MatchResult = template_match_with_scale_list_parallely(ctx, source, template, template_mask,
-                                                                   scale_list,
-                                                                   0.4)
+    targets = road_mask_match_with_scale_list(source, template, template_mask, scale_list, 0.4)
+
+    target: Optional[MatchResult] = None
+    for item in targets:
+        item.x += lm_rect.x1 if lm_rect is not None else 0
+        item.y += lm_rect.y1 if lm_rect is not None else 0
+        if target is None:
+            target = item
+        elif item.confidence < target.confidence - NEAR_TIE_CONFIDENCE_MARGIN:
+            break
+        if is_valid_result(item, verify):
+            target = item
+            break
 
     if show:
         scale = target.template_scale if target is not None else 1
@@ -326,12 +343,7 @@ def cal_character_pos_by_road_mask(ctx: SrContext,
                              win_name='template_match_template')
         cv2_utils.show_image(template_mask, win_name='template_match_template_mask')
 
-    if target is not None:
-        offset_x = target.x + (lm_rect.x1 if lm_rect is not None else 0)
-        offset_y = target.y + (lm_rect.y1 if lm_rect is not None else 0)
-        return MatchResult(target.confidence, offset_x, offset_y, target.w, target.h, target.template_scale)
-    else:
-        return None
+    return target
 
 
 def merge_road_mask(road_mask, edge_mask):
@@ -341,55 +353,115 @@ def merge_road_mask(road_mask, edge_mask):
     return mask
 
 
-def template_match_with_scale_list_parallely(ctx: SrContext,
-                                             source: MatLike, template: MatLike, template_mask: MatLike,
-                                             scale_list: List[float],
-                                             threshold: float) -> MatchResult:
+def _crop_center(image: MatLike, width: int, height: int) -> tuple[MatLike, int, int]:
     """
-    按一定缩放比例进行模板匹配,并行处理不同的缩放比例,返回置信度最高的结果。
+    取图片正中心 width×height 的一块,返回 (这一块, 这一块左上角在 image 里的 x, y)。
+    小地图放大后超出原范围的边缘不参与匹配。
+    """
+    cx, cy = image.shape[1] // 2, image.shape[0] // 2
+    sx, sy = cx - width // 2, cy - width // 2
+    return image[sy:sy + height, sx:sx + width], sx, sy
+
+
+class RoadMaskScaleMatcher:
+    """
+    道路掩码法专用的带掩码匹配:同一张大地图可走区域图,按缩放档给放大后的小地图打分。
+    每一档的结果与 cv2.matchTemplate(TM_CCOEFF_NORMED, mask=...) 一致,但快得多:
+    图像库的带掩码匹配每档要做多次相关,这里拆成每档两次无掩码的相关。
+
+    分数是掩码内去均值的相关系数:
+    sum(M·(S-μs)·(T-μt)) / sqrt(sum(M·(S-μs)²) · sum(M·(T-μt)²)),μs、μt 是大地图、模板各自在掩码内的均值。
+    分子 = 255 * sum((T·M/255)·S) - μt·sum(M·S);大地图只有 0 和 255 两种取值,
+    所以 sum(M·S²) = 255 * sum(M·S),大地图一侧只要一次与掩码的相关。
+
+    只适用于单通道、取值只有 0 和 255 的大地图。灰度或彩色模板下与图像库的结果不同,不能用。
+
+    :param source: 大地图可走区域图的裁剪,uint8 (H,W)
+    :param template: 小地图的道路掩码,uint8 (h,w)
+    :param template_mask: 小地图模板的掩码,uint8 (h,w),随 template 一起放大
+    """
+
+    def __init__(self, source: MatLike, template: MatLike, template_mask: MatLike):
+        self._source: MatLike = source
+        self._template: MatLike = template
+        self._template_mask: MatLike = template_mask
+        self._binary_source: bool = set(np.unique(source)) <= {0, 255}
+
+    def match(self, scale: float, threshold: float) -> MatchResult | None:
+        """
+        一个缩放档上的最佳匹配,最高分不到 threshold 时返回 None。
+        结果的 x,y 是放大后的小地图左上角在 source 里的位置,w,h 是放大后小地图的宽高。
+        """
+        width, height = self._template.shape[1], self._template.shape[0]
+        t_scale = cv2_utils.scale_image(self._template, scale, copy=False)
+        t, sx, sy = _crop_center(t_scale, width, height)
+        m, _, _ = _crop_center(cv2_utils.scale_image(self._template_mask, scale, copy=False), width, height)
+
+        # 模板乘掩码后缩到 uint8 能放下的范围
+        weighted = ((t.astype(np.uint32) * m) + 127) // 255
+        corr = cv2.matchTemplate(self._source, weighted.astype(np.uint8), cv2.TM_CCORR)
+
+        m_f = m.astype(np.float64)
+        t_f = t.astype(np.float64)
+        n = m_f.sum()
+        sum_mt = float((m_f * t_f).sum())
+        mu_t = sum_mt / n
+        var_t = float((m_f * t_f * t_f).sum()) - sum_mt * mu_t
+
+        s1 = cv2.matchTemplate(self._source, m, cv2.TM_CCORR).astype(np.float64)
+        square_sum = 255.0 * s1 if self._binary_source else \
+            cv2.matchTemplate(self._source.astype(np.float32) ** 2, m.astype(np.float32),
+                              cv2.TM_CCORR).astype(np.float64)
+        num = 255.0 * corr - mu_t * s1
+        var_s = square_sum - s1 * s1 / n
+
+        den = np.sqrt(np.maximum(var_s, 0.0) * max(var_t, 0.0))
+        score = np.full(corr.shape, -np.inf)
+        valid = var_s > MIN_VALID_SOURCE_VAR
+        np.divide(num, den, out=score, where=valid)
+        flat = int(np.argmax(score))
+        confidence = float(score.flat[flat])
+        if confidence < threshold:
+            return None
+        y, x = divmod(flat, score.shape[1])
+        return MatchResult(confidence, x - sx, y - sy, t_scale.shape[1], t_scale.shape[0], scale)
+
+
+def road_mask_match_with_scale_list(source: MatLike, template: MatLike, template_mask: MatLike,
+                                    scale_list: list[float], threshold: float) -> list[MatchResult]:
+    """道路掩码法专用:按缩放档逐档匹配,返回各档过门槛的最佳结果,置信度从高到低。"""
+    matcher = RoadMaskScaleMatcher(source, template, template_mask)
+    results: list[MatchResult] = []
+    for scale in scale_list:
+        result = matcher.match(scale, threshold)
+        if result is not None:
+            results.append(result)
+    results.sort(key=lambda item: item.confidence, reverse=True)
+    return results
+
+
+def template_match_with_scale_list(source: MatLike, template: MatLike, template_mask: MatLike,
+                                   scale_list: list[float], threshold: float) -> MatchResult | None:
+    """
+    按缩放档逐档做图像库的带掩码匹配,返回过门槛的置信度最高的结果。
+    灰度、彩色模板只能用这个:拆成无掩码相关的快速算法在非黑白模板上会选出别的位置。
     scale_list: 模板的缩放比例;threshold: 匹配阈值。
     """
-    future_list: List[Future] = []
-    for scale in scale_list:
-        f = cal_pos_executor.submit(template_match_with_scale, ctx, source, template, template_mask, scale, threshold)
-        thread_utils.handle_future_result(f)
-        future_list.append(f)
-
     target: Optional[MatchResult] = None
-    for future in future_list:
-        try:
-            result: MatchResult = future.result(1)
-            if result is not None:
-                if target is None or result.confidence > target.confidence:
-                    target = result
-        except concurrent.futures.TimeoutError:
-            log.error('模板匹配超时', exc_info=True)
-
+    for scale in scale_list:
+        result = template_match_with_scale(source, template, template_mask, scale, threshold)
+        if result is not None and (target is None or result.confidence > target.confidence):
+            target = result
     return target
 
 
-def template_match_with_scale(ctx: SrContext,
-                              source: MatLike, template: MatLike, template_mask: MatLike, scale: float,
-                              threshold: float) -> MatchResult:
-    """按一定缩放比例进行模板匹配,返回置信度最高的结果。scale: 模板的缩放比例;threshold: 匹配阈值。"""
+def template_match_with_scale(source: MatLike, template: MatLike, template_mask: MatLike, scale: float,
+                              threshold: float) -> MatchResult | None:
+    """按一个缩放比例做图像库的带掩码匹配。scale: 模板的缩放比例;threshold: 匹配阈值。"""
     template_scale = cv2_utils.scale_image(template, scale, copy=False)
     template_mask_scale = cv2_utils.scale_image(template_mask, scale, copy=False)
-
-    # 放大后 截取中心部分来匹配 防止放大后的图片超过了原图的范围
-    template_usage = np.zeros_like(template, dtype=np.uint8)
-    template_mask_usage = np.zeros_like(template_mask, dtype=np.uint8)
-
-    height, width = template.shape[:2]
-    scale_height, scale_width = template_scale.shape[:2]
-    cx = scale_width // 2
-    cy = scale_height // 2
-    sx = cx - width // 2
-    ex = sx + width
-    sy = cy - width // 2
-    ey = sy + height
-
-    template_usage[:, :] = template_scale[sy:ey, sx:ex]
-    template_mask_usage[:, :] = template_mask_scale[sy:ey, sx:ex]
+    template_usage, sx, sy = _crop_center(template_scale, template.shape[1], template.shape[0])
+    template_mask_usage, _, _ = _crop_center(template_mask_scale, template.shape[1], template.shape[0])
 
     result: MatchResultList = cv2_utils.match_template(source, template_usage,
                                                        mask=template_mask_usage, threshold=threshold,
@@ -397,8 +469,8 @@ def template_match_with_scale(ctx: SrContext,
     if result.max is not None:
         result.max.x -= sx
         result.max.y -= sy
-        result.max.w = scale_width
-        result.max.h = scale_height
+        result.max.w = template_scale.shape[1]
+        result.max.h = template_scale.shape[0]
         result.max.template_scale = scale
 
     return result.max
@@ -471,8 +543,7 @@ def sim_uni_cal_pos_by_gray(ctx: SrContext,
     mini_map_utils.init_road_mask_for_sim_uni(mm_info)
     template_mask = mm_info.road_mask_with_edge  # 把白色边缘包括进来
 
-    target: MatchResult = template_match_with_scale_list_parallely(ctx, source, template, template_mask, scale_list,
-                                                                   match_threshold)
+    target: MatchResult = template_match_with_scale_list(source, template, template_mask, scale_list, match_threshold)
 
     if show:
         scale = target.template_scale if target is not None else 1
@@ -509,9 +580,7 @@ def sim_uni_cal_pos_by_raw(ctx: SrContext,
     mini_map_utils.init_road_mask_for_sim_uni(mm_info)
     template_mask = mm_info.road_mask_with_edge
 
-    target: MatchResult = template_match_with_scale_list_parallely(ctx, source, template, template_mask,
-                                                                   scale_list,
-                                                                   threshold=match_threshold)
+    target: MatchResult = template_match_with_scale_list(source, template, template_mask, scale_list, match_threshold)
 
     if show:
         scale = target.template_scale if target is not None else 1
