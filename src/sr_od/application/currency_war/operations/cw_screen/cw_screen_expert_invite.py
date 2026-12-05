@@ -124,11 +124,7 @@ class CwScreenExpertInvite(CwOperation):
         # 机械部分完成即结束本次访问,弹窗关没关由下一轮落地复查裁决(顶部 _pick_pending 分支),
         # chosen_expert/到账登记随该出口写。round_wait 推进,不烧节点重试预算。
         self._pick_pending = (slot, card_bonds)
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(_param, self.ctx).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_expert_invite')
+        fail = self.run_action_op(_param, 'pick_expert_invite')
         if fail is not None:
             return fail
         return self.round_wait('邀请函选卡点击已发,重入观察裁决', wait=1)

@@ -207,12 +207,8 @@ class CwScreenSupplyNode(CwOperation):
                  [(o.char, o.equip, o.has_diamond, o.kind) for o in options],
                  pick.slot, pick.reason, _left)
         # 点卡选中 → 确认机械半经工厂(坐标与内容均由动作 op 按 slot 读对局状态自取)。
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
         _param = CwActionPickSupplyParam(slot=pick.slot)
-        res = action_op_for(_param, self.ctx).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_supply')
+        fail = self.run_action_op(_param, 'pick_supply')
         if fail is not None:
             return fail
         self._count_interest_after_pick(match)

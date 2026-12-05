@@ -104,11 +104,7 @@ class CwScreenChimeraSelect(CwOperation):
             opts = _gs.chimera_opts.value or []
             log.info(f'[cw-chimera] candidates={[o.name for o in opts]} pick=slot{decision.slot} '
                      f'{decision.reason}')
-            from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-                action_op_for,
-            )
-            res = action_op_for(decision, self.ctx).execute()
-            fail = self.round_fail_if_action_op_failed(res, 'pick_chimera')
+            fail = self.run_action_op(decision, 'pick_chimera')
             if fail is not None:
                 return fail
             # 选完即走:结束本次访问返回主循环。

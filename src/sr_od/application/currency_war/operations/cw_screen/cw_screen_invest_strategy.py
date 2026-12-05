@@ -245,14 +245,8 @@ class CwScreenInvestStrategy(CwOperation):
             if _n not in ('?',) and get_strategy(_n) is None:
                 log.warning(f'[cw-strat] 投资策略名不在注册表(数据缺口): {_n!r}')
 
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(
-            CwActionPickInvestStrategyParam(slot=pick_slot),
-            self.ctx,
-        ).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_invest_strategy')
+        fail = self.run_action_op(
+            CwActionPickInvestStrategyParam(slot=pick_slot), 'pick_invest_strategy')
         if fail is not None:
             return fail
         # 本访问终结:结果已由动作 op 即时上报写入 game state(确认未生效

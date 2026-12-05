@@ -100,11 +100,7 @@ class CwScreenYinLang(CwOperation):
         log.info('[cw][planner] 策划决策:%s → %s卡(%s)',
                  pick.reason, '左' if pick.slot == 1 else '右',
                  _opt_text[:24])
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(pick, self.ctx).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_planner')
+        fail = self.run_action_op(pick, 'pick_planner')
         if fail is not None:
             return fail
         return self.round_success('策划选卡已派发(结果已即时上报)', wait=0)

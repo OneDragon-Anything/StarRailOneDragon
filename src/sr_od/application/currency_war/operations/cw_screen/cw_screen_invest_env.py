@@ -193,14 +193,8 @@ class CwScreenInvestEnv(CwOperation):
         except Exception:   # noqa: BLE001  观测面 best-effort
             pass
 
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(
-            CwActionPickInvestEnvParam(slot=pick_slot, reason=reason),
-            self.ctx,
-        ).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_invest_env')
+        fail = self.run_action_op(
+            CwActionPickInvestEnvParam(slot=pick_slot, reason=reason), 'pick_invest_env')
         if fail is not None:
             return fail
         return self.round_success(f'{chosen} 已派发(结果即时上报)', wait=2.0)

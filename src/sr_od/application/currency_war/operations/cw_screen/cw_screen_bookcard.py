@@ -114,11 +114,7 @@ class CwScreenBookcard(CwOperation):
         # chosen_tome/ConfirmTome 到账随裁决出口写;用 round_wait 推进循环不烧重试预算
         self._pick_pending = pick_name
         # 点卡的机械动作在 CwActionPickStarTomeOp 内(它自 star_tome_opts_xy 按 slot-1 取坐标),本 op 只决策
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(pick, self.ctx).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_star_tome')
+        fail = self.run_action_op(pick, 'pick_star_tome')
         if fail is not None:
             return fail
         # 动作 op 自己已等过选中动画;这里不额外等待,直接重入观察裁决。

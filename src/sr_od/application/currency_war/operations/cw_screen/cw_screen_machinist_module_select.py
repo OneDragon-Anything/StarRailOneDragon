@@ -104,11 +104,7 @@ class CwScreenMachinistModuleSelect(CwOperation):
                  f'selected_slot={_gs.machinist_module_selected_slot.value} '
                  f'ready={reading.ready} detail_count={reading.detail_count} '
                  f'pick=slot{decision.slot} {decision.reason}')
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(decision, self.ctx).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_module')
+        fail = self.run_action_op(decision, 'pick_module')
         if fail is not None:
             return fail
         # 单选确认即走:结束本次访问返回主循环。

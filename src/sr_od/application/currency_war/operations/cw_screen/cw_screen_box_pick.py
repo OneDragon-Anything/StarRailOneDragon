@@ -96,11 +96,7 @@ class CwScreenBoxPick(CwOperation):
         # 无 match = 局外单跑缺上下文,属预期:沿正常链路失败即可,禁加缺 match 的防御分支
         slot = self._decide_card_slot([n for n, _ in self._cards])
         chosen = self._cards[slot - 1][0]
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(CwActionPickBoxCardParam(slot=slot), self.ctx).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_box_card')
+        fail = self.run_action_op(CwActionPickBoxCardParam(slot=slot), 'pick_box_card')
         if fail is not None:
             return fail
         log.info(f'[cw][boxpick] 选卡 {chosen} → 点击已发(选卡即终结,'

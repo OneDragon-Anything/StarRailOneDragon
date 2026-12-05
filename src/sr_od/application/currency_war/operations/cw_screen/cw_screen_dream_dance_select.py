@@ -114,11 +114,7 @@ class CwScreenDreamInterweaveSelect(CwOperation):
                  f'selected={selected_list} '
                  f'ready={reading.ready} detail_count={reading.detail_count} '
                  f'pick={list(decision.slots)} {decision.reason}')
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(decision, self.ctx).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'set_dance_partners')
+        fail = self.run_action_op(decision, 'set_dance_partners')
         if fail is not None:
             return fail
         # 选满即走:结束本次访问返回主循环。

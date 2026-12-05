@@ -144,11 +144,7 @@ class CwScreenEncounter(CwOperation):
         log.info(f'[cw-encounter] options={[(o.difficulty, o.rewards) for o in options]} '
                  f'pick=slot{act.slot} {act.reason}')
         # 选卡 = 派发后即结束本次访问:确认链与 chosen_encounter 即时上报都在动作 op 内,落地判定归观察侧。
-        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
-            action_op_for,
-        )
-        res = action_op_for(act, self.ctx).execute()
-        fail = self.round_fail_if_action_op_failed(res, 'pick_encounter')
+        fail = self.run_action_op(act, 'pick_encounter')
         if fail is not None:
             return fail
         return self.round_success('遭遇选卡确认链已派发,本访问终结交回',
