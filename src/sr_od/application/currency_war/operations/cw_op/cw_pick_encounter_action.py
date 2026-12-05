@@ -25,7 +25,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -33,6 +36,18 @@ from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 ENCOUNTER_SCREEN: str = '货币战争-遭遇节点'   # = cw_screen_encounter_observer.ENCOUNTER_SCREEN(本层不依画面 op,字面量同值)
+
+
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionPickEncounterParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;名单没读到时只查槽位是不是 1 或 2,其余留给 run 入口。"""
+    slot = slot_int(action.slot, 'slot')
+    gs = game_state_from_ctx(ctx)
+    enc = gs.encounter.value if gs is not None else None
+    opts = enc.options if enc is not None else ()
+    if slot not in (1, 2) or (opts and not (1 <= slot <= len(opts))):
+        raise ValueError(
+            f'[cw][guard] 遭遇选卡槽位越界:slot={slot}(可用值 1..{len(opts)})')
 
 
 class CwActionPickEncounterOp(CwOperation):
@@ -50,6 +65,7 @@ class CwActionPickEncounterOp(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionPickEncounterParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionPickEncounterOp',
                              need_check_game_win=False)
         self.param = param
@@ -67,9 +83,6 @@ class CwActionPickEncounterOp(CwOperation):
         if not opts:
             log.error('[cw-pick-encounter] 遭遇候选名单未就绪(encounter=%r)', enc)
             return self.round_fail('遭遇候选名单未就绪:先 analyze_screen 再动作', wait=0)
-        if slot not in (1, 2) or not (1 <= slot <= len(opts)):
-            raise AssertionError(
-                f'[cw][guard] 遭遇选卡槽位越界:slot={slot}(可用值 1..{len(opts)})')
         opt = opts[slot - 1]
         # 遭遇卡没有规范名(候选 = 难度档 + 奖励),回执里用难度档标识选了哪张卡。
         opt_name = f'难度{opt.difficulty}'

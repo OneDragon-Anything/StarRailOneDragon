@@ -25,7 +25,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -33,6 +36,19 @@ from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 STAR_TOME_SCREEN: str = '货币战争-星徽秘典弹窗'   # = cw_screen_bookcard.CwScreenBookcard.SCREEN_NAME(本层不依画面 op,字面量同值)
+
+
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionPickStarTomeParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;名单没读到时不报,留给 run 入口。"""
+    gs = game_state_from_ctx(ctx)
+    opts = gs.star_tome_opts.value if gs is not None else None
+    if not opts:
+        return
+    slot = slot_int(action.slot, 'slot')
+    if not (1 <= slot <= len(opts)):
+        raise ValueError(
+            f'[cw-pick-tome] 槽位越界:slot={slot}(可用值 1..{len(opts)})')
 
 
 class CwActionPickStarTomeOp(CwOperation):
@@ -50,6 +66,7 @@ class CwActionPickStarTomeOp(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionPickStarTomeParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionPickStarTomeOp',
                              need_check_game_win=False)
         self.param = param
@@ -66,9 +83,6 @@ class CwActionPickStarTomeOp(CwOperation):
         if not opts:
             log.error('[cw-pick-tome] 星徽秘典候选名单未就绪(star_tome_opts=%r)', opts)
             return self.round_fail('星徽秘典候选名单未就绪:先 analyze_screen 再动作', wait=0)
-        if not (1 <= slot <= len(opts)):
-            raise AssertionError(
-                f'[cw-pick-tome] 槽位越界:slot={slot}(可用值 1..{len(opts)})')
         opt_name = str(opts[slot - 1])
         target_pt: Point | None = None
         if cw_sim_ports.mechanical_io_allowed():

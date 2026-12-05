@@ -26,7 +26,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -34,6 +37,13 @@ from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 EXPERT_INVITE_SCREEN: str = '货币战争-备战-专家邀请函'   # = cw_screen_expert_invite.INVITE_SCREEN(本层不依画面 op,字面量同值)
+
+
+def _reject_caller_fixable(action: CwActionPickExpertInviteParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError。"""
+    slot = slot_int(action.slot, 'slot')
+    if slot != 0 and not (1 <= slot <= 4):
+        raise ValueError(f'[cw-pick-expert] 槽位越界:slot={slot}(可用值 0 或 1..4)')
 
 
 class CwActionPickExpertInviteOp(CwOperation):
@@ -52,6 +62,7 @@ class CwActionPickExpertInviteOp(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionPickExpertInviteParam):
+        _reject_caller_fixable(param)
         CwOperation.__init__(self, ctx, op_name='CwActionPickExpertInviteOp',
                              need_check_game_win=False)
         self.param = param
@@ -71,9 +82,6 @@ class CwActionPickExpertInviteOp(CwOperation):
         if slot == 0:
             opt_name = '现金为王'
         else:
-            if not (1 <= slot <= 4):
-                raise AssertionError(
-                    f'[cw-pick-expert] 槽位越界:slot={slot}(可用值 0 或 1..4)')
             # 卡的羁绊原文是回执里的名字;羁绊漏读(None)时卡位仍可点,名字退成槽号。
             bonds = payload.card_bonds
             bond = bonds[slot - 1] if slot <= len(bonds) else None

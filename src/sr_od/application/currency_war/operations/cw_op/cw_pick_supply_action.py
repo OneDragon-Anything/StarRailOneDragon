@@ -29,7 +29,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -40,6 +43,20 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 
 SUPPLY_SCREEN: str = '货币战争-补给'
+
+
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionPickSupplyParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;名单没读到时不报,留给 run 入口。"""
+    gs = game_state_from_ctx(ctx)
+    supply = gs.supply.value if gs is not None else None
+    opts = supply.options if supply is not None else ()
+    if not opts:
+        return
+    slot = slot_int(action.slot, 'slot')
+    if not (1 <= slot <= len(opts)):
+        raise ValueError(
+            f'[cw-pick-supply] 补给选卡槽位越界:slot={slot}(可用值 1..{len(opts)})')
 
 
 class CwActionPickSupplyOp(CwOperation):
@@ -57,6 +74,7 @@ class CwActionPickSupplyOp(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionPickSupplyParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionPickSupplyOp',
                              need_check_game_win=False)
         self.param = param
@@ -74,9 +92,6 @@ class CwActionPickSupplyOp(CwOperation):
         if not opts:
             log.error('[cw-pick-supply] 补给候选名单未就绪(supply=%r)', supply)
             return self.round_fail('补给候选名单未就绪:先 analyze_screen 再动作', wait=0)
-        if not (1 <= slot <= len(opts)):
-            raise AssertionError(
-                f'[cw-pick-supply] 补给选卡槽位越界:slot={slot}(可用值 1..{len(opts)})')
         char_name, equip_items = resolve_supply_slot_content(gs, slot)
         target_pt: Point | None = None
         if cw_sim_ports.mechanical_io_allowed():

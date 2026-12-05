@@ -31,7 +31,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -48,6 +51,23 @@ INVEST_STRATEGY_SCREEN: str = '货币战争-投资策略'
 # 微距拖拽:按下 → 横移数像素 → 抬起。横移量与时长沿用投资策略选卡原语实机点验过的值。
 CONFIRM_DRAG_DX: int = 5
 CONFIRM_DRAG_DURATION_S: float = 0.35
+
+
+def _reject_caller_fixable(
+        ctx: SrContext,
+        action: CwActionPickInvestStrategyParam | CwActionPickInvestEnvParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;名单没读到时不报,留给 run 入口。"""
+    is_strategy = isinstance(action, CwActionPickInvestStrategyParam)
+    screen_name = INVEST_STRATEGY_SCREEN if is_strategy else INVEST_ENV_SCREEN
+    gs = game_state_from_ctx(ctx)
+    opts = ((gs.invest_strategy_opts.value if is_strategy
+             else gs.invest_env_opts.value) if gs is not None else None)
+    if not opts:
+        return
+    slot = slot_int(action.slot, 'slot')
+    if not (1 <= slot <= len(opts)):
+        raise ValueError(
+            f'[cw-pick-invest] {screen_name}槽位越界:slot={slot}(可用值 1..{len(opts)})')
 
 
 class CwActionPickInvestOp(CwOperation):
@@ -71,6 +91,7 @@ class CwActionPickInvestOp(CwOperation):
 
     def __init__(self, ctx: SrContext,
                  param: CwActionPickInvestStrategyParam | CwActionPickInvestEnvParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionPickInvestOp',
                              need_check_game_win=False)
         self.param = param
@@ -91,9 +112,6 @@ class CwActionPickInvestOp(CwOperation):
             return self.round_fail(
                 f'{screen_name}候选名单未就绪:先 analyze_screen 再动作', wait=0)
         slot = action.slot
-        if not (1 <= slot <= len(opts)):
-            raise AssertionError(
-                f'[cw-pick-invest] {screen_name}槽位越界:slot={slot}(可用值 1..{len(opts)})')
         opt_name = str(opts[slot - 1])
         target_pt: Point | None = None
         if cw_sim_ports.mechanical_io_allowed():

@@ -895,7 +895,7 @@ def encounter_options() -> tuple[EncounterOption, ...]:
 def encounter_options_for(strategy_names: list[str],
                           rng: random.Random | None = None,
                           ) -> tuple[EncounterOption, ...]:
-    """遭遇呈现集:恒两张卡(实机画面中央左右各一张,动作 op 只收槽位 1–2);slot = 呈现集 1 基位次(三消费方同域,不重排则策略器输出原档位槽号越界报 AssertionError)。
+    """遭遇呈现集:恒两张卡(实机画面中央左右各一张,动作 op 只收槽位 1–2);slot = 呈现集 1 基位次(三消费方同域,不重排则策略器输出原档位槽号越界,选遭遇的动作 op 在构造时报 ValueError)。
     持注册表 encounter_tier_extremes_only 任一卡 → 固定取最低档与最高档;不持卡 = 随机取两个不同档按难度升序摆左右;rng 缺省 None = 取全集前两档不随机。
     payload 读法 = get_strategy × normalize_invest_name(同 cw_sim_enemy._strategy_delta_of,禁新立读法)。
     """

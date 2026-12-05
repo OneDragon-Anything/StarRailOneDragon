@@ -27,7 +27,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -37,6 +40,25 @@ from sr_od.context.sr_context import SrContext
 DREAM_DANCE_SCREEN: str = '货币战争-备战-梦境交织共舞'
 SELECT_SETTLE_WAIT_S: float = 0.6
 CONFIRM_SUCCESS_WAIT_S: float = 0.9
+
+
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionSetDancePartnersParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;名单没读到时不报,留给 run 入口。"""
+    slots = [slot_int(slot, 'slots') for slot in action.slots]
+    if len(slots) > 2:
+        raise ValueError(
+            f'[cw-dream] slots 超过 2 个(弹窗只选 2 名舞伴): slots={slots}')
+    if slots != sorted(set(slots)):
+        raise ValueError(f'[cw-dream] slots 须严格升序互不重复: slots={slots}')
+    gs = game_state_from_ctx(ctx)
+    opts = gs.dream_dance_opts.value if gs is not None else None
+    if not opts:
+        return
+    for slot in slots:
+        if not (1 <= slot <= len(opts)):
+            raise ValueError(
+                f'[cw-dream] slot 越界:slot={slot} len={len(opts)}')
 
 
 class CwActionSetDancePartnersOp(CwOperation):
@@ -56,6 +78,7 @@ class CwActionSetDancePartnersOp(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionSetDancePartnersParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionSetDancePartnersOp',
                              need_check_game_win=False)
         self.param = param
@@ -68,10 +91,6 @@ class CwActionSetDancePartnersOp(CwOperation):
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         param = self.param
         slots = list(param.slots)
-        assert len(slots) <= 2, (
-            f'[cw-dream] slots 超过 2 个(弹窗只选 2 名舞伴): slots={slots}')
-        assert slots == sorted(set(slots)), (
-            f'[cw-dream] slots 须严格升序互不重复: slots={slots}')
         opts = gs.dream_dance_opts.value
         if not opts:
             log.error('[cw-dream] 梦境共舞候选名单未就绪(dream_dance_opts=%r)', opts)
@@ -79,9 +98,6 @@ class CwActionSetDancePartnersOp(CwOperation):
         to_click: list[int] = []
         names: list[str] = []
         for slot in slots:
-            if not (1 <= slot <= len(opts)):
-                raise AssertionError(
-                    f'[cw-dream] slot 越界:slot={slot} len={len(opts)}')
             opt = opts[slot - 1]
             names.append(str(getattr(opt, 'name', '') or f'slot{slot}'))
             if not opt.selected:

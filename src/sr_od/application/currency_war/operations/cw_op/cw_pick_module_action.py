@@ -27,7 +27,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -37,6 +40,19 @@ from sr_od.context.sr_context import SrContext
 MACHINIST_MODULE_SELECT_SCREEN: str = '货币战争-备战-机心巧匠改装'
 SELECT_SETTLE_WAIT_S: float = 0.6
 CONFIRM_SUCCESS_WAIT_S: float = 0.9
+
+
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionPickModuleParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;名单没读到时不报,留给 run 入口。"""
+    gs = game_state_from_ctx(ctx)
+    opts = gs.machinist_module_opts.value if gs is not None else None
+    if not opts:
+        return
+    slot = slot_int(action.slot, 'slot')
+    if not (1 <= slot <= len(opts)):
+        raise ValueError(
+            f'[cw-pick-module] param.slot 越界:slot={slot} len={len(opts)}')
 
 
 class CwActionPickModuleOp(CwOperation):
@@ -55,6 +71,7 @@ class CwActionPickModuleOp(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionPickModuleParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionPickModuleOp',
                              need_check_game_win=False)
         self.param = param
@@ -71,9 +88,6 @@ class CwActionPickModuleOp(CwOperation):
         if not opts:
             log.error('[cw-pick-module] 机心模组候选名单未就绪(machinist_module_opts=%r)', opts)
             return self.round_fail('机心模组候选名单未就绪:先 analyze_screen 再动作', wait=0)
-        if not (1 <= slot <= len(opts)):
-            raise AssertionError(
-                f'[cw-pick-module] param.slot 越界:slot={slot} len={len(opts)}')
         opt = opts[slot - 1]
         opt_name = str(getattr(opt, 'name', '') or f'slot{slot}')
         need_select = (gs.machinist_module_selected_slot.value != slot)
