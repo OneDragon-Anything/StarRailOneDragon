@@ -39,9 +39,22 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 from sr_od.application.currency_war.operations.cw_op.cw_shop_action_ops import (
     ShopExecEnv,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
+
+
+def _reject_caller_fixable(ctx: SrContext, action: CwActionBuyCardParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;牌面没读进对局状态时不报。"""
+    gs = game_state_from_ctx(ctx)
+    if gs is None or gs.shop.value is None:
+        return
+    slot = slot_int(action.slot, 'slot')
+    if action.card_of_or_none(gs) is None:
+        raise ValueError(f'商店牌槽 {slot} 没有可买的牌(空槽 / 认不出 / 越界)')
 
 
 class CwActionBuyCardOp(CwOperation):
@@ -62,6 +75,7 @@ class CwActionBuyCardOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionBuyCardParam,
                  env: ShopExecEnv | None = None):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionBuyCardOp',
                              need_check_game_win=False)
         self.param = param
@@ -79,7 +93,10 @@ class CwActionBuyCardOp(CwOperation):
         host = env.op if env is not None else self
         ledger = env.ledger if env is not None else None
         # 被买的牌 = 对局状态商店牌面里第 slot 槽的那张(参数只带槽号;空槽 /
-        # 认不出 = 断言,零点击)。上报会清掉这一槽,这份引用同时是回执载荷的快照。
+        # 认不出 = 构造买牌 op 时抛 `ValueError`,零点击)。上报会清掉这一槽,这份引用同时是回执载荷的快照。
+        # bot 的商店循环不读非终结动作的成败,带原因失败会被循环吞掉:只在直接调用时补这一句。
+        if env is None and gs.shop.value is None:
+            return self.round_fail('商店牌面没读到:先 analyze_screen 读一次开商店画面再动作', wait=0)
         card = action.card_of(gs)
         _slot_no = int(action.slot)
         if env is not None:

@@ -483,8 +483,8 @@ class CwScreenPrep(CwOperation):
                     and result.scope == 'outer_loop':
                 return self.round_success('本帧无动作(Obs:outer_loop),交回外循环重观察', wait=1.0)
             action = result
-            # 参数守卫在各动作 op 内的守卫断言里,本环零前置校验:违法经下方 except → round_fail 上抛,
-            # 拒绝语义由断言消息在日志里暴露。
+            # 参数守卫在各动作 op 的构造函数里,本环零前置校验:违法经下方 except → round_fail 上抛,
+            # 原因进状态文案。
             key = action_key(action)
             # —— 执行(机械执行,发出即职责完成;动作 op 交回的结果在下方读)——
             try:

@@ -27,7 +27,10 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -44,14 +47,28 @@ _CARDS_UNREADY_FAIL: str = '开拓商店商品池没读到:先调一次 analyze_
 
 
 def _train_shop_entry(gs: GameState, slot: int) -> dict:
-    """按 1 基商品槽号取对局状态商品池里的一格(越界 = 参数不合法,守卫断言)。"""
+    """按 1 基商品槽号取对局状态商品池里的一格(越界由调用它的动作 op 在构造时查)。"""
     cards = gs.train_shop_cards.value
     if not cards:
         raise AssertionError('开拓商店商品池为空(动作 op 入口已查过,这里不该到)')
-    if not (1 <= slot <= len(cards)):
-        raise AssertionError(
-            f'开拓商店商品槽越界:slot={slot}(可用值 1..{len(cards)})')
     return cards[slot - 1]
+
+
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionBuyTrainShopCardParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;商品池没读到时不报,留给 run 入口。"""
+    gs = game_state_from_ctx(ctx)
+    cards = gs.train_shop_cards.value if gs is not None else None
+    if not cards:
+        return
+    slot = slot_int(action.slot, 'slot')
+    if not 1 <= slot <= len(cards):
+        raise ValueError(f'开拓商店商品槽越界:slot={slot}(可用值 1..{len(cards)})')
+    entry = cards[slot - 1]
+    if entry.get('kind') != 'content' or not entry.get('card'):
+        raise ValueError(
+            f'开拓商店第 {slot} 槽不是可买的商品(kind={entry.get("kind")!r};'
+            '「全部刷新」卡走刷新动作 op)')
 
 
 class CwActionBuyTrainShopCard(CwOperation):
@@ -71,6 +88,7 @@ class CwActionBuyTrainShopCard(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionBuyTrainShopCardParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionBuyTrainShopCard',
                              need_check_game_win=False)
         self.param = param
@@ -88,10 +106,6 @@ class CwActionBuyTrainShopCard(CwOperation):
             return self.round_fail(_CARDS_UNREADY_FAIL, wait=0)
         slot = int(action.slot)
         entry = _train_shop_entry(gs, slot)
-        if entry.get('kind') != 'content' or not entry.get('card'):
-            raise AssertionError(
-                f'开拓商店第 {slot} 槽不是可买的商品(kind={entry.get("kind")!r};'
-                '「全部刷新」卡走刷新动作 op)')
         card_area = f'{_CARD_AREA_PREFIX}{slot}'
         card = area_center(self.ctx, card_area, PIONEER_SHOP_SCREEN_NAME)
         if card is None:

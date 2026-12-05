@@ -32,9 +32,11 @@ from sr_od.application.currency_war.operations.cw_op.cw_buy_train_shop_card_acti
     _CARD_AREA_PREFIX,
     _CARDS_UNREADY_FAIL,
     _CLICK_SETTLE_WAIT_S,
-    _train_shop_entry,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
     safe_click,
 )
@@ -42,6 +44,23 @@ from sr_od.context.sr_context import SrContext
 
 #: 回执 detail(刷新后的商品池看下一帧读屏)。
 _DETAIL: str = '刷新开拓商店商品池'
+
+
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionRefreshTrainShopParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;商品池没读到时不报,留给 run 入口。"""
+    gs = game_state_from_ctx(ctx)
+    cards = gs.train_shop_cards.value if gs is not None else None
+    if not cards:
+        return
+    slot = slot_int(action.slot, 'slot')
+    if not 1 <= slot <= len(cards):
+        raise ValueError(f'开拓商店商品槽越界:slot={slot}(可用值 1..{len(cards)})')
+    entry = cards[slot - 1]
+    if entry.get('kind') != 'refresh':
+        raise ValueError(
+            f'开拓商店第 {slot} 槽不是「全部刷新」卡'
+            f'(kind={entry.get("kind")!r};刷新卡所在的槽取自读屏回执的 refresh_slot)')
 
 
 class CwActionRefreshTrainShop(CwOperation):
@@ -61,6 +80,7 @@ class CwActionRefreshTrainShop(CwOperation):
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionRefreshTrainShopParam):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionRefreshTrainShop',
                              need_check_game_win=False)
         self.param = param
@@ -77,11 +97,6 @@ class CwActionRefreshTrainShop(CwOperation):
             log.error('[cw-refresh-train-shop] 开拓商店商品池未就绪')
             return self.round_fail(_CARDS_UNREADY_FAIL, wait=0)
         slot = int(action.slot)
-        entry = _train_shop_entry(gs, slot)
-        if entry.get('kind') != 'refresh':
-            raise AssertionError(
-                f'开拓商店第 {slot} 槽不是「全部刷新」卡'
-                f'(kind={entry.get("kind")!r};刷新卡所在的槽取自读屏回执的 refresh_slot)')
         card_area = f'{_CARD_AREA_PREFIX}{slot}'
         card = area_center(self.ctx, card_area, PIONEER_SHOP_SCREEN_NAME)
         if card is None:

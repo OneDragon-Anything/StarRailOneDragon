@@ -390,7 +390,7 @@ class CwScreenShop(CwOperation):
             executor=ShopActionExecutor(self, self.ctx))
         _result = _op_cls(self.ctx, action, env=_env).run()
         _ok = bool(_result.is_success)
-        # 回执由每个动作 op 执行完自己写恰一条,本循环再写 = 双写;异常终止的分派在 op 内断言,不产行。
+        # 回执由每个动作 op 执行完自己写恰一条,本循环再写 = 双写;异常终止的分派(构造被拒或 op 内断言)不产行。
         apply_action_outcome(action, _ok, self._entry, match,
                              self.ledger, self._visit_actions)
         # 续段 token:动作确认执行后置位 (动作型名, 当前段序号),策略器入口读后即清;

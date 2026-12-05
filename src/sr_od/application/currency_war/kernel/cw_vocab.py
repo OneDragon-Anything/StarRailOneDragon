@@ -102,7 +102,7 @@ class CwActionBuyCardParam:
     """
 
     # [索引定义] 商店牌行物理槽位 1-5(1 基,= 状态容器 shop 牌面 cards 下标 + 1,与「商店牌-N」area 序同基);
-    # 取值时机 = 生成期快照,执行期按 expect 重校验牌名,空槽或认不出时断言。
+    # 取值时机 = 生成期快照,执行期按 expect 重校验牌名,空槽或认不出时构造买牌 op 报 `ValueError`。
     slot: int
     # [索引定义] 防线字段:提案时目标槽的牌名('' = 不校验);
     # 写入端 = 策略生产点 mandate_v1/shop.py::_emit_buy(传牌名);agent 直调不传。
