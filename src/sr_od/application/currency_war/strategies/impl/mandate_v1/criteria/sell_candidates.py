@@ -23,6 +23,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     deployed_rows_of,
     gold_of,
     round_num_of,
+    unit_is_unknown,
 )
 from sr_od.application.currency_war.kernel.cw_intention import (
     locked_buy_cap_hold,
@@ -260,6 +261,8 @@ def evaluate_sell_candidates(
             star=int(getattr(unit, 'star', 1) or 1))
     # 场上支:部署定型内已被上道过滤,入池者仅部署重排挤下的换阵牺牲件。
     for unit, _row, idx in deployed_indexed:
+        if unit_is_unknown(unit):
+            continue
         name = str(unit.char_id or '')
         if name in target:
             continue
