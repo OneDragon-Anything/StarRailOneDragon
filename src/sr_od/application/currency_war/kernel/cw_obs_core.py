@@ -319,10 +319,12 @@ def gold_info_overlay_open(ctx: SrContext, screen: MatLike) -> bool:
         return False
 
 
-def prep_frame_block_reason(ctx: SrContext, screen: MatLike) -> str | None:
+def prep_frame_block_reason(ctx: SrContext, screen: MatLike, *,
+                            overlay_state: str | None = None) -> str | None:
     """这一帧的备战席、上阵两排该不该判未知、写观察:有上层画面盖着返回 'upper:<画面名>',
     合成确认浮层在场返回 'synthesis_overlay',都不在返回 None。screen 为 RGB。
     画面名不在备战家族和开商店名单里的帧也返回 None(是不是备战画面由调用方判);开商店画面不识别浮层。
+    overlay_state = 调用方已经读到的浮层状态(cw_synthesis_overlay_obs 的四个状态常量之一),传了就不自己识别;
     识别异常向上抛,调用方按「不挡」处理并留告警(挡住写入会让备战席停在旧值上,比写错一帧更糟)。"""
     from one_dragon.base.screen import screen_utils
     from sr_od.application.currency_war.obs import cw_synthesis_overlay_obs
@@ -331,6 +333,9 @@ def prep_frame_block_reason(ctx: SrContext, screen: MatLike) -> str | None:
                 ctx=ctx, screen=screen, screen_name_list=[upper],
                 crop_first=False) is not None:
             return f'upper:{upper}'
+    if overlay_state is not None:
+        return (None if overlay_state == cw_synthesis_overlay_obs.STATE_ABSENT
+                else 'synthesis_overlay')
     name = screen_utils.get_match_screen_name(
         ctx=ctx, screen=screen,
         screen_name_list=[*PREP_FAMILY_SCREENS, SHOP_SCREEN_NAME],

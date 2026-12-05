@@ -10,10 +10,12 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from cv2.typing import MatLike
 
+from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
     basic_names_of,
@@ -21,13 +23,26 @@ from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
 from sr_od.application.currency_war.data.cw_equipment_data import get_equip
 from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import wear_check
 from sr_od.application.currency_war.kernel.cw_bond_equips import _recount_board
-from sr_od.application.currency_war.kernel.cw_game_state import BenchView, Unit
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    DEPLOYED_FRONT_CAPACITY_DEFAULT,
+    BenchView,
+    Unit,
+    active_capacity_limit,
+    gs_of_ctx,
+    team_size_of_units,
+)
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SCREEN_NAME,
     SHOP_SCREEN_NAME,
     _area_rect,
+    false_candidates_by_count,
+    gold_info_overlay_open,
+    prep_frame_block_reason,
 )
 from sr_od.application.currency_war.kernel.cw_reconcile import is_merge_effect_window
+from sr_od.application.currency_war.knowledge.cw_aura_facts import (
+    aura_team_size_cost,
+)
 from sr_od.application.currency_war.obs.currency_war_cv import slot_occupied
 from sr_od.application.currency_war.obs.cw_aura_cursor import read_front_aura_slot
 from sr_od.application.currency_war.obs.cw_back_layout import (
@@ -56,18 +71,27 @@ from sr_od.application.currency_war.obs.cw_equipment import (
     write_equipped_logs,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
+    _bench_item_kind_by_slot,
+    _ctx_slots,
     _level_trusted,
     after_bench_row_read,
     after_deployed_row_read,
+    bench_unknown_candidates,
+    confirm_unknown_slots,
+    confirmed_unknown_slots,
     ensure_portrait_templates,
     find_giftbox_sight,
     identify_back_row,
     identify_bench_row,
     identify_front_row,
     identify_slots,
+    plan_unknown_recheck,
     read_armory_boxes,
     read_ore_sights,
     read_row_equipped,
+    reread_frame_after_wait,
+    settle_unknown_slots,
+    unknown_evidence_due,
 )
 from sr_od.application.currency_war.obs.cw_left_panels_obs import (
     read_elation_banner,
@@ -90,6 +114,7 @@ from sr_od.application.currency_war.obs.cw_synthesis_overlay_obs import (
     STATE_PRESENT,
     read_synthesis_overlay,
 )
+from sr_od.context.frame_source import frame_is_live
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
@@ -120,7 +145,8 @@ class PrepFrameLight:
     """轻段读数。调用方不要的几项留空(None),由 :func:`read_prep_frame` 在并行段补读,留空 = 还没读。
     ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``;shop_open: 商店开着吗;event_overlay: 在场的事件浮层(浮层注册表里的 bail 标签),没有 → None。
     front_occupied: 前排哪几格有人;槽号 = 画面建档「前排-N」的 N(1 基,画面物理槽位)。
-    back_occupied: 后排哪几格有人;槽号 = 画面建档「后排-N」按 N 升序的位置(1 基,不是档位前缀里的物理槽号)。
+    back_occupied: 后排哪几格有人;槽号 = 当帧后排档位前缀(「后排」/「后排7槽」…)里的物理槽号(1 基)。
+    认一遍里这一帧的后排格数没认出来时 back_occupied 是 None(没算);只做轻段时按 6 格的「后排」算。
     取值时机都是本帧现读。
     """
 
@@ -206,6 +232,18 @@ class PrepFrameReading:
     chimera_garden: dict | None = None
     #: 白厄卡片上部「可转化」标记的单帧读数;None = 白厄不在上阵的前后排、商店开着、合成特效期间或卡片区域取不到。
     convert_marker: ConvertMarkerReading | None = None
+    #: 判了未知格的前排 / 后排槽号集合。[索引定义] 槽号 = 排内 1 基物理槽号(前排 1..4、后排 1..当帧格数),
+    #: 取值时机 = 本帧复核与人数证据之后的现读快照。这一排没判(商店开着、门挡着、后排格数没认出来)是 None,
+    #: 和「判了、没有未知格」的空集合区分。规则出处 flow/guards.md「认不出的格子如实上报」。
+    front_unknown: frozenset[int] | None = None
+    back_unknown: frozenset[int] | None = None
+    #: 过门的结果:None = 不挡;其余取值见 prep_frame_block_reason。
+    prep_block: str | None = None
+    #: 金币说明浮层是否开着(只影响备战席)。
+    gold_overlay_open: bool = False
+    #: 这一帧要留证的未知格。[索引定义] 元素 = (域, 槽号),域取 'bench' / 'front' / 'back',
+    #: 槽号同上;取值时机 = 本帧确认门之后(留证间隔已到的格子)。
+    unknown_evidence: tuple[tuple[str, int], ...] = ()
 
 
 def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], ...],
@@ -304,13 +342,15 @@ def read_owned_equips_dual_key(ctx: SrContext,
 
 
 def _read_synthesis_overlay(ctx: SrContext, frame: MatLike, equip_grays: dict | None,
-                            shop_open: bool) -> tuple[str | None, dict | None]:
-    """合成确认浮层 → ``(状态, 读数)``:在场 ``'present'``(带读数)/ 不在场 ``'none'``(常量 ``cw_synthesis_overlay_obs.STATE_PRESENT`` / ``STATE_ABSENT``)/ None 本帧给不出。
+                            shop_open: bool,
+                            ) -> tuple[str | None, dict | None, str | None]:
+    """合成确认浮层 → ``(状态, 读数, 识别函数交回的状态)``:状态是在场 ``'present'``(带读数)/ 不在场 ``'none'``(常量 ``cw_synthesis_overlay_obs.STATE_PRESENT`` / ``STATE_ABSENT``)/ None 本帧给不出。
     给不出的两种情况:商店开着(右侧装备栏被面板挡着,不读);读不准——按钮模板或搜索矩形取不到(识别函数这时会抛异常),或者按钮候选配不成对、有歧义。
     给不出时不当成「不在场」:调用方看到 None 就知道这个读数没有。
+    第三项 = 识别函数原样交回的四态之一(有歧义、配不成对也原样留着,给过门用:那两种也算浮层在场),没读是 None。
     """
     if shop_open or equip_grays is None:
-        return None, None
+        return None, None, None
     try:
         overlay = read_synthesis_overlay(
             frame,
@@ -320,13 +360,13 @@ def _read_synthesis_overlay(ctx: SrContext, frame: MatLike, equip_grays: dict | 
             equip_grays)
     except Exception as e:   # noqa: BLE001  入参缺失按「给不出」处理,观察链不断
         log.warning(f'[cw] 合成确认浮层读不了,本帧不给这个读数: {e!r}')
-        return None, None
+        return None, None, None
     if overlay.state == STATE_PRESENT:
-        return STATE_PRESENT, overlay.reading
+        return STATE_PRESENT, overlay.reading, overlay.state
     if overlay.state == STATE_ABSENT:
-        return STATE_ABSENT, None
+        return STATE_ABSENT, None, overlay.state
     log.warning(f'[cw] 合成确认浮层读不准,本帧不给这个读数: {overlay.candidates_detail()}')
-    return None, None
+    return None, None, overlay.state
 
 
 def _read_overflow_card(ctx: SrContext, frame: MatLike, bench_overflow: bool) -> str:
@@ -393,18 +433,22 @@ def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: d
 class FrameMarks:
     """找标记的结果。
     ores_raw: 奖励面板的晶矿 ``[(颜色, 中心点, 半径)]``;front_occupied / back_occupied: 前 / 后排哪几格有人,槽号口径同 :class:`PrepFrameLight`。
+    back_occupied 为 None = 这一帧后排格数没认出来,没算后排占用。
     armory_boxes: 备战栏里的武装箱 ``[(槽号, 中心点, 箱型名)]``。
     """
 
     ores_raw: list | None = None
     front_occupied: frozenset[int] = frozenset()
-    back_occupied: frozenset[int] = frozenset()
+    back_occupied: frozenset[int] | None = frozenset()
     armory_boxes: list = field(default_factory=list)
 
 
-def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight) -> FrameMarks:
+def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight, *,
+                     back_prefix: str = '后排') -> FrameMarks:
     """找标记:晶矿、前后排占用、备战栏里的武装箱;轻段已经读过的晶矿和占用不再读。纯计算。
     商店开着时不读晶矿和前后排占用(奖励区被商店牌行盖住、棋盘缩小挪位使占用判定点落空),返回空,只认备战栏武装箱。
+    后排占用按 ``back_prefix`` 这套槽位表算(当帧的后排档位前缀,同认后排角色用的那一套);
+    传空串 = 这一帧后排格数没认出来,不算后排占用。
     """
     if light.shop_open:
         return FrameMarks(
@@ -418,7 +462,7 @@ def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight) -> F
         front_occupied=(light.front_occupied if light.front_occupied is not None
                         else _row_occupied(ctx, frame, '前排')),
         back_occupied=(light.back_occupied if light.back_occupied is not None
-                       else _row_occupied(ctx, frame, '后排')),
+                       else (_row_occupied(ctx, frame, back_prefix) if back_prefix else None)),
         armory_boxes=read_armory_boxes(ctx, frame))
 
 
@@ -446,6 +490,8 @@ class IconSignals:
     aura_slot: int | None = None
     synthesis_overlay_state: str | None = None
     synthesis_overlay_reading: dict | None = None
+    #: 识别函数原样交回的浮层状态(四态之一),给过门用——门拿着它就不必在主线程再识别一遍;没读是 None。
+    synthesis_overlay_raw: str | None = None
     merge_effect: bool = False
     elation_banner: dict | None = None
     chimera_garden_cv: dict | None = None
@@ -457,7 +503,8 @@ def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
     商店开着时,右侧装备栏、合成确认浮层、主角光环光标和奇兽花园横幅均被商店面板遮挡,不读(返回 None)。
     合成确认浮层所需的装备栏灰度模板未加载时也返回 None。
     """
-    synthesis_state, synthesis_reading = _read_synthesis_overlay(ctx, frame, equip_grays, shop_open)
+    synthesis_state, synthesis_reading, synthesis_raw = _read_synthesis_overlay(
+        ctx, frame, equip_grays, shop_open)
     owned_cells = None if shop_open else read_owned_equips_cells(ctx, frame)
     return IconSignals(
         owned_hits=None if owned_cells is None else _hits(owned_cells),
@@ -465,6 +512,7 @@ def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
         aura_slot=None if shop_open else read_front_aura_slot(ctx, frame),
         synthesis_overlay_state=synthesis_state,
         synthesis_overlay_reading=synthesis_reading,
+        synthesis_overlay_raw=synthesis_raw,
         merge_effect=is_merge_effect_window(frame),
         elation_banner=read_elation_banner(ctx, frame),
         chimera_garden_cv=None if shop_open else read_chimera_banner_cv(ctx, frame))
@@ -498,6 +546,189 @@ def read_text_signals(ctx: SrContext, frame: MatLike,
         giftbox=giftbox,
         rail_shop=read_rail_shop(ctx, frame),
         moon_game=read_moon_game(ctx, frame))
+
+
+# ===== 未知格:过门、候选格、双帧确认门、人数证据 =====
+
+#: 确认门给一格的结论:('unit', 认出的角色) / ('empty', None) / ('unknown', None),同 confirm_unknown_slots 的返回值。
+SlotVerdict = tuple[str, Unit | None]
+
+
+@dataclass(frozen=True)
+class UnknownSlotReading:
+    """认一遍里判未知格那一段的结果(见 :func:`read_unknown_slots`)。
+    front_unknown / back_unknown: [索引定义] 排内 1 基物理槽号(前排 1..4、后排 1..当帧格数),取值时机 = 本帧复核与
+    人数证据之后;这一排没判(商店开着、门挡着、头像模板没加载、后排格数没认出来、合成特效窗内)是 None,
+    和「判了、没有未知格」的空集合区分。
+    """
+
+    prep_block: str | None = None
+    gold_overlay_open: bool = False
+    #: 备战席这一帧判不判未知格。
+    bench_judged: bool = False
+    #: 物品模板精确档认出的格子(None = 这一段没算,交给 after_bench_row_read 自己算)。
+    item_by_slot: dict[int, tuple[str, str]] | None = None
+    bench_confirmed: dict[int, SlotVerdict] = field(default_factory=dict)
+    front_unknown: frozenset[int] | None = None
+    back_unknown: frozenset[int] | None = None
+    #: 确认门在第二帧认出的角色,并进第一帧的命中列表。
+    front_hits2: tuple[tuple[int, Unit], ...] = ()
+    back_hits2: tuple[tuple[int, Unit], ...] = ()
+    #: 这一帧要留证的未知格。[索引定义] 元素 = (域, 槽号),域取 'bench' / 'front' / 'back',槽号 = 域内 1 基物理槽号
+    #: (备战席 1..容量);取值时机 = 本帧确认门之后(留证间隔已到的格子)。
+    evidence: tuple[tuple[str, int], ...] = ()
+
+
+def _occupied(screen: MatLike, rect: Rect) -> bool:
+    """这一格的占用判断:看格子中心那一小块像素乱不乱(全项目只有 slot_occupied 一个函数做这件事)。"""
+    return slot_occupied(screen, rect.x1 + (rect.x2 - rect.x1) // 2,
+                         rect.y1 + (rect.y2 - rect.y1) // 2)
+
+
+def _row_candidates(frame: MatLike, slots: list[tuple[int, Rect]],
+                    hits: list) -> tuple[frozenset[int], frozenset[int]]:
+    """一排逐格看占用判断 → (候选格, 读成空的格子)。候选格 = 占用判断说有人、又不在命中里的格子。
+    [索引定义] 格号 = ``slots`` 里的槽号(排内 1 基物理槽号);取值时机 = 本帧首读。"""
+    named = {int(s) for s, _u in (hits or [])}
+    cand: set[int] = set()
+    empty: set[int] = set()
+    for s, rect in slots:
+        if _occupied(frame, rect):
+            if s not in named:
+                cand.add(s)
+        else:
+            empty.add(s)
+    return frozenset(cand), frozenset(empty)
+
+
+def _unknown_of(candidates: frozenset[int],
+                verdicts: dict[int, SlotVerdict]) -> frozenset[int]:
+    """这一域最后记成未知格的格子:确认门判成未知的,和没复核的候选格(不在确认门结果里的)。"""
+    return frozenset(s for s in candidates | set(verdicts)
+                     if verdicts.get(s, ('unknown', None))[0] == 'unknown')
+
+
+def read_unknown_slots(
+    ctx: SrContext, frame: MatLike, *, session: StrategySession | None, templates: Any,
+    shop_open: bool, layout: dict, bench_hits: list, front_hits: list, back_hits: list,
+    back_slots: list | None, overlay_state: str | None, merge_effect: bool,
+    deploy_count: int | None, aura_slot: int | None,
+) -> UnknownSlotReading:
+    """判未知格:认一遍里并行段之后的那一段,只在主线程跑(规则出处 flow/guards.md「认不出的格子如实上报」)。
+    顺序:过门 → 各域候选格(只算没被挡的域) → 查表定要复核的格子 → 只截一次第二帧 → 各域过确认门 → 人数证据 →
+    算这一帧要留证的格子。只算不写盘,留证由 observe_prep_screen 做。
+    合成特效窗内不判、不留证;历史图只出读数(不查表、不复核、不留证),候选格直接是未知格。
+    :param overlay_state: 并行段已经读到的合成确认浮层状态(``IconSignals.synthesis_overlay_raw``);门拿着它就不自己识别。
+    :param deploy_count: 画面上的上阵规模 X(人数证据用);aura_slot: 这一帧读到的光环光标,没读到传 None。
+    """
+    try:
+        prep_block = prep_frame_block_reason(ctx, frame, overlay_state=overlay_state)
+    except Exception as e:   # noqa: BLE001  门的读数取不到就不挡:挡住写入会让备战席一直停在上一次的值上
+        log.warning(f'[cw][read_prep_frame] 过门的读数抛异常,这一帧不挡: {e!r}')
+        prep_block = None
+    gold_overlay_open = gold_info_overlay_open(ctx, frame)
+    if merge_effect:
+        return UnknownSlotReading(prep_block=prep_block, gold_overlay_open=gold_overlay_open)
+
+    planned: dict[str, tuple[frozenset[int], frozenset[int]]] = {}   # 域 → (候选格, 读成空的格子)
+    bench_rects: dict[int, Rect] = {}
+    front_slots: list[tuple[int, Rect]] = []
+    item_by_slot: dict[int, tuple[str, str]] | None = None
+    bench_judged = templates is not None and prep_block is None and not gold_overlay_open
+    if bench_judged:
+        capacity = active_capacity_limit(gs_of_ctx(ctx, session))
+        item_by_slot = _bench_item_kind_by_slot(ctx, frame)
+        bench_rects = dict(_ctx_slots(ctx, '备战栏', 9))
+        candidates = bench_unknown_candidates(ctx, frame, bench_hits, capacity=capacity,
+                                              item_by_slot=item_by_slot)
+        # 确认过是未知格的格子这一帧读成空,要复核一次,确认它真的走了
+        now_empty = frozenset(s for s in confirmed_unknown_slots(session, 'bench') - candidates
+                              if s <= capacity and s in bench_rects
+                              and not _occupied(frame, bench_rects[s]))
+        planned['bench'] = (candidates, now_empty)
+    if templates is not None and not shop_open and prep_block is None:
+        front_slots = _ctx_slots(ctx, '前排', 4)
+        planned['front'] = _row_candidates(frame, front_slots, front_hits)
+        if back_slots and layout.get('prefix'):
+            planned['back'] = _row_candidates(frame, back_slots, back_hits)
+
+    confirmed: dict[str, dict[int, SlotVerdict]] = {}
+    live = frame_is_live()
+    if live:
+        to_recheck = {domain: plan_unknown_recheck(session, domain, cand, empty)
+                      for domain, (cand, empty) in planned.items()}
+        frame2 = reread_frame_after_wait(ctx) if any(to_recheck.values()) else None
+
+        def second_read(domain: str, requested: frozenset[int],
+                        second: MatLike) -> dict[int, SlotVerdict]:
+            """第二帧上要复核格子的结论:认出 → unit;占用判断说空 → empty;否则 unknown。整排重认,认法同首读。"""
+            if domain == 'front':
+                slots, hits2 = front_slots, identify_front_row(ctx, second, templates, session=session)
+            elif domain == 'back':
+                slots, hits2 = (back_slots, identify_back_row(ctx, second, templates, layout, session=session)[0])
+            else:
+                slots, hits2 = (list(bench_rects.items()),
+                                identify_bench_row(ctx, second, templates, session=session))
+            rects, by_slot = dict(slots), dict(hits2)
+            return {s: (('unit', by_slot[s]) if s in by_slot
+                        else ('empty', None) if not _occupied(second, rects[s])
+                        else ('unknown', None))
+                    for s in requested}
+
+        for domain, (cand, _empty) in planned.items():
+            slots_to_recheck = to_recheck[domain]
+            if not slots_to_recheck:
+                confirmed[domain] = {}
+                continue
+            verdicts = confirm_unknown_slots(
+                slots_to_recheck & cand, slots_to_recheck - cand,
+                partial(second_read, domain, slots_to_recheck), frame2)
+            settle_unknown_slots(session, domain, verdicts)
+            confirmed[domain] = verdicts
+            gone = sorted(s for s, (verdict, _u) in verdicts.items() if verdict != 'unknown')
+            if gone:
+                log.info(f'[cw][read_prep_frame] 候选格复核后消失(动画或浮层): {domain} {gone}')
+
+    def units2(domain: str) -> dict[int, Unit]:
+        return {s: u for s, (verdict, u) in confirmed.get(domain, {}).items()
+                if verdict == 'unit' and u is not None}
+
+    def final_unknown(domain: str) -> frozenset[int] | None:
+        return (_unknown_of(planned[domain][0], confirmed.get(domain, {}))
+                if domain in planned else None)
+
+    front_unknown = final_unknown('front')
+    back_unknown = final_unknown('back')
+    bench_unknown = final_unknown('bench') or frozenset()
+    if front_unknown is not None and back_unknown is not None:
+        candidate_count = len(front_unknown) + len(back_unknown)
+        front_by = {int(s): u for s, u in front_hits} | units2('front')
+        back_by = {int(s): u for s, u in back_hits} | units2('back')
+        # 规模合计要和画面人数同口径:前排 4 格在前、后排接在后面,只放认出的角色(未知格占的位置正是两边的差)
+        units = ([front_by.get(s) for s in range(1, DEPLOYED_FRONT_CAPACITY_DEFAULT + 1)]
+                 + [back_by.get(int(s)) for s, _r in back_slots or []])
+        gs = gs_of_ctx(ctx, session)
+        recognized_size = team_size_of_units(
+            units, aura_team_size_cost(gs.chosen_aura.value),
+            aura_slot if aura_slot is not None else gs.aura_slot.value)
+        if false_candidates_by_count(recognized_size, candidate_count, deploy_count):
+            from sr_od.application.currency_war.kernel.cw_observe import obs_conflict
+            obs_conflict('unknown_slot_overlay', candidate_count, deploy_count, frame,
+                         verdict=f'占用判断被浮层骗:{candidate_count} 格候选,画面上阵规模已满',
+                         source='read_prep_frame')
+            front_unknown, back_unknown = frozenset(), frozenset()
+    evidence: list[tuple[str, int]] = []
+    if live:
+        for domain, unknown in (('bench', bench_unknown), ('front', front_unknown),
+                                ('back', back_unknown)):
+            if unknown:
+                evidence += [(domain, s) for s in sorted(unknown_evidence_due(session, domain, unknown))]
+    return UnknownSlotReading(
+        prep_block=prep_block, gold_overlay_open=gold_overlay_open, bench_judged=bench_judged,
+        item_by_slot=item_by_slot, bench_confirmed=confirmed.get('bench', {}),
+        front_unknown=front_unknown, back_unknown=back_unknown,
+        front_hits2=tuple(units2('front').items()), back_hits2=tuple(units2('back').items()),
+        evidence=tuple(evidence))
 
 
 def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession | None,
@@ -576,7 +807,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         worn_front: dict = {}
         if not shop_open and equip_grays is not None:
             worn_front = read_worn_row(ctx, frame, equip_grays, 'front', '前排', 4, front_logs)
-        return (read_frame_marks(ctx, frame, light), worn_front,
+        return (read_frame_marks(ctx, frame, light, back_prefix=layout.get('prefix', '')), worn_front,
                 read_icon_signals(ctx, frame, equip_grays, shop_open))
 
     (receipt, gold_reread, eq_n, worn_back, texts), (units, (marks, worn_front, icons)) = _run_alongside(
@@ -592,8 +823,18 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
                     if not shop_open and chimera_cv is not None
                     and chimera_cv.get('board_ok') else None)
     chimera_garden = merge_chimera_garden(chimera_cv, chimera_text)
-    bench_view = (after_bench_row_read(ctx, frame, units.bench_hits, session=session)
-                  if templates is not None else None)
+    # 判未知格:被门挡的域这一帧不判,视图给空(写入口那边不碰那一域)。
+    unknown = read_unknown_slots(
+        ctx, frame, session=session, templates=templates, shop_open=shop_open, layout=layout,
+        bench_hits=units.bench_hits, front_hits=units.front_hits, back_hits=units.back_hits,
+        back_slots=units.back_slots, overlay_state=icons.synthesis_overlay_raw,
+        merge_effect=icons.merge_effect, deploy_count=receipt.deploy_count,
+        aura_slot=icons.aura_slot)
+    bench_view = None
+    if templates is not None and unknown.prep_block is None and not unknown.gold_overlay_open:
+        bench_view = after_bench_row_read(
+            ctx, frame, units.bench_hits, session=session, confirmed=unknown.bench_confirmed,
+            item_by_slot=unknown.item_by_slot, judge_unknown=unknown.bench_judged)
     if templates is not None and not shop_open:
         after_deployed_row_read(ctx, frame, templates, layout, units.back_hits, units.back_slots)
     bench_overflow = find_area(frame, SCREEN_NAME, '告警-备战席已满')
@@ -602,8 +843,10 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     owned_xy = None if owned_hits is None else _owned_dual_key_of(owned_hits)[1]
     occupied_equips = None if equip_grays is None else {**worn_front, **worn_back}
     node_slots = texts.node_slots
+    front_final = units.front_hits + list(unknown.front_hits2)
+    back_final = units.back_hits + list(unknown.back_hits2)
     # 白厄「可转化」标记:认完前后排才知道白厄在哪张卡片,所以排在并行段之后。合成特效期间闪光盖标记,不读。
-    convert_marker = (read_convert_marker(ctx, frame, units.front_hits, units.back_hits, units.back_slots)
+    convert_marker = (read_convert_marker(ctx, frame, front_final, back_final, units.back_slots)
                       if not shop_open and templates is not None and not icons.merge_effect else None)
 
     reading = PrepFrameReading(
@@ -613,8 +856,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
                              back_occupied=marks.back_occupied),
         read_receipt=receipt,
         portraits_loaded=templates is not None,
-        front_hits=units.front_hits,
-        back_hits=units.back_hits,
+        front_hits=front_final,
+        back_hits=back_final,
         bench_hits=units.bench_hits,
         bench_view=bench_view,
         back_layout_slots=eq_n,
@@ -638,13 +881,27 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         elation_banner=icons.elation_banner,
         chimera_garden=chimera_garden,
         convert_marker=convert_marker,
+        front_unknown=unknown.front_unknown,
+        back_unknown=unknown.back_unknown,
+        prep_block=unknown.prep_block,
+        gold_overlay_open=unknown.gold_overlay_open,
+        unknown_evidence=unknown.evidence,
     )
     log.info('[cw][read_prep_frame] bench=%s deployed=%s gold=%d substate=%s '
-             'owned=%s occupied=%s',
-             _bench_occ_n(bench_view), _rows_n(units.front_hits, units.back_hits),
+             'owned=%s occupied=%s unknown=%s',
+             _bench_occ_n(bench_view), _rows_n(front_final, back_final),
              receipt.gold, reading.substate,
-             len(owned_hits or []), len(occupied_equips or {}))
+             len(owned_hits or []), len(occupied_equips or {}), _unknown_n(reading))
     return reading
+
+
+def _unknown_n(reading: PrepFrameReading) -> str:
+    """日志用的未知格计数,如 ``bench=1 front=0 back=5``;没判的域不出现。"""
+    bench = (None if reading.bench_view is None
+             else sum(1 for s in reading.bench_view.slots if s.kind == 'unknown'))
+    return ' '.join(f'{domain}={count}' for domain, count in (
+        ('bench', bench), ('front', reading.front_unknown), ('back', reading.back_unknown))
+        if count is not None) or '-'
 
 
 # ===== 拼给 agent 看的结果 =====

@@ -120,7 +120,8 @@ def observe_prep_screen(
     obs.shop_open = light.shop_open
     obs.event_overlay = light.event_overlay
     obs.front_occupied = set(light.front_occupied)
-    obs.back_occupied = set(light.back_occupied)
+    # 后排格数没认出来的帧没算后排占用(读数里是 None):照实留空,下面的人数交叉核对也不做。
+    obs.back_occupied = None if light.back_occupied is None else set(light.back_occupied)
     if not heavy:
         return obs, _spheres_raw
     _reading = obs.reading
@@ -346,11 +347,12 @@ def observe_prep_screen(
             log.debug('[cw][obs] cap=%d(宝钻×%d 叠加,合法;后排扩展 +%d 格)',
                       cap, cap - _audit_level, cap - _audit_level)
     dep_n = _st.deploy_count
-    _cv_occ = len(obs.front_occupied) + len(obs.back_occupied)
     # deployed 总数双源交叉核对(同帧全齐):paddle X(读 deployed_count) vs CV 占用(front+back)。
     # board 的 X 是「该阵营在场人数」非「角色数」——一个角色贡献多阵营(如藿藿=仙舟+治疗),
     # board_sum 系统性 ≥ 部署数,board 给不出角色数 → 移出交叉核对,保持双源(paddle X vs CV 占用)。
-    if dep_n is not None:
+    # 后排格数没认出来的帧没有后排占用,不做(按别的槽位表硬算会留下假的分歧)。
+    if dep_n is not None and obs.back_occupied is not None:
+        _cv_occ = len(obs.front_occupied) + len(obs.back_occupied)
         # 双源分歧裁决走仲裁注册面(注册键 deployed_count:计数类取低值 + spread>1 告警带),证据行/分键仍在此处按键发出。
         # cap 随读数传入 = 超限态裁决输入(paddle X > cap,光环持有者额外占用 → 不取低值)。
         from sr_od.application.currency_war.obs.cw_arbitration import (
