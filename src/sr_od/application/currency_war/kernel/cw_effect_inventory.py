@@ -1143,9 +1143,13 @@ def settle_copy_machine_participation(gs: GameState, *,
         wearers: list[str] = []
         from sr_od.application.currency_war.kernel.cw_game_state import (
             deployed_rows_of,
+            unit_is_unknown,
         )
         for units in deployed_rows_of(gs):
             for u in units:
+                # 穿戴者是未知格:没有身份,算不出复制谁,连计数一起跳过(复制会往备战席写名字为空的角色)
+                if unit_is_unknown(u):
+                    continue
                 if equip_name in (u.equips or []) and u.char_id not in wearers:
                     wearers.append(u.char_id)
         for wearer in wearers:
