@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from collections.abc import Container
+from functools import partial
 from typing import NamedTuple
 
 import cv2
@@ -345,10 +347,12 @@ def identify_slots(
     live_only: bool = False,
     center_gate: bool = False,
     variant_keys: set[str] | None = None,
+    skip_upscale_slots: Container[int] | None = None,
 ) -> list[tuple[int, Unit]]:
     """纯 CV:按槽位裁切 → SIFT 识别 → 命中列表(离线可测,无 ctx 依赖);空槽 / 低内点 / 歧义 / 非 roster 跳过不进列表,equips 恒空表(身份链不读装备,装备在 ``read_row_equipped`` 独立通道)。``row`` = ``"front"`` / ``"back"``(已上阵排,开拓者形态归一依据)或 ``""``(备战栏,无归一)。
     ``live_only``(部署排):命中主档且该角色有现场变体 → 拒——plaza 官方插画对棋盘 3D 站立小人是跨域匹配、分数不稳,漏读走「未知」可见,好过跨域弱命中毒板面;主档内点 ≥ ``_LIVE_ONLY_PLAZA_STRONG`` 例外放行,变体必须真窗口采。
     ``center_gate``(部署排):卡宽(~170px)大于槽窗(~142px),槽裁片必然渗入邻卡边缘,True 时走中心归属门(扩展窗假设的投影中心落在本槽核内才认领);False = 旧逐槽裁片路径(备战栏 / 商店无渗漏)。
+    ``skip_upscale_slots`` = 不做放大重比的槽位号集合(与 ``slots`` 的槽位号同一套编号;None = 都做),到原尺寸认不出、要放大重比时才问成员,见 identify_character 的 ``allow_upscale``。
     """
     hits: list[tuple[int, Unit, int]] = []   # (slot_idx, unit, inliers) 去重用
     _has_variant: set[str] | None = None
@@ -364,7 +368,8 @@ def identify_slots(
         else:
             crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
             avatar_id, inliers = identify_character(
-                crop, templates, min_inliers=min_inliers, return_key=live_only)
+                crop, templates, min_inliers=min_inliers, return_key=live_only,
+                allow_upscale=partial(_upscale_allowed, skip_upscale_slots, slot_idx))
             if avatar_id is not None and live_only:
                 # 主档命中但该角色有现场变体(变体没赢)→ 跨域弱命中拒(见 live_only 参数说明)
                 if '#' not in avatar_id and avatar_id in _has_variant:
@@ -393,6 +398,11 @@ def identify_slots(
             if hits[lo][2] < _GHOST_RATIO * hits[hi][2]:
                 drop.add(lo)
     return [(_s, c) for k, (_s, c, _n) in enumerate(hits) if k not in drop]
+
+
+def _upscale_allowed(skip_upscale_slots: Container[int] | None, slot_idx: int) -> bool:
+    """这一格能不能放大重比;identify_character 原尺寸认不出时才调。"""
+    return skip_upscale_slots is None or slot_idx not in skip_upscale_slots
 
 
 #: 相邻幽灵判定比:同名相邻双命中,低分 < 高分×本值 → 剔低分为残影。
@@ -720,11 +730,15 @@ def identify_bench_row(
 
     空槽、认不出、槽里放的是物品(武装箱、秘典这类,不是角色)→ 不进命中列表;物品由
     :func:`after_bench_row_read` 另认。``session`` 的语义同 :func:`identify_front_row`。
+    物品模板精确档认出的槽位不做放大重比(原尺寸认不出时才对那一格跑物品模板):那一格的身份由模板定,
+    放大后也认不出角色;模板没认出的物品变体不在其中,照旧走放大重比、照旧认不出,停机钩子(:func:`_summon_unknown_hook`)的行为不变。
     """
     slots = _ctx_slots(ctx, '备战栏', 9)
+    item_slots = _BenchItemSlots(screen, slots)
     if session is None:
-        return identify_slots(screen, templates, slots, '')
-    return identify_slots_tiered(session, screen, templates, slots, '', min_inliers=10)
+        return identify_slots(screen, templates, slots, '', skip_upscale_slots=item_slots)
+    return identify_slots_tiered(session, screen, templates, slots, '', min_inliers=10,
+                                 skip_upscale_slots=item_slots)
 
 
 def after_bench_row_read(
@@ -949,16 +963,18 @@ def identify_slots_tiered(
     min_inliers: int = 10,
     live_only: bool = False,
     center_gate: bool = False,
+    skip_upscale_slots: Container[int] | None = None,
 ) -> list[tuple[int, Unit]]:
     """三层漏斗识别(L1/L2 子集命中走加严线,弱命中下探 L3;见模块漏斗注释)。
 
     :param session: 局 session(漏斗状态挂载点);None = 直接全库(行为等价旧路径)。
+    :param skip_upscale_slots: 三层都不做放大重比的槽位号集合,语义同 :func:`identify_slots`。
     :return: 同 :func:`identify_slots`(``(slot_idx, Unit)`` 命中对);命中结果同步写回漏斗状态。
     """
     if session is None:
         return identify_slots(screen, templates, slots, row,
                               min_inliers=min_inliers, live_only=live_only,
-                              center_gate=center_gate)
+                              center_gate=center_gate, skip_upscale_slots=skip_upscale_slots)
     last, seen = _funnel_state(session)
     variant_keys = _full_variant_keys(templates) if live_only else None
     # 子集命中的加严线(见 _FUNNEL_SUBSET_MIN_INLIERS_FACTOR 注):子集
@@ -976,7 +992,8 @@ def identify_slots_tiered(
                 us = identify_slots(screen, sub, [(slot_idx, rect)], row,
                                     min_inliers=_subset_min,
                                     live_only=live_only, center_gate=center_gate,
-                                    variant_keys=variant_keys)
+                                    variant_keys=variant_keys,
+                                    skip_upscale_slots=skip_upscale_slots)
                 if us:
                     u = us[0][1]
         # L2:本局已见集(排除 L1 已试候选)
@@ -987,14 +1004,16 @@ def identify_slots_tiered(
                 us = identify_slots(screen, sub, [(slot_idx, rect)], row,
                                     min_inliers=_subset_min,
                                     live_only=live_only, center_gate=center_gate,
-                                    variant_keys=variant_keys)
+                                    variant_keys=variant_keys,
+                                    skip_upscale_slots=skip_upscale_slots)
                 if us:
                     u = us[0][1]
         # L3:全库兜底(新角色首次上场;= 旧路径原样)
         if u is None:
             us = identify_slots(screen, templates, [(slot_idx, rect)], row,
                                 min_inliers=min_inliers, live_only=live_only,
-                                center_gate=center_gate)
+                                center_gate=center_gate,
+                                skip_upscale_slots=skip_upscale_slots)
             if us:
                 u = us[0][1]
         if u is not None:
@@ -1343,16 +1362,39 @@ def find_tomes(screen: MatLike, slots: list[tuple[int, Rect]]) -> list[tuple[int
 # 部署扫描若不消费本名单,物件槽会被装配成 char_id='' 伪槽进部署计划 → 游戏「无法移动该目标至场上」白耗;禁再各写一份排除集。
 
 
+def _precise_item_slots(screen: MatLike, slots: list[tuple[int, Rect]]) -> set[int]:
+    """物品模板精确档在给定槽位里的命中槽号;槽位号 = ``slots`` 元素原样透传,逐槽独立判定(只查一格与整排查同一个答案)。"""
+    return ({i for i, _p in find_armory_boxes(screen, slots)}
+            | {i for i, _p in find_tomes(screen, slots)}
+            | {i for i, _p in find_bookcards(screen, slots)}
+            | {i for i, _p in find_hire_letters(screen, slots)})
+
+
+class _BenchItemSlots:
+    """备战席里「物品模板精确档认出的槽」的惰性集合,当 ``Container[int]`` 用:问到哪一格才对哪一格跑物品模板,问过的记住答案。
+    没有任何一格走到放大重比的帧,一次物品匹配都不做。
+    [索引定义] 槽位号 = 构造时传入 ``slots`` 的槽位号(备战栏物理槽 1 基);取值时机 = 构造时那一帧的现读快照,跨帧失效。
+    """
+
+    def __init__(self, screen: MatLike, slots: list[tuple[int, Rect]]) -> None:
+        self._screen = screen
+        self._rects = dict(slots)
+        self._is_item: dict[int, bool] = {}
+
+    def __contains__(self, slot_idx: int) -> bool:
+        if slot_idx not in self._is_item:
+            self._is_item[slot_idx] = slot_idx in _precise_item_slots(
+                self._screen, [(slot_idx, self._rects[slot_idx])])
+        return self._is_item[slot_idx]
+
+
 def bench_item_slots(ctx: SrContext, screen: MatLike, *, fuzzy: bool) -> set[int]:
     """备战栏占槽物品槽位集(双置信档)→ **1 基**物理槽号集合。
     [索引定义] 返回值 = 备战栏物理槽号(1 基,与 :class:`BenchView` slots 下标+1 同系),消费方转 0-based 须显式 −1(部署面 ``bench_occ`` 为 0-based,勿混);取值时机 = 生成期现读快照(调用方持帧自洽,跨帧失效)。
     精确档(``fuzzy=False``)= find_armory_boxes ∪ find_tomes ∪ find_bookcards ∪ find_hire_letters,部署面只许消费本档——泛扫描是模糊判据,真角色立绘极端帧可能弱匹配过阈,误排真角色 = 战力真空;模糊档(``fuzzy=True``)= 精确档 ∪ 泛 TM 低阈扫描(0.45 阈),仅 summon 停机钩子消费(误排最多少停机一次,下帧重判)。
     """
     slots9 = _ctx_slots(ctx, '备战栏', 9)
-    out: set[int] = {i for i, _p in find_armory_boxes(screen, slots9)}
-    out |= {i for i, _p in find_tomes(screen, slots9)}
-    out |= {i for i, _p in find_bookcards(screen, slots9)}
-    out |= {i for i, _p in find_hire_letters(screen, slots9)}
+    out = _precise_item_slots(screen, slots9)
     if fuzzy:
         # 泛 TM 低阈扫描:兜已知形态全部漏认的低分渲染物品变体(如卡包变体 TM 0.54 漏检型);模板集随武装箱模板分型扩族。
         _item_tms = [t for t in (_get_armory_box_gray(), _get_adv_box_gray(),

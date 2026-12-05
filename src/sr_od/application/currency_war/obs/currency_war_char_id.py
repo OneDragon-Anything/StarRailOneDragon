@@ -2,11 +2,12 @@
 生产库 = assets/template/cw_character_avatar:官方立绘库(plaza big_icon 烘焙,中文规范名 key,含变体目录),
 由 skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py 生成;avatar_id = 模板目录名,
 规范名映射在 cw_identity_obs.resolve_char_name(中文 key 直接返,英文 id 走映射)。
-匹配要点:min_inliers + ambiguity_ratio 过滤低置信,空槽/非角色自然落 None;原尺寸认不出时放大重比一遍(见 identify_character);部署 op 模板由调用方传入,离线测试用 load_avatar_templates 加载。
+匹配要点:min_inliers + ambiguity_ratio 过滤低置信,空槽/非角色自然落 None;原尺寸认不出的小裁片放大重比一遍(见 identify_character);部署 op 模板由调用方传入,离线测试用 load_avatar_templates 加载。
 """
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -198,8 +199,13 @@ def _inliers(skp, sdesc, tkp, tdesc, knn: float = 0.75) -> int:
 _UPSCALE_FACTOR: float = 2.0
 
 #: 放大重比的最少内点。放大后内点数整体变大(真身约为原尺寸的 1~3 倍),不能沿用调用方的 min_inliers。
-#: 实机帧:原尺寸认不出的刃放大后 40;空槽 ≤ 4、备战席物品槽 ≤ 7、商店与开拓商店的非角色卡 ≤ 9。取 30 居中。
+#: 实机帧:刃放大后 40;空槽、物品槽放大后 ≤ 7。取 30 居中。
 _UPSCALE_MIN_INLIERS: int = 30
+
+#: 裁片短边(像素)不到这个数才放大重比:放大是给分辨率不够的小裁片准备的,大裁片原尺寸就认得出。
+#: 画面档里的小裁片(备战席、主角光环中央主角槽、溢出角色槽)短边 95~116;商店牌(短边 190)、
+#: 开拓商店商品卡(220)是大裁片,原尺寸认不出的放大后也认不出。
+_UPSCALE_MAX_SHORT_SIDE: int = 150
 
 
 def _score_all(gray: MatLike, templates: AvatarTemplates,
@@ -244,12 +250,15 @@ def identify_character(
     min_inliers: int = 10,
     ambiguity_ratio: float = 1.5,
     return_key: bool = False,
+    allow_upscale: bool | Callable[[], bool] = True,
 ) -> tuple[str | None, int]:
     """识别槽内角色。slot_img = 槽位裁图(RGB,sr_od 框架截图约定);templates = load_avatar_templates 结果(op 集成由 ctx.ih 预加载传入)。
     min_inliers = 最低内点数,低于判 unknown(配饰角色/非角色会落这);ambiguity_ratio = best 需 ≥ ratio × second 才算非歧义。
     return_key=True 命中返回原始模板键(可带 #k 变体后缀),False(默认)返回剥离后规范名——部署排靠它区分命中源(官方 art 在棋盘背景有假阳带,现场变体才可靠)。
     return (char_id or None, best_inliers);None = 未知/歧义/低于阈值。歧义 top2 恰为已知同型异色对时按 slot 色相仲裁(见 _hue_arbitrate)。
-    原尺寸认不出时,把裁片放大 ``_UPSCALE_FACTOR`` 倍再对全库比一遍(第二遍最少内点 = ``_UPSCALE_MIN_INLIERS``);
+    原尺寸认不出、且裁片短边不到 ``_UPSCALE_MAX_SHORT_SIDE`` 像素时,把裁片放大 ``_UPSCALE_FACTOR`` 倍再对全库比一遍
+    (第二遍最少内点 = ``_UPSCALE_MIN_INLIERS``);``allow_upscale`` = 原尺寸认不出时要不要放大重比:False = 只按原尺寸比
+    (调用方已知这一格另有识别路径时用),传函数 = 走到这一步才问(判定本身有开销时用)。
     返回的内点数恒为原尺寸那一遍的分数——两遍的内点尺度不同,调用方拿分数做相邻去重时要同一把尺。
     """
     gray = cv2.cvtColor(slot_img, cv2.COLOR_RGB2GRAY)   # sr_od screen 是 RGB(screencapper BGRA2RGB;D-52 装备侧同类修,本处补)
@@ -257,7 +266,9 @@ def identify_character(
     if not scores:
         return None, 0   # 原尺寸提不出特征点 = 空槽/纯色,放大后也不会有可认的内容
     result = _resolve_best(scores, slot_img, min_inliers, ambiguity_ratio, return_key)
-    if result[0] is not None:
+    if result[0] is not None or min(slot_img.shape[:2]) >= _UPSCALE_MAX_SHORT_SIDE:
+        return result
+    if not (allow_upscale() if callable(allow_upscale) else allow_upscale):
         return result
     big = cv2.resize(slot_img, None, fx=_UPSCALE_FACTOR, fy=_UPSCALE_FACTOR, interpolation=cv2.INTER_CUBIC)
     scores = _score_all(cv2.cvtColor(big, cv2.COLOR_RGB2GRAY), templates, ambiguity_ratio)
