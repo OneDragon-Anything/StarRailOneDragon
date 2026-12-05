@@ -1,7 +1,7 @@
 """货币战争 OCR 观测层共享基础设施:screen_info 区域读取 + OCR helper + 常量,各画面观测模块共用,集中于此避免循环导入。
 区域单一真相源 = screen_info:改区域改 yml 即可,不动代码;本模块经 ctx.screen_loader 读 area 的 pc_rect。
 例外:本文件唯一坐标常量 CW_BLANK_CLICK_RECT(跨屏空白惰性点击区),理由见该常量注释。
-对识别模块的导入放函数内,不写模块头(否则两头互相导入);合成确认浮层识别结果按帧缓存,只给 is_prep_like_frame 这条路径用(键、上限与理由见 _SYNTHESIS_OVERLAY_CACHE_MAX)。
+对识别模块的导入放函数内,不写模块头(否则两头互相导入);合成确认浮层识别结果按帧缓存,给 is_prep_like_frame 和 prep_frame_block_reason 用(键、上限与理由见 _SYNTHESIS_OVERLAY_CACHE_MAX)。
 """
 from __future__ import annotations
 
@@ -225,7 +225,7 @@ _GOLD_INFO_ANCHOR_TEXT: str = '金币说明'
 #: 每条持一整张 1080p 帧(约 6 MB),只需盖住在飞的帧(对局线程 + analyze_screen 线程,至多两三张),取 8 条留足余量。
 _SYNTHESIS_OVERLAY_CACHE_MAX: int = 8
 
-#: 合成确认浮层识别的按帧缓存(只给 is_prep_like_frame 用):键 = 帧对象 id,值 = (帧引用, 识别状态);末位插入,从最旧一条起淘汰。
+#: 合成确认浮层识别的按帧缓存(给 is_prep_like_frame 和 prep_frame_block_reason 用):键 = 帧对象 id,值 = (帧引用, 识别状态);末位插入,从最旧一条起淘汰。
 #: 条目必须持帧引用——帧被回收后其 id 可能被新帧复用,只按 id 查会把上一帧的结果回给新帧;持有帧则 id 不会被复用。
 #: OrderedDict 单方法调用在解释器锁下原子,账自身不加锁(对局线程和 analyze_screen 线程都可能调到)。
 _SYNTHESIS_OVERLAY_CACHE: OrderedDict[int, tuple[MatLike, str]] = OrderedDict()
@@ -317,6 +317,38 @@ def gold_info_overlay_open(ctx: SrContext, screen: MatLike) -> bool:
                    for t in _ocr(ctx, screen, r))
     except Exception:   # noqa: BLE001  best-effort;异常=不拦
         return False
+
+
+def prep_frame_block_reason(ctx: SrContext, screen: MatLike) -> str | None:
+    """这一帧的备战席、上阵两排该不该判未知、写观察:有上层画面盖着返回 'upper:<画面名>',
+    合成确认浮层在场返回 'synthesis_overlay',都不在返回 None。screen 为 RGB。
+    画面名不在备战家族和开商店名单里的帧也返回 None(是不是备战画面由调用方判);开商店画面不识别浮层。
+    识别异常向上抛,调用方按「不挡」处理并留告警(挡住写入会让备战席停在旧值上,比写错一帧更糟)。"""
+    from one_dragon.base.screen import screen_utils
+    from sr_od.application.currency_war.obs import cw_synthesis_overlay_obs
+    for upper in UPPER_SCREENS:
+        if screen_utils.get_match_screen_name(
+                ctx=ctx, screen=screen, screen_name_list=[upper],
+                crop_first=False) is not None:
+            return f'upper:{upper}'
+    name = screen_utils.get_match_screen_name(
+        ctx=ctx, screen=screen,
+        screen_name_list=[*PREP_FAMILY_SCREENS, SHOP_SCREEN_NAME],
+        crop_first=False)
+    if name in PREP_FAMILY_SCREENS and _synthesis_overlay_state_of(
+            ctx, screen) != cw_synthesis_overlay_obs.STATE_ABSENT:
+        return 'synthesis_overlay'
+    return None
+
+
+def false_candidates_by_count(recognized_size: int, candidate_count: int,
+                              paddle_x: int | None) -> bool:
+    """前后排的候选格是不是全被占用判断骗了:画面上的上阵规模等于已认出角色的规模合计,
+    场上没有留给未知的位置。paddle_x 没读到或两侧任一被门挡 → False(分不清,照写未知)。
+    两边的口径要一样(recognized_size 含主角光环持有者的额外占用),见 team_size_of_units。"""
+    if paddle_x is None or candidate_count <= 0:
+        return False
+    return recognized_size == paddle_x
 
 
 def _first_int(texts: list[str]) -> int | None:

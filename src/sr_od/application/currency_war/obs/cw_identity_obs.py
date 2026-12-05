@@ -5,7 +5,9 @@
 """
 from __future__ import annotations
 
-from collections.abc import Container
+import time
+import weakref
+from collections.abc import Callable, Container, Iterable, Mapping
 from functools import partial
 from typing import NamedTuple
 
@@ -41,6 +43,7 @@ from sr_od.application.currency_war.obs.currency_war_char_id import (
     load_avatar_templates,
     sift_detect,
 )
+from sr_od.application.currency_war.obs.currency_war_cv import slot_occupied
 from sr_od.application.currency_war.obs.cw_equipment import (
     EquippedLog,
     equip_icon_top_y,
@@ -907,6 +910,147 @@ def _summon_unknown_hook(ctx: SrContext, screen: MatLike,
                 break
     except Exception:   # noqa: BLE001  采集 best-effort,绝不阻塞身份读取
         pass
+
+
+# ===== 未知格:候选格、双帧确认门、复核窗口与留证间隔 =====
+
+#: 未知格复核前等待的秒数。取值依据:要等过卡片到账、合成那类一瞬间的动画(实机标定),
+#: 上限和商店牌面的稳定门一致(0.8 秒)。规则出处 flow/guards.md「认不出的格子如实上报」。
+UNKNOWN_SLOT_RECHECK_WAIT: float = 0.4
+#: 同一格两次复核之间至少隔的秒数。取值依据:复核一次(等待加重认)约 1 到 2 秒,取它的 5 到 10 倍,
+#: 整局认不出的卡最多每 10 秒慢一次;初值实机标定。
+UNKNOWN_SLOT_RECHECK_INTERVAL: float = 10.0
+#: 同一格两次留证之间至少隔的秒数。取值依据同未识别节点图标的采集(时间窗 300 秒)。
+UNKNOWN_SLOT_EVIDENCE_INTERVAL: float = 300.0
+
+#: 已确认是未知格的格子(按对局会话存,存法照 kernel/cw_reconcile.py 的 _STAR_GATES)。
+#: [索引定义] 键 = (域, 1 基物理槽号),域取 'bench' / 'front' / 'back';值 = [最近一次确认是未知的时刻,
+#: 最近一次留证的候选时刻],都取 time.monotonic(),没发生过的是 None;取值时机 = 读链确认门判定的那一帧。
+#: 那一格认出来或空了就删。
+_UNKNOWN_SLOT_CONFIRMED: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+#: 桩面兜底第二级:不可弱引用 session 的 id 键旁表(驻留上限见下)。
+_UNKNOWN_SLOT_CONFIRMED_BY_ID: dict[int, dict] = {}
+#: id 键旁表驻留上限(超限清空只保新入——测试桩面数量级,生产不走此路)。
+_UNKNOWN_SLOT_CONFIRMED_BY_ID_MAX: int = 32
+
+
+def _unknown_slot_confirmed(session) -> dict[tuple[str, int], list[float | None]]:
+    """某一局的未知格小表取口(缺失惰性建);不可弱引用的 session 走 id 键旁表。"""
+    try:
+        table = _UNKNOWN_SLOT_CONFIRMED.get(session)
+    except TypeError:   # 不可弱引用/不可哈希对象(测试桩面)
+        table = _UNKNOWN_SLOT_CONFIRMED_BY_ID.get(id(session))
+        if table is None:
+            if len(_UNKNOWN_SLOT_CONFIRMED_BY_ID) >= _UNKNOWN_SLOT_CONFIRMED_BY_ID_MAX:
+                _UNKNOWN_SLOT_CONFIRMED_BY_ID.clear()
+            table = {}
+            _UNKNOWN_SLOT_CONFIRMED_BY_ID[id(session)] = table
+        return table
+    if table is None:
+        table = {}
+        _UNKNOWN_SLOT_CONFIRMED[session] = table
+    return table
+
+
+def reread_frame_after_wait(ctx: SrContext) -> MatLike | None:
+    """未知格复核取第二帧(RGB,和首读同一口径):实时帧等 UNKNOWN_SLOT_RECHECK_WAIT 秒后走 _reread_frame
+    再截一帧;历史帧不睡不截,返 None。全项目只有这一处为未知格复核取帧。"""
+    if not frame_is_live():
+        return None
+    time.sleep(UNKNOWN_SLOT_RECHECK_WAIT)
+    from sr_od.application.currency_war.obs.cw_observation import _reread_frame
+
+    return _reread_frame(ctx)
+
+
+def plan_unknown_recheck(session, domain: str, candidates: frozenset[int],
+                         now_empty: frozenset[int]) -> frozenset[int]:
+    """查 _UNKNOWN_SLOT_CONFIRMED,返回这一帧要复核的格子(规则见 flow/guards.md「认不出的格子如实上报」):
+    不在表里的候选格、表里读成空的格子、表里复核间隔已到的候选格;表里这一帧认出了的格子顺手删掉。
+    [索引定义] 格号 = 所在域的 1 基物理槽号(前排 1..4、后排 1..当帧格数、备战席 1..容量),取值时机 = 本帧首读。"""
+    table = _unknown_slot_confirmed(session)
+    now = time.monotonic()
+    recheck: set[int] = set()
+    for key in [k for k in table if k[0] == domain]:
+        slot = key[1]
+        if slot in now_empty:
+            recheck.add(slot)
+        elif slot not in candidates:
+            del table[key]   # 这一帧认出了
+        elif now - (table[key][0] or 0.0) >= UNKNOWN_SLOT_RECHECK_INTERVAL:
+            recheck.add(slot)
+    recheck.update(s for s in candidates if (domain, s) not in table)
+    return frozenset(recheck)
+
+
+def confirm_unknown_slots(candidates: frozenset[int], now_empty: frozenset[int],
+                          recheck: Callable[[MatLike], dict[int, tuple[str, Unit | None]]],
+                          frame2: MatLike | None) -> dict[int, tuple[str, Unit | None]]:
+    """未知格双帧确认门(纯计算):用第二帧的结果定这些格子怎么写,不新增候选格。
+    返回 {格号: ('unit', 认出的角色) | ('empty', None) | ('unknown', None)};frame2 为 None(历史帧、截图失败)= 没有复核,
+    候选格全是 unknown、读成空的格子是 empty(照首读写空格)。规则出处同常量处。"""
+    out: dict[int, tuple[str, Unit | None]] = dict.fromkeys(
+        candidates, ('unknown', None))
+    out.update(dict.fromkeys(now_empty, ('empty', None)))
+    if frame2 is None:
+        return out
+    second = recheck(frame2) or {}
+    for slot in out:
+        if slot in second:
+            out[slot] = second[slot]
+    return out
+
+
+def settle_unknown_slots(session, domain: str,
+                         confirmed: Mapping[int, tuple[str, Unit | None]]) -> None:
+    """确认门以后更新 _UNKNOWN_SLOT_CONFIRMED:判成未知的格子刷新确认时刻,认出来和判成空的格子删掉。"""
+    table = _unknown_slot_confirmed(session)
+    now = time.monotonic()
+    for slot, (verdict, _unit) in confirmed.items():
+        key = (domain, slot)
+        if verdict == 'unknown':
+            table[key] = [now, table[key][1] if key in table else None]
+        else:
+            table.pop(key, None)
+
+
+def unknown_evidence_due(session, domain: str, unknown_slots: Iterable[int]) -> frozenset[int]:
+    """这一帧要留证的未知格:留证间隔已到的那些;同时把它们的留证时刻写上。"""
+    table = _unknown_slot_confirmed(session)
+    now = time.monotonic()
+    due: set[int] = set()
+    for slot in unknown_slots:
+        entry = table.get((domain, slot))
+        last = entry[1] if entry is not None else None
+        if last is not None and now - last < UNKNOWN_SLOT_EVIDENCE_INTERVAL:
+            continue
+        if entry is None:
+            table[(domain, slot)] = [now, now]
+        else:
+            entry[1] = now
+        due.add(slot)
+    return frozenset(due)
+
+
+def bench_unknown_candidates(
+    ctx: SrContext, screen: MatLike, hits: list[tuple[int, Unit]], *,
+    capacity: int,
+    item_by_slot: Mapping[int, tuple[str, str]] | None = None,
+) -> frozenset[int]:
+    """备战席的未知格候选:占用判断说有人,角色和物品模板精确档都没认出的格子(物理槽号 1 基)。
+    item_by_slot 用 _bench_item_kind_by_slot 的结果,调用方已算过的不重算。
+    [索引定义] 返回的槽号 = 备战栏物理槽号(1 基),只收 1..capacity;取值时机 = 本帧首读。"""
+    items = (_bench_item_kind_by_slot(ctx, screen) if item_by_slot is None
+             else item_by_slot)
+    named = {int(s) for s, _u in (hits or [])}
+    out: set[int] = set()
+    for slot, rect in _ctx_slots(ctx, '备战栏', 9):
+        if slot > capacity or slot in named or slot in items:
+            continue
+        if slot_occupied(screen, rect.x1 + (rect.x2 - rect.x1) // 2,
+                         rect.y1 + (rect.y2 - rect.y1) // 2):
+            out.add(slot)
+    return frozenset(out)
 
 
 # ===== SIFT 三层漏斗(session 优先匹配)=====
