@@ -11,11 +11,16 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_action_report.level_up import (
     report_action_level_up_param,
 )
-from sr_od.application.currency_war.kernel.cw_economy import xp_click_cost
+from sr_od.application.currency_war.kernel.cw_economy import (
+    level_cap_of,
+    xp_apply_clicks,
+    xp_click_cost,
+)
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     ShopActionExecuted,
     game_state_from_ctx,
+    level_of,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SCREEN_NAME,
@@ -30,6 +35,7 @@ from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_game_state import GameState
     from sr_od.application.currency_war.operations.cw_op.cw_shop_action_ops import (
         ShopExecEnv,
     )
@@ -44,13 +50,34 @@ _DIRECT_SETTLE_WAIT_S: float = 1.0
 #: 连买时两击之间的等待(秒):按钮松开后要隔一小段才接受下一次按下,紧挨着连点约一半被游戏吞掉。
 _LEVEL_UP_CLICK_GAP_S: float = 0.4
 
+#: 升级那一击之后要多等的秒数:升级动画期间按钮不响应,比两击之间的常规等待长。
+_LEVEL_UP_ANIM_WAIT_S: float = 1.5
+
+
+def _level_up_clicks(gs: GameState, clicks: int) -> set[int]:
+    """算出本批第几击(1 基)会让等级变化;等级或经验没读到时按不会升级处理。"""
+    lvl = level_of(gs)
+    xp_v = gs.xp.value
+    if lvl is None or not xp_v:
+        return set()
+    cap = level_cap_of(gs)
+    out: set[int] = set()
+    cur = int(xp_v[0])
+    for i in range(1, clicks + 1):
+        new_lvl, cur = xp_apply_clicks(int(lvl), cur, 1, level_cap=cap)
+        if new_lvl != int(lvl):
+            out.add(i)
+        lvl = new_lvl
+    return out
+
 
 class CwActionLevelUpOp(CwOperation):
     """买经验:连点「购买经验」按钮,花金币换经验(经验够了会升级)。
     起点:货币战争-备战 或 货币战争-备战-开商店画面(调用前先调 analyze_screen 认出画面);
     终点:点击已发完,仍在原画面,等级、经验与金币由下一帧读屏确认。
     副作用:花金币(= 击数 × 单击价),不可逆。
-    等待:连买时每击之间等 0.4 秒;直接调用时点完把光标停到中立区,再等 1 秒;``env`` 不传(两参构造)。
+    等待:连买时每击之间等 0.4 秒,升级那一击之后等 1.5 秒;直接调用时点完把光标停到中立区,再等 1 秒;
+    ``env`` 不传(两参构造)。
 
     :param param: ``CwActionLevelUpParam``,可传字典 ``{'clicks': 4}``;``clicks`` = 连点击数,
         至少 1(小于 1 报错、零点击),缺省 1;``cost``(可省)= 单击花的金币,0 或正整数
@@ -95,9 +122,11 @@ class CwActionLevelUpOp(CwOperation):
             action = _dc_replace(action, cost=_price)
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.mouse_move(btn)   # 防吞点击(review M-5)
+            level_up_at = _level_up_clicks(gs, clicks)
             for i in range(clicks):
                 if i > 0:
-                    time.sleep(_LEVEL_UP_CLICK_GAP_S)
+                    time.sleep(_LEVEL_UP_ANIM_WAIT_S if i in level_up_at
+                               else _LEVEL_UP_CLICK_GAP_S)
                 self.ctx.controller.click(btn)
         # 备战 env 无 ledger 字段 = 备战域无商店访问账概念,跳过;
         # 记账 = 发出即记,与买/刷 op 同位。
