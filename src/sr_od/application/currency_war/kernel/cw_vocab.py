@@ -118,15 +118,24 @@ class CwActionBuyCardParam:
 
     def card_of(self, gs: GameState) -> ContainerShopCard:
         """被买的牌 = 对局状态商店牌面里第 ``slot`` 槽的内容牌。
-        定位一律以位置为准,牌对象自带的 ``slot`` 属性不校验(快照恢复路径读旧扁平卡字典时它可能是 0 或过期值);空槽/认不出/越界 → 断言(调用方零点击)。
+        定位一律以位置为准,牌对象自带的 ``slot`` 属性不校验(快照恢复路径读旧扁平卡字典时它可能是 0 或过期值);空槽/认不出/越界 → 断言(调用方零点击);要不抛异常的取法用 ``card_of_or_none``。
         返回状态容器版的牌对象(读屏产出的帧版牌进对局状态前已转换)。
         """
+        card = self.card_of_or_none(gs)
+        if card is None:
+            raise AssertionError(
+                f'商店牌槽 {int(self.slot)} 没有可买的牌(空槽 / 认不出 / 越界)')
+        return card
+
+    def card_of_or_none(self, gs: GameState) -> ContainerShopCard | None:
+        """被买的牌,取牌条件与 ``card_of`` 完全一样;空槽/认不出/越界时返回 ``None``、不抛。
+        给买牌 op 的构造期检查用。"""
         payload = gs.shop.value
         slots = payload.cards if payload is not None else []
         slot = int(self.slot)
         target = slots[slot - 1] if 1 <= slot <= len(slots) else None
         if target is None or target.kind != 'content' or target.card is None:
-            raise AssertionError(f'商店牌槽 {slot} 没有可买的牌(空槽 / 认不出 / 越界)')
+            return None
         return target.card
 
 
