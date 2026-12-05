@@ -26,6 +26,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     _emit_defect,
     _validate_sig,
     resolve_item_by_xy,
+    unit_is_unknown,
 )
 
 #: 角色穿戴上限(equipment_mechanics.md「角色上限 3 件」定案)。
@@ -191,6 +192,7 @@ def report_action_wear_equip_param(gs: GameState, param: Any,
                                    sig: ChannelSig) -> LogicOutcome:
     """穿装备上报(穿戴原子,发出即记账):坐标伴随域反查件名(param.src_cx/src_cy = 动作 op 实际拖过的坐标)→ worn 集穿着即合成 → 目标单位所在域整表重建单写。
     row/slot = 画面物理槽位(计划步恒戳,机械拖拽落点),目标定位 = ``_locate_unit`` 纯槽位反查;拒绝分支(零写 + 留存证据):坐标反查不到 / 目标槽位解析失败 / 合成后超上限。
+    目标格是未知格(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:<排><槽号>``;带了照常,那件穿到未知条目名下(对空名字照样成立)。
     反查产物名直走 owned.remove 不加名单校验——反查表与名单同源产出,反查命中逻辑上必在名单;不一致态让它抛 ValueError 响亮暴露,不加防御出口。
     """
     _validate_sig(sig, ('logic_action',))
@@ -216,6 +218,11 @@ def report_action_wear_equip_param(gs: GameState, param: Any,
                        'row/slot 解析到在任单位(deployed)',
                        f'row={param.row!r} slot={param.slot!r}')
     domain, idx, unit = located
+    if unit_is_unknown(unit) \
+            and not bool(getattr(param, 'force_unknown', False)):
+        return _reject(f'target_unknown:{param.row}{param.slot}',
+                       f'({param.row},{param.slot}) 是认得出的角色',
+                       '未知格(有东西但认不出;参数没带 force_unknown)')
     worn, fused_privilege = _wear_synthesis(
         list(unit.equips) + [item],
         convert=_synthesis_convert(gs),

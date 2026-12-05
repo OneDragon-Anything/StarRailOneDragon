@@ -1,6 +1,7 @@
 """货币战争动作上报:工具原子七类字段写(report_action_*_use_param 七函数,机械半同构同住一文件)。机械执行直接上报:动作 op 不判成败,机械成功即按成功写状态容器(确定面 write_logic、随机面 write_logic_rand)。
 记账路径总契约:记账 = 坐标反查——动作 op 上报实际动过的坐标(源 = 工具 icon 格心;equip 模式目标 = 目标装备 icon 格心为第二反查键),kernel 经 ``gs.owned_equip_xy`` 反查出内容再记账;名称字段零消费(纯日志)。
 反查产物严格移除(反查命中但名单缺条目 = ValueError 响亮暴露,零防御);状态推导名维持 ``_remove_one`` 容错;反查/槽位解析失败 = applied=False 拒单零写(交还框架重派,禁补拖;精密扳手 consume=False 豁免不拒单)。
+目标格是未知格(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:<排><槽号>``;带了冶金炉、扳手照常(只动条目名下的装备),投影仪复制角色要角色名、算不出,整笔零写。
 记账载体 = ``gs.equips``:工具消耗移除与效果分支同域合并单笔写,禁拆两笔(拆两笔 = 中间态 + 二次失配面)。变异面(冶金炉/特权卡,原地替换数量不变)不走获得链、不触发获得回调。
 动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.__init__`` docstring);本包 → 状态容器单向依赖。
 """
@@ -37,6 +38,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     _emit_defect,
     _validate_sig,
     resolve_item_by_xy,
+    unit_is_unknown,
 )
 
 #: 本模块写端署名:投影仪 ``gain_character`` 调用与各直写分支 produced_by 同用此值。
@@ -56,6 +58,8 @@ DEFECT_MUTATE_OUT_OF_SCOPE_KEPT: str = 'furnace_mutate_out_of_scope_kept'
 #: 同时是精密扳手豁免行的 evidence 注记(非拒单),判读按 applied/reason 区分。
 REJECT_TOOL_XY_UNRESOLVED: str = 'tool_xy_unresolved'
 REJECT_TOOL_TARGET_XY_UNRESOLVED: str = 'tool_target_xy_unresolved'
+#: 未知格拒单码前缀,后接 ``<排><槽号>``(如 ``target_unknown:front2``);跨动作同一种写法,卖、拖、穿装备、开件一致。
+REJECT_TARGET_UNKNOWN: str = 'target_unknown'
 
 #: 冶金炉采样池建模假设披露键:池语义 = 同类别均匀、排除自身,
 #: 成员资格轴 = 注册表 category(白名单 :data:`FURNACE_MUTATE_CATEGORIES` 属定案非假设)。
@@ -174,6 +178,21 @@ def _reject(sig: ChannelSig, reason: str, *, field_name: str,
     return LogicOutcome(applied=False, reason=reason)
 
 
+def _unknown_target_reject(param: Any, unit: Unit, sig: ChannelSig, *,
+                           tool_name: str) -> LogicOutcome | None:
+    """未知格记账守卫(拖到角色上的几类共用):目标格是未知格、参数没带 ``force_unknown`` → 拒单;
+    带了、或目标不是未知格 → None(放行)。
+    [索引定义] 排 / 槽号取自 ``param.row`` / ``param.slot``(排内 1 基画面物理槽位),取值时机 = 记账那一刻。"""
+    if not unit_is_unknown(unit) \
+            or bool(getattr(param, 'force_unknown', False)):
+        return None
+    return _reject(sig, f'{REJECT_TARGET_UNKNOWN}:{param.row}{param.slot}',
+                   field_name='deployed',
+                   expected=f'({param.row},{param.slot}) 是认得出的角色',
+                   actual='未知格(有东西但认不出;参数没带 force_unknown)',
+                   evidence=f'tool_{tool_name}')
+
+
 # ============================================================ 冶金炉
 
 def report_action_furnace_use_param(gs: GameState, param: Any, sig: ChannelSig,
@@ -266,6 +285,9 @@ def _furnace_char_branch(gs: GameState, param: Any, sig: ChannelSig,
                        expected=f'({param.row},{param.slot}) 有单位',
                        actual='未观察/漂移无单位',
                        evidence='tool_furnace_char')
+    blocked = _unknown_target_reject(param, unit, sig, tool_name='furnace_char')
+    if blocked is not None:
+        return blocked
     tool = resolve_item_by_xy(gs, param.tool_cx, param.tool_cy)
     if tool is None:
         # 源键反查不到 = 记账拒单(工具消耗笔辖域)。
@@ -421,6 +443,9 @@ def _wrench_report(gs: GameState, param: Any, sig: ChannelSig, *,
                        expected=f'({param.row},{param.slot}) 有单位',
                        actual='未观察/漂移无单位',
                        evidence=f'tool_{tool_name}')
+    blocked = _unknown_target_reject(param, unit, sig, tool_name=tool_name)
+    if blocked is not None:
+        return blocked
     tool = resolve_item_by_xy(gs, param.tool_cx, param.tool_cy)
     xy_note = ''
     if tool is None:
@@ -479,7 +504,8 @@ def _projector_report(gs: GameState, param: Any, sig: ChannelSig, *,
                       tool_name: str, cost_gate: int) -> LogicOutcome:
     """投影仪族共用实现:源工具反查 → ①equips logic 写,反查产物严格移除;②获得走链 ``gain_character(char, 1★)``(复制进席触发 3 合 1,席满溢出归链语义)。
     费用门(≤3,注册表现读 ``bench_char_cost``)前置查 = 防御纵深(发出点判据面已覆盖),超门 = 留存证据零写(applied=True 保留)。
-    源键反查不到 = 记账拒单(消耗笔辖域);槽位解析失败 = 拒单(applied=False)。"""
+    源键反查不到 = 记账拒单(消耗笔辖域);槽位解析失败 = 拒单(applied=False)。
+    目标格是未知格且带了 ``force_unknown``:复制角色要角色名、算不出,整笔零写(工具也不记消耗),``applied=True``、原因写明。"""
     _validate_sig(sig, ('logic_action',))
     unit = _resolve_row_unit(gs, param.row, param.slot)
     if unit is None:
@@ -488,6 +514,11 @@ def _projector_report(gs: GameState, param: Any, sig: ChannelSig, *,
                        expected=f'({param.row},{param.slot}) 有单位',
                        actual='未观察/漂移无单位',
                        evidence=f'tool_{tool_name}')
+    blocked = _unknown_target_reject(param, unit, sig, tool_name=tool_name)
+    if blocked is not None:
+        return blocked
+    if unit_is_unknown(unit):
+        return LogicOutcome(applied=True, reason='forced_unknown:copy_skipped')
     char = str(unit.char_id or '')
     if cost_gate > 0:
         cost = bench_char_cost(unit)

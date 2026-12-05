@@ -53,6 +53,8 @@ def report_action_move_unit_param(gs: GameState, param: Any,
     """统一拖动上报:四元组载荷按推演矩阵写 bench/deployed 两状态容器(一次写 = 一次完整语义变更,两域各单字段整值替换)。
     拖拽语义 = 游戏规则:目标槽空 = 放置,有角色 = 交换——执行层零判效,本函数按同一规则推演字段写;源槽空/域外/槽越界/expect 失配 = applied=False 零写(陈旧提案)。
     上场分支(scr=bench ∧ dst=场上,含交换挤出形态)带三守卫:唯一性键(``board_unique_key``)/ 上场锁(``deploy_lock_block_reason``)/ 银狼变换窗(落场写下一费用档 1★ + 档行 + 级联)。场上→场上纯换位与下场/席内挪位无锁无变换。
+    起点或终点是未知格(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:<域><槽号>``(场上拖到场上、终点是未知格的也拒);
+    带了未知条目当没有身份的条目跟着动作走(上场和备战席之间换形状),身份旁表的条目跟着搬。
     bench/deployed 写后不必写羁绊计数:``GameState.board`` 读时按上阵行现算(禁手写)。
     """
     _validate_sig(sig, ('logic_action',))
@@ -76,6 +78,12 @@ def report_action_move_unit_param(gs: GameState, param: Any,
         BenchView,
         DeployedView,
         Field,
+        bench_slot_is_unknown,
+        unit_is_unknown,
+        unknown_unit,
+    )
+    from sr_od.application.currency_war.kernel.cw_reconcile import (
+        move_identity_sidecar,
     )
 
     _grp_sig = (sig if sig.group_id is not None else _dc_replace(
@@ -105,23 +113,34 @@ def report_action_move_unit_param(gs: GameState, param: Any,
     src_list, src_i = src_ref
     dst_list, dst_i = dst_ref
     raw_src = src_list[src_i]
+    # 未知格(有东西但认不出):参数带 force_unknown 才放行,未知条目当没有身份的条目跟着动作走
+    force_unknown = bool(getattr(param, 'force_unknown', False))
     if src_domain == 'bench':
-        if raw_src is None or getattr(raw_src, 'kind', 'unit') != 'unit' \
-                or raw_src.unit is None:
+        if raw_src is None:
             return LogicOutcome(
                 applied=False,
                 reason=f'src_empty:{src_domain}{param.src_slot}')
-        unit = raw_src.unit
+        src_unknown = bench_slot_is_unknown(raw_src)
+        if raw_src.kind != 'unit' and not src_unknown:
+            return LogicOutcome(
+                applied=False,
+                reason=f'src_empty:{src_domain}{param.src_slot}')
+        unit = unknown_unit() if src_unknown else raw_src.unit
     else:
         if raw_src is None:
             return LogicOutcome(
                 applied=False,
                 reason=f'src_empty:{src_domain}{param.src_slot}')
+        src_unknown = unit_is_unknown(raw_src)
         unit = raw_src
-    if unit is None or not (getattr(unit, 'char_id', '') or ''):
+    if src_unknown and not force_unknown:
         return LogicOutcome(
             applied=False,
-            reason=f'src_no_identity:{src_domain}{param.src_slot}')
+            reason=f'target_unknown:{src_domain}{param.src_slot}')
+    if not src_unknown and (unit is None
+                            or not (getattr(unit, 'char_id', '') or '')):
+        return LogicOutcome(
+            applied=False, reason=f'src_no_identity:{src_domain}{param.src_slot}')
     if getattr(param, 'expect', '') \
             and unit.char_id != param.expect:
         return LogicOutcome(
@@ -131,6 +150,7 @@ def report_action_move_unit_param(gs: GameState, param: Any,
     # bench 域槽值 = BenchSlot(空槽 = kind 'empty' 对象,非 None);
     # 场上域槽值 = Unit | None。归一提取:bench 空/占位件 → None(占位
     # 件不可交互,fail-closed 拒);bench unit → 内嵌 Unit;场上直取。
+
     def _bench_entry(slot_val):
         if slot_val is None or getattr(slot_val, 'kind', 'unit') != 'unit':
             return None, (getattr(slot_val, 'kind', 'empty') != 'empty'
@@ -140,20 +160,27 @@ def report_action_move_unit_param(gs: GameState, param: Any,
     raw_dst = dst_list[dst_i]
     if dst_domain == 'bench':
         occupier_unit, dst_blocked = _bench_entry(raw_dst)
-        if dst_blocked:
+        dst_unknown = raw_dst is not None and bench_slot_is_unknown(raw_dst)
+        if dst_unknown and not force_unknown:
+            return LogicOutcome(
+                applied=False,
+                reason=f'target_unknown:{dst_domain}{param.dst_slot}')
+        if dst_blocked and not dst_unknown:
             return LogicOutcome(
                 applied=False,
                 reason=f'dst_not_unit_slot:{dst_domain}{param.dst_slot}')
         occupier = occupier_unit   # bench 域:occupier 即 Unit|None
+        dst_empty = occupier is None and not dst_unknown
     else:
         occupier = raw_dst
         occupier_unit = raw_dst
-    if occupier_unit is not None and src_domain == 'bench' \
-            and not (getattr(occupier_unit, 'char_id', '') or ''):
-        # 场上目标为未知身份件(char_id 空):禁挤(与差分执行器同口径),上报侧 fail-closed
-        return LogicOutcome(
-            applied=False,
-            reason=f'dst_unknown_unit:{dst_domain}{param.dst_slot}')
+        dst_unknown = unit_is_unknown(raw_dst)
+        dst_empty = raw_dst is None
+        # 目的格是未知件:守卫只看这一格,起点在备战席还是场上都拒(带了强制参数照换位记)
+        if dst_unknown and not force_unknown:
+            return LogicOutcome(
+                applied=False,
+                reason=f'target_unknown:{dst_domain}{param.dst_slot}')
     # 同槽直拖(源 == 目标)= 幂等零写成功(执行层噪声形态,零行为)。
     if src_ref == dst_ref:
         return LogicOutcome(applied=True)
@@ -164,30 +191,35 @@ def report_action_move_unit_param(gs: GameState, param: Any,
     def _empty() -> BenchSlot:
         return BenchSlot(kind='empty')
 
+    def _unknown_slot() -> BenchSlot:
+        return BenchSlot(kind='unknown')
+
     # —— 上场分支守卫(bench→场上 与 场上→bench 被占挤出形态)——
     to_field = dst_domain in ('front', 'back') and src_domain == 'bench'
     swap_to_field = (dst_domain == 'bench' and src_domain in ('front', 'back')
-                     and occupier is not None)
+                     and occupier_unit is not None)
     if to_field or swap_to_field:
         # 上场者 = bench 侧单位(to_field = 源;swap_to_field = 目标占者)。
         up_unit = unit if to_field else occupier_unit
-        _k = board_unique_key(up_unit)
-        _others = [d for d in (*front_slots, *back_slots) if d is not None]
-        if src_domain in ('front', 'back'):
-            _others = [d for d in _others if d is not unit]
-        if _k is not None and any(board_unique_key(d) == _k
-                                  for d in _others):
-            return LogicOutcome(applied=False,
-                                reason=f'duplicate_on_board:{_k}')
-        _lock_reason = deploy_lock_block_reason(gs, up_unit)
-        if _lock_reason is not None:
-            return LogicOutcome(applied=False, reason=_lock_reason)
+        # 未知条目没有角色名:同名唯一、上场锁这两道按角色名触发的检查对它跳过
+        if not unit_is_unknown(up_unit):
+            _k = board_unique_key(up_unit)
+            _others = [d for d in (*front_slots, *back_slots) if d is not None]
+            if src_domain in ('front', 'back'):
+                _others = [d for d in _others if d is not unit]
+            if _k is not None and any(board_unique_key(d) == _k
+                                      for d in _others):
+                return LogicOutcome(applied=False,
+                                    reason=f'duplicate_on_board:{_k}')
+            _lock_reason = deploy_lock_block_reason(gs, up_unit)
+            if _lock_reason is not None:
+                return LogicOutcome(applied=False, reason=_lock_reason)
 
     # —— 字段写推演(按源域 × 目标域全分支)——
     transform = False
     _tier_before = 0
     if src_domain == 'bench' and dst_domain in ('front', 'back'):
-        # bench → 场上:直落(dst 空)或被占者回 bench 源槽(交换)。
+        # bench → 场上:直落(dst 空)或被占者回 bench 源槽(交换)。备战席未知条目换成上场的未知形状。
         moved = unit
         _tier_before = effective_cost(gs, _TRANSFORM_CHAR_ID)
         transform = (moved.char_id == _TRANSFORM_CHAR_ID
@@ -196,13 +228,17 @@ def report_action_move_unit_param(gs: GameState, param: Any,
         if transform:
             moved = _dc_replace(moved, star=_TRANSFORMED_STAR)
         dst_list[dst_i] = moved
-        src_list[src_i] = _empty() if occupier is None \
+        src_list[src_i] = _empty() if dst_empty \
+            else _unknown_slot() if dst_unknown \
             else _bench_slot(occupier_unit)
     elif src_domain in ('front', 'back') and dst_domain == 'bench':
-        # 场上 → bench:下场(dst 空)或交换(被挤出 bench 件上 field)。
-        if occupier is None:
-            dst_list[dst_i] = _bench_slot(unit)   # 下场保守归一 = 原样
-            src_list[src_i] = None
+        # 场上 → bench:下场(dst 空)或交换(被挤出 bench 件上 field)。上场未知条目换成备战席的未知形状。
+        dst_list[dst_i] = _unknown_slot() if src_unknown else _bench_slot(unit)
+        if dst_unknown:
+            # 被挤上场的备战席条目是未知格:换成上场的未知形状
+            src_list[src_i] = unknown_unit()
+        elif dst_empty:
+            src_list[src_i] = None   # 下场保守归一 = 原样
         else:
             up_unit = occupier_unit
             moved = up_unit
@@ -213,9 +249,8 @@ def report_action_move_unit_param(gs: GameState, param: Any,
             if transform:
                 moved = _dc_replace(moved, star=_TRANSFORMED_STAR)
             src_list[src_i] = moved
-            dst_list[dst_i] = _bench_slot(unit)
     elif src_domain in ('front', 'back') and dst_domain in ('front', 'back'):
-        # 场上 → 场上:纯换位(dst 空 = 挪排;被占 = 场上互换)。
+        # 场上 → 场上:纯换位(dst 空 = 挪排;被占 = 场上互换)。终点是未知件时未知条目搬到起点那一格。
         moved = unit
         src_list[src_i] = (occupier_unit
                            if occupier is not None else None)
@@ -223,8 +258,17 @@ def report_action_move_unit_param(gs: GameState, param: Any,
     else:
         # bench → bench:席内挪位(两槽互换或移入空槽)。
         dst_list[dst_i] = src_list[src_i]
-        src_list[src_i] = _bench_slot(occupier_unit) if occupier is not None \
+        src_list[src_i] = raw_dst if dst_unknown \
+            else _bench_slot(occupier_unit) if occupier is not None \
             else _empty()
+    if src_unknown or dst_unknown:
+        # 身份旁表的条目跟着未知条目搬;上场未知条目带着装备回到备战席时,装备转存进终点那一条
+        move_identity_sidecar(
+            gs, (src_domain, int(param.src_slot)),
+            (dst_domain, int(param.dst_slot)),
+            carry_equips=(unit.equips
+                          if src_unknown and src_domain != 'bench'
+                          and dst_domain == 'bench' else ()))
 
     _new_view = DeployedView(front_slots=front_slots,
                              back_slots=back_slots)

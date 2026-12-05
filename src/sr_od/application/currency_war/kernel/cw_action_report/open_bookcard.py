@@ -23,6 +23,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     LogicOutcome,
     _validate_sig,
+    bench_slot_is_unknown,
     node_screen_now,
 )
 from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
@@ -46,9 +47,15 @@ def report_action_open_bookcard_param(gs: GameState, param: Any, sig: ChannelSig
     「bookcard kind → 槽号」现算全仓收敛发出点
     ``entry._consumable_open_action`` 单点);槽不存在/类型不符 =
     applied=False 零写零声明(bookcard_slot_missing 拒单)。applied 出口
-    构造后果声明(:func:`_decl`,纯转移)。"""
+    构造后果声明(:func:`_decl`,纯转移)。
+    目标格是未知格(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:bench<槽号>``;
+    带了照常——那一格置空、登记弹窗。"""
     _validate_sig(sig, ('logic_action',))
     from dataclasses import replace as _dc_replace
+
+    from sr_od.application.currency_war.kernel.cw_reconcile import (
+        drop_identity_sidecar,
+    )
 
     _grp_sig = (sig if sig.group_id is not None else _dc_replace(
         sig, group_id=f'act:{sig.actor}@{gs.write_seq + 1}'))
@@ -66,7 +73,12 @@ def report_action_open_bookcard_param(gs: GameState, param: Any, sig: ChannelSig
                             world_decl=_decl(gs))
     slots = list(view.slots)
     _idx = int(param.slot) - 1
-    if not (0 <= _idx < len(slots)) \
+    if 0 <= _idx < len(slots) and bench_slot_is_unknown(slots[_idx]):
+        if not bool(getattr(param, 'force_unknown', False)):
+            return LogicOutcome(
+                applied=False, reason=f'target_unknown:bench{int(param.slot)}')
+        drop_identity_sidecar(gs, ('bench', int(param.slot)))
+    elif not (0 <= _idx < len(slots)) \
             or slots[_idx] is None or slots[_idx].kind != 'bookcard':
         return LogicOutcome(applied=False, reason='bookcard_slot_missing')
     slots[_idx] = BenchSlot(kind='empty')

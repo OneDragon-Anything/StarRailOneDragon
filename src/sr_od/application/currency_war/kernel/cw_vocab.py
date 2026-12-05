@@ -160,6 +160,10 @@ class CwActionSellBenchParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionSellBenchParam:
         """dict → 动作实例(MCP run_operation JSON 通道;共享形态单一源 =
@@ -291,6 +295,10 @@ class CwActionSellDeployedParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionSellDeployedParam:
         """dict → 动作实例(MCP run_operation JSON 通道;共享形态单一源 =
@@ -323,6 +331,10 @@ class CwActionMoveUnitParam:
     force: bool = False  # 是否允许强制部署(False=按角色前后台站位限制拦截错排并返回失败;True=跳过站位校验强行拖拽)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionMoveUnitParam:
@@ -430,6 +442,10 @@ class CwActionOpenBoxParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionOpenBoxParam:
         """dict → 动作实例(MCP run_operation JSON 通道;共享形态单一源 =
@@ -449,6 +465,10 @@ class CwActionOpenTomeParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionOpenTomeParam:
         """dict → 动作实例(MCP run_operation JSON 通道;共享形态单一源 =
@@ -466,6 +486,10 @@ class CwActionOpenBookcardParam:
     slot: int  # [索引定义] 备战栏画面物理槽位 1 基(area 序);取值时机 = 生成期快照,发出点按 bench kind='bookcard' 槽现算
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionOpenBookcardParam:
@@ -506,6 +530,10 @@ class CwActionWearEquipParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionWearEquipParam:
         """dict → 动作实例(MCP run_operation JSON 通道;只取已声明字段,
@@ -539,6 +567,10 @@ class CwActionFurnaceUseParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionFurnaceUseParam:
         """dict → 动作实例(MCP run_operation JSON 通道;共享形态单一源 =
@@ -569,6 +601,10 @@ class CwActionPrivilegeCardUseParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPrivilegeCardUseParam:
         """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
@@ -593,6 +629,10 @@ class CwActionWrenchUseParam:
     char_name: str = ''  # 语义参数(目标角色名;纯日志,机械面与记账面零消费,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionWrenchUseParam:
@@ -619,6 +659,10 @@ class CwActionPrecisionWrenchUseParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPrecisionWrenchUseParam:
         """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
@@ -644,6 +688,10 @@ class CwActionStaffProjectorUseParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
+
     @classmethod
     def from_dict(cls, d: dict) -> CwActionStaffProjectorUseParam:
         """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
@@ -666,6 +714,10 @@ class CwActionPerfectProjectorUseParam:
     char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPerfectProjectorUseParam:
@@ -690,6 +742,10 @@ class CwActionLuckyTokenUseParam:
     char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionLuckyTokenUseParam:
@@ -746,6 +802,10 @@ class CwActionPickAuraParam:
     slot: int
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+
+    # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPickAuraParam:

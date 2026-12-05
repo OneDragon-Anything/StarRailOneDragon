@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import weakref
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from cv2.typing import MatLike
@@ -356,6 +356,43 @@ def identity_sidecar_of(gs: GameState) -> dict[tuple[str, int], _IdentitySidecar
 def _identity_sidecar_forget(key: int) -> None:
     _IDENTITY_SIDECAR.pop(key, None)
     _IDENTITY_SIDECAR_REFS.pop(key, None)
+
+
+def move_identity_sidecar(gs: GameState, src: tuple[str, int],
+                          dst: tuple[str, int], *,
+                          carry_equips: Sequence[str] = ()) -> None:
+    """带强制参数拖动未知条目以后搬身份旁表的条目:起点和终点两条互换(没有的当空)。
+    carry_equips = 随条目转存进终点那一条 extra_equips 的装备(上场未知条目带着装备回到备战席时传
+    它的 equips:备战席未知格的形状里没有放装备的地方);这一局还没有旁表、又没有要转存的装备 = 不动。
+    [索引定义] src / dst = 格子 (域, 槽号),域取 'bench' / 'front' / 'back',槽号 = 该域 1 基物理槽号,
+    取值时机 = 记账那一刻参数里的槽位号。"""
+    side = _IDENTITY_SIDECAR.get(id(gs))
+    if side is None:
+        if not carry_equips:
+            return
+        side = identity_sidecar_of(gs)
+    moved = side.pop(src, None)
+    swapped = side.pop(dst, None)
+    if carry_equips:
+        moved = _IdentitySidecar(
+            prev=moved.prev if moved is not None else None,
+            extra_equips=(*(moved.extra_equips if moved is not None else ()),
+                           *carry_equips))
+    if moved is not None:
+        side[dst] = moved
+    if swapped is not None:
+        side[src] = swapped
+
+
+def drop_identity_sidecar(gs: GameState, *anchors: tuple[str, int]) -> None:
+    """带强制参数卖出未知条目、开件以后删身份旁表的条目(东西离席)。
+    [索引定义] anchors = 格子 (域, 槽号),域取 'bench' / 'front' / 'back',槽号 = 该域 1 基物理槽号,
+    取值时机 = 记账那一刻参数里的槽位号。"""
+    side = _IDENTITY_SIDECAR.get(id(gs))
+    if side is None:
+        return
+    for anchor in anchors:
+        side.pop(anchor, None)
 
 
 # ===== 逐格比(身份读不出 / 身份恢复)与一帧保守未知 =====

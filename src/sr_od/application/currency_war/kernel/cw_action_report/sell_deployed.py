@@ -16,6 +16,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     LogicOutcome,
     _validate_sig,
+    unit_is_unknown,
 )
 
 
@@ -25,6 +26,8 @@ def report_action_sell_deployed_param(gs: GameState, param: Any, sig: ChannelSig
     替换写(羁绊计数不随写,``GameState.board`` 读时按上阵行现算;一次写 =
     一次完整语义变更)+ gold +退款 + 装备回收。
     row 非法 / slot 越界 / 空槽或 expect 失配 = applied=False 零写。
+    目标格是未知件(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:<排><槽号>``;
+    带了照常记账——那一格置空,条目名下记着的装备退回装备栏,卖出收入不记(算不出,以下一次读屏为准)。
 
     (row, slot) = 排别('front'/'back') + 排内 1 基画面槽号(front 1-4 /
     back 1-N,N 随 ``back_capacity_of`` 动态 6-9 扩格;读侧直读 deployed
@@ -35,6 +38,9 @@ def report_action_sell_deployed_param(gs: GameState, param: Any, sig: ChannelSig
     from sr_od.application.currency_war.kernel.cw_economy import (
         bench_char_cost,
         sell_refund,
+    )
+    from sr_od.application.currency_war.kernel.cw_reconcile import (
+        drop_identity_sidecar,
     )
 
     _grp_sig = (sig if sig.group_id is not None else _dc_replace(
@@ -64,6 +70,10 @@ def report_action_sell_deployed_param(gs: GameState, param: Any, sig: ChannelSig
             applied=False,
             reason=f'deployed_slot_out_of_range:{row}{slot}')
     _sold = arr[slot - 1]
+    if unit_is_unknown(_sold) \
+            and not bool(getattr(param, 'force_unknown', False)):
+        return LogicOutcome(
+            applied=False, reason=f'target_unknown:{row}{slot}')
     if getattr(param, 'expect', '') \
             and _sold.char_id != param.expect:
         return LogicOutcome(
@@ -77,6 +87,17 @@ def report_action_sell_deployed_param(gs: GameState, param: Any, sig: ChannelSig
     )
     _w(gs.deployed, DeployedView(front_slots=front, back_slots=back),
        'proj_sell_deployed')
+    if unit_is_unknown(sold):
+        # 未知件卖出:收入按星级和费用算,不知道是谁就记不上;以下一次读屏为准。
+        drop_identity_sidecar(gs, (row, slot))
+        if sold.equips:
+            _w(gs.equips, list(gs.equips.value or []) + list(sold.equips),
+               'proj_sell_deployed_equips')
+        return LogicOutcome(
+            applied=True,
+            reason=';'.join(p for p in (
+                str(getattr(param, 'reason', '') or ''),
+                'forced_unknown:income_skipped') if p))
     refund = sell_refund(int(getattr(sold, 'star', 1) or 1),
                          bench_char_cost(sold, gs))
     g = gs.gold.value

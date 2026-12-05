@@ -19,6 +19,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     LogicOutcome,
     Unit,
     _validate_sig,
+    bench_slot_is_unknown,
 )
 
 
@@ -37,6 +38,8 @@ def report_action_sell_bench_param(gs: GameState, param: Any,
     覆盖);expect 非空且名不符 = stale_proposal 拒绝(live 提案恒 ''
     零行为)。退款基准 = sell_refund(star, bench_char_cost),与 simulate
     卖出分支同一公式。
+    目标格是未知格(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:bench<槽号>``;
+    带了照常记账——那一格置空,溢出件入位照旧,卖出收入和装备回收不记(算不出,以下一次读屏为准)。
     """
     _validate_sig(sig, ('logic_action',))
     from dataclasses import replace as _dc_replace
@@ -44,6 +47,9 @@ def report_action_sell_bench_param(gs: GameState, param: Any,
     from sr_od.application.currency_war.kernel.cw_economy import (
         bench_char_cost,
         sell_refund,
+    )
+    from sr_od.application.currency_war.kernel.cw_reconcile import (
+        drop_identity_sidecar,
     )
 
     _grp_sig = (sig if sig.group_id is not None else _dc_replace(
@@ -57,18 +63,25 @@ def report_action_sell_bench_param(gs: GameState, param: Any,
     bench_slots = list(_bview.slots) if _bview is not None else []
     slot = int(param.slot)   # 备战栏 1 基物理槽位(1-9 → BenchView.slots[slot - 1])
     idx = slot - 1
-    if not (1 <= slot <= len(bench_slots)) or bench_slots[idx] is None \
-            or bench_slots[idx].kind != 'unit' \
-            or bench_slots[idx].unit is None:
+    if not (1 <= slot <= len(bench_slots)) or bench_slots[idx] is None:
         return LogicOutcome(
             applied=False, reason=f'bench_slot_out_of_range:{slot}')
-    sold = bench_slots[idx].unit
+    target = bench_slots[idx]
+    if bench_slot_is_unknown(target):
+        if not bool(getattr(param, 'force_unknown', False)):
+            return LogicOutcome(
+                applied=False, reason=f'target_unknown:bench{slot}')
+    elif target.kind != 'unit' or target.unit is None:
+        return LogicOutcome(
+            applied=False, reason=f'bench_slot_out_of_range:{slot}')
+    sold = target.unit   # 未知格没有身份:None
+    sold_name = sold.char_id if sold is not None else ''
     if getattr(param, 'expect', '') \
-            and sold.char_id != param.expect:
+            and sold_name != param.expect:
         return LogicOutcome(
             applied=False,
             reason=(f'stale_proposal:{param.expect}'
-                    f'!={sold.char_id}'))
+                    f'!={sold_name}'))
     bench_slots[idx] = BenchSlot(kind='empty')
     # 溢出分支:席满溢出态(overflow_warning 在场)下卖牌,腾出槽当帧记溢出件入位
     # (游戏侧行为,prep.md 告警节实机建档);占席道具与角色同款语义,道具身份
@@ -96,6 +109,14 @@ def report_action_sell_bench_param(gs: GameState, param: Any,
                                      if _bview is not None
                                      else BENCH_CAPACITY_DEFAULT)),
        'proj_sell_bench')
+    if sold is None:
+        # 未知格卖出:收入按星级和费用算、装备回收按名下的装备算,不知道是谁就记不上;以下一次读屏为准。
+        drop_identity_sidecar(gs, ('bench', slot))
+        return LogicOutcome(
+            applied=True,
+            reason=';'.join(p for p in (
+                str(getattr(param, 'reason', '') or ''),
+                'forced_unknown:income_skipped') if p))
     refund = sell_refund(int(getattr(sold, 'star', 1) or 1),
                          bench_char_cost(sold, gs))
     g = gs.gold.value
