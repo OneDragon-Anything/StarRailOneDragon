@@ -6,6 +6,7 @@ sim 分支的等待参数透传丢弃:sim 状态副本瞬时呈现,不该睡实�
 """
 from __future__ import annotations
 
+import numbers
 import time
 from collections.abc import Callable
 
@@ -17,6 +18,7 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.base.screen.screen_utils import is_target_screen
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel import cw_obs_core
+from sr_od.application.currency_war.kernel.cw_vocab import Action
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -36,6 +38,13 @@ def _sentinel_frame() -> np.ndarray:
     if _SENTINEL_FRAME is None:
         _SENTINEL_FRAME = np.zeros((1080, 1920, 3), dtype=np.uint8)
     return _SENTINEL_FRAME
+
+
+def slot_int(value: object, name: str) -> int:
+    """槽位号类的参数值转成整数:不是整数(JSON 的 2.0、字符串、布尔)就抛 ValueError 带原因。"""
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+        raise ValueError(f'槽位号必须是整数:{name}={value!r}')
+    return int(value)
 
 
 class CwOperation(SrOperation):
@@ -205,6 +214,24 @@ class CwOperation(SrOperation):
             return None
         status = str(getattr(result, 'status', '') or '')
         return self.round_fail(f'{action_key} 未成功:{status}', wait=1.0)
+
+    def run_action_op(self, action: Action, action_key: str) -> OperationRoundResult | None:
+        """画面 op 派发选择族动作 op:构造它、执行它、读结果,三步合成一步。
+        构造被拒(调用方可纠正的拒绝,ValueError)和执行不成功,都以 round_fail 结束本次访问,
+        状态文案带原因;成功返回 None,调用点照常往下走。
+
+        :param action: 动作参数实例,按它的类型查动作 op 类。
+        :param action_key: 动作标识(进状态文案,调用方与日志用同一个)。
+        """
+        from sr_od.application.currency_war.operations.cw_op.cw_action_registry import (
+            action_op_for,
+        )
+
+        try:
+            op = action_op_for(action, self.ctx)
+        except ValueError as e:
+            return self.round_fail(f'{action_key} 未成功:{e}', wait=1.0)
+        return self.round_fail_if_action_op_failed(op.execute(), action_key)
 
     def round_fail_back_layout_unready(self, action_name: str) -> OperationRoundResult:
         """动作 op 没传后排格数、对局状态里也没有它的观察值时的失败出口:带原因回给调用方、
