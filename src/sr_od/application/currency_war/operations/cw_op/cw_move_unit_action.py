@@ -1,5 +1,5 @@
-"""统一拖动动作 op:全域移动四元组载荷,机械拖拽源点位 → 目标点位;点位表 op 内自持,
-拖点 = row_area_centers 裸中心(派生式见 prep_actions.row_area_centers docstring)。非终结。
+"""统一拖动动作 op:全域移动四元组载荷,机械拖拽源点位 → 目标点位;
+拖点 = prep_actions.domain_slot_point(角色卡裸中心)。非终结。
 机械执行零判效:拖后零验证,静默不生效由下一入口 heavy 实读对账暴露。
 已知坑:占槽换位存在「前排未生效/后排成功」的不一致实机样本(未钉结论)——
 本 op 不判断占位、不拒、禁静默换槽,失败治理归计划执行期重观察与决策循环重派。
@@ -29,8 +29,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.application.currency_war.prep_actions import (
+    domain_slot_point,
     drag_char_guarded,
-    row_area_centers,
 )
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
@@ -143,36 +143,10 @@ class CwActionMoveUnitOp(CwOperation):
                 f'CwActionMoveUnitParam back_slot_count='
                 f'{back_slot_count} 域外(6-9,布局档键域)')
 
-        def _pt(domain: str, slot: int):
-            if domain == 'bench':
-                pts = row_area_centers(self.ctx, '备战栏')
-                if not 1 <= slot <= len(pts):
-                    raise AssertionError(
-                        f'CwActionMoveUnitParam bench slot={slot} 越界'
-                        f'(1-{len(pts)})')
-                return pts[slot - 1]
-            if domain == 'front':
-                pts = row_area_centers(self.ctx, '前排')
-                if not 1 <= slot <= len(pts):
-                    raise AssertionError(
-                        f'CwActionMoveUnitParam front slot={slot} 越界'
-                        f'(1-{len(pts)})')
-                return pts[slot - 1]
-            if domain == 'back':
-                pts = row_area_centers(
-                    self.ctx, _layout_prefixes()[back_slot_count])
-                if not 1 <= slot <= len(pts):
-                    raise AssertionError(
-                        f'CwActionMoveUnitParam back slot={slot} 越界'
-                        f'(1-{len(pts)};back_slot_count='
-                        f'{back_slot_count})')
-                return pts[slot - 1]
-            raise AssertionError(
-                f'CwActionMoveUnitParam domain={domain!r} 非法'
-                '(front/back/bench)')
-
-        src = _pt(action.src_domain, int(action.src_slot))
-        dst = _pt(action.dst_domain, int(action.dst_slot))
+        src = domain_slot_point(self.ctx, action.src_domain, int(action.src_slot),
+                                back_slot_count, 'CwActionMoveUnitParam')
+        dst = domain_slot_point(self.ctx, action.dst_domain, int(action.dst_slot),
+                                back_slot_count, 'CwActionMoveUnitParam')
         if not action.force:
             # 站位闸门:把只能站一排的角色拖到另一排必须显式传 force=True;
             # 管参数合法性不管许可(许可归策略侧);越限拖动 = 策略器 bug,断言零拖拽

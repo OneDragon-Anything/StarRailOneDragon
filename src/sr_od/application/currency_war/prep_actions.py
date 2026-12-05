@@ -8,6 +8,8 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
+from one_dragon.base.controller.drag_timing import DragTiming
+from one_dragon.base.controller.pc_controller_base import PcControllerBase
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
@@ -128,6 +130,40 @@ def row_drag_points(ctx: SrContext, prefix: str,
     return [p for _, p in pts]
 
 
+def domain_slot_point(ctx: SrContext, domain: str, slot: int,
+                      back_slot_count: int | None, owner: str) -> Point:
+    """角色卡中心点,三域统一(角色拖动族裸中心):``domain`` = 'bench' 备战栏 / 'front' 前排 / 'back' 后排,
+    ``slot`` = 该域的物理槽位(1 基:备战栏 1-9、前排 1-4、后排 1-后排格数),后排的区域前缀由
+    ``back_slot_count``(布局档 6-9)解析。域外、槽位越界 → AssertionError(``owner`` 只进报错信息定位),
+    禁兜底坐标、禁零值或负下标回环静默错点。
+    """
+    from sr_od.application.currency_war.obs.cw_back_layout import (
+        _layout_prefixes,
+    )
+    if domain == 'bench':
+        pts = row_area_centers(ctx, '备战栏')
+        if not 1 <= slot <= len(pts):
+            raise AssertionError(f'{owner} bench slot={slot} 越界(1-{len(pts)})')
+        return pts[slot - 1]
+    if domain == 'front':
+        pts = row_area_centers(ctx, '前排')
+        if not 1 <= slot <= len(pts):
+            raise AssertionError(f'{owner} front slot={slot} 越界(1-{len(pts)})')
+        return pts[slot - 1]
+    if domain == 'back':
+        prefixes = _layout_prefixes()
+        if back_slot_count not in prefixes:
+            raise AssertionError(
+                f'{owner} back_slot_count={back_slot_count} 域外(6-9,布局档键域)')
+        pts = row_area_centers(ctx, prefixes[back_slot_count])
+        if not 1 <= slot <= len(pts):
+            raise AssertionError(
+                f'{owner} back slot={slot} 越界(1-{len(pts)};back_slot_count='
+                f'{back_slot_count})')
+        return pts[slot - 1]
+    raise AssertionError(f'{owner} domain={domain!r} 非法(front/back/bench)')
+
+
 def sell_point(ctx: SrContext, screen_name: str = SCREEN_NAME) -> Point:
     """出售区落点 = screen_info「区域-出售区」中心(游戏机制:拖到左下区域即出售,无按钮)。
     area 缺失 → RuntimeError 显式上抛,禁回退硬编码坐标静默点击。
@@ -139,22 +175,33 @@ def sell_point(ctx: SrContext, screen_name: str = SCREEN_NAME) -> Point:
     return pt
 
 
-def drag_char(op: SrOperation, src: Point, dst: Point) -> None:
+def drag_char(op: SrOperation, src: Point, dst: Point,
+              hold: float | None = None) -> None:
     """统一角色拖拽原语:从卡中心把角色从 src 拖到 dst;机械执行不判生效,落地归下一帧观察。
     实机坑:整卡可拖,从卡中心拖、按下即移才拾取;头像左上角小圆是星标不能拖,长按易误判;
     先 mouse_move 到源再拖否则落空,拖完光标停中立区;上阵角色拖回备战席无效,换人须拿备战席角色拖到它身上。
+    ``hold`` = 鼠标到终点后定住多久再松手(秒);None = 框架缺省的防惯性等待。
     """
     op.ctx.controller.mouse_move(src)   # 先到源
     time.sleep(0.2)
-    op.ctx.controller.drag_to(start=src, end=dst, duration=1.0)
+    if hold is None:
+        op.ctx.controller.drag_to(start=src, end=dst, duration=1.0)
+    else:
+        # 按下即移、移动时长与缺省路径相同,只把松开前的定住换成 hold
+        op.ctx.controller.drag_to(
+            start=src, end=dst,
+            timing=DragTiming(press_wait=0.0,
+                              move_duration=1.0 - PcControllerBase.SLEEP_BEFORE_DRAG_END,
+                              release_wait=hold))
     time.sleep(0.5)
     op.park_cursor(after_wait=0.3)
 
 
 def drag_char_guarded(op: SrOperation, ctx: SrContext,
-                      src: Point, dst: Point) -> None:
+                      src: Point, dst: Point, hold: float | None = None) -> None:
     """角色拖拽机械原语:模拟局整段静默返回;真机先做失焦守卫(窗口在后台时拖拽输入会被静默丢弃,
-    拖前验焦点、失焦先激活)再走 drag_char。拖角色/卖备战席/卖上阵角色三个动作 op 共用本函数。
+    拖前验焦点、失焦先激活)再走 drag_char。拖角色/卖备战席/卖上阵角色三个动作 op 共用本函数;
+    ``hold`` 透传给 drag_char。
     """
     from sr_od.application.currency_war.sim.cw_sim_ports import (
         sim_backend_installed,
@@ -169,7 +216,7 @@ def drag_char_guarded(op: SrOperation, ctx: SrContext,
             time.sleep(0.3)
     except Exception:   # noqa: BLE001  焦点守卫 best-effort
         pass
-    drag_char(op, src, dst)
+    drag_char(op, src, dst, hold=hold)
 
 
 @dataclass
