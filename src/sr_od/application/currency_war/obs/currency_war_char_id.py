@@ -2,7 +2,7 @@
 生产库 = assets/template/cw_character_avatar:官方立绘库(plaza big_icon 烘焙,中文规范名 key,含变体目录),
 由 skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py 生成;avatar_id = 模板目录名,
 规范名映射在 cw_identity_obs.resolve_char_name(中文 key 直接返,英文 id 走映射)。
-匹配要点:min_inliers + ambiguity_ratio 过滤低置信,空槽/非角色自然落 None;部署 op 模板由调用方传入,离线测试用 load_avatar_templates 加载。
+匹配要点:min_inliers + ambiguity_ratio 过滤低置信,空槽/非角色自然落 None;原尺寸认不出时放大重比一遍(见 identify_character);部署 op 模板由调用方传入,离线测试用 load_avatar_templates 加载。
 """
 from __future__ import annotations
 
@@ -193,23 +193,23 @@ def _inliers(skp, sdesc, tkp, tdesc, knn: float = 0.75) -> int:
     return _ransac_inliers(skp, tkp, good)
 
 
-def identify_character(
-    slot_img: MatLike,
-    templates: AvatarTemplates,
-    min_inliers: int = 10,
-    ambiguity_ratio: float = 1.5,
-    return_key: bool = False,
-) -> tuple[str | None, int]:
-    """识别槽内角色。slot_img = 槽位裁图(RGB,sr_od 框架截图约定);templates = load_avatar_templates 结果(op 集成由 ctx.ih 预加载传入)。
-    min_inliers = 最低内点数,低于判 unknown(配饰角色/非角色会落这);ambiguity_ratio = best 需 ≥ ratio × second 才算非歧义。
-    return_key=True 命中返回原始模板键(可带 #k 变体后缀),False(默认)返回剥离后规范名——部署排靠它区分命中源(官方 art 在棋盘背景有假阳带,现场变体才可靠)。
-    return (char_id or None, best_inliers);None = 未知/歧义/低于阈值。歧义 top2 恰为已知同型异色对时按 slot 色相仲裁(见 _hue_arbitrate)。
+#: 原尺寸认不出时,把裁片放大这么多倍再对全库比一遍。备战席小卡约 114×131,刃原尺寸只有 12~14 个内点,
+#: 和第二名(约 9)分不开;放大 2 倍后 40 个,第二名 ≤ 8。
+_UPSCALE_FACTOR: float = 2.0
+
+#: 放大重比的最少内点。放大后内点数整体变大(真身约为原尺寸的 1~3 倍),不能沿用调用方的 min_inliers。
+#: 实机帧:原尺寸认不出的刃放大后 40;空槽 ≤ 4、备战席物品槽 ≤ 7、商店与开拓商店的非角色卡 ≤ 9。取 30 居中。
+_UPSCALE_MIN_INLIERS: int = 30
+
+
+def _score_all(gray: MatLike, templates: AvatarTemplates,
+               ambiguity_ratio: float) -> list[tuple[str, int]]:
+    """灰度裁片对全库评分 → [(模板键, 分数)](identify_character 的单遍比对,不裁决);``ambiguity_ratio`` 只用于剪枝。
+    通道口径:输入 ``gray`` 单通道灰度图,不产出图像。
     """
-    gray = cv2.cvtColor(slot_img, cv2.COLOR_RGB2GRAY)   # sr_od screen 是 RGB(screencapper BGRA2RGB;D-52 装备侧同类修,本处补)
     skp, sdesc = sift_detect(gray)
     if sdesc is None or len(skp) < 4:
-        # 旧路径此况全模板返 0 → best=0 < min_inliers;等价直返
-        return None, 0
+        return []
     # 两阶段惰性 RANSAC:阶段1 全模板 ratio-test good 数(免 RANSAC),阶段2 按 good 降序做 RANSAC,
     # 剪枝 g ≤ best/ambiguity_ratio(内点 ≤ good,被剪者不可能超 best 或在歧义时占第二,决策与全扫一致);
     # 剪枝槽记录的 g 只是上界,不参与决策;ratio≤1 时不剪(阈值退化会破等价,防御)。
@@ -235,7 +235,34 @@ def identify_character(
         scores.append((cid, inl))
         if inl > best:
             best = inl
-    return _resolve_best(scores, slot_img, min_inliers, ambiguity_ratio, return_key)
+    return scores
+
+
+def identify_character(
+    slot_img: MatLike,
+    templates: AvatarTemplates,
+    min_inliers: int = 10,
+    ambiguity_ratio: float = 1.5,
+    return_key: bool = False,
+) -> tuple[str | None, int]:
+    """识别槽内角色。slot_img = 槽位裁图(RGB,sr_od 框架截图约定);templates = load_avatar_templates 结果(op 集成由 ctx.ih 预加载传入)。
+    min_inliers = 最低内点数,低于判 unknown(配饰角色/非角色会落这);ambiguity_ratio = best 需 ≥ ratio × second 才算非歧义。
+    return_key=True 命中返回原始模板键(可带 #k 变体后缀),False(默认)返回剥离后规范名——部署排靠它区分命中源(官方 art 在棋盘背景有假阳带,现场变体才可靠)。
+    return (char_id or None, best_inliers);None = 未知/歧义/低于阈值。歧义 top2 恰为已知同型异色对时按 slot 色相仲裁(见 _hue_arbitrate)。
+    原尺寸认不出时,把裁片放大 ``_UPSCALE_FACTOR`` 倍再对全库比一遍(第二遍最少内点 = ``_UPSCALE_MIN_INLIERS``);
+    返回的内点数恒为原尺寸那一遍的分数——两遍的内点尺度不同,调用方拿分数做相邻去重时要同一把尺。
+    """
+    gray = cv2.cvtColor(slot_img, cv2.COLOR_RGB2GRAY)   # sr_od screen 是 RGB(screencapper BGRA2RGB;D-52 装备侧同类修,本处补)
+    scores = _score_all(gray, templates, ambiguity_ratio)
+    if not scores:
+        return None, 0   # 原尺寸提不出特征点 = 空槽/纯色,放大后也不会有可认的内容
+    result = _resolve_best(scores, slot_img, min_inliers, ambiguity_ratio, return_key)
+    if result[0] is not None:
+        return result
+    big = cv2.resize(slot_img, None, fx=_UPSCALE_FACTOR, fy=_UPSCALE_FACTOR, interpolation=cv2.INTER_CUBIC)
+    scores = _score_all(cv2.cvtColor(big, cv2.COLOR_RGB2GRAY), templates, ambiguity_ratio)
+    hit = _resolve_best(scores, slot_img, _UPSCALE_MIN_INLIERS, ambiguity_ratio, return_key)
+    return (hit[0], result[1]) if hit[0] is not None else result
 
 
 def _resolve_best(scores: list[tuple[str, int]], slot_img: MatLike,
