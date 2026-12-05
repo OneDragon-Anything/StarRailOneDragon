@@ -41,13 +41,16 @@ _LEVEL_BTN_AREA: str = '备战标识-购买经验'
 #: 直调(不传执行环境)时停光标以后补等的秒数:等经验条 / 升级动画落地。
 _DIRECT_SETTLE_WAIT_S: float = 1.0
 
+#: 连买时两击之间的等待(秒):按钮松开后要隔一小段才接受下一次按下,紧挨着连点约一半被游戏吞掉。
+_LEVEL_UP_CLICK_GAP_S: float = 0.4
+
 
 class CwActionLevelUpOp(CwOperation):
     """买经验:连点「购买经验」按钮,花金币换经验(经验够了会升级)。
     起点:货币战争-备战 或 货币战争-备战-开商店画面(调用前先调 analyze_screen 认出画面);
     终点:点击已发完,仍在原画面,等级、经验与金币由下一帧读屏确认。
     副作用:花金币(= 击数 × 单击价),不可逆。
-    等待:直接调用时点完把光标停到中立区,再等 1 秒;``env`` 不传(两参构造)。
+    等待:连买时每击之间等 0.4 秒;直接调用时点完把光标停到中立区,再等 1 秒;``env`` 不传(两参构造)。
 
     :param param: ``CwActionLevelUpParam``,可传字典 ``{'clicks': 4}``;``clicks`` = 连点击数,
         至少 1(小于 1 报错、零点击),缺省 1;``cost``(可省)= 单击花的金币,0 或正整数
@@ -92,7 +95,9 @@ class CwActionLevelUpOp(CwOperation):
             action = _dc_replace(action, cost=_price)
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.mouse_move(btn)   # 防吞点击(review M-5)
-            for _ in range(clicks):
+            for i in range(clicks):
+                if i > 0:
+                    time.sleep(_LEVEL_UP_CLICK_GAP_S)
                 self.ctx.controller.click(btn)
         # 备战 env 无 ledger 字段 = 备战域无商店访问账概念,跳过;
         # 记账 = 发出即记,与买/刷 op 同位。
