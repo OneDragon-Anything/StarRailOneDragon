@@ -27,10 +27,14 @@ from sr_od.application.currency_war.kernel.cw_vocab import CwActionMoveUnitParam
 from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
     note_receipt,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.prep_actions import (
     domain_slot_point,
     drag_char_guarded,
+    row_area_centers,
 )
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
@@ -88,6 +92,47 @@ def _check_position_violation(
     return None
 
 
+def _reject_caller_fixable(ctx: SrContext, action: CwActionMoveUnitParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。"""
+    for domain in (action.src_domain, action.dst_domain):
+        if domain not in ('front', 'back', 'bench'):
+            raise ValueError(
+                f'CwActionMoveUnitParam domain={domain!r} 非法(front/back/bench)')
+    from sr_od.application.currency_war.obs.cw_back_layout import _layout_prefixes
+    prefixes: dict[str, str] = {'bench': '备战栏', 'front': '前排'}
+    back_slot_count: int | None = None
+    if 'back' in (action.src_domain, action.dst_domain):
+        back_slot_count = action.back_slot_count
+        if back_slot_count is None:
+            gs = game_state_from_ctx(ctx)
+            back_slot_count = observed_back_slot_count(gs) if gs is not None else None
+            if back_slot_count is None:
+                return
+        else:
+            back_slot_count = slot_int(back_slot_count, 'back_slot_count')
+        if back_slot_count not in _layout_prefixes():
+            raise ValueError(
+                f'CwActionMoveUnitParam back_slot_count={back_slot_count} '
+                f'域外(6-9,布局档键域)')
+        prefixes['back'] = _layout_prefixes()[back_slot_count]
+    for domain, slot in ((action.src_domain, slot_int(action.src_slot, 'src_slot')),
+                         (action.dst_domain, slot_int(action.dst_slot, 'dst_slot'))):
+        pts = row_area_centers(ctx, prefixes[domain])
+        if pts and not 1 <= slot <= len(pts):
+            suffix = f';back_slot_count={back_slot_count}' if domain == 'back' else ''
+            raise ValueError(
+                f'CwActionMoveUnitParam {domain} slot={slot} 越界(1-{len(pts)}{suffix})')
+    if action.force:
+        return
+    gs = game_state_from_ctx(ctx)
+    if gs is None:
+        return
+    # 站位闸门管的是参数合法性,不是许可(许可归策略侧);越限拖动要显式传 force=True。
+    violation = _check_position_violation(gs, action)
+    if violation is not None:
+        raise ValueError(f'CwActionMoveUnitParam {violation}')
+
+
 class CwActionMoveUnitOp(CwOperation):
     """拖动一个角色:把前排、后排或备战栏一个槽里的角色拖到另一个槽(目标槽空着就是放过去,
     目标槽有角色就是两人对调)。
@@ -112,6 +157,7 @@ class CwActionMoveUnitOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionMoveUnitParam,
                  env: PrepExecEnv | None = None):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionMoveUnitOp',
                              need_check_game_win=False)
         self.param = param
@@ -121,16 +167,13 @@ class CwActionMoveUnitOp(CwOperation):
     def run(self) -> OperationRoundResult:
         """统一拖动:源点位 → 目标点位机械拖拽。三域一律 1 基物理槽位,索引 ``pts[slot - 1]``:
         bench = 备战栏序(1-9)/ front = 前排序(1-4)/ back = 布局档序(1-N,扩格 7-9 按档位表解析)。
-        域外/越界守卫断言零拖拽(零值/负下标回环 = 静默错点,下界显式闭合)。
+        参数不合法在构造 op 时拒绝;画面档缺 area(点表为空)时,取点函数 ``domain_slot_point``
+        在节点里抛「越界」的 AssertionError,零拖拽。
         """
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionMoveUnitParam = self.param
-        from sr_od.application.currency_war.obs.cw_back_layout import (
-            _layout_prefixes,
-        )
-        # 守卫断言:参数违法响亮暴露零拖拽(禁兜底坐标,禁零值/负下标回环静默错点)
         back_needed = 'back' in (action.src_domain, action.dst_domain)
         back_slot_count = action.back_slot_count
         if back_needed and back_slot_count is None:
@@ -138,21 +181,11 @@ class CwActionMoveUnitOp(CwOperation):
             back_slot_count = observed_back_slot_count(gs)
             if back_slot_count is None:
                 return self.round_fail_back_layout_unready('CwActionMoveUnitParam')
-        if back_needed and back_slot_count not in _layout_prefixes():
-            raise AssertionError(
-                f'CwActionMoveUnitParam back_slot_count='
-                f'{back_slot_count} 域外(6-9,布局档键域)')
 
         src = domain_slot_point(self.ctx, action.src_domain, int(action.src_slot),
                                 back_slot_count, 'CwActionMoveUnitParam')
         dst = domain_slot_point(self.ctx, action.dst_domain, int(action.dst_slot),
                                 back_slot_count, 'CwActionMoveUnitParam')
-        if not action.force:
-            # 站位闸门:把只能站一排的角色拖到另一排必须显式传 force=True;
-            # 管参数合法性不管许可(许可归策略侧);越限拖动 = 策略器 bug,断言零拖拽
-            violation = _check_position_violation(gs, action)
-            if violation is not None:
-                raise AssertionError(f'CwActionMoveUnitParam {violation}')
         if cw_sim_ports.mechanical_io_allowed():
             # 实机机械段(失焦守卫 + 统一拖拽原语,中心拖 + hold0)。
             drag_char_guarded(self, self.ctx, src, dst)
