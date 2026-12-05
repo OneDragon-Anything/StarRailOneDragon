@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -43,7 +44,7 @@ from sr_od.application.currency_war.kernel.cw_screen_report.prep import (
     CwScreenPrepObs,
     report_screen_prep_obs,
 )
-from sr_od.application.currency_war.obs import cw_observe_full
+from sr_od.application.currency_war.obs import cw_convert_marker, cw_observe_full
 from sr_od.application.currency_war.obs.cw_identity_obs import (
     filter_persistent_ores,
 )
@@ -61,6 +62,7 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_observer impo
 from sr_od.context.frame_source import frame_is_live
 
 if TYPE_CHECKING:
+    from sr_od.application.currency_war.kernel.cw_game_state import GameState
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
         StrategySession,
     )
@@ -86,11 +88,14 @@ def observe_prep_screen(
     find_area: Callable[[MatLike, str, str], bool],
     prev_spheres_raw: list | None = None,
     gold_reread: Callable[[], MatLike] | None = None,
+    confirm_frame: Callable[[], MatLike | None] | None = None,
     is_screen: Callable[[MatLike, str], bool] | None = None,
 ) -> tuple[PrepObservation, list]:
     """从一张备战画面截图读出全部读数,并写进状态容器;画面 op 与画面观察器调的都是这一个函数,识别的底层只有它。
     调用方必须给鼠标已停好的那一帧:本函数不停光标、不截图、不点击。session 为空或传的是历史图 = 没有对局上下文,读数照出但一步都不写(旧图读数写进去会盖掉这一局真值)。
     商店开着时场上阵容/装备三路/晶矿不读、上报跳过(状态里留关店帧的值);返回 (观察载体, 本帧晶矿原始读数),存不存由调用方定。
+    :param gold_reread: 金币读到 0 时的重新截图函数,None = 不重读。
+    :param confirm_frame: 白厄「可转化」标记没看到时的重新截图函数(隔 0.3 秒调一次,最多 3 次),None = 不复看、按单帧判。
     """
     obs = PrepObservation()
     if is_screen is None:
@@ -121,6 +126,12 @@ def observe_prep_screen(
     _reading = obs.reading
     obs.substate = _reading.substate
     _st = _reading.read_receipt
+    # 备战渠道签名:备战帧观察写入,actor=CwScreenPrep、screen=备战建档名、quality=真读标记。
+    # 画面 op 与画面观察器两条路径都用它,写出的行同形。
+    _prep_sig = ChannelSig(family='obs', actor='CwScreenPrep',
+                           screen='货币战争-备战', mode='read',
+                           quality={'bench': 'real_read'})
+    _gs_obs: GameState | None = None
     if session is not None:
         # ===== 上报:把这一帧的读数写进状态容器(写语句只在这里)=====
         _bench_view = _reading.bench_view
@@ -160,11 +171,6 @@ def observe_prep_screen(
                     (int(_st.plane), int(_st.round_num)),
                     trigger_screen='货币战争-备战',
                     actor='CwScreenPrep')
-        # 备战渠道签名:备战帧观察写入,actor=CwScreenPrep、screen=备战建档名、quality=真读标记。
-        # 画面 op 与画面观察器两条路径都用它,写出的行同形。
-        _prep_sig = ChannelSig(family='obs', actor='CwScreenPrep',
-                               screen='货币战争-备战', mode='read',
-                               quality={'bench': 'real_read'})
         # 备战席观察写端:认出来的就是状态容器视图(占位件 kind 识别期细分,零换形),对账门后随写(星级保旧/装备续接同帧共享)。
         # 空视图 = 失读非全空(overlay 残留/动画帧/识别退化)→ 走 carried 失读保旧值,
         # 禁把「9 槽全空」当 observation 入记录(席空数派生误报 free=9,污染席满决策)。
@@ -285,6 +291,32 @@ def observe_prep_screen(
         if _reading.chimera_garden is not None:
             _gs_obs.observe(_gs_obs.chimera_garden, _reading.chimera_garden,
                             sig=_prep_sig)
+    # 盗火行者「可转化」标记定值(识别 = obs/cw_convert_marker,与给 agent 看的读数同源):只有白厄在场上才有读数。
+    # 看到就算在;没看到时本节点已确认过「不在」才算不在,否则重新截图复看(标记会闪)。
+    # 有没有对局上下文都定值:给 agent 看的读数同样要避开标记闪暗的那一帧;定下的值写回读数,有对局上下文才写进状态容器。
+    if _reading.convert_marker is not None:
+        _cm_tag = f'p{_st.plane}-r{_st.round_num}'
+        _cm_field = None if _gs_obs is None else _gs_obs.phainon_convert_ready
+        # 位面或轮次没读到时节点标签对不上号,旧值不能当作「本节点已确认过」
+        _cm_prior = ((None, None) if (_cm_field is None or _st.plane is None
+                                      or _st.round_num is None)
+                     else (_cm_field.value, _cm_field.evidence))
+
+        def _reread_marker() -> bool | None:
+            time.sleep(cw_convert_marker.CONFIRM_INTERVAL_S)
+            try:
+                return cw_convert_marker.reread_seen(confirm_frame(), _reading.convert_marker)
+            except Exception:   # noqa: BLE001  重新截图可能失败:这一帧按没看成,交给复看规则
+                return None
+
+        _cm_final = cw_convert_marker.resolve_marker_seen(
+            _reading.convert_marker,
+            reread=_reread_marker if confirm_frame is not None else None,
+            node_tag=_cm_tag, prior=_cm_prior)
+        obs.reading = replace(obs.reading, convert_marker=_cm_final)
+        if _cm_field is not None:
+            _gs_obs.observe(_cm_field, _cm_final.seen, sig=_prep_sig,
+                            evidence=cw_convert_marker.evidence_of(_cm_tag))
     if light.shop_open:
         return obs, _spheres_raw
     # cap/双源审计:上限和上场人数取数字类读数的回执(过了双帧确认门的值;
@@ -478,6 +510,11 @@ def _write_prep_node_chain(session: object, slots: list | None,
         pass
 
 
+def capture_now(ctx: SrContext) -> MatLike | None:
+    """现在重新截一帧(不动鼠标、不点击);截不到 → None。给需要复看的读数用。"""
+    return ctx.controller.screenshot()[1]
+
+
 # ===== 画面观察器:analyze_screen 在备战家族画面上写状态的入口 =====
 # 回执的形状、取对局上下文、原因的先后在 cw_screen_observer(各画面共用)。
 
@@ -496,14 +533,18 @@ class BattlePrepObserverBase(CwScreenObserverBase[cw_observe_full.PrepFrameReadi
     def read_and_report(
         self, ctx: SrContext, image: MatLike, session: StrategySession | None,
     ) -> cw_observe_full.PrepFrameReading:
-        """调 :func:`observe_prep_screen` 一次(完整读),返回这一帧的全部读数。"""
+        """调 :func:`observe_prep_screen` 一次(完整读),返回这一帧的全部读数。
+
+        白厄「可转化」标记没看到时底层函数要复看:给它一个重新截图的函数(不动鼠标、不点击)。
+        """
         obs, _ = observe_prep_screen(
             ctx, image, heavy=True, session=session,
             find_area=lambda screen, screen_name, area_name:
                 find_area(ctx, screen, screen_name, area_name),
             is_screen=lambda screen, screen_name:
                 is_screen(ctx, screen, screen_name),
-            prev_spheres_raw=None, gold_reread=None)
+            prev_spheres_raw=None, gold_reread=None,
+            confirm_frame=partial(capture_now, ctx))
         return obs.reading
 
     def extras_of(self, reading: cw_observe_full.PrepFrameReading) -> dict:

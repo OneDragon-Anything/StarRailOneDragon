@@ -203,7 +203,8 @@ class CwScreenPrep(CwOperation):
                                         crop_first=False).is_success,
             is_screen=self.at_screen,
             prev_spheres_raw=getattr(self, '_prev_spheres_raw', None),
-            gold_reread=self.screenshot)
+            gold_reread=self.screenshot,
+            confirm_frame=self.screenshot)
         self._prev_spheres_raw = spheres_raw
         return obs
 

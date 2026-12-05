@@ -129,6 +129,7 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
                                 # 同属主角光环归属事实。持久局面事实非画面附加载荷,不入 _PAYLOAD_DOMAINS——光环跨帧存续)
     'team_size': 1,            # team_size_used 团队规模占用数观察值(「X/Y」的 X;
                                 # 派生值 team_size_used_of 为计算函数不入字段)
+    'convert_marker': 1,       # phainon_convert_ready 盗火行者「可转化」标记观察值(白厄卡片上部的紫色标记)
     'expert_invite': 2,        # 专家邀请函选卡载体(ExpertInvitePayload;域版本 2 =
                                # payload 扩选项坐标字段 card_points/cash_point(选择坐标观察上报,op-layer.md §1.1)
     'train_shop': 1,          # 开拓商店三字段 train_shop_balance/train_shop_cards/train_shop_spent
@@ -2290,6 +2291,10 @@ class GameState:
     # 选中的主角光环标准名(注册表 = data/cw_spot_lights.py,与 aura_select_opts 同名单),选择落地事件驱动写(非逐帧),位面重选覆盖写。
     # None = 未选/未记(接管局/恢复局恒 None)。光环被其他效果改主或重选(替罪羊/领猎人/意志传承)无写端,值可能陈旧。
     chosen_aura: Field[str | None] = field(default_factory=Field)
+    # 盗火行者「可转化」标记观察值:白厄在上阵的前排或后排时,他卡片上部的紫色发光标记在不在
+    # (True = 这个备战阶段还能把 1 个角色转化为火种;False = 已经转化过;None = 未观察)。
+    # 写端 = 备战观察(obs/cw_convert_marker);白厄不在场上、合成特效期间、商店开着时不写保旧值:消费前先看 deployed 里有没有白厄。
+    phainon_convert_ready: Field[bool | None] = field(default_factory=Field)
 
     # 十事件屏选择结果:chosen_* 由选择 handler 单次逻辑写入;遭遇例外 = 动作侧即时上报发出即写,兑现后清(单次消费)。
     chosen_encounter: Field[tuple[int, str] | None] = field(default_factory=Field)   # (难度档,奖励文本)

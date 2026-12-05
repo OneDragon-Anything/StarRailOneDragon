@@ -138,6 +138,10 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         basis='选主角光环动作上报 report_action_pick_aura_param(确认点击发出后'
               ' write_logic,位面重选覆盖)+ 取消替换回滚 rollback_pick_aura;'
               '零观察读端(备战屏无光环名识别)——观察覆盖逻辑态结构上不可达'),
+    # —— 盗火行者「可转化」标记 ——
+    'phainon_convert_ready': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='白厄卡片上部紫色标记读面(obs/cw_convert_marker),备战观察唯一写端,零逻辑写端'),
     # —— 局级事实(开局写定恒稳族)——
     'selected_difficulty': ProjectionAuditRow(
         status=AUDIT_WRITE_END,

@@ -39,6 +39,10 @@ from sr_od.application.currency_war.obs.cw_chimera_banner_obs import (
     read_chimera_banner_cv,
     read_chimera_energy_text,
 )
+from sr_od.application.currency_war.obs.cw_convert_marker import (
+    ConvertMarkerReading,
+    read_convert_marker,
+)
 from sr_od.application.currency_war.obs.cw_equipment import (
     EQUIP_UNKNOWN,
     EquipCell,
@@ -200,6 +204,8 @@ class PrepFrameReading:
     moon_game: dict | None = None
     elation_banner: dict | None = None
     chimera_garden: dict | None = None
+    #: 白厄卡片上部「可转化」标记的单帧读数;None = 白厄不在上阵的前后排、商店开着、合成特效期间或卡片区域取不到。
+    convert_marker: ConvertMarkerReading | None = None
 
 
 def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], ...],
@@ -596,6 +602,9 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     owned_xy = None if owned_hits is None else _owned_dual_key_of(owned_hits)[1]
     occupied_equips = None if equip_grays is None else {**worn_front, **worn_back}
     node_slots = texts.node_slots
+    # 白厄「可转化」标记:认完前后排才知道白厄在哪张卡片,所以排在并行段之后。合成特效期间闪光盖标记,不读。
+    convert_marker = (read_convert_marker(ctx, frame, units.front_hits, units.back_hits, units.back_slots)
+                      if not shop_open and templates is not None and not icons.merge_effect else None)
 
     reading = PrepFrameReading(
         light=PrepFrameLight(ores_raw=marks.ores_raw, shop_open=shop_open,
@@ -628,6 +637,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         moon_game=texts.moon_game,
         elation_banner=icons.elation_banner,
         chimera_garden=chimera_garden,
+        convert_marker=convert_marker,
     )
     log.info('[cw][read_prep_frame] bench=%s deployed=%s gold=%d substate=%s '
              'owned=%s occupied=%s',
@@ -698,7 +708,7 @@ _SHOP_OPEN_OMIT_KEYS: frozenset[str] = frozenset({
     'front_line', 'back_line', 'board', 'deploy_count', 'deploy_cap',
     'team_size_over_cap',
     'hp', 'reward_ores', 'owned_equips', 'aura_slot', 'synthesis_overlay',
-    'chimera_garden',
+    'chimera_garden', 'phainon_convert_ready',
 })
 
 
@@ -800,6 +810,8 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
         'armory_boxes': ([{'slot': idx, 'name': name, 'cx': p.x, 'cy': p.y}
                           for idx, p, name in reading.armory_boxes] or None),
         'aura_slot': reading.aura_slot,
+        'phainon_convert_ready': (None if reading.convert_marker is None
+                                  else reading.convert_marker.seen),
         'reward_ores': ([{'color': c, 'cx': p.x, 'cy': p.y, 'r': r}
                          for c, p, r in (reading.light.ores_raw or [])] or None),
         'rail_shop': reading.rail_shop,
@@ -896,6 +908,11 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                  '带内模板匹配,命中槽映射 1 基前排物理槽;未命中→None〔无光环/主角在后排未采样形态〕;'
                  '开商店画面整键省略(同 front_line 口径)。与对局状态里的 aura_slot 同一次识别'
                  '(obs/cw_aura_cursor),选择记账(CwScreenAuraSelect 落账)互证',
+    'phainon_convert_ready': '白厄头顶的「可转化」标记在不在(bool|None;白厄在上阵的前排或后排时,卡片上部有紫色发光标记 = '
+                             '这个备战阶段还能把 1 个角色持续拖动给白厄转化为火种,true = 标记在,false = 白厄在场上、标记不在'
+                             '(这个备战阶段已经转化过);null = 这一帧没读:白厄坐在备战席(这时没有标记)、合成出星的闪光期间、'
+                             '开商店画面〔整键省略〕。标记会闪:false 是确认过的——没看到时隔 0.3 秒复看,最多 3 次,都没看到才报 false。'
+                             '与对局状态里的 phainon_convert_ready 同一次识别(obs/cw_convert_marker)',
     'reward_ores': '奖励面板晶矿 list(多尺度模板匹配;元素 {color,cx,cy,r},'
                    'color=gold/blue/gray,cx/cy=采晶矿坐标;通关奖励节点后出现;席满点不动(先开箱腾席);'
                    '晶矿堆叠时可能只识别出顶层晶矿,拾取顶层后下层露出,重读画面即可继续拾取;'
@@ -1005,8 +1022,8 @@ SHOP_OPEN_PREP_EXTRAS_DOC: dict[str, str] = {
     'state_note': (
         '商店展开形态不识别前排(front_line)、后排(back_line)、已穿装备、右侧装备栏(owned_equips)、'
         '上阵羁绊(board)、部署数(deploy_count/deploy_cap/team_size_over_cap)、血量(hp)、'
-        '奖励晶矿(reward_ores)、主角光环光标(aura_slot)、合成确认浮层(synthesis_overlay)和'
-        '奇兽花园横幅(chimera_garden)——这些区域在商店展开时被面板盖住,或者随棋盘缩小挪了位置,'
+        '奖励晶矿(reward_ores)、主角光环光标(aura_slot)、合成确认浮层(synthesis_overlay)、'
+        '奇兽花园横幅(chimera_garden)和白厄可转化标记(phainon_convert_ready)——这些区域在商店展开时被面板盖住,或者随棋盘缩小挪了位置,'
         '读不可靠;对应键整键省略(不代表场上为空、没装备或晶矿消失);'
         '需要看完整棋盘与装备请先收起商店。'
     ),
