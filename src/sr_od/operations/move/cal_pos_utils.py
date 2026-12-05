@@ -22,7 +22,8 @@ cal_pos_executor = concurrent.futures.ThreadPoolExecutor(thread_name_prefix='sr_
 # 疾跑稳定后显示变远、缩放最大。
 MINI_MAP_SCALE_MIN: float = 1.00
 MINI_MAP_SCALE_MAX: float = 1.35
-MINI_MAP_SCALE_STEP: float = 0.01
+# 步长 0.025:站着不动的 1.00 和疾跑稳定的 1.25 都正好落在档上;相邻 0.01 的两档选出的位置相同,再细没有收益
+MINI_MAP_SCALE_STEP: float = 0.025
 
 
 def get_mini_map_scale_list_full() -> list[float]:
@@ -30,7 +31,7 @@ def get_mini_map_scale_list_full() -> list[float]:
     小地图缩放的全部搜索档,从小到大。每一帧都要能搜到全范围:转向、变速会让缩放停在中途的任意一档上,
     不能按「已经跑了多久」推断它到了哪一档。
     """
-    return [round(MINI_MAP_SCALE_MIN + MINI_MAP_SCALE_STEP * i, 2)
+    return [round(MINI_MAP_SCALE_MIN + MINI_MAP_SCALE_STEP * i, 3)
             for i in range(int(round((MINI_MAP_SCALE_MAX - MINI_MAP_SCALE_MIN) / MINI_MAP_SCALE_STEP)) + 1)]
 
 
