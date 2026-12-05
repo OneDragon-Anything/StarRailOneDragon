@@ -35,6 +35,32 @@ if TYPE_CHECKING:
 _REWARD_AREA: str = '区域-奖励'
 
 
+def _reject_caller_fixable(ctx: SrContext, action: CwActionCollectOreParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。"""
+    if not action.points:
+        raise ValueError(
+            'CwActionCollectOreParam 载荷为空'
+            '(挑选归决策侧 kernel,空载荷 = 无对象)')
+    if len(action.points) > ORE_CLICK_HARD_CAP:
+        raise ValueError(
+            f'CwActionCollectOreParam 载荷 {len(action.points)} '
+            f'超硬上限 {ORE_CLICK_HARD_CAP}(挑选越权)')
+    # 不读屏的落点检查:晶矿只在奖励区里,有一个点不在 = 参数给错;
+    # 全部查完再点,不许点了一半才发现。模拟局晶矿坐标是状态副本合成的身份键,
+    # 不在画面坐标系里,不查。
+    if not cw_sim_ports.mechanical_io_allowed():
+        return
+    area = ctx.screen_loader.get_area(SCREEN_NAME, _REWARD_AREA)
+    rect = area.pc_rect if area is not None else None
+    if rect is None:
+        return
+    for _x, _y in action.points:
+        if not (rect.x1 <= _x <= rect.x2 and rect.y1 <= _y <= rect.y2):
+            raise ValueError(
+                f'CwActionCollectOreParam 点({_x}, {_y}) 不在'
+                f'{_REWARD_AREA} 矩形 {rect} 内,一个都不点')
+
+
 class CwActionCollectOreOp(CwOperation):
     """点晶矿:按给定坐标逐个点掉备战画面上的晶矿。
     起点:货币战争-备战画面,有晶矿可点(调用前先调 analyze_screen 认出本画面,晶矿坐标随之
@@ -53,6 +79,7 @@ class CwActionCollectOreOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionCollectOreParam,
                  env: PrepExecEnv | None = None):
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionCollectOreOp',
                              need_check_game_win=False)
         self.param = param
@@ -69,29 +96,12 @@ class CwActionCollectOreOp(CwOperation):
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
         action: CwActionCollectOreParam = self.param
         host = self.env.op if self.env is not None else self
-        if not action.points:
-            # 空载荷 = 挑选面无对象(挑选归决策侧 kernel),守卫断言零点击
-            raise AssertionError(
-                'CwActionCollectOreParam 载荷为空'
-                '(挑选归决策侧 kernel,空载荷 = 无对象)')
-        if len(action.points) > ORE_CLICK_HARD_CAP:
-            raise AssertionError(
-                f'CwActionCollectOreParam 载荷 {len(action.points)} '
-                f'超硬上限 {ORE_CLICK_HARD_CAP}(挑选越权)')
         if cw_sim_ports.mechanical_io_allowed():
-            # 不读屏的落点检查:晶矿只在奖励区里,有一个点不在 = 参数给错;
-            # 全部查完再点,不许点了一半才发现。模拟局晶矿坐标是状态副本合成的身份键,
-            # 不在画面坐标系里,不查。
             area = self.ctx.screen_loader.get_area(SCREEN_NAME, _REWARD_AREA)
             rect = area.pc_rect if area is not None else None
             if rect is None:
                 raise AssertionError(
                     f'画面档缺 area:{_REWARD_AREA}({SCREEN_NAME}),零点击')
-            for _x, _y in action.points:
-                if not (rect.x1 <= _x <= rect.x2 and rect.y1 <= _y <= rect.y2):
-                    raise AssertionError(
-                        f'CwActionCollectOreParam 点({_x}, {_y}) 不在'
-                        f'{_REWARD_AREA} 矩形 {rect} 内,一个都不点')
         for _x, _y in action.points:
             center = Point(_x, _y)
             if cw_sim_ports.mechanical_io_allowed():
