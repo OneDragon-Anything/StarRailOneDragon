@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 import weakref
-from dataclasses import replace
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 
 from cv2.typing import MatLike
 
@@ -13,7 +14,13 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     BenchSlot,
     BenchView,
     ChannelSig,
+    DeployedView,
+    GameState,
+    Unit,
+    bench_slot_is_unknown,
     game_state_of,
+    unit_is_unknown,
+    unknown_unit,
 )
 from sr_od.application.currency_war.kernel.cw_opening_hp import opening_hp_prior
 
@@ -72,7 +79,8 @@ def _star_gate_pending(session) -> dict:
 def _bench_read_entries(view: BenchView | None) -> list[tuple]:
     """观察视图 → 门/签名用的读条目 ``[(anchor, char_id, star, unit|None)]``。
     [索引定义] anchor = ('bench', 物理槽号 1 基,表下标+1);占用槽按视图下标升序;
-    占位件槽(kind ≠ unit/empty)char_id=''(门内走「无身份 → 清候选」分支)。"""
+    占位件槽(kind ≠ unit/empty)char_id='';星级列 0 = 未知格、1 = 占位件,只用于签名
+    (门内同走「无身份 → 清候选」分支)。"""
     if view is None:
         return []
     out: list[tuple] = []
@@ -82,7 +90,8 @@ def _bench_read_entries(view: BenchView | None) -> list[tuple]:
         u = s.unit if s.kind == 'unit' else None
         out.append((('bench', i + 1),
                     str(getattr(u, 'char_id', '') or '') if u else '',
-                    int(getattr(u, 'star', 1) or 1) if u else 1,
+                    int(getattr(u, 'star', 1) or 1) if u
+                    else (0 if bench_slot_is_unknown(s) else 1),
                     u))
     return out
 
@@ -235,49 +244,279 @@ def _old_equips_pools(account_view) -> dict[str, list[list[str]]]:
     return pools
 
 
-def _continue_equips_bench(account_view, view: BenchView | None) -> BenchView | None:
+def _unknown_entry_equips_by_slot(account_view) -> dict[tuple[str, int], list[str]]:
+    """现值里未知条目名下的装备,按格子归集。这些装备是带强制参数穿到这一格的,跟着格子走、不认角色名。
+    [索引定义] 键 = ('front'|'back', 排内 1 基物理槽号 = 子表下标 + 1);值 = 该格未知条目的 equips;
+    取值时机 = 对账续接那一刻的现值。"""
+    out: dict[tuple[str, int], list[str]] = {}
+    for row, sub in (('front', getattr(account_view, 'front_slots', None)),
+                     ('back', getattr(account_view, 'back_slots', None))):
+        for i, u in enumerate(sub or []):
+            if unit_is_unknown(u) and (u.equips or []):
+                out[(row, i + 1)] = list(u.equips)
+    return out
+
+
+def _continue_equips_bench(account_view, view: BenchView | None, *,
+                          restore: Mapping | None = None) -> BenchView | None:
     """对账合并语义·bench 侧:主域现账 equips 按 char_id 续接到新读视图的 unit 槽
     (frozen 形状 → replace 新构造)。新读自带的非空 equips(画面真值)优先保留
     不覆盖;旧有新无(角色离场)自然丢弃。续接副本随返回值返回,同帧状态容器
-    观察写端消费同一副本。"""
+    观察写端消费同一副本。restore = 这一格认不出之前名下的装备,按格子续接,先于按名字的装备池。"""
     if view is None:
         return None
     pools = _old_equips_pools(account_view)
     slots = []
-    for s in view.slots:
+    for i, s in enumerate(view.slots):
         if (s.kind == 'unit' and s.unit is not None
                 and not (s.unit.equips or [])):
-            eq = pools.get(s.unit.char_id)
+            eq = (restore or {}).get(('bench', i + 1))
             if eq:
                 s = BenchSlot(kind='unit',
-                              unit=replace(s.unit, equips=eq.pop(0)))
+                              unit=replace(s.unit, equips=list(eq)))
+            else:
+                eq = pools.get(s.unit.char_id)
+                if eq:
+                    s = BenchSlot(kind='unit',
+                                  unit=replace(s.unit, equips=eq.pop(0)))
         slots.append(s)
     return BenchView(slots=slots, capacity=view.capacity)
 
 
-def _continue_equips_deployed(account_view, view):
+def _continue_equips_deployed(account_view, view, *,
+                             restore: Mapping | None = None):
     """对账合并语义·deployed 侧:主域现账 equips 续接到新读视图
     (frozen replace,槽位 = 子表下标原位);续接副本随返回值交 director
-    同帧观察写主域(读链 deployed 装备恒空读,不造假值)。"""
+    同帧观察写主域(读链 deployed 装备恒空读,不造假值)。
+    未知条目名下的装备按格子续接:新读同一格还是未知 → 照抄,认出了角色 → 接到它名下,空了 → 丢掉;
+    restore(身份旁表给的、按格子接的装备)排在它前面,两者都先于按名字的装备池。"""
     if view is None:
         return None
     from sr_od.application.currency_war.kernel.cw_game_state import (
         DeployedView,
     )
     pools = _old_equips_pools(account_view)
+    by_slot = _unknown_entry_equips_by_slot(account_view)
 
-    def _row(units):
+    def _row(units, row):
         out = []
-        for u in (units or []):
+        for i, u in enumerate(units or []):
             if u is not None and not (getattr(u, 'equips', None) or []):
-                eq = pools.get(str(getattr(u, 'char_id', '') or ''))
+                anchor = (row, i + 1)
+                eq = [*(restore or {}).get(anchor, ()),
+                      *by_slot.get(anchor, ())]
+                if not eq:
+                    pool = pools.get(str(getattr(u, 'char_id', '') or ''))
+                    if pool:
+                        eq = pool.pop(0)
                 if eq:
-                    u = replace(u, equips=eq.pop(0))
+                    u = replace(u, equips=list(eq))
             out.append(u)
         return out
 
-    return DeployedView(front_slots=_row(view.front_slots),
-                        back_slots=_row(view.back_slots))
+    return DeployedView(front_slots=_row(view.front_slots, 'front'),
+                        back_slots=_row(view.back_slots, 'back'))
+
+
+# ===== 身份旁表(某一格认不出之前的样子)=====
+# 对账层的识别过渡记录,和星级抖动门的候选表同一族,不是对局事实的第二个载体:只记对局状态里
+# 没有位置的两样——某一格认不出之前是谁、备战席未知格名下挂着的装备;每一条只有两个去处,
+# 那一格认出来时写回对局状态,或者删掉。规则出处 game-state.md「读不到就不写」的例外(格子的身份)。
+
+
+@dataclass(frozen=True)
+class _IdentitySidecar:
+    """某一格认不出之前的样子。prev = 认不出之前的 Unit(从开局就没认出过 = None);
+    extra_equips = 备战席未知格名下挂着的装备(带强制参数把带装备的未知条目拖回备战席时转存进来的)。"""
+
+    prev: Unit | None
+    extra_equips: tuple[str, ...] = ()
+
+
+#: 身份旁表,按对局状态对象存。GameState 不可哈希,进不了弱引用键字典:外层用 id 当键,
+#: 另挂一条弱引用,对局状态对象回收时清掉它那一张。
+#: [索引定义] 外层键 = id(GameState);内层键 = 格子 ('bench', 备战席 1 基物理槽号) /
+#: ('front'|'back', 排内 1 基物理槽号);取值时机 = 对账逐格比与带强制参数的记账写入那一刻。
+_IDENTITY_SIDECAR: dict[int, dict[tuple[str, int], _IdentitySidecar]] = {}
+_IDENTITY_SIDECAR_REFS: dict[int, weakref.ref] = {}
+
+
+def identity_sidecar_of(gs: GameState) -> dict[tuple[str, int], _IdentitySidecar]:
+    """身份旁表取口(按对局状态对象;缺失惰性建,对局状态对象回收时随它清掉)。"""
+    key = id(gs)
+    side = _IDENTITY_SIDECAR.get(key)
+    if side is None:
+        side = {}
+        _IDENTITY_SIDECAR[key] = side
+        _IDENTITY_SIDECAR_REFS[key] = weakref.ref(
+            gs, lambda _ref, k=key: _identity_sidecar_forget(k))
+    return side
+
+
+def _identity_sidecar_forget(key: int) -> None:
+    _IDENTITY_SIDECAR.pop(key, None)
+    _IDENTITY_SIDECAR_REFS.pop(key, None)
+
+
+# ===== 逐格比(身份读不出 / 身份恢复)与一帧保守未知 =====
+
+#: 逐格比证据判词前缀。
+IDENTITY_UNREADABLE_PREFIX: str = '身份读不出'
+IDENTITY_RESTORED_PREFIX: str = '身份恢复'
+
+_ROW_CN: dict[str, str] = {'bench': '备战席', 'front': '前排', 'back': '后排'}
+
+#: 逐格状态里「这一格没有东西」:空槽,或视图短到够不着这一格。
+_ABSENT: tuple = ('empty', None, '')
+
+
+def _bench_slot_states(view: BenchView | None) -> dict[tuple[str, int], tuple]:
+    """备战席视图逐格状态,空格不入表(缺键 = 空格)。
+    [索引定义] 键 = ('bench', 备战席 1 基物理槽号 = 表下标 + 1);
+    值 = (状态, 角色 | None, 物品名),状态 ∈ unknown / unit / item。"""
+    out: dict[tuple[str, int], tuple] = {}
+    for i, s in enumerate(view.slots if view is not None else []):
+        if bench_slot_is_unknown(s):
+            out[('bench', i + 1)] = ('unknown', None, '')
+        elif s.kind == 'unit':
+            out[('bench', i + 1)] = ('unit', s.unit, '')
+        elif s.kind != 'empty':
+            out[('bench', i + 1)] = ('item', None, str(s.item or ''))
+    return out
+
+
+def _deployed_slot_states(view) -> dict[tuple[str, int], tuple]:
+    """上阵视图逐格状态,空槽不入表(形态同 :func:`_bench_slot_states`)。
+    [索引定义] 键 = (排 'front'|'back', 排内 1 基物理槽号 = 子表下标 + 1)。"""
+    out: dict[tuple[str, int], tuple] = {}
+    for row, sub in (('front', getattr(view, 'front_slots', None)),
+                     ('back', getattr(view, 'back_slots', None))):
+        for i, u in enumerate(sub or []):
+            if u is not None:
+                out[(row, i + 1)] = ('unknown' if unit_is_unknown(u)
+                                     else 'unit', u, '')
+    return out
+
+
+def _unit_desc(u: Unit) -> str:
+    """证据判词里的角色写法:名字★星级[装备:件名,件名](没有装备不带方括号)。"""
+    return (f'{u.char_id}★{u.star}'
+            + (f'[装备:{",".join(u.equips)}]' if u.equips else ''))
+
+
+def _conservative_unknown_bench(account_view: BenchView | None,
+                                view: BenchView | None) -> BenchView | None:
+    """一帧保守未知·bench 侧:新读有未知格、却一个认出的角色都没有,而现值里有认出的角色落在
+    新读是空格的格子上 → 那些格子这一帧写未知,不写空格。这种帧多半是过渡帧,卡片还没画出来,
+    写空格正是要把认得出的角色记丢。最多持续一帧:下一帧那一格现值已是未知,本条不再触发。"""
+    if view is None or account_view is None:
+        return view
+    slots = view.slots
+    if not any(bench_slot_is_unknown(s) for s in slots):
+        return view
+    if any(s.kind == 'unit' and s.unit is not None and s.unit.char_id
+           for s in slots):
+        return view
+    out = []
+    for i, s in enumerate(slots):
+        cur = account_view.slots[i] if i < len(account_view.slots) else None
+        if s.kind == 'empty' and cur is not None and cur.kind == 'unit' \
+                and cur.unit is not None and cur.unit.char_id:
+            s = BenchSlot(kind='unknown')
+        out.append(s)
+    return BenchView(slots=out, capacity=view.capacity)
+
+
+def _conservative_unknown_deployed(account_view, view):
+    """一帧保守未知·deployed 侧(规则同 :func:`_conservative_unknown_bench`,上阵两排算一侧)。"""
+    if view is None or account_view is None:
+        return view
+    new_rows = (('front', view.front_slots), ('back', view.back_slots))
+    if not any(unit_is_unknown(u) for _row, sub in new_rows for u in (sub or [])):
+        return view
+    if any(u is not None and u.char_id
+           for _row, sub in new_rows for u in (sub or [])):
+        return view
+
+    def _row(cur_sub, new_sub):
+        out = []
+        for i, u in enumerate(new_sub or []):
+            cur = (cur_sub or [])[i] if i < len(cur_sub or []) else None
+            if u is None and cur is not None and cur.char_id:
+                u = unknown_unit()
+            out.append(u)
+        return out
+
+    return DeployedView(
+        front_slots=_row(account_view.front_slots, view.front_slots),
+        back_slots=_row(account_view.back_slots, view.back_slots))
+
+
+def _settle_identity(sidecar: dict, domain: str, account_view, view, screen,
+                     source: str) -> tuple[frozenset, dict]:
+    """对账逐格比(现值和新读按格子对齐),返回 (不算差异的格子, 要接到新读同一格的装备)。
+    现值已知、新读未知 → 不算「对账纠漂」,旁表记下现值,判词「身份读不出」(告警级日志);
+    现值未知、新读认出角色 → 不算差异,旁表条目按名字定接不接旧装备后删掉,判词「身份恢复」;
+    现值未知、新读也未知 → 不算差异,条目留着;现值未知、新读是空格或物品 → 东西离席,不算差异,条目删掉;
+    其余格子两侧都不是未知 → 条目已陈旧,顺手清掉。新读是 None(这一域这一帧没读)= 不动。
+    [索引定义] 格子 = (域, 槽号),域取 'bench' / 'front' / 'back',槽号 = 该域 1 基物理槽号;
+    装备表的键同上,值 = 接到新读那一格角色名下的件名。"""
+    if view is None:
+        return frozenset(), {}
+    states_of = _bench_slot_states if domain == 'bench' else _deployed_slot_states
+    cur = states_of(account_view)
+    new = states_of(view)
+    excluded: set[tuple[str, int]] = set()
+    restore: dict[tuple[str, int], list[str]] = {}
+    for anchor in list(new) + [a for a in cur if a not in new]:
+        c_state, c_unit, c_item = cur.get(anchor, _ABSENT)
+        n_state, n_unit, _ = new.get(anchor, _ABSENT)
+        where = f'{_ROW_CN[anchor[0]]}{anchor[1]}'
+        if c_state == 'unknown':
+            if n_state == 'unknown':
+                excluded.add(anchor)   # 不算差异,旁表条目留着
+                continue
+            excluded.add(anchor)
+            entry = sidecar.pop(anchor, None)
+            if n_state == 'unit' and n_unit is not None:
+                equips: list[str] = []
+                note = ''
+                if entry is not None and not (n_unit.equips or []):
+                    if entry.prev is None:
+                        equips = list(entry.extra_equips)
+                    elif entry.prev.char_id == n_unit.char_id:
+                        equips = [*entry.prev.equips, *entry.extra_equips]
+                    else:
+                        # 认不出期间游戏可能在一排里自己重排过,这一格换了人
+                        note = ';旧装备未接续'
+                if equips:
+                    restore[anchor] = equips
+                verdict = (f'{IDENTITY_RESTORED_PREFIX}:{where} 未知 → '
+                           f'{_unit_desc(n_unit)}{note}')
+                log.info(f'[cw][{source}] {verdict}')
+                _conflict('identity', '未知', _unit_desc(n_unit), screen,
+                          verdict=verdict, source=source,
+                          slot=anchor[1], domain=anchor[0])
+            elif entry is not None:
+                log.info(f'[cw][{source}] 未知格离席:{where}')
+            continue
+        if n_state == 'unknown':
+            if c_state == 'unit' and c_unit is not None and c_unit.char_id:
+                excluded.add(anchor)
+                sidecar[anchor] = _IdentitySidecar(prev=c_unit)
+                old_desc = _unit_desc(c_unit)
+            elif c_state == 'item':
+                excluded.add(anchor)
+                old_desc = c_item
+            else:
+                continue
+            verdict = (f'{IDENTITY_UNREADABLE_PREFIX}:{where} {old_desc} → 未知')
+            log.warning(f'[cw!][{source}] {verdict}')
+            _conflict('identity', old_desc, '未知', screen, verdict=verdict,
+                      source=source, slot=anchor[1], domain=anchor[0])
+            continue
+        sidecar.pop(anchor, None)   # 两侧都不是未知:这一格的条目已陈旧
+    return frozenset(excluded), restore
 
 
 def reconcile_tracking(session, bench: BenchView | None,
@@ -286,20 +525,19 @@ def reconcile_tracking(session, bench: BenchView | None,
                        ) -> tuple[bool, BenchView | None, object]:
     """tracking 对账统一入口:新 SIFT 读 vs 旧 session tracking,守卫后写回;空视图 = 空读,可触发双空读守卫/清账。
     双空读守卫 = 新读双空 + 前值非空 → 保旧不写(空读是读失败不是「板真没了」);新旧不一致 → obs_conflict + [cw!] 日志,一致 → 静默;写回前过星级抖动门与特效窗冻结(经 ``set_merge_effect_gate`` 注入,缺省关)。
+    带未知格的三条(规则出处 game-state.md §6):某一格一边已知一边未知不算纠漂,另记「身份读不出」/「身份恢复」;
+    新读有未知格却一个认出的角色都没有时,现值里认出的角色所在的空格这一帧写未知;未知条目名下的装备按格子续接。
     返回 ``(是否写回, 门后 bench 视图, 门后 deployed 视图)``,门后副本供同帧观察写端消费;False 仅双空读守卫与 session None 两处早退,门保旧仍属写回。
     """
     if session is None:
         return False, bench, deployed
     # 现账基准 = 主域席位视图(GameState.bench/deployed)。bench 视图条目:
-    # unit 才有身份,占位件以 ('',1) 入漂移基准;deployed 条目 = Unit
+    # unit 才有身份,未知格以 ('',0)、占位件以 ('',1) 入漂移基准;deployed 条目 = Unit
     _gs = game_state_of(session)
-
-    def _tracked_sig(entries) -> list:
-        return [((e[1], e[2]) if e[3] is not None else ('', 1))
-                for e in (entries or [])]
-
-    old_b = _tracked_sig(_bench_read_entries(_gs.bench.value))
-    old_d = _tracked_sig(_deployed_read_entries(_gs.deployed.value))
+    old_b_entries = _bench_read_entries(_gs.bench.value)
+    old_d_entries = _deployed_read_entries(_gs.deployed.value)
+    old_b = [(e[1], e[2]) for e in old_b_entries]
+    old_d = [(e[1], e[2]) for e in old_d_entries]
     _bench_entries = _bench_read_entries(bench)
     _dep_entries = _deployed_read_entries(deployed)
     # 仅两侧均已采样(均非 None)时才判「双空读」:一侧为 None 表示该侧未读(例如商店开着时不读上场位),
@@ -317,9 +555,20 @@ def reconcile_tracking(session, bench: BenchView | None,
     # 单帧抖动不产「对账纠漂」噪声行
     bench, deployed = _gate_star_jitter(session, bench, deployed, screen,
                                         source=source)
-    new_b = [((e[1], e[2]) if e[3] is not None else ('', 1))
-             for e in _bench_read_entries(bench)]
-    new_d = [(e[1], e[2]) for e in _deployed_read_entries(deployed)]
+    # 一帧保守未知 → 逐格比(身份旁表) → 剔除不算差异的格子再比签名
+    bench = _conservative_unknown_bench(_gs.bench.value, bench)
+    deployed = _conservative_unknown_deployed(_gs.deployed.value, deployed)
+    sidecar = identity_sidecar_of(_gs)
+    excl_b, restore_b = _settle_identity(sidecar, 'bench', _gs.bench.value,
+                                         bench, screen, source)
+    excl_d, restore_d = _settle_identity(sidecar, 'deployed', _gs.deployed.value,
+                                         deployed, screen, source)
+    new_b = [(e[1], e[2]) for e in _bench_read_entries(bench)
+             if e[0] not in excl_b]
+    new_d = [(e[1], e[2]) for e in _deployed_read_entries(deployed)
+             if e[0] not in excl_d]
+    old_b = [(e[1], e[2]) for e in old_b_entries if e[0] not in excl_b]
+    old_d = [(e[1], e[2]) for e in old_d_entries if e[0] not in excl_d]
     drifted = (
         (bench is not None and old_b != new_b)
         or (deployed is not None and old_d != new_d)
@@ -327,7 +576,8 @@ def reconcile_tracking(session, bench: BenchView | None,
     if bench is not None:
         # 装备续接(bench 侧):主域现账 equips 池按 char_id 续接到新读视图,
         # 续接副本随返回值交 director 同帧观察写主域
-        bench = _continue_equips_bench(_gs.bench.value, bench)
+        bench = _continue_equips_bench(_gs.bench.value, bench,
+                                       restore=restore_b)
         try:
             # 锚定写点:屏幕真值对账成功(守卫全过 + bench 侧有读)即置「已观察」
             # (策略商店门放行;bench 读失败/双空读守卫不走此处 = 保持未观察)。
@@ -346,7 +596,8 @@ def reconcile_tracking(session, bench: BenchView | None,
             log.warning(f'[cw!][{source}] 观察态置位失败(不阻断): {_e}')
     if deployed is not None:
         # 装备续接(deployed 侧):续接副本随返回值交 director 同帧观察写主域
-        deployed = _continue_equips_deployed(_gs.deployed.value, deployed)
+        deployed = _continue_equips_deployed(_gs.deployed.value, deployed,
+                                             restore=restore_d)
     if drifted:
         log.warning(f'[cw!][{source}] 对账纠漂(read≠主域):bench {old_b}→{new_b} |'
                     f' deployed {old_d}→{new_d}')
