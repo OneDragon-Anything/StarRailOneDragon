@@ -48,7 +48,7 @@ class PrepObservation:
     策略器输入走状态容器域,本类已不是策略器输入。
     - shop_open:商店开着(观察链门参数);substate:认一遍的可读性标注(日志判读);
     - event_overlay:挡操作弹窗信号(返回主循环分发);reading:这一帧的全部读数(只做轻段时为空);
-    - front_occupied/back_occupied:deployed_count 交叉核对轻字段,方法内即弃,不进 gs/session/report。
+    - front_occupied/back_occupied:deployed_count 交叉核对轻字段,方法内即弃,不进 gs/session/report;back_occupied 在后排格数没认出来的帧是 None(没算,交叉核对不做),不是空集合。
     """
     substate: dict = field(default_factory=dict)  # 认一遍的可读性标注(日志判读用)
     shop_open: bool = False             # 商店开着(框架认出「货币战争-备战-开商店」画面;观察链门参数)
@@ -56,3 +56,7 @@ class PrepObservation:
     # (弹窗在场时部署动作会落空,空场出战直接掉血)
     event_overlay: str | None = None
     reading: PrepFrameReading | None = None   # 这一帧的全部读数(只做轻段时为空)
+    #: 这一帧哪些域经观察写进了状态容器。[索引定义] 键 = 域,取 bench / front / back(前后排一起写,两个键同值);
+    #: 取值时机 = 本帧写入口。没写进去的域(被门挡住、读成全空、合成特效窗内、没有对局上下文)是 False,状态里留着上一次的值。
+    slots_written: dict[str, bool] = field(
+        default_factory=lambda: {'bench': False, 'front': False, 'back': False})

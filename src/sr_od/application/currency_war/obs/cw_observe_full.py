@@ -30,6 +30,8 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     active_capacity_limit,
     gs_of_ctx,
     team_size_of_units,
+    unit_is_unknown,
+    unknown_unit,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SCREEN_NAME,
@@ -917,9 +919,12 @@ def _unknown_n(reading: PrepFrameReading) -> str:
 def _deploy_slot_dict(slot: int, unit: Unit | None) -> dict:
     """上阵行单槽 → ``{kind, slot, unit}``。
     ``slot`` = 排内 1 基画面槽号(前排 1..4 / 后排 1..布局档位数),坐标系 = 画面物理槽位。
-    ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid)或 None;``kind`` = 'unit' / 'empty',空槽 unit=None 显式在场。
+    ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid)或 None;``kind`` = 'unit' / 'empty' / 'unknown',
+    空槽 unit=None 显式在场;unknown = 上场未知格(有东西但认不出,``unit_is_unknown``),unit 的 char_id 是空字符串。
     """
-    return {'kind': ('unit' if unit is not None else 'empty'),
+    kind = ('empty' if unit is None
+            else 'unknown' if unit_is_unknown(unit) else 'unit')
+    return {'kind': kind,
             'slot': int(slot),
             'unit': (asdict(unit) if unit is not None else None)}
 
@@ -981,6 +986,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     """把一帧读数拼成给 agent 看的结果。
     full_read 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉 _SHOP_OPEN_OMIT_KEYS 里被面板挡住的键
     (键不出现,和「读了但没读到」区分开)。
+    被门挡住的域(读数的 ``prep_block`` 非空)读数键给 None:front_line、back_line、board;备战席被挡(含金币说明浮层开着)时 bench 是 None。
     """
     receipt = reading.read_receipt
     paddle_x = receipt.deploy_count if full_read else None
@@ -988,20 +994,25 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     board: dict[str, int] | None = None
     front_line: list[dict] | None = None
     back_line: list[dict] | None = None
-    if full_read and reading.portraits_loaded:
+    if full_read and reading.portraits_loaded and reading.prep_block is None:
         # 上阵行里每个角色带上这一帧认出的穿戴装备(按槽号对齐;没认出装备的角色 equips 为空)。
         worn = reading.occupied_equips or {}
         front_units = {s: replace(u, equips=worn.get(('front', int(s)), []))
                        for s, u in reading.front_hits}
         back_units = {s: replace(u, equips=worn.get(('back', int(s)), []))
                       for s, u in reading.back_hits}
+        # 羁绊计数按这一帧读出的上阵行现算;输入是不截断的前排 + 后排:前排空、后排有时照常算。未知格不算角色,不进输入。
+        board = _recount_board(list(front_units.values()) + list(back_units.values()))
+        # 判成未知格的槽位放上场未知格(占位、不算角色),和对局状态里的上阵视图同一份
+        for s in reading.front_unknown or ():
+            front_units[s] = unknown_unit()
+        for s in reading.back_unknown or ():
+            back_units[s] = unknown_unit()
         front_line = [_deploy_slot_dict(s, front_units.get(s)) for s in range(1, 5)]
         # 后排数组的长度 = 后排格数;没认出来时整键 None,不硬编。
         if reading.back_layout_slots:
             back_line = [_deploy_slot_dict(s, back_units.get(s))
                          for s in range(1, reading.back_layout_slots + 1)]
-        # 羁绊计数按这一帧读出的上阵行现算;输入是不截断的前排 + 后排:前排空、后排有时照常算。
-        board = _recount_board(list(front_units.values()) + list(back_units.values()))
     bench: dict | None = None
     bv = reading.bench_view
     if bv is not None and any(s.kind != 'empty' for s in bv.slots):
@@ -1123,23 +1134,29 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '两样都读不到→按位面和轮次推算',
     'board': '上阵羁绊计数 {羁绊名: 单位数}(按本帧读出的 front_line / back_line 现算,'
              '全项目唯一算法;按上场人数数、不看星级;含后排全部格)。'
-             '与 front_line 同进退:开商店画面整键省略(不读上阵行);头像模板未加载→None。'
+             '与 front_line 同进退:开商店画面整键省略(不读上阵行);头像模板未加载→None;'
+             '画面不干净、被浮层盖住时→None。'
              '两种值不全的形态:后排格数没认出来时只读得到前排,board 不含后排;'
              '装备模板未加载时上阵行的 equips 为空,board 不含装备授予的羁绊。'
              '供智能体交叉验证而非盲信',
     'front_line': '前排全槽显式数组(恒 4 元素;元素 {kind,slot,unit}:'
-                  'kind∈unit/empty,slot=排内 1 基画面槽位号(1..4),unit=Unit dict {char_id,star,equips,uid}'
+                  'kind∈unit/empty/unknown,slot=排内 1 基画面槽位号(1..4),unit=Unit dict {char_id,star,equips,uid}'
                   '或 null——空槽 kind=empty + unit=null 显式在场,按元素的 slot 取槽位号,不用数组下标)。'
+                  'unknown = 有东西但认不出,这时 unit 的 char_id 是空字符串,star 不表示读到了星级;'
+                  '它算占着位置,不算角色,不要对它做动作。'
                   'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
-                  '头像模板未加载→None;开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
+                  '头像模板未加载→None;画面不干净、被浮层盖住时→None;'
+                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
     'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9;'
                  '元素同 front_line,slot=1..N;后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
+                 '画面不干净、被浮层盖住时→None;'
                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
     'bench': '备战席视图 dict(BenchView:slots=9 元素 dict '
-             '{slot: 1..9(1基槽位号,空槽也带), kind: unit/supply_box/tome/bookcard/empty, '
+             '{slot: 1..9(1基槽位号,空槽也带), kind: unit/supply_box/tome/bookcard/unknown/empty, '
              'unit: Unit dict 或 null, item: 占槽物品名或 null}'
              '+ capacity=9;unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
-             '占位物品槽 kind 识别期细分;空读→None)',
+             '占位物品槽 kind 识别期细分;unknown = 有东西但认不出,unit 和 item 都是 null;算占位,不算角色;'
+             '空读、画面不干净、被浮层盖住时→None)',
     'owned_equips': '右侧 owned 装备栏 list(按 slot 升序;元素 {slot,name,category,cx,cy,inliers,advanced,badge,may_be,basic_names,wear_only_by,wearable};'
                     'slot = 1..15 1 基槽位号(按填充序:1..3 顶部材料带右→左,4..9 装备区右列上→下,10..15 左列上→下);'
                     '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'

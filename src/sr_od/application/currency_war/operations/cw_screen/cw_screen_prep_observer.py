@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from cv2.typing import MatLike
 
+from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_env_grants import (
     check_env_dot_grants,
@@ -94,6 +95,8 @@ def observe_prep_screen(
     """从一张备战画面截图读出全部读数,并写进状态容器;画面 op 与画面观察器调的都是这一个函数,识别的底层只有它。
     调用方必须给鼠标已停好的那一帧:本函数不停光标、不截图、不点击。session 为空或传的是历史图 = 没有对局上下文,读数照出但一步都不写(旧图读数写进去会盖掉这一局真值)。
     商店开着时场上阵容/装备三路/晶矿不读、上报跳过(状态里留关店帧的值);返回 (观察载体, 本帧晶矿原始读数),存不存由调用方定。
+    有上层画面盖着、合成确认浮层在场、金币说明浮层开着(只影响备战席)的帧,被挡的域不写、不沿用、不对账,状态里留上一次的值
+    (规则出处 flow/guards.md「认不出的格子如实上报」);认不出的格子记成未知格照常写入,并经汇点留证。
     :param gold_reread: 金币读到 0 时的重新截图函数,None = 不重读。
     :param confirm_frame: 白厄「可转化」标记没看到时的重新截图函数(隔 0.3 秒调一次,最多 3 次),None = 不复看、按单帧判。
     """
@@ -111,6 +114,7 @@ def observe_prep_screen(
             ctx, screen, session=session, find_area=find_area, light=light,
             reread_frame=gold_reread)
         light = obs.reading.light
+        _store_unknown_slot_evidence(ctx, screen, obs.reading)
     _spheres_raw = light.ores_raw
     # 晶矿读带两帧持存交叉验证(奖励域防幻检):瞬态特效假圆下一帧即消失,不采信;
     # 上一帧原始读数由调用方经 prev_spheres_raw 传入,本帧的经返回值带回,存不存由调用方定
@@ -132,31 +136,39 @@ def observe_prep_screen(
     _prep_sig = ChannelSig(family='obs', actor='CwScreenPrep',
                            screen='货币战争-备战', mode='read',
                            quality={'bench': 'real_read'})
+    # 过门的结果管写入(规则出处 flow/guards.md「认不出的格子如实上报」):被挡的域这一帧不判、不写、不对账、不沿用。
+    # 不沿用是因为沿用会把字段的来源改成「沿用」,刚做完的那个动作的对账就被跳过了;状态里留着上一次的值。
+    _bench_blocked = _reading.prep_block is not None or _reading.gold_overlay_open
+    _rows_read = not light.shop_open and _reading.prep_block is None
     _gs_obs: GameState | None = None
     if session is not None:
         # ===== 上报:把这一帧的读数写进状态容器(写语句只在这里)=====
         _bench_view = _reading.bench_view
         # 直产形态:认出来的就是状态容器形状(备战席 BenchView / 上场位 DeployedView)。读侧仍分排读屏,
         # 落状态容器 = 一次 observe 写 DeployedView(两排同帧合一,视图构造 = kernel deployed_view_of_hits)。
-        # 商店开着时棋盘缩小挪位、认一遍不认上场位 → 传 None 给对账(不覆盖、不报漂移);头像模板未加载 → 换空载体。
-        _dep_view_in = (None if light.shop_open or not _reading.portraits_loaded else
+        # 商店开着、被门挡住时不上阵视图 → 传 None 给对账(不覆盖、不报漂移);头像模板未加载 → 换空载体。
+        # 判成未知格的槽位(读链挂在读数上的集合;没判的排是 None)在视图里放上场未知格。
+        _dep_view_in = (None if not _rows_read or not _reading.portraits_loaded else
                         deployed_view_of_hits(
                             _reading.front_hits,
                             _reading.back_hits,
                             back_capacity=(int(_bk_n)
                                            if (_bk_n := _reading.back_layout_slots)
-                                           is not None else None)))
+                                           is not None else None),
+                            unknown_front=_reading.front_unknown or (),
+                            unknown_back=_reading.back_unknown or ()))
         # 环入口对账(读数与 tracking 漂移是既有 bug 源 → 以实读重置 tracking),统一走
         # 公共 cw_reconcile.reconcile_tracking。空读补成空视图——对账空读可清账,
-        # 不是「读失败不覆盖」;商店开着时上场位未读,deployed 传 None(只对账备战席)。
+        # 不是「读失败不覆盖」;没读的域(商店开着或被门挡住时的上场位、被挡的备战席)传 None,不比、不记纠漂。
         from sr_od.application.currency_war.kernel.cw_reconcile import (
             reconcile_tracking,
         )
-        _dep_reconcile_in = (None if light.shop_open
+        _dep_reconcile_in = (None if not _rows_read
                              else (_dep_view_in if _dep_view_in is not None else DeployedView()))
         _wr, _bench_obs, _dep_view = reconcile_tracking(
             session,
-            _bench_view if _bench_view is not None else BenchView(),
+            None if _bench_blocked
+            else (_bench_view if _bench_view is not None else BenchView()),
             _dep_reconcile_in,
             screen, source='director', ctx=ctx)
         _gs_obs = gs_of_ctx(ctx, session)
@@ -175,7 +187,9 @@ def observe_prep_screen(
         # 备战席观察写端:认出来的就是状态容器视图(占位件 kind 识别期细分,零换形),对账门后随写(星级保旧/装备续接同帧共享)。
         # 空视图 = 失读非全空(overlay 残留/动画帧/识别退化)→ 走 carried 失读保旧值,
         # 禁把「9 槽全空」当 observation 入记录(席空数派生误报 free=9,污染席满决策)。
-        if _bench_obs is not None and any(
+        if _bench_blocked:
+            log.info('[cw][gs] 备战席这一帧被门挡住 → 不写、不沿用(状态里留上一次的值)')
+        elif _bench_obs is not None and any(
                 s.kind != 'empty' for s in _bench_obs.slots):
             # 合成特效窗门:星爆动画窗(≥2 帧)内 read_star 读旧星,读数物理不可信(reconcile_tracking 防抖同口径)——本帧不写观察,
             # 保 bench 的 logic 逻辑态值,下帧干净帧实读覆盖。
@@ -185,6 +199,7 @@ def observe_prep_screen(
                          '不写(保 logic 逻辑态值,下帧干净帧覆盖)')
             else:
                 _gs_obs.observe(_gs_obs.bench, _bench_obs, sig=_prep_sig)
+                obs.slots_written['bench'] = True
                 # 持续伤害契约观察证实(挂在 bench 整表观察同步点,证实消费本帧观察值):
                 # 观察含黑天鹅 && env active && 未证实 → done 封账(不区分来源);观察无 → 零写,猜测态由观察覆盖抹除、下次结算重写(自愈循环)。
                 # 特效窗门内/空视图失读帧不写观察 → 本证实同帧不触发,下帧干净帧补证;条件本体在 kernel check_env_dot_grants,写径 = logic 通道(_DOT_HOOK_SIG)。
@@ -199,7 +214,7 @@ def observe_prep_screen(
         # 上场席位观察写端:读侧分排读屏,落状态容器 = 一次 observe 写 DeployedView(两排同帧合一,换排/重排/容量变化都是单字段整值替换)。
         # 商店开着时上场位未读,跳过不写(保关店帧读到的值);空读(两排全空)= 失读非全空 → carry,禁「全场无人」假观察。
         # 合成特效窗门同 bench:窗内不写(保 logic 逻辑态,下帧干净帧实读覆盖),不落 carried 假新鲜度。
-        if not light.shop_open:
+        if _rows_read:
             _dep_carried_sig = ChannelSig(
                 family='obs', actor='CwScreenPrep',
                 screen='货币战争-备战', mode='carried')
@@ -211,10 +226,14 @@ def observe_prep_screen(
                 if not _reading.merge_effect:
                     _gs_obs.observe(_gs_obs.deployed, _dep_view,
                                     sig=_prep_sig)
+                    # 前后排是一起写的(同一个上场位字段),回执按域给时两个键同值
+                    obs.slots_written['front'] = obs.slots_written['back'] = True
             else:
                 _gs_obs.carry(_gs_obs.deployed,
                               frame=f'p{_st.plane}-r{_st.round_num}',
                               sig=_dep_carried_sig)
+        elif not light.shop_open:
+            log.info('[cw][gs] 上阵两排这一帧被门挡住 → 不写、不沿用(状态里留上一次的值)')
         # 主角光环光标观察写端(备战 heavy 帧顺带读,光环归属标记):取数 = 备战帧读前排头顶蓝标,不点左上角角落;
         # 识别实现 = obs/cw_aura_cursor(与给 agent 看的读数同源),命中才写,读不到不写保旧值。
         # 商店开态牌行盖住前排卡不读光标;合成特效窗闪光盖标记,窗内不写——失读语义与 bench/deployed 写端同族。
@@ -350,8 +369,8 @@ def observe_prep_screen(
     # deployed 总数双源交叉核对(同帧全齐):paddle X(读 deployed_count) vs CV 占用(front+back)。
     # board 的 X 是「该阵营在场人数」非「角色数」——一个角色贡献多阵营(如藿藿=仙舟+治疗),
     # board_sum 系统性 ≥ 部署数,board 给不出角色数 → 移出交叉核对,保持双源(paddle X vs CV 占用)。
-    # 后排格数没认出来的帧没有后排占用,不做(按别的槽位表硬算会留下假的分歧)。
-    if dep_n is not None and obs.back_occupied is not None:
+    # 后排格数没认出来的帧没有后排占用,不做(按别的槽位表硬算会留下假的分歧);前后排被门挡住的帧占用读数不可信,也不做。
+    if dep_n is not None and obs.back_occupied is not None and _rows_read:
         _cv_occ = len(obs.front_occupied) + len(obs.back_occupied)
         # 双源分歧裁决走仲裁注册面(注册键 deployed_count:计数类取低值 + spread>1 告警带),证据行/分键仍在此处按键发出。
         # cap 随读数传入 = 超限态裁决输入(paddle X > cap,光环持有者额外占用 → 不取低值)。
@@ -376,6 +395,51 @@ def observe_prep_screen(
                                   '单次按噪声忽略,同局 ≥3 次排期修)'),
                          source='director_heavy')
     return obs, _spheres_raw
+
+
+def _store_unknown_slot_evidence(
+        ctx: SrContext, screen: MatLike,
+        reading: cw_observe_full.PrepFrameReading) -> None:
+    """未知格留证:按读数的 ``unknown_evidence`` 逐格存一张卡面裁片和一张整帧,经汇点
+    ``cw_shot_unique`` / ``cw_shot``(实时帧才落盘,历史图不写;规则出处 flow/guards.md「认不出的格子如实上报」)。
+    裁片取画面档里那一格的矩形,每边不加余量;整帧同名覆盖,每一格只留最新一张。文件名里各域的中文名同对账证据行。
+    哪一格这一帧该留证、同一格隔多久再留,由读链算(``UNKNOWN_SLOT_EVIDENCE_INTERVAL``),这里只存;
+    合成特效窗内和被门挡住的域读链不列进名单。存不下不阻塞观察链。
+    """
+    if not reading.unknown_evidence:
+        return
+    try:
+        from sr_od.application.currency_war.kernel.cw_observe import (
+            cw_shot,
+            cw_shot_unique,
+        )
+        from sr_od.application.currency_war.kernel.cw_reconcile import (
+            _ROW_CN,
+        )
+        from sr_od.application.currency_war.obs.cw_back_layout import (
+            _LAYOUT_PREFIX,
+            back_row_slot_rects_ctx,
+        )
+        from sr_od.application.currency_war.obs.cw_identity_obs import (
+            _ctx_slots,
+        )
+        back_n = reading.back_layout_slots
+        rects: dict[str, dict[int, Rect]] = {
+            'bench': dict(_ctx_slots(ctx, '备战栏', 9)),
+            'front': dict(_ctx_slots(ctx, '前排', 4)),
+            'back': (dict(back_row_slot_rects_ctx(ctx, _LAYOUT_PREFIX[back_n]))
+                     if back_n in _LAYOUT_PREFIX else {}),
+        }
+        for domain, slot in reading.unknown_evidence:
+            rect = rects.get(domain, {}).get(slot)
+            if rect is None:
+                continue
+            where = f'{_ROW_CN[domain]}{slot}'
+            cw_shot_unique(screen[rect.y1:rect.y2, rect.x1:rect.x2],
+                           f'unknown_slot_{where}')
+            cw_shot(screen, f'unknown_slot_frame_{where}')
+    except Exception as e:   # noqa: BLE001  留证 best-effort,不阻塞观察链
+        log.warning(f'[cw][prep] 未知格留证失败(不阻塞观察): {e!r}')
 
 
 # ===== 节点行观察消费位(归位:识别零新增,写点自商店域迁入)=====
