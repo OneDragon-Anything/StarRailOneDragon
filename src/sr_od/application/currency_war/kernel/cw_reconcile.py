@@ -348,14 +348,11 @@ def identity_sidecar_of(gs: GameState) -> dict[tuple[str, int], _IdentitySidecar
     if side is None:
         side = {}
         _IDENTITY_SIDECAR[key] = side
+        # 回调抱着两个字典对象本身,不经过模块全局(解释器退出时模块全局先被清空)
         _IDENTITY_SIDECAR_REFS[key] = weakref.ref(
-            gs, lambda _ref, k=key: _identity_sidecar_forget(k))
+            gs, lambda _ref, k=key, table=_IDENTITY_SIDECAR,
+            refs=_IDENTITY_SIDECAR_REFS: (table.pop(k, None), refs.pop(k, None)))
     return side
-
-
-def _identity_sidecar_forget(key: int) -> None:
-    _IDENTITY_SIDECAR.pop(key, None)
-    _IDENTITY_SIDECAR_REFS.pop(key, None)
 
 
 def move_identity_sidecar(gs: GameState, src: tuple[str, int],
