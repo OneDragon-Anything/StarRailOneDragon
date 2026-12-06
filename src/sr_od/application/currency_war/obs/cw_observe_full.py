@@ -27,7 +27,6 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     DEPLOYED_FRONT_CAPACITY_DEFAULT,
     BenchView,
     Unit,
-    active_capacity_limit,
     gs_of_ctx,
     team_size_of_units,
     unit_is_unknown,
@@ -76,6 +75,7 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
     _bench_item_kind_by_slot,
     _ctx_slots,
     _level_trusted,
+    active_bench_capacity,
     after_bench_row_read,
     after_deployed_row_read,
     bench_unknown_candidates,
@@ -638,7 +638,7 @@ def read_unknown_slots(
     item_by_slot: dict[int, tuple[str, str]] | None = None
     bench_judged = templates is not None and prep_block is None and not gold_overlay_open
     if bench_judged:
-        capacity = active_capacity_limit(gs_of_ctx(ctx, session))
+        capacity = active_bench_capacity(ctx, session)
         item_by_slot = _bench_item_kind_by_slot(ctx, frame)
         bench_rects = dict(_ctx_slots(ctx, '备战栏', 9))
         candidates = bench_unknown_candidates(ctx, frame, bench_hits, capacity=capacity,
@@ -973,12 +973,12 @@ def _free_count_from_button(free: bool | None, free_remaining: int | None) -> in
 
 
 #: 开商店画面省掉的键。这些字段在商店开着时被商店面板盖住、或者所在区域挪了位置(棋盘缩小),
-#: 读不可靠,不读也不给。
+#: 读不可靠,不读也不给;连胜数(streak)是开店阶段本来就不读的数字类读数,也在内。
 _SHOP_OPEN_OMIT_KEYS: frozenset[str] = frozenset({
     'front_line', 'back_line', 'board', 'deploy_count', 'deploy_cap',
     'team_size_over_cap',
     'hp', 'reward_ores', 'owned_equips', 'aura_slot', 'synthesis_overlay',
-    'chimera_garden', 'phainon_convert_ready',
+    'chimera_garden', 'phainon_convert_ready', 'streak',
 })
 
 
@@ -987,6 +987,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     full_read 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉 _SHOP_OPEN_OMIT_KEYS 里被面板挡住的键
     (键不出现,和「读了但没读到」区分开)。
     被门挡住的域(读数的 ``prep_block`` 非空)读数键给 None:front_line、back_line、board;备战席被挡(含金币说明浮层开着)时 bench 是 None。
+    标量按键看回执的可读位,没读到给 None;容量不在给 agent 的结果里。
     """
     receipt = reading.read_receipt
     paddle_x = receipt.deploy_count if full_read else None
@@ -1017,6 +1018,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     bv = reading.bench_view
     if bv is not None and any(s.kind != 'empty' for s in bv.slots):
         bv_dict = asdict(bv)
+        bv_dict.pop('capacity')   # 只改给 agent 的这一份:备战画面上看不到容量这个数
         bv_dict['slots'] = [
             indexed_item(slot_no, **slot_dict)
             for slot_no, slot_dict in enumerate(bv_dict['slots'], 1)
@@ -1069,14 +1071,14 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
         owned_equips = owned or None
     data: dict = {
         'gold': (receipt.gold if receipt.gold_readable else None),
-        'phase': (receipt.plane, receipt.round_num),
+        'phase': ((receipt.plane, receipt.round_num) if receipt.phase_readable else None),
         'hp': (receipt.hp if receipt.hp_readable else None),
-        'streak': receipt.streak,
+        'streak': receipt.streak_on_screen,
         'deploy_count': paddle_x,
         'deploy_cap': paddle_cap,
         'team_size_over_cap': (None if paddle_x is None or paddle_cap is None
                                else paddle_x > paddle_cap),
-        'level': receipt.level,
+        'level': (receipt.level if receipt.level_readable else None),
         'bench_overflow': reading.bench_overflow,
         'board': board,
         'front_line': front_line,
@@ -1113,12 +1115,13 @@ PREP_EXTRAS_DOC: dict[str, str] = {
     'gold': '当前金币(int)。这一帧没读到是 None,不是 0——0 一定是画面上读到的。'
             '没读到的常见情形:金币那一块被面板盖住(例如角色详情面板开着)、画面在过渡、金币刚入账图标在闪。'
             '拿到 None 就自己看截图上右下角商店按钮里金币图标右边的数;被盖住了就收起面板、或者过一会儿再读一次屏',
-    'phase': '(位面, 轮次) 二元组,如 [1,3] = 位面1 第3轮。画面上读不到→沿用上一次读到的值,'
-             '一次都没读到过→[1,1];读到的值比上一次小(倒退)时不采信,连续两次读到同一个倒退值才改过来',
+    'phase': '(位面, 轮次) 二元组,如 [1,3] = 位面1 第3轮。这一帧没读到是 None,不拿上一次读到的值顶;'
+             '拿到 None 就自己看画面顶部的「X-Y」。读到的值比上一次小(倒退)时不采信,'
+             '连续两次读到同一个倒退值才改过来;被拦下的那一帧也是 None',
     'hp': '小队剩余血量(int;读不到→None)。开商店画面整键省略(计数被商店牌行盖住,收店后用备战画面取)',
-    'streak': '连胜/连败(int,带正负号:正=连胜,负=连败)。这是对局状态里记的值,只有一条龙自动流程'
-              '读过结算画面以后才更新;agent 自己打的局不走那一步,这个值会一直是 0,别拿它判断连胜连败——'
-              '要看得自己读画面上「文本-连胜数」那一块的数字。画面上读不到时也是 0',
+    'streak': '画面「文本-连胜数」那一块的数字(int),是连胜的场数,不带正负号;输了以后这一块显示 0(用户口述)。'
+              '这一帧没读到是 None;拿到 None 就自己看这一块。开商店画面不读这一块,那个画面没有这个键。'
+              '带正负号的连胜连败看结算画面的读数',
     'bench_overflow': '「备战席已满」告警横幅在场(bool)。True = 有未安置单位,出战会被游戏忽略(锁定)——'
                       '先卖角色腾位再出战;与对局状态里的 overflow_warning 同一次识别;横幅在商店态也可见,两态都返回',
     'deploy_count': '团队规模占用数(int;读不到→None):常规 = 上阵单位数;带「占用2团队规模」主角光环'
@@ -1132,8 +1135,9 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                           '卖备战席角色无效(备战席不计规模)。占用数比上限大的那一帧会再读一帧确认:'
                           '两帧一样才给 True;确认不了(第二帧读数变了或读不到)给 None。任一读数 None → None。'
                           '开商店画面整键省略(同 deploy_count)',
-    'level': '团队规模等级 Lv.N(int;cap>level=钻石/宝钻加成)。等级数字和经验条反推出来的等级不一致时,信经验条;'
-             '两样都读不到→按位面和轮次推算',
+    'level': '团队规模等级 Lv.N(int;cap>level=钻石/宝钻加成)。读到的是「文本-等级」的数字;'
+             '数字没读到时按经验条反推;两样都没读到是 None,不按位面和轮次估;'
+             '拿到 None 就自己看左下角的等级',
     'board': '上阵羁绊计数 {羁绊名: 单位数}(按本帧读出的 front_line / back_line 现算,'
              '全项目唯一算法;按上场人数数、不看星级;含后排全部格)。'
              '与 front_line 同进退:开商店画面整键省略(不读上阵行);头像模板未加载→None;'
@@ -1155,8 +1159,8 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
     'bench': '备战席视图 dict(BenchView:slots=9 元素 dict '
              '{slot: 1..9(1基槽位号,空槽也带), kind: unit/supply_box/tome/bookcard/unknown/empty, '
-             'unit: Unit dict 或 null, item: 占槽物品名或 null}'
-             '+ capacity=9;unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
+             'unit: Unit dict 或 null, item: 占槽物品名或 null};'
+             'unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;unknown = 有东西但认不出,unit 和 item 都是 null;算占位,不算角色;'
              '空读、画面不干净、被浮层盖住时→None)',
     'owned_equips': '右侧 owned 装备栏 list(按 slot 升序;元素 {slot,name,category,cx,cy,inliers,advanced,badge,may_be,basic_names,wear_only_by,wearable};'
@@ -1305,10 +1309,11 @@ SHOP_OPEN_PREP_EXTRAS_DOC: dict[str, str] = {
     **SHOP_OPEN_EXTRAS_DOC,
     'state_note': (
         '商店展开形态不识别前排(front_line)、后排(back_line)、已穿装备、右侧装备栏(owned_equips)、'
-        '上阵羁绊(board)、部署数(deploy_count/deploy_cap/team_size_over_cap)、血量(hp)、'
+        '上阵羁绊(board)、部署数(deploy_count/deploy_cap/team_size_over_cap)、血量(hp)、连胜数(streak)、'
         '奖励晶矿(reward_ores)、主角光环光标(aura_slot)、合成确认浮层(synthesis_overlay)、'
         '奇兽花园横幅(chimera_garden)和白厄可转化标记(phainon_convert_ready)——这些区域在商店展开时被面板盖住,或者随棋盘缩小挪了位置,'
-        '读不可靠;对应键整键省略(不代表场上为空、没装备或晶矿消失);'
+        '读不可靠(连胜数是开店阶段本来就不读的数字类读数);'
+        '对应键整键省略(不代表场上为空、没装备或晶矿消失);'
         '需要看完整棋盘与装备请先收起商店。'
     ),
 }

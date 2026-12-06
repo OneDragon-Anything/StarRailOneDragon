@@ -743,6 +743,14 @@ def identify_bench_row(
                                  skip_upscale_slots=item_slots)
 
 
+def active_bench_capacity(ctx: SrContext, session: object = None) -> int:
+    """备战席视图该有几格(活跃容量)。实时帧 = 对局状态里登记的效果定的活跃容量(active_capacity_limit);
+    历史图不是正在跑的那一局,不看对局状态,给默认容量。"""
+    if not frame_is_live():
+        return BENCH_CAPACITY_DEFAULT
+    return active_capacity_limit(gs_of_ctx(ctx, session))
+
+
 def after_bench_row_read(
     ctx: SrContext, screen: MatLike, hits: list[tuple[int, Unit]], session=None,
     *, confirmed: Mapping[int, tuple[str, Unit | None]] | None = None,
@@ -757,10 +765,9 @@ def after_bench_row_read(
     ``item_by_slot`` = :func:`_bench_item_kind_by_slot` 的结果,调用方已经算过的就不重算。
     ``judge_unknown`` 为假 = 这一帧不判未知格(合成特效窗内读数不可信),占用却认不出的格子不记。
     表长 = 活跃备战席容量(kernel ``active_capacity_limit``,缺省 9)——防容量时限效果激活期观察按 9 槽覆盖 logic 容量值;零占用 → None(失读非全空):overlay 残留 / 动画帧 / 识别退化都会产空读,禁把「全槽空」当观察,调用方走 carried。
-    :param session: 局会话;视图容量从它对应的状态容器取(不传 = 当前局)。
+    :param session: 局会话;视图容量从它对应的状态容器取(不传 = 当前局),历史图给默认容量(:func:`active_bench_capacity`)。
     """
-    gs = gs_of_ctx(ctx, session)
-    capacity = active_capacity_limit(gs)
+    capacity = active_bench_capacity(ctx, session)
     items = (_bench_item_kind_by_slot(ctx, screen) if item_by_slot is None
              else item_by_slot)
     if not judge_unknown:
