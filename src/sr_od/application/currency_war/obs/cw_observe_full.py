@@ -1068,7 +1068,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 ))
         owned_equips = owned or None
     data: dict = {
-        'gold': receipt.gold,
+        'gold': (receipt.gold if receipt.gold_readable else None),
         'phase': (receipt.plane, receipt.round_num),
         'hp': (receipt.hp if receipt.hp_readable else None),
         'streak': receipt.streak,
@@ -1110,7 +1110,9 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
 #: 备战家族给 agent 看的字段说明(键集 = ``prep_extras_of`` 在 ``full_read=True`` 时的键集,
 #: 外加一个例外:合成确认浮层读不准时那个键不出现)。
 PREP_EXTRAS_DOC: dict[str, str] = {
-    'gold': '当前金币(int;读不到→0,安全保守默认)',
+    'gold': '当前金币(int)。这一帧没读到是 None,不是 0——0 一定是画面上读到的。'
+            '没读到的常见情形:金币那一块被面板盖住(例如角色详情面板开着)、画面在过渡、金币刚入账图标在闪。'
+            '拿到 None 就自己看截图上右下角商店按钮里金币图标右边的数;被盖住了就收起面板、或者过一会儿再读一次屏',
     'phase': '(位面, 轮次) 二元组,如 [1,3] = 位面1 第3轮。画面上读不到→沿用上一次读到的值,'
              '一次都没读到过→[1,1];读到的值比上一次小(倒退)时不采信,连续两次读到同一个倒退值才改过来',
     'hp': '小队剩余血量(int;读不到→None)。开商店画面整键省略(计数被商店牌行盖住,收店后用备战画面取)',
