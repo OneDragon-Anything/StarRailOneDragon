@@ -46,7 +46,8 @@ StarRailOneDragon/
 ```shell
 uv sync --group dev
 uv run python src/sr_od/gui/sr_full_app.py
-uv run pytest sr-od-test/ -m "not slow"   # 测试全量（串行、排除慢桶）
+uv run pytest sr-od-test/                  # 测试全量（串行、含慢桶）
+uv run pytest sr-od-test/ -m "not slow"   # 快速集（串行、跳过慢桶）
 uv run ruff check src/你修改的文件.py
 uv run ruff check --fix src/你修改的文件.py
 ```
@@ -220,6 +221,7 @@ uv run ruff check --fix src/你修改的文件.py
 2. **慢计算与贵加载只算一次**：OCR / 识别 / 模拟这类慢计算、大文件解析 / 整帧解码这类贵加载，同一条测试里只跑一次，结果存下来给所有断言共用，别每个断言各算一遍。
 3. **默认不用并行测试**，串行为准。
 4. **慢速集**：单条实测 ≥2s 的用例，登记进 `sr-od-test/slow_marks.txt`。
+5. **全量时长预算**：全量（含慢桶）在结果缓存热时 3 分钟内跑完；新测试把全量拖过线的，先按 [sr-od-test/README.md](sr-od-test/README.md)「单条成本」便宜化再进仓。
 
 ### 11.2.测试文件组织
 
