@@ -59,7 +59,7 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
               ';星级抖动门对 logic_rand 以外的基线(observation / carried /'
               ' logic)生效(logic_rand 基线直采)'
               ' + 未知格吸收(unknown_slot_masked:观察值的未知格按推算值同一格'
-              '填上后相等;logic_with_unknown_mismatch:推算值自带未知格,差异只留证据)'),
+              '填上后相等,或落在推算值的格数之外;logic_with_unknown_mismatch:推算值自带未知格,差异只留证据)'),
     'bench': ProjectionAuditRow(
         status=AUDIT_ABSORB_RULE,
         basis='buy/sell/deploy/swap 投影写端 + 星级抖动门采新'
@@ -69,7 +69,7 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
               ';星级抖动门对 logic_rand 以外的基线(observation / carried /'
               ' logic)生效(logic_rand 基线直采)'
               ' + 未知格吸收(unknown_slot_masked:观察值的未知格按推算值同一格'
-              '填上后相等;logic_with_unknown_mismatch:推算值自带未知格,差异只留证据)'),
+              '填上后相等,或落在推算值的格数之外;logic_with_unknown_mismatch:推算值自带未知格,差异只留证据)'),
     'back_layout': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='识别口径真值(三信号裁决 = cw_back_layout,观察侧写),'

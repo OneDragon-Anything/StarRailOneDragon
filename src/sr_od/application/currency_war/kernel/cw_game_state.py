@@ -865,6 +865,22 @@ def _unknown_slot_anchors(field_name: str, view: Any) -> list[tuple[str, int]]:
     return []
 
 
+def _unreachable_unknown_anchors(field_name: str, logic: Any,
+                                 observed: Any) -> list[tuple[str, int]]:
+    """观察视图里推算值够不着的未知格:槽号大于推算值那一排的长度(后排扩档那一帧新多出来的槽位)。
+    [索引定义] 元素同 :func:`_unknown_slot_anchors`:(域, 该域 1 基物理槽号)。"""
+    if field_name == 'bench' and isinstance(logic, BenchView) \
+            and isinstance(observed, BenchView):
+        return [a for a in _unknown_slot_anchors(field_name, observed)
+                if a[1] > len(logic.slots)]
+    if field_name == 'deployed' and isinstance(logic, DeployedView) \
+            and isinstance(observed, DeployedView):
+        return [a for a in _unknown_slot_anchors(field_name, observed)
+                if a[1] > len((logic.front_slots if a[0] == 'front'
+                               else logic.back_slots) or [])]
+    return []
+
+
 def _fill_unknown_slots(field_name: str, logic: Any, observed: Any) -> Any:
     """观察视图里的未知格换成推算值同一格的内容:只给失配比对用的副本,不写回;
     推算值类型不对或够不着的格子原样留着。"""
@@ -2692,6 +2708,7 @@ class GameState:
         """未知格吸收(bench / deployed 专属),返回 (是否吸收, 填好的观察值)。
         推算值里有未知格 → 落 logic_with_unknown_mismatch 台账行,吸收(推算本身可能就是错的,和 bug 分不清)。
         只有观察值里有未知格 → 用推算值同一格的内容填上;填完相等落 unknown_slot_masked 行并吸收,不等不吸收。
+        观察值的未知格落在推算值的格数之外(后排扩档那一帧) → 推算值对它没有意见,落 unknown_slot_masked 行并吸收,不论相不相等。
         规则出处 game-state.md §6。"""
         if field_name not in ('bench', 'deployed'):
             return False, value
@@ -2707,6 +2724,16 @@ class GameState:
             return True, value
         if not _unknown_slot_anchors(field_name, value):
             return False, value
+        if _unreachable_unknown_anchors(field_name, target.value, value):
+            _emit_defect(field_name=field_name, expected=target.value,
+                         actual=value, evidence=observed_evidence, sig=sig,
+                         logic_evidence=target.evidence,
+                         kind='unknown_slot_masked')
+            log.info('[cw][gs] 观察值里的未知格在推算值的格数之外,差异只留证据不下结论:'
+                     f'{field_name} 逐格差异 '
+                     f'{_slot_diff_text(field_name, target.value, value)}'
+                     '(unknown_slot_masked 留证)')
+            return True, value
         filled = _fill_unknown_slots(field_name, target.value, value)
         if filled != target.value:
             return False, filled
