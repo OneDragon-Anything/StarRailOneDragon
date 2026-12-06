@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import cv2
@@ -17,7 +16,6 @@ import numpy as np
 from cv2.typing import MatLike
 
 from one_dragon.base.geometry.rectangle import Rect
-from one_dragon.base.screen.template_info import get_template_raw_path
 from one_dragon.utils import cv2_utils
 from one_dragon.utils.file_utils import get_project_root
 from one_dragon.utils.log_utils import log
@@ -68,6 +66,7 @@ from sr_od.context.frame_source import frame_is_live
 from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
+    from one_dragon.base.screen.template_info import TemplateInfo
     from sr_od.application.currency_war.obs.cw_shop_refresh_obs import (
         ShopRefreshButton,
     )
@@ -84,74 +83,58 @@ def _expected_level(plane: int, round_num: int) -> int:
 
 
 # ===== 备战单字段读取(失败 → 安全默认)=====
-#: 金币图标模板的目录名和模板名(assets/template 下两层同名)。
-_GOLD_ICON_TMPL: str = 'cw_gold_icon'
-#: 图标方框在 1080p 画面上的宽、高(硬币本体四周各留 2 个像素),实机标定的值;入库的官方成品图按它缩放。
-_GOLD_ICON_BOX: tuple[int, int] = (57, 52)
-#: 金币图标模板匹配的采信线。匹配上的历史帧最低 0.892,没匹配上的最高 0.711;不能往下调——
-#: 降到 0.711 以下,金币入账时图标闪动的那一帧会被认成金币。
+#: 金币图标模板在模板库里的位置:目录名、模板名(assets/template/<目录名>/<模板名>/)。货币战争的杂项模板统一放 cw_others。
+_GOLD_ICON_TMPL_DIR: str = 'cw_others'
+_GOLD_ICON_TMPL_ID: str = 'gold_icon'
+#: 模板(官方成品图的整张画布)缩放到 1080p 画面上的宽、高,实机标定的值;原图原尺寸入库,缩放在这里做。
+#: 历史帧上 56 到 59 都能把图标找出来,58 的余量(到线的最低分减不到线的最高分)最大。
+_GOLD_ICON_TMPL_SIZE: tuple[int, int] = (58, 58)
+#: mask.png 是硬币本体向内收这么多像素(画布上的像素)得到的;从掩码的右缘换算本体右缘要加回去。
+_GOLD_ICON_MASK_INSET: int = 2
+#: 数字裁片从硬币本体右缘往右隔这么多像素开始。
+_GOLD_ICON_GAP: int = 2
+#: 金币图标模板匹配的采信线。匹配上的历史帧最低 0.908,没匹配上的最高 0.689;不能往下调——
+#: 降到 0.689 以下,金币入账时图标闪动的那一帧会被认成金币。
 _GOLD_ICON_TM_THR: float = 0.8
-#: 压平金币图标透明处用的底色(RGB)= 商店收起时按钮的浅色。
-_GOLD_ICON_BACKGROUND: tuple[int, int, int] = (226, 229, 246)
-#: 金币图标模板的加载缓存:键 = 模板文件位置,值 = (模板原图, 掩码);做不出来的结果(None)也缓存,警告只记一次。
-_GOLD_ICON_TMPL_CACHE: dict[str, tuple[MatLike, MatLike] | None] = {}
 
 
-def _gold_icon_tmpl_path() -> str:
-    """给出金币图标模板文件的位置(框架的取法)。"""
-    return get_template_raw_path(_GOLD_ICON_TMPL, _GOLD_ICON_TMPL)
-
-
-def _build_gold_icon_template(path: str) -> tuple[MatLike, MatLike] | None:
-    """把 ``path`` 上的官方成品图做成 (模板原图, 掩码);文件不在、图读不出来、图没有透明通道或没有一个像素算本体 → None。
-    通道口径:读入的图是 BGRA 四通道;产出的模板原图是 RGB 三通道(框架截图口径),掩码是单通道;本函数不产出图像文件。"""
-    img = (cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_UNCHANGED)
-           if Path(path).is_file() else None)
-    alpha = (img[:, :, 3] if img is not None and img.ndim == 3 and img.shape[2] == 4 else None)
-    ys, xs = (np.nonzero(alpha >= 128) if alpha is not None
-              else (np.empty(0, int), np.empty(0, int)))
-    if xs.size == 0:
-        log.warning('[cw!] 金币图标模板用不了(文件不在、图坏了或没有透明通道),读金币一律按读不到处理: %s', path)
+def _gold_icon_template(ctx: SrContext) -> TemplateInfo | None:
+    """取金币图标模板(框架的模板加载器读入的原尺寸原图和掩码)。目录不在、原图或掩码读不出来、两者尺寸不一致 → None,记一条警告。"""
+    template = ctx.template_loader.get_template(_GOLD_ICON_TMPL_DIR, _GOLD_ICON_TMPL_ID)
+    if (template is None or template.raw is None or template.mask is None
+            or template.mask.shape[:2] != template.raw.shape[:2]):
+        log.warning('[cw!] 金币图标模板读不到,读金币一律按读不到处理: %s/%s',
+                    _GOLD_ICON_TMPL_DIR, _GOLD_ICON_TMPL_ID)
         return None
-    h, w = img.shape[:2]
-    y1, y2 = max(0, int(ys.min()) - 2), min(h, int(ys.max()) + 3)
-    x1, x2 = max(0, int(xs.min()) - 2), min(w, int(xs.max()) + 3)
-    a = alpha[y1:y2, x1:x2].astype(np.float32)[:, :, None] / 255.0
-    back = np.array(_GOLD_ICON_BACKGROUND[::-1], np.float32)
-    flat = (img[y1:y2, x1:x2, :3].astype(np.float32) * a + back * (1 - a)).round().astype(np.uint8)
-    mask = cv2.erode((alpha[y1:y2, x1:x2] >= 128).astype(np.uint8) * 255,
-                     cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
-    raw = cv2.resize(flat, _GOLD_ICON_BOX, interpolation=cv2.INTER_AREA)
-    return (cv2.cvtColor(raw, cv2.COLOR_BGR2RGB),
-            cv2.resize(mask, _GOLD_ICON_BOX, interpolation=cv2.INTER_NEAREST))
-
-
-def _load_gold_icon_template() -> tuple[MatLike, MatLike] | None:
-    """把入库的金币图标官方成品图做成匹配用的模板,返回 (模板原图, 掩码);做不出来 → None。原图带透明通道、原尺寸入库;这里裁出本体四周各留 2 个像素的一块,透明处压平,缩放到 _GOLD_ICON_BOX(57×52),掩码从透明通道得出(本体向内收 2 个像素)。缓存按文件位置分键。通道口径:读入的图是 BGRA 四通道;产出的模板原图是 RGB 三通道(框架截图口径),掩码是单通道;本函数不产出图像文件。"""
-    path = _gold_icon_tmpl_path()
-    if path not in _GOLD_ICON_TMPL_CACHE:
-        _GOLD_ICON_TMPL_CACHE[path] = _build_gold_icon_template(path)
-    return _GOLD_ICON_TMPL_CACHE[path]
+    return template
 
 
 def _find_gold_icon(ctx: SrContext, screen: MatLike) -> tuple[float, int] | None:
-    """找金币图标,返回 (最高分, 图标方框右缘的横坐标);找不到 → None。带掩码的模板匹配,搜索框 = 画面档「标识-金币图案」,采信线 _GOLD_ICON_TM_THR。横坐标是 1080p 画面上的绝对列号:图标方框(57×52,硬币本体四周各留 2 个像素)的右边界落在这一列。通道口径:入参画面是 RGB 三通道(框架截图口径),模板原图也是 RGB;本函数不产出图像。"""
+    """找金币图标,返回 (最高分, 数字裁片左边界在 1080p 画面上的列号);找不到 → None。
+    带掩码的模板匹配:模板 = 官方成品图的整张画布缩放到 _GOLD_ICON_TMPL_SIZE(原图用面积插值,掩码用最近邻),搜索框 = 画面档「标识-金币图案」,采信线 _GOLD_ICON_TM_THR。
+    数字裁片的左边界 = 硬币本体右缘往右 _GOLD_ICON_GAP 个像素。本体右缘从 mask.png 读(最右边一列不是 0 的地方,加上向内收的 _GOLD_ICON_MASK_INSET),按缩放比换算到画面上;从缩放前的掩码读,最近邻缩放会把右缘量偏。
+    通道口径:入参画面是 RGB 三通道(框架截图口径),模板原图也是 RGB,掩码是单通道;本函数不产出图像。"""
     box = _area_rect(ctx, A_GOLD_ICON)
     if box is None:
         return None
-    tmpl = _load_gold_icon_template()
-    if tmpl is None:
+    template = _gold_icon_template(ctx)
+    if template is None:
         return None
-    raw, mask = tmpl
-    res = cv2_utils.match_template(screen[box.y1:box.y2, box.x1:box.x2], raw, _GOLD_ICON_TM_THR,
-                                   mask=mask, only_best=True, ignore_inf=True)
+    mask = template.mask if template.mask.ndim == 2 else template.mask[:, :, 0]
+    raw = cv2.resize(template.raw, _GOLD_ICON_TMPL_SIZE, interpolation=cv2.INTER_AREA)
+    res = cv2_utils.match_template(
+        screen[box.y1:box.y2, box.x1:box.x2], raw, _GOLD_ICON_TM_THR,
+        mask=cv2.resize(mask, _GOLD_ICON_TMPL_SIZE, interpolation=cv2.INTER_NEAREST),
+        only_best=True, ignore_inf=True)
     if res.max is None:
         return None
-    return float(res.max.confidence), box.x1 + res.max.x + raw.shape[1]
+    body_right = int(np.flatnonzero(mask.any(axis=0))[-1]) + 1 + _GOLD_ICON_MASK_INSET
+    digit_left = round(body_right * _GOLD_ICON_TMPL_SIZE[0] / template.raw.shape[1]) + _GOLD_ICON_GAP
+    return float(res.max.confidence), box.x1 + res.max.x + digit_left
 
 
 def read_gold_opt(ctx: SrContext, screen: MatLike) -> int | None:
-    """当前金币;读不到 → None。先在商店按钮下半块里找金币图标(带掩码的模板匹配,搜索框 = 画面档「标识-金币图案」,模板 = 官方成品图缩放到画面上的大小),找到后从图标方框右缘起只裁数字、放大后识别;每一框文字去掉首尾空白后按框从左到右拼,整串是数字、且在 GOLD_MIN 到 GOLD_MAX 之间才采。图标没找到 = 这一帧金币那一块不是平常的显示(被面板盖住、画面在过渡、入账时图标在闪),按读不到处理,不换裁法补读。通道口径:入参画面是 RGB 三通道(框架截图口径),本函数不产出图像。"""
+    """当前金币;读不到 → None。先在商店按钮下半块里找金币图标(带掩码的模板匹配,搜索框 = 画面档「标识-金币图案」,模板 = 官方成品图的整张画布缩放到画面上的大小),找到后从硬币本体右缘往右 2 个像素起只裁数字、放大后识别;每一框文字去掉首尾空白后按框从左到右拼,整串是数字、且在 GOLD_MIN 到 GOLD_MAX 之间才采。图标没找到 = 这一帧金币那一块不是平常的显示(被面板盖住、画面在过渡、入账时图标在闪),按读不到处理,不换裁法补读。通道口径:入参画面是 RGB 三通道(框架截图口径),本函数不产出图像。"""
     hit = _find_gold_icon(ctx, screen)
     if hit is None:
         return None
