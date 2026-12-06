@@ -2,7 +2,7 @@
 只管备战屏 reads(gold/hp/level/phase_round/shop/bench_full);简报 reads 在 cw_briefing_obs、结算 reads 在 cw_settlement_obs、
 共享 helper/常量在 cw_obs_core(消费方一律直连 owner 模块 import,本模块不再 re-export)。
 每字段用 _ocr(rect=...) 定区域读,不合并重复文本(地图版按文本聚合,两张同阵营牌会撞键丢一张;list 版保留全部)。
-OCR 失败/越界 → 安全默认不抛错(gold 默认 0 → plan 不买;hp 默认 100 → 不触发保血);shop 开启帧 HP 区空,plan-time 读不到 hp,非读取器坏。
+读不到时回执里是给 bot 用的保守值、不抛错(gold 默认 0 → plan 不买;hp 走开局先验或沿用);给 agent 的读数不看这些值,看读数函数交回来的「读到了没有」标记(规则出处 flow/screen-op.md §2);shop 开启帧 HP 区空,plan-time 读不到 hp,非读取器坏。
 """
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ def _expected_level(plane: int, round_num: int) -> int:
     return _econ_expected_level(round_num, plane)
 
 
-# ===== 备战单字段读取(失败 → 安全默认)=====
+# ===== 备战单字段读取(读不到 → bot 用的保守值,回执带可读位)=====
 #: 金币图标模板在模板库里的位置:目录名、模板名(assets/template/<目录名>/<模板名>/)。货币战争的杂项模板统一放 cw_others。
 _GOLD_ICON_TMPL_DIR: str = 'cw_others'
 _GOLD_ICON_TMPL_ID: str = 'gold_icon'
@@ -155,7 +155,7 @@ def read_gold_opt(ctx: SrContext, screen: MatLike) -> int | None:
 
 
 def read_gold(ctx: SrContext, screen: MatLike) -> int:
-    """当前金币(底部右侧数字)。读不到/越界 → 0(plan 不买,安全保守)。
+    """当前金币(底部右侧数字)。读不到/越界 → 0(plan 不买,安全保守);0 是给 bot 用的;给 agent 的读数看回执的可读位。
     gold 数字小 + stylized,native det 几乎总漏 → 裁 area 后放大 3x 再 OCR;area 已收紧到只含 gold 数字(排除隔壁 G0/0 货币)。
     读值走 read_gold_settled 稳定门:读金瞬间数字在动,单帧读会拿到入账前旧值。
     """
@@ -824,12 +824,13 @@ def phase_blob_from_tokens(results: list) -> str:
                    if r.w >= _PHASE_TOKEN_MIN_SIDE and r.h >= _PHASE_TOKEN_MIN_SIDE)
 
 
-def read_phase_round(ctx: SrContext, screen: MatLike,
-                     round_caps: dict[int, tuple[str, ...]] | None = None
-                     ) -> tuple[int, int]:
-    """位面 + 轮次(顶栏「X-Y」= 位面-轮次,如「1-3」= 位面1 第3轮);:return: (plane, round_num),读不到 → 上次成功值(过渡帧兜底),无历史 → (1, 1)。
-    :param round_caps: 位面 round 读数上限源(= gs.node_seq_by_plane 现值;None = 未注册/局外读回退默认长度),live 调用方恒传状态容器现值。
-    单调守卫:plane 局内单调递增、round 同位面内递增,读到倒退值 = OCR 假阳 → 保旧 + obs_conflict 保留证据;历史图(frame_is_live() 为假)只读:读得到给图上自己的值(不看单调守卫),读不到给上次读到的值,模块记忆不动。
+def read_phase_round_detailed(ctx: SrContext, screen: MatLike,
+                              round_caps: dict[int, tuple[str, ...]] | None = None,
+                              ) -> tuple[tuple[int, int], bool]:
+    """位面 + 轮次,连同「这个值是不是这一帧读到的」:返回 ((plane, round_num), 读到了没有)。
+    值和 read_phase_round 完全一样。第二项为真 = 这个值是这一帧从画面上读出来、并且被采信了的。为假有两种情况:
+    这一帧没有可用的读数(没读出数,或者读出的数在值域外被拒;这时返回上一次读到的值,一次都没读到过是 (1, 1));
+    读到的值比上一次小、被拦下没采信(返回上一次读到的值)。单调守卫、回退确认、模块记忆都和以前一样。
     """
     global _last_phase_round
     blob = phase_blob_from_tokens(_ocr(ctx, screen, _area_rect(ctx, A_PHASE)))
@@ -845,7 +846,7 @@ def read_phase_round(ctx: SrContext, screen: MatLike,
     if not frame_is_live():
         # 历史图:读数照给,不动模块里的记忆(上一次读到的值、回退确认计数)——那是给当前
         # 对局的过渡帧兜底用的,旧图的读数不该改它。
-        return new if new is not None else (_last_phase_round or (1, 1))
+        return (new, True) if new is not None else (_last_phase_round or (1, 1), False)
     if new is not None:
         if _last_phase_round is not None and (new[0] < _last_phase_round[0]
                                               or (new[0] == _last_phase_round[0] and new[1] < _last_phase_round[1])):
@@ -865,18 +866,29 @@ def read_phase_round(ctx: SrContext, screen: MatLike,
                              source='ocr')
                 _last_phase_round = new
                 _phase_round_suspect = None
-                return _last_phase_round
+                return _last_phase_round, True
             obs_conflict('phase_round', _last_phase_round, new, screen,
                          verdict='保旧-回退防抖(单帧倒退疑OCR噪声,连续2帧同值才修正)',
                          source='ocr')
-            return _last_phase_round
+            return _last_phase_round, False
         _phase_round_suspect = None   # 倒退消失(前进/正常读)→ 挂起自愈
         _last_phase_round = new
-        return _last_phase_round
+        return _last_phase_round, True
     # OCR 失败(过渡帧/错源单数字)→ 返回上次成功值,避免 (1,1) 误导找牌窗口
     if _last_phase_round is not None:
-        return _last_phase_round
-    return 1, 1
+        return _last_phase_round, False
+    return (1, 1), False
+
+
+def read_phase_round(ctx: SrContext, screen: MatLike,
+                     round_caps: dict[int, tuple[str, ...]] | None = None
+                     ) -> tuple[int, int]:
+    """位面 + 轮次(顶栏「X-Y」= 位面-轮次,如「1-3」= 位面1 第3轮);:return: (plane, round_num),读不到 → 上次成功值(过渡帧兜底),无历史 → (1, 1)。
+    :param round_caps: 位面 round 读数上限源(= gs.node_seq_by_plane 现值;None = 未注册/局外读回退默认长度),live 调用方恒传状态容器现值。
+    单调守卫:plane 局内单调递增、round 同位面内递增,读到倒退值 = OCR 假阳 → 保旧 + obs_conflict 保留证据;历史图(frame_is_live() 为假)只读:读得到给图上自己的值(不看单调守卫),读不到给上次读到的值,模块记忆不动。
+    返回的值是不是这一帧读到的,见 read_phase_round_detailed。
+    """
+    return read_phase_round_detailed(ctx, screen, round_caps)[0]
 
 
 #: 数字/斜杠字形连通域全高下限(1080p「区域-部署数」裁片实测):人形图标两块
@@ -1869,6 +1881,7 @@ class GameStateReadReceipt:
     board = 状态容器按现有上阵行现算的羁绊计数,不是本帧读数(可能滞后本帧画面;没有对局上下文 = 空表)。
     shop 读数域 None(离屏/店未开)在回执域归并为空载荷,三态区分归状态容器域 gs.shop.value;deploy_count/deploy_cap = 「X/Y」两个数,streak = 带符号连胜连败值(结算值优先)。
     refresh_btn = 刷新钮按钮态读数(仅开店动作期、或全量路径且画面是开商店画面时读);analyze_screen 的 extras 从这里取,没读的阶段是缺省值。
+    ``phase_readable``、``streak_on_screen``、``shop_badges`` 给 agent 的读数用,bot 不读它们。
     """
 
     gold: int = 0
@@ -1890,6 +1903,10 @@ class GameStateReadReceipt:
     levelup_cost: int | None = None
     refresh_probs: dict[int, float] | None = None
     refresh_btn: ShopRefreshButton | None = None
+    #: 下面两项只给 agent 的读数用,bot 不读。phase_readable = 位面和轮次是这一帧读到、并且被采信了的;
+    #: streak_on_screen = 这一帧「文本-连胜数」那一块读到的数字(不带正负号);没读到、或者这个阶段不读 = None。
+    phase_readable: bool = False
+    streak_on_screen: int | None = None
 
 
 # ===== 账实金对账生产者 =====
@@ -1929,7 +1946,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
                     gold_probe: GoldProbe | None = None) -> GameStateReadReceipt:
     """备战屏截图 → 状态容器直写(obs 族 sig)+ 轻量回执(GameStateReadReceipt);phase: prep_clean/prep_shop_open/battle_or_transit 阶段键,None = 全量路径。
     历史图(frame_is_live() 为假)只读不写:读数照常进回执,状态容器一个字段都不动——旧图的读数不属于正在跑的那一局,写进去会盖掉这一局的真值。
-    各字段 OCR 失败 → 安全默认;level 不可 OCR → _expected_level 兜底;hp 读不到 → reconcile_hp 对账;本漏斗不写席位域(v1 不读 bench/deployed 身份)。
+    各字段读不到时,回执里是给 bot 用的保守值(默认值、兜底的估计、对账先验),同时带「读到了没有」的标记;给 agent 的读数按标记给 None(规则出处 flow/screen-op.md §2);hp 读不到 → reconcile_hp 对账;本漏斗不写席位域(v1 不读 bench/deployed 身份)。
     """
     from sr_od.application.currency_war.kernel import cw_observe as _obs_mod
     _spec = PHASE_FIELD_SPEC.get(phase) if phase is not None else None
@@ -1949,12 +1966,12 @@ def read_game_state(ctx: SrContext, screen: MatLike,
     # 别的读数重叠。位面/轮次提前读:round_caps = 状态容器场字段现值(修饰局两位数
     # round 随场字段放行);局外无状态容器 = None 回退默认长度。
     _caps_gs = game_state_from_ctx(ctx)
-    plane, round_num = (
-        read_phase_round(
+    (plane, round_num), phase_readable = (
+        read_phase_round_detailed(
             ctx, screen,
             round_caps=(_caps_gs.node_seq_by_plane.value
                         if _caps_gs is not None else None))
-        if _w('phase_round') else (1, 1))
+        if _w('phase_round') else ((1, 1), False))
     from sr_od.application.currency_war.kernel.cw_reconcile import reconcile_hp
     # hp 真读的门 = PHASE_FIELD_SPEC('hp' 在集内才 OCR):hp 区物理只在 shop 关态可见,
     # spec 无 'hp' 的阶段 OCR 必然 miss,是每帧必付的死读。phase=None 全量路径必须与
@@ -2046,10 +2063,11 @@ def read_game_state(ctx: SrContext, screen: MatLike,
     streak_val: int | None
     _settled = int(_gs_st.streak.value) \
         if (_gs_st is not None and _gs_st.streak.value is not None) else None
+    # 画面上的连胜数只读一次:对局状态里有结算画面读来的值时,它只用来交叉核对;没有时它就是 streak
+    _prep_streak = read_streak(ctx, screen) if _w('streak') else None
     if _settled is not None:
         streak_val = _settled
         if _w('streak'):
-            _prep_streak = read_streak(ctx, screen)
             if (_prep_streak is not None and streak_val != 0
                     and abs(streak_val) != _prep_streak):
                 obs_conflict('streak', streak_val, _prep_streak, screen,
@@ -2058,7 +2076,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
                                       '→ 排查 read_streak 与结算 streak reader'),
                              source='settlement_vs_prep', plane=plane, round_num=round_num)
     else:
-        streak_val = (read_streak(ctx, screen) or 0) if _w('streak') else 0
+        streak_val = (_prep_streak or 0) if _w('streak') else 0
     # 金读走稳定门 read_gold_settled:开店帧收入计数器可能在跳,单帧读会拿到入账前旧值
     # gold 值 = raw 读数,失读兜底 0;要可信金判读走 gold_readable 位(None=读不到)。
     _gold_opt = (read_gold_settled(ctx, screen, probe=gold_probe)
@@ -2103,7 +2121,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
             refresh_btn = read_shop_refresh_button(
                 ctx, screen,
                 gold=(int(gold_val) if gold_readable else None))
-        except Exception:   # noqa: BLE001  读链异常按判不出处理(读数失败 → 安全默认)
+        except Exception:   # noqa: BLE001  读链异常按判不出处理(这一项给空值)
             refresh_btn = None
     # 席满判定 = GameState 派生(kernel/cw_game_state.bench_is_full);
     # 本帧不产席满警告读数。
@@ -2273,10 +2291,11 @@ def read_game_state(ctx: SrContext, screen: MatLike,
         gold=gold_val, gold_readable=gold_readable,
         hp=hp_val, hp_readable=hp_readable, hp_trusted=hp_trusted,
         level=level, level_readable=level_readable,
-        plane=plane, round_num=round_num,
+        plane=plane, round_num=round_num, phase_readable=phase_readable,
         node_type=node_type, board=dict(board_val or {}),
         shop=list(shop_val or []),
-        streak=streak_val, deploy_count=_paddle_x, deploy_cap=deploy_cap,
+        streak=streak_val, streak_on_screen=_prep_streak,
+        deploy_count=_paddle_x, deploy_cap=deploy_cap,
         xp_progress=xp_progress, levelup_cost=level_up_cost,
         refresh_probs=refresh_probs_val, refresh_btn=refresh_btn)
 def _phase_screen_context(phase: str | None, plane: int | None,
