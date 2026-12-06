@@ -14,6 +14,8 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_slot,
     slot_int,
 )
 from sr_od.application.currency_war.prep_actions import (
@@ -35,10 +37,12 @@ FEED_POST_WAIT_S: float = 1.0
 
 def _reject_caller_fixable(ctx: SrContext, src_domain: str, src_slot: int,
                            dst_domain: str, dst_slot: int, hover_seconds: float,
-                           back_slot_count: int | None) -> None:
+                           back_slot_count: int | None,
+                           force_unknown: bool = False) -> None:
     """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。
     [索引定义] src_slot / dst_slot = 各自那一域的 1 基物理槽号(备战席 / 前排 / 后排);
-    back_slot_count = 后排格数(布局档 6-9),起点或终点在后排时才取。"""
+    back_slot_count = 后排格数(布局档 6-9),起点或终点在后排时才取;
+    force_unknown = 强制执行参数,为真时起点、终点是未知格也不拒。"""
     if src_domain not in ('front', 'back', 'bench'):
         raise ValueError(
             f'CwFeedPhainon src_domain={src_domain!r} 非法(front/back/bench)')
@@ -64,13 +68,18 @@ def _reject_caller_fixable(ctx: SrContext, src_domain: str, src_slot: int,
                 f'CwFeedPhainon back_slot_count={back_slot_count} '
                 f'域外(6-9,布局档键域)')
         prefixes['back'] = _layout_prefixes()[back_slot_count]
-    for domain, name, slot in ((src_domain, 'src_slot', slot_int(src_slot, 'src_slot')),
-                               (dst_domain, 'dst_slot', slot_int(dst_slot, 'dst_slot'))):
+    src_slot = slot_int(src_slot, 'src_slot')
+    dst_slot = slot_int(dst_slot, 'dst_slot')
+    for domain, name, slot in ((src_domain, 'src_slot', src_slot),
+                               (dst_domain, 'dst_slot', dst_slot)):
         pts = row_area_centers(ctx, prefixes[domain])
         if pts and not 1 <= slot <= len(pts):
             suffix = (f';back_slot_count={back_slot_count}' if domain == 'back' else '')
             raise ValueError(
                 f'CwFeedPhainon {domain} {name}={slot} 越界(1-{len(pts)}{suffix})')
+    gs = game_state_from_ctx(ctx)
+    reject_unknown_slot(gs, src_domain, src_slot, force=force_unknown)
+    reject_unknown_slot(gs, dst_domain, dst_slot, force=force_unknown)
 
 
 class CwFeedPhainon(CwOperation):
@@ -97,14 +106,21 @@ class CwFeedPhainon(CwOperation):
         范围外的值构造 op 时报错。
     :param back_slot_count: 后排格数 6 到 9,被拖角色在后排或白厄在后排时才用;不传时取对局状态里
         后排格数的读数,没有读数时带原因失败、零拖拽;传了 6 到 9 以外的值构造 op 时报错。
+    :param force_unknown: 起点或终点是未知格(有东西但认不出)时是否照常执行,缺省 False。起点或终点
+        是未知格(对局状态里那一格是未知格)时,构造 op 就被拒绝,报错里写着「是未知格」;换一个格子,
+        或等下一帧认出来再调。自己看过画面、确定这一格是什么的,带上 ``force_unknown=True`` 就照常
+        执行;本 op 不记账,没有要记的账,状态文案以「强制执行(目标是未知格);」开头。直接调用时
+        写在外层 ``args`` 里,没有 ``param`` 这一层(例:``args={'src_domain': 'bench',
+        'src_slot': 6, 'dst_domain': 'front', 'dst_slot': 2, 'force_unknown': True}``)。
     """
 
     def __init__(self, ctx: SrContext, src_domain: str, src_slot: int,
                  dst_domain: str, dst_slot: int,
                  hover_seconds: float = DEFAULT_HOVER_SECONDS,
-                 back_slot_count: int | None = None):
+                 back_slot_count: int | None = None,
+                 force_unknown: bool = False):
         _reject_caller_fixable(ctx, src_domain, src_slot, dst_domain, dst_slot,
-                               hover_seconds, back_slot_count)
+                               hover_seconds, back_slot_count, force_unknown)
         CwOperation.__init__(self, ctx, op_name='拖角色给白厄',
                              need_check_game_win=False)
         self.src_domain: str = src_domain
@@ -113,6 +129,7 @@ class CwFeedPhainon(CwOperation):
         self.dst_slot: int = dst_slot
         self.hover_seconds: float = hover_seconds
         self.back_slot_count: int | None = back_slot_count
+        self.force_unknown: bool = force_unknown
 
     @operation_node(name='拖角色给白厄', is_start_node=True)
     def run(self) -> OperationRoundResult:
@@ -138,9 +155,11 @@ class CwFeedPhainon(CwOperation):
         drag_char_guarded(self, self.ctx, src, dst, hold=self.hover_seconds)
         time.sleep(FEED_POST_WAIT_S)   # 等转化动画(固定时长,非判效)
         return self.round_success(
-            status=(f'已把 {self.src_domain}-{self.src_slot} 拖到白厄'
-                    f'({self.dst_domain}-{self.dst_slot})身上,停住 {self.hover_seconds} 秒后松手'
-                    '(机械发出,零判效;转化成没成看下一帧 phainon_convert_ready)'),
+            status=forced_unknown_status(
+                self,
+                f'已把 {self.src_domain}-{self.src_slot} 拖到白厄'
+                f'({self.dst_domain}-{self.dst_slot})身上,停住 {self.hover_seconds} 秒后松手'
+                '(机械发出,零判效;转化成没成看下一帧 phainon_convert_ready)'),
             data={'start': (src.x, src.y), 'end': (dst.x, dst.y),
                   'hover_seconds': self.hover_seconds},
             wait=0)
