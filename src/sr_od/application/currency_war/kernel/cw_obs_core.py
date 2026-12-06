@@ -55,6 +55,7 @@ SUPPLY_LOCK_SCREEN_NAME: str = '货币战争-备战-补给锁定'
 SUPPLY_LOCK_RETURN_AREA: str = '按钮-返回补给阶段'
 
 A_GOLD: str = '文本-金币数'
+A_GOLD_ICON: str = '标识-金币图案'
 A_PHASE: str = '区域-阶段'
 A_SHOP_CARD_PREFIX: str = '商店牌-'        # 商店牌-1..5(点击中心;商店态,读 SHOP_SCREEN_NAME)
 
