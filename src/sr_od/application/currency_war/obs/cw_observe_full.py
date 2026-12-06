@@ -566,7 +566,7 @@ class UnknownSlotReading:
     gold_overlay_open: bool = False
     #: 备战席这一帧判不判未知格。
     bench_judged: bool = False
-    #: 物品模板精确档认出的格子(None = 这一段没算,交给 after_bench_row_read 自己算)。
+    #: 物品模板精确档认出的格子,复核时第二帧认出的是物品的格子并了进来(None = 这一段没算,交给 after_bench_row_read 自己算)。
     item_by_slot: dict[int, tuple[str, str]] | None = None
     bench_confirmed: dict[int, SlotVerdict] = field(default_factory=dict)
     front_unknown: frozenset[int] | None = None
@@ -653,6 +653,7 @@ def read_unknown_slots(
             planned['back'] = _row_candidates(frame, back_slots, back_hits)
 
     confirmed: dict[str, dict[int, SlotVerdict]] = {}
+    second_frame_items: dict[int, tuple[str, str]] = {}   # 键 = 备战栏物理槽号(1 基)
     live = frame_is_live()
     if live:
         to_recheck = {domain: plan_unknown_recheck(session, domain, cand, empty)
@@ -661,7 +662,9 @@ def read_unknown_slots(
 
         def second_read(domain: str, requested: frozenset[int],
                         second: MatLike) -> dict[int, SlotVerdict]:
-            """第二帧上要复核格子的结论:认出 → unit;占用判断说空 → empty;否则 unknown。整排重认,认法同首读。"""
+            """第二帧上要复核格子的结论:认出 → unit;占用判断说空 → empty;否则 unknown。整排重认,认法同首读。
+            备战席连物品精确档一起重跑:认出是物品的格子算认出了,结论给 empty(只取「不是未知格」),物品记进 second_frame_items。"""
+            items_now: dict[int, tuple[str, str]] = {}
             if domain == 'front':
                 slots, hits2 = front_slots, identify_front_row(ctx, second, templates, session=session)
             elif domain == 'back':
@@ -669,9 +672,12 @@ def read_unknown_slots(
             else:
                 slots, hits2 = (list(bench_rects.items()),
                                 identify_bench_row(ctx, second, templates, session=session))
+                items_now = {s: hit for s, hit in _bench_item_kind_by_slot(ctx, second).items()
+                             if s in requested}
+                second_frame_items.update(items_now)
             rects, by_slot = dict(slots), dict(hits2)
             return {s: (('unit', by_slot[s]) if s in by_slot
-                        else ('empty', None) if not _occupied(second, rects[s])
+                        else ('empty', None) if s in items_now or not _occupied(second, rects[s])
                         else ('unknown', None))
                     for s in requested}
 
@@ -688,6 +694,8 @@ def read_unknown_slots(
             gone = sorted(s for s, (verdict, _u) in verdicts.items() if verdict != 'unknown')
             if gone:
                 log.info(f'[cw][read_prep_frame] 候选格复核后消失(动画或浮层): {domain} {gone}')
+    # 第二帧认出是物品的备战席格子并进第一帧的物品命中,拼视图时这一格就是那件物品
+    item_by_slot = None if item_by_slot is None else {**item_by_slot, **second_frame_items}
 
     def units2(domain: str) -> dict[int, Unit]:
         return {s: u for s, (verdict, u) in confirmed.get(domain, {}).items()
@@ -830,21 +838,21 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         back_slots=units.back_slots, overlay_state=icons.synthesis_overlay_raw,
         merge_effect=icons.merge_effect, deploy_count=receipt.deploy_count,
         aura_slot=icons.aura_slot)
+    front_final = units.front_hits + list(unknown.front_hits2)
+    back_final = units.back_hits + list(unknown.back_hits2)
     bench_view = None
     if templates is not None and unknown.prep_block is None and not unknown.gold_overlay_open:
         bench_view = after_bench_row_read(
             ctx, frame, units.bench_hits, session=session, confirmed=unknown.bench_confirmed,
             item_by_slot=unknown.item_by_slot, judge_unknown=unknown.bench_judged)
     if templates is not None and not shop_open:
-        after_deployed_row_read(ctx, frame, templates, layout, units.back_hits, units.back_slots)
+        after_deployed_row_read(ctx, frame, templates, layout, back_final, units.back_slots)
     bench_overflow = find_area(frame, SCREEN_NAME, '告警-备战席已满')
     overflow_card = _read_overflow_card(ctx, frame, bench_overflow)
     owned_hits = icons.owned_hits
     owned_xy = None if owned_hits is None else _owned_dual_key_of(owned_hits)[1]
     occupied_equips = None if equip_grays is None else {**worn_front, **worn_back}
     node_slots = texts.node_slots
-    front_final = units.front_hits + list(unknown.front_hits2)
-    back_final = units.back_hits + list(unknown.back_hits2)
     # 白厄「可转化」标记:认完前后排才知道白厄在哪张卡片,所以排在并行段之后。合成特效期间闪光盖标记,不读。
     convert_marker = (read_convert_marker(ctx, frame, front_final, back_final, units.back_slots)
                       if not shop_open and templates is not None and not icons.merge_effect else None)
