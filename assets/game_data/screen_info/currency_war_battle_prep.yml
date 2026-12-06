@@ -863,3 +863,10 @@ area_list:
   - 326
   - 592
   - 356
+- area_name: 标识-金币图案
+  area_type: none
+  pc_rect:
+  - 1553
+  - 884
+  - 1650
+  - 956

@@ -4140,6 +4140,13 @@
     - 326
     - 592
     - 356
+  - area_name: 标识-金币图案
+    area_type: none
+    pc_rect:
+    - 1553
+    - 884
+    - 1650
+    - 956
 - screen_id: currency_war_battle_prep_adventure_intro
   screen_name: 货币战争-备战-奇遇介绍
   pc_alt: false
