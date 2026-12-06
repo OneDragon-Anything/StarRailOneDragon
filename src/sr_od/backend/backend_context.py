@@ -966,7 +966,7 @@ class SrBackendContext:
         纯名字到 ``.debug/images/<名字>.png`` 读;读不到抛 ``AnalyzeScreenError``
         (带解析后完整路径)。**不回写**识别状态(离线 / 可能是旧图,不污染实时识别)。
         传图路径下整段识别链按**离线帧**跑(``sr_od.context.frame_source.offline_frame``):
-        不触发停机钩子、不写留证图、不往运行中对局的状态容器和账本写、不回抓实时窗口——
+        不写留证图(认不出的格子也不复核、不留证)、不往运行中对局的状态容器和账本写、不回抓实时窗口——
         返回的 ``extras`` 是图里自己的值,不是当前画面的值;画面观察器照样调(读数从同一个
         底层函数来),它对历史图不写,回执里写明。
 
@@ -980,7 +980,7 @@ class SrBackendContext:
         **调画面观察器**:画面精准命中且该画面登记了观察器 → 调它一次(实时帧、历史图都调),
         从它交回的回执里取 ``state_sync`` 和 ``extras``,``extras_doc`` 取观察器上的声明。
         这一段不在只读识别标记里——观察器写状态,正是它不能放进识别器的原因。该不该写由
-        观察器自己判(没有对局上下文不写、历史图不写;采集停机钩子触发过的不报成可用),
+        观察器自己判(没有对局上下文不写、历史图不写),
         本方法不读 ``ctx.cw_match``、不查运行槽(bot 运行期间 agent 不读屏;手动局里经 MCP
         调工具是一件一件执行的——同一时间只有一个写者,靠用法保证,不加锁)。
 
@@ -1035,7 +1035,7 @@ class SrBackendContext:
                 raise AnalyzeScreenError(f'读取截图失败: {resolved}')
             live = False
         # 离线帧上下文只在这里套(实时分支是空上下文):范围 = 从画面匹配起到观察器止,
-        # 下游的停机钩子 / 状态容器写端都靠 frame_is_live() 判定;取帧与停光标只在实时分支发生,不在块内。
+        # 下游的留证汇点 / 状态容器写端都靠 frame_is_live() 判定;取帧与停光标只在实时分支发生,不在块内。
         with contextlib.nullcontext() if live else offline_frame():
             try:
                 screens = find_screen_matches(self._ctx, image)

@@ -217,7 +217,7 @@ UPPER_SCREENS: tuple[str, ...] = (
 )
 
 # 金币说明 overlay 识别标志:C 类无档案 overlay(无独立 screen 档案,进不了 UPPER_SCREENS)。
-# 保留识别标志 OCR 判定,作钩子帧态门的补充排除。
+# 保留识别标志 OCR 判定(gold_info_overlay_open):判未知格时过门的结果之外单独看它,开着的帧备战席不判未知、不写观察。
 _GOLD_INFO_ANCHOR_AREA: str = '标识-金币说明'
 _GOLD_INFO_ANCHOR_TEXT: str = '金币说明'
 
@@ -229,15 +229,6 @@ _SYNTHESIS_OVERLAY_CACHE_MAX: int = 8
 #: 条目必须持帧引用——帧被回收后其 id 可能被新帧复用,只按 id 查会把上一帧的结果回给新帧;持有帧则 id 不会被复用。
 #: OrderedDict 单方法调用在解释器锁下原子,账自身不加锁(对局线程和 analyze_screen 线程都可能调到)。
 _SYNTHESIS_OVERLAY_CACHE: OrderedDict[int, tuple[MatLike, str]] = OrderedDict()
-
-#: 采集停机钩子触发账的条数上限(条):理由同 _SYNTHESIS_OVERLAY_CACHE_MAX(每条持一整帧约 6 MB,只需盖住在飞的帧,取 8 留余量)。
-#: 超上限时最旧条目被挤掉,那一帧的停机钩子触发过的事实查不到。
-_STOP_HOOK_LEDGER_MAX: int = 8
-
-#: 采集停机钩子触发账(按帧记):键 = 帧对象 id,值 = (帧引用, 原因代码);条目寿命 = 记下到被上限淘汰,不主动清除。
-#: 条目必须持帧引用——帧被回收后其 id 可能被新帧复用,只按 id 查会把上一帧的记录回给新帧;持有帧则 id 不会被复用。
-#: 新帧记在末尾,同一帧再记只改原因不挪位置;从最旧一条起淘汰(对局线程和 analyze_screen 线程都可能写,OrderedDict 单方法调用原子,账不加锁)。
-_STOP_HOOK_LEDGER: OrderedDict[int, tuple[MatLike, str]] = OrderedDict()
 
 
 def _synthesis_overlay_state_of(ctx: SrContext, screen: MatLike) -> str:
@@ -262,9 +253,9 @@ def is_prep_like_frame(ctx: SrContext, screen: MatLike, *,
     """帧态判据(三段式):先遍历 UPPER_SCREENS 逐屏判定,任一命中 → False;再判画面名在给定名单里,不在 → False;过渡帧/结算/事件/动画帧 → False。
     名字在 prep_names 里再判合成确认浮层(在场/成对配对有歧义/有按钮候选但配不成对,任一即 False,只有不在场才 True);名字在 shop_names 里不识别浮层,直接 True。
     第三段理由:合成确认浮层是备战画面的子态,在场时备战识别标志照样全中;该帧装备栏读数已知失真(产物预览格会被读成已入库),不能当干净帧放行。
-    缺省名单只收普通备战与开商店两个画面名;缺省值同时是埋在读数深处的采集停机钩子的行为,改缺省名单 = 让停机钩子也在另外三种帧上触发。
+    缺省名单只收普通备战与开商店两个画面名;现役调用方(后排布局未建档的留证采集,见 after_deployed_row_read)用的就是缺省名单,改缺省名单 = 那一处留证跟着换帧判。
     要在备战家族全部画面上判的调用方传 prep_names=PREP_FAMILY_SCREENS, shop_names=();判浮层条件与第二段用同一份名单,只认一个名字的话其余画面会被直接放行。
-    用途:采集·停机钩子自检(钩子任何调用路径下先过本判据,防误采/误停)与画面观察器(有上层画面或浮层在场的帧不写状态);best-effort:识别异常 → False。
+    用途:给读数链里的留证采集当帧态门(现役 = 后排布局未建档的留证;过渡帧、有上层画面或浮层在场的帧不留证);best-effort:识别异常 → False。
     Args: ctx 运行上下文;screen 待判的帧(RGB);prep_names 算备战的画面名;shop_names 算「商店开着」的画面名。
     """
     try:
@@ -289,24 +280,8 @@ def is_prep_like_frame(ctx: SrContext, screen: MatLike, *,
         return False
 
 
-def note_stop_hook_fired(screen: MatLike, reason: str) -> None:
-    """记一笔:这一帧上有采集停机钩子触发了(reason = 原因代码)。由各采集停机钩子在「确认触发条件成立」的那一刻记。
-    不在钩子入口记(入口每次读备战席都被调,记在入口 = 每帧都被记成触发过),也不在钩子内部各道门之后记(门只管 bot 停不停,记在门后,过不了门的帧上账是空的、回执却报成可用)。
-    谁读:画面观察器,调完观察后查这一帧(stop_hook_fired_on);bot 的对局线程不读(靠停机本身承载这件事)。
-    """
-    _STOP_HOOK_LEDGER[id(screen)] = (screen, reason)
-    while len(_STOP_HOOK_LEDGER) > _STOP_HOOK_LEDGER_MAX:
-        _STOP_HOOK_LEDGER.popitem(last=False)
-
-
-def stop_hook_fired_on(screen: MatLike) -> str | None:
-    """这一帧有没有被采集停机钩子记过:返回原因代码,没记过返 ``None``。"""
-    entry = _STOP_HOOK_LEDGER.get(id(screen))
-    return None if entry is None else entry[1]
-
-
 def gold_info_overlay_open(ctx: SrContext, screen: MatLike) -> bool:
-    """金币说明 overlay 在场判定(识别标志 OCR,复用全图 OCR 缓存)。C 类无档案 overlay:无独立 screen 档案进不了 UPPER_SCREENS,两段式天然看不见,钩子停机前以此作补充排除。
+    """金币说明 overlay 在场判定(识别标志 OCR,复用全图 OCR 缓存)。C 类无档案 overlay:无独立 screen 档案进不了 UPPER_SCREENS,两段式天然看不见;判未知格时过门的结果之外单独看它,开着的帧备战席不判未知、不写观察。
     best-effort:识别标志 area 缺失/异常 → False(不拦,回落两段式)。
     """
     try:

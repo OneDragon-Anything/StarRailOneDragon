@@ -21,21 +21,25 @@ class OcrText:
 
 @dataclass
 class StateSync:
-    """``analyze_screen`` 这一次写对局状态的结果:写没写进去、这一帧的状态能不能用。
+    """``analyze_screen`` 这一次写对局状态的结果:写没写进去、哪几格认不出。
 
     传输无关的数据类;MCP 输出模型 :class:`StateSyncOut` 与它同构。它整个为空
     (外层是 ``None``)表示这一次不适用——画面没有精准命中、精准命中的画面没有登记
     画面观察器、或观察器这一次不产生回执。实时帧和传图读的历史图都会给。
 
+    可用(``written`` 为真):这一帧读到的观察已经写进对局状态;没读、判不了、或者读成全空的域
+    保留上一次的值,``unknown_slots`` 里那个键是 null;有未知格时那些格子写的是「未知」。
+    不可用(``written`` 为假):这一帧一步都没写,原因见 ``reason``。
+
     Attributes:
-        written: 状态容器里的观察数据现在能不能当作这一帧的结果来用。观察写进去了、
-            并且这一帧没有采集停机钩子触发过,才是真。
-        reason: ``written`` 为假的原因,为真时是 ``None``。都由画面观察器产出。通用的三句
+        written: 状态容器里的观察数据现在能不能当作这一帧的结果来用：这一帧的观察写进去了就是 true。
+            有未知格（有东西但认不出）也是 true，那些格子记成未知，见 unknown_slots。written 为 false 时
+            不要照这一帧的状态做动作。
+        reason: ``written`` 为假的原因,为真时是 ``None``。都由画面观察器产出。通用的两句
             (文案的常量住在 ``cw_screen_observer``):
             「没有对局上下文，先调 CwMatchContextBegin」(没有对局容器,或容器里没有会话;
             下一步是调一次开局原语)/「传的是历史图，只读不写对局状态」(调用方传的是图片
-            路径,读数照样在 ``extras`` 里,状态一个字不写)/「识别到没建档的东西，本帧的
-            状态不可用」(采集停机钩子触发过,原因代码见 ``halt_reason``)。另有个别画面自己的
+            路径,读数照样在 ``extras`` 里,状态一个字不写)。另有个别画面自己的
             几句,写在该画面观察器模块的顶部;这几种情况都是这一帧状态一步没写,读数照样在
             ``extras`` 里:简报「首领名字对不上名单，本帧的状态不可用」(读到了首领名,其中有的
             对不上名单;名单里缺这个名字,再读也没用,按 ``extras`` 里的原名自己判断);投资环境
@@ -49,14 +53,12 @@ class StateSync:
             没有东西要写」(词缀和首领名对局状态里已经有了,或者这一帧没读到新的)/「位面详情这一帧读到了首领名，
             但没把握它属于第几个位面…首领名没有写进对局状态」(读数照样给,首领名看 ``extras`` 的 boss_name)。
             不设「读数不完整」这一种:某个域没读到时照 bot 的规矩保旧值不写,整帧照写。
-        halt_reason: 这一帧触发过的采集停机钩子的原因代码,没有就是 ``None``。现在只有
-            ``summon_unknown`` 一种(备战席有占着却认不出的东西)。对账对不上不进这个
-            字段:MCP 这条路上的真失配只告警、不停机。
+        unknown_slots: (说明文字同 :class:`StateSyncOut` 的同名字段,是给 agent 的提示;只做提示,不配自动恢复)。
     """
 
     written: bool
     reason: str | None = None
-    halt_reason: str | None = None
+    unknown_slots: dict[str, list[int] | None] | None = None
 
 
 @dataclass
@@ -128,23 +130,27 @@ class ScreenMatchOut(BaseModel):
 
 
 class StateSyncOut(BaseModel):
-    """analyze_screen 这一次写对局状态的结果（不适用时外层 state_sync 为 null）。"""
+    """analyze_screen 这一次写对局状态的结果（不适用时外层 state_sync 为 null）。
+
+    可用（written 为真）= 这一帧读到的观察已经写进对局状态；没读、判不了、读成全空的域保留上一次的值，
+    unknown_slots 里那个键是 null；有未知格时那些格子写的是「未知」。不可用（written 为假）= 这一帧一步都没写，
+    原因见 reason。
+    """
 
     written: bool = Field(
         description='状态容器里的观察数据现在能不能当作这一帧的结果来用：'
-                    '观察写进去了、并且这一帧没有采集停机钩子触发过，才是 true。'
+                    '这一帧的观察写进去了就是 true。'
+                    '有未知格（有东西但认不出）也是 true，那些格子记成未知，见 unknown_slots。'
                     'written 为 false 时不要照这一帧的状态做动作')
     reason: str | None = Field(
         default=None,
         description='written 为 false 的原因；written 为 true 时是 null。'
-                    '通用的有三种：'
+                    '通用的有两种：'
                     '「没有对局上下文，先调 CwMatchContextBegin」'
                     '（没有对局容器，或容器里没有会话；下一步是调一次 CwMatchContextBegin，'
                     '调完先读一次屏）/ '
                     '「传的是历史图，只读不写对局状态」（screenshot 传的是图片路径；'
-                    '读数照样在 extras 里，状态一个字不写）/ '
-                    '「识别到没建档的东西，本帧的状态不可用」（采集停机钩子触发过，'
-                    '原因代码见 halt_reason）。'
+                    '读数照样在 extras 里，状态一个字不写）。'
                     '个别画面另有自己的几句（这几种情况这一帧状态都没写，读数照样在 extras 里）：'
                     '简报画面读到首领名、其中有的对不上名单时是'
                     '「首领名字对不上名单，本帧的状态不可用」'
@@ -165,12 +171,19 @@ class StateSyncOut(BaseModel):
                     '读到了首领名但没把握它属于第几个位面时是'
                     '「位面详情这一帧读到了首领名，但没把握它属于第几个位面…」（首领名看 extras 的 '
                     'boss_name）')
-    halt_reason: str | None = Field(
+    unknown_slots: dict[str, list[int] | None] | None = Field(
         default=None,
-        description='这一帧触发过的采集停机钩子的原因代码；没有就是 null。'
-                    '现在只有 summon_unknown 一种：备战席有占着却认不出的东西。'
-                    '不是 null 时停下回报，不照这一帧的状态做任何动作。'
-                    '对账对不上不进本字段（MCP 这条路上对账只告警、不停机）')
+        description='这一帧写进状态的有东西但认不出的格子。只有备战家族的画面给，三个键恒在：bench、front、back。'
+                    '值是格子号列表（备战席 1 到 9，前排 1 到 4，后排 1 到当帧格数），没有未知格是空列表。'
+                    '这一帧那个域没写进状态的是 null：被浮层盖住或画面不干净、读成了全空、开商店时的前后排、'
+                    '后排格数没认出来时的后排、合成特效播放中、头像模板没加载；'
+                    'written 为 false 时三个都是 null，这时哪几格认不出看读数里的 kind。'
+                    '列表里的格子在状态里记成未知：算占着位置，不算角色。'
+                    '不要对这些格子做卖、拖、穿装备、用工具、选主角光环这些动作（会被拒绝，报错里写着「是未知格」）。'
+                    '过一会儿再读一次屏，多半会认出来；一直认不出，就照剩下的角色继续打，并告诉用户哪几格认不出。'
+                    '自己看过画面、确定那一格是什么的，可以在动作参数里带 force_unknown: true 强制执行：动作照常做；'
+                    '卖出收入这类要知道角色是谁才记得上的账不记，以之后一次读屏为准。'
+                    '键是 null 的那一排，状态里留的是上一次写进去的值')
 
 
 class AnalyzeScreenOut(BaseModel):

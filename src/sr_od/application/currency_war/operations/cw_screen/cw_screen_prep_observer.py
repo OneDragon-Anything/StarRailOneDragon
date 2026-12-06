@@ -25,6 +25,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     DeployedView,
     OreSight,
+    bench_slot_is_unknown,
     deployed_view_of_hits,
     game_state_of,
     gs_of_ctx,
@@ -585,10 +586,11 @@ def capture_now(ctx: SrContext) -> MatLike | None:
 # 回执的形状、取对局上下文、原因的先后在 cw_screen_observer(各画面共用)。
 
 
-class BattlePrepObserverBase(CwScreenObserverBase[cw_observe_full.PrepFrameReading]):
+class BattlePrepObserverBase(CwScreenObserverBase[PrepObservation]):
     """备战家族画面的观察器基类:子类共用本类,各设 ``screen_name`` 和 ``extras_doc``。
     类名以 ``Base`` 结尾——观察器扫描器不登记以 ``Base`` 结尾的类,本类不是运行单元。
     analyze_screen 精准命中后调 observe_prep_screen 一次,从读数拼出给 agent 看的结果;商店开着命中的就是开商店画面,走 BattlePrepShopOpenObserver。
+    回执里另给这一帧写进状态的未知格子号、这一帧没写的域(``unknown_slots_of``)。
     与画面 op 的入口观察不同,本观察器不点击(入口清场/收店探针不做,弹窗由调用方处置完再读)、不停光标(analyze_screen 截图前已做)。
     也不做只有 bot 决策入口才消费的步骤:接管探针/补采、合成浮层上报、帧代次标注、晶矿两帧持存过滤、金币为 0 的重读、进首次备战前的就绪等待。
     """
@@ -598,8 +600,8 @@ class BattlePrepObserverBase(CwScreenObserverBase[cw_observe_full.PrepFrameReadi
 
     def read_and_report(
         self, ctx: SrContext, image: MatLike, session: StrategySession | None,
-    ) -> cw_observe_full.PrepFrameReading:
-        """调 :func:`observe_prep_screen` 一次(完整读),返回这一帧的全部读数。
+    ) -> PrepObservation:
+        """调 :func:`observe_prep_screen` 一次(完整读),返回观察载体(这一帧的全部读数在它的 ``reading`` 上)。
 
         白厄「可转化」标记没看到时底层函数要复看:给它一个重新截图的函数(不动鼠标、不点击)。
         """
@@ -611,11 +613,33 @@ class BattlePrepObserverBase(CwScreenObserverBase[cw_observe_full.PrepFrameReadi
                 is_screen(ctx, screen, screen_name),
             prev_spheres_raw=None, gold_reread=None,
             confirm_frame=partial(capture_now, ctx))
-        return obs.reading
+        return obs
 
-    def extras_of(self, reading: cw_observe_full.PrepFrameReading) -> dict:
+    def extras_of(self, obs: PrepObservation) -> dict:
         """把这一帧的读数拼成给 agent 看的结果(备战家族里商店关着的画面:全部键)。"""
-        return cw_observe_full.prep_extras_of(reading, full_read=True)
+        return cw_observe_full.prep_extras_of(obs.reading, full_read=True)
+
+    def unknown_slots_of(
+            self, obs: PrepObservation) -> dict[str, list[int] | None] | None:
+        """备战家族画面的未知格子号,给回执用(规则出处 flow/guards.md「认不出的格子如实上报」)。
+        三个键恒在。这一帧写进了对局状态的域给格子号列表(没有未知格是空列表),没写的域给 None:
+        被门挡住、读成全空、合成特效窗内、头像模板没加载、没有对局上下文、传的是历史图;后排另加后排格数没认出来。
+        哪几格认不出、哪一排这一帧没写进状态,没有对局上下文时看读数里的 kind。
+        [索引定义] 槽号 = 域内 1 基物理槽号(备战席 1..9、前排 1..4、后排 1..当帧格数);取值时机 = 本帧写入口(观察载体的
+        slots_written)和本帧读数。"""
+        reading = obs.reading
+        if reading is None:
+            return {'bench': None, 'front': None, 'back': None}
+        written = obs.slots_written
+        return {
+            'bench': (sorted(i for i, s in enumerate(reading.bench_view.slots, 1)
+                             if bench_slot_is_unknown(s))
+                      if written['bench'] else None),
+            'front': (sorted(reading.front_unknown)
+                      if written['front'] and reading.front_unknown is not None else None),
+            'back': (sorted(reading.back_unknown)
+                     if written['back'] and reading.back_unknown is not None else None),
+        }
 
 
 class BattlePrepObserver(BattlePrepObserverBase):
@@ -664,6 +688,6 @@ class BattlePrepShopOpenObserver(BattlePrepObserverBase):
     screen_name: str = SHOP_SCREEN_NAME
     extras_doc: dict[str, str] = cw_observe_full.SHOP_OPEN_PREP_EXTRAS_DOC
 
-    def extras_of(self, reading: cw_observe_full.PrepFrameReading) -> dict:
-        return {**cw_observe_full.prep_extras_of(reading, full_read=False),
-                **cw_observe_full.shop_open_extras_of(reading)}
+    def extras_of(self, obs: PrepObservation) -> dict:
+        return {**cw_observe_full.prep_extras_of(obs.reading, full_read=False),
+                **cw_observe_full.shop_open_extras_of(obs.reading)}
