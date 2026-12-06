@@ -123,5 +123,10 @@ class CwScreenObserverBase(ScreenObserver, Generic[_TObs]):
         return None
 
     def extras_of(self, obs: _TObs) -> dict:
-        """把观察载体里的读数拼成给 agent 看的结果。"""
+        """把观察载体里的读数拼成给 agent 看的结果。
+
+        只返回这个画面识别范围里的键。读数函数交给 bot 的值可以带默认值;这里按「读到了没有」的标记给:
+        这一帧没读到的键给 ``None``,不拿默认值、上一次的值、估出来的值、对局状态里的值来填
+        (规则出处 ``docs/develop/sr_od/backend/architecture.md``「画面观察器」一节)。
+        """
         raise NotImplementedError
