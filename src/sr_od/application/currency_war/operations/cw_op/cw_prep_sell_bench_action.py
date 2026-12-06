@@ -24,6 +24,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_slot,
     slot_int,
 )
 from sr_od.application.currency_war.prep_actions import (
@@ -51,6 +53,8 @@ def _reject_caller_fixable(ctx: SrContext, action: CwActionSellBenchParam,
         raise ValueError(
             f'CwActionSellBenchParam slot={slot} 越界'
             f'(1-{len(pts)};画面档={screen_name})')
+    reject_unknown_slot(game_state_from_ctx(ctx), 'bench', slot,
+                        force=bool(getattr(action, 'force_unknown', False)))
 
 
 class CwActionSellBenchOp(CwOperation):
@@ -65,7 +69,10 @@ class CwActionSellBenchOp(CwOperation):
     :param param: ``CwActionSellBenchParam``,可传字典 ``{'slot': 3}``;``slot`` = 备战栏物理
         槽位,取值 1 到 9,越界时报错、零拖拽。``expect``(可省)= 提案时该槽的角色名,bot 路径
         的过期提案防线(直接调用不用传);``income`` / ``reason`` / ``convert_reason``(可省)
-        只进记录。"""
+        只进记录。目标格是未知格(对局状态里 ``kind='unknown'``)时,构造 op 就被拒绝,报错里
+        写着「是未知格」;换一个格子,或等下一帧认出来再调。自己看过画面、确定这一格是什么的,
+        参数里带 ``force_unknown=True`` 就照常执行、照常记账;卖出收入这类要知道角色是谁才记得上
+        的账不记,以之后一次读屏为准,哪几笔没记写在运行结果的状态文案里。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False
@@ -122,6 +129,7 @@ class CwActionSellBenchOp(CwOperation):
             # 拒单 = 拖拽已发生但账未落;禁补拖(补拖会双卖)。
             # 处置:重读板面按新状态重派。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
+        detail = forced_unknown_status(action, detail, outcome.reason)
         log.info(f'[cw][sell_bench] {detail}')
         note_two_screen_receipt(self, action, self.env, gs, detail=detail)
         return self.round_success(detail)

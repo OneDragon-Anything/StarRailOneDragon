@@ -27,6 +27,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_slot,
     slot_int,
 )
 from sr_od.application.currency_war.prep_actions import row_area_centers
@@ -51,6 +53,8 @@ def _reject_caller_fixable(ctx: SrContext, action: CwActionOpenBookcardParam) ->
         raise ValueError(
             f'CwActionOpenBookcardParam slot={slot} 越界'
             f'(1-{len(pts)};画面档={SCREEN_NAME})')
+    reject_unknown_slot(game_state_from_ctx(ctx), 'bench', slot,
+                        force=bool(getattr(action, 'force_unknown', False)))
 
 
 class CwActionOpenBookcardOp(CwOperation):
@@ -63,7 +67,11 @@ class CwActionOpenBookcardOp(CwOperation):
 
     :param param: ``CwActionOpenBookcardParam``,可传字典 ``{'slot': 1}``;``slot`` = 书册卡所在
         的备战栏物理槽位,取值 1 到 9,越界时报错、零点击;取自最近一次读屏回执里备战栏清单
-        (``bench.slots`` 中 kind='bookcard' 槽的 ``slot`` 字段),传错槽时点了不会开卡。"""
+        (``bench.slots`` 中 kind='bookcard' 槽的 ``slot`` 字段),传错槽时点了不会开卡。
+        目标格是未知格(对局状态里 ``kind='unknown'``)时,构造 op 就被拒绝,报错里写着
+        「是未知格」;换一个格子,或等下一帧认出来再调。自己看过画面、确定这一格是什么的,
+        参数里带 ``force_unknown=True`` 就照常执行、照常记账;卖出收入这类要知道角色是谁才记得上
+        的账不记,以之后一次读屏为准,哪几笔没记写在运行结果的状态文案里。"""
 
     #: 终结动作(专家邀请函弹窗在场 = 新事实,返回主循环重新分发选卡)。
     terminal = True
@@ -114,6 +122,7 @@ class CwActionOpenBookcardOp(CwOperation):
             # 拒单 = 点击已发生但腾位账未落;禁补点(补点会重复开卡)。
             # 处置:重读板面按新状态重派。
             detail += f'；记账拒单:{outcome.reason}(点击已发生,账未落)'
+        detail = forced_unknown_status(action, detail, outcome.reason)
         log.info(f'[cw][bookcard] {detail}')
         note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail, data=world_decl)

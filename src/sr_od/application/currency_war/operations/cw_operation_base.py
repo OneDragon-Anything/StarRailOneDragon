@@ -18,6 +18,11 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.base.screen.screen_utils import is_target_screen
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel import cw_obs_core
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    GameState,
+    bench_slot_is_unknown,
+    unit_is_unknown,
+)
 from sr_od.application.currency_war.kernel.cw_vocab import Action
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
@@ -45,6 +50,48 @@ def slot_int(value: object, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, numbers.Integral):
         raise ValueError(f'槽位号必须是整数:{name}={value!r}')
     return int(value)
+
+
+def reject_unknown_slot(gs: GameState | None, domain: str, slot: int,
+                        force: bool = False) -> None:
+    """动作的目标格子是未知格(有东西但认不出)时抛 ValueError;对局状态没就绪时不报,留给 run。
+    force(= 强制执行参数 force_unknown)为真时不报:调用方自己看过画面、确认过这一格是什么。
+    域的名字、槽位号是整数、槽位在范围内,由调用方自己的构造期检查先查,这里不重复查。
+    [索引定义] domain ∈ bench / front / back;slot = 该域 1 基物理槽号,取值时机 = 构造 op 那一刻现读对局状态。
+    规则出处 flow/action-op.md「带强制参数的拒绝」。"""
+    if gs is None or force:
+        return
+    name = {'bench': '备战席', 'front': '前排', 'back': '后排'}[domain]
+    if domain == 'bench':
+        slots = gs.bench.value.slots if gs.bench.value is not None else []
+        is_unknown = 1 <= slot <= len(slots) and bench_slot_is_unknown(slots[slot - 1])
+    else:
+        row = (gs.deployed.value.front_slots if domain == 'front'
+               else gs.deployed.value.back_slots) if gs.deployed.value is not None else []
+        is_unknown = 1 <= slot <= len(row) and unit_is_unknown(row[slot - 1])
+    if is_unknown:
+        raise ValueError(f'{name}第 {slot} 格是未知格(有东西但认不出),'
+                         f'不能对它做动作;换一个格子,或等下一帧认出来再试;'
+                         f'自己看过画面、确定这一格是什么的,可以带 force_unknown=True 重调')
+
+
+def forced_unknown_status(action: object, detail: str, reason: str = '') -> str:
+    """带强制执行参数 ``force_unknown`` 的动作 op 的状态文案:以「强制执行(目标是未知格);」开头,
+    后面接动作摘要;记账函数交回的 ``reason`` 里有没记的账(``forced_unknown:`` 开头的那几笔)就接在末尾。
+    没带强制执行参数时原样交回 ``detail``(bot 路径的状态文案不变)。
+
+    :param action: 动作参数对象;没有参数类的 op 传它自己(读得到 ``force_unknown`` 属性就行)。
+    :param detail: 动作摘要,原来写进状态文案的那一句。
+    :param reason: 记账函数交回的 ``reason``;不记账的动作不传。
+    """
+    if not bool(getattr(action, 'force_unknown', False)):
+        return detail
+    skipped = [p for p in str(reason or '').split(';')
+               if p.startswith('forced_unknown:')]
+    text = f'强制执行(目标是未知格);{detail}'
+    if skipped:
+        text += f';没记的账:{";".join(skipped)}(以下一次读屏为准)'
+    return text
 
 
 class CwOperation(SrOperation):

@@ -30,6 +30,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_slot,
     slot_int,
 )
 from sr_od.application.currency_war.prep_actions import (
@@ -76,6 +78,8 @@ def _reject_caller_fixable(ctx: SrContext, action: CwActionWearEquipParam) -> No
             f'CwActionWearEquipParam slot={slot} '
             f'越界(1-{len(pts)};row={action.row} '
             f'back_slot_count={back_slot_count})')
+    reject_unknown_slot(game_state_from_ctx(ctx), action.row, slot,
+                        force=bool(getattr(action, 'force_unknown', False)))
 
 
 class CwActionWearEquipOp(CwOperation):
@@ -93,6 +97,10 @@ class CwActionWearEquipOp(CwOperation):
         ``back_slot_count``(可省)= 后排格数 6 到 9,穿给后排角色时才用,不传时取对局状态里
         后排格数的读数,没有读数时带原因失败;``item_name`` / ``char_name``(可省)只进日志。
         拖一次装备栏会重排,旧坐标随之失效:连穿多件时每穿一件前重新读屏取新坐标。
+        目标格是未知格(对局状态里 ``unit`` 的 ``char_id`` 是空字符串)时,构造 op 就被拒绝,
+        报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。自己看过画面、确定这一格是
+        什么的,参数里带 ``force_unknown=True`` 就照常执行、照常记账;卖出收入这类要知道角色是谁
+        才记得上的账不记,以之后一次读屏为准,哪几笔没记写在运行结果的状态文案里。
     :param env: 备战域执行环境(代码内组装传入;直接调用时不传)。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
@@ -163,6 +171,7 @@ class CwActionWearEquipOp(CwOperation):
             # 记账拒单如实进 round detail;机械成功语义不变(拖拽确实已发生),
             # 不分支重试、不读屏验证。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
+        detail = forced_unknown_status(action, detail, outcome.reason)
         log.info(f'[cw][wear] {detail}')
         note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail)

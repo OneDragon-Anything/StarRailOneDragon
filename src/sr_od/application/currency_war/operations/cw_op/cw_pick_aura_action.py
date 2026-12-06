@@ -38,6 +38,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_slot,
     slot_int,
 )
 from sr_od.application.currency_war.prep_actions import (
@@ -82,6 +84,8 @@ def _reject_caller_fixable(ctx: SrContext, action: CwActionPickAuraParam) -> Non
     if slot > len(pts):
         raise ValueError(
             f'CwActionPickAuraParam {action.row} 槽 {action.slot} 越界(该排 {len(pts)} 格)')
+    reject_unknown_slot(gs, action.row, slot,
+                        force=bool(getattr(action, 'force_unknown', False)))
 
 
 class CwActionPickAura(CwOperation):
@@ -99,7 +103,10 @@ class CwActionPickAura(CwOperation):
     :param ctx: 框架上下文(MCP 反射协议字段)。
     :param param: 选哪张光环卡、给哪个角色(字段见 CwActionPickAuraParam)。光环名单缺席时
         失败并带原因(先 analyze_screen 读一次本画面再调);卡位 / 排 / 槽位越界时报错并带原因,
-        零点击。"""
+        零点击。目标格是未知格(对局状态里 ``unit`` 的 ``char_id`` 是空字符串)时,构造 op 就被
+        拒绝,报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。自己看过画面、确定这一格
+        是什么的,参数里带 ``force_unknown=True`` 就照常执行、照常记账;卖出收入这类要知道角色是
+        谁才记得上的账不记,以之后一次读屏为准,哪几笔没记写在运行结果的状态文案里。"""
 
     #: 非终结动作(本 op 由画面 op 或 agent 直接调,不经备战决策环)。
     terminal = False
@@ -179,6 +186,7 @@ class CwActionPickAura(CwOperation):
         side = '左卡' if choice[0] == 1 else '右卡'
         detail = (f'{side}光环「{aura_name}」给{"前排" if action.row == ROW_FRONT else "后台"}'
                   f'槽 {choice[2]}(确认已点,发出即记账)')
+        detail = forced_unknown_status(action, detail)
         log.info('[cw-aura] %s', detail)
         note_receipt(self, action, detail=detail, screen=AURA_SELECT_SCREEN,
                      extra={'choice': choice, 'prev': prev})

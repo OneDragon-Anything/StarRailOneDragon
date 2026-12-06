@@ -29,6 +29,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_slot,
     slot_int,
 )
 from sr_od.application.currency_war.prep_actions import (
@@ -122,15 +124,16 @@ def _reject_caller_fixable(ctx: SrContext, action: CwActionMoveUnitParam) -> Non
             suffix = f';back_slot_count={back_slot_count}' if domain == 'back' else ''
             raise ValueError(
                 f'CwActionMoveUnitParam {domain} slot={slot} 越界(1-{len(pts)}{suffix})')
-    if action.force:
-        return
     gs = game_state_from_ctx(ctx)
-    if gs is None:
-        return
-    # 站位闸门管的是参数合法性,不是许可(许可归策略侧);越限拖动要显式传 force=True。
-    violation = _check_position_violation(gs, action)
-    if violation is not None:
-        raise ValueError(f'CwActionMoveUnitParam {violation}')
+    if not action.force and gs is not None:
+        # 站位闸门管的是参数合法性,不是许可(许可归策略侧);越限拖动要显式传 force=True。
+        violation = _check_position_violation(gs, action)
+        if violation is not None:
+            raise ValueError(f'CwActionMoveUnitParam {violation}')
+    force_unknown = bool(getattr(action, 'force_unknown', False))
+    for domain, slot in ((action.src_domain, int(action.src_slot)),
+                         (action.dst_domain, int(action.dst_slot))):
+        reject_unknown_slot(gs, domain, slot, force=force_unknown)
 
 
 class CwActionMoveUnitOp(CwOperation):
@@ -148,7 +151,12 @@ class CwActionMoveUnitOp(CwOperation):
         后排时才用,不传时取对局状态里后排格数的读数,没有读数时带原因失败。``force``
         (可省,缺省 False):角色有只能站前排或只能站后排的站位限制,拖到另一排时报错、
         零拖拽;要强行跨排拖动必须传 True。``expect``(可省)= 提案时源槽的角色名,bot 路径的
-        过期提案防线(直接调用不用传);``reason`` 只进记录。
+        过期提案防线(直接调用不用传);``reason`` 只进记录。起点或终点是未知格(对局状态里
+        ``kind='unknown'``,或 ``unit`` 的 ``char_id`` 是空字符串;从场上拖到场上、终点是未知格
+        的也算)时,构造 op 就被拒绝,报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。
+        自己看过画面、确定这一格是什么的,参数里带 ``force_unknown=True`` 就照常执行、照常记账;
+        卖出收入这类要知道角色是谁才记得上的账不记,以之后一次读屏为准,哪几笔没记写在运行结果
+        的状态文案里。
     :param env: 备战域执行环境(代码内组装传入;直接调用时不传)。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
@@ -205,6 +213,7 @@ class CwActionMoveUnitOp(CwOperation):
         if not outcome.applied:
             # 记账拒单如实进 round detail(拖拽确实已发生,机械成功语义不变);不分支重试、不读屏验证
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
+        detail = forced_unknown_status(action, detail, outcome.reason)
         log.info(f'[cw][move] {detail}')
         note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail)

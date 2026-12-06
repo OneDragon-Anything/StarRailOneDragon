@@ -45,6 +45,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_slot,
     slot_int,
 )
 from sr_od.application.currency_war.prep_actions import (
@@ -111,6 +113,8 @@ def _reject_caller_fixable(ctx: SrContext, action: CwToolUseAction) -> None:
             f'{type(action).__name__} slot={slot} '
             f'越界(1-{len(pts)};row={action.row} '
             f'back_slot_count={back_slot_count})')
+    reject_unknown_slot(game_state_from_ctx(ctx), action.row, slot,
+                        force=bool(getattr(action, 'force_unknown', False)))
 
 
 class CwActionToolUseOp(CwOperation):
@@ -140,6 +144,11 @@ class CwActionToolUseOp(CwOperation):
         ``back_slot_count``(6 到 9;不传时取对局状态里后排格数的读数,没有读数时带原因
         失败)。``item_name`` / ``char_name``(可省)只进日志。
         拖一次装备栏会重排,旧坐标随之失效:连用多件时每用一件前重新读屏取新坐标。
+        拖到角色上时,目标格是未知格(对局状态里 ``unit`` 的 ``char_id`` 是空字符串)的话,
+        构造 op 就被拒绝,报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。自己看过
+        画面、确定这一格是什么的,参数里带 ``force_unknown=True`` 就照常执行、照常记账;卖出
+        收入这类要知道角色是谁才记得上的账不记(投影仪的复制角色算不出,整笔不记),以之后
+        一次读屏为准,哪几笔没记写在运行结果的状态文案里。
         ``run_operation`` 传字典示例(冶金炉拖到装备)::
 
             args={"param": {"__type__": "CwActionFurnaceUseParam",
@@ -249,6 +258,7 @@ class CwActionToolUseOp(CwOperation):
             # 记账拒单如实进 round detail;机械成功语义不变(拖拽确实已发生),
             # 不分支重试、不读屏验证。
             detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
+        detail = forced_unknown_status(action, detail, outcome.reason)
         log.info(f'[cw][tool] {detail}')
         note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
         return self.round_success(detail)
