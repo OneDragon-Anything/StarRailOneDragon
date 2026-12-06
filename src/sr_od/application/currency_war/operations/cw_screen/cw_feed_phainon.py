@@ -12,10 +12,14 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     game_state_from_ctx,
     observed_back_slot_count,
 )
-from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
+from sr_od.application.currency_war.operations.cw_operation_base import (
+    CwOperation,
+    slot_int,
+)
 from sr_od.application.currency_war.prep_actions import (
     domain_slot_point,
     drag_char_guarded,
+    row_area_centers,
 )
 from sr_od.context.sr_context import SrContext
 
@@ -27,6 +31,46 @@ DEFAULT_HOVER_SECONDS: float = 5.0
 MAX_HOVER_SECONDS: float = 30.0
 #: 松手后的固定等待(秒):转化动画约 1 秒。
 FEED_POST_WAIT_S: float = 1.0
+
+
+def _reject_caller_fixable(ctx: SrContext, src_domain: str, src_slot: int,
+                           dst_domain: str, dst_slot: int, hover_seconds: float,
+                           back_slot_count: int | None) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。
+    [索引定义] src_slot / dst_slot = 各自那一域的 1 基物理槽号(备战席 / 前排 / 后排);
+    back_slot_count = 后排格数(布局档 6-9),起点或终点在后排时才取。"""
+    if src_domain not in ('front', 'back', 'bench'):
+        raise ValueError(
+            f'CwFeedPhainon src_domain={src_domain!r} 非法(front/back/bench)')
+    if dst_domain not in ('front', 'back'):
+        raise ValueError(
+            f'CwFeedPhainon dst_domain={dst_domain!r} 非法(front/back):'
+            '白厄要站在上阵的前排或后排')
+    if not (isfinite(hover_seconds) and 0 < hover_seconds <= MAX_HOVER_SECONDS):
+        raise ValueError(
+            f'hover_seconds 须大于 0 且不超过 {MAX_HOVER_SECONDS}(秒),得到 {hover_seconds!r}')
+    from sr_od.application.currency_war.obs.cw_back_layout import _layout_prefixes
+    prefixes: dict[str, str] = {'bench': '备战栏', 'front': '前排'}
+    if 'back' in (src_domain, dst_domain):
+        if back_slot_count is None:
+            gs = game_state_from_ctx(ctx)
+            back_slot_count = observed_back_slot_count(gs) if gs is not None else None
+            if back_slot_count is None:
+                return
+        else:
+            back_slot_count = slot_int(back_slot_count, 'back_slot_count')
+        if back_slot_count not in _layout_prefixes():
+            raise ValueError(
+                f'CwFeedPhainon back_slot_count={back_slot_count} '
+                f'域外(6-9,布局档键域)')
+        prefixes['back'] = _layout_prefixes()[back_slot_count]
+    for domain, name, slot in ((src_domain, 'src_slot', slot_int(src_slot, 'src_slot')),
+                               (dst_domain, 'dst_slot', slot_int(dst_slot, 'dst_slot'))):
+        pts = row_area_centers(ctx, prefixes[domain])
+        if pts and not 1 <= slot <= len(pts):
+            suffix = (f';back_slot_count={back_slot_count}' if domain == 'back' else '')
+            raise ValueError(
+                f'CwFeedPhainon {domain} {name}={slot} 越界(1-{len(pts)}{suffix})')
 
 
 class CwFeedPhainon(CwOperation):
@@ -41,25 +85,28 @@ class CwFeedPhainon(CwOperation):
       后排任一处拖,拖到白厄卡片中心即可;
     - 本 op 不记账、不写回执:调用前先 analyze_screen 认出画面并看清槽位,调用后再读屏对账。
 
-    :param src_domain: 被拖角色所在的位置域:'bench' 备战席 / 'front' 前排 / 'back' 后排;别的值报错、零拖拽。
+    :param src_domain: 被拖角色所在的位置域:'bench' 备战席 / 'front' 前排 / 'back' 后排;别的值构造 op
+        时报错、零拖拽。
     :param src_slot: 被拖角色在该域的物理槽位,1 基(备战席 1 到 9,前排 1 到 4,后排 1 到后排格数);
-        越界报错、零拖拽。
-    :param dst_domain: 白厄所在的排:'front' 前排 / 'back' 后排;别的值报错、零拖拽。
-    :param dst_slot: 白厄在该排的物理槽位,1 基(前排 1 到 4,后排 1 到后排格数);越界报错、零拖拽。
-    :param hover_seconds: 鼠标停在白厄卡片上多久再松手(秒),缺省 5.0;取值范围 0 到 30 之间(不含 0、含 30)。
+        越界或不是整数时构造 op 报错、零拖拽。
+    :param dst_domain: 白厄所在的排:'front' 前排 / 'back' 后排(白厄要站在上阵的前排或后排);别的值
+        构造 op 时报错、零拖拽。
+    :param dst_slot: 白厄在该排的物理槽位,1 基(前排 1 到 4,后排 1 到后排格数);越界或不是整数时
+        构造 op 报错、零拖拽。
+    :param hover_seconds: 鼠标停在白厄卡片上多久再松手(秒),缺省 5.0;取值范围 0 到 30 之间(不含 0、含 30),
+        范围外的值构造 op 时报错。
     :param back_slot_count: 后排格数 6 到 9,被拖角色在后排或白厄在后排时才用;不传时取对局状态里
-        后排格数的读数,没有读数时带原因失败、零拖拽。
+        后排格数的读数,没有读数时带原因失败、零拖拽;传了 6 到 9 以外的值构造 op 时报错。
     """
 
     def __init__(self, ctx: SrContext, src_domain: str, src_slot: int,
                  dst_domain: str, dst_slot: int,
                  hover_seconds: float = DEFAULT_HOVER_SECONDS,
                  back_slot_count: int | None = None):
+        _reject_caller_fixable(ctx, src_domain, src_slot, dst_domain, dst_slot,
+                               hover_seconds, back_slot_count)
         CwOperation.__init__(self, ctx, op_name='拖角色给白厄',
                              need_check_game_win=False)
-        if not (isfinite(hover_seconds) and 0 < hover_seconds <= MAX_HOVER_SECONDS):
-            raise ValueError(
-                f'hover_seconds 须大于 0 且不超过 {MAX_HOVER_SECONDS}(秒),得到 {hover_seconds!r}')
         self.src_domain: str = src_domain
         self.src_slot: int = src_slot
         self.dst_domain: str = dst_domain
@@ -69,16 +116,15 @@ class CwFeedPhainon(CwOperation):
 
     @operation_node(name='拖角色给白厄', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """入口认画面 → 两张卡片的中心按槽位号从画面档取(零截图找卡)→ 角色拖拽原语(到位定住)→ 固定等待。"""
+        """入口认画面 → 两张卡片的中心按槽位号从画面档取(零截图找卡)→ 角色拖拽原语(到位定住)→ 固定等待。
+        参数不合法在构造 op 时拒绝;画面档缺 area(点表为空)时,取点函数 ``domain_slot_point`` 在节点里
+        抛「越界」的 AssertionError,零拖拽。
+        """
         screen = self.last_screenshot
         name = self.check_and_update_current_screen(
             screen, screen_name_list=list(_ENTRY_SCREENS))
         if name not in _ENTRY_SCREENS:
             return self.round_fail(status=f'不在备战画面(识别={name!r}),零拖拽')
-        if self.dst_domain not in ('front', 'back'):
-            raise AssertionError(
-                f'CwFeedPhainon dst_domain={self.dst_domain!r} 非法(front/back):'
-                '白厄要站在上阵的前排或后排')
         back_slot_count = self.back_slot_count
         if 'back' in (self.src_domain, self.dst_domain) and back_slot_count is None:
             gs = game_state_from_ctx(self.ctx)
