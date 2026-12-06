@@ -30,7 +30,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickInvestOp`(`CwActionPickInvestEnvParam`,投资两屏拆类后两行同指一 op) | 注册表工厂 `action_op_for(decision, ctx)`,两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界或坐标元素非法 = 守卫断言,都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `invest_env_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心(胶囊形按钮,微距拖拽点),不截图不找钮 | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_env_param` → `gain_invest_env` 整链(active_env 注册 + portal 登记 + 环境赠卡入席;reason=`gain_chain_applied`,见 §6)——不分步、不等落地证据;随后自己写回执(`detail` = `slot=N name=…`) | **是(访问终结)**:动作 op 交回成功后 `round_success` 结束本次访问,交回失败以 `round_fail` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
+| `CwActionPickInvestOp`(`CwActionPickInvestEnvParam`,投资两屏拆类后两行同指一 op) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`(坐标元素非法仍是守卫断言),都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `invest_env_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心(胶囊形按钮,微距拖拽点),不截图不找钮 | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_env_param` → `gain_invest_env` 整链(active_env 注册 + portal 登记 + 环境赠卡入席;reason=`gain_chain_applied`,见 §6)——不分步、不等落地证据;随后自己写回执(`detail` = `slot=N name=…`) | **是(访问终结)**:动作 op 交回成功后 `round_success` 结束本次访问,交回失败以 `round_fail` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
 | 整组重掷刷新(无注册表动作 op;`CwActionRefreshInvestCardsParam` 仅策略建议载体) | 画面 op 内置动作(`_decide_and_act` 刷新终结分支:「剩余次数」文本锚定偏移 `safe_click`) | 无自上报(计数读数只作零效果保留证据,缺陷分键 `invest_env.refresh_no_effect`) | **是(访问终结)**:点击 + 动画窗 + 保留证据重读后 `round_success` 即结束本次访问;外循环重进 = 入口重建 |
 
 单决策体 `_decide_and_act`(零参,输入 = 观察轮 obs 载体):

@@ -21,7 +21,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickBoxCardOp`(`CwActionPickBoxCardParam`,点卡即选注册行) | 注册表工厂 `action_op_for(decision, ctx)`,两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界或坐标元素非法 = 守卫断言,都零点击零回执;点击坐标 = 状态容器坐标伴随域 `box_card_names_xy[slot - 1]`(观察期按 OCR x 中心 + 卡身 y 常量 290 解出上报) | 自上报 `report_action_pick_box_card_param`(选卡即离席清槽:消费 box_card 登记槽 logic 清被点开槽;溢出告警在场实机口径不写让实读承接),随后自己写回执(`detail` = `slot=N name=…`) | **是(选卡即终结)**:点卡选中即确认(单步,无确认钮),动作 op 动画等待后旁路回传;画面 op 派发后 `round_success`(wait=`_OVERLAY_ANIM_WAIT_S`)即结束本次访问(动作 op 类属性 `terminal=False` 为执行模型标记,结束本次访问语义住画面 op) |
+| `CwActionPickBoxCardOp`(`CwActionPickBoxCardParam`,点卡即选注册行) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`(坐标元素非法仍是守卫断言),都零点击零回执;点击坐标 = 状态容器坐标伴随域 `box_card_names_xy[slot - 1]`(观察期按 OCR x 中心 + 卡身 y 常量 290 解出上报) | 自上报 `report_action_pick_box_card_param`(选卡即离席清槽:消费 box_card 登记槽 logic 清被点开槽;溢出告警在场实机口径不写让实读承接),随后自己写回执(`detail` = `slot=N name=…`) | **是(选卡即终结)**:点卡选中即确认(单步,无确认钮),动作 op 动画等待后旁路回传;画面 op 派发后 `round_success`(wait=`_OVERLAY_ANIM_WAIT_S`)即结束本次访问(动作 op 类属性 `terminal=False` 为执行模型标记,结束本次访问语义住画面 op) |
 
 ```
 names = 观察轮 obs 载体(标准注册名,经装备注册表两段转换标准化)

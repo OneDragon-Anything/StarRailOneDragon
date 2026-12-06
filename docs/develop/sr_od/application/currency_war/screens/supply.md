@@ -31,7 +31,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickSupplyOp`(`CwActionPickSupplyParam`) | 注册表工厂 `action_op_for(decision, ctx)`,两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 守卫断言,都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `supply_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心,不截图不找钮(sim 局点击段跳过,确认步按已发出簿记);角色名、装备名由上报函数按 `slot` 读状态容器 `supply` 名单自取,画面 op 不往参数里填 | **即时单相自上报** `report_action_pick_supply_param`(确认点击后一口写角色单位部分 `grant_bench_unit_cascade` + 装备部分 0..n 件 owned 规范名 + 获得后果链 `apply_equip_acquire_consequence`,主件 → 附加件画面 y 序;内容全未知 = 查来源保留证据禁猜,零装备名读数列 = 装备域零写保留证据不发缺陷,名未解析件逐件查来源保留证据)+ 选卡确认零推进(补给节点推进归出战动作 `report_node_advance(supply_finish)`,2026-10-29 流程模型对齐,判定语义 = kernel `report_node_advance` 注释);随后自己写回执(确认点击已发 = `reason=''`,sim 受理恒 `reason=''`;`detail` = `slot=N char=… item=…`;契约单一源 = `cw_game_state.note_action_receipt` docstring) | **是(发出即终结)**:点击发出后即结束本次访问,round_success 终结返回主循环;动作 op 交回失败以 `round_fail` 结束本次访问;确认未生效由外循环重识别重派 |
+| `CwActionPickSupplyOp`(`CwActionPickSupplyParam`) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`,都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `supply_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心,不截图不找钮(sim 局点击段跳过,确认步按已发出簿记);角色名、装备名由上报函数按 `slot` 读状态容器 `supply` 名单自取,画面 op 不往参数里填 | **即时单相自上报** `report_action_pick_supply_param`(确认点击后一口写角色单位部分 `grant_bench_unit_cascade` + 装备部分 0..n 件 owned 规范名 + 获得后果链 `apply_equip_acquire_consequence`,主件 → 附加件画面 y 序;内容全未知 = 查来源保留证据禁猜,零装备名读数列 = 装备域零写保留证据不发缺陷,名未解析件逐件查来源保留证据)+ 选卡确认零推进(补给节点推进归出战动作 `report_node_advance(supply_finish)`,2026-10-29 流程模型对齐,判定语义 = kernel `report_node_advance` 注释);随后自己写回执(确认点击已发 = `reason=''`,sim 受理恒 `reason=''`;`detail` = `slot=N char=… item=…`;契约单一源 = `cw_game_state.note_action_receipt` docstring) | **是(发出即终结)**:点击发出后即结束本次访问,round_success 终结返回主循环;动作 op 交回失败以 `round_fail` 结束本次访问;确认未生效由外循环重识别重派 |
 | 刷新重掷(无注册表动作 op;`CwActionRefreshSupplyParam` 仅策略建议载体) | 画面 op 内置动作(内置动作 = 画面 op 内部代码直接执行的固定动作,不经动作注册表派发;对照闸全式 = 状态容器 `supply_refresh_left` 读数 ≥1 ∧ 识别标志分量(实机 = 刷新文本识别标志 `_refresh_point` 在位,识别标志缺并入拒绝面防机械点击 None;sim = 无识别标志分量恒过)。两态执行:实机 = 文本识别标志位 + `mouse_move`+`click`(`_REFRESH_BTN_DX` 固定偏移) + 2s 固定等待;sim = 「文本-剩余次数」area 端口点击(基类 sim 改道 `click_answer` → 后端 `_supply_refresh`:剩余闸内嵌再验 + left−1 + 选项重掷落状态容器)) | 无自上报(刷新 = 结束本次访问,新装备面由外循环重进后的入口观察现读承载;不接动作回执——刷新 = 画面 op 执行的终结动作,非动作 op) | **是(终结)**:点钮 + 2s 动画窗后 round_success 结束本次访问(sim area 点击后同为终结交回);判据侧次数闸内嵌 decide(仅剩余 ≥1 才可能返刷新建议);建议刷但对照闸拒绝 → 重调一次(纯函数同输入同输出仍建议刷)→ 两态防线:实机 `round_fail` 交回(计入外循环重派上限)/ sim 零点击终结交回 |
 
 决策动作 node 单动作体 `_do_action`(零参:决策输入与门槛 = obs 载体 `self._obs.options`):
@@ -51,7 +51,7 @@ pick = match.strategy.decide_supply()(零参;候选读状态容器 supply 槽)
      (消息含策略器原值 repr 留证);守卫② pick.slot 越界 → AssertionError 禁钳位(拦在派发前)
      → chosen_supply 确认即写(点击链发出前单点直写,数据源 = obs 载体 options[pick.slot - 1]:
        (角色, 装备名列表) 2 元组,OCR 原文 y 序,不带钻字段;空候选/刷新轮不写 = 真选守卫)
-     → 派发 action_op_for(pick, self.ctx).execute()(两参构造;机械链在动作 op 内):
+     → 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一;两参构造;机械链在动作 op 内):
        实机点卡坐标 = 状态容器坐标伴随域 supply_opts_xy[slot - 1](卡身点击点,点卡身不开对话直接选中)
        / sim 点击段跳过(状态副本(GameState)反应由上报声明链驱动)
        → safe_click 点卡 → 0.6s → 画面档「按钮-确认」中心 safe_click(固定坐标,不截图
