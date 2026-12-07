@@ -1608,12 +1608,14 @@ def _anchor_hit_full_ocr(full_ocr, area) -> bool:
 
 
 def read_shop_cards(ctx: SrContext, screen: MatLike,
-                    full_ocr: list | None = None
+                    full_ocr: list | None = None,
+                    *, badge_costs: dict[int, int | None] | None = None,
                     ) -> list[ShopSlot] | None:
     """SIFT 商店牌行 → 定长 5 槽三态数组(ShopSlot);返回 None = 店未开(收起识别标志 miss,调用方漏斗不写 payload)。买光 = [empty×5] 是合法真值,unknown = 应为内容但识别失败(决策一律跳过)。
     逐槽判定:rect 缺失 = unknown(建档漂移);亮度均值 <50 = empty(确定性占位带,实测真卡 min 67.4 vs 空槽 19.5);50-60 灰带先查「试用」标签(命中 = 试用卡放行 SIFT 标 trial=True,无标签 = unknown 灰带不猜);≥60 进 SIFT:命中 = content,miss = unknown。
     终判稳定门:全 empty 或含 unknown 的判定成立前 0.8s 后重读一次,两帧逐槽一致才接受,不一致 = 过渡帧以第二次为准(上限一次,不构成等待环);离线帧不睡,重读经 _reread_frame(非实时帧返 None → 收起标志重判返 None、其余保首读)。
     faction 语义:'?'= 未知(name 空/不在注册表);''= 已知无阵营(白厄类)。返回的牌面是该图自己的,不是当前画面。
+    调用方给了 `badge_costs` 字典,每一槽费用徽章的读数会另记进去(没读到记 None),给 agent 拼读数用。
     """
     templates = ensure_portrait_templates(ctx)
     _si = ctx.screen_loader.get_screen(SHOP_SCREEN_NAME)
@@ -1655,6 +1657,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
     def _read_once(scr: MatLike) -> list[ShopSlot]:
         # 当前费用档来自状态容器(银狼 LV.999 升费后商店费用除数):局外/无对局 = None,
         # 调用点回退注册表起始费;费用档读口 = cw_economy.effective_cost。
+        # 这是 bot 那份费用的算法;给 agent 的费用只看徽章读数,不看费用档。
         _gs = game_state_from_ctx(ctx)
         out: list[ShopSlot] = []
         for i in range(1, 6):
@@ -1684,6 +1687,8 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             if avatar_id is None:
                 if _aha_mask_hit_in_crop(crop):
                     _badge = read_shop_card_cost(ctx, scr, i)
+                    if badge_costs is not None:
+                        badge_costs[i] = _badge
                     if _badge is not None:
                         _cost, _star, _cost_src = _badge, 1, 'badge'
                     else:
@@ -1705,6 +1710,8 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                     continue
                 if _special_crest_hit_in_crop(crop):
                     _badge = read_shop_card_cost(ctx, scr, i)
+                    if badge_costs is not None:
+                        badge_costs[i] = _badge
                     # 特殊效果卡无注册表售价可兜底(与装备卡同),失读如实记 0。
                     _cost, _star, _cost_src = ((_badge, 1, 'badge')
                                                if _badge is not None
@@ -1727,6 +1734,8 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             name = resolve_char_name(avatar_id) if avatar_id else ''
             ch = get_char(name) if name else None
             _badge = read_shop_card_cost(ctx, scr, i)
+            if badge_costs is not None:
+                badge_costs[i] = _badge
             if ch is not None:
                 _base = effective_cost(_gs, name) if _gs is not None else ch.cost
                 cost, star, cost_src = resolve_cost_star(_badge, _base)
@@ -1903,10 +1912,13 @@ class GameStateReadReceipt:
     levelup_cost: int | None = None
     refresh_probs: dict[int, float] | None = None
     refresh_btn: ShopRefreshButton | None = None
-    #: 下面两项只给 agent 的读数用,bot 不读。phase_readable = 位面和轮次是这一帧读到、并且被采信了的;
+    #: 下面三项只给 agent 的读数用,bot 不读。phase_readable = 位面和轮次是这一帧读到、并且被采信了的;
     #: streak_on_screen = 这一帧「文本-连胜数」那一块读到的数字(不带正负号);没读到、或者这个阶段不读 = None。
+    #: shop_badges = 本帧读牌那一步每一槽费用徽章的读数(槽号 1..5 → 徽章上的数,徽章没读到是 None);
+    #: 这一帧没读商店牌 = None。
     phase_readable: bool = False
     streak_on_screen: int | None = None
+    shop_badges: dict[int, int | None] | None = None
 
 
 # ===== 账实金对账生产者 =====
@@ -2104,7 +2116,8 @@ def read_game_state(ctx: SrContext, screen: MatLike,
         # 全帧 OCR 一次,识别标志位匹配与牌面判定同源。
     _full_ocr = (ctx.ocr_service.get_ocr_result_list(image=screen)
                  if _w('shop_cards') else None)
-    shop_val = (read_shop_cards(ctx, screen, full_ocr=_full_ocr)
+    _shop_badges: dict[int, int | None] = {}
+    shop_val = (read_shop_cards(ctx, screen, full_ocr=_full_ocr, badge_costs=_shop_badges)
                 if _w('shop_cards') else None)
     # 概率条只印在开店面板,prep_clean/battle 等 spec 无的阶段读出恒 None,直接跳过
     refresh_probs_val = read_refresh_probs(ctx, screen) if _w('refresh_probs') else None
@@ -2295,6 +2308,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
         node_type=node_type, board=dict(board_val or {}),
         shop=list(shop_val or []),
         streak=streak_val, streak_on_screen=_prep_streak,
+        shop_badges=(_shop_badges if _w('shop_cards') else None),
         deploy_count=_paddle_x, deploy_cap=deploy_cap,
         xp_progress=xp_progress, levelup_cost=level_up_cost,
         refresh_probs=refresh_probs_val, refresh_btn=refresh_btn)
