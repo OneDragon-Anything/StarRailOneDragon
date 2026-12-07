@@ -13,8 +13,8 @@ import cv2
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils import cv2_utils
-from sr_od.config.avatar_templates import AvatarTemplate
-from sr_od.config.character_const import Character
+from sr_od.services.character.character_def import Character
+from sr_od.services.character.character_templates import AvatarTemplate
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike

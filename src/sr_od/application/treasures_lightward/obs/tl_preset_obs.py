@@ -9,7 +9,6 @@ from sr_od.application.treasures_lightward.obs.tl_team_common import (
     get_area_rect,
     identify_crop,
 )
-from sr_od.config.avatar_templates import iter_avatar_templates
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -29,7 +28,7 @@ _PRESET_MINI_H: int = 70
 
 def read_preset_teams(ctx: SrContext, image: MatLike) -> list[PresetTeam]:
     """预设编队 tab 的队伍组(每卡 4 成员绑组;卡 rect 来自 screen_info 预设卡-N)。"""
-    templates = iter_avatar_templates(ctx)
+    templates = ctx.character_service.avatar_templates
     teams: list[PresetTeam] = []
     for team_idx in range(1, 5):
         rect = get_area_rect(ctx, f'预设卡-{team_idx}')

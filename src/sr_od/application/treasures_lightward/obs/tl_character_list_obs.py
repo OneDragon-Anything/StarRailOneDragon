@@ -23,7 +23,7 @@ from sr_od.application.treasures_lightward.obs.tl_team_common import (
     get_area_rect,
     identify_crop,
 )
-from sr_od.config.avatar_templates import AvatarTemplate, iter_avatar_templates
+from sr_od.services.character.character_templates import AvatarTemplate
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -65,7 +65,7 @@ def read_character_grid(ctx: SrContext, image: MatLike) -> list[GridCell]:
     ⚠️ 仅列表停驻位置与标定帧一致时可靠;滚动任意停驻(半格)用
     ``read_character_cells_by_level``(锚点驱动,位置无关)。"""
     area_rect = get_area_rect(ctx, '区域-角色网格')
-    templates = iter_avatar_templates(ctx)
+    templates = ctx.character_service.avatar_templates
     cells: list[GridCell] = []
     if area_rect is None:
         return cells
@@ -168,7 +168,7 @@ def read_character_cells_by_level(ctx: SrContext, image: MatLike,
     模板匹配(见 ``_match_page_characters``),无命中的锚走裁片匹配兜底;返回按 (y, x) 排序(自上而下、自左而右)。
     screen_name:识别哪屏的角色网格区(area 须在该屏建档),不传 = 默认逐光捡金编队屏。"""
     area_rect = get_area_rect(ctx, '区域-角色网格', screen_name=screen_name)
-    templates = iter_avatar_templates(ctx)
+    templates = ctx.character_service.avatar_templates
     cells: list[AnchorCell] = []
     if area_rect is None:
         return cells

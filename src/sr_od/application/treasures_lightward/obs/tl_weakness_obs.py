@@ -213,9 +213,7 @@ def read_team_nodes(ctx: SrContext, image: MatLike,
     """按「建议属性」锚行装配节点列表(每锚 = 一节点;锚未读到 = 空列表降级,area 未建档的行 members = [])。
     screen_name:槽位 area 归属屏(各编队屏槽位坐标独立建档);weakness_layout:'below'=锚行正下方,
     'inline'=同行紧贴其右(错配则弱点恒为空);boss_weakness_map:命中时覆盖颜色识别(距离上限 300px 防跨卡)。"""
-    from sr_od.config.avatar_templates import iter_avatar_templates
-
-    templates = iter_avatar_templates(ctx)
+    templates = ctx.character_service.avatar_templates
     results = ctx.ocr_service.get_ocr_result_list(image=image)
     anchors = sorted(
         (r for r in results if _WEAKNESS_ANCHOR_TEXT in (r.data or '')),
