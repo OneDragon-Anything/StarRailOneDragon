@@ -171,7 +171,7 @@ _SETTLE_LEVEL_XP_SCALE: int = 3
 
 def _read_settle_level_xp_once(
         ctx: SrContext, screen: MatLike) -> tuple[int | None, tuple[int, int] | None]:
-    """六边形定点读(等级, 经验对),单帧:裁 area + 放大 + OCR。
+    """六边形定点读(等级, 经验对),单帧:裁 area + 放大 + OCR;入参画面是 RGB。
     等级 = Lv 正则加 ``LEVEL_MIN..LEVEL_MAX`` 值域门;经验 = ``_parse_xp_pair``
     (斜杠被识成 1 的修复 + 经验表校验),等级作先验。
     area 缺失/裁空 → (None, None),写法同 ``_read_settle_gold_once`` 的容错。
@@ -204,7 +204,7 @@ def _read_settle_level_xp_once(
 
 def read_settle_level_xp(
         ctx: SrContext, screen: MatLike) -> tuple[int | None, tuple[int, int] | None]:
-    """六边形等级/经验定点读(best-effort 壳):读不到/异常 → (None, None),不阻塞调用方。"""
+    """六边形等级/经验定点读(best-effort 壳):入参画面是 RGB;读不到/异常 → (None, None),不阻塞调用方。"""
     try:
         return _read_settle_level_xp_once(ctx, screen)
     except Exception:   # noqa: BLE001  观测面 best-effort(帧哨兵/识别链异常)
