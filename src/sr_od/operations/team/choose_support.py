@@ -26,7 +26,7 @@ class ChooseSupport(SrOperation):
     def __init__(self, ctx: SrContext, character_id: Optional[str], skip_check_screen: bool = False):
         """
         :param ctx: 上下文
-        :param character_id: 支援角色的角色 ID(character_const 定义);传 None 表示无需支援,直接成功
+        :param character_id: 支援角色的角色 ID(数据文件 characters.json 定义);传 None 表示无需支援,直接成功
         :param skip_check_screen: 跳过开始的画面识别(调用方确信已在支援页时用)
         """
         SrOperation.__init__(self, ctx, op_name=gt('选择支援'))
