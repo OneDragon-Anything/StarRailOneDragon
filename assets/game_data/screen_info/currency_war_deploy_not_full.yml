@@ -30,3 +30,19 @@ area_list:
   - 693
   text: 确认
   lcs_percent: 0.5
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 704
+  - 634
+  - 799
+  - 693
+  text: 取消
+  lcs_percent: 0.5
+- area_name: 区域-勾选框
+  area_type: none
+  pc_rect:
+  - 865
+  - 581
+  - 910
+  - 625
