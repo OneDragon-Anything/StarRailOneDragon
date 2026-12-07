@@ -1,4 +1,4 @@
-"""生成光锥晋阶材料使用表(BWIKI 一览页快照 → src/sr_od/config 常量文件)。
+"""生成光锥晋阶材料使用表(BWIKI 一览页快照 → assets/game_data/light_cone/light_cone_materials.json)。
 
 数据源:BWIKI「光锥晋阶材料一览」页(https://wiki.biligame.com/sr/光锥晋阶材料一览),
 表格为「材料 → 使用该材料的光锥清单」反查形态(命途材料表 + 敌方掉落材料表)。
@@ -12,7 +12,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]  # 仓库根（scripts 上三级）
 CACHE_HTML = PROJECT_ROOT / '.debug' / 'temp' / 'bwiki_lc_materials.html'
-OUT_PATH = PROJECT_ROOT / 'src' / 'sr_od' / 'config' / 'light_cone_material_const.py'
+OUT_PATH = PROJECT_ROOT / 'assets' / 'game_data' / 'light_cone' / 'light_cone_materials.json'
 
 
 def parse_reverse_table(html: str) -> dict[str, list[str]]:
@@ -38,40 +38,12 @@ def parse_reverse_table(html: str) -> dict[str, list[str]]:
     return usage
 
 
-_HEAD = '''"""光锥晋阶材料使用表:材料名 → 使用该材料的光锥清单(BWIKI 快照)。
-
-本文件由光锥材料生成器（生成器在 skills/sr-od-dev-cone-data/scripts/，随仓维护）从 BWIKI
-「光锥晋阶材料一览」页生成,**禁手改**(数据修正走重新生成)。
-查询方向:给光锥找晋阶材料用 get_materials_for_light_cone;给材料找
-适用光锥用 get_light_cones_for_material。光锥晋阶材料数量为全光锥统一
-的固定表(游戏机制),不在本表——数量以游戏内晋阶界面实读为准。
-"""
-'''
-
-_TAIL = '''
-
-def get_light_cones_for_material(material_name: str) -> list[str]:
-    """材料名 → 使用该材料晋阶的光锥名清单;表外材料返回空列表。"""
-    return _LIGHT_CONE_MATERIAL_DATA.get(material_name, [])
-
-
-def get_materials_for_light_cone(cone_name: str) -> list[str]:
-    """光锥名 → 该光锥晋阶需要的特殊材料清单(经验书/信用点之外的专属类);
-    表外光锥返回空列表。"""
-    return [material for material, cones in _LIGHT_CONE_MATERIAL_DATA.items()
-            if cone_name in cones]
-'''
-
-
 def main() -> None:
     html = CACHE_HTML.read_text(encoding='utf-8')
     usage = parse_reverse_table(html)
-    with open(OUT_PATH, 'w', encoding='utf-8') as f:
-        f.write(_HEAD)
-        f.write('\n_LIGHT_CONE_MATERIAL_DATA: dict[str, list[str]] = ')
-        f.write(json.dumps(usage, ensure_ascii=False, indent=1))
-        f.write('\n')
-        f.write(_TAIL)
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(OUT_PATH, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(usage, ensure_ascii=False, indent=2) + '\n')
     print(f'已生成 {OUT_PATH} ({len(usage)} 种材料)')
 
 

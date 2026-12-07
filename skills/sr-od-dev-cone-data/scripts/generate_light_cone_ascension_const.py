@@ -1,7 +1,7 @@
-"""生成光锥晋阶材料表(分段):BWIKI 逐光锥页面 → src/sr_od/config 常量文件。
+"""生成光锥晋阶材料表(分段):BWIKI 逐光锥页面 → assets/game_data/light_cone/light_cone_ascension.json。
 
 数据流:BWIKI 逐光锥页(每把光锥自己的晋阶材料表) → 本脚本(拉取+解析)
-→ light_cone_ascension_const.py。版本更新后重跑刷新(数据块禁手改)。
+→ light_cone_ascension.json。版本更新后重跑刷新(数据文件禁手改)。
 
 为什么源是 BWIKI 而非官方 wiki:官方光锥页实证只有等级属性模板,无突破
 材料组件(probe 2026-11-08);BWIKI 逐光锥页的分段表与实机对账吻合
@@ -27,7 +27,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]  # 仓库根（scripts 上三
 
 DELAY = 0.8
 BWIKI_BASE = 'https://wiki.biligame.com/sr/'
-LC_CONST_PATH = PROJECT_ROOT / 'src' / 'sr_od' / 'config' / 'light_cone_ascension_const.py'
+DATA_PATH = PROJECT_ROOT / 'assets' / 'game_data' / 'light_cone' / 'light_cone_ascension.json'
 WIKI_CHANNEL_LIGHT_CONE = 19
 
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -175,86 +175,16 @@ def _check_anchors(data: dict[str, dict[str, dict[str, int]]]) -> None:
 def main() -> None:
     data = fetch_all()
     _check_anchors(data)
-    write_const(data)
+    write_data(data)
     print('完成')
 
 
-def write_const(data: dict[str, dict[str, dict[str, int]]]) -> None:
-    head = '''"""光锥晋阶材料表(分段):每段为一次晋阶(等级上限提升)的材料消耗。
-
-本文件由光锥材料生成器（生成器在 skills/sr-od-dev-cone-data/scripts/，随仓维护）从 BWIKI
-逐光锥页面生成,**禁手改**(数据修正走重新生成)。源与口径:
-- 官方 wiki 光锥页无结构化突破数据(实证),故源用 BWIKI 逐光锥页;
-- 准确性锚点:惊魂夜 60+70 级段累计(永恒之花 15/永寿荣枝 14)与实机
-  晋阶画面计数条读数一致;
-- 段名口径:「Y级」= 突破段(突破材料+信用点),「X～Y级」= 经验段
-  (稀薄以太+信用点;稀薄以太为最低档经验材料,界面按所持书籍折算显示);
-- 副本归属查询走 dungeon_drop_const.find_missions_by_material(材料级,
-  与具体光锥无关)。
-"""
-'''
-    body = json.dumps(data, ensure_ascii=False, indent=1)
-    tail = '''
-
-class LightConeStage:
-    """单次晋阶(一段)的材料需求。"""
-
-    def __init__(self, name: str, materials: dict[str, int]):
-        self.name: str = name
-        """段名(BWIKI 口径:「30级」=突破段,「20～30级」=经验段)"""
-        self.materials: dict[str, int] = materials
-        """该段材料需求 {材料名: 数量}"""
-
-
-class LightConeAscension:
-    """一把光锥的完整晋阶材料表(含经验段与突破段)。"""
-
-    def __init__(self, cn_name: str, stages: list[LightConeStage]):
-        self.cn_name: str = cn_name
-        """光锥中文名"""
-        self.stages: list[LightConeStage] = stages
-        """段列表(按游戏内顺序)"""
-
-    @property
-    def total(self) -> dict[str, int]:
-        """满晋阶总量(各段合并)——判材料缺口用"""
-        result: dict[str, int] = {}
-        for stage in self.stages:
-            for name, amount in stage.materials.items():
-                result[name] = result.get(name, 0) + amount
-        return result
-
-    def total_between(self, stage_names: list[str]) -> dict[str, int]:
-        """指定段名集合的累计材料(段名与 stages[].name 精确匹配)。"""
-        result: dict[str, int] = {}
-        for stage in self.stages:
-            if stage.name in stage_names:
-                for name, amount in stage.materials.items():
-                    result[name] = result.get(name, 0) + amount
-        return result
-
-
-def get_light_cone_ascension(cn_name: str) -> LightConeAscension | None:
-    """光锥中文名 → 晋阶材料表;表内无该光锥返回 None。"""
-    stages = _LC_ASCENSION_DATA.get(cn_name)
-    if stages is None:
-        return None
-    return LightConeAscension(
-        cn_name, [LightConeStage(name, mats) for name, mats in stages.items()])
-
-
-def find_material_totals_by_light_cone(cn_name: str) -> dict[str, int]:
-    """光锥中文名 → 满晋阶材料总量;表内无该光锥返回空 dict。"""
-    ascension = get_light_cone_ascension(cn_name)
-    return ascension.total if ascension is not None else {}
-'''
-    with open(LC_CONST_PATH, 'w', encoding='utf-8') as f:
-        f.write(head)
-        f.write('\n_LC_ASCENSION_DATA: dict[str, dict[str, dict[str, int]]] = ')
-        f.write(body)
-        f.write('\n')
-        f.write(tail)
-    print(f'已生成 {LC_CONST_PATH} ({len(data)} 把光锥)')
+def write_data(data: dict[str, dict[str, dict[str, int]]]) -> None:
+    """晋阶表 → 数据文件:光锥中文名 → 段名 → 材料名 → 数量,键顺序照拉取结果。"""
+    DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(DATA_PATH, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+    print(f'已生成 {DATA_PATH} ({len(data)} 把光锥)')
 
 
 if __name__ == '__main__':
