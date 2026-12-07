@@ -1,0 +1,992 @@
+[
+  {
+    "id": "arlan",
+    "cn": "阿兰",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "LIGHTNING",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1008
+  },
+  {
+    "id": "asta",
+    "cn": "艾丝妲",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "FIRE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1009
+  },
+  {
+    "id": "bailu",
+    "cn": "白露",
+    "path": "CHARACTER_PATH_ABUNDANCE",
+    "combat_type": "LIGHTNING",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1211
+  },
+  {
+    "id": "blade",
+    "cn": "刃",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1205
+  },
+  {
+    "id": "bronya",
+    "cn": "布洛妮娅",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1101
+  },
+  {
+    "id": "caelum_destruction",
+    "cn": "开拓者·毁灭·男",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "PHYSICAL",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8001
+  },
+  {
+    "id": "caelum_preservation",
+    "cn": "开拓者·存护·男",
+    "path": "CHARACTER_PATH_PRESERVATION",
+    "combat_type": "FIRE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8003
+  },
+  {
+    "id": "caelum_harmony",
+    "cn": "开拓者·同谐·男",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "IMAGINARY",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8005
+  },
+  {
+    "id": "caelum_remembrance",
+    "cn": "开拓者·记忆·男",
+    "path": "CHARACTER_PATH_REMEMBRANCE",
+    "combat_type": "ICE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8007
+  },
+  {
+    "id": "caelum_elation",
+    "cn": "开拓者·欢愉·男",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "LIGHTNING",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8009
+  },
+  {
+    "id": "clara",
+    "cn": "克拉拉",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1107
+  },
+  {
+    "id": "danheng",
+    "cn": "丹恒",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "WIND",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1002
+  },
+  {
+    "id": "danhengimbibitorlunae",
+    "cn": "丹恒•饮月",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "IMAGINARY",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1213
+  },
+  {
+    "id": "fuxuan",
+    "cn": "符玄",
+    "path": "CHARACTER_PATH_PRESERVATION",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1208
+  },
+  {
+    "id": "gepard",
+    "cn": "杰帕德",
+    "path": "CHARACTER_PATH_PRESERVATION",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1104
+  },
+  {
+    "id": "guinaifen",
+    "cn": "桂乃芬",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "FIRE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1210
+  },
+  {
+    "id": "herta",
+    "cn": "黑塔",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "ICE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1013
+  },
+  {
+    "id": "himeko",
+    "cn": "姬子",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1003
+  },
+  {
+    "id": "hook",
+    "cn": "虎克",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "FIRE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1109
+  },
+  {
+    "id": "huohuo",
+    "cn": "藿藿",
+    "path": "CHARACTER_PATH_ABUNDANCE",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1217
+  },
+  {
+    "id": "jingliu",
+    "cn": "镜流",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1212
+  },
+  {
+    "id": "jingyuan",
+    "cn": "景元",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "LIGHTNING",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1204
+  },
+  {
+    "id": "kafka",
+    "cn": "卡芙卡",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "LIGHTNING",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1005
+  },
+  {
+    "id": "luka",
+    "cn": "卢卡",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "PHYSICAL",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1111
+  },
+  {
+    "id": "luocha",
+    "cn": "罗刹",
+    "path": "CHARACTER_PATH_ABUNDANCE",
+    "combat_type": "IMAGINARY",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1203
+  },
+  {
+    "id": "lynx",
+    "cn": "玲可",
+    "path": "CHARACTER_PATH_ABUNDANCE",
+    "combat_type": "QUANTUM",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1110
+  },
+  {
+    "id": "march7th_preservation",
+    "cn": "三月七",
+    "path": "CHARACTER_PATH_PRESERVATION",
+    "combat_type": "ICE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1001
+  },
+  {
+    "id": "march7th_hunt",
+    "cn": "仙舟三月七",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "IMAGINARY",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1224
+  },
+  {
+    "id": "natasha",
+    "cn": "娜塔莎",
+    "path": "CHARACTER_PATH_ABUNDANCE",
+    "combat_type": "PHYSICAL",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1105
+  },
+  {
+    "id": "pela",
+    "cn": "佩拉",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "ICE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1106
+  },
+  {
+    "id": "qingque",
+    "cn": "青雀",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "QUANTUM",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1201
+  },
+  {
+    "id": "sampo",
+    "cn": "桑博",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "WIND",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1108
+  },
+  {
+    "id": "seele",
+    "cn": "希儿",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1102
+  },
+  {
+    "id": "serval",
+    "cn": "希露瓦",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "LIGHTNING",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1103
+  },
+  {
+    "id": "silverwolf",
+    "cn": "银狼",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1006
+  },
+  {
+    "id": "stelle_destruction",
+    "cn": "开拓者·毁灭·女",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "PHYSICAL",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8002
+  },
+  {
+    "id": "stelle_preservation",
+    "cn": "开拓者·存护·女",
+    "path": "CHARACTER_PATH_PRESERVATION",
+    "combat_type": "FIRE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8004
+  },
+  {
+    "id": "stelle_harmony",
+    "cn": "开拓者·同谐·女",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "IMAGINARY",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8006
+  },
+  {
+    "id": "stelle_remembrance",
+    "cn": "开拓者·记忆·女",
+    "path": "CHARACTER_PATH_REMEMBRANCE",
+    "combat_type": "ICE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8008
+  },
+  {
+    "id": "stelle_elation",
+    "cn": "开拓者·欢愉·女",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "LIGHTNING",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 8010
+  },
+  {
+    "id": "sushang",
+    "cn": "素裳",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "PHYSICAL",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1206
+  },
+  {
+    "id": "tingyun",
+    "cn": "停云",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "LIGHTNING",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1202
+  },
+  {
+    "id": "topaznumby",
+    "cn": "托帕&账账",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1112
+  },
+  {
+    "id": "welt",
+    "cn": "瓦尔特",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "IMAGINARY",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1004
+  },
+  {
+    "id": "yanqing",
+    "cn": "彦卿",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1209
+  },
+  {
+    "id": "yukong",
+    "cn": "驭空",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "IMAGINARY",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1207
+  },
+  {
+    "id": "argenti",
+    "cn": "银枝",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1302
+  },
+  {
+    "id": "hanya",
+    "cn": "寒鸦",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "PHYSICAL",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1215
+  },
+  {
+    "id": "ruanmei",
+    "cn": "阮•梅",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 999,
+    "avatar_id": 1303
+  },
+  {
+    "id": "xueyi",
+    "cn": "雪衣",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "QUANTUM",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1214
+  },
+  {
+    "id": "drratio",
+    "cn": "真理医生",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "IMAGINARY",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1305
+  },
+  {
+    "id": "misha",
+    "cn": "米沙",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "ICE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1312
+  },
+  {
+    "id": "blackswan",
+    "cn": "黑天鹅",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1307
+  },
+  {
+    "id": "sparkle",
+    "cn": "花火",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1306
+  },
+  {
+    "id": "gallagher",
+    "cn": "加拉赫",
+    "path": "CHARACTER_PATH_ABUNDANCE",
+    "combat_type": "FIRE",
+    "level": 4,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1301
+  },
+  {
+    "id": "acheron",
+    "cn": "黄泉",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "LIGHTNING",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1308
+  },
+  {
+    "id": "aventurine",
+    "cn": "砂金",
+    "path": "CHARACTER_PATH_PRESERVATION",
+    "combat_type": "IMAGINARY",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1304
+  },
+  {
+    "id": "robin",
+    "cn": "知更鸟",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1309
+  },
+  {
+    "id": "boothill",
+    "cn": "波提欧",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1315
+  },
+  {
+    "id": "firefly",
+    "cn": "流萤",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK_DISAPPEAR",
+    "buff_lasting_seconds": 5,
+    "avatar_id": 1310
+  },
+  {
+    "id": "jade",
+    "cn": "翡翠",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1314
+  },
+  {
+    "id": "yunli",
+    "cn": "云璃",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1221
+  },
+  {
+    "id": "feixiao",
+    "cn": "飞霄",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK_DISAPPEAR",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1220
+  },
+  {
+    "id": "moze",
+    "cn": "貊泽",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "LIGHTNING",
+    "level": 4,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1223
+  },
+  {
+    "id": "lingsha",
+    "cn": "灵砂",
+    "path": "CHARACTER_PATH_ABUNDANCE",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1222
+  },
+  {
+    "id": "jiaoqiu",
+    "cn": "椒丘",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1218
+  },
+  {
+    "id": "rappa",
+    "cn": "乱破",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "IMAGINARY",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1317
+  },
+  {
+    "id": "sunday",
+    "cn": "星期日",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "IMAGINARY",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1313
+  },
+  {
+    "id": "fugue",
+    "cn": "忘归人",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1225
+  },
+  {
+    "id": "the_herta",
+    "cn": "大黑塔",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1401
+  },
+  {
+    "id": "aglaea",
+    "cn": "阿格莱雅",
+    "path": "CHARACTER_PATH_REMEMBRANCE",
+    "combat_type": "LIGHTNING",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1402
+  },
+  {
+    "id": "tribbie",
+    "cn": "缇宝",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1403
+  },
+  {
+    "id": "casorice",
+    "cn": "遐蝶",
+    "path": "CHARACTER_PATH_REMEMBRANCE",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1407
+  },
+  {
+    "id": "hyacine",
+    "cn": "风堇",
+    "path": "CHARACTER_PATH_REMEMBRANCE",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1409
+  },
+  {
+    "id": "phainon",
+    "cn": "白厄",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1408
+  },
+  {
+    "id": "archer",
+    "cn": "Archer",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1015
+  },
+  {
+    "id": "saber",
+    "cn": "Saber",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1014
+  },
+  {
+    "id": "anaxa",
+    "cn": "那刻夏",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1405
+  },
+  {
+    "id": "hysilens",
+    "cn": "海瑟音",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1410
+  },
+  {
+    "id": "cerydra",
+    "cn": "刻律德菈",
+    "path": "CHARACTER_PATH_HARMONY",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1412
+  },
+  {
+    "id": "mydei",
+    "cn": "万敌",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1404
+  },
+  {
+    "id": "evernight",
+    "cn": "长夜月",
+    "path": "CHARACTER_PATH_REMEMBRANCE",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1413
+  },
+  {
+    "id": "danhengpermansorterrae",
+    "cn": "丹恒•腾荒",
+    "path": "CHARACTER_PATH_PRESERVATION",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1414
+  },
+  {
+    "id": "cyrene",
+    "cn": "昔涟",
+    "path": "CHARACTER_PATH_REMEMBRANCE",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1415
+  },
+  {
+    "id": "the_dahlia",
+    "cn": "大丽花",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1321
+  },
+  {
+    "id": "yao_guang",
+    "cn": "爻光",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 999,
+    "avatar_id": 1502
+  },
+  {
+    "id": "sparxie",
+    "cn": "火花",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 10,
+    "avatar_id": 1501
+  },
+  {
+    "id": "silverwolf_999",
+    "cn": "银狼LV.999",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "IMAGINARY",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK_DISAPPEAR",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1506
+  },
+  {
+    "id": "cipher",
+    "cn": "赛飞儿",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1406
+  },
+  {
+    "id": "ashveil",
+    "cn": "不死途",
+    "path": "CHARACTER_PATH_HUNT",
+    "combat_type": "LIGHTNING",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1504
+  },
+  {
+    "id": "evanescia",
+    "cn": "绯英",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "PHYSICAL",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1505
+  },
+  {
+    "id": "mortenaxblade",
+    "cn": "千冶•刃",
+    "path": "CHARACTER_PATH_NIHILITY",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1507
+  },
+  {
+    "id": "gilgamesh",
+    "cn": "吉尔伽美什",
+    "path": "CHARACTER_PATH_DESTRUCTION",
+    "combat_type": "LIGHTNING",
+    "level": 5,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1509
+  },
+  {
+    "id": "himekonova",
+    "cn": "姬子•启行",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "FIRE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1510
+  },
+  {
+    "id": "robinsummeretto",
+    "cn": "知更鸟•晴歌",
+    "path": "CHARACTER_PATH_REMEMBRANCE",
+    "combat_type": "WIND",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1512
+  },
+  {
+    "id": "pearl",
+    "cn": "真珠",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "ICE",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 999,
+    "avatar_id": 1503
+  },
+  {
+    "id": "rin_tohsaka",
+    "cn": "远坂凛",
+    "path": "CHARACTER_PATH_ERUDITION",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF",
+    "buff_lasting_seconds": 999,
+    "avatar_id": 1508
+  },
+  {
+    "id": "aventurine_waveflair",
+    "cn": "砂金•戏浪",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_BUFF_ATTACK",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1513
+  },
+  {
+    "id": "aeonaha",
+    "cn": "星神★阿哈",
+    "path": "CHARACTER_PATH_ELATION",
+    "combat_type": "QUANTUM",
+    "level": 5,
+    "technique_type": "TECHNIQUE_AREA",
+    "buff_lasting_seconds": 20,
+    "avatar_id": 1511
+  }
+]
