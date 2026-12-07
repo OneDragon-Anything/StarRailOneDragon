@@ -15,7 +15,7 @@
 
 入口单次观察(观察 node;决策循环不再读屏)——门命中即读,无稳定期等待:
 
-- 选项读取 `obs/cw_node_obs.py::read_encounter_options`:卡标题「遭遇其X」正则 → 难度档(「一」笔画细常漏读,无数字 = 难度 1);奖励带(y 600-695,排「奖励预览」标签)文本按 x 就近归卡;`affixes` 恒空(选项卡面 UI 不显词缀,词缀住「货币战争-敌人信息浮层」覆盖层——已建档,chips OCR 实测可读,读数通道就绪,接入调用消费待后续批);选档判据不消费词缀(词缀维度 = 未消费输入,判据语义 = [../skill strategy/31_encounter_screen.md](../skill strategy/31_encounter_screen.md))。
+- 选项读取 `obs/cw_node_obs.py::read_encounter_options`:卡标题「遭遇其X」正则 → 难度档(「一」笔画细常漏读,无数字 = 难度 1);奖励带(y 600-695,排「奖励预览」标签)文本按 x 就近归卡;`affixes` 恒空(选项卡面 UI 不显词缀,词缀住「货币战争-遭遇敌人信息」覆盖层——已建档,chips OCR 实测可读,读数通道就绪,接入调用消费待后续批);选档判据不消费词缀(词缀维度 = 未消费输入,判据语义 = [../skill strategy/31_encounter_screen.md](../skill strategy/31_encounter_screen.md))。
 - 刷新剩余 `read_encounter_refresh_count`:OCR「剩余次数:N」(矩形带常量,全/半角冒号都认)→ `(剩余次数, 文本中心)`;读缺 = None(= 未观察,闸拒绝)。
 
 观察 payload = `CwScreenEncounterObs`(`options`/`refresh_left`/`screen`,住 `kernel/cw_screen_report/encounter.py`);report = `report_screen_encounter_obs`:候选写状态容器 `encounter` 域(EncounterPayload;空候选整函数早退不写含 left)+ **`refresh_left` 摄入 `encounter_refresh_left`**(剩余语义观察写端,读缺跳写、逐访问覆盖;None = 未观察 = 拒绝刷新)。
