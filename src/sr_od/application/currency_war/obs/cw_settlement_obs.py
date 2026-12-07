@@ -1,7 +1,8 @@
 """货币战争 结算画面的读法:战后生命值、胜负、连胜连败、挑战进度、等级经验、伤害。
 
 结算画面三个:「货币战争-结算」「货币战争-结算-失败」「货币战争-挑战失败」,读法是同一套。
-入口是 :func:`read_settlement_frame`(认一遍):整图文字识别一次,下面的 ``parse_*`` 纯函数都从这一份文字里解析。
+入口是 :func:`read_settlement_frame`(认一遍):整图文字识别一次,下面的 ``parse_*`` 纯函数都从这一份文字里解析;
+等级与经验另有六边形定点读(:func:`read_settle_level_xp`)优先,整图解析作兜底。
 位面和阵容标签由调用方传入(结算画面上没有阵容);节点类型和位面轮次优先取画面头部的词;共享常量(HP_MIN/HP_MAX)在 ``cw_obs_core``。
 """
 from __future__ import annotations
@@ -30,10 +31,15 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     GOLD_MIN,
     HP_MAX,
     HP_MIN,
+    LEVEL_MAX,
+    LEVEL_MIN,
     _area_rect,
     _first_int,
 )
-from sr_od.application.currency_war.obs.cw_observation import _reread_frame
+from sr_od.application.currency_war.obs.cw_observation import (
+    _parse_xp_pair,
+    _reread_frame,
+)
 from sr_od.context.sr_context import SrContext
 
 if TYPE_CHECKING:
@@ -132,6 +138,7 @@ _STAT_COL_RECT = (1130, 580, 1310, 860)
 def parse_settlement_assets(ocr_texts: list[str]) -> dict[str, int | None]:
     """结算屏金币存量/等级/经验读数 → {'gold','level','xp_cur','xp_next'}(纯函数,可单测)。
     结算页有「金币总览 <获得>」与「存量 <当前>」两组金币数——存量才是当前金币(总览 = 本节点获得量);等级形「Lv.5」,经验形「4/20」。
+    经验分数独立解析,不要求等级先读到(整帧识别漏「Lv.N」时不再连坐丢掉已读到的分数)。
     失败结算页无等级/经验 → 对应键 None;全部 best-effort,读不到 = None(宁缺勿造,不冒认)。
     """
     out: dict[str, int | None] = {'gold': None, 'level': None,
@@ -147,10 +154,61 @@ def parse_settlement_assets(ocr_texts: list[str]) -> dict[str, int | None]:
                 out['level'] = int(m.group(1))
         if out['xp_cur'] is None:
             m = re.search(r'(\d{1,3})\s*/\s*(\d{1,3})', t)
-            if m and out['level'] is not None:
+            if m:
                 out['xp_cur'] = int(m.group(1))
                 out['xp_next'] = int(m.group(2))
     return out
+
+
+#: 结算屏等级/经验六边形 area(screen「货币战争-结算」):框住「Lv.N」与经验分数的小窗。
+#: 六边形帧间位置固定(多帧量测一致);轮败/团灭页没有六边形,同矩形裁出无文字、自然得空值。
+A_SETTLE_LEVEL_XP: str = '结算-等级经验六边形'
+
+#: 六边形读数放大倍率:「Lv」小字与大号数字混排在深色底上,整帧识别系统性漏检;
+#: 裁剪放大 2x 会把「2/4」读成「214」,3x 起两个分量干净可读。
+_SETTLE_LEVEL_XP_SCALE: int = 3
+
+
+def _read_settle_level_xp_once(
+        ctx: SrContext, screen: MatLike) -> tuple[int | None, tuple[int, int] | None]:
+    """六边形定点读(等级, 经验对),单帧:裁 area + 放大 + OCR。
+    等级 = Lv 正则加 ``LEVEL_MIN..LEVEL_MAX`` 值域门;经验 = ``_parse_xp_pair``
+    (斜杠被识成 1 的修复 + 经验表校验),等级作先验。
+    area 缺失/裁空 → (None, None),写法同 ``_read_settle_gold_once`` 的容错。
+    """
+    rect = _area_rect(ctx, A_SETTLE_LEVEL_XP, SETTLEMENT_SCREEN)
+    if rect is None:
+        return None, None
+    crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    if crop.size == 0:
+        return None, None
+    up = cv2.resize(crop, (crop.shape[1] * _SETTLE_LEVEL_XP_SCALE,
+                           crop.shape[0] * _SETTLE_LEVEL_XP_SCALE),
+                    interpolation=cv2.INTER_CUBIC)
+    texts = [r.data for r in ctx.ocr_service.get_ocr_result_list(image=up)]
+    level = None
+    for t in texts:
+        m = re.search(r'Lv\.?\s*(\d{1,2})', t)
+        if m:
+            v = int(m.group(1))
+            if LEVEL_MIN <= v <= LEVEL_MAX:
+                level = v
+                break
+    xp = None
+    for t in texts:
+        xp = _parse_xp_pair(t, expected_level=level)
+        if xp is not None:
+            break
+    return level, xp
+
+
+def read_settle_level_xp(
+        ctx: SrContext, screen: MatLike) -> tuple[int | None, tuple[int, int] | None]:
+    """六边形等级/经验定点读(best-effort 壳):读不到/异常 → (None, None),不阻塞调用方。"""
+    try:
+        return _read_settle_level_xp_once(ctx, screen)
+    except Exception:   # noqa: BLE001  观测面 best-effort(帧哨兵/识别链异常)
+        return None, None
 
 
 #: 结算屏右上角金币存量 area(screen「货币战争-结算」),只框数字区、排除左邻的金币图标(与备战 read_gold 同一收紧做法)。
@@ -601,7 +659,8 @@ class SettlementFrameReading:
     node_type: str | None = None
     #: 头部「X-Y」:(位面, 轮次)。
     plane_round: tuple[int, int] | None = None
-    #: ``parse_settlement_assets`` 的原始结果(键 ``gold`` / ``level`` / ``xp_cur`` / ``xp_next``)。
+    #: 等级/经验金币读数(键 ``gold`` / ``level`` / ``xp_cur`` / ``xp_next``):
+    #: ``parse_settlement_assets`` 的整图解析结果,等级与经验被六边形定点读覆盖(定点优先、整图兜底)。
     assets: dict = field(default_factory=dict)
     #: 下面六项是遥测用的读数(伤害和进度条),不进状态容器。
     damage_dealt: int | None = None
@@ -643,6 +702,13 @@ def read_settlement_frame(
     if hp is None and parse_settlement_verdict(texts) == SETTLE_VERDICT_FAILED:
         hp = 0   # 团灭 = 生命值 0 是确定的真值;团灭页上常读不到数字
     panel = read_settle_damage_breakdown(ctx, screen)
+    assets = parse_settlement_assets(texts)
+    # 六边形定点读优先,整图解析作兜底(整帧识别对六边形里的「Lv.N」系统性漏检)
+    hex_level, hex_xp = read_settle_level_xp(ctx, screen)
+    if hex_level is not None:
+        assets['level'] = hex_level
+    if hex_xp is not None:
+        assets['xp_cur'], assets['xp_next'] = hex_xp
     return SettlementFrameReading(
         ocr_texts=texts,
         hp_after=hp,
@@ -653,7 +719,7 @@ def read_settlement_frame(
         progress_delta=parse_settlement_progress(texts),
         node_type=parse_settlement_node_type(texts),
         plane_round=parse_settlement_round(texts, round_caps=round_caps),
-        assets=parse_settlement_assets(texts),
+        assets=assets,
         damage_dealt=parse_settlement_damage(items),
         # 填充率只对页 1 帧读:页 2 帧的矩形罩在生命值的心形上,会恒定读出假值
         progress_fill_ratio=(parse_progress_fill_ratio(screen)

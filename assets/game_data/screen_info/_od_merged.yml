@@ -7235,6 +7235,13 @@
     - 274
     text: 挑战结束
     lcs_percent: 0.8
+  - area_name: 结算-等级经验六边形
+    area_type: none
+    pc_rect:
+    - 1080
+    - 325
+    - 1230
+    - 495
 - screen_id: currency_war_settlement_detail
   screen_name: 货币战争-结算-对局详情
   pc_alt: true

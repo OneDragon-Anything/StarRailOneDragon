@@ -52,8 +52,8 @@ SETTLEMENT_EXTRAS_DOC: dict[str, str] = {
     'plane': '结算画面标题下面「X-Y」里的位面 int;没读到是 null。',
     'round': '结算画面标题下面「X-Y」里的轮次 int;没读到是 null。',
     'gold': '右上角金币数 int;读不到是 null。',
-    'level': '等级 int(「Lv.5」的 5);这一页没有是 null。',
-    'xp': '经验 [当前, 升级需要] 两个 int;这一页没有是 null。',
+    'level': '等级 int(「Lv.5」的 5);从结算页的等级六边形定点读,轮败/团灭页没有六边形是 null,没读到也是 null。',
+    'xp': '经验 [当前, 升级需要] 两个 int;从结算页的等级六边形定点读,轮败/团灭页没有六边形是 null,没读到也是 null。',
 }
 
 
