@@ -33,7 +33,7 @@
 
 **头像识别**:项目脸库 ``assets/template/character_avatar``(统一高分辨率方形头像源,
 160×188;目录名 = 角色 id,皮肤衣装 = ``<角色id>_skin<序号>``;遍历与命名约定见
-``sr_od.services.character.character_templates.py``)。角色列表卡主路径 = **整页多目标模板匹配**
+``sr_od/services/character/character_templates.py``)。角色列表卡主路径 = **整页多目标模板匹配**
 (列表区特征一次提取 → 全模板 SIFT 定位 → 等级锚归属 → 内点数仲裁;标定见
 tl_character_list_obs 的 ``_PAGE_*`` 常量块),模板特征贫乏或无命中的锚回退
 逐格裁片匹配。右侧队伍槽(74px 圆裁)、预设卡、固定网格为裁片范式。
