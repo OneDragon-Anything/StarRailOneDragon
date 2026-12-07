@@ -1,6 +1,6 @@
 ---
 name: sr-od-dev-relic-data
-description: 维护崩坏:星穹铁道「遗器套装数据」全流程的单一入口——拉取全量套装列表(国内 wiki + 国际服双源)、维护权威表与项目内套装英文 id、部位英文术语、生成/审阅常量、识别模板规范库。游戏版本更新要新套装信息、回填/核对套装 id、查遗器数据来源时都用,即使没明说。wiki 接口细节归 sr-od-official-api;光锥同构体系归 sr-od-dev-cone-data。英文:relic set data pipeline, version update relic sets, relic set id。
+description: 维护崩坏:星穹铁道「遗器套装数据」全流程的单一入口——拉取全量套装列表(国内 wiki + 国际服双源)、维护遗器数据文件与项目内套装英文 id、部位英文术语、审阅遗器数据、识别模板规范库。游戏版本更新要新套装信息、回填/核对套装 id、查遗器数据来源时都用,即使没明说。wiki 接口细节归 sr-od-official-api;光锥同构体系归 sr-od-dev-cone-data。英文:relic set data pipeline, version update relic sets, relic set id。
 ---
 
 # sr-od-dev-relic-data:遗器套装数据
@@ -9,18 +9,20 @@ description: 维护崩坏:星穹铁道「遗器套装数据」全流程的单一
 
 1. ☐ 刷新双源输入:① `scripts/fetch_sr_wiki_relic_list.py`(国内 wiki 遗器频道,content_id);② `scripts/fetch_hoyowiki_relic_en_names.py`(国际服 zh/en 互连 → 英文名/id)。产物在 `.debug/game_data/relic/wiki/`(本 skill 拉取缓存统一落点;旁置 fetched_at.txt 记拉取时间,重跑前先看日期防用过期缓存)。
 2. ☐ 国内 wiki 详情重抓(新套装词条详情:效果/件名/desc)——详情抓取脚本含官方 wiki 特殊模板解析,不在本仓维护;只拿名称/编号不需要它。
-3. ☐ diff 常量 `src/sr_od/mys/sr_relic_sets.py`:新套装清单对照 → **人工审阅**新条目(set_name/kind/pieces/effects/obtain/desc)。**禁直灌 wiki 数据**——wiki 词条有错字/缺段实测;效果数值要双源交叉(官方公告原文 × wiki),冲突以官方公告为准(实证:4.7 亚空异容所 18% vs 测试服库 15%,公告胜;BWIKI 件名「深黢」vs 公告「深黯」,公告胜)。
-4. ☐ 常量更新:`RelicSetDef` 新条目(排列序 = 实装序);`id` 字段按国际服英文名归一化回填,国际服未收录留空串(宁缺勿错)。文本源优先级:官方公告原文 > wiki。
-5. ☐ 对账报告:`scripts/build_relic_authority_table.py`——常量 vs 双 wiki 缓存直接 diff,stdout 报告(未消费词条/空 id/别名;**零落盘**,权威表 JSON 已废除);不为零的项人工审阅后手改常量。
-6. ☐ 图标:归档(名称键)与识别模板库(见 §3)增量补录——展示图取自米游社 wiki 词条,或游戏内截图后裁片。
-7. ☐ 测试锚点:`sr-od-test/test/sr_od/mys/test_sr_relic_sets.py` 锁死套装总数/件数/效果齐备形态/新套装锚点(件名+效果+desc),版本更新后同步;空 id 套装名单在白名单常量里维护。
-8. ☐ 提交(主仓与测试仓分开,逐文件点名)+ 重启项目 MCP server(`relic_lookup` 直读常量)。
+3. ☐ diff 遗器数据文件 `assets/game_data/relic/relic_sets.json`:新套装清单对照 → **人工审阅**新条目(id/set_name/kind/pieces/effects/obtain;单件描述 desc 在 pieces 的每一件里)。**禁直灌 wiki 数据**——wiki 词条有错字/缺段实测;效果数值要双源交叉(官方公告原文 × wiki),冲突以官方公告为准(实证:4.7 亚空异容所 18% vs 测试服库 15%,公告胜;BWIKI 件名「深黢」vs 公告「深黯」,公告胜)。
+4. ☐ 数据文件更新:在数组末尾追加新套装(排列序 = 实装序)。每个套装是一个对象,六个字段,结构照文件里已有的条目写:`id`、`set_name`、`kind`(填 `cavern` = 隧洞遗器,或 `ornament` = 位面饰品)、`pieces`(每件有 `name`、`pos`、`desc`;`pos` 是部位号,隧洞 1 到 4、位面 5 到 6,见 §2「部位英文」)、`effects`(键是字符串 `'2'`、`'4'`,位面饰品只有 `'2'`)、`obtain`。`id` 字段按国际服英文名归一化回填,国际服未收录留空串(宁缺勿错)。文本源优先级:官方公告原文 > wiki。
+5. ☐ 对账报告:`scripts/build_relic_authority_table.py`——数据文件 vs 双 wiki 缓存直接 diff,stdout 报告(未消费词条/空 id/别名;**零落盘**,权威表 JSON 已废除);不为零的项人工审阅后手改数据文件。
+6. ☐ 图标:识别模板库(见 §3)增量补录——展示图取自米游社 wiki 词条,或游戏内截图后裁片。
+7. ☐ 测试锚点:`sr-od-test/test/sr_od/services/relic/test_relic_service.py` 锁死套装总数/件数/效果齐备形态/新套装锚点(件名+效果+desc),版本更新后同步;空 id 套装名单在这个测试文件的白名单里维护。
+8. ☐ 提交(主仓与测试仓分开,逐文件点名)+ 重启项目 MCP server(遗器 service 在进程里只读一次数据文件,不重启 `relic_lookup` 查不到新套装)。
+
+遗器数据在 `assets/game_data/relic/relic_sets.json`,由遗器 service 读取(`src/sr_od/services/relic/relic_service.py` 的 `RelicService`);service 的通用约定见 `docs/develop/sr_od/services/README.md`。
 
 wiki/米游社缺词条或缺图时,不空等外部收录——走 §6 兜底路由(wiki → 智库 → 副本)。
 
 ## 2. id 体系(架构约定)
 
-**套装英文 id = 官方英文名归一化**(小写仅字母数字,符号全剥),与 `sr_light_cones.LightConeDef.id` 同规。数据源 = 国际服 wiki(en-us)词条英文名。
+**套装英文 id = 官方英文名归一化**(小写仅字母数字,符号全剥),与光锥的 `LightConeDef.id` 同规(`src/sr_od/services/light_cone/light_cone_def.py`)。数据源 = 国际服 wiki(en-us)词条英文名。
 
 **id 是中枢键**:wiki 数据(国内 content_id / 国际服 page_id / 英文名)与本机私有侧的编号映射各自挂到 id 上,**不建 wiki↔编号直连**——两个数据源只在 id 上会合。编号与名称的映射不在本仓维护,公开仓不存数字编号。
 
@@ -28,23 +30,23 @@ wiki/米游社缺词条或缺图时,不空等外部收录——走 §6 兜底路
 
 **宁缺勿错**:国际服未收录的套装(2026-11-11 时点 7 套:星如我见的领航员/戏梦点星的伶人/贪噬禁果的异端/坠星启航地/寰宇生研院/神的瞬息欢愉/亚空异容所)id 留空串,模板库不入库,国际服同步后回填补录。空 id 名单由测试白名单锁定,回填时收紧白名单。
 
-**译名差异**:国际服 zh 词条名与国服官方名可能不同(实证:国服「停转的萨尔索图」= intl「停止转动的萨尔索图」)——权威表按 entry_page_id 对齐,差异登记 `intl_cn` 别名字段(构建脚本 `INTL_ALIAS`),权威表键恒为国服官方名。
+**译名差异**:国际服 zh 词条名与国服官方名可能不同(实证:国服「停转的萨尔索图」= 国际服「停止转动的萨尔索图」)。两种名字按国际服的词条页编号对齐;对不上的差异登记到对账脚本 `scripts/build_relic_authority_table.py` 的 `INTL_ALIAS` 字典(键是国服官方名,值是国际服词条名)。数据文件里的套装名恒为国服官方名。
 
 ## 3. 识别模板规范库
 
-`assets/template/relic_icon/<template_id>/raw.webp`,template_id = `<套装id>_<部位英文归一化>`(如 `spacesealingstation_planarsphere`)。命名约定即注册表,无 config.yml;遍历入口 `src/sr_od/application/cultivation/relic/relic_tpl_store.py` 的 `RelicTplStore.card_faces`(未知目录/缺原图直接 raise)。空 id 套装暂缓入库,回填后补录。
+`assets/template/relic_icon/<template_id>/raw.webp`,template_id = `<套装id>_<部位英文归一化>`(如 `spacesealingstation_planarsphere`)。命名约定即注册表,无 config.yml;遍历入口是遗器 service 的 `RelicService.card_faces`(`src/sr_od/services/relic/relic_service.py`;未知目录/缺原图直接 raise)。空 id 套装暂缓入库,回填后补录。
 
-双库关系:名称键旧库 `assets/game_data/relic_icons/` 已随消费方迁移到 `RelicTplStore.card_faces` 删除——识别消费以规范库为唯一正库,勿再按名称键归档或寻址。
+双库关系:名称键旧库 `assets/game_data/relic_icons/` 已随消费方迁移到 `RelicService.card_faces` 删除——识别消费以规范库为唯一正库,勿再按名称键归档或寻址。
 
 ## 4. 对账报告(无中间权威表)
 
-**零落盘**(2026-11-12 废除 references/relics-full.json 中转层——无人程序化消费,纯人工审阅用):`build_relic_authority_table.py` 直接对账常量 RELIC_SETS 与双 wiki 缓存,stdout 报告 manual 名单/空 id/译名别名/未消费词条;常量是唯一权威载体与数据本体,对账锚 = git 历史常量版本。
+**零落盘**(2026-11-12 废除 references/relics-full.json 中转层——无人程序化消费,纯人工审阅用):`build_relic_authority_table.py` 直接对账数据文件 `assets/game_data/relic/relic_sets.json` 与双 wiki 缓存,stdout 报告 manual 名单/空 id/译名别名/未消费词条;数据文件是唯一权威载体与数据本体,对账锚 = git 历史里的数据文件版本。
 
 ## 5. 冻结与脏数据纪律
 
-- 常量是唯一权威载体:已固化条目以模块值为准,wiki 只喂新增字段;重抓 diff 出现已有条目文本漂移只报告不直改(实测 wiki 有编辑损坏)。
+- 数据文件是唯一权威载体:已固化条目以文件里的值为准,wiki 只喂新增字段;重抓 diff 出现已有条目文本漂移只报告不直改(实测 wiki 有编辑损坏)。
 - 效果数值必须双源:官方公告原文 × 社区 wiki;测试服数据库(gacha 类)数值可能滞后于正式服。
-- 件名错字以官方公告/已固化常量为准。
+- 件名错字以官方公告/数据文件里已固化的件名为准。
 
 ## 6. 数据缺口兜底路由(wiki 缺数据 → 智库 → 副本)
 
@@ -72,7 +74,7 @@ wiki 缺词条时除被动等收录,可发邮件主动反馈缺失/催收录/自
 - 缺失清单逐套装点名(名称+分类:隧洞遗器/位面饰品);已有 zh 词条仅缺
   en 字段的单独指出并给词条 page_id(便于定位)。
 - 附「可提供结构化中文资料(套装名/件名/效果/获取途径)」——资料源 =
-  常量 RELIC_SETS 已固化条目,零额外整理成本。
+  `relic_sets.json` 已固化条目,零额外整理成本。
 - 正式编者申请走招募帖(hoyolab.com/article/25222331)的 Google 表单:
   门槛含 Discord 账号/每周固定时间承诺,且表单明文要求本人填写(禁 AI
   代填,2026-11-12 实测)。**轻量反馈首选邮件,重度参与才走表单**。
@@ -92,7 +94,7 @@ wiki 缺词条时除被动等收录,可发邮件主动反馈缺失/催收录/自
 | 读新套装 | 逐卡卡名(国服官方名)+ 收录数;**列表尾部 ??? 锁定卡 = 未收录套装**(名称不可见);新实装套装排在列表尾部 |
 | 拿英文名 | op `sr_od.application.game_settings.game_settings_op.SwitchLanguageOp(target_lang='en')` 后重复进智库——图鉴列表页左上角第二行标题 = 国际服官方英文名;读完切回 `'cn'` |
 
-用法对应 §1:新套装名进常量/权威表(国际服未收录时 id 留空,英文名可先从智库拿
+用法对应 §1:新套装名进数据文件(国际服未收录时 id 留空,英文名可先从智库拿
 作对照,权威 id 仍以国际服 wiki 词条为准——宁缺勿错不放开);「已收录」计数用于
 验证新套装是否实装、以及层级 4 刷取后的解锁验收。
 
@@ -124,10 +126,10 @@ loop=false 拦不住当轮内的重置)——别用「跑满体力」式大批�
 
 ### 6.3. 层级间的关系
 
-- 层级 3/4 产出的是**名称、分类、收录状态与解锁动作**;常量字段的权威值
+- 层级 3/4 产出的是**名称、分类、收录状态与解锁动作**;套装字段的权威值
   (效果/desc/英文 id)仍走 §1 的 wiki 主源与 §5 双源纪律——智库兜底不降低
   数据纪律,只是不让「wiki 未收录」阻塞套装实装确认与收录推进。
-- wiki 后续收录时按 §1 常规流程转正(source=manual → wiki),空 id 回填。
+- wiki 后续收录时按 §1 常规流程转正(对账报告里不再把它列进「wiki 未收录」的名单),空 id 回填。
 
 ## 附录 A:id 定义链示例
 
