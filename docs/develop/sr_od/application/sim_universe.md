@@ -1,6 +1,6 @@
 ---
 app_id: sim_universe
-last_updated: 2026-08-31
+last_updated: 2026-12-07
 source: application/sim_universe/ 代码(@operation_node 节点链)
 ---
 
@@ -48,6 +48,8 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
                                                                   按类型运行路线指令v2
                                                                        ↓ (ENTRY_NOT_FOUND)
                                                                   重置(最多1次)→ 回识别楼层类型
+
+按类型运行路线指令v1 —(失败·开场未发现目标)→ 按预录路线走 —(失败)→ 按类型运行路线指令v2
 ```
 
 - **等待加载**(`SimUniWaitLevelStart`)。
@@ -55,6 +57,7 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
 - **识别楼层类型**:`get_level_type`;失败 `round_retry`。
 - **匹配路线**:仅 **3-8 宇宙 COMBAT 楼层**,小地图 `match_best_sim_uni_route`,**两次一致**才认定(牺牲时间换稳定)。
 - **按类型运行路线指令v1** → `_get_route_op`;BOSS 通关 → `STATUS_BOSS_CLEARED`。
+- **按预录路线走**:v1 以 `SimUniRunCombatRouteV2.STATUS_NOTHING_AT_START` 失败时,改跑 `SimUniRunCombatRoute`(预录路线);失败(`MoveDirectly.STATUS_NO_POS` / `MoveToNextLevel.STATUS_ENTRY_NOT_FOUND`)→ v2 兜底。进本节点即记「本层已试过预录路线」。
 - **v2**:`v1` 失败(`MoveDirectly.STATUS_NO_POS`)/ 无路线 / 匹配路线失败 → v2 兜底。
 - **重置**:`ENTRY_NOT_FOUND` → `ResetSimUniLevel`(最多 1 次)→ 回识别楼层类型;超限 `STATUS_NO_RESET`。
 
@@ -71,9 +74,13 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
 
 ## move v1 vs v2
 
-- **v1**(`move_v1/`,`SimUniRunCombatRoute` + `MoveToNextLevel` + `sim_uni_move_to_enemy_by_mm`/`_detect`):靠**预录路线**(`sim_uni_route_data`,小地图匹配),仅 3-8 宇宙战斗楼层;精度高但依赖路线数据。
-- **v2**(`move_v2/`,`SimUniRunCombatRouteV2`/`Elite`/`Event`/`Respite` + `sim_uni_run_route_base_v2`):**算法兜底**,覆盖所有楼层类型;v1 失败或无路线时启用。
-- **流程**:COMBAT 楼层先试 v1(有路线且 `algo≠2`)→ 失败 / 无路线 → v2;其他楼层直接 v2。
+- **v1**(`move_v1/`,`SimUniRunCombatRoute` + `MoveToNextLevel` + `sim_uni_move_to_enemy_by_mm`/`_detect`):靠**预录路线**(`sim_uni_route_data`,小地图对大地图定位),仅 3-8 宇宙战斗楼层;精度高但依赖路线数据;按坐标走,不依赖看见怪。
+- **v2**(`move_v2/`,`SimUniRunCombatRouteV2`/`Elite`/`Event`/`Respite` + `sim_uni_run_route_base_v2`):**算法兜底**,覆盖所有楼层类型;靠目标引导(小地图红点 → 画面目标检测 → 下层入口),都找不到时盲走 1 秒、原地转圈。
+- **流程**:COMBAT 楼层匹配到路线且 `algo≠2` → v1;`algo=2`、无路线、匹配路线失败 → v2;v1 定位失败(`MoveDirectly.STATUS_NO_POS`)→ v2;其他楼层直接 v2。
+- **开场交棒**:战斗层匹配到路线、`algo=2`、本层还没试过预录路线时,v2 带 `exit_if_nothing_at_start=True` 运行。开场第一次「识别不到任何内容」、人物未移动、画面上没有「点击空白处关闭」弹窗 → v2 复原视角,以 `STATUS_NOTHING_AT_START` 失败;楼层指令改走预录路线(「按预录路线走」)。
+  - 动机:v2 靠目标引导。打到一半退出后重新进入的楼层,人物回到路线起点,近处的怪已经没了,剩下的怪离起点太远,小地图和目标检测都够不到,v2 起不了步。
+  - 约束:必须开场决定。v1 的移动(`MoveDirectly`)把路线起点当成人物当前位置,定位结果离上一个点超过大约一秒的跑动距离就丢弃;人物走过再交棒,v1 会判 `STATUS_NO_POS`。
+  - 边界:本层试过预录路线后,v2 不再交棒(防两套算法来回踢);精英/首领层只有 v2。
 
 ## 子 op 目录(`operations/`)
 

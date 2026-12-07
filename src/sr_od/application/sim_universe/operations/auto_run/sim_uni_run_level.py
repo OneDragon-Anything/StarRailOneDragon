@@ -29,6 +29,7 @@ from sr_od.sr_map import mini_map_utils
 class SimUniRunLevel(SrOperation):
     """识别当前楼层类型(战斗/事件/休整/精英/首领)并完整通关整层,直到进入
     下一层或首领通关;卡死时自动暂离重进(有重置上限)。战斗失败等异常交外层。
+    战斗层匹配到预录路线时,目标检测算法开场识别不到内容就改走预录路线。
     起点:模拟宇宙某层移动画面;终点:下一层移动画面,或首领通关(状态
     「首领通关」)/ 达重置上限失败。
     """
@@ -71,11 +72,13 @@ class SimUniRunLevel(SrOperation):
         self.get_reward_callback: Optional[Callable[[int, int], None]] = get_reward_callback  # 获取奖励后的回调
         self.reset_times: int = 0  # 重置次数
         self.skip_check_members: bool = skip_check_members  # 是否跳过配队检测
+        self.recorded_route_tried: bool = False  # 本层是否已经试过按预录路线走
 
     def handle_init(self) -> Optional[OperationRoundResult]:
         self.level_type = None
         self.route = None
         self.reset_times = 0
+        self.recorded_route_tried = False
 
         return None
 
@@ -169,8 +172,21 @@ class SimUniRunLevel(SrOperation):
         else:
             return self.round_by_op_result(op_result)
 
+    @node_from(from_name='按类型运行路线指令v1', success=False, status=SimUniRunCombatRouteV2.STATUS_NOTHING_AT_START)
+    @operation_node(name='按预录路线走')
+    def _route_by_recorded(self) -> OperationRoundResult:
+        """
+        目标检测算法开场识别不到内容时,改按预录路线走完本层
+        :return:
+        """
+        self.recorded_route_tried = True
+        op = SimUniRunCombatRoute(self.ctx, self.world_num, self.level_type, self.route, config=self.config)
+        return self.round_by_op_result(op.execute())
+
     @node_from(from_name='匹配路线', success=False)  # 没有设置路线也尝试使用v2算法
     @node_from(from_name='按类型运行路线指令v1', success=False, status=MoveDirectly.STATUS_NO_POS) # 部分v1的失败情况 可以使用v2兜底
+    @node_from(from_name='按预录路线走', success=False, status=MoveDirectly.STATUS_NO_POS)
+    @node_from(from_name='按预录路线走', success=False, status=MoveToNextLevel.STATUS_ENTRY_NOT_FOUND)
     @operation_node(name='按类型运行路线指令v2')
     def _route_op_v2(self) -> OperationRoundResult:
         """
@@ -183,13 +199,16 @@ class SimUniRunLevel(SrOperation):
         """
         1. 匹配路线失败时 使用v2算法
         2. 根据匹配路线中的配置 选择使用的算法
+        3. 路线配置为v2、且本层还没试过预录路线时,v2 开场识别不到内容就交棒给预录路线
         :return:
         """
         if self.level_type == SimUniLevelTypeEnum.COMBAT.value:
-            if self.route is None or self.route.algo == 2 or only_v2:
+            if self.route is None or only_v2:
                 return SimUniRunCombatRouteV2(self.ctx, self.level_type)
-            else:
-                return SimUniRunCombatRoute(self.ctx, self.world_num, self.level_type, self.route, config=self.config)
+            if self.route.algo == 2:
+                return SimUniRunCombatRouteV2(self.ctx, self.level_type,
+                                              exit_if_nothing_at_start=not self.recorded_route_tried)
+            return SimUniRunCombatRoute(self.ctx, self.world_num, self.level_type, self.route, config=self.config)
         elif self.level_type == SimUniLevelTypeEnum.EVENT.value or \
                 self.level_type == SimUniLevelTypeEnum.TRANSACTION.value or \
                 self.level_type == SimUniLevelTypeEnum.ENCOUNTER.value:
