@@ -19,7 +19,7 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
 
 节点链(状态分支):
 - **检查运行次数**(is_start):`init_for_sim_uni`;精英日/周次数满 → `STATUS_ALL_FINISHED`;异常 ≥10 → `STATUS_EXCEPTION`。
-- **识别初始画面**:`get_sim_uni_initial_screen_state`;若已 `SIM_TYPE_NORMAL`(在入口)+ all_finished → `STATUS_TO_WEEKLY_REWARD`。
+- **识别初始画面**:`get_sim_uni_initial_screen_state`;若已 `SIM_TYPE_NORMAL`(在入口)+ all_finished → `STATUS_TO_WEEKLY_REWARD`。应用约定的起点是大世界、指南或模拟宇宙入口;人物还在楼层内时不保证能正确起步。
 - **传送**:`GuideTransport`(指南·旷宇纷争·差分宇宙·前往模拟宇宙)。
 - **选择宇宙**(`ChooseSimUniNum`):`STATUS_RESTART`(重新开始)→ 选难度;`STATUS_CONTINUE`(继续)→ 开始挑战。
 - **选择难度**(`ChooseSimUniDiff`)→ 开始挑战。
@@ -81,6 +81,7 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
   - 动机:v2 靠目标引导。打到一半退出后重新进入的楼层,人物回到路线起点,近处的怪已经没了,剩下的怪离起点太远,小地图和目标检测都够不到,v2 起不了步。
   - 约束:必须开场决定。v1 的移动(`MoveDirectly`)把路线起点当成人物当前位置,定位结果离上一个点超过大约一秒的跑动距离就丢弃;人物走过再交棒,v1 会判 `STATUS_NO_POS`。
   - 边界:本层试过预录路线后,v2 不再交棒(防两套算法来回踢);精英/首领层只有 v2。
+- **调试模式差别**:`is_debug` 为真时,v2 的「画面识别」即使小地图有红点,也按「小地图无红点」处理,直接走目标检测(调试时强制使用 yolo)。新进一层的镜头朝向固定,开场常认不到目标。因此调试模式下,匹配到预录路线的战斗层大多会在开场交棒。
 
 ## 子 op 目录(`operations/`)
 
