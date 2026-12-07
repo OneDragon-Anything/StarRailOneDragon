@@ -1,12 +1,12 @@
-"""侦察:内嵌 wiki 映射(数字 avatarId) ↔ character_const.py(英文代号) 对账。
+"""侦察:内嵌 wiki 映射(数字 avatarId) ↔ characters.json(英文代号) 对账。
 
 主键:en_normalized == Character.id(90 条);例外手工规则:
 - 开拓者 8001-8010:奇数=男(caelum_*)偶数=女(stelle_*),按命途配对
 - 三月七 1224(无 en_normalized) → march7th_hunt
 输出:.debug/game_data/character/char_avatar_id_map.json —— {avatarId: character_id} + 未对账清单
+项目根目录运行:uv run python skills/sr-od-dev-character-data/scripts/align_character_ids.py
 """
 import json
-import re
 from pathlib import Path
 
 from _wiki_map import (
@@ -14,7 +14,7 @@ from _wiki_map import (
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]  # 仓库根（scripts 上三级）
-CONST_FILE = PROJECT_ROOT / 'src' / 'sr_od' / 'config' / 'character_const.py'
+DATA_FILE = PROJECT_ROOT / 'assets' / 'game_data' / 'character' / 'characters.json'
 OUT = PROJECT_ROOT / '.debug' / 'game_data' / 'character' / 'char_avatar_id_map.json'
 
 # 开拓者数字 ID → 常量英文代号(奇男偶女 × 五命途;三月七双形态)
@@ -34,9 +34,9 @@ MANUAL: dict[str, str] = {
 
 def main() -> int:
     auth = WIKI_CHARACTERS
-    const_text = CONST_FILE.read_text(encoding='utf-8')
-    const_ids = set(re.findall(r"= Character\(id='([a-z0-9_]+)'", const_text))
-    cn_by_id = dict(re.findall(r"= Character\(id='([a-z0-9_]+)',\s*cn='([^']+)'", const_text))
+    characters = json.loads(DATA_FILE.read_text(encoding='utf-8'))
+    const_ids = {item['id'] for item in characters}
+    cn_by_id = {item['id']: item['cn'] for item in characters}
 
     mapping: dict[str, str] = {}
     unmatched: list[str] = []
@@ -47,7 +47,7 @@ def main() -> int:
         if avatar_id in MANUAL:
             cid = MANUAL[avatar_id]
             if cid not in const_ids:
-                unmatched.append(f'{avatar_id}: 手工映射 {cid} 不在常量')
+                unmatched.append(f'{avatar_id}: 手工映射 {cid} 不在角色表')
             else:
                 mapping[avatar_id] = cid
             continue
@@ -63,9 +63,9 @@ def main() -> int:
     print(f'映射 {len(mapping)} 条, 未对账 {len(unmatched)} 条')
     for u in unmatched:
         print(f'  {u}')
-    # 反向校验:常量 98 条是否全被映射
+    # 反向校验:角色表里的角色是否全被映射
     reverse_missing = const_ids - set(mapping.values())
-    print(f'常量侧未覆盖 {len(reverse_missing)} 条: {sorted(reverse_missing)}')
+    print(f'角色表侧未覆盖 {len(reverse_missing)} 条: {sorted(reverse_missing)}')
     OUT.write_text(json.dumps({'map': mapping, 'unmatched': unmatched}, ensure_ascii=False, indent=2),
                    encoding='utf-8')
     print(f'产出 {OUT}')

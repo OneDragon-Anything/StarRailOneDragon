@@ -1,9 +1,11 @@
-"""生成角色行迹材料归属表(BWIKI 角色页「技能晋阶材料」→ src/sr_od/config 常量)。
+"""生成角色行迹材料归属表(BWIKI 角色页「技能晋阶材料」→ assets/game_data/character/character_trace_materials.json)。
 
 数据源:BWIKI 各角色页的「技能晋阶材料」节主表(战技/终结技/天赋共用行,材料名
 与游戏内一致)。行迹材料名随「命途线(拟造花萼赤三档)+实装年代(历战余响 boss
-材料)」变化,**不是全角色统一**——数量统一表见 trace_levelup_const.py(仅数量,
-名称为样本页口径),本表补「角色→行迹材料名」归属。
+材料)」变化,**不是全角色统一**——数量统一表见 character_trace_levelup_costs.json
+(仅数量,名称为样本页口径),本表补「角色→行迹材料名」归属。
+文件结构:角色中文名 → 材料名列表。键用角色中文名(开拓者形态不带性别后缀,查询时
+做归一化匹配);列表是该角色「技能晋阶材料」表出现的材料名(保序去重,含信用点)。
 
 为何逐角色抓取:材料宇宙无法先验枚举(花萼赤分类清单混有晋阶材料与光锥经验书,
 历战余响清单缺通用项),按角色页直接取表最准;页面缓存在 CACHE_DIR,可断点续跑。
@@ -12,21 +14,21 @@
 黄泉→蛀星孕灾的旧恶 / 藿藿→无穷假身的遗恨——官方材料词条「来源」+BWIKI 材料页
 「相关角色」+项目产出表三源交叉。
 
-版本更新后重跑刷新(仅新增角色需新抓,已缓存页面不重复请求)。数据块禁手改。
+版本更新后重跑刷新(仅新增角色需新抓,已缓存页面不重复请求)。数据文件禁手改。
 EdgeOne 反爬:遇到限流(HTTP 567 等)脚本自动退避重试;仍失败时按提示手工缓存
-该页 HTML 后重跑。
+该页 HTML 后重跑。项目根目录运行。
 """
+import json
 import re
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-import sr_od.config.character_const as _cc
-
 CACHE_DIR = Path('.debug/game_data/character/bwiki_char_pages')
 WIKI_BASE = 'https://wiki.biligame.com/sr/'
-OUT_PATH = 'src/sr_od/config/trace_material_const.py'
+CHARACTERS_FILE = 'assets/game_data/character/characters.json'
+OUT_PATH = 'assets/game_data/character/character_trace_materials.json'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0'
 FETCH_INTERVAL_SECONDS = 2.0
 RETRY_TIMES = 3
@@ -52,13 +54,12 @@ _TRAILBLAZER_PATTERN = re.compile(r'^开拓者·(.+)·[男女]$')
 
 
 def character_fetch_targets() -> dict[str, str]:
-    """角色定义清单 → {表键: BWIKI 页面标题}(开拓者形态取无性别后缀标题)。"""
+    """角色定义清单(characters.json) → {表键: BWIKI 页面标题}(开拓者形态取无性别后缀标题)。"""
+    characters = json.loads(Path(CHARACTERS_FILE).read_text(encoding='utf-8'))
     targets: dict[str, str] = {}
-    for obj in vars(_cc).values():
-        if not isinstance(obj, _cc.Character):
-            continue
-        m = _TRAILBLAZER_PATTERN.match(obj.cn)
-        key = f'开拓者·{m.group(1)}' if m else obj.cn
+    for character in characters:
+        m = _TRAILBLAZER_PATTERN.match(character['cn'])
+        key = f'开拓者·{m.group(1)}' if m else character['cn']
         targets.setdefault(key, BWIKI_TITLE_OVERRIDES.get(key, key))
     return targets
 
@@ -142,52 +143,10 @@ def check_anchors(binding: dict[str, list[str]]) -> None:
         raise RuntimeError(f'锚点校验失败(页面数据可疑或解析结构变更): {failures}')
 
 
-def write_const(binding: dict[str, list[str]]) -> None:
-    import pprint
-
-    head = '''"""角色行迹材料归属表(BWIKI 角色页「技能晋阶材料」节)。
-
-本文件由 skills/sr-od-dev-character-data/scripts/generate_trace_material_const.py 生成,
-**禁手改**(数据修正走重新生成)。
-- 行迹材料名随「命途线(拟造花萼赤三档)+实装年代(历战余响 boss 材料)+版本特殊项」
-  变化,非全角色统一;数量统一表见 trace_levelup_const.py(仅数量,名称为样本页口径)。
-- 键 = 角色中文名(开拓者形态无性别后缀,查询走 find_ 函数归一化);列表为该角色
-  「技能晋阶材料」表出现的材料名(保序去重,含信用点)。
-- 可信度凭据:三重锚点(星神★阿哈→伪觉者的期许 / 黄泉→蛀星孕灾的旧恶 /
-  藿藿→无穷假身的遗恨)固化前强制校验,2026-11-15 三源交叉实证。
-"""
-
-'''
-    body = '_CHARACTER_TRACE_MATERIALS: dict[str, list[str]] = '
-    body += pprint.pformat(binding, width=100, sort_dicts=False)
-    tail = '''
-
-#: 归一化键(去 ·/• 分隔符) → 原始表键;消费方中文名可能带性别/形态后缀
-_NORMALIZED_KEY_INDEX: dict[str, str] = {}
-for _name in _CHARACTER_TRACE_MATERIALS:
-    _normalized = _name
-    for _sep in ('·', '•'):
-        _normalized = _normalized.replace(_sep, '')
-    _NORMALIZED_KEY_INDEX[_normalized] = _name
-
-
-def find_character_trace_materials(character_cn: str) -> list[str] | None:
-    """角色定义中文名 → 行迹材料名列表;归一化去分隔符后按前缀匹配(同
-    find_character_ascension 口径:性别后缀向后兼容,裸「开拓者」无法唯一定位
-    返回 None 由调用方提示用全名)。表未收录返回 None。"""
-    normalized = character_cn
-    for sep in ('·', '•'):
-        normalized = normalized.replace(sep, '')
-    hits = [key for key in _NORMALIZED_KEY_INDEX if normalized.startswith(key)]
-    if len(hits) != 1:
-        return None
-    return list(_CHARACTER_TRACE_MATERIALS[_NORMALIZED_KEY_INDEX[hits[0]]])
-'''
-    with open(OUT_PATH, 'w', encoding='utf-8') as f:
-        f.write(head)
-        f.write(body)
-        f.write('\n')
-        f.write(tail)
+def write_data(binding: dict[str, list[str]]) -> None:
+    """角色中文名 → 材料名列表,写成数据文件(键顺序照抓取清单)。"""
+    with open(OUT_PATH, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(binding, ensure_ascii=False, indent=2) + '\n')
     print(f'已生成 {OUT_PATH} ({len(binding)} 名角色)')
 
 
@@ -196,7 +155,7 @@ def main() -> None:
     print(f'待抓取角色 {len(targets)} 名(已缓存页面不重复请求)')
     binding = bind_characters(targets)
     check_anchors(binding)
-    write_const(binding)
+    write_data(binding)
 
 
 if __name__ == '__main__':
