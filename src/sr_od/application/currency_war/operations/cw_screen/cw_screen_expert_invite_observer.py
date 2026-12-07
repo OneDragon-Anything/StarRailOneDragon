@@ -44,7 +44,6 @@ EXPERT_INVITE_EXTRAS_DOC: dict[str, str] = {
              'bond = 羁绊名(名单里的规范名,无依据 = null),cx/cy = 点击坐标(1080p 像素,卡区域没建档 = null)。'
              '对应羁绊效果用 MCP cw_trait_lookup 查。',
     'cash_point': '「现金为王」的点击坐标 (x, y);区域没建档 = null。',
-    'board': '上阵阵容的羁绊计数(羁绊名 → 人数),取自对局状态里的上阵行;没有对局 = 空表。',
 }
 
 
@@ -84,7 +83,6 @@ def expert_invite_extras_of(obs: ExpertInviteObservation) -> dict:
     return {
         'cards': cards,
         'cash_point': r.cash_point,
-        'board': dict(obs.board),
     }
 
 
@@ -104,8 +102,7 @@ def observe_expert_invite_screen(
     它做两步:
 
     1. 认一遍:调 :func:`read_expert_invite_frame` 读这一帧的全部读数(四卡羁绊 + 点击点 + 现金点)。
-       上阵阵容的羁绊计数不读画面,取自状态容器(按上阵行读时现算);没有对局上下文 = 空表
-       (选卡走「现金为王」兜底,语义由调用方原样携带)。
+       上阵阵容的羁绊计数不读画面,取自状态容器,只给一条龙的选卡判据用;不返回给 agent(这个画面只识别选项)。
     2. 上报:卡区或现金区没建档 → 什么都不写,交回失败(坐标缺失会让选卡点空)。区域齐全 →
        交回载荷——``session`` 不为空时调 ``report_screen_expert_invite_obs``:四字段
        (card_bonds / board / card_points / cash_point)同门一并写 ``expert_invite``。
