@@ -1,7 +1,7 @@
 # 末日幻影独立应用（as-built 设计正文）
 
 > 本文是 `apocalyptic_shadow` 应用的正本设计（as-built）：写系统现在的结构与语义，与代码现状一致。
-> 过程与迭代史见 `changes/`（迭代内工件，寿命 = 迭代）；数值单一源在代码，本文只写常量名。
+> 数值单一源在代码，本文只写常量名。
 
 ## 1. 定位与边界
 
@@ -21,7 +21,7 @@
 | `apocalyptic_shadow_app_factory.py` | factory 三件全实现（application/config/run_record），app 构造显式传 run_record，不挂 Context 接线 |
 | `apocalyptic_shadow_app.py` | 节点图（§3） |
 
-复用件（不修改）：`GotoTreasuresLightward`、`TlApocalypticShadowChallengeOp`（及其子 op fill/equip/battle/battle_exit）、`TlRewardClaimOp`、`BackToNormalWorldPlus`，均在 `sr_od/application/treasures_lightward/` 与 `sr_od/operations/`。共享随机选人：`sr_od/application/treasures_lightward/random_team.py`（默认池快照 ∩ CHARACTER_LIST 校验说明见其 docstring）。
+复用件（不修改）：`GotoTreasuresLightward`、`TlApocalypticShadowChallengeOp`（及其子 op fill/equip/battle/battle_exit）、`TlRewardClaimOp`、`BackToNormalWorldPlus`，均在 `sr_od/application/treasures_lightward/` 与 `sr_od/operations/`。共享随机选人：`sr_od/application/treasures_lightward/random_team.py`（默认池快照与项目角色列表取交集的校验说明见其 docstring）。
 
 MCP 配置路由：`src/sr_od/backend/config_router.py` 显式条目 `apocalyptic_shadow`（field-only），可写字段 `claim_rewards`；`set_config` 布尔字符串矫正见 `config_app.py`（共享修复）。
 
@@ -30,7 +30,7 @@ MCP 配置路由：`src/sr_od/backend/config_router.py` 显式条目 `apocalypti
 ```
 ① 前往末日幻影(start)  = GotoTreasuresLightward(APOCALYPTIC_SHADOW)
 ② 进编队屏探测规模      = 选关屏状态机(见 §3.1) → read_team_nodes 实读行数(2=01-03 / 3=星启04)
-   随机选人             = ∩CHARACTER_LIST 过滤 → random_team.pick_random_teams(行数×4) → buff_slots=全1
+   随机选人             = 与项目角色列表(`ctx.character_service.characters`)取交集过滤 → random_team.pick_random_teams(行数×4) → buff_slots=全1
    执行挑战            = TlApocalypticShadowChallengeOp(team_names, buff_slots)，带换人重选(§4)
 ③ 领取期次奖励         = TlRewardClaimOp(claim_rewards=False 时跳过；失败不阻塞收尾)
 ④ 返回大世界           = BackToNormalWorldPlus

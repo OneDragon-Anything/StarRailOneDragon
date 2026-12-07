@@ -11,14 +11,15 @@ src/sr_od/application/cultivation/
 ├── character/operations/      # 角色线:升级/行迹/角色详情页光锥识别器
 ├── light_cone/
 │   ├── operations/            # 光锥线:装备/升级/叠影/打开替换列表/缺料刷取
-│   ├── light_cone_list_recognizer.py   # 光锥替换列表自含识别器
-│   └── light_cone_tpl_store.py         # 光锥识别派生模板缓存(SrContext 挂载,六视图)
+│   └── light_cone_list_recognizer.py   # 光锥替换列表自含识别器
 └── relic/
     ├── operations/            # 遗器线:装备/强化/背包选件导航/打开替换列表
-    ├── relic_list_recognizer.py        # 遗器替换列表自含识别器
-    └── relic_tpl_store.py              # 遗器识别派生模板缓存(SrContext 挂载,五视图)
+    └── relic_list_recognizer.py        # 遗器替换列表自含识别器
 ```
 
+- 光锥、遗器两个域的识别模板视图(卡面库与派生视图)不在本包,由各自域的
+  service 承载:`ctx.light_cone_service` / `ctx.relic_service`(见
+  [services/README.md](../../services/README.md))。
 - op 注册与识别器注册靠 backend 扫描根(`sr_od.operations` + `sr_od.application`
   rglob 全深度)自动发现——域内新增 op/识别器放对位置即被注册,无需登记。
 - op_id 形态 = `sr_od.application.cultivation.<域>.operations.<模块>.<类名>`。
@@ -33,7 +34,7 @@ src/sr_od/application/cultivation/
    op_id 引用同步(op_id 前缀 + 裸类名双 grep 归零)→ 离线注册复验。
 3. **分域即分治 + 域内共用件**:跨线大域(遗器/光锥/角色养成线)之间零
    import、不做预防性抽象、各自持完整实现副本——这一层不变;是否归并的
-   评估时机 = 第三份同构复制出现时(跨件半问)。评估结论按两分法落地:
+   评估时机 = 第三份同构复制出现时。评估结论按两分法落地:
    - **策略差异留 op**:分支顺序、路由语义、计场时机、返回词表、收尾载体
      这类「为什么这么做不同」的实现,留在各线 op,禁用参数化糊弄成假同构;
    - **机械同构进域内 helper**:两线以上逐字/近字相同、差异可全参数表达、
@@ -54,12 +55,12 @@ src/sr_od/application/cultivation/
   完整持有:网格定位(等级文本锚点 + 轮廓补充 + 网格补位证据门槛——遗器侧
   末行带只出锚点位,光锥侧分组末行补位须过轮廓/等级文本证据)、masked 模板
   匹配身份层(双档级联:遗器 90/96px、光锥 100/106px,各自实机标定)、角标
-  占用者匹配(SIFT)、本域模板库与缓存(域 store 承载:`relic_tpl_store` /
-  `light_cone_tpl_store` 挂 `SrContext` `@cached_property`,卡面库单一入口
+  占用者匹配(SIFT)、本域模板视图(域 service 承载:`ctx.relic_service` /
+  `ctx.light_cone_service`,挂 `SrContext` `@cached_property`,卡面库单一入口
   `card_faces` + 派生视图懒构建只读——卡面库读盘校验/匹配预备/头像图标
-  SIFT/直方图;构造只注入 `template_loader`,静态资产派生不进
-  `reload_instance_config` 重置;进程级模块全局与 config 层卡面库模块已
-  退役,命名约定即注册表契约随迁 store)。
+  SIFT/直方图;service 构造只注入 `template_loader`,静态资产派生不进
+  `reload_instance_config` 重置;模板构建代码在各域的 `<域>_templates.py`,
+  命名约定即注册表契约随迁 service)。
 - **两域之间零 import**;差异化标定(列数/角标几何/等级文本形态)在各自
   文件内。兜底策略独立演进:遗器侧兜底重做(低置信门槛/重试标记/图像哈希
   对照三路线)不影响光锥侧。
@@ -72,7 +73,7 @@ src/sr_od/application/cultivation/
   (光锥-等级提升),缺料栏红条判定 → 材料弹窗 → 游戏内「获取途径」跳转
   → 委托 UseTrailblazePower(skip_transport=true)。
 - 角色突破线 `FarmCharacterAscensionMaterialOp` / 行迹线 `FarmTraceMaterialOp`
-  (立项候实机窗):起点分别为角色晋阶画面/行迹画面,流程形态以实机摸底
+  (规划中,代码里还没有实现):起点分别为角色晋阶画面/行迹画面,流程形态以实机摸底
   为前置(光锥线的红条标定不可直接外推——晋阶/行迹画面缺料栏形态未摸底)。
 - 机械同构面已按 §2.3 两分法收进 `upgrade_common.py`;策略差异与识别建档
   覆盖仍各线自持。
@@ -83,7 +84,8 @@ src/sr_od/application/cultivation/
 |---|---|---|
 | character | UpgradeCharacterOp / UpgradeTraceOp | 可用(fill_generic/farm_dungeon 消耗路线全链未实测;行迹线起点=面板态,详见 §6) |
 | character | CharacterLightConeRecognizer(识别器) | 注册可用 |
-| character | FarmCharacterAscensionMaterialOp | 立项候实机窗 |
+| character | FarmCharacterAscensionMaterialOp | 规划中,代码里还没有实现 |
+| character | FarmTraceMaterialOp | 规划中,代码里还没有实现 |
 | light_cone | EquipLightConeOp / UpgradeLightConeOp / SuperimposeLightConeOp / OpenLightConeReplaceOp | 可用 |
 | light_cone | FarmLightConeMaterialOp | 可用(全链实机验证过,原 FarmMaterialOp 改名迁入) |
 | relic | EquipRelicOp / EquipRelicEnhanceOp / SelectBagRelicOp / OpenRelicReplaceOp | 可用(抢件 allow_take_over=True 全链候实机窗) |
@@ -105,6 +107,6 @@ src/sr_od/application/cultivation/
   分类读区现读与 target 等值校验(不维护固定枚举,新命途分类免改码),不符
   显式失败(零消耗拦点错节点);终点 = 一切出口先关面板回树态(_final_status
   携带终态)。节点选择归 agent,op 不做技能树选择;手动刷本划出 op 边界
-  (花萼侧调用方按行迹缺料自行导航,FarmTraceMaterialOp 立项前过渡态)。
+  (花萼侧调用方按行迹缺料自行导航;这是 FarmTraceMaterialOp 实现之前的过渡态,该 op 规划中、代码里还没有)。
 - 券刷消耗实测定案:行迹材料出自拟造花萼(赤)= 开拓力 10 + 券 1/次(与角色
   晋阶线 30+3、光锥线 10+1 各自独立,勿互相复用常量)。

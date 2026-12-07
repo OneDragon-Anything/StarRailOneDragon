@@ -1,6 +1,6 @@
 # 虚构叙事独立应用（as-built 设计正文）
 
-> 本文是 `pure_fiction` 应用的正本设计（as-built），与代码现状一致。过程见 `changes/`。
+> 本文是 `pure_fiction` 应用的正本设计（as-built），与代码现状一致。
 
 ## 1. 定位与边界
 
@@ -17,7 +17,7 @@
 ```
 ① 前往虚构叙事(start) = GotoTreasuresLightward(PURE_FICTION)（新期开场页由其收尾节点处理）
 ② 进编队屏            = 选关点「纸鹤-关卡01」→ 虚构叙事-编队双锚 until；已在编队屏短路
-   随机选人           = ∩CHARACTER_LIST → random_team.pick_random_teams(8)
+   随机选人           = 与项目角色列表(`ctx.character_service.characters`)取交集 → random_team.pick_random_teams(8)
    执行挑战           = TlPureFictionChallengeOp(team_names, buff_slot=1, buff_slots=[1,1])，带换人重选(预算 初选+2)
 ③ 领奖段 无（挂账）
 ④ 返回大世界          = BackToNormalWorldPlus
@@ -30,5 +30,5 @@
 ## 5. 已知边界
 
 - 组合 op 不做选关→编队屏导航（前置校验制）——「进编队屏」由本 app 节点承担（与 AS 同款战术权衡：分支语义与 ops 侧同步维护义务；根治 = 抽「进入逐光捡金编队屏」族 op）。
-- 随机队战斗完成度：PF 为群怪击杀计分，随机队可完成战斗但分数低（周期制自然收束）；实测口径见 changes 迭代核销表。
+- 随机队战斗完成度：PF 为群怪击杀计分，随机队可完成战斗但分数低（周期制自然收束）。
 - 中断恢复：同 AS（游戏重启恢复到挑战中画面时，先 BackToNormalWorldPlus 收回大世界）。
