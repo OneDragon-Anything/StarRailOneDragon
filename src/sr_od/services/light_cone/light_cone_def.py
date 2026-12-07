@@ -6,7 +6,7 @@ class LightConeDef:
     """光锥定义（官方 wiki 快照固化）。
 
     Attributes:
-        id: 英文代号 = 官方英文名归一化；国际服 HoYoWiki 未同步时为空串，
+        id: 英文代号 = 官方英文名归一化；国际版 HoYoWiki 未同步时为空串，
             补齐前勿以 id 寻址（规则见 sr-od-dev-cone-data skill 附录）.
         name: 官方光锥全名（社区简称不入表；基准：「于夜色中」/「银河铁道之夜」）。
         rarity: 星级 3/4/5。
