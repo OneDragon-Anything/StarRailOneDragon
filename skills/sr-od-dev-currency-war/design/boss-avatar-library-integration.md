@@ -20,7 +20,6 @@ boss 头像识别链（识别目标：认出「本位面 boss 是哪家公司」
 | 消费点 C（大图标域，主消费） | `cw_plane_detail_obs.py::read_plane_boss_icon`（认一遍 `read_plane_detail_frame` 里调；接管补采的采集 op `CwScreenPlaneIntel` 经认一遍读） | 位面详情屏详情条「区域-boss大图标」~107px 裁片 SIFT；前置「首领」标签验证（认一遍只在类型名读到「首领」时才调） |
 | 命中判据 | `cw_node_reader.py::match_boss_sift` | **断层门**：好匹配数第一名 ≥ `BOSS_SIFT_MIN_GOOD`(3) 且 ≥ `BOSS_SIFT_RATIO`(2.0)×第二名（含 tie 拦截）。节点条小图域按 `scales` 的每个倍数各跑一次断层门，都过线且第一名同名才命中；大图标域原尺寸跑一次 |
 | 测试面 | `sr-od-test/.../obs/test_cw_node_reader.py` | 12 条：既有 4 帧归档 fixture（正：深渊育种科技/不死者联盟；负：宝箱图标位、库外纹章变体）+ 语料持久化 6 帧（正 ×2、负 ×4）+ 库面契约×注册表一致性 |
-| 监视面 | `skills/sr-od-dev-currency-war/scripts/cw_asset_sentinel.py` | `cw_boss_avatar` 目录级 critical 监视（丢失/清空即退），递归清点 21 目录内容 |
 
 ### 1.2 统一模板批（新库内容，实验已验证）
 
@@ -72,7 +71,6 @@ assets/template/cw_boss_avatar/
 | `obs/cw_node_reader.py::load_boss_templates` | `glob('*.png')` 平铺扫描 → `glob('*/raw.png')` 目录制扫描，键 = 父目录名；docstring 更新（统一模板库 / mask 留能力 / 旧库已退役） |
 | `obs/cw_observation.py`（两处懒加载点） | 库路径 → `assets/template/cw_boss_avatar` |
 | `operations/cw_screen/cw_screen_plane_intel.py` | docstring 库名指针 ×2 |
-| `skills/sr-od-dev-currency-war/scripts/cw_asset_sentinel.py` | 监视目标路径 → `cw_boss_avatar`（**正当变更后需 `--rebaseline` 重建基线**） |
 | `docs/develop/sr_od/application/currency_war/screens/plane_intel.md` 等 | 库名指针跟随 |
 
 ## 5. 验证（本批已完成）
@@ -89,8 +87,7 @@ assets/template/cw_boss_avatar/
 | R2 | 语料外负样本族理论误报空间 | 门零改动（tie 拦截实证承重）；补给/战斗负帧已持久化进测试仓 |
 | R3 | 备战节点条锁灰态 boss 槽不命中 | 两代库在该态都过不了门（锁态小图 SIFT 特征坍缩），行为不变：保守拒判 `boss=None`；位面详情彩色渲染态实测仍命中（测试锁定） |
 | R4 | mask/src 被误认为参与识别 | 二者纯归档：识别链只消费 raw；mask 是后续升级的素材预留 |
-| R5 | 资产哨兵基线过期 | 库面属正当变更：哨兵 `--rebaseline` 重建（监视目标路径已随批更新） |
-| R6 | 落库文件被重编码致验证失效 | 字节级复制 + 复放分数对表零漂移双证 |
+| R5 | 落库文件被重编码致验证失效 | 字节级复制 + 复放分数对表零漂移双证 |
 
 ## 7. 设计裁决记录（why 收敛）
 
