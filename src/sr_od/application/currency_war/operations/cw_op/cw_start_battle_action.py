@@ -1,7 +1,7 @@
 """出战动作 op:按画面档固定坐标点一次右下主按钮 → 自上报 → 写回执,零读屏零验证,
 点击后的画面转移 / 弹窗交给主循环下一帧重新识别。
 点的是画面档「按钮-出战」中心——出战 / 免战「跳过」/「幕后茶歇」三种文案是同一个整钮;
-商店面板开着时点它只会收起面板、不进战斗,所以出战只在备战画面发。
+商店面板开着时点它只会收起面板、不进战斗,调用方先读屏确认画面是备战再调。
 免战「跳过」子态:``env`` 在场读 ``env.skip_substate``;``env`` 为空读对局状态里免战牌
 余量与当前节点(辖域 = sim.cw_sim_backend.CW_SKIP_NODE_KINDS)。成功态 = 点击已执行,恒成功;
 画面档缺 area → AssertionError(零点击)。
@@ -25,7 +25,6 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SCREEN_NAME,
-    SHOP_SCREEN_NAME,
     area_center,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import (
@@ -44,10 +43,6 @@ if TYPE_CHECKING:
 
 #: 画面档里的出战钮 area 名(出战 / 跳过 / 幕后茶歇三种文案同一个整钮)。
 _BATTLE_BTN_AREA: str = '按钮-出战'
-
-
-#: 直接调用入口检查的失败文案(对局状态没就绪:调用方先关店、重新读屏)。
-_SHOP_OPEN_FAIL: str = '商店面板开着:先调关店 op 收店,重读一次屏再出战'
 
 
 def _skip_substate_from_state(gs: GameState) -> tuple[bool, str]:
@@ -77,8 +72,9 @@ class CwActionStartBattleOp(CwOperation):
     副作用:进入战斗,不可逆。对局状态里免战牌在场且本节点可跳过时,点的是「跳过」,免战牌
     次数减 1。
     等待:点击后等 3 秒(弹窗与转场动画);``env`` 不传(两参构造)。
-    两种画面不要调:对局状态里当前画面是「货币战争-备战-开商店」时本 op 带原因失败、零点击
-    (商店面板开着时点这个按钮只会收起面板,要先关店、重新读屏再出战);下一节点是茶歇
+    商店面板开着时不要调:这时右下角这个位置是商店开关,点一下只会收起面板、不进战斗,
+    本 op 不拦、照样按「出战已点击」上报——出战以前先读一次屏确认画面是「货币战争-备战」
+    (商店收着),开着就先调关店 op 收店、读一次屏再调;下一节点是茶歇
     (右下按钮写着「幕后茶歇」)时点了会进茶歇。
 
     :param param: ``CwActionStartBattleParam``,可传字典 ``{}``(没有业务字段)。"""
@@ -103,11 +99,6 @@ class CwActionStartBattleOp(CwOperation):
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
-        if self.env is None and gs.current_screen.value == SHOP_SCREEN_NAME:
-            # bot 不在商店开着的帧上分派出战,走到这里 = 流程 bug。
-            log.error('[cw][battle] 直接调用出战时对局状态当前画面是开商店,'
-                      '零点击失败:%s', _SHOP_OPEN_FAIL)
-            return self.round_fail(_SHOP_OPEN_FAIL, wait=0)
         action = self.param
         btn = area_center(self.ctx, _BATTLE_BTN_AREA, SCREEN_NAME)
         if btn is None:
