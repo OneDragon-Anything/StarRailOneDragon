@@ -28,6 +28,7 @@ from sr_od.context.sr_context import SrContext
 
 # 遭遇卡标题「遭遇其X」的中文数字 → 难度档(其一=1 … 其六=6)。
 # 「一」笔画细,OCR 常漏读(易卡读成「遭遇其」无数字)→ 数字可选,无数字按难度 1(即漏了「一」的易卡)。
+# 按 1 是给 bot 用的;给 agent 的读数给 None,见 `read_encounter_options_detailed`。
 _CN_NUM: dict[str, int] = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6}
 _TITLE_RE = re.compile(r'遭遇其([一二三四五六])?')
 # 奖励文本带(「奖励预览」标签 y≈568 下方,y≈600-690;排除标签本身)。实机 baseline 核实。
@@ -35,16 +36,19 @@ _REWARD_Y_LO, _REWARD_Y_HI = 600, 695
 _REWARD_LABEL = '奖励预览'
 
 
-def read_encounter_options(ctx: SrContext, screen: MatLike) -> list[EncounterOption]:
-    """OCR 遭遇屏两张(或多)卡 → EncounterOption 列表(difficulty 从标题其X;reward 从奖励带)。
-    遭遇选项 UI 不显词缀(词缀战后才显),affixes 恒为 []。按标题 x 左→右排序,slot 1 基。
-    读不到 title(OCR 漏/非遭遇屏)→ 返 []。
+def read_encounter_options_detailed(
+        ctx: SrContext, screen: MatLike,
+) -> tuple[list[EncounterOption], frozenset[int]]:
+    """OCR 遭遇屏两张(或多)卡 → (EncounterOption 列表, 标题里没读出数字的卡的序号集合)。
+    difficulty 从标题其X;reward 从奖励带。遭遇选项 UI 不显词缀(词缀战后才显),affixes 恒为 []。
+    按标题 x 左→右排序,slot 1 基。读不到 title(OCR 漏/非遭遇屏)→ 返 ([], 空集)。
+    无数字的卡 difficulty 按 1(易卡,给 bot 用的保守值),序号进集合——给 agent 的那一面按集合给 None。
     """
     ocr_map = ctx.ocr_service.get_ocr_result_map(
         image=screen, rect=None, color_range=None, crop_first=False,
     )
-    # 1) 找卡标题「遭遇其X」(X 可选,漏读「一」→ 无数字)→ (center_x, difficulty)
-    cards: list[tuple[int, int]] = []
+    # 1) 找卡标题「遭遇其X」(X 可选,漏读「一」→ 无数字)→ (center_x, difficulty, 读到了数字)
+    cards: list[tuple[int, int, bool]] = []
     for text, mrl in ocr_map.items():
         if mrl.max is None:
             continue
@@ -53,10 +57,12 @@ def read_encounter_options(ctx: SrContext, screen: MatLike) -> list[EncounterOpt
             continue
         num_str = m.group(1)
         num = _CN_NUM.get(num_str) if num_str else 1   # 无数字 = 「一」漏读 → 难度 1(易卡)
-        cards.append((mrl.max.center.x, num))
+        cards.append((mrl.max.center.x, num, bool(num_str)))
     cards.sort(key=lambda c: c[0])
     if not cards:
-        return []
+        return [], frozenset()
+    difficulty_unread = frozenset(
+        slot for slot, (_cx, _diff, has_num) in enumerate(cards, 1) if not has_num)
     # 2) 奖励文本(奖励带内、≥2 字、非标签)→ 按 x 就近归卡
     rewards: list[tuple[int, str]] = []
     for text, mrl in ocr_map.items():
@@ -66,13 +72,20 @@ def read_encounter_options(ctx: SrContext, screen: MatLike) -> list[EncounterOpt
         if _REWARD_Y_LO <= cy <= _REWARD_Y_HI:
             rewards.append((mrl.max.center.x, text))
     opts: list[EncounterOption] = []
-    for slot, (cx, diff) in enumerate(cards, 1):
+    for slot, (cx, diff, _has_num) in enumerate(cards, 1):
         nearest = min(rewards, key=lambda r: abs(r[0] - cx))[1] if rewards else ''
         opts.append(EncounterOption(
             slot=slot, difficulty=diff, affixes=[],
             rewards=[nearest] if nearest else [],
         ))
-    return opts
+    return opts, difficulty_unread
+
+
+def read_encounter_options(ctx: SrContext, screen: MatLike) -> list[EncounterOption]:
+    """OCR 遭遇屏两张(或多)卡 → EncounterOption 列表(difficulty 从标题其X;reward 从奖励带)。
+    给 bot 用的那份:标题没读出数字的卡 difficulty 按 1;哪张没读出见 ``read_encounter_options_detailed``。
+    """
+    return read_encounter_options_detailed(ctx, screen)[0]
 
 
 # 遭遇节点底行「剩余次数:N」;其左的圆箭头图标 = 分支刷新按钮(优势布局「分支刷新」授予,每局 1 次,重置两卡难度与奖励)。
@@ -114,6 +127,9 @@ class EncounterFrameReading:
     """
 
     options: list[EncounterOption] = field(default_factory=list)
+    #: [索引定义] 标题里没读出数字的卡的序号,= options 里的 slot(排内从 1 数的物理槽号,画面从左到右);
+    #: 取值时机 = 本帧认一遍、排好序以后。给 agent 的 difficulty 按它给 None,options.difficulty 照旧给 bot 用的 1。
+    difficulty_unread: frozenset[int] = frozenset()
     refresh_left: int | None = None
     refresh_point: tuple[int, int] | None = None
 
@@ -125,8 +141,10 @@ def read_encounter_frame(ctx: SrContext, screen: MatLike) -> EncounterFrameReadi
     候选与剩余次数在同一帧上各读一次。
     """
     rd = read_encounter_refresh_count(ctx, screen)
+    options, difficulty_unread = read_encounter_options_detailed(ctx, screen)
     return EncounterFrameReading(
-        options=read_encounter_options(ctx, screen),
+        options=options,
+        difficulty_unread=difficulty_unread,
         refresh_left=(rd[0] if rd is not None else None),
         refresh_point=(rd[1] if rd is not None else None),
     )

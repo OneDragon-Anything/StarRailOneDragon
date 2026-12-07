@@ -46,7 +46,7 @@ SETTLEMENT_EXTRAS_DOC: dict[str, str] = {
     'hp_after': '战后小队生命值 int;「挑战失败」(团灭)是 0;这一页没有这个数时是 null。',
     'verdict': '"win" = 挑战成功(把敌人杀光了)/ "ended" = 挑战结束(没杀光,对局继续;'
                '可能掉了血,看 hp_after)/ "failed" = 挑战失败(团灭,对局结束)/ null = 标题没读到。',
-    'is_failed': '是不是「挑战失败」(团灭)bool;由 verdict 推出来。',
+    'is_failed': '是不是「挑战失败」(团灭)bool;由 verdict 推出来,verdict 是 null(标题没读到)时它也是 null。',
     'streak': '连胜连败 int,带正负号(连胜是正数,连败是负数);这一页没有这一行时是 null。',
     'progress_delta': '挑战进度变了多少 int(只有败局页有,输了是负数);没有是 null。',
     'plane': '结算画面标题下面「X-Y」里的位面 int;没读到是 null。',
@@ -83,7 +83,7 @@ def settlement_extras_of(obs: SettlementObservation) -> dict:
     return {
         'hp_after': r.hp_after,
         'verdict': r.verdict,
-        'is_failed': r.verdict == SETTLE_VERDICT_FAILED,
+        'is_failed': None if r.verdict is None else r.verdict == SETTLE_VERDICT_FAILED,
         'streak': r.streak,
         'progress_delta': r.progress_delta,
         'plane': r.plane_round[0] if r.plane_round is not None else None,

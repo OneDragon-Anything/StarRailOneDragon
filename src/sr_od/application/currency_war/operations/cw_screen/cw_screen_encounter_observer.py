@@ -48,7 +48,7 @@ OPTIONS_UNREAD_REASON: str = '没读到遭遇节点的候选卡，本帧的状�
 #: 给 agent 看的字段说明(键集 = ``encounter_extras_of`` 返回的键集)。
 ENCOUNTER_EXTRAS_DOC: dict[str, str] = {
     'options': '两张候选卡,画面从左到右,每张 {slot, difficulty, rewards, cx, cy}:slot 从 1 数;'
-               'difficulty = 难度档(标题「遭遇其一」到「遭遇其六」对应 1 到 6);'
+               'difficulty = 难度档(标题「遭遇其一」到「遭遇其六」对应 1 到 6);标题里的数字没读出时是 None;'
                'rewards = 「奖励预览」里读到的文字;cx/cy = 点击坐标(点卡身 = 选中,再点「选择」才生效;'
                '卡片区域没建档时为 null)。没读到 = []。',
     'refresh_left': '底行「剩余次数:N」里的 N(分支刷新还能用几次);没读到 = null。',
@@ -99,14 +99,15 @@ def encounter_extras_of(obs: EncounterObservation) -> dict:
     options: list[dict] = []
     for slot_no, o in enumerate(reading.options, 1):
         pt = valid_pts[slot_no - 1] if valid_pts is not None else None
+        _diff = None if slot_no in reading.difficulty_unread else o.difficulty
         if pt is not None:
             options.append(indexed_point_item(
                 slot_no, pt[0], pt[1],
-                difficulty=o.difficulty, rewards=list(o.rewards),
+                difficulty=_diff, rewards=list(o.rewards),
             ))
         else:
             options.append(indexed_item(
-                slot_no, difficulty=o.difficulty, rewards=list(o.rewards), cx=None, cy=None,
+                slot_no, difficulty=_diff, rewards=list(o.rewards), cx=None, cy=None,
             ))
     return {
         'options': options,
