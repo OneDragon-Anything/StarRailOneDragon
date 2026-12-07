@@ -19,7 +19,9 @@ class RelicService:
     """遗器域的数据与识别模板。
 
     数据视图来自 assets/game_data/relic/relic_sets.json；模板视图由盘上模板资产和数据视图派生。
-    构造时不读文件，每个视图在第一次访问时才读、构建后只读。template_loader 传 None 时模板视图不可用。
+    构造时不读文件，每个视图在第一次访问时才读、构建后只读。
+    template_loader 传 None 时，要读模板库的视图（card_faces、tm_prep_tpls）不可用，访问会报 ValueError；
+    读角标头像图片的 icon_tpls、icon_feats、icon_hists 不需要它。
     """
 
     def __init__(self, template_loader: TemplateLoader | None = None, data_dir: Path | None = None) -> None:
