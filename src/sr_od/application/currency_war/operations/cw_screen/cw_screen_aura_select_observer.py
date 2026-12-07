@@ -45,7 +45,9 @@ AURA_SELECT_EXTRAS_DOC: dict[str, str] = {
                    '槽区域没建档 = null。拖角色入槽后变、确认前就可读。',
     'slot_points': '预览区拖拽源点排表:键 front/back,各键 = [{slot, cx, cy}] 列表'
                    '(slot 从 1 数,画面从左到右,cx/cy = 该格卡片的中心,1080p 像素);'
-                   '后台格数按对局状态里的格数选布局档,该布局没建档时整项是 null。',
+                   '后排那一排的格数取自对局状态里记下的后排格数(上一次读备战画面时记的);'
+                   '对局状态里没有后排格数时 back 是 null,front 照给;'
+                   '传图片路径读的图上 back 也是 null;对应格数档没建档时整项是 null。',
     'aura_selected_slot': '被选中的光环卡位:1 = 左卡;null = 没有卡被选中,或者选中的是右卡'
                           '(这一版读不出右卡)。选主角光环前看它:目标卡已经选中就不用再点卡。',
     'aura_card_selected': '有没有卡被选中(看横幅提示):true / false;横幅区域没建档是 null。'
@@ -98,6 +100,9 @@ def aura_select_extras_of(reading: AuraSelectFrameReading) -> dict:
                   for slot_no, pt in enumerate(pts, 1)]
             for row, pts in reading.preview_points.items()
         }
+        if not reading.back_count_known:
+            # 后排格数不是这一局记下的(历史图 / 没写):后排那一排不给,前排照给
+            slot_points['back'] = None
     return {
         'aura_left': reading.aura_left or reading.raw_left or None,
         'aura_right': reading.aura_right or reading.raw_right or None,

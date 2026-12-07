@@ -24,6 +24,7 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
     ensure_portrait_templates,
     identify_slots,
 )
+from sr_od.context.frame_source import frame_is_live
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -111,6 +112,10 @@ class AuraSelectFrameReading:
     selected_slot: int | None = None
     #: 有没有卡被选中(看横幅文字);横幅读区没建档 = None。
     card_selected: bool | None = None
+    #: = 这一帧后排那一排的点位按对局状态里记的后排格数选档。假 = 传的是历史图、
+    #: 没有对局上下文,或者对局状态里还没写过后排格数;这时给 agent 的结果里后排那一排是 None。
+    #: 取值时机是本帧认一遍时。
+    back_count_known: bool = False
 
 
 def beam_bright_ratio(screen: MatLike, rect: Rect) -> float | None:
@@ -225,14 +230,24 @@ def read_aura_centers(ctx: SrContext) -> list[tuple[int, int]] | None:
 
 def back_slot_count(ctx: SrContext) -> int:
     """后台格数(取 game state ``back_layout``):无对局上下文 / 未写 → 6 基线;
-    >9 → 8 格超集(同 back_layout 域口径)。"""
-    gs = game_state_from_ctx(ctx)
+    >9 → 8 格超集(同 back_layout 域口径)。历史图不是正在跑的那一局,不看对局状态(按无对局上下文取 6 基线)。"""
+    gs = game_state_from_ctx(ctx) if frame_is_live() else None
     count = gs.back_layout.value if gs is not None else None
     if count is None or count < 6:
         return 6
     if count > 9:
         return 8
     return count
+
+
+def back_slot_count_known(ctx: SrContext) -> bool:
+    """这一帧后排那一排的点位,是不是按这一局记下的后排格数选的档:实时帧、并且对局状态里记着后排格数才是真。
+    其余是假,给 agent 的结果里后排那一排给 None。"""
+    if not frame_is_live():
+        return False
+    gs = game_state_from_ctx(ctx)
+    count = gs.back_layout.value if gs is not None else None
+    return count is not None and count >= 6
 
 
 def read_preview_slot_points(ctx: SrContext,
@@ -276,6 +291,7 @@ def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameRe
         aura_right=standardize_aura_name(raw_right),
         aura_centers=read_aura_centers(ctx),
         preview_points=read_preview_slot_points(ctx, back_slot_count(ctx)),
+        back_count_known=back_slot_count_known(ctx),
         center_occupied=center_occupied, center_char=center_char,
         selected_slot=read_aura_selected_slot(ctx, screen),
         card_selected=read_aura_card_selected(ctx, screen))
