@@ -35,16 +35,27 @@
 位置 = 商店画面 op 观察 node 入口观察段(入口 = 单次读零防抖——读不到时交决策前置检查显式失败,禁重读等待)。判据 = 读链终判仍含 unknown 槽 → `stop_running(save_screenshot=True)` + round_fail——观察落地即停,决策/购买不见残缺牌面。**不能降级带着错误数据继续跑**(未识别卡按非 target 跳过 = 决策在残缺牌面上做 + 错过新内容建档窗口)。决策侧 unknown 窗收窄(花钱禁发出动作、仅 CloseShop)保留为第二道防线。
 **处理流程**:对 `[stop]` 截图跑 analyze_screen + 离线 SIFT 交叉核对确认真未知 → 新卡建档(screen_info/立绘库)→ 重启 server 重跑。
 
-## 4. 召唤物/物品未识别停机(`obs/cw_identity_obs.py`)
+## 4. 认不出的格子如实上报(`obs/cw_identity_obs.py`)
 
-触发 = 备战栏槽位占用但 SIFT 未识别(金币说明 overlay 开着则跳过本帧判定——overlay 盖住备战栏右端会制造假「占用未识别」)。处置 = `stop_running(save_screenshot=True)`。**不能降级**——未建档物品被当空槽/普通占用乱操作比停机贵。
+触发 = 备战席、前排、后排里,占用判断为真、角色模板和物品模板的精确档都没认出的格子(下称候选格)。
 
-**离线规则(只对实时帧停机)**:「实时帧」= 从游戏窗口现截的画面;「离线帧」= 调用方用 `analyze_screen(screenshot=图路径)` 传入的历史图,backend 入口在读图分支内把它标成非实时(帧来源信号 = `sr_od/context/frame_source.py::frame_is_live()`)。钩子函数体第一句看这个标记:离线帧 → 只打一行 `[cw-hook][summon] 离线帧:占用未识别判定跳过` 日志后返回,不调 `stop_running`、不做面板守卫 OCR、不留证截图。理由:停机是在保护「正在跑的那一局」,读一张旧图没有局可停;旧图的留证会混进当前局的截图目录。判读离线读图结果时,看到占用未识别**不会**触发本钩子,要确认是否真有未建档物品须对实时画面读。其余只打日志不停机的留证汇点(存图 `kernel/cw_observe.py::cw_shot` / `cw_shot_unique`、入账 `obs_conflict`)口径见 `strategy/15_observation_multisource_arbitration.md` §1。
-**处理流程**:点该槽位看内容 → 物品变体 → 补进 `find_armory_boxes`/`find_tomes` 模板或新增物品类目 → 真召唤物 → `character_avatar/<名>/raw.png` 建模板 → roster 核条目。
+- **复核**:候选格隔 `UNKNOWN_SLOT_RECHECK_WAIT` 秒重截一帧,整排重认,以第二次为准(认出 → 写认出的;空 → 写空格;仍认不出 → 未知格)。某一格确认是未知格以后,`UNKNOWN_SLOT_RECHECK_INTERVAL` 秒内不再复核;它读成空格时也复核一次。
+- **写进对局状态**:未知格写成状态容器的形状(备战席 `kind='unknown'`,上场 `Unit(char_id='')`),照常写入,不停机。
+- **算什么**:占位;不算角色;不进羁绊与合成。
+- **动作**:动作 op 在构造时拒绝以未知格为目标的动作;调用方自己看过画面、确认过那一格是什么的,带强制执行参数 `force_unknown` 就照常执行、照常记账(写法见 `action-op.md` §1「带强制参数的拒绝」)。
+- **人数证据**:前后排另按画面上的上阵规模排除「候选格全是浮层骗的」。
+- **不判也不写的帧**:有上层画面盖着、合成确认浮层在场、合成特效窗内 → 备战席和上阵两排都不碰(不写、不沿用、不对账、读数不给);金币说明浮层开着 → 只有备战席不碰。判这些门的读数取不到时不挡。回执 `written` 为真,`unknown_slots` 里没写的域是 null。
+- **离线规则**(只对实时帧复核和留证):读历史图时不复核、不留证,候选格直接按未知格出读数。「实时帧」= 从游戏窗口现截的画面;「离线帧」= 调用方用 `analyze_screen(screenshot=图路径)` 传入的历史图,backend 入口在读图分支内把它标成非实时(帧来源信号 = `sr_od/context/frame_source.py::frame_is_live()`)。理由:复核是在等「正在跑的那一局」的画面安定,读一张旧图没有局可等;旧图的留证会混进当前局的截图目录。判读离线读图结果时,看到候选格**不会**触发复核,要确认是不是真的认不出须对实时画面读。
+- **留证与建档**:未知格出现、消失各一行日志。卡面裁片经 `cw_shot_unique` 落 `shots/unknown_slot_*.png`,同一格每 `UNKNOWN_SLOT_EVIDENCE_INTERVAL` 秒最多采一次,另存一张整帧(`cw_shot`,每格留最新一张)。货币战争的证据图统一走汇点(`kernel/cw_observe.py`)、不做成可注入回调,测试把汇点的目录指到临时目录。出现新裁片 = 有没建档的东西,安排建档:
+  1. 点该槽位看内容;
+  2. 是物品的变体 → 补进 `find_armory_boxes` / `find_tomes` 的模板,或新增物品类目;
+  3. 是角色 → `character_avatar/<名>/raw.png` 建立绘模板;
+  4. 核对角色名单。
+- 理由:未知格既不是空格也不是角色,往里放东西、把它拖上场这类乱操作做不出来。
 
 ## 5. 观察对账失配告警(kernel;`cw_mismatch_policy.py` 槽 + `currency_war_app.py` 闭包)
 
-触发 = `GameState.observe()` 观察覆盖 logic 值失配(逻辑态被实读证伪 = bug:此前观察态错 / 逻辑推算代码错)。失配先分三类处置:①白名单内机制性差异(`EXEMPT_REGISTRY` 登记并带原因)→ 直接采纳;②sim 局的证据 → 抑制告警;③其余 = 真失配 → 停机,不设开关。停机后按两原因排查:①此前观察态错——查 `state/journal.jsonl` 该字段前序写入行;②逻辑推算代码错——按 actor/动作组/写入方 evidence 定位修推算。机制性结构差异走豁免申报(`EXEMPT_REGISTRY`,带 reason)。
+触发 = `GameState.observe()` 观察覆盖 logic 值失配(逻辑态被实读证伪 = bug:此前观察态错 / 逻辑推算代码错)。失配先分三类处置:①白名单内机制性差异(`EXEMPT_REGISTRY` 登记并带原因)→ 直接采纳;②sim 局的证据 → 抑制告警;③其余 = 真失配 → 停机,不设开关。带未知格的差异先被吸收,不算真失配,见 `game-state.md` §6。停机后按两原因排查:①此前观察态错——查 `state/journal.jsonl` 该字段前序写入行;②逻辑推算代码错——按 actor/动作组/写入方 evidence 定位修推算。机制性结构差异走豁免申报(`EXEMPT_REGISTRY`,带 reason)。
 
 ## 6. 降级链汇总(fail-closed 行为)
 

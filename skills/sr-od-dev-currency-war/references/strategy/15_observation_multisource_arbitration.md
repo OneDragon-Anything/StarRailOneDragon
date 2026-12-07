@@ -17,8 +17,8 @@
 | 3 | level | ①OCR 直读(无兜底);②XP 分母反推;③`_expected_level` 启发式;④session 单调链 | **三源仲裁**(XP 主权/单调守卫/跳变守卫/authoritative 位;毒化防线=纯启发式不写回) | `_resolve_level`(cw_observation.py:1919) |
 | 4 | deploy_cap | ①paddle「X/Y」的 Y(直读;解析口径:文本数字串按斜杠**字形**位置对齐,不靠文本里的 `/`——斜杠被读成数字时依次试四种对齐式「直接 / 去首位 / 去斜杠位 / 去首位+去斜杠位」,末式仅对 X、Y 各一位、文本恰比数字字形多两位且首位为 `1` 时启用;多候选且恰两个数字字形同形(宽差与面积比同时在线内)时只留 X=Y 候选;对不齐仍走拒信;纯逻辑单测与离线全量留帧验算已证,X/X 满板帧实机未覆盖);②level 估兜底;③域防抖双帧重读 | **域守卫(level≤cap≤level+2)+域外双帧一致采信+域外且重读不一致→拒信 None** | `_debounce_cap`() |
 | 5 | deployed 计数 | ①paddle X(游戏自带计数器,= 团队规模占用数;与行 4 的 Y 取自同一次对齐,解析口径见行 4);②CV 槽位占用实测 | **min 仲裁+spread>1 分歧保留证据+独立细分键**(7026c5db;板满门消费仲裁值);**超限例外**:cap 已知且 X > cap → 不取低值直接采 X(X 是规模占用数,CV 只数单位看不见规模,取低值会把光环持有者的额外占用压掉;cap 未知退回取低值;`cw_arbitration.py::combine_deployed_count`) | `arbitrate_deployed_count` |
-| 6 | deployed 槽位身份 | ①CV+SIFT 现读(read_deployed_chars);②(历史跟踪账,已停用);③paddle X 对齐(截断/补齐) | **对齐目标=paddle X;身份=SIFT 单源**(未知='?'显式;无第二身份源可裁) | read_game_state deployed 段 |
-| 7 | bench 名单/占用 | ①备战栏 9 格 CV 扫描;②(历史跟踪账,已停用;后播种 = heavy 读屏重建);③商店行卡片(空间归属应排除) | **无空间归属仲裁** —— r9 诊断报告 §2.1 记「bench 名单=商店 4 卡」;7026c5db 勘误经三证**否决**该归因(待裁决行在案)→ 病灶存疑待复现 | report §2.1 vs 7026c5db commit 注 |
+| 6 | deployed 槽位身份 | ①CV+SIFT 现读(read_deployed_chars);②(历史跟踪账,已停用);③paddle X 对齐(截断/补齐) | **对齐目标=paddle X;身份=SIFT 单源**(未知='?'显式;无第二身份源可裁);认不出的格子按未知格上报(`../flow/guards.md` §4) | read_game_state deployed 段 |
+| 7 | bench 名单/占用 | ①备战栏 9 格 CV 扫描;②(历史跟踪账,已停用;后播种 = heavy 读屏重建);③商店行卡片(空间归属应排除) | **无空间归属仲裁** —— r9 诊断报告 §2.1 记「bench 名单=商店 4 卡」;7026c5db 勘误经三证**否决**该归因(待裁决行在案)→ 病灶存疑待复现;认不出的格子按未知格上报(`../flow/guards.md` §4) | report §2.1 vs 7026c5db commit 注 |
 | 8 | board 阵营计数 | 按上阵单位身份计算(单一源 `kernel/cw_bond_equips.py::_recount_board`) | **计算单源,无画面源**;徽标读链与仲裁已退役,不读面板 | `cw_game_state.py` 的 `board` 属性 |
 | 9 | 后排布局档 | ①公式 6+(cap−level)+召唤物占格(丹恒·饮月在场时 +1:他召唤的丹恒·腾荒占后排一格、不进团队规模数字;角色信号〔前排认出饮月〕与画面信号〔`cv_plus_one` 看「数字格数 + 1」那一档最外侧两格在不在〕有任一个就加,上限或等级读不出时画面信号不生效);②CV 实机(live)和模拟器(sim)两边探针实测 | **双通道对账:CV 优先,CV 不可判退公式** —— 7 格帧 CV 左探针结构性失明(§3),公式输入 level 可毒化 → 家族⑤「7 实画选 6 档」。〔as-built 2026-09-05:点修已落库 da4f49f2=不一致分支加占用一致性仲裁(paddle−前排占用=后排期望,修订详情见该 commit);批 B 三信号写入代码时按 handover_layout7.md 单一替换点并入〕 | `cw_back_layout.resolve_back_slots`() |
 | 10 | node_type | ①台账表(位面详情采集+投资环境后重读两写点,权威);②逐帧标签 OCR;③三票(ROI OCR/位置推断/当前格图标对官方图标库) | **表权威+三票纯记账**。⚠️ A4 勘误:三票中**真独立画面票只有 2 张**(票A ROI OCR/票C 当前格图标);票B=台账序列重索引(`seq[past_n]`),与权威同源,是「进度一致性对账」非独立读数——现行 `node_vote_verdict` 的 ≥2 反对判据实际由票A+票C 承载,票B 不构成独立性实证(§2.2 标称类③随之如实收缩) | `verify_node_type_votes`(票B=seq 索引) |
@@ -44,8 +44,9 @@
 | 后排布局档三读防抖(`cw_back_layout.py::_cv_confirm_readings`)与状态容器写账(`_observe_back_layout_to_container`) | 隔约 1s 重读两次;读数写入状态容器 | 零睡眠,后两次读数记 `None`;不写状态容器 |
 | 留证存图(`kernel/cw_observe.py::cw_shot` / `cw_shot_unique`) | 落盘到运行时截图目录,返回文件名 | 不落盘,返回 `None` |
 | 冲突入账(`kernel/cw_observe.py::obs_conflict`) | 向对局账本写证据行+存去重截图 | 不写账不存图;日志行照打但降为非关注级并带 `offline=1` |
+| 未知格双帧确认门(`cw_identity_obs.py::confirm_unknown_slots`,取帧 `reread_frame_after_wait`) | 隔 `UNKNOWN_SLOT_RECHECK_WAIT` 秒补采,要复核的格子整排重认,以第二次为准 | 不睡不截屏,候选格直接按未知格出读数 |
 
-调用方分散在多个文件,判定统一放在以上汇点,不在各调用点逐个加。停机类钩子(召唤物/物品未识别)同此规则,见 `../flow/guards.md` §4。离线读图返回的都是**这张图自己的**读数,不是当前画面的。
+调用方分散在多个文件,判定统一放在以上汇点,不在各调用点逐个加。认不出的格子如实上报同此规则,见 `../flow/guards.md` §4。离线读图返回的都是**这张图自己的**读数,不是当前画面的。
 
 **家族四件与本清点的映射**:①=行 16(已闭);②=行 3/4 的 level/cap 读链毒化(读数问题族,P1 消费通道篇 §9.2 前置项,本篇 §3/§8⑦ 接);③=行 5(已闭,7026c5db)+行 7(勘误待裁决,§8①);④=行 9(§3 专章)。
 
