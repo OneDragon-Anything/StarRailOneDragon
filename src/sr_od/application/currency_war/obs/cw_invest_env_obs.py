@@ -49,7 +49,7 @@ class InvestEnvFrameReading:
     #: (哪种情况看 ``options`` 空不空)。
     options_canonical: list[tuple[str, int]] | None = None
     #: 整组刷新剩余次数:(次数, 文字中心 x, 文字中心 y)。画面下方一枚圆钮、一个计数,三张卡共用。
-    #: 刷新圆钮的位置由调用方按文字中心加固定偏移算。
+    #: 刷新圆钮的位置在画面档区域 按钮-整组刷新。
     refresh: tuple[int, int, int] | None = None
 
 

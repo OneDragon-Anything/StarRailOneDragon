@@ -1,7 +1,7 @@
 
 """货币战争 出战确认弹窗(「可出战角色人数未达上限」)处理 op:勾「本局不再提示」+ 确认,解除警告对出战的阻塞。
 经阶段一身份分发直派到本 op,接管出战点击后弹出的弹窗帧(弹窗收尾职责归本 op)。
-勾选/确认坐标在 screen_info(勾选-本局不再提示 + 按钮-确认),经 area_center 读,area 缺失 = round_fail 显式失败、无兜底常量。
+勾选/确认坐标在 screen_info(区域-勾选框 + 按钮-确认),经 area_center 读,area 缺失 = round_fail 显式失败、无兜底常量。
 观察 node = 标识门「标识-未达上限警告」+ 占位 report(本屏零状态容器写点,接口为占位,match/gs 缺席跳过);
 决策动作 node = 顶部落地复查(确认已发 → 标识不在 = 弹窗已关 → success;标识在场 = 未落地 → 重做)→ 勾选 → 确认 → round_wait。sim 不适用。
 """
@@ -74,14 +74,14 @@ class CwScreenDeployNotFull(CwOperation):
         return self._confirm_and_dismiss()
 
     def _confirm_and_dismiss(self) -> OperationRoundResult:
-        """勾选 + 确认体:勾「勾选-本局不再提示」(``safe_click``+0.3s)→ 确认
+        """勾选 + 确认体:勾「区域-勾选框」(``safe_click``+0.3s)→ 确认
         (``emit_overlay_confirm``)→ 置位(落地判定归下一轮落地复查)→
         round_wait 循环推进。"""
-        _check = area_center(self.ctx, '勾选-本局不再提示', CwScreenDeployNotFull.SCREEN_NAME)
+        _check = area_center(self.ctx, '区域-勾选框', CwScreenDeployNotFull.SCREEN_NAME)
         _confirm = area_center(self.ctx, '按钮-确认', CwScreenDeployNotFull.SCREEN_NAME)
         if _check is None or _confirm is None:
             # area 缺失 = 档案损坏,显式失败;禁静默兜底点旧常量坐标
-            return self.round_fail('area 缺失:勾选-本局不再提示/按钮-确认'
+            return self.round_fail('area 缺失:区域-勾选框/按钮-确认'
                                    '(货币战争-未达上限警告)')
         safe_click(self, _check, tag='cw-deploywarn')
         time.sleep(0.3)

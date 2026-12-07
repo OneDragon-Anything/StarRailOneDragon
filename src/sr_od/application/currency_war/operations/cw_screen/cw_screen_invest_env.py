@@ -8,7 +8,6 @@
 import time
 from typing import TYPE_CHECKING, ClassVar
 
-from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -21,6 +20,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     game_state_from_ctx,
 )
 from sr_od.application.currency_war.kernel.cw_investments import is_known_env
+from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_screen_report.invest_env import (
     CwScreenInvestEnvObs,
 )
@@ -53,10 +53,6 @@ class CwScreenInvestEnv(CwOperation):
     SCREEN_NAME: ClassVar[str] = '货币战争-投资环境'   # screen_info 画面(currency_war_invest_env.yml)
     # 变异窗宽限(秒):覆盖确认动画 + 节点行刷新重试窗;超时后三票校验恢复落账。
     ENV_GRACE_S: ClassVar[float] = 45.0
-    # ---- 环境刷新执行链常量(非策略数值)----
-    # 刷新圆钮 = 「剩余次数」文本中心 + dx(文本锚定,固定 area 不可行;偏移标定见
-    # sr-od-test/screens/货币战争-投资环境/default.webp)。偏移错 = 刷新未命中:由重入观察 + env_refresh_left 对账暴露,重进会再刷,能力退化非事故。
-    _REFRESH_BTN_DX: ClassVar[int] = -101
     # 刷新后固定等待,覆盖整组重掷动画。
     REFRESH_ANIM_WAIT_S: ClassVar[float] = 1.5
 
@@ -150,15 +146,19 @@ class CwScreenInvestEnv(CwOperation):
         # ===== 环境刷新(终结动作:刷新是唯一引入新事实的动作,须结束本次访问交外循环重观察)=====
         # 闸输入 = obs.refresh + 状态容器 env_refresh_left,读缺 = 无授权走失败安全。
         if refresh_slots and obs.refresh is not None:
-            _budget, _tx, _ty = obs.refresh
+            _budget = obs.refresh[0]
             # 闸:状态容器剩余口径对照(≤0 = 尽;键缺失由 obs 现值裁决)。
             _mgs = self._match_gs()
             _left = (_mgs.env_refresh_left.value
                      if _mgs is not None else None)
             if _budget > 0 and not (_left is not None and _left <= 0):
-                safe_click(self,
-                           Point(_tx + CwScreenInvestEnv._REFRESH_BTN_DX, _ty),
-                           tag='cw-env')
+                _refresh_point = area_center(self.ctx, '按钮-整组刷新',
+                                             CwScreenInvestEnv.SCREEN_NAME)
+                if _refresh_point is None:
+                    # area 缺失 = 档案损坏,显式失败;禁静默兜底按文本偏移算坐标
+                    return self.round_fail(
+                        f'area 缺失:按钮-整组刷新({CwScreenInvestEnv.SCREEN_NAME})')
+                safe_click(self, _refresh_point, tag='cw-env')
                 # 动画窗固定等待(整组重掷动画覆盖;机械执行时序,非判效)。
                 time.sleep(CwScreenInvestEnv.REFRESH_ANIM_WAIT_S)
                 _decl = self._report_refresh_action(act)
