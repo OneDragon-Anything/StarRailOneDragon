@@ -49,9 +49,11 @@ from sr_od.application.currency_war.obs.cw_equipment import (
     equip_icon_top_y,
     read_equipped_below,
 )
-from sr_od.config.character_const import get_character_by_id
 from sr_od.context.frame_source import frame_is_live
 from sr_od.context.sr_context import SrContext
+from sr_od.services.character.character_service import CharacterService
+
+_CHARACTER_SERVICE = CharacterService()
 
 # 模板目录名 → 现役规范名:模板库的 开拓者·欢愉/开拓者·记忆 是旧季 plaza 独立卡名,现役赛季收敛为单一「开拓者」。
 # 命中本表键而不过归一 → resolve None → 槽位身份被静默丢弃,备战席把已入席卡读成空槽。
@@ -77,7 +79,7 @@ _validate_trailblazer_form_map()
 def resolve_char_name(avatar_id: str) -> str | None:
     """SIFT 的 avatar_id(模板目录名)→ 货币战争规范名。立绘库 key = 中文规范名,avatar_id 命中 ``CHARACTER_ROSTER`` / ``SYSTEM_UNIT_ROSTER`` 直接返回。
     旧季卡名(开拓者命途形态,见 ``_TRAILBLAZER_FORM_TO_BASE``)先归一成现役规范名再判注册表。
-    两 roster 都不在 → 走 legacy 脸库路径(``get_character_by_id`` 英文 id 兜底)→ 仍无 → None(SIFT 命中但不在货币战争注册表,如脸库误匹配)。
+    两 roster 都不在 → 走 legacy 脸库路径(``CharacterService.get_by_id`` 英文 id 兜底)→ 仍无 → None(SIFT 命中但不在货币战争注册表,如脸库误匹配)。
     """
     if avatar_id in CHARACTER_ROSTER:
         return avatar_id   # CW 立绘库 key 是中文规范名(plaza 烘焙),直接返(非主游英文 id)
@@ -85,7 +87,7 @@ def resolve_char_name(avatar_id: str) -> str | None:
         return avatar_id   # 系统单位模板(实拍 key 同为规范名)
     if avatar_id in _TRAILBLAZER_FORM_TO_BASE:
         return _TRAILBLAZER_FORM_TO_BASE[avatar_id]   # 换季改名归一(表注:在册检查优先)
-    c = get_character_by_id(avatar_id)
+    c = _CHARACTER_SERVICE.get_by_id(avatar_id)
     if c is None:
         return None
     cn = c.cn

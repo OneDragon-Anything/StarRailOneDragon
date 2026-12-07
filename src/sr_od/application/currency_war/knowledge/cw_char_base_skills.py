@@ -1,14 +1,16 @@
 """货币战争角色 → 常规玩法技能原文。
 货币战争注册表的 ``skills`` 是「角色赋能」,加在角色本体技能上,不是角色的全部技能;站前台时照常用本体技能,
-本体技能原文住 ``sr_character_details.CHARACTER_TRACES``(官方 wiki 镜像,按角色数字 id 索引)。
-本模块只做对接不复制数据,零 IO、零状态;两个数据源各自随版本更新,对不上由测试报出,不在 import 期校验。
+本体技能原文住角色数据文件 character_details.json(官方 wiki 镜像,按角色数字 id 索引),经 ``CharacterService`` 读取。
+本模块只做对接不复制数据;两个数据源各自随版本更新,对不上由测试报出,不在 import 期校验。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sr_od.config.character_const import CHARACTER_LIST, Character
-from sr_od.mys.sr_character_details import CHARACTER_TRACES
+from sr_od.services.character.character_def import Character
+from sr_od.services.character.character_service import CharacterService
+
+_CHARACTER_SERVICE = CharacterService()
 
 # 不收秘技(只在优势布局「战前动员」下战斗开始时触发)和属性加成(只是数值);
 # 额外能力要收——它改动基础技能怎么结算,站前台的角色用得到。
@@ -43,7 +45,7 @@ def _normalize_name(name: str) -> str:
 def _build_avatar_id_by_name() -> dict[str, int]:
     """常规角色的「归一化中文名 → 角色 avatarId」;同名多形态时取先出现的(另有写死的覆盖)。"""
     index: dict[str, int] = {}
-    for char in CHARACTER_LIST:
+    for char in _CHARACTER_SERVICE.characters:
         index.setdefault(_normalize_name(char.cn), char.avatar_id)
     return index
 
@@ -74,7 +76,7 @@ def get_char_base_skills(cw_name: str) -> tuple[CharBaseSkill, ...]:
         return ()
     if cw_name in _FORM_OVERRIDES:
         override = _FORM_OVERRIDES[cw_name]
-        char: Character | None = next((c for c in CHARACTER_LIST if c.id == override), None)
+        char: Character | None = next((c for c in _CHARACTER_SERVICE.characters if c.id == override), None)
         avatar_id = char.avatar_id if char is not None else None
     else:
         avatar_id = _AVATAR_ID_BY_NAME.get(_normalize_name(cw_name))
@@ -82,7 +84,7 @@ def get_char_base_skills(cw_name: str) -> tuple[CharBaseSkill, ...]:
         return ()
     return tuple(
         CharBaseSkill(tag=t.tag.strip(), name=t.name, desc=t.desc)
-        for t in CHARACTER_TRACES.get(avatar_id, ())
+        for t in _CHARACTER_SERVICE.resolve_traces(avatar_id)
         if t.tag.strip() in _BASE_SKILL_TAGS and t.desc
     )
 

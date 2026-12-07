@@ -1,9 +1,9 @@
 """角色静态基础信息查询 MCP 工具：全角色定义 + 行迹满级 + 星魂效果 + 行迹材料 + 突破材料链路。
 
-数据单一真相源是 ``character_const``（98 条角色常量）、
-``sr_character_details``（行迹/星魂快照）、``trace_material_const``（行迹材料归属）
-与 ``character_ascension_const``/``dungeon_drop_const``（with_ascension=true 时的
-晋阶材料与副本反查）——本模块只是查询薄壳（零 IO、零状态、无游戏依赖）。与
+数据单一真相源是 ``assets/game_data/character/`` 下的五份数据文件，经
+``CharacterService`` 读取（角色定义、行迹与星魂快照、行迹材料归属、晋阶材料），
+外加 ``dungeon_drop_const``（with_ascension=true 时的副本反查）——本模块只是查询
+薄壳（无游戏依赖）。与
 ``mys_get_characters`` 的分工：本工具查**静态基础信息**（全角色，不随账号变、
 不需要登录）；查**账号拥有与练度**（等级/星魂解锁/遗器词条/面板）走 mys 工具。
 
@@ -19,21 +19,18 @@ from typing import Annotated
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-import sr_od.config.character_const as _cc
-from sr_od.config.character_ascension_const import find_character_ascension
-from sr_od.config.character_const import Character
 from sr_od.config.dungeon_drop_const import (
     MATERIAL_EXTRA_SOURCES,
     find_dungeon_by_material,
     find_missions_by_material,
 )
-from sr_od.config.trace_material_const import find_character_trace_materials
-from sr_od.mys.sr_character_details import resolve_eidolons, resolve_traces
+from sr_od.services.character.character_def import Character
+from sr_od.services.character.character_service import CharacterService
 
-#: 模块级角色索引（加载时构建一次：英文代号 → Character 实例）
-_CHARACTER_INDEX: dict[str, Character] = {
-    obj.id: obj for name, obj in vars(_cc).items() if isinstance(obj, Character)
-}
+_CHARACTER_SERVICE = CharacterService()
+
+#: 模块级角色索引（英文代号 → Character 实例），取自 CharacterService.by_id
+_CHARACTER_INDEX: dict[str, Character] = _CHARACTER_SERVICE.by_id
 #: 中文名 → 英文代号（精确中文名查表用；开拓者等 cn 可能重复，取首个）
 _CN_INDEX: dict[str, Character] = {}
 for _char in _CHARACTER_INDEX.values():
@@ -61,11 +58,11 @@ def _char_full_data(char: Character, match: str) -> dict:
     data['traces'] = [
         {'tag': t.tag, 'name': t.name, 'max_level': t.max_level,
          'max_values': list(t.max_values), 'desc': t.desc}
-        for t in resolve_traces(char.avatar_id)
+        for t in _CHARACTER_SERVICE.resolve_traces(char.avatar_id)
     ]
     data['eidolons'] = [
         {'pos': e.pos, 'name': e.name, 'desc': e.desc}
-        for e in resolve_eidolons(char.avatar_id)
+        for e in _CHARACTER_SERVICE.resolve_eidolons(char.avatar_id)
     ]
     return data
 
@@ -79,7 +76,7 @@ def _char_ascension_block(char: Character) -> dict | None:
     mission_name/region_name 同名对齐，可直接规划开拓力刷本）；extra_sources_by_material
     为副本外途径（合成/置换/商店/任务等）。
     """
-    ascension = find_character_ascension(char.cn)
+    ascension = _CHARACTER_SERVICE.find_ascension(char.cn)
     if ascension is None:
         return None
     dungeon_by_material: dict[str, list[str]] = {}
@@ -108,11 +105,11 @@ def _char_trace_materials_block(char: Character) -> dict | None:
     """角色 → 行迹升级材料名 + 刷取副本反查 dict;归属表未收录返回 None。
 
     行迹材料名随「命途线(花萼赤三档)+实装年代(历战余响 boss 材料)+版本特殊项」
-    变化,非全角色统一(表来源与三重锚点见 trace_material_const);信用点为通用项
+    变化,非全角色统一(表来源与三重锚点见 generate_trace_material_const.py);信用点为通用项
     也含在 materials 内。副本反查语义与 ascension 块一致:dungeon_by_material
     分类级、missions_by_material 实例级、extra_sources_by_material 副本外途径。
     """
-    materials = find_character_trace_materials(char.cn)
+    materials = _CHARACTER_SERVICE.find_trace_materials(char.cn)
     if not materials:
         return None
     dungeon_by_material: dict[str, list[str]] = {}

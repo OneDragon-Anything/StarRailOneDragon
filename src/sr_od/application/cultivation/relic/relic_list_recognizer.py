@@ -16,8 +16,8 @@ import numpy as np
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
 from one_dragon.base.screen.screen_recognizer import ScreenRecognizer
-from sr_od.config.character_const import get_character_by_id
 from sr_od.mys.sr_codes import RELIC_POS_CN
+from sr_od.services.character.character_service import CharacterService
 from sr_od.services.relic.relic_templates import (
     _SIFT,
     _UPSAMPLE_SCALES,
@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 
     from one_dragon.base.screen.screen_info import ScreenInfo
     from sr_od.context.sr_context import SrContext
+
+_CHARACTER_SERVICE = CharacterService()
 
 _LEVEL_VALUE_RE = re.compile(r'(\d{1,3})')
 
@@ -591,12 +593,12 @@ def _zone_hist(zone_rgb: np.ndarray) -> np.ndarray:
 def _owner_cn(template_name: str) -> str:
     """模板名 → 中文角色名;皮肤模板(`<角色id>_skin<衣装号>`)剥后缀归一。
     未收录的角色(模板库先于角色录入更新)兜底返回模板名原串,不猜测。"""
-    character = get_character_by_id(template_name)
+    character = _CHARACTER_SERVICE.get_by_id(template_name)
     if character is not None:
         return character.cn
     base = re.sub(r'_skin\d+$', '', template_name)
     if base != template_name:
-        character = get_character_by_id(base)
+        character = _CHARACTER_SERVICE.get_by_id(base)
         if character is not None:
             return character.cn
     return template_name
