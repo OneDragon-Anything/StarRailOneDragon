@@ -38,4 +38,4 @@
 - `trial_badge/raw.webp`：标签本体的实帧裁片，41×25，按 3 通道存（框架读入即 RGB）。消费方读入后取 `gray` 转灰度做整块比对。
 - 没有 `mask.png`：整块比对不需要掩码；`config.yml` 里 `auto_mask` 写 `false`，开发工具不会生成掩码。
 - 消费方：`src/sr_od/application/currency_war/obs/cw_observation.py`。`_get_trial_badge_gray` 用框架的模板加载器读：`TemplateLoader().get_template('cw_others', 'trial_badge')`；`_trial_badge_hit_in_crop` 在商店牌右上角的搜索带里做灰度模板匹配。一条龙的商店观察和 agent 的 `analyze_screen` 走的是同一个函数。
-- 采信线 0.68（代码常量 `_TRIAL_BADGE_TM_THRESH`）是按这张模板标定的：带标签牌过线侧最低 0.888、不带标签牌最高 0.465（551 张商店展开帧全量扫描，带标签 979 张过线 973 张，即 99.4%）；带标签却没过线的 6 张落在 0.33–0.46，和不带标签的分数带重叠。换了模板必须重做标定，上面这些数字作废。
+- 采信线 0.68（代码常量 `_TRIAL_BADGE_TM_THRESH`）是按这张模板标定的：带标签牌过线侧最低 0.8875、不带标签牌最高 0.4645（551 张商店展开帧全量扫描，带标签 979 张过线 973 张，即 99.4%）；带标签却没过线的 6 张落在 0.33–0.46，和不带标签的分数带重叠。换了模板必须重做标定，上面这些数字作废。
