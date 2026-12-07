@@ -15,7 +15,6 @@ from sr_od.application.world_patrol.world_patrol_route import (
     WorldPatrolRouteOperation,
 )
 from sr_od.config import operation_const
-from sr_od.config.character_const import get_character_by_id
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.interact.catapult import Catapult
 from sr_od.operations.interact.gameplay_interact import GameplayInteract
@@ -82,7 +81,7 @@ class WorldPatrolRunRoute(SrOperation):
         c1 = None
         c1_id = self.ctx.world_patrol_config.character_1
         if c1_id != 'none':
-            c1 = get_character_by_id(c1_id)
+            c1 = self.ctx.character_service.get_by_id(c1_id)
         op = CheckTeamMembersInWorld(self.ctx, [c1, None, None, None])
         return self.round_by_op_result(op.execute())
 

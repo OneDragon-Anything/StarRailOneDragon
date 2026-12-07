@@ -47,25 +47,25 @@ from sr_od.application.trick_snack.trick_snack_record import TrickSnackRunRecord
 from sr_od.application.world_patrol.world_patrol_config import WorldPatrolConfig
 from sr_od.application.world_patrol.world_patrol_route_data import WorldPatrolRouteData
 from sr_od.application.world_patrol.world_patrol_run_record import WorldPatrolRunRecord
-from sr_od.config.character_const import (
-    FEIXIAO,
+from sr_od.context.context_pos_info import ContextPosInfo
+from sr_od.context.preheat_context import SrPreheatContext
+from sr_od.context.sr_pc_controller import SrPcController
+from sr_od.interastral_peace_guide.guide_data import SrGuideData
+from sr_od.screen_state.yolo_screen_detector import YoloScreenDetector
+from sr_od.services.character.character_def import (
     TECHNIQUE_ATTACK,
     TECHNIQUE_BUFF,
     TECHNIQUE_BUFF_ATTACK,
     TECHNIQUE_BUFF_ATTACK_DISAPPEAR,
     Character,
 )
-from sr_od.context.context_pos_info import ContextPosInfo
-from sr_od.context.preheat_context import SrPreheatContext
-from sr_od.context.sr_pc_controller import SrPcController
-from sr_od.interastral_peace_guide.guide_data import SrGuideData
-from sr_od.screen_state.yolo_screen_detector import YoloScreenDetector
 from sr_od.sr_map.sr_map_data import SrMapData
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.strategies.impl.cw_strategy import (
         CurrencyWarMatch,
     )
+    from sr_od.services.character.character_service import CharacterService
     from sr_od.services.light_cone.light_cone_service import LightConeService
     from sr_od.services.relic.relic_service import RelicService
 
@@ -154,7 +154,7 @@ class TeamInfo:
                 self.character_list is not None
                 and len(self.character_list) > 0
                 and self.character_list[0] is not None
-                and self.character_list[0].id == FEIXIAO.id
+                and self.character_list[0].id == 'feixiao'
         )
 
     def get_buff_lasting_seconds(self, num: int) -> float:
@@ -286,6 +286,15 @@ class SrContext(OneDragonContext):
         """
         from sr_od.services.relic.relic_service import RelicService
         return RelicService(self.template_loader)
+
+    @cached_property
+    def character_service(self) -> 'CharacterService':
+        """角色域 service：五份数据文件的读取与查询 + 角色头像模板视图。
+        与实例配置无关，不进 ``reload_instance_config()`` 重置；生命周期随 ctx。
+        service 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
+        """
+        from sr_od.services.character.character_service import CharacterService
+        return CharacterService(self.template_loader)
 
     def init_by_config(self) -> None:
         """

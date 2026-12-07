@@ -31,7 +31,6 @@ from sr_od.application.treasures_lightward.random_team import (
     pick_random_teams,
     re_pick,
 )
-from sr_od.config.character_const import CHARACTER_LIST
 from sr_od.operations.back_to_normal_world_plus import BackToNormalWorldPlus
 
 if TYPE_CHECKING:
@@ -92,7 +91,7 @@ class PureFictionApp(SrApplication):
     @operation_node(name='随机选人')
     def pick_team(self) -> OperationRoundResult:
         """从角色池随机抽 8 人(纯逻辑,不流转画面);增益占位全选第 1 项。"""
-        known = {c.cn for c in CHARACTER_LIST}
+        known = {c.cn for c in self.ctx.character_service.characters}
         full_pool = self.config.character_pool
         pool = [name for name in full_pool if name in known]
         dropped = len(full_pool) - len(pool)
@@ -126,7 +125,7 @@ class PureFictionApp(SrApplication):
             excluded.add(missing)
             log.info('虚构叙事 app: %s 在编队屏列表扫不到,剔除后重选(已剔 %s)',
                      missing, sorted(excluded))
-            known = {c.cn for c in CHARACTER_LIST}
+            known = {c.cn for c in self.ctx.character_service.characters}
             pool = [n for n in self.config.character_pool if n in known]
             try:
                 self._team_names = re_pick(pool, excluded, 2)

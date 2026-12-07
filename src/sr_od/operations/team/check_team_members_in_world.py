@@ -7,10 +7,10 @@ from one_dragon.utils import cv2_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 from sr_od.config.avatar_templates import iter_avatar_templates
-from sr_od.config.character_const import CHARACTER_LIST, Character
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.screen_state import common_screen_state
+from sr_od.services.character.character_def import Character
 
 
 class CheckTeamMembersInWorld(SrOperation):
@@ -58,7 +58,7 @@ class CheckTeamMembersInWorld(SrOperation):
             character_name = self.ctx.ocr.run_ocr_single_line(part)
             best_character: Character | None = None
             best_lcs: int | None = None
-            for character in CHARACTER_LIST:
+            for character in self.ctx.character_service.characters:
                 lcs = str_utils.longest_common_subsequence_length(gt(character.cn, 'ocr'), character_name)
                 if lcs == 0:
                     continue

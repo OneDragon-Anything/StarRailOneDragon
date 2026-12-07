@@ -10,7 +10,7 @@ from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUni
 from sr_od.application.sim_universe.operations.sim_uni_exit import SimUniExit
 from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
 from sr_od.application.sim_universe.sim_uni_data import UNI_NUM_CN
-from sr_od.config.character_const import Character
+from sr_od.services.character.character_def import Character
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 

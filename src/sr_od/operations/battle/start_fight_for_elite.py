@@ -5,8 +5,8 @@ from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
-from sr_od.config.character_const import Character, TECHNIQUE_BUFF, TECHNIQUE_AREA, TECHNIQUE_ATTACK, \
-    is_attack_character, TECHNIQUE_BUFF_ATTACK, SILVERWOLF, TECHNIQUE_BUFF_ATTACK_DISAPPEAR
+from sr_od.services.character.character_def import Character, TECHNIQUE_BUFF, TECHNIQUE_AREA, TECHNIQUE_ATTACK, \
+    TECHNIQUE_BUFF_ATTACK, TECHNIQUE_BUFF_ATTACK_DISAPPEAR
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.operations.team.check_team_members_in_world import CheckTeamMembersInWorld
@@ -123,7 +123,7 @@ class StartFightForElite(SrOperation):
         for i in range(4):  # 输出角色 攻击类
             if self.character_list[i] is None:
                 continue
-            if not is_attack_character(self.character_list[i].id):
+            if not self.ctx.character_service.is_attack_character(self.character_list[i].id):
                 continue
             if self.character_list[i].technique_type in [TECHNIQUE_ATTACK, TECHNIQUE_BUFF_ATTACK, TECHNIQUE_BUFF_ATTACK_DISAPPEAR]:
                 self.technique_order.append(i)
@@ -132,7 +132,7 @@ class StartFightForElite(SrOperation):
         for i in range(4):  # 银狼攻击
             if self.character_list[i] is None:
                 continue
-            if self.character_list[i] == SILVERWOLF:
+            if self.character_list[i] == self.ctx.character_service.get_by_id('silverwolf'):
                 self.technique_order.append(i)
                 return self.round_success()
 

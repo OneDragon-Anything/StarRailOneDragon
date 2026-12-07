@@ -22,7 +22,6 @@ from sr_od.application.treasures_lightward.obs.tl_team_obs import (
     read_character_cells_by_level,
     read_team_nodes,
 )
-from sr_od.config.character_const import CHARACTER_LIST
 from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
@@ -51,7 +50,7 @@ class TlPfTeamFillOp(SrOperation):
         ]
         for names in self.teams:
             for name in names:
-                if next((c for c in CHARACTER_LIST if c.cn == name), None) is None:
+                if next((c for c in self.ctx.character_service.characters if c.cn == name), None) is None:
                     raise ValueError(f'未知角色名: {name}')
         self._row_idx: int = 0            #: 当前填充的行(0 基)
         self._char_idx: int = 0           #: 当前行填到第几个(0 基)

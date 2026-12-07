@@ -8,7 +8,6 @@ from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterf
 from one_dragon_qt.widgets.setting_card.combo_box_setting_card import ComboBoxSettingCard
 from one_dragon_qt.widgets.setting_card.switch_setting_card import SwitchSettingCard
 from sr_od.application.world_patrol.world_patrol_whitelist_config import load_all_whitelist_list, WorldPatrolWhitelist
-from sr_od.config.character_const import CHARACTER_LIST
 from sr_od.context.sr_context import SrContext
 
 
@@ -59,7 +58,7 @@ class WorldPatrolSettingInterface(VerticalScrollInterface):
         self.team_num_opt.init_with_adapter(self.ctx.world_patrol_config.team_num_adapter)
         config_list = (
                 [ConfigItem('游戏识别', 'none')]
-                + [ConfigItem(i.cn, i.id) for i in CHARACTER_LIST]
+                + [ConfigItem(i.cn, i.id) for i in self.ctx.character_service.characters]
         )
         self.character_1_opt.set_options_by_list(config_list)
         self.character_1_opt.init_with_adapter(self.ctx.world_patrol_config.character_1_adapter)

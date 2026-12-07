@@ -13,7 +13,7 @@ import re
 from typing import TYPE_CHECKING
 
 from one_dragon.base.screen.screen_recognizer import ScreenRecognizer
-from sr_od.config.character_const import CHARACTER_PATH_LIST
+from sr_od.services.character.character_def import CHARACTER_PATH_LIST
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike

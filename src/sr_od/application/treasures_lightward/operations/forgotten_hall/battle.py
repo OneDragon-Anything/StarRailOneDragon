@@ -13,10 +13,10 @@ from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
-from sr_od.config.character_const import CHARACTER_LIST, Character
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.battle.start_fight_for_elite import StartFightForElite
 from sr_od.operations.sr_operation import SrOperation
+from sr_od.services.character.character_def import Character
 
 _SELECT_SCREEN: str = '逐光捡金'
 _TEAM_SCREEN: str = '忘却之庭-编队'
@@ -42,7 +42,7 @@ class TlFhBattleOp(SrOperation):
         for names in node_teams:
             team: list[Character] = []
             for name in names:
-                char = next((c for c in CHARACTER_LIST if c.cn == name), None)
+                char = next((c for c in self.ctx.character_service.characters if c.cn == name), None)
                 if char is None:
                     # 构造期参数错误直接 raise(run_operation 捕获后干净上报);
                     # 不能用 round_fail —— 其返回值在 __init__ 里会被丢弃

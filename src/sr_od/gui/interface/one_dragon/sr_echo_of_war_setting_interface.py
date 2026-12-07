@@ -11,7 +11,6 @@ from one_dragon.utils.i18_utils import gt
 from one_dragon_qt.widgets.column import Column
 from one_dragon_qt.widgets.combo_box import ComboBox
 from sr_od.application.trailblaze_power.trailblaze_power_config import TrailblazePowerPlanItem
-from sr_od.config.character_const import CHARACTER_LIST
 from sr_od.config.team_config import TeamNumEnum
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_def import GuideMission
@@ -91,7 +90,7 @@ class EchoOfWarPlanCard(MultiLineSettingCard):
     def init_character_box(self) -> None:
         config_list = (
                 [ConfigItem('无', 'none')]
-                + [ConfigItem(i.cn, i.id) for i in CHARACTER_LIST]
+                + [ConfigItem(i.cn, i.id) for i in self.ctx.character_service.characters]
         )
         self.character_combo_box.set_items(config_list, self.plan.support)
 

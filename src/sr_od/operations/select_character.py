@@ -21,7 +21,6 @@ from sr_od.application.treasures_lightward.obs.tl_team_obs import (
     AnchorCell,
     read_character_cells_by_level,
 )
-from sr_od.config.character_const import CHARACTER_LIST
 from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
@@ -73,7 +72,7 @@ class SelectCharacterOp(SrOperation):
             变体角色必须给列表卡全名——「丹恒•腾荒」≠「丹恒」)
         """
         self.cn_name: str = normalize_cn_name(cn_name)
-        if next((c for c in CHARACTER_LIST if normalize_cn_name(c.cn) == self.cn_name), None) is None:
+        if next((c for c in ctx.character_service.characters if normalize_cn_name(c.cn) == self.cn_name), None) is None:
             raise ValueError(f'未知角色名: {cn_name}')
         SrOperation.__init__(self, ctx, op_name=gt('选择角色') + '-' + self.cn_name)
 
