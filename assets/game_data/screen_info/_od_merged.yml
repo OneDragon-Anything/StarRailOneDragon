@@ -16516,6 +16516,16 @@
     - 35
     - 1900
     - 95
+  - area_name: 标识-敌人难度
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 965
+    - 340
+    - 1015
+    text: 敌人难度
+    lcs_percent: 0.7
 - screen_id: currency_war_battle_prep_adv_equip_select
   screen_name: 货币战争-备战-进阶装备选择
   pc_alt: false

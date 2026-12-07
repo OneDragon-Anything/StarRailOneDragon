@@ -89,3 +89,13 @@ area_list:
   - 35
   - 1900
   - 95
+- area_name: 标识-敌人难度
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 965
+  - 340
+  - 1015
+  text: 敌人难度
+  lcs_percent: 0.7
