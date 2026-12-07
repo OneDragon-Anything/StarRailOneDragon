@@ -53,7 +53,7 @@ class RelicService:
         """
         relic_set = self.piece_to_set.get(piece_name)
         if relic_set is None:
-            log.warning(f'sr_relic_sets: 件名「{piece_name}」查无套装（新版本套装未入常量），按未知套装兜底')
+            log.warning(f'sr_relic_sets: 件名「{piece_name}」查无套装（新版本套装未入数据文件），按未知套装兜底')
             return None
         return relic_set.set_name
 

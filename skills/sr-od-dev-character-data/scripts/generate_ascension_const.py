@@ -297,7 +297,7 @@ def build_material_missions(dungeon_sources: dict[str, list[tuple[str, str]]],
     - 历战余响:来源 boss 名(去分类后缀)与指南 mission_name 归一化前缀匹配;
     - 拟造花萼金/赤:区域匹配;
     - 无区域来源(如「拟造花萼（金）」裸串/「差分宇宙」):无实例级信息,不产出
-      条目——分类级可刷性仍由 DUNGEON_MATERIAL_DROPS 覆盖。
+      条目——分类级可刷性仍由 drops 表(dungeon_drops.json 的 drops 键)覆盖。
     未解析成功的来源记入 warnings(生成继续,锚点校验兜底)。
     """
     guide = _load_guide_missions()

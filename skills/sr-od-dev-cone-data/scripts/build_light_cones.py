@@ -47,7 +47,7 @@ VALID_PATHS = set(CAREER_TO_PATH.values())
 
 # wiki 尚未收录、但已有官方公告名的新词条(id/rarity/path 以公告为准;wiki 同步后自动转正)。
 # 2300x 段续排 tid 由客户端资产侧证实存在,skill/obtain 等词条数据以 wiki 上线为准。
-# 每条写 cn / rarity / path_id,可选 note;在权威表里排在现有条目之后。
+# 每条写 cn / rarity / path_id,可选 note;wiki 未收录前不写进数据文件(见文件头「纪律」)。
 MANUAL_ENTRIES: list[dict] = []
 
 _TAG_RE = re.compile(r'<[^>]+>')

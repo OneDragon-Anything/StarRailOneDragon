@@ -47,7 +47,9 @@ class LightConeService:
 
     @cached_property
     def material_data(self) -> dict[str, list[str]]:
-        """材料名 → 使用该材料晋阶的光锥名清单。"""
+        """材料名 → 使用该材料晋阶的光锥名清单。
+        晋阶材料的数量是全光锥统一的固定表(游戏机制),不在这份表里;数量以游戏内晋阶界面实读为准。
+        """
         return load_game_data(*_MATERIALS_FILE, data_dir=self.data_dir)
 
     def resolve_light_cone(self, name: str) -> LightConeDef | None:
