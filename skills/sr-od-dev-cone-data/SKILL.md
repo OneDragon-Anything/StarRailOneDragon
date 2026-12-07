@@ -41,7 +41,7 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 | `assets/game_data/light_cone/light_cone_materials.json` | 脚本生成 | 用浏览器打开 BWIKI「光锥晋阶材料一览」页，把网页另存为 `.debug/temp/bwiki_lc_materials.html`（EdgeOne 反爬，脚本直接请求会被拦，所以要先用浏览器拿到页面），再 `uv run python skills/sr-od-dev-cone-data/scripts/generate_light_cone_material_const.py` | 生成后过目 diff |
 | `sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` | 手动 | 总数、空 id 白名单（`PENDING_INTL_SYNC`）、基准值（含 id 基准）随版本同步改 | 相关测试全量通过 |
 
-- 数据文件里只有数据，来源与口径的说明写在生成器脚本的文件头。生成器产出的文件**禁手改**（修正走重新生成）；生成后**人工审阅 diff**——新增词条逐条过目，文本漂移报告确认冻结语义符合预期。
+- 数据文件里只有数据，来源与口径的说明写在生成器脚本的文件头。生成器产出的文件**禁手改**（修正走重新生成）；生成后**人工审阅 diff**——数据文件 diff 里新增的词条逐条过目，文本漂移报告确认冻结语义符合预期。
 - 条目顺序：生成器按数据文件里现有的顺序写回条目。它自己不插入条目，也不追加条目。
 - 新光锥怎么进来：先在 `light_cones.json` 的数组末尾手工加一项，再跑生成器，由它校验。校验通过时输出里有「已生成」；没通过时输出里有「校验失败,未写盘」，这时文件没有被改写。手工加这一项是上面「禁手改」的例外。wiki 里有、数据文件里没有的光锥，生成器会报「wiki 详情未被数据文件引用」，不写盘。一项怎么填见本节末尾的「新光锥一项怎么填」。
 - 养成材料两表源 = BWIKI（官方 wiki 无结构化突破数据，实证在 `generate_light_cone_ascension_const.py` docstring），版本更新后同样重跑刷新。
@@ -54,7 +54,7 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 | `id` | 按附录 A 的规则定。国际服还没建页就留空串 |
 | `name` | 官方中文名，要和 wiki 词条的标题逐字一样。生成器按它找 wiki 词条 |
 | `rarity` | 星级，填 3、4、5。wiki 词条里是 `rate` 字段，形如「4星」，取数字 |
-| `path_id` | 命途的英文小写名。wiki 词条里是 `career` 字段，填的是中文命途。对照表是生成器里的 `CAREER_TO_PATH` |
+| `path_id` | 命途的英文小写名。wiki 词条里是 `career` 字段，值是中文命途，在生成器的 `CAREER_TO_PATH` 里查到英文小写名 |
 | `obtain` | 获取途径，取法见下面 |
 | `skill` | 特效文本，取法见下面 |
 
@@ -91,7 +91,7 @@ print(gen.plain_text(row['skill']))
 ## 附录 A. 项目光锥 id 定义
 
 - **id**：英文代号 = 官方英文名归一化——小写、仅保留字母数字、符号一律剥离（先例：In the Night → `inthenight`）。id 与角色域 `Character.id` 同风格、独立命名空间。
-- **英文名来源**：国际版 HoYoWiki 光锥菜单（zh/en 列表按词条 id 互连，`fetch_hoyowiki_cone_en_names.py` 拉取，官方英文唯一源）。拉下来的缓存 `hoyowiki_cone_en_names.json` 是以处理过的中文名为键的对象（去掉空格，`•` 和 `・` 换成 `·`，英文字母转小写），每项有 `en`（官方英文名）、`en_normalized`（已经按上面的规则归一化，可以直接当 id 用）、`hoyowiki_page_id`。米游社国内站只有中文名，**推不出英文 id**。
+- **英文名来源**：国际版 HoYoWiki 光锥菜单（zh/en 列表按词条 id 互连，`fetch_hoyowiki_cone_en_names.py` 拉取，官方英文唯一源）。拉下来的缓存 `hoyowiki_cone_en_names.json` 是以处理过的中文名为键的对象（去掉空格，`•` 和 `・` 换成 `·`，全角句点 `．` 换成 `.`，英文字母转小写），每项有 `en`（官方英文名）、`en_normalized`（已经按上面的规则归一化，可以直接当 id 用）、`hoyowiki_page_id`。米游社国内站只有中文名，**推不出英文 id**。
 - **未同步处理**：国际服未建页 → id 留空串，**宁缺勿错勿猜**；官方公告已给名、wiki 还没收录的，先把新光锥登记进 `scripts/build_light_cones.py` 的 `MANUAL_ENTRIES`（每条写 cn、rarity、path_id，可选 note）。登记只是占位记录，生成器不会把它写进数据文件。wiki 上线后这把光锥也不会自动进来，这时生成器报「wiki 详情未被数据文件引用」并且不写盘。处理分两步。第一步，按 §3「新光锥怎么进来」把这一项手工加进数据文件。第二步，把 `MANUAL_ENTRIES` 里这一行删掉。两步都做完生成器才会写盘。只做第一步的话，生成器提示「wiki 已收录,删除 MANUAL_ENTRIES 该行」，照样不写盘。先例：当第一声「阿哈」响起。国际服词条名含脏字符（前导空格/换行/BOM/半角标点实测），连表键归一化会清掉，勿手工对名。
 - **对齐链**：`light_cones.json`（git 历史版本即对账锚）→ id/rarity/path_id + 模板 id。消费方：名称域 `LightConeService.by_name`/`resolve_light_cone`/MCP `cone_lookup`（icon 字段按 id 模板路径）；id 域 `LightConeService.card_faces`（卡面模板遍历,识别消费方一律经它取模板）。
 - **tid 边界**：游戏内部数字 tid 不入公开仓（数据文件/MCP 契约/测试均无）；tid ↔ 名称的数字映射不在本仓维护，本 skill 的 id 体系以官方英文名归一化为准。

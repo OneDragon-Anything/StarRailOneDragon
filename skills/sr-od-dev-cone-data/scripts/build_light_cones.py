@@ -45,7 +45,7 @@ CAREER_TO_PATH = {
 
 VALID_PATHS = set(CAREER_TO_PATH.values())
 
-# wiki 尚未收录、但已有官方公告名的新词条(id/rarity/path 以公告为准)。
+# wiki 尚未收录、但已有官方公告名的新词条(rarity/path 以公告为准)。
 # 每条写 cn / rarity / path_id,可选 note;不写进数据文件,wiki 上线后也不会自动进来(见文件头「纪律」)。
 MANUAL_ENTRIES: list[dict] = []
 
