@@ -11,8 +11,8 @@ skill 仓里只留「脚本 + 脚本直接产出的数据文件」。对账锚 =
 产出:assets/game_data/light_cone/light_cones.json(完整数据,含 id 字段;数组顺序即条目顺序)。
 
 纪律:
-- 数据块禁手改(单一源 = 官方 wiki,修正走重新生成);
-- manual 行(官方公告占位,wiki 未收录)跳过不生成,等 wiki 上线后随 diff 进数据;
+- 数据块禁手改(单一源 = 官方 wiki,修正走重新生成);例外只有新光锥:先手工在数组末尾加一项,再跑本脚本校验;
+- 本脚本只处理数据文件里已有的条目,自己不加条目;manual 行(官方公告占位,wiki 未收录)跳过不生成,wiki 上线后也不会自动进数据文件;
 - 已有词条 obtain/skill 冻结保留(wiki 侧存在编辑损坏),文本漂移仅报告人工核对;
 - 生成后人工审阅 diff:skill/obtain 文本与旧数据的漂移要逐条过目(wiki 侧回改)。
 
@@ -45,9 +45,8 @@ CAREER_TO_PATH = {
 
 VALID_PATHS = set(CAREER_TO_PATH.values())
 
-# wiki 尚未收录、但已有官方公告名的新词条(id/rarity/path 以公告为准;wiki 同步后自动转正)。
-# 2300x 段续排 tid 由客户端资产侧证实存在,skill/obtain 等词条数据以 wiki 上线为准。
-# 每条写 cn / rarity / path_id,可选 note;wiki 未收录前不写进数据文件(见文件头「纪律」)。
+# wiki 尚未收录、但已有官方公告名的新词条(id/rarity/path 以公告为准)。
+# 每条写 cn / rarity / path_id,可选 note;不写进数据文件,wiki 上线后也不会自动进来(见文件头「纪律」)。
 MANUAL_ENTRIES: list[dict] = []
 
 _TAG_RE = re.compile(r'<[^>]+>')
@@ -110,7 +109,7 @@ def build_table(details: dict[str, dict], en_map: dict[str, dict],
             'source': 'wiki',
         }
 
-    # 人工登记行:仅占 wiki 未收录的键;wiki 同步后同键自动被 wiki 行覆盖
+    # 人工登记行:只做占位,写出时被跳过;数据文件里已经有这把光锥时,提示把这一行删掉
     for manual in MANUAL_ENTRIES:
         key = norm_cn(manual['cn'])
         if key in table:
