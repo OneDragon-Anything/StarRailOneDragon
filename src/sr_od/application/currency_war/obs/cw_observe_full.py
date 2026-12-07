@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Container
 from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -246,6 +246,12 @@ class PrepFrameReading:
     #: 这一帧要留证的未知格。[索引定义] 元素 = (域, 槽号),域取 'bench' / 'front' / 'back',
     #: 槽号同上;取值时机 = 本帧确认门之后(留证间隔已到的格子)。
     unknown_evidence: tuple[tuple[str, int], ...] = ()
+    #: 认出是角色、但没数到星(星级读数 None)的格子。给 agent 的读数里这些格子的 ``unit.star`` 是 None
+    #: (bot 的 ``Unit.star`` 照旧记 1)。[索引定义] 格子号 = 排内从 1 数的物理格子号
+    #: (前排 1..4、后排 1..当帧格数、备战席 1..9);取值时机 = 本帧复核之后。
+    star_unread_front: frozenset[int] = frozenset()
+    star_unread_back: frozenset[int] = frozenset()
+    star_unread_bench: frozenset[int] = frozenset()
 
 
 def _run_alongside(main_job: Callable[[], Any], jobs: tuple[Callable[[], Any], ...],
@@ -416,17 +422,22 @@ class UnitRows:
 def identify_unit_rows(ctx: SrContext, frame: MatLike, templates: Any, layout: dict,
                        session: StrategySession | None, *,
                        read_deployed: bool = True,
-                       front_hits: list | None = None) -> UnitRows:
+                       front_hits: list | None = None,
+                       star_unread_bench: set[int] | None = None,
+                       star_unread_back: set[int] | None = None) -> UnitRows:
     """认角色:备战席 → 后排,纯计算,两步在同一个线程里顺着做。前排不在这里认:认完前排才能算后排格数,前排由调用方在主线程认好、经 ``front_hits`` 传进来,原样放进结果。
     头像模板没加载 → 全空。
     ``read_deployed`` 为假(商店开着:棋盘缩小挪位,备战档的前排、后排槽位区域对不上卡片,读出来的不可靠)时只认备战席,不认前排和后排。
+    ``star_unread_bench`` / ``star_unread_back`` = 没数到星的格子号集合,原样转交对应排(口径见 :func:`cw_identity_obs.identify_slots`);None = 不记。
     """
     if templates is None:
         return UnitRows()
-    bench_hits = identify_bench_row(ctx, frame, templates, session=session)
+    bench_hits = identify_bench_row(ctx, frame, templates, session=session,
+                                    star_unread=star_unread_bench)
     if not read_deployed:
         return UnitRows(bench_hits=bench_hits, front_hits=list(front_hits or []))
-    back_hits, back_slots = identify_back_row(ctx, frame, templates, layout, session=session)
+    back_hits, back_slots = identify_back_row(ctx, frame, templates, layout, session=session,
+                                              star_unread=star_unread_back)
     return UnitRows(bench_hits=bench_hits, front_hits=list(front_hits or []), back_hits=back_hits,
                     back_slots=back_slots)
 
@@ -579,6 +590,12 @@ class UnknownSlotReading:
     #: 这一帧要留证的未知格。[索引定义] 元素 = (域, 槽号),域取 'bench' / 'front' / 'back',槽号 = 域内 1 基物理槽号
     #: (备战席 1..容量);取值时机 = 本帧确认门之后(留证间隔已到的格子)。
     evidence: tuple[tuple[str, int], ...] = ()
+    #: 复核那一帧认出是角色、但没数到星的格子。[索引定义] 槽号同 front_unknown / back_unknown / bench_confirmed
+    #: (排内 1 基物理槽号:前排 1..4、后排 1..当帧格数、备战席 1..容量);取值时机 = 复核那一帧认完。
+    #: 没复核(历史图、无待复核格子)= 空集合。
+    star_unread_front2: frozenset[int] = frozenset()
+    star_unread_back2: frozenset[int] = frozenset()
+    star_unread_bench2: frozenset[int] = frozenset()
 
 
 def _occupied(screen: MatLike, rect: Rect) -> bool:
@@ -656,6 +673,8 @@ def read_unknown_slots(
 
     confirmed: dict[str, dict[int, SlotVerdict]] = {}
     second_frame_items: dict[int, tuple[str, str]] = {}   # 键 = 备战栏物理槽号(1 基)
+    #: 复核那一帧没数到星的格子(按域);结论是「角色」的才留,历史图没复核 = 空。
+    star_unread2: dict[str, frozenset[int]] = {}
     live = frame_is_live()
     if live:
         to_recheck = {domain: plan_unknown_recheck(session, domain, cand, empty)
@@ -665,23 +684,32 @@ def read_unknown_slots(
         def second_read(domain: str, requested: frozenset[int],
                         second: MatLike) -> dict[int, SlotVerdict]:
             """第二帧上要复核格子的结论:认出 → unit;占用判断说空 → empty;否则 unknown。整排重认,认法同首读。
-            备战席连物品精确档一起重跑:认出是物品的格子算认出了,结论给 empty(只取「不是未知格」),物品记进 second_frame_items。"""
+            备战席连物品精确档一起重跑:认出是物品的格子算认出了,结论给 empty(只取「不是未知格」),物品记进 second_frame_items。
+            没数到星的格子顺手记进本域的 star_unread2(星级以复核那一帧为准)。"""
             items_now: dict[int, tuple[str, str]] = {}
+            star2: set[int] = set()
             if domain == 'front':
-                slots, hits2 = front_slots, identify_front_row(ctx, second, templates, session=session)
+                slots, hits2 = front_slots, identify_front_row(ctx, second, templates, session=session,
+                                                               star_unread=star2)
             elif domain == 'back':
-                slots, hits2 = (back_slots, identify_back_row(ctx, second, templates, layout, session=session)[0])
+                slots, hits2 = (back_slots, identify_back_row(ctx, second, templates, layout, session=session,
+                                                              star_unread=star2)[0])
             else:
                 slots, hits2 = (list(bench_rects.items()),
-                                identify_bench_row(ctx, second, templates, session=session))
+                                identify_bench_row(ctx, second, templates, session=session,
+                                                   star_unread=star2))
                 items_now = {s: hit for s, hit in _bench_item_kind_by_slot(ctx, second).items()
                              if s in requested}
                 second_frame_items.update(items_now)
             rects, by_slot = dict(slots), dict(hits2)
-            return {s: (('unit', by_slot[s]) if s in by_slot
-                        else ('empty', None) if s in items_now or not _occupied(second, rects[s])
-                        else ('unknown', None))
-                    for s in requested}
+            verdicts: dict[int, SlotVerdict] = {
+                s: (('unit', by_slot[s]) if s in by_slot
+                    else ('empty', None) if s in items_now or not _occupied(second, rects[s])
+                    else ('unknown', None))
+                for s in requested}
+            star_unread2[domain] = frozenset(
+                s for s, (verdict, _u) in verdicts.items() if verdict == 'unit' and s in star2)
+            return verdicts
 
         for domain, (cand, _empty) in planned.items():
             slots_to_recheck = to_recheck[domain]
@@ -738,6 +766,9 @@ def read_unknown_slots(
         item_by_slot=item_by_slot, bench_confirmed=confirmed.get('bench', {}),
         front_unknown=front_unknown, back_unknown=back_unknown,
         front_hits2=tuple(units2('front').items()), back_hits2=tuple(units2('back').items()),
+        star_unread_front2=star_unread2.get('front', frozenset()),
+        star_unread_back2=star_unread2.get('back', frozenset()),
+        star_unread_bench2=star_unread2.get('bench', frozenset()),
         evidence=tuple(evidence))
 
 
@@ -760,6 +791,11 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     layout_level: int | None = None
     layout: dict = {}
     front_hits: list = []
+    # 没数到星的格子号(拼给 agent 的读数按它给 None;bot 的 Unit.star 照旧记 1)。线程:front 只在
+    # 主线程碰(认前排、合并在并行段外);bench/back 只在认角色那一个工作线程里写,合并时线程已收完。
+    star_unread_front: set[int] = set()
+    star_unread_bench: set[int] = set()
+    star_unread_back: set[int] = set()
     templates = ensure_portrait_templates(ctx)
     if not shop_open:
         layout_trusted: bool | None = _level_trusted(ctx)
@@ -770,7 +806,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         # 头像模板没加载就不认前排(命中空表 → 「多一格」的角色信号按 0 算);后排格数照常算:
         # 它读团队规模上限和等级,不依赖头像模板。不算的话后排格数是空,后排穿戴装备跟着丢。
         if templates is not None:
-            front_hits = identify_front_row(ctx, frame, templates, session=session)
+            front_hits = identify_front_row(ctx, frame, templates, session=session,
+                                            star_unread=star_unread_front)
         layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted,
                                     extra_slots=front_summon_extra(front_hits))
     equip_grays = None if shop_open else ensure_equip_tm_templates(ctx)
@@ -811,7 +848,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     def _job_units() -> UnitRows:
         return identify_unit_rows(
             ctx, frame, templates, layout, session, read_deployed=not shop_open,
-            front_hits=front_hits)
+            front_hits=front_hits,
+            star_unread_bench=star_unread_bench, star_unread_back=star_unread_back)
 
     def _job_icons() -> tuple[FrameMarks, dict, IconSignals]:
         worn_front: dict = {}
@@ -840,6 +878,15 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         back_slots=units.back_slots, overlay_state=icons.synthesis_overlay_raw,
         merge_effect=icons.merge_effect, deploy_count=receipt.deploy_count,
         aura_slot=icons.aura_slot)
+    # 星级以复核那一帧为准:首读没数到星、复核认出来的格子从集合里去掉,复核没数到星的并进来。
+    star_unread_front = ((star_unread_front - {s for s, _u in unknown.front_hits2})
+                         | unknown.star_unread_front2)
+    star_unread_back = ((star_unread_back - {s for s, _u in unknown.back_hits2})
+                        | unknown.star_unread_back2)
+    _bench_named2 = {s for s, (verdict, _u) in unknown.bench_confirmed.items()
+                     if verdict == 'unit'}
+    star_unread_bench = ((star_unread_bench - _bench_named2)
+                         | unknown.star_unread_bench2)
     front_final = units.front_hits + list(unknown.front_hits2)
     back_final = units.back_hits + list(unknown.back_hits2)
     bench_view = None
@@ -896,6 +943,9 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         prep_block=unknown.prep_block,
         gold_overlay_open=unknown.gold_overlay_open,
         unknown_evidence=unknown.evidence,
+        star_unread_front=frozenset(star_unread_front),
+        star_unread_back=frozenset(star_unread_back),
+        star_unread_bench=frozenset(star_unread_bench),
     )
     log.info('[cw][read_prep_frame] bench=%s deployed=%s gold=%d substate=%s '
              'owned=%s occupied=%s unknown=%s',
@@ -916,17 +966,23 @@ def _unknown_n(reading: PrepFrameReading) -> str:
 
 # ===== 拼给 agent 看的结果 =====
 
-def _deploy_slot_dict(slot: int, unit: Unit | None) -> dict:
+def _deploy_slot_dict(slot: int, unit: Unit | None,
+                      star_unread: Container[int] = frozenset()) -> dict:
     """上阵行单槽 → ``{kind, slot, unit}``。
     ``slot`` = 排内 1 基画面槽号(前排 1..4 / 后排 1..布局档位数),坐标系 = 画面物理槽位。
     ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid)或 None;``kind`` = 'unit' / 'empty' / 'unknown',
     空槽 unit=None 显式在场;unknown = 上场未知格(有东西但认不出,``unit_is_unknown``),unit 的 char_id 是空字符串。
+    ``star_unread`` = 这一帧没数到星的格子号(同 ``slot`` 坐标系):这一格的星级给 None(只改给 agent 的这一份)。
     """
     kind = ('empty' if unit is None
             else 'unknown' if unit_is_unknown(unit) else 'unit')
+    unit_dict = asdict(unit) if unit is not None else None
+    if unit_dict is not None and (kind == 'unknown' or int(slot) in star_unread):
+        # 只改给 agent 的这一份:没数到星、或者这一格认不出是谁,星级不知道就是 None
+        unit_dict['star'] = None
     return {'kind': kind,
             'slot': int(slot),
-            'unit': (asdict(unit) if unit is not None else None)}
+            'unit': unit_dict}
 
 
 def _shop_slots_to_json(slots: list) -> list[dict]:
@@ -1009,20 +1065,28 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
             front_units[s] = unknown_unit()
         for s in reading.back_unknown or ():
             back_units[s] = unknown_unit()
-        front_line = [_deploy_slot_dict(s, front_units.get(s)) for s in range(1, 5)]
+        front_line = [_deploy_slot_dict(s, front_units.get(s),
+                                        star_unread=reading.star_unread_front)
+                      for s in range(1, 5)]
         # 后排数组的长度 = 后排格数;没认出来时整键 None,不硬编。
         if reading.back_layout_slots:
-            back_line = [_deploy_slot_dict(s, back_units.get(s))
+            back_line = [_deploy_slot_dict(s, back_units.get(s),
+                                           star_unread=reading.star_unread_back)
                          for s in range(1, reading.back_layout_slots + 1)]
     bench: dict | None = None
     bv = reading.bench_view
     if bv is not None and any(s.kind != 'empty' for s in bv.slots):
         bv_dict = asdict(bv)
         bv_dict.pop('capacity')   # 只改给 agent 的这一份:备战画面上看不到容量这个数
-        bv_dict['slots'] = [
-            indexed_item(slot_no, **slot_dict)
-            for slot_no, slot_dict in enumerate(bv_dict['slots'], 1)
-        ]
+        slots_out: list[dict] = []
+        # 备战席格子号和 identify_bench_row 的格子号同一套(「备战栏-N」的 N),超出容量 /
+        # 被聘用书模板顶掉的格子视图里不是角色,集合里有号也不会改到。
+        for slot_no, slot_dict in enumerate(bv_dict['slots'], 1):
+            if (slot_dict['kind'] == 'unit' and slot_dict['unit'] is not None
+                    and slot_no in reading.star_unread_bench):
+                slot_dict = {**slot_dict, 'unit': {**slot_dict['unit'], 'star': None}}
+            slots_out.append(indexed_item(slot_no, **slot_dict))
+        bv_dict['slots'] = slots_out
         bench = bv_dict
     owned_equips: list[dict] | None = None
     if full_read and (reading.owned_cells is not None or reading.owned_hits is not None):
@@ -1147,20 +1211,22 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '供智能体交叉验证而非盲信',
     'front_line': '前排全槽显式数组(恒 4 元素;元素 {kind,slot,unit}:'
                   'kind∈unit/empty/unknown,slot=排内 1 基画面槽位号(1..4),unit=Unit dict {char_id,star,equips,uid}'
+                  '(star = 星级;这一帧没数到星是 None)'
                   '或 null——空槽 kind=empty + unit=null 显式在场,按元素的 slot 取槽位号,不用数组下标)。'
-                  'unknown = 有东西但认不出,这时 unit 的 char_id 是空字符串,star 不表示读到了星级;'
+                  'unknown = 有东西但认不出,这时 unit 的 char_id 是空字符串,star 是 null;'
                   '它算占着位置,不算角色,不要对它做动作。'
                   'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
                   '头像模板未加载→None;画面不干净、被浮层盖住时→None;'
                   '开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
     'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9;'
-                 '元素同 front_line,slot=1..N;后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
+                 '元素同 front_line(unit 的 star = 星级;这一帧没数到星是 None),slot=1..N;'
+                 '后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
                  '画面不干净、被浮层盖住时→None;'
                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
-    'bench': '备战席视图 dict(BenchView:slots=9 元素 dict '
+    'bench': '备战席视图 dict(BenchView:slots 的长度 = 这一帧画面上备战席的格数(默认 9);元素 dict '
              '{slot: 1..9(1基槽位号,空槽也带), kind: unit/supply_box/tome/bookcard/unknown/empty, '
              'unit: Unit dict 或 null, item: 占槽物品名或 null};'
-             'unit 槽元素 = char_id/star/equips/uid,备战席无 below icon→equips 恒 [];'
+             'unit 槽元素 = char_id/star/equips/uid,star = 星级;这一帧没数到星是 None,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;unknown = 有东西但认不出,unit 和 item 都是 null;算占位,不算角色;'
              '空读、画面不干净、被浮层盖住时→None)',
     'owned_equips': '右侧 owned 装备栏 list(按 slot 升序;元素 {slot,name,category,cx,cy,inliers,advanced,badge,may_be,basic_names,wear_only_by,wearable};'

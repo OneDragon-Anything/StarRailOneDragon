@@ -168,7 +168,7 @@ _STAR_TMPL_CACHE: MatLike | None = None
 
 
 def _load_star_tmpl() -> MatLike | None:
-    """加载四角星 TM 模板(模块级缓存,首次 imread 后复用);缺失返 None(read_star fallback 1)。"""
+    """加载四角星 TM 模板(模块级缓存,首次 imread 后复用);缺失返 None(read_star_opt 无模板 → None)。"""
     global _STAR_TMPL_CACHE
     if _STAR_TMPL_CACHE is None:
         p = get_project_root() / 'assets' / 'template' / 'cw_star' / 'star_gold_tmpl.png'
@@ -266,20 +266,20 @@ def _count_star_peaks(mask: MatLike, tmpl: MatLike, gate: _StarGate) -> int:
     return len(best)
 
 
-def read_star(crop: MatLike) -> int:
+def read_star_opt(crop: MatLike) -> int | None:
     """数角色卡底部的星(星级);``crop`` = 槽位 RGB 裁片(含立绘 + 底部星行)。两套配色走同一条模板匹配流水线(``_count_star_peaks``),只换掩码:普通卡金星 / 光环持有者白芯蓝边星(金色一颗都没找到才试,原因见 ``_AURA_STAR_BLUE_LO`` 注释)。
     不用数连通域:星紧贴、衣服又有金色装饰,连通域法会把紧贴的星连成一块;模板匹配逐星打分,NMS 分离紧贴,形状校验滤衣饰。
-    :return: 星级(≥1);空图 / 无匹配 / 模板缺 → 1(角色必有星,fallback)。
+    :return: 星级(≥1);没数到星(空图 / 无匹配 / 模板缺 / 数出的不像星)→ None。给 bot 用的保守值 1 由 identify_slots 记进 Unit.star(那个字段是整数)。
     """
     if crop is None or crop.size == 0:
-        return 1
+        return None
     tmpl = _load_star_tmpl()
     if tmpl is None:
-        return 1
+        return None
     h, w = crop.shape[:2]
     region = crop[int(h * 0.65):, int(w * 0.15):int(w * 0.85)]  # 底部中央带(cy>0.65,盖前排0.72)
     if region.size == 0:
-        return 1
+        return None
     count = _count_star_peaks(_gold_star_mask(region), tmpl, _GOLD_STAR_GATE)
     if count == 0:
         # 蓝白星路径跑在没找到金星的格子上,格子未必是卡(结算数字、面板白边都会进这套掩码):
@@ -287,7 +287,7 @@ def read_star(crop: MatLike) -> int:
         count = _count_star_peaks(_aura_star_mask(region), tmpl, _AURA_STAR_GATE)
         if count > 3:
             count = 0
-    return max(count, 1)
+    return count if count > 0 else None
 
 
 # ===== 合成特效帧态门 =====
@@ -351,11 +351,16 @@ def identify_slots(
     center_gate: bool = False,
     variant_keys: set[str] | None = None,
     skip_upscale_slots: Container[int] | None = None,
+    *,
+    star_unread: set[int] | None = None,
 ) -> list[tuple[int, Unit]]:
     """纯 CV:按槽位裁切 → SIFT 识别 → 命中列表(离线可测,无 ctx 依赖);空槽 / 低内点 / 歧义 / 非 roster 跳过不进列表,equips 恒空表(身份链不读装备,装备在 ``read_row_equipped`` 独立通道)。``row`` = ``"front"`` / ``"back"``(已上阵排,开拓者形态归一依据)或 ``""``(备战栏,无归一)。
     ``live_only``(部署排):命中主档且该角色有现场变体 → 拒——plaza 官方插画对棋盘 3D 站立小人是跨域匹配、分数不稳,漏读走「未知」可见,好过跨域弱命中毒板面;主档内点 ≥ ``_LIVE_ONLY_PLAZA_STRONG`` 例外放行,变体必须真窗口采。
     ``center_gate``(部署排):卡宽(~170px)大于槽窗(~142px),槽裁片必然渗入邻卡边缘,True 时走中心归属门(扩展窗假设的投影中心落在本槽核内才认领);False = 旧逐槽裁片路径(备战栏 / 商店无渗漏)。
     ``skip_upscale_slots`` = 不做放大重比的槽位号集合(与 ``slots`` 的槽位号同一套编号;None = 都做),到原尺寸认不出、要放大重比时才问成员,见 identify_character 的 ``allow_upscale``。
+    ``star_unread`` = 调用方给的集合,认出了角色、但没数到星(:func:`read_star_opt` 给 None)的格子号由被调方放进去;
+    [索引定义] 格子号 = ``slots`` 里的槽号(排内从 1 数的画面物理格子号),取值时机 = 函数返回的时候(被当成残影剔掉的格子不在内)。
+    不给(None)= 不记,行为和以前完全一样;``Unit.star`` 的值不受它影响(没数到星照旧记 1)。
     """
     hits: list[tuple[int, Unit, int]] = []   # (slot_idx, unit, inliers) 去重用
     _has_variant: set[str] | None = None
@@ -385,9 +390,12 @@ def identify_slots(
         name = resolve_char_name(avatar_id)
         if name is None:
             continue
+        star_opt = read_star_opt(crop)
+        if star_unread is not None and star_opt is None:
+            star_unread.add(slot_idx)
         hits.append((slot_idx, Unit(
             char_id=name,
-            star=read_star(crop),            # 立绘底部金星计数(1/2/3 星;见 read_star)
+            star=(1 if star_opt is None else star_opt),   # 没数到星记 1,给 bot 用的保守值
             equips=[],
         ), inliers))
     # 相邻幽灵去重(见 docstring):同名相邻双命中,低分 < 高分×0.5 → 剔低分
@@ -399,6 +407,8 @@ def identify_slots(
             lo, hi = (i, j) if n1 < n2 else (j, i)
             if hits[lo][2] < _GHOST_RATIO * hits[hi][2]:
                 drop.add(lo)
+    if star_unread is not None and drop:
+        star_unread.difference_update(hits[k][0] for k in drop)   # 被当成残影剔掉的那一格不算
     return [(_s, c) for k, (_s, c, _n) in enumerate(hits) if k not in drop]
 
 
@@ -514,28 +524,34 @@ def _level_trusted(ctx: SrContext) -> bool | None:
 
 def identify_front_row(
     ctx: SrContext, screen: MatLike, templates: AvatarTemplates, session=None,
+    *, star_unread: set[int] | None = None,
 ) -> list[tuple[int, Unit]]:
     """只认人:前排 4 格 → ``[(排内 1 基槽号, Unit)]``;空槽、认不出 → 不进命中列表(宁缺勿造)。
     纯计算(无文字识别、不写日志和证据、不看帧标记),可放进工作线程;备战识别入口在主线程调它——认完前排才能算后排格数(见 :func:`cw_back_layout.front_summon_extra`)。
     :param session: 局会话;传了认角色走三层漏斗(:func:`identify_slots_tiered`,漏斗状态挂会话上,读写都在这一次调用里),不传走全库(:func:`identify_slots`)。
+    :param star_unread: 没数到星的格子号集合,原样转交底层(口径见 :func:`identify_slots`);None = 不记。
     """
     if session is None:
         return identify_slots(screen, templates, _ctx_slots(ctx, '前排', 4), 'front',
                               min_inliers=_DEPLOYED_MIN_INLIERS,
                               live_only=_DEPLOYED_LIVE_ONLY,
-                              center_gate=_DEPLOYED_CENTER_GATE)
+                              center_gate=_DEPLOYED_CENTER_GATE,
+                              star_unread=star_unread)
     return identify_slots_tiered(session, screen, templates, _ctx_slots(ctx, '前排', 4),
                                  'front',
                                  min_inliers=_DEPLOYED_MIN_INLIERS,
                                  live_only=_DEPLOYED_LIVE_ONLY,
-                                 center_gate=_DEPLOYED_CENTER_GATE)
+                                 center_gate=_DEPLOYED_CENTER_GATE,
+                                 star_unread=star_unread)
 
 
 def identify_back_row(
     ctx: SrContext, screen: MatLike, templates: AvatarTemplates, layout: dict, session=None,
+    *, star_unread: set[int] | None = None,
 ) -> tuple[list[tuple[int, Unit]], list[tuple[int, Rect]] | None]:
     """只认人:后排角色 → ``(后排命中对, 后排读的时候用的槽位表)``;空槽、认不出 → 不进命中列表(宁缺勿造)。纯计算,可放进工作线程。
     :param layout: :func:`cw_back_layout.resolve_back_slots` 的返回,由调用方认完前排后在主线程算好传入(它带文字识别、会留证、会写状态,不能进工作线程)。单帧未知 → 后排命中恒空表、槽位表 None;冻结 → 退 6 格基线继续认;已知 → 按档位前缀取槽位表(画面档缺档退 6 格基线)。
+    :param star_unread: 没数到星的格子号集合,原样转交底层(口径见 :func:`identify_slots`);None = 不记。
     :return: 槽位表为 None = 后排没读。
     """
     from sr_od.application.currency_war.obs.cw_back_layout import (
@@ -552,12 +568,14 @@ def identify_back_row(
         back = identify_slots(screen, templates, back_slots, 'back',
                               min_inliers=_DEPLOYED_MIN_INLIERS,
                               live_only=_DEPLOYED_LIVE_ONLY,
-                              center_gate=_DEPLOYED_CENTER_GATE)
+                              center_gate=_DEPLOYED_CENTER_GATE,
+                              star_unread=star_unread)
     else:
         back = identify_slots_tiered(session, screen, templates, back_slots, 'back',
                                      min_inliers=_DEPLOYED_MIN_INLIERS,
                                      live_only=_DEPLOYED_LIVE_ONLY,
-                                     center_gate=_DEPLOYED_CENTER_GATE)
+                                     center_gate=_DEPLOYED_CENTER_GATE,
+                                     star_unread=star_unread)
     return back, back_slots
 
 
@@ -727,20 +745,24 @@ def check_system_unit_layout(
 
 def identify_bench_row(
     ctx: SrContext, screen: MatLike, templates: AvatarTemplates, session=None,
+    *, star_unread: set[int] | None = None,
 ) -> list[tuple[int, Unit]]:
     """只认人:备战席 9 个槽里的角色 → ``(物理槽号, Unit)`` 命中对(纯计算,可以放进工作线程)。
 
     空槽、认不出、槽里放的是物品(武装箱、秘典这类,不是角色)→ 不进命中列表;物品由
     :func:`after_bench_row_read` 另认,占用却认不出的格子也由它记成未知格。``session`` 的语义同 :func:`identify_front_row`。
+    ``star_unread`` = 没数到星的格子号集合,原样转交底层(口径见 :func:`identify_slots`,格子号 = 备战栏物理槽号);None = 不记。
     物品模板精确档认出的槽位不做放大重比(原尺寸认不出时才对那一格跑物品模板):那一格的身份由模板定,
     放大后也认不出角色;模板没认出的物品变体不在其中,照旧走放大重比、照旧认不出,记成未知格。
     """
     slots = _ctx_slots(ctx, '备战栏', 9)
     item_slots = _BenchItemSlots(screen, slots)
     if session is None:
-        return identify_slots(screen, templates, slots, '', skip_upscale_slots=item_slots)
+        return identify_slots(screen, templates, slots, '', skip_upscale_slots=item_slots,
+                              star_unread=star_unread)
     return identify_slots_tiered(session, screen, templates, slots, '', min_inliers=10,
-                                 skip_upscale_slots=item_slots)
+                                 skip_upscale_slots=item_slots,
+                                 star_unread=star_unread)
 
 
 def active_bench_capacity(ctx: SrContext, session: object = None) -> int:
@@ -1071,17 +1093,22 @@ def identify_slots_tiered(
     live_only: bool = False,
     center_gate: bool = False,
     skip_upscale_slots: Container[int] | None = None,
+    *,
+    star_unread: set[int] | None = None,
 ) -> list[tuple[int, Unit]]:
     """三层漏斗识别(L1/L2 子集命中走加严线,弱命中下探 L3;见模块漏斗注释)。
 
     :param session: 局 session(漏斗状态挂载点);None = 直接全库(行为等价旧路径)。
     :param skip_upscale_slots: 三层都不做放大重比的槽位号集合,语义同 :func:`identify_slots`。
+    :param star_unread: 没数到星的格子号集合,原样传给四处 :func:`identify_slots` 调用(口径见它);
+    哪一层认出来就记在哪一层,没认出来的那一层不往集合里加东西;None = 不记。
     :return: 同 :func:`identify_slots`(``(slot_idx, Unit)`` 命中对);命中结果同步写回漏斗状态。
     """
     if session is None:
         return identify_slots(screen, templates, slots, row,
                               min_inliers=min_inliers, live_only=live_only,
-                              center_gate=center_gate, skip_upscale_slots=skip_upscale_slots)
+                              center_gate=center_gate, skip_upscale_slots=skip_upscale_slots,
+                              star_unread=star_unread)
     last, seen = _funnel_state(session)
     variant_keys = _full_variant_keys(templates) if live_only else None
     # 子集命中的加严线(见 _FUNNEL_SUBSET_MIN_INLIERS_FACTOR 注):子集
@@ -1100,7 +1127,8 @@ def identify_slots_tiered(
                                     min_inliers=_subset_min,
                                     live_only=live_only, center_gate=center_gate,
                                     variant_keys=variant_keys,
-                                    skip_upscale_slots=skip_upscale_slots)
+                                    skip_upscale_slots=skip_upscale_slots,
+                                    star_unread=star_unread)
                 if us:
                     u = us[0][1]
         # L2:本局已见集(排除 L1 已试候选)
@@ -1112,7 +1140,8 @@ def identify_slots_tiered(
                                     min_inliers=_subset_min,
                                     live_only=live_only, center_gate=center_gate,
                                     variant_keys=variant_keys,
-                                    skip_upscale_slots=skip_upscale_slots)
+                                    skip_upscale_slots=skip_upscale_slots,
+                                    star_unread=star_unread)
                 if us:
                     u = us[0][1]
         # L3:全库兜底(新角色首次上场;= 旧路径原样)
@@ -1120,7 +1149,8 @@ def identify_slots_tiered(
             us = identify_slots(screen, templates, [(slot_idx, rect)], row,
                                 min_inliers=min_inliers, live_only=live_only,
                                 center_gate=center_gate,
-                                skip_upscale_slots=skip_upscale_slots)
+                                skip_upscale_slots=skip_upscale_slots,
+                                star_unread=star_unread)
             if us:
                 u = us[0][1]
         if u is not None:
