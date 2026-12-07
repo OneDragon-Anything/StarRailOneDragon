@@ -10,7 +10,7 @@ class LightConeDef:
             补齐前勿以 id 寻址（规则见 sr-od-dev-cone-data skill 附录）.
         name: 官方光锥全名（社区简称不入表；基准：「于夜色中」/「银河铁道之夜」）。
         rarity: 星级 3/4/5。
-        path_id: 命途 id（对齐 ``character_const`` 九命途 id 风格：
+        path_id: 命途 id（对齐 ``sr_od.services.character.character_def`` 里九个命途常量的 id 风格：
             destruction/preservation/hunt/abundance/nihility/erudition/
             harmony/remembrance/elation）。
         obtain: 获取途径（官方 wiki 原文透传，如卡池/商店渠道；纯展示）。
