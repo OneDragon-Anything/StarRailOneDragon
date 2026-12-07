@@ -31,6 +31,7 @@ def make_run_one_dragon(backend: SrBackendContext) -> Callable:
         block: Annotated[bool, Field(description="False=立刻返回用 get_run_status 查进度(默认);True=阻塞到一条龙结束")] = False,
     ) -> RunStartOut | RunFinishOut:
         """按当前 GUI/配置的一条龙设置启动完整一条龙运行。长耗时(全套应用,可达小时级)。操作类(会控制游戏)。
+        以当前激活实例运行;换账号用 switch_instance。
 
         跑全套已启用应用用本 tool;单个应用用 run_standalone_app;单个 operation
         用 run_operation。单跑道:已有运行时受理被拒(RunStartRefusedError,文案
@@ -57,10 +58,10 @@ def make_run_one_dragon(backend: SrBackendContext) -> Callable:
 def make_run_standalone_app(backend: SrBackendContext) -> Callable:
     """构造 ``run_standalone_app`` tool。"""
     async def run_standalone_app(
-        app_id: Annotated[str | None, Field(description="独立应用 ID;None=用 GUI「应用运行」当前选中项")] = None,
+        app_id: Annotated[str | None, Field(description="独立应用 ID;None=用当前激活实例里「应用运行」选中的应用")] = None,
         block: Annotated[bool, Field(description="False=立刻返回用 get_run_status 查进度(默认);True=阻塞到结束")] = False,
     ) -> RunStartOut | RunFinishOut:
-        """启动单个独立应用。操作类(会控制游戏)。
+        """启动单个独立应用。操作类(会控制游戏)。以当前激活实例运行;换账号用 switch_instance。
 
         单个应用用本 tool;全套用 run_one_dragon;单个 operation 用 run_operation。
         可运行应用清单用 list_applications 查。单跑道:已有运行时受理被拒
@@ -87,7 +88,7 @@ def make_run_standalone_app(backend: SrBackendContext) -> Callable:
 def make_list_applications(backend: SrBackendContext) -> Callable[[], ApplicationListResultOut]:
     """构造 ``list_applications`` tool。"""
     def list_applications() -> ApplicationListResultOut:
-        """列出当前实例可运行应用、独立应用列表和当前选中项。观察类(只读,不刷新配置)。
+        """列出当前激活实例的可运行应用、独立应用列表和当前选中项。观察类(只读)。换账号用 switch_instance。
 
         列应用用本 tool;列可运行 operation 用 list_operations。
         """
@@ -165,7 +166,8 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
     """构造 ``run_operation`` tool(自定义 operation 运行入口)。
 
     按 op_id 运行任意 operation;args 以构造参数 ``cls(ctx, **args)`` 烤进闭包。
-    resolve_op_class + validate_args 在调用方线程先校验,通过后才提交单跑道运行槽。
+    resolve_op_class + validate_args 在调用方线程先校验,通过后才经 ``backend.start_run``
+    提交单跑道运行槽(提交前对齐当前激活实例)。
     """
     async def run_operation(
         op_id: Annotated[str, Field(description="operation 定位标识 <module>.<ClassName>,可从 list_operations 获取;也可只传类名短名(如 MoveDirectly),命中多个同名类时报错并列出候选")],
@@ -173,6 +175,7 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
         block: Annotated[bool, Field(description="False=立刻返回用 get_run_status 查进度(默认);True=阻塞到结束")] = False,
     ) -> RunStartOut | RunFinishOut:
         """按 op_id(package.path.ClassName)或类名短名运行任意 operation;args 传构造参数。操作类(会控制游戏)。
+        以当前激活实例运行;换账号用 switch_instance。
 
         单个 operation 用本 tool;全套用 run_one_dragon;单个应用用
         run_standalone_app。短名命中多个同名类时拒绝并列出候选(防误运行);
@@ -191,8 +194,8 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
             coerced_args = operation_registry.coerce_params(cls, args or {})
             return cls(ctx, **coerced_args)
         # display_name 用解析后的完整 op_id:短名传入时也能在运行状态/日志定位到具体 op
-        ok, future = backend.run_slot._start(
-            'mcp', op_factory=op_factory,
+        ok, future = backend.start_run(
+            'mcp', op_factory,
             display_name=f'{cls.__module__}.{cls.__name__}',
         )
         if not ok:

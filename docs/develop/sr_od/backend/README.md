@@ -32,6 +32,7 @@ flowchart LR
 
 - 游戏感知与操作：窗口状态、截图、画面分析、进游戏、关闭游戏。
 - 应用运行：列出应用、一条龙运行、独立应用运行。
+- 账号实例：`list_instances` 列全部账号实例与服务进程当前作用的实例下标、`switch_instance` 切换当前激活实例（有运行时拒绝）；账号相关工具都作用于当前激活实例，调用前对齐，口径见 [architecture.md](architecture.md)「账号实例口径」一节。
 - 自定义 operation 运行：`list_operations` / `describe_operation` / `run_operation`，按 `op_id` 定位运行任意 operation（调试定位 + 未来 agent 自由组合 op）。
 - 统一状态：`query_status` / `stop` 覆盖 app 路径与 op 路径两类后台运行（单槽 `RunSlot`）。
 - 对外协议：MCP streamable-http、MCP prompts 与 HTTP `/game/*` / `/health`。
@@ -66,9 +67,10 @@ GUI 启动：打开「开发工具 -> MCP 服务」，使用同一条入口命�
 | [architecture.md](architecture.md) | `SrBackendContext` 架构、生命周期、方法、资源约束、进程模型 |
 | [http.md](http.md) | HTTP `/game/*` 适配器 |
 | [entry.md](entry.md) | 服务入口、运行方式、接入 MCP 客户端、开机自启 |
+| [mys.md](mys.md) | 米游社账号接入：登录会话按账号实例各存各的、`mys_*` 工具契约与并发语义 |
 | [remote-ssh.md](remote-ssh.md) | 远程 SSH daemon（Session 1 常驻，管主 server 启停） |
 
-> 各文档末尾有「路线图（尚未实现）」段落，列 run-as-service / 事件桥 / 多实例 / GUI 收敛等待办。
+> 各文档末尾有「路线图（尚未实现）」段落，列 run-as-service / 事件桥 / GUI 收敛等待办。
 
 ## 相关文档
 

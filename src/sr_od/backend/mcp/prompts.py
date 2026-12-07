@@ -51,7 +51,7 @@ def render_run_one_dragon_guide() -> str:
 
 1. 调用 `get_run_status`，如果已有任务在 running，先向用户说明当前任务，不要重复启动。
 2. 调用 `check_game_window`。如果游戏窗口不可用，调用 `open_game(enter=True, block=True)` 进入游戏。
-3. 调用 `run_one_dragon(block=False)`，按 GUI 当前配置启动完整一条龙。
+3. 调用 `run_one_dragon(block=False)`，按 GUI 当前配置启动完整一条龙（作用于当前激活实例）。
 4. 周期性调用 `get_run_status`，直到状态不再是 running，或用户要求停止。
 5. 只有用户明确要求中断时，才调用 `stop_run`。
 6. 最终汇总应用名、最终状态、失败节点或结果文本、耗时。
@@ -62,16 +62,16 @@ def render_run_standalone_app_guide(app_id: str | None = None) -> str:
     """生成独立应用运行提示词。
 
     Args:
-        app_id: 要运行的应用 ID；为空时使用 GUI 当前选中的独立应用。
+        app_id: 要运行的应用 ID；为空时使用当前激活实例里选中的独立应用。
     """
-    target = "`run_standalone_app(app_id=None, block=False)`，使用 GUI 当前选中项"
+    target = "`run_standalone_app(app_id=None, block=False)`，使用当前激活实例里选中的应用"
     if app_id:
         target = f"`run_standalone_app(app_id={app_id!r}, block=False)`"
     return f"""请按以下顺序运行星穹铁道独立应用：
 
 1. 调用 `get_run_status`，如果已有任务在 running，先向用户说明当前任务，不要重复启动。
-2. 调用 `list_applications`，确认当前实例可运行的独立应用列表。
-3. 如果用户没有指定应用，使用 GUI 当前在「应用运行」中选中的应用。
+2. 调用 `list_applications`，确认当前激活实例可运行的独立应用列表。
+3. 如果用户没有指定应用，使用当前激活实例里在「应用运行」中选中的应用。
 4. 调用 {target} 启动独立应用。
 5. 周期性调用 `get_run_status`，直到状态不再是 running，或用户要求停止。
 6. 只有用户明确要求中断时，才调用 `stop_run`。
@@ -105,14 +105,14 @@ def list_prompt_guides() -> list[dict[str, str]]:
         {
             "name": "sr_run_one_dragon",
             "title": "运行星穹铁道一条龙",
-            "description": "按 GUI 当前配置启动一条龙并轮询状态。",
+            "description": "按 GUI 当前配置启动一条龙并轮询状态（作用于当前激活实例）。",
             "arguments": "",
             "mode": "user",
         },
         {
             "name": "sr_run_standalone_app",
             "title": "运行星穹铁道独立应用",
-            "description": "选择或使用 GUI 当前选中独立应用，启动后轮询状态。",
+            "description": "选择或使用当前激活实例里选中的独立应用，启动后轮询状态。",
             "arguments": "app_id: str | None",
             "mode": "user",
         },
@@ -167,7 +167,7 @@ def register_prompts(mcp: FastMCP) -> None:
     @mcp.prompt(
         name="sr_run_one_dragon",
         title="运行星穹铁道一条龙",
-        description="按当前实例配置启动一条龙，并持续查询运行状态。",
+        description="按当前激活实例的配置启动一条龙，并持续查询运行状态。",
     )
     def sr_run_one_dragon() -> str:
         """生成一条龙运行提示词。"""

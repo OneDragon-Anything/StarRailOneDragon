@@ -291,7 +291,7 @@ class ApplicationInfoOut(BaseModel):
     enabled_in_one_dragon: bool = Field(description='是否已在一条龙组启用')
     in_standalone_list: bool = Field(description='是否出现在独立应用列表')
     is_active_standalone: bool = Field(
-        description='是否为 GUI「独立应用运行」当前选中项')
+        description='是否为当前激活实例里「独立应用运行」选中的 app')
 
 
 class ScreenCreateOut(BaseModel):
@@ -358,17 +358,46 @@ class ApplicationListResultOut(BaseModel):
     """应用运行配置概览(list_applications 返回)。"""
 
     current_instance_idx: int = Field(
-        description='当前激活实例的下标(账号下标)：idx N → config/0N 目录'
+        description='服务进程当前作用的账号实例下标：idx N → config/0N 目录'
                     '(idx 1 → config/01 账号01)，不是 config/0<idx+1>；'
-                    '改某实例配置前先据此定位目录')
+                    '换账号用 switch_instance')
     active_standalone_app_id: str | None = Field(
-        default=None, description='GUI「独立应用运行」当前选中的 app_id；无则 null')
+        default=None, description='当前激活实例里「独立应用运行」选中的 app_id；无则 null')
     applications: list[ApplicationInfoOut] = Field(
         default_factory=list, description='可运行应用列表及各运行模式状态')
 
     @classmethod
     def from_backend(cls, result: 'ApplicationListResult') -> 'ApplicationListResultOut':
         """框架应用列表 dataclass → MCP 输出模型(同构 asdict 转换)。"""
+        return cls(**asdict(result))
+
+
+class InstanceOut(BaseModel):
+    """单个账号实例的信息(list_instances 的列表项 / switch_instance 的返回)。"""
+
+    idx: int = Field(
+        description='账号实例的下标：idx N 对应配置目录 config/0N；switch_instance 用它定位目标')
+    name: str = Field(description='实例名称(界面「账户管理」里显示的名字)')
+    active: bool = Field(description='是否为当前激活实例(配置文件里的启用标记)')
+
+    @classmethod
+    def from_backend(cls, result: 'InstanceInfo') -> 'InstanceOut':
+        """框架账号实例 dataclass → MCP 输出模型。"""
+        return cls(**asdict(result))
+
+
+class InstanceListOut(BaseModel):
+    """账号实例列表(list_instances 返回)。"""
+
+    current_instance_idx: int = Field(
+        description='服务进程当前作用的账号实例下标(坐标系同 idx)；'
+                    '有运行在进行时它可能不等于标了启用的那个')
+    instances: list[InstanceOut] = Field(
+        default_factory=list, description='全部账号实例,按配置文件里的顺序')
+
+    @classmethod
+    def from_backend(cls, result: 'InstanceListResult') -> 'InstanceListOut':
+        """框架账号实例列表 dataclass → MCP 输出模型(嵌套 dict 由 pydantic 递归校验转换)。"""
         return cls(**asdict(result))
 
 
@@ -475,21 +504,50 @@ class ApplicationInfo:
 class ApplicationListResult:
     """应用运行配置概览。
 
-    用于 ``list_applications`` / ``GET /game/applications`` 返回当前实例下
-    可运行应用、GUI 当前选中的独立应用，以及各应用在不同运行模式中的状态。
+    用于 ``list_applications`` / ``GET /game/applications`` 返回当前激活实例下
+    可运行应用、当前激活实例里选中的独立应用，以及各应用在不同运行模式中的状态。
 
     Attributes:
-        current_instance_idx: 当前激活实例的 idx(账号下标)。**idx N → config/0N 目录**
+        current_instance_idx: 服务进程当前作用的账号实例下标。**idx N → config/0N 目录**
             (idx 1 → config/01 账号01,idx 2 → config/02 账号02),**不是** config/0<idx+1>。
-            激活实例看 ``config/one_dragon.yml`` 的 ``instance_list`` 里 ``active: true`` 项;
-            改某实例配置前先据此定位目录,别把 idx 当目录号做偏移。
-        active_standalone_app_id: GUI「独立应用运行」当前选中的 app_id;无则 None。
+            有运行在进行时它可能不等于配置文件里标了启用的那个(运行中实例不变)。
+        active_standalone_app_id: 当前激活实例里「独立应用运行」选中的 app_id;无则 None。
         applications: 可运行应用列表及各运行模式状态。
     """
 
     current_instance_idx: int
     active_standalone_app_id: str | None
     applications: list[ApplicationInfo]
+
+
+@dataclass
+class InstanceInfo:
+    """单个账号实例的信息(``list_instances`` / ``switch_instance`` 返回)。
+
+    Attributes:
+        idx: 账号实例下标。坐标系 = 配置目录下标:idx N 对应 ``config/0N``
+            (与 ``OneDragonInstance.idx`` 同值);调用时现读配置文件。
+        name: 实例名称(界面「账户管理」里显示的名字)。
+        active: 是否为当前激活实例(配置文件里的启用标记)。
+    """
+
+    idx: int
+    name: str
+    active: bool
+
+
+@dataclass
+class InstanceListResult:
+    """账号实例列表(``list_instances`` 返回)。
+
+    Attributes:
+        current_instance_idx: 服务进程当前作用的账号实例下标(坐标系同 ``InstanceInfo.idx``);
+            调用时读进程内当前值。有运行在进行时它可能不等于标了启用的那个。
+        instances: 全部账号实例,按配置文件里的顺序。
+    """
+
+    current_instance_idx: int
+    instances: list[InstanceInfo]
 
 
 @dataclass

@@ -18,7 +18,6 @@ from one_dragon.base.config.config_item import ConfigItem
 from one_dragon.base.operation.application import application_const
 from sr_od.application.apocalyptic_shadow import apocalyptic_shadow_const
 from sr_od.application.echo_of_war.echo_of_war_config import (
-    EchoOfWarConfig,
     get_war_mission_list,
 )
 from sr_od.application.monthly_embers_exchange import (
@@ -28,7 +27,6 @@ from sr_od.application.monthly_synthesize import (
     monthly_synthesize_const,
 )
 from sr_od.application.trailblaze_power.trailblaze_power_config import (
-    TrailblazePowerConfig,
     TrailblazePowerPlanItem,
 )
 
@@ -49,7 +47,9 @@ class RouterEntry:
     app_id: str
     description: str
     item_from_dict: Callable[[dict], object]
-    get_config: Callable[['SrContext', int | None, str | None], object]
+    # 读取函数按服务进程当前作用的账号实例取配置:账号相关工具不接实例参数,
+    # 适配器在调用前已把服务进程对齐到当前激活实例(backend.align_active_instance)。
+    get_config: Callable[['SrContext', str | None], object]
     validate_item: Callable[['SrContext', object], str | None]
     # add=插入条目(idx=插入下标,None=尾部);列表有序的 config 位置即执行顺位。
     # add 必填显式传,不支持传 None(以 supported_ops 为准,handler 检查)。
@@ -177,7 +177,7 @@ def _ro_item_fields_for(app_id: str) -> list[str]:
 # === standalone_app helpers ===
 
 def _standalone_app_get_config(
-    ctx: 'SrContext', instance_idx: int | None, group_id: str | None,
+    ctx: 'SrContext', group_id: str | None,
 ) -> object:
     return ctx.standalone_app_config
 
@@ -209,10 +209,9 @@ def _standalone_app_delete(config: object, item: str) -> bool:
 # === _group helpers ===
 
 def _group_get_config(
-    ctx: 'SrContext', instance_idx: int | None, group_id: str | None,
+    ctx: 'SrContext', group_id: str | None,
 ) -> object:
-    idx = instance_idx if instance_idx is not None else ctx.current_instance_idx
-    return ctx.app_group_manager.get_one_dragon_group_config(idx)
+    return ctx.app_group_manager.get_one_dragon_group_config(ctx.current_instance_idx)
 
 
 def _group_validate_item(ctx: 'SrContext', item: str) -> str | None:
@@ -232,14 +231,11 @@ def _group_delete(config: object, app_id: str) -> bool:
 # === trailblaze_power helpers(体力计划) ===
 
 def _trailblaze_power_get_config(
-    ctx: 'SrContext', instance_idx: int | None, group_id: str | None,
+    ctx: 'SrContext', group_id: str | None,
 ) -> object:
     # 当前实例写穿 ctx 缓存实例 —— 一条龙开拓力 app 用的就是 ctx.power_config,
-    # 经此写入的计划对下一次 run 立即生效,无需重启。其他实例按需构造(落盘生效)。
-    idx = instance_idx if instance_idx is not None else ctx.current_instance_idx
-    if idx == ctx.current_instance_idx:
-        return ctx.power_config
-    return TrailblazePowerConfig(ctx.guide_data, idx)
+    # 经此写入的计划对下一次 run 立即生效,无需重启。
+    return ctx.power_config
 
 
 def _trailblaze_power_item_from_dict(data: dict) -> object:
@@ -291,14 +287,10 @@ def _trailblaze_power_delete(config: object, item_id: str) -> bool:
 # === echo_of_war helpers(历战余响周本计划) ===
 
 def _echo_of_war_get_config(
-    ctx: 'SrContext', instance_idx: int | None, group_id: str | None,
+    ctx: 'SrContext', group_id: str | None,
 ) -> object:
-    # 当前实例写穿 ctx 缓存实例(历战余响 app 用同一对象,改完即生效);
-    # 其他实例按需构造(落盘生效)
-    idx = instance_idx if instance_idx is not None else ctx.current_instance_idx
-    if idx == ctx.current_instance_idx:
-        return ctx.echo_of_war_config
-    return EchoOfWarConfig(ctx.guide_data, idx)
+    # 写穿 ctx 缓存实例(历战余响 app 用同一对象,改完即生效)
+    return ctx.echo_of_war_config
 
 
 def _echo_of_war_validate_item(ctx: 'SrContext', item: object) -> str | None:
@@ -324,16 +316,15 @@ def _echo_of_war_update(config: object, item_id: str, item: object) -> bool:
 # === monthly_embers_exchange helpers(每月余烬兑换,field-only 三开关) ===
 
 def _monthly_embers_exchange_get_config(
-    ctx: 'SrContext', instance_idx: int | None, group_id: str | None,
+    ctx: 'SrContext', group_id: str | None,
 ) -> object:
     # 经 run_context 取 factory 缓存实例(与 app 运行/GUI 同一份,写立即生效);
-    # 空 instance/group 自行落默认(一条龙外调用时 current_group_id 为空,
+    # 空 group 自行落默认(一条龙外调用时 current_group_id 为空,
     # 不能依赖 run_context 的空值回退)
-    idx = instance_idx if instance_idx is not None else ctx.current_instance_idx
     gid = group_id if group_id else application_const.DEFAULT_GROUP_ID
     return ctx.run_context.get_config(
         monthly_embers_exchange_const.APP_ID,
-        instance_idx=idx,
+        instance_idx=ctx.current_instance_idx,
         group_id=gid,
     )
 
@@ -345,29 +336,27 @@ def _noop_item_from_dict(data: dict) -> object:
 
 
 def _monthly_synthesize_get_config(
-    ctx: 'SrContext', instance_idx: int | None, group_id: str | None,
+    ctx: 'SrContext', group_id: str | None,
 ) -> object:
     # 经 run_context 取 factory 缓存实例(与 app 运行/GUI 同一份,写立即生效);
-    # 空 instance/group 自行落默认(同余烬兑换条目)
-    idx = instance_idx if instance_idx is not None else ctx.current_instance_idx
+    # 空 group 自行落默认(同余烬兑换条目)
     gid = group_id if group_id else application_const.DEFAULT_GROUP_ID
     return ctx.run_context.get_config(
         monthly_synthesize_const.APP_ID,
-        instance_idx=idx,
+        instance_idx=ctx.current_instance_idx,
         group_id=gid,
     )
 
 
 def _apocalyptic_shadow_get_config(
-    ctx: 'SrContext', instance_idx: int | None, group_id: str | None,
+    ctx: 'SrContext', group_id: str | None,
 ) -> object:
     # 经 run_context 取 factory 缓存实例(与 app 运行同一份,写立即生效);
-    # 空 instance/group 自行落默认(同月度两条目)
-    idx = instance_idx if instance_idx is not None else ctx.current_instance_idx
+    # 空 group 自行落默认(同月度两条目)
     gid = group_id if group_id else application_const.DEFAULT_GROUP_ID
     return ctx.run_context.get_config(
         apocalyptic_shadow_const.APP_ID,
-        instance_idx=idx,
+        instance_idx=ctx.current_instance_idx,
         group_id=gid,
     )
 

@@ -26,7 +26,7 @@ async def handle_health(backend: SrBackendContext, _request: Request | None = No
 
 
 async def handle_game_applications(backend: SrBackendContext, _request: Request | None = None) -> Response:
-    """处理 ``GET /game/applications``：返回当前实例可运行应用。"""
+    """处理 ``GET /game/applications``：返回当前激活实例可运行应用。"""
     try:
         result = await asyncio.to_thread(backend.list_applications)
     except BackendNotReadyError as e:
@@ -71,10 +71,10 @@ async def handle_game_run_standalone(backend: SrBackendContext, request: Request
         app_id = request.query_params.get('app_id')
         if not app_id:
             try:
-                # 兼容脚本用 JSON body 传 app_id；query/body 都没有时使用 GUI 当前选中项。
+                # 兼容脚本用 JSON body 传 app_id；query/body 都没有时使用当前激活实例里选中的应用。
                 body = await request.json()
                 app_id = body.get('app_id') if isinstance(body, dict) else None
-            except Exception:  # noqa: BLE001 空 body / 非 JSON 时使用 GUI 当前选中项
+            except Exception:  # noqa: BLE001 空 body / 非 JSON 时使用当前激活实例里选中的应用
                 app_id = None
     try:
         ok, future = backend.run_standalone_app('http', app_id=app_id)
@@ -173,7 +173,7 @@ async def handle_game_run_operation(
     op_id、block 走 query;args 走 JSON body(整体 body 即 args 字典,空 body 时 args={})。
     op_id 支持完整 ``<module>.<ClassName>`` 或类名短名(短名多命中拒绝并列候选,
     与 MCP ``run_operation`` 同契约),``resolve_unique_op`` + ``validate_args``
-    先校验,通过后 op_factory 闭包 bake args 提交单跑道。
+    先校验,通过后 op_factory 闭包 bake args 经 ``backend.start_run`` 提交单跑道(提交前对齐当前激活实例)。
     业务失败(非 Operation / 短名歧义 / 缺参 / 复杂数据类 / 并发拒绝)一律 ``200 + {started: False, error}``。
     """
     op_id: str | None = None
@@ -199,11 +199,11 @@ async def handle_game_run_operation(
         def op_factory(ctx):  # noqa: ANN202 闭包签名固定 Callable[[SrContext], Operation]
             return cls(ctx, **(args or {}))
         # display_name 用解析后的完整 op_id:短名传入时也能在运行状态/日志定位到具体 op
-        ok, future = backend.run_slot._start(
-            'http', op_factory=op_factory,
+        ok, future = backend.start_run(
+            'http', op_factory,
             display_name=f'{cls.__module__}.{cls.__name__}',
         )
-    except Exception as e:  # noqa: BLE001 resolve/validate/_start 异常兜底
+    except Exception as e:  # noqa: BLE001 resolve/validate/start_run 异常兜底
         return JSONResponse({'started': False, 'error': str(e)})
     if not ok:
         # 拒绝响应区分「本进程已有 run」与「游戏窗口被他进程占用」,方便归因。

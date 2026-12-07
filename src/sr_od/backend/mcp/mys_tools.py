@@ -93,8 +93,8 @@ def _envelope(status: str, message: str | None = None, data: object = None) -> d
 class MysAccessController:
     """米游社账号访问控制器：装配链持有者 + 验证循环状态机。
 
-    模块级单例由 ``_get_controller`` 持有（进程级生命周期）；测试直接构造并
-    注入假 http_send 与假 verifier 工厂（零真实副作用）。
+    每个账号实例各一个控制器，由 ``_get_controller`` 按需装配并持有（进程级
+    生命周期）；测试直接构造并注入假 http_send 与假 verifier 工厂（零真实副作用）。
     """
 
     def __init__(
@@ -150,7 +150,12 @@ class MysAccessController:
 
     # ---- 三工具业务入口（返回统一信封，不抛业务异常）----
 
-    def login(self, username: str, password: str) -> dict:
+    def login(
+        self,
+        username: str | None,
+        password: str | None,
+        credential_fallback: Callable[[], tuple[str, str]] | None = None,
+    ) -> dict:
         """登录入口（状态机 idle 分支 + awaiting 复用分支）。
 
         已登录判定（契约定死）：会话存在且 cookies 非空且未标记
@@ -158,6 +163,14 @@ class MysAccessController:
         判定走正常登录（成功后 ``save_session_full`` 整体覆盖，标记随覆盖
         消失）。awaiting_ticket 期新账密即收即弃，复用现存验证信封。
         登录失败（-3208/-3235/其它）不清任何落盘文件。
+
+        Args:
+            username/password: 显式账密；任一缺省时在真正发起登录前经
+                ``credential_fallback`` 补齐——补齐放在 awaiting / 已登录
+                分支之后，验证等待期的二次调用不读配置也不会被拦。
+            credential_fallback: 账密缺省来源（工具层注入：读当前激活实例
+                游戏账号配置），返回 (account, password) 原始值（可为空串）；
+                None = 无来源。补齐后仍缺任一 → ``error``。
         """
         with self._lock:
             if self._last_error is not None:
@@ -171,6 +184,18 @@ class MysAccessController:
                 )
             if self._is_logged_in():
                 return _envelope('already_logged_in', '已存在有效登录会话，无需重复登录')
+            if (username is None or password is None) and credential_fallback is not None:
+                fallback_account, fallback_password = credential_fallback()
+                if username is None:
+                    username = fallback_account
+                if password is None:
+                    password = fallback_password
+            if not username or not password:
+                return _envelope(
+                    'error',
+                    '缺少账号或密码：未显式传入且配置里没有可用的账密；'
+                    '先在游戏账号设置里填写，或调用时直接传 username/password',
+                )
             try:
                 result = self._client.login(username, password)
             except MysApiError as e:
@@ -330,9 +355,11 @@ class MysAccessController:
             verifier.close()
 
 
-# ---- 模块级单例装配（运行入口；测试不经过此路径）----
+# ---- 控制器装配（按账号实例各一份；运行入口，测试不经过此路径）----
 
-_controller: MysAccessController | None = None
+#: 账号实例下标 → 该实例的控制器。键是账号实例下标（下标 N 对应配置目录
+#: ``config/0N``，即 ``SrContext.current_instance_idx``），调用时现读。
+_controllers: dict[int, MysAccessController] = {}
 _controller_build_lock = threading.Lock()
 
 
@@ -354,29 +381,39 @@ def resolve_instance_mys_dir(instance_idx: int) -> Path:
     return Path(os_utils.get_path_under_work_dir('config', f'{instance_idx:02d}', 'mys'))
 
 
-def _get_controller(backend: SrBackendContext) -> MysAccessController:
-    """取模块级单例（进程级生命周期），首次工具调用时装配。
+def _game_account_credentials(backend: SrBackendContext) -> tuple[str, str]:
+    """读当前激活实例游戏账号配置的账密（``MysAccessController.login`` 的
+    缺省来源）。返回原始值，可能为空串（B 服实例不存米哈游密码）；
+    判空与报错由控制器统一处理。调用前提：``_get_controller`` 已对齐，
+    实例级配置已刷新。"""
+    game_account = backend.ctx.game_account_config
+    return game_account.account, game_account.password
 
-    - 实例目录按首次调用时刻的当前实例解析（``backend.ctx.current_instance_idx``
-      ——SrContext 现有 API，实例目录 = 当前实例的 config 目录）；
+
+def _get_controller(backend: SrBackendContext) -> MysAccessController:
+    """取当前激活账号实例的控制器，该实例第一次被调用时装配。
+
+    - 先对齐（``backend.align_active_instance``）：米游社工具作用于当前激活实例，
+      实例目录 = 对齐后当前实例的 config 目录；
+    - 每个账号实例各一个控制器，由 ``_controllers`` 持有（进程级生命周期），
+      会话目录随实例下标走；各实例的登录流程互不影响；
     - requests 真实实装（``RequestsHttpSend``）与 webbrowser 打开回调在此传入
       （运行入口职责）；
     - 注册期（create_mcp_server）不构建：既不让注册路径触碰文件系统，也让
       backend 为测试替身时零副作用。
-
-    进程内实例切换不重建单例（会话目录锚定首次调用时的实例）——当前 MCP
-    server 的实例切换随 server 重启生效（backend._refresh_runtime_config 的
-    切实例路径以运行场景为主），如后续要求热切实例需在此重建，属迭代外。
     """
-    global _controller
+    backend.align_active_instance()
+    instance_idx = backend.ctx.current_instance_idx
     with _controller_build_lock:
-        if _controller is None:
-            _controller = MysAccessController(
-                session_dir=resolve_instance_mys_dir(backend.ctx.current_instance_idx),
+        controller = _controllers.get(instance_idx)
+        if controller is None:
+            controller = MysAccessController(
+                session_dir=resolve_instance_mys_dir(instance_idx),
                 http_send=RequestsHttpSend(),
                 verifier_factory=_default_verifier_factory,
             )
-        return _controller
+            _controllers[instance_idx] = controller
+        return controller
 
 
 def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
@@ -388,12 +425,14 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
 
     @mcp.tool(annotations=ToolAnnotations(title="登录米游社"))
     def mys_login(
-        username: Annotated[str, Field(description="米游社账号（手机号或邮箱）")],
-        password: Annotated[str, Field(description="米游社账号密码；仅在本调用内存中使用，不落盘、不写日志")],
+        username: Annotated[str | None, Field(description="米游社账号（手机号或邮箱）；缺省时读当前激活实例游戏账号配置里保存的账号")] = None,
+        password: Annotated[str | None, Field(description="米游社账号密码；缺省时读配置里保存的密码。仅显式传入时会进入大模型上下文，不落盘、不写日志")] = None,
     ) -> dict:
-        """登录米游社账号（国服）。⚠️ 知情说明：需要在参数中提供账号与密码——密码会作为工具参数传入大模型上下文，存在泄露风险，是否继续由使用者自行决定。成功后仅落盘 cookie 会话（config/当前实例/mys/session.json），密码不落盘。
+        """登录米游社账号（国服）。账号密码可以都不传：默认使用当前激活实例的游戏账号配置（config/<实例>/game_account.yml 的 account/password）登录——密码不进入大模型上下文；配置里没填全时返回 error（B 服实例的游戏配置不存米哈游密码，只能显式传参）。也可以显式传入 username/password —— ⚠️ 知情说明：显式传入的密码会作为工具参数传入大模型上下文，存在泄露风险，是否继续由使用者自行决定。成功后仅落盘 cookie 会话（config/当前激活实例/mys/session.json），密码不落盘。
 
-        验证等待期间重复调用本工具：不会重复登录，返回现存验证页地址。
+        作用于当前激活实例；换账号用 switch_instance。多账号：先切到目标账号实例再登录，
+        各账号实例的登录流程互相独立。验证等待期间重复调用本工具：不会重复登录，
+        返回现存验证页地址。
 
         Returns:
             统一信封 ``{"status","message","data"}``：
@@ -403,10 +442,16 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
             - ``verification_required``：触发人机验证，``data.url`` 为本机
               验证页地址，在浏览器完成解题后自动继续，重复验证最多 3 次，
               完成后用 mys_get_characters 验证登录结果；
-            - ``error``：登录失败（密码错误过多/账号风控/其它），本机落盘
-              数据不受影响。
+            - ``error``：登录失败（密码错误过多/账号风控/配置里没填全账密/其它），
+              本机落盘数据不受影响。
         """
-        return _get_controller(backend).login(username, password)
+        controller = _get_controller(backend)  # 先对齐（切实例并刷新实例级配置），账密缺省来源在其后读取才指向激活实例
+        needs_fallback = username is None or password is None
+        return controller.login(
+            username,
+            password,
+            credential_fallback=(lambda: _game_account_credentials(backend)) if needs_fallback else None,
+        )
 
     @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, title="登出米游社"))
     def mys_logout() -> dict:

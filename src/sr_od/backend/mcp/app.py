@@ -42,6 +42,7 @@ from sr_od.backend.mcp.config_app import (
     make_update_config_item,
 )
 from sr_od.backend.mcp.game_config_tools import register_game_config_tools
+from sr_od.backend.mcp.instance_app import make_list_instances, make_switch_instance
 from sr_od.backend.mcp.light_cone_tools import register_light_cone_tools
 from sr_od.backend.mcp.markdown_render import render_screen_detail
 from sr_od.backend.mcp.modes import DEV_ONLY_TOOLS, MCP_MODE_DEV, MCP_MODE_PLAYER
@@ -94,6 +95,7 @@ def make_open_game(backend: SrBackendContext) -> Callable:
         block: Annotated[bool, Field(description="True=阻塞到完成;False=立刻返回,用 get_run_status 查进度")] = True,
     ) -> RunStartOut | RunFinishOut:
         """打开游戏(可选自动登录)。长耗时,需交互式桌面。操作类(会启动游戏进程,可能登录)。
+        以当前激活实例运行;换账号用 switch_instance。
 
         单跑道:已有运行时受理被拒(RunStartRefusedError,可先 stop_run 再重试)。
         """
@@ -426,8 +428,10 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
     mcp.tool(annotations=ToolAnnotations(title="原位更新配置列表项"))(make_update_config_item(backend))
     mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="描述配置结构"))(make_describe_config(backend))
     mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="列出可改配置"))(make_list_app_configs(backend))
-    # 米游社账号五工具（登录/登出/角色列表/名册明细/遗器词条评估；控制器单例在
-    # 首次调用时装配，注册期不构建——backend 为测试替身时零副作用）
+    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="列出账号实例"))(make_list_instances(backend))
+    mcp.tool(annotations=ToolAnnotations(title="切换账号实例"))(make_switch_instance(backend))
+    # 米游社账号五工具（登录/登出/角色列表/名册明细/遗器词条评估；控制器按账号
+    # 实例各一份、首次调用时装配，注册期不构建——backend 为测试替身时零副作用）
     register_mys_tools(mcp, backend)
     register_character_tools(mcp, backend)
     register_cw_lookup_tools(mcp, backend)  # 货币战争静态查询(角色/羁绊/装备;玩家面,backend 参数不消费)

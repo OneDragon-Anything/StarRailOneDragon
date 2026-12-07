@@ -23,19 +23,19 @@
 
 ## MCP 工具（register_mys_tools，`backend/mcp/mys_tools.py`）
 
-`MysAccessController`（模块级单例，进程级）：装配 SessionStore/DeviceIdentity/MysClient/AigisVerifier（requests 与 webbrowser 真实实装由控制器=运行入口传入）；状态机 `idle`/`awaiting_ticket`；验证循环上限 3（client 单轮，循环在控制器）；并发语义：awaiting 期二次 login 复用 URL 且新账密即弃、awaiting 期数据请求不裸打、awaiting 期登出取消验证且迟到票据丢弃、票据 payload.session_id 与当前挑战再比对一道。
+`MysAccessController`（按账号实例各一份，不再进程级单例）：装配 SessionStore/DeviceIdentity/MysClient/AigisVerifier（requests 与 webbrowser 真实实装由控制器=运行入口传入）；米游社工具调用前先对齐当前激活实例，再按当前实例取控制器；状态机 `idle`/`awaiting_ticket`；验证循环上限 3（client 单轮，循环在控制器）；并发语义（按账号实例划分，各实例的登录流程互相独立——一个实例在等人机验证时可以切换到别的实例登录）：awaiting 期二次 login 复用 URL 且新账密即弃、awaiting 期数据请求不裸打、awaiting 期登出取消验证且迟到票据丢弃、票据 payload.session_id 与当前挑战再比对一道。
 
 | MCP tool | 行为 | 返回（统一信封 `{status, message, data}`） |
 |---|---|---|
-| `mys_login(username, password)` | 密码登录；验证触发时起本地验证页并返回 URL（后台续跑，循环≤3） | `success` / `already_logged_in` / `verification_required`（含 URL）/ `error`（-3208 密码过多、-3235 账号风险等即停） |
+| `mys_login(username?, password?)` | 密码登录；账密缺省时经注入来源读当前激活实例 `game_account.yml` 的 account/password（B 服实例不存米哈游密码，只能显式传参），补齐后仍缺 → `error`；验证触发时起本地验证页并返回 URL（后台续跑，循环≤3） | `success` / `already_logged_in` / `verification_required`（含 URL）/ `error`（配置缺账密、-3208 密码过多、-3235 账号风险等即停） |
 | `mys_logout()` | 清 session.json 与 role.json、留 device.json；幂等；awaiting 期调用取消验证 | `success` |
 | `mys_get_characters()` | 过期短路 → 角色发现 → index → 冻结字段集映射 | `success` + 角色数组（含 element_cn/base_type_cn 中文名）／`session_expired`／`error`（1034 → 专属文案） |
 | `mys_get_roster_detail()` | 过期短路 → 角色发现 → avatar/info(need_wiki=true) → 全量明细映射 | `success` + 全角色明细数组（遗器六件套词条含套装名/位面饰品/星魂/行迹/属性面板/已激活套装效果，均中文名）／`session_expired`／`error` |
 | `mys_evaluate_relic_substats(criteria, roster_data?)` | 纯计算（`relic_eval_tools.evaluate()`，零 IO；roster_data 缺省经 get_characters_detail 自拉，非 success 信封原样透传） | `success` + results（每角色 total_rolls/effective_hits/hit_ratio/hits_by_stat/wasted_rolls_by_stat/main_stat_check/threshold_report/weakest_piece/warnings/verdict）+ not_found + team_summary／`session_expired`/`verification_required`（仅自拉路径透传）／`error`（criteria 空或重名、roster_data 结构非法、1034 透传）。口径由调用方提供（取自 sr-od-game-coach 角色档「有效口径」行），工具不内置默认口径 |
 
-- ⚠️ `mys_login` 描述含知情声明：密码会作为工具参数传入大模型上下文，由使用者自行决定（框架层不记录工具入参，实测 mcp 1.28.1 源码）
+- ⚠️ `mys_login` 描述含知情声明：仅显式传入的密码会作为工具参数进入大模型上下文，由使用者自行决定；账密缺省走配置（当前激活实例 `game_account.yml`），密码不进大模型上下文（框架层不记录工具入参，实测 mcp 1.28.1 源码）
 - **会话失效不清任何本机数据**：只写 expired 标记 + 提醒重登；数据接口触发 1034 时返回专属错误（验证链后续迭代实现）
-- 会话目录：`config/<实例>/mys/`（session.json/role.json/device.json，gitignore 内）；**会话备份恢复规程 = 先停 MCP server 再离线恢复文件**（进程内滚动写会覆盖恢复文件，实测教训）
+- 会话目录随实例下标走：`config/<实例>/mys/`（session.json/role.json/device.json，gitignore 内）；**会话备份恢复规程 = 先停 MCP server 再离线恢复文件**（进程内滚动写会话会覆盖恢复文件，实测教训）
 
 ## 相关文档
 

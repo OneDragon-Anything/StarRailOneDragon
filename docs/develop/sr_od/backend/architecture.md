@@ -31,6 +31,8 @@ src/sr_od/backend/
     app.py               # create_mcp_server(按运行模式过滤工具面) + 基础 game tools
     modes.py             # 运行模式常量 + 开发专属工具名单 DEV_ONLY_TOOLS(单一源)
     service_app.py       # list_applications / run_one_dragon / run_standalone_app / list_operations / describe_operation / run_operation
+    instance_app.py      # list_instances / switch_instance（账号实例口径，见「账号实例口径」一节）
+    mys_tools.py         # 米游社账号数据工具（登录会话按账号实例各存各的）
     prompts.py           # MCP prompt 案例与注册
   http/
     routes.py            # register_http_routes + 基础 /game/* handler
@@ -48,21 +50,51 @@ src/one_dragon/base/screen/
 
 ## SrBackendContext
 
-`SrBackendContext` 持有一个 `SrContext`，由服务入口注入。所有对外方法在进入业务逻辑前先检查 `ctx.ready_for_application`。
+`SrBackendContext` 持有一个 `SrContext`，由服务入口注入。除运行槽委托入口（`start_run` / `query_status` / `stop`）、账号实例方法（`align_active_instance` / `list_instances` / `switch_instance`，只读写配置文件与进程内下标，不需要游戏或模型在线）、运行受理被拒时的文案装配（`run_refusal_response` / `run_refusal_error`，只读运行状态）与生命周期方法（`start` / `shutdown`）外，对外方法在进入业务逻辑前先检查 `ctx.ready_for_application`，账号相关方法就绪校验之后再做实例对齐（见「账号实例口径」一节）。
 
 | 方法 | 作用 | 返回 |
 |---|---|---|
 | `check_window()` | 查询游戏窗口状态 | `WindowStatus` |
 | `analyze()` | 截图（实时模式缺省先把鼠标光标停到停放点）+ 画面匹配 + 全图文字识别 + 精准命中调该画面的观察器（没登记观察器的画面调额外识别器） | `AnalyzeScreenResult`（含 `extras`、`extras_doc`、`state_sync`） |
-| `start_run(source, op_factory, display_name=None)` | 启动 operation（op 路径，供 `open_game` / `run_operation` 经适配器调用） | `(ok, future)` |
-| `run_one_dragon(source)` | 按当前配置启动完整一条龙（app 路径） | `(ok, future)` |
-| `run_standalone_app(source, app_id=None)` | 启动独立应用（app 路径） | `(ok, future)` |
-| `list_applications()` | 列出当前实例可运行应用和独立应用选择状态（只读，不刷新配置） | `ApplicationListResult` |
+| `start_run(source, op_factory, display_name=None)` | 启动 operation（op 路径，供 `open_game` / `run_operation` 经适配器调用）；提交前先对齐当前激活实例（不做就绪校验） | `(ok, future)` |
+| `run_one_dragon(source)` | 按当前激活实例的配置启动完整一条龙（app 路径；就绪校验后先对齐再提交） | `(ok, future)` |
+| `run_standalone_app(source, app_id=None)` | 启动独立应用（app 路径）；不传应用编号时用当前激活实例里选中的独立应用（先对齐再读） | `(ok, future)` |
+| `list_applications()` | 列出当前激活实例可运行应用和独立应用选择状态（只读；入口先对齐，不做运行前的全量刷新） | `ApplicationListResult` |
+| `list_instances()` | 列全部账号实例（下标 / 名称 / 是否启用）与服务进程当前作用的实例下标 | `InstanceListResult` |
+| `switch_instance(instance_idx)` | 切换当前激活实例（运行槽锁内先对齐再切；目标已是启用实例时不写盘）；有运行时拒绝 | `InstanceInfo`；被拒 raise `InstanceSwitchError`，下标不存在 raise `ValueError` |
+| `align_active_instance()` | 对齐：把服务进程当前作用的实例同步成当前激活实例（有运行时跳过） | 无（`None`） |
 | `query_status()` | 查询当前或最近一次运行状态（单槽，直接委托） | `RunStatusResult` |
 | `stop()` | 发出停止信号（单槽） | `dict` |
 | `close_game()` | 发关闭窗口信号，不走运行槽 | `str` |
 
-> 自定义 operation 运行入口（`list_operations` / `describe_operation` / `run_operation`）不经过 `SrBackendContext` 方法，而是由 MCP / HTTP 适配器直接调用 `operation_registry`（扫描 / 解析 / 校验）+ `run_slot._start`（op 路径），详见 [mcp.md](mcp.md) / [http.md](http.md)。
+> 自定义 operation 运行入口（`list_operations` / `describe_operation` / `run_operation` / `describe_operation_flow`）不经过 `SrBackendContext` 方法，而是由 MCP / HTTP 适配器直接调用 `operation_registry`（扫描 / 解析 / 校验）+ 经收敛层的 `start_run` 提交（op 路径），详见 [http.md](http.md)。
+
+## 账号实例口径
+
+账号实例是一个游戏账号对应的一份配置目录，下标 N 对应 `config/0N`；配置文件里标了「启用」的实例是**当前激活实例**。结果取决于账号实例的工具——配置七件、运行一条龙 / 独立应用 / 单个操作 / 打开游戏、米游社五件、列应用——遵守三条规则：
+
+1. **当前激活实例是唯一依据**。服务进程每次处理账号相关工具的调用前，先把自己切到当前激活实例，这个动作叫**对齐**。实例没变时，对齐只重建全局配置对象，不动任何缓存；实例变了时，重载实例级配置，操作组件跟着换找窗口用的标题、按新账号的配置切换输入方式（`SrContext.on_switch_instance` → 重连控制器）。
+2. **有运行时实例不变**。运行槽里有运行在跑时，对齐直接跳过（继续用在跑的那个实例）；主动切换实例被拒。一条龙连跑多个账号时由框架自己切换，后端不介入。
+3. **工具不接账号参数**。账号相关工具一律作用于服务进程当前作用的实例（对齐之后就是当前激活实例；运行中不追），不提供「指定账号」的参数；要换账号，先切换实例。
+
+收敛层三个方法：`align_active_instance()` 对齐（不写盘；不发事件总线上的实例切换事件——框架的 `switch_instance` 既调切换回调也在事件总线发事件，对齐只调回调）、`list_instances()` 列全部实例与服务进程当前作用的实例下标、`switch_instance(instance_idx)` 切换（运行槽锁内先对齐再切；判据是「目标是否已启用」而非「是否等于进程内当前下标」，目标没有启用标记时才调框架函数写回；目标已是启用实例时不写盘）。对齐与切换的「判运行槽忙 + 执行」经 `run_if_idle` 原语在锁内原子完成，与运行受理互斥。
+
+对齐入口（除 `start_run` 外都是就绪校验之后对齐）：
+
+| 入口 | 在哪一层对齐 |
+|---|---|
+| 配置七件里的六件（`list_app_configs` 不对齐） | 适配器：工具函数入口（过渡做法——读写与校验仍在适配器） |
+| 运行一条龙、运行独立应用 | 收敛层：方法入口（先对齐再读「选中的独立应用」） |
+| 运行单个操作、打开游戏 | 收敛层：`start_run` 入口（提交前对齐，不做就绪校验） |
+| 列应用 | 收敛层：方法入口 |
+| 米游社五件 | 适配器：取控制器之前 |
+
+> 网页端的列应用处理器经线程池调后端方法；三个运行端点在处理线程上直接调，对齐随调用发生。
+
+两项随口径定下的处理：
+
+- **只读标注保留**：触发对齐的只读工具在账号变化那一次会改变操作组件的窗口目标和输入方式，只读标注仍保留——这只是让服务进程追上用户已经在界面上做过的切换，切换动作是用户发起的，工具自己不写文件、不操作游戏。
+- **界面保存会盖掉启用标记**：服务进程切了账号之后、界面重新打开之前，在界面上改账号列表或运行设置会把旧的启用标记写回。切账号工具的说明写明这段期间不要在界面上改这些设置；治本要动公共界面包，另立项。
 
 ## 运行槽
 
@@ -77,7 +109,8 @@ src/one_dragon/base/screen/
 - **字段**（单一事实源）：`source`、`op_id`（app 路径=app_id、op 路径=`package.path.ClassName` 或类名）、`run_type`（`APPLICATION` / `OPERATION`）、`app`（展示名，`_run` 内固化）、`started_at` / `finished_at`、`terminal_state`、`last_status`、`failed_node`、`current_op`（op 路径回填，app 路径为 `None`）。
 - **终态固化**：`_run` 用顶层 try/except/finally 包裹，任何路径（含 `refresh_config` / `run_application` 抛异常）都固化 `terminal_state`，避免卡 `RUNNING`。
 - **进度读取**统一：`_query_status` 在运行态读 `progress = current_op or run_context.current_application`（Application 也是 Operation，都有 `_current_node` / `node_retry_times`）；终态读固化的 `terminal_state`。
-- **配置刷新**：app 路径把 `_refresh_runtime_config` 作为 `refresh_config` 钩子注入 `_run`（槽线程内、`_start` 已赢锁后、`run_application` 前执行）——拒绝路径不进 `_run`，因此不刷新，修原跨方法刷新竞态；`current_instance_idx` 在刷新后重读（可能切实例）。`list_applications` 是只读路径，**不**刷新配置。
+- **空闲时执行**：`run_if_idle(fn)` 在锁内判忙后执行 `fn`，忙时返回 `False` 不执行——账号对齐与切换的「判忙 + 执行」用它原子完成，与运行受理互斥（见「账号实例口径」一节）。
+- **配置刷新**：app 路径把 `_refresh_runtime_config` 作为 `refresh_config` 钩子注入 `_run`（槽线程内、`_start` 已赢锁后、`run_application` 前执行）——拒绝路径不进 `_run`，因此不刷新，修原跨方法刷新竞态；`_refresh_runtime_config` 与账号对齐共用内核，启用实例没变时也重载实例级配置（界面上改过的实例级配置在运行前生效），变了时先同步实例再刷新；`current_instance_idx` 在刷新后重读（可能切实例）。`list_applications` 等只读入口在方法入口对齐，不做运行前的全量刷新。
 - **stop**：`_stop` 对未完成运行调 `run_context.stop_running()` 发信号；停机中断一次性标志位置位后，controller 层停机守卫在**任何游戏输入动作前**抛 `StopRunInterrupted` 穿透执行链——信号到实际退出间不再有游戏输入落地（完结/遥测等只读收尾仍有短暂过渡期，期间 `_query_status` 仍报 `running`，`RunState` 无 `STOPPING` 态，沿用现状）。手动输入端点（`click_game` 等四个输入族）经 `stop_guard_exemption()` **本地豁免**放行（显式外部接管；豁免按线程隔离、不清一次性标志位——旧「消费标志位」语义已退役）。
 
 `SrBackendContext.query_status()` 和 `SrBackendContext.stop()` 各自塌缩为一次 `run_slot._query_status()` / `_stop()`，不再跨槽仲裁。
@@ -92,7 +125,7 @@ src/one_dragon/base/screen/
 - `coerce_params(cls, args)`：实例化前把 `@dataclass`+`from_dict` 参数的 dict 值用 `from_dict` 反序列化为实例;`run_operation` 构造 op 前调用,使这类参数可经 JSON dict 传入(货币战争的动作 op 都是这个形态)。联合类型(多个数据类分支)的参数,字典须带 `__type__` 键写明参数类名(例:`{'__type__': 'CwActionPickInvestEnvParam', 'slot': 1}`),没带、或名字不在分支里就报错并列出可选类名;单分支的 `Optional` 不用带。
 - `describe_operation(ctx, op_id)`：纯反射返回单个 op 的参数 schema(每个参数标 `json_serializable` + `coercible`——后者表示 `@dataclass`+`from_dict` 可从 dict 反序列化;整体 `debuggable` = 必填参数都可传入)。
 
-`run_operation` 在适配器侧组合上述能力：`resolve_op_class` + `validate_args` 先校验，通过后把 `cls` + `args` 烤进闭包 `op_factory = lambda ctx: cls(ctx, **args)`，提交 `run_slot._start`（op 路径，`display_name=op_id`）。槽只认统一签名 `op_factory(ctx) → Operation`，对 `open_game` 与自定义 op 一视同仁。
+`run_operation` 在适配器侧组合上述能力：`resolve_op_class` + `validate_args` 先校验，通过后把 `cls` + `args` 烤进闭包 `op_factory = lambda ctx: cls(ctx, **args)`，经收敛层的 `start_run` 提交（op 路径，`display_name=op_id`）。槽只认统一签名 `op_factory(ctx) → Operation`，对 `open_game` 与自定义 op 一视同仁。
 
 ## 画面观察器（per-screen observer）
 
@@ -184,20 +217,19 @@ src/one_dragon/base/screen/
 
 MCP 与 HTTP 只做传输适配：
 
-- MCP 基础工具在 `mcp/app.py`，应用运行 + 自定义 op 工具在 `mcp/service_app.py`，prompt 在 `mcp/prompts.py`。
+- MCP 基础工具在 `mcp/app.py`，应用运行 + 自定义 op 工具在 `mcp/service_app.py`，账号实例工具在 `mcp/instance_app.py`，prompt 在 `mcp/prompts.py`。
 - HTTP 基础端点在 `http/routes.py`，应用运行 + 自定义 op 和 `/health` 在 `http/service_routes.py`。
-- 应用运行类 tool / 端点只调 `SrBackendContext` 公开方法；自定义 op 类 tool / 端点额外经 `operation_registry` 校验后调 `run_slot._start`（op 路径）。
+- 应用运行类 tool / 端点只调 `SrBackendContext` 公开方法；自定义 op 类 tool / 端点额外经 `operation_registry` 校验后经 `start_run` 提交（op 路径）。
 
 ## 进程模型
 
 - `entry/server.py` 是 headless server 入口，会创建独立 `SrContext`。
 - GUI 主程序仍是另一个入口；「开发工具 -> MCP 服务」页面启动的是本机 server 子进程。
-- 当前只保证同一 backend 进程内的运行互斥；GUI 主进程与外置 server 子进程之间不做跨进程互斥。
+- 当前只保证同一 server 进程内的运行互斥；GUI 主进程与外置 server 子进程之间不做跨进程互斥。
 
 ## 路线图（尚未实现）
 
 - 事件推送：WebSocket / SSE 或 MCP notifications。
-- 多实例：`list_instances` / `switch_instance`。
 - 更多 game 感知与交互 tool。
 - 更完整的 AI 操作范式。
 

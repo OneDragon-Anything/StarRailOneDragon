@@ -53,6 +53,8 @@ from sr_od.backend.schemas import (
     AreaMutationResult,
     GotoScreenResult,
     InputTextResult,
+    InstanceInfo,
+    InstanceListResult,
     OcrText,
     RecordScreenResult,
     RunStatusResult,
@@ -115,6 +117,14 @@ class RunStartRefusedError(Exception):
     """
 
     pass
+
+
+class InstanceSwitchError(Exception):
+    """切换账号实例被拒(运行槽已有运行在进行中)。
+
+    运行中实例不变:调用方先 get_run_status 查现状,必要时 stop_run 后再切换。
+    走异常通道(仅 MCP 通道,HTTP 无账号端点)。
+    """
 
 
 def _screen_not_found_error(screen_loader: object, screen_name: str, original: Exception) -> ScreenInfoError:
@@ -203,6 +213,18 @@ class RunSlot:
         """当前槽是否有可查询的历史运行。"""
         with self._lock:
             return self.started_at is not None
+
+    def run_if_idle(self, fn: Callable[[], None]) -> bool:
+        """槽空闲时在锁内执行 ``fn`` 并返回 True;有未完成的运行时不执行,返回 False。
+
+        判忙条件与 ``_start`` 的受理检查相同,且共用同一把锁:``fn`` 执行期间不会有运行
+        被提交,与运行受理互斥。需要返回值的调用方在闭包里带出。
+        """
+        with self._lock:
+            if self.future is not None and not self.future.done():
+                return False
+            fn()
+            return True
 
     def _start(
         self,
@@ -625,7 +647,12 @@ class SrBackendContext:
         - 生命周期方法（``start``/``shutdown``）通过 ``asyncio.to_thread``
           在线程池中调用 ``SrContext`` 的同步初始化/清理逻辑，避免阻塞事件循环。
         - ``ctx`` 属性仅供同进程内部使用，不应通过适配器对外暴露原始 context。
-        - 任何 game 切片方法在执行前应先调用 ``_ensure_ready`` 校验。
+        - 不做就绪校验的方法有三类，其余对外方法在进入业务逻辑前先调用 ``_ensure_ready`` 校验：
+          运行槽委托入口（``start_run`` / ``query_status`` / ``stop``）；账号实例方法
+          （``align_active_instance`` / ``list_instances`` / ``switch_instance``，只读写配置文件
+          和进程内的账号下标，不需要游戏在线）；运行受理被拒时的文案装配
+          （``run_refusal_response`` / ``run_refusal_error``，只读运行状态）与生命周期方法
+          （``start`` / ``shutdown``）。
     """
 
     def __init__(self, ctx: SrContext) -> None:
@@ -682,23 +709,59 @@ class SrBackendContext:
         finally:
             self._screen_write_lock.release()
 
+    def _reload_global_config(self) -> int | None:
+        """重建全局配置对象 ``one_dragon_config``（丢弃缓存、从 YAML 重新读取）。
+
+        Returns:
+            配置文件里标了启用的账号实例下标；没有启用实例时返回 None。
+        """
+        # one_dragon_config 是 cached_property；删除缓存后会从 YAML 重新构造。
+        if 'one_dragon_config' in self._ctx.__dict__:
+            del self._ctx.__dict__['one_dragon_config']
+        active_instance = self._ctx.one_dragon_config.current_active_instance
+        return getattr(active_instance, 'idx', None)
+
+    def _apply_instance(self, instance_idx: int) -> None:
+        """把服务进程的当前实例同步成 ``instance_idx``（只改进程内状态）。
+
+        不写配置文件、不派发实例切换事件：本方法只用于「跟上配置文件里已经发生的变化」，
+        写回是多余的写盘；服务进程内没有实例切换事件的监听者。实例变化时框架的
+        ``on_switch_instance`` 会让操作组件换找窗口用的标题、按新账号的配置切换输入方式。
+        """
+        self._ctx.current_instance_idx = instance_idx
+        self._ctx.reload_instance_config()
+        self._ctx.on_switch_instance()
+
+    def _align_active_instance_in_memory(self) -> None:
+        """对齐的内核：配置文件里的启用实例与进程内当前实例不同时切过去，相同则什么都不动。"""
+        active_instance_idx = self._reload_global_config()
+        if isinstance(active_instance_idx, int) and active_instance_idx != self._ctx.current_instance_idx:
+            self._apply_instance(active_instance_idx)
+
+    def align_active_instance(self) -> None:
+        """账号相关入口的调用前对齐：运行槽空闲时，把服务进程的当前实例同步成
+        配置文件里标了启用的账号实例（当前激活实例）。
+
+        有运行时不执行（运行中实例不变）。实例没变时只重建全局配置对象，不动任何缓存；
+        实例变了时由 ``_apply_instance`` 同步进程内状态。不做就绪校验：对齐只读配置文件、
+        更新进程内下标，不需要游戏或模型在线。
+        """
+        self.run_slot.run_if_idle(self._align_active_instance_in_memory)
+
     def _refresh_runtime_config(self) -> None:
         """刷新外部 GUI 可能已经写入 YAML 的运行配置。
 
         MCP server 是独立进程，GUI 修改配置后不会自动更新本进程内的
         ``YamlConfig`` / ``ApplicationFactory`` 缓存。运行前刷新一次，可减少
         独立应用选择、体力计划、自动战斗配置等与 GUI 设置不一致的问题。
+
+        实例对齐段与 ``align_active_instance`` 共用内核；这里实例没变时也重载实例配置，
+        让 GUI 改过的账号级配置在运行前生效。
         """
-        # one_dragon_config 是 cached_property；删除缓存后会从 YAML 重新构造。
-        if 'one_dragon_config' in self._ctx.__dict__:
-            del self._ctx.__dict__['one_dragon_config']
-        active_instance = self._ctx.one_dragon_config.current_active_instance
-        active_instance_idx = getattr(active_instance, 'idx', None)
+        active_instance_idx = self._reload_global_config()
         if isinstance(active_instance_idx, int) and active_instance_idx != self._ctx.current_instance_idx:
             # GUI 改了当前启用实例时，server 进程要同步切到同一个实例再运行。
-            self._ctx.current_instance_idx = active_instance_idx
-            self._ctx.reload_instance_config()
-            self._ctx.on_switch_instance()
+            self._apply_instance(active_instance_idx)
         else:
             self._ctx.reload_instance_config()
         # 应用配置和运行记录在工厂里有缓存；运行前清掉，下一次读取会落到最新 YAML。
@@ -1609,6 +1672,7 @@ class SrBackendContext:
         单跑道委托 ``run_slot._start``(op 路径):已有运行在进行时返回 ``ok=False``，
         适配器据此返回并发拒绝；其余由 RunSlot 在后台线程内执行 operation。
         单跑道互斥由 ``run_slot._start`` 锁内 check-then-submit 原子保证。
+        提交前先对齐当前激活实例(账号相关入口的调用前对齐,见 ``align_active_instance``)。
 
         Args:
             source: 触发方标识，如 ``"mcp"``/``"http"``。
@@ -1619,16 +1683,23 @@ class SrBackendContext:
             ``(ok, future)``：``ok=False`` 表示已有运行在进行(``future=None``)；
             ``ok=True`` 表示已启动，``future`` 可供阻塞 await 取结果。
         """
+        self.align_active_instance()
         return self.run_slot._start(source, op_factory=op_factory, display_name=display_name)
 
     def run_one_dragon(self, source: str) -> tuple[bool, Future | None]:
         """按当前一条龙配置启动完整一条龙运行(app 路径,经 ``_start_app``)。"""
         self._ensure_ready()
+        self.align_active_instance()
         return self._start_app(source, application_const.ONE_DRAGON_APP_ID, application_const.DEFAULT_GROUP_ID)
 
     def run_standalone_app(self, source: str, app_id: str | None = None) -> tuple[bool, Future | None]:
-        """启动独立应用；app_id 为空时使用 GUI 当前选中的独立应用(app 路径,经 ``_start_app``)。"""
+        """启动独立应用；app_id 为空时使用当前激活实例里选中的独立应用(app 路径,经 ``_start_app``)。
+
+        受理之前先对齐:不传 app_id 时要读「选中的独立应用」,读之前必须已经切到当前激活实例
+        (运行前的刷新钩子要到运行被受理之后才执行,只靠它会读到旧账号的选中项)。
+        """
         self._ensure_ready()
+        self.align_active_instance()
         target_app_id = app_id or self._ctx.standalone_app_config.active_app_id
         if not target_app_id:
             raise BackendNotReadyError('未选择独立应用')
@@ -1656,8 +1727,12 @@ class SrBackendContext:
         )
 
     def list_applications(self) -> ApplicationListResult:
-        """列出当前实例可运行应用和独立应用选择状态(只读路径,不刷新配置)。"""
+        """列出当前激活实例的可运行应用和独立应用选择状态(只读)。
+
+        入口先对齐账号实例(实例变了会重载账号级配置);不做运行前的全量配置刷新。
+        """
         self._ensure_ready()
+        self.align_active_instance()
         active_standalone_app_id = self._ctx.standalone_app_config.active_app_id
         standalone_app_ids = set(self._ctx.standalone_app_config.app_list)
         group_config = self._ctx.app_group_manager.get_one_dragon_group_config(self._ctx.current_instance_idx)
@@ -1689,6 +1764,73 @@ class SrBackendContext:
             active_standalone_app_id=active_standalone_app_id,
             applications=applications,
         )
+
+    def list_instances(self) -> InstanceListResult:
+        """列出全部账号实例与服务进程当前作用的下标。
+
+        入口先对齐(有运行时跳过):有运行时读到的是进程内的实例列表,
+        ``current_instance_idx`` 是进程内当前值,可能与配置文件里标了启用的那个不同。
+        """
+        self.align_active_instance()
+        instances = [
+            InstanceInfo(idx=instance.idx, name=instance.name, active=instance.active)
+            for instance in self._ctx.one_dragon_config.instance_list
+        ]
+        return InstanceListResult(
+            current_instance_idx=self._ctx.current_instance_idx,
+            instances=instances,
+        )
+
+    def switch_instance(self, instance_idx: int) -> InstanceInfo:
+        """切换当前激活的账号实例到 ``instance_idx``。
+
+        三步在运行槽的锁内执行:先对齐(以配置文件为准确定「当前是哪个实例」);
+        目标实例的启用标记为假时调框架的 ``ctx.switch_instance`` 写回启用标记并同步
+        进程内;读出目标实例的信息。有运行时拒绝切换。
+
+        Args:
+            instance_idx: 目标账号实例下标(下标 N 对应配置目录 ``config/0N``,即
+                ``OneDragonInstance.idx``;取值来自 ``list_instances`` 的返回)。
+
+        Returns:
+            切换后的目标实例信息。
+
+        Raises:
+            ValueError: 下标对应的账号实例不存在。
+            InstanceSwitchError: 已有运行在进行中。
+        """
+        result: list[InstanceInfo] = []
+
+        def _switch() -> None:
+            self._align_active_instance_in_memory()
+            instance_list = self._ctx.one_dragon_config.instance_list
+            target = next((i for i in instance_list if i.idx == instance_idx), None)
+            if target is None:
+                available = sorted(i.idx for i in instance_list)
+                raise ValueError(f'不存在下标为 {instance_idx} 的账号实例(可用: {available})')
+            # 判据取「目标是否已启用」而非「是否等于进程内当前下标」:配置文件里没有启用实例时,
+            # 目标可以等于当前下标却没有启用标记,这时仍要调框架函数把启用标记写进去。
+            if not target.active:
+                # 框架函数会重建实例列表里的对象,切换后必须重新读目标实例的信息。
+                self._ctx.switch_instance(instance_idx)
+            result.append(self._instance_info(instance_idx))
+
+        if not self.run_slot.run_if_idle(_switch):
+            # query_status 要拿运行槽的锁,必须在 run_if_idle 之外调用(锁不可重入)。
+            raise self._instance_switch_refused_error()
+        return result[0]
+
+    def _instance_info(self, instance_idx: int) -> InstanceInfo:
+        """按账号实例下标从全局配置对象里读出一条实例信息。"""
+        instance = next(i for i in self._ctx.one_dragon_config.instance_list if i.idx == instance_idx)
+        return InstanceInfo(idx=instance.idx, name=instance.name, active=instance.active)
+
+    def _instance_switch_refused_error(self) -> InstanceSwitchError:
+        """切账号被拒(运行槽已有运行)时的异常,文案带运行来源与下一步提示。"""
+        st = self.query_status()
+        return InstanceSwitchError(
+            f'已有运行在进行中，账号实例保持不变(当前/最近运行来源: {st.source})；'
+            f'先 get_run_status 查状态，必要时 stop_run 后再切换')
 
     def query_status(self) -> RunStatusResult:
         """查询当前或最近一次运行状态(单槽,直接委托)。"""

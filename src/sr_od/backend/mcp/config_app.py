@@ -57,10 +57,9 @@ def make_add_config_item(backend: SrBackendContext) -> Callable:
         list_field: Annotated[str, Field(description="列表字段名(plan_list/app_list)")],
         item_dict: Annotated[dict, Field(description="列表项 dict(经 from_dict 反序列化)")],
         idx: Annotated[int | None, Field(description="插入下标(0 基):插到现有第 idx 项之前;None=尾部追加。列表有序的场景(如开拓力计划按顺序执行)用 idx 控制执行顺位")] = None,
-        instance_idx: Annotated[int | None, Field(description="实例 idx(idx N→config/0N:idx 1→config/01 账号01;None=当前实例)")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
     ) -> str:
-        """加一个数据类列表项(如 standalone_app 应用),返回新增项标识。操作类(会改配置文件)。
+        """加一个数据类列表项(如 standalone_app 应用),返回新增项标识。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
         通用入口,按 app_id 路由到该 config 的领域方法,写入前校验,不合法拒绝。
         idx 控制有序列表的插入位置(缺省尾部追加)。增删改配置前建议先调
@@ -71,7 +70,8 @@ def make_add_config_item(backend: SrBackendContext) -> Callable:
         _require_list_field(entry, list_field)
         if idx is not None and idx < 0:
             raise ConfigError(f'idx 应为非负下标(0 基),实际 {idx}')
-        config = entry.get_config(ctx, instance_idx, group_id)
+        backend.align_active_instance()
+        config = entry.get_config(ctx, group_id)
         item = entry.item_from_dict(item_dict)
         err = entry.validate_item(ctx, item)
         if err:
@@ -97,10 +97,9 @@ def make_delete_config_item(backend: SrBackendContext) -> Callable:
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
         list_field: Annotated[str, Field(description="列表字段名")],
         item_id: Annotated[str, Field(description="项标识:standalone_app/_group 用 app_id;dataclass 路由用 plan_id 或下标(见 list_app_configs 的 id_kind)")],
-        instance_idx: Annotated[int | None, Field(description="实例 idx(idx N→config/0N:idx 1→config/01 账号01;None=当前实例)")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
     ) -> str:
-        """删一个数据类列表项,返回确认文案。操作类(会改配置文件),不可逆性低(删前确认项标识)。
+        """删一个数据类列表项,返回确认文案。操作类(会改配置文件),不可逆性低(删前确认项标识)。作用于当前激活实例;换账号用 switch_instance。
 
         增删改配置前建议先调 describe_config 查字段结构;项标识的取值口径
         (id_kind)用 list_app_configs 查。
@@ -108,7 +107,8 @@ def make_delete_config_item(backend: SrBackendContext) -> Callable:
         ctx = backend.ctx
         entry = _require_entry(app_id, 'delete')
         _require_list_field(entry, list_field)
-        config = entry.get_config(ctx, instance_idx, group_id)
+        backend.align_active_instance()
+        config = entry.get_config(ctx, group_id)
         deleted = entry.delete(config, item_id)
         if not deleted:
             raise ConfigError(f'未找到 id={item_id}')
@@ -123,10 +123,9 @@ def make_update_config_item(backend: SrBackendContext) -> Callable:
         list_field: Annotated[str, Field(description="列表字段名(plan_list)")],
         item_id: Annotated[str, Field(description="项标识,按 list_app_configs 的 id_kind(如 echo_of_war 用 mission_id)")],
         item_dict: Annotated[dict, Field(description="替换后的列表项完整 dict(全字段覆盖,未传字段取默认值)")],
-        instance_idx: Annotated[int | None, Field(description="实例 idx(idx N→config/0N:idx 1→config/01 账号01;None=当前实例)")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
     ) -> str:
-        """按项标识原位更新一个数据类列表项,返回确认文案。操作类(会改配置文件)。
+        """按项标识原位更新一个数据类列表项,返回确认文案。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
         适用于「全量补齐型」列表(如历战余响计划:全部周本关卡常驻,只改次数不增删
         条目)——原位替换保持顺序,写入前校验,不合法拒绝。增删条目用
@@ -136,7 +135,8 @@ def make_update_config_item(backend: SrBackendContext) -> Callable:
         ctx = backend.ctx
         entry = _require_entry(app_id, 'update')
         _require_list_field(entry, list_field)
-        config = entry.get_config(ctx, instance_idx, group_id)
+        backend.align_active_instance()
+        config = entry.get_config(ctx, group_id)
         item = entry.item_from_dict(item_dict)
         err = entry.validate_item(ctx, item)
         if err:
@@ -153,16 +153,16 @@ def make_get_config(backend: SrBackendContext) -> Callable:
     async def get_config(
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
         key: Annotated[str | None, Field(description="字段名;None=返全 data")] = None,
-        instance_idx: Annotated[int | None, Field(description="实例 idx(idx N→config/0N:idx 1→config/01 账号01;None=当前)")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
     ) -> ConfigReadOut:
-        """读配置字段或全部 data。观察类(只读,不改任何状态)。
+        """读配置字段或全部 data。观察类(只读,不改任何状态)。作用于当前激活实例;换账号用 switch_instance。
 
         字段结构与合法值用 describe_config 查;可用配置清单用 list_app_configs。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id)
-        config = entry.get_config(ctx, instance_idx, group_id)
+        backend.align_active_instance()
+        config = entry.get_config(ctx, group_id)
         if key:
             return ConfigReadOut(value=config.data.get(key))
         return ConfigReadOut(data=dict(config.data))
@@ -175,10 +175,9 @@ def make_set_config(backend: SrBackendContext) -> Callable:
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
         key: Annotated[str, Field(description="字段名(如 active_app_id)")],
         value: Annotated[str | int | bool, Field(description="字段值")],
-        instance_idx: Annotated[int | None, Field(description="实例 idx(idx N→config/0N:idx 1→config/01 账号01;None=当前)")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
     ) -> str:
-        """写配置的简单字段(开关/下拉/输入),返回确认文案。操作类(会改配置文件)。
+        """写配置的简单字段(开关/下拉/输入),返回确认文案。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
         只读字段(运行态/身份)拒绝;写穿 ctx 缓存实例并落盘,enum 字段值不合法时
         错误附可用值列表。列表项的增/删/改用 add_config_item /
@@ -187,7 +186,8 @@ def make_set_config(backend: SrBackendContext) -> Callable:
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'set')
-        config = entry.get_config(ctx, instance_idx, group_id)
+        backend.align_active_instance()
+        config = entry.get_config(ctx, group_id)
         if hasattr(config, '_RO_FIELDS') and key in config._RO_FIELDS:
             raise ConfigError(f'{key} 是只读字段(运行态/身份),不可 set')
         if entry.field_schema and key not in entry.field_schema:
@@ -217,10 +217,9 @@ def make_describe_config(backend: SrBackendContext) -> Callable:
     async def describe_config(
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
         category: Annotated[str | None, Field(description="可选:查特定 category 的 mission_type 合法值(SR 暂无 category 路由,保留参数)")] = None,
-        instance_idx: Annotated[int | None, Field(description="实例 idx(idx N→config/0N:idx 1→config/01 账号01;None=当前)")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
     ) -> ConfigSchemaOut:
-        """描述配置结构(可改字段 / 只读字段 / 列表项结构 / 加项示例)。观察类(只读)。
+        """描述配置结构(可改字段 / 只读字段 / 列表项结构 / 加项示例)。观察类(只读)。作用于当前激活实例;换账号用 switch_instance。
 
         返回 set_fields(可改 + enum options) + ro_fields(只读) + list_fields
         (item 结构 + add_example)——据此可直接生成正确的 set/add 调用。
@@ -228,7 +227,8 @@ def make_describe_config(backend: SrBackendContext) -> Callable:
         """
         ctx = backend.ctx
         entry = _require_entry(app_id)
-        config = entry.get_config(ctx, instance_idx, group_id)
+        backend.align_active_instance()
+        config = entry.get_config(ctx, group_id)
         ro_fields: set[str] = set(getattr(config, '_RO_FIELDS', set()))
 
         # set_fields
@@ -265,9 +265,7 @@ def _inject_category_options(
 
 def make_list_app_configs(backend: SrBackendContext) -> Callable:
     """构造 ``list_app_configs`` tool(列出可改配置,首次发现入口)。"""
-    async def list_app_configs(
-        instance_idx: Annotated[int | None, Field(description="实例 idx(idx N→config/0N:idx 1→config/01 账号01;None=当前)")] = None,
-    ) -> ConfigListOut:
+    async def list_app_configs() -> ConfigListOut:
         """列出可改配置的 app_id 清单(配置路由的首次发现入口)。观察类(只读)。
 
         返回每个 config 的 app_id + description + supported_ops + item_kind +
