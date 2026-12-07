@@ -1,7 +1,7 @@
 """货币战争 手动局结束原语:给手动局收尾(MCP 可运行单元)。手动局没有主循环,没有自动局的局终收尾点,本原语补上,四步都走自动局收尾用的同一批函数。
 不收尾的后果:内存缓冲里的流水行要等下一次调开局原语才写盘,期间进程重启就丢;没有局终行,监控脚本分不清打完了没有;不装配就没有对局档案。
 结果由调用方传:调用方看过结算画面自己知道结果,程序只告诉它看不到的事实,不拿画面名核对它传的值。
-win、loss 限画面、stopped 不限:胜负只在局终以后成立,局终后只会停在结算画面或大厅;中途停下可能停在任何货币战争画面。
+win、loss 限画面、stopped 不限:胜负只在局终以后成立,局终后只会停在结算画面、挑战失败画面或大厅;中途停下可能停在任何货币战争画面。
 不装生产接线:受理前提是手动局容器在场,即本进程调过开局原语 CwMatchContextBegin,接线已装好。
 """
 from __future__ import annotations
@@ -34,6 +34,9 @@ _SETTLEMENT_SCREEN_PREFIX: str = '货币战争-结算'
 #: 大厅:局终回大厅后也能收尾;它不在结算前缀里,单列字面名
 _LOBBY_SCREEN: str = '货币战争-大厅'
 
+#: 挑战失败画面:打输的局必经的一页,战败在这一页就能收尾;它不在结算前缀里,单列字面名
+_LOSS_SCREEN: str = '货币战争-挑战失败'
+
 #: 局终行的行注记,按结局分两种(判读按注记分型;同自动局 online: 前缀的注记)。
 _FINAL_NOTE_END: str = 'manual:match_end'
 _FINAL_NOTE_STOPPED: str = 'manual:stopped'
@@ -42,20 +45,21 @@ _FINAL_NOTE_STOPPED: str = 'manual:stopped'
 def _accepted_screen_names(ctx: SrContext, result: str) -> list[str]:
     """本原语受理的画面名:从画面档按前缀现算,保持登记序。
 
-    ``stopped`` = 全部货币战争画面;``win`` / ``loss`` = 结算家族加大厅。
+    ``stopped`` = 全部货币战争画面;``win`` / ``loss`` = 结算家族、挑战失败画面加大厅。
     """
     prefix = (cw_screen_state.CW_IN_MATCH_PREFIX if result == FINAL_STOPPED
               else _SETTLEMENT_SCREEN_PREFIX)
     accepted = [si.screen_name for si in ctx.screen_loader.screen_info_list
                 if si.screen_name.startswith(prefix)]
-    if _LOBBY_SCREEN not in accepted:
-        accepted.append(_LOBBY_SCREEN)
+    for literal in (_LOBBY_SCREEN, _LOSS_SCREEN):
+        if literal not in accepted:
+            accepted.append(literal)
     return accepted
 
 
 class CwMatchContextEnd(CwOperation):
     """结束手动局的对局上下文:写局终行、把这一段的流水行全部写盘、装配对局档案、丢掉对局上下文。
-    起点:结算画面或大厅(result 为 win、loss 时),或任何一张货币战争画面(result 为 stopped 时);
+    起点:结算画面、挑战失败画面或大厅(result 为 win、loss 时),或任何一张货币战争画面(result 为 stopped 时);
     终点:停留原画面(不点击)。
     副作用:这一段运行记录被收尾、对局上下文被丢掉,不可撤回。消耗:零,不碰任何游戏控件。
 
@@ -90,7 +94,7 @@ class CwMatchContextEnd(CwOperation):
             where = self.check_and_update_current_screen(None) or '认不出画面'
             return self.round_fail(
                 f'未执行:当前画面「{where}」不能结束对局上下文'
-                '——result 为 win / loss 时在结算画面或大厅调,'
+                '——result 为 win / loss 时在结算画面、挑战失败画面或大厅调,'
                 '为 stopped 时在货币战争的画面上调', wait=0)
 
         match = getattr(ctx, 'cw_match', None)
