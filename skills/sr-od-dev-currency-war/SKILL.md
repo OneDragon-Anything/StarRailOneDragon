@@ -122,6 +122,8 @@ description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战�
 
 extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返回的 extras 字段);state_sync = 它这一次写对局状态的结果(写没写进去、不能用时的原因)。
 
+每个画面识别什么、返回什么,以它的识别范围为准,范围外的键不返回。范围内的键这一帧没读到时给 `None`,一条龙用的值照旧(条文在 `flow/screen-op.md` §2)。
+
 ```text
                analyze_screen:extras 读数 + state_sync 回执
 ┌────────────┐                            ┌────────────────────┐

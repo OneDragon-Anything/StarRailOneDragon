@@ -27,7 +27,7 @@ class ScreenRecognizer:
 - `extras_doc`:**必声明**（字段说明的单一源,随代码走）。`analyze` 把它与 `extras` **平级**返回
   （`AnalyzeScreenResult.extras_doc`,数据归数据、说明归说明,不塞进 extras）—— 调用方拿到
   extras 的同时就拿到字段语义,不必知道当前是什么画面、也不必另查文档。说明里写清取值格式、
-  读不到时的值（`None` / `[]` / 安全默认）、可靠性注意（如 SIFT 待实测）;加 / 改字段时同步键集。
+  读不到时的值（不给默认值，规矩见 [architecture.md](architecture.md)「画面观察器」一节的「给 agent 的读数不补默认值」）、可靠性注意（如 SIFT 待实测）;加 / 改字段时同步键集。
 
 ## 加一个识别器（3 步）
 
@@ -99,6 +99,10 @@ class FooRecognizer(ScreenRecognizer):
 
 - `recognize` 抛异常 → 框架兜成 `extras=None`,**不中断 analyze**（OCR + 画面匹配结果照常返回)。故识别器内部不必层层 try,但**返回的 dict 必须 JSON 可序列化**（框架会 `json.dumps` 校验;含 `datetime` / numpy 标量 / 自定义对象的值会被拦下 → `extras=None`)。
 - **保持精简**:`extras` 直接计入 MCP tool 响应 token 预算（计入 MCP 客户端的 tool 响应 token 预算),只返决策需要的语义字段,别倒整张原始 OCR / 坐标表。
+
+### 读数怎么给
+
+和画面观察器同两条规矩：见 [architecture.md](architecture.md)「画面观察器」一节的「画面的识别范围有界定」和「给 agent 的读数不补默认值」。识别器交回的读数同样照办。
 
 ### 不稳定字段不硬塞（避免假信号）
 
