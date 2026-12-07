@@ -67,6 +67,7 @@ if TYPE_CHECKING:
     )
     from sr_od.services.character.character_service import CharacterService
     from sr_od.services.light_cone.light_cone_service import LightConeService
+    from sr_od.services.material.material_service import MaterialService
     from sr_od.services.relic.relic_service import RelicService
 
 
@@ -295,6 +296,15 @@ class SrContext(OneDragonContext):
         """
         from sr_od.services.character.character_service import CharacterService
         return CharacterService(self.template_loader)
+
+    @cached_property
+    def material_service(self) -> 'MaterialService':
+        """材料域 service：材料从哪来（副本产出、副本以外的来源、能刷到它的具体关卡）。
+        与实例配置无关，不进 ``reload_instance_config()`` 重置；生命周期随 ctx。
+        service 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
+        """
+        from sr_od.services.material.material_service import MaterialService
+        return MaterialService()
 
     def init_by_config(self) -> None:
         """
