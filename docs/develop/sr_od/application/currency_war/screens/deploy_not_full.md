@@ -20,9 +20,9 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| 无动作 op——确认链由内置动作完成(`_confirm_and_dismiss`:勾「本局不再提示」+ 确认) | 画面 op 内置动作(`_confirm_and_dismiss`:勾 `货币战争-未达上限警告.勾选-本局不再提示`(`_overlay_confirm.py::safe_click`)+ 确认(`_overlay_confirm.py::emit_overlay_confirm`)+ 置位 `_confirm_pending`) | 观察侧 `report_screen_deploy_not_full_obs`(占位调用挂观察 node,本屏零字段写操作点;动作本体无自上报) | 否(非终结):确认后 `round_wait` 循环推进;落地由落地复查判——id_mark 不在 = 弹窗已关 → `round_success` 返回主循环(见 §5) |
+| 无动作 op——确认链由内置动作完成(`_confirm_and_dismiss`:勾「本局不再提示」+ 确认) | 画面 op 内置动作(`_confirm_and_dismiss`:勾 `货币战争-未达上限警告.区域-勾选框`(`_overlay_confirm.py::safe_click`)+ 确认(`_overlay_confirm.py::emit_overlay_confirm`)+ 置位 `_confirm_pending`) | 观察侧 `report_screen_deploy_not_full_obs`(占位调用挂观察 node,本屏零字段写操作点;动作本体无自上报) | 否(非终结):确认后 `round_wait` 循环推进;落地由落地复查判——id_mark 不在 = 弹窗已关 → `round_success` 返回主循环(见 §5) |
 
-`_confirm_and_dismiss`:勾 `货币战争-未达上限警告.勾选-本局不再提示`(`_overlay_confirm.py::safe_click` 带防吞点击 + 0.3s)→ 确认(`_overlay_confirm.py::emit_overlay_confirm`,mouse_move 缓解 + success_wait=3.0)→ 置位 `_confirm_pending`(落地判定归下一轮落地复查)。坐标 = screen_info 现取优先,**缺失才用兜底常量**(`CHECKBOX_NO_PROMPT(912,589)` / `BTN_CONFIRM(1159,653)`)——与「禁兜底坐标」一般红线不同的 as-built 例外,在此申报。
+`_confirm_and_dismiss`:勾 `货币战争-未达上限警告.区域-勾选框`(`_overlay_confirm.py::safe_click` 带防吞点击 + 0.3s)→ 确认(`_overlay_confirm.py::emit_overlay_confirm`,mouse_move 缓解 + success_wait=3.0)→ 置位 `_confirm_pending`(落地判定归下一轮落地复查)。坐标 = screen_info 现取,缺 area = `round_fail` 显式失败,无兜底常量。
 
 ## 5. 终结与交回
 

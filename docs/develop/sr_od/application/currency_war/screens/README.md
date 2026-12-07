@@ -71,6 +71,8 @@
 | 穿戴/工具 | `CwActionWearEquipParam`/`CwActionFurnaceUseParam`/`CwActionPrivilegeCardUseParam`/`CwActionWrenchUseParam`/`CwActionPrecisionWrenchUseParam`/`CwActionStaffProjectorUseParam`/`CwActionPerfectProjectorUseParam`/`CwActionLuckyTokenUseParam` | `cw_wear_equip_action.py::CwActionWearEquipOp`/`cw_tool_use_action.py::CwActionToolUseOp` | 非终结 |
 | 转场 | `CwActionOpenShopParam`/`CwActionStartBattleParam` | `cw_open_shop_action.py::CwActionOpenShopOp`(真 op:点画面档「按钮-商店开关」面板中部、写回执)/`cw_start_battle_action.py::CwActionStartBattleOp`(返回值已登记例外) | 备战环终结/备战访问终结 |
 
+**机械操作**(不是动作类型,不进注册表,不记账、不写回执;给 agent 经 MCP 直接调用,一条龙自己的流程不调它们):`operations/tools/cw_click_screen_area.py::CwClickScreenArea`(按画面名加区域名静态点画面档区域的中心,用在「点一下把流程往前推」的步骤上)、`operations/cw_entry/cw_capsule_drag_click.py::CwCapsuleDragClick`(胶囊按钮的微距拖拽点击,前两个参数和前一件相同)、`operations/cw_screen/cw_use_chimera_item_on_banner.py::CwUseChimeraItemOnBanner`、`operations/cw_screen/cw_feed_phainon.py::CwFeedPhainon`。推进类步骤做成哪一种,见开发 skill 的 references/flow/action-op.md §6 末。
+
 组合壳(RunDeploy/RunEquip/RunTools)已随动作类型清单统一而停用:部署 = 动作发出点逐帧现算 DeployMove 原子序,穿戴 = WearEquip 原子,工具 = 工具原子类经 `CwActionToolUseOp`;部署机画面 op `CwScreenDeploy` 已停用删除——部署无画面 op 载体,路径速查 = [deploy.md](deploy.md)。
 
 **动作坐标系(二分)**:席位域动作(SellBench/SellDeployed/DeployMove)携**状态容器槽位表下标 0 基**(bench 0-8 / deployed 0-9,观察面读口 `bench_view_slots_of`/`deployed_rows_of` 同基直取零换算;DeployMove 落位另携载荷 `(to_row, to_slot)` 直指,执行边零现读);**画面物理槽位 1 基**仅存于坐标参数化机械动作(WearEquip/工具七类/OpenBox/OpenTome/OpenBookcard)的 `row`/`slot` 字段。执行坐标边换算 = `PrepActionExecutor`:备战栏按建档 area 顺序直接取;上阵位在执行器内做"行内槽号→下标"换算,两个视图互转的工具函数 = `cw_exec_state.deployed_indexed_of_view`/`deployed_view_of_indexed`。
