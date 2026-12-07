@@ -63,15 +63,13 @@ from sr_od.screen_state.yolo_screen_detector import YoloScreenDetector
 from sr_od.sr_map.sr_map_data import SrMapData
 
 if TYPE_CHECKING:
-    from sr_od.application.cultivation.light_cone.light_cone_tpl_store import (
-        LightConeTplStore,
-    )
     from sr_od.application.cultivation.relic.relic_tpl_store import (
         RelicTplStore,
     )
     from sr_od.application.currency_war.strategies.impl.cw_strategy import (
         CurrencyWarMatch,
     )
+    from sr_od.services.light_cone.light_cone_service import LightConeService
 
 
 class TeamInfo:
@@ -274,15 +272,13 @@ class SrContext(OneDragonContext):
         return dirs
 
     @cached_property
-    def light_cone_tpl_store(self) -> 'LightConeTplStore':
-        """光锥域识别模板 store：卡面库单一入口 + 六个只读派生视图，由盘上模板资产 + mys 常量表确定性派生。
+    def light_cone_service(self) -> 'LightConeService':
+        """光锥域 service：三份数据文件的读取与查询 + 六个只读的识别模板视图（由盘上模板资产和数据视图确定性派生）。
         与实例配置无关，不进 ``reload_instance_config()`` 重置；生命周期随 ctx。
-        store 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
+        service 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
         """
-        from sr_od.application.cultivation.light_cone.light_cone_tpl_store import (
-            LightConeTplStore,
-        )
-        return LightConeTplStore(self.template_loader)
+        from sr_od.services.light_cone.light_cone_service import LightConeService
+        return LightConeService(self.template_loader)
 
     @cached_property
     def relic_tpl_store(self) -> 'RelicTplStore':

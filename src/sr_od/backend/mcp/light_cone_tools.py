@@ -1,15 +1,14 @@
 """光锥查询 MCP 工具：按名称/星级/命途查光锥定义（运行时入口）。
 
-数据单一真相源是 ``sr_od.mys.sr_light_cones`` 常量模块（本模块只是查询
-薄壳，零 IO、零状态、无游戏依赖）；``with_ascension=true`` 时另读
-``light_cone_ascension_const``（晋阶分段表，BWIKI 逐光锥页生成）与
-``dungeon_drop_const``（材料→副本反查）。查询逻辑做成模块级纯函数
-``lookup_light_cone`` 便于独立测试。
+数据单一真相源是 ``assets/game_data/light_cone/`` 下的三份数据文件，经
+``LightConeService`` 读取（本模块只是查询薄壳，无游戏依赖）；``with_ascension=true``
+时另查晋阶分段表（BWIKI 逐光锥页生成）与 ``dungeon_drop_const``（材料→副本反查）。
+查询逻辑做成模块级纯函数 ``lookup_light_cone`` 便于独立测试。
 
 匹配策略（按优先级，命中即返回）：
 1. 名称精确命中（170 名称索引）
 2. 名称子串模糊（双向包含，如「于夜色」→「于夜色中」）——多命中返回
-   候选列表不猜（社区简称不入表，见 sr_relic_sets 设计裁定）
+   候选列表不猜（社区简称不入数据表）
 过滤参数（与 query 组合使用）：rarity / path_id 缩小模糊结果域；
 ``list_all=true`` 忽略 query 直接按过滤条件列全量（agent 圈选场景）。
 """
@@ -24,12 +23,10 @@ from sr_od.config.dungeon_drop_const import (
     find_dungeon_by_material,
     find_missions_by_material,
 )
-from sr_od.config.light_cone_ascension_const import get_light_cone_ascension
-from sr_od.mys.sr_light_cones import (
-    LIGHT_CONES,
-    LightConeDef,
-    resolve_light_cone,
-)
+from sr_od.services.light_cone.light_cone_def import LightConeDef
+from sr_od.services.light_cone.light_cone_service import LightConeService
+
+_LIGHT_CONE_SERVICE = LightConeService()
 
 _PATH_ID_CN: dict[str, str] = {
     'destruction': '毁灭', 'preservation': '存护', 'hunt': '巡猎', 'abundance': '丰饶',
@@ -59,7 +56,7 @@ def _cone_ascension_block(cone: LightConeDef) -> dict | None:
     段名口径：「Y级」= 突破段，「X～Y级」= 经验段（稀薄以太计，界面按
     所持书籍折算显示）。dungeon_by_material / missions_by_material 与
     character_lookup 同口径（分类级反查 / 实例级具体关卡）。"""
-    ascension = get_light_cone_ascension(cone.name)
+    ascension = _LIGHT_CONE_SERVICE.get_ascension(cone.name)
     if ascension is None:
         return None
     dungeon_by_material: dict[str, list[str]] = {}
@@ -117,7 +114,7 @@ def lookup_light_cone(
     if list_all:
         if rarity is None and path_id is None:
             return {'status': 'not_found', 'message': 'list_all=true 时需提供 rarity 或 path_id 过滤', 'data': None}
-        picked = [c for c in LIGHT_CONES
+        picked = [c for c in _LIGHT_CONE_SERVICE.light_cones
                   if (rarity is None or c.rarity == rarity)
                   and (path_id is None or c.path_id == path_id)]
         return {'status': 'success', 'message': None,
@@ -133,12 +130,12 @@ def lookup_light_cone(
                 and (path_id is None or cone.path_id == path_id))
 
     # 1. 名称精确
-    hit = resolve_light_cone(text)
+    hit = _LIGHT_CONE_SERVICE.resolve_light_cone(text)
     if hit is not None and _filter(hit):
         return _single_hit(hit, 'name_exact')
 
     # 2. 名称子串模糊（过滤条件内）
-    candidates = [c for c in LIGHT_CONES
+    candidates = [c for c in _LIGHT_CONE_SERVICE.light_cones
                   if _filter(c) and (text in c.name or c.name in text)]
     if len(candidates) == 1:
         return _single_hit(candidates[0], 'fuzzy')

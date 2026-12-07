@@ -1,5 +1,5 @@
 """光锥替换列表画面识别器:分层定位 + 分层识别(自含实现,不跨域共用),在 analyze_screen 精准命中「光锥-替换」后调用。
-定位层 = 每卡「等级N」锚点+轮廓补充+网格补全;身份层 = masked 模板匹配(模板正源 light_cone_tpl_store.card_faces);占用者 = 角标区头像 SIFT 匹配。
+定位层 = 每卡「等级N」锚点+轮廓补充+网格补全;身份层 = masked 模板匹配(模板正源 light_cone_service.card_faces);占用者 = 角标区头像 SIFT 匹配。
 卡片上无装备名称文本,定位与装备某件走 EquipLightConeOp。
 并发安全:recognize 纯读,模板预处理缓存只读懒加载(幂等)。
 """
@@ -14,12 +14,11 @@ import numpy as np
 
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.screen.screen_recognizer import ScreenRecognizer
-from sr_od.application.cultivation.light_cone.light_cone_tpl_store import (
+from sr_od.config.character_const import CHARACTER_PATH_LIST, get_character_by_id
+from sr_od.services.light_cone.light_cone_templates import (
     _SIFT,
     _UPSAMPLE_SCALES,
 )
-from sr_od.config.character_const import CHARACTER_PATH_LIST, get_character_by_id
-from sr_od.mys.sr_light_cones import LIGHT_CONE_BY_NAME
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -255,7 +254,7 @@ class LightConeReplaceRecognizer(_EquipListRecognizerBase):
                     'cone': cone_name, 'level': level, 'owner': owner,
                     'rank': rank, 'identity': identity_src}
             if cone_name is not None:
-                cone_def = LIGHT_CONE_BY_NAME[cone_name]
+                cone_def = ctx.light_cone_service.by_name[cone_name]
                 item['path_cn'] = next((p.cn for p in CHARACTER_PATH_LIST
                                         if p.id == cone_def.path_id), None)
             items.append(item)
@@ -284,11 +283,11 @@ class LightConeReplaceRecognizer(_EquipListRecognizerBase):
 #------------------- masked TM 身份层(域内副本) -------------------#
 
 def _tm_templates_all(ctx: SrContext) -> dict[str, list[tuple[np.ndarray, np.ndarray]]]:
-    """光锥名 → [(RGB 模板, 前景 mask), ...] 按档位,已缩放到目标像素(ctx 级 store 懒构建)。
-    模板经卡面库 ctx.light_cone_tpl_store.card_faces 取(空 id 锥暂缺不入库,补 id 后自动生效);
+    """光锥名 → [(RGB 模板, 前景 mask), ...] 按档位,已缩放到目标像素(ctx 级 service 懒构建)。
+    模板经卡面库 ctx.light_cone_service.card_faces 取(空 id 锥暂缺不入库,补 id 后自动生效);
     缩放按模板原始尺寸归一(256 正源 → 主档 100px / 选中档 106px),卡面渲染像素才是常量。
     """
-    return ctx.light_cone_tpl_store.tm_prep_tpls
+    return ctx.light_cone_service.tm_prep_tpls
 
 
 def _tm_template_lists(ctx: SrContext) -> tuple[list, list]:
@@ -346,8 +345,8 @@ _SUPERIMPOSE_MATCH_MIN: float = 0.6
 
 
 def _superimpose_templates(ctx: SrContext) -> dict[str, np.ndarray]:
-    """模板 id → 归一灰度圆盘(盘上已归一 26×26 紧圆裁片;ctx 级 store 懒构建)。"""
-    return ctx.light_cone_tpl_store.superimpose_tpls
+    """模板 id → 归一灰度圆盘(盘上已归一 26×26 紧圆裁片;ctx 级 service 懒构建)。"""
+    return ctx.light_cone_service.superimpose_tpls
 
 
 def _superimpose_rank_of(template_id: str) -> int | None:
@@ -473,8 +472,8 @@ _AMBIG_RATIO: float = 0.75
 # 场景侧直方图采样圆半径(zone 76×76 内的角标内圆)
 _ZONE_HIST_RADIUS: int = 19
 
-# 角标头像模板库及其 SIFT 特征 / HSV 直方图读 ctx 级 store(light_cone_tpl_store);
-# 上采样倍率与 SIFT 实例自 store import,与构建侧同参
+# 角标头像模板库及其 SIFT 特征 / HSV 直方图读 ctx 级 service(light_cone_service);
+# 上采样倍率与 SIFT 实例自模板构建模块 import,与构建侧同参
 _MATCHER = cv2.BFMatcher()
 
 
@@ -519,7 +518,7 @@ def match_owner(screen_rgb: np.ndarray, badge_rect: Rect,
         zone_feats[k] = _SIFT.detectAndCompute(g_up, None)
 
     per: dict[str, int] = {}
-    for name, by_scale in ctx.light_cone_tpl_store.icon_feats.items():
+    for name, by_scale in ctx.light_cone_service.icon_feats.items():
         per[name] = max(_inliers_at_scale(*zone_feats[k], *by_scale[k])
                         for k in _UPSAMPLE_SCALES)
     order = sorted(per.items(), key=lambda kv: -kv[1])
@@ -528,7 +527,7 @@ def match_owner(screen_rgb: np.ndarray, badge_rect: Rect,
         return None, best_inliers
 
     dists = {n: cv2.compareHist(h, _zone_hist(zone), cv2.HISTCMP_BHATTACHARYYA)
-             for n, h in ctx.light_cone_tpl_store.icon_hists.items()}
+             for n, h in ctx.light_cone_service.icon_hists.items()}
     hist_rank = sorted(dists, key=dists.get).index(best_name)
     if hist_rank >= _HIST_RANK_MAX:
         return None, best_inliers
