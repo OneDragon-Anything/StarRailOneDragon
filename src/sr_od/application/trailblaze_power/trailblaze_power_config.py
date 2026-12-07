@@ -86,7 +86,7 @@ class TrailblazePowerConfig(YamlConfig):
             raise ValueError(
                 f'关卡 {item.mission_id} 不在指南数据中。'
                 f'mission_id 格式:「生存索引 {{分类}} {{关卡}} {{区域}}」,'
-                f'材料对应关卡可用 dungeon_drop_const.find_missions_by_material 查得'
+                f'材料对应关卡可用 MaterialService.find_missions_by_material 查得'
             )
         item.mission = mission
 

@@ -2,7 +2,7 @@
 
 数据单一真相源是 ``assets/game_data/light_cone/`` 下的三份数据文件，经
 ``LightConeService`` 读取（本模块只是查询薄壳，无游戏依赖）；``with_ascension=true``
-时另查晋阶分段表（BWIKI 逐光锥页生成）与 ``dungeon_drop_const``（材料→副本反查）。
+时另查晋阶分段表（BWIKI 逐光锥页生成）与材料域的 ``MaterialService``（材料→副本反查）。
 查询逻辑做成模块级纯函数 ``lookup_light_cone`` 便于独立测试。
 
 匹配策略（按优先级，命中即返回）：
@@ -18,15 +18,12 @@ from typing import Annotated
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from sr_od.config.dungeon_drop_const import (
-    MATERIAL_EXTRA_SOURCES,
-    find_dungeon_by_material,
-    find_missions_by_material,
-)
 from sr_od.services.light_cone.light_cone_def import LightConeDef
 from sr_od.services.light_cone.light_cone_service import LightConeService
+from sr_od.services.material.material_service import MaterialService
 
 _LIGHT_CONE_SERVICE = LightConeService()
+_MATERIAL_SERVICE = MaterialService()
 
 _PATH_ID_CN: dict[str, str] = {
     'destruction': '毁灭', 'preservation': '存护', 'hunt': '巡猎', 'abundance': '丰饶',
@@ -63,13 +60,13 @@ def _cone_ascension_block(cone: LightConeDef) -> dict | None:
     missions_by_material: dict[str, list[dict[str, str]]] = {}
     extra_by_material: dict[str, list[str]] = {}
     for material in ascension.total:
-        dungeons = find_dungeon_by_material(material)
+        dungeons = _MATERIAL_SERVICE.find_dungeon_by_material(material)
         if dungeons:
             dungeon_by_material[material] = dungeons
-        missions = find_missions_by_material(material)
+        missions = _MATERIAL_SERVICE.find_missions_by_material(material)
         if missions:
             missions_by_material[material] = missions
-        extra = MATERIAL_EXTRA_SOURCES.get(material)
+        extra = _MATERIAL_SERVICE.extra_sources.get(material)
         if extra:
             extra_by_material[material] = list(extra)
     return {

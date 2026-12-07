@@ -419,7 +419,7 @@ def _build_routes() -> dict[str, RouterEntry]:
             item_schema=[
                 {'name': 'mission_id', 'type': 'str', 'required': True,
                  'note': '关卡唯一 id:「生存索引 {分类} {关卡} {区域}」;'
-                         '材料→关卡反查用 dungeon_drop_const.find_missions_by_material 的三元组拼出'},
+                         '材料→关卡反查用 MaterialService.find_missions_by_material 的三元组拼出'},
                 {'name': 'plan_times', 'type': 'int', 'required': True,
                  'note': '计划通关次数(缺口÷单次产量,向上取整)'},
                 {'name': 'run_times', 'type': 'int', 'required': False, 'default': 0,

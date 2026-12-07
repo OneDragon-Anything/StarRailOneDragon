@@ -1,5 +1,5 @@
 """缺料跳转刷取 operation:晋阶画面(光锥-等级提升)实读缺料格 → 材料详情弹窗「获取途径」跳转副本 → 委托 UseTrailblazePower(skip_transport=True) 刷取。
-导航靠游戏自己的跳转,静态表 MATERIAL_MISSIONS 只用于预期校验与日志;缺料判定用计数条红色像素统计,不用 OCR(红字会被漏读)。
+导航靠游戏自己的跳转,材料服务里的具体关卡表(MaterialService.missions)只用于预期校验与日志;缺料判定用计数条红色像素统计,不用 OCR(红字会被漏读)。
 弹窗途径行 Y 随描述长度漂移,按静态表预期 OCR 定位后点击;无可刷副本的材料关弹窗显式失败。⚠️ 消耗开拓力 times × mission.power,发起前必须向用户说明并获同意。
 """
 
@@ -14,10 +14,6 @@ from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 from one_dragon.utils.str_utils import find_best_match_by_difflib
 from sr_od.application.trailblaze_power.use_trailblaze_power import UseTrailblazePower
-from sr_od.config.dungeon_drop_const import (
-    MATERIAL_MISSIONS,
-    find_missions_by_material,
-)
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_def import GuideMission
 from sr_od.operations.sr_operation import SrOperation
@@ -127,12 +123,13 @@ class FarmLightConeMaterialOp(SrOperation):
     def _resolve_material_key(self, ocr_name: str) -> str | None:
         """OCR 材料名 → 静态表键:精确优先,OCR 误读单字时 difflib 模糊兜底;仍不中返回 None
         (表外材料或误读过甚,由调用方显式失败)。"""
-        if ocr_name in MATERIAL_MISSIONS:
+        missions = self.ctx.material_service.missions
+        if ocr_name in missions:
             return ocr_name
-        idx = find_best_match_by_difflib(ocr_name, list(MATERIAL_MISSIONS.keys()))
+        idx = find_best_match_by_difflib(ocr_name, list(missions.keys()))
         if idx is None:
             return None
-        return list(MATERIAL_MISSIONS.keys())[idx]
+        return list(missions.keys())[idx]
 
     def _locate_and_click_expected_row(self, missions: list[dict[str, str]]) -> tuple[object, dict[str, str]] | None:
         """可见区定位预期途径行并点击;来源多的材料预期行可能在视口下方,未命中拖动一次露出
@@ -193,7 +190,7 @@ class FarmLightConeMaterialOp(SrOperation):
             self._close_popup()
             return self.round_fail(
                 f'{self.material_name}: 无法匹配已知材料(OCR 误读或静态表外材料)')
-        missions = find_missions_by_material(material_key)
+        missions = self.ctx.material_service.find_missions_by_material(material_key)
         if not missions:
             self._close_popup()
             return self.round_fail(

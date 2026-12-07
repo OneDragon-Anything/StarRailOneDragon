@@ -2,7 +2,7 @@
 
 数据单一真相源是 ``assets/game_data/character/`` 下的五份数据文件，经
 ``CharacterService`` 读取（角色定义、行迹与星魂快照、行迹材料归属、晋阶材料），
-外加 ``dungeon_drop_const``（with_ascension=true 时的副本反查）——本模块只是查询
+外加材料域的 ``MaterialService``（with_ascension=true 时的副本反查）——本模块只是查询
 薄壳（无游戏依赖）。与
 ``mys_get_characters`` 的分工：本工具查**静态基础信息**（全角色，不随账号变、
 不需要登录）；查**账号拥有与练度**（等级/星魂解锁/遗器词条/面板）走 mys 工具。
@@ -19,15 +19,12 @@ from typing import Annotated
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from sr_od.config.dungeon_drop_const import (
-    MATERIAL_EXTRA_SOURCES,
-    find_dungeon_by_material,
-    find_missions_by_material,
-)
 from sr_od.services.character.character_def import Character
 from sr_od.services.character.character_service import CharacterService
+from sr_od.services.material.material_service import MaterialService
 
 _CHARACTER_SERVICE = CharacterService()
+_MATERIAL_SERVICE = MaterialService()
 
 #: 模块级角色索引（英文代号 → Character 实例），取自 CharacterService.by_id
 _CHARACTER_INDEX: dict[str, Character] = _CHARACTER_SERVICE.by_id
@@ -83,13 +80,13 @@ def _char_ascension_block(char: Character) -> dict | None:
     missions_by_material: dict[str, list[dict[str, str]]] = {}
     extra_by_material: dict[str, list[str]] = {}
     for material in ascension.total:
-        dungeons = find_dungeon_by_material(material)
+        dungeons = _MATERIAL_SERVICE.find_dungeon_by_material(material)
         if dungeons:
             dungeon_by_material[material] = dungeons
-        missions = find_missions_by_material(material)
+        missions = _MATERIAL_SERVICE.find_missions_by_material(material)
         if missions:
             missions_by_material[material] = missions
-        extra = MATERIAL_EXTRA_SOURCES.get(material)
+        extra = _MATERIAL_SERVICE.extra_sources.get(material)
         if extra:
             extra_by_material[material] = list(extra)
     return {
@@ -116,13 +113,13 @@ def _char_trace_materials_block(char: Character) -> dict | None:
     missions_by_material: dict[str, list[dict[str, str]]] = {}
     extra_by_material: dict[str, list[str]] = {}
     for material in materials:
-        dungeons = find_dungeon_by_material(material)
+        dungeons = _MATERIAL_SERVICE.find_dungeon_by_material(material)
         if dungeons:
             dungeon_by_material[material] = dungeons
-        missions = find_missions_by_material(material)
+        missions = _MATERIAL_SERVICE.find_missions_by_material(material)
         if missions:
             missions_by_material[material] = missions
-        extra = MATERIAL_EXTRA_SOURCES.get(material)
+        extra = _MATERIAL_SERVICE.extra_sources.get(material)
         if extra:
             extra_by_material[material] = list(extra)
     return {

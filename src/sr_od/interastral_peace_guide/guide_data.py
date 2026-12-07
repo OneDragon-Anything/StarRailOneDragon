@@ -142,7 +142,7 @@ class SrGuideData:
                                   region_name: str) -> GuideMission | None:
         """
         按 (分类名, 关卡名, 区域名) 精确匹配副本——口径与
-        dungeon_drop_const.MATERIAL_MISSIONS 的 {category, mission, region}
+        MaterialService.missions 的 {category, mission, region}
         三元组一致(生成器 join 时即取自指南关卡字段),供材料刷取定位用
         """
         for mission in self.mission_list:
