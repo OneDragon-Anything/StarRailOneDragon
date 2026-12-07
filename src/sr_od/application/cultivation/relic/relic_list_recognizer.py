@@ -1,6 +1,6 @@
 """遗器替换列表画面识别器:分层定位 + 分层识别。定位层用每卡底部「+N」等级文本
 锚点 + 轮廓补充 + 网格吸附过滤;身份层用 masked 模板匹配(模板集取
-relic_tpl_store.card_faces);占用者用角标区角色头像 SIFT 匹配。
+relic_service.card_faces);占用者用角标区角色头像 SIFT 匹配。
 滚动裁切卡信息不全,不识别;卡片上无装备名称文本,定位与选中某件走
 EquipRelicOp / SelectBagRelicOp。网格定位与角标匹配为本模块内副本,两域零 import。
 """
@@ -16,13 +16,12 @@ import numpy as np
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
 from one_dragon.base.screen.screen_recognizer import ScreenRecognizer
-from sr_od.application.cultivation.relic.relic_tpl_store import (
+from sr_od.config.character_const import get_character_by_id
+from sr_od.mys.sr_codes import RELIC_POS_CN
+from sr_od.services.relic.relic_templates import (
     _SIFT,
     _UPSAMPLE_SCALES,
 )
-from sr_od.config.character_const import get_character_by_id
-from sr_od.mys.sr_codes import RELIC_POS_CN
-from sr_od.mys.sr_relic_sets import PIECE_TO_SET
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -243,7 +242,7 @@ class RelicReplaceRecognizer(_EquipListRecognizerBase):
                     'piece': piece_name, 'level': level, 'owner': owner,
                     'identity': identity_src}
             if piece_name is not None:
-                set_def = PIECE_TO_SET[piece_name]
+                set_def = ctx.relic_service.piece_to_set[piece_name]
                 pos = next(p.pos for p in set_def.pieces if p.name == piece_name)
                 item['set'] = set_def.set_name
                 item['pos_cn'] = RELIC_POS_CN[pos]
@@ -284,10 +283,10 @@ class RelicReplaceRecognizer(_EquipListRecognizerBase):
                     return level
         return None
 def _tm_templates_all(ctx: SrContext) -> dict[str, list[tuple[np.ndarray, np.ndarray]]]:
-    """遗器件名 → [(RGB 模板, 前景 mask), ...] 按档位,已缩放到目标像素(ctx 级 store 懒构建)。
+    """遗器件名 → [(RGB 模板, 前景 mask), ...] 按档位,已缩放到目标像素(ctx 级 service 懒构建)。
     256 系模板按 90/96 双档、512 连结绳按 92/96 双档缩放,覆盖未选中与选中卡(白框放大)两种渲染。
     """
-    return ctx.relic_tpl_store.tm_prep_tpls
+    return ctx.relic_service.tm_prep_tpls
 
 
 def _tm_templates_all_lists(ctx: SrContext) -> tuple[list, list]:
@@ -307,7 +306,7 @@ def _tm_templates_for_pos(ctx: SrContext, pos: int) -> tuple[list, list]:
     main: list[tuple[str, np.ndarray, np.ndarray]] = []
     sel: list[tuple[str, np.ndarray, np.ndarray]] = []
     for name in all_tmpl:
-        if next(p for p in PIECE_TO_SET[name].pieces if p.name == name).pos != pos:
+        if next(p for p in ctx.relic_service.piece_to_set[name].pieces if p.name == name).pos != pos:
             continue
         entries = all_tmpl[name]
         main.append((name, *entries[0]))
@@ -509,9 +508,9 @@ _AMBIG_RATIO: float = 0.75
 # 场景侧直方图采样圆半径(zone 76×76 内的角标内圆)
 _ZONE_HIST_RADIUS: int = 19
 
-# 角标头像模板库及其 SIFT 特征 / HSV 直方图 = ctx 级 store 视图
-# (relic_tpl_store.icon_tpls / icon_feats / icon_hists);上采样倍率
-# 与 SIFT 实例自 store import,与构建侧同参
+# 角标头像模板库及其 SIFT 特征 / HSV 直方图 = ctx 级 service 视图
+# (relic_service.icon_tpls / icon_feats / icon_hists);上采样倍率
+# 与 SIFT 实例自模板构建模块 import,与构建侧同参
 _MATCHER = cv2.BFMatcher()
 
 
@@ -554,7 +553,7 @@ def match_owner(screen_rgb: np.ndarray, badge_rect: Rect,
         zone_feats[k] = _SIFT.detectAndCompute(g_up, None)
 
     per: dict[str, int] = {}
-    for name, by_scale in ctx.relic_tpl_store.icon_feats.items():
+    for name, by_scale in ctx.relic_service.icon_feats.items():
         per[name] = max(_inliers_at_scale(*zone_feats[k], *by_scale[k])
                         for k in _UPSAMPLE_SCALES)
     order = sorted(per.items(), key=lambda kv: -kv[1])
@@ -563,7 +562,7 @@ def match_owner(screen_rgb: np.ndarray, badge_rect: Rect,
         return None, best_inliers
 
     dists = {n: cv2.compareHist(h, _zone_hist(zone), cv2.HISTCMP_BHATTACHARYYA)
-             for n, h in ctx.relic_tpl_store.icon_hists.items()}
+             for n, h in ctx.relic_service.icon_hists.items()}
     hist_rank = sorted(dists, key=dists.get).index(best_name)
     if hist_rank >= _HIST_RANK_MAX:
         return None, best_inliers

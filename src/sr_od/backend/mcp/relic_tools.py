@@ -1,14 +1,14 @@
 """遗器套装查询 MCP 工具：按名称/件名查遗器定义（运行时入口）。
 
-数据单一真相源是 ``sr_od.mys.sr_relic_sets`` 常量模块——本模块只是查询
-薄壳（零 IO、零状态、无游戏依赖），agent 与日常查问经此获取遗器信息，
+数据单一真相源是 ``assets/game_data/relic/relic_sets.json``,经 ``RelicService`` 读取——
+本模块只是查询薄壳（无游戏依赖），agent 与日常查问经此获取遗器信息，
 无需读源码。查询逻辑做成模块级纯函数 ``lookup_relic`` 便于独立测试。
 
 匹配策略（按优先级，命中即返回）：
 1. 件名精确命中（196 件名索引）→ 所属套装
 2. 套装官方全名精确命中
 3. 子串模糊（双向包含，如「翁瓦克」→「生命的翁瓦克」）——多命中返回
-   候选列表不猜（社区简称不入表，见 sr_relic_sets 设计裁定）
+   候选列表不猜（社区简称不入数据表）
 """
 
 from typing import Annotated
@@ -16,22 +16,17 @@ from typing import Annotated
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from sr_od.mys.sr_relic_sets import (
-    RELIC_POS_EN,
-    RELIC_SETS,
-    RelicSetDef,
-)
+from sr_od.services.relic.relic_def import RELIC_POS_EN, RelicSetDef
+from sr_od.services.relic.relic_service import RelicService
+
+_RELIC_SERVICE = RelicService()
 
 _KIND_CN: dict[str, str] = {'cavern': '隧洞遗器', 'ornament': '位面饰品'}
 
 _POS_CN: dict[int, str] = {1: '头部', 2: '手部', 3: '躯干', 4: '脚部', 5: '位面球', 6: '连结绳'}
 
-#: 件名 → 套装定义索引（模块加载时构建一次；数据源为纯常量，进程内恒稳）
-_PIECE_INDEX: dict[str, RelicSetDef] = {
-    piece.name: relic_set
-    for relic_set in RELIC_SETS
-    for piece in relic_set.pieces
-}
+#: 件名 → 套装定义索引（取自 RelicService.piece_to_set；数据文件加载后进程内恒稳）
+_PIECE_INDEX: dict[str, RelicSetDef] = _RELIC_SERVICE.piece_to_set
 
 
 def _icon_rel_path(relic_set: RelicSetDef, piece) -> str | None:
@@ -86,12 +81,12 @@ def lookup_relic(query: str) -> dict:
                 'data': _set_to_data(hit, text, 'piece_exact')}
 
     # 2. 套装名精确
-    hit = next((s for s in RELIC_SETS if s.set_name == text), None)
+    hit = next((s for s in _RELIC_SERVICE.relic_sets if s.set_name == text), None)
     if hit is not None:
         return {'status': 'success', 'message': None, 'data': _set_to_data(hit, None, 'set_exact')}
 
     # 3. 子串模糊（双向包含）
-    candidates = [s for s in RELIC_SETS if text in s.set_name or s.set_name in text]
+    candidates = [s for s in _RELIC_SERVICE.relic_sets if text in s.set_name or s.set_name in text]
     if len(candidates) == 1:
         return {'status': 'success', 'message': None,
                 'data': _set_to_data(candidates[0], None, 'fuzzy')}

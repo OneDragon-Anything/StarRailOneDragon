@@ -1,6 +1,6 @@
 """崩铁专属米游社封装:组合通用 MysClient(不继承),做角色定位自动发现 + 角色列表与全量明细的冻结字段映射。
 角色定位:崩铁 game_record 请求需 role_id 与 server 两参数;读 role.json 缓存,无缓存经角色发现接口自动取得(过滤国服 hkrpg、is_chosen 优先否则首个、role_id 一律字符串化)。
-列表打 hkrpg/api/index 映射 SrCharacter,明细打 hkrpg/api/avatar/info(需 need_wiki=true)映射 CharacterDetail;套装名经 sr_relic_sets 件名反查,佩戴件名经 build_set_effects 出已激活套装效果。
+列表打 hkrpg/api/index 映射 SrCharacter,明细打 hkrpg/api/avatar/info(需 need_wiki=true)映射 CharacterDetail;套装名经 RelicService 件名反查,佩戴件名经 build_set_effects 出已激活套装效果。
 icon/desc/lore 等大体积与内部形态字段一律不透传;词条中文名走 sr_codes 三层查表(响应 property_info 键归一 int 后透传)。
 MysSessionExpired 原样上抛(MCP 工具层翻译成「请重新登录」),本模块不做处置;字段契约与端点勘误见 docs/develop/sr_od/backend/mys.md。
 """
@@ -19,7 +19,9 @@ from sr_od.mys.sr_codes import (
     resolve_relic_pos_cn,
     validate_relic_main_affix,
 )
-from sr_od.mys.sr_relic_sets import build_set_effects, resolve_set_name
+from sr_od.services.relic.relic_service import RelicService
+
+_RELIC_SERVICE = RelicService()
 
 #: role.json 缓存文件内容:{"role_id","server"},role_id 恒为字符串
 ROLE_CACHE_KEYS: frozenset[str] = frozenset({'role_id', 'server'})
@@ -359,7 +361,7 @@ def _resolve_set_name_or_unknown(piece_name: object) -> str:
     """
     if not isinstance(piece_name, str):
         return UNKNOWN_SET_NAME
-    resolved = resolve_set_name(piece_name)
+    resolved = _RELIC_SERVICE.resolve_set_name(piece_name)
     return resolved if resolved is not None else UNKNOWN_SET_NAME
 
 
@@ -472,7 +474,7 @@ def _build_set_effects(relics: list[SrRelic], ornaments: list[SrRelic]) -> list[
     """佩戴件名收集 → build_set_effects → SrSetEffect 冻结结构列表。
     relics/ornaments 两数组即分桶;未知件名已在逐件映射时经 resolve_set_name 告警,此处静默跳过不产出条目(不重复告警)。
     """
-    entries = build_set_effects(
+    entries = _RELIC_SERVICE.build_set_effects(
         [relic.name for relic in relics],
         [ornament.name for ornament in ornaments],
     )

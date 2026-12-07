@@ -18,7 +18,6 @@ from sr_od.application.cultivation.relic.relic_list_recognizer import (
     RelicReplaceRecognizer,
 )
 from sr_od.context.sr_context import SrContext
-from sr_od.mys.sr_relic_sets import PIECE_TO_SET
 from sr_od.operations.sr_operation import SrOperation
 
 _RELIC_TAB_SCREEN: str = '角色-遗器'
@@ -86,9 +85,9 @@ class EquipRelicOp(SrOperation):
         :param expected_character: 目标角色中文名(替换界面「命途/角色名」核对,防在错误角色上换装;None = 跳过核对)。OCR fuzzy 比对,OCR 误读不判失败,仅明显不同才判
         :param allow_take_over: 是否允许占用他人装备中的件;False(默认)候选只取无主件、误点被穿着件弹框一律取消;True 前调用方必须向用户确认——交换会改变对方配装
         """
-        piece_def = PIECE_TO_SET.get(piece_name)
+        piece_def = ctx.relic_service.piece_to_set.get(piece_name)
         if piece_def is None:
-            raise ValueError(f'遗器单件名 {piece_name} 不在常量表(PIECE_TO_SET)')
+            raise ValueError(f'遗器单件名 {piece_name} 不在常量表(piece_to_set)')
         piece = next(p for p in piece_def.pieces if p.name == piece_name)
         self.piece_name: str = piece_name
         self.set_name: str = piece_def.set_name

@@ -15,7 +15,6 @@ from sr_od.application.cultivation.relic.relic_list_recognizer import (
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.mys.sr_codes import RELIC_POS_CN
-from sr_od.mys.sr_relic_sets import resolve_set_kind
 from sr_od.mys.sr_relic_stats import resolve_criteria_word
 from sr_od.operations.sr_operation import SrOperation
 
@@ -85,8 +84,8 @@ class FilterRelicReplaceOp(SrOperation):
         """
         if pos not in (1, 2, 3, 4, 5, 6):
             raise ValueError(f'部位 pos={pos} 超出 1-6')
-        if set_name is not None and resolve_set_kind(set_name) is None:
-            raise ValueError(f'套装名「{set_name}」未入常量表(sr_relic_sets),'
+        if set_name is not None and ctx.relic_service.resolve_set_kind(set_name) is None:
+            raise ValueError(f'套装名「{set_name}」未入常量表(relic_service),'
                              f'无法确定筛选弹窗 TAB 类别')
         self.pos: int = pos
         self.set_name: str | None = set_name
@@ -199,7 +198,7 @@ class FilterRelicReplaceOp(SrOperation):
     def switch_set_tab(self) -> OperationRoundResult:
         """按套装类别切弹窗 TAB(cavern=隧洞/ornament=位面饰品);TAB 点击
         幂等(已在目标 TAB 时点击无害),文本命中即成功。"""
-        kind = resolve_set_kind(self.set_name)
+        kind = self.ctx.relic_service.resolve_set_kind(self.set_name)
         tab_name = 'TAB-隧洞遗器' if kind == 'cavern' else 'TAB-位面饰品'
         return self.round_by_find_and_click_area(
             self.last_screenshot, _FILTER_RULE_SCREEN, tab_name,

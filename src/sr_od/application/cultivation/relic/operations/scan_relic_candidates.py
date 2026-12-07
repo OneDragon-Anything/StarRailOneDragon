@@ -17,7 +17,6 @@ from sr_od.application.cultivation.relic.relic_list_recognizer import (
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.mys.sr_codes import RELIC_POS_CN
-from sr_od.mys.sr_relic_sets import PIECE_TO_SET
 from sr_od.operations.sr_operation import SrOperation
 
 _REPLACE_SCREEN: str = '遗器-替换'
@@ -146,7 +145,7 @@ class ScanRelicCandidatesOp(SrOperation):
                               for key in ('piece', 'set', 'pos_cn', 'level')})
             return candidate
         piece = detail.get('piece') or item.get('piece')
-        set_def = PIECE_TO_SET.get(piece) if piece else None
+        set_def = self.ctx.relic_service.piece_to_set.get(piece) if piece else None
         candidate['piece'] = piece
         candidate['set'] = set_def.set_name if set_def else item.get('set')
         candidate['pos_cn'] = detail.get('pos_cn') or item.get('pos_cn')

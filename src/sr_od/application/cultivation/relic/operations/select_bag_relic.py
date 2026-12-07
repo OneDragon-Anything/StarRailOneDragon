@@ -13,7 +13,6 @@ from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 from sr_od.context.sr_context import SrContext
 from sr_od.mys.sr_codes import RELIC_POS_CN
-from sr_od.mys.sr_relic_sets import _SET_BY_NAME
 from sr_od.operations.sr_operation import SrOperation
 
 _BAG_SCREEN: str = '背包-遗器'
@@ -55,7 +54,7 @@ class SelectBagRelicOp(SrOperation):
                  main_stat: str | None = None):
         """
         :param pos: 部位号 1-6(1=头部 2=手部 3=躯干 4=脚部 5=位面球 6=连结绳,与 SrRelicPieceDef.pos 同坐标系)
-        :param set_name: 目标套装官方全名(常量表 RELIC_SETS 内;None = 不筛套装,选中该部位列表首件);筛选后选卡以「套装+部位确定的单件名」核对防误选
+        :param set_name: 目标套装官方全名(常量表 relic_sets 内;None = 不筛套装,选中该部位列表首件);筛选后选卡以「套装+部位确定的单件名」核对防误选
         :param main_stat: 主词条偏好,暂未实现,传入显式失败
         """
         if pos not in (1, 2, 3, 4, 5, 6):
@@ -68,9 +67,9 @@ class SelectBagRelicOp(SrOperation):
         if set_name is None:
             self._piece_name: str | None = None  #: 选卡核对期望件名(set_name 派生)
         else:
-            set_def = _SET_BY_NAME.get(set_name)
+            set_def = ctx.relic_service.by_set_name.get(set_name)
             if set_def is None:
-                raise ValueError(f'套装名 {set_name} 不在常量表(RELIC_SETS)')
+                raise ValueError(f'套装名 {set_name} 不在常量表(relic_sets)')
             piece = next((p for p in set_def.pieces if p.pos == pos), None)
             if piece is None:
                 raise ValueError(f'套装 {set_name} 无部位 {pos}({RELIC_POS_CN[pos]})的件')
@@ -167,7 +166,7 @@ class SelectBagRelicOp(SrOperation):
     def switch_set_tab(self) -> OperationRoundResult:
         """位面饰品套装先切「位面饰品」tab(弹窗默认开在隧洞遗器,隧洞套装免切)。
         tab 选中态无文本差异,切换是否生效由扫描结果验证——扫完未找到即诚实失败。"""
-        set_def = _SET_BY_NAME[self.set_name]
+        set_def = self.ctx.relic_service.by_set_name[self.set_name]
         if set_def.kind != 'ornament':
             return self.round_success(status='TAB_OK')
         return self.round_by_find_and_click_area(
