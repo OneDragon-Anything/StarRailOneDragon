@@ -192,7 +192,7 @@ def observe_prep_screen(
             log.info('[cw][gs] 备战席这一帧被门挡住 → 不写、不沿用(状态里留上一次的值)')
         elif _bench_obs is not None and any(
                 s.kind != 'empty' for s in _bench_obs.slots):
-            # 合成特效窗门:星爆动画窗(≥2 帧)内 read_star 读旧星,读数物理不可信(reconcile_tracking 防抖同口径)——本帧不写观察,
+            # 合成特效窗门:星爆动画窗(≥2 帧)内 read_star_opt 读旧星,读数物理不可信(reconcile_tracking 防抖同口径)——本帧不写观察,
             # 保 bench 的 logic 逻辑态值,下帧干净帧实读覆盖。
             # 逻辑态与实读一致 = 零缺陷行;失配 = 逻辑态 bug 保留证据。
             if _reading.merge_effect:
