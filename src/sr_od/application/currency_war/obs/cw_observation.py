@@ -1413,11 +1413,13 @@ def resolve_cost_star(badge_cost: int | None, base_cost: int) -> tuple[int, int,
 # ===== 商店牌试用形态分流(「试用」标签检测)=====
 # 判别依据只有右上角「试用」标签:同一试用形态有灰暗化(亮度 50-60)与正常亮度(≥60)
 # 两种渲染,亮度门判不出;身份仍走既有 SIFT 链,标签只回答「是不是试用形态」。
-_TRIAL_BADGE_TM_PATH: str = 'cw_shop_trial_badge/raw.webp'
+_TRIAL_BADGE_TM_SUB_DIR: str = 'cw_others'
+_TRIAL_BADGE_TMPL_ID: str = 'trial_badge'
 #: 标签搜索带(相对「商店牌-N」rect 的右上角子区偏移 (x1,y1,x2,y2)):标签实测落在
 #: (187,52)-(228,77)(相对槽5 rect),搜索带包住之并留浮动余量(标签右缘恒贴卡右缘)。
 _TRIAL_BADGE_SUB_RECT: tuple[int, int, int, int] = (150, 30, 228, 100)
-#: TM 采信阈值(TM_CCOEFF_NORMED):试用侧实测 0.750-1.000,非试用侧最高 0.479,0.68 两侧余量 ≥0.07。
+#: TM 采信阈值(TM_CCOEFF_NORMED):带标签牌过线侧最低 0.888、无标签牌最高 0.465,0.68 两侧余量 ≥0.20;
+#: 带标签未过线的 6/979 张落在 0.33-0.46(551 张商店展开帧全量扫描实测)。
 _TRIAL_BADGE_TM_THRESH: float = 0.68
 #: 标签灰度模板模块级缓存(None=未加载,加载失败亦置 None 不重试)。
 _trial_badge_gray: MatLike | None = None
@@ -1425,17 +1427,17 @@ _trial_badge_loaded: bool = False
 
 
 def _get_trial_badge_gray() -> MatLike | None:
-    """加载试用标签 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
-    模板 = 实帧裁片 45×34 红标签(assets/template/cw_shop_trial_badge/raw.webp,无损 webp);加载手法同 cw_identity_obs 模块级只读模板缓存惯例。
+    """加载试用标签 TM 模板灰度图(模块级缓存,幂等,读不到 → None)。
+    模板 = 实帧裁片 41×25 红底白字「试用」标签本体(assets/template/cw_others/trial_badge/,经框架 TemplateLoader 读,加载手法同 cw_identity_obs._load_star_look_tmpl)。
     """
     global _trial_badge_gray, _trial_badge_loaded
     if not _trial_badge_loaded:
+        from one_dragon.base.screen.template_loader import TemplateLoader
+
         _trial_badge_loaded = True
-        p = get_project_root() / 'assets' / 'template' / _TRIAL_BADGE_TM_PATH
-        img = cv2.imdecode(np.fromfile(str(p), np.uint8),
-                           cv2.IMREAD_COLOR) if p.is_file() else None
-        _trial_badge_gray = (cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                             if img is not None else None)
+        ti = TemplateLoader().get_template(_TRIAL_BADGE_TM_SUB_DIR,
+                                           _TRIAL_BADGE_TMPL_ID)
+        _trial_badge_gray = ti.gray if ti is not None else None
     return _trial_badge_gray
 
 

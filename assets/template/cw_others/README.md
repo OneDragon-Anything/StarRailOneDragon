@@ -30,3 +30,12 @@
 - 消费方：`src/sr_od/application/currency_war/obs/cw_identity_obs.py`。`read_star_opt` 数星时，面积不到下限的峰用这张模板在灰度搜索带上做带掩码的匹配得到「外观分」，和外接框短边一起判它是不是真星；掩码以外的像素不参与打分。一条龙的备战观察和 agent 的 `analyze_screen` 走的是同一个函数。
 - 识别代码用框架的模板加载器读：`TemplateLoader().get_template('cw_others', 'star_look')`，取 `gray` 当灰度小图、`mask` 当掩码；掩码必须和二值模板同尺寸（19×19），不一致按「读不到模板」处理（面积不足的峰一律不收，退回旧门槛，胖星照读）。
 - 两个下线（外观分 0.60、外接框短边 12 像素）是按这张模板标定的：瘦星外观分最低 0.780、金色饰物最高 0.448（下线两侧余量 0.15 和 0.18）；瘦星短边最小 13，过下线的小块短边都是 9。换了模板必须重做标定，上面这些数字作废。
+
+## 4. 商店牌的「试用」标签（`trial_badge`）
+
+游戏里的名称：试用标记。在货币战争备战画面商店牌的右上角，红底白字「试用」两个字的标签；账号里没有的角色发的是试用版卡，才带这个标签。
+
+- `trial_badge/raw.webp`：标签本体的实帧裁片，41×25，按 3 通道存（框架读入即 RGB）。消费方读入后取 `gray` 转灰度做整块比对。
+- 没有 `mask.png`：整块比对不需要掩码；`config.yml` 里 `auto_mask` 写 `false`，开发工具不会生成掩码。
+- 消费方：`src/sr_od/application/currency_war/obs/cw_observation.py`。`_get_trial_badge_gray` 用框架的模板加载器读：`TemplateLoader().get_template('cw_others', 'trial_badge')`；`_trial_badge_hit_in_crop` 在商店牌右上角的搜索带里做灰度模板匹配。一条龙的商店观察和 agent 的 `analyze_screen` 走的是同一个函数。
+- 采信线 0.68（代码常量 `_TRIAL_BADGE_TM_THRESH`）是按这张模板标定的：带标签牌过线侧最低 0.888、不带标签牌最高 0.465（551 张商店展开帧全量扫描，带标签 979 张过线 973 张，即 99.4%）；带标签却没过线的 6 张落在 0.33–0.46，和不带标签的分数带重叠。换了模板必须重做标定，上面这些数字作废。
