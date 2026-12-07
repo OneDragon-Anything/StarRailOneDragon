@@ -126,10 +126,19 @@ _STAR_CIRC_MIN: float = 0.25
 # peak 局部轮廓的形状门槛,两种配色共用面积上限与长宽比下限:大块衣服 area >600、竖长细条长宽比 <0.80。
 _STAR_AREA_MAX: int = 320
 _STAR_ASPECT_MIN: float = 0.80
-# 金星路径:面积下限 80、长宽比上限 1.20、圆度下限 _STAR_CIRC_MIN。真金星轮廓实测 area 90-190、
-# 长宽比 0.84-1.19;衣饰碎块 area 15-66,过得了面积门的金色衣饰(领结/饰带)长宽比 1.27+。
+# 金星路径:面积下限 80、长宽比上限 1.20、圆度下限 _STAR_CIRC_MIN。真星有两种渲染:旧门槛已收的星
+# 轮廓面积 80-209;瘦星(细十字)54.5-79.5,整段落在下限以下——面积下限只管没过外观判据的峰,
+# 面积不足的峰改看短边 + 外观分(见 _STAR_EXTENT_MIN / _STAR_LOOK_MIN)。
 _STAR_AREA_MIN: int = 80
 _STAR_ASPECT_MAX: float = 1.20
+# 面积不到下限的峰按「外接框短边 + 外观分」收(瘦星判据):短边下限 12 是必需的第二道门——画面上
+# 别处的小星形图标外观分 0.645-0.653 过得了外观下线,短边都只有 9px,真星短边实测最小 13。
+_STAR_EXTENT_MIN: int = 12
+# 外观分下线:瘦星实测最低 0.780、金色饰物最高 0.448,0.60 取两侧中点附近(余量 0.15/0.18)。
+_STAR_LOOK_MIN: float = 0.60
+# 星外观模板:货币战争杂项模板目录 assets/template/cw_others/star_look/。
+_STAR_LOOK_TMPL_DIR: str = 'cw_others'
+_STAR_LOOK_TMPL_ID: str = 'star_look'
 # 光环持有者卡上的星是白芯 + 蓝色描边的四角星,金色掩码对它恒空 → 只换掩码走同一条模板匹配流水线(蓝 = 描边与光晕,近白 = 星芯)。
 # 近白会把衣服亮色也收进来,所以这套掩码只在金色一颗星都没找到时才启用——普通卡必带金星,对普通卡跑它会把金星白芯和衣服亮色数成 2。
 _AURA_STAR_BLUE_LO: tuple[int, int, int] = (85, 60, 150)
@@ -152,17 +161,19 @@ _AURA_CENTER_TOL: float = 6.0
 
 
 class _StarGate(NamedTuple):
-    """一套配色的星在匹配流水线里用的门槛。``center_tol`` 为 None = 不做星组居中校验。"""
+    """一套配色的星在匹配流水线里用的门槛。``center_tol`` 为 None = 不做星组居中校验;
+    ``look_min`` 为 None = 不按外观收峰(面积不到下限的峰一律不收)。"""
     area_min: int
     aspect_max: float
     circ_min: float
     center_tol: float | None
+    look_min: float | None
 
 
 #: 金星路径的门槛。
-_GOLD_STAR_GATE = _StarGate(_STAR_AREA_MIN, _STAR_ASPECT_MAX, _STAR_CIRC_MIN, None)
+_GOLD_STAR_GATE = _StarGate(_STAR_AREA_MIN, _STAR_ASPECT_MAX, _STAR_CIRC_MIN, None, _STAR_LOOK_MIN)
 #: 光环持有者白芯蓝边星的门槛。
-_AURA_STAR_GATE = _StarGate(_AURA_STAR_AREA_MIN, _AURA_STAR_ASPECT_MAX, _AURA_STAR_CIRC_MIN, _AURA_CENTER_TOL)
+_AURA_STAR_GATE = _StarGate(_AURA_STAR_AREA_MIN, _AURA_STAR_ASPECT_MAX, _AURA_STAR_CIRC_MIN, _AURA_CENTER_TOL, None)
 # 四角星 TM 模板(单星 mask,19x19 area190,从备战栏-1 单星提取);模块级缓存避免每帧 imread。
 _STAR_TMPL_CACHE: MatLike | None = None
 
@@ -175,6 +186,61 @@ def _load_star_tmpl() -> MatLike | None:
         if p.exists():
             _STAR_TMPL_CACHE = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
     return _STAR_TMPL_CACHE
+
+
+#: 星外观模板缓存:(灰度小图, 单通道掩码);读不到不缓存,下次再试。
+_STAR_LOOK_TMPL_CACHE: tuple[MatLike, MatLike] | None = None
+_star_look_warn_reasons: set[str] = set()
+
+
+def _load_star_look_tmpl() -> tuple[MatLike, MatLike] | None:
+    """加载星外观模板,返回 (灰度小图, 单通道掩码);读不到返 None(面积不到下限的峰一律不收,行为同旧门槛)。"""
+    global _STAR_LOOK_TMPL_CACHE
+    if _STAR_LOOK_TMPL_CACHE is not None:
+        return _STAR_LOOK_TMPL_CACHE
+    from one_dragon.base.screen.template_loader import TemplateLoader
+
+    tmpl = _load_star_tmpl()
+    ti = TemplateLoader().get_template(_STAR_LOOK_TMPL_DIR, _STAR_LOOK_TMPL_ID)
+    gray: MatLike | None = None
+    mask: MatLike | None = None
+    reason: str | None = None
+    if tmpl is None or ti is None or ti.raw is None or ti.mask is None:
+        reason = '模板文件缺失'
+    else:
+        gray = ti.gray
+        mask = ti.mask if ti.mask.ndim == 2 else cv2.cvtColor(ti.mask, cv2.COLOR_RGB2GRAY)
+        if gray is None or mask is None or gray.shape[:2] != tmpl.shape[:2]:
+            reason = '与二值模板尺寸不一致'
+            gray = None
+            mask = None
+    if reason is not None:
+        if reason not in _star_look_warn_reasons:
+            _star_look_warn_reasons.add(reason)
+            log.warning(f'星外观模板读不到({reason}):面积不到下限的峰一律不收,胖星照读')
+        return None
+    _STAR_LOOK_TMPL_CACHE = (gray, mask)
+    return _STAR_LOOK_TMPL_CACHE
+
+
+def _star_look_map(region: MatLike) -> MatLike | None:
+    """星外观模板在搜索带上的带掩码匹配结果图。输入 region = 槽位裁片的底部中央带(RGB),输出单通道浮点图;模板读不到返 None。"""
+    loaded = _load_star_look_tmpl()
+    if loaded is None:
+        return None
+    gray_tmpl, mask = loaded
+    return cv2.matchTemplate(cv2.cvtColor(region, cv2.COLOR_RGB2GRAY), gray_tmpl,
+                             cv2.TM_CCOEFF_NORMED, mask=mask)
+
+
+def _star_look_score(res: MatLike, py: int, px: int) -> float | None:
+    """峰 (py, px) 的外观分:结果图上该位置上下左右各 1 像素内的最高分(边界截断);范围内没有有限数返 None。
+    取邻域最高是因为峰在金色掩码上的位置和灰度上对得最齐的位置常差 1 像素。"""
+    window = res[max(0, py - 1):py + 2, max(0, px - 1):px + 2]
+    finite = window[np.isfinite(window)]
+    if finite.size == 0:
+        return None
+    return float(finite.max())
 
 
 def _gold_star_mask(region: MatLike) -> MatLike:
@@ -195,10 +261,12 @@ def _aura_star_mask(region: MatLike) -> MatLike:
     return mask
 
 
-def _star_shape_ok(mask: MatLike, py: int, px: int, th: int, tw: int, gate: _StarGate) -> bool:
+def _star_shape_ok(mask: MatLike, py: int, px: int, th: int, tw: int, gate: _StarGate,
+                   look_res: MatLike | None = None) -> bool:
     """peak 局部形状校验:模板窗 ``mask[py:py+th, px:px+tw]`` 内最大轮廓的 area 在
     ``[gate.area_min, _STAR_AREA_MAX]``、长宽比在 ``[_STAR_ASPECT_MIN, gate.aspect_max]``、
-    圆度 > ``gate.circ_min`` 才算一颗星(滤衣饰碎块与细长条)。"""
+    圆度 > ``gate.circ_min`` 才算一颗星(滤衣饰碎块与细长条);面积够下限直接过,面积不足的峰
+    (瘦星)改看外接框短边 ≥ ``_STAR_EXTENT_MIN`` 且外观分 ≥ ``gate.look_min``。"""
     local = mask[py:py + th, px:px + tw]
     if local.size < th * tw:
         return False
@@ -211,9 +279,17 @@ def _star_shape_ok(mask: MatLike, py: int, px: int, th: int, tw: int, gate: _Sta
     _, _, bw, bh = cv2.boundingRect(cc)
     aspect = bw / bh if bh > 0 else 0
     circ = 4 * np.pi * la / perim / perim if perim > 0 else 0
-    return (gate.area_min <= la <= _STAR_AREA_MAX
+    if not (la <= _STAR_AREA_MAX
             and _STAR_ASPECT_MIN <= aspect <= gate.aspect_max
-            and circ > gate.circ_min)
+            and circ > gate.circ_min):
+        return False
+    if la >= gate.area_min:
+        return True
+    # 面积不足的峰(瘦星):短边 + 外观分两条都过才算星;外观分只在这里才取。
+    if gate.look_min is None or look_res is None or min(bw, bh) < _STAR_EXTENT_MIN:
+        return False
+    score = _star_look_score(look_res, py, px)
+    return score is not None and score >= gate.look_min
 
 
 def _center_star_row(row: list[tuple[int, int]], region_w: int, tw: int, tol: float) -> list[tuple[int, int]]:
@@ -232,9 +308,11 @@ def _center_star_row(row: list[tuple[int, int]], region_w: int, tw: int, tol: fl
     return kept
 
 
-def _count_star_peaks(mask: MatLike, tmpl: MatLike, gate: _StarGate) -> int:
+def _count_star_peaks(mask: MatLike, tmpl: MatLike, gate: _StarGate,
+                      region: MatLike | None = None) -> int:
     """在二值 ``mask`` 上数四角星:模板匹配 → 阈值 ``_STAR_TM_THRESH`` → NMS 分离紧贴的星 → 局部形状校验 → 行对齐取星最多的一行 →(门槛要求时)星组居中校验;没有合格的峰返回 0。
-    行对齐:衣饰可能过形状门但 y 偏上不在星行上(真星 N 颗 = 水平一排,同 y ±4px),过形状门的峰按行聚类,只取峰最多的一行(平局取 y 大者——星行在底部)。"""
+    行对齐:衣饰可能过形状门但 y 偏上不在星行上(真星 N 颗 = 水平一排,同 y ±4px),过形状门的峰按行聚类,只取峰最多的一行(平局取 y 大者——星行在底部)。
+    ``region`` = 搜索带 RGB,门槛要求外观分时用它算外观结果图(峰去重后、形状校验前,整次调用只算一次)。"""
     th, tw = tmpl.shape[:2]
     if mask.shape[0] < th or mask.shape[1] < tw:
         return 0
@@ -250,8 +328,9 @@ def _count_star_peaks(mask: MatLike, tmpl: MatLike, gate: _StarGate) -> int:
     for y, x in pts:
         if all((y - py) ** 2 + (x - px) ** 2 > min_dist ** 2 for py, px in peaks):
             peaks.append((int(y), int(x)))
+    look_res = _star_look_map(region) if (gate.look_min is not None and region is not None) else None
     passed: list[tuple[int, int]] = [
-        (py, px) for py, px in peaks if _star_shape_ok(mask, py, px, th, tw, gate)]
+        (py, px) for py, px in peaks if _star_shape_ok(mask, py, px, th, tw, gate, look_res)]
     if not passed:
         return 0
     rows: list[list[tuple[int, int]]] = []
@@ -268,7 +347,7 @@ def _count_star_peaks(mask: MatLike, tmpl: MatLike, gate: _StarGate) -> int:
 
 def read_star_opt(crop: MatLike) -> int | None:
     """数角色卡底部的星(星级);``crop`` = 槽位 RGB 裁片(含立绘 + 底部星行)。两套配色走同一条模板匹配流水线(``_count_star_peaks``),只换掩码:普通卡金星 / 光环持有者白芯蓝边星(金色一颗都没找到才试,原因见 ``_AURA_STAR_BLUE_LO`` 注释)。
-    不用数连通域:星紧贴、衣服又有金色装饰,连通域法会把紧贴的星连成一块;模板匹配逐星打分,NMS 分离紧贴,形状校验滤衣饰。
+    不用数连通域:星紧贴、衣服又有金色装饰,连通域法会把紧贴的星连成一块;模板匹配逐星打分,NMS 分离紧贴,形状校验滤衣饰。面积不到下限的峰按外接框短边和外观分判(瘦星;星外观模板读不到时退回旧门槛)。
     :return: 星级(≥1);没数到星(空图 / 无匹配 / 模板缺 / 数出的不像星)→ None。给 bot 用的保守值 1 由 identify_slots 记进 Unit.star(那个字段是整数)。
     """
     if crop is None or crop.size == 0:
@@ -280,7 +359,7 @@ def read_star_opt(crop: MatLike) -> int | None:
     region = crop[int(h * 0.65):, int(w * 0.15):int(w * 0.85)]  # 底部中央带(cy>0.65,盖前排0.72)
     if region.size == 0:
         return None
-    count = _count_star_peaks(_gold_star_mask(region), tmpl, _GOLD_STAR_GATE)
+    count = _count_star_peaks(_gold_star_mask(region), tmpl, _GOLD_STAR_GATE, region=region)
     if count == 0:
         # 蓝白星路径跑在没找到金星的格子上,格子未必是卡(结算数字、面板白边都会进这套掩码):
         # 一张卡最多 3 颗星,数出更多说明数到的不是星,按没找到处理。
