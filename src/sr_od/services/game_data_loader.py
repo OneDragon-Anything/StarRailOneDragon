@@ -1,10 +1,11 @@
 import json
 from pathlib import Path
+from typing import Any
 
 from one_dragon.utils import os_utils
 
 
-def load_game_data(*relative_parts: str, data_dir: Path | None = None) -> object:
+def load_game_data(*relative_parts: str, data_dir: Path | None = None) -> Any:
     """
     读一份放在 assets/game_data 下的游戏数据文件，返回解析后的对象。
 
