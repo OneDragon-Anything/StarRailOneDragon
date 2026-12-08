@@ -22,6 +22,10 @@ from sr_od.application.treasures_lightward.obs.tl_team_obs import (
     read_left_tab,
     read_team_nodes,
 )
+from sr_od.application.treasures_lightward.operations.team_list_scroll import (
+    page_sig,
+    return_to_top,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 
@@ -37,11 +41,6 @@ class TlFhTeamFillOp(SrOperation):
     _SCROLL_FROM: Point = Point(300, 850)
     _SCROLL_TO: Point = Point(300, 450)
     _SCROLL_DURATION: float = 0.5
-    #: 回顶(固定大幅快拖 3 次,任何起点都到顶;不验证到位——列表天然止于顶部,拖过头无副作用)
-    _TOP_FROM: Point = Point(300, 200)
-    _TOP_TO: Point = Point(300, 1000)
-    _TOP_DURATION: float = 0.3
-    _TOP_DRAG_COUNT: int = 3
 
     def __init__(self, ctx: SrContext, team_names: list[str]):
         """
@@ -171,14 +170,13 @@ class TlFhTeamFillOp(SrOperation):
         return self._page_down(cells, target)
 
     def _return_to_top(self) -> OperationRoundResult:
-        """固定大幅快拖回顶,不验证到位(拖过头无副作用,定案见常量注释)。"""
-        for _ in range(self._TOP_DRAG_COUNT):
-            self.ctx.controller.drag_to(
-                self._TOP_TO, start=self._TOP_FROM, duration=self._TOP_DURATION)
+        """回顶并验证到位(共用 team_list_scroll.return_to_top)。"""
+        if not return_to_top(self):
+            return self.round_fail('回列表顶部未验证到位(达到循环上限)')
         self._need_top = False
         self._down_stagnation = 0
         self._seen_sigs = set()
-        return self.round_wait('回列表顶部', wait=2)
+        return self.round_wait('回列表顶部(已验证)', wait=1)
 
     def _page_down(self, cells: list[AnchorCell], target: str) -> OperationRoundResult:
         """当前页无目标:页签停滞判定 + 向下翻页(见过的签名再现 = 到底 = fail)。"""
@@ -203,12 +201,7 @@ class TlFhTeamFillOp(SrOperation):
     @staticmethod
     def _page_sig(cells: list[AnchorCell]) -> str:
         """当前页签名(可见格识别名集合,用于翻页/到底判定)。"""
-        return '|'.join(sorted(
-            filter(None, (
-                c.guess.char or (c.guess.candidates[0][0] if c.guess.candidates else '')
-                for c in cells
-            ))
-        ))
+        return page_sig(cells)
 
     @staticmethod
     def _member_has(members: list[MemberGuess], name: str) -> bool:

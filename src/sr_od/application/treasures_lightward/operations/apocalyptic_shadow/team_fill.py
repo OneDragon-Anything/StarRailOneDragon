@@ -22,6 +22,11 @@ from sr_od.application.treasures_lightward.obs.tl_team_obs import (
     read_character_cells_by_level,
     read_team_nodes,
 )
+from sr_od.application.treasures_lightward.operations.team_list_scroll import (
+    page_sig,
+    return_to_top,
+    scan_page_sig,
+)
 from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
@@ -36,13 +41,6 @@ _TEAM_SCREEN: str = '末日幻影-编队'
 _SCROLL_FROM: Point = Point(300, 850)
 _SCROLL_TO: Point = Point(300, 530)
 _SCROLL_DURATION: float = 0.5
-
-#: 回顶拖动(手指自上而下;单次 800px/0.3s 快拖 = 惯性滚动约 4+ 页,
-#: 列表到顶自动钳住,连拉 3 次任何起点都到顶)
-_TOP_FROM: Point = Point(300, 200)
-_TOP_TO: Point = Point(300, 1000)
-_TOP_DURATION: float = 0.3
-_TOP_DRAG_COUNT: int = 3
 
 # 星启(难度04,三节点)布局:交互坐标建档在 screen_info「末日幻影-编队」(04- 前缀 area)。
 # 列表卡点击是加/移开关:点已入队角色的卡 = 移出队伍,找卡与点卡都必须避开带「队伍N」标记的卡。
@@ -250,20 +248,9 @@ class TlAsTeamFillOp(SrOperation):
         return self._page_down(cells, target, row_no)
 
     def _return_to_top(self) -> OperationRoundResult:
-        """回顶并验证到位:循环「拖→扫页签」直到页签钳住不变。
-        快拖惯性量随列表位置/内容高度浮动,固定 3 拖不验证可能停在中部,顶部目标永久扫不到。
-        到顶判据 = 相邻两次扫描页签相同(列表钳住不再滚动);空识别帧(余动中)不算钳制。"""
-        prev_sig = ''
-        for _round in range(6):
-            for _ in range(_TOP_DRAG_COUNT):
-                self.ctx.controller.drag_to(
-                    _TOP_TO, start=_TOP_FROM, duration=_TOP_DURATION)
-            time.sleep(1.2)
-            self.screenshot()
-            sig = self._scan_page_sig()
-            if sig and sig == prev_sig:
-                break
-            prev_sig = sig
+        """回顶并验证到位(共用 team_list_scroll.return_to_top)。"""
+        if not return_to_top(self):
+            return self.round_fail('回列表顶部未验证到位(达到循环上限)')
         self._need_top = False
         self._down_stagnation = 0
         self._seen_sigs = set()
@@ -272,8 +259,7 @@ class TlAsTeamFillOp(SrOperation):
 
     def _scan_page_sig(self) -> str:
         """同步截图并返回当前页签名(回顶钳制判定用)。"""
-        cells = read_character_cells_by_level(self.ctx, self.last_screenshot)
-        return self._page_sig(cells)
+        return scan_page_sig(self.ctx, self.last_screenshot)
 
     def _page_down(self, cells: list[AnchorCell], target: str,
                    row_no: int) -> OperationRoundResult:
@@ -299,15 +285,8 @@ class TlAsTeamFillOp(SrOperation):
 
     @staticmethod
     def _page_sig(cells: list) -> str:
-        """当前页签名(可见格识别名集合,用于翻页/到顶判定)。
-
-        cells 元素为带 .guess 的识别单元(AnchorCell 鸭子兼容)。"""
-        return '|'.join(sorted(
-            filter(None, (
-                c.guess.char or (c.guess.candidates[0][0] if c.guess.candidates else '')
-                for c in cells
-            ))
-        ))
+        """当前页签名(可见格识别名集合,用于翻页/到顶判定)。"""
+        return page_sig(cells)
 
     def _advance_after_hit(self, target: str, row_no: int) -> OperationRoundResult:
         """落位推进游标(仅双节点):行内下一角色 → 跨行(点右上收起箭头)
