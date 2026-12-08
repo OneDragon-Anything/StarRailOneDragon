@@ -1,7 +1,7 @@
 ---
 name: stage_transitions
 version: V4.7
-sources: 统计 reports/T-8-early-stats.md §3(全程留用层,底盘=Early∩Final 1165 帖;§1 纯 1/2 费层 847 帖);开局/停买线帖证 = final_comps 各篇「达成路径」([米游社]710 篇逐篇深读);费用/标签 = 注册表 cw_chars.py([图鉴]镜像)
+sources: 统计 reports/T-8-early-stats.md §3(全程留用层,底盘=Early∩Final 1165 帖;§1 纯 1/2 费层 847 帖);开局/停买线帖证 = final_comps 各篇「达成路径」([米游社]710 篇逐篇深读);费用/标签 = 注册表 cw_character/characters.json([图鉴]镜像)
 rebuilt: 2026-11-16(v4.7 赛季重建;数据底盘 = Hot 1000 + HotHard 729 投稿帖;重核时机 = 帖量显著变化或赛季更替)
 ---
 

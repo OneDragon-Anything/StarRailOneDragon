@@ -40,32 +40,32 @@
 
 ### 3.1 角色域
 
-- 入口:`skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py`(产出:注册表段片段 `registry_chars_v<版本>.py` / 立绘模板 `character_avatar/` / 掉出名单 diff 报告 / `--check-only` 对拍;`--config <快照>` 离线读缓存、`--skip-templates` 跳过立绘模板步——只重跑数据面时用)。
-- BWIKI 数值层(货币战争逐星数值,`cw_chars_bwiki_data`):换季改 `gen_bwiki_chars.py` 的 `SEASON_SECTION` 再跑——在线首跑(567 限流被拦就等冷却重跑,只补缺页)→ 缺口报告三组信号(守卫违规/无标题页/动态尾缀)逐名过目 → `--check-only --pages-dir <本季快照>` 归零收尾;守卫违规轮不落数据文件(人工裁定后重跑);接口与页面形态见 sr-od-official-api 的货币战争一文。
-- 注册表 = `src/sr_od/application/currency_war/data/cw_chars.py`。官方段生成片段按两侧标记注释**整段替换**接入(标记与 `cw_chars.py` 官方段标记逐字一致,零人工补逗号;每条 `skills=(...)` 技能块一并重灌);`SYSTEM_UNITS` 系统单位段为实机采集人工维护,生成器不触碰。字段全官方镜像(cost/position/category_tags/羁绊三字段/is_expert/is_hide/skills 从配置照抄;skills = `CharacterSkill` 名/前台后台/分类标签/原文,各星级段原文相同只存一份),角色名经 `canon()` 归一(U+2022→U+00B7;产出段含 • 直接报错)。
-- 验收:`--check-only` 片段 vs config 对拍归零(含 skills)——无需例外清单(注册表为官方多条 1:1 镜像);`DISTINCT_CARDS_PER_COST` 从注册表派生自动跟上;`cw_char_lookup` 任一角色能返回 `skills`(重启 server 后实调);新角色还要能返回 `base_skills`——常规技能对接(`knowledge/cw_char_base_skills.py`)按角色名对常规角色表,对不上、又没在那边登记为「给不出」的,`test_cw_char_base_skills` 报红。
+- 入口:`skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py`(产出:角色注册表 `assets/game_data/cw_character/characters.json` / 立绘模板 `character_avatar/` / 掉出名单 diff 报告 / `--check-only` 对拍;`--config <快照>` 离线读缓存、`--skip-templates` 跳过立绘模板步——只重跑数据面时用)。
+- BWIKI 数值层(货币战争逐星数值,`assets/game_data/cw_character/bwiki_chars.json`):换季改 `gen_bwiki_chars.py` 的 `SEASON_SECTION` 再跑——在线首跑(567 限流被拦就等冷却重跑,只补缺页)→ 缺口报告三组信号(守卫违规/无标题页/动态尾缀)逐名过目 → `--check-only --pages-dir <本季快照>` 归零收尾;守卫违规轮不落数据文件(人工裁定后重跑);接口与页面形态见 sr-od-official-api 的货币战争一文。
+- 注册表 = `assets/game_data/cw_character/characters.json`,生成器整文件重写、勿手编;运行时经 `CurrencyWarService` 读取。`cw_character/system_units.json` 系统单位段为实机采集人工维护,生成器不触碰。字段全官方镜像(cost/position/category_tags/羁绊三字段/is_expert/is_hide/skills 从配置照抄;skills = `CharacterSkill` 名/前台后台/分类标签/原文,各星级段原文相同只存一份),角色名经 `canon()` 归一(U+2022→U+00B7;产出含 • 直接报错)。
+- 验收:`--check-only` 数据文件 vs config 对拍归零(含 skills)——无需例外清单(注册表为官方多条 1:1 镜像);`DISTINCT_CARDS_PER_COST` 从注册表派生自动跟上;`cw_char_lookup` 任一角色能返回 `skills`(重启 server 后实调);新角色还要能返回 `base_skills`——常规技能对接(`knowledge/cw_char_base_skills.py`)按角色名对常规角色表,对不上、又没在那边登记为「给不出」的,`test_cw_char_base_skills` 报红。
 
 ### 3.2 羁绊域
 
 - 数据源双路:官方 config 骨架(`trait_info_list`:trait_id/名/图标/类型有值,过滤 `trait_type in (0,1,2)` = 29 条基座,type 3 主角光环专属不进本域;分层细节恒空)+ 攻略广场 Hot 帖聚合(帖内 `role_stages[].traits[]` 为唯一全结构源,自带官方成员名单 `role_ids`、激活门槛 `layers` 与分层效果全文)——拉若干页帖子聚合即得全量,不用按羁绊逐个筛采。
 - 生成器+对拍一体:`gen_traits.py`(config 骨架过滤 + 帖聚合〔去重 = layers 最多、并列取新帖〕+ 富文本渲染 + role_ids→规范名翻译〔运行期从角色注册表派生映射〕+ 成员对拍〔官方名单 vs 注册表自报,差异逐条人裁进例外清单或修注册表〕+ wiki 交叉报告 + 默认 dry-run 预览 / `--land` 落库)。**成员对拍依赖角色注册表先建**,角色域没闭环前必红——顺序契约,不是缺陷。
-- 注册表 = `src/sr_od/application/currency_war/data/cw_traits_data.py`(`TRAITS` 29 条按 trait_id 稳定机器键;官方口径镜像,生成器产物勿手编)。
+- 注册表 = `assets/game_data/cw_trait/traits.json`(29 条按 trait_id 稳定机器键;官方口径镜像,生成器产物勿手编)。
 
 ### 3.3 装备域
 
-- 入口:`gen_equip_registry.py`(单源 = plaza config `equipment_list`;产出 `cw_equipment_data.py`)。官方分类直落;「简易装备」从全部条目的 compose_list 子件展开派生。
+- 入口:`gen_equip_registry.py`(单源 = plaza config `equipment_list`;产出 `assets/game_data/cw_equipment/equipments.json`)。官方分类直落;「简易装备」从全部条目的 compose_list 子件展开派生。
 - 重跑先对拍旧基准再覆盖写(stdout 掉出/新增清单)。装备模板不经生成器:模板库(`assets/template/cw_equip/`)人工入库,入库规矩见 [equipment-definition.md](equipment-definition.md)。
 - `stacking` 字段为效果文本推断——版本更新后实机抽检新条目。
 - 换赛季注意新装备类别(消费点按 diff 复核),消费侧常量(`EQUIP_TOOL_CATEGORY` / `CONSUMABLE_EQUIP_CATEGORIES`)按新分类重裁。
 
 ### 3.4 投资域
 
-- 入口:`gen_plaza_invest.py`(生成 `cw_invest_data.py` base 层 + diff 报告;`fight_augment_list` + `portal_list`)。
+- 入口:`gen_plaza_invest.py`(生成 `assets/game_data/cw_invest/invests.json` base 层 + diff 报告;`fight_augment_list` + `portal_list`)。
 - base 全官方镜像;人工建模增量(economy 数值化/评估分/环境分类/阵营绑定)在 `kernel/cw_investments.py` overlay 手维护,diff 后逐条重审孤儿键(守卫测试 `test_cw_invest_registry` 辖住)。换赛季 = 大面积重建模,量大可分期,但 base 数据必须先行落库。
 
 ### 3.5 主角光环域
 
-- 入口:`gen_plaza_spot_lights.py`(config 单源直灌:`spot_light_list` + 官方标签枚举);产出 `cw_spot_lights.py`(id/name/desc/tags/suitable_roles 官方口径镜像,数字 id 稳定主键,desc 去富文本)。
+- 入口:`gen_plaza_spot_lights.py`(config 单源直灌:`spot_light_list` + 官方标签枚举);产出 `assets/game_data/cw_spot_light/spot_lights.json`(id/name/desc/tags/suitable_roles 官方口径镜像,数字 id 稳定主键,desc 去富文本)。
 - 适配名单(suitable_roles)为生成期翻译:plaza role id 经角色注册表翻译成规范名,未知 id 直接报错——依赖角色注册表先就绪,顺序契约非缺陷;空名单条目 = 全局/非角色绑定型光环(金币/装备/角色奖励类),官方原样非缺数据。
 - 5 条特殊羁绊授予面(从师/连携追击/星狩誓言/四维狂潮/救世主 = trait 域 400xxx 骨架)在本表登记,桥接信息自足,不在 trait 域重复。⚠️ 按 tag 筛「特殊羁绊」只会命中 4 条——救世主的官方 tag 是「羁绊」,要按名字或 400xxx 语义找齐。
 - 这 5 条官方效果止于冒号,冒号后的正文人工登记在生成器的 `DESC_SUPPLEMENTS`(抄自社区 wiki 的游戏原文转录,非官方页面)。重跑时生成器先对账:表里的 id 掉出 config 直接报错,核对新条目后改表再重跑;官方把效果写全了的条目会打印提示,删掉表项;新赛季新增的授予型光环若官方仍只写到冒号,查到原文后补表项。
@@ -73,9 +73,9 @@
 
 ### 3.6 敌情域
 
-- 注册表 = `src/sr_od/application/currency_war/data/cw_enemy_data.py`:`BOSS_NICKNAMES` 俗称→规范名映射(人工维护,简报读数两段转换用)+ `BOSS_MECHANICS` 机制 tag(bosses.md 图鉴实采)。tag 只作观察分组,不参线分(线侧 boss 克制单一源 = `kernel/cw_affinity_table.BOSS_AFFINITY`)。
+- 注册表 = `assets/game_data/cw_enemy/enemies.json`(人工维护):首领俗称→规范名映射(简报读数两段转换用)+ 机制 tag(bosses.md 图鉴实采)。tag 只作观察分组,不参线分(线侧 boss 克制单一源 = `kernel/cw_affinity_table.BOSS_AFFINITY`)。
 - 版本更新:游戏内数据银行图鉴看是否出新 boss/机制变化 → `docs/game/currency_war/data/bosses.md` 重采 → 注册表同步;俗称映射按新版本社区用语补。
-- **新首领检查(显式对账,缺条目 = 适配未完成)**:新版本/新赛季的首领清单与 `BOSS_MECHANICS` 注册表对账——逐个新首领核对有无条目,没有就补(机制描述能采则采;采不到就先落空 tag 条目并标待补,不允许整条缺失——漏条目时 bot 读简报无机制分组,会在简报屏死循环)。
+- **新首领检查(显式对账,缺条目 = 适配未完成)**:新版本/新赛季的首领清单与机制 tag 注册表(enemies.json)对账——逐个新首领核对有无条目,没有就补(机制描述能采则采;采不到就先落空 tag 条目并标待补,不允许整条缺失——漏条目时 bot 读简报无机制分组,会在简报屏死循环)。
 - **首领头像模板库对账(缺目录 = 适配未完成)**:新首领与 `assets/template/cw_boss_avatar/` 目录对账,新公司补目录与模板(取材口径同既有识别模板规矩,不另行展开)——缺目录 = 简报屏头像识别不出,同死循环暴露,适配不算完。
 
 ### 3.7 识别模板面
@@ -111,7 +111,7 @@
 
 | 层 | 处理 | 理由 |
 |---|---|---|
-| 注册表条目 | 随官方段标记整段替换自然移除 | 带着旧条目跑 = 策略消费过期名单 |
+| 注册表条目 | 随生成器重写自然移除(掉出名单见 diff 报告) | 带着旧条目跑 = 策略消费过期名单 |
 | 角色文档 | 删(git 历史可溯) | 生成物,重跑不再产出 |
 | 识别模板目录 | **暂留**,实机确认无换皮重出再清 | 特殊单位可能以新形态回归,误删 = 识别断档 |
 
@@ -137,8 +137,8 @@
 - **羁绊采集器要跟数据源走**:帖内 trait 条目结构带全所需字段;发现字段缺失先查帖子结构是否变更,别按旧流程重建「按羁绊逐个筛采」。
 - **角色技能全文已在官方配置里**(含星级数值)——不需要外部 wiki 补技能描述;某条目 `skill_stars` 为空按缺数据上报,别脑补。
 - **官方配置的 `trait_info_list` 是骨架**(layers/role_ids/simple_desc 恒空)——分层细节从帖子聚合补全,不从骨架读。
-- **生成物内嵌的生成器路径指针**(`generated_by`/`GEN_CMD`)重跑时自动更新;手改生成物无意义。
-- **`--check-only` 片段 vs config 对拍非零退出 = 生成段待重产/待接入的正常信号**,不是生成器坏了;先看 diff 分型(新角色/费用变/羁绊变)再重跑生成器、按标记整段替换。
+- **生成器产物(JSON)勿手编**:重跑即整体覆盖,手改会被下次生成覆盖。
+- **`--check-only` 数据文件 vs config 对拍非零退出 = 数据待重产的正常信号**,不是生成器坏了;先看 diff 分型(新角色/费用变/羁绊变)再重跑生成器。
 
 ## 边界
 

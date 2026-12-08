@@ -7,19 +7,19 @@
 
 ## `data/` —— 游戏数据(⚠️ 2026-08-18 大收敛:注册表全量建模的 doc 已删,数据单一源铁律)
 
-**已删(代码注册表即单一源,版本更新改注册表+测试,doc 不再维护)**:
-- ~~characters.md + characters/~~ → `cw_chars.CHARACTERS`(查角色用 MCP 工具 `cw_char_lookup`)
-- ~~traits.json + traits/ 34 文件 + factions.md~~ → `cw_traits_data.TRAITS`(29,`skills/sr-od-dev-currency-war/scripts/gen_traits.py` 生成)
-- ~~equipment.md~~ → `cw_equipment_data.EQUIPMENTS`(158)
-- ~~invest_cards.md~~ → `cw_invest_data`(plaza API 生成器直灌注册表)
+**已删(JSON 数据文件即单一源,版本更新重跑生成器+测试,doc 不再维护)**:
+- ~~characters.md + characters/~~ → `cw_character/characters.json`(查角色用 MCP 工具 `cw_char_lookup`)
+- ~~traits.json + traits/ 34 文件 + factions.md~~ → `cw_trait/traits.json`(29 条,`skills/sr-od-dev-currency-war/scripts/gen_traits.py` 生成)
+- ~~equipment.md~~ → `cw_equipment/equipments.json`(158)
+- ~~invest_cards.md~~ → `cw_invest/invests.json`(plaza API 生成器直灌)
 - ~~comp_library.md~~ → `cw_comps.COMP_LIBRARY`(20 套,含 V4.4 评级)
 
 **保留(未全量建模:注册表承载结构化数据,本文承载叙事/启示层)**:
 - [README](data/README.md) —— 索引 + 数据源 / 抓取通道 / 剩余缺口
 - [gameplay.md](data/gameplay.md) —— 官方玩法说明(content/6564 全文)+ 机制速查(**有限行动值(AV)限时** 等)
-- [competitors.md](data/competitors.md) —— ~50 敌人词缀机制分类/克制叙事(**词缀效果原文已入注册表 `affix_effects_data`,HandleBriefing 运行时采集;选卡克制面 = 策略层 `pick_common.AFFIX_COUNTERS_FACTIONS` 直写表**)+ 竞争对手阵营(未建模,唯一源)
+- [competitors.md](data/competitors.md) —— ~50 敌人词缀机制分类/克制叙事(**词缀效果原文已入 `cw_enemy/affix_effects.json`,HandleBriefing 运行时采集;选卡克制面 = 策略层 `pick_common.AFFIX_COUNTERS_FACTIONS` 直写表**)+ 竞争对手阵营(未建模,唯一源)
 - [advantage_layouts.md](data/advantage_layouts.md) —— 优势布局(跨局 meta;注册表未建,唯一源)
-- [bosses.md](data/bosses.md) —— boss 克制(**机制 tag 已入注册表 `cw_enemy_data.BOSS_MECHANICS`(20)+ `matchup`;本文=逐 boss 技能叙事/克制启示层**)
+- [bosses.md](data/bosses.md) —— boss 克制(**机制 tag 已入 `cw_enemy/enemies.json` 机制词条(20)+ `matchup`;本文=逐 boss 技能叙事/克制启示层**)
 
 ## `research/` —— 玩法研究(我们提炼/核实的知识,活文档)
 
@@ -33,5 +33,5 @@
 画面(screen doc,游戏提供的 UI)算游戏玩法,仍在 [docs/game/screens/](../screens/)(`currency_war_*.md`)。
 
 ## 版本维护
-货币战争赛季制,数据随版本变。更新流程:① 投资/环境:重跑 `skills/sr-od-dev-currency-war/scripts/gen_plaza_invest.py`(plaza API,内建 diff 报告,直灌注册表)→ 按 diff 修 overlay 孤儿键;② 角色:重跑 `skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py`;③ 羁绊:重跑 `skills/sr-od-dev-currency-war/scripts/gen_traits.py`(config 骨架过滤 + 攻略广场帖聚合 + 翻译与成员对拍 + wiki 交叉报告;默认 dry-run 预览,`--land` 落库 `cw_traits_data`;依赖角色注册表先行,顺序不可倒);④ 其余:重抓米游社图鉴 → **同步代码注册表**(`cw_chars.CHARACTERS` / `cw_traits_data.TRAITS` / `cw_equipment_data.EQUIPMENTS` 等,注册表是唯一数据源)→ 回归测试。data/ 仅 bosses/competitors 等未建模 doc 需手工同步。
+货币战争赛季制,数据随版本变。更新流程(生成器直接产 `assets/game_data/cw_*/` JSON,流程总表见开发 skill `sr-od-dev-currency-war` 的 `references/version-update.md`):① 投资/环境:重跑 `skills/sr-od-dev-currency-war/scripts/gen_plaza_invest.py`(plaza API,内建 diff 报告)→ 按 diff 修 overlay 孤儿键;② 角色:重跑 `skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py`;③ 羁绊:重跑 `skills/sr-od-dev-currency-war/scripts/gen_traits.py`(config 骨架过滤 + 攻略广场帖聚合 + 翻译与成员对拍 + wiki 交叉报告;默认 dry-run 预览,`--land` 落库 `cw_trait/traits.json`;依赖角色注册表先行,顺序不可倒);④ 其余:装备/主角光环重跑对应生成器(`gen_equip_registry.py` / `gen_plaza_spot_lights.py`);敌情(boss 图鉴/词缀)重抓米游社图鉴与实机采集 → 手工同步 `cw_enemy/` 数据文件 → 回归测试。data/ 仅 bosses/competitors 等未建模 doc 需手工同步。
 数据源优先级:plaza 官方 API / 游戏内(权威)>>> 米游社百科 >>> bwiki / NGA / 攻略(参考)。标 🟢 官方原文 / 🟡 攻略一致 / 🔴 未找到。

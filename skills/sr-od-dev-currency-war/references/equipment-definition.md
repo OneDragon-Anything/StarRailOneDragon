@@ -25,8 +25,8 @@
 
 | 部分 | 回答什么 | 在哪个文件 | 怎么维护 |
 |---|---|---|---|
-| 注册表 | 叫什么、哪一类、效果、怎么合成、带哪些基础名称、信息从哪来、别名、用哪张图标模板 | `data/cw_equipment_data.py`（`EQUIPMENTS`） | 生成器产出，禁止手改 |
-| 基础名称名录（下文简称「名录」） | 一共有哪些基础名称、每个在图标上长什么样 | `data/cw_equipment_basic_names_data.py` | 手工维护 |
+| 注册表 | 叫什么、哪一类、效果、怎么合成、带哪些基础名称、信息从哪来、别名、用哪张图标模板 | `assets/game_data/cw_equipment/equipments.json` | 生成器产出，禁止手改 |
+| 基础名称名录（下文简称「名录」） | 一共有哪些基础名称、每个在图标上长什么样 | `assets/game_data/cw_equipment/equip_basic_names.json` | 手工维护 |
 | 穿戴规则 | 哪些角色能穿、什么条件下才能穿 | `data/cw_equipment_wear_rules_data.py` | 手工维护 |
 | 图标 | 画面上长什么样 | `assets/template/` 下的装备图标库和角标图目录 | 手工入库 |
 
@@ -34,19 +34,19 @@
 - **基础名称不带穿戴限制。** 基础名称只说「看图标能叫它什么」。谁能穿只写在穿戴规则里。
 - **注册表只通过生成器改。** 生成器 = `skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py`。
 - **几条装备共用一张图标时，谁用哪张只由注册表的「模板」写明**（见 3.7）。
-- **类别名在代码里另有一份常量**：`data/cw_equipment_categories.py`，一个类别一个常量，和名录里的类别一一对应。新写「按类别取装备」的名单、白名单、「这件是哪一类」的判断时引它，不写类别名字面量——写死的类别名在换赛季改名以后会静默找不到装备（名单变空、该发装备的卡一件不发、不报错）。常量和注册表、名录对不上时测试会红（见第 8 章）。
+- **类别名在代码里另有一份常量**：`currency_war_def.py`（货币战争 service 的类型定义，`src/sr_od/services/currency_war/`），一个类别一个常量，和名录里的类别一一对应。新写「按类别取装备」的名单、白名单、「这件是哪一类」的判断时引它，不写类别名字面量——写死的类别名在换赛季改名以后会静默找不到装备（名单变空、该发装备的卡一件不发、不报错）。常量和注册表、名录对不上时测试会红（见第 8 章）。
 
 ### 1.2 现值查代码，不查本文档
 
 | 要查什么 | 去哪查 |
 |---|---|
-| 一件装备的类别、效果、合成路线、来源、别名 | 注册表的 `EQUIPMENTS` |
+| 一件装备的类别、效果、合成路线、来源、别名 | 注册表 `assets/game_data/cw_equipment/equipments.json`（运行时经 `CurrencyWarService` 的 `equipments` 视图读取） |
 | 一件装备用哪张图标模板、还有哪些装备也用这张 | 注册表每条的 `template` |
-| 一共有哪些基础名称、哪个角标标哪个基础名称 | 名录的 `EQUIP_BASIC_NAMES` |
-| 一个类别、一件装备带哪些基础名称 | `CATEGORY_BASIC_NAMES`（类别 → 基础名称）、`ITEM_BASIC_NAMES`（单件 → 基础名称） |
+| 一共有哪些基础名称、哪个角标标哪个基础名称 | 名录 `assets/game_data/cw_equipment/equip_basic_names.json` 的 `basic_names` |
+| 一个类别、一件装备带哪些基础名称 | 名录的 `category_basic_names`（类别 → 基础名称）、`item_basic_names`（单件 → 基础名称） |
 | 一件装备谁能穿、有没有核实过谁都能穿、有什么穿戴前置 | `WEAR_ONLY_BY`、`WEAR_BY_ANYONE`、`EQUIP_WEAR_PREREQUISITES` |
-| 代码里用的类别名常量 | `data/cw_equipment_categories.py` 的 `CAT_*`；全部类别 = `EQUIP_CATEGORIES` |
-| 哪些装备从 BWIKI 取、哪些是手工登记、有哪些别名 | `data/cw_equipment_extra_data.py` |
+| 代码里用的类别名常量 | `currency_war_def.py` 的 `CAT_*`；全部类别 = `EQUIP_CATEGORIES` |
+| 哪些装备从 BWIKI 取、哪些是手工登记、有哪些别名 | `assets/game_data/cw_equipment/equip_extra.json` |
 | 生成器怎么跑、读哪些文件、打印什么 | 生成器文件开头的说明、`--help` |
 
 ## 2. 加一件装备：按顺序做完八步
@@ -83,9 +83,9 @@ BWIKI 是玩家编辑的资料站，不是官方数据。接口细节见 skill `
 
 按顺序判断：
 
-- **BWIKI 上有本季的页面，它的「类型」在 `data/cw_equipment_extra_data.py` 的 `BWIKI_PULL_TYPES` 里** → 走 BWIKI。
-- **BWIKI 上有本季的页面，类型不在 `BWIKI_PULL_TYPES` 里** → 先按手工登记走，同时列出来问负责人。负责人定了要这个类型 → 把类型加进 `BWIKI_PULL_TYPES`，从 `EXTRA_EQUIPS` 里删掉这件，重跑生成器。
-- **BWIKI 上没有本季的页面，或者来源还没确认** → 手工登记：在 `EXTRA_EQUIPS` 里加一条，写名字、一行出处。类别按 3.4。
+- **BWIKI 上有本季的页面，它的「类型」在 `assets/game_data/cw_equipment/equip_extra.json` 的 `bwiki_pull_types` 里** → 走 BWIKI。
+- **BWIKI 上有本季的页面，类型不在 `bwiki_pull_types` 里** → 先按手工登记走，同时列出来问负责人。负责人定了要这个类型 → 把类型加进 `bwiki_pull_types`，从 `extra_equips` 里删掉这件，重跑生成器。
+- **BWIKI 上没有本季的页面，或者来源还没确认** → 手工登记：在 `equip_extra.json` 的 `extra_equips` 里加一条，写名字、一行出处。类别按 3.4。
 
 「待跟进事项」= 货币战争的待办文件，写法见本 skill 入口文件的「待跟进事项」行。
 
@@ -118,7 +118,7 @@ BWIKI 来的条目必须长这样。「模板块」= 页面里按模板写成的
 ### 3.6 别名
 
 - 装备名里有不好打、不好读的符号时，才起别名。
-- 别名由负责人定，写在 `data/cw_equipment_extra_data.py` 的 `EQUIP_ALIASES`（装备名 → 别名，可以几个）。
+- 别名由负责人定，写在 `assets/game_data/cw_equipment/equip_extra.json` 的 `aliases`（装备名 → 别名，可以几个）。
 - 别名不能和任何装备名、别的别名相同。
 - 按名字找装备，一律用 `get_equip`，它认别名。别处不写「别名 → 装备名」的对照。
 - 攻略、文档里写装备名或别名都行。
@@ -138,7 +138,7 @@ BWIKI 来的条目必须长这样。「模板块」= 页面里按模板写成的
 重跑生成器后，按打印的「掉出清单」逐件处理：
 
 - 删装备图标库里它的图。
-- 穿戴规则、`ITEM_BASIC_NAMES` 里有它的，删掉。
+- 穿戴规则、名录的 `item_basic_names` 里有它的，删掉。
 - 它所在的类别里一件不剩 → 名录和类别名常量里的这个类别删掉。
 - 更新测试期望。
 
@@ -160,15 +160,15 @@ BWIKI 来的条目必须长这样。「模板块」= 页面里按模板写成的
 
 ### 4.3 加一个基础名称要同时做
 
-1. 在名录的 `EQUIP_BASIC_NAMES` 加一条，四样写全：名字、种类（类别或形态）、图标上怎么认、角标名。
-2. 属于类别的，在 `CATEGORY_BASIC_NAMES` 加上它的类别，在 `data/cw_equipment_categories.py` 加上它的常量、放进 `EQUIP_CATEGORIES`。
+1. 在名录（`assets/game_data/cw_equipment/equip_basic_names.json` 的 `basic_names`）加一条，四样写全：名字、种类（类别或形态）、图标上怎么认、角标名。
+2. 属于类别的，在名录的 `category_basic_names` 加上它的类别，在 `currency_war_def.py` 加上它的类别常量、放进 `EQUIP_CATEGORIES`。
 3. 带角标的，先按 5.3 把角标接入识别，再把角标名填进名录这一条。
 4. 重跑生成器。
 5. 补第 8 章的测试。
 
 ### 4.4 一件装备要的基础名称和类别对不上
 
-写进 `ITEM_BASIC_NAMES`（单件 → 基础名称）。只写类别规则给不了的。
+写进名录的 `item_basic_names`（单件 → 基础名称）。只写类别规则给不了的。
 
 ### 4.5 名字用什么
 
@@ -291,11 +291,11 @@ BWIKI 来的条目必须长这样。「模板块」= 页面里按模板写成的
 
 测试住测试仓 `sr-od-test/`，路径和源码同路径。本章里没带 `sr-od-test/` 开头的测试路径，都相对 `sr-od-test/test/sr_od/application/currency_war/`。只锁下面几类，其余不写。
 
-- **图标和注册表对得上**（`data/test_cw_equipment_basic_names_data.py`）：装备图标库里的每个文件名，都是装备名或别名。注册表里类别是列车改件的装备，每件都在图标库里有图。
+- **图标和注册表对得上**（`sr-od-test/test/sr_od/services/currency_war/test_currency_war_service.py`）：装备图标库里的每个文件名，都是装备名或别名。注册表里类别是列车改件的装备，每件都在图标库里有图。
 - **带透明通道的图标读得对**（`obs/test_cw_equipment.py`）：读图时透明处压平在 `_EQUIP_ICON_BACKGROUND` 上，不透明处原样。
 - **基础名称对得上**（同上）：注册表每条的 `basic_names` 都在名录里。每个类别都在 `CATEGORY_BASIC_NAMES` 里。名录里写了角标名的，角标图存在。
 - **别名不撞名**（同上）：别名不和任何装备名相同。按别名找得到装备。
-- **类别名常量对得上**（`data/test_cw_equipment_categories.py`）：常量集合 = 注册表里出现过的全部类别，也 = 名录里的全部类别。
+- **类别名常量对得上**（`sr-od-test/test/sr_od/services/currency_war/test_currency_war_service.py`）：常量集合 = 注册表里出现过的全部类别，也 = 名录里的全部类别。
 - **按类别取装备的名单非空**：策略表里的类别词都在注册表里找得到装备，武器批发商的名单 = 注册表里全部简易装备（`kernel/test_cw_investments.py`）；「获得随机骇客改件」的名单 = 注册表里全部骇客改件（`kernel/test_cw_gain_effects.py`）；「随后获得简易装备」的到期池 = 注册表里全部简易装备（`kernel/test_cw_effect_inventory.py`）；冶金炉白名单名单外的类别不记账（`kernel/cw_action_report/test_tool_use.py`）。
 - **合成材料的类别照官方数据落**（同上）。
 - **BWIKI 页面怎么读**（`sr-od-test/test/skills/sr-od-dev-currency-war/scripts/test_gen_equip_registry.py`）：几个赛季的模板块只取当前版本那块。按档分页的并成一条、一档一行。

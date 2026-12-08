@@ -219,7 +219,7 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 | 阵容知识怎么提炼/修订/版本重跑 | [references/compo-knowledge.md](references/compo-knowledge.md)(证据三层+三笔账) |
 | **阵容定义字段设计方法论**(字段准入判据/目标态快照原则/时间维度归属/名单多胞胎警惕) | [references/comp-definition.md](references/comp-definition.md) |
 | 过渡阵容(引擎池/核心池/渐进路径) | `research/transition_combos.md` + `combo_methodology.md` + `transitions.md` |
-| 游戏数据值(角色/羁绊/装备/概率) | 代码注册表 `cw_chars`/`cw_traits_data`/`cw_equipment`/`cw_shop_odds` 等——**值只在代码,data doc 只记「凭什么信」** |
+| 游戏数据值(角色/羁绊/装备/概率) | 数据层数据文件 `assets/game_data/cw_*/` 的 JSON(概率 = 保留模块 `cw_shop_odds`)——**值只在数据文件,data doc 只记「凭什么信」** |
 | **装备定义**(注册表字段、基础名称名录、穿戴规则、图标模板各住哪;新装备怎么进来) | [references/equipment-definition.md](references/equipment-definition.md) |
 | 数据怎么采集/版本更新重采/采集钩子盘点 | [references/data-collection.md](references/data-collection.md) |
 | 版本更新后 CW 域要做哪些事(适配清单) | [references/version-update.md](references/version-update.md)(判型/各域明细/换赛季战役组织) |

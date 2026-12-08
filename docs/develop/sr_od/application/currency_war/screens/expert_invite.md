@@ -17,7 +17,7 @@
 
 - **给 agent 看的结果**：这个画面的识别范围只有选项。返回两项：四张卡的羁绊名和点击坐标（`cards`）、「现金为王」的点击坐标（`cash_point`）。上阵羁绊计数不是这个画面读的，只随上报载荷带给一条龙（选卡判据用），不返回给 agent（登记在货币战争开发 skill `flow/screen-op.md` §2「只给一条龙的读数类」）。
 - 上阵羁绊计数 board:取自状态容器(`GameState.board`,按上阵行读时现算),不读画面上的羁绊面板;没有对局对象 = 空 dict 走现金为王兜底;
-- 卡羁绊解析 `_resolve_card_bonds`(逐卡 area 约束 OCR):文本精确命中 `data/cw_factions.py::FACTIONS` 键 → 文本含键(OCR 噪声容错)→ 文本 = `data/cw_chars.py::get_char` 角色名命中取其首个羁绊(factions 优先,空则 schools)→ 全未命中 = None(策略层走兜底);
+- 卡羁绊解析 `_resolve_card_bonds`(逐卡 area 约束 OCR):文本精确命中羁绊注册表键(`CurrencyWarService.trait_by_name`,源 `cw_trait/traits.json`)→ 文本含键(OCR 噪声容错)→ 文本 = 运行时 `CurrencyWarService.get_char` 角色名命中取其首个羁绊(factions 优先,空则 schools)→ 全未命中 = None(策略层走兜底);
 - 选卡坐标解算(坐标随观察上报,[op-layer.md](op-layer.md) §1.1「选择坐标观察上报」):四卡区中心(`CARD_AREAS` 逐区 `area_center`)+「卡-现金为王」区中心,观察期一次解算,值形状 = 1080p 平铺元组,随 payload 同门一并上报;坐标单一真相源 = 观察上报(动作 op 自状态容器按 `slot` 取,见 §4)。
 
 观察 payload = `CwScreenExpertInviteObs`(`on_screen`/`card_bonds`/`board`/`card_points`/`cash_point`/`screen`,住 `kernel/cw_screen_report/expert_invite.py`);report = `report_screen_expert_invite_obs` 载体写状态容器 `expert_invite` 槽(`ExpertInvitePayload` card_bonds/board/card_points/cash_point 四字段同门一并写,恒写;match/gs 缺席的局外兜底路径跳过)。

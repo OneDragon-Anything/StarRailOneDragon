@@ -25,7 +25,7 @@
 
 传历史图(不是刚从游戏窗口截的)或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`briefing_extras_of`)从同一份读数拼出,键集 = `BRIEFING_EXTRAS_DOC`。
 
-词缀效果采集段 `_collect_affix_effects`(在画面 op 里,排在底层函数之后;读数都取自没点过词缀的画面):逐词缀点采(center 点击 → tooltip 弹出等待 → 截图 → `read_affix_effect`)→ 对注册表 `data/affix_effects_data.py` 最新(`load_affix_effects_from_file`)比对 → **新名/不一致才** `save_affix_screenshot` + 收集写回(`write_affix_effects`;写回本轮内存不生效,下轮 import 生效);OCR 采不到即跳过;best-effort 失败不阻塞点「下一步」。观察 payload = `CwScreenBriefingObs`;观察上报即对账边界 = `report_screen_briefing_obs` 落状态容器(三闸在 report 内;字段语义见 §6)。
+词缀效果采集段 `_collect_affix_effects`(在画面 op 里,排在底层函数之后;读数都取自没点过词缀的画面):逐词缀点采(center 点击 → tooltip 弹出等待 → 截图 → `read_affix_effect`)→ 对注册表 `assets/game_data/cw_enemy/affix_effects.json` 最新(`load_affix_effects_from_file`)比对 → **新名/不一致才** `save_affix_screenshot` + 收集写回(`write_affix_effects`;写回不影响已加载视图,下轮启动生效);OCR 采不到即跳过;best-effort 失败不阻塞点「下一步」。观察 payload = `CwScreenBriefingObs`;观察上报即对账边界 = `report_screen_briefing_obs` 落状态容器(三闸在 report 内;字段语义见 §6)。
 
 ## 4. 动作面
 
@@ -52,7 +52,7 @@
 - `gs.plane_bosses`:语义 = 位面序真值(boss_fit 消费端规范名,经 `clean_boss_names_by_lcs` 两段转换归一;任一候选转换失败 = 观察失败,round_fail 不写不上报返回主循环重新观察,规范 = op-layer.md §1.1 观察标准化门);
 - `gs.enemy_difficulty`:恒稳开局基线(逐帧敌方难度读数真读到达即覆盖)。
 
-词缀效果采集留在画面 op 的观察侧,排在读数之后:每次进屏重读重采,点采对注册表 `data/affix_effects_data.py` 比对自身幂等(一致即跳过,无重复收集)。词缀的运行时登记在底层函数的上报一步:`kernel/cw_affix_effects.py::register_affixes_from_names`(命中结构化注册才入账本;best-effort)。无落地登记件(三字段状态容器直写 = 观察写端,非动作发出登记)。
+词缀效果采集留在画面 op 的观察侧,排在读数之后:每次进屏重读重采,点采对注册表 `assets/game_data/cw_enemy/affix_effects.json` 比对自身幂等(一致即跳过,无重复收集)。词缀的运行时登记在底层函数的上报一步:`kernel/cw_affix_effects.py::register_affixes_from_names`(命中结构化注册才入账本;best-effort)。无落地登记件(三字段状态容器直写 = 观察写端,非动作发出登记)。
 
 ## 7. 子态与 overlay
 

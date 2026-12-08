@@ -1,7 +1,7 @@
 ---
 name: final_jipo_family
 version: V4.7
-sources: 深读批 R9-notes.md(52 帖全量);机制验证 reports/T-6-r1.md、T-6-traits-verify.md、T-6-chars-equip-verify.md;注册表 cw_traits_data/cw_equipment_data(V4.7);统计 plaza_meta.md(V4.7,710 帖)
+sources: 深读批 R9-notes.md(52 帖全量);机制验证 reports/T-6-r1.md、T-6-traits-verify.md、T-6-chars-equip-verify.md;注册表 cw_trait/traits.json/cw_equipment/equipments.json(V4.7);统计 plaza_meta.md(V4.7,710 帖)
 rebuilt: 2026-11-16(v4.7 赛季重建;重核时机 = 帖量显著变化或赛季更替)
 ---
 
@@ -103,7 +103,7 @@ rebuilt: 2026-11-16(v4.7 赛季重建;重核时机 = 帖量显著变化或赛季
 
 ## 8. 证据与存疑
 
-- 机制引用:[图鉴]=cw_traits_data(trait_id 200502 击破/100802 星核猎手/100102 仙舟舰队/300302 巡海游侠/101002 梦境交织/100402 星间旅人/100902 小小巨人)与 cw_equipment_data(火力风暴潮/反重力皮靴/光速螺旋桨/虫洞掘进钻头/星航履/永动机/蓄能帆/电磁弹射器/流星飞翼/六种星徽);击破羁绊在 T-6 无专节,档位数值直接引注册表原文;
+- 机制引用:[图鉴]=cw_trait/traits.json(trait_id 200502 击破/100802 星核猎手/100102 仙舟舰队/300302 巡海游侠/101002 梦境交织/100402 星间旅人/100902 小小巨人)与 cw_equipment/equipments.json(火力风暴潮/反重力皮靴/光速螺旋桨/虫洞掘进钻头/星航履/永动机/蓄能帆/电磁弹射器/流星飞翼/六种星徽);击破羁绊在 T-6 无专节,档位数值直接引注册表原文;
 - [米游社]运营知识=52 帖逐帖深读(R9-notes.md);节奏统计:6级搜牌×20/速升9级×18/速升8级×7/7级搜牌×4/5级搜牌×3;三星率:流萤 0.66/波提欧 0.23/大丽花 0.16/乱破 0.10/雪衣 0.04;
 - 存疑集中列(均待实机验证):
   - 「淬刃」=帖 27 作者对千冶·刃叠层收益的称呼,官方配置无此词;「非核心≤2 件」纪律同出自该帖(帖间装备行有旁证、无第二帖明文);

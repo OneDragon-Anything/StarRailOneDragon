@@ -15,7 +15,7 @@
 **机制解释层的数据源细分**(读什么去哪读):
 1. **角色技能说明**——⚠️ 两层数据源别混:官方 config API 的 skills 字段只有技能名无描述;BWIKI 货币战争/<角色名> 页有全文(含星级数值);游戏内图鉴同等权威。先例:角色「以更高速度行动」类技能只在技能层可见,羁绊层推不出——统计说它常驻,技能文本解释它为什么是引擎件。
 2. **羁绊效果**——官方 config `role_list.trait_details` 程序可读(激活门槛在此层)。
-3. **装备效果/投资策略·环境效果**——注册表(`cw_equipment`/`cw_invest_data`)为值单一源,人读时与 `docs/game/currency_war/data/` 交叉核对。
+3. **装备效果/投资策略·环境效果**——数据层(`cw_equipment/equipments.json`/`cw_invest/invests.json`)为值单一源,人读时与 `docs/game/currency_war/data/` 交叉核对。
 
 ### 经济期望方法论(「货币战争」的玩法本质)
 
@@ -270,6 +270,6 @@
 ## 防坑
 
 - **跳层病**:只看聚类就写结论(最常见);只读攻略不复核机制(次常见——版本敏感)。自检:这条结论走过三层了吗?
-- **把生成器产物当手编文档改**:改注册表(`cw_chars` 等)前先查 skill scripts(`skills/sr-od-dev-currency-war/scripts/`)有没有该文件的生成器——`*_data.py` 数据层勿手编,判断层文件反向标注来源;改错层会被下次生成覆盖或成双源。
+- **把生成器产物当手编文档改**:改数据文件(如 `cw_character/characters.json`)前先查 skill scripts(`skills/sr-od-dev-currency-war/scripts/`)有没有该文件的生成器——生成器产出的 JSON 数据层勿手编,判断层文件反向标注来源;改错层会被下次生成覆盖或成双源。
 - **深读底稿堆进共享 docs**:工作过程归本地;共享层只收被消费的结论。
 - **一帖一 carry 假设**:官方标记可能多 carry 同帖;分桶逻辑看生成器实现,别脑补。

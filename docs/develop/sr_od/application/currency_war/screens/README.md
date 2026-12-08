@@ -83,7 +83,7 @@
 
 | 游戏可用动作 | 机制依据 | 我们的 op | 访问终结语义 |
 |---|---|---|---|
-| 简报点「下一步」 | 首领出现后约 1s 可点(用户口述) | `operations/cw_screen/cw_screen_briefing.py::CwScreenBriefing`(阶段一身份行「货币战争-简报」);内嵌词缀效果采集段 `_collect_affix_effects`(逐词缀点采 OCR 效果,对注册表 `src/sr_od/application/currency_war/data/affix_effects_data.py` 比对(注册表住 src 树代码;本文头注 `data/X.md` 短路径约定仅适用于 docs/game 侧,不适用于 src 文件),新名/不一致才截图收集;采集写端 best-effort,OCR 采不到即跳过) | 点推进即终结(空决策形态;点采 tooltip 不终结) |
+| 简报点「下一步」 | 首领出现后约 1s 可点(用户口述) | `operations/cw_screen/cw_screen_briefing.py::CwScreenBriefing`(阶段一身份行「货币战争-简报」);内嵌词缀效果采集段 `_collect_affix_effects`(逐词缀点采 OCR 效果,对注册表 `assets/game_data/cw_enemy/affix_effects.json` 比对(词缀效果注册表为数据文件;本文头注 `data/X.md` 短路径约定仅适用于 docs/game 侧,不适用于数据文件路径),新名/不一致才截图收集;采集写端 best-effort,OCR 采不到即跳过) | 点推进即终结(空决策形态;点采 tooltip 不终结) |
 | BOSS 简报点空白 | 「点击空白处继续」出现即可点(用户口述) | `operations/cw_screen/cw_screen_boss_briefing.py::CwScreenBossBriefing`(阶段一身份行「货币战争-BOSS简报」;位面过渡身份帧含 boss 判别片段时排他接管);点掉后返回主循环重新判定——回备战并自动弹店(用户口述,多触发源之一;接管局例外 = 恢复局商店锁死态只能出战,见 [boss_briefing.md](boss_briefing.md) 开放设计注①) | 点空白即终结 |
 | 位面过渡点空白 | 「点击空白处继续」提示出现后动画完结,即可点(用户口述) | `operations/cw_screen/cw_screen_plane_transition.py::CwScreenPlaneTransition`(阶段一身份行「货币战争-位面过渡」) | 点空白即终结 |
 | 位面详情点 X 关闭 | game 侧画面档 = docs/game/screens/货币战争-位面详情.md(检视浮层;用途见 research/plane_schedule_observed.md「位面详情画面」条) | `operations/cw_screen/cw_screen_plane_detail.py::CwScreenPlaneDetail`(阶段一身份行「货币战争-位面详情」,分发判定单一源 = skills/sr-od-dev-currency-war/references/flow/loop.md §2;单篇动作清单 = [plane_detail.md](plane_detail.md) §4) | 点 X 即终结(空决策形态) |

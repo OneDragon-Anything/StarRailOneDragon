@@ -1,7 +1,7 @@
 ---
 name: transition_combos
 version: V4.7
-sources: 统计 reports/T-8-early-stats.md(Early 纯 1/2 费层 847 帖激活频次/两两组合,官方激活口径);机制验证 reports/T-6-r1.md + T-6-traits-verify.md(18 羁绊裁决);成员/费用/档位文本 = 注册表 cw_traits_data.py / cw_chars.py;开局与站点帖证 = final_comps 各篇「达成路径」([米游社]逐篇深读)
+sources: 统计 reports/T-8-early-stats.md(Early 纯 1/2 费层 847 帖激活频次/两两组合,官方激活口径);机制验证 reports/T-6-r1.md + T-6-traits-verify.md(18 羁绊裁决);成员/费用/档位文本 = 注册表 cw_trait/traits.json / cw_character/characters.json;开局与站点帖证 = final_comps 各篇「达成路径」([米游社]逐篇深读)
 rebuilt: 2026-11-16(v4.7 赛季重建;重核时机 = 帖量显著变化或赛季更替)
 ---
 

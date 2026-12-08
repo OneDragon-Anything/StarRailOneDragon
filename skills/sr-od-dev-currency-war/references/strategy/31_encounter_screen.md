@@ -30,7 +30,7 @@ decide(options, gs)
 
 - **签名最小**:无阵容意向参(词缀轴 = 死输入——遭遇选项 UI 不显词缀、战后才显,难度轴按战力状态判);无刷新已用参(次数闸内嵌,读剩余语义)。
 - **空候选帧**:`options` 空 → `EncounterPickDecision(idx=0, reason='no-options')`(纯函数定义完备;观察层守卫——读不到标题返空列表零点击——下不可达)。
-- **依赖面**:状态容器读口 `gs.settlement_ring`(结算观测环窗口)/`gs.encounter_log`(经验档层)/`gs.encounter_refresh_left`(刷新阀);奖励检测集 = `kernel/cw_obs_core.DIAMOND_EQUIP_NAMES`(kernel 手维护读数域真值,生成文件不可作宿主);装备注册表 `data/cw_equipment_data.EQUIPMENT_ROSTER`。依赖方向:策略层 → kernel/data 单向(kernel 零指向 strategies、策略层零 import obs,宪法五)。
+- **依赖面**:状态容器读口 `gs.settlement_ring`(结算观测环窗口)/`gs.encounter_log`(经验档层)/`gs.encounter_refresh_left`(刷新阀);奖励检测集 = `kernel/cw_obs_core.DIAMOND_EQUIP_NAMES`(kernel 手维护读数域真值,生成文件不可作宿主);装备注册表(`CurrencyWarService.equipment_roster`,源 `cw_equipment/equipments.json`)。依赖方向:策略层 → kernel/data 单向(kernel 零指向 strategies、策略层零 import obs,宪法五)。
 
 ### 2.1 窗口(最近 2 普战行)
 
