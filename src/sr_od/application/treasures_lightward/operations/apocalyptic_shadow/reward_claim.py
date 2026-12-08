@@ -58,6 +58,9 @@ _MODE_CONFIGS: dict[str, ClaimModeConfig] = {
 #: 上限 6 仅防「领取按钮反复出现但获得物品页一直不出现」的异常重试死循环。
 _CLAIM_CLICK_LIMIT: int = 6
 
+#: 带到达验证的点击连点上限(防 round_wait 清零节点重试计数导致死循环)。
+_WAIT_CLICK_LIMIT: int = 6
+
 
 def _tab_label(tab_area: str) -> str:
     """页签区域名 → 页签的文字标签(去掉前缀 tab- 和后缀 -选中)。"""
@@ -82,6 +85,10 @@ class TlRewardClaimOp(SrOperation):
         self._mode: str = mode
         self._cfg: ClaimModeConfig = _MODE_CONFIGS[mode]
         self._claim_clicks: int = 0  #: 「领取」成功点击计数(预算守卫,见 _CLAIM_CLICK_LIMIT)
+        self._entry_clicks: int = 0
+        self._tab2_clicks: int = 0
+        self._close_obtained_clicks: int = 0
+        self._exit_clicks: int = 0
 
     @operation_node(name='进入馈赠弹窗', is_start_node=True, node_max_retry_times=6)
     def _enter_gift(self) -> OperationRoundResult:
@@ -92,15 +99,21 @@ class TlRewardClaimOp(SrOperation):
                 or self.round_by_find_area(screen, cfg.gift_screen, cfg.tab_areas[1]).is_success):
             return self.round_success('已在馈赠弹窗', wait=1)
         anchor1, anchor2 = cfg.select_anchors
-        if (self.round_by_find_area(screen, cfg.select_screen, anchor1).is_success
+        if not (self.round_by_find_area(screen, cfg.select_screen, anchor1).is_success
                 and self.round_by_find_area(screen, cfg.select_screen, anchor2).is_success):
-            return self.round_by_find_and_click_area(
-                screen, cfg.select_screen, cfg.entry_area,
-                pre_delay=0.5, success_wait=2,
-                until_find_all=[(cfg.gift_screen, cfg.tab_areas[0])],
-            )
-        return self.round_fail(
-            f'不在 {self._mode} 的选关屏,也不在它的馈赠弹窗(前置:先到该玩法的选关屏)')
+            return self.round_fail(
+                f'不在 {self._mode} 的选关屏,也不在它的馈赠弹窗(前置:先到该玩法的选关屏)')
+        if self._entry_clicks >= _WAIT_CLICK_LIMIT:
+            return self.round_fail(
+                f'点了 {_WAIT_CLICK_LIMIT} 次 {cfg.entry_area}，{cfg.gift_screen} 弹窗未打开')
+        result = self.round_by_find_and_click_area(
+            screen, cfg.select_screen, cfg.entry_area,
+            pre_delay=0.5, success_wait=1.5, retry_wait=1.5,
+        )
+        if result.is_success:
+            self._entry_clicks += 1
+            return self.round_wait(f'已点 {cfg.entry_area}({self._entry_clicks})', wait=1.5)
+        return result
 
     @node_from(from_name='进入馈赠弹窗')
     @operation_node(name='领取第一页签', node_max_retry_times=16)
@@ -118,11 +131,19 @@ class TlRewardClaimOp(SrOperation):
         evidence_screen, evidence_area = self._cfg.tab2_evidence
         if self.round_by_find_area(screen, evidence_screen, evidence_area).is_success:
             return self.round_success('已在右页签', wait=1)
-        return self.round_by_find_and_click_area(
+        if self._tab2_clicks >= _WAIT_CLICK_LIMIT:
+            return self.round_fail(
+                f'点了 {_WAIT_CLICK_LIMIT} 次 {self._cfg.tab_areas[1]}，'
+                f'到达证据 {evidence_area} 未出现')
+        result = self.round_by_find_and_click_area(
             screen, self._cfg.gift_screen, self._cfg.tab_areas[1],
-            pre_delay=0.5, success_wait=2,
-            until_find_all=[(evidence_screen, evidence_area)],
+            pre_delay=0.5, success_wait=1, retry_wait=1,
         )
+        if result.is_success:
+            self._tab2_clicks += 1
+            return self.round_wait(
+                f'已点 {self._cfg.tab_areas[1]}({self._tab2_clicks})', wait=1)
+        return result
 
     @node_from(from_name='切换第二页签')
     @operation_node(name='领取第二页签', node_max_retry_times=16)
@@ -133,16 +154,24 @@ class TlRewardClaimOp(SrOperation):
     @node_from(from_name='领取第二页签')
     @operation_node(name='关闭返回选关', node_max_retry_times=6)
     def _exit_back(self) -> OperationRoundResult:
-        """点关闭X 回选关屏,until 双锚验证真转移(点了 ≠ 关了)。"""
-        anchor1, anchor2 = self._cfg.select_anchors
-        return self.round_by_find_and_click_area(
-            self.last_screenshot, self._cfg.gift_screen, '按钮-关闭X',
-            pre_delay=0.5, success_wait=2,
-            until_find_all=[
-                (self._cfg.select_screen, anchor1),
-                (self._cfg.select_screen, anchor2),
-            ],
+        """点关闭X 回选关屏,先验选关双锚再点(点了 ≠ 关了)。"""
+        screen = self.last_screenshot
+        cfg = self._cfg
+        anchor1, anchor2 = cfg.select_anchors
+        if (self.round_by_find_area(screen, cfg.select_screen, anchor1).is_success
+                and self.round_by_find_area(screen, cfg.select_screen, anchor2).is_success):
+            return self.round_success('已返回选关屏', wait=1)
+        if self._exit_clicks >= _WAIT_CLICK_LIMIT:
+            return self.round_fail(
+                f'点了 {_WAIT_CLICK_LIMIT} 次按钮-关闭X，选关屏 {cfg.select_screen} 未返回')
+        result = self.round_by_find_and_click_area(
+            screen, cfg.gift_screen, '按钮-关闭X',
+            pre_delay=0.5, success_wait=1.5, retry_wait=1.5,
         )
+        if result.is_success:
+            self._exit_clicks += 1
+            return self.round_wait(f'已点按钮-关闭X({self._exit_clicks})', wait=1.5)
+        return result
 
     def _claim_round(self, tab_label: str) -> OperationRoundResult:
         """单页签领取循环的一轮:覆盖页 → 领取 → 无可领收口。
@@ -153,14 +182,19 @@ class TlRewardClaimOp(SrOperation):
         # 获得物品覆盖页判定必须在「领取」之前:覆盖页盖住列表,若 OCR 仍从
         # 暗化背景误读出「领取」,先关覆盖页再领取,避免点在覆盖页上
         if self.round_by_find_area(screen, gift_screen, '按钮-点击空白处关闭').is_success:
+            if self._close_obtained_clicks >= _WAIT_CLICK_LIMIT:
+                return self.round_fail(
+                    f'点了 {_WAIT_CLICK_LIMIT} 次按钮-点击空白处关闭，获得物品页未消失')
             result = self.round_by_find_and_click_area(
                 screen, gift_screen, '按钮-点击空白处关闭',
-                pre_delay=0.5, success_wait=1.5,
-                until_not_find_all=[(gift_screen, '按钮-点击空白处关闭')],
+                pre_delay=0.5, success_wait=1, retry_wait=1,
             )
             if result.is_success:
-                return self.round_wait(f'{tab_label} 关闭获得物品页', wait=1)
+                self._close_obtained_clicks += 1
+                return self.round_wait(
+                    f'{tab_label} 关闭获得物品页({self._close_obtained_clicks})', wait=1)
             return result
+        self._close_obtained_clicks = 0
         # 领取按钮 y 位置随可领行漂移(列表自动定位到第一个可领行),
         # OCR 在按钮列 rect 内找「领取」并点命中位置,不锁单行坐标
         claim_area = self.ctx.screen_loader.get_area(gift_screen, '按钮-领取')
