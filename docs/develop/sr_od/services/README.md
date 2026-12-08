@@ -73,7 +73,7 @@ src/sr_od/services/
 
 - UTF-8 编码、不带 BOM，缩进 2 个空格，键不排序，文件末尾一个换行。
 - 文件里只有数据。「这份数据从哪里来、怎么核对」这类说明不写在文件里，写在生成器脚本的文件头和各数据维护 skill 的文档里。
-- 由生成器产出的文件不手改，要改就改生成器再重新生成。例外只有一处：`light_cone/light_cones.json` 要加新光锥时，先手工在数组末尾加一项（见第 5 节）。哪些文件是人工维护的，见第 5 节的表。
+- 由生成器产出的文件不手改，要改就改生成器再重新生成。例外是 `light_cone/light_cones.json` 里已有光锥的获取途径和特效文本：生成器原样沿用文件里的值，写错了直接改文件里那一条（见 `sr-od-dev-cone-data` skill 第 3 节）。哪些文件是人工维护的，见第 5 节的表。
 
 ## 4. 四个 service 的接口
 
@@ -176,7 +176,7 @@ src/sr_od/services/
 
 | 文件 | 内容 | 谁维护 |
 |---|---|---|
-| `light_cone/light_cones.json` | 光锥数组，每项有 `id`、`name`、`rarity`、`path_id`、`obtain`、`skill` | 生成器 `build_light_cones.py` 校验并写回。生成器自己不加条目，新光锥要先手工加到数组末尾再跑生成器（做法见 `sr-od-dev-cone-data` skill 第 3 节） |
+| `light_cone/light_cones.json` | 光锥数组，每项有 `id`、`name`、`rarity`、`path_id`、`obtain`、`skill` | 生成器 `build_light_cones.py`。新光锥由生成器从官方 wiki 词条自动追加到数组末尾（做法见 `sr-od-dev-cone-data` skill 第 3 节） |
 | `light_cone/light_cone_ascension.json` | 光锥晋阶材料表 | 生成器 `generate_light_cone_ascension_const.py` |
 | `relic/relic_sets.json` | 遗器套装数组，每项有 `id`、`set_name`、`kind`、`pieces`、`effects`、`obtain` | 人工维护。对账脚本是 `build_relic_authority_table.py` |
 | `character/characters.json` | 角色数组，每项有 `id`、`cn`、`path`、`combat_type`、`level`、`technique_type`、`buff_lasting_seconds`、`avatar_id` | 人工维护 |

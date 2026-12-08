@@ -7,15 +7,18 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 
 > 分工：wiki 接口调用细节（域名/参数/字段位置）→ `sr-od-official-api`；遗器套装数据 → `sr-od-dev-relic-data`。本文只管流程编排与项目侧 id 定义；光锥图标的获取与归档见 §4。
 
+本文用到三个 wiki，各管一件事。米游社的国内官方 wiki 提供中文名、星级、命途、获取途径和特效文本。国际服官方 wiki（HoYoWiki）提供英文名，用来定光锥 id。BWIKI 是第三方 wiki，只用来做晋阶材料表。
+
 ## 1. 总流程（必做 checklist）
 
-**没做完这 5 步不算完成。**
+**没做完这 6 步不算完成。**
 
-1. ☐ 拉国内 wiki 光锥频道清单+详情（`scripts/fetch_sr_wiki_cone_list.py`）——判据：清单条数与 `assets/game_data/light_cone/light_cones.json` 的差集可解释（新版本词条/未同步条目逐条对得上号）
+1. ☐ 拉国内 wiki 光锥频道清单+详情（`scripts/fetch_sr_wiki_cone_list.py`）——判据：把缓存 `cone_details_cn.json` 里的词条标题和数据文件 `light_cones.json` 里的 `name` 对一遍。wiki 有、数据文件没有的，应该是这个版本的新光锥。数据文件有、wiki 没有的，是这一步没拉到它，原因看这一步输出的失败清单
 2. ☐ 拉国际服英文名并中英互连（`scripts/fetch_hoyowiki_cone_en_names.py`，可能需代理环境变量）——判据：zh 有 en 无的条目逐条确认为未建页，而非接口失败
-3. ☐ 生成光锥数据文件（`scripts/build_light_cones.py`,直读两个缓存产出 `assets/game_data/light_cone/light_cones.json`,无中间产物落盘）——有新光锥时，先按 §3「新光锥怎么进来」手工加进数据文件再跑，生成器不会自己加。判据：校验全过；新增词条逐条过目（手工加的光锥不算生成器的新增，过目时看数据文件的 diff）；文本漂移报告逐条确认「冻结保留」符合预期；`LightConeService().resolve_light_cone('<新光锥名>')` 命中
-4. ☐ 新增光锥时补图标归档与实机验证——获取途径见 §4；账号没有新光锥则在提交信息注明「图标/实机待验证」
-5. ☐ 测试锚点同步 + 分仓提交 + 重启 MCP server——判据：`sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py`（锁总数/id 契约/基准值）通过；重启后 MCP `cone_lookup` 能查到新光锥。分仓提交的意思：数据文件和模板提交到项目仓库；测试仓 `sr-od-test/` 是另一个 git 仓库，测试文件在它里面单独提交。
+3. ☐ 生成两份数据文件——光锥列表用 `scripts/build_light_cones.py`（直读两个缓存，产出 `assets/game_data/light_cone/light_cones.json`，无中间产物落盘）；晋阶材料表用 `scripts/generate_light_cone_ascension_const.py`。wiki 新收录的光锥，列表生成器会自己加在数组末尾，不用手工往数据文件里加。判据：列表生成器的输出里有「已生成」；输出里「新增词条（wiki 取文）」列出的光锥，和数据文件 diff 里新增的条目对得上，逐条过目；文本漂移报告里列的光锥逐条核对（怎么核对见 §3）；`LightConeService().resolve_light_cone('<新光锥名>')` 命中；`LightConeService().get_ascension('<新光锥名>')` 有结果
+4. ☐ 新增光锥时补图标归档与实机验证——获取途径见 §4；账号没有新光锥则在提交信息注明「图标/实机待验证」。判据：重跑列表生成器，输出里没有「图标模板缺失」这一行，或者这一行里没有新光锥的名字
+5. ☐ 改测试文件 + 分仓提交 + 重启 MCP server——判据：`sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` 通过；重启后 MCP `cone_lookup` 能查到新光锥。新增光锥后，这个测试文件里的光锥总数要改成新的条数（做法见 §3）
+6. ☐ 回头核对——判据：第 1 步对出来的每一把新光锥都在数据文件里；第 3 步输出里报的新增光锥和数据文件的 diff 一致；测试通过；MCP `cone_lookup` 能查到新光锥；该提交的都提交了
 
 光锥数据在 `assets/game_data/light_cone/` 下，由光锥 service 读取（`src/sr_od/services/light_cone/light_cone_service.py` 的 `LightConeService`）。本文验证判据里的 `LightConeService()` 是这个类，在项目根目录用 `uv run python -c` 导入后调用；service 的通用约定见 `docs/develop/sr_od/services/README.md`。
 
@@ -28,69 +31,47 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 
 - 运行方式：项目根 `uv run python <脚本路径>`（均仅标准库 + requests；国际服域名可能需代理，urllib 自动读 `HTTP_PROXY`/`HTTPS_PROXY`）。
 - **收录判据**：详情解析命中命途与星级才算有效词条；解析失败重试后仍无效的记入失败清单人工看，勿静默跳过。
-- **固化范围**：id、名称、星级、命途、获取途径、特效文本（官方 wiki 原文透传，含五档叠影数值）。光锥故事不进数据文件。
-- **脏数据纪律**：已固化词条的 obtain/skill 文本以 `light_cones.json` 里的值为准——wiki 存在编辑损坏（梯度列表粘连、字符残缺实测），生成器自动冻结保留并报告漂移，人工只核对漂移是否该回改 wiki；wiki 只喂新增词条。
-- **对账锚 = git 历史里的数据文件版本**：无中间权威表落盘，重生成后 diff `light_cones.json` 即可对账。
+- **固化范围**：id、名称、星级、命途、获取途径、特效文本（取自官方 wiki 词条，去掉网页标签后存入，含五档叠影数值）。光锥故事不进数据文件。
+- **脏数据纪律**：已有的光锥，获取途径和特效文本以 `light_cones.json` 里的值为准。wiki 词条存在编辑损坏（特效数字中间多出符号、缺一段），生成器每次都原样保留数据文件里的文字，只把内容不一样的光锥列进文本漂移报告。wiki 只提供新光锥的文字。漂移怎么核对见 §3。
+- **怎么对账**：生成器不存中间文件。重新生成以后，用 `git diff` 比较数据文件和上一个提交里的版本，差异就是这次变了什么。
 
-## 3. 生成数据文件（单脚本直产）
+## 3. 生成数据文件
 
 | 数据文件 | 方式 | 操作 | 验证判据 |
 |---|---|---|---|
-| `assets/game_data/light_cone/light_cones.json` | 脚本生成 | `uv run python skills/sr-od-dev-cone-data/scripts/build_light_cones.py`（读两个 wiki 缓存 + 现数据文件的冻结文本,直产数据文件） | `LightConeService().resolve_light_cone('<新光锥名>')` 命中且 id/星级/命途正确；文件仍是合法的 JSON |
+| `assets/game_data/light_cone/light_cones.json` | 脚本生成 | `uv run python skills/sr-od-dev-cone-data/scripts/build_light_cones.py`（读两个 wiki 缓存和数据文件里已有光锥的文字，直接写出数据文件） | `LightConeService().resolve_light_cone('<新光锥名>')` 命中且 id/星级/命途正确；文件仍是合法的 JSON |
 | `assets/game_data/light_cone/light_cone_ascension.json` | 脚本生成 | `uv run python skills/sr-od-dev-cone-data/scripts/generate_light_cone_ascension_const.py`（BWIKI 逐光锥页逐页抓取，约几分钟） | 内置锚点校验与解析数下限，不符即拒绝生成；生成后过目 diff |
-| `sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` | 手动 | 总数、空 id 白名单（`PENDING_INTL_SYNC`）、基准值（含 id 基准）随版本同步改 | 相关测试全量通过 |
+| `sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` | 手动 | 总数、空 id 白名单（`PENDING_INTL_SYNC`）、基准值（含 id 基准）随版本同步改。测试仓 `sr-od-test/` 是另一个 git 仓库，这个文件在它里面单独提交 | 相关测试全量通过 |
 
-- 数据文件里只有数据，来源与口径的说明写在生成器脚本的文件头。生成器产出的文件**禁手改**（修正走重新生成）；生成后**人工审阅 diff**——数据文件 diff 里新增的词条逐条过目，文本漂移报告确认冻结语义符合预期。
-- 条目顺序：生成器按数据文件里现有的顺序写回条目。它自己不插入条目，也不追加条目。
-- 新光锥怎么进来：先在 `light_cones.json` 的数组末尾手工加一项，再跑生成器，由它校验。校验通过时输出里有「已生成」；没通过时输出里有「校验失败,未写盘」，这时文件没有被改写。手工加这一项是上面「禁手改」的例外。wiki 里有、数据文件里没有的光锥，生成器会报「wiki 详情未被数据文件引用」，不写盘。一项怎么填见本节末尾的「新光锥一项怎么填」。
-- 养成材料的晋阶表源 = BWIKI（官方 wiki 无结构化突破数据，实证在 `generate_light_cone_ascension_const.py` docstring），版本更新后同样重跑刷新。
+- 数据文件里只有数据，来源与口径的说明写在生成器脚本的文件头。生成器产出的文件不手改：`id`、星级、命途每次生成都从 wiki 词条和英文名缓存重新填，直接改数据文件，下次生成时会被改回去。这两样写错了要改的是来源（wiki 词条、国际服英文名），重新拉取后再生成。例外是已有光锥的获取途径和特效文本，见下面「写错了怎么改」。生成后人工审阅 diff，数据文件 diff 里新增的词条逐条过目。
+- 生成器输出开头两行是条数统计（wiki 词条数、英文名缓存条数、数据文件现有条数、合并后的条数），不用处理。
+- 条目顺序：生成器按数据文件里现有的顺序写回条目，新光锥接在数组末尾。一次进来多把时，按 wiki 词条编号从小到大排。
+- 新光锥怎么进来：wiki 收录了、数据文件里还没有的光锥，生成器自己加进去。获取途径和特效文本取自 wiki 词条；获取途径允许为空（wiki 词条没写「实装版本」时就是空的）。`id` 按附录 A 的规则填。星级取 wiki 词条星级栏里的数字（3、4、5）。命途是 wiki 词条的中文命途在对照表 `CAREER_TO_PATH` 里对应的英文代号。
+- 某把光锥的 `id` 是空串时（新光锥的国际服还没建页；或者已有光锥在 wiki 上改了名字，英文名缓存还没跟上）：把它的中文名加进测试文件 `sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` 的 `PENDING_INTL_SYNC`（一个装中文名的集合，照现有条目的样子加一个），否则那条测试会红。新增了光锥的话，同时把测试文件里的光锥总数改成新的条数：两处断言 `assert len(light_cones) == 171` 和它下一行的 `assert len(set(names)) == 171` 都要改，说明文字里写着「171 把」的两处也一起改掉。国际服建页（或者那边的名字也改过来）、重新拉取英文名缓存后重跑生成器，`id` 自动填上，再把名字从 `PENDING_INTL_SYNC` 里删掉。
+- 文本漂移报告怎么核对：报告里列的是 wiki 词条和数据文件文字内容不一样的光锥。只差空格的不列，生成器只报有几处，不用管。报告的格式：一把光锥一行名字，下面每行是一种差异。每行开头是字段名，也就是数据文件里的键名（`obtain` 是获取途径，`skill` 是特效文本）。后面印着「数据文件「…」 wiki「…」」两边的片段，不同的地方在中间，前后各带几个字。一种差异在这段文字里出现多次时，行尾注明共几处，只列一次。照着片段判断哪一边是坏的（特效数字中间多出符号、缺一段）。wiki 词条坏了，数据文件不用动，想清掉这条漂移就去 wiki 上把词条改对。数据文件里的坏了，或者 wiki 词条改了错字、补全了内容，按下一条改数据文件。两边都坏了的，先找第三个来源核对原文（游戏里的光锥详情），再改数据文件。
+- 已有光锥的获取途径或特效文本写错了怎么改：直接改数据文件里这把光锥的这个字段（键名 `obtain`、`skill`）。这两段文字生成器每次都原样沿用数据文件里的值，不走别的来源，所以改文件就是修正它们的办法，这两段文字不受「不手改」约束。改完重跑生成器，改动会保留。wiki 词条和改后的文字内容不一样时，这把光锥会留在文本漂移报告里；wiki 词条也写错了的话，到 wiki 上改成一样的，下次运行就不报了。攻略 skill `sr-od-game-coach` 里还有一份人工维护的光锥速查表（`references/mechanics/light-cones.md`），同样的文字错误要在那里一起改。
+- wiki 新词条生成器没有加进数据文件的，分两种：
+  - 跳过这一条，其余照常写盘（这一条不进数据文件）。输出里有一行以「提示(不挡写盘)」开头，写明是哪一条、为什么跳过。会跳过的有三种。一是 wiki 词条刚建页还没填全（星级认不出，或特效文本为空），补全后重跑生成器，它自动进来。二是 wiki 词条没有标题。三是 wiki 上多了一条和已有光锥同名的词条，这时数据文件不用动：同名词条有多条时，生成器用的是星级和命途跟数据文件一致的那一条；多出来的那条在 wiki 上处理掉之前，每次运行都会打印这行提示，不影响数据。
+  - 整次不写盘。输出里有「校验失败,未写盘」，这时数据文件没有被改写。先看这一行下面印出的原因，再按原因处理：
+    1. 原因写着「未知命途」。先看引号里印出的命途名。它是游戏真的新出的命途，才做下面三件事。它是已有命途写错了（多了字、有错字），那是 wiki 词条坏了，去 wiki 上把词条改对，不要动对照表。
+       - 角色数据里还没有这个命途的常量时，先按 `sr-od-dev-character-data` 的做法在 `character_def.py` 里加常量。代号在那里定一次：按官方英文命途名定，写成小写，现有九个都是这样（The Hunt 写作 `hunt`）。
+       - 在列表生成器的对照表 `CAREER_TO_PATH` 里加一行，值填角色数据里这个命途的代号（`character_def.py` 里 `CHARACTER_PATH_` 开头那一行，`id=` 后面的值）。光锥这边只填角色数据里定好的代号。
+       - 测试文件里写死的命途集合 `valid_paths`，和查询工具 `src/sr_od/backend/mcp/light_cone_tools.py` 里的 `_PATH_ID_CN` 表，都加上这个代号（后者还要写上中文命途名）。
+    2. 原因写着「wiki 详情缺失」。数据文件里已有的光锥，wiki 拉取缓存里找不到它。回到第 1 步重新拉取，看失败清单里有没有它。wiki 上这个词条确实改了名字的，把数据文件里这把光锥的 `name` 改成新名字再重跑。`id` 是按名字去英文名缓存里取的：国际服那边的名字也改过来、重新拉取英文名缓存（第 2 步）之前，这把光锥的 `id` 是空串，生成器会打印一行提示。这段时间卡面模板按 `id` 找不到这把光锥，测试白名单按上面「`id` 是空串时」那条处理。
+    3. 别的原因（比如「id 重复」）。按印出的原因核对 wiki 词条和英文名缓存。
+- 养成材料的晋阶表源 = BWIKI（官方 wiki 无结构化突破数据），版本更新后同样重跑刷新。
 - 实机验证：账号抽到新光锥后，在装备替换列表/详情页识别验证（识别手法归装备域）；未抽取则提交信息注明。
-
-**新光锥一项怎么填**
-
-| 字段 | 填什么 |
-|---|---|
-| `id` | 按附录 A 的规则定。国际服还没建页就留空串 |
-| `name` | 官方中文名，要和 wiki 词条的标题逐字一样。生成器按它找 wiki 词条 |
-| `rarity` | 星级，填 3、4、5。wiki 词条里是 `rate` 字段，形如「4星」，取数字 |
-| `path_id` | 命途的英文小写名。wiki 词条里是 `career` 字段，值是中文命途，在生成器的 `CAREER_TO_PATH` 里查到英文小写名 |
-| `obtain` | 获取途径，取法见下面 |
-| `skill` | 特效文本，取法见下面 |
-
-生成器写盘时，`id`、`rarity`、`path_id` 三个字段会按 wiki 词条和英文名缓存重新填，不读手填的值，最后以生成器写出来的为准。`name`、`obtain`、`skill` 三个必须写，缺了生成器直接崩溃。
-
-- `obtain`、`skill` 要和生成器归一化以后的 wiki 文字逐字一样，差一个空格这把光锥就会出现在「文本漂移报告」里。
-- 归一化的规则是生成器的 `plain_text` 函数：每个网页标签换成一个空格，解码 HTML 实体，连续空白压成一个空格，去掉首尾空白。
-- wiki 词条在拉取缓存 `cone_details_cn.json` 里：一个对象，键是词条的数字编号，按 `title` 字段找中文名。缓存里的 `skill` 带网页标签，不能直接抄。
-- 手抄容易错，直接调这个函数取。把下面几行存成 `.py` 文件，放 `.debug/temp/` 下，把名字换成新光锥的中文名，在项目根目录用 `uv run python <文件路径>` 跑。打出来的第一行填 `obtain`，第二行填 `skill`。
-
-```python
-import importlib.util
-import json
-from pathlib import Path
-
-spec = importlib.util.spec_from_file_location(
-    'build_light_cones', 'skills/sr-od-dev-cone-data/scripts/build_light_cones.py')
-gen = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gen)
-details = json.loads(Path('.debug/game_data/cone/wiki/cone_details_cn.json').read_text(encoding='utf-8'))
-row = next(r for r in details.values() if r['title'] == '这里换成新光锥的中文名')
-print(gen.plain_text(row['obtain']))
-print(gen.plain_text(row['skill']))
-```
-
-- 缓存里找不到这个名字时，上面几行报 `StopIteration`。这说明 wiki 还没收录这把光锥，或者填的名字和词条标题不一致。
-- `skill` 不能留空。留空会被当成冻结的空文本，校验报「skill 为空」，不写盘。`obtain` 留空是允许的：wiki 词条没有获取途径时，打出来的第一行是空的，照原样留空。
 
 ## 4. 图标获取与归档
 
-- **识别模板库（规范库，唯一归档）**：`assets/template/light_cone_icon/<LightConeDef.id>/raw.webp`（id 键，命名约定即注册表）；遍历单一入口 = 项目光锥 service 的 `LightConeService.card_faces`（`src/sr_od/services/light_cone/light_cone_service.py`）。新光锥同步入库；空 id（国际服未同步）暂缺，回填后补录。原名称键归档（`assets/game_data/light_cone_icons/` + `icon_webp_rel_path`）已随消费方迁移删除——**勿再按名称键归档或寻址**。
-- 获取途径：到米游社 wiki 词条取展示图，或游戏内截图（两途径均按本节口径归档）。归档件卡框底色按稀有度与实机一致（5 星金框/4 星紫框/3 星蓝框）。
+- **卡面模板库（唯一的归档位置）**：`assets/template/light_cone_icon/<光锥 id>/raw.webp`，一把光锥一个目录，目录名就是它的 id。要遍历这套模板，只经光锥 service 的 `LightConeService.card_faces`（`src/sr_od/services/light_cone/light_cone_service.py`）这一处。新光锥的卡面要归档进来；id 还是空串的（国际服没建页）先缺着，id 填上以后补。
+- 获取途径：到米游社 wiki 词条取展示图，或游戏内截图（两途径均按本节口径归档）。归档的卡面图，卡框底色按星级和实机一致（5 星金框/4 星紫框/3 星蓝框）。
 
 ## 附录 A. 项目光锥 id 定义
 
-- **id**：英文代号 = 官方英文名归一化——小写、仅保留字母数字、符号一律剥离（先例：In the Night → `inthenight`）。id 与角色域 `Character.id` 同风格、独立命名空间。
-- **英文名来源**：国际版 HoYoWiki 光锥菜单（zh/en 列表按词条 id 互连，`fetch_hoyowiki_cone_en_names.py` 拉取，官方英文唯一源）。拉下来的缓存 `hoyowiki_cone_en_names.json` 是以处理过的中文名为键的对象（去掉空格，`•` 和 `・` 换成 `·`，全角句点 `．` 换成 `.`，英文字母转小写），每项有 `en`（官方英文名）、`en_normalized`（已经按上面的规则归一化，可以直接当 id 用）、`hoyowiki_page_id`。米游社国内站只有中文名，**推不出英文 id**。
-- **未同步处理**：国际服未建页 → id 留空串，**宁缺勿错勿猜**；官方公告已给名、wiki 还没收录的，先把新光锥登记进 `scripts/build_light_cones.py` 的 `MANUAL_ENTRIES`（每条写 cn、rarity、path_id，可选 note）。登记只是占位记录，生成器不会把它写进数据文件。wiki 上线后这把光锥也不会自动进来，这时生成器报「wiki 详情未被数据文件引用」并且不写盘。处理分两步。第一步，按 §3「新光锥怎么进来」把这一项手工加进数据文件。第二步，把 `MANUAL_ENTRIES` 里这一行删掉。两步都做完生成器才会写盘。只做第一步的话，生成器提示「wiki 已收录,删除 MANUAL_ENTRIES 该行」，照样不写盘。先例：当第一声「阿哈」响起。国际服词条名含脏字符（前导空格/换行/BOM/半角标点实测），连表键归一化会清掉，勿手工对名。
-- **对齐链**：`light_cones.json`（git 历史版本即对账锚）→ id/rarity/path_id + 模板 id。消费方：名称域 `LightConeService.by_name`/`resolve_light_cone`/MCP `cone_lookup`（icon 字段按 id 模板路径）；id 域 `LightConeService.card_faces`（卡面模板遍历,识别消费方一律经它取模板）。
-- **tid 边界**：游戏内部数字 tid 不入公开仓（数据文件/MCP 契约/测试均无）；tid ↔ 名称的数字映射不在本仓维护，本 skill 的 id 体系以官方英文名归一化为准。
+- **id**：英文代号 = 官方英文名归一化——小写、仅保留字母数字、符号一律剥离（先例：In the Night → `inthenight`）。写法和角色的 id（`Character.id`）一样，两边各管各的。
+- **英文名来源**：国际服官方 wiki HoYoWiki 的光锥菜单（中文名列表和英文名列表按词条编号对上，`fetch_hoyowiki_cone_en_names.py` 拉取）。拉下来的缓存 `hoyowiki_cone_en_names.json` 是一个对象，键是处理过的中文名，值里有三项：`en`（官方英文名）、`en_normalized`（已经按 id 的规则归一化，可以直接当 id 用）、`hoyowiki_page_id`。中文名的处理规则见 `fetch_hoyowiki_cone_en_names.py` 的 `normalize_cn`，列表生成器用同一套规则去查这个缓存。米游社国内站只有中文名，**推不出英文 id**。
+- **国际服还没给这把光锥建页时**：id 留空串，**宁缺勿错勿猜**。这把光锥照样进数据文件，测试白名单 `PENDING_INTL_SYNC` 和光锥总数要跟着改（见 §3），卡面模板等 id 填上以后再补（见 §4）。
+- **官方公告先出了名字、wiki 还没收录时**：不用做任何事，wiki 收录并填全后重跑生成器，这把光锥自动进来。怕忘的话，可以把它登记进 `scripts/build_light_cones.py` 的 `MANUAL_ENTRIES`（每条写 cn、rarity、path_id，可选 note）。登记只是备忘，不写进数据文件。登记以后每次运行都会打印「跳过 manual 行」；wiki 收录并填全后，生成器提示这一行可以删了。先例：当第一声「阿哈」响起，官方公告先出，wiki 词条后来才收录。
+- **谁在用这些数据**：按名称找光锥的地方有 `LightConeService.by_name`、`LightConeService.resolve_light_cone`，和 MCP 查询工具 `cone_lookup`（它的 icon 字段按 id 拼卡面模板的路径）。按 id 找卡面模板的地方只有 `LightConeService.card_faces`，要用卡面模板的使用方都经它取。
+- **不收游戏内部的数字编号**：游戏内部的光锥数字编号（tid）不进公开仓，数据文件、MCP 查询工具、测试里都没有；它和中文名的对应表也不在本仓维护。本 skill 的 id 只以官方英文名归一化为准。
