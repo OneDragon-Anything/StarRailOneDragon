@@ -232,31 +232,6 @@ area_list:
   - 312
   - 1493
   - 378
-- area_name: 弹窗-馈赠-tab印记馈赠
-  area_type: text
-  pc_rect:
-  - 440
-  - 248
-  - 590
-  - 292
-  text: 印记馈赠
-  lcs_percent: 0.5
-- area_name: 弹窗-馈赠-tab回忆馈赠
-  area_type: text
-  pc_rect:
-  - 640
-  - 248
-  - 790
-  - 292
-  text: 回忆馈赠
-  lcs_percent: 0.5
-- area_name: 弹窗-馈赠-关闭X
-  area_type: none
-  pc_rect:
-  - 1465
-  - 240
-  - 1532
-  - 300
 - area_name: 标题-混沌回忆行
   area_type: text
   id_mark: true
@@ -336,6 +311,8 @@ area_list:
   - 925
   - 1900
   - 1025
+  goto_list:
+  - 忘却之庭-星芒礼包
 - area_name: 按钮-关闭X
   area_type: none
   pc_rect:
@@ -370,15 +347,6 @@ area_list:
   - 175
   text: 永屹之城遗秘
   lcs_percent: 0.5
-- area_name: 水晶-物竞天择其十
-  area_type: none
-  pc_rect:
-  - 975
-  - 520
-  - 1150
-  - 710
-  goto_list:
-  - 忘却之庭-编队
 - area_name: 纸鹤-关卡01
   area_type: none
   pc_rect:
@@ -411,3 +379,21 @@ area_list:
   - 920
   - 1030
   - 1000
+- area_name: 水晶-关卡10
+  area_type: none
+  pc_rect:
+  - 975
+  - 520
+  - 1150
+  - 710
+  goto_list:
+  - 忘却之庭-编队
+- area_name: 水晶-关卡11
+  area_type: none
+  pc_rect:
+  - 1140
+  - 355
+  - 1345
+  - 690
+  goto_list:
+  - 忘却之庭-编队
