@@ -46,7 +46,7 @@ class SelectBagRelicOp(SrOperation):
     """在背包-遗器按部位(+可选套装)筛选并选中首个匹配件。
     起点:背包-遗器;终点:背包-遗器(目标件已选中)。
     结果状态:SELECTED(目标件已选中,详情件名与意图一致;无套装意图时以底部强化/重掷按钮出现为选中证据)。
-    失败:入口非背包-遗器 / 套装名不在常量表 / 套装无该部位件 / 弹窗内扫完未找到套装 / 选卡预算内未取得选中件。
+    失败:入口非背包-遗器 / 套装名不在遗器数据文件 / 套装无该部位件 / 弹窗内扫完未找到套装 / 选卡预算内未取得选中件。
     """
 
     def __init__(self, ctx: SrContext, pos: int,
@@ -54,7 +54,7 @@ class SelectBagRelicOp(SrOperation):
                  main_stat: str | None = None):
         """
         :param pos: 部位号 1-6(1=头部 2=手部 3=躯干 4=脚部 5=位面球 6=连结绳,与 SrRelicPieceDef.pos 同坐标系)
-        :param set_name: 目标套装官方全名(常量表 relic_sets 内;None = 不筛套装,选中该部位列表首件);筛选后选卡以「套装+部位确定的单件名」核对防误选
+        :param set_name: 目标套装官方全名(遗器数据文件 relic_sets 内;None = 不筛套装,选中该部位列表首件);筛选后选卡以「套装+部位确定的单件名」核对防误选
         :param main_stat: 主词条偏好,暂未实现,传入显式失败
         """
         if pos not in (1, 2, 3, 4, 5, 6):
@@ -69,7 +69,7 @@ class SelectBagRelicOp(SrOperation):
         else:
             set_def = ctx.relic_service.by_set_name.get(set_name)
             if set_def is None:
-                raise ValueError(f'套装名 {set_name} 不在常量表(relic_sets)')
+                raise ValueError(f'套装名 {set_name} 不在遗器数据文件(relic_sets)')
             piece = next((p for p in set_def.pieces if p.pos == pos), None)
             if piece is None:
                 raise ValueError(f'套装 {set_name} 无部位 {pos}({RELIC_POS_CN[pos]})的件')

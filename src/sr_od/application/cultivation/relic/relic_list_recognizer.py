@@ -89,8 +89,8 @@ class _EquipListRecognizerBase(ScreenRecognizer):
         raise NotImplementedError
 
     def _owner_min_inliers(self) -> int:
-        """角标 SIFT 匹配的 RANSAC 内点数判定阈(光锥/遗器同阈,标定见
-        equip_owner_match 模块 docstring;界面有独立标定需求时覆写)。"""
+        """角标 SIFT 匹配的 RANSAC 内点数判定阈(光锥/遗器同阈,标定见本模块
+        OWNER_MATCH_MIN_INLIERS 上面的注释;界面有独立标定需求时覆写)。"""
         return OWNER_MATCH_MIN_INLIERS
 
     def _badge_rect(self, card_rect: Rect) -> Rect:

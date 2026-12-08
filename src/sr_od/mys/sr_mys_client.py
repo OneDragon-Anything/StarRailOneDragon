@@ -161,7 +161,7 @@ class SrSetEffectEntry:
 
 @dataclass(frozen=True)
 class SrSetEffect:
-    """角色已激活套装效果条目(冻结字段集)。由佩戴件名按套装分组统计产出(build_set_effects);未入套装常量的
+    """角色已激活套装效果条目(冻结字段集)。由佩戴件名按套装分组统计产出(build_set_effects);未入遗器数据文件的
     件名不产出条目。排序:piece_count 降序、同级按 set_name 升序(稳定输出)。set_name: 官方套装全名;
     kind: 'cavern'=隧洞遗器、'ornament'=位面饰品;piece_count: 该套实际佩戴件数;pieces: 佩戴件名列表
     (佩戴顺序 = 响应数组顺序);activated: 已激活档列表(隧洞套 2 件档 + piece_count=4 时的 4 件档;饰品套 2 件档)。

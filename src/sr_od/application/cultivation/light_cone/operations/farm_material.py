@@ -207,7 +207,7 @@ class FarmLightConeMaterialOp(SrOperation):
         if mission is None:
             self._close_popup()
             return self.round_fail(
-                f'指南数据无关卡 {mission_entry}(常量表与指南数据不同步,重跑生成器)')
+                f'指南数据无关卡 {mission_entry}(材料数据文件与指南数据不同步,重跑生成器)')
         self.mission = mission
         log.info('跳转: %s → %s(%s)', material_key, mission.unique_id, str(row.data))
         return self.round_success('已点击途径行,落点核对交给下一节点')

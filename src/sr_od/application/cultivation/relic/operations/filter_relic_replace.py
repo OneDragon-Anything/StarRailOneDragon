@@ -72,7 +72,7 @@ class FilterRelicReplaceOp(SrOperation):
     """把替换列表设到「目标部位 + 可选套装筛选 + 可选静态属性排序」。
     起点:遗器-替换列表;终点:原画面(筛选条件已设置,不切屏)。
     结果状态:FILTER_SET(set_name 链完成)/ SORT_SET(排序链完成)/ NOOP(两参均空,仅保证部位正确的幂等空跑)。
-    失败:套装名未入常量 / 排序词条不支持 / 弹窗内找不到目标行 / 摘要校验不符(含残留属性混合)。
+    失败:套装名未入遗器数据文件 / 排序词条不支持 / 弹窗内找不到目标行 / 摘要校验不符(含残留属性混合)。
     """
 
     def __init__(self, ctx: SrContext, pos: int,
@@ -85,7 +85,7 @@ class FilterRelicReplaceOp(SrOperation):
         if pos not in (1, 2, 3, 4, 5, 6):
             raise ValueError(f'部位 pos={pos} 超出 1-6')
         if set_name is not None and ctx.relic_service.resolve_set_kind(set_name) is None:
-            raise ValueError(f'套装名「{set_name}」未入常量表(relic_service),'
+            raise ValueError(f'套装名「{set_name}」未入遗器数据文件(relic_service),'
                              f'无法确定筛选弹窗 TAB 类别')
         self.pos: int = pos
         self.set_name: str | None = set_name

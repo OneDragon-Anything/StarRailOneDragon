@@ -1,5 +1,5 @@
 """遗器位 → 替换遗器 operation(为当前角色装备指定单件名遗器;与 EquipLightConeOp 同构,定位算法见 relic_list_recognizer)。
-着装页点目标遗器位直达该部位替换界面(部位筛选已锁定);卡片无件名,定位走部位先验整屏识别按常量表名直配。
+着装页点目标遗器位直达该部位替换界面(部位筛选已锁定);卡片无件名,定位走部位先验整屏识别按遗器数据文件里的件名直配。
 重进列表先关「遗器建议排序」转静态——动态重排下「识别→点击」间隔超 2 秒即落空。
 ⚠️ 装备即时生效且可能从他人身上换下,调用方须确认目标正确。
 """
@@ -73,7 +73,7 @@ def _filter_candidates(matched: list[dict], allow_take_over: bool,
 class EquipRelicOp(SrOperation):
     """为当前角色装备指定遗器(按单件名定位套装与部位)。
     起点:遗器-替换列表(部位筛选正确);终点:遗器着装页(目标件已装备,套装效果读区含目标套装名核对)。
-    结果状态:ALREADY_EQUIPPED(已装备,幂等成功)/ RELIC_EQUIPPED(替换完成)。失败:PIECE_NOT_FOUND(件名不在常量表)/ 列表扫完未找到(未拥有或识别失败)。
+    结果状态:ALREADY_EQUIPPED(已装备,幂等成功)/ RELIC_EQUIPPED(替换完成)。失败:PIECE_NOT_FOUND(件名不在遗器数据文件)/ 列表扫完未找到(未拥有或识别失败)。
     装备语义(与光锥同):遗器装备 = 交换——目标件在他人身上时,对方拿到当前角色脱下的件,不产生空手。
     默认 allow_take_over=False 不主动动他人装备(候选只取无主件+弹框一律取消),True 才允许交换。
     """
@@ -87,11 +87,11 @@ class EquipRelicOp(SrOperation):
         """
         piece_def = ctx.relic_service.piece_to_set.get(piece_name)
         if piece_def is None:
-            raise ValueError(f'遗器单件名 {piece_name} 不在常量表(piece_to_set)')
+            raise ValueError(f'遗器单件名 {piece_name} 不在遗器数据文件(piece_to_set)')
         piece = next(p for p in piece_def.pieces if p.name == piece_name)
         self.piece_name: str = piece_name
         self.set_name: str = piece_def.set_name
-        self.pos: int = piece.pos  # 部位坐标:1头 2手 3躯干 4脚 5位面球 6连结绳(常量表固化)
+        self.pos: int = piece.pos  # 部位坐标:1头 2手 3躯干 4脚 5位面球 6连结绳(数据文件里定好的)
         self.expected_character: str | None = expected_character
         self.allow_take_over: bool = allow_take_over
         self._scan_screens: int = 0
@@ -268,7 +268,7 @@ class EquipRelicOp(SrOperation):
     def find_and_select(self) -> OperationRoundResult:
         """识别器驱动的整屏识别定位目标件候选 → 逐个点击;屏内候选耗尽滚动重扫。
         定位走 RelicReplaceRecognizer.recognize_for_pos(部位先验,候选收缩到单部位),
-        目标件名按常量表直配无 OCR 误差;候选未装备件(owner=None)优先,避免抢走他人装备的件。"""
+        目标件名按数据文件直配无 OCR 误差;候选未装备件(owner=None)优先,避免抢走他人装备的件。"""
         if self._scan_screens >= _SCAN_MAX_SCREENS:
             return self.round_fail(f'滚动 {_SCAN_MAX_SCREENS} 屏未找到 {self.piece_name}'
                                    f'(未拥有或识别失败)')

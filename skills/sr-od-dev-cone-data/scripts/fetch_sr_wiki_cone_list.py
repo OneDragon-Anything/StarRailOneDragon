@@ -1,4 +1,4 @@
-"""抓取米游社官方 wiki 光锥频道(channel 19)全部词条清单+详情,产权威表与生成器的输入。
+"""抓取米游社官方 wiki 光锥频道(channel 19)全部词条清单+详情,产出列表生成器的输入缓存。
 
 解析:详情 contents[0].text 的 data-data(light 模块:career 命途/rate 星级/skill 特效
 + general/desc 模块 HTML 键值表:「实装版本」相邻单元格 = 获取途径)。
