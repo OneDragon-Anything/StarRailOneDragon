@@ -14088,21 +14088,28 @@
   - area_name: 水晶-关卡10
     area_type: none
     pc_rect:
-    - 975
-    - 520
-    - 1150
-    - 710
+    - 258
+    - 350
+    - 534
+    - 760
     goto_list:
     - 忘却之庭-编队
   - area_name: 水晶-关卡11
     area_type: none
     pc_rect:
-    - 1140
-    - 355
-    - 1345
-    - 690
+    - 672
+    - 322
+    - 862
+    - 652
     goto_list:
     - 忘却之庭-编队
+  - area_name: 区域-水晶带
+    area_type: none
+    pc_rect:
+    - 300
+    - 770
+    - 1880
+    - 900
 - screen_id: treasures_light_as_boss_banner
   screen_name: 末日幻影-首领简报
   pc_alt: false
