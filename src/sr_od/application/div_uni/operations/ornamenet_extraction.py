@@ -168,6 +168,7 @@ class ChallengeOrnamentExtraction(SrOperation):
         等待副本加载。途中可能弹对话框(如编队角色位空缺),只认「角色图标」会盲等
         超时——默认选「确认」继续出战:点取消 + FAIL 会死循环重进同一弹窗,继续出战
         让战斗进行,打不过(battle_fail_times ≥ 5)反而是可靠的中断器。
+        弹窗点完确认副本还在载入,本节点只有一个完成判据:「大世界」的「角色图标」出现。
         """
         screen = self.last_screenshot
 
@@ -187,6 +188,7 @@ class ChallengeOrnamentExtraction(SrOperation):
                 return self.round_by_find_and_click_area(
                     screen, '挑战副本', confirm_area,
                     success_wait=2, retry_wait=1,
+                    until_find_all=[('大世界', '角色图标')],
                 )
 
         return self.round_by_find_area(screen, '大世界', '角色图标', retry_wait=1)
@@ -196,9 +198,11 @@ class ChallengeOrnamentExtraction(SrOperation):
     @operation_node(name='向红点移动')
     def move_by_red(self) -> OperationRoundResult:
         """
-        沿小地图红点索敌走位 到位即停 不主动攻击(开怪归下一节点)
+        沿小地图红点索敌走位 到位即停 不主动攻击(开怪归下一节点)。
+        副本内敌人一定存在:起始小地图无红点时向前找,找不到则本 op 失败并存图。
         """
-        op = SimUniMoveToEnemyByMiniMap(self.ctx, no_attack=True, stop_after_arrival=True)
+        op = SimUniMoveToEnemyByMiniMap(self.ctx, no_attack=True, stop_after_arrival=True,
+                                        enemy_must_exist=True)
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='向红点移动')

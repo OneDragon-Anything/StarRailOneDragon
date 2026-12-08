@@ -33,9 +33,10 @@
   → 选择支援（support 非 none 时）
   → 选择挑战次数（run_times>1 时按连战选择）
   → 点击挑战（开始挑战）
-  → 等待副本加载（处理载入期弹窗，见下；等「大世界」角色图标消失判载入）
-  → 向红点移动（SimUniMoveToEnemyByMiniMap：小地图索敌走位，不主动攻击，到位即停）
-  → 进入战斗（StartFightForElite 开怪）
+  → 等待副本加载（处理载入期弹窗，见下；以「大世界」角色图标出现为唯一完成判据）
+  → 向红点移动（SimUniMoveToEnemyByMiniMap：小地图索敌走位，不主动攻击，到位即停；
+      声明 enemy_must_exist——起始小地图无红点时向前找，找不到则失败并存图）
+  → 进入战斗（StartFightForElite 开怪；攻击落空回「向红点移动」重新走位，限一次）
   → 等待战斗结果（WaitBattleResult，try_attack 兜底补一次攻击）
   → 处理战斗结果
       ├ 胜利 → 再来一次按钮 / 退出关卡按钮（按剩余次数分流）
@@ -48,6 +49,8 @@
 ## 关键设计（why）
 
 - **副本载入后不会自动开战**，必须走位索敌。因此战斗链采用模拟宇宙系的「向红点移动 → 进入战斗」组合；`等待战斗结果` 的 `try_attack` 只作为到位开怪后的兜底补攻击，不能替代走位（原地攻击打不到远处敌人，只会空挥）。
+- **载入完成的唯一判据是「大世界」角色图标出现**：没有存档时（本 op 只选用档案、不创建存档）点「开始挑战」会弹「当前不存在任何存档」确认框，点确认后副本仍在载入。点完确认就进入走位的话，走位操作会把载入画面当成被袭击、转去原地攻击，角色停在出生点，开战必然落空。走位操作自身在起始帧不在大世界时也先等画面就绪（`START_WAIT_SECONDS`），超时才按被袭击处理。
+- **走位声明「敌人一定存在」（`enemy_must_exist`）**：副本内的目标敌人必然存在，「小地图无红点」不可能表示「已经走到」。不声明时该操作沿用模拟宇宙语义，把无红点当成到达，之后原地攻击落空、整条链失败。声明后：起始无红点 → 向前找（时长上限见 op 常量 `SEARCH_SECONDS`）→ 找到红点再走近；找不到 → op 以「未发现敌人」失败，起始帧与超时帧各存一张图到 `.debug/images`。模拟宇宙的两个调用方不声明，行为不变。
 - **载入期提示类弹窗统一在「等待副本加载」处理**：开拓力不足 → 取消；编队角色位空缺、次数用完、角色阵亡等提示 → 点确认继续出战。这里「确认继续出战」是刻意设计：外层计划语义是未完成就重试，点取消会死循环同一弹窗；放行让战斗发生，打不过时战败计数反而成为可靠的中断器（用户定调）。
 - **等待战斗结果节点不设节点级 retry 上限**：载入期的画面误判会把正常等待掐死在几次重试内，兜底交给 op 级总超时。
 - **战败路径**：战败结算是「大世界-战斗失败」屏，没有 再来一次/退出关卡 按钮，唯一交互是点空白继续 → 落回 位面饰品提取 boss 选择页（全屏 UI）→ 点右上 X 关页回大世界。战败次数达到上限（阈值见 op 代码）时 op FAIL 有界退出，交由外层计划的重试语义整体重进；若不设此出口，打不过的组合会无限「重进 → 败 → 回大世界」循环。
@@ -61,3 +64,6 @@
 ## 测试
 
 - `sr-od-test/test/sr_od/application/div_uni/test_ornamenet_extraction_battle_fail.py`：战败分支节点级测试（`after_battle_result` / `wait_back` 的分流与有界退出）。
+- `sr-od-test/test/sr_od/application/div_uni/operations/ornamenet_extraction/test_wait_mission_loaded.py`：弹窗点确认后，以角色图标出现为完成判据。
+- `sr-od-test/test/sr_od/application/div_uni/operations/ornamenet_extraction/test_move_by_red.py`：走位以 `enemy_must_exist` 构造。
+- `sr-od-test/test/sr_od/application/sim_universe/operations/move_v1/test_sim_uni_move_to_enemy_by_mm.py`：走位操作起始阶段的行为（未就绪先等、声明后向前找、找不到失败并存图、未声明时无红点即到达）。
