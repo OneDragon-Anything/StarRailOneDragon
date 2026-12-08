@@ -48,7 +48,7 @@ description: 要打、自动化、开发或理解逐光捡金系列玩法（忘�
 逐步路由表（含结果解读与失败去向）见 [references/operations.md](references/operations.md) §2；概要：
 
 1. `GotoTreasuresLightward(mode='forgotten_hall')` → 选关（记忆紊流更新弹窗自动关闭）。
-2. 选关界面点目标关卡水晶 → 编队屏（画面：忘却之庭-编队）。
+2. 选关界面点目标关卡水晶 → 编队屏（画面：忘却之庭-编队）。水晶的区域名是「水晶-关卡10」「水晶-关卡11」，直接点区域中心。不用通用跳转工具 `goto_screen` 进编队屏：两个水晶通向同一个画面，它只点排在前面登记的那个。
 3. 读输入：编队屏每半场「建议属性」（= 该半场敌人弱点表）+ 敌人等级 +「词条-记忆紊流」看本关增益。
 4. 跑挑战 ops（见「编队与战斗 op」）。
 5. 战斗收尾自动回选关；换下一关回到步骤 2。多关循环编排无现成 op，由调用方控制。
@@ -60,14 +60,16 @@ description: 要打、自动化、开发或理解逐光捡金系列玩法（忘�
 
 ### 编队与战斗 op
 
-- `TlFhTeamFillOp`（`sr_od.application.treasures_lightward.operations.forgotten_hall.team_fill.TlFhTeamFillOp`，参数 team_names = 8 个角色中文名的列表（按波序，每 4 人切一波））：清空编队 + 按波填人。⚠️ 仅适用忘却之庭编队屏，其余类型布局不同不可套用。
-- 编队屏点「按钮-最终开始」发起挑战（ops 均不点它，由调用方做）——MCP 手动操作：`analyze_screen` 命中「忘却之庭-编队」后 `click_game(x=1672, y=985, pc_alt=True)` 点按钮中心（屏级 pc_alt 锁光标）。
-- `TlFhBattleOp`（`sr_od.application.treasures_lightward.operations.forgotten_hall.battle.TlFhBattleOp`，参数 node_teams = [[节点1四人],[节点2四人]]）：前进 → 秘技 → 开战 → 两节点自动循环 → 挑战成功收尾。
+- 组合 op（把子 op 串成完整挑战的入口 op）`TlForgottenHallChallenge`（`sr_od.application.treasures_lightward.operations.forgotten_hall.challenge.TlForgottenHallChallenge`，参数 team_names = 8 个角色中文名的列表（按节点顺序，每 4 人切一节点））：先判断在忘却之庭-编队，清空编队并按名单填人，点「按钮-最终开始」，打完两个节点回到选关。前置 = 已在忘却之庭-编队（组合 op 不做选关→编队屏跳转，操作路径步骤 2 由调用方完成）；不在这一屏会直接失败。
+  - 注意：
+    - 它会先清空编队屏上原有的队伍，再按名单填。
+    - 想用屏上现成的编队：不要跑组合 op，自己点「按钮-最终开始」，改跑战斗 op `TlFhBattleOp`。
+- 内部子 op 也可单独跑：`TlFhTeamFillOp`（team_names，清空编队 + 按节点填人）/ `TlFhBattleOp`（node_teams = [[节点1四人],[节点2四人]]，前进 → 秘技 → 开战 → 两节点自动循环 → 挑战成功收尾）。两个子 op 的编队屏布局按混沌回忆标定，别的玩法不可套用；完整 op_id 见 [references/operations.md](references/operations.md) §2。
 
 ### 奖励
 
 - 首次 3 星通关最高解锁关弹「快速通关」（视同通关全部前置，奖励列表 + 确认）→「获得物品」页——由 `TlFhBattleOp` 自动处理。
-- 期次累计奖励：选关界面「按钮-星芒礼包」→ 馈赠弹窗（印记馈赠 / 回忆馈赠两 tab）。自动领取 op 未建模，需 MCP 手动点击（坐标走 MCP `get_screen_detail('逐光捡金')`）。
+- 期次累计奖励：领奖 op `TlRewardClaimOp(mode='forgotten_hall')`。入口是选关界面右下的「按钮-星芒礼包」，弹窗画面是「忘却之庭-星芒礼包」（印记馈赠 / 回忆馈赠两页签）。前置 = 已在忘却之庭选关屏，或弹窗已经打开。完整 op_id 与用法见 [references/operations.md](references/operations.md) §2.2。
 
 ## 虚构叙事（PURE_FICTION）
 

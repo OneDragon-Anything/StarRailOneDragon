@@ -1,9 +1,9 @@
 ---
 gameplay_name: 忘却之庭(逐光捡金)
 app_id: treasures_lightward
-last_updated: 2026-11-11
-source: 实机实测(2026-11,4.6 版本期) + 画面建档(逐光捡金屏族 13 屏,MCP get_screen_detail 可查) + 官方公告(4.3/4.5 版本更新说明、4.3 前瞻直播、1.5 忘却之庭优化) + WebSearch 攻略;实机证据优先,攻略仅补充
-involves_screens: [逐光捡金, 忘却之庭-编队, 忘却之庭-节点画面, 虚构叙事-编队, 末日幻影-选关, 挑战副本, 战斗画面, 队伍]
+last_updated: 2026-12-08
+source: 实机实测(2026-11,4.6 版本期) + 画面建档(逐光捡金屏族 14 屏,MCP get_screen_detail 可查) + 官方公告(4.3/4.5 版本更新说明、4.3 前瞻直播、1.5 忘却之庭优化) + WebSearch 攻略;实机证据优先,攻略仅补充
+involves_screens: [逐光捡金, 忘却之庭-编队, 忘却之庭-节点画面, 忘却之庭-星芒礼包, 虚构叙事-编队, 末日幻影-选关, 挑战副本, 战斗画面, 队伍]
 ---
 
 # 忘却之庭 / 逐光捡金(treasures_lightward)
@@ -58,17 +58,18 @@ involves_screens: [逐光捡金, 忘却之庭-编队, 忘却之庭-节点画面,
 ## op 现状
 
 - **单次挑战 ops 已落地**(按玩法分子包,op_id 尾段 = `forgotten_hall` / `pure_fiction` / `apocalyptic_shadow`,公共导航在包根):
-  FH = `forgotten_hall.team_fill` / `forgotten_hall.battle`;PF = `pure_fiction.challenge`(组合+子 op);
-  AS = `apocalyptic_shadow.challenge`(组合+子 op) / `apocalyptic_shadow.reward_claim`(期次奖励) /
+  FH = `forgotten_hall.challenge`(组合+子 op) / `forgotten_hall.team_fill` / `forgotten_hall.battle`;PF = `pure_fiction.challenge`(组合+子 op);
+  AS = `apocalyptic_shadow.challenge`(组合+子 op) / `apocalyptic_shadow.reward_claim`(期次奖励,`mode` 指定玩法) /
   `apocalyptic_shadow.battle_exit`(弃赛退出)。
   用法与参数见 SKILL.md 各类型块与 [operations.md](operations.md);多关循环编排(app 级)未迁移,由调用方控制。
 
-## 画面(逐光捡金屏族,13 屏,2026-11-06 现状)
+## 画面(逐光捡金屏族,14 屏)
 
 全部画面名可 MCP `list_screen_names()` 列出,单屏建档细节走 `get_screen_detail(画面名)`:
 
 - **分类页**:指南-逐光捡金(分类/传送区域在此屏)。
-- **忘却之庭选关+弹窗+战斗后结算**:逐光捡金——三视图选关、紊流/规则/馈赠弹窗、快速通关弹窗、FH/PF 战斗后结算 area。
+- **忘却之庭选关+弹窗+战斗后结算**:逐光捡金——三视图选关、紊流/规则弹窗、快速通关弹窗、FH/PF 战斗后结算 area。
+- **FH 期次奖励弹窗**:忘却之庭-星芒礼包——混沌回忆的期次累计奖励弹窗(印记馈赠/回忆馈赠两页签),领奖 op `TlRewardClaimOp(mode='forgotten_hall')` 在这一屏领取。
 - **FH 编队**:忘却之庭-编队(独立建档)——双 tab 角色列表/预设编队 + 右栏关卡信息与两行编队槽;`analyze_screen` 的 extras 返回结构化结果(关卡信息/弱点属性/`nodes` 节点列表/members——每元素即一个节点的 弱点+当前编队)。
 - **FH 战斗场景**:忘却之庭-节点画面——节点间大世界待命场景(剩余轮/状态效果/查看详情三锚+紊流弹窗)。
 - **PF 系**:虚构叙事-开场 / 虚构叙事-编队 / 虚构叙事-荒腔走板(弹窗);战斗后结算在「逐光捡金」屏。
