@@ -8,6 +8,14 @@
 [relic-enhancement.md](relic-enhancement.md);养成 op 总清单与跨线
 编排见 [cultivation-ops.md](cultivation-ops.md)。
 
+## 目录
+
+- §1 决策规则
+- §2 技能升级(游戏内交互)【实测】: 2.1. 入口与节点三态 / 2.2. 界面要点 / 2.3. 升级执行(按钮四态) / 2.4. 边界与未实测点
+- §3 节点激活(额外能力/属性加成)【实测 2026-11-29】: 3.1. 解锁链与激活顺序 / 3.2. 激活面板形态与 op 使用分界 / 3.3. 实测坑与边界
+- §4 缺料与刷取
+- §5 op 路由(UpgradeTraceOp)
+
 ## 1. 决策规则
 
 - **养成顺序**:毕业向五步(等级 → 光锥 → 遗器穿对 → 行迹 → 遗器
@@ -134,7 +142,9 @@ op 使用分界(agent 按此路由):
   场景差异:③手动刷本**不在升级 op 内**(见 §5),花萼材料走
   `UseTrailblazePowerByName`(按「分类、关卡、区域」三项指定副本),周本
   走 `ChallengeEchoOfWarByName`(两者的用法见
-  [cultivation-ops.md](cultivation-ops.md) §3)。
+  [cultivation-ops.md](cultivation-ops.md) §3)。`UseTrailblazePowerByName`
+  非阻塞运行以后用 `get_run_status` 看状态文字;刷成次数、失败场次、消耗看
+  运行日志里「汇报」节点打的那一行。
 
 ## 5. op 路由(UpgradeTraceOp)
 
@@ -160,7 +170,9 @@ op 使用分界(agent 按此路由):
   的「分类、关卡、区域」三项指定副本,起跑画面任意,刷完回大世界;勿套用
   只认光锥缺料格的 `FarmLightConeMaterialOp`。周本材料走
   `ChallengeEchoOfWarByName`。两者的用法见
-  [cultivation-ops.md](cultivation-ops.md) §3。刷完落在大世界,agent 续跑
+  [cultivation-ops.md](cultivation-ops.md) §3。`UseTrailblazePowerByName`
+  非阻塞运行以后用 `get_run_status` 看状态文字;刷成次数、失败场次、消耗看
+  运行日志里「汇报」节点打的那一行。刷完落在大世界,agent 续跑
   要重新进到目标角色的行迹页、重选节点开面板再调 op(前置链见
   cultivation-ops.md §1)。循环内画面异动(面板不在/分类不符)显式失败,
   交 agent 重新发起。

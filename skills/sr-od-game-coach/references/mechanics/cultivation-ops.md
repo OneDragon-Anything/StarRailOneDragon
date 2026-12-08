@@ -7,6 +7,15 @@
 [light-cone-enhancement.md](light-cone-enhancement.md) / 遗器线
 [relic-enhancement.md](relic-enhancement.md)。
 
+## 目录
+
+- §1 调用方式与前置链
+- §2 op 总清单
+- §3 缺料手动刷取 op(全文): 3.1. FarmLightConeMaterialOp(花萼跳转手动刷) / 3.2. ChallengeEchoOfWarByName(周本手动刷) / 3.3. UseTrailblazePowerByName(按名字刷本)
+- §4 缺料编排顺位(跨线通用)
+- §5 授权纪律(汇总)
+- §6 未来 op 建议(按价值排序)
+
 ## 1. 调用方式与前置链
 
 - 全部经项目 MCP `run_operation` 调用,op_id 格式
@@ -109,8 +118,10 @@ status 如实回报并转告用户;失败原样透传、画面停原地交调用
 (委托 `UseTrailblazePower`)→收尾回大世界。`team_num=0` = 沿用游戏里
 当前编队(可能是上个玩法残留,败场照扣开拓力),尽量别传 0。
 
-**结局看运行状态里的状态文字**(`run_operation` 默认不阻塞,之后用
-`get_run_status` 看 `last_status`)。返回成功时状态有三种,各是什么意思:
+**结局看运行状态里的状态文字**:`run_operation` 默认不阻塞,运行以后用
+`get_run_status` 看状态文字;刷成次数、失败场次、消耗看运行日志里「汇报」
+节点打的那一行(「刷成 N 次 失败 M 场 实际消耗 开拓力 P」;计划次数大于
+1 时这个消耗是估算)。返回成功时状态有三种,各是什么意思:
 
 - 「刷完」:刷成次数到了计划次数,回去续跑升级;
 - 「开拓力不足」:点挑战或点「再来一次」时游戏弹出开拓力不足的提示,已经
