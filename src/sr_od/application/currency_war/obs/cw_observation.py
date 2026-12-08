@@ -1426,7 +1426,7 @@ _trial_badge_loaded: bool = False
 
 def _get_trial_badge_gray() -> MatLike | None:
     """加载试用标签 TM 模板灰度图(模块级缓存,幂等,读不到 → None)。
-    模板 = 实帧裁片 41×25 红底白字「试用」标签本体(assets/template/cw_others/trial_badge/,经框架 TemplateLoader 读,加载手法同 cw_identity_obs._load_star_look_tmpl)。
+    模板 = 实帧裁片 41×25 红底白字「试用」标签本体(assets/template/cw_others/trial_badge/,经框架 TemplateLoader 读,加载手法同 cw_identity_obs._load_star_tmpl)。
     """
     global _trial_badge_gray, _trial_badge_loaded
     if not _trial_badge_loaded:

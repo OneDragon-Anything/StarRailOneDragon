@@ -1,6 +1,0 @@
-sub_dir: cw_others
-template_id: star_gold_tmpl
-template_name: 四角星二值形状模板(数星 TM,19×19,与 cw_others/star_look 的 mask 同图)
-template_shape: rectangle
-auto_mask: false
-point_list: []

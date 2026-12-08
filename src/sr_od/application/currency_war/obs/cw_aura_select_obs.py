@@ -169,7 +169,7 @@ def read_center_slot(ctx: SrContext, screen: MatLike) -> tuple[bool | None, str 
     """中央主角槽:先判有没有卡,有卡再认身份 → ``(占用, 角色规范名)``。
 
     认身份走备战认角色的同一条链(SIFT 对脸库,``identify_slots``);只认身份不读星级
-    (槽框下沿的金边会被数成星,星级在这里不是要读的信息)。槽区域没建档 = ``(None, None)``。
+    (中央槽裁片尺寸和星行位置都不同于备战席,不在数星标定范围内,不消费星级)。槽区域没建档 = ``(None, None)``。
     """
     rect = _area_rect(ctx, A_CENTER_SLOT, AURA_SELECT_SCREEN)
     if rect is None:
