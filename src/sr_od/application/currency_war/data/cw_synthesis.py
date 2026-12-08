@@ -7,7 +7,11 @@ GUANGNENG_* 视图 = 配方中含「光能电池」的子集,仅为兼容既有�
 """
 from __future__ import annotations
 
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+# 数据来源 = 货币战争 service(装备注册表 JSON);本模块全部配方常量仍 import 时派生
+_CW = CurrencyWarService()
+EQUIPMENTS = _CW.equipments
 
 # 「光能电池系」视图的分组成员名。仅用于把全量配方切成两组常量(兼容旧 API 命名),
 # 不参与任何判定逻辑;若未来新增强基础件系,应改为通用分组而非继续加名字。

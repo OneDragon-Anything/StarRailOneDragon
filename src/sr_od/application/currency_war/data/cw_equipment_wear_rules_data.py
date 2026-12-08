@@ -19,23 +19,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
 
-from sr_od.application.currency_war.data.cw_chars import (
-    CHARACTER_ROSTER,
-    SYSTEM_UNIT_ROSTER,
-    get_char,
+from sr_od.services.currency_war.currency_war_def import (
+    WEAR_PREREQ_EMPTY_SLOTS as WEAR_PREREQ_EMPTY_SLOTS,
 )
-from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
-    EQUIP_BASIC_NAMES,
-    basic_names_of,
+from sr_od.services.currency_war.currency_war_def import (
+    EquipmentWearRule,
 )
-from sr_od.application.currency_war.data.cw_equipment_data import (
-    EQUIP_ALIASES,
-    EQUIPMENTS,
-    get_equip,
-)
-from sr_od.application.currency_war.data.cw_traits_data import TRAITS
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 #: 前置类型:「需要空装备栏才能装备」族(注册表 随便骰子/随便骰子·特权 effect
 #: 原文,v4.7 注册表恰 2 处)。判定读法空间 =「全空 vs ≥2 空槽」(「≥1 空槽」读法
@@ -43,68 +34,26 @@ from sr_od.application.currency_war.data.cw_traits_data import TRAITS
 #: 最保守「身上有任意件即拒」——两读法下有件均拒,保守缺省无需先行定案;
 #: 已定案义务 = 实机被动采集(区分样本:1 件在身 = 2 空槽被拒 →「全空」;
 #: 可穿 →「≥2 空槽」)。
-WEAR_PREREQ_EMPTY_SLOTS: str = 'empty_slots_only'
 
 
-@dataclass(frozen=True)
-class EquipmentWearRule:
-    """单件装备的结构化穿戴规则(值全部游戏定义,零自由参数)。"""
 
-    name: str
-    """装备规范名(= ``EQUIPMENTS`` 键)。"""
-    predicate: str
-    """穿戴前置类型(现役单一值 = ``WEAR_PREREQ_EMPTY_SLOTS``)。"""
-    prose_ref: str
-    """名字作对拍键 → ``EQUIPMENTS`` 同名键(effect 原文含前置措辞,对拍义务载体)。"""
+# 数据来源 = 货币战争 service(三张规则表在 equip_wear_rules.json);本文件保留查询/检查逻辑
+_CW = CurrencyWarService()
 
+WEAR_ONLY_BY: dict[str, frozenset[str]] = _CW.wear_only_by
+EQUIP_WEAR_PREREQUISITES: dict[str, EquipmentWearRule] = _CW.wear_prerequisites
+WEAR_BY_ANYONE: frozenset[str] = _CW.wear_by_anyone
 
-#: 件专属前置已登记条目(首件锚定 = 注册表 随便骰子/随便骰子·特权 两行 effect
-#: 原文「需要空装备栏才能装备…」;新件出现由互检显警兜,禁解析散文)。
-EQUIP_WEAR_PREREQUISITES: dict[str, EquipmentWearRule] = {
-    '随便骰子': EquipmentWearRule(
-        name='随便骰子', predicate=WEAR_PREREQ_EMPTY_SLOTS, prose_ref='随便骰子'),
-    '随便骰子·特权': EquipmentWearRule(
-        name='随便骰子·特权', predicate=WEAR_PREREQ_EMPTY_SLOTS, prose_ref='随便骰子·特权'),
-}
-
-#: 只能给谁穿:名字 → 能穿的范围(角色名或羁绊名);空集合 = 谁都不能穿。
-#: 键可以是装备名、类别名、形态名;每条写明依据。
-WEAR_ONLY_BY: dict[str, frozenset[str]] = {
-    # —— 按类别 ——
-    # 官方羁绊档位原文叫它「羁绊专属改件」,只说出现条件、没写谁能穿;「只能给开拓银轨的角色装备」是负责人说的。
-    '列车改件': frozenset({'开拓银轨'}),
-    # 官方羁绊简介原文:「获得仅供【黄金大饭店】角色穿戴的招牌菜改件」。
-    '餐品改件': frozenset({'黄金大饭店'}),
-    # 负责人说的是「类似的还有银狼的」,没点名是哪一个;资料站「适配角色」一栏写银狼LV.999,没有「仅限」字样。
-    # 上赛季负责人口述过银狼和银狼LV.999 都能穿(docs/game/currency_war/research/equipment_mechanics.md 第 8 节);
-    # 普通银狼本赛季不在角色名单里,它回来时要把「银狼」补进名单。
-    '骇客改件': frozenset({'银狼LV.999'}),
-    # —— 按装备名 ——
-    # 官方数据里登记的赛飞儿固有装备。
-    '翻飞之币': frozenset({'赛飞儿'}),
-    # 超载能源模块:负责人实机确认是装备、仅限帕姆王穿戴(2026-12-04;与 BWIKI 描述原文第一句一致)。
-    # 进化改装模块:BWIKI 描述原文第一句「仅限帕姆王穿戴」;是不是装备待实机确认。
-    '超载能源模块': frozenset({'帕姆王'}),
-    '进化改装模块': frozenset({'帕姆王'}),
-    # —— 按形态 ——
-    # 负责人说的:阿哈装备不能穿在角色身上(只能拖给阿哈,或者卖掉)。
-    '阿哈装备': frozenset(),
-}
-
-#: 谁都能穿:核实过「没有穿戴限制」的名字。键可以是装备名、类别名、形态名;每条写明依据。
-#: 一件装备叫得出的名字里有它、又没有「只能给谁穿」的限制 → 谁都能穿;两边都查得到时以限制为准
-#: (带面具的进阶装备多了「阿哈装备 → 谁都不能穿」这一条,照样谁都不能穿)。
-WEAR_BY_ANYONE: frozenset[str] = frozenset({
-    # 负责人说的:进阶装备、特权装备谁都能穿,简易装备也是;星徽、宝钻、钻石也没有限制。
-    '简易装备',
-    '进阶装备',
-    '特权装备',
-    '星徽',
-    '宝钻',
-    '钻石',
-    # 负责人说的:垃圾袋谁都能穿。它的类别名是官方数据里填的「?」,按装备名登记,不按那个类别名。
-    '垃圾袋',
-})
+# 函数体沿用的旧模块级名字,统一挂 service 同义来源(名字不变,函数体零改动)
+EQUIPMENTS = _CW.equipments
+EQUIP_ALIASES = _CW.equip_aliases
+EQUIP_BASIC_NAMES = _CW.equip_basic_names
+CHARACTER_ROSTER = _CW.character_roster
+SYSTEM_UNIT_ROSTER = _CW.system_unit_roster
+TRAITS = _CW.traits
+get_equip = _CW.get_equip
+get_char = _CW.get_char
+basic_names_of = _CW.basic_names_of
 
 
 def equip_names(name: str, badge: str = '') -> list[str]:

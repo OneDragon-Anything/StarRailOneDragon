@@ -1,89 +1,54 @@
-"""敌人词缀「穿戴条件谓词」结构化载体(18 号稿 §3.1;派生缓存,带交叉核对义务)。
+"""敌人词缀「穿戴条件谓词」结构化载体(派生缓存,带交叉核对义务)。
 
-**与 affix_effects_data.py 互不触碰**(18 号稿 §3.1):散文注册表由运行时采集
-批整文件重写(修法形态),结构化条目混入其中会被下次重写冲掉——
-散文文件只随采集批更新,本文件只随结构批/交叉核对批更新。
+**与散文注册表互不触碰**(结构批/采集批各管各的):散文注册表
+(``svc.affix_effects`` = assets/game_data/cw_enemy/affix_effects.json)由运行时
+采集批整文件重写,结构化条目混入其中会被下次重写冲掉——
+散文文件只随采集批更新,本文件(现 = equip 环境的缓存视图 + 检查逻辑)只随结构批/交叉核对批更新。
 
-真值与缓存的关系:散文注册表(``affix_effects_data.AFFIX_EFFECTS``)= 真值源;
-本文件结构值 = 带交叉核对义务的派生缓存。``prose_ref`` = 词缀名基准,指向散文
-注册表同名词缀键(散文行号随整文件重写下移不稳定,名基准稳定)。游戏改罚值
-时散文更新而本缓存 divergent → 首次消费交叉核对锁(本批 =
-sr-od-test/test_cw_equip_wear_semantics.py 的交叉核对锁)与 D-81 守卫拦截,
-禁止静默沿用旧值;交叉核对为采集批常设项。
+真值与缓存的关系:散文注册表(affix_effects.json)= 真值源;
+结构值(affix_wear_semantics.json)= 带交叉核对义务的派生缓存。``prose_ref`` = 词缀名基准,指向散文
+注册表同名词缀键。游戏改罚值时散文更新而本缓存 divergent → 首次消费交叉核对锁(测试)与
+D-81 守卫拦截,禁止静默沿用旧值;交叉核对为采集批常设项。
 
-已登记词缀集判定规则(消费侧,18 号稿 §3.1):结构化条目存在 ∧
+已登记词缀集判定规则(消费侧):结构化条目存在 ∧
 ``wear_predicate`` 非空 ∧ ``penalty_side == 'output'`` 才进词缀条件优先层
 ——缺结构化条目的散文词缀不进(防解析散文)。
 
-邻接排除族(18 号稿 §3.1 点名,谓词与「穿戴件数」同族但本体非穿戴,
-显式排除防检测面一般形误扫,见 ``EXCLUDED_ADJACENT_AFFIXES``):
+邻接排除族(谓词与「穿戴件数」同族但本体非穿戴,显式排除防检测面一般形误扫,
+见 ``EXCLUDED_ADJACENT_AFFIXES``):
 - 挫其锋芒(谓词 = 伤害减免属性未达阈,减益面);
 - 形单影只(谓词 = 未激活羁绊数;现建模只含「免罚」半边)。
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from sr_od.services.currency_war.currency_war_def import AffixWearSemantics
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
-from sr_od.application.currency_war.data.affix_effects_data import AFFIX_EFFECTS
+# 数据来源 = 货币战争 service(结构表在 affix_wear_semantics.json,散文真值在 affix_effects.json);
+# 本文件保留检测/排除常量与互检逻辑,模块级名字不变,消费方零改动
+_CW = CurrencyWarService()
 
-
-@dataclass(frozen=True)
-class AffixWearSemantics:
-    """单条词缀的结构化穿戴语义(值全部游戏定义,零自由参数)。"""
-
-    name: str
-    """词缀名(= 散文注册表 ``AFFIX_EFFECTS`` 的键)。"""
-    wear_predicate: tuple[str, int] | None
-    """穿戴条件谓词:(谓词类型, N)。现役类型单一值:
-    ``min_worn_per_char`` = 每个角色至少穿 N 件装备,否则吃罚(软弱无力
-    「没有穿戴3件装备的角色…伤害为80%」→ ('min_worn_per_char', 3))。
-    None = 无穿戴件数谓词(如额外打击按空栏结算,不构成本层谓词)。"""
-    penalty_side: str
-    """罚则方向:'output' 输出侧(伤害衰减)| 'damage_taken' 承伤侧。
-    承伤侧族不入分配优先层(18 号稿 §3.2 分叉声明:承伤罚只与总空槽数
-    相关,与分配集中度无关)。"""
-    penalty_value: float
-    """罚值(游戏定义):输出侧 = 罚后伤害乘数(0.8 = 伤害×80%);
-    承伤侧 = 单位罚值(0.08 = 每空栏额外 8% 真实伤害)。"""
-    prose_ref: str
-    """词缀名作对拍键 → 散文注册表同名词缀键(对拍义务载体;行号不稳故用名字匹配)。"""
-
-
-WEAR_AFFIX_SEMANTICS: dict[str, AffixWearSemantics] = {
-    '软弱无力': AffixWearSemantics(
-        name='软弱无力',
-        wear_predicate=('min_worn_per_char', 3),
-        penalty_side='output',
-        penalty_value=0.8,
-        prose_ref='软弱无力',
-    ),
-    '额外打击': AffixWearSemantics(
-        name='额外打击',
-        wear_predicate=None,
-        penalty_side='damage_taken',
-        penalty_value=0.08,
-        prose_ref='额外打击',
-    ),
-}
+AFFIX_EFFECTS = _CW.affix_effects
+WEAR_AFFIX_SEMANTICS: dict[str, AffixWearSemantics] = _CW.wear_affix_semantics
 
 #: 检测面排除表(邻接/异域条目:关键词会命中但**不进本层**,显式点名
 #: 防一般形误扫;每条带排除理由,新排除须先过结构批)。
 EXCLUDED_ADJACENT_AFFIXES: dict[str, str] = {
-    '挫其锋芒': '谓词=伤害减免属性阈,减益面(18 号稿 §3.1 点名排除族)',
-    '形单影只': '谓词=未激活羁绊数,羁绊面(18 号稿 §3.1 点名排除族)',
+    '挫其锋芒': '谓词=伤害减免属性阈,减益面(点名排除族)',
+    '形单影只': '谓词=未激活羁绊数,羁绊面(点名排除族)',
     '高费审美': '谓词=角色费用档,伤害衰减但非穿戴条件',
     '低费审美': '谓词=角色费用档,伤害衰减但非穿戴条件',
     '以人为本': '无条件全队效果(羁绊/投资策略基础伤害衰减),非穿戴条件',
-    '库藏生锈': '走 §2.1 row4 豁免行专属判据(registry RUST_AFFIX_NAME),非本层谓词载体',
+    '库藏生锈': '走 row4 豁免行专属判据(registry RUST_AFFIX_NAME),非本层谓词载体',
 }
 
-#: 检测面关键词族(18 号稿 §3.1「互检显警」):散文命中穿戴/伤害衰减类
+#: 检测面关键词族(「互检显警」):散文命中穿戴/伤害衰减类
 #: 关键词但无同名结构条目 → 显警。'件装备' 取窄于裸「件」防噪声。
 _COVERAGE_KEYWORDS: tuple[str, ...] = ('穿戴', '件装备', '伤害变为')
 
 
 def check_wear_semantics_coverage() -> list[str]:
-    """散文注册表 ↔ 结构化载体互检(18 号稿 §3.1 检测面;纯函数)。
+    """散文注册表 ↔ 结构化载体互检(检测面;纯函数)。
 
     两个方向的显警(返回警告文案列表,空 = 无缺口):
     - 正向:散文命中关键词族 ∧ 无同名结构条目 ∧ 不在排除表 → 疑似新词缀

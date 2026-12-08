@@ -6,7 +6,6 @@
 """
 from __future__ import annotations
 
-import ast
 import json
 import re
 from dataclasses import dataclass, field
@@ -333,37 +332,21 @@ def read_affix_effect(ctx: SrContext, screen: MatLike, affix_name: str) -> str:
 # 词缀效果采集落盘(.debug/ 不入 git):tooltip 截图存 affix_shots/;注册表写入见 _AFFIX_EFFECTS_PATH 注。
 _CW_DEBUG_DIR: Path = get_project_root() / '.debug' / 'temp' / 'currency_war'
 _AFFIX_SHOTS_DIR: Path = _CW_DEBUG_DIR / 'affix_shots'   # 词缀效果 tooltip 截图(对账用)
-# 词缀效果注册表 py 文件;本文件在 obs/ 子包,parents[1] = currency_war 包根;运行时 write_affix_effects 写入
-_AFFIX_EFFECTS_PATH: Path = Path(__file__).resolve().parents[1] / 'data' / 'affix_effects_data.py'
+# 词缀效果注册表 JSON(游戏数据外置);运行时 write_affix_effects 采到新词缀写回,已加载 service 视图不受影响
+_AFFIX_EFFECTS_PATH: Path = get_project_root() / 'assets' / 'game_data' / 'cw_enemy' / 'affix_effects.json'
 
 
 def load_affix_effects_from_file() -> dict[str, str]:
-    """读 affix_effects_data.py → AFFIX_EFFECTS dict(文件最新,采集对比用;内存 import 那份是本轮启动旧值,下轮重新 import 才生效)。
-    解析用 ast 静态提取:定位 AFFIX_EFFECTS 赋值节点后 ast.literal_eval 只取字面量,不执行文件内任何代码;人工手编的注释/空行/引号风格不影响;非字面量或语法损坏 → {}。
+    """读 affix_effects.json → dict(文件最新,采集对比用;service 已加载视图是本轮启动旧值,下轮启动才更新)。
+    人工也可直接编辑该 JSON;损坏 → {}。
     """
     if not _AFFIX_EFFECTS_PATH.exists():
         return {}
     try:
-        tree = ast.parse(_AFFIX_EFFECTS_PATH.read_text(encoding='utf-8'),
-                         filename=str(_AFFIX_EFFECTS_PATH))
-    except (SyntaxError, ValueError):
+        result = json.loads(_AFFIX_EFFECTS_PATH.read_text(encoding='utf-8'))
+    except (ValueError, OSError):
         return {}
-    for node in ast.walk(tree):
-        value = None
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            if node.target.id == 'AFFIX_EFFECTS':
-                value = node.value
-        elif isinstance(node, ast.Assign):
-            if any(isinstance(t, ast.Name) and t.id == 'AFFIX_EFFECTS' for t in node.targets):
-                value = node.value
-        if value is None:
-            continue
-        try:
-            result = ast.literal_eval(value)
-        except (ValueError, TypeError):
-            return {}
-        return result if isinstance(result, dict) else {}
-    return {}
+    return result if isinstance(result, dict) else {}
 
 
 def save_affix_screenshot(screen: MatLike, name: str) -> str:
@@ -418,25 +401,7 @@ def write_affix_effects(updates: dict[str, str]) -> bool:
     if not accepted:
         return False
     current.update(accepted)
-    content = (
-        '"""敌人词缀 → 游戏原文效果注册表(数据层 ground truth)。\n'
-        '\n'
-        '**本文件由 ``write_affix_effects``(``obs/cw_briefing_obs.py``)运行时自动维护**,\n'
-        '生产调用方 = ``CwScreenBriefing._collect_affix_effects``(采到**新**词缀 → 写入);\n'
-        '**已存在词缀不再被 OCR 覆盖**——词缀效果是静态数据,现有值更可信,divergent 仅 log +\n'
-        '截图待人工 review。运行时写入**不影响已加载内存**(线分词缀分量用 import 时的旧值)\n'
-        '→ **下轮启动重新 import 生效**。人工也可直接编辑本文件(校准/补全)。\n'
-        '人工补全的条目(文字抄自社区 wiki 对游戏原文的转录,如 BWIKI「竞争对手一览」的敌人词缀表)和运行时采到的\n'
-        '同表存放,不逐条标来源;运行时读到和已有值不一样时照上面的规矩不覆盖。\n'
-        '\n'
-        '格式 = ``AFFIX_EFFECTS: dict[str, str] = {...}``(json 兼容,双引号)。词缀分类见 competitors.md。\n'
-        '词缀×线克/利方向单一源 = ``kernel/cw_affinity_table`` 吃怕表(本文件名空间 = 其键空间);\n'
-        '选卡克制减分 = 策略层 pick_common.AFFIX_COUNTERS_FACTIONS(词缀→克制羁绊名直写表)。\n'
-        '本文件只采 effect 原文(ground truth,不参策略)。\n'
-        '"""\n'
-        'from __future__ import annotations\n\n'
-        'AFFIX_EFFECTS: dict[str, str] = ' + json.dumps(current, ensure_ascii=False, indent=4) + '\n'
-    )
-    _AFFIX_EFFECTS_PATH.write_text(content, encoding='utf-8')
+    content = json.dumps(current, ensure_ascii=False, indent=2) + '\n'
+    _AFFIX_EFFECTS_PATH.write_text(content, encoding='utf-8', newline='\n')
     _log.info('[cw][briefing] 词缀效果注册表新增 %d 个: %s', len(accepted), list(accepted))
     return True

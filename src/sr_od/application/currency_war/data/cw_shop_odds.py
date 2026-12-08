@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import math
 
-from sr_od.application.currency_war.data.cw_chars import chars_by_cost
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+# 数据来源 = 货币战争 service(角色注册表 JSON);本模块为纯逻辑,不再持有数据
+_CW = CurrencyWarService()
 
 SHOP_SLOTS: int = 5  # 每次刷新 5 格(不考虑昔涟诗篇)
 
@@ -18,7 +21,7 @@ POOL_COPIES_PER_CARD: dict[int, int] = {1: 27, 2: 27, 3: 9, 4: 9, 5: 9}
 # (初始不参与普通商店招募)与官方隐藏态(不可刷),口径与 cw_pool.fixed_pool 基础池一致;
 # 外部文章的 v 值是采集时点快照,与本派生不一致时不作交叉核对基准。
 DISTINCT_CARDS_PER_COST: dict[int, int] = {
-    cost: len([c for c in chars_by_cost(cost)
+    cost: len([c for c in _CW.chars_by_cost(cost)
                if not c.is_expert and not c.is_hide])
     for cost in range(1, 6)
 }
