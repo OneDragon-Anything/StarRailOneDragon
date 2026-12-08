@@ -10,9 +10,6 @@ import itertools
 from dataclasses import dataclass, field
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_dropped_names import (
-    GUARD_CHARACTER_ROSTER,
-)
 from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     bench_units_of,
@@ -712,7 +709,7 @@ _validate_comp_equip_assign(COMP_LIBRARY)
 
 
 # ===== TRANSITION_LIBRARY(P1 过渡组合条目库)=====
-# 锁定域=组合条目:过渡阵容=两个过渡羁绊构造块的完整组合(C(5,2)=10 条),单羁绊块不是阵容、不进库、永不锁定
+# 锁定域=组合条目:过渡阵容=两个过渡羁绊构造块的完整组合(C(3,2)=3 条),单羁绊块不是阵容、不进库、永不锁定
 # 组合条目 fp ≥ 1.0(两羁绊凑齐∧点名件全在板)才锁定;旧条目名历史数据经 transition_entry_of 返 None 自然兼容,勿加兼容层
 
 
@@ -727,7 +724,7 @@ class TransitionBond:
     hybrid: bool                     # 羁绊半边是否计入持有分(点名型 False / 羁绊型与混合型 True)
 
 
-#: 五块数值表(知识源 = game/research/transition_combos.md,依据逐块就地标注)。
+#: 三块数值表(知识源 = game/research/transition_combos.md,依据逐块就地标注)。
 #: tier 口径 = 羁绊注册表 tiers[0];点名件 1-3 费,位面 1 可刷
 TRANSITION_BONDS: tuple[TransitionBond, ...] = (
     TransitionBond(
@@ -747,17 +744,6 @@ TRANSITION_BONDS: tuple[TransitionBond, ...] = (
         # 任意列车成员非证据
         name='列车2', bond='列车同行', tier=2,
         named=('姬子·启行', '三月七'), need_star=(), hybrid=False,
-    ),
-    TransitionBond(
-        # 混合型:「没有希儿时量子不能独立当过渡(28 帖全部含希儿)」;
-        # 放大器经羁绊半边覆盖。星级取自体系卡 star_goal(seele 行希儿追 3★)
-        name='希儿量2', bond='量子同频', tier=2,
-        named=('希儿',), need_star=(('希儿', 3),), hybrid=True,
-    ),
-    TransitionBond(
-        # 混合型:同上(贝洛伯格侧)
-        name='希儿贝2', bond='贝洛伯格', tier=2,
-        named=('希儿',), need_star=(('希儿', 3),), hybrid=True,
     ),
 )
 
@@ -789,7 +775,7 @@ def _validate_transition_combos(bonds: tuple[TransitionBond, ...],
                                 library: list[Comp],
                                 *, enforce_piece_cost_gate: bool = True) -> None:
     """建库校验五条,非法 raise ValueError;模块级对真值调用一次 = import 期防线。
-    ①库长 = C(len(bonds),2) 且 parts 键集 = 条目名集;②五块 bond 互斥;③named ∪ need_star 键 ∈ GUARD_CHARACTER_ROSTER 注册表;
+    ①库长 = C(len(bonds),2) 且 parts 键集 = 条目名集;②各块 bond 互斥;③named ∪ need_star 键 ∈ 现役角色注册表;
     ④need_star 键 ⊆ named;⑤点名件费段位面 1 可刷(cost ≤ 3,enforce_piece_cost_gate=False 时本面跳过)。
     """
     if len(library) != len(bonds) * (len(bonds) - 1) // 2:
@@ -799,27 +785,25 @@ def _validate_transition_combos(bonds: tuple[TransitionBond, ...],
     if set(parts) != {e.name for e in library}:
         raise ValueError('TRANSITION_COMBO_PARTS 键集 != 条目名集')
     if len({b.bond for b in bonds}) != len(bonds):
-        raise ValueError('五块 bond 键冲突(组合档 0 两键同名将互相覆盖)')
+        raise ValueError('块间 bond 键冲突(组合档 0 两键同名将互相覆盖)')
     for b in bonds:
         star_keys = {n for n, _s in b.need_star}
         if not star_keys <= set(b.named):
             raise ValueError(f'{b.name}: need_star 键 ⊄ named')
         for n in (*b.named, *star_keys):
-            if n not in GUARD_CHARACTER_ROSTER:
+            if n not in _CW.character_roster:
                 raise ValueError(f'{b.name}: 点名件 {n} 不在角色注册表')
         if not enforce_piece_cost_gate:
             continue
         for n in b.named:
             _ch = _CW.get_char(n)
-            if _ch is None:
-                continue   # 已确认掉出名(哨放行集),位面可刷性无从谈起
             if _ch.cost > 3:
                 raise ValueError(
                     f'{b.name}: 点名件 {n} 费段 {_ch.cost} > 3,'
                     f'位面 1 商店不可刷')
 
 
-TRANSITION_LIBRARY: list[Comp] = _build_transition_combos()   # 恒 C(5,2)=10 条
+TRANSITION_LIBRARY: list[Comp] = _build_transition_combos()   # 恒 C(3,2)=3 条
 # 中间态放行费段闸:v4.7 换赛季费用重排使点名件费段不再满足位面 1 可刷(藿藿 4 费/丹恒·饮月 5 费),库归策略适配批重审;其余校验照常
 _validate_transition_combos(TRANSITION_BONDS, TRANSITION_COMBO_PARTS,
                             TRANSITION_LIBRARY,

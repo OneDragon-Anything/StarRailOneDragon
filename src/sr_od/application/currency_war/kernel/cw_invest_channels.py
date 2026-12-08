@@ -181,9 +181,6 @@ def strategy_line_bonuses(strategy_name: str) -> dict[str, int]:
 def _validate_manual_tables() -> None:
     """构建校验(import 即炸):手编表卡名必须落在对应注册表,防版本改名后静默失联;
     顾问表卡名落对应注册表,顾问角色名必须 ∈ 角色注册表(写错名 = 通道静默 0)。"""
-    from sr_od.application.currency_war.data.cw_dropped_names import (
-        GUARD_CHARACTER_ROSTER,
-    )
     for card, line in EVIDENCE_UPGRADE:
         if card not in INVESTMENT_ENVS and card not in INVESTMENT_STRATEGIES:
             raise ValueError(f'实证覆盖升档表孤儿卡名(注册表无此卡):{card!r}')
@@ -201,13 +198,13 @@ def _validate_manual_tables() -> None:
     for card in ENV_ADVISOR_CHARS:
         if card not in INVESTMENT_ENVS:
             raise ValueError(f'env 顾问表孤儿卡名(环境注册表无此卡):{card!r}')
-        if ENV_ADVISOR_CHARS[card] not in GUARD_CHARACTER_ROSTER:
+        if ENV_ADVISOR_CHARS[card] not in _CW.character_roster:
             raise ValueError(
                 f'env 顾问表角色不在角色注册表:{card!r}×{ENV_ADVISOR_CHARS[card]!r}')
     for card in STRATEGY_ADVISOR_CHARS:
         if card not in INVESTMENT_STRATEGIES:
             raise ValueError(f'策略顾问表孤儿卡名(策略注册表无此卡):{card!r}')
-        if STRATEGY_ADVISOR_CHARS[card] not in GUARD_CHARACTER_ROSTER:
+        if STRATEGY_ADVISOR_CHARS[card] not in _CW.character_roster:
             raise ValueError(
                 f'策略顾问表角色不在角色注册表:{card!r}×{STRATEGY_ADVISOR_CHARS[card]!r}')
 

@@ -11,10 +11,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import GameState
 
-from sr_od.application.currency_war.data.cw_dropped_names import (
-    GUARD_ALL_UNIT_NAMES,
-    GUARD_CHARACTER_ROSTER,
-)
 from sr_od.application.currency_war.kernel.cw_effect_inventory import (
     BENCH_REROLL_LEFT6,
     BENCH_REROLL_RIGHT3,
@@ -2340,7 +2336,7 @@ def _validate_random_char_spec(table: str, name: str, spec: RandomCharSpec) -> N
 
 def _validate_env_gifts() -> None:
     """ENV_GIFTS 构建校验(import 即炸,只留漂移哨)。防登记笔误的值域/互斥类校验已移除且不再新增——只能由写表人笔误触发,登记错误靠评审与测试拦。
-    漂移哨:① 孤儿键(键 ∈ INVESTMENT_ENVS);② 发放角色(即时∪条件)∈ GUARD_ALL_UNIT_NAMES(可为系统单位);③ 随机赠卡规格过滤池非空(错字/漂移都致池空);
+    漂移哨:① 孤儿键(键 ∈ INVESTMENT_ENVS);② 发放角色(即时∪条件)∈ _CW.all_unit_names(可为系统单位);③ 随机赠卡规格过滤池非空(错字/漂移都致池空);
     ④ 随机装备类别过滤池非空;⑤ 装备名漂移(逐名 ∈ EQUIPMENTS);⑥ '星徽' 类别池独立非空闸(类别改名致池静默变空)。
     """
     orphans = [n for n in ENV_GIFTS if n not in INVESTMENT_ENVS]
@@ -2349,7 +2345,7 @@ def _validate_env_gifts() -> None:
     for _name, _grant in ENV_GIFTS.items():
         _drift = [c for c in (*_grant.chars_immediate,
                               *(c for c, _note in _grant.chars_conditional))
-                  if c not in GUARD_ALL_UNIT_NAMES]
+                  if c not in _CW.all_unit_names]
         if _drift:
             raise ValueError(
                 f"ENV_GIFTS 角色名漂移({_name!r} 注册表无此人,版本改名?):{_drift}")
@@ -2520,7 +2516,7 @@ _STRATEGY_GRANTS_SCAN_EXCLUSIONS: dict[str, str] = {
 
 
 def _scan_strategy_grant_candidates(window: int = 30) -> set[str]:
-    """机械反扫:效果文本中「获得」后 window 字内出现 GUARD_ALL_UNIT_NAMES
+    """机械反扫:效果文本中「获得」后 window 字内出现 _CW.all_unit_names
     名的全部策略卡名;window=30 覆盖「获得1个携带着3个永久附着星徽的【佩佩】」
     类长修饰形态。词表 = 现役 roster 全单位(角色+系统单位)。"""
     hits: set[str] = set()
@@ -2531,7 +2527,7 @@ def _scan_strategy_grant_candidates(window: int = 30) -> set[str]:
             if _idx < 0:
                 break
             _seg = _st.effect[_idx + len('获得'): _idx + len('获得') + window]
-            if any(_c in _seg for _c in GUARD_ALL_UNIT_NAMES):
+            if any(_c in _seg for _c in _CW.all_unit_names):
                 hits.add(_name)
                 break
             _start = _idx + 1
@@ -2540,7 +2536,7 @@ def _scan_strategy_grant_candidates(window: int = 30) -> set[str]:
 
 def _validate_strategy_grants() -> None:
     """STRATEGY_GRANTS 构建校验(import 即炸,只留漂移哨):
-    ① 孤儿键:键必须在 INVESTMENT_STRATEGIES;② 发放角色(即时∪条件)必须在 GUARD_ALL_UNIT_NAMES
+    ① 孤儿键:键必须在 INVESTMENT_STRATEGIES;② 发放角色(即时∪条件)必须在 _CW.all_unit_names
     (含系统单位);③ 反扫「获得…单位名」候选集 ⊆ STRATEGY_GRANTS ∪ 白名单,漏登记即炸,白名单孤儿同炸。
     """
     orphans = [n for n in STRATEGY_GRANTS if n not in INVESTMENT_STRATEGIES]
@@ -2549,7 +2545,7 @@ def _validate_strategy_grants() -> None:
     for _name, _grant in STRATEGY_GRANTS.items():
         _drift = [c for c in (*_grant.chars_immediate,
                               *(c for c, _note in _grant.chars_conditional))
-                  if c not in GUARD_ALL_UNIT_NAMES]
+                  if c not in _CW.all_unit_names]
         if _drift:
             raise ValueError(
                 f"STRATEGY_GRANTS 角色名漂移({_name!r} 注册表无此人,版本改名?):{_drift}")
@@ -2946,16 +2942,16 @@ ENV_MERGE_GRANTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 
 def _validate_env_merge_grants() -> None:
     """ENV_MERGE_GRANTS 构建校验(import 即炸,只留漂移哨):
-    ① 孤儿键:键必须在 INVESTMENT_ENVS;② 角色名漂移:触发角色集逐名 ∈ GUARD_CHARACTER_ROSTER
-    (纯角色闸),发放池逐名 ∈ GUARD_ALL_UNIT_NAMES(发放对象可为系统单位)。
+    ① 孤儿键:键必须在 INVESTMENT_ENVS;② 角色名漂移:触发角色集逐名 ∈ _CW.character_roster
+    (纯角色闸),发放池逐名 ∈ _CW.all_unit_names(发放对象可为系统单位)。
     """
     orphans = [n for n in ENV_MERGE_GRANTS if n not in INVESTMENT_ENVS]
     if orphans:
         raise ValueError(
             f"ENV_MERGE_GRANTS 孤儿键(base 无此环境?):{sorted(orphans)}")
     for _n, (_triggers, _pool) in ENV_MERGE_GRANTS.items():
-        for _label, _names, _roster in (('触发角色集', _triggers, GUARD_CHARACTER_ROSTER),
-                                        ('发放池', _pool, GUARD_ALL_UNIT_NAMES)):
+        for _label, _names, _roster in (('触发角色集', _triggers, _CW.character_roster),
+                                        ('发放池', _pool, _CW.all_unit_names)):
             for _name in _names:
                 if _name not in _roster:
                     raise ValueError(
@@ -2975,8 +2971,8 @@ STRATEGY_MERGE_GRANTS: dict[str, tuple[int, int, str, str]] = {
 
 def _validate_strategy_merge_grants() -> None:
     """STRATEGY_MERGE_GRANTS 构建校验(import 即炸,只留漂移哨):
-    ① 孤儿键:键必须在 INVESTMENT_STRATEGIES;② 发放角色 ∈ GUARD_ALL_UNIT_NAMES(可为系统单位);
-    ③ 判据角色名 = 空串(通配形)或 ∈ GUARD_CHARACTER_ROSTER,非空时该角色注册费用必须等于判据费用(版本改名/改费漂移 = 永假判据)。
+    ① 孤儿键:键必须在 INVESTMENT_STRATEGIES;② 发放角色 ∈ _CW.all_unit_names(可为系统单位);
+    ③ 判据角色名 = 空串(通配形)或 ∈ _CW.character_roster,非空时该角色注册费用必须等于判据费用(版本改名/改费漂移 = 永假判据)。
     """
     orphans = [n for n in STRATEGY_MERGE_GRANTS
                if n not in INVESTMENT_STRATEGIES]
@@ -2984,11 +2980,11 @@ def _validate_strategy_merge_grants() -> None:
         raise ValueError(
             f"STRATEGY_MERGE_GRANTS 孤儿键(base 无此卡?):{sorted(orphans)}")
     for _n, (_star, _cost, _judge, _char) in STRATEGY_MERGE_GRANTS.items():
-        if _char not in GUARD_ALL_UNIT_NAMES:
+        if _char not in _CW.all_unit_names:
             raise ValueError(
                 f"STRATEGY_MERGE_GRANTS 角色名漂移({_n!r} 注册表无此人,"
                 f"版本改名?):{_char!r}")
-        if _judge != '' and _judge not in GUARD_CHARACTER_ROSTER:
+        if _judge != '' and _judge not in _CW.character_roster:
             raise ValueError(
                 f"STRATEGY_MERGE_GRANTS 判据角色名漂移({_n!r} 注册表无此人,"
                 f"具名判据永不匹配,版本改名?):{_judge!r}")
@@ -3014,14 +3010,14 @@ ENV_INTEREST_GRANTS: dict[str, tuple[int, str]] = {
 
 def _validate_env_interest_grants() -> None:
     """ENV_INTEREST_GRANTS 构建校验(import 即炸,只留漂移哨):
-    ① 孤儿键:键必须在 INVESTMENT_ENVS;② 角色名漂移:发放角色必须在 GUARD_ALL_UNIT_NAMES(可为系统单位)。
+    ① 孤儿键:键必须在 INVESTMENT_ENVS;② 角色名漂移:发放角色必须在 _CW.all_unit_names(可为系统单位)。
     """
     orphans = [n for n in ENV_INTEREST_GRANTS if n not in INVESTMENT_ENVS]
     if orphans:
         raise ValueError(
             f"ENV_INTEREST_GRANTS 孤儿键(base 无此环境?):{sorted(orphans)}")
     for _n, (_threshold, _char) in ENV_INTEREST_GRANTS.items():
-        if _char not in GUARD_ALL_UNIT_NAMES:
+        if _char not in _CW.all_unit_names:
             raise ValueError(
                 f"ENV_INTEREST_GRANTS 角色名漂移({_n!r} 注册表无此人,"
                 f"版本改名?):{_char!r}")
@@ -3038,7 +3034,7 @@ ENV_ORE_OPEN_GRANTS: dict[str, tuple[int, int, tuple[str, ...], str]] = {}
 
 def _validate_env_ore_open_grants() -> None:
     """ENV_ORE_OPEN_GRANTS 构建校验(import 即炸,只留漂移哨):
-    ① 孤儿键:键必须在 INVESTMENT_ENVS;② 具名角色元组逐名 ∈ GUARD_ALL_UNIT_NAMES;
+    ① 孤儿键:键必须在 INVESTMENT_ENVS;② 具名角色元组逐名 ∈ _CW.all_unit_names;
     ③ 随机羁绊池现值非空:chars_by_faction(随机羁绊名) 非空(羁绊名错字/版本改名都表现为池空)。
     """
     orphans = [n for n in ENV_ORE_OPEN_GRANTS if n not in INVESTMENT_ENVS]
@@ -3047,7 +3043,7 @@ def _validate_env_ore_open_grants() -> None:
             f"ENV_ORE_OPEN_GRANTS 孤儿键(base 无此环境?):{sorted(orphans)}")
     for _n, (_first, _step, _chars, _faction) in ENV_ORE_OPEN_GRANTS.items():
         for _name in _chars:
-            if _name not in GUARD_ALL_UNIT_NAMES:
+            if _name not in _CW.all_unit_names:
                 raise ValueError(
                     f"ENV_ORE_OPEN_GRANTS 角色名漂移({_n!r} 注册表无此人,"
                     f"版本改名?):{_name!r}")
@@ -3083,8 +3079,8 @@ ENV_BATTLE_GRANTS: dict[str, EnvBattleGrant] = {
 
 def _validate_env_battle_grants() -> None:
     """ENV_BATTLE_GRANTS 构建校验(import 即炸,只留漂移哨):
-    ① 孤儿键:键必须在 INVESTMENT_ENVS;② presence_groups 逐名 ∈ GUARD_CHARACTER_ROSTER
-    (参与对象恒为角色);③ reward_char ∈ GUARD_ALL_UNIT_NAMES(发放对象可为系统单位)。
+    ① 孤儿键:键必须在 INVESTMENT_ENVS;② presence_groups 逐名 ∈ _CW.character_roster
+    (参与对象恒为角色);③ reward_char ∈ _CW.all_unit_names(发放对象可为系统单位)。
     """
     orphans = [n for n in ENV_BATTLE_GRANTS if n not in INVESTMENT_ENVS]
     if orphans:
@@ -3093,11 +3089,11 @@ def _validate_env_battle_grants() -> None:
     for _n, _grant in ENV_BATTLE_GRANTS.items():
         for _group in _grant.presence_groups:
             for _name in _group:
-                if _name not in GUARD_CHARACTER_ROSTER:
+                if _name not in _CW.character_roster:
                     raise ValueError(
                         f"ENV_BATTLE_GRANTS 参与名漂移({_n!r} 注册表无此人,"
                         f"版本改名?):{_name!r}")
-        if _grant.reward_char not in GUARD_ALL_UNIT_NAMES:
+        if _grant.reward_char not in _CW.all_unit_names:
             raise ValueError(
                 f"ENV_BATTLE_GRANTS 发放角色漂移({_n!r} 注册表无此人,"
                 f"版本改名?):{_grant.reward_char!r}")
@@ -3893,7 +3889,7 @@ def _validate_strategy_plane_start_grants() -> None:
 class StrategyPlaneStartCharGrant:
     """策略卡「进入第 N 位面时,再获得一次」登记结构(角色子形,与 item 形 StrategyPlaneStartGrant 同通道分治:彼词域 = 占席道具词表,本 = 角色词表)。
     - planes: 触发位面集,位面序位 1 基(与 NodePos[0] 同坐标系),表值 = 登记期快照恒稳;触发时机 = 该位面第 1 节点窗(r==1)。
-    - char: 发放角色名(∈ GUARD_ALL_UNIT_NAMES);star: 发放星级,表值恒 1(卡面未标星 = 1★)。
+    - char: 发放角色名(∈ _CW.all_unit_names);star: 发放星级,表值恒 1(卡面未标星 = 1★)。
     中途拿卡不补发:取卡窗恒 r∈{2,3},与位面开始窗(r==1)零交叠;无补发效果条目,也无 done 标志位(窗幂等守卫承担单次)。
     """
     id: str
@@ -3907,7 +3903,7 @@ STRATEGY_PLANE_START_CHAR_GRANTS: dict[str, StrategyPlaneStartCharGrant] = {
 
 
 def _validate_strategy_plane_start_char_grants() -> None:
-    """STRATEGY_PLANE_START_CHAR_GRANTS 构建校验(import 即炸),三查(形态同姊妹校验 _validate_strategy_plane_start_grants):①表键必须在 INVESTMENT_STRATEGIES;②登记 id 必须等于 base 溯源 id;③char ∈ GUARD_ALL_UNIT_NAMES(角色词表改名/移除可独立触发)。
+    """STRATEGY_PLANE_START_CHAR_GRANTS 构建校验(import 即炸),三查(形态同姊妹校验 _validate_strategy_plane_start_grants):①表键必须在 INVESTMENT_STRATEGIES;②登记 id 必须等于 base 溯源 id;③char ∈ _CW.all_unit_names(角色词表改名/移除可独立触发)。
     planes 值域/star≥1/拒位面 1 等笔误类不查,由本表域测试把关。
     """
     orphans = [n for n in STRATEGY_PLANE_START_CHAR_GRANTS
@@ -3922,7 +3918,7 @@ def _validate_strategy_plane_start_char_grants() -> None:
             raise ValueError(
                 f"STRATEGY_PLANE_START_CHAR_GRANTS id 漂移:{_name!r} "
                 f"登记 id={_grant.id} base={_base.source}")
-        if _grant.char not in GUARD_ALL_UNIT_NAMES:
+        if _grant.char not in _CW.all_unit_names:
             raise ValueError(
                 f"STRATEGY_PLANE_START_CHAR_GRANTS[{_name!r}] "
                 f"发放角色漂移: {_grant.char!r} 不在角色注册表")
@@ -4104,7 +4100,7 @@ STRATEGY_BENCH_LEAVE_GOLD_GRANTS: dict[str, tuple[tuple[str, int, int], ...]] = 
 
 
 def _validate_strategy_bench_leave_gold_grants() -> None:
-    """STRATEGY_BENCH_LEAVE_GOLD_GRANTS 构建校验(import 即炸),两查:①表键必须在 INVESTMENT_STRATEGIES;②角色名必须在 GUARD_CHARACTER_ROSTER(离场判据恒为角色,角色词表改版即触发)。
+    """STRATEGY_BENCH_LEAVE_GOLD_GRANTS 构建校验(import 即炸),两查:①表键必须在 INVESTMENT_STRATEGIES;②角色名必须在 _CW.character_roster(离场判据恒为角色,角色词表改版即触发)。
     星级/金币量系卡面手抄常量,纯笔误类不查值形值域,由本表域测试把关。"""
     orphans = [n for n in STRATEGY_BENCH_LEAVE_GOLD_GRANTS
                if n not in INVESTMENT_STRATEGIES]
@@ -4114,7 +4110,7 @@ def _validate_strategy_bench_leave_gold_grants() -> None:
             f"{sorted(orphans)}")
     unknown_chars = sorted({
         row[0] for rows in STRATEGY_BENCH_LEAVE_GOLD_GRANTS.values()
-        for row in rows} - set(GUARD_CHARACTER_ROSTER))
+        for row in rows} - set(_CW.character_roster))
     if unknown_chars:
         raise ValueError(
             f"STRATEGY_BENCH_LEAVE_GOLD_GRANTS 角色名不在角色注册表:"
@@ -4178,7 +4174,7 @@ STRATEGY_REWARD_NODE_GRANTS: dict[str, tuple[str, int]] = {
 
 
 def _validate_strategy_gift_grants() -> None:
-    """STRATEGY_FACTION_COUNT_GRANTS / STRATEGY_REWARD_NODE_GRANTS 双表构建校验(import 即炸),四查:①表键必须在 INVESTMENT_STRATEGIES;②发放角色 ∈ GUARD_ALL_UNIT_NAMES(错名运行期 = 零落位或幻影,import 期校验是唯一响亮拦截面);③判据阵营必须在羁绊注册表 trait_by_name(失联 = 条件条目静默永不达标);④携带装备为 '' 或在 EQUIPMENTS。
+    """STRATEGY_FACTION_COUNT_GRANTS / STRATEGY_REWARD_NODE_GRANTS 双表构建校验(import 即炸),四查:①表键必须在 INVESTMENT_STRATEGIES;②发放角色 ∈ _CW.all_unit_names(错名运行期 = 零落位或幻影,import 期校验是唯一响亮拦截面);③判据阵营必须在羁绊注册表 trait_by_name(失联 = 条件条目静默永不达标);④携带装备为 '' 或在 EQUIPMENTS。
     星级值域/人数下界系手抄常量笔误类不查,行值精确断言归表域测试。
     """
     for table, label in ((STRATEGY_FACTION_COUNT_GRANTS, 'FACTION_COUNT'),
@@ -4190,7 +4186,7 @@ def _validate_strategy_gift_grants() -> None:
                 f"{sorted(orphans)}")
     for _name, (_faction, _n, _char, _star, _equip) \
             in STRATEGY_FACTION_COUNT_GRANTS.items():
-        if _char not in GUARD_ALL_UNIT_NAMES:
+        if _char not in _CW.all_unit_names:
             raise ValueError(
                 f"STRATEGY_FACTION_COUNT_GRANTS 角色名漂移({_name!r} "
                 f"注册表无此角色,版本改名?):{_char!r}")
@@ -4203,7 +4199,7 @@ def _validate_strategy_gift_grants() -> None:
                 f"STRATEGY_FACTION_COUNT_GRANTS 装备名漂移({_name!r} "
                 f"注册表无此装备,版本改名?):{_equip!r}")
     for _name, (_char, _star) in STRATEGY_REWARD_NODE_GRANTS.items():
-        if _char not in GUARD_ALL_UNIT_NAMES:
+        if _char not in _CW.all_unit_names:
             raise ValueError(
                 f"STRATEGY_REWARD_NODE_GRANTS 角色名漂移({_name!r} "
                 f"注册表无此角色,版本改名?):{_char!r}")
@@ -4254,7 +4250,7 @@ STRATEGY_PLANE_BOSS_GRANTS: dict[str, tuple[int, str, str, int]] = {
 
 
 def _validate_strategy_plane_boss_grants() -> None:
-    """STRATEGY_PLANE_BOSS_GRANTS 构建校验(import 即炸),三查:①表键必须在 INVESTMENT_STRATEGIES;②发放角色 ∈ GUARD_ALL_UNIT_NAMES(错名运行期 = 零落位或幻影,import 期校验是唯一响亮拦截面);③(位面, 节点类型) 合取必须在该位面节点日程真值表 PLANE_NODE_TABLES 序列内至少出现一次——注册进永不触发节点的条目在构建期响亮,不静默永不发放。
+    """STRATEGY_PLANE_BOSS_GRANTS 构建校验(import 即炸),三查:①表键必须在 INVESTMENT_STRATEGIES;②发放角色 ∈ _CW.all_unit_names(错名运行期 = 零落位或幻影,import 期校验是唯一响亮拦截面);③(位面, 节点类型) 合取必须在该位面节点日程真值表 PLANE_NODE_TABLES 序列内至少出现一次——注册进永不触发节点的条目在构建期响亮,不静默永不发放。
     值形/星级值域系手抄常量笔误类不查,行值精确断言归表域测试。
     """
     orphans = [n for n in STRATEGY_PLANE_BOSS_GRANTS
@@ -4265,7 +4261,7 @@ def _validate_strategy_plane_boss_grants() -> None:
             f'{sorted(orphans)}(规范名漂移/移除后未清;禁静默失联)')
     for _name, (_plane, _kind, _char, _star) \
             in STRATEGY_PLANE_BOSS_GRANTS.items():
-        if _char not in GUARD_ALL_UNIT_NAMES:
+        if _char not in _CW.all_unit_names:
             raise ValueError(
                 f'STRATEGY_PLANE_BOSS_GRANTS 角色名漂移({_name!r} '
                 f'注册表无此角色,版本改名?):{_char!r}')
