@@ -33,8 +33,26 @@ app 是节点图（复用 Operation 机制），主链：
 | 饰品提取 | `ChallengeOrnamentExtraction` | 沉浸器优先，不足扣开拓力 | [missions/ornament_extraction.md](missions/ornament_extraction.md) |
 | 模拟宇宙 | `SimUniApp`（指定世界号） | 沉浸器优先，不足扣开拓力 | 见 `docs/develop/sr_od/application/sim_universe.md` |
 | 其余标准副本（拟造花萼 / 凝滞虚影 / 侵蚀隧洞 / 历战余响等） | `UseTrailblazePower` | 开拓力 | 待补 |
+| 拟造花萼 / 凝滞虚影 / 侵蚀隧洞（app 之外，按名字刷） | `UseTrailblazePowerByName`（壳，委托 `UseTrailblazePower`） | 开拓力 | 见下文「按名字刷本」 |
 
 类型分派的关键差异：标准副本用计划里的 `team_num`（游戏主界面预备编队 1~9）；饰品提取不用预备编队，改用 `file_num` + `team_name`（它有自己的存档与预设编队体系，详见类型文档）。
+
+### 按名字刷本
+
+`UseTrailblazePowerByName`（`use_trailblaze_power_by_name.py`）是 app 之外、供智能体经 MCP `run_operation` 调用的入口。`UseTrailblazePower` 只收运行时的关卡对象，消息接口传不进去；这一层按「分类、关卡、区域」三个名字在指南数据里找到副本（`SrGuideData.get_mission_by_guide_info`），再委托 `UseTrailblazePower`（下称内层）完成指南传送、选次数、配队、战斗。三项的写法与材料反查的结果一致（`MaterialService.missions` 的每项）。
+
+- 构造校验，不符抛 `ValueError`：分类只能是 `SUPPORTED_CATEGORIES` 里的四种（周本走 `ChallengeEchoOfWarByName`，模拟宇宙和饰品提取走各自的应用）；三项要对上指南里的一个副本，报错消息列出该分类下全部的关卡和区域；计划次数不小于 1。配队编号由调用方传入，0 = 沿用游戏内当前配队（运行日志提示）。
+- 节点：刷本（起始）→ 收尾回大世界 → 汇报。内层成功、失败都接到收尾；收尾跑 `BackToNormalWorldPlus`，失败就原样失败，画面停原地交调用方处置。
+- 不透传内层的结果：内层的常规结局都返回成功，其中两种就地结束不回大世界，调用方分不清刷成了几次。「汇报」节点按下表的行序判定，定这个入口的终态：
+
+| 终态（status） | 成败 | 判定条件 | data |
+|---|---|---|---|
+| `STATUS_FINISHED` | 成功 | 刷成次数 ≥ 计划次数 | `finish_times`、`battle_fail_times`、`power_used` |
+| `STATUS_POWER_INSUFFICIENT` | 成功 | 内层的记账回调里出现过 `POWER_INSUFFICIENT_CALLBACK`，刷成次数 < 计划次数 | 同上 |
+| `STATUS_GIVE_UP_ON_LOSING_STREAK` | 成功 | 失败场次 ≥ `GIVE_UP_FAIL_TIMES`，刷成次数 < 计划次数，且没出现开拓力不足 | 同上 |
+| 无状态名 | 失败 | 内层返回失败；或内层返回成功但未刷满、又不属于上面两种。状态文字带内层的状态和已刷次数 | 无 |
+
+`power_used` = 单次开拓力 ×（刷成次数 + 失败场次），同时写进运行日志。记账回调的记录在内层运行时逐笔记下，刷成次数、失败场次在「刷本」节点跑完内层以后记下；`handle_init` 在每次执行前把这几样清空。
 
 ## 计划条目字段语义（TrailblazePowerPlanItem）
 
@@ -61,6 +79,7 @@ app 是节点图（复用 Operation 机制），主链：
 | `src/sr_od/gui/interface/one_dragon/sr_power_plan_interface.py` | 体力计划 GUI（计划卡片增删改 / 排序 / 循环开关） |
 | `src/sr_od/application/div_uni/operations/ornamenet_extraction.py` | 饰品提取执行链（见类型文档） |
 | `src/sr_od/application/trailblaze_power/use_trailblaze_power.py` | 标准副本执行链(op 迁入本域;战斗等待窗常量已抽 `challenge_mission/battle_wait_windows.py` 共享模块,周本挑战核心同源消费) |
+| `src/sr_od/application/trailblaze_power/use_trailblaze_power_by_name.py` | 按名字刷本的入口：委托 `UseTrailblazePower`，结局放进返回状态（见「按名字刷本」） |
 
 ## 迭代设计
 

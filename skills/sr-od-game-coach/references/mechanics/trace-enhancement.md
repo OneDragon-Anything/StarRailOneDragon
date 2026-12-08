@@ -131,9 +131,10 @@ op 使用分界(agent 按此路由):
 - 缺料补齐顺位(①通用材料补全 → ②快速刷取 → ③手动刷本 → ④转计划
   排产)的权威全文与「改前必问用户」纪律见
   [character-enhancement.md](character-enhancement.md) §4——行迹线的
-  场景差异:③手动刷本**划出 op 边界**(见 §5),花萼侧由 agent 自行
-  导航至对应副本挑战画面,周本走 `ChallengeEchoOfWarByName`(见
-  [cultivation-ops.md](cultivation-ops.md))。
+  场景差异:③手动刷本**不在升级 op 内**(见 §5),花萼材料走
+  `UseTrailblazePowerByName`(按「分类、关卡、区域」三项指定副本),周本
+  走 `ChallengeEchoOfWarByName`(两者的用法见
+  [cultivation-ops.md](cultivation-ops.md) §3)。
 
 ## 5. op 路由(UpgradeTraceOp)
 
@@ -154,9 +155,12 @@ op 使用分界(agent 按此路由):
   True` 自动花萼券刷(**拟造花萼赤档位,开拓力 10/次 + 券 1**,链路 =
   面板快速刷取→资源窗口→花萼行券按钮→共用弹窗连刷→回面板)——发起前
   须向用户说明并获同意。
-- **手动刷本划出 op 边界**:花萼侧调用方按行迹缺料自行导航至对应副本
-  挑战画面(`FarmTraceMaterialOp` 尚未立项、无可调的 op,勿套用只认
-  光锥缺料格的 `FarmLightConeMaterialOp`),周本走
-  `ChallengeEchoOfWarByName`;op 判停交还调用方编排,agent 刷完重选
-  节点开面板再调 op 续跑。循环内画面异动(面板不在/分类不符)显式失败
+- **手动刷本不在本 op 内**:op 判停(如 `MATERIAL_CAPPED`)后交还调用方
+  编排。花萼材料走 `UseTrailblazePowerByName`——用 `character_lookup` 返回
+  的「分类、关卡、区域」三项指定副本,起跑画面任意,刷完回大世界;勿套用
+  只认光锥缺料格的 `FarmLightConeMaterialOp`。周本材料走
+  `ChallengeEchoOfWarByName`。两者的用法见
+  [cultivation-ops.md](cultivation-ops.md) §3。刷完落在大世界,agent 续跑
+  要重新进到目标角色的行迹页、重选节点开面板再调 op(前置链见
+  cultivation-ops.md §1)。循环内画面异动(面板不在/分类不符)显式失败,
   交 agent 重新发起。

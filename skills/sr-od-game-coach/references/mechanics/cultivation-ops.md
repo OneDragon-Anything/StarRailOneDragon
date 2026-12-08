@@ -42,6 +42,7 @@
 | `EquipRelicOp` / `OpenRelicReplaceOp` | 遗器装备 | 换件/浏览 | relic-enhancement.md §3 |
 | `FarmLightConeMaterialOp` | 刷料 | 缺料手动刷本(花萼,游戏跳转) | 本文 §3.1 |
 | `ChallengeEchoOfWarByName` | 周本 | 周本缺料手动刷取 | 本文 §3.2 |
+| `UseTrailblazePowerByName` | 刷料 | 按名字指定副本手动刷本(花萼/凝滞虚影/侵蚀隧洞) | 本文 §3.3 |
 
 签名速记(参数与消耗门以权威档为准):
 
@@ -96,6 +97,37 @@ status 如实回报并转告用户;失败原样透传、画面停原地交调用
 并获同意。✅ 零消耗链实机验证(0/3 面板态起跑→次数耗尽弹窗取消→
 回大世界,33.8s);全胜链待周本次数恢复实测。
 
+### 3.3. UseTrailblazePowerByName(按名字刷本)
+
+`sr_od.application.trailblaze_power.use_trailblaze_power_by_name.UseTrailblazePowerByName`
+(参数 `category` = 指南「生存索引」下的分类名 / `mission` = 关卡名 /
+`region` = 区域名 / `plan_times` = 计划次数 / `team_num` = 配队编号):
+**按名字指定副本手动刷取**——三项的写法与 `character_lookup(with_ascension=true)`
+返回的 `trace_materials.missions_by_material` 一致(例:拟造花萼（赤）、
+丰饶之蕾、边缘通路);分类只有 拟造花萼（金）/ 拟造花萼（赤）/ 凝滞虚影 /
+侵蚀隧洞 四种。起点任意可控画面;链路 = 指南传送→选次数→配队→战斗
+(委托 `UseTrailblazePower`)→收尾回大世界。`team_num=0` = 沿用游戏里
+当前编队(可能是上个玩法残留,败场照扣开拓力),尽量别传 0。
+
+**结局看运行状态里的状态文字**(`run_operation` 默认不阻塞,之后用
+`get_run_status` 看 `last_status`)。返回成功时状态有三种,各是什么意思:
+
+- 「刷完」:刷成次数到了计划次数,回去续跑升级;
+- 「开拓力不足」:点挑战或点「再来一次」时游戏弹出开拓力不足的提示,已经
+  点取消停手,不再刷。一场都没刷成,是开场开拓力就不够;刷成了一部分,
+  是打到一半不够;
+- 「连败放弃」:战斗连败到放弃的场次(5 场)自己停手,报给用户,不接着刷。
+
+失败有三种情况,画面落点分两类:
+
+- `UseTrailblazePower` 没跑完,或者没刷满又不是上面两种(如战斗超时提前
+  退出):收尾已经做过,画面在大世界,状态文字带它的状态和已刷次数;
+- 回不了大世界:直接失败,状态文字是回大世界那一步自己的状态,画面停原地。
+
+刷完画面在大世界;行迹线回续 `UpgradeTraceOp` 以前,要重走 §1 的前置链、
+点开目标技能的面板。真实消耗:`plan_times × 单次开拓力`(拟造花萼 10 /
+凝滞虚影 30 / 侵蚀隧洞 40,每次),发起前须向用户说明并获同意。
+
 ## 4. 缺料编排顺位(跨线通用)
 
 缺材料时按推荐顺位(负责人定案:通用材料最优先):
@@ -107,8 +139,9 @@ status 如实回报并转告用户;失败原样透传、画面停原地交调用
    分流)**:光锥的花萼材料 → 切光锥晋阶
    画面跑 `FarmLightConeMaterialOp`(跳转手动刷,times = 缺口 ÷ 单次
    产量估算);**行迹的花萼材料勿套用 `FarmLightConeMaterialOp`**——
-   它只认光锥缺料格,按 trace-enhancement.md §5 自行导航至对应副本
-   挑战画面;周本材料 → `run_operation(ChallengeEchoOfWarByName)`,
+   它只认光锥缺料格,改跑 `run_operation(UseTrailblazePowerByName)`,
+   按「分类、关卡、区域」三项指定副本,起跑画面任意,配队编号由调用方
+   传(见 §3.3);周本材料 → `run_operation(ChallengeEchoOfWarByName)`,
    起跑画面任意,配队查周本计划 → 回续升级;
 4. **④ 当期都不方便时挂一条龙开拓力计划**(操作见
    character-enhancement.md §4——**改的是用户常驻计划,改前必问

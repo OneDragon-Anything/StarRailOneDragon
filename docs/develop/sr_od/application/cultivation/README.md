@@ -72,9 +72,14 @@ src/sr_od/application/cultivation/
 - 光锥线 `FarmLightConeMaterialOp`(已实机验证):起点 = 光锥晋阶画面
   (光锥-等级提升),缺料栏红条判定 → 材料弹窗 → 游戏内「获取途径」跳转
   → 委托 UseTrailblazePower(skip_transport=true)。
-- 角色突破线 `FarmCharacterAscensionMaterialOp` / 行迹线 `FarmTraceMaterialOp`
-  (规划中,代码里还没有实现):起点分别为角色晋阶画面/行迹画面,流程形态以实机摸底
-  为前置(光锥线的红条标定不可直接外推——晋阶/行迹画面缺料栏形态未摸底)。
+- 角色突破线 `FarmCharacterAscensionMaterialOp`(规划中,代码里还没有实现):
+  起点 = 角色晋阶画面,流程形态以实机摸底为前置(光锥线的红条标定不可直接
+  外推——晋阶画面缺料栏形态未摸底)。
+- 行迹线不设从行迹画面起跳的刷本 op:调用方按缺的材料定出「分类、关卡、
+  区域」,调开拓力域的 `UseTrailblazePowerByName`(起点任意可控画面,刷完
+  回大世界,成功状态分「刷完」「开拓力不足」「连败放弃」三种,见
+  [开拓力应用设计](../trailblaze_power/README.md)「按名字刷本」)刷完再
+  回续升级。原规划的 `FarmTraceMaterialOp` 由它取代。
 - 机械同构面已按 §2.3 两分法收进 `upgrade_common.py`;策略差异与识别建档
   覆盖仍各线自持。
 
@@ -85,7 +90,6 @@ src/sr_od/application/cultivation/
 | character | UpgradeCharacterOp / UpgradeTraceOp | 可用(fill_generic/farm_dungeon 消耗路线全链未实测;行迹线起点=面板态,详见 §6) |
 | character | CharacterLightConeRecognizer(识别器) | 注册可用 |
 | character | FarmCharacterAscensionMaterialOp | 规划中,代码里还没有实现 |
-| character | FarmTraceMaterialOp | 规划中,代码里还没有实现 |
 | light_cone | EquipLightConeOp / UpgradeLightConeOp / SuperimposeLightConeOp / OpenLightConeReplaceOp | 可用 |
 | light_cone | FarmLightConeMaterialOp | 可用(全链实机验证过,原 FarmMaterialOp 改名迁入) |
 | relic | EquipRelicOp / EquipRelicEnhanceOp / SelectBagRelicOp / OpenRelicReplaceOp | 可用(抢件 allow_take_over=True 全链候实机窗) |
@@ -107,6 +111,6 @@ src/sr_od/application/cultivation/
   分类读区现读与 target 等值校验(不维护固定枚举,新命途分类免改码),不符
   显式失败(零消耗拦点错节点);终点 = 一切出口先关面板回树态(_final_status
   携带终态)。节点选择归 agent,op 不做技能树选择;手动刷本划出 op 边界
-  (花萼侧调用方按行迹缺料自行导航;这是 FarmTraceMaterialOp 实现之前的过渡态,该 op 规划中、代码里还没有)。
+  (花萼侧由调用方调开拓力域的 `UseTrailblazePowerByName` 刷完再回续,见 §4)。
 - 券刷消耗实测定案:行迹材料出自拟造花萼(赤)= 开拓力 10 + 券 1/次(与角色
   晋阶线 30+3、光锥线 10+1 各自独立,勿互相复用常量)。
