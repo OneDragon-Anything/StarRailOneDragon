@@ -87,8 +87,8 @@ area_list:
   - 356
   - 1670
   - 424
-  template_sub_dir: cw_shop_lock_unlocked
-  template_id: cw_shop_lock_unlocked
+  template_sub_dir: cw_others
+  template_id: shop_lock_unlocked
   template_match_threshold: 0.8
 - area_name: 标识-商店牌锁定
   area_type: template
@@ -97,8 +97,8 @@ area_list:
   - 115
   - 879
   - 166
-  template_sub_dir: cw_shop_card_locked
-  template_id: cw_shop_card_locked
+  template_sub_dir: cw_others
+  template_id: shop_card_locked
   template_match_threshold: 0.85
 - area_name: 标识-备战阶段
   area_type: text

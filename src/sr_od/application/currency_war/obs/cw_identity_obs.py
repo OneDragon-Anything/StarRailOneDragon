@@ -181,12 +181,15 @@ _STAR_TMPL_CACHE: MatLike | None = None
 
 
 def _load_star_tmpl() -> MatLike | None:
-    """加载四角星 TM 模板(模块级缓存,首次 imread 后复用);缺失返 None(read_star_opt 无模板 → None)。"""
+    """加载四角星 TM 模板(模块级缓存,首次加载后复用);读不到返 None(read_star_opt 无模板 → None)。
+    经框架 TemplateLoader 取 ``cw_others/star_gold_tmpl`` 灰度(入库时已转三通道,gray 与原二值图同值)。
+    """
     global _STAR_TMPL_CACHE
     if _STAR_TMPL_CACHE is None:
-        p = get_project_root() / 'assets' / 'template' / 'cw_star' / 'star_gold_tmpl.png'
-        if p.exists():
-            _STAR_TMPL_CACHE = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+        from one_dragon.base.screen.template_loader import TemplateLoader
+
+        ti = TemplateLoader().get_template(_STAR_LOOK_TMPL_DIR, 'star_gold_tmpl')
+        _STAR_TMPL_CACHE = ti.gray if ti is not None else None
     return _STAR_TMPL_CACHE
 
 
@@ -1817,20 +1820,18 @@ _giftbox_tmpl_loaded: bool = False
 
 
 def _get_giftbox_gray() -> MatLike | None:
-    """加载惊喜盒板件模板灰度图(模块级缓存;缺文件 → None,本帧不检出)。
+    """加载惊喜盒板件模板灰度图(模块级缓存;读不到 → None,本帧不检出)。
 
-    ``assets/template/cw_loot/惊喜盒板件.webp``(实机裁片 129x86)。
+    ``assets/template/cw_others/loot/``(实机裁片 129x86),经框架 TemplateLoader 读。
     ⚠️ 换模板文件需重启 server(module 级缓存;与星徽秘典/邀请函同型坑)。
     """
     global _giftbox_tmpl_gray, _giftbox_tmpl_loaded
     if not _giftbox_tmpl_loaded:
+        from one_dragon.base.screen.template_loader import TemplateLoader
+
         _giftbox_tmpl_loaded = True
-        p = (get_project_root() / 'assets' / 'template' / 'cw_loot'
-             / '惊喜盒板件.webp')
-        img = (cv2.imdecode(np.fromfile(str(p), np.uint8), cv2.IMREAD_COLOR)
-               if p.is_file() else None)
-        _giftbox_tmpl_gray = (cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                              if img is not None else None)
+        ti = TemplateLoader().get_template(_STAR_LOOK_TMPL_DIR, 'loot')
+        _giftbox_tmpl_gray = ti.gray if ti is not None else None
     return _giftbox_tmpl_gray
 
 

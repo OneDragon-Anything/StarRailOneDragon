@@ -3944,8 +3944,8 @@
     - 250
     - 500
     - 480
-    template_sub_dir: cw_rail_shop_train
-    template_id: cw_rail_shop_train
+    template_sub_dir: cw_others
+    template_id: rail_shop_train
     template_match_threshold: 0.7
     goto_list:
     - 货币战争-备战-开拓商店
@@ -3956,8 +3956,8 @@
     - 283
     - 1260
     - 345
-    template_sub_dir: cw_aura_marker
-    template_id: cw_aura_marker
+    template_sub_dir: cw_others
+    template_id: aura_marker
     template_match_threshold: 0.7
   - area_name: 标识-装备追踪中
     area_type: text
@@ -3975,8 +3975,8 @@
     - 170
     - 530
     - 480
-    template_sub_dir: cw_moon_game_panel
-    template_id: cw_moon_game_panel
+    template_sub_dir: cw_others
+    template_id: moon_game_panel
     template_match_threshold: 0.7
   - area_name: 标识-欢愉横幅图案
     area_type: template
@@ -3985,8 +3985,8 @@
     - 170
     - 530
     - 480
-    template_sub_dir: cw_elation_banner
-    template_id: cw_elation_banner
+    template_sub_dir: cw_others
+    template_id: elation_banner
     template_match_threshold: 0.7
   - area_name: 按钮-奇遇详情
     area_type: template
@@ -3995,8 +3995,8 @@
     - 159
     - 262
     - 203
-    template_sub_dir: cw_adventure_detail_entry
-    template_id: cw_adventure_detail_entry
+    template_sub_dir: cw_others
+    template_id: adventure_detail_entry
     template_match_threshold: 0.7
   - area_name: 区域-奇兽花园横幅
     area_type: none
@@ -4464,8 +4464,8 @@
     - 220
     - 310
     - 580
-    template_sub_dir: cw_rail_shop_badge
-    template_id: cw_rail_shop_badge
+    template_sub_dir: cw_others
+    template_id: rail_shop_badge
     template_match_threshold: 0.7
     goto_list:
     - 货币战争-备战
@@ -4656,8 +4656,8 @@
     - 356
     - 1670
     - 424
-    template_sub_dir: cw_shop_lock_unlocked
-    template_id: cw_shop_lock_unlocked
+    template_sub_dir: cw_others
+    template_id: shop_lock_unlocked
     template_match_threshold: 0.8
   - area_name: 标识-商店牌锁定
     area_type: template
@@ -4666,8 +4666,8 @@
     - 115
     - 879
     - 166
-    template_sub_dir: cw_shop_card_locked
-    template_id: cw_shop_card_locked
+    template_sub_dir: cw_others
+    template_id: shop_card_locked
     template_match_threshold: 0.85
   - area_name: 标识-备战阶段
     area_type: text
@@ -4972,8 +4972,8 @@
     - 378
     - 910
     - 453
-    template_sub_dir: cw_boss_brief_emblem
-    template_id: cw_boss_brief_emblem
+    template_sub_dir: cw_others
+    template_id: boss_brief_emblem
     template_match_threshold: 0.7
 - screen_id: currency_war_briefing
   screen_name: 货币战争-简报
@@ -5155,8 +5155,8 @@
     - 34
     - 1902
     - 102
-    template_sub_dir: cw_adv_layout_back
-    template_id: cw_adv_layout_back
+    template_sub_dir: cw_others
+    template_id: adv_layout_back
     template_match_threshold: 0.8
     goto_list:
     - 货币战争-大厅
@@ -5276,8 +5276,8 @@
     - 397
     - 246
     - 450
-    template_sub_dir: cw_difficulty_lock
-    template_id: cw_difficulty_lock
+    template_sub_dir: cw_others
+    template_id: difficulty_lock
     template_match_threshold: 0.85
   - area_name: 标识-上方档位锁定
     area_type: template
@@ -5286,8 +5286,8 @@
     - 199
     - 246
     - 252
-    template_sub_dir: cw_difficulty_lock
-    template_id: cw_difficulty_lock
+    template_sub_dir: cw_others
+    template_id: difficulty_lock
     template_match_threshold: 0.85
 - screen_id: currency_war_encounter
   screen_name: 货币战争-遭遇节点
@@ -5492,8 +5492,8 @@
     - 34
     - 1902
     - 102
-    template_sub_dir: cw_adv_layout_back
-    template_id: cw_adv_layout_back
+    template_sub_dir: cw_others
+    template_id: adv_layout_back
     template_match_threshold: 0.8
     goto_list:
     - 货币战争-数据银行
@@ -6411,8 +6411,8 @@
     - 34
     - 1894
     - 96
-    template_sub_dir: cw_lobby_close
-    template_id: cw_lobby_close
+    template_sub_dir: cw_others
+    template_id: lobby_close
     template_match_threshold: 0.8
   - area_name: 标识-未解锁横幅
     area_type: text
@@ -6663,8 +6663,8 @@
     - 204
     - 695
     - 341
-    template_sub_dir: cw_plane_card_current_ring
-    template_id: cw_plane_card_current_ring
+    template_sub_dir: cw_others
+    template_id: plane_card_current_ring
     template_match_threshold: 0.7
   - area_name: 标识-位面卡2当前位面环
     area_type: template
@@ -6673,8 +6673,8 @@
     - 204
     - 1125
     - 341
-    template_sub_dir: cw_plane_card_current_ring
-    template_id: cw_plane_card_current_ring
+    template_sub_dir: cw_others
+    template_id: plane_card_current_ring
     template_match_threshold: 0.7
   - area_name: 标识-位面卡3当前位面环
     area_type: template
@@ -6683,8 +6683,8 @@
     - 204
     - 1540
     - 341
-    template_sub_dir: cw_plane_card_current_ring
-    template_id: cw_plane_card_current_ring
+    template_sub_dir: cw_others
+    template_id: plane_card_current_ring
     template_match_threshold: 0.7
   - area_name: 标识-位面卡1查看态白环
     area_type: template
@@ -6693,8 +6693,8 @@
     - 190
     - 694
     - 327
-    template_sub_dir: cw_plane_card_viewed_ring
-    template_id: cw_plane_card_viewed_ring
+    template_sub_dir: cw_others
+    template_id: plane_card_viewed_ring
     template_match_threshold: 0.7
   - area_name: 标识-位面卡2查看态白环
     area_type: template
@@ -6703,8 +6703,8 @@
     - 190
     - 1118
     - 327
-    template_sub_dir: cw_plane_card_viewed_ring
-    template_id: cw_plane_card_viewed_ring
+    template_sub_dir: cw_others
+    template_id: plane_card_viewed_ring
     template_match_threshold: 0.7
   - area_name: 标识-位面卡3查看态白环
     area_type: template
@@ -6713,8 +6713,8 @@
     - 190
     - 1542
     - 327
-    template_sub_dir: cw_plane_card_viewed_ring
-    template_id: cw_plane_card_viewed_ring
+    template_sub_dir: cw_others
+    template_id: plane_card_viewed_ring
     template_match_threshold: 0.7
 - screen_id: currency_war_plane_transition
   screen_name: 货币战争-位面过渡
@@ -6878,8 +6878,8 @@
     - 364
     - 1881
     - 518
-    template_sub_dir: cw_synthesis_confirm_ok
-    template_id: cw_synthesis_confirm_ok
+    template_sub_dir: cw_others
+    template_id: synthesis_confirm_ok
     template_match_threshold: 0.8
   - area_name: 按钮-合成浮层取消
     area_type: template
@@ -6889,8 +6889,8 @@
     - 364
     - 1768
     - 518
-    template_sub_dir: cw_synthesis_confirm_cancel
-    template_id: cw_synthesis_confirm_cancel
+    template_sub_dir: cw_others
+    template_id: synthesis_confirm_cancel
     template_match_threshold: 0.8
   - area_name: 区域-浮层面板
     area_type: none
@@ -6993,8 +6993,8 @@
     - 34
     - 1902
     - 102
-    template_sub_dir: cw_adv_layout_back
-    template_id: cw_adv_layout_back
+    template_sub_dir: cw_others
+    template_id: adv_layout_back
     template_match_threshold: 0.8
     goto_list:
     - 货币战争-竞争对手图鉴列表
@@ -7098,8 +7098,8 @@
     - 34
     - 1902
     - 102
-    template_sub_dir: cw_adv_layout_back
-    template_id: cw_adv_layout_back
+    template_sub_dir: cw_others
+    template_id: adv_layout_back
     template_match_threshold: 0.8
     goto_list:
     - 货币战争-数据银行
@@ -7431,8 +7431,8 @@
     - 35
     - 1892
     - 95
-    template_sub_dir: cw_lobby_close
-    template_id: cw_lobby_close
+    template_sub_dir: cw_others
+    template_id: lobby_close
     template_match_threshold: 0.8
 - screen_id: currency_war_shop_refresh_odds
   screen_name: 货币战争-商店刷新概率表
@@ -7771,8 +7771,8 @@
     - 44
     - 1892
     - 92
-    template_sub_dir: cw_adv_layout_back
-    template_id: cw_adv_layout_back
+    template_sub_dir: cw_others
+    template_id: adv_layout_back
     template_match_threshold: 0.8
     goto_list:
     - 货币战争-大厅
@@ -15595,8 +15595,8 @@
     - 244
     - 1488
     - 301
-    template_sub_dir: cw_changelog_close
-    template_id: cw_changelog_close
+    template_sub_dir: cw_others
+    template_id: changelog_close
     template_match_threshold: 0.8
     goto_list:
     - 货币战争-大厅
@@ -15692,8 +15692,8 @@
     - 34
     - 1902
     - 102
-    template_sub_dir: cw_adv_layout_back
-    template_id: cw_adv_layout_back
+    template_sub_dir: cw_others
+    template_id: adv_layout_back
     template_match_threshold: 0.8
     goto_list:
     - 货币战争-数据银行
@@ -16408,8 +16408,8 @@
     - 936
     - 1523
     - 998
-    template_sub_dir: cw_adventure_dialog_arrow
-    template_id: cw_adventure_dialog_arrow
+    template_sub_dir: cw_others
+    template_id: adventure_dialog_arrow
     template_match_threshold: 0.7
   - area_name: 读区-伙伴卡区
     area_type: none

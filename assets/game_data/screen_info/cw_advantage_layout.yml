@@ -38,8 +38,8 @@ area_list:
   - 44
   - 1892
   - 92
-  template_sub_dir: cw_adv_layout_back
-  template_id: cw_adv_layout_back
+  template_sub_dir: cw_others
+  template_id: adv_layout_back
   template_match_threshold: 0.8
   goto_list:
   - 货币战争-大厅

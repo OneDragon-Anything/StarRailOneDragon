@@ -1,0 +1,8 @@
+sub_dir: cw_others
+template_id: shop_card_locked
+template_name: 商店牌锁定角标(单张牌已锁标记)
+template_shape: rectangle
+auto_mask: true
+point_list:
+- 0, 0
+- 0, 0

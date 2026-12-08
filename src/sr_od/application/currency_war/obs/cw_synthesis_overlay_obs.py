@@ -23,9 +23,11 @@ if TYPE_CHECKING:
     from one_dragon.base.screen.template_info import TemplateInfo
     from sr_od.context.sr_context import SrContext
 
-# 两颗按钮的模板目录名(模板目录与模板名两层同名):``ctx.template_loader.get_template(目录名, 目录名)`` 直取。
-OK_TEMPLATE_DIR: str = 'cw_synthesis_confirm_ok'
-CANCEL_TEMPLATE_DIR: str = 'cw_synthesis_confirm_cancel'
+# 两颗按钮的模板 id(货币战争杂项目录 cw_others 下,子目录名 = 模板 id):
+# ``ctx.template_loader.get_template(MISC_TMPL_DIR, 模板 id)`` 直取。
+MISC_TMPL_DIR: str = 'cw_others'
+OK_TEMPLATE_ID: str = 'synthesis_confirm_ok'
+CANCEL_TEMPLATE_ID: str = 'synthesis_confirm_cancel'
 
 # 识别四态(返回值 ``state``)。
 STATE_ABSENT: str = 'none'          # 不在场:两颗按钮都没有候选
@@ -306,7 +308,7 @@ def read_synthesis_overlay_of(ctx: SrContext, screen: MatLike) -> SynthesisOverl
     )
     return read_synthesis_overlay(
         screen,
-        ctx.template_loader.get_template(OK_TEMPLATE_DIR, OK_TEMPLATE_DIR),
-        ctx.template_loader.get_template(CANCEL_TEMPLATE_DIR, CANCEL_TEMPLATE_DIR),
+        ctx.template_loader.get_template(MISC_TMPL_DIR, OK_TEMPLATE_ID),
+        ctx.template_loader.get_template(MISC_TMPL_DIR, CANCEL_TEMPLATE_ID),
         _area_rect(ctx, SEARCH_AREA_NAME, SCREEN_NAME),
         ensure_equip_tm_templates(ctx))

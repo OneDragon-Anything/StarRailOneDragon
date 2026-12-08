@@ -667,8 +667,8 @@ area_list:
   - 250
   - 500
   - 480
-  template_sub_dir: cw_rail_shop_train
-  template_id: cw_rail_shop_train
+  template_sub_dir: cw_others
+  template_id: rail_shop_train
   template_match_threshold: 0.7
   goto_list:
   - 货币战争-备战-开拓商店
@@ -679,8 +679,8 @@ area_list:
   - 283
   - 1260
   - 345
-  template_sub_dir: cw_aura_marker
-  template_id: cw_aura_marker
+  template_sub_dir: cw_others
+  template_id: aura_marker
   template_match_threshold: 0.7
 - area_name: 标识-装备追踪中
   area_type: text
@@ -698,8 +698,8 @@ area_list:
   - 170
   - 530
   - 480
-  template_sub_dir: cw_moon_game_panel
-  template_id: cw_moon_game_panel
+  template_sub_dir: cw_others
+  template_id: moon_game_panel
   template_match_threshold: 0.7
 - area_name: 标识-欢愉横幅图案
   area_type: template
@@ -708,8 +708,8 @@ area_list:
   - 170
   - 530
   - 480
-  template_sub_dir: cw_elation_banner
-  template_id: cw_elation_banner
+  template_sub_dir: cw_others
+  template_id: elation_banner
   template_match_threshold: 0.7
 - area_name: 按钮-奇遇详情
   area_type: template
@@ -718,8 +718,8 @@ area_list:
   - 159
   - 262
   - 203
-  template_sub_dir: cw_adventure_detail_entry
-  template_id: cw_adventure_detail_entry
+  template_sub_dir: cw_others
+  template_id: adventure_detail_entry
   template_match_threshold: 0.7
 - area_name: 区域-奇兽花园横幅
   area_type: none

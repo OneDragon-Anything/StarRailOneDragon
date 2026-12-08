@@ -65,8 +65,8 @@ area_list:
   - 397
   - 246
   - 450
-  template_sub_dir: cw_difficulty_lock
-  template_id: cw_difficulty_lock
+  template_sub_dir: cw_others
+  template_id: difficulty_lock
   template_match_threshold: 0.85
 - area_name: 标识-上方档位锁定
   area_type: template
@@ -75,6 +75,6 @@ area_list:
   - 199
   - 246
   - 252
-  template_sub_dir: cw_difficulty_lock
-  template_id: cw_difficulty_lock
+  template_sub_dir: cw_others
+  template_id: difficulty_lock
   template_match_threshold: 0.85

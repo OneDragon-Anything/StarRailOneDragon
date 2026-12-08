@@ -10,8 +10,8 @@ area_list:
   - 936
   - 1523
   - 998
-  template_sub_dir: cw_adventure_dialog_arrow
-  template_id: cw_adventure_dialog_arrow
+  template_sub_dir: cw_others
+  template_id: adventure_dialog_arrow
   template_match_threshold: 0.7
 - area_name: 读区-伙伴卡区
   area_type: none

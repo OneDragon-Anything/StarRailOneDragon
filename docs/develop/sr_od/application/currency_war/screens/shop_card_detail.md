@@ -23,7 +23,7 @@
 |---|---|---|---|
 | 无动作 op——单步推进由画面 op 内置动作完成(`progress_once`:点「货币战争-商店卡牌详情.按钮-关闭」× 关闭,绝不点购买) | 画面 op 内置动作(内置动作 = 画面 op 内部代码直接执行的固定动作,不经动作注册表派发;`progress_once`:find_and_click 点建档中心,`success_wait=1.5`) | 无 report 接口(推进型规范形态,op-layer.md §3) | **是(推进即终结)**:点击后 `round_wait` 重入;落地复查双标志均 miss = 已离开 → `round_success` 结束本次访问(见 §5);推进未落地 = `round_fail` 结束本次访问 |
 
-`progress_once` = `round_by_find_and_click_area(货币战争-商店卡牌详情.按钮-关闭, success_wait=1.5)`。X 复用大厅同族关闭模板(`cw_lobby_close`;备战右上数据统计按钮与 X 区重叠但模板实测零误配,交叉核对在案)。**语义红线:绝不点购买**——本画面唯一义务是关闭。
+`progress_once` = `round_by_find_and_click_area(货币战争-商店卡牌详情.按钮-关闭, success_wait=1.5)`。X 复用大厅同族关闭模板(`cw_others/lobby_close`;备战右上数据统计按钮与 X 区重叠但模板实测零误配,交叉核对在案)。**语义红线:绝不点购买**——本画面唯一义务是关闭。
 
 ## 5. 终结与交回
 

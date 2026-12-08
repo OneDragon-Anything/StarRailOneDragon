@@ -2,7 +2,7 @@
 按线程规矩拆两半(cw_observe_full 模块说明):纯 CV 半 read_chimera_banner_cv(零文字识别,挂并行段),文字半 read_chimera_energy_text(主线程收尾,以 CV 半 board_ok 为门);两源由 merge_chimera_garden 合成,present/layout/slots 的唯一判定点在这里。
 识别结论:在场性 = 板色 且(槽位证据≥3 或 N/M 读到)合取——板色单独会被别的青绿色面板命中,N/M 单独会被约 1/13 的斜杠失读误判缺席,槽位证据单独在暗色未入库物种上会缺席;槽位用固定几何逐位证据(圆心 = 槽位区域左缘 +26、顶 +23),不用圆检测数数(吉祥物装饰与 N/M 白字是稳定假圆源)。
 满羁绊两排形态(2×4 共 8 格)单开一套几何(8 格圆心、判别带、能量条与 N/M 带单独建档):头像渲染变体与入库模板分低,名字路不生效,已招判定走有色兜底;星级用金色簇宽计数(星模板峰被头像遮挡漏数),1/2 星无样本未标定;单排照旧峰计数,两种口径不混用。只见过选择卡图标的物种不入库,宁 name=None。
-通道口径:画面帧(RGB 三通道,框架截图口径)与模板(cv2_utils.read_image 读入的 RGB)各自转灰度/HSV 后进 OpenCV,本模块不产出图像文件。标定集与阈值出处 = 测试仓归档帧(sr-od-test/test/sr_od/application/currency_war/obs/test_cw_chimera_banner_obs.py)。
+通道口径:画面帧(RGB 三通道,框架截图口径)与模板(框架 TemplateLoader 读入的 RGB)各自转灰度/HSV 后进 OpenCV,本模块不产出图像文件。标定集与阈值出处 = 测试仓归档帧(sr-od-test/test/sr_od/application/currency_war/obs/test_cw_chimera_banner_obs.py)。
 """
 from __future__ import annotations
 
@@ -12,8 +12,6 @@ from typing import TYPE_CHECKING
 import cv2
 import numpy as np
 
-from one_dragon.utils import cv2_utils
-from one_dragon.utils.file_utils import get_project_root
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     _area_rect,
     _ocr,
@@ -32,10 +30,10 @@ if TYPE_CHECKING:
 #: 「胶糖卷」是规范写法:OCR 在别处会把它读成「胶糖巻」(日文汉字),消费侧拿本表名字与 OCR 文本比对时自己做巻/卷变体容错。
 #: 候实机补的物种(猫咪神偷/燕麦粥/车厘比斯/画饼王/工作狂/金币)不入库不进映射,横幅位实机遇到后裁片入库 + 加一行。
 _AVATAR_NAMES: dict[str, str] = {
-    'cw_chimera_nunus': '努努斯',
-    'cw_chimera_gulu_yuer': '咕噜鱼儿',
-    'cw_chimera_jiao_tang_juan': '胶糖卷',
-    'cw_chimera_mi_guo_geng': '蜜果羹',
+    'chimera_nunus': '努努斯',
+    'chimera_gulu_yuer': '咕噜鱼儿',
+    'chimera_jiao_tang_juan': '胶糖卷',
+    'chimera_mi_guo_geng': '蜜果羹',
 }
 
 #: 备战画面档里本线区域的 area 名(单排形态 7 个 + 两排形态 12 个;单排缺任一
@@ -120,6 +118,9 @@ _BAR_RUN_HI: int = 25          # 列均值 ≥ 此值 = 台地内
 _BAR_RUN_LO: int = 20          # 列均值 < 此值 = 缺口(切分)
 _BAR_WINDOW_W: int = 144       # 分析窗宽(px,从区域左缘起;避开右端 N/M 白字)
 
+#: 本模块全部模板所在的杂项目录(cw_others 下子目录名 = 模板 id)。
+_MISC_TMPL_DIR: str = 'cw_others'
+
 _paw_gray: MatLike | None = None
 _paw_loaded: bool = False
 _star_gray: MatLike | None = None
@@ -129,12 +130,11 @@ _avatar_loaded: bool = False
 
 
 def _load_template_gray(tid: str) -> MatLike | None:
-    """按模板 id 读 raw.webp 并转灰度(缺文件 → None)。RGB 读入,RGB 转灰度。"""
-    p = (get_project_root() / 'assets' / 'template' / tid / tid / 'raw.webp')
-    if not p.is_file():
-        return None
-    img = cv2_utils.read_image(str(p))
-    return None if img is None else cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+    """按模板 id 经框架 TemplateLoader 读杂项模板并转灰度(读不到 → None)。"""
+    from one_dragon.base.screen.template_loader import TemplateLoader
+
+    ti = TemplateLoader().get_template(_MISC_TMPL_DIR, tid)
+    return None if ti is None else ti.gray
 
 
 def _get_paw_gray() -> MatLike | None:
@@ -142,7 +142,7 @@ def _get_paw_gray() -> MatLike | None:
     global _paw_gray, _paw_loaded
     if not _paw_loaded:
         _paw_loaded = True
-        _paw_gray = _load_template_gray('cw_chimera_paw')
+        _paw_gray = _load_template_gray('chimera_paw')
     return _paw_gray
 
 
@@ -151,7 +151,7 @@ def _get_star_gray() -> MatLike | None:
     global _star_gray, _star_loaded
     if not _star_loaded:
         _star_loaded = True
-        _star_gray = _load_template_gray('cw_chimera_star')
+        _star_gray = _load_template_gray('chimera_star')
     return _star_gray
 
 

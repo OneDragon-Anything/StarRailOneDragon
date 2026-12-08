@@ -10,8 +10,8 @@ area_list:
   - 364
   - 1881
   - 518
-  template_sub_dir: cw_synthesis_confirm_ok
-  template_id: cw_synthesis_confirm_ok
+  template_sub_dir: cw_others
+  template_id: synthesis_confirm_ok
   template_match_threshold: 0.8
 - area_name: 按钮-合成浮层取消
   area_type: template
@@ -21,8 +21,8 @@ area_list:
   - 364
   - 1768
   - 518
-  template_sub_dir: cw_synthesis_confirm_cancel
-  template_id: cw_synthesis_confirm_cancel
+  template_sub_dir: cw_others
+  template_id: synthesis_confirm_cancel
   template_match_threshold: 0.8
 - area_name: 区域-浮层面板
   area_type: none

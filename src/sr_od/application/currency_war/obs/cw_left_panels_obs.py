@@ -10,11 +10,8 @@ import re
 from typing import TYPE_CHECKING
 
 import cv2
-import numpy as np
 
 from one_dragon.base.geometry.rectangle import Rect
-from one_dragon.utils import cv2_utils
-from one_dragon.utils.file_utils import get_project_root
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     _area_rect,
     _ocr,
@@ -27,6 +24,9 @@ if TYPE_CHECKING:
 
 
 # ===== 左侧上下文入口浮动面板:锚相对读数(rail_shop / moon_game)=====
+
+#: 本模块全部锚图案所在的杂项目录(cw_others 下子目录名 = 模板 id)。
+_MISC_TMPL_DIR: str = 'cw_others'
 
 # 列车图案 TM 匹配阈值(与画面档「标识-银轨商店列车图案」阈值同口径,配合多尺度扫描使用)。
 # 分离度:备战态在场帧命中 0.86-0.99,不在场帧最高 0.53,取 0.7 留余量。
@@ -64,19 +64,23 @@ _rail_train_gray: MatLike | None = None
 _rail_train_loaded: bool = False
 
 
+def _load_misc_template(tid: str):
+    """按模板 id 经框架 TemplateLoader 读杂项模板(读不到 → None)。模板 RGB 读入。"""
+    from one_dragon.base.screen.template_loader import TemplateLoader
+
+    return TemplateLoader().get_template(_MISC_TMPL_DIR, tid)
+
+
 def _get_rail_train_gray() -> MatLike | None:
-    """加载银轨商店横幅列车图案 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
-    模板 = 实帧裁片 128×62 列车图案(assets/template/cw_rail_shop_train/cw_rail_shop_train/raw.webp,
+    """加载银轨商店横幅列车图案 TM 模板灰度图(模块级缓存,幂等,读不到 → None)。
+    模板 = 实帧裁片 128×62 列车图案(assets/template/cw_others/rail_shop_train/,经框架 TemplateLoader 读,
     与画面档「标识-银轨商店列车图案」template_id 同源)。
-    通道口径:模板按 BGR 读入后转灰度,画面帧(RGB 口径)在 :func:`find_rail_shop_train` 里按同一组通道权重转灰度,两侧一致。
     """
     global _rail_train_gray, _rail_train_loaded
     if not _rail_train_loaded:
         _rail_train_loaded = True
-        p = (get_project_root() / 'assets' / 'template'
-             / 'cw_rail_shop_train' / 'cw_rail_shop_train' / 'raw.webp')
-        img = cv2.imdecode(np.fromfile(str(p), np.uint8), cv2.IMREAD_COLOR) if p.is_file() else None
-        _rail_train_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img is not None else None
+        ti = _load_misc_template('rail_shop_train')
+        _rail_train_gray = ti.gray if ti is not None else None
     return _rail_train_gray
 
 
@@ -85,18 +89,15 @@ _moon_panel_loaded: bool = False
 
 
 def _get_moon_panel_gray() -> MatLike | None:
-    """加载幻月面板图案 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
-    模板 = 实帧裁片 104×52 面板左段小生物图案(assets/template/cw_moon_game_panel/cw_moon_game_panel/raw.webp,
+    """加载幻月面板图案 TM 模板灰度图(模块级缓存,幂等,读不到 → None)。
+    模板 = 实帧裁片 104×52 面板左段小生物图案(assets/template/cw_others/moon_game_panel/,
     与画面档「标识-幻月游戏面板图案」template_id 同源)。
-    读入走 ``cv2_utils.read_image``(RGB 口径),与传入的画面帧同口径转灰度。
     """
     global _moon_panel_gray, _moon_panel_loaded
     if not _moon_panel_loaded:
         _moon_panel_loaded = True
-        p = (get_project_root() / 'assets' / 'template'
-             / 'cw_moon_game_panel' / 'cw_moon_game_panel' / 'raw.webp')
-        img = cv2_utils.read_image(str(p))
-        _moon_panel_gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) if img is not None else None
+        ti = _load_misc_template('moon_game_panel')
+        _moon_panel_gray = ti.gray if ti is not None else None
     return _moon_panel_gray
 
 
@@ -105,18 +106,15 @@ _elation_banner_loaded: bool = False
 
 
 def _get_elation_banner_gray() -> MatLike | None:
-    """加载欢愉横幅图案 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
-    模板 = 实帧裁片 118×54 红面具脸图案(assets/template/cw_elation_banner/cw_elation_banner/raw.webp,
+    """加载欢愉横幅图案 TM 模板灰度图(模块级缓存,幂等,读不到 → None)。
+    模板 = 实帧裁片 118×54 红面具脸图案(assets/template/cw_others/elation_banner/,
     与画面档「标识-欢愉横幅图案」template_id 同源)。
-    读入走 ``cv2_utils.read_image``(RGB 口径),与传入的画面帧同口径转灰度。
     """
     global _elation_banner_gray, _elation_banner_loaded
     if not _elation_banner_loaded:
         _elation_banner_loaded = True
-        p = (get_project_root() / 'assets' / 'template'
-             / 'cw_elation_banner' / 'cw_elation_banner' / 'raw.webp')
-        img = cv2_utils.read_image(str(p))
-        _elation_banner_gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) if img is not None else None
+        ti = _load_misc_template('elation_banner')
+        _elation_banner_gray = ti.gray if ti is not None else None
     return _elation_banner_gray
 
 

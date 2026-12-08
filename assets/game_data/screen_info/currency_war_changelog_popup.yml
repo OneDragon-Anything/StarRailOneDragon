@@ -19,8 +19,8 @@ area_list:
   - 244
   - 1488
   - 301
-  template_sub_dir: cw_changelog_close
-  template_id: cw_changelog_close
+  template_sub_dir: cw_others
+  template_id: changelog_close
   template_match_threshold: 0.8
   goto_list:
   - 货币战争-大厅

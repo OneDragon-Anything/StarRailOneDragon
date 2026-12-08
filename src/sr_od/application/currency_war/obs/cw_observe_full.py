@@ -110,8 +110,9 @@ from sr_od.application.currency_war.obs.cw_observation import (
 )
 from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
 from sr_od.application.currency_war.obs.cw_synthesis_overlay_obs import (
-    CANCEL_TEMPLATE_DIR,
-    OK_TEMPLATE_DIR,
+    CANCEL_TEMPLATE_ID,
+    MISC_TMPL_DIR,
+    OK_TEMPLATE_ID,
     STATE_ABSENT,
     STATE_PRESENT,
     read_synthesis_overlay,
@@ -362,8 +363,8 @@ def _read_synthesis_overlay(ctx: SrContext, frame: MatLike, equip_grays: dict | 
     try:
         overlay = read_synthesis_overlay(
             frame,
-            ctx.template_loader.get_template(OK_TEMPLATE_DIR, OK_TEMPLATE_DIR),
-            ctx.template_loader.get_template(CANCEL_TEMPLATE_DIR, CANCEL_TEMPLATE_DIR),
+            ctx.template_loader.get_template(MISC_TMPL_DIR, OK_TEMPLATE_ID),
+            ctx.template_loader.get_template(MISC_TMPL_DIR, CANCEL_TEMPLATE_ID),
             _area_rect(ctx, '区域-道具装备'),
             equip_grays)
     except Exception as e:   # noqa: BLE001  入参缺失按「给不出」处理,观察链不断

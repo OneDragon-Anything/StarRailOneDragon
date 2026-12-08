@@ -1,6 +1,6 @@
 """货币战争 前排主角光环蓝色光标识别(光环归属可视标记,obs 纯读)。
 语义:备战画面前排角色头顶的蓝色雪花形光标 = 主角光环的可视标记,识别它即知光环归属。
-模板:39×41 紧裁,assets/template/cw_aura_marker/cw_aura_marker/raw.webp,在画面档「标识-主角光环光标」带内 TM。
+模板:39×41 紧裁,assets/template/cw_others/aura_marker/raw.webp,在画面档「标识-主角光环光标」带内 TM。
 搜索带 y 283-345 只盖光标本体(y 300-341),排除各槽卡顶固有蓝条(y≥347,卡片固有元素同形,非光环标记)。
 阈值 0.7 依据:74 帧离线扫描真阳性 score ≥0.806、阴性最高 0.463。本模块全部纯读,可在 CW operation 运行期间被并发调用。
 """
@@ -9,9 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import cv2
-import numpy as np
 
-from one_dragon.utils.file_utils import get_project_root
 from sr_od.application.currency_war.kernel.cw_game_state import (
     DEPLOYED_FRONT_CAPACITY_DEFAULT,
 )
@@ -33,23 +31,24 @@ _AURA_CURSOR_TM_THR: float = 0.7
 #: 光标搜索带 area 名(前排四槽头顶带,坐标单一真相源 = screen_info)。
 A_AURA_CURSOR: str = '标识-主角光环光标'
 
+#: 光标模板所在的杂项目录(cw_others 下子目录名 = 模板 id)。
+_MISC_TMPL_DIR: str = 'cw_others'
+
 _marker_gray: MatLike | None = None
 _marker_loaded: bool = False
 
 
 def _get_marker_gray() -> MatLike | None:
-    """加载光标模板灰度图(模块级缓存,幂等,缺文件 → None)。
+    """加载光标模板灰度图(模块级缓存,幂等,读不到 → None),经框架 TemplateLoader 读。
     模板与画面用同一转换转灰度,相对匹配不受通道序影响。
     """
     global _marker_gray, _marker_loaded
     if not _marker_loaded:
+        from one_dragon.base.screen.template_loader import TemplateLoader
+
         _marker_loaded = True
-        p = (get_project_root() / 'assets' / 'template'
-             / 'cw_aura_marker' / 'cw_aura_marker' / 'raw.webp')
-        img = cv2.imdecode(np.fromfile(str(p), np.uint8),
-                           cv2.IMREAD_COLOR) if p.is_file() else None
-        _marker_gray = (cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                        if img is not None else None)
+        ti = TemplateLoader().get_template(_MISC_TMPL_DIR, 'aura_marker')
+        _marker_gray = ti.gray if ti is not None else None
     return _marker_gray
 
 

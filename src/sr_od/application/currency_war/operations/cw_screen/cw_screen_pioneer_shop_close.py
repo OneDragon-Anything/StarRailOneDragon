@@ -13,7 +13,7 @@ from sr_od.application.currency_war.kernel.cw_obs_core import PIONEER_SHOP_SCREE
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.context.sr_context import SrContext
 
-#: 开拓商店收店徽记 area(仅开拓画面档所有:带状搜索域 + 模板 cw_rail_shop_badge)。
+#: 开拓商店收店徽记 area(仅开拓画面档所有:带状搜索域 + 模板 cw_others/rail_shop_badge)。
 #: 收店态面板盖住横幅,徽记是唯一完整在场的入口锚,故以徽记为收店锚;开店入口识别与点击走横幅 + 「打开商店」文本(obs/cw_left_panels_obs 的 rail_shop 读法),与这里分域不共用。
 _BADGE_AREA: str = '标识-银轨商店徽记'
 

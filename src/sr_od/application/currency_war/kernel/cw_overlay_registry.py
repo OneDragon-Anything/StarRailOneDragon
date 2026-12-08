@@ -235,7 +235,7 @@ OVERLAY_REGISTRY: tuple[OverlaySpec, ...] = (
     ),
     # 奖励节点采晶矿误触开的角色 offer 购买页。语义 display:买不买归商店域,分发分支只点 X
     # 关闭回主循环重判,关闭不丢决策内容;closable=False ⇒ 不进清场派生集(有主:身份分发 CwScreenShopCardDetailPopup)。
-    # 双重依据 = 购买 ∧ 角色详情双 id_mark 同帧全中才派发;close_area 按钮-关闭与 cw_lobby_close 同族模板。
+    # 双重依据 = 购买 ∧ 角色详情双 id_mark 同帧全中才派发;close_area 按钮-关闭与 cw_others/lobby_close 同族模板。
     OverlaySpec(
         screen_name='货币战争-商店卡牌详情',
         anchor_area='按钮-购买',

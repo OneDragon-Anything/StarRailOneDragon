@@ -27,6 +27,6 @@ area_list:
   - 378
   - 910
   - 453
-  template_sub_dir: cw_boss_brief_emblem
-  template_id: cw_boss_brief_emblem
+  template_sub_dir: cw_others
+  template_id: boss_brief_emblem
   template_match_threshold: 0.7

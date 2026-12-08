@@ -1,0 +1,6 @@
+sub_dir: cw_others
+template_id: rail_shop_badge
+template_name: 备战左侧开拓银轨羁绊行徽记(开拓商店浮层收店点击锚;开店入口识别已改走横幅列车图案)
+template_shape: rectangle
+auto_mask: true
+point_list: []

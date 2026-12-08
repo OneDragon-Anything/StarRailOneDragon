@@ -1461,7 +1461,7 @@ def _trial_badge_hit_in_crop(card_crop: MatLike) -> bool:
 # ===== 商店牌阿哈装备卡分流(卡框纹样 TM 判卡类 + 名字带 OCR 判条目)=====
 # 红底装备卡(激活羁绊「欢愉」后商店刷新出现),牌面非角色立绘 → SIFT 恒 miss。
 # 分流只放在 SIFT-miss 侧(SIFT 能认出的照旧走角色卡,零回归);名字是唯一条目锚(实测 conf 0.94)。
-_AHA_MASK_TM_PATH: str = 'cw_shop_aha_mask/raw.webp'
+_AHA_MASK_TMPL_ID: str = 'shop_aha_mask'
 #: 纹样搜索带(相对「商店牌-N」rect 的子区偏移 (x1,y1,x2,y2)):纹样实测落在
 #: (64,2)-(162,54)(相对槽5 rect),搜索带包住之并留余量(纹样在卡内位置固定)。
 _AHA_MASK_SUB_RECT: tuple[int, int, int, int] = (50, 0, 175, 65)
@@ -1478,7 +1478,7 @@ _aha_mask_loaded: bool = False
 # ===== 商店牌特殊效果卡分流(与欢愉羁绊装备卡分属两族)=====
 # 红底效果卡(上场星神★阿哈角色时出现),牌面是剪影非角色立绘 → SIFT 恒 miss;
 # 两族纹章 TM 互不命中(互测 ≤0.413 < 阈 0.6)分流无歧义,卡类 = 纹章 TM,条目 = 名字带 OCR。
-_SPECIAL_CREST_TM_PATH: str = 'cw_shop_special_crest/raw.webp'
+_SPECIAL_CREST_TMPL_ID: str = 'shop_special_crest'
 #: 纹章搜索带(相对「商店牌-N」rect 的子区偏移):与阿哈装备纹样同带
 #: ``(50,0)-(175,65)``——两族纹章同在卡顶中央,共用搜索带减少一处常量。
 _SPECIAL_CREST_SUB_RECT: tuple[int, int, int, int] = (50, 0, 175, 65)
@@ -1491,17 +1491,17 @@ _special_crest_loaded: bool = False
 
 
 def _get_special_crest_gray() -> MatLike | None:
-    """加载特殊效果卡卡框纹章 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
-    模板 = 实帧裁片 65×48 菱形纹章(assets/template/cw_shop_special_crest/raw.webp,无损 webp)。
+    """加载特殊效果卡卡框纹章 TM 模板灰度图(模块级缓存,幂等,读不到 → None)。
+    模板 = 实帧裁片 65×48 菱形纹章(assets/template/cw_others/shop_special_crest/,经框架 TemplateLoader 读)。
     """
     global _special_crest_gray, _special_crest_loaded
     if not _special_crest_loaded:
+        from one_dragon.base.screen.template_loader import TemplateLoader
+
         _special_crest_loaded = True
-        p = get_project_root() / 'assets' / 'template' / _SPECIAL_CREST_TM_PATH
-        img = cv2.imdecode(np.fromfile(str(p), np.uint8),
-                           cv2.IMREAD_COLOR) if p.is_file() else None
-        _special_crest_gray = (cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                               if img is not None else None)
+        ti = TemplateLoader().get_template(_TRIAL_BADGE_TM_SUB_DIR,
+                                           _SPECIAL_CREST_TMPL_ID)
+        _special_crest_gray = ti.gray if ti is not None else None
     return _special_crest_gray
 
 
@@ -1515,17 +1515,17 @@ def _special_crest_hit_in_crop(card_crop: MatLike) -> bool:
 
 
 def _get_aha_mask_gray() -> MatLike | None:
-    """加载阿哈卡框纹样 TM 模板灰度图(模块级缓存,幂等,缺文件 → None)。
-    模板 = 实帧裁片 98×52 新月+面具纹样(assets/template/cw_shop_aha_mask/raw.webp,无损 webp);加载手法同 _get_trial_badge_gray。
+    """加载阿哈卡框纹样 TM 模板灰度图(模块级缓存,幂等,读不到 → None)。
+    模板 = 实帧裁片 98×52 新月+面具纹样(assets/template/cw_others/shop_aha_mask/);加载手法同 _get_trial_badge_gray。
     """
     global _aha_mask_gray, _aha_mask_loaded
     if not _aha_mask_loaded:
+        from one_dragon.base.screen.template_loader import TemplateLoader
+
         _aha_mask_loaded = True
-        p = get_project_root() / 'assets' / 'template' / _AHA_MASK_TM_PATH
-        img = cv2.imdecode(np.fromfile(str(p), np.uint8),
-                           cv2.IMREAD_COLOR) if p.is_file() else None
-        _aha_mask_gray = (cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-                          if img is not None else None)
+        ti = TemplateLoader().get_template(_TRIAL_BADGE_TM_SUB_DIR,
+                                           _AHA_MASK_TMPL_ID)
+        _aha_mask_gray = ti.gray if ti is not None else None
     return _aha_mask_gray
 
 

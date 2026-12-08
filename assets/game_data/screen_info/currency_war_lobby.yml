@@ -18,8 +18,8 @@ area_list:
   - 34
   - 1894
   - 96
-  template_sub_dir: cw_lobby_close
-  template_id: cw_lobby_close
+  template_sub_dir: cw_others
+  template_id: lobby_close
   template_match_threshold: 0.8
 - area_name: 标识-未解锁横幅
   area_type: text

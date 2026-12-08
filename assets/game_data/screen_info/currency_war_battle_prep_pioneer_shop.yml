@@ -85,8 +85,8 @@ area_list:
   - 220
   - 310
   - 580
-  template_sub_dir: cw_rail_shop_badge
-  template_id: cw_rail_shop_badge
+  template_sub_dir: cw_others
+  template_id: rail_shop_badge
   template_match_threshold: 0.7
   goto_list:
   - 货币战争-备战
