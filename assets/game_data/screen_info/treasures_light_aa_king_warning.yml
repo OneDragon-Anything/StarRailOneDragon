@@ -1,0 +1,35 @@
+screen_id: treasures_light_aa_king_warning
+screen_name: 异相仲裁-危机提示
+pc_alt: false
+area_list:
+- area_name: 标题-危机提示行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 612
+  - 410
+  - 782
+  - 462
+  text: 危机提示
+  lcs_percent: 0.5
+- area_name: 按钮-继续挑战
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1565
+  - 578
+  - 1700
+  - 630
+  text: 继续挑战
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-王棋编队
+- area_name: 按钮-我再想想
+  area_type: text
+  pc_rect:
+  - 1160
+  - 578
+  - 1295
+  - 632
+  text: 我再想想
+  lcs_percent: 0.5

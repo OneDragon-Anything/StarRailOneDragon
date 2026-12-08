@@ -1,0 +1,42 @@
+screen_id: treasures_light_aa_intro
+screen_name: 异相仲裁-开场
+pc_alt: false
+area_list:
+- area_name: 标题-异相仲裁行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 60
+  - 30
+  - 240
+  - 70
+  text: 异相仲裁
+  lcs_percent: 0.5
+- area_name: 按钮-接受试炼
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1440
+  - 858
+  - 1590
+  - 912
+  text: 接受试炼
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-选关
+- area_name: 标签-已更新
+  area_type: text
+  pc_rect:
+  - 1420
+  - 598
+  - 1555
+  - 640
+  text: 已更新
+  lcs_percent: 0.5
+- area_name: 文本-期名
+  area_type: none
+  pc_rect:
+  - 1385
+  - 525
+  - 1590
+  - 592
