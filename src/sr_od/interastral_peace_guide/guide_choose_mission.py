@@ -204,7 +204,7 @@ def __debug():
     ctx = SrContext()
     ctx.init_by_config()
     ctx.init_ocr()
-    ctx.start_running()
+    ctx.run_context.start_running()
 
     tab = ctx.guide_data.best_match_tab_by_name('生存索引')
     category = ctx.guide_data.best_match_category_by_name('拟造花萼（赤）', tab)

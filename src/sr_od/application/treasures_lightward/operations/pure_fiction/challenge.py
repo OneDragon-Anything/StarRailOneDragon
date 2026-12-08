@@ -81,7 +81,7 @@ class TlPureFictionChallengeOp(SrOperation):
 def __debug():
     ctx = SrContext()
     ctx.init_by_config()
-    ctx.start_running()
+    ctx.run_context.start_running()
     op = TlPureFictionChallengeOp(
         ctx,
         ['姬子•启行', '瓦尔特', '知更鸟', '丹恒•腾荒', '黄泉', '卡芙卡', '黑天鹅', '灵砂'],

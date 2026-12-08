@@ -146,10 +146,10 @@ def __debug():
     ctx.init_by_config()
     ctx.init_for_sim_uni()
 
-    ctx.start_running()
+    ctx.run_context.start_running()
     op = SimUniExit(ctx)
     op.execute()
-    ctx.stop_running()
+    ctx.run_context.finish_running()
 
 
 if __name__ == '__main__':

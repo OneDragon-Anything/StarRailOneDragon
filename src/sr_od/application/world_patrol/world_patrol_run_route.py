@@ -330,7 +330,7 @@ def __debug():
     ctx = SrContext()
     ctx.init_by_config()
     ctx.init_for_world_patrol()
-    ctx.start_running()
+    ctx.run_context.start_running()
 
     from sr_od.application.world_patrol.world_patrol_whitelist_config import (
         WorldPatrolWhitelist,

@@ -192,7 +192,7 @@ def __debug():
     ctx = SrContext()
     ctx.init_by_config()
     ctx.init_ocr()
-    ctx.start_running()
+    ctx.run_context.start_running()
     op = ChooseTeam(ctx, 1)
     op.execute()
 

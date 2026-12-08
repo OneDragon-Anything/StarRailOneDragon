@@ -377,10 +377,10 @@ def __debug():
     ctx.init_ocr()
     ctx.init_by_config()
 
-    ctx.start_running()
+    ctx.run_context.start_running()
     op = BackToNormalWorldPlus(ctx)
     op.execute()
-    ctx.stop_running()
+    ctx.run_context.finish_running()
 
 
 if __name__ == '__main__':

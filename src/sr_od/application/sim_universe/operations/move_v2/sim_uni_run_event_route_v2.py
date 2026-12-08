@@ -195,9 +195,9 @@ def __debug():
     ctx.init_ocr()
 
     op = SimUniRunEventRouteV2(ctx)
-    ctx.start_running()
+    ctx.run_context.start_running()
     op.execute()
-    ctx.stop_running()
+    ctx.run_context.finish_running()
 
 
 if __name__ == '__main__':

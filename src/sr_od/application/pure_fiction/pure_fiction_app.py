@@ -144,7 +144,7 @@ class PureFictionApp(SrApplication):
 def __debug():
     ctx = SrContext()
     ctx.init_by_config()
-    ctx.start_running()
+    ctx.run_context.start_running()
     app = PureFictionApp(ctx)
     app.execute()
 
