@@ -171,12 +171,13 @@ class TlFhTeamFillOp(SrOperation):
 
     def _return_to_top(self) -> OperationRoundResult:
         """回顶并验证到位(共用 team_list_scroll.return_to_top)。"""
-        if not return_to_top(self):
-            return self.round_fail('回列表顶部未验证到位(达到循环上限)')
+        result = return_to_top(self)
+        if not result.at_top:
+            return self.round_fail(f'回列表顶部未验证到位({result.summary()})')
         self._need_top = False
         self._down_stagnation = 0
         self._seen_sigs = set()
-        return self.round_wait('回列表顶部(已验证)', wait=1)
+        return self.round_wait(f'回列表顶部(已验证,{result.summary()})', wait=1)
 
     def _page_down(self, cells: list[AnchorCell], target: str) -> OperationRoundResult:
         """当前页无目标:页签停滞判定 + 向下翻页(见过的签名再现 = 到底 = fail)。"""

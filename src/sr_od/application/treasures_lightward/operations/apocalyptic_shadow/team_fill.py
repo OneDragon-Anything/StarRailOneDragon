@@ -25,7 +25,6 @@ from sr_od.application.treasures_lightward.obs.tl_team_obs import (
 from sr_od.application.treasures_lightward.operations.team_list_scroll import (
     page_sig,
     return_to_top,
-    scan_page_sig,
 )
 from sr_od.operations.sr_operation import SrOperation
 
@@ -249,17 +248,14 @@ class TlAsTeamFillOp(SrOperation):
 
     def _return_to_top(self) -> OperationRoundResult:
         """回顶并验证到位(共用 team_list_scroll.return_to_top)。"""
-        if not return_to_top(self):
-            return self.round_fail('回列表顶部未验证到位(达到循环上限)')
+        result = return_to_top(self)
+        if not result.at_top:
+            return self.round_fail(f'回列表顶部未验证到位({result.summary()})')
         self._need_top = False
         self._down_stagnation = 0
         self._seen_sigs = set()
         self._last_seek_sig = ''
-        return self.round_wait('回列表顶部(已验证)', wait=1)
-
-    def _scan_page_sig(self) -> str:
-        """同步截图并返回当前页签名(回顶钳制判定用)。"""
-        return scan_page_sig(self.ctx, self.last_screenshot)
+        return self.round_wait(f'回列表顶部(已验证,{result.summary()})', wait=1)
 
     def _page_down(self, cells: list[AnchorCell], target: str,
                    row_no: int) -> OperationRoundResult:
@@ -285,7 +281,7 @@ class TlAsTeamFillOp(SrOperation):
 
     @staticmethod
     def _page_sig(cells: list) -> str:
-        """当前页签名(可见格识别名集合,用于翻页/到顶判定)。"""
+        """当前页签名(可见格识别名集合,用于翻页到底判定)。"""
         return page_sig(cells)
 
     def _advance_after_hit(self, target: str, row_no: int) -> OperationRoundResult:
@@ -379,7 +375,7 @@ class TlAsTeamFillOp(SrOperation):
             hits.sort(key=lambda c: c.guess.char != name)
             return hits
 
-        # ① 搜索前置:回列表顶部(固定快速大幅上拖,见 _return_to_top)
+        # ① 搜索前置:回列表顶部(探拖并验证到顶,见 _return_to_top)
         if self._need_top:
             return self._return_to_top()
 
