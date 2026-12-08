@@ -13,7 +13,7 @@
 **副本类型差异的消化层**:各玩法(FH/PF/AS)的编队识别**共享同一套算法**,差异不在文件级——
 - 坐标/锚差异 → screen_info 各屏独立建档(忘却之庭-编队/虚构叙事-编队/末日幻影-编队
   各自 yml),识别函数经 ``screen_name`` 参数走各屏 area;
-- 布局差异 → 函数参数(如弱点图块带 ``weakness_layout``: FH/PF='below' / AS='inline');
+- 布局差异 → 函数参数(如弱点图块带 ``weakness_layout``: FH/PF='below' / AS='inline';
   三行槽位坐标三种取法:锚行 ≤2 按本屏的「槽位N头像-i」;锚行 >2 且本屏建了「行N槽位头像-i」
   按它取;没建的(末日幻影星启,难度 04)走锚偏移标定,见 tl_weakness_obs 的 ``_ARC_*`` 常量块);
 - 对外识别入口已按屏分文件 → ``recognizers/``(tl_team_recognizer=忘却之庭 /
