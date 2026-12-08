@@ -1,4 +1,4 @@
-"""装备获取:拉官方配置和 BWIKI 页面,合成一份装备表,生成 cw_equipment_data.py。
+"""装备获取:拉官方配置和 BWIKI 页面,合成一份装备表,生成 assets/game_data/cw_equipment/equipments.json。
 
 装备表里的每一条都有来处,来处写在 ``source`` 字段里:
 
@@ -9,20 +9,20 @@
    只取「类型」在 ``BWIKI_PULL_TYPES`` 里、「实装版本」等于官方配置版本的那些页面。本地快照
    ``.debug/game_data/currency_war/bwiki/equip_pages_v<版本>_<抓取日期>.json``。``source`` = ``bwiki:<页面名>``。
    BWIKI 不是官方数据,效果原文可能和游戏里有出入;条目标了来处,用的人自己判断。
-3. **手工登记**(没有任何在线来源):``data/cw_equipment_extra_data.py`` 的 ``EXTRA_EQUIPS``,名字、类别照抄,效果留空。
-   ``source`` 为空。
+3. **手工登记**(没有任何在线来源):``assets/game_data/cw_equipment/equip_extra.json`` 的 ``extra_equips``,
+   名字、类别照抄,效果留空。``source`` 为空。
 
 **BWIKI 的页面怎么变成装备表的一条**:一页里可能有几个赛季的模板块,只取「实装版本」等于当前版本的那块。
 同一件装备按档分成几页(数据拷贝仪 LV.1 / LV.2 / LV.3,欢愉卡带 / 欢愉卡带+),图标是同一张,认装备只能认到是哪一件,
 所以并成一条:效果里一档一行,写成「页面名：效果（基础属性 …）」。只有一页的,效果照抄,基础属性拆进 ``props``。
 页面名去掉档位后缀就是装备名——游戏里叫什么,页面就叫什么,不改。
 
-**别名**:装备名里有不好打、不好读的符号时,在 ``data/cw_equipment_extra_data.py`` 的 ``EQUIP_ALIASES`` 里给它起别名。
-本脚本把别名填进每条的 ``aliases``,并检查别名不跟任何装备名、别的别名相同。查询工具按别名也查得到;
-图标文件名放不了装备名里的符号时,用别名当文件名。
+**别名**:装备名里有不好打、不好读的符号时,在 ``assets/game_data/cw_equipment/equip_extra.json`` 的
+``aliases`` 里给它起别名。本脚本把别名填进每条的 ``aliases``,并检查别名不跟任何装备名、别的别名相同。
+查询工具按别名也查得到;图标文件名放不了装备名里的符号时,用别名当文件名。
 
-**基础名称**:每条装备的 ``basic_names``(看图标就能叫出的名字)按 ``data/cw_equipment_basic_names_data.py`` 的
-「类别 → 基础名称」和「单件 → 基础名称」填。形态(阿哈装备、剧本装备)不填进装备表——同一件装备可带可不带,
+**基础名称**:每条装备的 ``basic_names``(看图标就能叫出的名字)按 ``assets/game_data/cw_equipment/equip_basic_names.json``
+的 ``category_basic_names`` 和 ``item_basic_names`` 填。形态(阿哈装备、剧本装备)不填进装备表——同一件装备可带可不带,
 读画面时认出角标才带上。规范见 ``references/equipment-definition.md``。
 
 **图标**:不在这个脚本里入库(模板库人工入库)。生成后核对一遍并打印:图标库里有、装备表里没有的名字;
@@ -31,7 +31,7 @@
 
 == 用法(项目根运行)==
     uv run python skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py
-        → 读本地两份快照(官方配置、BWIKI),对拍旧装备表,覆盖写 cw_equipment_data.py
+        → 读本地两份快照(官方配置、BWIKI),对拍旧装备表,覆盖写 equipments.json
     uv run python skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py --refresh
         → 先重新拉官方配置(走 plaza_fetch)和 BWIKI 页面,再生成。BWIKI 拒绝访问(请求太频繁会被暂时拦)时
           直接报错,旧快照不动,过几分钟再跑。
@@ -49,10 +49,18 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
 REPO = Path(__file__).resolve().parents[3]
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
 BWIKI_DIR = REPO / ".debug/game_data/currency_war/bwiki"
-OUT_PATH = REPO / "src/sr_od/application/currency_war/data/cw_equipment_data.py"
+OUT_PATH = REPO / "assets/game_data/cw_equipment/equipments.json"
+
+_CW = CurrencyWarService()
+
+#: 注册表条目 dict 的字段与落盘序(= Equipment 数据类的声明序,全部字段落盘不省默认值)
+_ENTRY_FIELDS: tuple[str, ...] = ("name", "category", "effect", "stacking", "source",
+                                  "recipes", "props", "basic_names", "aliases", "template")
 #: 装备图标库目录:一张图对一条装备,或者对共用这一张的几条;文件名 = 模板名(装备名或它的别名;几条共用一张时是其中
 #: 类别不带角标那一条的,填法见 ``with_templates``)。认装备栏、认穿戴装备、开拓商店认列车改件都从这里取图
 ICON_DIR = REPO / "assets/template/cw_equip"
@@ -74,7 +82,7 @@ def _norm_name(raw: str) -> str:
 
 def _strip_tags(desc: str) -> str:
     """剥富文本标签保纯文本。desc 里的 ``\\\\n`` 是转义字面,**保留字面**
-    (还原成真换行会破坏生成产物的 Python 字符串字面量语法)。
+    (生成器内部恒为字面;落盘 JSON 时才还原成真换行,见 ``equipment_payload``)。
     剥掉尾部的「只剩标签」实时计数行——``<variable>`` 运行时占位被剥空后,
     留下的「【饭店星级】：」空标签行(黄金大饭店六件餐品改件实抓);数值
     游戏运行时才算得出来,静态表里只留空标签是脏数据。只锚尾部(该计数行
@@ -375,37 +383,26 @@ def bwiki_summary(pages: dict[str, str], version: str, pull_types: tuple[str, ..
 
 def collect_extra() -> list[dict]:
     """手工登记的装备(没有任何在线来源)→ 装备表条目(名字、类别照抄;效果/配方/属性留空)。"""
-    from sr_od.application.currency_war.data.cw_equipment_extra_data import EXTRA_EQUIPS
-
     return [{"name": e.name, "category": e.category, "effect": "", "stacking": False,
-             "source": "", "recipes": (), "props": ()} for e in EXTRA_EQUIPS]
+             "source": "", "recipes": (), "props": ()} for e in _CW.equip_extra]
 
 
 # ===== 合成、写文件 =====
 
 def with_basic_names(entries: list[dict]) -> list[dict]:
-    """给每条填基础名称 ``basic_names``:类别对应 + 单件对应(单一源 = ``cw_equipment_basic_names_data``)。
+    """给每条填基础名称 ``basic_names``:类别对应 + 单件对应
+    (单一源 = ``equip_basic_names.json`` 的 ``category_basic_names`` / ``item_basic_names``)。
     填出来的基础名称是否都在名录里、每个类别是否都有对应,由测试仓 ``test_cw_equipment_basic_names_data.py`` 核对。"""
-    from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
-        CATEGORY_BASIC_NAMES,
-        ITEM_BASIC_NAMES,
-    )
-
     for e in entries:
-        e["basic_names"] = (tuple(CATEGORY_BASIC_NAMES.get(e["category"], ()))
-                            + tuple(ITEM_BASIC_NAMES.get(e["name"], ()))
-        )
+        e["basic_names"] = (_CW.category_basic_names.get(e["category"], ())
+                            + _CW.item_basic_names.get(e["name"], ()))
     return entries
 
 
 def with_aliases(entries: list[dict]) -> list[dict]:
-    """给每条填别名 ``aliases``(单一源 = ``cw_equipment_extra_data`` 的 ``EQUIP_ALIASES``,按装备名查)。"""
-    from sr_od.application.currency_war.data.cw_equipment_extra_data import (
-        EQUIP_ALIASES,
-    )
-
+    """给每条填别名 ``aliases``(单一源 = ``equip_extra.json`` 的 ``aliases``,按装备名查)。"""
     for e in entries:
-        e["aliases"] = tuple(EQUIP_ALIASES.get(e["name"], ()))
+        e["aliases"] = tuple(_CW.equip_manual_aliases.get(e["name"], ()))
     return entries
 
 
@@ -419,17 +416,14 @@ def with_templates(entries: list[dict]) -> list[dict]:
        不满足就报错、不写文件(识别按角标在共用一张图的几条之间选名字,这个形状是它的前提)。满足 → 每一条的
        ``template`` = 底的自带模板名。
     4. 没有图标地址的条目(合成材料、BWIKI、手工登记)→ ``template`` = 自带模板名。
-    类别带不带角标,单一源 = ``cw_equipment_basic_names_data`` 的 ``EQUIP_BASIC_NAMES``。
+    类别带不带角标,单一源 = ``equip_basic_names.json`` 的 ``basic_names`` 名录。
     """
-    from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
-        EQUIP_BASIC_NAMES,
-    )
 
     def own(e: dict) -> str:
         return e["aliases"][0] if e["aliases"] else e["name"]
 
     def badge_of(e: dict) -> str:
-        basic_name = EQUIP_BASIC_NAMES.get(e["category"])
+        basic_name = _CW.equip_basic_names.get(e["category"])
         return basic_name.badge if basic_name is not None else ""
 
     by_icon: dict[str, list[dict]] = {}
@@ -452,56 +446,27 @@ def with_templates(entries: list[dict]) -> list[dict]:
 
 
 def load_baseline() -> dict[str, object]:
-    """importlib 动态加载现有注册表文件作对拍基准。加载前必须先注册
-    ``sys.modules``(dataclass 装饰器回查 ``cls.__module__`` 的既有坑)。"""
-    import importlib.util
-
-    mod_name = "cw_equipment_data_baseline"
-    spec = importlib.util.spec_from_file_location(mod_name, OUT_PATH)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = mod
-    try:
-        spec.loader.exec_module(mod)
-    finally:
-        sys.modules.pop(mod_name, None)
-    return {e.name: e for e in mod.EQUIPMENTS.values()}
+    """读现有注册表 JSON 作对拍基准(键 = 装备规范名)。"""
+    return json.loads(OUT_PATH.read_text(encoding="utf-8"))
 
 
-def render_module(entries: list[dict], season: str) -> str:
-    """entries → 模块全文(_MODULE_TEMPLATE 占位填充)。分组按首现序
-    (官方条目 config 序在前,派生合成材料收尾),确定性输出。"""
+def equipment_payload(entries: list[dict]) -> dict[str, dict]:
+    """entries → JSON 顶层对象(键 = 装备规范名)。条目按类别分组(类别按首现序,
+    组内保持来源序)——与旧 Python 注册表落盘的键序一致,保证对拍逐字节可比;
+    每条按 ``_ENTRY_FIELDS`` 全字段落盘,``icon`` 只用于 ``with_templates`` 共图分组,不落盘。
+    effect 里的字面 ``\\n`` 还原成真换行——旧链路写进 .py 字符串字面量再导入时
+    就隐式做了这次还原,注册表数据里换行恒为真换行。"""
     by_cat: dict[str, list[dict]] = {}
     for e in entries:
         by_cat.setdefault(e["category"], []).append(e)
 
-    eq_lines: list[str] = []
-    counts: list[str] = []
-    for cat, es in by_cat.items():
-        counts.append(f"{cat} {len(es)}")
-        eq_lines.append(f"    # —— {cat}({len(es)}) ——")
+    payload: dict[str, dict] = {}
+    for es in by_cat.values():
         for e in es:
-            eff = e["effect"].replace('"', '\\"')
-            stk = "True" if e["stacking"] else "False"
-            extra = ""
-            if e["recipes"]:
-                extra += f", recipes={e['recipes']!r}"
-            if e["props"]:
-                extra += f", props={e['props']!r}"
-            if e.get("basic_names"):
-                extra += f", basic_names={e['basic_names']!r}"
-            if e.get("aliases"):
-                extra += f", aliases={e['aliases']!r}"
-            extra += f", template={e['template']!r}"
-            eq_lines.append(
-                f'    _eq("{e["name"]}", "{e["category"]}", "{eff}", '
-                f'{stk}, "{e["source"]}"{extra}),')
-        eq_lines.append("")
-
-    return (_MODULE_TEMPLATE
-            .replace("__ENTRIES__", "\n".join(eq_lines))
-            .replace("__TOTAL__", str(len(entries)))
-            .replace("__COUNTS__", " / ".join(counts))
-            .replace("__SEASON__", season))
+            entry = {f: e[f] for f in _ENTRY_FIELDS}
+            entry["effect"] = entry["effect"].replace("\\n", "\n")
+            payload[e["name"]] = entry
+    return payload
 
 
 def icon_report(entries: list[dict]) -> tuple[list[str], list[str]]:
@@ -516,14 +481,12 @@ def icon_report(entries: list[dict]) -> tuple[list[str], list[str]]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="装备获取 + 生成 cw_equipment_data.py")
+    parser = argparse.ArgumentParser(description="装备获取 + 生成 equipments.json")
     parser.add_argument("--config", default="", help="官方配置快照路径(默认 = plaza 缓存目录里版本最新的 config_v*.json)")
     parser.add_argument("--refresh", action="store_true", help="先重新拉官方配置和 BWIKI 页面,再生成")
     args = parser.parse_args()
 
-    from sr_od.application.currency_war.data.cw_equipment_extra_data import (
-        BWIKI_PULL_TYPES,
-    )
+    pull_types = _CW.bwiki_pull_types
 
     if args.refresh:
         refresh_official_config()
@@ -535,13 +498,13 @@ def main() -> None:
 
     official = collect_official(cfg)
     materials = derive_materials(cfg)
-    snap, snap_name = bwiki_snapshot(version, BWIKI_PULL_TYPES, args.refresh)
-    bwiki = bwiki_entries(snap["pages"], version, BWIKI_PULL_TYPES)
+    snap, snap_name = bwiki_snapshot(version, pull_types, args.refresh)
+    bwiki = bwiki_entries(snap["pages"], version, pull_types)
     extra = collect_extra()
     print(f"[来源] 官方配置 {cfg_path.name}:官方 {len(official)} 件 + 合成材料 {len(materials)} 件")
     print(f"[来源] BWIKI 快照 {snap_name}({snap.get('fetched_at', '?')} 抓取,{len(snap['pages'])} 页):"
-          f"{len(bwiki)} 件,类型 {'、'.join(BWIKI_PULL_TYPES)}")
-    for line in bwiki_summary(snap["pages"], version, BWIKI_PULL_TYPES):
+          f"{len(bwiki)} 件,类型 {'、'.join(pull_types)}")
+    for line in bwiki_summary(snap["pages"], version, pull_types):
         print(line)
     print(f"[来源] 手工登记 {len(extra)} 件:{'、'.join(e['name'] for e in extra)}")
 
@@ -552,7 +515,7 @@ def main() -> None:
     dup = sorted({n for n in labels if labels.count(n) > 1})
     if dup:
         raise ValueError(f"装备名和别名里有重复的写法(按名字或别名查会查错): {dup}"
-                         "——BWIKI 页面、手工登记或 EQUIP_ALIASES 里的写法撞了,看哪个该留")
+                         "——BWIKI 页面、手工登记或别名登记里的写法撞了,看哪个该留")
     official_set = {e["name"] for e in official}
 
     old = load_baseline()
@@ -575,117 +538,10 @@ def main() -> None:
     stray, missing = icon_report(entries)
     print(f"[图标核对] 图标库有、装备表没有:{stray or '无'};装备表有、图标库没有图:{missing or '无'}")
 
-    OUT_PATH.write_text(render_module(entries, season), encoding="utf-8")
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(equipment_payload(entries), ensure_ascii=False, indent=2) + '\n'
+    OUT_PATH.write_text(text, encoding='utf-8', newline='\n')
     print(f"写全量注册表 → {OUT_PATH}({len(entries)} 件,基准 {season})")
-
-
-# 模块模板(生成器用占位符 .replace 填充;字面花括号无需转义。
-# 勿手改生成产物 —— 改模板/重跑生成器再落盘)
-_MODULE_TEMPLATE = '''"""货币战争 装备领域模型(Equipment + EQUIPMENTS 全量注册表;meta 层,数据基准 __SEASON__)。
-
-**生成**:本文件由 ``skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py`` 生成(**勿手改**;
-重跑 ``uv run python skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py``,加 ``--refresh``
-会先重新拉官方配置和 BWIKI 页面;覆盖写前先对拍旧文件,stdout 掉出/新增清单)。
-
-**数据来源(三路,来处写在每条的 ``source`` 里)**:
-- 官方攻略广场配置 ``equipment_list``(快照 ``.debug/game_data/currency_war/plaza/config_v*.json``):每条含效果全文、
-  结构化基础属性、合成配方链;合成材料从各条目的合成路线里展开,类别取官方写在材料条目上的类别名
-  (「简易装备」8 件、红钻蓝钻是「钻石」、垃圾袋是「?」)。特权条目独立登记(「XX·特权」自带数值翻倍)。
-  ``source`` = 官方数字 id。
-- BWIKI(玩家编辑站,不是官方数据):官方配置里没有的装备,现为银狼LV.999 的骇客改件。同一件按档分几页,
-  并成一条,效果里一档一行。``source`` = ``bwiki:<页面名>``。效果原文可能和游戏里有出入,用的人自己判断。
-- 手工登记(``data/cw_equipment_extra_data.py``,没有任何在线来源):名字、类别照抄,效果留空。``source`` 为空。
-装备图标模板不在本文件——模板库人工入库,每条用哪张见下面的「模板」。
-
-**基础名称(basic_names)**:看图标就能叫出的名字。生成器按
-``data/cw_equipment_basic_names_data.py`` 的 ``CATEGORY_BASIC_NAMES`` / ``ITEM_BASIC_NAMES`` 填;
-形态(阿哈装备、剧本装备)不在这里——同一件装备可带可不带,读画面时认出角标才带上。
-规范 = 开发 skill ``references/equipment-definition.md``。
-
-**别名(aliases)**:装备名照游戏里的叫法写,不改。名字里有不好打、不好读的符号时给它起别名,查询时用别名也查得到
-(``get_equip`` 认别名)。图标文件名可以是装备名,也可以是它的别名。
-
-**模板(template)**:认这件装备用的图标模板名(图标库 ``assets/template/cw_equip`` 里文件名去掉后缀)。生成器按
-``with_templates`` 填:每条默认用自己的装备名(有别名用第一个别名);官方数据里图标地址相同的几条共用一张,
-都写其中类别不带角标那一条的。认画面时共用一张图的几条按角标分,在 ``cw_equipment.py``。
-
-**用途**:装备规范名单一真相源 —— COMP_LIBRARY.key_equips / 补给决策 / equip_fit 引用规范装备名。
-装备身份默认 bot 跟踪(部署/备战栏),视觉库作恢复旁路。
-"""
-from __future__ import annotations
-
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class Equipment:
-    """单件装备。"""
-    name: str           # 规范名(• 统一 ·)
-    category: str       # 官方分类名直落:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;合成材料按官方材料条目上的类别名(简易装备/钻石/?);BWIKI 来的按它写的类型(骇客改件)
-    effect: str         # 效果纯文本(desc 剥富文本标签;\\n 为字面换行)
-    stacking: bool      # 效果可叠加(「可叠加/叠加N层」→True;文本推断,实机抽检另账)
-    source: str = ""    # 来处:官方数字 id / bwiki:<页面名> / 空 = 手工登记
-    recipes: tuple[tuple[str, ...], ...] = ()   # 官方合成路线(材料名组),多路线全收;空 = 该条无 compose(特权/固有等)
-    props: tuple[tuple[str, str], ...] = ()     # 结构化基础属性 (属性名, 数值) —— plaza properties 直取
-    basic_names: tuple[str, ...] = ()           # 基础名称(看图标就能叫出的名字);名录和对应规则在 cw_equipment_basic_names_data,别处不写
-    aliases: tuple[str, ...] = ()               # 别名(查询时可以用来代替装备名);装备名照游戏里的叫法不改,别名的单一源在 cw_equipment_extra_data 的 EQUIP_ALIASES
-    template: str = ""                          # 认这件装备用的图标模板名(assets/template/cw_equip 里文件名去掉后缀);两条共用一张图时相同,识别按角标分
-
-
-def _eq(name: str, category: str, effect: str, stacking: bool, source: str = "",
-        recipes: tuple[tuple[str, ...], ...] = (),
-        props: tuple[tuple[str, str], ...] = (),
-        basic_names: tuple[str, ...] = (),
-        aliases: tuple[str, ...] = (),
-        template: str = "") -> Equipment:
-    return Equipment(name=name, category=category, effect=effect, stacking=stacking,
-                     source=source, recipes=recipes, props=props, basic_names=basic_names,
-                     aliases=aliases, template=template)
-
-
-EQUIP_TOOL_CATEGORY: str = '工具'
-"""注册表装备分类学里的「工具」类名(不可 drag 穿戴,只能拖到装备/角色上
-消耗使用)。分类全集单一源 = 本文件 ``Equipment.category`` 字段注释;
-消费 = kernel 判据面(`cw_equip_wear_plan` 穿戴候选过滤,import 本常量);
-按名定位读已随工具原子族坐标显式化退役(原 `prep_actions._owned_grid_locate`),
-坐标伴随域 = gs.owned_equip_xy(观察装配点写入),发出面坐标源 + 记账面
-反查键(穿装与工具原子两类);工具消费 = `CwActionToolUseOp`;
-禁再写本地平行定义。
-
-[v4.7 待裁] v4.7 官方 7 类(进阶装备/特权装备/星徽/餐品改件/列车改件/
-宝钻/固有装备)无「工具」类,旧工具 7 件全部不在官方名单——本常量判据
-失效。暂保留旧值防断裂消费面(cw_equip_env / cw_equip_wear_plan /
-cw_gain_chain / cw_investments / mandate.py);实机确认 v4.7 消耗品形态
-后重裁迁移。"""
-
-
-CONSUMABLE_EQUIP_CATEGORIES: frozenset[str] = frozenset(
-    {EQUIP_TOOL_CATEGORY, '特殊'})
-"""消耗品类别判据单一源(「工具」= 本文件 EQUIP_TOOL_CATEGORY 常量引名,
-零第二字面量;「特殊」字面只在此写一次)。口径出处 = 右侧装备栏读数里
-「装备 + 消耗品混排」的分类:类别落在本集合里的算消耗品,其余算装备。
-消费 = kernel 判据面(空仓经验条件谓词
-check_strategy_empty_equip_xp 的「消耗品除外」豁免);禁再写本地平行定义。
-
-[v4.7 待裁] 官方 7 类无「工具」「特殊」类(旧工具 7 件不在官方名单;宝钻
-1 件单列且可穿戴非消耗品)——两键判据失效。暂保留旧值防断裂消费面
-(同 EQUIP_TOOL_CATEGORY 消费面);实机确认 v4.7 消耗品形态后重裁迁移。"""
-
-
-# ===== EQUIPMENTS 全量注册表(__TOTAL__ 件;__COUNTS__)=====
-EQUIPMENTS: dict[str, Equipment] = {e.name: e for e in [
-__ENTRIES__]}
-
-EQUIPMENT_ROSTER: frozenset[str] = frozenset(EQUIPMENTS.keys())
-
-EQUIP_ALIASES: dict[str, str] = {alias: e.name for e in EQUIPMENTS.values() for alias in e.aliases}
-"""别名 → 装备名。按名字或别名找装备走 ``get_equip``(它认别名),别处不另写映射。"""
-
-
-def get_equip(name: str) -> Equipment | None:
-    """按装备名或别名取 Equipment;都不是 → None。"""
-    return EQUIPMENTS.get(name) or EQUIPMENTS.get(EQUIP_ALIASES.get(name, ''))
-'''
 
 
 if __name__ == "__main__":

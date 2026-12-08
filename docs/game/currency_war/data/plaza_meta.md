@@ -1,13 +1,13 @@
 ---
 version: V4.7
 generated_by: skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py
-related_code: src/sr_od/application/currency_war/data/cw_plaza_comps.py
+related_data: assets/game_data/cw_plaza/plaza_comps.json
 ---
 
 # 货币战争 plaza 实战 meta(人读版)
 
 > **由 `skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py` 生成,勿手编**(plaza lineup/index match_hard,适用超频博弈的帖,重跑:`uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py`)。
-> 代码侧(机器消费):`src/sr_od/application/currency_war/data/cw_plaza_comps.py` —— 同源生成、双向链接。
+> 数据侧(机器消费):`assets/game_data/cw_plaza/plaza_comps.json` —— 同源生成。
 > 用途:`cw_comps.py COMP_LIBRARY` 手判层(strength/form_difficulty/level_plan)的校准对拍源。
 
 1304 篇 V4.7 适用超频博弈的玩家帖(过滤 V4.7 + 非KOL沙盒 + 未过期),45 个 carry 聚类(n≥5)。
@@ -95,10 +95,3 @@ related_code: src/sr_od/application/currency_war/data/cw_plaza_comps.py
 ### 开拓者终局形态(switch)
 
 
-
-## 逐篇语料账(与 `cw_plaza_posts.py` 同源同批生成)
-
-- 落库 1304 篇(帖 id 去重后);有 use 计数 9 篇(占比 0.01);use 合计 1274836。
-- 特征覆盖:含装备明细 1286 篇;含激活羁绊 1304 篇;含节奏标签 1304 篇;含门户 878 篇;含 Early 阶段 900 篇。
-- 生存者偏差:全部为赢家发帖,只作先验面/特征域覆盖面,不作无偏胜率训练集;校准依据=实机遥测(含负样本)。
-- 样本权重口径:`use>0 → 基础权重 + ln(1+use)` 后按先验面份额归一(单一源 `cw_win_model.plaza_sample_weight`)。

@@ -5,16 +5,12 @@
   BASE = https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game
   (必需 header x-rpc-currencywar-tourn: tourn;cursor 分页;Recommend 排序空返回,只支持 Hot)
 
-产出(**同源三产物,双向链接,均勿手编**):
-  1. ``src/sr_od/application/currency_war/data/cw_plaza_comps.py`` —— 代码侧(机器消费):
-     ``PLAZA_CARRY_CLUSTERS``(按 carry 聚类 n≥5 的实战统计:羁绊/常驻角色/carry 装备/
-     节奏标签/投资策略/环境偏好/3星率/样本量/use 权重)+ ``PLAZA_GLOBAL``(全局 meta:
-     羁绊频次/装备频次/合成首选/过渡单位池/星级费用档/label 词表/开拓者形态)。
-  2. ``src/sr_od/application/currency_war/data/cw_plaza_posts.py`` —— 逐篇明细(胜率模型
-      先验面训练样本;每篇=一条赢家发帖样本,样本权重=use 计数对数压缩再归一,见
-      ``cw_win_model.plaza_sample_weight``;**生存者偏差语料,只作先验面/特征域
-      覆盖面,不作无偏胜率训练集**——校准基准=实机遥测负样本)。
-  3. ``docs/game/currency_war/data/plaza_meta.md`` —— 人读版(表格,供 COMP_LIBRARY 手判层校准)。
+产出(**同源两产物,均勿手编**):
+  1. ``assets/game_data/cw_plaza/plaza_comps.json`` —— 机器消费(两键:
+     ``carry_clusters``(按 carry 聚类 n≥5 的实战统计:羁绊/常驻角色/carry 装备/
+     节奏标签/投资策略/环境偏好/3星率/样本量/use 权重)+ ``global``(全局 meta:
+     羁绊频次/装备频次/合成首选/过渡单位池/星级费用档/label 词表/开拓者形态))。
+  2. ``docs/game/currency_war/data/plaza_meta.md`` —— 人读版(表格,供 COMP_LIBRARY 手判层校准)。
 
 两层架构(同 gen_plaza_invest.py 模式):本生成器只管 **base 事实层**(784 篇玩家帖
 聚合的客观频次);手判层(strength/form_difficulty/star_goals 曲线取舍)在 ``cw_comps.py``
@@ -51,8 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_plaza_invest  # noqa: E402  同目录脚本,没有包路径;投资名归一单一源
 import plaza_config  # noqa: E402  同目录脚本,config 版本取数单一源
 
-DATA_PY = REPO / "src/sr_od/application/currency_war/data/cw_plaza_comps.py"
-DATA_POSTS_PY = REPO / "src/sr_od/application/currency_war/data/cw_plaza_posts.py"
+DATA_JSON = REPO / "assets/game_data/cw_plaza/plaza_comps.json"
 DOC_MD = REPO / "docs/game/currency_war/data/plaza_meta.md"
 # 文件名里的 Hard 是历史叫法:这一份是打开页面「适用超频博弈」开关后拉的,和难度没有关系。
 CACHE = Path(".debug/game_data/currency_war/plaza/lineups_HotHard.jsonl")
@@ -186,7 +181,7 @@ def post_record(x: dict) -> dict:
     return {
         "use": use_of(x),
         "units": units, "traits": traits, "equips": dict(equips),
-        # 投资名/环境名与 cw_invest_data 注册表键同一套归一(单一源 = gen_plaza_invest.canon),
+        # 投资名/环境名与投资注册表(cw_invest/invests.json)键同一套归一(单一源 = gen_plaza_invest.canon),
         # 不归一则按名字对注册表对不上(实抓:更快，更幸运/决议：娱乐星球/胜利，还是胜利、
         # 环境名 银•金•彩 46 帖)
         "augs": [gen_plaza_invest.canon(a.get("name", ""))
@@ -257,187 +252,18 @@ def aggregate(posts: list) -> tuple[list, dict]:
 
 # ===== 渲染 =====
 
-def post_corpus_record(x: dict) -> dict:
-    """单帖 → 逐篇明细 dict(cw_plaza_posts.py 语料;字段语义见该文件 docstring)。"""
-    rec = post_record(x)
-    rec["post_id"] = str(x.get("id") or "")
-    rec["carries"] = tuple(dict.fromkeys(u["name"] for u in rec["units"] if u["is_carry"]))
-    rec["units_t"] = tuple(
-        (u["name"], int(u["star"]), int(u["rarity"] or 0), u["pos"], u["is_carry"])
-        for u in rec["units"])
-    rec["equips_t"] = tuple((k, tuple(v)) for k, v in rec["equips"].items())
-    rec["traits_t"] = tuple(rec["traits"])
-    rec["augs_t"] = tuple(rec["augs"])
-    rec["portals_t"] = tuple(rec["portals"])
-    rec["labels_t"] = tuple(rec["labels"])
-    rec["early_t"] = tuple(rec["early"])
-    return rec
-
-
-def render_posts(version_tag: str, recs: list) -> str:
-    lines = [
-        f"# 警告:本文件由 skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py 生成(plaza lineup/index match_hard,{version_tag}),勿手编。",
-        f"# 重跑: {GEN_CMD}",
-        "# 同源产物: cw_plaza_comps.py(聚类聚合)/ docs/game/currency_war/data/plaza_meta.md(人读版,尾部逐篇语料账)。",
-        '"""货币战争 plaza 逐篇发帖明细(适用超频博弈的赢家帖语料,gen_plaza_comps.py 生成)。',
-        "",
-        f"{len(recs)} 篇 {version_tag} 适用超频博弈的帖逐篇明细({version_tag} + 非KOL沙盒 + 未过期过滤,帖 id 去重)。",
-        "",
-        "**生存者偏差声明**:本语料全部为赢家发帖,只可作胜率模型的先验面/特征域"
-        "覆盖面,不可作无偏胜率训练集——校准基准=自家实机遥测(含负样本)。",
-        "样本权重口径单一源 = ``cw_win_model.plaza_sample_weight``"
-        "(use 计数对数压缩 + 先验面份额归一);特征化单一源 = ``cw_win_model.plaza_post_features``。",
-        '"""',
-        "from __future__ import annotations",
-        "",
-        "from dataclasses import dataclass",
-        "",
-        "",
-        "@dataclass(frozen=True)",
-        "class PlazaPost:",
-        '    """单篇 plaza 发帖明细(适用超频博弈的帖;逐篇胜利样本,胜率模型先验面)。"""',
-        "    post_id: str                        # 官方帖 id(溯源基准,生成器去重保证唯一)",
-        "    use: int                            # 被使用计数(0=官方未展示计数)",
-        "    carries: tuple[str, ...]            # Final 阶段 carry 名(通常 1 个)",
-        "    # (角色名, 星级, 费用档 rarity, pos(front/back), is_carry);星级为帖主编辑器选择",
-        "    units: tuple[tuple[str, int, int, str, bool], ...]",
-        "    equips: tuple[tuple[str, tuple[str, ...]], ...]   # 角色名 → Final 装备名(仅 Final 阶段)",
-        "    traits: tuple[str, ...]             # Final 激活羁绊(激活层>=2 口径,同聚合)",
-        "    augs: tuple[str, ...]               # 两轮投资策略实选(合并)",
-        "    portals: tuple[str, ...]            # 门户(投资环境)选择",
-        "    labels: tuple[str, ...]             # 节奏标签(5/6/7级搜牌/速升8/9)",
-        "    early: tuple[str, ...]              # Early(位面1)阶段单位名",
-        "    craft_first: str                    # 合成首选(order_compose[0])",
-        "    basic_first: str                    # 基础件首选(order_basic[0])",
-        "",
-        "",
-        "PLAZA_POSTS: tuple[PlazaPost, ...] = (",
-    ]
-    for r in recs:
-        lines.append(
-            f"    PlazaPost(post_id={r['post_id']!r}, use={r['use']}, carries={r['carries']!r},\n"
-            f"        units={r['units_t']!r},\n"
-            f"        equips={r['equips_t']!r},\n"
-            f"        traits={r['traits_t']!r}, augs={r['augs_t']!r},\n"
-            f"        portals={r['portals_t']!r}, labels={r['labels_t']!r}, early={r['early_t']!r},\n"
-            f"        craft_first={r['craft_first']!r}, basic_first={r['basic_first']!r}),"
-        )
-    lines += [
-        ")",
-        "",
-        "",
-        "def post_by_id() -> dict[str, PlazaPost]:",
-        '    """帖 id → 明细。"""',
-        "    return {p.post_id: p for p in PLAZA_POSTS}",
-        "",
-    ]
-    return "\n".join(lines)
-
-
-def render_corpus_doc(recs: list) -> str:
-    """plaza_meta.md 尾部「逐篇语料账」节(与 cw_plaza_posts.py 同源同批)。"""
-    n = len(recs)
-    n_use = sum(1 for r in recs if r["use"] > 0)
-    return "\n".join([
-        "",
-        "## 逐篇语料账(与 `cw_plaza_posts.py` 同源同批生成)",
-        "",
-        f"- 落库 {n} 篇(帖 id 去重后);有 use 计数 {n_use} 篇"
-        f"(占比 {round(n_use / max(n, 1), 2)});use 合计 {sum(r['use'] for r in recs)}。",
-        "- 特征覆盖:含装备明细"
-        f" {sum(1 for r in recs if r['equips_t'])} 篇;含激活羁绊 {sum(1 for r in recs if r['traits_t'])} 篇;"
-        f"含节奏标签 {sum(1 for r in recs if r['labels_t'])} 篇;含门户 {sum(1 for r in recs if r['portals_t'])} 篇;"
-        f"含 Early 阶段 {sum(1 for r in recs if r['early_t'])} 篇。",
-        "- 生存者偏差:全部为赢家发帖,只作先验面/特征域覆盖面,不作无偏胜率训练集;"
-        "校准依据=实机遥测(含负样本)。",
-        "- 样本权重口径:`use>0 → 基础权重 + ln(1+use)` 后按先验面份额归一"
-        "(单一源 `cw_win_model.plaza_sample_weight`)。",
-        "",
-    ])
-
-
-def _tup(pairs: list) -> str:
-    return "(" + ", ".join(f"({k!r}, {v})" for k, v in pairs) + ",)" if pairs else "()"
-
-
-def render_data(version_tag: str, clusters: list, glob: dict) -> str:
-    lines = [
-        f"# 警告:本文件由 skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py 生成(plaza lineup/index match_hard,{version_tag}),勿手编。",
-        f"# 重跑: {GEN_CMD}",
-        "# 同源产物(人读版,COMP_LIBRARY 手判层校准用): docs/game/currency_war/data/plaza_meta.md",
-        '# 手判层(勿混): src/sr_od/application/currency_war/kernel/cw_comps.py COMP_LIBRARY(strength/form_difficulty/level_plan)。',
-        '"""货币战争 plaza 实战 comp 统计(适用超频博弈的玩家帖聚合,gen_plaza_comps.py 生成)。',
-        "",
-        f"{glob['n_posts']} 篇 {version_tag} 适用超频博弈的帖({version_tag} + 非KOL沙盒 + 未过期过滤),按 Final 阶段 carry 聚类 {glob['n_clusters']} 个(n≥{MIN_CLUSTER_N})。",
-        "频次字段语义:X×N = N 篇帖中出现;star3_by_cost = carry 费用档 3 星率(客观频次,仅校准对拍用——费用档星目标启发式已废弃,星目标只认成型档显式要求)。",
-        '装备只记 Final 阶段(编辑器 UI 限制,非玩法事实——目标套装);合成时序看 PLAZA_GLOBAL["craft_first"]。',
-        '"""',
-        "from __future__ import annotations",
-        "",
-        "from dataclasses import dataclass",
-        "",
-        "",
-        "@dataclass(frozen=True)",
-        "class PlazaCarryCluster:",
-        '    """单个 carry 主C的实战聚类(base 事实层;判断语义在 cw_comps.py 手判层)。"""',
-        "    carry: str",
-        "    n_posts: int",
-        "    total_use: int                       # 被使用次数合计(可信度权重;头部帖才有计数)",
-        "    carry_star3_rate: float              # carry 终局 3 星率(客观频次,校准对拍用;不作星目标决策输入)",
-        "    traits: tuple[tuple[str, int], ...]      # Final 激活羁绊频次(核心+次要混排)",
-        "    units: tuple[tuple[str, int], ...]       # 常驻角色频次(不含 carry)",
-        "    carry_equips: tuple[tuple[str, int], ...]  # carry 装备频次(Final 目标套装)",
-        "    augs: tuple[tuple[str, int], ...]        # 投资策略实选频次(两轮合并)",
-        "    labels: tuple[tuple[str, int], ...]      # 节奏标签(5/6/7级搜牌/速升8/9)",
-        "    portals: tuple[tuple[str, int], ...]     # 投资环境偏好",
-        "",
-        "",
-        "PLAZA_CARRY_CLUSTERS: tuple[PlazaCarryCluster, ...] = (",
-    ]
-    for c in clusters:
-        lines.append(
-            f"    PlazaCarryCluster(carry={c['carry']!r}, n_posts={c['n_posts']}, total_use={c['total_use']},\n"
-            f"        carry_star3_rate={c['carry_star3_rate']},\n"
-            f"        traits={_tup(c['traits'])},\n"
-            f"        units={_tup(c['units'])},\n"
-            f"        carry_equips={_tup(c['carry_equips'])},\n"
-            f"        augs={_tup(c['augs'])},\n"
-            f"        labels={_tup(c['labels'])},\n"
-            f"        portals={_tup(c['portals'])}),"
-        )
-    lines += [")", "", "PLAZA_GLOBAL: dict = {"]
-    for key in ("n_posts", "n_clusters", "trait_freq", "equip_freq", "craft_first", "basic_first",
-                "early_units", "label_freq", "switch_freq", "star3_by_cost"):
-        lines.append(f"    {key!r}: {glob[key]!r},")
-    lines += [
-        "}",
-        "",
-        "",
-        "def cluster_by_carry() -> dict[str, PlazaCarryCluster]:",
-        '    """carry 名 → 聚类(n≥5)。"""',
-        "    return {c.carry: c for c in PLAZA_CARRY_CLUSTERS}",
-        "",
-        "",
-        "def early_transition_pool() -> dict[str, int]:",
-        '    """Early(位面1)阶段单位频次 —— 全局过渡池先验(消费)。"""',
-        '    return dict(PLAZA_GLOBAL["early_units"])',
-        "",
-    ]
-    return "\n".join(lines)
-
-
 def render_doc(version_tag: str, clusters: list, glob: dict) -> str:
     lines = [
         "---",
         f"version: {version_tag}",
         "generated_by: skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py",
-        "related_code: src/sr_od/application/currency_war/data/cw_plaza_comps.py",
+        "related_data: assets/game_data/cw_plaza/plaza_comps.json",
         "---",
         "",
         "# 货币战争 plaza 实战 meta(人读版)",
         "",
         f"> **由 `skills/sr-od-dev-currency-war/scripts/gen_plaza_comps.py` 生成,勿手编**(plaza lineup/index match_hard,适用超频博弈的帖,重跑:`{GEN_CMD}`)。",
-        "> 代码侧(机器消费):`src/sr_od/application/currency_war/data/cw_plaza_comps.py` —— 同源生成、双向链接。",
+        "> 数据侧(机器消费):`assets/game_data/cw_plaza/plaza_comps.json` —— 同源生成。",
         "> 用途:`cw_comps.py COMP_LIBRARY` 手判层(strength/form_difficulty/level_plan)的校准对拍源。",
         "",
         f"{glob['n_posts']} 篇 {version_tag} 适用超频博弈的玩家帖(过滤 {version_tag} + 非KOL沙盒 + 未过期),{glob['n_clusters']} 个 carry 聚类(n≥{MIN_CLUSTER_N})。",
@@ -500,21 +326,18 @@ def main() -> None:
         raise RuntimeError("过滤后为空,检查数据源")
     clusters, glob = aggregate(posts)
     version_tag = f"V{version}"
-    recs = [post_corpus_record(x) for x in posts]
-    # 逐篇明细先按帖 id 去重(缓存文件理论已去重,此处防御聚合/明细双口径漂移)
-    seen_ids: set = set()
-    uniq: list = []
-    for r in recs:
-        if r["post_id"] and r["post_id"] not in seen_ids:
-            seen_ids.add(r["post_id"])
-            uniq.append(r)
-    recs = uniq
-    DATA_PY.write_text(render_data(version_tag, clusters, glob), encoding="utf-8")
-    DATA_POSTS_PY.write_text(render_posts(version_tag, recs), encoding="utf-8")
-    DOC_MD.write_text(render_doc(version_tag, clusters, glob)
-                      + render_corpus_doc(recs), encoding="utf-8")
-    print(f"[data] {len(clusters)} 聚类 <- {DATA_PY.relative_to(REPO)}")
-    print(f"[posts] {len(recs)} 篇逐篇明细 <- {DATA_POSTS_PY.relative_to(REPO)}")
+    # global 键序沿用旧模块 PLAZA_GLOBAL 的落盘序(n_clusters 提前),对拍逐字节可比
+    payload = {
+        "carry_clusters": clusters,
+        "global": {key: glob[key] for key in ("n_posts", "n_clusters", "trait_freq", "equip_freq",
+                                              "craft_first", "basic_first", "early_units",
+                                              "label_freq", "switch_freq", "star3_by_cost")},
+    }
+    DATA_JSON.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + '\n'
+    DATA_JSON.write_text(text, encoding='utf-8', newline='\n')
+    DOC_MD.write_text(render_doc(version_tag, clusters, glob), encoding="utf-8")
+    print(f"[data] {len(clusters)} 聚类 <- {DATA_JSON.relative_to(REPO)}")
     print(f"[doc ] -> {DOC_MD.relative_to(REPO)}")
     print_reconcile_report(clusters)
 
