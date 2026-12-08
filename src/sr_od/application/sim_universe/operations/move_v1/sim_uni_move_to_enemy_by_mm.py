@@ -68,8 +68,8 @@ class SimUniMoveToEnemyByMiniMap(SrOperation):
         self.enemy_must_exist: bool = enemy_must_exist
         """起始小地图无红点不算到达,向前找敌人"""
 
-        self.start_time: float = time.time()
-        """构造时刻,用来限起始等待的时长"""
+        self.start_time: float = 0
+        """首轮执行的时刻,0 为还没执行;用来限起始等待的时长"""
 
         self.world_seen: bool = False
         """本次运行是否已见到大世界画面"""
@@ -88,11 +88,13 @@ class SimUniMoveToEnemyByMiniMap(SrOperation):
 
         now = time.time()
         screen = self.last_screenshot
+        if self.start_time == 0:
+            self.start_time = now
 
         if not common_screen_state.is_normal_in_world(self.ctx, screen):
             # 起始画面可能还在载入:先等就绪,超时仍不在大世界才按被袭击处理
             if not self.world_seen and now - self.start_time < SimUniMoveToEnemyByMiniMap.START_WAIT_SECONDS:
-                return self.round_wait(wait=0.5)
+                return self.round_wait(status='等待大世界画面', wait=0.5)
             return self.enter_battle(False)
         self.world_seen = True
 
