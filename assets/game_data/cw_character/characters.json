@@ -1,0 +1,2032 @@
+[
+  {
+    "name": "瓦尔特",
+    "cost": 1,
+    "position": "common",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "开拓银轨"
+    ],
+    "schools": [
+      "群攻"
+    ],
+    "independent": "",
+    "source": "100402",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "引力黑洞",
+        "front_back": "front",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "战技攻击敌方全体并有概率减速；攻击减速敌人时，对所有处于减速状态的敌人造成附加伤害。"
+      },
+      {
+        "name": "引力黑洞",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "行动时施放战技攻击敌方全体并有概率减速；攻击减速敌人时，对所有处于减速状态的敌人造成附加伤害。"
+      }
+    ]
+  },
+  {
+    "name": "卡芙卡",
+    "cost": 5,
+    "position": "front",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "星核猎手"
+    ],
+    "schools": [
+      "持续伤害"
+    ],
+    "independent": "",
+    "source": "100502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "言灵缚",
+        "front_back": "front",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "追击将攻击敌方全体并结算持续伤害。进入战斗后心控敌方目标，使其攻击其他敌人。"
+      }
+    ]
+  },
+  {
+    "name": "希露瓦",
+    "cost": 4,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "少女乐队"
+    ],
+    "schools": [
+      "持续伤害"
+    ],
+    "independent": "",
+    "source": "110302",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "电流相生",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "战技可施放更多落雷，使敌人陷入可叠加的持续伤害，并使下次战技落雷数量提高。终结技可结算敌方全体的持续伤害。"
+      }
+    ]
+  },
+  {
+    "name": "娜塔莎",
+    "cost": 2,
+    "position": "back",
+    "category_tags": [
+      "治疗",
+      "输出"
+    ],
+    "factions": [
+      "星间旅人"
+    ],
+    "schools": [
+      "持续伤害",
+      "治疗"
+    ],
+    "independent": "",
+    "source": "110502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "妙手回春",
+        "front_back": "back",
+        "category_tags": [
+          "治疗",
+          "输出"
+        ],
+        "desc": "行动时普攻敌人并施加裂伤，满能量时施放终结技治疗我方前台。可自动治疗生命值较低的队友。"
+      }
+    ]
+  },
+  {
+    "name": "克拉拉",
+    "cost": 5,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "星间旅人"
+    ],
+    "schools": [
+      "反击"
+    ],
+    "independent": "机心巧匠",
+    "source": "110702",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "改装大师",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "可对史瓦罗进行多种方向的强化改装，每次改装都可以提高自身伤害。组装属于你的史瓦罗吧！"
+      },
+      {
+        "name": "改装大师",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "行动时发射导弹攻击敌方全体，满能量后施放终结技，我方前台受击后反击。可对史瓦罗进行多种方向的强化改装，并提高自身伤害，组装属于你的史瓦罗吧！"
+      }
+    ]
+  },
+  {
+    "name": "托帕&账账",
+    "cost": 1,
+    "position": "common",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "千星商会"
+    ],
+    "schools": [
+      "追击"
+    ],
+    "independent": "",
+    "source": "111202",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "债务追缴",
+        "front_back": "front",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "终结技强化账账，使其攻击相邻目标。【负债证明】使敌人受到的伤害提高。"
+      },
+      {
+        "name": "债务追缴",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "行动时施放战技攻击敌人与相邻目标。战斗开始时召唤账账，账账行动时额外发动追加攻击。【负债证明】使敌人受到的伤害提高。"
+      }
+    ]
+  },
+  {
+    "name": "罗刹",
+    "cost": 3,
+    "position": "common",
+    "category_tags": [
+      "治疗",
+      "辅助"
+    ],
+    "factions": [
+      "星间旅人"
+    ],
+    "schools": [
+      "治疗"
+    ],
+    "independent": "",
+    "source": "120302",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "白花不凋",
+        "front_back": "front",
+        "category_tags": [
+          "治疗",
+          "辅助"
+        ],
+        "desc": "可多次自动治疗低血量队友。天赋的结界展开后永久存在，并额外让我方小队造成的伤害提高。"
+      },
+      {
+        "name": "白花不凋",
+        "front_back": "back",
+        "category_tags": [
+          "治疗",
+          "辅助"
+        ],
+        "desc": "开启治疗结界，使我方前台攻击后回复生命值。战技治疗前台单体并积攒【白花之芽】，可自动治疗低血量目标。"
+      }
+    ]
+  },
+  {
+    "name": "景元",
+    "cost": 1,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "云上五骁"
+    ],
+    "schools": [
+      "召唤"
+    ],
+    "independent": "",
+    "source": "120402",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "千军一击",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "战技、终结技与我方召唤物行动额外增加【神君】攻击段数。【神君】行动时使景元行动提前。"
+      },
+      {
+        "name": "千军一击",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "【神君】的段数叠加上限和叠加速度提升，且行动时会使景元行动提前。"
+      }
+    ]
+  },
+  {
+    "name": "刃",
+    "cost": 4,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "云上五骁"
+    ],
+    "schools": [
+      "反击"
+    ],
+    "independent": "",
+    "source": "120502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "不死身",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "刃在陷入无法战斗状态时不会扣除行动值，并强化自身、立即回复生命且施放追加攻击。获得治疗或护盾时转为消耗自身生命值。"
+      },
+      {
+        "name": "不死身",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "我方前台受到攻击或消耗生命值后，刃会消耗自身生命值以施放追加攻击。刃行动时施放强化普攻，生命值较低时会强化我方前台且施放终结技。"
+      }
+    ]
+  },
+  {
+    "name": "符玄",
+    "cost": 3,
+    "position": "back",
+    "category_tags": [
+      "治疗",
+      "辅助"
+    ],
+    "factions": [
+      "小小巨人"
+    ],
+    "schools": [
+      "反击",
+      "守护"
+    ],
+    "independent": "",
+    "source": "120802",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "穷观妙算",
+        "front_back": "back",
+        "category_tags": [
+          "治疗",
+          "辅助"
+        ],
+        "desc": "前台角色分摊受到的伤害，并使我方小队获得增益。满能量时施放终结技攻击敌人并获得充能，以自动治疗生命值较低的队友。提高护盾强度可恢复更多能量。"
+      }
+    ]
+  },
+  {
+    "name": "桂乃芬",
+    "cost": 1,
+    "position": "common",
+    "category_tags": [
+      "辅助",
+      "输出"
+    ],
+    "factions": [
+      "仙舟舰队"
+    ],
+    "schools": [
+      "持续伤害"
+    ],
+    "independent": "",
+    "source": "121002",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "满堂彩",
+        "front_back": "front",
+        "category_tags": [
+          "辅助",
+          "输出"
+        ],
+        "desc": "战技对目标及相邻敌人造成多段伤害；攻击后有概率施加可叠加的灼烧，并提高小队攻击力。"
+      },
+      {
+        "name": "满堂彩",
+        "front_back": "back",
+        "category_tags": [
+          "辅助",
+          "输出"
+        ],
+        "desc": "行动时施放战技，战技额外造成多段伤害。攻击后使敌人陷入可叠加的灼烧，并提高我方小队攻击力。"
+      }
+    ]
+  },
+  {
+    "name": "白露",
+    "cost": 2,
+    "position": "back",
+    "category_tags": [
+      "治疗"
+    ],
+    "factions": [
+      "云上五骁"
+    ],
+    "schools": [
+      "连击",
+      "治疗"
+    ],
+    "independent": "",
+    "source": "121102",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "生生不息",
+        "front_back": "back",
+        "category_tags": [
+          "治疗"
+        ],
+        "desc": "行动时治疗我方前台，进入战斗后为前台附加【生息】，使其受到攻击后回复生命。可有限次治疗受到致命伤害的队友。"
+      }
+    ]
+  },
+  {
+    "name": "镜流",
+    "cost": 3,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "云上五骁"
+    ],
+    "schools": [
+      "连击"
+    ],
+    "independent": "",
+    "source": "121202",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "冷月剑仙",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "强化战技有概率消耗全部充能造成额外伤害。随后重新【转魄】并恢复充能，且使我方小队伤害提高。"
+      },
+      {
+        "name": "冷月剑仙",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "行动时施放强化战技，有概率消耗全部充能造成额外伤害。随后重新【转魄】并恢复充能，且使我方小队伤害提高。"
+      }
+    ]
+  },
+  {
+    "name": "丹恒·饮月",
+    "cost": 5,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "开拓银轨",
+      "云上五骁"
+    ],
+    "schools": [],
+    "independent": "双龙吟",
+    "source": "121302",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "龙生百相",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "可在【召唤】、【连击】、【治疗】或【反击】中选择1个羁绊加入，并获得独特的角色赋能。战技可以无上限消耗战技点进行强化。"
+      }
+    ]
+  },
+  {
+    "name": "雪衣",
+    "cost": 5,
+    "position": "front",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "仙舟舰队"
+    ],
+    "schools": [
+      "击破"
+    ],
+    "independent": "",
+    "source": "121402",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "镣铐贯身",
+        "front_back": "front",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "终结技可锁定倒计时与敌人的主动行动。我方小队攻击未削减韧性时也可充能雪衣的追击，并在成功削减时额外充能，追击造成更多段伤害。"
+      }
+    ]
+  },
+  {
+    "name": "寒鸦",
+    "cost": 4,
+    "position": "back",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "仙舟舰队"
+    ],
+    "schools": [
+      "连击"
+    ],
+    "independent": "",
+    "source": "121502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "业报判罚",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "战技使敌人易伤，且在被攻击后额外受到伤害。终结技使目标获得【连击率】，并使我方小队速度与攻击力提高。"
+      }
+    ]
+  },
+  {
+    "name": "藿藿",
+    "cost": 4,
+    "position": "back",
+    "category_tags": [
+      "治疗",
+      "辅助"
+    ],
+    "factions": [
+      "小小巨人"
+    ],
+    "schools": [
+      "能量",
+      "治疗"
+    ],
+    "independent": "",
+    "source": "121702",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "镇灵贴",
+        "front_back": "back",
+        "category_tags": [
+          "治疗",
+          "辅助"
+        ],
+        "desc": "行动时对敌人施放战技，使其造成的伤害降低，且在被攻击后额外受到真实伤害。施放终结技可为小队恢复能量，并积攒充能以自动治疗低生命值队友。"
+      }
+    ]
+  },
+  {
+    "name": "椒丘",
+    "cost": 3,
+    "position": "front",
+    "category_tags": [
+      "辅助",
+      "输出"
+    ],
+    "factions": [
+      "仙舟舰队"
+    ],
+    "schools": [
+      "持续伤害"
+    ],
+    "independent": "",
+    "source": "121802",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "狐人策士",
+        "front_back": "front",
+        "category_tags": [
+          "辅助",
+          "输出"
+        ],
+        "desc": "持有【烬煨】的敌人受到的持续伤害提高。结界持续期间，敌人回合开始时有概率额外触发持续伤害。"
+      }
+    ]
+  },
+  {
+    "name": "飞霄",
+    "cost": 3,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "仙舟舰队"
+    ],
+    "schools": [
+      "追击"
+    ],
+    "independent": "",
+    "source": "122002",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "百战天击",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "提升自身星级或施放终结技后，可永久提升自身的【勋阶】以进化终结技。后台攻击也提供【飞黄】。"
+      }
+    ]
+  },
+  {
+    "name": "云璃",
+    "cost": 2,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "仙舟舰队"
+    ],
+    "schools": [
+      "反击"
+    ],
+    "independent": "",
+    "source": "122102",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "朱明工匠",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "携带装备会使云璃变强，追加攻击造成额外的伤害。反击的伤害倍率提高。"
+      },
+      {
+        "name": "朱明工匠",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "我方队员携带装备时会造成更多伤害。我方攻击或受到攻击后为云璃恢复能量，终结技攻击敌人后获得充能以发动反击。"
+      }
+    ]
+  },
+  {
+    "name": "灵砂",
+    "cost": 1,
+    "position": "common",
+    "category_tags": [
+      "治疗",
+      "辅助"
+    ],
+    "factions": [
+      "仙舟舰队"
+    ],
+    "schools": [
+      "群攻",
+      "治疗"
+    ],
+    "independent": "",
+    "source": "122202",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "浮元解厄，丹火扶伤",
+        "front_back": "front",
+        "category_tags": [
+          "治疗",
+          "辅助"
+        ],
+        "desc": "进入战斗时召唤【浮元】，其可自动治疗生命值较低的队员。终结技使敌人陷入易伤。"
+      },
+      {
+        "name": "浮元解厄，丹火扶伤",
+        "front_back": "back",
+        "category_tags": [
+          "治疗",
+          "辅助"
+        ],
+        "desc": "进入战斗时召唤【浮元】，其可自动治疗生命值较低的队员。灵砂行动时攻击敌人并使【浮元】行动提前，终结技使敌人陷入易伤。"
+      }
+    ]
+  },
+  {
+    "name": "三月七",
+    "cost": 1,
+    "position": "back",
+    "category_tags": [
+      "辅助",
+      "输出"
+    ],
+    "factions": [
+      "开拓银轨"
+    ],
+    "schools": [
+      "追击"
+    ],
+    "independent": "",
+    "source": "122402",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "拜师学艺",
+        "front_back": "back",
+        "category_tags": [
+          "辅助",
+          "输出"
+        ],
+        "desc": "行动时施放强化普攻。进入战斗后使前台单体成为【师父】，基于三月七的后台强度为其提供增益。战斗后基于【师父】前台强度永久强化自身。"
+      }
+    ]
+  },
+  {
+    "name": "忘归人",
+    "cost": 1,
+    "position": "common",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "星间旅人"
+    ],
+    "schools": [
+      "击破"
+    ],
+    "independent": "",
+    "source": "122502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "衔书布火",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "敌人受到的击破伤害提高，陷入弱点击破状态后更容易被击破。"
+      },
+      {
+        "name": "衔书布火",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "使我方小队获得无视弱点属性削韧，敌人陷入弱点击破状态后更容易被击破。行动时施放强化普攻攻击敌人。"
+      }
+    ]
+  },
+  {
+    "name": "砂金",
+    "cost": 4,
+    "position": "common",
+    "category_tags": [
+      "护盾",
+      "输出"
+    ],
+    "factions": [
+      "星间旅人"
+    ],
+    "schools": [
+      "追击",
+      "守护"
+    ],
+    "independent": "",
+    "source": "130402",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "囚徒博弈",
+        "front_back": "front",
+        "category_tags": [
+          "护盾",
+          "输出"
+        ],
+        "desc": "获得可攻击敌方全体的新追击，施放追加攻击或终结技可为该技能充能，砂金的幸运一击率越高充能越快。提供更多护盾并提高全队幸运一击率。"
+      },
+      {
+        "name": "囚徒博弈",
+        "front_back": "back",
+        "category_tags": [
+          "护盾",
+          "输出"
+        ],
+        "desc": "获得可攻击敌方全体的新追击，施放追加攻击或终结技可为该技能充能，砂金的幸运一击率越高充能越快。提高全队幸运一击率且在行动时提供护盾。"
+      }
+    ]
+  },
+  {
+    "name": "花火",
+    "cost": 2,
+    "position": "front",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "小小巨人",
+      "梦境交织"
+    ],
+    "schools": [
+      "欢愉"
+    ],
+    "independent": "",
+    "source": "130602",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "假面戏法",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "终结技额外使敌人受到的伤害提高，场上存在【阿哈时刻】时，还会额外获得笑点。"
+      }
+    ]
+  },
+  {
+    "name": "黑天鹅",
+    "cost": 1,
+    "position": "back",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "梦境交织"
+    ],
+    "schools": [
+      "持续伤害"
+    ],
+    "independent": "",
+    "source": "130702",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "奥迹涌现",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "行动时施放战技降低敌人防御，并可积攒充能以对敌人发动追加攻击，大幅提高【奥迹】层数。"
+      }
+    ]
+  },
+  {
+    "name": "黄泉",
+    "cost": 4,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "梦境交织"
+    ],
+    "schools": [
+      "群攻"
+    ],
+    "independent": "",
+    "source": "130802",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "归于虚无",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "黄泉施放终结技时，每次攻击都有概率直接消灭目标。在升星时，获得更多的基础前台强度。"
+      }
+    ]
+  },
+  {
+    "name": "知更鸟",
+    "cost": 2,
+    "position": "front",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "少女乐队"
+    ],
+    "schools": [
+      "追击"
+    ],
+    "independent": "",
+    "source": "130902",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "协乐合颂",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "知更鸟终结技持续期间，我方攻击后可使其恢复能量，能量达到上限后还可加速【协奏】倒计时。"
+      }
+    ]
+  },
+  {
+    "name": "流萤",
+    "cost": 2,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "星核猎手"
+    ],
+    "schools": [
+      "击破"
+    ],
+    "independent": "",
+    "source": "131002",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "飞萤扑火，向死而生",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "流萤的速度越高，基础削韧值越高。进战后永远处于「完全燃烧」状态，获得可攻击所有敌人的新终结技。"
+      }
+    ]
+  },
+  {
+    "name": "星期日",
+    "cost": 2,
+    "position": "common",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "幻月游戏",
+      "开拓银轨"
+    ],
+    "schools": [
+      "连击"
+    ],
+    "independent": "",
+    "source": "131302",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "福泽恩赐",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "【蒙福者】的速度提高，同时我方小队暴击伤害提高。"
+      },
+      {
+        "name": "福泽恩赐",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "行动时，使前台单体立即行动。可为前台单体恢复能量，使其成为【蒙福者】。【蒙福者】的速度提高，同时我方小队暴击伤害提高。"
+      }
+    ]
+  },
+  {
+    "name": "翡翠",
+    "cost": 5,
+    "position": "back",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "千星商会"
+    ],
+    "schools": [
+      "群攻"
+    ],
+    "independent": "黑市主理人",
+    "source": "131402",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "货币战争",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "使前台成为【收债人】，攻击后为翡翠积攒充能以发动攻击。翡翠行动时攻击敌人，施放终结技可攻击全体敌人并强化追加攻击。"
+      }
+    ]
+  },
+  {
+    "name": "波提欧",
+    "cost": 1,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "星间旅人"
+    ],
+    "schools": [
+      "击破"
+    ],
+    "independent": "",
+    "source": "131502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "领先优势",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "【优势口袋】层数可跨战斗永久继承，可叠加上限大幅提高。且每层都会额外使我方小队击破特攻提高。"
+      }
+    ]
+  },
+  {
+    "name": "乱破",
+    "cost": 3,
+    "position": "back",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "少女乐队"
+    ],
+    "schools": [
+      "击破"
+    ],
+    "independent": "",
+    "source": "131702",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "缭乱忍法",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "永远处于【结印】状态，行动时发动无视弱点削减韧性的强化普攻。敌人每次被击破后，都会强化乱破的下次攻击并使其速度提高。"
+      }
+    ]
+  },
+  {
+    "name": "大丽花",
+    "cost": 3,
+    "position": "common",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "梦境交织"
+    ],
+    "schools": [
+      "击破"
+    ],
+    "independent": "",
+    "source": "132102",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "舞！舞！舞！",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "使我方小队角色全部成为【共舞者】，并使全队根据【共舞者】总星级提高全属性抗性穿透。"
+      },
+      {
+        "name": "舞！舞！舞！",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "敌人未处于弱点击破状态也可受到超击破伤害。我方小队角色全部成为【共舞者】，【共舞者】击破特攻提高，削韧时可造成超击破伤害。我方小队根据【共舞者】总星级提高全属性抗性穿透。"
+      }
+    ]
+  },
+  {
+    "name": "大黑塔",
+    "cost": 2,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "星间旅人"
+    ],
+    "schools": [
+      "群攻"
+    ],
+    "independent": "",
+    "source": "140102",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "宇宙的终极答案",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "提高【解读】的初始层数与上限，且使敌人额外陷入易伤。层数越高，强化战技伤害与敌人受到的伤害越高。"
+      }
+    ]
+  },
+  {
+    "name": "阿格莱雅",
+    "cost": 5,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "奇兽花园"
+    ],
+    "schools": [
+      "连击"
+    ],
+    "independent": "",
+    "source": "140202",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "于剑锋盛开的金玫",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "【至高之姿】状态下，阿格莱雅和队友行动会为其累积【剑锋】以升级剑刃，在连携攻击后造成更多的额外真实伤害。"
+      }
+    ]
+  },
+  {
+    "name": "缇宝",
+    "cost": 4,
+    "position": "common",
+    "category_tags": [
+      "辅助",
+      "输出"
+    ],
+    "factions": [
+      "小小巨人"
+    ],
+    "schools": [
+      "追击"
+    ],
+    "independent": "",
+    "source": "140302",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "缇宝的火箭仓库",
+        "front_back": "front",
+        "category_tags": [
+          "辅助",
+          "输出"
+        ],
+        "desc": "我方小队攻击后，缇宝的追加攻击可以发射更多火箭。战技可使我方小队幸运一击伤害提高。"
+      },
+      {
+        "name": "缇宝的火箭仓库",
+        "front_back": "back",
+        "category_tags": [
+          "辅助",
+          "输出"
+        ],
+        "desc": "我方前台攻击后为缇宝恢复能量，满能量时施放终结技攻击敌人。缇宝的追加攻击可以发射更多火箭，战技可使我方小队幸运一击伤害提高。"
+      }
+    ]
+  },
+  {
+    "name": "万敌",
+    "cost": 2,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "奇兽花园",
+      "黄金大饭店"
+    ],
+    "schools": [
+      "反击"
+    ],
+    "independent": "",
+    "source": "140402",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "浴血狂狮",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "伤害增幅随星级大幅提高。施放【弑神登神】时临时获得生命增幅，生命上限越高受击充能越快。"
+      },
+      {
+        "name": "浴血狂狮",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "行动时施放战技攻击并积攒充能以施放【弑神登神】。施放【弑神登神】时临时获得生命增幅。我方前台回复生命时万敌也回复生命。提高星级可为自身和队友提供更多伤害增幅。"
+      }
+    ]
+  },
+  {
+    "name": "那刻夏",
+    "cost": 1,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "奇兽花园"
+    ],
+    "schools": [
+      "连击"
+    ],
+    "independent": "",
+    "source": "140502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "大表演家",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "那刻夏施放战技可永久积攒【魔术技巧】，使后续战技额外造成随机属性附加伤害。"
+      }
+    ]
+  },
+  {
+    "name": "赛飞儿",
+    "cost": 3,
+    "position": "back",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "奇兽花园"
+    ],
+    "schools": [
+      "群攻"
+    ],
+    "independent": "",
+    "source": "140602",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "诡计神速",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "可施放战技和终结技对敌方全体造成伤害。拥有特殊装备【翻飞之币】，在敌人被消灭时累积充能，以提高天赋记录值积攒倍率，并在首领节点前提供金币。"
+      }
+    ]
+  },
+  {
+    "name": "遐蝶",
+    "cost": 3,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "黄金大饭店"
+    ],
+    "schools": [
+      "召唤"
+    ],
+    "independent": "",
+    "source": "140702",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "死龙新蕊",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "死龙溢出的生命值会在自身消失后转化为遐蝶的【新蕊】，战技可造成更多伤害。"
+      },
+      {
+        "name": "死龙新蕊",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "遐蝶行动时施放战技攻击敌人，消耗前台生命并累积【新蕊】，充满时死龙将攻击全体敌人，并使其受到的伤害提高。"
+      }
+    ]
+  },
+  {
+    "name": "白厄",
+    "cost": 5,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "黄金大饭店"
+    ],
+    "schools": [],
+    "independent": "盗火行者",
+    "source": "140802",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "盗火行者",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "备战阶段可将角色拖动给白厄以转化为【薪火】，提高白厄的伤害增幅与速度增幅。进入战斗时将我方前台临时转化为【薪火】。"
+      },
+      {
+        "name": "盗火行者",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "备战阶段可将角色拖动给白厄以转化为【薪火】，提高我方小队伤害增幅。战斗中永久变身为卡厄斯兰那，行动时攻击敌人。我方小队幸运一击率提高。"
+      }
+    ]
+  },
+  {
+    "name": "风堇",
+    "cost": 4,
+    "position": "common",
+    "category_tags": [
+      "治疗",
+      "输出"
+    ],
+    "factions": [
+      "奇兽花园"
+    ],
+    "schools": [
+      "召唤",
+      "治疗"
+    ],
+    "independent": "",
+    "source": "140902",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "放晴吧！天空",
+        "front_back": "front",
+        "category_tags": [
+          "治疗",
+          "输出"
+        ],
+        "desc": "可在我方前台生命值较低时自动进行治疗，施放终结技可恢复次数。使我方小队速度增幅提高。"
+      },
+      {
+        "name": "放晴吧！天空",
+        "front_back": "back",
+        "category_tags": [
+          "治疗",
+          "输出"
+        ],
+        "desc": "行动时施放战技治疗前台。可在我方前台生命值较低时自动对其进行治疗，满能量时施放终结技并恢复自动治疗次数。使我方小队速度增幅提高。"
+      }
+    ]
+  },
+  {
+    "name": "海瑟音",
+    "cost": 2,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "奇兽花园"
+    ],
+    "schools": [
+      "持续伤害"
+    ],
+    "independent": "",
+    "source": "141002",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "盛宴无终",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "施放终结技后，结界的物理持续伤害效果倍率永久提高。每次触发该物理伤害效果时，都会恢复能量。"
+      },
+      {
+        "name": "盛宴无终",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "行动时施放战技攻击敌人。可施放终结技结算持续伤害并开启结界，每次施放后结界的物理持续伤害效果倍率永久提高，并在触发时恢复能量。"
+      }
+    ]
+  },
+  {
+    "name": "刻律德菈",
+    "cost": 1,
+    "position": "back",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "小小巨人"
+    ],
+    "schools": [
+      "连击"
+    ],
+    "independent": "",
+    "source": "141202",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "王命即法",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "可复制角色战技并额外施放，并使其攻击后造成额外伤害。可复制【连击】羁绊内原有角色的普攻。"
+      }
+    ]
+  },
+  {
+    "name": "长夜月",
+    "cost": 1,
+    "position": "common",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "奇兽花园",
+      "梦境交织"
+    ],
+    "schools": [
+      "召唤"
+    ],
+    "independent": "",
+    "source": "141302",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "忆海长夜",
+        "front_back": "front",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "处于【至暗之谜】状态时，使敌方全体受到更多伤害。"
+      },
+      {
+        "name": "忆海长夜",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "召唤忆灵使其行动时攻击敌人，并消耗生命治疗我方前台。行动多次后立即强化攻击全体敌人，并使其受到的伤害提高。"
+      }
+    ]
+  },
+  {
+    "name": "丹恒·腾荒",
+    "cost": 5,
+    "position": "back",
+    "category_tags": [
+      "护盾"
+    ],
+    "factions": [],
+    "schools": [],
+    "independent": "双龙吟",
+    "source": "141402",
+    "is_expert": false,
+    "is_hide": true,
+    "skills": [
+      {
+        "name": "此身为舟",
+        "front_back": "back",
+        "category_tags": [
+          "护盾"
+        ],
+        "desc": "为丹恒•饮月提供自身所穿戴装备的效果。使队友获得【龙灵】，攻击力提高并为所有前台提供护盾，【龙灵】行动时提供护盾并攻击全体敌人。"
+      }
+    ]
+  },
+  {
+    "name": "昔涟",
+    "cost": 4,
+    "position": "front",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "黄金大饭店"
+    ],
+    "schools": [
+      "召唤"
+    ],
+    "independent": "",
+    "source": "141502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "誓约诗篇",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "结界使我方后台也能造成真实伤害，终结技可激活我方后台终结技。波次开始时，额外对敌方全体造成真实伤害。"
+      }
+    ]
+  },
+  {
+    "name": "火花",
+    "cost": 1,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "幻月游戏",
+      "少女乐队"
+    ],
+    "schools": [
+      "欢愉"
+    ],
+    "independent": "",
+    "source": "150102",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "明星效应",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "施放普攻时获得【阿哈】的属性加成，并基于自身的星级额外获得笑点。"
+      },
+      {
+        "name": "明星效应",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "行动时施放强化普攻，且基于自身的星级额外获得笑点。普攻获得【阿哈】的属性加成，并在普攻后获得战技点。"
+      }
+    ]
+  },
+  {
+    "name": "爻光",
+    "cost": 3,
+    "position": "back",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "千星商会"
+    ],
+    "schools": [
+      "欢愉"
+    ],
+    "independent": "",
+    "source": "150202",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "上上签",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "我方小队攻击后会对敌方全体造成多次附加伤害。行动时攻击敌人。满能量后施放终结技并额外获得笑点。"
+      }
+    ]
+  },
+  {
+    "name": "真珠",
+    "cost": 1,
+    "position": "back",
+    "category_tags": [
+      "治疗",
+      "辅助"
+    ],
+    "factions": [
+      "幻月游戏",
+      "千星商会"
+    ],
+    "schools": [
+      "守护"
+    ],
+    "independent": "",
+    "source": "150302",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "妙笔护佑",
+        "front_back": "back",
+        "category_tags": [
+          "治疗",
+          "辅助"
+        ],
+        "desc": "可使用【好活当赏】抵御伤害，行动时施放强化普攻攻击敌人并治疗我方前台，满能量时施放终结技获得【好活当赏】并让目标行动提前。"
+      }
+    ]
+  },
+  {
+    "name": "不死途",
+    "cost": 5,
+    "position": "back",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "幻月游戏"
+    ],
+    "schools": [
+      "追击"
+    ],
+    "independent": "巡海游侠",
+    "source": "150402",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "嘘…",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "终结技可攻击敌方全体，不死途的强化追击将造成更多段伤害并攻击敌方全体。可将我方前台任命为巡海游侠，基于双方星级互相强化。"
+      }
+    ]
+  },
+  {
+    "name": "绯英",
+    "cost": 2,
+    "position": "common",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "幻月游戏"
+    ],
+    "schools": [
+      "能量"
+    ],
+    "independent": "",
+    "source": "150502",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "幻月仲裁者",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "绯英会基于【幻月游戏】的规则，获得不同的增益。施放终结技时永久提高伤害增幅。"
+      },
+      {
+        "name": "幻月仲裁者",
+        "front_back": "back",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "绯英会基于【幻月游戏】的规则，获得不同的增益。在我方获得【好活当赏】时，获得【好活当赏】和能量，施放终结技时永久提高伤害增幅。"
+      }
+    ]
+  },
+  {
+    "name": "银狼LV.999",
+    "cost": 3,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "幻月游戏",
+      "星核猎手"
+    ],
+    "schools": [
+      "欢愉"
+    ],
+    "independent": "",
+    "source": "150602",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "！？头号玩家？！",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "【隐藏分】档位上限提高1阶。额外回合内施放的强化普攻不消耗次数，普攻获得【阿哈】的属性加成。首次上阵和升星时，可打开控制台（？）以强化自身。"
+      }
+    ]
+  },
+  {
+    "name": "千冶·刃",
+    "cost": 4,
+    "position": "common",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "幻月游戏",
+      "星核猎手"
+    ],
+    "schools": [
+      "群攻"
+    ],
+    "independent": "",
+    "source": "150702",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "我身即刃",
+        "front_back": "front",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "根据我方装备数量，使装备最多的队员伤害提高，且攻击后造成附加伤害。"
+      },
+      {
+        "name": "我身即刃",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "行动时攻击敌方全体。进入战斗时展开结界削弱敌方并增益我方，小队攻击可使千冶•刃额外施放战技。根据我方装备数量，强化装备最多的队员。"
+      }
+    ]
+  },
+  {
+    "name": "姬子·启行",
+    "cost": 4,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "开拓银轨"
+    ],
+    "schools": [
+      "能量"
+    ],
+    "independent": "",
+    "source": "151002",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "星旅启明",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "队友施放助战技后，姬子•启行终结技段数提高，同时获得两类【同行协议】下的多种增益，在队友施放终结技后额外发动助战技。后台角色也可施放助战技。"
+      }
+    ]
+  },
+  {
+    "name": "星神★阿哈",
+    "cost": 4,
+    "position": "front",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [],
+    "schools": [
+      "欢愉"
+    ],
+    "independent": "幻乐之主",
+    "source": "151112",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "幻乐之主",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "积攒【幻月之力】，成为星神！星神★阿哈持有的【欢愉万相】也会使我方后台「欢愉」命途升格，随着费用提高，其欢愉技可造成更多伤害且战技可提供更多增益。"
+      }
+    ]
+  },
+  {
+    "name": "星神★阿哈",
+    "cost": 5,
+    "position": "front",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [],
+    "schools": [
+      "欢愉"
+    ],
+    "independent": "幻乐之主",
+    "source": "151122",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "幻乐之主",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "积攒【幻月之力】，成为星神！星神★阿哈持有的【欢愉万相】也会使我方后台「欢愉」命途升格，随着费用提高，其欢愉技可造成更多伤害且战技可提供更多增益。"
+      }
+    ]
+  },
+  {
+    "name": "星神★阿哈",
+    "cost": 7,
+    "position": "front",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [],
+    "schools": [
+      "欢愉"
+    ],
+    "independent": "幻乐之主",
+    "source": "151132",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "幻乐之主",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "积攒【幻月之力】，成为星神！星神★阿哈持有的【欢愉万相】也会使我方后台「欢愉」命途升格，随着费用提高，其欢愉技可造成更多伤害且战技可提供更多增益。"
+      }
+    ]
+  },
+  {
+    "name": "知更鸟·晴歌",
+    "cost": 2,
+    "position": "common",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "千星商会"
+    ],
+    "schools": [
+      "召唤",
+      "能量"
+    ],
+    "independent": "",
+    "source": "151202",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "盛夏音浪",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "我方小队成员越多，全队暴击伤害越高。"
+      },
+      {
+        "name": "盛夏音浪",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "召唤忆灵攻击敌人，在满能量时施放终结技使目标行动提前且恢复能量。当「晴空乐手」全员登台后进入【Fever】状态，并为我方提供多种增益。"
+      }
+    ]
+  },
+  {
+    "name": "砂金·戏浪",
+    "cost": 4,
+    "position": "front",
+    "category_tags": [
+      "输出"
+    ],
+    "factions": [
+      "千星商会"
+    ],
+    "schools": [
+      "欢愉"
+    ],
+    "independent": "",
+    "source": "151302",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "夏日饮酌",
+        "front_back": "front",
+        "category_tags": [
+          "输出"
+        ],
+        "desc": "进入战斗时畅饮苏乐达！临时使1名费用低于自身的角色星级提高1星。砂金•戏浪将同时获得行迹中的多个效果。"
+      }
+    ]
+  },
+  {
+    "name": "帕姆王",
+    "cost": 5,
+    "position": "back",
+    "category_tags": [
+      "输出",
+      "辅助"
+    ],
+    "factions": [
+      "开拓银轨"
+    ],
+    "schools": [],
+    "independent": "",
+    "source": "604202",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "帕！",
+        "front_back": "back",
+        "category_tags": [
+          "输出",
+          "辅助"
+        ],
+        "desc": "行动时攻击敌方全体并使其受到的伤害提高。能量满时施放终结技攻击敌人，并基于我方小队造成过的伤害额外造成真实伤害。"
+      }
+    ]
+  },
+  {
+    "name": "开拓者",
+    "cost": 3,
+    "position": "common",
+    "category_tags": [
+      "辅助"
+    ],
+    "factions": [
+      "开拓银轨",
+      "星核猎手"
+    ],
+    "schools": [
+      "能量"
+    ],
+    "independent": "",
+    "source": "800902",
+    "is_expert": false,
+    "is_hide": false,
+    "skills": [
+      {
+        "name": "人气主播",
+        "front_back": "front",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "使终结技目标成为【人气主播】，其施放终结技后可立即免费再施放1次，若无法施放则获得1个额外回合。「欢愉」命途队员欢愉度提高，其余队员伤害提高。"
+      },
+      {
+        "name": "人气主播",
+        "front_back": "back",
+        "category_tags": [
+          "辅助"
+        ],
+        "desc": "可施放战技攻击敌人，并使终结技目标在施放终结技后可立即免费再施放1次，若无法施放则获得1个额外回合。「欢愉」命途队员欢愉度提高，其余队员伤害提高。"
+      }
+    ]
+  }
+]

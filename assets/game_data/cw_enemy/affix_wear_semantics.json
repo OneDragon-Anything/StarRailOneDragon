@@ -1,0 +1,19 @@
+{
+  "软弱无力": {
+    "name": "软弱无力",
+    "wear_predicate": [
+      "min_worn_per_char",
+      3
+    ],
+    "penalty_side": "output",
+    "penalty_value": 0.8,
+    "prose_ref": "软弱无力"
+  },
+  "额外打击": {
+    "name": "额外打击",
+    "wear_predicate": null,
+    "penalty_side": "damage_taken",
+    "penalty_value": 0.08,
+    "prose_ref": "额外打击"
+  }
+}

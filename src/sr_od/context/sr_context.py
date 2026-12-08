@@ -66,6 +66,7 @@ if TYPE_CHECKING:
         CurrencyWarMatch,
     )
     from sr_od.services.character.character_service import CharacterService
+    from sr_od.services.currency_war.currency_war_service import CurrencyWarService
     from sr_od.services.light_cone.light_cone_service import LightConeService
     from sr_od.services.material.material_service import MaterialService
     from sr_od.services.relic.relic_service import RelicService
@@ -305,6 +306,15 @@ class SrContext(OneDragonContext):
         """
         from sr_od.services.material.material_service import MaterialService
         return MaterialService()
+
+    @cached_property
+    def currency_war_service(self) -> 'CurrencyWarService':
+        """货币战争域 service：assets/game_data/cw_* 下全部表数据的读取与查询（角色/装备/羁绊/投资/道具/敌情/plaza 语料）。
+        与实例配置无关，不进 ``reload_instance_config()`` 重置；生命周期随 ctx。
+        service 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
+        """
+        from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+        return CurrencyWarService()
 
     def init_by_config(self) -> None:
         """

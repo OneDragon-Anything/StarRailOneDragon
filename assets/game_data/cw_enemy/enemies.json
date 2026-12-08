@@ -1,0 +1,120 @@
+{
+  "boss_nicknames": {
+    "剧目": "造梦兄弟影业",
+    "蕉研组": "造梦互动娱乐",
+    "造梦兄弟": "造梦兄弟影业",
+    "电视机": "造梦互动娱乐",
+    "死龙": "灰手生命科技",
+    "酒杯怪": "造梦兄弟影业",
+    "琥珀王": "铁盾安保集团",
+    "史瓦罗": "深穹智械科技"
+  },
+  "boss_mechanics": {
+    "火线动力机甲": [
+      "aoe",
+      "dot",
+      "heal_cut",
+      "break_bonus"
+    ],
+    "银甲武装公司": [
+      "aoe",
+      "summon"
+    ],
+    "增熵能源集团": [
+      "aoe",
+      "summon",
+      "self_heal",
+      "boss_debuff"
+    ],
+    "智识实验室": [
+      "summon",
+      "control",
+      "break_bonus"
+    ],
+    "金血记忆体联盟": [
+      "shield_break",
+      "summon",
+      "break_bonus",
+      "boss_debuff"
+    ],
+    "虫人兵器": [
+      "aoe",
+      "summon",
+      "crit_resist",
+      "dot",
+      "self_heal",
+      "break_bonus"
+    ],
+    "火花网络传媒": [
+      "control",
+      "summon"
+    ],
+    "钢铁意志集团": [
+      "aoe",
+      "summon",
+      "break_bonus"
+    ],
+    "造梦兄弟影业": [
+      "share_hp",
+      "break_bonus"
+    ],
+    "造梦互动娱乐": [
+      "share_hp",
+      "break_bonus"
+    ],
+    "猎星资本": [
+      "control",
+      "dot"
+    ],
+    "纷争前线军团": [
+      "control",
+      "counter_attack"
+    ],
+    "灰手生命科技": [
+      "control",
+      "boss_debuff",
+      "summon",
+      "dot"
+    ],
+    "凛冬经贸联合体": [
+      "control",
+      "freeze_combo",
+      "summon"
+    ],
+    "铁盾安保集团": [
+      "counter_attack",
+      "summon"
+    ],
+    "深穹智械科技": [
+      "summon",
+      "control"
+    ],
+    "冷锋兵器工业": [
+      "aoe",
+      "control",
+      "freeze_combo"
+    ],
+    "巨鹿生物制药": [
+      "summon",
+      "aoe"
+    ],
+    "深渊育种科技": [],
+    "赤月狩猎集团": [],
+    "金筹博弈资本": [],
+    "不死者联盟": [
+      "aoe",
+      "control",
+      "self_heal"
+    ],
+    "绘师家族产业": [
+      "aoe",
+      "dot",
+      "summon"
+    ]
+  },
+  "boss_mechanic_nicks": {
+    "单体boss": "single_burst",
+    "单体长战": "single_burst",
+    "永久创伤": "heal_cut"
+  }
+}
