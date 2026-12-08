@@ -1,11 +1,12 @@
-"""逐光捡金奖励领取:选关屏礼物盒入口 → 永劫/终局祭礼弹窗一键全领 → 关闭返回。
-交互模型详见 docs/game/screens/末日幻影-祭礼奖励.md:领取形态 = 一键全领,点任一
-「领取」按钮即发放该 tab 全部可领档位;领取后弹「获得物品」覆盖页,点空白处关闭。
-两个 tab(永劫祭礼 = 期次星数累计 / 终局祭礼 = 各难度首通)需分别各领一次。
-「奇珍琳琅」袋子入口打开的是兑换商店,与本 op 无关,勿混淆。
+"""逐光捡金各玩法的期次累计奖励领取:选关屏的奖励入口 → 馈赠弹窗两个页签各领一次 → 关闭返回选关。
+末日幻影的交互模型见 docs/game/screens/末日幻影-祭礼奖励.md:领取形态 = 一键全领,
+点任一「领取」按钮即发放该页签全部可领档位;领取后弹「获得物品」覆盖页,点空白处关闭。
+另外三个玩法的馈赠弹窗与它同位同构,只有页签名不同,按 mode 取一份配置走同一套流程。
+末日幻影选关屏的「奇珍琳琅」袋子入口打开的是兑换商店,与本 op 无关,勿混淆。
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -17,101 +18,152 @@ if TYPE_CHECKING:
 
     from sr_od.context.sr_context import SrContext
 
-_SELECT_SCREEN: str = '末日幻影-选关'
-_GIFT_SCREEN: str = '末日幻影-祭礼奖励'
 
-#: 「领取」点击预算(整个 op 共享):一键全领语义下两 tab 各只需 1 次点击,
+@dataclass(frozen=True)
+class ClaimModeConfig:
+    """一个玩法的领奖配置。select_screen: 选关屏画面名;select_anchors: 选关屏的两个身份锚,
+    都对上才算在选关屏;entry_area: 选关屏上打开馈赠弹窗的入口区域名;gift_screen: 馈赠弹窗
+    画面名;tab_areas: 弹窗两个页签的区域名,左页签在前;tab2_evidence: 切到右页签的到达证据
+    (画面名, 区域名)。
+    """
+
+    select_screen: str
+    select_anchors: tuple[str, str]
+    entry_area: str
+    gift_screen: str
+    tab_areas: tuple[str, str]
+    tab2_evidence: tuple[str, str]
+
+
+_MODE_CONFIGS: dict[str, ClaimModeConfig] = {
+    'apocalyptic_shadow': ClaimModeConfig(
+        select_screen='末日幻影-选关',
+        select_anchors=('标题-末日幻影行', '难度-01'),
+        entry_area='入口-祭礼奖励',
+        gift_screen='末日幻影-祭礼奖励',
+        tab_areas=('tab-永劫祭礼', 'tab-终局祭礼'),
+        tab2_evidence=('末日幻影-祭礼奖励', '列表-终局难度行'),
+    ),
+    'forgotten_hall': ClaimModeConfig(
+        select_screen='逐光捡金',
+        select_anchors=('FH_TITLE', '标题-混沌回忆行'),
+        entry_area='按钮-星芒礼包',
+        gift_screen='忘却之庭-星芒礼包',
+        tab_areas=('tab-印记馈赠', 'tab-回忆馈赠'),
+        tab2_evidence=('忘却之庭-星芒礼包', 'tab-回忆馈赠-选中'),
+    ),
+}
+
+#: 「领取」点击预算(整个 op 共享):一键全领语义下两页签各只需 1 次点击,
 #: 上限 6 仅防「领取按钮反复出现但获得物品页一直不出现」的异常重试死循环。
 _CLAIM_CLICK_LIMIT: int = 6
 
 
+def _tab_label(tab_area: str) -> str:
+    """页签区域名 → 页签的文字标签(去掉前缀 tab- 和后缀 -选中)。"""
+    return tab_area.removeprefix('tab-').removesuffix('-选中')
+
+
 class TlRewardClaimOp(SrOperation):
-    """领取逐光捡金期次奖励(永劫祭礼 + 终局祭礼,一键全领)。
-    起点:末日幻影-选关屏(或已在祭礼弹窗内);终点:选关屏(奖励已领取,
-    回到可继续挑战状态)。
+    """领取逐光捡金某个玩法的期次累计奖励(馈赠弹窗两个页签各领一次)。
+    起点:该玩法的选关屏,或馈赠弹窗已经打开;终点:选关屏(奖励已领,或本来就没有可领的)。
+    不在选关屏也不在弹窗时显式失败,不自行导航。
 
-    入口 = 末日幻影-选关屏左下礼物盒;不在选关屏时显式失败,不自行长途
-    导航(入口链由 GotoTreasuresLightward 负责)。"""
+    :param ctx: 上下文
+    :param mode: 玩法,取 'apocalyptic_shadow'(末日幻影,默认) / 'forgotten_hall'(忘却之庭) /
+        'pure_fiction'(虚构叙事) / 'anomaly_arbitration'(异相仲裁)
+    """
 
-    def __init__(self, ctx: SrContext):
+    def __init__(self, ctx: SrContext, mode: str = 'apocalyptic_shadow'):
+        if mode not in _MODE_CONFIGS:
+            raise ValueError(
+                f"未知的玩法 mode: {mode!r}(可用: {' / '.join(_MODE_CONFIGS)})")
         SrOperation.__init__(self, ctx, op_name='逐光捡金 领取奖励')
+        self._mode: str = mode
+        self._cfg: ClaimModeConfig = _MODE_CONFIGS[mode]
         self._claim_clicks: int = 0  #: 「领取」成功点击计数(预算守卫,见 _CLAIM_CLICK_LIMIT)
 
-    @operation_node(name='进入祭礼弹窗', is_start_node=True, node_max_retry_times=6)
-    def _enter_dialog(self) -> OperationRoundResult:
-        """入口分派:已在弹窗直接接续 / 在选关屏点礼物盒并等弹窗锚出现。"""
+    @operation_node(name='进入馈赠弹窗', is_start_node=True, node_max_retry_times=6)
+    def _enter_gift(self) -> OperationRoundResult:
+        """入口分派:已在弹窗直接接续 / 在选关屏点奖励入口并等左页签出现。"""
         screen = self.last_screenshot
-        if (self.round_by_find_area(screen, _GIFT_SCREEN, 'tab-永劫祭礼').is_success
-                or self.round_by_find_area(screen, _GIFT_SCREEN, 'tab-终局祭礼').is_success):
-            return self.round_success('已在祭礼弹窗', wait=1)
-        if (self.round_by_find_area(screen, _SELECT_SCREEN, '标题-末日幻影行').is_success
-                and self.round_by_find_area(screen, _SELECT_SCREEN, '难度-01').is_success):
+        cfg = self._cfg
+        if (self.round_by_find_area(screen, cfg.gift_screen, cfg.tab_areas[0]).is_success
+                or self.round_by_find_area(screen, cfg.gift_screen, cfg.tab_areas[1]).is_success):
+            return self.round_success('已在馈赠弹窗', wait=1)
+        anchor1, anchor2 = cfg.select_anchors
+        if (self.round_by_find_area(screen, cfg.select_screen, anchor1).is_success
+                and self.round_by_find_area(screen, cfg.select_screen, anchor2).is_success):
             return self.round_by_find_and_click_area(
-                screen, _SELECT_SCREEN, '入口-祭礼奖励',
+                screen, cfg.select_screen, cfg.entry_area,
                 pre_delay=0.5, success_wait=2,
-                until_find_all=[(_GIFT_SCREEN, 'tab-永劫祭礼')],
+                until_find_all=[(cfg.gift_screen, cfg.tab_areas[0])],
             )
-        return self.round_fail('不在末日幻影选关屏(前置:先到逐光捡金选关)')
+        return self.round_fail(
+            f'不在 {self._mode} 的选关屏,也不在它的馈赠弹窗(前置:先到该玩法的选关屏)')
 
-    @node_from(from_name='进入祭礼弹窗')
-    @operation_node(name='领取永劫祭礼', node_max_retry_times=16)
-    def _claim_eternal(self) -> OperationRoundResult:
-        """永劫祭礼(默认 tab)领取循环:关获得物品页 → 点领取 → 无可领推进。"""
-        return self._claim_round('永劫祭礼')
+    @node_from(from_name='进入馈赠弹窗')
+    @operation_node(name='领取第一页签', node_max_retry_times=16)
+    def _claim_tab1(self) -> OperationRoundResult:
+        """左页签(弹窗默认页签)领取循环:关获得物品页 → 点领取 → 无可领推进。"""
+        return self._claim_round(_tab_label(self._cfg.tab_areas[0]))
 
-    @node_from(from_name='领取永劫祭礼')
-    @operation_node(name='切换终局祭礼', node_max_retry_times=6)
-    def _switch_final(self) -> OperationRoundResult:
-        """切到终局祭礼 tab,转移验证 = 终局列表「难度」行锚出现。
-        不用 tab 文字验证:两 tab 文字同屏恒在,OCR 分不出选中态;
-        「难度」为 UI 固定词(期名随期轮换),永劫列表行无「难度」字样,跨期稳定不误命中。"""
+    @node_from(from_name='领取第一页签')
+    @operation_node(name='切换第二页签', node_max_retry_times=6)
+    def _switch_tab2(self) -> OperationRoundResult:
+        """切到右页签,转移验证 = 配置里的到达证据。
+        末日幻影用列表里的「难度」行当证据(两页签文字同屏恒在,OCR 分不出选中态);
+        其余玩法用右页签的选中态(只认近白色像素)。"""
         screen = self.last_screenshot
-        if self.round_by_find_area(screen, _GIFT_SCREEN, '列表-终局难度行').is_success:
-            return self.round_success('已在终局祭礼', wait=1)
+        evidence_screen, evidence_area = self._cfg.tab2_evidence
+        if self.round_by_find_area(screen, evidence_screen, evidence_area).is_success:
+            return self.round_success('已在右页签', wait=1)
         return self.round_by_find_and_click_area(
-            screen, _GIFT_SCREEN, 'tab-终局祭礼',
+            screen, self._cfg.gift_screen, self._cfg.tab_areas[1],
             pre_delay=0.5, success_wait=2,
-            until_find_all=[(_GIFT_SCREEN, '列表-终局难度行')],
+            until_find_all=[(evidence_screen, evidence_area)],
         )
 
-    @node_from(from_name='切换终局祭礼')
-    @operation_node(name='领取终局祭礼', node_max_retry_times=16)
-    def _claim_final(self) -> OperationRoundResult:
-        """终局祭礼领取循环,逻辑同永劫(列表内容不同,领取/关闭交互一致)。"""
-        return self._claim_round('终局祭礼')
+    @node_from(from_name='切换第二页签')
+    @operation_node(name='领取第二页签', node_max_retry_times=16)
+    def _claim_tab2(self) -> OperationRoundResult:
+        """右页签领取循环,逻辑同左页签(列表内容不同,领取/关闭交互一致)。"""
+        return self._claim_round(_tab_label(self._cfg.tab_areas[1]))
 
-    @node_from(from_name='领取终局祭礼')
+    @node_from(from_name='领取第二页签')
     @operation_node(name='关闭返回选关', node_max_retry_times=6)
     def _exit_back(self) -> OperationRoundResult:
         """点关闭X 回选关屏,until 双锚验证真转移(点了 ≠ 关了)。"""
+        anchor1, anchor2 = self._cfg.select_anchors
         return self.round_by_find_and_click_area(
-            self.last_screenshot, _GIFT_SCREEN, '按钮-关闭X',
+            self.last_screenshot, self._cfg.gift_screen, '按钮-关闭X',
             pre_delay=0.5, success_wait=2,
             until_find_all=[
-                (_SELECT_SCREEN, '标题-末日幻影行'),
-                (_SELECT_SCREEN, '难度-01'),
+                (self._cfg.select_screen, anchor1),
+                (self._cfg.select_screen, anchor2),
             ],
         )
 
     def _claim_round(self, tab_label: str) -> OperationRoundResult:
-        """单 tab 领取循环的一轮:覆盖页 → 领取 → 无可领收口。
+        """单页签领取循环的一轮:覆盖页 → 领取 → 无可领收口。
         三分支是同一弹窗的三种状态(获得物品覆盖页/可领列表/无可领),不是三个画面;
         每轮只推进一小步,由 round_wait 重入收敛。"""
         screen = self.last_screenshot
+        gift_screen = self._cfg.gift_screen
         # 获得物品覆盖页判定必须在「领取」之前:覆盖页盖住列表,若 OCR 仍从
         # 暗化背景误读出「领取」,先关覆盖页再领取,避免点在覆盖页上
-        if self.round_by_find_area(screen, _GIFT_SCREEN, '按钮-点击空白处关闭').is_success:
+        if self.round_by_find_area(screen, gift_screen, '按钮-点击空白处关闭').is_success:
             result = self.round_by_find_and_click_area(
-                screen, _GIFT_SCREEN, '按钮-点击空白处关闭',
+                screen, gift_screen, '按钮-点击空白处关闭',
                 pre_delay=0.5, success_wait=1.5,
-                until_not_find_all=[(_GIFT_SCREEN, '按钮-点击空白处关闭')],
+                until_not_find_all=[(gift_screen, '按钮-点击空白处关闭')],
             )
             if result.is_success:
                 return self.round_wait(f'{tab_label} 关闭获得物品页', wait=1)
             return result
         # 领取按钮 y 位置随可领行漂移(列表自动定位到第一个可领行),
         # OCR 在按钮列 rect 内找「领取」并点命中位置,不锁单行坐标
-        claim_area = self.ctx.screen_loader.get_area(_GIFT_SCREEN, '按钮-领取')
+        claim_area = self.ctx.screen_loader.get_area(gift_screen, '按钮-领取')
         result = self.round_by_ocr_and_click(
             screen, '领取', area=claim_area, lcs_percent=0.7,
             pre_delay=0.5, success_wait=2,
@@ -124,7 +176,7 @@ class TlRewardClaimOp(SrOperation):
             # 一键全领:一次点击发放全部可领档;重入本节点处理获得物品页
             # 并复查是否有新可领(正常应无),不直接 success(点了 ≠ 领到了)
             return self.round_wait(f'{tab_label} 已点领取({self._claim_clicks})', wait=2)
-        # ocr_and_click 的失败分两种,语义不同不可合并:「找不到 领取」 = 本 tab
+        # ocr_and_click 的失败分两种,语义不同不可合并:「找不到 领取」 = 本页签
         # 无可领(正常收口);「点击 领取 失败」 = 找到了但点击没生效,重试
         if '找不到' in (result.status or ''):
             return self.round_success(f'{tab_label} 无可领项', wait=1)
