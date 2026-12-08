@@ -1,12 +1,10 @@
 """货币战争静态数据查询 MCP 工具:角色 / 羁绊 / 装备 / 道具 / 投资(策略与环境) /
 主角光环 / 敌方词缀七域注册表的只读查询薄壳。
 
-数据单一真相源 = ``cw_chars``(角色与系统单位)、``cw_chars_bwiki_data``(角色
-BWIKI 数值层)、``cw_traits_data``(羁绊)、
-``cw_equipment_data``(装备)、``cw_item_data``(道具)、``cw_invest_data``(投资
-策略与投资环境)、``cw_spot_lights``(主角光环)、``affix_effects_data``(敌方
-词缀)——本模块零 IO、零状态、无游戏依赖;注册表随版本重跑更新后本族工具自动
-跟上(无复制数据)。
+数据单一真相源 = ``CurrencyWarService``(``src/sr_od/services/currency_war/``;
+角色、角色 BWIKI 数值层、羁绊、装备、道具、投资策略与环境、主角光环、敌方词缀),
+存储 = ``assets/game_data/cw_*/`` JSON——本模块零 IO、零状态、无游戏依赖;
+JSON 随版本重跑更新后本族工具自动跟上(无复制数据)。
 
 与 ``analyze_screen`` 分工:本族查**静态定义**(角色费用与羁绊所属、角色赋能与常规
 技能原文与货币战争逐星数值、羁绊档位效果、装备效果与配方、道具效果与来源);对局动态(商店在售、
@@ -14,7 +12,7 @@ BWIKI 数值层)、``cw_traits_data``(羁绊)、
 他该站哪一排:``skills`` = 「角色赋能」,官方攻略广场 config 的描述镜像(各星级段
 相同只给一份;只讲是干什么的,不含属性数值——属性数值看游戏内角色详情面板);
 ``base_skills`` = 角色在常规玩法里的技能(``cw_char_base_skills`` 对接官方 wiki
-镜像);``bwiki`` = 货币战争里的逐星数值列表(``cw_chars_bwiki_data``,BWIKI 角色页
+镜像);``bwiki`` = 货币战争里的逐星数值列表(``_CW.bwiki_chars``,BWIKI 角色页
 镜像——玩家编辑站,可能滞后于版本;按费用档各一条,多费用角色如星神★阿哈按 4/5/7 费
 各有一块;BWIKI 没填的角色为空列表)。
 角色赋能加在本体技能上,站前台的角色照常用本体技能。本族给到的是决策
@@ -22,13 +20,14 @@ BWIKI 数值层)、``cw_traits_data``(羁绊)、
 
 道具域数据口径:效果原文来自 BWIKI 词条页与「装备一览」页(逐字照抄;官方攻略
 广场 config 无道具说明文本),来源来自官方攻略广场 v4.7 配置——详见
-``cw_item_data`` 模块 docstring。
+``items.json``(运行时视图 ``_CW.items``)。
 
 投资/光环/词缀三域数据口径:投资策略与投资环境、主角光环 = plaza 官方 API
 V4.7 镜像(生成器产物,数字 id 为稳定主键;主角光环里特殊羁绊授予型 5 条的官方
 效果止于冒号,冒号后的效果正文取自社区 wiki 的游戏原文转录,登记在生成器
 ``DESC_SUPPLEMENTS``);敌方词缀 = 游戏原文注册表(运行时 OCR 采集 + 人工从社区
-wiki 转录补全,只增不覆盖,人工可校准)——详见各数据模块 docstring。
+wiki 转录补全,只增不覆盖,人工可校准)——详见 ``assets/game_data/cw_*/``
+对应 JSON(运行时视图 ``_CW``)。
 
 匹配策略(七域一致,按优先级,命中即返回):
 1. 规范名精确(如「瓦尔特」「欢愉」「蓄能帆」「冶金炉」「特战资金」「蚁群效应」
@@ -595,7 +594,7 @@ def lookup_cw_item(
     return CwItemLookupOut(status='not_found', matches=[])
 
 
-# invest 条目种类官方口径(cw_invest_data:PLAZA_AUGMENTS=投资策略 / PLAZA_PORTALS=投资环境)
+# invest 条目种类官方口径(_CW.plaza_augments=投资策略 / _CW.plaza_portals=投资环境)
 _INVEST_KINDS: tuple[str, str] = ('投资策略', '投资环境')
 
 

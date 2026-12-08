@@ -1,5 +1,5 @@
 """货币战争 词缀吃怕表注册表(逐线 × 词缀):``{线名: {词缀注册名: AffixStance}}``。
-词缀键必须用 data/affix_effects_data 的 ``AFFIX_EFFECTS`` 注册名;俗称不入死键,
+词缀键必须用 ``_CW.affix_effects`` 注册名;俗称不入死键,
 见 :data:`AFFIX_ALIASES_PENDING`(俗称→注册名映射待实机采集,采集前不猜键——错键 = 分值静默失效)。
 数据源 = docs/game/currency_war/research/final_comps/ 各篇 counter 节(只收直接记载)。
 """
@@ -208,7 +208,7 @@ LINE_MAINC_ELEMENT: dict[str, str] = {
 }
 
 #: 前后台主力轴(前台/后台/前后台熄火判定):线主C的前台/后排主力性。
-# 判据 = 线主C排位(char_positions 覆盖 > cw_chars position 注册);
+# 判据 = 线主C排位(char_positions 覆盖 > _CW.characters position 注册);
 # 'common' 无实证覆盖 = 前后台灵活/无固定主力面,不入轴(不泛化)。
 FRONT_LINES: frozenset[str] = frozenset({
     '列车同行·反震',   # 姬子·启行 front(@0-1 前排首位,final_jizi_train 站位节;A/B 共享 core/站位)

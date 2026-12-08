@@ -1,5 +1,5 @@
 """货币战争 投资策略 + 投资环境领域模型(meta 层)。
-两层架构:base 事实层 = cw_invest_data.py(gen_plaza_invest.py 从米游社攻略广场官方 API 生成,勿手编);
+两层架构:base 事实层 = invests.json(gen_plaza_invest.py 从米游社攻略广场官方 API 生成,勿手编);
 本文件 = 手维护建模增量 + 合并层(base × overlay → 注册表,overlay 孤儿键 import 即炸);版本更新重跑 skills/sr-od-dev-currency-war/scripts/gen_plaza_invest.py 后看 diff、修 overlay 孤儿键。
 键约定:canon 归一名(半角冒号/逗号、·、拉丁数字),与 OCR 精确匹配层一致;OCR 形变走 resolve_strategy_canonical 的 LCS 兜底。
 """
@@ -140,7 +140,7 @@ class EconomyEffect:
                                           # 展平全序列最末 supply 位,整局一次;载体 =
                                           # cw_node_schedule.final_supply_pos)
     streak_set: int = 0                   # 「使当前连胜数变为N」选卡当场带符号绝对置位
-                                          # (值 = cw_invest_data 效果原文直读)。置位 = 绝对赋值非增益,
+                                          # (值 = _CW.plaza_augments 效果原文直读)。置位 = 绝对赋值非增益,
                                           # 高连胜回落/连败翻转均照字面;0 = 未启用该效果条目
                                           # —— 刷新触发条件金族(每次刷新事件条件触发,非选牌当场)——
     gold_per_refresh_pair: int = 0        # 合并同类项:刷新出 2 同名 +1 金
@@ -2111,7 +2111,7 @@ _validate_env_economy()
 # ===== 环境声明矿注册表(状态副本发放域)=====
 # 与 ENV_ECONOMY(估值域)分域不互斥——增发货币两表同时登记是常态,两侧金额同出卡面(id 103)。
 ENV_ORE_GRANTS: dict[str, tuple[int, ...]] = {
-    # 每位面开局 6/8/12 金晶矿(id 103 原文直读,cw_invest_data PlazaPortal('103'))
+    # 每位面开局 6/8/12 金晶矿(id 103 原文直读,_CW.plaza_portals)
     '增发货币': (6, 8, 12),
 }
 
@@ -2356,7 +2356,7 @@ def _validate_env_gifts() -> None:
         for _spec in _grant.chars_random_immediate:
             _validate_random_char_spec('ENV_GIFTS', _name, _spec)
         # 装备侧三个漂移哨(随机装备类别池空/装备名漂移/'星徽'类别池独立闸),import 期拦截
-        # 运行期池空;类别词口径 = cw_equipment_data v4.7 现役体系:官方 7 类直落 + 派生类
+        # 运行期池空;类别词口径 = _CW.equipments v4.7 现役体系:官方 7 类直落 + 派生类
         # 「简易装备」(官方分类表无「简易」类,派生依据见概念股族模板声明)。
         for _cat in _grant.equips_random_immediate:
             if not equips_by_category(_cat):
@@ -2601,7 +2601,7 @@ _validate_endorse_choice_disclosure()
 # 品质改写当前不计现金分:通道值不随品质单调(银 3.31 > 金 2.42 实测),直接折金会排出「白银>黄金」错序。
 @dataclass(frozen=True)
 class StrategyPoolRewrite:
-    """投资环境的策略池品质改写结构;字段值 = cw_invest_data 效果原文直读,对账 id 见 ENV_POOL_REWRITE 各条注释。
+    """投资环境的策略池品质改写结构;字段值 = _CW.plaza_portals 效果原文直读,对账 id 见 ENV_POOL_REWRITE 各条注释。
     - rewrite_quality: 改写目标品质('棱彩'/'金'/'银'),空 = 非品质全改写型;rewrite_picks: 被改写的取卡序号,坐标系 = 本局投资策略取卡全局序,1 基;取值时机 = 注册表登记期常量,非执行期现读。
     - slot_qualities: offer 三槽品质按位承诺,坐标系 = 投资界面卡槽物理排位,左→右 0..2,与 CwActionRefreshInvestCardsParam.slots 同坐标系;取值时机 = 登记期常量,长度恒 3,跨逐卡刷新保持。
     - extra_pick_refreshes: 取卡刷新次数增量(银·金·彩 +2),live 不经本字段(bot 读屏幕现值);extra_strategy_offer_node/grant_node: 插入位置所在节点,坐标系 = (位面, 轮次) 两元各 1 基,None = 无,grant 与 offer 字段互斥。
@@ -2620,7 +2620,7 @@ class StrategyPoolRewrite:
 
 
 ENV_POOL_REWRITE: dict[str, StrategyPoolRewrite] = {
-    # 效果原文对账 id(cw_invest_data.PLAZA_PORTALS):彩虹 110/黄金 111/白银 112/
+    # 效果原文对账 id(_CW.plaza_portals):彩虹 110/黄金 111/白银 112/
     # 头彩 123/尾彩 124/银·金·彩 135/联席决策 122/策略大师 147
     '彩虹时代': StrategyPoolRewrite(rewrite_quality='棱彩', rewrite_picks=(1, 2, 3)),
     '黄金时代': StrategyPoolRewrite(rewrite_quality='金', rewrite_picks=(1, 2, 3)),
@@ -2694,7 +2694,7 @@ _validate_env_pool_rewrite()
 # 键 = 环境规范名,值 = (连胜阈值,发放装备名);表外环境一律无条目,禁从效果原文自动猜装。
 # 只收「连胜触发器」形状;升级类条件卡(钻石商人等)触发点各不相同,另建专表不并入本表。
 ENV_STREAK_GRANTS: dict[str, tuple[int, str]] = {
-    # 本局首次 5 连胜 → 财富宝钻(id 104 原文直读,cw_invest_data PlazaPortal('104'))
+    # 本局首次 5 连胜 → 财富宝钻(id 104 原文直读,_CW.plaza_portals)
     '深井角斗场': (5, '财富宝钻'),
 }
 
@@ -2733,7 +2733,7 @@ class StrategyLevelGrant:
 
 
 STRATEGY_LEVEL_GRANTS: dict[str, StrategyLevelGrant] = {
-    # 钻石商人(id 130401 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id
+    # 钻石商人(id 130401 原文直读,_CW.plaza_augments 同 id
     # 行;「升到9级时,获得【财富宝钻】」直读入册)
     '钻石商人': StrategyLevelGrant(id='130401', level_target=9,
                                    item='财富宝钻'),
@@ -2768,7 +2768,7 @@ def _validate_strategy_level_grants() -> None:
 # 损血档位**周期型**触发器(非一次性:发放记账 = 累积器 cw_game_state.strategy_hp_loss_accum 取模),与 STRATEGY_LEVEL_GRANTS 等级一次性通道分表。
 # 键 = 策略规范名,值 = (档位阈值损血, 每档金, 随机装备类别, 每档件数);表外卡一律无条目,禁从效果原文自动猜装。
 STRATEGY_HP_LOSS_GRANTS: dict[str, tuple[int, int, str, int]] = {
-    # 保险(id 130501,cw_invest_data.PLAZA_AUGMENTS;「每损失20点小队生命值,获得5金币和1个随机简易装备」直读)。
+    # 保险(id 130501,_CW.plaza_augments;「每损失20点小队生命值,获得5金币和1个随机简易装备」直读)。
     # 金载荷与 STRATEGY_ECONOMY 注册行 gold_per_20hp_lost 同值(同出卡面同句)。
     '保险': (20, 5, CAT_SIMPLE_EQUIP, 1),
 }
@@ -2819,7 +2819,7 @@ STRATEGY_BATTLE_HEAL_SCOPE_ASSUMPTION: str = \
 # 致死干预**一次性**触发器(一次性标志位 = cw_game_state.strategy_death_save_used,每局首次致死触发后恒置),
 # 与损血档位周期型表分表。键 = 策略规范名,值 = (救援后生命值, 经验, 金币);只 sim 接本通道,实机局不接(救援由游戏自算)。
 STRATEGY_DEATH_SAVE_GRANTS: dict[str, tuple[int, int, int]] = {
-    # 藏一手(id 302801 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id 行):
+    # 藏一手(id 302801 原文直读,_CW.plaza_augments 同 id 行):
     # 救援后生命值 40 / 经验 30 / 金币 80(卡面三值明写)。
     '藏一手': (40, 30, 80),
 }
@@ -2940,7 +2940,7 @@ _validate_env_boss_grants()
 # (级联 1★→2★→3★ = 两次发放,触发者星级不限);表外环境一律无条目,禁从效果原文自动猜装。
 ENV_MERGE_GRANTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     # 花火和缇宝升星时,随机获得【符玄】或【希儿】(id 125 原文直读,
-    # cw_invest_data PlazaPortal('125'))
+    # _CW.plaza_portals)
 }
 
 
@@ -3008,7 +3008,7 @@ _validate_strategy_merge_grants()
 # 阈值语义 = 「累计获得 N 利息后」一次性(done 封账);表外环境一律无条目,禁从效果原文自动猜装。
 ENV_INTEREST_GRANTS: dict[str, tuple[int, str]] = {
     # 累计获得40利息后,获得【托帕&账账】(id 126 原文直读,
-    # cw_invest_data PlazaPortal('126');阈值 40 卡面直读,发放单数缺省)
+    # _CW.plaza_portals id '126';阈值 40 卡面直读,发放单数缺省)
 }
 
 
@@ -3160,7 +3160,7 @@ class EnvDelayedItemGrant:
 
 
 ENV_DELAYED_ITEM_GRANTS: dict[str, EnvDelayedItemGrant] = {
-    # 命运礼物(id 134 原文直读,cw_invest_data.py:402)
+    # 命运礼物(id 134 原文直读,_CW.plaza_portals)
     '命运礼物': EnvDelayedItemGrant(item='惊喜盒', open_delay_nodes=12,
                                     perfect_win_accel=True),
     # 开盒内容「提供大量奖励」卡面无数据,不建模(见 docs/game/currency_war/research/invest_effects.md)。
@@ -3207,7 +3207,7 @@ _validate_env_node_seq()
 # 只 sim 消费(sim/cw_sim_backend.supply_options 查表发件);live 读链不消费本表(obs 按实读画面真值)。
 ENV_SUPPLY_EQUIP_COUNT: dict[str, int] = {
     # 补给阶段中，角色会携带两件装备(id 108 原文直读,
-    # cw_invest_data PlazaPortal('108'))
+    # _CW.plaza_portals id '108'))
     '过剩经费': 2,
 }
 
@@ -3358,7 +3358,7 @@ class StrategyDelayedOffer:
 
 STRATEGY_DELAYED_OFFERS: dict[str, tuple[StrategyDelayedOffer, ...]] = {
     # 黄金期货:「5个节点后,进行一次不能刷新的黄金投资策略三选一」原文直读
-    # (id 对账 cw_invest_data.PLAZA_AUGMENTS 同 id 行)。表值 = 条目元组,
+    # (id 对账 _CW.plaza_augments 同 id 行)。表值 = 条目元组,
     # 窗首到期呈现取元组内最大节拍条目;同族展开卡各自独立批领取,禁顺手代登记。
     '黄金期货': (StrategyDelayedOffer(id='101101', delay_nodes=5,
                                        offer_quality='金'),),
@@ -3383,7 +3383,7 @@ STRATEGY_DELAYED_OFFERS: dict[str, tuple[StrategyDelayedOffer, ...]] = {
                                       offer_quality='银',
                                       refresh_count=3)),
     # 黄金投资:「立刻进行一次黄金品质投资策略三选一(3次刷新机会),3个节点后再获得一个」官方原文
-    # (cw_invest_data.py 同 id 行)。两效果条目同形白银投资:条目1 立刻金三选一,
+    # (_CW.plaza_augments 同 id 行)。两效果条目同形白银投资:条目1 立刻金三选一,
     # 条目2 3节点后完整包复刻(同金同刷3);卡品质金、offer 金池,采样无自指论证同白银。
     '黄金投资': (StrategyDelayedOffer(id='302201', delay_nodes=0,
     offer_quality='金',
@@ -3603,7 +3603,7 @@ SIMPLE_EQUIP_ALL: tuple[str, ...] = equips_by_category(CAT_SIMPLE_EQUIP)
 
 STRATEGY_BOSS_COMPLETION_GRANTS: dict[str, StrategyBossCompletionGrant] = {
     # 「下个首领节点后，获得所有类型的简易装备各1个」(武器批发商
-    # id 303501 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id 行)
+    # id 303501 原文直读,_CW.plaza_augments 同 id 行)
     '武器批发商': StrategyBossCompletionGrant(id='303501',
                                               items=SIMPLE_EQUIP_ALL),
 }
@@ -3646,7 +3646,7 @@ def _validate_strategy_boss_completion_grants() -> None:
 # 两拍制:结算拍评估「持卡 ∧ 战斗完成 ∧ 激活羁绊数 ≥ 阈值」写武装标记 strategy_bond_battle_armed,下一节点窗开时发放,可重复无 done。
 STRATEGY_BOND_BATTLE_GRANTS: dict[str, tuple[int, str, int]] = {
     # 激活8个羁绊并完成一场战斗后,进入节点时获得5个随机星徽
-    # (id 200901 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id 行;
+    # (id 200901 原文直读,_CW.plaza_augments 同 id 行;
     # 数值两枚为卡面明写常量,非 desc 未写明的猜测建模)
     '不要小看我们的羁绊': (8, '星徽', 5),
 }
@@ -3670,7 +3670,7 @@ _validate_strategy_bond_battle_grants()
 # 「战斗胜利且未损失小队生命值时,每有一个佩佩提供1金币」;键 = 策略规范名,值 = 每佩佩金数。
 # 与 STRATEGY_ECONOMY instant_gold 的边界:那条 = 获得时点一次性金,本表 = 每战斗结算重查可重复(无 done)。表外策略禁自动猜装。
 STRATEGY_WIN_GOLD_GRANTS: dict[str, int] = {
-    # 招财狗(id 103501 原文直读,cw_invest_data.PLAZA_AUGMENTS 同 id
+    # 招财狗(id 103501 原文直读,_CW.plaza_augments 同 id
     # 行;卡面两数值明写:每佩佩 1 金)
     '招财狗': 1,
 }
@@ -3696,7 +3696,7 @@ _validate_strategy_win_gold_grants()
 # 穿戴 = Unit.equips 直写不走 gain_equipment(持好运来局穿戴件不转换);可重复,无 done。
 STRATEGY_KECHUAN_WEAR_GRANTS: dict[str, tuple[str, int]] = {
     # 佩佩客串(id 331001):每完美通关 1 件随机进阶装备(卡文直读,
-    # cw_invest_data.PLAZA_AUGMENTS 同 id 行)
+    # _CW.plaza_augments 同 id 行)
     '佩佩客串': (CAT_ADVANCED_EQUIP, 1),
 }
 
@@ -3720,7 +3720,7 @@ _validate_strategy_kechuan_wear_grants()
 # 离场装备走 gain_equipment 原语入栏、转换跟随(持好运来局留下的进阶件变令牌,与穿戴条目不转换形成对照)。
 STRATEGY_KECHUAN_LEAVE_GRANTS: dict[str, int] = {
     # 佩佩客串(id 331001):拿卡后第 5 个后继节点窗收尾离场(卡文
-    # 「进入5个节点后」直读,cw_invest_data.PLAZA_AUGMENTS 同 id 行)
+    # 「进入5个节点后」直读,_CW.plaza_augments 同 id 行)
     '佩佩客串': 5,
 }
 
@@ -3800,7 +3800,7 @@ STRATEGY_DELAYED_GRANTS: dict[str, StrategyDelayedGrant] = {
     # 同族展开卡各自独立批领取,禁顺手代登记。
     '人才激励': StrategyDelayedGrant(id='101601', delay_nodes=4,
                                       item='员工投影仪'),
-    # 人才激励+(id 101602 原文直读,cw_invest_data.py:55;与姊妹卡
+    # 人才激励+(id 101602 原文直读,_CW.plaza_augments;与姊妹卡
     # 唯一差异 = 倒计时 4→3,卡面「3个节点后」)
     '人才激励+': StrategyDelayedGrant(id='101602', delay_nodes=3,
                                        item='员工投影仪'),

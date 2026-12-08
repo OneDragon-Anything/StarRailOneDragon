@@ -38,7 +38,7 @@ from sr_od.application.currency_war.kernel.cw_investments import (
 from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 
 _PLANNER_PRODUCER: str = 'CwActionPickPlannerParam'
-_LV999_ID: str = '银狼LV.999'   # 变换窗/级联/档行身份名(cw_chars 规范名)
+_LV999_ID: str = '银狼LV.999'   # 变换窗/级联/档行身份名(svc.characters 规范名)
 
 def _decl(gs: GameState) -> WorldDecl:
     """银狼策划声明构造:next_screen = 当前节点屏(:func:`node_screen_now`);

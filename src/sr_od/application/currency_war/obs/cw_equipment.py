@@ -1,5 +1,5 @@
-"""cw_equipment 装备视觉识别(手维护,非生成)。数据模型(Equipment / EQUIPMENTS / get_equip)在 cw_equipment_data
-(生成器 = skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py,只写 cw_equipment_data、永不覆盖本文件)。
+"""cw_equipment 装备视觉识别(手维护,非生成)。数据模型(Equipment / get_equip)在 CurrencyWarService(_CW,存储 = equipments.json)
+(生成器 = skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py,只写 equipments.json、永不覆盖本文件)。
 本文件含:装备区逐格分类(read_equips_cached / read_equips / read_equip_count)与穿戴装备 TM 识别(read_equipped_below,
 头像下方小图标,读不清报 EQUIP_UNKNOWN)。
 """
@@ -229,7 +229,7 @@ def _best_of_others(crop: np.ndarray, scaled: dict[float, list[tuple[str, np.nda
 
 
 # ===== 装备栏图标右下角的角标 =====
-# 这里只认角标、报角标名;角标对应哪个基础名称记在基础名称名录(data/cw_equipment_basic_names_data 的 EquipBasicName.badge),
+# 这里只认角标、报角标名;角标对应哪个基础名称记在基础名称名录(_CW.equip_basic_names 的 EquipBasicName.badge),
 # 不在这里写「带某角标 = 能穿 / 是哪个类别」。角标压住图标会拉低认名分数,认出角标的格子先盖掉角标再认名字。
 _EQUIP_CORNER_DIR: Path = Path('assets') / 'template' / 'cw_equip_corner'
 #: 键 = 报出去的角标名(基础名称名录按它对上),值 = 角标图文件名;每种都有实机样本。

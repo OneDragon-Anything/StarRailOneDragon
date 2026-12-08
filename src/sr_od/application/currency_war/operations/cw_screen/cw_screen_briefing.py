@@ -141,7 +141,7 @@ class CwScreenBriefing(CwOperation):
         return self.round_wait('点「下一步」已发,重入观察裁决')
 
     def _collect_affix_effects(self, affixes_pos: dict[str, Point]) -> dict[str, str]:
-        """固定采集:每词缀点采 OCR 效果 → 跟注册表文件(affix_effects_data.py,经 load_affix_effects_from_file)比,
+        """固定采集:每词缀点采 OCR 效果 → 跟注册表文件(affix_effects.json,经 load_affix_effects_from_file)比,
         新名/不一致 → 存 tooltip 截图(affix_shots/<词缀>.png)+ 收集写回注册表;一致 → 跳过。
         tooltip 机制:点词缀弹效果 tooltip(词缀条上方,切换不关旧)。
         """

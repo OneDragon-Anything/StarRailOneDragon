@@ -1,6 +1,6 @@
 """货币战争 胜率模型特征工程(win_model M1):从 decisions 帧 ``state.deployed``(战前上场名单,角色级)提取训练特征——BoW 角色计数/星级分布/羁绊档位计数/装备件数/total_cost 完成度代理;node_type 等非 deployed 派生特征由训练表侧 join 提供,见 ``features_from_deployed`` docstring 的消费契约。
 本模块纯函数(无 I/O / 无游戏依赖),sim 与离线训练脚本共用;训练管线/特征列序 = skills/sr-od-dev-currency-war/scripts/win_model_m1.py。
-数值口径:阵营计数复用 ``cw_battle_calib._board_factions_of``(factions+schools 并计);档位调 ``cw_bond_equips.achieved_tiers``(判法在羁绊注册表);只数三星的羁绊(千星商会)激活计数另调 ``cw_bond_equips.recount_activation``(要数 3 星的和戴星徽的);角色费用读 ``cw_chars.get_char(name).cost``。
+数值口径:阵营计数复用 ``cw_battle_calib._board_factions_of``(factions+schools 并计);档位调 ``cw_bond_equips.achieved_tiers``(判法在羁绊注册表);只数三星的羁绊(千星商会)激活计数另调 ``cw_bond_equips.recount_activation``(要数 3 星的和戴星徽的);角色费用读 ``_CW.get_char(name).cost``。
 """
 from __future__ import annotations
 

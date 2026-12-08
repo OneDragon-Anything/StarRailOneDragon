@@ -23,7 +23,7 @@ _KNOWN_ENEMY_DIFFICULTY: int = 108
 #: 职级实证档(133 局全 A8;其他职级无数据不查表)。
 _KNOWN_SELECTED_DIFFICULTY: str = 'A8'
 
-#: 确定性词缀修正:键 = 简报 OCR 原名(与 affix_effects_data 注册表同名键)。
+#: 确定性词缀修正:键 = 简报 OCR 原名(与 svc.affix_effects 注册表同名键)。
 #: 「开局不利」按效果原文「游戏开始时,小队生命值减少20点」定值,7/7 局实测 82−20。
 _AFFIX_HP_DELTA: dict[str, int] = {
     '开局不利': -20,

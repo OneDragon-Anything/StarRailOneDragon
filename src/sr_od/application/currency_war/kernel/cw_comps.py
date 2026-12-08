@@ -1,6 +1,6 @@
 """货币战争 阵容库(纯逻辑,可测,不碰游戏)。
 ⚠️ COMP_LIBRARY 条目为 V4.4 旧赛季口径:v4.7 换赛季后条目内羁绊键不在新注册表(trait_by_name),条目内容不更新。
-两层架构:cw_plaza_comps.py = base 事实层(实战频次/装备/节奏);本文件 COMP_LIBRARY = 手判层(深入游戏理解逐个敲定)。
+两层架构:plaza_comps.json = base 事实层(实战频次/装备/节奏);本文件 COMP_LIBRARY = 手判层(深入游戏理解逐个敲定)。
 factions = 核心羁绊键集(faction_reqs 档 0 派生,成型判定);flex_factions = 弹性次要羁绊(板面朝它铺不被 board_alignment 罚)。
 知识源 = docs/game/currency_war/research/final_comps/ 系列 + docs/game/currency_war/data/plaza_meta.md。
 """
@@ -325,7 +325,7 @@ COMP_LIBRARY: list[Comp] = [
         name="命运圣杯红A", core_chars=["Archer", "远坂凛"],
         faction_reqs={0: {"命运圣杯": 3}},
         # S 级(V4.4 评级 76807134);攻略(76924524):高倍率九五核心+远坂凛+圣杯 → +150%攻击+战技点;
-        # 坑:core_chars 必须用图鉴规范名 "Archer" 不是"红A"(OCR/char_id 匹配走 cw_chars.CHARACTERS);
+        # 坑:core_chars 必须用图鉴规范名 "Archer" 不是"红A"(OCR/char_id 匹配走 svc.characters);
         # plaza 62 篇:3星率 0.18(5 费 carry 常驻 2 星),速升 9 级节奏。
         flex_factions=["战技点", "量子同频", "列车同行", "能量", "治疗", "盛会之星"],
         # 双列回声清理:远坂凛 core 列已登记;members 读口去重(core 位在前),全消费面输出不变

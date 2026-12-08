@@ -129,7 +129,7 @@ def difficulty_of(strategy_names: list[str], *, node_kind: str,
 # ===== boss 名单 =====
 
 def boss_pool() -> tuple[str, ...]:
-    """boss 全池:数据源 = data/cw_enemy_data.BOSS_MECHANICS 注册表键集。"""
+    """boss 全池:数据源 = _CW.boss_mechanics 注册表键集。"""
     return tuple(sorted(_CW.boss_mechanics))
 
 

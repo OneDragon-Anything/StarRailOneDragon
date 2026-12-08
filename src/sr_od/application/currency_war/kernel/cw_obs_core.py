@@ -74,7 +74,7 @@ CW_BLANK_CLICK_RECT: Rect = Rect(1450, 920, 1560, 980)
 BRIEFING_SCREEN: str = '货币战争-简报'
 
 # 钻装备名集合(游戏装备真值,obs 补给钻识别与策略层奖励 tiebreak 同源消费)。
-# 手维护非生成,勿迁 data/cw_equipment_data——该文件由 skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py 整文件覆写。
+# 手维护非生成,勿迁 equipments.json——该文件由 skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py 整文件覆写。
 # 手加常量重跑即蒸发;注册表内三钻无标志字段可派生。
 DIAMOND_EQUIP_NAMES: frozenset[str] = frozenset({'红钻', '蓝钻', '财富宝钻'})
 

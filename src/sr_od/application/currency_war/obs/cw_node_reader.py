@@ -63,7 +63,7 @@ BOSS_SMALL_PATCH_SCALES: tuple[int, ...] = (2, 3)
 
 
 def load_boss_templates(templates_dir: Path) -> dict[str, tuple]:
-    """加载 boss 头像 SIFT 模板库 → {boss名: (keypoints, descriptors)};目录制,键 = 公司目录名 = cw_enemy_data.BOSS_MECHANICS 规范名。
+    """加载 boss 头像 SIFT 模板库 → {boss名: (keypoints, descriptors)};目录制,键 = 公司目录名 = svc.boss_mechanics 规范名。
     模板 = assets/template/cw_boss_avatar/<公司名>/raw.png(原尺度 128px,alpha 合成实机底色 RGB(34,30,61));同目录 mask.png/src.png 当前链不消费。
     通道:imdecode → GRAY(SIFT 单通道,通道序无关)。
     """

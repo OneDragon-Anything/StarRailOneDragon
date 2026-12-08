@@ -25,7 +25,7 @@
 + 判据(criteria)/骨架(mandate)/证明(proof)/入口(entry)/桥(bridge)。
 
 依赖方向单向(01_math_framework §1 定位与权限总图):入口 → 判据/义务 → 状态函数 → 数据注册表;
-本包内部:statefn 只 import 数据/内核注册表(cw_chars/cw_shop_odds/cw_economy/
+本包内部:statefn 只 import 数据/内核注册表(CurrencyWarService/cw_shop_odds/cw_economy/
 cw_plane_table/cw_state/cw_comps)与同层 statefn 模块,禁回调 op 层与判据层。
 禁相对导入(项目 AGENTS 硬约束)。
 

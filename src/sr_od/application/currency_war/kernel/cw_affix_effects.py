@@ -1,5 +1,5 @@
 """货币战争 词缀源效果结构化注册 + 装备注册表改写成员扫描申报(非策略源效果适用范围)。
-- ``AFFIX_EFFECT_SPECS``:改写 GameState 字段的敌人词缀建格;键 = affix_effects_data 词缀名,spec.id 同值(词缀无 plaza id)。
+- ``AFFIX_EFFECT_SPECS``:改写 GameState 字段的敌人词缀建格;键 = _CW.affix_effects 词缀名,spec.id 同值(词缀无 plaza id)。
 - 装备面:改写成员扫描命中集 ↔ 写入归属申报表 ↔ 写端实现登记 三表键集恰等(值词表见行注)。
 - ``register_affixes_from_names``:简报/位面详情两读链的词缀入效果账本(source='affix')。
 - 恰等闸 import 即炸:游戏注册表改版新增改写源未申报时拦下,防无人看管。
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     # 仅类型注解引用(项目规范允许);GameState/Unit 真类在 cw_game_state,模块级 import 有成环风险,只留此占位。
     pass
 
-# ===== 词缀源效果规格(键 = affix_effects_data 词缀名;spec.id 同键)=====
+# ===== 词缀源效果规格(键 = _CW.affix_effects 词缀名;spec.id 同键)=====
 AFFIX_EFFECT_SPECS: dict[str, EffectSpec] = {
     # 官方「在你达到8级后，每次购买经验会损失1金币」→ payload:8级起每次购经验+1金(确定性→逻辑写);
     # duties.predict = 买经验成本对账须预知;与策略卡「成长的快乐」(8级起降价)反向镜像,词缀源不经 aggregate_economy。
@@ -72,7 +72,7 @@ AFFIX_SPEC_EXEMPT: dict[str, str] = {
 
 
 def _validate_affix_specs() -> None:
-    """AFFIX_EFFECT_SPECS 构建校验(import 即炸):词缀键必须在 affix_effects_data;id/name 等于键;
+    """AFFIX_EFFECT_SPECS 构建校验(import 即炸):词缀键必须在 _CW.affix_effects;id/name 等于键;
     payload↔category 一致;pending 必写 notes。覆盖完备性(谓词扫描 vs 申报集)不在此层,归恰等闸。
     """
     for name, spec in AFFIX_EFFECT_SPECS.items():
@@ -121,7 +121,7 @@ def _match_faces(effect_text: str,
 
 
 def scan_rewrite_affixes() -> dict[str, str]:
-    """affix_effects_data 全量 × 改写谓词 → {词缀名: 命中面(逗号连)}。
+    """_CW.affix_effects 全量 × 改写谓词 → {词缀名: 命中面(逗号连)}。
     命中集与申报集(SPEC ∪ EXEMPT)的恰等由 import 期恰等闸钉死,新增改写词缀未申报时 import 即炸。
     """
     return {name: ','.join(_match_faces(text, _AFFIX_REWRITE_FACES))
@@ -150,7 +150,7 @@ _EQUIP_REWRITE_FACES: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
 
 
 def scan_rewrite_equipments() -> dict[str, str]:
-    """cw_equipment_data 全量 × 改写谓词 → {装备名: 命中面(逗号连)}。
+    """_CW.equipments 全量 × 改写谓词 → {装备名: 命中面(逗号连)}。
     命中集与 EQUIP_REWRITE_DECLARATIONS 的恰等由 import 期恰等闸钉死;装备注册表为生成文件(勿手改),
     新增改写件未申报时 import 即炸 → 在申报表补行评审后恢复。
     """

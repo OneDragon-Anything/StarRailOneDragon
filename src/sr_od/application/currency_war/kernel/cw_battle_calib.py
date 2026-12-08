@@ -91,7 +91,7 @@ def _roll_rotation(rng: random.Random, level: int) -> dict[int, float] | None:
 
 
 def roll_rotation_per_stage(rng: random.Random, level: int) -> dict[int, float] | None:
-    """已选轮岗环境的本备战期概率表(机制 = cw_invest_data id=114「每个备战阶段重新随机」,每阶段 100% 生效、重掷翻倍档)。
+    """已选轮岗环境的本备战期概率表(机制 = _CW.plaza_portals id=114「每个备战阶段重新随机」,每阶段 100% 生效、重掷翻倍档)。
     翻倍档分布 = 费用档 1/5 均匀系为建模假设(实机待核);不可行档(基线 p=0 或 2p≥1)从可行档内均匀重掷,全不可行 → None 退基线。
     生产真值仍是读屏概率条(parse_prob_bar),本函数只服务 sim 抽店。
     """

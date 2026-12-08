@@ -110,7 +110,7 @@ def invalidate_gold_ledger(gs: GameState, family: str) -> None:
 
 def _augment_held(gs: GameState, name: str) -> bool:
     """投资策略持有判定:注册表名单 vs ``active_strategies`` 状态容器现读。
-    新卡入 ``data/cw_invest_data`` 注册表按效果文本三分归类:「X 动作时 +Y 金」单卡型入伴生(本模块)/选卡帧入选卡族/其余归兜底(再锚定收敛 + 偏差侦测暴露)。"""
+    新卡入 ``svc.plaza_augments`` 注册表按效果文本三分归类:「X 动作时 +Y 金」单卡型入伴生(本模块)/选卡帧入选卡族/其余归兜底(再锚定收敛 + 偏差侦测暴露)。"""
     return name in (gs.active_strategies.value or ())
 
 

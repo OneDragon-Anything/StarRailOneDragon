@@ -134,9 +134,9 @@ def bench_char_cost(bc, gs: GameState | None = None) -> int:
     return c.cost
 
 
-_LV999_ID: str = '银狼LV.999'   # 规范名(单一源 = cw_chars 注册名;档分支成员,
+_LV999_ID: str = '银狼LV.999'   # 规范名(单一源 = _CW.characters 注册名;档分支成员,
                             # 动作报告写端族)
-_YINGYUE_ID: str = '景元'  # 规范名 = cw_chars 注册名;飞光·映月赋予型变费成员:特殊 1 费随镜流星级 3/5 费(档载体 gs.yingyue_cost_tier)
+_YINGYUE_ID: str = '景元'  # 规范名 = _CW.characters 注册名;飞光·映月赋予型变费成员:特殊 1 费随镜流星级 3/5 费(档载体 gs.yingyue_cost_tier)
 
 #: 飞光·映月「商店经济跟随费用档」读法 v0 披露键(未实测;读法 = 全场同名同档,含商店在架卡)。
 #: 依据是攻略语非官方机制文,若真值不跟随属过量建模(读数不入合法倍数集走观察侧兜底)。
@@ -456,7 +456,7 @@ def _strategy_economy(gs: GameState) -> EconomyEffect:
 def refresh_cost_effective(refresh_count: int = 0,
                            registry: DecisionV2Registry | None = None,
                            gs: GameState | None = None) -> int:
-    """刷新 EV 判据用的参数化刷价(基价直通):``refresh_count``/``registry`` 参数保留占位,现行恒基价(长线利好 30 刷后 1 金的机制真值仍在 cw_invest_data)。
+    """刷新 EV 判据用的参数化刷价(基价直通):``refresh_count``/``registry`` 参数保留占位,现行恒基价(长线利好 30 刷后 1 金的机制真值仍在 _CW.plaza_portals)。
     ``gs`` 给定时 = GameState.shop_refresh_cost 现场识别值;未读到(None)→ 建模基价 SHOP_REFRESH_COST。
     """
     if gs is not None:

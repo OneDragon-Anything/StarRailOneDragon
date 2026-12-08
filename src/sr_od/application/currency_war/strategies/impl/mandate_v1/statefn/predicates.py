@@ -47,7 +47,7 @@ def item_slot_unsellable(unit: BenchSlot) -> bool:
 
 
 def is_unsellable_system_unit(name: str) -> bool:
-    """系统召唤单位物理门:真值 = cw_chars.py SYSTEM_UNITS 注册段(投资策略召唤单位,不可卖
+    """系统召唤单位物理门:真值 = _CW.system_units 注册段(投资策略召唤单位,不可卖
     ——真卖是无效交互,且混进卖出序会按中费 3 估、让位排序出无意义键值)。与
     item_slot_unsellable 互补:那面防非角色占席误卖,本面防系统单位误卖;未登记名不拦(卖出失败由上报链兜底)。
     """

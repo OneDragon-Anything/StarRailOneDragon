@@ -16,7 +16,7 @@ DEFAULT_FACTION_PRIORITY: list[str] = [
     "贝洛伯格", "仙舟", "盛会之星", "昼之半神", "巡海游侠", "群攻", "追击", "狼狩",
 ]
 
-# 万用核心角色(出现就抓,不限流派);费用以 cw_chars.CHARACTERS 为准
+# 万用核心角色(出现就抓,不限流派);费用以 svc.characters 为准
 DEFAULT_CHARACTER_PRIORITY: list[str] = [
     # 5 费拼图(后期找)
     "昔涟", "云璃", "流萤",  # 流萤=5费(星核猎手/击破主 C)

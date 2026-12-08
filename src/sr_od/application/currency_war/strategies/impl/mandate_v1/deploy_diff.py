@@ -1,6 +1,6 @@
 """差分执行器:diff = 现板面 vs target_board → 统一拖动/换星直卖动作序列;就位判定粒度 = 名 + 排 + 星(槽不进判定);diff 空 = 显式零动作。
 新鲜度守卫:下场/交换步涉及 fresh 件(本帧刚买)→ 跳过该步挂起(防同帧买入即被换下抖动);不拦卖出。
-站位守卫:角色注册站位只能站一排(cw_chars.position)而目标排是另一排 → 该角色的上场/换排步不产(留在原处,无动作帧)。
+站位守卫:角色注册站位只能站一排(_CW.get_char().position)而目标排是另一排 → 该角色的上场/换排步不产(留在原处,无动作帧)。
 统一拖动动作 op 对这种拖动是守卫断言:策略器发出去 = 每次访问失败、连败停机;要跨排只能由调用方显式传 force。
 与第 6 步(常规部署调整)和计划执行期(拖动与重观察交替)共用本执行器。
 """
@@ -201,7 +201,7 @@ def _fresh_ok(cell, fresh: frozenset[str]) -> bool:
 
 
 def _position_conflict(name: str, row: str) -> bool:
-    """站位守卫:角色注册只能站一排(cw_chars.position)而目标排是另一排 → True;两排都能站、查不到注册 → False。"""
+    """站位守卫:角色注册只能站一排(_CW.get_char().position)而目标排是另一排 → True;两排都能站、查不到注册 → False。"""
     ch = _CW.get_char(name)
     return ch is not None and ch.position in ('front', 'back') and ch.position != row
 

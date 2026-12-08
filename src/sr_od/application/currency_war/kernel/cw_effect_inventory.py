@@ -115,11 +115,11 @@ class UnitBuffRef:
 
 @dataclass(frozen=True)
 class EffectSpec:
-    """一条投资策略的效果规格。id/name 必须与 cw_invest_data.PLAZA_AUGMENTS 官方条目一致(构建层校验,改名/移除 import 即炸)。
+    """一条投资策略的效果规格。id/name 必须与 _CW.plaza_augments 官方条目一致(构建层校验,改名/移除 import 即炸)。
     payload 类型与 category 对应:ECONOMY/STATE→EconomyEffect、BATTLEFIELD→BattlefieldEffect、UNIT_BUFF→UnitBuffRef;
     环境源经济条目 ECONOMY→EnvEconomyEffect(构建层校验)。pending=True = 效果文本二义未实采定案,消费端必须走 notes 声明的保守支。
     """
-    id: str                       # plaza 稳定 id(cw_invest_data 主键)
+    id: str                       # plaza 稳定 id(_CW.plaza_augments 主键)
     name: str                     # 规范名(canon,=注册表键;禁昵称,如 Gemi狸 的
                                   # 官方卡名是「双手狸开键盘！」,见 204101)
     trigger: TriggerKind
@@ -769,15 +769,15 @@ def _equip_bridge_sig(gs: GameState) -> ChannelSig:
 
 
 #: 极·阿瓦隆获得时点小队生命增益(官方文「获得该宝具时，获得50点小队生命值」,
-#: cw_equipment_data 极·阿瓦隆条目;数值单一源在本常量,申报表不复写数值)。
+#: _CW.equipments 极·阿瓦隆条目;数值单一源在本常量,申报表不复写数值)。
 TREASURE_ACQUIRE_HP: int = 50
-#: 财富每节点金(官方文「进入新节点时，提供4金币」,cw_equipment_data 财富条目)。
+#: 财富每节点金(官方文「进入新节点时，提供4金币」,_CW.equipments 财富条目)。
 WEALTH_GOLD_PER_NODE: int = 4
 #: 财富宝钻金面周期(官方文「装备者每3个备战阶段提供1金币」——每 3 阶段 1 金,
 #: 整除触发;phases_elapsed 按累计口径供给,零头阶段经整除天然结转不丢)。
 DIAMOND_PHASE_STEP: int = 3
 #: 进阶→特权装备映射后缀(注册表 36 进阶 ↔ 36 特权全量双射,覆盖率由测试
-#: 对 cw_equipment_data 钉死;特权赋予卡确定性变换的映射单一源)。
+#: 对 _CW.equipments 钉死;特权赋予卡确定性变换的映射单一源)。
 EQUIP_PRIVILEGE_SUFFIX: str = '·特权'
 
 
@@ -902,7 +902,7 @@ def grant_equip_item(gs: GameState, name: str, *, frame: str = '') -> bool:
 
 
 #: 锻冶专家:刃卡规范名(持卡判定键,record_forge_privilege_gain 门控用;
-#: 卡文 = data/cw_invest_data.py id 360601,STRATEGY_GRANTS/STRATEGY_BINDINGS 同名条目已登记)。
+#: 卡文 = _CW.plaza_augments id 360601,STRATEGY_GRANTS/STRATEGY_BINDINGS 同名条目已登记)。
 FORGE_PRIVILEGE_CARD: str = '锻冶专家:刃'
 #: 该卡辖域角色(卡面「【刃】的装备栏」/「【刃】在场上或备战席」)。
 FORGE_PRIVILEGE_CHAR: str = '刃'
@@ -1111,7 +1111,7 @@ def transform_worn_equip_to_privilege(gs: GameState, target: Unit,
 # 参战者 = 战斗结算时点前台+后台已登记单位(备战席未上场不参战);随机/伤害增幅分支不在本载体。
 
 #: 拷贝仪族成熟阈值(官方文「每参与 N 场战斗」;数值单一源在本表,
-#: cw_equipment_data 对应条目官方原文:数据拷贝仪/Pro=3,Max=2)。
+#: _CW.equipments 对应条目官方原文:数据拷贝仪/Pro=3,Max=2)。
 COPY_MACHINE_MATURE_BATTLES: dict[str, int] = {
     '数据拷贝仪': 3,
     '数据拷贝仪Pro': 3,

@@ -125,7 +125,7 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'adventure_partner_name': 1,  # 茶歇对话伙伴名(str;观察数据只进 game state)
     'adventure_card_opts': 1,  # 茶歇对话选项卡槽(str;随局随机无标准注册表,同 tea_break_opts 口径)
     'adventure_card_opts_xy': 1,  # 茶歇对话选项卡坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
-    'aura_select_opts': 1,     # 主角光环卡名固定二槽(str;左=idx 0;观察标准化门适用,cw_spot_lights 注册表)
+    'aura_select_opts': 1,     # 主角光环卡名固定二槽(str;左=idx 0;观察标准化门适用,svc.spot_lights 注册表)
     'aura_protagonist': 1,     # 中央主角槽里显示的角色规范名(本轮选定主角;拖进去就变,
                                # 确认前就可读;空槽/没认出 = None 不写沿用旧值)
     'aura': 2,                 # (域版本 2 = 新增 chosen_aura 选中光环标准名,与 aura_slot
@@ -2398,7 +2398,7 @@ class GameState:
 
     # 幕后茶歇/茶歇对话/主角光环选择观察域:各 xy/preview 域与同名去 _xy 的名字域同构同序,键 = 名字域列表下标 idx
     # (0 基画面物理序),值 = (x, y) 1080p,取值时机 = 观察期快照,动作执行期恒稳。三态:None 未观察 / 读缺跳写
-    # (读到空与未读到同判,不设空列表态)/ 整表覆盖。aura_select_opts 走观察标准化门(注册表 data/cw_spot_lights.py),茶歇两域不适用。
+    # (读到空与未读到同判,不设空列表态)/ 整表覆盖。aura_select_opts 走观察标准化门(注册表 svc.spot_lights),茶歇两域不适用。
     tea_break_opts: Field[list[str] | None] = field(default_factory=Field)
     tea_break_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
     adventure_partner_name: Field[str | None] = field(default_factory=Field)
@@ -2415,7 +2415,7 @@ class GameState:
     # 主角光环归属标记:值 = 光环持有者的前排物理槽号,1 基(= DeployedView.front_slots 下标 + 1,建档「前排-N」同序)。
     # None = 未观察/失读保旧值(识别面只有前排四槽,主角落后排可能携带跨位面陈值);写端 = 观察 + 动作上报(后排持有者不写)+ 回滚写回。
     aura_slot: Field[int | None] = field(default_factory=Field)
-    # 选中的主角光环标准名(注册表 = data/cw_spot_lights.py,与 aura_select_opts 同名单),选择落地事件驱动写(非逐帧),位面重选覆盖写。
+    # 选中的主角光环标准名(注册表 = svc.spot_lights,与 aura_select_opts 同名单),选择落地事件驱动写(非逐帧),位面重选覆盖写。
     # None = 未选/未记(接管局/恢复局恒 None)。光环被其他效果改主或重选(替罪羊/领猎人/意志传承)无写端,值可能陈旧。
     chosen_aura: Field[str | None] = field(default_factory=Field)
     # 盗火行者「可转化」标记观察值:白厄在上阵的前排或后排时,他卡片上部的紫色发光标记在不在

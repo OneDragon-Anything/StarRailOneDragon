@@ -34,7 +34,7 @@ from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 _CW = CurrencyWarService()
 
 # ---- 禁用态词缀判别(被禁词缀不上报) ----
-# 【吸星魔王】(词缀行最右)禁用其左侧所有词缀,效果原文注册 affix_effects_data;被禁词缀章文字上叠红色圆圈斜杠禁止符 = 禁用的唯一画面证据。
+# 【吸星魔王】(词缀行最右)禁用其左侧所有词缀,效果原文注册 affix_effects.json;被禁词缀章文字上叠红色圆圈斜杠禁止符 = 禁用的唯一画面证据。
 # 斜杠盖字恰致该字 OCR 丢失,判别必须走颜色 + 几何、不依赖名字完整性。
 _RED_SLASH_R_MIN: int = 130
 #: 禁止符红色(RGB)实测均值 R≈171;词缀条紫底 R 中位 ≈82 不入选。
@@ -206,7 +206,7 @@ def read_oddity_partner_name(ctx: SrContext, screen: MatLike) -> str:
     return ''
 
 
-#: boss 名两段转换参考表 = cw_enemy_data.BOSS_MECHANICS 的规范公司名 key(state.plane_bosses 的下游按这套名字匹配)。
+#: boss 名两段转换参考表 = svc.boss_mechanics 的规范公司名 key(state.plane_bosses 的下游按这套名字匹配)。
 #: 简报卡 boss 名可能是俗称/简称或 OCR 形变:①normalize_boss_name 精确命中;②LCS 相似归一;两段皆不中或歧义 = 失败返回 None,禁原名透传。
 #: 取 0.75 而非通用 0.5:名单内名字读错/漏读一字都能归回原名;0.5 时名单外名字与名单内共用两字(如「金筹博弈资本」对「猎星资本」)即被错归。
 _LCS_CLEAN_THRESHOLD: float = 0.75
@@ -217,7 +217,7 @@ _LCS_CLEAN_AMBIGUITY_MARGIN: float = 0.15
 
 def clean_boss_names_by_lcs(names: list[str]) -> list[str] | None:
     """简报 boss 读数逐个两段纠名到规范公司名(顺序原样保留 = 位面序):①俗称/简称经 normalize_boss_name 精确命中(已是规范名原样返回),②不中再 LCS 相似(lcs_resolve_strict,阈值过滤 + 次高分差拒判)。
-    参考表 = cw_enemy_data.BOSS_MECHANICS key。
+    参考表 = svc.boss_mechanics key。
     任一读数两段皆不中或近分歧义 → 返回 None:调用方判本帧观察失败、什么都不写,禁原名透传(错名会直接进 boss 线分)。
     """
     refs: list[str] = list(_CW.boss_mechanics.keys())
@@ -371,7 +371,7 @@ def _is_garbage_affix(name: str, effect: str) -> bool:
 
 
 def write_affix_effects(updates: dict[str, str]) -> bool:
-    """把 updates 的合格词缀效果 merge 进 affix_effects_data.py 注册表,返回是否实际写入(有合格新 key)。
+    """把 updates 的合格词缀效果 merge 进 affix_effects.json 注册表,返回是否实际写入(有合格新 key)。
     garbage 守卫(含/只含「下一步」按钮文字、空效果)不写;已有 key 不覆盖——词缀效果是静态游戏数据,注册表已有值更可信,OCR 重读分歧比真变更常见,仅 log + tooltip 截图已存 affix_shots/ 待人工查;新 key 正常新增。
     读文件最新 → merge → 写回(json.dumps 生成合法 py dict literal,中文保留);写入不影响已加载内存,下轮启动重新 import 生效。
     """

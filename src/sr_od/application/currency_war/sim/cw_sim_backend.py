@@ -1000,7 +1000,7 @@ UNMODELED_GRANTS: str = 'unmodeled_grants'
 TOOL_EFFECTS_PENDING: str = 'tool_effects_pending_m10'
 FURNACE_CHAR_MODE_PENDING: str = 'furnace_char_mode_pending_m10'
 
-#: 词缀采样占位披露键(reset/affixes 流键):池 = affix_effects_data 注册表键集,
+#: 词缀采样占位披露键(reset/affixes 流键):池 = _CW.affix_effects 注册表键集,
 #: 张数/分布占位候实机补档。
 DISCLOSURE_AFFIX_SAMPLE: str = 'reset_affixes_sample_placeholder'
 
@@ -1100,7 +1100,7 @@ _UNPRESENTED_OVERLAY_ANCHORS: dict[str, frozenset[str]] = {
     SCREEN_PREP: frozenset({'标识-简易装备'}),
 }
 
-#: 银狼 LV.999 规范名(策划事件合成候选的费用档读键;cw_chars 规范名)。
+#: 银狼 LV.999 规范名(策划事件合成候选的费用档读键;_CW.characters 规范名)。
 _LV999_ID: str = '银狼LV.999'
 
 #: planner 升费卡文案模板,{tier} = 升费后目标费用档(现档 + 1);机制依据
@@ -1318,7 +1318,7 @@ class SimBackend:
     # ---------------------------------------------------------- 初始序列
 
     def _sample_affixes(self, seed: int) -> tuple[str, ...]:
-        """开局词缀采样(流键 ``reset/affixes``;池 = affix_effects_data
+        """开局词缀采样(流键 ``reset/affixes``;池 = _CW.affix_effects
         注册表键集均匀无放回;张数/分布占位,披露键恒已登记)。"""
         rng = stream_rng(seed, 'reset/affixes')
         pool = sorted(_CW.affix_effects)

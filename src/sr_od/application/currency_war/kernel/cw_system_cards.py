@@ -1,8 +1,8 @@
 """货币战争 P1 体系卡+组合规则(判断层手编)。
-v4.7「入画奇航」S2 换赛季后现役仅 dot2:仙舟/列车同行/量子同频/贝洛伯格羁绊消失、希儿掉出角色注册表,xianzhou3/train2/seele 三卡判据机制已不存在;dot2 判据羁绊「持续伤害」为沿用档,tier 阈值单一源 = ``cw_traits_data.trait_by_name``(取 ``tiers[0]``,不在本文件重复硬编码);禁凭空登记新卡。
+v4.7「入画奇航」S2 换赛季后现役仅 dot2:仙舟/列车同行/量子同频/贝洛伯格羁绊消失、希儿掉出角色注册表,xianzhou3/train2/seele 三卡判据机制已不存在;dot2 判据羁绊「持续伤害」为沿用档,tier 阈值单一源 = ``_CW.trait_by_name``(取 ``tiers[0]``,不在本文件重复硬编码);禁凭空登记新卡。
 判「激活了没」读激活计数 = ``cw_bond_equips.recount_activation``(全仓激活计数单一源),拿它对照注册表档位。
 消费方:体系判定(board_rung 口径)/引擎完备度(cw_engine_facts/ab_judge 判据工具链)。
-词条吃怕表(``affix_likes``/``affix_fears``):词缀名与 ``affix_effects_data``/竞品 data 对齐(DOT 吃敌方频动 = 忍无可忍/同步行动/应激反应,怕净化身心);消费面 = 过渡候选机器的词缀软排除判据(cw_intention.TRANSIT_AFFIX_PENALTY 的数据参照)。
+词条吃怕表(``affix_likes``/``affix_fears``):词缀名与 ``_CW.affix_effects``/竞品 data 对齐(DOT 吃敌方频动 = 忍无可忍/同步行动/应激反应,怕净化身心);消费面 = 过渡候选机器的词缀软排除判据(cw_intention.TRANSIT_AFFIX_PENALTY 的数据参照)。
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ SYSTEM_CARDS: dict[str, SystemCard] = {
 
 def _char_traits(ch) -> tuple[str, ...]:
     """角色的全部羁绊 tag(阵营 factions + 流派 schools)。
-    持续伤害等是**流派**羁绊(``cw_chars.Character.schools``),阵营类羁绊在 factions——判据消费「该角色算不算某羁绊的件」必须双看(单看 factions 会漏流派件)。
+    持续伤害等是**流派**羁绊(``svc.characters`` 元素的 ``schools`` 字段),阵营类羁绊在 factions——判据消费「该角色算不算某羁绊的件」必须双看(单看 factions 会漏流派件)。
     """
     return (ch.factions or ()) + (ch.schools or ())
 

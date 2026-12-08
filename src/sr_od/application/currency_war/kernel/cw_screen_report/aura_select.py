@@ -2,7 +2,7 @@
 docs/develop/sr_od/application/currency_war/screens/op-layer.md)。
 
 观察面 = 入口门后的光环名一次读(观察标准化门两段转换后上报,
-注册表 = data/cw_spot_lights.py,转换失败 = 观察失败不上报)
+注册表 = svc.spot_lights,转换失败 = 观察失败不上报)
 + 中央主角槽里的角色(本轮选定主角;拖进去就变、确认前就可读)
 + 哪张卡被选中(光束读区;选主角光环动作 op 点卡前读它,防反选)。
 坐标不上报:光环卡中心与预览槽拖拽源点是固定建档几何,动作直接读画面档

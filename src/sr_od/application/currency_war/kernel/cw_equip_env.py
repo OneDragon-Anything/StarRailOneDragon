@@ -18,7 +18,7 @@ _CW = CurrencyWarService()
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_comps import Comp
 
-# 环境词缀识别名(画面 OCR 原名;affix_effects_data 注册表同名)
+# 环境词缀识别名(画面 OCR 原名;_CW.affix_effects 注册表同名)
 EQUIP_ENV_FILL3_AFFIXES: tuple[str, str] = ('软弱无力', '额外打击')
 
 
