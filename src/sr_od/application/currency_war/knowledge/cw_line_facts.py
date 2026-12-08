@@ -1,23 +1,16 @@
-"""货币战争 线注册事实(知识层权威副本)。
-
-出处 = 阵容审计修正后的权威副本;旧 kernel/cw_transition 数据副本
-已停用,策展过渡包(TRANSITION_PACK/档位标签)及其休眠判据族已随
-统一保护集迭代删除。这些符号是攻略/实盘数据依据(出处逐条随行注明),
-不是决策拍值,归知识层。
-
-依赖方向:本模块只 import 数据注册表(cw_chars),不 import
-任何 kernel 判据/决策符号(知识层单向依赖,禁反向 import 判据/决策层)。
-
-单一源纪律:**新增消费一律 import 本模块,禁重建数据副本**;cw_line_defs/
-cw_intention 的 sim/旧判据残留副本已标权威指向本模块,随各自消费点迁移淘汰。
+"""货币战争 线注册事实(知识层)。
+符号是攻略/实盘数据依据(出处逐条随行注明),不是决策拍值。
+依赖方向:本模块只读 CurrencyWarService(数据注册表),不 import 任何 kernel 判据/决策符号。
+新增消费一律 import 本模块,禁重建数据副本。
 """
 from __future__ import annotations
 
-from sr_od.application.currency_war.data.cw_chars import CHARACTERS
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
-# —— 过渡配方阵营/基础档(原 kernel/cw_line_defs;r271 统一单一源)——
-# 口径源:已退役口述登记簿条目 [20]
-# (过渡配方:3仙舟+2DOT 基础 → +2列车2护盾 渐进)。
+_CHARACTERS = CurrencyWarService().characters
+
+# —— 过渡配方阵营/基础档 ——
+# 过渡配方渐进:3仙舟+2DOT 基础 → +2列车2护盾。
 RECIPE_FACTIONS: frozenset[str] = frozenset(
     {'仙舟', '持续伤害', '列车同行', '护盾'})
 # 配方基础线:3 仙舟 + 2 DOT = 5 档(基础未满时散件不上板/找件刷)
@@ -25,54 +18,42 @@ RECIPE_BASE: int = 5
 
 
 # —— 核心三人组 ——
-#: r358:核心三人组(combo_methodology 终版:功能链不可拆;
-#: 数据单一源 = 桥池 xianzhou_dot 的 fixed+core 交集)
+#: 核心三人组功能链不可拆;数据来自桥池 xianzhou_dot 的 fixed+core 交集。
 _CORE_TRIO: frozenset[str] = frozenset({'爻光', '藿藿', '丹恒·饮月'})
 
-# —— P1 过渡框架键面(策展知识归知识层)——
-# 框架 → 目标羁绊(Early 期 form 判定用)
+# —— 过渡框架键 ——
+# 框架 → 目标羁绊(Early 期 form 判定用)。
 FRAMEWORK_FACTIONS: dict[str, tuple[str, ...]] = {
     '仙舟': ('仙舟', '持续伤害'),       # 3仙舟+2DOT(guide 口径)
     '列车': ('列车同行',),               # 4 列车
     '量子': ('量子同频', '贝洛伯格'),    # 3量子+2贝(希儿线主流构成)
-    # 狼狩/贝洛伯格两条已封存桥(hunt3/dot_belog)的
-    # 框架映射随桥删除(已封存线不再有框架豁免通道);
-    # 量子键的贝洛伯格保留——那是希儿线主流构成(希儿系判据内)。
+    # 量子键含贝洛伯格:那是希儿线主流构成(希儿系判据内)。
 }
 
-# —— 体系键与成员集(原 kernel/cw_intention)——
-#: 希儿系体系键(单卡二元判定,不占羁绊键;与 cw_battle_calib._engines_count
-#: 的希儿系哨兵同口径)。独立观测消费标记点:telemetry/schema.py 经顶部
-#: import 收进 RHO_SYSTEM_KEYS(ρ 实测观测面的第四体系键,rho_shop_obs
-#: 每帧消费)——阵容库侧 OR 折法机器已退役不影响本键,勿按孤儿清理。
+# —— 体系键 ——
+#: 希儿系体系键:单卡二元判定用,不占羁绊键(与 cw_battle_calib._engines_count 的希儿系哨兵同口径)。
+#: 本键被 telemetry/schema.py 收进 RHO_SYSTEM_KEYS 经 rho_shop_obs 每帧消费——勿按孤儿清理。
 SEELE_SYSTEM: str = '希儿系'
 
 
 def bond_members(bond: str) -> set[str]:
-    """单羁绊成员名集(阵营∪流派全成员口径;希儿系=希儿∪两放大器阵营
-    成员)。遥测 ρ 实测与过渡条目成员展开的在店/计分判据单一源。
-
-    公开化(统一保护集迭代裁定):跨层成员枚举消费本公开口,禁各消费
-    层同式复写第 N 份;零行为改名。"""
+    """单羁绊成员名集(阵营∪流派全成员口径;希儿系 = 希儿∪两放大器阵营成员)。
+    跨层成员枚举一律用本函数,禁各层自建副本。"""
     if bond == SEELE_SYSTEM:
         bonds: set[str] = {'量子同频', '贝洛伯格'}
         out: set[str] = {'希儿'}
     else:
         bonds = {bond}
         out = set()
-    for c in CHARACTERS:
+    for c in _CHARACTERS:
         if (set(c.factions) | set(c.schools)) & bonds:
             out.add(c.name)
     return out
 
 
 def framework_members(framework: str) -> list[str]:
-    """过渡框架成员名单(注册表现算;统一保护集迭代裁定:策展档位
-    标签消费的迁移单一源,替代已删除的 TRANSITION_PACK 过滤)。
-
-    成员 = 框架键面(:data:`FRAMEWORK_FACTIONS`)各羁绊 :func:`bond_members`
-    的并集(阵营∪流派口径);未注册框架返回空表。返回序 = ``CHARACTERS``
-    声明序——消费面(配方 core_chars)对序敏感,禁无序集合直出。"""
+    """过渡框架成员名单(注册表现算):成员 = FRAMEWORK_FACTIONS 各羁绊 bond_members 的并集;未注册框架返回空表。
+    返回序 = CHARACTERS 声明序——消费面(配方 core_chars)对序敏感,禁无序集合直出。"""
     bonds = FRAMEWORK_FACTIONS.get(framework, ())
     if not bonds:
         return []
@@ -80,5 +61,5 @@ def framework_members(framework: str) -> list[str]:
     for bond in bonds:
         members |= bond_members(bond)
     # 同名多档(阿哈 4/5/7)按首档位归并,保注册表声明序
-    return list(dict.fromkeys(c.name for c in CHARACTERS
+    return list(dict.fromkeys(c.name for c in _CHARACTERS
                               if c.name in members))
