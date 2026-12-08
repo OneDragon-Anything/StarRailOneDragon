@@ -454,8 +454,8 @@ class CurrencyWarService:
     # ===== plaza 语料域 =====
 
     @functools.cached_property
-    def plaza_carry_clusters(self):
-        """carry 主C 实战聚类(生成器产;类型见 def 的 PlazaCarryCluster)。"""
+    def plaza_carry_clusters(self) -> tuple[PlazaCarryCluster, ...]:
+        """carry 主C 实战聚类(生成器产)。"""
         return tuple(_carry_cluster(entry) for entry in self._load('cw_plaza', 'plaza_comps.json')['carry_clusters'])
 
     @functools.cached_property

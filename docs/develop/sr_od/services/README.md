@@ -1,10 +1,10 @@
 # 游戏数据服务层（services）
 
-> `src/sr_od/services/` 的说明。星穹铁道里不随账号变化的游戏数据（光锥、遗器、角色、材料从哪里来）放在 `assets/game_data/` 下的 JSON 文件里，这个包里的 service 负责读取、构建和查询。本文写的是系统现在的设计，和代码同步维护。
+> `src/sr_od/services/` 的说明。星穹铁道里不随账号变化的游戏数据（光锥、遗器、角色、材料、货币战争从哪里来）放在 `assets/game_data/` 下的 JSON 文件里，这个包里的 service 负责读取、构建和查询。本文写的是系统现在的设计，和代码同步维护。
 
 ## 1. 是什么
 
-**service** 是一个类：把某一个业务域的数据文件读进来，整理成便于查询的对象，再提供查询方法。现在有四个。
+**service** 是一个类：把某一个业务域的数据文件读进来，整理成便于查询的对象，再提供查询方法。现在有五个。
 
 | 域 | service | 数据文件 |
 |---|---|---|
@@ -12,12 +12,13 @@
 | 遗器 | `RelicService` | `assets/game_data/relic/` 下 1 个 |
 | 角色 | `CharacterService` | `assets/game_data/character/` 下 4 个 |
 | 材料 | `MaterialService` | `assets/game_data/material/` 下 1 个 |
+| 货币战争 | `CurrencyWarService` | `assets/game_data/cw_*` 8 个子目录共 15 个 |
 
 另有三样配套的东西：
 
 - **读取函数** `load_game_data`（`game_data_loader.py`）：读一份 JSON 文件。所有 service 读文件都经过它。
 - **类型定义** `<域名>_def.py`：数据类，以及命途、属性、秘技类型这类取值固定的常量对象。这个文件不读数据。材料域没有数据类，所以没有这个文件。
-- **模板构建** `<域名>_templates.py`：从模板库（`assets/template/` 下的图片）构建识别用的派生视图。光锥、遗器、角色三个域有。
+- **模板构建** `<域名>_templates.py`：从模板库（`assets/template/` 下的图片）构建识别用的派生视图。光锥、遗器、角色三个域有。货币战争域的识别模板由玩法自己的识别层（`application/currency_war/obs/`）加载，不走 service。
 
 目录结构：
 
@@ -36,8 +37,11 @@ src/sr_od/services/
 │   ├── character_def.py         # Character、CharacterPath、CharacterCombatType、CharacterTechniqueType 等
 │   ├── character_service.py     # CharacterService
 │   └── character_templates.py   # 角色头像模板的构建
-└── material/
-    └── material_service.py      # MaterialService
+├── material/
+│   └── material_service.py      # MaterialService
+└── currency_war/
+    ├── currency_war_def.py      # Character、Equipment、Trait、PlazaAugment 等数据类与类别常量
+    └── currency_war_service.py  # CurrencyWarService
 ```
 
 ## 2. 一次读取怎么走
@@ -61,7 +65,7 @@ src/sr_od/services/
 
 ## 3. 写 service 的约定
 
-- **构造函数**：`__init__(self, template_loader: TemplateLoader | None = None, data_dir: Path | None = None)`。材料域没有模板，只有 `data_dir`。构造时不读文件。
+- **构造函数**：`__init__(self, template_loader: TemplateLoader | None = None, data_dir: Path | None = None)`。材料域和货币战争域没有模板，只有 `data_dir`。构造时不读文件。
 - **视图一律 `cached_property`**，构建后只读。视图把内部的字典、列表直接交给调用方，不另复制一份，所以调用方不要原地修改。
 - **读文件只经 `load_game_data`**。
 - **service 不持有 `SrContext`**。它和账号实例的配置无关，不在 `reload_instance_config()` 重置的范围内。
@@ -75,7 +79,7 @@ src/sr_od/services/
 - 文件里只有数据。「这份数据从哪里来、怎么核对」这类说明不写在文件里，写在生成器脚本的文件头和各数据维护 skill 的文档里。
 - 由生成器产出的文件不手改，要改就改生成器再重新生成。例外是 `light_cone/light_cones.json` 里已有光锥的获取途径和特效文本：生成器原样沿用文件里的值，写错了直接改文件里那一条（见 `sr-od-dev-cone-data` skill 第 3 节）。哪些文件是人工维护的，见第 5 节的表。
 
-## 4. 四个 service 的接口
+## 4. 五个 service 的接口
 
 每一行列的是「属性或方法」和它的含义。「→」表示从什么查到什么。
 
@@ -172,7 +176,55 @@ src/sr_od/services/
 | `find_dungeon_by_material(material_name)` | 材料名 → 指南分类名列表。表里没有返回空列表 |
 | `find_missions_by_material(material_name)` | 材料名 → 具体关卡列表。表里没有返回空列表 |
 
-## 5. 数据文件清单（8 个）
+### 4.5 `CurrencyWarService`
+
+上下文属性是 `ctx.currency_war_service`。这个域没有模板。数据类（`Character`、`Equipment`、`Trait`、`PlazaAugment` 等）和装备类别常量在 `currency_war_def.py`。视图按玩法子域分组。
+
+| 数据视图 | 含义 |
+|---|---|
+| `characters` | 全部角色，`tuple[Character, ...]`（官方注册表镜像） |
+| `system_units` | 系统单位名 → `SystemUnit`（手工登记，如召唤物） |
+| `all_units` | 角色和系统单位的并集 |
+| `character_roster` / `system_unit_roster` / `all_unit_names` | 角色 / 系统单位 / 全部单位的名字集合（派生） |
+| `expert_chars` | 专家顾问角色名集合 |
+| `bwiki_chars` | (角色名, 费用) → `BwikiChar`，BWIKI 的逐星数值层 |
+| `bwiki_gaps` | BWIKI 还没填的角色名单，(名, 费) 元组 |
+| `bwiki_fetched_at` | BWIKI 抓取日期戳 |
+| `equipments` | 装备规范名 → `Equipment` |
+| `equipment_roster` | 装备规范名集合（派生） |
+| `equip_aliases` | 别名 → 装备规范名（手工登记与派生合并） |
+| `equip_extra` / `equip_manual_aliases` / `bwiki_pull_types` | 手工登记的额外装备 / 手工别名 / BWIKI 拉取类别 |
+| `equip_basic_names` | 基础名称 → `EquipBasicName` |
+| `category_basic_names` / `item_basic_names` | 类别名 / 道具名 → 该类下基础名称列表 |
+| `wear_only_by` / `wear_prerequisites` / `wear_by_anyone` | 装备佩戴限制三张表（专用 / 有前提 / 谁都能穿） |
+| `traits` | 羁绊 id → `Trait` |
+| `trait_by_name` | 羁绊名 → `Trait` |
+| `plaza_augments` / `plaza_portals` | 投资策略 / 投资环境全表，tuple |
+| `spot_lights` | 全部主角光环，tuple |
+| `items` | 全部道具，tuple |
+| `boss_nicknames` | 首领简称 → 规范名 |
+| `boss_mechanics` | 规范名 → 机制词条列表 |
+| `boss_mechanic_nicks` | 机制词条 → 简称（派生） |
+| `affix_effects` | 词缀名 → 游戏原文效果。运行时识别到新词缀会写回对应 JSON 文件，已加载的视图不变 |
+| `wear_affix_semantics` | 词缀名 → `AffixWearSemantics`（结构化穿戴语义） |
+| `plaza_carry_clusters` | 攻略语料按主 C 的实战聚类，`tuple[PlazaCarryCluster, ...]` |
+| `plaza_global` | 语料全局统计（开局过渡池先验等） |
+
+| 查询方法 | 含义 |
+|---|---|
+| `get_char(name, cost=None)` | 角色名（可带费用档）查 `Character`。查不到返回 `None` |
+| `assert_expert_names(names)` | 名单里有不是专家顾问的角色就抛错 |
+| `char_first_faction(char_id)` | 角色的第一个阵营名 |
+| `chars_by_cost(cost)` / `chars_by_faction(faction, include_schools=True)` | 按费用 / 按阵营查角色列表 |
+| `get_equip(name)` | 装备规范名或别名查 `Equipment`。查不到返回 `None` |
+| `basic_name_of_badge(badge)` / `basic_names_of(name, badge='')` | 按角标 / 按名字加角标推断装备基础名称 |
+| `augments_by_id()` / `portals_by_id()` / `spot_light_by_id()` | id → 投资策略 / 投资环境 / 主角光环条目 |
+| `normalize_boss_name(name)` | 首领简称归一化成规范名 |
+| `boss_tags(bosses)` | 首领列表 → (规范名串, 机制标签串) |
+| `cluster_by_carry()` | 主 C 名 → 聚类条目 |
+| `early_transition_pool()` | 开局阶段单位名 → 出现频次 |
+
+## 5. 数据文件清单（23 个）
 
 | 文件 | 内容 | 谁维护 |
 |---|---|---|
@@ -184,14 +236,30 @@ src/sr_od/services/
 | `character/character_details.json` | 每名角色的行迹和星魂 | 生成器 `gen_character_details.py` |
 | `character/character_trace_materials.json` | 角色行迹材料归属表 | 生成器 `generate_trace_material_const.py` |
 | `material/dungeon_drops.json` | 一个对象，三个键 `drops`、`extra_sources`、`missions`，对应 4.4 的三个数据视图 | 生成器 `generate_ascension_const.py` |
+| `cw_character/characters.json` | 货币战争角色注册表数组（官方镜像），每项含技能块 | 生成器 `gen_plaza_chars.py` |
+| `cw_character/system_units.json` | 系统单位，对象（键 = 单位名） | 人工维护 |
+| `cw_character/bwiki_chars.json` | BWIKI 逐星数值层，对象三键 `chars`、`gaps`、`fetched_at` | 生成器 `gen_bwiki_chars.py` |
+| `cw_equipment/equipments.json` | 装备注册表，对象（键 = 规范名） | 生成器 `gen_equip_registry.py`（手工登记的输入在 `equip_extra.json`） |
+| `cw_equipment/equip_extra.json` | 手工登记的额外装备、别名、BWIKI 拉取类别，三键 | 人工维护 |
+| `cw_equipment/equip_basic_names.json` | 装备基础名称名录，三键 | 人工维护 |
+| `cw_equipment/equip_wear_rules.json` | 装备佩戴限制，三键 | 人工维护 |
+| `cw_trait/traits.json` | 羁绊注册表，对象（键 = 羁绊 id） | 生成器 `gen_traits.py` |
+| `cw_invest/invests.json` | 投资策略与投资环境，两键 `augments`、`portals` | 生成器 `gen_plaza_invest.py` |
+| `cw_spot_light/spot_lights.json` | 主角光环，数组 | 生成器 `gen_plaza_spot_lights.py` |
+| `cw_item/items.json` | 道具，数组 | 人工维护 |
+| `cw_enemy/enemies.json` | 首领简称、机制词条、机制简称，三键 | 人工维护 |
+| `cw_enemy/affix_effects.json` | 词缀名 → 效果原文 | 运行时写回：识别器（`cw_briefing_obs`）采到新词缀时追加 |
+| `cw_enemy/affix_wear_semantics.json` | 词缀的结构化穿戴语义 | 人工维护 |
+| `cw_plaza/plaza_comps.json` | 攻略语料聚类与全局统计，两键 `carry_clusters`、`global` | 生成器 `gen_plaza_comps.py` |
 
 生成器脚本都在各数据维护 skill 的 `scripts/` 目录下。文件路径都在 `assets/game_data/` 下。
 
 - 光锥的两个生成器在 `sr-od-dev-cone-data`。
 - 遗器的对账脚本在 `sr-od-dev-relic-data`。
 - 角色的三个生成器和材料的生成器在 `sr-od-dev-character-data`。
+- 货币战争的七个生成器（含 `gen_plaza_chars`）在 `sr-od-dev-currency-war`。
 
-游戏版本更新时怎么刷新这些文件，见 [version-update-adaptation](../../../../skills/sr-od-dev-version-update-adaptation/SKILL.md) 和上面三个 skill。
+游戏版本更新时怎么刷新这些文件，见 [version-update-adaptation](../../../../skills/sr-od-dev-version-update-adaptation/SKILL.md) 和上面几个 skill。
 
 ## 6. 相关文档
 
