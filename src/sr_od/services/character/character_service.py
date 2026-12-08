@@ -29,7 +29,6 @@ _CHARACTERS_FILE = ('character', 'characters.json')
 _ASCENSION_FILE = ('character', 'character_ascension.json')
 _DETAILS_FILE = ('character', 'character_details.json')
 _TRACE_MATERIALS_FILE = ('character', 'character_trace_materials.json')
-_TRACE_LEVELUP_FILE = ('character', 'character_trace_levelup_costs.json')
 
 # 晋阶表键内出现过的中点分隔符(官方 wiki 快照「·」「•」混用,如
 # 「开拓者·毁灭」与「开拓者•欢愉」并存)
@@ -60,7 +59,7 @@ def _resolve_enum(field_name: str, constant_name: object, character_name: object
 class CharacterService:
     """角色域的数据与识别模板。
 
-    数据视图来自 assets/game_data/character 下的五份文件；模板视图由盘上的角色头像模板和数据视图派生。
+    数据视图来自 assets/game_data/character 下的四份文件；模板视图由盘上的角色头像模板和数据视图派生。
     构造时不读文件，每个视图在第一次访问时才读、构建后只读。template_loader 传 None 时模板视图不可用。
     """
 
@@ -125,11 +124,6 @@ class CharacterService:
     def trace_materials(self) -> dict[str, list[str]]:
         """角色中文名 → 行迹材料名列表。"""
         return load_game_data(*_TRACE_MATERIALS_FILE, data_dir=self.data_dir)
-
-    @cached_property
-    def trace_levelup_costs(self) -> dict[str, dict[str, int]]:
-        """段名（如「1→2」）→ 材料名 → 数量。"""
-        return load_game_data(*_TRACE_LEVELUP_FILE, data_dir=self.data_dir)
 
     @cached_property
     def _normalized_ascension_key_index(self) -> dict[str, str]:
@@ -216,17 +210,6 @@ class CharacterService:
         if len(hits) != 1:
             return None
         return list(self.trace_materials[index[hits[0]]])
-
-    def total_trace_cost(self, from_level: int, to_level: int) -> dict[str, int]:
-        """技能从 from_level 升到 to_level 的材料合计(半开区间,不含 from_level
-        所在行,含 to_level 行;如 total_trace_cost(1, 8) = 1→2 至 7→8 各段之和)。"""
-        result: dict[str, int] = {}
-        for seg_name, mats in self.trace_levelup_costs.items():
-            a = int(seg_name.split('→')[0])
-            if from_level < a + 1 <= to_level:
-                for name, amount in mats.items():
-                    result[name] = result.get(name, 0) + amount
-        return result
 
     def resolve_traces(self, avatar_id: int) -> tuple[CharacterTraceDef, ...]:
         """角色数字 id → 行迹定义（miss 返回空元组，不抛异常）。"""

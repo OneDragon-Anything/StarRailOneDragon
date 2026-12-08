@@ -29,8 +29,7 @@ description: 维护崩坏:星穹铁道「角色数据」全流程的单一入口
 | `assets/game_data/character/characters.json` | **手动** | 在数组末尾追加一名角色:一个对象,八个字段;字段规则见附录 A | `CharacterService().get_by_id('<新id>')` 命中且字段正确;旧角色抽查非 None;文件仍是合法的 JSON |
 | `assets/game_data/character/character_details.json` | 脚本生成 | `uv run python skills/sr-od-dev-character-data/scripts/gen_character_details.py`(输入步骤 1 的 char_details.json) | `CharacterService().resolve_traces(<avatarId>)`/`resolve_eidolons(<avatarId>)` 非空 |
 | `assets/game_data/character/character_ascension.json` + `assets/game_data/material/dungeon_drops.json` | 脚本生成 | `uv run python skills/sr-od-dev-character-data/scripts/generate_ascension_const.py`(官方 wiki 直拉) | `CharacterService().find_ascension('<cn>')` 命中;**产出表覆盖**——本轮新实装材料经 `MaterialService().find_missions_by_material('<材料名>')` 命中实例;官方词条滞后导致实例映射缺失时(材料只进分类清单、无映射)登记待补,commit 注明,wiki 补齐后重跑本生成器追补 |
-| `assets/game_data/character/character_trace_levelup_costs.json` | 脚本生成(低频) | `generate_trace_cost_const.py`;全 5 星统一固定表,仅游戏机制变更时重跑 | 表结构不变即无需动 |
-| `assets/game_data/character/character_trace_materials.json` | 脚本生成 | `generate_trace_material_const.py`(BWIKI 角色页「技能晋阶材料」逐角色抓取,页面缓存可断点续跑;BWIKI 标题与角色定义名不一致走脚本内标题覆盖表) | `CharacterService().find_trace_materials('<cn>')` 命中;三重锚点(星神★阿哈/黄泉/藿藿)固化前强制校验。注:行迹材料名随命途线与实装年代变化,数量表的样本页名称不作归属依据 |
+| `assets/game_data/character/character_trace_materials.json` | 脚本生成 | `generate_trace_material_const.py`(BWIKI 角色页「技能晋阶材料」逐角色抓取,页面缓存可断点续跑;BWIKI 标题与角色定义名不一致走脚本内标题覆盖表) | `CharacterService().find_trace_materials('<cn>')` 命中;三重锚点(星神★阿哈/黄泉/藿藿)固化前强制校验。注:行迹材料名随命途线与实装年代变化 |
 
 - **先手动追加角色,再跑生成器**:`generate_trace_material_const.py` 按这份文件的角色清单逐个抓取,角色没录进去就不会为它产出条目;`generate_ascension_const.py` 读它查角色属性(同一区域有多个凝滞虚影时,靠属性判断材料属于哪个)。
 - 生成器均项目根运行。数据文件里只有数据,来源与口径的说明写在生成器脚本的文件头。**生成器产出的文件禁手改**(单一源 = 官方 wiki,修正走重新生成);生成后过目 diff。

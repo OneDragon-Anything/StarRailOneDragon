@@ -2,7 +2,7 @@
 
 ## 1. 定位
 
-维护项目「角色数据」的版本刷新全流程与项目内角色 id 定义。数据在 `assets/game_data/character/` 下，共五份文件，由角色 service `CharacterService` 读取；另有一份材料数据（`assets/game_data/material/dungeon_drops.json`）由本 skill 的一个生成器顺带产出。
+维护项目「角色数据」的版本刷新全流程与项目内角色 id 定义。数据在 `assets/game_data/character/` 下，共四份文件，由角色 service `CharacterService` 读取；另有一份材料数据（`assets/game_data/material/dungeon_drops.json`）由本 skill 的一个生成器顺带产出。
 
 流程分三步：拉列表 → 更新数据文件 → 头像，和光锥、遗器两个数据 skill 同构。区别在角色表里有人工判断的字段，所以角色表是手工维护的，其余文件由生成器产出。
 
@@ -16,14 +16,14 @@
 
 - `SKILL.md`：三步流程，加三个附录（角色 id 定义、皮肤模板 id 定义、两个模板库的位置与用途）。
 - 拉取脚本三个：`fetch_sr_wiki_characters.py`、`fetch_hoyowiki_en_names.py`、`fetch_character_details.py`。
-- 生成器四个：`gen_character_details.py`、`generate_ascension_const.py`（同时产出材料的副本产出表）、`generate_trace_material_const.py`、`generate_trace_cost_const.py`。
+- 生成器三个：`gen_character_details.py`、`generate_ascension_const.py`（同时产出材料的副本产出表）、`generate_trace_material_const.py`。
 - 对账脚本 `align_character_ids.py`。对账的锚是 `scripts/_wiki_map.py` 里的 `WIKI_CHARACTERS`，键是归一化以后的英文名。
 - 项目侧配套：角色 service `src/sr_od/services/character/character_service.py`。
 
 ## 4. 关键设计动机
 
-- **数据放数据文件，不写在源码里**。这和把游戏数据写成代码常量的做法不一样。理由：角色数据随游戏版本变，不是代码。读取和查询归角色 service，源码只留逻辑。项目级的约定见 `docs/develop/sr_od/services/README.md`。三个生成器脚本名里仍带 `_const`，是沿用旧名，不代表产物还是源码。
-- **角色表手工维护，其余文件由生成器产出**。这和「整条链路全自动生成」不一样。理由：角色表里有要人判断的字段。国际服词条没同步时，英文名要人工定；秘技类型要读描述来分类；增益持续秒数拿不准时要按先例定。生成器只产出能从 wiki 机械得到的部分：行迹和星魂、晋阶材料、行迹材料、行迹升级费用。
+- **数据放数据文件，不写在源码里**。这和把游戏数据写成代码常量的做法不一样。理由：角色数据随游戏版本变，不是代码。读取和查询归角色 service，源码只留逻辑。项目级的约定见 `docs/develop/sr_od/services/README.md`。两个生成器脚本名里仍带 `_const`，是沿用旧名，不代表产物还是源码。
+- **角色表手工维护，其余文件由生成器产出**。这和「整条链路全自动生成」不一样。理由：角色表里有要人判断的字段。国际服词条没同步时，英文名要人工定；秘技类型要读描述来分类；增益持续秒数拿不准时要按先例定。生成器只产出能从 wiki 机械得到的部分：行迹和星魂、晋阶材料、行迹材料。
 - **先手工追加角色，再跑生成器**。理由：`generate_trace_material_const.py` 按角色表逐个抓取，角色没录进去就不会有它的条目；`generate_ascension_const.py` 读角色表里的属性，判断材料属于哪个角色。
 - **wiki 映射放在脚本里**（`scripts/_wiki_map.py`），各脚本直接导入，对账脚本也拿它当锚。刻意不采纳的备选：单独的中间映射 JSON 文件（已废除）。映射只留一个副本。
 - **角色表的命途、属性、秘技类型写常量名，不写编号**。理由：两个秘技类型常量的编号相同，按编号存会把它们混成一种。规则和例子见 `docs/develop/sr_od/services/README.md` 第 3 节。

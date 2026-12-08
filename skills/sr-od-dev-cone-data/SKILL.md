@@ -38,13 +38,12 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 |---|---|---|---|
 | `assets/game_data/light_cone/light_cones.json` | 脚本生成 | `uv run python skills/sr-od-dev-cone-data/scripts/build_light_cones.py`（读两个 wiki 缓存 + 现数据文件的冻结文本,直产数据文件） | `LightConeService().resolve_light_cone('<新光锥名>')` 命中且 id/星级/命途正确；文件仍是合法的 JSON |
 | `assets/game_data/light_cone/light_cone_ascension.json` | 脚本生成 | `uv run python skills/sr-od-dev-cone-data/scripts/generate_light_cone_ascension_const.py`（BWIKI 逐光锥页逐页抓取，约几分钟） | 内置锚点校验与解析数下限，不符即拒绝生成；生成后过目 diff |
-| `assets/game_data/light_cone/light_cone_materials.json` | 脚本生成 | 用浏览器打开 BWIKI「光锥晋阶材料一览」页，把网页另存为 `.debug/temp/bwiki_lc_materials.html`（EdgeOne 反爬，脚本直接请求会被拦，所以要先用浏览器拿到页面），再 `uv run python skills/sr-od-dev-cone-data/scripts/generate_light_cone_material_const.py` | 生成后过目 diff |
 | `sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` | 手动 | 总数、空 id 白名单（`PENDING_INTL_SYNC`）、基准值（含 id 基准）随版本同步改 | 相关测试全量通过 |
 
 - 数据文件里只有数据，来源与口径的说明写在生成器脚本的文件头。生成器产出的文件**禁手改**（修正走重新生成）；生成后**人工审阅 diff**——数据文件 diff 里新增的词条逐条过目，文本漂移报告确认冻结语义符合预期。
 - 条目顺序：生成器按数据文件里现有的顺序写回条目。它自己不插入条目，也不追加条目。
 - 新光锥怎么进来：先在 `light_cones.json` 的数组末尾手工加一项，再跑生成器，由它校验。校验通过时输出里有「已生成」；没通过时输出里有「校验失败,未写盘」，这时文件没有被改写。手工加这一项是上面「禁手改」的例外。wiki 里有、数据文件里没有的光锥，生成器会报「wiki 详情未被数据文件引用」，不写盘。一项怎么填见本节末尾的「新光锥一项怎么填」。
-- 养成材料两表源 = BWIKI（官方 wiki 无结构化突破数据，实证在 `generate_light_cone_ascension_const.py` docstring），版本更新后同样重跑刷新。
+- 养成材料的晋阶表源 = BWIKI（官方 wiki 无结构化突破数据，实证在 `generate_light_cone_ascension_const.py` docstring），版本更新后同样重跑刷新。
 - 实机验证：账号抽到新光锥后，在装备替换列表/详情页识别验证（识别手法归装备域）；未抽取则提交信息注明。
 
 **新光锥一项怎么填**

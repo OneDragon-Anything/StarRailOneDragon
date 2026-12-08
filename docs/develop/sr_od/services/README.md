@@ -8,9 +8,9 @@
 
 | 域 | service | 数据文件 |
 |---|---|---|
-| 光锥 | `LightConeService` | `assets/game_data/light_cone/` 下 3 个 |
+| 光锥 | `LightConeService` | `assets/game_data/light_cone/` 下 2 个 |
 | 遗器 | `RelicService` | `assets/game_data/relic/` 下 1 个 |
-| 角色 | `CharacterService` | `assets/game_data/character/` 下 5 个 |
+| 角色 | `CharacterService` | `assets/game_data/character/` 下 4 个 |
 | 材料 | `MaterialService` | `assets/game_data/material/` 下 1 个 |
 
 另有三样配套的东西：
@@ -88,15 +88,12 @@ src/sr_od/services/
 | `light_cones` | 全部光锥，`tuple[LightConeDef, ...]`，顺序和文件一致 |
 | `by_name` | 光锥中文名 → `LightConeDef` |
 | `ascension_data` | 光锥中文名 → 段名 → 材料名 → 数量 |
-| `material_data` | 材料名 → 用这种材料晋阶的光锥名列表 |
 
 | 查询方法 | 含义 |
 |---|---|
 | `resolve_light_cone(name)` | 光锥名 → `LightConeDef`。查不到返回 `None` |
 | `get_ascension(cn_name)` | 光锥中文名 → `LightConeAscension`。查不到返回 `None` |
 | `material_totals(cn_name)` | 光锥中文名 → 满晋阶的材料总量。查不到返回空字典 |
-| `light_cones_for_material(material_name)` | 材料名 → 光锥名列表。表外材料返回空列表 |
-| `materials_for_light_cone(cone_name)` | 光锥名 → 它晋阶要用的专属材料列表。表外光锥返回空列表 |
 
 | 模板视图 | 含义 |
 |---|---|
@@ -143,7 +140,6 @@ src/sr_od/services/
 | `traces` | 角色数字编号 → 行迹定义（满级），`tuple[CharacterTraceDef, ...]` |
 | `eidolons` | 角色数字编号 → 星魂定义（全部层），`tuple[CharacterEidolonDef, ...]` |
 | `trace_materials` | 角色中文名 → 行迹材料名列表 |
-| `trace_levelup_costs` | 段名（如 `1→2`）→ 材料名 → 数量 |
 
 | 查询方法 | 含义 |
 |---|---|
@@ -154,7 +150,6 @@ src/sr_od/services/
 | `get_ascension(cn_name)` | 角色中文名 → 晋阶材料表 `CharacterAscension`。表里没有返回 `None` |
 | `find_ascension(character_cn)` | 和 `get_ascension` 一样，多一层归一化：去掉名字里的分隔符后按前缀匹配，所以带性别后缀的开拓者名字也能查到。表里没有、或者匹配到不止一条，返回 `None` |
 | `find_trace_materials(character_cn)` | 角色中文名 → 行迹材料名列表。归一化的做法同上。表里没有返回 `None` |
-| `total_trace_cost(from_level, to_level)` | 行迹技能从 `from_level` 升到 `to_level` 各段的材料合计。区间含 `to_level` 那一段，不含 `from_level` 那一段 |
 | `resolve_traces(avatar_id)` | 角色数字编号 → 行迹定义。查不到返回空元组 |
 | `resolve_eidolons(avatar_id)` | 角色数字编号 → 星魂定义。查不到返回空元组 |
 
@@ -177,26 +172,24 @@ src/sr_od/services/
 | `find_dungeon_by_material(material_name)` | 材料名 → 指南分类名列表。表里没有返回空列表 |
 | `find_missions_by_material(material_name)` | 材料名 → 具体关卡列表。表里没有返回空列表 |
 
-## 5. 数据文件清单（10 个）
+## 5. 数据文件清单（8 个）
 
 | 文件 | 内容 | 谁维护 |
 |---|---|---|
 | `light_cone/light_cones.json` | 光锥数组，每项有 `id`、`name`、`rarity`、`path_id`、`obtain`、`skill` | 生成器 `build_light_cones.py` 校验并写回。生成器自己不加条目，新光锥要先手工加到数组末尾再跑生成器（做法见 `sr-od-dev-cone-data` skill 第 3 节） |
 | `light_cone/light_cone_ascension.json` | 光锥晋阶材料表 | 生成器 `generate_light_cone_ascension_const.py` |
-| `light_cone/light_cone_materials.json` | 光锥晋阶材料使用表 | 生成器 `generate_light_cone_material_const.py` |
 | `relic/relic_sets.json` | 遗器套装数组，每项有 `id`、`set_name`、`kind`、`pieces`、`effects`、`obtain` | 人工维护。对账脚本是 `build_relic_authority_table.py` |
 | `character/characters.json` | 角色数组，每项有 `id`、`cn`、`path`、`combat_type`、`level`、`technique_type`、`buff_lasting_seconds`、`avatar_id` | 人工维护 |
 | `character/character_ascension.json` | 角色晋阶材料表 | 生成器 `generate_ascension_const.py` |
 | `character/character_details.json` | 每名角色的行迹和星魂 | 生成器 `gen_character_details.py` |
 | `character/character_trace_materials.json` | 角色行迹材料归属表 | 生成器 `generate_trace_material_const.py` |
-| `character/character_trace_levelup_costs.json` | 行迹升级材料数量表 | 生成器 `generate_trace_cost_const.py` |
 | `material/dungeon_drops.json` | 一个对象，三个键 `drops`、`extra_sources`、`missions`，对应 4.4 的三个数据视图 | 生成器 `generate_ascension_const.py` |
 
 生成器脚本都在各数据维护 skill 的 `scripts/` 目录下。文件路径都在 `assets/game_data/` 下。
 
-- 光锥的三个生成器在 `sr-od-dev-cone-data`。
+- 光锥的两个生成器在 `sr-od-dev-cone-data`。
 - 遗器的对账脚本在 `sr-od-dev-relic-data`。
-- 角色的四个生成器和材料的生成器在 `sr-od-dev-character-data`。
+- 角色的三个生成器和材料的生成器在 `sr-od-dev-character-data`。
 
 游戏版本更新时怎么刷新这些文件，见 [version-update-adaptation](../../../../skills/sr-od-dev-version-update-adaptation/SKILL.md) 和上面三个 skill。
 
