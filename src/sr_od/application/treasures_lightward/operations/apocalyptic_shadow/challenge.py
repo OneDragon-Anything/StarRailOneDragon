@@ -28,13 +28,20 @@ from sr_od.application.treasures_lightward.operations.apocalyptic_shadow.team_fi
 from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
     from sr_od.context.sr_context import SrContext
 
 _SELECT_SCREEN: str = '末日幻影-选关'
 _TEAM_SCREEN: str = '末日幻影-编队'
 _BANNER_SCREEN: str = '末日幻影-首领简报'
+_BOSS_INFO_SCREEN: str = '末日幻影-首领信息'
 _RESULT_SCREEN: str = '末日幻影-节点结算'
 _NODE_SCREEN: str = '忘却之庭-节点画面'
+
+#: 首领信息页每个翻页按钮的连点上限:点击后返回的等待不计节点重试预算,
+#: 按钮一直在、点了没反应时会无限点下去,到了上限转失败
+_BOSS_INFO_CLICK_LIMIT: int = 6
 
 __all__ = [
     'TlAsTeamFillOp',
@@ -67,6 +74,8 @@ class TlApocalypticShadowChallengeOp(SrOperation):
         self.fill_op = TlAsTeamFillOp(ctx, team_names)
         self.equip_op = TlAsAxiomEquipOp(ctx, buff_slots)
         self.battle_op = TlAsBattleOp(ctx)
+        self._boss_info_clicks: dict[str, int] = {
+            '按钮-前往编队': 0, '按钮-下一步': 0}  #: 首领信息页各翻页按钮的已点次数(键 = 区域名)
 
     @operation_node(name='进入编队屏', is_start_node=True, node_max_retry_times=10)
     def _enter_team(self) -> OperationRoundResult:
@@ -74,6 +83,7 @@ class TlApocalypticShadowChallengeOp(SrOperation):
 
         选关屏入口按钮随难度状态变形:未通关难度 = 中央「前往挑战」大按钮;
         已通关难度 = 节点分数卡下的「重新挑战」(两态同屏,前者消失)。
+        没挑战过的难度点「前往挑战」先到首领信息页,返回 BOSS_INFO 交给「首领信息翻页」。
         首领简报横幅可见 = 挑战已发起(编队满员态进编队屏游戏会自动弹简报),
         返回 BANNER_UP 直连战斗推进,跳过填充/装配。节点画面(左栏「查看详情」)
         可见 = 挑战进行中,返回 BATTLE_ONGOING 直连战斗推进。"""
@@ -83,6 +93,9 @@ class TlApocalypticShadowChallengeOp(SrOperation):
             # 难度与目标人数匹配校验(星启 04 三行/双节点 01-03 两行,由
             # read_team_nodes 锚行数实读)——不匹配在填充防御处显式失败
             return self.round_success()
+        if self.check_and_update_current_screen(
+                screen, screen_name_list=[_BOSS_INFO_SCREEN]) == _BOSS_INFO_SCREEN:
+            return self.round_success('BOSS_INFO', wait=0)
         if self.round_by_find_area(screen, _BANNER_SCREEN, '提示-点击空白处关闭').is_success:
             return self.round_success('BANNER_UP')
         if self.round_by_find_area(screen, _NODE_SCREEN, '面板-查看详情').is_success:
@@ -110,7 +123,41 @@ class TlApocalypticShadowChallengeOp(SrOperation):
             return self.round_retry('选关屏点前往挑战', wait=2.5)
         return self.round_retry('画面异常(既非选关屏也非编队屏)', wait=1.5)
 
+    @node_from(from_name='进入编队屏', status='BOSS_INFO')
+    @operation_node(name='首领信息翻页', node_max_retry_times=8)
+    def _turn_boss_info(self) -> OperationRoundResult:
+        """翻首领信息页到编队屏。每轮开头先认编队屏,这是本节点唯一的成功出口;
+        两个翻页按钮各数各的(星启两页「下一步」共用一个计数),点完一律留在本节点。"""
+        screen = self.last_screenshot
+        if self.check_and_update_current_screen(
+                screen, screen_name_list=[_TEAM_SCREEN]) == _TEAM_SCREEN:
+            return self.round_success(wait=2)
+        for area_name in ('按钮-前往编队', '按钮-下一步'):
+            if self.round_by_find_area(screen, _BOSS_INFO_SCREEN, area_name).is_success:
+                return self._click_boss_info_button(screen, area_name)
+        return self.round_retry('首领信息页上没找到翻页按钮', wait=1.5)
+
+    def _click_boss_info_button(
+        self, screen: MatLike, area_name: str,
+    ) -> OperationRoundResult:
+        """点首领信息页的一个翻页按钮:先查这个按钮的连点上限,没到才点;
+        点击成功返回等待并计数,到没到编队屏由节点开头验。"""
+        clicked = self._boss_info_clicks[area_name]
+        if clicked >= _BOSS_INFO_CLICK_LIMIT:
+            return self.round_fail(
+                f'点了 {clicked} 次 {area_name}，'
+                f'{_TEAM_SCREEN} 的标题-末日幻影行、标题-编队行没有同时出现')
+        result = self.round_by_find_and_click_area(
+            screen, _BOSS_INFO_SCREEN, area_name,
+            pre_delay=0.5, success_wait=0, retry_wait=2,
+        )
+        if result.is_success:
+            self._boss_info_clicks[area_name] = clicked + 1
+            return self.round_wait(f'已点 {area_name}({clicked + 1})', wait=2)
+        return result
+
     @node_from(from_name='进入编队屏')
+    @node_from(from_name='首领信息翻页')
     @operation_node(name='编队选人', node_max_retry_times=8)
     def _fill(self) -> OperationRoundResult:
         """组合 :class:`TlAsTeamFillOp`(清空 + 填 8 人,落位回验驱动)。"""
