@@ -6,31 +6,31 @@
    默认直连拉取;`--config <快照>` 改读本地 config_v<版本>.json(plaza_fetch 落盘的
    拉取缓存)离线重跑——数据面重跑(片段)不应依赖网络,也不该因网络抖动换源。
 
-产出(只写 assets 产物与 .debug 片段,**不写任何 src 文件**;装备模板库
+产出(只写 assets 产物与 .debug 报告,**不写任何 src 文件**;装备模板库
    cw_equip/ 人工入库,不经本生成器):
    1. 官方立绘模板库 assets/template/cw_character_avatar/(立绘图源 =
       plaza 接口 role_list[].big_icon 烘焙;**角色粒度单模板**——同名多档共用一目录,
       官方多档 icon URL 全同视觉同图,底色取起始档 rarity);
-   2. 注册表段片段 .debug/game_data/currency_war/plaza/registry_chars_v<版本>.py —
-      官方逐条 `_ch(...)` 调用文本(行尾逗号合法语句形态,与 cw_chars.py 官方段
-      现状一致;参数序 = cw_chars._ch 工厂签名;每条 skills=(...) 技能块,每技能一行
-      `_sk(name, front_back, category_tags, desc)`——各星级段原文相同只存一份),
-      片段两侧标记注释与 cw_chars.py 官方段标记逐字一致——版本更新按标记整段替换
-      直接接入,零人工补逗号;
+   2. 角色注册表 assets/game_data/cw_character/characters.json — 官方角色条目
+      **数组**(按官方 id 排序;每条 = Character 条目 dict,字段序 =
+      name/cost/position/category_tags/factions/schools/independent/source/
+      is_expert/is_hide/skills;skills 数组每项 name/front_back/category_tags/desc,
+      各星级段原文相同只存一份)。只产纯角色官方段;system_units.json 是手工段,
+      不经本生成器;
    3. 掉出名单 diff 报告 .debug/game_data/currency_war/plaza/dropped_v<版本>.md —
       旧注册表名单 − 新官方名单,分「纯角色掉出(核对用名单)」与「系统单位迁出
-      (SYSTEM_UNITS 注册段 − 新官方名单,非删除)」两类;**掉出方向的唯一出口**。
+      (system_units 注册段 − 新官方名单,非删除)」两类;**掉出方向的唯一出口**。
 
 名字归一口径:官方 name U+2022(•)统一为 U+00B7(·)——全仓规范名均为间隔号,
-canon() 为归一单一源;守卫加严:产出段名字含 • 直接报错(防归一被绕过)。
+canon() 为归一单一源;守卫加严:产出条目名字含 • 直接报错(防归一被绕过)。
 
-对拍(--check-only):注册表段片段 vs config 快照逐字段对拍(63=63 归零才算过);
-main 默认产段**不跑对拍**(注册表重建落地前无对拍对象),对拍显式传参触发。
+对拍(--check-only):characters.json vs config 快照逐字段对拍(63=63 归零才算过);
+main 默认产数据**不跑对拍**,对拍显式传参触发。
 
 用法(项目根):
    uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py            # 版本更新:直连拉取 + 全部产物
    uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py --config .debug/game_data/currency_war/plaza/config_v<版本>.json --skip-templates
-                                                                                # 数据面重跑:离线快照 + 只产片段
+                                                                                # 数据面重跑:离线快照 + 只产 JSON
    uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py --check-only
 """
 from __future__ import annotations
@@ -45,9 +45,14 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
 
 REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO / "src"))  # 供掉出 diff 报告 import 现役注册表(cw_chars)
+sys.path.insert(0, str(REPO / "src"))  # 供掉出 diff 报告 import 现役注册表(service)
 
-from sr_od.application.currency_war.data.cw_chars import CharacterSkill  # noqa: E402
+from sr_od.services.currency_war.currency_war_def import CharacterSkill  # noqa: E402
+from sr_od.services.currency_war.currency_war_service import (  # noqa: E402
+    CurrencyWarService,
+)
+
+_CW = CurrencyWarService()
 
 TPL_DIR = REPO / "assets/template/cw_character_avatar"  # 官方立绘模板库(替代手采库)
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"  # 拉取缓存与生成片段统一落点(与 plaza_fetch.OUT_DIR 同目录)
@@ -70,11 +75,6 @@ SKILL_POSITION_MAP = {"Front": "front", "Back": "back"}
 # 另一技能 ('输出','辅助')——首技能口径与手写注册表值一致,放行并打印;其余不一致
 # 条目报错人工裁定。
 CATEGORY_TAG_EXCEPTIONS: frozenset[str] = frozenset({"140402", "122102", "140802", "110702"})
-
-# is_hide 条目行内注:当前唯一隐藏条目为腾荒(语义依据 =
-# docs/game/currency_war/research/v47_tenghuang_binding.md);未来版本出现其他
-# 隐藏条目时按当期语义修订本注。
-HIDE_INLINE_NOTE = "# 官方隐藏态:饮月绑定随从(双龙吟召唤,星级随饮月),非独立入池员工"
 
 # 费用档底色(BGR,imdecode 采样空间;烘焙合成用,与现库已烘底色逐像素一致)。
 # 来源:2026-08-17 冻结自旧手采库 character_cw_portrait 角块中位数(原 gen_templates 运行时采样;
@@ -238,93 +238,63 @@ def derive_all(roles: list, tmap: dict[str, tuple[int, str]]) -> list[dict]:
     return fields
 
 
-def _py_tuple(vals: tuple[str, ...]) -> str:
-    """str 元组 → Python 字面量(单元组带尾逗号,空元组 ())。"""
-    if not vals:
-        return "()"
-    inner = ", ".join(repr(v) for v in vals)
-    return f"({inner},)" if len(vals) == 1 else f"({inner})"
+def to_json_entry(f: dict) -> dict:
+    """注册表字段 dict → JSON 条目 dict(tuple → 数组、CharacterSkill → 技能 dict)。
 
-
-def _sk_line(s: CharacterSkill) -> str:
-    """单条技能行:_sk(位置参数 name/front_back/category_tags/desc),desc 走 repr 防注入。"""
-    return (f"_sk({s.name!r}, {s.front_back!r}, {_py_tuple(s.category_tags)}, "
-            f"{s.desc!r}),")
-
-
-def _ch_line(f: dict) -> str:
-    """单条注册表段条目:_ch(位置参数 name/cost/position/category_tags, 关键字参数按签名序),
-    行尾逗号 = 合法语句形态(与 cw_chars.py 官方段现状一致,按标记重写可直贴零人工)。
-
-    与默认值同形的实参省略(factions/schools 空、independent 空、is_expert/is_hide
-    False);source 恒非空恒输出。is_hide=True 附行内注(HIDE_INLINE_NOTE)。
-    skills 块恒输出(官方条目技能非空由 derive_skills 守卫保证):首行以 `skills=(`
-    收尾,每技能一行 _sk,末行 `)),` 收口——一技能一行,改一技能 diff 一行。
+    字段序 = Character 条目契约序(name/cost/position/category_tags/factions/
+    schools/independent/source/is_expert/is_hide/skills);技能项序 =
+    name/front_back/category_tags/desc。
     """
-    parts = [repr(f["name"]), str(f["cost"]), repr(f["position"]), _py_tuple(f["category_tags"])]
-    if f["factions"]:
-        parts.append(f"factions={_py_tuple(f['factions'])}")
-    if f["schools"]:
-        parts.append(f"schools={_py_tuple(f['schools'])}")
-    if f["independent"]:
-        parts.append(f"independent={f['independent']!r}")
-    parts.append(f"source={f['source']!r}")
-    if f["is_expert"]:
-        parts.append("is_expert=True")
-    if f["is_hide"]:
-        parts.append("is_hide=True")
-    lines = ["_ch(" + ", ".join(parts) + ", skills=("]
-    lines += ["    " + _sk_line(s) for s in f["skills"]]
-    lines.append(")),")
-    if f["is_hide"]:
-        lines[-1] += "  " + HIDE_INLINE_NOTE
-    return "\n".join(lines)
+    return {
+        "name": f["name"],
+        "cost": f["cost"],
+        "position": f["position"],
+        "category_tags": list(f["category_tags"]),
+        "factions": list(f["factions"]),
+        "schools": list(f["schools"]),
+        "independent": f["independent"],
+        "source": f["source"],
+        "is_expert": f["is_expert"],
+        "is_hide": f["is_hide"],
+        "skills": [
+            {"name": s.name, "front_back": s.front_back,
+             "category_tags": list(s.category_tags), "desc": s.desc}
+            for s in f["skills"]
+        ],
+    }
 
 
-def gen_registry_fragment(fields: list[dict], version: str, n_bullet: int) -> Path:
-    """产物3:官方注册表段片段(registry_chars_v<版本>.py,每条 _ch 调用)。
+def gen_characters_json(fields: list[dict], n_bullet: int) -> Path:
+    """产物2:官方角色注册表 characters.json(纯角色官方段;system_units 手工段不经此)。
 
-    片段条目行尾带逗号(合法语句形态)、两侧标记注释与 cw_chars.py 官方段
-    标记逐字一致——版本更新按标记整段替换直接接入,零人工补逗号;片段
-    自身仍可独立 exec 对拍(--check-only 往返解析,注释行不参与;exec 命名空间须同时
-    提供 _ch 与 _sk 两个工厂)。
+    数组形态,按官方 id 排序(derive_all 已排);写法 = UTF-8 / 缩进 2 /
+    中文原样 / 键按契约序 / 末尾一个换行。
     """
-    PLAZA_DIR.mkdir(parents=True, exist_ok=True)
-    lines = [
-        "# -*- coding: utf-8 -*-",
-        f"# CW v{version} 官方注册表段片段(生成器产,勿手改)。重生成:",
-        "#   uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py",
-        f"# 数据源:攻略广场 game/config API role_list({len(fields)} 条);名字已归一"
-        f"(U+2022→U+00B7,{n_bullet} 名 bullet 角色);_ch 参数序 = cw_chars._ch 工厂签名;",
-        "# 每条 skills=(...) 技能块,每技能一行 _sk(name, front_back, category_tags, desc)",
-        "# (各星级段原文相同只存一份);is_hide 条目语义见行内注。",
-        "# 标记注释与 cw_chars.py 官方段两侧标记逐字一致,按标记整段替换即接入。",
-        "# === 官方段(生成器产,勿手改;重写入口 gen_plaza_chars.py) ===",
-    ]
-    lines += [_ch_line(f) for f in fields]
-    lines.append("# === 官方段结束 ===")
-    path = PLAZA_DIR / f"registry_chars_v{version}.py"
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"[frag] 官方注册表段 {len(fields)} 条(归一 {n_bullet} 名 bullet 角色) -> {path}")
+    out_dir = REPO / "assets/game_data/cw_character"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "characters.json"
+    text = json.dumps([to_json_entry(f) for f in fields],
+                      ensure_ascii=False, indent=2) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
+    print(f"[json] 官方角色条目 {len(fields)} 条(归一 {n_bullet} 名 bullet 角色) -> {path}")
     return path
 
 
 def gen_diff_report(roles: list, version: str) -> Path:
-    """产物4:掉出名单 diff 报告(dropped_v<版本>.md;掉出方向的唯一出口)。
+    """产物3:掉出名单 diff 报告(dropped_v<版本>.md;掉出方向的唯一出口)。
 
-    口径:旧注册表名单(现役 cw_chars.CHARACTERS) − 新官方名单(canon 规范名)。
-    系统单位识别 = SYSTEM_UNITS 注册段(注册表拆分后系统单位独立人工段,
-    不再借形 cost=0 入 CHARACTERS)。分两类:
-    - 纯角色掉出 = 核对用名单(注册表官方段按片段整段替换,不单独删条目);
-    - 系统单位迁出 = SYSTEM_UNITS 注册段名单对照(非删除)。
+    口径:旧注册表名单(现役 _CW.characters) − 新官方名单(canon 规范名)。
+    系统单位识别 = system_units 注册段(注册表拆分后系统单位独立手工段,
+    不再借形 cost=0 入角色注册表)。分两类:
+    - 纯角色掉出 = 核对用名单(注册表官方段整份重产,不单独删条目);
+    - 系统单位迁出 = system_units 注册段名单对照(非删除)。
     """
-    from sr_od.application.currency_war.data.cw_chars import CHARACTERS, SYSTEM_UNITS
-
     new_names = {canon(r["name"]) for r in roles}
-    old_entries = list(CHARACTERS)
+    old_entries = list(_CW.characters)
     old_pure = {c.name for c in old_entries}
     dropped = sorted(old_pure - new_names)
-    migrated = sorted((SYSTEM_UNITS[n] for n in set(SYSTEM_UNITS) - new_names),
+    system_units = _CW.system_units
+    migrated = sorted((system_units[n] for n in set(system_units) - new_names),
                       key=lambda c: c.name)
     lines = [
         f"# CW v{version} 掉出名单 diff 报告",
@@ -332,7 +302,7 @@ def gen_diff_report(roles: list, version: str) -> Path:
         "生成器:skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py(掉出方向唯一出口)。",
         f"口径:旧注册表名单({len(old_entries)} 条纯角色) "
         f"− 新官方名单({len(new_names)} 名);系统单位迁出对照域 = "
-        f"SYSTEM_UNITS 注册段({len(SYSTEM_UNITS)} 条)。",
+        f"system_units 注册段({len(system_units)} 条)。",
         "",
         f"## A. 纯角色掉出({len(dropped)} 名)= 核对用名单",
         "",
@@ -340,7 +310,7 @@ def gen_diff_report(roles: list, version: str) -> Path:
     lines += [f"- {n}" for n in dropped]
     lines += [
         "",
-        f"## B. 系统单位迁出对照({len(migrated)} 名)= SYSTEM_UNITS 注册段 − 新官方名单(非删除)",
+        f"## B. 系统单位迁出对照({len(migrated)} 名)= system_units 注册段 − 新官方名单(非删除)",
         "",
     ]
     lines += [f"- {c.name}(旧 source={c.source!r})" for c in migrated]
@@ -348,64 +318,45 @@ def gen_diff_report(roles: list, version: str) -> Path:
     path = PLAZA_DIR / f"dropped_v{version}.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"[diff] 掉出报告:纯角色掉出 {len(dropped)} / "
-          f"系统单位迁出 {len(migrated)}(转 SYSTEM_UNITS) -> {path}")
+          f"系统单位迁出 {len(migrated)}(转 system_units) -> {path}")
     return path
 
 
-def check_fragment_vs_config(config_path: Path) -> None:
-    """对拍:注册表段片段 vs config 快照,逐字段(63=63 归零才算过,不一致非零退出)。
+def check_json_vs_config(config_path: Path) -> None:
+    """对拍:characters.json vs config 快照,逐字段(63=63 归零才算过,不一致非零退出)。
 
-    校验面:①片段文件往返解析完整(exec 收集 _ch/_sk 调用,防手改/截断);②片段与快照
+    校验面:①JSON 产物往返解析完整(source 唯一,防手改/截断);②JSON 与快照
     逐字段一致(name〔归一口径〕/cost/position/category_tags/羁绊三字段〔join
-    trait_info_list,type-3 丢弃〕/is_hide/is_expert/source/skills〔CharacterSkill 等值〕);
+    trait_info_list,type-3 丢弃〕/is_hide/is_expert/source/skills);
     ③条数与 id 集合相等。
-    由 --check-only 显式触发;main 默认产段不跑。
+    由 --check-only 显式触发;main 默认产数据不跑。
     """
     data = json.loads(config_path.read_text(encoding="utf-8-sig"))
     data = data.get("data", data)
     version = data["rpg_game_big_version"]
-    frag_path = PLAZA_DIR / f"registry_chars_v{version}.py"
-    if not frag_path.exists():
-        raise SystemExit(f"[check] 片段不存在:{frag_path}(先跑默认产段流程)")
-    records: list[dict] = []
-
-    def _ch(name: str, cost: int, position: str, category_tags: tuple[str, ...],
-            factions: tuple[str, ...] = (), schools: tuple[str, ...] = (),
-            independent: str = "", source: str = "", is_expert: bool = False,
-            is_hide: bool = False, skills: tuple[CharacterSkill, ...] = ()) -> None:
-        records.append({
-            "name": name, "cost": cost, "position": position,
-            "category_tags": tuple(category_tags), "factions": tuple(factions),
-            "schools": tuple(schools), "independent": independent, "source": source,
-            "is_expert": is_expert, "is_hide": is_hide, "skills": tuple(skills),
-        })
-
-    def _sk(name: str, front_back: str, category_tags: tuple[str, ...], desc: str) -> CharacterSkill:
-        return CharacterSkill(name=name, front_back=front_back,
-                              category_tags=tuple(category_tags), desc=desc)
-
-    # exec 命名空间 = 注册表段的两个工厂(_ch/_sk);片段内注释行不参与
-    exec(compile(frag_path.read_text(encoding="utf-8"), str(frag_path), "exec"),
-         {"_ch": _ch, "_sk": _sk})
-    expected = derive_all(data["role_list"], trait_map(data))
+    json_path = REPO / "assets/game_data/cw_character/characters.json"
+    if not json_path.exists():
+        raise SystemExit(f"[check] 产物不存在:{json_path}(先跑默认产数据流程)")
+    records: list[dict] = json.loads(json_path.read_text(encoding="utf-8"))
+    expected = [to_json_entry(f) for f in derive_all(data["role_list"], trait_map(data))]
     diffs: list[str] = []
     if len({r["source"] for r in records}) != len(records):
-        diffs.append("片段存在重复 source 条目")
+        diffs.append("JSON 存在重复 source 条目")
     by_src = {r["source"]: r for r in records}
     if len(records) != len(expected):
-        diffs.append(f"条数不一致:片段 {len(records)} vs config {len(expected)}")
+        diffs.append(f"条数不一致:JSON {len(records)} vs config {len(expected)}")
     for exp in expected:
         rec = by_src.get(exp["source"])
         if rec is None:
-            diffs.append(f"{exp['source']} {exp['name']}: 片段缺此条")
+            diffs.append(f"{exp['source']} {exp['name']}: JSON 缺此条")
             continue
         for k in ("name", "cost", "position", "category_tags", "factions", "schools",
                   "independent", "source", "is_expert", "is_hide", "skills"):
             if rec[k] != exp[k]:
-                diffs.append(f"{exp['source']} {exp['name']}: {k} 片段={rec[k]!r} vs config={exp[k]!r}")
+                diffs.append(f"{exp['source']} {exp['name']}: {k} JSON={rec[k]!r} vs config={exp[k]!r}")
     for src in sorted(set(by_src) - {e["source"] for e in expected}):
-        diffs.append(f"{src}: 片段多出而 config 无此条")
-    print(f"\n[check] 片段({frag_path.name}) vs {config_path.name}(v{version}):")
+        diffs.append(f"{src}: JSON 多出而 config 无此条")
+    print(f"\n[check] characters.json vs {config_path.name}(v{version}):")
     if diffs:
         print(f"[check] 不一致 {len(diffs)} 条:")
         for d in diffs:
@@ -494,17 +445,17 @@ def gen_templates(roles: list) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="CW plaza 官方接口 → 角色数据产物生成器")
     ap.add_argument("--check-only", action="store_true",
-                    help="只跑「注册表段片段 vs config 快照」逐字段对拍,不产任何数据")
+                    help="只跑「characters.json vs config 快照」逐字段对拍,不产任何数据")
     ap.add_argument("--config", default="",
                     help="config 快照路径(对拍默认 = plaza 缓存目录最新 config_v*.json;"
-                         "产段路径给了即读快照离线重跑,不给 = 直连拉取)")
+                         "产数据路径给了即读快照离线重跑,不给 = 直连拉取)")
     ap.add_argument("--skip-templates", action="store_true",
                     help="跳过立绘模板步(走网络并写 assets/template/;"
-                         "数据面重跑〔只产片段〕用)")
+                         "数据面重跑〔只产 JSON〕用)")
     args = ap.parse_args()
     if args.check_only:
         cfg_path = Path(args.config) if args.config else latest_config_path()
-        check_fragment_vs_config(cfg_path)
+        check_json_vs_config(cfg_path)
         return
     if args.config:
         cfg = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
@@ -520,7 +471,7 @@ def main() -> None:
         print(f"[tpl] -> {TPL_DIR}")
     else:
         print("[tpl] --skip-templates:跳过立绘模板步")
-    gen_registry_fragment(fields, version, n_bullet)
+    gen_characters_json(fields, n_bullet)
     gen_diff_report(roles, version)
 
 

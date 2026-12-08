@@ -6,16 +6,16 @@
   取 ``fight_augment_list``(投资策略)/``portal_list``(投资环境)。
 
 产出(**base 事实层,勿手编**):
-  ``src/sr_od/application/currency_war/data/cw_invest_data.py`` —— 代码侧(机器消费):
-  ``PLAZA_AUGMENTS`` / ``PLAZA_PORTALS``,数字 id 为稳定主键;name 经 canon 归一为
-  注册表键(OCR 友好形);effect 为官方效果全文(去富文本标签,保换行)。
+  ``assets/game_data/cw_invest/invests.json`` —— 两键结构:
+  ``augments``(投资策略数组)/``portals``(投资环境数组),数字 id 为稳定主键;
+  name 经 canon 归一为注册表键(OCR 友好形);effect 为官方效果全文(去富文本标签,保换行)。
   人读版(效果全量建模分类知识) = ``docs/game/currency_war/research/invest_effects.md``,
   人工维护非生成器产物;原同源生成表格已删(git 可溯),本脚本不再产出文档。
 
 两层架构:本生成器只管 **base 事实层**(名字/品质/效果,API 直出);
 人工建模增量(economy 数值化/评估分/环境分类/阵营绑定/补遗条目)在
-``cw_investments.py`` 手维护,合并层应用 —— 版本更新 = 重跑本脚本 + 按 diff 报告
-核对 overlay 孤儿键(测试 test_cw_invest_registry 有守卫)。
+kernel ``cw_investments.py`` 手维护,合并层应用 —— 版本更新 = 重跑本脚本 +
+按 diff 报告核对 overlay 孤儿键。
 
 canon 键归一(显式小表,勿扩大):
   - ``•``(U+2022)→``·``(U+00B7,与角色侧一致);
@@ -42,8 +42,8 @@ sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "src"))
-DATA_PY = REPO / "src/sr_od/application/currency_war/data/cw_invest_data.py"
-GEN_CMD = "uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_invest.py"
+# 落库目标:JSON 数据层真身(运行时经 CurrencyWarService 读取);diff 对拍读同文件旧版
+DATA_JSON = REPO / "assets/game_data/cw_invest/invests.json"
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
 
 CONFIG_URL = "https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game/config?game=hkrpg"
@@ -96,82 +96,40 @@ def fetch_config(use_cache: bool) -> dict:
     return d["data"]
 
 
-def render(version: str, augments: list[dict], portals: list[dict]) -> str:
-    """生成 cw_invest_data.py 全文(base 事实层,单产物)。"""
-    lines = [
-        f'# 警告:本文件由 skills/sr-od-dev-currency-war/scripts/gen_plaza_invest.py 生成(plaza config V{version}),勿手编;',
-        '# 版本更新重跑生成;人工建模增量(economy/评估分/分类)在 cw_investments.py。',
-        '# 人读版(效果全量建模分类知识,人工维护): docs/game/currency_war/research/invest_effects.md',
-        f'# 重跑: {GEN_CMD}',
-        '"""货币战争 投资策略/环境 base 数据(plaza 官方 API,gen_plaza_invest.py 生成)。',
-        "",
-        f'投资策略(fight_augment_list){len(augments)} 条 / 投资环境(portal_list){len(portals)} 条,V{version}。',
-        '数字 id 为稳定主键;name 已 canon 归一(注册表键);effect 为官方效果全文(去富文本)。',
-        '"""',
-        "from __future__ import annotations",
-        "",
-        "from dataclasses import dataclass",
-        "",
-        "",
-        "@dataclass(frozen=True)",
-        "class PlazaAugment:",
-        '    """投资策略 base 条目(局内 3 选 1,可刷新)。"""',
-        "    id: str      # plaza 稳定 id(fight_augment_list.id)",
-        "    name: str    # canon 归一名(注册表键)",
-        "    rarity: str  # 棱彩/金/银(quality 3/2/1)",
-        "    effect: str  # 官方效果全文",
-        "",
-        "",
-        "@dataclass(frozen=True)",
-        "class PlazaPortal:",
-        '    """投资环境 base 条目(开局/固定节点 3 选 1)。"""',
-        "    id: str",
-        "    name: str",
-        "    effect: str",
-        "",
-        "",
-        "PLAZA_AUGMENTS: tuple[PlazaAugment, ...] = (",
-    ]
-    for a in augments:
-        lines.append(
-            f"    PlazaAugment(id={a['id']!r}, name={canon(a['name'])!r}, "
-            f"rarity={_QUALITY[a['quality']]!r}, effect={strip_rich(a['desc'])!r}),"
-        )
-    lines.append(")")
-    lines.append("")
-    lines.append("PLAZA_PORTALS: tuple[PlazaPortal, ...] = (")
-    for p in portals:
-        lines.append(f"    PlazaPortal(id={p['id']!r}, name={canon(p['title'])!r}, effect={strip_rich(p['desc'])!r}),")
-    lines.append(")")
-    lines.append("")
-    lines.append("")
-    lines.append("def augments_by_id() -> dict[str, PlazaAugment]:")
-    lines.append('    """id → 条目。"""')
-    lines.append("    return {a.id: a for a in PLAZA_AUGMENTS}")
-    lines.append("")
-    lines.append("")
-    lines.append("def portals_by_id() -> dict[str, PlazaPortal]:")
-    lines.append('    """id → 条目。"""')
-    lines.append("    return {p.id: p for p in PLAZA_PORTALS}")
-    lines.append("")
-    return "\n".join(lines)
+def build_payload(augments: list[dict], portals: list[dict]) -> dict:
+    """API 条目 → JSON payload(base 事实层,两键数组;数组序 = API 序)。"""
+    return {
+        "augments": [
+            {
+                "id": str(a["id"]),
+                "name": canon(a["name"]),
+                "rarity": _QUALITY[a["quality"]],
+                "effect": strip_rich(a["desc"]),
+            }
+            for a in augments
+        ],
+        "portals": [
+            {
+                "id": str(p["id"]),
+                "name": canon(p["title"]),
+                "effect": strip_rich(p["desc"]),
+            }
+            for p in portals
+        ],
+    }
 
 
 def diff_report(augments: list[dict], portals: list[dict]) -> None:
-    """对比旧 data 文件(by id),打印 新增/移除/改名/品质变/效果变。"""
-    try:
-        from sr_od.application.currency_war.data.cw_invest_data import (
-            PLAZA_AUGMENTS,
-            PLAZA_PORTALS,
-        )
-    except Exception:
-        print("[diff] 无旧版 data 文件,跳过 diff")
+    """对比盘上旧 JSON(by id),打印 新增/移除/改名/品质变/效果变。"""
+    if not DATA_JSON.exists():
+        print("[diff] 无旧版 JSON,跳过 diff")
         return
+    old: dict = json.loads(DATA_JSON.read_text(encoding="utf-8"))
     for kind, old_items, new_raw, name_of, extra_of in (
-        ("策略", PLAZA_AUGMENTS, augments, lambda a: a["name"], lambda a: _QUALITY[a["quality"]]),
-        ("环境", PLAZA_PORTALS, portals, lambda p: p["title"], lambda p: ""),
+        ("策略", old.get("augments") or [], augments, lambda a: a["name"], lambda a: _QUALITY[a["quality"]]),
+        ("环境", old.get("portals") or [], portals, lambda p: p["title"], lambda p: ""),
     ):
-        old_by_id = {x.id: x for x in old_items}
+        old_by_id = {x["id"]: x for x in old_items}
         new_by_id = {str(x["id"]): x for x in new_raw}
         added = set(new_by_id) - set(old_by_id)
         removed = set(old_by_id) - set(new_by_id)
@@ -181,13 +139,13 @@ def diff_report(augments: list[dict], portals: list[dict]) -> None:
             o = old_by_id.get(rid)
             if o is None:
                 continue
-            if canon(name_of(x)) != o.name:
+            if canon(name_of(x)) != o["name"]:
                 renamed += 1
-                print(f"  ~ {kind} {rid} 改名 {o.name} -> {canon(name_of(x))}")
-            if extra_of(x) and extra_of(x) != getattr(o, "rarity", ""):
+                print(f"  ~ {kind} {rid} 改名 {o['name']} -> {canon(name_of(x))}")
+            if extra_of(x) and extra_of(x) != o.get("rarity", ""):
                 quality_changed += 1
-                print(f"  ~ {kind} {rid} 品质变 {getattr(o, 'rarity', '')} -> {extra_of(x)}")
-            if strip_rich(x.get("desc", "")) != o.effect:
+                print(f"  ~ {kind} {rid} 品质变 {o.get('rarity', '')} -> {extra_of(x)}")
+            if strip_rich(x.get("desc", "")) != o["effect"]:
                 effect_changed.append(f"{rid} {canon(name_of(x))}")
         print(f"[diff] {kind}: +{len(added)}新增 -{len(removed)}移除 {renamed}改名 "
               f"{quality_changed}品质变 {len(effect_changed)}效果变")
@@ -196,11 +154,11 @@ def diff_report(augments: list[dict], portals: list[dict]) -> None:
                 print(f"  ~ {kind} 效果变: {line}")
             if len(effect_changed) > 20:
                 print(f"  ...另 {len(effect_changed) - 20} 条")
-            # 提示:语义建模(绑定/经济/分类)可能过期,需回 overlay 重审
-            print(f"  ⚠ 效果变化的{kind}需重审 cw_investments.py 人工建模:"
+            # 提示:语义建模(绑定/经济/分类)可能过期,需回 kernel 重审
+            print(f"  ⚠ 效果变化的{kind}需重审 kernel/cw_investments.py 人工建模:"
                   f"STRATEGY_BINDINGS(语义绑定)/STRATEGY_ECONOMY(经济)/ENV_CATEGORY·ENV_FACTION(环境)")
         for rid in sorted(removed):
-            print(f"  - {kind} {rid} {old_by_id[rid].name}(移除,核对 overlay 孤儿)")
+            print(f"  - {kind} {rid} {old_by_id[rid]['name']}(移除,核对 overlay 孤儿)")
 
 
 def main() -> None:
@@ -214,11 +172,14 @@ def main() -> None:
     portals: list[dict] = cfg["portal_list"]
 
     diff_report(augments, portals)
-    DATA_PY.write_text(render(version, augments, portals), encoding="utf-8")
+    payload = build_payload(augments, portals)
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + '\n'
+    DATA_JSON.parent.mkdir(parents=True, exist_ok=True)
+    DATA_JSON.write_text(text, encoding='utf-8', newline='\n')
     qn: dict[str, int] = {}
     for a in augments:
         qn[_QUALITY[a["quality"]]] = qn.get(_QUALITY[a["quality"]], 0) + 1
-    print(f"[data] 策略{len(augments)}({qn}) 环境{len(portals)} V{version} -> {DATA_PY.relative_to(REPO)}")
+    print(f"[data] 策略{len(augments)}({qn}) 环境{len(portals)} V{version} -> {DATA_JSON.relative_to(REPO)}")
 
 
 if __name__ == "__main__":

@@ -33,14 +33,17 @@
   - 多规则羁绊(MULTI_VARIANT_TRAITS,如幻月游戏): 攻略广场各档仅为占位字,由社区源
     填入全部局内随机规则到 variants,并按攻略广场骨架档位生成每档汇总文案。
 
-翻译与成员对拍(查表契约 = 派生形态):
-  - 运行期从角色注册表 CHARACTERS 派生 plaza id → 规范名映射({c.source: c.name});
+翻译与成员对拍(查表契约 = service 派生形态):
+  - 运行期从 CurrencyWarService().characters 派生 plaza id → 规范名映射({c.source: c.name});
   - 覆盖对拍守卫: 派生映射键 ⊇ config role_list 全部条目 id;
   - role_ids → 规范名: 同名多档合并,is_hide 过滤(可组队员口径),fail-closed;
   - 成员对拍(集合全等): trait.members vs 注册表自报派生。
 
+产出(assets/game_data/cw_trait/traits.json,生成器产物勿手编):
+  对象,键 = trait_id,值 = Trait 条目 dict(layers/variants 为嵌套数组)。
+
 用法(项目根):
-  uv run python skills/sr-od-dev-currency-war/scripts/gen_traits.py [--land] [--refresh-bwiki] [--refresh-wiki]
+  uv run python skills/sr-od-dev-currency-war/scripts/gen_traits.py [--refresh-bwiki] [--refresh-wiki]
 """
 from __future__ import annotations
 
@@ -48,7 +51,6 @@ import argparse
 import html
 import json
 import re
-import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -57,13 +59,17 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
 
 REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO / "src"))  # 翻译/成员对拍查角色注册表
+sys.path.insert(0, str(REPO / "src"))  # 翻译/成员对拍查角色注册表(CurrencyWarService)
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
 REPORT_SAMPLE_DIR = REPO / ".debug/temp/currency_war"
-# 落库目标(--land):src 数据层真身;模块导入路径 = sr_od.application.currency_war.data
-LAND_TARGET = REPO / "src/sr_od/application/currency_war/data/cw_traits_data.py"
+# 落库目标:JSON 数据层真身(运行时经 CurrencyWarService 读取)
+LAND_TARGET = REPO / "assets/game_data/cw_trait/traits.json"
 
-from sr_od.application.currency_war.data.cw_chars import CHARACTERS  # noqa: E402
+from sr_od.services.currency_war.currency_war_service import (  # noqa: E402
+    CurrencyWarService,
+)
+
+_CW = CurrencyWarService()
 
 TRAIT_TYPES_IN_SCOPE = (0, 1, 2)  # 0 阵营 / 1 流派 / 2 独立;type 3 不进本数据域
 SEASON_SECTION = "入画奇航"  # 换季时更新,用于 BWIKI 多赛季页面切节
@@ -925,9 +931,9 @@ def crosscheck_full_coverage(products: dict[str, dict], cfg: dict) -> list[str]:
 
 
 def derive_source_map() -> tuple[dict[str, str], set[str]]:
-    """运行期从角色注册表派生 plaza id → 规范名映射与隐藏 id 集。"""
-    source_map = {c.source: c.name for c in CHARACTERS}
-    hidden_ids = {c.source for c in CHARACTERS if c.is_hide}
+    """运行期从角色注册表(service)派生 plaza id → 规范名映射与隐藏 id 集。"""
+    source_map = {c.source: c.name for c in _CW.characters}
+    hidden_ids = {c.source for c in _CW.characters if c.is_hide}
     return source_map, hidden_ids
 
 
@@ -987,7 +993,7 @@ def derive_bond_index(
     """注册表自报派生:羁绊名 → 成员名集合(factions+schools+independent 含该名)。"""
     bond_index: dict[str, set[str]] = {}
     name_sources: dict[str, list[str]] = {}
-    for c in CHARACTERS:
+    for c in _CW.characters:
         if c.source in hidden_ids:
             continue
         name_sources.setdefault(c.name, []).append(c.source)
@@ -1084,186 +1090,54 @@ def write_intermediate(products: dict[str, dict], version: str) -> Path:
     return path
 
 
-# ===== cw_traits_data.py 全文渲染与落库 =====
+# ===== traits.json 组装与落库 =====
 
 
-def _tuple_lit(items: list[str]) -> str:
-    """字符串字面量清单 → 单行元组字面量(单元素补尾逗号,空集为 ())。"""
-    if not items:
-        return "()"
-    inner = ", ".join(items)
-    return f"({inner},)" if len(items) == 1 else f"({inner})"
-
-
-def _multiline_str_tuple_lit(items: list[str], indent: str) -> str:
-    """较长字符串列表 → 多行元组字面量。"""
-    if not items:
-        return "()"
-    inner = ",\n".join(f"{indent}    {x!r}" for x in items)
-    return f"(\n{inner},\n{indent})"
-
-
-def render_traits_module(products: dict[str, dict], version: str) -> str:
-    """cw_traits_data.py 全文渲染(纯字符串拼装,无副作用;落盘调用方定)。"""
-    dq = '"""'
-    entries: list[str] = []
-    for tid in sorted(products):
-        p = products[tid]
-        if p["layers"]:
-            layer_body = ",\n".join(
-                f"            TraitLayer(layer={lr['layer']}, quality={lr['quality']},"
-                f" trait_desc={lr['trait_desc']!r})"
-                for lr in p["layers"]
-            )
-            layers_lit = f"layers=(\n{layer_body},\n        )"
-        else:
-            layers_lit = "layers=()"
-        members_lit = _tuple_lit([repr(m) for m in p["members"]])
-        remarks_lit = _multiline_str_tuple_lit(p.get("remarks") or [], "        ")
-
-        variants = p.get("variants") or []
-        if variants:
-            var_chunks: list[str] = []
-            for v in variants:
-                v_layers = ",\n".join(
-                    f"                    TraitLayer(layer={vl['layer']}, quality=0,"
-                    f" trait_desc={vl['trait_desc']!r})"
+def _entry_json(p: dict) -> dict:
+    """单条 Trait 聚合记录 → JSON 条目 dict(键序对齐数据层契约;变体档 quality 恒 0)。"""
+    return {
+        "trait_id": p["trait_id"],
+        "trait_name": p["trait_name"],
+        "trait_type": p["trait_type"],
+        "layers": [
+            {"layer": lr["layer"], "quality": lr["quality"], "trait_desc": lr["trait_desc"]}
+            for lr in p["layers"]
+        ],
+        "members": list(p["members"]),
+        "simple_desc": p["simple_desc"],
+        "trait_icon": p["trait_icon"],
+        "count_mode": p["count_mode"],
+        "remarks": list(p.get("remarks") or []),
+        "variants": [
+            {
+                "name": v["name"],
+                "simple_desc": v["simple_desc"],
+                "layers": [
+                    {"layer": vl["layer"], "quality": 0, "trait_desc": vl["trait_desc"]}
                     for vl in v["layers"]
-                )
-                v_remarks = _multiline_str_tuple_lit(v.get("remarks") or [], "                ")
-                var_chunks.append(
-                    "            TraitVariant(\n"
-                    f"                name={v['name']!r},\n"
-                    f"                simple_desc={v['simple_desc']!r},\n"
-                    f"                layers=(\n{v_layers},\n                ),\n"
-                    f"                remarks={v_remarks},\n"
-                    "            )"
-                )
-            variants_lit = "(\n" + ",\n".join(var_chunks) + ",\n        )"
-        else:
-            variants_lit = "()"
-
-        entries.append(
-            f"    {tid!r}: Trait(\n"
-            f"        trait_id={tid!r},\n"
-            f"        trait_name={p['trait_name']!r},\n"
-            f"        trait_type={p['trait_type']},\n"
-            f"        {layers_lit},\n"
-            f"        members={members_lit},\n"
-            f"        simple_desc={p['simple_desc']!r},\n"
-            f"        trait_icon={p['trait_icon']!r},\n"
-            f"        count_mode={p['count_mode']!r},\n"
-            f"        remarks={remarks_lit},\n"
-            f"        variants={variants_lit},\n"
-            f"        desc_source={p.get('desc_source', 'plaza')!r},\n"
-            "    ),"
-        )
-    body = "\n".join(entries)
-    return (
-        "# 警告:本文件由 skills/sr-od-dev-currency-war/scripts/gen_traits.py 生成"
-        f"(v{version} 攻略广场骨架 + 多源完整文案),勿手编;\n"
-        "# 版本更新重跑生成。重跑: uv run python"
-        " skills/sr-od-dev-currency-war/scripts/gen_traits.py --land\n"
-        f"{dq}货币战争 羁绊(trait)数据(攻略广场骨架 + 多源完整文案;生成器产物,勿手编)。\n"
-        "\n"
-        f"{len(products)} 条(trait_type 0/1/2;type 3 主角光环专属不进本域)。\n"
-        "骨架字段(trait_id / trait_name / trait_type / members / count_mode / tiers)恒取官方攻略广场;\n"
-        "文案字段(simple_desc / layers[].trait_desc / remarks / variants)按源优先级与显式规则选取,\n"
-        "单条文案来源记录在 desc_source(bwiki / miyoushe_wiki / plaza)。\n"
-        "TRAITS 键 = trait_id(稳定机器键:跨版本 diff/对拍/资产映射);\n"
-        "trait_by_name 键 = trait_name(消费侧标签键型)。\n"
-        f"{dq}\n"
-        "from __future__ import annotations\n"
-        "\n"
-        "from dataclasses import dataclass\n"
-        "\n"
-        "\n"
-        "@dataclass(frozen=True)\n"
-        "class TraitLayer:\n"
-        '    """羁绊分层效果条目(档位序号与品质对齐官方 layers[])。"""\n'
-        "    layer: int        # 激活所需人数/计数档\n"
-        "    quality: int      # 官方档品质(0 铜 / 1 银 / 2 金 / 3 彩 / 4 独立;变体档为 0)\n"
-        "    trait_desc: str   # 分层效果全文(富文本与属性图标已还原为纯文本)\n"
-        "\n"
-        "\n"
-        "@dataclass(frozen=True)\n"
-        "class TraitVariant:\n"
-        '    """局内随机多套规则羁绊的单套规则定义(如幻月游戏的愿力/经验/唱名)。"""\n'
-        "    name: str                       # 规则名称(如「幻月游戏·愿力」)\n"
-        "    simple_desc: str                # 该套规则总述\n"
-        "    layers: tuple[TraitLayer, ...]  # 该套规则逐档效果(layer 升序)\n"
-        "    remarks: tuple[str, ...] = ()   # 该套规则补充说明\n"
-        "\n"
-        "\n"
-        "@dataclass(frozen=True)\n"
-        "class Trait:\n"
-        '    """单个羁绊条目(生成器产物,勿手编)。"""\n'
-        "    trait_id: str                       # 官方 trait_id(稳定机器键:跨版本 diff/对拍/资产映射)\n"
-        "    trait_name: str                     # 官方 trait_name(消费侧标签键型)\n"
-        "    trait_type: int                     # 官方 trait_type:0 阵营 / 1 流派 / 2 独立\n"
-        "    layers: tuple[TraitLayer, ...]      # 逐档效果(layer 升序,档位对齐官方骨架)\n"
-        "    members: tuple[str, ...]            # 成员角色规范名(官方 role_ids 经角色注册表翻译;同名多档合并)\n"
-        "    simple_desc: str                    # 总效果描述\n"
-        "    trait_icon: str                     # 官方 trait_icon URL\n"
-        '    count_mode: str = "TOTAL"           # 激活档位的判法:TOTAL=人数到门槛就亮 / STAR3=只数 3 星单位 / EXACT=人数恰好等于门槛才亮\n'
-        "    remarks: tuple[str, ...] = ()       # 补充说明(角色独立效果、内置实体与术语机制等)\n"
-        "    variants: tuple[TraitVariant, ...] = ()  # 局内随机多套规则(仅多规则羁绊非空)\n"
-        '    desc_source: str = "plaza"          # 文案来源:bwiki / miyoushe_wiki / plaza\n'
-        "\n"
-        "    @property\n"
-        "    def tiers(self) -> tuple[int, ...]:\n"
-        '        """激活阈值投影(官方 layers[].layer;兼容既有激活判定消费键型)。"""\n'
-        "        return tuple(layer.layer for layer in self.layers)\n"
-        "\n"
-        "\n"
-        "TRAITS: dict[str, Trait] = {\n"
-        f"{body}\n"
-        "}\n"
-        "\n"
-        "# members 口径(可组队员):官方 role_ids 经角色注册表翻译,is_hide=True\n"
-        "# 条目过滤(召唤物不算成员),同名多档合并为角色。\n"
-        "# 召唤型激活特例(双龙吟类激活 = 上场成员 + 后台召唤物,通用人数计数不适用)。\n"
-        "trait_by_name: dict[str, Trait] = {t.trait_name: t for t in TRAITS.values()}\n"
-    )
+                ],
+                "remarks": list(v.get("remarks") or []),
+            }
+            for v in p.get("variants") or []
+        ],
+        "desc_source": p.get("desc_source", "plaza"),
+    }
 
 
-def write_traits_preview(text: str) -> Path:
-    """dry-run 预览落盘(不落 src)。"""
-    path = REPORT_SAMPLE_DIR / "cw_traits_data.py"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    print(f"[产物] cw_traits_data.py 全文预览({len(text)} 字符,dry-run 不落 src) -> {path}")
-    return path
+def build_traits_payload(products: dict[str, dict]) -> dict[str, dict]:
+    """聚合产物 → JSON payload(键 = trait_id,升序;与既有 traits.json 键序一致)。"""
+    return {tid: _entry_json(products[tid]) for tid in sorted(products)}
 
 
-def land_traits_module(text: str) -> Path:
-    """--land 落库:渲染全文写入 src 数据层真身。"""
+def land_traits_json(products: dict[str, dict]) -> Path:
+    """落库:payload 写 JSON 数据层真身。"""
+    payload = build_traits_payload(products)
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + '\n'
     path = LAND_TARGET
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    print(f"[落库] cw_traits_data.py 全文落 src({len(text)} 字符) -> {path}")
+    path.write_text(text, encoding='utf-8', newline='\n')
+    print(f"[落库] traits.json({len(payload)} 条,UTF-8 缩进2) -> {path}")
     return path
-
-
-def smoke_import_data_module(sys_path: Path, module: str) -> None:
-    """数据模块 import 烟测:子进程 uv run 按真实模块名导入,验证数据层合法可导入。"""
-    code = (
-        "import sys\n"
-        f"sys.path.insert(0, r'{sys_path}')\n"
-        f"import {module} as m\n"
-        "assert len(m.TRAITS) == len(m.trait_by_name)\n"
-        "assert all(t.trait_name == n and m.TRAITS[t.trait_id] is t"
-        " for n, t in m.trait_by_name.items())\n"
-        "assert all(t.tiers == tuple(l.layer for l in t.layers)"
-        " for t in m.TRAITS.values())\n"
-        "print('import OK: TRAITS=%d trait_by_name=%d' % (len(m.TRAITS), len(m.trait_by_name)))\n"
-    )
-    proc = subprocess.run(
-        ["uv", "run", "python", "-c", code], cwd=REPO,
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
-    if proc.returncode != 0:
-        raise SystemExit(f"[烟测] {module} import 失败({sys_path}):\n{proc.stdout}\n{proc.stderr}")
 
 
 def _config_ver_key(p: Path) -> tuple[int, int]:
@@ -1302,9 +1176,6 @@ def main() -> None:
     ap.add_argument("--lineups", default="", help="帖 jsonl 路径(默认 plaza 目录 lineups_Hot.jsonl)")
     ap.add_argument("--refresh-bwiki", action="store_true", help="强制重拉 BWIKI 羁绊页(默认缓存命中即用)")
     ap.add_argument("--refresh-wiki", action="store_true", help="强制重拉米游社 wiki(默认缓存命中即用)")
-    ap.add_argument("--land", action="store_true",
-                    help="落库:全文写入 src/sr_od/application/currency_war/data/cw_traits_data.py"
-                         "(默认 dry-run 只落 temp 预览,不碰 src)")
     args = ap.parse_args()
 
     cfg_path = Path(args.config) if args.config else latest_config_path()
@@ -1446,17 +1317,10 @@ def main() -> None:
         raise SystemExit(1)
 
     write_intermediate(products, version)
-    module_text = render_traits_module(products, version)
-    preview_path = write_traits_preview(module_text)
-    smoke_import_data_module(preview_path.parent, "cw_traits_data")
-    report.line(f"[烟测] cw_traits_data.py 预览 import 通过 -> {preview_path}")
-    if args.land:
-        land_path = land_traits_module(module_text)
-        smoke_import_data_module(REPO / "src", "sr_od.application.currency_war.data.cw_traits_data")
-        report.line(f"[落库] {land_path}(src 真身完整模块名 import 烟测通过)")
+    land_path = land_traits_json(products)
+    report.line(f"[落库] {land_path}(traits.json 与 service 消费契约一致)")
     report.line("[result] PASS——骨架/全覆盖/成员对拍零 diff,count_mode 引文校验通过;"
-                + ("已落库 src 数据层,预览落 temp 供比对"
-                   if args.land else "预览 dry-run 落 temp(--land 落库 src)"))
+                "已落库 assets/game_data/cw_trait/traits.json")
     report.save(REPORT_SAMPLE_DIR / f"gen_traits_report_v{version}.txt")
 
 

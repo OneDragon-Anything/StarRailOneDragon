@@ -6,10 +6,10 @@
   取 ``spot_light_list``(主角光环)+ ``spot_light_tag_list``(官方标签枚举)。
 
 产出(**base 事实层,勿手编**):
-  ``src/sr_od/application/currency_war/data/cw_spot_lights.py`` —— 官方口径镜像
+  ``assets/game_data/cw_spot_light/spot_lights.json`` —— 数组,官方口径镜像
   (id/name/desc/tags/suitable_roles):数字 id 为稳定主键;desc 为官方效果全文
-  (去富文本);tags 为官方标签名元组(tag_id 经 spot_light_tag_list 翻译);
-  suitable_roles 为适配角色规范名元组(生成期由 plaza role id 经角色注册表
+  (去富文本);tags 为官方标签名数组(tag_id 经 spot_light_tag_list 翻译);
+  suitable_roles 为适配角色规范名数组(生成期由 plaza role id 经角色注册表
   翻译,同名多档合并)。
 
 desc 的例外(见 ``DESC_SUPPLEMENTS``):特殊羁绊授予型 5 条(从师/连携追击/星狩誓言/
@@ -27,7 +27,7 @@ desc 的例外(见 ``DESC_SUPPLEMENTS``):特殊羁绊授予型 5 条(从师/连�
 (评序/分等)当前无决策消费点,不建——消费点出现时按 data-collection.md §五
 方法论人工增量(对齐 cw_investments 模式),本文件保持生成器产物勿手编。
 
-依赖顺序耦合:suitable_roles 的 id 翻译依赖角色注册表(cw_chars.CHARACTERS)
+依赖顺序耦合:suitable_roles 的 id 翻译依赖角色注册表(CurrencyWarService().characters)
 先就绪,角色域没闭环前本生成器必红——同 gen_traits 成员对拍,是顺序契约。
 
 用法(项目根):
@@ -46,10 +46,16 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
 
 REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO / "src"))
-DATA_PY = REPO / "src/sr_od/application/currency_war/data/cw_spot_lights.py"
-GEN_CMD = "uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_spot_lights.py"
+sys.path.insert(0, str(REPO / "src"))  # suitable_roles 翻译查角色注册表(CurrencyWarService)
+# 落库目标:JSON 数据层真身(运行时经 CurrencyWarService 读取);diff 对拍读同文件旧版
+DATA_JSON = REPO / "assets/game_data/cw_spot_light/spot_lights.json"
 PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"
+
+from sr_od.services.currency_war.currency_war_service import (  # noqa: E402
+    CurrencyWarService,
+)
+
+_CW = CurrencyWarService()
 
 CONFIG_URL = "https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game/config?game=hkrpg"
 HEADERS = {
@@ -136,16 +142,14 @@ def fetch_config(use_cache: bool) -> dict:
     return d["data"]
 
 
-def translate_roles(role_ids: list[str]) -> tuple[str, ...]:
-    """plaza role id → 适配角色规范名元组(fail-closed;同名多档合并保序)。
+def translate_roles(role_ids: list[str]) -> list[str]:
+    """plaza role id → 适配角色规范名数组(fail-closed;同名多档合并保序)。
 
-    翻译查表契约 = 派生形态:运行时从角色注册表 CHARACTERS 的 source 字段
-    派生 id→名映射(与 gen_traits 成员翻译同构),注册表改名单自动跟上;
-    未知 id 直接报错(fail-closed),不静默丢弃。
+    翻译查表契约 = service 派生形态:运行时从 CurrencyWarService().characters
+    的 source 字段派生 id→名映射(与 gen_traits 成员翻译同构),注册表改名单
+    自动跟上;未知 id 直接报错(fail-closed),不静默丢弃。
     """
-    from sr_od.application.currency_war.data.cw_chars import CHARACTERS
-
-    by_source: dict[str, str] = {ch.source: ch.name for ch in CHARACTERS if ch.source}
+    by_source: dict[str, str] = {ch.source: ch.name for ch in _CW.characters if ch.source}
     names: list[str] = []
     for rid in role_ids:
         name = by_source.get(str(rid))
@@ -156,68 +160,30 @@ def translate_roles(role_ids: list[str]) -> tuple[str, ...]:
             )
         if name not in names:
             names.append(name)
-    return tuple(names)
+    return names
 
 
-def render(version: str, lights: list[dict], tag_names: dict[str, str]) -> str:
-    """生成 cw_spot_lights.py 全文(base 事实层,单产物)。"""
-    lines = [
-        f'# 警告:本文件由 skills/sr-od-dev-currency-war/scripts/gen_plaza_spot_lights.py 生成(plaza config V{version}),勿手编;',
-        '# 版本更新重跑生成;base 事实层(官方口径镜像),「怎么选光环」策略建模暂无消费点不建。',
-        f'# 重跑: {GEN_CMD}',
-        '"""货币战争 主角光环 base 数据(plaza 官方 API,gen_plaza_spot_lights.py 生成)。',
-        "",
-        f'主角光环(spot_light_list){len(lights)} 条,V{version}。首领战前为主角选定的全局增强;',
-        "数字 id 为稳定主键;desc 为官方效果全文(去富文本);tags 为官方标签名元组",
-        "(枚举源 = plaza spot_light_tag_list,官方序);suitable_roles 为适配角色规范名",
-        "元组(生成期经角色注册表翻译,同名多档合并;空元组 = 全局/非角色绑定型光环,",
-        "官方原样非缺数据)。5 条特殊羁绊授予面(= trait 域 400xxx 骨架:从师/",
-        "连携追击/星狩誓言/四维狂潮/救世主)在本表登记,桥接信息本表自足。",
-        "这 5 条官方效果止于冒号,冒号后的文字取自社区 wiki 对游戏原文的转录",
-        "(BWIKI「主角光环一览」,登记在生成器 DESC_SUPPLEMENTS,非官方页面)。",
-        '"""',
-        "from __future__ import annotations",
-        "",
-        "from dataclasses import dataclass",
-        "",
-        "",
-        "@dataclass(frozen=True)",
-        "class SpotLight:",
-        '    """主角光环 base 条目(官方口径镜像;生成器产物,勿手编)。"""',
-        "    id: str               # plaza 稳定 id(spot_light_list.id)",
-        "    name: str             # canon 归一名",
-        "    desc: str             # 官方效果全文(去富文本);特殊羁绊授予型 5 条冒号后为社区 wiki 转录",
-        "    tags: tuple[str, ...] # 官方标签名元组(官方序)",
-        "    suitable_roles: tuple[str, ...]  # 适配角色规范名;空 = 全局型光环",
-        "",
-        "",
-        "SPOT_LIGHTS: tuple[SpotLight, ...] = (",
+def build_payload(lights: list[dict], tag_names: dict[str, str]) -> list[dict]:
+    """API 条目 → JSON payload(base 事实层,数组;数组序 = API 序)。"""
+    return [
+        {
+            "id": str(x["id"]),
+            "name": canon(x["name"]),
+            "desc": full_desc(x),
+            "tags": [tag_names[t["tag_id"]] for t in x["tag_list"]],
+            "suitable_roles": translate_roles(x["suitable_role_list"]),
+        }
+        for x in lights
     ]
-    for x in lights:
-        tags = tuple(tag_names[t["tag_id"]] for t in x["tag_list"])
-        roles = translate_roles(x["suitable_role_list"])
-        lines.append(
-            f"    SpotLight(id={str(x['id'])!r}, name={canon(x['name'])!r}, "
-            f"desc={full_desc(x)!r}, tags={tags!r}, suitable_roles={roles!r}),"
-        )
-    lines.append(")")
-    lines.append("")
-    lines.append("")
-    lines.append("def spot_light_by_id() -> dict[str, SpotLight]:")
-    lines.append('    """id → 条目。"""')
-    lines.append("    return {x.id: x for x in SPOT_LIGHTS}")
-    lines.append("")
-    return "\n".join(lines)
 
 
 def diff_report(lights: list[dict], tag_names: dict[str, str]) -> None:
-    """对比旧 data 文件(by id),打印 新增/移除/改名/标签变/适配变/效果变。"""
-    try:
-        from sr_od.application.currency_war.data.cw_spot_lights import SPOT_LIGHTS
-    except Exception:
-        print("[diff] 无旧版 data 文件,跳过 diff")
+    """对比盘上旧 JSON(by id),打印 新增/移除/改名/标签变/适配变/效果变。"""
+    if not DATA_JSON.exists():
+        print("[diff] 无旧版 JSON,跳过 diff")
         return
-    old_by_id = {x.id: x for x in SPOT_LIGHTS}
+    old_items: list[dict] = json.loads(DATA_JSON.read_text(encoding="utf-8"))
+    old_by_id = {x["id"]: x for x in old_items}
     new_by_id = {str(x["id"]): x for x in lights}
     added = set(new_by_id) - set(old_by_id)
     removed = set(old_by_id) - set(new_by_id)
@@ -227,17 +193,17 @@ def diff_report(lights: list[dict], tag_names: dict[str, str]) -> None:
         o = old_by_id.get(rid)
         if o is None:
             continue
-        if canon(x["name"]) != o.name:
+        if canon(x["name"]) != o["name"]:
             renamed += 1
-            print(f"  ~ {rid} 改名 {o.name} -> {canon(x['name'])}")
-        new_tags = tuple(tag_names[t["tag_id"]] for t in x["tag_list"])
-        if new_tags != o.tags:
-            changed.append(f"{rid} {o.name} 标签 {o.tags} -> {new_tags}")
+            print(f"  ~ {rid} 改名 {o['name']} -> {canon(x['name'])}")
+        new_tags = [tag_names[t["tag_id"]] for t in x["tag_list"]]
+        if new_tags != o["tags"]:
+            changed.append(f"{rid} {o['name']} 标签 {o['tags']} -> {new_tags}")
         new_roles = translate_roles(x["suitable_role_list"])
-        if new_roles != o.suitable_roles:
-            changed.append(f"{rid} {o.name} 适配名单变")
-        if full_desc(x) != o.desc:
-            changed.append(f"{rid} {o.name} 效果变")
+        if new_roles != o["suitable_roles"]:
+            changed.append(f"{rid} {o['name']} 适配名单变")
+        if full_desc(x) != o["desc"]:
+            changed.append(f"{rid} {o['name']} 效果变")
     print(f"[diff] 主角光环: +{len(added)}新增 -{len(removed)}移除 {renamed}改名 {len(changed)}条目变")
     for line in changed[:20]:
         print(f"  ~ {line}")
@@ -246,7 +212,7 @@ def diff_report(lights: list[dict], tag_names: dict[str, str]) -> None:
     for rid in sorted(added):
         print(f"  + {rid} {canon(new_by_id[rid]['name'])}(新增)")
     for rid in sorted(removed):
-        print(f"  - {rid} {old_by_id[rid].name}(移除,核对策略消费点引用)")
+        print(f"  - {rid} {old_by_id[rid]['name']}(移除,核对策略消费点引用)")
 
 
 def main() -> None:
@@ -261,8 +227,11 @@ def main() -> None:
 
     check_supplements(lights)
     diff_report(lights, tag_names)
-    DATA_PY.write_text(render(version, lights, tag_names), encoding="utf-8")
-    print(f"[data] 主角光环{len(lights)} 条 V{version} -> {DATA_PY.relative_to(REPO)}")
+    payload = build_payload(lights, tag_names)
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + '\n'
+    DATA_JSON.parent.mkdir(parents=True, exist_ok=True)
+    DATA_JSON.write_text(text, encoding='utf-8', newline='\n')
+    print(f"[data] 主角光环{len(lights)} 条 V{version} -> {DATA_JSON.relative_to(REPO)}")
 
 
 if __name__ == "__main__":

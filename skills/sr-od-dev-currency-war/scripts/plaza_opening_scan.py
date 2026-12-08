@@ -41,9 +41,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gen_plaza_read_files as rf  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO / 'src'))  # 供 import 现役角色注册表(cw_chars)
+sys.path.insert(0, str(REPO / 'src'))  # 供 import 现役角色注册表(service)
 
-from sr_od.application.currency_war.data import cw_chars  # noqa: E402
+from sr_od.services.currency_war.currency_war_service import (  # noqa: E402
+    CurrencyWarService,
+)
+
+_CW = CurrencyWarService()
 
 # 「单独的帖」(开局名单里只有它一个候选)最多出多少篇;超出的按攻略 id 排序后等距抽。
 SAMPLE_MAX = 45
@@ -136,7 +140,7 @@ def char_candidates(config: ScanConfig) -> list[str]:
         grouped |= group.members
     found = {
         character.name
-        for character in cw_chars.CHARACTERS
+        for character in _CW.characters
         if character.cost <= config.max_cost
         and config.output_tag in character.category_tags
         and not character.is_hide

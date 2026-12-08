@@ -1,4 +1,4 @@
-"""BWIKI 货币战争角色页 → ``cw_chars_bwiki_data.py`` 生成器。
+"""BWIKI 货币战争角色页 → ``assets/game_data/cw_character/bwiki_chars.json`` 生成器。
 
 用法(项目根运行;接口细节与模板结构沉淀在 sr-od-official-api 的
 ``references/米游社/货币战争.md``「BWIKI 货币战争角色页」节,本 docstring 只写用法):
@@ -13,7 +13,8 @@
         --check-only --pages-dir <同上快照目录>
 
 产出:
-    src/sr_od/application/currency_war/data/cw_chars_bwiki_data.py  全量直写,勿手编;
+    assets/game_data/cw_character/bwiki_chars.json  全量直写,勿手编(chars 数组每条自带
+    name/cost,原 (name,cost) 键对象改数组形态;gaps 为 [名, 费] 数组);
     .debug/game_data/currency_war/bwiki/char_gap_v<赛季>_<日期>.md  缺口报告(缺口分档 +
     守卫违规清单 / 无标题页名单 / 跨源锚动态尾缀警告三组人工过目信号)。
 
@@ -34,9 +35,13 @@ import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO / "src"))  # 供名册与守卫锚 import 现役注册表(cw_chars)
+sys.path.insert(0, str(REPO / "src"))  # 供名册与守卫锚 import 现役注册表(CurrencyWarService)
 
-from sr_od.application.currency_war.data.cw_chars import CHARACTERS  # noqa: E402
+from sr_od.services.currency_war.currency_war_service import (  # noqa: E402
+    CurrencyWarService,
+)
+
+_CW = CurrencyWarService()
 
 API_BASE = "https://wiki.biligame.com/sr/api.php"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
@@ -80,7 +85,8 @@ ANCHOR_DESC_EXCEPTIONS: dict[str, dict[str, str]] = {
 # 59 唯一命中、清单侧无撞名;接口与页名形态正本 = sr-od-official-api 的米游社/货币战争一文)。
 _NAME_SEP_CHARS = "·•・"
 
-OUT_DATA = REPO / "src" / "sr_od" / "application" / "currency_war" / "data" / "cw_chars_bwiki_data.py"
+# 落库目标:JSON 数据层真身(运行时经 CurrencyWarService 读取);--check-only 对拍读同文件
+OUT_JSON = REPO / "assets" / "game_data" / "cw_character" / "bwiki_chars.json"
 SNAP_BASE = REPO / ".debug" / "game_data" / "currency_war" / "bwiki"
 
 # 技能组标题 → 注册表 front_back(Character.position 词汇)
@@ -497,7 +503,7 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
     """单页解析 + 守卫全量收集 → 页面结果 dict(不抛异常,违规走 violations)。
 
     多费用档页(星神★阿哈 4/5/7 切换板每档一块主模板 + 紧随详情模板)按主模板起止切块,
-    逐块解析出 ``entries``(按 cost 升序),与 ``cw_chars.CHARACTERS`` 的 ``(name, cost)`` 对齐。
+    逐块解析出 ``entries``(按 cost 升序),与角色注册表(service.characters)的 ``(name, cost)`` 对齐。
     official_by_fb: front_back → 官方角色赋能 desc(守卫⑥锚;同名多档全同取首见);
     costs: 该名全部费用档;position: 注册表站位(守卫④)。
     """
@@ -573,108 +579,24 @@ def parse_page(name: str, page_title: str, wikitext: str, official_by_fb: dict[s
     return result
 
 
-# ===== 渲染与写盘 =====
+# ===== JSON 组装与写盘 =====
 
 
-def render_data_file(entries: list[dict], gaps: list[tuple[tuple[str, int], str]], fetched_at: str) -> str:
-    """数据文件全文(纯文本渲染,repr 保证转义;生成物勿手编)。"""
-    lines: list[str] = []
-    lines.append('"""货币战争角色 BWIKI 数值层(BWIKI 角色页镜像;生成器产物勿手编)。')
-    lines.append("")
-    lines.append("**来源**:BWIKI(wiki.biligame.com/sr)「货币战争/<角色>」页,玩家编辑站——")
-    lines.append("可能滞后于版本或与游戏实际有出入;官方文字(角色赋能 skills / 本体技能")
-    lines.append("base_skills)讲技能干什么,本文件补货币战争里的逐星数值。主键为")
-    lines.append("``(规范名, 费用)``(与 ``cw_chars.CHARACTERS`` 对齐,多费用档角色如星神★阿哈")
-    lines.append("按档各存一条);BWIKI 没填的条目在 ``GAPS``。")
-    lines.append("")
-    lines.append(f"**抓取日期**: {fetched_at}(快照与重跑工序 = gen_bwiki_chars.py,版本更新")
-    lines.append("换季改其 ``SEASON_SECTION``;接口细节沉淀在 sr-od-official-api 的货币战争一文)。")
-    lines.append('"""')
-    lines.append("from __future__ import annotations")
-    lines.append("")
-    lines.append("from dataclasses import dataclass")
-    lines.append("")
-    lines.append("")
-    lines.append("@dataclass(frozen=True)")
-    lines.append("class BwikiSkill:")
-    lines.append('    """货币战争里的一条具体技能(BWIKI 页面原文;数字为 BWIKI 口径)。"""')
-    lines.append("    name: str        # 技能名(页面 |名称=;空串=BWIKI 未填名)")
-    lines.append("    tag: str         # 标签(页面 |标签=:战技/终结技/天赋…)")
-    lines.append("    situation: str   # 状况行(页面 |状况=:触发条件;空串=无)")
-    lines.append("    desc: str        # 效果原文(富文本剥净;逐星数值写在百分号串里,如 72%/90%/130%/202% 对应 1-4 星)")
-    lines.append("")
-    lines.append("")
-    lines.append("@dataclass(frozen=True)")
-    lines.append("class BwikiSide:")
-    lines.append('    """一侧(前台或后台)的技能组;未填组不产出。"""')
-    lines.append("    title: str                       # 前台/后台")
-    lines.append("    skills: tuple[BwikiSkill, ...]   # 该侧技能条(页面顺序)")
-    lines.append("")
-    lines.append("")
-    lines.append("@dataclass(frozen=True)")
-    lines.append("class BwikiChar:")
-    lines.append('    """单个货币战争角色单个费用档的 BWIKI 数值块(join 键 = (name, cost) 对齐 cw_chars.CHARACTERS)。"""')
-    lines.append("    name: str                      # 规范名")
-    lines.append("    cost: int                      # 费用档(与 cw_chars.Character.cost 对齐)")
-    lines.append("    sides: tuple[BwikiSide, ...]   # 已填组(页面顺序)")
-    lines.append("    eidolons: tuple[str, ...]      # 货币战争星魂 1-6 原文(顺序=序号;空元组=页面未填)")
-    lines.append("    light_cone_name: str           # 专属光锥名;空串=未填/无")
-    lines.append("    light_cone_desc: str           # 专属光锥效果;空串=未填/无")
-    lines.append("    stats: tuple[tuple[str, str], ...]  # 逐星属性(详情模板非空字段,(名,值)对偶;空元组=未填)")
-    lines.append("    page: str                      # BWIKI 页名(溯源)")
-    lines.append("")
-    lines.append("")
-    lines.append("BWIKI_CHARS: dict[tuple[str, int], BwikiChar] = {")
-    for entry in entries:
-        lines.append(f"    ({entry['name']!r}, {entry['cost']!r}): {render_entry(entry)},")
-    lines.append("}")
-    lines.append("")
-    gap_comment = "; ".join(f"{n}({c}费,{w})" for (n, c), w in gaps) if gaps else "无"
-    lines.append(f"# BWIKI 无数据的 (规范名, 费用) 名单({gap_comment};键集不含,查角色对应档为空)。")
-    if gaps:
-        lines.append("GAPS: tuple[tuple[str, int], ...] = (")
-        for (name, cost), _why in gaps:
-            lines.append(f"    ({name!r}, {cost!r}),")
-        lines.append(")")
-    else:
-        lines.append("GAPS: tuple[tuple[str, int], ...] = ()")
-    lines.append("")
-    lines.append(f"BWIKI_FETCHED_AT: str = {fetched_at!r}  # 快照抓取日期(溯源)")
-    lines.append("")
-    return "\n".join(lines)
+def build_payload(
+    entries: list[dict], gaps: list[tuple[tuple[str, int], str]], fetched_at: str,
+) -> dict:
+    """数据 JSON payload(chars 数组条目自带 name/cost,序 = 名册序;gaps 为 [名, 费] 数组;
+    entry 内 stats 的 (名, 值) 对偶由 json 序列化为数组)。"""
+    return {
+        "chars": entries,
+        "gaps": [[name, cost] for (name, cost), _why in gaps],
+        "fetched_at": fetched_at,
+    }
 
 
-def render_entry(entry: dict) -> str:
-    """单条 BwikiChar 构造调用文本(repr 转义;非空元组恒带尾逗号防退化,空元组渲染 ``()``
-    ——固定尾逗号策略对空内容会产出 ``(,)`` 非法语法,椒丘空星魂首跑实证)。"""
-
-    def tuple_literal(items: str) -> str:
-        return f"({items},)" if items else "()"
-
-    sides_items = [
-        "BwikiSide(title={t!r}, skills={skills})".format(
-            t=side["title"],
-            skills=tuple_literal(", ".join(
-                "BwikiSkill(name={n!r}, tag={g!r}, situation={s!r}, desc={d!r})".format(
-                    n=sk["name"], g=sk["tag"], s=sk["situation"], d=sk["desc"])
-                for sk in side["skills"])),
-        )
-        for side in entry["sides"]
-    ]
-    stats_items = [f"({k!r}, {v!r})" for k, v in entry["stats"]]
-    return (
-        "BwikiChar(name={n!r}, cost={cost!r}, sides={sides}, eidolons={eido}, "
-        "light_cone_name={lcn!r}, light_cone_desc={lcd!r}, stats={stats}, page={page!r})"
-    ).format(
-        n=entry["name"],
-        cost=entry["cost"],
-        sides=tuple_literal(", ".join(sides_items)),
-        eido=tuple_literal(", ".join(repr(e) for e in entry["eidolons"])),
-        lcn=entry["light_cone_name"],
-        lcd=entry["light_cone_desc"],
-        stats=tuple_literal(", ".join(stats_items)),
-        page=entry["page"],
-    )
+def serialize_payload(payload: dict) -> str:
+    """payload → JSON 全文(UTF-8、缩进 2、中文原样、末尾一个换行)。"""
+    return json.dumps(payload, ensure_ascii=False, indent=2) + '\n'
 
 
 def render_gap_report(gaps: list[tuple[tuple[str, int], str]], violations: list[str],
@@ -729,7 +651,7 @@ def run(page_dir: Path | None, check_only: bool) -> int:
     official_anchor: dict[str, dict[str, str]] = {}
     costs_by_name: dict[str, list[int]] = {}
     position_by_name: dict[str, str] = {}
-    for char in CHARACTERS:
+    for char in _CW.characters:
         if char.name not in seen:
             seen.add(char.name)
             roster.append(char.name)
@@ -816,8 +738,9 @@ def run(page_dir: Path | None, check_only: bool) -> int:
             for v in violations:
                 print(f"  - {v}")
             return 1
-        data_text = render_data_file(entries, gaps, fetched_at)
-        on_disk = OUT_DATA.read_text(encoding="utf-8")
+        data_text = serialize_payload(build_payload(entries, gaps, fetched_at))
+        with OUT_JSON.open(encoding="utf-8", newline="") as f:  # newline='' 保留盘上原始行尾
+            on_disk = f.read()
         if on_disk == data_text:
             print(f"对拍归零({len(entries)} 条,GAPS {len(gaps)})")
             return 0
@@ -832,9 +755,10 @@ def run(page_dir: Path | None, check_only: bool) -> int:
         for v in violations:
             print(f"  - {v}")
         return 1
-    data_text = render_data_file(entries, gaps, fetched_at)
-    OUT_DATA.write_text(data_text, encoding="utf-8")
-    print(f"写全量注册表 → {OUT_DATA}({len(entries)} 条,GAPS {len(gaps)};"
+    data_text = serialize_payload(build_payload(entries, gaps, fetched_at))
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    OUT_JSON.write_text(data_text, encoding='utf-8', newline='\n')
+    print(f"写全量 JSON → {OUT_JSON}({len(entries)} 条,GAPS {len(gaps)};"
           f"无标题页 {len(untitled_pages)},动态尾缀警告 {len(warnings)})")
     print(f"缺口报告 → {report_file}")
     return 0
@@ -847,7 +771,7 @@ def _date_from_dir(page_dir: Path) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="BWIKI 货币战争角色页 → cw_chars_bwiki_data.py")
+    parser = argparse.ArgumentParser(description="BWIKI 货币战争角色页 → cw_character/bwiki_chars.json")
     parser.add_argument("--pages-dir", default=None, help="离线模式:读该快照目录(manifest.json + 逐页 json)")
     parser.add_argument("--check-only", action="store_true", help="对拍:重生成与盘上文件逐字对比,不写任何文件")
     args = parser.parse_args()

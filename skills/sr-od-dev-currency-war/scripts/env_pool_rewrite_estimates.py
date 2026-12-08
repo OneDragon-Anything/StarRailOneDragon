@@ -68,7 +68,6 @@ from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_investments import (
     ENV_POOL_REWRITE,
     INVESTMENT_STRATEGIES,
@@ -77,6 +76,9 @@ from sr_od.application.currency_war.kernel.cw_investments import (
     resolve_strategy_canonical,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import REFRESH_COST_BASE
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 缺省档案目录(与 skills/sr-od-dev-currency-war/scripts/env_economy_estimates.py 同域)
 DEFAULT_MATCHES_DIR = Path('.debug/currency_war/telemetry/matches')
@@ -168,7 +170,7 @@ def _is_real_archive(p: Path) -> bool:
 
 def _char_cost(char_id: str) -> int:
     """角色费用(注册表查不得 = 0,星级事件按未知费用不计 2 费合成)。"""
-    c = get_char(char_id)
+    c = _CW.get_char(char_id)
     return int(c.cost) if c is not None and c.cost else 0
 
 
