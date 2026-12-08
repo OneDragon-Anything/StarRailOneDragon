@@ -108,7 +108,7 @@ class TlRewardClaimOp(SrOperation):
                 f'点了 {_WAIT_CLICK_LIMIT} 次 {cfg.entry_area}，{cfg.gift_screen} 弹窗未打开')
         result = self.round_by_find_and_click_area(
             screen, cfg.select_screen, cfg.entry_area,
-            pre_delay=0.5, success_wait=1.5, retry_wait=1.5,
+            pre_delay=0.5, success_wait=0, retry_wait=1.5,
         )
         if result.is_success:
             self._entry_clicks += 1
@@ -137,7 +137,7 @@ class TlRewardClaimOp(SrOperation):
                 f'到达证据 {evidence_area} 未出现')
         result = self.round_by_find_and_click_area(
             screen, self._cfg.gift_screen, self._cfg.tab_areas[1],
-            pre_delay=0.5, success_wait=1, retry_wait=1,
+            pre_delay=0.5, success_wait=0, retry_wait=1,
         )
         if result.is_success:
             self._tab2_clicks += 1
@@ -166,7 +166,7 @@ class TlRewardClaimOp(SrOperation):
                 f'点了 {_WAIT_CLICK_LIMIT} 次按钮-关闭X，选关屏 {cfg.select_screen} 未返回')
         result = self.round_by_find_and_click_area(
             screen, cfg.gift_screen, '按钮-关闭X',
-            pre_delay=0.5, success_wait=1.5, retry_wait=1.5,
+            pre_delay=0.5, success_wait=0, retry_wait=1.5,
         )
         if result.is_success:
             self._exit_clicks += 1
@@ -187,7 +187,7 @@ class TlRewardClaimOp(SrOperation):
                     f'点了 {_WAIT_CLICK_LIMIT} 次按钮-点击空白处关闭，获得物品页未消失')
             result = self.round_by_find_and_click_area(
                 screen, gift_screen, '按钮-点击空白处关闭',
-                pre_delay=0.5, success_wait=1, retry_wait=1,
+                pre_delay=0.5, success_wait=0, retry_wait=1,
             )
             if result.is_success:
                 self._close_obtained_clicks += 1
