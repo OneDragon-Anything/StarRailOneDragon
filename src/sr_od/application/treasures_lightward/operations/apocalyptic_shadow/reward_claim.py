@@ -52,6 +52,14 @@ _MODE_CONFIGS: dict[str, ClaimModeConfig] = {
         tab_areas=('tab-印记馈赠', 'tab-回忆馈赠'),
         tab2_evidence=('忘却之庭-星芒礼包', 'tab-回忆馈赠-选中'),
     ),
+    'pure_fiction': ClaimModeConfig(
+        select_screen='虚构叙事-选关',
+        select_anchors=('标题-虚构叙事行', '入口-奇珍琳琅'),
+        entry_area='入口-故事馈赠',
+        gift_screen='虚构叙事-故事馈赠',
+        tab_areas=('tab-故事馈赠', 'tab-虚言馈赠'),
+        tab2_evidence=('虚构叙事-故事馈赠', 'tab-虚言馈赠-选中'),
+    ),
 }
 
 #: 「领取」点击预算(整个 op 共享):一键全领语义下两页签各只需 1 次点击,
