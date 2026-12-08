@@ -1,7 +1,8 @@
-"""忘却之庭(混沌回忆)节点战斗:编队屏点「混沌回忆」按钮后调用,全自动跑完两节点。
+"""忘却之庭(混沌回忆)节点战斗:编队屏点「混沌回忆」按钮后调用,全自动打完全部节点。
 ⚠️ 仅适用忘却之庭:虚构叙事/末日幻影的发起与节点结构不同,不可套用,需另行建档。
 调用方在编队屏点击「混沌回忆」按钮后调用本 op(本 op 不点按钮);先判是否已在节点画面,
 有弹窗(记忆紊流说明)先关 → 前进/秘技/开战 → 下个节点循环 → 「挑战成功」点「返回忘却之庭」收尾。
+星启模式(三个节点)每个节点打完先出节点结算页,点「前往节点二」去下一个节点。
 节点队伍按 ``node_teams`` 顺序消费(第 N 次待命态 = 第 N 节点)。
 """
 
@@ -21,12 +22,17 @@ from sr_od.services.character.character_def import Character
 _SELECT_SCREEN: str = '逐光捡金'
 _TEAM_SCREEN: str = '忘却之庭-编队'
 _NODE_SCREEN: str = '忘却之庭-节点画面'
+_RESULT_SCREEN: str = '末日幻影-节点结算'  # 星启模式的节点结算页与末日幻影同页,复用其 area
+
+#: 结算页「前往节点二」的连点上限(点完返回等待,等待不清节点重试次数,防点了没用时无限点)
+_NEXT_NODE_CLICK_LIMIT: int = 6
 
 
 class TlFhBattleOp(SrOperation):
     """忘却之庭/混沌回忆节点战斗推进:逐节点施放秘技开战打完,直到全部
-    节点结算返回选关。
-    起点:忘却之庭-编队屏(已填人已装配);终点:选关画面(挑战完成)。"""
+    节点结算返回选关。常规模式两个节点;星启模式三个节点,节点之间的
+    节点结算页自动点「前往节点二」。
+    起点:忘却之庭-编队屏(已填人已装配),或节点结算页;终点:选关画面(挑战完成)。"""
 
     STATUS_SUCCESS: ClassVar[str] = '挑战成功'
     STATUS_FAIL: ClassVar[str] = '战斗失败'
@@ -36,6 +42,7 @@ class TlFhBattleOp(SrOperation):
         Args:
             node_teams: 每节点编队的角色中文名列表(外层=节点顺序,内层 4 人按槽位序;
                 与 TlFhTeamFillOp 填充一致,秘技顺序按角色 technique_type 决策)。
+                从节点结算页起跑时只传还没打的节点(待命态按出现顺序消费这份名单)。
         """
         SrOperation.__init__(self, ctx, op_name='逐光捡金 节点战斗')
         self.teams: list[list[Character]] = []
@@ -50,12 +57,14 @@ class TlFhBattleOp(SrOperation):
                 team.append(char)
             self.teams.append(team)
         self._node_idx: int = 0            #: 当前待填充的节点(0 基,按待命态出现顺序消费)
+        self._next_node_clicks: int = 0    #: 结算页「前往节点二」已点次数,到节点画面待命态时清零
 
     @operation_node(name='等待进入节点画面', is_start_node=True, node_max_retry_times=30)
     def _wait_enter(self) -> OperationRoundResult:
-        """确认已离开编队屏并进入节点画面(或其首波弹窗);加载过渡则等待。"""
+        """确认已离开编队屏并进入节点画面(或其首波弹窗、节点间的结算页);加载过渡则等待。"""
         screen = self.last_screenshot
-        if self._is_node_standby(screen) or self._popup_visible(screen):
+        if (self._is_node_standby(screen) or self._popup_visible(screen)
+                or self._on_node_result_page(screen)):
             return self.round_success()
         if self.round_by_find_area(screen, _TEAM_SCREEN, '标题-编队行').is_success:
             return self.round_retry('仍在编队屏(按钮未生效或调用方未点击)', wait=1)
@@ -65,7 +74,8 @@ class TlFhBattleOp(SrOperation):
     # 循环由 round_wait/round_retry 机制自动重跑本节点,不声明自环(自环出边会吞成功结果)
     @operation_node(name='节点循环', node_max_retry_times=240)
     def _node_loop(self) -> OperationRoundResult:
-        """按画面特征分流的节点状态机(结算 → 收尾;弹窗 → 关闭;待命 → 开战;其余 → 等待)。
+        """按画面特征分流的节点状态机(结算 → 收尾;节点结算页 → 前往下一节点;
+        弹窗 → 关闭;待命 → 开战;其余 → 等待)。
         弹窗检查必须前置:记忆紊流说明弹窗全屏暗化会遮蔽待命态三锚,
         埋进待命态分支内将永远不可达。
         """
@@ -78,7 +88,19 @@ class TlFhBattleOp(SrOperation):
         if self.round_by_find_area(screen, _SELECT_SCREEN, 'FH_AFTER_BATTLE_FAIL').is_success:
             return self.round_fail(TlFhBattleOp.STATUS_FAIL)
 
-        # 2. 弹窗(全屏暗化,遮蔽三锚)→ 关闭
+        # 2. 节点结算页 → 前往下一个节点(待命态是这次点击的到达证据,对上了就不再点)
+        if self._on_node_result_page(screen) and not self._is_node_standby(screen):
+            if self._next_node_clicks >= _NEXT_NODE_CLICK_LIMIT:
+                return self.round_fail(
+                    f'点了 {_NEXT_NODE_CLICK_LIMIT} 次 按钮-前往节点二，'
+                    f'{_NODE_SCREEN} 的待命态未出现')
+            rect = self._area_rect(_RESULT_SCREEN, '按钮-前往节点二')
+            self.ctx.controller.click(
+                Point((rect.x1 + rect.x2) // 2, (rect.y1 + rect.y2) // 2), press_time=0.15)
+            self._next_node_clicks += 1
+            return self.round_wait(f'结算页点「前往节点二」({self._next_node_clicks})', wait=3)
+
+        # 3. 弹窗(全屏暗化,遮蔽三锚)→ 关闭
         if self._popup_visible(screen):
             # 不走 round_by_click_area:框架点击 press_time=0(短按),锁光标场景
             # 需非零按压才生效(实机 0.1s+ 有效,0s 落空);坐标从建档 area 中心取
@@ -88,8 +110,9 @@ class TlFhBattleOp(SrOperation):
                 self.ctx.controller.click(center, press_time=0.15, pc_alt=True)
             return self.round_wait('关闭记忆紊流说明', wait=1)
 
-        # 3. 节点待命态 → 节点流程(前进→秘技→开战)
+        # 4. 节点待命态 → 节点流程(前进→秘技→开战)
         if self._is_node_standby(screen):
+            self._next_node_clicks = 0
             if self._node_idx >= len(self.teams):
                 return self.round_fail(f'节点待命但队伍预算用尽(共 {len(self.teams)} 节点)')
             team = self.teams[self._node_idx]
@@ -106,7 +129,7 @@ class TlFhBattleOp(SrOperation):
             self._node_idx += 1
             return self.round_wait(f'节点 {self._node_idx} 开战指令完成', wait=3)
 
-        # 4. 战斗进行中 / 加载过渡
+        # 5. 战斗进行中 / 加载过渡
         return self.round_wait('战斗进行中', wait=3)
 
     @node_from(from_name='节点循环', status=STATUS_SUCCESS)
@@ -161,3 +184,8 @@ class TlFhBattleOp(SrOperation):
     def _popup_visible(self, screen) -> bool:
         """记忆紊流说明弹窗是否可见(首波进入时)。"""
         return self.round_by_find_area(screen, _NODE_SCREEN, 'NODE_FIRST_CLICK_EMPTY').is_success
+
+    def _on_node_result_page(self, screen) -> bool:
+        """是否在节点结算页且找得到「前往节点二」。"""
+        return (self.round_by_find_area(screen, _RESULT_SCREEN, '标题-挑战结束').is_success
+                and self.round_by_find_area(screen, _RESULT_SCREEN, '按钮-前往节点二').is_success)
