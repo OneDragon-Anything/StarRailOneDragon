@@ -93,3 +93,23 @@ area_list:
   - 880
   goto_list:
   - 末日幻影-祭礼奖励
+- area_name: 入口-当期信息
+  area_type: text
+  pc_rect:
+  - 900
+  - 505
+  - 1025
+  - 542
+  text: 当期信息
+  lcs_percent: 0.5
+  goto_list:
+  - 末日幻影-当期信息
+- area_name: 按钮-开始挑战
+  area_type: text
+  pc_rect:
+  - 1220
+  - 870
+  - 1350
+  - 910
+  text: 开始挑战
+  lcs_percent: 0.5
