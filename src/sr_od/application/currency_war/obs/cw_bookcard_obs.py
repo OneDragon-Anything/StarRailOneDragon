@@ -8,11 +8,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     _area_rect,
     lcs_resolve_strict,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -28,7 +30,7 @@ CARD_AREAS: tuple[str, ...] = ('星徽卡-1', '星徽卡-2', '星徽卡-3', '星
 
 #: trait_by_name 注册表键集定序列表(观察标准化门第二段 LCS 兜底的遍历域;
 #: sorted 定序保证同分取注册表序首个,确定性不随 dict 迭代序漂移)。
-FACTION_NAMES: list[str] = sorted(trait_by_name)
+FACTION_NAMES: list[str] = sorted(_CW.trait_by_name)
 #: 第二段 LCS 相似阈值(LCS 占比,相对注册表名长度):注册表里有一字之差的共享词素族,
 #: 降阈值 = 放行邻项错配,而点卡即选不可逆。
 FACTION_LCS_THRESHOLD: float = 0.75
@@ -85,7 +87,7 @@ def standardize_faction(name: str) -> str:
     word = (name or '').strip()
     if not word:
         return ''
-    if word in trait_by_name:
+    if word in _CW.trait_by_name:
         return word
     return lcs_resolve_strict(
         word, FACTION_NAMES,

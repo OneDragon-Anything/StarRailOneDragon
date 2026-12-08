@@ -19,6 +19,9 @@ from sr_od.application.currency_war.kernel.cw_line_scales import (
     INVEST_SOFT,
     INVEST_STRONG,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 实证覆盖升档表:键 = (规范卡名, 线名);值 = 升强档 +750,覆盖通道③默认 +150。
 #: 出处 = final_comps/README.md A3 开局信号分层。V4.7 换季原卡全部退场,表暂空,
@@ -88,8 +91,7 @@ def _faction_hit_bonus(faction: str, tier: int, comp) -> int:
 def _advisor_line_bonus(advisor_name: str, comp) -> int:
     """顾问入商店通道(档位与目标线语义见 ``ENV_ADVISOR_CHARS`` 表注):顾问角色羁绊 ∩ 线核心键 → 中档;
     仅 flex → 0(中档降档规则);顾问角色不在注册表 → 0(fail 方向不误伤)。"""
-    from sr_od.application.currency_war.data.cw_chars import get_char
-    ch = get_char(advisor_name)
+    ch = _CW.get_char(advisor_name)
     if ch is None:
         return 0
     return max((_faction_hit_bonus(f, INVEST_MID, comp)

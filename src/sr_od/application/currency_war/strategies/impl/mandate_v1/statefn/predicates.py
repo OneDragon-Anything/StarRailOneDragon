@@ -16,11 +16,14 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     plane_of,
     round_num_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
         BenchSlot,
     )
+
+_CW = CurrencyWarService()
 
 
 def line_members(comp: Comp | None) -> tuple[str, ...]:
@@ -48,8 +51,7 @@ def is_unsellable_system_unit(name: str) -> bool:
     ——真卖是无效交互,且混进卖出序会按中费 3 估、让位排序出无意义键值)。与
     item_slot_unsellable 互补:那面防非角色占席误卖,本面防系统单位误卖;未登记名不拦(卖出失败由上报链兜底)。
     """
-    from sr_od.application.currency_war.data.cw_chars import SYSTEM_UNIT_ROSTER
-    return name in SYSTEM_UNIT_ROSTER
+    return name in _CW.system_unit_roster
 
 
 def p1_blood_floor(state: GameState) -> bool:
@@ -146,9 +148,6 @@ def zero_form_frame(deployed: list) -> bool:
     羁绊注册表 tiers[0] 本地同注册表派生(禁写字面阈值)。板面计数 = deployed_bond_counts
     单一源(bench 持有不计,激活档是板面档);engines_count 是体系合计标量,禁作 per-体系谓词。
     """
-    from sr_od.application.currency_war.data.cw_traits_data import (
-        trait_by_name,
-    )
     from sr_od.application.currency_war.kernel.cw_deploy_logic import (
         deployed_bond_counts,
     )
@@ -156,7 +155,7 @@ def zero_form_frame(deployed: list) -> bool:
         SYSTEM_CARDS,
     )
     system_tiers = tuple(
-        (card.judge_factions[0], trait_by_name[card.judge_factions[0]].tiers[0])
+        (card.judge_factions[0], _CW.trait_by_name[card.judge_factions[0]].tiers[0])
         for card in SYSTEM_CARDS.values() if card.card_id != 'seele')
     deployed_names = {d.char_id or '' for d in (deployed or [])
                       if d is not None and (d.char_id or '')}
@@ -173,11 +172,10 @@ def advances_four_system(name: str) -> bool:
     """
     if not name:
         return False
-    from sr_od.application.currency_war.data.cw_chars import get_char
     from sr_od.application.currency_war.kernel.cw_system_cards import (
         SYSTEM_CARDS,
     )
-    ch = get_char(name)
+    ch = _CW.get_char(name)
     if ch is None:
         return False
     bonds = {card.judge_factions[0]

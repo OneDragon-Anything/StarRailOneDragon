@@ -17,6 +17,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     deployed_rows_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 def deployed_star_depth(gs: GameState) -> int:
@@ -44,15 +47,12 @@ def _board_factions_of(deployed) -> dict[str, int]:
     """上场角色的阵营与流派计数:按角色注册表另算的近似实现,只数阵营与流派,
     不含独立羁绊与装备授予的羁绊;与 board(``_recount_board``)不是同一口径。消费点 = cw_win_features。
     """
-    from sr_od.application.currency_war.data.cw_chars import (
-        get_char as _get_char,
-    )
     out: dict[str, int] = {}
     for d in (deployed or []):
         if d is None:
             continue
         cid = str(getattr(d, 'char_id', '') or '')
-        ch = _get_char(cid) if cid else None
+        ch = _CW.get_char(cid) if cid else None
         if ch is None:
             continue
         tags = (ch.factions or ()) + (ch.schools or ())

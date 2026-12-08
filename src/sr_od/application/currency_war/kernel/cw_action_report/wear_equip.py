@@ -12,10 +12,6 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from sr_od.application.currency_war.data.cw_equipment_categories import (
-    CAT_ADVANCED_EQUIP,
-)
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
 from sr_od.application.currency_war.data.cw_synthesis import synthesize_target
 from sr_od.application.currency_war.kernel.cw_game_state import (
     BenchView,
@@ -28,6 +24,10 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     resolve_item_by_xy,
     unit_is_unknown,
 )
+from sr_od.services.currency_war.currency_war_def import CAT_ADVANCED_EQUIP
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 角色穿戴上限(equipment_mechanics.md「角色上限 3 件」定案)。
 WEAR_LIMIT: int = 3
@@ -98,11 +98,11 @@ def _synthesis_fuse_privilege(
     )
 
     def _fuse(name: str) -> str | None:
-        eq = EQUIPMENTS.get(name)
+        eq = _CW.equipments.get(name)
         if eq is None or eq.category != CAT_ADVANCED_EQUIP:
             return None
         target = privilege_counterpart(name)
-        return target if target in EQUIPMENTS else None
+        return target if target in _CW.equipments else None
 
     return _fuse
 
@@ -128,10 +128,10 @@ def _apply_forge_privilege(gs: GameState, unit: Unit, worn: list[str],
     converted = False
     out: list[str] = []
     for name in worn:
-        eq = EQUIPMENTS.get(name)
+        eq = _CW.equipments.get(name)
         if (charges > 0 and budget.get(name, 0) > 0 and eq is not None
                 and eq.category == CAT_ADVANCED_EQUIP
-                and privilege_counterpart(name) in EQUIPMENTS):
+                and privilege_counterpart(name) in _CW.equipments):
             out.append(privilege_counterpart(name))
             budget[name] -= 1
             charges -= 1

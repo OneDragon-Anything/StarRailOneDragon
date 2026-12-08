@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import (
-    get_char,
-)
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -26,7 +26,7 @@ def _trait_tags(unit: Unit) -> tuple[str, ...]:
     未识别/未注册 → 空元组(不可判标签不计,口径见模块头)。
     """
     char_id = str(getattr(unit, 'char_id', '') or '')
-    ch = get_char(char_id) if char_id else None
+    ch = _CW.get_char(char_id) if char_id else None
     if ch is None:
         return ()
     return tuple(ch.factions) + tuple(ch.schools)

@@ -15,11 +15,13 @@ from cv2.typing import MatLike
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils.str_utils import longest_common_subsequence_length
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_overlay_registry import (
     derive_upper_screens,
 )
 from sr_od.context.sr_context import SrContext
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 # screen_info「货币战争-备战」(currency_war_battle_prep.yml)area 名
 SCREEN_NAME: str = '货币战争-备战'
@@ -143,10 +145,10 @@ def canonical_char_name(text: str) -> str | None:
 
     先按原文查;查不到把间隔号的识别变体(:data:`CHAR_NAME_SEP_RE`)换成规范间隔号再查。
     """
-    hit = get_char(text)
+    hit = _CW.get_char(text)
     if hit is None:
         canon = CHAR_NAME_SEP_RE.sub(CHAR_NAME_SEP_CANON, text)
-        hit = get_char(canon) if canon != text else None
+        hit = _CW.get_char(canon) if canon != text else None
     return hit.name if hit is not None else None
 
 

@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import re
 
-from sr_od.application.currency_war.data.cw_spot_lights import SPOT_LIGHTS
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 每个单位的基础团队规模占用(无光环加成时的缺省;也是未知名 / None 的缺省——
 #: 代价缺省永远落在「不额外占用」侧,不虚构超限)。
@@ -21,7 +23,7 @@ _TEAM_SIZE_RE = re.compile(r'占用(\d+)团队规模')
 def _derive() -> dict[str, int]:
     """注册表效果原文 → {光环标准名: 占用规模}(仅收原文明说代价的光环)。"""
     table: dict[str, int] = {}
-    for x in SPOT_LIGHTS:
+    for x in _CW.spot_lights:
         m = _TEAM_SIZE_RE.search(x.desc)
         if m is not None:
             table[x.name] = int(m.group(1))

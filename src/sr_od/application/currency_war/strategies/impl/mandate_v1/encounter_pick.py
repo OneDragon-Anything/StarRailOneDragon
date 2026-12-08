@@ -10,6 +10,8 @@ import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_events import (
         EncounterOption,
@@ -17,6 +19,8 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
         GameState,
     )
+
+_CW = CurrencyWarService()
 
 # ===== 立场常量区(两闸门值集中一处)=====
 # 任一常量置 None = 立场未过目 → :func:`decide` 走回退态:
@@ -112,9 +116,6 @@ def reward_tier(text: str) -> int:
     细分)→ 装备档;含「金币」字面 → 金币档;映射不到(含空文本/
     奖励预览缺失)→ 末档。钻石检测集 = kernel/cw_obs_core.DIAMOND_EQUIP_NAMES。
     """
-    from sr_od.application.currency_war.data.cw_equipment_data import (
-        EQUIPMENT_ROSTER,
-    )
     from sr_od.application.currency_war.kernel.cw_obs_core import (
         DIAMOND_EQUIP_NAMES,
     )
@@ -123,7 +124,7 @@ def reward_tier(text: str) -> int:
         return _REWARD_TIER_UNMAPPED
     if any(d in t for d in DIAMOND_EQUIP_NAMES):
         return _REWARD_TIER_DIAMOND
-    if t in EQUIPMENT_ROSTER:
+    if t in _CW.equipment_roster:
         return _REWARD_TIER_EQUIP
     if '金币' in t:
         return _REWARD_TIER_GOLD

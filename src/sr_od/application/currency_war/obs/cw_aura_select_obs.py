@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 import cv2
 
-from sr_od.application.currency_war.data.cw_spot_lights import SPOT_LIGHTS
 from sr_od.application.currency_war.kernel.cw_game_state import (
     game_state_from_ctx,
 )
@@ -25,6 +24,9 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
     identify_slots,
 )
 from sr_od.context.frame_source import frame_is_live
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -54,7 +56,7 @@ AURA_BEAM_GRAY_GATE: int = 165
 AURA_BEAM_BRIGHT_RATIO_THR: float = 0.30
 
 #: 光环域标准注册表名(82 条 SpotLight.name,plaza 官方口径镜像,观察标准化门适用)。
-_AURA_NAMES: list[str] = [x.name for x in SPOT_LIGHTS]
+_AURA_NAMES: list[str] = [x.name for x in _CW.spot_lights]
 #: LCS 相似解析阈值/歧义分差(0.75/0.15,值同 cw_screen_bookcard)。
 #: 注册表 4-6 字名为主,1 字误读 4 字名恰过阈。
 AURA_LCS_THRESHOLD: float = 0.75

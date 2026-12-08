@@ -20,11 +20,6 @@ from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils import str_utils
 from one_dragon.utils.file_utils import get_project_root
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import (
-    CHARACTER_ROSTER,
-    SYSTEM_UNIT_ROSTER,
-    SYSTEM_UNITS,
-)
 from sr_od.application.currency_war.kernel.cw_game_state import (
     BENCH_CAPACITY_DEFAULT,
     BenchSlot,
@@ -52,8 +47,10 @@ from sr_od.application.currency_war.obs.cw_equipment import (
 from sr_od.context.frame_source import frame_is_live
 from sr_od.context.sr_context import SrContext
 from sr_od.services.character.character_service import CharacterService
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 _CHARACTER_SERVICE = CharacterService()
+_CW = CurrencyWarService()
 
 # 模板目录名 → 现役规范名:模板库的 开拓者·欢愉/开拓者·记忆 是旧季 plaza 独立卡名,现役赛季收敛为单一「开拓者」。
 # 命中本表键而不过归一 → resolve None → 槽位身份被静默丢弃,备战席把已入席卡读成空槽。
@@ -68,7 +65,7 @@ def _validate_trailblazer_form_map() -> None:
     """import 期校验:归一表目标名必须全是现役 roster 成员。
     换季收缩致目标掉册时启动即炸,防归一静默产出注册表外名字。"""
     bad = {v for v in _TRAILBLAZER_FORM_TO_BASE.values()
-           if v not in CHARACTER_ROSTER}
+           if v not in _CW.character_roster}
     if bad:
         raise ValueError(f'开拓者形态归一表目标名不在现役 roster(换季收缩?):{bad}')
 
@@ -81,9 +78,9 @@ def resolve_char_name(avatar_id: str) -> str | None:
     旧季卡名(开拓者命途形态,见 ``_TRAILBLAZER_FORM_TO_BASE``)先归一成现役规范名再判注册表。
     两 roster 都不在 → 走 legacy 脸库路径(``CharacterService.get_by_id`` 英文 id 兜底)→ 仍无 → None(SIFT 命中但不在货币战争注册表,如脸库误匹配)。
     """
-    if avatar_id in CHARACTER_ROSTER:
+    if avatar_id in _CW.character_roster:
         return avatar_id   # CW 立绘库 key 是中文规范名(plaza 烘焙),直接返(非主游英文 id)
-    if avatar_id in SYSTEM_UNIT_ROSTER:
+    if avatar_id in _CW.system_unit_roster:
         return avatar_id   # 系统单位模板(实拍 key 同为规范名)
     if avatar_id in _TRAILBLAZER_FORM_TO_BASE:
         return _TRAILBLAZER_FORM_TO_BASE[avatar_id]   # 换季改名归一(表注:在册检查优先)
@@ -91,9 +88,9 @@ def resolve_char_name(avatar_id: str) -> str | None:
     if c is None:
         return None
     cn = c.cn
-    if cn in CHARACTER_ROSTER:
+    if cn in _CW.character_roster:
         return cn
-    for name in CHARACTER_ROSTER:          # 变体消歧:roster 含此 cn 名的成员
+    for name in _CW.character_roster:          # 变体消歧:roster 含此 cn 名的成员
         if cn in name:
             return name
     return None
@@ -786,9 +783,9 @@ def check_system_unit_layout(
     try:
         sys_units = []
         for _s, c in (back_hits or []):
-            if not c.char_id or c.char_id not in SYSTEM_UNIT_ROSTER:
+            if not c.char_id or c.char_id not in _CW.system_unit_roster:
                 continue
-            if not SYSTEM_UNITS[c.char_id].rightmost:
+            if not _CW.system_units[c.char_id].rightmost:
                 continue   # 非 rightmost 成员(奇遇伙伴族)免恒最右自检
             sys_units.append(c.char_id)
         if not sys_units:
@@ -1164,7 +1161,7 @@ def _full_variant_keys(templates: AvatarTemplates) -> set[str]:
     不存在主档跨域问题,排除在外以免命中主档时被 live_only 误拒。
     """
     return {k.split('#')[0] for k in templates
-            if '#' in k and k.split('#')[0] not in SYSTEM_UNIT_ROSTER}
+            if '#' in k and k.split('#')[0] not in _CW.system_unit_roster}
 
 
 def identify_slots_tiered(

@@ -8,16 +8,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionMoveUnitParam,
     CwActionSellDeployedParam,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
         GameState,
     )
+
+_CW = CurrencyWarService()
 
 #: 防御上限(动作序列长度上界;K ≤ 10 时换血全序列 ≤ ~3K),超限 = 生成器 bug 防死循环。
 _DIFF_ACTION_CAP: int = 40
@@ -200,7 +202,7 @@ def _fresh_ok(cell, fresh: frozenset[str]) -> bool:
 
 def _position_conflict(name: str, row: str) -> bool:
     """站位守卫:角色注册只能站一排(cw_chars.position)而目标排是另一排 → True;两排都能站、查不到注册 → False。"""
-    ch = get_char(name)
+    ch = _CW.get_char(name)
     return ch is not None and ch.position in ('front', 'back') and ch.position != row
 
 

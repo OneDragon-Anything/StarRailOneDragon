@@ -17,10 +17,6 @@ from cv2.typing import MatLike
 
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
-    basic_names_of,
-)
-from sr_od.application.currency_war.data.cw_equipment_data import get_equip
 from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import wear_check
 from sr_od.application.currency_war.kernel.cw_bond_equips import _recount_board
 from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -118,6 +114,9 @@ from sr_od.application.currency_war.obs.cw_synthesis_overlay_obs import (
     read_synthesis_overlay,
 )
 from sr_od.context.frame_source import frame_is_live
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_strategy_session import (
@@ -1105,7 +1104,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
             )
             for idx, c in enumerate(cells_sorted, 1):
                 eq_slot = c.slot if c.slot >= 1 else idx
-                eq_info = get_equip(c.name)
+                eq_info = _CW.get_equip(c.name)
                 eq_who, eq_wearable = wear_check(c.name, c.badge)
                 owned.append(indexed_item(
                     eq_slot,
@@ -1117,13 +1116,13 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                     advanced=is_advanced_equip(eq_info),
                     badge=c.badge,
                     may_be=list(c.may_be),
-                    basic_names=basic_names_of(c.name, c.badge),
+                    basic_names=_CW.basic_names_of(c.name, c.badge),
                     wear_only_by=eq_who,
                     wearable=eq_wearable,
                 ))
         elif reading.owned_hits is not None:
             for eq_slot, (eq_name, eq_pos, eq_inliers, eq_badge, eq_may_be) in enumerate(reading.owned_hits, 1):
-                eq_info = get_equip(eq_name)
+                eq_info = _CW.get_equip(eq_name)
                 eq_who, eq_wearable = wear_check(eq_name, eq_badge)
                 owned.append(indexed_item(
                     eq_slot,
@@ -1135,7 +1134,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                     advanced=is_advanced_equip(eq_info),
                     badge=eq_badge,
                     may_be=list(eq_may_be),
-                    basic_names=basic_names_of(eq_name, eq_badge),
+                    basic_names=_CW.basic_names_of(eq_name, eq_badge),
                     wear_only_by=eq_who,
                     wearable=eq_wearable,
                 ))

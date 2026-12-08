@@ -11,9 +11,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.affix_effects_data import (
-    AFFIX_EFFECTS,
-)
 from sr_od.application.currency_war.data.cw_shop_odds import (
     REFRESH_PROB,
     SHOP_SLOTS,
@@ -224,6 +221,9 @@ from sr_od.application.currency_war.sim.cw_sim_overlay import (
 )
 from sr_od.application.currency_war.sim.cw_sim_run_config import RunConfig
 from sr_od.application.currency_war.sim.cw_sim_streams import stream_rng
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 # ============================================================ 画面档名常量
 
@@ -1321,7 +1321,7 @@ class SimBackend:
         """开局词缀采样(流键 ``reset/affixes``;池 = affix_effects_data
         注册表键集均匀无放回;张数/分布占位,披露键恒已登记)。"""
         rng = stream_rng(seed, 'reset/affixes')
-        pool = sorted(AFFIX_EFFECTS)
+        pool = sorted(_CW.affix_effects)
         return tuple(rng.sample(pool, min(AFFIX_SAMPLE_COUNT, len(pool))))
 
     # ---------------------------------------------------------- 端口五口

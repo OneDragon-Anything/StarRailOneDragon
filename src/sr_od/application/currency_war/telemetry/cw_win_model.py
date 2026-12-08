@@ -12,12 +12,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sr_od.application.currency_war.data.cw_chars import get_char
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.knowledge.cw_line_facts import _CORE_TRIO
 from sr_od.application.currency_war.telemetry.cw_win_features import (
     features_from_deployed,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 模型产物目录(离线训练输出;gitignored,模型走运行时资产惯例不进 git)。
 _MODEL_DIR = Path('.debug/temp/currency_war/cw_dev/win_model_v0')
@@ -29,8 +30,8 @@ _SHADOW_LOG = _MODEL_DIR / 'shadow_predictions.jsonl'
 #: 旧训练 meta 若仍列已下架的 seele 特征列,向量装配缺列按 0 兜底不炸。
 _TRIO = tuple(sorted(_CORE_TRIO))
 _DOT_POOL = tuple(sorted(
-    m for m in trait_by_name['持续伤害'].members
-    if (ch := get_char(m)) is not None and ch.cost <= 2))
+    m for m in _CW.trait_by_name['持续伤害'].members
+    if (ch := _CW.get_char(m)) is not None and ch.cost <= 2))
 _NODE_TYPES = ('普通战斗', '遭遇', 'boss')
 
 # ── plaza 先验面样本权重 ──

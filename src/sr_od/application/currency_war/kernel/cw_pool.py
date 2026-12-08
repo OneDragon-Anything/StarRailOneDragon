@@ -6,11 +6,6 @@ gs.unlocked_experts 并入(每名 EXPERT_COPIES_ASSUMED 副本)。held 由 bench
 """
 from __future__ import annotations
 
-from sr_od.application.currency_war.data.cw_chars import (
-    CHARACTERS,
-    EXPERT_CHARS,
-    assert_expert_names,
-)
 from sr_od.application.currency_war.data.cw_shop_odds import POOL_COPIES_PER_CARD
 from sr_od.application.currency_war.kernel.cw_economy import effective_cost
 from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -22,6 +17,9 @@ from sr_od.application.currency_war.kernel.cw_investments import (
     RandomCharSpec,
     random_char_pool,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 专家入池副本数(首版建模假设,标注待核;普通卡 3/4/5 费同为 9)。
 EXPERT_COPIES_ASSUMED: int = 9
@@ -40,7 +38,7 @@ def fixed_pool() -> dict[str, int]:
     官方隐藏态(is_hide)不进池,专家解锁后经 remaining_pool 系列从 gs.unlocked_experts 并入。
     多档角色(同名多 cost 条目)按名归并,副本数全档一致。"""
     pool: dict[str, int] = {}
-    for ch in CHARACTERS:
+    for ch in _CW.characters:
         if ch.is_expert or ch.is_hide:
             continue
         copies = POOL_COPIES_PER_CARD.get(ch.cost, 0)
@@ -54,7 +52,7 @@ def unlocked_expert_copies(gs: GameState) -> dict[str, int]:
     读取口过 assert_expert_names 成员闭集闸,防越界名混池。
     """
     names = tuple(gs.unlocked_experts.value or ())
-    assert_expert_names(names)
+    _CW.assert_expert_names(names)
     return dict.fromkeys(names, EXPERT_COPIES_ASSUMED)
 
 
@@ -134,4 +132,4 @@ def grant_char_pool(gs: GameState, spec: RandomCharSpec) -> list[str]:
     """
     unlocked = frozenset(gs.unlocked_experts.value or ())
     return [n for n in random_char_pool(spec)
-            if n not in EXPERT_CHARS or n in unlocked]
+            if n not in _CW.expert_chars or n in unlocked]

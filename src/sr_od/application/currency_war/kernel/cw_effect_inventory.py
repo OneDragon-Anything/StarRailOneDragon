@@ -12,12 +12,10 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
+from sr_od.services.currency_war.currency_war_def import CAT_SIMPLE_EQUIP
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
-# data 层是叶模块,可模块级 import;「模块头零 import 包内模块」契约只辖 kernel 包。
-from sr_od.application.currency_war.data.cw_equipment_categories import (
-    CAT_SIMPLE_EQUIP,
-)
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     # 以下仅类型注解用(TYPE_CHECKING):cw_game_state/cw_economy 模块头反向依赖本模块,
@@ -1671,7 +1669,7 @@ def apply_on_refresh_pair_gold_grant(gs: GameState, payload: ShopPayload, *,
 #: 简易装备池:注册表里类别为简易装备的全部装备,字母序保证确定性,口径随注册表传导。
 #: 与 cw_ore_reward._SIMPLE_EQUIP_POOL 同表达式,两处独立定义不互引私有名,漂移由测试同集断言守住。
 _EXPIRY_SIMPLE_EQUIP_POOL: tuple[str, ...] = tuple(sorted(
-    name for name, eq in EQUIPMENTS.items() if eq.category == CAT_SIMPLE_EQUIP))
+    name for name, eq in _CW.equipments.items() if eq.category == CAT_SIMPLE_EQUIP))
 
 #: 建模假设档披露键(静态登记,无运行时动作),登记三件 desc 未载/未证事实:
 #: 窗口读法沿用 advance_node「后继 N 节点」算术;到期 3 件 = 简易池逐件独立均匀可重复采样;

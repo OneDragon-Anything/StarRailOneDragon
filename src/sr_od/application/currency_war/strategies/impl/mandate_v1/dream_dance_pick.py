@@ -9,11 +9,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import get_char
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_events import DreamDanceOption
     from sr_od.application.currency_war.kernel.cw_game_state import GameState
+
+_CW = CurrencyWarService()
 
 #: 优先档(小 = 优):输出位 / 非输出 / 注册表查不到(含 OCR 异体字,最低)。
 _TIER_DAMAGE: int = 0
@@ -66,7 +68,7 @@ def decide(options: list[DreamDanceOption], gs: GameState) -> DancePartnersDecis
     for o in options:
         if o.selected:
             continue
-        ch = get_char(o.name)
+        ch = _CW.get_char(o.name)
         if ch is None:
             tier = _TIER_UNKNOWN
         elif '输出' in ch.category_tags:

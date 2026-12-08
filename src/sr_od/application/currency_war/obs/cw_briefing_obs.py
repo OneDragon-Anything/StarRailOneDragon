@@ -29,6 +29,9 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     lcs_resolve_strict,
 )
 from sr_od.context.sr_context import SrContext
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 # ---- 禁用态词缀判别(被禁词缀不上报) ----
 # 【吸星魔王】(词缀行最右)禁用其左侧所有词缀,效果原文注册 affix_effects_data;被禁词缀章文字上叠红色圆圈斜杠禁止符 = 禁用的唯一画面证据。
@@ -217,15 +220,11 @@ def clean_boss_names_by_lcs(names: list[str]) -> list[str] | None:
     参考表 = cw_enemy_data.BOSS_MECHANICS key。
     任一读数两段皆不中或近分歧义 → 返回 None:调用方判本帧观察失败、什么都不写,禁原名透传(错名会直接进 boss 线分)。
     """
-    from sr_od.application.currency_war.data.cw_enemy_data import (
-        BOSS_MECHANICS,
-        normalize_boss_name,
-    )
-    refs: list[str] = list(BOSS_MECHANICS.keys())
+    refs: list[str] = list(_CW.boss_mechanics.keys())
     out: list[str] = []
     for name in names:
-        canon = normalize_boss_name(name)
-        if canon in BOSS_MECHANICS:
+        canon = _CW.normalize_boss_name(name)
+        if canon in _CW.boss_mechanics:
             out.append(canon)   # ①段:俗称/简称/已规范名精确命中,不进失败分支
             continue
         canon = lcs_resolve_strict(

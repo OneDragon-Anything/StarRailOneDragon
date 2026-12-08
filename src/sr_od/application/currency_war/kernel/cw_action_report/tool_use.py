@@ -11,17 +11,6 @@ import random
 from dataclasses import replace
 from typing import Any
 
-from sr_od.application.currency_war.data.cw_equipment_categories import (
-    CAT_ADVANCED_EQUIP,
-    CAT_DIAMOND,
-    CAT_PRIVILEGE_EQUIP,
-    CAT_SIMPLE_EQUIP,
-    CAT_STAR_BADGE,
-)
-from sr_od.application.currency_war.data.cw_equipment_data import (
-    EQUIPMENTS,
-    get_equip,
-)
 from sr_od.application.currency_war.kernel.cw_economy import bench_char_cost
 from sr_od.application.currency_war.kernel.cw_effect_inventory import (
     EQUIP_ACQUIRE_CONSEQUENCES,
@@ -40,6 +29,16 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     resolve_item_by_xy,
     unit_is_unknown,
 )
+from sr_od.services.currency_war.currency_war_def import (
+    CAT_ADVANCED_EQUIP,
+    CAT_DIAMOND,
+    CAT_PRIVILEGE_EQUIP,
+    CAT_SIMPLE_EQUIP,
+    CAT_STAR_BADGE,
+)
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 本模块写端署名:投影仪 ``gain_character`` 调用与各直写分支 produced_by 同用此值。
 TOOL_USE_REPORT_PRODUCER: str = 'CwActionToolUseReport'
@@ -88,10 +87,10 @@ def furnace_mutate_pool(item_name: str) -> list[str] | None:
     均须 ∈ ``FURNACE_MUTATE_CATEGORIES``,名单外类别不可作用、亦不可产出。
     目标件不在注册表或类别越白名单 → None(调用侧 fail-closed 禁猜);
     空池 → [](无同类别可替换件)。"""
-    src = get_equip(item_name)
+    src = _CW.get_equip(item_name)
     if src is None or src.category not in FURNACE_MUTATE_CATEGORIES:
         return None
-    return sorted(name for name, e in EQUIPMENTS.items()
+    return sorted(name for name, e in _CW.equipments.items()
                   if e.category == src.category and name != item_name)
 
 
@@ -301,7 +300,7 @@ def _furnace_char_branch(gs: GameState, param: Any, sig: ChannelSig,
     mutated_worn: list[str] = []
     kept_out_of_scope: list[str] = []
     for w in worn:
-        w_cat = getattr(get_equip(w), 'category', None)
+        w_cat = getattr(_CW.get_equip(w), 'category', None)
         if w_cat not in FURNACE_MUTATE_CATEGORIES:
             # 白名单外穿戴件不可变异:v0 保留原样,聚合留存证据不停机。
             kept_out_of_scope.append(w)

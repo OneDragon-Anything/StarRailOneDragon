@@ -13,6 +13,9 @@ from sr_od.application.currency_war.kernel.cw_bond_equips import (
     counts_star3_only,
     recount_activation,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 def _tier_of(faction: str, count: int) -> int:
@@ -33,7 +36,6 @@ def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
     equip_count = 0
     total_cost = 0
     unknown_char_count = 0
-    from sr_od.application.currency_war.data.cw_chars import get_char
 
     for d in deployed or []:
         cid = (d.get('char_id') or '').strip()
@@ -44,7 +46,7 @@ def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
         star_sum += star
         star_hist[star] = star_hist.get(star, 0) + 1
         equip_count += len(d.get('equips') or [])
-        ch = get_char(cid)
+        ch = _CW.get_char(cid)
         if ch is None:
             unknown_char_count += 1
         else:

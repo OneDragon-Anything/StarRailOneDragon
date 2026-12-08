@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import random
 
-from sr_od.application.currency_war.data.cw_chars import Character, chars_by_cost
 from sr_od.application.currency_war.data.cw_shop_odds import POOL_COPIES_PER_CARD
 from sr_od.application.currency_war.kernel.cw_economy import XP_TO_NEXT_LEVEL
 from sr_od.application.currency_war.kernel.cw_exec_state import (
@@ -25,6 +24,10 @@ from sr_od.application.currency_war.kernel.cw_opening_hp import opening_hp_prior
 from sr_od.application.currency_war.kernel.cw_pool import fixed_pool
 from sr_od.application.currency_war.sim.cw_sim_base import obs_sig, sim_evidence
 from sr_od.application.currency_war.sim.cw_sim_run_config import RunConfig
+from sr_od.services.currency_war.currency_war_def import Character
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 OPENING_HAND_SIZE: int = 4
 
@@ -71,7 +74,7 @@ def _uniform_char_of_cost(rng: random.Random, cost: int) -> Character:
     固定牌库不含专家顾问(专家未解锁不在牌库);开拓者·记忆非专家仍在池内——
     开局形状只抽 1/2/3 费而两形态均 4 费,双形态合并机制未建模也不可达。"""
     deck = fixed_pool()
-    roster = [c for c in chars_by_cost(cost) if c.name in deck]
+    roster = [c for c in _CW.chars_by_cost(cost) if c.name in deck]
     if not roster or POOL_COPIES_PER_CARD.get(cost, 0) <= 0:
         raise ValueError(f'费用档 {cost} 固定牌库为空(注册表/副本数配置漂移)')
     return roster[rng.randrange(len(roster))]

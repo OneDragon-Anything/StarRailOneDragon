@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING
 from sr_od.application.currency_war.kernel.cw_game_state import (
     deployed_rows_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -40,7 +43,6 @@ def launch_board_quality_report(gs: GameState, comp: Comp, *,
     deploy_pending = 注入的部署差分在途谓词(kernel 层禁直引 strategies,由调用方注入同一函数对象,依赖倒置契约同 line_members)。
     fail-open:线外件在场但部署差分不在途 ⇒ 质量不可达帧,降格为配方完备发出(不可达不关闸,防死锁);推迟帧必有部署动作在途。
     """
-    from sr_od.application.currency_war.data.cw_chars import get_char
     front, back = deployed_rows_of(gs)
     deployed = [d for d in (*front, *back) if d is not None]
     view = set(getattr(comp, 'all_factions', None) or [])
@@ -53,7 +55,7 @@ def launch_board_quality_report(gs: GameState, comp: Comp, *,
         if name in sanctioned:
             line_weight += 1
             continue
-        ch = get_char(name) if name else None
+        ch = _CW.get_char(name) if name else None
         if ch is None:
             continue   # 未识别件支撑不认(fail-closed)
         if (set(ch.factions) | set(ch.schools)) & view:

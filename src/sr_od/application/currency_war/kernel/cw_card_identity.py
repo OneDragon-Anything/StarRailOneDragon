@@ -14,6 +14,9 @@ from __future__ import annotations
 from sr_od.application.currency_war.kernel.cw_line_defs import (
     ENGINE_FACTIONS,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 def is_engine_piece(name: str) -> bool:
@@ -32,8 +35,7 @@ def is_engine_piece(name: str) -> bool:
     无 knowledge 侧权威
     副本,本 import 是既有判定核的消费边非复制。
     """
-    from sr_od.application.currency_war.data.cw_chars import get_char
-    ch = get_char(name or '')
+    ch = _CW.get_char(name or '')
     if ch is None:
         return False
     bonds = set(ch.factions) | set(ch.schools)

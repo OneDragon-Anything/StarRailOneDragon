@@ -9,11 +9,13 @@ from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING
 
 from one_dragon.utils import str_utils
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     _area_rect,
     canonical_char_name,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -73,9 +75,9 @@ def canonical_trait_name(text: str) -> str:
     t = (text or '').strip()
     if not t:
         return ''
-    if t in trait_by_name:
+    if t in _CW.trait_by_name:
         return t
-    return next((name for name in trait_by_name if name in t), t)
+    return next((name for name in _CW.trait_by_name if name in t), t)
 
 
 def parse_cost_tier(texts: list[str]) -> int | None:

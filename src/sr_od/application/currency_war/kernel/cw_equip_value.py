@@ -9,7 +9,9 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 # 通用装备价值 meta 先验,实玩校准;设计原则:带钻 > 鞋(速度阵容命脉)> 电池 > 花/通用。
 # 值只在代码维护不进 strategy doc;键必须 ⊆ EQUIPMENT_ROSTER,死名不入表(超级电池/能量饮料/翁瓦克均非注册表装备)。
@@ -41,7 +43,7 @@ def equip_material_generality(name: str) -> int:
     简易 8 件各 10 条恒值无序,箱打分不消费本函数。
     """
     count = 0
-    for eq in EQUIPMENTS.values():
+    for eq in _CW.equipments.values():
         for recipe in getattr(eq, 'recipes', ()) or ():
             if name in recipe:
                 count += 1
@@ -56,7 +58,7 @@ def key_recipe_pairs(key_equips) -> dict[str, tuple[tuple[str, str], ...]]:
     for k in key_equips:
         if not k or k in result:
             continue
-        eq = EQUIPMENTS.get(k)
+        eq = _CW.equipments.get(k)
         result[k] = tuple(tuple(r) for r in (getattr(eq, 'recipes', ()) or ()))
     return result
 

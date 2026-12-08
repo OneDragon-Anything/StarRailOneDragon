@@ -8,7 +8,6 @@ import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_bond_equips import (
     achieved_tiers,
     counts_star3_only,
@@ -34,6 +33,7 @@ from sr_od.application.currency_war.strategies.impl.mandate_v1.criteria.priority
 from sr_od.application.currency_war.strategies.impl.mandate_v1.deploy_plan import (
     deploy_row_pref,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_comps import Comp
@@ -46,6 +46,8 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.strategies.impl.mandate_v1.mandate import (
         MandateFrame,
     )
+
+_CW = CurrencyWarService()
 
 # ===== 隔离常量 =====
 # 层间数量级隔离:高层任意正分 > 低层满分。L1 两层支配编码:named 层
@@ -111,7 +113,7 @@ class DeploySearchPanel:
 def _fallback_tier_index(bond: str, head_count: int) -> int:
     """人数阈值 → 档序(trait_by_name.tiers 中 ≥ 人数的最小档序;1 基)。
     Comp.faction_reqs 各档值 = 人数阈值,档位完成度分母 = 该人数对应档序。"""
-    tiers = trait_by_name[bond].tiers if bond in trait_by_name else ()
+    tiers = _CW.trait_by_name[bond].tiers if bond in _CW.trait_by_name else ()
     for i, t in enumerate(tiers, start=1):
         if t >= head_count:
             return i
@@ -297,7 +299,7 @@ def _prefix_cuts(pool: list[SearchUnit], keys: tuple[str, ...]) \
     if not keys:
         cuts.update(range(len(pool) + 1))
     for k in keys:
-        tiers = trait_by_name[k].tiers if k in trait_by_name else ()
+        tiers = _CW.trait_by_name[k].tiers if k in _CW.trait_by_name else ()
         for t in tiers:
             if t <= len(pool):
                 cuts.add(t)
@@ -758,7 +760,6 @@ def build_deploy_panel(session: StrategySession, gs: GameState,
     """搜索面板生产装配(状态容器读口一次现取)。段 0 过滤在此执行:上场锁件不入枚举(虚拟件 uid=None 按名命中锁名单也视为锁,fail-closed);召唤物/系统件(SYSTEM_UNIT_ROSTER)固定后台末位剔除;未知身份件不入枚举但占 K 占格。
     无上场窗口硬约束:上场时机由骨架/L1 完成度自适应。
     """
-    from sr_od.application.currency_war.data.cw_chars import SYSTEM_UNIT_ROSTER
     from sr_od.application.currency_war.kernel.cw_comps import get_comp
     from sr_od.application.currency_war.kernel.cw_economy import (
         effective_cost,
@@ -834,7 +835,7 @@ def build_deploy_panel(session: StrategySession, gs: GameState,
                 if row == 'back':
                     unknown_in_back += 1
                 continue
-            if cid in SYSTEM_UNIT_ROSTER:
+            if cid in _CW.system_unit_roster:
                 # 召唤物/系统件(狸小虎族):固定后台,剔除出枚举但占 K 占格;
                 # 判定口径与 predicates.is_unsellable_system_unit 对齐。
                 system_on_board += 1

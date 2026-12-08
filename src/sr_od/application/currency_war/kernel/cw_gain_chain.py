@@ -10,16 +10,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import (
-    EXPERT_CHARS,
-    assert_expert_names,
-    get_char,
-)
-from sr_od.application.currency_war.data.cw_equipment_data import (
-    CONSUMABLE_EQUIP_CATEGORIES,
-    EQUIPMENTS,
-)
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_bond_equips import (
     achieved_tiers,
     count_activated_bonds,
@@ -134,6 +124,12 @@ from sr_od.application.currency_war.kernel.cw_pool import grant_char_pool
 from sr_od.application.currency_war.kernel.cw_system_cards import (
     _faction_count,
 )
+from sr_od.services.currency_war.currency_war_def import (
+    CONSUMABLE_EQUIP_CATEGORIES,
+)
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 链内写端缺省署名;动作落地接入显式传同值,新写端新名不沿用旧名
 GAIN_CHAIN_PRODUCER: str = 'CwGainChain'
@@ -627,7 +623,7 @@ def _equip_gain_conversion_hit(gs: GameState,
     held = gs.active_strategies.value
     if not held:
         return None
-    eq = EQUIPMENTS.get(item)
+    eq = _CW.equipments.get(item)
     if eq is None:
         return None
     broad_hit: tuple[str, str] | None = None
@@ -1021,7 +1017,7 @@ def check_strategy_merge_grants(gs: GameState,
              judge_char, _reward) = STRATEGY_MERGE_GRANTS[card]
             if int(new_star) != want_star:
                 continue
-            ch = get_char(cid)
+            ch = _CW.get_char(cid)
             if ch is None or ch.cost != want_cost:
                 continue
             if judge_char != '' and cid != judge_char:
@@ -1103,7 +1099,7 @@ def check_strategy_empty_equip_xp(gs: GameState) -> int:
     if not held:
         return 0
     for name in equips:
-        eq = EQUIPMENTS.get(name)
+        eq = _CW.equipments.get(name)
         if eq is None:
             log.warning('[cw-gain] 空仓经验物品栏名字不在装备注册表'
                         '(读链漂移?,按装备计零发放): %r', name)
@@ -1688,7 +1684,7 @@ def check_strategy_bond_tier_grants(gs: GameState,
             continue
         # 「不同的非独立羁绊」判据:排除 trait_type=2 特殊羁绊(官方分类),
         # 计入 0(阵营)/1(流派)常规组队羁绊
-        activated = {f for f, t in trait_by_name.items()
+        activated = {f for f, t in _CW.trait_by_name.items()
                      if t.trait_type in (0, 1)
                      and achieved_tiers(f, _faction_count(gs, f)) > 0}
         for tier in spec.tiers:
@@ -2323,7 +2319,7 @@ def _unlock_experts(gs: GameState, chars: tuple[str, ...], *, rand: bool,
     """
     if not chars:
         return
-    assert_expert_names(chars)
+    _CW.assert_expert_names(chars)
     current = tuple(gs.unlocked_experts.value or ())
     merged = current + tuple(c for c in chars if c not in current)
     if merged == current:
@@ -2742,7 +2738,7 @@ def discharge_due_strategy_grants(gs: GameState, *, rand: bool,
         else:
             chosen = grant.item
             grant_rand = rand
-        if chosen in EQUIPMENTS:
+        if chosen in _CW.equipments:
             outcome = gain_equipment(gs, chosen, rand=grant_rand, sig=sig,
                                      evidence=evidence,
                                      producer=GAIN_CHAIN_PRODUCER)
@@ -2912,7 +2908,7 @@ def on_equipment_gained(gs: GameState, item: str, *, rand: bool,
         return ()
     name, star = granted
     effects: list[str] = []
-    if name in EXPERT_CHARS:
+    if name in _CW.expert_chars:
         _unlock_experts(gs, (name,), rand=rand,
                         evidence=f'on_equipment_gained:{item}#expert_unlock',
                         sig=sig)

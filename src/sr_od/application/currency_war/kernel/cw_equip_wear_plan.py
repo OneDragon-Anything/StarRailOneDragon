@@ -14,6 +14,10 @@ from sr_od.application.currency_war.kernel.cw_strategy_session import (
 from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionWearEquipParam,
 )
+from sr_od.services.currency_war.currency_war_def import EQUIP_TOOL_CATEGORY
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 前排槽位数(= screen_info 前排-1..4;deploy 侧同容量;自
 #: 计划面消费)。
@@ -105,10 +109,6 @@ def _build_equip_wear_plan(session: Any,
     ``unit.equips`` 逻辑推导,不读 ``gs.occupied_equips``(动机见函数体注)。
     计划 = 入口观察期快照,执行前板面漂移 → 定位 miss → round_fail 下帧重派;owned 缺失走 fail_reason 通道。
     """
-    from sr_od.application.currency_war.data.cw_equipment_data import (
-        EQUIP_TOOL_CATEGORY,
-        EQUIPMENTS,
-    )
     from sr_od.application.currency_war.kernel.cw_comps import (
         EQUIP_CAPACITY,
         _wearable_gate_ok,
@@ -242,8 +242,8 @@ def _build_equip_wear_plan(session: Any,
                  {f'{r}{s}': '+'.join(v) for (r, s), v in occupied_m7.items() if v})
         # 计划面只消费件名(owned_names);坐标定位归执行位现读,不在计划面。
         wearable = [n for n in owned_names
-                    if EQUIPMENTS.get(n) is not None
-                    and EQUIPMENTS[n].category != EQUIP_TOOL_CATEGORY]
+                    if _CW.equipments.get(n) is not None
+                    and _CW.equipments[n].category != EQUIP_TOOL_CATEGORY]
         # [cw!][grant] 遥测:每次派发记 owned 全量快照(含工具),离线 diff 相邻轮快照
         # = 各节点发放件数;plane/round 未观察显 '?'。
         _ref_node = (_gs_c.node.value
@@ -336,15 +336,15 @@ def _build_equip_wear_plan(session: Any,
         log.info('[cw-equip] 前排已穿槽(跳过不覆盖): %s',
                  {k: '+'.join(v) for k, v in sorted(occupied.items())})
     slots = _empty_slots(occupied, FRONT_SLOT_COUNT)
-    unknown = [n for n in owned_names if EQUIPMENTS.get(n) is None]
+    unknown = [n for n in owned_names if _CW.equipments.get(n) is None]
     if unknown:
         log.warning('[cw-equip] owned 观察命中但不在 EQUIPMENTS registry(名对齐缺失?R18 P1): %s',
                     sorted(set(unknown)))
     # 过滤工具类(拆装扳手/冶金炉等非拖拽穿戴);只过滤穿戴决策。
     # 元组里的 (0, 0) 位置分量无消费,仅保 _prioritize_wearable 的元组形状。
     _wearable_all = [n for n in owned_names
-                     if EQUIPMENTS.get(n) is not None
-                     and EQUIPMENTS[n].category != EQUIP_TOOL_CATEGORY]
+                     if _CW.equipments.get(n) is not None
+                     and _CW.equipments[n].category != EQUIP_TOOL_CATEGORY]
     # 回退帧穿戴门(fail-closed):走单源 ``_wearable_gate_ok``——登记了「只能给谁穿」
     # 限制的件,空角色名查不出能穿 → 拒,只放没登记限制的件
     # (错杀 = 件滞留 owned,漏放 = 拖错白拖)。禁在此内联白名单。

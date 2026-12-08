@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import random
 
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.data.cw_shop_odds import (
     REFRESH_PROB,
     SHOP_SLOTS,
@@ -24,6 +23,9 @@ from sr_od.application.currency_war.kernel.cw_investments import (
     ENV_SHOP_TWO_STAR_DEAL_PROB,
 )
 from sr_od.application.currency_war.kernel.cw_pool import drawable_names
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 def sample_shop_deal(gs: GameState, rng: random.Random, *, level: int,
@@ -45,7 +47,7 @@ def sample_shop_deal(gs: GameState, rng: random.Random, *, level: int,
             names = drawable_names(gs, cost)
             if names:
                 name = rng.choice(names)
-                ch = get_char(name)
+                ch = _CW.get_char(name)
                 if ch is None:
                     # 名集可能产未注册名(观测噪声/桩残留):拒绝产卡,槽留空。
                     # 守卫分支先于 2★ 掷点,注册名路径的随机数消耗序列不受影响。
@@ -96,7 +98,7 @@ def sample_shop_deal_forced(gs: GameState, rng: random.Random, *, cost: int,
         else:
             slots.append(ShopSlot(kind='empty'))
             continue
-        ch = get_char(name)
+        ch = _CW.get_char(name)
         if ch is None:
             # 名集可能产未注册名(观测噪声/桩残留):拒绝产卡,槽留空。
             slots.append(ShopSlot(kind='empty'))

@@ -10,6 +10,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
+from sr_od.services.currency_war.currency_war_def import EQUIP_TOOL_CATEGORY
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_comps import Comp
@@ -133,10 +137,7 @@ def is_unique_equipment(name: str) -> bool:
     """唯一件谓词:注册表 effect 正文含「唯一装备」即 True(取子串,兼容全角/半角括号)。
     唯一件的「全场唯一/一人一件」解读未实测,现按最强解读保守扣留。
     """
-    from sr_od.application.currency_war.data.cw_equipment_data import (
-        EQUIPMENTS,
-    )
-    e = EQUIPMENTS.get(name)
+    e = _CW.equipments.get(name)
     return e is not None and '唯一装备' in e.effect
 
 
@@ -144,14 +145,10 @@ def is_free_item(name: str, comp) -> bool:
     """自由件 = 非 key_equips 候选 ∧ 非 RESERVED_COMPONENT ∧ category≠工具 ∧ 非唯一件。
     ``comp`` 为 None 时 key 集为空,其余三条件照判。
     """
-    from sr_od.application.currency_war.data.cw_equipment_data import (
-        EQUIP_TOOL_CATEGORY,
-        EQUIPMENTS,
-    )
     from sr_od.application.currency_war.data.cw_synthesis import (
         RESERVED_COMPONENTS,
     )
-    e = EQUIPMENTS.get(name)
+    e = _CW.equipments.get(name)
     if e is None or e.category == EQUIP_TOOL_CATEGORY:
         return False
     keys = set(getattr(comp, 'key_equips', None) or []) if comp is not None \
@@ -169,14 +166,10 @@ def classify_item_hold(decision: WearReleaseDecision, item_name: str,
     → O1/O2 释放门(唯一件不适用)→ 保留域(RESERVED_COMPONENT/唯一件/非 key 已定型)
     → 清单外一律释放;row2 域 key 命中随时穿、其余扣;工具件防御性返回 True。
     """
-    from sr_od.application.currency_war.data.cw_equipment_data import (
-        EQUIP_TOOL_CATEGORY,
-        EQUIPMENTS,
-    )
     from sr_od.application.currency_war.data.cw_synthesis import (
         RESERVED_COMPONENTS,
     )
-    e = EQUIPMENTS.get(item_name)
+    e = _CW.equipments.get(item_name)
     if e is None or e.category == EQUIP_TOOL_CATEGORY:
         return True
     if decision.rust_release:   # 求值序第 1 级:O3 压倒一切
@@ -387,10 +380,6 @@ def evaluate_tool_actions(owned: list[str], comp) -> list[ToolAction]:
     门 B:工具动作零金币,经济审只查「被操作装备在不在目标需求向量里」;
     门 C:一次性工具不可逆,证据要求更高——现只落冷启动两件(炉准入+扳手闸),其余 fail-closed 带拒因分键。
     """
-    from sr_od.application.currency_war.data.cw_equipment_data import (
-        EQUIP_TOOL_CATEGORY,
-        EQUIPMENTS,
-    )
     from sr_od.application.currency_war.data.cw_synthesis import (
         hoard_gaps,
         recycle_qualified,
@@ -399,8 +388,8 @@ def evaluate_tool_actions(owned: list[str], comp) -> list[ToolAction]:
         else []
     owned_set = list(owned or [])
     tools = sorted({n for n in owned_set
-                    if EQUIPMENTS.get(n) is not None
-                    and EQUIPMENTS[n].category == EQUIP_TOOL_CATEGORY})
+                    if _CW.equipments.get(n) is not None
+                    and _CW.equipments[n].category == EQUIP_TOOL_CATEGORY})
     actions: list[ToolAction] = []
     for t in tools:
         if t == '冶金炉':

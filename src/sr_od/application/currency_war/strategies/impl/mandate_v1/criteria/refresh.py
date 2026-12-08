@@ -7,11 +7,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import GameState
     from sr_od.application.currency_war.strategies.impl.cw_strategy import (
         StrategySession,
     )
+
+_CW = CurrencyWarService()
 
 
 def refresh_warranted(state: GameState,
@@ -21,7 +25,6 @@ def refresh_warranted(state: GameState,
     P1 恒不刷;P2 未锁窗口 = 候选缺件驱动;金前提(R2 预算门)由调用方装配,
     返回 (是否值得刷, 拒因键)。
     """
-    from sr_od.application.currency_war.data.cw_chars import get_char
     from sr_od.application.currency_war.data.cw_shop_odds import refresh_prob
     from sr_od.application.currency_war.kernel.cw_game_state import (
         bench_units_of,
@@ -54,7 +57,7 @@ def refresh_warranted(state: GameState,
             for m in _candidate_members(comp_name):
                 if m in held:
                     continue
-                ch = get_char(m)
+                ch = _CW.get_char(m)
                 if ch is None or not ch.cost:
                     continue
                 lo, _hi = levelup.prob_band_of_cost(int(ch.cost))
@@ -123,12 +126,11 @@ def qualified_member_costs(buy_members: tuple[str, ...],
     注册表 cost 列表;注册表缺项/无 cost 成员跳过。返回升序列表,
     空列表 = 合格集空(该级无可追成员)。
     """
-    from sr_od.application.currency_war.data.cw_chars import get_char
     from sr_od.application.currency_war.data.cw_shop_odds import refresh_prob
 
     costs: list[int] = []
     for m in buy_members:
-        ch = get_char(m)
+        ch = _CW.get_char(m)
         if ch is None or not ch.cost:
             continue
         copies = [c for c in list(bench) + list(deployed)

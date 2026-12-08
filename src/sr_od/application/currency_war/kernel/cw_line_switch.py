@@ -23,6 +23,9 @@ from sr_od.application.currency_war.kernel.cw_registry import (
 from sr_od.application.currency_war.kernel.cw_strategy_session import (
     StrategySession,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 def char_has_tag(ch, tag: str) -> bool:
@@ -35,20 +38,16 @@ def p_bar_faction(tag: str, level: int) -> float:
     """p̄:单次刷新至少出 1 张「该标签(阵营∪流派)」件的概率(超几何)。
     多标签联合分布按标签独立取——设计内承认的近似,联合概率高估。
     """
-    from sr_od.application.currency_war.data.cw_chars import (
-        CHARACTERS,
-        get_char,
-    )
     from sr_od.application.currency_war.data.cw_shop_odds import (
         DISTINCT_CARDS_PER_COST,
         POOL_COPIES_PER_CARD,
         REFRESH_PROB,
     )
-    names = [ch.name for ch in CHARACTERS
+    names = [ch.name for ch in _CW.characters
              if ch.cost and char_has_tag(ch, tag)]
     if not names:
         return 0.0
-    costs = sorted({ch.cost for ch in CHARACTERS
+    costs = sorted({ch.cost for ch in _CW.characters
                     if char_has_tag(ch, tag)})
     p_hit_once = 0.0
     shop_slots = 5    # cw_shop_odds.SHOP_SLOTS
@@ -60,7 +59,7 @@ def p_bar_faction(tag: str, level: int) -> float:
         v = DISTINCT_CARDS_PER_COST.get(cost, 13)
         total = v * a
         a_tgt = len([n for n in names
-                     if get_char(n).cost == cost]) * a
+                     if _CW.get_char(n).cost == cost]) * a
         if a_tgt <= 0:
             continue
         for m in range(1, shop_slots + 1):

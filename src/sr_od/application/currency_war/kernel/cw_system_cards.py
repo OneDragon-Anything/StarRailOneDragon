@@ -8,17 +8,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from sr_od.application.currency_war.data.cw_chars import get_char
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_bond_equips import recount_activation
 from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     bench_units_of,
     deployed_rows_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 # ===== 判据常量 =====
-_DOT_TIER: int = trait_by_name['持续伤害'].tiers[0]          # v4.7 = 3
+_DOT_TIER: int = _CW.trait_by_name['持续伤害'].tiers[0]          # v4.7 = 3
 
 
 @dataclass(frozen=True)
@@ -105,7 +106,7 @@ def card_pieces(card: SystemCard, gs: GameState) -> int:
     for c in _owned_units(gs):
         if not getattr(c, 'char_id', ''):
             continue
-        ch = get_char(c.char_id)
+        ch = _CW.get_char(c.char_id)
         if ch is not None and fac in _char_traits(ch):
             n += 1
     return n

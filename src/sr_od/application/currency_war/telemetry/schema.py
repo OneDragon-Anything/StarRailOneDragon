@@ -15,6 +15,9 @@ from sr_od.application.currency_war.knowledge.cw_line_facts import (
     bond_members,
 )
 from sr_od.application.currency_war.knowledge.cw_serialize import _to_jsonable
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 SCHEMA_VERSION: int = 1   # 决策迹 schema 版本(字段名稳定;改 schema 升版本号)
 
@@ -170,8 +173,7 @@ def serialize_action(action: Action, *, card: Any = None) -> dict[str, Any]:
         d['cost'] = int(getattr(card, 'cost', 0) or 0)
         d['char_id'] = ''
         try:
-            from sr_od.application.currency_war.data.cw_chars import get_char
-            _ch = get_char(str(getattr(card, 'name', '') or ''))
+            _ch = _CW.get_char(str(getattr(card, 'name', '') or ''))
             if _ch is not None:
                 d['char_id'] = str(_ch.name)
         except Exception:   # noqa: BLE001  观测 best-effort,不阻断落盘

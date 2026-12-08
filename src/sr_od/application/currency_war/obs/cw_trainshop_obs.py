@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 import cv2
 
 from one_dragon.utils import str_utils
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     PIONEER_SHOP_SCREEN_NAME,
     _area_rect,
@@ -321,7 +320,7 @@ def _read_slot(ctx: SrContext, screen: MatLike, idx: int,
                            else (None, 0))
     name = resolve_char_name(avatar_id) if avatar_id else ''
     if name:
-        ch = get_char(name)
+        ch = ctx.currency_war_service.get_char(name)
         faction = (ch.factions[0] if (ch is not None and ch.factions)
                    else ('' if ch is not None else '?'))
         card_name, item_type = name, 'char'

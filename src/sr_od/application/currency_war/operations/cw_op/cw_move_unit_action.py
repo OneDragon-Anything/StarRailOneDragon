@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_action_report.move_unit import (
     report_action_move_unit_param,
 )
@@ -40,9 +39,12 @@ from sr_od.application.currency_war.prep_actions import (
 )
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
+
+_CW = CurrencyWarService()
 
 
 def _unit_name_at(gs: GameState, domain: str, slot: int) -> str | None:
@@ -83,7 +85,7 @@ def _check_position_violation(
 
     row_cn = {'front': '前台', 'back': '后台'}
     for char_id, target_domain in checks:
-        ch = get_char(char_id)
+        ch = _CW.get_char(char_id)
         if ch is None or ch.position not in ('front', 'back'):
             continue
         if ch.position != target_domain:

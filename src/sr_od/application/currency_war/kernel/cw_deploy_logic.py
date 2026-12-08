@@ -7,10 +7,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import (
-    get_char,
-)
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
@@ -19,6 +15,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     round_num_of,
 )
 from sr_od.application.currency_war.kernel.cw_system_cards import SYSTEM_CARDS
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
 
@@ -29,7 +28,7 @@ if TYPE_CHECKING:
 #: 过渡体系(羁绊, 阈值)对:从 SYSTEM_CARDS 派生,阈值经羁绊注册表 trait_by_name。
 #: 遗留副本:权威版 = knowledge/cw_engine_facts.TRANSITION_TRAITS,本副本仅为 sim/旧判据消费保留,勿新增消费。
 TRANSITION_TRAITS: tuple[tuple[str, int], ...] = tuple(
-    (card.judge_factions[0], trait_by_name[card.judge_factions[0]].tiers[0])
+    (card.judge_factions[0], _CW.trait_by_name[card.judge_factions[0]].tiers[0])
     for card in SYSTEM_CARDS.values() if card.card_id != 'seele'
 )
 
@@ -68,7 +67,7 @@ def board_target_line_weight(
 
 def _bonds_named(char_id: str) -> set[str]:
     """按名字查全羁绊(factions+schools);未识别/未注册 → 空集。"""
-    ch = get_char(char_id) if char_id else None
+    ch = _CW.get_char(char_id) if char_id else None
     if ch is None:
         return set()
     return set(ch.factions) | set(ch.schools)
@@ -78,7 +77,7 @@ def deployed_bond_counts(deployed_cids: set[str]) -> dict[str, int]:
     """场上羁绊计数(件级);未注册名不计(无名可判即无阵营信号)。"""
     out: dict[str, int] = {}
     for cid in deployed_cids:
-        ch = get_char(cid) if cid else None
+        ch = _CW.get_char(cid) if cid else None
         if ch is None:
             continue
         tags = tuple(ch.factions or ()) + tuple(ch.schools or ())

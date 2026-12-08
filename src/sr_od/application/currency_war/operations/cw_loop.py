@@ -1264,14 +1264,12 @@ def _get_or_init_allocator(ctx: SrContext):
     if _ALLOCATOR is not None:
         return _ALLOCATOR
     try:
-        from sr_od.application.currency_war.data.cw_plaza_comps import (
-            PLAZA_CARRY_CLUSTERS,
-        )
         from sr_od.application.currency_war.kernel.cw_run_allocator import (
             ThompsonAllocator,
         )
-        total = sum(max(c.n_posts, 0) for c in PLAZA_CARRY_CLUSTERS) or 1
-        share = {c.carry: c.n_posts / total for c in PLAZA_CARRY_CLUSTERS if c.n_posts >= 15}
+        clusters = ctx.currency_war_service.plaza_carry_clusters
+        total = sum(max(c.n_posts, 0) for c in clusters) or 1
+        share = {c.carry: c.n_posts / total for c in clusters if c.n_posts >= 15}
         _ALLOCATOR = ThompsonAllocator.from_plaza(share)
     except Exception as e:   # noqa: BLE001  影子期失败安全
         log.info(f'[cw-alloc] 分配器初始化失败(禁用): {e}')

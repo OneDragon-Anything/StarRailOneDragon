@@ -6,12 +6,14 @@
 """
 from __future__ import annotations
 
-from sr_od.application.currency_war.data.cw_chars import chars_by_faction
 from sr_od.application.currency_war.kernel.cw_comps import gift_hit_tier
 from sr_od.application.currency_war.kernel.cw_investments import (
     ENV_GIFTS,
     GiftGrant,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 赠卡档分,键 = cw_comps.gift_hit_tier 返回档('core'|'shared'|'off')。
 #: core=50(白得一条 A 线核心 ≈ 半条 A 线方向分量级);shared=20(常用成员);off=0(无消费方)。
@@ -54,7 +56,7 @@ def random_faction_gift_value(faction: str,
         return 0.0
     evicted = frozenset(evicted)
     scores: list[float] = []
-    for member in chars_by_faction(faction):
+    for member in _CW.chars_by_faction(faction):
         grant = GiftGrant(chars_immediate=(member.name,))
         tier = gift_hit_tier(grant, evicted)
         if tier != 'off':

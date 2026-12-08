@@ -25,23 +25,25 @@ from sr_od.application.currency_war.kernel.cw_registry import (
 from sr_od.application.currency_war.strategies.impl.mandate_v1.mandate_state import (
     state_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.strategies.impl.cw_strategy import (
         StrategySession,
     )
 
+_CW = CurrencyWarService()
+
 
 def _crosses_engine_tier(gs: GameState, name: str) -> bool:
     """店内件「当帧跨档」判定:买入后四体系达成数 +1 才算真。
     板面羁绊计数取 state.board,候选贡献 = 角色阵营/流派 ∩
     TRANSITION_TRAITS(与 scoring._cand_system_bonds 同口径)。"""
-    from sr_od.application.currency_war.data.cw_chars import get_char
     from sr_od.application.currency_war.kernel.cw_deploy_logic import (
         TRANSITION_TRAITS,
         engines_count,
     )
-    ch = get_char(name)
+    ch = _CW.get_char(name)
     if ch is None:
         return False
     bonds = set(ch.factions or ()) | set(ch.schools or ())

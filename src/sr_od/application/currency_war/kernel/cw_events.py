@@ -8,9 +8,6 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from one_dragon.utils.str_utils import longest_common_subsequence_length
-from sr_od.application.currency_war.data.cw_equipment_data import (
-    EQUIPMENT_ROSTER,
-)
 from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import (
     restricted_equipment_names,
 )
@@ -22,6 +19,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     bench_units_of,
     deployed_rows_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_comps import Comp
@@ -229,7 +229,7 @@ def normalize_equip_name(text: str) -> str:
 #: 装备注册表全键集 longest-first 定序(分层归一第 2 层 containment 与
 #: 第 3 层相似的遍历序;构建期定序,「分身墨镜Max」先于「分身墨镜」受检)。
 _REGISTRY_EQUIP_NAMES: tuple[str, ...] = tuple(
-    sorted(EQUIPMENT_ROSTER, key=len, reverse=True))
+    sorted(_CW.equipment_roster, key=len, reverse=True))
 
 
 def normalize_registry_equip_name(text: str) -> str:
@@ -240,7 +240,7 @@ def normalize_registry_equip_name(text: str) -> str:
     t = text or ''
     if not t:
         return ''
-    if t in EQUIPMENT_ROSTER:
+    if t in _CW.equipment_roster:
         return t
     best_len = 0
     contain_hits: list[str] = []

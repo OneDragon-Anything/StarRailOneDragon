@@ -10,12 +10,11 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from sr_od.application.currency_war.data.cw_chars import chars_by_cost
-from sr_od.application.currency_war.data.cw_equipment_categories import (
-    CAT_SIMPLE_EQUIP,
-)
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
 from sr_od.application.currency_war.data.cw_shop_odds import REFRESH_PROB
+from sr_od.services.currency_war.currency_war_def import CAT_SIMPLE_EQUIP
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 # ===== 规则参数常量面(采集校准唯一改点;各带披露键,与下方 ORE_ASSUMPTION_KEYS 一一对应) ==-
 
@@ -31,7 +30,7 @@ CHAR_DROP_STAR: int = 1
 
 #: 简易装备池 = 注册表中类别为简易装备的全部装备,字母序保证确定性;随装备注册表传导
 _SIMPLE_EQUIP_POOL: tuple[str, ...] = tuple(sorted(
-    name for name, eq in EQUIPMENTS.items() if eq.category == CAT_SIMPLE_EQUIP))
+    name for name, eq in _CW.equipments.items() if eq.category == CAT_SIMPLE_EQUIP))
 
 #: 建模假设档披露键纯登记清单(零发射接入调用、不进随局披露输出——登记辖域仅本常量,键按死键备案)
 ORE_ASSUMPTION_KEYS: tuple[str, ...] = (
@@ -79,7 +78,7 @@ def roll_ore_reward(rng: random.Random, level: int) -> OreReward:
     costs = list(probs)
     cost = rng.choices(costs, weights=[probs[c] for c in costs], k=1)[0]
     return OreReward(kind='char',
-                     char_id=rng.choice(chars_by_cost(cost)).name,
+                     char_id=rng.choice(_CW.chars_by_cost(cost)).name,
                      char_star=CHAR_DROP_STAR)
 
 

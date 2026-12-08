@@ -8,6 +8,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
+
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
         Unit,
@@ -95,9 +99,6 @@ def on_qualification_changed(gs, old_sets, new_sets, source: str) -> None:
     """资格集变更回调 → S1a 跨档判据。"""
     # 档位跨越:有弹窗的羁绊资格集大小上穿任一档线,单写至多一次。
     # 无来源排除:合成继承星徽导致的跨档同弹也发(经典合成名单集合不变,天然不进本回调)。
-    from sr_od.application.currency_war.data.cw_traits_data import (
-        trait_by_name,
-    )
     from sr_od.application.currency_war.kernel.cw_overlay_register import (
         KIND_SCREEN_NAMES,
         register_screen_change,
@@ -105,7 +106,7 @@ def on_qualification_changed(gs, old_sets, new_sets, source: str) -> None:
     for faction, kind in _FACTION_POPUP_KINDS.items():
         old_n = len(old_sets.get(faction, ()))
         new_n = len(new_sets.get(faction, ()))
-        crossed = [t for t in trait_by_name[faction].tiers
+        crossed = [t for t in _CW.trait_by_name[faction].tiers
                    if old_n < t <= new_n]
         if not crossed:
             continue
@@ -140,9 +141,6 @@ def check_env_bond_tier_grants(gs, new_sets, source: str) -> None:
     env = gs.active_env.value
     if not env:
         return
-    from sr_od.application.currency_war.data.cw_traits_data import (
-        trait_by_name,
-    )
     from sr_od.application.currency_war.kernel.cw_env_grants import (
         BOND_TIER_KEY_PREFIX,
         grant_env_bond_tier,
@@ -156,7 +154,7 @@ def check_env_bond_tier_grants(gs, new_sets, source: str) -> None:
     bond, equip_name = grant
     count = len(new_sets.get(bond, ()))
     done = tuple(gs.env_grants_done.value or ())
-    for tier in trait_by_name[bond].tiers:
+    for tier in _CW.trait_by_name[bond].tiers:
         if count < tier:
             continue
         if (env, f'{BOND_TIER_KEY_PREFIX}{tier}') in done:

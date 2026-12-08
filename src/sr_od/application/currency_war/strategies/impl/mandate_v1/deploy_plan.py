@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_comps import parse_char_position
 from sr_od.application.currency_war.kernel.cw_exec_state import (
     DEPLOYED_FRONT_CAPACITY,
     bench_slot_unit,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.strategies.impl.cw_strategy import (
         StrategySession,
     )
+
+_CW = CurrencyWarService()
 
 
 def _slot_cid(b) -> str:
@@ -42,7 +44,7 @@ def deploy_row_pref(char_id: str, comp: object | None) -> str:
         # 槽位级值('front@0' 类)经 parse 取排——排路由只消费排维
         row, _slot = parse_char_position(hit)
         return row
-    ch = get_char(char_id) if char_id else None
+    ch = _CW.get_char(char_id) if char_id else None
     if ch is not None:
         return ch.position_pref()
     return 'back'

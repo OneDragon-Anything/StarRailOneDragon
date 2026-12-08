@@ -9,12 +9,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_exec_state import bench_slot_unit
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionMoveUnitParam
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import GameState
+
+_CW = CurrencyWarService()
 
 #: 前排补位动作的 reason 标记(回执与对局状态里区分补位与常规部署)。
 FRONT_FILLER_REASON: str = 'front_filler'
@@ -22,7 +24,7 @@ FRONT_FILLER_REASON: str = 'front_filler'
 
 def _can_stand_front(unit) -> bool:
     """角色注册站位不是「只能站后排」(front / common 都能站前排);未登记名按不能处理。"""
-    ch = get_char(getattr(unit, 'char_id', '') or '')
+    ch = _CW.get_char(getattr(unit, 'char_id', '') or '')
     return ch is not None and ch.position != 'back'
 
 

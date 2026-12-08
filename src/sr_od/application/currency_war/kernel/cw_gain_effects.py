@@ -8,9 +8,6 @@ import random
 from collections.abc import Callable
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_equipment_categories import (
-    CAT_HACKER_MOD,
-)
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
@@ -28,6 +25,10 @@ from sr_od.application.currency_war.kernel.cw_investments import (
 from sr_od.application.currency_war.kernel.cw_pool import (
     grant_char_pool,
 )
+from sr_od.services.currency_war.currency_war_def import CAT_HACKER_MOD
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 _PRODUCER = 'CwGainChain'
 
@@ -62,9 +63,6 @@ def _make_owned_emblem_copy_effect() -> Callable[..., list[str]]:
 
     def _effect(gs, *, sig, rng) -> list[str]:
         # 惰性 import 链原语(运行时解析破环;骇客效果条目同款)
-        from sr_od.application.currency_war.data.cw_equipment_data import (
-            get_equip,
-        )
         from sr_od.application.currency_war.kernel.cw_gain_chain import (
             gain_equipment,
         )
@@ -72,8 +70,8 @@ def _make_owned_emblem_copy_effect() -> Callable[..., list[str]]:
         if equips_val is None:
             return ['emblem_copy:skipped(equips_unobserved)']
         pool = [n for n in equips_val
-                if get_equip(n) is not None
-                and get_equip(n).category == '星徽']
+                if _CW.get_equip(n) is not None
+                and _CW.get_equip(n).category == '星徽']
         if not pool:
             return ['emblem_copy:none(空池)']
         picked = rng.choice(pool)
@@ -172,14 +170,11 @@ def _make_all_cost_chars_effect(cost: int) -> Callable[..., list[str]]:
                 rng: random.Random) -> list[str]:
         # 惰性 import 破循环依赖
         _ = rng  # 零随机面(全员确定性发放)
-        from sr_od.application.currency_war.data.cw_chars import (
-            chars_by_cost,
-        )
         from sr_od.application.currency_war.kernel.cw_gain_chain import (
             gain_character,
         )
         steps: list[str] = []
-        for ch in chars_by_cost(cost):
+        for ch in _CW.chars_by_cost(cost):
             name = ch.name
             gain_character(gs, name, 1, rand=False, sig=sig,
                            evidence='pick_invest_all_chars',

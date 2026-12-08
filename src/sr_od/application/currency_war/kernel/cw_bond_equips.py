@@ -9,18 +9,16 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import (
-    get_char,
-)
-from sr_od.application.currency_war.data.cw_equipment_categories import (
+from sr_od.services.currency_war.currency_war_def import (
     CAT_HACKER_MOD,
     CAT_STAR_BADGE,
 )
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
-    from sr_od.application.currency_war.data.cw_traits_data import Trait
+    from sr_od.services.currency_war.currency_war_def import Trait
 
 # 星徽:「装备者加入【X】羁绊。」——装备注册表星徽 desc 统一句式(数据层 plaza API 溯源)。
 _RX_BADGE = re.compile(r'加入【(.+?)】羁绊')
@@ -64,15 +62,15 @@ def _parse_grants(eq) -> tuple[str, ...]:
 
 # 星徽授予表(import 时从注册表派生;unit_bond_tags 按 add-if-absent 消费)
 _BADGE_BOND_GRANTS: dict[str, tuple[str, ...]] = {
-    eq.name: _parse_badge(eq) for eq in EQUIPMENTS.values()
+    eq.name: _parse_badge(eq) for eq in _CW.equipments.values()
 }
 # 卡带授予表(无条件 +1,可双计)
 _TAPE_BOND_GRANTS: dict[str, tuple[str, ...]] = {
-    eq.name: _parse_tape(eq) for eq in EQUIPMENTS.values()
+    eq.name: _parse_tape(eq) for eq in _CW.equipments.values()
 }
 # 并集视图(查询面兼容;语义分流见上两表)
 _EQUIP_BOND_GRANTS: dict[str, tuple[str, ...]] = {
-    eq.name: _parse_grants(eq) for eq in EQUIPMENTS.values()
+    eq.name: _parse_grants(eq) for eq in _CW.equipments.values()
 }
 
 
@@ -89,7 +87,7 @@ def unit_bond_tags(bc) -> tuple[str, ...]:
     cid = getattr(bc, 'char_id', '') or ''
     if not cid or cid == '?':
         return ()
-    ch = get_char(cid)
+    ch = _CW.get_char(cid)
     if ch is None:
         return ()
     tags: list[str] = [*ch.factions, *ch.schools]
@@ -117,7 +115,7 @@ def badge_sole_bonds(bc) -> frozenset[str]:
     cid = getattr(bc, 'char_id', '') or ''
     if not cid or cid == '?':
         return frozenset()
-    ch = get_char(cid)
+    ch = _CW.get_char(cid)
     if ch is None:
         return frozenset()
     origin: set[str] = {*ch.factions, *ch.schools}
@@ -174,7 +172,7 @@ STAR3_ACTIVE_HEAD = 2
 
 def counts_star3_only(tag: str) -> bool:
     """这个羁绊的激活计数是否只数 3 星的单位;不在注册表的羁绊按不是处理。"""
-    faction = trait_by_name.get(tag)
+    faction = _CW.trait_by_name.get(tag)
     return faction is not None and faction.count_mode == COUNT_MODE_STAR3
 
 
@@ -255,7 +253,7 @@ def achieved_tiers(tag: str, count: int) -> int:
     """激活到第几档:亮着的档里序号最大的一档(从 1 数);一档没亮 = 0,不在注册表 = 0。
     人数型和只数三星的羁绊亮着的档是连着的,这个数 = 亮了几档;恰好型(少女乐队)只有一档亮,这个数 = 那一档序号(4 人 = 第 2 档)。
     """
-    faction = trait_by_name.get(tag)
+    faction = _CW.trait_by_name.get(tag)
     if faction is None:
         return 0
     reached = 0

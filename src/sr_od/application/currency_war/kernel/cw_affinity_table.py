@@ -7,15 +7,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sr_od.application.currency_war.data.affix_effects_data import (
-    AFFIX_EFFECTS,
-)
 from sr_od.application.currency_war.kernel.cw_line_scales import (
     AFFIX_STRONG_FUEL,
     AFFIX_STRONG_TOP,
     FEAR_PENALTY,
     RESTART_PENALTY,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 @dataclass(frozen=True)
@@ -364,7 +364,7 @@ def _validate_affinity_table() -> None:
         if line not in line_names:
             raise ValueError(f'吃怕表孤儿线名(COMP_LIBRARY 无此线):{line!r}')
         for affix in row:
-            if affix not in AFFIX_EFFECTS:
+            if affix not in _CW.affix_effects:
                 raise ValueError(
                     f'吃怕表词缀键不在 AFFIX_EFFECTS 注册名空间:'
                     f'{line!r}×{affix!r}')
@@ -490,13 +490,10 @@ def boss_line_score(line_name: str,
     """线 boss 分 = Σ 三只开局简报 boss 的克制分(均权;位面真值待 CollectPlaneIntel 后逐位面)。
     boss 名经 :func:`normalize_boss_name` 归位规范公司名再查表(俗称/简称输入合法);未登记 boss/线记 0。
     """
-    from sr_od.application.currency_war.data.cw_enemy_data import (
-        normalize_boss_name,
-    )
     row = BOSS_AFFINITY.get(line_name, {})
-    return sum(row[normalize_boss_name(b)].score
+    return sum(row[_CW.normalize_boss_name(b)].score
                for b in plane_bosses
-               if normalize_boss_name(b) in row)
+               if _CW.normalize_boss_name(b) in row)
 
 
 def strong_enemy_score(line_name: str,
@@ -525,15 +522,12 @@ def boss_restart_hit(line_name: str,
     """线 boss/强敌面重开级命中判定(与 :func:`affix_restart_hit` 同族 kernel 原语)。
     True ⟺ boss 表或强敌表任一命中分值 = 重开级。
     """
-    from sr_od.application.currency_war.data.cw_enemy_data import (
-        normalize_boss_name,
-    )
     from sr_od.application.currency_war.kernel.cw_reward_node import (
         PIGGY_ENV_NAMES,
     )
     row = BOSS_AFFINITY.get(line_name, {})
     for b in plane_bosses:
-        stance = row.get(normalize_boss_name(b))
+        stance = row.get(_CW.normalize_boss_name(b))
         if stance is not None and stance.score <= RESTART_PENALTY:
             return True
     srow = STRONG_ENEMY_AFFINITY.get(line_name, {})
@@ -548,9 +542,6 @@ def _validate_boss_table() -> None:
     """boss 面构建校验(import 即炸):boss 键必须在 BOSS_MECHANICS 规范
     公司名空间(写俗称 = 永不命中);强敌键必须非 boss 规范名(防名空间
     串线);线名必须在 COMP_LIBRARY。"""
-    from sr_od.application.currency_war.data.cw_enemy_data import (
-        BOSS_MECHANICS,
-    )
     from sr_od.application.currency_war.kernel.cw_comps import COMP_LIBRARY
     from sr_od.application.currency_war.kernel.cw_reward_node import (
         PIGGY_ENV_NAMES,
@@ -560,7 +551,7 @@ def _validate_boss_table() -> None:
         if line not in line_names:
             raise ValueError(f'boss 吃怕表孤儿线名:{line!r}')
         for boss in row:
-            if boss not in BOSS_MECHANICS:
+            if boss not in _CW.boss_mechanics:
                 raise ValueError(
                     f'boss 吃怕表键不在 BOSS_MECHANICS 规范名空间'
                     f'(写俗称 = 永不命中,经 BOSS_NICKNAMES 归位):'
@@ -569,7 +560,7 @@ def _validate_boss_table() -> None:
         if line not in line_names:
             raise ValueError(f'强敌表孤儿线名:{line!r}')
         for enemy in row:
-            if enemy in BOSS_MECHANICS:
+            if enemy in _CW.boss_mechanics:
                 raise ValueError(
                     f'强敌表键撞 boss 规范名空间(非 boss 强敌禁入):'
                     f'{line!r}×{enemy!r}')

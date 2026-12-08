@@ -18,11 +18,14 @@ entry posture 授权链首位)与 ②(b) 帧型判据全部消费本模块的同
 """
 from __future__ import annotations
 
-from sr_od.application.currency_war.data.cw_invest_data import PLAZA_PORTALS
 from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     node_kind_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+# 数据来源 = 货币战争 service(投资环境 JSON);本文件保留经济纪律判据逻辑
+_CW = CurrencyWarService()
 
 #: 扑满环境名单(单一源派生):PLAZA_PORTALS 效果文本含「奖励节点替换」
 #: 的环境名——当前已登记命中 = id105 经济过热 / id119 经济严重过热。
@@ -30,7 +33,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 #: (cw_sim_backend.is_piggy_node)与 investments 扑满面板矿占位校验**——
 #: 原策略侧扑满例外守卫已废弃删除(2026-10-29)。
 PIGGY_ENV_NAMES: frozenset[str] = frozenset(
-    p.name for p in PLAZA_PORTALS if '奖励节点替换' in p.effect)
+    p.name for p in _CW.plaza_portals if '奖励节点替换' in p.effect)
 
 
 def reward_node_suppressed(gs: GameState | None) -> bool:

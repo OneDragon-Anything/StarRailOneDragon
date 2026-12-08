@@ -11,28 +11,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import GameState
 
-from sr_od.application.currency_war.data.cw_chars import (
-    chars_by_cost,
-    chars_by_faction,
-    get_char,
-)
 from sr_od.application.currency_war.data.cw_dropped_names import (
     GUARD_ALL_UNIT_NAMES,
     GUARD_CHARACTER_ROSTER,
-)
-from sr_od.application.currency_war.data.cw_equipment_categories import (
-    CAT_ADVANCED_EQUIP,
-    CAT_SIMPLE_EQUIP,
-)
-from sr_od.application.currency_war.data.cw_equipment_data import (
-    EQUIPMENTS,
-)
-from sr_od.application.currency_war.data.cw_invest_data import (
-    PLAZA_AUGMENTS,
-    PLAZA_PORTALS,
-)
-from sr_od.application.currency_war.data.cw_traits_data import (
-    trait_by_name,
 )
 from sr_od.application.currency_war.kernel.cw_effect_inventory import (
     BENCH_REROLL_LEFT6,
@@ -53,6 +34,13 @@ from sr_od.application.currency_war.kernel.cw_effect_inventory import (
 from sr_od.application.currency_war.kernel.cw_node_schedule import (
     PLANE_NODE_TABLES,
 )
+from sr_od.services.currency_war.currency_war_def import (
+    CAT_ADVANCED_EQUIP,
+    CAT_SIMPLE_EQUIP,
+)
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 @dataclass(frozen=True)
@@ -769,7 +757,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '101001')),
+            a.effect for a in _CW.plaza_augments if a.id == '101001')),
         duties=DutyFlags(),
         notes='战力类零响应登记(策略源 UNIT_BUFF 模式卡首条);'
               '游戏侧自算,bot 仅登记;无离散触发事件,trigger 占位形'
@@ -781,7 +769,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '250701')),
+            a.effect for a in _CW.plaza_augments if a.id == '250701')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '条件族与两段增幅与叠加语义游戏侧自算,bot 仅登记;'
@@ -794,7 +782,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '250801')),
+            a.effect for a in _CW.plaza_augments if a.id == '250801')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '三段游戏侧自算,bot 仅登记;'
@@ -808,7 +796,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '250901')),
+            a.effect for a in _CW.plaza_augments if a.id == '250901')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '换位镜像增幅游戏侧自算,bot 仅登记;'
@@ -822,7 +810,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '251201')),
+            a.effect for a in _CW.plaza_augments if a.id == '251201')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '选择语义与两段增幅游戏侧自算,bot 仅登记;'
@@ -836,7 +824,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     duration=DurationKind.WHILE_HELD,
     category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '350501')),
+    a.effect for a in _CW.plaza_augments if a.id == '350501')),
     duties=DutyFlags(),
     notes='战力类零响应登记(UNIT_BUFF 族,榜样族收官);'
           '选择语义/两段增幅/追伤链游戏侧自算,bot 仅登记;'
@@ -849,7 +837,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '251301')),
+            a.effect for a in _CW.plaza_augments if a.id == '251301')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '件数计数与两段增幅游戏侧自算,bot 仅登记;'
@@ -863,7 +851,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '251401')),
+            a.effect for a in _CW.plaza_augments if a.id == '251401')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '幸运一击段与敌方侧脆弱段游戏侧自算,bot 仅登记;'
@@ -877,7 +865,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '251501')),
+            a.effect for a in _CW.plaza_augments if a.id == '251501')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '羁绊计数与两段增幅游戏侧自算,bot 仅登记;'
@@ -890,7 +878,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '251601')),
+            a.effect for a in _CW.plaza_augments if a.id == '251601')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '携带计数与增长段游戏侧自算,bot 仅登记;'
@@ -904,7 +892,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '230101')),
+            a.effect for a in _CW.plaza_augments if a.id == '230101')),
         duties=DutyFlags(),
         notes='战力类零响应登记(祝福族首例);'
               '游戏侧自算,bot 仅登记;无离散触发事件,trigger 占位形'
@@ -915,7 +903,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '230201')),
+            a.effect for a in _CW.plaza_augments if a.id == '230201')),
         duties=DutyFlags(),
         notes='战力类零响应登记(祝福族第 2 条);'
               '游戏侧自算,bot 仅登记;无离散触发事件,trigger 占位形'
@@ -926,7 +914,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '230301')),
+            a.effect for a in _CW.plaza_augments if a.id == '230301')),
         duties=DutyFlags(),
         notes='战力类零响应登记(祝福族第 3 条);'
               '游戏侧自算,bot 仅登记;无离散触发事件,trigger 占位形'
@@ -1061,7 +1049,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '103401')),
+            a.effect for a in _CW.plaza_augments if a.id == '103401')),
         duties=DutyFlags(),
         notes='战力类零响应登记(佩佩逛街 1% 前/后台强度);'
               '游戏侧自算,bot 仅登记;无离散触发事件,trigger/duration '
@@ -1072,7 +1060,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '103402')),
+            a.effect for a in _CW.plaza_augments if a.id == '103402')),
         duties=DutyFlags(),
         notes='战力类零响应登记(佩佩逛街 1% 前/后台强度);'
               '游戏侧自算,bot 仅登记;无离散触发事件,trigger/duration '
@@ -1147,7 +1135,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '150101')),
+            a.effect for a in _CW.plaza_augments if a.id == '150101')),
         duties=DutyFlags(),
         notes='战力类零响应登记(每有一个已激活的非独立羁绊 3% 前/后台强度,'
               '计数游戏侧自算,bot 仅登记);无离散触发事件,trigger 占位形'
@@ -1160,7 +1148,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '150201')),
+            a.effect for a in _CW.plaza_augments if a.id == '150201')),
         duties=DutyFlags(),
         notes='战力类零响应登记(进入战斗时后排≥4 名小队 15% 速度增幅,'
               '游戏侧自算,bot 仅登记);无离散触发事件,trigger 占位形'
@@ -1171,7 +1159,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '150301')),
+            a.effect for a in _CW.plaza_augments if a.id == '150301')),
         duties=DutyFlags(),
         notes='战力类零响应登记(进入战斗时小队每名角色恢复自身能量上限 20%,'
               '游戏侧自算,bot 仅登记);恢复型非增幅光环——能量为战斗内资源,'
@@ -1188,7 +1176,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '150501')),
+            a.effect for a in _CW.plaza_augments if a.id == '150501')),
         duties=DutyFlags(),
         notes='战力类零响应登记(战斗中关卡进度<50% 小队前/后台强度提高40%,'
               '条件与数值游戏侧自算,bot 仅登记;关卡进度读法定义游戏侧,'
@@ -1201,7 +1189,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '150701')),
+            a.effect for a in _CW.plaza_augments if a.id == '150701')),
         duties=DutyFlags(),
         notes='战力类零响应登记(单位强化:游戏侧自算,bot 仅登记);'
               '计数(上阵 1 费角色数,3星1费按 3 计)与双属性数值(6% 速度/4% 伤害减免)'
@@ -1215,7 +1203,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '150801')),
+            a.effect for a in _CW.plaza_augments if a.id == '150801')),
         duties=DutyFlags(),
         notes='战力类零响应登记(单位强化:游戏侧自算,bot 仅登记);'
               '标记选择(伤害统计排名第一,战斗中评估)与数值(25% 前/后台强度)'
@@ -1227,7 +1215,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '150901')),
+            a.effect for a in _CW.plaza_augments if a.id == '150901')),
         duties=DutyFlags(),
         notes='战力类零响应登记(战斗被动卡:对敌伤害+易伤,非我方单位增益,'
               '载体词面张力显式申报);波次触发/目标选取与数值(1000% 伤害/'
@@ -1240,7 +1228,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '151201')),
+            a.effect for a in _CW.plaza_augments if a.id == '151201')),
         duties=DutyFlags(),
         notes='战力类零响应登记(同「全队的希望」泛用属性 buff 登记形态);'
               '全队幸运一击伤害 +25%(战斗内独立乘区,机制权威版本 combat.md '
@@ -1253,7 +1241,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '200701')),
+            a.effect for a in _CW.plaza_augments if a.id == '200701')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族展开卡);'
               '触发(战斗开始后行动值达 60,战斗中评估)与数值(伤害增幅 40%)游戏侧自算,'
@@ -1266,7 +1254,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '201001')),
+            a.effect for a in _CW.plaza_augments if a.id == '201001')),
         duties=DutyFlags(),
         notes='战力类零响应登记(复合卡:速度光环+攻击条件追伤);'
               '触发(攻击星级低于自身的敌人后,战斗中逐攻击评估)与数值游戏侧自算,'
@@ -1278,7 +1266,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '201601')),
+            a.effect for a in _CW.plaza_augments if a.id == '201601')),
         duties=DutyFlags(),
         notes='战力类零响应登记(星级结构变形非数值增益,载体词面张力显式'
               '申报);变形持续性用户裁定 2026-11-01 定案临时(仅当次战斗内'
@@ -1307,7 +1295,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '250101')),
+            a.effect for a in _CW.plaza_augments if a.id == '250101')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '两段增幅与条件段(在场数>8)游戏侧自算,bot 仅登记;'
@@ -1320,7 +1308,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '250201')),
+            a.effect for a in _CW.plaza_augments if a.id == '250201')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '两段增幅与节点增长句游戏侧自算,bot 仅登记;'
@@ -1332,7 +1320,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '250401')),
+            a.effect for a in _CW.plaza_augments if a.id == '250401')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '条件段与两段增幅游戏侧自算,bot 仅登记;'
@@ -1345,20 +1333,20 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '250501')),
+            a.effect for a in _CW.plaza_augments if a.id == '250501')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '计数辖域与两段增幅游戏侧自算,bot 仅登记;'
               '无离散触发事件,trigger 占位形'
               '(对齐 _portal_placeholder_spec 先例)'),
     '前段发力': EffectSpec(
-        id=next(a.id for a in PLAZA_AUGMENTS if a.name == '前段发力'),
+        id=next(a.id for a in _CW.plaza_augments if a.name == '前段发力'),
         name='前段发力',
         trigger=TriggerKind.PLANE_START,
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '250601')),
+            a.effect for a in _CW.plaza_augments if a.id == '250601')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '行动提前/衰减/两段增幅游戏侧自算,bot 仅登记;'
@@ -1371,7 +1359,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '253101')),
+            a.effect for a in _CW.plaza_augments if a.id == '253101')),
         duties=DutyFlags(),
         notes='战力类零响应登记;游戏侧自算,bot 仅登记;'
               '前台=游戏词面(代码域前排,DeployedView.front_slots),'
@@ -1383,7 +1371,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '253301')),
+            a.effect for a in _CW.plaza_augments if a.id == '253301')),
         duties=DutyFlags(),
         notes='战斗域三重皆盲零建模登记(UNIT_BUFF 族);'
               '斩杀阈值与执行游戏侧自算,bot 仅登记;'
@@ -1405,7 +1393,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '300701')),
+            a.effect for a in _CW.plaza_augments if a.id == '300701')),
         duties=DutyFlags(),
         notes='战力类零响应登记(UNIT_BUFF 族);'
               '随机角色/箱/免费刷新已写进代码通道齐备,登记条目为'
@@ -1436,7 +1424,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.BATTLEFIELD,
     payload=UnitBuffRef(
-        effect_text=next(a.effect for a in PLAZA_AUGMENTS
+        effect_text=next(a.effect for a in _CW.plaza_augments
                          if a.id == '331301')),
     pending=True,
     notes='条件发放卡:触发面(「进入战斗时」=战斗触发族格)/条件轴(「携带'
@@ -1474,7 +1462,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '350101')),
+    a.effect for a in _CW.plaza_augments if a.id == '350101')),
     duties=DutyFlags(),
     notes='战力类零响应登记(幸运一击族同域);'
           '游戏侧自算,bot 仅登记;无离散触发事件,trigger 占位形'
@@ -1486,7 +1474,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '350301')),
+    a.effect for a in _CW.plaza_augments if a.id == '350301')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(升星+增幅游戏侧自算,bot 仅登'
           '记;随机 1 费选中面零响应下两读法 bot 行为恒同 = 判读申报制);'
@@ -1499,7 +1487,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
         duration=DurationKind.WHILE_HELD,
         category=EffectKind.UNIT_BUFF,
         payload=UnitBuffRef(effect_text=next(
-            a.effect for a in PLAZA_AUGMENTS if a.id == '350402')),
+            a.effect for a in _CW.plaza_augments if a.id == '350402')),
         duties=DutyFlags(),
         notes='战力类 UNIT_BUFF 零响应登记(能量恢复游戏侧自算,bot 仅登'
               '记;无离散触发事件,trigger 占位形);触发面 = 逐击杀(消灭普'
@@ -1513,7 +1501,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '350701')),
+    a.effect for a in _CW.plaza_augments if a.id == '350701')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(三姊妹同形族);'
           '箭矢分配/风箭伤害游戏侧自算,bot 仅登记;'
@@ -1525,7 +1513,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '350801')),
+    a.effect for a in _CW.plaza_augments if a.id == '350801')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(同形族);'
           '后台强度轴游戏侧自算,bot 仅登记;'
@@ -1536,7 +1524,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '350901')),
+    a.effect for a in _CW.plaza_augments if a.id == '350901')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(后台计数三档阈值,游戏侧自算,'
           'bot 仅登记);'
@@ -1547,7 +1535,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '351101')),
+    a.effect for a in _CW.plaza_augments if a.id == '351101')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(同形族);'
           '选择语义与周期跳转面游戏侧自算,bot 仅登记;'
@@ -1560,7 +1548,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     duration=DurationKind.WHILE_HELD,
     category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '351301')),
+    a.effect for a in _CW.plaza_augments if a.id == '351301')),
     duties=DutyFlags(),
     notes='战力类零响应登记(UNIT_BUFF 族);'
           '两段增幅与节点增长句游戏侧自算,bot 仅登记;'
@@ -1572,7 +1560,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '351401')),
+    a.effect for a in _CW.plaza_augments if a.id == '351401')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(同形族);'
           '随机对象/前后台域界/数值读法/持续性四判读面游戏侧自算,'
@@ -1582,7 +1570,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '351601')),
+    a.effect for a in _CW.plaza_augments if a.id == '351601')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(同形族);'
           '跨轴联动读法[同源快照 vs 全额镜像]判读申报制[零响应下 bot '
@@ -1593,7 +1581,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '351701')),
+    a.effect for a in _CW.plaza_augments if a.id == '351701')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(幸运一击域);'
           '全队幸运一击率直增与受击概率伤害变换游戏侧自算,bot 仅登记;'
@@ -1605,7 +1593,7 @@ STRATEGY_EFFECTS: dict[str, EffectSpec] = {
     trigger=TriggerKind.PLANE_START,
     duration=DurationKind.WHILE_HELD, category=EffectKind.UNIT_BUFF,
     payload=UnitBuffRef(effect_text=next(
-    a.effect for a in PLAZA_AUGMENTS if a.id == '351801')),
+    a.effect for a in _CW.plaza_augments if a.id == '351801')),
     duties=DutyFlags(),
     notes='战力类 UNIT_BUFF 零响应登记(羁绊计数条件域);'
           '每有一个已激活非独立羁绊,小队+5%伤害增幅/+3%伤害减免,计数'
@@ -1692,7 +1680,7 @@ _MANUAL_EXTRAS: list[InvestmentStrategy] = []
 def _build_strategies() -> dict[str, InvestmentStrategy]:
     """base 298 条 + 补遗 → 注册表;economy 从 overlay 挂;孤儿键报错。"""
     out: dict[str, InvestmentStrategy] = {}
-    for a in PLAZA_AUGMENTS:
+    for a in _CW.plaza_augments:
         out[a.name] = InvestmentStrategy(
             name=a.name, rarity=a.rarity, effect=a.effect,
             source=f"plaza:{a.id}",
@@ -1711,7 +1699,7 @@ def _build_envs() -> dict[str, InvestmentEnv]:
     覆盖语义:base 有同名双 id 环境(群攻概念股 id 1015/2208),注册表按 canon 名键后入者覆盖前者,仅 id 2208 的效果文本存活。
     """
     out: dict[str, InvestmentEnv] = {}
-    for p in PLAZA_PORTALS:
+    for p in _CW.plaza_portals:
         out[p.name] = InvestmentEnv(
             name=p.name,
             category=ENV_CATEGORY.get(p.name, "未分类"),
@@ -2069,7 +2057,7 @@ def strategy_faction_scope(strategy_name: str) -> frozenset[str]:
     # members 外提一次:property 无缓存,双层循环内联会每角色×每套重算
     lib_members = [(comp, comp.members) for comp in COMP_LIBRARY]
     for ch in bound_chars:
-        chd = get_char(ch)
+        chd = _CW.get_char(ch)
         if chd is not None:
             out |= set(chd.factions)
         for comp, members in lib_members:
@@ -2229,7 +2217,7 @@ def random_char_pool(spec: RandomCharSpec) -> list[str]:
     """规格过滤池(注册表派生,零硬编码第二源):采样轴内(chars_by_faction 默认含流派匹配 / chars_by_cost)+ type_tag 含入。
     尾部开拓者双形态按角色位合并(键侧条目剔除,采样即发放名 = 值侧形态,单一源 = _DUAL_FORM_MERGE)。
     授予采样统一走 cw_pool grant_char_pool(叠加牌库时点过滤,未解锁专家剔除),直接以本函数取池 = 静态口径;运行期空池 = 注册表漂移或全专家域未解锁。"""
-    base = chars_by_faction(spec.faction) if spec.faction else chars_by_cost(spec.cost)
+    base = _CW.chars_by_faction(spec.faction) if spec.faction else _CW.chars_by_cost(spec.cost)
     pool = [c.name for c in base
             if not spec.type_tag or spec.type_tag in c.category_tags]
     return [n for n in pool if n not in _DUAL_FORM_MERGE]
@@ -2237,7 +2225,7 @@ def random_char_pool(spec: RandomCharSpec) -> list[str]:
 
 def equips_by_category(category: str) -> tuple[str, ...]:
     """装备注册表按类别派生池(零硬编码第二源;构建/运行期同源消费)。"""
-    return tuple(n for n, e in EQUIPMENTS.items() if e.category == category)
+    return tuple(n for n, e in _CW.equipments.items() if e.category == category)
 
 
 #: 随机赠卡家族的采样/先验假设申报键(三键,随家族携带不随单卡增减):uniform = 规格过滤池内均匀采样(真分布未实测);
@@ -2376,7 +2364,7 @@ def _validate_env_gifts() -> None:
                     f"ENV_GIFTS 随机装备池空({_name!r}):"
                     f"category={_cat!r} 过滤后无装备(错字/注册表漂移?)")
         for _eq in _grant.equips_immediate:
-            if _eq not in EQUIPMENTS:
+            if _eq not in _CW.equipments:
                 raise ValueError(
                     f"ENV_GIFTS 装备名漂移({_name!r} 注册表无此装备,"
                     f"版本改名?):{_eq!r}")
@@ -2720,7 +2708,7 @@ def _validate_env_streak_grants() -> None:
         raise ValueError(
             f"ENV_STREAK_GRANTS 孤儿键(base 无此环境?):{sorted(orphans)}")
     for _n, (_threshold, _equip) in ENV_STREAK_GRANTS.items():
-        if _equip not in EQUIPMENTS:
+        if _equip not in _CW.equipments:
             raise ValueError(
                 f"ENV_STREAK_GRANTS 装备名漂移({_n!r} 注册表无此装备,"
                 f"版本改名?):{_equip!r}")
@@ -2767,7 +2755,7 @@ def _validate_strategy_level_grants() -> None:
             raise ValueError(
                 f"STRATEGY_LEVEL_GRANTS id 漂移:{_name!r} 登记 id="
                 f"{_grant.id} base={_base.source}")
-        if _grant.item not in EQUIPMENTS:
+        if _grant.item not in _CW.equipments:
             raise ValueError(
                 f"STRATEGY_LEVEL_GRANTS 装备名漂移({_name!r} 注册表无此"
                 f"装备,版本改名?):{_grant.item!r}")
@@ -2886,9 +2874,9 @@ def _validate_strategy_perfect_rescue_grants() -> None:
             f"STRATEGY_PERFECT_RESCUE_GRANTS 孤儿键(base 无此卡?):"
             f"{sorted(orphans)}")
     for _name, (_equip, _quota) in STRATEGY_PERFECT_RESCUE_GRANTS.items():
-        if _equip not in EQUIPMENTS \
-                or EQUIPMENTS[_equip].category != '星徽':
-            _cat = (EQUIPMENTS[_equip].category if _equip in EQUIPMENTS
+        if _equip not in _CW.equipments \
+                or _CW.equipments[_equip].category != '星徽':
+            _cat = (_CW.equipments[_equip].category if _equip in _CW.equipments
                     else '缺名')
             raise ValueError(
                 f"STRATEGY_PERFECT_RESCUE_GRANTS 徽名双源({_name!r} "
@@ -2920,7 +2908,7 @@ def _validate_env_refresh_grants() -> None:
         raise ValueError(
             f"ENV_REFRESH_GRANTS 孤儿键(base 无此环境?):{sorted(orphans)}")
     for _n, (_key, _threshold, _gold, _equip) in ENV_REFRESH_GRANTS.items():
-        if _equip is not None and _equip not in EQUIPMENTS:
+        if _equip is not None and _equip not in _CW.equipments:
             raise ValueError(
                 f"ENV_REFRESH_GRANTS 装备名漂移({_n!r} 注册表无此装备,"
                 f"版本改名?):{_equip!r}")
@@ -3004,7 +2992,7 @@ def _validate_strategy_merge_grants() -> None:
             raise ValueError(
                 f"STRATEGY_MERGE_GRANTS 判据角色名漂移({_n!r} 注册表无此人,"
                 f"具名判据永不匹配,版本改名?):{_judge!r}")
-        _judge_ch = get_char(_judge) if _judge else None
+        _judge_ch = _CW.get_char(_judge) if _judge else None
         if _judge_ch is not None and _judge_ch.cost != _cost:
             raise ValueError(
                 f"STRATEGY_MERGE_GRANTS 判据费用失配({_n!r} 判据角色"
@@ -3063,7 +3051,7 @@ def _validate_env_ore_open_grants() -> None:
                 raise ValueError(
                     f"ENV_ORE_OPEN_GRANTS 角色名漂移({_n!r} 注册表无此人,"
                     f"版本改名?):{_name!r}")
-        if not chars_by_faction(_faction):
+        if not _CW.chars_by_faction(_faction):
             raise ValueError(
                 f"ENV_ORE_OPEN_GRANTS 随机羁绊池空({_n!r}):"
                 f"chars_by_faction({_faction!r}) 现值非空校验失败"
@@ -3309,19 +3297,19 @@ def _validate_env_bond_tier_grants() -> None:
         raise ValueError(
             f"ENV_BOND_TIER_GRANTS 孤儿键(base 无此环境?):{sorted(orphans)}")
     for _n, (_bond, _equip) in ENV_BOND_TIER_GRANTS.items():
-        if _bond not in trait_by_name:
+        if _bond not in _CW.trait_by_name:
             raise ValueError(
                 f"ENV_BOND_TIER_GRANTS 羁绊名漂移({_n!r} 羁绊注册表无此"
                 f"羁绊,版本改名?):{_bond!r}")
-        if _equip not in EQUIPMENTS:
+        if _equip not in _CW.equipments:
             raise ValueError(
                 f"ENV_BOND_TIER_GRANTS 装备名漂移({_n!r} 注册表无此装备,"
                 f"版本改名?):{_equip!r}")
-        _tiers_str = '/'.join(str(t) for t in trait_by_name[_bond].tiers)
+        _tiers_str = '/'.join(str(t) for t in _CW.trait_by_name[_bond].tiers)
         if _tiers_str not in INVESTMENT_ENVS[_n].effect:
             raise ValueError(
                 f"ENV_BOND_TIER_GRANTS 卡面档位对拍失同步({_n!r}):"
-                f"羁绊注册表[{_bond!r}].tiers={trait_by_name[_bond].tiers} 串 "
+                f"羁绊注册表[{_bond!r}].tiers={_CW.trait_by_name[_bond].tiers} 串 "
                 f"{_tiers_str!r} 不在效果原文 {INVESTMENT_ENVS[_n].effect!r} "
                 f"中(档位单一源 = 羁绊注册表,卡面/注册表任一侧改档 = "
                 f"构建期强制人工复审)")
@@ -3467,7 +3455,7 @@ def _validate_strategy_conditional_grants() -> None:
             raise ValueError(
                 f"STRATEGY_CONDITIONAL_GRANTS id 漂移:{_name!r} 登记 id="
                 f"{_grant.id} base={_base.source}")
-        if _grant.item not in EQUIPMENTS:
+        if _grant.item not in _CW.equipments:
             raise ValueError(
                 f"STRATEGY_CONDITIONAL_GRANTS 装备名漂移({_name!r} "
                 f"注册表无此装备,版本改名?):{_grant.item!r}")
@@ -3639,15 +3627,15 @@ def _validate_strategy_boss_completion_grants() -> None:
             raise ValueError(
                 f"STRATEGY_BOSS_COMPLETION_GRANTS items 空:{name}")
         for item in spec.items:
-            if item not in EQUIPMENTS:
+            if item not in _CW.equipments:
                 raise ValueError(
                     f"STRATEGY_BOSS_COMPLETION_GRANTS 非装备名:"
                     f"{name} item={item!r}")
-            if EQUIPMENTS[item].category != CAT_SIMPLE_EQUIP:
+            if _CW.equipments[item].category != CAT_SIMPLE_EQUIP:
                 raise ValueError(
                     f"STRATEGY_BOSS_COMPLETION_GRANTS 非简易件:"
                     f"{name} item={item!r} category="
-                    f"{EQUIPMENTS[item].category!r}")
+                    f"{_CW.equipments[item].category!r}")
 
 
 # [v4.7 待恢复] _validate_strategy_boss_completion_grants()
@@ -3892,7 +3880,7 @@ def _validate_strategy_plane_start_grants() -> None:
             raise ValueError(
                 f"STRATEGY_PLANE_START_GRANTS id 漂移:{_name!r} 登记 id="
                 f"{_grant.id} base={_base.source}")
-        if _grant.item not in EQUIPMENTS \
+        if _grant.item not in _CW.equipments \
                 and _grant.item not in BENCH_ITEM_NAMES:
             raise ValueError(
                 f"STRATEGY_PLANE_START_GRANTS[{_name!r}] 发放物名漂移: {_grant.item!r} ∉ EQUIPMENTS ∪ BENCH_ITEM_NAMES")
@@ -3959,13 +3947,13 @@ def _validate_strategy_delayed_grants() -> None:
                 f"STRATEGY_DELAYED_GRANTS id 漂移:{_name!r} 登记 id="
                 f"{_grant.id} base={_base.source}")
         if _grant.item \
-                and _grant.item not in EQUIPMENTS \
+                and _grant.item not in _CW.equipments \
                 and _grant.item not in BENCH_ITEM_NAMES:
             raise ValueError(
                 f"STRATEGY_DELAYED_GRANTS 发放物名漂移({_name!r} 装备表/占席"
                 f"词表均无此名,版本改名?):{_grant.item!r}")
         for _choice in _grant.item_choices:
-            if _choice not in EQUIPMENTS and _choice not in BENCH_ITEM_NAMES:
+            if _choice not in _CW.equipments and _choice not in BENCH_ITEM_NAMES:
                 raise ValueError(
                     f"STRATEGY_DELAYED_GRANTS 发放物元素漂移({_name!r} "
                     f"choice-set 装备表/占席词表均无此名,版本改名?):"
@@ -4165,11 +4153,11 @@ def _validate_strategy_bond_tier_grants() -> None:
             f"STRATEGY_BOND_TIER_GRANTS 孤儿键(base 无此卡?):"
             f"{sorted(orphans)}")
     for _name, _grant in STRATEGY_BOND_TIER_GRANTS.items():
-        if _grant.gate_faction not in trait_by_name:
+        if _grant.gate_faction not in _CW.trait_by_name:
             raise ValueError(
                 f"STRATEGY_BOND_TIER_GRANTS gate 羁绊漂移({_name!r} "
                 f"羁绊注册表无此羁绊,版本改名?):{_grant.gate_faction!r}")
-        if _grant.item not in EQUIPMENTS:
+        if _grant.item not in _CW.equipments:
             raise ValueError(
                 f"STRATEGY_BOND_TIER_GRANTS 装备名漂移({_name!r} "
                 f"注册表无此装备,版本改名?):{_grant.item!r}")
@@ -4206,11 +4194,11 @@ def _validate_strategy_gift_grants() -> None:
             raise ValueError(
                 f"STRATEGY_FACTION_COUNT_GRANTS 角色名漂移({_name!r} "
                 f"注册表无此角色,版本改名?):{_char!r}")
-        if _faction not in trait_by_name:
+        if _faction not in _CW.trait_by_name:
             raise ValueError(
                 f"STRATEGY_FACTION_COUNT_GRANTS 判据阵营漂移({_name!r} "
                 f"羁绊注册表无此羁绊,版本改名?):{_faction!r}")
-        if _equip and _equip not in EQUIPMENTS:
+        if _equip and _equip not in _CW.equipments:
             raise ValueError(
                 f"STRATEGY_FACTION_COUNT_GRANTS 装备名漂移({_name!r} "
                 f"注册表无此装备,版本改名?):{_equip!r}")
@@ -4310,11 +4298,8 @@ def _validate_strategy_equip_expiry_grants() -> None:
         raise ValueError(
             f'STRATEGY_EQUIP_EXPIRY_GRANTS 孤儿键(base 无此卡?):'
             f'{orphans}(规范名漂移/移除后未清;禁静默失联)')
-    from sr_od.application.currency_war.data.cw_equipment_data import (
-        EQUIPMENTS,
-    )
     bad = [item for items in STRATEGY_EQUIP_EXPIRY_GRANTS.values()
-           for item in items if item not in EQUIPMENTS]
+           for item in items if item not in _CW.equipments]
     if bad:
         raise ValueError(
             f'STRATEGY_EQUIP_EXPIRY_GRANTS 装备名漂移(EQUIPMENTS 无此名):'
@@ -4336,7 +4321,7 @@ def _validate_strategy_bench_left_cost_xp_grants() -> None:
 #: 白昼系计数名集 = 白昼类全集(按注册表 category 派生,扩员自动跟上)∪ 三基件名;
 #: 「·特权」后缀变体按词面不入——特权件在 sim 结构性不可达,两种读法计数恒等
 DAYLIGHT_EQUIP_XP_NAME_SET: frozenset[str] = frozenset(
-    {n for n, _e in EQUIPMENTS.items() if _e.category == '白昼'}
+    {n for n, _e in _CW.equipments.items() if _e.category == '白昼'}
     | {'光速螺旋桨', '武器大师', '斩首行动'})
 
 
@@ -4350,7 +4335,7 @@ def _validate_strategy_equip_count_xp_grants() -> None:
             f"STRATEGY_EQUIP_COUNT_XP_GRANTS 孤儿键(base 无此卡?):"
             f"{sorted(orphans)}")
     missing = sorted(n for n in DAYLIGHT_EQUIP_XP_NAME_SET
-                     if n not in EQUIPMENTS)
+                     if n not in _CW.equipments)
     if missing:
         raise ValueError(
             f"DAYLIGHT_EQUIP_XP_NAME_SET 装备名漂移(注册表无此装备,"

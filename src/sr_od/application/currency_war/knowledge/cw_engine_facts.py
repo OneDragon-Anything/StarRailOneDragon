@@ -20,15 +20,17 @@ import 本模块。**
 """
 from __future__ import annotations
 
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_system_cards import SYSTEM_CARDS
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 # 与 op 侧同源(RECIPE ∪ ENGINE 桥派生集;三羁绊(羁绊,阈值)对改从
 # SYSTEM_CARDS 派生(V4.4 排除 seele 卡——希儿系是 deployed 单卡判定非阵营
 # 计数,deploy 排序/形态维无意义;三卡已随 v4.7 换赛季退役,派生自动收窄
 # 至沿用档 DOT 卡);tier 阈值经羁绊注册表(trait_by_name),单一源)。
 TRANSITION_TRAITS: tuple[tuple[str, int], ...] = tuple(
-    (card.judge_factions[0], trait_by_name[card.judge_factions[0]].tiers[0])
+    (card.judge_factions[0], _CW.trait_by_name[card.judge_factions[0]].tiers[0])
     for card in SYSTEM_CARDS.values() if card.card_id != 'seele'
 )
 

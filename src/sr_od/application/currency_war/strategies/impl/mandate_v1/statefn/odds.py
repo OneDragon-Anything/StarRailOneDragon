@@ -7,7 +7,6 @@ from __future__ import annotations
 import itertools
 import math
 
-from sr_od.application.currency_war.data.cw_chars import CHARACTERS, get_char
 from sr_od.application.currency_war.data.cw_shop_odds import (
     DISTINCT_CARDS_PER_COST,
     POOL_COPIES_PER_CARD,
@@ -19,6 +18,9 @@ from sr_od.application.currency_war.data.cw_shop_odds import (
 from sr_od.application.currency_war.kernel.cw_plane_table import (
     peak_refresh_level,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 def slot_q(level: int, cost: int, j: int, taken_c: int) -> float:
@@ -104,12 +106,12 @@ def _tier_stats(tag: str) -> dict[int, tuple[int, int]]:
     键域 1-5,域外费档无模型参数、不可刷不出。
     """
     out: dict[int, tuple[int, int]] = {}
-    for cost in sorted({ch.cost for ch in CHARACTERS
+    for cost in sorted({ch.cost for ch in _CW.characters
                         if not ch.is_hide and ch.cost in POOL_COPIES_PER_CARD
                         and _char_has_tag(ch, tag)}):
         a = POOL_COPIES_PER_CARD[cost]
         v = DISTINCT_CARDS_PER_COST[cost]
-        n = len([ch for ch in CHARACTERS
+        n = len([ch for ch in _CW.characters
                  if ch.cost == cost and not ch.is_hide
                  and _char_has_tag(ch, tag)])
         if n:
@@ -155,7 +157,7 @@ def slot_q_tag_by_cost(tag: str, level: int,
     """
     held = held_counts or {}
     extra = extra_copies_by_cost or {}
-    member_names = {ch.name for ch in CHARACTERS
+    member_names = {ch.name for ch in _CW.characters
                     if ch.cost and _char_has_tag(ch, tag)}
     out: dict[int, float] = {}
     for cost, p in sorted(REFRESH_PROB.get(level, {}).items()):
@@ -165,7 +167,7 @@ def slot_q_tag_by_cost(tag: str, level: int,
         v = DISTINCT_CARDS_PER_COST[cost]
         # 多档角色按 get_char 起始费档入池,不按当前费。
         members = [n for n in member_names
-                   if get_char(n).cost == cost]
+                   if _CW.get_char(n).cost == cost]
         n_c = len(members)
         if n_c <= 0:
             continue
@@ -174,7 +176,7 @@ def slot_q_tag_by_cost(tag: str, level: int,
             + int(extra.get(cost, 0))
         t_c = sum(cnt for name, cnt in held.items()
                   if name not in member_set
-                  and (ch := get_char(name)) is not None
+                  and (ch := _CW.get_char(name)) is not None
                   and ch.cost == cost)
         denom = v * a - j_c - t_c
         numer = n_c * a - j_c

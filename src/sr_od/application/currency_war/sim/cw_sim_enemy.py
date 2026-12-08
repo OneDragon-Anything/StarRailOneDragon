@@ -16,6 +16,9 @@ from sr_od.application.currency_war.kernel.cw_investments import (
     get_strategy,
     normalize_invest_name,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 每持 1 个该品质敌人的难度加成;银 = 白档
 QUALITY_DIFFICULTY_BONUS: dict[str, int] = {'银': 0, '金': 3, '棱彩': 6}
@@ -127,10 +130,7 @@ def difficulty_of(strategy_names: list[str], *, node_kind: str,
 
 def boss_pool() -> tuple[str, ...]:
     """boss 全池:数据源 = data/cw_enemy_data.BOSS_MECHANICS 注册表键集。"""
-    from sr_od.application.currency_war.data.cw_enemy_data import (
-        BOSS_MECHANICS,
-    )
-    return tuple(sorted(BOSS_MECHANICS))
+    return tuple(sorted(_CW.boss_mechanics))
 
 
 def sample_plane_boss(rng: random.Random, plane: int) -> str:

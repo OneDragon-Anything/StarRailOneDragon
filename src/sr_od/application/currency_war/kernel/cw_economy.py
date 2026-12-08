@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_game_state import (
     gold_of,
     level_of,
@@ -23,6 +22,9 @@ from sr_od.application.currency_war.kernel.cw_registry import (
     DEFAULT_REGISTRY,
     DecisionV2Registry,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import GameState
@@ -124,7 +126,7 @@ def bench_char_cost(bc, gs: GameState | None = None) -> int:
     """备战角色的招募费(sell_refund / 经济决策用):char_id 已识别 → 查 CHARACTERS,未知 → 3(中费保守估)。
     银狼LV.999 档感知:gs 给定时经 :func:`effective_cost` 取当前档(升费后卖价按新费用档标准公式,无特殊口径),gs 缺省 = 注册表起始费。
     入参 = 状态容器 ``Unit``(duck 读 char_id)。"""
-    c = get_char(bc.char_id) if getattr(bc, 'char_id', '') else None
+    c = _CW.get_char(bc.char_id) if getattr(bc, 'char_id', '') else None
     if c is None or not c.cost:
         return 3
     if bc.char_id in (_LV999_ID, _YINGYUE_ID) and gs is not None:
@@ -157,7 +159,7 @@ def effective_cost(gs: GameState, char_id: str) -> int:
         tier = getattr(gs.yingyue_cost_tier, 'value', None)
         if tier in (1, 3, 5):
             return tier
-    c = get_char(char_id)
+    c = _CW.get_char(char_id)
     return c.cost if c and c.cost else 0
 
 
@@ -688,7 +690,7 @@ def _target_peak_level(gs: GameState, session: StrategySession) -> int:
         peak_refresh_level,
     )
     core = _schedule_target_core(session)
-    ch = get_char(core) if core else None
+    ch = _CW.get_char(core) if core else None
     cost = ch.cost if ch is not None and ch.cost else 3
     return peak_refresh_level(cost)
 
@@ -701,7 +703,7 @@ def _schedule_target_core(session: StrategySession) -> str:
 def _target_core_cost(session: StrategySession) -> tuple[str, int]:
     """排程目标核心 → (核心名,费用档)(解析单一源 = _schedule_target_core,与 _target_peak_level 同链拆值)。"""
     core = _schedule_target_core(session)
-    ch = get_char(core) if core else None
+    ch = _CW.get_char(core) if core else None
     cost = ch.cost if ch is not None and ch.cost else 3
     return core, cost
 

@@ -7,9 +7,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import get_char
-from sr_od.application.currency_war.data.cw_traits_data import trait_by_name
 from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -65,14 +66,14 @@ def resolve_bond_from_texts(texts: list[str]) -> str | None:
     (OCR 噪声容错);③文本 = 角色注册表名 → 取其首个羁绊(factions 优先,空则 schools)。
     """
     for t in texts:
-        if t in trait_by_name:
+        if t in _CW.trait_by_name:
             return t
     for t in texts:
-        hit = next((f for f in trait_by_name if f in t), None)
+        hit = next((f for f in _CW.trait_by_name if f in t), None)
         if hit is not None:
             return hit
     for t in texts:
-        ch = get_char(t)
+        ch = _CW.get_char(t)
         if ch is not None:
             if ch.factions:
                 return ch.factions[0]

@@ -53,34 +53,25 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from sr_od.application.currency_war.data.affix_effects_data import AFFIX_EFFECTS
-from sr_od.application.currency_war.data.cw_chars import (
-    CHARACTERS,
-    SYSTEM_UNITS,
-    CharacterSkill,
-)
-from sr_od.application.currency_war.data.cw_chars_bwiki_data import BWIKI_CHARS
-from sr_od.application.currency_war.data.cw_equipment_data import (
-    EQUIP_ALIASES,
-    EQUIPMENTS,
-    Equipment,
-)
 from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import wear_check
-from sr_od.application.currency_war.data.cw_invest_data import (
-    PLAZA_AUGMENTS,
-    PLAZA_PORTALS,
-    PlazaAugment,
-    PlazaPortal,
-)
-from sr_od.application.currency_war.data.cw_item_data import ITEMS, Item
-from sr_od.application.currency_war.data.cw_spot_lights import SPOT_LIGHTS, SpotLight
-from sr_od.application.currency_war.data.cw_traits_data import TRAITS, Trait
 from sr_od.application.currency_war.knowledge.cw_char_base_skills import (
     get_char_base_skills,
 )
 from sr_od.backend.backend_context import SrBackendContext
+from sr_od.services.currency_war.currency_war_def import (
+    CharacterSkill,
+    Equipment,
+    Item,
+    PlazaAugment,
+    PlazaPortal,
+    SpotLight,
+    Trait,
+)
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
-# trait_type 官方枚举 → 中文(0 阵营 / 1 流派 / 2 独立;cw_traits_data.Trait 字段注释)
+_CW = CurrencyWarService()
+
+# trait_type 官方枚举 → 中文(0 阵营 / 1 流派 / 2 独立;Trait 字段注释)
 _TRAIT_KIND_CN: dict[int, str] = {0: '阵营', 1: '流派', 2: '独立'}
 
 
@@ -332,7 +323,7 @@ def _bwiki_infos(name: str, costs: list[int]) -> list[CwBwikiInfo]:
     """(角色名, 费用升序表) → BWIKI 数值块列表(键集外 = GAPS 无数据条目跳过;系统单位不走本函数也不在键集)。"""
     out: list[CwBwikiInfo] = []
     for cost in costs:
-        char = BWIKI_CHARS.get((name, cost))
+        char = _CW.bwiki_chars.get((name, cost))
         if char is None:
             continue
         out.append(CwBwikiInfo(
@@ -357,7 +348,7 @@ def _merge_char_entries(name: str) -> list[CwCharInfo]:
     多档 skills 全同(生成器同名多档守卫保证),取首档;任一档 is_expert/is_hide
     即置真(既有口径)。常规技能按角色名取,和费用档无关;bwiki 按费用档逐档取齐。
     """
-    same_name = [c for c in CHARACTERS if c.name == name]
+    same_name = [c for c in _CW.characters if c.name == name]
     if not same_name:
         return []
     first = same_name[0]
@@ -396,7 +387,7 @@ def lookup_cw_char(
     list_all: bool = False,
 ) -> CwCharLookupOut:
     """角色域查询实现(匹配策略见模块 docstring)。"""
-    all_names = [c.name for c in CHARACTERS]
+    all_names = [c.name for c in _CW.characters]
     if list_all:
         if cost is None:
             raise ValueError('list_all 需要至少一个过滤条件(如 cost=4);查询已知名字用 query 精确/模糊匹配')
@@ -411,24 +402,24 @@ def lookup_cw_char(
         return CwCharLookupOut(status='not_found', matches=[])
     exact = query in set(all_names)
     fuzzy = sorted({name for name in all_names if query in name or name in query}
-                   | {name for name in SYSTEM_UNITS if query in name or name in query})
-    system_exact = query in SYSTEM_UNITS
+                   | {name for name in _CW.system_units if query in name or name in query})
+    system_exact = query in _CW.system_units
     if exact:
         return CwCharLookupOut(status='success', matches=_merge_char_entries(query))
     if system_exact:
         return CwCharLookupOut(status='success',
-                               matches=[_system_unit_info(query, SYSTEM_UNITS[query].source)])
+                               matches=[_system_unit_info(query, _CW.system_units[query].source)])
     if len(fuzzy) == 1:
         name = fuzzy[0]
-        if name in SYSTEM_UNITS:
+        if name in _CW.system_units:
             return CwCharLookupOut(status='success',
-                                   matches=[_system_unit_info(name, SYSTEM_UNITS[name].source)])
+                                   matches=[_system_unit_info(name, _CW.system_units[name].source)])
         return CwCharLookupOut(status='success', matches=_merge_char_entries(name))
     if len(fuzzy) > 1:
         matches: list[CwCharInfo] = []
         for name in fuzzy:
-            if name in SYSTEM_UNITS:
-                matches.append(_system_unit_info(name, SYSTEM_UNITS[name].source))
+            if name in _CW.system_units:
+                matches.append(_system_unit_info(name, _CW.system_units[name].source))
             else:
                 matches.extend(_merge_char_entries(name))
         return CwCharLookupOut(status='ambiguous', matches=matches)
@@ -441,7 +432,7 @@ def lookup_cw_trait(
     list_all: bool = False,
 ) -> CwTraitLookupOut:
     """羁绊域查询实现(匹配策略见模块 docstring)。"""
-    traits = sorted(TRAITS.values(), key=lambda t: t.trait_name)
+    traits = sorted(_CW.traits.values(), key=lambda t: t.trait_name)
 
     def to_info(t: Trait) -> CwTraitInfo:
         return CwTraitInfo(
@@ -510,7 +501,7 @@ def lookup_cw_equip(
             wearable=wearable,
         )
 
-    equips = sorted(EQUIPMENTS.values(), key=lambda e: e.name)
+    equips = sorted(_CW.equipments.values(), key=lambda e: e.name)
     if list_all:
         if category is None:
             raise ValueError('list_all 需要至少一个过滤条件(如 category=星徽);查询已知装备用 query 精确/模糊匹配')
@@ -523,10 +514,10 @@ def lookup_cw_equip(
 
     if not query:
         return CwEquipLookupOut(status='not_found', matches=[])
-    if query in EQUIPMENTS:
-        return CwEquipLookupOut(status='success', matches=[to_info(EQUIPMENTS[query])])
-    if query in EQUIP_ALIASES:
-        return CwEquipLookupOut(status='success', matches=[to_info(EQUIPMENTS[EQUIP_ALIASES[query]])])
+    if query in _CW.equipments:
+        return CwEquipLookupOut(status='success', matches=[to_info(_CW.equipments[query])])
+    if query in _CW.equip_aliases:
+        return CwEquipLookupOut(status='success', matches=[to_info(_CW.equipments[_CW.equip_aliases[query]])])
     # 模糊匹配连别名一起比;一个写法只对一件装备,命中列表按写法排序后按装备去重
     by_label: dict[str, Equipment] = {}
     for e in equips:
@@ -575,25 +566,25 @@ def lookup_cw_item(
     if list_all:
         if category is None:
             raise ValueError('list_all 需要至少一个过滤条件(如 category=消耗品);查询已知道具用 query 精确/模糊匹配')
-        valid = sorted({it.category for it in ITEMS})
+        valid = sorted({it.category for it in _CW.items})
         if category not in valid:
             raise ValueError(f'category 合法值: {valid}')
         return CwItemLookupOut(
             status='success',
-            matches=[to_info(it) for it in ITEMS if it.category == category])
+            matches=[to_info(it) for it in _CW.items if it.category == category])
 
     if not query:
         return CwItemLookupOut(status='not_found', matches=[])
     # 精确:规范名或别名,比对键归一(别名与规范名都不止一种写法)
     key = _norm_item_key(query)
-    exact = [it for it in ITEMS
+    exact = [it for it in _CW.items
              if key == _norm_item_key(it.name)
              or key in {_norm_item_key(a) for a in it.aliases}]
     if exact:
         return CwItemLookupOut(status='success', matches=[to_info(it) for it in exact])
     # 模糊:双向子串(归一化后);同一道具可经规范名与别名重复命中,按规范名去重
     fuzzy: dict[str, Item] = {}
-    for it in ITEMS:
+    for it in _CW.items:
         keys = [_norm_item_key(it.name), *(_norm_item_key(a) for a in it.aliases)]
         if any(key in k or k in key for k in keys):
             fuzzy.setdefault(it.name, it)
@@ -616,7 +607,7 @@ def _invest_info(kind: str, entry: PlazaAugment | PlazaPortal) -> CwInvestInfo:
 
 def _invest_entries() -> list[tuple[str, PlazaAugment | PlazaPortal]]:
     """两域合并条目序列(策略在前环境在后;同名重条保留各自条目,不合并)。"""
-    return [('投资策略', a) for a in PLAZA_AUGMENTS] + [('投资环境', p) for p in PLAZA_PORTALS]
+    return [('投资策略', a) for a in _CW.plaza_augments] + [('投资环境', p) for p in _CW.plaza_portals]
 
 
 def lookup_cw_invest(
@@ -660,39 +651,39 @@ def lookup_cw_spot_light(query: str = '', list_all: bool = False) -> CwSpotLight
     """主角光环节点查询实现(匹配策略见模块 docstring)。"""
     if list_all:
         return CwSpotLightLookupOut(
-            status='success', matches=[_spot_light_info(s) for s in SPOT_LIGHTS])
+            status='success', matches=[_spot_light_info(s) for s in _CW.spot_lights])
 
     if not query:
         return CwSpotLightLookupOut(status='not_found', matches=[])
-    exact = [s for s in SPOT_LIGHTS if s.name == query]
+    exact = [s for s in _CW.spot_lights if s.name == query]
     if exact:
         return CwSpotLightLookupOut(status='success', matches=[_spot_light_info(s) for s in exact])
-    fuzzy = sorted({s.name for s in SPOT_LIGHTS if query in s.name or s.name in query})
+    fuzzy = sorted({s.name for s in _CW.spot_lights if query in s.name or s.name in query})
     if len(fuzzy) == 1:
-        hit = next(s for s in SPOT_LIGHTS if s.name == fuzzy[0])
+        hit = next(s for s in _CW.spot_lights if s.name == fuzzy[0])
         return CwSpotLightLookupOut(status='success', matches=[_spot_light_info(hit)])
     if len(fuzzy) > 1:
-        hits = [s for s in SPOT_LIGHTS if s.name in set(fuzzy)]
+        hits = [s for s in _CW.spot_lights if s.name in set(fuzzy)]
         return CwSpotLightLookupOut(status='ambiguous', matches=[_spot_light_info(s) for s in hits])
     return CwSpotLightLookupOut(status='not_found', matches=[])
 
 
 def _affix_info(name: str) -> CwAffixInfo:
     """词缀名 → 返回体条目(注册表 dict 直取,字段透传)。"""
-    return CwAffixInfo(name=name, effect=AFFIX_EFFECTS[name])
+    return CwAffixInfo(name=name, effect=_CW.affix_effects[name])
 
 
 def lookup_cw_affix(query: str = '', list_all: bool = False) -> CwAffixLookupOut:
     """敌方词缀域查询实现(匹配策略见模块 docstring)。"""
     if list_all:
         return CwAffixLookupOut(
-            status='success', matches=[_affix_info(name) for name in AFFIX_EFFECTS])
+            status='success', matches=[_affix_info(name) for name in _CW.affix_effects])
 
     if not query:
         return CwAffixLookupOut(status='not_found', matches=[])
-    if query in AFFIX_EFFECTS:
+    if query in _CW.affix_effects:
         return CwAffixLookupOut(status='success', matches=[_affix_info(query)])
-    fuzzy = sorted(name for name in AFFIX_EFFECTS if query in name or name in query)
+    fuzzy = sorted(name for name in _CW.affix_effects if query in name or name in query)
     if len(fuzzy) == 1:
         return CwAffixLookupOut(status='success', matches=[_affix_info(fuzzy[0])])
     if len(fuzzy) > 1:

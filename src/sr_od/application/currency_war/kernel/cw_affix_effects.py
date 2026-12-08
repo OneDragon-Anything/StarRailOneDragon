@@ -8,8 +8,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.affix_effects_data import AFFIX_EFFECTS
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENTS
 from sr_od.application.currency_war.kernel import (
     cw_effect_inventory as _effect_inventory,
 )
@@ -23,6 +21,9 @@ from sr_od.application.currency_war.kernel.cw_effect_inventory import (
     TriggerKind,
 )
 from sr_od.application.currency_war.kernel.cw_investments import EconomyEffect
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     # 仅类型注解引用(项目规范允许);GameState/Unit 真类在 cw_game_state,模块级 import 有成环风险,只留此占位。
@@ -75,7 +76,7 @@ def _validate_affix_specs() -> None:
     payload↔category 一致;pending 必写 notes。覆盖完备性(谓词扫描 vs 申报集)不在此层,归恰等闸。
     """
     for name, spec in AFFIX_EFFECT_SPECS.items():
-        if name not in AFFIX_EFFECTS:
+        if name not in _CW.affix_effects:
             raise ValueError(
                 f"AFFIX_EFFECT_SPECS 孤儿键(affix_effects_data 无此词缀):{name!r}")
         if spec.id != name or spec.name != name:
@@ -124,7 +125,7 @@ def scan_rewrite_affixes() -> dict[str, str]:
     命中集与申报集(SPEC ∪ EXEMPT)的恰等由 import 期恰等闸钉死,新增改写词缀未申报时 import 即炸。
     """
     return {name: ','.join(_match_faces(text, _AFFIX_REWRITE_FACES))
-            for name, text in AFFIX_EFFECTS.items()
+            for name, text in _CW.affix_effects.items()
             if _match_faces(text, _AFFIX_REWRITE_FACES)}
 
 
@@ -154,7 +155,7 @@ def scan_rewrite_equipments() -> dict[str, str]:
     新增改写件未申报时 import 即炸 → 在申报表补行评审后恢复。
     """
     return {name: ','.join(_match_faces(eq.effect, _EQUIP_REWRITE_FACES))
-            for name, eq in EQUIPMENTS.items()
+            for name, eq in _CW.equipments.items()
             if _match_faces(eq.effect, _EQUIP_REWRITE_FACES)}
 
 

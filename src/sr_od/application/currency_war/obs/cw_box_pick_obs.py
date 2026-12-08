@@ -8,7 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENT_ROSTER
 from sr_od.application.currency_war.kernel.cw_events import (
     normalize_registry_equip_name,
 )
@@ -17,6 +16,9 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     _ocr,
     lcs_resolve_strict,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -34,7 +36,7 @@ CARD_Y: int = 290
 
 #: 装备注册表键集定序列表(观察标准化门第二段 LCS 兜底的遍历域;
 #: sorted 定序保证同分取注册表序首个,确定性不随 frozenset 迭代序漂移)。
-EQUIP_ROSTER_LIST: list[str] = sorted(EQUIPMENT_ROSTER)
+EQUIP_ROSTER_LIST: list[str] = sorted(_CW.equipment_roster)
 
 #: OCR 卡名行读数闸上限 = 装备注册表最长名长度(派生,禁手抄常数——新更长注册名自动跟上;
 #: 下限 2 滤 OCR 单字噪声)。读数闸先于归一化,手抄上限会把更长的注册名静默丢弃 = 候选集残缺,策略照常选卡不报错。
@@ -96,7 +98,7 @@ def standardize_equip_name(name: str) -> str:
     分差过近 = 注册表内歧义不可分辨,禁直接取最高分);两段皆不中或歧义 = 转换失败,返回 ''。
     """
     canon = normalize_registry_equip_name(name)
-    if canon in EQUIPMENT_ROSTER:
+    if canon in _CW.equipment_roster:
         return canon
     return lcs_resolve_strict(
         name, EQUIP_ROSTER_LIST,

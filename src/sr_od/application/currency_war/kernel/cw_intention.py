@@ -10,11 +10,6 @@ import contextlib
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import (
-    CHARACTER_ROSTER,
-    CHARACTERS,
-    get_char,
-)
 from sr_od.application.currency_war.data.cw_shop_odds import (
     DISTINCT_CARDS_PER_COST,
     refresh_prob,
@@ -54,6 +49,9 @@ from sr_od.application.currency_war.kernel.cw_plugins import (
 from sr_od.application.currency_war.kernel.cw_strategy_session import (
     strategy_state_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_registry import (
@@ -184,7 +182,7 @@ def encounter_window_rounds(char_name: str, level: int) -> float:
     """单张核心的「再遇窗口」期望轮数 ≈ 1/q:单格出该角色概率 r = p(level,cost)/v(忽略 depletion),
     5 格商店至少一张 q = 1-(1-r)^5,期望轮 = 1/q。窗口未开(p=0)→ inf。
     """
-    ch = get_char(char_name)
+    ch = _CW.get_char(char_name)
     if ch is None:
         return 0.0   # 未识别角色:不构成不可达证据,按立即可达处理
     p = refresh_prob(level, ch.cost)
@@ -230,7 +228,7 @@ def _asset_thickness(comp: Comp, gs: GameState) -> float:
 def _core_miss_q(core: str, level: int) -> float:
     """核心单轮「至少一张出现」概率 q = 1-(1-r)^5(5 格商店;与 encounter_window_rounds 同一静态近似,
     r=p/v 忽略 depletion)。窗口未开(refresh_prob=0)或角色未识别 → 0.0(调用方按上限保险接管)。"""
-    ch = get_char(core)
+    ch = _CW.get_char(core)
     if ch is None:
         return 0.0
     p = refresh_prob(level, ch.cost)
@@ -416,7 +414,7 @@ def _line_hoard(comp: Comp) -> tuple[set[str], set[str]]:
     chars = set(comp.members)
     factions = set(comp.core_faction_reqs) | set(comp.bonus_faction_reqs)
     if factions:
-        for c in CHARACTERS:
+        for c in _CW.characters:
             # 档位键常含流派系羁绊(持续伤害/反击/击破等),单看 factions 轴会漏 schools 成员——目标集判定用「阵营 ∪ 流派」全集与档位键作交集。
             if (set(c.factions) | set(c.schools)) & factions:
                 chars.add(c.name)
@@ -558,10 +556,10 @@ def locked_buy_membership(ist: IntentionState | None,
 def _obligation_rank(names: set[str] | frozenset[str]) -> list[str]:
     """截断级内序:cost 升序,注册表声明序 tie-break——从 set 迭代会因哈希序使同费 tie-break 跨进程不确定(禁)。
     注册表外残名排末尾,不参与费率比较。"""
-    ordered = list(dict.fromkeys(c.name for c in CHARACTERS
+    ordered = list(dict.fromkeys(c.name for c in _CW.characters
                                  if c.name in names))
-    known = sorted(ordered, key=lambda n: int(get_char(n).cost or 0))
-    return known + sorted(n for n in names if n not in CHARACTER_ROSTER)
+    known = sorted(ordered, key=lambda n: int(_CW.get_char(n).cost or 0))
+    return known + sorted(n for n in names if n not in _CW.character_roster)
 
 
 def _obligation_truncate(scope: set[str], core_shared: set[str],

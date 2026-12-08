@@ -19,8 +19,6 @@ from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils import cv2_utils
 from one_dragon.utils.file_utils import get_project_root
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import get_char
-from sr_od.application.currency_war.data.cw_equipment_data import get_equip
 from sr_od.application.currency_war.kernel.cw_economy import (
     XP_TO_NEXT_LEVEL,
     effective_cost,
@@ -1575,7 +1573,7 @@ def _read_shop_card_name(ctx: SrContext, screen: MatLike, slot: int,
         return ''
     if not via_equip_registry:
         return text
-    eq = get_equip(text)
+    eq = ctx.currency_war_service.get_equip(text)
     return eq.name if eq is not None else text
 
 
@@ -1734,7 +1732,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                 out.append(ShopSlot(kind='unknown'))
                 continue
             name = resolve_char_name(avatar_id) if avatar_id else ''
-            ch = get_char(name) if name else None
+            ch = ctx.currency_war_service.get_char(name) if name else None
             _badge = read_shop_card_cost(ctx, scr, i)
             if badge_costs is not None:
                 badge_costs[i] = _badge

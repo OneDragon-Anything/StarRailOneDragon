@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.kernel.cw_economy import (
     REFRESH_COST_BASE,
 )
@@ -66,6 +65,9 @@ from sr_od.application.currency_war.strategies.impl.mandate_v1.statefn import pr
 from sr_od.application.currency_war.strategies.impl.mandate_v1.statefn.interest import (
     saturation_line,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 #: 装备/工具原子类集(M7 发出序回排适用范围;原子通路,R8 按消耗品各立类)
 _EQUIP_ATOM_TYPES: tuple[type, ...] = (
@@ -865,14 +867,11 @@ def simulate_acquired_units(bench: list[BenchSlot],
 
 def m7_wearable_exists(owned: list[str]) -> bool:
     """M7 装备穿戴放行判定①:owned 存在穿戴类件(注册表已登记 ∧ 非工具类);持有面含工具件,「owned 非空」≠ 存在可穿件。
-    未登记名按不可穿保守侧处理(与执行侧 wearable 过滤同口径);工具类名单一源 = cw_equipment_data.EQUIP_TOOL_CATEGORY。
+    未登记名按不可穿保守侧处理(与执行侧 wearable 过滤同口径);工具类名单一源 = currency_war_def.EQUIP_TOOL_CATEGORY。
     """
-    from sr_od.application.currency_war.data.cw_equipment_data import (
-        EQUIP_TOOL_CATEGORY,
-        EQUIPMENTS,
-    )
+    from sr_od.services.currency_war.currency_war_def import EQUIP_TOOL_CATEGORY
     return any(
-        (eq := EQUIPMENTS.get(n)) is not None
+        (eq := _CW.equipments.get(n)) is not None
         and eq.category != EQUIP_TOOL_CATEGORY
         for n in owned)
 
@@ -899,7 +898,7 @@ def _s_reserve(frame: MandateFrame, session: StrategySession) -> int:
 def cheapest_member_cost(frame: MandateFrame) -> int:
     """线成员最廉成本 = K 成员在角色注册表的最低 cost(get_char 起始费口径);成员全部未注册 ⇒ 保守估 3(未知名中费估)。"""
     costs = [ch.cost for m in frame.k_members
-             if (ch := get_char(m)) is not None and ch.cost]
+             if (ch := _CW.get_char(m)) is not None and ch.cost]
     if costs:
         return min(costs)
     return 3

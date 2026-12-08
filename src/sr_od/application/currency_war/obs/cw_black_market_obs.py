@@ -7,8 +7,6 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING
 
-from sr_od.application.currency_war.data.cw_equipment_data import EQUIPMENT_ROSTER
-from sr_od.application.currency_war.data.cw_item_data import ITEMS
 from sr_od.application.currency_war.kernel.cw_events import (
     normalize_registry_equip_name,
 )
@@ -21,6 +19,9 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     ocr_magnified,
 )
 from sr_od.application.currency_war.obs.cw_observation import read_gold_opt
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -96,14 +97,14 @@ def canonical_goods_name(text: str) -> str:
     if not t:
         return ''
     key = _norm_dots(t)
-    item = next((i.name for i in ITEMS
+    item = next((i.name for i in _CW.items
                  if key in {_norm_dots(i.name), *(_norm_dots(a) for a in i.aliases)}), None)
     if item is not None:
         return item
     canon = normalize_registry_equip_name(t)
-    if canon in EQUIPMENT_ROSTER:
+    if canon in _CW.equipment_roster:
         return canon
-    hit = lcs_resolve_strict(t, sorted(EQUIPMENT_ROSTER),
+    hit = lcs_resolve_strict(t, sorted(_CW.equipment_roster),
                              threshold=_GOODS_LCS_THRESHOLD,
                              ambiguity_margin=_GOODS_LCS_AMBIGUITY_MARGIN)
     return hit or t

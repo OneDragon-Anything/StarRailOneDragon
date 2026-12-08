@@ -10,9 +10,6 @@ import itertools
 from dataclasses import dataclass, field
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import (
-    get_char,
-)
 from sr_od.application.currency_war.data.cw_dropped_names import (
     GUARD_CHARACTER_ROSTER,
 )
@@ -27,6 +24,9 @@ from sr_od.application.currency_war.kernel.cw_investments import (
 from sr_od.application.currency_war.knowledge.cw_line_facts import (
     bond_members,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
 
 
 def clamp(x: float, lo: float, hi: float) -> float:
@@ -810,7 +810,7 @@ def _validate_transition_combos(bonds: tuple[TransitionBond, ...],
         if not enforce_piece_cost_gate:
             continue
         for n in b.named:
-            _ch = get_char(n)
+            _ch = _CW.get_char(n)
             if _ch is None:
                 continue   # 已确认掉出名(哨放行集),位面可刷性无从谈起
             if _ch.cost > 3:
@@ -1173,8 +1173,7 @@ def equip_allocation(comp: Comp | None,
         """
         if not item.endswith('星徽') or len(item) <= 2:
             return True
-        from sr_od.application.currency_war.data.cw_chars import get_char
-        _info = get_char(char)
+        _info = _CW.get_char(char)
         return _info is None or item[:-2] not in _info.factions
 
     def _assign(char: str, item: str) -> None:

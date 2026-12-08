@@ -19,23 +19,16 @@ from cv2.typing import MatLike
 from one_dragon.base.screen import screen_utils
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum
 from one_dragon.utils.file_utils import get_project_root
-from sr_od.application.currency_war.data.cw_equipment_basic_names_data import (
-    EQUIP_BASIC_NAMES,
-)
-from sr_od.application.currency_war.data.cw_equipment_data import (
-    EQUIPMENT_ROSTER,
-    EQUIPMENTS,
-    Equipment,
-    get_equip,
-)
 from sr_od.application.currency_war.kernel.cw_observe import cw_log, cw_shot
+from sr_od.services.currency_war.currency_war_def import Equipment
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from one_dragon.base.geometry.rectangle import Rect
     from sr_od.context.sr_context import SrContext
 
 # __all__:告知 ruff 这些 re-export 非 unused(F401)
-__all__ = ['Equipment', 'EQUIPMENTS', 'EQUIPMENT_ROSTER', 'get_equip', 'load_equip_templates', 'read_equips',
+__all__ = ['Equipment', 'load_equip_templates', 'read_equips',
            'read_equip_grid', 'read_equip_count', 'EquipCell', 'EquipGrid', 'EquipHit', 'equip_grid_of',
            'read_equips_cached', 'clear_equip_grid_cache', 'is_advanced_equip',
            'EQUIP_UNKNOWN', 'equip_icon_top_y', 'EquippedLog', 'write_equipped_logs',
@@ -44,6 +37,7 @@ __all__ = ['Equipment', 'EQUIPMENTS', 'EQUIPMENT_ROSTER', 'get_equip', 'load_equ
 
 _EQUIP_SIFT = cv2.SIFT_create()  # type: ignore[attr-defined]  # cv2 stubs 不含 SIFT(实际存在)
 _EQUIP_MATCHER = cv2.BFMatcher()
+_CW = CurrencyWarService()
 
 # 装备身份以模板匹配为准,不用 VLM:VLM 不懂游戏,装备图标容易误判,别靠 VLM 推断游戏事实。
 
@@ -51,7 +45,7 @@ _EQUIP_MATCHER = cv2.BFMatcher()
 def _template_name(stem: str) -> str:
     """图标文件名 → 装备名。文件名可以是装备名或它的别名(装备名带符号时用别名当文件名);
     认装备、报读数一律用装备名,所以加载模板时就把键换成装备名;不在装备表里的文件名(测试里故意放的)照原样用。"""
-    eq = get_equip(stem)
+    eq = _CW.get_equip(stem)
     return eq.name if eq is not None else stem
 
 
@@ -363,7 +357,7 @@ def _template_peers(name: str) -> tuple[str, ...]:
     global _TEMPLATE_PEERS
     if _TEMPLATE_PEERS is None:
         by_template: dict[str, list[str]] = {}
-        for equip in EQUIPMENTS.values():
+        for equip in _CW.equipments.values():
             if equip.template:
                 by_template.setdefault(equip.template, []).append(equip.name)
         _TEMPLATE_PEERS = {n: tuple(sorted(names)) for names in by_template.values() for n in names}
@@ -401,8 +395,8 @@ def _resolve_shared_template(screen: MatLike, cx: int, cy: int, roi: tuple[int, 
     badge_owner: dict[str, str] = {}
     base = ''
     for peer in _template_peers(name):
-        equip = EQUIPMENTS.get(peer)
-        basic_name = EQUIP_BASIC_NAMES.get(equip.category) if equip is not None else None
+        equip = _CW.equipments.get(peer)
+        basic_name = _CW.equip_basic_names.get(equip.category) if equip is not None else None
         if basic_name is None:
             continue
         if basic_name.badge and basic_name.badge in _EQUIP_CORNER_BADGES:
@@ -505,8 +499,7 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
 
 def _registry_category(name: str) -> str:
     """模板名 → 注册表 category(未登记 = 空串)。"""
-    from sr_od.application.currency_war.data.cw_equipment_data import get_equip
-    eq = get_equip(name)
+    eq = _CW.get_equip(name)
     return eq.category if eq is not None else ''
 
 

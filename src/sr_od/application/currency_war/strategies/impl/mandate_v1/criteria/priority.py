@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.data.cw_shop_odds import refresh_prob
 from sr_od.application.currency_war.kernel.cw_economy import sell_refund
 from sr_od.application.currency_war.kernel.cw_intention import (
@@ -32,6 +31,7 @@ from sr_od.application.currency_war.strategies.impl.mandate_v1.session_scope imp
     LineMembersView,
     line_members_view,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -43,6 +43,8 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.strategies.impl.mandate_v1.mandate import (
         SimAcquisition,
     )
+
+_CW = CurrencyWarService()
 
 #: 排序键 = (档位, *档内子键, 退金损失, 在手旗标, 随机尾键),字典序比较;
 #: 成员档(2/3/4/5/7)①键为 (层, 位次) 二元组。
@@ -389,7 +391,7 @@ def _unit_cost(unit: HeldUnit | ShopUnit) -> int:
         return int(unit.cost)
     if unit.cost is not None:
         return int(unit.cost)
-    ch = get_char(unit.name)
+    ch = _CW.get_char(unit.name)
     return int(ch.cost) if ch is not None and ch.cost else 3
 
 
@@ -405,7 +407,7 @@ def _refund_loss(unit: HeldUnit | ShopUnit) -> int:
 def _tier7_bond_member(name: str) -> bool:
     """档 9 成员判定:角色自报 factions/schools 与 TIER7_BOND_NAMES 求交
     (函数名沿用旧档号 7,判定对象已是档 9)。"""
-    ch = get_char(name)
+    ch = _CW.get_char(name)
     if ch is None:
         return False
     return bool((set(ch.factions) | set(ch.schools)) & TIER7_BOND_NAMES)

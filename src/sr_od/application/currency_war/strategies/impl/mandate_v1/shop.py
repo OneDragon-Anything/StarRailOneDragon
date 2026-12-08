@@ -11,7 +11,6 @@ import math
 from typing import TYPE_CHECKING
 
 from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.data.cw_chars import get_char
 from sr_od.application.currency_war.data.cw_shop_odds import (
     expected_refreshes_for_card,
     reencounter_window_frames,
@@ -101,6 +100,7 @@ from sr_od.application.currency_war.strategies.impl.mandate_v1.criteria.sell_can
 from sr_od.application.currency_war.strategies.impl.mandate_v1.mandate_state import (
     state_of,
 )
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -114,6 +114,8 @@ from sr_od.application.currency_war.strategies.impl.mandate_v1.statefn.interest 
 from sr_od.application.currency_war.strategies.impl.mandate_v1.statefn.vopt import (
     refund_full_star_ok,
 )
+
+_CW = CurrencyWarService()
 
 
 def _deployed_units_of(gs: GameState) -> list[Unit]:
@@ -312,7 +314,7 @@ def spot2_direct_out_card(cands: list[ShopCard], name: str, level: int,
     期望 c_eff·E)⇔ 发卡。p=0 帧 E=0 = 该级 DIY 结构性不可达(非「零刷新成本」)→ None 维持拒;
     只裁「值不值」,买不买仍走分支内金闸/腾席。A/B 面:基线经 monkeypatch 置恒 None 关闭(fixtures/cw_ab.py)。
     """
-    char = get_char(name)
+    char = _CW.get_char(name)
     if char is None or not char.cost:
         return None
     base = int(char.cost)
@@ -338,7 +340,7 @@ def _s_reserve_remeet_frames(level: int, bench, deployed,
     held 折算 = 全局面同名基础副本数(1★×1/2★×3/3★×9),窗式 = reencounter_window_frames。
     """
     name = card.name or ''
-    char = get_char(name)
+    char = _CW.get_char(name)
     base = int(char.cost) if char is not None and char.cost \
         else card_cost(card)
     held = 0
@@ -1091,7 +1093,7 @@ def decide_shop_action(gs: GameState, session: StrategySession,
             if not cands1 else None
         if _spot2 is not None:
             card = _spot2
-            _m_ch = get_char(m)
+            _m_ch = _CW.get_char(m)
             # 费用口径:牌面费缺失按 3 × 角色注册表费推,注册表外未知名按中费 3 保底,
             # 禁未知名查表异常停机。
             cost = card.cost or 3 * int(
@@ -1156,7 +1158,7 @@ def decide_shop_action(gs: GameState, session: StrategySession,
             and not (getattr(_st, 'transition_candidates', None) or ()):
         for card in _buy_view('cold_start_buy'):
                 _cs_name = card.name or ''
-                _cs_ch = get_char(_cs_name) if _cs_name else None
+                _cs_ch = _CW.get_char(_cs_name) if _cs_name else None
                 if _cs_ch is None or int(_cs_ch.cost or 0) != 1 \
                         or int(card.star or 1) != 1:
                     continue
@@ -1526,7 +1528,7 @@ def decide_shop_action(gs: GameState, session: StrategySession,
                 for _m in k_members:
                     if _cnt(_m, 2) > 0:
                         continue
-                    _mch = get_char(_m)
+                    _mch = _CW.get_char(_m)
                     _mcost = _mch.cost if _mch is not None else None
                     if _mcost is None:
                         continue
