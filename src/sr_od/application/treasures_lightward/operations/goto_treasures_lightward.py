@@ -105,6 +105,9 @@ class GotoTreasuresLightward(SrOperation):
     """
 
     def __init__(self, ctx: SrContext, mode: TLMode | str):
+        mode_values = [m.value for m in TLMode]
+        if not isinstance(mode, TLMode) and mode not in mode_values:
+            raise ValueError(f"未知的玩法 mode: {mode!r}(可用: {' / '.join(mode_values)})")
         self.mode: TLMode = mode if isinstance(mode, TLMode) else TLMode(mode)
         SrOperation.__init__(self, ctx, op_name=gt('前往逐光捡金') + '-' + self.mode.value)
 
@@ -136,10 +139,9 @@ class GotoTreasuresLightward(SrOperation):
 
     @operation_node(name='识别当前画面', is_start_node=True, node_max_retry_times=5)
     def classify(self) -> OperationRoundResult:
-        """识别当前画面,分流到对应接续节点。
-        判序:框架认画面 → 紊流弹窗 → 回忆视图 → 分类页 → 指南 → 菜单 → 大世界。
-        先走框架认画面:「逐光捡金」的 FH_TITLE 和「忘却之庭-编队」的标题忘却之庭行同位同文,
-        松散探针排在前面会把忘却之庭编队屏当成选关页;两个子态没有精准识别档,认不出以后才宽松判。"""
+        """识别当前画面,分流到对应接续节点。判序:框架认画面 → 紊流弹窗 → 回忆视图 → 分类页 → 指南 → 菜单 → 大世界。
+        框架认画面排最先:「逐光捡金」的 FH_TITLE 和「忘却之庭-编队」的「标题-忘却之庭行」同位同文,松散探针在前会把编队屏当成选关页;
+        两个子态没有精准识别档,认不出以后才宽松判。"""
         screen = self.last_screenshot
         at_select = 'AT_TREASURES' if self.mode == TLMode.FORGOTTEN_HALL else 'AT_TL_OTHER'
 
@@ -182,10 +184,8 @@ class GotoTreasuresLightward(SrOperation):
     @node_from(from_name='识别当前画面', status='AT_TEAM')
     @operation_node(name='编队返回选关', node_max_retry_times=6)
     def team_back(self) -> OperationRoundResult:
-        """编队屏点返回箭头回选关。到达证据 = FH_TITLE 命中且「标题-编队行」未命中
-        (三视图共用,回忆视图帧也命中,不要求混沌回忆行;编队屏上 FH_TITLE 同样命中,
-        单看它会零点击误判到达)。两个都不命中是过渡画面:返回箭头是纯定位区,
-        不在任何画面上都点,等画面定了再点。"""
+        """编队屏点返回箭头回选关。到达证据 = FH_TITLE 命中且「标题-编队行」未命中:回忆视图帧也命中,不要求混沌回忆行;
+        编队屏上 FH_TITLE 同样命中,单看它会零点击误判到达。两者都不命中是过渡画面:返回箭头是纯定位区,等画面定了再点。"""
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, _SELECT_SCREEN, 'FH_TITLE').is_success
                 and not self.round_by_find_area(screen, _TEAM_SCREEN, '标题-编队行').is_success):
@@ -209,8 +209,7 @@ class GotoTreasuresLightward(SrOperation):
     @operation_node(name='逐光捡金内退出一步', node_max_retry_times=12)
     def leave_tl_step(self) -> OperationRoundResult:
         """人在逐光捡金家族的别的画面上:按离开表点出口退一步,退到大世界也算成功。
-        判序与入口节点一致——先判大世界,再走框架认画面,最后才判忘却之庭无精准档的两个子态,
-        这样忘却之庭编队屏一定走离开表点返回箭头,不被 FH_TITLE 抢先当成选关。
+        判序与入口节点一致(先判大世界,再框架认画面,最后判忘却之庭无精准档的两个子态),编队屏才不会被 FH_TITLE 抢先当成选关。
         出口点击不带 until、点完留在本节点,落点由下一轮开头的判定收口。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, '大世界', '角色图标').is_success:
@@ -248,7 +247,7 @@ class GotoTreasuresLightward(SrOperation):
             self._leave_clicks = 0
             self.node_clicked = False
         if self._leave_clicks >= _CLICK_LIMIT:
-            return self.round_fail(f'在{stop_screen}点了 {_CLICK_LIMIT} 次{area_name}，{not_arrived}')
+            return self.round_fail(f'在{stop_screen}点了 {_CLICK_LIMIT} 次 {area_name}，{not_arrived}')
         result = self.round_by_find_and_click_area(
             screen, area_screen, area_name,
             pre_delay=0.5, success_wait=0, retry_wait=2,
@@ -284,7 +283,8 @@ class GotoTreasuresLightward(SrOperation):
             return self.round_fail(
                 f'点了 {_CLICK_LIMIT} 次 左上图标-菜单，{_MENU_SCREEN} 的 开拓等级 未出现')
         center = Point((rect.x1 + rect.x2) // 2, (rect.y1 + rect.y2) // 2)
-        self.ctx.controller.click(center, press_time=0.15, pc_alt=True)
+        if not self.ctx.controller.click(center, press_time=0.15, pc_alt=True):
+            return self.round_retry('左上图标-菜单 没点成', wait=1.5)
         self._menu_clicks += 1
         return self.round_wait(f'已点 左上图标-菜单({self._menu_clicks})', wait=1.5)
 
@@ -380,12 +380,12 @@ class GotoTreasuresLightward(SrOperation):
         screen = self.last_screenshot
 
         if self.round_by_find_area(screen, _SELECT_SCREEN, 'NODE_FIRST_CLICK_EMPTY').is_success:
-            self.round_by_click_area(screen, _SELECT_SCREEN, 'NODE_FIRST_CLICK_EMPTY')
+            self.round_by_click_area(_SELECT_SCREEN, 'NODE_FIRST_CLICK_EMPTY')
             return self.round_retry('选关-紊流弹窗', wait=1.5)
 
         if (self.round_by_find_area(screen, _SELECT_SCREEN, '章节名-天艟求仙迷航录').is_success
                 or self.round_by_find_area(screen, _SELECT_SCREEN, '章节名-永屹之城遗秘').is_success):
-            self.round_by_click_area(screen, _SELECT_SCREEN, '切换器-混沌回忆')
+            self.round_by_click_area(_SELECT_SCREEN, '切换器-混沌回忆')
             return self.round_retry('选关-回忆视图切回', wait=1.5)
 
         if (self.round_by_find_area(screen, _SELECT_SCREEN, 'FH_TITLE').is_success
