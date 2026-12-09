@@ -86,7 +86,7 @@ def render_dev_validate_op_guide() -> str:
 1. 经 daemon 启动 MCP server(必须在交互桌面会话,否则输入注入失败)→ 客户端 /mcp 重连。
 2. 导航到目标画面(大世界 → 对应入口),用 analyze_screen 确认到达。
 3. list_operations / describe_operation 确认 op_id 与参数。
-4. run_operation(op_id=..., args=..., block=True) 跑;跑完看返回 status。
+4. run_operation(op_id=..., args=..., block=True) 跑;跑完看返回 status。跑得久的操作单元(比如要等一场战斗打完的)不要传 block=True:客户端 30 秒就超时、拿不到返回数据,运行照常跑完,用不阻塞的方式发起、再用 get_run_status 等它结束。
 5. 战斗 op 边界:op 只到「判断战斗结束返回 status」,结束后操作(领奖/撤退/进下一层)交外层 —— op 返回后看 status 决定下一步,别以为跑完就全完事。
 6. 验证:op 返回后 analyze_screen / 视觉看画面是否符合预期;失败查 server 运行日志(.log/mcp_server.log)看节点流转卡哪。
 7. 改了 op 代码 → 经 daemon 重启 server(清 Python import 缓存)+ 重连,否则跑的是旧代码。"""
