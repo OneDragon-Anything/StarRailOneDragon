@@ -1,4 +1,5 @@
 import time
+from typing import ClassVar
 
 import numpy as np
 from cv2.typing import MatLike
@@ -34,6 +35,9 @@ class MoveToNextLevelV3(SrOperation):
     类型对象,仅限代码内调用。
     起点:模拟宇宙楼层移动画面;终点:进入下一层。
     """
+
+    #: 图标匹配门槛,取值依据同 SimUniRunRouteBaseV2.check_next_entry_knn;0.7 会把角色身上、界面上的纹理认成入口图标
+    ENTRY_ICON_KNN: ClassVar[float] = 0.6
 
     def __init__(self, ctx: SrContext, level_type: SimUniLevelType, with_entry: bool = True,
                  turn_direction: int = 0):
@@ -142,7 +146,8 @@ class MoveToNextLevelV3(SrOperation):
         :return:
         """
         screen = self.last_screenshot
-        type_list = sim_uni_screen_state.match_next_level_entry(self.ctx, screen)
+        type_list = sim_uni_screen_state.match_next_level_entry(
+            self.ctx, screen, knn_distance_percent=MoveToNextLevelV3.ENTRY_ICON_KNN)
 
         if len(type_list) == 0:
             self.feature_no_entry_times += 1
@@ -173,7 +178,8 @@ class MoveToNextLevelV3(SrOperation):
         time.sleep(1)
         # 先判断当前画面YOLO能否看到入口
         screen = self.screenshot()
-        type_list = sim_uni_screen_state.match_next_level_entry(self.ctx, screen)
+        type_list = sim_uni_screen_state.match_next_level_entry(
+            self.ctx, screen, knn_distance_percent=MoveToNextLevelV3.ENTRY_ICON_KNN)
         if len(type_list) > 0:
             # 如果能识别 则说明离入口有点远 特征匹配失败 往前移动一段距离后重新尝试
             self.ctx.controller.move('w', 0.5)
@@ -243,7 +249,8 @@ class MoveToNextLevelV3(SrOperation):
                     return interact
             return self.round_wait()
         else:
-            type_list = sim_uni_screen_state.match_next_level_entry(self.ctx, screen)
+            type_list = sim_uni_screen_state.match_next_level_entry(
+            self.ctx, screen, knn_distance_percent=MoveToNextLevelV3.ENTRY_ICON_KNN)
             if len(type_list) == 0:  # 当前没有入口 随便旋转看看
                 # 因为前面已经转向了入口 所以就算被遮挡 只要稍微转一点应该就能看到了
                 angle = (25 + 10 * self.node_retry_times) * (1 if self.node_retry_times % 2 == 0 else -1)  # 来回转动视角
