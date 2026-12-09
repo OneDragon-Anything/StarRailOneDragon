@@ -37,11 +37,15 @@ _TEAM_SCREEN: str = '末日幻影-编队'
 _BANNER_SCREEN: str = '末日幻影-首领简报'
 _BOSS_INFO_SCREEN: str = '末日幻影-首领信息'
 _RESULT_SCREEN: str = '末日幻影-节点结算'
+_MEDAL_SCREEN: str = '末日幻影-限时通关勋章'
 _NODE_SCREEN: str = '忘却之庭-节点画面'
 
 #: 首领信息页每个翻页按钮的连点上限:点击后返回的等待不计节点重试预算,
 #: 按钮一直在、点了没反应时会无限点下去,到了上限转失败
 _BOSS_INFO_CLICK_LIMIT: int = 6
+
+#: 勋章页点面板外空白的连点上限:同上,页面一直在(点了没关掉)时到上限转失败
+_MEDAL_CLOSE_CLICK_LIMIT: int = 6
 
 __all__ = [
     'TlAsTeamFillOp',
@@ -76,6 +80,7 @@ class TlApocalypticShadowChallengeOp(SrOperation):
         self.battle_op = TlAsBattleOp(ctx)
         self._boss_info_clicks: dict[str, int] = {
             '按钮-前往编队': 0, '按钮-下一步': 0}  #: 首领信息页各翻页按钮的已点次数(键 = 区域名)
+        self._medal_close_clicks: int = 0  #: 勋章页「区域-面板外空白点击」的已点次数
 
     @operation_node(name='进入编队屏', is_start_node=True, node_max_retry_times=10)
     def _enter_team(self) -> OperationRoundResult:
@@ -214,12 +219,30 @@ class TlApocalypticShadowChallengeOp(SrOperation):
     @node_from(from_name='战斗推进', status=TlAsBattleOp.STATUS_DONE)
     @operation_node(name='返回选关', node_max_retry_times=12)
     def _click_back(self) -> OperationRoundResult:
-        """最终结算点「返回末日幻影」已在战斗推进内点击;本节点处理快速通关
-        奖励弹窗 → 选关屏。
+        """最终结算点「返回末日幻影」已在战斗推进内点击;本节点处理限时通关
+        勋章说明页与快速通关奖励弹窗 → 选关屏。
 
-        3 星通关最高难度时游戏弹「快速通关」补发前置难度奖励(确认 + 一层
-        「点击空白处关闭」提示),两步都处理后到达选关屏。"""
+        星启模式首次通关后,战斗推进点「返回末日幻影」时游戏先弹「限时通关
+        勋章」说明页盖在最终结算页上:认出它就点面板外空白关闭(三步统一写法,
+        到达证据 = 勋章页的识别标志消失,连点上限见 _MEDAL_CLOSE_CLICK_LIMIT),
+        关掉后下层是最终结算页,继续等「返回末日幻影」。3 星通关最高难度时
+        游戏弹「快速通关」补发前置难度奖励(确认 + 一层「点击空白处关闭」
+        提示),两步都处理后到达选关屏。"""
         screen = self.last_screenshot
+        if self.round_by_find_area(
+                screen, _MEDAL_SCREEN, '文本-获得限时通关勋章').is_success:
+            if self._medal_close_clicks >= _MEDAL_CLOSE_CLICK_LIMIT:
+                return self.round_fail(
+                    f'点了 {self._medal_close_clicks} 次 区域-面板外空白点击，'
+                    f'{_MEDAL_SCREEN} 的 文本-获得限时通关勋章 仍在')
+            clicked = self.ctx.controller.click(
+                get_area_center_point(self.ctx, _MEDAL_SCREEN, '区域-面板外空白点击'),
+                press_time=0.15)
+            if not clicked:
+                return self.round_retry('点击勋章页空白失败', wait=1.5)
+            self._medal_close_clicks += 1
+            return self.round_wait(
+                f'关闭限时通关勋章页({self._medal_close_clicks})', wait=2)
         if self.round_by_find_area(screen, _SELECT_SCREEN, '标题-末日幻影行').is_success:
             return self.round_success(TlApocalypticShadowChallengeOp.STATUS_SUCCESS)
         if self.round_by_find_area(

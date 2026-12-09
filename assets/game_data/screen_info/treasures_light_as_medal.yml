@@ -1,0 +1,23 @@
+screen_id: treasures_light_as_medal
+screen_name: 末日幻影-限时通关勋章
+pc_alt: false
+area_list:
+- area_name: 文本-获得限时通关勋章
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 826
+  - 301
+  - 1092
+  - 370
+  text: 获得限时通关勋章
+  lcs_percent: 0.7
+- area_name: 区域-面板外空白点击
+  area_type: none
+  pc_rect:
+  - 220
+  - 950
+  - 440
+  - 1020
+  goto_list:
+  - 末日幻影-节点结算
