@@ -22,6 +22,10 @@ from sr_od.application.treasures_lightward.obs.tl_team_obs import (
     read_character_cells_by_level,
     read_team_nodes,
 )
+from sr_od.application.treasures_lightward.operations.team_list_scroll import (
+    page_sig,
+    return_to_top,
+)
 from sr_od.operations.sr_operation import SrOperation
 
 if TYPE_CHECKING:
@@ -32,6 +36,10 @@ _TEAM_SCREEN: str = '虚构叙事-编队'
 #: 角色列表滚动拖动(向下翻页;与忘却之庭编队屏同款列表)
 _SCROLL_FROM: Point = Point(300, 760)
 _SCROLL_TO: Point = Point(300, 430)
+
+#: 每页原页重读次数上限:识别名跨帧抖动时页签反复算「新页」会空转,封顶后按
+#: 单帧口径继续翻页(到底判定与节点重试上限兜底)
+_PAGE_REREAD_LIMIT: int = 2
 
 
 class TlPfTeamFillOp(SrOperation):
@@ -58,6 +66,9 @@ class TlPfTeamFillOp(SrOperation):
         self._down_stagnation: int = 0    #: 向下翻页停滞计数
         self._seen_sigs: set[str] = set() #: 本次搜索已见页签集合(到底判定:
         #:   底部翻页会在最后两页弹跳,页签交替出现,单比上一页无法累计停滞)
+        self._last_seek_sig: str = ''     #: 上一轮扫描页签名(新页首帧判定,首见页先原页重读)
+        self._page_rereads: int = 0       #: 当前页已重读次数(识别名跨帧抖动时空转封顶)
+        self._empty_reads: int = 0        #: 连续空识别帧计数(展开态异常时封顶,不空转)
         self._need_row_select: bool = True #: 点卡前需先点目标行槽位选中(守卫)
 
     @operation_node(name='清空编队', is_start_node=True, node_max_retry_times=8)
@@ -135,15 +146,10 @@ class TlPfTeamFillOp(SrOperation):
 
         cells = read_character_cells_by_level(self.ctx, image)
 
-        # 回顶 = 固定大幅快拖 3 次,不验证到位(列表天然止于顶部,拖过头无副作用)
+        # 回顶 = 探拖并验证到顶(实机 2026-12-09:固定快拖 3 次没翻到顶,第 1 行的
+        # 目标往下找不到 → 误报「列表到底未找到」),共用忘却之庭/末日幻影的实现
         if self._need_top:
-            for _ in range(3):
-                self.ctx.controller.drag_to(
-                    Point(300, 1000), start=Point(300, 200), duration=0.3)
-            self._need_top = False
-            self._down_stagnation = 0
-            self._seen_sigs = set()
-            return self.round_wait('回列表顶部', wait=2)
+            return self._return_to_top()
 
         # 顶部起逐页向下找目标;点卡后下一轮以落位回验推进(点卡落空自然重试)。
         # 名字匹配:guess.char(置信名)与 candidates[0](候选第一名)都参与。
@@ -158,6 +164,23 @@ class TlPfTeamFillOp(SrOperation):
             return self.round_wait(f'点击 {target}', wait=1)
 
         sig = self._page_sig(cells)
+        if not sig:
+            # 空识别帧(滚动余动/展开动画):重读不翻页,连续多帧为空显式失败
+            self._empty_reads += 1
+            if self._empty_reads >= 4:
+                return self.round_fail('列表连续多帧识别为空(展开态异常?)')
+            return self.round_wait('列表识别未就绪,重读', wait=1)
+        self._empty_reads = 0
+        # 首见页先原页换帧重读再翻(实机 2026-12-09:贴画面上缘的卡单帧读不出,
+        # 同帧同行其余卡读出来了 → 单帧判定后直接翻页把目标页落在身后 → 误报
+        # 「列表到底未找到」);两帧都读不到才翻页。识别名跨帧抖动会反复算新页,
+        # 每页重读到 _PAGE_REREAD_LIMIT 次封顶,按旧单帧口径继续翻页。
+        if sig != self._last_seek_sig and self._page_rereads < _PAGE_REREAD_LIMIT:
+            self._last_seek_sig = sig
+            self._page_rereads += 1
+            log.info('PF填充诊断: 找 %s 行%d 首见页原页重读(页签=%s)',
+                     target, row_no, sig[:80])
+            return self.round_wait('本页重读(边缘卡换帧)', wait=1)
         log.info('PF填充诊断: 找 %s 行%d stagnation=%d 页签=%s',
                  target, row_no, self._down_stagnation, sig[:80])
         # 到底判定用「已见页签集合」+ 弹跳 4 次容错(底部翻页弹跳 + 格子识别名
@@ -169,19 +192,28 @@ class TlPfTeamFillOp(SrOperation):
             self._seen_sigs.add(sig)
         if self._down_stagnation >= 4:
             return self.round_fail(f'列表到底未找到 {target}')
+        self._last_seek_sig = ''
+        self._page_rereads = 0
         # 翻页后等滚动动画完全停止再识别(滚动未停帧脸库识别随机失败)
         self.ctx.controller.drag_to(_SCROLL_TO, start=_SCROLL_FROM, duration=0.6)
         return self.round_wait('向下翻页', wait=3)
 
+    def _return_to_top(self) -> OperationRoundResult:
+        """回顶并验证到位(共用 team_list_scroll.return_to_top)。"""
+        result = return_to_top(self)
+        if not result.at_top:
+            return self.round_fail(f'回列表顶部未验证到位({result.summary()})')
+        self._need_top = False
+        self._down_stagnation = 0
+        self._seen_sigs = set()
+        self._last_seek_sig = ''
+        self._page_rereads = 0
+        return self.round_wait(f'回列表顶部(已验证,{result.summary()})', wait=1)
+
     @staticmethod
     def _page_sig(cells: list[AnchorCell]) -> str:
         """当前页签名(可见格识别名集合,用于翻页/到顶判定)。"""
-        return '|'.join(sorted(
-            filter(None, (
-                c.guess.char or (c.guess.candidates[0][0] if c.guess.candidates else '')
-                for c in cells
-            ))
-        ))
+        return page_sig(cells)
 
     @staticmethod
     def _cell_names(cell: AnchorCell) -> list[str]:

@@ -1,6 +1,7 @@
 """逐光捡金编队屏左栏角色列表的公共回顶与页签名实现。
 
-供忘却之庭(TlFhTeamFillOp)与末日幻影(TlAsTeamFillOp)共用,避免两处各写一份漂移。
+供忘却之庭(TlFhTeamFillOp)、末日幻影/异相仲裁(row_slot_fill 公共件)与
+虚构叙事(TlPfTeamFillOp)共用,避免各写一份漂移。
 """
 from __future__ import annotations
 
