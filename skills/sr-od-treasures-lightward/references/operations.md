@@ -30,7 +30,7 @@ op/工具、参数、成功状态、失败解读与去向。分工:玩法机制�
 
 op `goto_treasures_lightward.GotoTreasuresLightward(mode='<枚举值>')`——任意画面
 出发。枚举值:`forgotten_hall` / `pure_fiction` / `apocalyptic_shadow` /
-`anomaly_arbitration`(异相仲裁未探明,入口点击后显式失败,不能自动打)。
+`anomaly_arbitration`(异相仲裁:无挑战 op,逐步手工路径见 [异相仲裁.md](异相仲裁.md))。
 
 - 终点:忘却之庭 = 选关(混沌回忆视图,紊流更新弹窗已关);虚构叙事 = 选关
   (新期开场页已点「开启故事」);末日幻影 = 选关(新期开场页已点「前往挑战」)。
@@ -205,8 +205,8 @@ op `apocalyptic_shadow.reward_claim.TlRewardClaimOp(mode='apocalyptic_shadow')`�
 
 ## 5. 边界(当前不能做的)
 
-- **异相仲裁**:未探明(无建档/无 op)——如实告知不能自动打;要支持先按
-  先完成画面建档与 op 建模(开发侧工作)再谈自动化。
+- **异相仲裁**:画面已建档(7 屏)、无挑战 op;编队/装配/领奖逐步手工路径见
+  [异相仲裁.md](异相仲裁.md),发起挑战后的战斗与结算未探明。
 - **FH 星启(难度 12,三节点)**:挑战 ops 未适配(显式防御),不能自动打。
 - **PF 星启**:结构未实跑,未验证。
 - **多关循环编排**(连打多个难度/关卡):无 app 级编排,由调用方按 2.1/3.1/4.1
