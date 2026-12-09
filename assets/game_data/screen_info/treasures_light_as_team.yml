@@ -251,3 +251,10 @@ area_list:
   - 252
   text: 难度02
   lcs_percent: 0.85
+- area_name: 区域-角色网格
+  area_type: none
+  pc_rect:
+  - 38
+  - 170
+  - 570
+  - 960
