@@ -70,7 +70,7 @@ involves_screens: [逐光捡金, 忘却之庭-编队, 忘却之庭-节点画面,
 ## op 现状
 
 - **单次挑战 ops 已落地**(按玩法分子包,op_id 尾段 = `forgotten_hall` / `pure_fiction` / `apocalyptic_shadow`,公共导航在包根):
-  FH = `forgotten_hall.challenge`(组合+子 op) / `forgotten_hall.team_fill` / `forgotten_hall.battle`;PF = `pure_fiction.challenge`(组合+子 op);
+  FH = `forgotten_hall.select_stage`(进关) / `forgotten_hall.challenge`(组合+子 op) / `forgotten_hall.team_fill` / `forgotten_hall.battle`;PF = `pure_fiction.challenge`(组合+子 op);
   AS = `apocalyptic_shadow.challenge`(组合+子 op) / `apocalyptic_shadow.reward_claim`(期次奖励,`mode` 指定玩法) /
   `apocalyptic_shadow.battle_exit`(弃赛退出)。
   用法与参数见 SKILL.md 各类型块与 [operations.md](operations.md);多关循环编排(app 级)未迁移,由调用方控制。
