@@ -1,7 +1,7 @@
 """逐光捡金各玩法的期次累计奖励领取:选关屏的奖励入口 → 馈赠弹窗两个页签各领一次 → 关闭返回选关。
 末日幻影的交互模型见 docs/game/screens/末日幻影-祭礼奖励.md:领取形态 = 一键全领,
 点任一「领取」按钮即发放该页签全部可领档位;领取后弹「获得物品」覆盖页,点空白处关闭。
-另外三个玩法的馈赠弹窗与它同位同构,只有页签名不同,按 mode 取一份配置走同一套流程。
+其余玩法的馈赠弹窗与它同位同构,只有页签名不同,按 mode 取一份配置走同一套流程。
 末日幻影选关屏的「奇珍琳琅」袋子入口打开的是兑换商店,与本 op 无关,勿混淆。
 """
 from __future__ import annotations
@@ -59,6 +59,14 @@ _MODE_CONFIGS: dict[str, ClaimModeConfig] = {
         gift_screen='虚构叙事-故事馈赠',
         tab_areas=('tab-故事馈赠', 'tab-虚言馈赠'),
         tab2_evidence=('虚构叙事-故事馈赠', 'tab-虚言馈赠-选中'),
+    ),
+    'anomaly_arbitration': ClaimModeConfig(
+        select_screen='异相仲裁-选关',
+        select_anchors=('标题-异相仲裁行', '按钮-战绩回顾'),
+        entry_area='入口-天秤馈赠',
+        gift_screen='异相仲裁-天秤馈赠',
+        tab_areas=('tab-天秤馈赠', 'tab-衡镜馈赠'),
+        tab2_evidence=('异相仲裁-天秤馈赠', 'tab-衡镜馈赠-选中'),
     ),
 }
 
