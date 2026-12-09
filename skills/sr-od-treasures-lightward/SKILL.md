@@ -9,15 +9,15 @@ description: 要打、自动化、开发或理解逐光捡金系列玩法（忘�
 
 ## 总 checklist（没做完这 5 步不算完成一次逐光捡金任务）
 
-1. ☐ **判类型**：确认目标是四类之一——忘却之庭·混沌回忆 / 虚构叙事 / 末日幻影 / 异相仲裁（挑战 op 的 `mode` 参数对应 `'forgotten_hall'` / `'pure_fiction'` / `'apocalyptic_shadow'`）。异相仲裁的挑战（发起、战斗、结算）无 op，逐步手工走，操作路径见 [references/异相仲裁.md](references/异相仲裁.md)，其余环节的操作单元见 [references/operations.md](references/operations.md) §5。必做。
+1. ☐ **判类型**：确认目标是四类之一——忘却之庭·混沌回忆 / 虚构叙事 / 末日幻影 / 异相仲裁（挑战 op 的 `mode` 参数对应 `'forgotten_hall'` / `'pure_fiction'` / `'apocalyptic_shadow'` / `'anomaly_arbitration'`）。四类都能打；各类型的逐步操作路由见 [references/operations.md](references/operations.md)，异相仲裁的玩法机制与逐图操作另见 [references/异相仲裁.md](references/异相仲裁.md)。必做。
 2. ☐ **收集输入**：① 环境增益（按类型块的读法读当期实值）；② 敌人弱点与等级（编队屏「建议属性」等）；③ 账号练度（mys MCP 直拉：`mys_get_characters` 概况 / `mys_get_roster_detail` 全量；练度判读口径见 `sr-od-game-coach` `references/investment.md`）。判据：三样各有明确值或标「不可得」，不许缺省编造。必做。
 3. ☐ **定阵容**：按 `sr-od-game-coach` 的配队决策工作流选体系与成员，交叉游戏内「通关阵容」推荐。判据：每队给出成员 + 一句核心逻辑。必做。
-4. ☐ **导航并挑战**：按类型块的「操作路径」跑 op（经 MCP `run_operation`，op_id 格式 `sr_od.application.treasures_lightward.operations.<玩法子包>.<模块>.<类名>`，子包 = forgotten_hall / pure_fiction / apocalyptic_shadow，公共导航无子包段）。判据：op 返回挑战成功状态。必做。
+4. ☐ **导航并挑战**：按类型块的「操作路径」跑 op（经 MCP `run_operation`，op_id 格式 `sr_od.application.treasures_lightward.operations.<玩法子包>.<模块>.<类名>`，子包 = forgotten_hall / pure_fiction / apocalyptic_shadow / anomaly_arbitration，公共导航无子包段）。判据：op 返回挑战成功状态。必做。
 5. ☐ **奖励确认**：挑战流程内的奖励弹窗由战斗 op 自动处理；期次累计奖励按类型块的「奖励」节核对入口。判据：奖励领取情况有明确结论。必做。
 
 ## 公共路由（所有类型通用）
 
-- **进副本**：`GotoTreasuresLightward`（`sr_od.application.treasures_lightward.operations.goto_treasures_lightward.GotoTreasuresLightward`，参数 mode = 枚举值字符串）。任意画面出发；已在入口链画面（选关/编队屏等）自动接续，新期开场介绍页与期次更新弹窗自动处理。终点：忘却之庭 = 选关（混沌回忆视图）；虚构叙事 / 末日幻影 = 各自选关。
+- **进副本**：`GotoTreasuresLightward`（`sr_od.application.treasures_lightward.operations.goto_treasures_lightward.GotoTreasuresLightward`，参数 mode = 枚举值字符串）。任意画面出发；已在入口链画面（选关/编队屏等）自动接续，新期开场介绍页与期次更新弹窗自动处理。终点：忘却之庭 = 选关（混沌回忆视图）；虚构叙事 / 末日幻影 / 异相仲裁 = 各自选关（异相仲裁新期先落开场页，自动点「接受试炼」）。
 - **游戏基础信息**（角色/光锥/遗器静态数据）：按 `sr-od-game-coach` 的 MCP 常量查询（`character_lookup` / `cone_lookup` / `relic_lookup`），零 IO 不需登录。
 - **首领原型库**：逐光捡金首领 = 「原型怪 + 当期变形」——固有机制跨期跨模式复现，且不一定写在环境文本里。挑战前查 [references/bosses.md](references/bosses.md) 的机制族谱与原型档，当期只对照变形（弱点/数值/场地特性组合以首领信息画面实读为准）；实证到的新固有机制回填原型库。
 - **账号养成状态**：mys MCP 直拉（`mys_get_characters` 概况 / `mys_get_roster_detail` 全量明细）；练度判读口径见 `sr-od-game-coach` `references/investment.md`。
@@ -158,7 +158,7 @@ description: 要打、自动化、开发或理解逐光捡金系列玩法（忘�
 
 ### 操作路径
 
-逐步路由（导航 → 骑士编队 12 人 → 王棋编队与裁决象限 → 发起挑战 → 领奖）见 [references/异相仲裁.md](references/异相仲裁.md)；当期阵容（有自动战斗证据的阵容和常用阵容，按骑士一、二、三、王棋分关列出）也写在那篇第 3 节。工具现状：导航、骑士编队填人、裁决象限装配、领奖都有操作单元，用法见 [references/operations.md](references/operations.md) §5——导航和领奖实机跑过（领奖的翻页领取那一步没实机验到），骑士编队填人和裁决象限装配没实机单跑过。发起挑战、战斗、结算没有操作单元，按那篇用 MCP `analyze_screen` + `click_game` 逐步手工走：骑士在编队屏点「按钮-确认」后进画面「异相仲裁-骑士挑战」，在那里点「按钮-前往挑战」开打；打输以后的退出画面已建档，走法见那篇第 7 步和第 8 步；打赢的结算页是画面「异相仲裁-战斗胜利」，王棋打赢后的页面没见过。用户要全自动打异相仲裁时如实告知：挑战（发起、战斗、结算）还没有操作单元，只能逐步手工推进。
+逐步路由（导航 → 骑士编队 12 人 → 定稿 → 装裁决象限 → 发起挑战 → 自动打完退出 → 领奖）见 [references/异相仲裁.md](references/异相仲裁.md)；当期阵容（有自动战斗证据的阵容和常用阵容，按骑士一、二、三、王棋分关列出）也写在那篇第 3 节。工具现状：导航、骑士编队填人、裁决象限装配、发起挑战、自动战斗退出、领奖都有操作单元，用法见 [references/operations.md](references/operations.md) §5——导航和领奖实机跑过（领奖的翻页领取那一步没实机验到），骑士编队填人和裁决象限装配没实机单跑过，发起挑战和自动战斗退出**没实机跑过**（代码已实现，离线的用例和画面判定全扫过了）。发起挑战会花挑战次数（每关 3 次），自动战斗不花；打输是挑战结果不是操作出错，打完画面同样退回选关。打赢的结算页是画面「异相仲裁-战斗胜利」，王棋打赢后的页面没见过。用户要全自动打异相仲裁时如实告知：发起挑战和自动战斗是刚实现的操作单元，还没实机跑过。
 
 ## 现状边界
 
