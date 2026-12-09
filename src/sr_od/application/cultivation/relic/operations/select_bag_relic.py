@@ -1,7 +1,9 @@
 """背包-遗器列表 → 按意图(部位+套装)筛选并选中目标件(强化选件导航 op,本 op 不执行强化,后续接 EquipRelicEnhanceOp)。
 前置:背包-遗器(调用方从大世界打开背包并切遗器页签保证);入口画面级判定,不符显式失败。
 main_stat 暂不实现,传入显式失败。
-背包筛选状态跨屏持久:进入时已有「筛选中」角标属历史态,本 op 不清除,与意图叠加时由件名核对失败暴露。
+背包筛选状态跨屏持久:起跑时已有「筛选中」角标属历史态,弹窗勾选前先点「全部清除」清残留
+(目标行已勾选时盲点即反选,不清则本次勾选可能把目标套装反选掉、筛选静默丢失);选卡前以
+「筛选中」角标状态实证筛选生效(有套装意图=在场,无套装意图=离场),未实证不选卡。
 """
 
 from one_dragon.base.geometry.point import Point
@@ -27,7 +29,7 @@ _GRID_COL_GAP: int = 120
 _GRID_ROW_OFFSET: int = 60
 _GRID_ROW_GAP: int = 165
 _GRID_COLS: int = 8
-# 选卡尝试上限(前两行):套装+部位筛选后首行即应命中,预算兜底历史筛选叠加
+# 选卡尝试上限(前两行):筛选实证生效后首行即应命中,预算兜底识别偶发不符
 _MAX_CARD_TRIES: int = 16
 # 弹窗套装列表滚动屏数上限(隧洞 34 套/位面 28 套,每屏约 10 行,预算留余量)
 _SCAN_MAX_DRAGS: int = 8
@@ -40,13 +42,16 @@ _DIALOG_DRAG_DURATION: float = 0.5
 # 滚动生效判定:拖拽后相邻两轮列表行文本签名不变连续达此值 → 判滚动失效
 # (防静默空滚烧尽滚动预算;签名按轮 OCR 现读,滚动生效时首行必换)。
 _STALE_SCROLL_LIMIT: int = 2
+# 筛选链总执行次数上限(含首次;「核对筛选生效」角标实证不符时重走,超限诚实
+# 失败——筛选未实证就选卡,首卡恰同名会假 SELECTED,不许报)。
+_FILTER_MAX_ATTEMPTS: int = 2
 
 
 class SelectBagRelicOp(SrOperation):
     """在背包-遗器按部位(+可选套装)筛选并选中首个匹配件。
     起点:背包-遗器;终点:背包-遗器(目标件已选中)。
-    结果状态:SELECTED(目标件已选中,详情件名与意图一致;无套装意图时以底部强化/重掷按钮出现为选中证据)。
-    失败:入口非背包-遗器 / 套装名不在遗器数据文件 / 套装无该部位件 / 弹窗内扫完未找到套装 / 选卡预算内未取得选中件。
+    结果状态:SELECTED(筛选生效已实证——有套装意图=确认后「筛选中」角标在场,无套装意图=角标离场;且详情件名与意图一致。同名多副本不分穿着者与强化等级,要指定穿着者的那件需人工核对修正)。
+    失败:入口非背包-遗器 / 套装名不在遗器数据文件 / 套装无该部位件 / 弹窗内扫完未找到套装 / 重走筛选链后「筛选中」角标状态仍不符实证口径 / 选卡预算内未取得选中件。
     """
 
     def __init__(self, ctx: SrContext, pos: int,
@@ -78,6 +83,7 @@ class SelectBagRelicOp(SrOperation):
         self._last_rows: tuple[str, ...] | None = None  #: 上一轮列表行文本签名(滚动生效判定)
         self._stale_scrolls: int = 0  #: 拖拽后列表签名不变的连续轮数(达 _STALE_SCROLL_LIMIT 判失效)
         self._card_idx: int = 0  #: 选卡游标(网格行优先展开的格序号,0 基)
+        self._filter_attempts: int = 0  #: 筛选链已执行次数(核对筛选生效消耗,达 _FILTER_MAX_ATTEMPTS 诚实失败)
         SrOperation.__init__(
             self, ctx,
             op_name=gt('背包遗器选件') + f'({self._piece_name or RELIC_POS_CN[pos]})',
@@ -134,14 +140,27 @@ class SelectBagRelicOp(SrOperation):
         self.ctx.controller.click(slot.rect.center)
         return self.round_success(status='POS_SET', wait=1)
 
-    @node_from(from_name='部位筛选')
     @node_from(from_name='部位筛选', status='POS_SET')
+    @operation_node(name='核对历史筛选', node_max_retry_times=6)
+    def check_stale_filter(self) -> OperationRoundResult:
+        """分发:有套装意图直接进筛选链(弹窗「全部清除」统一清历史态,无需预判);
+        无套装意图读「筛选中」角标——在场 = 历史筛选压着列表(选中的首件不是
+        部位全列表首件,契约失真),走清除链;离场 = 列表干净,直达选卡。"""
+        if self.set_name is not None:
+            return self.round_success(status='PANEL_NEEDED')
+        has_stale = self.round_by_find_area(
+            self.last_screenshot, _BAG_SCREEN, '标识-筛选中').is_success
+        if has_stale:
+            return self.round_success(status='STALE_CLEAR_NEEDED')
+        return self.round_success(status='CLEAN_FIRST_CARD')
+
+    @node_from(from_name='核对历史筛选', status='PANEL_NEEDED')
+    @node_from(from_name='核对历史筛选', status='STALE_CLEAR_NEEDED')
+    @node_from(from_name='核对筛选生效', status='FILTER_RETRY')
     @operation_node(name='打开筛选面板', node_max_retry_times=8)
     def open_filter_panel(self) -> OperationRoundResult:
         """点筛选漏斗开面板(纯坐标点击);面板锚出现即成功,重复点击有
-        关面板风险,故先查锚再点。无套装意图时跳过直达选卡。"""
-        if self.set_name is None:
-            return self.round_success(status='NO_FILTER')
+        关面板风险,故先查锚再点。"""
         if self.round_by_find_area(self.last_screenshot,
                                    _FILTER_SCREEN, '标识-筛选方案').is_success:
             return self.round_success(status='PANEL_OPEN')
@@ -162,10 +181,31 @@ class SelectBagRelicOp(SrOperation):
         return self.round_retry('已点击套装选择,等待筛选规则弹窗', wait=1.5)
 
     @node_from(from_name='打开套装弹窗', status='DIALOG_OPEN')
+    @operation_node(name='清除旧筛选', node_max_retry_times=6)
+    def clear_old_filter(self) -> OperationRoundResult:
+        """点弹窗「全部清除」清历史勾选:目标行已勾选时盲点即反选——历史筛选
+        下直接勾选会把目标套装反选掉,确认后筛选静默丢失(实机毛病根因);
+        无勾选态点它无副作用(同组件替换侧 filter_relic_replace 同款防线)。
+        点击无画面转移,生效实证在「核对筛选生效」的角标状态;清除后列表可能
+        滚回顶部,扫描预算与滚动失效计数一并重置。"""
+        clear_result = self.round_by_find_and_click_area(
+            self.last_screenshot, _RULE_SCREEN, '按钮-全部清除',
+            pre_delay=0.3, success_wait=0.5, retry_wait=1,
+        )
+        if not clear_result.is_success:
+            return clear_result
+        self._drags_left = _SCAN_MAX_DRAGS
+        self._last_rows = None
+        self._stale_scrolls = 0
+        next_status = 'CLEARED' if self.set_name is not None else 'CLEARED_NO_SET'
+        return self.round_success(status=next_status, wait=0.5)
+
+    @node_from(from_name='清除旧筛选', status='CLEARED')
     @operation_node(name='切套装类别', node_max_retry_times=6)
     def switch_set_tab(self) -> OperationRoundResult:
-        """位面饰品套装先切「位面饰品」tab(弹窗默认开在隧洞遗器,隧洞套装免切)。
-        tab 选中态无文本差异,切换是否生效由扫描结果验证——扫完未找到即诚实失败。"""
+        """位面饰品套装先切「位面饰品」tab(清除后弹窗必开在隧洞遗器,隧洞套装
+        免切)。tab 选中态无文本差异,切换是否生效由扫描结果验证——扫完未找到
+        即诚实失败。"""
         set_def = self.ctx.relic_service.by_set_name[self.set_name]
         if set_def.kind != 'ornament':
             return self.round_success(status='TAB_OK')
@@ -218,6 +258,7 @@ class SelectBagRelicOp(SrOperation):
         return self.round_retry(f'未找到 {self.set_name},滚动一屏重扫', wait=1)
 
     @node_from(from_name='扫描并勾选套装', status='ROW_CLICKED')
+    @node_from(from_name='清除旧筛选', status='CLEARED_NO_SET')
     @operation_node(name='确认筛选', node_max_retry_times=6)
     def confirm_filter(self) -> OperationRoundResult:
         """点「确认」提交筛选;until = 弹窗标题消失(确认后弹窗与筛选面板同时
@@ -229,8 +270,33 @@ class SelectBagRelicOp(SrOperation):
         )
 
     @node_from(from_name='确认筛选')
-    @node_from(from_name='打开筛选面板', status='NO_FILTER')
-    @node_from(from_name='部位筛选', status='POS_SET')
+    @operation_node(name='核对筛选生效', node_max_retry_times=6)
+    def verify_filter(self) -> OperationRoundResult:
+        """选卡前的筛选实证门:有套装意图要求「筛选中」角标在场(本次筛选真被
+        应用,首卡才是目标套装件),无套装意图要求角标离场(历史筛选已清,首件
+        才是部位全列表首件)。不符重走筛选链(限 _FILTER_MAX_ATTEMPTS 次),仍
+        不符诚实失败——筛选未实证就选卡,首卡恰同名会假 SELECTED(实机毛病,
+        不许报)。通过后复点目标部位行再放行(同部位点击幂等,实机验证过;防
+        「全部清除」联动重置部位行——该联动未实机核实,防御性恢复)。"""
+        expect_badge = self.set_name is not None
+        badge_on = self.round_by_find_area(
+            self.last_screenshot, _BAG_SCREEN, '标识-筛选中').is_success
+        if badge_on != expect_badge:
+            self._filter_attempts += 1
+            if self._filter_attempts >= _FILTER_MAX_ATTEMPTS:
+                return self.round_fail(
+                    '筛选生效实证不符(「筛选中」角标'
+                    + ('未出现' if expect_badge else '未消失')
+                    + f',重走筛选链 {_FILTER_MAX_ATTEMPTS} 次仍如此),'
+                    '为免误选放弃选卡')
+            return self.round_success(status='FILTER_RETRY', wait=1)
+        part_area = self.ctx.screen_loader.get_area(
+            _BAG_SCREEN, f'部位筛选-{RELIC_POS_CN[self.pos]}')
+        self.ctx.controller.click(part_area.rect.center)
+        return self.round_success(status='FILTER_OK', wait=1)
+
+    @node_from(from_name='核对筛选生效', status='FILTER_OK')
+    @node_from(from_name='核对历史筛选', status='CLEAN_FIRST_CARD')
     @node_from(from_name='核对选中件名', status='NEXT_CARD')
     @operation_node(name='选卡', node_max_retry_times=24)
     def select_card(self) -> OperationRoundResult:
