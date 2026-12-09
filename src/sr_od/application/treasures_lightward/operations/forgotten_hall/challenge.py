@@ -65,7 +65,7 @@ class TlForgottenHallChallenge(SrOperation):
     @node_from(from_name='编队选人')
     @operation_node(name='点击最终开始')
     def _click_start(self) -> OperationRoundResult:
-        """点「按钮-最终开始」发起挑战,三步统一写法(details/three-modes-blockers.md §1):
+        """点「按钮-最终开始」发起挑战,三步统一写法(`docs/develop/sr_od/application/treasures_lightward/design.md` §3):
         先验编队屏标题行消失,再查连点上限,最后才点(不传 until)。"""
         if not self.round_by_find_area(
                 self.last_screenshot, _TEAM_SCREEN, '标题-编队行').is_success:

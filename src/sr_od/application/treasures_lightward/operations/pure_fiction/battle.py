@@ -35,8 +35,7 @@ _BATTLE_TIMEOUT_SECONDS: float = 4200
 _QUICK_PASS_CLICK_LIMIT: int = 6
 
 #: 回到选关屏后守候快速通关弹窗的轮数(每轮 wait 1 秒 ≈ 10 秒):实机弹窗在操作单元
-#: 返回成功约 4 秒后才出现(首次三星通关,前置关卡按快速通关补发,见
-#: reports/live-result.md 5.5 第 2 条),给 2 倍余量
+#: 返回成功约 4 秒后才出现(首次三星通关,前置关卡按快速通关补发),给 2 倍余量
 _QUICK_PASS_WATCH_ROUNDS: int = 10
 
 

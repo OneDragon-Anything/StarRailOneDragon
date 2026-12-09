@@ -1,7 +1,7 @@
 """异相仲裁发起挑战:入口分发 → 切到目标骑士 → 点「前往挑战」,三个节点三条边。
 起点 = 骑士是异相仲裁-骑士挑战屏、王棋是异相仲裁-王棋编队屏;终点 = 异相仲裁-骑士简报。
 「前往挑战」每一下都可能消耗一次挑战次数(每关共 3 次),点前的切骑士与判定零消耗;
-设计见 details/anomaly-arbitration-flow.md §3。"""
+设计见 `docs/develop/sr_od/application/treasures_lightward/design.md` §10.3。"""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar

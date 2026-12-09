@@ -509,10 +509,11 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
             - ``success``：``data`` 为角色明细数组（传 names 时只含点中的角色，
               未点中的不出现），每项为轻口径十字段
               （id/name/level/rarity/rank/element/element_cn/base_type/
-              base_type_cn/equip）加五组明细：relics（遗器六件套，每件含
+              base_type_cn/equip）加六组明细：relics（遗器六件套，每件含
               主/副词条 name_cn/value/times）、ornaments（位面饰品，与
               遗器同构）、ranks（星魂全量含解锁状态）、skills（行迹类型
-              与分段文案）、properties（属性面板 base/add/final 字符串值）；
+              与分段文案）、properties（属性面板 base/add/final 字符串值）、
+              set_effects（已激活套装效果聚合，无任何激活档为空列表）；
             - ``verification_required``：登录验证等待中，``data.url`` 为本机
               验证页地址（本次调用未发起数据请求）；
             - ``session_expired``：会话已过期，仅打标记提醒重新登录（mys_login），

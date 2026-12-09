@@ -2,7 +2,7 @@
 胜利页退出 / 从失败页退回选关,另有超时收尾;七个节点十条边。
 起点 = 骑士简报、两个节点画面、战斗中、胜利页、失败页任一屏(接续用);
 终点 = 异相仲裁-选关。全程只用自动战斗,进战斗以后不按任何键、不点战斗里的按钮,
-「再次挑战」「重新挑战」「继续挑战」一律不点;设计见 details/anomaly-arbitration-flow.md §4。"""
+「再次挑战」「重新挑战」「继续挑战」一律不点;设计见 `docs/develop/sr_od/application/treasures_lightward/design.md` §10.4。"""
 from __future__ import annotations
 
 import re

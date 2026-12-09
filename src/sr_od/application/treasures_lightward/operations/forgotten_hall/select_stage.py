@@ -1,6 +1,6 @@
 """忘却之庭(混沌回忆)进关:选关屏先把水晶带拖到最右头,认出是哪一种布局,再按该布局
 点目标关卡的水晶进编队屏。水晶带停位随账号进度变、拖到最右头的停位又分两种布局
-(第 11 关是否通关),布局画面档与判定锚的依据见 details/three-modes-blockers.md §2.4。
+(第 11 关是否通关),布局画面档与判定锚的依据见 `docs/develop/sr_od/application/treasures_lightward/design.md` §6.1。
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ _BAND_AREA: str = '区域-水晶带'
 _CRYSTAL_AREA_FMT: str = '水晶-关卡{}'
 
 #: 布局画面清单(只读,顺序固定):每种「拖到最右头」的停位布局一个画面档。
-#: 「逐光捡金-末关未解锁」实机量了矩形、点过水晶以后才加进来(§7.3);
+#: 「逐光捡金-末关未解锁」实机量了矩形、点过水晶以后才加进来;
 #: 加进来以前遇到那种布局在「认布局」零点击失败。
 _LAYOUT_SCREENS: tuple[str, ...] = ('逐光捡金-通关后',)
 
@@ -56,7 +56,7 @@ class TlFhEnterStage(SrOperation):
 
     #: 拖水晶带到最右头的次数:任务 1.6 实测从最左头到最右头 6 次,加 1 容一次没被受理的拖拽
     DRAG_TO_END_TIMES: ClassVar[int] = 7
-    #: 带到达验证的点击连点上限(三步统一写法,见 details/three-modes-blockers.md §1)
+    #: 带到达验证的点击连点上限(三步统一写法,见 `docs/develop/sr_od/application/treasures_lightward/design.md` §3)
     _CRYSTAL_CLICK_LIMIT: ClassVar[int] = 6
     #: 「认布局」看满几张都没认出才失败:张数节点自己数,
     #: 不靠节点重试上限(到上限时框架带不出这里的失败文案)

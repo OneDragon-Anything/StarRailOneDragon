@@ -32,7 +32,7 @@ _AA_TEAM_SCREEN: str = '异相仲裁-编队'
 #: 节点重试预算,页签切不过去时到上限转失败
 _TAB_CLICK_LIMIT: int = 6
 
-#: 骑士编队屏的行槽位填人配置(设计 details/anomaly-arbitration.md §5.1 取值表)。
+#: 骑士编队屏的行槽位填人配置(设计见 `docs/develop/sr_od/application/treasures_lightward/design.md` §9)。
 #: fmt 含 {slot}:点该行第一个空槽(「点有人的槽 = 移出队伍」,实机证实;
 #: 四槽独立建档)。这一屏的选人列表恒可见,「展开选人列表」守卫在实机上
 #: 不会触发,保留为通用防线。

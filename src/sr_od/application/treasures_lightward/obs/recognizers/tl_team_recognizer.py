@@ -38,7 +38,7 @@ class TlTeamRecognizer(ScreenRecognizer):
                  'sr-od-treasures-lightward references/gameplay.md「关卡结构术语」:编队屏一行 = '
                  '关卡的一段战斗(节点,游戏内行标签/节点结算页显式「节点N」);波(第N波)是节点内'
                  '一场战斗的敌人批次,两者不同层级。weaknesses=该节点敌人弱点属性名list(左右序;'
-                 '元素图标模板匹配主判+色相仲裁,解不出的图标不进列表);members=该节点当前编队'
+                 '元素图标按色相分道找连通块定元素,物理走白色道);members=该节点当前编队'
                  '(4 元素按槽位序,MemberGuess 同老字段语义;槽位 area 未建档的行=[]);'
                  'nodes=[] = 锚未读到(降级)',
         'character_grid': '角色列表 tab:可见网格 list[GridCell](元素 {row,col,guess};row/col 0 基,'

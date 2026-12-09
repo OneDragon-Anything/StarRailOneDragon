@@ -4,7 +4,7 @@
 卡上出现「队伍N」标记;点有人的槽位会把那个人移出队伍。
 算法出处 = operations/apocalyptic_shadow/team_fill.py(抽取前原实现,五条刻画
 测试随抽取搬进 test_row_slot_fill.py 当回归闸,断言不改)。
-宿主与取值配置:末日幻星星启(TlAsTeamFillOp) / 异相仲裁骑士编队屏(TlAaFillKnightTeams)。
+宿主与取值配置:末日幻影星启(TlAsTeamFillOp) / 异相仲裁骑士编队屏(TlAaFillKnightTeams)。
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ _SCROLL_DURATION: float = 0.5
 
 @dataclass(frozen=True)
 class RowSlotFillSpec:
-    """一张行槽位编队屏的取值配置(设计 details/anomaly-arbitration.md §5.1)。
+    """一张行槽位编队屏的取值配置(设计见 `docs/develop/sr_od/application/treasures_lightward/design.md` §9)。
     两个宿主的差别只在五个取值,算法共用。"""
 
     screen_name: str

@@ -23,9 +23,9 @@
 关卡序号术语统一「难度」(FH 难度 1-12 / PF·AS 难度 01-04;游戏内 FH 显示「第N关」,
 定案见 skill sr-od-treasures-lightward references/gameplay.md「关卡结构术语」)。
 
-⚠️ 适用范围:识别标定(槽位坐标/建议属性/预设卡/阈值)全部基于**混沌回忆**的编队屏
-实机帧;逐光捡金其余玩法(虚构叙事/末日幻影)的编队屏布局若不同,需另行建档识别,
-不可直接复用本模块的常量与 area(人类老莫明确:其他类型的填充可能不一样)。
+适用范围:各玩法的编队屏(忘却之庭/虚构叙事/末日幻影)共用本模块,识别经 ``screen_name``
+参数走各屏独立建档的 area(上文「坐标/锚差异」一条);阈值标定基于忘却之庭编队屏实机帧,
+各屏共用同一套。
 
 消费面:
 - per-screen recognizer(``recognizers/tl_team_recognizer.py``):analyze_screen 精准命中

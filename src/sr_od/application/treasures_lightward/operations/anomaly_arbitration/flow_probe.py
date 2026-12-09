@@ -2,7 +2,7 @@
 
 战斗证据 = 「异相仲裁-战斗中」右上角「消耗轮次」「棋局进度」两个标签至少一个
 文字识别读得到,说明这一帧还在战斗里;技能动画放的时候整个界面被盖住,两个都
-读不到(details/anomaly-arbitration-flow.md §0、§4.4)。所以单帧读不到不下结论:
+读不到(设计见 `docs/develop/sr_od/application/treasures_lightward/design.md` §10.4)。所以单帧读不到不下结论:
 入口分发和超时收尾都连看三张(每张先认画面、再读战斗证据,间隔约 3 秒),
 有一张读到就算在战斗里。
 """
@@ -26,7 +26,7 @@ BATTLE_SCREEN: str = '异相仲裁-战斗中'
 _EVIDENCE_AREA_NAMES: tuple[str, str] = ('文本-消耗轮次标签', '文本-棋局进度')
 
 #: 连看三张之间各等约 3 秒:三张总时长不到 10 秒,而一次技能动画成串但每串都短,
-#: 不会连占三张(details/anomaly-arbitration-flow.md §4.4)
+#: 不会连占三张
 _PROBE_INTERVAL_SECONDS: float = 3
 
 

@@ -30,7 +30,7 @@ class TlAaEquipQuadrant(SrOperation):
     :param buff_slot: 增益序号,从上往下数,取 1 到 3;增益名称随期变,只能按位置选
     """
 
-    #: 带到达验证的点击连点上限(三步统一写法,details/three-modes-blockers.md §1)
+    #: 带到达验证的点击连点上限(三步统一写法,`docs/develop/sr_od/application/treasures_lightward/design.md` §3)
     _CLICK_LIMIT: ClassVar[int] = 6
 
     def __init__(self, ctx: SrContext, buff_slot: int = 1):
