@@ -14626,19 +14626,23 @@
     text: 角色列表
     lcs_percent: 0.5
   - area_name: 徽章-难度03
-    area_type: none
+    area_type: text
     pc_rect:
     - 255
-    - 213
+    - 195
     - 445
     - 252
+    text: 难度03
+    lcs_percent: 0.85
   - area_name: 徽章-难度04
-    area_type: none
+    area_type: text
     pc_rect:
     - 255
-    - 213
+    - 195
     - 445
     - 252
+    text: 难度04
+    lcs_percent: 0.85
   - area_name: 按钮-公理圆圈1
     area_type: none
     pc_rect:
@@ -14722,6 +14726,24 @@
     - 955
     - 1627
     - 1015
+  - area_name: 徽章-难度01
+    area_type: text
+    pc_rect:
+    - 255
+    - 195
+    - 445
+    - 252
+    text: 难度01
+    lcs_percent: 0.85
+  - area_name: 徽章-难度02
+    area_type: text
+    pc_rect:
+    - 255
+    - 195
+    - 445
+    - 252
+    text: 难度02
+    lcs_percent: 0.85
 - screen_id: treasures_light_battle_exit_confirm
   screen_name: 逐光捡金-战斗退出确认弹窗
   pc_alt: false
