@@ -134,7 +134,7 @@ expected_character='角色名', allow_take_over=False)`(expected_character 可�
 |---|---|
 | 到背包-遗器页 | 手工走(MCP `analyze_screen` 认画面 + `click_game` 点,坐标用 MCP `get_screen_detail(画面名)` 查):大世界右上背包图标(area「右上图标-背包」,大世界锁光标,点击带 Alt)打开背包——背包停在上一次的页签,不一定是遗器页;点顶部页签「TAB-遗器」切到遗器页(画面「背包-遗器」) |
 | 选件导航 | op `sr_od.application.cultivation.relic.operations.select_bag_relic.SelectBagRelicOp(pos=部位号, set_name='套装名')`(1头 2手 3躯干 4脚 5位面球 6连结绳)——部位筛选 + 套装筛选(走筛选面板与筛选规则弹窗,按常量表套装类别自动切 tab),选中筛选结果里的第一件(选件的同名多件限制见表后说明),终点 = 背包-遗器且目标件选中;`set_name` 可省(不筛套装直接选首件);`main_stat` 参数暂未实现(主属性选择弹窗未实机摸底,传入显式失败) |
-| 执行强化 | op `sr_od.application.cultivation.relic.operations.equip_relic_enhance.EquipRelicEnhanceOp(auto_insert='max', target_level=None)`——进强化页、读强化前词条基线、自动置入材料、执行、关结果横幅,收尾核验(终态等级达标、回到背包-遗器、目标件仍选中)通过才报成功,终点回背包-遗器。这个操作单元修过一次「强化成功却报失败」的毛病(2026-12-09),修好以后没实机验过 |
+| 执行强化 | op `sr_od.application.cultivation.relic.operations.equip_relic_enhance.EquipRelicEnhanceOp(auto_insert='max', target_level=None)`——进强化页、读强化前词条基线、自动置入材料、执行、关结果横幅,收尾核验(终态等级达标、回到背包-遗器、目标件仍选中)通过才报成功,终点回背包-遗器。收尾核验口径是 2026-12-09 改的,修好以后没实机验过 |
 
 选件的限制(代码现状,实机对过):`SelectBagRelicOp` 只按「部位+套装」筛选,选中筛选结果里的
 **第一件**——同名多件时它不看是谁穿着、也不看强化等级,选中的可能不是目标角色穿的那件
@@ -184,9 +184,11 @@ relic_salvage(遗器分解)应用负责批量分解;强化页材料不足时先�
 4. 要先换装就手工点底部「替换」,底部按钮变成「卸下」「强化」就是穿上生效。
 5. 就在这个列表点底部「强化」进强化页(同一个强化界面):「自动置入」→「强化」→
    关「等级提升」结果横幅 → 关闭回替换列表 → 右上返回箭头回角色遗器页,全程手工点。
-   `EquipRelicEnhanceOp` 的入口判定要求在背包-遗器(代码现状);从替换列表进去的
-   强化页它能不能接上没实机验过,这条路全程手工点。识别提醒:强化页刚打开的那一帧
-   画面识别不精准,「自动置入」以后才精准命中画面「遗器强化」,画面判断以置入后的帧为准。
+   「遗器强化」是锁光标画面,这一页的手工点击带 Alt(MCP `click_game` 传 `pc_alt=True`;
+   前面替换列表上的各步不用带)。`EquipRelicEnhanceOp` 的入口判定要求在背包-遗器(代码现状);
+   从替换列表进去的强化页它能不能接上没实机验过,这条路全程手工点。识别提醒:强化页
+   刚打开的那一帧画面识别不精准,「自动置入」以后才精准命中画面「遗器强化」,画面判断
+   以置入后的帧为准。
 
 ## 5. 与光锥养成的机制差异(防串用)
 
