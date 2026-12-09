@@ -5,6 +5,9 @@
 """
 
 import re
+import time
+
+from cv2.typing import MatLike
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
@@ -20,6 +23,10 @@ _RESULT_SCREEN: str = '遗器强化结果'
 
 # 强化执行动画+结果横幅的稳定等待(等级提升横幅含词条对比动画)
 _ENHANCE_SETTLE_SEC: float = 4.0
+# 强化后等级连读的重试间隔(结果动画期内单次 OCR 可能读空)
+_LEVEL_RETRY_SEC: float = 0.8
+# 满级等级(收尾核验的 MAX_LEVEL 等级闸门)
+_MAX_LEVEL: int = 15
 # 等级读数的「+N」解析(N 1-15)
 _LEVEL_RE = re.compile(r'\+\s*(\d{1,2})')
 
@@ -28,6 +35,11 @@ class EquipRelicEnhanceOp(SrOperation):
     """把背包中已选中的遗器强化到满级/目标等级。
     起点:背包-遗器(目标件已选中);终点:背包-遗器(强化完成)。
     副作用:消耗遗器经验材料与信用点。
+
+    成功口径(三样齐才成功,由收尾核验把关):终态等级达标(满级 15 或
+    target_level,且强化后等级读数可读、不低于强化前)→ 关闭点击已发出
+    → 回到背包-遗器且目标件仍选中(底部强化/重掷按钮)。任一不满足即
+    失败,失败文案带真因。
 
     结果状态:MAX_LEVEL(强化至满级)/ REACHED_TARGET(达 target_level 停) /
     ALREADY_MAX(起点已是满级件)。
@@ -52,8 +64,10 @@ class EquipRelicEnhanceOp(SrOperation):
             raise ValueError(f'target_level {target_level} 超出 1-15')
         self.auto_insert: str = auto_insert
         self.target_level: int | None = target_level
-        self._enhanced_to: int | None = None  #: 强化执行后的等级读数(报告用)
+        self._enhanced_to: int | None = None  #: 强化执行后的等级读数(报告与收尾核验用)
         self._stat_baseline: list[str] | None = None  #: 强化前词条行基线(变化对比用)
+        self._level_before: int | None = None  #: 强化前等级读数(与 _enhanced_to 比,验证确有提升)
+        self._finish_status: str | None = None  #: 收尾挂起状态(MAX_LEVEL/REACHED_TARGET);判定命中时写入、回背包重入轮核验后清账
         SrOperation.__init__(
             self, ctx,
             op_name=gt('遗器强化')
@@ -73,6 +87,16 @@ class EquipRelicEnhanceOp(SrOperation):
                 level = int(m.group(1))
                 if 0 <= level <= 15:
                     return level
+        return None
+
+    def _read_level_with_retry(self) -> int | None:
+        """强化后等级读数:结果动画期内单次 OCR 可能读空,连读 3 次。"""
+        for i in range(3):
+            level = self._read_level()
+            if level is not None:
+                return level
+            if i < 2:
+                time.sleep(_LEVEL_RETRY_SEC)
         return None
 
     def _read_stat_lines(self) -> list[str]:
@@ -133,9 +157,14 @@ class EquipRelicEnhanceOp(SrOperation):
     @node_from(from_name='打开强化页')
     @operation_node(name='强化循环', node_max_retry_times=16)
     def enhance_loop(self) -> OperationRoundResult:
-        """flat loop:结果横幅 → 满级/达标判定 → 置入+强化执行(每轮分类见方法体内
-        ①-③ 编号注释)。max 档自动置入一次填满,循环通常 1-2 轮;轮次预算兜底异常。"""
+        """flat loop:收尾核验 → 结果横幅 → 满级/达标判定 → 置入+强化执行
+        (每轮分类见方法体内 ⓪-③ 编号注释)。max 档自动置入一次填满,循环
+        通常 1-2 轮;轮次预算兜底异常。"""
         screen = self.last_screenshot
+
+        # ⓪ 收尾核验:关闭点击已发出(WAIT 重入轮),回背包后在这里核验成败
+        if self._finish_status is not None:
+            return self._verify_finish(screen)
 
         # ① 结果横幅:点空白处关闭 → 回强化页
         if self.round_by_find_area(screen, _RESULT_SCREEN, '标题-等级提升').is_success:
@@ -151,26 +180,15 @@ class EquipRelicEnhanceOp(SrOperation):
                 return self.round_retry('结果横幅已关,重入循环', wait=1)
             return result
 
-        # ② 满级判定:底部按钮位变灰字提示 → 读等级+词条变化,关页收尾
+        # ② 满级判定:底部按钮位变灰字提示 → 关页收尾(成败由 ⓪ 核验)
         if self.round_by_find_area(screen, _ENHANCE_SCREEN, '读区-满级提示').is_success:
-            self._log_stat_report('MAX_LEVEL')
-            return self.round_by_find_and_click_area(
-                screen, _ENHANCE_SCREEN, '按钮-关闭',
-                until_find_all=[(_BAG_RELIC_SCREEN, '二级标题-遗器')],
-                pre_delay=0.5, success_wait=1.5, retry_wait=2,
-            )
+            return self._start_finish(screen, 'MAX_LEVEL')
 
         # ②b target 达标判定(满级判定后、置入执行前——每轮裸页态检查)
         if self.target_level is not None:
             level = self._read_level()
             if level is not None and level >= self.target_level:
-                self._enhanced_to = level
-                self._log_stat_report('REACHED_TARGET')
-                return self.round_by_find_and_click_area(
-                    self.last_screenshot, _ENHANCE_SCREEN, '按钮-关闭',
-                    until_find_all=[(_BAG_RELIC_SCREEN, '二级标题-遗器')],
-                    pre_delay=0.5, success_wait=1.5, retry_wait=2,
-                )
+                return self._start_finish(screen, 'REACHED_TARGET', level=level)
 
         # ③ 强化页裸露:置入 → 执行
         if not self.round_by_find_area(screen, _ENHANCE_SCREEN, '标识-规则说明').is_success:
@@ -184,7 +202,9 @@ class EquipRelicEnhanceOp(SrOperation):
 
         if self._stat_baseline is None:
             self._stat_baseline = self._read_stat_lines()
-            log.info('遗器强化: 词条基线 %s 行', len(self._stat_baseline))
+            self._level_before = self._read_level()
+            log.info('遗器强化: 词条基线 %s 行(等级 +%s)',
+                     len(self._stat_baseline), self._level_before)
 
         result = self.round_by_find_and_click_area(
             screen, _ENHANCE_SCREEN, '按钮-自动置入',
@@ -200,13 +220,62 @@ class EquipRelicEnhanceOp(SrOperation):
             pre_delay=0.3, success_wait=_ENHANCE_SETTLE_SEC, retry_wait=2.5,
         )
 
+    def _start_finish(self, screen: MatLike, status: str,
+                      level: int | None = None) -> OperationRoundResult:
+        """终态判定命中:读强化后等级(读不到不算成功,见 ⓪ 核验)+ 词条日志,
+        点关闭回背包。点击轮返回 WAIT,重入轮由 ⓪ 收尾核验给出成败——
+        本分支不得直接返回点击结果:WAIT 重入会重跑本节点分类,背包帧上
+        会误落 ③「不在强化页」(实机 2026-12-09 强化成功却报失败的根因)。"""
+        if level is None:
+            level = self._read_level_with_retry()
+        self._enhanced_to = level
+        self._log_stat_report(status)
+        self._finish_status = status
+        return self.round_by_find_and_click_area(
+            screen, _ENHANCE_SCREEN, '按钮-关闭',
+            until_find_all=[(_BAG_RELIC_SCREEN, '二级标题-遗器')],
+            pre_delay=0.5, success_wait=1.5, retry_wait=2,
+        )
+
+    def _verify_finish(self, screen: MatLike) -> OperationRoundResult:
+        """收尾核验(点击轮 WAIT 后的重入轮;成功三闸门,任一不满足即失败且
+        文案带真因):①终态等级达标(读数可读、满级=15 / 达标≥target、且
+        不低于强化前);②回到背包-遗器;③目标件仍选中(底部强化/重掷按钮)。
+        等级闸门不依赖画面,直接判失败;画面闸门遇过渡帧会 round_retry 等稳
+        (节点重试预算兜底),耗尽即以最后一条真因失败。"""
+        status = self._finish_status
+        if self._enhanced_to is None:
+            return self.round_fail(f'{status} 判定后读不到强化后等级'
+                                   f'(读区-等级经验无 +N 读数),不确认强化生效')
+        if status == 'MAX_LEVEL' and self._enhanced_to != _MAX_LEVEL:
+            return self.round_fail(f'满级提示命中但等级读数 +{self._enhanced_to}'
+                                   f' 非 +{_MAX_LEVEL},不确认强化到满级')
+        if status == 'REACHED_TARGET':
+            if self.target_level is None or self._enhanced_to < self.target_level:
+                return self.round_fail(f'达标判定但等级读数 +{self._enhanced_to}'
+                                       f' 未达目标 +{self.target_level}')
+        if self._level_before is not None and self._enhanced_to <= self._level_before:
+            return self.round_fail(f'强化前后等级未提升'
+                                   f'(+{self._level_before} → +{self._enhanced_to})')
+        if not self.round_by_find_area(screen, _BAG_RELIC_SCREEN, '二级标题-遗器').is_success:
+            if self.round_by_find_area(screen, _RESULT_SCREEN, '标题-等级提升').is_success:
+                return self.round_retry('收尾点击未生效:结果横幅未关闭,未回到背包-遗器', wait=1)
+            if (self.round_by_find_area(screen, _ENHANCE_SCREEN, '标题-遗器详情').is_success
+                    or self.round_by_find_area(screen, _ENHANCE_SCREEN, '标识-规则说明').is_success):
+                return self.round_retry('收尾点击未生效:仍在强化页,未回到背包-遗器', wait=1)
+            return self.round_retry('收尾后画面未知:未回到背包-遗器', wait=1)
+        if not (self.round_by_find_area(screen, _BAG_RELIC_SCREEN, '按钮-强化').is_success
+                or self.round_by_find_area(screen, _BAG_RELIC_SCREEN, '按钮-重掷').is_success):
+            return self.round_retry('已回背包-遗器但目标件未选中(底部无强化/重掷按钮)', wait=1)
+        return self.round_success(status=status)
+
     def _log_stat_report(self, status: str) -> None:
-        """收尾日志:终态等级 + 词条行对比基线(变化行 = 可读的强化效果证据)。"""
-        self._enhanced_to = self._read_level()
+        """收尾日志:终态等级 + 词条行对比基线(变化行 = 可读的强化效果证据)。
+        终态等级用 _enhanced_to(收尾判定时已连读),此处不再重读。"""
         final_stats = self._read_stat_lines()
         changed = [line for line in final_stats
                    if self._stat_baseline is None or line not in self._stat_baseline]
-        log.info('遗器强化: %s(等级 %s),词条基线 %s 行 → 终态 %s 行,变化行 %s',
+        log.info('遗器强化: %s(等级 +%s),词条基线 %s 行 → 终态 %s 行,变化行 %s',
                  status, self._enhanced_to,
                  len(self._stat_baseline) if self._stat_baseline is not None else '?',
                  len(final_stats), changed)
