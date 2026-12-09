@@ -79,6 +79,8 @@ _LEAVE_TABLE: dict[str, tuple[str, str]] = {
     _SELECT_SCREEN: ('按钮-关闭X', '大世界 的 角色图标'),
     _TEAM_SCREEN: ('按钮-返回箭头', '逐光捡金 的 FH_TITLE 命中且 忘却之庭-编队 的 标题-编队行 消失'),
     '末日幻影-选关': ('按钮-关闭X', '大世界 的 角色图标'),
+    '异相仲裁-编队': ('按钮-返回箭头', '异相仲裁-选关 的 标题-异相仲裁行 和 按钮-战绩回顾'),
+    '异相仲裁-选关': ('按钮-关闭X', '大世界 的 角色图标'),
 }
 
 # 带到达验证的点击,同一处最多点这么多次:点击后返回的等待不计节点重试预算,
@@ -96,9 +98,7 @@ class GotoTreasuresLightward(SrOperation):
     - 'forgotten_hall'(忘却之庭):终点=忘却之庭选关界面·混沌回忆视图·无弹窗(紊流更新弹窗自动关闭)。
     - 'pure_fiction'(虚构叙事):终点=虚构叙事选关画面(PF_TITLE;新期「开启故事」自动点击,分支待实测)。
     - 'apocalyptic_shadow'(末日幻影):终点=末日幻影选关画面(新期先落开场介绍页,自动点前往挑战)。
-    - 'anomaly_arbitration'(异相仲裁):终点=异相仲裁选关画面。选关画面已建档,导航分支还没做完:
-      从分类页点「前往挑战」后显式失败;起点已经在异相仲裁的选关页或开场页时不点击,
-      直接返回成功、返回状态 AT_AA_ENTRY(开场页的「接受试炼」还不会自动点)。
+    - 'anomaly_arbitration'(异相仲裁):终点=异相仲裁选关画面(新期先落开场介绍页,自动点接受试炼)。
 
     :param ctx: 上下文
     :param mode: 目标玩法,传上面列的四个字符串之一(枚举 TLMode 的值),如 'forgotten_hall';
@@ -478,12 +478,35 @@ class GotoTreasuresLightward(SrOperation):
     @node_from(from_name='分类页选目标', status='ENTER_ANOMALY_ARBITRATION')
     @operation_node(name='异相仲裁进入', node_max_retry_times=4)
     def aa_enter(self) -> OperationRoundResult:
-        """异相仲裁目标画面未建档(登记成待办):点击前往挑战后显式失败,到达验证待建档后补。"""
+        """点分类页右侧的「前往挑战」:本期开场页接受过以后不再出,实机两跑均直接落选关页,
+        到达分流(开场页或选关页)由 收尾节点 按双锚收口,本节点只负责把点击送出去。"""
         screen = self.last_screenshot
         result = self.round_by_find_and_click_area(
             screen, _CATEGORY_SCREEN, '按钮-前往挑战-异相仲裁',
             pre_delay=0.5, retry_wait=2,
         )
         if result.is_success:
-            return self.round_fail('异相仲裁目标画面未建档,到达验证待建档后补')
+            return self.round_success(wait=2.5)
         return result
+
+    @node_from(from_name='异相仲裁进入')
+    @node_from(from_name='识别当前画面', status='AT_AA_ENTRY')
+    @node_from(from_name='逐光捡金内退出一步', status='AT_AA_ENTRY')
+    @operation_node(name='异相仲裁收尾', node_max_retry_times=12)
+    def aa_settle(self) -> OperationRoundResult:
+        """到达验证:开场介绍页(点接受试炼)→ 选关(标题+战绩回顾双锚)。
+        开场页判定双锚(标题+接受试炼):开场页与选关页左上都有「异相仲裁」标题、位置接近,
+        单标题锚在选关帧也命中 → 会把选关误判成开场页无限点空按钮。"""
+        screen = self.last_screenshot
+        if (self.round_by_find_area(screen, '异相仲裁-开场', '标题-异相仲裁行').is_success
+                and self.round_by_find_area(screen, '异相仲裁-开场', '按钮-接受试炼').is_success):
+            result = self.round_by_find_and_click_area(
+                screen, '异相仲裁-开场', '按钮-接受试炼',
+                pre_delay=0.3, success_wait=0, retry_wait=2.5)
+            if not result.is_success:
+                return result
+            return self.round_retry('异相仲裁-开场页点接受试炼', wait=2.5)
+        if (self.round_by_find_area(screen, '异相仲裁-选关', '标题-异相仲裁行').is_success
+                and self.round_by_find_area(screen, '异相仲裁-选关', '按钮-战绩回顾').is_success):
+            return self.round_success()
+        return self.round_retry('异相仲裁-等待画面', wait=1.5)
