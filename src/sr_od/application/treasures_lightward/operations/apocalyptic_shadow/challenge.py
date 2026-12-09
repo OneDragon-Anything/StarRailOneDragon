@@ -126,12 +126,16 @@ class TlApocalypticShadowChallengeOp(SrOperation):
     @node_from(from_name='进入编队屏', status='BOSS_INFO')
     @operation_node(name='首领信息翻页', node_max_retry_times=8)
     def _turn_boss_info(self) -> OperationRoundResult:
-        """翻首领信息页到编队屏。每轮开头先认编队屏,这是本节点唯一的成功出口;
+        """翻首领信息页到编队屏:先认编队屏(唯一的成功出口),再认出首领信息页才找按钮点;
         两个翻页按钮各数各的(星启两页「下一步」共用一个计数),点完一律留在本节点。"""
         screen = self.last_screenshot
         if self.check_and_update_current_screen(
                 screen, screen_name_list=[_TEAM_SCREEN]) == _TEAM_SCREEN:
             return self.round_success(wait=2)
+        # 编队屏右下的「前往挑战」落在「按钮-前往编队」的矩形里,不先认出首领信息页会误点
+        if self.check_and_update_current_screen(
+                screen, screen_name_list=[_BOSS_INFO_SCREEN]) != _BOSS_INFO_SCREEN:
+            return self.round_retry('没认出末日幻影-首领信息，不点翻页按钮', wait=1.5)
         for area_name in ('按钮-前往编队', '按钮-下一步'):
             if self.round_by_find_area(screen, _BOSS_INFO_SCREEN, area_name).is_success:
                 return self._click_boss_info_button(screen, area_name)

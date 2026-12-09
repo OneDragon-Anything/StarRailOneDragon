@@ -29,6 +29,6 @@ area_list:
   - 1800
   - 1012
   text: 前往编队
-  lcs_percent: 0.5
+  lcs_percent: 0.7
   goto_list:
   - 末日幻影-编队
