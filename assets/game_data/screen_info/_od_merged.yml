@@ -14161,24 +14161,6 @@
     - 920
     - 1030
     - 1000
-  - area_name: 水晶-关卡10
-    area_type: none
-    pc_rect:
-    - 258
-    - 350
-    - 534
-    - 760
-    goto_list:
-    - 忘却之庭-编队
-  - area_name: 水晶-关卡11
-    area_type: none
-    pc_rect:
-    - 672
-    - 322
-    - 862
-    - 652
-    goto_list:
-    - 忘却之庭-编队
   - area_name: 区域-水晶带
     area_type: none
     pc_rect:
@@ -15181,6 +15163,17 @@
     - 46
     - 1888
     - 92
+  - area_name: 按钮-通关阵容
+    area_type: text
+    pc_rect:
+    - 1615
+    - 110
+    - 1895
+    - 166
+    text: 通关阵容
+    lcs_percent: 0.5
+    goto_list:
+    - 逐光捡金-通关阵容推荐
 - screen_id: treasures_light_team
   screen_name: 忘却之庭-编队
   pc_alt: true
@@ -16973,6 +16966,8 @@
     - 325
     - 1275
     - 465
+    goto_list:
+    - 虚构叙事-编队
   - area_name: 纸鹤-关卡03
     area_type: none
     pc_rect:
@@ -16980,6 +16975,8 @@
     - 705
     - 1430
     - 845
+    goto_list:
+    - 虚构叙事-编队
   - area_name: 入口-故事馈赠
     area_type: none
     pc_rect:
@@ -17736,6 +17733,8 @@
     - 1006
     text: 装配效果
     lcs_percent: 0.5
+    goto_list:
+    - 异相仲裁-王棋编队
   - area_name: 按钮-关闭X
     area_type: none
     pc_rect:
@@ -17911,6 +17910,8 @@
     - 46
     - 1888
     - 90
+    goto_list:
+    - 异相仲裁-选关
   - area_name: 按钮-骑士一
     area_type: none
     pc_rect:
@@ -18504,3 +18505,55 @@
     - 468
     - 1868
     - 495
+- screen_id: treasures_light_fh_cleared
+  screen_name: 逐光捡金-通关后
+  pc_alt: false
+  area_list:
+  - area_name: 文本-星启模式
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 1568
+    - 294
+    - 1693
+    - 347
+    text: 星启模式
+    lcs_percent: 0.5
+  - area_name: FH_TITLE
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 85
+    - 25
+    - 215
+    - 78
+    text: 忘却之庭
+    lcs_percent: 0.5
+  - area_name: 标题-混沌回忆行
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 90
+    - 55
+    - 215
+    - 100
+    text: 混沌回忆
+    lcs_percent: 0.7
+  - area_name: 水晶-关卡11
+    area_type: none
+    pc_rect:
+    - 672
+    - 322
+    - 862
+    - 652
+    goto_list:
+    - 忘却之庭-编队
+  - area_name: 水晶-关卡10
+    area_type: none
+    pc_rect:
+    - 258
+    - 350
+    - 534
+    - 760
+    goto_list:
+    - 忘却之庭-编队
