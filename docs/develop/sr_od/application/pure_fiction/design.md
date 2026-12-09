@@ -6,7 +6,7 @@
 
 - 逐光捡金·虚构叙事的一键挑战独立应用：`run_standalone_app(app_id='pure_fiction')`，主界面起、大世界收，单次运行挑战**关卡01**一次（最高已解锁关卡的选关 area 仅建模 01）。
 - 不进一条龙、无 GUI、无通知；选人随机占位（接缝 = 共享 `treasures_lightward/random_team.py`）。
-- 明确不做：关卡选择、领奖段（期次奖励领取 op 未建模，挂账）、星数检测、忘却之庭 app（未启动）。
+- 明确不做：关卡选择、星数检测、忘却之庭 app（未启动）。领奖段暂未接入：共用的领奖操作单元 `TlRewardClaimOp` 已支持虚构叙事（`mode='pure_fiction'`），本 app 的节点图还没有这一段。
 
 ## 2. 结构
 
@@ -19,7 +19,7 @@
 ② 进编队屏            = 选关点「纸鹤-关卡01」→ 虚构叙事-编队双锚 until；已在编队屏短路
    随机选人           = 与项目角色列表(`ctx.character_service.characters`)取交集 → random_team.pick_random_teams(8)
    执行挑战           = TlPureFictionChallengeOp(team_names, buff_slot=1, buff_slots=[1,1])，带换人重选(预算 初选+2)
-③ 领奖段 无（挂账）
+③ 领奖段 未接（`TlRewardClaimOp(mode='pure_fiction')` 已支持，本 app 暂无这一段）
 ④ 返回大世界          = BackToNormalWorldPlus
 ```
 
