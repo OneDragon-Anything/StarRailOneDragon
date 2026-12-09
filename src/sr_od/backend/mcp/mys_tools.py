@@ -248,13 +248,16 @@ class MysAccessController:
             return _envelope('success', f'共获取 {len(characters)} 名角色',
                              [character_to_dict(c) for c in characters])
 
-    def get_roster_detail(self) -> dict:
+    def get_roster_detail(self, names: list[str] | None = None) -> dict:
         """角色名册明细入口（``mys_get_roster_detail`` 业务语义；信封逐态与
         ``get_characters`` 完全一致，仅成功载荷换明细）：
         awaiting 期不裸打请求；``MysSessionExpired`` → 打过期标记（不清任何
         文件）+ ``session_expired``；1034 → 专属文案；其余业务错误 →
         ``error`` 透传 retcode；成功载荷经 ``character_to_dict`` 序列化
-        ``CharacterDetail`` 冻结字段集（不含任何凭据字段）。"""
+        ``CharacterDetail`` 冻结字段集（不含任何凭据字段）。
+        ``names`` 非空时按角色中文名过滤载荷（接口单次回全量，过滤在本地做；
+        缺省/空列表照旧回全量），点名未命中的角色在 message 里列出，
+        不改变 success 状态。"""
         with self._lock:
             if self._last_error is not None:
                 error = self._last_error
@@ -278,8 +281,16 @@ class MysAccessController:
             except ValueError as e:
                 # 请求目标非法（白名单外主机等），在发请求前被拒
                 return _envelope('error', f'获取角色明细失败: {e}')
-            return _envelope('success', f'共获取 {len(details)} 名角色明细',
-                             [character_to_dict(d) for d in details])
+            if names:
+                found = {d.name for d in details}
+                details = [d for d in details if d.name in set(names)]
+                missing = [n for n in dict.fromkeys(names) if n not in found]
+                message = f'共获取 {len(details)} 名角色明细（按名过滤）'
+                if missing:
+                    message += f'，{len(missing)} 名未在名册中找到：{"、".join(missing)}'
+            else:
+                message = f'共获取 {len(details)} 名角色明细'
+            return _envelope('success', message, [character_to_dict(d) for d in details])
 
     # ---- 状态机内部（调用方须持控制器锁）----
 
@@ -486,12 +497,17 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         return _get_controller(backend).get_characters()
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="获取角色名册明细"))
-    def mys_get_roster_detail() -> dict:
-        """获取崩坏:星穹铁道全角色名册明细（每名角色的遗器六件套词条明细/位面饰品/星魂/行迹/属性面板，词条与面板属性均为中文名，含套装名与已激活套装效果）——账号练度全量明细：练度评估/缺口分析/毕业面板对照用这个全量入口（角色概况用 mys_get_characters 即可）。数据量较大（64 角色全量）。会话过期时返回 session_expired 并提示重新登录，不清除任何本机数据。
+    def mys_get_roster_detail(
+        names: Annotated[list[str] | None, Field(description=(
+            "角色中文名列表（与名册 name 精确匹配）；传了只返回点中角色的明细，"
+            "不传或传空列表返回全部角色"))] = None,
+    ) -> dict:
+        """获取崩坏:星穹铁道全角色名册明细（每名角色的遗器六件套词条明细/位面饰品/星魂/行迹/属性面板，词条与面板属性均为中文名，含套装名与已激活套装效果）——账号练度全量明细：练度评估/缺口分析/毕业面板对照用这个全量入口（角色概况用 mys_get_characters 即可）。全量回包约 1MB，会被客户端截断（只能看到开头少数角色）：只要少数角色的明细（如实打前复查阵容练度、逐角色缺口分析）必须传 names 只取所需；点名未命中名册的角色在 message 里列出，不影响其余角色。会话过期时返回 session_expired 并提示重新登录，不清除任何本机数据。
 
         Returns:
             统一信封 ``{"status","message","data"}``：
-            - ``success``：``data`` 为角色明细数组，每项为轻口径十字段
+            - ``success``：``data`` 为角色明细数组（传 names 时只含点中的角色，
+              未点中的不出现），每项为轻口径十字段
               （id/name/level/rarity/rank/element/element_cn/base_type/
               base_type_cn/equip）加五组明细：relics（遗器六件套，每件含
               主/副词条 name_cn/value/times）、ornaments（位面饰品，与
@@ -504,7 +520,7 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
             - ``error``：接口业务失败；数据接口触发风控验证（1034）时返回
               专属提示（本版本未实现该验证链）。
         """
-        return _get_controller(backend).get_roster_detail()
+        return _get_controller(backend).get_roster_detail(names)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="评估遗器有效词条"))
     def mys_evaluate_relic_substats(
@@ -517,7 +533,8 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
             "词条标准名或别名 → 毕业线数值，口径 = 主词条（若同名）与副词条的词条求和）。"
             "空列表返回 error"))],
         roster_data: Annotated[list[dict] | None, Field(description=(
-            "mys_get_roster_detail 返回的 data（角色明细数组）；缺省则本工具自动拉取"))] = None,
+            "mys_get_roster_detail 返回的 data（角色明细数组，可为按 names "
+            "过滤后的子集）；缺省则本工具自动拉取"))] = None,
     ) -> dict:
         """评估遗器副词条的命中情况——按传入的每角色有效词条口径，对名册遗器明细做确定性计数：命中数/浪费分布/主词条核对/毕业线对照。口径由调用方提供（取自 sr-od-game-coach 角色档的「有效口径」行，可按阵容定位调整），本工具不内置任何默认口径；未传口径的角色不评估。`roster_data` 可传 `mys_get_roster_detail` 已拉取的结果避免重复请求；不传则工具自动拉取。
 
