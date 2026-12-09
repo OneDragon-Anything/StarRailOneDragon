@@ -143,3 +143,14 @@ area_list:
   - 46
   - 1888
   - 92
+- area_name: 按钮-通关阵容
+  area_type: text
+  pc_rect:
+  - 1615
+  - 110
+  - 1895
+  - 166
+  text: 通关阵容
+  lcs_percent: 0.5
+  goto_list:
+  - 逐光捡金-通关阵容推荐
