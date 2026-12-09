@@ -30,7 +30,7 @@ area_list:
   - 979
   - 998
   text: 退出
-  lcs_percent: 0.5
+  lcs_percent: 1.0
   goto_list:
   - 异相仲裁-选关
 - area_name: 按钮-重新挑战
@@ -59,7 +59,7 @@ area_list:
   - 1739
   - 995
   text: 继续挑战
-  lcs_percent: 0.5
+  lcs_percent: 1.0
 - area_name: 按钮-返回异相仲裁
   area_type: text
   pc_rect:
@@ -68,7 +68,7 @@ area_list:
   - 1724
   - 995
   text: 返回异相仲裁
-  lcs_percent: 0.5
+  lcs_percent: 1.0
   goto_list:
   - 异相仲裁-选关
 - area_name: 文本-护卫已清除
@@ -94,3 +94,24 @@ area_list:
   - 463
   - 1110
   - 753
+- area_name: 区域-星级槽1
+  area_type: none
+  pc_rect:
+  - 285
+  - 917
+  - 320
+  - 952
+- area_name: 区域-星级槽2
+  area_type: none
+  pc_rect:
+  - 326
+  - 917
+  - 361
+  - 952
+- area_name: 区域-星级槽3
+  area_type: none
+  pc_rect:
+  - 367
+  - 917
+  - 402
+  - 952

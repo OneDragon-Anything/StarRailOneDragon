@@ -73,3 +73,12 @@ area_list:
   - 470
   - 1900
   - 520
+- area_name: 标题-王棋行
+  area_type: text
+  pc_rect:
+  - 950
+  - 305
+  - 1120
+  - 370
+  text: 将杀王棋
+  lcs_percent: 0.9

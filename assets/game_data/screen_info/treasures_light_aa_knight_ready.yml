@@ -125,3 +125,30 @@ area_list:
   - 220
   - 1150
   - 266
+- area_name: 标题-骑士一行
+  area_type: text
+  pc_rect:
+  - 655
+  - 115
+  - 800
+  - 165
+  text: 一
+  lcs_percent: 1.0
+- area_name: 标题-骑士二行
+  area_type: text
+  pc_rect:
+  - 655
+  - 115
+  - 800
+  - 165
+  text: 二
+  lcs_percent: 1.0
+- area_name: 标题-骑士三行
+  area_type: text
+  pc_rect:
+  - 655
+  - 115
+  - 800
+  - 165
+  text: 三
+  lcs_percent: 1.0
