@@ -3,12 +3,17 @@
 点任一「领取」按钮即发放该页签全部可领档位;领取后弹「获得物品」覆盖页,点空白处关闭。
 其余玩法的馈赠弹窗与它同位同构,只有页签名不同,按 mode 取一份配置走同一套流程。
 末日幻影选关屏的「奇珍琳琅」袋子入口打开的是兑换商店,与本 op 无关,勿混淆。
+
+异相仲裁的可领行可能排在第一屏以下(如骑士关卡星级奖励):配置了页签红叹号角标
+(`tab_alert_areas`)的玩法,可见部分没有「领取」但角标在时向下翻页再读,
+领完翻回顶部复核;未配置的玩法行为不变(无可领即收口)。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -24,7 +29,8 @@ class ClaimModeConfig:
     """一个玩法的领奖配置。select_screen: 选关屏画面名;select_anchors: 选关屏的两个身份锚,
     都对上才算在选关屏;entry_area: 选关屏上打开馈赠弹窗的入口区域名;gift_screen: 馈赠弹窗
     画面名;tab_areas: 弹窗两个页签的区域名,左页签在前;tab2_evidence: 切到右页签的到达证据
-    (画面名, 区域名)。
+    (画面名, 区域名);tab_alert_areas: 两个页签的红叹号角标区域名(与 tab_areas 同序),
+    None = 该玩法无此角标,无可领即收口不翻页。
     """
 
     select_screen: str
@@ -33,6 +39,7 @@ class ClaimModeConfig:
     gift_screen: str
     tab_areas: tuple[str, str]
     tab2_evidence: tuple[str, str]
+    tab_alert_areas: tuple[str, str] | None = None
 
 
 _MODE_CONFIGS: dict[str, ClaimModeConfig] = {
@@ -67,6 +74,7 @@ _MODE_CONFIGS: dict[str, ClaimModeConfig] = {
         gift_screen='异相仲裁-天秤馈赠',
         tab_areas=('tab-天秤馈赠', 'tab-衡镜馈赠'),
         tab2_evidence=('异相仲裁-天秤馈赠', 'tab-衡镜馈赠-选中'),
+        tab_alert_areas=('角标-红叹号-天秤馈赠', '角标-红叹号-衡镜馈赠'),
     ),
 }
 
@@ -76,6 +84,21 @@ _CLAIM_CLICK_LIMIT: int = 6
 
 #: 带到达验证的点击连点上限(防 round_wait 清零节点重试计数导致死循环)。
 _WAIT_CLICK_LIMIT: int = 6
+
+#: 单页签向下翻页次数上限:红叹号在而「领取」一直读不到时到此即失败,不无限翻。
+_SCROLL_LIMIT: int = 4
+
+#: 向下翻页拖拽行程标定(2026-12-09 实机):(1430,790)→(1430,540) 拖 1 秒,列表走约 250 像素。
+_SCROLL_PAGE_START_Y: int = 790
+_SCROLL_PAGE_END_Y: int = 540
+_SCROLL_PAGE_DURATION: float = 1.0
+
+#: 翻页后回顶:短时长大行程拖拽(终点在前=手指下滑,列表回卷露出顶部),固定两次,
+#: 已在顶部时多余拖拽被回弹吞掉,无害。
+_BACK_TOP_DRAGS: int = 2
+_BACK_TOP_START_Y: int = 350
+_BACK_TOP_END_Y: int = 850
+_BACK_TOP_DURATION: float = 0.3
 
 
 def _tab_label(tab_area: str) -> str:
@@ -105,6 +128,7 @@ class TlRewardClaimOp(SrOperation):
         self._tab2_clicks: int = 0
         self._close_obtained_clicks: int = 0
         self._exit_clicks: int = 0
+        self._scrolled: int = 0  #: 当前页签已向下翻页次数(预算守卫,见 _SCROLL_LIMIT)
 
     @operation_node(name='进入馈赠弹窗', is_start_node=True, node_max_retry_times=6)
     def _enter_gift(self) -> OperationRoundResult:
@@ -135,7 +159,7 @@ class TlRewardClaimOp(SrOperation):
     @operation_node(name='领取第一页签', node_max_retry_times=16)
     def _claim_tab1(self) -> OperationRoundResult:
         """左页签(弹窗默认页签)领取循环:关获得物品页 → 点领取 → 无可领推进。"""
-        return self._claim_round(_tab_label(self._cfg.tab_areas[0]))
+        return self._claim_round(0)
 
     @node_from(from_name='领取第一页签')
     @operation_node(name='切换第二页签', node_max_retry_times=6)
@@ -146,6 +170,7 @@ class TlRewardClaimOp(SrOperation):
         screen = self.last_screenshot
         evidence_screen, evidence_area = self._cfg.tab2_evidence
         if self.round_by_find_area(screen, evidence_screen, evidence_area).is_success:
+            self._scrolled = 0  # 翻页预算按页签清零
             return self.round_success('已在右页签', wait=1)
         if self._tab2_clicks >= _WAIT_CLICK_LIMIT:
             return self.round_fail(
@@ -165,7 +190,7 @@ class TlRewardClaimOp(SrOperation):
     @operation_node(name='领取第二页签', node_max_retry_times=16)
     def _claim_tab2(self) -> OperationRoundResult:
         """右页签领取循环,逻辑同左页签(列表内容不同,领取/关闭交互一致)。"""
-        return self._claim_round(_tab_label(self._cfg.tab_areas[1]))
+        return self._claim_round(1)
 
     @node_from(from_name='领取第二页签')
     @operation_node(name='关闭返回选关', node_max_retry_times=6)
@@ -189,10 +214,11 @@ class TlRewardClaimOp(SrOperation):
             return self.round_wait(f'已点按钮-关闭X({self._exit_clicks})', wait=1.5)
         return result
 
-    def _claim_round(self, tab_label: str) -> OperationRoundResult:
+    def _claim_round(self, tab_idx: int) -> OperationRoundResult:
         """单页签领取循环的一轮:覆盖页 → 领取 → 无可领收口。
         三分支是同一弹窗的三种状态(获得物品覆盖页/可领列表/无可领),不是三个画面;
         每轮只推进一小步,由 round_wait 重入收敛。"""
+        tab_label = _tab_label(self._cfg.tab_areas[tab_idx])
         screen = self.last_screenshot
         gift_screen = self._cfg.gift_screen
         # 获得物品覆盖页判定必须在「领取」之前:覆盖页盖住列表,若 OCR 仍从
@@ -226,8 +252,49 @@ class TlRewardClaimOp(SrOperation):
             # 一键全领:一次点击发放全部可领档;重入本节点处理获得物品页
             # 并复查是否有新可领(正常应无),不直接 success(点了 ≠ 领到了)
             return self.round_wait(f'{tab_label} 已点领取({self._claim_clicks})', wait=2)
-        # ocr_and_click 的失败分两种,语义不同不可合并:「找不到 领取」 = 本页签
-        # 无可领(正常收口);「点击 领取 失败」 = 找到了但点击没生效,重试
+        # ocr_and_click 的失败分两种,语义不同不可合并:「找不到 领取」 = 可见部分
+        # 没有可领行,转无可领判定(可能要翻页);「点击 领取 失败」 = 找到了但
+        # 点击没生效,重试
         if '找不到' in (result.status or ''):
-            return self.round_success(f'{tab_label} 无可领项', wait=1)
+            return self._handle_claim_not_visible(tab_idx, tab_label)
         return result
+
+    def _handle_claim_not_visible(self, tab_idx: int, tab_label: str) -> OperationRoundResult:
+        """可见部分没有「领取」的收口判定:有页签红叹号(本页签还有可领行,只是排在
+        第一屏以下)则向下翻页再读,直到读到「领取」或翻页预算用尽;无红叹号 = 真无可领,
+        翻过页时先回顶部再复核一遍(领完的新状态从头确认)才收口。
+        未配置红叹号角标的玩法(奖励都在第一屏)直接收口,与无翻页逻辑时行为一致。"""
+        cfg = self._cfg
+        if cfg.tab_alert_areas is None:
+            return self.round_success(f'{tab_label} 无可领项', wait=1)
+        alert_area = cfg.tab_alert_areas[tab_idx]
+        screen = self.last_screenshot
+        if self.round_by_find_area(screen, cfg.gift_screen, alert_area).is_success:
+            if self._scrolled >= _SCROLL_LIMIT:
+                return self.round_fail(
+                    f'{tab_label} 翻页 {_SCROLL_LIMIT} 次仍未读到「领取」(页签红叹号还在)')
+            self._scroll_list(toward_top=False)
+            self._scrolled += 1
+            return self.round_wait(f'{tab_label} 页签有红叹号,已向下翻页({self._scrolled})', wait=1)
+        if self._scrolled > 0:
+            self._scroll_list(toward_top=True)
+            self._scrolled = 0
+            return self.round_wait(f'{tab_label} 翻回列表顶部复核', wait=1)
+        return self.round_success(f'{tab_label} 无可领项', wait=1)
+
+    def _scroll_list(self, toward_top: bool) -> None:
+        """馈赠列表滚动拖拽(drag_to 参数序为 (end, start)):向下翻页 = 手指上滑,
+        回顶 = 手指下滑。按下点锚在「按钮-领取」按钮列内(实机验证该列可拖)。"""
+        claim_area = self.ctx.screen_loader.get_area(self._cfg.gift_screen, '按钮-领取')
+        anchor_x = claim_area.rect.center.x
+        if toward_top:
+            for _ in range(_BACK_TOP_DRAGS):
+                self.ctx.controller.drag_to(
+                    Point(anchor_x, _BACK_TOP_END_Y),
+                    Point(anchor_x, _BACK_TOP_START_Y),
+                    duration=_BACK_TOP_DURATION)
+        else:
+            self.ctx.controller.drag_to(
+                Point(anchor_x, _SCROLL_PAGE_END_Y),
+                Point(anchor_x, _SCROLL_PAGE_START_Y),
+                duration=_SCROLL_PAGE_DURATION)

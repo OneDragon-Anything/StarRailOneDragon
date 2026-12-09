@@ -81,3 +81,23 @@ area_list:
   - 300
   goto_list:
   - 异相仲裁-选关
+- area_name: 角标-红叹号-天秤馈赠
+  area_type: template
+  pc_rect:
+  - 584
+  - 222
+  - 628
+  - 266
+  template_sub_dir: treasures_light
+  template_id: tab_alert_badge
+  template_match_threshold: 0.7
+- area_name: 角标-红叹号-衡镜馈赠
+  area_type: template
+  pc_rect:
+  - 794
+  - 222
+  - 838
+  - 266
+  template_sub_dir: treasures_light
+  template_id: tab_alert_badge
+  template_match_threshold: 0.7

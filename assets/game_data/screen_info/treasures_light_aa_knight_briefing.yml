@@ -31,6 +31,7 @@ area_list:
   - 1010
   goto_list:
   - 异相仲裁-节点画面
+  - 异相仲裁-王棋节点画面
 - area_name: 标题-骑士一行
   area_type: text
   pc_rect:
