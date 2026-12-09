@@ -33,11 +33,13 @@ _AA_TEAM_SCREEN: str = '异相仲裁-编队'
 _TAB_CLICK_LIMIT: int = 6
 
 #: 骑士编队屏的行槽位填人配置(设计 details/anomaly-arbitration.md §5.1 取值表)。
-#: 这一屏的选人列表恒可见,「展开选人列表」守卫在实机上不会触发,保留为通用防线。
+#: fmt 含 {slot}:点该行第一个空槽(「点有人的槽 = 移出队伍」,实机证实;
+#: 四槽独立建档)。这一屏的选人列表恒可见,「展开选人列表」守卫在实机上
+#: 不会触发,保留为通用防线。
 _KNIGHT_FILL_SPEC: RowSlotFillSpec = RowSlotFillSpec(
     screen_name=_AA_TEAM_SCREEN,
     title_anchors=('标题-异相仲裁行', '标题-编队行', '行标题-骑士一'),
-    row_slot_area_fmt='行{row}槽位头像-1',
+    row_slot_area_fmt='行{row}槽位头像-{slot}',
     trash_area='按钮-清空编队',
     list_open_area='列表-角色列表页签',
 )
@@ -116,9 +118,10 @@ class TlAaFillKnightTeams(RowSlotFillMixin, SrOperation):
         return result
 
     @node_from(from_name='切换角色列表')
-    @operation_node(name='清空编队', node_max_retry_times=8)
+    @operation_node(name='清空编队')
     def _clear_teams(self) -> OperationRoundResult:
-        """一键清空三行(公共件入口);清空有没有生效,到填充循环里按「队伍N」标记复验。"""
+        """一键清空三行(公共件入口,无条件点一次垃圾桶,恒一次成功);
+        清空有没有生效,到填充循环里按「队伍N」标记复验(未清净时重按垃圾桶)。"""
         return self.clear_row_slot_teams()
 
     @node_from(from_name='清空编队')

@@ -56,7 +56,9 @@ class RowSlotFillSpec:
     """在这个编队屏的判定锚,全部对上才算在"""
 
     row_slot_area_fmt: str
-    """点哪里选中一行;{row} 是行号,从 1 数"""
+    """点哪里选中一行;{row} 是行号,从 1 数;可含 {slot}(空槽序号,从 1 数,
+    执行期现读)按该行第一个空槽点,不含则恒点槽位 1(该屏只建档了槽位 1,
+    清空验证通过后槽位 1 恒为空槽)"""
 
     trash_area: str
     """一键清空的按钮"""
@@ -109,8 +111,9 @@ class RowSlotFillMixin:
         return self.round_success('已按清空编队', wait=2)
 
     def fill_row_slot_round(self) -> OperationRoundResult:
-        """填人循环的一轮:锚行校验 → 行选中守卫 → 列表展开守卫 → 清空防线 →
-        读当前页角色卡 → 整页批量点卡(见 _arc_fill_round)。"""
+        """填人循环的一轮:锚行校验 → 清空防线(行选中之前,先证实三行全空) →
+        行选中守卫(点第一个空槽) → 列表展开守卫 → 读当前页角色卡 →
+        整页批量点卡(见 _arc_fill_round)。"""
         spec = self._fill_spec
         image = self.last_screenshot
         if self._row_idx >= len(self.teams):
@@ -130,16 +133,38 @@ class RowSlotFillMixin:
             # 批量点卡一轮可能点完整行,游标越界 = 行完成待推进
             return self._advance_row(row_no)
         target = self.teams[self._row_idx][self._char_idx]
-        row_slot_point = self._area_center(
-            spec.row_slot_area_fmt.format(row=row_no))
 
         # 展开态判定用「角色列表」页签(展开态独有锚)。角色卡识别在展开动画帧会
         # 整帧空识别,据此判收起态会误点收起箭头(收起态该坐标 = 关闭编队屏),流程发散。
         list_open = self.round_by_find_area(
             image, spec.screen_name, spec.list_open_area).is_success
 
-        # 行选中守卫:清空后全部槽位为空,点任何行槽位都无移除风险,
-        # 统一「点目标行槽位 → 复验展开」收敛:收起态点 = 展开+选中;展开态目标行
+        # 选行/展开的点击点 = 目标行第一个空槽:点有人的槽会把人移出队伍(实机
+        # 证实),先认槽位再点。四槽全有人是「已验证清空 vs 槽位实读」的矛盾态
+        # (标记漏读),不点,重掷识别,受节点重试上限封顶。
+        empty_slot = self._first_empty_slot(row_no, nodes_probe)
+        if empty_slot is None:
+            return self.round_retry(
+                f'行{row_no} 四槽都有人但列表无队伍标记(标记漏读?),重读', wait=1.5)
+
+        # 清空防线(在行选中之前):垃圾桶点击无实机证据时,行选中若先于清空
+        # 验证,残留编队会被选行点击误移人。用列表卡「队伍N」标记计数验证:
+        # 标记 >0 = 未清空,重按垃圾桶直至列表无标记(重试受填充循环节点上限封顶)。
+        # 确认框弹出时盖住锚行或列表,下一步锚行校验/标记计数读不到,只会重试
+        # 不会误判已清空。标记只在展开态可见,收起态先点空槽展开再数。
+        if not self._slot_cleared:
+            if not list_open:
+                return self._expand_list_round(row_no, empty_slot)
+            tags = self._team_tag_boxes(image)
+            if tags:
+                self._click_area_center(spec.screen_name, spec.trash_area)
+                return self.round_retry(
+                    f'编队未清空(列表仍有{len(tags)}个队伍标记),重按垃圾桶', wait=2)
+            self._slot_cleared = True
+            return self.round_wait('清空验证通过(列表无队伍标记)', wait=0.5)
+
+        # 行选中守卫:清空已验证(列表无标记 = 三行全空),点第一个空槽无移除
+        # 风险,统一「点空槽 → 复验展开」收敛:收起态点 = 展开+选中;展开态目标行
         # 已选中 = 空槽无操作;展开态点他行 = 仅收起列表,下轮再点。
         # 三步统一写法(先验/查上限/才点):首轮必点一次(列表可能本已展开但选中的
         # 是别的行);列表一直展开不了时到连点上限转失败,不再点第 7 次。
@@ -155,38 +180,22 @@ class RowSlotFillMixin:
                     return self.round_fail(
                         f'点了 {self._select_row_clicks} 次 行{row_no}槽位，'
                         f'{spec.screen_name} 的 {spec.list_open_area} 没有出现')
-                self.ctx.controller.click(row_slot_point, press_time=0.15)
+                self.ctx.controller.click(
+                    self._row_slot_click_point(row_no, empty_slot), press_time=0.15)
                 self._select_row_clicks += 1
                 return self.round_wait(f'选中行 {row_no}(重试)', wait=1.5)
-            self.ctx.controller.click(row_slot_point, press_time=0.15)
+            self.ctx.controller.click(
+                self._row_slot_click_point(row_no, empty_slot), press_time=0.15)
             self._select_row_clicks += 1
             self._awaiting_expand = True
             return self.round_wait(f'选中行 {row_no}(待展开复验)', wait=1.5)
 
         # 回验与找卡都依赖列表展开(「队伍N」标记在列表卡上,收起态列表
-        # 不可见 → 标记恒 0、找卡空识别,双向死循环)——收起态先点目标行槽位
-        # 展开(收起态语义 = 展开+选中,不移除角色)。三步统一写法同上。
+        # 不可见 → 标记恒 0、找卡空识别,双向死循环)——收起态先点空槽展开
+        # (收起态语义 = 展开+选中,不移除角色)。三步统一写法同上。
         if not list_open:
-            if self._expand_clicks >= _ROW_SLOT_CLICK_LIMIT:
-                return self.round_fail(
-                    f'点了 {self._expand_clicks} 次 行{row_no}槽位，'
-                    f'{spec.screen_name} 的 {spec.list_open_area} 没有出现')
-            self.ctx.controller.click(row_slot_point, press_time=0.15)
-            self._expand_clicks += 1
-            return self.round_wait('展开列表(回验/找卡前置)', wait=1.5)
+            return self._expand_list_round(row_no, empty_slot)
         self._expand_clicks = 0
-
-        # 清空防线:垃圾桶点击无到达验证(无弹窗反馈、槽位判空在此布局不可用),
-        # 清空失败会带着残留编队填充——已入队卡的找卡排除会让目标「找不到」死路。
-        # 用列表卡「队伍N」标记计数验证:标记 >0 = 未清空,重按垃圾桶直至列表无标记。
-        if not self._slot_cleared:
-            tags = self._team_tag_boxes(image)
-            if tags:
-                self._click_area_center(spec.screen_name, spec.trash_area)
-                return self.round_retry(
-                    f'编队未清空(列表仍有{len(tags)}个队伍标记),重按垃圾桶', wait=2)
-            self._slot_cleared = True
-            return self.round_wait('清空验证通过(列表无队伍标记)', wait=0.5)
 
         # 找卡 = 整页批量(不逐人回验,点击位置由识别给出,点对即落位)
         cells = read_character_cells_by_level(
@@ -194,6 +203,45 @@ class RowSlotFillMixin:
         self._diag_shot(
             f'行{row_no}找{target}_stagnation{self._down_stagnation}')
         return self._arc_fill_round(image, cells, row_no)
+
+    def _first_empty_slot(self, row_no: int, nodes: list) -> int | None:
+        """目标行第一个空槽的槽位号(1 基,执行期现读)。「有人」= 置信名或候选
+        非空,与清空逻辑同一判定;四槽全有人返回 None(调用方不点,防移除)。
+        槽位状态读不到(槽位区域没建全,members 空)回退槽位 1——清空验证通过
+        (列表无标记 = 三行全空)后槽位 1 恒为空槽。"""
+        members = nodes[row_no - 1].members if len(nodes) >= row_no else []
+        if not members:
+            return 1
+        for slot_no, m in enumerate(members, start=1):
+            if not (m.char or m.candidates):
+                return slot_no
+        return None
+
+    def _row_slot_area_name(self, row_no: int, slot_no: int) -> str:
+        """选行区域名:fmt 含 {slot} 按空槽序号取(该屏四槽独立建档),
+        不含则恒槽位 1。"""
+        fmt = self._fill_spec.row_slot_area_fmt
+        if '{slot}' in fmt:
+            return fmt.format(row=row_no, slot=slot_no)
+        return fmt.format(row=row_no)
+
+    def _row_slot_click_point(self, row_no: int, slot_no: int) -> Point:
+        """选行/展开的点击点(坐标单一真相源在 screen_info)。"""
+        return self._area_center(self._row_slot_area_name(row_no, slot_no))
+
+    def _expand_list_round(self, row_no: int, empty_slot: int) -> OperationRoundResult:
+        """点目标行第一个空槽展开列表(收起态点空槽 = 展开+选中,不移除角色;
+        「队伍N」标记与找卡都只在展开态可见,收起态走不到这里是双向死循环)。
+        三步统一写法:列表展不开时到连点上限转失败,不再点第 7 次。"""
+        spec = self._fill_spec
+        if self._expand_clicks >= _ROW_SLOT_CLICK_LIMIT:
+            return self.round_fail(
+                f'点了 {self._expand_clicks} 次 行{row_no}槽位，'
+                f'{spec.screen_name} 的 {spec.list_open_area} 没有出现')
+        self.ctx.controller.click(
+            self._row_slot_click_point(row_no, empty_slot), press_time=0.15)
+        self._expand_clicks += 1
+        return self.round_wait('展开列表(标记验证/找卡前置)', wait=1.5)
 
     def _return_to_top(self) -> OperationRoundResult:
         """回顶并验证到位(共用 team_list_scroll.return_to_top)。"""
@@ -234,8 +282,9 @@ class RowSlotFillMixin:
         return page_sig(cells)
 
     def _advance_row(self, row_no: int) -> OperationRoundResult:
-        """行完成推进:游标复位 + 点下一行槽位(收起+重选中,由行守卫
-        复验展开);两处连点计数随切行清零;最后一行 = 填充完成。"""
+        """行完成推进:游标复位 + 点下一行槽位 1(收起+重选中,由行守卫复验
+        展开;清空验证背书下下一行恒空,槽位 1 即空槽);两处连点计数随切行
+        清零;最后一行 = 填充完成。"""
         self._char_idx = 0
         self._row_idx += 1
         self._row_selected = False
@@ -245,7 +294,7 @@ class RowSlotFillMixin:
         if self._row_idx < len(self.teams):
             self._click_area_center(
                 self._fill_spec.screen_name,
-                self._fill_spec.row_slot_area_fmt.format(row=self._row_idx + 1))
+                self._row_slot_area_name(self._row_idx + 1, 1))
             return self.round_wait(f'行 {row_no} 填充完成,切下一行', wait=1.2)
         return self.round_success('填充完成', wait=1)
 
