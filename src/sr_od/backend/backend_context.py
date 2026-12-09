@@ -646,6 +646,7 @@ def _observer_failure_text(e: BaseException) -> str:
 #: 具体布局画面自己的 id_mark 在不在场,不依赖加载顺序。新增布局变体画面时在此登记。
 _LAYOUT_REFINEMENT: dict[str, str] = {
     '虚构叙事-选关': '虚构叙事-选关-通关后',
+    '逐光捡金': '逐光捡金-通关后',
 }
 
 
