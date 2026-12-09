@@ -1,7 +1,9 @@
 """虚构叙事完整挑战(组合 op):编队选人 → 增益装配 → 节点战斗推进 → 结算返回,
 子 op 按职责拆分(TlPfTeamFillOp / TlPfBuffEquipOp / TlPfBattleOp,与末日幻影同构),
-各子 op 交互模型见其模块 docstring。前置:GotoTreasuresLightward(TLMode.PURE_FICTION)
-到虚构叙事选关 → 点目标关卡纸鹤进编队屏后调用(本 op 不做选关→编队的跳转)。
+各子 op 交互模型见其模块 docstring。前置:``GotoTreasuresLightward(ctx, mode='pure_fiction')``
+到虚构叙事选关 → 点目标关卡纸鹤进编队屏后调用(本 op 不做选关→编队的跳转);mode 收 TLMode
+的四个值字符串之一('forgotten_hall' / 'pure_fiction' / 'apocalyptic_shadow' / 'anomaly_arbitration'),
+成员名(如 'PURE_FICTION')不认,构造时报错。
 """
 from __future__ import annotations
 

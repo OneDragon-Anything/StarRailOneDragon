@@ -1,6 +1,8 @@
 """末日幻影完整挑战(组合 op):编队选人 → 终焉公理装配 → 前往挑战 → 节点战斗推进(前进+秘技+开战) → 最终结算 → 返回选关。
 拆分为多个可独立 ``run_operation`` 的 op,按职责拆文件(本文件 = 组合入口 + re-export)::class:`team_fill.TlAsTeamFillOp` 编队选人;:class:`buff_equip.TlAsAxiomEquipOp` 终焉公理装配;:class:`battle.TlAsBattleOp` 节点战斗推进;:class:`battle_exit.TlAsBattleExitOp` 退出当前节点战斗/结算(弃赛/换队场景);:class:`TlApocalypticShadowChallengeOp` 为组合入口(入口多态 → 选人 → 装配 → 前往挑战 → 战斗推进 → 返回选关)。
-前置:``GotoTreasuresLightward(TLMode.APOCALYPTIC_SHADOW)`` 到末日幻影选关屏;难度选择不在本 op 内(自动化默认打当前可打的最高难度——3 星通关最高难度视同通关全部前置难度,奖励由「快速通关」弹窗补发)。
+前置:``GotoTreasuresLightward(ctx, mode='apocalyptic_shadow')`` 到末日幻影选关屏(mode 收 TLMode
+的四个值字符串之一:'forgotten_hall' / 'pure_fiction' / 'apocalyptic_shadow' / 'anomaly_arbitration';
+成员名(如 'APOCALYPTIC_SHADOW')不认,构造时报错);难度选择不在本 op 内(自动化默认打当前可打的最高难度——3 星通关最高难度视同通关全部前置难度,奖励由「快速通关」弹窗补发)。
 战斗以「剩余行动值」计分,行动值耗尽 = 低分结算,不视为失败流程;编队交互细节(槽位展开态点击语义、逐个移除清空、简报横幅自动关闭等)见各子 op docstring。
 """
 from __future__ import annotations
