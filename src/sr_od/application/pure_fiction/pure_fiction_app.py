@@ -65,7 +65,7 @@ class PureFictionApp(SrApplication):
     @operation_node(name='前往虚构叙事', is_start_node=True, node_max_retry_times=3)
     def goto(self) -> OperationRoundResult:
         """① 导航段:任意画面 → 虚构叙事选关(新期开场页由导航 op 收尾处理)。"""
-        op = GotoTreasuresLightward(self.ctx, TLMode.PURE_FICTION)
+        op = GotoTreasuresLightward(self.ctx, TLMode.PURE_FICTION.value)
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='前往虚构叙事')

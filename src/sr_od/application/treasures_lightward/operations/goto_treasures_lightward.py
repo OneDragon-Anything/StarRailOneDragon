@@ -40,15 +40,16 @@ _CATEGORY_AREA: dict[TLMode, str] = {
     TLMode.ANOMALY_ARBITRATION: '分类-异相仲裁',
 }
 
-# 分类页:mode → 选中后右面板的入口按钮 area(到达动作的点击目标)
-_ENTER_AREA: dict[TLMode, str] = {
-    TLMode.FORGOTTEN_HALL: '按钮-传送-卡片式',
-    TLMode.PURE_FICTION: '按钮-传送-卡片式',
-    TLMode.APOCALYPTIC_SHADOW: '按钮-传送-卡片式',
-    TLMode.ANOMALY_ARBITRATION: '按钮-前往挑战-异相仲裁',
+# 分类页:mode → 左侧目标分类的选中标记 area(到达证据)。矩形与分类条目同位,靠颜色过滤只认
+# 选中态的金色文字:没选中时标题是黑字读不出,别的玩法选中时它也为假
+_SELECTED_AREA: dict[TLMode, str] = {
+    TLMode.FORGOTTEN_HALL: '分类-忘却之庭-选中',
+    TLMode.PURE_FICTION: '分类-虚构叙事-选中',
+    TLMode.APOCALYPTIC_SHADOW: '分类-末日幻影-选中',
+    TLMode.ANOMALY_ARBITRATION: '分类-异相仲裁-选中',
 }
 
-# 分类页:mode → category_select 的选中验证(右面板入口按钮出现=选中生效)
+# 分类页:mode → category_select 的选中验证(左侧目标分类的选中标记出现=选中生效)
 _ENTER_STATUS: dict[TLMode, str] = {
     TLMode.FORGOTTEN_HALL: 'ENTER_FORGOTTEN_HALL',
     TLMode.PURE_FICTION: 'ENTER_PURE_FICTION',
@@ -101,14 +102,14 @@ class GotoTreasuresLightward(SrOperation):
 
     :param ctx: 上下文
     :param mode: 目标玩法,传上面列的四个字符串之一(枚举 TLMode 的值),如 'forgotten_hall';
-        代码里调用也可以传 TLMode 成员。成员名(如 'FORGOTTEN_HALL')不认,构造时报错
+        成员名(如 'FORGOTTEN_HALL')不认,构造时报错
     """
 
-    def __init__(self, ctx: SrContext, mode: TLMode | str):
+    def __init__(self, ctx: SrContext, mode: str):
         mode_values = [m.value for m in TLMode]
-        if not isinstance(mode, TLMode) and mode not in mode_values:
+        if mode not in mode_values:
             raise ValueError(f"未知的玩法 mode: {mode!r}(可用: {' / '.join(mode_values)})")
-        self.mode: TLMode = mode if isinstance(mode, TLMode) else TLMode(mode)
+        self.mode: TLMode = TLMode(mode)
         SrOperation.__init__(self, ctx, op_name=gt('前往逐光捡金') + '-' + self.mode.value)
 
     _team_back_clicks: int = 0  #: 「编队返回选关」已点返回箭头的次数
@@ -334,18 +335,16 @@ class GotoTreasuresLightward(SrOperation):
     @node_from(from_name='识别当前画面', status='AT_CATEGORY')
     @operation_node(name='分类页选目标', node_max_retry_times=6)
     def category_select(self) -> OperationRoundResult:
-        """显式点目标分类(不依赖默认选中态),以右面板入口按钮出现=选中生效。
-        首轮必点一次:忘却之庭、虚构叙事、末日幻影共用右面板的「按钮-传送-卡片式」,
-        进入时它可能已经作为别的玩法的入口显示着,先验证据会零点击误判选中。"""
+        """显式点目标分类(不依赖默认选中态),以左侧目标分类的选中标记出现=选中生效。
+        选中标记只在选中以后出现:起点停在别的玩法上时它为假,第一下没生效下一轮再点,
+        不会把右面板上别的玩法的入口按钮误当成已选中。"""
         screen = self.last_screenshot
-        if (self._category_clicks > 0
-                and self.round_by_find_area(
-                    screen, _CATEGORY_SCREEN, _ENTER_AREA[self.mode]).is_success):
+        if self.round_by_find_area(screen, _CATEGORY_SCREEN, _SELECTED_AREA[self.mode]).is_success:
             return self.round_success(status=_ENTER_STATUS[self.mode])
         if self._category_clicks >= _CLICK_LIMIT:
             return self.round_fail(
                 f'点了 {_CLICK_LIMIT} 次 {_CATEGORY_AREA[self.mode]}，'
-                f'{_CATEGORY_SCREEN} 的 {_ENTER_AREA[self.mode]} 未出现')
+                f'{_CATEGORY_SCREEN} 的 {_SELECTED_AREA[self.mode]} 未出现')
         result = self.round_by_find_and_click_area(
             screen, _CATEGORY_SCREEN, _CATEGORY_AREA[self.mode],
             pre_delay=0.3, success_wait=0, retry_wait=1,
@@ -380,12 +379,18 @@ class GotoTreasuresLightward(SrOperation):
         screen = self.last_screenshot
 
         if self.round_by_find_area(screen, _SELECT_SCREEN, 'NODE_FIRST_CLICK_EMPTY').is_success:
-            self.round_by_click_area(_SELECT_SCREEN, 'NODE_FIRST_CLICK_EMPTY')
+            result = self.round_by_click_area(
+                _SELECT_SCREEN, 'NODE_FIRST_CLICK_EMPTY', pre_delay=0, success_wait=0, retry_wait=1.5)
+            if not result.is_success:
+                return result
             return self.round_retry('选关-紊流弹窗', wait=1.5)
 
         if (self.round_by_find_area(screen, _SELECT_SCREEN, '章节名-天艟求仙迷航录').is_success
                 or self.round_by_find_area(screen, _SELECT_SCREEN, '章节名-永屹之城遗秘').is_success):
-            self.round_by_click_area(_SELECT_SCREEN, '切换器-混沌回忆')
+            result = self.round_by_click_area(
+                _SELECT_SCREEN, '切换器-混沌回忆', pre_delay=0, success_wait=0, retry_wait=1.5)
+            if not result.is_success:
+                return result
             return self.round_retry('选关-回忆视图切回', wait=1.5)
 
         if (self.round_by_find_area(screen, _SELECT_SCREEN, 'FH_TITLE').is_success
@@ -418,10 +423,18 @@ class GotoTreasuresLightward(SrOperation):
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, '虚构叙事-开场', '标题-虚构叙事行').is_success
                 and self.round_by_find_area(screen, '虚构叙事-开场', '标签-已更新').is_success):
-            self.round_by_find_and_click_area(screen, '虚构叙事-开场', '按钮-开启故事')
+            result = self.round_by_find_and_click_area(
+                screen, '虚构叙事-开场', '按钮-开启故事',
+                pre_delay=0.3, success_wait=0, retry_wait=2.5)
+            if not result.is_success:
+                return result
             return self.round_retry('虚构叙事-开场页点开启故事', wait=2.5)
         if self.round_by_find_area(screen, _SELECT_SCREEN, 'PF_NEW_START').is_success:
-            self.round_by_find_and_click_area(screen, _SELECT_SCREEN, 'PF_NEW_START')
+            result = self.round_by_find_and_click_area(
+                screen, _SELECT_SCREEN, 'PF_NEW_START',
+                pre_delay=0.3, success_wait=0, retry_wait=2)
+            if not result.is_success:
+                return result
             return self.round_retry('虚构叙事-开启故事', wait=2)
         if self.round_by_find_area(screen, _SELECT_SCREEN, 'PF_TITLE').is_success:
             return self.round_success()
@@ -451,7 +464,11 @@ class GotoTreasuresLightward(SrOperation):
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, '末日幻影-开场', '标签-已更新').is_success
                 and self.round_by_find_area(screen, '末日幻影-开场', '按钮-前往挑战').is_success):
-            self.round_by_find_and_click_area(screen, '末日幻影-开场', '按钮-前往挑战')
+            result = self.round_by_find_and_click_area(
+                screen, '末日幻影-开场', '按钮-前往挑战',
+                pre_delay=0.3, success_wait=0, retry_wait=2.5)
+            if not result.is_success:
+                return result
             return self.round_retry('末日幻影-开场页点前往挑战', wait=2.5)
         if (self.round_by_find_area(screen, '末日幻影-选关', '标题-末日幻影行').is_success
                 and self.round_by_find_area(screen, '末日幻影-选关', '难度-01').is_success):

@@ -117,3 +117,67 @@ area_list:
   lcs_percent: 0.5
   goto_list:
   - 逐光捡金
+- area_name: 分类-忘却之庭-选中
+  area_type: text
+  pc_rect:
+  - 290
+  - 555
+  - 670
+  - 610
+  text: 忘却之庭
+  lcs_percent: 0.5
+  color_range:
+  - - 145
+    - 130
+    - 100
+  - - 200
+    - 185
+    - 155
+- area_name: 分类-虚构叙事-选中
+  area_type: text
+  pc_rect:
+  - 290
+  - 690
+  - 670
+  - 745
+  text: 虚构叙事
+  lcs_percent: 0.5
+  color_range:
+  - - 145
+    - 130
+    - 100
+  - - 200
+    - 185
+    - 155
+- area_name: 分类-末日幻影-选中
+  area_type: text
+  pc_rect:
+  - 290
+  - 822
+  - 670
+  - 877
+  text: 末日幻影
+  lcs_percent: 0.5
+  color_range:
+  - - 145
+    - 130
+    - 100
+  - - 200
+    - 185
+    - 155
+- area_name: 分类-异相仲裁-选中
+  area_type: text
+  pc_rect:
+  - 290
+  - 295
+  - 670
+  - 345
+  text: 异相仲裁
+  lcs_percent: 0.5
+  color_range:
+  - - 180
+    - 150
+    - 120
+  - - 255
+    - 225
+    - 200

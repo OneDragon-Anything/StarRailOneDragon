@@ -77,7 +77,7 @@ class ApocalypticShadowApp(SrApplication):
     @operation_node(name='前往末日幻影', is_start_node=True, node_max_retry_times=3)
     def goto(self) -> OperationRoundResult:
         """① 导航段:任意画面 → 末日幻影选关(含不在入口链时的回大世界兜底)。"""
-        op = GotoTreasuresLightward(self.ctx, TLMode.APOCALYPTIC_SHADOW)
+        op = GotoTreasuresLightward(self.ctx, TLMode.APOCALYPTIC_SHADOW.value)
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='前往末日幻影')
