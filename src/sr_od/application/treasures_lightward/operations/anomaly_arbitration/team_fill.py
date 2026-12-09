@@ -1,6 +1,6 @@
 """异相仲裁骑士编队屏填人:三支队伍(每行一支,每支 4 人)按名单一次全部填满,不点「确认」。
-填人算法走行槽位公共件(operations/row_slot_fill.py):行选中 → 一键清空
-(按钮 + 「队伍N」标记复验)→ 整页批量点卡。
+填人算法走行槽位公共件(operations/row_slot_fill.py):一键清空(按钮 +
+「队伍N」标记复验,先于选行)→ 行选中(点该行第一个空槽)→ 整页批量点卡。
 起点 = 异相仲裁-编队屏;终点 = 同一画面(三行已按名单填入)。
 官方规则:重新编队会重置那一关的挑战进度——已有骑士通关时不要用本操作单元。
 """
@@ -127,5 +127,5 @@ class TlAaFillKnightTeams(RowSlotFillMixin, SrOperation):
     @node_from(from_name='清空编队')
     @operation_node(name='填充循环', node_max_retry_times=160)
     def _fill_loop(self) -> OperationRoundResult:
-        """填人循环(公共件一轮:行选中 → 列表展开守卫 → 清空复验 → 整页批量点卡)。"""
+        """填人循环(公共件一轮:清空防线 → 行选中(点第一个空槽) → 列表展开守卫 → 整页批量点卡)。"""
         return self.fill_row_slot_round()

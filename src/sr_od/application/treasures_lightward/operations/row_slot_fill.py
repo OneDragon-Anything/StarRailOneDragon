@@ -139,21 +139,20 @@ class RowSlotFillMixin:
         list_open = self.round_by_find_area(
             image, spec.screen_name, spec.list_open_area).is_success
 
-        # 选行/展开的点击点 = 目标行第一个空槽:点有人的槽会把人移出队伍(实机
-        # 证实),先认槽位再点。四槽全有人是「已验证清空 vs 槽位实读」的矛盾态
-        # (标记漏读),不点,重掷识别,受节点重试上限封顶。
-        empty_slot = self._first_empty_slot(row_no, nodes_probe)
-        if empty_slot is None:
-            return self.round_retry(
-                f'行{row_no} 四槽都有人但列表无队伍标记(标记漏读?),重读', wait=1.5)
-
-        # 清空防线(在行选中之前):垃圾桶点击无实机证据时,行选中若先于清空
-        # 验证,残留编队会被选行点击误移人。用列表卡「队伍N」标记计数验证:
-        # 标记 >0 = 未清空,重按垃圾桶直至列表无标记(重试受填充循环节点上限封顶)。
-        # 确认框弹出时盖住锚行或列表,下一步锚行校验/标记计数读不到,只会重试
-        # 不会误判已清空。标记只在展开态可见,收起态先点空槽展开再数。
+        # 清空防线(在行选中之前,先于空槽判定):垃圾桶点击无实机证据时,行选中
+        # 若先于清空验证,残留编队会被选行点击误移人。用列表卡「队伍N」标记计数
+        # 验证:标记 >0 = 未清空,重按垃圾桶直至列表无标记(重试受填充循环节点
+        # 上限封顶)。确认框弹出时盖住锚行或列表,锚行校验/标记计数读不到,只会
+        # 重试不会误判已清空。标记只在展开态可见,收起态先点空槽展开再数。
         if not self._slot_cleared:
             if not list_open:
+                # 收起态标记不可见,点空槽展开(未清空时槽位可能有人,先认槽再点);
+                # 四槽全有人无法安全展开,重读(极端残留态,受节点重试上限封顶)
+                empty_slot = self._first_empty_slot(row_no, nodes_probe)
+                if empty_slot is None:
+                    return self.round_retry(
+                        f'行{row_no} 四槽都有人且列表收起,无法展开验证清空,重读',
+                        wait=1.5)
                 return self._expand_list_round(row_no, empty_slot)
             tags = self._team_tag_boxes(image)
             if tags:
@@ -162,6 +161,14 @@ class RowSlotFillMixin:
                     f'编队未清空(列表仍有{len(tags)}个队伍标记),重按垃圾桶', wait=2)
             self._slot_cleared = True
             return self.round_wait('清空验证通过(列表无队伍标记)', wait=0.5)
+
+        # 选行/展开的点击点 = 目标行第一个空槽:点有人的槽会把人移出队伍(实机
+        # 证实),先认槽位再点。四槽全有人是「已验证清空 vs 槽位实读」的矛盾态
+        # (标记漏读),不点,重掷识别,受节点重试上限封顶。
+        empty_slot = self._first_empty_slot(row_no, nodes_probe)
+        if empty_slot is None:
+            return self.round_retry(
+                f'行{row_no} 四槽都有人但列表无队伍标记(标记漏读?),重读', wait=1.5)
 
         # 行选中守卫:清空已验证(列表无标记 = 三行全空),点第一个空槽无移除
         # 风险,统一「点空槽 → 复验展开」收敛:收起态点 = 展开+选中;展开态目标行
