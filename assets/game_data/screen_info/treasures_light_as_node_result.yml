@@ -49,3 +49,12 @@ area_list:
   - 985
   text: 退出
   lcs_percent: 0.5
+- area_name: 按钮-返回忘却之庭
+  area_type: text
+  pc_rect:
+  - 1109
+  - 875
+  - 1395
+  - 985
+  text: 返回忘却之庭
+  lcs_percent: 0.5

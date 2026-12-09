@@ -25,6 +25,11 @@ _NODE_SCREEN: str = '忘却之庭-节点画面'  # 节点画面左栏锚(查看�
 #: 取 4 让空转约半分钟就退出(节点的重试上限是 720 轮,等不到它)
 _ATTACK_LIMIT: int = 4
 
+#: 操作单元级超时:与忘却之庭战斗操作单元同一口径(星启三节点最坏 40 轮全打完,
+#: 实机自动战斗一轮 1.2 到 1.5 分钟,含过渡)。战斗等待分支是每轮清零节点重试的
+#: 等待,框架的节点重试上限管不住,由这里兜底
+_BATTLE_TIMEOUT_SECONDS: float = 4200
+
 
 class TlAsBattleOp(SrOperation):
     """节点战斗推进(单循环):简报关闭 → 前进+秘技+开战 → 战斗等待 → 结算推进。
@@ -35,7 +40,8 @@ class TlAsBattleOp(SrOperation):
     STATUS_DONE: ClassVar[str] = '最终结算完成'
 
     def __init__(self, ctx: SrContext):
-        SrOperation.__init__(self, ctx, op_name='末日幻影 节点战斗')
+        SrOperation.__init__(self, ctx, op_name='末日幻影 节点战斗',
+                             timeout_seconds=_BATTLE_TIMEOUT_SECONDS)
         # 命名避开框架 Operation._current_node(执行期被赋为当前节点对象,撞名
         # 会让本记录被覆盖,日志打出对象 repr)
         self._brief_node_no: int = 0     #: 简报标题实读的当前节点号(1/2;简报外为 0)
@@ -53,7 +59,8 @@ class TlAsBattleOp(SrOperation):
         3. 节点画面(左栏「查看详情」;战斗中左栏被战斗 UI 替换故不误判):
            未施秘技 = 前进接近 + 施放秘技;已施 = 前进 + 发起攻击开战;
            发起攻击到 _ATTACK_LIMIT 次还停在节点画面 → 失败(攻击没能开战);
-        4. 其余 = 战斗中等待(每 5s 一轮;720 轮 ≈ 1 小时兜底,防异常卡死)。"""
+        4. 其余 = 战斗中等待(每 5s 一轮;round_wait 每轮清零节点重试,720 轮上限
+           管不住这一支,靠操作单元级超时兜底)。"""
         screen = self.last_screenshot
 
         if self.round_by_find_area(screen, _RESULT_SCREEN, '标题-挑战结束').is_success:

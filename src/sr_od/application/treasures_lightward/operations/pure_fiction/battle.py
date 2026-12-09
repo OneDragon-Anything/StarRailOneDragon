@@ -21,6 +21,12 @@ _SELECT_SCREEN: str = '逐光捡金'
 _TEAM_SCREEN: str = '虚构叙事-编队'
 _NODE_SCREEN: str = '忘却之庭-节点画面'  # 节点画面左栏锚(查看详情)与 FH 同构,复用其 area
 
+#: 操作单元级超时,按同族取同值(4200 秒 = 忘却之庭/末日幻影战斗操作单元的最坏口径)。
+#: 本 op 有自己能结束的路径(成败浮层收尾,战斗等待分支 round_retry 受节点重试上限
+#: 封顶),但「关卡简报处理」「返回虚构叙事」点完按钮的等待是 round_wait(每轮清零
+#: 节点重试),点不动时会无限转,由这里兜底
+_BATTLE_TIMEOUT_SECONDS: float = 4200
+
 
 class TlPfBattleOp(SrOperation):
     """节点战斗推进:进入故事 → 简报关闭 → 前进+秘技+开战 → 战斗等待 → 结算返回。
@@ -30,7 +36,8 @@ class TlPfBattleOp(SrOperation):
     STATUS_DONE: ClassVar[str] = '挑战完成'
 
     def __init__(self, ctx: SrContext):
-        SrOperation.__init__(self, ctx, op_name='虚构叙事 节点战斗')
+        SrOperation.__init__(self, ctx, op_name='虚构叙事 节点战斗',
+                             timeout_seconds=_BATTLE_TIMEOUT_SECONDS)
         self._tech_used: bool = False  #: 当前节点秘技已施放(节点自动衔接共 2 节点
                                        #  一场连续战斗,全程只需一次)
 
