@@ -51,7 +51,7 @@ class TlAsTeamRecognizer(ScreenRecognizer):
     screen_name: str = SCREEN_NAME
 
     extras_doc: dict[str, str] = {
-        'difficulty': '难度徽章(难度03|难度04);读不出 None(列表展开会遮住徽章,展开态恒 None)。'
+        'difficulty': '难度徽章(难度01|难度02|难度03|难度04);读不出 None(列表展开会遮住徽章,展开态恒 None)。'
                       '04 为三节点布局,04 下 nodes 恒 3 行且槽位走锚偏移识别',
         'list_open': '左侧角色列表是否展开(「角色列表」页签命中);填充前必须展开',
         'nodes': '队伍槽 list[NodeInfo](每元素 {node_idx,weaknesses,members};每节点行一支队伍,'
@@ -81,8 +81,8 @@ class TlAsTeamRecognizer(ScreenRecognizer):
             ) is FindAreaResultEnum.TRUE
 
         difficulty: str | None = None
-        # 难度04 先判:两徽章同 rect,「难度04」帧对 03 徽章 lcs 0.75,靠 area 阈值(0.85)拦截;03 先判会误命中
-        for badge in ('难度04', '难度03'):
+        # 徽章同 rect 异文案;相邻难度文案互 LCS 0.75,靠 area 阈值(0.85)拦互相误命中,先判哪个无关对错
+        for badge in ('难度04', '难度03', '难度02', '难度01'):
             if _hit(f'徽章-{badge}'):
                 difficulty = badge
                 break

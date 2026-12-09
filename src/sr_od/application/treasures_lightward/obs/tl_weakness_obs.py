@@ -40,6 +40,12 @@ _WEAKNESS_INLINE_ZONE_W: int = 140   #: inline 图标带搜索区宽(盖住一�
 _WEAKNESS_INLINE_BLOB_MIN_W: int = 10    #: inline 图标外接框宽下限(px,膨胀后)
 _WEAKNESS_INLINE_BLOB_MIN_H: int = 12    #: inline 图标外接框高下限(px,膨胀后)
 _WEAKNESS_INLINE_BLOB_MAX: int = 40  #: inline 图标外接框上限(两图标粘连拦截)
+_WEAKNESS_EDGE_MARGIN: int = 3   #: 外接框离搜索区任一边线不足它的丢掉(px)。真图标离边线
+                                 # ≥6(同行布局标定帧上顶边最近);从边线上或内侧 1-2px 进来的
+                                 # 是卡片侧色条、行间分隔线、上方立绘、同行布局第一个队员头像的左缘
+_WEAKNESS_WHITE_V_MIN: int = 95  #: 白色道(物理)亮度门槛。选人列表展开时整屏被压暗,物理图标
+                                 # V 中位从 168 掉到 101,门槛取 95 以下才读得出;
+                                 # 95 在 26 行全量帧(含展开态)上无假阳性
 _WEAKNESS_ZONE_W: int = 200          #: below 图块带搜索区宽(锚点左对齐)
 _WEAKNESS_ZONE_H: int = 60           #: 图块带搜索区高(below:标签底缘起;inline:锚行框扩)
 _WEAKNESS_HUE_BUCKETS: tuple[tuple[str, int, int], ...] = (
@@ -90,8 +96,9 @@ def _detect_weakness_blobs(zone: MatLike,
     """图块带搜索区(RGB)→ 图标外接框和元素名的列表,按 x 序;外接框四项 = 搜索区内的 x、y、宽、高。
 
     前景按元素分道(物理一道白色纹样,其余每个元素一道色相档)各找各的连通块:贴得很近的两个
-    不同颜色的图标不在同一道里,膨胀以后也不会连成一块。贴着搜索区边线的外接框丢掉——从边线上
-    进来的是卡片侧边色条、行间分隔线、上方的立绘。
+    不同颜色的图标不在同一道里,膨胀以后也不会连成一块。离搜索区边线不足
+    ``_WEAKNESS_EDGE_MARGIN`` 的外接框丢掉——从边线上或内侧 1-2px 进来的是卡片侧边色条、
+    行间分隔线、上方的立绘、同行布局第一个队员头像的左缘。
     """
     zh, zw = zone.shape[:2]
     bg = np.median(zone, axis=(0, 1))
@@ -104,7 +111,8 @@ def _detect_weakness_blobs(zone: MatLike,
     for name, lo, hi in _WEAKNESS_HUE_BUCKETS:
         in_lane = colored & (lo <= hue) & (hue <= hi)
         lane_masks[name] = in_lane if name not in lane_masks else lane_masks[name] | in_lane
-    lanes: list[tuple[str, np.ndarray]] = [('物理', fg & (s < 60) & (v > 130)), *lane_masks.items()]
+    lanes: list[tuple[str, np.ndarray]] = [
+        ('物理', fg & (s < 60) & (v > _WEAKNESS_WHITE_V_MIN)), *lane_masks.items()]
     min_w = _WEAKNESS_INLINE_BLOB_MIN_W if inline else _WEAKNESS_BLOB_MIN
     min_h = _WEAKNESS_INLINE_BLOB_MIN_H if inline else _WEAKNESS_BLOB_MIN
     blob_max = _WEAKNESS_INLINE_BLOB_MAX if inline else _WEAKNESS_BLOB_MAX
@@ -118,7 +126,8 @@ def _detect_weakness_blobs(zone: MatLike,
             x, y, bw, bh = cv2.boundingRect(c)
             if not (min_w <= bw <= blob_max and min_h <= bh <= blob_max):
                 continue
-            if x == 0 or y == 0 or x + bw == zw or y + bh == zh:
+            if any(m < _WEAKNESS_EDGE_MARGIN for m in
+                   (x, y, zw - (x + bw), zh - (y + bh))):
                 continue
             candidates.append((x, y, bw, bh, name, int(lane[y:y + bh, x:x + bw].sum())))
     kept: list[tuple[int, int, int, int, str]] = []
