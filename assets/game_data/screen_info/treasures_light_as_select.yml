@@ -113,3 +113,30 @@ area_list:
   - 910
   text: 开始挑战
   lcs_percent: 0.5
+- area_name: 难度-02
+  area_type: text
+  pc_rect:
+  - 683
+  - 940
+  - 828
+  - 1000
+  text: '02'
+  lcs_percent: 0.85
+- area_name: 难度-04
+  area_type: text
+  pc_rect:
+  - 1249
+  - 940
+  - 1394
+  - 1000
+  text: '04'
+  lcs_percent: 0.85
+- area_name: 难度-03
+  area_type: text
+  pc_rect:
+  - 967
+  - 940
+  - 1112
+  - 1000
+  text: '03'
+  lcs_percent: 0.85
