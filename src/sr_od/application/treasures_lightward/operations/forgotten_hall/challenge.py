@@ -1,7 +1,8 @@
 """忘却之庭(混沌回忆)完整挑战(组合 op):编队屏清空并按名单填人 → 点「最终开始」发起挑战 →
 两个节点依次打完回到选关。两个子 op 各自可单独运行:team_fill.TlFhTeamFillOp(清空 + 按名单填
 两节点)、battle.TlFhBattleOp(等画面离开编队屏 → 逐节点开战 → 结算返回选关)。
-前置:已在忘却之庭-编队屏(从选关进编队屏由调用方点目标关卡的水晶完成,本 op 不做导航)。
+前置:已在忘却之庭-编队屏(从选关进编队屏由调用方跑进关操作单元 select_stage.TlFhEnterStage
+完成,本 op 不做导航)。
 """
 from typing import ClassVar
 
@@ -43,7 +44,7 @@ class TlForgottenHallChallenge(SrOperation):
         self.fill_op = TlFhTeamFillOp(ctx, team_names)
         self.battle_op = TlFhBattleOp(
             ctx, [team_names[:_TEAM_SIZE], team_names[_TEAM_SIZE:]])
-        self._start_clicks: int = 0  #: 「最终开始」已点次数(本节点重入时累计,见 _START_CLICK_LIMIT)
+        self._start_clicks: int = 0  #: 「最终开始」成功点击计数(点击成功返回等待时加 1,见 _START_CLICK_LIMIT)
 
     @operation_node(name='进入编队屏', is_start_node=True)
     def _enter_team(self) -> OperationRoundResult:
@@ -53,7 +54,7 @@ class TlForgottenHallChallenge(SrOperation):
         if current == _TEAM_SCREEN:
             return self.round_success(wait=0)
         return self.round_fail(
-            '不在忘却之庭-编队(前置:先到忘却之庭选关,再点目标关卡的水晶)')
+            '不在忘却之庭-编队(前置:先到忘却之庭选关,再跑进关操作单元 TlFhEnterStage)')
 
     @node_from(from_name='进入编队屏')
     @operation_node(name='编队选人')
@@ -64,17 +65,22 @@ class TlForgottenHallChallenge(SrOperation):
     @node_from(from_name='编队选人')
     @operation_node(name='点击最终开始')
     def _click_start(self) -> OperationRoundResult:
-        """点「按钮-最终开始」发起挑战,到达验证 = 编队屏的标题行消失(点了 ≠ 走了)。"""
-        if self.node_clicked:
-            self._start_clicks += 1
-            if self._start_clicks >= self._START_CLICK_LIMIT:
-                return self.round_fail(
-                    f'已点「最终开始」{self._start_clicks} 次,编队屏没有消失,挑战可能没有发起')
-        return self.round_by_find_and_click_area(
+        """点「按钮-最终开始」发起挑战,三步统一写法(details/three-modes-blockers.md §1):
+        先验编队屏标题行消失,再查连点上限,最后才点(不传 until)。"""
+        if not self.round_by_find_area(
+                self.last_screenshot, _TEAM_SCREEN, '标题-编队行').is_success:
+            return self.round_success('编队屏已消失,挑战已发起', wait=2)
+        if self._start_clicks >= self._START_CLICK_LIMIT:
+            return self.round_fail(
+                f'点了 {self._START_CLICK_LIMIT} 次「最终开始」,编队屏没有消失,挑战可能没有发起')
+        result = self.round_by_find_and_click_area(
             self.last_screenshot, _TEAM_SCREEN, '按钮-最终开始',
-            until_not_find_all=[(_TEAM_SCREEN, '标题-编队行')],
-            pre_delay=0.5, success_wait=2, retry_wait=2,
+            pre_delay=0.5, success_wait=0, retry_wait=2,
         )
+        if result.is_success:
+            self._start_clicks += 1
+            return self.round_wait(f'已点「最终开始」({self._start_clicks})', wait=2)
+        return result
 
     @node_from(from_name='点击最终开始')
     @operation_node(name='节点战斗')

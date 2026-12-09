@@ -379,24 +379,6 @@ area_list:
   - 920
   - 1030
   - 1000
-- area_name: 水晶-关卡10
-  area_type: none
-  pc_rect:
-  - 258
-  - 350
-  - 534
-  - 760
-  goto_list:
-  - 忘却之庭-编队
-- area_name: 水晶-关卡11
-  area_type: none
-  pc_rect:
-  - 672
-  - 322
-  - 862
-  - 652
-  goto_list:
-  - 忘却之庭-编队
 - area_name: 区域-水晶带
   area_type: none
   pc_rect:
