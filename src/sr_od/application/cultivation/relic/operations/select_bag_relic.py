@@ -274,10 +274,10 @@ class SelectBagRelicOp(SrOperation):
     def verify_filter(self) -> OperationRoundResult:
         """选卡前的筛选实证门:有套装意图要求「筛选中」角标在场(本次筛选真被
         应用,首卡才是目标套装件),无套装意图要求角标离场(历史筛选已清,首件
-        才是部位全列表首件)。不符重走筛选链(限 _FILTER_MAX_ATTEMPTS 次),仍
-        不符诚实失败——筛选未实证就选卡,首卡恰同名会假 SELECTED(实机毛病,
-        不许报)。通过后复点目标部位行再放行(同部位点击幂等,实机验证过;防
-        「全部清除」联动重置部位行——该联动未实机核实,防御性恢复)。"""
+        才是部位全列表首件)。不符重走筛选链(总共执行 _FILTER_MAX_ATTEMPTS
+        条链),仍不符诚实失败——筛选未实证就选卡,首卡恰同名会假 SELECTED
+        (实机毛病,不许报)。通过后复点目标部位行再放行(同部位点击幂等,实机
+        验证过;防「全部清除」联动重置部位行——该联动未实机核实,防御性恢复)。"""
         expect_badge = self.set_name is not None
         badge_on = self.round_by_find_area(
             self.last_screenshot, _BAG_SCREEN, '标识-筛选中').is_success
@@ -287,7 +287,7 @@ class SelectBagRelicOp(SrOperation):
                 return self.round_fail(
                     '筛选生效实证不符(「筛选中」角标'
                     + ('未出现' if expect_badge else '未消失')
-                    + f',重走筛选链 {_FILTER_MAX_ATTEMPTS} 次仍如此),'
+                    + f',重走 {_FILTER_MAX_ATTEMPTS - 1} 次仍如此),'
                     '为免误选放弃选卡')
             return self.round_success(status='FILTER_RETRY', wait=1)
         part_area = self.ctx.screen_loader.get_area(
