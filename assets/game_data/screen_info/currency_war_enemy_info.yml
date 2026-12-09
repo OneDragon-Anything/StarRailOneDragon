@@ -41,12 +41,15 @@ area_list:
   - 1430
   - 1015
 - area_name: 文本-敌人难度值
-  area_type: none
+  area_type: text
+  id_mark: true
   pc_rect:
-  - 75
+  - 80
   - 965
-  - 340
+  - 325
   - 1015
+  text: 敌人难度
+  lcs_percent: 0.5
 - area_name: 页签-技能
   area_type: text
   id_mark: true

@@ -60,3 +60,12 @@ area_list:
   - 612
   goto_list:
   - 末日幻影-编队
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1834
+  - 38
+  - 1890
+  - 93
+  goto_list:
+  - 末日幻影-编队

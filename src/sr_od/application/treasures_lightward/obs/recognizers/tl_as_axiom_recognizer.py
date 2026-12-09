@@ -28,12 +28,14 @@ _CARD_RECTS: list[tuple[int, int, int, int]] = [
     (665, 480, 1875, 612),
 ]
 
-#: 卡内名称行裁窗(x 固定 820-1100;y 相对卡片顶)
+#: 卡内名称行裁窗(x 固定 820-1100;y 相对卡片顶;卡片标题相对建档卡顶有约 ±15px 浮动,窗取到 +75)
 _NAME_X1, _NAME_X2 = 820, 1100
-_NAME_DY1, _NAME_DY2 = 0, 50
+_NAME_DY1, _NAME_DY2 = 0, 75
 #: 「装备中」角标裁窗;y 相对卡片顶(实测标签在卡顶+10~+52)
 _TAG_X1, _TAG_X2 = 1755, 1880
 _TAG_DY1, _TAG_DY2 = 0, 70
+#: 描述行的最小行起点 x(名称列起点;卡片图标在 x<800,其误读文本不进描述)
+_DESC_X_MIN: int = 800
 _EQUIPPED_TEXT: str = '装备中'
 
 
@@ -152,6 +154,8 @@ def _read_card_desc(results: list, x1: int, y1: int, x2: int, y2: int,
         if not text:
             continue
         if not (x1 <= r.x and r.x + r.w <= x2 + 40 and y1 <= r.y and r.y + r.h <= y2 + 10):
+            continue
+        if r.x < _DESC_X_MIN:
             continue
         if exclude and exclude.replace(' ', '') in text.replace(' ', ''):
             continue
