@@ -37,6 +37,11 @@ _WEAKNESS_INLINE_X_OFF: int = 75     #: inline 图标带起点相对锚行左缘
                                      #  起点取在最小值的左边,不切掉第一个图标)
 _WEAKNESS_INLINE_ZONE_W: int = 140   #: inline 图标带搜索区宽(盖住一行最多的四个图标;
                                      #  右侧带进来的卡片侧边色条贴着边线,按贴边丢掉)
+_WEAKNESS_INLINE_ZONE_H_EXTRA: int = 20  #: inline 搜索区高 = 锚行框高 + 它(上扩 8、下扩 12)。
+                                         # 下扩曾为 8:王棋编队帧火图标膨胀后底边离下边线只 2px、
+                                         # 不足贴边门槛被丢;加深到 16 后真图标离边够了,但星启
+                                         # boss 卡底色纵向渐变,多出的 8 行把搜索区底色中位数
+                                         # 拉走、量子图标跌破前景门槛丢读,故取折中 12
 _WEAKNESS_INLINE_BLOB_MIN_W: int = 10    #: inline 图标外接框宽下限(px,膨胀后)
 _WEAKNESS_INLINE_BLOB_MIN_H: int = 12    #: inline 图标外接框高下限(px,膨胀后)
 _WEAKNESS_INLINE_BLOB_MAX: int = 40  #: inline 图标外接框上限(两图标粘连拦截)
@@ -192,7 +197,7 @@ def read_team_nodes(ctx: SrContext, image: MatLike,
         if weakness_layout == _WEAKNESS_LAYOUT_INLINE:
             x1 = a.x + _WEAKNESS_INLINE_X_OFF
             y1 = max(0, a.y - 8)
-            zone_w, zone_h = _WEAKNESS_INLINE_ZONE_W, a.h + 16
+            zone_w, zone_h = _WEAKNESS_INLINE_ZONE_W, a.h + _WEAKNESS_INLINE_ZONE_H_EXTRA
         else:
             x1 = max(0, a.x - 15)
             y1 = a.y + a.h + 2
