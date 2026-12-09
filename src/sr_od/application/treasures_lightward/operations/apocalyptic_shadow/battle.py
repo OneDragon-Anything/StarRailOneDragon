@@ -21,11 +21,16 @@ _BANNER_SCREEN: str = '末日幻影-首领简报'
 _RESULT_SCREEN: str = '末日幻影-节点结算'
 _NODE_SCREEN: str = '忘却之庭-节点画面'  # 节点画面左栏锚(查看详情)与 FH 同构,复用其 area
 
+#: 待命面板上发起攻击的次数上限,按节点计。一轮攻击 ≈ 8 秒(前进 2 秒 + 等 5 秒),
+#: 取 4 让空转约半分钟就退出(节点的重试上限是 720 轮,等不到它)
+_ATTACK_LIMIT: int = 4
+
 
 class TlAsBattleOp(SrOperation):
     """节点战斗推进(单循环):简报关闭 → 前进+秘技+开战 → 战斗等待 → 结算推进。
     起点 = 首领简报横幅(挑战发起后弹出)或节点画面(大世界);终点 = 最终结算页点「返回末日幻影」(STATUS_DONE)。单节点大循环按画面特征每轮重新分流(不拆子节点,避免节点边冲突)。
-    节点画面开战顺序 = 前进接近 → 施放秘技(复用框架 :class:`UseTechnique`;攻击型秘技施放即入战斗,增益型秘技施放后下一轮点击开战)→ 点击画面中心开战。"""
+    节点画面开战顺序 = 前进接近 → 施放秘技(复用框架 :class:`UseTechnique`)→ 前进 + 发起攻击开战
+    (框架标准开战 ``controller.initiate_attack``:不带 Alt 的普通左键点击画面中心)。"""
 
     STATUS_DONE: ClassVar[str] = '最终结算完成'
 
@@ -37,16 +42,17 @@ class TlAsBattleOp(SrOperation):
         self._brief_pending: bool = False  #: 简报已确认待进节点画面(首战开战守卫)
         self._tech_used: bool = False    #: 当前节点秘技已施放(防增益型秘技重复施放;
                                          #  「前往节点二」推进时重置,新节点新秘技点)
+        self._attack_times: int = 0      #: 本节点已发起攻击的次数;「前往节点二」推进时清零
 
     @operation_node(name='战斗循环', is_start_node=True, node_max_retry_times=720)
     def _battle_loop(self) -> OperationRoundResult:
         """单节点大循环,按画面特征每轮重新分流:
 
-        1. 结算页 → 「前往节点二」(重置秘技标记)或「返回末日幻影」(STATUS_DONE);
+        1. 结算页 → 「前往节点二」(重置秘技标记和攻击计数)或「返回末日幻影」(STATUS_DONE);
         2. 首领简报横幅 → 实读节点号 + 点空白关闭;
         3. 节点画面(左栏「查看详情」;战斗中左栏被战斗 UI 替换故不误判):
-           未施秘技 = 前进接近 + 施放秘技(攻击型施放即入战斗,本轮结束重新
-           分流);已施 = 前进 + 点击画面中心开战;
+           未施秘技 = 前进接近 + 施放秘技;已施 = 前进 + 发起攻击开战;
+           发起攻击到 _ATTACK_LIMIT 次还停在节点画面 → 失败(攻击没能开战);
         4. 其余 = 战斗中等待(每 5s 一轮;720 轮 ≈ 1 小时兜底,防异常卡死)。"""
         screen = self.last_screenshot
 
@@ -57,11 +63,12 @@ class TlAsBattleOp(SrOperation):
                     press_time=0.15)
                 return self.round_success(TlAsBattleOp.STATUS_DONE, wait=2.5)
             # 「前往节点二/三」按钮同位(结算页布局恒定,文本随节点轮换)——
-            # 统一按区域点击并重置秘技标记(新节点新秘技点)
+            # 统一按区域点击并重置秘技标记和攻击计数(新节点从头来)
             self.ctx.controller.click(
                 get_area_center_point(self.ctx, _RESULT_SCREEN, '按钮-前往节点二'),
                 press_time=0.15)
             self._tech_used = False
+            self._attack_times = 0
             return self.round_retry('前往下一节点', wait=3)
 
         if self.round_by_find_area(screen, _BANNER_SCREEN, '提示-点击空白处关闭').is_success:
@@ -84,18 +91,21 @@ class TlAsBattleOp(SrOperation):
         if self.round_by_find_area(screen, _NODE_SCREEN, '面板-查看详情').is_success:
             self._brief_pending = False
             if not self._tech_used:
-                # 未施秘技:前进接近后施放(攻击型秘技施放即入战斗,本轮结束
-                # 重新分流走战斗等待;增益型下一轮走到点击开战分支)
+                # 未施秘技:前进接近后施放;施放后进没进战斗不在本轮判断,下一轮按画面重新分流
                 self.ctx.controller.move('w', press_time=2)
                 tech_op = UseTechnique(self.ctx)
                 tech_op.execute()
                 self._tech_used = True
                 return self.round_retry('施放秘技', wait=3)
+            if self._attack_times >= _ATTACK_LIMIT:
+                return self.round_fail(
+                    f'发起了 {self._attack_times} 次攻击都没进战斗，'
+                    f'{_NODE_SCREEN} 的面板-查看详情 仍在')
             self.ctx.controller.move('w', press_time=2)
-            # 节点画面屏级 pc_alt(锁光标),点击需按住 Alt 才生效(与 FH 同款点击对齐)
-            self.ctx.controller.click(
-                get_area_center_point(self.ctx, _NODE_SCREEN, '区域-画面中心'),
-                press_time=0.1, pc_alt=True)
-            return self.round_retry(f'节点{self._brief_node_no} 发起战斗', wait=5)
+            self.ctx.controller.initiate_attack()
+            self._attack_times += 1
+            return self.round_retry(
+                f'节点{self._brief_node_no} 发起战斗({self._attack_times}/{_ATTACK_LIMIT})',
+                wait=5)
 
         return self.round_wait('战斗进行中', wait=5)
