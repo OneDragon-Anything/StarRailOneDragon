@@ -135,6 +135,7 @@ class TlPfTeamFillOp(SrOperation):
         log.info('PF填充回验: 行%d 成员=%s 目标=%s', row_no, members_dbg, target)
         if self._member_has(row_members, target):
             log.info('PF填充: 行%d %s 已落位', row_no, target)
+            self._empty_reads = 0
             self._char_idx += 1
             self._need_top = True
             if self._char_idx >= 4:
@@ -161,6 +162,7 @@ class TlPfTeamFillOp(SrOperation):
         if hit is not None:
             self.ctx.controller.click(hit.center, press_time=0.15)
             log.info('PF填充: 行%d 点 %s', row_no, target)
+            self._empty_reads = 0
             return self.round_wait(f'点击 {target}', wait=1)
 
         sig = self._page_sig(cells)

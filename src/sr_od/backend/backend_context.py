@@ -640,6 +640,32 @@ def _observer_failure_text(e: BaseException) -> str:
             f'{type(e).__name__}: {e}。过几秒重调一次 analyze_screen;还出错就停下来回报。')
 
 
+#: 布局变体消歧表:键 = 基础画面名,值 = 更具体的布局画面名(键画面的整页布局变体)。
+#: 画面档同帧双命中时 get_match_screen_name 按加载顺序取先命中者,路由点击落点
+#: 不确定;goto_screen 在点击前用本表把基础画面解析成具体布局画面——直接探测
+#: 具体布局画面自己的 id_mark 在不在场,不依赖加载顺序。新增布局变体画面时在此登记。
+_LAYOUT_REFINEMENT: dict[str, str] = {
+    '虚构叙事-选关': '虚构叙事-选关-通关后',
+}
+
+
+def _refine_layout_variant(ctx: 'SrContext', image: 'MatLike', current: str) -> str:
+    """按布局消歧表把识别出的基础画面解析成实际布局画面(见 ``_LAYOUT_REFINEMENT``)。
+
+    判据 = 具体布局画面的全部 id_mark 在这一帧全命中(``is_target_screen``);
+    不在场(或画面档未加载)保持原识别结果。
+    """
+    refined = _LAYOUT_REFINEMENT.get(current)
+    if refined is None:
+        return current
+    try:
+        if screen_utils.is_target_screen(ctx, image, screen_name=refined):
+            return refined
+    except Exception as e:
+        log.warning('布局消歧探测失败,按识别结果 %s 继续: %s', current, e)
+    return current
+
+
 class SrBackendContext:
     """后端 context：持有 ``SrContext``，管理生命周期，暴露传输无关方法。
 
@@ -1456,6 +1482,8 @@ class SrBackendContext:
 
         复用 op 层 round_by_goto_screen 的同一套路由图(screen_loaderFloyd
         预计算),供 MCP agent 手工导航用,不再逐步 click_game 造轮子。
+        识别结果先过布局消歧表(``_LAYOUT_REFINEMENT``):双命中的布局变体
+        画面按 id_mark 在场解析,点击落点不依赖画面档加载顺序。
         边界:路由取决于画面档 goto_list 的完整度 —— 「无路径」中断 = 两画面间
         的跳转边未建档,补 area 的 goto_list 而非硬试坐标。每步点击后等
         1.5s 转场再识别(同 op 层 success_wait 口径)。
@@ -1496,6 +1524,9 @@ class SrBackendContext:
                 current = screen_utils.get_match_screen_name(self._ctx, image)
                 if current is None:
                     return interrupted('当前画面无法识别(过渡帧或未建档),稍后重试或先 analyze_screen 判现状')
+                # 双命中的布局变体画面(如虚构叙事选关通关后)按加载顺序消歧落点不确定,
+                # 点击前按消歧表用 id_mark 探测解析成实际布局画面
+                current = _refine_layout_variant(self._ctx, image, current)
                 self._ctx.screen_loader.update_current_screen_name(current)
                 if current == target_screen_name:
                     return GotoScreenResult(arrived=True, current_screen=current, steps=steps, reason=None)

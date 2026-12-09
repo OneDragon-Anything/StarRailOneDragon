@@ -1,7 +1,8 @@
 """虚构叙事独立应用:导航 → 编队屏 → 随机选人 → 挑战 → 回大世界。
 与末日幻影 app 同构的四段式编排,差异:无探测规模节点(虚构叙事固定
 2 节点 8 人);选关→编队屏 = 点「纸鹤-关卡01」(最高已解锁关卡建模仅 01,
-增益装配由组合 op 内的战意效果单选 + 荒腔走板三选一按位置兜底);
+增益装配由组合 op 内的战意效果单选 + 荒腔走板三选一按位置兜底;选关屏
+有未通关/通关后两种布局,进编队屏节点按布局取对应画面的纸鹤区域);
 无领奖段(期次奖励领取 op 未建模);挑战失败「列表到底未找到 X」同款
 换人重选韧性(共享 random_team)。选人策略为随机占位,真策略接在共享
 random_team。
@@ -36,7 +37,8 @@ from sr_od.operations.back_to_normal_world_plus import BackToNormalWorldPlus
 if TYPE_CHECKING:
     from sr_od.context.sr_context import SrContext
 
-_SELECT_SCREEN: str = '逐光捡金'
+_SELECT_SCREEN: str = '虚构叙事-选关'
+_SELECT_SCREEN_CLEARED: str = '虚构叙事-选关-通关后'
 _TEAM_SCREEN: str = '虚构叙事-编队'
 
 #: 挑战重试预算 = 初选 + 2 次换人重选;仅针对「列表到底未找到 X」形态
@@ -73,13 +75,21 @@ class PureFictionApp(SrApplication):
     def enter_team_screen(self) -> OperationRoundResult:
         """选关点「纸鹤-关卡01」→ 编队屏,until 双锚验证转移(点了≠进了)。
 
-        已在编队屏直接短路(挑战组合 op 前置 = 已在编队屏,其入口只校验不导航)。"""
+        已在编队屏直接短路(挑战组合 op 前置 = 已在编队屏,其入口只校验不导航)。
+        选关屏有未通关/通关后两种布局(三星通关后旗标整体左移,纸鹤区域分属
+        两个画面档,两档 id_mark 在通关后帧同帧全命中),按通关后布局独有的
+        「文本-星启模式」在场与否取对应画面的纸鹤区域——不能用画面匹配认画面
+        (get_match_screen_name 双命中时按画面档加载顺序取先者,落点不确定)。"""
         screen = self.last_screenshot
         if (self.round_by_find_area(screen, _TEAM_SCREEN, '标题-虚构叙事行').is_success
                 and self.round_by_find_area(screen, _TEAM_SCREEN, '标题-编队行').is_success):
             return self.round_success()
+        if self.round_by_find_area(screen, _SELECT_SCREEN_CLEARED, '文本-星启模式').is_success:
+            select_screen = _SELECT_SCREEN_CLEARED
+        else:
+            select_screen = _SELECT_SCREEN
         return self.round_by_find_and_click_area(
-            screen, _SELECT_SCREEN, '纸鹤-关卡01',
+            screen, select_screen, '纸鹤-关卡01',
             until_find_all=[
                 (_TEAM_SCREEN, '标题-虚构叙事行'),
                 (_TEAM_SCREEN, '标题-编队行'),
