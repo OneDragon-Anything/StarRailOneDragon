@@ -98,11 +98,13 @@ def identify_crop(crop: MatLike, templates: list[AvatarTemplate]) -> MemberGuess
     )
 
 
-def read_left_tab(ctx: SrContext, image: MatLike) -> str | None:
-    """左侧当前激活 tab 名(亮度判激活,标定见 tl_team_obs 模块 docstring);两个标签都读不到时 None。"""
+def read_left_tab(ctx: SrContext, image: MatLike,
+                  screen_name: str = SCREEN_NAME) -> str | None:
+    """左侧当前激活 tab 名(亮度判激活,标定见 tl_team_obs 模块 docstring);两个标签都读不到时 None。
+    screen_name:tab area 归属屏(各编队屏页签坐标独立建档),默认忘却之庭编队屏。"""
     result: tuple[float, str] | None = None
     for tab_name in ('角色列表', '预设编队'):
-        rect = get_area_rect(ctx, f'tab-{tab_name}')
+        rect = get_area_rect(ctx, f'tab-{tab_name}', screen_name)
         if rect is None:
             continue
         crop = image[rect.y1:rect.y2, rect.x1:rect.x2]
