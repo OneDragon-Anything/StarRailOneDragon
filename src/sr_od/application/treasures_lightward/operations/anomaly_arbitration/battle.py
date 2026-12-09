@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from sr_od.context.sr_context import SrContext
 
 _SELECT_SCREEN: str = '异相仲裁-选关'
+_KNIGHT_READY_SCREEN: str = '异相仲裁-骑士挑战'
 _BRIEF_SCREEN: str = '异相仲裁-骑士简报'
 _NODE_SCENE_SCREEN: str = '异相仲裁-节点画面'
 _KING_NODE_SCENE_SCREEN: str = '异相仲裁-王棋节点画面'
@@ -81,6 +82,13 @@ _NO_EVIDENCE_ROUND_LIMIT: ClassVar[int] = 12
 #: 等待自动战斗的巡看间隔(结算页出现最多晚 10 秒被发现,相对一局 5-8 分钟可忽略)
 _WAIT_ROUND_SECONDS: ClassVar[float] = 10
 
+#: 星数没读到时重读一轮的等待(实机 live-12 认出胜利页后约 0.6 秒读星数读空;
+#: 星星入场的时长没有存档帧可估,取保守值)
+_STAR_READ_WAIT_SECONDS: ClassVar[float] = 2
+
+#: 星数读数的轮数上限(到上限还没读到不拦退出,状态文字提醒到选关屏或骑士挑战屏上看)
+_STAR_READ_MAX_ROUNDS: ClassVar[int] = 3
+
 #: 星级槽位的两个标准色(实测:金 RGB(203,146,53),灰 RGB(112,111,144)),
 #: 读法 = 每槽取亮像素均值色,离哪个近算哪个;不按金色数色块(底半透明,光效会多数)
 _STAR_GOLD_RGB: tuple[int, int, int] = (203, 146, 53)
@@ -101,13 +109,29 @@ def _read_area_text(ctx: OneDragonContext, screen, screen_name: str, area_name: 
     return ''.join(result.data for result in results)
 
 
+def _normalize_wave_text(text: str) -> str | None:
+    """把「现在/总数」结构的波次识别结果修正成规范形,修不出返回 None。
+
+    按项目入口文件 §8 的规矩对结构已知的文本做规则修正,不针对单个串:
+    ①斜杠两侧去前导零(实机把「1/1」读成「01/1」);
+    ②「/」被读成「1」的还原:整条只剩数字、恰为「个位1个位」时把中间那个「1」
+    当斜杠拆开(两侧都是 1-9 的个位;带斜杠的读法优先,还原不了不下猜)。"""
+    found = re.search(r'(\d+)\s*/\s*(\d+)', text)
+    if found is not None:
+        return f'{int(found.group(1))}/{int(found.group(2))}'
+    digits = re.sub(r'\D', '', text)
+    found = re.fullmatch(r'([1-9])1([1-9])', digits)
+    if found is not None:
+        return f'{found.group(1)}/{found.group(2)}'
+    return None
+
+
 def _read_wave(ctx: OneDragonContext, screen) -> str | None:
-    """读「区域-波次」,按「数字/数字」取(整条会左右挪,还会带着左边小图标读成别的)。"""
+    """读「区域-波次」,修正成「现在/总数」规范形(整条会左右挪,还会带着左边小图标读成别的)。"""
     text = _read_area_text(ctx, screen, flow_probe.BATTLE_SCREEN, '区域-波次')
     if text is None:
         return None
-    found = re.search(r'\d+/\d+', text)
-    return found.group(0) if found else None
+    return _normalize_wave_text(text)
 
 
 def _read_rounds(ctx: OneDragonContext, screen) -> int | None:
@@ -175,7 +199,7 @@ class TlAaBattle(SrOperation):
     """异相仲裁自动战斗并退出:关掉简报、走近首领开打、等自动战斗打完、从结算页退回选关。全程只用自动战斗,进战斗以后不按任何键。
     起点:异相仲裁-骑士简报、骑士或王棋的节点画面、战斗中、战斗胜利页、战斗失败页,在这几屏的哪一屏都能起跑;终点:异相仲裁-选关。骑士和王棋通用。
     打赢返回成功,状态写成「挑战成功:N 星;战斗中最后读到的消耗轮次 n」;打输返回失败,状态第一眼是「战斗失败」,画面同样已经退回选关。打输是挑战结果,不是操作出错,不要自动重新发起挑战。
-    要拿到返回数据里的 stars、rounds、last_wave、last_progress,调用时必须传 block=True;不阻塞时到 get_run_status 的 last_status 里看状态文字,成绩都在里面。
+    不要传 block=True:调用 30 秒就超时、拿不到返回数据,运行照常跑完。用不阻塞的方式发起,再用 get_run_status 等它结束,成绩在状态文字里。
     全程不点「再次挑战」「重新挑战」「继续挑战」。战斗超过 30 分钟没结束就失败退出,不动战斗里的任何东西;还在打就重跑本操作单元接着等。
     跑着的时候看进度只用 get_run_status。不要调实时截图的 analyze_screen:它截图以前会挪鼠标,节点画面里挪鼠标会转视角。一定要看画面,给 analyze_screen 传 move_mouse=False。
     失败了看文案里停在哪一屏:简报、节点画面、战斗中、结算页都能重跑本操作单元接着做。整屏是插画或光效、右上角没有字,多半是战斗里的技能动画,等十几秒重跑,不要建档。
@@ -191,7 +215,7 @@ class TlAaBattle(SrOperation):
         self._exit_clicks: int = 0  #: 退出结算页的点击数(两个按钮共用,一次运行从不清零)
         self._idle_rounds: int = 0  #: 退出时连续「没点到」的轮数(点成一次清零)
         self._no_evidence_rounds: int = 0  #: 等待时连续既无结算页也无战斗证据的轮数
-        self._stars_read: bool = False  #: 胜利页星数已读过(只读一次,读不到也不拦退出)
+        self._stars_rounds: int = 0  #: 胜利页星数读数已跑的轮数(读到即停,到上限不拦退出)
         self._stars: int | None = None  #: 这一局的星数(打输、没读到是 None)
         self._last_wave: str | None = None  #: 战斗中最后一次读到的波次,如 '1/2'
         self._last_rounds: int | None = None  #: 战斗中最后一次读到的消耗轮次
@@ -206,7 +230,7 @@ class TlAaBattle(SrOperation):
         self._exit_clicks = 0
         self._idle_rounds = 0
         self._no_evidence_rounds = 0
-        self._stars_read = False
+        self._stars_rounds = 0
         self._stars = None
         self._last_wave = None
         self._last_rounds = None
@@ -230,7 +254,7 @@ class TlAaBattle(SrOperation):
         return self.screenshot()
 
     def _result_data(self) -> dict:
-        """返回数据(键固定四个,读不到给 None 不给空字符串;要拿到必须 block=True)。"""
+        """返回数据(键固定四个,读不到给 None 不给空字符串)。"""
         return {
             'stars': self._stars,
             'rounds': self._last_rounds,
@@ -239,9 +263,11 @@ class TlAaBattle(SrOperation):
         }
 
     def _win_status_text(self) -> str:
-        stars = self._stars if self._stars is not None else '没读到'
         rounds = self._last_rounds if self._last_rounds is not None else '没读到'
-        return f'挑战成功：{stars} 星；战斗中最后读到的消耗轮次 {rounds}'
+        if self._stars is None:
+            return (f'挑战成功：没读到 星，星数到{_SELECT_SCREEN}或'
+                    f'{_KNIGHT_READY_SCREEN}屏上看；战斗中最后读到的消耗轮次 {rounds}')
+        return f'挑战成功：{self._stars} 星；战斗中最后读到的消耗轮次 {rounds}'
 
     def _lose_status_text(self) -> str:
         wave = self._last_wave if self._last_wave is not None else '没读到'
@@ -429,7 +455,8 @@ class TlAaBattle(SrOperation):
     @operation_node(name='胜利页退出', node_max_retry_times=12)
     def _exit_from_victory(self) -> OperationRoundResult:
         """先认排法再点按钮(两键=返回异相仲裁,三键=退出),到选关屏算退出;
-        读星数只在点退出以前做、只读一次,读不到不拦退出。"""
+        读星数在点退出以前做:没读到按轮重读(实机首帧读空过,星星入场晚于认页),
+        到上限还没读到不拦退出。"""
         screen = self.last_screenshot
         current = self.check_and_update_current_screen(
             screen, screen_name_list=[_SELECT_SCREEN, _VICTORY_SCREEN])
@@ -437,11 +464,16 @@ class TlAaBattle(SrOperation):
             return self.round_success(self._win_status_text(), data=self._result_data(), wait=0)
         if current != _VICTORY_SCREEN:
             return self._idle_off_settlement('胜利页退出')
-        if not self._stars_read:
+        if self._stars is None and self._stars_rounds < _STAR_READ_MAX_ROUNDS:
+            self._stars_rounds += 1
             self._stars = _read_stars(self.ctx, screen)
-            self._stars_read = True
-            log.info('%s 胜利页星数读数: %s', self.display_name,
-                     self._stars if self._stars is not None else '没读到')
+            log.info('%s 胜利页星数读数(第 %s 轮): %s', self.display_name,
+                     self._stars_rounds, self._stars if self._stars is not None else '没读到')
+            if self._stars is None and self._stars_rounds < _STAR_READ_MAX_ROUNDS:
+                return self.round_wait(
+                    f'星数没读到，等 {_STAR_READ_WAIT_SECONDS:g} 秒重读'
+                    f'({self._stars_rounds}/{_STAR_READ_MAX_ROUNDS})',
+                    wait=_STAR_READ_WAIT_SECONDS)
         if self._exit_clicks >= _EXIT_CLICK_LIMIT:
             return self._fail_with_shot(
                 '胜利页退出',
