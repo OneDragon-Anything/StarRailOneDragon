@@ -18,8 +18,9 @@ op/工具、参数、成功状态、失败解读与去向。分工:玩法机制�
   op_id 前缀统一为 `sr_od.application.treasures_lightward.operations.<子包>.<模块>.<类名>`,
   子包按玩法分:`forgotten_hall`(FH) / `pure_fiction`(PF) / `apocalyptic_shadow`(AS);
   公共导航(`goto_treasures_lightward`)直接在 `operations` 根下。
-- 选关与编队屏 `pc_alt=true`(锁光标):MCP 手动点击传 `click_game(x, y, pc_alt=True)`;
-  op 内框架点击自带处理,无需关心。
+- 锁光标画面(`pc_alt=true`)只有「忘却之庭-编队」「忘却之庭-节点画面」(节点间待命场景,
+  PF/AS 同构复用其 area):这两屏上点界面元素,MCP 手动点击传 `click_game(x, y, pc_alt=True)`;
+  其余画面 `pc_alt=false`,普通点击即可。op 内框架点击自带处理,无需关心。
 - 「增益读取」「首领原型库」「攻略搜索」等挑战前情报工作走 SKILL.md 公共路由,
   本文不重复。
 
