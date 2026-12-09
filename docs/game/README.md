@@ -44,7 +44,7 @@
 ## 现状(2026-07-29 建档 doc 阶段完成)
 
 - screen_info 34 画面(识别模型)+ ~20 app。
-- **docs/game/ 知识文档:13 画面 doc + 15 玩法 doc**(逐光捡金玩法 doc 已移入 skill `skills/sr-od-treasures-lightward/references/gameplay.md`,见「规范」节),34 screen_info + ~20 app 全覆盖(对话 doc 为 screen_info 缺口补档)。
+- **docs/game/ 知识文档:画面 doc(`screens/`)+ 玩法 doc(`gameplay/`)两族,数量随建档增长,以各自索引为准**(逐光捡金玩法 doc 已移入 skill `skills/sr-od-treasures-lightward/references/gameplay.md`,见「规范」节;对话 doc 为 screen_info 缺口补档)。
 - **画面 doc**(`screens/`):normal_world(含 basic/battle_fail 子态) / phone_menu / mission / synthesize / team / 角色(character) / store / bag(10 分类总览) / large_map / enter_game(含 choose_account/logout_dialog 子态) / battle / misc_screens(common/catapult/fast_recover_dialog) / 对话(dialog,NPC 选项对话;未在 screen_info)。
 - **玩法 doc**(`gameplay/`):sim_uni / trailblaze_power / assignments / world_patrol / echo_of_war / ornamenet_extraction / nameless_honor / div_uni / guide / email / support_character / daily_training / relic_salvage / misc_apps(calibrator/large_map_recorder/buy_xianzhou_parcel/memory_crystal_shard/trick_snack)。
 - **随 skill 的玩法知识**:消费充值 → `skills/sr-od-game-consume/references/月卡充值.md`(小月卡购买/续订路由 + 消耗红线;大月卡/跃迁规划中);货币战争 → `skills/sr-od-currency-war/references/01-玩法基础.md`(玩法基础,进阶篇在同目录)。
