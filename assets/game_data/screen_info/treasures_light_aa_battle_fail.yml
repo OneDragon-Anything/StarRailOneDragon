@@ -1,0 +1,51 @@
+screen_id: treasures_light_aa_battle_fail
+screen_name: 异相仲裁-战斗失败
+pc_alt: false
+area_list:
+- area_name: 按钮-返回异相仲裁
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 680
+  - 905
+  - 862
+  - 968
+  text: 返回异相仲裁
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-选关
+- area_name: 标题-战斗失败
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 730
+  - 205
+  - 1190
+  - 330
+  text: 战斗失败
+  lcs_percent: 0.5
+- area_name: 按钮-再次挑战
+  area_type: text
+  pc_rect:
+  - 1075
+  - 905
+  - 1270
+  - 968
+  text: 再次挑战
+  lcs_percent: 0.5
+- area_name: 区域-弱点
+  area_type: none
+  pc_rect:
+  - 490
+  - 500
+  - 1435
+  - 562
+- area_name: 文本-推荐队伍等级
+  area_type: text
+  pc_rect:
+  - 490
+  - 440
+  - 1445
+  - 492
+  text: 推荐队伍等级
+  lcs_percent: 0.5

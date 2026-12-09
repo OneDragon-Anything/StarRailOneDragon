@@ -186,3 +186,5 @@ area_list:
   - 1006
   text: 确认
   lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-骑士挑战
