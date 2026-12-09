@@ -73,6 +73,8 @@ area_list:
   - 1006
   text: 装配效果
   lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-王棋编队
 - area_name: 按钮-关闭X
   area_type: none
   pc_rect:

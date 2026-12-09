@@ -40,6 +40,8 @@ area_list:
   - 325
   - 1275
   - 465
+  goto_list:
+  - 虚构叙事-编队
 - area_name: 纸鹤-关卡03
   area_type: none
   pc_rect:
@@ -47,6 +49,8 @@ area_list:
   - 705
   - 1430
   - 845
+  goto_list:
+  - 虚构叙事-编队
 - area_name: 入口-故事馈赠
   area_type: none
   pc_rect:

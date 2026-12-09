@@ -40,6 +40,8 @@ area_list:
   - 46
   - 1888
   - 90
+  goto_list:
+  - 异相仲裁-选关
 - area_name: 按钮-骑士一
   area_type: none
   pc_rect:
