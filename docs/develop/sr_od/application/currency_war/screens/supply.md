@@ -13,11 +13,11 @@
 
 ## 3. 观察面
 
-观察 node = 节点完成门(`_in_node`)+ 选项一次读(每访问恰一次,决策轮复用 obs 载体不重读)。读屏点改道两态(`cw_sim_ports.sim_or_live_observation`):装 sim 后端 → 生成器产物 `cw_sim_obs_gen.gen_supply` 吃状态容器 `supply` 现值组装(经同名 report 落状态容器,不回填执行载体);否则执行实机读链(选项 + 刷新识别标志同帧一次读)。实机读链选项读取 `obs/cw_node_obs.py::read_supply_options`(归并纯函数 `_group_supply_columns` 可离线单测):
+观察 node = 节点完成门(`_in_node`)+ 选项一次读(每访问恰一次,决策轮复用 obs 载体不重读)。读屏点改道两态(`cw_sim_ports.sim_or_live_observation`):装 sim 后端 → 生成器产物 `cw_sim_obs_gen.gen_supply` 吃状态容器 `supply` 现值组装(经同名 report 落状态容器,不回填执行载体);否则执行实机读链(选项 + 刷新识别标志同帧一次读)。实机读链选项读取 `obs/cw_node_obs.py::read_supply_options`(按列去重纯函数 `_dedupe_supply_anchors`、归并纯函数 `_group_supply_columns` 可离线单测):
 
-- **列数动态探测**(通常 4 选 1;augment 改写下实测 3-5 不等,禁写死):**以角色名坐标定列骨架**(y 500-600 行内识别角色名,roster 校验滤噪;x 序 = 列骨架,列 = 选项 = 角色 + 随选装备组,选中一并获得、非穿戴语义);装备行(y 640-780)按 x 聚簇后按簇心 x 归入最近的角色名列参考点(容差常量;簇心 = 装备名 OCR 文本中心);孤儿簇(该列角色名失读)自成列 char='' 不并入邻列,无装备参考点时成 char-only 列(equip=''——人才储备类变体天然承接);
+- **列数动态探测**(通常 4 选 1;augment 改写下实测 3-5 不等,禁写死):**以卡名行识别标志定列骨架**——卡名行 y 带(500-600)内的文本逐条三分类(角色名单命中 = 角色卡 / 含「武装箱」= 武装箱组合卡 / 其余 = 未知卡,原文保留),再按列去重(同一列的识别标志按 x 聚簇,只留最靠下的一条:卡名行在带内恒最靠下,它上方的羁结名行不多出列);x 序 = 列骨架,列 = 选项 = 卡 + 随选装备组,选中一并获得、非穿戴语义;装备行(y 640-780)按 x 聚簇后按簇心 x 归入最近的卡名行识别标志(容差常量;簇心 = 装备名 OCR 文本中心);孤儿簇(该列卡名行失读)自成列 char='' 不并入邻列,无装备簇的识别标志成无装备列(equip=''——人才储备类、武装箱单卡变体天然承接);
 - 钻识别双通道:主 = SIFT(装备 icon 带扫三钻模板 → 命中点按最近簇心归列,`cw_equipment` 模板库)、兜底 = 装备名精确匹配三钻集合(遍历全列件名,非子串,防带钻字误判);
-- 每列产出 `(SupplyOption(idx, char, equip, extra_equips, has_diamond), 卡身点击点)`(equip = 列内画面 y 序首件,extra_equips = 其余件,OCR 原文未归一)。
+- 每列产出 `(SupplyOption(slot, kind, char, equip, extra_equips, has_diamond, anchor_text), 卡身点击点)`(equip = 列内画面 y 序首件,extra_equips = 其余件,OCR 原文未归一;kind 封闭三值,char 非空 = 可入席角色,字段语义的单一源 = `cw_events.SupplyOption` docstring)。
 
 **执行载体与决策载体分立**:实机读链同步填充实例载体 `_refresh_point`(刷新文本识别标志)——只被刷新分支的机械执行消费,**禁承载决策输入、禁作决策门槛**(决策输入与门槛一律读 obs 载体 `options`;点卡坐标不留在画面 op 里,经观察上报进状态容器 `supply_opts_xy`,由动作 op 按 `slot` 自取;纪律权威版本 = [op-layer.md](op-layer.md) §1.1 实例载体纪律;sim 观察改道不回填执行载体,门槛挂错载体 = sim 策略器结构性不可达,补给曾因此盲点兜底无声消耗节点,已根修)。
 
