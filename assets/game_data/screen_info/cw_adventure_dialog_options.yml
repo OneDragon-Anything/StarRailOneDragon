@@ -1,0 +1,25 @@
+screen_id: cw_adventure_dialog_options
+screen_name: 货币战争-茶歇对话-选项
+pc_alt: false
+area_list:
+- area_name: 标识-玩家头像
+  area_type: template
+  id_mark: true
+  pc_rect:
+  - 1749
+  - 105
+  - 1867
+  - 585
+  template_sub_dir: cw_others
+  template_id: adventure_dialog_player_avatar
+  template_match_threshold: 0.7
+- area_name: 按钮-选项返回
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1125
+  - 655
+  - 1860
+  - 870
+  text: 返回
+  lcs_percent: 0.7
