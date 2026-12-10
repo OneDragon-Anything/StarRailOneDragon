@@ -14,7 +14,10 @@ from cv2.typing import MatLike
 
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.geometry.rectangle import Rect
-from one_dragon.utils.str_utils import longest_common_subsequence_length
+from one_dragon.utils.str_utils import (
+    find_best_match_by_similarity,
+    longest_common_subsequence_length,
+)
 from sr_od.application.currency_war.kernel.cw_overlay_registry import (
     derive_upper_screens,
 )
@@ -140,16 +143,43 @@ CHAR_NAME_SEP_CANON: str = '·'
 CHAR_NAME_SEP_RE: re.Pattern[str] = re.compile('[•‧∙・]')   # U+2022 圆点 / U+2027 / U+2219 / U+30FB
 
 
+#: 形近兜底的相似阈值 = str_utils.find_best_match_by_similarity 现行惯例 0.5(两字名单名差一字恰
+#: 0.5,「爻光」误读「交光」可归位);并列拒判分差 0.05(等长单字替换的分只落在 1-1/len,并列即拒)。
+CHAR_SIMILAR_THRESHOLD: float = 0.5
+CHAR_SIMILAR_AMBIGUITY_MARGIN: float = 0.05
+
+
+def _similar_char_name(text: str) -> str | None:
+    """角色名形近兜底(纯函数):OCR 形近误读的典型形态 = 等长单字替换(「爻光」读成「交光」),
+    故只在等长名单候选里做 Levenshtein 相似匹配(str_utils,过 :data:`CHAR_SIMILAR_THRESHOLD`
+    才收);放开等长限制会误收名字带里的非名字文本(实测「开拓银轨」距「开拓者」恰 0.5 被误收)。
+    最佳与次高分差不足(:data:`CHAR_SIMILAR_AMBIGUITY_MARGIN`)= 名单内歧义不可分辨,不猜返 None。
+    """
+    roster = sorted(n for n in _CW.character_roster if len(n) == len(text))
+    best, top = find_best_match_by_similarity(
+        text, roster, threshold=CHAR_SIMILAR_THRESHOLD)
+    if best is None:
+        return None
+    _second, second = find_best_match_by_similarity(
+        text, [n for n in roster if n != best], threshold=0.0)
+    if top - second < CHAR_SIMILAR_AMBIGUITY_MARGIN:
+        return None
+    return best
+
+
 def canonical_char_name(text: str) -> str | None:
     """画面上读到的角色名 → 角色名单里的规范名;不是角色名单里的名字 → None。
 
-    先按原文查;查不到把间隔号的识别变体(:data:`CHAR_NAME_SEP_RE`)换成规范间隔号再查。
+    先按原文查;查不到把间隔号的识别变体(:data:`CHAR_NAME_SEP_RE`)换成规范间隔号再查;
+    仍查不到走形近兜底(:func:`_similar_char_name`,等长单字替换 + 阈值 + 并列歧义拒判)。
     """
     hit = _CW.get_char(text)
     if hit is None:
         canon = CHAR_NAME_SEP_RE.sub(CHAR_NAME_SEP_CANON, text)
         hit = _CW.get_char(canon) if canon != text else None
-    return hit.name if hit is not None else None
+    if hit is not None:
+        return hit.name
+    return _similar_char_name(text)
 
 
 def shop_card_click_points(ctx: SrContext) -> list[Point]:
