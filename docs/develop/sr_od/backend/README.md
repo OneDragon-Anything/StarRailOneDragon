@@ -74,6 +74,7 @@ GUI 启动：打开「开发工具 -> MCP 服务」，使用同一条入口命�
 
 ## 相关文档
 
+- [文字识别用法](../../one_dragon/modules/ocr.md) - 两个入口、先裁剪还是整张识别、建档和自己读字时的约定
 - [一条龙整体架构](../../one_dragon/one_dragon_architecture.md) - Layer 0 运行层
 - [AI 编码助手接入](../../setup/ai_coding.md) - MCP / skill 接入
 - [AI Coding Harness 工程](../../harness/README.md) - 方向 B 路线图
