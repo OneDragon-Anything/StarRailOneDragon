@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 import cv2
@@ -86,7 +87,7 @@ def ensure_boss_weakness_map(ctx: SrContext) -> dict[str, list[str]]:
     cached = getattr(ctx, 'tl_boss_weakness_map', None)
     if cached is not None:
         return cached
-    path = os_utils.get_path_under_work_dir('assets', 'game_data', _BOSS_WEAKNESS_FILE)
+    path = os.path.join(os_utils.get_path_under_work_dir('assets', 'game_data'), _BOSS_WEAKNESS_FILE)
     data = YamlOperator(path).data or {}
     out: dict[str, list[str]] = {}
     for mode_bosses in data.values():

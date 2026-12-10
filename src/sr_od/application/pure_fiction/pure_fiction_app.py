@@ -106,7 +106,7 @@ class PureFictionApp(SrApplication):
         pool = [name for name in full_pool if name in known]
         dropped = len(full_pool) - len(pool)
         if dropped:
-            log.info('虚构叙事 app: 角色池剔除不在常量表的名单 %d 个', dropped)
+            log.info('虚构叙事 app: 角色池剔除不在角色数据名单的 %d 个', dropped)
         try:
             self._team_names = pick_random_teams(pool, 2)
         except ValueError as e:

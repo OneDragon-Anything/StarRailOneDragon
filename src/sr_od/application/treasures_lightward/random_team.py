@@ -8,9 +8,9 @@ import random
 import re
 from typing import ClassVar
 
-#: 默认池 = 米游社账号持有名单 ∩ 常量表名字校验后的快照,随账号养成/抽卡过期
+#: 默认池 = 米游社账号持有名单 ∩ 角色数据名单校验后的快照,随账号养成/抽卡过期
 #: (过期表现为填充失败「列表到底未找到」),可在各 app 配置覆盖 character_pool。
-#: 「开拓者」被排除:米游社返回裸名「开拓者」,常量表按命途×性别拆名,进池会被名字校验拒绝。
+#: 「开拓者」被排除:米游社返回裸名「开拓者」,角色数据按命途×性别拆名,进池会被名字校验拒绝。
 DEFAULT_CHARACTER_POOL: list[str] = [
     '星神★阿哈', '姬子•启行', '远坂凛', '千冶•刃', '银狼LV.999', '真珠', '爻光',
     '丹恒•腾荒', '长夜月', '海瑟音', '风堇', '遐蝶', '缇宝', '大丽花', '波提欧',
@@ -59,7 +59,7 @@ def extract_missing_name(status: str | None) -> str | None:
 
 def re_pick(pool: list[str], excluded: set[str], team_count: int) -> list[str]:
     """从**已过合法性过滤**的候选池剔除不可扫名单后重选;池不足抛
-    ValueError(调用方转失败)。合法性过滤(∩ 常量表)由调用方先行完成,
+    ValueError(调用方转失败)。合法性过滤(∩ 角色数据名单)由调用方先行完成,
     本函数只做剔除与抽取。"""
     return pick_random_teams(
         [name for name in pool if name not in excluded], team_count)
