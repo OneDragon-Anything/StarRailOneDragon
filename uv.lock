@@ -1248,6 +1248,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "gensim" },
     { name = "librosa" },
+    { name = "mcp" },
     { name = "numpy" },
     { name = "onnxruntime-directml" },
     { name = "opencv-python" },
@@ -1264,6 +1265,7 @@ dependencies = [
     { name = "scipy" },
     { name = "shapely" },
     { name = "soundcard" },
+    { name = "uvicorn" },
     { name = "websocket-client" },
 ]
 
@@ -1272,7 +1274,6 @@ dev = [
     { name = "colorama" },
     { name = "imageio-ffmpeg" },
     { name = "matplotlib" },
-    { name = "mcp" },
     { name = "polib" },
     { name = "pyinstaller" },
     { name = "pypinyin" },
@@ -1283,7 +1284,6 @@ dev = [
     { name = "pytest-xdist" },
     { name = "pyuac" },
     { name = "ruff" },
-    { name = "uvicorn" },
 ]
 
 [package.metadata]
@@ -1291,6 +1291,7 @@ requires-dist = [
     { name = "cryptography", specifier = "==50.0.0" },
     { name = "gensim", specifier = "==4.4.0" },
     { name = "librosa", specifier = "==0.10.2.post1" },
+    { name = "mcp", specifier = "==1.28.1" },
     { name = "numpy", specifier = "==2.4.6" },
     { name = "onnxruntime-directml", specifier = "==1.24.4" },
     { name = "opencv-python", specifier = "==4.13.0.92" },
@@ -1307,6 +1308,7 @@ requires-dist = [
     { name = "scipy", specifier = "==1.17.1" },
     { name = "shapely", specifier = "==2.1.2" },
     { name = "soundcard", specifier = "==0.4.6" },
+    { name = "uvicorn", specifier = "==0.49.0" },
     { name = "websocket-client", specifier = "==1.9.2" },
 ]
 
@@ -1315,7 +1317,6 @@ dev = [
     { name = "colorama", specifier = "==0.4.6" },
     { name = "imageio-ffmpeg", specifier = ">=0.6.0" },
     { name = "matplotlib", specifier = ">=3.11.1" },
-    { name = "mcp", specifier = ">=1.0.0" },
     { name = "polib", specifier = "==1.2.0" },
     { name = "pyinstaller", specifier = "==6.7.0" },
     { name = "pypinyin", specifier = "==0.54.0" },
@@ -1326,7 +1327,6 @@ dev = [
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "pyuac", specifier = "==0.0.3" },
     { name = "ruff", specifier = ">=0.12.10" },
-    { name = "uvicorn", specifier = ">=0.30.0" },
 ]
 
 [[package]]

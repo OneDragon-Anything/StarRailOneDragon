@@ -24,6 +24,9 @@ dependencies = [
     "psutil==7.2.2",
     # 米游社登录 RSA 加密（one_dragon/mys）；此前经 mcp→pyjwt[crypto] 传递可用，显式声明消除传递链断裂风险（T-1 配套基建）
     "cryptography==50.0.0",
+    # MCP server 依赖：发布链 uv export --no-dev 只导主依赖，必须挂主依赖（对齐 ZZZ）
+    "mcp==1.28.1",
+    "uvicorn==0.49.0",
     "numpy==2.4.6",
     "scipy==1.17.1",
     "requests==2.34.2",
@@ -36,7 +39,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "colorama==0.4.6",
-    "mcp>=1.0.0",
     "polib==1.2.0",
     "pyinstaller==6.7.0",
     "pypinyin==0.54.0",
@@ -45,7 +47,6 @@ dev = [
     "pytest-asyncio>=1.1.0",
     "ruff>=0.12.10",
     "pyright>=1.1.411",
-    "uvicorn>=0.30.0",
     "matplotlib>=3.11.1",
     # record_screen(dev-only MCP 录屏 tool)依赖;后端经 `--group dev` 启动时可用。
     "imageio-ffmpeg>=0.6.0",
