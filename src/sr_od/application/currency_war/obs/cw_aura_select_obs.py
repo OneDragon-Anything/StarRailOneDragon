@@ -6,7 +6,6 @@
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -39,7 +38,7 @@ if TYPE_CHECKING:
 AURA_SELECT_SCREEN: str = '货币战争-主角光环选择'
 #: 入口门/判效共用的标题识别标志(判效另一条 = 回到备战家族画面,走框架画面判定,归画面 op 用)。
 A_TITLE: str = '标识-主角光环标题'
-#: 左右两张光环卡的卡面区(名字 = 卡内最靠上的、够 :data:`AURA_MIN_NAME_TEXT_LEN` 字长的文本条)。
+#: 左右两张光环卡的卡面区(名字 = 卡内文本条按 y 排序逐个过归一门的首个成功者)。
 A_CARD_L: str = '卡-左光环'
 A_CARD_R: str = '卡-右光环'
 #: 中央主角槽(拖角色入此槽 = 选定本轮主角;槽里显示的头像 = 本轮选定的角色)。
@@ -62,11 +61,6 @@ _AURA_NAMES: list[str] = [x.name for x in _CW.spot_lights]
 #: 注册表 4-6 字名为主,1 字误读 4 字名恰过阈。
 AURA_LCS_THRESHOLD: float = 0.75
 AURA_LCS_AMBIGUITY_MARGIN: float = 0.15
-#: 卡名候选文本的最短字数(空白剥离后),由名单与相似门算出、不手写:
-#: 最短名单名 2 字 × 阈值 0.75 上取整 = 2,单字文本结构上过不了归一门;
-#: 取名时排除它,徽章被误读成单字时不顶掉卡名。
-AURA_MIN_NAME_TEXT_LEN: int = math.ceil(
-    AURA_LCS_THRESHOLD * min(len(name) for name in _AURA_NAMES))
 
 # —— 预览槽拖拽源点排表(坐标来源 = 画面档槽位 area「前排-N/后排-N」,矩形中心 = 卡片中部)——
 # 产点不做现算偏移:框歪了改档,不在读法里补
@@ -207,16 +201,28 @@ def standardize_aura_name(raw: str) -> str:
 
 def read_aura_card_names(ctx: SrContext, screen: MatLike) -> tuple[str, str]:
     """左右两卡名字带 OCR → (左卡原文, 右卡原文)(空白剥离;读不到 = '')。
-    名字 = 卡 area 内剥空白后长度够 :data:`AURA_MIN_NAME_TEXT_LEN` 的文本条里中心点最靠上的一条
-    (单字文本结构上过不了归一门,排除后徽章被误读成单字时不顶掉卡名);一条不剩 ∨ 区域没建档 = ''。
+    名字 = 卡 area 内文本条按 y 中心升序逐个过 :func:`standardize_aura_name`
+    归一门取的首个成功者——徽章被整张识别误检出的「口」「01」这类文本结构上
+    过不了门,不会顶掉真卡名;全部过不了门 = 回退取最靠上的原文(供失败诊断,
+    归一门照样拒,不改变整帧 fail-clean);一条文本都没有 ∨ 区域没建档 = ''。
     """
     out: list[str] = []
     for area_name in (A_CARD_L, A_CARD_R):
         rect: Rect | None = _area_rect(ctx, area_name, AURA_SELECT_SCREEN)
-        items = [it for it in _ocr(ctx, screen, rect)
-                 if len((it.data or '').strip()) >= AURA_MIN_NAME_TEXT_LEN]
-        top = min(items, key=lambda t: t.y + t.h // 2) if items else None
-        out.append('' if top is None else (top.data or '').strip())
+        items = sorted(_ocr(ctx, screen, rect),
+                       key=lambda t: t.y + t.h // 2)
+        picked = ''
+        fallback = ''
+        for it in items:
+            text = (it.data or '').strip()
+            if not text:
+                continue
+            if not fallback:
+                fallback = text
+            if standardize_aura_name(text):
+                picked = text
+                break
+        out.append(picked or fallback)
     return out[0], out[1]
 
 
