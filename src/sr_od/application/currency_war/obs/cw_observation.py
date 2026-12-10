@@ -1613,7 +1613,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                     gold: int | None = None,
                     ) -> list[ShopSlot] | None:
     """SIFT 商店牌行 → 定长 5 槽三态数组(ShopSlot);返回 None = 店未开(收起识别标志 miss,调用方漏斗不写 payload)。买光 = [empty×5] 是合法真值,unknown = 应为内容但识别失败(决策一律跳过)。
-    `gold` = 调用方已读的本帧金币(读数链自身不读金币);>0 时 unknown/empty 槽逐槽记留证日志(偶发 card=None 取证,槽号+判定值+亮度+帧序),None/0 = 金币不足或未读,不留证(金币 0 全 None 是灰带形态,已销案)。
+    `gold` = 调用方已读的本帧金币(读数链自身不读金币);>0 时 unknown 槽逐槽记 info 留证日志(偶发 card=None 取证,槽号+判定值+亮度+帧序),empty 槽(常态占位带)降 debug 防噪音;None/0 = 金币不足或未读,两档都不留证(金币 0 全 None 是灰带形态,已销案)。
     逐槽判定:rect 缺失 = unknown(建档漂移);亮度均值 <50 = empty(确定性占位带,实测真卡 min 67.4 vs 空槽 19.5);50-60 灰带先查「试用」标签(命中 = 试用卡放行 SIFT 标 trial=True,无标签 = unknown 灰带不猜);≥60 进 SIFT:命中 = content,miss = unknown。
     终判稳定门:全 empty 或含 unknown 的判定成立前 0.8s 后重读一次,两帧逐槽一致才接受,不一致 = 过渡帧以第二次为准(上限一次,不构成等待环);离线帧不睡,重读经 _reread_frame(非实时帧返 None → 收起标志重判返 None、其余保首读)。
     faction 语义:'?'= 未知(name 空/不在注册表);''= 已知无阵营(白厄类)。返回的牌面是该图自己的,不是当前画面。
@@ -1678,8 +1678,9 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             if _mean < 50:
                 # 确定性占位带(实测空槽 19.5;低等级商店后槽未解锁是常态)
                 if _log_evidence:
-                    log.info('[cw][read_shop_cards] 商店牌%d 留证:判empty'
-                             '(亮度%.1f,%s,gold=%s)', i, _mean, frame_tag, gold)
+                    # 常态空槽每帧都有,降 debug 防噪音;取证目标(偶发识别失败)只在 unknown 档 info。
+                    log.debug('[cw][read_shop_cards] 商店牌%d 留证:判empty'
+                              '(亮度%.1f,%s,gold=%s)', i, _mean, frame_tag, gold)
                 out.append(ShopSlot(kind='empty'))
                 continue
             # 「试用」标签检查对全部内容亮度域(≥50)无条件执行:同一试用形态有灰暗化与正常
