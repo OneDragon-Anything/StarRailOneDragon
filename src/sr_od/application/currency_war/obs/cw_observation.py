@@ -752,9 +752,12 @@ def read_shop_refresh_cost(ctx: SrContext, screen: MatLike) -> int | None:
 
 def read_streak(ctx: SrContext, screen: MatLike) -> int | None:
     """连胜/连败数(「文本-连胜数」);正负语义待核(正=连胜?),现读 magnitude;None=未读到。
-    放大读(与同屏小字字段同管线):native 直读在渲染变异帧失读(rect 内数字清晰但 det 漏检),3x 放大可读。
+    两级管线:_ocr_upscaled 取不到整数 → _ocr_upscaled_binarized 重试;两级互不可替——3 倍放大读不到「6」「8」「9」的实机帧(二值化读得到),二值化读不到「1」(放大读成「01」)。
     """
-    v = _first_int([r.data for r in _ocr_upscaled(ctx, screen, _area_rect(ctx, '文本-连胜数'))])
+    rect = _area_rect(ctx, '文本-连胜数')
+    v = _first_int([r.data for r in _ocr_upscaled(ctx, screen, rect)])
+    if v is None:
+        v = _first_int([r.data for r in _ocr_upscaled_binarized(ctx, screen, rect)])
     if v is not None and 0 <= v <= 20:      # magnitude(符号待核);连胜/连败一般 ≤20
         return v
     return None
