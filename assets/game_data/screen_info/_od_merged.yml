@@ -4463,7 +4463,7 @@
     - 230
     - 220
     - 310
-    - 580
+    - 800
     template_sub_dir: cw_others
     template_id: rail_shop_badge
     template_match_threshold: 0.7
