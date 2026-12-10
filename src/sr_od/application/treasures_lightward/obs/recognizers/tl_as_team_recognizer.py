@@ -76,9 +76,8 @@ class TlAsTeamRecognizer(ScreenRecognizer):
         """读编队画面结构化事实 → dict;字段含义见 ``extras_doc``。"""
 
         def _hit(badge: str) -> bool:
-            return find_area_in_screen(
-                ctx, image, ctx.screen_loader.get_area(SCREEN_NAME, badge)
-            ) is FindAreaResultEnum.TRUE
+            area = ctx.screen_loader.get_area(SCREEN_NAME, badge)
+            return find_area_in_screen(ctx, image, area, crop_first=False) is FindAreaResultEnum.TRUE
 
         difficulty: str | None = None
         # 徽章同 rect 异文案;相邻难度文案互 LCS 0.75,靠 area 阈值(0.85)拦互相误命中,先判哪个无关对错
@@ -88,7 +87,7 @@ class TlAsTeamRecognizer(ScreenRecognizer):
                 break
 
         tab_area = ctx.screen_loader.get_area(SCREEN_NAME, '列表-角色列表页签')
-        list_open = find_area_in_screen(ctx, image, tab_area) is FindAreaResultEnum.TRUE
+        list_open = find_area_in_screen(ctx, image, tab_area, crop_first=False) is FindAreaResultEnum.TRUE
 
         view = AsTeamView(
             difficulty=difficulty,

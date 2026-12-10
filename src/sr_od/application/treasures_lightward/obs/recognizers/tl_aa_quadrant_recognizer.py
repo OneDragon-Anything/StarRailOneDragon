@@ -44,7 +44,7 @@ class TlAaQuadrantRecognizer(ScreenRecognizer):
         screen_info: ScreenInfo,   # noqa: ARG002  本识别器经 screen_loader 读 area,未直接用入参
     ) -> dict | None:
         """读三选一增益弹窗结构化事实 → dict;字段含义见 ``extras_doc``。"""
-        results = ctx.ocr_service.get_ocr_result_list(image=image)
+        results = ctx.ocr_service.get_ocr_result_list(image=image, crop_first=False)
         return {
             'buffs': [
                 _read_buff(ctx, results, slot) for slot in _CARD_SLOTS

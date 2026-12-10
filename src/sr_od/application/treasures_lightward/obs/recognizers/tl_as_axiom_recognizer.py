@@ -92,7 +92,7 @@ class TlAsAxiomRecognizer(ScreenRecognizer):
         screen_info: ScreenInfo,   # noqa: ARG002  area 经 screen_loader 读,未直接用入参
     ) -> dict | None:
         """读弹窗结构化事实 → dict;字段含义见 ``extras_doc``。"""
-        results = ctx.ocr_service.get_ocr_result_list(image=image)
+        results = ctx.ocr_service.get_ocr_result_list(image=image, crop_first=False)
         view = AxiomView(node_no=None, boss_name=None)
 
         node_line_y: int | None = None

@@ -27,7 +27,7 @@ area_list:
   - 1500
   - 280
   text: 开拓等级
-  lcs_percent: 0.5
+  lcs_percent: 0.75
 - area_name: 按键-返回登录
   area_type: none
   pc_rect:

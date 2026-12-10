@@ -11,7 +11,7 @@ area_list:
   - 1090
   - 195
   text: 茶歇
-  lcs_percent: 0.5
+  lcs_percent: 1.0
 - area_name: 按钮-返回备战界面
   area_type: text
   id_mark: true

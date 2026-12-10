@@ -1,6 +1,6 @@
 """画面额外识别器(per-screen recognizer)的公共契约:基类 + 注册表 + 扫描结果。
 
-本模块是游戏无关的公共包契约,与 ``screen_match.py`` / ``screen_info.py`` 同域。
+本模块是游戏无关的公共包契约,与 ``screen_info.py`` 同域。
 SR(及未来 ZZZ)的 backend 在画面**精准命中**后,按 ``screen_name`` 查注册表调用对应
 recognizer,做该画面特有的额外识别(如货币战争备战画面的前后台 / 备战席角色),
 把结构化领域事实回传给 ``analyze`` 调用方。

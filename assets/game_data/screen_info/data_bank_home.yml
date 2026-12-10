@@ -11,7 +11,7 @@ area_list:
   - 175
   - 95
   text: 智库
-  lcs_percent: 0.5
+  lcs_percent: 1.0
 - area_name: 按钮-遗器
   area_type: none
   pc_rect:

@@ -42,7 +42,6 @@ from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.screen import screen_utils
 from one_dragon.base.screen.screen_area import ScreenArea
 from one_dragon.base.screen.screen_info import ScreenInfo
-from one_dragon.base.screen.screen_match import find_screen_matches
 from one_dragon.utils import cv2_utils, debug_utils, os_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log, mask_text
@@ -64,6 +63,7 @@ from sr_od.backend.schemas import (
     StateSync,
     WindowStatus,
 )
+from sr_od.backend.screen_match import find_screen_matches
 from sr_od.backend.screen_observer_scan import get_observer
 from sr_od.backend.screen_recognizer_scan import get_recognizer
 from sr_od.context.frame_source import offline_frame, readonly_frame
@@ -73,8 +73,8 @@ if TYPE_CHECKING:
     from cv2.typing import MatLike
 
     from one_dragon.base.operation.operation import Operation
-    from one_dragon.base.screen.screen_match import ScreenMatch
     from one_dragon.base.screen.screen_observer import ScreenObserver
+    from sr_od.backend.screen_match import ScreenMatch
 
 
 class AnalyzeScreenError(Exception):
@@ -840,7 +840,7 @@ class SrBackendContext:
         image = controller.get_screenshot(independent=True)
         if image is None:
             return None
-        return screen_utils.get_match_screen_name(self._ctx, image)
+        return screen_utils.get_match_screen_name(self._ctx, image, crop_first=False)
 
     def _resolve_game_hwnd_input(self) -> str | None:
         """解析游戏窗口的 gdigrab 输入串 ``hwnd=<句柄>``;解析不出有效窗口返回 None。
@@ -1522,7 +1522,7 @@ class SrBackendContext:
                 image = self._ctx.controller.get_screenshot(independent=False)
                 if image is None:
                     return interrupted('截图失败')
-                current = screen_utils.get_match_screen_name(self._ctx, image)
+                current = screen_utils.get_match_screen_name(self._ctx, image, crop_first=False)
                 if current is None:
                     return interrupted('当前画面无法识别(过渡帧或未建档),稍后重试或先 analyze_screen 判现状')
                 # 双命中的布局变体画面(如虚构叙事选关通关后)按加载顺序消歧落点不确定,

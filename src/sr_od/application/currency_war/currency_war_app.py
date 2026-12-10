@@ -123,7 +123,7 @@ class CurrencyWarApp(SrApplication):
         if _in_match_screens:
             try:
                 from one_dragon.base.screen.screen_utils import get_match_screen_name
-                if get_match_screen_name(self.ctx, screen, screen_name_list=_in_match_screens) is not None:
+                if get_match_screen_name(self.ctx, screen, screen_name_list=_in_match_screens, crop_first=False) is not None:
                     return True
             except Exception:  # noqa: BLE001  画面匹配失败退关键词层,不阻塞启动
                 pass

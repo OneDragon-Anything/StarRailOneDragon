@@ -279,7 +279,7 @@ class CwLoop(CwOperation):
                 modal_names,
                 lambda: get_match_screen_name(
                     self.ctx, screen,
-                    screen_name_list=modal_names))
+                    screen_name_list=modal_names, crop_first=False))
         if cw_sim_ports.mechanical_io_allowed():
             with contextlib.suppress(Exception):
                 pending_pred = [
@@ -298,7 +298,7 @@ class CwLoop(CwOperation):
                 self.CW_DISPATCH_SCREENS,
                 lambda: get_match_screen_name(
                     self.ctx, screen,
-                    screen_name_list=self.CW_DISPATCH_SCREENS))
+                    screen_name_list=self.CW_DISPATCH_SCREENS, crop_first=False))
         if pending_pred and match_name is not None \
                 and match_name not in {p.screen_name for p in pending_pred}:
             with contextlib.suppress(Exception):

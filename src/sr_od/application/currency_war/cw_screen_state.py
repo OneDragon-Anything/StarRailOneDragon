@@ -82,7 +82,7 @@ def get_in_match_screen_name(ctx: 'SrContext', screen: MatLike) -> str | None:
             log.warning('[cw-screen-state] 对局中画面名单为空(screen_info 未加载?),跳过判定')
             return None
         from one_dragon.base.screen.screen_utils import get_match_screen_name
-        return get_match_screen_name(ctx, screen, screen_name_list=screen_name_list)
+        return get_match_screen_name(ctx, screen, screen_name_list=screen_name_list, crop_first=False)
     except Exception:  # noqa: BLE001  画面匹配失败退回调用方兜底,不阻塞
         log.warning('[cw-screen-state] 对局中画面匹配异常,退回调用方兜底', exc_info=True)
         return None
@@ -96,7 +96,7 @@ def get_lobby_state_screen_name(ctx: 'SrContext', screen: MatLike) -> str | None
     try:
         from one_dragon.base.screen.screen_utils import get_match_screen_name
         return get_match_screen_name(ctx, screen,
-                                     screen_name_list=list(LOBBY_STATE_SCREENS))
+                                     screen_name_list=list(LOBBY_STATE_SCREENS), crop_first=False)
     except Exception:  # noqa: BLE001  画面匹配失败退回调用方兜底,不阻塞
         log.warning('[cw-screen-state] 大厅态白名单画面匹配异常,退回调用方兜底',
                     exc_info=True)

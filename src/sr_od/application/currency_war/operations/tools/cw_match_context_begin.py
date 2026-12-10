@@ -61,10 +61,10 @@ class CwMatchContextBegin(CwOperation):
         ctx = self.ctx
         accepted = _accepted_screen_names(ctx)
         screen_name = self.check_and_update_current_screen(
-            None, screen_name_list=accepted)
+            None, screen_name_list=accepted, crop_first=False)
         if not screen_name:
             # 第二次按全部画面认一次,只为把「人在哪」写进失败文案,给调用方指路;认不出就如实说
-            where = self.check_and_update_current_screen(None) or '认不出画面'
+            where = self.check_and_update_current_screen(None, crop_first=False) or '认不出画面'
             return self.round_fail(
                 f'未执行:当前画面「{where}」不能建立对局上下文'
                 '——到货币战争的对局画面(难度确认 / 模式选择 / 简报之一,'

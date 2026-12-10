@@ -24,7 +24,7 @@ class OcrCacheEntry:
     create_time: float  # 创建时间
     color_range: list[list[int]] | None  # 颜色范围
     rect: Rect | None = None  # 识别区域
-    crop_first: bool = False  # 先裁剪再识别 用于从连续文本中只提取特定区域的文本
+    crop_first: bool = True  # 先裁剪再识别 用于从连续文本中只提取特定区域的文本
 
 
 #: color_range 裁剪路径的扩边像素(1080p 基准):rect 过滤阈值 70% 允许结果外溢
@@ -137,7 +137,7 @@ class OcrService:
         image: MatLike,
         color_range: list[list[int]] | None = None,
         rect: Rect | None = None,
-        crop_first: bool = False,
+        crop_first: bool = True,
     ) -> OcrCacheEntry | None:
         """
         从缓存中获取OCR结果
@@ -177,7 +177,7 @@ class OcrService:
         image: MatLike,
         color_range: list[list[int]] | None = None,
         rect: Rect | None = None,
-        crop_first: bool = False,
+        crop_first: bool = True,
         threshold: float = 0,
         merge_line_distance: float = -1,
     ) -> list[OcrMatchResult]:
@@ -191,9 +191,9 @@ class OcrService:
             image: 输入图片
             color_range: 颜色范围过滤 [[lower], [upper]]
             rect: 指定区域。识别结果后，筛选在指定区域中出现的结果，即文本所在的矩形有70%以上在指定区域内
-            crop_first: 先裁剪再识别 用于从连续文本中只提取指定区域的文本。默认 False：
-                全图 OCR 后按 rect 过滤，结果按 id(image) 缓存、同帧多区域查询复用同一次识别；
-                True 为按 rect 先裁剪再 OCR，弃缓存复用且小/紧框裁剪后文字检测器易漏字
+            crop_first: 先裁剪再识别 用于从连续文本中只提取指定区域的文本。默认 True：
+                按 rect 先裁剪再 OCR，每个区域各识别一次，又小又紧的框容易漏字；
+                False 为整张图 OCR 后按 rect 过滤，结果按 id(image) 缓存，同一张截图查很多区域时复用同一次识别
             threshold: OCR阈值
             merge_line_distance: 行合并距离
 
@@ -228,7 +228,7 @@ class OcrService:
                     bus.set_crop_offset(parent_x + crop_rect.x1, parent_y + crop_rect.y1)
                 try:
                     ocr_result_list = self.ocr_matcher.ocr(
-                        crop_image,
+                        processed_image,
                         threshold,
                         merge_line_distance,
                     )
@@ -302,7 +302,7 @@ class OcrService:
         image: MatLike,
         color_range: list[list[int]] | None = None,
         rect: Rect | None = None,
-        crop_first: bool = False,
+        crop_first: bool = True,
         threshold: float = 0,
         merge_line_distance: float = -1,
     ) -> dict[str, MatchResultList]:

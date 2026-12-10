@@ -2114,7 +2114,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
         # 观察了但未回写决策 state 的恒空字段在此集中补(复盘与决策同源);策略器的方向刷新注入保留,两处都幂等(非空才覆)
         # shop_cards:spec 无的阶段(prep_clean/battle)直置 None,连识别标志判定都省
         # 全帧 OCR 一次,识别标志位匹配与牌面判定同源。
-    _full_ocr = (ctx.ocr_service.get_ocr_result_list(image=screen)
+    _full_ocr = (ctx.ocr_service.get_ocr_result_list(image=screen, crop_first=False)
                  if _w('shop_cards') else None)
     _shop_badges: dict[int, int | None] = {}
     shop_val = (read_shop_cards(ctx, screen, full_ocr=_full_ocr, badge_costs=_shop_badges)

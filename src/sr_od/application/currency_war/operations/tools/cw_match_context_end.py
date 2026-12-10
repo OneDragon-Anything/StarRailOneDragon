@@ -88,10 +88,10 @@ class CwMatchContextEnd(CwOperation):
         ctx = self.ctx
         accepted = _accepted_screen_names(ctx, self._result)
         screen_name = self.check_and_update_current_screen(
-            None, screen_name_list=accepted)
+            None, screen_name_list=accepted, crop_first=False)
         if not screen_name:
             # 第二次按全部画面认一次,只为把「人在哪」写进失败文案;认不出就如实说
-            where = self.check_and_update_current_screen(None) or '认不出画面'
+            where = self.check_and_update_current_screen(None, crop_first=False) or '认不出画面'
             return self.round_fail(
                 f'未执行:当前画面「{where}」不能结束对局上下文'
                 '——result 为 win / loss 时在结算画面、挑战失败画面或大厅调,'

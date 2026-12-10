@@ -2,11 +2,11 @@
 
 本模块在框架现有 ``find_area_in_screen``(返回布尔枚举)之上,新增强化版:
 - ``find_area_with_detail``:单 area 匹配,返回命中详情(实测坐标/实测文本),
-  ``crop_first`` 默认 False(框架统一默认,全图 OCR 缓存复用)。
+  ``crop_first`` 默认 True(与框架其它识别入口一致)。
 - ``find_screen_matches``:一次遍历分级匹配画面(精准早停 / top_n)。
 
 数据结构 ``AreaMatchDetail`` / ``ScreenMatch`` 为纯 dataclass,
-供 backend 层 ``AnalyzeScreenResult`` 跨层引用(``sr_od`` 依赖 ``one_dragon``)。
+供 ``AnalyzeScreenResult`` 引用。
 """
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -64,18 +64,18 @@ def find_area_with_detail(
     ctx: 'OneDragonContext',
     screen: 'MatLike',
     area: ScreenArea,
-    crop_first: bool = False,
+    crop_first: bool = True,
 ) -> AreaMatchDetail | None:
     """单 area 强化匹配,返回命中详情;纯定位区域或未命中返 None。
 
     与 ``find_area_in_screen`` 的差异:返回 ``AreaMatchDetail`` 详情而非布尔枚举
-    (``crop_first`` 两者默认一致,均 False 走全图 OCR 缓存复用)。
+    (``crop_first`` 两者默认一致,均先裁剪)。
 
     Args:
         ctx: 运行上下文(提供 ``ocr_service`` / ``tm``)。
         screen: 游戏截图。
         area: 待匹配的区域。
-        crop_first: 是否先裁剪再 OCR,默认 False(全图缓存复用)。
+        crop_first: 是否先裁剪再 OCR,默认 True;同一张截图要查很多区域时传 False,复用一次全图 OCR。
 
     Returns:
         命中详情;纯定位区域、配置不完整或未命中返 None。
@@ -201,7 +201,8 @@ def find_screen_matches(
         hit_names: set[str] = set()
         for area in screen_info.area_list:
             # 模块级引用调用(测试用 monkeypatch.setattr(_sm, ...)patch 模块属性)
-            detail = find_area_with_detail(ctx, screen, area)
+            # 同一张截图上要遍历很多画面很多区域:显式整张识别,复用一次全图 OCR(analyze 回传的全图 OCR 也靠这份缓存)
+            detail = find_area_with_detail(ctx, screen, area, crop_first=False)
             if detail is not None:
                 hit_details.append(detail)
                 hit_names.add(area.area_name)

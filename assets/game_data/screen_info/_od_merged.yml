@@ -4590,6 +4590,13 @@
     - 1002
     text: 收起
     lcs_percent: 0.5
+    color_range:
+    - - 150
+      - 150
+      - 150
+    - - 255
+      - 255
+      - 255
   - area_name: 商店牌-1
     area_type: none
     pc_rect:
@@ -8160,7 +8167,7 @@
     - 1090
     - 195
     text: 茶歇
-    lcs_percent: 0.5
+    lcs_percent: 1.0
   - area_name: 按钮-返回备战界面
     area_type: text
     id_mark: true
@@ -8382,7 +8389,7 @@
     - 175
     - 95
     text: 智库
-    lcs_percent: 0.5
+    lcs_percent: 1.0
   - area_name: 按钮-遗器
     area_type: none
     pc_rect:
@@ -11040,7 +11047,7 @@
     - 1500
     - 280
     text: 开拓等级
-    lcs_percent: 0.5
+    lcs_percent: 0.75
   - area_name: 按键-返回登录
     area_type: none
     pc_rect:
@@ -13809,7 +13816,7 @@
     - 1100
     - 270
     text: 挑战成功
-    lcs_percent: 0.3
+    lcs_percent: 0.75
   - area_name: FH_AFTER_BATTLE_SUCCESS_2
     area_type: text
     pc_rect:
@@ -13818,7 +13825,7 @@
     - 1100
     - 370
     text: 挑战成功
-    lcs_percent: 0.3
+    lcs_percent: 0.75
   - area_name: FH_AFTER_BATTLE_FAIL
     area_type: text
     pc_rect:

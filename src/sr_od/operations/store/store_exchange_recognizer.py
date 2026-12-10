@@ -81,7 +81,7 @@ class StoreExchangeRecognizer(ScreenRecognizer):
         list_area = ctx.screen_loader.get_area(self.screen_name, '商品列表')
         if list_area is not None:
             ocr_result_list = ctx.ocr_service.get_ocr_result_list(
-                image, rect=list_area.rect)
+                image, rect=list_area.rect, crop_first=False)
             cards = locate_cards(ocr_result_list, set(MONTHLY_TRIO.values()))
             for goods_id, keyword in MONTHLY_TRIO.items():
                 item: dict = {'remaining': None, 'total': None,

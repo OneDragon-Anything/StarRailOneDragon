@@ -27,6 +27,7 @@ src/sr_od/backend/
   operation_registry.py  # 自定义 op 扫描 / op_id 解析 / args 校验（纯反射，不实例化）
   screen_observer_scan.py    # 画面观察器(observer)扫描 + 注册表填充（扫描期无参实例化）
   screen_recognizer_scan.py  # 画面额外识别器(recognizer)扫描 + 注册表填充（镜像 operation_registry,扫描期无参实例化）
+  screen_match.py        # find_screen_matches / find_area_with_detail：analyze 用的画面匹配（遍历候选画面全部区域，复用一次全图 OCR）
   mcp/
     app.py               # create_mcp_server(按运行模式过滤工具面) + 基础 game tools
     modes.py             # 运行模式常量 + 开发专属工具名单 DEV_ONLY_TOOLS(单一源)
@@ -46,7 +47,7 @@ src/one_dragon/base/screen/
   screen_recognizer.py   # ScreenRecognizer 基类 + ScreenRecognizerRegistry + RecognizerScanResult（只读）
 ```
 
-> 画面观察器（per-screen observer）和画面额外识别器（per-screen recognizer）的**契约**（基类 / 注册表 / 扫描结果）在公共包 `one_dragon/base/screen/`（`screen_observer.py`、`screen_recognizer.py`，与 `screen_match.py` 同域,游戏无关）;**扫描器**（扫 `sr_od` 承载包、填注册表）在 `sr_od/backend/screen_observer_scan.py`、`screen_recognizer_scan.py`（须知游戏扫描根,公共包不能反向依赖游戏代码）。详见下文「画面观察器」节和 [screen-recognizers.md](screen-recognizers.md)。
+> 画面观察器（per-screen observer）和画面额外识别器（per-screen recognizer）的**契约**（基类 / 注册表 / 扫描结果）在公共包 `one_dragon/base/screen/`（`screen_observer.py`、`screen_recognizer.py`，游戏无关）;**扫描器**（扫 `sr_od` 承载包、填注册表）在 `sr_od/backend/screen_observer_scan.py`、`screen_recognizer_scan.py`（须知游戏扫描根,公共包不能反向依赖游戏代码）;**画面匹配**（`find_screen_matches`）在 `sr_od/backend/screen_match.py`（按星铁的画面档调的，两个项目各留各的）。详见下文「画面观察器」节和 [screen-recognizers.md](screen-recognizers.md)。
 
 ## SrBackendContext
 

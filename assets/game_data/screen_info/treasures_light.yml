@@ -27,7 +27,7 @@ area_list:
   - 1100
   - 270
   text: 挑战成功
-  lcs_percent: 0.3
+  lcs_percent: 0.75
 - area_name: FH_AFTER_BATTLE_SUCCESS_2
   area_type: text
   pc_rect:
@@ -36,7 +36,7 @@ area_list:
   - 1100
   - 370
   text: 挑战成功
-  lcs_percent: 0.3
+  lcs_percent: 0.75
 - area_name: FH_AFTER_BATTLE_FAIL
   area_type: text
   pc_rect:

@@ -49,7 +49,7 @@
 
 - **星铁自己新增的公共包文件**：`src/one_dragon/base/controller/stop_guard.py`（停机守卫）、`src/one_dragon/base/operation/window_run_mutex.py`（窗口锁）、`src/one_dragon/base/screen/screen_observer.py` 和 `screen_recognizer.py`（给后端用的画面观察器和识别器）。
 - **星铁有意不跟对方的改动**：
-  - `crop_first` 的框架默认值是 `False`（对方是 `True`）：先识别整张图、再保留落在区域里的结果。公共包里共 21 处（`screen_utils.find_area_with_detail`、`ocr_service`、`operation.py` 等）。
+  - `ocr_service.py` 里带颜色范围又给了区域的查询走「裁剪、过滤、识别」这条路（区域四边各加 15 像素，缓存键带区域，缓存条数 32）；对方是先过滤整张图再裁剪，结果一致，同步时保住星铁这一侧。`crop_first` 的默认值两边一致，都是 `True`，不是差异项。
   - `pc_controller_base.py` 的拖拽方法里带停机守卫调用。
   - `screen_info.py`、`screen_utils.py`、`cv2_utils.py` 和对方冲突的地方取星铁这一侧（画面区域的数据结构、读图口径）。
   - 悬浮窗：取对方的新版，但不带对方的自动战斗代码；YOLO 日志只挂框架日志这一个通道（见 [runtime-observability.md](runtime-observability.md)）。
