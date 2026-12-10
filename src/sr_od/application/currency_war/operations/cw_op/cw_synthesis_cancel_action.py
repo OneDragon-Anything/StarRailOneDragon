@@ -32,9 +32,10 @@ from sr_od.context.sr_context import SrContext
 if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
 
-#: op 内等待(秒):浮层收起动画。取消后浮层收起比确认快(没有合成入账的动画),
-#: 取确认动作的一半再留余量。
-COLLAPSE_WAIT_S: float = 1.5
+#: op 内等待(秒):浮层收起动画(取消收起比确认快,没有合成入账的动画)。也是点击
+#: 生效所需的光标驻留窗:期间光标必须留在 ✕ 上,点完立刻挪走(秒级内)这次点击会被
+#: 游戏吞掉(实机对照手动点击光标不动),按确认合成 op 同口径取满 3.0 秒。
+COLLAPSE_WAIT_S: float = 3.0
 
 #: 画面尺寸(点击坐标守卫的上界;项目运行基准 1080p)。
 _SCREEN_WIDTH: int = 1920
@@ -56,7 +57,7 @@ class CwActionSynthesisCancelOp(CwOperation):
     """取消一次装备合成:点掉备战画面上的合成确认浮层,材料原样保留。
     起点:货币战争-备战画面,合成确认浮层在场;终点:仍在备战画面,浮层收起。
     副作用:消耗零 —— 只收起浮层,两件材料都不动。
-    等待:点击后等 1.5 秒(浮层收起动画);``env`` 不传(两参构造)。
+    等待:点击后等 3 秒(浮层收起动画);``env`` 不传(两参构造)。
 
     :param param: ``CwActionSynthesisCancelParam``,可传字典 ``{'cx': 1707, 'cy': 325}``;
         ``cx`` / ``cy`` = 浮层上 ✕ 按钮中心的 1080p 画面坐标,取自最近一次读屏回执里的
@@ -78,7 +79,7 @@ class CwActionSynthesisCancelOp(CwOperation):
 
     @operation_node(name='synthesis_cancel', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """取消合成:点 ✕ 一次 → 光标移到装备栏外 → 等浮层收起 → 上报 → 写回执。"""
+        """取消合成:点 ✕ 一次 → 光标留在按钮上等浮层收起 → 移到装备栏外 → 上报 → 写回执。"""
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
@@ -88,10 +89,11 @@ class CwActionSynthesisCancelOp(CwOperation):
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.mouse_move(target)  # 防吞点击
             self.ctx.controller.click(target)
-            # park_cursor 原因:✕ 中心对着装备栏右列下一行的格子,不移开的话浮层收起后
-            # 会弹出装备详情浮窗,框架接不住。
-            self.park_cursor(before_wait=0.0, after_wait=0.1)
+            # 先等满收起等待再挪光标:点完立刻挪走(旧 0.1 秒口径)这次点击会被游戏
+            # 吞掉(实机对照手动点击光标不动)。park_cursor 仍要挪:✕ 中心正对着装备栏
+            # 右列下一行的格子,浮层收起后悬停会弹出装备详情浮窗,框架接不住。
             time.sleep(COLLAPSE_WAIT_S)
+            self.park_cursor(before_wait=0.0, after_wait=0.1)
         # else sim:机械分支静默跳过(sim 不呈现这个浮层),自上报照走。
         outcome = report_action_synthesis_cancel_param(
             gs, action,
