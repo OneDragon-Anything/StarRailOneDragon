@@ -54,7 +54,7 @@ class TlFhEnterStage(SrOperation):
     :param stage: 关卡序号,如 11;至少一种布局的画面档里要有「水晶-关卡<编号>」这个区域,没有会报错并列出可用的
     """
 
-    #: 拖水晶带到最右头的次数:任务 1.6 实测从最左头到最右头 6 次,加 1 容一次没被受理的拖拽
+    #: 拖水晶带到最右头的次数:实测从最左头到最右头 6 次,加 1 容一次没被受理的拖拽
     DRAG_TO_END_TIMES: ClassVar[int] = 7
     #: 带到达验证的点击连点上限(三步统一写法,见 `docs/develop/sr_od/application/treasures_lightward/design.md` §3)
     _CRYSTAL_CLICK_LIMIT: ClassVar[int] = 6
@@ -62,7 +62,7 @@ class TlFhEnterStage(SrOperation):
     #: 不靠节点重试上限(到上限时框架带不出这里的失败文案)
     _LAYOUT_CHECK_LIMIT: ClassVar[int] = 3
     #: 拖拽行程:起点取「区域-水晶带」右缘往里 200 像素、终点左缘往里 80 像素,
-    #: 手指从右往左拖 1 秒(任务 1.6 实机标定)
+    #: 手指从右往左拖 1 秒(实机标定)
     _DRAG_FROM_RIGHT: int = 200
     _DRAG_TO_LEFT: int = 80
     _DRAG_DURATION: float = 1.0

@@ -82,7 +82,7 @@ class RowSlotFillMixin:
     #: 「队伍N」标记识别区 = 列表展开态的角色卡区(x 40-600 / y 190-970)。
     #: 限定区域是第一道防线:顶部横幅「队伍发生变动…」(右侧节点卡区)与
     #: boss 卡区文字天然排除在裁片外;数字后缀正则为第二道。
-    #: 坐标写死欠账:同时服务多个画面,与「坐标只放画面档」不合(迭代任务 11.6)。
+    #: 坐标写死欠账:同时服务多个画面,与「坐标只放画面档」不合。
     _TEAM_TAG_ZONE: ClassVar[tuple[int, int, int, int]] = (40, 190, 600, 970)
 
     def _init_row_slot_fill(self, spec: RowSlotFillSpec, teams: list[list[str]]) -> None:
