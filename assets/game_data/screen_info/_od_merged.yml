@@ -13936,10 +13936,10 @@
   - area_name: PF_AFTER_BATTLE_SUCCESS_2
     area_type: text
     pc_rect:
-    - 800
-    - 120
-    - 1110
-    - 230
+    - 829
+    - 237
+    - 1088
+    - 314
     text: 挑战成功
     lcs_percent: 0.5
   - area_name: PF_AFTER_BATTLE_FAIL
@@ -17227,7 +17227,7 @@
     text: 骑士（一）
     lcs_percent: 0.5
     goto_list:
-    - 异相仲裁-编队
+    - 异相仲裁-骑士挑战
   - area_name: 入口-骑士二
     area_type: text
     pc_rect:
@@ -17237,6 +17237,8 @@
     - 886
     text: 骑士（二）
     lcs_percent: 0.5
+    goto_list:
+    - 异相仲裁-骑士挑战
   - area_name: 入口-骑士三
     area_type: text
     pc_rect:
@@ -17246,6 +17248,8 @@
     - 860
     text: 骑士（三）
     lcs_percent: 0.5
+    goto_list:
+    - 异相仲裁-骑士挑战
   - area_name: 入口-王棋
     area_type: none
     pc_rect:
@@ -17406,7 +17410,7 @@
     - 1888
     - 90
     goto_list:
-    - 异相仲裁-选关
+    - 异相仲裁-骑士挑战
   - area_name: 行1槽位头像-1
     area_type: none
     pc_rect:
@@ -18467,6 +18471,15 @@
     - 770
     - 1025
     - 890
+  - area_name: 入口-故事馈赠
+    area_type: none
+    pc_rect:
+    - 1785
+    - 910
+    - 1890
+    - 1015
+    goto_list:
+    - 虚构叙事-故事馈赠
 - screen_id: treasures_light_aa_battle
   screen_name: 异相仲裁-战斗中
   pc_alt: false
