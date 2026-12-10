@@ -1,7 +1,7 @@
 """货币战争 结算画面的读法:战后生命值、胜负、连胜连败、挑战进度、等级经验、伤害。
 
 结算画面三个:「货币战争-结算」「货币战争-结算-失败」「货币战争-挑战失败」,读法是同一套。
-入口是 :func:`read_settlement_frame`(认一遍):整图文字识别一次,下面的 ``parse_*`` 纯函数都从这一份文字里解析;
+入口是 :func:`read_settlement_frame`(认一遍):整图文字识别一次,下面的 ``parse_*`` 纯函数都从这一次识别的结果里解析;
 等级与经验另有六边形定点读(:func:`read_settle_level_xp`)优先,整图解析作兜底。
 位面和阵容标签由调用方传入(结算画面上没有阵容);节点类型和位面轮次优先取画面头部的词;共享常量(HP_MIN/HP_MAX)在 ``cw_obs_core``。
 """
@@ -412,6 +412,7 @@ def parse_streak(ocr_texts: list[str]) -> int | None:
     """结算屏「连胜×N」/「连败×N」→ 带符号 streak(连胜 + / 连败 −;纯函数可单测)。
     前缀连胜/连败 = 方向(备战 read_streak 只读大小无方向);前缀与尾随数字在同一 token,OCR 偶把 × 读成 x/X/*。
     失读(全帧无连胜/连败 token)→ None:与『连胜×0』的真 0 分写,消费链按 None 跳过。
+    只认同一个识别框的形态;词和数字被拆成两个识别框时读不到,带识别框的读法在 parse_streak_items。
     """
     for t in ocr_texts:
         if '连胜' in t or '连败' in t:
@@ -419,6 +420,46 @@ def parse_streak(ocr_texts: list[str]) -> int | None:
             if m:
                 n = int(m.group(1))
                 return n if '连胜' in t else -n
+    return None
+
+
+#: 跨框兜底判「同一行」用的数:两个识别框的竖直中心相差不超过这么多像素,和 _panel_row_value 的同行判定是同一个数。
+#: 依据:结算画面 37 对「词框 + ×框」实测相差 0..2 像素;面板相邻两行相隔约 50 像素。
+_STREAK_SAME_ROW_DY: int = 30
+#: 跨框兜底往右找「×N」的范围:词框右缘到数字框左缘不超过这么多像素。
+#: 依据:头部横幅(词和数字中间隔着火焰图标)实测 +24..+28,面板行两个框叠着实测 -13..-1;窗口里没有别的「×」形识别框。
+_STREAK_RIGHT_REACH: int = 150
+#: 「×N」形识别框的字:乘号有时被读成 x、X、*,数字最多两位(通关首屏见过「×10」)。
+_STREAK_COUNT_RE: re.Pattern[str] = re.compile(r'[×xX*]\s*(\d{1,2})')
+
+
+def parse_streak_items(items: list) -> int | None:
+    """结算画面「连胜×N」/「连败×N」→ 带符号 streak(连胜 + / 连败 −;纯函数,输入 = 整帧文字识别的全部识别框)。
+    两道:① 词和数字在同一个识别框(「连胜×8」)→ parse_streak;② 没取到 → 含「连胜/连败」的词框同行右侧 _STREAK_RIGHT_REACH 像素内最近的「×N」形识别框取数,符号随词,排在前的词框先得。
+    都没取到 → None(这一页没有这一行,或数字框没认出来):和『连胜×0』的真 0 分写,消费链按 None 跳过。
+    """
+    n = parse_streak([(getattr(it, 'data', '') or '') for it in items])
+    if n is not None:
+        return n
+    for a in items:
+        at = getattr(a, 'data', '') or ''
+        if '连胜' not in at and '连败' not in at:
+            continue
+        acy, acx, arx = a.y + a.h / 2, a.x + a.w / 2, a.x + a.w
+        best: tuple[float, int] | None = None
+        for c in items:
+            if c is a:
+                continue
+            m = _STREAK_COUNT_RE.fullmatch((getattr(c, 'data', '') or '').strip())
+            if m is None:
+                continue
+            ccy, ccx = c.y + c.h / 2, c.x + c.w / 2
+            if (abs(ccy - acy) <= _STREAK_SAME_ROW_DY and ccx > acx
+                    and c.x - arx <= _STREAK_RIGHT_REACH
+                    and (best is None or (ccx - acx) < best[0])):
+                best = (ccx - acx, int(m.group(1)))
+        if best is not None:
+            return best[1] if '连胜' in at else -best[1]
     return None
 
 
@@ -715,7 +756,7 @@ def read_settlement_frame(
         hp_confidence=1.0 if hp is not None else 0.0,
         verdict=parse_settlement_verdict(texts),
         killed=parse_settlement_won(texts),
-        streak=parse_streak(texts),
+        streak=parse_streak_items(items),
         progress_delta=parse_settlement_progress(texts),
         node_type=parse_settlement_node_type(texts),
         plane_round=parse_settlement_round(texts, round_caps=round_caps),
