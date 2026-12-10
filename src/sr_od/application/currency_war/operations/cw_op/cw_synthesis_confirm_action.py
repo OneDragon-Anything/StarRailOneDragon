@@ -33,7 +33,8 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
 
 #: op 内等待(秒):浮层收起动画。点完到确认消失实测约 3 秒,另留 1 秒余量——等得太短,
-#: 收起动画中段的下一帧会再点一次。
+#: 收起动画中段的下一帧会再点一次。也是点击生效所需的光标驻留窗:期间光标必须留在
+#: ✓ 上,点完立刻挪走(秒级内)这次点击会被游戏吞掉(实机对照手动点击光标不动)。
 COLLAPSE_WAIT_S: float = 3.0
 
 #: 画面尺寸(点击坐标守卫的上界;项目运行基准 1080p)。
@@ -78,7 +79,7 @@ class CwActionSynthesisConfirmOp(CwOperation):
 
     @operation_node(name='synthesis_confirm', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """确认合成:点 ✓ 一次 → 光标移到装备栏外 → 等浮层收起 → 上报 → 写回执。"""
+        """确认合成:点 ✓ 一次 → 光标留在按钮上等浮层收起 → 移到装备栏外 → 上报 → 写回执。"""
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
@@ -88,10 +89,11 @@ class CwActionSynthesisConfirmOp(CwOperation):
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.mouse_move(target)  # 防吞点击
             self.ctx.controller.click(target)
-            # park_cursor 原因:✓ 中心正对着装备栏右列下一行的格子,不移开的话浮层收起后
-            # 会弹出装备详情浮窗,框架接不住。
-            self.park_cursor(before_wait=0.0, after_wait=0.1)
+            # 先等满收起等待再挪光标:点完立刻挪走(旧 0.1 秒口径)这次点击会被游戏
+            # 吞掉(实机对照手动点击光标不动)。park_cursor 仍要挪:✓ 中心正对着装备栏
+            # 右列下一行的格子,浮层收起后悬停会弹出装备详情浮窗,框架接不住。
             time.sleep(COLLAPSE_WAIT_S)
+            self.park_cursor(before_wait=0.0, after_wait=0.1)
         # else sim:机械分支静默跳过(sim 不呈现这个浮层),自上报照走。
         outcome = report_action_synthesis_confirm_param(
             gs, action,
