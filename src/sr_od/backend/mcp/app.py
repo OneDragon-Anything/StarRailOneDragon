@@ -314,7 +314,8 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         报「无路径」= 跳转边未建档(补 area 的 goto_list,别硬试坐标)。
         跳转边如实记录(含不可逆/消耗类出口),本工具不做安全过滤,路径安全由
         调用方负责。arrived=False 是正常中断结果(带 current_screen/steps 现场
-        与 reason 原因),非错误。
+        与 reason 原因),非错误。每一步认不出当前画面时(多为转场动画未完)
+        会等约 1 秒后重采,最多 3 次,仍认不出才中断。
         """
         return GotoScreenOut.from_backend(backend.goto_screen(target_screen_name, max_steps))
 

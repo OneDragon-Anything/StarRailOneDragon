@@ -649,6 +649,12 @@ _LAYOUT_REFINEMENT: dict[str, str] = {
     '逐光捡金': '逐光捡金-通关后',
 }
 
+#: goto_screen 一步内认不出画面时的重采等待(秒)与最多重采次数:等 1 秒 = op 层
+#: round_by_goto_screen 的 retry_wait 缺省;重采 3 次 = 一个节点的重试预算,加首跑
+#: 共 4 个采样点,盖住 2~4 秒量级的转场动画。
+GOTO_SCREEN_UNKNOWN_RETRY_WAIT: float = 1.0
+GOTO_SCREEN_UNKNOWN_RETRIES: int = 3
+
 
 def _refine_layout_variant(ctx: 'SrContext', image: 'MatLike', current: str) -> str:
     """按布局消歧表把识别出的基础画面解析成实际布局画面(见 ``_LAYOUT_REFINEMENT``)。
@@ -1478,6 +1484,15 @@ class SrBackendContext:
             return mrl.max.center + area.rect.left_top
         return area.center
 
+    def _shot_and_match_screen(self) -> 'tuple[MatLike | None, str | None]':
+        """截一帧并认画面:截图失败返 ``(None, None)``;否则返 (这一帧, 认出的画面名),认不出画面名 = None。"""
+        # 对齐 analyze:controller.get_screenshot 返 ndarray;
+        # controller.screenshot() 返 (image, 时间) 元组,不能直接喂识别。
+        image = self._ctx.controller.get_screenshot(independent=False)
+        if image is None:
+            return None, None
+        return image, screen_utils.get_match_screen_name(self._ctx, image, crop_first=False)
+
     def goto_screen(self, target_screen_name: str, max_steps: int = 10) -> GotoScreenResult:
         """沿建档 goto_list 路由导航到目标画面。操作类(会实际点击游戏)。
 
@@ -1487,7 +1502,9 @@ class SrBackendContext:
         画面按 id_mark 在场解析,点击落点不依赖画面档加载顺序。
         边界:路由取决于画面档 goto_list 的完整度 —— 「无路径」中断 = 两画面间
         的跳转边未建档,补 area 的 goto_list 而非硬试坐标。每步点击后等
-        1.5s 转场再识别(同 op 层 success_wait 口径)。
+        1.5s 转场再识别(同 op 层 success_wait 口径);每一步认不出画面时隔
+        ``GOTO_SCREEN_UNKNOWN_RETRY_WAIT`` 秒重采一次,最多重采
+        ``GOTO_SCREEN_UNKNOWN_RETRIES`` 次,仍认不出才中断。
 
         Args:
             target_screen_name: 目标画面名(与 screen_info 的 screen_name 一致)。
@@ -1517,12 +1534,14 @@ class SrBackendContext:
 
         try:
             for _ in range(max(1, max_steps)):
-                # 对齐 analyze:controller.get_screenshot 返 ndarray;
-                # controller.screenshot() 返 (image, 时间) 元组,不能直接喂识别。
-                image = self._ctx.controller.get_screenshot(independent=False)
+                image, current = self._shot_and_match_screen()
+                for _retry in range(GOTO_SCREEN_UNKNOWN_RETRIES):
+                    if image is None or current is not None:
+                        break
+                    time.sleep(GOTO_SCREEN_UNKNOWN_RETRY_WAIT)
+                    image, current = self._shot_and_match_screen()
                 if image is None:
                     return interrupted('截图失败')
-                current = screen_utils.get_match_screen_name(self._ctx, image, crop_first=False)
                 if current is None:
                     return interrupted('当前画面无法识别(过渡帧或未建档),稍后重试或先 analyze_screen 判现状')
                 # 双命中的布局变体画面(如虚构叙事选关通关后)按加载顺序消歧落点不确定,
