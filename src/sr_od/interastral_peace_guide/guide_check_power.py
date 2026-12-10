@@ -57,7 +57,7 @@ class GuideCheckPower(SrOperation):
         :return:
         """
         area1 = self.ctx.screen_loader.get_area('指南-生存索引', '生存索引-完整体力')
-        ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(screen, rect=area1.rect)
+        ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(screen, rect=area1.rect, crop_first=False)
         if len(ocr_result_list) > 0:
             found_300 = False
             found_slash = False
@@ -81,7 +81,7 @@ class GuideCheckPower(SrOperation):
             power = str_utils.get_positive_digits(ocr_result, err=None)
 
         area2 = self.ctx.screen_loader.get_area('指南-生存索引', '生存索引-完整沉浸器数量')
-        ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(screen, rect=area2.rect)
+        ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(screen, rect=area2.rect, crop_first=False)
         if len(ocr_result_list) > 0:
             found_12 = False
             found_slash = False

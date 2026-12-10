@@ -21,13 +21,6 @@ area_list:
   - 1002
   text: 收起
   lcs_percent: 0.5
-  color_range:
-  - - 150
-    - 150
-    - 150
-  - - 255
-    - 255
-    - 255
 - area_name: 商店牌-1
   area_type: none
   pc_rect:
@@ -298,3 +291,13 @@ area_list:
   - 284
   - 1611
   - 322
+- area_name: 标识-刷新概率
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 940
+  - 366
+  - 1420
+  - 410
+  text: '%'
+  lcs_percent: 0.5

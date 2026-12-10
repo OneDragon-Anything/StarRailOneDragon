@@ -120,7 +120,8 @@ class TlAaLaunchChallenge(SrOperation):
         area = self.ctx.screen_loader.get_area(screen_name, area_name)
         if area is None or self.last_screenshot is None:
             return None
-        results = self.ctx.ocr_service.get_ocr_result_list(self.last_screenshot, rect=area.rect)
+        results = self.ctx.ocr_service.get_ocr_result_list(
+            self.last_screenshot, rect=area.rect, crop_first=False)
         if len(results) == 0:
             return None
         return ''.join(result.data for result in results)

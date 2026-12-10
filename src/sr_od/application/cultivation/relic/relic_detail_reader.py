@@ -126,7 +126,7 @@ def _read_level_and_pos(ctx: SrContext, screen: MatLike) -> tuple[str | None, in
     area = ctx.screen_loader.get_area(_SCREEN, '读区-部位等级')
     pos_cn: str | None = None
     level: int | None = None
-    for ocr_result in ctx.ocr_service.get_ocr_result_list(image=screen, rect=area.rect):
+    for ocr_result in ctx.ocr_service.get_ocr_result_list(image=screen, rect=area.rect, crop_first=False):
         if pos_cn is None:
             for pos in _POS_CN_LIST:
                 # exact 优先;LCS 0.9 兜底 OCR 近似(两字部位名共享「部」字,0.5 阈值下
@@ -159,12 +159,12 @@ def read_detail(ctx: SrContext, screen: MatLike | None = None) -> dict | None:
 
     piece_area = ctx.screen_loader.get_area(_SCREEN, '读区-遗器名')
     piece: str | None = None
-    for ocr_result in ctx.ocr_service.get_ocr_result_list(image=screen, rect=piece_area.rect):
+    for ocr_result in ctx.ocr_service.get_ocr_result_list(image=screen, rect=piece_area.rect, crop_first=False):
         piece = ocr_result.data
         break  # 取该区第一条（件名单行）
 
     main_area = ctx.screen_loader.get_area(_SCREEN, '读区-主词条')
-    main_boxes = ctx.ocr_service.get_ocr_result_list(image=screen, rect=main_area.rect)
+    main_boxes = ctx.ocr_service.get_ocr_result_list(image=screen, rect=main_area.rect, crop_first=False)
     main: dict | None = None
     main_rows = _match_row_value_boxes(main_boxes)
     if main_rows:
@@ -180,7 +180,7 @@ def read_detail(ctx: SrContext, screen: MatLike | None = None) -> dict | None:
         return None  # 主词条读不到 = 详情面板不在（面板存在时主词条必有文本）
 
     subs_area = ctx.screen_loader.get_area(_SCREEN, '读区-副词条')
-    subs_boxes = ctx.ocr_service.get_ocr_result_list(image=screen, rect=subs_area.rect)
+    subs_boxes = ctx.ocr_service.get_ocr_result_list(image=screen, rect=subs_area.rect, crop_first=False)
     subs: list[dict] = []
     for value_box, name_box in _match_row_value_boxes(subs_boxes):
         value_text = _clean_value_text(value_box.data)

@@ -89,7 +89,7 @@ class ScanRelicCandidatesOp(SrOperation):
             return check
         summary_area = self.ctx.screen_loader.get_area(_REPLACE_SCREEN, '读区-排序摘要')
         ocr_list = self.ctx.ocr_service.get_ocr_result_list(
-            image=self.last_screenshot, rect=summary_area.rect)
+            image=self.last_screenshot, rect=summary_area.rect, crop_first=False)
         summary = ''.join(str(r.data) for r in ocr_list).replace(' ', '')
         if '建议排序' in summary:
             return self.round_fail(

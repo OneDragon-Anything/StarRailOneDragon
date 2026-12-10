@@ -51,7 +51,7 @@ def mean_v(crop: MatLike) -> float:
 
 def ocr_lines(ctx: SrContext, image: MatLike, rect: Rect) -> list[str]:
     """rect 区域 OCR,按 行→列 排序返回各行文本(空区域返 [])。"""
-    results = ctx.ocr_service.get_ocr_result_list(image=image, rect=rect)
+    results = ctx.ocr_service.get_ocr_result_list(image=image, rect=rect, crop_first=False)
     results.sort(key=lambda r: (round(r.y / 20), r.x))
     return [r.data for r in results if r.data]
 

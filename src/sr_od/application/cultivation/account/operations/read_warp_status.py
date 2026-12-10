@@ -89,7 +89,7 @@ def _area_text(ctx: SrContext, screen, screen_name: str, area_name: str) -> str 
     多行结果按识别序拼接(左上池名分两行「跃迁」/「愚戏众星」,只取首条会丢池名)。
     """
     area = ctx.screen_loader.get_area(screen_name, area_name)
-    ocr_result_list = ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect)
+    ocr_result_list = ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect, crop_first=False)
     if len(ocr_result_list) == 0:
         return None
     return ''.join(result.data for result in ocr_result_list)
@@ -101,7 +101,7 @@ def _area_count_text(ctx: SrContext, screen, screen_name: str, area_name: str) -
     仍 None 由调用方容错(读数 null 不阻塞,精确值以游戏内为准)。
     """
     area = ctx.screen_loader.get_area(screen_name, area_name)
-    ocr_result_list = ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect)
+    ocr_result_list = ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect, crop_first=False)
     if len(ocr_result_list) > 0:
         return ''.join(result.data for result in ocr_result_list)
     cropped = cv2_utils.crop_image_only(screen, area.rect)

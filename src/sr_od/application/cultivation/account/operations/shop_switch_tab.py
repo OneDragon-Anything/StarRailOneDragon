@@ -120,7 +120,7 @@ class ShopSwitchTabOp(SrOperation):
     def _area_text(self, screen, screen_name: str, area_name: str) -> str | None:
         """读画面建档 area 内的 OCR 文本(空 = None)。"""
         area = self.ctx.screen_loader.get_area(screen_name, area_name)
-        ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect)
+        ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect, crop_first=False)
         if len(ocr_result_list) == 0:
             return None
         return ''.join(result.data for result in ocr_result_list)

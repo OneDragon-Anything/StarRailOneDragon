@@ -340,7 +340,7 @@ class FilterRelicReplaceOp(SrOperation):
         row_text = self._attr_row_text
         scroll_area = self.ctx.screen_loader.get_area(_SORT_RULE_SCREEN, '区域-弹窗滚动区')
         ocr_list = self.ctx.ocr_service.get_ocr_result_list(
-            image=self.last_screenshot, rect=scroll_area.rect,
+            image=self.last_screenshot, rect=scroll_area.rect, crop_first=False,
         )
         for ocr_result in ocr_list:
             # 行文本全等优先(高对比 UI 文本 conf 恒 1.0);LCS 0.9 兜 OCR 近似
@@ -397,7 +397,7 @@ class FilterRelicReplaceOp(SrOperation):
         固定「等级」由选等级节点保证。"""
         summary_area = self.ctx.screen_loader.get_area(_REPLACE_SCREEN, '读区-排序摘要')
         ocr_list = self.ctx.ocr_service.get_ocr_result_list(
-            image=self.last_screenshot, rect=summary_area.rect)
+            image=self.last_screenshot, rect=summary_area.rect, crop_first=False)
         actual = _normalize_summary_text(
             ' '.join(r.data for r in ocr_list)) if ocr_list else ''
         expected = _expected_summary(self._attr_row_text)

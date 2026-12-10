@@ -190,10 +190,16 @@ class DetectInfo:
         self.view_down: bool = False  # 当前视角是否已经下移 形成俯视角度
 
 
+#: 识别结果缓存最多留几条。星铁判画面和画面分析靠复用同一次整张识别，
+#: 中间夹着的先裁剪查询会把它挤出缓存，所以比框架的默认值大。
+_OCR_CACHE_MAX_SIZE: int = 32
+
+
 class SrContext(OneDragonContext):
 
     def __init__(self):
         OneDragonContext.__init__(self)
+        self.ocr_service.max_cache_size = _OCR_CACHE_MAX_SIZE
 
         self.controller: SrPcController | None = None
         self.is_pc: bool = True

@@ -112,7 +112,8 @@ class UseTrailblazePower(SrOperation):
             if self.mission_power_ocr == 0:
                 # 识别单次体力消耗
                 area1 = self.ctx.screen_loader.get_area('挑战副本', '预计消耗体力-其他')
-                ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(self.last_screenshot, rect=area1.rect)
+                ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(
+                self.last_screenshot, rect=area1.rect, crop_first=False)
                 if len(ocr_result_list) > 0:
                     power_unit_str = ocr_result_list[0].data
                     if power_unit_str[0] in ['×', 'x']:

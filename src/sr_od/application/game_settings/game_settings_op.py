@@ -175,7 +175,7 @@ class SwitchLanguageOp(SrOperation):
         """OCR 读「文本语言」下拉当前值,返回 cn/en/None(读不出)。"""
         area = self.ctx.screen_loader.get_area(_LANG_SCREEN, '读区-文本语言值')
         results = self.ctx.ocr_service.get_ocr_result_list(
-            self.last_screenshot, rect=area.rect)
+            self.last_screenshot, rect=area.rect, crop_first=False)
         texts = [r.data for r in results]
         for lang_code, word in _LANG_VALUE_WORDS.items():
             if find_in_list_with_fuzzy(word, texts) is not None:

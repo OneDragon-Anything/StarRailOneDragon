@@ -78,14 +78,9 @@ def find_area_with_detail(
         crop_first: 是否先裁剪再 OCR,默认 True;同一张截图要查很多区域时传 False,复用一次全图 OCR。
 
     Returns:
-        命中详情;纯定位区域、配置不完整、框落在截图外或未命中返 None。
+        命中详情;纯定位区域、配置不完整或未命中返 None。
     """
     if not area.can_match:
-        return None
-    # 离线分析会传进不是 1080p 的图。框完全落在图外时裁出来是空的,
-    # 带颜色范围的空裁片会让识别服务报错,这里直接当不命中。
-    if area.rect.x2 <= 0 or area.rect.y2 <= 0 \
-            or area.rect.x1 >= screen.shape[1] or area.rect.y1 >= screen.shape[0]:
         return None
     if area.is_text_area:
         ocr_result_list: list[OcrMatchResult] = ctx.ocr_service.get_ocr_result_list(
@@ -206,8 +201,9 @@ def find_screen_matches(
         hit_names: set[str] = set()
         for area in screen_info.area_list:
             # 模块级引用调用(测试用 monkeypatch.setattr(_sm, ...)patch 模块属性)
-            # 同一张截图上要遍历很多画面很多区域:显式整张识别,复用一次全图 OCR(analyze 回传的全图 OCR 也靠这份缓存)
-            detail = find_area_with_detail(ctx, screen, area, crop_first=False)
+            # 同一张截图上要遍历很多画面很多区域:显式整张识别,复用一次全图 OCR(analyze 回传的全图 OCR 也靠这份缓存)。
+            # 带颜色范围的区域反过来用先裁剪:整张识别时,每种颜色范围都要把整张图过滤后重新识别一遍。
+            detail = find_area_with_detail(ctx, screen, area, crop_first=area.color_range is not None)
             if detail is not None:
                 hit_details.append(detail)
                 hit_names.add(area.area_name)

@@ -709,7 +709,7 @@ class ExchangeShopBuyGoods(SrOperation):
         """
         area = self.ctx.screen_loader.get_area(self._shop_screen, _AREA_LIST_REGION)
         ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(
-            screen, rect=area.rect)
+            screen, rect=area.rect, crop_first=False)
         full_text = ''.join(result.data for result in ocr_result_list)
         cards = locate_cards(ocr_result_list, {self._goods_cn})
         return cards.get(self._goods_cn), full_text
@@ -804,7 +804,7 @@ class ExchangeShopBuyGoods(SrOperation):
         y_low = y_center - 25
         y_high = y_center + 35
         ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(
-            self.last_screenshot, rect=area.rect)
+            self.last_screenshot, rect=area.rect, crop_first=False)
         return any(y_low <= result.center.y <= y_high
                    for result in ocr_result_list)
 

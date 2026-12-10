@@ -113,7 +113,7 @@ def badge_rect(card_rect: Rect) -> Rect:
 
 def ocr_rect_text(ocr_service, screen, rect: Rect) -> str | None:
     """读指定 rect 的 OCR 文本(空 = None)。"""
-    ocr_result_list = ocr_service.get_ocr_result_list(screen, rect=rect)
+    ocr_result_list = ocr_service.get_ocr_result_list(screen, rect=rect, crop_first=False)
     if len(ocr_result_list) == 0:
         return None
     return ''.join(result.data for result in ocr_result_list)
@@ -123,7 +123,7 @@ def read_count_two_pass(ocr_service, ocr, screen, area) -> str | None:
     """读数量型 area:两层取数——全图 OCR+rect 过滤 → 非数字时 3 倍放大裁剪兜底。
     全图 OCR 对单个小数字易出噪声字形(如兑换数量 4 全图读成 'a'/'O',命中非空但不可解析),只判空会漏触发兜底;非数字结果一律走放大裁剪二次识别。
     """
-    ocr_result_list = ocr_service.get_ocr_result_list(screen, rect=area.rect)
+    ocr_result_list = ocr_service.get_ocr_result_list(screen, rect=area.rect, crop_first=False)
     if len(ocr_result_list) > 0:
         joined = ''.join(result.data for result in ocr_result_list)
         if parse_count(joined) is not None:

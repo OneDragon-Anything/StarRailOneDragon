@@ -103,7 +103,7 @@ def _read_area_text(ctx: OneDragonContext, screen, screen_name: str, area_name: 
     area = ctx.screen_loader.get_area(screen_name, area_name)
     if area is None or screen is None:
         return None
-    results = ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect)
+    results = ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect, crop_first=False)
     if len(results) == 0:
         return None
     return ''.join(result.data for result in results)

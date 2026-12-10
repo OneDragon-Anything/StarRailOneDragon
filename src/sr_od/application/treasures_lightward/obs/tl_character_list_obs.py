@@ -172,7 +172,7 @@ def read_character_cells_by_level(ctx: SrContext, image: MatLike,
     cells: list[AnchorCell] = []
     if area_rect is None:
         return cells
-    results = ctx.ocr_service.get_ocr_result_list(image=image, rect=area_rect)
+    results = ctx.ocr_service.get_ocr_result_list(image=image, rect=area_rect, crop_first=False)
     page_hits = _match_page_characters(image, area_rect, templates)
     for r in results:
         if _LEVEL_ANCHOR_TEXT not in (r.data or ''):

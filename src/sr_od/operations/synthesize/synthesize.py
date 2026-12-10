@@ -214,7 +214,7 @@ class Synthesize(SrOperation):
         """
         area = self.ctx.screen_loader.get_area('合成', '读区-本月还可合成')
         ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(
-            self.last_screenshot, rect=area.rect)
+            self.last_screenshot, rect=area.rect, crop_first=False)
         text = ''.join(result.data for result in ocr_result_list)
         if not text:
             return None

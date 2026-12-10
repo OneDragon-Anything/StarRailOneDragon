@@ -90,7 +90,7 @@ class FooRecognizer(ScreenRecognizer):
 
 ### OCR 缓存复用（省冗余 OCR）
 
-缓存怎么算同一次查询见 [文字识别](../../one_dragon/modules/ocr.md) 第 1 节。框架各识别入口的 `crop_first` 默认是 `True`（先裁剪），所以 `analyze` 这条链上要复用全图 OCR 的地方都显式传 `False`：`find_screen_matches`（`sr_od/backend/screen_match.py`）遍历候选画面的全部区域，和回传 OCR 文本的那次全图识别，共用同一份。
+缓存怎么算同一次查询见 [文字识别](../../one_dragon/modules/ocr.md) 第 1 节。框架各识别入口的 `crop_first` 默认是 `True`（先裁剪），所以 `analyze` 这条链上要复用全图 OCR 的地方都显式传 `False`：`find_screen_matches`（`sr_od/backend/screen_match.py`）遍历候选画面的全部区域，其中不带颜色范围的区域，和回传 OCR 文本的那次全图识别共用同一份；带颜色范围的区域按先裁剪查（原因见同一篇文档 3.2）。
 
 - 识别器（recognizer）里读文字要**显式传 `crop_first=False`**，且读 `color_range=None` 的 area → 命中 analyze 同一缓存，不触发冗余 OCR。不传就按默认值各裁各的，每处多一次识别。
 - 自带 crop+resize（新 ndarray，不同 `id(image)`）的 reader → 独立 OCR（结果正确但非零成本）。
