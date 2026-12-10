@@ -146,7 +146,7 @@ def register_light_cone_tools(mcp, backend) -> None:  # noqa: ANN001 backend 类
     """注册光锥查询工具（app.py 装配入口）。"""
     del backend  # 纯常量查询，无 backend 依赖；参数保持装配签名一致
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="查询光锥"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="查询光锥"))
     def cone_lookup(
         query: Annotated[str, Field(
             description="查询词,按优先级匹配:①官方全名精确(如「于夜色中」);"

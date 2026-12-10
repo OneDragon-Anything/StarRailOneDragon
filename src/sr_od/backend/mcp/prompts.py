@@ -17,7 +17,7 @@ dev 向 guide 项 + 开发专属工具(名单见 ``mcp/app.py`` 的 ``DEV_ONLY_T
 
 from typing import Annotated
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -148,8 +148,8 @@ def render_prompt_guide(name: str, app_id: str | None = None) -> str:
     return f"未知指南: {name}。可用指南: {names}"
 
 
-def register_prompts(mcp: FastMCP) -> None:
-    """把星穹铁道一条龙常用操作 prompt 注册到 FastMCP(仅 user 模式项;dev 走 tool)。
+def register_prompts(mcp: MCPServer) -> None:
+    """把星穹铁道一条龙常用操作 prompt 注册到 MCPServer(仅 user 模式项;dev 走 tool)。
 
     prompts 协议上 user-controlled(给人手动选),智能体平时看不到;
     对应内容同时由 ``register_prompt_tools`` 做 tool 镜像供智能体主动取。
@@ -183,11 +183,11 @@ def register_prompts(mcp: FastMCP) -> None:
         return render_run_standalone_app_guide(app_id)
 
 
-def register_prompt_tools(mcp: FastMCP, mode: str = MCP_MODE_PLAYER) -> None:
+def register_prompt_tools(mcp: MCPServer, mode: str = MCP_MODE_PLAYER) -> None:
     """把 prompt 模板以普通 MCP tool 形式暴露,便于智能体发现。
 
     Args:
-        mcp: FastMCP 实例。
+        mcp: MCPServer 实例。
         mode: 运行模式。玩家模式目录与读取均只覆盖 user 项(dev 向指南
             按未知名称处理);开发模式全量。
     """
@@ -202,7 +202,7 @@ def register_prompt_tools(mcp: FastMCP, mode: str = MCP_MODE_PLAYER) -> None:
         """指南名在当前模式下是否可见(玩家模式 dev 项按未知处理)。"""
         return any(g['name'] == name for g in _visible_guides())
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="列出操作指南"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="列出操作指南"))
     def list_mcp_usage_guides() -> list[dict[str, str]]:
         """列出 sr_od MCP 可用操作指南,相当于帮助目录。观察类(只读)。
 
@@ -211,7 +211,7 @@ def register_prompt_tools(mcp: FastMCP, mode: str = MCP_MODE_PLAYER) -> None:
         """
         return _visible_guides()
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="读取操作指南"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="读取操作指南"))
     def get_mcp_usage_guide(
         name: Annotated[str, Field(description="指南名称,可先调 list_mcp_usage_guides 查看")],
         app_id: Annotated[str | None, Field(description="独立应用 ID,仅 sr_run_standalone_app 使用")] = None,

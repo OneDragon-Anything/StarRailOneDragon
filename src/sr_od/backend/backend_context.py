@@ -1401,7 +1401,7 @@ class SrBackendContext:
 
         Raises:
             Exception: screen_loader 读取失败时透传(MCP 层不拦截,
-                FastMCP 转 tool error)。
+                MCPServer 转 tool error)。
         """
         return sorted(s.screen_name for s in self._ctx.screen_loader.screen_info_list)
 

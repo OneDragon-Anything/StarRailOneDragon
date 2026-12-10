@@ -12,7 +12,7 @@ lang 语义边界:本工具只改 **配置状态源**,不动游戏内设置(游�
 import os
 from typing import Annotated
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -23,7 +23,7 @@ from sr_od.backend.mcp.config_app import ConfigError
 _LANG_VALUES: dict[str, str] = {'cn': '简体中文', 'en': 'English'}
 
 
-def register_game_config_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
+def register_game_config_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     """注册游戏配置工具(update_game_config;由 ``create_mcp_server`` 调用)。"""
 
     @mcp.tool(annotations=ToolAnnotations(title="更新游戏配置"))  # 操作类:写框架级配置

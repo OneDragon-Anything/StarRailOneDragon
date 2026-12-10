@@ -100,7 +100,7 @@ def register_relic_tools(mcp, backend) -> None:  # noqa: ANN001 backend 类型�
     """注册遗器查询工具（app.py 装配入口）。"""
     del backend  # 纯常量查询，无 backend 依赖；参数保持装配签名一致
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="查询遗器套装"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="查询遗器套装"))
     def relic_lookup(
         query: Annotated[str, Field(
             description="查询词,按优先级匹配:①单件名精确(如「翁瓦克的诞生之岛」);"

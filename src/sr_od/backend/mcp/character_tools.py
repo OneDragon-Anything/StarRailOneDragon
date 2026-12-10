@@ -212,7 +212,7 @@ def register_character_tools(mcp, backend) -> None:  # noqa: ANN001 backend 类�
     """注册角色静态信息查询工具（app.py 装配入口）。"""
     del backend  # 纯常量查询，无 backend 依赖；参数保持装配签名一致
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="查询角色基础信息"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="查询角色基础信息"))
     def character_lookup(
         query: Annotated[str, Field(
             description="查询词,按优先级匹配:①角色数字id(如1217=藿藿);②官方中文名精确(如「黄泉」)或英文代号(如acheron);"

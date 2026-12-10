@@ -1,7 +1,7 @@
 """后端服务入口：装配 backend + MCP + HTTP，由 uvicorn 运行。
 
 本模块把 Task 4（MCP 适配器）与 Task 5（HTTP ``/game/*`` 适配器）装配到同一个
-``FastMCP`` 实例上，并通过 ``streamable_http_app()`` 得到一个 Starlette app，
+``MCPServer`` 实例上，并通过 ``streamable_http_app()`` 得到一个 Starlette app，
 最终交给 uvicorn 在单进程内并行对外提供 MCP（``/mcp``）与 HTTP（``/game/*``）服务。
 """
 
@@ -61,16 +61,17 @@ def _configure_server_logging() -> None:
 def _configure_root_logger_single_channel() -> None:
     """root logger 抢先落到 ``mcp_server.log``(单一信道修)。
 
-    根因:FastMCP.__init__(mcp 1.28)经 mcp.server.fastmcp.utilities.logging
+    根因:MCPServer.__init__(mcp 2.0)经 mcp.server.mcpserver.utilities.logging
     .configure_logging → ``logging.basicConfig(level=INFO, format='%(message)s',
-    handlers=[StreamHandler(stderr)])`` 给 root 挂**裸 stderr handler**。本进程
+    handlers=[...])`` 给 root 挂裸 stderr handler(rich 可用时 RichHandler,
+    否则 StreamHandler,同写 stderr)。本进程
     内所有 ``logging.getLogger(__name__)`` 型业务 logger(如
     cw_screen_plane_intel,无自有 handler,记录上传 root)会以裸格式写 stderr,
     被 daemon 重定向进 .log/stdout.log;而框架 logger('OneDragon',
     propagate=False)走 .log/mcp_server.log —— 同一子系统的日志按「模块抓哪个
     logger」分裂进两个文件,即哨兵观测的双信道漂移。
 
-    修法:在 FastMCP 构造**之前**给 root 挂同文件 handler。①之后 FastMCP 的
+    修法:在 MCPServer 构造**之前**给 root 挂同文件 handler。①之后 MCPServer 的
     basicConfig 见 root 已有 handler 即 no-op(basicConfig 语义),裸 stderr
     handler 不再出现;②子 logger 记录统一落 mcp_server.log,单一信道。同文件
     双 handler(框架 logger 一个 + root 一个)的轮转互斥由 SafeTimedRotating
@@ -125,7 +126,7 @@ def _route_uvicorn_logs_to_mcp_log() -> None:
 
 
 def create_app(backend: SrBackendContext, mode: str = MCP_MODE_PLAYER) -> "Starlette":
-    """装配应用：同一 FastMCP 同时挂 MCP tool 与 ``/game/*`` custom_route。
+    """装配应用：同一 MCPServer 同时挂 MCP tool 与 ``/game/*`` custom_route。
 
     先创建 MCP 服务器（按 ``mode`` 决定工具暴露面，见 ``mcp/modes.py``），
     再把 ``/game/*`` HTTP 端点挂到同一实例上，最后返回
@@ -141,7 +142,10 @@ def create_app(backend: SrBackendContext, mode: str = MCP_MODE_PLAYER) -> "Starl
     """
     mcp = create_mcp_server(backend, mode=mode)
     register_http_routes(mcp, backend)
-    return mcp.streamable_http_app()
+    # 无状态模式:server 不发 session id,每请求独立 transport(规范 MAY assign 允许)。
+    # 本项目工具全一问一答、无 server 主动推送;有状态会话凭证存进程内存,开发期重启 server 即作废,
+    # 而客户端不按规范对 404 重新握手,每次重启都要手动恢复连接——无状态从根上免疫。
+    return mcp.streamable_http_app(stateless_http=True)
 
 
 async def _serve(host: str, port: int, mode: str = MCP_MODE_PLAYER) -> None:
@@ -161,7 +165,7 @@ async def _serve(host: str, port: int, mode: str = MCP_MODE_PLAYER) -> None:
     # 分流未做时这些行走默认双写——console→stdout.log(stdout 兜底混入框架日志,进程身份失真)
     # 与共享 log.txt(与 GUI 跨进程竞态)。
     _configure_server_logging()
-    # root 单一信道(见函数 docstring)也必须在 SrContext/FastMCP 构造前:
+    # root 单一信道(见函数 docstring)也必须在 SrContext/MCPServer 构造前:
     # SrContext init 期间已有 getLogger(__name__) 型日志,晚了这段会走裸 stderr。
     _configure_root_logger_single_channel()
     # uvicorn logger 族路由兜底(见函数 docstring):主路径靠 root 传播即达,

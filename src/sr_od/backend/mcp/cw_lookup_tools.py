@@ -48,7 +48,7 @@ not_found 仅用于 query 查无。
 
 from typing import Annotated
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
@@ -692,10 +692,10 @@ def lookup_cw_affix(query: str = '', list_all: bool = False) -> CwAffixLookupOut
 
 # ===== MCP 工具注册(七工具均为纯静态查询,不触达 backend 运行时) =====
 
-def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
+def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     """注册货币战争静态查询工具族(签名与各 register_* 族一致;backend 参数本族不消费)。"""
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title='查询货币战争角色'))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争角色'))
     def cw_char_lookup(
         query: Annotated[str, Field(
             description='查询词:①角色名精确(如「瓦尔特」「星神★阿哈」,同名多档合并返回);'
@@ -727,7 +727,7 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return lookup_cw_char(query, cost, list_all)
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title='查询货币战争羁绊'))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争羁绊'))
     def cw_trait_lookup(
         query: Annotated[str, Field(
             description='查询词:①羁绊名精确(如「欢愉」「开拓银轨」);②名称子串模糊(多命中返回全部条目);'
@@ -750,7 +750,7 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return lookup_cw_trait(query, kind_cn, list_all)
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title='查询货币战争装备'))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争装备'))
     def cw_equip_lookup(
         query: Annotated[str, Field(
             description='查询词:①装备名精确(如「蓄能帆」「火力风暴潮」);②名称子串模糊(多命中返回全部条目);'
@@ -770,7 +770,7 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return lookup_cw_equip(query, category, list_all)
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title='查询货币战争道具'))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争道具'))
     def cw_item_lookup(
         query: Annotated[str, Field(
             description='查询词:①道具名精确(如「冶金炉」「千星特权卡」,认别名;比对忽略圆点与空格);'
@@ -794,7 +794,7 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return lookup_cw_item(query, category, list_all)
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title='查询货币战争投资策略与投资环境'))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争投资策略与投资环境'))
     def cw_invest_lookup(
         query: Annotated[str, Field(
             description='查询词:①名字精确(如「特战资金」「火药味」;同名重条全部返回,靠 id 区分);'
@@ -817,7 +817,7 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return lookup_cw_invest(query, kind_cn, list_all)
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title='查询货币战争主角光环'))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争主角光环'))
     def cw_spot_light_lookup(
         query: Annotated[str, Field(
             description='查询词:①光环名精确(如「蚁群效应」「从师」);②名称子串模糊(多命中返回全部条目,'
@@ -839,7 +839,7 @@ def register_cw_lookup_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return lookup_cw_spot_light(query, list_all)
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title='查询货币战争敌方词缀'))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争敌方词缀'))
     def cw_affix_lookup(
         query: Annotated[str, Field(
             description='查询词:①词缀名精确(如「皮糙肉厚」「风之熄火」);②名称子串模糊(多命中返回全部条目,'

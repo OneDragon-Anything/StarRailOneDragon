@@ -38,11 +38,12 @@ verifier、attempt 计数上限、每轮重开验证页。
 ``character_to_dict`` 序列化，冻结字段集不含任何凭据字段）；异常文本只透传
 ``MysApiError`` 的 retcode 与服务端 message（client 层已保证不含本机凭据）。
 
-FastMCP 工具入参日志核查结论（实读 mcp 1.28.1 源码）：
-框架层不记录工具入参——调用链 ``ToolManager.call_tool`` → ``Tool.run`` →
-``FuncMetadata.call_fn_with_arg_validation`` 全程无携带 arguments 的日志语句；
-lowlevel server 仅记录请求类型名（``type(req).__name__``）。故无需框架层脱敏；
-本模块亦不在任何日志输出账密（密码只在 ``client.login`` 调用栈内存）。
+MCPServer 工具入参日志核查结论（实读 mcp 2.0.0 源码）：
+框架层不记录工具入参——调用链 ``ToolManager.call_tool`` → ``Tool.run`` 全程
+无携带 arguments 的日志语句（仅重名注册 warning / 资源与 prompt 异常日志）；
+lowlevel server 仅记录初始化 debug 与请求类型名（``type(req).__name__``）。
+故无需框架层脱敏；本模块亦不在任何日志输出账密（密码只在 ``client.login``
+调用栈内存）。
 """
 
 import threading
@@ -51,7 +52,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -427,7 +428,7 @@ def _get_controller(backend: SrBackendContext) -> MysAccessController:
         return controller
 
 
-def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
+def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     """注册米游社账号工具组（账号四工具 + 遗器评估工具；由
     ``create_mcp_server`` 调用，与既有 register_prompts 模式一致）。工具函数
     只做信封透传：账号四工具的全部业务语义（状态机/验证循环/过期处置/脱敏）
@@ -464,7 +465,7 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
             credential_fallback=(lambda: _game_account_credentials(backend)) if needs_fallback else None,
         )
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, title="登出米游社"))
+    @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="登出米游社"))
     def mys_logout() -> dict:
         """登出米游社账号：清除本机保存的登录会话与角色定位缓存。
 
@@ -477,7 +478,7 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return _get_controller(backend).logout()
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="获取角色列表"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="获取角色列表"))
     def mys_get_characters() -> dict:
         """获取崩坏:星穹铁道角色列表（等级/稀有度/星魂数/命途/光锥摘要）——账号练度概况查询：评估账号练度成色、配队选人、养成检查时用这个轻口径入口；会话过期时返回 session_expired 并提示重新登录，不清除任何本机数据。
 
@@ -496,7 +497,7 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return _get_controller(backend).get_characters()
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="获取角色名册明细"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="获取角色名册明细"))
     def mys_get_roster_detail(
         names: Annotated[list[str] | None, Field(description=(
             "角色中文名列表（与名册 name 精确匹配）；传了只返回点中角色的明细，"
@@ -523,7 +524,7 @@ def register_mys_tools(mcp: FastMCP, backend: SrBackendContext) -> None:
         """
         return _get_controller(backend).get_roster_detail(names)
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="评估遗器有效词条"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="评估遗器有效词条"))
     def mys_evaluate_relic_substats(
         criteria: Annotated[list[dict], Field(description=(
             "每角色一条口径的列表，每条含：character_name（角色中文名，对名册精确匹配，"

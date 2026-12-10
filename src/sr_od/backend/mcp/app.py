@@ -1,7 +1,7 @@
 """MCP 适配器：把 ``SrBackendContext`` 以 MCP tool 的形式对外暴露。
 
 本模块在后端 game 切片（``SrBackendContext``）之上架设一层传输适配：
-- ``create_mcp_server`` 创建一个 ``FastMCP`` 实例，并通过闭包将 backend 注入到
+- ``create_mcp_server`` 创建一个 ``MCPServer`` 实例，并通过闭包将 backend 注入到
   工具函数中，使工具调用最终落到 backend 的 game 切片方法上。
 - 工具返回值尽量保持「可直接读」的字符串或传输无关结构，便于上层（CLI/Agent）消费。
 
@@ -24,14 +24,13 @@ import asyncio
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from one_dragon.base.controller.stop_guard import StopRunInterrupted
 from sr_od.backend.backend_context import RunState, SrBackendContext
 from sr_od.backend.mcp.character_tools import register_character_tools
-from sr_od.backend.mcp.cw_lookup_tools import register_cw_lookup_tools
 from sr_od.backend.mcp.config_app import (
     make_add_config_item,
     make_delete_config_item,
@@ -41,6 +40,7 @@ from sr_od.backend.mcp.config_app import (
     make_set_config,
     make_update_config_item,
 )
+from sr_od.backend.mcp.cw_lookup_tools import register_cw_lookup_tools
 from sr_od.backend.mcp.game_config_tools import register_game_config_tools
 from sr_od.backend.mcp.instance_app import make_list_instances, make_switch_instance
 from sr_od.backend.mcp.light_cone_tools import register_light_cone_tools
@@ -147,7 +147,7 @@ def make_stop_run(backend: SrBackendContext) -> Callable[[], RunStopOut]:
 
 
 def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
-                      mode: str = MCP_MODE_PLAYER) -> FastMCP:
+                      mode: str = MCP_MODE_PLAYER) -> MCPServer:
     """创建 MCP 服务器并注册 game 工具与 prompt。
 
     通过闭包将 ``backend`` 注入到各工具函数中，使工具调用最终落到 backend 的
@@ -162,19 +162,18 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
             工具;``dev``=全量暴露。由启动参数决定,进程级状态(切换需重启+客户端重连)。
 
     Returns:
-        注册好工具的 ``FastMCP`` 实例。
+        注册好工具的 ``MCPServer`` 实例。
 
     Raises:
         ValueError: ``mode`` 不在合法值内(fail-fast,不静默回退玩家)。
     """
     if mode not in (MCP_MODE_PLAYER, MCP_MODE_DEV):
         raise ValueError(f"未知 MCP 运行模式: {mode}(合法值: {MCP_MODE_PLAYER} / {MCP_MODE_DEV})")
-    # 无状态模式:server 不发 session id,每请求独立 transport(规范 MAY assign 允许)。
-    # 本项目工具全一问一答、无 server 主动推送;有状态会话凭证存进程内存,开发期重启 server 即作废,
-    # 而客户端不按规范对 404 重新握手,每次重启都要手动恢复连接——无状态从根上免疫。
-    mcp = FastMCP(name, instructions=render_instructions(), stateless_http=True)
+    # mcp 2.0:无状态模式不再是构造参数,改在 streamable_http_app(stateless_http=True)
+    # 处开启(server.py create_app),动机见该处注释。
+    mcp = MCPServer(name, instructions=render_instructions())
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="检查游戏窗口"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="检查游戏窗口"))
     def check_game_window() -> WindowStatusOut:
         """检查星穹铁道游戏窗口状态。观察类(只读,不改任何状态)。
 
@@ -207,7 +206,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
             screenshot=screenshot, save_image=save_image, include_ocr=include_ocr,
             move_mouse=move_mouse))
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="录屏(dev)"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="录屏(dev)"))
     def record_screen(
         mode: Annotated[str, Field(description="'fixed'=录 duration 秒自停(默认,阻塞返回);'start'=后台开始(返 pid);'stop'=停止收尾")] = 'fixed',
         duration: Annotated[float, Field(description="fixed 模式录制秒数")] = 10.0,
@@ -249,7 +248,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
             color_range, goto_list, id_mark, gamepad_key,
         ))
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, title="删除画面区域"))  # 操作类+不可逆:删 screen_info area
+    @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="删除画面区域"))  # 操作类+不可逆:删 screen_info area
     def delete_screen_area(screen_name: str, area_name: str) -> AreaMutationOut:
         """按 area_name 删除指定 screen 的一个 area(写 yml + reload,不可逆)。操作类。
 
@@ -259,7 +258,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         """
         return AreaMutationOut.from_backend(backend.delete_screen_area(screen_name, area_name))
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, title="删除画面"))  # 操作类+不可逆:删整个 screen_info
+    @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="删除画面"))  # 操作类+不可逆:删整个 screen_info
     def delete_screen(
         screen_name: Annotated[str, Field(description="要删除的画面名,与 screen_info 的 screen_name 完全一致(如 邮件)")],
     ) -> ScreenDeleteOut:
@@ -288,12 +287,12 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         """
         return ScreenCreateOut.from_backend(backend.create_screen(screen_id, screen_name, app_id, pc_alt))
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="列出画面名"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="列出画面名"))
     def list_screen_names() -> ScreenNamesOut:
         """列出全部画面名(排序全量)。观察类(只读),无需游戏在线。"""
         return ScreenNamesOut(screen_names=backend.list_screen_names())
 
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="读取画面档全集"))
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="读取画面档全集"))
     def get_screen_detail(
         screen_name: Annotated[str, Field(description="画面名,与 screen_info 的 screen_name 完全一致(如 邮件)")],
     ) -> str:
@@ -319,7 +318,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         """
         return GotoScreenOut.from_backend(backend.goto_screen(target_screen_name, max_steps))
 
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=True, title="关闭游戏"))  # 操作类+破坏性:关游戏
+    @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="关闭游戏"))  # 操作类+破坏性:关游戏
     def close_game() -> str:
         """关闭游戏窗口(发关闭信号,秒级)。操作类,破坏性(游戏会被关闭)。
 
@@ -328,7 +327,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         try:
             return backend.close_game()
         except StopRunInterrupted as e:
-            # BaseException 不能裸透传(FastMCP/Starlette 只接 Exception,穿透即连接断):
+            # BaseException 不能裸透传(MCPServer/Starlette 只接 Exception,穿透即连接断):
             # 按名转普通异常走错误通道。防御纵深:当前调用链是窗口关闭信号(非输入
             # 动作),不经过停机守卫检查点,本分支不可达;防未来改走守卫拦截路径。
             raise RuntimeError('运行已被停机中断(守卫拦截本次操作)') from e
@@ -352,7 +351,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         try:
             return backend.click_game(x, y, press_time, pc_alt)
         except StopRunInterrupted as e:
-            # 停机守卫异常是 BaseException,不能裸透传(FastMCP/Starlette 只接
+            # 停机守卫异常是 BaseException,不能裸透传(MCPServer/Starlette 只接
             # Exception,穿透即 ASGI 错误 + 连接断)。手动端点在 backend 层已
             # stop_guard_exemption 豁免,本兜底是防御纵深:转普通异常走错误通道。
             raise RuntimeError('运行已被停机中断(守卫拦截本次输入)') from e
@@ -405,7 +404,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         try:
             return InputTextOut.from_backend(backend.input_text(text, use_clipboard))
         except StopRunInterrupted as e:
-            # BaseException 不能裸透传(FastMCP/Starlette 只接 Exception,穿透即连接断):
+            # BaseException 不能裸透传(MCPServer/Starlette 只接 Exception,穿透即连接断):
             # 按名转普通异常走错误通道(防御纵深;手动端点已在 backend 层豁免,正常不达)
             raise RuntimeError('运行已被停机中断(守卫拦截本次输入)') from e
 
@@ -413,22 +412,22 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
     mcp.tool(annotations=ToolAnnotations(title="打开游戏"))(make_open_game(backend))
     mcp.tool(annotations=ToolAnnotations(title="运行一条龙"))(make_run_one_dragon(backend))
     mcp.tool(annotations=ToolAnnotations(title="运行独立应用"))(make_run_standalone_app(backend))
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="列出可运行应用"))(make_list_applications(backend))
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="查询运行状态"))(make_get_run_status(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="列出可运行应用"))(make_list_applications(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="查询运行状态"))(make_get_run_status(backend))
     mcp.tool(annotations=ToolAnnotations(title="停止运行"))(make_stop_run(backend))
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="列出可运行 operation"))(make_list_operations(backend))
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="查看 operation 参数"))(make_describe_operation(backend))
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="查看 operation 节点流转"))(make_describe_operation_flow(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="列出可运行 operation"))(make_list_operations(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="查看 operation 参数"))(make_describe_operation(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="查看 operation 节点流转"))(make_describe_operation_flow(backend))
     mcp.tool(annotations=ToolAnnotations(title="运行 operation"))(make_run_operation(backend))
     # 配置修改工具(通用入口,按 app_id 路由到各 config 领域方法)
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="读取配置"))(make_get_config(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="读取配置"))(make_get_config(backend))
     mcp.tool(annotations=ToolAnnotations(title="修改配置字段"))(make_set_config(backend))
     mcp.tool(annotations=ToolAnnotations(title="增改配置列表项"))(make_add_config_item(backend))
-    mcp.tool(annotations=ToolAnnotations(destructiveHint=True, title="删除配置列表项"))(make_delete_config_item(backend))
+    mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="删除配置列表项"))(make_delete_config_item(backend))
     mcp.tool(annotations=ToolAnnotations(title="原位更新配置列表项"))(make_update_config_item(backend))
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="描述配置结构"))(make_describe_config(backend))
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="列出可改配置"))(make_list_app_configs(backend))
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, title="列出账号实例"))(make_list_instances(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="描述配置结构"))(make_describe_config(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="列出可改配置"))(make_list_app_configs(backend))
+    mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="列出账号实例"))(make_list_instances(backend))
     mcp.tool(annotations=ToolAnnotations(title="切换账号实例"))(make_switch_instance(backend))
     # 米游社账号五工具（登录/登出/角色列表/名册明细/遗器词条评估；控制器按账号
     # 实例各一份、首次调用时装配，注册期不构建——backend 为测试替身时零副作用）
