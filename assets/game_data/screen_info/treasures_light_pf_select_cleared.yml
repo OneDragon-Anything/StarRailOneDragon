@@ -35,3 +35,12 @@ area_list:
   - 770
   - 1025
   - 890
+- area_name: 入口-故事馈赠
+  area_type: none
+  pc_rect:
+  - 1785
+  - 910
+  - 1890
+  - 1015
+  goto_list:
+  - 虚构叙事-故事馈赠

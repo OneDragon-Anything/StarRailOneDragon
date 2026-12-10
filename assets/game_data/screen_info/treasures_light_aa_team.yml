@@ -92,7 +92,7 @@ area_list:
   - 1888
   - 90
   goto_list:
-  - 异相仲裁-选关
+  - 异相仲裁-骑士挑战
 - area_name: 行1槽位头像-1
   area_type: none
   pc_rect:

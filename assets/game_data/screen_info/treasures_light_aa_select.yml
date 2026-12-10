@@ -32,7 +32,7 @@ area_list:
   text: 骑士（一）
   lcs_percent: 0.5
   goto_list:
-  - 异相仲裁-编队
+  - 异相仲裁-骑士挑战
 - area_name: 入口-骑士二
   area_type: text
   pc_rect:
@@ -42,6 +42,8 @@ area_list:
   - 886
   text: 骑士（二）
   lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-骑士挑战
 - area_name: 入口-骑士三
   area_type: text
   pc_rect:
@@ -51,6 +53,8 @@ area_list:
   - 860
   text: 骑士（三）
   lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-骑士挑战
 - area_name: 入口-王棋
   area_type: none
   pc_rect:
