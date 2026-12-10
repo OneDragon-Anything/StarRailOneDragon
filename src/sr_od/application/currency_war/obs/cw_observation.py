@@ -1610,8 +1610,10 @@ def _anchor_hit_full_ocr(full_ocr, area) -> bool:
 def read_shop_cards(ctx: SrContext, screen: MatLike,
                     full_ocr: list | None = None,
                     *, badge_costs: dict[int, int | None] | None = None,
+                    gold: int | None = None,
                     ) -> list[ShopSlot] | None:
     """SIFT 商店牌行 → 定长 5 槽三态数组(ShopSlot);返回 None = 店未开(收起识别标志 miss,调用方漏斗不写 payload)。买光 = [empty×5] 是合法真值,unknown = 应为内容但识别失败(决策一律跳过)。
+    `gold` = 调用方已读的本帧金币(读数链自身不读金币);>0 时 unknown/empty 槽逐槽记留证日志(偶发 card=None 取证,槽号+判定值+亮度+帧序),None/0 = 金币不足或未读,不留证(金币 0 全 None 是灰带形态,已销案)。
     逐槽判定:rect 缺失 = unknown(建档漂移);亮度均值 <50 = empty(确定性占位带,实测真卡 min 67.4 vs 空槽 19.5);50-60 灰带先查「试用」标签(命中 = 试用卡放行 SIFT 标 trial=True,无标签 = unknown 灰带不猜);≥60 进 SIFT:命中 = content,miss = unknown。
     终判稳定门:全 empty 或含 unknown 的判定成立前 0.8s 后重读一次,两帧逐槽一致才接受,不一致 = 过渡帧以第二次为准(上限一次,不构成等待环);离线帧不睡,重读经 _reread_frame(非实时帧返 None → 收起标志重判返 None、其余保首读)。
     faction 语义:'?'= 未知(name 空/不在注册表);''= 已知无阵营(白厄类)。返回的牌面是该图自己的,不是当前画面。
@@ -1654,22 +1656,30 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             if find_area_in_screen(ctx, _bin2, _collapse_area).value != 1:
                 return None
 
-    def _read_once(scr: MatLike) -> list[ShopSlot]:
+    def _read_once(scr: MatLike, frame_tag: str) -> list[ShopSlot]:
         # 当前费用档来自状态容器(银狼 LV.999 升费后商店费用除数):局外/无对局 = None,
         # 调用点回退注册表起始费;费用档读口 = cw_economy.effective_cost。
         # 这是 bot 那份费用的算法;给 agent 的费用只看徽章读数,不看费用档。
         _gs = game_state_from_ctx(ctx)
+        # 留证门 = 金币充足(gold>0):偶发 card=None 取证;金币 0/未读是灰带形态,不留证。
+        _log_evidence = gold is not None and gold > 0
         out: list[ShopSlot] = []
         for i in range(1, 6):
             rect = _area_rect(ctx, f'{A_SHOP_CARD_PREFIX}{i}',
                               SHOP_SCREEN_NAME)
             if rect is None:
+                if _log_evidence:
+                    log.info('[cw][read_shop_cards] 商店牌%d 留证:判unknown'
+                             '-area缺失(%s,gold=%s)', i, frame_tag, gold)
                 out.append(ShopSlot(kind='unknown'))
                 continue
             crop = scr[rect.y1:rect.y2, rect.x1:rect.x2]
             _mean = float(crop.mean())
             if _mean < 50:
                 # 确定性占位带(实测空槽 19.5;低等级商店后槽未解锁是常态)
+                if _log_evidence:
+                    log.info('[cw][read_shop_cards] 商店牌%d 留证:判empty'
+                             '(亮度%.1f,%s,gold=%s)', i, _mean, frame_tag, gold)
                 out.append(ShopSlot(kind='empty'))
                 continue
             # 「试用」标签检查对全部内容亮度域(≥50)无条件执行:同一试用形态有灰暗化与正常
@@ -1678,6 +1688,10 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             if _mean < 60 and not _is_trial:
                 # 灰带无标签 = 维持 unknown 不猜(防线不放松:灰带放行仅限
                 # 标签确证的试用形态,SIFT 阈值不变)。
+                if _log_evidence:
+                    log.info('[cw][read_shop_cards] 商店牌%d 留证:判unknown'
+                             '-灰带无试用标(亮度%.1f,%s,gold=%s)',
+                             i, _mean, frame_tag, gold)
                 out.append(ShopSlot(kind='unknown'))
                 continue
             avatar_id, _inliers = (identify_character(crop, templates)
@@ -1729,6 +1743,10 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                         card_type='aha_special',
                     )))
                     continue
+                if _log_evidence:
+                    log.info('[cw][read_shop_cards] 商店牌%d 留证:判unknown'
+                             '-SIFT未命中(亮度%.1f 试用=%s,%s,gold=%s)',
+                             i, _mean, _is_trial, frame_tag, gold)
                 out.append(ShopSlot(kind='unknown'))
                 continue
             name = resolve_char_name(avatar_id) if avatar_id else ''
@@ -1770,7 +1788,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             out.append(ShopSlot(kind='empty'))
         return out
 
-    slots = _read_once(screen)
+    slots = _read_once(screen, '首读')
 
     def _volatile(ss: list[ShopSlot]) -> bool:
         return (all(s.kind == 'empty' for s in ss)
@@ -1787,7 +1805,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
         _time.sleep(0.8)
     # 重读帧缺席(截取失败 / 离线帧)= 无法重观察,保首读不猜。
     _frame2 = _reread_frame(ctx)
-    slots2 = _read_once(_frame2) if _frame2 is not None else slots
+    slots2 = (_read_once(_frame2, '复判') if _frame2 is not None else slots)
     return slots2
 
 
@@ -2117,7 +2135,8 @@ def read_game_state(ctx: SrContext, screen: MatLike,
     _full_ocr = (ctx.ocr_service.get_ocr_result_list(image=screen, crop_first=False)
                  if _w('shop_cards') else None)
     _shop_badges: dict[int, int | None] = {}
-    shop_val = (read_shop_cards(ctx, screen, full_ocr=_full_ocr, badge_costs=_shop_badges)
+    shop_val = (read_shop_cards(ctx, screen, full_ocr=_full_ocr, badge_costs=_shop_badges,
+                                gold=(int(gold_val) if gold_readable else None))
                 if _w('shop_cards') else None)
     # 概率条只印在开店面板,prep_clean/battle 等 spec 无的阶段读出恒 None,直接跳过
     refresh_probs_val = read_refresh_probs(ctx, screen) if _w('refresh_probs') else None
