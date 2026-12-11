@@ -1475,6 +1475,9 @@ class _BenchItemSlots:
 _ORE_TMPL_SUB_DIR: str = 'cw_reward_ore'
 _ORE_TMPL_SCALES: tuple[tuple[str, tuple[int, ...]], ...] = (
     ('gold', (82, 86, 90, 94)),
+    # 第二相位金模板(5-3-7 裁片):金球呼吸动画另一相位,现役 gold 在该相位
+    # 压线失败(6-3-7 实测 d90=0.651 < 阈 0.68),两相位齐备后同球两帧均过阈。
+    ('gold2', (82, 86, 90, 94)),
     ('blue', (56, 60, 64, 68, 72)),
     ('gray', (36, 38, 40, 44)),
 )
@@ -1497,7 +1500,7 @@ _ore_tmpl_loaded: bool = False
 def _get_ore_tmpls(
     template_loader=None,
 ) -> list[tuple[str, int, int, MatLike, MatLike | None]]:
-    """通过框架 ``TemplateLoader`` 加载晶矿标准圆形模板并预缩放缓存(RGB + 3 通道圆形 mask);模板目录 ``assets/template/cw_reward_ore/{gold,blue,gray}/``,来源与标定见该目录 README.md,缺模板目录时跳过该档位(全缺 → 空表)。
+    """通过框架 ``TemplateLoader`` 加载晶矿标准圆形模板并预缩放缓存(RGB + 3 通道圆形 mask);模板目录 ``assets/template/cw_reward_ore/{gold,gold2,blue,gray}/``,来源与标定见该目录 README.md,缺模板目录时跳过该档位(全缺 → 空表)。
     ``template_loader`` = 调用方传入的读取器(须是框架 ``TemplateLoader``,有 ``get_template(sub_dir, template_id)``);``None`` = 自建。
     ⚠️ 换模板文件需重启 server(module 级缓存)。
     """

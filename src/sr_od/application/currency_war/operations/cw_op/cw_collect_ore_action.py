@@ -34,6 +34,10 @@ if TYPE_CHECKING:
 #: 备战画面档里的奖励区 area 名:晶矿只出现在这个矩形里,点击点必须落在其中。
 _REWARD_AREA: str = '区域-奖励'
 
+#: kernel 判全批席满时的回执受阻码(词表登记 = note_action_receipt docstring):
+#: 特殊受阻形态 = 点击已机械发出但预计零开启,区别于分派前拦截的「未发出」。
+_RECEIPT_REASON_BENCH_FULL: str = '未执行:备战席无空格(状态容器判席满)'
+
 
 def _reject_caller_fixable(ctx: SrContext, action: CwActionCollectOreParam) -> None:
     """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。"""
@@ -88,7 +92,8 @@ class CwActionCollectOreOp(CwOperation):
     @operation_node(name='collect_ore', is_start_node=True)
     def run(self) -> OperationRoundResult:
         """逐坐标采晶矿(载荷 = kernel ``select_ore_clicks`` 产出的有序点击列;挑选归决策侧)。
-        零读屏零排序零截断,纯机械逐个点;席满时部分晶矿可能没点开,由后续 heavy 观察自然回补。
+        零读屏零排序零截断,纯机械逐个点;上报返回的 kernel 判定消费进回执
+        (全批席满 = 受阻码,部分席满 = detail 注记),晶矿未消由下一帧观察回补。
         掉箱归下一帧观察(CwActionOpenBoxParam 分支)。
         """
         gs = game_state_from_ctx(self.ctx)
@@ -110,15 +115,28 @@ class CwActionCollectOreOp(CwOperation):
             host.park_cursor(after_wait=0.1)
         # 晶矿飞行动画最长 ~2s,等满
         time.sleep(2.0)
-        # 自上报(机械发出后):摘晶矿 + 收入待吸收窗
-        report_action_collect_ore_param(
+        # 自上报(机械发出后):摘晶矿 + 收入待吸收窗;kernel 已按状态容器 bench
+        # 逐点判席满(零读屏),判定消费进回执 reason/detail,不另设拦截闸
+        outcome = report_action_collect_ore_param(
             gs, action,
             ChannelSig(family='logic_action',
                        actor=type(self).__name__, mode='compute'),
             session=getattr(getattr(self.ctx, 'cw_match', None),
                             'session', None))
-        detail = (f'采晶矿 {len(action.points)} 个(载荷机械点;'
-                  f'动画等待 2s,晶矿未消由下一帧观察回补)')
+        if outcome.reason == 'bench_full_no_open':
+            reason = _RECEIPT_REASON_BENCH_FULL
+            detail = (f'采晶矿 {len(action.points)} 个(载荷机械点):'
+                      '点击已全部机械发出,状态容器判备战席满预计 0 颗开启,'
+                      '腾出空格后由下一帧观察回补')
+        elif outcome.reason == 'ore_partial_open_skipped':
+            reason = ''
+            detail = (f'采晶矿 {len(action.points)} 个(载荷机械点):'
+                      '部分点位因备战席满被跳过,已开与未开由下一帧观察对账')
+        else:
+            reason = ''
+            detail = (f'采晶矿 {len(action.points)} 个(载荷机械点;'
+                      f'动画等待 2s,晶矿未消由下一帧观察回补)')
         log.info(f'[cw][ore] {detail}')
-        note_receipt(self, action, detail=detail, screen=SCREEN_NAME)
+        note_receipt(self, action, reason=reason, detail=detail,
+                     screen=SCREEN_NAME)
         return self.round_success(detail)

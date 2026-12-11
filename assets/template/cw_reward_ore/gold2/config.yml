@@ -1,0 +1,8 @@
+sub_dir: cw_reward_ore
+template_id: gold2
+template_name: 金晶矿-第二相位
+template_shape: circle
+auto_mask: true
+point_list:
+- 1478, 269
+- 1523, 269
