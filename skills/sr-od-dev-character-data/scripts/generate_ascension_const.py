@@ -1,15 +1,15 @@
-"""生成角色晋阶材料表与副本产出材料表(官方 wiki 快照 → assets/game_data 下的两份数据文件)。
+"""生成副本产出材料表(官方 wiki 快照 → assets/game_data/material/dungeon_drops.json)。
 
-数据流:官方 wiki → 本脚本(拉取+转换) → character/character_ascension.json /
-material/dungeon_drops.json。版本更新后重跑刷新(数据文件禁手改,单一源=官方 wiki)。
-两份数据文件的结构:
-- character_ascension.json:角色中文名 → 段名 → 材料名 → 数量。段名与游戏内晋阶界面一致
-  (如「30级晋阶」= 30 级时的晋阶,晋阶后上限+10)。
+数据流:官方 wiki → 本脚本(拉取+转换) → material/dungeon_drops.json。版本更新后重跑刷新(数据文件禁手改,单一源=官方 wiki)。
+数据文件的结构:
 - dungeon_drops.json:一个对象,三个键。drops = 指南分类名 → 该分类副本能产出的材料名;
   extra_sources = 材料名 → 副本以外的来源说明;missions = 材料名 → 能刷到它的具体关卡
   (每项有 category、mission、region)。分类名与
   assets/game_data/interastral_peace_guide_data.yml 的 category_name 对齐,
   可直接经 SrGuideData 路由导航刷本。
+
+仍会联网拉全部角色详情并解析晋阶,只是不再写出角色晋阶数据文件:「材料→具体副本」
+映射在同区域多虚影时靠角色晋阶数据做属性消歧。
 
 用法:项目根目录 uv run python skills/sr-od-dev-character-data/scripts/generate_ascension_const.py
 """
@@ -27,7 +27,6 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/131.0 Safari/537.36')
 DELAY = 0.35
 
-ASCEND_CONST_PATH = 'assets/game_data/character/character_ascension.json'
 DUNGEON_CONST_PATH = 'assets/game_data/material/dungeon_drops.json'
 CHARACTERS_FILE = 'assets/game_data/character/characters.json'
 GUIDE_YML_PATH = 'assets/game_data/interastral_peace_guide_data.yml'
@@ -345,13 +344,6 @@ def build_material_missions(dungeon_sources: dict[str, list[tuple[str, str]]],
     return result, warnings
 
 
-def write_ascend_const(char_data: dict) -> None:
-    """角色晋阶表 → 数据文件:角色中文名 → 段名 → 材料名 → 数量,键顺序照拉取结果。"""
-    with open(ASCEND_CONST_PATH, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(json.dumps(char_data, ensure_ascii=False, indent=2) + '\n')
-    print(f'已生成 {ASCEND_CONST_PATH} ({len(char_data)} 名角色)')
-
-
 def write_dungeon_const(dungeon_drops: dict, material_extra: dict,
                         material_missions: dict) -> None:
     """三张表 → 一份数据文件,三个键:drops、extra_sources、missions。"""
@@ -372,7 +364,6 @@ def main() -> None:
                for e in material_missions.get(material) or []]
         if expected not in got:
             raise RuntimeError(f'锚点不符: {material} 期望 {expected}, 实得 {got}')
-    write_ascend_const(char_data)
     write_dungeon_const(dungeon_drops, material_extra, material_missions)
     print('完成')
 
