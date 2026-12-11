@@ -1,7 +1,8 @@
 """cw_equipment 装备视觉识别(手维护,非生成)。数据模型(Equipment / get_equip)在 CurrencyWarService(_CW,存储 = equipments.json)
 (生成器 = skills/sr-od-dev-currency-war/scripts/gen_equip_registry.py,只写 equipments.json、永不覆盖本文件)。
 本文件含:装备区逐格分类(read_equips_cached / read_equips / read_equip_count)与穿戴装备 TM 识别(read_equipped_below,
-头像下方小图标,读不清报 EQUIP_UNKNOWN)。
+头像下方小图标,读不清报 EQUIP_UNKNOWN);材料带道具与穿着状态骇客改件的模板识别(两族的图标无官方平面图,
+模板 = 实机裁片住杂项库 cw_others,不走装备注册表)。
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from cv2.typing import MatLike
 from one_dragon.base.screen import screen_utils
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum
 from one_dragon.utils.file_utils import get_project_root
+from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_observe import cw_log, cw_shot
 from sr_od.services.currency_war.currency_war_def import Equipment
 from sr_od.services.currency_war.currency_war_service import CurrencyWarService
@@ -33,7 +35,8 @@ __all__ = ['Equipment', 'load_equip_templates', 'read_equips',
            'read_equips_cached', 'clear_equip_grid_cache', 'is_advanced_equip',
            'EQUIP_UNKNOWN', 'equip_icon_top_y', 'EquippedLog', 'write_equipped_logs',
            'load_equip_tm_grays', 'read_equipped_below', 'ensure_equip_tm_templates', 'ensure_equip_sift_templates',
-           'equip_icon_dir', 'load_equip_icons_by_category']
+           'equip_icon_dir', 'load_equip_icons_by_category',
+           'ensure_tool_band_templates', 'ensure_worn_hack_templates', 'read_worn_hack_mods']
 
 _EQUIP_SIFT = cv2.SIFT_create()  # type: ignore[attr-defined]  # cv2 stubs 不含 SIFT(实际存在)
 _EQUIP_MATCHER = cv2.BFMatcher()
@@ -131,6 +134,32 @@ _EQUIP_SCALES_FAST: tuple[float, ...] = (0.66, 0.70, 0.74)
 _EQUIP_SCALES_FULL: tuple[float, ...] = tuple(round(0.60 + 0.02 * i, 2) for i in range(10))
 # 占用阈值:28 帧真值实测占用格最低 0.659 / 空格最高 0.584,0.62 取中留双向余量
 _EQUIP_OCC_THR: float = 0.62
+
+
+# ===== 材料带道具(道具注册表类别「消耗品」;工具不是装备,不进装备注册表与图标库)=====
+# 模板住杂项库 cw_others(实机裁片:图标上半部、横向取满八边形框、不含数量数字/∞ 符号;
+# 宽度必须落在 59-76 像素——逐格匹配的尺度档按基准宽 98 折算,窄过 59 的裁片在哪个档都放不到原大)。
+_MISC_TMPL_DIR: str = 'cw_others'
+#: 材料带道具模板:模板 id(cw_others 下的子目录名)→ 道具注册表里的规范名。特权赋予卡、好运令牌
+#: 还没有实机帧,见到了再补。标定(probes/p26 全量扫描,追踪目录 127 帧 + 测试仓 75 样本共 606 格):
+#: 真命中 0.717-0.973(冶金炉最低 0.717 那格被合成预览压着,干净画面最低 0.835)、没过线的格最高 0.579,
+#: 对占用线 0.62 双向余量 ≥0.041;各模板在同一格的次高分最高 0.514。换了模板必须重做标定。
+_TOOL_BAND_TMPL: dict[str, str] = {
+    'tool_projector': '员工投影仪',
+    'tool_furnace': '冶金炉',
+    'tool_wrench': '拆装扳手',
+    'tool_precision_wrench': '精密拆装扳手',
+}
+
+#: 投影仪两种只有一张模板(员工投影仪的):认出以后按颜色定名,色温不低于门槛的是完美投影仪。
+#: 标定(p26,取样窗内 R−B 均值):蓝框(员工投影仪)−147.7..−131.8,金框(完美投影仪)129.9..145.8;
+#: 门槛 40 离金框侧 90、离蓝框侧(取 −40)92;发白闪一下、被详情面板压暗的两格 −12.1..−8.5,
+#: 按员工投影仪报,下一帧自己纠正。
+_PROJECTOR_TMPL_NAME: str = '员工投影仪'
+_PROJECTOR_GOLD_NAME: str = '完美投影仪'
+_BAND_TINT_GOLD: float = 40.0
+#: 色温取样窗 = 相对材料带格名义格心的 (x1, y1, x2, y2),不含右、下;全息圆圈那一块。
+_BAND_TINT_RECT: tuple[int, int, int, int] = (-31, -29, 3, -7)
 
 
 #: 装备区一件的读数 ``(名字, 格心坐标, 分数, 角标, 候选)``(:func:`read_equips` / :func:`read_equips_cached` 的返回元素)。
@@ -427,13 +456,17 @@ def _cover_corner_badge(screen: MatLike, crop: np.ndarray, box: tuple[int, int, 
 
 
 def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarray]]],
-                   grid: EquipGrid, tmpl_names: set[str]) -> list[EquipCell]:
-    """按网格逐格分类,两段各自遇首空即停(填充顺序与剪枝理由见 ``_EQUIP_GRID_NORMAL``);材料带只匹配工具模板子集(注册表 category='工具')。
+                   grid: EquipGrid, tool_scaled: dict[float, list[tuple[str, np.ndarray]]] | None = None,
+                   ) -> list[EquipCell]:
+    """按网格逐格分类,两段各自遇首空即停(填充顺序与剪枝理由见 ``_EQUIP_GRID_NORMAL``);
+    材料带只匹配道具模板池 ``tool_scaled``(None = 没有道具模板,材料带读成空),装备行只匹配装备模板,两个池互不混。
+    认出「员工投影仪」且分数过占用线的材料带格,按色温定名:偏金的是「完美投影仪」(取样窗按名义格心,不跟匹配位移)。
     装备行每格认角标:认出的盖掉角标再认名字、记 ``badge``;认不出名字但认出角标 = 格里有装备,记 ``EQUIP_UNKNOWN``、接着往后读(不然后面的格子都读不到)。
     靠角标认名字要领先 ``_EQUIP_BADGE_NAME_LEAD``,不然同样记 ``EQUIP_UNKNOWN``;共用一张图的再按角标分是哪条,分不出记 ``EQUIP_UNKNOWN``、``may_be`` 放同组全部名字。
     """
-    tool_names = {n for n in tmpl_names if _registry_category(n) == '工具'}
-    tool_scaled = {s: [tg for tg in scaled[s] if tg[0] in tool_names] for s in scaled}
+    if tool_scaled is None:
+        # 空池:第一格就判空、遇首空即停,材料带读成空,和不带道具模板时一样。
+        tool_scaled = {s: [] for s in scaled}
     cells: list[EquipCell] = []
 
     def _classify(crop: np.ndarray, pool: dict) -> tuple[str | None, float, int, int]:
@@ -452,6 +485,9 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
             name, score, dx, dy = _classify(crop, pool)
             # 名字自己的分数过没过占用线(没靠角标)。
             by_name = score >= _EQUIP_OCC_THR
+            if (row == 0 and name == _PROJECTOR_TMPL_NAME and by_name
+                    and _band_tint(screen, cx, cy) >= _BAND_TINT_GOLD):
+                name = _PROJECTOR_GOLD_NAME
             badge = ''
             if row > 0:
                 # 没过占用线的格子也找角标:角标可能把分数压到占用线以下,盖掉后才认得出这一格有装备。
@@ -497,6 +533,19 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
     return cells
 
 
+def _band_tint(screen: MatLike, cx: int, cy: int) -> float:
+    """材料带一格图标左上那块的红蓝差均值(通道口径:输入是 RGB 画面;传 BGR 进来正负号会反过来)。
+    ``cx`` / ``cy`` = 这一格的名义格心,取样窗见 ``_BAND_TINT_RECT``。"""
+    h, w = screen.shape[:2]
+    x1, y1, x2, y2 = _BAND_TINT_RECT
+    px1, py1 = max(0, cx + x1), max(0, cy + y1)
+    px2, py2 = min(w, cx + x2), min(h, cy + y2)
+    if px2 <= px1 or py2 <= py1:
+        return 0.0
+    patch = screen[py1:py2, px1:px2].astype(np.int16)
+    return float((patch[..., 0] - patch[..., 2]).mean())
+
+
 def _registry_category(name: str) -> str:
     """模板名 → 注册表 category(未登记 = 空串)。"""
     eq = _CW.get_equip(name)
@@ -515,13 +564,16 @@ def is_advanced_equip(equip: Equipment | None) -> bool:
 
 def read_equip_grid(screen: MatLike,
                     templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
-                    grid: EquipGrid) -> list[EquipCell]:
+                    grid: EquipGrid,
+                    tool_templates: dict[str, MatLike] | None = None) -> list[EquipCell]:
     """装备区逐格分类:按给定网格逐格 TM 全库 → 占用格集(各段至首空格,填充序见 ``_EQUIP_GRID_NORMAL``);纯读,可进认一遍 / op。
-    前置契约:输入必须是干净备战画面(无面板/浮窗遮挡),由调用方经建档画面判定保证;读数链内不做画面状态判断。
+    ``tool_templates`` = 材料带道具模板 ``{道具名: 灰度图}``(None = 不带,材料带读成空);它只进材料带,
+    永远不进装备行的匹配池。前置契约:输入必须是干净备战画面(无面板/浮窗遮挡),由调用方经建档画面判定保证;读数链内不做画面状态判断。
     网格由调用方按「装备追踪中」标签选好传入,本函数只按给定网格读、不推算位置;装备栏全空返回空列表。
     """
     scaled = _scaled_template_cache(templates)
-    return _classify_grid(screen, scaled, grid, set(templates))
+    tool_scaled = None if tool_templates is None else _scaled_template_cache(tool_templates)
+    return _classify_grid(screen, scaled, grid, tool_scaled)
 
 
 def equip_grid_of(ctx: SrContext, screen: MatLike) -> EquipGrid:
@@ -567,16 +619,20 @@ def _templates_fingerprint(templates: dict[str, tuple[MatLike, tuple, np.ndarray
 
 def read_equip_cells_cached(ctx: SrContext, screen: MatLike,
                             templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
+                            tool_templates: dict[str, MatLike] | None = None,
                             ) -> list[EquipCell]:
-    """装备区占用格 ``list[EquipCell]``(按填充序,每格带 1 基 ``slot`` 1..15;同一张图+同一份模板只读一次)。"""
+    """装备区占用格 ``list[EquipCell]``(按填充序,每格带 1 基 ``slot`` 1..15;同一张图+同一份模板只读一次)。
+    ``tool_templates`` 同 :func:`read_equip_grid`;读数缓存键带它的指纹——同一张图不带道具模板读过的结果,
+    不能被带着道具模板的调用拿去用。"""
     key = (hashlib.md5(np.ascontiguousarray(screen).tobytes()).hexdigest(),
-           _templates_fingerprint(templates))
+           _templates_fingerprint(templates),
+           '' if tool_templates is None else _templates_fingerprint(tool_templates))
     with _EQUIP_GRID_CACHE_LOCK:
         cached = _EQUIP_GRID_CACHE.get(key)
         if cached is not None:
             _EQUIP_GRID_CACHE.move_to_end(key)
             return list(cached)
-    cells = read_equip_grid(screen, templates, equip_grid_of(ctx, screen))
+    cells = read_equip_grid(screen, templates, equip_grid_of(ctx, screen), tool_templates)
     with _EQUIP_GRID_CACHE_LOCK:
         _EQUIP_GRID_CACHE[key] = cells
         _EQUIP_GRID_CACHE.move_to_end(key)
@@ -587,11 +643,13 @@ def read_equip_cells_cached(ctx: SrContext, screen: MatLike,
 
 def read_equips_cached(ctx: SrContext, screen: MatLike,
                        templates: dict[str, tuple[MatLike, tuple, np.ndarray]],
+                       tool_templates: dict[str, MatLike] | None = None,
                        ) -> list[EquipHit]:
     """装备区 owned 件 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(:class:`EquipHit`,按置信降序;口径同 ``read_equips``)。
     认「装备追踪中」标签选网格、按网格读一遍;两步只取决于帧内容和模板(都是纯读),按这两样做键缓存:同一张图、同一份模板只读一次。
+    ``tool_templates`` 同 :func:`read_equip_grid`。
     """
-    return _hits(read_equip_cells_cached(ctx, screen, templates))
+    return _hits(read_equip_cells_cached(ctx, screen, templates, tool_templates))
 
 
 # ===== row1 数量数字 OCR =====
@@ -1255,3 +1313,90 @@ def ensure_equip_sift_templates(ctx: SrContext) -> dict[str, tuple[MatLike, tupl
         templates = load_equip_templates(equip_dir)
         ctx.cw_equip_sift_templates = templates
     return templates
+
+
+# ===== 杂项模板(材料带道具、穿着状态的骇客改件;都在 cw_others,经模板加载器读)=====
+# 两个 ensure 函数的缓存口径相同:模板只在第一次调用时加载、结果缓存在 ctx;读不到的模板不进表并告警
+# (缓存住了,以后各帧不再重复告警);一张都读不到时缓存空表、每次都返回 None。模块级缓存(含 ctx 缓存)
+# 意味着换模板文件要重启 MCP server 才生效。
+
+
+def ensure_tool_band_templates(ctx: SrContext) -> dict[str, MatLike] | None:
+    """材料带道具模板 → {道具名: 灰度图,原尺寸}。一张都读不到 → None。
+    结果缓存在 ctx.cw_tool_band_grays。"""
+    grays = getattr(ctx, 'cw_tool_band_grays', None)
+    if grays is None:
+        grays: dict[str, MatLike] = {}
+        for tmpl_id, name in _TOOL_BAND_TMPL.items():
+            ti = ctx.template_loader.get_template(_MISC_TMPL_DIR, tmpl_id)
+            gray = ti.gray if ti is not None else None
+            if gray is None:
+                log.warning(f'[cw] 材料带道具模板读不到(cw_others/{tmpl_id}):{name} 不进匹配池')
+                continue
+            grays[name] = gray
+        ctx.cw_tool_band_grays = grays
+    return grays or None
+
+
+#: 穿着状态的骇客改件模板:模板 id(cw_others 下的子目录名)→ 装备注册表里的规范名。
+_WORN_HACK_TMPL: dict[str, str] = {
+    'hack_mod_data_copier': '数据拷贝仪',
+    'hack_mod_cool_shades': '炫酷墨镜',
+}
+#: 左上角骇客改件认出的最低分(TM_CCOEFF_NORMED):标定 = 同一批备战帧 29 个真命中 0.995-1.000
+#: (数据拷贝仪 19 帧 0.995-1.000、炫酷墨镜 10 帧 1.000),约两千个无骇客改件的卡片角/空槽/带另一件的角
+#: 最高 0.535;0.80 取两堆中间,真命中离它 ≥0.19、其余离它 ≥0.26。换了模板必须重做标定。
+_WORN_HACK_MIN: float = 0.80
+#: 左上角图标试的尺度档:图标约 31×28,模板原尺寸入库,±6% 覆盖渲染抖动。
+_WORN_HACK_SCALES: tuple[float, ...] = (0.94, 0.97, 1.0, 1.03, 1.06)
+
+
+def ensure_worn_hack_templates(ctx: SrContext) -> dict[str, MatLike] | None:
+    """穿着状态的骇客改件模板 → {装备名: 灰度图,原尺寸}。一张都读不到 → None。
+    结果缓存在 ctx.cw_worn_hack_grays。"""
+    grays = getattr(ctx, 'cw_worn_hack_grays', None)
+    if grays is None:
+        grays: dict[str, MatLike] = {}
+        for tmpl_id, name in _WORN_HACK_TMPL.items():
+            ti = ctx.template_loader.get_template(_MISC_TMPL_DIR, tmpl_id)
+            gray = ti.gray if ti is not None else None
+            if gray is None:
+                log.warning(f'[cw] 穿着状态骇客改件模板读不到(cw_others/{tmpl_id}):{name} 不进匹配池')
+                continue
+            grays[name] = gray
+        ctx.cw_worn_hack_grays = grays
+    return grays or None
+
+
+def read_worn_hack_mods(screen: MatLike, tmpl_grays: dict[str, MatLike],
+                        corner_rects: list[tuple[int, Rect]]) -> dict[int, str]:
+    """卡片左上角的骇客改件 → {槽号: 装备名}。没认出的槽不在返回里。
+    每个搜索矩形里,对每张模板按 ``_WORN_HACK_SCALES`` 各比一次取最高分;不低于 ``_WORN_HACK_MIN``
+    的槽报那件装备,几张模板都过线时取分最高的(通道口径:输入是 RGB 画面)。
+    ``corner_rects`` = ``[(槽号, 卡片矩形)]``,搜索矩形由调用方经 ``cw_identity_obs.avatar_to_hacker_corner``
+    从卡片矩形推出。"""
+    scaled: list[tuple[str, MatLike]] = []
+    for name, tg in tmpl_grays.items():
+        th, tw = tg.shape
+        for s in _WORN_HACK_SCALES:
+            nw, nh = max(8, int(round(tw * s))), max(8, int(round(th * s)))
+            scaled.append((name, cv2.resize(tg, (nw, nh), interpolation=cv2.INTER_AREA)))
+    h, w = screen.shape[:2]
+    out: dict[int, str] = {}
+    for slot, rect in corner_rects:
+        x1, y1, x2, y2 = rect.x1, rect.y1, rect.x2, rect.y2
+        cx1, cy1, cx2, cy2 = max(0, x1), max(0, y1), min(w, x2), min(h, y2)
+        if cx2 <= cx1 or cy2 <= cy1:
+            continue
+        crop = cv2.cvtColor(screen[cy1:cy2, cx1:cx2], cv2.COLOR_RGB2GRAY)
+        best_name, best_score = '', -1.0
+        for name, tg in scaled:
+            th, tw = tg.shape
+            if th >= crop.shape[0] or tw >= crop.shape[1]:
+                continue
+            score = float(np.nan_to_num(cv2.matchTemplate(crop, tg, cv2.TM_CCOEFF_NORMED), nan=-1.0).max())
+            if score > best_score:
+                best_name, best_score = name, score
+        if best_score >= _WORN_HACK_MIN:
+            out[slot] = best_name
+    return out

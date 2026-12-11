@@ -87,6 +87,8 @@
 | `shop_aha_mask` | 新月+面具纹样（98×52 实帧裁片） | `obs/cw_observation.py::_get_aha_mask_gray`：阿哈装备卡框分流（阈值 0.6） |
 | `shop_special_crest` | 菱形纹章（65×48 实帧裁片） | 同上 `::_get_special_crest_gray`：星神阿哈特殊卡框分流（阈值 0.6） |
 | `star_shape` | 角色卡星级四角星灰度模板（17×17） | 见 §2.3 |
+| `tool_projector` / `tool_furnace` / `tool_wrench` / `tool_precision_wrench` | 材料带道具四张（员工投影仪、冶金炉、拆装扳手 70×44；精密拆装扳手 70×50，均实帧裁片，图标上半部、不含数量数字） | `obs/cw_equipment.py`：`_TOOL_BAND_TMPL` 材料带匹配池（占用线与投影仪色温门槛按该模块常量注释标定） |
+| `hack_mod_data_copier` / `hack_mod_cool_shades` | 穿着状态的骇客改件两张（数据拷贝仪、炫酷墨镜，31×28 实帧裁片，内芯+白色浮标、不含等级色外框） | `obs/cw_equipment.py`：`_WORN_HACK_TMPL` 卡片左上角读法（过线分数按该模块常量注释标定） |
 | `synthesis_confirm_ok` / `synthesis_confirm_cancel` | 合成确认浮层两颗按钮 | `obs/cw_synthesis_overlay_obs.py`：✕/✓ 候选峰配对定位浮层（带掩码 TM ≥0.80） |
 
 这些模板的阈值与标定数字都在各自消费方模块的常量注释里，换了模板必须重做标定。改任何模板文件后要重启 MCP server（obs 模块的模板是模块级缓存）。

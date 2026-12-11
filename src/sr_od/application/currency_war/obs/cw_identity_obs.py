@@ -42,6 +42,7 @@ from sr_od.application.currency_war.obs.cw_equipment import (
     EquippedLog,
     equip_icon_top_y,
     read_equipped_below,
+    read_worn_hack_mods,
 )
 from sr_od.context.frame_source import frame_is_live
 from sr_od.context.sr_context import SrContext
@@ -1792,6 +1793,13 @@ def avatar_to_below(rect: Rect, row_prefix: str, half_w: int = 70, dy: int = 14,
     return Rect(cx - half_w, cy - half_h, cx + half_w, cy + half_h)
 
 
+def avatar_to_hacker_corner(rect: Rect) -> Rect:
+    """槽位 avatar rect → 卡片左上角搜索 rect(穿着状态的骇客改件画在那里,不占卡片下面的 3 个装备位):
+    从 (x1, y1+8) 到 (x1+48, y1+52)。实测图标中心在卡片矩形左上角右边 21 像素、下边 30 像素
+    (前排 3 号卡片矩形 (969,329,1097,467),图标中心 (990,359)),外框约 36×31。"""
+    return Rect(rect.x1, rect.y1 + 8, rect.x1 + 48, rect.y1 + 52)
+
+
 def read_row_equipped(
     ctx: SrContext,
     screen: MatLike,
@@ -1799,11 +1807,20 @@ def read_row_equipped(
     prefix: str,
     count: int,
     deferred_logs: list[EquippedLog] | None = None,
+    hack_grays: dict[str, MatLike] | None = None,
 ) -> dict[int, list[str]]:
     """某排(前排/后排/备战栏)每槽 below-avatar 已穿装备 → {slot_idx: [装备名]}(纯读)。
     空槽 → 该 slot 不在 dict;读不清的名字 / 格子是 cw_equipment.EQUIP_UNKNOWN。与 read_deployed_rows(角色身份)互补。
+    ``hack_grays`` = 穿着状态的骇客改件模板 ``{装备名: 灰度图}``(cw_equipment.ensure_worn_hack_templates 的结果):
+    传了就在头像下方读数之外多认一次卡片左上角,认出的骇客改件插到该槽名单最前面(卡下没有装备的槽是 ``[骇客改件]``);
+    不传时行为和不认骇客改件时完全一样。
     纯读可进认一遍的工作线程(并发安全);deferred_logs 原样交给 read_equipped_below,工作线程里跑时要传。
     """
     below_rects = [(idx, avatar_to_below(r, prefix)) for idx, r in _ctx_slots(ctx, prefix, count)]
-    return read_equipped_below(screen, tmpl_grays, below_rects, icon_top_y=equip_icon_top_y(prefix),
-                               deferred_logs=deferred_logs)
+    equipped = read_equipped_below(screen, tmpl_grays, below_rects, icon_top_y=equip_icon_top_y(prefix),
+                                   deferred_logs=deferred_logs)
+    if hack_grays:
+        corner_rects = [(idx, avatar_to_hacker_corner(r)) for idx, r in _ctx_slots(ctx, prefix, count)]
+        for slot, name in read_worn_hack_mods(screen, hack_grays, corner_rects).items():
+            equipped[slot] = [name] + equipped.get(slot, [])
+    return equipped

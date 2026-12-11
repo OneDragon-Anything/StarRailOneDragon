@@ -63,6 +63,8 @@ from sr_od.application.currency_war.obs.cw_equipment import (
     _hits,
     ensure_equip_sift_templates,
     ensure_equip_tm_templates,
+    ensure_tool_band_templates,
+    ensure_worn_hack_templates,
     is_advanced_equip,
     read_equip_cells_cached,
     write_equipped_logs,
@@ -311,7 +313,7 @@ def read_owned_equips_cells(ctx: SrContext, frame: MatLike) -> list[EquipCell] |
         log.warning('[cw][equip_dual_key] 装备观察域未就绪:'
                     'screen_info 区域-道具装备 缺失(owned 不采集)')
         return None
-    return read_equip_cells_cached(ctx, frame, sift)
+    return read_equip_cells_cached(ctx, frame, sift, ensure_tool_band_templates(ctx))
 
 
 def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | None:
@@ -480,16 +482,18 @@ def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight, *,
 
 
 def read_worn_row(ctx: SrContext, frame: MatLike, equip_grays: Any, row: str, prefix: str,
-                  n: int | None, logs: list[EquippedLog]) -> dict:
+                  n: int | None, logs: list[EquippedLog],
+                  hack_grays: dict | None = None) -> dict:
     """认一排角色穿戴的装备 → ``{(排, 槽号): [件名]}``。纯计算。:param row: ``'front'`` / ``'back'``,只用来拼结果的键。
     :param prefix: 这一排槽位在画面建档里的前缀(如 ``'前排'``、``'后排7槽'``)。:param n: 这一排的格数;前缀或格数为空 = 这一排不采集,返回空。
     :param logs: 认到的关注日志和证据图原料攒在这里,由调用方回到主线程按攒的顺序写。
+    :param hack_grays: 穿着状态的骇客改件模板 ``{装备名: 灰度图}``(None = 不认,名单里不会有骇客改件),原样传给 ``read_row_equipped``。
     """
     occupied: dict = {}
     if not prefix or not n:
         return occupied
     for slot, names in read_row_equipped(ctx, frame, equip_grays, prefix, n,
-                                         deferred_logs=logs).items():
+                                         deferred_logs=logs, hack_grays=hack_grays).items():
         occupied[(row, int(slot))] = list(names)
     return occupied
 
@@ -811,6 +815,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         layout = resolve_back_slots(ctx, frame, level=layout_level, level_trusted=layout_trusted,
                                     extra_slots=front_summon_extra(front_hits))
     equip_grays = None if shop_open else ensure_equip_tm_templates(ctx)
+    # 穿着状态的骇客改件模板(商店开着时不读:棋盘缩小挪位,卡片左上角的搜索矩形对不上)。
+    hack_grays = None if shop_open else ensure_worn_hack_templates(ctx)
     # 两排的日志各攒各的,写的时候前排在前、后排在后,和先后无关。
     front_logs: list[EquippedLog] = []
     back_logs: list[EquippedLog] = []
@@ -841,7 +847,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         worn_back: dict = {}
         if not shop_open and equip_grays is not None:
             worn_back = read_worn_row(ctx, frame, equip_grays, 'back', layout.get('prefix', ''),
-                                      eq_n, back_logs)
+                                      eq_n, back_logs, hack_grays=hack_grays)
         return (receipt, gold_reread, eq_n, worn_back,
                 read_text_signals(ctx, frame, session, shop_open=shop_open))
 
@@ -854,7 +860,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     def _job_icons() -> tuple[FrameMarks, dict, IconSignals]:
         worn_front: dict = {}
         if not shop_open and equip_grays is not None:
-            worn_front = read_worn_row(ctx, frame, equip_grays, 'front', '前排', 4, front_logs)
+            worn_front = read_worn_row(ctx, frame, equip_grays, 'front', '前排', 4, front_logs,
+                                       hack_grays=hack_grays)
         return (read_frame_marks(ctx, frame, light, back_prefix=layout.get('prefix', '')), worn_front,
                 read_icon_signals(ctx, frame, equip_grays, shop_open))
 
@@ -1044,6 +1051,27 @@ _SHOP_OPEN_OMIT_KEYS: frozenset[str] = frozenset({
 })
 
 
+#: 道具注册表的「名字/别名 → 分类」查表,第一次用时从 ``_CW.items`` 算(注册表运行中不变)。
+_ITEM_CATEGORY_BY_NAME: dict[str, str] | None = None
+
+
+def _owned_category(name: str) -> str:
+    """owned 一格的类别:装备注册表有 → 装备类别;没有、但道具注册表登记了(按名字和别名查,
+    材料带上的工具)→ 道具类别(「消耗品」);两个注册表都没有 → 空字符串。"""
+    global _ITEM_CATEGORY_BY_NAME
+    eq = _CW.get_equip(name)
+    if eq is not None:
+        return eq.category
+    if _ITEM_CATEGORY_BY_NAME is None:
+        by_name: dict[str, str] = {}
+        for item in _CW.items:
+            by_name.setdefault(item.name, item.category)
+            for alias in item.aliases:
+                by_name.setdefault(alias, item.category)
+        _ITEM_CATEGORY_BY_NAME = by_name
+    return _ITEM_CATEGORY_BY_NAME.get(name, '')
+
+
 def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     """把一帧读数拼成给 agent 看的结果。
     full_read 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉 _SHOP_OPEN_OMIT_KEYS 里被面板挡住的键
@@ -1109,7 +1137,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 owned.append(indexed_item(
                     eq_slot,
                     name=c.name,
-                    category=eq_info.category if eq_info is not None else '',
+                    category=_owned_category(c.name),
                     cx=c.cx,
                     cy=c.cy,
                     inliers=int(round(c.score * 100)),
@@ -1127,7 +1155,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 owned.append(indexed_item(
                     eq_slot,
                     name=eq_name,
-                    category=eq_info.category if eq_info is not None else '',
+                    category=_owned_category(eq_name),
                     cx=eq_pos[0],
                     cy=eq_pos[1],
                     inliers=eq_inliers,
@@ -1221,11 +1249,15 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                   '或 null——空槽 kind=empty + unit=null 显式在场,按元素的 slot 取槽位号,不用数组下标)。'
                   'unknown = 有东西但认不出,这时 unit 的 char_id 是空字符串,star 是 null;'
                   '它算占着位置,不算角色,不要对它做动作。'
+                  'equips 的第一件可能是骇客改件(画面上在卡片左上角,不占卡片下面的 3 个装备位);'
+                  '现在只认得数据拷贝仪和炫酷墨镜两种,别的骇客改件穿着时不在读数里。'
                   'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
                   '头像模板未加载→None;画面不干净、被浮层盖住时→None;'
                   '开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
     'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9;'
                  '元素同 front_line(unit 的 star = 星级;这一帧没数到星是 None),slot=1..N;'
+                 'equips 的第一件可能是骇客改件(画面上在卡片左上角,不占卡片下面的 3 个装备位);'
+                 '现在只认得数据拷贝仪和炫酷墨镜两种,别的骇客改件穿着时不在读数里;'
                  '后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
                  '画面不干净、被浮层盖住时→None;'
                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
@@ -1237,9 +1269,12 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '空读、画面不干净、被浮层盖住时→None)',
     'owned_equips': '右侧 owned 装备栏 list(按 slot 升序;元素 {slot,name,category,cx,cy,inliers,advanced,badge,may_be,basic_names,wear_only_by,wearable};'
                     'slot = 1..15 1 基槽位号(按填充序:1..3 顶部材料带右→左,4..9 装备区右列上→下,10..15 左列上→下);'
+                    '槽位 1..3 是材料带,放道具(category 是「消耗品」):不是装备,不能穿戴,用工具动作 op 拖着用;'
+                    '现在认得员工投影仪、完美投影仪、冶金炉、拆装扳手、精密拆装扳手五种(完美投影仪和员工投影仪图案一样,按颜色分的);'
+                    '材料带有别的道具(比如特权赋予卡、好运令牌)时,它和它左边的格子不出现在读数里;材料带有四件工具时,最左边那件不在读数里;拿不准自己看截图;'
                     '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'
                     '完整读数收店后取);'
-                    'category = 装备类别(简易装备/钻石/?/进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件);'
+                    'category = 装备类别(简易装备/钻石/?/进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件/消耗品);'
                     'advanced = 类别是进阶装备或特权装备;'
                     '特权装备的名字带「·特权」(例如「永动机·特权」):它的图标和同名的进阶装备是同一张,右下角多一个白色的勾;'
                     'badge = 图标右下角认出的白色角标,按角标名报(欢愉 / 星核猎手 / 三瓣形 / 月牙 / 白勾;没认出 = 空字符串);'
