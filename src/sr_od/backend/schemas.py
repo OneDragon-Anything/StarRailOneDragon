@@ -629,8 +629,7 @@ class RunFinishResult:
     Attributes:
         success: 运行是否成功。
         status: 终态描述(成功描述 / 失败原因 / 已停止[来源])。
-        data: op 结果数据(OperationResult.data 为 Any,节点编排内部传值
-            偶随顶层 op 透出;非读数接口);无数据为 None。
+        data: op 结果数据。货币战争 op 的后果声明在这里是四个键(口径同 ``RunFinishOut.data``);别的 op 随 op 而定;无数据为 None。
     """
 
     success: bool
@@ -646,8 +645,14 @@ class RunFinishOut(BaseModel):
         description='终态描述:成功描述 / 失败原因 / 已停止[来源]')
     data: Any = Field(
         default=None,
-        description='op 结果数据(JSON 形态:dict/list/标量,随 op 而定;节点编排内部传值'
-                    '偶随顶层 op 透出,非读数接口;无数据为 null)')
+        description='op 结果数据(JSON 形态:dict/list/标量,随 op 而定;无数据为 null)。'
+                    '货币战争 op 的后果声明是四个键:predicted_next_screen = 按模型推算的'
+                    '「动作后果收敛后的落点画面」档名,不是读屏看到的画面(开件类给的是弹窗收起'
+                    '后的底层画面;结算确认、免战跳过按节点类型表推算,进窗先弹的投资策略三选一'
+                    '不在里面;空串 = 局终没有画面);trigger、slots 原样;pending_overlays = '
+                    '对局状态登记簿里此刻待处理的弹窗清单,每项 kind/screen_name/slot(是模型'
+                    '登记的账,不是读屏;null = 取不到对局状态)。这是节点编排内部传值通道偶随'
+                    '顶层 op 透出,非读数接口;下一屏以下一次 analyze_screen 为准。')
 
     @classmethod
     def from_backend(cls, result: 'RunFinishResult') -> 'RunFinishOut':

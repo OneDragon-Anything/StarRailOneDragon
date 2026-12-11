@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING, Annotated
 
 from pydantic import Field
 
+from sr_od.application.currency_war.operations.cw_op.cw_run_result import (
+    run_result_data_of,
+)
 from sr_od.backend import operation_flow, operation_registry
 from sr_od.backend.backend_context import SrBackendContext
 from sr_od.backend.schemas import (
@@ -23,6 +26,7 @@ from sr_od.backend.schemas import (
 
 if TYPE_CHECKING:
     from one_dragon.base.operation.operation_base import OperationResult
+    from sr_od.context.sr_context import SrContext
 
 
 def make_run_one_dragon(backend: SrBackendContext) -> Callable:
@@ -189,7 +193,11 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
         if err:
             raise ValueError(err)
         # 闭包把 cls + args bake 进 op_factory(槽只认统一签名 op_factory(ctx) → Operation)
+        # 记下 op 实际运行用的 ctx:运行结束后整形运行结果 data,要读它上面的对局状态。
+        run_ctx: SrContext | None = None
         def op_factory(ctx):  # noqa: ANN202 闭包签名固定 Callable[[SrContext], Operation]
+            nonlocal run_ctx
+            run_ctx = ctx
             # 参数值规整为注解形态(dataclass from_dict 及其 Optional/容器级,tuple/set 的 list 转换)
             coerced_args = operation_registry.coerce_params(cls, args or {})
             return cls(ctx, **coerced_args)
@@ -208,9 +216,11 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
         if result is None:
             return RunFinishOut.from_backend(
                 RunFinishResult(success=False, status='operation 运行结束,但未返回结果'))
-        # data 是节点编排内部传值通道,偶随顶层 op 透出;非读数接口,无数据为 None,不占输出
+        # data 是节点编排内部传值通道,偶随顶层 op 透出;非读数接口,无数据为 None,不占输出。
+        # 货币战争的后果声明在这里整形:字段改名、附登记簿待处理弹窗。
+        data = run_result_data_of(run_ctx, result.data)
         return RunFinishOut.from_backend(RunFinishResult(
             success=result.success,
             status='operation 运行成功' if result.success else f'operation 运行失败: {result.status}',
-            data=result.data))
+            data=data))
     return run_operation
