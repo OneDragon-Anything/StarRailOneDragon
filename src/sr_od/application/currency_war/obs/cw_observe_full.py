@@ -204,7 +204,7 @@ class PrepFrameReading:
     除 light 和 read_receipt 外都带缺省值,缺省 = 这一项没读;商店开着时不认角色(front_hits/back_hits/bench_hits = 空表)、多项读数 → None。
     front_hits/back_hits: [(槽号, 角色)] 槽号 = 画面物理槽位 1 基;bench_hits 槽号 = 画面建档「备战栏-N」的 N(1 基)。
     owned_hits: [(名字, 格心坐标, 分数, 角标, 候选)] 按置信降序,模板库没有的装备名 = EQUIP_UNKNOWN;
-    back_layout_slots = 本帧后排格数,后排角色、后排穿戴装备、写状态三处共用(没算出来 → None);merge_effect = 合成特效期间(星级读数不可信)。
+    back_layout_slots = 本帧后排格数,后排角色、后排穿戴装备、写状态三处共用(没算出来 → None);merge_effect = 合成特效窗内(门命中,并且这一局里门连续命中的时长还没到上限;星级读数不可信)。
     """
 
     light: PrepFrameLight
@@ -509,14 +509,13 @@ class IconSignals:
     synthesis_overlay_reading: dict | None = None
     #: 识别函数原样交回的浮层状态(四态之一),给过门用——门拿着它就不必在主线程再识别一遍;没读是 None。
     synthesis_overlay_raw: str | None = None
-    merge_effect: bool = False
     elation_banner: dict | None = None
     chimera_garden_cv: dict | None = None
 
 
 def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
                       shop_open: bool) -> IconSignals:
-    """认图标和图案的几处读数:合成确认浮层、右侧装备栏、主角光环光标、合成特效窗、欢愉横幅、奇兽花园横幅(纯 CV 半)。纯计算。
+    """认图标和图案的几处读数:合成确认浮层、右侧装备栏、主角光环光标、欢愉横幅、奇兽花园横幅(纯 CV 半)。纯计算。
     商店开着时,右侧装备栏、合成确认浮层、主角光环光标和奇兽花园横幅均被商店面板遮挡,不读(返回 None)。
     合成确认浮层所需的装备栏灰度模板未加载时也返回 None。
     """
@@ -530,7 +529,6 @@ def read_icon_signals(ctx: SrContext, frame: MatLike, equip_grays: Any,
         synthesis_overlay_state=synthesis_state,
         synthesis_overlay_reading=synthesis_reading,
         synthesis_overlay_raw=synthesis_raw,
-        merge_effect=is_merge_effect_window(frame),
         elation_banner=read_elation_banner(ctx, frame),
         chimera_garden_cv=None if shop_open else read_chimera_banner_cv(ctx, frame))
 
@@ -868,6 +866,8 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     (receipt, gold_reread, eq_n, worn_back, texts), (units, (marks, worn_front, icons)) = _run_alongside(
         _main, (_job_units, _job_icons), parallel=use_parallel)
 
+    # 合成特效窗带计时(按这一局门连续命中多久算),只在主线程问:计时表不让并行段的工作线程碰。
+    merge_effect = is_merge_effect_window(frame, session=session)
     if not shop_open:
         write_equipped_logs(front_logs + back_logs)
     # 奇兽花园横幅收尾:文字半以 CV 半的 board_ok 为门,横幅不在场的帧零 OCR 付出(商店开着两半都不读)。
@@ -883,7 +883,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         ctx, frame, session=session, templates=templates, shop_open=shop_open, layout=layout,
         bench_hits=units.bench_hits, front_hits=units.front_hits, back_hits=units.back_hits,
         back_slots=units.back_slots, overlay_state=icons.synthesis_overlay_raw,
-        merge_effect=icons.merge_effect, deploy_count=receipt.deploy_count,
+        merge_effect=merge_effect, deploy_count=receipt.deploy_count,
         aura_slot=icons.aura_slot)
     # 星级以复核那一帧为准:首读没数到星、复核认出来的格子从集合里去掉,复核没数到星的并进来。
     star_unread_front = ((star_unread_front - {s for s, _u in unknown.front_hits2})
@@ -911,7 +911,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     node_slots = texts.node_slots
     # 白厄「可转化」标记:认完前后排才知道白厄在哪张卡片,所以排在并行段之后。合成特效期间闪光盖标记,不读。
     convert_marker = (read_convert_marker(ctx, frame, front_final, back_final, units.back_slots)
-                      if not shop_open and templates is not None and not icons.merge_effect else None)
+                      if not shop_open and templates is not None and not merge_effect else None)
 
     reading = PrepFrameReading(
         light=PrepFrameLight(ores_raw=marks.ores_raw, shop_open=shop_open,
@@ -937,7 +937,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         aura_slot=icons.aura_slot,
         synthesis_overlay_state=icons.synthesis_overlay_state,
         synthesis_overlay_reading=icons.synthesis_overlay_reading,
-        merge_effect=icons.merge_effect,
+        merge_effect=merge_effect,
         giftbox=texts.giftbox,
         gold_reread=gold_reread,
         rail_shop=texts.rail_shop,

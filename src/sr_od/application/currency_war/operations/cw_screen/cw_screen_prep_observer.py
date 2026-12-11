@@ -193,7 +193,7 @@ def observe_prep_screen(
         elif _bench_obs is not None and any(
                 s.kind != 'empty' for s in _bench_obs.slots):
             # 合成特效窗门:星爆动画窗(≥2 帧)内 read_star_opt 读旧星,读数物理不可信(reconcile_tracking 防抖同口径)——本帧不写观察,
-            # 保 bench 的 logic 逻辑态值,下帧干净帧实读覆盖。
+            # 保 bench 的 logic 逻辑态值。窗的连续时长有上限:门连续命中到了上限的帧不算窗内,照写(判法见 cw_reconcile.is_merge_effect_window)。
             # 逻辑态与实读一致 = 零缺陷行;失配 = 逻辑态 bug 保留证据。
             if _reading.merge_effect:
                 log.info('[cw][gs] 合成特效窗内读数不可信 → 本帧观察'
@@ -214,7 +214,7 @@ def observe_prep_screen(
                               screen='货币战争-备战', mode='carried'))
         # 上场席位观察写端:读侧分排读屏,落状态容器 = 一次 observe 写 DeployedView(两排同帧合一,换排/重排/容量变化都是单字段整值替换)。
         # 商店开着时上场位未读,跳过不写(保关店帧读到的值);空读(两排全空)= 失读非全空 → carry,禁「全场无人」假观察。
-        # 合成特效窗门同 bench:窗内不写(保 logic 逻辑态,下帧干净帧实读覆盖),不落 carried 假新鲜度。
+        # 合成特效窗门同 bench:窗内不写(保 logic 逻辑态),不落 carried 假新鲜度;门连续命中到了上限的帧不算窗内,照写。
         if _rows_read:
             _dep_carried_sig = ChannelSig(
                 family='obs', actor='CwScreenPrep',
@@ -237,7 +237,7 @@ def observe_prep_screen(
             log.info('[cw][gs] 上阵两排这一帧被门挡住 → 不写、不沿用(状态里留上一次的值)')
         # 主角光环光标观察写端(备战 heavy 帧顺带读,光环归属标记):取数 = 备战帧读前排头顶蓝标,不点左上角角落;
         # 识别实现 = obs/cw_aura_cursor(与给 agent 看的读数同源),命中才写,读不到不写保旧值。
-        # 商店开态牌行盖住前排卡不读光标;合成特效窗闪光盖标记,窗内不写——失读语义与 bench/deployed 写端同族。
+        # 商店开态牌行盖住前排卡不读光标;合成特效窗闪光盖标记,窗内不写(连续命中到了上限的帧不算窗内)——失读语义与 bench/deployed 写端同族。
         if not _reading.merge_effect and _reading.aura_slot is not None:
             _gs_obs.observe(_gs_obs.aura_slot, _reading.aura_slot,
                             sig=_prep_sig)
@@ -630,7 +630,7 @@ class BattlePrepObserverBase(CwScreenObserverBase[PrepObservation]):
             self, obs: PrepObservation) -> dict[str, list[int] | None] | None:
         """备战家族画面的未知格子号,给回执用(规则出处 flow/guards.md「认不出的格子如实上报」)。
         三个键恒在。这一帧写进了对局状态的域给格子号列表(没有未知格是空列表),没写的域给 None:
-        被门挡住、读成全空、合成特效窗内、头像模板没加载、没有对局上下文、传的是历史图;后排另加后排格数没认出来。
+        被门挡住、读成全空、合成特效窗内(连续命中到了上限的帧不算)、头像模板没加载、没有对局上下文、传的是历史图;后排另加后排格数没认出来。
         哪几格认不出、哪一排这一帧没写进状态,没有对局上下文时看读数里的 kind。
         [索引定义] 槽号 = 域内 1 基物理槽号(备战席 1..9、前排 1..4、后排 1..当帧格数);取值时机 = 本帧写入口(观察载体的
         slots_written)和本帧读数。"""

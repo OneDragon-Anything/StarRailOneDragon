@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 
+import time
 import weakref
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -35,13 +36,74 @@ def set_merge_effect_gate(fn) -> None:
     _IS_MERGE_EFFECT_FRAME = fn
 
 
-def is_merge_effect_window(screen: MatLike | None) -> bool:
-    """合成特效窗判定读口:观察消费前的窗内统一判别口。
-    ``screen=None`` 或槽未装配恒 False = 核对放行;True = 窗内星读数物理不可信,本帧不写观察、保 logic 逻辑态值,下帧干净帧实读覆盖。
+#: 合成特效窗在一局里连续命中的时长上限(秒):门连续命中满了它,这一帧起不算窗内、照判照写。
+#: 取值依据:上界要护住真的合成动画(实机量级 6~10 秒,取上端);下界要止住对局状态被门冻死
+#: (实机两次读屏多隔 10~20 秒,10 秒意味着一段连续命中里至多丢一帧)。真动画实测更长就上调。
+MERGE_EFFECT_FREEZE_MAX_S: float = 10.0
+
+#: 合成特效窗连续命中的计时表,按对局会话存,做法同星级候选表 ``_STAR_GATES`` / ``_STAR_GATES_BY_ID``。
+#: [索引定义] 外层键 = 对局会话对象(不可弱引用的走 id 键旁表);内层键 = ``since``(这一段连续命中的起点,
+#: ``time.monotonic()`` 的读数)和 ``announced``(这一段打过超限告警),两个键都不在 = 没有起点、没告警过;
+#: 取值时机 = 读口 ``is_merge_effect_window`` 被问到的时候现读现写,门判成假时一起清回。
+_MERGE_FREEZE: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+_MERGE_FREEZE_BY_ID: dict[int, dict] = {}
+
+
+def _session_side_table(session: object,
+                        weak_map: weakref.WeakKeyDictionary,
+                        by_id_map: dict[int, dict]) -> dict:
+    """按对局会话存的旁表取口(缺失惰性建):会话可弱引用走弱引用键字典 ``weak_map``,
+    否则走 id 键旁表 ``by_id_map``(驻留上限 ``_STAR_GATES_BY_ID_MAX``,超限清空只保新入)。"""
+    try:
+        table = weak_map.get(session)
+    except TypeError:   # 不可弱引用/不可哈希对象(测试桩面)
+        table = by_id_map.get(id(session))
+        if table is None:
+            if len(by_id_map) >= _STAR_GATES_BY_ID_MAX:
+                by_id_map.clear()
+            table = {}
+            by_id_map[id(session)] = table
+        return table
+    if table is None:
+        table = {}
+        weak_map[session] = table
+    return table
+
+
+def _merge_freeze_state(session: object) -> dict:
+    """合成特效窗连续命中的计时取口(按对局会话;键的含义见 ``_MERGE_FREEZE``)。"""
+    return _session_side_table(session, _MERGE_FREEZE, _MERGE_FREEZE_BY_ID)
+
+
+def is_merge_effect_window(screen: MatLike | None,
+                           session: object | None = None) -> bool:
+    """合成特效窗判定的读口:窗内 = 门命中,并且这一局里门连续命中的时长还没到上限
+    (:const:`MERGE_EFFECT_FREEZE_MAX_S`)。窗内 = 星读数不可信,本帧不写观察、保 logic 逻辑态值;
+    门连续命中到了上限的帧不算窗内,照判照写。``screen=None`` 或门没装配(没调过
+    :func:`set_merge_effect_gate`)→ 恒 False,不动计时。``session`` = 对局会话,计时按它存;不给 = 不计时。
     """
     if screen is None or _IS_MERGE_EFFECT_FRAME is None:
         return False
-    return bool(_IS_MERGE_EFFECT_FRAME(screen))
+    if not _IS_MERGE_EFFECT_FRAME(screen):
+        if session is not None:
+            _merge_freeze_state(session).clear()
+        return False
+    if session is None:
+        return True
+    state = _merge_freeze_state(session)
+    now = time.monotonic()
+    since = state.get('since')
+    if since is None:
+        state['since'] = now
+        return True
+    if now - since < MERGE_EFFECT_FREEZE_MAX_S:
+        return True
+    if not state.get('announced'):
+        state['announced'] = True
+        log.warning(
+            f'[cw!][gs] 合成特效窗门连续命中 ≥ {MERGE_EFFECT_FREEZE_MAX_S} 秒 → 超限解冻:'
+            '这一帧起照判照写(门疑似误报,或画面上有常驻内容)')
+    return False
 
 
 # ===== 星级抖动门(槽位锚定 + 两帧一致才采新)=====
@@ -54,26 +116,13 @@ STAR_HOLD_WINDOW_PREFIX: str = '保旧-合成特效窗'
 _STAR_GATES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 #: 桩面兜底第二级:不可弱引用 session 的 id 键旁表(驻留上限见下)。
 _STAR_GATES_BY_ID: dict[int, dict] = {}
-#: id 键旁表驻留上限(超限清空只保新入——测试桩面数量级,生产不走此路)。
+#: id 键旁表驻留上限(超限清空只保新入——测试桩面数量级,生产不走此路);星级候选表和合成特效窗计时表共用。
 _STAR_GATES_BY_ID_MAX: int = 32
 
 
 def _star_gate_pending(session) -> dict:
     """星级抖动候选态取口(局身份旁表;缺失惰性建)。"""
-    try:
-        pending = _STAR_GATES.get(session)
-    except TypeError:   # 不可弱引用/不可哈希对象(测试桩面)
-        pending = _STAR_GATES_BY_ID.get(id(session))
-        if pending is None:
-            if len(_STAR_GATES_BY_ID) >= _STAR_GATES_BY_ID_MAX:
-                _STAR_GATES_BY_ID.clear()
-            pending = {}
-            _STAR_GATES_BY_ID[id(session)] = pending
-        return pending
-    if pending is None:
-        pending = {}
-        _STAR_GATES[session] = pending
-    return pending
+    return _session_side_table(session, _STAR_GATES, _STAR_GATES_BY_ID)
 
 
 def _bench_read_entries(view: BenchView | None) -> list[tuple]:
@@ -145,7 +194,7 @@ def _gate_star_jitter(session, bench, deployed, screen, *,
     """
     gs = game_state_of(session)
     pending = _star_gate_pending(session)
-    frozen = is_merge_effect_window(screen)
+    frozen = is_merge_effect_window(screen, session=session)
     out: dict[str, object] = {}
     # 比较基线 = 主域席位视图现读;对账时点在 director 观察写之前,
     # 主域现值即上一帧账面
