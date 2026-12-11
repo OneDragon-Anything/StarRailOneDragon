@@ -43,4 +43,4 @@ description: 需要直连官方接口查游戏数据时用——查当期跃迁�
 - `references/米游社/货币战争.md` — 攻略广场 API(活动页后端)、CW 图鉴频道、icon 库映射约定
 - `references/国际服wiki/wiki-角色.md` — 国际版 HoYoWiki 角色列表/详情(官方英文名唯一来源)、WAF 头要求
 - `references/平台互连.md` — 两平台 id 不互通、归一化中文名连表、同名多形态坑
-- `references/BWIKI/光锥晋阶材料.md` — 光锥晋阶材料页(官方 wiki 无此数据,BWIKI 独有);另含角色页「技能晋阶材料」表的页面地址与标题口径
+- `references/BWIKI/光锥晋阶材料.md` — 光锥晋阶材料页(官方 wiki 无此数据,BWIKI 独有);另含角色页「技能晋阶材料」表的页面地址与标题口径;要一次拿很多页(全量核对)用批量脚本 `skills/sr-od-official-api/scripts/bwiki_bulk_fetch.py`,见该文档第 4 节
