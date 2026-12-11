@@ -119,6 +119,7 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'supply_opts_xy': 1,       # 补给选项坐标伴随域(候选点击位置没建档 → 观察上报,动作 op 按槽位读)
     'invest_env_opts_xy': 1,   # 投资环境选项坐标伴随域(同上)
     'invest_strategy_opts_xy': 1,  # 投资策略选项坐标伴随域(同上)
+    'invest_strategy_groups': 1,   # 投资策略候选的分组(分组形态:组标题 + 组内卡位;不分组 = 空元组)
     'aura_selected_slot': 1,   # 被选中的光环卡位(主角光环选择画面观察上报;动作 op 点卡前读)
     'tea_break_opts': 1,       # 幕后茶歇交互选项槽(str;随局随机无标准注册表,不适用观察标准化门)
     'tea_break_opts_xy': 1,    # 幕后茶歇选项坐标伴随域(选择坐标观察上报,op-layer.md §1.1)
@@ -225,6 +226,7 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
     'supply_opts_xy': ('货币战争-补给', True),
     'invest_strategy_opts': ('货币战争-投资策略', True),
     'invest_strategy_opts_xy': ('货币战争-投资策略', True),
+    'invest_strategy_groups': ('货币战争-投资策略', True),
     'invest_env_opts': ('货币战争-投资环境', True),
     'invest_env_opts_xy': ('货币战争-投资环境', True),
     # 奇兽花园选择面板四槽(属屏 = 奇兽花园选择;离屏四槽同清,漏一个 = 跨屏携陈值)
@@ -2369,6 +2371,10 @@ class GameState:
     supply_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
     invest_env_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
     invest_strategy_opts_xy: Field[list[tuple[int, int]] | None] = field(default_factory=Field)
+    # 投资策略候选的分组(分组形态):元素 (组标题, 组内卡位),组按画面从左到右,卡位 1 基、与 invest_strategy_opts 同编号;
+    # 取值时机 = 本帧观察快照。None = 未观察/离屏;() = 观察到了、不分组。选右组里任意一张 = 整组生效,
+    # 动作上报按它展开;所以它和名单同属一屏、离屏同清。
+    invest_strategy_groups: Field[tuple[tuple[str, tuple[int, ...]], ...] | None] = field(default_factory=Field)
     # 奇兽花园选择面板读数(观察写端唯一,零逻辑写端):元素自带 1 基物理卡位 slot(对应 chimera_opts[slot - 1]),
     # 取值时机 = 本帧观察快照,值 = ChimeraOption(名字原文 + 效果原文 + 点击坐标)。
     # 三态:None = 未观察/离屏;候选空读缺不写;已观察整表覆盖。

@@ -1713,6 +1713,11 @@ INVESTMENT_STRATEGIES: dict[str, InvestmentStrategy] = _build_strategies()
 INVESTMENT_ENVS: dict[str, InvestmentEnv] = _build_envs()
 _validate_strategy_effects()
 
+#: 投资策略画面的分组形态:卡分成两组,各带一个组标题;左组只能选一张,右组两张一起生效。
+#: 读数(认组标题、判是不是分组形态)和动作上报(右组整组入账)共用这两个标题。
+INVEST_GROUP_PICK_ONE_TITLE: str = '选择一个'
+INVEST_GROUP_TAKE_BOTH_TITLE: str = '两个都带走'
+
 
 #: 品质覆写族环境已登记名(注册表 id110/111/112/123/124/135):选中后改写后续 offer 品质分布的环境名单。
 #: 仅测试一致性校验消费;运行时判据实际读 ENV_POOL_REWRITE 结构字段,本名单不作运行时判据。

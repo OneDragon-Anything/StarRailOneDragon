@@ -553,6 +553,10 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='选项坐标伴随域(选择坐标观察上报):与名字域 invest_strategy_opts '
               '同一次观察同帧同源写,零逻辑写端'),
+    'invest_strategy_groups': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='投资策略候选的分组(画面分组形态:组标题「选择一个」「两个都带走」):与名字域 '
+              'invest_strategy_opts 同一次观察同帧同源写,零逻辑写端'),
     'tea_break_opts_xy': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='选项坐标伴随域(选择坐标观察上报):与名字域 tea_break_opts 同一次观察'
