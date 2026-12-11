@@ -89,6 +89,7 @@
 | `star_shape` | 角色卡星级四角星灰度模板（17×17） | 见 §2.3 |
 | `tool_projector` / `tool_furnace` / `tool_wrench` / `tool_precision_wrench` | 材料带道具四张（员工投影仪、冶金炉、拆装扳手 70×44；精密拆装扳手 70×50，均实帧裁片，图标上半部、不含数量数字） | `obs/cw_equipment.py`：`_TOOL_BAND_TMPL` 材料带匹配池（占用线与投影仪色温门槛按该模块常量注释标定） |
 | `hack_mod_data_copier` / `hack_mod_cool_shades` | 穿着状态的骇客改件两张（数据拷贝仪、炫酷墨镜，31×28 实帧裁片，内芯+白色浮标、不含等级色外框） | `obs/cw_equipment.py`：`_WORN_HACK_TMPL` 卡片左上角读法（过线分数按该模块常量注释标定） |
+| `equip_below_confidence_injector` | 信心注入器卡下小图标（34×34 实帧裁片，含星核猎手角标；官方平面图满底无透明边距，below ~32px 小图标 TM 结构性错配读空） | `obs/cw_equipment.py`：`_BELOW_ICON_TMPL` below-avatar 读链对该件的模板替换（判别力按该模块常量注释标定；装备栏与合成浮层仍用 `cw_equip` 官方图） |
 | `synthesis_confirm_ok` / `synthesis_confirm_cancel` | 合成确认浮层两颗按钮 | `obs/cw_synthesis_overlay_obs.py`：✕/✓ 候选峰配对定位浮层（带掩码 TM ≥0.80） |
 
 这些模板的阈值与标定数字都在各自消费方模块的常量注释里，换了模板必须重做标定。改任何模板文件后要重启 MCP server（obs 模块的模板是模块级缓存）。

@@ -41,6 +41,7 @@ from sr_od.application.currency_war.obs.currency_war_cv import slot_occupied
 from sr_od.application.currency_war.obs.cw_equipment import (
     EquippedLog,
     equip_icon_top_y,
+    merge_below_icon_tmpl,
     read_equipped_below,
     read_worn_hack_mods,
 )
@@ -1817,8 +1818,8 @@ def read_row_equipped(
     纯读可进认一遍的工作线程(并发安全);deferred_logs 原样交给 read_equipped_below,工作线程里跑时要传。
     """
     below_rects = [(idx, avatar_to_below(r, prefix)) for idx, r in _ctx_slots(ctx, prefix, count)]
-    equipped = read_equipped_below(screen, tmpl_grays, below_rects, icon_top_y=equip_icon_top_y(prefix),
-                                   deferred_logs=deferred_logs)
+    equipped = read_equipped_below(screen, merge_below_icon_tmpl(ctx, tmpl_grays), below_rects,
+                                   icon_top_y=equip_icon_top_y(prefix), deferred_logs=deferred_logs)
     if hack_grays:
         corner_rects = [(idx, avatar_to_hacker_corner(r)) for idx, r in _ctx_slots(ctx, prefix, count)]
         for slot, name in read_worn_hack_mods(screen, hack_grays, corner_rects).items():

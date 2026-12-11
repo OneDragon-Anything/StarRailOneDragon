@@ -36,7 +36,8 @@ __all__ = ['Equipment', 'load_equip_templates', 'read_equips',
            'EQUIP_UNKNOWN', 'equip_icon_top_y', 'EquippedLog', 'write_equipped_logs',
            'load_equip_tm_grays', 'read_equipped_below', 'ensure_equip_tm_templates', 'ensure_equip_sift_templates',
            'equip_icon_dir', 'load_equip_icons_by_category',
-           'ensure_tool_band_templates', 'ensure_worn_hack_templates', 'read_worn_hack_mods']
+           'ensure_tool_band_templates', 'ensure_worn_hack_templates', 'read_worn_hack_mods',
+           'ensure_below_icon_tmpl', 'merge_below_icon_tmpl']
 
 _EQUIP_SIFT = cv2.SIFT_create()  # type: ignore[attr-defined]  # cv2 stubs 不含 SIFT(实际存在)
 _EQUIP_MATCHER = cv2.BFMatcher()
@@ -1202,7 +1203,8 @@ def read_equipped_below(
 ) -> dict[int, list[str]]:
     """识别角色已穿装备(头像下方 icon):第一读 + 挡法补读 → 同位置去重 → 同模板选名 → 布局约束 → ``{slot_idx: [装备名]}``(纯 CV,可离线测)。
     ``below_rects`` = ``[(slot_idx, Rect)]`` 每槽 below-avatar 搜索区,同次调用的槽位应同属一排;``deferred_logs`` 传了则读时不写日志只攒记录、由调用方回主线程用 ``write_equipped_logs`` 写(工作线程必传),不传当场写。
-    空槽不在返回 dict;名字不可信、或有装备线索却凑不出完整布局的位置 = ``EQUIP_UNKNOWN``;图标全被盖住又无数量数字的格子读空(火光不算线索)。日志:``anomaly``(图标数 >3)在前、``unknown`` 在后。
+    空槽不在返回 dict;名字不可信、或有装备线索却凑不出完整布局的位置 = ``EQUIP_UNKNOWN``;图标底板在而两读读不出又无数量数字的格子按底板占用兜底同样报 ``EQUIP_UNKNOWN``(失读防线,只报 unknown 不报名字);
+    图标全被火光盖住又无数量数字的格子读空(火光不算线索)。日志:``anomaly``(图标数 >3)在前、``unknown`` 在后(底板兜底触发的带 ``occ_plate``)。
     """
     out: dict[int, list[str]] = {}
     resized = _resized_templates(tmpl_grays, scales)
@@ -1246,6 +1248,12 @@ def read_equipped_below(
             raw.extend((name, val, icon_cx, True) for name, val, icon_cx in _mask_peaks(gray, anchors, subs, nms_radius))
             kept = _resolve_shared_peaks(screen, rect, _dedupe_peaks(raw, nms_radius), icon_top_y, blocked)
             equipped = _select_equipped_layout(kept, below_cx, has_evidence=bool(badges))
+        # 底板占用兜底:两读都没读出、又没有数量数字,但底板还在(无火光)→ 报 unknown 不读空。
+        occ_plate = False
+        if not equipped:
+            occ_plate = (not _strip_has_fire(crop_rgb)) and _strip_icon_occupied(board_ii, gray.shape, icon_top_y)
+            if occ_plate:
+                equipped = [EQUIP_UNKNOWN]
         if equipped:
             out[slot_idx] = equipped
         # icon 数守卫:角色 below 最多3件,>3 = 误检/邻槽串入
@@ -1253,16 +1261,70 @@ def read_equipped_below(
             _report_equipped(deferred_logs, crop_rgb, f'over3_slot{slot_idx}',
                              target=f'slot={slot_idx}', attn=True,
                              anomaly=f'icon数{len(kept)}>3(误检/邻槽串入)', equips=str([n for n, _, _, _ in kept]))
-        # unknown 日志:记下没认出来的低分名字、被尖锐度门拒掉的最高几个峰,以及这一格带几个数量数字。
+        # unknown 日志:记下没认出来的低分名字、被尖锐度门拒掉的最高几个峰,以及这一格带几个数量数字;
+        # 底板兜底触发的格加 occ_plate 标记,和「有数量徽/有不可信峰」两种 unknown 分开。
         if EQUIP_UNKNOWN in equipped:
             low = [(n, v) for n, v, _c, trusted in kept if not trusted]
             flat = sorted(((v, n, sh) for n, v, sh in rejected), reverse=True)[:3]
-            _report_equipped(deferred_logs, crop_rgb, f'unknown_slot{slot_idx}',
-                             step='unknown', target=f'slot={slot_idx}', attn=True,
-                             equips=str(equipped), badges=len(badges),
-                             low_score=f'[{",".join(f"{n}({v:.2f})" for n, v in low[:3])}]',
-                             sharp_rejected=f'[{",".join(f"{n}({v:.2f}/{sh:.2f})" for v, n, sh in flat)}]')
+            fields: dict[str, Any] = {'step': 'unknown', 'target': f'slot={slot_idx}', 'attn': True,
+                                      'equips': str(equipped), 'badges': len(badges),
+                                      'low_score': f'[{",".join(f"{n}({v:.2f})" for n, v in low[:3])}]',
+                                      'sharp_rejected': f'[{",".join(f"{n}({v:.2f}/{sh:.2f})" for v, n, sh in flat)}]'}
+            if occ_plate:
+                fields['occ_plate'] = True
+            _report_equipped(deferred_logs, crop_rgb, f'unknown_slot{slot_idx}', **fields)
     return out
+
+
+# ----- 底板占用兜底:底板在、名字读不出、又没有数量数字的格子,报 EQUIP_UNKNOWN 不读空 -----
+# 口径与「有数量徽报 unknown」同向,只作失读防线:只把读空改报 unknown,不产生装备名。
+#: 火光守卫:搜索区内「亮且暖」(R−B ≥ _OCC_FIRE_WARM、R−G ≥ _OCC_FIRE_WARM2、R ≥ _OCC_FIRE_BRIGHT)
+#: 像素占比 ≥ _OCC_FIRE_FRAC = 火光在场,本格不作占用判定——带火光的卡片可能一件没穿,火光不算线索
+#: (``test_covered_without_digit_reads_empty`` 守)。标定(2026-12 离线 probes,几何已核实的 40+ 槽位):
+#: 火光槽 0.149-0.202,暖色图标(火力风暴潮)最重 0.115,干净槽 ≤0.052;0.10 取火光侧下方——漏火比漏救糟。
+_OCC_FIRE_WARM: int = 60
+_OCC_FIRE_WARM2: int = 40
+_OCC_FIRE_BRIGHT: int = 150
+_OCC_FIRE_FRAC: float = 0.10
+#: 底板占用:候选位置 34px 图标框外圈 4 像素环的非底色占比(底色口径同 _board_mask_integral)取槽内最大值,
+#: ≥ _OCC_RING_FRAC = 有底板。标定同批 probes:读空的真图标 0.846(信心注入器官方模板下)、读出名格 0.95-1.000,
+#: 空槽全部 ≤0.309(火光邻格)/干净空槽 ≤0.191;0.60 取两堆中间。换了口径必须重做标定。
+_OCC_RING_FRAC: float = 0.60
+#: 占用检测的图标框边长与环宽(像素):icon 32-34px,环取外圈 4 像素正好是底板边(图标芯是圆角方块)。
+_OCC_BOX: int = 34
+_OCC_RING_W: int = 4
+
+
+def _strip_has_fire(crop_rgb: MatLike) -> bool:
+    """below-avatar 搜索区里有没有火光(纯 CV,判据与标定见 _OCC_FIRE_* 注释;crop_rgb = 搜索区,RGB)。"""
+    r = crop_rgb[..., 0].astype(np.int16)
+    g = crop_rgb[..., 1].astype(np.int16)
+    warm = (r - crop_rgb[..., 2].astype(np.int16) >= _OCC_FIRE_WARM) & \
+           (r - g >= _OCC_FIRE_WARM2) & (r >= _OCC_FIRE_BRIGHT)
+    return bool(warm.mean() >= _OCC_FIRE_FRAC)
+
+
+def _strip_icon_occupied(board_ii: np.ndarray, strip_wh: tuple[int, int], icon_top_y: int) -> bool:
+    """below-avatar 搜索区里有没有一块装备图标底板(纯 CV):任一候选位置的图标框外圈环非底色占比到线
+    (判据与标定见 _OCC_RING_* 注释)。``board_ii`` = ``_board_mask_integral`` 的积分图(第一读已算,复用);
+    ``strip_wh`` = 搜索区 (高, 宽)。"""
+    h, w = strip_wh
+    inner = _OCC_BOX - 2 * _OCC_RING_W
+    ring_area = _OCC_BOX * _OCC_BOX - inner * inner
+    cx = w // 2
+    for c in _EQUIP_CANDIDATES:
+        x1, y1 = cx + c - _OCC_BOX // 2, icon_top_y
+        x2, y2 = x1 + _OCC_BOX, y1 + _OCC_BOX
+        if x1 < 0 or y1 < 0 or x2 > w or y2 > h:
+            continue
+        box_board = (board_ii[y2, x2] - board_ii[y1, x2] - board_ii[y2, x1] + board_ii[y1, x1])
+        ix1, iy1 = x1 + _OCC_RING_W, y1 + _OCC_RING_W
+        ix2, iy2 = x2 - _OCC_RING_W, y2 - _OCC_RING_W
+        inner_board = (board_ii[iy2, ix2] - board_ii[iy1, ix2] - board_ii[iy2, ix1] + board_ii[iy1, ix1])
+        ring_board = box_board - inner_board
+        if 1.0 - ring_board / ring_area >= _OCC_RING_FRAC:
+            return True
+    return False
 
 
 def _select_equipped_layout(
@@ -1366,6 +1428,47 @@ def ensure_worn_hack_templates(ctx: SrContext) -> dict[str, MatLike] | None:
             grays[name] = gray
         ctx.cw_worn_hack_grays = grays
     return grays or None
+
+
+#: below-avatar 小图标实机裁片替换表:模板 id(cw_others 子目录)→ 装备注册表规范名。
+#: 官方平面图满底无透明边距的装备,below ~32px 小图标 TM 结构性错配(峰分与尖锐度进不了第一读,
+#: 格子读空,例证 2026-12 信心注入器:全库最高 0.49/尖锐度 0.17,过不了 0.58/0.20 双门),
+#: below 读链对这类装备改用实机裁片;装备栏(~70px)与合成浮层仍用官方图。只收实机确认读空的装备。
+_BELOW_ICON_TMPL: dict[str, str] = {
+    'equip_below_confidence_injector': '信心注入器',
+}
+#: 判别力(34px 实机裁片当模板,probes 离线实测):同件异帧 1.000、跨排 0.801、异件格最高 0.518;
+#: 官方平面图在故障格上全体低分(中位 0.383),降信任线只会误名,不改线。换了模板必须重做标定。
+
+
+def ensure_below_icon_tmpl(ctx: SrContext) -> dict[str, MatLike]:
+    """below-avatar 小图标实机裁片 → {装备名: 灰度图,原尺寸}(模板 id 见 ``_BELOW_ICON_TMPL``)。
+    一张都读不到 → 空表。结果缓存在 ctx.cw_below_icon_grays。"""
+    grays = getattr(ctx, 'cw_below_icon_grays', None)
+    if grays is None:
+        grays: dict[str, MatLike] = {}
+        for tmpl_id, name in _BELOW_ICON_TMPL.items():
+            ti = ctx.template_loader.get_template(_MISC_TMPL_DIR, tmpl_id)
+            gray = ti.gray if ti is not None else None
+            if gray is None:
+                log.warning(f'[cw] below 图标实机模板读不到(cw_others/{tmpl_id}):{name} 沿用官方平面图')
+                continue
+            grays[name] = gray
+        ctx.cw_below_icon_grays = grays
+    return grays
+
+
+def merge_below_icon_tmpl(ctx: SrContext, tmpl_grays: dict[str, MatLike]) -> dict[str, MatLike]:
+    """below 模板库叠上实机裁片替换:同键覆盖、库中没有的键不新加(调用方缩窄模板库时维持缩窄口径)。
+    返回新字典,不改传入的库(它是 ctx 缓存对象,合成浮层等别的消费方共用同一份)。"""
+    overrides = ensure_below_icon_tmpl(ctx)
+    if not overrides:
+        return tmpl_grays
+    merged = dict(tmpl_grays)
+    for name, gray in overrides.items():
+        if name in merged:
+            merged[name] = gray
+    return merged
 
 
 def read_worn_hack_mods(screen: MatLike, tmpl_grays: dict[str, MatLike],
