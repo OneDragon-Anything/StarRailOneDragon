@@ -485,7 +485,7 @@ def _classify_node_row(ctx: SrContext, screen: MatLike) -> tuple[list | None, tu
 
 def read_node_sequence(ctx: SrContext, screen: MatLike) -> list | None:
     """备战顶部「节点行」→ 节点槽列表(cw_node_reader.NodeSlot);每次备战调(投资环境增/改节点 → 重识别)。
-    当前节点类型用节点名标签(只有当前节点有文字标签)覆盖;首领 = 位面最后节点(按位置判,头像另走 SIFT);未来格 icon=None = 未识别,图标对上但没有类型词(菱形、茶歇)= node_type None、icon 照给。
+    当前节点类型用节点名标签(只有当前节点有文字标签)覆盖;首领 = 位面最后节点(按位置判,头像另走 SIFT);未来格 icon=None = 未识别,图标对上但没有类型词(如茶歇)= node_type None、icon 照给。
     返回 None = 图标模板库缺失 / 非 clean 备战帧,调用方遇 None 跳过等下个 clean 帧重读。screen 为框架 RGB;S/V 对 RGB/BGR 无关,图标匹配内部转灰度 → 直传 classify。
     """
     _slots, (_x0, _y0, _x1, _y1) = _classify_node_row(ctx, screen)

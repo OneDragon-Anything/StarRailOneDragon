@@ -473,7 +473,7 @@ def _capture_unrecognized_node_icons(screen: MatLike, slots: list,
                                      node_row_rect: tuple[int, int, int, int]) -> None:
     """未识别图标采集(版本前哨):未来格的图标在官方图标库里对不上任何一个 → 裁图标存盘(内容哈希去重);仅 upcoming 槽。
     RGB 裁剪存盘(颜色信息保留,模板同样 RGB)。同 idx 300s 时间窗防抖——内容哈希防不住备战帧微变(光标/金币动画/抗锯齿 → 哈希必新),同 idx 每帧重采刷屏。
-    库里已有、只是没有类型词的图标(菱形、茶歇)对得上模板,不算未识别,不采。
+    库里对得上的图标(菱形、茶歇)icon 非空,不算未识别,不采。
     """
     import time as _time
 

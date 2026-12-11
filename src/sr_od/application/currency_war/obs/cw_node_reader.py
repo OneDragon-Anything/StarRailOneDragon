@@ -44,7 +44,7 @@ class NodeSlot:
     cx: int                        # 圆心 x(节点行裁图坐标)
     cy: int                        # 圆心 y(节点行裁图坐标;采集未识别图标定位用)
     state: str                     # past / current / upcoming
-    node_type: str | None          # 节点类型(未来格 = 认出的图标在 ICON_NODE_KINDS 里的类型;图标没对上、图标没有类型词〔菱形、茶歇〕、当前、过去 = None;当前类型由节点名标签定)
+    node_type: str | None          # 节点类型(未来格 = 认出的图标在 ICON_NODE_KINDS 里的类型;图标没对上、图标没有类型词〔如茶歇〕、当前、过去 = None;当前类型由节点名标签定)
     icon_dist: float | None        # 图标匹配距离 = 1 − 匹配分(未来格,越小越像;和节点序列 TokenCell.icon_dist 同名同记法);当前 / 过去 = None
     boss: str | None = None        # 最右槽 SIFT 命中的 boss 名(见 classify boss 分支;None=非 boss 位/未命中)
     icon: str | None = None        # 对上的图标名(cw_node_icon_matcher.NODE_ICON_NAMES 之一);没对上 = None
@@ -174,7 +174,7 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
     """节点行裁图(RGB,框架截图通道)→ 槽识别列表,左→右;纯 CV,模板由调用方传入。
     通道:输入 RGB 内部转灰度(RGB2GRAY),模板也是灰度,两侧同口径;测试 fixture 经 imdecode 读到的是 BGR,要先翻成 RGB 再传。
     判态两段:HSV 定当前槽(S ≥ STATE_S_UPCOMING 且 V > STATE_V_CURRENT),再按位置先验——当前槽左侧一律 past、右侧一律 upcoming。
-    未来格圆心附近对官方图标库认图标:匹配分 ≥ ICON_TM_THR 且图标有类型词 → node_type;没对上(icon = None,上层触发采集钩子)或无类型词(菱形、茶歇)→ node_type = None、icon 照给。
+    未来格圆心附近对官方图标库认图标:匹配分 ≥ ICON_TM_THR 且图标有类型词 → node_type(菱形 = battle);没对上(icon = None,上层触发采集钩子)或无类型词(如茶歇)→ node_type = None、icon 照给。
     boss_templates 非空时最右槽走 SIFT 比对头像库:命中 → boss/boss_good,未命中 None 不猜;最右槽 node_type 恒清空(头像圆对符号图标无意义)。
     """
     gray = cv2.cvtColor(row_rgb, cv2.COLOR_RGB2GRAY)
