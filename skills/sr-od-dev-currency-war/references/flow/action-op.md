@@ -164,7 +164,7 @@
 | 动作类型 | op 类 | 文件 | 说明 |
 |---|---|---|---|
 | BuyCard | CwActionBuyCardOp | `cw_buy_card_action.py` | 点买一张牌:`param.slot`(商店牌行物理槽位 1-5)→ 画面档「商店牌-slot」中心点击(该槽是空槽或认不出的牌 = 构造 op 时抛 `ValueError`,禁兜底坐标静默点击);`expect`(提案时的牌名)非空时由商店环守卫在分派前对槽内现牌(§1「决策侧参数现算契约」),直调不传;恒发出即记账;满栏自动多买补差(k = `merge_buy_k`);落地归观察侧对账。点击后等 0.4 秒;回执带 `action`。 |
-| RefreshShop | CwActionRefreshShopOp | `cw_refresh_shop_action.py` | 刷新商店(终结动作,结束后返回主循环重进 = 入口观察重建牌面):按画面档「按钮-刷新」中心点一下 → 固定等待 1s(`REFRESH_CLICK_SETTLE_WAIT_S`)→ 刷价记账(失读回基价常量)→ 自上报同一上报口三支(计数触发/免费次数扣减分支——None = 未观察保守按付费/随机采样分支 = kernel 采样器 `cw_shop_deal.sample_shop_deal` 经 `write_logic_rand` 写牌面随机态,observe 覆盖差异 = 预期内不进失配告警)。体内零读屏零验证;执行侧零重试。 |
+| RefreshShop | CwActionRefreshShopOp | `cw_refresh_shop_action.py` | 刷新商店(终结动作,结束后返回主循环重进 = 入口观察重建牌面):点之前先查(只读对局状态,零读屏):要花金币而对局状态里的金币不够刷价 = 构造 op 时抛 `ValueError`;金币读数没读到 = 入口 `round_fail` 带原因;有免费刷新次数时不查金币;两种出口都零点击、不上报、不写回执 → 按画面档「按钮-刷新」中心点一下 → 固定等待 1s(`REFRESH_CLICK_SETTLE_WAIT_S`)→ 刷价记账(失读回基价常量)→ 自上报同一上报口三支(计数触发/免费次数扣减分支——None = 未观察保守按付费/随机采样分支 = kernel 采样器 `cw_shop_deal.sample_shop_deal` 经 `write_logic_rand` 写牌面随机态,observe 覆盖差异 = 预期内不进失配告警)。体内零读屏零验证;执行侧零重试。 |
 | CloseShop | CwActionCloseShopOp | `cw_close_shop_action.py` | 关店恒可用终结 op:按画面档「按钮-商店开关」中心点一下 + 固定等待 1s(面板收起动画)+ 自上报清场(对局状态里的商店牌面随之清掉);零转移验证(点击未生效 = 外循环重分发自然重派)。直调起点 = 货币战争-备战-开商店;`env` 可省(体内不读)。发出条件 = 商店决策无动作可做时主动选它终结本画面访问(全函数契约要求的恒可用终结)。 |
 
 **备战族**:
