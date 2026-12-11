@@ -970,6 +970,20 @@ def _route_logic_mismatch(*, field_name: str, expected: Any, actual: Any,
                  logic_evidence=logic_evidence)
 
 
+def _multiset_note(expected: Any, actual: Any) -> str:
+    """名单多重集判别注记(观察覆盖 logic 失配告警尾注,equips 名单行专用):
+    Counter 相等 = 内容相同仅序差(纯重排,吸收器辖区);不等 = 一行给出多出/缺清单
+    (多出 = 实读有预期无,缺 = 预期有实读无)。非 list 值返回空串。"""
+    if not isinstance(expected, list) or not isinstance(actual, list):
+        return ''
+    extra = Counter(actual) - Counter(expected)
+    missing = Counter(expected) - Counter(actual)
+    if not extra and not missing:
+        return '多重集=相等(仅序差)'
+    return (f'多重集=不等(多出:{sorted(extra.elements())}'
+            f' 缺:{sorted(missing.elements())})')
+
+
 def _emit_defect(*, field_name: str, expected: Any, actual: Any,
                  evidence: str | None,
                  sig: ChannelSig,
@@ -1002,14 +1016,17 @@ def _emit_defect(*, field_name: str, expected: Any, actual: Any,
             _DEFECT_SINK(dict(row))
         except Exception as e:  # noqa: BLE001  留存证据 best-effort
             log.debug(f'[cw-gs] defect sink skip: {e}')
+    note = _multiset_note(expected, actual) if field_name == 'equips' else ''
     if kind == 'mcp_mismatch':
         log.warning(f'[cw!][mcp] 观察覆盖 logic 失配:{field_name} '
-                    f'预期[{expected}] 实读[{actual}](MCP 路径:只告警不停机)')
+                    f'预期[{expected}] 实读[{actual}]'
+                    f'{" " + note if note else ""}(MCP 路径:只告警不停机)')
         return
     if kind != 'observe_vs_logic_mismatch':
         return   # 豁免等非真失配行:留存证据即止,无告警无停机
     log.warning(f'[cw!][gs] 观察覆盖 logic 失配:{field_name} '
-                f'预期[{expected}] 实读[{actual}](§2.3 观察赢)')
+                f'预期[{expected}] 实读[{actual}]'
+                f'{" " + note if note else ""}(§2.3 观察赢)')
     fire_reconcile_andon(dict(row))
 
 
@@ -2686,7 +2703,7 @@ class GameState:
                 note: str = '') -> None:
         """观察写入:亲眼看,覆盖旧值(observation)。
         value=None 拒绝(失读不是观察值,走 :meth:`carry` 或画面附加域 :meth:`leave_screen`;字段一旦有过正式值任何失读不得清成 None)。
-        覆盖 logic 来源值且失配 → 先过未知格吸收(:func:`_absorb_unknown_slots`,bench / deployed 带未知格的差异不算真失配,只留证据),再三分流处置(:func:`_route_logic_mismatch`;失配默认失配告警停机,MCP 这条路上只告警不停机)。覆盖 logic_rand 来源值且差异 → 预期内(随机效果落地,非 bug):只落 ``logic_rand_outcome`` 台账行,覆盖照常 = 随机结果采新。sig = 渠道①签名必填;note = 可选行注记。
+        覆盖 logic 来源值且失配 → 先过未知格吸收(:func:`_absorb_unknown_slots`,bench / deployed 带未知格的差异不算真失配,只留证据),再过行内重排吸收(:func:`_absorb_slot_reorder`,deployed)与装备库存纯重排吸收(:func:`_absorb_inventory_reorder`,equips),都不命中才三分流处置(:func:`_route_logic_mismatch`;失配默认失配告警停机,MCP 这条路上只告警不停机)。覆盖 logic_rand 来源值且差异 → 预期内(随机效果落地,非 bug):只落 ``logic_rand_outcome`` 台账行,覆盖照常 = 随机结果采新。sig = 渠道①签名必填;note = 可选行注记。
         """
         if value is None:
             raise ValueError('observe 不接受 None(§2.2:失读走 carry/'
@@ -2710,6 +2727,9 @@ class GameState:
             elif self._absorb_slot_reorder(name, target, filled,
                                            evidence, sig):
                 pass   # 行内纯重排吸收已落台账行,覆盖照常 = 采新
+            elif self._absorb_inventory_reorder(name, target, filled,
+                                                evidence, sig):
+                pass   # 装备库存多重集纯重排吸收已落台账行,覆盖照常 = 采新
             else:
                 _route_logic_mismatch(field_name=name, expected=target.value,
                                       actual=filled,
@@ -2787,6 +2807,33 @@ class GameState:
         log.info('[cw][gs] 行内纯重排吸收:deployed 子表内同单位多重集'
                  '排列差异采新(游戏侧行内重排无逻辑写端,'
                  'deploy_slot_reorder 留证)')
+        return True
+
+    def _absorb_inventory_reorder(self, field_name: str, target: Field,
+                                  value: Any, observed_evidence: str | None,
+                                  sig: ChannelSig) -> bool:
+        """装备库存多重集纯重排吸收(equips 域专属,先例 = :meth:`_absorb_slot_reorder` 同族同形):
+        装备库存名单的语义 = 内容集合(单件真实位置在坐标伴随域 owned_equip_xy,名单只是内容账);
+        账面序 = 动作 append/remove 发生序、实读序 = 模板匹配置信降序,两者天然不同源——
+        多重集相等、排列不同的覆盖 = 置信序抖动,不是推算 bug。
+        命中条件(缺一不可):字段 = equips;新旧值均为 list;Counter 多重集严格相等
+        (同名多件的数量语义天然在内,数量真差不等,不吸收)。命中 → 落
+        ``equip_inventory_reorder`` 台账行后覆盖采新,返回 True = 已吸收
+        (调用方跳过失配分流);名字差/数量差/缺件多件返回 False,照真失配三分流。"""
+        if field_name != 'equips':
+            return False
+        old, new = target.value, value
+        if not isinstance(old, list) or not isinstance(new, list):
+            return False
+        if Counter(old) != Counter(new):
+            return False
+        _emit_defect(field_name=field_name, expected=old, actual=new,
+                     evidence=observed_evidence, sig=sig,
+                     logic_evidence=target.evidence,
+                     kind='equip_inventory_reorder')
+        log.info('[cw][gs] 装备库存纯重排吸收:equips 多重集相等排列差异采新'
+                 f'({_multiset_note(old, new)};账面序 = 动作序、实读序 = '
+                 '置信降序,天然不同源,equip_inventory_reorder 留证)')
         return True
 
     def settle_truth(self, target: Field, value: Any, sig: ChannelSig) -> None:

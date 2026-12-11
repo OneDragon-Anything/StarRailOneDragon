@@ -373,7 +373,9 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
               'report/tool_use:消耗移除与效果同笔合并写,炉随机面 = '
               'logic_rand 采样链)+ 策略卡状态副本发放具名装备写端'
               '(获得链 gain_equipment 确定发放尾追:延时发放/条件发放'
-              '两通道)。已知缺口:投资卡随机装备授予现无写端无吸收'
+              '两通道)+ 装备库存多重集纯重排采新(equip_inventory_reorder:'
+              '账面序 = 动作序、实读序 = 置信降序天然不同源,Counter 严格'
+              '相等排列差异采新;数量/名字真差不吸收)。已知缺口:投资卡随机装备授予现无写端无吸收'
               '(申报表族 2026-09-19 拆除待重设计,维持待其实现批消化),'
               '命中照真失配停'),
     'consumables': ProjectionAuditRow(

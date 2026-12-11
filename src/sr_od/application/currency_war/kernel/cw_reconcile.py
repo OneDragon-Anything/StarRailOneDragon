@@ -652,10 +652,9 @@ def reconcile_tracking(session, bench: BenchView | None,
              if e[0] not in excl_d]
     old_b = [(e[1], e[2]) for e in old_b_entries if e[0] not in excl_b]
     old_d = [(e[1], e[2]) for e in old_d_entries if e[0] not in excl_d]
-    drifted = (
-        (bench is not None and old_b != new_b)
-        or (deployed is not None and old_d != new_d)
-    )
+    b_drifted = bench is not None and old_b != new_b
+    d_drifted = deployed is not None and old_d != new_d
+    drifted = b_drifted or d_drifted
     if bench is not None:
         # 装备续接(bench 侧):主域现账 equips 池按 char_id 续接到新读视图,
         # 续接副本随返回值交 director 同帧观察写主域
@@ -682,8 +681,19 @@ def reconcile_tracking(session, bench: BenchView | None,
         deployed = _continue_equips_deployed(_gs.deployed.value, deployed,
                                              restore=restore_d)
     if drifted:
-        log.warning(f'[cw!][{source}] 对账纠漂(read≠主域):bench {old_b}→{new_b} |'
-                    f' deployed {old_d}→{new_d}')
+        # 纠漂行按域判漂呈现:只打真漂的域(没漂的域整行打出 = 让人对着相同两串找差异);
+        # 未读域(None,商店开着不读上阵位)打「未读」不打空读——空读与「上阵名单真丢」不可分辨
+        # (match-8-1 第 6 节第 9 条误导形态)。
+        parts: list[str] = []
+        if b_drifted:
+            parts.append(f'bench {old_b}→{new_b}')
+        elif bench is None:
+            parts.append('bench 未读')
+        if d_drifted:
+            parts.append(f'deployed {old_d}→{new_d}')
+        elif deployed is None:
+            parts.append('deployed 未读')
+        log.warning(f'[cw!][{source}] 对账纠漂(read≠主域):{" |".join(parts)}')
         _conflict('tracking', f'{old_b}|{old_d}', f'{new_b}|{new_d}', screen,
                   verdict='采新-对账纠漂(SIFT 实读)', source=source)
     return True, bench, deployed
