@@ -22,7 +22,7 @@ description: 需要直连官方接口查游戏数据时用——查当期跃迁�
 | 国际服 HoYoWiki | `references/国际服wiki/` | wiki.hoyolab.com,sg-act-public-api 域,header `x-rpc-language` 切语言(官方英文名唯一来源) |
 | BWIKI | `references/BWIKI/` | wiki.biligame.com/sr(第三方社区 wiki,非官方),补官方 wiki 没有的数据 |
 
-米游社与国际服是同一套内容体系的国内/国际版,**内容互补**:国内出中文数据,国际版切语言出其他语言,靠归一化中文名互连(见 `references/平台互连.md`)。
+米游社与国际服是同一套内容体系的国内/国际版,**内容互补**:国内出中文数据,国际版切语言出其他语言,靠归一化中文名互连(见 `references/平台互连.md`)。查国服角色的中文数据(行迹、星魂、晋阶材料)走米游社这一栏;国际服那份角色接口是拿官方英文名用的(米游社国内站只有中文名)。
 
 ## 公共技巧(怎么发现与调用)
 
@@ -43,4 +43,4 @@ description: 需要直连官方接口查游戏数据时用——查当期跃迁�
 - `references/米游社/货币战争.md` — 攻略广场 API(活动页后端)、CW 图鉴频道、icon 库映射约定
 - `references/国际服wiki/wiki-角色.md` — 国际版 HoYoWiki 角色列表/详情(官方英文名唯一来源)、WAF 头要求
 - `references/平台互连.md` — 两平台 id 不互通、归一化中文名连表、同名多形态坑
-- `references/BWIKI/光锥晋阶材料.md` — 光锥晋阶材料页(官方 wiki 无此数据,BWIKI 独有)
+- `references/BWIKI/光锥晋阶材料.md` — 光锥晋阶材料页(官方 wiki 无此数据,BWIKI 独有);另含角色页「技能晋阶材料」表的页面地址与标题口径
