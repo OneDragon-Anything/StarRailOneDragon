@@ -18,6 +18,7 @@ from sr_od.application.currency_war.kernel.cw_action_report.pick_invest_env impo
 )
 from sr_od.application.currency_war.kernel.cw_action_report.pick_invest_strategy import (
     report_action_pick_invest_strategy_param,
+    taken_strategy_slots,
 )
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
@@ -80,6 +81,7 @@ class CwActionPickInvestOp(CwOperation):
 
     :param param: 投资环境传 ``CwActionPickInvestEnvParam``,投资策略传
         ``CwActionPickInvestStrategyParam``;``slot`` = 候选 1 基卡位,取值 1–3。
+        投资策略画面是分组形态时,``slot`` 落在「两个都带走」组里 = 这一组两张一起生效。
         两类必填字段相同,传字典时必须带 ``__type__`` 写明参数类名,例::
 
             args={'param': {'__type__': 'CwActionPickInvestEnvParam', 'slot': 1}}
@@ -112,7 +114,8 @@ class CwActionPickInvestOp(CwOperation):
             return self.round_fail(
                 f'{screen_name}候选名单未就绪:先 analyze_screen 再动作', wait=0)
         slot = action.slot
-        opt_name = str(opts[slot - 1])
+        taken_names = [str(opts[s - 1]) for s in taken_strategy_slots(
+            slot, gs.invest_strategy_groups.value if is_strategy else None, len(opts))]
         target_pt: Point | None = None
         if cw_sim_ports.mechanical_io_allowed():
             pts = (gs.invest_strategy_opts_xy.value if is_strategy
@@ -156,7 +159,7 @@ class CwActionPickInvestOp(CwOperation):
                 gs, action, _sig, session=_session)
         world_decl: WorldDecl | None = outcome.world_decl
         cw_sim_ports.declare_world(world_decl)
-        note_receipt(self, action, detail=f'slot={slot} name={opt_name}',
+        note_receipt(self, action, detail=f'slot={slot} name={"|".join(taken_names)}',
                      screen=screen_name)
         return self.round_success('投资选择确认链已发(结果已即时上报)',
                                   data=world_decl, wait=0)

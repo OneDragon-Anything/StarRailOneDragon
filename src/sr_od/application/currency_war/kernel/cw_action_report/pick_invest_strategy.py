@@ -27,6 +27,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     LogicOutcome,
     _validate_sig,
 )
+from sr_od.application.currency_war.kernel.cw_investments import (
+    INVEST_GROUP_TAKE_BOTH_TITLE,
+)
 from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 
 #: 投资策略声明的推进分派类别(正本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §4 声明终值表 #8;封闭集单一源 = sim 后端
@@ -43,6 +46,25 @@ def _canon_invest_name(name: str) -> str:
     return normalize_invest_name((name or '').replace('：', ':'))
 
 
+def taken_strategy_slots(slot: int, groups: tuple[tuple[str, tuple[int, ...]], ...] | None,
+                         option_count: int) -> tuple[int, ...]:
+    """选了第 ``slot`` 张卡,实际拿到手的是哪几张(1 基卡位,升序;纯函数)。
+
+    ``groups`` = 对局状态里的分组(``invest_strategy_groups``)。``None`` = 没观察到分组,``()`` = 不分组,都只拿 ``slot`` 这一张。
+    ``slot`` 在「两个都带走」组里 → 整组的卡位都返回。那组的卡位超出名单范围 = 分组和名单对不上,AssertionError。
+    """
+    for title, cards in groups or ():
+        if title != INVEST_GROUP_TAKE_BOTH_TITLE or not cards:
+            continue
+        taken = tuple(sorted(int(card) for card in cards))
+        if taken[-1] > option_count:
+            raise AssertionError(
+                f'[cw-pick-invest-strategy] 「{INVEST_GROUP_TAKE_BOTH_TITLE}」组和候选名单对不上: '
+                f'组内卡位={taken}, 可用槽位=1..{option_count}')
+        return taken if slot in taken else (slot,)
+    return (slot,)
+
+
 def report_action_pick_invest_strategy_param(
         gs: GameState, param: Any, sig: ChannelSig, *,
         rng: random.Random | None = None,
@@ -52,6 +74,8 @@ def report_action_pick_invest_strategy_param(
     - 按 1 基 ``param.slot`` 读 ``gs.invest_strategy_opts`` 取卡名再归一
       (名单缺席或槽位越界 → AssertionError);归一后空/'?' = 无效载荷,
       链内零写 + 缺陷留存证据;
+    - 分组形态(``gs.invest_strategy_groups``)下 ``slot`` 落在「两个都带走」组里 = 整组每张卡
+      各走一遍获得链(:func:`taken_strategy_slots`);其余情况只入账 ``slot`` 这一张;
     - ``session`` = 策略会话(效果账本登记分支消费;kernel 禁自取上下文,
       由动作 op 显式传入;``None`` = 登记分支跳过[局外/测试形态],字段写
       照常);
@@ -69,23 +93,23 @@ def report_action_pick_invest_strategy_param(
             f'[cw-pick-invest-strategy] 投资策略候选名单缺席或槽位越界: '
             f'slot={param.slot}, 可用槽位=1..{len(opts) if opts else 0}, '
             f'invest_strategy_opts={opts!r}')
-    canon = _canon_invest_name(opts[param.slot - 1])
     from sr_od.application.currency_war.kernel.cw_action_report import (
         action_sampling_rng,
     )
-    gain_invest_strategy(
-        gs, session, canon, rand=False, sig=sig,
-        rng=action_sampling_rng('pick_invest_strategy', rng))
-    # 阿哈直登(用户确认:选中
-    # 「阿哈大悦」确认后弹简易装备四选一,唯一路径 = 本上报)。
-    if canon == '阿哈大悦':
-        from sr_od.application.currency_war.kernel.cw_overlay_register import (
-            KIND_SCREEN_NAMES,
-            register_screen_change,
-        )
-        register_screen_change(
-            gs, 'aha', KIND_SCREEN_NAMES['aha'],
-            source='s5_pick@pick_invest_strategy')
+    sample_rng = action_sampling_rng('pick_invest_strategy', rng)
+    for slot in taken_strategy_slots(param.slot, gs.invest_strategy_groups.value, len(opts)):
+        canon = _canon_invest_name(opts[slot - 1])
+        gain_invest_strategy(gs, session, canon, rand=False, sig=sig, rng=sample_rng)
+        # 阿哈直登(用户确认:选中
+        # 「阿哈大悦」确认后弹简易装备四选一,唯一路径 = 本上报)。
+        if canon == '阿哈大悦':
+            from sr_od.application.currency_war.kernel.cw_overlay_register import (
+                KIND_SCREEN_NAMES,
+                register_screen_change,
+            )
+            register_screen_change(
+                gs, 'aha', KIND_SCREEN_NAMES['aha'],
+                source='s5_pick@pick_invest_strategy')
     from sr_od.application.currency_war.kernel.cw_game_state import (
         window_stable_screen_now,
     )
