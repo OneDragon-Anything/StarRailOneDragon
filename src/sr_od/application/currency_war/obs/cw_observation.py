@@ -1306,6 +1306,16 @@ _COST_DIGIT_TEMPLATES: dict[int, MatLike] | None = None
 
 #: roster 费用兜底时的信源标记(ShopCard.cost_source;徽章直读 = 'badge')。
 COST_SOURCE_ROSTER_FALLBACK: str = 'roster_fallback'
+#: 费用数字买不起时的粉红字形判据(R−G ≥ 本值 且 R ≥ _COST_PINK_MIN_R);白数字不命中。
+_COST_PINK_MIN_RG: int = 60
+_COST_PINK_MIN_R: int = 150
+#: 费用字形形态(``read_shop_card_cost_form`` 的第二个返回值):白 = 买得起,粉红 = 买不起,'' = 两种都不在。
+COST_FORM_WHITE: str = 'white'
+COST_FORM_PINK: str = 'pink'
+#: 「商店牌-N-名字」area 内算白字的通道下限(三通道最小值 ≥ 本值)及其像素数下界:亮度不到 60 的槽,
+#: 名字带白字像素达到下界才放行头像识别(压暗有卡槽实测 196-685px,空槽与「卖掉了」占位卡 ≤1px)。
+_SHOP_NAME_WHITE_MIN_CHANNEL: int = 200
+_SHOP_NAME_WHITE_MIN_PX: int = 100
 
 
 def _load_cost_digit_templates() -> dict[int, MatLike]:
@@ -1332,19 +1342,58 @@ def _white_glyph_mask(crop: MatLike) -> MatLike:
     return ((crop.min(axis=2) >= 235) * 255).astype(np.uint8)
 
 
+def _pink_glyph_mask(crop: MatLike) -> MatLike:
+    """费用徽章买不起渲染的粉红数字 → 二值掩码;判据 = R−G ≥ _COST_PINK_MIN_RG 且 R ≥ _COST_PINK_MIN_R。
+    输入为框架 RGB crop;输出带金币图标边缘的碎块(高 ≤9),靠 _glyph_boxes 的高度过滤剔除。
+    """
+    r = crop[:, :, 0].astype(np.int16)
+    return (((r - crop[:, :, 1].astype(np.int16) >= _COST_PINK_MIN_RG)
+             & (r >= _COST_PINK_MIN_R)) * 255).astype(np.uint8)
+
+
+def _cost_glyph_mask(crop: MatLike) -> tuple[MatLike, str]:
+    """费用裁片 → (进识别管线的字形掩码, 字形形态)。输入为框架 RGB crop。
+    白掩码里有合格字形 = (白掩码, COST_FORM_WHITE);白掩码非空但没合格字形 = (白掩码, ''),照旧交给慢路;
+    白掩码全空且粉红掩码里有合格字形 = (只留合格连通域的粉红掩码, COST_FORM_PINK);其余 = (空掩码, '')。
+    """
+    white = _white_glyph_mask(crop)
+    if _glyph_boxes(white):
+        return white, COST_FORM_WHITE
+    if white.any():
+        return white, ''
+    pink = _pink_glyph_mask(crop)
+    boxes = _glyph_boxes(pink)
+    if not boxes:
+        return white, ''
+    kept = np.zeros_like(pink)
+    for x, y, w, h, _area in boxes:
+        kept[y:y + h, x:x + w] = pink[y:y + h, x:x + w]
+    return kept, COST_FORM_PINK
+
+
+def _glyph_boxes(mask: MatLike) -> list[tuple[int, int, int, int, int]]:
+    """字形掩码 → 过分割滤的连通域外接框 [(x, y, w, h, 面积)](x 序);掩码空 → []。
+    过滤条件 = 高 ≥ _SHOP_COST_GLYPH_MIN_H 且面积 ≥ _SHOP_COST_GLYPH_MIN_AREA(滤掉金币图标边缘的碎块)。
+    """
+    if mask.size == 0 or not mask.any():
+        return []
+    n, _lab, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    boxes = [tuple(int(v) for v in stats[i])
+             for i in range(1, n)
+             if stats[i][3] >= _SHOP_COST_GLYPH_MIN_H
+             and stats[i][4] >= _SHOP_COST_GLYPH_MIN_AREA]
+    boxes.sort(key=lambda b: b[0])
+    return boxes
+
+
 def _classify_glyph_digits(mask: MatLike) -> list[int | None]:
-    """白字形掩码 → 逐字形数字分类(纯函数可测;x 序):连通域分割滤噪 → 每字形紧裁对数字模板 TM,≥ _SHOP_COST_TM_THRESH 记该数字,否则 None(= 模板外字形,如 5-9);掩码空/模板缺 → []。
+    """字形掩码 → 逐字形数字分类(纯函数可测;x 序):连通域分割滤噪 → 每字形紧裁对数字模板 TM,≥ _SHOP_COST_TM_THRESH 记该数字,否则 None(= 模板外字形,如 5-9);掩码空/模板缺 → []。
     调用方语义:列表含 None 或为空 = 一级路径不采信,走二级 OCR;全数字且 1-3 个 → 拼接成费用读数(多位数支持,'1'+'2' → 12)。
     """
     tmpls = _load_cost_digit_templates()
     if not tmpls or mask.size == 0 or not mask.any():
         return []
-    n, _lab, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    glyphs = [tuple(int(v) for v in stats[i])
-              for i in range(1, n)
-              if stats[i][3] >= _SHOP_COST_GLYPH_MIN_H
-              and stats[i][4] >= _SHOP_COST_GLYPH_MIN_AREA]
-    glyphs.sort(key=lambda g: g[0])                     # x 序
+    glyphs = _glyph_boxes(mask)
     out: list[int | None] = []
     for x, y, w, h, _area in glyphs:
         local = mask[max(0, y - 1):y + h + 1, max(0, x - 1):x + w + 1]
@@ -1360,14 +1409,11 @@ def _classify_glyph_digits(mask: MatLike) -> list[int | None]:
     return out
 
 
-def _ocr_cost_digits(ctx: SrContext, crop: MatLike) -> int | None:
-    """费用裁片二级 OCR:白字形掩码反转(黑字白底)→ 放大 → OCR 取整数。
+def _ocr_cost_digits(ctx: SrContext, mask: MatLike) -> int | None:
+    """字形掩码二级 OCR:掩码反转(黑字白底)→ 放大 → OCR 取整数。
     服务一级模板路径覆盖不到的形态:多位数徽章(6/9/12/15/18/27)、模板外数字字形(5-9 无样本)。读不到/域外(> _SHOP_COST_MAX)→ None。
     """
-    if crop.size == 0:
-        return None
-    mask = _white_glyph_mask(crop)
-    if not mask.any():
+    if mask.size == 0 or not mask.any():
         return None
     up = cv2.resize(mask, (mask.shape[1] * _SHOP_COST_OCR_SCALE,
                            mask.shape[0] * _SHOP_COST_OCR_SCALE),
@@ -1379,22 +1425,64 @@ def _ocr_cost_digits(ctx: SrContext, crop: MatLike) -> int | None:
     return v
 
 
-def read_shop_card_cost(ctx: SrContext, screen: MatLike, slot: int) -> int | None:
-    """商店牌 slot(1-5)费用徽章读数 → 1-_SHOP_COST_MAX | None(失读);裁 screen_info「商店牌-{slot}-费用」area(名字条右端数字窗)。
-    两级管线:1. 白字形模板快路(数字 1-4 有样本,单/多位数同权——'1'+'2' 两字形即 12),全部字形可分类才拼接直出;
-    2. 快路不采信(掩码空返 None/含模板外字形/模板缺)→ 掩码反转黑字白底放大 OCR 慢路(覆盖 5-9 与多位数渲染)。两级皆失读 → None(调用方走 roster 兜底);空槽(牌区无卡)掩码全黑 → 即时返 None,零 OCR 成本。
+def read_shop_card_cost_form(ctx: SrContext, screen: MatLike,
+                             slot: int) -> tuple[int | None, str]:
+    """商店牌 slot(1-5)费用徽章读数 → (费用, 字形形态)。费用 = 1-_SHOP_COST_MAX | None(失读);
+    字形形态 = COST_FORM_WHITE(买得起的白数字)/ COST_FORM_PINK(买不起的粉红数字)/ ''(两种字形都不在)。
+    裁 screen_info「商店牌-{slot}-费用」area(名字条右端数字窗)。
+    两级管线(白字形、粉红字形同走):1. 字形模板快路(数字 1-4 有样本,单/多位数同权——'1'+'2' 两字形即 12),全部字形可分类才拼接直出;
+    2. 快路不采信(掩码空返 None/含模板外字形/模板缺)→ 掩码反转黑字白底放大 OCR 慢路(覆盖 5-9 与多位数渲染)。两级皆失读 → 费用 None(调用方走 roster 兜底);空槽(牌区无卡)两种掩码都没字形 → 即时返 (None, ''),零 OCR 成本。
     """
     rect = _area_rect(ctx, f'{A_SHOP_CARD_PREFIX}{slot}{_SHOP_COST_AREA_SUFFIX}',
                       SHOP_SCREEN_NAME)
     if rect is None or screen is None:
-        return None
+        return None, ''
     crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
     if crop.size == 0:
-        return None
-    digits = _classify_glyph_digits(_white_glyph_mask(crop))
+        return None, ''
+    mask, form = _cost_glyph_mask(crop)
+    if not mask.any():
+        return None, ''
+    digits = _classify_glyph_digits(mask)
     if digits and all(d is not None for d in digits) and len(digits) <= 3:
-        return int(''.join(str(d) for d in digits))
-    return _ocr_cost_digits(ctx, crop)
+        return int(''.join(str(d) for d in digits)), form
+    return _ocr_cost_digits(ctx, mask), form
+
+
+def read_shop_card_cost(ctx: SrContext, screen: MatLike, slot: int) -> int | None:
+    """商店牌 slot(1-5)费用徽章读数 → 1-_SHOP_COST_MAX | None(失读);只要费用时的取法,读法规格见 ``read_shop_card_cost_form``。"""
+    return read_shop_card_cost_form(ctx, screen, slot)[0]
+
+
+def _name_white_px(ctx: SrContext, screen: MatLike, slot: int) -> int:
+    """「商店牌-{slot}-名字」area 内三通道最小值 ≥ _SHOP_NAME_WHITE_MIN_CHANNEL 的像素数(名字条白字有多少);area 缺失 → 0。"""
+    rect = _area_rect(ctx, f'{A_SHOP_CARD_PREFIX}{slot}{_SHOP_NAME_AREA_SUFFIX}',
+                      SHOP_SCREEN_NAME)
+    if rect is None or screen is None:
+        return 0
+    band = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    return 0 if band.size == 0 else int((band.min(axis=2)
+                                         >= _SHOP_NAME_WHITE_MIN_CHANNEL).sum())
+
+
+def _cost_pink_px(ctx: SrContext, screen: MatLike, slot: int) -> int:
+    """「商店牌-{slot}-费用」area 内粉红字形判据命中的像素数(留证日志分流用);area 缺失 → 0。"""
+    rect = _area_rect(ctx, f'{A_SHOP_CARD_PREFIX}{slot}{_SHOP_COST_AREA_SUFFIX}',
+                      SHOP_SCREEN_NAME)
+    if rect is None or screen is None:
+        return 0
+    crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    return 0 if crop.size == 0 else int(_pink_glyph_mask(crop).astype(bool).sum())
+
+
+def _affordable_of(form: str, badge: int | None, gold: int | None) -> bool | None:
+    """这一帧这张牌买不买得起:粉红字形 = False(游戏把标价染成粉红就是买不起,数字读没读出都算);
+    白字形 = 金币 ≥ 徽章读数;其余(两种字形都不在,或白字形但徽章、金币有一个没读到)= None。"""
+    if form == COST_FORM_PINK:
+        return False
+    if form != COST_FORM_WHITE or badge is None or gold is None:
+        return None
+    return gold >= badge
 
 
 def resolve_cost_star(badge_cost: int | None, base_cost: int) -> tuple[int, int, str]:
@@ -1614,13 +1702,14 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                     full_ocr: list | None = None,
                     *, badge_costs: dict[int, int | None] | None = None,
                     gold: int | None = None,
+                    affordable: dict[int, bool | None] | None = None,
                     ) -> list[ShopSlot] | None:
     """SIFT 商店牌行 → 定长 5 槽三态数组(ShopSlot);返回 None = 店未开(收起识别标志 miss,调用方漏斗不写 payload)。买光 = [empty×5] 是合法真值,unknown = 应为内容但识别失败(决策一律跳过)。
-    `gold` = 调用方已读的本帧金币(读数链自身不读金币);>0 时 unknown 槽逐槽记 info 留证日志(偶发 card=None 取证,槽号+判定值+亮度+帧序),empty 槽(常态占位带)降 debug 防噪音;None/0 = 金币不足或未读,两档都不留证(金币 0 全 None 是灰带形态,已销案)。
-    逐槽判定:rect 缺失 = unknown(建档漂移);亮度均值 <50 = empty(确定性占位带,实测真卡 min 67.4 vs 空槽 19.5);50-60 灰带先查「试用」标签(命中 = 试用卡放行 SIFT 标 trial=True,无标签 = unknown 灰带不猜);≥60 进 SIFT:命中 = content,miss = unknown。
+    `gold` = 调用方已读的本帧金币(读数链自身不读金币);>0 时 unknown 槽逐槽记 info 留证日志(偶发 card=None 取证,槽号+判定值+亮度+名字带白字+帧序),empty 槽(常态占位带)降 debug 防噪音;None/0 = 金币不足或未读,两档都不留证(买不起的牌卡面压暗属常态渲染,修后照常读出,留证只针对偶发识别失败)。
+    逐槽判定:rect 缺失 = unknown(建档漂移);亮度均值 <50 且名字带白字不足 = empty(确定性占位带,实测真卡 min 67.4 vs 空槽 19.5);亮度 <60 的槽要有「试用」标签或名字带白字才放行(买不起的牌卡面压暗后亮度落到 42-57,名字条白字还在),两样都没有 = unknown 灰带不猜;亮度 ≥60 直接放行。放行后进 SIFT:命中 = content,miss = unknown,SIFT 阈值不变。
     终判稳定门:全 empty 或含 unknown 的判定成立前 0.8s 后重读一次,两帧逐槽一致才接受,不一致 = 过渡帧以第二次为准(上限一次,不构成等待环);离线帧不睡,重读经 _reread_frame(非实时帧返 None → 收起标志重判返 None、其余保首读)。
     faction 语义:'?'= 未知(name 空/不在注册表);''= 已知无阵营(白厄类)。返回的牌面是该图自己的,不是当前画面。
-    调用方给了 `badge_costs` 字典,每一槽费用徽章的读数会另记进去(没读到记 None),给 agent 拼读数用。
+    调用方给了 `badge_costs` 字典,每一槽内容牌费用徽章的读数会另记进去(没读到记 None),给 agent 拼读数用;给了 `affordable` 字典,每一槽内容牌买不买得起另记进去(True/False/None,算法见 ``_affordable_of``),同样只给 agent 用。
     """
     templates = ensure_portrait_templates(ctx)
     _si = ctx.screen_loader.get_screen(SHOP_SCREEN_NAME)
@@ -1666,6 +1755,15 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
         _gs = game_state_from_ctx(ctx)
         # 留证门 = 金币充足(gold>0):偶发 card=None 取证;金币 0/未读是灰带形态,不留证。
         _log_evidence = gold is not None and gold > 0
+
+        def _cost_of(i: int) -> int | None:
+            """读本槽费用徽章;调用方给了字典时,徽章读数与买不买得起各另记一笔。"""
+            badge, form = read_shop_card_cost_form(ctx, scr, i)
+            if badge_costs is not None:
+                badge_costs[i] = badge
+            if affordable is not None:
+                affordable[i] = _affordable_of(form, badge, gold)
+            return badge
         out: list[ShopSlot] = []
         for i in range(1, 6):
             rect = _area_rect(ctx, f'{A_SHOP_CARD_PREFIX}{i}',
@@ -1678,24 +1776,26 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                 continue
             crop = scr[rect.y1:rect.y2, rect.x1:rect.x2]
             _mean = float(crop.mean())
-            if _mean < 50:
+            _name_white = _name_white_px(ctx, scr, i)
+            if _mean < 50 and _name_white < _SHOP_NAME_WHITE_MIN_PX:
                 # 确定性占位带(实测空槽 19.5;低等级商店后槽未解锁是常态)
                 if _log_evidence:
                     # 常态空槽每帧都有,降 debug 防噪音;取证目标(偶发识别失败)只在 unknown 档 info。
                     log.debug('[cw][read_shop_cards] 商店牌%d 留证:判empty'
-                              '(亮度%.1f,%s,gold=%s)', i, _mean, frame_tag, gold)
+                              '(亮度%.1f 名字带白字%dpx,%s,gold=%s)',
+                              i, _mean, _name_white, frame_tag, gold)
                 out.append(ShopSlot(kind='empty'))
                 continue
             # 「试用」标签检查对全部内容亮度域(≥50)无条件执行:同一试用形态有灰暗化与正常
             # 亮度两种渲染,亮度门判不出,标签是唯一判别;两形态都标 trial 放行既有 SIFT 链。
             _is_trial = _trial_badge_hit_in_crop(crop)
-            if _mean < 60 and not _is_trial:
-                # 灰带无标签 = 维持 unknown 不猜(防线不放松:灰带放行仅限
-                # 标签确证的试用形态,SIFT 阈值不变)。
+            if _mean < 60 and not _is_trial and _name_white < _SHOP_NAME_WHITE_MIN_PX:
+                # 灰带里既没标签也没名字条白字 = 维持 unknown 不猜(防线不放松:亮度不到 60
+                # 只凭标签或名字条白字放行,SIFT 阈值不变)。
                 if _log_evidence:
                     log.info('[cw][read_shop_cards] 商店牌%d 留证:判unknown'
-                             '-灰带无试用标(亮度%.1f,%s,gold=%s)',
-                             i, _mean, frame_tag, gold)
+                             '-灰带无试用标(亮度%.1f 名字带白字%dpx,%s,gold=%s)',
+                             i, _mean, _name_white, frame_tag, gold)
                 out.append(ShopSlot(kind='unknown'))
                 continue
             avatar_id, _inliers = (identify_character(crop, templates)
@@ -1704,9 +1804,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             # unknown 不猜;分流只在 SIFT-miss 侧做,SIFT 认出的照旧走角色卡。
             if avatar_id is None:
                 if _aha_mask_hit_in_crop(crop):
-                    _badge = read_shop_card_cost(ctx, scr, i)
-                    if badge_costs is not None:
-                        badge_costs[i] = _badge
+                    _badge = _cost_of(i)
                     if _badge is not None:
                         _cost, _star, _cost_src = _badge, 1, 'badge'
                     else:
@@ -1727,9 +1825,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                     )))
                     continue
                 if _special_crest_hit_in_crop(crop):
-                    _badge = read_shop_card_cost(ctx, scr, i)
-                    if badge_costs is not None:
-                        badge_costs[i] = _badge
+                    _badge = _cost_of(i)
                     # 特殊效果卡无注册表售价可兜底(与装备卡同),失读如实记 0。
                     _cost, _star, _cost_src = ((_badge, 1, 'badge')
                                                if _badge is not None
@@ -1749,15 +1845,14 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                     continue
                 if _log_evidence:
                     log.info('[cw][read_shop_cards] 商店牌%d 留证:判unknown'
-                             '-SIFT未命中(亮度%.1f 试用=%s,%s,gold=%s)',
-                             i, _mean, _is_trial, frame_tag, gold)
+                             '-SIFT未命中(亮度%.1f 试用=%s 名字带白字%dpx 费用粉红%dpx,%s,gold=%s)',
+                             i, _mean, _is_trial, _name_white,
+                             _cost_pink_px(ctx, scr, i), frame_tag, gold)
                 out.append(ShopSlot(kind='unknown'))
                 continue
             name = resolve_char_name(avatar_id) if avatar_id else ''
             ch = ctx.currency_war_service.get_char(name) if name else None
-            _badge = read_shop_card_cost(ctx, scr, i)
-            if badge_costs is not None:
-                badge_costs[i] = _badge
+            _badge = _cost_of(i)
             if ch is not None:
                 _base = effective_cost(_gs, name) if _gs is not None else ch.cost
                 cost, star, cost_src = resolve_cost_star(_badge, _base)
@@ -1912,7 +2007,7 @@ class GameStateReadReceipt:
     board = 状态容器按现有上阵行现算的羁绊计数,不是本帧读数(可能滞后本帧画面;没有对局上下文 = 空表)。
     shop 读数域 None(离屏/店未开)在回执域归并为空载荷,三态区分归状态容器域 gs.shop.value;deploy_count/deploy_cap = 「X/Y」两个数,streak = 带符号连胜连败值(结算值优先)。
     refresh_btn = 刷新钮按钮态读数(仅开店动作期、或全量路径且画面是开商店画面时读);analyze_screen 的 extras 从这里取,没读的阶段是缺省值。
-    ``phase_readable``、``streak_on_screen``、``shop_badges`` 给 agent 的读数用,bot 不读它们。
+    ``phase_readable``、``streak_on_screen``、``shop_badges``、``shop_affordable`` 给 agent 的读数用,bot 不读它们。
     """
 
     gold: int = 0
@@ -1938,9 +2033,12 @@ class GameStateReadReceipt:
     #: streak_on_screen = 这一帧「文本-连胜数」那一块读到的数字(不带正负号);没读到、或者这个阶段不读 = None。
     #: shop_badges = 本帧读牌那一步每一槽费用徽章的读数(槽号 1..5 → 徽章上的数,徽章没读到是 None);
     #: 这一帧没读商店牌 = None。
+    #: shop_affordable = 本帧读牌那一步每一槽内容牌买不买得起(槽号 1..5 → True/False/None,
+    #: 算法见 read_shop_cards 的 ``_affordable_of``);这一帧没读商店牌 = None。
     phase_readable: bool = False
     streak_on_screen: int | None = None
     shop_badges: dict[int, int | None] | None = None
+    shop_affordable: dict[int, bool | None] | None = None
 
 
 # ===== 账实金对账生产者 =====
@@ -2139,7 +2237,9 @@ def read_game_state(ctx: SrContext, screen: MatLike,
     _full_ocr = (ctx.ocr_service.get_ocr_result_list(image=screen, crop_first=False)
                  if _w('shop_cards') else None)
     _shop_badges: dict[int, int | None] = {}
+    _shop_affordable: dict[int, bool | None] = {}
     shop_val = (read_shop_cards(ctx, screen, full_ocr=_full_ocr, badge_costs=_shop_badges,
+                                affordable=_shop_affordable,
                                 gold=(int(gold_val) if gold_readable else None))
                 if _w('shop_cards') else None)
     # 概率条只印在开店面板,prep_clean/battle 等 spec 无的阶段读出恒 None,直接跳过
@@ -2332,6 +2432,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
         shop=list(shop_val or []),
         streak=streak_val, streak_on_screen=_prep_streak,
         shop_badges=(_shop_badges if _w('shop_cards') else None),
+        shop_affordable=(_shop_affordable if _w('shop_cards') else None),
         deploy_count=_paddle_x, deploy_cap=deploy_cap,
         xp_progress=xp_progress, levelup_cost=level_up_cost,
         refresh_probs=refresh_probs_val, refresh_btn=refresh_btn)

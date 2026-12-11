@@ -997,10 +997,12 @@ def _deploy_slot_dict(slot: int, unit: Unit | None,
             'unit': unit_dict}
 
 
-def _shop_slots_to_json(slots: list, badge_costs: dict[int, int | None] | None) -> list[dict]:
+def _shop_slots_to_json(slots: list, badge_costs: dict[int, int | None] | None,
+                        affordable: dict[int, bool | None] | None = None) -> list[dict]:
     """ShopSlot 列表 → JSON 可序列化 list(定长 5,slot 1..5)。给 agent 看的那一份:cost = 这一帧徽章读到的数
-    (没读到给 None,不退角色表、不记 0);star、cost_source 两个键不返回(画面上没有这两样)。
-    ``badge_costs`` = 回执里的 ``shop_badges``。
+    (没读到给 None,不退角色表、不记 0);affordable = 这一帧这张牌买不买得起(True/False;判不出给 None,
+    不替调用方拿 cost 和金币比);star、cost_source 两个键不返回(画面上没有这两样)。
+    ``badge_costs`` / ``affordable`` = 回执里的 ``shop_badges`` / ``shop_affordable``。
 
     外层每槽带 1 基 ``slot``;内层 ``card`` 的点击横坐标统一命名为 ``cx``。
     """
@@ -1012,6 +1014,8 @@ def _shop_slots_to_json(slots: list, badge_costs: dict[int, int | None] | None) 
             if 'x' in card_dict:
                 card_dict['cx'] = card_dict.pop('x')
             card_dict['cost'] = badge_costs.get(int(s.card.slot)) if badge_costs else None
+            card_dict['affordable'] = (affordable.get(int(s.card.slot))
+                                       if affordable else None)
             # 只改给 agent 的这一份:星级和费用的来源标记画面上没有,不在识别范围里
             card_dict.pop('star')
             card_dict.pop('cost_source')
@@ -1406,8 +1410,10 @@ PREP_EXTRAS_DOC: dict[str, str] = {
 #: 开商店画面在 :data:`PREP_EXTRAS_DOC` 之外多给的三个键。
 SHOP_OPEN_EXTRAS_DOC: dict[str, str] = {
     'shop_cards': '商店五槽 list(定长 5,slot 1..5);元素 {slot: 1..5, kind: content/empty/unknown,'
-                  'card: {slot: 1..5, cx: 槽中心横坐标(点击用), faction, name, cost, trial, card_type} | null}。'
+                  'card: {slot: 1..5, cx: 槽中心横坐标(点击用), faction, name, cost, affordable, trial, card_type} | null}。'
                   'cost = 费用徽章上读到的数;徽章没读到是 None(不退角色表里的基准价,也不记 0),要用就自己看牌上的费用徽章;'
+                  'affordable = 这张牌现在买不买得起:True = 买得起,False = 买不起(标价数字是粉红色的就是买不起),'
+                  'None = 判不出(牌还在、标价数字没读到,或金币没读到);只对 kind=content 的槽有意义;'
                   '星级不返回:看牌底的星排,有星排的是 2 星以上,1 星的牌没有星排;'
                   'trial=「试用」标签命中(试用形态卡,右上角红底白字「试用」标签是唯一判别;同一形态有灰暗化与'
                   '正常亮度两种渲染,亮度不可作判据);'
@@ -1456,7 +1462,8 @@ def shop_open_extras_of(reading: PrepFrameReading) -> dict:
     probs = receipt.refresh_probs
     btn = receipt.refresh_btn
     return {
-        'shop_cards': (_shop_slots_to_json(receipt.shop, receipt.shop_badges)
+        'shop_cards': (_shop_slots_to_json(receipt.shop, receipt.shop_badges,
+                                           receipt.shop_affordable)
                        if reading.light.shop_open else None),
         'refresh_probs': ({str(k): v for k, v in probs.items()} if probs else None),
         'refresh_free_count': (_free_count_from_button(btn.free, btn.free_remaining)
