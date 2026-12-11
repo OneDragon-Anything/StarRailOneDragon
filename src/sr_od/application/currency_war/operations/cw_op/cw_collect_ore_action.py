@@ -61,9 +61,10 @@ _REREAD_MAX_ATTEMPTS: int = 3
 _REREAD_RETRY_WAIT_S: float = 1.0
 
 #: 重读结果的回执 detail 注记(判读面按词辨认转正与否;无注记 = 未触发重读)。
+#: FAIL 原因列全四形态:过渡帧门/防重挂门不读、观察链被门挡不落写、观察链异常放弃。
 _REREAD_OK_NOTE: str = '收尾重读备战帧:随机态已转正(猜测值已被实读覆盖)'
-_REREAD_FAIL_NOTE: str = ('收尾重读备战帧未转正:过渡帧或读数被挡,'
-                          '随机态保留,等下一帧读屏覆盖')
+_REREAD_FAIL_NOTE: str = ('收尾重读备战帧未转正:过渡帧、晶矿未消、'
+                          '读数被挡或读数异常,随机态保留,等下一帧读屏覆盖')
 
 
 def _reject_caller_fixable(ctx: SrContext, action: CwActionCollectOreParam) -> None:
