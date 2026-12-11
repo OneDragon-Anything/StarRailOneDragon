@@ -184,7 +184,7 @@ def read_plane_transition_frame(ctx: SrContext, screen: MatLike) -> PlaneTransit
 
 def build_transition_chain(reading: PlaneTransitionFrameReading) -> NodeChain | None:
     """读数 → 节点序列(状态容器的值,和备战顶部那一行写的是同一个字段、同一种记法)。
-    每格:走过的 → dim;最右一格 → 首领头像比对命中记 boss、没命中记 none;没走过的 → 图标在 ``cw_node_icon_matcher.ICON_NODE_KINDS`` 里记对应的类型,其余(菱形、茶歇、没认出)记 none。
+    每格:走过的 → dim;最右一格 → 首领头像比对命中记 boss、没命中记 none;没走过的 → 图标在 ``cw_node_icon_matcher.ICON_NODE_KINDS`` 里记对应的类型(菱形 = 战斗,进格前才画菱形),其余(茶歇、没认出)记 none。
     图标格的匹配距离记在 icon_dist(1 − 图标匹配分,越小越像,和备战顶部同一记法);首领格的好匹配数记在 boss_good。位面号读不出 / 一格都没有 → None。
     """
     if reading.plane is None or not reading.nodes:
