@@ -28,6 +28,7 @@ src/sr_od/backend/
   screen_observer_scan.py    # 画面观察器(observer)扫描 + 注册表填充（扫描期无参实例化）
   screen_recognizer_scan.py  # 画面额外识别器(recognizer)扫描 + 注册表填充（镜像 operation_registry,扫描期无参实例化）
   screen_match.py        # find_screen_matches / find_area_with_detail：analyze 用的画面匹配（遍历候选画面全部区域，复用一次全图 OCR）
+  data_lookup.py         # 角色与光锥查询的匹配与装配（lookup_character / lookup_light_cone / char_base_skills）
   mcp/
     app.py               # create_mcp_server(按运行模式过滤工具面) + 基础 game tools
     modes.py             # 运行模式常量 + 开发专属工具名单 DEV_ONLY_TOOLS(单一源)
@@ -51,7 +52,7 @@ src/one_dragon/base/screen/
 
 ## SrBackendContext
 
-`SrBackendContext` 持有一个 `SrContext`，由服务入口注入。除运行槽委托入口（`start_run` / `query_status` / `stop`）、账号实例方法（`align_active_instance` / `list_instances` / `switch_instance`，只读写配置文件与进程内下标，不需要游戏或模型在线）、运行受理被拒时的文案装配（`run_refusal_response` / `run_refusal_error`，只读运行状态）与生命周期方法（`start` / `shutdown`）外，对外方法在进入业务逻辑前先检查 `ctx.ready_for_application`，账号相关方法就绪校验之后再做实例对齐（见「账号实例口径」一节）。
+`SrBackendContext` 持有一个 `SrContext`，由服务入口注入。除运行槽委托入口（`start_run` / `query_status` / `stop`）、账号实例方法（`align_active_instance` / `list_instances` / `switch_instance`，只读写配置文件与进程内下标，不需要游戏或模型在线）、运行受理被拒时的文案装配（`run_refusal_response` / `run_refusal_error`，只读运行状态）、生命周期方法（`start` / `shutdown`）与养成数据查询（`lookup_character` / `lookup_light_cone` / `char_base_skills`，只用到 ctx 上惰性构造的服务，不依赖上下文初始化的任何产物）外，对外方法在进入业务逻辑前先检查 `ctx.ready_for_application`，账号相关方法就绪校验之后再做实例对齐（见「账号实例口径」一节）。
 
 | 方法 | 作用 | 返回 |
 |---|---|---|
@@ -67,6 +68,9 @@ src/one_dragon/base/screen/
 | `query_status()` | 查询当前或最近一次运行状态（单槽，直接委托） | `RunStatusResult` |
 | `stop()` | 发出停止信号（单槽） | `dict` |
 | `close_game()` | 发关闭窗口信号，不走运行槽 | `str` |
+| `lookup_character(query='', rarity=None, path_cn=None, element_cn=None, list_all=False, with_ascension=False)` | 角色查询：按名单匹配；命中一个时取行迹、星魂、行迹材料，`with_ascension=true` 时另取晋阶并附「材料到副本」反查。不做就绪校验 | 信封字典 `{"status", "message", "data"}` |
+| `lookup_light_cone(query='', rarity=None, path_id=None, list_all=False, with_ascension=False)` | 光锥查询：按名单匹配；`with_ascension=true` 且命中一把时取晋阶并附「材料到副本」反查。不做就绪校验 | 信封字典 |
+| `char_base_skills(cw_name)` | 货币战争角色在常规玩法里的技能原文；取不到时返回空元组。不做就绪校验 | `tuple[CharBaseSkill, ...]` |
 
 > 自定义 operation 运行入口（`list_operations` / `describe_operation` / `run_operation` / `describe_operation_flow`）不经过 `SrBackendContext` 方法，而是由 MCP / HTTP 适配器直接调用 `operation_registry`（扫描 / 解析 / 校验）+ 经收敛层的 `start_run` 提交（op 路径），详见 [http.md](http.md)。
 
@@ -221,6 +225,7 @@ MCP 与 HTTP 只做传输适配：
 - MCP 基础工具在 `mcp/app.py`，应用运行 + 自定义 op 工具在 `mcp/service_app.py`，账号实例工具在 `mcp/instance_app.py`，prompt 在 `mcp/prompts.py`。
 - HTTP 基础端点在 `http/routes.py`，应用运行 + 自定义 op 和 `/health` 在 `http/service_routes.py`。
 - 应用运行类 tool / 端点只调 `SrBackendContext` 公开方法；自定义 op 类 tool / 端点额外经 `operation_registry` 校验后经 `start_run` 提交（op 路径）。
+- 角色与光锥两个查询工具、货币战争角色查询的常规技能字段，经收敛层的方法取数，适配器不自己建服务。
 
 ## 进程模型
 

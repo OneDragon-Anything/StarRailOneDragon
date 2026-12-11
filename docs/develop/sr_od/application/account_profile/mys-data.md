@@ -1,6 +1,6 @@
 # mys 数据层权威版本（账号数据映射 + 游戏静态定义）
 
-> `SrBackendContext` mys 切片的两个数据域：**账号运行时数据**（米游社接口实时拉取）与**游戏静态定义**（官方 wiki 快照固化成 `assets/game_data/` 下的数据文件，经 service 读取）。本文是结构契约权威版本（as-built）；数据管道工序与内部 ID 映射不在本仓维护。
+> `SrBackendContext` mys 切片的两个数据域：**账号运行时数据**（米游社接口实时拉取）与**游戏静态定义**（官方 wiki 快照固化成 `assets/game_data/` 下的数据文件，经 service 读取；角色的行迹、星魂、晋阶材料和光锥晋阶材料除外，它们用到才取，见 [wiki_lookup.md](../../services/wiki_lookup.md)）。本文是结构契约权威版本（as-built）；数据管道工序与内部 ID 映射不在本仓维护。
 
 ## 1. 游戏静态定义（遗器套装数据层）
 

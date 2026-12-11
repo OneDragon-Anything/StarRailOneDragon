@@ -1,22 +1,23 @@
 # 游戏数据服务层（services）
 
-> `src/sr_od/services/` 的说明。星穹铁道里不随账号变化的游戏数据（光锥、遗器、角色、材料、货币战争从哪里来）放在 `assets/game_data/` 下的 JSON 文件里，这个包里的 service 负责读取、构建和查询。本文写的是系统现在的设计，和代码同步维护。
+> `src/sr_od/services/` 的说明。星穹铁道里不随账号变化的游戏数据（光锥、遗器、角色、材料、货币战争从哪里来）放在 `assets/game_data/` 下的 JSON 文件里，这个包里的 service 负责读取、构建和查询。角色的行迹、星魂、晋阶材料、行迹材料和光锥的晋阶材料不进仓库，用到时才取，见 [wiki_lookup.md](wiki_lookup.md)。本文写的是系统现在的设计，和代码同步维护。
 
 ## 1. 是什么
 
-**service** 是一个类：把某一个业务域的数据文件读进来，整理成便于查询的对象，再提供查询方法。现在有五个。
+**service** 是一个类：把某一个业务域的数据文件读进来；用到才取的数据经取数客户端取，整理成便于查询的对象，再提供查询方法。现在有五个。
 
 | 域 | service | 数据文件 |
 |---|---|---|
-| 光锥 | `LightConeService` | `assets/game_data/light_cone/` 下 2 个 |
+| 光锥 | `LightConeService` | `assets/game_data/light_cone/` 下 1 个 |
 | 遗器 | `RelicService` | `assets/game_data/relic/` 下 1 个 |
-| 角色 | `CharacterService` | `assets/game_data/character/` 下 4 个 |
+| 角色 | `CharacterService` | `assets/game_data/character/` 下 1 个 |
 | 材料 | `MaterialService` | `assets/game_data/material/` 下 1 个 |
 | 货币战争 | `CurrencyWarService` | `assets/game_data/cw_*` 8 个子目录共 15 个 |
 
-另有三样配套的东西：
+另有四样配套的东西：
 
 - **读取函数** `load_game_data`（`game_data_loader.py`）：读一份 JSON 文件。所有 service 读文件都经过它。
+- **按需取数** `wiki_client.py`（取数客户端）与 `wiki_parser.py`（解析函数）：角色和光锥用到才取的数据经它们取，见 [wiki_lookup.md](wiki_lookup.md)。
 - **类型定义** `<域名>_def.py`：数据类，以及命途、属性、秘技类型这类取值固定的常量对象。这个文件不读数据。材料域没有数据类，所以没有这个文件。
 - **模板构建** `<域名>_templates.py`：从模板库（`assets/template/` 下的图片）构建识别用的派生视图。光锥、遗器、角色三个域有。货币战争域的识别模板由玩法自己的识别层（`application/currency_war/obs/`）加载，不走 service。
 
@@ -25,6 +26,8 @@
 ```
 src/sr_od/services/
 ├── game_data_loader.py          # 读取函数 load_game_data
+├── wiki_client.py               # 取数客户端：官方详情与 BWIKI 页面的取数与两层缓存
+├── wiki_parser.py               # 解析函数：官方词条与 BWIKI 页面的纯函数解析
 ├── light_cone/
 │   ├── light_cone_def.py        # LightConeDef、LightConeAscension 等
 │   ├── light_cone_service.py    # LightConeService
@@ -49,13 +52,14 @@ src/sr_od/services/
 以「某个操作要查角色黄泉的晋阶材料」为例：
 
 1. 操作里写 `self.ctx.character_service.find_ascension('黄泉')`。
-2. `SrContext.character_service` 是 `cached_property`（第一次访问时计算，之后一直返回同一个对象）。第一次访问时新建 `CharacterService(self.template_loader)`，之后不再新建。
-3. `find_ascension` 用到视图 `ascension_data`。视图也是 `cached_property`：第一次访问时调 `load_game_data('character', 'character_ascension.json')` 读文件，之后直接用已经读进来的结果。
-4. 同一个 service 实例里，一份文件只读一次。
+2. `SrContext.character_service` 是 `cached_property`（第一次访问时计算，之后一直返回同一个对象）。第一次访问时新建 `CharacterService(self.template_loader, wiki_client=self.wiki_client)`，之后不再新建。
+3. `find_ascension` 在名单里找到黄泉，向 `wiki_client` 要词条 2300 的官方详情。
+4. 客户端先看进程内的缓存，再看磁盘上的 `.temp/game_data/detail_2300.json`，都没有才联网取，取到后写盘。名单本身也是第一次访问时经 `load_game_data` 读进来的，一个 service 实例里一份文件只读一次。
+5. 服务从详情里解析晋阶并返回。
 
 **视图**指 service 上一个 `cached_property` 属性：第一次访问时构建，之后只读。视图分两种。**数据视图**的内容来自数据文件。**模板视图**的内容来自模板库里的图片，由 `<域名>_templates.py` 构建。
 
-**拿不到上下文的时候**（backend 的查询工具、模块级的函数），在模块顶部写 `_XXX_SERVICE = XxxService()`，不给函数加参数。
+**拿不到上下文的时候**（backend 的查询工具、模块级的函数），只读名单和模板的查询可以这样写：在模块顶部写 `_XXX_SERVICE = XxxService()`，不给函数加参数。要联网的查询得有取数客户端：走上下文（`ctx.wiki_client`），或由调用方传进来。
 
 **`load_game_data(*relative_parts, data_dir=None)`** 的约定：
 
@@ -65,7 +69,8 @@ src/sr_od/services/
 
 ## 3. 写 service 的约定
 
-- **构造函数**：`__init__(self, template_loader: TemplateLoader | None = None, data_dir: Path | None = None)`。材料域和货币战争域没有模板，只有 `data_dir`。构造时不读文件。
+- **构造函数**：`__init__(self, template_loader: TemplateLoader | None = None, data_dir: Path | None = None)`。材料域和货币战争域没有模板，只有 `data_dir`。角色、光锥两个域多一个 `wiki_client`。构造时不读文件。
+- **需要联网的查询方法**，取数客户端由构造函数的 `wiki_client` 传入；没传时调用会报 `ValueError`。
 - **视图一律 `cached_property`**，构建后只读。视图把内部的字典、列表直接交给调用方，不另复制一份，所以调用方不要原地修改。
 - **读文件只经 `load_game_data`**。
 - **service 不持有 `SrContext`**。它和账号实例的配置无关，不在 `reload_instance_config()` 重置的范围内。
@@ -91,13 +96,12 @@ src/sr_od/services/
 |---|---|
 | `light_cones` | 全部光锥，`tuple[LightConeDef, ...]`，顺序和文件一致 |
 | `by_name` | 光锥中文名 → `LightConeDef` |
-| `ascension_data` | 光锥中文名 → 段名 → 材料名 → 数量 |
 
 | 查询方法 | 含义 |
 |---|---|
 | `resolve_light_cone(name)` | 光锥名 → `LightConeDef`。查不到返回 `None` |
-| `get_ascension(cn_name)` | 光锥中文名 → `LightConeAscension`。查不到返回 `None` |
-| `material_totals(cn_name)` | 光锥中文名 → 满晋阶的材料总量。查不到返回空字典 |
+| `get_ascension(cn_name)` | 光锥中文名 → `LightConeAscension`。名单里没有返回 `None`；BWIKI 上没有这一页、或页面里没有带材料的晋阶段时返回 `None` 并打一条告警 |
+| `material_totals(cn_name)` | 满晋阶的材料总量，调 `get_ascension`。名单里没有、BWIKI 上没有这一页或页面里没有晋阶表，都返回空字典 |
 
 | 模板视图 | 含义 |
 |---|---|
@@ -138,12 +142,8 @@ src/sr_od/services/
 
 | 数据视图 | 含义 |
 |---|---|
-| `characters` | 全部角色，`list[Character]`，顺序和文件一致（即实装顺序） |
+| `characters` | 全部角色，`list[Character]`，顺序和文件一致（即实装顺序）。每条含官方词条编号 `wiki_content_id` |
 | `by_id` | 角色英文代号 → `Character` |
-| `ascension_data` | 角色中文名 → 段名 → 材料名 → 数量 |
-| `traces` | 角色数字编号 → 行迹定义（满级），`tuple[CharacterTraceDef, ...]` |
-| `eidolons` | 角色数字编号 → 星魂定义（全部层），`tuple[CharacterEidolonDef, ...]` |
-| `trace_materials` | 角色中文名 → 行迹材料名列表 |
 
 | 查询方法 | 含义 |
 |---|---|
@@ -151,11 +151,11 @@ src/sr_od/services/
 | `is_attack_character(character_id)` | 是不是输出位角色：命途是巡猎、毁灭、智识，或者是名单里的特殊角色 |
 | `is_survival_character(character_id)` | 是不是生存位角色：命途是存护、丰饶 |
 | `is_support_character(character_id)` | 是不是辅助位角色：命途是同谐、虚无 |
-| `get_ascension(cn_name)` | 角色中文名 → 晋阶材料表 `CharacterAscension`。表里没有返回 `None` |
-| `find_ascension(character_cn)` | 和 `get_ascension` 一样，多一层归一化：去掉名字里的分隔符后按前缀匹配，所以带性别后缀的开拓者名字也能查到。表里没有、或者匹配到不止一条，返回 `None` |
-| `find_trace_materials(character_cn)` | 角色中文名 → 行迹材料名列表。归一化的做法同上。表里没有返回 `None` |
-| `resolve_traces(avatar_id)` | 角色数字编号 → 行迹定义。查不到返回空元组 |
-| `resolve_eidolons(avatar_id)` | 角色数字编号 → 星魂定义。查不到返回空元组 |
+| `get_ascension(cn_name)` | 与 `find_ascension` 相同 |
+| `find_ascension(character_cn)` | 角色中文名 → 晋阶材料表 `CharacterAscension`。名单里没有返回 `None`；官方词条的晋阶数据里没有带材料的段时返回 `None` 并打一条告警 |
+| `find_trace_materials(character_cn)` | 角色中文名 → 行迹材料名列表。名单里没有返回 `None`；BWIKI 上没有这一页、或页面里找不到「技能晋阶材料」的表时返回 `None` 并打一条告警 |
+| `resolve_traces(avatar_id)` | 角色数字编号 → 行迹定义（满级），`tuple[CharacterTraceDef, ...]`。编号不在名单返回空元组；词条没做完或解析不了抛 `WikiParseError`，并删掉这条详情的缓存 |
+| `resolve_eidolons(avatar_id)` | 角色数字编号 → 星魂定义（全部层），`tuple[CharacterEidolonDef, ...]`。其余同上 |
 
 | 模板视图 | 含义 |
 |---|---|
@@ -224,17 +224,13 @@ src/sr_od/services/
 | `cluster_by_carry()` | 主 C 名 → 聚类条目 |
 | `early_transition_pool()` | 开局阶段单位名 → 出现频次 |
 
-## 5. 数据文件清单（23 个）
+## 5. 数据文件清单（19 个）
 
 | 文件 | 内容 | 谁维护 |
 |---|---|---|
 | `light_cone/light_cones.json` | 光锥数组，每项有 `id`、`name`、`rarity`、`path_id`、`obtain`、`skill` | 生成器 `build_light_cones.py`。新光锥由生成器从官方 wiki 词条自动追加到数组末尾（做法见 `sr-od-dev-cone-data` skill 第 3 节） |
-| `light_cone/light_cone_ascension.json` | 光锥晋阶材料表 | 生成器 `generate_light_cone_ascension_const.py` |
 | `relic/relic_sets.json` | 遗器套装数组，每项有 `id`、`set_name`、`kind`、`pieces`、`effects`、`obtain` | 人工维护。对账脚本是 `build_relic_authority_table.py` |
-| `character/characters.json` | 角色数组，每项有 `id`、`cn`、`path`、`combat_type`、`level`、`technique_type`、`buff_lasting_seconds`、`avatar_id` | 人工维护 |
-| `character/character_ascension.json` | 角色晋阶材料表 | 生成器 `generate_ascension_const.py` |
-| `character/character_details.json` | 每名角色的行迹和星魂 | 生成器 `gen_character_details.py` |
-| `character/character_trace_materials.json` | 角色行迹材料归属表 | 生成器 `generate_trace_material_const.py` |
+| `character/characters.json` | 角色数组，每项有 `id`、`cn`、`path`、`combat_type`、`level`、`technique_type`、`buff_lasting_seconds`、`avatar_id`、`wiki_content_id` | 人工维护 |
 | `material/dungeon_drops.json` | 一个对象，三个键 `drops`、`extra_sources`、`missions`，对应 4.4 的三个数据视图 | 生成器 `generate_ascension_const.py` |
 | `cw_character/characters.json` | 货币战争角色注册表数组（官方镜像），每项含技能块 | 生成器 `gen_plaza_chars.py` |
 | `cw_character/system_units.json` | 系统单位，对象（键 = 单位名） | 人工维护 |
@@ -254,14 +250,15 @@ src/sr_od/services/
 
 生成器脚本都在各数据维护 skill 的 `scripts/` 目录下。文件路径都在 `assets/game_data/` 下。
 
-- 光锥的两个生成器在 `sr-od-dev-cone-data`。
+- 光锥的一个生成器在 `sr-od-dev-cone-data`。
 - 遗器的对账脚本在 `sr-od-dev-relic-data`。
-- 角色的三个生成器和材料的生成器在 `sr-od-dev-character-data`。
+- 材料的一个生成器在 `sr-od-dev-character-data`。
 - 货币战争的七个生成器（含 `gen_plaza_chars`）在 `sr-od-dev-currency-war`。
 
 游戏版本更新时怎么刷新这些文件，见 [version-update-adaptation](../../../../skills/sr-od-dev-version-update-adaptation/SKILL.md) 和上面几个 skill。
 
 ## 6. 相关文档
 
+- [养成详情查询](wiki_lookup.md)：角色的行迹、星魂、晋阶、行迹材料与光锥晋阶怎么按需取数
 - [养成域](../application/cultivation/README.md)：光锥、遗器识别器怎么用模板视图
 - [mys 数据层](../application/account_profile/mys-data.md)：账号数据里的遗器怎么用遗器 service 反查套装
