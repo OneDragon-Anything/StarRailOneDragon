@@ -14,6 +14,7 @@ from sr_od.application.currency_war.kernel.cw_screen_report.adventure_dialog imp
     report_screen_adventure_dialog_obs,
 )
 from sr_od.application.currency_war.obs.cw_adventure_dialog_obs import (
+    ADVENTURE_DIALOG_OPTIONS_SCREEN,
     ADVENTURE_DIALOG_SCREEN,
     AdventureDialogFrameReading,
     read_adventure_dialog_frame,
@@ -144,3 +145,10 @@ class AdventureDialogObserver(CwScreenObserverBase[AdventureDialogObservation]):
     def extras_of(self, obs: AdventureDialogObservation) -> dict:
         """把这一帧的读数拼成给 agent 看的结果。"""
         return adventure_dialog_extras_of(obs)
+
+
+class AdventureDialogOptionsObserver(AdventureDialogObserver):
+    """茶歇对话选项步(``货币战争-茶歇对话-选项``)的观察器:同一对话屏的选项卡
+    子态独立画面档,读链/回执/extras 全继承对话页观察器,只换挂靠的画面名。"""
+
+    screen_name: str = ADVENTURE_DIALOG_OPTIONS_SCREEN

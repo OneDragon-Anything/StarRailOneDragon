@@ -259,6 +259,14 @@ _PAYLOAD_DOMAINS: dict[str, tuple[str, bool]] = {
 }
 
 
+#: 同屏分档画面的属屏别名:同一视觉画面的互斥子态分档建档(身份锚不同),任一档
+#: 命中都视作「属屏在屏」——不清场(否则选项档帧会把观察刚写进状态的卡选项清掉)。
+#: 键 = _PAYLOAD_DOMAINS 的属屏名,值 = 额外视作在屏的画面名;消费点 = clear_stale_payloads。
+_PAYLOAD_SCREEN_ALIASES: dict[str, tuple[str, ...]] = {
+    '货币战争-茶歇对话': ('货币战争-茶歇对话-选项',),
+}
+
+
 # ---- 画面上下文域常量 ----
 
 #: 干净备战帧画面标识(画面建档 screen_name);也是备战锚定写端 ``observe_node_anchor`` 的 trigger_screen。
@@ -1227,12 +1235,14 @@ def clear_stale_payloads(gs: GameState, screen_name: str | None, *,
                          actor: str) -> None:
     """画面附加域离屏清点:把不属于当前画面的画面附加载荷清成 None——不清的话上一屏留下的旧名单/
     旧坐标会让动作 op 按旧值点卡。screen_name = 当前认出的画面名,None = 没识别出画面(可清的槽
-    全清);_PAYLOAD_DOMAINS 里 route_clearable 为假的槽跳过;已是 None 的槽不写;actor = 清点行来源名。
+    全清);属屏按 _PAYLOAD_SCREEN_ALIASES 视作在屏(同屏分档画面见该表);_PAYLOAD_DOMAINS 里
+    route_clearable 为假的槽跳过;已是 None 的槽不写;actor = 清点行来源名。
     """
     for slot_name, (own_screen, route_clearable) in _PAYLOAD_DOMAINS.items():
         if not route_clearable:
             continue
-        if screen_name is not None and own_screen == screen_name:
+        if screen_name is not None and (own_screen == screen_name
+                or screen_name in _PAYLOAD_SCREEN_ALIASES.get(own_screen, ())):
             continue
         slot = getattr(gs, slot_name)
         if slot.value is None:

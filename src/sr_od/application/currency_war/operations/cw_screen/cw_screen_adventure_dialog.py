@@ -1,6 +1,7 @@
-"""货币战争 茶歇对话 op:幕后茶歇节点点「聊一聊」进入的对话屏(伙伴立卡 + 对话气泡 + 右下箭头,
-公共锚 = 箭头模板;伙伴名随局可变不可作 mark)。完成「对话推进 → 分诊 →(偶发)选项卡两段式」,
-落点随事件而异,交回主循环重判。
+"""货币战争 茶歇对话 op:幕后茶歇节点点「聊一聊」进入的对话屏(伙伴立卡 + 对话气泡;
+伙伴名随局可变不可作 mark)。一个视觉画面两套画面档:对话页(箭头锚,cw_adventure_dialog)
+与选项步(玩家头像∧选项返回锚,cw_adventure_dialog_options,选项卡/卡上确认两态)。
+完成「对话推进 → 分诊 →(偶发)选项卡两段式」,落点随事件而异,交回主循环重判。
 观察 node 调底层函数 observe_adventure_dialog_screen 一次(analyze_screen 入口同调,识别单一源);
 对话推进 = 点箭头 + until_not 箭头消失(点空白无效,玩家卡明示只点箭头),有界 DIALOG_MAX。
 分诊:回备战/见茶歇标题 = 完成、交回主循环;选项卡 = 两段式(决策复用 pick_option_idx,
@@ -24,6 +25,9 @@ from sr_od.application.currency_war.obs.cw_adventure_dialog_obs import (
     read_card_confirm_point,
 )
 from sr_od.application.currency_war.obs.cw_adventure_dialog_obs import (
+    ADVENTURE_DIALOG_OPTIONS_SCREEN as _OPTIONS_SCREEN,
+)
+from sr_od.application.currency_war.obs.cw_adventure_dialog_obs import (
     ADVENTURE_DIALOG_SCREEN as _SCREEN,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
@@ -45,15 +49,16 @@ if TYPE_CHECKING:
 #: 分诊出口识别锚:茶歇标题(回备战出口走框架画面判定,不另认区域)。
 A_TEA_TITLE: str = '标识-茶歇标题'
 
-#: 状态词(分诊 → 推进/两段式的路由键;两处消费逐字同源,常量化防漂移)。
+#: 状态词(观察/分诊 → 推进/两段式的路由键;两处消费逐字同源,常量化防漂移)。
+STATUS_OPTIONS_ENTRY: str = '选项页入口,交分诊'
 STATUS_ADVANCE: str = '箭头复现,回对话推进'
 STATUS_CARD: str = '对话选项卡在场,进两段式'
 
 
 class CwScreenAdventureDialog(CwOperation):
     """茶歇对话:点箭头推进对话 → 分诊 → 对话选项卡两段式(若在)→ 交回主循环。
-    起点:货币战争-茶歇对话(对话页);终点:对话完成(落点随事件而异,
-    交回主循环重判)。
+    起点:货币战争-茶歇对话(对话页)/货币战争-茶歇对话-选项(选项页,双入口按锚分流);
+    终点:对话完成(落点随事件而异,交回主循环重判)。
 
     :param ctx: 框架上下文(MCP 反射协议字段)。
     """
@@ -79,14 +84,18 @@ class CwScreenAdventureDialog(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """入口门(箭头模板)+ 调底层函数一次(读伙伴名、写状态容器)→ 对话推进。
-        门 miss = round_fail 交回主循环重判(选项卡页无箭头不命中本档,主循环身份分发不进本 op)。"""
+        """入口门(对话页箭头锚 ∨ 选项步档框架画面判定)+ 调底层函数一次(读伙伴名/选项卡,写状态容器)
+        → 按锚分流:箭头在场 = 对话页交推进;选项档锚全中 = 选项页交分诊(分诊的卡出口接两段式)。
+        门 miss = round_fail 交回主循环重判。"""
         screen = self.last_screenshot
-        if not self.round_by_find_area(
+        if self.round_by_find_area(
                 screen, _SCREEN, A_ARROW).is_success:
-            return self.round_fail('非茶歇对话屏(箭头锚未命中)')
-        observe_adventure_dialog_screen(self.ctx, screen, session=self._session())
-        return self.round_success('对话页入口,交对话推进', wait=0)
+            observe_adventure_dialog_screen(self.ctx, screen, session=self._session())
+            return self.round_success('对话页入口,交对话推进', wait=0)
+        if self.at_screen(screen, _OPTIONS_SCREEN):
+            observe_adventure_dialog_screen(self.ctx, screen, session=self._session())
+            return self.round_success(STATUS_OPTIONS_ENTRY, wait=0)
+        return self.round_fail('非茶歇对话屏(箭头/选项档锚均未命中)')
 
     @node_from(from_name='观察')
     @node_from(from_name='分诊', status=STATUS_ADVANCE)
@@ -107,10 +116,11 @@ class CwScreenAdventureDialog(CwOperation):
             return self.round_success('箭头已消失(对话尽),交分诊', wait=0.5)
         return rr
 
+    @node_from(from_name='观察', status=STATUS_OPTIONS_ENTRY)
     @node_from(from_name='对话推进')
     @operation_node(name='分诊', node_max_retry_times=10)
     def triage(self) -> OperationRoundResult:
-        """箭头 miss 后四出口 + 全 miss 过渡帧自愈(round_wait 重跑,连续超限 = 失败治理出口):
+        """推进尽/选项页入口共用分诊:四出口 + 全 miss 过渡帧自愈(round_wait 重跑,连续超限 = 失败治理出口):
         回备战家族画面 = 对话完成;茶歇标题 = 交回主循环(op 内不跳转);选项卡 = 两段式;箭头复现 = 回推进。
         只建两条精确 status 边——对话完成/茶歇出口是带自定义 status 的 SUCCESS,建兜底自环边会让它回本节点无限循环。"""
         screen = self.last_screenshot

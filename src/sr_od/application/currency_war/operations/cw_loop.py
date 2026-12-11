@@ -931,9 +931,11 @@ class CwLoop(CwOperation):
                 CwScreenTeaBreakReward(self.ctx), journal_name='茶歇奖励',
                 frame_tag='flow_tea_break_reward', wait=2)
 
-        if name == '货币战争-茶歇对话':
-            # 茶歇对话(幕后茶歇节点里「聊一聊」那一支:推进循环 + 选项卡两段式),
-            # 对话完成触发茶歇后由主循环分发自然衔接,派茶歇页 op。
+        if name in ('货币战争-茶歇对话', '货币战争-茶歇对话-选项'):
+            # 茶歇对话(幕后茶歇节点里「聊一聊」那一支:推进循环 + 选项卡两段式)。
+            # 两名一处理器:选项步是同一对话屏的选项卡子态独立画面档(身份锚与
+            # 对话页箭头互斥),op 入口认双锚分流入推进/两段式;对话完成触发
+            # 茶歇后由主循环分发自然衔接,派茶歇页 op。
             return self._dispatch_screen_op(
                 CwScreenAdventureDialog(self.ctx), journal_name='茶歇对话',
                 frame_tag='flow_adventure_dialog', wait=2)

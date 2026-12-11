@@ -22,6 +22,10 @@ if TYPE_CHECKING:
 
 #: 茶歇对话画面名(assets/game_data/screen_info/cw_adventure_dialog.yml)。
 ADVENTURE_DIALOG_SCREEN: str = '货币战争-茶歇对话'
+#: 茶歇对话选项步画面名(assets/game_data/screen_info/cw_adventure_dialog_options.yml):
+#: 同一对话屏的选项卡子态独立画面档(身份锚 = 玩家头像∧选项返回,与对话页箭头互斥);
+#: 读带与读法共用本模块(布局同一画面,读区 rect 挂对话页档,跨两档有效)。
+ADVENTURE_DIALOG_OPTIONS_SCREEN: str = '货币战争-茶歇对话-选项'
 #: 对话页右下角的箭头模板(画面的识别标志;在不在 = 两个子态的分界;点它推进对话)。
 A_ARROW: str = '标识-对话箭头'
 #: 伙伴卡的名牌读带(名字在立绘下方)。
