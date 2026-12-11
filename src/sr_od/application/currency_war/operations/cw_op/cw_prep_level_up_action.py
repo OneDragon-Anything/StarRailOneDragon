@@ -1,4 +1,6 @@
-"""买经验动作 op(CwActionLevelUpOp):动作参数携带授权批击数(clicks),单次执行内连点该击数,缺省 clicks=1。非终结。"""
+"""买经验动作 op(CwActionLevelUpOp):动作参数携带授权批击数(clicks),单次执行内连点该击数,缺省 clicks=1。非终结。
+点之前先查金币,不满足不点击:对局状态里的金币不够这一批的总价(单价 × 击数),构造 op 时抛 ``ValueError``;金币读数没读到,入口带原因失败。血本位局购经验花血非花金,不查金币。
+"""
 from __future__ import annotations
 
 import time
@@ -22,6 +24,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     game_state_from_ctx,
     level_of,
 )
+from sr_od.application.currency_war.kernel.cw_investments import blood_xp_mode
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SCREEN_NAME,
     area_center,
@@ -53,6 +56,15 @@ _LEVEL_UP_CLICK_GAP_S: float = 0.4
 #: 升级那一击之后要多等的秒数:升级动画期间按钮不响应,比两击之间的常规等待长。
 _LEVEL_UP_ANIM_WAIT_S: float = 1.5
 
+#: 买经验要对局状态里的金币做检查,金币读数没读到时的失败文案。
+_GOLD_UNREAD_FAIL: str = '金币读数没读到:先 analyze_screen 读一次当前画面再调'
+
+
+def _gold_gate_applies(gs: GameState) -> bool:
+    """这道金闸管不管这一帧:血本位局购经验花血非花金(奋斗协议等购经验耗血策略在场),
+    金闸不适用;金本位局 True。判定源 = blood_xp_mode(与策略侧经验批支付门同一来源)。"""
+    return blood_xp_mode(gs) is None
+
 
 def _level_up_clicks(gs: GameState, clicks: int) -> set[int]:
     """算出本批第几击(1 基)会让等级变化;等级或经验没读到时按不会升级处理。"""
@@ -71,8 +83,9 @@ def _level_up_clicks(gs: GameState, clicks: int) -> set[int]:
     return out
 
 
-def _reject_caller_fixable(action: CwActionLevelUpParam) -> None:
-    """调用方可纠正的拒绝,构造 op 时抛 ValueError。"""
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionLevelUpParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;血帧不查金币,金币读数没读到时留给入口。"""
     clicks = int(action.clicks)
     if clicks < 1:
         raise ValueError(
@@ -80,6 +93,20 @@ def _reject_caller_fixable(action: CwActionLevelUpParam) -> None:
     if action.cost is not None and int(action.cost) < 0:
         raise ValueError(
             f'CwActionLevelUpParam cost={action.cost} 不合法(单击价不能为负)')
+    gs = game_state_from_ctx(ctx)
+    if gs is None or not _gold_gate_applies(gs):
+        return
+    gold = gs.gold.value
+    if gold is None:
+        return
+    # 单价与上报扣金同一口径:传了 cost 照传的(上报按 cost × clicks 直写),没传取对局状态现算价。
+    unit = int(action.cost) if action.cost is not None else xp_click_cost(gs)
+    total = unit * clicks
+    if gold < total:
+        raise ValueError(
+            f'[cw][levelup] 金币 {gold} 不足以支付买经验总价 {total}'
+            f'(单价 {unit} × {clicks} 击):先卖牌凑金币,或换一个动作'
+            '(单价按最近一次读屏的结果算,重新读屏再调)')
 
 
 class CwActionLevelUpOp(CwOperation):
@@ -92,7 +119,9 @@ class CwActionLevelUpOp(CwOperation):
 
     :param param: ``CwActionLevelUpParam``,可传字典 ``{'clicks': 4}``;``clicks`` = 连点击数,
         至少 1(小于 1 报错、零点击),缺省 1;``cost``(可省)= 单击花的金币,0 或正整数
-        (负数报错、零点击),不传时取对局状态里现算的单击价;``auth_basis``(可省)只进记录。"""
+        (负数报错、零点击),不传时取对局状态里现算的单击价;对局状态里的金币不够这一批的
+        总价(单价 × 击数)时本 op 报错、零点击(血本位局购经验花血非花金,不查金币),
+        金币读数没读到时带原因失败、零点击;``auth_basis``(可省)只进记录。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
     terminal = False
@@ -100,7 +129,7 @@ class CwActionLevelUpOp(CwOperation):
 
     def __init__(self, ctx: SrContext, param: CwActionLevelUpParam,
                  env: PrepExecEnv | ShopExecEnv | None = None):
-        _reject_caller_fixable(param)
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionLevelUpOp',
                              need_check_game_win=False)
         self.param = param
@@ -112,6 +141,11 @@ class CwActionLevelUpOp(CwOperation):
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return self.round_fail('没有对局上下文:先调 CwMatchContextBegin', wait=0)
+        if _gold_gate_applies(gs) and gs.gold.value is None:
+            # 买经验要花金币(血本位帧花血,金闸不适用),金币读数没就绪;排在画面档守卫前,
+            # 读数没读到的帧先报「没读到」,不会先撞上断言。
+            log.error('[cw][levelup] 金币读数未就绪(gold=None)')
+            return self.round_fail(_GOLD_UNREAD_FAIL, wait=0)
         action: CwActionLevelUpParam = self.param
         env = self.env
         host = env.op if env is not None else self
