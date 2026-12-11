@@ -131,7 +131,7 @@ class Character:
         """秘技类型"""
         self.buff_lasting_seconds: float = buff_lasting_seconds  # BUFF持续时间
         self.avatar_id: int = avatar_id
-        """游戏内部角色数字 id（米游社官方 wiki 详情 `base.userInfo.avatarId`；录入时人工从词条抄录）"""
+        """游戏内部角色数字 id（米游社官方 wiki 详情 `data.content.rpg_new_tmp_content.base.userInfo.avatarId`；录入时人工从词条抄录）"""
         self.wiki_content_id: int = wiki_content_id
         """官方 wiki 词条编号;0 = 没登记"""
 

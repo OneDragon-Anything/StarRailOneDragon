@@ -1,8 +1,8 @@
 """养成查询的匹配与装配：角色与光锥两个查询的实现，供收敛层 ``SrBackendContext`` 调用。
 
 先例是 ``screen_match.py``：收敛层不装下查询的匹配这类事，也不导入 MCP 适配器目录，
-实现放 backend 下的独立模块。服务的来源由调用方传入（ctx 上惰性构造的实例），
-索引每次调用现建（名单 99 条）。
+实现放 backend 下的独立模块。服务的来源由调用方传入（ctx 上惰性构造的实例）；
+角色的英文代号索引用服务上建好复用的那一份，中文名索引每次调用现建，光锥查询不建索引。
 """
 
 from sr_od.application.currency_war.knowledge.cw_char_base_skills import (
