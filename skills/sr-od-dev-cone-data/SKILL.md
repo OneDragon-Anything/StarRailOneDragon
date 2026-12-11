@@ -14,13 +14,13 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 **没做完这 6 步不算完成。**
 
 1. ☐ 拉国内 wiki 光锥频道清单+详情（`scripts/fetch_sr_wiki_cone_list.py`）——判据：把缓存 `cone_details_cn.json` 里的词条标题和数据文件 `light_cones.json` 里的 `name` 对一遍。wiki 有、数据文件没有的，应该是这个版本的新光锥。数据文件有、wiki 没有的，是这一步没拉到它，原因看这一步输出的失败清单
-2. ☐ 拉国际服英文名并中英互连（`scripts/fetch_hoyowiki_cone_en_names.py`，可能需代理环境变量）——判据：zh 有 en 无的条目逐条确认为未建页，而非接口失败
+2. ☐ 拉国际服英文名并中英互连（`scripts/fetch_hoyowiki_cone_en_names.py`，可能需代理环境变量）——判据：zh 有 en 无的条目逐条确认为未建页，而非接口失败。「逐条确认」的动作：看脚本输出里的「zh 有 en 无(n): [...]」一行（脚本走到这一行，说明两个接口都拉取成功；接口失败会直接报错中断，不会有这一行），清单里是归一化前的原始中文名，逐条到 HoYoWiki 光锥菜单里搜一遍，确认确实没有词条页。用缓存离线核对时，wiki 词条标题要先按脚本 `normalize_cn` 的同一套规则归一化（间隔号统一成「·」、去掉空白、转小写；完整规则见脚本），才能和英文名缓存的键比——直接拿原始标题比，间隔号写法不同（如「•」和「·」）的条目会被误判成 zh 有 en 无
 3. ☐ 生成一份数据文件——光锥列表用 `scripts/build_light_cones.py`（直读两个缓存，产出 `assets/game_data/light_cone/light_cones.json`，无中间产物落盘）。wiki 新收录的光锥，列表生成器会自己加在数组末尾，不用手工往数据文件里加。判据：列表生成器的输出里有「已生成」；输出里「新增词条（wiki 取文）」列出的光锥，和数据文件 diff 里新增的条目对得上，逐条过目；文本漂移报告里列的光锥逐条核对（怎么核对见 §3）；`LightConeService().resolve_light_cone('<新光锥名>')` 命中
 4. ☐ 新增光锥时补图标归档与实机验证——获取途径见 §4；账号没有新光锥则在提交信息注明「图标/实机待验证」。判据：重跑列表生成器，输出里没有「图标模板缺失」这一行，或者这一行里没有新光锥的名字
-5. ☐ 改测试文件 + 分仓提交 + 重启 MCP server——判据：`sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` 通过；重启后 MCP `cone_lookup` 传新光锥名和 `with_ascension=true`（要联网），`ascension` 不为空，算过。`ascension` 为空、服务日志里有「BWIKI 上没有「…」这个页面」或「找不到晋阶材料表」的告警，说明 BWIKI 上还没有这把光锥的页面或晋阶表：在提交信息里登记「BWIKI 晋阶表待补」，不挡适配。报的是别的错（取不到 BWIKI 的数据、BWIKI 的页面对不上）：先看网络和服务日志，查不出原因再报给维护者。新增光锥后，这个测试文件里的光锥总数要改成新的条数（做法见 §3）
+5. ☐ 改测试文件 + 分仓提交 + 重启 MCP server（重启办法见项目根 `AGENTS.md` 第 6 节）——判据：`sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` 通过；重启后 MCP `cone_lookup` 传新光锥名和 `with_ascension=true`（要联网），`ascension` 不为空，算过。`ascension` 为空、服务日志里有「BWIKI 上没有「…」这个页面」或「找不到晋阶材料表」的告警，说明 BWIKI 上还没有这把光锥的页面或晋阶表：在提交信息里登记「BWIKI 晋阶表待补」，不挡适配。报的是别的错（取不到 BWIKI 的数据、BWIKI 的页面对不上）：先看网络和服务日志，查不出原因再报给维护者。新增光锥后，这个测试文件里的光锥总数要改成新的条数（做法见 §3）
 6. ☐ 回头核对——判据：第 1 步对出来的每一把新光锥都在数据文件里；第 3 步输出里报的新增光锥和数据文件的 diff 一致；测试通过；MCP `cone_lookup` 能查到新光锥；该提交的都提交了
 
-光锥数据在 `assets/game_data/light_cone/` 下，由光锥 service 读取（`src/sr_od/services/light_cone/light_cone_service.py` 的 `LightConeService`）。本文验证判据里的 `LightConeService()` 是这个类，在项目根目录用 `uv run python -c` 导入后调用；service 的通用约定见 `docs/develop/sr_od/services/README.md`。
+光锥数据在 `assets/game_data/light_cone/` 下，由光锥 service 读取（`src/sr_od/services/light_cone/light_cone_service.py` 的 `LightConeService`）。本文验证判据里的 `LightConeService()` 是这个类，在项目根目录用 `uv run python -c` 导入后调用，例如：`uv run python -c "from sr_od.services.light_cone.light_cone_service import LightConeService; print(LightConeService().resolve_light_cone('<新光锥名>'))"`；service 的通用约定见 `docs/develop/sr_od/services/README.md`。
 
 ## 2. 拉取全量光锥列表（存拉取缓存）
 
@@ -46,7 +46,7 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 - 生成器输出开头两行是条数统计（wiki 词条数、英文名缓存条数、数据文件现有条数、合并后的条数），不用处理。
 - 条目顺序：生成器按数据文件里现有的顺序写回条目，新光锥接在数组末尾。一次进来多把时，按 wiki 词条编号从小到大排。
 - 新光锥怎么进来：wiki 收录了、数据文件里还没有的光锥，生成器自己加进去。获取途径和特效文本取自 wiki 词条；获取途径允许为空（wiki 词条没写「实装版本」时就是空的）。`id` 按附录 A 的规则填。星级取 wiki 词条星级栏里的数字（3、4、5）。命途是 wiki 词条的中文命途在对照表 `CAREER_TO_PATH` 里对应的英文代号。
-- 某把光锥的 `id` 是空串时（新光锥的国际服还没建页；或者已有光锥在 wiki 上改了名字，英文名缓存还没跟上）：把它的中文名加进测试文件 `sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` 的 `PENDING_INTL_SYNC`（一个装中文名的集合，照现有条目的样子加一个），否则那条测试会红。新增了光锥的话，同时把测试文件里的光锥总数改成新的条数：两处断言 `assert len(light_cones) == 171` 和它下一行的 `assert len(set(names)) == 171` 都要改，说明文字里写着「171 把」的两处也一起改掉。国际服建页（或者那边的名字也改过来）、重新拉取英文名缓存后重跑生成器，`id` 自动填上，再把名字从 `PENDING_INTL_SYNC` 里删掉。
+- 某把光锥的 `id` 是空串时（新光锥的国际服还没建页；或者已有光锥在 wiki 上改了名字，英文名缓存还没跟上）：把它的中文名加进测试文件 `sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` 的 `PENDING_INTL_SYNC`（一个装中文名的集合，照现有条目的样子加一个），否则那条测试会红。新增了光锥的话，同时把测试文件里的光锥总数改成新的条数：两处断言 `assert len(light_cones) == 171` 和 `assert len(set(names)) == 171` 都要改，说明文字里写着「171 把」的两处也一起改掉。国际服建页（或者那边的名字也改过来）、重新拉取英文名缓存后重跑生成器，`id` 自动填上，再把名字从 `PENDING_INTL_SYNC` 里删掉。
 - 文本漂移报告怎么核对：报告里列的是 wiki 词条和数据文件文字内容不一样的光锥。只差空格的不列，生成器只报有几处，不用管。报告的格式：一把光锥一行名字，下面每行是一种差异。每行开头是字段名，也就是数据文件里的键名（`obtain` 是获取途径，`skill` 是特效文本）。后面印着「数据文件「…」 wiki「…」」两边的片段，不同的地方在中间，前后各带几个字。一种差异在这段文字里出现多次时，行尾注明共几处，只列一次。照着片段判断哪一边是坏的（特效数字中间多出符号、缺一段）。wiki 词条坏了，数据文件不用动，想清掉这条漂移就去 wiki 上把词条改对。数据文件里的坏了，或者 wiki 词条改了错字、补全了内容，按下一条改数据文件。两边都坏了的，先找第三个来源核对原文（游戏里的光锥详情），再改数据文件。
 - 已有光锥的获取途径或特效文本写错了怎么改：直接改数据文件里这把光锥的这个字段（键名 `obtain`、`skill`）。这两段文字生成器每次都原样沿用数据文件里的值，不走别的来源，所以改文件就是修正它们的办法，这两段文字不受「不手改」约束。改完重跑生成器，改动会保留。wiki 词条和改后的文字内容不一样时，这把光锥会留在文本漂移报告里；wiki 词条也写错了的话，到 wiki 上改成一样的，下次运行就不报了。攻略 skill `sr-od-game-coach` 里还有一份人工维护的光锥速查表（`references/mechanics/light-cones.md`），同样的文字错误要在那里一起改。
 - wiki 新词条生成器没有加进数据文件的，分两种：

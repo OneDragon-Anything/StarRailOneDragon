@@ -21,7 +21,7 @@ GET https://act-api-takumi-static.mihoyo.com/common/blackboard/sr_wiki/v1/conten
 关键字段位置:
 - `data.content.id` → 词条编号(即请求参数里的 `content_id`),拿来核对取到的是不是请求的那一条
 - `data.content.rpg_new_tmp_content.base.userInfo` → **`avatarId`(游戏内数字 ID)**、`name`、`baseType`(命途类名,大小写混杂)、`elementId`(已小写)、`rarity`
-- `rpg_new_tmp_content.modules` → 行迹在「角色行迹」模块(模块名可能带「前瞻」后缀)的 `trace_graph` 组件,`points[]`,`tag=='秘技'` 的点含秘技名称+描述+subTag(削韧/强化/妨害等战斗标签);每个角色多技能,按 tag 找,别按位置
+- `rpg_new_tmp_content.modules` → 行迹在「角色行迹」模块(模块名可能带「前瞻」后缀)的 `trace_graph` 组件,`points[]` 每个点有 `name`、`tag`、`subList[]`(另有 `icon`、`tableData`),点本身没有描述字段;`tag=='秘技'` 的点就是秘技,描述在它的 `subList[]` 里,每项有 `subDesc`(HTML 写的描述)、`subTag`(削韧/强化/妨害等战斗标签)、`subTitle`;每个角色多技能,按 tag 找,别按位置
 - 星魂在 modules 里「角色星魂」模块的 `character_rich` 组件,`data` 是 JSON 字符串,里面 `richText` 是 HTML 表格
 - 晋阶在 modules 里「角色晋阶」模块的 `role_ascension` 组件(晋阶数值表与养成材料),`data` 是 JSON 字符串,`list[]` 每项的 `tabName` 与 `materials[]`
 
