@@ -7,7 +7,7 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 
 > 分工：wiki 接口调用细节（域名/参数/字段位置）→ `sr-od-official-api`；遗器套装数据 → `sr-od-dev-relic-data`。本文只管流程编排与项目侧 id 定义；光锥图标的获取与归档见 §4。
 
-本文用到三个 wiki，各管一件事。米游社的国内官方 wiki 提供中文名、星级、命途、获取途径和特效文本。国际服官方 wiki（HoYoWiki）提供英文名，用来定光锥 id。BWIKI 是第三方 wiki，只用来做晋阶材料表。
+本文用到三个 wiki，各管一件事。米游社的国内官方 wiki 提供中文名、星级、命途、获取途径和特效文本。国际服官方 wiki（HoYoWiki）提供英文名，用来定光锥 id。BWIKI 是第三方 wiki，只用来取光锥的晋阶材料；这份材料不进数据文件，查询工具用到时才取。
 
 ## 1. 总流程（必做 checklist）
 
@@ -15,9 +15,9 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 
 1. ☐ 拉国内 wiki 光锥频道清单+详情（`scripts/fetch_sr_wiki_cone_list.py`）——判据：把缓存 `cone_details_cn.json` 里的词条标题和数据文件 `light_cones.json` 里的 `name` 对一遍。wiki 有、数据文件没有的，应该是这个版本的新光锥。数据文件有、wiki 没有的，是这一步没拉到它，原因看这一步输出的失败清单
 2. ☐ 拉国际服英文名并中英互连（`scripts/fetch_hoyowiki_cone_en_names.py`，可能需代理环境变量）——判据：zh 有 en 无的条目逐条确认为未建页，而非接口失败
-3. ☐ 生成两份数据文件——光锥列表用 `scripts/build_light_cones.py`（直读两个缓存，产出 `assets/game_data/light_cone/light_cones.json`，无中间产物落盘）；晋阶材料表用 `scripts/generate_light_cone_ascension_const.py`。wiki 新收录的光锥，列表生成器会自己加在数组末尾，不用手工往数据文件里加。判据：列表生成器的输出里有「已生成」；输出里「新增词条（wiki 取文）」列出的光锥，和数据文件 diff 里新增的条目对得上，逐条过目；文本漂移报告里列的光锥逐条核对（怎么核对见 §3）；`LightConeService().resolve_light_cone('<新光锥名>')` 命中；`LightConeService().get_ascension('<新光锥名>')` 有结果
+3. ☐ 生成一份数据文件——光锥列表用 `scripts/build_light_cones.py`（直读两个缓存，产出 `assets/game_data/light_cone/light_cones.json`，无中间产物落盘）。wiki 新收录的光锥，列表生成器会自己加在数组末尾，不用手工往数据文件里加。判据：列表生成器的输出里有「已生成」；输出里「新增词条（wiki 取文）」列出的光锥，和数据文件 diff 里新增的条目对得上，逐条过目；文本漂移报告里列的光锥逐条核对（怎么核对见 §3）；`LightConeService().resolve_light_cone('<新光锥名>')` 命中
 4. ☐ 新增光锥时补图标归档与实机验证——获取途径见 §4；账号没有新光锥则在提交信息注明「图标/实机待验证」。判据：重跑列表生成器，输出里没有「图标模板缺失」这一行，或者这一行里没有新光锥的名字
-5. ☐ 改测试文件 + 分仓提交 + 重启 MCP server——判据：`sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` 通过；重启后 MCP `cone_lookup` 能查到新光锥。新增光锥后，这个测试文件里的光锥总数要改成新的条数（做法见 §3）
+5. ☐ 改测试文件 + 分仓提交 + 重启 MCP server——判据：`sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` 通过；重启后 MCP `cone_lookup` 传新光锥名和 `with_ascension=true`（要联网），`ascension` 不为空，算过。`ascension` 为空、服务日志里有「BWIKI 上没有「…」这个页面」或「找不到晋阶材料表」的告警，说明 BWIKI 上还没有这把光锥的页面或晋阶表：在提交信息里登记「BWIKI 晋阶表待补」，不挡适配。报的是别的错（取不到 BWIKI 的数据、BWIKI 的页面对不上）：先看网络和服务日志，查不出原因再报给维护者。新增光锥后，这个测试文件里的光锥总数要改成新的条数（做法见 §3）
 6. ☐ 回头核对——判据：第 1 步对出来的每一把新光锥都在数据文件里；第 3 步输出里报的新增光锥和数据文件的 diff 一致；测试通过；MCP `cone_lookup` 能查到新光锥；该提交的都提交了
 
 光锥数据在 `assets/game_data/light_cone/` 下，由光锥 service 读取（`src/sr_od/services/light_cone/light_cone_service.py` 的 `LightConeService`）。本文验证判据里的 `LightConeService()` 是这个类，在项目根目录用 `uv run python -c` 导入后调用；service 的通用约定见 `docs/develop/sr_od/services/README.md`。
@@ -40,7 +40,6 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
 | 数据文件 | 方式 | 操作 | 验证判据 |
 |---|---|---|---|
 | `assets/game_data/light_cone/light_cones.json` | 脚本生成 | `uv run python skills/sr-od-dev-cone-data/scripts/build_light_cones.py`（读两个 wiki 缓存和数据文件里已有光锥的文字，直接写出数据文件） | `LightConeService().resolve_light_cone('<新光锥名>')` 命中且 id/星级/命途正确；文件仍是合法的 JSON |
-| `assets/game_data/light_cone/light_cone_ascension.json` | 脚本生成 | `uv run python skills/sr-od-dev-cone-data/scripts/generate_light_cone_ascension_const.py`（BWIKI 逐光锥页逐页抓取，约几分钟） | 内置锚点校验与解析数下限，不符即拒绝生成；生成后过目 diff |
 | `sr-od-test/test/sr_od/services/light_cone/test_light_cone_service.py` | 手动 | 总数、空 id 白名单（`PENDING_INTL_SYNC`）、基准值（含 id 基准）随版本同步改。测试仓 `sr-od-test/` 是另一个 git 仓库，这个文件在它里面单独提交 | 相关测试全量通过 |
 
 - 数据文件里只有数据，来源与口径的说明写在生成器脚本的文件头。生成器产出的文件不手改：`id`、星级、命途每次生成都从 wiki 词条和英文名缓存重新填，直接改数据文件，下次生成时会被改回去。这几样写错了要改的是来源（wiki 词条、国际服英文名），重新拉取后再生成。例外是已有光锥的获取途径和特效文本，见下面「写错了怎么改」。生成后人工审阅 diff，数据文件 diff 里新增的词条逐条过目。
@@ -56,10 +55,10 @@ description: 维护崩坏:星穹铁道「光锥数据」全流程的单一入口
     1. 原因写着「未知命途」。先看引号里印出的命途名。它是游戏真的新出的命途，才做下面三件事。它是已有命途写错了（多了字、有错字），那是 wiki 词条坏了，去 wiki 上把词条改对，不要动对照表。
        - 角色数据里还没有这个命途的常量时，先按 `sr-od-dev-character-data` 的做法在 `character_def.py` 里加常量。代号在那里定一次：按官方英文命途名定，写成小写，现有九个都是这样（The Hunt 写作 `hunt`）。
        - 在列表生成器的对照表 `CAREER_TO_PATH` 里加一行，值填角色数据里这个命途的代号（`character_def.py` 里 `CHARACTER_PATH_` 开头那一行，`id=` 后面的值）。光锥这边只填角色数据里定好的代号。
-       - 测试文件里写死的命途集合 `valid_paths`，和查询工具 `src/sr_od/backend/mcp/light_cone_tools.py` 里的 `_PATH_ID_CN` 表，都加上这个代号（后者还要写上中文命途名）。
+       - 测试文件里写死的命途集合 `valid_paths`，和 `src/sr_od/backend/data_lookup.py` 里的 `_PATH_ID_CN` 表，都加上这个代号（后者还要写上中文命途名）。
     2. 原因写着「wiki 详情缺失」。数据文件里已有的光锥，wiki 拉取缓存里找不到它。回到第 1 步重新拉取，看失败清单里有没有它。wiki 上这个词条确实改了名字的，把数据文件里这把光锥的 `name` 改成新名字再重跑。`id` 是按名字去英文名缓存里取的：国际服那边的名字也改过来、重新拉取英文名缓存（第 2 步）之前，这把光锥的 `id` 是空串，生成器会打印一行提示。这段时间卡面模板按 `id` 找不到这把光锥，测试白名单按上面「`id` 是空串时」那条处理。
     3. 别的原因（比如「id 重复」）。按印出的原因核对 wiki 词条和英文名缓存。
-- 养成材料的晋阶表源 = BWIKI（官方 wiki 无结构化突破数据），版本更新后同样重跑刷新。
+- 光锥晋阶材料的来源是 BWIKI（官方 wiki 没有结构化的突破数据）。它不进数据文件，`cone_lookup` 传 `with_ascension=true` 时用到才取，版本更新后不用重跑。
 - 实机验证：账号抽到新光锥后，在装备替换列表/详情页识别验证（识别手法归装备域）；未抽取则提交信息注明。
 
 ## 4. 图标获取与归档

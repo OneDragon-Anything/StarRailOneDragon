@@ -2,7 +2,7 @@
 
 ## 1. 定位
 
-维护项目「光锥数据」的版本刷新全流程，以及项目内光锥 id 的定义。光锥数据在 `assets/game_data/light_cone/` 下，共两份数据文件，由光锥 service `LightConeService` 读取。
+维护项目「光锥数据」的版本刷新全流程，以及项目内光锥 id 的定义。光锥数据在 `assets/game_data/light_cone/` 下，共一份（光锥名单），由光锥 service `LightConeService` 读取；晋阶材料不进仓库，查询时用到才取。
 
 流程的结构参照 `sr-od-dev-character-data`，也是「拉列表 → 更新数据文件 → 图片归档」三段，`SKILL.md` 里展开成六步清单。和角色数据不同的地方：光锥没有行迹和星魂，多一件事要定义光锥的 id。
 
@@ -18,11 +18,11 @@
 - `scripts/fetch_sr_wiki_cone_list.py`：抓国内官方 wiki 的光锥清单，和每个词条的详情。
 - `scripts/fetch_hoyowiki_cone_en_names.py`：抓国际服官方英文名，按词条编号把中英文名对上。
 - `scripts/build_light_cones.py`：直接产出数据文件 `assets/game_data/light_cone/light_cones.json`。它读两份拉取缓存和现有的数据文件，在内存里合并后直接写数据文件，不存中间表。
-- 项目侧配套：光锥 service `src/sr_od/services/light_cone/light_cone_service.py`，读两份数据文件。识别光锥卡面用的模板库在 `assets/template/light_cone_icon/<id>/raw.webp`，目录名就是光锥 id；遍历这套模板只经 `LightConeService.card_faces` 一处。
+- 项目侧配套：光锥 service `src/sr_od/services/light_cone/light_cone_service.py`，读一份。识别光锥卡面用的模板库在 `assets/template/light_cone_icon/<id>/raw.webp`，目录名就是光锥 id；遍历这套模板只经 `LightConeService.card_faces` 一处。
 
 ## 4. 关键设计动机
 
-- **数据放数据文件、不写在源码里**：光锥数据随游戏版本变，不是代码。放在 `assets/game_data/light_cone/` 下由光锥 service 读取，源码只留逻辑；项目级的约定见 `docs/develop/sr_od/services/README.md`。生成器 `generate_light_cone_ascension_const.py` 的文件名里仍带 `_const`，是沿用旧名，不代表产物还是源码。
+- **数据放数据文件、不写在源码里**：光锥数据随游戏版本变，不是代码。放在 `assets/game_data/light_cone/` 下由光锥 service 读取，源码只留逻辑；项目级的约定见 `docs/develop/sr_od/services/README.md`。
 - **光锥有独立的 id**：id 是官方英文名归一化以后的英文代号。有了 id，装备这一块可以按 id 找光锥，不再只靠中文名。id 和名称都登记在数据文件里，按名称找光锥的使用方不受影响。id 的写法和角色的一样，两边各管各的。
 - **已有光锥的文字不跟着 wiki 变，只报告差异（和常见做法不同）**：常见的做法是来源改了，产物跟着重新生成。这里已有光锥的获取途径和特效文本每次生成都沿用数据文件里的值，wiki 只提供新光锥的文字，两边的差异只报告、不覆盖。原因：wiki 词条会被编辑改坏（梯度数字粘在一起、混进乱码，都遇到过）。这样人工审阅从「逐字校对全量」缩小为「看漂移报告」。只差空格的差异是 wiki 词条的排版变了，不算漂移，只计数。发现数据文件里的文字写错了，直接改数据文件里那一条。
 - **新词条自动追加**：wiki 有、数据文件里没有的光锥，生成器自动接在数组末尾（按词条编号从小到大），获取途径和特效文本取自 wiki。不采用「先手工在数据文件里加一项，再跑生成器」：新光锥进数据文件只需要 wiki 词条这一个来源，手工加是重复劳动，手抄文字还容易错。
@@ -36,6 +36,7 @@
   - 「只提示，照样写盘」会被读成这一条也写进了数据文件。`SKILL.md` 里改成明说「这一条不进数据文件」。
   - 「命途认不出」不等于「出了新命途」。wiki 词条的命途写错一个字，报出来的是同一句话。`SKILL.md` 里让人先看印出来的命途名。
   - wiki 词条改名以后，这把光锥的 id 会被悄悄清空（id 按名字去英文名缓存里取，缓存还挂在旧名字上），数据文件照常写盘，看不出问题。所以生成器在 id 从有变成空的时候打印一行提示。
+- **光锥晋阶材料不进仓库，用到才取**：理由见 `docs/develop/sr_od/services/wiki_lookup.md`。
 
 ## 5. 状态
 
