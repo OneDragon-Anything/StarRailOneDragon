@@ -19,12 +19,12 @@
 
 1. 入口识别标志复探窗(语义):首帧探测「标识-请选择投资策略」,miss → 可中断睡眠 0.8s × 4 次复探;超窗仍 miss = `entry_ok=False` → 观察 node round_retry 有界自愈(观察 node `node_max_retry_times=10` 预算内,不炸 op);
 2. 调底层函数 `operations/cw_screen/cw_screen_invest_strategy_observer.py::observe_invest_strategy_screen` 一次。MCP 的 `analyze_screen` 在投资策略画面上调的也是它(画面观察器 `InvestStrategyObserver`):识别只有这一段,两边只是调用方不同。它做两步:
-   - 认一遍 `obs/cw_invest_strategy_obs.py::read_invest_strategy_frame`:同一帧读卡名(`read_invest_strategy_card_names`:建档区域「区域-卡名行」OCR,2 到 10 字含汉字,按画面从左到右)+ 逐卡刷新剩余计数(`read_invest_refresh_counts(..., 'strategy')`,x 就近配对到槽,读缺 = None)。卡名再经 `standardize_invest_strategy_options` 两段转换归一(观察标准化门,规范 = op-layer.md §1.1):形变归一 `normalize_invest_name` 精确命中名单 → 不中再 `lcs_resolve_strict`(下限 `STRATEGY_LCS_THRESHOLD` ∧ 最高/次高分差 ≥ `STRATEGY_LCS_AMBIGUITY_MARGIN`;读到的比归到的名单名长、而名单里有更长的名字把它整个包含在内时也失败——名单里有「固定理财」「固定理财+」这类只差一个加号的名字,多出来的字分不清);任一张对不上名单、或两张对上同一个名字 = 归一失败;
-   - 上报:读到了卡名但归一失败 = 这一步不做,交回失败(画面 op 的观察节点 round_fail 整函数早退,交主循环重观察);其余情况下有对局上下文且读到了卡名时 `report_screen_invest_strategy_obs`——候选(名单里的规范名)写 `invest_strategy_opts`,逐卡剩余合并写 `strategy_refresh_left`(观察写端,键 = 规范卡名,读缺键跳写)。模拟后端那条路上后端自己上报,画面 op 不另报。
+   - 认一遍 `obs/cw_invest_strategy_obs.py::read_invest_strategy_frame`:同一帧读卡名(`read_invest_strategy_card_names`:建档区域「区域-卡名行」OCR,2 到 10 字含汉字,按画面从左到右)+ 逐卡刷新剩余计数(`read_invest_refresh_counts(..., 'strategy')`,x 就近配对到槽,读缺 = None)。先认两块组标题区:两个组标题都认出 = 分组形态(左组「选择一个」一张卡、右组「两个都带走」两张卡),卡名改从建档区域「区域-卡名行-带走形态」读,每张卡归给离它近的组(`assign_cards_to_groups`),刷新次数先配到组、组里每张卡用组的;只认出一个组标题的帧照常规形态读。卡名再经 `standardize_invest_strategy_options` 两段转换归一(观察标准化门,规范 = op-layer.md §1.1):形变归一 `normalize_invest_name` 精确命中名单 → 不中再 `lcs_resolve_strict`(下限 `STRATEGY_LCS_THRESHOLD` ∧ 最高/次高分差 ≥ `STRATEGY_LCS_AMBIGUITY_MARGIN`;读到的比归到的名单名长、而名单里有更长的名字把它整个包含在内时也失败——名单里有「固定理财」「固定理财+」这类只差一个加号的名字,多出来的字分不清);任一张对不上名单、或两张对上同一个名字 = 归一失败;
+   - 上报:读到了卡名但归一失败、或分组形态下有组里的卡没读全 = 这一步不做,交回失败(画面 op 的观察节点 round_fail 整函数早退,交主循环重观察);其余情况下有对局上下文且读到了卡名时 `report_screen_invest_strategy_obs`——候选(名单里的规范名)写 `invest_strategy_opts`,逐卡剩余合并写 `strategy_refresh_left`(观察写端,键 = 规范卡名,读缺键跳写),分组写 `invest_strategy_groups`(不分组写 `()`)。模拟后端那条路上后端自己上报,画面 op 不另报。
 
 (旧 1s 稳定帧已删,读缺自愈 = 复探窗 + 外循环重派;空候选 → 决策动作 node round_fail 显式失败,见 §2/§5。)
 
-观察 payload = `CwScreenInvestStrategyObs`(`entry_ok`/`options`/`refresh_slots`/`screen`,住 `kernel/cw_screen_report/invest_strategy.py`)。传历史图或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`invest_strategy_extras_of`)从同一份读数拼出,键集 = `INVEST_STRATEGY_EXTRAS_DOC`(`strategies` 卡名、画面上的写法;`refresh_counts` 逐卡刷新次数)。决策零参读状态容器槽,刷新闸直接消费 obs 携带余量。
+观察 payload = `CwScreenInvestStrategyObs`(`entry_ok`/`options`/`refresh_slots`/`groups`/`points`/`screen`,住 `kernel/cw_screen_report/invest_strategy.py`)。传历史图或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`invest_strategy_extras_of`)从同一份读数拼出,键集 = `INVEST_STRATEGY_EXTRAS_DOC`(`strategies` 卡名、画面上的写法;`strategy_groups` 分组的组标题与组内卡位)。决策零参读状态容器槽,刷新闸直接消费 obs 携带余量。
 
 ## 4. 动作面
 
@@ -32,7 +32,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickInvestOp`(`CwActionPickInvestStrategyParam`,投资两屏拆类后两行同指一 op) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`(坐标元素非法仍是守卫断言),都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `invest_strategy_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心(胶囊形按钮,微距拖拽点),不截图不找钮 | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_strategy_param` → `gain_invest_strategy` 整链(无效载荷拒绝/持卡面按名字去重追加/登记分支/效果分派;reason=`gain_chain_applied`)——不分步、不等落地证据;随后自己写回执(`detail` = `slot=N name=…`) | **是(访问终结)**:动作 op 交回成功后 `round_success` 结束本次访问,交回失败以 `round_fail` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
+| `CwActionPickInvestOp`(`CwActionPickInvestStrategyParam`,投资两屏拆类后两行同指一 op) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`(坐标元素非法仍是守卫断言),都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `invest_strategy_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心(胶囊形按钮,微距拖拽点),不截图不找钮 | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_strategy_param` → `gain_invest_strategy` 整链(无效载荷拒绝/持卡面按名字去重追加/登记分支/效果分派;reason=`gain_chain_applied`)——不分步、不等落地证据;分组形态下 `slot` 落在「两个都带走」组里 = 右组每张卡各走一遍获得链;随后自己写回执(`detail` = `slot=N name=甲\|乙`) | **是(访问终结)**:动作 op 交回成功后 `round_success` 结束本次访问,交回失败以 `round_fail` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
 | 逐卡刷新(无注册表动作 op;`CwActionRefreshInvestCardsParam` 仅策略建议载体) | 画面 op 内置动作(`_decide_and_act` 逐卡刷新终结分支:obs 携带余量闸 + 文本锚定偏移 `safe_click`) | 无自上报(刷新计数 = 剩余语义,写端 = 观察 report 摄入;访问内不比对,刷后不重读) | **是(访问终结)**:点击 + 1.5s 动画窗后 `round_success` 即结束本次访问;外循环重进 = 入口重建 |
 
 决策动作 node 单决策体 `_decide_and_act`(零参,输入 = 观察轮 obs 载体):
@@ -72,7 +72,7 @@ act = match.strategy.decide_invest_strategy()(零参,候选读状态容器 inves
      → round_success = 本访问终结返回主循环
 ```
 
-交互陷阱:选中点击 = **卡名行**(y≈474);点描述区/卡底不选中(选中失败 → 确认灰置;确认未生效 = 点击链 bug 面修因,不设重试)。选卡+确认链经动作工厂(`CwActionPickInvestOp`)派发,刷新圆钮点击由画面 op 内置动作执行(safe_click);刷新槽位坐标 = 观察段配对产物(slot = 画面槽位下标左→右 0-2,与 `RefreshInvestCards.slots` 同坐标系)。
+交互陷阱:选中点击 = **卡名行**(常规形态 = 画面档「区域-卡名行」的中心,分组形态 = 画面档「区域-卡名行-带走形态」的中心);点描述区/卡底不选中(选中失败 → 确认灰置;确认未生效 = 点击链 bug 面修因,不设重试)。选卡+确认链经动作工厂(`CwActionPickInvestOp`)派发,刷新圆钮点击由画面 op 内置动作执行(safe_click);刷新槽位坐标 = 观察段配对产物(slot = 画面槽位下标左→右 0-2,与 `RefreshInvestCards.slots` 同坐标系)。
 
 ## 5. 终结与交回
 
@@ -90,7 +90,8 @@ act = match.strategy.decide_invest_strategy()(零参,候选读状态容器 inves
 
 - **持卡登记**(获得链 `gain_invest_strategy`,动作 op 即时上报):GameState `active_strategies` 按名字去重追加(裁定:持卡列表恒无重复名)+ 效果账本登记分支 best-effort(`STRATEGY_EFFECTS` 命中 → `effects.register_strategy`(acquired_key = 节点序位快照)+ burst 桥 `apply_effect_burst_grant` + 板面重写桥 `apply_board_rewrite`;失败 log + 缺陷保留证据 `gain_chain_strategy_register_failed`,不阻塞)+ `on_strategy_gained` 效果分派(骇客专家:银狼 = 狼单位授予分支经 `gain_character` 入席 + 商店池申报行 + 改件 `gain_equipment` 采样链)。画面 op 无选择写点(三桥已自画面 op 迁链)。
 - **刷新剩余次数**:`strategy_refresh_left` 观察写端(观察 report 摄入「刷新次数N」读数,读缺键跳写、已观察键覆盖;值 = 剩余,≤0 = 尽);画面 op 零计数写点,闸 1 = obs 携带余量、闸 2 = 状态容器对照。
-- 字段语义 = cw_game_state invest_strategy_opts/strategy_refresh_left 字段注释;效果账 = 事件线选择非逻辑态通道(选择族零逻辑写,chosen_* 落地;有到账登记的经 kernel apply_confirm_effect)。
+- **分组**:`invest_strategy_groups` 观察写端(观察 report 随名单一并写;元素 = 组标题 + 组内卡位,不分组写 `()`;动作上报按它把「两个都带走」组整组入账)。
+- 字段语义 = cw_game_state invest_strategy_opts/invest_strategy_opts_xy/invest_strategy_groups/strategy_refresh_left 字段注释;效果账 = 事件线选择非逻辑态通道(选择族零逻辑写,chosen_* 落地;有到账登记的经 kernel apply_confirm_effect)。
 
 ## 7. 子态与 overlay
 
@@ -111,5 +112,5 @@ act = match.strategy.decide_invest_strategy()(零参,候选读状态容器 inves
 
 - journal op 名 =「投资策略」(dispatch 包装统一落 `[cw-op]` 主日志行);op 内日志 tag = `[cw-strat]`(options/chose/reason、槽位刷新结束本次访问);获得链侧 tag = `[cw-gain]`(效果账本登记/板面重写桥/策略落地分步)。
 - 缺陷面:登记分支失败 = `gain_chain_strategy_register_failed`;无效载荷 = `pick_invest_invalid_payload`(不发出无依据的动作的配套)。
-- 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/obs/test_cw_invest_strategy_obs.py`(读法:归档帧、刷新用完读出 0、本赛季帧)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_strategy_observer.py`(底层函数与观察器:只读一次、没读到卡名不写、没有对局上下文和历史图不写)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_strategy.py`(观察节点:标志找不到时重找、找到后调底层函数一次、空候选不问策略直接失败)、`backend/test_screen_observer_scan.py` 与 `backend/test_screen_recognizer_scan.py`(这一屏登记的是观察器、不再有识别器)。
+- 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/obs/test_cw_invest_strategy_obs.py`(读法:归档帧、刷新用完读出 0、本赛季帧、分组形态真帧一条、归组纯函数一条)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_strategy_observer.py`(底层函数与观察器:只读一次、没读到卡名不写、没有对局上下文和历史图不写、分组两条)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_strategy.py`(观察节点:标志找不到时重找、找到后调底层函数一次、空候选不问策略直接失败)、`application/currency_war/kernel/cw_action_report/test_pick_invest_strategy.py`(上报:分组展开一条)与 `application/currency_war/operations/cw_op/test_cw_pick_invest_action.py`(动作 op:分组回执一条)、`backend/test_screen_observer_scan.py` 与 `backend/test_screen_recognizer_scan.py`(这一屏登记的是观察器、不再有识别器)。
 - game 侧知识:画面建档与交互 = [screens/货币战争-投资策略.md](../../../../../../skills/sr-od-currency-war/references/screens/货币战争-投资策略.md);刷新判据 = skill strategy/ 对应篇;决策规格 = [../skill strategy/13_pick_family.md](../skill strategy/13_pick_family.md)。
