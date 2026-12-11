@@ -31,6 +31,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import (
+    EQUIP_TGT_LEFT_COLUMN_X_MAX,
     CwActionFurnaceUseParam,
     CwActionLuckyTokenUseParam,
     CwActionPerfectProjectorUseParam,
@@ -86,6 +87,14 @@ def _reject_caller_fixable(ctx: SrContext, action: CwToolUseAction) -> None:
             raise ValueError(
                 f'{type(action).__name__} 源与目标同格'
                 '((tool_cx,tool_cy)==(tgt_cx,tgt_cy),同格自拖非法)')
+        if cw_sim_ports.mechanical_io_allowed() and \
+                action.tgt_cx < EQUIP_TGT_LEFT_COLUMN_X_MAX:
+            raise ValueError(
+                f'{type(action).__name__} equip 落点 tgt_cx='
+                f'{action.tgt_cx} 在装备栏左列(x<'
+                f'{EQUIP_TGT_LEFT_COLUMN_X_MAX}):游戏拖放落点命中判定不认'
+                '左列,放左列格会登记到同行右列装备;改传同行右列槽(格心 '
+                'x≈1843)坐标当落点,左列件只当拖拽源')
         return
     if action.row not in ('front', 'back'):
         raise ValueError(
@@ -145,6 +154,9 @@ class CwActionToolUseOp(CwOperation):
         'back')与 ``slot``(排内物理槽位,前排 1 到 4,后排 1 到后排格数),后排另可带
         ``back_slot_count``(6 到 9;不传时取对局状态里后排格数的读数,没有读数时带原因
         失败)。``item_name`` / ``char_name``(可省)只进日志。
+        拖到装备上的落点禁入装备栏左列(slot 10..15,x 小于 1800):游戏拖放落点命中判定不认
+        左列,释放点落在左列格内会登记到同一行右列的装备,构造 op 即拒;左列件要参与合成/
+        工具时把它当拖拽源,落点改传同行右列槽(格心 x≈1843)坐标。
         拖一次装备栏会重排,旧坐标随之失效:连用多件时每用一件前重新读屏取新坐标。
         拖到角色上时,目标格是未知格(对局状态里 ``unit`` 的 ``char_id`` 是空字符串)的话,
         构造 op 就被拒绝,报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。自己看过
@@ -155,7 +167,7 @@ class CwActionToolUseOp(CwOperation):
 
             args={"param": {"__type__": "CwActionFurnaceUseParam",
                             "target_kind": "equip", "tool_cx": 1660, "tool_cy": 120,
-                            "tgt_cx": 1740, "tgt_cy": 210, "item_name": "量产型装甲"}}
+                            "tgt_cx": 1843, "tgt_cy": 247, "item_name": "量产型装甲"}}
     :param env: 备战域执行环境(代码内组装传入;直接调用时不传)。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。

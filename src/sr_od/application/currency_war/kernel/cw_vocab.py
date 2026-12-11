@@ -544,13 +544,23 @@ class CwActionWearEquipParam:
         return cls(**{k: v for k, v in d.items() if k in known})
 
 
+# equip 模式拖放落点禁入装备栏左列(slot 10..15,格心 x≈1768):游戏拖放目标命中判定不认左列,
+# 释放点落在左列格内注册的是同一行右列装备(实机两次事故恒 Δx=+79、行保持;证据与根因 =
+# 探索报告 .temp/tracking/currency-war/autonomous/2026-12-06-cw-scene1-agent-live/
+# 货币战争-备战-装备栏拖拽落点/explore.md §1/§2)。
+# 阈值 = 左右两列格心(1768/1843)中点:左列读数(实测 1766-1768)恒小于它,右列(1843±2)恒大于它。
+# 拒绝口径 = 构造期拒(动作 op 与 tool_use_params_of 产参链同守卫,实机生效、sim 占位不判列);
+# 左列件只当拖拽源(拾取无限制)。
+EQUIP_TGT_LEFT_COLUMN_X_MAX: int = 1800
+
+
 @dataclass
 class CwActionFurnaceUseParam:
     """冶金炉(双模式:动态坐标显式传 tool_cx/tool_cy 源,equip 模式另带 tgt_cx/tgt_cy 目标,char 模式带 row/slot + back_slot_count)。
     记账层用坐标伴随域 gs.owned_equip_xy 按上报坐标反查内容记账,名称字段零消费(纯日志);
     反查不到 = 记账拒单(源键 tool_xy_unresolved / equip 目标键 tool_target_xy_unresolved),拒单后禁止补拖。
     target_kind='equip':拖装备 = 原地变异同类型随机;'char':拖角色 = 全拆 + 每件变异随机(变异面不走获得链不触发获得回调)。
-    [索引/坐标定义] tgt_cx/tgt_cy: 同域 owned 目标件格心,0 = 未传哨兵(op 守卫拒零值),与源同格 = 守卫拒;slot: 排内 1 基画面物理槽位。
+    [索引/坐标定义] tgt_cx/tgt_cy: 同域 owned 目标件格心,0 = 未传哨兵(op 守卫拒零值),与源同格、装备栏左列格(见 EQUIP_TGT_LEFT_COLUMN_X_MAX)= 构造期拒;slot: 排内 1 基画面物理槽位。
     """
     target_kind: str    # 'equip' | 'char'(作用对象模式;值域封闭)
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)

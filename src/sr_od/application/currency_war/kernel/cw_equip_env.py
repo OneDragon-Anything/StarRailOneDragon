@@ -451,15 +451,23 @@ def tool_use_params_of(gs, atoms: list[tuple[str, str, str]]
     """工具原子判据条 → equip 模式动作参数列表 + 坐标缺席原子数。
     ``atoms`` = (tool_name, action_kind, target_name),``action_kind`` 词表外直接报错。
     坐标从 ``gs.owned_equip_xy`` 按名游标序贯消费,双坐标齐备才产原子;任一缺席本帧不产(计数返回值)。
+    落点守卫(实机):目标候选在装备栏左列(< ``EQUIP_TGT_LEFT_COLUMN_X_MAX``)不可当落点,
+    推进目标游标换下一候选(左列件只当拖拽源),候选全左列 = 本帧不产计数;工具源候选不判列;
+    sim 装配 = 机械拖拽不发生,占位坐标不判列。
     """
     from sr_od.application.currency_war.kernel.cw_vocab import (
+        EQUIP_TGT_LEFT_COLUMN_X_MAX,
         CwActionFurnaceUseParam,
         CwActionPrivilegeCardUseParam,
     )
+
+    # kernel → sim 判据经 cw_sim_ports 函数内惰性 import(模块级反向即环)
+    from sr_od.application.currency_war.sim import cw_sim_ports
     xy_map = gs.owned_equip_xy.value or {}   # None 守卫:未就绪 → 全跳过
     cursor: dict[str, int] = {}
     params: list = []
     skipped = 0
+    guard_live = cw_sim_ports.mechanical_io_allowed()
 
     def _peek(name: str):
         """按名窥视当前游标坐标候选(不推进;缺席 = None)。"""
@@ -478,6 +486,12 @@ def tool_use_params_of(gs, atoms: list[tuple[str, str, str]]
                 '(值域 = furnace_single/privilege_upgrade)')
         tool_c = _peek(tool_name)
         tgt_c = _peek(target_name)
+        while guard_live and tgt_c is not None \
+                and tgt_c[0] < EQUIP_TGT_LEFT_COLUMN_X_MAX:
+            # 左列候选不可当落点(见 EQUIP_TGT_LEFT_COLUMN_X_MAX):推进目标
+            # 游标换下一候选,防左列候选白占游标卡死同帧右列候选。
+            cursor[target_name] = cursor.get(target_name, 0) + 1
+            tgt_c = _peek(target_name)
         if tool_c is None or tgt_c is None:
             skipped += 1
             continue
