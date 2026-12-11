@@ -82,9 +82,10 @@ class CwScreenObserverBase(ScreenObserver, Generic[_TObs]):
         self,
         ctx: SrContext,
         image: MatLike,
-        screen_info: ScreenInfo,
+        screen_info: ScreenInfo | None,
     ) -> dict | None:
-        """观察这一帧并写状态,返回回执;装了模拟后端时返 ``None``。"""
+        """观察这一帧并写状态,返回回执;装了模拟后端时返 ``None``。
+        ``screen_info`` 给 None = 调用方没给画面档,不做离屏清场。"""
         if cw_sim_ports.sim_backend_installed():
             return None
         live = frame_is_live()
@@ -92,7 +93,8 @@ class CwScreenObserverBase(ScreenObserver, Generic[_TObs]):
         session = getattr(match, 'session', None)
         with mcp_write_path():
             obs = self.read_and_report(ctx, image, session)
-            screen_name = getattr(screen_info, 'name', None)
+            screen_name = (screen_info.screen_name
+                           if screen_info is not None else None)
             if live and session is not None and screen_name:
                 clear_stale_payloads(gs_of_ctx(ctx, session), screen_name,
                                      actor='mcp_route_clear')
