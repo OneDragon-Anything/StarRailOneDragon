@@ -180,17 +180,17 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
     gray = cv2.cvtColor(row_rgb, cv2.COLOR_RGB2GRAY)
     circles = detect_node_circles(gray)
     slots: list[NodeSlot] = []
-    # 当前槽下标(circles/slot 序号)= 全场饱和峰(S 最大且过 current 门),不取首个命中:
-    # 光标悬停会把 past 提亮成伪 current 使首中点左移;真当前槽 = 高饱和高亮,全场唯一显著峰。
+    # 当前槽下标(circles/slot 序号)= 过 current 资格门(S ≥ STATE_S_UPCOMING 且 V > STATE_V_CURRENT)的槽里取 V 峰,
+    # 不取首个命中(悬停会把 past 提亮成伪 current 使首中点左移);走过未杀光的战斗格带红标记,S 与金色当前格互有胜负,金色当前格 V 全场显著最高。
     cur_idx = -1
-    _best_s = -1.0
+    _best_v = -1.0
     for i, (cx, cy, _r) in enumerate(circles):
         hsv = cv2.cvtColor(row_rgb[max(0, cy - _SAMPLE_R):cy + _SAMPLE_R,
                                    max(0, cx - _SAMPLE_R):cx + _SAMPLE_R], cv2.COLOR_RGB2HSV)
         s = float(hsv[:, :, 1].mean())
         v = float(hsv[:, :, 2].mean())
-        if s >= STATE_S_UPCOMING and v > STATE_V_CURRENT and s > _best_s:
-            _best_s = s
+        if s >= STATE_S_UPCOMING and v > STATE_V_CURRENT and v > _best_v:
+            _best_v = v
             cur_idx = i
     for i, (cx, cy, _r) in enumerate(circles):
         if cur_idx >= 0:
