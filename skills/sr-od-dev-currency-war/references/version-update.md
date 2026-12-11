@@ -43,7 +43,7 @@
 - 入口:`skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py`(产出:角色注册表 `assets/game_data/cw_character/characters.json` / 立绘模板 `character_avatar/` / 掉出名单 diff 报告 / `--check-only` 对拍;`--config <快照>` 离线读缓存、`--skip-templates` 跳过立绘模板步——只重跑数据面时用)。
 - BWIKI 数值层(货币战争逐星数值,`assets/game_data/cw_character/bwiki_chars.json`):换季改 `gen_bwiki_chars.py` 的 `SEASON_SECTION` 再跑——在线首跑(567 限流被拦就等冷却重跑,只补缺页)→ 缺口报告三组信号(守卫违规/无标题页/动态尾缀)逐名过目 → `--check-only --pages-dir <本季快照>` 归零收尾;守卫违规轮不落数据文件(人工裁定后重跑);接口与页面形态见 sr-od-official-api 的货币战争一文。
 - 注册表 = `assets/game_data/cw_character/characters.json`,生成器整文件重写、勿手编;运行时经 `CurrencyWarService` 读取。`cw_character/system_units.json` 系统单位段为实机采集人工维护,生成器不触碰。字段全官方镜像(cost/position/category_tags/羁绊三字段/is_expert/is_hide/skills 从配置照抄;skills = `CharacterSkill` 名/前台后台/分类标签/原文,各星级段原文相同只存一份),角色名经 `canon()` 归一(U+2022→U+00B7;产出含 • 直接报错)。
-- 验收:`--check-only` 数据文件 vs config 对拍归零(含 skills)——无需例外清单(注册表为官方多条 1:1 镜像);`DISTINCT_CARDS_PER_COST` 从注册表派生自动跟上;`cw_char_lookup` 任一角色能返回 `skills`(重启 server 后实调);新角色还要能返回 `base_skills`——常规技能对接(`knowledge/cw_char_base_skills.py`)按角色名对常规角色表,对不上、又没在那边登记为「给不出」的,`test_cw_char_base_skills` 报红。
+- 验收:`--check-only` 数据文件 vs config 对拍归零(含 skills)——无需例外清单(注册表为官方多条 1:1 镜像);`DISTINCT_CARDS_PER_COST` 从注册表派生自动跟上;`cw_char_lookup` 任一角色能返回 `skills`(重启 server 后实调);新角色按名字单查时还要能返回 `base_skills`(要联网;列清单时不带)——常规技能对接(`knowledge/cw_char_base_skills.py`)按角色名对角色名单,对不上、又没在那边登记为「给不出」的,`test_cw_char_base_skills` 报红(这条测试不联网)。
 
 ### 3.2 羁绊域
 

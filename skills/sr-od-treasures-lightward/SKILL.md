@@ -18,7 +18,7 @@ description: 要打、自动化、开发或理解逐光捡金系列玩法（忘�
 ## 公共路由（所有类型通用）
 
 - **进副本**：`GotoTreasuresLightward`（`sr_od.application.treasures_lightward.operations.goto_treasures_lightward.GotoTreasuresLightward`，参数 mode = 枚举值字符串）。任意画面出发；已在入口链画面（选关/编队屏等）自动接续，新期开场介绍页与期次更新弹窗自动处理。终点：忘却之庭 = 选关（混沌回忆视图）；虚构叙事 / 末日幻影 / 异相仲裁 = 各自选关（异相仲裁新期先落开场页，自动点「接受试炼」）。忘却之庭的另外两个视图（回忆·天艟求仙迷航录、回忆·永屹之城遗秘）本 skill 只讲结构（见 [references/gameplay.md](references/gameplay.md)），没有操作路由，导航的终点是混沌回忆的选关视图；要操作这两个视图时，用 `get_screen_detail` 认画面按常规办法手动点，或者如实告诉用户做不了。
-- **游戏基础信息**（角色/光锥/遗器静态数据）：按 `sr-od-game-coach` 的 MCP 常量查询（`character_lookup` / `cone_lookup` / `relic_lookup`），零 IO 不需登录。
+- **游戏基础信息**（角色/光锥/遗器静态数据）：按 `sr-od-game-coach` 的 MCP 查询工具（`character_lookup` / `cone_lookup` / `relic_lookup`），不需要登录。
 - **首领原型库**：逐光捡金首领 = 「原型怪 + 当期变形」——固有机制跨期跨模式复现，且不一定写在环境文本里。挑战前查 [references/bosses.md](references/bosses.md) 的机制族谱与原型档，当期只对照变形（弱点/数值/场地特性组合以首领信息画面实读为准）；实证到的新固有机制回填原型库。
 - **账号养成状态**：mys MCP 直拉（`mys_get_characters` 概况 / `mys_get_roster_detail` 全量明细）；练度判读口径见 `sr-od-game-coach` `references/investment.md`。
 - **配队决策工作流（必做，禁止凭可见列表随手凑；星启满分导向）**——八步顺序执行，跳步=配队不可信：

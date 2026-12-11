@@ -11,7 +11,7 @@ description: 需要直连官方接口查游戏数据时用——查当期跃迁�
 
 | 查什么 | 走哪 |
 |---|---|
-| 角色/光锥/遗器的静态定义(已固化数据) | MCP `character_lookup` / `cone_lookup` / `relic_lookup`(零 IO,不需要登录) |
+| 角色/光锥/遗器的定义(名单在仓库里;行迹、星魂、晋阶材料由查询工具用到时才向本手册里的接口取) | MCP `character_lookup` / `cone_lookup` / `relic_lookup`(不需要登录) |
 | 当期卡池 UP 与概率、图鉴原文、大地图点位等 MCP 未覆盖的动态内容 | 本手册,按平台查目录 |
 
 ## 平台目录
