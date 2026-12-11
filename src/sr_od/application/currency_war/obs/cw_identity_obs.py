@@ -722,7 +722,6 @@ def after_bench_row_read(
     ctx: SrContext, screen: MatLike, hits: list[tuple[int, Unit]], session=None,
     *, confirmed: Mapping[int, tuple[str, Unit | None]] | None = None,
     item_by_slot: Mapping[int, tuple[str, str]] | None = None,
-    judge_unknown: bool = True,
 ) -> BenchView | None:
     """认完备战席角色以后的处理,只回主线程跑 → :class:`BenchView` | None:角色命中、占槽物品(kind 识别期细分)
     和未知格(占用却认不出,候选见 :func:`bench_unknown_candidates`)合成槽位视图。
@@ -730,15 +729,12 @@ def after_bench_row_read(
     判成角色的并进命中,判成空的留空格,判成未知的和不在结果里的候选格记成未知格;
     不传 = 没有复核,候选格直接是未知格。
     ``item_by_slot`` = :func:`_bench_item_kind_by_slot` 的结果,调用方已经算过的就不重算。
-    ``judge_unknown`` 为假 = 这一帧不判未知格(合成特效窗内读数不可信),占用却认不出的格子不记。
     表长 = 活跃备战席容量(kernel ``active_capacity_limit``,缺省 9)——防容量时限效果激活期观察按 9 槽覆盖 logic 容量值;零占用 → None(失读非全空):overlay 残留 / 动画帧 / 识别退化都会产空读,禁把「全槽空」当观察,调用方走 carried。
     :param session: 局会话;视图容量从它对应的状态容器取(不传 = 当前局),历史图给默认容量(:func:`active_bench_capacity`)。
     """
     capacity = active_bench_capacity(ctx, session)
     items = (_bench_item_kind_by_slot(ctx, screen) if item_by_slot is None
              else item_by_slot)
-    if not judge_unknown:
-        return _bench_view_of(hits or [], items, capacity=capacity)
     candidates = bench_unknown_candidates(ctx, screen, hits, capacity=capacity,
                                           item_by_slot=items)
     verdicts = dict(confirmed or {})

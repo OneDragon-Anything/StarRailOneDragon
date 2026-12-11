@@ -573,14 +573,12 @@ SlotVerdict = tuple[str, Unit | None]
 class UnknownSlotReading:
     """认一遍里判未知格那一段的结果(见 :func:`read_unknown_slots`)。
     front_unknown / back_unknown: [索引定义] 排内 1 基物理槽号(前排 1..4、后排 1..当帧格数),取值时机 = 本帧复核与
-    人数证据之后;这一排没判(商店开着、门挡着、头像模板没加载、后排格数没认出来、合成特效窗内)是 None,
+    人数证据之后;这一排没判(商店开着、门挡着、头像模板没加载、后排格数没认出来)是 None,
     和「判了、没有未知格」的空集合区分。
     """
 
     prep_block: str | None = None
     gold_overlay_open: bool = False
-    #: 备战席这一帧判不判未知格。
-    bench_judged: bool = False
     #: 物品模板精确档认出的格子,复核时第二帧认出的是物品的格子并了进来(None = 这一段没算,交给 after_bench_row_read 自己算)。
     item_by_slot: dict[int, tuple[str, str]] | None = None
     bench_confirmed: dict[int, SlotVerdict] = field(default_factory=dict)
@@ -638,7 +636,7 @@ def read_unknown_slots(
     """判未知格:认一遍里并行段之后的那一段,只在主线程跑(规则出处 flow/guards.md「认不出的格子如实上报」)。
     顺序:过门 → 各域候选格(只算没被挡的域) → 查表定要复核的格子 → 只截一次第二帧 → 各域过确认门 → 人数证据 →
     算这一帧要留证的格子。只算不写盘,留证由 observe_prep_screen 做。
-    合成特效窗内不判、不留证;历史图只出读数(不查表、不复核、不留证),候选格直接是未知格。
+    合成特效窗内和历史图都只出读数(不查表、不复核、不留证),候选格直接是未知格。
     :param overlay_state: 并行段已经读到的合成确认浮层状态(``IconSignals.synthesis_overlay_raw``);门拿着它就不自己识别。
     :param deploy_count: 画面上的上阵规模 X(人数证据用);aura_slot: 这一帧读到的光环光标,没读到传 None。
     """
@@ -648,15 +646,11 @@ def read_unknown_slots(
         log.warning(f'[cw][read_prep_frame] 过门的读数抛异常,这一帧不挡: {e!r}')
         prep_block = None
     gold_overlay_open = gold_info_overlay_open(ctx, frame)
-    if merge_effect:
-        return UnknownSlotReading(prep_block=prep_block, gold_overlay_open=gold_overlay_open)
-
     planned: dict[str, tuple[frozenset[int], frozenset[int]]] = {}   # 域 → (候选格, 读成空的格子)
     bench_rects: dict[int, Rect] = {}
     front_slots: list[tuple[int, Rect]] = []
     item_by_slot: dict[int, tuple[str, str]] | None = None
-    bench_judged = templates is not None and prep_block is None and not gold_overlay_open
-    if bench_judged:
+    if templates is not None and prep_block is None and not gold_overlay_open:
         capacity = active_bench_capacity(ctx, session)
         item_by_slot = _bench_item_kind_by_slot(ctx, frame)
         bench_rects = dict(_ctx_slots(ctx, '备战栏', 9))
@@ -677,7 +671,8 @@ def read_unknown_slots(
     second_frame_items: dict[int, tuple[str, str]] = {}   # 键 = 备战栏物理槽号(1 基)
     #: 复核那一帧没数到星的格子(按域);结论是「角色」的才留,历史图没复核 = 空。
     star_unread2: dict[str, frozenset[int]] = {}
-    live = frame_is_live()
+    # 合成特效窗内只出读数(同历史图):不查表、不复核、不留证
+    live = frame_is_live() and not merge_effect
     if live:
         to_recheck = {domain: plan_unknown_recheck(session, domain, cand, empty)
                       for domain, (cand, empty) in planned.items()}
@@ -764,7 +759,7 @@ def read_unknown_slots(
             if unknown:
                 evidence += [(domain, s) for s in sorted(unknown_evidence_due(session, domain, unknown))]
     return UnknownSlotReading(
-        prep_block=prep_block, gold_overlay_open=gold_overlay_open, bench_judged=bench_judged,
+        prep_block=prep_block, gold_overlay_open=gold_overlay_open,
         item_by_slot=item_by_slot, bench_confirmed=confirmed.get('bench', {}),
         front_unknown=front_unknown, back_unknown=back_unknown,
         front_hits2=tuple(units2('front').items()), back_hits2=tuple(units2('back').items()),
@@ -900,7 +895,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     if templates is not None and unknown.prep_block is None and not unknown.gold_overlay_open:
         bench_view = after_bench_row_read(
             ctx, frame, units.bench_hits, session=session, confirmed=unknown.bench_confirmed,
-            item_by_slot=unknown.item_by_slot, judge_unknown=unknown.bench_judged)
+            item_by_slot=unknown.item_by_slot)
     if templates is not None and not shop_open:
         after_deployed_row_read(ctx, frame, templates, layout, back_final, units.back_slots)
     bench_overflow = find_area(frame, SCREEN_NAME, '告警-备战席已满')
