@@ -3,6 +3,7 @@ report_action_buy_card_param 并写回执 note_receipt(店内形态 = 无 detail
 ``env`` 可省:商店循环派发时传入(宿主 = 商店画面 op,带进店点击点表与访问账);agent 直调不传,
 点击点按画面档「商店牌-N」现取、访问账不记。备战席已满时一击买进多张,张数 = merge_buy_k。
 机械执行零判效:点击后零验证零读屏;静默不生效由下一入口 heavy 实读对账暴露,重试归决策循环重派。
+点之前先查两样,不满足都不点击:对局状态里的金币不够买下这一下要买的牌,构造 op 时抛 ``ValueError``;金币或牌价没读到,入口带原因失败。
 """
 from __future__ import annotations
 
@@ -14,12 +15,15 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_action_report.buy_card import (
     report_action_buy_card_param,
 )
+from sr_od.application.currency_war.kernel.cw_economy import card_cost
 from sr_od.application.currency_war.kernel.cw_exec_state import (
     BENCH_CAPACITY,
 )
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
+    GameState,
     ShopActionExecuted,
+    ShopCard,
     deployed_indexed_of_view,
     game_state_from_ctx,
     shop_payload_content_cards,
@@ -46,15 +50,60 @@ from sr_od.application.currency_war.operations.cw_operation_base import (
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.context.sr_context import SrContext
 
+#: 费用信源位里「徽章没读出来、退回角色表基准价」这一档的标记值,与读链里的同名常量同值
+#: (obs/cw_observation.py::COST_SOURCE_ROSTER_FALLBACK)。
+_COST_SOURCE_FALLBACK: str = 'roster_fallback'
+#: 买牌要对局状态里的金币和牌价做检查,金币或牌价没读到时的失败文案。
+_GOLD_UNREAD_FAIL: str = '金币读数没读到:先 analyze_screen 读一次开商店画面再调'
+_COST_UNREAD_FAIL: str = '牌价没读到:先 analyze_screen 读一次开商店画面再调'
 
-def _reject_caller_fixable(ctx: SrContext, action: CwActionBuyCardParam) -> None:
-    """调用方可纠正的拒绝,构造 op 时抛 ValueError;牌面没读进对局状态时不报。"""
+
+def _cost_unread(card: ShopCard) -> bool:
+    """这张牌的牌价没读到:费用记 0,或者费用徽章没读出来、记的是角色表基准价。"""
+    # 模拟局发的牌信源是 roster(查表值在那里是真值),不算没读到。
+    return int(card.cost or 0) <= 0 or card.cost_source == _COST_SOURCE_FALLBACK
+
+
+def _buy_count_of(gs: GameState, card: ShopCard) -> int:
+    """这一下买几张:备战席没满买 1 张;满了买凑成一次合成还差的张数(至少 1 张)。"""
+    if not card.name:
+        return 1
+    # 席占用 = BenchView 槽 kind ≠ empty(角色和占位件都占席);备战席没读到按不满。
+    view = gs.bench.value
+    occupied = (sum(1 for s in view.slots if s.kind != 'empty')
+                if view is not None else 0)
+    if occupied < BENCH_CAPACITY:
+        return 1
+    # 满栏例外:一击多张,张数 = merge_buy_k(禁执行侧重算)。
+    return max(1, merge_buy_k(
+        card.name, card.star or 1,
+        list(view.slots),
+        deployed_indexed_of_view(gs.deployed.value),
+        shop_payload_content_cards(gs.shop.value)))
+
+
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionBuyCardParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;牌面没读进对局状态时不报,
+    金币或牌价没读到时留给入口。"""
     gs = game_state_from_ctx(ctx)
     if gs is None or gs.shop.value is None:
         return
     slot = slot_int(action.slot, 'slot')
-    if action.card_of_or_none(gs) is None:
+    card = action.card_of_or_none(gs)
+    if card is None:
         raise ValueError(f'商店牌槽 {slot} 没有可买的牌(空槽 / 认不出 / 越界)')
+    gold = gs.gold.value
+    if gold is None or _cost_unread(card):
+        return
+    unit = card_cost(card)
+    count = _buy_count_of(gs, card)
+    if gold < unit * count:
+        raise ValueError(
+            f'[cw-buy-card] 金币 {gold} 不足以支付牌价 {unit * count}'
+            f'(商店牌槽 {slot} {card.name or "?"},单价 {unit} × {count} 张):'
+            '先卖牌凑金币,或换一个动作(牌价和要买的张数按最近一次读屏的结果算,'
+            '重新读屏再调)')
 
 
 class CwActionBuyCardOp(CwOperation):
@@ -66,7 +115,9 @@ class CwActionBuyCardOp(CwOperation):
 
     :param param: ``CwActionBuyCardParam``,可传字典 ``{'slot': 2}``;``slot`` = 商店牌行物理
         槽位,取值 1 到 5,取自最近一次读屏回执里的商店牌面。该槽是空槽或认不出的牌时本 op
-        报错、零点击。``expect`` 与 ``reason`` 可省:``expect`` 是 bot 路径的过期提案防线
+        报错、零点击。对局状态里的金币不够买下这一下要买的牌时(备战席已满会一次买进几张),
+        本 op 同样报错、零点击;金币或牌价没读到时带原因失败、零点击。
+        ``expect`` 与 ``reason`` 可省:``expect`` 是 bot 路径的过期提案防线
         (策略器填,直接调用不用传),``reason`` 只进记录。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
@@ -99,6 +150,17 @@ class CwActionBuyCardOp(CwOperation):
             return self.round_fail('商店牌面没读到:先 analyze_screen 读一次开商店画面再动作', wait=0)
         card = action.card_of(gs)
         _slot_no = int(action.slot)
+        # 点击之前先定这一下买几张:金币和牌价的检查、访问账、上报共用同一次读数。
+        _cnt = _buy_count_of(gs, card)
+        if gs.gold.value is None:
+            # 买牌要花金币,金币读数没就绪。
+            log.error('[cw-buy-card] 金币读数未就绪(gold=None)')
+            return self.round_fail(_GOLD_UNREAD_FAIL, wait=0)
+        if _cost_unread(card):
+            # 牌价没读到时对局状态里记的不是实付价,按它判不了够不够。
+            log.error('[cw-buy-card] 牌价未就绪(slot=%s cost=%s cost_source=%s)',
+                      _slot_no, card.cost, card.cost_source)
+            return self.round_fail(_COST_UNREAD_FAIL, wait=0)
         if env is not None:
             # 点击坐标 = 宿主进店时按画面档「商店牌-N」取好的点表里的第 slot 槽;
             # 槽号越界/点位缺失 = 槽号与点表不一致,守卫断言(禁兜底坐标静默点击)
@@ -128,31 +190,15 @@ class CwActionBuyCardOp(CwOperation):
             ledger.spend_executed += card.cost
             if card.name:
                 ledger.bought_names.append(card.name)
-        _payload_cards = (shop_payload_content_cards(gs.shop.value)
-                          if gs.shop.value is not None else [])
-        _cnt = 1
-        if card.name:
-            # 满栏判定(状态容器原生读):席占用 = BenchView 槽 kind ≠ empty
-            # (unit+占位件均占席)。
-            _view = gs.bench.value
-            _bench_occ = (sum(1 for s in _view.slots if s.kind != 'empty')
-                          if _view is not None else 0)
-            if _bench_occ >= BENCH_CAPACITY:
-                # 满栏例外:一击多张,张数 = merge_buy_k(禁执行侧重算);
-                # 金账无折扣 = 总价 k×单价,执行账补差 (k−1)×单价
-                _cnt = max(1, merge_buy_k(
-                    card.name, card.star or 1,
-                    (list(_view.slots) if _view is not None else []),
-                    deployed_indexed_of_view(gs.deployed.value),
-                    _payload_cards))
-            if ledger is not None:
-                from sr_od.application.currency_war.kernel.cw_prep_expect import (
-                    BuyPurchase,
-                )
-                ledger.spend_executed += (card.cost or 0) * (_cnt - 1)
-                ledger.buy_purchases.append(BuyPurchase(
-                    name=card.name, star=card.star,
-                    count=_cnt, unit_cost=card.cost or 0))
+        if card.name and ledger is not None:
+            # 金账无折扣 = 总价 k×单价,执行账补差 (k−1)×单价
+            from sr_od.application.currency_war.kernel.cw_prep_expect import (
+                BuyPurchase,
+            )
+            ledger.spend_executed += (card.cost or 0) * (_cnt - 1)
+            ledger.buy_purchases.append(BuyPurchase(
+                name=card.name, star=card.star,
+                count=_cnt, unit_cost=card.cost or 0))
         # —— 自上报(机械发出后):k 取执行落地事实 ——
         _k = _cnt
         report_action_buy_card_param(
