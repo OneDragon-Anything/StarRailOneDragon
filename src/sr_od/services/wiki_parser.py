@@ -45,7 +45,7 @@ def detail_title(detail: dict) -> str:
 
 
 def detail_avatar_id(detail: dict) -> int | None:
-    """官方详情里的游戏内部角色编号（base.userInfo.avatarId）；空、"0"、转不了都是 None。"""
+    """官方详情里的游戏内部角色编号（`data.content.rpg_new_tmp_content.base.userInfo.avatarId`，从详情顶层算起）；空、"0"、转不了都是 None。"""
     rpg = ((detail.get('data') or {}).get('content') or {}).get('rpg_new_tmp_content')
     base = ((rpg or {}).get('base') or {}).get('userInfo') or {}
     raw = base.get('avatarId')
