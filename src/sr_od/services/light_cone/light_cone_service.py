@@ -81,7 +81,7 @@ class LightConeService:
             cn_name, [LightConeStage(name, mats) for name, mats in stages.items()])
 
     def material_totals(self, cn_name: str) -> dict[str, int]:
-        """光锥中文名 → 满晋阶材料总量;表内无该光锥返回空 dict。"""
+        """光锥中文名 → 满晋阶材料总量；名单里没有这把光锥、BWIKI 上没有这一页或页面里没有晋阶表，都返回空 dict。"""
         ascension = self.get_ascension(cn_name)
         return ascension.total if ascension is not None else {}
 
