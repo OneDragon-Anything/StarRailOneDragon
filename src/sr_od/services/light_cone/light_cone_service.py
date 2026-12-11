@@ -3,6 +3,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from one_dragon.base.screen.template_loader import TemplateLoader
+from one_dragon.utils.log_utils import log
+from sr_od.services import wiki_parser
 from sr_od.services.game_data_loader import load_game_data
 from sr_od.services.light_cone.light_cone_def import (
     LightConeAscension,
@@ -14,23 +16,31 @@ if TYPE_CHECKING:
     import numpy as np
 
     from sr_od.services.light_cone.light_cone_templates import LightConeTemplate
+    from sr_od.services.wiki_client import WikiClient
 
 _LIGHT_CONES_FILE = ('light_cone', 'light_cones.json')
-_ASCENSION_FILE = ('light_cone', 'light_cone_ascension.json')
 
 
 class LightConeService:
-    """光锥域的数据与识别模板。
+    """光锥名单、晋阶查询与识别模板。
 
-    数据视图来自 assets/game_data/light_cone 下的两份文件；模板视图由盘上模板资产和数据视图派生。
-    构造时不读文件，每个视图在第一次访问时才读、构建后只读。
-    template_loader 传 None 时，要读模板库的视图（card_faces、tm_prep_tpls、superimpose_tpls）不可用，访问会报 ValueError；
+    名单与模板视图来自仓库文件；晋阶材料表按需向 BWIKI 取数，两层缓存在取数客户端里。
+    构造时不读文件、不发请求：名单与模板视图在第一次访问时才读。不传 wiki_client 时
+    名单与模板照常能用，查晋阶的方法抛 ValueError；template_loader 传 None 时模板视图
+    （card_faces、tm_prep_tpls、superimpose_tpls）不可用，访问会报 ValueError；
     读角标头像图片的 icon_tpls、icon_feats、icon_hists 不需要它。
     """
 
-    def __init__(self, template_loader: TemplateLoader | None = None, data_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        template_loader: TemplateLoader | None = None,
+        data_dir: Path | None = None,
+        wiki_client: 'WikiClient | None' = None,
+    ) -> None:
         self.template_loader: TemplateLoader | None = template_loader
         self.data_dir: Path | None = data_dir
+        self.wiki_client: WikiClient | None = wiki_client
+        """官方 wiki 取数客户端；None = 没传入，查晋阶的方法抛 ValueError。"""
 
     @cached_property
     def light_cones(self) -> tuple[LightConeDef, ...]:
@@ -41,19 +51,31 @@ class LightConeService:
         """光锥中文名 → 定义。"""
         return {cone.name: cone for cone in self.light_cones}
 
-    @cached_property
-    def ascension_data(self) -> dict[str, dict[str, dict[str, int]]]:
-        """光锥中文名 → 段名 → 材料名 → 数量。"""
-        return load_game_data(*_ASCENSION_FILE, data_dir=self.data_dir)
-
     def resolve_light_cone(self, name: str) -> LightConeDef | None:
         """光锥名 → 定义（miss 返回 None，不抛异常）。"""
         return self.by_name.get(name)
 
+    def _require_wiki_client(self) -> 'WikiClient':
+        if self.wiki_client is None:
+            raise ValueError('查养成详情需要取数客户端：构造 CharacterService（或 LightConeService）时传入 wiki_client')
+        return self.wiki_client
+
     def get_ascension(self, cn_name: str) -> LightConeAscension | None:
-        """光锥中文名 → 晋阶材料表;表内无该光锥返回 None。"""
-        stages = self.ascension_data.get(cn_name)
+        """光锥中文名 → 晋阶材料表。名单里没有这把光锥返回 None；BWIKI 上没有这一页、
+        或页面里没有带材料的晋阶段时返回 None 并打一条告警。"""
+        from sr_od.services.wiki_client import WikiPageNotFoundError
+
+        cone = self.resolve_light_cone(cn_name)
+        if cone is None:
+            return None
+        try:
+            page = self._require_wiki_client().get_bwiki_page(cone.name)
+        except WikiPageNotFoundError:
+            log.warning(f'BWIKI 上没有「{cone.name}」这个页面，光锥晋阶按没有处理')
+            return None
+        stages = wiki_parser.parse_bwiki_cone_ascension(page)
         if stages is None:
+            log.warning(f'BWIKI 页面「{cone.name}」里找不到晋阶材料表，光锥晋阶按没有处理')
             return None
         return LightConeAscension(
             cn_name, [LightConeStage(name, mats) for name, mats in stages.items()])

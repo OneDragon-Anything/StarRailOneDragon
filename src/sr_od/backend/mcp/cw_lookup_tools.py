@@ -3,16 +3,17 @@
 
 数据单一真相源 = ``CurrencyWarService``(``src/sr_od/services/currency_war/``;
 角色、角色 BWIKI 数值层、羁绊、装备、道具、投资策略与环境、主角光环、敌方词缀),
-存储 = ``assets/game_data/cw_*/`` JSON——本模块零 IO、零状态、无游戏依赖;
-JSON 随版本重跑更新后本族工具自动跟上(无复制数据)。
+存储 = ``assets/game_data/cw_*/`` JSON——除角色常规技能经收敛层按需向官方 wiki 取数外,
+本模块不读外部数据、无游戏依赖;JSON 随版本重跑更新后本族工具自动跟上(无复制数据)。
 
 与 ``analyze_screen`` 分工:本族查**静态定义**(角色费用与羁绊所属、角色赋能与常规
 技能原文与货币战争逐星数值、羁绊档位效果、装备效果与配方、道具效果与来源);对局动态(商店在售、
 板面在场、装备栏持有)走 ``analyze_screen``。角色的技能分三块给,只看一块判断不了
 他该站哪一排:``skills`` = 「角色赋能」,官方攻略广场 config 的描述镜像(各星级段
 相同只给一份;只讲是干什么的,不含属性数值——属性数值看游戏内角色详情面板);
-``base_skills`` = 角色在常规玩法里的技能(``cw_char_base_skills`` 对接官方 wiki
-镜像);``bwiki`` = 货币战争里的逐星数值列表(``_CW.bwiki_chars``,BWIKI 角色页
+``base_skills`` = 角色在常规玩法里的技能(``cw_char_base_skills`` 经收敛层按需向
+米游社官方 wiki 取,按名字查到恰好一个角色时才取);``bwiki`` = 货币战争里的逐星数值列表
+(``_CW.bwiki_chars``,BWIKI 角色页
 镜像——玩家编辑站,可能滞后于版本;按费用档各一条,多费用角色如星神★阿哈按 4/5/7 费
 各有一块;BWIKI 没填的角色为空列表)。
 角色赋能加在本体技能上,站前台的角色照常用本体技能。本族给到的是决策
@@ -46,6 +47,7 @@ costs=[4,5,7];道具、装备精确命中规范名或别名都算;投资域同�
 not_found 仅用于 query 查无。
 """
 
+from collections.abc import Callable
 from typing import Annotated
 
 from mcp.server import MCPServer
@@ -53,9 +55,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import wear_check
-from sr_od.application.currency_war.knowledge.cw_char_base_skills import (
-    get_char_base_skills,
-)
+from sr_od.application.currency_war.knowledge.cw_char_base_skills import CharBaseSkill
 from sr_od.backend.backend_context import SrBackendContext
 from sr_od.services.currency_war.currency_war_def import (
     CharacterSkill,
@@ -144,7 +144,10 @@ class CwCharInfo(BaseModel):
                     '系统赠送单位为空列表)')
     base_skills: list[CwBaseSkillInfo] = Field(
         description='角色在常规玩法里的技能(普攻/战技/终结技/天赋,加额外能力)。站前台时照常用的就是这套,角色赋能加在它上面;'
-                    '货币战争专属、常规玩法里没有的角色(如帕姆王)和系统赠送单位为空列表')
+                    '货币战争专属、常规玩法里没有的角色(如帕姆王)和系统赠送单位为空列表;'
+                    '只有按名字查到恰好一个角色时才带;列清单与模糊命中多个时为空列表,要看某个角色的常规技能就按名字单独查他;'
+                    '常规技能取不到时也是空列表(官方接口不通、官方词条还没做完、名单里这个角色的官方词条编号没登记对),'
+                    '这时服务日志里有一条告警')
     bwiki: list[CwBwikiInfo] = Field(
         default_factory=list,
         description='BWIKI 的货币战争数值块列表(按费用升序,多费用角色如星神★阿哈按档各有一块;'
@@ -313,9 +316,12 @@ def _skill_infos(skills: tuple[CharacterSkill, ...]) -> list[CwSkillInfo]:
                         category_tags=list(s.category_tags), desc=s.desc) for s in skills]
 
 
-def _base_skill_infos(name: str) -> list[CwBaseSkillInfo]:
-    """角色名 → 常规玩法技能条目(官方顺序;字段透传)。"""
-    return [CwBaseSkillInfo(tag=s.tag, name=s.name, desc=s.desc) for s in get_char_base_skills(name)]
+def _base_skill_infos(name: str,
+                      base_skills_of: Callable[[str], tuple[CharBaseSkill, ...]] | None) -> list[CwBaseSkillInfo]:
+    """角色名 → 常规玩法技能条目(官方顺序;字段透传);来源为 None(列清单与多候选路径)时给空列表。"""
+    if base_skills_of is None:
+        return []
+    return [CwBaseSkillInfo(tag=s.tag, name=s.name, desc=s.desc) for s in base_skills_of(name)]
 
 
 def _bwiki_infos(name: str, costs: list[int]) -> list[CwBwikiInfo]:
@@ -341,11 +347,13 @@ def _bwiki_infos(name: str, costs: list[int]) -> list[CwBwikiInfo]:
     return out
 
 
-def _merge_char_entries(name: str) -> list[CwCharInfo]:
+def _merge_char_entries(name: str,
+                        base_skills_of: Callable[[str], tuple[CharBaseSkill, ...]] | None) -> list[CwCharInfo]:
     """按规范名合并同名多档条目(星神★阿哈 4/5/7 → costs=[4,5,7] 单条)。
 
     多档 skills 全同(生成器同名多档守卫保证),取首档;任一档 is_expert/is_hide
-    即置真(既有口径)。常规技能按角色名取,和费用档无关;bwiki 按费用档逐档取齐。
+    即置真(既有口径)。常规技能按角色名取,和费用档无关,仅在按名字单命中路径传入
+    来源(list_all 与模糊多候选传 None,条目的 base_skills 为空列表);bwiki 按费用档逐档取齐。
     """
     same_name = [c for c in _CW.characters if c.name == name]
     if not same_name:
@@ -364,7 +372,7 @@ def _merge_char_entries(name: str) -> list[CwCharInfo]:
         is_hide=any(c.is_hide for c in same_name),
         system_note='',
         skills=_skill_infos(first.skills),
-        base_skills=_base_skill_infos(name),
+        base_skills=_base_skill_infos(name, base_skills_of),
         bwiki=_bwiki_infos(name, costs),
     )]
 
@@ -384,15 +392,22 @@ def lookup_cw_char(
     query: str = '',
     cost: int | None = None,
     list_all: bool = False,
+    *,
+    base_skills_of: Callable[[str], tuple[CharBaseSkill, ...]],
 ) -> CwCharLookupOut:
-    """角色域查询实现(匹配策略见模块 docstring)。"""
+    """角色域查询实现(匹配策略见模块 docstring)。
+
+    base_skills_of: 角色名 → 常规玩法技能元组(收敛层 ``SrBackendContext.char_base_skills``),
+    仅按名字查到恰好一个角色时才调用;列清单与模糊命中多个的路径不取常规技能(向装配传 None,
+    条目的 base_skills 为空列表)——一次列清单最多十几个角色,逐个等外网会拖到超过客户端超时。
+    """
     all_names = [c.name for c in _CW.characters]
     if list_all:
         if cost is None:
             raise ValueError('list_all 需要至少一个过滤条件(如 cost=4);查询已知名字用 query 精确/模糊匹配')
         entries: list[CwCharInfo] = []
         for name in dict.fromkeys(all_names):
-            merged = _merge_char_entries(name)
+            merged = _merge_char_entries(name, None)
             if merged and cost in merged[0].costs:
                 entries.append(merged[0])
         return CwCharLookupOut(status='success', matches=entries)
@@ -404,7 +419,7 @@ def lookup_cw_char(
                    | {name for name in _CW.system_units if query in name or name in query})
     system_exact = query in _CW.system_units
     if exact:
-        return CwCharLookupOut(status='success', matches=_merge_char_entries(query))
+        return CwCharLookupOut(status='success', matches=_merge_char_entries(query, base_skills_of))
     if system_exact:
         return CwCharLookupOut(status='success',
                                matches=[_system_unit_info(query, _CW.system_units[query].source)])
@@ -413,14 +428,14 @@ def lookup_cw_char(
         if name in _CW.system_units:
             return CwCharLookupOut(status='success',
                                    matches=[_system_unit_info(name, _CW.system_units[name].source)])
-        return CwCharLookupOut(status='success', matches=_merge_char_entries(name))
+        return CwCharLookupOut(status='success', matches=_merge_char_entries(name, base_skills_of))
     if len(fuzzy) > 1:
         matches: list[CwCharInfo] = []
         for name in fuzzy:
             if name in _CW.system_units:
                 matches.append(_system_unit_info(name, _CW.system_units[name].source))
             else:
-                matches.extend(_merge_char_entries(name))
+                matches.extend(_merge_char_entries(name, None))
         return CwCharLookupOut(status='ambiguous', matches=matches)
     return CwCharLookupOut(status='not_found', matches=[])
 
@@ -690,10 +705,11 @@ def lookup_cw_affix(query: str = '', list_all: bool = False) -> CwAffixLookupOut
     return CwAffixLookupOut(status='not_found', matches=[])
 
 
-# ===== MCP 工具注册(七工具均为纯静态查询,不触达 backend 运行时) =====
+# ===== MCP 工具注册(角色常规技能经收敛层取数,其余静态查询不触达 backend 运行时) =====
 
 def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
-    """注册货币战争静态查询工具族(签名与各 register_* 族一致;backend 参数本族不消费)。"""
+    """注册货币战争静态查询工具族(签名与各 register_* 族一致;backend 仅供 ``cw_char_lookup``
+    的常规技能字段经收敛层取数,其余六工具不消费)。"""
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争角色'))
     def cw_char_lookup(
@@ -705,7 +721,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按 cost 过滤返回全量角色(如「4 费都有谁」);需提供 cost;默认 false')] = False,
     ) -> CwCharLookupOut:
-        """观察类(只读,零 IO 纯常量查询,不需要登录与游戏在线)。按名字查货币战争角色的静态定义——费用/站位/分类标签/所属羁绊(阵营+流派+独立)/专家顾问标记/隐藏标记/技能原文。技能原文分三块:角色赋能(技能名、站前台还是站后台、分类标签、效果原文)、角色在常规玩法里的技能(普攻/战技/终结技/天赋和额外能力的效果原文)、货币战争里的逐星数值(bwiki 块,见下)。
+        """观察类(只读;费用、羁绊、角色赋能来自仓库里的数据,不需要登录与游戏在线;按名字查到恰好一个角色时才带常规技能,它向米游社官方 wiki 取,用到时才取,本地没有缓存时第一次查询需要联网)。按名字查货币战争角色的静态定义——费用/站位/分类标签/所属羁绊(阵营+流派+独立)/专家顾问标记/隐藏标记/技能原文。技能原文分三块:角色赋能(技能名、站前台还是站后台、分类标签、效果原文)、角色在常规玩法里的技能(普攻/战技/终结技/天赋和额外能力的效果原文)、货币战争里的逐星数值(bwiki 块,见下)。
 
         决策用途:商店出牌时快速判断「这张牌是什么、进哪条线」(费用与羁绊所属)、
         凑羁绊时确认候选成员、看到陌生角色时读技能原文了解它靠什么打。判断一个角色
@@ -725,7 +741,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         走 ``cw_trait_lookup``;查装备效果配方走 ``cw_equip_lookup``;查对局动态(商店
         在售/板面在场)走 ``analyze_screen``。
         """
-        return lookup_cw_char(query, cost, list_all)
+        return lookup_cw_char(query, cost, list_all, base_skills_of=backend.char_base_skills)
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争羁绊'))
     def cw_trait_lookup(

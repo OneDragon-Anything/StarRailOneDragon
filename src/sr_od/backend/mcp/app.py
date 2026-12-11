@@ -434,7 +434,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
     # 实例各一份、首次调用时装配，注册期不构建——backend 为测试替身时零副作用）
     register_mys_tools(mcp, backend)
     register_character_tools(mcp, backend)
-    register_cw_lookup_tools(mcp, backend)  # 货币战争静态查询(角色/羁绊/装备;玩家面,backend 参数不消费)
+    register_cw_lookup_tools(mcp, backend)  # 货币战争静态查询(角色/羁绊/装备;玩家面;角色常规技能经 backend 取数,其余六工具不消费)
     register_light_cone_tools(mcp, backend)
     register_relic_tools(mcp, backend)
     register_game_config_tools(mcp, backend)

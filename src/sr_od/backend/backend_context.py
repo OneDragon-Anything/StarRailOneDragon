@@ -45,6 +45,7 @@ from one_dragon.base.screen.screen_info import ScreenInfo
 from one_dragon.utils import cv2_utils, debug_utils, os_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log, mask_text
+from sr_od.backend import data_lookup
 from sr_od.backend.schemas import (
     AnalyzeScreenResult,
     ApplicationInfo,
@@ -74,6 +75,9 @@ if TYPE_CHECKING:
 
     from one_dragon.base.operation.operation import Operation
     from one_dragon.base.screen.screen_observer import ScreenObserver
+    from sr_od.application.currency_war.knowledge.cw_char_base_skills import (
+        CharBaseSkill,
+    )
     from sr_od.backend.screen_match import ScreenMatch
 
 
@@ -680,12 +684,13 @@ class SrBackendContext:
         - 生命周期方法（``start``/``shutdown``）通过 ``asyncio.to_thread``
           在线程池中调用 ``SrContext`` 的同步初始化/清理逻辑，避免阻塞事件循环。
         - ``ctx`` 属性仅供同进程内部使用，不应通过适配器对外暴露原始 context。
-        - 不做就绪校验的方法有三类，其余对外方法在进入业务逻辑前先调用 ``_ensure_ready`` 校验：
+        - 不做就绪校验的方法有四类，其余对外方法在进入业务逻辑前先调用 ``_ensure_ready`` 校验：
           运行槽委托入口（``start_run`` / ``query_status`` / ``stop``）；账号实例方法
           （``align_active_instance`` / ``list_instances`` / ``switch_instance``，只读写配置文件
           和进程内的账号下标，不需要游戏在线）；运行受理被拒时的文案装配
           （``run_refusal_response`` / ``run_refusal_error``，只读运行状态）与生命周期方法
-          （``start`` / ``shutdown``）。
+          （``start`` / ``shutdown``）；养成数据查询（``lookup_character`` / ``lookup_light_cone`` /
+          ``char_base_skills``，只用到 ctx 上惰性构造的服务，不依赖上下文初始化的任何产物）。
     """
 
     def __init__(self, ctx: SrContext) -> None:
@@ -1929,6 +1934,34 @@ class SrBackendContext:
         """停止当前运行(单槽)。无运行时 stopped=False(幂等正常结果,目标态已成立)。"""
         stopped, source = self.run_slot._stop()
         return RunStopResult(stopped=stopped, source=source if stopped else None)
+
+    def lookup_character(self, query: str = '', rarity: int | None = None, path_cn: str | None = None,
+                         element_cn: str | None = None, list_all: bool = False,
+                         with_ascension: bool = False) -> dict:
+        """角色基础信息查询（MCP 工具 ``character_lookup`` 的收敛层入口）。
+
+        返回的信封与字段的完整用法见 ``sr_od.backend.mcp.character_tools`` 里
+        ``character_lookup`` 的说明，入参的名字、顺序、默认值与它逐一相同。
+        """
+        return data_lookup.lookup_character(self._ctx.character_service, self._ctx.material_service,
+                                            query, rarity, path_cn, element_cn, list_all, with_ascension)
+
+    def lookup_light_cone(self, query: str = '', rarity: int | None = None, path_id: str | None = None,
+                          list_all: bool = False, with_ascension: bool = False) -> dict:
+        """光锥定义查询（MCP 工具 ``cone_lookup`` 的收敛层入口）。
+
+        返回的信封与字段的完整用法见 ``sr_od.backend.mcp.light_cone_tools`` 里
+        ``cone_lookup`` 的说明，入参的名字、顺序、默认值与它逐一相同。
+        """
+        return data_lookup.lookup_light_cone(self._ctx.light_cone_service, self._ctx.material_service,
+                                             query, rarity, path_id, list_all, with_ascension)
+
+    def char_base_skills(self, cw_name: str) -> 'tuple[CharBaseSkill, ...]':
+        """货币战争角色在常规玩法里的技能原文（MCP 工具 ``cw_char_lookup`` 的 ``base_skills``
+        字段经它取数）。取不到（官方接口不通、官方词条还没做完、名单登记错、没传取数客户端）
+        时返回空元组并打服务日志告警，不报错；字段说明见 ``cw_lookup_tools`` 里 ``CwCharInfo.base_skills``。
+        """
+        return data_lookup.char_base_skills(self._ctx.character_service, cw_name)
 
     async def start(self) -> None:
         """启动服务：在线程池中初始化 ``SrContext``，不阻塞事件循环。

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from one_dragon.base.operation.application.plugin_info import PluginSource
 from one_dragon.base.operation.one_dragon_context import OneDragonContext
-from one_dragon.utils import i18_utils
+from one_dragon.utils import i18_utils, os_utils
 from sr_od.application.assignments.assignments_run_record import AssignmentsRunRecord
 from sr_od.application.buy_xianzhou_parcel.buy_xianzhou_parcel_run_record import (
     BuyXianZhouParcelRunRecord,
@@ -70,6 +70,7 @@ if TYPE_CHECKING:
     from sr_od.services.light_cone.light_cone_service import LightConeService
     from sr_od.services.material.material_service import MaterialService
     from sr_od.services.relic.relic_service import RelicService
+    from sr_od.services.wiki_client import WikiClient
 
 
 class TeamInfo:
@@ -278,13 +279,25 @@ class SrContext(OneDragonContext):
         return dirs
 
     @cached_property
+    def wiki_client(self) -> 'WikiClient':
+        """官方 wiki 取数客户端：官方详情与 BWIKI 页面的两层缓存在客户端里，磁盘缓存落 <工作目录>/.temp/game_data。
+        与实例配置无关，不进 ``reload_instance_config()`` 重置。
+        只拼缓存目录路径，不用 ``get_path_under_work_dir``：它会立刻建目录，与「写盘失败不影响本次返回」冲突。
+        """
+        from sr_od.services.wiki_client import RequestsFetcher, WikiClient
+        return WikiClient(
+            fetch=RequestsFetcher(),
+            cache_dir=Path(os_utils.get_work_dir()) / '.temp' / 'game_data',
+        )
+
+    @cached_property
     def light_cone_service(self) -> 'LightConeService':
-        """光锥域 service：三份数据文件的读取与查询 + 六个只读的识别模板视图（由盘上模板资产和数据视图确定性派生）。
+        """光锥域 service：名单与六个只读的识别模板视图来自仓库文件；晋阶表经 ``wiki_client`` 按需取数。
         与实例配置无关，不进 ``reload_instance_config()`` 重置；生命周期随 ctx。
         service 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
         """
         from sr_od.services.light_cone.light_cone_service import LightConeService
-        return LightConeService(self.template_loader)
+        return LightConeService(self.template_loader, wiki_client=self.wiki_client)
 
     @cached_property
     def relic_service(self) -> 'RelicService':
@@ -297,12 +310,12 @@ class SrContext(OneDragonContext):
 
     @cached_property
     def character_service(self) -> 'CharacterService':
-        """角色域 service：五份数据文件的读取与查询 + 角色头像模板视图。
+        """角色域 service：名单与角色头像模板来自仓库文件；行迹、星魂、晋阶、行迹材料经 ``wiki_client`` 按需取数。
         与实例配置无关，不进 ``reload_instance_config()`` 重置；生命周期随 ctx。
         service 模块在体内惰性 import 避免顶部依赖环；返回注解用字符串，免运行时 import。
         """
         from sr_od.services.character.character_service import CharacterService
-        return CharacterService(self.template_loader)
+        return CharacterService(self.template_loader, wiki_client=self.wiki_client)
 
     @cached_property
     def material_service(self) -> 'MaterialService':
