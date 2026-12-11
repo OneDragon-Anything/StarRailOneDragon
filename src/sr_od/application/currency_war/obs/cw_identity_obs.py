@@ -730,6 +730,7 @@ def after_bench_row_read(
     不传 = 没有复核,候选格直接是未知格。
     ``item_by_slot`` = :func:`_bench_item_kind_by_slot` 的结果,调用方已经算过的就不重算。
     表长 = 活跃备战席容量(kernel ``active_capacity_limit``,缺省 9)——防容量时限效果激活期观察按 9 槽覆盖 logic 容量值;零占用 → None(失读非全空):overlay 残留 / 动画帧 / 识别退化都会产空读,禁把「全槽空」当观察,调用方走 carried。
+    给 agent 的读数要数空格,由认一遍另造全空视图(:func:`all_empty_bench_view`)。
     :param session: 局会话;视图容量从它对应的状态容器取(不传 = 当前局),历史图给默认容量(:func:`active_bench_capacity`)。
     """
     capacity = active_bench_capacity(ctx, session)
@@ -829,6 +830,13 @@ def _bench_view_of(hits: list[tuple[int, Unit]],
     if all(sl.kind == 'empty' for sl in slots):
         return None
     return BenchView(slots=slots, capacity=capacity)
+
+
+def all_empty_bench_view(capacity: int = BENCH_CAPACITY_DEFAULT) -> BenchView:
+    """判了、逐格都是空的备战席视图(每格 empty,格数 = 活跃容量),只给 agent 的读数用。
+    读数函数自己不给这种视图(``_bench_view_of`` 零占用返 None:写状态那一侧要把它当空读沿用上一次的值),
+    所以由认一遍在判完以后另造一份。"""
+    return BenchView(slots=[BenchSlot(kind='empty')] * capacity, capacity=capacity)
 
 
 # ===== 未知格:候选格、双帧确认门、复核窗口与留证间隔 =====

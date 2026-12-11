@@ -76,6 +76,7 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
     active_bench_capacity,
     after_bench_row_read,
     after_deployed_row_read,
+    all_empty_bench_view,
     bench_unknown_candidates,
     confirm_unknown_slots,
     confirmed_unknown_slots,
@@ -214,6 +215,10 @@ class PrepFrameReading:
     back_hits: list[tuple[int, Unit]] = field(default_factory=list)
     bench_hits: list[tuple[int, Unit]] = field(default_factory=list)
     bench_view: BenchView | None = None
+    #: 备战席这一帧判了、逐格占用判断都是空时的全空视图(每格 empty,格数 = 活跃容量)。
+    #: 没判、有占用、或在合成特效窗内是 None。只给 agent 的读数用;
+    #: 写状态那一侧不看它(空读照旧沿用上一次的值)。
+    bench_all_empty: BenchView | None = None
     back_layout_slots: int | None = None
     owned_hits: list[EquipHit] | None = None
     owned_cells: list[EquipCell] | None = None
@@ -892,10 +897,14 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     front_final = units.front_hits + list(unknown.front_hits2)
     back_final = units.back_hits + list(unknown.back_hits2)
     bench_view = None
+    bench_all_empty: BenchView | None = None
     if templates is not None and unknown.prep_block is None and not unknown.gold_overlay_open:
         bench_view = after_bench_row_read(
             ctx, frame, units.bench_hits, session=session, confirmed=unknown.bench_confirmed,
             item_by_slot=unknown.item_by_slot)
+        # 判了、逐格都是空:给 agent 的读数要数得出空格。合成特效窗内的空读不可信,不给。
+        if bench_view is None and not merge_effect:
+            bench_all_empty = all_empty_bench_view(active_bench_capacity(ctx, session))
     if templates is not None and not shop_open:
         after_deployed_row_read(ctx, frame, templates, layout, back_final, units.back_slots)
     bench_overflow = find_area(frame, SCREEN_NAME, '告警-备战席已满')
@@ -919,6 +928,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         back_hits=back_final,
         bench_hits=units.bench_hits,
         bench_view=bench_view,
+        bench_all_empty=bench_all_empty,
         back_layout_slots=eq_n,
         owned_hits=owned_hits,
         owned_cells=icons.owned_cells,
@@ -1072,6 +1082,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     full_read 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉 _SHOP_OPEN_OMIT_KEYS 里被面板挡住的键
     (键不出现,和「读了但没读到」区分开)。
     被门挡住的域(读数的 ``prep_block`` 非空)读数键给 None:front_line、back_line、board;备战席被挡(含金币说明浮层开着)时 bench 是 None。
+    备战席判了、又读成全空、且不在合成特效窗内时,bench 是活跃容量个空格(``PrepFrameReading.bench_all_empty``)。
     标量按键看回执的可读位,没读到给 None;容量不在给 agent 的结果里。
     """
     receipt = reading.read_receipt
@@ -1104,7 +1115,11 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                          for s in range(1, reading.back_layout_slots + 1)]
     bench: dict | None = None
     bv = reading.bench_view
-    if bv is not None and any(s.kind != 'empty' for s in bv.slots):
+    if bv is not None and not any(s.kind != 'empty' for s in bv.slots):
+        bv = None   # 没有任何占用格的普通视图不当读数(读数函数不给这种视图,手工造的读数里可能有)
+    if bv is None:
+        bv = reading.bench_all_empty   # 判了、逐格都是空:给空格,调用方数得出空位
+    if bv is not None:
         bv_dict = asdict(bv)
         bv_dict.pop('capacity')   # 只改给 agent 的这一份:备战画面上看不到容量这个数
         slots_out: list[dict] = []
@@ -1261,7 +1276,10 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              'unit: Unit dict 或 null, item: 占槽物品名或 null};'
              'unit 槽元素 = char_id/star/equips/uid,star = 星级;这一帧没数到星是 None,备战席无 below icon→equips 恒 [];'
              '占位物品槽 kind 识别期细分;unknown = 有东西但认不出,unit 和 item 都是 null;算占位,不算角色;'
-             '空读、画面不干净、被浮层盖住时→None)',
+             '备战席全空时 slots 里全是 empty(格数 = 备战席当前的格数,缺省 9;历史图按缺省 9),数 empty 就是空格数;'
+             '这是本帧从画面上读到的,不是补的默认值。'
+             '这种帧对局状态里的备战席没有跟着更新(空读不写,留上一次的值),两面可以不一样。'
+             'None = 这一帧没有可信的备战席读数,不是没有空格:头像模板没加载、画面被盖住、金币说明浮层开着、合成特效窗内)',
     'owned_equips': '右侧 owned 装备栏 list(按 slot 升序;元素 {slot,name,category,cx,cy,inliers,advanced,badge,may_be,basic_names,wear_only_by,wearable};'
                     'slot = 1..15 1 基槽位号(按填充序:1..3 顶部材料带右→左,4..9 装备区右列上→下,10..15 左列上→下);'
                     '槽位 1..3 是材料带,放道具(category 是「消耗品」):不是装备,不能穿戴,用工具动作 op 拖着用;'
