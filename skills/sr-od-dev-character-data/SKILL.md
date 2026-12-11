@@ -17,7 +17,7 @@ description: 维护崩坏:星穹铁道「角色数据」全流程的单一入口
 - 接口细节(域名/参数/字段位置/已知坑)见 sr-od-official-api:米游社的在 `references/米游社/wiki-角色.md`,国际服英文名的在 `references/国际服wiki/wiki-角色.md`。本文不重复。
 - 运行方式:项目根目录 `uv run python <脚本路径>`。`generate_ascension_const.py` 用到第三方库 `yaml` 并导入项目代码,其余脚本只用标准库。一律经 `uv run` 跑,不用另配环境。
 - **收录判据**:关键字段齐全才收录;空壳词条(有页面无 avatarId)、占位(avatarId=0)、前瞻未实装(详情行迹**模块名**带「前瞻」,正文提及不算)一律不录。
-- **wiki 映射内嵌于脚本**(2026-11-12 起废除中间权威表 JSON):数字 ID ↔ 中文名/英文名/命途/属性/星级的映射在 `scripts/_wiki_map.py`(WIKI_CHARACTERS dict),是各脚本与人工对账的锚;新角色手工加条目,跑 `align_character_ids.py` 对账验证;不刷不影响按列表录入。
+- **wiki 映射内嵌于脚本**:数字 ID ↔ 中文名/英文名/命途/属性/星级的映射在 `scripts/_wiki_map.py`(WIKI_CHARACTERS dict),是各脚本与人工对账的锚;新角色手工加条目,跑 `align_character_ids.py` 对账验证;不刷不影响按列表录入。
 
 ## 2. 按角色列表更新项目的角色数据
 
@@ -51,7 +51,7 @@ description: 维护崩坏:星穹铁道「角色数据」全流程的单一入口
 - **technique_type**(读秘技描述分类,决定战斗 op 先放秘技还是先攻击;文件里写的就是这里的常量名):直接攻击无增益 → `TECHNIQUE_ATTACK`;获得持续增益不攻击 → `TECHNIQUE_BUFF`;部署持续领域 → `TECHNIQUE_AREA`;增益由攻击触发或强化攻击 → `TECHNIQUE_BUFF_ATTACK`;同上且攻击后消失 → `TECHNIQUE_BUFF_ATTACK_DISAPPEAR`。拿不准就对比同型既有角色。
 - **buff_lasting_seconds**:秘技增益持续秒数;描述明确给秒数按描述,常驻类填 999(先例 ruanmei),拿不准用默认 20。
 - **注册点**:`characters.json` 的数组末尾追加(按实装顺序);`src/sr_od/services/character/character_service.py` 的 `_SPECIAL_ATTACK_CHARACTER_IDS` 仅当非输出命途但玩法 op 需当攻击位才加(先例 kafka、acheron),无消费方不加。
-- **对齐链**:`avatarId ↔ 本 skill scripts/_wiki_map.py(键 en_normalized == Character.id) ↔ 模板目录名`。消费方:`src/sr_od/services/character/character_templates.py`(模板链,目录名直连)、`src/sr_od/services/character/character_service.py`(数字 id 链:按数字编号取行迹和星魂)。例外:开拓者 8001-8010 奇数男(caelum_*)偶数女(stelle_*)按命途配对;三月七 1224 官方名「仙舟三月七」无独立英文名 → march7th_hunt;同名多形态禁止裸中文名连表。
+- **对齐链**:`avatarId ↔ 本 skill scripts/_wiki_map.py(en_normalized == Character.id) ↔ 模板目录名`。对账走本 skill `scripts/align_character_ids.py`:主键是表条目的 `en_normalized` 等于 `Character.id`,只在英文名是单个词时成立;英文名不止一个词时,表里的 `en_normalized` 不带下划线(如 `theherta`、`rintohsaka`),和 id(`the_herta`、`rin_tohsaka`)不相等,这类角色连同开拓者、三月七都写在脚本的手工表 `MANUAL` 里逐条写死;新角色英文名不止一个词、又没往 `MANUAL` 加时,脚本会把它列进「未对账」清单。消费方:`src/sr_od/services/character/character_templates.py`(模板链,目录名直连)、`src/sr_od/services/character/character_service.py`(数字 id 链:按数字编号取行迹和星魂)。例外:开拓者 8001-8010 奇数男(caelum_*)偶数女(stelle_*)按命途配对;三月七 1224 官方名「仙舟三月七」无独立英文名 → march7th_hunt;同名多形态的角色,不能只靠中文名把两边对上,要用带形态的英文 id。
 
 ## 附录 B. 皮肤头像模板 id 定义
 

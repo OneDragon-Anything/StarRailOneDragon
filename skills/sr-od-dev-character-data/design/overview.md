@@ -17,7 +17,7 @@
 - `SKILL.md`：三步流程，加三个附录（角色 id 定义、皮肤模板 id 定义、两个模板库的位置与用途）。
 - 拉取脚本两个：`fetch_sr_wiki_characters.py`、`fetch_hoyowiki_en_names.py`。
 - 生成器一个：`generate_ascension_const.py`（产出材料的副本产出表）。
-- 对账脚本 `align_character_ids.py`。对账的锚是 `scripts/_wiki_map.py` 里的 `WIKI_CHARACTERS`，键是归一化以后的英文名。
+- 对账脚本 `align_character_ids.py`。对账的锚是 `scripts/_wiki_map.py` 里的 `WIKI_CHARACTERS`（字典以 avatarId 为键），对账键是每个条目里的 `en_normalized` 字段，英文名单个词时它等于 `Character.id`；多词英文名（归一化后不带下划线）靠脚本里的 `MANUAL` 手工表。
 - 项目侧配套：角色 service `src/sr_od/services/character/character_service.py`。
 
 ## 4. 关键设计动机

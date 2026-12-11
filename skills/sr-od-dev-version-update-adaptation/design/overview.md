@@ -22,5 +22,5 @@
 - **路由器式结构**:适配项随版本增长(新角色只是第一项),全塞 SKILL.md 会持续膨胀;references 按需加载控制注入 token,新适配项按固定结构补档即可扩展。
 - **新角色数据独立成项**:几乎每版本都发生,且入口分散(角色数据文件 `characters.json` + 头像模板两处);漏一处只是识别能力降级不报错——OCR 读名是主通道、头像特征是兜底,漏头像时运行期仅日志报「角色头像文件缺失」,所以验证节要求两条通道都过。
 - **角色信息获取只写公开路径**:获取方式写「优先本机可用 skill 目录里的角色信息获取类 skill,否则参考当前模板库 / 游戏内截图 / 米游社」。游戏内获取是否可用由验证门实测裁决,方法差异不进 skill 正文。
-- **官方数据的快照纪律**:`assets/game_data/character/characters.json` 本身就是数据快照(提交进仓),符合官方 API skill 的「先快照再消费」纪律;官方词条可能空壳 / 占位 / 前瞻,录入判据回指 sr-od-official-api 的 `references/米游社/wiki-角色.md`「已知坑」一节。
+- **官方数据的快照纪律**:`assets/game_data/character/characters.json` 本身就是数据快照(提交进仓),符合官方 API skill 的「先快照再消费」纪律;官方词条可能空壳 / 占位 / 前瞻,录入判据回指 sr-od-official-api 的 `references/米游社/wiki-角色.md` §3。
 - **id 即稳定基准**:Character.id 被用户 config yaml 与头像目录引用,改 id = 静默断链,所以规则里明确「定了不改」,新增前先 grep 防撞。
