@@ -114,7 +114,7 @@ TECHNIQUE_BUFF_ATTACK_DISAPPEAR = CharacterTechniqueType(id='buff_attack', remar
 class Character:
 
     def __init__(self, id: str, cn: str, path: CharacterPath, combat_type: CharacterCombatType, level: int, technique_type: CharacterTechniqueType,
-                 buff_lasting_seconds: float = 20, avatar_id: int = 0):
+                 buff_lasting_seconds: float = 20, avatar_id: int = 0, wiki_content_id: int = 0):
         """角色。id: 角色唯一标识;cn: 角色中文名称;path: 命途;combat_type: 属性。"""
 
         self.id: str = id
@@ -131,7 +131,9 @@ class Character:
         """秘技类型"""
         self.buff_lasting_seconds: float = buff_lasting_seconds  # BUFF持续时间
         self.avatar_id: int = avatar_id
-        """游戏内部角色数字 id(米游社 avatar/info 的 id 字段;权威表双源锚定;"""
+        """游戏内部角色数字 id（米游社官方 wiki 详情 `base.userInfo.avatarId`；录入时人工从词条抄录）"""
+        self.wiki_content_id: int = wiki_content_id
+        """官方 wiki 词条编号;0 = 没登记"""
 
     def __lt__(self, other):
         return self.level > other.level \

@@ -80,6 +80,7 @@ class CharacterService:
                 technique_type=_resolve_enum('technique_type', item.get('technique_type'), item.get('cn', item.get('id'))),
                 buff_lasting_seconds=item['buff_lasting_seconds'],
                 avatar_id=item['avatar_id'],
+                wiki_content_id=item.get('wiki_content_id', 0),
             )
             for item in items
         ]

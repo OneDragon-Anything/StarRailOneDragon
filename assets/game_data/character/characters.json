@@ -7,7 +7,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1008
+    "avatar_id": 1008,
+    "wiki_content_id": 380
   },
   {
     "id": "asta",
@@ -17,7 +18,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1009
+    "avatar_id": 1009,
+    "wiki_content_id": 52
   },
   {
     "id": "bailu",
@@ -27,7 +29,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1211
+    "avatar_id": 1211,
+    "wiki_content_id": 564
   },
   {
     "id": "blade",
@@ -37,7 +40,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1205
+    "avatar_id": 1205,
+    "wiki_content_id": 1214
   },
   {
     "id": "bronya",
@@ -47,7 +51,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1101
+    "avatar_id": 1101,
+    "wiki_content_id": 453
   },
   {
     "id": "caelum_destruction",
@@ -57,7 +62,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8001
+    "avatar_id": 8001,
+    "wiki_content_id": 3124
   },
   {
     "id": "caelum_preservation",
@@ -67,7 +73,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8003
+    "avatar_id": 8003,
+    "wiki_content_id": 3123
   },
   {
     "id": "caelum_harmony",
@@ -77,7 +84,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8005
+    "avatar_id": 8005,
+    "wiki_content_id": 411
   },
   {
     "id": "caelum_remembrance",
@@ -87,7 +95,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8007
+    "avatar_id": 8007,
+    "wiki_content_id": 4441
   },
   {
     "id": "caelum_elation",
@@ -97,7 +106,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8009
+    "avatar_id": 8009,
+    "wiki_content_id": 7047
   },
   {
     "id": "clara",
@@ -107,7 +117,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1107
+    "avatar_id": 1107,
+    "wiki_content_id": 414
   },
   {
     "id": "danheng",
@@ -117,7 +128,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1002
+    "avatar_id": 1002,
+    "wiki_content_id": 406
   },
   {
     "id": "danhengimbibitorlunae",
@@ -127,7 +139,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1213
+    "avatar_id": 1213,
+    "wiki_content_id": 1472
   },
   {
     "id": "fuxuan",
@@ -137,7 +150,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1208
+    "avatar_id": 1208,
+    "wiki_content_id": 1646
   },
   {
     "id": "gepard",
@@ -147,7 +161,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1104
+    "avatar_id": 1104,
+    "wiki_content_id": 424
   },
   {
     "id": "guinaifen",
@@ -157,7 +172,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1210
+    "avatar_id": 1210,
+    "wiki_content_id": 1710
   },
   {
     "id": "herta",
@@ -167,7 +183,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1013
+    "avatar_id": 1013,
+    "wiki_content_id": 49
   },
   {
     "id": "himeko",
@@ -177,7 +194,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1003
+    "avatar_id": 1003,
+    "wiki_content_id": 407
   },
   {
     "id": "hook",
@@ -187,7 +205,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1109
+    "avatar_id": 1109,
+    "wiki_content_id": 76
   },
   {
     "id": "huohuo",
@@ -197,7 +216,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1217
+    "avatar_id": 1217,
+    "wiki_content_id": 1712
   },
   {
     "id": "jingliu",
@@ -207,7 +227,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1212
+    "avatar_id": 1212,
+    "wiki_content_id": 1708
   },
   {
     "id": "jingyuan",
@@ -217,7 +238,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1204
+    "avatar_id": 1204,
+    "wiki_content_id": 389
   },
   {
     "id": "kafka",
@@ -227,7 +249,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1005
+    "avatar_id": 1005,
+    "wiki_content_id": 1298
   },
   {
     "id": "luka",
@@ -237,7 +260,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1111
+    "avatar_id": 1111,
+    "wiki_content_id": 1325
   },
   {
     "id": "luocha",
@@ -247,7 +271,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1203
+    "avatar_id": 1203,
+    "wiki_content_id": 1188
   },
   {
     "id": "lynx",
@@ -257,7 +282,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1110
+    "avatar_id": 1110,
+    "wiki_content_id": 1543
   },
   {
     "id": "march7th_preservation",
@@ -267,7 +293,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1001
+    "avatar_id": 1001,
+    "wiki_content_id": 48
   },
   {
     "id": "march7th_hunt",
@@ -277,7 +304,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1224
+    "avatar_id": 1224,
+    "wiki_content_id": 3121
   },
   {
     "id": "natasha",
@@ -287,7 +315,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1105
+    "avatar_id": 1105,
+    "wiki_content_id": 46
   },
   {
     "id": "pela",
@@ -297,7 +326,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1106
+    "avatar_id": 1106,
+    "wiki_content_id": 422
   },
   {
     "id": "qingque",
@@ -307,7 +337,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1201
+    "avatar_id": 1201,
+    "wiki_content_id": 497
   },
   {
     "id": "sampo",
@@ -317,7 +348,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1108
+    "avatar_id": 1108,
+    "wiki_content_id": 386
   },
   {
     "id": "seele",
@@ -327,7 +359,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1102
+    "avatar_id": 1102,
+    "wiki_content_id": 317
   },
   {
     "id": "serval",
@@ -337,7 +370,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1103
+    "avatar_id": 1103,
+    "wiki_content_id": 423
   },
   {
     "id": "silverwolf",
@@ -347,7 +381,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1006
+    "avatar_id": 1006,
+    "wiki_content_id": 1085
   },
   {
     "id": "stelle_destruction",
@@ -357,7 +392,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8002
+    "avatar_id": 8002,
+    "wiki_content_id": 3128
   },
   {
     "id": "stelle_preservation",
@@ -367,7 +403,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8004
+    "avatar_id": 8004,
+    "wiki_content_id": 3127
   },
   {
     "id": "stelle_harmony",
@@ -377,7 +414,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8006
+    "avatar_id": 8006,
+    "wiki_content_id": 872
   },
   {
     "id": "stelle_remembrance",
@@ -387,7 +425,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8008
+    "avatar_id": 8008,
+    "wiki_content_id": 4442
   },
   {
     "id": "stelle_elation",
@@ -397,7 +436,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 8010
+    "avatar_id": 8010,
+    "wiki_content_id": 7046
   },
   {
     "id": "sushang",
@@ -407,7 +447,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1206
+    "avatar_id": 1206,
+    "wiki_content_id": 412
   },
   {
     "id": "tingyun",
@@ -417,7 +458,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1202
+    "avatar_id": 1202,
+    "wiki_content_id": 561
   },
   {
     "id": "topaznumby",
@@ -427,7 +469,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1112
+    "avatar_id": 1112,
+    "wiki_content_id": 1709
   },
   {
     "id": "welt",
@@ -437,7 +480,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1004
+    "avatar_id": 1004,
+    "wiki_content_id": 560
   },
   {
     "id": "yanqing",
@@ -447,7 +491,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1209
+    "avatar_id": 1209,
+    "wiki_content_id": 565
   },
   {
     "id": "yukong",
@@ -457,7 +502,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1207
+    "avatar_id": 1207,
+    "wiki_content_id": 1187
   },
   {
     "id": "argenti",
@@ -467,7 +513,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1302
+    "avatar_id": 1302,
+    "wiki_content_id": 1714
   },
   {
     "id": "hanya",
@@ -477,7 +524,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1215
+    "avatar_id": 1215,
+    "wiki_content_id": 1717
   },
   {
     "id": "ruanmei",
@@ -487,7 +535,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 999,
-    "avatar_id": 1303
+    "avatar_id": 1303,
+    "wiki_content_id": 1874
   },
   {
     "id": "xueyi",
@@ -497,7 +546,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1214
+    "avatar_id": 1214,
+    "wiki_content_id": 1872
   },
   {
     "id": "drratio",
@@ -507,7 +557,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1305
+    "avatar_id": 1305,
+    "wiki_content_id": 1873
   },
   {
     "id": "misha",
@@ -517,7 +568,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1312
+    "avatar_id": 1312,
+    "wiki_content_id": 2086
   },
   {
     "id": "blackswan",
@@ -527,7 +579,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1307
+    "avatar_id": 1307,
+    "wiki_content_id": 2082
   },
   {
     "id": "sparkle",
@@ -537,7 +590,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1306
+    "avatar_id": 1306,
+    "wiki_content_id": 2087
   },
   {
     "id": "gallagher",
@@ -547,7 +601,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1301
+    "avatar_id": 1301,
+    "wiki_content_id": 2304
   },
   {
     "id": "acheron",
@@ -557,7 +612,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1308
+    "avatar_id": 1308,
+    "wiki_content_id": 2300
   },
   {
     "id": "aventurine",
@@ -567,7 +623,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1304
+    "avatar_id": 1304,
+    "wiki_content_id": 2302
   },
   {
     "id": "robin",
@@ -577,7 +634,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1309
+    "avatar_id": 1309,
+    "wiki_content_id": 2524
   },
   {
     "id": "boothill",
@@ -587,7 +645,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1315
+    "avatar_id": 1315,
+    "wiki_content_id": 2526
   },
   {
     "id": "firefly",
@@ -597,7 +656,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK_DISAPPEAR",
     "buff_lasting_seconds": 5,
-    "avatar_id": 1310
+    "avatar_id": 1310,
+    "wiki_content_id": 2674
   },
   {
     "id": "jade",
@@ -607,7 +667,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1314
+    "avatar_id": 1314,
+    "wiki_content_id": 2675
   },
   {
     "id": "yunli",
@@ -617,7 +678,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1221
+    "avatar_id": 1221,
+    "wiki_content_id": 3056
   },
   {
     "id": "feixiao",
@@ -627,7 +689,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK_DISAPPEAR",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1220
+    "avatar_id": 1220,
+    "wiki_content_id": 3501
   },
   {
     "id": "moze",
@@ -637,7 +700,8 @@
     "level": 4,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1223
+    "avatar_id": 1223,
+    "wiki_content_id": 3505
   },
   {
     "id": "lingsha",
@@ -647,7 +711,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1222
+    "avatar_id": 1222,
+    "wiki_content_id": 3502
   },
   {
     "id": "jiaoqiu",
@@ -657,7 +722,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1218
+    "avatar_id": 1218,
+    "wiki_content_id": 3058
   },
   {
     "id": "rappa",
@@ -667,7 +733,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1317
+    "avatar_id": 1317,
+    "wiki_content_id": 3732
   },
   {
     "id": "sunday",
@@ -677,7 +744,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1313
+    "avatar_id": 1313,
+    "wiki_content_id": 4174
   },
   {
     "id": "fugue",
@@ -687,7 +755,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1225
+    "avatar_id": 1225,
+    "wiki_content_id": 4175
   },
   {
     "id": "the_herta",
@@ -697,7 +766,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1401
+    "avatar_id": 1401,
+    "wiki_content_id": 4439
   },
   {
     "id": "aglaea",
@@ -707,7 +777,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1402
+    "avatar_id": 1402,
+    "wiki_content_id": 4440
   },
   {
     "id": "tribbie",
@@ -717,7 +788,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1403
+    "avatar_id": 1403,
+    "wiki_content_id": 4608
   },
   {
     "id": "casorice",
@@ -727,7 +799,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1407
+    "avatar_id": 1407,
+    "wiki_content_id": 4916
   },
   {
     "id": "hyacine",
@@ -737,7 +810,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1409
+    "avatar_id": 1409,
+    "wiki_content_id": 5108
   },
   {
     "id": "phainon",
@@ -747,7 +821,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1408
+    "avatar_id": 1408,
+    "wiki_content_id": 5107
   },
   {
     "id": "archer",
@@ -757,7 +832,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1015
+    "avatar_id": 1015,
+    "wiki_content_id": 5338
   },
   {
     "id": "saber",
@@ -767,7 +843,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1014
+    "avatar_id": 1014,
+    "wiki_content_id": 5339
   },
   {
     "id": "anaxa",
@@ -777,7 +854,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1405
+    "avatar_id": 1405,
+    "wiki_content_id": 4917
   },
   {
     "id": "hysilens",
@@ -787,7 +865,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1410
+    "avatar_id": 1410,
+    "wiki_content_id": 5582
   },
   {
     "id": "cerydra",
@@ -797,7 +876,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1412
+    "avatar_id": 1412,
+    "wiki_content_id": 5583
   },
   {
     "id": "mydei",
@@ -807,7 +887,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1404
+    "avatar_id": 1404,
+    "wiki_content_id": 4609
   },
   {
     "id": "evernight",
@@ -817,7 +898,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1413
+    "avatar_id": 1413,
+    "wiki_content_id": 5736
   },
   {
     "id": "danhengpermansorterrae",
@@ -827,7 +909,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1414
+    "avatar_id": 1414,
+    "wiki_content_id": 5737
   },
   {
     "id": "cyrene",
@@ -837,7 +920,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1415
+    "avatar_id": 1415,
+    "wiki_content_id": 5851
   },
   {
     "id": "the_dahlia",
@@ -847,7 +931,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1321
+    "avatar_id": 1321,
+    "wiki_content_id": 6025
   },
   {
     "id": "yao_guang",
@@ -857,7 +942,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 999,
-    "avatar_id": 1502
+    "avatar_id": 1502,
+    "wiki_content_id": 6746
   },
   {
     "id": "sparxie",
@@ -867,7 +953,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 10,
-    "avatar_id": 1501
+    "avatar_id": 1501,
+    "wiki_content_id": 6747
   },
   {
     "id": "silverwolf_999",
@@ -877,7 +964,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK_DISAPPEAR",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1506
+    "avatar_id": 1506,
+    "wiki_content_id": 7044
   },
   {
     "id": "cipher",
@@ -887,7 +975,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1406
+    "avatar_id": 1406,
+    "wiki_content_id": 5109
   },
   {
     "id": "ashveil",
@@ -897,7 +986,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1504
+    "avatar_id": 1504,
+    "wiki_content_id": 6814
   },
   {
     "id": "evanescia",
@@ -907,7 +997,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1505
+    "avatar_id": 1505,
+    "wiki_content_id": 7045
   },
   {
     "id": "mortenaxblade",
@@ -917,7 +1008,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1507
+    "avatar_id": 1507,
+    "wiki_content_id": 7155
   },
   {
     "id": "gilgamesh",
@@ -927,7 +1019,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1509
+    "avatar_id": 1509,
+    "wiki_content_id": 7499
   },
   {
     "id": "himekonova",
@@ -937,7 +1030,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1510
+    "avatar_id": 1510,
+    "wiki_content_id": 7484
   },
   {
     "id": "robinsummeretto",
@@ -947,7 +1041,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1512
+    "avatar_id": 1512,
+    "wiki_content_id": 7726
   },
   {
     "id": "pearl",
@@ -957,7 +1052,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 999,
-    "avatar_id": 1503
+    "avatar_id": 1503,
+    "wiki_content_id": 7935
   },
   {
     "id": "rin_tohsaka",
@@ -967,7 +1063,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF",
     "buff_lasting_seconds": 999,
-    "avatar_id": 1508
+    "avatar_id": 1508,
+    "wiki_content_id": 7500
   },
   {
     "id": "aventurine_waveflair",
@@ -977,7 +1074,8 @@
     "level": 5,
     "technique_type": "TECHNIQUE_BUFF_ATTACK",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1513
+    "avatar_id": 1513,
+    "wiki_content_id": 7725
   },
   {
     "id": "aeonaha",
@@ -987,6 +1085,7 @@
     "level": 5,
     "technique_type": "TECHNIQUE_AREA",
     "buff_lasting_seconds": 20,
-    "avatar_id": 1511
+    "avatar_id": 1511,
+    "wiki_content_id": 8099
   }
 ]
