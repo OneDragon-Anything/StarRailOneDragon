@@ -2,7 +2,7 @@
 游戏规则出处 = docs/game/currency_war/research/equipment_mechanics.md「穿着即合成」。穿戴落位与合成同一写序完成:owned 摘件 → worn 集合成 → 目标域整表重建写(合成产物落 worn 集尾)。
 融合召唤:穿戴时同进阶对合成对应特权件(净减 1 件),与基础档边同入 ``_wear_synthesis`` 循环逐轮求值;锻冶专家:刃:刃栏内合成进阶装备变为特权装备,变换折叠进 worn 单笔、次数扣减独立成笔。
 拒绝 = 零写 + 留存证据:坐标反查不到 → ``wear_item_xy_unresolved``;槽位解析失败(越界/空槽 = 陈旧提案)→ ``wear_target_unit_missing``;
-合成后仍超 ``WEAR_LIMIT`` → ``wear_over_cap_rejected``(上限按合成后计:穿着即合成可能净减件数)。
+合成后仍超 ``WEAR_LIMIT``(骇客改件不计) → ``wear_over_cap_rejected``(上限按合成后计:穿着即合成可能净减件数)。
 """
 
 from __future__ import annotations
@@ -24,13 +24,23 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     resolve_item_by_xy,
     unit_is_unknown,
 )
-from sr_od.services.currency_war.currency_war_def import CAT_ADVANCED_EQUIP
+from sr_od.services.currency_war.currency_war_def import (
+    CAT_ADVANCED_EQUIP,
+    CAT_HACKER_MOD,
+)
 from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
 _CW = CurrencyWarService()
 
 #: 角色穿戴上限(equipment_mechanics.md「角色上限 3 件」定案)。
 WEAR_LIMIT: int = 3
+
+
+def _is_hacker_mod(name: str) -> bool:
+    """这件算不算骇客改件:在装备注册表里、类别 = ``CAT_HACKER_MOD``。不在注册表里的名字不算
+    (骇客改件占卡片左上角的专属位置,不占卡片下面的 3 个装备位,上限不数它)。"""
+    eq = _CW.equipments.get(name)
+    return eq is not None and eq.category == CAT_HACKER_MOD
 
 _PRODUCER = 'CwActionWearEquipParam'
 
@@ -227,9 +237,9 @@ def report_action_wear_equip_param(gs: GameState, param: Any,
         list(unit.equips) + [item],
         convert=_synthesis_convert(gs),
         fuse_privilege=_synthesis_fuse_privilege(gs))
-    if len(worn) > WEAR_LIMIT:
+    if sum(1 for n in worn if not _is_hacker_mod(n)) > WEAR_LIMIT:
         return _reject('wear_over_cap_rejected',
-                       f'合成后 ≤{WEAR_LIMIT} 件',
+                       f'合成后 ≤{WEAR_LIMIT} 件(骇客改件不计)',
                        f'合成后 {len(worn)} 件:{worn}')
     # 刃锻特权化(锻冶专家:刃):变换折叠进 worn 单笔(变换与合成写同一字段,
     # 次数扣减是不同字段的独立笔)。

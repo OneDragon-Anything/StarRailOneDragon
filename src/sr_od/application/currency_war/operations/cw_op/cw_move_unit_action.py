@@ -145,6 +145,8 @@ class CwActionMoveUnitOp(CwOperation):
     备战画面,位置变化由下一帧读屏确认。
     等待:拖后等 2 秒(羁绊徽章动画);``env`` 不传(两参构造)。
 
+    画面上有弹窗或浮层挡着时不要调:挡着时点击拖拽被吞掉,本 op 不拦、照样回执成功;先处置弹窗、读一次屏再调。
+
     :param param: ``CwActionMoveUnitParam``,可传字典
         ``{'src_domain': 'bench', 'src_slot': 1, 'dst_domain': 'front', 'dst_slot': 2}``;
         ``src_domain`` / ``dst_domain`` = 'front'(前排)/ 'back'(后排)/ 'bench'(备战栏);

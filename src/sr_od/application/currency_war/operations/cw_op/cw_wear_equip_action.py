@@ -89,6 +89,8 @@ class CwActionWearEquipOp(CwOperation):
     副作用:装备离开装备栏、穿到目标角色身上(以后可用拆装扳手取回)。
     等待:拖前 0.5 秒,拖后 1.5 秒;``env`` 不传(两参构造)。
 
+    画面上有弹窗或浮层挡着时不要调:挡着时点击拖拽被吞掉,本 op 不拦、照样回执成功;先处置弹窗、读一次屏再调。
+
     :param param: ``CwActionWearEquipParam``,可传字典
         ``{'src_cx': 1740, 'src_cy': 210, 'row': 'front', 'slot': 2}``;
         ``src_cx`` / ``src_cy`` = 装备在装备栏里的格子中心(1080p 画面坐标),取自最近一次读屏

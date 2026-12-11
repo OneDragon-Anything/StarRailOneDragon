@@ -509,9 +509,16 @@ def _write_prep_node_chain(session: object, slots: list | None,
         log.info('[cw-director][nodeseq] skip(模板未加载 / 非 clean 备战帧)')
         return
     _sorted_slots = sorted(slots, key=lambda s: s.idx)
-    _summary = ', '.join(
-        f'{s.idx}:{s.state}:{s.node_type}' + (f'({s.icon_dist:.1f})' if s.icon_dist else '')
-        for s in _sorted_slots)
+
+    def _seg(s) -> str:
+        """一格的概要片段;认出首领的格子带 ``[boss=名/好匹配数]``(``boss_good`` 是 None 时只打名),
+        名册 23 家的名字里没有斜杠、方括号、逗号,拼完整行仍能按逗号拆格。"""
+        text = f'{s.idx}:{s.state}:{s.node_type}' + (f'({s.icon_dist:.1f})' if s.icon_dist else '')
+        if s.boss is not None:
+            text += f'[boss={s.boss}' + (f'/{s.boss_good}' if s.boss_good is not None else '') + ']'
+        return text
+
+    _summary = ', '.join(_seg(s) for s in _sorted_slots)
     log.info(f'[cw-director][nodeseq] n={len(slots)} | {_summary}')
     if screen is not None:
         try:
