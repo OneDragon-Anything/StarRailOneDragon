@@ -1,6 +1,6 @@
 # 游戏数据服务层（services）
 
-> `src/sr_od/services/` 的说明。星穹铁道里不随账号变化的游戏数据（光锥、遗器、角色、材料、货币战争从哪里来）放在 `assets/game_data/` 下的 JSON 文件里，这个包里的 service 负责读取、构建和查询。角色的行迹、星魂、晋阶材料、行迹材料和光锥的晋阶材料不进仓库，用到时才取，见 [wiki_lookup.md](wiki_lookup.md)。本文写的是系统现在的设计，和代码同步维护。
+> `src/sr_od/services/` 的说明。星穹铁道里不随账号变化的游戏数据（光锥、遗器、角色、材料、货币战争从哪里来）放在 `assets/game_data/` 下的 JSON 文件里，这个包里的 service 负责读取、构建和查询。角色的行迹、星魂、晋阶（官方详情）与行迹材料、光锥晋阶（BWIKI）不进仓库，用到时才取，见 [wiki_lookup.md](wiki_lookup.md)。本文写的是系统现在的设计，和代码同步维护。
 
 ## 1. 是什么
 
@@ -144,6 +144,7 @@ src/sr_od/services/
 |---|---|
 | `characters` | 全部角色，`list[Character]`，顺序和文件一致（即实装顺序）。每条含官方词条编号 `wiki_content_id` |
 | `by_id` | 角色英文代号 → `Character` |
+| `by_avatar_id` | 角色数字编号 → `Character` |
 
 | 查询方法 | 含义 |
 |---|---|
