@@ -48,7 +48,7 @@ def render_instructions() -> str:
 - 货币战争的七个查询工具不用上面那套三个字段：cw_char_lookup、cw_trait_lookup、cw_equip_lookup、cw_item_lookup、cw_invest_lookup、cw_spot_light_lookup、cw_affix_lookup。
   - 它们的返回只有 status 和 matches（命中的条目列表）两个字段。
   - 它们的 status 也只有 success、ambiguous、not_found 三种：
-    - success：查到了。条目在 matches 里。开了 list_all 按条件列清单时，没有符合条件的条目也是 success，这时 matches 是空列表。
+    - success：查到了。条目在 matches 里。开了 list_all 列清单时，没有条目也是 success，这时 matches 是空列表。
     - ambiguous：匹配到多条。matches 里是全部命中的条目。条目可以直接用。
     - not_found：没查到。matches 是空列表。没开 list_all 时，查询词没传，或者是空的，也是 not_found。"""
 
