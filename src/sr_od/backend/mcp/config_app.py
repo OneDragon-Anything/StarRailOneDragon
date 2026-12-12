@@ -304,14 +304,14 @@ def make_describe_config(backend: SrBackendContext) -> Callable:
             list_fields: 这份配置里的列表的结构,加项、删项、改项都照它来。空列表表示这份配置没有列表项;不为空时只有一项。每项有:
                 name: 这个列表在配置里的字段名。调用 add_config_item、delete_config_item、update_config_item 时原样填进 list_field。
                 id_kind: 用什么来指认列表里的一项。app_id 是用应用 ID,idx 是用下标(从 0 开始数),mission_id 是用关卡 id。调用 delete_config_item 和 update_config_item 时,item_id 按它来填。
-                id_source: 一句固定提示,写明这些标识用 get_config 读配置的哪里能拿到。
+                id_source: 固定提示,写明这些标识用 get_config 读配置的哪里能拿到。
                 item_kind: 列表里的一项在程序里是什么形态。str 表示一项就是一个应用 ID;dict 和 dataclass 表示一项里有多个字段。传参不受它影响:传给 add_config_item 和 update_config_item 的 item_dict,照样按 item_fields 和 add_example 拼。
                 item_fields: 列表里的一项有哪些字段。每项有:
                     name: 字段名。拼 item_dict 时用它做键。
                     type: 这个字段要填数字、开关还是文字。int 是数字,bool 是开关,str 是文字。
                     required: 是 true 表示这个字段必须自己填。是 false 或者没有这一项,都表示可以不传。
                     default: 这个字段不传时程序用的值。只有声明了默认值的字段才带这一项。
-                    note: 这个字段是什么、怎么填,一句说明。
+                    note: 这个字段是什么、怎么填。
                 note: 对所有配置都一样的一句提示:item_fields 没列出的字段可以不传。
                 ro_item_fields: 加项时不需要传的字段名。它们不会出现在 add_example 里。目前所有配置都没有这种字段,这个列表恒为空。
                 add_example: 加一项或改一项时 item_dict 的样例。键是字段名:必填的字段和有默认值的可选字段都在里面。值是这个字段不传时程序用的默认值。必填又没有默认值的字段,值是空字符串,那只是占位,要换成真实的内容。没出现在里面的字段都可以不传。
@@ -358,12 +358,20 @@ def _inject_category_options(
 def make_list_app_configs(backend: SrBackendContext) -> Callable:
     """构造 ``list_app_configs`` tool(列出可改配置,首次发现入口)。"""
     async def list_app_configs() -> ConfigListOut:
-        """列出可改配置的 app_id 清单(配置路由的首次发现入口)。观察类(只读)。
+        """列出可改配置的 app_id 清单。观察类(只读,不改任何状态)。
 
-        返回每个 config 的 app_id + description + supported_ops + item_kind +
-        id_kind:``item_kind`` 说明列表项类型(dataclass/str/dict),``id_kind``
-        说明项标识字段名,照此生成正确的 add/delete/update 调用;字段级结构
-        再进 describe_config。
+        不知道有哪些配置、app_id 该填什么时,先调它。
+        清单是程序里固定写好的,不读配置文件。这份清单和账号无关,也不随配置内容变。
+        能改的字段有哪些、列表项怎么填,用 describe_config 查。配置现在的内容用
+        get_config 读。
+
+        Returns:
+            configs: 可改配置的清单,每项是一份配置。每项有:
+                app_id: 这份配置的标识。调用其余配置工具时,原样填进它们的 app_id 参数。
+                description: 这份配置的用途说明。里面提到某个操作,不表示这份配置支持它。支持哪些操作,只看 supported_ops。
+                supported_ops: 这份配置支持哪些操作。get 是读配置(get_config),set 是改字段(set_config),add 是加列表项(add_config_item),delete 是删列表项(delete_config_item),update 是改列表项(update_config_item),describe 是查配置结构(describe_config)。名单里没有的操作,调用对应的工具会被拒绝。
+                item_kind: 列表里的一项在程序里是什么形态。值是 str 表示一项就是一个应用 ID;值是 dict 和 dataclass 表示一项里有多个字段。加项、删项、改项时,它决定 list_field 填什么:dataclass 填 plan_list,其余填 app_list。
+                id_kind: 用什么来指认列表里的一项。值是 app_id 表示用应用 ID,是 idx 表示用下标(从 0 开始数),是 mission_id 表示用关卡 id。调用 delete_config_item 和 update_config_item 时,item_id 按它来填。describe_config 返回的 list_fields 是空列表的配置,没有可以加、删、改的列表项;它们的 item_kind 和 id_kind 都只是占位,没有含义。
         """
         configs: list[dict] = []
         for app_id, entry in all_entries().items():
