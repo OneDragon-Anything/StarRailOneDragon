@@ -9,8 +9,6 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.ornamenet_extraction import (
     ChallengeOrnamentExtraction,
 )
-from sr_od.application.sim_universe.sim_uni_app import SimUniApp
-from sr_od.application.sim_universe.sim_uni_data import SimUniWorldEnum
 from sr_od.application.sr_application import SrApplication
 from sr_od.application.trailblaze_power import trailblaze_power_const
 from sr_od.application.trailblaze_power.trailblaze_power_config import (
@@ -29,7 +27,6 @@ from sr_od.operations.back_to_normal_world_plus import BackToNormalWorldPlus
 class TrailblazePowerApp(SrApplication):
 
     STATUS_NORMAL_TASK: ClassVar[str] = '普通副本'
-    STATUS_SIM_UNI_TASK: ClassVar[str] = '模拟宇宙'
     STATUS_OE_TASK: ClassVar[str] = '饰品提取'
     STATUS_NO_ENOUGH_POWER: ClassVar[str] = '体力不足'
     STATUS_NO_PLAN: ClassVar[str] = '没有开拓力计划'
@@ -85,7 +82,7 @@ class TrailblazePowerApp(SrApplication):
                 return self.round_success(TrailblazePowerApp.STATUS_NO_PLAN)
 
             can_run_times: int = self.power // mission.power
-            if mission.cate.cn in ['模拟宇宙', '饰品提取']:  # 模拟宇宙相关的增加沉浸器数量
+            if mission.cate.cn == '饰品提取':  # 饰品提取可以用沉浸器 可跑次数要加上沉浸器数量
                 can_run_times += self.qty
 
             if can_run_times > 0:
@@ -107,25 +104,9 @@ class TrailblazePowerApp(SrApplication):
         if run_times == 0:
             return self.round_success(TrailblazePowerApp.STATUS_PLAN_FINISHED)
 
-        self.ctx.sim_uni_record.check_and_update_status()
         self.last_mission = mission
 
-        if mission.cate.cn == '模拟宇宙':
-            sim_num = 0
-            for i in SimUniWorldEnum:
-                if i.value.name == mission.mission_name:
-                    sim_num = i.value.idx
-
-            if sim_num == 0:
-                return self.round_fail('未支持模拟宇宙 %s', mission.mission_name)
-
-            op = SimUniApp(self.ctx,
-                           specified_uni_num=sim_num,
-                           max_reward_to_get=run_times,
-                           get_reward_callback=self._on_sim_uni_get_reward
-                           )
-            return self.round_by_op_result(op.execute())
-        elif mission.cate.cn == '饰品提取':
+        if mission.cate.cn == '饰品提取':
             op = ChallengeOrnamentExtraction(self.ctx, mission,
                                              run_times=run_times,
                                              diff=0,
@@ -152,21 +133,6 @@ class TrailblazePowerApp(SrApplication):
         if self.power < 0:
             self.power = 0
         self.ctx.power_config.add_run_times(self.last_mission.unique_id, finished_times)
-
-    def _on_sim_uni_get_reward(self, use_power: int, user_qty: int):
-        """
-        模拟宇宙 获取沉浸奖励后的回调
-        :return:
-        """
-        log.info('获取沉浸奖励 使用体力 %d 使用沉浸器 %d', use_power, user_qty)
-        self.ctx.power_config.add_run_times(self.last_mission.unique_id, 1)
-
-        self.power -= use_power
-        if self.power < 0:
-            self.power = 0
-        self.qty -= user_qty
-        if self.qty < 0:
-            self.qty = 0
 
     def on_oe_get_reward(self, qty: int):
         """
