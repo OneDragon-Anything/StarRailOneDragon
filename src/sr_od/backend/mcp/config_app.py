@@ -59,11 +59,17 @@ def make_add_config_item(backend: SrBackendContext) -> Callable:
         idx: Annotated[int | None, Field(description="插入下标(0 基):插到现有第 idx 项之前;None=尾部追加。列表有序的场景(如开拓力计划按顺序执行)用 idx 控制执行顺位")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
     ) -> str:
-        """加一个数据类列表项(如 standalone_app 应用),返回新增项标识。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
+        """往配置的列表里加一项(如 standalone_app 的应用列表)。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
         通用入口,按 app_id 路由到该 config 的领域方法,写入前校验,不合法拒绝。
         idx 控制有序列表的插入位置(缺省尾部追加)。增删改配置前建议先调
         describe_config 查字段结构、合法值与只读项;当前配置值用 get_config 读。
+
+        Returns:
+            一句确认文字。它写明往哪个配置(app_id)的哪个列表(list_field)新增了一项,并给出新增项的标识。标识的含义随 app_id 变。
+            app_id 是 standalone_app(独立应用列表)时:标识是新增的应用 ID,就是 item_dict 里 app_id 的值。它不是这一项在列表里的位置。
+            app_id 是 trailblaze_power(开拓力计划)时:标识是新增项在计划列表(plan_list)里的下标,从 0 开始数。之后在它前面增删条目,这个下标会变。再用之前,用 get_config 重新读计划列表确认。
+            标识只用于调用 delete_config_item 时传入 item_id;这两个配置不支持更新,确认文字括号里的 update 提示对它们不适用。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'add')
