@@ -316,7 +316,7 @@ MCP 框架把异常转成工具报错时不带类名，调用方只能靠文案�
 - 取行迹那一步抛 `WikiRequestError`、`WikiStructureError`、`WikiParseError`、`ValueError` 时，打一条告警（5.5 的表最后一条），返回空元组（`cw_char_base_skills.get_char_base_skills`）。不让一块附加信息取不到，就连费用、羁绊、角色赋能这些仓库里就有的信息一起查不出来。包进来的 `ValueError` 是名单一侧的错（名单没登记或登记错词条编号、服务没传入取数客户端）；同一个错在 `character_lookup` 里是报错，那边不包。
 - 名字到形态的对应登记在 `cw_char_base_skills.py`：货币战争里一个名字、常规玩法里不止一个形态的，写在 `_FORM_OVERRIDES`（三月七取巡猎形态，开拓者取欢愉形态的男形态）；货币战争专属、常规玩法里没有这个角色的（帕姆王），没有本体技能可给。
 - 收进 `base_skills` 的技能类型是常量 `_BASE_SKILL_TAGS`：普攻、战技、终结技、天赋、欢愉技、忆灵技、忆灵天赋、星神权能、额外能力。
-- 对局里的 agent 收不到服务日志。它能知道的只有字段说明里的那句话（`cw_lookup_tools.py` 的 `CwCharInfo.base_skills`）：空列表可能是没查到角色，也可能是取不到（官方接口不通、官方词条还没做完、名单里词条编号没登记对），这时服务日志里有一条告警。
+- 对局里的 agent 收不到服务日志。它能知道的只有说明里的那句话：空列表可能是没查到角色，也可能是取不到（官方接口不通、官方词条还没做完、名单里词条编号没登记对），这时服务日志里有一条告警。这句话写在两处（`cw_lookup_tools.py`）：`CwCharInfo.base_skills` 的字段说明，和工具 `cw_char_lookup` 的说明正文。两处都要写：字段说明随返回结构说明一起给，但客户端不一定把它交给 agent 看（实测 ZCode 只交给 agent 说明正文和参数说明），调用方必须知道的事不能只写在字段说明里。
 
 ## 8. 字段对应总表
 
@@ -437,7 +437,7 @@ MCP 框架把异常转成工具报错时不带类名，调用方只能靠文案�
 | `sr_od/backend/backend_context/test_lookup_character.py`、`test_lookup_light_cone.py`、`test_char_base_skills.py` | 收敛层三个方法：入参原样转发；不做就绪校验 |
 | `sr_od/context/test_sr_context.py` | 接线：`character_service`、`light_cone_service` 持有的是同一个 `wiki_client`；缓存目录没有被建出来 |
 | `sr_od/backend/mcp/test_character_tools.py`、`test_light_cone_tools.py` | 注册冒烟；工具函数把入参转给收敛层并原样返回它的结果；只读标注还在 |
-| `sr_od/backend/mcp/test_cw_lookup_tools.py` | 按名字命中一个时带常规技能；列清单与多候选时为空；来源抛异常时为空；`base_skills` 的字段说明里写着空列表的几种来路 |
+| `sr_od/backend/mcp/test_cw_lookup_tools.py` | 按名字命中一个时带常规技能；列清单与多候选时为空；来源抛异常时为空；`base_skills` 的字段说明和工具说明正文里都写着空列表的几种来路 |
 | `sr_od/application/currency_war/knowledge/test_cw_char_base_skills.py` | 取的是对的形态（三月七巡猎、开拓者欢愉）；额外能力也带上；每个货币战争角色要么登记为给不出、要么能在名单里按名字对上数字编号；取数失败返回空元组 |
 
 ## 12. 边界与已知限制
@@ -461,7 +461,7 @@ MCP 框架把异常转成工具报错时不带类名，调用方只能靠文案�
 - BWIKI 页面只认两个维基标记：BWIKI 改版把 `mw-parser-output` 和 `wgPageName` 都去掉的话，所有页面都会被当成「这一次没取到」——有旧缓存的回退，没有的报错。
 - 名单外的条目查不到：官方词条还是前瞻的角色不在名单里，查不了。
 - 取不到、又没有旧缓存的条目，第一次仍要等到超时：连接与读的上限在 `REQUEST_TIMEOUT_SECONDS`，域名解析出几个地址就可能各等一份连接超时，域名解析本身的时间不在超时里。之后 `STALE_RETRY_SECONDS` 之内不再重试。失败记录只在进程里，服务重启就清零。
-- 所有取数共用一个取数器，一次只发一个请求、间隔不小于 `MIN_REQUEST_INTERVAL_SECONDS`。别的会话在批量查询时，这一次查询排在它们的请求后面，等多久没有上限。对局里的 agent 收不到服务日志，只能从字段说明知道空列表可能是取不到。
+- 所有取数共用一个取数器，一次只发一个请求、间隔不小于 `MIN_REQUEST_INTERVAL_SECONDS`。别的会话在批量查询时，这一次查询排在它们的请求后面，等多久没有上限。对局里的 agent 收不到服务日志，只能从工具说明正文和字段说明知道空列表可能是取不到。
 - BWIKI 上没有页面的条目不记「没有这一页」：每查一次都向 BWIKI 发一个请求。新角色刚上线、BWIKI 还没建页时会出现。
 - BWIKI 整站的页面地址变了（全部回 404）时，所有角色的行迹材料和光锥晋阶都变成 `null`。没有报错，只有服务日志里的告警。
 - 官方接口会不会用不是 0 的 `retcode` 表达限流或临时故障，没有摸过。现在一律当成「接口对不上」，不回退旧缓存。
