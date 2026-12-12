@@ -16,11 +16,18 @@ from sr_od.backend.schemas import InstanceListOut, InstanceOut
 def make_list_instances(backend: SrBackendContext) -> Callable[[], InstanceListOut]:
     """构造 ``list_instances`` tool。"""
     def list_instances() -> InstanceListOut:
-        """列出全部账号实例和服务进程当前作用的下标。观察类(只读,不改任何状态)。
+        """列出全部账号实例和本服务当前作用的下标。观察类(只读,不改任何状态)。
 
         账号实例是一个游戏账号对应的一份配置目录,下标 N 对应 config/0N。配置、运行、米游社
         这类账号相关工具都作用于当前激活实例;要换账号用 switch_instance。
-        有运行在进行时当前激活实例不会变,此时 current_instance_idx 可能不是标了启用的那个。
+        有运行在进行时,本服务作用的实例不跟着当前激活实例变。
+
+        Returns:
+            current_instance_idx: 本服务当前作用的账号实例的下标,账号相关工具此刻作用的就是这个账号。instances 里哪个账号的 active 为 true,它就是那个账号的下标。有运行在进行时,界面上换了启用的账号,它也不跟着换。一个 true 都没有时,它是本服务上一次作用的账号,这个账号可能已经被删掉、不在 instances 里。
+            instances: 全部账号实例,按新建的先后排列,新建的排在最后,不是按下标从小到大排。没有运行在进行时,每次调用前本服务都会重新读配置文件,这里是最新的账号名单。有运行在进行时本服务不重新读配置文件,运行期间在界面上加过账号、删过账号、改过名字、换过启用的账号,这里都还是旧的。要等运行结束后再调用才会更新。每项有:
+                idx: 账号实例的下标,从 1 开始数。切换账号时把它原样传给 switch_instance 的 instance_idx。账号删掉以后,它的下标会分给之后新建的账号。
+                name: 账号的名字,就是界面上「多账户管理」里给这个账号填的文字。名字只是给人看的,可以重复,也可以是空的,要指向某个账号时用 idx。
+                active: 这个账号是不是启用的账号,也就是界面上标着「当前」的那个。列表里最多只有一个为 true。一个 true 都没有,表示配置文件里没有启用任何账号,比如启用着的账号被删了。
         """
         return InstanceListOut.from_backend(backend.list_instances())
     return list_instances
