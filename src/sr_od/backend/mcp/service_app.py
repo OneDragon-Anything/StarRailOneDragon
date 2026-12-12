@@ -95,6 +95,18 @@ def make_list_applications(backend: SrBackendContext) -> Callable[[], Applicatio
         """列出当前激活实例的可运行应用、独立应用列表和当前选中项。观察类(只读)。换账号用 switch_instance。
 
         列应用用本 tool;列可运行 operation 用 list_operations。
+        清单里的启用状态、独立应用列表和选中项取自本服务上一次加载的配置,不会跟着软件界面即时变化;
+        在界面上改过后,要等下次经本服务启动一条龙或独立应用才会重新加载。
+
+        Returns:
+            current_instance_idx: 这次返回的各项数据所属的账号实例下标,下标 N 对应配置目录 config/0N。本服务有运行在进行时,它是正在运行所用的实例,可能不是配置里标了启用的那个;哪个账号标了启用用 list_instances 查。
+            active_standalone_app_id: current_instance_idx 所指账号实例里选中的独立应用;run_standalone_app 不传 app_id 时运行的就是它。空字符串表示没有选中独立应用,这时 run_standalone_app 必须显式传 app_id。选中的应用不在 applications 里时,只能从这里看到它。
+            applications: current_instance_idx 所指账号实例的应用清单,最前面是一条龙入口本身,后面是会进一条龙列表的应用,没启用的也在里面;不进一条龙列表、只能单独运行的应用不在清单里。每项有:
+                app_id: 应用 ID,单独运行它时作为 run_standalone_app 的 app_id 传入。
+                app_name: 应用的显示名。
+                enabled_in_one_dragon: 这个应用在一条龙里是否启用;run_one_dragon 只运行启用的应用,没启用的会跳过。一条龙入口自己的这一项总是 false,不代表一条龙被禁用。
+                in_standalone_list: 这个应用是否在独立应用列表里,也就是软件界面上手动添加进来、可以选中运行的那批应用;不在列表里也能用 run_standalone_app 指定 app_id 运行它。
+                is_active_standalone: 这个应用是否就是选中的独立应用,清单里最多只有一项为 true;没有选中独立应用、或选中的应用不在清单里时,所有项都是 false。
         """
         return ApplicationListResultOut.from_backend(backend.list_applications())
     return list_applications
