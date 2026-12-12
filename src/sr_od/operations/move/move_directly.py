@@ -34,6 +34,8 @@ class MoveDirectly(SrOperation):
     (限定距离与朝向一致才采用),因此途中不应有移动外的转向;被怪物锁定会停下进战斗。
     战斗结束(读到「进入战斗」指令的战后交接,或本指令内部的打斗打完)后进入放宽期:人物站住,
     以锚点为中心按放宽的范围找位置,连续两轮相近才确认再继续走,满 5 秒未确认以「无法识别坐标」结束。
+    判定被困时先重找位置(只在模拟宇宙打开):范围逐级扩大到整张大地图,离原以为的位置远且把握够高
+    就改用新位置并进放宽期,否则照旧脱困。
     """
 
     max_len: int = 6  # 最多存储多少个走过的坐标
@@ -52,6 +54,19 @@ class MoveDirectly(SrOperation):
     after_fight_confirm_distance: ClassVar[float] = 20
     # 确认超时:不严于现有做法(算不出要连 10 次、至少 4.5 秒才以同一状态结束)
     after_fight_timeout_seconds: ClassVar[float] = 5
+
+    # 被困重找:判定被困时先在更大范围重新找位置。默认关闭,只在模拟宇宙打开:
+    # 阈值按模拟宇宙的匹配方法量出,大世界匹配方法的把握是另一个水平,0.85 这条线在那边没量过
+    refind_on_stuck: ClassVar[bool] = False
+    # 逐级扩大的范围(后面固定再加一级整张大地图)。第 1 级取战后放宽的范围,位置丢失的样本在这一级全部找回;
+    # 更近的 35 格是被困前刚用过的范围,再算一遍结果一样
+    refind_radii: ClassVar[tuple[int, ...]] = (65, 100, 200)
+    # 找到的位置离原来以为的位置不到此数属正常跟踪误差,判「确实被挡住」照旧脱困
+    refind_near_distance: ClassVar[float] = 20
+    # 20 格以外的位置把握达到此数才认「位置错了」;实测位置丢失时真位置把握 0.879~0.970,错位置周围 0.55~0.69
+    refind_min_confidence: ClassVar[float] = 0.85
+    # 一段移动改用重找位置的上限:改用后要重新攒困住的点数,不设上限会一直认错一直循环到移动超时
+    refind_max_adopt_times: ClassVar[int] = 3
 
     def __init__(self, ctx: SrContext,
                  lm_info: LargeMapInfo,
@@ -91,6 +106,8 @@ class MoveDirectly(SrOperation):
         self.after_fight_rounds: int = 0  # 放宽期已经算了几轮
         self.after_fight_confirmed_round: bool = False  # 这一轮是不是确认的那一轮;每轮算位置一开始先置 False
         self.line_start: Point = start  # 直线检查的起点;放宽期确认后换成确认的位置
+        self.refind_unverified: bool = False  # 改用重找到的位置以后、核实以前为 True
+        self.refind_adopt_times: int = 0  # 本段移动改用重找到的位置的次数
 
         self.run_mode = RunModeEnum.OFF.value.value if no_run else self.ctx.game_config.run_mode
         self.no_battle: bool = no_battle  # 本次移动是否保证没有战斗
@@ -117,6 +134,8 @@ class MoveDirectly(SrOperation):
         self.after_fight_rounds = 0
         self.after_fight_confirmed_round = False
         self.line_start = self.start_pos
+        self.refind_unverified = False
+        self.refind_adopt_times = 0
 
         handoff = self.ctx.pos_info.take_after_fight_handoff()
         if handoff is not None and now - handoff[1] <= MoveDirectly.after_fight_handoff_valid_seconds:
@@ -250,6 +269,8 @@ class MoveDirectly(SrOperation):
             self.stuck_times += 1
             if self.stuck_times > 12:
                 return self.round_fail('脱困失败')
+            if self.refind_on_stuck and self._refind_position():
+                return None  # 已经改用新找到的位置 这一次不脱困
             get_rid_of_stuck = GetRidOfStuck(self.ctx, self.stuck_times)
             stuck_op_result = get_rid_of_stuck.execute()
             if stuck_op_result.success:
@@ -371,6 +392,71 @@ class MoveDirectly(SrOperation):
         self.after_fight_confirmed_round = True
         log.info('%s 放宽期已确认 位置 %s 一共算了 %d 轮', self.display_name, confirmed, self.after_fight_rounds)
 
+    def _refind_position(self) -> bool:
+        """被困重找:在逐级扩大的范围里重新找位置。
+
+        找到的位置离原以为的位置远且把握够高,就改用它并进放宽期,返回 True(这一次不脱困);
+        其余情况返回 False,照旧脱困。重找花的时间不算进移动时长。
+        """
+        start_time = time.time()
+        if self.refind_adopt_times >= MoveDirectly.refind_max_adopt_times:
+            log.info('%s 被困重找 本段移动已改用 %d 次 不再重找', self.display_name, self.refind_adopt_times)
+            return False
+        screen = self.screenshot()
+        mm = mini_map_utils.cut_mini_map(screen, self.ctx.game_config.mini_map_pos)
+        mm_info = mini_map_utils.analyse_mini_map(mm)
+        believed = self.pos[len(self.pos) - 1]
+
+        if self.refind_unverified:  # 核实:改用过的位置只看整张大地图
+            log.info('%s 被困重找 上一次改用的位置还没核实 先在整张图上核实', self.display_name)
+            result = self.do_cal_pos(mm_info, None, None)
+            verdict = self._judge_refind(result, believed, '核实 范围 整张图', is_last=True)
+            self.refind_unverified = False
+        else:
+            verdict = '继续扩大'
+            for level_no, radius in enumerate(self.refind_radii, start=1):
+                lm_rect = large_map_utils.get_large_map_rect_by_pos(
+                    self.lm_info.gray.shape, mm.shape[:2], (believed.x, believed.y, radius))
+                result = self.do_cal_pos(mm_info, lm_rect, None)
+                verdict = self._judge_refind(result, believed, f'第 {level_no} 级 范围 {radius} 格', is_last=False)
+                if verdict != '继续扩大':
+                    break
+            if verdict == '继续扩大':
+                result = self.do_cal_pos(mm_info, None, None)
+                verdict = self._judge_refind(result, believed, '第 4 级 范围 整张图', is_last=True)
+
+        if self.ctx.record_coordinate and result is not None:  # 存做结论那一级的结果 没找到不存
+            record_pos_utils.save_sample(self.region, mm, result)
+        self.last_rec_time += time.time() - start_time
+
+        if verdict == '位置错了':
+            self.refind_adopt_times += 1
+            self.refind_unverified = True
+            self.pos = [result.center]
+            self.last_rec_time = time.time()
+            log.info('%s 被困重找 结论 位置错了 改用 %s', self.display_name, result.center)
+            self._enter_after_fight(0.0, '被困重找')
+            return True
+        log.info('%s 被困重找 结论 确实被挡住 保留 %s', self.display_name, believed)
+        return False
+
+    def _judge_refind(self, result: MatchResult | None, believed: Point, scope_text: str, is_last: bool) -> str:
+        """按一级重找的结果下结论,返回「确实被挡住」/「位置错了」/「继续扩大」。
+
+        is_last 是最后一级(整张大地图)或核实时,本来不下结论的情况一律判「确实被挡住」。
+        """
+        if result is None:
+            log.info('%s 被困重找 %s 没找到', self.display_name, scope_text)
+            return '确实被挡住' if is_last else '继续扩大'
+        log.info('%s 被困重找 %s 找到 %s 把握 %.2f 离原来以为的位置 %.0f 格',
+                 self.display_name, scope_text, result.center, result.confidence,
+                 cal_utils.distance_between(result.center, believed))
+        if cal_utils.distance_between(result.center, believed) < MoveDirectly.refind_near_distance:
+            return '确实被挡住'
+        if result.confidence >= MoveDirectly.refind_min_confidence:
+            return '位置错了'
+        return '确实被挡住' if is_last else '继续扩大'
+
     def cal_pos(self, mm: MatLike, now_time: float) -> Tuple[Optional[Point], MiniMapInfo]:
         """根据上一次的坐标和行进时间,计算当前位置坐标;放宽期走站桩确认的那条路。"""
         self.after_fight_confirmed_round = False  # 只对这一轮有效 确认发生在本轮算位置时
@@ -421,8 +507,9 @@ class MoveDirectly(SrOperation):
         return next_pos.center if next_pos is not None else None, mm_info
 
     def do_cal_pos(self, mm_info: MiniMapInfo,
-                   lm_rect: Rect, verify: VerifyPosInfo) -> Optional[MatchResult]:
-        """真正的计算坐标。mm_info: 当前的小地图信息;lm_rect: 使用的大地图范围;verify: 用于验证坐标的信息。"""
+                   lm_rect: Rect | None, verify: VerifyPosInfo | None) -> Optional[MatchResult]:
+        """真正的计算坐标。mm_info: 当前的小地图信息;lm_rect: 使用的大地图范围(None=整张大地图);
+        verify: 用于验证坐标的信息(None=不做任何位置检查)。"""
         try:
             next_pos = cal_pos_utils.cal_character_pos(
                 self.ctx, self.lm_info, mm_info,

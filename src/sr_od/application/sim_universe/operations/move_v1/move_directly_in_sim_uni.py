@@ -23,6 +23,8 @@ class MoveDirectlyInSimUni(MoveDirectly):
     不考虑特殊点。非 MCP 传参单元:参数为运行时地图/坐标对象,仅限代码内调用。
     起点:模拟宇宙楼层移动画面;终点:目标点附近(战斗打完继续走完)。
     """
+    refind_on_stuck: bool = True  # 模拟宇宙打开被困重找:规则按模拟宇宙的匹配方法量出,别的玩法未标定不开
+
     def __init__(self, ctx: SrContext, lm_info: LargeMapInfo,
                  start: Point, target: Point,
                  next_lm_info: Optional[LargeMapInfo] = None,
@@ -54,12 +56,12 @@ class MoveDirectlyInSimUni(MoveDirectly):
         return SimUniEnterFight(self.ctx, config=self.config, first_state=first_state)
 
     def do_cal_pos(self, mm_info: MiniMapInfo,
-                   lm_rect: Rect, verify: VerifyPosInfo) -> Optional[MatchResult]:
+                   lm_rect: Rect | None, verify: VerifyPosInfo | None) -> Optional[MatchResult]:
         """
         真正的计算坐标
         :param mm_info: 当前的小地图信息
-        :param lm_rect: 使用的大地图范围
-        :param verify: 用于验证坐标的信息
+        :param lm_rect: 使用的大地图范围(None=整张大地图)
+        :param verify: 用于验证坐标的信息(None=不做任何位置检查)
         :return:
         """
         try:
