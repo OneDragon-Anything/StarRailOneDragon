@@ -22,16 +22,15 @@ app 是节点图（复用 Operation 机制），主链：
 
 1. 先 `check_plan_run_times()`：所有计划都跑满时，把已运行次数整体减去计划次数（回绕，供循环执行）。
 2. `get_next_plan()` 从上次尝试的计划之后找第一个未完成的计划；找不到则结束。
-3. 资源预估：`可跑次数 = 开拓力 // 该副本单次体力`；**模拟宇宙 / 饰品提取两类额外加沉浸器数量**（这两类消耗沉浸器）。预估为 0 则跳过该计划找下一个。
+3. 资源预估：`可跑次数 = 开拓力 // 该副本单次体力`；**饰品提取额外加沉浸器数量**（它可以消耗沉浸器）。预估为 0 则跳过该计划找下一个。
 4. 本次运行次数 = min(可跑次数, 计划次数 − 已运行次数)，为 0 视为计划完成。
-5. 按副本分类（`GuideMission.cate.cn`）分派给三种执行载体（见下表），执行中通过回调扣减 `power` / `qty` 并 `add_run_times` 记账。
+5. 按副本分类（`GuideMission.cate.cn`）分派给两种执行载体（见下表），执行中通过回调扣减 `power` / `qty` 并 `add_run_times` 记账。
 
 ### 副本类型索引
 
 | 类型（cate.cn） | 执行载体 | 资源 | 类型文档 |
 |---|---|---|---|
 | 饰品提取 | `ChallengeOrnamentExtraction` | 沉浸器优先，不足扣开拓力 | [missions/ornament_extraction.md](missions/ornament_extraction.md) |
-| 模拟宇宙 | `SimUniApp`（指定世界号） | 沉浸器优先，不足扣开拓力 | 见 `docs/develop/sr_od/application/sim_universe.md` |
 | 其余标准副本（拟造花萼 / 凝滞虚影 / 侵蚀隧洞 / 历战余响等） | `UseTrailblazePower` | 开拓力 | 待补 |
 | 拟造花萼 / 凝滞虚影 / 侵蚀隧洞（app 之外，按名字刷） | `UseTrailblazePowerByName`（壳，委托 `UseTrailblazePower`） | 开拓力 | 见下文「按名字刷本」 |
 
@@ -41,7 +40,7 @@ app 是节点图（复用 Operation 机制），主链：
 
 `UseTrailblazePowerByName`（`use_trailblaze_power_by_name.py`）是 app 之外、供智能体经 MCP `run_operation` 调用的入口。`UseTrailblazePower` 只收运行时的关卡对象，消息接口传不进去；这一层按「分类、关卡、区域」三个名字在指南数据里找到副本（`SrGuideData.get_mission_by_guide_info`），再委托 `UseTrailblazePower`（下称内层）完成指南传送、选次数、配队、战斗。三项的写法与材料反查的结果一致（`MaterialService.missions` 的每项）。
 
-- 构造校验，不符抛 `ValueError`：分类只能是 `SUPPORTED_CATEGORIES` 里的四种（周本走 `ChallengeEchoOfWarByName`，模拟宇宙和饰品提取走各自的应用）；三项要对上指南里的一个副本，报错消息列出该分类下全部的关卡和区域；计划次数不小于 1。配队编号由调用方传入，0 = 沿用游戏内当前配队（运行日志提示）。
+- 构造校验，不符抛 `ValueError`：分类只能是 `SUPPORTED_CATEGORIES` 里的四种（周本走 `ChallengeEchoOfWarByName`，饰品提取走自己的应用）；三项要对上指南里的一个副本，报错消息列出该分类下全部的关卡和区域；计划次数不小于 1。配队编号由调用方传入，0 = 沿用游戏内当前配队（运行日志提示）。
 - 节点：刷本（起始）→ 收尾回大世界 → 汇报。内层成功、失败都接到收尾；收尾跑 `BackToNormalWorldPlus`，失败就原样失败，画面停原地交调用方处置。
 - 不透传内层的结果：内层的常规结局都返回成功，其中两种就地结束不回大世界，调用方分不清刷成了几次。「汇报」节点按下表的行序判定，定这个入口的终态：
 

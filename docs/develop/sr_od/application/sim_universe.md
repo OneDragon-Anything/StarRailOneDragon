@@ -1,6 +1,6 @@
 ---
 app_id: sim_universe
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 source: application/sim_universe/ 代码(@operation_node 节点链)
 ---
 
@@ -38,7 +38,7 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
 - `success=False` → 异常处理(debug `round_fail` / 否则 `SimUniExit`)。
 - 战斗失败(`SimUniEnterFight.STATUS_BATTLE_FAIL`)→ 战斗失败结算 → 战斗失败结算确认 → 点击空白处继续。
 
-带 `max_reward_to_get`(沉浸奖励次数上限)+ `get_reward_callback`;连续两次同队伍后 `skip_check_members=True` 跳过组队检测。
+连续两次同队伍后 `skip_check_members=True` 跳过组队检测。
 
 ## 楼层级:SimUniRunLevel(`auto_run/sim_uni_run_level.py`,单楼层)
 
@@ -70,7 +70,7 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
 | COMBAT 战斗 | `SimUniRunCombatRoute`(需 route,3-8 宇宙) | `SimUniRunCombatRouteV2` |
 | EVENT / TRANSACTION / ENCOUNTER | — | `SimUniRunEventRouteV2` |
 | RESPITE 休整 | — | `SimUniRunRespiteRouteV2` |
-| ELITE / BOSS 精英/首领 | — | `SimUniRunEliteRouteV2`(带奖励回调) |
+| ELITE / BOSS 精英/首领 | — | `SimUniRunEliteRouteV2` |
 
 ## move v1 vs v2
 
@@ -90,7 +90,7 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
 - **entry/**:`choose_sim_uni_num`(选世界)、`choose_sim_uni_diff`(选难度)、`sim_uni_start`(开始挑战)、`sim_uni_claim_weekly_reward`(领每周奖励)。
 - **bless/**:`sim_uni_choose_bless`(选祝福)、`sim_uni_drop_bless`(弃祝福)、`sim_uni_upgrade_bless`(强化祝福)、`sim_uni_choose_path`(选命途)。
 - **curio/**:`sim_uni_choose_curio`(选奇物)、`sim_uni_drop_curio`(弃奇物)。
-- **event/**:`sim_uni_event`(事件)、`sim_uni_reward`(事件奖励)。
+- **event/**:`sim_uni_event`(事件)。
 - **battle/**:`sim_uni_fight_elite`(打精英)。
 - **move_v1/**:`move_to_next_level`、`sim_uni_move_to_enemy_by_mm`/`_detect`、`sim_uni_run_combat_route_v1`、`move_directly_in_sim_uni`、`sim_uni_route_op`。
 - **move_v2/**:`sim_uni_run_combat_route_v2`、`sim_uni_run_elite_route_v2`、`sim_uni_run_event_route_v2`、`sim_uni_run_respite_route_v2`、`sim_uni_run_route_base_v2`、`sim_uni_move_to_next_level_v3`。
