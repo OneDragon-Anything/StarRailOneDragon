@@ -180,9 +180,21 @@ def make_get_config(backend: SrBackendContext) -> Callable:
         key: Annotated[str | None, Field(description="字段名;None=返全 data")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
     ) -> ConfigReadOut:
-        """读配置字段或全部 data。观察类(只读,不改任何状态)。作用于当前激活实例;换账号用 switch_instance。
+        """读配置里的一个字段,或者读整份配置。观察类(只读,不改任何状态)。作用于当前激活实例;换账号用 switch_instance。
 
         字段结构与合法值用 describe_config 查;可用配置清单用 list_app_configs。
+        读到的是 MCP 服务之前读进内存的那份配置,不是每次调用都重新读配置文件。
+        用写配置的工具(set_config、add_config_item、update_config_item、
+        delete_config_item)改过的值,马上就能读到。使用者在程序界面上改过的值,
+        要等配置重新加载之后才读得到:MCP 服务每次开始运行一条龙或独立应用
+        (run_one_dragon、run_standalone_app)之前,会重新加载一次配置。
+
+        Returns:
+            value 和 data 每次都会返回,这次没用到的那一个固定是 null。
+            没传 key 时(传 None 或空字符串都算),读的是整份配置,内容在 data 里:
+                data: 这份配置里存下来的全部字段和值;有哪些字段随 app_id 变。里面可能有 describe_config 没列出的字段,这些字段写配置的工具改不了,只能在这里读到。没保存过的字段可能不在里面,这时程序用的是默认值。内容是空的,表示没有从配置文件里读到任何设置,程序全部按默认值运行。一条龙应用组(_group)的 app_list 是文件里保存过的记录,哪些应用会在一条龙里运行,以 list_applications 为准。
+            传了 key 时,只读这一个字段,结果在 value 里:
+                value: 这个字段存下来的值。key 只能写最外层的字段名,读不了列表里的某一项。是 null 有两种可能,本工具不区分,也不报错:这份配置里没有这个字段(字段名写错时就是这样),或者存的就是空。null 不表示程序在用 null:没保存过的字段读出来就是 null,程序用的是默认值。可改字段的当前值,describe_config 里有。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id)
