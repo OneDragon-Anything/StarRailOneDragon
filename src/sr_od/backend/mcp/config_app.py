@@ -142,12 +142,20 @@ def make_update_config_item(backend: SrBackendContext) -> Callable:
         item_dict: Annotated[dict, Field(description="替换后的列表项完整 dict(全字段覆盖,未传字段取默认值)")],
         group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
     ) -> str:
-        """按项标识原位更新一个数据类列表项,返回确认文案。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
+        """按项标识原位更新配置列表里的一项。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
         适用于「全量补齐型」列表(如历战余响计划:全部周本关卡常驻,只改次数不增删
-        条目)——原位替换保持顺序,写入前校验,不合法拒绝。增删条目用
-        add_config_item / delete_config_item;改前建议先 get_config 读现有条目、
-        describe_config 查字段结构。
+        条目)——原位替换保持顺序,写入前校验,不合法拒绝。不是所有配置都支持更新,
+        哪些支持看 list_app_configs 返回的 supported_ops;目前只有 echo_of_war
+        (历战余响计划)支持。历战余响的条目是固定的,不支持增加和删除。
+        standalone_app(独立应用列表)和 trailblaze_power(开拓力计划)支持增加和删除
+        条目(add_config_item / delete_config_item),不支持更新;要改其中一项,先用
+        delete_config_item 删掉,再用 add_config_item 按原来的位置加回来。改前建议先
+        get_config 读现有条目、describe_config 查字段结构。
+
+        Returns:
+            一句确认文字。它写明在哪个配置(app_id)的哪个列表(list_field)里更新了项,并写出被更新项的标识。标识就是这次调用传入的 item_id,原样写出。
+            app_id 是 echo_of_war(历战余响计划)时:标识是被更新那一项的关卡 id(mission_id),不是它在列表里的位置。确认文字只写关卡 id,不写改成了什么内容;要看更新后的内容,用 get_config 重新读。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'update')
