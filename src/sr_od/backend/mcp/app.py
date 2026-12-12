@@ -341,6 +341,17 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
     def delete_screen_area(screen_name: str, area_name: str) -> AreaMutationOut:
         """按 area_name 删除指定画面里的一个区域。操作类(会改画面建档,删掉后不能撤销。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具把这个区域从指定画面的建档文件里删掉,写完后本服务立即重新加载,下一次 analyze_screen 就按新的建档识别。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
+        本工具不检查这个区域还在不在被用。下面两种后果删之前要自己确认,从返回值里看不出来。
+        标志区域:建档里 id_mark 为 true 的区域叫标志区域,判断现在是不是这个画面,看的就是它。
+        一个画面的标志区域至少要有一个,并且全部在画面上找到,这个画面才算被认出。
+        analyze_screen、goto_screen 和一条龙里的各个流程(operation)判断当前画面,用的都是
+        这条规则。删掉画面最后一个标志区域后,这个画面就认不出了:analyze_screen 只在它别的
+        区域有命中时,把它列进候选;goto_screen 和那些流程同样认不出它。
+        跳转边:区域的跳转清单(goto_list)里每一项是一条跳转边,记的是点了这个区域会到哪个
+        画面。区域删掉,从它出发的跳转边也跟着删掉。原来只能走这条边才能到的目标画面,
+        goto_screen 会报无路径;有别的路可绕的,照常能到。
+        删之前想确认这个区域是不是标志区域、带不带跳转清单,用 get_screen_detail 查这个画面。
+
         写档互斥:已有写档请求进行中时本请求立即失败并提示等待重试(非排队),
         收到拒绝就稍后重试,不要并发提交写档请求。
 
@@ -348,7 +359,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
             screen_name: 这次删的区域所在的画面,名字和传入的 screen_name 一样。
             area_name: 这次删掉的区域的名字,和传入的 area_name 一样。
             action: 这次实际做的是哪一种,只有一种取值。deleted: 这个画面里找到了这个区域,已经把它删掉,并且已经写进了建档文件。
-            area_count: 删完以后这个画面里还剩多少个区域,只数这一个画面。它比调用前少 1。它是 0 时,表示这个画面里已经没有区域了,但画面本身还在;要把画面也删掉,用 delete_screen。
+            area_count: 删完以后这个画面里还剩多少个区域,只数这一个画面。它比调用前少 1。它是 0 时,表示这个画面里已经没有区域了,但画面本身还在;这时的画面没有标志区域,analyze_screen 既认不出它,也不会把它列进候选。要把画面也删掉,用 delete_screen。
         """
         return AreaMutationOut.from_backend(backend.delete_screen_area(screen_name, area_name))
 
