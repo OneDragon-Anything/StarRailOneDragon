@@ -420,7 +420,16 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="列出画面名"))
     def list_screen_names() -> ScreenNamesOut:
-        """列出全部画面名(排序全量)。观察类(只读),无需游戏在线。"""
+        """列出全部已建档画面的画面名。观察类(只读:只看本服务内存里已经加载的画面建档,不读游戏画面,不动鼠标键盘,不操作游戏,不改任何文件;不需要游戏在线)。
+
+        画面建档是记着每个画面有哪些区域、各怎么识别的配置。
+        别的工具因为画面名填错而报错时,用这个工具查准确的写法。
+        想知道某个画面里有哪些区域,用 get_screen_detail 查。
+        标志区域:建档里 id_mark 为 true 的区域叫标志区域,判断现在是不是某个画面,看的就是它。
+
+        Returns:
+            screen_names: 全部已建档画面的画面名,按字符编码排过序。调用 get_screen_detail、goto_screen、upsert_screen_area、delete_screen_area、delete_screen 时,画面名参数原样填这里的一个,一字不差。create_screen 新建的画面、delete_screen 删掉的画面,这里立刻跟着变。清单里有某个画面,不代表 analyze_screen 现在认得出它,有两种情况。一种情况是这个画面没有能认出来的标志区域:一个标志区域都没有,或者标志区域只标了 id_mark、既没写期望文字也没填图标模板。刚用 create_screen 新建出来的画面就是这种。另一种情况是这个画面在建档里登记了所属的应用,也就是填了 app_id。有别的应用在运行、并且那个应用自己也带了画面的时候,analyze_screen 不拿它来认。空列表表示本服务没有加载到任何画面建档。正常不会这样,原因看本服务的运行日志(.log/mcp_server.log)。
+        """
         return ScreenNamesOut(screen_names=backend.list_screen_names())
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="读取画面档全集"))
