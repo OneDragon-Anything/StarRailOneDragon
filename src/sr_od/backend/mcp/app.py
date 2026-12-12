@@ -98,6 +98,18 @@ def make_open_game(backend: SrBackendContext) -> Callable:
         以当前激活实例运行;换账号用 switch_instance。
 
         单跑道:已有运行时受理被拒(RunStartRefusedError,可先 stop_run 再重试)。
+
+        Returns:
+            block 为 false 时。这时立刻返回,只表示运行已被受理、交给后台执行。成没成要用 get_run_status 查:
+                app: 本次运行的操作名称,由后台线程填上。为 null 表示后台线程还没走到填名称的那一步:可能是返回的那一刻还没填上,也可能是运行在这一步之前就结束了,之后一直是 null。是哪种,看 get_run_status 的 state 和 last_status。
+                started_at: 运行被受理的时刻,本机本地时间,不带时区标记。可以拿它在运行日志里定位本次运行的起点。日志每行开头的时间也是本机本地时间,但只有时、分、秒,不带日期。所以不能拿 started_at 这一整串去搜日志,只用它时、分、秒的那一段,去找从这个时刻起出现的日志行。
+            block 为 true 时。这时等运行结束才返回:
+                success: 这次打开游戏是否成功。运行中途被停止时也是 false,这时看 status。
+                status: 结果文字。成功时的文字随 enter 变,见下面一段。失败时以「打开游戏失败: 」开头,冒号后面是失败原因。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源。冒号后面是 None 的,表示操作失败时没有给出原因,要去本服务的运行日志(.log/mcp_server.log)里看。
+                data: 本工具不返回数据,总是 null。
+            block 为 true 时,status 在成功时的文字随 enter 变:
+                enter 为 true:显示「成功打开并进入星穹铁道游戏」。表示已经登录,画面到了大世界。
+                enter 为 false:显示「成功打开游戏(未登录)」。这只说明启动游戏的命令已经发出,没有检查游戏窗口是否已经出来。之后要操作游戏,先用 check_game_window 确认窗口已经出来。
         """
         from sr_od.operations.enter_game.open_and_enter_game import OpenAndEnterGame
         from sr_od.operations.enter_game.open_game import OpenGame
