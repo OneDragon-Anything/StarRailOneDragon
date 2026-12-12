@@ -339,11 +339,16 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="删除画面区域"))  # 操作类+不可逆:删 screen_info area
     def delete_screen_area(screen_name: str, area_name: str) -> AreaMutationOut:
-        """按 area_name 删除指定 screen 的一个 area(写 yml + reload,不可逆)。操作类。
+        """按 area_name 删除指定画面里的一个区域。操作类(会改画面建档,删掉后不能撤销。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具把这个区域从指定画面的建档文件里删掉,写完后本服务立即重新加载,下一次 analyze_screen 就按新的建档识别。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
-        下次 analyze_screen 即生效。
         写档互斥:已有写档请求进行中时本请求立即失败并提示等待重试(非排队),
         收到拒绝就稍后重试,不要并发提交写档请求。
+
+        Returns:
+            screen_name: 这次删的区域所在的画面,名字和传入的 screen_name 一样。
+            area_name: 这次删掉的区域的名字,和传入的 area_name 一样。
+            action: 这次实际做的是哪一种,只有一种取值。deleted: 这个画面里找到了这个区域,已经把它删掉,并且已经写进了建档文件。
+            area_count: 删完以后这个画面里还剩多少个区域,只数这一个画面。它比调用前少 1。它是 0 时,表示这个画面里已经没有区域了,但画面本身还在;要把画面也删掉,用 delete_screen。
         """
         return AreaMutationOut.from_backend(backend.delete_screen_area(screen_name, area_name))
 
