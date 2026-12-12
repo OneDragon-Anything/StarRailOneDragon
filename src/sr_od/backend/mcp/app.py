@@ -367,13 +367,18 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
     def delete_screen(
         screen_name: Annotated[str, Field(description="要删除的画面名,与 screen_info 的 screen_name 完全一致(如 邮件)")],
     ) -> ScreenDeleteOut:
-        """删除整个画面(含全部 area;删单独 yml + 重写合并缓存 + reload,不可逆)。操作类(改画面建档),无需游戏在线。
+        """按画面名删除整个画面,连同它的全部区域。操作类(会改画面建档,删掉后不能撤销。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具把这个画面的建档文件整个删掉,写完后本服务立即重新加载,下一次 analyze_screen 就按新的建档识别,不会再认出这个画面。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
         被其他画面的跳转边(goto_list)指向时会拒绝并列出引用方(画面名.区域名):
         先用 upsert_screen_area 改掉那些 area 的 goto_list,再来删除。
         只想删画面里的一个区域用 delete_screen_area。
         写档互斥:已有写档请求进行中时本请求立即失败并提示等待重试(非排队),
         收到拒绝就稍后重试,不要并发提交写档请求。
+
+        Returns:
+            screen_id: 被删掉的画面的 ID,和 screen_name 说的是同一个画面。这个画面的建档文件就是拿它当文件名的。别的工具找画面用的是画面名,不是这个 ID。
+            screen_name: 这次删掉的画面的名字,和传入的 screen_name 一样。
+            removed_area_count: 随画面一起删掉的区域有几个,也就是这个画面删之前一共有多少个区域。它是 0 时,表示这个画面删之前就没有区域,不表示画面没删掉。
         """
         return ScreenDeleteOut.from_backend(backend.delete_screen(screen_name))
 
