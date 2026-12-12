@@ -270,7 +270,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
             screenshot=screenshot, save_image=save_image, include_ocr=include_ocr,
             move_mouse=move_mouse))
 
-    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="录屏(dev)"))
+    @mcp.tool(annotations=ToolAnnotations(title="录屏(dev)"))  # 操作类:写视频文件、另起 ffmpeg 进程
     def record_screen(
         mode: Annotated[str, Field(description="'fixed'=录 duration 秒自停(默认,阻塞返回);'start'=后台开始(返 pid);'stop'=停止收尾")] = 'fixed',
         duration: Annotated[float, Field(description="fixed 模式录制秒数")] = 10.0,
@@ -279,12 +279,31 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         capture: Annotated[str, Field(description="'window'=游戏窗口(按句柄定位,窗口不在退回 desktop);'desktop'=全桌面")] = 'window',
         bitrate: Annotated[str, Field(description="目标码率,如 6M")] = '6M',
     ) -> RecordScreenOut:
-        """录屏(**dev-only**)。观察类(只读,不占单跑道,可与 bot run 并行)。需 dev 依赖 imageio-ffmpeg。
+        """录屏(只有本服务以开发者模式启动时才有这个工具)。操作类(会另起一个叫 ffmpeg 的程序,把画面录成视频文件,写进项目目录的 .debug/record/ 下;mode 为 start 时这个程序留在后台继续录,之后用 mode 为 stop 来停它;capture 为 window 时,开录前会去找游戏窗口,游戏窗口正处在最小化的话,可能把它恢复成正常大小,并且可能把它带到最前面、抢走焦点。它不动鼠标键盘;不占单跑道,也就是不占用「同一时间只能跑一个运行」的名额,可以和正在运行的一条龙、独立应用或单个 operation 同时用。但本工具的调用同一时间只处理一个:前一个还没返回时(比如 fixed 还在录),下一个要等它返回才会被处理)。用之前本机要找得到 ffmpeg 程序:装了开发依赖 imageio-ffmpeg 就自带,否则要自己把 ffmpeg 加进 PATH。
 
-        ffmpeg gdigrab 采集,能录游戏画面;编码器自动探测(h264_nvenc 优先,回退
-        libx264),结果带 encoder 字段。
+        ffmpeg gdigrab 采集,能录游戏画面。
         典型流程:mode='start' 开录 → 跑 bot → mode='stop' 收尾(start 为
         fragmented mp4,中途被 kill 也安全可播)。
+
+        Returns:
+            path: 录出来的视频文件的绝对路径。文件在项目目录的 .debug/record/ 下,文件名就是 out_name,不以 .mp4 结尾时补上 .mp4。文件名不带时间,每次录屏也不会自动换名字:out_name 相同就写进同一个文件,原来的同名文件被直接覆盖,不询问。要留住上一段录屏,下一次换一个 out_name。这个路径在三段里指的东西不一样,见各段的 path。
+            encoder: 这次录屏用的视频编码器,只有两种取值。h264_nvenc 是 NVIDIA 显卡的硬件编码。libx264 是不依赖显卡的软件编码,本机的 h264_nvenc 用不了时自动改用它。本服务启动后第一次录屏时探测一次本机能不能用 h264_nvenc,之后一直用探测到的那个,不再重新探测。mode 为 fixed 和 start 时有值,mode 为 stop 时是 null,见那一段。
+            mode 为 fixed 时。这时调用会一直等到录满 duration 秒才返回:
+                action: fixed,表示已经录满 duration 秒,ffmpeg 自己停下了。
+                path: 这时文件已经写完,是录好的完整视频。
+                pid: null。这个模式不留后台进程,ffmpeg 录满就退出了。
+                returncode: 恒为 0。ffmpeg 的退出码不是 0,或者 ffmpeg 启动后过了 duration 加 10 秒还没退出,本工具都直接报错,不会返回结果。
+            mode 为 start 时。这时调用不等录屏结束:本工具先等约 2.5 秒,确认 ffmpeg 启动后没有马上退出,再返回。这 2.5 秒内就退出的,直接报错,不会返回 started:
+                action: started,表示 ffmpeg 已经在后台录。它只保证 ffmpeg 在启动后的头 2.5 秒没有退出;之后 ffmpeg 要是自己退出了,本工具不会知道。
+                path: 这时是正在写入的那个视频文件。录屏还在后台进行,这个文件还在被写入,没有收尾,不是最终成品。
+                pid: 后台录屏的 ffmpeg 进程在系统里的进程号。之后 mode 为 stop 停掉的就是这个进程。本工具同一时间只记一路后台录屏。还没 stop 就又 start 一次的话,本工具改记新的那一路。这时这个旧进程不会被停掉,之后也 stop 不到它。本服务重启后同样 stop 不到它,再调 stop 会报没有正在进行的录屏。要确认它还在不在,或者要结束它,可以拿这个进程号去查。
+                returncode: null。ffmpeg 还在录,没有退出,所以还没有退出码。
+            mode 为 stop 时。这时调用会把最近一次 start 开的那路录屏停掉,再返回:
+                action: stopped,表示停止已经做过。它只说明本工具找到了一路后台录屏,并且对它做了停止。它不说明这一路从头到尾都在正常录:ffmpeg 在 start 返回之后自己退出了的话,stop 不检查它还在不在,照样返回 stopped,不报错。
+                path: 最近一次 start 返回的那个路径。这时它已经不再被写入,里面是 ffmpeg 停下之前录到的内容。
+                pid: null。这一路录屏已经停掉,本工具不再记它。
+                encoder: null。stop 的结果不带编码器;这一路用的是哪个,看当初 start 那一次返回的 encoder。
+                returncode: 那个 ffmpeg 进程的退出码。ffmpeg 还在录、是被本工具强行结束时,这里是 1,不是 0,这不表示录屏失败。ffmpeg 在 stop 之前就已经自己退出了的话,这里是它自己退出时的退出码,可能也是 1。所以不要拿这个值判断录屏成没成功。
         """
         return RecordScreenOut.from_backend(
             backend.record_screen(mode, duration, out_name, fps, capture, bitrate))
