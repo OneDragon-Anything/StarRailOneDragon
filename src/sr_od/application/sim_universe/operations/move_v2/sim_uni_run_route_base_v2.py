@@ -48,9 +48,6 @@ class SimUniRunRouteBaseV2(SrOperation):
     STATUS_BOSS_EXIT: ClassVar[str] = '首领后退出'
     STATUS_HAD_EVENT: ClassVar[str] = '已处理事件'
     STATUS_HAD_FIGHT: ClassVar[str] = '已进行战斗'
-    STATUS_NO_NEED_REWARD: ClassVar[str] = '无需沉浸奖励'
-    STATUS_WITH_DETECT_REWARD: ClassVar[str] = '识别到沉浸奖励'
-    STATUS_NO_DETECT_REWARD: ClassVar[str] = '识别不到沉浸奖励'
     STATUS_WITH_DANGER: ClassVar[str] = '被敌人锁定'
     STATUS_WRONG_LEVEL_TYPE: ClassVar[str] = '楼层识别错误'
 

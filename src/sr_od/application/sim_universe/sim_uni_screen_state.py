@@ -24,7 +24,6 @@ class ScreenState(Enum):
 
     NORMAL_IN_WORLD: str = '大世界'
     EMPTY_TO_CLOSE: str = '点击空白处关闭'
-    SIM_REWARD: str = '沉浸奖励'
     SIM_TYPE_NORMAL: str = '模拟宇宙'  # 模拟宇宙 - 普通
     SIM_TYPE_EXTEND: str = '扩展装置'  # 模拟宇宙 - 拓展装置
     SIM_TYPE_GOLD: str = '黄金与机械'  # 模拟宇宙 - 黄金与机械
@@ -89,7 +88,6 @@ def get_sim_uni_screen_state(
         event: bool = False,
         battle: bool = False,
         battle_fail: bool = False,
-        reward: bool = False,
         fast_recover: bool = False,
         express_supply: bool = False,
         sim_uni: bool = False
@@ -106,9 +104,6 @@ def get_sim_uni_screen_state(
 
     if empty_to_close and is_empty_to_close(ctx, screen):
         return ScreenState.EMPTY_TO_CLOSE.value
-
-    if reward and is_sim_uni_get_reward(ctx, screen):
-        return ScreenState.SIM_REWARD.value
 
     if fast_recover and fast_recover_screen_state.is_fast_recover(ctx, screen):
         return fast_recover_screen_state.ScreenState.FAST_RECOVER.value
@@ -171,11 +166,6 @@ def is_empty_to_close(ctx: SrContext, screen: MatLike) -> bool:
         # 可能版本更新导致了有一个新的位置
         screen_utils.find_area(ctx, screen, '模拟宇宙', '点击空白处关闭2') == FindAreaResultEnum.TRUE
     )
-
-
-def is_sim_uni_get_reward(ctx: SrContext, screen: MatLike) -> bool:
-    """是否在模拟宇宙-沉浸奖励画面"""
-    return screen_utils.find_area(ctx, screen, '模拟宇宙', '沉浸奖励') == FindAreaResultEnum.TRUE
 
 
 def in_sim_uni_choose_bless(ctx: SrContext, screen: MatLike) -> bool:
