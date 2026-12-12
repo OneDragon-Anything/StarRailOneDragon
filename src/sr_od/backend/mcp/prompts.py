@@ -3,7 +3,7 @@
 三通道分工(MCP 协议对应;可见性均为客户端实现行为,非协议强制——spec 用 Optional/MAY):
 - ``instructions``:server 级「用户手册」,握手时返回;客户端**可选**注入 system prompt
   (协议 Optional/MAY;Claude Code 等会注入)。只放跨工具全局口径(截图分辨率/坐标
-  与矩形格式);操作指引归各 tool 描述与 usage guide,不重复。
+  与矩形格式/各工具共有的返回外层字段);操作指引归各 tool 描述与 usage guide,不重复。
 - ``prompts``(``@mcp.prompt()``):协议设计为 user-controlled(终端用户在 UI 手动选)。
   是否展示给模型由客户端决定;Claude Code 映射成 slash command,智能体平时不自动看到。
 - help tool(``list_mcp_usage_guides`` / ``get_mcp_usage_guide``):prompt 模板的 tool 镜像,
@@ -25,12 +25,32 @@ from sr_od.backend.mcp.modes import MCP_MODE_PLAYER
 
 
 def render_instructions() -> str:
-    """生成 server 级 instructions(跨工具全局口径:截图分辨率/坐标与矩形格式/位置编号)。"""
+    """生成 server 级 instructions(跨工具全局口径:截图分辨率/坐标与矩形格式/位置编号/各工具共有的返回外层字段)。"""
     return """星穹铁道一条龙MCP说明:
 
 - 游戏画面相关的截图，分辨率/坐标系统一使用 1920*1080
 - 描述矩形区域时，统一使用 (x1, y1, x2, y2)
-- 货币战争按位置编号的读数字段与工具参数统一叫 slot（从 1 开始数，直接透传，不做加一减一换算）；元素内点击坐标统一叫 cx、cy"""
+- 货币战争按位置编号的读数字段与工具参数统一叫 slot（从 1 开始数，直接透传，不做加一减一换算）；元素内点击坐标统一叫 cx、cy
+
+- 返回结果带 status（结果状态）、message（提示文字）、data（结果本体）三个字段的工具：character_lookup、cone_lookup、relic_lookup，和 mys_ 开头的五个工具（mys_login、mys_logout、mys_get_characters、mys_get_roster_detail、mys_evaluate_relic_substats）。
+  - 这三个字段每次都有。没有内容时，值是 null。
+  - data 里具体放什么，看各工具自己的说明。
+  - status 的取值按工具家族分成两套。个别工具还有只属于它自己的取值。每个工具实际会返回哪几种，以它自己的说明为准。
+  - 游戏资料查询这一族（character_lookup、cone_lookup、relic_lookup），status 有三种。这一族的 message 在 success 时是 null，在另外两种状态下是一句说明原因的文字。
+    - success：查到了。结果在 data 里。
+    - ambiguous：查询词匹配到多个。工具不替你选。候选名字在 data.candidates 里。从中挑出要查的那个。用它的官方全名重查。
+    - not_found：没有结果可返回。data 是 null。原因写在 message 里。按原因改了再查。原因不一定是名字对不上。查询词是空的，也是 not_found。
+  - 米游社账号数据这一族（mys_ 开头的五个工具），多数工具都会返回的 status 有四种：
+    - success：做成了。message 是一句简短说明。取到数据时，数据在 data 里。
+    - error：没做成。data 是 null。原因写在 message 里。按 message 处理。
+    - verification_required：需要先完成人机验证。这次没有取到数据。data.url 是验证页地址。使用者在浏览器完成验证后，调用 mys_get_characters 确认登录结果。
+    - session_expired：登录已过期。data 是 null。本机数据不受影响。调用 mys_login 重新登录。
+- 货币战争的七个查询工具不用上面那套三个字段：cw_char_lookup、cw_trait_lookup、cw_equip_lookup、cw_item_lookup、cw_invest_lookup、cw_spot_light_lookup、cw_affix_lookup。
+  - 它们的返回只有 status 和 matches（命中的条目列表）两个字段。
+  - 它们的 status 也只有 success、ambiguous、not_found 三种：
+    - success：查到了。条目在 matches 里。
+    - ambiguous：匹配到多条。matches 里是全部命中的条目。条目可以直接用。
+    - not_found：没查到。matches 是空列表。"""
 
 
 
