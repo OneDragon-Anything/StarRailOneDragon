@@ -105,10 +105,21 @@ def make_delete_config_item(backend: SrBackendContext) -> Callable:
         item_id: Annotated[str, Field(description="项标识:standalone_app/_group 用 app_id;dataclass 路由用 plan_id 或下标(见 list_app_configs 的 id_kind)")],
         group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
     ) -> str:
-        """删一个数据类列表项,返回确认文案。操作类(会改配置文件),不可逆性低(删前确认项标识)。作用于当前激活实例;换账号用 switch_instance。
+        """从配置的列表里删一项。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
         增删改配置前建议先调 describe_config 查字段结构;项标识的取值口径
-        (id_kind)用 list_app_configs 查。
+        (id_kind)用 list_app_configs 查。不是所有配置都支持删除,哪些支持看
+        list_app_configs 返回的 supported_ops。历战余响(echo_of_war)的条目是固定的,
+        不支持删除;要改其中一项的内容,用 update_config_item。
+
+        删掉的项没有撤销功能。只有 standalone_app 和 trailblaze_power 删掉的项,可以用
+        add_config_item 按原来的内容和位置重新加回来。
+
+        Returns:
+            一句确认文字。它写明在哪个配置(app_id)的哪个列表(list_field)里删了项,并写出被删项的标识。标识就是这次调用传入的 item_id,原样写出。它的含义随 app_id 变。
+            app_id 是 standalone_app(独立应用列表)时:标识是应用的 ID,不是它在列表里的位置。列表里这个应用 ID 出现几次,这一次就删掉几项。
+            app_id 是 _group(一条龙应用组)时:标识是应用的 ID。删掉的是这个应用在一条龙应用组里保存的记录,也就是它是否启用、在一条龙里排第几位。删掉后它不再参与一条龙运行。应用本身没有被移除。这两样记录没有工具能恢复:add_config_item 不支持 _group,也没有工具能改应用是否启用或排列顺序。想让这个应用回到一条龙,只能由使用者在程序界面上重新启用、重新排位置。
+            app_id 是 trailblaze_power(开拓力计划)时:标识是被删那一项在计划列表(plan_list)里的下标,从 0 开始数。确认文字只写下标,不写删掉的是哪个关卡。这次删掉一项,排在它后面的各项会往前挪一位,下标各减 1。所以之前读到的下标可能已经指向别的项。删之前用 get_config 重新读计划列表,确认下标对应的是要删的那一项。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'delete')
