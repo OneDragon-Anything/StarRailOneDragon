@@ -39,7 +39,7 @@ def render_instructions() -> str:
   - 游戏资料查询这一族（character_lookup、cone_lookup、relic_lookup），status 有三种。这一族的 message 在 success 时是 null，在另外两种状态下是一句说明原因的文字。
     - success：查到了。结果在 data 里。
     - ambiguous：查询词匹配到多个。工具不替你选。候选名字在 data.candidates 里。从中挑出要查的那个。用它的官方全名重查。
-    - not_found：没有结果可返回。data 是 null。原因写在 message 里。按原因改了再查。原因不一定是名字对不上。查询词是空的，也是 not_found。
+    - not_found：没有结果可返回。data 是 null。原因写在 message 里。按原因改了再查。原因不一定是名字对不上。没开 list_all 时，查询词是空的，也是 not_found。
   - 米游社账号数据这一族（mys_ 开头的五个工具），多数工具都会返回的 status 有四种：
     - success：做成了。message 是一句简短说明。取到数据时，数据在 data 里。
     - error：没做成。data 是 null。原因写在 message 里。按 message 处理。
@@ -50,7 +50,7 @@ def render_instructions() -> str:
   - 它们的 status 也只有 success、ambiguous、not_found 三种：
     - success：查到了。条目在 matches 里。
     - ambiguous：匹配到多条。matches 里是全部命中的条目。条目可以直接用。
-    - not_found：没查到。matches 是空列表。"""
+    - not_found：没查到。matches 是空列表。没开 list_all 时，查询词没传，或者是空的，也是 not_found。"""
 
 
 
