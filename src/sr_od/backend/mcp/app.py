@@ -136,8 +136,25 @@ def make_get_run_status(backend: SrBackendContext) -> Callable[..., RunStatusOut
             description='True=运行中时截图识别当前画面(遍历建档画面,秒级耗时);'
                         '识别不到(过渡帧/未建档)为 null;终态不识别')] = True,
     ) -> RunStatusOut:
-        """查询当前/最近一次运行状态(运行中返当前 op/节点/画面/耗时/重试,终态返结果/失败定位)。
-        观察类(只读,无副作用)。停止运行用 stop_run。
+        """查询当前或最近一次运行的状态。观察类(只读,不改任何状态;有运行在跑时,默认会另截一张游戏画面来识别当前画面,截图不保存,也不动鼠标键盘)。停止运行用 stop_run。
+
+        这里只查得到通过本服务的 MCP 工具或 HTTP 接口启动的运行。在软件界面上点按钮启动的运行不归本工具管,那种运行在跑的时候这里看不到它。
+
+        Returns:
+            state: 运行状态,共五种取值。idle:本服务启动以来,还没有通过它启动过运行。running:有运行还没结束。调用 stop_run 之后到运行真正退出之前也是 running,这时停止还没有完成。success、failed、stopped:运行已经结束,分别是成功、失败、中途被停止。运行结束后这个结果一直留着,到下一次运行被启动才被新的运行取代。
+            其余字段说的都是一次运行:state 为 running 时,是正在跑的这一次;state 为 success、failed、stopped 时,是刚结束的那一次。state 为 idle 时,其余字段都是 null。
+            source: 这次运行当初是从哪个入口启动的:mcp 表示经 MCP 工具启动,http 表示经 HTTP 接口启动。
+            app: 这次运行启动的是什么的名字。启动的是一个应用(一条龙或独立应用)时,是应用的显示名。启动的是一个 operation 时,是它的显示名,没有显示名时是它的类名。state 为 running 时为 null,表示后台线程还没走到填名字的那一步。运行已经结束了还是 null,表示运行在填名字之前就结束了,原因看 last_status。
+            started_at: 这次运行被受理的时刻,也就是启动它的请求被接受的那一刻。它是本机本地时间,不带时区标记。要用它在运行日志(.log/mcp_server.log)里找这次运行的起点时,只拿它时分秒的那一段去对:日志每行开头的时间也是本机本地时间,但只有时分秒,不带日期。
+            duration_seconds: 这次运行持续了多少秒,从被受理那一刻算起。state 为 running 时,是到这次查询为止已经跑了多久,每查一次都会变大。运行已经结束时,是整个运行一共用了多久,之后不再变。
+            只有 state 为 running 时才有内容的字段。运行已经结束时和 state 为 idle 时,它们都是 null:
+                current_op: 此刻真正在执行的那一层 operation 的类名。运行的是一个应用时,应用的步骤里往往还套着下一层 operation,这里会一路追到最底下,报正在干活的那一层。它始终是类名,而 app 可能是显示名,所以两者对不上是正常的。state 为 running 时它也可能为 null,表示后台线程还没开始执行任何 operation:运行刚被受理时是这样,应用运行刚开始、还在等初始化时也是这样。
+                current_node: current_op 这一层 operation 里,此刻正在执行的那一步的名字。它和 current_op 说的是同一层。current_op 有值而这里是 null,表示这一层 operation 已经建好,还没开始执行第一步。
+                retry_count: current_node 这一步到现在重试了几次。0 表示这一步没有在重试。连续几次查询里它一直在变大,表示这一步一直没成功,在反复重试。换到下一步时会归零。current_op 为 null 时它也是 null。
+                current_screen: 查询这一刻游戏画面的名字,是已建档画面的画面名。只有 state 为 running 且 include_screen 为 true 时才会去识别。识别了也可能得到 null:游戏窗口没就绪、截图失败、画面正在切换,或者这个画面还没有建档。所以运行中这里是 null 是正常现象,不表示运行出了问题。
+            只有运行已经结束时才有内容的字段。state 为 running 和 idle 时,它们都是 null:
+                last_status: 这次运行结束时给出的结果文字。成功时,是结束时给的说明。失败时,是失败的原因;以「执行异常: 」开头的,表示运行过程中抛了异常。被停止时以「已停止」开头,方括号里是停止的来源。mcp:stop_run 表示是经 stop_run 工具或 HTTP 的停止接口停的。hook 开头的,是运行自带的自动停机检查停的。gui 开头的,是有人在软件界面上停的。只有 guard 一个词的,是停止信号发出后运行还没自己退出,下一次要操作游戏时就被拦下了,这里不带停止的来源。来源看运行日志(.log/mcp_server.log)里带「已停止[guard:来源]」的那一行,冒号后面就是来源。unknown 是停止时没有记录来源。结束时没有给出文字的话,这里是 null,这时要去本服务的运行日志(.log/mcp_server.log)里看。
+                failed_node: 只有 state 为 failed 时才有内容,success 和 stopped 时是 null。它本意是运行失败停在哪一步。运行的是一个 operation 时,这里是它结束时所在那一步的名字;取不到步骤名时(比如还没执行任何一步就失败了),这里放的是和 last_status 相同的结果文字。运行的是一个应用时取不到步骤名,这里放的同样是结果文字。所以它的内容不一定是步骤名:和 last_status 相同时,就当作失败原因来读。
         """
         st = RunStatusOut.from_backend(backend.query_status())
         if include_screen and st.state == RunState.RUNNING.value:
