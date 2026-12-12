@@ -99,7 +99,7 @@ def make_list_applications(backend: SrBackendContext) -> Callable[[], Applicatio
         在界面上改过后,要等下次经本服务启动一条龙或独立应用才会重新加载。
 
         Returns:
-            current_instance_idx: 这次返回的各项数据所属的账号实例下标,下标 N 对应配置目录 config/0N。本服务有运行在进行时,它是正在运行所用的实例,可能不是配置里标了启用的那个;哪个账号标了启用用 list_instances 查。
+            current_instance_idx: 这次返回的各项数据所属的账号实例下标,下标 N 对应配置目录 config/0N。本服务有运行在进行时,它是正在运行所用的实例,可能不是配置里标了启用的那个。哪个账号标了启用用 list_instances 查。有运行在进行时 list_instances 不重新读配置文件:运行期间在界面上换过启用的账号,查到的还是换之前那个;要等运行结束后再查,才是最新的。
             active_standalone_app_id: current_instance_idx 所指账号实例里选中的独立应用;run_standalone_app 不传 app_id 时运行的就是它。空字符串表示没有选中独立应用,这时 run_standalone_app 必须显式传 app_id。选中的应用不在 applications 里时,只能从这里看到它。
             applications: current_instance_idx 所指账号实例的应用清单,最前面是一条龙入口本身,后面是会进一条龙列表的应用,没启用的也在里面;不进一条龙列表、只能单独运行的应用不在清单里。每项有:
                 app_id: 应用 ID,单独运行它时作为 run_standalone_app 的 app_id 传入。
