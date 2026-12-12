@@ -1,6 +1,6 @@
 """货币战争 羁绊口径单一源:单位羁绊标签、board 羁绊计数、激活计数的唯一算法;调用方一律调本模块对外函数,不自己判。
 单位标签 = 出身全集(factions+schools+independent)+装备贡献:星徽 = 额外增加一个羁绊(add-if-absent,已有不重复计数),
-卡带(欢愉/星核猎手系)= 计数 +1(无条件,可双计);只数三星的羁绊(千星商会)上星徽成员要穿着者自己 3 星才计入。
+卡带 = 计数 +1(无条件,可双计);只数三星的羁绊(千星商会)上星徽成员要穿着者自己 3 星才计入。
 激活计数(对照注册表档位)与面板人数(按上场人数数)是两回事。规则依据见 docs/game/currency_war/research/bond_traits.md。
 """
 from __future__ import annotations
@@ -22,10 +22,9 @@ if TYPE_CHECKING:
 
 # 星徽:「装备者加入【X】羁绊。」——装备注册表星徽 desc 统一句式(数据层 plaza API 溯源)。
 _RX_BADGE = re.compile(r'加入【(.+?)】羁绊')
-# 骇客卡带:「装备者加入「X」羁绊,若…已是…成员,则…计数+1」(欢愉卡带系)
-_RX_TAPE = re.compile(r'加入「(.+?)」羁绊')
-# 骇客卡带:「「X」羁绊计数+1。」(星核猎手卡带系,无条件 +1)
-_RX_TAPE_COUNT = re.compile(r'「(.+?)」羁绊计数\+1')
+# 骇客卡带:「X羁绊+1。」(欢愉/星核猎手/幻月游戏卡带+,注册表统一句式);
+# 排除冒号与换行,防把「幻月游戏卡带+：幻月游戏」整串当羁绊名;羁绊名再对羁绊注册表校验
+_RX_TAPE = re.compile(r'([^：\n]+?)羁绊\+1')
 
 
 def _parse_badge(eq) -> tuple[str, ...]:
@@ -39,17 +38,14 @@ def _parse_badge(eq) -> tuple[str, ...]:
 
 
 def _parse_tape(eq) -> tuple[str, ...]:
-    """骇客卡带的羁绊贡献 → (羁绊名) 或 ():两系卡带都是无条件计数 +1(可双计,区别于星徽)。
-    欢愉卡带系「加入…若已是成员,则计数+1」净效果仍是无条件 +1;星核猎手卡带系「计数+1」直接无条件。
+    """骇客卡带的羁绊贡献 → (羁绊名) 或 ():卡带 = 无条件计数 +1(可双计,区别于星徽)。
+    效果文字写法为 X羁绊+1(例:欢愉羁绊+1);X 须正好是羁绊注册表里的羁绊名,不是不认。
     """
     if eq is None or eq.category != CAT_HACKER_MOD:
         return ()
     m = _RX_TAPE.search(eq.effect or '')
-    if m:
+    if m and m.group(1) in _CW.trait_by_name:
         return (m.group(1),)
-    m2 = _RX_TAPE_COUNT.search(eq.effect or '')
-    if m2:
-        return (m2.group(1),)
     return ()
 
 
