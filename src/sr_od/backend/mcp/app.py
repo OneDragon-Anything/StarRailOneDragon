@@ -317,17 +317,18 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         color_range: list[list[int]] | None = None, goto_list: list[str] | None = None,
         id_mark: bool = False, gamepad_key: str | None = None,
     ) -> AreaMutationOut:
-        """按 area_name 在指定画面里新增或更新一个区域。操作类(会改画面建档。画面建档是记着每个画面有哪些区域、各怎么识别的配置。这个工具把区域写进指定画面的建档文件,写完立即重新加载,下一次 analyze_screen 就按新的建档识别。它不动鼠标键盘,不操作游戏),不需要游戏在线。
+        """按 area_name 在指定画面里新增或更新一个区域。操作类(会改画面建档。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具把区域写进指定画面的建档文件,写完后本服务立即重新加载,下一次 analyze_screen 就按新的建档识别。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
-        pc_alt 是 screen 级属性
-        (create_screen 设置),area 不单设。
+        画面里已有同名区域时,整个替换成这次传的设置:没传的参数按默认值写,不是只改传了的参数。想保住原来区域的其他设置,调用时把那些参数一起传进来。没有同名区域时,就是新增一个区域。同名指区域名一字不差,只在这个画面的区域里找,别的画面里有同名区域不算。
+
+        pc_alt 是画面级属性(create_screen 设置),区域不单独设。
         写档互斥:已有写档请求进行中时本请求立即失败并提示等待重试(非排队),
         收到拒绝就稍后重试,不要并发提交写档请求。
 
         Returns:
             screen_name: 这次改的画面的名字,和传入的 screen_name 一样。
             area_name: 这次新增或更新的区域的名字,和传入的 area_name 一样。
-            action: 这次实际做的是哪一种,只有两种取值。updated: 这个画面里原来就有同名的区域,这次把它整个换成了这次传的设置。原来那个区域的设置不保留:没传的参数都按默认值写,不是只改传了的那几项。inserted: 这个画面里原来没有同名的区域,这次新加了一个。算不算同名只看这个画面里的区域名,别的画面里有同名区域不算;名字要一字不差才算同名。
+            action: 这次实际做的是哪一种,只有两种取值。updated: 这个画面里原来就有同名的区域,这次把它整个替换了。inserted: 这个画面里原来没有同名的区域,这次新加了一个。
             area_count: 改完以后这个画面里一共有多少个区域,只数这一个画面。action 是 updated 时,它和调用前一样。action 是 inserted 时,它比调用前多 1。
         """
         return AreaMutationOut.from_backend(backend.upsert_screen_area(
