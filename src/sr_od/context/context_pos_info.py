@@ -18,7 +18,6 @@ class ContextPosInfo:
 
         self.pos_lm_scale: int = 5  # 当前大地图缩放比例
         self.pos_cancel_mission_trace: bool = False  # 是否已经取消了任务追踪
-        self.pos_first_cal_pos_after_fight: bool = False  # 战斗后第一次计算坐标 由于部分攻击会产生位移 这次的坐标识别允许更大范围
         self.pos_after_fight_walk_seconds: float = 0  # 最近一场「进入战斗」里按住方向键的秒数,等着交给下一条「移动」指令
         self.pos_after_fight_end_time: float = 0  # 那场「进入战斗」结束的时刻;0 表示手上没有登记
 

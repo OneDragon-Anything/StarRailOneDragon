@@ -32,6 +32,8 @@ class MoveDirectly(SrOperation):
     非 MCP 传参单元:参数为运行时地图/坐标对象,仅限代码内调用。起点:大世界(起始坐标附近);
     终点:目标点附近(或战斗胜利后继续走完)。移动机制:开始用传入坐标直接移动;途中实时计算新坐标
     (限定距离与朝向一致才采用),因此途中不应有移动外的转向;被怪物锁定会停下进战斗。
+    战斗结束(读到「进入战斗」指令的战后交接,或本指令内部的打斗打完)后进入放宽期:人物站住,
+    以锚点为中心按放宽的范围找位置,连续两轮相近才确认再继续走,满 5 秒未确认以「无法识别坐标」结束。
     """
 
     max_len: int = 6  # 最多存储多少个走过的坐标
@@ -41,6 +43,15 @@ class MoveDirectly(SrOperation):
     fail_after_no_battle: float = 120  # 多少秒无战斗后退出 通常不会有路线这么久都遇不到怪 只能是卡死了 然后脱困算法又让角色产生些位移
 
     STATUS_NO_POS: ClassVar[str] = '无法识别坐标'
+
+    # 放宽期的四个数。交接有效时长:三天日志里该生效的巡逻间隔最大 0.04 秒,不该生效的跨层最近 5.8 秒
+    after_fight_handoff_valid_seconds: ClassVar[float] = 2
+    # 放宽半径的额外时长:基准 1 秒兜打斗前最后记点后的正常走路,余量 1 秒兜秘技自带位移(量过最多超出折合 24 格)
+    after_fight_extra_seconds: ClassVar[float] = 2
+    # 连续两轮算出的位置相差不到此数才确认(用户定的数)
+    after_fight_confirm_distance: ClassVar[float] = 20
+    # 确认超时:不严于现有做法(算不出要连 10 次、至少 4.5 秒才以同一状态结束)
+    after_fight_timeout_seconds: ClassVar[float] = 5
 
     def __init__(self, ctx: SrContext,
                  lm_info: LargeMapInfo,
@@ -73,6 +84,14 @@ class MoveDirectly(SrOperation):
         self.stop_move_time: Optional[float] = None  # 停止移动的时间
         self.last_move_stuck_time: float = 0  # 上一次脱困结束的时间
 
+        self.after_fight_anchor: Point | None = None  # 放宽期锚点;None 表示不在放宽期
+        self.after_fight_walk_seconds: float = 0.0  # 放宽期累计的走路秒数
+        self.after_fight_pending: Point | None = None  # 放宽期里存着的上一个结果
+        self.after_fight_first_cal_time: float = 0.0  # 放宽期第一次算位置的时刻;0 表示还没算过
+        self.after_fight_rounds: int = 0  # 放宽期已经算了几轮
+        self.after_fight_confirmed_round: bool = False  # 这一轮是不是确认的那一轮;每轮算位置一开始先置 False
+        self.line_start: Point = start  # 直线检查的起点;放宽期确认后换成确认的位置
+
         self.run_mode = RunModeEnum.OFF.value.value if no_run else self.ctx.game_config.run_mode
         self.no_battle: bool = no_battle  # 本次移动是否保证没有战斗
         self.technique_fight: bool = technique_fight  # 是否使用秘技进入战斗
@@ -91,6 +110,19 @@ class MoveDirectly(SrOperation):
         if self.ctx.controller.is_moving:  # 连续移动的时候 使用开始点作为一个起始点
             self.pos.append(self.start_pos)
         self.stop_move_time = None
+        self.after_fight_anchor = None
+        self.after_fight_walk_seconds = 0.0
+        self.after_fight_pending = None
+        self.after_fight_first_cal_time = 0.0
+        self.after_fight_rounds = 0
+        self.after_fight_confirmed_round = False
+        self.line_start = self.start_pos
+
+        handoff = self.ctx.pos_info.take_after_fight_handoff()
+        if handoff is not None and now - handoff[1] <= MoveDirectly.after_fight_handoff_valid_seconds:
+            self._enter_after_fight(handoff[0], '巡逻后')
+        elif handoff is not None:
+            log.info('%s 战后交接作废 距打斗结束 %.1f 秒', self.display_name, now - handoff[1])
 
         return None
 
@@ -165,6 +197,18 @@ class MoveDirectly(SrOperation):
 
         next_pos, mm_info = self.cal_pos(mm, now_time)  # 计算当前坐标
 
+        if self.after_fight_anchor is not None:  # 放宽期还没确认 站着等两轮一致
+            # 被敌人锁定的时候 小地图会被染红 坐标匹配能力大减
+            # 因此 就算识别不到坐标 也要判断是否被怪锁定 以免一直站着被袭
+            check_enemy = self.check_enemy_and_attack(screen, mm_info.raw_del_radio, now_time)
+            if check_enemy is not None:
+                return check_enemy
+            if now_time - self.after_fight_first_cal_time > MoveDirectly.after_fight_timeout_seconds:
+                log.error('%s 放宽期 超过 %.1f 秒还没确认位置 以无法识别坐标结束',
+                          self.display_name, now_time - self.after_fight_first_cal_time)
+                return self.round_fail(MoveDirectly.STATUS_NO_POS, wait=0)
+            return self.round_wait(wait=0)
+
         check_no_pos = self.check_no_pos(next_pos, now_time)  # 坐标计算失败处理
         if check_no_pos is None:
             # 能识别到坐标的时候 先判断是否到达 就算被怪锁定 也交给下一个patrol指令攻击
@@ -181,7 +225,7 @@ class MoveDirectly(SrOperation):
         if check_no_pos is not None:
             return check_no_pos
 
-        self.move(next_pos, now_time, mm_info)
+        self.move(next_pos, now_time, mm_info, force=self.after_fight_confirmed_round)
 
         return self.round_wait()
 
@@ -190,6 +234,8 @@ class MoveDirectly(SrOperation):
         判断是否被困且进行移动
         :return: 如果被困次数过多就返回失败
         """
+        if self.after_fight_anchor is not None:  # 放宽期里不判被困 人物站着等位置确认
+            return None
         if time.time() - self.last_move_stuck_time < 1:  # 上一次尝试脱困后 过一会再尝试下一次脱困
             return None
         if len(self.pos) == 0 or self.no_pos_times > 0:  # 识别不到坐标的时候也不要乱走了
@@ -246,12 +292,91 @@ class MoveDirectly(SrOperation):
 
         self.last_battle_time = fight_end_time
         self.last_rec_time += fight_end_time - fight_start_time  # 战斗可能很久 更改记录时间
-        self.ctx.pos_info.pos_first_cal_pos_after_fight = True
+        handoff = self.ctx.pos_info.take_after_fight_handoff()
+        self._enter_after_fight(0.0 if handoff is None else handoff[0], '内部打斗')
 
         return self.round_wait()
 
+    def _enter_after_fight(self, walk_seconds: float, source: str) -> None:
+        """进入(或已在)放宽期。source 只是日志用:巡逻后 / 内部打斗 / 被困重找。"""
+        if self.after_fight_anchor is None:  # 第一次进放宽期 锚点取最近记下的点
+            self.after_fight_anchor = self.pos[-1] if len(self.pos) > 0 else self.start_pos
+            self.after_fight_walk_seconds = 0.0
+            self.ctx.controller.stop_moving_forward()
+        self.after_fight_walk_seconds += walk_seconds  # 已在放宽期时锚点不变 秒数相加
+        self.after_fight_pending = None  # 每进一次都从头数:打完一场要重新连着两轮
+        self.after_fight_first_cal_time = 0.0  # 超时从下一次算位置起算
+        self.after_fight_rounds = 0
+        move_distance = self.ctx.controller.cal_move_distance_by_time(
+            self.after_fight_walk_seconds + MoveDirectly.after_fight_extra_seconds)
+        log.info('%s 放宽期开始 半径 %d 格 锚点 %s 走路 %.2f 秒 来源 %s',
+                 self.display_name, move_distance + 5, self.after_fight_anchor, self.after_fight_walk_seconds, source)
+
+    def _cal_pos_after_fight(self, mm: MatLike, now_time: float) -> tuple[Point | None, MiniMapInfo]:
+        """放宽期的一轮:以锚点为中心按放宽范围找位置,连续两轮相近才确认。
+
+        只在确认的那一轮返回算出的位置,其余轮次返回 None(人物站着,未确认的结果不用于移动)。
+        """
+        if self.after_fight_first_cal_time == 0:  # 放宽期(或打完一场后)第一次算位置 超时从这里起算
+            self.after_fight_first_cal_time = now_time
+        self.after_fight_rounds += 1
+
+        anchor = self.after_fight_anchor
+        move_distance = self.ctx.controller.cal_move_distance_by_time(
+            self.after_fight_walk_seconds + MoveDirectly.after_fight_extra_seconds)
+        possible_pos = (anchor.x, anchor.y, move_distance)
+        log.debug('放宽期计算 使用锚点为 %s 移动距离 %.0f', possible_pos, move_distance)
+        lm_rect = large_map_utils.get_large_map_rect_by_pos(self.lm_info.gray.shape, mm.shape[:2], possible_pos)
+        mm_info = mini_map_utils.analyse_mini_map(mm)
+        # 不查直线:打完架人物可能横着挪了几十格,真实位置会被直线检查丢掉;防线换成连续两轮一致
+        verify = VerifyPosInfo(last_pos=anchor, max_distance=move_distance)
+
+        next_pos = self.do_cal_pos(mm_info, lm_rect, verify)
+
+        if next_pos is None:
+            log.error('无法判断当前人物坐标')
+            if self.ctx.env_config.is_debug and self.no_pos_times == 0:  # 只记录第一次识别坐标失败的
+                cal_pos_utils.save_as_test_case_async(mm, self.region, verify)
+                self.no_pos_times += 1
+            log.info('%s 放宽期 未确认 本轮没算出位置', self.display_name)
+            return None, mm_info
+
+        if self.ctx.record_coordinate:  # 放宽期每一轮都存样本 不受记录间隔限制 算错的那一帧要留得住
+            record_pos_utils.save_sample(self.region, mm, next_pos)
+
+        if self.after_fight_pending is None:
+            self.after_fight_pending = next_pos.center
+            log.info('%s 放宽期 未确认 位置 %s 这是第 1 个结果', self.display_name, next_pos.center)
+            return None, mm_info
+
+        distance = cal_utils.distance_between(self.after_fight_pending, next_pos.center)
+        if distance < MoveDirectly.after_fight_confirm_distance:
+            self._confirm_after_fight_pos(next_pos, now_time)
+            return next_pos.center, mm_info
+        log.info('%s 放宽期 未确认 位置 %s 离上一个结果 %s %.0f 格',
+                 self.display_name, next_pos.center, self.after_fight_pending, distance)
+        self.after_fight_pending = next_pos.center
+        return None, mm_info
+
+    def _confirm_after_fight_pos(self, result: MatchResult, now_time: float) -> None:
+        """确认放宽期的位置:记为上一个点,直线检查起点换成它,清掉放宽期状态。"""
+        confirmed = result.center
+        self.pos.append(confirmed)
+        if len(self.pos) > MoveDirectly.max_len:
+            del self.pos[0]
+        self.last_rec_time = now_time
+        self.line_start = confirmed
+        self.after_fight_anchor = None
+        self.after_fight_pending = None
+        self.after_fight_confirmed_round = True
+        log.info('%s 放宽期已确认 位置 %s 一共算了 %d 轮', self.display_name, confirmed, self.after_fight_rounds)
+
     def cal_pos(self, mm: MatLike, now_time: float) -> Tuple[Optional[Point], MiniMapInfo]:
-        """根据上一次的坐标和行进距离,计算当前位置坐标。"""
+        """根据上一次的坐标和行进时间,计算当前位置坐标;放宽期走站桩确认的那条路。"""
+        self.after_fight_confirmed_round = False  # 只对这一轮有效 确认发生在本轮算位置时
+        if self.after_fight_anchor is not None:
+            return self._cal_pos_after_fight(mm, now_time)
+
         # 根据上一次的坐标和行进距离 计算当前位置
         if self.last_rec_time > 0:
             if self.stop_move_time is not None:
@@ -262,8 +387,6 @@ class MoveDirectly(SrOperation):
                 move_time = 1
         else:
             move_time = 1
-        if self.ctx.pos_info.pos_first_cal_pos_after_fight:
-            move_time += 1  # 扩大范围 兼容攻击时产生的位移
 
         log.debug('上次记录时间 %.2f 停止移动时间 %.2f 当前时间 %.2f',
                   self.last_rec_time,
@@ -279,21 +402,11 @@ class MoveDirectly(SrOperation):
 
         mm_info = mini_map_utils.analyse_mini_map(mm)
 
-        if len(self.pos) == 0:  # 第一个可以直接使用开始点 不进行计算
+        if len(self.pos) == 0 and self.after_fight_anchor is None:  # 第一个可以直接使用开始点 不进行计算
             return self.start_pos, mm_info
 
-        # 正确移动时 人物不应该偏离直线太远
-        # 攻击后 可能因为攻击产生了位移 允许远一点
-        # 脱困移动时 会向左右移动 允许远一点
-        if self.ctx.pos_info.pos_first_cal_pos_after_fight or self.stuck_times > 0:
-            max_line_distance = self.ctx.controller.walk_speed * 2
-        else:
-            max_line_distance = self.ctx.controller.walk_speed
-
         verify = VerifyPosInfo(last_pos=last_pos, max_distance=move_distance,
-                               line_p1=self.start_pos, line_p2=self.target,
-                               max_line_distance=max_line_distance
-                               )
+                               line_p1=self.line_start, line_p2=self.target)
 
         next_pos = self.do_cal_pos(mm_info, lm_rect, verify)
 
@@ -342,7 +455,6 @@ class MoveDirectly(SrOperation):
             return self.round_wait()
         else:
             self.no_pos_times = 0
-            self.ctx.pos_info.pos_first_cal_pos_after_fight = False
 
     def check_arrive(self, next_pos: Point) -> Optional[OperationRoundResult]:
         """
@@ -357,11 +469,11 @@ class MoveDirectly(SrOperation):
             return self.round_success(data=next_pos)
         return None
 
-    def move(self, next_pos: Point, now_time: float, mm_info: MiniMapInfo):
-        """移动。"""
+    def move(self, next_pos: Point, now_time: float, mm_info: MiniMapInfo, force: bool = False):
+        """移动。force: 放宽期确认的那一轮传 True,直接记点并转向前进,不等记录间隔。"""
         self.stop_move_time = None
         self.ctx.pos_info.update_pos_after_move(next_pos)
-        if now_time - self.last_rec_time > self.rec_pos_interval:  # 隔一段时间才记录一个点
+        if force or now_time - self.last_rec_time > self.rec_pos_interval:  # 隔一段时间才记录一个点
             self.ctx.controller.move_towards(next_pos, self.target, mm_info.angle,
                                              run=self.run_mode == RunModeEnum.BTN.value.value)
             # time.sleep(0.5)  # 如果使用小箭头计算方向 则需要等待人物转过来再进行下一轮
@@ -385,6 +497,8 @@ class MoveDirectly(SrOperation):
         """
         self.last_rec_time += self.current_pause_time
         self.last_battle_time += self.current_pause_time
+        if self.after_fight_first_cal_time > 0:  # 放宽期已在计时 暂停的时长不算进确认超时
+            self.after_fight_first_cal_time += self.current_pause_time
 
     def after_operation_done(self, result: OperationResult):
         SrOperation.after_operation_done(self, result)
