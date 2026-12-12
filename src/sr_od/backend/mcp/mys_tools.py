@@ -614,24 +614,56 @@ def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
             "mys_get_roster_detail 返回的 data（角色明细数组，可为按 names "
             "过滤后的子集）；缺省则本工具自动拉取"))] = None,
     ) -> dict:
-        """评估遗器副词条的命中情况——按传入的每角色有效词条口径，对名册遗器明细做确定性计数：命中数/浪费分布/主词条核对/毕业线对照。口径由调用方提供（取自 sr-od-game-coach 角色档的「有效口径」行，可按阵容定位调整），本工具不内置任何默认口径；未传口径的角色不评估。`roster_data` 可传 `mys_get_roster_detail` 已拉取的结果避免重复请求；不传则工具自动拉取。
+        """评估遗器副词条的命中情况——按传入的每角色有效词条口径，数一数名册里这些角色穿的遗器和位面饰品:有效词条占了几次、浪费了几次，主词条穿得对不对，各项数值离毕业线差多少。口径就是 criteria 里给每个角色写的几项:哪些词条算有效、主词条该穿什么、各项数值要到多少;它由调用方提供（取自 sr-od-game-coach 角色档的「有效口径」行，可按阵容定位调整），本工具不内置任何默认口径；未传口径的角色不评估。观察类(只读;不操作游戏，不改动任何设置。没传 roster_data 时，会联网向米游社取角色明细，并会更新本机的登录会话文件:记下米游社新下发的登录凭证，登录过期时记一个过期标记;传了 roster_data 时只做计算，不联网，也不读写任何本机文件)。没传 roster_data 时，取的是当前激活实例登录的米游社账号名下的角色明细，同一个米游社账号绑定了多个游戏账号时取哪一个，和 mys_get_roster_detail 相同;换账号用 switch_instance。本工具不清除任何本机数据。
+
+        roster_data 可传 mys_get_roster_detail 已拉取的结果避免重复请求;不传则本工具先向米游社取一次全部角色的明细，取到之后才检查 criteria、开始评估，所以 criteria 写错了也会先联网取一次。
+
+        词条名在本工具里一律按标准名算。标准名就是游戏里属性的名字，只有一处不同:名册里叫「生命值」「攻击力」「防御力」的词条，数值带 % 号的在这里叫「生命值提高」「攻击力提高」「防御力提高」，不带的仍叫原来的名字，带不带 % 号算两种词条。criteria 里写的词条词，比较之前也先换成标准名。所以这三个名字写进 criteria 时只代表不带 % 号的那一种，要指带 % 号的，写带「提高」的名字或者它对应的别名。
 
         Returns:
-            统一信封 ``{"status","message","data"}``：
-            - ``success``：``data`` 含 ``results``（角色名 → 评估结果：
-              total_rolls/effective_hits/hit_ratio/hits_by_stat/
-              wasted_rolls_by_stat/main_stat_check/threshold_report/
-              weakest_piece/warnings/verdict）与 ``not_found``（传入口径但
-              名册不存在的角色名）与 ``team_summary``（按命中占比升序的全队
-              排序）；success message 模板「共评估 N 名角色，M 名未命中名册」。
-            - ``session_expired`` / ``verification_required``：仅自拉名册
-              路径，controller 状态原样透传（处理方式同
-              ``mys_get_roster_detail``）。
-            - ``error``：名册拉取业务失败（1034 等原样透传）；
-              ``criteria`` 为空列表；``criteria`` 存在重复 ``character_name``
-              （message 列出重复名）；``roster_data`` 结构非法（message
-              提示应传 ``mys_get_roster_detail`` 返回的 ``data`` 字段内容
-              ——角色明细数组）。
+            status: 没传 roster_data 时，只会是下面四种取值，没有别的;传了 roster_data 时，只会有 success 和 error 两种。
+
+            status 是 success 时:评估做完了。点名的角色一个都没找到时也是 success。
+                data: 评估结果。其中:
+                    results: 评估过的角色的评估结果，键是角色名，值是这个角色的评估结果，顺序照 criteria 里写的顺序。每项有:
+                        total_rolls: 这个角色身上全部遗器和位面饰品的副词条，按次数加起来的总数。次数的算法和 mys_get_roster_detail 里副词条的 times 相同:一条副词条刚带出来算 1 次，之后每强化到它一次再加 1。主词条不算。为 0 表示没有副词条可数:可能是没穿遗器，也可能是穿的每一件都没有副词条。
+                        effective_hits: 这些次数里，属性算有效的副词条占的次数。算不算有效看的是 effective_substats;里面写了口径包名的，它代表的几个属性都算有效。
+                        hit_ratio: 命中次数占总次数的比例，就是 effective_hits 除以 total_rolls，没有换算成百分数。为 null 表示 total_rolls 是 0，算不出比例，不是说命中率是 0。是 0 表示有副词条，但一次都没有命中。
+                        hits_by_stat: 命中次数按属性拆开的结果，只列命中过的属性。键是词条标准名。其中:
+                            rolls: 这个属性的副词条占的次数。各项加起来等于 effective_hits。
+                            value_sum: 这个属性的副词条数值加起来的和，保留两位小数。同一条副词条不管强化过几次，数值只加一次。百分比词条的数值不带 % 号。
+                        wasted_rolls_by_stat: 浪费次数按属性拆开的结果，只列有浪费的属性。键是词条标准名，值是这个属性的副词条占的次数。浪费指属性不算有效。它和 effective_hits 加起来不一定等于 total_rolls:词条名本工具认不出的副词条也算在 total_rolls 里，但既不算命中，也不算在这里，只在 warnings 里提示。
+                        main_stat_check: 主词条核对的结果。criteria 里给这个角色写了 main_stat_expectations 才有内容，写一个部位就有一项，顺序照写的顺序。头部和手部不核对，写了也不出现在这里，只在 warnings 里提示。每项有:
+                            slot: 核对的是哪个部位。
+                            actual: 这个部位实际穿的主词条，用词条标准名;词条名本工具认不出的，照名册里的写法。为 null 表示这个部位没有穿遗器。
+                            expected: criteria 里给这个部位写的可接受主词条，别名已换成标准名，并且重新排过序。
+                            matches: 实际穿的主词条在不在可接受的里面。没有穿遗器的部位是 false。
+                        threshold_report: 毕业线对照的结果。criteria 里给这个角色写了 stat_thresholds 才有内容，一条毕业线对应一项，顺序照写的顺序。词条本工具不认识的、一个词代表几个属性的、数值不是数字的毕业线不对照，也不出现在这里，只在 warnings 里提示。每项有:
+                            stat: 对照的是哪个属性，用词条标准名。
+                            current: 这个角色身上这个属性现在的数值:主词条和副词条里，属性是它的，数值全部加起来，保留两位小数。百分比属性不带 % 号。这个角色身上一条都没有时是 0。
+                            line: criteria 里写的毕业线数值。
+                            gap_text: 现在的数值和毕业线相差多少，保留一位小数。达标时开头是「达标」，后面是超出的数;没达标时开头是「差」，后面是还差的数。
+                        weakest_piece: 最弱的一件遗器，也就是浪费次数最多的那件;浪费次数相同的，取命中次数少的那件;还相同的，取名册里排在前面的那件。为 null 表示 total_rolls 是 0。其中:
+                            set_name: 这一件所属的套装名。
+                            slot: 这一件的部位。
+                            effective_hits: 这一件上命中的次数。
+                            wasted_rolls: 这一件上浪费的次数。
+                        warnings: 评估过程中发现的问题，每条是一句说明，写清是哪一条内容有问题、本工具是怎么处理的。有了它们评估照样做完。来源有三类:criteria 里写了本工具不认识的词条词;名册里有本工具认不出词条名的主词条或副词条，或者不是数字的词条数值;main_stat_expectations 和 stat_thresholds 里有本工具跳过的内容。空列表表示没有发现问题。
+                        verdict: 一句话总结，内容都来自上面各项:先写命中次数、总次数和百分比，写了 main_stat_expectations 的接上主词条穿错几件，写了 stat_thresholds 的接上达标和差线各几项，有最弱件的接上最弱件的部位和它浪费的次数。没有副词条可数时固定是「无遗器数据」，它说的也是 total_rolls 是 0，不一定是没穿遗器。
+                    not_found: 写了口径、但没有找到的角色名，照 criteria 里写的顺序，里面是 criteria 里写的名字。找的范围是这次用的角色明细:没传 roster_data 时是向米游社取回的全部角色，传了时是传进来的那一份。名字要一字不差才算找到。空列表表示都找到了。这些角色没有被评估，results 和 team_summary 里也没有它们。
+                    team_summary: 评估过的角色按命中比例从低到高排的名单。hit_ratio 是 null 的角色排在最后;比例相同的，照 criteria 里写的顺序。每项有:
+                        character_name: 角色名。
+                        hit_ratio: 这个角色的命中比例，和 results 里同名角色的 hit_ratio 是同一个值。
+
+            status 是 verification_required 时:只在没传 roster_data 时出现。之前调用 mys_login 时米游社要求人机验证，使用者还没有完成，登录没有完成。这次调用没有向米游社取数据，也没有评估。使用者在验证页上完成验证后，登录会在后台自动继续;之后调用本工具:验证通过，本工具才向米游社取数据、开始评估;验证没有通过，本工具返回 error，并且只返回那一次。使用者在验证页上取消验证时，这次登录作废，本工具不会提示这件事:之后调用本工具，从返回里看不出有过这次取消，登录还是没有完成，要重新调用 mys_login。
+                data: 验证页地址。其中:
+                    url: 本机验证页的地址，和 mys_login 返回 verification_required 时给的是同一个地址。这个页面由 mys_login 在本机临时提供，不是米游社网站的页面。调用本工具不会打开它;页面没有打开时，把这个地址交给使用者，让使用者在浏览器里打开。
+
+            status 是 session_expired 时:只在没传 roster_data 时出现。登录已经过期，这次没有取到角色明细，也没有评估。可能是米游社这次明确说登录失效了，也可能是本机的登录会话之前就记了过期标记，这次根本没有向米游社发请求。过期标记记下之后，没传 roster_data 的调用一直返回这个状态，直到调用 mys_login 重新登录成功;传了 roster_data 的调用不受影响，照常评估。
+                data: 恒为 null。
+
+            status 是 error 时:这次没有评估，原因写在 message 里。原因分三类。一是传进来的内容有问题，这时一个角色都不评估，不会只评估一部分:criteria 为空列表;criteria 里有条目缺 character_name 或 effective_substats;criteria 里有重复的 character_name，重复的名字写在 message 里;传了 roster_data 但它不是角色明细列表(应该传 mys_get_roster_detail 返回的 data 本身，不是它的整个返回结果)。二是没传 roster_data，向米游社取角色明细没有成功，具体原因写在 message 里;其中米游社返回错误码 1034 时，是米游社要求先做风控验证:这种验证本版本没有实现，不会有验证页，只能稍后重试或反馈。三是也没传 roster_data，是上一次人机验证没有通过(包括连续 3 次没通过):那次失败不会当场返回，而是记下来，等之后调用本工具或其它取米游社数据的工具时，才以这个状态返回，并且只返回那一次;返回它的那次调用没有向米游社取数据。
+                data: 恒为 null。
         """
         if roster_data is None:
             fetched = _get_controller(backend).get_roster_detail()
