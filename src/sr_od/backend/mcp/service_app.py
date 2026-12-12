@@ -143,11 +143,32 @@ def make_describe_operation(backend: SrBackendContext) -> Callable[[str], Operat
     def describe_operation(
         op_id: Annotated[str, Field(description="operation 定位标识 <module>.<ClassName>,可从 list_operations 获取;也可只传类名短名(如 MoveDirectly),命中多个同名类时全部返回")],
     ) -> OperationDescOut | AmbiguousMatchesOut:
-        """描述单个 operation 的参数 schema。观察类(纯反射,不实例化,不改任何状态)。
+        """描述单个 operation 的构造参数:有哪些参数、每个参数该怎么传。观察类(只读取代码里的类定义,不创建、不运行任何 operation,不需要登录与游戏在线,不改任何状态)。
 
-        op_id 短名命中多个同名类时返回全部候选(ambiguous),未找到时报错附
-        相似类名建议;返回的 docstring 是该 op 的语义唯一来源(做什么/起终点
-        画面/副作用/参数语义),先读它再决定怎么传参。
+        按类名查找时,用的是本服务启动后第一次扫描得到的清单。这份清单和 list_operations 列出的是同一份。服务启动之后新写的 operation 不在这份清单里,按类名查不到,要重启服务后才查得到。查不到时本工具报错,报错文字里附相似类名建议。
+
+        传完整定位标识时不用这份清单,每次调用都直接按模块路径和类名到代码里找。所以服务启动之后新写的 operation:写在新文件里的,用完整定位标识就能查到;写进服务已经读进来的旧文件里的,要重启服务后才查得到。
+
+        Returns:
+            按返回里有没有 ambiguous 字段分两种情况。
+
+            只查到一个类时。这时 op_id 传的是完整定位标识,或者只传类名而类名相同的 operation 只有一个。返回这个类自己的描述:
+                op_id: 这个类的完整定位标识,由模块路径加类名组成。传进来的是类名时,这里给的也是完整形态;之后调用 run_operation,op_id 就传这里的值。
+                class_name: 这个类的类名,是 op_id 的最后一段。
+                module: 定义这个类的模块路径,是 op_id 去掉最后一段类名后剩下的部分。
+                docstring: 这个类自己写的说明文字。它是说明这个 operation 的唯一来源:做什么、从哪个画面到哪个画面、有什么副作用、每个参数是什么意思,都以它为准;先读完它,再决定怎么传参。没有值表示这个类自己没写说明文字,父类的说明文字不会被带过来。
+                params: 这个类的构造参数,按代码里定义的先后排。ctx 不在里面,它由本服务自动传入。空列表表示这个类除了 ctx 没有别的构造参数,调用 run_operation 时不传 args。每项有:
+                    name: 参数名。传给 run_operation 时,args 里用这个名字作键。
+                    annotation: 这个参数的类型,写成文字。值是 Any 表示代码里没给这个参数写类型,这时运行前不会按类型检查传给它的值。值写成「dict(带 '__type__' = …)」的形式时,表示这个参数有几个类可选:给它传一个字典,并在字典里加一个 __type__ 键,值写等号后面列出的类名之一,run_operation 按这个键决定转成哪个类的对象。
+                    required: 是否必填。为 true 表示这个参数没有默认值,不在 args 里传它,run_operation 就不会启动运行,只会报错。
+                    default: 默认值。没有值表示这个参数必填、没有默认值。有值时,它是代码里默认值的原样文字写法,只用来判断不传时等于什么;要把默认值写进 args 时,按值本身写,不要照抄。默认值是空值时,这里是 None 这四个字母组成的文字,和没有值不是一回事。
+                    json_serializable: 是否可以直接在 args 里给这个参数传值(文字、数字、true 或 false、列表、字典这些普通的值),run_operation 会按这个参数要的形式交给这个类。
+                    coercible: 是否可以给这个参数传一个字典,由 run_operation 自动转成它要的对象,转不了的会在启动前被拒绝。字典里该有哪些字段,本工具不列出。先看这个 operation 的 docstring 里对这个参数的说明;那里没写,再看定义这个参数类型的源码。参数是列表或字典、只有里面的元素才是这种对象时,照这个结构传。它和 json_serializable 都是 false 时,run_operation 不接受这个参数,传了会报错;这个参数不是必填时,不传它就行。
+                debuggable: 这个类的必填参数是否都能经 run_operation 传入。为 true 表示可以用 run_operation 运行它。为 false 表示至少有一个必填参数 run_operation 传不了,这种 operation 只在代码里由别的代码使用,不能从这里单独运行。它只看必填参数:不是必填的参数传不了,不影响这个值。
+            查到多个同名类时。这时 op_id 只传了类名,而类名相同的 operation 有多个。返回全部候选,由调用方来挑:
+                ambiguous: 恒为 true。
+                count: 候选的个数,和 matches 的条数相同。
+                matches: 全部候选,按完整定位标识排序。每项是一个候选类的完整描述,字段(含 params 每一项里的字段)和上面「只查到一个类时」列的一样,这里不重复。逐个读 docstring,挑出要用的那一个,把那一项的 op_id 传给 run_operation。
         """
         payload = operation_registry.describe_operation(backend.ctx, op_id)
         if payload.get('ambiguous'):
