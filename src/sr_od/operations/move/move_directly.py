@@ -1,3 +1,4 @@
+import math
 import time
 
 from cv2.typing import MatLike
@@ -101,6 +102,7 @@ class MoveDirectly(SrOperation):
 
         self.after_fight_anchor: Point | None = None  # 放宽期锚点;None 表示不在放宽期
         self.after_fight_walk_seconds: float = 0.0  # 放宽期累计的走路秒数
+        self.after_fight_move_distance: int = 0  # 放宽期的移动距离,向上取整;0 表示还没算
         self.after_fight_pending: Point | None = None  # 放宽期里存着的上一个结果
         self.after_fight_first_cal_time: float = 0.0  # 放宽期第一次算位置的时刻;0 表示还没算过
         self.after_fight_rounds: int = 0  # 放宽期已经算了几轮
@@ -129,6 +131,7 @@ class MoveDirectly(SrOperation):
         self.stop_move_time = None
         self.after_fight_anchor = None
         self.after_fight_walk_seconds = 0.0
+        self.after_fight_move_distance = 0
         self.after_fight_pending = None
         self.after_fight_first_cal_time = 0.0
         self.after_fight_rounds = 0
@@ -328,10 +331,11 @@ class MoveDirectly(SrOperation):
         self.after_fight_pending = None  # 每进一次都从头数:打完一场要重新连着两轮
         self.after_fight_first_cal_time = 0.0  # 超时从下一次算位置起算
         self.after_fight_rounds = 0
-        move_distance = self.ctx.controller.cal_move_distance_by_time(
-            self.after_fight_walk_seconds + MoveDirectly.after_fight_extra_seconds)
+        self.after_fight_move_distance = math.ceil(round(self.ctx.controller.cal_move_distance_by_time(
+            self.after_fight_walk_seconds + MoveDirectly.after_fight_extra_seconds), 6))  # 先按6位小数去掉浮点误差再向上取整 直接取整会把偏大的误差多算1格
         log.info('%s 放宽期开始 半径 %d 格 锚点 %s 走路 %.2f 秒 来源 %s',
-                 self.display_name, move_distance + 5, self.after_fight_anchor, self.after_fight_walk_seconds, source)
+                 self.display_name, self.after_fight_move_distance + 5, self.after_fight_anchor,
+                 self.after_fight_walk_seconds, source)
 
     def _cal_pos_after_fight(self, mm: MatLike, now_time: float) -> tuple[Point | None, MiniMapInfo]:
         """放宽期的一轮:以锚点为中心按放宽范围找位置,连续两轮相近才确认。
@@ -343,8 +347,7 @@ class MoveDirectly(SrOperation):
         self.after_fight_rounds += 1
 
         anchor = self.after_fight_anchor
-        move_distance = self.ctx.controller.cal_move_distance_by_time(
-            self.after_fight_walk_seconds + MoveDirectly.after_fight_extra_seconds)
+        move_distance = self.after_fight_move_distance
         possible_pos = (anchor.x, anchor.y, move_distance)
         log.debug('放宽期计算 使用锚点为 %s 移动距离 %.0f', possible_pos, move_distance)
         lm_rect = large_map_utils.get_large_map_rect_by_pos(self.lm_info.gray.shape, mm.shape[:2], possible_pos)
