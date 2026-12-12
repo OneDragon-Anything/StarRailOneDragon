@@ -39,8 +39,6 @@ class SimUniRunLevel(SrOperation):
 
     def __init__(self, ctx: SrContext, world_num: int,
                  config: Optional[SimUniChallengeConfig] = None,
-                 max_reward_to_get: int = 0,
-                 get_reward_callback: Optional[Callable[[int, int], None]] = None,
                  op_callback: Optional[Callable[[OperationResult], None]] = None,
                  skip_check_members: bool = False):
         """
@@ -48,8 +46,6 @@ class SimUniRunLevel(SrOperation):
         :param world_num: 第几宇宙,1~8
         :param config: 挑战配置;None 用 ctx 的当前配置。
             非 MCP 传参单元:此参数为运行时配置对象,仅限代码内调用
-        :param max_reward_to_get: 最多获取奖励次数(0=不限)
-        :param get_reward_callback: 获取奖励后的回调(世界号, 次数)
         :param op_callback: 运行结束回调
         :param skip_check_members: 跳过配队检测
         """
@@ -68,8 +64,6 @@ class SimUniRunLevel(SrOperation):
         if config is None:
             ctx.sim_uni_info.world_num = world_num
             self.config = ctx.sim_uni_challenge_config
-        self.max_reward_to_get: int = max_reward_to_get  # 最多获取多少次奖励
-        self.get_reward_callback: Optional[Callable[[int, int], None]] = get_reward_callback  # 获取奖励后的回调
         self.reset_times: int = 0  # 重置次数
         self.skip_check_members: bool = skip_check_members  # 是否跳过配队检测
         self.recorded_route_tried: bool = False  # 本层是否已经试过按预录路线走
@@ -217,9 +211,7 @@ class SimUniRunLevel(SrOperation):
             return SimUniRunRespiteRouteV2(self.ctx, self.level_type)
         elif self.level_type == SimUniLevelTypeEnum.ELITE.value or \
                 self.level_type == SimUniLevelTypeEnum.BOSS.value:
-            return SimUniRunEliteRouteV2(self.ctx, self.level_type,
-                                         max_reward_to_get=self.max_reward_to_get,
-                                         get_reward_callback=self.get_reward_callback)
+            return SimUniRunEliteRouteV2(self.ctx, self.level_type)
         else:
             return None
 
