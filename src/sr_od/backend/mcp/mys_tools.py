@@ -467,14 +467,14 @@ def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
 
     @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="登出米游社"))
     def mys_logout() -> dict:
-        """登出米游社账号：清除本机保存的登录会话与角色定位缓存。
+        """登出米游社账号：清除本机保存的登录会话与角色定位缓存。操作类(会删除本机保存的登录会话文件，不向米游社发任何请求)。作用于当前激活实例；换账号用 switch_instance。
 
-        幂等（无会话也返回 success）。验证等待期间登出 = 取消验证：状态复位、
-        验证页关闭，此后的迟到验证结果不会静默重建会话。设备锚
-        （device.json）保留，不随登出轮换。
+        幂等。验证等待期间登出 = 取消验证：状态复位、验证页关闭，此后的迟到
+        验证结果不会静默重建会话。设备锚（device.json）保留，不随登出轮换。
 
         Returns:
-            统一信封 ``{"status","message","data"}``：``success``。
+            status: 只会是 success，没有别的取值。没有登录会话时调用，返回的也是 success。所以从返回看不出调用前有没有登录会话。
+            data: 恒为 null，本工具没有要返回的数据。
         """
         return _get_controller(backend).logout()
 
