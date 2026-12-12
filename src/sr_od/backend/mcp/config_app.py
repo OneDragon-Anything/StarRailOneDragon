@@ -277,11 +277,45 @@ def make_describe_config(backend: SrBackendContext) -> Callable:
         category: Annotated[str | None, Field(description="可选:查特定 category 的 mission_type 合法值(SR 暂无 category 路由,保留参数)")] = None,
         group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
     ) -> ConfigSchemaOut:
-        """描述配置结构(可改字段 / 只读字段 / 列表项结构 / 加项示例)。观察类(只读)。作用于当前激活实例;换账号用 switch_instance。
+        """描述配置结构(可改字段 / 只读字段 / 列表项结构 / 加项示例)。观察类(只读,不改任何状态)。作用于当前激活实例;换账号用 switch_instance。
 
-        返回 set_fields(可改 + enum options) + ro_fields(只读) + list_fields
-        (item 结构 + add_example)——据此可直接生成正确的 set/add 调用。
-        当前配置值用 get_config 读;不知道有哪些 app_id 时先 list_app_configs。
+        写配置的工具要传什么,照这里给的结构来填:改字段(set_config)看 set_fields;
+        加项、删项、改项用的列表名、项的标识和项的内容,看 list_fields。
+        完整的配置内容(包括列表里现在有哪些项)用 get_config 读。不知道有哪些 app_id
+        时,先 list_app_configs。
+        一份配置支持哪些操作,以 list_app_configs 返回的 supported_ops 为准。
+        set_fields 和 list_fields 里有内容,不表示对应的操作可用;不支持的操作,
+        调用会被拒绝。
+        返回的内容里,只有 set_fields 里的 value 会随配置内容变。它读的是 MCP 服务
+        之前读进内存的那份配置,不是每次调用都重新读配置文件。用写配置的工具改过的
+        值,马上就能读到。使用者在程序界面上改过的值,要等配置重新加载之后才读得到;
+        什么时候重新加载,和 get_config 一样,见 get_config 的说明。其余内容不随配置
+        内容变。
+
+        Returns:
+            description: 这份配置的用途说明。
+            set_fields: 可以用 set_config 改的字段。空列表表示这份配置没有可以用 set_config 改的字段。每项有:
+                name: 字段名。调用 set_config 时原样填进 key。
+                type: 这个字段是开关还是文字。目前只有两种:bool 是开关,str 是要自己填内容的文字。
+                value: 这个字段现在的值,也就是程序正在用的值。没保存过的字段,这里写的是默认值,不是 null。
+                desc: 这个字段是干什么的。
+                note: 不是每个字段都有。能填什么值要到别处去查的字段才带它,它写明到哪里查。
+            ro_fields: 不允许用 set_config 改的字段名,传了会被拒绝。它们不会出现在 set_fields 里。目前所有配置都没有这种字段,这个列表恒为空。
+            list_fields: 这份配置里的列表的结构,加项、删项、改项都照它来。空列表表示这份配置没有列表项;不为空时只有一项。每项有:
+                name: 这个列表在配置里的字段名。调用 add_config_item、delete_config_item、update_config_item 时原样填进 list_field。
+                id_kind: 用什么来指认列表里的一项。app_id 是用应用 ID,idx 是用下标(从 0 开始数),mission_id 是用关卡 id。调用 delete_config_item 和 update_config_item 时,item_id 按它来填。
+                id_source: 一句固定提示,写明这些标识用 get_config 读配置的哪里能拿到。
+                item_kind: 列表里的一项在程序里是什么形态。str 表示一项就是一个应用 ID;dict 和 dataclass 表示一项里有多个字段。传参不受它影响:传给 add_config_item 和 update_config_item 的 item_dict,照样按 item_fields 和 add_example 拼。
+                item_fields: 列表里的一项有哪些字段。每项有:
+                    name: 字段名。拼 item_dict 时用它做键。
+                    type: 这个字段要填数字、开关还是文字。int 是数字,bool 是开关,str 是文字。
+                    required: 是 true 表示这个字段必须自己填。是 false 或者没有这一项,都表示可以不传。
+                    default: 这个字段不传时程序用的值。只有声明了默认值的字段才带这一项。
+                    note: 这个字段是什么、怎么填,一句说明。
+                note: 对所有配置都一样的一句提示:item_fields 没列出的字段可以不传。
+                ro_item_fields: 加项时不需要传的字段名。它们不会出现在 add_example 里。目前所有配置都没有这种字段,这个列表恒为空。
+                add_example: 加一项或改一项时 item_dict 的样例。键是字段名:必填的字段和有默认值的可选字段都在里面。值是这个字段不传时程序用的默认值。必填又没有默认值的字段,值是空字符串,那只是占位,要换成真实的内容。没出现在里面的字段都可以不传。
+                validate_hint: 加项或改项时工具会检查什么。检查不通过,那次调用会失败,失败原因里会写明。没有要提醒的内容时是空字符串。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id)
