@@ -71,6 +71,7 @@ def make_add_config_item(backend: SrBackendContext) -> Callable:
             app_id 是 trailblaze_power(开拓力计划)时:标识是新增项在计划列表(plan_list)里的下标,从 0 开始数。之后在它前面增删条目,这个下标会变。再用之前,用 get_config 重新读计划列表确认。
             标识只用于调用 delete_config_item 时传入 item_id;这两个配置不支持更新,确认文字括号里的 update 提示对它们不适用。
             程序界面要是开着,它内存里另有一份配置,不知道这次写入,界面上看到的还是原来的值。程序界面之后保存这份配置的话,会把它内存里的那份配置整份写回文件,这次的改动就被盖掉了。
+            盖掉之后,MCP 服务内存里的那份没有变,还是这次改动之后的样子,get_config 读到的也是它。每次开始运行一条龙或独立应用(run_one_dragon、run_standalone_app)之前,MCP 服务会把全部配置重新加载。在那之后,get_config 读到的才是程序界面写回去的那份配置。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'add')
@@ -122,6 +123,7 @@ def make_delete_config_item(backend: SrBackendContext) -> Callable:
             app_id 是 _group(一条龙应用组)时:标识是应用的 ID。删掉的是这个应用在一条龙应用组里保存的记录,也就是它是否启用、在一条龙里排第几位。删掉后它不再参与一条龙运行。应用本身没有被移除。这两样记录没有工具能恢复:add_config_item 不支持 _group,也没有工具能改应用是否启用或排列顺序。想让这个应用回到一条龙,只能由使用者在程序界面上重新启用、重新排位置。
             app_id 是 trailblaze_power(开拓力计划)时:标识是被删那一项在计划列表(plan_list)里的下标,从 0 开始数。确认文字只写下标,不写删掉的是哪个关卡。这次删掉一项,排在它后面的各项会往前挪一位,下标各减 1。所以之前读到的下标可能已经指向别的项。删之前用 get_config 重新读计划列表,确认下标对应的是要删的那一项。
             程序界面要是开着,它内存里另有一份配置,不知道这次写入,界面上看到的还是原来的值。程序界面之后保存这份配置的话,会把它内存里的那份配置整份写回文件,这次的改动就被盖掉了。
+            盖掉之后,MCP 服务内存里的那份没有变,还是这次改动之后的样子,get_config 读到的也是它。每次开始运行一条龙或独立应用(run_one_dragon、run_standalone_app)之前,MCP 服务会把全部配置重新加载。在那之后,get_config 读到的才是程序界面写回去的那份配置。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'delete')
@@ -159,6 +161,7 @@ def make_update_config_item(backend: SrBackendContext) -> Callable:
             一句确认文字。它写明在哪个配置(app_id)的哪个列表(list_field)里更新了项,并写出被更新项的标识。标识就是这次调用传入的 item_id,原样写出。
             app_id 是 echo_of_war(历战余响计划)时:标识是被更新那一项的关卡 id(mission_id),不是它在列表里的位置。确认文字只写关卡 id,不写改成了什么内容;要看更新后的内容,用 get_config 重新读。
             程序界面要是开着,它内存里另有一份配置,不知道这次写入,界面上看到的还是原来的值。程序界面之后保存这份配置的话,会把它内存里的那份配置整份写回文件,这次的改动就被盖掉了。
+            盖掉之后,MCP 服务内存里的那份没有变,还是这次改动之后的样子,get_config 读到的也是它。每次开始运行一条龙或独立应用(run_one_dragon、run_standalone_app)之前,MCP 服务会把全部配置重新加载。在那之后,get_config 读到的才是程序界面写回去的那份配置。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'update')
@@ -237,6 +240,7 @@ def make_set_config(backend: SrBackendContext) -> Callable:
             确认文字只说明值通过了工具的检查、已经写进配置,不代表这个值是合适的取值。输入字段(要自己填内容的那一种)填什么文字都接受,工具不检查它的内容。
             写入的值马上就能用 get_config 读到,不用等配置重新加载。
             程序界面要是开着,它内存里另有一份配置,不知道这次写入,界面上看到的还是原来的值。程序界面之后保存这份配置的话,会把它内存里的那份配置整份写回文件,这次的改动就被盖掉了。
+            盖掉之后,MCP 服务内存里的那份没有变,还是这次改动之后的样子,get_config 读到的也是它。每次开始运行一条龙或独立应用(run_one_dragon、run_standalone_app)之前,MCP 服务会把全部配置重新加载。在那之后,get_config 读到的才是程序界面写回去的那份配置。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'set')
