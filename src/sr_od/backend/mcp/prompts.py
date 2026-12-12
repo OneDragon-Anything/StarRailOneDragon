@@ -71,7 +71,7 @@ def render_run_one_dragon_guide() -> str:
 
 1. 调用 `get_run_status`，如果已有任务在 running，先向用户说明当前任务，不要重复启动。
 2. 调用 `check_game_window`。如果游戏窗口不可用，调用 `open_game(enter=True, block=True)` 进入游戏。
-3. 调用 `run_one_dragon(block=False)`，按 GUI 当前配置启动完整一条龙（作用于当前激活实例）。
+3. 调用 `run_one_dragon(block=False)`，按软件界面当前配置启动完整一条龙。一条龙跑哪些账号，由它自己的「运行实例」设置决定。设成「全部实例」（默认）时，跑的是所有选了「一条龙中运行」的账号。设成「仅运行当前」时，只跑当前激活的账号。跑的顺序等规则，看 run_one_dragon 的说明。
 4. 周期性调用 `get_run_status`，直到状态不再是 running，或用户要求停止。
 5. 只有用户明确要求中断时，才调用 `stop_run`。
 6. 最终汇总应用名、最终状态、失败节点或结果文本、耗时。
@@ -84,15 +84,15 @@ def render_run_standalone_app_guide(app_id: str | None = None) -> str:
     Args:
         app_id: 要运行的应用 ID；为空时使用当前激活实例里选中的独立应用。
     """
-    target = "`run_standalone_app(app_id=None, block=False)`，使用当前激活实例里选中的应用"
+    target = "`run_standalone_app(app_id=None, block=False)` 启动独立应用，运行的是当前激活实例里在「应用运行」中选中的应用"
     if app_id:
-        target = f"`run_standalone_app(app_id={app_id!r}, block=False)`"
+        target = f"`run_standalone_app(app_id={app_id!r}, block=False)` 启动独立应用"
     return f"""请按以下顺序运行星穹铁道独立应用：
 
 1. 调用 `get_run_status`，如果已有任务在 running，先向用户说明当前任务，不要重复启动。
 2. 调用 `list_applications`，确认当前激活实例可运行的独立应用列表。
 3. 如果用户没有指定应用，使用当前激活实例里在「应用运行」中选中的应用。
-4. 调用 {target} 启动独立应用。
+4. 调用 {target}。
 5. 周期性调用 `get_run_status`，直到状态不再是 running，或用户要求停止。
 6. 只有用户明确要求中断时，才调用 `stop_run`。
 7. 最终汇总应用名、最终状态、失败节点或结果文本、耗时。
@@ -125,7 +125,7 @@ def list_prompt_guides() -> list[dict[str, str]]:
         {
             "name": "sr_run_one_dragon",
             "title": "运行星穹铁道一条龙",
-            "description": "按 GUI 当前配置启动一条龙并轮询状态（作用于当前激活实例）。",
+            "description": "按软件界面当前配置启动一条龙并轮询状态。一条龙跑哪些账号，由它自己的「运行实例」设置决定。设成「全部实例」（默认）时，跑的是所有选了「一条龙中运行」的账号。设成「仅运行当前」时，只跑当前激活的账号。",
             "arguments": "",
             "mode": "user",
         },
@@ -187,7 +187,7 @@ def register_prompts(mcp: MCPServer) -> None:
     @mcp.prompt(
         name="sr_run_one_dragon",
         title="运行星穹铁道一条龙",
-        description="按当前激活实例的配置启动一条龙，并持续查询运行状态。",
+        description="按软件界面当前配置启动一条龙，并持续查询运行状态。一条龙跑哪些账号，由它自己的「运行实例」设置决定。设成「全部实例」（默认）时，跑的是所有选了「一条龙中运行」的账号。设成「仅运行当前」时，只跑当前激活的账号。",
     )
     def sr_run_one_dragon() -> str:
         """生成一条龙运行提示词。"""
@@ -224,10 +224,20 @@ def register_prompt_tools(mcp: MCPServer, mode: str = MCP_MODE_PLAYER) -> None:
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="列出操作指南"))
     def list_mcp_usage_guides() -> list[dict[str, str]]:
-        """列出 sr_od MCP 可用操作指南,相当于帮助目录。观察类(只读)。
+        """列出本服务可用的操作指南,相当于帮助目录。观察类(只读,不改任何状态;不需要登录与游戏在线)。
 
-        每项含 ``mode``(user/dev):user 项面向普通使用者(跑龙/独立应用),
-        dev 项面向开发者(验证 op/调试)。
+        不知道有哪些指南、指南名该填什么时,先调它。清单是程序里固定写好的,不读配置文件,
+        和账号无关。指南的内容用 get_mcp_usage_guide 读。
+        本服务以玩家模式启动时,只列面向普通使用者的指南;以开发模式启动时,面向开发者的
+        指南也列出来。清单里的指南名,就是 get_mcp_usage_guide 现在认得的全部指南名。
+
+        Returns:
+            操作指南的清单,每项是一份指南。每项有:
+                name: 指南名。读这份指南时,把它原样填进 get_mcp_usage_guide 的 name 参数。
+                title: 指南的中文名字。它只是给人看的,读指南时用 name,不用它。
+                description: 这份指南是教人做什么的简短说明。
+                arguments: 读这份指南时用得到的参数,每个参数写着参数名和它的类型。用到哪个参数,就把它的参数名传给 get_mcp_usage_guide 的同名参数。空字符串表示读这份指南不用传参数。
+                mode: 这份指南面向谁。user 面向普通使用者,教的是运行一条龙、运行独立应用这类事;dev 面向开发者,教的是验证 operation、调试这类事。
         """
         return _visible_guides()
 
@@ -236,7 +246,17 @@ def register_prompt_tools(mcp: MCPServer, mode: str = MCP_MODE_PLAYER) -> None:
         name: Annotated[str, Field(description="指南名称,可先调 list_mcp_usage_guides 查看")],
         app_id: Annotated[str | None, Field(description="独立应用 ID,仅 sr_run_standalone_app 使用")] = None,
     ) -> str:
-        """读取 sr_od MCP 操作指南，相当于某个任务的 --help。观察类(只读)。
+        """读取一份操作指南,相当于查某一件事该怎么一步步做。观察类(只读,不改任何状态;不需要登录与游戏在线)。
+
+        指南是一段事先写好的文字,按顺序写着做完一件事要调用哪些工具。本工具只把这段文字
+        取回来,不执行里面的步骤。
+
+        Returns:
+            按 name 是不是 list_mcp_usage_guides 列出的指南名,返回的文字分两种。
+
+            是的时候。返回这份指南的正文。同一份指南每次返回的都一样,只有 sr_run_standalone_app 例外,它的第 4 步随 app_id 变:传了 app_id,写的是运行这个应用;没传,或者传的是空字符串,写的是运行当前激活实例里选中的独立应用。
+
+            不是的时候。返回一句以「未知指南」开头的提示,后面列出现在能读的全部指南名,和 list_mcp_usage_guides 列的一样。这是正常的返回,不是报错。可能是名字写错了,也可能是本服务以玩家模式启动,而读的是面向开发者的指南。提示里看不出是哪一种。从列出的指南名里挑一个再读。
         """
         if not _is_visible(name):
             names = ", ".join(item["name"] for item in _visible_guides())
