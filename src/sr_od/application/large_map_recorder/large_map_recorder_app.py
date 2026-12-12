@@ -562,8 +562,6 @@ class LargeMapRecorder(SrApplication):
 
                     if route.start_pos is not None:
                         route.start_pos += Point(dx, dy)
-                    if route.reward_pos is not None:
-                        route.reward_pos += Point(dx, dy)
                     if route.next_pos_list is not None and len(route.next_pos_list) > 0:
                         for pos in route.next_pos_list:
                             pos.x += dx
