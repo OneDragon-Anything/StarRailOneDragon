@@ -398,11 +398,23 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         app_id: str = '',
         pc_alt: bool = False,
     ) -> ScreenCreateOut:
-        """创建一个新画面(空 area_list;写 yml + reload)。操作类(改画面建档),无需游戏在线。
+        """创建一个新画面。操作类(会改画面建档。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具给这个新画面新建一份建档文件,画面里还没有任何区域;写完后本服务立即重新加载。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
-        screen_id 不与既有冲突,screen_name 唯一;创建后用 upsert_screen_area 加 area。
+        screen_id 不与既有冲突,screen_name 唯一;创建后用 upsert_screen_area 加区域。
+
+        新建出来的画面 analyze_screen 现在认不出,要等加上标志区域以后才认得出。
+        标志区域:建档里 id_mark 为 true 的区域叫标志区域,判断现在是不是这个画面,看的就是它。
+        一个画面的标志区域至少要有一个,并且全部在画面上找到,这个画面才算被认出。
+        所以加区域时,至少给一个区域把 id_mark 设为 true(调用 upsert_screen_area 时 id_mark 传 true)。
+        标志区域还得能认出来:它是文字区域时要写了期望文字,是图标区域时要填了图标模板。
+        只标了 id_mark、这两样都没有的区域,判断画面时不看它。
+
         写档互斥:已有写档请求进行中时本请求立即失败并提示等待重试(非排队),
         收到拒绝就稍后重试,不要并发提交写档请求。
+
+        Returns:
+            screen_id: 这次新建的画面的 ID,和传入的 screen_id 一样。这个画面的建档文件就是拿它当文件名的。别的工具找画面用的是画面名,不是这个 ID。
+            screen_name: 这次新建的画面的名字,和传入的 screen_name 一样。之后往这个画面里加区域(upsert_screen_area)、查这个画面的建档(get_screen_detail)、删这个画面(delete_screen),传的都是这个名字。
         """
         return ScreenCreateOut.from_backend(backend.create_screen(screen_id, screen_name, app_id, pc_alt))
 
