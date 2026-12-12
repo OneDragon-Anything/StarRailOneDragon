@@ -47,6 +47,11 @@ def make_switch_instance(backend: SrBackendContext) -> Callable[[int], InstanceO
         切换与界面上点「启用」是同一个入口,会把启用标记写进配置文件。界面不会自动显示新账号,要重新打开才显示;
         界面重新打开之前不要在界面上改账号列表和运行设置,否则界面保存时会把旧的启用标记写回。
         切换后截图与点击类工具作用于新账号的游戏窗口,输入方式也随新账号的配置切换。
+
+        Returns:
+            idx: 切换到的账号实例的下标,和传进来的 instance_idx 一样。下标从 1 开始数,下标 N 对应配置目录 config/0N。
+            name: 切换到的账号的名字,就是界面上「多账户管理」里给这个账号填的文字。名字只是给人看的,可以重复,也可以是空的,要指向某个账号时用 idx。
+            active: 这个账号是不是启用的账号,也就是当前激活的账号实例,界面上标着「当前」的就是它。切换成功后它一定是 true,不管是刚刚切换过去的,还是本来就启用的。
         """
         return InstanceOut.from_backend(backend.switch_instance(instance_idx))
     return switch_instance
