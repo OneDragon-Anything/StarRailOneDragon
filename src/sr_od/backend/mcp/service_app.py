@@ -190,12 +190,47 @@ def make_describe_operation_flow(backend: SrBackendContext) -> Callable[[str, bo
         op_id: Annotated[str, Field(description="operation 定位标识 <module>.<ClassName>,可从 list_operations 获取;也可只传类名短名(如 MoveDirectly);完整形态实时解析,接受任意 Operation 子类含 Application")],
         mermaid: Annotated[bool, Field(description="True 时额外返回 mermaid 字段(flowchart 源码,渲染交给客户端);默认 False 不占返回体")] = False,
     ) -> FlowOut | AmbiguousCandidatesOut:
-        """查看单个 operation 的节点流转图(节点/边/诊断)。观察类(纯反射,不实例化,不改任何状态)。
+        """查看单个 operation 的节点流转图:有哪些节点、节点之间按什么条件跳转、编排结构上有没有问题。观察类(只读取代码里的类定义,不创建、不运行任何 operation,不需要登录与游戏在线,不改任何状态)。
 
         describe_operation 看参数 schema,本 tool 看节点怎么流转(怎么走/失败走哪/
         收尾在哪),两者互补;改 op 前先看图了解现状,改完再看图核对。纯静态提取
         零副作用,可在运行前发现断名边/多起点等编排错误。短名查不到属预期
         (App 类不进扫描缓存),改用完整 op_id。
+
+        Returns:
+            按返回里有没有 ambiguous 字段分两种情况。
+
+            只查到一个类时。这时 op_id 传的是完整定位标识,或者只传类名而类名相同的 operation 只有一个。返回这个类的节点流转图:
+                op_id: 这个类的完整定位标识,由模块路径加类名组成。传进来的是类名时,这里给的也是完整形态。
+                class_name: 这个类的类名,是 op_id 的最后一段。
+                module: 定义这个类的模块路径,是 op_id 去掉最后一段类名后剩下的部分。
+                start_node: 起点节点的节点名,运行时从它开始往下走。代码里没有把任何节点标成起点时,取唯一一个没有边指向它的节点。没有值表示定不出唯一的起点,这时 diagnostics 里有一条 level 为 error 的记录说明原因。有一种情况除外:这个类一个节点都没有(比如节点都写在子类里的父类),这时没有值,也不会有 error 记录。
+                node_count: 节点的个数,和 nodes 的条数相同。
+                edge_count: 边的个数,和 edges 的条数相同,包括来源节点找不到的那些边。
+                flow: 把节点和边画成文字的流转图。第一行是类名、节点数、边数和起点,第二行是图例。后面一个节点一行,节点下面缩进列出从这个节点出发的每条边,括号里是走这条边的条件:成功、失败指这个节点是成功返回还是失败返回;带「status=」的,还要求返回的状态文字正好是等号后面的;带「兜底」的是兜底边。精确规则见 edges。节点按从起点出发走到的先后排,从起点走不到的节点排在最后。行首的 [起点] 表示这个节点被判成了起点,起点不止一个时会有多个节点都带它。节点行里的 method 是定义这个节点的方法名。行尾的 [终点] 表示这个节点没有出发的边,[不可达] 表示从起点走不到它。「←入:」表示有两条或更多的边指向这个节点,冒号后面是来源节点。「←✗不存在的来源」表示有一条边指向这个节点,但那条边写的来源节点名在图里找不到。
+                mermaid: 传 mermaid=true 才有值,是同一张图用 mermaid 语法写的流程图源码,可以交给支持 mermaid 的工具画成图;不传时没有值。节点按 flow 里的先后从 1 开始编号。来源节点找不到的边,画成一个名字前带 ✗ 的节点。起点、走不到的节点、这种节点分别用 start、unreachable、missing 三种样式标出。
+                nodes: 全部节点的清单,顺序和 flow 一样,从父类继承来的节点也在里面。两个方法用了同一个节点名时会有两项,靠 method 区分。每项有:
+                    cn: 节点名,和 flow、edges 里的节点名是同一个名字。
+                    method: 定义这个节点的方法名。这个节点具体做什么,去看这个方法的代码。
+                    is_start_node: 代码里有没有把这个节点标成起点。它只反映代码里写没写,不是这次判定的起点:代码里没标时全部是 false,而真正的起点看 start_node。
+                    timeout_seconds: 进入这个节点后最多允许多少秒。超过后,这个节点再执行时直接按超时失败。没有值表示这个节点不单独限时间。
+                    node_max_retry_times: 这个节点最多重试几次。重试次数用完还要求重试时,按失败处理。
+                    reachable: 从起点能不能走到这个节点。为 false 表示运行时不会执行到它,diagnostics 里会有一条 warn 记录。整个图找不到起点时例外:这时全部是 false,不逐个报。
+                edges: 全部边的清单,每条边是一条跳转规则:from 节点返回后,按下面几项的条件挑一条边,跳到它指向的 to 节点。同一个出发节点的边排在一起,组内的先后就是运行时挑选的先后,怎么挑见 ignore_status 一行。来源节点找不到的边排在最后。每项有:
+                    from: 出发节点的节点名。没有值表示这条边写的来源节点名在图里找不到,那个名字写在 diagnostics 里 code 为 missing_node 的记录里。
+                    to: 要跳到的节点的节点名。
+                    success: 这条边属于哪个方向。为 true 是成功方向,from 节点返回成功时才看它;为 false 是失败方向,返回失败时才看它。
+                    status: 这条边要匹配的状态文字。状态文字是节点返回时可以带的一段文字,就是节点代码里传给 round_success、round_fail 这些方法的 status。有值时,from 节点返回的状态文字和它完全一样,这条边才算对得上。没有值时,from 节点返回时不带状态文字,这条边才算对得上。
+                    ignore_status: 为 true 表示这条是兜底边。运行时在同一个方向上从头往后找第一条对得上的边,找到就走它,兜底边和别的边一样参与挑选。一条都对不上时,走排在最后的那条兜底边。为 false 的边只能靠对得上来走,不做这种补位。兜底边也没有时,整个 operation 就按这次的返回结束。
+                diagnostics: 只读代码、不运行就查出来的编排结构问题,每项一条,error 级的排在 warn 级的前面。空列表表示没查出编排结构上的问题;节点里的代码写得对不对,本工具不检查。每项有:
+                    level: 严重程度。error 表示编排有错,这个 operation 一运行就在初始化阶段失败,要先修。warn 表示结构有可疑的地方,能运行,但效果可能不是想要的。
+                    code: 问题的种类名。error 级有四种:missing_node 是边写了图里没有的节点名,duplicate_node_name 是两个方法用了同一个节点名,multiple_start 是起点不止一个,no_start 是找不到起点。warn 级有三种:unreachable_node 是节点从起点走不到,duplicate_fallback_edge 是同一个节点的同一个方向有多条兜底边,edge_on_non_node 是方法写了 @node_from 却没有 @operation_node、这条边不生效。查的是父类、它引用的节点写在子类里时,也会报 missing_node。
+                    message: 问题的文字说明,写着涉及哪个节点、哪个方法、哪条边。
+                notes: 固定的读图说明,每次调用都一样,和查的是哪个 operation 无关。
+            查到多个同名类时。这时 op_id 只传了类名,而类名相同的 operation 有多个。返回全部候选,由调用方来挑:
+                ambiguous: 恒为 true。
+                count: 候选的个数,和 candidates 的条数相同。
+                candidates: 全部候选的完整定位标识,已经排好序。从中挑出要用的那一个,把它作为 op_id 再查一次。
         """
         payload = operation_flow.describe_operation_flow(op_id, mermaid=mermaid)
         if payload.get('ambiguous'):
