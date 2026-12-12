@@ -117,10 +117,16 @@ def make_list_operations(backend: SrBackendContext) -> Callable[..., OperationLi
     def list_operations(
         query: Annotated[str, Field(description="子串过滤 op_id(大小写不敏感),如 'move'/'battle';空=全量")] = "",
     ) -> OperationListOut:
-        """列出可运行的自定义 operation 的定位符清单。观察类(纯反射,不实例化,不改任何状态)。
+        """列出可运行的自定义 operation 的定位符清单。观察类(只读取代码里的类定义,不创建、不运行任何 operation,不需要登录与游戏在线,不改任何状态)。
 
-        只返回定位符不含参数 schema——参数详情用 describe_operation 查;列应用
-        用 list_applications。
+        参数详情用 describe_operation 查;列应用用 list_applications。
+        清单取自本服务启动后的第一次扫描,之后一直沿用;那之后新写的 operation 不会
+        出现在清单里,要重启服务后才会出现。
+
+        Returns:
+            total: 扫描到的可运行 operation 总数。它不受 query 过滤影响:不传 query 时,它等于 operations 的条数;传了 query 时,operations 只是其中匹配上的那部分。导入失败的模块里的 operation 不算在它里面。
+            operations: 定位符清单,只含定位符本身,不带参数说明;清单里的元素可以直接传给 describe_operation 或 run_operation。类名没有重复时,定位符就是类名;有几个 operation 同名时,它们的定位符都是「模块路径.类名」的完整形态,所以清单里带点的和不带点的元素混在一起是正常的。query 匹配的是完整定位符,查询词可能只出现在模块路径里,元素本身不含查询词是正常的。清单按完整定位符排序,不是按显示出来的名字排序。空列表表示没有查到任何 operation:传了 query,就是查询词没匹配上;没传 query 而 total 是 0,才是一个 operation 都没有。
+            failures: 导入失败的模块记录,每条是模块路径加冒号加报错信息。它不受 query 影响。空列表表示所有模块都导入成功。有内容时,这些模块里的 operation 不会出现在 operations 里,也不计入 total,其余模块的结果不受影响;清单里找不到想要的 operation 时,先看这里。
         """
         result = operation_registry.scan_operations(backend.ctx)
         payload = operation_registry.compact_operation_list(result, query)
