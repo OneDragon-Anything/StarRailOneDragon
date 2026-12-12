@@ -219,12 +219,20 @@ def make_set_config(backend: SrBackendContext) -> Callable:
         value: Annotated[str | int | bool, Field(description="字段值")],
         group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
     ) -> str:
-        """写配置的简单字段(开关/下拉/输入),返回确认文案。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
+        """写配置的简单字段(开关/下拉/输入)。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
         只读字段(运行态/身份)拒绝;写穿 ctx 缓存实例并落盘,enum 字段值不合法时
         错误附可用值列表。列表项的增/删/改用 add_config_item /
         delete_config_item / update_config_item;改前建议先调 describe_config
         查字段结构、合法值与只读项。
+
+        Returns:
+            一句确认文字。它写明在哪个配置(app_id)里设置了哪个字段(key),值是多少。
+            确认文字里的值是按这次传入的值写的,不是从配置里重新读出来的。确认文字里的值不带引号,分不出存进去的是文字还是数字。配置里实际存了什么,以 get_config 读到的为准。
+            字段是开关、传入的是文字时:只有 true 和 false 能通过检查(不区分大小写)。它们会先变成开关的值再写入,所以确认文字里写的是 True 或 False。
+            其余情况传入什么就写什么。传的是空字符串时,等号后面什么都没有。
+            确认文字只说明值通过了工具的检查、已经写进配置,不代表这个值是合适的取值。输入字段(要自己填内容的那一种)填什么文字都接受,工具不检查它的内容。
+            写入的值马上就能用 get_config 读到,不用等配置重新加载。
         """
         ctx = backend.ctx
         entry = _require_entry(app_id, 'set')
