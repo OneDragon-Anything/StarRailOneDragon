@@ -137,10 +137,13 @@ def make_get_run_status(backend: SrBackendContext) -> Callable[..., RunStatusOut
 def make_stop_run(backend: SrBackendContext) -> Callable[[], RunStopOut]:
     """构造 ``stop_run`` tool(模块级,便于独立测试)。"""
     def stop_run() -> RunStopOut:
-        """向正在运行的 operation 发出停止信号(当前节点完成后退出,非强杀)。操作类。
+        """向正在运行的 operation 发出停止信号(当前节点完成后退出,非强杀)。操作类(会停止正在进行的运行)。
 
-        返回只表「信号已发」非已结束——过渡期 get_run_status 仍显示 running,
-        以其离开 running 为准。stopped=False = 当前无运行(幂等结果,非错误)。
+        本工具只停得到通过本服务的 MCP 工具或 HTTP 接口启动的运行。在软件界面上点按钮启动的运行不归本工具管。
+
+        Returns:
+            stopped: 是否发出了停止信号。为 true 只表示信号已发出,不表示运行已经结束:运行退出前有过渡期,期间 get_run_status 的状态仍是 running,等它离开 running 才算运行结束。为 false 表示当前没有未结束的运行可以停(本服务启动后还没有运行过,或上一次运行已经结束),本次什么都没做;这是正常结果,不是错误。
+            source: 被停运行的触发方,即那次运行当初的启动入口:mcp 表示经 MCP 工具启动,http 表示经 HTTP 接口启动。它不是本次停止请求的来源。stopped 为 false 时总是 null,这不代表之前没有运行过;之前运行的来源用 get_run_status 查。
         """
         return RunStopOut.from_backend(backend.stop())
     return stop_run
