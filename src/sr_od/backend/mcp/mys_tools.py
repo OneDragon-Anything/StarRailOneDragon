@@ -636,14 +636,14 @@ def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
                         main_stat_check: 主词条核对的结果。criteria 里给这个角色写了 main_stat_expectations 才有内容，写一个部位就有一项，顺序照写的顺序。头部和手部不核对，写了也不出现在这里，只在 warnings 里提示。每项有:
                             slot: 核对的是哪个部位。
                             actual: 这个部位实际穿的主词条，用词条标准名;词条名本工具认不出的，照名册里的写法。为 null 表示这个部位没有穿遗器。
-                            expected: criteria 里给这个部位写的可接受主词条，别名已换成标准名，并且重新排过序。
+                            expected: criteria 里给这个部位写的可接受主词条，别名已换成标准名，并且重新排过序。是空列表表示本工具没有从中认出任何一个可接受的主词条，可能是没写、写的词都不认识，或者写的形式不对。这时这一项照常出现，matches 是 false，verdict 里也算它穿错一件;写的词不认识、写的形式不对这两种情况，warnings 里有提示。
                             matches: 实际穿的主词条在不在可接受的里面。没有穿遗器的部位是 false。
                         threshold_report: 毕业线对照的结果。criteria 里给这个角色写了 stat_thresholds 才有内容，一条毕业线对应一项，顺序照写的顺序。词条本工具不认识的、一个词代表几个属性的、数值不是数字的毕业线不对照，也不出现在这里，只在 warnings 里提示。每项有:
                             stat: 对照的是哪个属性，用词条标准名。
                             current: 这个角色身上这个属性现在的数值:主词条和副词条里，属性是它的，数值全部加起来，保留两位小数。百分比属性不带 % 号。这个角色身上一条都没有时是 0。
                             line: criteria 里写的毕业线数值。
                             gap_text: 现在的数值和毕业线相差多少，保留一位小数。达标时开头是「达标」，后面是超出的数;没达标时开头是「差」，后面是还差的数。
-                        weakest_piece: 最弱的一件遗器，也就是浪费次数最多的那件;浪费次数相同的，取命中次数少的那件;还相同的，取名册里排在前面的那件。为 null 表示 total_rolls 是 0。其中:
+                        weakest_piece: 最弱的一件遗器，也就是浪费次数最多的那件;浪费次数相同的，取命中次数少的那件;还相同的，先看类别，隧洞遗器(名册里的 relics)排在位面饰品(名册里的 ornaments)前面;类别也相同的，取名册里排在前面的那件。为 null 表示 total_rolls 是 0。其中:
                             set_name: 这一件所属的套装名。
                             slot: 这一件的部位。
                             effective_hits: 这一件上命中的次数。
