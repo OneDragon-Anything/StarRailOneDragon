@@ -34,6 +34,7 @@ class SimUniEnterFight(SrOperation):
     """在模拟宇宙楼层内主动进入战斗:按小地图红圈判断被敌人锁定,主动发起
     攻击(可用秘技开怪)打完战斗及后续祝福/奇物选择,直到回到楼层移动画面。
     起点:模拟宇宙楼层移动画面(被锁定/需开怪);终点:楼层移动画面(战斗完成)。
+    结束时登记战后交接(战斗期间按住方向键的总秒数),给下一条移动指令放宽定位范围。
     """
 
     ATTACK_INTERVAL: ClassVar[float] = 0.2  # 发起攻击的间隔
@@ -84,7 +85,7 @@ class SimUniEnterFight(SrOperation):
         self.last_state: str = ''  # 上一次的画面状态
         self.current_state: str = ''  # 这一次的画面状态
 
-        self.ctx.pos_first_cal_pos_after_fight = True
+        self.walk_seconds: float = 0  # 战斗期间按住方向键的总秒数 结束时登记给下一条移动指令
         self.had_last_move: bool = False  # 退出这个指令前 是否已经进行过最后的移动了
 
         self.finish_fast_cover_time: float = now  # 上一次完成快速恢复的时间
@@ -233,7 +234,9 @@ class SimUniEnterFight(SrOperation):
                     and (self.ctx.team_info.is_buff_technique or self.ctx.team_info.is_attack_technique))
 
             # 这个时间是以黄泉E为基准的 使用秘技的话UseTechnique里有0.2s的等待
-            self.ctx.controller.move(direction=fix_attack_direction, press_time=0.3 if will_use_tech else 0.5)
+            press_time = 0.3 if will_use_tech else 0.5
+            self.walk_seconds += press_time
+            self.ctx.controller.move(direction=fix_attack_direction, press_time=press_time)
 
             current_use_tech = False  # 当前这轮使用了秘技 ctx中的状态会在攻击秘技使用后重置
             if will_use_tech:  # 识别到秘技类型才能使用
@@ -275,6 +278,7 @@ class SimUniEnterFight(SrOperation):
                         direction_cnt += 1
         direction: str = 'a' if direction_cnt < 0 else 'd'
         log.info('尝试往攻击方向移动 %s', direction)
+        self.walk_seconds += 1
         if direction_cnt < 0:
             self.ctx.controller.move('a', 1)
         else:
@@ -390,6 +394,8 @@ class SimUniEnterFight(SrOperation):
     def after_operation_done(self, result: OperationResult):
         SrOperation.after_operation_done(self, result)
         self.ctx.controller.stop_moving_forward()
+        self.ctx.pos_info.hand_over_after_fight(self.walk_seconds)
+        log.info('%s 战后交接 走路 %.2f 秒', self.display_name, self.walk_seconds)
 
     def fix_and_record_direction(self, attack_direction: str) -> str:
         """

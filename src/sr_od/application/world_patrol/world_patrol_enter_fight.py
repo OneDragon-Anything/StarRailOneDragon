@@ -3,6 +3,7 @@ import time
 from cv2.typing import MatLike
 from typing import ClassVar, Optional, List
 
+from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
@@ -19,6 +20,7 @@ class WorldPatrolEnterFight(SrOperation):
     """锄大地途中主动进入战斗:按小地图红圈判断被敌人锁定,主动攻击(可用
     秘技开怪)打完战斗,直到回到大世界移动画面。
     起点:大世界(锄大地路线中被锁定/遇怪);终点:大世界(战斗完成)。
+    结束时登记战后交接(战斗期间按住方向键的总秒数),给下一条移动指令放宽定位范围。
     """
 
     ATTACK_INTERVAL: ClassVar[float] = 0.2  # 发起攻击的间隔
@@ -59,7 +61,7 @@ class WorldPatrolEnterFight(SrOperation):
         self.last_state: str = ''  # 上一次的画面状态
         self.current_state: str = ''  # 这一次的画面状态
         self.first_tech_after_battle: bool = False  # 是否战斗画面后第一次使用秘技
-        self.ctx.pos_first_cal_pos_after_fight = True
+        self.walk_seconds: float = 0  # 战斗期间按住方向键的总秒数 结束时登记给下一条移动指令
         self.had_last_move: bool = False  # 退出这个指令前 是否已经进行过最后的移动了
 
         return None
@@ -127,7 +129,9 @@ class WorldPatrolEnterFight(SrOperation):
                 will_use_tech = self.ctx.team_info.is_buff_technique or self.ctx.team_info.is_attack_technique
 
             # 这个时间是以黄泉E为基准的 使用秘技的话UseTechnique里有0.2s的等待
-            self.ctx.controller.move(direction=fix_attack_direction, press_time=0.3 if will_use_tech else 0.5)
+            press_time = 0.3 if will_use_tech else 0.5
+            self.walk_seconds += press_time
+            self.ctx.controller.move(direction=fix_attack_direction, press_time=press_time)
 
             current_use_tech = False  # 当前这轮使用了秘技 ctx中的状态会在攻击秘技使用后重置
             if will_use_tech:  # 识别到秘技类型才能使用
@@ -183,6 +187,11 @@ class WorldPatrolEnterFight(SrOperation):
         :return:
         """
         self._update_not_in_world_time()
+
+    def after_operation_done(self, result: OperationResult):
+        SrOperation.after_operation_done(self, result)
+        self.ctx.pos_info.hand_over_after_fight(self.walk_seconds)
+        log.info('%s 战后交接 走路 %.2f 秒', self.display_name, self.walk_seconds)
 
     def _handle_not_in_world(self, screen: MatLike) -> OperationRoundResult:
         self.ctx.last_use_tech_time = 0
@@ -249,6 +258,7 @@ class WorldPatrolEnterFight(SrOperation):
                 return self.round_success(None if self.with_battle else WorldPatrolEnterFight.STATUS_ENEMY_NOT_FOUND)
         else:
             move_direction = 's' if self.last_attack_direction is None else game_const.OPPOSITE_DIRECTION[self.last_attack_direction]
+            self.walk_seconds += 0.25
             self.ctx.controller.move(direction=move_direction, press_time=0.25)
             self.had_last_move = True
             return self.round_wait()
