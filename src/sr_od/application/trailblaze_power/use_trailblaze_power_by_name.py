@@ -45,7 +45,7 @@ class UseTrailblazePowerByName(SrOperation):
         if category not in SUPPORTED_CATEGORIES:
             raise ValueError(
                 f'分类 {category!r} 不在支持范围内({" / ".join(SUPPORTED_CATEGORIES)});'
-                f'周本请用 ChallengeEchoOfWarByName,模拟宇宙和饰品提取请走各自的应用')
+                f'周本请用 ChallengeEchoOfWarByName,饰品提取请走自己的应用')
         if plan_times < 1:
             raise ValueError(f'计划挑战次数须 >=1,得到 {plan_times}')
 
