@@ -62,13 +62,19 @@ class Character:
 
 @dataclass(frozen=True)
 class SystemUnit:
-    """系统单位 = 游戏系统(投资策略/投资环境效果)赠送的非购买单位。
+    """系统单位 = 游戏给出的非购买单位,来源两类(见 source):投资策略/投资环境发放的召唤单位(佩佩族、狸猫系),
+    和本局奇遇的奇遇伙伴。
 
-    官方无类名(效果文本直呼其名)。共享行为特性(全体一致,不逐条重复):
-    cost=0(非购买)/恒后台/恒占布局最右格/不可拖动/不可卖/无羁绊。
+    官方无类名(效果文本直呼其名)。两类共同:非购买(查询工具一律报作 0 费)/在后排/无羁绊。
+    投资召唤单位:恒占布局最右格、不可拖动、不可卖、不占部署名额。奇遇伙伴:不恒最右(见 rightmost),
+    上场占一个部署位、不能拖到前排或备战席(杨叔实拍),能不能卖没有实测记录。依据:
+    skills/sr-od-currency-war/references/screens/货币战争-备战.md「系统单位最右」一条(投资召唤单位放后排最右、不可拖动、
+    不占部署名额;奇遇伙伴不能拖到前排或备战席);docs/game/currency_war/research/board_structure.md「召唤类伙伴单位占部署位」一条
+    (奇遇伙伴占部署位、卖出未测);「不可卖」见 application/currency_war/strategies/impl/mandate_v1/statefn/predicates.py 的
+    ``is_unsellable_system_unit`` 说明。
     """
     name: str    # 规范名 = 模板目录名 = SYSTEM_UNIT_ROSTER 成员名
-    source: str  # 溯源(live:<策略/环境名>,实机采集;登记保留采集时原文)
+    source: str  # 溯源,照登记原文给,写法不统一(投资召唤单位多带 live: 前缀,是实机采集的来源;奇遇伙伴多直接写「奇遇伙伴」)
     # 恒最右布局旗(参与 check_system_unit_layout 布局自检的成员过滤):
     # 投资/策略召唤族(佩佩/狸猫系)实机恒占布局最右格,自检据此判「选错档」;
     # 奇遇伙伴不恒最右(实拍:伙伴居扩展档倒数第二格、右邻格留空待后续到场)
@@ -266,7 +272,7 @@ class PlazaAugment:
 
 @dataclass(frozen=True)
 class PlazaPortal:
-    """投资环境 base 条目(开局/固定节点 3 选 1)。"""
+    """投资环境 base 条目(固定节点三选一;实机记录里是位面 1 开场、1-1 开局前弹一次,之后局中的事件节点只弹投资策略)。"""
     id: str
     name: str
     effect: str
@@ -312,7 +318,7 @@ class SpotLight:
     name: str             # canon 归一名
     desc: str             # 官方效果全文(去富文本);特殊羁绊授予型 5 条冒号后为社区 wiki 转录
     tags: tuple[str, ...] # 官方标签名元组(官方序)
-    suitable_roles: tuple[str, ...]  # 适配角色规范名;空 = 全局型光环
+    suitable_roles: tuple[str, ...]  # 官方登记的适配角色规范名;空 = 官方没给这条光环登记适配角色(效果文字里照样可能写「该角色」,名单也不是硬性限制)
 
 
 # ===== 词缀穿戴语义(cw_enemy/affix_wear_semantics.json) =====

@@ -41,7 +41,7 @@ _CW = CurrencyWarService()
 
 @dataclass(frozen=True)
 class InvestmentEnv:
-    """投资环境(开局/固定节点整局增益)。"""
+    """投资环境(整局增益;位面 1 开场、1-1 开局前三选一,之后局中的事件节点只弹投资策略)。"""
     name: str           # 规范名(如"昼之半神概念股")
     category: str       # "概念股"/"邀请"/"契约"/"时代"/"经济"/"规则"/"专家"
     effect: str         # 效果原文(官方 API 全文)
