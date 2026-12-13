@@ -38,9 +38,9 @@ wiki 转录补全,只增不覆盖,人工可校准)——详见 ``assets/game_dat
    (投资环境「群攻概念股」1015/2208 两条,靠 id 与效果文本区分);
 2. 名称子串模糊(双向包含;装备域、道具域连别名一起比)——单命中即 success;多命中 status=ambiguous,
    matches 携带全部命中条目(条目本身轻量,不另设纯名字候选通道);
-3. ``list_all=true`` 忽略 query 按过滤条件列全量(投资域需 kind_cn 过滤,两域
-   条目多防全表膨胀;主角光环/词缀域数据量小,直接列全量);过滤结果为空列表时
-   status=success(matches 空)。
+3. ``list_all=true`` 忽略 query 按过滤条件列全量(角色域需 cost、羁绊域需 kind_cn、
+   装备域与道具域需 category、投资域需 kind_cn,缺过滤报错;主角光环/词缀域数据量小,
+   直接列全量);过滤结果为空列表时 status=success(matches 空)。
 
 status 判定:精确命中恒 success(角色同名多档合并为一条,如星神★阿哈
 costs=[4,5,7];道具、装备精确命中规范名或别名都算;投资域同名重条多条全返);
@@ -78,127 +78,105 @@ _TRAIT_KIND_CN: dict[int, str] = {0: '阵营', 1: '流派', 2: '独立'}
 
 class CwSkillInfo(BaseModel):
     """货币战争角色的一条角色赋能(静态注册表口径)。"""
-    name: str = Field(description='角色赋能名(两边都能站的角色两条常同名,靠 front_back 区分)')
-    front_back: str = Field(
-        description='front=站前台时的角色赋能 / back=站后台时的角色赋能')
-    category_tags: list[str] = Field(description='该角色赋能的官方分类标签(输出/辅助/治疗/护盾,可多个)')
-    desc: str = Field(
-        description='角色赋能效果原文(官方原文透传;各星级段相同只给一份;只讲是干什么的,不含属性数值)')
+    name: str = Field(description='角色赋能名')
+    front_back: str = Field(description='这条角色赋能是站哪一边时用的:front 是前台,back 是后台')
+    category_tags: list[str] = Field(description='这条角色赋能的官方分类标签')
+    desc: str = Field(description='角色赋能效果原文')
 
 
 class CwBaseSkillInfo(BaseModel):
     """货币战争角色在常规玩法里的一条技能(官方 wiki 原文口径)。"""
-    tag: str = Field(
-        description='技能类型:普攻/战技/终结技/天赋,或欢愉技/忆灵技/忆灵天赋/星神权能这类命途专属技能')
-    name: str = Field(description='技能名(官方没给名字的为空字符串)')
-    desc: str = Field(
-        description='效果原文(官方 wiki 原文透传,带【低级/满级】数值梯度;是常规玩法里的写法,货币战争里可能另有改动)')
+    tag: str = Field(description='技能类型')
+    name: str = Field(description='技能名')
+    desc: str = Field(description='技能效果原文')
 
 
 class CwBwikiSkillInfo(BaseModel):
     """货币战争里的一条具体技能(BWIKI 页面原文口径)。"""
-    name: str = Field(description='技能名(页面没填的为空字符串)')
-    tag: str = Field(description='标签:战技/终结技/天赋等')
-    situation: str = Field(
-        description='状况行,触发条件(页面 |状况=);空字符串=无。数值同样按星级写,如 160%/200%/240%/280% 对应 1-4 星')
-    desc: str = Field(
-        description='效果原文;逐星数值写在百分号串里,如 72%/90%/130%/202% 对应 1-4 星')
+    name: str = Field(description='技能名')
+    tag: str = Field(description='技能类型,照页面的标签写')
+    situation: str = Field(description='状况行,页面上写在效果前面的那一行')
+    desc: str = Field(description='技能效果原文')
 
 
 class CwBwikiSideInfo(BaseModel):
     """一侧(前台或后台)的技能组;BWIKI 没填的侧不出现。"""
-    title: str = Field(description='前台/后台')
-    skills: list[CwBwikiSkillInfo] = Field(description='该侧技能条(页面顺序)')
+    title: str = Field(description='这一组是站哪一边时用的:前台或后台')
+    skills: list[CwBwikiSkillInfo] = Field(description='站这一边时用的技能')
 
 
 class CwBwikiInfo(BaseModel):
     """单个角色单个费用档的 BWIKI 数值块。BWIKI(玩家编辑站,不是官方数据)抓的页面原文,可能滞后于版本或与游戏实际有出入;
     官方文字(skills/base_skills)讲技能干什么,这块补货币战争里的逐星数值。"""
-    cost: int = Field(description='对应费用档(与 costs 对齐;多费用角色如星神★阿哈按档各有一块)')
-    sides: list[CwBwikiSideInfo] = Field(description='已填侧(页面顺序)')
-    eidolons: list[str] = Field(
-        description='货币战争星魂 1-6 原文(顺序=序号);空列表=页面未填')
-    light_cone_name: str = Field(description='专属光锥名;空字符串=未填/无')
-    light_cone_desc: str = Field(description='专属光锥效果;空字符串=未填/无')
-    stats: list[list[str]] = Field(
-        description='逐星属性 [名, 值] 对偶,如 生命增幅=0%/30%/60%/90% 对应 1-4 星;空列表=页面未填')
-    page: str = Field(description='BWIKI 页名(溯源)')
+    cost: int = Field(description='这一块是哪个费用档的数值')
+    sides: list[CwBwikiSideInfo] = Field(description='各边的技能组')
+    eidolons: list[str] = Field(description='货币战争星魂 1 到 6 的效果原文')
+    light_cone_name: str = Field(description='专属光锥名')
+    light_cone_desc: str = Field(description='专属光锥效果原文')
+    stats: list[list[str]] = Field(description='逐星属性,一项属性一条')
+    page: str = Field(description='这一块抄自的 BWIKI 页名')
 
 
 class CwCharInfo(BaseModel):
     """货币战争角色条目(静态注册表口径)。"""
-    name: str = Field(description='角色规范名(官方名归一口径)')
-    costs: list[int] = Field(
-        description='费用档(1-5);多档角色多条目合并(如星神★阿哈=[4,5,7]);0=系统赠送单位(非购买)')
+    name: str = Field(description='角色名')
+    costs: list[int] = Field(description='角色费用,系统赠送单位记为 0')
     position: str = Field(
-        description='站位类型:front=只能站前台 / back=只能站后台 / common=两边都能站(前台、后台各有一条角色赋能)')
-    category_tags: list[str] = Field(description='官方技能分类标签(输出/辅助/治疗/护盾,可多个)')
-    factions: list[str] = Field(description='所属阵营羁绊名(空列表=无)')
-    schools: list[str] = Field(description='所属流派羁绊名(空列表=无)')
-    independent: str = Field(description='独立羁绊名(空字符串=无)')
-    is_expert: bool = Field(description='专家顾问:初始不在普通商店招募,需局内经投资策略/环境/邀请函解锁后加入')
-    is_hide: bool = Field(description='隐藏单位:数据保留但不在玩家可见列表(如饮月绑定随从丹恒·腾荒)')
-    system_note: str = Field(description='系统赠送单位的来源说明(投资策略/环境赠送,恒后台不可卖;普通角色为空字符串)')
-    skills: list[CwSkillInfo] = Field(
-        description='角色赋能列表(官方顺序;只能站一边的只有那一边的一条,两边都能站的前台、后台各一条;'
-                    '系统赠送单位为空列表)')
-    base_skills: list[CwBaseSkillInfo] = Field(
-        description='角色在常规玩法里的技能(普攻/战技/终结技/天赋,加额外能力)。站前台时照常用的就是这套,角色赋能加在它上面;'
-                    '货币战争专属、常规玩法里没有的角色(如帕姆王)和系统赠送单位为空列表;'
-                    '只有按名字查到恰好一个角色时才带;列清单与模糊命中多个时为空列表,要看某个角色的常规技能就按名字单独查他;'
-                    '常规技能取不到时也是空列表(官方接口不通、官方词条还没做完、名单里这个角色的官方词条编号没登记对),'
-                    '这时服务日志里有一条告警')
+        description='能站的站位:front 只能站前台,back 只能站后台,common 两边都能站')
+    category_tags: list[str] = Field(description='官方技能分类标签')
+    factions: list[str] = Field(description='所属阵营羁绊名')
+    schools: list[str] = Field(description='所属流派羁绊名')
+    independent: str = Field(description='独立羁绊名')
+    is_expert: bool = Field(description='是不是专家顾问')
+    is_hide: bool = Field(description='是不是隐藏单位')
+    system_note: str = Field(description='系统赠送单位的来源说明')
+    skills: list[CwSkillInfo] = Field(description='角色赋能列表')
+    base_skills: list[CwBaseSkillInfo] = Field(description='角色在常规玩法里的技能')
     bwiki: list[CwBwikiInfo] = Field(
         default_factory=list,
-        description='BWIKI 的货币战争数值块列表(按费用升序,多费用角色如星神★阿哈按档各有一块;'
-                    '空列表 = BWIKI 还没填这个角色或系统赠送单位,名单见数据文件 GAPS,上方官方原文照旧可用)')
+        description='BWIKI 的货币战争逐星数值块,一个费用档一块')
 
 
 class CwCharLookupOut(BaseModel):
     """cw_char_lookup 返回体。"""
-    status: str = Field(description='success=命中(含多档合并与 list_all)/ambiguous=名称模糊多命中/not_found=查无')
-    matches: list[CwCharInfo] = Field(description='命中条目列表(ambiguous 时为全部命中,按名消歧后重查)')
+    status: str = Field(description='结果状态:success、ambiguous 或 not_found')
+    matches: list[CwCharInfo] = Field(description='命中的角色条目列表')
 
 
 class CwTraitLayerInfo(BaseModel):
     """羁绊单档效果条目。"""
-    layer: int = Field(description='档位序号;激活所需的计数按 count_mode 的口径算(人数、三星人数或恰好的人数)')
-    desc: str = Field(description='该档效果全文(富文本与属性图标已还原为纯文本,来源见外层 desc_source)')
+    layer: int = Field(description='这一档要到的计数(门槛数字),不是第几档')
+    desc: str = Field(description='这一档的效果全文')
 
 
 class CwTraitVariantInfo(BaseModel):
     """局内随机多套规则羁绊的单套规则(如幻月游戏的愿力/经验/唱名)。"""
-    name: str = Field(description='规则名称(如「幻月游戏·愿力」)')
-    simple_desc: str = Field(description='该套规则总述')
-    layers: list[CwTraitLayerInfo] = Field(description='该套规则逐档效果(layer 升序)')
-    remarks: list[str] = Field(description='该套规则补充说明;空列表=无')
+    name: str = Field(description='规则名')
+    simple_desc: str = Field(description='这套规则的总述')
+    layers: list[CwTraitLayerInfo] = Field(description='这套规则的逐档效果')
+    remarks: list[str] = Field(description='这套规则的补充说明')
 
 
 class CwTraitInfo(BaseModel):
     """货币战争羁绊条目(静态注册表口径)。"""
-    trait_id: str = Field(description='官方稳定机器键(跨版本对拍/资产映射用)')
-    name: str = Field(description='羁绊规范名')
-    kind: str = Field(description='阵营/流派/独立')
+    trait_id: str = Field(description='羁绊在官方数据里的稳定编号')
+    name: str = Field(description='羁绊名')
+    kind: str = Field(description='羁绊类别:阵营、流派或独立')
     count_mode: str = Field(
-        description='激活计数口径(讲激活几档;画面左侧面板上的数字恒为上场人数,与它不同):'
-                    'TOTAL=按上场人数(含穿戴该羁绊星徽的角色)/'
-                    'STAR3=上场至少 2 个成员、其中有三星成员才激活,每个三星成员开一档(全表仅千星商会)/'
-                    'EXACT=上场人数恰好等于档位才亮(全表仅少女乐队)')
-    members: list[str] = Field(description='全部成员角色名(注册表口径)')
-    layers: list[CwTraitLayerInfo] = Field(description='逐档效果(layer 升序;多规则羁绊为各规则按档合并的汇总行,细则看 variants)')
+        description='档位按哪种计数才亮:TOTAL 按上场人数,STAR3 按 3 星成员的人数,'
+                    'EXACT 上场人数恰好等于档位才亮')
+    members: list[str] = Field(description='全部成员的角色名')
+    layers: list[CwTraitLayerInfo] = Field(description='逐档效果')
     simple_desc: str = Field(description='总效果简述')
-    remarks: list[str] = Field(description='补充说明(角色独立效果/内置实体与术语机制等,如【共舞】细节、【星槎】数值);空列表=无')
-    variants: list[CwTraitVariantInfo] = Field(
-        description='局内随机多套规则(仅幻月游戏这类开局随机规则的羁绊非空,每套一个条目);空列表=单一规则')
-    desc_source: str = Field(
-        description='文案来源:bwiki(BWIKI 羁绊页,玩家编辑站) / miyoushe_wiki(米游社 wiki 社区词条) / plaza(官方攻略广场)。'
-                    '骨架字段(编号/成员/档位/计数口径)恒为官方;文本按源优先级与档位门禁选取')
+    remarks: list[str] = Field(description='补充说明')
+    variants: list[CwTraitVariantInfo] = Field(description='这个羁绊在一局里可能用的几套规则,一套一个条目')
+    desc_source: str = Field(description='效果文案的来源')
 
 
 class CwTraitLookupOut(BaseModel):
     """cw_trait_lookup 返回体。"""
-    status: str = Field(description='success=命中(含 list_all)/ambiguous=名称模糊多命中/not_found=查无')
-    matches: list[CwTraitInfo] = Field(description='命中条目列表')
+    status: str = Field(description='结果状态:success、ambiguous 或 not_found')
+    matches: list[CwTraitInfo] = Field(description='命中的羁绊条目列表')
 
 
 def equip_source_label(e: Equipment) -> str:
@@ -211,101 +189,82 @@ def equip_source_label(e: Equipment) -> str:
 
 class CwEquipInfo(BaseModel):
     """货币战争装备条目(静态注册表口径)。"""
-    name: str = Field(description='装备规范名(照游戏里的叫法)')
-    aliases: list[str] = Field(
-        description='别名,查询时可以用来代替装备名(如「管理员手⬛？！」的别名是「管理员手套」);空列表=没有别名')
-    category: str = Field(
-        description='官方分类:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备;另含派生类「简易装备」'
-                    '和官方表里没有的类别「骇客改件」(来自 BWIKI)')
-    source: str = Field(
-        description='信息来源:官方装备表 / BWIKI(玩家编辑站,不是官方数据) / 手工登记(没有在线来源)。'
-                    'BWIKI 来的效果原文照页面抄,可能和游戏里有出入')
-    effect: str = Field(
-        description='效果全文。来源是官方装备表的 = 官方原文;来源是 BWIKI 的 = 页面原文(按档分页的装备一档一行,'
-                    '写成「页面名：效果（基础属性 …）」);来源是手工登记的 = 空字符串')
-    stacking: bool = Field(description='效果是否可叠加(效果文本推断口径)')
-    recipes: list[str] = Field(description='合成路线,每条为材料组合(如「红钻+光能电池」);空列表=不可合成')
-    props: list[str] = Field(description='结构化基础属性(如「前台强度 30%」);空列表=无')
-    basic_names: list[str] = Field(
-        description='基础名称(看图标就能叫出的名字):这件装备的类别,如 列车改件、骇客改件、星徽。'
-                    '只说看图能叫它什么,不表示谁能穿;阿哈装备、剧本装备这类靠角标认出的形态不在这里')
-    wear_only_by: list[str] = Field(
-        description='只能给谁装备:羁绊名或角色名的列表(查穿戴规则表,这件装备叫得出的每个名字的限制都在里面,'
-                    '每条都要满足);空列表=没查到限制、谁都能穿、或谁都不能穿(看 wearable)')
-    wearable: bool | None = Field(
-        description='能不能穿:true=有能穿的人(登记了能穿的范围,或者登记了谁都能穿:简易装备、进阶装备、特权装备、星徽、宝钻、钻石、垃圾袋);'
-                    'false=谁都不能穿;null=没查到、不表示谁都能穿。'
-                    '这里不带角标:阿哈装备(带面具的装备)谁都不能穿,要画面认出角标才知道,用 analyze_screen 的读数')
+    name: str = Field(description='装备名,照游戏里的叫法')
+    aliases: list[str] = Field(description='装备别名')
+    category: str = Field(description='装备的类别')
+    source: str = Field(description='这条装备信息的来源')
+    effect: str = Field(description='效果全文')
+    stacking: bool = Field(description='效果能不能叠加(按效果文字推断)')
+    recipes: list[str] = Field(description='合成路线,一条是一种材料组合')
+    props: list[str] = Field(description='装备的基础属性')
+    basic_names: list[str] = Field(description='基础名称(看图标就能叫出的名字)')
+    wear_only_by: list[str] = Field(description='只能给谁穿的名单(角色名或羁绊名)')
+    wearable: bool | None = Field(description='这件装备能不能穿:能穿、谁都不能穿、没查到三种结果')
 
 
 class CwEquipLookupOut(BaseModel):
     """cw_equip_lookup 返回体。"""
-    status: str = Field(description='success=命中(含 list_all)/ambiguous=名称模糊多命中/not_found=查无')
-    matches: list[CwEquipInfo] = Field(description='命中条目列表')
+    status: str = Field(description='结果状态:success、ambiguous 或 not_found')
+    matches: list[CwEquipInfo] = Field(description='命中的装备条目列表')
 
 
 class CwItemInfo(BaseModel):
     """货币战争道具条目(静态注册表口径)。"""
-    name: str = Field(description='道具规范名(BWIKI「装备一览」页逐字;圆点 = 字符 •)')
-    aliases: list[str] = Field(description='其他写法(羁绊页/词条页写法不一致时双收);空列表=无')
-    category: str = Field(description='分类:消耗品/武装箱/邀请函/聘用书/秘典')
-    effect: str | None = Field(
-        description='效果原文(BWIKI 词条页/装备一览页逐字照抄);null=公开渠道未给出效果原文')
-    scope: str = Field(description='作用范围:通用/仅【开拓银轨】角色/仅阿哈装备')
-    sources: list[str] = Field(
-        description='来源,官方攻略广场 v4.7 配置口径(投资策略「名」/投资环境「名」/羁绊档位);空列表=未查明')
-    version_added: str = Field(description='实装版本(如 3.7/4.0/4.7);空字符串=未查明')
+    name: str = Field(description='道具名')
+    aliases: list[str] = Field(description='道具的其他写法')
+    category: str = Field(description='道具的类别')
+    effect: str | None = Field(description='道具的效果原文,公开渠道没给出时是 null')
+    scope: str = Field(description='作用范围:通用、仅【开拓银轨】角色或仅阿哈装备')
+    sources: list[str] = Field(description='道具的来源')
+    version_added: str = Field(description='实装版本')
 
 
 class CwItemLookupOut(BaseModel):
     """cw_item_lookup 返回体。"""
-    status: str = Field(description='success=命中(含别名与 list_all)/ambiguous=名称模糊多命中/not_found=查无')
-    matches: list[CwItemInfo] = Field(description='命中条目列表')
+    status: str = Field(description='结果状态:success、ambiguous 或 not_found')
+    matches: list[CwItemInfo] = Field(description='命中的道具条目列表')
 
 
 class CwInvestInfo(BaseModel):
     """货币战争投资条目(投资策略/投资环境,静态注册表口径)。"""
-    kind: str = Field(description='条目种类:投资策略(局内 3 选 1,可刷新)/投资环境(开局或固定节点 3 选 1)')
-    id: str = Field(description='plaza 官方数字 id(稳定主键;同名重条靠 id 区分,如「群攻概念股」1015 与 2208)')
-    name: str = Field(description='规范名(canon 归一口径)')
-    rarity: str = Field(description='稀有度:棱彩/金/银;仅投资策略有,投资环境恒为空字符串')
-    effect: str = Field(description='官方效果全文(官方原文透传)')
+    kind: str = Field(description='条目种类:投资策略或投资环境')
+    id: str = Field(description='官方数字 id')
+    name: str = Field(description='名字')
+    rarity: str = Field(description='稀有度,只有投资策略有')
+    effect: str = Field(description='效果文字,来自官方配置')
 
 
 class CwInvestLookupOut(BaseModel):
     """cw_invest_lookup 返回体。"""
-    status: str = Field(description='success=命中(含 list_all)/ambiguous=名称模糊多命中/not_found=查无')
-    matches: list[CwInvestInfo] = Field(description='命中条目列表')
+    status: str = Field(description='结果状态:success、ambiguous 或 not_found')
+    matches: list[CwInvestInfo] = Field(description='命中的投资条目列表')
 
 
 class CwSpotLightInfo(BaseModel):
     """货币战争主角光环条目(静态注册表口径)。"""
-    id: str = Field(description='plaza 官方数字 id(稳定主键)')
-    name: str = Field(description='光环规范名(canon 归一口径)')
-    desc: str = Field(
-        description='官方效果全文(官方原文透传)。特殊羁绊授予型光环(星狩誓言/从师/连携追击/'
-                    '四维狂潮/救世主)的 desc 只写到「获得羁绊【X】」,羁绊本体档位效果'
-                    '不在羁绊注册表(cw_trait_lookup 查无同名羁绊),数据如此,照实返回')
-    tags: list[str] = Field(description='官方标签名(官方序,如「1费」「输出」「特殊羁绊」)')
-    suitable_roles: list[str] = Field(description='适配角色规范名;空列表=全局/非角色绑定型光环(官方原样,非缺数据)')
+    id: str = Field(description='官方数字 id')
+    name: str = Field(description='光环名')
+    desc: str = Field(description='光环效果全文')
+    tags: list[str] = Field(description='官方标签名')
+    suitable_roles: list[str] = Field(description='官方登记的适配角色名')
 
 
 class CwSpotLightLookupOut(BaseModel):
     """cw_spot_light_lookup 返回体。"""
-    status: str = Field(description='success=命中(含 list_all)/ambiguous=名称模糊多命中/not_found=查无')
-    matches: list[CwSpotLightInfo] = Field(description='命中条目列表')
+    status: str = Field(description='结果状态:success、ambiguous 或 not_found')
+    matches: list[CwSpotLightInfo] = Field(description='命中的主角光环条目列表')
 
 
 class CwAffixInfo(BaseModel):
     """货币战争敌方词缀条目(游戏原文注册表口径)。"""
-    name: str = Field(description='词缀名(游戏内原文)')
-    effect: str = Field(description='词缀效果全文(游戏原文)')
+    name: str = Field(description='词缀名')
+    effect: str = Field(description='词缀效果全文')
 
 
 class CwAffixLookupOut(BaseModel):
     """cw_affix_lookup 返回体。"""
-    status: str = Field(description='success=命中(含 list_all)/ambiguous=名称模糊多命中/not_found=查无')
-    matches: list[CwAffixInfo] = Field(description='命中条目列表')
+    status: str = Field(description='结果状态:success、ambiguous 或 not_found')
+    matches: list[CwAffixInfo] = Field(description='命中的词缀条目列表')
 
 
 # ===== 查询实现(模块级纯函数,测试直调) =====
@@ -378,7 +337,7 @@ def _merge_char_entries(name: str,
 
 
 def _system_unit_info(name: str, note: str) -> CwCharInfo:
-    """系统赠送单位(投资策略/环境送的召唤物类)的条目形态(注册表常量语义;官方无技能数据)。"""
+    """系统单位(投资策略/投资环境发放的召唤单位,或本局奇遇的奇遇伙伴)的条目形态(注册表常量语义;官方无技能数据)。"""
     return CwCharInfo(
         name=name, costs=[0], position='back',
         category_tags=[], factions=[], schools=[],
@@ -715,9 +674,11 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     def cw_char_lookup(
         query: Annotated[str, Field(
             description='查询词:①角色名精确(如「瓦尔特」「星神★阿哈」,同名多档合并返回);'
-                        '②名称子串模糊(多命中返回全部条目按名消歧);list_all=true 时忽略本参数')] = '',
+                        '②按包含关系模糊匹配(查询词和角色名互相包含就算,找到多个时返回全部条目);'
+                        'list_all=true 时忽略本参数')] = '',
         cost: Annotated[int | None, Field(
-            description='费用过滤:1-5;list_all 必填(list_all=true 需要至少一个过滤)')] = None,
+            description='费用过滤:角色的费用(招募要花的金币数),现在是 1、2、3、4、5、7 这几种;'
+                        'list_all 必填(list_all=true 需要至少一个过滤),list_all 为 false 时不起作用')] = None,
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按 cost 过滤返回全量角色(如「4 费都有谁」);需提供 cost;默认 false')] = False,
     ) -> CwCharLookupOut:
@@ -762,14 +723,14 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
                         sides: 站某一排时用的技能,一排一组。有哪几组和 position 对应:只能站一边的只有那一组,两边都能站的前台、后台各一组;页面没填的那一排没有这一组。每项有:
                             title: 这一排是前台还是后台。
                             skills: 站这一排时放的技能,照页面的先后排。每项有:
-                                name: 技能名。
+                                name: 技能名,页面没填名字时是空字符串。
                                 tag: 技能的类型,照页面的标签:有战技、终结技、天赋、普攻,也有召唤、固有行迹和欢愉技这类。
                                 situation: 这条技能什么时候放。是页面上写在效果前面的那一行,只有站后台那一组的技能才有:写的是轮到他行动时放、能量满了放这类条件,有的还写着他行动多快、放完回多少能量。站前台那一组的技能,和页面没写这一行的,都是空字符串。
                                 desc: 技能的效果原文。按条件分档的数值写成用斜线隔开的一串,一档一个数,段数不固定。多数是按角色星级分档,从低星级到高星级;也有按别的条件分档的,按什么分档写在这串数前面的句子里。
                         eidolons: 站后台时用的星魂 1 到 6 的效果文字,一条是一个星魂,顺序就是星魂的序号。空列表表示这一块没有星魂文字。只能站前台的角色现在都是空列表:官方说明里写的是,站后台的角色的星魂和专属光锥,才在货币战争里得到调整和强化。
                         light_cone_name: 站后台时用的专属光锥的名字。空字符串只说明页面没填光锥的名字,不代表没有专属光锥的效果,有没有效果要看 light_cone_desc。
                         light_cone_desc: 专属光锥的效果文字,里面的数值也写成用斜线隔开的一串。空字符串表示没有这部分文字。
-                        stats: 逐星属性,一项属性一条,每条前半是属性名,后半是按角色星级排的一串数值,用斜线隔开。现在是生命增幅、基础前台强度、基础后台强度、速度增幅、基础治疗强度、基础护盾强度六项。空列表表示页面没填。
+                        stats: 逐星属性,一项属性一条,每条前半是属性名,后半是按角色星级从低到高排的一串数值,用斜线隔开。段数跟角色的费用走:现在 1 费、2 费角色是 4 段(这些角色最高能合到 4 星),3 费及以上的都是 3 段。有一处例外:大黑塔是 2 费,基础护盾强度却只有 3 段,其他属性是 4 段,这一项不要按一段一个星级去数。现在是生命增幅、基础前台强度、基础后台强度、速度增幅、基础治疗强度、基础护盾强度六项。空列表表示页面没填。
                         page: 这一块抄自 BWIKI 的哪一页,是页名。页名可以和角色名不一样:圆点可能写成「•」,有的角色按形态另起了一页。要再查这个角色,用 name,不要用页名。
 
             list_all 为 true 的时候:只列一个费用的全部普通角色,系统赠送的单位不在列表里。
@@ -783,10 +744,12 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争羁绊'))
     def cw_trait_lookup(
         query: Annotated[str, Field(
-            description='查询词:①羁绊名精确(如「欢愉」「开拓银轨」);②名称子串模糊(多命中返回全部条目);'
+            description='查询词:①羁绊名精确(如「欢愉」「开拓银轨」);'
+                        '②按包含关系模糊匹配(查询词和羁绊名互相包含就算,找到多个时返回全部条目);'
                         'list_all=true 时忽略本参数')] = '',
         kind_cn: Annotated[str | None, Field(
-            description='羁绊类型过滤:阵营/流派/独立;list_all 必填(list_all=true 需要至少一个过滤)')] = None,
+            description='羁绊类型过滤:阵营/流派/独立;list_all 必填(list_all=true 需要至少一个过滤),'
+                        'list_all 为 false 时不起作用')] = None,
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按类型过滤返回全量羁绊(如「全部阵营羁绊」);需提供 kind_cn;默认 false')] = False,
     ) -> CwTraitLookupOut:
@@ -830,11 +793,12 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争装备'))
     def cw_equip_lookup(
         query: Annotated[str, Field(
-            description='查询词:①装备名精确(如「蓄能帆」「火力风暴潮」);②名称子串模糊(多命中返回全部条目);'
+            description='查询词:①装备名或别名精确(如「蓄能帆」「火力风暴潮」);'
+                        '②按包含关系模糊匹配,装备名和别名一起比(互相包含就算,找到多个时返回全部条目);'
                         'list_all=true 时忽略本参数')] = '',
         category: Annotated[str | None, Field(
-            description='分类过滤:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/简易装备/骇客改件;'
-                        'list_all 必填(list_all=true 需要至少一个过滤)')] = None,
+            description='分类过滤:进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/简易装备/骇客改件/钻石/「?」;'
+                        'list_all 必填(list_all=true 需要至少一个过滤),list_all 为 false 时不起作用')] = None,
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按分类过滤返回全量装备(如「全部星徽」);需提供 category;默认 false')] = False,
     ) -> CwEquipLookupOut:
@@ -855,7 +819,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
                 stacking: 效果能不能叠加。这个值是从 effect 的文字推断出来的:文字里出现「可叠加」,或者出现「叠加」后面跟着数字和「层」,才是 true;没有这类字样就是 false。它不是在游戏里逐件核实的结果;效果文字为空的装备恒为 false。
                 recipes: 合成出这件装备要用的材料。一条是一种材料组合,材料名之间用加号连接,有几种组合就列几条。空列表表示这份数据里没有它的合成路线。来源是 BWIKI 或手工登记的装备不记合成路线,恒为空列表;官方数据里没给它配路线的,也是空列表。
                 props: 装备的基础属性。一条是一项,写成「属性名 数值」。来源是官方装备表的,官方数据给了就列在这里,没给就是空列表。来源是 BWIKI 的,不分档的装备,基础属性列在这里;分几档的装备,基础属性写在 effect 每行的括号里,这里是空列表。手工登记的装备恒为空列表。
-                basic_names: 这件装备看图标就能叫出的名字:按它的类别登记的,个别装备另加的也在。靠图标右下角的角标才认得出的形态不带进来。
+                basic_names: 这件装备看图标就能叫出的名字:按它的类别登记的,个别装备另加的也在。靠图标右下角的角标才认得出的形态不带进来。它只说明看图标能叫它什么,不代表谁能穿;谁能穿看 wear_only_by 和 wearable。
                 wear_only_by: 这件装备只能给谁穿,名单里每一项是角色名或羁绊名。限制按名字登记:这件装备的装备名、它的类别名,可以各有一条。每条都要对上才算能穿;角色在这条限制里,或者角色所属的羁绊在这条限制里,都算对上。这里给的名单是把几条限制合并在一起的,合并以后分不出哪个名字属于哪一条。所以带好几条限制的装备,只对上名单里一部分名字的角色可能还是不能穿。名单为空时不代表谁都能穿,看 wearable。
                 wearable: 这件装备能不能穿。true 表示有能穿的人,来路有两种:查到了只能给谁穿的名单;或者没查到限制,但它的装备名或类别名登记过谁都能穿。false 表示谁都不能穿。null 表示没查到,不等于谁都能穿。这个工具只按装备名和类别名查穿戴规则,不带图标右下角的角标:带角标的形态(阿哈装备)另有限制,这里查不到,要看 analyze_screen 的读数。效果文字里写的穿戴条件也不在这里判断,要看 effect。
         """
@@ -865,10 +829,11 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     def cw_item_lookup(
         query: Annotated[str, Field(
             description='查询词:①道具名精确(如「冶金炉」「千星特权卡」,认别名;比对忽略圆点与空格);'
-                        '②名称子串模糊(多命中返回全部条目);list_all=true 时忽略本参数')] = '',
+                        '②按包含关系模糊匹配,道具名和别名一起比,同样忽略圆点与空格'
+                        '(互相包含就算,找到多个时返回全部条目);list_all=true 时忽略本参数')] = '',
         category: Annotated[str | None, Field(
             description='分类过滤:消耗品/武装箱/邀请函/聘用书/秘典;'
-                        'list_all 必填(list_all=true 需要至少一个过滤)')] = None,
+                        'list_all 必填(list_all=true 需要至少一个过滤),list_all 为 false 时不起作用')] = None,
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按分类过滤返回全量道具(如「全部消耗品」);需提供 category;默认 false')] = False,
     ) -> CwItemLookupOut:
@@ -897,9 +862,11 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     def cw_invest_lookup(
         query: Annotated[str, Field(
             description='查询词:①名字精确(如「特战资金」「火药味」;同名重条全部返回,靠 id 区分);'
-                        '②名称子串模糊(多命中返回全部条目);list_all=true 时忽略本参数')] = '',
+                        '②按包含关系模糊匹配(查询词和名字互相包含就算,找到多个时返回全部条目);'
+                        'list_all=true 时忽略本参数')] = '',
         kind_cn: Annotated[str | None, Field(
-            description='种类过滤:投资策略/投资环境;list_all 必填(list_all=true 需要至少一个过滤)')] = None,
+            description='种类过滤:投资策略/投资环境;list_all 必填(list_all=true 需要至少一个过滤),'
+                        'list_all 为 false 时不起作用,这时投资策略和投资环境一起找')] = None,
         list_all: Annotated[bool, Field(
             description='true=忽略 query,按种类过滤返回全量(两域条目多,务必带过滤);需提供 kind_cn;默认 false')] = False,
     ) -> CwInvestLookupOut:
@@ -930,12 +897,13 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争主角光环'))
     def cw_spot_light_lookup(
         query: Annotated[str, Field(
-            description='查询词:①光环名精确(如「蚁群效应」「从师」);②名称子串模糊(多命中返回全部条目,'
+            description='查询词:①光环名精确(如「蚁群效应」「从师」);'
+                        '②按包含关系模糊匹配(查询词和光环名互相包含就算,找到多个时返回全部条目,'
                         '如「收藏家」命中三条);list_all=true 时忽略本参数')] = '',
         list_all: Annotated[bool, Field(
             description='true=忽略 query 列全量(数据量小,无需过滤);默认 false')] = False,
     ) -> CwSpotLightLookupOut:
-        """观察类(只读;数据来自本地的主角光环数据文件,不联网,也不读游戏画面;不需要登录与游戏在线)。按名字查货币战争主角光环的静态定义——名字/数字 id/官方效果全文(desc)/官方标签(tags)/适配角色(suitable_roles)。主角光环 = 首领战前为主角选定的全局增强。
+        """观察类(只读;数据来自本地的主角光环数据文件,不联网,也不读游戏画面;不需要登录与游戏在线)。按名字查货币战争主角光环的静态定义——名字/官方数字 id/官方效果全文(desc)/官方标签(tags)/适配角色(suitable_roles)。主角光环 = 首领战前为主角选定的全局增强。
 
         决策用途:主角光环节点上对比候选光环。
 
@@ -955,7 +923,8 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争敌方词缀'))
     def cw_affix_lookup(
         query: Annotated[str, Field(
-            description='查询词:①词缀名精确(如「皮糙肉厚」「风之熄火」);②名称子串模糊(多命中返回全部条目,'
+            description='查询词:①词缀名精确(如「皮糙肉厚」「风之熄火」);'
+                        '②按包含关系模糊匹配(查询词和词缀名互相包含就算,找到多个时返回全部条目,'
                         '如「熄火」命中所有名字带「熄火」的词缀);list_all=true 时忽略本参数')] = '',
         list_all: Annotated[bool, Field(
             description='true=忽略 query 列全量(数据量小,无需过滤);默认 false')] = False,

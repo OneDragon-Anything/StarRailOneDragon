@@ -1961,7 +1961,7 @@ class SrBackendContext:
     def char_base_skills(self, cw_name: str) -> 'tuple[CharBaseSkill, ...]':
         """货币战争角色在常规玩法里的技能原文（MCP 工具 ``cw_char_lookup`` 的 ``base_skills``
         字段经它取数）。取不到（官方接口不通、官方词条还没做完、名单登记错、没传取数客户端）
-        时返回空元组并打服务日志告警，不报错；字段说明见 ``cw_lookup_tools`` 里 ``CwCharInfo.base_skills``。
+        时返回空元组并打服务日志告警，不报错；字段为空的几种来路见 ``cw_char_lookup`` 工具说明的 Returns 段（``cw_lookup_tools``）。
         """
         return data_lookup.char_base_skills(self._ctx.character_service, cw_name)
 
