@@ -238,6 +238,10 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
         传图时(screenshot 传路径或纯名字),识别过程和实时截图不一样的地方,写在 screenshot 参数的说明里。
 
+        实时截图(screenshot 不传)、move_mouse 用默认值时,截图前挪鼠标光标那一步有个限制:
+        一个运行被停止之后,到下一次有运行通过本服务的 MCP 工具或 HTTP 接口开始之前,这一步会被拦下并报错,
+        拿不到识别结果。这段时间把 move_mouse 传 false,不挪光标,照常识别。传图识别不挪光标,也不受影响。
+
         Returns:
             先看有没有认出画面。screens 里有一项 is_precise 为 true,就是认出了,下面叫「精准命中」;一项都没有,就是没认出。实时截图(screenshot 不传)和传图(screenshot 传路径或纯名字)返回的字段一样,只有最后一段列的三处含义不同。
             screens: 对已建档画面做匹配的结果。精准命中时只有 1 项。没认出时是候选,最多 5 项,按命中的区域数从多到少排。每项都至少命中了一个区域,一个区域都没命中的画面不在里面。所以排第一的只是命中区域最多的那个画面,不代表现在就在这个画面。所有画面一个区域都没命中时,这里是空列表。每项有:
@@ -470,21 +474,26 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         target_screen_name: Annotated[str, Field(description="目标画面名,与 screen_info 的 screen_name 完全一致(如 邮件)")],
         max_steps: Annotated[int, Field(description="最多点击次数,防路由成环", ge=1, le=30)] = 10,
     ) -> GotoScreenOut:
-        """沿画面建档的路由边自动导航到目标画面(实际点击游戏)。操作类(会控制游戏)。
+        """沿画面建档里登记的跳转边(跳转边是一条记录,写着在哪个画面点哪个区域会到哪个画面)自动导航到目标画面。操作类(会控制游戏:每一步先截一张图认出当前画面,再点这个画面上的一个区域,一次调用最多点 max_steps 次;点击前不把游戏窗口切到最前面)。需游戏窗口就绪。
 
-        报「无路径」= 跳转边未建档(补 area 的 goto_list,别硬试坐标)。
         跳转边如实记录(含不可逆/消耗类出口),本工具不做安全过滤,路径安全由
-        调用方负责。arrived=False 是正常中断结果(带 current_screen/steps 现场
-        与 reason 原因),非错误。每一步认不出当前画面时(多为转场动画未完)
-        会等约 1 秒后重采,最多 3 次,仍认不出才中断。
+        调用方负责。每一步认不出当前画面时(多为转场动画未完)会等约 1 秒后重采,
+        最多 3 次,仍认不出才中断。
+
+        Returns:
+            arrived: 有没有到达目标画面。为 true 时,最后一次认出来的画面就是目标画面,一次都没点也算到达,这时 steps 是空列表。为 false 时是中途停下,不是出错:停在哪、为什么停看 current_screen、steps 和 reason,下一步照 reason 里说的做。
+            current_screen: 这次调用最后一次认出的画面名。arrived 为 true 时就是目标画面的画面名。停下时,它是停下那一刻所在的画面,例外有两个。一个是原因说超过了 max_steps:这时它是最后那一步点击之前认出的画面,点完之后没有再认,所以比实际所在的画面慢一步,实际到了哪里用 analyze_screen 认一次。另一个是为 null:这时最后那一张截图没截到,或者截到了但认不出画面;为 null 不表示这次调用什么都没做,之前点过的步骤照样在 steps 里。
+            steps: 这次调用实际点过的步骤,按点击的先后排,点了几次就有几行。每行是一段文字,从左到右写着三样:点之前认出的画面名、点过的区域名、去向画面名。去向画面名是建档里登记的「点了这个区域会到的画面」,不是点击之后认出来的结果。空列表表示一次都没点:要么一认出来就已经在目标画面,要么还没点就停下了。
+            reason: 停下的原因,是一句文字,文字随原因变,照它说的做。arrived 为 true 时是 null,为 false 时才有。下面几类原因光看文字容易读错。说路由图中没有路径的,是从当前画面到目标画面,建档里没有登记路,再调用还是这样:要给出发的那个画面里的区域补上跳转清单(goto_list),别改用 click_game 去试坐标。说点击失败的,是点击没有发出去,原因和 click_game 返回 false 相同:算出来的点击位置不在游戏画面范围内,或者这次读不到游戏窗口的位置和大小。说「超过 max_steps」的,是已经点满了 max_steps 次,每一次都发出去了,只是还没到目标,多半是在几个画面之间来回打转。说「运行已被停机中断」的,是有运行在跑着的时候被停止了(stop_run 发的停止信号,或者运行自带的自动停机检查,都算),从那一刻起本工具的点击就被拦下,被拦的那一步不在 steps 里。这个拦截不看运行退没退出来:它一直留到下一次有运行通过本服务的 MCP 工具或 HTTP 接口开始才解除(一条龙、独立应用、单个 operation、打开游戏都算),所以等 get_run_status 的状态不再是 running 再调用,还是这一个原因。在那之前,当前画面本来就是要去的画面时不用点击,本工具照常返回到达;要去别的画面,用 click_game、key_tap、drag 自己点过去,它们不被拦。这段时间调 analyze_screen 读画面,要把 move_mouse 传 false;按默认调用,它截图前挪鼠标光标那一步也会被拦下,同样拿不到识别结果。
         """
         return GotoScreenOut.from_backend(backend.goto_screen(target_screen_name, max_steps))
 
     @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="关闭游戏"))  # 操作类+破坏性:关游戏
     def close_game() -> str:
-        """关闭游戏窗口(发关闭信号,秒级)。操作类,破坏性(游戏会被关闭)。
+        """关闭游戏窗口。操作类,破坏性(会关闭游戏:向游戏窗口发关闭信号,几秒内返回)。需游戏窗口就绪。
 
-        返回只表「信号已发」非已关闭——用 check_game_window 验证是否真关。
+        Returns:
+            一句固定的确认文字,内容是「已发送关闭游戏信号,可用 check_game_window 验证」。它只说明关闭信号已经发出,不说明游戏已经关掉:返回的时候游戏不一定已经关掉,关闭没成功时返回的也是这一句,不另外报错。要知道是不是真的关了,用 check_game_window 查,查到游戏窗口不存在才算关掉。
         """
         try:
             return backend.close_game()
@@ -500,15 +509,19 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         press_time: Annotated[float, Field(description="按住时长(秒);默认 0.1(游戏识别下限,0=极短按可能无效)")] = 0.1,
         pc_alt: Annotated[bool, Field(description="点击前是否按住 Alt 解锁光标;锁光标画面必需(看 analyze_screen 返回的 pc_alt),其余 False")] = False,
     ) -> bool:
-        """点击游戏窗口内坐标(取画面建档 pc_rect 中心)。操作类(会控制游戏),需游戏窗口就绪。
+        """点击游戏窗口内的指定坐标(坐标取画面建档里要点的那个区域的位置框 pc_rect 的中心)。操作类(会控制游戏:先把游戏窗口切到最前面,再把鼠标光标移到这个坐标,按下并松开鼠标左键)。需游戏窗口就绪。
 
         鼠标点击用本 tool;键盘按键用 key_tap;拖拽用 drag。坐标经控制器缩放到
-        真实屏幕。返回 False = 坐标不在窗口内、未点击(正常结果,非错误)。
-        大世界等锁光标画面点击会落空,需传 pc_alt=True 解锁光标(画面是否锁
+        真实屏幕。大世界等锁光标画面点击会落空,需传 pc_alt=True 解锁光标(画面是否锁
         光标看 analyze_screen 返回的 pc_alt)。
+        运行被停止后、真正退出之前,它自己还要做的点击、按键会被拦下;本工具是手动
+        操作,不被拦,照常点击。
 
         ⚠️ 底层无内置等待:点 UI 常触发画面切换(菜单/弹窗/进画面),连续操作或
         截图前建议 sleep ~1s 等动画(否则截过渡帧)。
+
+        Returns:
+            为 true 时点击已经发出:鼠标已经在这个坐标按下并松开过。它不表示游戏响应了这次点击,游戏里有没有反应要自己看画面。为 false 时没有点击,这不是报错:传的坐标不在统一的 1920×1080 坐标系的范围里,或者这次读不到游戏窗口的位置和大小。
         """
         try:
             return backend.click_game(x, y, press_time, pc_alt)
@@ -523,12 +536,17 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         key: Annotated[str, Field(description="框架键名:w/a/s/d 移动、f 交互、esc、space 等(沿用框架 btn_controller 约定)")],
         press_time: Annotated[float, Field(description="按住时长(秒);0=短按 tap,>0=长按(如移动长按 1-2s)")] = 0.0,
     ) -> str:
-        """向游戏发送键盘按键(短按/长按),返回确认文案。操作类(会控制游戏),需游戏窗口就绪。
+        """向游戏发送键盘按键(短按/长按)。操作类(会控制游戏:先把游戏窗口切到最前面,再按下并松开传进来的那个键;press_time 大于 0 时按住那么久再松开)。需游戏窗口就绪。
 
         键盘按键用本 tool;鼠标点击用 click_game;拖拽用 drag。
+        运行被停止后、真正退出之前,它自己还要做的点击、按键会被拦下;本工具是手动
+        操作,不被拦,照常按键。
 
         ⚠️ 底层无内置等待:移动 wasd ~1s 等角色到位、交互 f ~1-2s 进场景/对话、
         esc ~0.5s 开关菜单,连续操作前按需 sleep。
+
+        Returns:
+            一句确认文字,短按时是「已按下」加键名,长按时是「已长按」加键名和按住的秒数。它只说明按键已经发出,不表示游戏收到了、游戏里有了反应;游戏里实际怎么了要自己看画面。
         """
         try:
             return backend.key_tap(key, press_time)
@@ -541,12 +559,17 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         x1: float, y1: float, x2: float, y2: float,
         duration: Annotated[float, Field(description="拖拽耗时(秒),默认 1.0")] = 1.0,
     ) -> str:
-        """鼠标按住拖拽 (x1,y1)→(x2,y2),返回确认文案。操作类(会控制游戏),需游戏窗口就绪。
+        """鼠标按住拖拽:从起点 (x1,y1) 拖到终点 (x2,y2)。操作类(会控制游戏:先把游戏窗口切到最前面,再把鼠标光标移到起点,按下鼠标左键,按住拖到终点后松开)。需游戏窗口就绪。
 
         鼠标拖拽用本 tool;点击用 click_game;按键用 key_tap。列表滚动/翻页用
         拖拽实现,手指移动方向决定滚动方向(触摸语义:手指上滑=列表向深处翻页)。
+        运行被停止后、真正退出之前,它自己还要做的点击、按键会被拦下;本工具是手动
+        操作,不被拦,照常拖拽。
 
         ⚠️ 底层无内置等待:拖后画面变化(刮/滚),连续操作或截图前建议 sleep ~0.5s。
+
+        Returns:
+            一句确认文字,内容是「已拖拽」,后面跟着起点和终点,坐标的小数部分去掉后再写进去。这句话在拖动了和没拖动两种情况下完全一样,从返回值里分不出来:起点和终点都在统一的 1920×1080 坐标系的范围里时,拖动做完才返回;起点或者终点只要有一个超出这个范围,或者这次读不到游戏窗口的位置和大小,这次不会拖动,照样返回这句话。没拖动的情况只记在本服务的运行日志(.log/mcp_server.log)里。所以看到这句话不等于拖过了,拖没拖、拖完画面变成什么样,要看拖动之后的画面。
         """
         try:
             return backend.drag(x1, y1, x2, y2, duration)
@@ -559,9 +582,15 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         text: Annotated[str, Field(description="要输入的文本(账号/密码/兑换码等)")],
         use_clipboard: Annotated[bool | None, Field(description="None=跟随 game_config.type_input_way;True=强制剪贴板;False=强制逐键")] = None,
     ) -> InputTextOut:
-        """向当前焦点输入框输入文本。操作类(会控制游戏),需游戏窗口就绪。
+        """向当前焦点输入框输入文本。操作类(会控制游戏:先把游戏窗口切到最前面,再向游戏打字或者粘贴;用粘贴方式时,系统剪贴板里原来的内容会没掉,它先被换成这段文本,粘贴完又被清空)。需游戏窗口就绪。
 
         需先用 click_game 点击输入框聚焦。
+        运行被停止后、真正退出之前,它自己还要做的点击、按键会被拦下;本工具是手动
+        操作,不被拦,照常输入。
+
+        Returns:
+            method: 这次实际用的输入方式,只有两种取值。clipboard: 把文本放进系统剪贴板,再按 Ctrl+V 粘贴进去,中文和特殊字符都能输。keyboard: 模拟一个键一个键地把文本打进去。use_clipboard 传了 true 或 false 时,这里就是它指定的那种方式,没有别的信息;传 null 时用哪种由配置里 type_input_way 这一项决定,这时看 method 才知道这次用的是哪种。
+            masked_text: 传入的 text 打了码之后的样子,不是从输入框里读回来的。打码规则是固定的,不管输的是不是密码都打:前两个字符和最后两个字符原样留着,中间每个字符换成一个星号「*」;文本不足 5 个字符时只留第一个字符,其余都换成星号。所以看到星号不是文字输错了,它的长度和原来的文本一样长。它是在输入动作做完之后才生成的,看到它说明输入动作已经做完;但文字有没有进输入框、进去的是不是这些字,要自己看画面。
         """
         try:
             return InputTextOut.from_backend(backend.input_text(text, use_clipboard))
