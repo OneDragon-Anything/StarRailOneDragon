@@ -1,6 +1,6 @@
 # 远程 SSH daemon
 
-> 让远程 SSH 会话也能用上 backend 主 server(24001)。daemon 常驻游戏本机 Session 1、**只管主 server 启停**;**操作游戏的是主 server**(game tool 在主 server)。远程 MCP 客户端挂 daemon 启停主 server、再连主 server 调 game tool。本地场景直接挂主 server([mcp.md](mcp.md)),不需要 daemon。
+> 让远程 SSH 会话也能用上 backend 主 server(24001)。daemon 常驻游戏本机 Session 1、**只管主 server 启停**;**操作游戏的是主 server**(game tool 在主 server)。远程 MCP 客户端挂 daemon 启停主 server、再连主 server 调 game tool。本地场景直接挂主 server(接入方法见 [entry.md](entry.md)「接入 MCP 客户端」节),不需要 daemon。
 
 ## 为什么需要 daemon
 
@@ -36,7 +36,7 @@ daemon 就是那个**常驻 Session 1、握有管理员权限**的管理者—�
    ```
 
 4. 重启客户端,用 daemon 的 4 个 tool:`start_sr_od_mcp_server` / `get_sr_od_mcp_server_status` / `stop_sr_od_mcp_server` / `restart_sr_od_mcp_server`。
-5. 运行模式(见 [mcp.md](mcp.md) §1)也由 daemon 管:`start_sr_od_mcp_server(mode='player'|'dev')` 启动时指定(默认 player);`restart_sr_od_mcp_server(mode=None)` 默认沿用当前进程模式,显式传参切换;`get_sr_od_mcp_server_status` 回显当前模式。
+5. 运行模式(player / dev 两种;定义与划分判据见 od-dev-write-backend skill §1.4「运行形态」,命令行 `--mode` 切换见 [entry.md](entry.md)「命令行运行」节)也由 daemon 管:`start_sr_od_mcp_server(mode='player'|'dev')` 启动时指定(默认 player);`restart_sr_od_mcp_server(mode=None)` 默认沿用当前进程模式,显式传参切换;`get_sr_od_mcp_server_status` 回显当前模式。
 
 ## 开机自启
 

@@ -684,13 +684,17 @@ class SrBackendContext:
         - 生命周期方法（``start``/``shutdown``）通过 ``asyncio.to_thread``
           在线程池中调用 ``SrContext`` 的同步初始化/清理逻辑，避免阻塞事件循环。
         - ``ctx`` 属性仅供同进程内部使用，不应通过适配器对外暴露原始 context。
-        - 不做就绪校验的方法有四类，其余对外方法在进入业务逻辑前先调用 ``_ensure_ready`` 校验：
-          运行槽委托入口（``start_run`` / ``query_status`` / ``stop``）；账号实例方法
+        - 不做就绪校验的方法有六类，其余对外方法在进入业务逻辑前先调用 ``_ensure_ready`` 校验：
+          运行槽委托入口（``start_run`` / ``query_status`` / ``stop``，及 ``query_status``
+          附带的画面识别 ``recognize_current_screen``）；账号实例方法
           （``align_active_instance`` / ``list_instances`` / ``switch_instance``，只读写配置文件
           和进程内的账号下标，不需要游戏在线）；运行受理被拒时的文案装配
           （``run_refusal_response`` / ``run_refusal_error``，只读运行状态）与生命周期方法
           （``start`` / ``shutdown``）；养成数据查询（``lookup_character`` / ``lookup_light_cone`` /
-          ``char_base_skills``，只用到 ctx 上惰性构造的服务，不依赖上下文初始化的任何产物）。
+          ``char_base_skills``，只用到 ctx 上惰性构造的服务，不依赖上下文初始化的任何产物）；
+          画面建档读写（``upsert_screen_area`` / ``delete_screen_area`` / ``delete_screen`` /
+          ``create_screen`` / ``list_screen_names`` / ``get_screen_detail``，只读写画面档文件，
+          不需要游戏在线）；录屏（``record_screen``，独立于运行槽）。
     """
 
     def __init__(self, ctx: SrContext) -> None:
@@ -705,7 +709,7 @@ class SrBackendContext:
         # 作用域=单次写档调用全程(校验→改内存→写分文件+merged 全量重写→reload),不只包 save 一步
         # (并发改内存会让遍历炸迭代或写出交叠内容);MCP 与 HTTP 适配器共用同一实例,此处加锁两通道全覆盖。
         self._screen_write_lock = threading.Lock()
-        # 录屏状态(dev-only record_screen 用);observe 类,独立于单跑道,可与 bot run 并行。
+        # 录屏状态(dev-only record_screen 用);操作类,独立于单跑道,可与 bot run 并行。
         self._recorder_lock = threading.Lock()
         self._recorder_proc: subprocess.Popen | None = None
         self._recorder_path: str | None = None
@@ -883,7 +887,7 @@ class SrBackendContext:
         capture: str = 'window',
         bitrate: str = '6M',
     ) -> RecordScreenResult:
-        """录屏(dev-only,需 dev 依赖 imageio-ffmpeg)。观察类,不占单跑道,可与 bot run 并行。
+        """录屏(dev-only,需 dev 依赖 imageio-ffmpeg)。操作类,不占单跑道,可与 bot run 并行。
 
         ffmpeg gdigrab 采集,跑在本 server 进程(Session 1 / 交互桌面),故能录到
         游戏画面 —— 从 SSH / 服务会话(Session 0)直跑 ffmpeg 会 BitBlt
@@ -1332,7 +1336,8 @@ class SrBackendContext:
 
         被其他画面的跳转边(goto_list)指向时拒绝删除:画面删掉后那些边指向不存在的画面,
         路由初始化(ScreenLoader.init_screen_route)只 log.error 不报错,故在此拦下并列出引用方。
-        只删画面档本身,不动该画面专用的模板图片目录和代码里的画面名引用,由调用方自行清理。
+        只删画面档本身;assets/template/<类别>/<模板>/ 下的模板图片与代码里的画面名引用
+        不随之删(MCP 也没有删模板的工具),由调用方自行清理。
         无需游戏在线。
         写档互斥:已有写档调用进行中时本调用立即失败(等待重试)。
 
@@ -1408,11 +1413,8 @@ class SrBackendContext:
         """列出全部画面名(排序后,只读,无副作用)。
 
         供 goto_list 填写与 goto_screen 目标选择时查全量;screen_name 是
-        screen_info 的匹配键(中文),须完全一致。
-
-        Raises:
-            Exception: screen_loader 读取失败时透传(MCP 层不拦截,
-                MCPServer 转 tool error)。
+        screen_info 的匹配键(中文),须完全一致。只读内存里已加载的画面名单,
+        不读文件。
         """
         return sorted(s.screen_name for s in self._ctx.screen_loader.screen_info_list)
 

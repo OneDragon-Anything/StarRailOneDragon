@@ -118,5 +118,5 @@ class FooRecognizer(ScreenRecognizer):
 ## 相关
 
 - 架构:[architecture.md](architecture.md)「画面额外识别器」节
-- MCP:[mcp.md](mcp.md) `analyze_screen` / HTTP:[http.md](http.md) `/game/analyze`
+- MCP:`analyze_screen`(适配器结构见 [architecture.md](architecture.md)「适配器」节) / HTTP:[http.md](http.md) `/game/analyze`
 - 原则:od-dev-write-backend skill（§3.1 server 给领域事实;识别器硬约束见其 references/analyze_screen.md）

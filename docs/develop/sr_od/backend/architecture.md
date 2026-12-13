@@ -35,7 +35,7 @@ src/sr_od/backend/
     service_app.py       # list_applications / run_one_dragon / run_standalone_app / list_operations / describe_operation / run_operation
     instance_app.py      # list_instances / switch_instance（账号实例口径，见「账号实例口径」一节）
     mys_tools.py         # 米游社账号数据工具（登录会话按账号实例各存各的）
-    prompts.py           # MCP prompt 案例与注册
+    prompts.py           # MCP prompt 案例与注册 + server 级全局说明（render_instructions，定义查询工具共用的返回外壳）
   http/
     routes.py            # register_http_routes + 基础 /game/* handler
     service_routes.py    # /health + 应用运行 + 自定义 op HTTP handler
@@ -61,7 +61,7 @@ src/one_dragon/base/screen/
 | `start_run(source, op_factory, display_name=None)` | 启动 operation（op 路径，供 `open_game` / `run_operation` 经适配器调用）；提交前先对齐当前激活实例（不做就绪校验） | `(ok, future)` |
 | `run_one_dragon(source)` | 按当前激活实例的配置启动完整一条龙（app 路径；就绪校验后先对齐再提交） | `(ok, future)` |
 | `run_standalone_app(source, app_id=None)` | 启动独立应用（app 路径）；不传应用编号时用当前激活实例里选中的独立应用（先对齐再读） | `(ok, future)` |
-| `list_applications()` | 列出当前激活实例可运行应用和独立应用选择状态（只读；入口先对齐，不做运行前的全量刷新） | `ApplicationListResult` |
+| `list_applications()` | 列出当前激活实例一条龙应用清单（一条龙入口本身 + 进一条龙列表的应用，没启用的也在内；不进一条龙列表、只能单独运行的应用不在清单里）和独立应用选择状态（只读；入口先对齐，不做运行前的全量刷新） | `ApplicationListResult` |
 | `list_instances()` | 列全部账号实例（下标 / 名称 / 是否启用）与服务进程当前作用的实例下标 | `InstanceListResult` |
 | `switch_instance(instance_idx)` | 切换当前激活实例（运行槽锁内先对齐再切；目标已是启用实例时不写盘）；有运行时拒绝 | `InstanceInfo`；被拒 raise `InstanceSwitchError`，下标不存在 raise `ValueError` |
 | `align_active_instance()` | 对齐：把服务进程当前作用的实例同步成当前激活实例（有运行时跳过） | 无（`None`） |
@@ -222,7 +222,7 @@ src/one_dragon/base/screen/
 
 MCP 与 HTTP 只做传输适配：
 
-- MCP 基础工具在 `mcp/app.py`，应用运行 + 自定义 op 工具在 `mcp/service_app.py`，账号实例工具在 `mcp/instance_app.py`，prompt 在 `mcp/prompts.py`。
+- MCP 基础工具在 `mcp/app.py`，应用运行 + 自定义 op 工具在 `mcp/service_app.py`，账号实例工具在 `mcp/instance_app.py`，prompt 在 `mcp/prompts.py`。`mcp/prompts.py` 的 `render_instructions` 生成的 server 级全局说明里，定义了查询工具（角色/光锥/遗器查询与 mys 五件）共用的返回外壳：`status` / `message` / `data` 三个字段。
 - HTTP 基础端点在 `http/routes.py`，应用运行 + 自定义 op 和 `/health` 在 `http/service_routes.py`。
 - 应用运行类 tool / 端点只调 `SrBackendContext` 公开方法；自定义 op 类 tool / 端点额外经 `operation_registry` 校验后经 `start_run` 提交（op 路径）。
 - 角色与光锥两个查询工具、货币战争角色查询的常规技能字段，经收敛层的方法取数，适配器不自己建服务。
@@ -242,6 +242,5 @@ MCP 与 HTTP 只做传输适配：
 ## 相关文档
 
 - [README.md](README.md) - 总览
-- [mcp.md](mcp.md) - MCP 适配器
 - [http.md](http.md) - HTTP 适配器
 - [entry.md](entry.md) - 服务入口

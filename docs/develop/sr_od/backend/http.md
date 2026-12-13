@@ -1,6 +1,6 @@
 # HTTP 适配器
 
-> 把 `SrBackendContext`（见 [architecture.md](architecture.md)）以 **HTTP** 暴露。它是 **web 前端 + skill 的共同目标**——任何能发 HTTP 的客户端（含 AI 经 Bash / curl）都能用；MCP 客户端另走 [mcp.md](mcp.md)。两个适配器并行、共享同一 backend。
+> 把 `SrBackendContext`（见 [architecture.md](architecture.md)）以 **HTTP** 暴露。它是 **web 前端 + skill 的共同目标**——任何能发 HTTP 的客户端（含 AI 经 Bash / curl）都能用；MCP 客户端另走并行的 MCP 适配器（结构见 [architecture.md](architecture.md)「适配器」节，接入配置见 [entry.md](entry.md)「接入 MCP 客户端」节）。两个适配器并行、共享同一 backend。
 
 ## 端点
 
@@ -12,7 +12,7 @@
 | GET | `/game/window` | `backend.check_window()` | `WindowStatus` JSON |
 | GET | `/game/analyze?save_image=&move_mouse=` | `backend.analyze()` | `AnalyzeScreenResult` JSON（`save_image=true` 实时模式多带 `screenshot_path`;精准命中画面若登记了画面观察器，多带 `extras`、`extras_doc` 和这一次写对局状态的结果 `state_sync`，见 [architecture.md](architecture.md)「画面观察器」节；没有观察器、注册了额外识别器的，多带 `extras`、`extras_doc`，见 [screen-recognizers.md](screen-recognizers.md)） |
 | POST | `/game/enter?block=` | `backend.start_run('http', op_factory)` | `block=true`（默认）：终态 `{"success": bool, "result": 文本}`；`block=false`：受理 `{"started": true, ...}`；并发拒绝返 `{"started": false, ...}` |
-| GET | `/game/applications` | `backend.list_applications()` | 当前激活实例可运行应用、独立应用列表和当前选中项（只读；入口先对齐，不做运行前的全量刷新） |
+| GET | `/game/applications` | `backend.list_applications()` | 当前激活实例一条龙应用清单（一条龙入口本身 + 进一条龙列表的应用，没启用的也在内；不进一条龙列表、只能单独运行的应用不在清单里）和当前选中的独立应用（只读；入口先对齐，不做运行前的全量刷新） |
 | POST | `/game/run/one-dragon?block=` | `backend.run_one_dragon('http')` | 默认返受理 `{"started": true, ...}`；`block=true` 等待结束返终态 `{"success": bool, "result": 文本}` |
 | POST | `/game/run/standalone?app_id=&block=` | `backend.run_standalone_app('http', app_id)` | `app_id` 为空时使用当前激活实例里选中的独立应用;返回形态同 `/game/run/one-dragon` |
 | GET | `/game/operations` | `operation_registry.scan_operations(ctx)` + `compact_operation_list` | 定位符紧凑列表（`{total, count, operations[], failures[], hint}`；元素无同名类时为类名短名、冲突时为完整 op_id，可直接传 describe/run；`?query=` 按完整 op_id 子串过滤大小写不敏感；与 MCP `list_operations` 同数据单源——MCP 面为 Out 包装（去 count/hint，见 schemas.py `OperationListOut`），参数 schema 走 `/game/operations/describe`） |
@@ -52,6 +52,5 @@
 
 ## 相关文档
 
-- [architecture.md](architecture.md) - backend 方法定义
-- [mcp.md](mcp.md) - 并行的 MCP 适配器
-- [entry.md](entry.md) - 服务入口
+- [architecture.md](architecture.md) - backend 方法定义与 MCP 适配器
+- [entry.md](entry.md) - 服务入口、接入 MCP 客户端
