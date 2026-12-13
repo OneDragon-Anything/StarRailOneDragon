@@ -1,12 +1,9 @@
-"""MCP 配置修改工具:通用入口 + app_id 路由到领域方法(写穿 ctx + 校验前置)。
+"""MCP 配置工具:按 app_id 找到对应的配置再读写,写入前先检查内容。
 
-返回体方法论(P6/P15):校验/引用失败走 ConfigError 异常通道(文案带可用值/提示);
-成功返回体只含增量信息(新增项 id / 变更后结构),入参回显(success/app_id/
-list_field/key)与用法引导句(note→outputSchema 字段描述)不进返回体。
-
-SR 适配:照搬自上游 backend(``6a577983``)。``_inject_category_options`` 依赖上游的
-``compendium_service``(SR 无),且仅服务于已剔除的 charge_plan/notorious_hunt 路由 ——
-SR 版改为 no-op(早返),待 SR 接入 category 类配置时再补。
+校验或定位失败抛 ConfigError(文案带可用值或下一步提示)。四个写工具(set_config、
+add_config_item、delete_config_item、update_config_item)成功时各返回一句确认文字,
+带着这次的入参(app_id、list_field、item_id、key),加项的那句还带新增项的标识;
+get_config、describe_config、list_app_configs 返回结构化模型。
 """
 from collections.abc import Callable
 from typing import Annotated
@@ -27,7 +24,7 @@ from sr_od.backend.schemas import ConfigListOut, ConfigReadOut, ConfigSchemaOut
 class ConfigError(Exception):
     """配置读写校验失败(app_id 不支持 / 操作不支持 / 字段或下标非法 / 项不存在)。
 
-    文案带可用值或下一步提示;失败走异常通道,不占成功返回结构。
+    报错文字带可用值或下一步提示。失败一律抛这个异常,不在成功的返回值里带失败信息。
     """
 
     pass
@@ -54,16 +51,16 @@ def make_add_config_item(backend: SrBackendContext) -> Callable:
     """构造 ``add_config_item`` tool。"""
     async def add_config_item(
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
-        list_field: Annotated[str, Field(description="列表字段名(plan_list/app_list)")],
-        item_dict: Annotated[dict, Field(description="列表项 dict(经 from_dict 反序列化)")],
-        idx: Annotated[int | None, Field(description="插入下标(0 基):插到现有第 idx 项之前;None=尾部追加。列表有序的场景(如开拓力计划按顺序执行)用 idx 控制执行顺位")] = None,
-        group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
+        list_field: Annotated[str, Field(description="要往哪个列表里加,填列表的字段名:standalone_app(独立应用列表)填 app_list,trailblaze_power(开拓力计划)填 plan_list")],
+        item_dict: Annotated[dict, Field(description="要加的那一项的内容,键是字段名、值是字段值;没写的字段用默认值。字段有哪些、怎么填,用 describe_config 查")],
+        idx: Annotated[int | None, Field(description="新项插在列表的哪个位置,从 0 开始数,排在现有第 idx 项之前,最大可以等于现有项数。不传:加在列表末尾。开拓力计划按列表顺序执行,这个位置就是执行顺位。位置超出现有项数时:开拓力计划报错;独立应用列表不报错,新项落在列表末尾")] = None,
+        group_id: Annotated[str | None, Field(description="能加项的两份配置(独立应用列表、开拓力计划)都不按应用组分,这个参数传了没有效果,不用传")] = None,
     ) -> str:
         """往配置的列表里加一项(如 standalone_app 的应用列表)。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
-        通用入口,按 app_id 路由到该 config 的领域方法,写入前校验,不合法拒绝。
-        idx 控制有序列表的插入位置(缺省尾部追加)。增删改配置前建议先调
-        describe_config 查字段结构、合法值与只读项;当前配置值用 get_config 读。
+        不是所有配置都支持加项,哪些支持看 list_app_configs 返回的 supported_ops;
+        写入前会检查内容,不合法会被拒绝。idx 控制有序列表的插入位置(缺省尾部追加)。
+        增删改配置前建议先调 describe_config 查字段结构、合法值;当前配置值用 get_config 读。
 
         Returns:
             一句确认文字。它写明往哪个配置(app_id)的哪个列表(list_field)新增了一项,并给出新增项的标识。标识的含义随 app_id 变。
@@ -103,9 +100,9 @@ def make_delete_config_item(backend: SrBackendContext) -> Callable:
     """构造 ``delete_config_item`` tool。"""
     async def delete_config_item(
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
-        list_field: Annotated[str, Field(description="列表字段名")],
-        item_id: Annotated[str, Field(description="项标识:standalone_app/_group 用 app_id;dataclass 路由用 plan_id 或下标(见 list_app_configs 的 id_kind)")],
-        group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
+        list_field: Annotated[str, Field(description="要从哪个列表里删,填列表的字段名:standalone_app(独立应用列表)和 _group(一条龙应用组)填 app_list,trailblaze_power(开拓力计划)填 plan_list")],
+        item_id: Annotated[str, Field(description="删哪一项,按配置填:standalone_app(独立应用列表)和 _group(一条龙应用组)填应用的 ID;trailblaze_power(开拓力计划)填那一项在计划列表里的下标,从 0 开始数,写成文字,如 \"2\"")],
+        group_id: Annotated[str | None, Field(description="能删项的三份配置(独立应用列表、一条龙应用组、开拓力计划)都不按应用组分,这个参数传了没有效果,不用传")] = None,
     ) -> str:
         """从配置的列表里删一项。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
@@ -140,11 +137,11 @@ def make_delete_config_item(backend: SrBackendContext) -> Callable:
 def make_update_config_item(backend: SrBackendContext) -> Callable:
     """构造 ``update_config_item`` tool(按 item_id 原位替换列表项)。"""
     async def update_config_item(
-        app_id: Annotated[str, Field(description="app 配置 id,如 trailblaze_power")],
-        list_field: Annotated[str, Field(description="列表字段名(plan_list)")],
-        item_id: Annotated[str, Field(description="项标识,按 list_app_configs 的 id_kind(如 echo_of_war 用 mission_id)")],
-        item_dict: Annotated[dict, Field(description="替换后的列表项完整 dict(全字段覆盖,未传字段取默认值)")],
-        group_id: Annotated[str | None, Field(description="组 id;None=默认组")] = None,
+        app_id: Annotated[str, Field(description="app 配置 id,目前只有 echo_of_war(历战余响计划)支持改项")],
+        list_field: Annotated[str, Field(description="要改哪个列表里的项,填列表的字段名:echo_of_war 填 plan_list")],
+        item_id: Annotated[str, Field(description="改哪一项:填那一项的关卡 id(mission_id),不是它在列表里的位置;有哪些用 get_config 读现有条目")],
+        item_dict: Annotated[dict, Field(description="替换后的那一项的完整内容,键是字段名、值是字段值。整项被它替换,原来那一项的值不保留:没写的字段变回默认值")],
+        group_id: Annotated[str | None, Field(description="能改项的配置(历战余响计划)不按应用组分,这个参数传了没有效果,不用传")] = None,
     ) -> str:
         """按项标识原位更新配置列表里的一项。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
@@ -180,11 +177,11 @@ def make_update_config_item(backend: SrBackendContext) -> Callable:
 
 
 def make_get_config(backend: SrBackendContext) -> Callable:
-    """构造 ``get_config`` tool(读配置字段/全 data)。"""
+    """构造 ``get_config`` tool(读一个字段,或者读整份配置)。"""
     async def get_config(
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
-        key: Annotated[str | None, Field(description="字段名;None=返全 data")] = None,
-        group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
+        key: Annotated[str | None, Field(description="要读的字段名。不传或传空字符串:读整份配置")] = None,
+        group_id: Annotated[str | None, Field(description="应用组的编号(应用可以分组运行,每组各有一份配置)。只有每月余烬兑换、每月合成、末日幻影这三份配置按应用组各存一份,读它们时才受这个参数影响:不传或传空字符串读默认应用组,MCP 服务运行一条龙和独立应用用的也是它。其余配置不按应用组分,传了没有效果")] = None,
     ) -> ConfigReadOut:
         """读配置里的一个字段,或者读整份配置。观察类(只读,不改任何状态)。作用于当前激活实例;换账号用 switch_instance。
 
@@ -218,19 +215,18 @@ def make_get_config(backend: SrBackendContext) -> Callable:
 
 
 def make_set_config(backend: SrBackendContext) -> Callable:
-    """构造 ``set_config`` tool(写简单/enum 字段 + 校验只读)。"""
+    """构造 ``set_config`` tool(写开关或文字字段)。"""
     async def set_config(
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
         key: Annotated[str, Field(description="字段名(如 active_app_id)")],
-        value: Annotated[str | int | bool, Field(description="字段值")],
-        group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
+        value: Annotated[str | int | bool, Field(description="要写进去的值。开关字段:传开关值,或者文字 true、false(不区分大小写、忽略首尾空格),别的文字会被拒绝。文字字段:传文字;传整数或开关值时,存进去的就是整数或开关值,不会变成文字")],
+        group_id: Annotated[str | None, Field(description="应用组的编号(应用可以分组运行,每组各有一份配置)。只有每月余烬兑换、每月合成、末日幻影这三份配置按应用组各存一份,写它们时才受这个参数影响:不传或传空字符串写默认应用组,MCP 服务运行一条龙和独立应用用的也是它。其余配置不按应用组分,传了没有效果")] = None,
     ) -> str:
-        """写配置的简单字段(开关/下拉/输入)。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
+        """写配置的简单字段(开关,或者要自己填内容的文字)。操作类(会改配置文件)。作用于当前激活实例;换账号用 switch_instance。
 
-        只读字段(运行态/身份)拒绝;写穿 ctx 缓存实例并落盘,enum 字段值不合法时
-        错误附可用值列表。列表项的增/删/改用 add_config_item /
-        delete_config_item / update_config_item;改前建议先调 describe_config
-        查字段结构、合法值与只读项。
+        只能写 describe_config 列出的可改字段,别的字段名会被拒绝。列表项的增/删/改用
+        add_config_item / delete_config_item / update_config_item;改前建议先调
+        describe_config 查字段结构。
 
         Returns:
             一句确认文字。它写明在哪个配置(app_id)里设置了哪个字段(key),值是多少。
@@ -256,9 +252,8 @@ def make_set_config(backend: SrBackendContext) -> Callable:
                 valid_values = [m.value.value for m in field_meta['enum_cls']]
                 if value not in valid_values:
                     raise ConfigError(f'{key} 值 {value} 不合法(可用: {valid_values})')
-            # 布尔矫正:MCP 客户端可能把 JSON 布尔序列化成字符串落进 yaml
-            # (实测 'false' 字符串在 Python 侧为真值,开关语义反转),按字段
-            # 类型 coerce 回真布尔
+            # MCP 客户端可能把开关值传成文字:'false' 这样的文字在程序里算真,开关会反过来,
+            # 所以开关字段收到文字时转回真正的开关值
             if field_meta.get('type') == 'bool' and isinstance(value, str):
                 lowered = value.strip().lower()
                 if lowered not in ('true', 'false'):
@@ -271,11 +266,11 @@ def make_set_config(backend: SrBackendContext) -> Callable:
 
 
 def make_describe_config(backend: SrBackendContext) -> Callable:
-    """构造 ``describe_config`` tool(返回结构化 schema,智能体一看就懂)。"""
+    """构造 ``describe_config`` tool(返回这份配置的结构)。"""
     async def describe_config(
         app_id: Annotated[str, Field(description="app 配置 id,如 standalone_app")],
-        category: Annotated[str | None, Field(description="可选:查特定 category 的 mission_type 合法值(SR 暂无 category 路由,保留参数)")] = None,
-        group_id: Annotated[str | None, Field(description="组 id;None=默认")] = None,
+        category: Annotated[str | None, Field(description="这个参数目前没有任何效果,传不传返回都一样")] = None,
+        group_id: Annotated[str | None, Field(description="应用组的编号(应用可以分组运行,每组各有一份配置)。只有每月余烬兑换、每月合成、末日幻影这三份配置按应用组各存一份,读它们时才受这个参数影响:不传或传空字符串读默认应用组,MCP 服务运行一条龙和独立应用用的也是它。其余配置不按应用组分,传了没有效果")] = None,
     ) -> ConfigSchemaOut:
         """描述配置结构(可改字段 / 只读字段 / 列表项结构 / 加项示例)。观察类(只读,不改任何状态)。作用于当前激活实例;换账号用 switch_instance。
 
@@ -330,7 +325,6 @@ def make_describe_config(backend: SrBackendContext) -> Callable:
         ro_item = _ro_item_fields_for(app_id)
         list_fields = _build_list_fields(entry, ro_item)
 
-        # category 参数:查 mission_type 合法值(SR 当前无 category 路由,no-op)
         if category and list_fields:
             _inject_category_options(ctx, app_id, category, list_fields[0])
 
@@ -346,17 +340,13 @@ def make_describe_config(backend: SrBackendContext) -> Callable:
 def _inject_category_options(
     ctx: object, app_id: str, category: str, list_field: dict,
 ) -> None:
-    """对 list_fields[0].item_fields 里 mission_type_name 注入 category 的合法值。
-
-    SR 适配:上游版按 charge_plan/notorious_hunt 调 ``ctx.compendium_service`` 取合法值;
-    SR 无 compendium_service 且这两条路由已剔除 → 当前无 category 路由,no-op 早返。
-    待 SR 接入 category 类配置(如关卡分类)时,在此补对应领域查询。
-    """
+    """为「按关卡分类给列表项填合法值」留的位置:目前什么都不做,因为还没接上取合法值的数据来源,
+    describe_config 的 category 参数因此不生效。"""
     return
 
 
 def make_list_app_configs(backend: SrBackendContext) -> Callable:
-    """构造 ``list_app_configs`` tool(列出可改配置,首次发现入口)。"""
+    """构造 ``list_app_configs`` tool(列出可改的配置)。"""
     async def list_app_configs() -> ConfigListOut:
         """列出可改配置的 app_id 清单。观察类(只读,不改任何状态)。
 

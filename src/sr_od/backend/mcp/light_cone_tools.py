@@ -26,20 +26,20 @@ def register_light_cone_tools(mcp, backend) -> None:  # noqa: ANN001 backend 类
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="查询光锥"))
     def cone_lookup(
         query: Annotated[str, Field(
-            description="查询词,按优先级匹配:①官方全名精确(如「于夜色中」);"
-                        "②名称子串模糊(如「于夜色」,多命中返回候选);list_all=true 时忽略本参数")] = "",
+            description="查询词,按优先级匹配,对上就返回:①和官方全名完全相等(如「于夜色中」);"
+                        "②前一步没对上时模糊找:查询词包含某把光锥的名字,或者某把光锥的名字包含查询词(如「于夜色」),"
+                        "只有一个就直接返回它(它不一定是想查的那把,要拿返回的 name 核对),有多个返回候选。"
+                        "查询词首尾的空白会被去掉;list_all=true 时忽略本参数")] = "",
         rarity: Annotated[int | None, Field(
-            description="星级过滤:3/4/5;None 不过滤")] = None,
+            description="只查这个星级的光锥,3 星、4 星或 5 星。不传:不看星级")] = None,
         path_id: Annotated[str | None, Field(
-            description="命途id过滤:destruction/preservation/hunt/abundance/nihility/erudition/harmony/remembrance/elation;None 不过滤")] = None,
+            description="只查这个命途的光锥,填命途的英文代号:destruction/preservation/hunt/abundance/nihility/erudition/harmony/remembrance/elation。不传:不看命途")] = None,
         list_all: Annotated[bool, Field(
-            description="true=忽略 query,按 rarity/path_id 过滤返回全量列表(需提供其一);默认 false 按名称查询")] = False,
+            description="开关,默认 false。传 true:不看 query,把同时符合星级、命途筛选条件的光锥都列出来;两个筛选条件至少要传一个,一个都不传是查无。不传或传 false:按 query 查一把光锥")] = False,
         with_ascension: Annotated[bool, Field(
-            description="true=单命中结果附带 ascension 晋阶材料块:分段需求 stages(「Y级」=突破段,"
-                        "「X～Y级」=经验段以稀薄以太计)+满晋阶总量 total+材料→刷取副本反查 "
-                        "dungeon_by_material(键=指南分类名)+实例级 missions_by_material(具体关卡,"
-                        "与指南关卡同名对齐)+副本外途径 extra_sources_by_material;list_all 模式不带;"
-                        "默认 false")] = False,
+            description="开关,默认 false。传 true:查到一把光锥时,返回里多一块 ascension,写的是这把光锥从 1 级升到满级"
+                        "各段的材料需求(突破材料、升级经验和信用点都在内)和各段加起来的合计,以及每种材料能从哪个副本分类、"
+                        "哪些具体关卡刷到、副本以外还有什么来源。不传或传 false:不带这一块。list_all=true 时也不带")] = False,
     ) -> dict:
         """观察类(只读,不操作游戏、不改任何设置;光锥名单是仓库里的文件,按名字查光锥、看特效文字不用联网;传 with_ascension 且查到一把光锥时,要从 BWIKI 取这把光锥的晋阶材料表,取到的页面会存进本机的缓存文件,本机没有缓存的那一次查询需要联网,联网失败时这次调用会直接报错;不需要登录与游戏在线)。按名字查询崩坏:星穹铁道光锥的静态定义——星级、命途、获取途径、特效文字、图标路径;传 with_ascension 时,还能查到这把光锥晋阶要用的材料,以及能刷到这些材料的副本。
 

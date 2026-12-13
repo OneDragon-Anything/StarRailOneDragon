@@ -603,12 +603,22 @@ def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="评估遗器有效词条"))
     def mys_evaluate_relic_substats(
         criteria: Annotated[list[dict], Field(description=(
-            "每角色一条口径的列表，每条含：character_name（角色中文名，对名册精确匹配，"
-            "重复出现返回 error）；effective_substats（有效词条清单，元素为词条标准名、"
-            "词条别名或口径包名，如「暴击率」「大攻击」「双暴攻」，清单的补集一律视为无效）；"
-            "main_stat_expectations（可选，部位中文名（躯干/脚部/位面球/连结绳）→ 可接受"
-            "的主词条标准名数组，缺省则该角色跳过主词条核对）；stat_thresholds（可选，"
-            "词条标准名或别名 → 毕业线数值，口径 = 主词条（若同名）与副词条的词条求和）。"
+            "每个角色一条口径，组成列表；每条写下面几项。character_name：角色中文名，要和名册里的名字一字不差，"
+            "重复出现返回 error。effective_substats：算有效的词条，写成列表，没写进来的词条都算无效。"
+            "main_stat_expectations（可不写）：部位中文名（躯干/脚部/位面球/连结绳）对应可接受的主词条，"
+            "写成列表；不写时这个角色不做主词条核对。stat_thresholds（可不写）：词条对应毕业线数值（数字），"
+            "拿这个角色身上该属性的主词条和副词条数值加起来和它比；不写时这个角色不做毕业线对照。"
+            "这三处写词条，可以用三种写法：标准名（游戏里属性的名字）、别名（速记写法）、"
+            "口径包（一个词代表几个属性）。"
+            "别名有：大攻击、攻击%、攻击力百分比（＝攻击力提高）；大生命、生命%（＝生命值提高）；"
+            "大防御、防御%（＝防御力提高）；暴击（＝暴击率）；暴伤、爆伤（＝暴击伤害）；"
+            "命中（＝效果命中）；抵抗（＝效果抵抗）；击破（＝击破特攻）；充能、回能（＝能量恢复效率）；"
+            "治疗（＝治疗量加成）；双暴（＝暴击率和暴击伤害）。"
+            "口径包有：双暴攻（＝暴击率、暴击伤害、攻击力提高）；速双暴（＝速度、暴击率、暴击伤害）；"
+            "双暴生（＝暴击率、暴击伤害、生命值提高）；击破速（＝击破特攻、速度）；"
+            "命中速（＝效果命中、速度）；生命双暴（＝生命值提高、暴击率、暴击伤害）。"
+            "写错了不报错：不认识的词当无效，只在 warnings 里提示一句；stat_thresholds 里写口径包"
+            "或「双暴」这种代表几个属性的词，这一条跳过不对照，也只在 warnings 里提示。"
             "空列表返回 error"))],
         roster_data: Annotated[list[dict] | None, Field(description=(
             "mys_get_roster_detail 返回的 data（角色明细数组，可为按 names "

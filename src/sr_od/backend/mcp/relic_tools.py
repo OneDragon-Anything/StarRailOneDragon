@@ -60,15 +60,17 @@ def _set_to_data(relic_set: RelicSetDef, matched_piece: str | None, match: str) 
 
 
 def lookup_relic(query: str) -> dict:
-    """按套装名/件名查遗器定义（统一信封，见模块 docstring 匹配策略）。
+    """按套装名或件名查遗器定义（统一信封，匹配策略见模块 docstring）。
 
     Args:
-        query: 套装官方全名 / 单件名 / 模糊子串。
+        query: 查询词,首尾空白会被去掉:和某一件的件名完全相等、和套装官方全名完全相等,
+            或者和套装名有包含关系（查询词包含套装名，或套装名包含查询词）。
 
     Returns:
-        ``{"status","message","data"}``：``success`` 时 data 为套装全量
-        （含件列表与图标路径）；``not_found`` 无命中；``ambiguous`` 模糊
-        多命中（data.candidates 为候选套装名列表）。
+        ``{"status","message","data"}``：``success`` 时 data 为套装资料（含件列表、
+        图标路径、match 和 matched_piece）；``ambiguous`` 是和多个套装名有包含关系
+        （data.candidates 为候选套装名列表）；``not_found`` 是查询词去掉首尾空白后
+        为空，或者没对上任何套装。
     """
     text = query.strip()
     if not text:
@@ -103,8 +105,10 @@ def register_relic_tools(mcp, backend) -> None:  # noqa: ANN001 backend 类型�
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="查询遗器套装"))
     def relic_lookup(
         query: Annotated[str, Field(
-            description="查询词,按优先级匹配:①单件名精确(如「翁瓦克的诞生之岛」);"
-                        "②套装官方全名精确(如「生命的翁瓦克」);③套装名子串模糊(如「翁瓦克」,多命中返回候选)")],
+            description="查询词,按优先级匹配,对上就返回:①和某一件的件名完全相等(如「翁瓦克的诞生之岛」),返回它所属的套装;"
+                        "件名只认完全相等;②和套装官方全名完全相等(如「生命的翁瓦克」);"
+                        "③模糊:查询词是某个套装名的一部分,或者某个套装名是查询词的一部分(如「翁瓦克」),"
+                        "只对套装名做,只有一个就返回它,有多个返回候选。查询词首尾的空白会被去掉")],
     ) -> dict:
         """观察类(只读,不操作游戏、不改任何设置;数据来自一条龙自带的遗器数据文件,不需要联网;不需要登录与游戏在线)。按名字查询崩坏:星穹铁道遗器套装的静态定义(套装效果/单件列表/单件描述/获取途径/图标路径)。
 

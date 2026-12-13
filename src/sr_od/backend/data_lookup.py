@@ -56,11 +56,12 @@ def _char_ascension_block(character_service: CharacterService, material_service:
                           char: Character) -> dict | None:
     """角色 → 晋阶（突破）材料 + 刷取副本反查 dict；官方词条的晋阶数据里没有带材料的段时返回 None。
 
-    dungeon_by_material 的键与 assets/game_data/interastral_peace_guide_data.yml
-    的 category_name 对齐（拟造花萼金/赤、凝滞虚影等），可经指南数据路由导航
-    刷本；missions_by_material 为实例级映射（具体虚影/历战余响 boss，与指南
-    mission_name/region_name 同名对齐，可直接规划开拓力刷本）；extra_sources_by_material
-    为副本外途径（合成/置换/商店/任务等）。
+    dungeon_by_material 是材料名到指南分类名的映射，分类名（拟造花萼金/赤、凝滞虚影等）
+    与 assets/game_data/interastral_peace_guide_data.yml 的 category_name 同名，可经指南
+    数据路由导航刷本；missions_by_material 为实例级映射（具体关卡，每项含
+    category/mission/region，拟造花萼金/赤、凝滞虚影、历战余响的关卡都有，与指南的
+    category_name/mission_name/region_name 同名对齐，可直接规划开拓力刷本）；
+    extra_sources_by_material 为副本外途径（合成/置换/商店/任务等）。
     """
     ascension = character_service.find_ascension(char.cn)
     if ascension is None:

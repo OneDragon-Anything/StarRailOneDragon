@@ -193,8 +193,10 @@ class CharacterAscension:
 
 @dataclass(frozen=True)
 class CharacterTraceDef:
-    """行迹节点（满级口径）。tag: 行迹类型官方中文（普攻/战技/终结技/天赋/秘技/属性加成/额外能力/欢愉技）；
-    name: 行迹名；max_level: 满级等级文本（如「等级12」）；max_values: 满级行数值（tableData 末行，顺序对齐
+    """行迹节点（满级口径）。tag: 官方词条里的行迹类别，原文透传（普攻/战技/终结技/天赋/秘技/额外能力/属性加成/
+    欢愉技/忆灵技/忆灵天赋/星神权能；官方词条没按类别填时原样保留，可能为空或别的文字，
+    有的开拓者词条里是技能名）；name: 行迹名；max_level: 满级等级文本（如「等级12」）；
+    max_values: 满级行数值（tableData 末行，顺序对齐
     headers 数值列）；desc: 效果描述（官方原文剥 HTML 透传，含【】梯度标记）。
     """
 

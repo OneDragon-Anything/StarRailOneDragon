@@ -63,8 +63,8 @@ def register_game_config_tools(mcp: MCPServer, backend: SrBackendContext) -> Non
             if value not in _LANG_VALUES:
                 raise ConfigError(f"lang 只支持 {'/'.join(_LANG_VALUES)},实际: {value}")
             backend.ctx.game_config.lang = value
-            # 运行进程的控制器按缓存标题查找窗口,必须与配置同步刷新——
-            # 只改配置不刷缓存 = 下次窗口查找用新标题找旧窗口,找不到会触发
+            # 控制器按自己记着的标题找窗口,配置的语言改了要跟着换——
+            # 不换的话它还拿旧标题去找,而游戏窗口的标题已是新语言,找不到会触发
             # 「检测游戏窗口」的重新启动游戏兜底(误拉起第二个游戏实例)。
             backend.ctx.controller.set_window_title(backend.ctx.game_config.win_title)
             # 找画面文字用的对照文字按默认语言翻译,要和配置、窗口标题一起换——不换就还按旧语言找

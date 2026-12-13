@@ -13,9 +13,10 @@ class LightConeDef:
         path_id: 命途 id（对齐 ``sr_od.services.character.character_def`` 里九个命途常量的 id 风格：
             destruction/preservation/hunt/abundance/nihility/erudition/
             harmony/remembrance/elation）。
-        obtain: 获取途径（官方 wiki 原文透传，如卡池/商店渠道；纯展示）。
-        skill: 光锥特效文本（官方 wiki 原文透传，含五档叠影梯度的【】数值
-            标记不清洗——展示原样；S1-S5 数值即括号序列自左至右）。
+        obtain: 获取途径（官方 wiki 原文，去掉了网页标记；如卡池/商店渠道；纯展示）。
+        skill: 光锥特效文本（官方 wiki 原文，去掉了网页标记；含五档叠影梯度的【】数值
+            标记不清洗——展示原样；S1-S5 数值即括号序列自左至右）。【】里不全是
+            叠影数值：也会包效果里提到的名字（如【淘气值】【攻陷】），原样展示。
     """
 
     id: str
