@@ -285,15 +285,33 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
         args: Annotated[dict | None, Field(description="构造参数 dict;JSON 标量/列表/字典;@dataclass+from_dict 参数及其 Optional/list/dict 容器形态传对应 JSON 结构(dict/list[dict]),实例化前自动规整;tuple/set 参数传 list 自动转换;其余复杂数据类走 application")] = None,
         block: Annotated[bool, Field(description="False=立刻返回用 get_run_status 查进度(默认);True=阻塞到结束")] = False,
     ) -> RunStartOut | RunFinishOut:
-        """按 op_id(package.path.ClassName)或类名短名运行任意 operation;args 传构造参数。操作类(会控制游戏)。
+        """按 op_id 运行一个 operation,运行它要用的参数由 args 传入。操作类(会控制游戏,具体做什么由运行的那个 operation 决定)。
         以当前激活实例运行;换账号用 switch_instance。
 
         单个 operation 用本 tool;全套用 run_one_dragon;单个应用用
         run_standalone_app。短名命中多个同名类时拒绝并列出候选(防误运行);
-        复杂参数先用 describe_operation 看参数与传法。单跑道,已有运行时受理
-        被拒(RunStartRefusedError)。读游戏画面用 analyze_screen(手动局里它会
+        复杂参数先用 describe_operation 看参数与传法。单跑道:本服务已有运行在跑,
+        或游戏窗口被别的程序占着时,这次启动会被拒(RunStartRefusedError),拒绝的
+        文字写明是哪一种。前一种可先 stop_run 停掉再重试;后一种 stop_run 停不了
+        对方,等它结束再重试。读游戏画面用 analyze_screen(手动局里它会
         先移鼠标光标、再写对局状态,不是只读工具;有运行在跑时只回识别结果),
         别为拿数据造读数 op——op 占单跑道,不是读数接口。
+
+        Returns:
+            block 为 false 时。这时立刻返回,只表示运行已被受理、交给后台执行。成没成要用 get_run_status 查:
+                app: 这次启动的是什么的名字,也就是这次运行的那个 operation 的显示名,没有显示名时是它的类名。它不是传入的 op_id:这里不带模块路径,这个 operation 有显示名时,和 op_id 里的类名也不一样。它由后台线程填上。为 null 表示后台线程还没走到填名字的那一步:可能是返回的那一刻还没填上,也可能是运行在这一步之前就结束了,之后一直是 null。是哪种,看 get_run_status 的 state 和 last_status。
+                started_at: 运行被受理的时刻,本机本地时间,不带时区标记。可以拿它在运行日志里定位本次运行的起点。日志每行开头的时间也是本机本地时间,但只有时、分、秒,不带日期。所以不能拿 started_at 这一整串去搜日志,只用它时、分、秒的那一段,去找从这个时刻起出现的日志行。
+            block 为 true 时。这时等这个 operation 结束才返回。operation 可能跑很久,客户端等不了这么久时,会在超时后拿不到这次返回,运行本身照常跑完;拿不准时用 block 为 false 发起,再用 get_run_status 等它结束。还有一种情况也是这次调用拿不到返回,而 operation 照常跑完:这个 operation 给出的结果数据里有转不成 JSON 的东西(程序里自己定义的类的对象常常转不了),这时这次调用以报错收场,报错文字里有 Unable to serialize unknown type。这种报错不表示这个 operation 没跑,它已经结束了,做成了还是没做成用 get_run_status 查。不要一看到报错就当成没跑成去重跑:它可能已经做完了,重跑可能把游戏里的动作再做一遍。以后运行这种 operation,用 block 为 false 发起就不会这样报错:
+                success: 这次 operation 是否成功结束。运行中途被停止时也是 false,这时看 status。为 true 表示这个 operation 按自己的流程正常结束了。用 get_run_status 查到的 state 为 success,也是同一个意思。
+                status: 结果文字。成功时是「operation 运行成功」。这时这个 operation 自己返回的状态文字不在这次返回里,要用 get_run_status 查 last_status 才看得到。失败时以「operation 运行失败: 」开头,冒号后面是失败原因。冒号后面以「start_running 失败」开头的,表示这次运行在正式开始之前就被拦下了,这个 operation 没有运行。它后面括号里写着「游戏窗口被他进程占用」的,是有别的程序正在操作这个游戏窗口,等那个程序结束再重试,后面是占用者的说明。括号里写着「有其它运行」的,字面意思是还有别的运行没结束;但本服务同一时刻只跑一个运行,真有运行在跑时这次调用在更早一步就被拒了,正常情况下走不到这里。所以见到这一句,不要按「等别的运行结束」处理,具体原因要去本服务的运行日志(.log/mcp_server.log)里看。冒号后面以「执行异常: 」开头的,表示运行过程中抛了异常,后面是异常的文字;创建这个 operation 时就出了错也是这一种,这时它同样还没有开始运行。冒号后面是「异常」的,表示运行这个 operation 的某个节点时出了错,重试次数用完仍然出错,才按失败结束;出的是什么错,要去这个日志里看。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源。「执行异常」和停止来源各个取值的意思,见 get_run_status 的 last_status 一行。其余情况,冒号后面是失败说明,多数是这个 operation 自己给出的,内容随 operation 和出错的步骤而定;不随 operation 变的固定文字还有「执行超时」和「初始化失败」。失败停在哪一步,这次返回里没有,用 get_run_status 查 failed_node。冒号后面是 None 的,表示失败时没有给出原因,也是去这个日志里看。还有一种取值是「operation 运行结束,但未返回结果」,表示运行结束了,但没有拿到这个 operation 给出的结果,这时 success 是 false。
+                data: 这个 operation 结束时自己给出的结果数据。给不给、给了什么、里面各个键是什么意思,都随 operation 而定,本工具不附带说明,要看这个 operation 自己的说明(describe_operation 返回的 docstring)。不给时是 null,这只说明它没有给数据,不表示运行出了问题;成功和失败时都可能有值。只有货币战争里执行一步动作的 operation 是例外,它给出的结果由本工具整理成固定四个键:
+                    predicted_next_screen: 按货币战争对局模型的推算,这个动作做完、画面稳定下来后游戏会停在哪个画面,值是画面建档里的画面名。它不是从游戏画面上读出来的,实际停在哪个画面,以下一次 analyze_screen 认出的结果为准。打开武装箱、星徽秘典这类开件动作,给出的是弹窗收起后的底层画面,不是那个弹窗,会弹出什么看 pending_overlays。结算确认、免战跳过,给出的是按接下来节点的类型推算出来的画面,进入新节点时先弹出来的投资策略三选一不在里面。空字符串表示这一局已经结束,后面没有画面了。
+                    trigger: 这次动作在货币战争对局模型里对应的名字。空字符串表示这个动作在模型里没有对应的名字。
+                    slots: 这次动作涉及的位置编号,都从 1 开始数。打开星徽秘典、武装箱时,是被点开的那个备战栏位置;刷新投资策略、投资环境时,是被刷新的投资卡槽位置;其余动作是空列表。
+                    pending_overlays: 这个 operation 结束时,按货币战争对局模型的记账还挂着、没处理掉的弹窗,按登记的先后排。它是模型记下来的账,不是从游戏画面上读到的。没有待处理的弹窗时是空列表;为 null 表示取不到这一局的对局状态,不等于没有弹窗。每项有:
+                        kind: 弹窗的种类,同一种弹窗只会记一条。取值固定五种:planner 是银狼升星,star_tome 是星徽秘典四选一,box_card 是武装箱四选一,expert_invite 是专家邀请函五选一,aha 是阿哈简易装备选择。
+                        screen_name: 这个弹窗对应的画面名,是画面建档里的名字。只有 aha 没有自己的画面,这里给的是它底下的备战画面的名字。
+                        slot: 只有星徽秘典弹窗和武装箱弹窗有值,是被点开的那个备战栏位置,从 1 开始数;其余弹窗都是 null。专家邀请函弹窗也是打开占着备战栏位置的书册卡时登记的,但登记时不记位置,所以同样是 null。
         """
         cls = operation_registry.resolve_unique_op(op_id)
         err = operation_registry.validate_args(cls, args or {})
