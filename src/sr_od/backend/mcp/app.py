@@ -88,11 +88,11 @@ def make_open_game(backend: SrBackendContext) -> Callable:
     """构造 ``open_game`` tool(模块级,便于独立测试)。
 
     enter=True(默认)跑 ``OpenAndEnterGame``(打开+自动登录,到大世界);
-    enter=False 跑 ``OpenGame``(打开+等窗口就绪,不登录)。
+    enter=False 跑 ``OpenGame``(只发出启动命令,不等游戏窗口出来,不登录)。
     """
     async def open_game(
-        enter: Annotated[bool, Field(description="True=打开+自动登录到大世界;False=只打开停在 ready 态不登录")] = True,
-        block: Annotated[bool, Field(description="True=阻塞到完成;False=立刻返回,用 get_run_status 查进度")] = True,
+        enter: Annotated[bool, Field(description="不传或传 true:打开游戏并自动登录,直到进入大世界;传 false:只启动游戏,不登录,也不等游戏窗口出来")] = True,
+        block: Annotated[bool, Field(description="不传或传 true:等这次运行结束才返回,等多久没有上限,客户端可能先超时、拿不到这次返回;传 false:立刻返回,用 get_run_status 查进度")] = True,
     ) -> RunStartOut | RunFinishOut:
         """打开游戏(可选自动登录)。长耗时,需交互式桌面。操作类(会启动游戏进程,可能登录)。
         以当前激活实例运行;换账号用 switch_instance。
@@ -133,8 +133,9 @@ def make_get_run_status(backend: SrBackendContext) -> Callable[..., RunStatusOut
     """构造 ``get_run_status`` tool(模块级,便于独立测试)。"""
     def get_run_status(
         include_screen: Annotated[bool, Field(
-            description='True=运行中时截图识别当前画面(遍历建档画面,秒级耗时);'
-                        '识别不到(过渡帧/未建档)为 null;终态不识别')] = True,
+            description='不传或传 true:有运行在跑时,另截一张游戏画面认出当前画面,结果在 current_screen,'
+                        '要多花几秒,截图不保存;传 false:不截图也不认。认不出画面(画面正在切换、还没建档)时 '
+                        'current_screen 也是 null;没有运行在跑时不认')] = True,
     ) -> RunStatusOut:
         """查询当前或最近一次运行的状态。观察类(只读,不改任何状态;有运行在跑时,默认会另截一张游戏画面来识别当前画面,截图不保存,也不动鼠标键盘)。停止运行用 stop_run。
 
@@ -153,7 +154,7 @@ def make_get_run_status(backend: SrBackendContext) -> Callable[..., RunStatusOut
                 retry_count: current_node 这一步到现在重试了几次。0 表示这一步没有在重试。连续几次查询里它一直在变大,表示这一步一直没成功,在反复重试。换到下一步时会归零。current_op 为 null 时它也是 null。
                 current_screen: 查询这一刻游戏画面的名字,是已建档画面的画面名。只有 state 为 running 且 include_screen 为 true 时才会去识别。识别了也可能得到 null:游戏窗口没就绪、截图失败、画面正在切换,或者这个画面还没有建档。所以运行中这里是 null 是正常现象,不表示运行出了问题。
             只有运行已经结束时才有内容的字段。state 为 running 和 idle 时,它们都是 null:
-                last_status: 这次运行结束时给出的结果文字。成功时,是结束时给的说明。失败时,是失败的原因;以「执行异常: 」开头的,表示运行过程中抛了异常。被停止时以「已停止」开头,方括号里是停止的来源。mcp:stop_run 表示是经 stop_run 工具或 HTTP 的停止接口停的。hook 开头的,是运行自带的自动停机检查停的。gui 开头的,是有人在软件界面上停的。只有 guard 一个词的,是停止信号发出后运行还没自己退出,下一次要操作游戏时就被拦下了,这里不带停止的来源。来源看运行日志(.log/mcp_server.log)里带「已停止[guard:来源]」的那一行,冒号后面就是来源。unknown 是停止时没有记录来源。结束时没有给出文字的话,这里是 null,这时要去本服务的运行日志(.log/mcp_server.log)里看。
+                last_status: 这次运行结束时给出的结果文字。成功时,是结束时给的说明。失败时,是失败的原因。下面几种失败文字是程序里固定写好的,各是什么意思逐个说明。是「异常」的,表示运行中某个节点的代码出了错,重试次数用完仍然出错,运行就此失败结束;出的是什么错,要去本服务的运行日志(.log/mcp_server.log)里看。以「执行异常: 」开头的,表示节点以外的代码抛了异常,后面是异常的文字,比如出在开始运行前的准备步骤(重新加载配置),或者运行结束后的收尾步骤(更新运行记录、发通知);运行的是一个 operation 时,创建它的时候出的错也是这一种。节点里出的错不走这一种,是前面「异常」那一种。是「执行超时」的,表示这次运行的总时长,或者其中某一个节点停留的时长,超过了代码里给定的上限。是「初始化失败」的,表示要运行的 operation 或应用在正式开始前的初始化就失败了,一步都没有运行。以「start_running 失败」开头的,表示运行在正式开始之前就被拦下了,没有运行;括号里写着原因:是游戏窗口被别的程序占用,就等那个程序结束再重试,别的原因要去本服务的运行日志(.log/mcp_server.log)里看。以「应用未启动: 」开头的,表示应用没能启动,冒号后面是原因;原因是游戏窗口被别的程序占用时,等那个程序结束再重试。以「应用运行失败: 」开头的,表示应用没能启动,或者创建这个应用时出了错,具体原因要去本服务的运行日志(.log/mcp_server.log)里看。没列到的失败文字,多数是这次运行自己给出的,内容随运行而定,照文字的意思处理,拿不准就去本服务的运行日志(.log/mcp_server.log)里看。被停止时以「已停止」开头,方括号里是停止的来源。mcp:stop_run 表示是经 stop_run 工具或 HTTP 的停止接口停的。hook 开头的,是运行自带的自动停机检查停的。gui 开头的,是有人在软件界面上停的。只有 guard 一个词的,是停止信号发出后运行还没自己退出,下一次要操作游戏时就被拦下了,这里不带停止的来源。来源看运行日志(.log/mcp_server.log)里带「已停止[guard:来源]」的那一行,冒号后面就是来源。unknown 是停止时没有记录来源。结束时没有给出文字的话,这里是 null,这时要去本服务的运行日志(.log/mcp_server.log)里看。
                 failed_node: 只有 state 为 failed 时才有内容,success 和 stopped 时是 null。它本意是运行失败停在哪一步。运行的是一个 operation 时,这里是它结束时所在那一步的名字;取不到步骤名时(比如还没执行任何一步就失败了),这里放的是和 last_status 相同的结果文字。运行的是一个应用时取不到步骤名,这里放的同样是结果文字。所以它的内容不一定是步骤名:和 last_status 相同时,就当作失败原因来读。
         """
         st = RunStatusOut.from_backend(backend.query_status())
@@ -224,10 +225,10 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(title="分析游戏画面"))  # 操作类:缺省会移鼠标光标、会写对局状态
     def analyze_screen(
-        screenshot: Annotated[str | None, Field(description="截图来源:None=实时截当前画面(需游戏在线);传路径=读该图(无需游戏在线);纯名字=读 .debug/images/<名字>.png。传图路径下识别链按离线帧跑(不停机、不留证、不写对局状态和账本、不回抓实时窗口),extras 是图里自己的值")] = None,
-        save_image: Annotated[bool, Field(description="仅实时模式:把截图落盘并回传 screenshot_path 供视觉模型复用;离线模式忽略")] = False,
-        include_ocr: Annotated[bool, Field(description="是否返回全量散落 OCR 文本(未归类到任何 area 的);默认 False 只回画面匹配+area 命中,读屏幕上的零散文字时才开")] = False,
-        move_mouse: Annotated[bool, Field(description="仅实时模式:截图前要不要先把鼠标光标移到画面左下角显示 UID 的位置,默认 true(鼠标停在某处会压住识别区)。传 false = 不动鼠标光标、就地截图;读鼠标悬停才出现的浮层内容时传 false(鼠标一移浮层就消失)。传图路径下不受这个参数影响")] = True,
+        screenshot: Annotated[str | None, Field(description="不传或传 null:实时截当前游戏画面来识别,需要游戏开着;传图片路径:读这张图来识别,不需要游戏开着;只传一个名字(不带路径,也不带 .png):读项目目录下 .debug/images/<名字>.png。传图识别时不存调试用的截图、不把读到的内容记进对局状态、也不再截当前游戏画面;extras 里是这张图上读到的值,不是当前游戏画面上的值")] = None,
+        save_image: Annotated[bool, Field(description="不传或传 false:不存截图,screenshot_path 是 null;传 true:把这次识别用的那张截图存成图片,路径在 screenshot_path 里,可以按路径读图、和识别结果对照。只在实时截图(screenshot 不传)时有效,传图识别时不起作用")] = False,
+        include_ocr: Annotated[bool, Field(description="不传或传 false:ocr_texts 是空列表;传 true:ocr_texts 里返回画面上识别到的全部文字和各自的位置,不区分是不是已经算在某个建档区域里。要读建档区域以外的文字时才开")] = False,
+        move_mouse: Annotated[bool, Field(description="不传或传 true:实时截图前,先把鼠标光标移到画面左下角显示 UID 的位置再截图,因为鼠标停在某处会挡住那一块的识别;传 false:不动鼠标,就地截图,要读鼠标停在上面才出现的浮层内容时传 false,鼠标一移浮层就消失。只在实时截图(screenshot 不传)时有效,传图识别时不起作用")] = True,
     ) -> AnalyzeScreenOut:
         """基于已探索的画面信息(screen_info)，通过 OCR 和图像算法，识别游戏画面的内容。操作类(会控制游戏:实时截图时,默认先把鼠标光标移到画面左下角显示 UID 的位置(固定的一点)再截图;认出的画面登记了画面观察器时,把这一帧读到的内容写进对局状态。画面观察器是读一个画面、并把读到的内容记进对局状态的程序)。
 
@@ -264,7 +265,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
                 state_sync: 这一次读屏有没有把读到的内容记进对局状态,哪几格有东西但认不出,哪几排这一帧没记。对局状态是一条龙给正在打的这一局记的内容,画面识别读到的和做过的动作都记在里面,后面的动作要靠它做检查。实时截图和传图都会返回;认出的画面没有登记画面观察器时为 null。其中:
                     written: 对局状态里的内容现在能不能当作这一帧的结果来用。为 true 表示这一帧读到的内容已经记进对局状态,可以照它做动作;有认不出的格子时也是 true,那些格子记成未知。为 false 表示这一帧一步都没记,不要照这一帧的对局状态做动作。
                     reason: written 为 false 的原因,是一句文字;written 为 true 时是 null。没有对局上下文时是「没有对局上下文，先调 CwMatchContextBegin」:这一局还没建对局状态,这一帧的读数照样在 extras 里,可以先看;要先调一次 CwMatchContextBegin,再读一次屏。传图时是哪一句,见下面传图那一段。其余是各个画面自己的原因,下一步看原因里说的是什么。说没读到、没读全、没读出什么的(末尾说了没有东西要写的除外),是画面上的内容这一帧没读出来,extras 里对应的读数也是空的:多半是画面还没稳住、有动画或有浮层挡着,再读一次屏;一直读不到,自己看图。说对不上名单的,是读到了、但名单里没有这个名字:再读也没用,按 extras 里的读数自己判断。说没建档的,是这个画面的建档缺了东西:再读也没用,要补上建档才行。说这个画面的读数不写进对局状态、或者说没有东西要写的,不是出错,照 extras 里的读数往下做;别的原因,文字里自己写清了情况,照着做。
-                    unknown_slots: 这一帧有东西但认不出的格子,以及哪几排这一帧没记进对局状态。只有货币战争备战的那几个画面给,三个键 bench、front、back 恒在,分别是备战席、前排、后排;别的画面为 null。值是认不出的格子的格子号,从 1 开始数:备战席 1 到 9,前排 1 到 4,后排 1 到这一帧的格数。空列表表示这一排没有认不出的格子。null 表示这一排这一帧没记进对局状态,对局状态里留的是上一次的值,不要把它当成空位。written 为 false 时三个键都是 null,这时哪几格认不出看读数里的 kind。列表里的格子在对局状态里记成未知:算占着位置,不算角色,不要对它们做动作,会被拒绝。
+                    unknown_slots: 这一帧有东西但认不出的格子,以及哪几排这一帧没记进对局状态。只有货币战争备战的那几个画面给,三个键 bench、front、back 恒在,分别是备战席、前排、后排;别的画面为 null。值是认不出的格子的格子号,从 1 开始数:备战席 1 到 9,前排 1 到 4,后排 1 到这一帧的格数。空列表表示这一排没有认不出的格子。null 表示这一排这一帧没记进对局状态,对局状态里留的是上一次的值,不要把它当成空位;多半是这一排被浮层挡住或开着商店、合成特效正在播放、这一排读成了全空、头像的图标模板还没加载,或者后排的格数没认出来。written 为 false 时三个键都是 null,这时哪几格认不出看读数里的 kind。列表里的格子在对局状态里记成未知:算占着位置,不算角色。对它们做卖、拖、穿装备、用工具、开件(开武装箱、开秘密典籍、开书册卡)、选主角光环这些动作会被拒绝,报错里写着「是未知格」。被拒绝后隔十几秒再读一次屏:同一格上一次被认成未知格之后,至少隔 10 秒才会再认一次,刚被拒的这十秒内重读还是报未知。认出来了就照常操作,不用带参数。一直认不出,就照剩下的角色继续打,并告诉使用者哪几格认不出。自己看过画面、确定那一格是什么的,可以在动作的参数里带 force_unknown 为 true 强制执行:动作照常做;卖出收入这类要知道角色是谁才记得上的账不记,以下一次读屏为准。
             传图时(screenshot 传了路径或纯名字),下面三处的含义和实时截图不一样:
                 pc_rect: areas 每项里的 pc_rect 和 ocr_texts 每项里的 pc_rect,都是这张图自己的像素坐标,不在统一的 1920×1080 坐标系里;传的图正好是 1920×1080 时两者一样。
                 extras: 值是这张图里读到的,不是当前游戏画面上的值。其中要靠正在打的这一局的对局状态才填得出来的键,这时填不出来,是 null;各键具体怎么给,以 extras_doc 为准。认不出的格子不会再读一帧复核,直接按认不出给。
@@ -276,12 +277,12 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(title="录屏(dev)"))  # 操作类:写视频文件、另起 ffmpeg 进程
     def record_screen(
-        mode: Annotated[str, Field(description="'fixed'=录 duration 秒自停(默认,阻塞返回);'start'=后台开始(返 pid);'stop'=停止收尾")] = 'fixed',
-        duration: Annotated[float, Field(description="fixed 模式录制秒数")] = 10.0,
-        out_name: Annotated[str, Field(description="输出文件名(存 .debug/record/)")] = 'rec',
-        fps: Annotated[int, Field(description="帧率")] = 30,
-        capture: Annotated[str, Field(description="'window'=游戏窗口(按句柄定位,窗口不在退回 desktop);'desktop'=全桌面")] = 'window',
-        bitrate: Annotated[str, Field(description="目标码率,如 6M")] = '6M',
+        mode: Annotated[str, Field(description="录屏怎么进行,三种取值。fixed(不传时的默认值):录满 duration 秒后自己停下,这次调用等录完才返回;start:在后台开始录,本工具等约 2.5 秒、确认 ffmpeg 没有马上退出后返回,之后用 stop 来停;stop:停掉最近一次 start 开的那路后台录屏")] = 'fixed',
+        duration: Annotated[float, Field(description="mode 为 fixed 时录多少秒;不传是 10。别的 mode 不用它")] = 10.0,
+        out_name: Annotated[str, Field(description="视频文件的名字,不带路径,文件存在项目目录的 .debug/record/ 下;不传是 rec。不以 .mp4 结尾时自动补上 .mp4(传 a.mkv 得到的是 a.mkv.mp4)。名字不带时间,同名文件会被直接覆盖、不询问;要留住上一段录屏就换一个名字")] = 'rec',
+        fps: Annotated[int, Field(description="每秒录多少帧;不传是 30")] = 30,
+        capture: Annotated[str, Field(description="录哪一块,默认 window:只录游戏窗口。开录前会去找游戏窗口:游戏窗口正处在最小化时,会把它恢复成正常大小,可能把它带到最前面、抢走焦点;找不到游戏窗口时(游戏没开、窗口还没出来),会改成录整个桌面,返回结果里看不出来录的是哪一个。desktop:录整个桌面")] = 'window',
+        bitrate: Annotated[str, Field(description="视频的目标码率,也就是每秒视频数据的目标大小,如 6M;不传是 6M")] = '6M',
     ) -> RecordScreenOut:
         """录屏(只有本服务以开发者模式启动时才有这个工具)。操作类(会另起一个叫 ffmpeg 的程序,把画面录成视频文件,写进项目目录的 .debug/record/ 下;mode 为 start 时这个程序留在后台继续录,之后用 mode 为 stop 来停它;capture 为 window 时,开录前会去找游戏窗口,游戏窗口正处在最小化的话,可能把它恢复成正常大小,并且可能把它带到最前面、抢走焦点。它不动鼠标键盘;不占单跑道,也就是不占用「同一时间只能跑一个运行」的名额,可以和正在运行的一条龙、独立应用或单个 operation 同时用。但本工具的调用同一时间只处理一个:前一个还没返回时(比如 fixed 还在录),下一个要等它返回才会被处理)。用之前本机要找得到 ffmpeg 程序:装了开发依赖 imageio-ffmpeg 就自带,否则要自己把 ffmpeg 加进 PATH。
 
@@ -314,12 +315,18 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(title="增改画面区域"))  # 操作类:改 screen_info(写 yml + reload)
     def upsert_screen_area(
-        screen_name: str, area_name: str,
-        pc_rect: Annotated[list[int], Field(description="area 矩形 [x1,y1,x2,y2];模板 bbox 建议每边 +10px")],
-        text: str = '', lcs_percent: float = 0.5,
-        template_sub_dir: str = '', template_id: str = '', template_match_threshold: float = 0.7,
-        color_range: list[list[int]] | None = None, goto_list: list[str] | None = None,
-        id_mark: bool = False, gamepad_key: str | None = None,
+        screen_name: Annotated[str, Field(description="要新增或更新区域的那个画面,填画面名,和 list_screen_names 列出的画面名一字不差")],
+        area_name: Annotated[str, Field(description="区域的名字。这个画面里已有同名的区域,就把那个区域整个替换;没有,就新加一个。同名指一字不差,只在这个画面的区域里找,别的画面里有同名区域不算")],
+        pc_rect: Annotated[list[int], Field(description="区域的位置框,写成 [左, 上, 右, 下] 四个数,在统一的 1920×1080 坐标系里。必须是 4 个整数:左和上不小于 0,右不大于 1920,下不大于 1080,并且右大于左、下大于上;不满足会报错。按图标模板比对的区域,位置框建议比图标图片每边各大 10 像素")],
+        text: Annotated[str, Field(description="文字区域的期望文字:程序在这个区域的位置框里识别文字,识别出的文字和期望文字对得上,这个区域才算找到,对的时候不分大小写。写游戏画面上显示的原话,用中文写;游戏的文本语言不是中文时,程序会按翻译表自动转换,不用自己翻译。不传或传空字符串:这个区域不是文字区域。它和 template_id 只传其中一个;两个都传时按文字区域处理,template_id 不起作用")] = '',
+        lcs_percent: Annotated[float, Field(description="文字区域的相似度,是 0 到 1 的数;不传是 0.5。识别出的文字里,按先后顺序能和期望文字对上的字,占到期望文字字数的比例不低于它,这个区域才算找到。越大越严")] = 0.5,
+        template_sub_dir: Annotated[str, Field(description="图标模板所在的分类文件夹,也就是项目目录 assets/template 下第一层文件夹的名字;不传或传空字符串表示模板不在分类文件夹里。只在传了 template_id 时有用")] = '',
+        template_id: Annotated[str, Field(description="图标模板的名字,也就是 assets/template/<分类文件夹>/ 下面那个模板文件夹的名字。传了它,这个区域就是图标区域:程序拿模板图片在位置框里比对,比得上才算找到。模板必须已经存在,不存在会报错。不传或传空字符串:这个区域不是图标区域;这时如果也没传 text,这个区域只用来定位")] = '',
+        template_match_threshold: Annotated[float, Field(description="图标区域的阈值,是 0 到 1 的数;不传是 0.7。模板图片和位置框里那一块画面的像的程度不低于它,这个区域才算找到。越大越严")] = 0.7,
+        color_range: Annotated[list[list[int]] | None, Field(description="文字区域的颜色范围,写成 [[下界], [上界]]:两个列表各三个 0 到 255 的数,依次是红、绿、蓝;下界不能高于上界。设了它,识别文字之前先按颜色筛一遍,只有颜色落在范围内的部分参与识别。不传或传 null:不按颜色筛")] = None,
+        goto_list: Annotated[list[str] | None, Field(description="这个区域的跳转清单,就是点了这个区域之后可能会来到的画面的画面名。每一项都要是已经建档的画面名,和 list_screen_names 列出的画面名一字不差,不然会报错。goto_screen 工具靠它算路:从现在的画面到目标画面,该依次点哪几个区域。一条龙里按跳转找路的步骤用的也是它。不传或传 null:这个区域没有登记跳转")] = None,
+        id_mark: Annotated[bool, Field(description="这个区域是不是标志区域。标志区域是判断现在是不是这个画面的依据:一个画面的标志区域至少要有一个,并且全部在画面上找到,这个画面才算被认出。不传或传 false:不是标志区域,不参与判断画面。传 true:是标志区域;它得认得出来才起作用,文字区域要同时传 text,图标区域要同时传 template_id")] = False,
+        gamepad_key: Annotated[str | None, Field(description="后台模式下,一条龙点这个区域时用来代替鼠标点击的手柄动作名。现在用不上:一条龙现在不跑后台模式。不传或传 null:不用手柄")] = None,
     ) -> AreaMutationOut:
         """按 area_name 在指定画面里新增或更新一个区域。操作类(会改画面建档。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具把区域写进指定画面的建档文件,写完后本服务立即重新加载,下一次 analyze_screen 就按新的建档识别。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
@@ -342,7 +349,10 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         ))
 
     @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="删除画面区域"))  # 操作类+不可逆:删 screen_info area
-    def delete_screen_area(screen_name: str, area_name: str) -> AreaMutationOut:
+    def delete_screen_area(
+        screen_name: Annotated[str, Field(description="要删的区域在哪个画面里,填画面名,和 list_screen_names 列出的画面名一字不差")],
+        area_name: Annotated[str, Field(description="要删的区域的名字,和 get_screen_detail 返回里的区域名一字不差;只在这个画面的区域里找")],
+    ) -> AreaMutationOut:
         """按 area_name 删除指定画面里的一个区域。操作类(会改画面建档,删掉后不能撤销。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具把这个区域从指定画面的建档文件里删掉,写完后本服务立即重新加载,下一次 analyze_screen 就按新的建档识别。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
         本工具不检查这个区域还在不在被用。下面两种后果删之前要自己确认,从返回值里看不出来。
@@ -369,7 +379,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(destructive_hint=True, title="删除画面"))  # 操作类+不可逆:删整个 screen_info
     def delete_screen(
-        screen_name: Annotated[str, Field(description="要删除的画面名,与 screen_info 的 screen_name 完全一致(如 邮件)")],
+        screen_name: Annotated[str, Field(description="要删的画面的名字,和 list_screen_names 列出的画面名一字不差(如 邮件)")],
     ) -> ScreenDeleteOut:
         """按画面名删除整个画面,连同它的全部区域。操作类(会改画面建档,删掉后不能撤销。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具把这个画面的建档文件整个删掉,写完后本服务立即重新加载,下一次 analyze_screen 就按新的建档识别,不会再认出这个画面。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
@@ -397,10 +407,10 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(title="新建画面"))  # 操作类:建新 screen_info(写 yml + reload)
     def create_screen(
-        screen_id: Annotated[str, Field(description="画面 ID,英文 snake_case,作 yml 文件名(如 currency_war_lobby)")],
-        screen_name: Annotated[str, Field(description="画面名,中文,作 get_screen / analyze 的 key(如 货币战争-大厅)")],
-        app_id: str = '',
-        pc_alt: bool = False,
+        screen_id: Annotated[str, Field(description="新画面的 ID。建档文件拿它当文件名,所以只用英文小写、数字和下划线(如 currency_war_lobby)。不能为空,也不能和已有画面的 ID 相同")],
+        screen_name: Annotated[str, Field(description="新画面的画面名,之后别的工具找这个画面都用它(如 货币战争-大厅)。不能为空,也不能和已有画面的画面名相同;别的工具要一字不差地填它,所以首尾不要带空格")],
+        app_id: Annotated[str, Field(description="这个画面属于哪个应用,填应用的 ID。不传或传空字符串:任何时候都拿这个画面来认画面。填了:平时和所属的应用运行时都拿它来认;只有别的应用在运行、并且那个应用自己也带着填了所属应用的画面时,不拿它来认")] = '',
+        pc_alt: Annotated[bool, Field(description="在这个画面上点击,要不要先按住 Alt 键解锁鼠标光标。不传或传 false:不用按。传 true:要先按住 Alt,analyze_screen 认出这个画面后返回的 pc_alt 就是 true,调 click_game 时要把 pc_alt 也传 true。这是整个画面共用的一个设置,不按区域区分")] = False,
     ) -> ScreenCreateOut:
         """创建一个新画面。操作类(会改画面建档。画面建档是记着每个画面有哪些区域、各怎么识别的配置)。这个工具给这个新画面新建一份建档文件,画面里还没有任何区域;写完后本服务立即重新加载。它不动鼠标键盘,不操作游戏。不需要游戏在线。
 
@@ -438,7 +448,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="读取画面档全集"))
     def get_screen_detail(
-        screen_name: Annotated[str, Field(description="画面名,与 screen_info 的 screen_name 完全一致(如 邮件)")],
+        screen_name: Annotated[str, Field(description="要查的画面的名字,和 list_screen_names 列出的画面名一字不差(如 邮件)")],
     ) -> str:
         """按画面名读取一个画面的建档全集:这个画面的全部区域(有跳转清单的区域连清单一起列),和从这个画面出发能走到哪些画面。观察类(只读:只看本服务内存里已经加载的画面建档,不读游戏画面,不动鼠标键盘,不操作游戏,不改任何文件;不需要游戏在线)。
 
@@ -448,9 +458,9 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
         Returns:
             一段 markdown 文字,内容是一个画面的建档。第一行是标题。后面几行(下面叫画面信息)是整个画面的信息,和读下面区域行要用的说明。最后每个区域一行。标题行行首是一个井号「#」。画面信息和区域行,每行行首都是一个减号「-」。这两个是 markdown 的排版符号,不属于内容。画面名找不到时不返回文字,直接报错。报错文字里带着可用画面名的示例。
-            标题行: 第一行。「画面档:」后面是画面名,「·」后面是区域个数,和区域行的行数一样。区域个数是 0 时没有区域行,只有一行「(尚无 area)」,表示这个画面建档里还没有任何区域。
+            标题行: 第一行。「画面档:」后面是画面名,「·」后面是区域个数,和区域行的行数一样。区域个数是 0 时没有区域行,只有一行「(这个画面还没有任何区域)」,表示这个画面建档里还没有任何区域。
             pc_alt: 画面信息里坐标那一行的末尾写了「本画面 pc_alt=true」才有它。写了,表示在这个画面上点击要先按住 Alt 键解锁鼠标光标,调 click_game 时 pc_alt 传 true。没写,表示不用按,pc_alt 传 false。它是整个画面共用的一个设置,不按区域区分。analyze_screen 认出这个画面后返回的 pc_alt 就是它。
-            可直达画面: 画面信息里写着「可直达画面」的那一行,有能走到的画面才有。括号里是个数,冒号后面是从这个画面出发能走到的其他画面的画面名,拿去当 goto_screen 的目标就可以。能走到,指沿着各个区域的跳转清单一路点过去能到,包括要点好几次才到的,不只是一次点击就到的。名字按字符先后排,不表示远近。没有这一行,表示从这个画面走不到任何别的画面。
+            能走到的画面: 画面信息里以「能走到的画面」开头的那一行,有能走到的画面才有。括号里写明共几个,括号后面是从这个画面出发能走到的其他画面的画面名,拿去当 goto_screen 的目标就可以。能走到,指沿着各个区域的跳转清单一路点过去能到,包括要点好几次才到的,不只是一次点击就到的。名字按字符先后排,不表示远近。没有这一行,表示从这个画面走不到任何别的画面。
             区域行: 每个区域一行,顺序和建档里的顺序一样,没有别的含义。每行有:
                 区域名: 冒号前面的部分,不含行首的「- 」。同一个画面里不会重名。别的画面可以有同名的区域,所以要说清是哪个区域的,得画面名和区域名一起给。
                 id_mark: 区域名后面带「id_mark」的,这个区域是标志区域。判断现在是不是这个画面,看的就是标志区域:标志区域全部在画面上找到,这个画面才算被认出。不带「id_mark」的区域不参与判断。带「id_mark」、识别方式却写着「纯定位」的,判断画面时不看它。所以整个画面没有一行带「id_mark」、或者带的都写着「纯定位」时,analyze_screen 认不出这个画面。
@@ -459,7 +469,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
                 阈值: 图标模板后面括号里写「阈值」的那个数。图标模板的图片和位置框里那一块画面像的程度不低于它,这个区域才算找到。越大越严。只有它不是 0.7 时才写,没写就是 0.7。
                 位置框: 「区域[左,上,右,下]」写的是建档时给这个区域划定的位置框,坐标在统一的 1920×1080 坐标系里。它是查找的范围,不是识别时实际找到的位置。实际找到的位置看 analyze_screen 返回的 pc_rect。
                 中心: 「中心(x,y)」写的是位置框的正中点,坐标在统一的 1920×1080 坐标系里。一条龙和 goto_screen 点文字区域、图标区域时,点的是实际找到的文字或图标的中心,不一定是位置框的正中。只有点纯定位区域时才点位置框的正中。
-                点击后: 行末写了「点击后→」的,后面是这个区域的跳转清单(goto_list),用「、」隔开,每一项是一个画面名。它表示点了这个区域之后,可能会来到这些画面。没写,表示这个区域没有登记跳转,goto_screen 找路时不会用到它。清单里可以出现本画面自己的画面名,这种在「可直达画面」里不列。
+                点击后: 行末写了「点击后→」的,后面是这个区域的跳转清单(goto_list),用「、」隔开,每一项是一个画面名。它表示点了这个区域之后,可能会来到这些画面。没写,表示这个区域没有登记跳转,goto_screen 找路时不会用到它。清单里可以出现本画面自己的画面名,这种在「能走到的画面」里不列。
             返回文字的各项对应 upsert_screen_area 的这些参数:区域名是 area_name,带不带「id_mark」是 id_mark,位置框是 pc_rect,期望文字是 text,相似度是 lcs_percent,子目录和模板名字是 template_sub_dir 和 template_id,阈值是 template_match_threshold,点击后面的清单是 goto_list。
             下面这些建档里的设置,返回文字里没有。没看到不等于没设置:
                 颜色范围: 文字区域可以设颜色范围,设了的话识别文字前先按它筛一遍,只有颜色落在范围内的部分参与识别。两个文字区域除了区域名、其他设置都相同,只是一个设了颜色范围、一个没设时,返回的两行只有区域名不同,看不出哪个设了。照着返回文字调 upsert_screen_area 改这类区域时,不传 color_range,原来的颜色范围会被清掉。
@@ -471,8 +481,8 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(title="按路由导航画面"))  # 操作类:实际点击游戏
     def goto_screen(
-        target_screen_name: Annotated[str, Field(description="目标画面名,与 screen_info 的 screen_name 完全一致(如 邮件)")],
-        max_steps: Annotated[int, Field(description="最多点击次数,防路由成环", ge=1, le=30)] = 10,
+        target_screen_name: Annotated[str, Field(description="要去的画面的名字,和 list_screen_names 列出的画面名一字不差(如 邮件)")],
+        max_steps: Annotated[int, Field(description="这次调用最多点几次,点满这个次数还没到目标画面就停下;不传是 10,可以填 1 到 30。用来防止在几个画面之间来回打转时一直点下去", ge=1, le=30)] = 10,
     ) -> GotoScreenOut:
         """沿画面建档里登记的跳转边(跳转边是一条记录,写着在哪个画面点哪个区域会到哪个画面)自动导航到目标画面。操作类(会控制游戏:每一步先截一张图认出当前画面,再点这个画面上的一个区域,一次调用最多点 max_steps 次;点击前不把游戏窗口切到最前面)。需游戏窗口就绪。
 
@@ -506,19 +516,18 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
     @mcp.tool(annotations=ToolAnnotations(title="点击游戏坐标"))  # 操作类:操作游戏点击(非破坏)
     def click_game(
         x: float, y: float,
-        press_time: Annotated[float, Field(description="按住时长(秒);默认 0.1(游戏识别下限,0=极短按可能无效)")] = 0.1,
-        pc_alt: Annotated[bool, Field(description="点击前是否按住 Alt 解锁光标;锁光标画面必需(看 analyze_screen 返回的 pc_alt),其余 False")] = False,
+        press_time: Annotated[float, Field(description="鼠标左键按住多久再松开,单位是秒;不传是 0.1,这是游戏能识别的下限。传 0 是极短的点按,游戏可能不认")] = 0.1,
+        pc_alt: Annotated[bool, Field(description="不传或传 false:不按 Alt,直接点;传 true:先按住 Alt 键解锁鼠标光标再点。画面锁着鼠标光标时(大世界这类画面)必须传 true,不然点击会落空;要不要传看 analyze_screen 认出这个画面后返回的 pc_alt")] = False,
     ) -> bool:
         """点击游戏窗口内的指定坐标(坐标取画面建档里要点的那个区域的位置框 pc_rect 的中心)。操作类(会控制游戏:先把游戏窗口切到最前面,再把鼠标光标移到这个坐标,按下并松开鼠标左键)。需游戏窗口就绪。
 
-        鼠标点击用本 tool;键盘按键用 key_tap;拖拽用 drag。坐标经控制器缩放到
-        真实屏幕。大世界等锁光标画面点击会落空,需传 pc_alt=True 解锁光标(画面是否锁
-        光标看 analyze_screen 返回的 pc_alt)。
+        鼠标点击用本工具;键盘按键用 key_tap;拖拽用 drag。
         运行被停止后、真正退出之前,它自己还要做的点击、按键会被拦下;本工具是手动
         操作,不被拦,照常点击。
 
-        ⚠️ 底层无内置等待:点 UI 常触发画面切换(菜单/弹窗/进画面),连续操作或
-        截图前建议 sleep ~1s 等动画(否则截过渡帧)。
+        本工具不等待:点了界面上的东西(菜单、弹窗、进入某个画面)以后,游戏常常要播
+        一段动画才换完画面。连续操作或者截图之前,自己先等大约 1 秒,不然截到的是
+        切换到一半的画面。
 
         Returns:
             为 true 时点击已经发出:鼠标已经在这个坐标按下并松开过。它不表示游戏响应了这次点击,游戏里有没有反应要自己看画面。为 false 时没有点击,这不是报错:传的坐标不在统一的 1920×1080 坐标系的范围里,或者这次读不到游戏窗口的位置和大小。
@@ -533,17 +542,18 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(title="键盘按键"))  # 操作类:键盘输入(非破坏)
     def key_tap(
-        key: Annotated[str, Field(description="框架键名:w/a/s/d 移动、f 交互、esc、space 等(沿用框架 btn_controller 约定)")],
-        press_time: Annotated[float, Field(description="按住时长(秒);0=短按 tap,>0=长按(如移动长按 1-2s)")] = 0.0,
+        key: Annotated[str, Field(description="按键名。单个字符的键直接写这个字符,如 w、a、s、d 是移动,f 是交互;其余的写键的名字,写法同 pynput 库的键盘按键名,如 esc、space、enter、方向键 up、down、left、right、功能键 f1 到 f20;小键盘数字键写 numpad_0 到 numpad_9")],
+        press_time: Annotated[float, Field(description="不传或传 0:短按,按下就松开;传大于 0 的数:按住这么多秒再松开,比如要移动时长按 1 到 2 秒")] = 0.0,
     ) -> str:
         """向游戏发送键盘按键(短按/长按)。操作类(会控制游戏:先把游戏窗口切到最前面,再按下并松开传进来的那个键;press_time 大于 0 时按住那么久再松开)。需游戏窗口就绪。
 
-        键盘按键用本 tool;鼠标点击用 click_game;拖拽用 drag。
+        键盘按键用本工具;鼠标点击用 click_game;拖拽用 drag。
         运行被停止后、真正退出之前,它自己还要做的点击、按键会被拦下;本工具是手动
         操作,不被拦,照常按键。
 
-        ⚠️ 底层无内置等待:移动 wasd ~1s 等角色到位、交互 f ~1-2s 进场景/对话、
-        esc ~0.5s 开关菜单,连续操作前按需 sleep。
+        本工具不等待:按了移动键(w、a、s、d)以后,要等大约 1 秒角色才到位;按了交互键
+        (f)以后,要等大约 1 到 2 秒才进入场景或对话;按了 esc 以后,要等大约 0.5 秒
+        菜单才打开或关上。连续操作之前,照这些时间自己等。
 
         Returns:
             一句确认文字,短按时是「已按下」加键名,长按时是「已长按」加键名和按住的秒数。它只说明按键已经发出,不表示游戏收到了、游戏里有了反应;游戏里实际怎么了要自己看画面。
@@ -557,16 +567,17 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
     @mcp.tool(annotations=ToolAnnotations(title="鼠标拖拽"))  # 操作类:鼠标拖拽(非破坏)
     def drag(
         x1: float, y1: float, x2: float, y2: float,
-        duration: Annotated[float, Field(description="拖拽耗时(秒),默认 1.0")] = 1.0,
+        duration: Annotated[float, Field(description="从按下到松开一共拖多久,单位是秒;不传是 1.0")] = 1.0,
     ) -> str:
         """鼠标按住拖拽:从起点 (x1,y1) 拖到终点 (x2,y2)。操作类(会控制游戏:先把游戏窗口切到最前面,再把鼠标光标移到起点,按下鼠标左键,按住拖到终点后松开)。需游戏窗口就绪。
 
-        鼠标拖拽用本 tool;点击用 click_game;按键用 key_tap。列表滚动/翻页用
+        鼠标拖拽用本工具;点击用 click_game;按键用 key_tap。列表滚动/翻页用
         拖拽实现,手指移动方向决定滚动方向(触摸语义:手指上滑=列表向深处翻页)。
         运行被停止后、真正退出之前,它自己还要做的点击、按键会被拦下;本工具是手动
         操作,不被拦,照常拖拽。
 
-        ⚠️ 底层无内置等待:拖后画面变化(刮/滚),连续操作或截图前建议 sleep ~0.5s。
+        本工具不等待:拖完以后画面会变(刮开、滚动),接着操作或者截图之前,自己先等
+        大约 0.5 秒。
 
         Returns:
             一句确认文字,内容是「已拖拽」,后面跟着起点和终点,坐标的小数部分去掉后再写进去。这句话在拖动了和没拖动两种情况下完全一样,从返回值里分不出来:起点和终点都在统一的 1920×1080 坐标系的范围里时,拖动做完才返回;起点或者终点只要有一个超出这个范围,或者这次读不到游戏窗口的位置和大小,这次不会拖动,照样返回这句话。没拖动的情况只记在本服务的运行日志(.log/mcp_server.log)里。所以看到这句话不等于拖过了,拖没拖、拖完画面变成什么样,要看拖动之后的画面。
@@ -580,7 +591,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
     @mcp.tool(annotations=ToolAnnotations(title="输入文本"))  # 操作类:文本输入(非破坏)
     def input_text(
         text: Annotated[str, Field(description="要输入的文本(账号/密码/兑换码等)")],
-        use_clipboard: Annotated[bool | None, Field(description="None=跟随 game_config.type_input_way;True=强制剪贴板;False=强制逐键")] = None,
+        use_clipboard: Annotated[bool | None, Field(description="用哪种方式输入。不传或传 null:用配置里设的输入方式;传 true:把文本放进系统剪贴板再粘贴进去,中文和特殊字符都能输;传 false:模拟一个键一个键地把文本打进去")] = None,
     ) -> InputTextOut:
         """向当前焦点输入框输入文本。操作类(会控制游戏:先把游戏窗口切到最前面,再向游戏打字或者粘贴;用粘贴方式时,系统剪贴板里原来的内容会没掉,它先被换成这段文本,粘贴完又被清空)。需游戏窗口就绪。
 

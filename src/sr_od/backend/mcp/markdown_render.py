@@ -77,31 +77,35 @@ def render_screen_detail(result: dict) -> str:
     lines: list[str] = [
         f"# 画面档:{screen_name} · {result.get('area_count')} 个区域",
         '',
-        f'- 「{screen_name}」是画面名(screen_name):goto_screen 的跳转目标，'
-        'get_screen_detail / upsert_screen_area 的定位入参都用它',
+        f'- 「{screen_name}」是画面名:调用工具要填画面名时都填它，'
+        'goto_screen 拿它当目标画面，'
+        'get_screen_detail、upsert_screen_area、delete_screen_area、delete_screen 拿它找画面',
     ]
 
-    coord_line = ('- 坐标为 1080p 口径:区域[左,上,右,下] = upsert_screen_area 的 pc_rect，'
-                  '中心(x,y) 可直接喂 click_game')
+    coord_line = ('- 坐标都在统一的 1920×1080 坐标系里:「区域[左,上,右,下]」是建档时给区域划定的位置框，'
+                  '对应 upsert_screen_area 的 pc_rect；'
+                  '「中心(x,y)」是位置框的正中点，可以直接当 click_game 的 x、y')
     if result.get('pc_alt'):
-        coord_line += '；本画面 pc_alt=true，点击前需按住 Alt → click_game 带 pc_alt=True'
+        coord_line += '；本画面 pc_alt=true，在这个画面上点击要先按住 Alt 键，调 click_game 时 pc_alt 传 true'
     lines.append(coord_line)
 
     lines.append(
-        '- 识别方式是 analyze_screen 命中该区域的依据；id_mark 行是画面身份判定锚'
-        '(analyze_screen 精准命中 is_precise 靠它)；「纯定位」= 无识别特征，直接点中心')
+        '- 识别方式写的是 analyze_screen 怎么认这个区域；带 id_mark 的行是标志区域，'
+        '标志区域全部在画面上找到，这个画面才算被认出(analyze_screen 返回的 is_precise 为 true 靠它)；'
+        '「纯定位」是这个区域既没有期望文字也没有图标模板，analyze_screen 不认它，一条龙直接点它的中心')
     lines.append(
-        f'- 说明:阈值只在非缺省时标注(OCR 相似度缺省 {_DEFAULT_LCS_PERCENT}'
-        f'/模板阈值缺省 {_DEFAULT_TEMPLATE_THRESHOLD})')
+        f'- 相似度和阈值只在不是默认值时才写出来:文字区域的相似度默认 {_DEFAULT_LCS_PERCENT}，'
+        f'图标区域的阈值默认 {_DEFAULT_TEMPLATE_THRESHOLD}，没写就是默认值')
     if neighbors:
         lines.append(
-            f'- 可直达画面 —— 名字都是画面名，可直接作为 goto_screen 的目标'
-            f'({len(neighbors)}):{"、".join(neighbors)}')
+            f'- 能走到的画面(从这个画面沿着各区域的跳转清单一路点过去能到的画面，'
+            f'可以要点好几次才到；共 {len(neighbors)} 个，名字都是画面名，可以当 goto_screen 的目标):'
+            f'{"、".join(neighbors)}')
     lines.append('')
 
     areas: list[dict] = result.get('areas') or []
     if not areas:
-        lines.append('(尚无 area)')
+        lines.append('(这个画面还没有任何区域)')
         return '\n'.join(lines)
     for area in areas:
         lines.append('- ' + _render_area_line(area))

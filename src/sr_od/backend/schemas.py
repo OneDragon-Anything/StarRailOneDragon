@@ -11,8 +11,8 @@ class OcrText:
     """OCR 识别的单条文本。
 
     Attributes:
-        text: 识别出的文本内容。
-        pc_rect: 文本框 ``[x1, y1, x2, y2]``(1080p 游戏空间,与建档 pc_rect 同形)。
+        text: 识别出的一条文字。
+        pc_rect: 这条文字的位置框,在统一的 1920×1080 坐标系里;传图识别时是这张图自己的像素坐标。
     """
 
     text: str
@@ -32,28 +32,12 @@ class StateSync:
     不可用(``written`` 为假):这一帧一步都没写,原因见 ``reason``。
 
     Attributes:
-        written: 状态容器里的观察数据现在能不能当作这一帧的结果来用：这一帧的观察写进去了就是 true。
-            有未知格（有东西但认不出）也是 true，那些格子记成未知，见 unknown_slots。written 为 false 时
-            不要照这一帧的状态做动作。
-        reason: ``written`` 为假的原因,为真时是 ``None``。都由画面观察器产出。通用的两句
-            (文案的常量住在 ``cw_screen_observer``):
-            「没有对局上下文，先调 CwMatchContextBegin」(没有对局容器,或容器里没有会话;
-            下一步是调一次开局原语)/「传的是历史图，只读不写对局状态」(调用方传的是图片
-            路径,读数照样在 ``extras`` 里,状态一个字不写)。另有个别画面自己的
-            几句,写在该画面观察器模块的顶部;这几种情况都是这一帧状态一步没写,读数照样在
-            ``extras`` 里:简报「首领名字对不上名单，本帧的状态不可用」(读到了首领名,其中有的
-            对不上名单;名单里缺这个名字,再读也没用,按 ``extras`` 里的原名自己判断);投资环境
-            「没读到环境卡的名字，本帧的状态不可用」(多半是画面还没稳住或有浮层挡着,再读一次屏)
-            /「环境卡的名字对不上名单，本帧的状态不可用」(同简报,按 ``extras`` 里的原名自己判断)。
-            投资环境这两句下连刷新次数也不写;投资策略「没读到策略卡的名字，本帧的状态不可用」
-            (同投资环境第一句,再读一次屏)/「策略卡的名字对不上名单，本帧的状态不可用」
-            (同投资环境第二句,按 ``extras`` 里的原名自己判断);结算「结算画面上什么都没读到，
-            本帧的状态不可用」(多半是画面还没稳住,再读一次屏;读到其中几样时照写,不报这一句);
-            位面详情两句「位面详情这一帧没有读到对局状态里还没有的词缀或首领名字，
-            没有东西要写」(词缀和首领名对局状态里已经有了,或者这一帧没读到新的)/「位面详情这一帧读到了首领名，
-            但没把握它属于第几个位面…首领名没有写进对局状态」(读数照样给,首领名看 ``extras`` 的 boss_name)。
-            不设「读数不完整」这一种:某个域没读到时照 bot 的规矩保旧值不写,整帧照写。
-        unknown_slots: (说明文字同 :class:`StateSyncOut` 的同名字段,是给 agent 的提示;只做提示,不配自动恢复)。
+        written: 这一帧读到的观察有没有写进对局状态;有未知格(有东西但认不出)时也是 true。
+        reason: ``written`` 为假的原因,为真时是 ``None``。通用的两句常量住在 ``cw_screen_observer``,
+            个别画面自己的几句写在该画面观察器模块的顶部。不设「读数不完整」这一种:某个域没读到时
+            照 bot 的规矩保旧值不写,整帧照写。
+        unknown_slots: 这一帧写进状态的有东西但认不出的格子,以及哪几排这一帧没写。格子号从 1 数:
+            备战席 1 到 9、前排 1 到 4、后排 1 到当帧格数;没有格子可判的画面为 ``None``。
     """
 
     written: bool
@@ -66,22 +50,14 @@ class AnalyzeScreenResult:
     """画面识别结果,外加这一次写对局状态的结果(失败经异常通道上报,不占返回结构)。
 
     Attributes:
-        ocr_texts: 全图原始 OCR 文本列表(include_ocr=False 时为空;读屏幕零散文字时显式开启)。
-        screens: 画面匹配结果(精准命中=[1 个 is_precise=True];否则 top_n 个
-            is_precise=False 候选)。决策优先看 screens。
-        screenshot_path: 本次 analyze 新存的截图绝对路径;实时+save_image=True 时有值,
-            其余 None。**有值 ⟺ 这次实时模式新存了张图**(离线模式不存)。
-        extras: 精准命中画面登记的结构化读数(画面特定结构,如备战画面的前后台 / 备战席
-            角色 + 金币 / 阶段):该画面登记了画面观察器的,取观察器交回的那份;没有的,取
-            额外识别器(recognizer)返回的;都没有时 None。识别器异常不中断 analyze
-            (extras=None,详见日志);观察器交回的读数转不成 JSON 时同样只丢这一份。
-            离线模式(screenshot 传入)同样跑。详见 ``docs/develop/sr_od/backend/screen-recognizers.md``。
-        extras_doc: 与 ``extras`` 平级的字段说明(数据归数据、说明归说明,不塞进 extras):
-            精准命中且观察器 / 识别器声明了 ``extras_doc`` 时,原样回填该声明(字段名 → 一行语义,
-            含取值格式 / 读不到时的值 / 可靠性注意);否则 None。调用方拿到 extras 的同时
-            就拿到字段语义,零跳查;读数异常时仍返回(extras=None 时可对照排障)。
-        pc_alt: 精准命中画面建档的锁光标标记;模糊候选/无命中恒 False。
-        state_sync: 这一次写对局状态的结果;这一次不适用时 None(什么算不适用见
+        ocr_texts: 整张画面上识别到的文字;没开 include_ocr 时为空。
+        screens: 画面匹配结果;精准命中时只有 1 项,否则是若干候选。
+        screenshot_path: 这次识别用的截图存到硬盘上的路径;没有存盘时为 None。
+        extras: 认出的画面上额外读出来的内容;没有读数为 None
+            (机制见 ``docs/develop/sr_od/backend/screen-recognizers.md``)。
+        extras_doc: ``extras`` 各个键的说明;没有为 None。
+        pc_alt: 认出的画面上点击要不要先按住 Alt 键解锁鼠标光标;没认出画面时恒为 False。
+        state_sync: 这一次读屏写对局状态的结果;不适用时为 None(什么算不适用见
             :class:`StateSync`)。
     """
 
@@ -94,39 +70,39 @@ class AnalyzeScreenResult:
     state_sync: StateSync | None = None
 
 
-# —— analyze_screen 的 MCP 输出模型(字段描述经 outputSchema 随工具列表对模型可见;
-#    字段名与框架 dataclass 同构,转换用 from_backend 一步完成)——
+# —— analyze_screen 的 MCP 输出模型(字段名与框架 dataclass 同构,转换用 from_backend 一步完成;
+#    字段说明只写一句「是什么」,给 agent 看的含义写在 analyze_screen 工具说明的 Returns 段)——
 
 
 class OcrTextOut(BaseModel):
     """散落 OCR 文字(未确认的裸文字,不带建档语义)。"""
 
-    text: str = Field(description='识别出的文字内容')
-    pc_rect: list[int] = Field(description='文字框 [x1,y1,x2,y2]，1080p 游戏空间')
+    text: str = Field(description='识别出的一条文字')
+    pc_rect: list[int] = Field(
+        description='这条文字的位置框,在统一的 1920×1080 坐标系里;传图识别时是这张图自己的像素坐标')
 
 
 class AreaMatchOut(BaseModel):
     """单个区域的命中详情(实测结果)。"""
 
-    area_name: str = Field(description='区域名，确认过的游戏语义，见名知义')
+    area_name: str = Field(description='区域名')
     pc_rect: list[int] = Field(
-        description='本次实测命中框 [x1,y1,x2,y2]，1080p 游戏空间'
-                    '（唯一例外：离线传入非 1080p 图片时是该图像素空间）')
+        description='这一次实际命中的位置框,在统一的 1920×1080 坐标系里;'
+                    '传图识别时是这张图自己的像素坐标')
     matched_text: str | None = Field(
-        default=None, description='实际识别到的文字；模板区（图标匹配）为 null')
+        default=None, description='文字区域是这一次实际识别出的文字;图标区域为 null')
     match_target: str = Field(
-        default='', description='该区登记的原始匹配目标（期望文本或模板 id）')
+        default='', description='建档时这个区域要匹配的目标:文字区域是期望文字,图标区域是模板 id')
 
 
 class ScreenMatchOut(BaseModel):
     """单个画面的匹配结果。"""
 
-    screen_name: str = Field(
-        description='画面名，可作为 goto_screen / get_screen_detail / upsert_screen_area 的定位入参')
+    screen_name: str = Field(description='画面名')
     is_precise: bool = Field(
-        description='画面身份是否已确认；False 表示仅候选，画面未确认，应读图确认所在画面')
+        description='这一项是不是精准命中,也就是画面已经确认')
     areas: list[AreaMatchOut] = Field(
-        default_factory=list, description='本次命中的区域详情')
+        default_factory=list, description='这一帧在这个画面上命中的区域')
 
 
 class StateSyncOut(BaseModel):
@@ -138,54 +114,14 @@ class StateSyncOut(BaseModel):
     """
 
     written: bool = Field(
-        description='状态容器里的观察数据现在能不能当作这一帧的结果来用：'
-                    '这一帧的观察写进去了就是 true。'
-                    '有未知格（有东西但认不出）也是 true，那些格子记成未知，见 unknown_slots。'
-                    'written 为 false 时不要照这一帧的状态做动作')
+        description='这一帧读到的内容有没有记进对局状态,记进去了就是 true;有认不出的格子时也是 true')
     reason: str | None = Field(
         default=None,
-        description='written 为 false 的原因；written 为 true 时是 null。'
-                    '通用的有两种：'
-                    '「没有对局上下文，先调 CwMatchContextBegin」'
-                    '（没有对局容器，或容器里没有会话；下一步是调一次 CwMatchContextBegin，'
-                    '调完先读一次屏）/ '
-                    '「传的是历史图，只读不写对局状态」（screenshot 传的是图片路径；'
-                    '读数照样在 extras 里，状态一个字不写）。'
-                    '个别画面另有自己的几句（这几种情况这一帧状态都没写，读数照样在 extras 里）：'
-                    '简报画面读到首领名、其中有的对不上名单时是'
-                    '「首领名字对不上名单，本帧的状态不可用」'
-                    '（名单里缺这个名字，再读也没用；按 extras 里的原名自己判断）；'
-                    '投资环境画面没读到环境卡的名字时是'
-                    '「没读到环境卡的名字，本帧的状态不可用」'
-                    '（多半是画面还没稳住或有浮层挡着，再读一次屏），读到的名字对不上名单时是'
-                    '「环境卡的名字对不上名单，本帧的状态不可用」（同简报；这时刷新次数也没写）；'
-                    '投资策略画面没读到策略卡的名字时是'
-                    '「没读到策略卡的名字，本帧的状态不可用」（同投资环境第一句，再读一次屏），'
-                    '读到的名字对不上名单时是'
-                    '「策略卡的名字对不上名单，本帧的状态不可用」（同投资环境第二句；'
-                    '投资策略这两句下刷新次数也都没写）；结算画面上什么都没读到时是'
-                    '「结算画面上什么都没读到，本帧的状态不可用」（多半是画面还没稳住，再读一次屏；'
-                    '读到其中几样时照写，不报这一句）；位面详情画面这一帧没有读到'
-                    '对局状态里还没有的词缀或首领名字时是'
-                    '「位面详情这一帧没有读到对局状态里还没有的词缀或首领名字，没有东西要写」，'
-                    '读到了首领名但没把握它属于第几个位面时是'
-                    '「位面详情这一帧读到了首领名，但没把握它属于第几个位面…」（首领名看 extras 的 '
-                    'boss_name）')
+        description='written 为 false 的原因;written 为 true 时是 null')
     unknown_slots: dict[str, list[int] | None] | None = Field(
         default=None,
-        description='这一帧写进状态的有东西但认不出的格子。只有备战家族的画面给，三个键恒在：bench、front、back。'
-                    '值是格子号列表（备战席 1 到 9，前排 1 到 4，后排 1 到当帧格数），没有未知格是空列表。'
-                    '这一帧那个域没写进状态的是 null：被浮层盖住或画面不干净、读成了全空、开商店时的前后排、'
-                    '后排格数没认出来时的后排、合成特效播放中、头像模板没加载；'
-                    'written 为 false 时三个都是 null，这时哪几格认不出看读数里的 kind。'
-                    '列表里的格子在状态里记成未知：算占着位置，不算角色。'
-                    '不要对这些格子做卖、拖、穿装备、用工具、开件（开武装箱、开秘密典籍、开书册卡）、'
-                    '选主角光环这些动作（会被拒绝，报错里写着「是未知格」）。'
-                    '被拒绝后隔十几秒再读一次屏（刚被拒的十秒内重读不会再复核，还是报未知）；'
-                    '认出来了照常操作，不用带参数；一直认不出，就照剩下的角色继续打，并告诉用户哪几格认不出。'
-                    '自己看过画面、确定那一格是什么的，可以在动作参数里带 force_unknown: true 强制执行：动作照常做；'
-                    '卖出收入这类要知道角色是谁才记得上的账不记，以之后一次读屏为准。'
-                    '键是 null 的那一排，状态里留的是上一次写进去的值')
+        description='这一帧有东西但认不出的格子,以及哪几排这一帧没记进对局状态;格子号从 1 数,'
+                    '备战席 1 到 9、前排 1 到 4、后排 1 到这一帧的格数;没有格子可判的画面为 null')
 
 
 class AnalyzeScreenOut(BaseModel):
@@ -194,24 +130,21 @@ class AnalyzeScreenOut(BaseModel):
 
     screens: list[ScreenMatchOut] = Field(
         default_factory=list,
-        description='画面匹配结果；精准命中时为 1 个 is_precise=True，否则为若干候选')
+        description='画面匹配结果;精准命中时只有 1 项,否则是若干候选')
     ocr_texts: list[OcrTextOut] = Field(
-        default_factory=list, description='未确认的裸文字（include_ocr=True 才返回，默认空）')
+        default_factory=list, description='画面上识别到的文字;没开 include_ocr 时为空')
     screenshot_path: str | None = Field(
-        default=None, description='本次识别落盘的截图路径（save_image=True 时有值），供读图复用')
+        default=None, description='这次识别用的截图存到硬盘上的路径;没有存盘时为 null')
     extras: dict | None = Field(
-        default=None, description='精准命中画面登记的结构化数据（未登记为 null）')
+        default=None, description='认出的画面上额外读出来的内容;没有读数为 null')
     extras_doc: dict[str, str] | None = Field(
-        default=None, description='extras 各字段的语义说明，与 extras 平级对照读（未登记为 null）')
+        default=None, description='extras 各个键的说明;没有为 null')
     pc_alt: bool = Field(
         default=False,
-        description='本画面 PC 端点击需按住 Alt 解锁光标：click_game 须带 pc_alt=True，'
-                    '否则点击落空。仅精准命中（screens 含 is_precise=True）时有意义；'
-                    '自由光标画面为 False，Alt+点击无害')
+        description='认出的画面上点击要不要先按住 Alt 键解锁鼠标光标;没认出画面时恒为 false')
     state_sync: StateSyncOut | None = Field(
         default=None,
-        description='这一次写对局状态的结果；这一次不适用时为 null'
-                    '（画面没有精准命中、或命中的画面没有登记画面观察器）')
+        description='这一次读屏写对局状态的结果;不适用时为 null')
 
     @classmethod
     def from_backend(cls, result: AnalyzeScreenResult) -> 'AnalyzeScreenOut':
@@ -229,17 +162,22 @@ class WindowStatusOut(BaseModel):
 
     win_title: str | None = Field(
         default=None,
-        description='controller 缓存的预期窗口标题(来自配置)，游戏未启动时也可能非 None；'
-                    '勿据本字段判断窗口是否存在')
+        description='找游戏窗口时用的窗口标题,不是从游戏窗口上读来的;游戏没开时照样有值')
     is_win_valid: bool = Field(
-        description='窗口句柄是否有效；判断游戏是否在跑/窗口是否存在看本字段')
-    is_win_active: bool = Field(description='窗口当前是否处于激活状态')
+        description='游戏窗口是否存在,也就是按标题找到了窗口,而且它还开着')
+    is_win_active: bool = Field(description='游戏窗口现在是不是最前面的窗口')
     is_win_scale: bool = Field(
-        description='窗口是否处于非标准尺寸(客户区 ≠ 1920×1080)；截图仍会归一到标准分辨率')
-    x: int | None = Field(default=None, description='窗口左上角横坐标；不可用时为 null')
-    y: int | None = Field(default=None, description='窗口左上角纵坐标；不可用时为 null')
-    width: int | None = Field(default=None, description='窗口客户区宽度；不可用时为 null')
-    height: int | None = Field(default=None, description='窗口客户区高度；不可用时为 null')
+        description='游戏窗口里显示画面的那一块是不是标准大小 1920×1080')
+    x: int | None = Field(
+        default=None,
+        description='游戏窗口里显示画面的那一块的左上角在电脑屏幕上的横坐标;读不到时为 null')
+    y: int | None = Field(
+        default=None,
+        description='游戏窗口里显示画面的那一块的左上角在电脑屏幕上的纵坐标;读不到时为 null')
+    width: int | None = Field(
+        default=None, description='游戏窗口里显示画面的那一块的宽度;读不到时为 null')
+    height: int | None = Field(
+        default=None, description='游戏窗口里显示画面的那一块的高度;读不到时为 null')
 
     @classmethod
     def from_backend(cls, result: 'WindowStatus') -> 'WindowStatusOut':
@@ -251,31 +189,29 @@ class RunStatusOut(BaseModel):
     """运行状态查询结果(MCP/HTTP 共享,传输无关)。"""
 
     state: str = Field(
-        description='idle(无运行)/running(运行中,含 stop 后退出中的间隙)/'
-                    'success/failed/stopped(终态,固化)')
+        description='运行状态:idle、running、success、failed、stopped 之一')
     source: str | None = Field(
-        default=None, description='触发方 "mcp"/"http"；终态后保留,反映最近一次来源')
+        default=None, description='这次运行当初的启动入口,mcp 或 http')
     app: str | None = Field(
-        default=None, description='operation 类名；终态后保留(上次跑的什么)')
+        default=None,
+        description='这次运行的应用或 operation 的显示名,取不到显示名时是应用 ID 或类名')
     started_at: str | None = Field(
-        default=None, description='ISO 时间戳,可作 tail 日志锚点；不可用时为 null')
+        default=None, description='运行被受理的时刻,本机本地时间,不带时区')
     duration_seconds: float | None = Field(
-        default=None, description='截至查询时的耗时(秒)；不可用时为 null')
+        default=None,
+        description='运行持续了多少秒:运行中是到这次查询为止,结束后是整个运行的总时长')
     current_op: str | None = Field(
-        default=None, description='运行中当前实际执行(最深层)的 operation 类名;'
-                    '单 op 运行时与 app 相同；终态为 null')
+        default=None, description='运行中此刻真正在执行的那一层 operation 的类名')
     current_node: str | None = Field(
-        default=None, description='运行中当前节点名(与 current_op 同层)；终态为 null')
+        default=None, description='运行中 current_op 那一层 operation 此刻正在执行的节点名')
     retry_count: int | None = Field(
-        default=None, description='运行中当前节点重试次数(与 current_op 同层)；终态为 null')
+        default=None, description='运行中当前节点到此刻重试了几次')
     current_screen: str | None = Field(
-        default=None, description='运行中截图识别的当前画面名;识别不到(过渡帧/未建档)、'
-                    '窗口未就绪或未请求识别(include_screen=False)时为 null')
+        default=None, description='运行中识别出的当前画面名;没识别或认不出时为 null')
     last_status: str | None = Field(
-        default=None, description='仅终态有值:成功描述 / 失败原因 / '
-                    '已停止[来源](来源如 mcp:stop_run / hook:* / gui:*)；运行中为 null')
+        default=None, description='运行结束时给出的结果文字;运行中或没有给出文字时为 null')
     failed_node: str | None = Field(
-        default=None, description='仅 failed:失败停在哪一步(排障锚点)；否则为 null')
+        default=None, description='运行失败时停在哪一步;取不到步骤名时是结果文字')
 
     @classmethod
     def from_backend(cls, result: 'RunStatusResult') -> 'RunStatusOut':
@@ -297,8 +233,8 @@ class ApplicationInfoOut(BaseModel):
 class ScreenCreateOut(BaseModel):
     """新建画面结果(create_screen 返回)。"""
 
-    screen_id: str = Field(description='画面 ID(英文 snake_case,作 yml 文件名)')
-    screen_name: str = Field(description='画面名(中文,作 analyze_screen / goto_screen 的匹配键)')
+    screen_id: str = Field(description='新建画面的 ID,建档文件拿它当文件名')
+    screen_name: str = Field(description='新建画面的画面名')
 
     @classmethod
     def from_backend(cls, result: 'ScreenCreateResult') -> 'ScreenCreateOut':
@@ -309,9 +245,9 @@ class ScreenCreateOut(BaseModel):
 class ScreenDeleteOut(BaseModel):
     """删除画面结果(delete_screen 返回)。"""
 
-    screen_id: str = Field(description='被删除画面的 ID(英文 snake_case,yml 文件名)')
-    screen_name: str = Field(description='被删除画面的画面名(中文)')
-    removed_area_count: int = Field(description='随画面一并删除的 area 数')
+    screen_id: str = Field(description='被删画面的 ID,建档文件拿它当文件名')
+    screen_name: str = Field(description='被删画面的画面名')
+    removed_area_count: int = Field(description='随画面一起删掉的区域数')
 
     @classmethod
     def from_backend(cls, result: 'ScreenDeleteResult') -> 'ScreenDeleteOut':
@@ -322,11 +258,11 @@ class ScreenDeleteOut(BaseModel):
 class AreaMutationOut(BaseModel):
     """画面区域变更结果(upsert/delete_screen_area 返回)。"""
 
-    screen_name: str = Field(description='目标画面名')
-    area_name: str = Field(description='本次变更的 area 名(同画面内唯一,作匹配键)')
+    screen_name: str = Field(description='这次改的画面的画面名')
+    area_name: str = Field(description='这次新增、更新或删除的区域的名字')
     action: str = Field(
-        description="实际发生的动作:'inserted'(新增)/'updated'(整体更新,已存在时全字段覆盖)/'deleted'(删除)")
-    area_count: int = Field(description='变更后该画面的 area 总数')
+        description='这次实际做的动作:inserted 是新增,updated 是整体替换已有区域,deleted 是删除')
+    area_count: int = Field(description='改完以后这个画面里的区域总数')
 
     @classmethod
     def from_backend(cls, result: 'AreaMutationResult') -> 'AreaMutationOut':
@@ -337,16 +273,10 @@ class AreaMutationOut(BaseModel):
 class GotoScreenOut(BaseModel):
     """画面导航结果(goto_screen 返回;arrived=False 是带现场的正常结果,非错误)。"""
 
-    arrived: bool = Field(
-        description='是否已到达目标画面;False 为正常中断结果(非错误),据 reason 判断如何继续')
-    current_screen: str | None = Field(
-        description='最终确认所在的画面名(可直接作 goto_screen 目标或 analyze_screen 核对);'
-                    '画面无法识别(过渡帧/未建档)时为 null')
-    steps: list[str] = Field(
-        description='实际执行的跳转步骤,每步「画面 --区域--> 画面」;中断时含已完成部分')
-    reason: str | None = Field(
-        description="arrived=False 时的中断原因(无路径/area 未命中/点击失败/停机中断等,"
-                    "文案带下一步提示);arrived=True 时为 null")
+    arrived: bool = Field(description='有没有到达目标画面')
+    current_screen: str | None = Field(description='这次调用最后一次认出的画面名;认不出时为 null')
+    steps: list[str] = Field(description='实际点过的跳转步骤,每步是「画面 --区域--> 画面」')
+    reason: str | None = Field(description='中途停下的原因;到达时为 null')
 
     @classmethod
     def from_backend(cls, result: 'GotoScreenResult') -> 'GotoScreenOut':
@@ -374,10 +304,9 @@ class ApplicationListResultOut(BaseModel):
 class InstanceOut(BaseModel):
     """单个账号实例的信息(list_instances 的列表项 / switch_instance 的返回)。"""
 
-    idx: int = Field(
-        description='账号实例的下标：idx N 对应配置目录 config/0N；switch_instance 用它定位目标')
-    name: str = Field(description='实例名称(界面「账户管理」里显示的名字)')
-    active: bool = Field(description='是否为当前激活实例(配置文件里的启用标记)')
+    idx: int = Field(description='账号实例的下标,下标 N 对应配置目录 config/0N')
+    name: str = Field(description='账号的名字,就是界面上「多账户管理」里给这个账号填的文字')
+    active: bool = Field(description='这个账号实例是不是当前激活实例')
 
     @classmethod
     def from_backend(cls, result: 'InstanceInfo') -> 'InstanceOut':
@@ -388,9 +317,7 @@ class InstanceOut(BaseModel):
 class InstanceListOut(BaseModel):
     """账号实例列表(list_instances 返回)。"""
 
-    current_instance_idx: int = Field(
-        description='服务进程当前作用的账号实例下标(坐标系同 idx)；'
-                    '有运行在进行时它可能不等于标了启用的那个')
+    current_instance_idx: int = Field(description='本服务当前作用的账号实例的下标')
     instances: list[InstanceOut] = Field(
         default_factory=list, description='全部账号实例,按配置文件里的顺序')
 
@@ -403,19 +330,14 @@ class InstanceListOut(BaseModel):
 class ScreenNamesOut(BaseModel):
     """画面名清单(list_screen_names 返回)。"""
 
-    screen_names: list[str] = Field(
-        description='全部画面名(排序后)。screen_name 是画面建档的匹配键(中文，须完全一致)，'
-                    '作 goto_screen / get_screen_detail / upsert_screen_area 的定位入参')
+    screen_names: list[str] = Field(description='全部已建档画面的画面名,已排序')
 
 
 class InputTextOut(BaseModel):
     """文本输入结果(input_text 返回)。"""
 
-    method: str = Field(
-        description="实际输入方式:'clipboard'(剪贴板粘贴,支持中文/特殊字符)/"
-                    "'keyboard'(逐键);use_clipboard=None 时跟随 game_config.type_input_way")
-    masked_text: str = Field(
-        description='实际输入文本的脱敏回显(密码类已打码)')
+    method: str = Field(description='实际用的输入方式:clipboard 是剪贴板粘贴,keyboard 是逐键输入')
+    masked_text: str = Field(description='传入的文本打码后的回显')
 
     @classmethod
     def from_backend(cls, result: 'InputTextResult') -> 'InputTextOut':
@@ -428,17 +350,15 @@ class WindowStatus:
     """游戏窗口状态。
 
     Attributes:
-        win_title: controller 缓存的游戏窗口标题(预期标题,从配置来);游戏未启动时
-            仍可能为该预期常量、非 None。判窗口是否存在/游戏是否在跑请看 is_win_valid,
-            勿据 win_title 是否非空判断。
-        is_win_valid: 窗口句柄是否有效。
-        is_win_active: 窗口当前是否处于激活状态。
-        is_win_scale: 窗口是否处于非标准尺寸(客户区 ≠ 1920×1080;True=已缩放,
-            截图仍会被归一到标准分辨率)。
-        x: 窗口左上角横坐标；不可用时为 None。
-        y: 窗口左上角纵坐标；不可用时为 None。
-        width: 窗口客户区宽度；不可用时为 None。
-        height: 窗口客户区高度；不可用时为 None。
+        win_title: 找游戏窗口时用的窗口标题,不是从游戏窗口上读来的;游戏没开时照样有值,
+            不能拿它判断游戏在不在跑。
+        is_win_valid: 游戏窗口是否存在,也就是按标题找到了窗口,而且它还开着。
+        is_win_active: 游戏窗口现在是不是最前面的窗口。
+        is_win_scale: 游戏窗口里显示画面的那一块是不是标准大小 1920×1080。
+        x: 游戏窗口里显示画面的那一块的左上角在电脑屏幕上的横坐标;读不到时为 None。
+        y: 游戏窗口里显示画面的那一块的左上角在电脑屏幕上的纵坐标;读不到时为 None。
+        width: 游戏窗口里显示画面的那一块的宽度;读不到时为 None。
+        height: 游戏窗口里显示画面的那一块的高度;读不到时为 None。
     """
 
     win_title: str | None
@@ -456,20 +376,17 @@ class RunStatusResult:
     """运行状态查询结果(MCP/HTTP 共享,传输无关)。
 
     Attributes:
-        state: idle/running/success/failed/stopped。
-        source: 触发方 "mcp"/"http";终态后保留,反映最近一次来源。
-        app: operation 类名(如 "OpenAndEnterGame");终态后保留。
-        started_at: ISO 时间戳,可作 tail 日志锚点;不可用时 None。
-        duration_seconds: 截至查询时的耗时;不可用时 None。
-        current_op: 运行中当前实际执行(最深层)的 operation 类名——app 路径下
-            顶层 app 的节点只报「跑某应用」,本字段沿节点挂载的子 op 下钻给出
-            真正在执行的子 op;单 op 运行时与 app 相同。终态 None。
-        current_node: 运行中当前节点名(与 current_op 同层的节点);终态 None。
-        retry_count: 运行中当前节点重试次数(与 current_op 同层);终态 None。
-        current_screen: 运行中截图识别的当前画面名;识别不到(过渡帧/未建档)、
-            窗口未就绪或未请求识别时 None。
-        last_status: OperationResult.status(失败原因 / "已停止[来源]"(stop_source,如 mcp:stop_run / hook:* / gui:*) / 成功描述);运行中 None。
-        failed_node: 仅 failed:失败停在哪一步;否则 None。
+        state: 运行状态:idle、running、success、failed、stopped 之一。
+        source: 这次运行当初的启动入口,mcp 或 http。
+        app: 这次运行的应用或 operation 的显示名,取不到显示名时是应用 ID 或类名。
+        started_at: 运行被受理的时刻,本机本地时间,不带时区。
+        duration_seconds: 运行持续了多少秒:运行中是到这次查询为止,结束后是整个运行的总时长。
+        current_op: 运行中此刻真正在执行的那一层 operation 的类名。
+        current_node: 运行中 current_op 那一层 operation 此刻正在执行的节点名。
+        retry_count: 运行中当前节点到此刻重试了几次。
+        current_screen: 运行中识别出的当前画面名;没识别或认不出时为 None。
+        last_status: 运行结束时给出的结果文字;运行中或没有给出文字时为 None。
+        failed_node: 运行失败时停在哪一步;取不到步骤名时是结果文字。
     """
     state: str
     source: str | None = None
@@ -523,10 +440,10 @@ class InstanceInfo:
     """单个账号实例的信息(``list_instances`` / ``switch_instance`` 返回)。
 
     Attributes:
-        idx: 账号实例下标。坐标系 = 配置目录下标:idx N 对应 ``config/0N``
-            (与 ``OneDragonInstance.idx`` 同值);调用时现读配置文件。
-        name: 实例名称(界面「账户管理」里显示的名字)。
-        active: 是否为当前激活实例(配置文件里的启用标记)。
+        idx: 账号实例的下标,下标 N 对应配置目录 config/0N(与 ``OneDragonInstance.idx`` 同值);
+            调用时现读配置文件。
+        name: 账号的名字,就是界面上「多账户管理」里给这个账号填的文字。
+        active: 这个账号实例是不是当前激活实例(配置文件里的启用标记)。
     """
 
     idx: int
@@ -539,8 +456,8 @@ class InstanceListResult:
     """账号实例列表(``list_instances`` 返回)。
 
     Attributes:
-        current_instance_idx: 服务进程当前作用的账号实例下标(坐标系同 ``InstanceInfo.idx``);
-            调用时读进程内当前值。有运行在进行时它可能不等于标了启用的那个。
+        current_instance_idx: 本服务当前作用的账号实例的下标(坐标系同 ``InstanceInfo.idx``);
+            调用时读进程内当前值。
         instances: 全部账号实例,按配置文件里的顺序。
     """
 
@@ -553,10 +470,10 @@ class AreaMutationResult:
     """画面 area 变更结果(传输无关)。
 
     Attributes:
-        screen_name: 目标画面名(中文,建档匹配键)。
-        area_name: 本次变更的 area 名(同画面内唯一)。
-        action: 实际发生的动作 inserted(新增)/updated(整体更新)/deleted(删除)。
-        area_count: 变更后该画面的 area 总数。
+        screen_name: 这次改的画面的画面名。
+        area_name: 这次新增、更新或删除的区域的名字。
+        action: 这次实际做的动作:inserted 是新增,updated 是整体替换已有区域,deleted 是删除。
+        area_count: 改完以后这个画面里的区域总数。
     """
 
     screen_name: str
@@ -570,8 +487,8 @@ class ScreenCreateResult:
     """新建画面结果(传输无关)。
 
     Attributes:
-        screen_id: 画面 ID(英文 snake_case,yml 文件名)。
-        screen_name: 画面名(中文,建档匹配键)。
+        screen_id: 新建画面的 ID,建档文件拿它当文件名。
+        screen_name: 新建画面的画面名。
     """
 
     screen_id: str
@@ -583,9 +500,9 @@ class ScreenDeleteResult:
     """删除画面结果(传输无关)。
 
     Attributes:
-        screen_id: 被删除画面的 ID(英文 snake_case,yml 文件名)。
-        screen_name: 被删除画面的画面名(中文,建档匹配键)。
-        removed_area_count: 随画面一并删除的 area 数。
+        screen_id: 被删画面的 ID,建档文件拿它当文件名。
+        screen_name: 被删画面的画面名。
+        removed_area_count: 随画面一起删掉的区域数。
     """
 
     screen_id: str
@@ -658,8 +575,8 @@ class RunStopResult:
     """停止信号结果(传输无关)。
 
     Attributes:
-        stopped: 是否发出了停止信号;False=当前无运行(幂等正常结果,目标态已成立)。
-        source: 被停运行的触发方;无运行时 None。
+        stopped: 是否发出了停止信号;当前没有运行可停时为 False。
+        source: 被停的那次运行当初的启动入口,mcp 或 http;没发信号时为 None。
     """
 
     stopped: bool
@@ -669,10 +586,9 @@ class RunStopResult:
 class RunStopOut(BaseModel):
     """停止信号结果(stop_run 返回)。"""
 
-    stopped: bool = Field(
-        description='是否发出了停止信号;False=当前无运行(幂等结果,目标态已成立)')
+    stopped: bool = Field(description='是否发出了停止信号;当前没有运行可停时为 false')
     source: str | None = Field(
-        default=None, description='被停运行的触发方(mcp/http);无运行时 null')
+        default=None, description='被停的那次运行当初的启动入口,mcp 或 http;没发信号时为 null')
 
     @classmethod
     def from_backend(cls, result: 'RunStopResult') -> 'RunStopOut':
@@ -684,31 +600,25 @@ class ConfigReadOut(BaseModel):
     """配置读取结果(get_config 返回)。"""
 
     value: object = Field(
-        default=None, description='key 查询时为该字段的当前值(key 传 None 时为 null)')
+        default=None, description='传了字段名时,是那个字段存下来的值;没传字段名时为 null')
     data: dict | None = Field(
-        default=None, description='key=None 时为该 config 全量字段值 dict;key 查询时为 null')
+        default=None, description='没传字段名时,是这份配置里存下来的全部字段和值;传了字段名时为 null')
 
 
 class ConfigSchemaOut(BaseModel):
     """配置结构描述(describe_config 返回;set/add 调用的字段结构依据)。"""
 
-    description: str = Field(description='该 config 的一句话用途说明')
-    set_fields: list[dict] = Field(
-        description='可改字段清单:每项含 name/type/描述/约束;'
-                    'enum 类字段的 options 元素 value 是 set/add 时要传的字符串(非 label)')
-    ro_fields: list[str] = Field(
-        description='只读字段名(运行态/身份,set 会被拒);与 set_fields 互斥')
+    description: str = Field(description='这份配置的用途说明')
+    set_fields: list[dict] = Field(description='可以用 set_config 改的字段,每项是一个字段')
+    ro_fields: list[str] = Field(description='不允许用 set_config 改的字段名')
     list_fields: list[dict] = Field(
-        description='列表字段结构(item 结构 + add 示例);add_config_item/update_config_item 的 '
-                    'item_dict 照此构造,其中 enum 展开的 options 同样传 value 非 label')
+        description='这份配置里的列表的结构,加项、删项、改项照它来填')
 
 
 class ConfigListOut(BaseModel):
     """可改配置清单(list_app_configs 返回)。"""
 
-    configs: list[dict] = Field(
-        description='每项含 app_id/description/supported_ops/item_kind/id_kind;'
-                    'id_kind 说明 add/delete/update 的项标识字段名;字段级结构再进 describe_config')
+    configs: list[dict] = Field(description='可改配置的清单,每项是一份配置')
 
 
 @dataclass
@@ -716,11 +626,11 @@ class RecordScreenResult:
     """录屏操作结果(传输无关)。
 
     Attributes:
-        action: 实际执行的动作 fixed(录完自停)/started(后台开录)/stopped(收尾)。
-        path: 产物文件绝对路径;fixed/stopped 为成品,started 为目标路径。
-        pid: started 模式的 ffmpeg 进程号;其余 None。
-        encoder: 编码器(h264_nvenc/libx264);started/fixed 有,stopped None。
-        returncode: ffmpeg 退出码(fixed/stopped);started None。
+        action: 实际执行的动作:fixed 是录满自停,started 是后台开录,stopped 是停止收尾。
+        path: 视频文件的绝对路径。
+        pid: 后台录屏的 ffmpeg 进程号;started 以外为 None。
+        encoder: 这次录屏用的视频编码器,h264_nvenc 或 libx264;stopped 时为 None。
+        returncode: ffmpeg 进程的退出码;started 时为 None。
     """
 
     action: str
@@ -734,15 +644,13 @@ class RecordScreenOut(BaseModel):
     """录屏操作结果(record_screen 返回)。"""
 
     action: str = Field(
-        description="实际执行的动作:'fixed'(录完自停)/'started'(后台开录)/'stopped'(收尾)")
-    path: str | None = Field(
-        default=None, description='产物文件绝对路径;fixed/stopped 为成品,started 为目标路径')
-    pid: int | None = Field(
-        default=None, description="started 模式的 ffmpeg 进程号;其余 null")
+        description='实际执行的动作:fixed 是录满自停,started 是后台开录,stopped 是停止收尾')
+    path: str | None = Field(default=None, description='视频文件的绝对路径')
+    pid: int | None = Field(default=None, description='后台录屏的 ffmpeg 进程号;started 以外为 null')
     encoder: str | None = Field(
-        default=None, description="编码器(h264_nvenc/libx264);stopped 时 null")
+        default=None, description='这次录屏用的视频编码器,h264_nvenc 或 libx264;stopped 时为 null')
     returncode: int | None = Field(
-        default=None, description="ffmpeg 退出码(fixed/stopped);started 时 null")
+        default=None, description='ffmpeg 进程的退出码;started 时为 null')
 
     @classmethod
     def from_backend(cls, result: 'RecordScreenResult') -> 'RecordScreenOut':
@@ -837,10 +745,10 @@ class GotoScreenResult:
     """画面导航结果(传输无关;arrived=False 是带现场的正常结果,非错误)。
 
     Attributes:
-        arrived: 是否已到达目标画面;False 为正常中断结果。
-        current_screen: 最终确认所在画面名;画面无法识别时 None。
-        steps: 实际执行的跳转步骤(「画面 --区域--> 画面」);中断时含已完成部分。
-        reason: 中断原因;arrived=True 时 None。
+        arrived: 有没有到达目标画面;没到达是带现场的正常结果,不是错误。
+        current_screen: 这次调用最后一次认出的画面名;认不出时为 None。
+        steps: 实际点过的跳转步骤,每步是「画面 --区域--> 画面」;中途停下时含已点过的部分。
+        reason: 中途停下的原因;到达时为 None。
     """
 
     arrived: bool
@@ -854,9 +762,9 @@ class InputTextResult:
     """文本输入结果(传输无关)。
 
     Attributes:
-        method: 实际输入方式 'clipboard'(剪贴板粘贴)/'keyboard'(逐键);
-            use_clipboard=None 时由 game_config.type_input_way 决定。
-        masked_text: 实际输入文本的脱敏回显;密码类已打码。
+        method: 实际用的输入方式,clipboard 是剪贴板粘贴,keyboard 是逐键输入;
+            use_clipboard 为 None 时由配置里的输入方式决定。
+        masked_text: 传入的文本打码后的回显。
     """
 
     method: str
