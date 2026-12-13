@@ -66,7 +66,7 @@
 ### 3.5 主角光环域
 
 - 入口:`gen_plaza_spot_lights.py`(config 单源直灌:`spot_light_list` + 官方标签枚举);产出 `assets/game_data/cw_spot_light/spot_lights.json`(id/name/desc/tags/suitable_roles 官方口径镜像,数字 id 稳定主键,desc 去富文本)。
-- 适配名单(suitable_roles)为生成期翻译:plaza role id 经角色注册表翻译成规范名,未知 id 直接报错——依赖角色注册表先就绪,顺序契约非缺陷;空名单条目 = 全局/非角色绑定型光环(金币/装备/角色奖励类),官方原样非缺数据。
+- 适配名单(suitable_roles)为生成期翻译:plaza role id 经角色注册表翻译成规范名,未知 id 直接报错——依赖角色注册表先就绪,顺序契约非缺陷;空名单 = 官方没有登记适配角色,不是数据缺失,名单不是硬性限制(不在名单里的角色也能拖进主角槽拿到光环,效果对谁起作用看效果文字)。
 - 5 条特殊羁绊授予面(从师/连携追击/星狩誓言/四维狂潮/救世主 = trait 域 400xxx 骨架)在本表登记,桥接信息自足,不在 trait 域重复。⚠️ 按 tag 筛「特殊羁绊」只会命中 4 条——救世主的官方 tag 是「羁绊」,要按名字或 400xxx 语义找齐。
 - 这 5 条官方效果止于冒号,冒号后的正文人工登记在生成器的 `DESC_SUPPLEMENTS`(抄自社区 wiki 的游戏原文转录,非官方页面)。重跑时生成器先对账:表里的 id 掉出 config 直接报错,核对新条目后改表再重跑;官方把效果写全了的条目会打印提示,删掉表项;新赛季新增的授予型光环若官方仍只写到冒号,查到原文后补表项。
 - 验收:重跑幂等(diff 全 0)+ `uv run pytest sr-od-test/test/sr_od/application/currency_war/data/` 绿。

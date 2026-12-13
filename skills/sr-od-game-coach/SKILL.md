@@ -25,13 +25,13 @@ agent 通过本 skill + MCP 掌握怎么玩崩铁：本 skill 装**基础玩法�
 
 > 数据源优先级：**MCP 查询工具【官：名单随项目版本更新；行迹、星魂、晋阶材料用到时才向官方 wiki 与 BWIKI 取】≈ 百科官方表【官】> 视频实证【攻：B站+BV号】> 推导口径【攻】**；数值一律满级；装备推荐是条件式（按阵容选择）。
 >
-> **基础信息查询走 MCP（优先）**：角色定义/行迹满级/星魂效果 → `character_lookup`；光锥（星级/命途/特效全文/获取）→ `cone_lookup`；遗器套装（效果/单件/部位）→ `relic_lookup`。都不需要登录。`relic_lookup` 读仓库里的数据，不联网；`character_lookup` 与 `cone_lookup` 的行迹、星魂、晋阶材料在本地没有缓存时要联网，第一次会慢一两秒；数据源里没有的那一块给空值，其余照常返回；联网失败又没有旧缓存时整次报错；模糊多命中返回候选，用官方全名精确查。MCP 不可用或无对应工具（如当期卡池查询）时，直连官方接口——端点与坑见 `sr-od-official-api`；`mechanics/` 速查表兜底。
+> **基础信息查询走 MCP（优先）**：角色定义/行迹满级/星魂效果 → `character_lookup`；光锥（星级/命途/特效全文/获取）→ `cone_lookup`；遗器套装（效果/单件/部位）→ `relic_lookup`。都不需要登录。`relic_lookup` 读仓库里的数据，不联网；`character_lookup` 的行迹、星魂在本地没有缓存时要联网，第一次会慢一两秒；`character_lookup` 与 `cone_lookup` 的晋阶材料只有传 `with_ascension=true` 才取，取的时候同样要联网；数据源里没有的那一块给空值，其余照常返回；联网失败又没有旧缓存时整次报错；模糊多命中返回候选，用官方全名精确查。MCP 不可用或无对应工具（如当期卡池查询）时，直连官方接口——端点与坑见 `sr-od-official-api`；`mechanics/` 速查表兜底。
 >
 > 路由表内文档路径均相对 skill 根目录（`references/` = 知识语料；`design/maintenance/` = 维护者档案）。
 
 | 问题域 | 典型问题 | 路由 |
 |---|---|---|
-| **基础信息查询** | 这个角色/光锥/遗器是什么、什么效果、几星什么命途、XX怎么获得/哪里弄 | MCP：`character_lookup`（含行迹满级+星魂全6；`with_ascension=true` 带晋阶突破材料+所属副本，含具体关卡实例）/ `cone_lookup`（含特效全文+获取途径）/ `relic_lookup`（含套装效果+单件+获取途径）；按中文名/数字id精确查，模糊多命中用全名 |
+| **基础信息查询** | 这个角色/光锥/遗器是什么、什么效果、几星什么命途、XX怎么获得/哪里弄 | MCP：`character_lookup`（含行迹满级+星魂全6；`with_ascension=true` 带晋阶突破材料+所属副本，含具体关卡实例）/ `cone_lookup`（含特效全文+获取途径）/ `relic_lookup`（含套装效果+单件+获取途径）；`character_lookup` 按中文名/数字id精确查，`cone_lookup` / `relic_lookup` 按官方全名精确查，模糊多命中用全名 |
 | **配队决策** | 怎么配队/选人/换人/这期打什么 | `references/modes/<玩法>.md`（场景）→ `references/teams/INDEX.md`（体系选型）→ `references/lineups/INDEX.md`（阵容档）→ `references/characters/INDEX.md`（按命途定位角色档）；小众玩法不必为其优化配队 |
 | **装备选择** | 穿什么/光锥选谁/套装选型/词条堆什么 | 角色档「二、推荐装备」（光锥链+套装条件式+主副词条+转化上限）→ 具体光锥/遗器数据 MCP `cone_lookup` / `relic_lookup`（兜底 `references/mechanics/relic-sets.md` / `references/mechanics/light-cones.md`） |
 | **装备与养成操作** | 角色升级怎么操作、缺料怎么补/挂计划；怎么把光锥/遗器装上角色/换下来/查谁占用；升级/晋阶/行迹该用哪个 op、缺料时消耗门在哪 | `references/mechanics/character-enhancement.md`（角色等级线：决策规则/晋阶界面实测/`UpgradeCharacterOp` 路由/缺料四档与④用 MCP 改开拓力·周本计划排产——**改前必问用户**纪律）· `references/mechanics/light-cone-enhancement.md` §2（装备与更换操作路由：浏览清单/试换不抢/明确要抢三情况，含 op 名与失败语义）· `references/mechanics/relic-enhancement.md`（遗器浏览/更换/强化操作路由）· `references/mechanics/trace-enhancement.md`（行迹两阶段：技能升级 + 节点激活，激活归 agent 手动）· op 总清单与编排 → `references/mechanics/cultivation-ops.md` |
