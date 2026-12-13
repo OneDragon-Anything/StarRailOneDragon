@@ -32,20 +32,20 @@ if TYPE_CHECKING:
 def make_run_one_dragon(backend: SrBackendContext) -> Callable:
     """构造 ``run_one_dragon`` tool。"""
     async def run_one_dragon(
-        block: Annotated[bool, Field(description="False=立刻返回用 get_run_status 查进度(默认);True=阻塞到一条龙结束")] = False,
+        block: Annotated[bool, Field(description="False=立刻返回,用 get_run_status 查进度(默认);True=等一条龙结束才返回,等多久没有上限,客户端可能先超时、拿不到这次返回")] = False,
     ) -> RunStartOut | RunFinishOut:
         """按软件界面或配置文件里当前的一条龙设置启动完整一条龙运行。长耗时(全套应用,可达小时级)。操作类(会控制游戏)。
 
-        一条龙跑哪些账号,由一条龙自己的「运行实例」设置决定。设成「全部实例」(默认)时,
-        它跑的是所有选了「一条龙中运行」的账号;一个都没选时,只跑当前激活的账号。
-        跑的顺序从当前激活的账号开始;这个账号不在要跑的账号里时,从其中第一个开始,
+        一条龙跑哪些账号实例,由一条龙自己的「运行实例」设置决定。设成「全部实例」(默认)时,
+        它跑的是所有选了「一条龙中运行」的账号实例;一个都没选时,只跑当前激活实例。
+        跑的顺序从当前激活实例开始;它不在要跑的账号实例里时,从其中第一个开始,
         它自己这次不跑。跑完一个换下一个,全部跑一圈才结束,花的时间也相应变长。
-        设成「仅运行当前」时,只跑当前激活的账号。「运行实例」和每个账号的
-        「一条龙中运行」都在软件界面里改。switch_instance 换的是当前激活的账号:
-        「全部实例」时它决定从哪个账号开始,「仅运行当前」时它决定跑哪个账号。
-        这次实际跑了哪些账号,本工具的返回里看不出来。
+        设成「仅运行当前」时,只跑当前激活实例。「运行实例」和每个账号实例的
+        「一条龙中运行」都在软件界面里改。switch_instance 换的是当前激活实例:
+        「全部实例」时它决定从哪个账号实例开始,「仅运行当前」时它决定跑哪个账号实例。
+        这次实际跑了哪些账号实例,本工具的返回里看不出来。
 
-        跑全套已启用应用用本 tool;单个应用用 run_standalone_app;单个 operation
+        跑全套已启用应用用本工具;单个应用用 run_standalone_app;单个 operation
         用 run_operation。单跑道:本服务已有运行在跑,或游戏窗口被别的程序占着时,
         这次启动会被拒(RunStartRefusedError),拒绝的文字写明是哪一种。前一种可先
         stop_run 停掉再重试;后一种 stop_run 停不了对方,等它结束再重试。
@@ -56,7 +56,7 @@ def make_run_one_dragon(backend: SrBackendContext) -> Callable:
                 started_at: 运行被受理的时刻,本机本地时间,不带时区标记。可以拿它在运行日志里定位本次运行的起点。日志每行开头的时间也是本机本地时间,但只有时、分、秒,不带日期。所以不能拿 started_at 这一整串去搜日志,只用它时、分、秒的那一段,去找从这个时刻起出现的日志行。
             block 为 true 时。这时等一条龙结束才返回。一条龙可达小时级,客户端等不了这么久时,会在超时后拿不到这次返回,运行本身照常跑完;拿不准时用 block 为 false 发起,再用 get_run_status 等它结束:
                 success: 这次一条龙是否成功结束。运行中途被停止时也是 false,这时看 status。为 true 只表示一条龙这个流程走完了,不代表里面每个启用的应用都跑成了:里面某个应用没跑成时,一条龙会记下它,接着跑后面的应用,最后照样按成功结束。哪个应用没跑成,这个返回里看不出来,要去运行日志(.log/mcp_server.log)里看。用 get_run_status 查到的 state 为 success,也是同一个意思。
-                status: 结果文字。成功时是「一条龙运行成功」。失败时以「一条龙运行失败: 」开头,冒号后面是失败原因。冒号后面是「应用未启动: 游戏窗口被他进程占用(…)」的,表示因为有别的程序正在操作这个游戏窗口,一条龙没能启动;等那个程序结束再重试,括号里是占用者的说明。冒号后面是「应用运行失败: NOT_STARTED」的,表示一条龙没能启动;是「应用运行失败: FAILED」的,表示创建一条龙这个应用时出了错;具体原因都要去本服务的运行日志(.log/mcp_server.log)里看。冒号后面以「执行异常: 」开头的,表示运行过程中抛了异常。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源。「执行异常」和停止来源各个取值的意思,见 get_run_status 的 last_status 一行。冒号后面是 None 的,表示失败时没有给出原因,也是去这个日志里看。还有一种取值是「一条龙运行结束,但未返回结果」,表示运行结束了,但没有拿到一条龙给出的结果,这时 success 是 false。
+                status: 结果文字。成功时是「一条龙运行成功」。失败时以「一条龙运行失败: 」开头,冒号后面是失败原因。冒号后面是「应用未启动: 游戏窗口被他进程占用(…)」的,表示因为有别的程序正在操作这个游戏窗口,一条龙没能启动;等那个程序结束再重试,括号里是占用者的说明。冒号后面是「应用运行失败: NOT_STARTED」的,表示一条龙没能启动;是「应用运行失败: FAILED」的,表示创建一条龙这个应用时出了错;具体原因都要去本服务的运行日志(.log/mcp_server.log)里看。冒号后面是「异常」的,表示一条龙自己的某个节点运行时代码出了错(里面单个应用没跑成不是这一种,那种见 success 一行),重试次数用完仍然出错,运行就此失败结束;出的是什么错,要去这个日志里看。冒号后面以「执行异常: 」开头的,表示节点以外的代码抛了异常,后面是异常的文字,比如出在开始运行前的准备步骤(重新加载配置),或者运行结束后的收尾步骤(更新运行记录、发通知)。节点里出的错不走这一种,是前面「异常」那一种。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源,各个取值的意思见 get_run_status 的 last_status 一行。冒号后面是 None 的,表示失败时没有给出原因,也是去这个日志里看。还有一种取值是「一条龙运行结束,但未返回结果」,表示运行结束了,但没有拿到一条龙给出的结果,这时 success 是 false。
                 data: 本工具不返回数据,总是 null。
         """
         ok, future = backend.run_one_dragon('mcp')
@@ -80,16 +80,16 @@ def make_run_one_dragon(backend: SrBackendContext) -> Callable:
 def make_run_standalone_app(backend: SrBackendContext) -> Callable:
     """构造 ``run_standalone_app`` tool。"""
     async def run_standalone_app(
-        app_id: Annotated[str | None, Field(description="独立应用 ID;None=用当前激活实例里「应用运行」选中的应用")] = None,
-        block: Annotated[bool, Field(description="False=立刻返回用 get_run_status 查进度(默认);True=阻塞到结束")] = False,
+        app_id: Annotated[str | None, Field(description="要运行的独立应用的 ID;不传或传空字符串时,运行当前激活实例里在「应用运行」上选中的应用,这时没有选中任何应用的话调用会报错")] = None,
+        block: Annotated[bool, Field(description="False=立刻返回,用 get_run_status 查进度(默认);True=等运行结束才返回,等多久没有上限,客户端可能先超时、拿不到这次返回")] = False,
     ) -> RunStartOut | RunFinishOut:
         """启动单个独立应用。操作类(会控制游戏)。以当前激活实例运行;换账号用 switch_instance。
 
-        单个应用用本 tool;全套用 run_one_dragon;单个 operation 用 run_operation。
+        单个应用用本工具;全套用 run_one_dragon;单个 operation 用 run_operation。
         list_applications 列出的是一条龙入口(也就是「一条龙」这个应用)和会进一条龙列表的应用,
         每个都带着应用 ID。
         不进一条龙列表、只能单独运行的应用不在这份清单里。这一类应用都有哪些,本服务的工具列不全,
-        但它们同样能用本 tool 运行。它们的应用 ID 这样找:介绍它的 skill 里写了的,照着作为
+        但它们同样能用本工具运行。它们的应用 ID 这样找:介绍它的 skill 里写了的,照着作为
         app_id 传入;哪里都没写的,向用户要。所以清单里找不到某个应用,不等于它不能运行。
         单跑道:本服务已有运行在跑,或游戏窗口被别的程序占着时,
         这次启动会被拒(RunStartRefusedError),拒绝的文字写明是哪一种。前一种可先
@@ -101,7 +101,7 @@ def make_run_standalone_app(backend: SrBackendContext) -> Callable:
                 started_at: 运行被受理的时刻,本机本地时间,不带时区标记。可以拿它在运行日志里定位本次运行的起点。日志每行开头的时间也是本机本地时间,但只有时、分、秒,不带日期。所以不能拿 started_at 这一整串去搜日志,只用它时、分、秒的那一段,去找从这个时刻起出现的日志行。
             block 为 true 时。这时等独立应用结束才返回。独立应用可能跑很久,客户端等不了这么久时,会在超时后拿不到这次返回,运行本身照常跑完;拿不准时用 block 为 false 发起,再用 get_run_status 等它结束:
                 success: 这次独立应用是否成功结束。运行中途被停止时也是 false,这时看 status。为 true 只表示这个应用自己的流程走完了,它在游戏里具体做成了什么,这个返回里看不出来。用 get_run_status 查到的 state 为 success,也是同一个意思。
-                status: 结果文字。成功时是「独立应用运行成功」。失败时以「独立应用运行失败: 」开头,冒号后面是失败原因。冒号后面是「应用未启动: 游戏窗口被他进程占用(…)」的,表示因为有别的程序正在操作这个游戏窗口,独立应用没能启动;等那个程序结束再重试,括号里是占用者的说明。冒号后面是「应用运行失败: NOT_STARTED」的,表示独立应用没能启动;传入的 app_id 在本服务里找不到对应的应用时,结果就是这一种。是「应用运行失败: FAILED」的,表示创建这个独立应用时出了错。这两种的具体原因都要去本服务的运行日志(.log/mcp_server.log)里看。冒号后面以「执行异常: 」开头的,表示运行过程中抛了异常。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源。「执行异常」和停止来源各个取值的意思,见 get_run_status 的 last_status 一行。其余情况,冒号后面是这次运行自己给出的失败说明,没有固定的几种,内容随应用和出错的步骤而定。冒号后面是 None 的,表示失败时没有给出原因,也是去这个日志里看。还有一种取值是「独立应用运行结束,但未返回结果」,表示运行结束了,但没有拿到独立应用给出的结果,这时 success 是 false。
+                status: 结果文字。成功时是「独立应用运行成功」。失败时以「独立应用运行失败: 」开头,冒号后面是失败原因。冒号后面是「应用未启动: 游戏窗口被他进程占用(…)」的,表示因为有别的程序正在操作这个游戏窗口,独立应用没能启动;等那个程序结束再重试,括号里是占用者的说明。冒号后面是「应用运行失败: NOT_STARTED」的,表示独立应用没能启动;传入的 app_id 在本服务里找不到对应的应用时,结果就是这一种。是「应用运行失败: FAILED」的,表示创建这个独立应用时出了错。这两种的具体原因都要去本服务的运行日志(.log/mcp_server.log)里看。冒号后面是「异常」的,表示运行中这个应用的某个节点代码出了错,重试次数用完仍然出错,运行就此失败结束;出的是什么错,要去这个日志里看。冒号后面以「执行异常: 」开头的,表示节点以外的代码抛了异常,后面是异常的文字,比如出在开始运行前的准备步骤(重新加载配置),或者运行结束后的收尾步骤(更新运行记录、发通知)。节点里出的错不走这一种,是前面「异常」那一种。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源,各个取值的意思见 get_run_status 的 last_status 一行。其余情况,冒号后面是这次运行自己给出的失败说明,没有固定的几种,内容随应用和出错的步骤而定。冒号后面是 None 的,表示失败时没有给出原因,也是去这个日志里看。还有一种取值是「独立应用运行结束,但未返回结果」,表示运行结束了,但没有拿到独立应用给出的结果,这时 success 是 false。
                 data: 本工具不返回数据,总是 null。
         """
         ok, future = backend.run_standalone_app('mcp', app_id=app_id)
@@ -127,7 +127,7 @@ def make_list_applications(backend: SrBackendContext) -> Callable[[], Applicatio
     def list_applications() -> ApplicationListResultOut:
         """列出当前激活实例的可运行应用、独立应用列表和当前选中项。观察类(只读)。换账号用 switch_instance。
 
-        列应用用本 tool;列可运行 operation 用 list_operations。
+        列应用用本工具;列可运行 operation 用 list_operations。
         清单里的启用状态、独立应用列表和选中项取自本服务上一次加载的配置,不会跟着软件界面即时变化;
         在界面上改过后,要等下次经本服务启动一条龙或独立应用才会重新加载。
 
@@ -148,17 +148,21 @@ def make_list_applications(backend: SrBackendContext) -> Callable[[], Applicatio
 def make_list_operations(backend: SrBackendContext) -> Callable[..., OperationListOut]:
     """构造 ``list_operations`` tool(自定义 operation 运行入口)。"""
     def list_operations(
-        query: Annotated[str, Field(description="子串过滤 op_id(大小写不敏感),如 'move'/'battle';空=全量")] = "",
+        query: Annotated[str, Field(description="查询词,按完整定位标识(模块路径加类名)做子串过滤,大小写不敏感,如 'move'/'battle';空=全量")] = "",
     ) -> OperationListOut:
         """列出可运行的自定义 operation 的定位符清单。观察类(只读取代码里的类定义,不创建、不运行任何 operation,不需要登录与游戏在线,不改任何状态)。
 
         参数详情用 describe_operation 查;列应用用 list_applications。
+        清单只收定义在 sr_od.operations 和 sr_od.application 这两个包里、不是应用(Application
+        及其子类)、不是基类(SrOperation 这类,以及名字以 Base 结尾的类)的 operation。定义在
+        别的包里的 operation 也不在清单里,比如 sr_od.sr_map 里的;它们同样能用完整定位标识经
+        describe_operation 查、经 run_operation 运行。
         清单取自本服务启动后的第一次扫描,之后一直沿用;那之后新写的 operation 不会
         出现在清单里,要重启服务后才会出现。
 
         Returns:
             total: 扫描到的可运行 operation 总数。它不受 query 过滤影响:不传 query 时,它等于 operations 的条数;传了 query 时,operations 只是其中匹配上的那部分。导入失败的模块里的 operation 不算在它里面。
-            operations: 定位符清单,只含定位符本身,不带参数说明;清单里的元素可以直接传给 describe_operation 或 run_operation。类名没有重复时,定位符就是类名;有几个 operation 同名时,它们的定位符都是「模块路径.类名」的完整形态,所以清单里带点的和不带点的元素混在一起是正常的。query 匹配的是完整定位符,查询词可能只出现在模块路径里,元素本身不含查询词是正常的。清单按完整定位符排序,不是按显示出来的名字排序。空列表表示没有查到任何 operation:传了 query,就是查询词没匹配上;没传 query 而 total 是 0,才是一个 operation 都没有。
+            operations: 定位符清单,只含定位符本身,不带参数说明;清单里的元素可以直接传给 describe_operation 或 run_operation。类名没有重复时,定位符就是类名;有几个 operation 同名时,它们的定位符都是「模块路径.类名」的完整定位标识,所以清单里带点的和不带点的元素混在一起是正常的。query 匹配的是完整定位标识,查询词可能只出现在模块路径里,元素本身不含查询词是正常的。清单按完整定位标识排序,不是按显示出来的名字排序。空列表表示没有查到任何 operation:传了 query,就是查询词没匹配上;没传 query 而 total 是 0,才是扫描到的可运行 operation 一个都没有。
             failures: 导入失败的模块记录,每条是模块路径加冒号加报错信息。它不受 query 影响。空列表表示所有模块都导入成功。有内容时,这些模块里的 operation 不会出现在 operations 里,也不计入 total,其余模块的结果不受影响;清单里找不到想要的 operation 时,先看这里。
         """
         result = operation_registry.scan_operations(backend.ctx)
@@ -178,7 +182,7 @@ def make_describe_operation(backend: SrBackendContext) -> Callable[[str], Operat
     ) -> OperationDescOut | AmbiguousMatchesOut:
         """描述单个 operation 的构造参数:有哪些参数、每个参数该怎么传。观察类(只读取代码里的类定义,不创建、不运行任何 operation,不需要登录与游戏在线,不改任何状态)。
 
-        按类名查找时,用的是本服务启动后第一次扫描得到的清单。这份清单和 list_operations 列出的是同一份。服务启动之后新写的 operation 不在这份清单里,按类名查不到,要重启服务后才查得到。查不到时本工具报错,报错文字里附相似类名建议。
+        按类名查找时,用的是本服务启动后第一次扫描得到的清单。这份清单和 list_operations 列出的是同一份,只收定义在 sr_od.operations 和 sr_od.application 这两个包里、不是应用(Application 及其子类)、不是基类(SrOperation 这类,以及名字以 Base 结尾的类)的 operation。所以下面几类按类名查不到,这是预期的,要用完整定位标识查:应用、基类、定义在别的包里的 operation(比如 sr_od.sr_map 里的)。服务启动之后新写的 operation 也不在这份清单里,按类名同样查不到,要重启服务后才查得到。查不到时本工具报错,报错文字里附相似类名建议。
 
         传完整定位标识时不用这份清单,每次调用都直接按模块路径和类名到代码里找。所以服务启动之后新写的 operation:写在新文件里的,用完整定位标识就能查到;写进服务已经读进来的旧文件里的,要重启服务后才查得到。
 
@@ -186,7 +190,7 @@ def make_describe_operation(backend: SrBackendContext) -> Callable[[str], Operat
             按返回里有没有 ambiguous 字段分两种情况。
 
             只查到一个类时。这时 op_id 传的是完整定位标识,或者只传类名而类名相同的 operation 只有一个。返回这个类自己的描述:
-                op_id: 这个类的完整定位标识,由模块路径加类名组成。传进来的是类名时,这里给的也是完整形态;之后调用 run_operation,op_id 就传这里的值。
+                op_id: 这个类的完整定位标识,由模块路径加类名组成。传进来的是类名时,这里给的也是完整定位标识;之后调用 run_operation,op_id 就传这里的值。
                 class_name: 这个类的类名,是 op_id 的最后一段。
                 module: 定义这个类的模块路径,是 op_id 去掉最后一段类名后剩下的部分。
                 docstring: 这个类自己写的说明文字。它是说明这个 operation 的唯一来源:做什么、从哪个画面到哪个画面、有什么副作用、每个参数是什么意思,都以它为准;先读完它,再决定怎么传参。没有值表示这个类自己没写说明文字,父类的说明文字不会被带过来。
@@ -205,7 +209,7 @@ def make_describe_operation(backend: SrBackendContext) -> Callable[[str], Operat
         """
         payload = operation_registry.describe_operation(backend.ctx, op_id)
         if payload.get('ambiguous'):
-            # hint 是用法引导(ambiguous 字段描述已承载「用完整 op_id 重查」),不进返回体
+            # hint 是用法引导(该传哪个 op_id,工具说明的 Returns 段已经写了),不进返回体
             return AmbiguousMatchesOut.model_validate(
                 {k: v for k, v in payload.items() if k != 'hint'})
         return OperationDescOut.model_validate(payload)
@@ -220,15 +224,17 @@ def make_describe_operation_flow(backend: SrBackendContext) -> Callable[[str, bo
     负载为两适配器共用(形状不动),本工具只做 MCP 面的 Out 包装。
     """
     def describe_operation_flow(
-        op_id: Annotated[str, Field(description="operation 定位标识 <module>.<ClassName>,可从 list_operations 获取;也可只传类名短名(如 MoveDirectly);完整形态实时解析,接受任意 Operation 子类含 Application")],
-        mermaid: Annotated[bool, Field(description="True 时额外返回 mermaid 字段(flowchart 源码,渲染交给客户端);默认 False 不占返回体")] = False,
+        op_id: Annotated[str, Field(description="operation 定位标识 <module>.<ClassName>,可从 list_operations 获取;也可只传类名短名(如 MoveDirectly)。传完整定位标识时不用清单,每次调用都直接按模块路径和类名到代码里找,只要是 Operation 的子类就能查,应用的类(Application 及其子类)也可以;但这个类必须定义在定位标识所指的那个模块里")],
+        mermaid: Annotated[bool, Field(description="True 时 mermaid 字段给出同一张图的 mermaid 流程图源码,交给支持 mermaid 的工具画成图;默认 False,这时 mermaid 字段是 null")] = False,
     ) -> FlowOut | AmbiguousCandidatesOut:
         """查看单个 operation 的节点流转图:有哪些节点、节点之间按什么条件跳转、编排结构上有没有问题。观察类(只读取代码里的类定义,不创建、不运行任何 operation,不需要登录与游戏在线,不改任何状态)。
 
-        describe_operation 看参数 schema,本 tool 看节点怎么流转(怎么走/失败走哪/
-        收尾在哪),两者互补;改 op 前先看图了解现状,改完再看图核对。可在运行前
-        发现断名边/多起点等编排错误。短名查不到属预期(App 类不进扫描缓存),
-        改用完整定位标识。
+        describe_operation 看有哪些构造参数、每个参数该怎么传;本工具看节点怎么流转
+        (怎么走、失败走哪、在哪里收尾),两者互补。改一个 operation 之前先看图了解
+        现状,改完再看图核对;不运行就能查出编排上的错误,比如有的边写了图里没有的
+        节点名、起点不止一个。按类名查不到是预期的:按类名查的那份清单和
+        list_operations 列的是同一份,应用的类、基类、定义在 sr_od.operations 和
+        sr_od.application 这两个包以外的 operation 都不在里面。这几类要用完整定位标识查。
 
         Returns:
             按返回里有没有 ambiguous 字段分两种情况。
@@ -282,13 +288,13 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
     """
     async def run_operation(
         op_id: Annotated[str, Field(description="operation 定位标识 <module>.<ClassName>,可从 list_operations 获取;也可只传类名短名(如 MoveDirectly),命中多个同名类时报错并列出候选")],
-        args: Annotated[dict | None, Field(description="构造参数 dict;JSON 标量/列表/字典;@dataclass+from_dict 参数及其 Optional/list/dict 容器形态传对应 JSON 结构(dict/list[dict]),实例化前自动规整;tuple/set 参数传 list 自动转换;其余复杂数据类走 application")] = None,
-        block: Annotated[bool, Field(description="False=立刻返回用 get_run_status 查进度(默认);True=阻塞到结束")] = False,
+        args: Annotated[dict | None, Field(description="构造参数,写成字典:键是参数名,值只能是文字、数字、true 或 false、null、列表、字典这些普通的值。每个参数具体能传什么、怎么传,以 describe_operation 返回的 params 为准;不传表示没有参数")] = None,
+        block: Annotated[bool, Field(description="False=立刻返回,用 get_run_status 查进度(默认);True=等运行结束才返回,等多久没有上限,客户端可能先超时、拿不到这次返回")] = False,
     ) -> RunStartOut | RunFinishOut:
         """按 op_id 运行一个 operation,运行它要用的参数由 args 传入。操作类(会控制游戏,具体做什么由运行的那个 operation 决定)。
         以当前激活实例运行;换账号用 switch_instance。
 
-        单个 operation 用本 tool;全套用 run_one_dragon;单个应用用
+        单个 operation 用本工具;全套用 run_one_dragon;单个应用用
         run_standalone_app。短名命中多个同名类时拒绝并列出候选(防误运行);
         复杂参数先用 describe_operation 看参数与传法。单跑道:本服务已有运行在跑,
         或游戏窗口被别的程序占着时,这次启动会被拒(RunStartRefusedError),拒绝的
@@ -303,7 +309,7 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
                 started_at: 运行被受理的时刻,本机本地时间,不带时区标记。可以拿它在运行日志里定位本次运行的起点。日志每行开头的时间也是本机本地时间,但只有时、分、秒,不带日期。所以不能拿 started_at 这一整串去搜日志,只用它时、分、秒的那一段,去找从这个时刻起出现的日志行。
             block 为 true 时。这时等这个 operation 结束才返回。operation 可能跑很久,客户端等不了这么久时,会在超时后拿不到这次返回,运行本身照常跑完;拿不准时用 block 为 false 发起,再用 get_run_status 等它结束。还有一种情况也是这次调用拿不到返回,而 operation 照常跑完:这个 operation 给出的结果数据里有转不成 JSON 的东西(程序里自己定义的类的对象常常转不了),这时这次调用以报错收场,报错文字里有 Unable to serialize unknown type。这种报错不表示这个 operation 没跑,它已经结束了,做成了还是没做成用 get_run_status 查。不要一看到报错就当成没跑成去重跑:它可能已经做完了,重跑可能把游戏里的动作再做一遍。以后运行这种 operation,用 block 为 false 发起就不会这样报错:
                 success: 这次 operation 是否成功结束。运行中途被停止时也是 false,这时看 status。为 true 表示这个 operation 按自己的流程正常结束了。用 get_run_status 查到的 state 为 success,也是同一个意思。
-                status: 结果文字。成功时是「operation 运行成功」。这时这个 operation 自己返回的状态文字不在这次返回里,要用 get_run_status 查 last_status 才看得到。失败时以「operation 运行失败: 」开头,冒号后面是失败原因。冒号后面以「start_running 失败」开头的,表示这次运行在正式开始之前就被拦下了,这个 operation 没有运行。它后面括号里写着「游戏窗口被他进程占用」的,是有别的程序正在操作这个游戏窗口,等那个程序结束再重试,后面是占用者的说明。括号里写着「有其它运行」的,字面意思是还有别的运行没结束;但本服务同一时刻只跑一个运行,真有运行在跑时这次调用在更早一步就被拒了,正常情况下走不到这里。所以见到这一句,不要按「等别的运行结束」处理,具体原因要去本服务的运行日志(.log/mcp_server.log)里看。冒号后面以「执行异常: 」开头的,表示运行过程中抛了异常,后面是异常的文字;创建这个 operation 时就出了错也是这一种,这时它同样还没有开始运行。冒号后面是「异常」的,表示运行这个 operation 的某个节点时出了错,重试次数用完仍然出错,才按失败结束;出的是什么错,要去这个日志里看。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源。「执行异常」和停止来源各个取值的意思,见 get_run_status 的 last_status 一行。其余情况,冒号后面是失败说明,多数是这个 operation 自己给出的,内容随 operation 和出错的步骤而定;不随 operation 变的固定文字还有「执行超时」和「初始化失败」。失败停在哪一步,这次返回里没有,用 get_run_status 查 failed_node。冒号后面是 None 的,表示失败时没有给出原因,也是去这个日志里看。还有一种取值是「operation 运行结束,但未返回结果」,表示运行结束了,但没有拿到这个 operation 给出的结果,这时 success 是 false。
+                status: 结果文字。成功时是「operation 运行成功」。这时这个 operation 自己返回的状态文字不在这次返回里,要用 get_run_status 查 last_status 才看得到。失败时以「operation 运行失败: 」开头,冒号后面是失败原因。冒号后面以「start_running 失败」开头的,表示这次运行在正式开始之前就被拦下了,这个 operation 没有运行。它后面括号里写着「游戏窗口被他进程占用」的,是有别的程序正在操作这个游戏窗口,等那个程序结束再重试,后面是占用者的说明。括号里写着「有其它运行」的,字面意思是还有别的运行没结束;但本服务同一时刻只跑一个运行,真有运行在跑时这次调用在更早一步就被拒了,正常情况下走不到这里。所以见到这一句,不要按「等别的运行结束」处理,具体原因要去本服务的运行日志(.log/mcp_server.log)里看。冒号后面以「执行异常: 」开头的,表示节点以外的代码抛了异常,后面是异常的文字。创建这个 operation 时就出了错是这一种,这时它同样还没有开始运行;开始运行前的准备步骤,或者运行结束后的收尾步骤出了错,也是这一种。节点里出的错不走这一种,是下一种。冒号后面是「异常」的,表示运行这个 operation 的某个节点时出了错,重试次数用完仍然出错,才按失败结束;出的是什么错,要去这个日志里看。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源,各个取值的意思见 get_run_status 的 last_status 一行。其余情况,冒号后面是失败说明,多数是这个 operation 自己给出的,内容随 operation 和出错的步骤而定;不随 operation 变的固定文字还有「执行超时」和「初始化失败」。失败停在哪一步,这次返回里没有,用 get_run_status 查 failed_node。冒号后面是 None 的,表示失败时没有给出原因,也是去这个日志里看。还有一种取值是「operation 运行结束,但未返回结果」,表示运行结束了,但没有拿到这个 operation 给出的结果,这时 success 是 false。
                 data: 这个 operation 结束时自己给出的结果数据。给不给、给了什么、里面各个键是什么意思,都随 operation 而定,本工具不附带说明,要看这个 operation 自己的说明(describe_operation 返回的 docstring)。不给时是 null,这只说明它没有给数据,不表示运行出了问题;成功和失败时都可能有值。只有货币战争里执行一步动作的 operation 是例外,它给出的结果由本工具整理成固定四个键:
                     predicted_next_screen: 按货币战争对局模型的推算,这个动作做完、画面稳定下来后游戏会停在哪个画面,值是画面建档里的画面名。它不是从游戏画面上读出来的,实际停在哪个画面,以下一次 analyze_screen 认出的结果为准。打开武装箱、星徽秘典这类开件动作,给出的是弹窗收起后的底层画面,不是那个弹窗,会弹出什么看 pending_overlays。结算确认、免战跳过,给出的是按接下来节点的类型推算出来的画面,进入新节点时先弹出来的投资策略三选一不在里面。空字符串表示这一局已经结束,后面没有画面了。
                     trigger: 这次动作在货币战争对局模型里对应的名字。空字符串表示这个动作在模型里没有对应的名字。

@@ -286,12 +286,12 @@ class RunStatusOut(BaseModel):
 class ApplicationInfoOut(BaseModel):
     """单个可运行应用的信息。"""
 
-    app_id: str = Field(description='应用 ID,运行/配置类工具的定位入参')
-    app_name: str = Field(description='应用显示名')
-    enabled_in_one_dragon: bool = Field(description='是否已在一条龙组启用')
-    in_standalone_list: bool = Field(description='是否出现在独立应用列表')
+    app_id: str = Field(description='应用的 ID')
+    app_name: str = Field(description='应用的显示名')
+    enabled_in_one_dragon: bool = Field(description='这个应用在一条龙里是否启用')
+    in_standalone_list: bool = Field(description='这个应用是否在独立应用列表里')
     is_active_standalone: bool = Field(
-        description='是否为当前激活实例里「独立应用运行」选中的 app')
+        description='这个应用是否就是当前激活实例里选中的独立应用')
 
 
 class ScreenCreateOut(BaseModel):
@@ -358,13 +358,12 @@ class ApplicationListResultOut(BaseModel):
     """应用运行配置概览(list_applications 返回)。"""
 
     current_instance_idx: int = Field(
-        description='服务进程当前作用的账号实例下标：idx N → config/0N 目录'
-                    '(idx 1 → config/01 账号01)，不是 config/0<idx+1>；'
-                    '换账号用 switch_instance')
+        description='这次返回的各项数据所属的账号实例下标,下标 N 对应配置目录 config/0N')
     active_standalone_app_id: str | None = Field(
-        default=None, description='当前激活实例里「独立应用运行」选中的 app_id；无则 null')
+        default=None, description='当前激活实例里选中的独立应用的 ID;没有选中时是空字符串')
     applications: list[ApplicationInfoOut] = Field(
-        default_factory=list, description='可运行应用列表及各运行模式状态')
+        default_factory=list,
+        description='应用清单,最前面是一条龙入口本身,后面是会进一条龙列表的应用')
 
     @classmethod
     def from_backend(cls, result: 'ApplicationListResult') -> 'ApplicationListResultOut':
@@ -508,11 +507,10 @@ class ApplicationListResult:
     可运行应用、当前激活实例里选中的独立应用，以及各应用在不同运行模式中的状态。
 
     Attributes:
-        current_instance_idx: 服务进程当前作用的账号实例下标。**idx N → config/0N 目录**
-            (idx 1 → config/01 账号01,idx 2 → config/02 账号02),**不是** config/0<idx+1>。
-            有运行在进行时它可能不等于配置文件里标了启用的那个(运行中实例不变)。
-        active_standalone_app_id: 当前激活实例里「独立应用运行」选中的 app_id;无则 None。
-        applications: 可运行应用列表及各运行模式状态。
+        current_instance_idx: 这次返回的各项数据所属的账号实例下标,下标 N 对应配置目录 config/0N;
+            有运行在进行时,是正在运行所用的实例,可能不是配置里标了启用的那个。
+        active_standalone_app_id: 当前激活实例里选中的独立应用的 ID;没有选中时是空字符串。
+        applications: 应用清单,最前面是一条龙入口本身,后面是会进一条龙列表的应用。
     """
 
     current_instance_idx: int
@@ -600,8 +598,8 @@ class RunStartResult:
     """运行受理结果(block=False 立即返回,传输无关)。
 
     Attributes:
-        app: 本次运行的 operation 类名。
-        started_at: 受理时间 ISO 时间戳(可作 tail 日志锚点)。
+        app: 本次运行的应用或 operation 的显示名,应用的显示名取不到时是应用 ID。
+        started_at: 运行被受理的时刻,本机本地时间,不带时区。
     """
 
     app: str | None = None
@@ -612,9 +610,9 @@ class RunStartOut(BaseModel):
     """运行受理结果(run_* 工具 block=False 立即返回;进度用 get_run_status 轮询)。"""
 
     app: str | None = Field(
-        default=None, description='本次运行的展示名(应用/op 中文名);受理瞬间后台线程可能尚未回填,为 null')
+        default=None, description='本次运行的应用或 operation 的显示名')
     started_at: str | None = Field(
-        default=None, description='受理时间 ISO 时间戳;可作 tail 日志锚点')
+        default=None, description='运行被受理的时刻,本机本地时间,不带时区')
 
     @classmethod
     def from_backend(cls, result: 'RunStartResult') -> 'RunStartOut':
@@ -628,8 +626,9 @@ class RunFinishResult:
 
     Attributes:
         success: 运行是否成功。
-        status: 终态描述(成功描述 / 失败原因 / 已停止[来源])。
-        data: op 结果数据。货币战争 op 的后果声明在这里是四个键(口径同 ``RunFinishOut.data``);别的 op 随 op 而定;无数据为 None。
+        status: 运行结束时的结果文字。
+        data: 运行结束时 operation 自己给出的结果数据;货币战争的后果声明是四个键,各键含义见
+            run_operation 工具说明的 Returns 段;没有数据为 None。
     """
 
     success: bool
@@ -642,17 +641,11 @@ class RunFinishOut(BaseModel):
 
     success: bool = Field(description='运行是否成功')
     status: str = Field(
-        description='终态描述:成功描述 / 失败原因 / 已停止[来源]')
+        description='运行结束时的结果文字')
     data: Any = Field(
         default=None,
-        description='op 结果数据(JSON 形态:dict/list/标量,随 op 而定;无数据为 null)。'
-                    '货币战争 op 的后果声明是四个键:predicted_next_screen = 按模型推算的'
-                    '「动作后果收敛后的落点画面」档名,不是读屏看到的画面(开件类给的是弹窗收起'
-                    '后的底层画面;结算确认、免战跳过按节点类型表推算,进窗先弹的投资策略三选一'
-                    '不在里面;空串 = 局终没有画面);trigger、slots 原样;pending_overlays = '
-                    '对局状态登记簿里此刻待处理的弹窗清单,每项 kind/screen_name/slot(是模型'
-                    '登记的账,不是读屏;null = 取不到对局状态)。这是节点编排内部传值通道偶随'
-                    '顶层 op 透出,非读数接口;下一屏以下一次 analyze_screen 为准。')
+        description='运行结束时 operation 自己给出的结果数据;只有 run_operation 可能给,'
+                    '别的工具恒为 null')
 
     @classmethod
     def from_backend(cls, result: 'RunFinishResult') -> 'RunFinishOut':
@@ -760,88 +753,83 @@ class RecordScreenOut(BaseModel):
 class OperationListOut(BaseModel):
     """operation 定位符清单(list_operations 返回)。"""
 
-    total: int = Field(description='全量可运行 op 数(过滤前)')
+    total: int = Field(description='扫描到的可运行 operation 总数,不受 query 过滤影响')
     operations: list[str] = Field(
-        description='定位符列表(原 op_id 序);元素可直接传给 describe_operation / run_operation——'
-                    '无同名类时为类名短名,同名冲突时为完整 op_id,元素含不含点自可辨')
+        description='定位符清单,元素可直接传给 describe_operation 或 run_operation')
     failures: list[str] = Field(
-        description='单模块 import 失败记录({module}: {error} 格式);不影响其余结果')
+        description='导入失败的模块记录,每条是模块路径加冒号加报错信息')
 
 
 class ParamOut(BaseModel):
     """operation 构造参数的反射描述。"""
 
-    name: str = Field(description='参数名(已剔除 self/ctx)')
-    annotation: str = Field(description='类型注解的可读字符串(如 str / ChargePlanItem / int)')
-    required: bool = Field(description='是否必填(无默认值)')
-    default: str | None = Field(default=None, description='默认值的字符串表示;必填参数为 null')
+    name: str = Field(description='参数名')
+    annotation: str = Field(description='参数的类型,写成文字')
+    required: bool = Field(description='是否必填')
+    default: str | None = Field(default=None, description='默认值的文字写法;必填参数为 null')
     json_serializable: bool = Field(
-        description='能否直接传 JSON 值(str/int/float/bool/list/dict/Optional)')
+        description='run_operation 能否直接给这个参数传普通的值')
     coercible: bool = Field(
-        description='可传 dict 由 run_operation 自动 from_dict 反序列化(@dataclass+from_dict 参数)')
+        description='run_operation 能否给这个参数传一个字典,由它自动转成这个参数要的对象')
 
 
 class OperationDescOut(BaseModel):
     """单个 operation 的反射描述(describe_operation 单命中)。"""
 
-    op_id: str = Field(description='定位标识 <module>.<ClassName>,run_operation 的入参')
+    op_id: str = Field(description='这个类的完整定位标识,由模块路径加类名组成')
     class_name: str = Field(description='类名')
-    module: str = Field(description='定义模块的 dotted path')
+    module: str = Field(description='定义这个类的模块路径')
     docstring: str | None = Field(
-        default=None, description='本类 docstring(op 语义——做什么/起终点画面/副作用/参数含义——的唯一来源);未写为 null')
+        default=None, description='这个类自己写的说明文字;没写时为 null')
     params: list[ParamOut] = Field(
-        default_factory=list, description='构造参数 schema(已剔除 self/ctx)')
+        default_factory=list, description='这个类的构造参数,按代码里定义的先后排')
     debuggable: bool = Field(
-        description='所有必填参数均可经 run_operation 直接构造(JSON 可序列化或可 from_dict)')
+        description='这个类的必填参数是否都能经 run_operation 传入')
 
 
 class AmbiguousMatchesOut(BaseModel):
     """短名多命中的候选形态(describe_operation)。"""
 
     ambiguous: bool = Field(
-        description='恒 True:短名命中多个同名类,用完整 op_id 精确指定后重查')
-    count: int = Field(description='候选数量')
+        description='恒为 true')
+    count: int = Field(description='候选的个数')
     matches: list[OperationDescOut] = Field(
-        description='各候选的完整描述(逐条读 docstring 选目标)')
+        description='全部候选,每项是一个候选类的完整描述')
 
 
 class AmbiguousCandidatesOut(BaseModel):
     """短名多命中的轻量候选形态(describe_operation_flow)。"""
 
     ambiguous: bool = Field(
-        description='恒 True:短名命中多个同名类,用完整 op_id 精确指定后重查')
-    count: int = Field(description='候选数量')
-    candidates: list[str] = Field(description='候选 op_id 列表')
+        description='恒为 true')
+    count: int = Field(description='候选的个数')
+    candidates: list[str] = Field(description='全部候选的完整定位标识,已经排好序')
 
 
 class FlowOut(BaseModel):
     """operation 节点流转描述(describe_operation_flow 单命中)。"""
 
-    op_id: str = Field(description='定位标识')
+    op_id: str = Field(description='这个类的完整定位标识,由模块路径加类名组成')
     class_name: str = Field(description='类名')
-    module: str = Field(description='定义模块的 dotted path')
-    start_node: str | None = Field(default=None, description='入口节点名;无起点(诊断 error)时 null')
-    node_count: int = Field(description='节点总数')
-    edge_count: int = Field(description='边总数')
+    module: str = Field(description='定义这个类的模块路径')
+    start_node: str | None = Field(default=None, description='起点节点的节点名')
+    node_count: int = Field(description='节点的个数')
+    edge_count: int = Field(description='边的个数')
     flow: str = Field(
-        description='文本流转图(BFS 执行序)。记号:「←入:」标注仅入边≥2 的汇聚节点;'
-                    '「←✗不存在的来源」为断名边,挂在 to 节点侧')
+        description='把节点和边画成文字的流转图')
     mermaid: str | None = Field(
-        default=None, description='mermaid=true 时的 flowchart 源码(渲染交给客户端);默认 null')
+        default=None, description='同一张图用 mermaid 语法写的流程图源码;没传 mermaid 时为 null')
     nodes: list[dict] = Field(
         default_factory=list,
-        description='节点明细:cn(节点名)/method(方法名)/is_start_node/timeout_seconds/'
-                    'node_max_retry_times/reachable(是否可达)')
+        description='全部节点的清单')
     edges: list[dict] = Field(
         default_factory=list,
-        description='边明细:from/to/success/status/ignore_status;断名边 from=null 统一垫底')
+        description='全部边的清单')
     diagnostics: list[dict] = Field(
         default_factory=list,
-        description='静态诊断,元素含 level/code/message:level=error 运行时必炸或图不成立,'
-                    'warn=结构可疑不致命;code=诊断码(no_start/multiple_start/missing_node/'
-                    'duplicate_node_name 等),message=人读说明')
+        description='只读代码、不运行就查出的编排结构问题')
     notes: list[str] = Field(
-        default_factory=list, description='固定图例说明(每行一条,随返回带)')
+        default_factory=list, description='固定的读图说明,每次调用都一样')
 
 
 @dataclass
@@ -880,15 +868,12 @@ class OperationParam:
     """自定义 operation 的单个参数(纯反射得到,不实例化类)。
 
     Attributes:
-        name: 参数名(已剔除 self/ctx)。
-        annotation: 类型注解的可读字符串(如 ``str``、``ChargePlanItem``、``int``)。
-        required: 是否必填(无默认值)。
-        default: 默认值的字符串表示;必填参数为 None。
-        json_serializable: 该参数类型是否可经 JSON 标量/列表/字典传入
-            (str/int/float/bool/list/dict/Optional → True;自定义数据类 → False)。
-        coercible: 该参数虽非 JSON 原生类型,但可从 dict 反序列化构造
-            (``@dataclass`` + 有 ``from_dict``)。``run_operation`` 对这类参数接受 dict 值,
-            实例化前用 ``from_dict`` 转成实例。
+        name: 参数名。
+        annotation: 参数的类型,写成文字。
+        required: 是否必填。
+        default: 默认值的文字写法;必填参数为 None。
+        json_serializable: run_operation 能否直接给这个参数传普通的值。
+        coercible: run_operation 能否给这个参数传一个字典,并在实例化前转成它要的对象。
     """
 
     name: str
@@ -904,10 +889,10 @@ class OperationInfo:
     """单个 operation 的反射信息。
 
     Attributes:
-        op_id: 定位标识,``<dotted module path>.<ClassName>``。
+        op_id: 完整定位标识,由模块路径加类名组成。
         class_name: 类名。
-        module: 定义模块的 dotted path。
-        params: ``__init__`` 参数 schema(已剔除 self/ctx)。
+        module: 定义这个类的模块路径。
+        params: 构造参数,不含 ctx。
     """
 
     op_id: str
@@ -921,8 +906,8 @@ class OperationListResult:
     """operation 扫描结果。
 
     Attributes:
-        operations: 通过三重过滤的可运行 operation 信息列表。
-        failures: 单模块 import 失败记录(``{module}: {error}`` 格式),扫描不中断。
+        operations: 扫描到的可运行 operation,按完整定位标识排好序。
+        failures: 导入失败的模块记录,每条是模块路径加冒号加报错信息。
     """
 
     operations: list[OperationInfo] = field(default_factory=list)
