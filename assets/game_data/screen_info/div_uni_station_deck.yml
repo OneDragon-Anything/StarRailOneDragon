@@ -63,6 +63,8 @@ area_list:
   - 25
   - 813
   - 105
+  goto_list:
+  - 差分宇宙-祝福
 - area_name: 页签-面具详情
   area_type: none
   pc_rect:
@@ -118,3 +120,30 @@ area_list:
   - 810
   - 1870
   - 1025
+- area_name: 页签-方程
+  area_type: none
+  pc_rect:
+  - 1008
+  - 25
+  - 1103
+  - 105
+  goto_list:
+  - 差分宇宙-方程
+- area_name: 页签-奇物
+  area_type: none
+  pc_rect:
+  - 1105
+  - 25
+  - 1195
+  - 105
+  goto_list:
+  - 差分宇宙-奇物
+- area_name: 页签-加权奇物
+  area_type: none
+  pc_rect:
+  - 1200
+  - 25
+  - 1290
+  - 105
+  goto_list:
+  - 差分宇宙-加权奇物
