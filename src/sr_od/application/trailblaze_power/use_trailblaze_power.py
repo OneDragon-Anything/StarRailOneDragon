@@ -51,6 +51,8 @@ class UseTrailblazePower(SrOperation):
 
     STATUS_WITH_DEAD: ClassVar[str] = '有阵亡角色'
     STATUS_CHALLENGE_EXIT_AGAIN: ClassVar[str] = '退出关卡后再来一次'
+    SWEEP_ERROR_UNKNOWN: ClassVar[str] = '快速刷取出错：未知'
+    """券刷出错原因的缺省值:快速刷取节点自己抛异常、来不及写明原因时就是它"""
 
     def __init__(self, ctx: SrContext, mission: GuideMission,
                  team_num: int, plan_times: int, support: str | None = None,
@@ -98,7 +100,7 @@ class UseTrailblazePower(SrOperation):
         self.mission_challenge_times: int = 6
         # 券刷失败的原因,给外壳(UseTrailblazePowerByName)读;
         # 缺省值防快速刷取节点自己抛异常时带着空状态失败
-        self.sweep_error: str | None = '快速刷取出错：未知'
+        self.sweep_error: str | None = self.SWEEP_ERROR_UNKNOWN
         self.tickets_used: int = 0  # 券刷用掉的券,记账回调里累加
         self._restore_panel_rounds: int = 0  # 补充后回到面板的次数,到上限放弃,每次派发清零
 
