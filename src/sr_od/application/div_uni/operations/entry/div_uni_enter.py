@@ -13,10 +13,14 @@ from sr_od.operations.sr_operation import SrOperation
 class DivUniEnter(SrOperation):
     """打开星际和平指南,选「旷宇纷争 → 差分宇宙」并点「前往参与」,进入差分宇宙入口。
     起点:大世界-普通;终点:差分宇宙(入口)。
+    已经在差分宇宙入口时直接成功:不做任何点击,指南子 op 不跑。
+    在差分宇宙对局内调用时失败(status=当前在差分宇宙对局内，要先暂离):
+    不点任何东西、不改变对局进度,要先跑暂离回大世界再调本 op。
     副作用:角色被传送到差分宇宙入口旁(飞翔时针号),不在原位置。
     """
 
     STATUS_AT_ENTRY: ClassVar[str] = '已在差分宇宙入口'
+    STATUS_REACHED_ENTRY: ClassVar[str] = '已到差分宇宙入口'
 
     GUIDE_TAB_NAME: ClassVar[str] = '旷宇纷争'
     GUIDE_CATEGORY_NAME: ClassVar[str] = '差分宇宙'
@@ -85,4 +89,6 @@ class DivUniEnter(SrOperation):
             pre_delay=0.5, success_wait=3, retry_wait=2)
         if result.is_success:
             self._go_participate_waits = 0
+            # until 的成功等待已在点击函数里睡过(success_wait=3),换状态不再补等
+            return self.round_success(status=DivUniEnter.STATUS_REACHED_ENTRY)
         return result

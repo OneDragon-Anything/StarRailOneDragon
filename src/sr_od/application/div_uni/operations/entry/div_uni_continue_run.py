@@ -15,6 +15,7 @@ class DivUniContinueRun(SrOperation):
     """
 
     STATUS_NO_RUNNING: ClassVar[str] = '没有进行中的对局'
+    STATUS_IN_EXPLORE: ClassVar[str] = '已进对局探索'
 
     #: 继续进度节点连等封顶(轮):3D 场景加载留余量
     MAX_CONTINUE_WAITS: ClassVar[int] = 8
@@ -68,4 +69,6 @@ class DivUniContinueRun(SrOperation):
             pre_delay=0.5, success_wait=5, retry_wait=2)
         if result.is_success:
             self._continue_waits = 0
+            # until 的成功等待已在点击函数里睡过(success_wait=5),换状态不再补等
+            return self.round_success(status=DivUniContinueRun.STATUS_IN_EXPLORE)
         return result

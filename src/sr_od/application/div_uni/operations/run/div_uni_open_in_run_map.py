@@ -14,6 +14,8 @@ class DivUniOpenInRunMap(SrOperation):
 
     """
 
+    STATUS_MAP_OPENED: ClassVar[str] = '已打开局内地图'
+
     #: 连等封顶(轮):点图标后地图页通常 1 秒内打开
     MAX_OPEN_WAITS: ClassVar[int] = 5
 
@@ -39,7 +41,11 @@ class DivUniOpenInRunMap(SrOperation):
         if self._open_waits > DivUniOpenInRunMap.MAX_OPEN_WAITS:
             return self.round_fail(
                 status=f'点地图图标后地图页未打开,连续等待 {self._open_waits} 轮')
-        return self.round_by_find_and_click_area(
+        result = self.round_by_find_and_click_area(
             screen, '差分宇宙-探索', '按钮-地图',
             until_find_all=[('差分宇宙-地图', '标题-地图')],
             pre_delay=0.3, success_wait=1.5, retry_wait=1)
+        if result.is_success:
+            # until 的成功等待已在点击函数里睡过(success_wait=1.5),换状态不再补等
+            return self.round_success(status=DivUniOpenInRunMap.STATUS_MAP_OPENED)
+        return result

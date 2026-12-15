@@ -18,7 +18,9 @@ def _read_area_text(ctx: SrContext, screen, screen_name: str, area_name: str) ->
 
 class DivUniStartRun(SrOperation):
     """开一局新的常规演算:进入常规演算页选星阶、点启动,停在选面具页;
-    账号均衡等级远高于所选星阶时,游戏会弹「无奖励」确认框,op 自动确认继续开局。
+    账号均衡等级远高于所选星阶时,游戏会弹「无奖励」确认框,op 自动确认继续开局,
+    这一局确认过「无奖励」提示框时最终状态为「已停在欢愉假面页,该星阶无奖励」,
+    没出现过提示框则是「已停在欢愉假面页」。
     起点:差分宇宙(入口)或差分宇宙-模式选择,且没有进行中的对局;终点:差分宇宙-欢愉假面。
     副作用:开新局不可逆——「进行中」的位置被占,要结束只能走「结束并结算」;
     常规演算不消耗体力。周期演算与星阶 X 不支持。
@@ -27,6 +29,7 @@ class DivUniStartRun(SrOperation):
     """
     STATUS_RUNNING_EXISTS: ClassVar[str] = '已有进行中的对局'
     STATUS_AT_MASK: ClassVar[str] = '已停在欢愉假面页'
+    STATUS_AT_MASK_NO_REWARD: ClassVar[str] = '已停在欢愉假面页,该星阶无奖励'
 
     STAR_RANK_LIST: ClassVar[list[int]] = [1, 2, 3, 4, 5]
 
@@ -53,6 +56,7 @@ class DivUniStartRun(SrOperation):
         self._open_mode_waits: int = 0  # 打开模式选择节点的连等轮数
         self._choose_mode_waits: int = 0  # 选择常规演算节点的连等轮数
         self._no_reward_confirms: int = 0  # 「无奖励」确认框的连点轮数
+        self._no_reward_confirmed: bool = False  # 这局确认过「无奖励」提示框
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -144,7 +148,9 @@ class DivUniStartRun(SrOperation):
         screen = self.last_screenshot
         if self.round_by_find_area(screen, '差分宇宙-欢愉假面', '标题-欢愉假面').is_success:
             # 选星阶节点读到的难度标题写进运行结果 data,给调用方核对选档(设计书)
-            return self.round_success(status=DivUniStartRun.STATUS_AT_MASK,
+            status = (DivUniStartRun.STATUS_AT_MASK_NO_REWARD if self._no_reward_confirmed
+                      else DivUniStartRun.STATUS_AT_MASK)
+            return self.round_success(status=status,
                                       data=self._difficulty_title, wait=2)
         if self.round_by_find_area(
                 screen, '差分宇宙-常规演算', '提示弹框-无奖励警告').is_success:
@@ -157,6 +163,7 @@ class DivUniStartRun(SrOperation):
                 screen, '差分宇宙-常规演算', '提示弹框-确认',
                 pre_delay=0.3, success_wait=2, retry_wait=1)
             if result.is_success:
+                self._no_reward_confirmed = True
                 return self.round_wait(status='该星阶无奖励，已确认开局', wait=1)
             return result
         # 加载中:走节点重试预算(node_max_retry_times 兜底),非无界等待

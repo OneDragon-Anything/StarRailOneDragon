@@ -15,6 +15,8 @@ class DivUniCloseInRunMap(SrOperation):
 
     """
 
+    STATUS_BACK_EXPLORE: ClassVar[str] = '已回对局探索'
+
     #: 连等封顶(轮):点关闭后回对局探索通常 1 秒内
     MAX_CLOSE_WAITS: ClassVar[int] = 5
 
@@ -42,7 +44,11 @@ class DivUniCloseInRunMap(SrOperation):
         if self._close_waits > DivUniCloseInRunMap.MAX_CLOSE_WAITS:
             return self.round_fail(
                 status=f'点关闭后未回到对局探索,连续等待 {self._close_waits} 轮')
-        return self.round_by_find_and_click_area(
+        result = self.round_by_find_and_click_area(
             screen, '差分宇宙-地图', '按钮-关闭',
             until_find_all=[('差分宇宙-探索', '楼层类型')],
             pre_delay=0.3, success_wait=1.5, retry_wait=1)
+        if result.is_success:
+            # until 的成功等待已在点击函数里睡过(success_wait=1.5),换状态不再补等
+            return self.round_success(status=DivUniCloseInRunMap.STATUS_BACK_EXPLORE)
+        return result
