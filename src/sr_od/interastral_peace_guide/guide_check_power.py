@@ -69,15 +69,15 @@ class GuideCheckPower(SrOperation):
     @node_from(from_name='选择生存索引')
     @operation_node(name='识别开拓力和沉浸器数量')
     def check_power(self) -> OperationRoundResult:
-        screen = self.last_screenshot
-        x, y = self.get_power_and_qty(screen)
-
-        if x is None or y is None:
+        readings = read_resource_bar(self.ctx, self.last_screenshot, '指南-生存索引')
+        if readings is None or readings.power is None:
             return self.round_retry('检测开拓力和沉浸器数量失败', wait=1)
 
-        log.info('检测当前体力 %d 沉浸器数量 %d', x, y)
-        self.power = x
-        self.qty = y
+        # 两格排布（选中非「饰品提取」类别）不显示沉浸器，按 0 算
+        qty = readings.immersifier if readings.immersifier is not None else 0
+        log.info('检测当前体力 %d 沉浸器数量 %d', readings.power, qty)
+        self.power = readings.power
+        self.qty = qty
 
         return self.round_success()
 
