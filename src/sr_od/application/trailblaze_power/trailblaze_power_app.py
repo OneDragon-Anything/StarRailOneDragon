@@ -13,6 +13,7 @@ from sr_od.application.sr_application import SrApplication
 from sr_od.application.trailblaze_power import trailblaze_power_const
 from sr_od.application.trailblaze_power.trailblaze_power_config import (
     TrailblazePowerPlanItem,
+    compute_power_budget,
 )
 from sr_od.application.trailblaze_power.use_trailblaze_power import UseTrailblazePower
 from sr_od.context.sr_context import SrContext
@@ -41,6 +42,11 @@ class TrailblazePowerApp(SrApplication):
         self.last_mission: GuideMission | None = None  # 上一个挑战副本
         self.power: int = 0  # 剩余开拓力
         self.qty: int = 0  # 沉浸器数量
+        self.reserve_power: int = 0  # 后备开拓力 指南/补充弹窗读数
+        self.fuel_count: int = 0  # 燃料份数 补充弹窗读数
+        self.last_dispatched_plan: TrailblazePowerPlanItem | None = None  # 上一次派发的计划
+        self.dispatch_has_progress: bool = False  # 上一次派发后记账回调有没有带来完成
+        self.no_progress_count: int = 0  # 同一个计划连续派发无进展的次数 到 3 应用失败
 
     @operation_node(name='检查当前需要挑战的关卡', is_start_node=True)
     def check_task(self) -> OperationRoundResult:
@@ -48,7 +54,7 @@ class TrailblazePowerApp(SrApplication):
         判断下一个是什么副本
         :return:
         """
-        self.ctx.power_config.check_plan_run_times()
+        self.ctx.power_config.check_plan_run_times(self.run_record.get_current_dt())
         plan: TrailblazePowerPlanItem | None = self.ctx.power_config.get_next_plan()
 
         if plan is None:
@@ -66,12 +72,14 @@ class TrailblazePowerApp(SrApplication):
             power_result: GuidePowerResult = op_result.data
             self.power = power_result.power
             self.qty = power_result.qty
+            self.reserve_power = power_result.reserve_power
+            self.fuel_count = power_result.fuel_count
         return self.round_by_op_result(op_result)
 
     @node_from(from_name='打开指南检查体力')
     @operation_node(name='执行开拓力计划')
     def execute_plan(self) -> OperationRoundResult:
-        self.ctx.power_config.check_plan_run_times()
+        self.ctx.power_config.check_plan_run_times(self.run_record.get_current_dt())
         plan: TrailblazePowerPlanItem | None = self.ctx.power_config.get_next_plan()
         for _ in range(100):
             if plan is None:
@@ -81,7 +89,11 @@ class TrailblazePowerApp(SrApplication):
             if mission is None:
                 return self.round_success(TrailblazePowerApp.STATUS_NO_PLAN)
 
-            can_run_times: int = self.power // mission.power
+            budget: int = compute_power_budget(
+                self.power, self.reserve_power, self.fuel_count,
+                self.ctx.power_config.restore_power,
+            )
+            can_run_times: int = budget // mission.power
             if mission.cate.cn == '饰品提取':  # 饰品提取可以用沉浸器 可跑次数要加上沉浸器数量
                 can_run_times += self.qty
 
@@ -103,6 +115,15 @@ class TrailblazePowerApp(SrApplication):
         log.info(f'准备挑战 {mission.mission_name} 次数 {run_times}')
         if run_times == 0:
             return self.round_success(TrailblazePowerApp.STATUS_PLAN_FINISHED)
+
+        if self.last_dispatched_plan is plan and not self.dispatch_has_progress:
+            self.no_progress_count += 1
+        else:
+            self.no_progress_count = 0
+        if self.no_progress_count >= 3:
+            return self.round_fail('同一个计划连续 3 次没有进展')
+        self.last_dispatched_plan = plan
+        self.dispatch_has_progress = False
 
         self.last_mission = mission
 
@@ -133,6 +154,8 @@ class TrailblazePowerApp(SrApplication):
         if self.power < 0:
             self.power = 0
         self.ctx.power_config.add_run_times(self.last_mission.unique_id, finished_times)
+        if finished_times >= 1:  # 清零记账（0 次）不算有进展
+            self.dispatch_has_progress = True
 
     def on_oe_get_reward(self, qty: int):
         """
@@ -147,6 +170,9 @@ class TrailblazePowerApp(SrApplication):
                 self.power -= self.last_mission.power
 
             self.ctx.power_config.add_run_times(self.last_mission.unique_id, 1)
+
+        if qty >= 1:  # 清零记账（0 次）不算有进展
+            self.dispatch_has_progress = True
 
     @node_from(from_name='检查当前需要挑战的关卡')
     @node_from(from_name='执行开拓力计划', status=STATUS_NO_PLAN)

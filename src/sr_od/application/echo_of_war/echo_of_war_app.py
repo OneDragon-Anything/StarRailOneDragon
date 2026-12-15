@@ -1,9 +1,8 @@
-from typing import Optional
 
 from one_dragon.base.operation.application_run_record import AppRunRecord
 from one_dragon.base.operation.operation_edge import node_from
-from one_dragon.base.operation.operation_notify import NotifyTiming, node_notify
 from one_dragon.base.operation.operation_node import operation_node
+from one_dragon.base.operation.operation_notify import NotifyTiming, node_notify
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
@@ -12,9 +11,14 @@ from sr_od.application.echo_of_war.challenge_ehco_of_war import ChallengeEchoOfW
 from sr_od.application.echo_of_war.echo_of_war_run_record import EchoOfWarRunRecord
 from sr_od.application.sr_application import SrApplication
 from sr_od.application.trailblaze_power.trailblaze_power_app import TrailblazePowerApp
-from sr_od.application.trailblaze_power.trailblaze_power_config import TrailblazePowerPlanItem
+from sr_od.application.trailblaze_power.trailblaze_power_config import (
+    TrailblazePowerPlanItem,
+)
 from sr_od.context.sr_context import SrContext
-from sr_od.interastral_peace_guide.guide_check_power import GuideCheckPower, GuidePowerResult
+from sr_od.interastral_peace_guide.guide_check_power import (
+    GuideCheckPower,
+    GuidePowerResult,
+)
 from sr_od.interastral_peace_guide.guide_def import GuideMission
 
 
@@ -31,8 +35,8 @@ class EchoOfWarApp(SrApplication):
         判断下一个是什么副本
         :return:
         """
-        self.ctx.power_config.check_plan_run_times()
-        plan: Optional[TrailblazePowerPlanItem] = self.ctx.echo_of_war_config.next_plan_item
+        self.ctx.power_config.check_plan_run_times(self.run_record.get_current_dt())
+        plan: TrailblazePowerPlanItem | None = self.ctx.echo_of_war_config.next_plan_item
 
         if plan is None:
             return self.round_success(status=TrailblazePowerApp.STATUS_NO_PLAN)
@@ -58,10 +62,10 @@ class EchoOfWarApp(SrApplication):
     def _use_power(self) -> OperationRoundResult:
         config = self.ctx.echo_of_war_config
         config.check_plan_finished()
-        plan: Optional[TrailblazePowerPlanItem] = config.next_plan_item
+        plan: TrailblazePowerPlanItem | None = config.next_plan_item
         if plan is None:
             return self.round_success('无挑战计划')
-        mission: Optional[GuideMission] = self.ctx.guide_data.get_mission_by_unique_id(plan.mission_id)
+        mission: GuideMission | None = self.ctx.guide_data.get_mission_by_unique_id(plan.mission_id)
 
         run_times: int = self.power // mission.power
 
