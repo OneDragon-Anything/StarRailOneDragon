@@ -1149,17 +1149,17 @@
   - area_name: 文本-挑战次数-饰品提取
     area_type: none
     pc_rect:
-    - 1688
-    - 850
-    - 1730
-    - 888
+    - 1590
+    - 800
+    - 1725
+    - 890
   - area_name: 文本-挑战次数-其他
     area_type: none
     pc_rect:
-    - 1565
-    - 846
-    - 1630
-    - 886
+    - 1470
+    - 800
+    - 1628
+    - 885
 - screen_id: catapult
   screen_name: 弹珠机
   pc_alt: false
@@ -1393,9 +1393,9 @@
     area_type: template
     pc_rect:
     - 1800
-    - 860
+    - 790
     - 1900
-    - 940
+    - 950
     template_sub_dir: challenge_mission
     template_id: battle_times_plus
     template_match_threshold: 0.7
@@ -1403,9 +1403,9 @@
     area_type: template
     pc_rect:
     - 1400
-    - 860
+    - 790
     - 1550
-    - 940
+    - 950
     template_sub_dir: challenge_mission
     template_id: battle_times_minus
     template_match_threshold: 0.7
@@ -1420,9 +1420,9 @@
     area_type: template
     pc_rect:
     - 1800
-    - 830
+    - 790
     - 1900
-    - 910
+    - 950
     template_sub_dir: challenge_mission
     template_id: battle_times_plus
     template_match_threshold: 0.7
@@ -1430,9 +1430,9 @@
     area_type: template
     pc_rect:
     - 1190
-    - 830
+    - 790
     - 1300
-    - 910
+    - 950
     template_sub_dir: challenge_mission
     template_id: battle_times_minus
     template_match_threshold: 0.7
@@ -1594,6 +1594,8 @@
     - 955
     - 1155
     - 1010
+    goto_list:
+    - 快速刷取弹窗
   - area_name: 按钮-关闭副本
     area_type: none
     pc_rect:
@@ -1612,7 +1614,6 @@
     lcs_percent: 0.5
   - area_name: 标题-拟造花萼
     area_type: text
-    id_mark: true
     pc_rect:
     - 95
     - 45
@@ -1629,6 +1630,46 @@
     - 85
     text: 凝滞虚影
     lcs_percent: 0.5
+  - area_name: 文本-挑战次数
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 1470
+    - 800
+    - 1725
+    - 890
+    text: 挑战次数
+    lcs_percent: 0.75
+  - area_name: 文本-快速刷取
+    area_type: text
+    pc_rect:
+    - 985
+    - 958
+    - 1105
+    - 1010
+    text: 快速刷取
+    lcs_percent: 0.5
+  - area_name: 顶栏-资源条
+    area_type: none
+    pc_rect:
+    - 1250
+    - 40
+    - 1800
+    - 92
+  - area_name: 快捷补充开关-挪了
+    area_type: none
+    pc_rect:
+    - 1812
+    - 754
+    - 1880
+    - 802
+  - area_name: 快捷补充开关-没挪
+    area_type: none
+    pc_rect:
+    - 1812
+    - 800
+    - 1880
+    - 848
 - screen_id: character_ascend
   screen_name: 角色-等级提升
   pc_alt: false
@@ -8837,6 +8878,8 @@
     - 792
     text: 取消
     lcs_percent: 0.6
+    goto_list:
+    - 挑战副本
   - area_name: 按钮-确认快速刷取
     area_type: text
     pc_rect:
@@ -8867,27 +8910,6 @@
     - 672
     - 1150
     - 718
-  - area_name: 数字-消耗-开拓力
-    area_type: none
-    pc_rect:
-    - 862
-    - 672
-    - 935
-    - 718
-  - area_name: 数字-消耗-备用开拓力
-    area_type: none
-    pc_rect:
-    - 935
-    - 672
-    - 1040
-    - 718
-  - area_name: 数字-消耗-快速券
-    area_type: none
-    pc_rect:
-    - 1000
-    - 672
-    - 1150
-    - 718
   - area_name: 右上-快速券数量
     area_type: none
     pc_rect:
@@ -8908,6 +8930,20 @@
     - 1600
     - 45
     - 1742
+    - 92
+  - area_name: 按钮-刷取次数减
+    area_type: none
+    pc_rect:
+    - 480
+    - 570
+    - 540
+    - 608
+  - area_name: 顶栏-资源条
+    area_type: none
+    pc_rect:
+    - 1250
+    - 40
+    - 1800
     - 92
 - screen_id: fast_farm_result_dialog
   screen_name: 快速刷取结果弹窗
@@ -9373,6 +9409,29 @@
     - 248
     goto_list:
     - 指南-每日实训
+  - area_name: 顶栏-资源条
+    area_type: none
+    pc_rect:
+    - 1250
+    - 40
+    - 1800
+    - 92
+  - area_name: 按钮-开拓力加号-三胶囊
+    area_type: none
+    pc_rect:
+    - 1572
+    - 45
+    - 1610
+    - 85
+    goto_list:
+    - 开拓力补充弹窗
+  - area_name: 按钮-开拓力加号-两胶囊
+    area_type: none
+    pc_rect:
+    - 1740
+    - 45
+    - 1780
+    - 85
 - screen_id: guide_treasures
   screen_name: 指南-逐光捡金
   pc_alt: false
@@ -11206,6 +11265,103 @@
     - 759
     text: 取消
     lcs_percent: 0.6
+  - area_name: 按钮-确认
+    area_type: text
+    pc_rect:
+    - 1100
+    - 705
+    - 1250
+    - 765
+    text: 确认
+    lcs_percent: 0.5
+  - area_name: 卡片行-图标带
+    area_type: none
+    pc_rect:
+    - 740
+    - 430
+    - 1420
+    - 545
+  - area_name: 卡-后备开拓力图标-未选中
+    area_type: template
+    pc_rect:
+    - 740
+    - 430
+    - 1420
+    - 545
+    template_sub_dir: challenge_mission
+    template_id: power_card_reserve_unselected
+    template_match_threshold: 0.7
+  - area_name: 卡-后备开拓力图标-选中
+    area_type: template
+    pc_rect:
+    - 740
+    - 430
+    - 1420
+    - 545
+    template_sub_dir: challenge_mission
+    template_id: power_card_reserve_selected
+    template_match_threshold: 0.7
+  - area_name: 卡-燃料图标-未选中
+    area_type: template
+    pc_rect:
+    - 740
+    - 430
+    - 1420
+    - 545
+    template_sub_dir: challenge_mission
+    template_id: power_card_fuel_unselected
+    template_match_threshold: 0.7
+  - area_name: 卡-燃料图标-选中
+    area_type: template
+    pc_rect:
+    - 740
+    - 430
+    - 1420
+    - 545
+    template_sub_dir: challenge_mission
+    template_id: power_card_fuel_selected
+    template_match_threshold: 0.7
+  - area_name: 卡-星琼图标-未选中
+    area_type: template
+    pc_rect:
+    - 740
+    - 430
+    - 1420
+    - 545
+    template_sub_dir: challenge_mission
+    template_id: power_card_stellar_jade_unselected
+    template_match_threshold: 0.7
+  - area_name: 卡-星琼图标-选中
+    area_type: template
+    pc_rect:
+    - 740
+    - 430
+    - 1420
+    - 545
+    template_sub_dir: challenge_mission
+    template_id: power_card_stellar_jade_selected
+    template_match_threshold: 0.9
+  - area_name: 卡片行-数量带
+    area_type: none
+    pc_rect:
+    - 740
+    - 545
+    - 1420
+    - 580
+  - area_name: 说明-选中卡
+    area_type: none
+    pc_rect:
+    - 700
+    - 585
+    - 1220
+    - 620
+  - area_name: 顶栏-资源条
+    area_type: none
+    pc_rect:
+    - 1250
+    - 40
+    - 1800
+    - 92
 - screen_id: relic_detail
   screen_name: 遗器详情
   pc_alt: true

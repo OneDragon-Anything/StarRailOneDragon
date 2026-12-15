@@ -30,6 +30,8 @@ area_list:
   - 792
   text: 取消
   lcs_percent: 0.6
+  goto_list:
+  - 挑战副本
 - area_name: 按钮-确认快速刷取
   area_type: text
   pc_rect:
@@ -60,27 +62,6 @@ area_list:
   - 672
   - 1150
   - 718
-- area_name: 数字-消耗-开拓力
-  area_type: none
-  pc_rect:
-  - 862
-  - 672
-  - 935
-  - 718
-- area_name: 数字-消耗-备用开拓力
-  area_type: none
-  pc_rect:
-  - 935
-  - 672
-  - 1040
-  - 718
-- area_name: 数字-消耗-快速券
-  area_type: none
-  pc_rect:
-  - 1000
-  - 672
-  - 1150
-  - 718
 - area_name: 右上-快速券数量
   area_type: none
   pc_rect:
@@ -101,4 +82,18 @@ area_list:
   - 1600
   - 45
   - 1742
+  - 92
+- area_name: 按钮-刷取次数减
+  area_type: none
+  pc_rect:
+  - 480
+  - 570
+  - 540
+  - 608
+- area_name: 顶栏-资源条
+  area_type: none
+  pc_rect:
+  - 1250
+  - 40
+  - 1800
   - 92

@@ -74,3 +74,26 @@ area_list:
   - 248
   goto_list:
   - 指南-每日实训
+- area_name: 顶栏-资源条
+  area_type: none
+  pc_rect:
+  - 1250
+  - 40
+  - 1800
+  - 92
+- area_name: 按钮-开拓力加号-三胶囊
+  area_type: none
+  pc_rect:
+  - 1572
+  - 45
+  - 1610
+  - 85
+  goto_list:
+  - 开拓力补充弹窗
+- area_name: 按钮-开拓力加号-两胶囊
+  area_type: none
+  pc_rect:
+  - 1740
+  - 45
+  - 1780
+  - 85
