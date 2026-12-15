@@ -7,12 +7,6 @@ from sr_od.interastral_peace_guide.guide_data import SrGuideData
 from sr_od.interastral_peace_guide.guide_def import GuideCategory, GuideMission
 
 
-class RestorePowerEnum(Enum):
-    NONE = ConfigItem('不使用')
-    RESERVE_ONLY = ConfigItem('使用后备开拓力')
-    RESERVE_AND_FUEL = ConfigItem('同时使用后备开拓力和燃料')
-
-
 class FastTicketEnum(Enum):
     OFF = ConfigItem('不使用')
     ON = ConfigItem('有券就用')
@@ -21,20 +15,18 @@ class FastTicketEnum(Enum):
 FUEL_POWER: int = 60  # 一份燃料换的开拓力；「开拓力补充」窗口里燃料卡的说明写着「兑换60开拓力」
 
 
-def compute_power_budget(power: int, reserve_power: int, fuel_count: int, restore_option: str) -> int:
+def compute_power_budget(power: int, reserve_power: int, fuel_count: int, quick_restore: bool) -> int:
     """
-    按配置的补充开拓力选项算本次运行可用的总开拓力(燃料按整份折算)
+    按「快捷补充开拓力」开关算本次运行可用的总开拓力(燃料按整份折算)
     :param power: 当前开拓力
     :param reserve_power: 当前后备开拓力
     :param fuel_count: 当前燃料份数
-    :param restore_option: 配置的补充开拓力选项(RestorePowerEnum 成员的值)
+    :param quick_restore: 「快捷补充开拓力」开关
     :return: 可用总开拓力
     """
     budget = power
-    if restore_option in (RestorePowerEnum.RESERVE_ONLY.value.value, RestorePowerEnum.RESERVE_AND_FUEL.value.value):
-        budget += reserve_power
-    if restore_option == RestorePowerEnum.RESERVE_AND_FUEL.value.value:
-        budget += fuel_count * FUEL_POWER
+    if quick_restore:
+        budget += reserve_power + fuel_count * FUEL_POWER
     return budget
 
 
@@ -235,7 +227,7 @@ class TrailblazePowerConfig(YamlConfig):
 
         data['history_teams'] = history_teams
         data['loop'] = self.loop
-        data['restore_power'] = self.restore_power
+        data['quick_restore'] = self.quick_restore
         data['use_fast_ticket'] = self.use_fast_ticket
         data['plan_reset_dt'] = self.plan_reset_dt
 
@@ -273,15 +265,20 @@ class TrailblazePowerConfig(YamlConfig):
         return YamlConfigAdapter(self, 'loop', True)
 
     @property
-    def restore_power(self) -> str:
+    def quick_restore(self) -> bool:
         """
-        开拓力不够时用什么补(RestorePowerEnum 成员的值)
+        快捷补充开拓力:开着时程序把游戏里的开关调成开,开拓力不够游戏自己扣,
+        先后备开拓力、不够再扣燃料(一个燃料换 60 点,多出来的返还)
         """
-        return self.get('restore_power', RestorePowerEnum.RESERVE_AND_FUEL.value.value)
+        return self.get('quick_restore', True)
 
-    @restore_power.setter
-    def restore_power(self, new_value: str) -> None:
-        self.update('restore_power', new_value)
+    @quick_restore.setter
+    def quick_restore(self, new_value: bool) -> None:
+        self.update('quick_restore', new_value)
+
+    @property
+    def quick_restore_adapter(self) -> YamlConfigAdapter:
+        return YamlConfigAdapter(self, 'quick_restore', True)
 
     @property
     def use_fast_ticket(self) -> str:
@@ -306,39 +303,11 @@ class TrailblazePowerConfig(YamlConfig):
         self.update('plan_reset_dt', new_value)
 
     @property
-    def allow_reserve_power(self) -> bool:
-        """
-        允许用后备开拓力补足缺口
-        """
-        return self.restore_power in (
-            RestorePowerEnum.RESERVE_ONLY.value.value,
-            RestorePowerEnum.RESERVE_AND_FUEL.value.value,
-        )
-
-    @property
-    def allow_fuel(self) -> bool:
-        """
-        允许用燃料补足缺口
-        """
-        return self.restore_power == RestorePowerEnum.RESERVE_AND_FUEL.value.value
-
-    @property
-    def quick_restore_on(self) -> bool:
-        """
-        游戏里的「快捷补充开拓力」开关要不要调成开(只有「同时使用」一档要开)
-        """
-        return self.restore_power == RestorePowerEnum.RESERVE_AND_FUEL.value.value
-
-    @property
     def use_fast_ticket_enabled(self) -> bool:
         """
         有快速刷取券就用券刷
         """
         return self.use_fast_ticket == FastTicketEnum.ON.value.value
-
-    @property
-    def restore_power_adapter(self) -> YamlConfigAdapter:
-        return YamlConfigAdapter(self, 'restore_power', RestorePowerEnum.RESERVE_AND_FUEL.value.value)
 
     @property
     def use_fast_ticket_adapter(self) -> YamlConfigAdapter:

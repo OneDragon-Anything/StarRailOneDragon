@@ -29,7 +29,6 @@ from one_dragon_qt.widgets.setting_card.switch_setting_card import SwitchSetting
 from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterface
 from sr_od.application.trailblaze_power.trailblaze_power_config import (
     FastTicketEnum,
-    RestorePowerEnum,
     TrailblazePowerPlanItem,
 )
 from sr_od.config.team_config import FileNumEnum, TeamNumEnum
@@ -296,12 +295,11 @@ class PowerPlanInterface(VerticalScrollInterface):
             content='开启时，计划全部跑完会从头再来，直到开拓力（和允许的补充资源）用尽；'
                     '关着时，计划跑完一遍就停，到下一个游戏刷新日再从头开始'
         )
-        self.restore_power_opt = ComboBoxSettingCard(
-            icon=FluentIcon.ADD_TO, title='补充开拓力',
-            content='开拓力不够时用后备开拓力（和燃料）补足，不会用星琼；'
-                    '程序会按这里的选择调游戏里的「快捷补充开拓力」开关（调完不恢复）；'
-                    '开着「循环执行」时，会把它们一直用到不够刷一次',
-            options_enum=RestorePowerEnum,
+        self.quick_restore_opt = SwitchSettingCard(
+            icon=FluentIcon.ADD_TO, title='快捷补充开拓力',
+            content='和游戏里的同名开关一致：程序进副本面板时会把它按这里的开关拨好'
+                    '（调完不恢复）；开着时开拓力不够游戏会自己扣，先后备开拓力、'
+                    '不够再扣燃料（不会用星琼）；关着时开拓力不够这一轮就不刷了'
         )
         self.use_fast_ticket_opt = ComboBoxSettingCard(
             icon=FluentIcon.SPEED_HIGH, title='快速刷取',
@@ -309,7 +307,7 @@ class PowerPlanInterface(VerticalScrollInterface):
             options_enum=FastTicketEnum,
         )
         self.content_widget.add_widget(
-            HorizontalSettingCardGroup([self.loop_opt, self.restore_power_opt, self.use_fast_ticket_opt], spacing=6)
+            HorizontalSettingCardGroup([self.loop_opt, self.quick_restore_opt, self.use_fast_ticket_opt], spacing=6)
         )
 
         self.cancel_btn = PushButton(icon=FluentIcon.CANCEL, text='撤销')
@@ -345,7 +343,7 @@ class PowerPlanInterface(VerticalScrollInterface):
         VerticalScrollInterface.on_interface_shown(self)
 
         self.loop_opt.init_with_adapter(self.ctx.power_config.loop_adapter)
-        self.restore_power_opt.init_with_adapter(self.ctx.power_config.restore_power_adapter)
+        self.quick_restore_opt.init_with_adapter(self.ctx.power_config.quick_restore_adapter)
         self.use_fast_ticket_opt.init_with_adapter(self.ctx.power_config.use_fast_ticket_adapter)
         self.update_plan_list_display()
 

@@ -23,7 +23,7 @@ _INNER_SWEEP_ERROR_DEFAULT: str = UseTrailblazePower.SWEEP_ERROR_UNKNOWN
 class UseTrailblazePowerByName(SrOperation):
     """按名字指定一个副本,用开拓力刷若干次(指南传送、选次数、配队、战斗),刷完回大世界。
     起点:任意可控画面;终点:大世界。
-    副作用:真实消耗开拓力(拟造花萼每次 10,凝滞虚影每次 30,侵蚀隧洞每次 40),不可退。发起前须向用户说明并获同意。体力计划里开了「快速刷取」或「补充开拓力」时，还会消耗快速刷取券 / 后备开拓力 / 燃料；会把游戏里的「快捷补充开拓力」开关按体力计划的配置调好（调完不恢复）。
+    副作用:真实消耗开拓力(拟造花萼每次 10,凝滞虚影每次 30,侵蚀隧洞每次 40),不可退。发起前须向用户说明并获同意。体力计划里开了「快速刷取」或「快捷补充开拓力」时，还会消耗快速刷取券 / 后备开拓力 / 燃料；会把游戏里的「快捷补充开拓力」开关按体力计划的配置调好（调完不恢复）。
     开拓力不够时按「开拓力不足」结束。
     返回成功时状态有三种:「刷完」「开拓力不足」(刷成次数是 0 表示开场就不够,次数看运行日志)「连败放弃」,调用方要分清。
     返回失败有三种:刷本那一步(UseTrailblazePower)没跑完、回不了大世界、没刷满又不是开拓力不足也不是连败放弃。
@@ -31,7 +31,7 @@ class UseTrailblazePowerByName(SrOperation):
     实际消耗的开拓力按「单次开拓力 ×(刷成次数 + 失败场次)」算:刷成次数数的是次数,失败场次数的是场数,
     计划次数大于 1 时只是估算,计划次数是 1 时是准的。
 
-    :param ctx: 上下文;刷本跟随体力计划配置的「快速刷取」「补充开拓力」两个开关(见副作用),本操作单元不另收这两个开关的参数
+    :param ctx: 上下文;刷本跟随体力计划配置的「快速刷取」「快捷补充开拓力」两个开关(见副作用),本操作单元不另收这两个开关的参数
     :param category: 指南「生存索引」下的分类名:拟造花萼（金）/ 拟造花萼（赤）/ 凝滞虚影 / 侵蚀隧洞
     :param mission: 关卡名,如「丰饶之蕾」
     :param region: 关卡所在的区域名,如「边缘通路」
@@ -109,9 +109,7 @@ class UseTrailblazePowerByName(SrOperation):
             plan_times=self.plan_times,
             on_battle_success=self._on_battle_success,
             use_fast_ticket=self.ctx.power_config.use_fast_ticket_enabled,
-            allow_reserve=self.ctx.power_config.allow_reserve_power,
-            allow_fuel=self.ctx.power_config.allow_fuel,
-            quick_restore=self.ctx.power_config.quick_restore_on,
+            quick_restore=self.ctx.power_config.quick_restore,
         )
         inner_result = inner.execute()
         self._inner_success = inner_result.success

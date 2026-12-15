@@ -66,7 +66,7 @@ class TrailblazePowerApp(SrApplication):
     @node_from(from_name='执行开拓力计划')
     @operation_node(name='打开指南检查体力')
     def open_guide(self) -> OperationRoundResult:
-        op = GuideCheckPower(self.ctx, read_supplement=True)
+        op = GuideCheckPower(self.ctx, read_supplement=self.ctx.power_config.quick_restore)
         op_result = op.execute()
         if op_result.success:
             power_result: GuidePowerResult = op_result.data
@@ -91,7 +91,7 @@ class TrailblazePowerApp(SrApplication):
 
             budget: int = compute_power_budget(
                 self.power, self.reserve_power, self.fuel_count,
-                self.ctx.power_config.restore_power,
+                self.ctx.power_config.quick_restore,
             )
             can_run_times: int = budget // mission.power
             if mission.cate.cn == '饰品提取':  # 饰品提取可以用沉浸器 可跑次数要加上沉浸器数量
@@ -135,17 +135,13 @@ class TrailblazePowerApp(SrApplication):
                                              team_name=plan.team_name,
                                              support_character=plan.support if plan.support != 'none' else None,
                                              get_reward_callback=self.on_oe_get_reward,
-                                             allow_reserve=self.ctx.power_config.allow_reserve_power,
-                                             allow_fuel=self.ctx.power_config.allow_fuel,
-                                             quick_restore=self.ctx.power_config.quick_restore_on)
+                                             quick_restore=self.ctx.power_config.quick_restore)
         else:
             op = UseTrailblazePower(self.ctx, mission, plan.team_num, run_times,
                                     support=plan.support if plan.support != 'none' else None,
                                     on_battle_success=self._on_normal_task_success,
                                     use_fast_ticket=self.ctx.power_config.use_fast_ticket_enabled,
-                                    allow_reserve=self.ctx.power_config.allow_reserve_power,
-                                    allow_fuel=self.ctx.power_config.allow_fuel,
-                                    quick_restore=self.ctx.power_config.quick_restore_on)
+                                    quick_restore=self.ctx.power_config.quick_restore)
 
         op_result = op.execute()
         if mission.cate.cn == '饰品提取' \

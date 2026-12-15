@@ -85,10 +85,7 @@ class GuideCheckPower(SrOperation):
     @operation_node(name='要不要读补充资源')
     def check_supplement_needed(self) -> OperationRoundResult:
         if not self.read_supplement:
-            # 只给开拓力计划用：别的调用方即使配置允许也维持原行为，不读、不点加号
-            return self.round_success(status='不用')
-        config = self.ctx.power_config
-        if not config.allow_reserve_power and not config.allow_fuel:
+            # 只给开拓力计划用：别的调用方维持原行为，不读、不点加号
             return self.round_success(status='不用')
         return self.round_success(status='要读后备')
 
@@ -125,7 +122,7 @@ class GuideCheckPower(SrOperation):
     @node_from(from_name='读后备开拓力', success=False)
     @operation_node(name='要不要读燃料')
     def check_fuel_needed(self) -> OperationRoundResult:
-        if not self.ctx.power_config.allow_fuel:
+        if not self.read_supplement:
             return self.round_success(status='不用')
         # 「打开补充弹窗」带等待、每轮从头重跑，交棒前清它的两个标记
         self.plus_clicked = False
