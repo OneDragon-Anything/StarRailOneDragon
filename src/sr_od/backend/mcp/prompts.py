@@ -44,8 +44,13 @@ def render_instructions() -> str:
   - 米游社账号数据这一族（mys_ 开头的五个工具），多数工具都会返回的 status 有四种：
     - success：做成了。message 是一句简短说明。取到数据时，数据在 data 里。
     - error：没做成。data 是 null。原因写在 message 里。按 message 处理。
-    - verification_required：需要先完成人机验证。这次没有取到数据。data.url 是验证页地址。使用者在浏览器完成验证后，调用 mys_get_characters 确认登录结果。
-    - session_expired：登录已过期。data 是 null。本机数据不受影响。调用 mys_login 重新登录。
+    - verification_required：需要先完成人机验证。这次没有取到数据。data.url 是验证页地址。
+    - session_expired：登录已过期。data 是 null。本机数据不受影响。
+    - 三个取数工具（mys_get_characters、mys_get_roster_detail、mys_evaluate_relic_substats）遇到下面这几种情况时的处理：
+      - 需要人机验证(verification_required)：之前调用 mys_login 时米游社要求人机验证，使用者还没有完成，登录没有完成。验证页由 mys_login 在本机临时提供，不是米游社网站的页面;取数工具不会打开它，页面没有打开时把地址交给使用者在浏览器里打开。使用者完成验证后，登录会在后台自动继续;之后调一次取数工具确认结果:验证通过，才向米游社取数据;验证没有通过，那一次调用返回 error，并且只返回那一次。使用者在验证页取消验证时，这次登录作废，之后的返回里看不出有过这次取消，登录还是没有完成，要重新调用 mys_login。
+      - 登录过期(session_expired)：可能是米游社这次明确说登录失效了，也可能是本机的登录会话之前就记了过期标记、这次根本没有向米游社发请求。过期标记记下之后，取数工具不再向米游社发请求，一直返回这个状态，直到调用 mys_login 重新登录成功。
+      - 连续 3 次验证没通过：不会当场返回，而是记下来，等之后调用任何一个取数工具时，才以 error 返回，并且只返回这一次;返回它的那次调用没有向米游社取数据。
+      - 取数返回错误码 1034：米游社要求先做风控验证。这种验证本版本没有实现，不会有验证页，只能稍后重试或反馈。
 - 货币战争的七个查询工具不用上面那套三个字段：cw_char_lookup、cw_trait_lookup、cw_equip_lookup、cw_item_lookup、cw_invest_lookup、cw_spot_light_lookup、cw_affix_lookup。
   - 它们的返回只有 status 和 matches（命中的条目列表）两个字段。
   - 它们的 status 也只有 success、ambiguous、not_found 三种：
