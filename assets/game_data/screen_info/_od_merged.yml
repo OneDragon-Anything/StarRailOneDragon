@@ -19304,37 +19304,37 @@
     id_mark: true
     pc_rect:
     - 680
-    - 485
+    - 365
     - 1240
-    - 530
+    - 535
     text: 将进行结算并重置进度
     lcs_percent: 0.6
   - area_name: 文本-确定要结束进程吗
     area_type: text
     id_mark: true
     pc_rect:
-    - 850
-    - 524
-    - 1115
-    - 568
+    - 840
+    - 398
+    - 1120
+    - 572
     text: 确定要结束进程吗
     lcs_percent: 0.6
   - area_name: 标题-提示
     area_type: text
     pc_rect:
-    - 912
-    - 381
-    - 1007
-    - 444
+    - 905
+    - 275
+    - 1015
+    - 450
     text: 提示
     lcs_percent: 0.6
   - area_name: 按钮-取消
     area_type: text
     pc_rect:
-    - 700
-    - 645
-    - 850
-    - 695
+    - 690
+    - 638
+    - 860
+    - 805
     text: 取消
     lcs_percent: 0.6
     goto_list:
@@ -19342,12 +19342,30 @@
   - area_name: 按钮-确认
     area_type: text
     pc_rect:
-    - 1115
-    - 645
-    - 1255
-    - 695
+    - 1105
+    - 638
+    - 1265
+    - 805
     text: 确认
     lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-结算
+  - area_name: 文本-当前进度可获
+    area_type: text
+    pc_rect:
+    - 860
+    - 468
+    - 1060
+    - 522
+    text: 当前进度可获
+    lcs_percent: 0.6
+  - area_name: 读数-可获得奖励
+    area_type: none
+    pc_rect:
+    - 360
+    - 555
+    - 1560
+    - 700
 - screen_id: div_uni_explore
   screen_name: 差分宇宙-探索
   pc_alt: true
@@ -19422,6 +19440,42 @@
     - 1030
     text: 点击空白处关闭
     lcs_percent: 0.6
+  - area_name: 按钮-暂停菜单
+    area_type: none
+    pc_rect:
+    - 20
+    - 55
+    - 100
+    - 115
+    goto_list:
+    - 差分宇宙-暂停菜单
+  - area_name: 按钮-攻略推荐
+    area_type: none
+    pc_rect:
+    - 155
+    - 55
+    - 225
+    - 115
+    goto_list:
+    - 差分宇宙-攻略推荐
+  - area_name: 按钮-教学目录
+    area_type: none
+    pc_rect:
+    - 225
+    - 55
+    - 305
+    - 115
+    goto_list:
+    - 差分宇宙-教学目录
+  - area_name: 按钮-地图
+    area_type: none
+    pc_rect:
+    - 300
+    - 55
+    - 380
+    - 115
+    goto_list:
+    - 差分宇宙-地图
 - screen_id: div_uni_regular_calc
   screen_name: 差分宇宙-常规演算
   pc_alt: false
@@ -19577,3 +19631,748 @@
     - 690
     - 157
     - 750
+- screen_id: div_uni_choose_bless
+  screen_name: 差分宇宙-选择祝福
+  pc_alt: false
+  area_list:
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 25
+    - 215
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 标题-选择祝福
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 60
+    - 240
+    - 105
+    text: 选择祝福
+    lcs_percent: 0.6
+  - area_name: 文本-选择说明
+    area_type: none
+    pc_rect:
+    - 600
+    - 120
+    - 1320
+    - 172
+  - area_name: 祝福卡-1
+    area_type: none
+    pc_rect:
+    - 283
+    - 247
+    - 684
+    - 845
+  - area_name: 祝福卡-2
+    area_type: none
+    pc_rect:
+    - 760
+    - 247
+    - 1160
+    - 845
+  - area_name: 祝福卡-3
+    area_type: none
+    pc_rect:
+    - 1237
+    - 247
+    - 1637
+    - 845
+  - area_name: 按钮-确认
+    area_type: text
+    pc_rect:
+    - 1570
+    - 930
+    - 1810
+    - 1000
+    text: 确认
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 按钮-图例
+    area_type: text
+    pc_rect:
+    - 1330
+    - 40
+    - 1440
+    - 90
+    text: 图例
+    lcs_percent: 0.6
+  - area_name: 按钮-查看祝福与方程
+    area_type: text
+    pc_rect:
+    - 1510
+    - 40
+    - 1730
+    - 90
+    text: 查看祝福与方程
+    lcs_percent: 0.6
+  - area_name: 读数-宇宙碎片
+    area_type: none
+    pc_rect:
+    - 1690
+    - 40
+    - 1790
+    - 85
+  - area_name: 按钮-局内攻略
+    area_type: text
+    pc_rect:
+    - 60
+    - 120
+    - 200
+    - 172
+    text: 局内攻略
+    lcs_percent: 0.6
+  - area_name: 按钮-简略描述
+    area_type: text
+    pc_rect:
+    - 1740
+    - 120
+    - 1890
+    - 172
+    text: 简略描述
+    lcs_percent: 0.6
+  - area_name: 文本-方程影响提示
+    area_type: none
+    pc_rect:
+    - 100
+    - 910
+    - 1500
+    - 995
+- screen_id: div_uni_map
+  screen_name: 差分宇宙-地图
+  pc_alt: false
+  area_list:
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 25
+    - 215
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 标题-地图
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 58
+    - 195
+    - 100
+    text: 地图
+    lcs_percent: 0.6
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 按钮-特性
+    area_type: text
+    pc_rect:
+    - 1520
+    - 35
+    - 1640
+    - 95
+    text: 特性
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-特性
+  - area_name: 读数-宇宙碎片
+    area_type: none
+    pc_rect:
+    - 1690
+    - 40
+    - 1790
+    - 85
+  - area_name: 页签-地图
+    area_type: none
+    pc_rect:
+    - 625
+    - 25
+    - 720
+    - 105
+  - area_name: 页签-祝福
+    area_type: none
+    pc_rect:
+    - 723
+    - 25
+    - 813
+    - 105
+  - area_name: 页签-面具详情
+    area_type: none
+    pc_rect:
+    - 817
+    - 25
+    - 907
+    - 105
+    goto_list:
+    - 差分宇宙-面具详情
+  - area_name: 页签-沿途站点
+    area_type: none
+    pc_rect:
+    - 912
+    - 25
+    - 1003
+    - 105
+    goto_list:
+    - 差分宇宙-沿途站点
+  - area_name: 页签-方程
+    area_type: none
+    pc_rect:
+    - 1008
+    - 25
+    - 1103
+    - 105
+  - area_name: 页签-奇物
+    area_type: none
+    pc_rect:
+    - 1105
+    - 25
+    - 1195
+    - 105
+  - area_name: 页签-加权奇物
+    area_type: none
+    pc_rect:
+    - 1200
+    - 25
+    - 1290
+    - 105
+  - area_name: 文本-当前区域
+    area_type: text
+    pc_rect:
+    - 440
+    - 330
+    - 580
+    - 375
+    text: 当前区域
+    lcs_percent: 0.6
+  - area_name: 文本-探索进度
+    area_type: text
+    pc_rect:
+    - 150
+    - 790
+    - 560
+    - 840
+    text: 探索进度
+    lcs_percent: 0.6
+  - area_name: 路线-当前区域节点
+    area_type: none
+    pc_rect:
+    - 412
+    - 380
+    - 608
+    - 590
+  - area_name: 区域卡-说明
+    area_type: none
+    pc_rect:
+    - 300
+    - 870
+    - 1280
+    - 960
+  - area_name: 区域卡-信标
+    area_type: none
+    pc_rect:
+    - 1280
+    - 900
+    - 1560
+    - 975
+- screen_id: div_uni_mask_detail
+  screen_name: 差分宇宙-面具详情
+  pc_alt: false
+  area_list:
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 25
+    - 215
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 标题-面具详情
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 58
+    - 235
+    - 100
+    text: 面具详情
+    lcs_percent: 0.6
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 按钮-特性
+    area_type: text
+    pc_rect:
+    - 1520
+    - 35
+    - 1640
+    - 95
+    text: 特性
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-特性
+  - area_name: 读数-宇宙碎片
+    area_type: none
+    pc_rect:
+    - 1690
+    - 40
+    - 1790
+    - 85
+  - area_name: 页签-地图
+    area_type: none
+    pc_rect:
+    - 625
+    - 25
+    - 720
+    - 105
+    goto_list:
+    - 差分宇宙-地图
+  - area_name: 页签-祝福
+    area_type: none
+    pc_rect:
+    - 723
+    - 25
+    - 813
+    - 105
+  - area_name: 页签-面具详情
+    area_type: none
+    pc_rect:
+    - 817
+    - 25
+    - 907
+    - 105
+  - area_name: 页签-沿途站点
+    area_type: none
+    pc_rect:
+    - 912
+    - 25
+    - 1003
+    - 105
+    goto_list:
+    - 差分宇宙-沿途站点
+  - area_name: 按钮-战斗效果
+    area_type: text
+    pc_rect:
+    - 1690
+    - 150
+    - 1860
+    - 205
+    text: 战斗效果
+    lcs_percent: 0.6
+  - area_name: 文本-面具名
+    area_type: none
+    pc_rect:
+    - 290
+    - 145
+    - 1500
+    - 198
+  - area_name: 文本-面具等级与愿力
+    area_type: none
+    pc_rect:
+    - 290
+    - 198
+    - 760
+    - 252
+  - area_name: 文本-面具效果
+    area_type: none
+    pc_rect:
+    - 185
+    - 320
+    - 1870
+    - 580
+- screen_id: div_uni_station_deck
+  screen_name: 差分宇宙-沿途站点
+  pc_alt: false
+  area_list:
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 25
+    - 215
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 标题-沿途站点
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 58
+    - 235
+    - 100
+    text: 沿途站点
+    lcs_percent: 0.6
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 按钮-区域说明
+    area_type: text
+    pc_rect:
+    - 1480
+    - 35
+    - 1660
+    - 95
+    text: 区域说明
+    lcs_percent: 0.6
+  - area_name: 读数-宇宙碎片
+    area_type: none
+    pc_rect:
+    - 1690
+    - 40
+    - 1790
+    - 85
+  - area_name: 页签-地图
+    area_type: none
+    pc_rect:
+    - 625
+    - 25
+    - 720
+    - 105
+    goto_list:
+    - 差分宇宙-地图
+  - area_name: 页签-祝福
+    area_type: none
+    pc_rect:
+    - 723
+    - 25
+    - 813
+    - 105
+  - area_name: 页签-面具详情
+    area_type: none
+    pc_rect:
+    - 817
+    - 25
+    - 907
+    - 105
+    goto_list:
+    - 差分宇宙-面具详情
+  - area_name: 页签-沿途站点
+    area_type: none
+    pc_rect:
+    - 912
+    - 25
+    - 1003
+    - 105
+  - area_name: 文本-待抽区
+    area_type: text
+    pc_rect:
+    - 170
+    - 115
+    - 360
+    - 168
+    text: 待抽区
+    lcs_percent: 0.6
+  - area_name: 文本-弃牌区
+    area_type: text
+    pc_rect:
+    - 420
+    - 115
+    - 620
+    - 168
+    text: 弃牌区
+    lcs_percent: 0.6
+  - area_name: 文本-持有上限
+    area_type: none
+    pc_rect:
+    - 1420
+    - 190
+    - 1810
+    - 230
+  - area_name: 站点卡-预览
+    area_type: none
+    pc_rect:
+    - 165
+    - 240
+    - 1805
+    - 715
+  - area_name: 站点卡-列表
+    area_type: none
+    pc_rect:
+    - 145
+    - 810
+    - 1870
+    - 1025
+- screen_id: div_uni_trait
+  screen_name: 差分宇宙-特性
+  pc_alt: false
+  area_list:
+  - area_name: 标题-特性
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 880
+    - 20
+    - 1040
+    - 95
+    text: 特性
+    lcs_percent: 0.6
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
+    goto_list:
+    - 差分宇宙-地图
+  - area_name: 特性列表
+    area_type: none
+    pc_rect:
+    - 370
+    - 165
+    - 1570
+    - 1000
+- screen_id: div_uni_settle_result
+  screen_name: 差分宇宙-结算
+  pc_alt: false
+  area_list:
+  - area_name: 文本-探索中断
+    area_type: text
+    pc_rect:
+    - 300
+    - 365
+    - 580
+    - 460
+    text: 探索中断
+    lcs_percent: 0.6
+  - area_name: 文本-分析报告
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 1505
+    - 125
+    - 1640
+    - 180
+    text: 分析报告
+    lcs_percent: 0.6
+  - area_name: 按钮-返回主界面
+    area_type: text
+    pc_rect:
+    - 850
+    - 940
+    - 1070
+    - 1005
+    text: 返回主界面
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙
+  - area_name: 文本-模式与进度
+    area_type: text
+    pc_rect:
+    - 250
+    - 450
+    - 630
+    - 488
+    text: 常规演算
+    lcs_percent: 0.6
+  - area_name: 读数-拟合等级
+    area_type: none
+    pc_rect:
+    - 360
+    - 150
+    - 520
+    - 350
+  - area_name: 读数-难度
+    area_type: none
+    pc_rect:
+    - 400
+    - 500
+    - 480
+    - 605
+  - area_name: 读数-获得奖励
+    area_type: none
+    pc_rect:
+    - 245
+    - 680
+    - 635
+    - 822
+  - area_name: 读数-构筑内容
+    area_type: none
+    pc_rect:
+    - 685
+    - 305
+    - 1690
+    - 795
+- screen_id: div_uni_tutorial
+  screen_name: 差分宇宙-教学目录
+  pc_alt: false
+  area_list:
+  - area_name: 标题-教学目录
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 80
+    - 25
+    - 210
+    - 72
+    text: 教学目录
+    lcs_percent: 0.6
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 分类页签栏
+    area_type: none
+    pc_rect:
+    - 75
+    - 110
+    - 800
+    - 175
+  - area_name: 搜索框
+    area_type: none
+    pc_rect:
+    - 85
+    - 190
+    - 560
+    - 245
+  - area_name: 按钮-清空搜索
+    area_type: none
+    pc_rect:
+    - 495
+    - 190
+    - 560
+    - 240
+  - area_name: 教学列表
+    area_type: none
+    pc_rect:
+    - 85
+    - 255
+    - 575
+    - 1010
+  - area_name: 教学详情
+    area_type: none
+    pc_rect:
+    - 610
+    - 195
+    - 1845
+    - 940
+  - area_name: 按钮-上一页
+    area_type: text
+    pc_rect:
+    - 930
+    - 950
+    - 1200
+    - 1015
+    text: 上一页
+    lcs_percent: 0.6
+  - area_name: 按钮-下一页
+    area_type: text
+    pc_rect:
+    - 1250
+    - 950
+    - 1500
+    - 1015
+    text: 下一页
+    lcs_percent: 0.6
+- screen_id: div_uni_strategy
+  screen_name: 差分宇宙-攻略推荐
+  pc_alt: false
+  area_list:
+  - area_name: 标题-攻略推荐
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 80
+    - 58
+    - 240
+    - 105
+    text: 攻略推荐
+    lcs_percent: 0.6
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 80
+    - 22
+    - 210
+    - 60
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 按钮-输入攻略码
+    area_type: text
+    pc_rect:
+    - 1470
+    - 30
+    - 1670
+    - 90
+    text: 输入攻略码
+    lcs_percent: 0.6
+  - area_name: 按钮-图例
+    area_type: text
+    pc_rect:
+    - 1680
+    - 30
+    - 1800
+    - 90
+    text: 图例
+    lcs_percent: 0.6
+  - area_name: 页签-推荐攻略
+    area_type: none
+    pc_rect:
+    - 510
+    - 118
+    - 810
+    - 168
+  - area_name: 页签-热门攻略
+    area_type: none
+    pc_rect:
+    - 810
+    - 118
+    - 1110
+    - 168
+  - area_name: 页签-收藏
+    area_type: none
+    pc_rect:
+    - 1110
+    - 118
+    - 1410
+    - 168
+  - area_name: 攻略列表
+    area_type: none
+    pc_rect:
+    - 35
+    - 190
+    - 1865
+    - 760

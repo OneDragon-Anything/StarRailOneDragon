@@ -72,3 +72,39 @@ area_list:
   - 1030
   text: 点击空白处关闭
   lcs_percent: 0.6
+- area_name: 按钮-暂停菜单
+  area_type: none
+  pc_rect:
+  - 20
+  - 55
+  - 100
+  - 115
+  goto_list:
+  - 差分宇宙-暂停菜单
+- area_name: 按钮-攻略推荐
+  area_type: none
+  pc_rect:
+  - 155
+  - 55
+  - 225
+  - 115
+  goto_list:
+  - 差分宇宙-攻略推荐
+- area_name: 按钮-教学目录
+  area_type: none
+  pc_rect:
+  - 225
+  - 55
+  - 305
+  - 115
+  goto_list:
+  - 差分宇宙-教学目录
+- area_name: 按钮-地图
+  area_type: none
+  pc_rect:
+  - 300
+  - 55
+  - 380
+  - 115
+  goto_list:
+  - 差分宇宙-地图
