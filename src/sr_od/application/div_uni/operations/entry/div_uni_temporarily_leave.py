@@ -45,10 +45,12 @@ class DivUniTemporarilyLeave(SrOperation):
     @operation_node(name='点暂离', node_max_retry_times=5)
     def go_leave(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 终点验证必须同时带「暂离消失」:对局探索画面上大世界-普通的标志也在,
-        # 只看大世界标志会把没点开的画面误判成成功(设计书)
+        # 终点验证必须同时带两条消失证据:对局探索画面上大世界-普通的标志(右上
+        # 背包图标)也在、且菜单可能被别的原因关掉——「暂离」消失 + 对局独有的
+        # 「楼层类型」消失,两条都满足才算回大世界(防误判成功)
         return self.round_by_find_and_click_area(
             screen, '差分宇宙-暂停菜单', '菜单-暂离',
             until_find_all=[('大世界-普通', '右上图标-背包')],
-            until_not_find_all=[('差分宇宙-暂停菜单', '菜单-暂离')],
+            until_not_find_all=[('差分宇宙-暂停菜单', '菜单-暂离'),
+                                ('差分宇宙-探索', '楼层类型')],
             pre_delay=0.3, success_wait=3, retry_wait=1)

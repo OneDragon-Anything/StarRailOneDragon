@@ -27,6 +27,10 @@ class DivUniEnter(SrOperation):
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
         screen = self.last_screenshot
+        # 对局探索画面上「大世界-普通」的标志也在(同帧双画面都精准命中),
+        # 先排除在对局里,否则画面判定误认大世界、从对局内开始开指南一路走错
+        if self.round_by_find_area(screen, '差分宇宙-探索', '楼层类型').is_success:
+            return self.round_fail(status='当前在差分宇宙对局内，要先暂离')
         screen_name = self.check_and_update_current_screen(
             screen, screen_name_list=['差分宇宙', '大世界-普通'])
         if screen_name == '差分宇宙':
@@ -62,10 +66,10 @@ class DivUniEnter(SrOperation):
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='选择差分宇宙分类')
-    @operation_node(name='前往参与', node_max_retry_times=5)
+    @operation_node(name='前往参与', node_max_retry_times=15)
     def go_participate(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 传送后要等入口页加载;加载期「前往参与」会消失,靠节点重试预算兜(5 次 × 2s)
+        # 传送后要等入口页加载;加载期「前往参与」会消失,靠节点重试预算兜(15 次 × 2s)
         return self.round_by_find_and_click_area(
             screen, '指南-旷宇纷争', '按钮-前往参与',
             until_find_all=[('差分宇宙', '标题-差分宇宙')],

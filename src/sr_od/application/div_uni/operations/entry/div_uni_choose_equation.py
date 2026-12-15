@@ -56,7 +56,7 @@ class DivUniChooseEquation(SrOperation):
         return self.round_by_find_and_click_area(
             screen, '差分宇宙-选择方程', '按钮-确认',
             until_find_all=[('差分宇宙-探索', '文本-点击空白处关闭')],
-            pre_delay=0.3, success_wait=1, retry_wait=1)
+            pre_delay=0.3, success_wait=5, retry_wait=1)
 
     @node_from(from_name='确认方程')
     @operation_node(name='关闭获得方程弹窗', node_max_retry_times=5)

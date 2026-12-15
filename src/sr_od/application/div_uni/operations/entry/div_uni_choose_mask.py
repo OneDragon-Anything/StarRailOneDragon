@@ -59,7 +59,7 @@ class DivUniChooseMask(SrOperation):
         return self.round_by_find_and_click_area(
             screen, '差分宇宙-欢愉假面', '按钮-确定',
             until_find_all=[('差分宇宙-选择方程', '文本-点击空白处关闭')],
-            pre_delay=0.3, success_wait=1, retry_wait=1)
+            pre_delay=0.3, success_wait=3, retry_wait=1)
 
     @node_from(from_name='确定面具')
     @operation_node(name='关闭获得面具弹窗', node_max_retry_times=5)
