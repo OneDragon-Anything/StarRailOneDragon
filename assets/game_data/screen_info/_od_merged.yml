@@ -11321,26 +11321,6 @@
     template_sub_dir: challenge_mission
     template_id: power_card_fuel_selected
     template_match_threshold: 0.7
-  - area_name: 卡-星琼图标-未选中
-    area_type: template
-    pc_rect:
-    - 740
-    - 430
-    - 1420
-    - 545
-    template_sub_dir: challenge_mission
-    template_id: power_card_stellar_jade_unselected
-    template_match_threshold: 0.7
-  - area_name: 卡-星琼图标-选中
-    area_type: template
-    pc_rect:
-    - 740
-    - 430
-    - 1420
-    - 545
-    template_sub_dir: challenge_mission
-    template_id: power_card_stellar_jade_selected
-    template_match_threshold: 0.9
   - area_name: 卡片行-数量带
     area_type: none
     pc_rect:
@@ -11348,13 +11328,6 @@
     - 545
     - 1420
     - 580
-  - area_name: 说明-选中卡
-    area_type: none
-    pc_rect:
-    - 700
-    - 585
-    - 1220
-    - 620
   - area_name: 顶栏-资源条
     area_type: none
     pc_rect:
