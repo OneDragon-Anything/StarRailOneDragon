@@ -116,6 +116,17 @@ class DivUniFightEnemy(SrOperation):
         if self._attack_rounds > DivUniFightEnemy.MAX_ATTACK_ROUNDS:
             return self.round_fail(
                 status=f'靠近敌人超时,共 {DivUniFightEnemy.MAX_ATTACK_ROUNDS} 轮没打中')
+        # 攻击后等 1.5 秒截图,可能已过转场落在战斗/祝福页上,只靠「楼层类型
+        # 认不出=进战斗」会在战斗画面里接着走、转镜头、攻击;三个正面信号
+        # 任一在就直接判进战斗,一轮里各查一次不重复查
+        if self.round_by_find_area(screen, '差分宇宙-战斗', '标识-敌方行动中').is_success:
+            return self.round_success(status=DivUniFightEnemy.STATUS_IN_BATTLE)
+        if self.round_by_find_area(screen, '差分宇宙-战斗', '标识-我方行动中').is_success:
+            return self.round_success(status=DivUniFightEnemy.STATUS_IN_BATTLE)
+        if self.round_by_find_area(
+                screen, '差分宇宙-选择祝福', '标题-选择祝福').is_success:
+            # 战斗已打完、祝福页出来了:判进战斗,交给等打完节点去领
+            return self.round_success(status=DivUniFightEnemy.STATUS_IN_BATTLE)
         if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
             # 攻击打中了游戏会离开对局探索画面(先进战斗过场);连续多轮认不出
             # 才算离开,单帧漏认继续等
