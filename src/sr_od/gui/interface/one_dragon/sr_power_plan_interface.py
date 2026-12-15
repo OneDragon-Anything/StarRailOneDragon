@@ -1,18 +1,38 @@
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
-from qfluentwidgets import PrimaryPushButton, PushButton, FluentIcon, CaptionLabel, LineEdit, ToolButton, Dialog
-from typing import List
+from qfluentwidgets import (
+    CaptionLabel,
+    Dialog,
+    FluentIcon,
+    LineEdit,
+    PrimaryPushButton,
+    PushButton,
+    ToolButton,
+)
 
 from one_dragon.base.config.config_item import ConfigItem
 from one_dragon_qt.widgets.column import Column
 from one_dragon_qt.widgets.combo_box import ComboBox
 from one_dragon_qt.widgets.editable_combo_box import EditableComboBox
-from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterface
-from one_dragon_qt.widgets.setting_card.multi_push_setting_card import MultiLineSettingCard
-from one_dragon_qt.widgets.setting_card.multi_push_setting_card import MultiPushSettingCard
+from one_dragon_qt.widgets.horizontal_setting_card_group import (
+    HorizontalSettingCardGroup,
+)
+from one_dragon_qt.widgets.setting_card.combo_box_setting_card import (
+    ComboBoxSettingCard,
+)
+from one_dragon_qt.widgets.setting_card.multi_push_setting_card import (
+    MultiLineSettingCard,
+    MultiPushSettingCard,
+)
 from one_dragon_qt.widgets.setting_card.switch_setting_card import SwitchSettingCard
-from sr_od.application.trailblaze_power.trailblaze_power_config import TrailblazePowerPlanItem
-from sr_od.config.team_config import TeamNumEnum, FileNumEnum
+from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterface
+from sr_od.application.trailblaze_power.trailblaze_power_config import (
+    FastTicketEnum,
+    RestorePowerEnum,
+    TrailblazePowerPlanItem,
+)
+from sr_od.config.team_config import FileNumEnum, TeamNumEnum
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_def import GuideMission
 
@@ -271,8 +291,26 @@ class PowerPlanInterface(VerticalScrollInterface):
     def get_content_widget(self) -> QWidget:
         self.content_widget = Column()
 
-        self.loop_opt = SwitchSettingCard(icon=FluentIcon.SYNC, title='循环执行', content='开启时 会循环执行到体力用尽')
-        self.content_widget.add_widget(self.loop_opt)
+        self.loop_opt = SwitchSettingCard(
+            icon=FluentIcon.SYNC, title='循环执行',
+            content='开启时，计划全部跑完会从头再来，直到开拓力（和允许的补充资源）用尽；'
+                    '关着时，计划跑完一遍就停，到下一个游戏刷新日再从头开始'
+        )
+        self.restore_power_opt = ComboBoxSettingCard(
+            icon=FluentIcon.ADD_TO, title='补充开拓力',
+            content='开拓力不够时用后备开拓力（和燃料）补足，不会用星琼；'
+                    '程序会按这里的选择调游戏里的「快捷补充开拓力」开关（调完不恢复）；'
+                    '开着「循环执行」时，会把它们一直用到不够刷一次',
+            options_enum=RestorePowerEnum,
+        )
+        self.use_fast_ticket_opt = ComboBoxSettingCard(
+            icon=FluentIcon.SPEED_HIGH, title='快速刷取',
+            content='拟造花萼、凝滞虚影有券就用券刷，不打战斗，开拓力照扣；没有张数上限',
+            options_enum=FastTicketEnum,
+        )
+        self.content_widget.add_widget(
+            HorizontalSettingCardGroup([self.loop_opt, self.restore_power_opt, self.use_fast_ticket_opt], spacing=6)
+        )
 
         self.cancel_btn = PushButton(icon=FluentIcon.CANCEL, text='撤销')
         self.cancel_btn.setEnabled(False)
@@ -295,7 +333,7 @@ class PowerPlanInterface(VerticalScrollInterface):
         ], icon=FluentIcon.DELETE, title='删除体力计划')
         self.content_widget.add_widget(self.remove_setting_card)
 
-        self.card_list: List[PowerPlanCard] = []
+        self.card_list: list[PowerPlanCard] = []
 
         self.plus_btn = PrimaryPushButton(text='新增')
         self.plus_btn.clicked.connect(self._on_add_clicked)
@@ -307,6 +345,8 @@ class PowerPlanInterface(VerticalScrollInterface):
         VerticalScrollInterface.on_interface_shown(self)
 
         self.loop_opt.init_with_adapter(self.ctx.power_config.loop_adapter)
+        self.restore_power_opt.init_with_adapter(self.ctx.power_config.restore_power_adapter)
+        self.use_fast_ticket_opt.init_with_adapter(self.ctx.power_config.use_fast_ticket_adapter)
         self.update_plan_list_display()
 
     def on_interface_hidden(self) -> None:

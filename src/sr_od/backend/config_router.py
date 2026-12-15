@@ -27,6 +27,8 @@ from sr_od.application.monthly_synthesize import (
     monthly_synthesize_const,
 )
 from sr_od.application.trailblaze_power.trailblaze_power_config import (
+    FastTicketEnum,
+    RestorePowerEnum,
     TrailblazePowerPlanItem,
 )
 
@@ -404,7 +406,11 @@ def _build_routes() -> dict[str, RouterEntry]:
             app_id='trailblaze_power',
             description='开拓力体力计划:plan_list 计划项(mission_id/plan_times/run_times 等)+ loop 循环开关;'
                         '一条龙按 plan_list 顺序执行,add 的 idx 插入位置即执行顺位(默认尾部);'
-                        'add/delete 写穿当前实例缓存,下一次一条龙 run 立即生效,无需重启',
+                        'add/delete 写穿当前实例缓存,下一次一条龙 run 立即生效,无需重启;'
+                        'restore_power/use_fast_ticket 两个开关决定程序会不会花后备开拓力、燃料、快速刷取券,'
+                        '改它们属于改用户的常驻配置;'
+                        '程序会按「补充开拓力」(restore_power)这一项调游戏里的「快捷补充开拓力」开关,调完不恢复;'
+                        '配置里还有一项 plan_reset_dt(上次清零计划已运行次数的游戏刷新日),只由程序写,这里改不了',
             item_from_dict=_trailblaze_power_item_from_dict,
             get_config=_trailblaze_power_get_config,
             validate_item=_trailblaze_power_validate_item,
@@ -414,7 +420,20 @@ def _build_routes() -> dict[str, RouterEntry]:
             item_kind='dataclass',
             supported_ops=('get', 'set', 'add', 'delete', 'describe'),
             field_schema={
-                'loop': {'type': 'bool', 'desc': '计划全部完成后是否自动重置 run_times 循环执行'},
+                'restore_power': {
+                    'type': 'enum', 'enum_cls': RestorePowerEnum,
+                    'desc': '开拓力不够时用什么补:不使用/使用后备开拓力/同时使用后备开拓力和燃料;永远不用星琼。'
+                            '程序进副本时会把游戏里的「快捷补充开拓力」开关按它调(同时使用=开,另外两项=关)。'
+                            '开着「循环执行」时计划跑完会从头再来,跑一次会把允许的资源一直用到不够刷一次',
+                },
+                'use_fast_ticket': {
+                    'type': 'enum', 'enum_cls': FastTicketEnum,
+                    'desc': '拟造花萼、凝滞虚影有快速刷取券就用券刷,不打战斗,开拓力照扣;'
+                            '没有张数上限,券和养成线的快速刷取共用',
+                },
+                'loop': {'type': 'bool',
+                         'desc': '循环执行:开着时计划全部跑完从头再来,直到开拓力(和允许的补充资源)用尽;'
+                                 '关着时跑完一遍就停,到下一个游戏刷新日再从头开始'},
             },
             item_schema=[
                 {'name': 'mission_id', 'type': 'str', 'required': True,
