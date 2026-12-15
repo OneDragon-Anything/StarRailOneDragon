@@ -1,4 +1,6 @@
 
+from dataclasses import dataclass
+
 from cv2.typing import MatLike
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -23,16 +25,25 @@ DIALOG_WAIT_ROUNDS: int = 4
 CARD_ICON_DEDUP_X: int = 60
 
 
+@dataclass
 class GuidePowerResult:
 
-    def __init__(self, power: int, qty: int, reserve_power: int = 0, fuel_count: int = 0):
-        self.power: int = power  # 体力
-        self.qty: int = qty  # 沉浸器数量
-        self.reserve_power: int = reserve_power  # 后备开拓力
-        self.fuel_count: int = fuel_count  # 燃料数量
+    power: int  # 开拓力
+    qty: int  # 沉浸器数量
+    reserve_power: int = 0  # 后备开拓力
+    fuel_count: int = 0  # 燃料数量
 
 
 class GuideCheckPower(SrOperation):
+    """打开星际和平指南的「生存索引」页，读当前的开拓力和沉浸器数量；可选再读后备开拓力和燃料。
+    起点:任意可控画面;终点:指南的「生存索引」页(指南开着)。
+    副作用:read_supplement 为真时会点一次开拓力右边的加号打开「开拓力补充」窗口，读完点取消，不消耗任何东西。
+    成功时返回数据 data 有四个字段:power 开拓力;qty 沉浸器数量(顶栏是两格排布时游戏不显示沉浸器，按 0);
+    reserve_power 后备开拓力(没让读、读不到都是 0);fuel_count 燃料(没让读、窗口打不开、读不到都是 0)。
+    读不到后备或燃料不算失败，按 0 算并写日志;打不开指南、选不到「生存索引」页、读不到开拓力、补充窗口关不掉时失败。
+
+    :param read_supplement: 要不要顺便读后备开拓力和燃料(打开「开拓力补充」窗口读)
+    """
 
     def __init__(self, ctx: SrContext, read_supplement: bool = False):
         SrOperation.__init__(self, ctx, op_name=gt('指南检查体力'))
