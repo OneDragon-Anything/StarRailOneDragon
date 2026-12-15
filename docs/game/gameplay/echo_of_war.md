@@ -25,8 +25,9 @@ involves_screens: [星际和平指南, 挑战副本, 战斗画面, 大世界-战
 `EchoOfWarApp` 三节点链(`check_task` → `check_power` → `_use_power`):
 - **`check_task`**(起始节点,**纯配置逻辑,不读截图**):读 `echo_of_war_config.next_plan_item`
   + `echo_of_war_run_record.left_times` → `STATUS_WITH_PLAN`(有计划 + 周限次数>0)/
-  `STATUS_NO_PLAN`(无计划 或 周限用完)。首行还会调 `ctx.power_config.check_plan_run_times()`
-  重置开拓力计划次数。
+  `STATUS_NO_PLAN`(无计划 或 周限用完)。首行还会调 `ctx.power_config.check_plan_run_times(当天刷新日)`
+  按规则清零开拓力计划的已运行次数:全部计划跑满、且「循环执行」开着或到了新的游戏刷新日才清,
+  开关关着且当天清过就不动(规则详见开拓力玩法 doc 的「应用级开关」)。
 - **`check_power`**(委托 `GuideCheckPower`):打开指南 → 选生存索引 tab → OCR
   `生存索引-完整体力`(开拓力)/ `生存索引-完整沉浸器数量`(沉浸器),回填 `self.power`。
 - **`_use_power`**(委托 `ChallengeEchoOfWar`):`GuideTransport` 传送去历战 boss 点 →
