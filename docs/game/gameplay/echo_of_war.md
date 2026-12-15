@@ -28,8 +28,9 @@ involves_screens: [星际和平指南, 挑战副本, 战斗画面, 大世界-战
   `STATUS_NO_PLAN`(无计划 或 周限用完)。首行还会调 `ctx.power_config.check_plan_run_times(当天刷新日)`
   按规则清零开拓力计划的已运行次数:全部计划跑满、且「循环执行」开着或到了新的游戏刷新日才清,
   开关关着且当天清过就不动(规则详见开拓力玩法 doc 的「应用级开关」)。
-- **`check_power`**(委托 `GuideCheckPower`):打开指南 → 选生存索引 tab → OCR
-  `生存索引-完整体力`(开拓力)/ `生存索引-完整沉浸器数量`(沉浸器),回填 `self.power`。
+- **`check_power`**(委托 `GuideCheckPower`):打开指南 → 选生存索引 tab → 解析顶栏读开拓力和沉浸器
+  (`power_resource_reader.read_resource_bar`;顶栏有三格、两格两种排布,两格排布不显示沉浸器、按 0),
+  回填 `self.power`。
 - **`_use_power`**(委托 `ChallengeEchoOfWar`):`GuideTransport` 传送去历战 boss 点 →
   点挑战 → 配队 / 选支援 → 战斗 → 再来一次 / 退出;`on_battle_success` 回调更新
   `plan.run_times` + `run_record.left_times` + 扣体力。
@@ -45,8 +46,8 @@ involves_screens: [星际和平指南, 挑战副本, 战斗画面, 大世界-战
 ## 画面
 
 无独立 `echo_of_war` screen_info —— 复用共享画面:
-- **星际和平指南-生存索引**(`guide`):`check_power` 在此读开拓力 / 沉浸器(`生存索引-完整体力` /
-  `生存索引-完整沉浸器数量` area)。fixture 已归档 `screens/星际和平指南/生存索引.webp`。
+- **指南-生存索引**(`guide_survival_index`):`check_power` 在此读开拓力 / 沉浸器(解析整条顶栏,
+  画面说明见 [../screens/星际和平指南.md](../screens/星际和平指南.md))。
 - **挑战副本**(`challenge_mission`,共享):挑战按钮 / 开拓力弹框 / 开始挑战按钮 / 阵亡弹框 /
   提示弹框(均已建模,见 `challenge_mission.yml`)。
 - **战斗 / 领奖励**:通用 `battle`(挑战成功结算) + 通用奖励画面。
@@ -58,8 +59,8 @@ involves_screens: [星际和平指南, 挑战副本, 战斗画面, 大世界-战
 ## 备注 / 待查
 
 - **`check_task` 是纯配置逻辑**:不读截图,节点测试用 mock config 覆盖三分支
-  (有计划 / 无计划 / 周限用完);`check_power` 测 `GuideCheckPower.get_power_and_qty`
-  OCR 提取(见 `sr-od-test/.../echo_of_war/test_echo_of_war_app.py`)。
+  (有计划 / 无计划 / 周限用完);`check_power` 的读数用例在 `sr-od-test/.../interastral_peace_guide/test_guide_check_power.py`
+  (真图走识别,见 `sr-od-test/.../echo_of_war/test_echo_of_war_app.py` 文件头的说明)。
 - **已实拍(2026-07-30)**:历战余响选关(铁骸的锈冢 难度VI,`screens/历战余响/`)+ 战败结算(「大世界-战斗失败」screen,`screens/大世界-战斗失败/战斗失败-历战余响.webp`)。战败 screen 归属已确认 —— 与拟造花萼/凝滞虚影/侵蚀隧洞**一致**(副本战败统一进「大世界-战斗失败」)。
 - **待补实拍**:历战 boss 战斗过程态 / 挑战成功结算 / 奖励领取(需正常打赢一场)。
 - **周限判断**:`check_task` 读 `run_record.left_times`(本周剩余次数),bot 按周限跑。
