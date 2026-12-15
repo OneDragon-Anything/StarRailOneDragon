@@ -16,19 +16,22 @@ SUPPORTED_CATEGORIES: tuple[str, ...] = ('拟造花萼（金）', '拟造花萼�
 POWER_INSUFFICIENT_CALLBACK: tuple[int, int] = (0, 200)
 # 与 UseTrailblazePower「失败画面继续」节点放弃连败的场次一致
 GIVE_UP_FAIL_TIMES: int = 5
+# 内层券刷没跑或没出错时 sweep_error 就是这个缺省值,带进失败文字是误导
+_INNER_SWEEP_ERROR_DEFAULT: str = UseTrailblazePower.SWEEP_ERROR_UNKNOWN
 
 
 class UseTrailblazePowerByName(SrOperation):
     """按名字指定一个副本,用开拓力刷若干次(指南传送、选次数、配队、战斗),刷完回大世界。
     起点:任意可控画面;终点:大世界。
-    副作用:真实消耗开拓力(拟造花萼每次 10,凝滞虚影每次 30,侵蚀隧洞每次 40),不可退。发起前须向用户说明并获同意。
+    副作用:真实消耗开拓力(拟造花萼每次 10,凝滞虚影每次 30,侵蚀隧洞每次 40),不可退。发起前须向用户说明并获同意。体力计划里开了「快速刷取」或「补充开拓力」时，还会消耗快速刷取券 / 后备开拓力 / 燃料；会把游戏里的「快捷补充开拓力」开关按体力计划的配置调好。
+    开拓力不够时按「开拓力不足」结束。
     返回成功时状态有三种:「刷完」「开拓力不足」(刷成次数是 0 表示开场就不够,次数看运行日志)「连败放弃」,调用方要分清。
     返回失败有三种:刷本那一步(UseTrailblazePower)没跑完、回不了大世界、没刷满又不是开拓力不足也不是连败放弃。
     刷本那一步没跑完、没刷满这两种,收尾已经做过,画面在大世界;回不了大世界的那一种停在原地。
     实际消耗的开拓力按「单次开拓力 ×(刷成次数 + 失败场次)」算:刷成次数数的是次数,失败场次数的是场数,
     计划次数大于 1 时只是估算,计划次数是 1 时是准的。
 
-    :param ctx: 上下文
+    :param ctx: 上下文;刷本跟随体力计划配置的「快速刷取」「补充开拓力」两个开关(见副作用),本操作单元不另收这两个开关的参数
     :param category: 指南「生存索引」下的分类名:拟造花萼（金）/ 拟造花萼（赤）/ 凝滞虚影 / 侵蚀隧洞
     :param mission: 关卡名,如「丰饶之蕾」
     :param region: 关卡所在的区域名,如「边缘通路」
@@ -88,6 +91,8 @@ class UseTrailblazePowerByName(SrOperation):
         self._inner_status: str | None = None
         self._finish_times: int = 0
         self._battle_fail_times: int = 0
+        self._tickets_used: int = 0
+        self._sweep_error: str | None = None
 
     def _on_battle_success(self, times: int, power: int) -> None:
         """内层的记账回调:每一笔记下来,「汇报」节点据里面有没有开拓力不足那一笔认结局"""
@@ -99,14 +104,22 @@ class UseTrailblazePowerByName(SrOperation):
         委托内层刷本;内层成功失败都转去收尾回大世界,结局由「汇报」节点判定
         :return:
         """
-        inner = UseTrailblazePower(self.ctx, self.mission_obj, team_num=self.team_num,
-                                   plan_times=self.plan_times,
-                                   on_battle_success=self._on_battle_success)
+        inner = UseTrailblazePower(
+            self.ctx, self.mission_obj, team_num=self.team_num,
+            plan_times=self.plan_times,
+            on_battle_success=self._on_battle_success,
+            use_fast_ticket=self.ctx.power_config.use_fast_ticket_enabled,
+            allow_reserve=self.ctx.power_config.allow_reserve_power,
+            allow_fuel=self.ctx.power_config.allow_fuel,
+            quick_restore=self.ctx.power_config.quick_restore_on,
+        )
         inner_result = inner.execute()
         self._inner_success = inner_result.success
         self._inner_status = inner_result.status
         self._finish_times = inner.finish_times
         self._battle_fail_times = inner.battle_fail_times
+        self._tickets_used = inner.tickets_used
+        self._sweep_error = inner.sweep_error
         return self.round_by_op_result(inner_result)
 
     @node_from(from_name='刷本')
@@ -137,12 +150,13 @@ class UseTrailblazePowerByName(SrOperation):
                  finish_times, fail_times, power_used, self._callback_records)
 
         if not self._inner_success:
-            return self.round_fail(
-                f'内层未跑完:内层状态「{self._inner_status}」,已刷 {finish_times} 次')
+            return self.round_fail(self._failure_message(
+                f'内层未跑完:内层状态「{self._inner_status}」,已刷 {finish_times} 次'))
         data = {
             'finish_times': finish_times,
             'battle_fail_times': fail_times,
             'power_used': power_used,
+            'tickets_used': self._tickets_used,
         }
         if finish_times >= self.plan_times:
             return self.round_success(self.STATUS_FINISHED, data)
@@ -150,6 +164,14 @@ class UseTrailblazePowerByName(SrOperation):
             return self.round_success(self.STATUS_POWER_INSUFFICIENT, data)
         if fail_times >= GIVE_UP_FAIL_TIMES:
             return self.round_success(self.STATUS_GIVE_UP_ON_LOSING_STREAK, data)
-        return self.round_fail(
+        return self.round_fail(self._failure_message(
             f'内层返回成功但未刷满:内层状态「{self._inner_status}」,'
-            f'已刷 {finish_times}/{self.plan_times} 次,既不是开拓力不足也不是连败放弃')
+            f'已刷 {finish_times}/{self.plan_times} 次,既不是开拓力不足也不是连败放弃'))
+
+    def _failure_message(self, message: str) -> str:
+        """失败文字带上内层的券刷出错原因;券刷没出错、或内层状态里已经带着时不重复加"""
+        if (self._sweep_error is None
+                or self._sweep_error == _INNER_SWEEP_ERROR_DEFAULT
+                or self._sweep_error in message):
+            return message
+        return f'{message};{self._sweep_error}'
