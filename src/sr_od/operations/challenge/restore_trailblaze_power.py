@@ -51,6 +51,8 @@ _KNOWN_DESCRIPTIONS: list[str] = [_DESC_RESERVE, _DESC_FUEL, _DESC_STELLAR_JADE]
 # 选中的卡用未选中那份模板去认也刚过默认阈值,所以点卡、找数两份都试。
 _RESERVE_ICON_AREAS: list[str] = ['卡-后备开拓力图标-未选中', '卡-后备开拓力图标-选中']
 _FUEL_ICON_AREAS: list[str] = ['卡-燃料图标-未选中', '卡-燃料图标-选中']
+_SAME_CARD_MAX_DX: int = 20
+"""同一张卡两次命中允许的中心 x 差(像素);相邻两张卡的中心相距约 130 像素。"""
 
 _PER_FUEL_POWER: int = 60
 """每个燃料换 60 开拓力(游戏内兑换说明),归位回选卡的轮数上限按它估。"""
@@ -258,12 +260,16 @@ class RestoreTrailblazePower(SrOperation):
         return numbers
 
     def _matched_icon_xs(self, screen: MatLike, area_names: list[str]) -> list[int]:
-        """一组卡图标模板(未选中、选中)各自在图标带里的命中位置中心 x。"""
+        """一组卡图标模板(未选中、选中)各自在图标带里的命中位置中心 x;
+        两份模板命中同一张卡(中心 x 相距不超过 _SAME_CARD_MAX_DX)只算一个。"""
         xs: list[int] = []
         for area_name in area_names:
             match = find_template_coord_in_area(ctx=self.ctx, screen=screen,
                                                 screen_name=_SCREEN, area_name=area_name)
-            if match is not None:
+            if match is None:
+                continue
+            # 拿「未选中」的模板去认选中的卡也有 0.76 以上的分,高于阈值 0.7,两份会同时命中
+            if all(abs(match.center.x - x) > _SAME_CARD_MAX_DX for x in xs):
                 xs.append(match.center.x)
         return xs
 
