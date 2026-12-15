@@ -17,6 +17,7 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.cultivation import upgrade_common
 from sr_od.challenge_mission.resume_from_battle_fail import ResumeFromBattleFail
 from sr_od.context.sr_context import SrContext
+from sr_od.operations.challenge.set_quick_restore_switch import SetQuickRestoreSwitch
 from sr_od.operations.select_character import SelectCharacterOp
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.operations.switch_character_tab import SwitchCharacterTabOp
@@ -455,6 +456,13 @@ class UpgradeLightConeOp(SrOperation):
         ⚠️ 手动路编队双锚防线说明见 upgrade_common.farm_in_dungeon_step
         (单一实现,本节点保留编排与策略出口)。"""
         return upgrade_common.farm_in_dungeon_step(self, _SPEC)
+
+    def set_quick_restore_switch(self) -> OperationRoundResult:
+        """进副本面板的共用前置:把游戏的「快捷补充开拓力」开关调成开,
+        开拓力不够时由游戏自动扣后备开拓力补足,手动挑战不再被补充弹窗拦停;
+        开关是全局设置,调完不恢复。"""
+        switch_op = SetQuickRestoreSwitch(ctx=self.ctx, turn_on=True)
+        return self.round_by_op_result(switch_op.execute())
 
     @node_from(from_name='副本刷取分流', status='USE_TICKET')
     @operation_node(name='券确认刷取', node_max_retry_times=6)

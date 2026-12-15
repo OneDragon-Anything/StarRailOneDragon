@@ -126,6 +126,10 @@ class UpgradeFarmHost(Protocol):
         """失败轮次结果。"""
         ...
 
+    def set_quick_restore_switch(self) -> OperationRoundResult:
+        """调「快捷补充开拓力」开关缝(副本面板态共用前置,单元成败经宿主转轮次结果)。"""
+        ...
+
     # -------- 委托缝私有方法(helper 经这些缝互调,禁直调兄弟 helper) -------- #
 
     def _set_farm_times(self, target: int) -> OperationRoundResult:
@@ -386,10 +390,16 @@ def is_dungeon_state(op: UpgradeFarmHost, spec: UpgradeLineSpec,
 
 def farm_in_dungeon_step(op: UpgradeFarmHost,
                          spec: UpgradeLineSpec) -> OperationRoundResult:
-    """副本刷取分流节点体(券路 / 手动路)。⚠️ 编队态判定必须双锚(「队伍标题在 +
+    """副本刷取分流节点体(券路 / 手动路)。副本面板态先经宿主调「快捷补充开拓力」
+    开关成开(失败照失败转出,不再点刷取/挑战);编队、战斗态不调,照旧分流。
+    ⚠️ 编队态判定必须双锚(「队伍标题在 +
     副本标题不在」):「挑战按钮」area 与编队画面「开始编队挑战」坐标重叠、文本相似,
     无副本态前置判定会在编队画面误点开新战斗、连环消耗资源。"""
     screen = op.last_screenshot
+    if op._in_dungeon_state(screen):
+        switch_result = op.set_quick_restore_switch()
+        if not switch_result.is_success:
+            return switch_result
     if op.use_fast_ticket:
         result = op.round_by_find_and_click_area(
             screen, CHALLENGE_SCREEN, '按钮-快速刷取副本',
