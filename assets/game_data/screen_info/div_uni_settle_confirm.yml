@@ -1,0 +1,53 @@
+screen_id: div_uni_settle_confirm
+screen_name: 差分宇宙-结束并结算确认
+pc_alt: false
+area_list:
+- area_name: 文本-结算并重置进度
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 680
+  - 485
+  - 1240
+  - 530
+  text: 将进行结算并重置进度
+  lcs_percent: 0.6
+- area_name: 文本-确定要结束进程吗
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 850
+  - 524
+  - 1115
+  - 568
+  text: 确定要结束进程吗
+  lcs_percent: 0.6
+- area_name: 标题-提示
+  area_type: text
+  pc_rect:
+  - 912
+  - 381
+  - 1007
+  - 444
+  text: 提示
+  lcs_percent: 0.6
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 700
+  - 645
+  - 850
+  - 695
+  text: 取消
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-暂停菜单
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1115
+  - 645
+  - 1255
+  - 695
+  text: 确认
+  lcs_percent: 0.6

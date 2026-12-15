@@ -42,6 +42,8 @@ area_list:
   template_sub_dir: guide
   template_id: simulated_universe
   template_match_threshold: 0.7
+  goto_list:
+  - 指南-旷宇纷争
 - area_name: TAB-逐光捡金
   area_type: template
   pc_rect:

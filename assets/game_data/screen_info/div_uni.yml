@@ -1,0 +1,189 @@
+screen_id: div_uni
+screen_name: 差分宇宙
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 70
+  - 56
+  - 205
+  - 96
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 文本-下次扩充时间
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 150
+  - 355
+  - 187
+  text: 下次扩充时间
+  lcs_percent: 0.6
+- area_name: 按钮-开始游戏
+  area_type: text
+  pc_rect:
+  - 1480
+  - 940
+  - 1700
+  - 988
+  text: 开始游戏
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-模式选择
+- area_name: 按钮-模式选择-左箭头
+  area_type: none
+  pc_rect:
+  - 1305
+  - 925
+  - 1370
+  - 1003
+  goto_list:
+  - 差分宇宙-模式选择
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 大世界-普通
+- area_name: 按钮-更新内容
+  area_type: text
+  pc_rect:
+  - 1646
+  - 42
+  - 1806
+  - 84
+  text: 更新内容
+  lcs_percent: 0.6
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 865
+  - 828
+  - 1055
+  - 872
+  text: 点击空白处关闭
+  lcs_percent: 0.6
+- area_name: 文本-赛季名
+  area_type: none
+  pc_rect:
+  - 70
+  - 82
+  - 348
+  - 162
+- area_name: 文本-本期剩余时间
+  area_type: text
+  pc_rect:
+  - 60
+  - 920
+  - 315
+  - 957
+  text: 本期剩余时间
+  lcs_percent: 0.6
+- area_name: 读数-周期积分
+  area_type: none
+  pc_rect:
+  - 205
+  - 965
+  - 405
+  - 1030
+- area_name: 文本-模式提示
+  area_type: none
+  pc_rect:
+  - 1305
+  - 872
+  - 1875
+  - 912
+- area_name: 页签-黑塔的商店
+  area_type: text
+  pc_rect:
+  - 115
+  - 283
+  - 268
+  - 330
+  text: 黑塔的商店
+  lcs_percent: 0.6
+- area_name: 页签-灵感回路
+  area_type: text
+  pc_rect:
+  - 125
+  - 350
+  - 257
+  - 398
+  text: 灵感回路
+  lcs_percent: 0.6
+- area_name: 页签-概率艺术馆
+  area_type: text
+  pc_rect:
+  - 115
+  - 420
+  - 268
+  - 470
+  text: 概率艺术馆
+  lcs_percent: 0.6
+- area_name: 页签-运行记录
+  area_type: text
+  pc_rect:
+  - 125
+  - 490
+  - 257
+  - 538
+  text: 运行记录
+  lcs_percent: 0.6
+- area_name: 页签-攻略大全
+  area_type: text
+  pc_rect:
+  - 125
+  - 560
+  - 255
+  - 607
+  text: 攻略大全
+  lcs_percent: 0.6
+- area_name: 入口-月下奇谭
+  area_type: text
+  pc_rect:
+  - 1540
+  - 325
+  - 1715
+  - 368
+  text: 月下奇谭
+  lcs_percent: 0.6
+- area_name: 入口-面具图鉴
+  area_type: none
+  pc_rect:
+  - 1728
+  - 280
+  - 1878
+  - 445
+- area_name: 入口-拟合等级
+  area_type: text
+  pc_rect:
+  - 1740
+  - 462
+  - 1872
+  - 504
+  text: 拟合等级
+  lcs_percent: 0.6
+- area_name: 入口-可能性画廊
+  area_type: text
+  pc_rect:
+  - 1435
+  - 618
+  - 1592
+  - 664
+  text: 可能性画廊
+  lcs_percent: 0.6
+- area_name: 入口-稳态数组
+  area_type: text
+  pc_rect:
+  - 1750
+  - 618
+  - 1882
+  - 664
+  text: 稳态数组
+  lcs_percent: 0.6

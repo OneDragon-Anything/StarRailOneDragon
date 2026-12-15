@@ -12,3 +12,23 @@ area_list:
   - 96
   text: 旷宇纷争
   lcs_percent: 0.5
+- area_name: 分类-差分宇宙
+  area_type: text
+  pc_rect:
+  - 290
+  - 440
+  - 672
+  - 510
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 按钮-前往参与
+  area_type: text
+  pc_rect:
+  - 1380
+  - 852
+  - 1605
+  - 908
+  text: 前往参与
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙

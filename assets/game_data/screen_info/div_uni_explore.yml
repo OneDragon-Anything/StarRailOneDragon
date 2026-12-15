@@ -1,0 +1,74 @@
+screen_id: div_uni_explore
+screen_name: 差分宇宙-探索
+pc_alt: true
+area_list:
+- area_name: 楼层类型
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 55
+  - 5
+  - 300
+  - 50
+  text: 位面
+  lcs_percent: 0.6
+- area_name: 怪物上方等级
+  area_type: text
+  pc_rect:
+  - 830
+  - 38
+  - 1090
+  - 78
+  text: 等级
+  lcs_percent: 0.6
+- area_name: 文本-面具等级
+  area_type: none
+  pc_rect:
+  - 120
+  - 130
+  - 335
+  - 192
+- area_name: 文本-方程名
+  area_type: none
+  pc_rect:
+  - 215
+  - 212
+  - 335
+  - 256
+- area_name: 文本-方程进度-1
+  area_type: none
+  pc_rect:
+  - 255
+  - 252
+  - 318
+  - 288
+- area_name: 文本-方程进度-2
+  area_type: none
+  pc_rect:
+  - 345
+  - 252
+  - 412
+  - 288
+- area_name: 文本-资源-1
+  area_type: none
+  pc_rect:
+  - 105
+  - 310
+  - 178
+  - 350
+- area_name: 文本-资源-2
+  area_type: none
+  pc_rect:
+  - 320
+  - 312
+  - 388
+  - 350
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 865
+  - 975
+  - 1055
+  - 1030
+  text: 点击空白处关闭
+  lcs_percent: 0.6
