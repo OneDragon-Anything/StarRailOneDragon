@@ -300,7 +300,8 @@ class PowerPlanInterface(VerticalScrollInterface):
             icon=FluentIcon.ADD_TO, title='快捷补充开拓力',
             content='和游戏里的同名开关一致：程序进副本面板时会把它按这里的开关拨好'
                     '（调完不恢复）；开着时开拓力不够游戏会自己扣，先后备开拓力、'
-                    '不够再扣燃料（不会用星琼）；关着时开拓力不够这一轮就不刷了'
+                    '不够再扣燃料（不会用星琼），开着「循环执行」时会把它们一直用到不够刷一次；'
+                    '关着时开拓力不够会弹「开拓力补充」窗口，程序点取消，这一轮算开拓力不足'
         )
         self.use_fast_ticket_opt = ComboBoxSettingCard(
             icon=FluentIcon.SPEED_HIGH, title='快速刷取',
