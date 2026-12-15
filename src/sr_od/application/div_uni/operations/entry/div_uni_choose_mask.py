@@ -3,6 +3,10 @@ from typing import ClassVar
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
+    NoticePopupState,
+    close_notice_popup,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 
@@ -46,8 +50,9 @@ class DivUniChooseMask(SrOperation):
         SrOperation.__init__(self, ctx, op_name=f'选择差分宇宙面具 第{mask_slot}行')
         self.mask_slot: int = mask_slot  # 面具可见区行位,1-3,对应画面档 area「面具-{n}」
         self._select_waits: int = 0  # 选面具节点为等「确定」出现的连等轮数
-        self._popup_clicks: int = 0  # 关说明弹窗已连点空白的次数
-        self._popup_miss_rounds: int = 0  # 关说明弹窗连续未见关闭文字的轮数
+        self._popup_state: NoticePopupState = NoticePopupState(
+            max_clicks=DivUniChooseMask.MAX_POPUP_CLICKS,
+            miss_rounds_to_done=DivUniChooseMask.POPUP_MISS_ROUNDS_TO_DONE)
         self._landing_waits: int = 0  # 判定落点节点的连等轮数
 
     @operation_node(name='起点判定', is_start_node=True)
@@ -90,28 +95,9 @@ class DivUniChooseMask(SrOperation):
 
     @node_from(from_name='确定面具')
     @operation_node(name='关说明弹窗', node_max_retry_times=10)
-    def close_notice_popup(self) -> OperationRoundResult:
+    def close_notice(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 弹窗盖着底下的页面时底页认不出,关闭文字是唯一锚;单独建了
-        # 「差分宇宙-说明弹窗」画面(只有关闭文字,没设标志,设计书)
-        result = self.round_by_find_and_click_area(
-            screen, '差分宇宙-说明弹窗', '文本-点击空白处关闭',
-            pre_delay=0.3, success_wait=0.5, retry_wait=0.5)
-        if result.is_fail:  # 区域未配置等真失败原样上抛
-            return result
-        if result.is_success:
-            # 点空白关掉一层;两层弹窗间可能有一帧看不到文字,不能一轮没见就算完
-            self._popup_miss_rounds = 0
-            self._popup_clicks += 1
-            if self._popup_clicks > DivUniChooseMask.MAX_POPUP_CLICKS:
-                return self.round_fail(
-                    status=f'说明弹窗关不完,已连点 {self._popup_clicks - 1} 次空白')
-            return self.round_wait(status='已点空白关闭一层说明弹窗', wait=0.5)
-        # 本轮没看到弹窗
-        self._popup_miss_rounds += 1
-        if self._popup_miss_rounds >= DivUniChooseMask.POPUP_MISS_ROUNDS_TO_DONE:
-            return self.round_success(status='说明弹窗已关完')
-        return self.round_wait(status='未见说明弹窗,再确认一轮', wait=0.5)
+        return close_notice_popup(self, screen, self._popup_state)
 
     @node_from(from_name='关说明弹窗')
     @operation_node(name='判定落点', node_max_retry_times=10)

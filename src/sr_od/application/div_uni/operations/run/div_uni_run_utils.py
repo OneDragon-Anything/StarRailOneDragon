@@ -1,0 +1,253 @@
+"""对局探索与选择下一站画面上「看着画面找目标」的识别函数:按颜色找粉色
+门板(随意门)、按白底现找站点卡、扫描转镜序列、读画面档区域文本。
+
+图像通道口径:输入截图一律是框架 RGB 口径;函数内部转 OpenCV HSV(色相
+0~180)做颜色判断,输出坐标一律是 1920×1080 画面坐标系。
+数值依据:离线核对记录见设计报告 §4、§8
+(.debug/temp/autonomous/2026-12-15-div-uni/设计-第三批/报告.md,脚本
+probe_door2.py / probe_cards.py),设计书 15、17。
+"""
+import math
+
+import cv2
+import numpy as np
+from cv2.typing import MatLike
+
+from sr_od.context.sr_context import SrContext
+
+EXPLORE_SCREEN: str = '差分宇宙-探索'
+#: 找门板时只在画面中央的这片范围里找,避开四角界面(画面档纯定位区)
+AREA_SEARCH_REGION: str = '区域-场景可寻'
+NEXT_STATION_SCREEN: str = '差分宇宙-选择下一站'
+#: 站点卡白色底所在的行范围(画面档纯定位区),点卡前在这里现找每张卡
+AREA_CARD_BAND: str = '区域-站点卡带'
+
+#: 画面横坐标中心(1920 宽画面);门板中心与它的偏差用来判对准
+SCREEN_CENTER_X: int = 960
+#: 门板中心横坐标换算转角用的纵深系数(探索 C 实测,同 DivUniTurnView 说明)
+ANGLE_DEPTH: float = 985.0
+#: 门板中心离画面中心不超过这个像素算已对准(探索 C 经验,设计书 15)
+ALIGN_TOLERANCE_PX: int = 60
+
+# 粉色门的颜色范围(OpenCV HSV,色相 0~180):离线量探索 C 的 18 张截图,
+# 门在画面里的 14 张最大粉色块都落在门板上(probe_door2)
+PINK_H_RANGE: tuple[int, int] = (158, 174)
+PINK_S_RANGE: tuple[int, int] = (85, 170)
+PINK_V_RANGE: tuple[int, int] = (175, 245)
+#: 先闭运算把门板上的点阵连起来,再开运算去碎点(离线核对口径)
+MORPH_CLOSE_SIZE: int = 9
+MORPH_OPEN_SIZE: int = 5
+#: 合并前单块的面积门槛(像素):小于它的块不参与合并(离线核对口径)
+MIN_BLOB_AREA: int = 1500
+#: 合并后最大块的面积门槛(像素):门最小 8518、霓虹招牌最大 5206,取中间
+MIN_DOOR_AREA: int = 6000
+
+#: 站点卡白底:RGB 三通道都高于这个值算白(离线核对口径 probe_cards)
+CARD_WHITE_MIN: int = 225
+#: 卡带共 130 行,一列至少这么多行是白才算落在某张卡里(离线 6 张截图
+#: 门槛 70 时张数全分对,每段宽 175~218)
+MIN_CARD_WHITE_ROWS: int = 70
+#: 一段至少这么宽才算一张卡(离线核对口径)
+MIN_CARD_WIDTH: int = 120
+
+#: 扫描转镜序列:一步 30 度、左右交替、由近及远(水平视场约 88 度,相邻两步
+#: 画面重叠足够);第 n 步转的角度 = scan_turn_angle(n)
+SCAN_STEP_ANGLE: float = 30.0
+
+
+class DoorTarget:
+    """画面里找到的粉色门板,坐标为 1920×1080 画面坐标系。"""
+
+    def __init__(self, x1: int, y1: int, x2: int, y2: int):
+        self.x1: int = x1  # 门板外接框左上角横坐标
+        self.y1: int = y1  # 门板外接框左上角纵坐标
+        self.x2: int = x2  # 门板外接框右下角横坐标
+        self.y2: int = y2  # 门板外接框右下角纵坐标
+
+    @property
+    def center_x(self) -> int:
+        return (self.x1 + self.x2) // 2
+
+    @property
+    def deviation_x(self) -> int:
+        """门板中心离画面中心的横向偏差,正数在右边。"""
+        return self.center_x - SCREEN_CENTER_X
+
+    @property
+    def turn_angle(self) -> float:
+        """把门板转到画面正中要转的角度,正数往右转(探索 C 实测换算)。"""
+        return math.degrees(math.atan(self.deviation_x / ANGLE_DEPTH))
+
+    @property
+    def is_aligned(self) -> bool:
+        return abs(self.deviation_x) <= ALIGN_TOLERANCE_PX
+
+    def __repr__(self) -> str:
+        return f'DoorTarget[{self.x1},{self.y1},{self.x2},{self.y2}] 偏差{self.deviation_x:+d}'
+
+
+class StationCard:
+    """现找出的一张站点卡,坐标为 1920×1080 画面坐标系。"""
+
+    def __init__(self, x1: int, x2: int, click_x: int, click_y: int):
+        self.x1: int = x1  # 卡片白底段左端横坐标
+        self.x2: int = x2  # 卡片白底段右端横坐标
+        self.click_x: int = click_x  # 点击横坐标(段中心)
+        self.click_y: int = click_y  # 点击纵坐标(卡带范围的中心)
+
+    @property
+    def center_x(self) -> int:
+        return (self.x1 + self.x2) // 2
+
+    def __repr__(self) -> str:
+        return f'StationCard[{self.x1},{self.x2}] 点击({self.click_x},{self.click_y})'
+
+
+def _require_area_rect(ctx: SrContext, screen_name: str, area_name: str) -> tuple[int, int, int, int]:
+    """取画面档纯定位区的位置框;缺区域直接报错(坐标单一真相源,不兜底)。"""
+    area = ctx.screen_loader.get_area(screen_name, area_name)
+    if area is None:
+        raise ValueError(f'画面档缺少区域 ({screen_name}, {area_name}),无法定位')
+    return area.rect.x1, area.rect.y1, area.rect.x2, area.rect.y2
+
+
+def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
+    """在画面的「区域-场景可寻」范围里找粉色门板,找到返回门板外接框。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径
+    :return: 找到返回 DoorTarget;没有够大的粉色块返回 None
+    """
+    x1, y1, x2, y2 = _require_area_rect(ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
+    region = np.ascontiguousarray(screen[y1:y2, x1:x2])
+    return find_pink_door_in_region(region, x1, y1)
+
+
+def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> DoorTarget | None:
+    """按颜色在一片区域里找粉色门板(纯函数,供离线测试复用)。
+
+    做法(离线核对口径):按 HSV 取粉色像素 → 形态学连块去碎点 → 面积门槛
+    过滤 → 横向范围重叠的块并成一块(走近后门被窗框切成几块)→ 合并后面积
+    最大且不小于 MIN_DOOR_AREA 的那块就是门板。形状(竖长/扁)不作判据:
+    离线样本里面积门槛已分开门与霓虹招牌,实机遇到再补。
+
+    :param region: 区域截图,RGB 口径
+    :param origin_x: 区域左上角在画面里的横坐标(输出坐标换回画面坐标系)
+    :param origin_y: 区域左上角在画面里的纵坐标
+    :return: 找到返回 DoorTarget(画面坐标系);没有返回 None
+    """
+    hsv = cv2.cvtColor(region, cv2.COLOR_RGB2HSV)
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    mask = (
+        (h >= PINK_H_RANGE[0]) & (h <= PINK_H_RANGE[1])
+        & (s >= PINK_S_RANGE[0]) & (s <= PINK_S_RANGE[1])
+        & (v >= PINK_V_RANGE[0]) & (v <= PINK_V_RANGE[1])
+    ).astype(np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((MORPH_CLOSE_SIZE, MORPH_CLOSE_SIZE), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((MORPH_OPEN_SIZE, MORPH_OPEN_SIZE), np.uint8))
+
+    blobs: list[list[int]] = []  # 每项 [x1, y1, x2, y2, area](画面坐标系)
+    n, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    for i in range(1, n):
+        bx, by, bw, bh, area = stats[i]
+        if area >= MIN_BLOB_AREA:
+            blobs.append([bx + origin_x, by + origin_y, bx + bw + origin_x, by + bh + origin_y, int(area)])
+
+    # 横向范围重叠的块并成一块
+    merged = True
+    while merged and len(blobs) > 1:
+        merged = False
+        for a in range(len(blobs)):
+            for b in range(a + 1, len(blobs)):
+                blob_a, blob_b = blobs[a], blobs[b]
+                if blob_a[0] < blob_b[2] and blob_b[0] < blob_a[2]:
+                    blob_a[0], blob_a[1] = min(blob_a[0], blob_b[0]), min(blob_a[1], blob_b[1])
+                    blob_a[2], blob_a[3] = max(blob_a[2], blob_b[2]), max(blob_a[3], blob_b[3])
+                    blob_a[4] += blob_b[4]
+                    del blobs[b]
+                    merged = True
+                    break
+            if merged:
+                break
+
+    if len(blobs) == 0:
+        return None
+    best = max(blobs, key=lambda blob: blob[4])
+    if best[4] < MIN_DOOR_AREA:
+        return None
+    return DoorTarget(best[0], best[1], best[2], best[3])
+
+
+def find_station_cards(ctx: SrContext, screen: MatLike) -> list[StationCard]:
+    """在「区域-站点卡带」范围里现找各张站点卡,按从左往右排。
+
+    站点卡张数会变(见过 3 张、4 张,整组居中摆),不按张数建卡位,现找每张
+    卡的横向范围;点击点纵坐标取卡带范围的中心(设计书 17)。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径
+    :return: 各张卡,从左往右排
+    """
+    x1, y1, x2, y2 = _require_area_rect(ctx, NEXT_STATION_SCREEN, AREA_CARD_BAND)
+    band = np.ascontiguousarray(screen[y1:y2, x1:x2])
+    return find_station_cards_in_band(band, x1, y1)
+
+
+def find_station_cards_in_band(band: MatLike, origin_x: int, origin_y: int) -> list[StationCard]:
+    """在站点卡卡带截图里按白底列投影现找各张卡(纯函数,供离线测试复用)。
+
+    做法(离线核对口径):按列数白色像素,够白的列连成一段,每段是一张卡。
+
+    :param band: 卡带范围截图,RGB 口径
+    :param origin_x: 卡带左上角在画面里的横坐标
+    :param origin_y: 卡带左上角在画面里的纵坐标
+    :return: 各张卡,从左往右排
+    """
+    white = band.min(axis=2) > CARD_WHITE_MIN
+    col_white_rows = white.sum(axis=0)
+    on = col_white_rows >= MIN_CARD_WHITE_ROWS
+    cards: list[StationCard] = []
+    click_y = origin_y + band.shape[0] // 2
+    start: int | None = None
+    for i, is_on in enumerate(on):
+        if is_on and start is None:
+            start = i
+        elif not is_on and start is not None:
+            if i - start >= MIN_CARD_WIDTH:
+                cards.append(StationCard(start + origin_x, i + origin_x,
+                                         (start + i) // 2 + origin_x, click_y))
+            start = None
+    if start is not None and len(on) - start >= MIN_CARD_WIDTH:
+        cards.append(StationCard(start + origin_x, len(on) + origin_x,
+                                 (start + len(on)) // 2 + origin_x, click_y))
+    return cards
+
+
+def scan_turn_angle(step: int) -> float:
+    """扫描转镜序列第 step 步要转的角度:左右交替、由近及远。
+
+    :param step: 第几步,1 起
+    :return: 角度,正数往右转;+30、-30、+60、-60……
+    """
+    magnitude = SCAN_STEP_ANGLE * ((step + 1) // 2)
+    return magnitude if step % 2 == 1 else -magnitude
+
+
+def read_area_text(ctx: SrContext, screen: MatLike, screen_name: str, area_name: str) -> str:
+    """读画面档纯定位区内的文本(带检测的文字识别,按区域过滤)。
+
+    要读可能没字的区域时必须用带检测的识别:没字时单行识别会瞎读出字,
+    不能拿「读出了东西」当成有提示(设计书 15)。
+
+    :param ctx: 上下文
+    :param screen: 当前截图,RGB 口径
+    :param screen_name: 画面名
+    :param area_name: 区域名(画面档纯定位区)
+    :return: 读到的文本,多行按识别序拼接;没读到返回空串
+    """
+    area = ctx.screen_loader.get_area(screen_name, area_name)
+    if area is None:
+        raise ValueError(f'画面档缺少区域 ({screen_name}, {area_name}),无法读文本')
+    ocr_result_list = ctx.ocr_service.get_ocr_result_list(
+        screen, rect=area.rect, crop_first=False)
+    return ''.join(result.data for result in ocr_result_list).strip()

@@ -3,6 +3,10 @@ from typing import ClassVar
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
+    NoticePopupState,
+    close_notice_popup,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 
@@ -34,7 +38,7 @@ class DivUniClaimBless(SrOperation):
     MAX_SELECT_WAITS: ClassVar[int] = 10
     #: 确认节点连等封顶(轮):点确认后换页动画通常 1~2 秒
     MAX_CONFIRM_WAITS: ClassVar[int] = 15
-    #: 关说明弹窗连点封顶(轮):实机见过连弹 3 层,每层约 2 轮(点击+验证),留余量
+    #: 关说明弹窗连点封顶(次):实机见过连弹 3 层,留余量
     MAX_POPUP_CLOSES: ClassVar[int] = 10
 
     def __init__(self, ctx: SrContext, slot: int = 1):
@@ -46,7 +50,8 @@ class DivUniClaimBless(SrOperation):
         self._pages_done: int = 0  # 已确认完的祝福页数
         self._select_waits: int = 0  # 选卡节点为等「确认」变亮的连续轮数
         self._confirm_waits: int = 0  # 确认节点为等页面切换的连续轮数
-        self._popup_close_rounds: int = 0  # 关说明弹窗的连续轮数(点击与验证各计一轮)
+        self._popup_state: NoticePopupState = NoticePopupState(
+            max_clicks=DivUniClaimBless.MAX_POPUP_CLOSES)
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -103,19 +108,8 @@ class DivUniClaimBless(SrOperation):
     @operation_node(name='关说明弹窗', node_max_retry_times=10)
     def close_popup(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 连弹下一层时关闭文字一直都在,until_not 的 round_wait 无界:
-        # 重入即计数,封顶判断放在点击之前兜底(同确认节点的连等封顶)
-        self._popup_close_rounds += 1
-        if self._popup_close_rounds > DivUniClaimBless.MAX_POPUP_CLOSES:
-            return self.round_fail(
-                status=f'说明弹窗关了 {self._popup_close_rounds - 1} 个还没散')
-        result = self.round_by_find_and_click_area(
-            screen, '差分宇宙-说明弹窗', '文本-点击空白处关闭',
-            until_not_find_all=[('差分宇宙-说明弹窗', '文本-点击空白处关闭')],
-            pre_delay=0.3, success_wait=1, retry_wait=0.5)
-        if result.is_success:
-            return self.round_success(status=DivUniClaimBless.STATUS_POPUP_CLOSED)
-        return result
+        return close_notice_popup(self, screen, self._popup_state,
+                                  success_status=DivUniClaimBless.STATUS_POPUP_CLOSED)
 
     @node_from(from_name='确认', status=STATUS_CONFIRMED)
     @node_from(from_name='关说明弹窗', status=STATUS_POPUP_CLOSED)
@@ -129,13 +123,13 @@ class DivUniClaimBless(SrOperation):
             return self.round_success(status=DivUniClaimBless.STATUS_POPUP)
         # 对局探索的标志先于标题判:两张画面同帧都可能出现时,回探索是终态优先
         if self.round_by_find_area(screen, '差分宇宙-探索', '楼层类型').is_success:
-            self._popup_close_rounds = 0
+            self._popup_state.reset()
             return self.round_success(status=DivUniClaimBless.STATUS_BACK_EXPLORE)
         if self.round_by_find_area(screen, '差分宇宙-选择祝福', '标题-选择祝福').is_success:
             # 确认已生效(上一页吃掉了)= 有进展:连等计数归零
             self._select_waits = 0
             self._confirm_waits = 0
-            self._popup_close_rounds = 0
+            self._popup_state.reset()
             self._pages_done += 1
             if self._pages_done >= DivUniClaimBless.MAX_PAGES:
                 return self.round_fail(

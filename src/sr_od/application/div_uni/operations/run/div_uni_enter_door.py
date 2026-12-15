@@ -1,0 +1,162 @@
+from typing import ClassVar
+
+from one_dragon.base.operation.operation_edge import node_from
+from one_dragon.base.operation.operation_node import operation_node
+from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.utils import str_utils
+from sr_od.application.div_uni.operations.entry.div_uni_choose_miracle import (
+    DivUniChooseMiracle,
+)
+from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
+    NoticePopupState,
+    close_notice_popup,
+)
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    EXPLORE_SCREEN,
+    read_area_text,
+)
+from sr_od.context.sr_context import SrContext
+from sr_od.context.sr_pc_controller import SrPcController
+from sr_od.operations.sr_operation import SrOperation
+
+
+class DivUniEnterDoor(SrOperation):
+    """站在随意门正前方时按交互键「随意门」,把游戏接着弹出来的面具升级
+    弹窗、愿力满盈选奇迹、信标已部署等说明弹窗逐个处理掉,停在「选择下一站」页。
+    起点:差分宇宙-探索,且右下角已有「F 随意门」提示(先调 DivUniApproachDoor
+    走到门前);终点:差分宇宙-选择下一站。
+    副作用:不可逆——按了随意门就是离开这一站了;面具升级时愿力清零;
+    奇迹选定就吃了。「重随」不点(会换卡并消耗次数)。
+    耗时约 20 秒,经 MCP 跑要用不等待结果的方式发起(block=false)。
+    弹窗链只实机见过「面具升级 → 愿力满盈 → 信标已部署」一种顺序,本 op
+    不假设顺序,出哪个处理哪个。
+
+    :param miracle_slot: 愿力满盈页选左起第几张奇迹卡,1~3,原样交给
+        DivUniChooseMiracle;其它值构造时抛 ValueError。愿力不够升级面具时
+        用不到这个参数。初版不挑卡,固定按位置选,选哪张是以后的策略。
+    """
+
+    STATUS_MASK_UPGRADE: ClassVar[str] = '面具升级弹窗'
+    STATUS_BEACON: ClassVar[str] = '信标已部署弹窗'
+    STATUS_NOTICE_POPUP: ClassVar[str] = '说明弹窗'
+    STATUS_REPRESS: ClassVar[str] = '交互没生效,重按随意门'
+    #: 成功收场状态:已到选择下一站页
+    STATUS_AT_NEXT_STATION: ClassVar[str] = '已到选择下一站页'
+
+    #: 起点判定连对局探索都认不出时,用节点重试预算再看几轮、每轮等 1 秒
+    #: (这张画面的标志线上有过连续几帧漏认的记录)
+    START_MAX_RETRY: ClassVar[int] = 3
+    #: 判断去向的连等封顶(轮):弹窗链每步 1~3 秒,最长的一条链 6 步;
+    #: 选奇迹子 op 自己约 10 秒
+    MAX_WHERE_WAITS: ClassVar[int] = 40
+    #: 交互键重按封顶(次):按满还没反应判失败
+    MAX_REPRESS: ClassVar[int] = 3
+    #: 关说明弹窗连点封顶(次):见过的链里最多 2 个弹窗,留 5 倍(设计书 16)
+    MAX_POPUP_CLICKS: ClassVar[int] = 10
+    #: 按交互键后等弹窗出来的动画时间(秒)
+    INTERACT_SETTLE_WAIT: ClassVar[float] = 1.5
+
+    def __init__(self, ctx: SrContext, miracle_slot: int = 1):
+        """
+        :param ctx: 上下文
+        :param miracle_slot: 愿力满盈页选左起第几张奇迹卡,1~3
+        """
+        if miracle_slot not in (1, 2, 3):
+            raise ValueError(f'miracle_slot 只支持 1~3,收到 {miracle_slot}')
+        SrOperation.__init__(self, ctx, op_name='差分宇宙 按随意门进下一站')
+        self.miracle_slot: int = miracle_slot  # 愿力满盈页选左起第几张奇迹卡(1 起)
+        # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
+        self._where_waits: int = 0  # 判断去向节点的连等轮数(认出画面即归零)
+        self._repress_count: int = 0  # 交互键已重按的次数
+        self._popup_state: NoticePopupState = NoticePopupState(
+            max_clicks=DivUniEnterDoor.MAX_POPUP_CLICKS)
+
+    @operation_node(name='起点判定', is_start_node=True, node_max_retry_times=START_MAX_RETRY)
+    def check_start(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        # 判三样:在对局探索、有交互键提示、提示是「随意门」
+        if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
+            # 连对局探索都认不出:标志线上有过连续几帧漏认,用重试预算再看
+            return self.round_retry(
+                status='起点不对或画面未认出,应在差分宇宙-探索画面,再看一轮', wait=1)
+        if not self.round_by_find_area(screen, EXPLORE_SCREEN, '提示-交互键').is_success:
+            return self.round_fail(
+                status='不在随意门前,先调 DivUniApproachDoor 走到门前')
+        text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, '文本-交互对象')
+        if not str_utils.find_by_lcs(text, '随意门', percent=0.7):
+            return self.round_fail(
+                status=f'交互提示不是随意门(读到「{text}」),先调 DivUniApproachDoor')
+        return self.round_success()
+
+    @node_from(from_name='起点判定')
+    @node_from(from_name='判断去向', status=STATUS_REPRESS)
+    @operation_node(name='按交互键')
+    def press_interact(self) -> OperationRoundResult:
+        # 随意门立在 3D 场景里,不是屏上的按钮——对它攻击点击、撞门都没反应,
+        # 游戏给它的入口只有交互键(探索 B、探索 C 实测);模拟宇宙进下层也是
+        # 对入口按交互键,同一个先例。按的是配置里的交互键,不写死字母
+        self.ctx.controller.interact(interact_type=SrPcController.MOVE_INTERACT_TYPE)
+        # 落点由「判断去向」验,不带 until;等弹窗出来的动画时间
+        return self.round_success(wait=DivUniEnterDoor.INTERACT_SETTLE_WAIT)
+
+    @node_from(from_name='按交互键')
+    @node_from(from_name='关弹窗')
+    @operation_node(name='判断去向', node_max_retry_times=5)
+    def check_where(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        self._where_waits += 1
+        if self._where_waits > DivUniEnterDoor.MAX_WHERE_WAITS:
+            return self.round_fail(
+                status=f'弹窗链未到选择下一站页,连续等待 {self._where_waits - 1} 轮')
+        # 判断顺序:先判终点,再判各弹窗,最后才判「还在对局探索」——弹窗盖在
+        # 对局探索上时,底下画面的标志有时还认得出,先判它会误当成交互没生效
+        if self.round_by_find_area(
+                screen, '差分宇宙-选择下一站', '标题-选择下一站').is_success:
+            return self.round_success(status=DivUniEnterDoor.STATUS_AT_NEXT_STATION)
+        if self.round_by_find_area(
+                screen, '差分宇宙-面具升级', '文本-面具已升级').is_success:
+            self._mark_progress()
+            return self.round_success(status=DivUniEnterDoor.STATUS_MASK_UPGRADE)
+        if self.round_by_find_area(
+                screen, '差分宇宙-愿力满盈', '标题-愿力满盈').is_success:
+            sub_op = DivUniChooseMiracle(self.ctx, slot=self.miracle_slot)
+            op_result = sub_op.execute()
+            if op_result.success:
+                # 它做完已停在落点(选择方程或选择下一站,编排者已定两页都算
+                # 成功);本节点再看一轮认出落点
+                self._mark_progress()
+                return self.round_wait(status='奇迹已选,继续看下一张画面', wait=1)
+            return self.round_fail(status=op_result.status)
+        if self.round_by_find_area(
+                screen, '差分宇宙-信标已部署', '标题-信标已部署').is_success:
+            self._mark_progress()
+            return self.round_success(status=DivUniEnterDoor.STATUS_BEACON)
+        if self.round_by_find_area(
+                screen, '差分宇宙-说明弹窗', '文本-点击空白处关闭').is_success:
+            self._mark_progress()
+            return self.round_success(status=DivUniEnterDoor.STATUS_NOTICE_POPUP)
+        # 「交互没生效」要两样同时在:还在对局探索,右下角的 F 提示也还在。
+        # 按完键提示会先消失、弹窗晚一点才出来,这一小段算「等着」不算没生效
+        if (self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success
+                and self.round_by_find_area(
+                    screen, EXPLORE_SCREEN, '提示-交互键').is_success):
+            self._repress_count += 1
+            if self._repress_count >= DivUniEnterDoor.MAX_REPRESS:
+                return self.round_fail(
+                    status=f'按了 {DivUniEnterDoor.MAX_REPRESS} 次随意门没反应')
+            return self.round_success(status=DivUniEnterDoor.STATUS_REPRESS)
+        # 弹窗动画中、按完提示消失还没弹出来:等一轮;连等到封顶失败
+        return self.round_wait(status='画面未定,再等一轮', wait=1)
+
+    def _mark_progress(self) -> None:
+        """认出弹窗链上的一步 = 有进展:连等与重按计数归零。"""
+        self._where_waits = 0
+        self._repress_count = 0
+
+    @node_from(from_name='判断去向', status=STATUS_MASK_UPGRADE)
+    @node_from(from_name='判断去向', status=STATUS_BEACON)
+    @node_from(from_name='判断去向', status=STATUS_NOTICE_POPUP)
+    @operation_node(name='关弹窗')
+    def close_popup(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        return close_notice_popup(self, screen, self._popup_state)
