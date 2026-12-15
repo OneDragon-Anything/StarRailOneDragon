@@ -1,0 +1,72 @@
+from typing import ClassVar
+
+from one_dragon.base.operation.operation_edge import node_from
+from one_dragon.base.operation.operation_node import operation_node
+from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from sr_od.context.sr_context import SrContext
+from sr_od.interastral_peace_guide.guid_choose_tab import GuideChooseTab
+from sr_od.interastral_peace_guide.guide_choose_category import GuideChooseCategory
+from sr_od.interastral_peace_guide.open_guide import GuideOpen
+from sr_od.operations.sr_operation import SrOperation
+
+
+class DivUniEnter(SrOperation):
+    """打开星际和平指南,选「旷宇纷争 → 差分宇宙」并点「前往参与」,进入差分宇宙入口。
+    起点:大世界-普通;终点:差分宇宙(入口)。
+    副作用:角色被传送到差分宇宙入口旁(飞翔时针号),不在原位置。
+    """
+
+    STATUS_AT_ENTRY: ClassVar[str] = '已在差分宇宙入口'
+
+    GUIDE_TAB_NAME: ClassVar[str] = '旷宇纷争'
+    GUIDE_CATEGORY_NAME: ClassVar[str] = '差分宇宙'
+
+    def __init__(self, ctx: SrContext):
+        SrOperation.__init__(self, ctx, op_name='进入差分宇宙')
+
+    @operation_node(name='起点判定', is_start_node=True)
+    def check_start(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        screen_name = self.check_and_update_current_screen(
+            screen, screen_name_list=['差分宇宙', '大世界-普通'])
+        if screen_name == '差分宇宙':
+            return self.round_success(status=DivUniEnter.STATUS_AT_ENTRY)
+        if screen_name == '大世界-普通':
+            return self.round_success(status='大世界-普通')
+        return self.round_fail(status='起点不对,需先回大世界再进差分宇宙')
+
+    @node_from(from_name='起点判定', status='大世界-普通')
+    @operation_node(name='打开指南')
+    def open_guide(self) -> OperationRoundResult:
+        op = GuideOpen(self.ctx)
+        return self.round_by_op_result(op.execute())
+
+    @node_from(from_name='打开指南')
+    @operation_node(name='选择旷宇纷争页签')
+    def choose_tab(self) -> OperationRoundResult:
+        tab = self.ctx.guide_data.best_match_tab_by_name(DivUniEnter.GUIDE_TAB_NAME)
+        if tab is None:
+            return self.round_fail(status='指南数据无「旷宇纷争」页签')
+        op = GuideChooseTab(self.ctx, tab)
+        return self.round_by_op_result(op.execute())
+
+    @node_from(from_name='选择旷宇纷争页签')
+    @operation_node(name='选择差分宇宙分类')
+    def choose_category(self) -> OperationRoundResult:
+        tab = self.ctx.guide_data.best_match_tab_by_name(DivUniEnter.GUIDE_TAB_NAME)
+        category = self.ctx.guide_data.best_match_category_by_name(
+            DivUniEnter.GUIDE_CATEGORY_NAME, tab)
+        if category is None:
+            return self.round_fail(status='指南数据无「差分宇宙」分类')
+        op = GuideChooseCategory(self.ctx, category)
+        return self.round_by_op_result(op.execute())
+
+    @node_from(from_name='选择差分宇宙分类')
+    @operation_node(name='前往参与', node_max_retry_times=5)
+    def go_participate(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        # 传送后要等入口页加载;加载期「前往参与」会消失,靠节点重试预算兜(5 次 × 2s)
+        return self.round_by_find_and_click_area(
+            screen, '指南-旷宇纷争', '按钮-前往参与',
+            until_find_all=[('差分宇宙', '标题-差分宇宙')],
+            pre_delay=0.5, success_wait=3, retry_wait=2)
