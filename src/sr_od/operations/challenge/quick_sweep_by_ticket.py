@@ -38,7 +38,7 @@ _TIMEOUT_TAIL_ROUNDS: int = 10
 class QuickSweepByTicket(SrOperation):
     """在挑战副本面板上用快速刷取券刷本，不打战斗。
 起点:挑战副本面板(已经传送到位);终点:挑战副本面板。
-副作用:真实消耗开拓力和快速刷取券(只免战斗,开拓力照扣),不可退;allow_reserve 为真时还会消耗后备开拓力。程序自己不会选燃料和星琼;游戏的「快捷补充开拓力」开关开着时,快速刷取会不会被自动扣燃料没有核实过,要保证不花燃料,运行前先把那个开关调成关。
+副作用:真实消耗开拓力和快速刷取券(只免战斗,开拓力照扣),不可退;quick_restore 为真时开拓力不够游戏还会自动扣后备开拓力。燃料不算进次数算式——实机确认券刷这条路游戏不会自动扣燃料,算上了只会被「开拓力补充」弹窗拦下;算少了只是少刷几次,剩下的回战斗路,战斗路上游戏会自己扣燃料。
 成功时状态八种:「刷完」刷了;「券不够」「开拓力不够」「该副本没有快速刷取」「弹窗没打开」「读不到刷取消耗」「次数设不上」「确认没点上」都没有刷,
 画面在挑战副本面板,调用方照常走战斗的路。
 返回数据是字典:times 实际刷了几次(没刷就是 0), tickets_left 还剩多少张券的估算(没读过券数就是 None)。
@@ -47,7 +47,7 @@ class QuickSweepByTicket(SrOperation):
 
 :param unit_power: 这个副本刷一次要多少开拓力,取指南数据;弹窗里读到的消耗和它对不上就按读不到处理
 :param max_times: 这次最多刷几次,>=1
-:param allow_reserve: 这次券刷允不允许动后备开拓力
+:param quick_restore: 游戏的「快捷补充开拓力」开关这次是不是开着;开着时次数算式算上后备开拓力
 :param on_sweep_success: 记账回调 (次数, 开拓力, 券数),每出一个结果弹窗调一次;只给代码里的调用方用,经 MCP 运行时不传
 """
 
@@ -60,12 +60,12 @@ class QuickSweepByTicket(SrOperation):
     STATUS_TIMES_NOT_SET: ClassVar[str] = '次数设不上'
     STATUS_CONFIRM_NOT_CLICKED: ClassVar[str] = '确认没点上'
 
-    def __init__(self, ctx: SrContext, unit_power: int, max_times: int, allow_reserve: bool,
+    def __init__(self, ctx: SrContext, unit_power: int, max_times: int, quick_restore: bool,
                  on_sweep_success: Callable[[int, int, int], None] | None = None) -> None:
         SrOperation.__init__(self, ctx, op_name=gt('快速刷取券刷本'))
         self.unit_power: int = unit_power
         self.max_times: int = max_times
-        self.allow_reserve: bool = allow_reserve
+        self.quick_restore: bool = quick_restore
         self._on_sweep_success: Callable[[int, int, int], None] | None = on_sweep_success
         self.times: int = 0
         # 标记在交棒的上游节点带状态返回以前清零,节点函数自己开头不清——
@@ -159,7 +159,7 @@ class QuickSweepByTicket(SrOperation):
     @operation_node(name='设次数', node_max_retry_times=3)
     def set_times(self) -> OperationRoundResult:
         self._error_node = '设次数'
-        available_power = self._power_read + (self._reserve_read if self.allow_reserve else 0)
+        available_power = self._power_read + (self._reserve_read if self.quick_restore else 0)
         n = min(self.max_times,
                 self._tickets_read // self._sweep_per_ticket,
                 available_power // self.unit_power,
