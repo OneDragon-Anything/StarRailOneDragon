@@ -111,3 +111,19 @@ area_list:
   - 910
   - 1500
   - 995
+- area_name: 按钮-确认-可点
+  area_type: text
+  pc_rect:
+  - 1570
+  - 930
+  - 1810
+  - 1000
+  text: 确认
+  lcs_percent: 0.6
+  color_range:
+  - - 200
+    - 200
+    - 200
+  - - 255
+    - 255
+    - 255

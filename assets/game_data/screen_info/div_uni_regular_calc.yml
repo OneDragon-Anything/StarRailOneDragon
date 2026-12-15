@@ -153,3 +153,43 @@ area_list:
   - 690
   - 157
   - 750
+- area_name: 提示弹框-标题
+  area_type: text
+  pc_rect:
+  - 900
+  - 380
+  - 1020
+  - 450
+  text: 提示
+  lcs_percent: 0.6
+- area_name: 提示弹框-无奖励警告
+  area_type: text
+  pc_rect:
+  - 600
+  - 495
+  - 1320
+  - 555
+  text: 均衡等级大幅超过当前难度，无法获得解锁材料、拟合值和积分
+  lcs_percent: 0.6
+- area_name: 提示弹框-取消
+  area_type: text
+  pc_rect:
+  - 571
+  - 643
+  - 930
+  - 700
+  text: 取消
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-常规演算
+- area_name: 提示弹框-确认
+  area_type: text
+  pc_rect:
+  - 989
+  - 643
+  - 1348
+  - 700
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-欢愉假面
