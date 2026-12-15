@@ -292,7 +292,8 @@ class PowerPlanInterface(VerticalScrollInterface):
 
         self.loop_opt = SwitchSettingCard(
             icon=FluentIcon.SYNC, title='循环执行',
-            content='开启时，计划全部跑完会从头再来，直到开拓力（和允许的补充资源）用尽；'
+            content='开启时，计划全部跑完会从头再来，直到开拓力用尽'
+                    '（开着「快捷补充开拓力」时，算上后备开拓力和燃料）；'
                     '关着时，计划跑完一遍就停，到下一个游戏刷新日再从头开始'
         )
         self.quick_restore_opt = SwitchSettingCard(

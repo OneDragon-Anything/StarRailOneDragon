@@ -109,8 +109,8 @@ class UseTrailblazePower(SrOperation):
     def _adjust_quick_restore_switch(self) -> OperationRoundResult:
         """进副本面板先把游戏的「快捷补充开拓力」开关按配置调好,调不成本轮不打。"""
         if self.mission.cate.cn == '培养目标' and self.quick_restore:
-            # 培养目标面板上有没有这个开关没核实过:要调成开时跳过(游戏自动扣的都是
-            # 允许的资源);要调成关时照样调,不关会花没允许的后备和燃料
+            # 培养目标面板上有没有这个开关没核实过:要调成开时跳过(游戏开关本来就默认开着,
+            # 自动扣后备和燃料正是配置要的);要调成关时照样调,不关游戏会自动扣
             return self.round_success(status=_STATUS_SWITCH_SKIPPED)
         op = SetQuickRestoreSwitch(self.ctx, turn_on=self.quick_restore)
         op_result = op.execute()
