@@ -27,7 +27,7 @@ area_list:
   - 400
   - 372
   - 1520
-  - 415
+  - 566
 - area_name: 按钮-关闭刷取结果
   area_type: text
   pc_rect:
@@ -37,6 +37,8 @@ area_list:
   - 842
   text: 关闭
   lcs_percent: 0.6
+  goto_list:
+  - 挑战副本
 - area_name: 按钮-再来一次
   area_type: text
   pc_rect:
@@ -46,3 +48,5 @@ area_list:
   - 842
   text: 再来一次
   lcs_percent: 0.6
+  goto_list:
+  - 快速刷取弹窗

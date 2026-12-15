@@ -8974,7 +8974,7 @@
     - 400
     - 372
     - 1520
-    - 415
+    - 566
   - area_name: 按钮-关闭刷取结果
     area_type: text
     pc_rect:
@@ -8984,6 +8984,8 @@
     - 842
     text: 关闭
     lcs_percent: 0.6
+    goto_list:
+    - 挑战副本
   - area_name: 按钮-再来一次
     area_type: text
     pc_rect:
@@ -8993,6 +8995,8 @@
     - 842
     text: 再来一次
     lcs_percent: 0.6
+    goto_list:
+    - 快速刷取弹窗
 - screen_id: fast_recover_dialog
   screen_name: 快速恢复对话框
   pc_alt: false
@@ -9432,6 +9436,8 @@
     - 45
     - 1780
     - 85
+    goto_list:
+    - 开拓力补充弹窗
 - screen_id: guide_treasures
   screen_name: 指南-逐光捡金
   pc_alt: false
