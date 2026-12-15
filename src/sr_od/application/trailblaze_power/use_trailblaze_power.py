@@ -22,11 +22,29 @@ from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_def import GuideMission
 from sr_od.interastral_peace_guide.guide_transport import GuideTransport
 from sr_od.operations.back_to_normal_world_plus import BackToNormalWorldPlus
+from sr_od.operations.challenge.quick_sweep_by_ticket import QuickSweepByTicket
+from sr_od.operations.challenge.restore_trailblaze_power import RestoreTrailblazePower
+from sr_od.operations.challenge.set_quick_restore_switch import SetQuickRestoreSwitch
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.operations.team.choose_team import ChooseTeam
 from sr_od.operations.wait.wait_in_world import WaitInWorld
 from sr_od.screen_state import battle_screen_state
 from sr_od.sr_map.operations.transport_to_recover import TransportToRecover
+
+# 本迭代新加节点的状态字,返回和边共用一份写法
+_STATUS_SWITCH_ADJUSTED: str = '已调好'
+_STATUS_SWITCH_SKIPPED: str = '不用调'
+_STATUS_SWEEP_GO: str = '走券'
+_STATUS_SWEEP_SKIP: str = '不走券'
+_STATUS_SWEEP_DONE: str = '刷完了'
+_STATUS_SWEEP_MORE: str = '还有次数'
+_STATUS_NEED_RESTORE: str = '要补充'
+_STATUS_CANCEL_NO_POWER: str = '开拓力弹框-取消'
+_STATUS_RESTORED_NOT_FIGHTING: str = '已补充-不在战斗'
+
+# 「点击挑战 → 补充开拓力 → 已补充-在面板 → 点击挑战」环的上限:
+# 先后备、再燃料、再留一次余量,还弹窗就是游戏反复拦,放弃这次派发
+_RESTORE_PANEL_ROUND_LIMIT: int = 3
 
 
 class UseTrailblazePower(SrOperation):
@@ -37,7 +55,9 @@ class UseTrailblazePower(SrOperation):
     def __init__(self, ctx: SrContext, mission: GuideMission,
                  team_num: int, plan_times: int, support: str | None = None,
                  on_battle_success: Callable[[int, int], None] | None = None,
-                 skip_transport: bool = False):
+                 skip_transport: bool = False,
+                 use_fast_ticket: bool = False, allow_reserve: bool = False,
+                 allow_fuel: bool = False, quick_restore: bool = True):
         """
         使用开拓力刷本
         :param ctx: 上下文
@@ -48,8 +68,18 @@ class UseTrailblazePower(SrOperation):
         :param on_battle_success: 战斗成功的回调 用于记录、扣体力等
         :param skip_transport: 跳过指南传送——起点已在挑战副本画面时用
             (如材料弹窗跳转直达副本的路径),其余节点不变
+        :param use_fast_ticket: 进面板后是否先用快速刷取券刷(培养目标不走券刷);
+            缺省不刷,不改这个参数的调用方保持原做法
+        :param allow_reserve: 允许用后备开拓力,券刷的次数算式和补充弹窗选卡都跟着它
+        :param allow_fuel: 允许用燃料,补充弹窗选卡用
+        :param quick_restore: 进副本面板把游戏的「快捷补充开拓力」开关调成开还是关;
+            缺省开——不改这个参数的调用方保持靠游戏自动扣后备、再扣燃料的现状
         """
         self.skip_transport: bool = skip_transport
+        self.use_fast_ticket: bool = use_fast_ticket
+        self.allow_reserve: bool = allow_reserve
+        self.allow_fuel: bool = allow_fuel
+        self.quick_restore: bool = quick_restore
 
         SrOperation.__init__(
             self, ctx, op_name=f'{gt(mission.unique_id)} {gt("次数")} {plan_times}'
@@ -66,6 +96,15 @@ class UseTrailblazePower(SrOperation):
         # 培养目标识别单次体力和关卡连续运行上限
         self.mission_power_ocr: int = 0
         self.mission_challenge_times: int = 6
+        # 券刷失败的原因,给外壳(UseTrailblazePowerByName)读;
+        # 缺省值防快速刷取节点自己抛异常时带着空状态失败
+        self.sweep_error: str | None = '快速刷取出错：未知'
+        self.tickets_used: int = 0  # 券刷用掉的券,记账回调里累加
+        self._restore_panel_rounds: int = 0  # 补充后回到面板的次数,到上限放弃,每次派发清零
+
+    def handle_init(self) -> None:
+        """每次派发清零「补充后回面板」环的计数。"""
+        self._restore_panel_rounds = 0
 
     @node_from(from_name='阵亡传送恢复')
     @operation_node(name='传送', is_start_node=True)
@@ -81,7 +120,62 @@ class UseTrailblazePower(SrOperation):
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='传送')
+    @operation_node(name='调快捷补充开关')
+    def _adjust_quick_restore_switch(self) -> OperationRoundResult:
+        """进副本面板先把游戏的「快捷补充开拓力」开关按配置调好,调不成本轮不打。"""
+        if self.mission.cate.cn == '培养目标' and self.quick_restore:
+            # 培养目标面板上有没有这个开关没核实过:要调成开时跳过(游戏自动扣的都是
+            # 允许的资源);要调成关时照样调,不关会花没允许的后备和燃料
+            return self.round_success(status=_STATUS_SWITCH_SKIPPED)
+        op = SetQuickRestoreSwitch(self.ctx, turn_on=self.quick_restore)
+        op_result = op.execute()
+        if op_result.success:
+            return self.round_success(status=_STATUS_SWITCH_ADJUSTED)
+        return self.round_fail(f'游戏开关调不成：{op_result.status}')
+
+    @node_from(from_name='调快捷补充开关', status=_STATUS_SWITCH_ADJUSTED)
+    @node_from(from_name='调快捷补充开关', status=_STATUS_SWITCH_SKIPPED)
+    @operation_node(name='判断走不走券')
+    def _decide_use_fast_ticket(self) -> OperationRoundResult:
+        """面板上有没有快速刷取按钮交给券刷单元的入口判定,这里只按配置和计划分流。"""
+        if self.use_fast_ticket and self.finish_times < self.plan_times \
+                and self.mission.cate.cn != '培养目标':
+            return self.round_success(status=_STATUS_SWEEP_GO)
+        return self.round_success(status=_STATUS_SWEEP_SKIP)
+
+    @node_from(from_name='判断走不走券', status=_STATUS_SWEEP_GO)
+    @operation_node(name='快速刷取')
+    def _quick_sweep(self) -> OperationRoundResult:
+        op = QuickSweepByTicket(self.ctx, unit_power=self.mission.power,
+                                max_times=self.plan_times - self.finish_times,
+                                allow_reserve=self.allow_reserve,
+                                on_sweep_success=self._on_sweep_success)
+        op_result = op.execute()
+        if op_result.success:
+            # 点确认以前出毛病的七种状态也在成功里:没花资源,照常改走打战斗的路
+            return self.round_success()
+        self.sweep_error = f'快速刷取出错：{op_result.status}'
+        return self.round_fail(self.sweep_error)
+
+    def _on_sweep_success(self, times: int, power_used: int, tickets_used: int) -> None:
+        """券刷记账:和打完一场用同一个回调,应用层不用区分是券刷还是战斗。"""
+        self.finish_times += times
+        self.tickets_used += tickets_used
+        log.info('快速刷取 %d 次，用开拓力 %d、券 %d', times, power_used, tickets_used)
+        if self.on_battle_success is not None:
+            self.on_battle_success(times, power_used)
+
+    @node_from(from_name='快速刷取')
+    @operation_node(name='刷完分流')
+    def _dispatch_after_sweep(self) -> OperationRoundResult:
+        """券刷没刷够(券不够、这个副本没有快速刷取等)也从这里接回战斗路。"""
+        if self.finish_times >= self.plan_times:
+            return self.round_success(status=_STATUS_SWEEP_DONE)
+        return self.round_success(status=_STATUS_SWEEP_MORE)
+
     @node_from(from_name='失败画面继续', status='失败重发')
+    @node_from(from_name='刷完分流', status=_STATUS_SWEEP_MORE)
+    @node_from(from_name='判断走不走券', status=_STATUS_SWEEP_SKIP)
     @operation_node(name='选择次数')
     def _before_click_challenge(self) -> OperationRoundResult:
         """
@@ -90,11 +184,9 @@ class UseTrailblazePower(SrOperation):
         """
         self.current_challenge_times = self._get_current_challenge_times()
         log.info('本次挑战次数 %d', self.current_challenge_times)
-        if self.current_challenge_times > 1:
-            op = ChooseChallengeTimes(self.ctx, self.current_challenge_times, mission_type='其他')
-            return self.round_by_op_result(op.execute())
-        else:
-            return self.round_success()
+        # 面板上的数可能留着上次的值:开关调成关后数大于够打的次数会被弹窗拦下,每次都和面板对数
+        op = ChooseChallengeTimes(self.ctx, self.current_challenge_times, mission_type='其他')
+        return self.round_by_op_result(op.execute())
 
     def _get_current_challenge_times(self) -> int:
         """
@@ -135,6 +227,7 @@ class UseTrailblazePower(SrOperation):
         return 1
 
     @node_from(from_name='选择次数')
+    @node_from(from_name='补充开拓力', status=RestoreTrailblazePower.STATUS_RESTORED_PANEL)
     @operation_node(name='点击挑战')
     def click_challenge(self) -> OperationRoundResult:
         op = ClickChallenge(self.ctx)
@@ -150,10 +243,17 @@ class UseTrailblazePower(SrOperation):
         screen = self.last_screenshot
 
         result1 = self.round_by_find_area(screen, '挑战副本', '开拓力弹框-标题')
-        if not result1.is_success:
-            # 培养目标-周本 挑战次数用完
-            result1 = self.round_by_find_area(screen, '挑战副本', '提示弹框-次数用完')
         if result1.is_success:
+            if self.allow_reserve or self.allow_fuel:
+                # 开关关着时游戏用弹窗拦下,允许的资源由补充单元在弹窗里选卡补足
+                return self.round_success(status=_STATUS_NEED_RESTORE)
+            if self.on_battle_success is not None:
+                self.on_battle_success(0, 200)  # 清空开拓力
+            return self.round_by_find_and_click_area(screen, '挑战副本', '开拓力弹框-取消', success_wait=1, retry_wait=1)
+
+        result1 = self.round_by_find_area(screen, '挑战副本', '提示弹框-次数用完')
+        if result1.is_success:
+            # 培养目标-周本 挑战次数用完
             if self.on_battle_success is not None:
                 self.on_battle_success(0, 200)  # 清空开拓力
             return self.round_by_find_and_click_area(screen, '挑战副本', '开拓力弹框-取消', success_wait=1, retry_wait=1)
@@ -164,7 +264,35 @@ class UseTrailblazePower(SrOperation):
 
         return self.round_retry('无对话框', wait=0.3)
 
+    @node_from(from_name='点击挑战后确认', status=_STATUS_NEED_RESTORE)
+    @operation_node(name='补充开拓力')
+    def _restore_power(self) -> OperationRoundResult:
+        """在游戏的「开拓力补充」弹窗里按配置选卡补足,结果原样转出。"""
+        op = RestoreTrailblazePower(self.ctx,
+                                    cost=self.mission.power * self.current_challenge_times,
+                                    allow_reserve=self.allow_reserve, allow_fuel=self.allow_fuel)
+        op_result = op.execute()
+        if op_result.success:
+            if op_result.status == RestoreTrailblazePower.STATUS_RESTORED_PANEL:
+                self._restore_panel_rounds += 1
+                if self._restore_panel_rounds < _RESTORE_PANEL_ROUND_LIMIT:
+                    return self.round_success(status=op_result.status)
+                # 环走满还弹窗:游戏反复拦,按弹窗取消的既有口径收尾
+                return self._cancel_for_restore()
+            if op_result.status == RestoreTrailblazePower.STATUS_CANNOT_RESTORE:
+                return self._cancel_for_restore()
+            return self.round_success(status=op_result.status)
+        return self._cancel_for_restore()
+
+    def _cancel_for_restore(self) -> OperationRoundResult:
+        """补充没成:清零记账按「开拓力弹框-取消」收尾,不去点弹窗上的取消——
+        补不了时单元已把窗关掉,别的失败时画面在哪不确定。"""
+        if self.on_battle_success is not None:
+            self.on_battle_success(0, 200)  # 清空开拓力
+        return self.round_success(status=_STATUS_CANCEL_NO_POWER)
+
     @node_from(from_name='点击挑战后确认', success=False, status='无对话框')
+    @node_from(from_name='补充开拓力', status=RestoreTrailblazePower.STATUS_RESTORED_TEAM)
     @operation_node(name='选择配队')
     def choose_team(self) -> OperationRoundResult:
         op = ChooseTeam(self.ctx, self.team_num)
@@ -217,6 +345,8 @@ class UseTrailblazePower(SrOperation):
     @node_from(from_name='开始挑战后')
     @node_from(from_name='再来一次后确认')
     @node_from(from_name='再来一次后确认', success=False, status='无对话框')
+    @node_from(from_name='补充开拓力', status=RestoreTrailblazePower.STATUS_RESTORED_FIGHTING)
+    @node_from(from_name='补充开拓力-再来一次', status=RestoreTrailblazePower.STATUS_RESTORED_FIGHTING)
     # 超时上限仅为防真死锁的兜底:正常战斗按结算画面信号识别结束,超时到点转「战斗超时收尾」节点继续处理,不直接放弃
     @operation_node(name='等待战斗结果', timeout_seconds=WAIT_RESULT_TIMEOUT_SECONDS)
     def _wait_battle_result(self) -> OperationRoundResult:
@@ -329,6 +459,8 @@ class UseTrailblazePower(SrOperation):
 
         result1 = self.round_by_find_area(screen, '挑战副本', '开拓力弹框-标题')
         if result1.is_success:
+            if self.allow_reserve or self.allow_fuel:
+                return self.round_success(status=_STATUS_NEED_RESTORE)
             if self.on_battle_success is not None:
                 self.on_battle_success(0, 200)  # 清空开拓力
             return self.round_by_find_and_click_area(screen, '挑战副本', '开拓力弹框-取消',
@@ -339,6 +471,29 @@ class UseTrailblazePower(SrOperation):
             return self.round_by_find_and_click_area(screen, '挑战副本', '阵亡弹框-取消', retry_wait=1)
 
         return self.round_retry('无对话框', wait=0.5)
+
+    @node_from(from_name='再来一次后确认', status=_STATUS_NEED_RESTORE)
+    @operation_node(name='补充开拓力-再来一次')
+    def _restore_power_after_again(self) -> OperationRoundResult:
+        op = RestoreTrailblazePower(self.ctx,
+                                    cost=self.mission.power * self.current_challenge_times,
+                                    allow_reserve=self.allow_reserve, allow_fuel=self.allow_fuel)
+        op_result = op.execute()
+        if op_result.success:
+            if op_result.status == RestoreTrailblazePower.STATUS_RESTORED_FIGHTING:
+                return self.round_success(status=op_result.status)
+            if op_result.status in (RestoreTrailblazePower.STATUS_RESTORED_PANEL,
+                                    RestoreTrailblazePower.STATUS_RESTORED_TEAM):
+                # 这次派发已经打了一部分,不从面板重新开打
+                return self.round_success(status=_STATUS_RESTORED_NOT_FIGHTING)
+        return self._cancel_for_restore()
+
+    @node_from(from_name='快速刷取', success=False)
+    @operation_node(name='券刷出错退出')
+    def _exit_on_sweep_error(self) -> OperationRoundResult:
+        """券刷点了确认以后出错:先回大世界再按失败结束,应用层不会回头重派这个计划。"""
+        BackToNormalWorldPlus(self.ctx).execute()
+        return self.round_fail(self.sweep_error)
 
     @node_from(from_name='开始挑战后', status='阵亡弹框-取消')
     @node_from(from_name='再来一次后确认', status='阵亡弹框-取消')
@@ -352,10 +507,15 @@ class UseTrailblazePower(SrOperation):
         return self.round_by_op_result(op.execute())
 
     @node_from('点击挑战后确认', success=False)
-    @node_from('点击挑战后确认', status='开拓力弹框-取消')
+    @node_from('点击挑战后确认', status=_STATUS_CANCEL_NO_POWER)
     @node_from(from_name='失败画面继续', status='连败关副本')
     @node_from(from_name='战斗超时收尾', status='超时判负关副本')
     @node_from(from_name='战斗超时收尾', status='退出关卡按钮')
+    @node_from(from_name='刷完分流', status=_STATUS_SWEEP_DONE)
+    @node_from(from_name='再来一次后确认', status=_STATUS_CANCEL_NO_POWER)
+    @node_from(from_name='补充开拓力', status=_STATUS_CANCEL_NO_POWER)
+    @node_from(from_name='补充开拓力-再来一次', status=_STATUS_RESTORED_NOT_FIGHTING)
+    @node_from(from_name='补充开拓力-再来一次', status=_STATUS_CANCEL_NO_POWER)
     @operation_node(name='完成后退出')
     def back_at_last(self) -> OperationRoundResult:
         op = BackToNormalWorldPlus(self.ctx)
