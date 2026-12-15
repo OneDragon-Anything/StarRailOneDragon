@@ -53,6 +53,7 @@ area_list:
   lcs_percent: 0.6
   goto_list:
   - 差分宇宙-说明弹窗
+  - 差分宇宙-信标已部署
 - area_name: 按钮-重随
   area_type: text
   pc_rect:
@@ -89,3 +90,6 @@ area_list:
   - - 255
     - 255
     - 170
+  goto_list:
+  - 差分宇宙-说明弹窗
+  - 差分宇宙-信标已部署

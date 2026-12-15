@@ -19857,6 +19857,7 @@
     - 95
     goto_list:
     - 差分宇宙-探索
+    - 差分宇宙-选择下一站
   - area_name: 按钮-特性
     area_type: text
     pc_rect:
@@ -20150,6 +20151,7 @@
     - 95
     goto_list:
     - 差分宇宙-探索
+    - 差分宇宙-愿力满盈
   - area_name: 按钮-区域说明
     area_type: text
     pc_rect:
@@ -20577,6 +20579,7 @@
     lcs_percent: 0.6
     goto_list:
     - 差分宇宙-说明弹窗
+    - 差分宇宙-信标已部署
   - area_name: 按钮-重随
     area_type: text
     pc_rect:
@@ -20613,6 +20616,9 @@
     - - 255
       - 255
       - 170
+    goto_list:
+    - 差分宇宙-说明弹窗
+    - 差分宇宙-信标已部署
 - screen_id: div_uni_notice_popup
   screen_name: 差分宇宙-说明弹窗
   pc_alt: false
@@ -21530,6 +21536,7 @@
     lcs_percent: 0.6
     goto_list:
     - 差分宇宙-探索
+    - 差分宇宙-失去站点卡
   - area_name: 按钮-确定-可点
     area_type: text
     pc_rect:
@@ -21546,6 +21553,9 @@
     - - 140
       - 150
       - 100
+    goto_list:
+    - 差分宇宙-探索
+    - 差分宇宙-失去站点卡
   - area_name: 区域-站点卡带
     area_type: none
     pc_rect:

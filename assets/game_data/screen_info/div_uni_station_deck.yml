@@ -31,6 +31,7 @@ area_list:
   - 95
   goto_list:
   - 差分宇宙-探索
+  - 差分宇宙-愿力满盈
 - area_name: 按钮-区域说明
   area_type: text
   pc_rect:

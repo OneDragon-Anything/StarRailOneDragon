@@ -31,6 +31,7 @@ area_list:
   - 95
   goto_list:
   - 差分宇宙-探索
+  - 差分宇宙-选择下一站
 - area_name: 按钮-特性
   area_type: text
   pc_rect:

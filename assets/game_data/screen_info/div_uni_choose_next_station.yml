@@ -156,6 +156,7 @@ area_list:
   lcs_percent: 0.6
   goto_list:
   - 差分宇宙-探索
+  - 差分宇宙-失去站点卡
 - area_name: 按钮-确定-可点
   area_type: text
   pc_rect:
@@ -172,6 +173,9 @@ area_list:
   - - 140
     - 150
     - 100
+  goto_list:
+  - 差分宇宙-探索
+  - 差分宇宙-失去站点卡
 - area_name: 区域-站点卡带
   area_type: none
   pc_rect:
