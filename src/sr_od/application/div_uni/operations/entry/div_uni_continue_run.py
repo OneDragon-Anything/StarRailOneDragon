@@ -16,8 +16,12 @@ class DivUniContinueRun(SrOperation):
 
     STATUS_NO_RUNNING: ClassVar[str] = '没有进行中的对局'
 
+    #: 继续进度节点连等封顶(轮):3D 场景加载留余量
+    MAX_CONTINUE_WAITS: ClassVar[int] = 8
+
     def __init__(self, ctx: SrContext):
         SrOperation.__init__(self, ctx, op_name='继续差分宇宙对局')
+        self._continue_waits: int = 0  # 继续进度节点的连等轮数
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -52,8 +56,16 @@ class DivUniContinueRun(SrOperation):
     @operation_node(name='继续进度', node_max_retry_times=5)
     def continue_run(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 进对局要加载 3D 场景;加载期「继续进度」消失,靠节点重试预算兜(5 次 × 2s)
-        return self.round_by_find_and_click_area(
+        # 进对局要加载 3D 场景;加载期「继续进度」消失,点击失败靠节点重试预算兜
+        # (5 次 × 2s)。连等封顶:锚(楼层类型)一直等不到时,until 等待不计重试预算
+        self._continue_waits += 1
+        if self._continue_waits > DivUniContinueRun.MAX_CONTINUE_WAITS:
+            return self.round_fail(
+                status=f'点继续进度后对局探索画面未出现,连续等待 {self._continue_waits} 轮')
+        result = self.round_by_find_and_click_area(
             screen, '差分宇宙-模式选择', '按钮-继续进度',
             until_find_all=[('差分宇宙-探索', '楼层类型')],
             pre_delay=0.5, success_wait=5, retry_wait=2)
+        if result.is_success:
+            self._continue_waits = 0
+        return result

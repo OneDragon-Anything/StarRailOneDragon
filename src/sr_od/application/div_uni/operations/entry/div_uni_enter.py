@@ -21,8 +21,12 @@ class DivUniEnter(SrOperation):
     GUIDE_TAB_NAME: ClassVar[str] = '旷宇纷争'
     GUIDE_CATEGORY_NAME: ClassVar[str] = '差分宇宙'
 
+    #: 前往参与节点连等封顶(轮):传送后入口页加载留余量
+    MAX_GO_PARTICIPATE_WAITS: ClassVar[int] = 10
+
     def __init__(self, ctx: SrContext):
         SrOperation.__init__(self, ctx, op_name='进入差分宇宙')
+        self._go_participate_waits: int = 0  # 前往参与节点的连等轮数
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -69,8 +73,16 @@ class DivUniEnter(SrOperation):
     @operation_node(name='前往参与', node_max_retry_times=15)
     def go_participate(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 传送后要等入口页加载;加载期「前往参与」会消失,靠节点重试预算兜(15 次 × 2s)
-        return self.round_by_find_and_click_area(
+        # 传送后要等入口页加载;加载期「前往参与」会消失,点击失败靠节点重试预算兜
+        # (15 次 × 2s)。连等封顶:锚(入口标题)一直等不到时,until 等待不计重试预算
+        self._go_participate_waits += 1
+        if self._go_participate_waits > DivUniEnter.MAX_GO_PARTICIPATE_WAITS:
+            return self.round_fail(
+                status=f'点前往参与后入口页未出现,连续等待 {self._go_participate_waits} 轮')
+        result = self.round_by_find_and_click_area(
             screen, '指南-旷宇纷争', '按钮-前往参与',
             until_find_all=[('差分宇宙', '标题-差分宇宙')],
             pre_delay=0.5, success_wait=3, retry_wait=2)
+        if result.is_success:
+            self._go_participate_waits = 0
+        return result
