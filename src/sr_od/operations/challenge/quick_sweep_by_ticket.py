@@ -197,7 +197,7 @@ class QuickSweepByTicket(SrOperation):
         self._error_node = '确认'
         click_result = self.round_by_find_and_click_area(
             screen=self.last_screenshot, screen_name='快速刷取弹窗', area_name='按钮-确认快速刷取',
-            pre_delay=0.5, retry_wait=1)
+            pre_delay=0.5, success_wait=1, retry_wait=1)
         if not click_result.is_success:
             return self.round_retry('确认没点上', wait=1)
         self._result_wait_rounds = 0
