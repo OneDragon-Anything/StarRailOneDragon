@@ -14,7 +14,6 @@ area_list:
   lcs_percent: 0.6
 - area_name: 标题-选择惊世奇迹
   area_type: text
-  id_mark: true
   pc_rect:
   - 840
   - 100

@@ -172,3 +172,10 @@ area_list:
   - - 140
     - 150
     - 100
+- area_name: 区域-站点卡带
+  area_type: none
+  pc_rect:
+  - 200
+  - 660
+  - 1720
+  - 790
