@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import ClassVar
 
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.matcher.match_result import MatchResultList
@@ -17,8 +18,11 @@ from sr_od.challenge_mission.choose_challenge_times import ChooseChallengeTimes
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_def import GuideMission
 from sr_od.interastral_peace_guide.guide_transport import GuideTransport
+from sr_od.interastral_peace_guide.power_resource_reader import read_resource_bar
 from sr_od.operations.battle.start_fight_for_elite import StartFightForElite
 from sr_od.operations.battle.wait_battle_result import WaitBattleResult
+from sr_od.operations.challenge.restore_trailblaze_power import RestoreTrailblazePower
+from sr_od.operations.challenge.set_quick_restore_switch import SetQuickRestoreSwitch
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.screen_state import battle_screen_state
 
@@ -27,12 +31,17 @@ class ChallengeOrnamentExtraction(SrOperation):
     """位面饰品提取完整流程:选存档/难度/次数/配队/支援 → 挑战指定次数 →
     领取奖励。非 MCP 传参单元:mission 参数为运行时副本对象,仅限代码内调用。
     起点:任意可控画面(自行导航);终点:位面饰品提取画面(全部次数完成)。
-    副作用:消耗开拓力(次数 × 副本单次消耗)。
+    副作用:消耗开拓力(次数 × 副本单次消耗);allow_reserve / allow_fuel 为真时还会消耗后备开拓力 / 燃料,
+    并会按 quick_restore 调游戏里的「快捷补充开拓力」开关(调完不恢复)。
     """
+
+    STATUS_POWER_INSUFFICIENT: ClassVar[str] = '开拓力不足'
 
     def __init__(self, ctx: SrContext, mission: GuideMission, run_times: int,
                  diff: int, file_num: int, team_name: str, support_character: str,
-                 get_reward_callback: Callable[[int], None] | None = None):
+                 get_reward_callback: Callable[[int], None] | None = None,
+                 allow_reserve: bool = False, allow_fuel: bool = False,
+                 quick_restore: bool = True):
         SrOperation.__init__(self, ctx, op_name=gt('饰品提取', 'game'))
 
         self.mission: GuideMission = mission
@@ -58,6 +67,15 @@ class ChallengeOrnamentExtraction(SrOperation):
 
         self.get_reward_callback: Callable[[int], None] = get_reward_callback
         """挑战成功后 获取奖励的回调"""
+
+        self.allow_reserve: bool = allow_reserve
+        """允许补充时用不用后备开拓力"""
+
+        self.allow_fuel: bool = allow_fuel
+        """允许补充时用不用燃料"""
+
+        self.quick_restore: bool = quick_restore
+        """进副本面板时把游戏的「快捷补充开拓力」开关调成开还是关"""
 
     def handle_init(self) -> OperationRoundResult | None:
         """
@@ -88,6 +106,20 @@ class ChallengeOrnamentExtraction(SrOperation):
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='传送')
+    @operation_node(name='调快捷补充开关', screenshot_before_round=False)
+    def adjust_quick_restore(self) -> OperationRoundResult:
+        """
+        进面板先把游戏的「快捷补充开拓力」开关按调用方配置调好,调不成就不打
+        (配置不让用的资源,开关没调成关的话游戏会自己去扣)。
+        :return:
+        """
+        op = SetQuickRestoreSwitch(self.ctx, turn_on=self.quick_restore)
+        op_result = op.execute()
+        if not op_result.success:
+            return self.round_fail('游戏开关调不成：' + op_result.status)
+        return self.round_success(status='已调好')
+
+    @node_from(from_name='调快捷补充开关', status='已调好')
     @operation_node(name='选择存档', screenshot_before_round=False)
     def choose_file(self) -> OperationRoundResult:
         op = ChooseOeFile(self.ctx, self.file_num)
@@ -143,14 +175,13 @@ class ChallengeOrnamentExtraction(SrOperation):
     @operation_node(name='选择挑战次数')
     def click_challenge_times(self) -> OperationRoundResult:
         log.info('本次挑战次数 %d', self.run_times)
-        if self.run_times > 1:
-            self.choose_times = min(6, self.run_times)
-            op = ChooseChallengeTimes(self.ctx, min(6, self.run_times), mission_type='饰品提取')
-            return self.round_by_op_result(op.execute())
-        else:
-            return self.round_success()
+        # 每次都和面板对数:开关调成关时面板上的数大于够打的次数,点挑战会被弹窗拦下
+        self.choose_times = min(6, self.run_times)
+        op = ChooseChallengeTimes(self.ctx, total_times=self.choose_times, mission_type='饰品提取')
+        return self.round_by_op_result(op.execute())
 
     @node_from(from_name='选择挑战次数')
+    @node_from(from_name='补充开拓力', status='要重新开始挑战')
     @operation_node(name='点击挑战')
     def click_challenge(self) -> OperationRoundResult:
         """
@@ -169,16 +200,22 @@ class ChallengeOrnamentExtraction(SrOperation):
         超时——默认选「确认」继续出战:点取消 + FAIL 会死循环重进同一弹窗,继续出战
         让战斗进行,打不过(battle_fail_times ≥ 5)反而是可靠的中断器。
         弹窗点完确认副本还在载入,本节点只有一个完成判据:「大世界」的「角色图标」出现。
+        开拓力不足弹窗例外:允许补充交给「补充开拓力」选卡;不允许点取消后
+        按「开拓力不足」就地结束(应用层换下一个计划),不再在没有副本的画面上接着跑。
         """
         screen = self.last_screenshot
 
-        # 开拓力不足 → 点取消(打不了,同历战余响 check_dialog 语义;次数由外层体力门控)
         result = self.round_by_find_area(screen, '挑战副本', '开拓力弹框-标题')
         if result.is_success:
-            return self.round_by_find_and_click_area(
+            if self.allow_reserve or self.allow_fuel:
+                return self.round_success('要补充')
+            result = self.round_by_find_and_click_area(
                 screen, '挑战副本', '开拓力弹框-取消',
                 success_wait=1, retry_wait=1,
             )
+            if result.is_success:
+                return self.round_success(self.STATUS_POWER_INSUFFICIENT)
+            return result
 
         # 其余提示类弹窗(编队空缺/次数用完/阵亡)→ 点确认继续出战
         for title_area in ('提示弹框-标题', '阵亡弹框-标题'):
@@ -193,7 +230,38 @@ class ChallengeOrnamentExtraction(SrOperation):
 
         return self.round_by_find_area(screen, '大世界', '角色图标', retry_wait=1)
 
-    @node_from(from_name='等待副本加载')
+    @node_from(from_name='等待副本加载', status='要补充')
+    @operation_node(name='补充开拓力')
+    def restore_power(self) -> OperationRoundResult:
+        """
+        在开拓力补充弹窗里补足开拓力(饰品提取先用沉浸器、不够才扣开拓力)。
+        按落点分流:已开打直接进副本;在面板回「点击挑战」;补不了、单元失败按
+        「开拓力不足」就地结束;落到编队画面是没预料到的走向,不猜着往下走。
+        :return:
+        """
+        readings = read_resource_bar(self.ctx, self.last_screenshot, '挑战副本')
+        # 沉浸器读不到按 0,缺口只会估大(多补的算在允许的资源里,不会少补)
+        immersifier: int = readings.immersifier \
+            if readings is not None and readings.immersifier is not None else 0
+        op = RestoreTrailblazePower(
+            self.ctx,
+            cost=self.mission.power * max(0, self.choose_times - immersifier),
+            allow_reserve=self.allow_reserve,
+            allow_fuel=self.allow_fuel,
+        )
+        op_result = op.execute()
+        if op_result.status == RestoreTrailblazePower.STATUS_RESTORED_TEAM:
+            return self.round_fail('饰品提取补充后落到了编队画面')
+        if op_result.status == RestoreTrailblazePower.STATUS_RESTORED_PANEL:
+            return self.round_success('要重新开始挑战')
+        if op_result.status == RestoreTrailblazePower.STATUS_RESTORED_FIGHTING:
+            return self.round_by_op_result(op_result)
+        return self.round_success(self.STATUS_POWER_INSUFFICIENT)
+
+    @node_from(from_name='等待副本加载', status='角色图标')
+    @node_from(from_name='等待副本加载', status='提示弹框-确认')
+    @node_from(from_name='等待副本加载', status='阵亡弹框-确认')
+    @node_from(from_name='补充开拓力', status=RestoreTrailblazePower.STATUS_RESTORED_FIGHTING)
     @node_from(from_name='进入战斗', status='开战失败 重新走位')
     @operation_node(name='向红点移动')
     def move_by_red(self) -> OperationRoundResult:
