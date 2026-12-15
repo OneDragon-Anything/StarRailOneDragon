@@ -134,13 +134,27 @@ class TrailblazePowerApp(SrApplication):
                                              file_num=plan.file_num,
                                              team_name=plan.team_name,
                                              support_character=plan.support if plan.support != 'none' else None,
-                                             get_reward_callback=self.on_oe_get_reward)
+                                             get_reward_callback=self.on_oe_get_reward,
+                                             allow_reserve=self.ctx.power_config.allow_reserve_power,
+                                             allow_fuel=self.ctx.power_config.allow_fuel,
+                                             quick_restore=self.ctx.power_config.quick_restore_on)
         else:
             op = UseTrailblazePower(self.ctx, mission, plan.team_num, run_times,
                                     support=plan.support if plan.support != 'none' else None,
-                                    on_battle_success=self._on_normal_task_success)
+                                    on_battle_success=self._on_normal_task_success,
+                                    use_fast_ticket=self.ctx.power_config.use_fast_ticket_enabled,
+                                    allow_reserve=self.ctx.power_config.allow_reserve_power,
+                                    allow_fuel=self.ctx.power_config.allow_fuel,
+                                    quick_restore=self.ctx.power_config.quick_restore_on)
 
-        return self.round_by_op_result(op.execute())
+        op_result = op.execute()
+        if mission.cate.cn == '饰品提取' \
+                and op_result.success \
+                and op_result.status == ChallengeOrnamentExtraction.STATUS_POWER_INSUFFICIENT:
+            # 和标准副本弹窗取消时的清零记账同一个意思:估算记 0,回到循环开头在指南重读
+            self.power = 0
+            self.qty = 0
+        return self.round_by_op_result(op_result)
 
     def _on_normal_task_success(self, finished_times: int, use_power: int):
         """
