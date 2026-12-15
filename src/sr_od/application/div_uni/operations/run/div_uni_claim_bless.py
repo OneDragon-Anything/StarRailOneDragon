@@ -1,0 +1,110 @@
+from typing import ClassVar
+
+from one_dragon.base.operation.operation_edge import node_from
+from one_dragon.base.operation.operation_node import operation_node
+from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from sr_od.context.sr_context import SrContext
+from sr_od.operations.sr_operation import SrOperation
+
+
+class DivUniClaimBless(SrOperation):
+    """把战后连续弹出的「选择祝福」各页选完:每页选左起第 N 张卡、点确认,
+    一直处理到回到对局探索画面;连续多页自动继续。
+    起点:差分宇宙-选择祝福;终点:差分宇宙-探索。
+    副作用:祝福选定即生效,不可逆(不消耗资源)。
+    初版不挑卡,按位置固定选第 N 张;选哪张的策略以后再做。
+
+    :param slot: 每页选左起第几张祝福卡,取值 1~3;其它值构造时抛 ValueError。
+    """
+
+    STATUS_SELECTED: ClassVar[str] = '已选卡'
+    STATUS_CONFIRMED: ClassVar[str] = '已确认'
+    STATUS_NEXT_PAGE: ClassVar[str] = '下一页'
+    STATUS_BACK_EXPLORE: ClassVar[str] = '已回对局探索'
+
+    #: 最多处理的祝福页数:实测一场战斗最多 4 页,封顶防「确认」点了没生效来回空转
+    MAX_PAGES: ClassVar[int] = 12
+    #: 选卡节点连等封顶(轮):点卡后「确认」由灰变亮通常 1 秒内
+    MAX_SELECT_WAITS: ClassVar[int] = 10
+    #: 确认节点连等封顶(轮):点确认后换页动画通常 1~2 秒
+    MAX_CONFIRM_WAITS: ClassVar[int] = 15
+
+    def __init__(self, ctx: SrContext, slot: int = 1):
+        if slot not in (1, 2, 3):
+            raise ValueError(f'slot 只支持 1~3,收到 {slot}')
+        SrOperation.__init__(self, ctx, op_name='差分宇宙 选择祝福')
+        self.slot: int = slot  # 每页选左起第几张卡(1 起)
+        # 以下计数器都在「判断去向」确认有进展时归零
+        self._pages_done: int = 0  # 已确认完的祝福页数
+        self._select_waits: int = 0  # 选卡节点为等「确认」变亮的连续轮数
+        self._confirm_waits: int = 0  # 确认节点为等页面切换的连续轮数
+
+    @operation_node(name='起点判定', is_start_node=True)
+    def check_start(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        screen_name = self.check_and_update_current_screen(
+            screen, screen_name_list=['差分宇宙-选择祝福'])
+        if screen_name == '差分宇宙-选择祝福':
+            return self.round_success(status='在选择祝福')
+        return self.round_fail(status='起点不对,应在选择祝福画面')
+
+    @node_from(from_name='起点判定')
+    @node_from(from_name='判断去向', status=STATUS_NEXT_PAGE)
+    @operation_node(name='选卡', node_max_retry_times=10)
+    def choose_card(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        # 「已选中再点卡」会不会取消选择没验过,所以先判亮色确认:
+        # 这页已选过卡就不点,直接去确认
+        if self.round_by_find_area(screen, '差分宇宙-选择祝福', '按钮-确认-可点').is_success:
+            self._select_waits = 0
+            return self.round_success(status=DivUniClaimBless.STATUS_SELECTED)
+        # 框架的 until 等待不计重试预算,亮确认一直等不到会无限点,连等封顶兜底
+        self._select_waits += 1
+        if self._select_waits > DivUniClaimBless.MAX_SELECT_WAITS:
+            return self.round_fail(
+                status=f'点卡后「确认」未变亮,连续等待 {self._select_waits} 轮')
+        result = self.round_by_find_and_click_area(
+            screen, '差分宇宙-选择祝福', f'祝福卡-{self.slot}',
+            until_find_all=[('差分宇宙-选择祝福', '按钮-确认-可点')],
+            pre_delay=0.3, success_wait=1.5, retry_wait=0.5)
+        if result.is_success:
+            self._select_waits = 0
+            return self.round_success(status=DivUniClaimBless.STATUS_SELECTED)
+        return result
+
+    @node_from(from_name='选卡', status=STATUS_SELECTED)
+    @operation_node(name='确认', node_max_retry_times=10)
+    def confirm_page(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        # until_not(亮确认消失)在换页动画期间恒不满足,round_wait 无界,连等封顶兜底
+        self._confirm_waits += 1
+        if self._confirm_waits > DivUniClaimBless.MAX_CONFIRM_WAITS:
+            return self.round_fail(
+                status=f'点确认后页面未切换,连续等待 {self._confirm_waits} 轮')
+        result = self.round_by_find_and_click_area(
+            screen, '差分宇宙-选择祝福', '按钮-确认',
+            until_not_find_all=[('差分宇宙-选择祝福', '按钮-确认-可点')],
+            pre_delay=0.3, success_wait=1, retry_wait=1)
+        if result.is_success:
+            self._confirm_waits = 0
+            return self.round_success(status=DivUniClaimBless.STATUS_CONFIRMED)
+        return result
+
+    @node_from(from_name='确认', status=STATUS_CONFIRMED)
+    @operation_node(name='判断去向', node_max_retry_times=10)
+    def check_where(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        # 对局探索的标志先判:两张画面同帧都可能出现时,回探索是终态优先
+        if self.round_by_find_area(screen, '差分宇宙-探索', '楼层类型').is_success:
+            return self.round_success(status=DivUniClaimBless.STATUS_BACK_EXPLORE)
+        if self.round_by_find_area(screen, '差分宇宙-选择祝福', '标题-选择祝福').is_success:
+            # 确认已生效(上一页吃掉了)= 有进展:连等计数归零
+            self._select_waits = 0
+            self._confirm_waits = 0
+            self._pages_done += 1
+            if self._pages_done >= DivUniClaimBless.MAX_PAGES:
+                return self.round_fail(
+                    status=f'已连续处理 {self._pages_done} 页祝福仍未回对局探索')
+            return self.round_success(status=DivUniClaimBless.STATUS_NEXT_PAGE)
+        # 两边都找不到 = 换页动画中:走重试预算(节点上限兜底),非无界等待
+        return self.round_retry(status='换页动画中,画面未定', wait=1)
