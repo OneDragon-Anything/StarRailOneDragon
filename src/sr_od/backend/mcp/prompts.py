@@ -56,7 +56,11 @@ def render_instructions() -> str:
   - 它们的 status 也只有 success、ambiguous、not_found 三种：
     - success：查到了。条目在 matches 里。开了 list_all 列清单时，没有条目也是 success，这时 matches 是空列表。
     - ambiguous：匹配到多条。matches 里是全部命中的条目。条目可以直接用。
-    - not_found：没查到。matches 是空列表。没开 list_all 时，查询词没传，或者是空的，也是 not_found。"""
+    - not_found：没查到。matches 是空列表。没开 list_all 时，查询词没传，或者是空的，也是 not_found。
+- 运行类工具（open_game、run_one_dragon、run_standalone_app、run_operation、get_run_status）共用的几件事：
+  - block 参数（只有四个启动类工具有，get_run_status 没有）：传 false 立刻返回，只表示运行已被受理，成没成要用 get_run_status 查；传 true 等运行结束才返回，等多久没有上限，客户端可能先超时、拿不到这次返回，而运行照常跑完。可能跑很久的运行，用 false 发起、再用 get_run_status 等它结束。
+  - 单跑道：启动类工具启动时，本服务已有运行在跑、或游戏窗口被别的程序占着，启动会被拒（RunStartRefusedError），拒绝文字写明是哪种。前者可先 stop_run 停掉再重试；后者 stop_run 停不了对方，等它结束再重试。
+  - 结果文字里固定写好的几种，出现在失败时的 status 和 get_run_status 的 last_status 里：「异常」=某个节点里的代码出错，重试用完仍错，细节查运行日志（.log/mcp_server.log）；「执行异常: 」开头=节点以外的代码抛了异常（如开始运行前的准备步骤、结束后的收尾步骤），冒号后是异常文字；「执行超时」=总时长或某个节点停留超上限；「初始化失败」=正式开始前的初始化就失败，一步没跑；「start_running 失败(原因)」=开始前被拦下，运行没有启动；「应用未启动: 」=应用没能启动，冒号后是原因；「应用运行失败: 」=应用没能启动或创建应用时出错，细节查日志；原因写「游戏窗口被他进程占用」的，等那个程序结束再重试，括号里是占用者的说明；没给出失败原因（文字是 None）=去查运行日志；「已停止」开头、方括号里是停止来源=运行是中途被停止的，来源：mcp:stop_run=经 stop_run 或 HTTP 停的，hook=运行自带的自动停机检查停的，gui=软件界面上停的，guard=停止信号发出后运行还没自己退出、下一次操作游戏时会被拦下（具体来源查日志里带「已停止[guard:来源]」的那一行），unknown=没记录来源。其余文字多数是运行自己给出的，照文字意思处理，拿不准查日志。"""
 
 
 

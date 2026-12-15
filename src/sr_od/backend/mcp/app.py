@@ -105,7 +105,7 @@ def make_open_game(backend: SrBackendContext) -> Callable:
                 started_at: 运行被受理的时刻,本机本地时间,不带时区标记。可以拿它在运行日志里定位本次运行的起点。日志每行开头的时间也是本机本地时间,但只有时、分、秒,不带日期。所以不能拿 started_at 这一整串去搜日志,只用它时、分、秒的那一段,去找从这个时刻起出现的日志行。
             block 为 true 时。这时等运行结束才返回:
                 success: 这次打开游戏是否成功。运行中途被停止时也是 false,这时看 status。
-                status: 结果文字。成功时的文字随 enter 变,见下面一段。失败时以「打开游戏失败: 」开头,冒号后面是失败原因。冒号后面以「已停止」开头的,表示运行是中途被停止的,方括号里是停止的来源。冒号后面是 None 的,表示操作失败时没有给出原因,要去本服务的运行日志(.log/mcp_server.log)里看。
+                status: 结果文字。成功时的文字随 enter 变,见下面一段。失败时以「打开游戏失败: 」开头,冒号后面是失败原因;「已停止」这类固定文字和 None 的含义,见服务器说明「运行类工具」一节。
                 data: 本工具不返回数据,总是 null。
             block 为 true 时,status 在成功时的文字随 enter 变:
                 enter 为 true:显示「成功打开并进入星穹铁道游戏」。表示已经登录,画面到了大世界。
@@ -153,7 +153,7 @@ def make_get_run_status(backend: SrBackendContext) -> Callable[..., RunStatusOut
                 retry_count: current_node 这步到现在重试了几次,换下一步归零;连续几次查询一直变大=这步一直没成功、在反复重试。current_op 为 null 时也是 null。
                 current_screen: 查询这刻的游戏画面名(已建档画面),只有 running 且 include_screen=true 才识别;也可能 null:窗口没就绪、截图失败、正在切换画面、画面没建档——运行中 null 是正常现象,不是出问题。
             只有运行已结束时才有内容,running 和 idle 时都是 null:
-                last_status: 运行结束时给出的结果文字:成功时是结束说明,失败时是失败原因;没给出文字就是 null,查运行日志(.log/mcp_server.log)。固定写好的失败文字:「异常」=某节点出错、重试用完仍错,细节查日志;「执行异常: 」开头=节点外的代码抛了异常,冒号后是异常文字;「执行超时」=总时长或某节点停留超上限;「初始化失败」=开始前的初始化就失败,一步没跑;「start_running 失败(原因)」=开始前被拦下没运行;原因是窗口被占用就等它结束,其余查日志;「应用未启动: 」=没启动,冒号后是原因;「应用运行失败: 」=没启动或创建时出错,查日志;其余文字多数是运行自己给的,照意思处理。被停止时以「已停止」开头,方括号里是停止来源:mcp:stop_run=经 stop_run 或 HTTP 停的;hook=运行自带的自动停机检查;gui=软件界面上停的;guard=信号发出后运行还没退出,下次操作游戏会被拦下(来源查日志「已停止[guard:来源]」行);unknown=没记录来源。
+                last_status: 运行结束时给出的结果文字:成功时是结束说明,失败时是失败原因;没给出文字就是 null。固定写好的失败文字(「异常」「执行超时」「初始化失败」等)和「已停止」的来源含义,见服务器说明「运行类工具」一节;其余文字多数是运行自己给的,照意思处理,拿不准查运行日志(.log/mcp_server.log)。
                 failed_node: 只有 failed 时有内容(success、stopped 为 null):operation 运行时是失败停在哪一步;取不到步骤名(比如一步没跑就失败)和应用运行时,放的是和 last_status 相同的文字,当失败原因读。
         """
         st = RunStatusOut.from_backend(backend.query_status())
