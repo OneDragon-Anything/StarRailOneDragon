@@ -852,7 +852,7 @@ def get_four_corner(bw):
 
 def scale_image(img: Optional[MatLike] = None, scale: Optional[float] = None, copy: bool = True) -> Optional[MatLike]:
     """
-    按比例缩放图片
+    按比例缩放图片，通道口径与输入相同
     :param img: 原图
     :param scale: 缩放比例
     :param copy: 是否复制新图
@@ -862,7 +862,7 @@ def scale_image(img: Optional[MatLike] = None, scale: Optional[float] = None, co
         return None
     if scale is None or scale == 1:
         return img.copy() if copy else img
-    target_size = (int(img.shape[0] * scale), int(img.shape[1] * scale))
+    target_size = (int(img.shape[1] * scale), int(img.shape[0] * scale))
     return cv2.resize(img, target_size)
 
 
