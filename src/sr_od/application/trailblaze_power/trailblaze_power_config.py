@@ -414,5 +414,5 @@ class TrailblazePowerConfig(YamlConfig):
             if any(item.run_times < item.plan_times for item in plan_list):
                 break
 
-        self.plan_reset_dt = current_dt
+        self.update('plan_reset_dt', current_dt, save=False)
         self.save()

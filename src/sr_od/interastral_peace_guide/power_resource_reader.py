@@ -93,8 +93,8 @@ def _parse_wide(seq: list[tuple[int, int, bool]]) -> ResourceBarReadings:
     for i, (x, num, slashed) in enumerate(seq):
         if not slashed:
             continue
-        prev = seq[i - 1]
-        reserve = prev[1] if i >= 1 and not prev[2] else 0
+        prev = seq[i - 1] if i >= 1 else None
+        reserve = prev[1] if prev is not None and not prev[2] else 0
         next_is_slashed = i + 1 < len(seq) and seq[i + 1][2]
         immersifier = seq[i + 1][1] if next_is_slashed else None
         return ResourceBarReadings(power=num, reserve=reserve, immersifier=immersifier, power_x=x)

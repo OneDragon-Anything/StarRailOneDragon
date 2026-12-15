@@ -66,7 +66,7 @@ class TrailblazePowerApp(SrApplication):
     @node_from(from_name='执行开拓力计划')
     @operation_node(name='打开指南检查体力')
     def open_guide(self) -> OperationRoundResult:
-        op = GuideCheckPower(self.ctx)
+        op = GuideCheckPower(self.ctx, read_supplement=True)
         op_result = op.execute()
         if op_result.success:
             power_result: GuidePowerResult = op_result.data
