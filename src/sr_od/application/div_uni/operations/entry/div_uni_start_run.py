@@ -114,7 +114,7 @@ class DivUniStartRun(SrOperation):
     @node_from(from_name='选择常规演算')
     @operation_node(name='选择星阶')
     def choose_star_rank(self) -> OperationRoundResult:
-        # 星阶格是纯定位区;选中态未建档(设计书:不做选中验证),点完读难度标题
+        # 星阶格是纯定位区;选中态未建档,不做选中验证,点完读难度标题
         # 写进 status 供日志与调用方核对选的是哪一档
         click_result = self.round_by_click_area(
             '差分宇宙-常规演算', f'星阶-{self.star_rank}',
@@ -147,14 +147,14 @@ class DivUniStartRun(SrOperation):
     def wait_mask_page(self) -> OperationRoundResult:
         screen = self.last_screenshot
         if self.round_by_find_area(screen, '差分宇宙-欢愉假面', '标题-欢愉假面').is_success:
-            # 选星阶节点读到的难度标题写进运行结果 data,给调用方核对选档(设计书)
+            # 选星阶节点读到的难度标题写进运行结果 data,给调用方核对选档
             status = (DivUniStartRun.STATUS_AT_MASK_NO_REWARD if self._no_reward_confirmed
                       else DivUniStartRun.STATUS_AT_MASK)
             return self.round_success(status=status,
                                       data=self._difficulty_title, wait=2)
         if self.round_by_find_area(
                 screen, '差分宇宙-常规演算', '提示弹框-无奖励警告').is_success:
-            # 均衡等级远超所选星阶:这局没有奖励,确认后照样开局(设计书)
+            # 均衡等级远超所选星阶:这局没有奖励,确认后照样开局
             self._no_reward_confirms += 1
             if self._no_reward_confirms > DivUniStartRun.MAX_NO_REWARD_CONFIRMS:
                 return self.round_fail(

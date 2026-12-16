@@ -69,7 +69,7 @@ class DivUniChooseMask(SrOperation):
     def choose_mask(self) -> OperationRoundResult:
         screen = self.last_screenshot
         # 面具行是纯定位区,点击留在本屏;选中验证靠已选子态的「确定」按钮出现
-        # (未选子态只有不生效的「选择一张面具」,设计书)。
+        # (未选子态只有不生效的「选择一张面具」)。
         # 连等封顶:until 等待不计重试预算,锚一直等不到会无限点
         self._select_waits += 1
         if self._select_waits > DivUniChooseMask.MAX_SELECT_WAITS:
@@ -87,7 +87,7 @@ class DivUniChooseMask(SrOperation):
     @operation_node(name='确定面具')
     def confirm_mask(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 点完就交给「关说明弹窗」节点,不带 until(设计书);success_wait 给足
+        # 点完就交给「关说明弹窗」节点,不带 until;success_wait 给足
         # 第一层弹窗出现的动画时间,避免弹窗循环在弹窗出现前误判「没有弹窗」
         return self.round_by_find_and_click_area(
             screen, '差分宇宙-欢愉假面', '按钮-确定',

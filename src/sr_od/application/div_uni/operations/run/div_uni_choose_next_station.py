@@ -38,14 +38,14 @@ class DivUniChooseNextStation(SrOperation):
     STATUS_ENTERED: ClassVar[str] = '已进入下一站'
 
     #: 现找卡前先判「按钮-确定-可点」:已经选过卡(比如上一次 op 在这一步
-    #: 失败、人手动点了卡)就不用再点(设计书 17)
+    #: 失败、人手动点了卡)就不用再点
     ALREADY_SELECTED_AREA: ClassVar[str] = '按钮-确定-可点'
 
     #: 选卡节点为等「确定」变亮的连等封顶(轮):点卡后「确定」变亮通常 1 秒内
     MAX_SELECT_WAITS: ClassVar[int] = 10
     #: 判断去向的连等封顶(轮,每轮等 1.5 秒,约 22 秒):加载约 6 秒,留 3 倍
     MAX_LOAD_WAITS: ClassVar[int] = 15
-    #: 关说明弹窗连点封顶(次):见过 1 个,留余量(设计书 17)
+    #: 关说明弹窗连点封顶(次):见过 1 个,留余量
     MAX_POPUP_CLICKS: ClassVar[int] = 3
     #: 确定重按封顶(次):按满没反应判失败
     MAX_RECONFIRM: ClassVar[int] = 3
@@ -146,7 +146,7 @@ class DivUniChooseNextStation(SrOperation):
             return self.round_success(status=DivUniChooseNextStation.STATUS_RECONFIRM)
         # 加载中:自己数轮数的连续等待——round_wait 不花节点重试预算
         # (round_retry 会,重试预算 5 次约 11 秒,实机加载 10 轮上下根本
-        # 等不到;实机验证后修改 R4)
+        # 等不到)
         self._load_waits += 1
         if self._load_waits > DivUniChooseNextStation.MAX_LOAD_WAITS:
             return self.round_fail(

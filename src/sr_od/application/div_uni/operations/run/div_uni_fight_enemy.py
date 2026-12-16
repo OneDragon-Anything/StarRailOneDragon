@@ -74,7 +74,7 @@ class DivUniFightEnemy(SrOperation):
     STATUS_NO_ENEMY: ClassVar[str] = '一场战斗打完,附近没有敌人了'
 
     #: 「离开探索」连续这么多轮认不出楼层类型才算进了战斗:
-    #: 这张画面的标志线上时好时坏,单帧漏认不能当成进了战斗(设计书 14)
+    #: 这张画面的标志线上时好时坏,单帧漏认不能当成进了战斗
     LEFT_EXPLORE_ROUNDS: ClassVar[int] = 2
     #: 靠近并开打的总轮数封顶(每轮约 2 秒,合计约 2 分钟;出生点到敌人跟前
     #: 实测 1.5 秒路程、10 轮以内就打中)
@@ -96,7 +96,7 @@ class DivUniFightEnemy(SrOperation):
     #: 意外画面候选的画面名前缀:只认差分宇宙的已建档画面
     DIV_UNI_SCREEN_PREFIX: ClassVar[str] = '差分宇宙'
 
-    #: 每轮动作的数值(设计书 14:往前走一步 0.4 秒;攻击后等 1.5 秒再看,
+    #: 每轮动作的数值(往前走一步 0.4 秒;攻击后等 1.5 秒再看,
     #: 进战斗要播一段过场;扫描转完等 0.5 秒)
     WALK_STEP_SECONDS: ClassVar[float] = 0.4
     ATTACK_SETTLE_WAIT: ClassVar[float] = 1.5
@@ -134,7 +134,7 @@ class DivUniFightEnemy(SrOperation):
         self._unexpected_rounds: int = 0  # 同一意外画面的连续认出轮数
 
     def _reset_fight_counters(self) -> None:
-        """再打一场前清零「靠近并开打」「等打完」两个节点的轮数(设计书 14)。"""
+        """再打一场前清零「靠近并开打」「等打完」两个节点的轮数。"""
         self._left_rounds = 0
         self._attack_rounds = 0
         self._walk_no_hit_steps = 0
@@ -292,6 +292,6 @@ class DivUniFightEnemy(SrOperation):
         if self._fights_done >= DivUniFightEnemy.MAX_FIGHTS:
             return self.round_fail(
                 status=f'打了 {self._fights_done} 场附近还有敌人')
-        # 再打一场:清零两个循环节点的轮数(设计书 14),回到靠近并开打
+        # 再打一场:清零两个循环节点的轮数,回到靠近并开打
         self._reset_fight_counters()
         return self.round_success(status=DivUniFightEnemy.STATUS_MORE_ENEMY)

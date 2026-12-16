@@ -13,8 +13,8 @@ class DivUniMoveForward(SrOperation):
     只往前走,往左、右、后走不做;与 DivUniTurnView 是一对:一个转镜头,
     一个往前走。供 MCP agent 探索与上层闭环 op(DivUniFightEnemy、
     DivUniApproachDoor)内部步行调用。
-    消耗:零——人物位置变了,画面不变。同样的秒数走多远稳不稳定未验
-    (设计书 13 未知项),依赖位置的流程不要按固定秒数估路程。
+    消耗:零——人物位置变了,画面不变。同样的秒数走多远稳不稳定未验,
+    依赖位置的流程不要按固定秒数估路程。
 
     :param seconds: 走多少秒,取值 0.1~3.0,默认 0.5;超出范围构造时抛
         ValueError。要传带小数的数(如 0.5),传整数(如 1)项目服务会按

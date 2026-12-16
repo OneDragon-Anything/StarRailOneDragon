@@ -84,7 +84,7 @@ class DivUniChooseMiracle(SrOperation):
     @operation_node(name='确认奇迹')
     def confirm_miracle(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 点完就交给「关说明弹窗」节点,不带 until(设计书);success_wait 给足
+        # 点完就交给「关说明弹窗」节点,不带 until;success_wait 给足
         # 弹窗出现的动画时间,避免弹窗循环误判「没有弹窗」
         return self.round_by_find_and_click_area(
             screen, '差分宇宙-愿力满盈', '按钮-确认',

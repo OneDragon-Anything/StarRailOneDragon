@@ -74,7 +74,7 @@ class DivUniChooseEquation(SrOperation):
     @operation_node(name='选择方程')
     def choose_equation(self) -> OperationRoundResult:
         # 方程卡是纯定位区,点击留在本屏;「确认」的选中态(灰变亮)未建档,
-        # 不做选中验证,点完卡直接进确认节点(设计书)
+        # 不做选中验证,点完卡直接进确认节点
         return self.round_by_click_area(
             '差分宇宙-选择方程', f'方程-{self.equation_slot}',
             pre_delay=0.3, success_wait=0.5, retry_wait=0)
@@ -83,7 +83,7 @@ class DivUniChooseEquation(SrOperation):
     @operation_node(name='确认方程')
     def confirm_equation(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 点完就交给「关说明弹窗」节点,不带 until(设计书);success_wait 给足
+        # 点完就交给「关说明弹窗」节点,不带 until;success_wait 给足
         # 3D 场景加载 + 弹窗出现的动画时间,避免弹窗循环误判「没有弹窗」
         return self.round_by_find_and_click_area(
             screen, '差分宇宙-选择方程', '按钮-确认',
@@ -100,7 +100,7 @@ class DivUniChooseEquation(SrOperation):
     def check_landing(self) -> OperationRoundResult:
         screen = self.last_screenshot
         # 终点验证只用「楼层类型」,不拿「大世界-普通」当证据
-        # (对局探索画面上大世界的标志也在,设计书)
+        # (对局探索画面上大世界的标志也在)
         if self.round_by_find_area(screen, '差分宇宙-探索', '楼层类型').is_success:
             return self.round_success(status=DivUniChooseEquation.STATUS_IN_EXPLORE)
         # 打完首领后不回探索:又是选择方程(首领后连出两页)或落在选择祝福

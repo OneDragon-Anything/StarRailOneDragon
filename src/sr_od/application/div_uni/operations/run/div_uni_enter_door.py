@@ -30,7 +30,7 @@ class DivUniEnterDoor(SrOperation):
     起点:差分宇宙-探索,且「文本-交互对象」读到「随意门」才算在门前
     (先调 DivUniApproachDoor 走到门前);终点:差分宇宙-选择下一站。
     键帽在、文字读到别的 → 门没醒或站错了(如实机见过的「事件」——事件站
-    的门在事件做完以前提示是「事件」),失败零动作(实机验证后修改 S6);
+    的门在事件做完以前提示是「事件」),失败零动作;
     键帽在、文字没读到(键帽后面是深色景物时文字偶发认不出)→ 用节点重试
     预算再看几轮,用完失败。
     副作用:不可逆——按了随意门就是离开这一站了;面具升级时愿力清零;
@@ -65,7 +65,7 @@ class DivUniEnterDoor(SrOperation):
     MAX_WHERE_WAITS: ClassVar[int] = 40
     #: 交互键重按封顶(次):按满还没反应判失败
     MAX_REPRESS: ClassVar[int] = 3
-    #: 关说明弹窗连点封顶(次):见过的链里最多 2 个弹窗,留 5 倍(设计书 16)
+    #: 关说明弹窗连点封顶(次):见过的链里最多 2 个弹窗,留 5 倍
     MAX_POPUP_CLICKS: ClassVar[int] = 10
     #: 按交互键后等弹窗出来的动画时间(秒)
     INTERACT_SETTLE_WAIT: ClassVar[float] = 1.5
@@ -98,7 +98,7 @@ class DivUniEnterDoor(SrOperation):
     def check_start(self) -> OperationRoundResult:
         screen = self.last_screenshot
         # 判两样:在对局探索、「文本-交互对象」读到「随意门」。必须读到文字
-        # 才算在门前(实机验证后修改 S6):事件站的门在事件做完以前提示是
+        # 才算在门前:事件站的门在事件做完以前提示是
         # 「事件」,只认键帽会在门前把 F 按到事件上
         if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
             # 连对局探索都认不出:标志线上有过连续几帧漏认,用重试预算再看
@@ -122,7 +122,7 @@ class DivUniEnterDoor(SrOperation):
     @operation_node(name='按交互键')
     def press_interact(self) -> OperationRoundResult:
         # 随意门立在 3D 场景里,不是屏上的按钮——对它攻击点击、撞门都没反应,
-        # 游戏给它的入口只有交互键(探索 B、探索 C 实测);模拟宇宙进下层也是
+        # 游戏给它的入口只有交互键(实机实测);模拟宇宙进下层也是
         # 对入口按交互键,同一个先例。按的是配置里的交互键,不写死字母
         self.ctx.controller.interact(interact_type=SrPcController.MOVE_INTERACT_TYPE)
         # 落点由「判断去向」验,不带 until;等弹窗出来的动画时间
@@ -152,7 +152,7 @@ class DivUniEnterDoor(SrOperation):
             sub_op = DivUniChooseMiracle(self.ctx, slot=self.miracle_slot)
             op_result = sub_op.execute()
             if op_result.success:
-                # 它做完已停在落点(选择方程或选择下一站,编排者已定两页都算
+                # 它做完已停在落点(选择方程或选择下一站,两页都算
                 # 成功);本节点再看一轮认出落点
                 self._mark_progress()
                 return self.round_wait(status='奇迹已选,继续看下一张画面', wait=1)
@@ -191,8 +191,7 @@ class DivUniEnterDoor(SrOperation):
     @operation_node(name='选站点卡')
     def choose_card(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 卡片的排法会变(整片网格里现找,行内从左到右、行间从上到下编号;
-        # 实机验证后修改 S2)
+        # 卡片的排法会变(整片网格里现找,行内从左到右、行间从上到下编号)
         cards = find_cards_in_grid(self.ctx, screen)
         log.info('%s 站点卡现找 %d 张:%s', self.display_name, len(cards),
                  ' '.join(repr(card) for card in cards))

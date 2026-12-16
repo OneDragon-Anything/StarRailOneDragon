@@ -24,12 +24,12 @@ class DivUniApproachDoor(SrOperation):
     消耗:零——只是走过去,不进门,人物位置变了。
     找门靠门板的粉色加形状(颜色函数 + 只认竖长的块):别的地图、别的
     光照下颜色可能不对,失败时看状态与存图,把截图交给建档的人调颜色范围。
-    到位只认「文本-交互对象」读到「随意门」(实机验证后修改 S3/S6);
+    到位只认「文本-交互对象」读到「随意门」;
     键帽命中、文字是别的(门边有「调查」这类别的交互点)是站错了位置,
     横移让开,让不开失败。
     贴着门(门板框宽不小于 400 像素)还不出「随意门」提示:门板中心估不准,
     不按中心算偏差,直接换站位;换满还不出提示失败「贴着随意门了但不出
-    交互提示」。已知两种原因(实机验证后修改 S6):一是站位——这扇门站在
+    交互提示」。已知两种原因:一是站位——这扇门站在
     门板正中不出提示、站到门的右侧出(只见过一扇,没做对照);二是这一站
     的目标没做完——事件站的门在事件做完以前提示是「事件」,不是随意门。
     失败时看状态里带的提示文字,别先猜门没醒。
@@ -37,11 +37,11 @@ class DivUniApproachDoor(SrOperation):
 
     #: 成功收场状态:已站在随意门正前方(出现 F 随意门提示)
     STATUS_AT_DOOR: ClassVar[str] = '已站在随意门正前方'
-    #: 连续走了这么多步还没到门口:去换站位(设计书 15)
+    #: 连续走了这么多步还没到门口:去换站位
     STATUS_NEED_REPOSITION: ClassVar[str] = '走近了但没到门口,换站位'
 
-    #: 「离开探索」连续这么多轮认不出楼层类型才判画面被盖(设计书 15:
-    #: 对局外的窗口盖上来时左上角的「位面」认不出,循环要停)
+    #: 「离开探索」连续这么多轮认不出楼层类型才判画面被盖(对局外的窗口
+    #: 盖上来时左上角的「位面」认不出,循环要停)
     LEFT_EXPLORE_ROUNDS: ClassVar[int] = 2
     #: 走到门前的总轮数封顶(每轮约 1 秒;从开战位置走到门口实测约 3.5 秒
     #: 路程、约 7 步,扫描一圈 12 轮,连续走 15 步没到就换站位、最多换 3 次)
@@ -56,17 +56,16 @@ class DivUniApproachDoor(SrOperation):
     MAX_REPOSITIONS: ClassVar[int] = 3
     #: 贴着门的判据(像素):认出的门板框宽到这个数还不出「随意门」提示,
     #: 门板中心估不准(实机宽 500~650 时偏差 ±250 以上横跳),不按中心算
-    #: 偏差,直接换站位(实机验证后修改 S6)
+    #: 偏差,直接换站位
     PRESSED_DOOR_MIN_WIDTH: ClassVar[int] = 400
     #: 放弃过的朝向的屏蔽角(度):扫描停在与某次放弃朝向相差不足它的位置
-    #: 时,认出的门板一律不算(实机验证后修改 S6)
+    #: 时,认出的门板一律不算
     ABANDON_FACING_TOLERANCE_DEG: ClassVar[float] = 20.0
     #: 防镜头摆动:连续这么多次修正转向与上次方向相反,就不再转、直接往前走
-    #: 一步(离门近时门板被窗框竖切两半,取最大块会在两半间来回摆;
-    #: 实机验证后修改 R2)
+    #: 一步(离门近时门板被窗框竖切两半,取最大块会在两半间来回摆)
     OPPOSITE_TURN_LIMIT: ClassVar[int] = 3
 
-    #: 每轮动作的数值(设计书 15:往前走一步 0.5 秒;转完镜头等 0.5 秒;
+    #: 每轮动作的数值(往前走一步 0.5 秒;转完镜头等 0.5 秒;
     #: 换站位 = 后退 0.6 秒 + 横移 0.3 秒)
     FORWARD_STEP_SECONDS: ClassVar[float] = 0.5
     TURN_SETTLE_WAIT: ClassVar[float] = 0.5
@@ -110,7 +109,7 @@ class DivUniApproachDoor(SrOperation):
             return self._fail_with_screenshot(
                 f'走到门前超时,共 {DivUniApproachDoor.MAX_WALK_ROUNDS} 轮')
         # 每轮先确认还在对局探索:对局外的窗口盖上来时左上角的「位面」认不出,
-        # 循环停下来失败,不会对着别的窗口一直转镜头(设计书 15)
+        # 循环停下来失败,不会对着别的窗口一直转镜头
         if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
             self._miss_rounds += 1
             if self._miss_rounds >= DivUniApproachDoor.LEFT_EXPLORE_ROUNDS:
@@ -118,7 +117,7 @@ class DivUniApproachDoor(SrOperation):
             return self.round_wait(status='画面离开对局探索,再确认一轮', wait=0.5)
         self._miss_rounds = 0
 
-        # 在不在门前两条任一(实机验证后修改 S3):键帽模板命中;或「文本-
+        # 在不在门前两条任一:键帽模板命中;或「文本-
         # 交互对象」读出「随意门」——键帽后面是深色景物时模板认不出。
         # 文字每轮只读一次,两个分支共用
         hint_found = self.round_by_find_area(
@@ -157,7 +156,7 @@ class DivUniApproachDoor(SrOperation):
         self._seen_door = door
         if door is not None and (door.x2 - door.x1) >= DivUniApproachDoor.PRESSED_DOOR_MIN_WIDTH:
             # 贴着门:门板占满画面中心估不准(实机偏差 ±250 横跳,收敛不了),
-            # 不按中心算偏差,直接换站位(实机验证后修改 S6)
+            # 不按中心算偏差,直接换站位
             log.info('%s 门板 %s 宽 %d 像素,贴着门了,换站位',
                      self.display_name, door, door.x2 - door.x1)
             return self.round_success(status=DivUniApproachDoor.STATUS_NEED_REPOSITION)
@@ -167,7 +166,7 @@ class DivUniApproachDoor(SrOperation):
         self._scan_steps = 0  # 有进展:扫描序列由近及远重来
         if not door.is_aligned:
             if self._should_skip_sway_turn(door.turn_angle):
-                # 镜头在两块门板间来回摆(实机验证后修改 R2):不再转,直接往前走
+                # 镜头在两块门板间来回摆:不再转,直接往前走
                 self._opposite_turns = 0
                 log.info('%s 修正转向连摆 %d 次,不再转,直接往前走',
                          self.display_name, DivUniApproachDoor.OPPOSITE_TURN_LIMIT)
@@ -189,7 +188,7 @@ class DivUniApproachDoor(SrOperation):
         if self._scan_steps > DivUniApproachDoor.MAX_SCAN_STEPS:
             return self._fail_with_screenshot('转了一圈没看到随意门')
         # scan_turn_angle 是「相对起点的目标方向」不是「再转多少度」:
-        # 记累计朝向、每次只转差值,序列走完左右各看 180 度(实机验证后修改 R1)
+        # 记累计朝向、每次只转差值,序列走完左右各看 180 度
         target = scan_turn_angle(self._scan_steps)
         turn = target - self._facing
         self._facing = target
@@ -202,7 +201,7 @@ class DivUniApproachDoor(SrOperation):
             wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
 
     def _is_facings_abandoned(self, facing: float) -> bool:
-        """这个朝向是否落在某次放弃过的朝向的屏蔽角内(实机验证后修改 S6)。"""
+        """这个朝向是否落在某次放弃过的朝向的屏蔽角内。"""
         return any(abs(facing - abandoned) < DivUniApproachDoor.ABANDON_FACING_TOLERANCE_DEG
                    for abandoned in self._abandoned_facings)
 
@@ -225,7 +224,6 @@ class DivUniApproachDoor(SrOperation):
         if is_door_bottom_shrinking(self._door_bottoms):
             # 走近时门板下沿一路往上缩:对准的是高处的东西(实机:粉紫色广告牌
             # 把人物带到位面边界),不是地上的门;放弃这个朝向接着扫描
-            # (实机验证后修改 S6)
             self._abandoned_facings.append(self._facing)
             self._door_bottoms = []
             self._forward_steps = 0
@@ -253,7 +251,7 @@ class DivUniApproachDoor(SrOperation):
         self._forward_steps = 0
         self._door_bottoms = []
         if self._repositions > DivUniApproachDoor.MAX_REPOSITIONS:
-            # 只写事实,不猜原因(实机验证后修改 S6):可能是站位(门板正中
+            # 只写事实,不猜原因:可能是站位(门板正中
             # 触发不了交互),也可能是这一站的目标没做完(事件站的门提示
             # 是「事件」);最后看到的别的提示文字带在状态里供分辨
             status = '贴着随意门了但不出交互提示'

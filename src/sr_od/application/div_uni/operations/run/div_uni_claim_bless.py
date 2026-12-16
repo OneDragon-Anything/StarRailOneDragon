@@ -19,7 +19,7 @@ class DivUniClaimBless(SrOperation):
     一直处理到回到对局探索画面;连续多页自动继续。
     确认祝福页以后,游戏可能弹出「点击空白处关闭」的说明弹窗(见过最后一页
     弹「获得物品」),本 op 会逐个点空白关掉,直到回到对局探索。
-    精英战的祝福领完以后,游戏还会弹「选择奇物」页(实机验证后修改 S1),
+    精英战的祝福领完以后,游戏还会弹「选择奇物」页,
     本 op 认出它就调 DivUniChooseCurio 选掉,然后结束。
     起点:差分宇宙-选择祝福;终点:差分宇宙-探索。
     副作用:祝福、奇物选定即生效,不可逆(不消耗资源)。
@@ -139,7 +139,7 @@ class DivUniClaimBless(SrOperation):
         if self.round_by_find_area(
                 screen, '差分宇宙-说明弹窗', '文本-点击空白处关闭').is_success:
             return self.round_success(status=DivUniClaimBless.STATUS_POPUP)
-        # 精英战祝福领完弹「选择奇物」(实机验证后修改 S1):交给子 op 选掉,
+        # 精英战祝福领完弹「选择奇物」:交给子 op 选掉,
         # 它做完已回对局探索(它的终点即本 op 的终点)
         if self.round_by_find_area(
                 screen, '差分宇宙-选择奇物', '标题-选择奇物').is_success:
