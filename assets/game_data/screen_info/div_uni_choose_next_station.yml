@@ -148,7 +148,7 @@ area_list:
 - area_name: 按钮-确定
   area_type: text
   pc_rect:
-  - 950
+  - 900
   - 938
   - 1355
   - 1002
@@ -160,7 +160,7 @@ area_list:
 - area_name: 按钮-确定-可点
   area_type: text
   pc_rect:
-  - 950
+  - 900
   - 938
   - 1355
   - 1002
@@ -170,7 +170,7 @@ area_list:
   - - 0
     - 0
     - 0
-  - - 140
+  - - 80
     - 150
     - 100
   goto_list:
