@@ -14,8 +14,12 @@ from sr_od.application.div_uni.operations.run.div_uni_approach_door import (
 from sr_od.application.div_uni.operations.run.div_uni_enter_fight import (
     DivUniEnterFight,
 )
+from sr_od.application.div_uni.operations.run.div_uni_return_to_spawn import (
+    DivUniReturnToSpawn,
+)
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     EXPLORE_SCREEN,
+    find_pink_door,
     read_area_text,
 )
 from sr_od.context.sr_context import SrContext
@@ -27,14 +31,25 @@ class DivUniRunCombatRegion(SrOperation):
     """清完一个战斗类区域(普通战斗 / 精英 / 首领通用):从出生点往前走,
     认到「可攻击 / 被锁定」提示框就调 DivUniEnterFight 打完并收尾,然后
     走到随意门前按交互键,直到「楼层类型」消失(进入下一站的加载动画)。
-    不转镜头:出生时的朝向就对着这一站的目标和门,每走一步回画面识别
-    重新认;走满步数封顶还没出交互提示就调 DivUniApproachDoor 换站位找。
+    往前走的步数上限 12 步、每步按住方向键 1 秒;打完仗人物的朝向不一定
+    对着门,所以没出交互提示时每步顺手找一次门板,看到门板或走满步数还没
+    到就调 DivUniApproachDoor 对准门走过去;它没走到门前就调
+    DivUniReturnToSpawn 回一次出生点再找一遍(每站最多多花约 40 秒)。
+    门前提示是别的字(实机见过「调查」「事件」)不当失败,继续往前走。
     进门以后的弹窗链(面具升级、愿力满盈、站点卡)不在本 op,由下一个
     op 接手。
     起点:差分宇宙-探索(人在一个战斗类区域的出生点);终点:按了随意门、
     「楼层类型」消失。
-    副作用:不可逆——战斗打了,战后的祝福、方程、奇物按位置选了,门按了。
-    耗时约 1~2 分钟,经 MCP 跑要用不等待结果的方式发起(block=false),
+    副作用:不可逆——战斗打了,战后的祝福、方程、奇物按位置选了,门按了;
+    没走到门前时回过一次出生点(暂离再继续,不清对局进度)。
+    失败状态:
+    - 「起点不对或画面未认出…」:开始时不在对局探索,重试几轮仍认不出;
+    - 战斗或战后收尾失败:状态是 DivUniEnterFight 的;
+    - 「按了 3 次随意门没反应」:门前提示在了但「楼层类型」一直不消失;
+    - 回出生点失败:状态是 DivUniReturnToSpawn 的(没有进行中的对局等);
+    - 「回出生点重试过一次仍没走到门前:…」:回出生点后又找了一遍,仍没
+      走到门前,后面接 DivUniApproachDoor 的失败状态。
+    耗时约 1~3 分钟,经 MCP 跑要用不等待结果的方式发起(block=false),
     再用 get_run_status 取结果。
 
     :param technique_first: 开战先试秘技,原样传给 DivUniEnterFight;精英、
@@ -54,6 +69,12 @@ class DivUniRunCombatRegion(SrOperation):
     STATUS_WALK_STEP: ClassVar[str] = '已往前走一步'
     STATUS_WALK_CAP: ClassVar[str] = '已走满步数上限,改找入口'
     STATUS_NO_HINT: ClassVar[str] = '门前没有交互提示'
+    #: 看到门板但还没到门前:不等走满步数,改找入口对准走过去
+    STATUS_DOOR_SEEN: ClassVar[str] = '看到门板了,改找入口'
+    #: 没走到随意门前:回出生点重试一次(状态里带上找入口子 op 的失败状态)
+    STATUS_DOOR_NOT_FOUND: ClassVar[str] = '没走到随意门前,回出生点重试'
+    #: 已回到出生点(回出生点节点成功)
+    STATUS_RETURNED_SPAWN: ClassVar[str] = '已回出生点'
     #: 已站在随意门正前方(右下角有 F 随意门提示)
     STATUS_AT_DOOR: ClassVar[str] = '已站在随意门正前方'
     #: 已按一次交互键,自环再验一次「楼层类型」是否消失
@@ -100,6 +121,7 @@ class DivUniRunCombatRegion(SrOperation):
         self._walk_steps: int = 0  # 已往前走的步数
         self._press_count: int = 0  # 进门节点已按交互键的次数
         self._model_loaded: bool = False  # 识别模型是否已在本 op 里加载过
+        self._returned_to_spawn: bool = False  # 是否已经回过一次出生点(每站只重试一次)
 
     @operation_node(name='区域开始前', is_start_node=True, node_max_retry_times=START_MAX_RETRY)
     def before_region(self) -> OperationRoundResult:
@@ -178,13 +200,20 @@ class DivUniRunCombatRegion(SrOperation):
                 log.info('%s 右下角出现随意门交互提示,到位', self.display_name)
                 return self.round_success(status=DivUniRunCombatRegion.STATUS_AT_DOOR)
             if text != '':
-                # 门没醒(这一站没清完)或站到了别的交互点上:失败并带上看到的字
-                return self.round_fail(
-                    status=f'门前提示是「{text}」,不是随意门')
+                # 走在路上踩到别的交互点是常事(实机见过「调查」「事件」):
+                # 不当失败,当作门前没有可用提示继续往前走;看到的字带在状态里
+                log.info('%s 门前提示是「%s」,继续往前走', self.display_name, text)
+                return self.round_success(
+                    status=f'门前提示是「{text}」,继续往前走')
             # 键帽在但文字没读到(识别偶发):用节点重试预算再看几轮
             return self.round_retry(status='键帽在但随意门文字未读到,再看一轮', wait=0.5)
+        # 没出提示:顺手找一下门板;看到就改找入口,不等走满步数(门在侧面时)
+        if find_pink_door(self.ctx, screen) is not None:
+            log.info('%s 看到门板,不等走满步数,改找入口', self.display_name)
+            return self.round_success(status=DivUniRunCombatRegion.STATUS_DOOR_SEEN)
         return self.round_success(status=DivUniRunCombatRegion.STATUS_NO_HINT)
 
+    @node_from(from_name='识别入口')  # 兜底:门前提示是别的字(状态带看到的字)也接着往前走
     @node_from(from_name='识别入口', status=STATUS_NO_HINT)
     @operation_node(name='往前走')
     def walk_forward(self) -> OperationRoundResult:
@@ -200,12 +229,33 @@ class DivUniRunCombatRegion(SrOperation):
                                   wait=DivUniRunCombatRegion.WALK_SETTLE_WAIT)
 
     @node_from(from_name='往前走', status=STATUS_WALK_CAP)
+    @node_from(from_name='识别入口', status=STATUS_DOOR_SEEN)
+    @node_from(from_name='回出生点', status=STATUS_RETURNED_SPAWN)
     @operation_node(name='找入口')
     def find_entrance(self) -> OperationRoundResult:
         sub_op = DivUniApproachDoor(self.ctx)
         op_result = sub_op.execute()
         if op_result.success:
             return self.round_success(status=DivUniRunCombatRegion.STATUS_AT_DOOR)
+        # 失败分两种:还没回过出生点先回出生点重试一次;回过还失败才判本 op 失败
+        if self._returned_to_spawn:
+            return self.round_fail(
+                status=f'回出生点重试过一次仍没走到门前:{op_result.status}')
+        log.info('%s 没走到随意门前(%s),回出生点重试',
+                 self.display_name, op_result.status)
+        return self.round_success(
+            status=f'{DivUniRunCombatRegion.STATUS_DOOR_NOT_FOUND}'
+                   f'({op_result.status})')
+
+    @node_from(from_name='找入口')  # 兜底:「没走到随意门前(子 op 失败状态)」动态状态也进回出生点
+    @operation_node(name='回出生点')
+    def return_to_spawn(self) -> OperationRoundResult:
+        sub_op = DivUniReturnToSpawn(self.ctx)
+        op_result = sub_op.execute()
+        if op_result.success:
+            # 每站只回一次出生点:记下重试过,找入口再失败就判本 op 失败
+            self._returned_to_spawn = True
+            return self.round_success(status=DivUniRunCombatRegion.STATUS_RETURNED_SPAWN)
         return self.round_fail(status=op_result.status)
 
     @node_from(from_name='识别入口', status=STATUS_AT_DOOR)
