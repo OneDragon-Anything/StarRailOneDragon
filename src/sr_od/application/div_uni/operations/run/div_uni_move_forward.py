@@ -54,4 +54,5 @@ class DivUniMoveForward(SrOperation):
         # 3D 场景走路没有屏上控件,只能按住方向键;和模拟宇宙楼层移动同一个做法
         self.ctx.controller.move('w', self.seconds)
         # 走路不产生画面流转,不做转移验证(同 DivUniTurnView 的转向);稍等人物停稳
-        return self.round_success(wait=DivUniMoveForward.STOP_WAIT)
+        return self.round_success(
+            status=f'已往前走 {self.seconds} 秒', wait=DivUniMoveForward.STOP_WAIT)

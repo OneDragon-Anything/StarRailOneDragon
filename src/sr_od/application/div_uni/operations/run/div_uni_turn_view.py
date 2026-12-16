@@ -47,4 +47,4 @@ class DivUniTurnView(SrOperation):
         # 镜头转向没有屏上控件,只能鼠标相对移动;不用键盘(前向兼容手机模拟器)
         self.ctx.controller.turn_by_angle(self.angle)
         # 转向不产生画面流转,不做转移验证;稍等镜头稳定
-        return self.round_success(wait=0.3)
+        return self.round_success(status=f'已转镜头 {self.angle} 度', wait=0.3)

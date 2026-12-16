@@ -1,5 +1,6 @@
 from typing import ClassVar
 
+from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -12,7 +13,9 @@ from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     close_notice_popup,
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    CARD_SCREEN,
     EXPLORE_SCREEN,
+    find_cards_in_rows,
     read_area_text,
 )
 from sr_od.context.sr_context import SrContext
@@ -28,15 +31,21 @@ class DivUniEnterDoor(SrOperation):
     副作用:不可逆——按了随意门就是离开这一站了;面具升级时愿力清零;
     奇迹选定就吃了。「重随」不点(会换卡并消耗次数)。
     耗时约 20 秒,经 MCP 跑要用不等待结果的方式发起(block=false)。
-    弹窗链只实机见过「面具升级 → 愿力满盈 → 信标已部署」一种顺序,本 op
-    不假设顺序,出哪个处理哪个。
+    弹窗链实机见过「面具升级 → 愿力满盈 → 信标已部署」和「…愿力满盈 →
+    选择站点卡 → 信标已部署」两种顺序(后者是奇迹选到「指定 1 个区域」类时
+    多出的选卡页),本 op 不假设顺序,出哪个处理哪个;「选择站点卡」页由
+    本 op 现找卡片选第 card_slot 张、点确定再接着走。
 
     :param miracle_slot: 愿力满盈页选左起第几张奇迹卡,1~3,原样交给
         DivUniChooseMiracle;其它值构造时抛 ValueError。愿力不够升级面具时
         用不到这个参数。初版不挑卡,固定按位置选,选哪张是以后的策略。
+    :param card_slot: 弹出「选择站点卡」页时选第几张卡,1~15,按行从左到右、
+        行间从上到下数;其它值构造时抛 ValueError。页上现找的张数没有这么多
+        时 op 失败,状态写明找到几张。没弹这页时用不到这个参数。
     """
 
     STATUS_MASK_UPGRADE: ClassVar[str] = '面具升级弹窗'
+    STATUS_CARD_PAGE: ClassVar[str] = '停在选择站点卡'
     STATUS_BEACON: ClassVar[str] = '信标已部署弹窗'
     STATUS_NOTICE_POPUP: ClassVar[str] = '说明弹窗'
     STATUS_REPRESS: ClassVar[str] = '交互没生效,重按随意门'
@@ -55,16 +64,25 @@ class DivUniEnterDoor(SrOperation):
     MAX_POPUP_CLICKS: ClassVar[int] = 10
     #: 按交互键后等弹窗出来的动画时间(秒)
     INTERACT_SETTLE_WAIT: ClassVar[float] = 1.5
+    #: card_slot 取值范围:选择站点卡页三条卡片行、见过 13 张,取上限 15
+    MIN_CARD_SLOT: ClassVar[int] = 1
+    MAX_CARD_SLOT: ClassVar[int] = 15
 
-    def __init__(self, ctx: SrContext, miracle_slot: int = 1):
+    def __init__(self, ctx: SrContext, miracle_slot: int = 1, card_slot: int = 1):
         """
         :param ctx: 上下文
         :param miracle_slot: 愿力满盈页选左起第几张奇迹卡,1~3
+        :param card_slot: 弹「选择站点卡」页时选第几张卡,1~15
         """
         if miracle_slot not in (1, 2, 3):
             raise ValueError(f'miracle_slot 只支持 1~3,收到 {miracle_slot}')
+        if not DivUniEnterDoor.MIN_CARD_SLOT <= card_slot <= DivUniEnterDoor.MAX_CARD_SLOT:
+            raise ValueError(
+                f'card_slot 取值 {DivUniEnterDoor.MIN_CARD_SLOT}~{DivUniEnterDoor.MAX_CARD_SLOT},'
+                f'收到 {card_slot}')
         SrOperation.__init__(self, ctx, op_name='差分宇宙 按随意门进下一站')
         self.miracle_slot: int = miracle_slot  # 愿力满盈页选左起第几张奇迹卡(1 起)
+        self.card_slot: int = card_slot  # 选择站点卡页选第几张卡(1 起,按行数)
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
         self._where_waits: int = 0  # 判断去向节点的连等轮数(认出画面即归零)
         self._repress_count: int = 0  # 交互键已重按的次数
@@ -101,6 +119,7 @@ class DivUniEnterDoor(SrOperation):
 
     @node_from(from_name='按交互键')
     @node_from(from_name='关弹窗')
+    @node_from(from_name='选站点卡')
     @operation_node(name='判断去向', node_max_retry_times=5)
     def check_where(self) -> OperationRoundResult:
         screen = self.last_screenshot
@@ -128,6 +147,10 @@ class DivUniEnterDoor(SrOperation):
                 return self.round_wait(status='奇迹已选,继续看下一张画面', wait=1)
             return self.round_fail(status=op_result.status)
         if self.round_by_find_area(
+                screen, CARD_SCREEN, '标题-选择站点卡').is_success:
+            self._mark_progress()
+            return self.round_success(status=DivUniEnterDoor.STATUS_CARD_PAGE)
+        if self.round_by_find_area(
                 screen, '差分宇宙-信标已部署', '标题-信标已部署').is_success:
             self._mark_progress()
             return self.round_success(status=DivUniEnterDoor.STATUS_BEACON)
@@ -152,6 +175,27 @@ class DivUniEnterDoor(SrOperation):
         """认出弹窗链上的一步 = 有进展:连等与重按计数归零。"""
         self._where_waits = 0
         self._repress_count = 0
+
+    @node_from(from_name='判断去向', status=STATUS_CARD_PAGE)
+    @operation_node(name='选站点卡')
+    def choose_card(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        # 卡片排 3 行、张数会变,三条行横带里现找,按行从左到右、行间从上到下
+        # 接起来编号(实机验证后修改 R3)
+        cards = find_cards_in_rows(self.ctx, screen)
+        if len(cards) < self.card_slot:
+            return self.round_fail(
+                status=f'站点卡只找到 {len(cards)} 张,没有第 {self.card_slot} 张')
+        card = cards[self.card_slot - 1]
+        # 卡的点击位置是现找的,不在画面档里;点卡中心
+        self.ctx.controller.click(Point(card.click_x, card.click_y))
+        # 点「确定」;落点(信标已部署/说明弹窗/选择下一站)交给判断去向接着认
+        result = self.round_by_find_and_click_area(
+            screen, CARD_SCREEN, '按钮-确定', pre_delay=0.5, success_wait=2, retry_wait=1)
+        if not result.is_success:
+            return result
+        return self.round_success(
+            status=f'已选第 {self.card_slot} 张站点卡并确定({card})')
 
     @node_from(from_name='判断去向', status=STATUS_MASK_UPGRADE)
     @node_from(from_name='判断去向', status=STATUS_BEACON)

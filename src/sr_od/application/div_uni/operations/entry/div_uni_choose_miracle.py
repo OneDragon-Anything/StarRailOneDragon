@@ -13,10 +13,11 @@ from sr_od.operations.sr_operation import SrOperation
 
 class DivUniChooseMiracle(SrOperation):
     """在愿力满盈页选一张奇迹卡、点确认、关掉之后弹出的说明弹窗,往后走。
-    起点:差分宇宙-愿力满盈;终点:差分宇宙-选择方程或差分宇宙-选择下一站
-    (愿力满盈有两个出现时机:开局选完面具以后落到选择方程;
-    对局里从站点出口走到,落到选择下一站)。
-    落点不是这两页时本 op 失败,状态会写明。
+    起点:差分宇宙-愿力满盈;终点三选一,随愿力满盈的出现时机和奇迹内容:
+    开局选完面具以后 → 差分宇宙-选择方程;对局里从站点出口走到 →
+    差分宇宙-选择下一站;奇迹选到「指定 1 个区域」这类时会落到
+    差分宇宙-选择站点卡(选卡页,由 DivUniEnterDoor 的 card_slot 接着选)。
+    落点不是这三页时本 op 失败,状态会写明。
     副作用:不可逆——奇迹选定就吃了。「重随」会换卡并消耗次数,本 op 永不点。
 
     :param slot: 奇迹卡序号,1-3(从左往右数);其它值构造时抛 ValueError。
@@ -24,6 +25,7 @@ class DivUniChooseMiracle(SrOperation):
 
     STATUS_AT_EQUATION: ClassVar[str] = '停在选择方程'
     STATUS_AT_NEXT_STATION: ClassVar[str] = '停在选择下一站'
+    STATUS_AT_CARD_PAGE: ClassVar[str] = '停在选择站点卡'
 
     MIRACLE_SLOT_LIST: ClassVar[list[int]] = [1, 2, 3]
 
@@ -98,15 +100,17 @@ class DivUniChooseMiracle(SrOperation):
     @operation_node(name='判定落点', node_max_retry_times=10)
     def check_landing(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 愿力满盈有两个出现时机,落点随之不同:开局选完面具 → 选择方程;
-        # 对局里从站点出口走到 → 选择下一站。两页任一到即成功
+        # 落点随出现时机和奇迹内容不同(见类说明):三页任一到即成功
         if self.round_by_find_area(screen, '差分宇宙-选择方程', '标题-选择方程').is_success:
             return self.round_success(status=DivUniChooseMiracle.STATUS_AT_EQUATION)
         if self.round_by_find_area(
                 screen, '差分宇宙-选择下一站', '标题-选择下一站').is_success:
             return self.round_success(status=DivUniChooseMiracle.STATUS_AT_NEXT_STATION)
+        if self.round_by_find_area(
+                screen, '差分宇宙-选择站点卡', '标题-选择站点卡').is_success:
+            return self.round_success(status=DivUniChooseMiracle.STATUS_AT_CARD_PAGE)
         self._landing_waits += 1
         if self._landing_waits >= DivUniChooseMiracle.MAX_LANDING_WAITS:
             return self.round_fail(
-                status=f'关完弹窗后选择方程/选择下一站两页都未出现,连续等待 {self._landing_waits} 轮')
+                status=f'关完弹窗后三个落点页都未出现,连续等待 {self._landing_waits} 轮')
         return self.round_retry(status='落点加载中', wait=1.5)

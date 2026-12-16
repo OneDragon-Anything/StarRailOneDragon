@@ -144,9 +144,11 @@ class DivUniChooseNextStation(SrOperation):
                     status=f'确定点了 {DivUniChooseNextStation.MAX_RECONFIRM} 次没反应')
             self._load_waits = 0
             return self.round_success(status=DivUniChooseNextStation.STATUS_RECONFIRM)
-        # 加载中:连等到封顶失败
+        # 加载中:自己数轮数的连续等待——round_wait 不花节点重试预算
+        # (round_retry 会,重试预算 5 次约 11 秒,实机加载 10 轮上下根本
+        # 等不到;实机验证后修改 R4)
         self._load_waits += 1
         if self._load_waits > DivUniChooseNextStation.MAX_LOAD_WAITS:
             return self.round_fail(
                 status=f'加载后没进下一站,连续等待 {self._load_waits - 1} 轮')
-        return self.round_retry(status='加载中,未进下一站', wait=1.5)
+        return self.round_wait(status='加载中,未进下一站', wait=1.5)

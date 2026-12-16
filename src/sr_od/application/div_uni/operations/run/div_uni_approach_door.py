@@ -25,8 +25,6 @@ class DivUniApproachDoor(SrOperation):
     光照下颜色可能不对,失败时看状态与存图,把截图交给建档的人调颜色范围。
     门是敌人清完才醒的:贴上门前没出提示多半是敌人没打完,先调
     DivUniFightEnemy。
-
-    :param 无参数。
     """
 
     #: 成功收场状态:已站在随意门正前方(出现 F 随意门提示)
@@ -48,6 +46,10 @@ class DivUniApproachDoor(SrOperation):
     MAX_SIDESTEPS: ClassVar[int] = 3
     #: 换站位的封顶(次):换满还不出提示判「门可能没醒」
     MAX_REPOSITIONS: ClassVar[int] = 3
+    #: 防镜头摆动:连续这么多次修正转向与上次方向相反,就不再转、直接往前走
+    #: 一步(离门近时门板被窗框竖切两半,取最大块会在两半间来回摆;
+    #: 实机验证后修改 R2)
+    OPPOSITE_TURN_LIMIT: ClassVar[int] = 3
 
     #: 每轮动作的数值(设计书 15:往前走一步 0.5 秒;转完镜头等 0.5 秒;
     #: 换站位 = 后退 0.6 秒 + 横移 0.3 秒)
@@ -65,6 +67,9 @@ class DivUniApproachDoor(SrOperation):
         self._forward_steps: int = 0  # 对准门后连续往前走的步数
         self._sidestep_steps: int = 0  # 已横移让开的次数(左右交替)
         self._repositions: int = 0  # 已换站位的次数
+        self._facing: float = 0.0  # 当前累计朝向(度,相对起点,右正左负)
+        self._last_turn: float | None = None  # 上一次修正转向的角度(带符号)
+        self._opposite_turns: int = 0  # 连续与上次方向相反的修正转向次数
         self._seen_door: DoorTarget | None = None  # 上一轮看到的门板,写日志用
 
     @operation_node(name='起点判定', is_start_node=True, node_max_retry_times=3)
@@ -130,16 +135,28 @@ class DivUniApproachDoor(SrOperation):
             self._scan_steps += 1
             if self._scan_steps > DivUniApproachDoor.MAX_SCAN_STEPS:
                 return self._fail_with_screenshot('转了一圈没看到随意门')
-            angle = scan_turn_angle(self._scan_steps)
+            # scan_turn_angle 是「相对起点的目标方向」不是「再转多少度」:
+            # 记累计朝向、每次只转差值,序列走完左右各看 180 度(实机验证后修改 R1)
+            target = scan_turn_angle(self._scan_steps)
+            turn = target - self._facing
+            self._facing = target
             # 3D 场景找目标没有屏上控件,只能鼠标相对移动转镜头(同模拟宇宙)
-            self.ctx.controller.turn_by_angle(angle)
-            log.info('%s 没看到门板,扫描第 %d 步 转 %.0f 度',
-                     self.display_name, self._scan_steps, angle)
+            self.ctx.controller.turn_by_angle(turn)
+            log.info('%s 没看到门板,扫描第 %d 步转到 %.0f 度(转 %.0f)',
+                     self.display_name, self._scan_steps, target, turn)
             return self.round_wait(
-                status=f'没看到门板,扫描第 {self._scan_steps} 步转 {angle:.0f} 度',
+                status=f'没看到门板,扫描第 {self._scan_steps} 步转到 {target:.0f} 度',
                 wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
         self._scan_steps = 0  # 有进展:扫描序列由近及远重来
         if not door.is_aligned:
+            if self._should_skip_sway_turn(door.turn_angle):
+                # 镜头在两块门板间来回摆(实机验证后修改 R2):不再转,直接往前走
+                self._opposite_turns = 0
+                log.info('%s 修正转向连摆 %d 次,不再转,直接往前走',
+                         self.display_name, DivUniApproachDoor.OPPOSITE_TURN_LIMIT)
+                return self._step_forward(door)
+            self._remember_turn(door.turn_angle)
+            self._facing += door.turn_angle
             # 3D 场景对准没有屏上控件,按门板偏差换算的角度转镜头(同 DivUniTurnView)
             self.ctx.controller.turn_by_angle(door.turn_angle)
             log.info('%s 看到门板 %s 没对准,转 %.1f 度',
@@ -147,6 +164,23 @@ class DivUniApproachDoor(SrOperation):
             return self.round_wait(
                 status=f'看到门板{door},偏差 {door.deviation_x:+d} 像素,转 {door.turn_angle:.1f} 度',
                 wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
+        return self._step_forward(door)
+
+    def _remember_turn(self, turn: float) -> None:
+        """记一次修正转向:与上次方向相反则连摆计数 +1,同向重新数。"""
+        if self._last_turn is not None and turn * self._last_turn < 0:
+            self._opposite_turns += 1
+        else:
+            self._opposite_turns = 1
+        self._last_turn = turn
+
+    def _should_skip_sway_turn(self, turn: float) -> bool:
+        """连摆计数已满、这次又是反向:不再转(防摆动保护)。"""
+        return (self._opposite_turns >= DivUniApproachDoor.OPPOSITE_TURN_LIMIT
+                and self._last_turn is not None and turn * self._last_turn < 0)
+
+    def _step_forward(self, door: DoorTarget) -> OperationRoundResult:
+        """门板已对准(或镜头摆动不再转):往前走一步,走满没到门口换站位。"""
         self._forward_steps += 1
         if self._forward_steps >= DivUniApproachDoor.MAX_FORWARD_STEPS:
             self._forward_steps = 0
@@ -155,10 +189,10 @@ class DivUniApproachDoor(SrOperation):
             return self.round_success(status=DivUniApproachDoor.STATUS_NEED_REPOSITION)
         # 3D 场景走路没有屏上控件,只能按住方向键(模拟宇宙楼层移动同一做法)
         self.ctx.controller.move('w', DivUniApproachDoor.FORWARD_STEP_SECONDS)
-        log.info('%s 已对准门板 %s,往前走第 %d 步',
+        log.info('%s 门板%s,往前走第 %d 步',
                  self.display_name, door, self._forward_steps)
         return self.round_wait(
-            status=f'看到门板{door},已对准,往前走第 {self._forward_steps} 步',
+            status=f'看到门板{door},往前走第 {self._forward_steps} 步',
             wait=0.3)
 
     @node_from(from_name='走到门前', status=STATUS_NEED_REPOSITION)

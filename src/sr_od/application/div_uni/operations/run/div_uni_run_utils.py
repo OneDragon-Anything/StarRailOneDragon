@@ -21,6 +21,10 @@ AREA_SEARCH_REGION: str = '区域-场景可寻'
 NEXT_STATION_SCREEN: str = '差分宇宙-选择下一站'
 #: 站点卡白色底所在的行范围(画面档纯定位区),点卡前在这里现找每张卡
 AREA_CARD_BAND: str = '区域-站点卡带'
+#: 选择站点卡页(愿力满盈选到「指定 1 个区域」类奇迹后出现的选卡页)
+CARD_SCREEN: str = '差分宇宙-选择站点卡'
+#: 三条卡片行横带(画面档纯定位区):卡片排 3 行、张数会变,逐行现找
+AREA_CARD_ROWS: tuple[str, ...] = ('区域-卡片行-1', '区域-卡片行-2', '区域-卡片行-3')
 
 #: 画面横坐标中心(1920 宽画面);门板中心与它的偏差用来判对准
 SCREEN_CENTER_X: int = 960
@@ -41,6 +45,11 @@ MORPH_OPEN_SIZE: int = 5
 MIN_BLOB_AREA: int = 1500
 #: 合并后最大块的面积门槛(像素):门最小 8518、霓虹招牌最大 5206,取中间
 MIN_DOOR_AREA: int = 6000
+#: 纵向合并的门槛(像素):近景门板会被画面正中的窗框竖切成左右两半,两块
+#: 都竖得比它高、上下范围重叠、中间空隙不超过较窄一块宽度的一半,并成一块
+#: (实机验证后修改 R2;门槛取「块高 300」的量级,离线近景帧上两半各约
+#: 400 像素高、门框空隙几十像素)
+VERTICAL_MERGE_MIN_HEIGHT: int = 300
 
 #: 站点卡白底:RGB 三通道都高于这个值算白(离线核对口径 probe_cards)
 CARD_WHITE_MIN: int = 225
@@ -49,6 +58,12 @@ CARD_WHITE_MIN: int = 225
 MIN_CARD_WHITE_ROWS: int = 70
 #: 一段至少这么宽才算一张卡(离线核对口径)
 MIN_CARD_WIDTH: int = 120
+#: 选择站点卡页的卡面判据(RGB max 高于此值算亮行):白底版在这里不成立——
+#: 卡面中央的大图案把白列段拦腰切断,每段不到一张卡的宽度(真图核过)
+CARD_BRIGHT_MIN: int = 180
+#: 亮列判据的一列至少这么多亮行才算落在卡里(行横带高 178~192,卡面上的
+#: 图案、彩色边框、白底都算亮,只有深灰背景不算)
+MIN_CARD_BRIGHT_ROWS: int = 70
 
 #: 扫描转镜序列:一步 30 度、左右交替、由近及远(水平视场约 88 度,相邻两步
 #: 画面重叠足够);第 n 步转的角度 = scan_turn_angle(n)
@@ -123,12 +138,29 @@ def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
     return find_pink_door_in_region(region, x1, y1)
 
 
+def _blobs_joinable(blob_a: list[int], blob_b: list[int]) -> bool:
+    """两块能不能合成一块门板:横向范围重叠;或两块都竖高、上下范围重叠、
+    中间横向空隙不超过较窄一块宽度的一半(窗框竖切的近景门板)。"""
+    if blob_a[0] < blob_b[2] and blob_b[0] < blob_a[2]:
+        return True
+    if (blob_a[3] - blob_a[1] < VERTICAL_MERGE_MIN_HEIGHT
+            or blob_b[3] - blob_b[1] < VERTICAL_MERGE_MIN_HEIGHT):
+        return False
+    if blob_a[1] >= blob_b[3] or blob_b[1] >= blob_a[3]:
+        return False
+    gap = max(blob_a[0], blob_b[0]) - min(blob_a[2], blob_b[2])
+    width_a = blob_a[2] - blob_a[0]
+    width_b = blob_b[2] - blob_b[0]
+    return gap <= min(width_a, width_b) / 2
+
+
 def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> DoorTarget | None:
     """按颜色在一片区域里找粉色门板(纯函数,供离线测试复用)。
 
     做法(离线核对口径):按 HSV 取粉色像素 → 形态学连块去碎点 → 面积门槛
-    过滤 → 横向范围重叠的块并成一块(走近后门被窗框切成几块)→ 合并后面积
-    最大且不小于 MIN_DOOR_AREA 的那块就是门板。形状(竖长/扁)不作判据:
+    过滤 → 横向范围重叠的块并成一块;两块都竖高、上下范围重叠、中间空隙小
+    的也并(近景门板被窗框竖切两半,实机验证后修改 R2)→ 合并后面积最大且
+    不小于 MIN_DOOR_AREA 的那块就是门板。形状(竖长/扁)不作判据:
     离线样本里面积门槛已分开门与霓虹招牌,实机遇到再补。
 
     :param region: 区域截图,RGB 口径
@@ -153,14 +185,14 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
         if area >= MIN_BLOB_AREA:
             blobs.append([bx + origin_x, by + origin_y, bx + bw + origin_x, by + bh + origin_y, int(area)])
 
-    # 横向范围重叠的块并成一块
+    # 横向范围重叠的块并成一块;两块都竖高、上下重叠、横向空隙小的也并
     merged = True
     while merged and len(blobs) > 1:
         merged = False
         for a in range(len(blobs)):
             for b in range(a + 1, len(blobs)):
                 blob_a, blob_b = blobs[a], blobs[b]
-                if blob_a[0] < blob_b[2] and blob_b[0] < blob_a[2]:
+                if _blobs_joinable(blob_a, blob_b):
                     blob_a[0], blob_a[1] = min(blob_a[0], blob_b[0]), min(blob_a[1], blob_b[1])
                     blob_a[2], blob_a[3] = max(blob_a[2], blob_b[2]), max(blob_a[3], blob_b[3])
                     blob_a[4] += blob_b[4]
@@ -206,6 +238,59 @@ def find_station_cards_in_band(band: MatLike, origin_x: int, origin_y: int) -> l
     white = band.min(axis=2) > CARD_WHITE_MIN
     col_white_rows = white.sum(axis=0)
     on = col_white_rows >= MIN_CARD_WHITE_ROWS
+    cards: list[StationCard] = []
+    click_y = origin_y + band.shape[0] // 2
+    start: int | None = None
+    for i, is_on in enumerate(on):
+        if is_on and start is None:
+            start = i
+        elif not is_on and start is not None:
+            if i - start >= MIN_CARD_WIDTH:
+                cards.append(StationCard(start + origin_x, i + origin_x,
+                                         (start + i) // 2 + origin_x, click_y))
+            start = None
+    if start is not None and len(on) - start >= MIN_CARD_WIDTH:
+        cards.append(StationCard(start + origin_x, len(on) + origin_x,
+                                 (start + len(on)) // 2 + origin_x, click_y))
+    return cards
+
+
+def find_cards_in_rows(ctx: SrContext, screen: MatLike) -> list[StationCard]:
+    """在「选择站点卡」页的三条卡片行横带里现找各张卡。
+
+    卡片排 3 行、张数会变,不按张数建卡位;编号按行从左到右、行间从上到下
+    接起来,1 起。每张卡的点击纵坐标取所在行横带的中心。
+
+    判据用亮列投影(见 find_cards_in_band):选择下一站的站点卡是纯白底,
+    这页的卡面中央有大图案,白底列投影不成立(真图核过)。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径
+    :return: 各张卡,按行拼接、行内从左往右排
+    """
+    cards: list[StationCard] = []
+    for area_name in AREA_CARD_ROWS:
+        x1, y1, x2, y2 = _require_area_rect(ctx, CARD_SCREEN, area_name)
+        band = np.ascontiguousarray(screen[y1:y2, x1:x2])
+        cards.extend(find_cards_in_band(band, x1, y1))
+    return cards
+
+
+def find_cards_in_band(band: MatLike, origin_x: int, origin_y: int) -> list[StationCard]:
+    """在卡片行横带截图里按亮列投影现找各张卡(纯函数,供离线测试复用)。
+
+    做法:按列数「亮行」(RGB max 高于 CARD_BRIGHT_MIN 的行;卡面白底、
+    彩色边框、中央图案都算亮,只有深灰背景不算),亮行够多的列连成一段,
+    每段是一张卡。
+
+    :param band: 卡片行横带截图,RGB 口径
+    :param origin_x: 横带左上角在画面里的横坐标
+    :param origin_y: 横带左上角在画面里的纵坐标
+    :return: 各张卡,从左往右排
+    """
+    bright = band.max(axis=2) > CARD_BRIGHT_MIN
+    col_bright_rows = bright.sum(axis=0)
+    on = col_bright_rows >= MIN_CARD_BRIGHT_ROWS
     cards: list[StationCard] = []
     click_y = origin_y + band.shape[0] // 2
     start: int | None = None
