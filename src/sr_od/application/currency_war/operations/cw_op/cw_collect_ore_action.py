@@ -119,10 +119,15 @@ class CwActionCollectOreOp(CwOperation):
         self.param = param
         self.env = env
 
-    def _reread_rand_domains(self, gs: GameState) -> str:
+    def _reread_rand_domains(self, gs: GameState,
+                             opened_points: tuple[tuple[int, int], ...]) -> str:
         """收尾重读(零读屏契约的登记例外,见模块 docstring):上报落了 bench/gold
         随机态时,重读一帧备战画面走既有 heavy 观察链(observe_prep_screen),让
         观察覆盖在出口前发生;两道稳定性门不过不读,等 1s 重试,预算尽即放弃。
+        防重挂门只对 ``opened_points``(内核预计开成点集)判「矿仍在 = 动画未完」:
+        席满/缺级跳点的矿合法长存(游戏里点不开),在场无害——配对通道按坐标
+        同身份重挂不重掷;门若按点击全集判会把长存跳点矿误判成动画未完,重读
+        永不消、预算全烧在门上(实机事故形态)。
         失败口径 = 宁保留随机态 + 回执注记,不拒出口:点击已机械完成、上报事实
         已写,拒出口会把成功的动作报成失败并烧调用方重试预算;自愈通道(下一帧
         读屏覆盖)是登记设计,本重读只是把窗口收进 op 内。
@@ -133,7 +138,7 @@ class CwActionCollectOreOp(CwOperation):
         if not cw_sim_ports.mechanical_io_allowed():
             return ''
         session = getattr(getattr(self.ctx, 'cw_match', None), 'session', None)
-        clicked = [(int(x), int(y)) for x, y in self.param.points]
+        expected_opened = [(int(x), int(y)) for x, y in opened_points]
         for attempt in range(1, _REREAD_MAX_ATTEMPTS + 1):
             if attempt > 1:
                 time.sleep(_REREAD_RETRY_WAIT_S)
@@ -147,9 +152,9 @@ class CwActionCollectOreOp(CwOperation):
                 if any(abs(pt.x - x) <= SPHERE_PERSIST_POS_TOL
                        and abs(pt.y - y) <= SPHERE_PERSIST_POS_TOL
                        for _c, pt, _r in ores
-                       for x, y in clicked):
+                       for x, y in expected_opened):
                     log.info(f'[cw][ore] 收尾重读第 {attempt} 次:'
-                             '点击晶矿仍在奖励区(动画未完)不读,防重挂,重试')
+                             '预计开成点晶矿仍在奖励区(动画未完)不读,防重挂,重试')
                     continue
                 observe_prep_screen(
                     self.ctx, self.screenshot(), heavy=True, session=session,
@@ -218,7 +223,7 @@ class CwActionCollectOreOp(CwOperation):
             reason = ''
             detail = (f'采晶矿 {len(action.points)} 个(载荷机械点;'
                       f'动画等待 2s,晶矿未消由下一帧观察回补)')
-        detail += self._reread_rand_domains(gs)
+        detail += self._reread_rand_domains(gs, outcome.opened_points)
         log.info(f'[cw][ore] {detail}')
         note_receipt(self, action, reason=reason, detail=detail,
                      screen=SCREEN_NAME)

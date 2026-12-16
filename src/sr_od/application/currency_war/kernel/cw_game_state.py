@@ -1713,6 +1713,9 @@ class LogicOutcome:
     #: 动作后果声明:转移类动作 applied=True 出口必构造,拒绝/未发出 = None。
     #: schema 与消费面 = kernel/cw_world_decl.py。
     world_decl: WorldDecl | None = None
+    #: 预计开成点集(collect_ore 出参):本批逐点推演中实际会开成的晶矿点击坐标 (x, y),
+    #: 席满/缺级跳点与早退拒绝路径不在内;拾矿 op 收尾重读的防重挂门按它收窄判定对象。
+    opened_points: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)

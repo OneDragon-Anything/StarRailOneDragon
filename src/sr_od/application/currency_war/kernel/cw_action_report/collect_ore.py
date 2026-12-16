@@ -56,7 +56,7 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
     - 整批拒(零写):spheres 未观察/载荷无交集/bench 未观察('bench_unobserved'——席满守卫与角色落点均不可判)。level 缺读不整批拒:附着命中不需 level,level 门只在缺项兜底路径点级(见逐点守卫)。
     - 逐点守卫:该点时备战席无空位 → 该晶矿留在 spheres、不采样(满栏点击无效;前点奖励耗席累计判);缺项需兜底掷 ∧ level 缺读 → 同族跳过不采(矿留 spheres 不摘零写,证据通道 = reason 'ore_reward_attach_missing_level';下帧挂接入口补生成后再点)。
     - 写序(每点):spheres 摘除 → 附着键移除(命中路径,随摘除同点随机态写,evidence 'ore_reward_detach#ore{k}')→ 未抽中域标记(值不变,现值非 None 才标)→ 奖励应用(金 +N/装备 +件/角色落位 + 3合1 连锁——每级合并后受影响域各落一行;抽中域现值 None = 跳该采样写留观察);缺项路径该点全部写行 evidence 前缀 'ore_reward_attach_missing#'。
-    - 动作级出参:全部开成 = applied=True;混合批 = 'ore_partial_open_skipped';全部席满跳过 = applied=False 'bench_full_no_open';存在缺项∧level 缺读跳点 = 'ore_reward_attach_missing_level'(优先于前两条表达具体原因;全跳批亦报此 reason)。
+    - 动作级出参:全部开成 = applied=True;混合批 = 'ore_partial_open_skipped';全部席满跳过 = applied=False 'bench_full_no_open';存在缺项∧level 缺读跳点 = 'ore_reward_attach_missing_level'(优先于前两条表达具体原因;全跳批亦报此 reason);opened_points = 预计开成点集(逐点推演中实际开成的点击坐标,跳点与早退拒绝不在内,拾矿 op 防重挂门的判定对象)。
     bench 工作副本 = BenchView 槽序、deployed = 行域下标派生表;整表写 = bench_view_of_working 直构(工作表元素即状态容器 BenchSlot,占位件 kind 原样保留)。
     合并升星触发发放:角色奖励分支级联采集升星事实,整批全部写毕后收尾发火(引擎内嵌发火会被后续点整表写覆盖;触发分支 best-effort 不阻塞上报主链)。
     晶矿开启计数与触发发放:整批奖励写毕后 ``opened`` 经 ``record_ore_open`` 唯一入口入账,再尾部触发检查(窗序 = 矿奖励 → 计数 → 触发分支;opened == 0 早退路径零计数零触发);策略卡晶矿开启触发发放条目同尾部独立调用块(详见模块头分支清单)。
@@ -109,6 +109,9 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
     # 开成点色档列(载荷序;策略卡晶矿开启触发条目消费——席满/缺级跳点
     # 不入列,「点开才触发」与计数分支同口径)
     opened_tiers: list[str] = []
+    # 开成点坐标集(载荷序;LogicOutcome.opened_points 带出——拾矿 op 收尾重读
+    # 的防重挂门只对预计开成的点判,席满/缺级跳点的矿合法长存不在判定对象内)
+    opened_points: list[tuple[int, int]] = []
 
     def _collect_merge(cid: str, new_star: int) -> None:
         # 升星事实采集(合并升星触发发放;纯追加,发火在整批写毕后)
@@ -153,6 +156,7 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
             _w_rand(gs.ore_rewards, detached, f'ore_reward_detach#ore{k}')
         opened += 1
         opened_tiers.append(p[0])
+        opened_points.append(xy)
 
         written = {'spheres'}
         rolled_domain = {'gold': 'gold', 'equip': 'equips',
@@ -278,7 +282,9 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
             return LogicOutcome(applied=False, reason=_MISSING_LEVEL_REASON)
         return LogicOutcome(applied=False, reason='bench_full_no_open')
     if missing_level:
-        return LogicOutcome(applied=True, reason=_MISSING_LEVEL_REASON)
+        return LogicOutcome(applied=True, reason=_MISSING_LEVEL_REASON,
+                            opened_points=tuple(opened_points))
     if skipped:
-        return LogicOutcome(applied=True, reason='ore_partial_open_skipped')
-    return LogicOutcome(applied=True)
+        return LogicOutcome(applied=True, reason='ore_partial_open_skipped',
+                            opened_points=tuple(opened_points))
+    return LogicOutcome(applied=True, opened_points=tuple(opened_points))
