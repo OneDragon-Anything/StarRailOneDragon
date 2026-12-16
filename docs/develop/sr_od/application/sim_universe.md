@@ -1,6 +1,6 @@
 ---
 app_id: sim_universe
-last_updated: 2026-12-13
+last_updated: 2026-12-17
 source: application/sim_universe/ 代码(@operation_node 节点链)
 ---
 
@@ -71,6 +71,42 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
 | EVENT / TRANSACTION / ENCOUNTER | — | `SimUniRunEventRouteV2` |
 | RESPITE 休整 | — | `SimUniRunRespiteRouteV2` |
 | ELITE / BOSS 精英/首领 | — | `SimUniRunEliteRouteV2` |
+
+## 精英层、首领层路线(SimUniRunEliteRouteV2)
+
+精英层和首领层共用这条路线(`move_v2/sim_uni_run_elite_route_v2.py`),走目标引导:识别小地图红点 → 向红点走近 → 进入战斗 → 战斗后处理 → 找下层入口;首领层打完直接退出。节点流转(`describe_operation_flow` 输出,不含框架自动加的两个节点,共 10 个节点、13 条边;`status=` 表示只有节点返回该状态才走这条边,「兜底」是该方向其余状态的落点):
+
+```
+[起点] 区域开始前
+  └─(兜底·成功)→ 识别小地图红点
+识别小地图红点
+  ├─(成功·status=小地图有红点)→ 向红点移动
+  ├─(成功·status=小地图无红点)→ 无红点处理
+  └─(成功·status=已进行战斗)→ 识别下层入口
+向红点移动
+  └─(成功·status=已到达)→ 进入战斗
+无红点处理
+  └─(兜底·成功)→ 识别下层入口
+识别下层入口
+  ├─(成功·status=首领后退出)→ 首领后退出
+  ├─(成功·status=识别到下层入口)→ 向下层移动
+  └─(成功·status=识别不到下层入口)→ 转动找目标
+进入战斗
+  ├─(兜底·成功)→ 战斗后处理
+  └─(成功·status=开战失败 重新走位)→ 向红点移动
+首领后退出 [终点]
+向下层移动 [终点]
+转动找目标
+  └─(兜底·成功)→ 识别小地图红点
+战斗后处理
+  └─(兜底·成功)→ 识别下层入口
+```
+
+**开战落空重新走位**:「进入战斗」调 `SimUniFightElite` 开战。点过攻击、人还在楼层移动画面、没进战斗画面叫「开战落空」,此时开战指令以「尝试攻击进入战斗画面」失败。第一次落空,「进入战斗」返回成功并带状态「开战失败 重新走位」,回到「向红点移动」重新走位一次,再开一次战;第二次落空按上限失败,路线以「尝试攻击进入战斗画面」失败,不再多试。开战的别的失败(战斗失败、未知状态等)原样交回,不触发重新走位;「向红点移动」失败,整条路线失败。
+
+- **重新走位带「敌人一定存在」**:重新走位那一次「向红点移动」带 `enemy_must_exist=True`——重新走位时怪一定还在,小地图没红点不算到达,向前找约 6 秒还没有红点,以「未发现敌人」失败;首次走近不带,沿用 `SimUniMoveToEnemyByMiniMap` 的默认行为。
+- **落空存两张现场图**:每次落空在 `.debug/images/` 下存两张,不看调试模式,文件名写进日志。第一张前缀 `SimUniRunEliteRouteV2_fight_miss_<第几次>_arrive`,是刚报「已到达」那一帧,用来看「为什么判到达」;第二张前缀 `SimUniRunEliteRouteV2_fight_miss_<第几次>_fail`,是落空时现截的一帧,用来看「人和怪离多远」。
+- **和饰品提取各写一遍**:「走近(`SimUniMoveToEnemyByMiniMap`)→ 开战 → 开战落空时回走近重新走位,最多 1 次」这段编排,这条路线和差分宇宙饰品提取(`ChallengeOrnamentExtraction`,`src/sr_od/application/div_uni/operations/ornamenet_extraction.py`)各写一遍,共用的只有底下的两个子指令(`SimUniMoveToEnemyByMiniMap`、`StartFightForElite`),没有做成一个共用的指令。三处差异:怎么算落空(饰品提取调 `StartFightForElite`,它一失败就算落空;这条路线调 `SimUniFightElite`,只认「尝试攻击进入战斗画面」);首次走近带不带 `enemy_must_exist`(饰品提取带;这条路线首次不带,重新走位那一次带);哪些失败会重新走位(饰品提取任何开战失败都重走;这条路线只有攻击落空重走,别的失败原样失败)。规矩:再有一条路线要用这段编排,先把它抽成共用的指令,不再抄第三遍;合并以前先抹平上面三处差异。
 
 ## move v1 vs v2
 
