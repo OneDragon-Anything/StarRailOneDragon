@@ -16,6 +16,10 @@ from one_dragon.base.operation import operation as _framework_operation
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.log_utils import log
 from sr_od.context.sr_context import SrContext
+from sr_od.operations.select_character import normalize_cn_name
+from sr_od.services.character.character_def import CHARACTER_PATH_LIST
+
+_PATH_NAMES: frozenset[str] = frozenset(p.cn for p in CHARACTER_PATH_LIST)
 
 # 滑条动画等待必须经 _framework_operation.time.sleep 调用期动态解析,不能裸 import:
 # 测试 harness 的 fast_sleep 只替换框架基座模块与 op 类族模块的 time 属性,
@@ -239,11 +243,41 @@ def settle_farm_accounting(op: UpgradeFarmHost, spec: UpgradeLineSpec) -> None:
 
 # ---------------- H6 无名记名防线 ---------------- #
 
+def _name_after_slash(text: str) -> str | None:
+    """「命途/名字」取斜杠后段;全角「／」同样算斜杠(实测 OCR 两种都出过)。"""
+    text = text.replace('／', '/')
+    if '/' not in text:
+        return None
+    name = text.rsplit('/', maxsplit=1)[-1].strip()
+    return name or None
+
+
+def _match_known_character_name(text: str, characters: Sequence) -> str | None:
+    """按角色名单认名字:整段等于名单名字,或等于「命途+名字」(拆开认出的行拼回去)。
+    名字里的间隔号不参与比较(OCR 拆行后间隔号常常丢)。"""
+    norm = _without_separators(normalize_cn_name(text))
+    if not norm:
+        return None
+    for character in characters:
+        name = _without_separators(normalize_cn_name(character.cn))
+        if norm == name or (norm.endswith(name) and norm[:-len(name)] in _PATH_NAMES):
+            return character.cn
+    return None
+
+
+def _without_separators(name: str) -> str:
+    for sep in ('·', '•', '・'):
+        name = name.replace(sep, '')
+    return name
+
+
 def read_character_name(op: UpgradeFarmHost,
                         spec: UpgradeLineSpec) -> str | None:
-    """读名区 OCR「命途/名字」取「/」后段(屏序入 spec.name_read_screens,双屏迭代)。
-    area 未建档/读不出返回 None,该画面跳过不报错;两屏皆读不出由记名防线判停,
-    不影响升级主流程。"""
+    """读名区 OCR 认角色名(屏序入 spec.name_read_screens,双屏迭代)。
+    认法两式:带斜杠的「命途/名字」取斜杠后段(全角斜杠同样算);拆成两条、
+    不带斜杠(光锥 TAB 实测「丰饶」「藿藿」两条)的,把同一行的字按位置拼起来
+    再按角色名单认。area 未建档/读不出返回 None,该画面跳过不报错;两屏皆
+    读不出由记名防线判停,不影响升级主流程。"""
     for screen_name in spec.name_read_screens:
         area = op.ctx.screen_loader.get_area(screen_name, '读名区-左上')
         if area is None:
@@ -251,12 +285,31 @@ def read_character_name(op: UpgradeFarmHost,
         results = op.ctx.ocr_service.get_ocr_result_list(
             image=op.screenshot(), rect=area.pc_rect, crop_first=True)
         for r in results:
-            text = str(r.data or '').strip()
-            if '/' in text:
-                name = text.rsplit('/', maxsplit=1)[-1].strip()
-                if name:
-                    return name
+            name = _name_after_slash(str(r.data or '').strip())
+            if name:
+                return name
+        for line_text in _group_ocr_lines(results):
+            name = _match_known_character_name(line_text, op.ctx.character_service.characters)
+            if name:
+                return name
     return None
+
+
+def _group_ocr_lines(results: Sequence) -> list[str]:
+    """同一行的 OCR 框按横向位置拼成文本(按纵向中心差不超过半个框高分线)。"""
+    boxes = [r for r in results if str(r.data or '').strip()]
+    if not boxes:
+        return []
+    boxes.sort(key=lambda item: (item.y + item.h // 2, item.x))
+    lines: list[list] = []
+    for box in boxes:
+        center_y = box.y + box.h // 2
+        if lines and abs(center_y - (lines[-1][-1].y + lines[-1][-1].h // 2)) <= max(box.h, lines[-1][-1].h) // 2 + 2:
+            lines[-1].append(box)
+        else:
+            lines.append([box])
+    return [''.join(str(b.data or '').strip() for b in sorted(line, key=lambda item: item.x))
+            for line in lines]
 
 
 def guard_unnamed_manual_farm(op: UpgradeFarmHost, spec: UpgradeLineSpec, *,

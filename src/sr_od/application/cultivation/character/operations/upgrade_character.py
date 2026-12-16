@@ -162,7 +162,7 @@ class UpgradeCharacterOp(SrOperation):
         return upgrade_common.read_level_ratio(self, _ASCEND_SCREEN, '读区-当前等级')
 
     def _read_character_name(self) -> str | None:
-        """角色详情 / 等级提升 左上读名区 OCR「命途/角色名」取「/」后段(两界面左上布局同位)。
+        """角色详情 / 等级提升 左上读名区认角色名(两界面左上布局同位;带斜杠取后段,拆开的按角色名单认)。
         用途:手动刷取返回链落大世界后凭此名重选角色(角色详情不记忆上次角色,显示列表首位)。
         area 未建档/读不出返回 None:未建档画面跳过不报错;两屏皆读不出走入口 fail-fast。"""
         return upgrade_common.read_character_name(self, _SPEC)

@@ -179,7 +179,7 @@ class UpgradeLightConeOp(SrOperation):
         return upgrade_common.read_level_ratio(self, screen_name, area_name)
 
     def _read_character_name(self) -> str | None:
-        """光锥 TAB / 等级提升 左上读名区 OCR「命途/角色名」,取「/」后段角色名。
+        """光锥 TAB / 等级提升 左上读名区认角色名(光锥 TAB 实测 OCR 拆成「丰饶」「藿藿」两条,按角色名单认)。
         用途:手动刷取返回链会落到大世界,角色详情不记忆上次角色,需凭此名重选。
         读不出返回 None,返回链到重选步会显式失败,不影响升级主流程。"""
         return upgrade_common.read_character_name(self, _SPEC)
