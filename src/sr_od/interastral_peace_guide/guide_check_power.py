@@ -206,6 +206,7 @@ class GuideCheckPower(SrOperation):
 
         后备 = 「卡-后备开拓力图标」命中位置正下方最近的数；
         燃料 = 各个「卡-燃料图标」命中位置正下方最近的数相加，有一张卡下面没数就算读不到。
+        数量是 0 的卡不显示（后备、燃料都是），所以没有燃料卡时燃料读 0；后备没有卡时是 None，调用方沿用顶栏读数。
         「正下方」要求数字中心离图标中心不超过 CARD_NUMBER_MAX_OFFSET_X，别的卡下面的数不算。
         图标下面没找到数的，把那一小块放大 CARD_NUMBER_ENLARGE 倍再认一遍，还认不出才算没数。
         图标按选中、没选中各一份模板，任一命中即在；同卡两份都命中按一张算。
@@ -289,7 +290,10 @@ class GuideCheckPower(SrOperation):
 
     @classmethod
     def _sum_nearest_numbers(cls, numbers: list[tuple[int, int]], icon_xs: list[int]) -> int | None:
-        """各个图标正下方最近的数相加；没有图标命中，或有一张图标下面没有数时 None。"""
+        """各个图标正下方最近的数相加；一张图标都没命中时是 0（这种卡不显示就是数量为 0），
+        有一张图标下面没有数时 None（读不到）。"""
+        if not icon_xs:
+            return 0
         found = [cls._number_under(numbers, icon_x) for icon_x in icon_xs]
         if any(hit is None for hit in found):
             return None
