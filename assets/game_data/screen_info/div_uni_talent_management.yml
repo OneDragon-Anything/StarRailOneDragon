@@ -54,6 +54,7 @@ area_list:
   lcs_percent: 0.6
   goto_list:
   - 差分宇宙-获得站点卡
+  - 差分宇宙-失去站点卡
   - 差分宇宙-探索
 - area_name: 按钮-确认-可点
   area_type: text
@@ -73,6 +74,7 @@ area_list:
     - 100
   goto_list:
   - 差分宇宙-获得站点卡
+  - 差分宇宙-失去站点卡
   - 差分宇宙-探索
 - area_name: 按钮-查看卡组
   area_type: text
