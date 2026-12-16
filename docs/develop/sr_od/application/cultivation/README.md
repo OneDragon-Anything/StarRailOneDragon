@@ -71,7 +71,8 @@ src/sr_od/application/cultivation/
 
 - 光锥线 `FarmLightConeMaterialOp`(已实机验证):起点 = 光锥晋阶画面
   (光锥-等级提升),缺料栏红条判定 → 材料弹窗 → 游戏内「获取途径」跳转
-  → 委托 UseTrailblazePower(skip_transport=true)。
+  → 委托 UseTrailblazePower(skip_transport=true)。光锥已满级(右下写「已提升至
+  最高阶」、没有材料栏)时入口按「无缺料」(`NO_LACKING`)返回,不报画面不对。
 - 角色突破线 `FarmCharacterAscensionMaterialOp`(规划中,代码里还没有实现):
   起点 = 角色晋阶画面,流程形态以实机摸底为前置(光锥线的红条标定不可直接
   外推——晋阶画面缺料栏形态未摸底)。

@@ -47,7 +47,7 @@ _CATEGORY_STEM: dict[str, str] = {
 class FarmLightConeMaterialOp(SrOperation):
     """在晋阶画面实读第一个缺料材料,经游戏内「获取途径」跳转副本并刷取。
     起点:光锥-等级提升(材料栏可见);终点:UseTrailblazePower 战斗收尾状态,无缺料或无可刷副本时停在原画面。
-    结果状态:FARMED(刷取完成)/ NO_LACKING(材料栏无缺料)/ MATERIAL_NO_DUNGEON(缺料材料无可刷副本,途径均为掉落/合成类)。
+    结果状态:FARMED(刷取完成)/ NO_LACKING(材料栏无缺料,或光锥已满级、没有可提升的等级)/ MATERIAL_NO_DUNGEON(缺料材料无可刷副本,途径均为掉落/合成类)。
     ⚠️ 消耗开拓力(times × 副本单次消耗),调用方发起前须获用户同意。
     """
 
@@ -153,10 +153,13 @@ class FarmLightConeMaterialOp(SrOperation):
 
     @operation_node(name='入口核对', is_start_node=True, node_max_retry_times=3)
     def check_entry(self) -> OperationRoundResult:
-        """入口核对:须在晋阶画面(材料栏可见)。"""
+        """入口核对:须在晋阶画面(材料栏可见);光锥已满级时没有材料栏,按无缺料返回。"""
         screen = self.last_screenshot
         if self.round_by_find_area(screen, _ASCEND_SCREEN, '文本-可提升至').is_success:
             return self.round_success()
+        if self.round_by_find_area(screen, _ASCEND_SCREEN, '文本-已提升至最高阶').is_success:
+            log.info('光锥已满级(已提升至最高阶)，没有可提升的等级，不用刷材料')
+            return self.round_fail(status='NO_LACKING')
         return self.round_fail('不在光锥晋阶画面(前置:前往详情→选角色→切光锥→点强化)')
 
     @node_from(from_name='入口核对')
@@ -193,9 +196,8 @@ class FarmLightConeMaterialOp(SrOperation):
         missions = self.ctx.material_service.find_missions_by_material(material_key)
         if not missions:
             self._close_popup()
-            return self.round_fail(
-                status='MATERIAL_NO_DUNGEON',
-                message=f'{material_key} 无可刷副本(途径均为敌方掉落/合成类)')
+            log.info('%s 无可刷副本(途径均为敌方掉落/合成类)', material_key)
+            return self.round_fail(status='MATERIAL_NO_DUNGEON')
         matched = self._locate_and_click_expected_row(missions)
         if matched is None:
             self._close_popup()
