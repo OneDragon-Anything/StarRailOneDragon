@@ -28,6 +28,8 @@ area_list:
   - 285
   - 1480
   - 335
+  goto_list:
+  - 角色-行迹
 - area_name: 按钮-花萼行券按钮
   area_type: none
   pc_rect:

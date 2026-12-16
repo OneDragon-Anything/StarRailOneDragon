@@ -2963,6 +2963,8 @@
     - 1008
     text: 快速刷取
     lcs_percent: 0.5
+    goto_list:
+    - 培养资源窗口
   - area_name: 读区-面板等级
     area_type: none
     pc_rect:
@@ -3113,6 +3115,8 @@
     - 285
     - 1480
     - 335
+    goto_list:
+    - 角色-行迹
   - area_name: 按钮-花萼行券按钮
     area_type: none
     pc_rect:
@@ -9432,6 +9436,62 @@
     - 85
     goto_list:
     - 开拓力补充弹窗
+  - area_name: 按钮-添加培养目标
+    area_type: text
+    pc_rect:
+    - 270
+    - 896
+    - 640
+    - 950
+    text: 添加培养目标
+    lcs_percent: 0.8
+  - area_name: 按钮-更换培养目标
+    area_type: text
+    pc_rect:
+    - 270
+    - 896
+    - 640
+    - 950
+    text: 更换培养目标
+    lcs_percent: 0.8
+  - area_name: 按钮-培养设置
+    area_type: text
+    pc_rect:
+    - 1447
+    - 897
+    - 1655
+    - 948
+    text: 培养设置
+    lcs_percent: 0.5
+    goto_list:
+    - 指南-生存索引-培养设置弹窗
+  - area_name: 按钮-前往角色详情
+    area_type: text
+    pc_rect:
+    - 1505
+    - 294
+    - 1596
+    - 338
+    text: 前往
+    lcs_percent: 0.5
+    goto_list:
+    - 角色-详情
+  - area_name: 标题-角色列表浮层
+    area_type: text
+    pc_rect:
+    - 250
+    - 192
+    - 392
+    - 245
+    text: 角色列表
+    lcs_percent: 0.75
+  - area_name: 按钮-关闭角色列表浮层
+    area_type: none
+    pc_rect:
+    - 1250
+    - 520
+    - 1350
+    - 600
 - screen_id: guide_treasures
   screen_name: 指南-逐光捡金
   pc_alt: false
@@ -22442,3 +22502,91 @@
     lcs_percent: 0.6
     goto_list:
     - 差分宇宙-欢愉假面
+- screen_id: guide_cultivation_settings
+  screen_name: 指南-生存索引-培养设置弹窗
+  pc_alt: false
+  area_list:
+  - area_name: 文本-仅计算推荐行迹
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 524
+    - 408
+    - 786
+    - 462
+    text: 仅计算推荐升级的行迹
+    lcs_percent: 0.7
+  - area_name: 开关-仅计算推荐行迹
+    area_type: none
+    pc_rect:
+    - 463
+    - 420
+    - 523
+    - 451
+  - area_name: 按钮-取消
+    area_type: text
+    pc_rect:
+    - 568
+    - 726
+    - 936
+    - 796
+    text: 取消
+    lcs_percent: 0.5
+    goto_list:
+    - 指南-生存索引
+  - area_name: 按钮-确认
+    area_type: text
+    pc_rect:
+    - 985
+    - 726
+    - 1353
+    - 796
+    text: 确认
+    lcs_percent: 0.5
+    goto_list:
+    - 指南-生存索引
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1440
+    - 300
+    - 1485
+    - 345
+    goto_list:
+    - 指南-生存索引
+- screen_id: guide_cultivation_target_confirm
+  screen_name: 指南-生存索引-培养目标设置框
+  pc_alt: false
+  area_list:
+  - area_name: 标题-培养目标设置框
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 735
+    - 210
+    - 960
+    - 290
+    text: 培养目标设置
+    lcs_percent: 0.8
+  - area_name: 按钮-设为目标
+    area_type: text
+    pc_rect:
+    - 905
+    - 800
+    - 1055
+    - 872
+    text: 设为目标
+    lcs_percent: 0.75
+    goto_list:
+    - 指南-生存索引
+  - area_name: 按钮-取消目标
+    area_type: text
+    pc_rect:
+    - 905
+    - 800
+    - 1055
+    - 872
+    text: 取消目标
+    lcs_percent: 0.75
+    goto_list:
+    - 指南-生存索引

@@ -173,6 +173,8 @@ area_list:
   - 1008
   text: 快速刷取
   lcs_percent: 0.5
+  goto_list:
+  - 培养资源窗口
 - area_name: 读区-面板等级
   area_type: none
   pc_rect:

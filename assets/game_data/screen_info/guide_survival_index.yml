@@ -71,3 +71,59 @@ area_list:
   - 85
   goto_list:
   - 开拓力补充弹窗
+- area_name: 按钮-添加培养目标
+  area_type: text
+  pc_rect:
+  - 270
+  - 896
+  - 640
+  - 950
+  text: 添加培养目标
+  lcs_percent: 0.8
+- area_name: 按钮-更换培养目标
+  area_type: text
+  pc_rect:
+  - 270
+  - 896
+  - 640
+  - 950
+  text: 更换培养目标
+  lcs_percent: 0.8
+- area_name: 按钮-培养设置
+  area_type: text
+  pc_rect:
+  - 1447
+  - 897
+  - 1655
+  - 948
+  text: 培养设置
+  lcs_percent: 0.5
+  goto_list:
+  - 指南-生存索引-培养设置弹窗
+- area_name: 按钮-前往角色详情
+  area_type: text
+  pc_rect:
+  - 1505
+  - 294
+  - 1596
+  - 338
+  text: 前往
+  lcs_percent: 0.5
+  goto_list:
+  - 角色-详情
+- area_name: 标题-角色列表浮层
+  area_type: text
+  pc_rect:
+  - 250
+  - 192
+  - 392
+  - 245
+  text: 角色列表
+  lcs_percent: 0.75
+- area_name: 按钮-关闭角色列表浮层
+  area_type: none
+  pc_rect:
+  - 1250
+  - 520
+  - 1350
+  - 600
