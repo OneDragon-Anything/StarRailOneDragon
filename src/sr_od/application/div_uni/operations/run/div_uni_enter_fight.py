@@ -43,7 +43,7 @@ class DivUniEnterFight(SrOperation):
     再用 get_run_status 取结果。
 
     :param technique_first: 先试秘技开战:认到提示框且读到的秘技点大于 0
-        (读两次一致才算,读不到按 0)就按秘技,否则直接攻击。默认 False。
+        (读不到、或读出比上限还大的数,都按 0)就按秘技,否则直接攻击。默认 False。
     :param bless_slot: 战后每一页「选择祝福」选左起第几张卡,1~3,原样交给
         DivUniClaimBless;其它值构造时抛 ValueError。默认 1。
     :param curio_slot: 「选择奇物」页选左起第几张,1~3,原样交给
@@ -81,6 +81,8 @@ class DivUniEnterFight(SrOperation):
     WAIT_ROUND_WAIT: ClassVar[float] = 2
     #: 关说明弹窗连点封顶(次):实机见过连弹 3 层,留余量
     MAX_POPUP_CLICKS: ClassVar[int] = 10
+    #: 秘技点读数的上限:读出比它大的数是读错了(实机把 4 读成过 7)
+    MAX_TECHNIQUE_POINTS: ClassVar[int] = 5
 
     def __init__(self, ctx: SrContext, technique_first: bool = False,
                  bless_slot: int = 1, curio_slot: int = 1, equation_slot: int = 1):
@@ -173,7 +175,7 @@ class DivUniEnterFight(SrOperation):
             return self.round_fail(
                 status=f'攻击没打中,连续 {int(DivUniEnterFight.NO_BATTLE_SECONDS)} 秒没进过战斗')
         if self.technique_first:
-            points = self._read_technique_points_stable(screen)
+            points = self._read_technique_points(screen)
             if points > 0:
                 # 3D 场景秘技是按键触发,没有屏上控件
                 self.ctx.controller.use_technique()
@@ -185,17 +187,15 @@ class DivUniEnterFight(SrOperation):
         return self.round_success(status=DivUniEnterFight.STATUS_ATTACKED,
                                   wait=DivUniEnterFight.ATTACK_SETTLE_WAIT)
 
-    def _read_technique_points_stable(self, screen: MatLike) -> int:
-        """读两次秘技点,两次一致才信,读不到按 0 处理。
+    def _read_technique_points(self, screen: MatLike) -> int:
+        """读秘技点;读不到或超出上限的按 0(退回攻击)。
 
-        对局里单次读数出过错(把 4 读成 7),读数只拿来做「有没有点」的
-        判断;读错成偏大只会多按一次秘技、按不中就退回攻击。
+        对局里单次读数出过错(把 4 读成 7),读数只拿来做「有没有点」的判断。
         """
-        first = get_technique_point(self.ctx, screen)
-        second = get_technique_point(self.ctx, screen)
-        if first is None or second is None or first != second:
+        points = get_technique_point(self.ctx, screen)
+        if points is None or points > DivUniEnterFight.MAX_TECHNIQUE_POINTS:
             return 0
-        return first
+        return points
 
     @node_from(from_name='进入战斗', status=STATUS_NOT_EXPLORE)
     @operation_node(name='战后处理', node_max_retry_times=5,
