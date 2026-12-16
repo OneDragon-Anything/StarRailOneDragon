@@ -1,17 +1,17 @@
-"""MCP 引导内容注册:instructions(server 级)+ prompts(user-controlled)+ help tool(prompt 的 tool 镜像)。
+"""MCP 引导内容注册:prompts(user-controlled)+ help tool(prompt 的 tool 镜像)。
 
-三通道分工(MCP 协议对应;可见性均为客户端实现行为,非协议强制——spec 用 Optional/MAY):
-- ``instructions``:server 级「用户手册」,握手时返回;客户端**可选**注入 system prompt
-  (协议 Optional/MAY;Claude Code 等会注入)。只放丢了也不影响 agent 用对工具的补充
-  说明;agent 必须知道才能用对工具的内容写在工具说明里(几个工具共用的口径写在一个
-  最贴切的工具里);操作指引归各 tool 描述与 usage guide,不重复。
+两通道分工(MCP 协议对应;可见性均为客户端实现行为,非协议强制——spec 用 Optional/MAY):
 - ``prompts``(``@mcp.prompt()``):协议设计为 user-controlled(终端用户在 UI 手动选)。
   是否展示给模型由客户端决定;Claude Code 映射成 slash command,智能体平时不自动看到。
 - help tool(``list_mcp_usage_guides`` / ``get_mcp_usage_guide``):prompt 模板的 tool 镜像,
   给智能体一个 ``--help`` 入口(客户端通常把 tools 暴露给模型,弥补 prompts 不一定可见)。
 
-模式差异(开发者 / 使用者)走 guide item 的 ``mode`` 字段分流,不进 instructions
-(instructions 是 server 级全局、启动时定,不支持运行时按消费者切;且两套会膨胀违背精炼)。
+不下发 server instructions:多数 agent 客户端不把它交给模型,agent 必须知道的口径一律写在
+工具说明里(几个工具共用的写在一个最贴切的工具里,其余用工具名指过去),操作指引归各 tool
+描述与 usage guide,不重复。
+
+模式差异(开发者 / 使用者)走 guide item 的 ``mode`` 字段分流(都是启动时定的一份,不支持
+运行时按消费者切;且两套会膨胀违背精炼)。
 工具层的模式分流(server 启动参数 player/dev)沿用同一对概念:玩家模式隐藏
 dev 向 guide 项 + 开发专属工具(名单见 ``mcp/app.py`` 的 ``DEV_ONLY_TOOLS``)。
 """
@@ -23,14 +23,6 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from sr_od.backend.mcp.modes import MCP_MODE_PLAYER
-
-
-def render_instructions() -> str:
-    """生成 server 级 instructions(各家客户端不一定交给模型;画面坐标的约定写在 analyze_screen 的说明里)。"""
-    return """星穹铁道一条龙MCP说明:
-
-- 账号实例是一个游戏账号对应的一份配置目录。配置里标了「启用」的那个账号实例叫当前激活实例，也就是软件界面上标着「当前」的账号。配置、运行、米游社这类和账号有关的工具都作用于当前激活实例；要换账号，用 switch_instance。有运行在跑的时候，本服务在这次运行里作用的账号不会跟着变。"""
-
 
 
 def render_check_status_guide() -> str:

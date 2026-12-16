@@ -50,7 +50,6 @@ from sr_od.backend.mcp.mys_tools import register_mys_tools
 from sr_od.backend.mcp.prompts import (
     register_prompt_tools,
     register_prompts,
-    render_instructions,
 )
 from sr_od.backend.mcp.relic_tools import register_relic_tools
 from sr_od.backend.mcp.service_app import (
@@ -217,7 +216,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
         raise ValueError(f"未知 MCP 运行模式: {mode}(合法值: {MCP_MODE_PLAYER} / {MCP_MODE_DEV})")
     # mcp 2.0:无状态模式不再是构造参数,改在 streamable_http_app(stateless_http=True)
     # 处开启(server.py create_app),动机见该处注释。
-    mcp = MCPServer(name, instructions=render_instructions())
+    mcp = MCPServer(name)
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title="检查游戏窗口"))
     def check_game_window() -> WindowStatusOut:

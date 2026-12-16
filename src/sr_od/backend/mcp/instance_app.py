@@ -18,9 +18,9 @@ def make_list_instances(backend: SrBackendContext) -> Callable[[], InstanceListO
     def list_instances() -> InstanceListOut:
         """列出全部账号实例和本服务当前作用的下标。观察类(只读,不改任何状态)。
 
-        账号实例是一个游戏账号对应的一份配置目录,下标 N 对应 config/0N。配置、运行、米游社
-        这类账号相关工具都作用于当前激活实例;要换账号用 switch_instance。
-        有运行在进行时,本服务作用的实例不跟着当前激活实例变。
+        账号实例是一个游戏账号对应的一份配置目录,下标 N 对应 config/0N。配置里标了「启用」的那个账号实例
+        叫当前激活实例,也就是软件界面上标着「当前」的账号。配置、运行、米游社这类账号相关工具都作用于
+        当前激活实例;要换账号用 switch_instance。有运行在进行时,本服务作用的实例不跟着当前激活实例变。
 
         Returns:
             current_instance_idx: 本服务当前作用的账号实例的下标,账号相关工具此刻作用的就是这个账号。instances 里哪个账号的 active 为 true,它就是那个账号的下标。有运行在进行时,界面上换了启用的账号,它也不跟着换。一个 true 都没有时,它是本服务上一次作用的账号,这个账号可能已经被删掉、不在 instances 里。
@@ -39,7 +39,7 @@ def make_switch_instance(backend: SrBackendContext) -> Callable[[int], InstanceO
         instance_idx: Annotated[int, Field(description='目标账号实例的下标,取 list_instances 返回的 idx')],
     ) -> InstanceOut:
         """切换当前激活的账号实例,之后账号相关工具(配置、运行、米游社)都作用于新实例。
-        操作类(会改配置文件)。
+        操作类(会改配置文件)。账号实例和当前激活实例是什么,见 list_instances 的说明。
 
         目标已是启用实例时直接返回,不写配置文件。有运行在进行时拒绝切换
         (InstanceSwitchError,先 get_run_status 查状态,必要时 stop_run 后重试)。
