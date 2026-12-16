@@ -1,6 +1,9 @@
+from typing import ClassVar
+
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.utils.log_utils import log
 from sr_od.application.sim_universe.operations.battle.sim_uni_fight_elite import (
     SimUniFightElite,
 )
@@ -20,16 +23,24 @@ from sr_od.sr_map import mini_map_utils
 
 
 class SimUniRunEliteRouteV2(SimUniRunRouteBaseV2):
-    """通关精英层:向红点(精英)移动→开怪→找下层入口→进下层。
+    """通关精英层或首领层:向小地图上的红点(精英/首领)走近 → 开战打完 → 找下层入口 → 进下层;首领层打完就退出。
+    开战落空(点了攻击、人还在楼层移动画面、没进战斗画面)时,回到「向红点移动」重新走位一次,再开一次战;
+    重新走位时要求小地图上有红点,向前找 6 秒还没有就以「未发现敌人」失败。两次开战都落空,以「尝试攻击进入战斗画面」失败,不再多试。
     非 MCP 传参单元:参数为运行时楼层类型对象,仅限代码内调用。
-    起点:模拟宇宙精英层移动画面;终点:进入下一层(战斗已完成)。
+    起点:模拟宇宙精英层或首领层的移动画面;终点:进入下一层,或首领打完退出(战斗都已完成)。
+
+    :param level_type: 楼层类型,精英(SimUniLevelTypeEnum.ELITE)或首领(SimUniLevelTypeEnum.BOSS),默认精英。
     """
+
+    STATUS_START_FIGHT_MISS: ClassVar[str] = '开战失败 重新走位'
+    STATUS_FIGHT_ATTACK_MISS: ClassVar[str] = '尝试攻击进入战斗画面'
 
     def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.ELITE.value):
         """区域-精英"""
         SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type)
 
         self.had_fight: bool = False  # 已经进行过战斗了
+        self.fight_retry_times: int = 0  # 本层开战落空的次数;路线指令每层新建一个,初值每层都是0;只重新走位1次
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_route(self) -> OperationRoundResult:
@@ -70,26 +81,43 @@ class SimUniRunEliteRouteV2(SimUniRunRouteBaseV2):
         return self.round_success()
 
     @node_from(from_name='识别小地图红点', status=SimUniRunRouteBaseV2.STATUS_WITH_RED)
+    @node_from(from_name='进入战斗', status=STATUS_START_FIGHT_MISS)
     @operation_node(name='向红点移动')
     def _move_by_red(self) -> OperationRoundResult:
         """
-        往小地图红点移动
+        往小地图红点移动;开战落空后重新走位时,要求小地图上必须有红点
         :return:
         """
         self.nothing_times = 0
         self.moved_to_target = True
-        op = SimUniMoveToEnemyByMiniMap(self.ctx, no_attack=True, stop_after_arrival=True)
+        # 开战落空以后怪一定还在:重新走位时小地图没红点不算到达,向前找
+        op = SimUniMoveToEnemyByMiniMap(self.ctx, no_attack=True, stop_after_arrival=True,
+                                        enemy_must_exist=self.fight_retry_times > 0)
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='向红点移动', status=SimUniMoveToEnemyByMiniMap.STATUS_ARRIVAL)
     @operation_node(name='进入战斗')
     def _enter_fight(self) -> OperationRoundResult:
         """
-        移动到精英怪旁边之后 发起攻击
+        移动到精英怪旁边之后 发起攻击;攻击落空时回「向红点移动」重新走位一次
         :return:
         """
         op = SimUniFightElite(self.ctx)
-        return self.round_by_op_result(op.execute())
+        op_result = op.execute()
+        if op_result.success or op_result.status != SimUniRunEliteRouteV2.STATUS_FIGHT_ATTACK_MISS:
+            return self.round_by_op_result(op_result, wait=0)
+        self.fight_retry_times += 1
+        n = self.fight_retry_times
+        arrive_image = self.save_screenshot(prefix=f'SimUniRunEliteRouteV2_fight_miss_{n}_arrive')
+        self.screenshot()
+        fail_image = self.save_screenshot(prefix=f'SimUniRunEliteRouteV2_fight_miss_{n}_fail')
+        if n <= 1:  # 只重新走位一次
+            log.info('%s 开战失败(%s) 第 %d 次 回「向红点移动」重新走位 存图 %s %s',
+                     self.display_name, op_result.status, n, arrive_image, fail_image)
+            return self.round_success(status=SimUniRunEliteRouteV2.STATUS_START_FIGHT_MISS, wait=0)
+        log.error('%s 重新走位后开战仍失败(%s) 第 %d 次 按上限失败 存图 %s %s',
+                  self.display_name, op_result.status, n, arrive_image, fail_image)
+        return self.round_by_op_result(op_result, wait=0)
 
     @node_from(from_name='进入战斗')
     @operation_node(name='战斗后处理')
