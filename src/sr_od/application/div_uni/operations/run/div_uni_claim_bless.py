@@ -3,6 +3,9 @@ from typing import ClassVar
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from sr_od.application.div_uni.operations.run.div_uni_choose_curio import (
+    DivUniChooseCurio,
+)
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     NoticePopupState,
     close_notice_popup,
@@ -16,13 +19,18 @@ class DivUniClaimBless(SrOperation):
     一直处理到回到对局探索画面;连续多页自动继续。
     确认祝福页以后,游戏可能弹出「点击空白处关闭」的说明弹窗(见过最后一页
     弹「获得物品」),本 op 会逐个点空白关掉,直到回到对局探索。
+    精英战的祝福领完以后,游戏还会弹「选择奇物」页(实机验证后修改 S1),
+    本 op 认出它就调 DivUniChooseCurio 选掉,然后结束。
     起点:差分宇宙-选择祝福;终点:差分宇宙-探索。
-    副作用:祝福选定即生效,不可逆(不消耗资源)。
+    副作用:祝福、奇物选定即生效,不可逆(不消耗资源)。
     初版不挑卡,按位置固定选第 N 张;选哪张的策略以后再做。
-    耗时:一页约 5 秒,常见 4 页约 20 秒——经 MCP 跑要用不等待结果的方式发起
-    (block=false),再用 get_run_status 取结果;等结果的方式客户端 30 秒就超时。
+    耗时:一页约 5 秒,常见 4 页约 20 秒,出选择奇物再加约 5 秒——经 MCP 跑
+    要用不等待结果的方式发起(block=false),再用 get_run_status 取结果;
+    等结果的方式客户端 30 秒就超时。
 
     :param slot: 每页选左起第几张祝福卡,取值 1~3;其它值构造时抛 ValueError。
+    :param curio_slot: 弹出「选择奇物」页时选左起第几张,1~3,原样交给
+        DivUniChooseCurio;其它值构造时抛 ValueError。没弹这一页时用不到。
     """
 
     STATUS_SELECTED: ClassVar[str] = '已选卡'
@@ -31,6 +39,8 @@ class DivUniClaimBless(SrOperation):
     STATUS_POPUP: ClassVar[str] = '有说明弹窗'
     STATUS_POPUP_CLOSED: ClassVar[str] = '弹窗已关'
     STATUS_BACK_EXPLORE: ClassVar[str] = '已回对局探索'
+    #: 成功收场状态:祝福领完、奇物选完、已回对局探索
+    STATUS_BLESS_CURIO_DONE: ClassVar[str] = '祝福领完、奇物选完、已回对局探索'
 
     #: 最多处理的祝福页数:实测一场战斗最多 4 页,封顶防「确认」点了没生效来回空转
     MAX_PAGES: ClassVar[int] = 12
@@ -41,11 +51,19 @@ class DivUniClaimBless(SrOperation):
     #: 关说明弹窗连点封顶(次):实机见过连弹 3 层,留余量
     MAX_POPUP_CLOSES: ClassVar[int] = 10
 
-    def __init__(self, ctx: SrContext, slot: int = 1):
+    def __init__(self, ctx: SrContext, slot: int = 1, curio_slot: int = 1):
+        """
+        :param ctx: 上下文
+        :param slot: 每页选左起第几张祝福卡,1~3
+        :param curio_slot: 选择奇物页选左起第几张,1~3
+        """
         if slot not in (1, 2, 3):
             raise ValueError(f'slot 只支持 1~3,收到 {slot}')
+        if curio_slot not in (1, 2, 3):
+            raise ValueError(f'curio_slot 只支持 1~3,收到 {curio_slot}')
         SrOperation.__init__(self, ctx, op_name='差分宇宙 选择祝福')
         self.slot: int = slot  # 每页选左起第几张卡(1 起)
+        self.curio_slot: int = curio_slot  # 选择奇物页选左起第几张(1 起)
         # 以下计数器都在确认有进展时归零(下一页标题出现 / 回到对局探索)
         self._pages_done: int = 0  # 已确认完的祝福页数
         self._select_waits: int = 0  # 选卡节点为等「确认」变亮的连续轮数
@@ -121,6 +139,16 @@ class DivUniClaimBless(SrOperation):
         if self.round_by_find_area(
                 screen, '差分宇宙-说明弹窗', '文本-点击空白处关闭').is_success:
             return self.round_success(status=DivUniClaimBless.STATUS_POPUP)
+        # 精英战祝福领完弹「选择奇物」(实机验证后修改 S1):交给子 op 选掉,
+        # 它做完已回对局探索(它的终点即本 op 的终点)
+        if self.round_by_find_area(
+                screen, '差分宇宙-选择奇物', '标题-选择奇物').is_success:
+            sub_op = DivUniChooseCurio(self.ctx, slot=self.curio_slot)
+            op_result = sub_op.execute()
+            if op_result.success:
+                return self.round_success(
+                    status=DivUniClaimBless.STATUS_BLESS_CURIO_DONE)
+            return self.round_fail(status=op_result.status)
         # 对局探索的标志先于标题判:两张画面同帧都可能出现时,回探索是终态优先
         if self.round_by_find_area(screen, '差分宇宙-探索', '楼层类型').is_success:
             self._popup_state.reset()

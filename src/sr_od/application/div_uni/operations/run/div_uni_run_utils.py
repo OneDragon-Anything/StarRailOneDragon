@@ -23,8 +23,9 @@ NEXT_STATION_SCREEN: str = '差分宇宙-选择下一站'
 AREA_CARD_BAND: str = '区域-站点卡带'
 #: 选择站点卡页(愿力满盈选到「指定 1 个区域」类奇迹后出现的选卡页)
 CARD_SCREEN: str = '差分宇宙-选择站点卡'
-#: 三条卡片行横带(画面档纯定位区):卡片排 3 行、张数会变,逐行现找
-AREA_CARD_ROWS: tuple[str, ...] = ('区域-卡片行-1', '区域-卡片行-2', '区域-卡片行-3')
+#: 卡片所在的整片网格范围(画面档纯定位区):卡片排 3 行、张数和排法都会变,
+#: 整片现找(实机验证后修改 S2)
+AREA_CARD_GRID: str = '区域-卡片网格'
 
 #: 画面横坐标中心(1920 宽画面);门板中心与它的偏差用来判对准
 SCREEN_CENTER_X: int = 960
@@ -61,8 +62,13 @@ MIN_CARD_WIDTH: int = 120
 #: 选择站点卡页的卡面判据(RGB max 高于此值算亮行):白底版在这里不成立——
 #: 卡面中央的大图案把白列段拦腰切断,每段不到一张卡的宽度(真图核过)
 CARD_BRIGHT_MIN: int = 180
-#: 亮列判据的一列至少这么多亮行才算落在卡里(行横带高 178~192,卡面上的
-#: 图案、彩色边框、白底都算亮,只有深灰背景不算)
+#: 网格找卡的卡片行判据:一行内至少这么多亮列才算卡片行(一张卡宽约 190,
+#: 两张卡一行约 400,背景行接近 0)
+MIN_CARD_BRIGHT_COLS: int = 150
+#: 网格找卡的卡片行纵向门槛:排法变体时整行卡片可能上移、只露出下沿条
+#: (离线变体帧露出约 45 像素),条也要认成卡行
+MIN_CARD_HEIGHT: int = 30
+#: 亮列判据的一列至少这么多亮行才算落在卡里(选择下一站卡带高 130 的口径)
 MIN_CARD_BRIGHT_ROWS: int = 70
 
 #: 扫描转镜序列:一步 30 度、左右交替、由近及远(水平视场约 88 度,相邻两步
@@ -104,18 +110,22 @@ class DoorTarget:
 class StationCard:
     """现找出的一张站点卡,坐标为 1920×1080 画面坐标系。"""
 
-    def __init__(self, x1: int, x2: int, click_x: int, click_y: int):
-        self.x1: int = x1  # 卡片白底段左端横坐标
-        self.x2: int = x2  # 卡片白底段右端横坐标
-        self.click_x: int = click_x  # 点击横坐标(段中心)
-        self.click_y: int = click_y  # 点击纵坐标(卡带范围的中心)
+    def __init__(self, x1: int, y1: int, x2: int, y2: int,
+                 click_x: int, click_y: int):
+        self.x1: int = x1  # 卡片范围左端横坐标
+        self.y1: int = y1  # 卡片范围上沿纵坐标(自己那张卡的上沿)
+        self.x2: int = x2  # 卡片范围右端横坐标
+        self.y2: int = y2  # 卡片范围下沿纵坐标(自己那张卡的下沿)
+        self.click_x: int = click_x  # 点击横坐标(卡横向范围的中心)
+        self.click_y: int = click_y  # 点击纵坐标(卡纵向范围的中心)
 
     @property
     def center_x(self) -> int:
         return (self.x1 + self.x2) // 2
 
     def __repr__(self) -> str:
-        return f'StationCard[{self.x1},{self.x2}] 点击({self.click_x},{self.click_y})'
+        return (f'StationCard[{self.x1},{self.y1},{self.x2},{self.y2}]'
+                f' 点击({self.click_x},{self.click_y})')
 
 
 def _require_area_rect(ctx: SrContext, screen_name: str, area_name: str) -> tuple[int, int, int, int]:
@@ -239,72 +249,82 @@ def find_station_cards_in_band(band: MatLike, origin_x: int, origin_y: int) -> l
     col_white_rows = white.sum(axis=0)
     on = col_white_rows >= MIN_CARD_WHITE_ROWS
     cards: list[StationCard] = []
-    click_y = origin_y + band.shape[0] // 2
+    band_y1 = origin_y
+    band_y2 = origin_y + band.shape[0]
     start: int | None = None
     for i, is_on in enumerate(on):
         if is_on and start is None:
             start = i
         elif not is_on and start is not None:
             if i - start >= MIN_CARD_WIDTH:
-                cards.append(StationCard(start + origin_x, i + origin_x,
-                                         (start + i) // 2 + origin_x, click_y))
+                cards.append(StationCard(start + origin_x, band_y1, i + origin_x, band_y2,
+                                         (start + i) // 2 + origin_x,
+                                         (band_y1 + band_y2) // 2))
             start = None
     if start is not None and len(on) - start >= MIN_CARD_WIDTH:
-        cards.append(StationCard(start + origin_x, len(on) + origin_x,
-                                 (start + len(on)) // 2 + origin_x, click_y))
+        cards.append(StationCard(start + origin_x, band_y1, len(on) + origin_x, band_y2,
+                                 (start + len(on)) // 2 + origin_x,
+                                 (band_y1 + band_y2) // 2))
     return cards
 
 
-def find_cards_in_rows(ctx: SrContext, screen: MatLike) -> list[StationCard]:
-    """在「选择站点卡」页的三条卡片行横带里现找各张卡。
+def _long_segments(on_flags, min_len: int) -> list[tuple[int, int]]:
+    """布尔序列里连续为真且长度不小于 min_len 的段,[[起, 止), ...]。"""
+    segments: list[tuple[int, int]] = []
+    start: int | None = None
+    for i, is_on in enumerate(on_flags):
+        if is_on and start is None:
+            start = i
+        elif not is_on and start is not None:
+            if i - start >= min_len:
+                segments.append((start, i))
+            start = None
+    if start is not None and len(on_flags) - start >= min_len:
+        segments.append((start, len(on_flags)))
+    return segments
 
-    卡片排 3 行、张数会变,不按张数建卡位;编号按行从左到右、行间从上到下
-    接起来,1 起。每张卡的点击纵坐标取所在行横带的中心。
 
-    判据用亮列投影(见 find_cards_in_band):选择下一站的站点卡是纯白底,
-    这页的卡面中央有大图案,白底列投影不成立(真图核过)。
+def find_cards_in_grid(ctx: SrContext, screen: MatLike) -> list[StationCard]:
+    """在「选择站点卡」页的「区域-卡片网格」整片范围里现找各张卡。
+
+    卡片排 3 行、张数和排法都会变(见过排满三行 13 张、也见过只有两张排在
+    靠下的行),不按张数建卡位,整片现找:先按亮行数分出各个卡片行,再在每
+    个卡片行里按亮列数分出各张卡;每张卡的点击点取它自己外接框的中心
+    (实机验证后修改 S2)。编号按行从上到下、行内从左到右,1 起。
 
     :param ctx: 上下文(读画面档的区域位置框)
     :param screen: 当前截图,RGB 口径
     :return: 各张卡,按行拼接、行内从左往右排
     """
-    cards: list[StationCard] = []
-    for area_name in AREA_CARD_ROWS:
-        x1, y1, x2, y2 = _require_area_rect(ctx, CARD_SCREEN, area_name)
-        band = np.ascontiguousarray(screen[y1:y2, x1:x2])
-        cards.extend(find_cards_in_band(band, x1, y1))
-    return cards
+    x1, y1, x2, y2 = _require_area_rect(ctx, CARD_SCREEN, AREA_CARD_GRID)
+    band = np.ascontiguousarray(screen[y1:y2, x1:x2])
+    return find_cards_in_grid_band(band, x1, y1)
 
 
-def find_cards_in_band(band: MatLike, origin_x: int, origin_y: int) -> list[StationCard]:
-    """在卡片行横带截图里按亮列投影现找各张卡(纯函数,供离线测试复用)。
+def find_cards_in_grid_band(band: MatLike, origin_x: int, origin_y: int) -> list[StationCard]:
+    """在卡片网格截图里现找各张卡(纯函数,供离线测试复用),见 find_cards_in_grid。
 
-    做法:按列数「亮行」(RGB max 高于 CARD_BRIGHT_MIN 的行;卡面白底、
-    彩色边框、中央图案都算亮,只有深灰背景不算),亮行够多的列连成一段,
-    每段是一张卡。
+    判据:RGB max 高于 CARD_BRIGHT_MIN 算亮(卡面白底、彩色边框、中央图案
+    都亮,只有深灰背景不亮)。先按行的亮列数分卡片行,再在行内按列的亮行数
+    分卡;列的亮行门槛取所在卡片行高的一半(卡面上的列几乎整行亮,背景列
+    接近 0,卡只露出下沿条时同样成立)。
 
-    :param band: 卡片行横带截图,RGB 口径
-    :param origin_x: 横带左上角在画面里的横坐标
-    :param origin_y: 横带左上角在画面里的纵坐标
-    :return: 各张卡,从左往右排
+    :param band: 卡片网格截图,RGB 口径
+    :param origin_x: 网格左上角在画面里的横坐标
+    :param origin_y: 网格左上角在画面里的纵坐标
+    :return: 各张卡,按行拼接、行内从左往右排
     """
     bright = band.max(axis=2) > CARD_BRIGHT_MIN
-    col_bright_rows = bright.sum(axis=0)
-    on = col_bright_rows >= MIN_CARD_BRIGHT_ROWS
     cards: list[StationCard] = []
-    click_y = origin_y + band.shape[0] // 2
-    start: int | None = None
-    for i, is_on in enumerate(on):
-        if is_on and start is None:
-            start = i
-        elif not is_on and start is not None:
-            if i - start >= MIN_CARD_WIDTH:
-                cards.append(StationCard(start + origin_x, i + origin_x,
-                                         (start + i) // 2 + origin_x, click_y))
-            start = None
-    if start is not None and len(on) - start >= MIN_CARD_WIDTH:
-        cards.append(StationCard(start + origin_x, len(on) + origin_x,
-                                 (start + len(on)) // 2 + origin_x, click_y))
+    for row_y1, row_y2 in _long_segments(
+            bright.sum(axis=1) >= MIN_CARD_BRIGHT_COLS, MIN_CARD_HEIGHT):
+        seg_h = row_y2 - row_y1
+        for col_x1, col_x2 in _long_segments(
+                bright[row_y1:row_y2].sum(axis=0) >= seg_h // 2, MIN_CARD_WIDTH):
+            cards.append(StationCard(col_x1 + origin_x, row_y1 + origin_y,
+                                     col_x2 + origin_x, row_y2 + origin_y,
+                                     (col_x1 + col_x2) // 2 + origin_x,
+                                     (row_y1 + row_y2) // 2 + origin_y))
     return cards
 
 

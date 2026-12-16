@@ -5,6 +5,7 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils import str_utils
+from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.entry.div_uni_choose_miracle import (
     DivUniChooseMiracle,
 )
@@ -15,7 +16,7 @@ from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     CARD_SCREEN,
     EXPLORE_SCREEN,
-    find_cards_in_rows,
+    find_cards_in_grid,
     read_area_text,
 )
 from sr_od.context.sr_context import SrContext
@@ -27,7 +28,9 @@ class DivUniEnterDoor(SrOperation):
     """站在随意门正前方时按交互键「随意门」,把游戏接着弹出来的面具升级
     弹窗、愿力满盈选奇迹、信标已部署等说明弹窗逐个处理掉,停在「选择下一站」页。
     起点:差分宇宙-探索,且右下角已有「F 随意门」提示(先调 DivUniApproachDoor
-    走到门前);终点:差分宇宙-选择下一站。
+    走到门前);终点:差分宇宙-选择下一站。在不在门前两条任一即算(实机
+    验证后修改 S3):键帽模板命中,或「文本-交互对象」读出「随意门」
+    (键帽后面是深色景物时模板认不出)。
     副作用:不可逆——按了随意门就是离开这一站了;面具升级时愿力清零;
     奇迹选定就吃了。「重随」不点(会换卡并消耗次数)。
     耗时约 20 秒,经 MCP 跑要用不等待结果的方式发起(block=false)。
@@ -92,19 +95,21 @@ class DivUniEnterDoor(SrOperation):
     @operation_node(name='起点判定', is_start_node=True, node_max_retry_times=START_MAX_RETRY)
     def check_start(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 判三样:在对局探索、有交互键提示、提示是「随意门」
+        # 判三样:在对局探索、交互提示是「随意门」。提示判定两条任一(实机
+        # 验证后修改 S3):键帽模板命中;或「文本-交互对象」带检测识别读出
+        # 「随意门」——键帽后面是深色景物时模板认不出,文字十几次全对
         if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
             # 连对局探索都认不出:标志线上有过连续几帧漏认,用重试预算再看
             return self.round_retry(
                 status='起点不对或画面未认出,应在差分宇宙-探索画面,再看一轮', wait=1)
-        if not self.round_by_find_area(screen, EXPLORE_SCREEN, '提示-交互键').is_success:
-            return self.round_fail(
-                status='不在随意门前,先调 DivUniApproachDoor 走到门前')
         text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, '文本-交互对象')
-        if not str_utils.find_by_lcs(text, '随意门', percent=0.7):
+        if str_utils.find_by_lcs(text, '随意门', percent=0.7):
+            return self.round_success()
+        if self.round_by_find_area(screen, EXPLORE_SCREEN, '提示-交互键').is_success:
             return self.round_fail(
                 status=f'交互提示不是随意门(读到「{text}」),先调 DivUniApproachDoor')
-        return self.round_success()
+        return self.round_fail(
+            status='不在随意门前,先调 DivUniApproachDoor 走到门前')
 
     @node_from(from_name='起点判定')
     @node_from(from_name='判断去向', status=STATUS_REPRESS)
@@ -180,14 +185,16 @@ class DivUniEnterDoor(SrOperation):
     @operation_node(name='选站点卡')
     def choose_card(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 卡片排 3 行、张数会变,三条行横带里现找,按行从左到右、行间从上到下
-        # 接起来编号(实机验证后修改 R3)
-        cards = find_cards_in_rows(self.ctx, screen)
+        # 卡片的排法会变(整片网格里现找,行内从左到右、行间从上到下编号;
+        # 实机验证后修改 S2)
+        cards = find_cards_in_grid(self.ctx, screen)
+        log.info('%s 站点卡现找 %d 张:%s', self.display_name, len(cards),
+                 ' '.join(repr(card) for card in cards))
         if len(cards) < self.card_slot:
             return self.round_fail(
                 status=f'站点卡只找到 {len(cards)} 张,没有第 {self.card_slot} 张')
         card = cards[self.card_slot - 1]
-        # 卡的点击位置是现找的,不在画面档里;点卡中心
+        # 卡的点击位置是现找的,不在画面档里;点这张卡自己的中心
         self.ctx.controller.click(Point(card.click_x, card.click_y))
         # 点「确定」;落点(信标已部署/说明弹窗/选择下一站)交给判断去向接着认
         result = self.round_by_find_and_click_area(

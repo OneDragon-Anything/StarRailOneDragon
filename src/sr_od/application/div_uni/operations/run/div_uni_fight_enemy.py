@@ -40,6 +40,9 @@ class DivUniFightEnemy(SrOperation):
     :param bless_slot: 战后每一页「选择祝福」选左起第几张卡,1~3,原样交给
         DivUniClaimBless;其它值构造时抛 ValueError。初版不挑祝福,固定按
         位置选,选哪张是以后的策略。
+    :param curio_slot: 祝福领完弹出「选择奇物」页时选左起第几张,1~3,原样
+        交给 DivUniClaimBless 再交给 DivUniChooseCurio;其它值构造时抛
+        ValueError。没弹这一页时用不到。
     """
 
     STATUS_IN_BATTLE: ClassVar[str] = '已进入战斗'
@@ -75,15 +78,19 @@ class DivUniFightEnemy(SrOperation):
     #: 等打完每轮的等待(秒)
     WAIT_ROUND_WAIT: ClassVar[float] = 2
 
-    def __init__(self, ctx: SrContext, bless_slot: int = 1):
+    def __init__(self, ctx: SrContext, bless_slot: int = 1, curio_slot: int = 1):
         """
         :param ctx: 上下文
         :param bless_slot: 每页选左起第几张祝福卡,1~3
+        :param curio_slot: 选择奇物页选左起第几张,1~3
         """
         if bless_slot not in (1, 2, 3):
             raise ValueError(f'bless_slot 只支持 1~3,收到 {bless_slot}')
+        if curio_slot not in (1, 2, 3):
+            raise ValueError(f'curio_slot 只支持 1~3,收到 {curio_slot}')
         SrOperation.__init__(self, ctx, op_name='差分宇宙 找敌人打一场战斗')
         self.bless_slot: int = bless_slot  # 战后祝福选左起第几张卡(1 起)
+        self.curio_slot: int = curio_slot  # 选择奇物页选左起第几张(1 起)
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点
         # 函数);「收尾判定」决定再打一场时清零,见 _reset_fight_counters
         self._left_rounds: int = 0  # 连续认不出对局探索楼层类型的轮数
@@ -194,7 +201,8 @@ class DivUniFightEnemy(SrOperation):
             return result
         if self.round_by_find_area(
                 screen, '差分宇宙-选择祝福', '标题-选择祝福').is_success:
-            sub_op = DivUniClaimBless(self.ctx, slot=self.bless_slot)
+            sub_op = DivUniClaimBless(
+                self.ctx, slot=self.bless_slot, curio_slot=self.curio_slot)
             op_result = sub_op.execute()
             if op_result.success:
                 return self.round_success(status=DivUniFightEnemy.STATUS_BLESS_DONE)

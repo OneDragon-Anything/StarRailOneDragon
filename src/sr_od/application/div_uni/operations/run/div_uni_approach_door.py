@@ -23,6 +23,8 @@ class DivUniApproachDoor(SrOperation):
     消耗:零——只是走过去,不进门,人物位置变了。
     找门靠门板的粉色(颜色函数,离线一局一张地图的结论):别的地图、别的
     光照下颜色可能不对,失败时看状态与存图,把截图交给建档的人调颜色范围。
+    在不在门前两条任一即算(实机验证后修改 S3):键帽模板命中,或「文本-
+    交互对象」读出「随意门」(键帽后面是深色景物时模板认不出)。
     门是敌人清完才醒的:贴上门前没出提示多半是敌人没打完,先调
     DivUniFightEnemy。
     """
@@ -100,13 +102,18 @@ class DivUniApproachDoor(SrOperation):
             return self.round_wait(status='画面离开对局探索,再确认一轮', wait=0.5)
         self._miss_rounds = 0
 
-        if self.round_by_find_area(screen, EXPLORE_SCREEN, '提示-交互键').is_success:
-            return self._handle_interact_hint(screen)
+        # 在不在门前两条任一(实机验证后修改 S3):键帽模板命中;或「文本-
+        # 交互对象」读出「随意门」——键帽后面是深色景物时模板认不出。
+        # 文字每轮只读一次,两个分支共用
+        hint_found = self.round_by_find_area(
+            screen, EXPLORE_SCREEN, '提示-交互键').is_success
+        text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, '文本-交互对象')
+        if hint_found or str_utils.find_by_lcs(text, '随意门', percent=0.7):
+            return self._handle_interact_hint(screen, text)
         return self._walk_towards_door(screen)
 
-    def _handle_interact_hint(self, screen) -> OperationRoundResult:
-        """右下角有交互键提示:提示是随意门就到了,是别的交互点就横移让开。"""
-        text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, '文本-交互对象')
+    def _handle_interact_hint(self, screen, text: str) -> OperationRoundResult:
+        """有交互提示(键帽或文字认出):是随意门就到了,别的交互点横移让开。"""
         if str_utils.find_by_lcs(text, '随意门', percent=0.7):
             self._forward_steps = 0
             log.info('%s 出现随意门交互提示,到位', self.display_name)
