@@ -32,7 +32,6 @@ from sr_od.sr_map.operations.transport_to_recover import TransportToRecover
 
 # 本迭代新加节点的状态字,返回和边共用一份写法
 _STATUS_SWITCH_ADJUSTED: str = '已调好'
-_STATUS_SWITCH_SKIPPED: str = '不用调'
 _STATUS_SWEEP_GO: str = '走券'
 _STATUS_SWEEP_SKIP: str = '不走券'
 _STATUS_SWEEP_DONE: str = '刷完了'
@@ -108,10 +107,6 @@ class UseTrailblazePower(SrOperation):
     @operation_node(name='调快捷补充开关')
     def _adjust_quick_restore_switch(self) -> OperationRoundResult:
         """进副本面板先把游戏的「快捷补充开拓力」开关按配置调好,调不成本轮不打。"""
-        if self.mission.cate.cn == '培养目标' and self.quick_restore:
-            # 培养目标面板上有没有这个开关没核实过:要调成开时跳过(游戏开关本来就默认开着,
-            # 自动扣后备和燃料正是配置要的);要调成关时照样调,不关游戏会自动扣
-            return self.round_success(status=_STATUS_SWITCH_SKIPPED)
         op = SetQuickRestoreSwitch(self.ctx, turn_on=self.quick_restore)
         op_result = op.execute()
         if op_result.success:
@@ -119,7 +114,6 @@ class UseTrailblazePower(SrOperation):
         return self.round_fail(f'游戏开关调不成：{op_result.status}')
 
     @node_from(from_name='调快捷补充开关', status=_STATUS_SWITCH_ADJUSTED)
-    @node_from(from_name='调快捷补充开关', status=_STATUS_SWITCH_SKIPPED)
     @operation_node(name='判断走不走券')
     def _decide_use_fast_ticket(self) -> OperationRoundResult:
         """面板上有没有快速刷取按钮交给券刷单元的入口判定,这里只按配置和计划分流。"""
