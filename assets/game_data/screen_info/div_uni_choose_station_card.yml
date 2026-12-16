@@ -47,27 +47,6 @@ area_list:
   - 245
   text: 抽牌区
   lcs_percent: 0.5
-- area_name: 区域-卡片行-1
-  area_type: none
-  pc_rect:
-  - 40
-  - 250
-  - 1340
-  - 442
-- area_name: 区域-卡片行-2
-  area_type: none
-  pc_rect:
-  - 40
-  - 452
-  - 1340
-  - 630
-- area_name: 区域-卡片行-3
-  area_type: none
-  pc_rect:
-  - 40
-  - 644
-  - 1340
-  - 822
 - area_name: 文本-弃牌区
   area_type: text
   pc_rect:
@@ -89,3 +68,10 @@ area_list:
   goto_list:
   - 差分宇宙-信标已部署
   - 差分宇宙-选择下一站
+- area_name: 区域-卡片网格
+  area_type: none
+  pc_rect:
+  - 40
+  - 250
+  - 1340
+  - 830

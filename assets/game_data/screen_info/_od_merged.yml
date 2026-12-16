@@ -19485,7 +19485,7 @@
     - 650
     template_sub_dir: div_uni
     template_id: interact_f_key
-    template_match_threshold: 0.7
+    template_match_threshold: 0.8
   - area_name: 文本-交互对象
     area_type: none
     pc_rect:
@@ -21823,27 +21823,6 @@
     - 245
     text: 抽牌区
     lcs_percent: 0.5
-  - area_name: 区域-卡片行-1
-    area_type: none
-    pc_rect:
-    - 40
-    - 250
-    - 1340
-    - 442
-  - area_name: 区域-卡片行-2
-    area_type: none
-    pc_rect:
-    - 40
-    - 452
-    - 1340
-    - 630
-  - area_name: 区域-卡片行-3
-    area_type: none
-    pc_rect:
-    - 40
-    - 644
-    - 1340
-    - 822
   - area_name: 文本-弃牌区
     area_type: text
     pc_rect:
@@ -21865,3 +21844,91 @@
     goto_list:
     - 差分宇宙-信标已部署
     - 差分宇宙-选择下一站
+  - area_name: 区域-卡片网格
+    area_type: none
+    pc_rect:
+    - 40
+    - 250
+    - 1340
+    - 830
+- screen_id: div_uni_choose_curio
+  screen_name: 差分宇宙-选择奇物
+  pc_alt: false
+  area_list:
+  - area_name: 标题-选择奇物
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 95
+    - 62
+    - 215
+    - 98
+    text: 选择奇物
+    lcs_percent: 0.8
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 95
+    - 30
+    - 195
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 文本-请选择奇物
+    area_type: text
+    pc_rect:
+    - 880
+    - 124
+    - 1040
+    - 168
+    text: 请选择奇物
+    lcs_percent: 0.6
+  - area_name: 奇物卡-1
+    area_type: none
+    pc_rect:
+    - 282
+    - 245
+    - 682
+    - 845
+  - area_name: 奇物卡-2
+    area_type: none
+    pc_rect:
+    - 760
+    - 245
+    - 1160
+    - 845
+  - area_name: 奇物卡-3
+    area_type: none
+    pc_rect:
+    - 1238
+    - 245
+    - 1638
+    - 845
+  - area_name: 按钮-确认
+    area_type: text
+    pc_rect:
+    - 1655
+    - 945
+    - 1760
+    - 1000
+    text: 确认
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 按钮-确认-可点
+    area_type: text
+    pc_rect:
+    - 1655
+    - 945
+    - 1760
+    - 1000
+    text: 确认
+    lcs_percent: 0.6
+    color_range:
+    - - 200
+      - 200
+      - 200
+    - - 255
+      - 255
+      - 255
