@@ -97,7 +97,7 @@ def make_open_game(backend: SrBackendContext) -> Callable:
         """打开游戏(可选自动登录)。长耗时,需交互式桌面。操作类(会启动游戏进程,可能登录)。
         以当前激活实例运行;换账号用 switch_instance。
 
-        单跑道:已有运行时受理被拒(RunStartRefusedError,可先 stop_run 再重试)。
+        单跑道的注意点,见 get_run_status 的说明。
 
         Returns:
             block 为 false 时。这时立刻返回,只表示运行已被受理、交给后台执行。成没成要用 get_run_status 查:
@@ -105,7 +105,7 @@ def make_open_game(backend: SrBackendContext) -> Callable:
                 started_at: 运行被受理的时刻,本机本地时间,不带时区标记。可以拿它在运行日志里定位本次运行的起点。日志每行开头的时间也是本机本地时间,但只有时、分、秒,不带日期。所以不能拿 started_at 这一整串去搜日志,只用它时、分、秒的那一段,去找从这个时刻起出现的日志行。
             block 为 true 时。这时等运行结束才返回:
                 success: 这次打开游戏是否成功。运行中途被停止时也是 false,这时看 status。
-                status: 结果文字。成功时的文字随 enter 变,见下面一段。失败时以「打开游戏失败: 」开头,冒号后面是失败原因;「已停止」这类固定文字和 None 的含义,见服务器说明「运行类工具」一节。
+                status: 结果文字。成功时的文字随 enter 变,见下面一段。失败时以「打开游戏失败: 」开头,冒号后面是失败原因;「已停止」这类固定文字和 None 的含义,见 get_run_status 的说明。
                 data: 本工具不返回数据,总是 null。
             block 为 true 时,status 在成功时的文字随 enter 变:
                 enter 为 true:显示「成功打开并进入星穹铁道游戏」。表示已经登录,画面到了大世界。
@@ -140,6 +140,10 @@ def make_get_run_status(backend: SrBackendContext) -> Callable[..., RunStatusOut
         """查询当前或最近一次运行的状态。观察类(只读,不改任何状态;有运行在跑时,默认另截一张游戏画面识别当前画面,截图不保存,不动鼠标键盘)。停止运行用 stop_run。
         只查得到经本服务的 MCP 工具或 HTTP 接口启动的运行;软件界面上启动的这里看不到。
 
+        启动运行的工具共用的两件事写在这里,它们的说明都指过来:
+        block 参数:传 false 立刻返回,只表示运行已被受理,成没成要用本工具查;传 true 等运行结束才返回,等多久没有上限,客户端可能先超时、拿不到这次返回,而运行照常跑完。可能跑很久的运行,用 false 发起、再用本工具等它结束。
+        单跑道:本服务同一时刻只跑一个运行。启动时本服务已有运行在跑、或游戏窗口被别的程序占着,启动会被拒,拒绝文字写明是哪种;前者可先 stop_run 停掉再重试,后者 stop_run 停不了对方,等它结束再重试。
+
         Returns:
             state: 运行状态,五种:idle=启动以来还没经它启动过运行;running=有运行没结束(stop_run 后到真正退出前也是 running,停止还没完成);success、failed、stopped=已结束:成功、失败、中途被停止。结果留到下次运行被启动才被取代。
             其余字段说的是一次运行:running=正在跑的这次,结束=刚结束的那次;idle 时都是 null。
@@ -153,7 +157,17 @@ def make_get_run_status(backend: SrBackendContext) -> Callable[..., RunStatusOut
                 retry_count: current_node 这步到现在重试了几次,换下一步归零;连续几次查询一直变大=这步一直没成功、在反复重试。current_op 为 null 时也是 null。
                 current_screen: 查询这刻的游戏画面名(已建档画面),只有 running 且 include_screen=true 才识别;也可能 null:窗口没就绪、截图失败、正在切换画面、画面没建档——运行中 null 是正常现象,不是出问题。
             只有运行已结束时才有内容,running 和 idle 时都是 null:
-                last_status: 运行结束时给出的结果文字:成功时是结束说明,失败时是失败原因;没给出文字就是 null。固定写好的失败文字(「异常」「执行超时」「初始化失败」等)和「已停止」的来源含义,见服务器说明「运行类工具」一节;其余文字多数是运行自己给的,照意思处理,拿不准查运行日志(.log/mcp_server.log)。
+                last_status: 运行结束时给出的结果文字:成功时是结束说明,失败时是失败原因;没给出文字就是 null。其余文字多数是运行自己给的,照意思处理,拿不准查运行日志(.log/mcp_server.log)。固定写好的几种如下;启动运行的工具在 block 为 true 时,返回的 status 里也会出现同样的文字。
+                    「异常」=某个节点里的代码出错,重试用完仍错,细节查运行日志。
+                    「执行异常: 」开头=节点以外的代码抛了异常(如开始运行前的准备步骤、结束后的收尾步骤),冒号后是异常文字。
+                    「执行超时」=总时长或某个节点停留超上限。
+                    「初始化失败」=正式开始前的初始化就失败,一步没跑。
+                    「start_running 失败(原因)」=开始前被拦下,运行没有启动。
+                    「应用未启动: 」=应用没能启动,冒号后是原因。
+                    「应用运行失败: 」=应用没能启动或创建应用时出错,细节查日志。
+                    原因写「游戏窗口被他进程占用」的,等那个程序结束再重试,括号里是占用者的说明。
+                    没给出失败原因(文字是 None)=去查运行日志。
+                    「已停止」开头、方括号里是停止来源=运行是中途被停止的。来源:mcp:stop_run=经 stop_run 或 HTTP 停的,hook=运行自带的自动停机检查停的,gui=软件界面上停的,guard=停止信号发出后运行还没自己退出、下一次操作游戏时会被拦下(具体来源查日志里带「已停止[guard:来源]」的那一行),unknown=没记录来源。
                 failed_node: 只有 failed 时有内容(success、stopped 为 null):operation 运行时是失败停在哪一步;取不到步骤名(比如一步没跑就失败)和应用运行时,放的是和 last_status 相同的文字,当失败原因读。
         """
         st = RunStatusOut.from_backend(backend.query_status())

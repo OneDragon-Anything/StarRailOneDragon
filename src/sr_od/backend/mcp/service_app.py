@@ -38,7 +38,7 @@ def make_run_one_dragon(backend: SrBackendContext) -> Callable:
 
         一条龙跑哪些账号实例,由一条龙自己的「运行实例」设置决定:「全部实例」(默认)跑的是所有选了「一条龙中运行」的账号实例,一个都没选时只跑当前激活实例;「仅运行当前」只跑当前激活实例。跑的顺序从当前激活实例开始,它不在要跑的名单里时从名单第一个开始、它自己这次不跑;跑完一个换下一个,全部跑一圈才结束。「运行实例」和每个账号实例的「一条龙中运行」都在软件界面里改;switch_instance 换的是当前激活实例,「全部实例」时决定从哪个实例开始,「仅运行当前」时决定跑哪个实例。这次实际跑了哪些账号实例,返回里看不出来。
 
-        跑全套已启用应用用本工具;单个应用用 run_standalone_app;单个 operation 用 run_operation。单跑道和 block 两种方式的注意点,见服务器说明「运行类工具」一节。
+        跑全套已启用应用用本工具;单个应用用 run_standalone_app;单个 operation 用 run_operation。单跑道和 block 两种方式的注意点,见 get_run_status 的说明。
 
         Returns:
             block 为 false 时。立刻返回,只表示运行已被受理,成没成要用 get_run_status 查:
@@ -46,7 +46,7 @@ def make_run_one_dragon(backend: SrBackendContext) -> Callable:
                 started_at: 运行被受理的时刻,本机本地时间,不带时区。拿它在运行日志里定位本次运行的起点时,只用时分秒那一段去搜:日志每行开头也只有时分秒,不带日期。
             block 为 true 时。等一条龙结束才返回:
                 success: 这次一条龙是否成功结束。为 true 只表示流程走完了,不代表里面每个启用的应用都跑成了:某个应用没跑成时,一条龙记下它接着跑后面的应用,最后照样按成功结束,哪个没跑成要去运行日志(.log/mcp_server.log)里看;get_run_status 查到的 state 为 success 是同一个意思。中途被停止时也是 false,看 status。
-                status: 成功时是「一条龙运行成功」。失败时以「一条龙运行失败: 」开头,冒号后面是失败原因;固定写好的几种失败文字见服务器说明「运行类工具」一节(「异常」不算单个应用没跑成,那种见 success 一行)。还有一种「一条龙运行结束,但未返回结果」,不以失败开头,但 success 同样是 false。
+                status: 成功时是「一条龙运行成功」。失败时以「一条龙运行失败: 」开头,冒号后面是失败原因;固定写好的几种失败文字见 get_run_status 的说明(「异常」不算单个应用没跑成,那种见 success 一行)。还有一种「一条龙运行结束,但未返回结果」,不以失败开头,但 success 同样是 false。
                 data: 本工具不返回数据,总是 null。
         """
         ok, future = backend.run_one_dragon('mcp')
@@ -77,7 +77,7 @@ def make_run_standalone_app(backend: SrBackendContext) -> Callable:
 
         单个应用用本工具;全套用 run_one_dragon;单个 operation 用 run_operation。
         list_applications 列的是一条龙入口(「一条龙」这个应用)和会进一条龙列表的应用,每个都带应用 ID;不进一条龙列表、只能单独运行的应用不在清单里,但同样能用本工具运行。这类应用的应用 ID:介绍它的 skill 里写了的,照着传;哪里都没写的,向用户要。
-        单跑道和 block 两种方式的注意点,见服务器说明「运行类工具」一节。
+        单跑道和 block 两种方式的注意点,见 get_run_status 的说明。
 
         Returns:
             block 为 false 时。立刻返回,只表示运行已被受理,成没成要用 get_run_status 查:
@@ -85,7 +85,7 @@ def make_run_standalone_app(backend: SrBackendContext) -> Callable:
                 started_at: 运行被受理的时刻,本机本地时间,不带时区。拿它在运行日志里定位本次运行的起点时,只用时分秒那一段去搜:日志每行开头也只有时分秒,不带日期。
             block 为 true 时。等独立应用结束才返回:
                 success: 这次独立应用是否成功结束。为 true 只表示应用自己的流程走完了,它在游戏里具体做成了什么,返回里看不出来。中途被停止时也是 false,看 status。
-                status: 成功时是「独立应用运行成功」。失败时以「独立应用运行失败: 」开头,冒号后面是失败原因;固定写好的几种失败文字见服务器说明「运行类工具」一节,传入的 app_id 找不到对应的应用时,失败文字是「应用运行失败: NOT_STARTED」这种。还有一种「独立应用运行结束,但未返回结果」,不以失败开头,但 success 同样是 false。
+                status: 成功时是「独立应用运行成功」。失败时以「独立应用运行失败: 」开头,冒号后面是失败原因;固定写好的几种失败文字见 get_run_status 的说明,传入的 app_id 找不到对应的应用时,失败文字是「应用运行失败: NOT_STARTED」这种。还有一种「独立应用运行结束,但未返回结果」,不以失败开头,但 success 同样是 false。
                 data: 本工具不返回数据,总是 null。
         """
         ok, future = backend.run_standalone_app('mcp', app_id=app_id)
@@ -270,7 +270,7 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
     ) -> RunStartOut | RunFinishOut:
         """按 op_id 运行一个 operation,运行它要用的参数由 args 传入。操作类(会控制游戏,具体做什么由运行的那个 operation 决定)。以当前激活实例运行;换账号用 switch_instance。
 
-        单个 operation 用本工具;全套用 run_one_dragon;单个应用用 run_standalone_app。短名命中多个同名类时拒绝并列出候选;复杂参数先用 describe_operation 看参数与传法。读游戏画面用 analyze_screen,别为拿数据造读数 op——op 占单跑道,不是读数接口。单跑道和 block 两种方式的注意点,见服务器说明「运行类工具」一节。
+        单个 operation 用本工具;全套用 run_one_dragon;单个应用用 run_standalone_app。短名命中多个同名类时拒绝并列出候选;复杂参数先用 describe_operation 看参数与传法。读游戏画面用 analyze_screen,别为拿数据造读数 op——op 占单跑道,不是读数接口。单跑道和 block 两种方式的注意点,见 get_run_status 的说明。
 
         Returns:
             block 为 false 时。立刻返回,只表示运行已被受理,成没成要用 get_run_status 查:
@@ -278,7 +278,7 @@ def make_run_operation(backend: SrBackendContext) -> Callable:
                 started_at: 运行被受理的时刻,本机本地时间,不带时区;拿它在运行日志里定位起点时,只用时分秒那一段去搜(日志行开头也只有时分秒,不带日期)。
             block 为 true 时。等这个 operation 结束才返回。除了客户端超时拿不到返回(运行照常跑完),还有一种同类情况:结果数据里有转不成 JSON 的东西时,这次调用以报错收场(报错文字里有 Unable to serialize unknown type)——但 operation 已经跑完,别当成没跑成去重跑,重跑会把游戏里的动作再做一遍;以后跑这种 operation 用 block=false 发起就不报错:
                 success: 这次 operation 是否按自己的流程正常结束(get_run_status 的 state 为 success 是同一个意思);中途被停止时也是 false,看 status。
-                status: 成功时是「operation 运行成功」,此时 operation 自己返回的状态文字不在这次返回里,要用 get_run_status 的 last_status 才看得到。失败时以「operation 运行失败: 」开头,冒号后面是失败原因,固定写好的几种见服务器说明「运行类工具」一节;其中「start_running 失败(…)」括号里写「有其它运行」时,别按「等别的运行结束」处理:本服务同一时刻只跑一个运行,正常走不到这一句,直接查运行日志。失败停在哪一步用 get_run_status 的 failed_node 查。还有一种「operation 运行结束,但未返回结果」,不以失败开头,但 success 同样是 false。
+                status: 成功时是「operation 运行成功」,此时 operation 自己返回的状态文字不在这次返回里,要用 get_run_status 的 last_status 才看得到。失败时以「operation 运行失败: 」开头,冒号后面是失败原因,固定写好的几种见 get_run_status 的说明;其中「start_running 失败(…)」括号里写「有其它运行」时,别按「等别的运行结束」处理:本服务同一时刻只跑一个运行,正常走不到这一句,直接查运行日志。失败停在哪一步用 get_run_status 的 failed_node 查。还有一种「operation 运行结束,但未返回结果」,不以失败开头,但 success 同样是 false。
                 data: 这个 operation 结束时自己给出的结果数据,各个键是什么意思看这个 operation 自己的说明(describe_operation 返回的 docstring)。null 只是没有数据,不表示运行出了问题,成功和失败时都可能有值。货币战争里执行一步动作的 operation 是例外,结果固定四个键:
                     predicted_next_screen: 按货币战争对局模型推算的、动作做完画面稳定后游戏会停在的画面,值是画面建档里的画面名;不是画面实读,实际停在哪个画面以下一次 analyze_screen 为准。开件动作(武装箱、星徽秘典)给的是弹窗收起后的底层画面,会弹什么看 pending_overlays;结算确认、免战跳过给的是按下一个节点类型推算的画面,新节点先弹的投资策略三选一不在里面;空字符串=这一局已结束,后面没有画面了。
                     trigger: 这次动作在货币战争对局模型里对应的名字;空字符串=模型里没有对应。
