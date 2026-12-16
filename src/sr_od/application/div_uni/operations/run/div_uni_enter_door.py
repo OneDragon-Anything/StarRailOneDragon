@@ -27,10 +27,12 @@ from sr_od.operations.sr_operation import SrOperation
 class DivUniEnterDoor(SrOperation):
     """站在随意门正前方时按交互键「随意门」,把游戏接着弹出来的面具升级
     弹窗、愿力满盈选奇迹、信标已部署等说明弹窗逐个处理掉,停在「选择下一站」页。
-    起点:差分宇宙-探索,且右下角已有「F 随意门」提示(先调 DivUniApproachDoor
-    走到门前);终点:差分宇宙-选择下一站。在不在门前两条任一即算(实机
-    验证后修改 S3):键帽模板命中,或「文本-交互对象」读出「随意门」
-    (键帽后面是深色景物时模板认不出)。
+    起点:差分宇宙-探索,且「文本-交互对象」读到「随意门」才算在门前
+    (先调 DivUniApproachDoor 走到门前);终点:差分宇宙-选择下一站。
+    键帽在、文字读到别的 → 门没醒或站错了(如实机见过的「事件」——事件站
+    的门在事件做完以前提示是「事件」),失败零动作(实机验证后修改 S6);
+    键帽在、文字没读到(键帽后面是深色景物时文字偶发认不出)→ 用节点重试
+    预算再看几轮,用完失败。
     副作用:不可逆——按了随意门就是离开这一站了;面具升级时愿力清零;
     奇迹选定就吃了。「重随」不点(会换卡并消耗次数)。
     耗时约 20 秒,经 MCP 跑要用不等待结果的方式发起(block=false)。
@@ -95,9 +97,9 @@ class DivUniEnterDoor(SrOperation):
     @operation_node(name='起点判定', is_start_node=True, node_max_retry_times=START_MAX_RETRY)
     def check_start(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 判三样:在对局探索、交互提示是「随意门」。提示判定两条任一(实机
-        # 验证后修改 S3):键帽模板命中;或「文本-交互对象」带检测识别读出
-        # 「随意门」——键帽后面是深色景物时模板认不出,文字十几次全对
+        # 判两样:在对局探索、「文本-交互对象」读到「随意门」。必须读到文字
+        # 才算在门前(实机验证后修改 S6):事件站的门在事件做完以前提示是
+        # 「事件」,只认键帽会在门前把 F 按到事件上
         if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
             # 连对局探索都认不出:标志线上有过连续几帧漏认,用重试预算再看
             return self.round_retry(
@@ -106,8 +108,12 @@ class DivUniEnterDoor(SrOperation):
         if str_utils.find_by_lcs(text, '随意门', percent=0.7):
             return self.round_success()
         if self.round_by_find_area(screen, EXPLORE_SCREEN, '提示-交互键').is_success:
-            return self.round_fail(
-                status=f'交互提示不是随意门(读到「{text}」),先调 DivUniApproachDoor')
+            if text != '':
+                return self.round_fail(
+                    status=f'门前的提示是「{text}」,不是随意门')
+            # 键帽在但文字没读到(识别偶发):用节点重试预算再看几轮
+            return self.round_retry(
+                status='键帽在但随意门文字未读到,再看一轮', wait=1)
         return self.round_fail(
             status='不在随意门前,先调 DivUniApproachDoor 走到门前')
 

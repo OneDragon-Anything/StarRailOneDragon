@@ -169,9 +169,9 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
 
     做法(离线核对口径):按 HSV 取粉色像素 → 形态学连块去碎点 → 面积门槛
     过滤 → 横向范围重叠的块并成一块;两块都竖高、上下范围重叠、中间空隙小
-    的也并(近景门板被窗框竖切两半,实机验证后修改 R2)→ 合并后面积最大且
-    不小于 MIN_DOOR_AREA 的那块就是门板。形状(竖长/扁)不作判据:
-    离线样本里面积门槛已分开门与霓虹招牌,实机遇到再补。
+    的也并(近景门板被窗框竖切两半,实机验证后修改 R2)→ 合并后面积最大、
+    不小于 MIN_DOOR_AREA 且竖长(高不小于宽)的那块就是门板;横扁的大粉块
+    是高处的广告牌之类(实机验证后修改 S6),不认。
 
     :param region: 区域截图,RGB 口径
     :param origin_x: 区域左上角在画面里的横坐标(输出坐标换回画面坐标系)
@@ -217,7 +217,26 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
     best = max(blobs, key=lambda blob: blob[4])
     if best[4] < MIN_DOOR_AREA:
         return None
+    if best[3] - best[1] < best[2] - best[0]:
+        # 门板竖长(远 86×188、贴门 465×705);横扁的大粉块是高处的广告牌
+        # 之类(实机 240×94 把人物带反了方向),不认(实机验证后修改 S6)
+        return None
     return DoorTarget(best[0], best[1], best[2], best[3])
+
+
+def is_door_bottom_shrinking(
+        bottoms: list[int], min_shrink_px: int = 20, consecutive_steps: int = 2) -> bool:
+    """往前走时门板下沿是否在连续上缩——对准的是高处的东西,不是地上的门。
+
+    :param bottoms: 依次观测到的门板框下沿纵坐标,每往前走一步记一次
+    :param min_shrink_px: 每次比上一次至少小多少像素算上缩
+    :param consecutive_steps: 连续多少次都上缩才算
+    :return: 是返回 True
+    """
+    if len(bottoms) < consecutive_steps + 1:
+        return False
+    return all(bottoms[-i] < bottoms[-i - 1] - min_shrink_px
+               for i in range(1, consecutive_steps + 1))
 
 
 def find_station_cards(ctx: SrContext, screen: MatLike) -> list[StationCard]:
