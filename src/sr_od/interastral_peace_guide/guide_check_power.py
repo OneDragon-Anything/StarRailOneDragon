@@ -1,14 +1,16 @@
 
 from dataclasses import dataclass
 
+import cv2
 from cv2.typing import MatLike
 
+from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.base.screen.screen_area import ScreenArea
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum, find_area
-from one_dragon.utils import str_utils
+from one_dragon.utils import cv2_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 from sr_od.context.sr_context import SrContext
@@ -25,6 +27,10 @@ DIALOG_WAIT_ROUNDS: int = 4
 CARD_ICON_DEDUP_X: int = 60
 #: 卡的图标中心到它正下方数字中心的最远横向距离；相邻两卡图标中心相距约 122–135 像素（实机）
 CARD_NUMBER_MAX_OFFSET_X: int = 60
+#: 图标下没找到数时，把它正下方这一小段数量带（图标中心左右各这么宽）放大后再认一遍；
+#: 单独一个「1」原尺寸认不出（实机：燃料剩 1 个）
+CARD_NUMBER_TIGHT_HALF_WIDTH: int = 40
+CARD_NUMBER_ENLARGE: float = 3.0
 
 
 @dataclass
@@ -201,6 +207,7 @@ class GuideCheckPower(SrOperation):
         后备 = 「卡-后备开拓力图标」命中位置正下方最近的数；
         燃料 = 各个「卡-燃料图标」命中位置正下方最近的数相加，有一张卡下面没数就算读不到。
         「正下方」要求数字中心离图标中心不超过 CARD_NUMBER_MAX_OFFSET_X，别的卡下面的数不算。
+        图标下面没找到数的，把那一小块放大 CARD_NUMBER_ENLARGE 倍再认一遍，还认不出才算没数。
         图标按选中、没选中各一份模板，任一命中即在；同卡两份都命中按一张算。
         """
         band = self.ctx.screen_loader.get_area('开拓力补充弹窗', '卡片行-数量带')
@@ -211,9 +218,26 @@ class GuideCheckPower(SrOperation):
             screen, ('卡-后备开拓力图标-未选中', '卡-后备开拓力图标-选中'))
         fuel_xs = self._match_card_icon_xs(
             screen, ('卡-燃料图标-未选中', '卡-燃料图标-选中'))
+        for icon_x in reserve_xs + fuel_xs:
+            if self._number_under(numbers, icon_x) is None:
+                value = self._read_number_enlarged(screen, band, icon_x)
+                if value is not None:
+                    numbers.append((icon_x, value))
         reserve = self._nearest_number(numbers, reserve_xs)
         fuel = self._sum_nearest_numbers(numbers, fuel_xs)
         return reserve, fuel
+
+    def _read_number_enlarged(self, screen: MatLike, band: ScreenArea, icon_x: int) -> int | None:
+        """图标正下方那一小段数量带放大以后认出的数字；认不出返回 None。"""
+        rect = Rect(max(0, icon_x - CARD_NUMBER_TIGHT_HALF_WIDTH), band.rect.y1,
+                    icon_x + CARD_NUMBER_TIGHT_HALF_WIDTH, band.rect.y2)
+        part = cv2.resize(cv2_utils.crop_image_only(screen, rect), None,
+                          fx=CARD_NUMBER_ENLARGE, fy=CARD_NUMBER_ENLARGE, interpolation=cv2.INTER_CUBIC)
+        for item in self.ctx.ocr_service.get_ocr_result_list(part, crop_first=False):
+            value = str_utils.get_positive_digits(item.data or '', err=None)
+            if value is not None:
+                return value
+        return None
 
     def _read_band_numbers(self, screen: MatLike, band: ScreenArea) -> list[tuple[int, int]]:
         """数量带整区识别出的 (数字中心 x, 数值)。"""
