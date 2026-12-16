@@ -125,3 +125,13 @@ area_list:
   - 520
   - 1350
   - 600
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 95
+  goto_list:
+  - 大世界-普通
+  - 菜单

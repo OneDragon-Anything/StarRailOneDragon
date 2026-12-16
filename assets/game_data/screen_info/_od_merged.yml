@@ -9490,6 +9490,16 @@
     - 520
     - 1350
     - 600
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1830
+    - 30
+    - 1885
+    - 95
+    goto_list:
+    - 大世界-普通
+    - 菜单
 - screen_id: guide_treasures
   screen_name: 指南-逐光捡金
   pc_alt: false
@@ -22565,6 +22575,13 @@
     - 345
     goto_list:
     - 指南-生存索引
+  - area_name: 开关-遗器优秀标识
+    area_type: none
+    pc_rect:
+    - 463
+    - 524
+    - 524
+    - 554
 - screen_id: guide_cultivation_target_confirm
   screen_name: 指南-生存索引-培养目标设置框
   pc_alt: false

@@ -50,3 +50,10 @@ area_list:
   - 345
   goto_list:
   - 指南-生存索引
+- area_name: 开关-遗器优秀标识
+  area_type: none
+  pc_rect:
+  - 463
+  - 524
+  - 524
+  - 554
