@@ -23,6 +23,8 @@ POWER_X_SPLIT: int = 1600
 DIALOG_WAIT_ROUNDS: int = 4
 #: 同一张卡的两份图标模板（选中、没选中）命中位置的去重距离
 CARD_ICON_DEDUP_X: int = 60
+#: 卡的图标中心到它正下方数字中心的最远横向距离；相邻两卡图标中心相距约 122–135 像素（实机）
+CARD_NUMBER_MAX_OFFSET_X: int = 60
 
 
 @dataclass
@@ -197,7 +199,8 @@ class GuideCheckPower(SrOperation):
         """读「开拓力补充弹窗」卡片行下的数量:(后备开拓力, 燃料)。读不到的项是 None。
 
         后备 = 「卡-后备开拓力图标」命中位置正下方最近的数；
-        燃料 = 各个「卡-燃料图标」命中位置正下方最近的数相加。
+        燃料 = 各个「卡-燃料图标」命中位置正下方最近的数相加，有一张卡下面没数就算读不到。
+        「正下方」要求数字中心离图标中心不超过 CARD_NUMBER_MAX_OFFSET_X，别的卡下面的数不算。
         图标按选中、没选中各一份模板，任一命中即在；同卡两份都命中按一张算。
         """
         band = self.ctx.screen_loader.get_area('开拓力补充弹窗', '卡片行-数量带')
@@ -244,27 +247,26 @@ class GuideCheckPower(SrOperation):
         return deduped
 
     @staticmethod
-    def _nearest_number(numbers: list[tuple[int, int]], icon_xs: list[int]) -> int | None:
-        """图标中心 x 的正下方最近的数；没有图标命中或没有数时 None。"""
-        if not icon_xs or not numbers:
-            return None
-        best: int | None = None
-        best_dist: int | None = None
-        for icon_x in icon_xs:
-            for num_x, value in numbers:
-                dist = abs(num_x - icon_x)
-                if best_dist is None or dist < best_dist:
-                    best_dist = dist
-                    best = value
-        return best
+    def _number_under(numbers: list[tuple[int, int]], icon_x: int) -> tuple[int, int] | None:
+        """图标中心正下方最近的 (距离, 数值)；离图标中心超过 CARD_NUMBER_MAX_OFFSET_X 的数不算。"""
+        candidates = [(abs(num_x - icon_x), value) for num_x, value in numbers]
+        candidates = [item for item in candidates if item[0] <= CARD_NUMBER_MAX_OFFSET_X]
+        return min(candidates) if candidates else None
 
-    @staticmethod
-    def _sum_nearest_numbers(numbers: list[tuple[int, int]], icon_xs: list[int]) -> int | None:
-        """各个图标正下方最近的数相加；没有图标命中或一个数都对不上时 None。"""
-        if not icon_xs or not numbers:
-            return None
-        total: int | None = None
+    @classmethod
+    def _nearest_number(cls, numbers: list[tuple[int, int]], icon_xs: list[int]) -> int | None:
+        """各个图标正下方最近的数里离图标最近的那个；没有图标命中或图标下都没有数时 None。"""
+        found: list[tuple[int, int]] = []
         for icon_x in icon_xs:
-            nearest = min(numbers, key=lambda item: abs(item[0] - icon_x))
-            total = nearest[1] if total is None else total + nearest[1]
-        return total
+            hit = cls._number_under(numbers, icon_x)
+            if hit is not None:
+                found.append(hit)
+        return min(found)[1] if found else None
+
+    @classmethod
+    def _sum_nearest_numbers(cls, numbers: list[tuple[int, int]], icon_xs: list[int]) -> int | None:
+        """各个图标正下方最近的数相加；没有图标命中，或有一张图标下面没有数时 None。"""
+        found = [cls._number_under(numbers, icon_x) for icon_x in icon_xs]
+        if any(hit is None for hit in found):
+            return None
+        return sum(hit[1] for hit in found if hit is not None)
