@@ -44,7 +44,7 @@ def register_light_cone_tools(mcp, backend) -> None:  # noqa: ANN001 backend 类
         """观察类(只读;查名字和特效用本地文件,不用联网;传 with_ascension 另带晋阶材料——命中一把时联网取 BWIKI 材料表并写本机缓存,联网失败这次调用直接报错;不需要登录与游戏在线)。按名字查询光锥的静态定义。查遗器套装走 relic_lookup;查账号穿戴走 mys_get_characters 的 equip 摘要。
 
         Returns:
-            status: 结果状态,口径见服务器说明里游戏资料查询那一族。
+            status: 结果状态,三种取值的含义见 character_lookup 的说明。
 
             status 是 success、list_all 为 false 时:查询词按官方中文名对上唯一一把光锥;英文代号查不到。data 是这把光锥的资料;name、skill、obtain 照官方 wiki 词条原文。其中:
                 name: 光锥的官方全名,名单里不收玩家起的简称。间隔号、引号、感叹号照官方写法,重查时要原样照抄。

@@ -47,7 +47,7 @@ def register_character_tools(mcp, backend) -> None:  # noqa: ANN001 backend 类�
         """观察类(只读;会联网取米游社官方 wiki 和 BWIKI 的数据并写本机缓存,没缓存的那次要联网;不需要登录与游戏在线)。按名字查询角色的静态定义和行迹、星魂效果;传 with_ascension 另带晋阶材料。查账号练度走 mys 工具。
 
         Returns:
-            status: 结果状态,口径见服务器说明里游戏资料查询那一族。
+            status: 结果状态,三种。按查询词查游戏资料的这几个工具,返回都有 status、message、data 三个字段,每次都有,没有内容时是 null,口径都是这一条。success=查到了,结果在 data 里,message 是 null;ambiguous=查询词对上了多个,工具不替你选,候选名字在 data.candidates 里,从中挑出要查的那个,用它的官方全名重查,message 是一句说明;not_found=没有结果可返回,data 是 null,原因写在 message 里,按原因改了再查,原因不一定是名字对不上;查询词是空的,也是 not_found,开了 list_all 时不看查询词,不受这一条影响。
 
             status 是 success、查到角色时:data 是角色资料。traces、eidolons、ascension 取自米游社官方 wiki 词条,trace_materials 取自 BWIKI。其中:
                 avatar_id: 游戏内部编号,和 mys_get_characters 的角色 id 同一种。

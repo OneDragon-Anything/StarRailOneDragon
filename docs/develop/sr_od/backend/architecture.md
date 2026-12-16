@@ -35,7 +35,7 @@ src/sr_od/backend/
     service_app.py       # list_applications / run_one_dragon / run_standalone_app / list_operations / describe_operation / run_operation
     instance_app.py      # list_instances / switch_instance（账号实例口径，见「账号实例口径」一节）
     mys_tools.py         # 米游社账号数据工具（登录会话按账号实例各存各的）
-    prompts.py           # MCP prompt 案例与注册 + server 级全局说明（render_instructions，定义查询工具共用的返回外壳）
+    prompts.py           # MCP prompt 案例与注册 + server 级补充说明（render_instructions；agent 必须知道的口径写在各工具说明里）
   http/
     routes.py            # register_http_routes + 基础 /game/* handler
     service_routes.py    # /health + 应用运行 + 自定义 op HTTP handler
@@ -222,7 +222,7 @@ src/one_dragon/base/screen/
 
 MCP 与 HTTP 只做传输适配：
 
-- MCP 基础工具在 `mcp/app.py`，应用运行 + 自定义 op 工具在 `mcp/service_app.py`，账号实例工具在 `mcp/instance_app.py`，prompt 在 `mcp/prompts.py`。`mcp/prompts.py` 的 `render_instructions` 生成的 server 级全局说明里，定义了查询工具（角色/光锥/遗器查询与 mys 五件）共用的返回外壳：`status` / `message` / `data` 三个字段。
+- MCP 基础工具在 `mcp/app.py`，应用运行 + 自定义 op 工具在 `mcp/service_app.py`，账号实例工具在 `mcp/instance_app.py`，prompt 在 `mcp/prompts.py`。`mcp/prompts.py` 的 `render_instructions` 生成 server 级全局说明：多数 agent 客户端默认不把它交给模型，所以它只放丢了也不影响 agent 用对工具的补充说明。agent 必须知道的口径（查询工具共用的返回外壳 `status` / `message` / `data` 的含义、画面坐标的约定这类几个工具共用的内容）写在其中一个最贴切的工具说明里，其余工具用工具名指过去。
 - HTTP 基础端点在 `http/routes.py`，应用运行 + 自定义 op 和 `/health` 在 `http/service_routes.py`。
 - 应用运行类 tool / 端点只调 `SrBackendContext` 公开方法；自定义 op 类 tool / 端点额外经 `operation_registry` 校验后经 `start_run` 提交（op 路径）。
 - 角色与光锥两个查询工具、货币战争角色查询的常规技能字段，经收敛层的方法取数，适配器不自己建服务。

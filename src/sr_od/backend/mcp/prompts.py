@@ -2,9 +2,9 @@
 
 三通道分工(MCP 协议对应;可见性均为客户端实现行为,非协议强制——spec 用 Optional/MAY):
 - ``instructions``:server 级「用户手册」,握手时返回;客户端**可选**注入 system prompt
-  (协议 Optional/MAY;Claude Code 等会注入)。只放补充说明(账号实例的定义、各族工具
-  共有的返回字段);agent 必须知道才能用对工具的内容不放在这里,画面坐标的约定在
-  ``analyze_screen`` 的说明里;操作指引归各 tool 描述与 usage guide,不重复。
+  (协议 Optional/MAY;Claude Code 等会注入)。只放丢了也不影响 agent 用对工具的补充
+  说明;agent 必须知道才能用对工具的内容写在工具说明里(几个工具共用的口径写在一个
+  最贴切的工具里);操作指引归各 tool 描述与 usage guide,不重复。
 - ``prompts``(``@mcp.prompt()``):协议设计为 user-controlled(终端用户在 UI 手动选)。
   是否展示给模型由客户端决定;Claude Code 映射成 slash command,智能体平时不自动看到。
 - help tool(``list_mcp_usage_guides`` / ``get_mcp_usage_guide``):prompt 模板的 tool 镜像,
@@ -31,24 +31,6 @@ def render_instructions() -> str:
 
 - 账号实例是一个游戏账号对应的一份配置目录。配置里标了「启用」的那个账号实例叫当前激活实例，也就是软件界面上标着「当前」的账号。配置、运行、米游社这类和账号有关的工具都作用于当前激活实例；要换账号，用 switch_instance。有运行在跑的时候，本服务在这次运行里作用的账号不会跟着变。
 
-- 返回结果带 status（结果状态）、message（提示文字）、data（结果本体）三个字段的工具：character_lookup、cone_lookup、relic_lookup，和 mys_ 开头的五个工具（mys_login、mys_logout、mys_get_characters、mys_get_roster_detail、mys_evaluate_relic_substats）。
-  - 这三个字段每次都有。没有内容时，值是 null。
-  - data 里具体放什么，看各工具自己的说明。
-  - status 的取值按工具家族分成两套。个别工具还有只属于它自己的取值。每个工具实际会返回哪几种，以它自己的说明为准。
-  - 游戏资料查询这一族（character_lookup、cone_lookup、relic_lookup），status 有三种。这一族的 message 在 success 时是 null，在另外两种状态下是一句说明原因的文字。
-    - success：查到了。结果在 data 里。
-    - ambiguous：查询词匹配到多个。工具不替你选。候选名字在 data.candidates 里。从中挑出要查的那个。用它的官方全名重查。
-    - not_found：没有结果可返回。data 是 null。原因写在 message 里。按原因改了再查。原因不一定是名字对不上。查询词是空的，也是 not_found。character_lookup 和 cone_lookup 开了 list_all 时不看查询词，不受这一条影响。
-  - 米游社账号数据这一族（mys_ 开头的五个工具），多数工具都会返回的 status 有四种：
-    - success：做成了。message 是一句简短说明。取到数据时，数据在 data 里。
-    - error：没做成。data 是 null。原因写在 message 里。按 message 处理。
-    - verification_required：需要先完成人机验证。这次没有取到数据。data.url 是验证页地址。
-    - session_expired：登录已过期。data 是 null。本机数据不受影响。
-    - 三个取数工具（mys_get_characters、mys_get_roster_detail、mys_evaluate_relic_substats）遇到下面这几种情况时的处理：
-      - 需要人机验证(verification_required)：之前调用 mys_login 时米游社要求人机验证，使用者还没有完成，登录没有完成。验证页由 mys_login 在本机临时提供，不是米游社网站的页面;取数工具不会打开它，页面没有打开时把地址交给使用者在浏览器里打开。使用者完成验证后，登录会在后台自动继续;之后调一次取数工具确认结果:验证通过，才向米游社取数据;验证没有通过，那一次调用返回 error，并且只返回那一次。使用者在验证页取消验证时，这次登录作废，之后的返回里看不出有过这次取消，登录还是没有完成，要重新调用 mys_login。
-      - 登录过期(session_expired)：可能是米游社这次明确说登录失效了，也可能是本机的登录会话之前就记了过期标记、这次根本没有向米游社发请求。过期标记记下之后，取数工具不再向米游社发请求，一直返回这个状态，直到调用 mys_login 重新登录成功。
-      - 连续 3 次验证没通过：不会当场返回，而是记下来，等之后调用任何一个取数工具时，才以 error 返回，并且只返回这一次;返回它的那次调用没有向米游社取数据。
-      - 取数返回错误码 1034：米游社要求先做风控验证。这种验证本版本没有实现，不会有验证页，只能稍后重试或反馈。
 - 运行类工具（open_game、run_one_dragon、run_standalone_app、run_operation、get_run_status）共用的几件事：
   - block 参数（只有四个启动类工具有，get_run_status 没有）：传 false 立刻返回，只表示运行已被受理，成没成要用 get_run_status 查；传 true 等运行结束才返回，等多久没有上限，客户端可能先超时、拿不到这次返回，而运行照常跑完。可能跑很久的运行，用 false 发起、再用 get_run_status 等它结束。
   - 单跑道：启动类工具启动时，本服务已有运行在跑、或游戏窗口被别的程序占着，启动会被拒（RunStartRefusedError），拒绝文字写明是哪种。前者可先 stop_run 停掉再重试；后者 stop_run 停不了对方，等它结束再重试。

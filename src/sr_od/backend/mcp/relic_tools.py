@@ -113,7 +113,7 @@ def register_relic_tools(mcp, backend) -> None:  # noqa: ANN001 backend 类型�
         """观察类(只读;数据来自一条龙自带的遗器数据文件,不需要联网;不需要登录与游戏在线)。按名字查询崩坏:星穹铁道遗器套装的静态定义。查账号实际穿戴的遗器词条走 mys_get_roster_detail。
 
         Returns:
-            status: 结果状态,口径见服务器说明里游戏资料查询那一族。
+            status: 结果状态,三种取值的含义见 character_lookup 的说明。
 
             status 是 success 时:data 是套装资料;查询词是件名时,返回的是这件所属的整个套装。set_name 和单件 name 重查时要原样照抄,标点是名字的一部分。其中:
                 set_name: 套装的官方全名。

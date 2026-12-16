@@ -445,6 +445,11 @@ def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         作用于当前激活实例；换账号用 switch_instance。多账号：先切到目标账号实例再登录，
         各账号实例的登录流程互相独立。
 
+        取米游社数据的工具遇到下面几种状态时，都按这里处理:
+        人机验证等待中(取数返回 verification_required):之前调用本工具时米游社要求人机验证，使用者还没有完成，登录没有完成。取数工具不会再打开验证页;页面没有打开时，把返回里的验证页地址交给使用者在浏览器里打开。使用者完成验证后，登录会在后台自动继续;之后调一次取数工具确认结果:验证通过，才向米游社取数据;验证没有通过，那一次调用返回 error，并且只返回这一次。使用者在验证页上取消验证时，这次登录作废:之后的返回里看不出有过这次取消，登录还是没有完成，要重新调用本工具。
+        登录过期(取数返回 session_expired):可能是米游社这次明确说登录失效了，也可能是本机的登录会话之前就记了过期标记、这次根本没有向米游社发请求。过期标记记下之后，取数工具不再向米游社发请求，一直返回这个状态，直到调用本工具重新登录成功;本机已存的登录数据不受影响。
+        风控验证(取数返回 error，message 写数据接口触发风控验证):米游社返回了错误码 1034，要求先做风控验证。这种验证本版本没有实现，不会有验证页，只能稍后重试或反馈。
+
         Returns:
             status: 只会是下面四种取值，没有别的。
 
@@ -506,7 +511,7 @@ def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
                     element_cn: 属性的中文名，本工具按 element 在本机的对照表里查的;查不到时是「未知元素」加括号，括号里是那个英文标识，原始标识看 element。
                     base_type_cn: 命途的中文名，查法同 element_cn;查不到时是「未知命途」加括号，括号里写着 bt= 和那个编号。
 
-            status 是 verification_required 时:登录还没完成，这次没有取数据;接下来怎么做见服务器说明里米游社账号数据那一节。其中:
+            status 是 verification_required 时:登录还没完成，这次没有取数据;接下来怎么做见 mys_login 的说明。其中:
                 data: 验证页地址。其中:
                     url: 本机验证页的地址，和 mys_login 给的是同一个。
 
@@ -589,7 +594,7 @@ def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
                             desc: 这一档的效果文字，取自本机的遗器数据。
                 几个中文名的来历:element_cn、base_type_cn、pos_cn 是本工具拿编号在本机对照表里查出来的;词条和属性面板行的 name_cn 先查米游社这次响应里带的属性名对照，再查本机存的一份。查不到时值都是「未知…」加一个括号，括号里是原始的编号或英文标识;这只说明名字没查到，数值照常可用。
 
-            status 是 verification_required 时:登录还没完成，这次没有取数据;接下来怎么做见服务器说明里米游社账号数据那一节。其中:
+            status 是 verification_required 时:登录还没完成，这次没有取数据;接下来怎么做见 mys_login 的说明。其中:
                 data: 验证页地址。其中:
                     url: 本机验证页的地址，和 mys_login 给的是同一个。
 
@@ -662,14 +667,14 @@ def register_mys_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
                         character_name: 角色名。
                         hit_ratio: 和 results 里同名角色的 hit_ratio 是同一个值。
 
-            status 是 verification_required 时:只在没传 roster_data 时出现。登录还没完成，这次没有取数据、也没有评估;接下来怎么做见服务器说明里米游社账号数据那一节。其中:
+            status 是 verification_required 时:只在没传 roster_data 时出现。登录还没完成，这次没有取数据、也没有评估;接下来怎么做见 mys_login 的说明。其中:
                 data: 验证页地址。其中:
                     url: 本机验证页的地址，和 mys_login 给的是同一个。
 
             status 是 session_expired 时:只在没传 roster_data 时出现。登录已过期，这次没有取到角色明细、也没有评估;调 mys_login 重新登录。
                 data: 恒为 null。
 
-            status 是 error 时:这次没有评估，原因看 message，分三类。一是传进来的内容有问题，这时一个角色都不评估，不会只评估一部分:criteria 为空列表;criteria 里有条目缺 character_name 或 effective_substats;criteria 里有重复的 character_name，重复的名字写在 message 里;传了 roster_data 但它不是角色明细列表(应该传 mys_get_roster_detail 返回的 data 本身，不是它的整个返回结果)。二是没传 roster_data 时，向米游社取角色明细没有成功。三是也没传 roster_data，是上一次人机验证没有通过(包括连续 3 次没通过)。后两类的处理见服务器说明里米游社账号数据那一节。
+            status 是 error 时:这次没有评估，原因看 message，分三类。一是传进来的内容有问题，这时一个角色都不评估，不会只评估一部分:criteria 为空列表;criteria 里有条目缺 character_name 或 effective_substats;criteria 里有重复的 character_name，重复的名字写在 message 里;传了 roster_data 但它不是角色明细列表(应该传 mys_get_roster_detail 返回的 data 本身，不是它的整个返回结果)。二是没传 roster_data 时，向米游社取角色明细没有成功。三是也没传 roster_data，是上一次人机验证没有通过(包括连续 3 次没通过)。后两类的处理见 mys_login 的说明。
                 data: 恒为 null。
         """
         if roster_data is None:
