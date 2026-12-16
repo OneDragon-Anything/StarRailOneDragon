@@ -687,6 +687,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         查羁绊档位走 ``cw_trait_lookup``(factions、schools、independent 的羁绊名可原样查);查装备配方走 ``cw_equip_lookup``;查对局动态(商店在售/板面在场)走 ``analyze_screen``。
 
         Returns:
+            status: 结果状态,三种。货币战争的七个查询工具(cw_ 开头)的 status 都是这个口径。success=查到了,条目在 matches 里,不一定只有一条(名字精确对上多条的也是 success);ambiguous=查询词按包含关系对上了多条,matches 里是全部命中的条目,条目可以直接用,不用重查;not_found=没查到,matches 是空列表;没开 list_all 时,查询词没传或者是空的,也是 not_found。开了 list_all 列清单时,没有条目也是 success。
             按查询词查的时候(list_all 为 false):普通角色和系统赠送的单位一起找,列表里两种都可能有。
                 matches: 命中的角色条目,多条时按名字排序。每项有:
                     name: 角色名,圆点统一「·」;拿别处来的名字查要先改圆点再传,不改对不上这个角色,却可能查到名字只是它一部分的另一个角色(状态仍是查到)。
@@ -748,6 +749,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         查角色属于哪些羁绊走 ``cw_char_lookup``;查星徽(让穿着者加入羁绊的装备)走 ``cw_equip_lookup``;对局里各羁绊现有人数走 ``analyze_screen``。
 
         Returns:
+            status: 结果状态,三种取值的含义见 cw_char_lookup 的说明。
             按查询词查的时候(list_all 为 false):三个类别的羁绊一起找,列表里哪个类别都可能有。
                 matches: 命中的羁绊条目,按羁绊名字排序。每项有:
                     trait_id: 官方数据里的编号,版本更新以后不变。
@@ -789,6 +791,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         """观察类(只读;数据来自本地装备数据文件,不联网,不读游戏画面;不需要登录与游戏在线)。按名字查货币战争装备的静态定义——效果/配方/分类/基础属性/可叠加性/基础名称/穿戴限制。星徽的效果是「装备者加入某羁绊」,凑羁绊档位时和 ``cw_trait_lookup`` 配合用;道具不在本工具,用 ``cw_item_lookup`` 查。
 
         Returns:
+            status: 结果状态,三种取值的含义见 cw_char_lookup 的说明。
             matches: 命中的装备条目,多条时按命中的写法(装备名或别名)排序,list_all 时按装备名排序。每项有:
                 name: 装备名,照游戏叫法,圆点统一「·」;再查时原样传,圆点写别的样子匹配不到这件、却可能查到名字相近的另一件(状态仍是查到)。
                 aliases: 别名,当查询词用能查到同一件;靠别名命中时查询词在这里、不在 name 里。空列表=没有别名。
@@ -819,6 +822,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         """观察类(只读;数据来自本地道具数据文件,不联网,不读游戏画面;不需要登录与游戏在线)。按名字查货币战争道具的静态定义——效果/作用范围(通用/仅【开拓银轨】角色/仅阿哈装备)/来源/实装版本/分类。道具与可穿戴装备是两个体系:道具使用/开启后消失、不可穿戴;查可穿戴装备走 ``cw_equip_lookup``,查对局动态走 ``analyze_screen``。
 
         Returns:
+            status: 结果状态,三种取值的含义见 cw_char_lookup 的说明。
             matches: 命中的道具条目,照数据文件先后排。每项有:
                 name: 道具名,照 BWIKI(玩家编辑站,非官方)「装备一览」页的写法,圆点统一「•」。
                 aliases: 别名,当查询词用能查到同一件道具;用这里的叫法去查,返回条目的道具名和查询词不一样,那是同一件道具。空列表=没登记别名。
@@ -845,6 +849,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         """观察类(只读;数据来自本地投资策略与投资环境数据文件,不联网,不读游戏画面;不需要登录与游戏在线)。按名字查货币战争投资条目的静态定义——投资策略(对局中三选一、可刷新)与投资环境(固定节点三选一)的名字/官方数字 id/官方效果全文。``cw_item_lookup`` 的 sources 写的就是这里的「名」,核对道具来源时拿回来查;查主角光环走 ``cw_spot_light_lookup``,查投资策略/环境发放的道具本体走 ``cw_item_lookup``。
 
         Returns:
+            status: 结果状态,三种取值的含义见 cw_char_lookup 的说明。
             按查询词查的时候(list_all 为 false):投资策略和投资环境一起找,列表里两种都可能有。
                 matches: 命中的投资条目,投资策略排前、同一种里照数据文件先后。同名多条的(投资环境「群攻概念股」1015/2208 两条)要么全在要么全不在,是不同的条目不是重复返回,靠 id 和 effect 分辨。每项有:
                     kind: 这一条是投资策略还是投资环境,只有这两个值。
@@ -870,6 +875,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         """观察类(只读;数据来自本地主角光环数据文件,不联网,不读游戏画面;不需要登录与游戏在线)。按名字查货币战争主角光环的静态定义——名字/id/效果全文/官方标签/适配角色。主角光环 = 首领战前为主角选定的全局增强;查角色自身的角色赋能走 ``cw_char_lookup`` 的 skills 字段。
 
         Returns:
+            status: 结果状态,三种取值的含义见 cw_char_lookup 的说明。
             matches: 命中的主角光环条目,照数据文件先后排。每项有:
                 id: 官方数字 id,同一条光环改了名字 id 不变。
                 name: 光环名,写法统一过(圆点「·」、冒号逗号用半角、不带空格)。analyze_screen 主角光环选择画面给的两张候选光环卡名(aura_left、aura_right)就是这份写法,原样当查询词传即对上;圆点、空格写法不同就对不上这条,却可能命中名字相近的另一条(状态仍是查到)。画面名对不上名单时,analyze_screen 给的是原样读出的名、可能带读错的字,查不到不代表数据里没有这条光环。
@@ -900,6 +906,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         ``cw_invest_lookup``。
 
         Returns:
+            status: 结果状态,三种取值的含义见 cw_char_lookup 的说明。
             matches: 命中的词缀条目。条目的先后不代表哪个更接近查询词:匹配到多条时按词缀名排序,list_all 为 true 时按名单文件里的先后。每项有:
                 name: 词缀名,游戏里显示的写法。
                 effect: 词缀的效果全文。文字有两种来源,返回时不逐条标明是哪一种:多数是程序运行时用文字识别从游戏画面上读到的,可能有个别字识别错;画面上没采到的,是人工从社区 wiki 转录的游戏原文(BWIKI「竞争对手一览」)补的。
