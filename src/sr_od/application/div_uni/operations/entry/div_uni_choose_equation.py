@@ -12,22 +12,36 @@ from sr_od.operations.sr_operation import SrOperation
 
 
 class DivUniChooseEquation(SrOperation):
-    """在选择方程页选一张方程、点确认、关掉之后弹出的说明弹窗,进入对局探索画面。
-    起点:差分宇宙-选择方程;终点:差分宇宙-探索。
-    副作用:不可逆——定下本局的方程;本页按 ESC 不弹菜单,必须选完方程才能往下走。
+    """在选择方程页选一张方程、点确认、关掉之后弹出的说明弹窗,按选完后的
+    落点收尾。这页在两处出现:开局选完面具以后(选完进对局探索);打完位面
+    首领以后(连出两页,第 1 页三星方程、第 2 页一星方程,选完接「选择祝福」)。
+    三种终点,各对应一句状态文字:
+    - 落点是对局探索 → 成功「已进对局探索」(开局的用法);
+    - 又弹出一页选择方程 → 自动接着选,状态「又出一页选择方程」(中间状态,
+      连出页数封顶 MAX_CONSECUTIVE_PAGES,超过失败并写明连续了几页);
+    - 落点是选择祝福 → 成功「停在选择祝福页」:单独调用时接着调
+      DivUniClaimBless 领祝福(首领战那条链它自己会接住后面的说明弹窗和奇物)。
+    副作用:不可逆——方程选定即生效;连出多页时每页都按 equation_slot 选。
     「确认」按钮有灰、亮两态,亮态未建档,不做选中验证:点完方程卡直接点确认。
 
-    :param equation_slot: 方程卡序号,1-3(从左往右数)。
+    :param equation_slot: 方程卡序号,1-3(从左往右数);连出多页时每页都选
+        同一序号。
     """
 
     EQUATION_SLOT_LIST: ClassVar[list[int]] = [1, 2, 3]
+
+    STATUS_IN_EXPLORE: ClassVar[str] = '已进对局探索'
+    STATUS_NEXT_PAGE: ClassVar[str] = '又出一页选择方程'
+    STATUS_AT_BLESS: ClassVar[str] = '停在选择祝福页'
 
     #: 关说明弹窗的连点封顶(次):选择面具那边实测连弹 3 层,这里留余量
     MAX_POPUP_CLICKS: ClassVar[int] = 6
     #: 连续这么多轮看不到关闭文字才算弹窗关完(防两层弹窗间的一帧空档)
     POPUP_MISS_ROUNDS_TO_DONE: ClassVar[int] = 2
-    #: 验落点节点重试预算内每轮等待;3D 场景加载 + 线上「位面」识别时好时坏,给足
+    #: 判断去向节点重试预算内每轮等待;3D 场景加载 + 线上「位面」识别时好时坏,给足
     LANDING_RETRY_WAIT: ClassVar[float] = 2
+    #: 连续处理的方程页数封顶:首领战实测连出 2 页,留余量防「确认」点了没生效来回空转
+    MAX_CONSECUTIVE_PAGES: ClassVar[int] = 4
 
     def __init__(self, ctx: SrContext, equation_slot: int):
         """
@@ -42,6 +56,8 @@ class DivUniChooseEquation(SrOperation):
         self._popup_state: NoticePopupState = NoticePopupState(
             max_clicks=DivUniChooseEquation.MAX_POPUP_CLICKS,
             miss_rounds_to_done=DivUniChooseEquation.POPUP_MISS_ROUNDS_TO_DONE)
+        # 已选的方程页数:起点页在起点判定计 1,每多出一页加 1
+        self._pages_chosen: int = 0
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -50,9 +66,11 @@ class DivUniChooseEquation(SrOperation):
             screen, screen_name_list=['差分宇宙-选择方程'])
         if screen_name != '差分宇宙-选择方程':
             return self.round_fail(status='起点不对,需在差分宇宙-选择方程页')
+        self._pages_chosen = 1
         return self.round_success()
 
     @node_from(from_name='起点判定')
+    @node_from(from_name='判断去向', status=STATUS_NEXT_PAGE)
     @operation_node(name='选择方程')
     def choose_equation(self) -> OperationRoundResult:
         # 方程卡是纯定位区,点击留在本屏;「确认」的选中态(灰变亮)未建档,
@@ -78,13 +96,27 @@ class DivUniChooseEquation(SrOperation):
         return close_notice_popup(self, screen, self._popup_state)
 
     @node_from(from_name='关说明弹窗')
-    @operation_node(name='验落点', node_max_retry_times=15)
+    @operation_node(name='判断去向', node_max_retry_times=15)
     def check_landing(self) -> OperationRoundResult:
         screen = self.last_screenshot
         # 终点验证只用「楼层类型」,不拿「大世界-普通」当证据
         # (对局探索画面上大世界的标志也在,设计书)
         if self.round_by_find_area(screen, '差分宇宙-探索', '楼层类型').is_success:
-            return self.round_success(status='已进对局探索')
-        # 3D 场景加载期找不到:走节点重试预算,预算用完即「没进对局」
+            return self.round_success(status=DivUniChooseEquation.STATUS_IN_EXPLORE)
+        # 打完首领后不回探索:又是选择方程(首领后连出两页)或落在选择祝福
+        screen_name = self.check_and_update_current_screen(
+            screen, screen_name_list=['差分宇宙-选择方程', '差分宇宙-选择祝福'])
+        if screen_name == '差分宇宙-选择方程':
+            self._pages_chosen += 1
+            if self._pages_chosen > DivUniChooseEquation.MAX_CONSECUTIVE_PAGES:
+                return self.round_fail(status=(
+                    f'连续出现 {self._pages_chosen} 页选择方程,'
+                    f'超过封顶 {DivUniChooseEquation.MAX_CONSECUTIVE_PAGES} 页'))
+            self._popup_state.reset()
+            return self.round_success(status=DivUniChooseEquation.STATUS_NEXT_PAGE)
+        if screen_name == '差分宇宙-选择祝福':
+            return self.round_success(status=DivUniChooseEquation.STATUS_AT_BLESS)
+        # 3D 场景加载期三种落点都认不出:走节点重试预算,预算用完即失败
         return self.round_retry(
-            status='没进对局,对局探索画面未出现', wait=DivUniChooseEquation.LANDING_RETRY_WAIT)
+            status='画面未定,对局探索/下一页方程/选择祝福均未出现',
+            wait=DivUniChooseEquation.LANDING_RETRY_WAIT)
