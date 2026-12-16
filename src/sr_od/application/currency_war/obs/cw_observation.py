@@ -429,12 +429,13 @@ _BOSS_MIN_ROUND: int = 9
 def gate_node_type(node_type: str | None, round_num: int | None,
                    label_x: int | None = None, current_cx: int | None = None) -> str | None:
     """无锚定 OCR 读到的 node_type 语义门(纯函数可测):两道门,任一不过 → None(不覆盖)。
-    1. boss 轮次门:node_type=='boss' 且 round_num < _BOSS_MIN_ROUND → 即将到来的 boss 节点标签,非当前节点 → None;
+    1. boss 轮次门(带轮次锚时生效):node_type=='boss' 且 round_num < _BOSS_MIN_ROUND → 即将到来的 boss 节点标签,非当前节点 → None;
+       round_num=None = 调用方无轮次锚(read_node_sequence 带位置锚),门①跳过——x 对齐的「首领」标签就是当轮标签,None 当 round 0 会恒拒;
     2. 标签位置门(给了识别标志):|label_x - current_cx| > _NODE_LABEL_X_TOL → 标签在别的节点下方 → None。
     """
     if node_type is None:
         return None
-    if node_type == 'boss' and (round_num or 0) < _BOSS_MIN_ROUND:
+    if round_num is not None and node_type == 'boss' and round_num < _BOSS_MIN_ROUND:
         return None
     if label_x is not None and current_cx is not None \
             and abs(label_x - current_cx) > _NODE_LABEL_X_TOL:
