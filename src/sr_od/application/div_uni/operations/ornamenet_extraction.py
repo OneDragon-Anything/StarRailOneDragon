@@ -197,13 +197,9 @@ class ChallengeOrnamentExtraction(SrOperation):
 
         result = self.round_by_find_area(screen, '挑战副本', '开拓力弹框-标题')
         if result.is_success:
-            result = self.round_by_find_and_click_area(
-                screen, '挑战副本', '开拓力弹框-取消',
-                success_wait=1, retry_wait=1,
-            )
-            if result.is_success:
+            if self.close_popup('挑战副本', '开拓力弹框-标题', '开拓力弹框-取消'):
                 return self.round_success(self.STATUS_POWER_INSUFFICIENT)
-            return result
+            return self.round_fail('开拓力补充弹窗关不掉')
 
         # 其余提示类弹窗(编队空缺/次数用完/阵亡)→ 点确认继续出战
         for title_area in ('提示弹框-标题', '阵亡弹框-标题'):
