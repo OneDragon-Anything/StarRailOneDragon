@@ -2,8 +2,9 @@
 
 三通道分工(MCP 协议对应;可见性均为客户端实现行为,非协议强制——spec 用 Optional/MAY):
 - ``instructions``:server 级「用户手册」,握手时返回;客户端**可选**注入 system prompt
-  (协议 Optional/MAY;Claude Code 等会注入)。只放跨工具全局口径(截图分辨率/坐标
-  与矩形格式/各工具共有的返回外层字段);操作指引归各 tool 描述与 usage guide,不重复。
+  (协议 Optional/MAY;Claude Code 等会注入)。只放补充说明(账号实例的定义、各族工具
+  共有的返回字段);agent 必须知道才能用对工具的内容不放在这里,画面坐标的约定在
+  ``analyze_screen`` 的说明里;操作指引归各 tool 描述与 usage guide,不重复。
 - ``prompts``(``@mcp.prompt()``):协议设计为 user-controlled(终端用户在 UI 手动选)。
   是否展示给模型由客户端决定;Claude Code 映射成 slash command,智能体平时不自动看到。
 - help tool(``list_mcp_usage_guides`` / ``get_mcp_usage_guide``):prompt 模板的 tool 镜像,
@@ -25,12 +26,9 @@ from sr_od.backend.mcp.modes import MCP_MODE_PLAYER
 
 
 def render_instructions() -> str:
-    """生成 server 级 instructions(跨工具全局口径:截图分辨率/坐标与矩形格式/位置编号/各工具共有的返回外层字段)。"""
+    """生成 server 级 instructions(各家客户端不一定交给模型;画面坐标的约定写在 analyze_screen 的说明里)。"""
     return """星穹铁道一条龙MCP说明:
 
-- 游戏画面相关的截图，分辨率/坐标系统一使用 1920*1080
-- 描述矩形区域时，统一使用 (x1, y1, x2, y2)
-- 货币战争按位置编号的读数字段与工具参数统一叫 slot（从 1 开始数，直接透传，不做加一减一换算）；元素内点击坐标统一叫 cx、cy
 - 账号实例是一个游戏账号对应的一份配置目录。配置里标了「启用」的那个账号实例叫当前激活实例，也就是软件界面上标着「当前」的账号。配置、运行、米游社这类和账号有关的工具都作用于当前激活实例；要换账号，用 switch_instance。有运行在跑的时候，本服务在这次运行里作用的账号不会跟着变。
 
 - 返回结果带 status（结果状态）、message（提示文字）、data（结果本体）三个字段的工具：character_lookup、cone_lookup、relic_lookup，和 mys_ 开头的五个工具（mys_login、mys_logout、mys_get_characters、mys_get_roster_detail、mys_evaluate_relic_substats）。
