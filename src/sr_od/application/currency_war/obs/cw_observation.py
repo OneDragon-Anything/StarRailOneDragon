@@ -497,6 +497,11 @@ def read_node_sequence(ctx: SrContext, screen: MatLike) -> list | None:
         _cur_slot = next((s for s in _slots if s.state == 'current'), None)
         if _cur_slot is None:
             pass   # 无当前识别标志(罕见)→ 不覆盖
+        elif _t == 'boss' and _cur_slot is not _slots[-1]:
+            # 「首领」标签 boss 前夕也画在 upcoming boss 槽下(308c7b25a 2-7 先例);
+            # 槽距 96 < 位置门容差 110,相邻槽对不上位置门 → boss 标签只在当前槽
+            # 即最右槽(boss 当轮)时放行覆盖,其余形态一律不覆盖
+            pass
         elif gate_node_type(_t, None, label_x=_lx,
                             current_cx=_cur_slot.cx + _x0) is None:
             log.info('[cw!][nodeseq] 标签x错位不覆盖:type=%s 标签x=%d vs 当前槽cx=%d'

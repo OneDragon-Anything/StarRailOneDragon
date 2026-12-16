@@ -36,7 +36,8 @@ V_MIN_UPCOMING: float = 80.0
 # V 是静态头像亮度,亮首领 upcoming 态 V 可达 ~118 正落金格 V 带内,与真当前格逐帧赛跑
 # 把 cur_idx 抢走;金格线不动,首领槽只有 V 达当轮形态才参选——不同竞争者各用各的线。
 # 取 140:upcoming 首领槽 V 92.6~117.8(深穹/巨鹿/金血三首领样本)全部退赛,当轮首领槽
-# V 156.9/157.6(金血两样本)过线且为全场 V 峰,阈值居中裕度双向 ≥17。
+# V 156.9/157.6(金血两样本)过线且为全场 V 峰;居中值 137.35,取 140 偏保守侧
+# (更防 upcoming 抢位),距当轮样本下侧裕度 16.9、上侧 22.2。
 V_BOSS_CURRENT: float = 140.0
 # 圆心采样半径(HSV 判态用此窗,实证 R=18 稳)
 _SAMPLE_R: int = 18
@@ -190,7 +191,7 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
     # (悬停会把 past 提亮成伪 current 使首中点左移);金格门(S ≥ STATE_S_UPCOMING 且
     # V > STATE_V_CURRENT)下走过未杀光的战斗格带红标记,S 与金色当前格互有胜负,金色
     # 当前格 V 全场显著最高;首领槽(最右槽)S 恒过门但 V 是静态头像亮度,另有独立门
-    # V ≥ V_BOSS_CURRENT(未到 boss 退赛、boss 当轮过线),不同竞争者各用各的线。
+    # V > V_BOSS_CURRENT(未到 boss 退赛、boss 当轮过线),不同竞争者各用各的线。
     cur_idx = -1
     _best_v = -1.0
     _last_i = len(circles) - 1
