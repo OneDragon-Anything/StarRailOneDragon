@@ -169,9 +169,10 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
 
     做法(离线核对口径):按 HSV 取粉色像素 → 形态学连块去碎点 → 面积门槛
     过滤 → 横向范围重叠的块并成一块;两块都竖高、上下范围重叠、中间空隙小
-    的也并(近景门板被窗框竖切两半,实机验证后修改 R2)→ 合并后面积最大、
-    不小于 MIN_DOOR_AREA 且竖长(高不小于宽)的那块就是门板;横扁的大粉块
-    是高处的广告牌之类(实机验证后修改 S6),不认。
+    的也并(近景门板被窗框竖切两半,实机验证后修改 R2)→ 先剔掉面积不足
+    MIN_DOOR_AREA 的和横扁的(高小于宽:高处的广告牌之类,实机 240×94 把
+    人物带反了方向;门板都是竖长的,远 86×188、贴门 465×705),剩下面积
+    最大的那块就是门板。
 
     :param region: 区域截图,RGB 口径
     :param origin_x: 区域左上角在画面里的横坐标(输出坐标换回画面坐标系)
@@ -214,13 +215,11 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
 
     if len(blobs) == 0:
         return None
-    best = max(blobs, key=lambda blob: blob[4])
-    if best[4] < MIN_DOOR_AREA:
+    door_blobs = [blob for blob in blobs
+                  if blob[4] >= MIN_DOOR_AREA and blob[3] - blob[1] >= blob[2] - blob[0]]
+    if len(door_blobs) == 0:
         return None
-    if best[3] - best[1] < best[2] - best[0]:
-        # 门板竖长(远 86×188、贴门 465×705);横扁的大粉块是高处的广告牌
-        # 之类(实机 240×94 把人物带反了方向),不认(实机验证后修改 S6)
-        return None
+    best = max(door_blobs, key=lambda blob: blob[4])
     return DoorTarget(best[0], best[1], best[2], best[3])
 
 
