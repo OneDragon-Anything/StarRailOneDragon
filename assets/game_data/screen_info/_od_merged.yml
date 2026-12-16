@@ -9474,8 +9474,6 @@
     - 338
     text: 前往
     lcs_percent: 0.5
-    goto_list:
-    - 角色-详情
   - area_name: 标题-角色列表浮层
     area_type: text
     pc_rect:
