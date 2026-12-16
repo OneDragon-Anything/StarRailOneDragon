@@ -1,0 +1,32 @@
+screen_id: div_uni_get_curio
+screen_name: 差分宇宙-获得奇物
+pc_alt: false
+area_list:
+- area_name: 标题-获得奇物
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 900
+  - 112
+  - 1018
+  - 158
+  text: 获得奇物
+  lcs_percent: 0.8
+- area_name: 文本-数量行
+  area_type: none
+  pc_rect:
+  - 865
+  - 145
+  - 1055
+  - 185
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 865
+  - 975
+  - 1055
+  - 1030
+  text: 点击空白处关闭
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-探索

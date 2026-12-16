@@ -1,0 +1,42 @@
+screen_id: div_uni_event_dialog
+screen_name: 差分宇宙-事件对话
+pc_alt: false
+area_list:
+- area_name: 标题-事件
+  area_type: text
+  pc_rect:
+  - 95
+  - 58
+  - 165
+  - 100
+  text: 事件
+  lcs_percent: 0.5
+- area_name: 文本-左下事件
+  area_type: text
+  pc_rect:
+  - 185
+  - 928
+  - 240
+  - 968
+  text: 事件
+  lcs_percent: 0.5
+- area_name: 箭头-继续
+  area_type: none
+  pc_rect:
+  - 1548
+  - 700
+  - 1608
+  - 755
+  goto_list:
+  - 差分宇宙-事件对话
+- area_name: 按钮-选择
+  area_type: text
+  pc_rect:
+  - 1333
+  - 712
+  - 1830
+  - 770
+  text: 选择
+  lcs_percent: 0.5
+  goto_list:
+  - 差分宇宙-事件选项

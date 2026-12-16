@@ -24,6 +24,10 @@ CARD_SCREEN: str = '差分宇宙-选择站点卡'
 #: 卡片所在的整片网格范围(画面档纯定位区):卡片排 3 行、张数和排法都会变,
 #: 整片现找
 AREA_CARD_GRID: str = '区域-卡片网格'
+#: 选祝福页(战后每波弹一页,卡的张数和排法都会变)
+BLESS_SCREEN: str = '差分宇宙-选择祝福'
+#: 祝福卡所在的整行范围(画面档纯定位区),点卡前在这里现找每张卡
+AREA_BLESS_CARD_BAND: str = '区域-祝福卡带'
 
 #: 画面横坐标中心(1920 宽画面);门板中心与它的偏差用来判对准
 SCREEN_CENTER_X: int = 960
@@ -69,6 +73,15 @@ MIN_CARD_HEIGHT: int = 30
 #: 亮列判据的一列至少这么多亮行才算落在卡里(选择下一站卡带高 130 的口径)
 MIN_CARD_BRIGHT_ROWS: int = 70
 
+#: 祝福卡判亮的门槛:max(RGB) 高于它算亮(离线 7 张截图核对:卡的暗灰面板
+#: 60~100、亮边框与卡面更高,页面背景只有 20~30)
+BLESS_CARD_BRIGHT_MIN: int = 60
+#: 祝福卡带高 610 行,一列至少这么多行亮才算落在某张卡里(离线 7 张截图
+#: 3 卡 / 2 卡排法全分对,卡面亮列约 390~430 行、卡间空隙接近 0)
+BLESS_CARD_MIN_BRIGHT_ROWS: int = 300
+#: 一段至少这么宽才算一张祝福卡(离线核对口径)
+BLESS_CARD_MIN_WIDTH: int = 120
+
 #: 扫描转镜序列:一步 30 度、左右交替、由近及远(水平视场约 88 度,相邻两步
 #: 画面重叠足够);第 n 步转的角度 = scan_turn_angle(n)
 SCAN_STEP_ANGLE: float = 30.0
@@ -106,7 +119,7 @@ class DoorTarget:
 
 
 class StationCard:
-    """现找出的一张站点卡,坐标为 1920×1080 画面坐标系。"""
+    """现找出的一张卡片(站点卡带 / 祝福卡带 / 卡片网格共用),坐标为 1920×1080 画面坐标系。"""
 
     def __init__(self, x1: int, y1: int, x2: int, y2: int,
                  click_x: int, click_y: int):
@@ -341,6 +354,57 @@ def find_cards_in_grid_band(band: MatLike, origin_x: int, origin_y: int) -> list
                                      col_x2 + origin_x, row_y2 + origin_y,
                                      (col_x1 + col_x2) // 2 + origin_x,
                                      (row_y1 + row_y2) // 2 + origin_y))
+    return cards
+
+
+def find_bless_cards(ctx: SrContext, screen: MatLike) -> list[StationCard]:
+    """在「选择祝福」页的「区域-祝福卡带」范围里现找各张祝福卡,按从左往右排。
+
+    祝福卡的张数和排法都会变(常见 3 张等宽;奇物「降维骰子」生效时只有
+    2 张、整组居中),不按张数建卡位,现找每张卡的横向范围;卡片同一行等高,
+    点击点纵坐标取卡带范围的中心。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径
+    :return: 各张卡,从左往右排
+    """
+    x1, y1, x2, y2 = _require_area_rect(ctx, BLESS_SCREEN, AREA_BLESS_CARD_BAND)
+    band = np.ascontiguousarray(screen[y1:y2, x1:x2])
+    return find_bless_cards_in_band(band, x1, y1)
+
+
+def find_bless_cards_in_band(band: MatLike, origin_x: int, origin_y: int) -> list[StationCard]:
+    """在祝福卡卡带截图里按亮色列投影现找各张卡(纯函数,供离线测试复用)。
+
+    做法(离线核对口径):亮 = max(RGB) 高于 BLESS_CARD_BRIGHT_MIN(卡面暗灰
+    面板、亮边框都亮,页面背景不亮),按列数亮像素,亮行数够多的列连成一段,
+    每段是一张卡。
+
+    :param band: 卡带范围截图,RGB 口径
+    :param origin_x: 卡带左上角在画面里的横坐标
+    :param origin_y: 卡带左上角在画面里的纵坐标
+    :return: 各张卡,从左往右排
+    """
+    bright = band.max(axis=2) > BLESS_CARD_BRIGHT_MIN
+    col_bright_rows = bright.sum(axis=0)
+    on = col_bright_rows >= BLESS_CARD_MIN_BRIGHT_ROWS
+    cards: list[StationCard] = []
+    band_y1 = origin_y
+    band_y2 = origin_y + band.shape[0]
+    start: int | None = None
+    for i, is_on in enumerate(on):
+        if is_on and start is None:
+            start = i
+        elif not is_on and start is not None:
+            if i - start >= BLESS_CARD_MIN_WIDTH:
+                cards.append(StationCard(start + origin_x, band_y1, i + origin_x, band_y2,
+                                         (start + i) // 2 + origin_x,
+                                         (band_y1 + band_y2) // 2))
+            start = None
+    if start is not None and len(on) - start >= BLESS_CARD_MIN_WIDTH:
+        cards.append(StationCard(start + origin_x, band_y1, len(on) + origin_x, band_y2,
+                                 (start + len(on)) // 2 + origin_x,
+                                 (band_y1 + band_y2) // 2))
     return cards
 
 

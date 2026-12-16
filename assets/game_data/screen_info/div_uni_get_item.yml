@@ -11,7 +11,7 @@ area_list:
   - 1060
   - 165
   text: 获得物品
-  lcs_percent: 0.6
+  lcs_percent: 0.8
 - area_name: 文本-物品名与数量
   area_type: none
   pc_rect:

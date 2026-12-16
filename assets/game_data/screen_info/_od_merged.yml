@@ -19824,6 +19824,13 @@
     - - 255
       - 255
       - 255
+  - area_name: 区域-祝福卡带
+    area_type: none
+    pc_rect:
+    - 270
+    - 240
+    - 1650
+    - 850
 - screen_id: div_uni_map
   screen_name: 差分宇宙-地图
   pc_alt: false
@@ -21622,7 +21629,7 @@
     - 1060
     - 165
     text: 获得物品
-    lcs_percent: 0.6
+    lcs_percent: 0.8
   - area_name: 文本-物品名与数量
     area_type: none
     pc_rect:
@@ -21746,7 +21753,7 @@
     - 1070
     - 190
     text: 失去站点卡
-    lcs_percent: 0.6
+    lcs_percent: 0.8
   - area_name: 文本-失去数量
     area_type: text
     pc_rect:
@@ -21932,3 +21939,276 @@
     - - 255
       - 255
       - 255
+- screen_id: div_uni_event_dialog
+  screen_name: 差分宇宙-事件对话
+  pc_alt: false
+  area_list:
+  - area_name: 标题-事件
+    area_type: text
+    pc_rect:
+    - 95
+    - 58
+    - 165
+    - 100
+    text: 事件
+    lcs_percent: 0.5
+  - area_name: 文本-左下事件
+    area_type: text
+    pc_rect:
+    - 185
+    - 928
+    - 240
+    - 968
+    text: 事件
+    lcs_percent: 0.5
+  - area_name: 箭头-继续
+    area_type: none
+    pc_rect:
+    - 1548
+    - 700
+    - 1608
+    - 755
+    goto_list:
+    - 差分宇宙-事件对话
+  - area_name: 按钮-选择
+    area_type: text
+    pc_rect:
+    - 1333
+    - 712
+    - 1830
+    - 770
+    text: 选择
+    lcs_percent: 0.5
+    goto_list:
+    - 差分宇宙-事件选项
+- screen_id: div_uni_event_options
+  screen_name: 差分宇宙-事件选项
+  pc_alt: false
+  area_list:
+  - area_name: 标志-查看祝福与方程
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 1475
+    - 45
+    - 1660
+    - 85
+    text: 查看祝福与方程
+    lcs_percent: 0.6
+  - area_name: 标志-左下事件
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 185
+    - 928
+    - 240
+    - 968
+    text: 事件
+    lcs_percent: 0.6
+  - area_name: 读数-宇宙碎片
+    area_type: none
+    pc_rect:
+    - 1750
+    - 45
+    - 1815
+    - 85
+  - area_name: 选项横带-1
+    area_type: none
+    pc_rect:
+    - 1330
+    - 150
+    - 1830
+    - 470
+  - area_name: 选项横带-2
+    area_type: none
+    pc_rect:
+    - 1330
+    - 355
+    - 1830
+    - 680
+  - area_name: 选项横带-3
+    area_type: none
+    pc_rect:
+    - 1330
+    - 570
+    - 1830
+    - 740
+  - area_name: 选项横带-4
+    area_type: none
+    pc_rect:
+    - 1330
+    - 750
+    - 1830
+    - 875
+  - area_name: 确定-行1位
+    area_type: none
+    pc_rect:
+    - 1675
+    - 385
+    - 1731
+    - 432
+    goto_list:
+    - 差分宇宙-事件对话
+    - 差分宇宙-信标已部署
+    - 差分宇宙-获得奇物
+    - 差分宇宙-战斗
+  - area_name: 确定-行2位
+    area_type: none
+    pc_rect:
+    - 1675
+    - 470
+    - 1731
+    - 610
+    goto_list:
+    - 差分宇宙-事件对话
+    - 差分宇宙-信标已部署
+    - 差分宇宙-获得奇物
+    - 差分宇宙-战斗
+  - area_name: 确定-行3位
+    area_type: none
+    pc_rect:
+    - 1675
+    - 650
+    - 1731
+    - 780
+    goto_list:
+    - 差分宇宙-事件对话
+    - 差分宇宙-信标已部署
+    - 差分宇宙-获得奇物
+    - 差分宇宙-战斗
+  - area_name: 确定-行4位
+    area_type: none
+    pc_rect:
+    - 1675
+    - 870
+    - 1731
+    - 910
+    goto_list:
+    - 差分宇宙-事件对话
+    - 差分宇宙-信标已部署
+    - 差分宇宙-获得奇物
+    - 差分宇宙-战斗
+- screen_id: div_uni_get_curio
+  screen_name: 差分宇宙-获得奇物
+  pc_alt: false
+  area_list:
+  - area_name: 标题-获得奇物
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 900
+    - 112
+    - 1018
+    - 158
+    text: 获得奇物
+    lcs_percent: 0.8
+  - area_name: 文本-数量行
+    area_type: none
+    pc_rect:
+    - 865
+    - 145
+    - 1055
+    - 185
+  - area_name: 文本-点击空白处关闭
+    area_type: text
+    pc_rect:
+    - 865
+    - 975
+    - 1055
+    - 1030
+    text: 点击空白处关闭
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-探索
+- screen_id: div_uni_equation_expand
+  screen_name: 差分宇宙-方程展开
+  pc_alt: false
+  area_list:
+  - area_name: 标题-方程展开
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 865
+    - 65
+    - 1055
+    - 132
+    text: 方程展开
+    lcs_percent: 0.6
+  - area_name: 文本-点击空白处关闭
+    area_type: text
+    pc_rect:
+    - 865
+    - 975
+    - 1055
+    - 1030
+    text: 点击空白处关闭
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-获得祝福
+- screen_id: div_uni_get_bless
+  screen_name: 差分宇宙-获得祝福
+  pc_alt: false
+  area_list:
+  - area_name: 标题-获得祝福
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 900
+    - 112
+    - 1018
+    - 158
+    text: 获得祝福
+    lcs_percent: 0.8
+  - area_name: 文本-点击空白处关闭
+    area_type: text
+    pc_rect:
+    - 865
+    - 975
+    - 1055
+    - 1030
+    text: 点击空白处关闭
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-选择祝福
+- screen_id: div_uni_station_card_upgrade
+  screen_name: 差分宇宙-站点卡升级
+  pc_alt: false
+  area_list:
+  - area_name: 标题-站点卡升级
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 870
+    - 142
+    - 1050
+    - 192
+    text: 站点卡升级
+    lcs_percent: 0.8
+  - area_name: 文本-总数量
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 895
+    - 205
+    - 1025
+    - 255
+    text: 总数量
+    lcs_percent: 0.6
+  - area_name: 站点卡列表
+    area_type: none
+    pc_rect:
+    - 660
+    - 350
+    - 1250
+    - 810
+  - area_name: 文本-点击空白处关闭
+    area_type: text
+    pc_rect:
+    - 860
+    - 962
+    - 1060
+    - 1015
+    text: 点击空白处关闭
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-探索

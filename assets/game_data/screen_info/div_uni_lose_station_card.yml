@@ -11,7 +11,7 @@ area_list:
   - 1070
   - 190
   text: 失去站点卡
-  lcs_percent: 0.6
+  lcs_percent: 0.8
 - area_name: 文本-失去数量
   area_type: text
   pc_rect:
