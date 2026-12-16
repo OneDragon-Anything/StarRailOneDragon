@@ -35,10 +35,19 @@ class DivUniEnterFight(SrOperation):
     提示框。战斗动画、过场、位面首领战后的像素转场只等不判失败,总等待
     由轮数封顶兜底。
     起点:差分宇宙-探索(敌人在跟前,调用方已认到提示框),或战斗中、
-    战后页面上(上一场还没收尾);终点:差分宇宙-探索(附近没有敌人)。
+    战后页面上(上一场还没收尾)。第一次进起点、又不在对局探索时,认一遍
+    「战斗或战后页面」的标志(战斗行动标识、战后各选择页、说明弹窗、
+    战斗失败页),认出任意一个才交给战后处理;一个都认不出等 1 秒再看,
+    连等 10 轮仍认不出失败「起点画面不是战斗或战后页面(认出的是「X」)」
+    (防在无关画面上把干等当战斗)。第二次以后进起点(攻击后、战后处理
+    回来)行为不变:什么都认不出也只等、不失败——战斗结束只看「进了
+    奖励页面」或「回到了对局探索」两个信号,中间状态一律只等。
+    终点:差分宇宙-探索(附近没有敌人)。
     副作用:不可逆——这场战斗打了就是打了,战后的祝福、方程、奇物按位置
     选定即生效;technique_first 开着时先按秘技,可能用掉秘技点;秘技点
     不足时游戏弹的补点窗口只点「取消」,不吃零食。
+    等待上限:「战后处理」最多等 MAX_WAIT_ROUNDS 轮、每轮等 2 秒(加识别
+    约 2.5 秒),约 4~5 分钟;那个节点另有 480 秒的时间兜底。
     耗时约 1 分钟,经 MCP 跑要用不等待结果的方式发起(block=false),
     再用 get_run_status 取结果。
 
@@ -83,6 +92,21 @@ class DivUniEnterFight(SrOperation):
     MAX_POPUP_CLICKS: ClassVar[int] = 10
     #: 秘技点读数的上限:读出比它大的数是读错了(实机把 4 读成过 7)
     MAX_TECHNIQUE_POINTS: ClassVar[int] = 5
+    #: 第一次进起点、不在对局探索时的连等封顶(轮,每轮 1 秒):等画面
+    #: 从过场里稳定出来
+    MAX_START_WAITS: ClassVar[int] = 10
+    #: 「战斗或战后页面」的标志清单(画面,区域),第一次进起点、不在对局
+    #: 探索时逐个认,认出任意一个才算真的在战斗 / 战后流程里
+    BATTLE_PAGE_MARKS: ClassVar[list[tuple[str, str]]] = [
+        ('差分宇宙-战斗', '标识-敌方行动中'),
+        ('差分宇宙-战斗', '标识-我方行动中'),
+        ('差分宇宙-选择祝福', '标题-选择祝福'),
+        ('差分宇宙-选择方程', '标题-选择方程'),
+        ('差分宇宙-选择奇物', '标题-选择奇物'),
+        ('差分宇宙-说明弹窗', '文本-点击空白处关闭'),
+        ('差分宇宙-面具升级', '文本-点击空白处关闭'),
+        ('大世界-战斗失败', '标题-战斗失败'),
+    ]
 
     def __init__(self, ctx: SrContext, technique_first: bool = False,
                  bless_slot: int = 1, curio_slot: int = 1, equation_slot: int = 1):
@@ -113,13 +137,17 @@ class DivUniEnterFight(SrOperation):
         self.last_alert_time: float = 0  # 上次认到提示框的时间
         self.last_no_alert_time: float = 0  # 上次没认到提示框的时间
         self.last_not_in_world_time: float = 0  # 上次不在对局探索(战斗/奖励页/过场)的时间
+        self._started: bool = False  # 本次运行是否已进过一次起点节点
+        self._start_waits: int = 0  # 第一次进起点时等「战斗或战后页面」标志的连等轮数
 
     def handle_init(self) -> None:
-        """每次 execute 前把三个计时按当下重置。"""
+        """每次 execute 前把三个计时按当下重置,起点加固状态归零。"""
         now = time.time()
         self.last_alert_time = now
         self.last_no_alert_time = now
         self.last_not_in_world_time = now
+        self._started = False
+        self._start_waits = 0
 
     @node_from(from_name='攻击', status=STATUS_ATTACKED)
     @node_from(from_name='战后处理')
@@ -134,10 +162,28 @@ class DivUniEnterFight(SrOperation):
         if self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
             # 回到对局探索:没有提示框的计时从现在重新起算
             # (打完回到探索后提示框可能晚一两秒才消失)
+            self._started = True
             self.last_alert_time = now
             self.last_no_alert_time = now
             return self.round_success(status=DivUniEnterFight.STATUS_ON_EXPLORE)
+        if not self._started:
+            # 第一次进起点(等它认出标志或等满 10 轮,这段判定才算走完):
+            # 不在对局探索时认「战斗或战后页面」的标志,防在无关画面
+            # (如实机的事件对话页)上把干等当战斗
+            for mark_screen, mark_area in DivUniEnterFight.BATTLE_PAGE_MARKS:
+                if self.round_by_find_area(screen, mark_screen, mark_area).is_success:
+                    self._started = True
+                    break
+            else:
+                self._start_waits += 1
+                if self._start_waits > DivUniEnterFight.MAX_START_WAITS:
+                    screen_name = self.check_and_update_current_screen(screen)
+                    return self.round_fail(status=(
+                        '起点画面不是战斗或战后页面'
+                        f'(认出的是「{screen_name if screen_name else "未认出"}」)'))
+                return self.round_wait(status='起点画面未认出战斗或战后标志,再等一轮', wait=1)
         # 奖励页面、战斗中、过场:刷新「进过战斗」计时,交给战后处理
+        # (起点判定走完以后再进本节点,什么都不认出也只等不失败)
         self.last_not_in_world_time = now
         return self.round_success(status=DivUniEnterFight.STATUS_NOT_EXPLORE)
 

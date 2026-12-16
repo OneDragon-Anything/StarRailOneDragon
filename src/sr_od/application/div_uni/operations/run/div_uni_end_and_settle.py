@@ -1,15 +1,40 @@
+import re
 from typing import ClassVar
+
+from cv2.typing import MatLike
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.utils.log_utils import log
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import read_area_text
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
+
+#: 结算页画面名
+SETTLE_SCREEN: str = '差分宇宙-结算'
+#: 奖励行所在的读数区(画面档纯定位区):「获得解锁材料」「获得拟合值」
+#: 两行标签和数值都在这个范围里
+AREA_REWARD_BLOCK: str = '读数-获得奖励'
+#: 宇宙碎片总数的读数区(画面档纯定位区)
+AREA_SHARD: str = '读数-宇宙碎片'
+
+
+def _number_after(text: str, label: str) -> str | None:
+    """读数文本里 label 后面最先出现的数字串;label 或数字没读到返回 None。"""
+    idx = text.find(label)
+    if idx < 0:
+        return None
+    matched = re.search(r'\d+', text[idx + len(label):])
+    return matched.group(0) if matched else None
 
 
 class DivUniEndAndSettle(SrOperation):
     """结束当前差分宇宙对局并结算:打开暂停菜单、点「结束并结算」、确认,
-    看完结算页点「返回主界面」,停在差分宇宙入口。
+    读结算页的奖励读数(拟合值、解锁材料、宇宙碎片),点「返回主界面」,
+    停在差分宇宙入口;成功状态带读到的奖励,形如「已回到差分宇宙入口
+    (结算:拟合值 50,解锁材料 5,宇宙碎片 207)」,哪项没读到就不写那项,
+    三项都没读到写「结算:未读到奖励」。
     起点:差分宇宙-探索(对局探索)或差分宇宙-暂停菜单;终点:差分宇宙(入口)。
     副作用:不可逆——本局进度清空,按当前进度结算奖励(拟合值、积分、解锁材料)。
     """
@@ -36,6 +61,7 @@ class DivUniEndAndSettle(SrOperation):
         self._settle_waits: int = 0
         self._confirm_waits: int = 0
         self._back_waits: int = 0
+        self._settle_summary: str | None = None  # 结算页奖励读数(第一次进点返回主界面节点时读)
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -111,6 +137,10 @@ class DivUniEndAndSettle(SrOperation):
     @operation_node(name='点返回主界面', node_max_retry_times=10)
     def click_back(self) -> OperationRoundResult:
         screen = self.last_screenshot
+        if self._settle_summary is None:
+            # 第一次进本节点时读结算页奖励(重试重进不重读);点按钮以前读,
+            # 返回主界面以后页面就没了
+            self._settle_summary = self._read_settle_rewards(screen)
         self._back_waits += 1
         if self._back_waits > DivUniEndAndSettle.MAX_BACK_WAITS:
             return self.round_fail(
@@ -121,5 +151,27 @@ class DivUniEndAndSettle(SrOperation):
             pre_delay=0.3, success_wait=2, retry_wait=1)
         if result.is_success:
             # until 的成功等待已在点击函数里睡过(success_wait=2),换状态不再补等
-            return self.round_success(status=DivUniEndAndSettle.STATUS_BACK_ENTRY)
+            return self.round_success(
+                status=f'{DivUniEndAndSettle.STATUS_BACK_ENTRY}({self._settle_summary})')
         return result
+
+    def _read_settle_rewards(self, screen: MatLike) -> str:
+        """读结算页的奖励读数,拼「结算:…」文案;哪项没读到就不写那项,
+        三项都没读到写「结算:未读到奖励」(无奖励的局奖励行不在)。"""
+        reward_text = read_area_text(self.ctx, screen, SETTLE_SCREEN, AREA_REWARD_BLOCK)
+        shard_text = read_area_text(self.ctx, screen, SETTLE_SCREEN, AREA_SHARD)
+        log.info('%s 结算页读数:奖励区「%s」宇宙碎片「%s」',
+                 self.display_name, reward_text, shard_text)
+        items: list[str] = []
+        fit_value = _number_after(reward_text, '获得拟合值')
+        if fit_value is not None:
+            items.append(f'拟合值 {fit_value}')
+        material = _number_after(reward_text, '获得解锁材料')
+        if material is not None:
+            items.append(f'解锁材料 {material}')
+        shard_matched = re.search(r'\d+', shard_text)
+        if shard_matched is not None:
+            items.append(f'宇宙碎片 {shard_matched.group(0)}')
+        if len(items) == 0:
+            return '结算:未读到奖励'
+        return '结算:' + ','.join(items)
