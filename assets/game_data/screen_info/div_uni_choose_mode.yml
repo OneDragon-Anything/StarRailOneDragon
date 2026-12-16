@@ -42,6 +42,8 @@ area_list:
   - 558
   text: 周期演算
   lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-周期演算
 - area_name: 文本-本周额外拟合值
   area_type: text
   pc_rect:

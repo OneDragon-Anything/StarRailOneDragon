@@ -193,3 +193,12 @@ area_list:
   lcs_percent: 0.6
   goto_list:
   - 差分宇宙-欢愉假面
+- area_name: 红色提示条-无奖励
+  area_type: text
+  pc_rect:
+  - 1095
+  - 164
+  - 1886
+  - 201
+  text: 均衡等级大幅超过当前难度，无法获得解锁材料、拟合值和积分
+  lcs_percent: 0.6

@@ -69,3 +69,21 @@ area_list:
   - 555
   - 1560
   - 700
+- area_name: 文本-卡带
+  area_type: text
+  pc_rect:
+  - 385
+  - 582
+  - 505
+  - 622
+  text: 卡带
+  lcs_percent: 0.6
+- area_name: 文本-当前进度拟合值
+  area_type: text
+  pc_rect:
+  - 380
+  - 632
+  - 465
+  - 669
+  text: 拟合值
+  lcs_percent: 0.6

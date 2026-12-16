@@ -39,7 +39,7 @@ area_list:
   - 450
   - 630
   - 488
-  text: 常规演算
+  text: 演算
   lcs_percent: 0.6
 - area_name: 读数-拟合等级
   area_type: none
@@ -69,3 +69,28 @@ area_list:
   - 305
   - 1690
   - 795
+- area_name: 文本-获得解锁材料
+  area_type: text
+  pc_rect:
+  - 243
+  - 728
+  - 370
+  - 768
+  text: 获得解锁材料
+  lcs_percent: 0.6
+- area_name: 文本-获得拟合值
+  area_type: text
+  pc_rect:
+  - 243
+  - 780
+  - 358
+  - 820
+  text: 获得拟合值
+  lcs_percent: 0.6
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1500
+  - 295
+  - 1655
+  - 345
