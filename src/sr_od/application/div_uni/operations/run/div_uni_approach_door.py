@@ -7,11 +7,11 @@ from one_dragon.utils import str_utils
 from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     EXPLORE_SCREEN,
+    SCAN_STEP_ANGLE,
     DoorTarget,
     find_pink_door,
     is_door_bottom_shrinking,
     read_area_text,
-    scan_turn_angle,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -22,14 +22,15 @@ class DivUniApproachDoor(SrOperation):
     「F 随意门」交互提示;做完停在对局探索画面、人站在门正前方。
     做法:没有交互提示时先按当前朝向直走(不看门板,每走一步都看 F 提示;
     从出生点出发时朝向正对门,走到被门挡住提示就出),直走若干步仍看不到
-    门板才按扫描序列转镜头找;看到门板就对准它一步步走过去。
+    门板才往一个方向转镜头找(每步 30 度,转满一圈);看到门板就对准它
+    一步步走过去。
     起点:差分宇宙-探索;终点:差分宇宙-探索(右下角有「F 随意门」提示)。
     「F 随意门」只在人物贴着门板正面时出现:离门 1.5~2 米、站在侧面或
     背面都不出。门的背面没有眼睛、把手在右,贴着背面提示永远不出。
     失败状态:
     - 「走到门前超时…」:总轮数封顶(画面被别的窗口盖上、原地打转等);
     - 「不在对局探索画面…」:对局外的窗口盖了上来;
-    - 「转了一圈没看到随意门」:直走加扫描一圈(12 个方向)都没认出门板,
+    - 「转了一圈没看到随意门」:直走加往一个方向转满一圈都没认出门板,
       可能这张图的光照下颜色不对,或门被挡住;
     - 「贴着门板走满 15 步也不出「随意门」提示,可能在门的背面」:一路
       对准门板走到贴住仍无提示,多半在门的背面;
@@ -49,11 +50,12 @@ class DivUniApproachDoor(SrOperation):
     #: 「离开探索」连续这么多轮认不出楼层类型才判画面被盖(对局外的窗口
     #: 盖上来时左上角的「位面」认不出,循环要停)
     LEFT_EXPLORE_ROUNDS: ClassVar[int] = 2
-    #: 走到门前的总轮数封顶(每轮约 1 秒;直走 10 步 + 扫描一圈 12 轮 +
+    #: 走到门前的总轮数封顶(每轮约 1 秒;直走 10 步 + 扫描一圈 11 轮 +
     #: 对准门连走 15 步都远走不满它,留足余量)
     MAX_WALK_ROUNDS: ClassVar[int] = 80
-    #: 扫描累计封顶(步):直走满步后转满一圈没有够大的粉色块判失败
-    MAX_SCAN_STEPS: ClassVar[int] = 12
+    #: 扫描累计封顶(步):出发朝向在扫描前已经看过,再往一个方向每步 30 度
+    #: 转 11 步就把一圈看完;都看不到门板判失败
+    MAX_SCAN_STEPS: ClassVar[int] = 11
     #: 看不到门板时先按当前朝向直走的步数封顶:从出生点出发朝向正对门,
     #: 走到被门挡住提示就出;走满还没出才转扫描
     MAX_BLIND_STEPS: ClassVar[int] = 10
@@ -157,34 +159,36 @@ class DivUniApproachDoor(SrOperation):
         """没有交互提示:看不到门板先直走,看到了对准走过去,直走够多才扫描。"""
         door = find_pink_door(self.ctx, screen)
         self._seen_door = door
-        if door is not None and not self._is_facings_abandoned(self._facing):
-            # 有进展:扫描与直走计数清零,扫描序列由近及远重来
-            self._scan_steps = 0
-            self._blind_steps = 0
-            if not door.is_aligned:
-                if self._should_skip_sway_turn(door.turn_angle):
-                    # 镜头在两块门板间来回摆:不再转,直接往前走
-                    self._opposite_turns = 0
-                    log.info('%s 修正转向连摆 %d 次,不再转,直接往前走',
-                             self.display_name, DivUniApproachDoor.OPPOSITE_TURN_LIMIT)
-                    return self._step_forward(door)
-                self._remember_turn(door.turn_angle)
-                self._facing += door.turn_angle
-                # 3D 场景对准没有屏上控件,按门板偏差换算的角度转镜头(同 DivUniTurnView)
-                self.ctx.controller.turn_by_angle(door.turn_angle)
-                log.info('%s 看到门板 %s 没对准,转 %.1f 度',
-                         self.display_name, door, door.turn_angle)
-                return self.round_wait(
-                    status=f'看到门板{door},偏差 {door.deviation_x:+d} 像素,转 {door.turn_angle:.1f} 度',
-                    wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
-            return self._step_forward(door)
-        return self._walk_blind_then_scan(
-            '门板在放弃过的朝向' if door is not None else '没看到门板')
+        if door is None:
+            return self._walk_blind_then_scan('没看到门板')
+        if self._is_facings_abandoned(self._facing):
+            # 当前朝向刚判成不是门:不朝它直走,直接接着扫描
+            return self._scan_next_step('门板在放弃过的朝向')
+        # 有进展:扫描与直走计数清零,扫描序列由近及远重来
+        self._scan_steps = 0
+        self._blind_steps = 0
+        if not door.is_aligned:
+            if self._should_skip_sway_turn(door.turn_angle):
+                # 镜头在两块门板间来回摆:不再转,直接往前走
+                self._opposite_turns = 0
+                log.info('%s 修正转向连摆 %d 次,不再转,直接往前走',
+                         self.display_name, DivUniApproachDoor.OPPOSITE_TURN_LIMIT)
+                return self._step_forward(door)
+            self._remember_turn(door.turn_angle)
+            self._facing += door.turn_angle
+            # 3D 场景对准没有屏上控件,按门板偏差换算的角度转镜头(同 DivUniTurnView)
+            self.ctx.controller.turn_by_angle(door.turn_angle)
+            log.info('%s 看到门板 %s 没对准,转 %.1f 度',
+                     self.display_name, door, door.turn_angle)
+            return self.round_wait(
+                status=f'看到门板{door},偏差 {door.deviation_x:+d} 像素,转 {door.turn_angle:.1f} 度',
+                wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
+        return self._step_forward(door)
 
     def _walk_blind_then_scan(self, reason: str) -> OperationRoundResult:
-        """看不到可用的门板:先按当前朝向直走(从出生点出发时朝向正对门,
-        走到被门挡住 F 就出),直走满步数才进扫描。"""
-        if self._blind_steps < DivUniApproachDoor.MAX_BLIND_STEPS:
+        """看不到门板:还没开始扫描时先按当前朝向直走(从出生点出发时朝向
+        正对门,走到被门挡住 F 就出);直走满步或扫描已经开始就接着扫描。"""
+        if self._scan_steps == 0 and self._blind_steps < DivUniApproachDoor.MAX_BLIND_STEPS:
             self._blind_steps += 1
             # 3D 场景走路没有屏上控件,只能按住方向键(模拟宇宙楼层移动同一做法)
             self.ctx.controller.move('w', DivUniApproachDoor.FORWARD_STEP_SECONDS)
@@ -192,17 +196,15 @@ class DivUniApproachDoor(SrOperation):
                      self._blind_steps)
             return self.round_wait(
                 status=f'{reason},先直走第 {self._blind_steps} 步', wait=0.3)
-        return self._scan_next_step(
-            f'直走 {DivUniApproachDoor.MAX_BLIND_STEPS} 步没看到门板')
+        return self._scan_next_step(reason)
 
     def _scan_next_step(self, reason: str) -> OperationRoundResult:
-        """按扫描序列转下一步(直走满步仍没看到门板)。"""
+        """往一个方向转 30 度看下一步(直走满步仍没看到门板)。"""
         self._scan_steps += 1
         if self._scan_steps > DivUniApproachDoor.MAX_SCAN_STEPS:
             return self._fail_with_screenshot('转了一圈没看到随意门')
-        # scan_turn_angle 是「相对起点的目标方向」不是「再转多少度」:
-        # 记累计朝向、每次只转差值,序列走完左右各看 180 度
-        target = scan_turn_angle(self._scan_steps)
+        # 每步只转 30 度:转镜头是开环的一次鼠标位移,一次转的角度太大实际转不满
+        target = SCAN_STEP_ANGLE * self._scan_steps
         turn = target - self._facing
         self._facing = target
         # 3D 场景找目标没有屏上控件,只能鼠标相对移动转镜头(同模拟宇宙)
@@ -236,13 +238,13 @@ class DivUniApproachDoor(SrOperation):
         self._door_bottoms.append(door.y2)
         if is_door_bottom_shrinking(self._door_bottoms):
             # 走近时门板下沿一路往上缩:对准的是高处的东西(实机:粉紫色广告牌
-            # 把人物带到位面边界),不是地上的门;放弃这个朝向接着直走、扫描
+            # 把人物带到位面边界),不是地上的门;不朝它走,放弃这个朝向接着扫描
             self._abandoned_facings.append(self._facing)
             self._door_bottoms = []
             self._forward_steps = 0
-            log.info('%s 门板下沿连续上缩,放弃朝向 %.0f 度,接着直走扫描',
+            log.info('%s 门板下沿连续上缩,放弃朝向 %.0f 度,接着扫描',
                      self.display_name, self._facing)
-            return self._walk_blind_then_scan('目标下沿上缩,放弃')
+            return self._scan_next_step('目标下沿上缩,放弃')
         self._forward_steps += 1
         if self._forward_steps >= DivUniApproachDoor.MAX_FORWARD_STEPS:
             return self._fail_with_screenshot(
@@ -261,10 +263,13 @@ class DivUniApproachDoor(SrOperation):
         (找门靠颜色,出问题要能回看画面;接手的 op 或人从已知朝向开始)。"""
         file_name = self.save_screenshot(prefix='随意门失败')
         log.info('%s 失败(%s),存图 %s', self.display_name, status, file_name)
-        if self._facing != 0:
-            # 3D 场景转镜头没有屏上控件:按累计朝向取负转回出发朝向(同 DivUniTurnView)
-            self.ctx.controller.turn_by_angle(-self._facing)
-            log.info('%s 镜头转回出发朝向(转 %.1f 度)', self.display_name, -self._facing)
-            self._facing = 0.0
-            return self.round_fail(status=status, wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
-        return self.round_fail(status=status)
+        # 就近转回出发朝向(不超过 180 度):转镜头是开环的一次鼠标位移,
+        # 一次转的角度太大实际转不满
+        turn_back = -((self._facing + 180.0) % 360.0 - 180.0)
+        self._facing = 0.0
+        if turn_back == 0:
+            return self.round_fail(status=status)
+        # 3D 场景转镜头没有屏上控件:按累计朝向的差值转回出发朝向(同 DivUniTurnView)
+        self.ctx.controller.turn_by_angle(turn_back)
+        log.info('%s 镜头转回出发朝向(转 %.1f 度)', self.display_name, turn_back)
+        return self.round_fail(status=status, wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
