@@ -66,9 +66,9 @@ class DivUniReachNextStationPage(SrOperation):
         '差分宇宙-信标已部署',
         EXPLORE_SCREEN,
     ]
-    #: 起点判定的连等封顶(轮,每轮 1 秒):探索的「楼层类型」标志线上
-    #: 有过连续几帧漏认的记录,先再看几轮再判失败
-    MAX_START_WAITS: ClassVar[int] = 3
+    #: 起点判定的连等封顶(轮,每轮 1 秒):按门以后的加载画面可能持续几秒,
+    #: 探索的「楼层类型」标志线上也有过连续几帧漏认的记录,先再看一会儿再判失败
+    MAX_START_WAITS: ClassVar[int] = 15
     #: 判断去向的连等封顶(轮):弹窗链每步 1~3 秒,最长的一条链 6 步;
     #: 选奇迹子 op 自己约 10 秒
     MAX_WHERE_WAITS: ClassVar[int] = 40

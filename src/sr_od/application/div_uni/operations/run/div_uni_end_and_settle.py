@@ -31,10 +31,11 @@ def _number_after(text: str, label: str) -> str | None:
 
 class DivUniEndAndSettle(SrOperation):
     """结束当前差分宇宙对局并结算:打开暂停菜单、点「结束并结算」、确认,
-    读结算页的奖励读数(拟合值、解锁材料、宇宙碎片),点「返回主界面」,
+    读结算页的奖励读数(积分、拟合值、解锁材料、宇宙碎片),点「返回主界面」,
     停在差分宇宙入口;成功状态带读到的奖励,形如「已回到差分宇宙入口
-    (结算:拟合值 50,解锁材料 5,宇宙碎片 207)」,哪项没读到就不写那项,
-    三项都没读到写「结算:未读到奖励」。
+    (结算:拟合值 50,解锁材料 5,宇宙碎片 207)」,哪项没读到就不写那项
+    (没通关的局没有积分行,无奖励的局没有拟合值和解锁材料),都没读到写
+    「结算:未读到奖励」。
     起点:差分宇宙-探索(对局探索)或差分宇宙-暂停菜单;终点:差分宇宙(入口)。
     副作用:不可逆——本局进度清空,按当前进度结算奖励(拟合值、积分、解锁材料)。
     """
@@ -157,12 +158,15 @@ class DivUniEndAndSettle(SrOperation):
 
     def _read_settle_rewards(self, screen: MatLike) -> str:
         """读结算页的奖励读数,拼「结算:…」文案;哪项没读到就不写那项,
-        三项都没读到写「结算:未读到奖励」(无奖励的局奖励行不在)。"""
+        都没读到写「结算:未读到奖励」(无奖励的局奖励行不在)。"""
         reward_text = read_area_text(self.ctx, screen, SETTLE_SCREEN, AREA_REWARD_BLOCK)
         shard_text = read_area_text(self.ctx, screen, SETTLE_SCREEN, AREA_SHARD)
         log.info('%s 结算页读数:奖励区「%s」宇宙碎片「%s」',
                  self.display_name, reward_text, shard_text)
         items: list[str] = []
+        score = _number_after(reward_text, '积分')
+        if score is not None:
+            items.append(f'积分 {score}')
         fit_value = _number_after(reward_text, '获得拟合值')
         if fit_value is not None:
             items.append(f'拟合值 {fit_value}')

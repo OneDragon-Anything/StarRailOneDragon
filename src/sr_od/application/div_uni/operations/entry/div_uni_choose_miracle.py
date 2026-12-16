@@ -16,7 +16,7 @@ class DivUniChooseMiracle(SrOperation):
     起点:差分宇宙-愿力满盈;终点三选一,随愿力满盈的出现时机和奇迹内容:
     开局选完面具以后 → 差分宇宙-选择方程;对局里从站点出口走到 →
     差分宇宙-选择下一站;奇迹选到「指定 1 个区域」这类时会落到
-    差分宇宙-选择站点卡(选卡页,由 DivUniEnterDoor 的 card_slot 接着选)。
+    差分宇宙-选择站点卡(选卡页,由 DivUniReachNextStationPage 的 card_slot 接着选)。
     落点不是这三页时本 op 失败,状态会写明。
     副作用:不可逆——奇迹选定就吃了。「重随」会换卡并消耗次数,本 op 永不点。
 
