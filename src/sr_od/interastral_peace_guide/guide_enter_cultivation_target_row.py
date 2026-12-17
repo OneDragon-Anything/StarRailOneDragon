@@ -28,6 +28,12 @@ SCROLL_DRAG_DISTANCE: int = 270
 SCROLL_READ_LIMIT: int = 3
 """续读次数上限:每屏约三行,三屏够放下九行;超过按「没有读到」收场,防拖拽不动时空转"""
 
+BACK_TO_TOP_DRAG_TIMES: int = 4
+"""回顶拖拽次数:每次在「副本列表」上下沿各留 40 像素,行程约一个可视区的八成,四次超过这个页面最长的滚动范围;拖过头只是回弹"""
+
+BACK_TO_TOP_DRAG_INSET: int = 40
+"""回顶拖拽起止点离「副本列表」区域上下沿的距离"""
+
 STATUS_SCROLL_NEXT: str = '还要往下读'
 STATUS_ROW_SELECTED: str = '已选中'
 STATUS_RE_READ: str = '原地重读'
@@ -97,8 +103,20 @@ class GuideEnterCultivationTargetRow(SrOperation):
     @node_from(from_name='等待画面加载')
     @operation_node(name='回到页顶')
     def back_to_top(self) -> OperationRoundResult:
-        return self.round_by_click_area('指南-生存索引', '条目-培养目标',
-                                        pre_delay=0.3, success_wait=1, retry_wait=1)
+        result = self.round_by_click_area('指南-生存索引', '条目-培养目标',
+                                          pre_delay=0.3, success_wait=1, retry_wait=1)
+        if not result.is_success:
+            return result
+        # 分类已选中时再点条目,页面不会回到顶部,回顶靠把列表拖回开头
+        # 列表有惯性,最后一次拖完多等一秒再进下一节点
+        list_area = self.ctx.screen_loader.get_area('星际和平指南', '副本列表')
+        x: int = list_area.rect.center.x
+        point_from = Point(x, list_area.rect.y1 + BACK_TO_TOP_DRAG_INSET)
+        point_to = Point(x, list_area.rect.y2 - BACK_TO_TOP_DRAG_INSET)
+        for _ in range(BACK_TO_TOP_DRAG_TIMES):
+            self.ctx.controller.drag_to(point_to, point_from, duration=0.3)
+            time.sleep(0.3)
+        return self.round_success(wait=1)
 
     @node_from(from_name='回到页顶')
     @node_from(from_name='等待画面加载', status=STATUS_RE_READ)
@@ -144,7 +162,8 @@ class GuideEnterCultivationTargetRow(SrOperation):
             read.rows, self.mission, self.max_power, self.ornament_qty, self.after_y)
         if row is not None:
             self.selected_row = row
-            row_idx = read.rows.index(row) + 1
+            band_rows: list[CultivationTargetRow] = [r for r in read.rows if r.band == row.band]
+            row_idx: int = band_rows.index(row) + 1
             log.info('选中 %s 段第 %s 行 缺口 %s 单次开拓力 %s 进入 %s',
                      row.band.value, row_idx, row.gap, row.unit_power, row.enter_point)
             return self.round_success(status=STATUS_ROW_SELECTED)

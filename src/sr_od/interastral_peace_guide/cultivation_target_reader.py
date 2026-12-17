@@ -14,6 +14,7 @@ from enum import Enum, auto
 from cv2.typing import MatLike
 
 from one_dragon.base.geometry.point import Point
+from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.screen.screen_area import ScreenArea
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum, find_area_in_screen
 from one_dragon.utils import str_utils
@@ -29,6 +30,12 @@ WEEKLY_ROW_HEIGHT: int = 135
 
 WEEKLY_TIMES_KEYWORD: str = '本周可领取奖励次数'
 """周本行的标志文字:和它纵向相差不到一个行高的「进入」是周本行的,不选;不要求次数是 0/3"""
+
+GAP_STRIP_TOP_OFFSET: int = 15
+"""缺口数字条上沿离「进入」中心的纵向距离:实机截图上数字框最高落在中心下方 19 像素,上沿再放宽一点"""
+
+GAP_STRIP_BOTTOM_OFFSET: int = 52
+"""缺口数字条下沿离「进入」中心的纵向距离:实机截图上数字框最低落在中心下方 43 像素,下沿再放宽一点"""
 
 BAND_TITLE_CN: dict[CultivationTargetBand, str] = {
     CultivationTargetBand.MATERIAL: '培养还需获取资源',
@@ -107,6 +114,27 @@ def _center_in_rect(x: float, y: float, rect_x1: int, rect_y1: int, rect_x2: int
     return rect_x1 <= x <= rect_x2 and rect_y1 <= y <= rect_y2
 
 
+def _read_gap_strip(ctx: SrContext, screen: MatLike, icon_area: ScreenArea, enter_y: int) -> list[int]:
+    """单独识别一行材料行的「数字条」,返回其中的正整数。
+
+    数字条 = 横向取「材料行图标区」的横向范围,纵向取「进入」中心下方 GAP_STRIP_TOP_OFFSET
+    到 GAP_STRIP_BOTTOM_OFFSET;纵向夹在图标区的纵向范围以内。整块列表识别的检测阶段
+    会漏掉部分小数字,单独裁出这一条再识别读得出。
+    """
+    top: int = max(enter_y + GAP_STRIP_TOP_OFFSET, icon_area.rect.y1)
+    bottom: int = min(enter_y + GAP_STRIP_BOTTOM_OFFSET, icon_area.rect.y2)
+    if top >= bottom:
+        return []
+    strip_rect: Rect = Rect(icon_area.rect.x1, top, icon_area.rect.x2, bottom)
+    strip_items = ctx.ocr_service.get_ocr_result_list(screen, rect=strip_rect, crop_first=True)
+    values: list[int] = []
+    for item in strip_items:
+        value = _positive_int_of(item.data or '')
+        if value is not None:
+            values.append(value)
+    return values
+
+
 def read_cultivation_target_rows(ctx: SrContext, screen: MatLike,
                                  band_above: CultivationTargetBand = CultivationTargetBand.MATERIAL
                                  ) -> CultivationTargetRowsRead:
@@ -178,6 +206,7 @@ def read_cultivation_target_rows(ctx: SrContext, screen: MatLike,
                     value = _positive_int_of(item.data or '')
                     if value is not None:
                         gap_values.append(value)
+            gap_values.extend(_read_gap_strip(ctx, screen, icon_area, enter_point.y))
             gap = max(gap_values) if gap_values else None
 
         power_values: list[int] = []
