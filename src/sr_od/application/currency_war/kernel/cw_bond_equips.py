@@ -40,6 +40,7 @@ def _parse_badge(eq) -> tuple[str, ...]:
 def _parse_tape(eq) -> tuple[str, ...]:
     """骇客卡带的羁绊贡献 → (羁绊名) 或 ():卡带 = 无条件计数 +1(可双计,区别于星徽)。
     效果文字写法为 X羁绊+1(例:欢愉羁绊+1);X 须正好是羁绊注册表里的羁绊名,不是不认。
+    「+1」只写在「+」版效果行,基础版按规则不算 +1;画面读数分不出两档(两档图标同图),现在仍整条按 +1 算(已知偏差)。
     """
     if eq is None or eq.category != CAT_HACKER_MOD:
         return ()
