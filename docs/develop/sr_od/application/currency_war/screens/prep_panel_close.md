@@ -7,9 +7,9 @@
 ## 1. 分发判定
 
 - 阶段一身份分发(两画面都登记在 `kernel/cw_dispatch_tables.py::CW_DISPATCH_SCREENS`;分发结构 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2):
-  - 「货币战争-备战-开拓商店」(开拓银轨凑够两人时游戏自动弹出一次)→ `CwScreenPioneerShopClose`,journal 名「开拓商店收起」;
+  - 「货币战争-备战-开拓商店」(开拓银轨凑够两人时游戏自动弹出一次)→ 链形分支(先解锁、拒绝即收店):先派 `operations/cw_screen/cw_unlock_train_shop.py::CwUnlockTrainShop`,journal 名「开拓商店解锁」——展示卡形态(首开空池锁住态,徽记不渲染)只有解锁一条路,只有一种选择的直接写死;它自己认面板形态,非展示卡形态带原因拒绝,拒绝或解锁未生效 → 接派 `CwScreenPioneerShopClose`(journal 名「开拓商店收起」);解锁成功后面板已是四槽形态,下一帧照常走收店;
   - 「货币战争-备战-黑市商店」(翡翠在场上时每进一个新节点自动弹出)→ `CwScreenBlackMarketClose`,journal 名「黑市商店关闭」。
-- 两个 journal 名都在 `FAIL_STREAK_NON_CLEARING_JOURNALS`(清理型:收回面板不改变对局内容,成功不清连续失败计数窗);op 失败 → 外循环 `on_fail_retry` 重试,连续失败达 `OP_FAIL_REDISPATCH_LIMIT` 停局。
+- 「开拓商店收起」「黑市商店关闭」两个 journal 名都在 `FAIL_STREAK_NON_CLEARING_JOURNALS`(清理型:收回面板不改变对局内容,成功不清连续失败计数窗);「开拓商店解锁」成功 = 面板解锁回四槽形态(消费展示卡),是推进型,不入表。op 失败 → 外循环 `on_fail_retry` 重试,连续失败达 `OP_FAIL_REDISPATCH_LIMIT` 停局;开拓商店链两 dispatch 传同一 chain_key「开拓商店链」归组计数,展示卡买不起等解锁不了的软锁态同样由此停局。
 - 画面档:`currency_war_battle_prep_pioneer_shop.yml`(识别标志「标识-开拓商店」)、`cw_prep_black_market.yml`(识别标志 黑市主理人 / 招牌商品 / 轮换商品)。
 
 ## 2. 画面形态声明
@@ -27,7 +27,7 @@
 | `CwScreenPioneerShopClose` | 画面左缘的开拓银轨徽记(y 随羁绊面板浮动,带内模板定位) | 委托同文件的模块级函数 `toggle_pioneer_shop_panel(ctx, screen_name=开拓商店)`(徽记定位单一源;agent 收店走关店动作 op `CwActionCloseShopOp`,不经本画面 op);它失败(徽记不在场)→ 本 op `round_fail`,状态文案带它的状态 |
 | `CwScreenBlackMarketClose` | 「货币战争-备战-黑市商店.区域-空白关闭」中心(纯定位区) | `round_by_find_and_click_area` |
 
-开拓商店的**首开空池锁住态**(面板无关闭钮、徽记不渲染,只有消费一发商品才解锁)点不到徽记 → op 显式失败 → 主循环连续失败达上限停局。bot 不使用开拓商店、不代买解锁。
+开拓商店的**首开空池锁住态**(面板无关闭钮、徽记不渲染,只有消费一发商品才解锁)由主循环先派机械操作 `CwUnlockTrainShop`(点中央展示卡,解锁回四槽形态;agent 手动局调同一个 op),本 op 只在四槽形态被派;展示卡买不起等解锁不了的软锁态,解锁与收店连续失败达上限停局(见 §1)。
 
 sim 不建模这两个面板(后端画面身份不会答出这两屏),两个 op 在 sim 不可达。
 

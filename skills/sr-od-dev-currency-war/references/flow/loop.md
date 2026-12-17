@@ -71,10 +71,14 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
      消费由后端收尾)
     → CwScreenPrep 备战单轮(进入序见 §3)
     压在备战上的商店面板不算备战(面板在时点击落不到备战界面上),由阶段一按画面身份
-    派发:开商店 → 商店访问路径;开拓商店 → CwScreenPioneerShopClose(点左缘徽记收回,
-    面板标题消失才算收完;首开空池锁住态收不回 → 显式失败);黑市商店 →
-    CwScreenBlackMarketClose(点面板外空白关闭)。两个收面板 op 都是清理型(连续失败
-    计数窗不清零,FAIL_STREAK_NON_CLEARING_JOURNALS)。
+    派发:开商店 → 商店访问路径;开拓商店 → 链形分支(先解锁、拒绝即收店,chain_key
+    「开拓商店链」):先派 CwUnlockTrainShop 点中央展示卡解锁(展示卡形态〔首开空池
+    锁住态,徽记不渲染〕只有解锁一条路,只有一种选择的直接写死;面板形态由解锁 op
+    自己认,非展示卡形态带原因拒绝),解锁成功下一帧面板已是四槽形态,拒绝或解锁
+    未生效 → 接派 CwScreenPioneerShopClose(点左缘徽记收回,面板标题消失才算收完);
+    黑市商店 → CwScreenBlackMarketClose(点面板外空白关闭)。两个收面板 op 都是
+    清理型(连续失败计数窗不清零,FAIL_STREAK_NON_CLEARING_JOURNALS;解锁 op 是
+    推进型不入表;展示卡买不起等解锁不了的软锁态由连续失败上限停局)。
 战斗窗(战斗窗标志 _battle_wait_active ∨ 帧级识别 _frame_in_battle_window)
     → CwScreenBattleWait
 大厅收尾分支(id_mark 行'标识-创业指南')→ 对局收尾(§7)

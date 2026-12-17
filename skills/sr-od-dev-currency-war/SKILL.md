@@ -116,6 +116,8 @@ description: 当在 StarRailOneDragon 仓库开发/维护/自主推进货币战�
   - 固定取值不是判断,不算违反「决策控制分层」铁律。
   - 要改成真判断,先有策略设计(走 §2 分诊表「改策略 / 迭代算法」那一行),设计有了再把固定取值换掉。
   - 这条是暂行口径:用户发话解除以前一直照此执行。
+- **一条龙遇选择局面的通用约定(暂行口径)**:一条龙遇到必须做选择的局面,先随便选一个合法的;只有一种选择的,直接写死。写死点就地写在流程侧代码里,写法与标记同上一条「固定取一个合法值」;要换成真判断,同样先有策略设计(先例:开拓商店首开展示卡只有解锁一条路,主循环写死派 `CwUnlockTrainShop`,见 `references/flow/loop.md` §2)。
+  - 这条是暂行口径:用户发话解除以前一直照此执行。
 - 识别的底层是同一套代码,它管上报对局状态;MCP 的 `analyze_screen` 和 bot 的画面 op 只是调用方不同(做法见 §1.4)。所有画面都要这样统一。
 
 ### 1.4 双消费面(图 B):一条龙与 MCP agent 共用底层件
@@ -137,7 +139,7 @@ extras = `analyze_screen` 对已建档画面的结构化读数扩展(工具返�
 回环:agent 执行后读运行结果,再 analyze_screen 观察对账(点击生效与否由调用方验证)
 ```
 
-- **动作 op 可直调**:全部执行型动作 op(`operations/cw_op/`,清单见 [references/flow/action-op.md](references/flow/action-op.md) §5)都能被 MCP `run_operation` 直接运行:两参构造 `(ctx, param)`,不传执行环境 `env`;参数只用 JSON 简单类型(参数类是联合类型时——七件工具、投资环境/投资策略——字典带 `__type__` 写明参数类名)。agent 直调时自己就是调用方,三条纪律不变:**零效果验证**(点完不验证,对账归调用方下一帧观察)、**零决策**(买哪张/选哪个/何时做归调用方,槽位/坐标/次数全为参数)、**零读屏**(坐标从画面档静态解析、参数或对局状态取,动作 op 不截图,见 action-op.md §1)。agent 直调的做法:调用前 `analyze_screen` 认出画面(动作 op 要的候选名单、点击坐标由这次读屏写进对局状态)→ `run_operation` → `get_run_status` 读结果 → 再读屏对账。三件不是动作 op、但同样是 agent 可直接调的机械操作:`CwCapsuleDragClick`(`operations/cw_entry/`,胶囊按钮的微距拖拽点击)、`CwUseChimeraItemOnBanner`(`operations/cw_screen/`,把奇美拉道具拖到奇兽花园横幅上)与 `CwFeedPhainon`(`operations/cw_screen/`,把一个角色拖到白厄身上、停住再松手,转化为火种)——不记账、不写回执,agent 调它们前后自己读屏。
+- **动作 op 可直调**:全部执行型动作 op(`operations/cw_op/`,清单见 [references/flow/action-op.md](references/flow/action-op.md) §5)都能被 MCP `run_operation` 直接运行:两参构造 `(ctx, param)`,不传执行环境 `env`;参数只用 JSON 简单类型(参数类是联合类型时——七件工具、投资环境/投资策略——字典带 `__type__` 写明参数类名)。agent 直调时自己就是调用方,三条纪律不变:**零效果验证**(点完不验证,对账归调用方下一帧观察)、**零决策**(买哪张/选哪个/何时做归调用方,槽位/坐标/次数全为参数)、**零读屏**(坐标从画面档静态解析、参数或对局状态取,动作 op 不截图,见 action-op.md §1)。agent 直调的做法:调用前 `analyze_screen` 认出画面(动作 op 要的候选名单、点击坐标由这次读屏写进对局状态)→ `run_operation` → `get_run_status` 读结果 → 再读屏对账。四件不是动作 op、但同样是 agent 可直接调的机械操作:`CwCapsuleDragClick`(`operations/cw_entry/`,胶囊按钮的微距拖拽点击)、`CwUseChimeraItemOnBanner`(`operations/cw_screen/`,把奇美拉道具拖到奇兽花园横幅上)、`CwFeedPhainon`(`operations/cw_screen/`,把一个角色拖到白厄身上、停住再松手,转化为火种)与 `CwUnlockTrainShop`(`operations/cw_screen/`,点开拓商店面板中央的展示卡解锁回四槽形态:入口先认面板形态,不是展示卡形态拒绝不点;一条龙主循环遇展示卡形态也自动派它,分发见 `references/flow/loop.md` §2)——不记账、不写回执,agent 调它们前后自己读屏。
 - **参数面与读数位置口径规范（全部动作 op 参数与画面读数的规范形态）**:
   - **统一编号规则**：所有按位置指东西的读数字段与 MCP 工具参数一律从 **1** 数（数组第 1 个元素的 `slot = 1`，空格也带 `slot`）；读数列表元素自带 `slot` 字段，不让调用方数数组下标，也不拆成「名字数组 + 坐标数组」平行数组；元素内点击坐标统一叫 `cx`/`cy`（1080p 整数）；MCP 工具参数名与读数同名同基、零换算透传:单选用 `slot`,多选用 `slots`,拖动角色用 `src_domain`/`src_slot`/`dst_domain`/`dst_slot`,选主角光环的光环卡位用 `aura_card_slot`。新写读数通过 `obs/cw_slot_schema.py`（`indexed_item` / `indexed_point_item`）构造，靠结构本身保证不漏 `slot`，禁写扫源码做断言的守门测试。
   - ①固定槽位/固定网格:传 1 基 `slot`——商店牌 1..5、开拓商店 1..4、备战栏 1..9、前排 1..4、装备栏 1..15（按填充序：1..3 材料带右→左，4..9 装备区右列上→下，10..15 左列上→下），坐标由动作 op 按 screen_info 建档直算

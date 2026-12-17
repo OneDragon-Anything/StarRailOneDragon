@@ -152,6 +152,9 @@ from sr_od.application.currency_war.operations.cw_screen.cw_screen_wait_one_one 
 from sr_od.application.currency_war.operations.cw_screen.cw_screen_yinlang import (
     CwScreenYinLang,
 )
+from sr_od.application.currency_war.operations.cw_screen.cw_unlock_train_shop import (
+    CwUnlockTrainShop,
+)
 from sr_od.application.currency_war.operations.decision_frame_hooks import (
     save_decision_frame,
 )
@@ -797,12 +800,27 @@ class CwLoop(CwOperation):
                 frame_tag='overlay_shop_open', wait=1.5, on_result=_on_shop_visit)
 
         if name == PIONEER_SHOP_SCREEN_NAME:
-            # 压在备战上的商店面板:遮罩吃点击、锁住出战钮,备战 op 在它上面跑不了 →
-            # 点左缘徽记收回,下一帧回备战分支。首开空池锁住态收不回 → op 显式失败,
-            # 连续失败达上限停局(bot 不使用开拓商店、不代买解锁)。
-            return self._dispatch_screen_op(
-                CwScreenPioneerShopClose(self.ctx), journal_name='开拓商店收起',
-                frame_tag='overlay_pioneer_shop', wait=1.5, on_fail_retry=True)
+            # 压在备战上的商店面板:遮罩吃点击、锁住出战钮,备战 op 在它上面跑不了。
+            # 链形分支(先解锁、拒绝即收店):展示卡形态(首开空池锁住态,徽记不渲染)
+            # 只有解锁一条路,遇到需要选择的先随便选、只有一种选择的直接写死 → 先派
+            # 解锁 op 点展示卡(面板形态由解锁 op 自己认,非展示卡形态带原因拒绝),
+            # 解开后面板回四槽形态,下一帧照常走收店;解锁被拒或未生效 → 照旧派收店。
+            # 两 dispatch 同 chain_key 归组计数;展示卡买不起等解锁不了的软锁态仍由
+            # 连续失败上限停局。链首 FAIL 不是防线出口,防线触发才透传早退。
+            _unlock = self._dispatch_screen_op(
+                CwUnlockTrainShop(self.ctx), journal_name='开拓商店解锁',
+                frame_tag='overlay_pioneer_shop', wait=1.5,
+                chain_key='开拓商店链')
+            if ((_unlock.status or '').startswith(STATUS_HANDOFF_PREFIX)
+                    or getattr(self, '_op_fail_streak_n', 0)
+                    >= self.OP_FAIL_REDISPATCH_LIMIT):
+                return _unlock   # 防线触发出口透传(主路径交接 / 委托模式停交上层)
+            if _unlock.result == OperationRoundResultEnum.FAIL:
+                return self._dispatch_screen_op(
+                    CwScreenPioneerShopClose(self.ctx), journal_name='开拓商店收起',
+                    frame_tag='overlay_pioneer_shop', wait=1.5, on_fail_retry=True,
+                    chain_key='开拓商店链')
+            return _unlock
 
         if name == BLACK_MARKET_SCREEN_NAME:
             # 翡翠在场上时每进一个新节点自动弹出,盖住棋盘上半部 → 点面板外空白收回,
