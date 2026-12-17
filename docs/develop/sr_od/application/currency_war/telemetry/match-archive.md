@@ -16,8 +16,9 @@
   `game_id`、`file`、`schema_version`、`reason`、`bytes`、`retired_at`。内容读不出来的
   档案,`game_id` 从文件名取;读到坏行跳过。
 - `.summary_cache.json`:摘要缓存(见 §4),只是缓存,删掉最多让下一次扫描多解析一遍。
-- `match_*.json.*.tmp` / `index.jsonl.*.tmp`:原子写的中间产物;残留超
-  `_TMP_LEFTOVER_MAX_AGE_HOURS` 的在每次扫描时清掉(打一条 INFO,不进台账——它不是档案)。
+- `match_*.json.*.tmp` / `index.jsonl.*.tmp` / `.summary_cache.json.*.tmp`:原子写的
+  中间产物;残留超 `_TMP_LEFTOVER_MAX_AGE_HOURS` 的在每次扫描时清掉(打一条 INFO,
+  不进台账——它不是档案)。
 
 ## 2. 一次收局装配怎么走
 
@@ -84,8 +85,8 @@
 ## 5. 测试
 
 - `sr-od-test/test/sr_od/application/currency_war/telemetry/match_archive/test_archive_scan.py`:
-  清理表(不合格被清/合格与更高版本不动)、损坏与缺键被清、打开着的不删、磁盘缓存
-  免解析、升版后缓存旧档不读就清。
+  清理表(不合格被清/合格与更高版本不动)、损坏与缺键被清、打不开的不删、残留 tmp
+  清理、磁盘缓存免解析、升版后缓存旧档不读就清。
 - `sr-od-test/test/sr_od/application/currency_war/telemetry/match_archive/test_assemble_pending.py`:
   刚写出的档案不回读、被清掉的近期局不刷假告警。
 - 真实装配路径由 `test_cw_match_context_end.py` 盖住(临时目录里跑真装配)。

@@ -1231,10 +1231,11 @@ def _warn_newer_schema_once(key: str, ver: Any) -> None:
 
 
 def _cleanup_tmp_leftovers(md: Path) -> None:
-    """写档案/索引中途被杀残留的 *.tmp:超 _TMP_LEFTOVER_MAX_AGE_HOURS 的清掉
-    (它不是档案,不进台账)。"""
+    """写档案/索引/摘要缓存中途被杀残留的 *.tmp:超 _TMP_LEFTOVER_MAX_AGE_HOURS
+    的清掉(它不是档案,不进台账)。"""
     now = time.time()
-    for pattern in ('match_*.json.*.tmp', 'index.jsonl.*.tmp'):
+    for pattern in ('match_*.json.*.tmp', 'index.jsonl.*.tmp',
+                    '.summary_cache.json.*.tmp'):
         for p in md.glob(pattern):
             try:
                 if not p.is_file() or (now - p.stat().st_mtime
