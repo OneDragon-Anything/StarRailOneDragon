@@ -45,6 +45,9 @@ class TrailblazePowerPlanItem:
 
         self.mission: GuideMission | None = None
 
+        # 本次运行里这项是不是已经跳过;只在内存里,不进构造参数、不写配置文件;应用起点节点每次运行全部置回假
+        self.skipped: bool = False
+
 
 class TrailblazePowerConfig(YamlConfig):
 
@@ -82,7 +85,8 @@ class TrailblazePowerConfig(YamlConfig):
         category_config_list = self.guide_data.get_category_list_in_power_plan()
         category: GuideCategory = category_config_list[0].value
         mission_config_list = self.guide_data.get_mission_list_in_power_plan(category)
-        mission: GuideMission = mission_config_list[0].value
+        # 「新增」的默认取第一个具体副本,不取排第一的「按养成目标」
+        mission: GuideMission = next(i.value for i in mission_config_list if not i.value.target_entry)
         history: TrailblazePowerPlanItem = self.get_history_by_uid(mission.unique_id)
         item = TrailblazePowerPlanItem(
             mission.unique_id,
@@ -354,6 +358,8 @@ class TrailblazePowerConfig(YamlConfig):
         # 3. 从指定位置开始遍历查找符合条件的计划
         for i in range(start_index, len(self.plan_list)):
             plan = self.plan_list[i]
+            if plan.skipped:  # 本次运行里已跳过的项不再取
+                continue
             if plan.run_times < plan.plan_times:
                 return plan
 
@@ -370,17 +376,23 @@ class TrailblazePowerConfig(YamlConfig):
         if not plan_list:  # 规则1:没有计划,无东西可清
             return
         for item in plan_list:
-            if item.run_times < item.plan_times:  # 规则2:没全跑满,保留进度,分几天刷完一个计划不受影响
+            # 规则2:没全跑满,保留进度,分几天刷完一个计划不受影响;已跳过的项不消耗开拓力,算跑满
+            if not item.skipped and item.run_times < item.plan_times:
                 return
         if not self.loop and current_dt == self.plan_reset_dt:  # 规则4:开关关着且这一天已经清过,不动
             return
 
-        # 规则3:清零 = 每个计划减去计划次数;run_times 可能是计划次数的整数倍以上,要多减几轮;
+        # 规则3:清零。已跳过的项不消耗开拓力,已运行次数直接置 0(照旧减会减成负数写进配置文件);
+        # 没跳过的照旧减去计划次数,run_times 可能是计划次数的整数倍以上,要多减几轮;
         # plan_times=0 的计划不排产、永远算跑满,全列表都是它时无可减,防死循环
-        while any(item.plan_times > 0 for item in plan_list):
+        for item in plan_list:
+            if item.skipped:
+                item.run_times = 0
+        while any(item.plan_times > 0 and not item.skipped for item in plan_list):
             for item in plan_list:
-                item.run_times -= item.plan_times
-            if any(item.run_times < item.plan_times for item in plan_list):
+                if not item.skipped:
+                    item.run_times -= item.plan_times
+            if any(not item.skipped and item.run_times < item.plan_times for item in plan_list):
                 break
 
         self.update('plan_reset_dt', current_dt, save=False)

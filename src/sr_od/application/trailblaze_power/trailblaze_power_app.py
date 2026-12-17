@@ -15,13 +15,16 @@ from sr_od.application.trailblaze_power.trailblaze_power_config import (
     TrailblazePowerPlanItem,
     compute_power_budget,
 )
-from sr_od.application.trailblaze_power.use_trailblaze_power import UseTrailblazePower
+from sr_od.application.trailblaze_power.use_trailblaze_power import (
+    OrnamentRowParams,
+    UseTrailblazePower,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_check_power import (
     GuideCheckPower,
     GuidePowerResult,
 )
-from sr_od.interastral_peace_guide.guide_def import GuideMission
+from sr_od.interastral_peace_guide.guide_def import CultivationTargetBand, GuideMission
 from sr_od.operations.back_to_normal_world_plus import BackToNormalWorldPlus
 
 
@@ -54,6 +57,8 @@ class TrailblazePowerApp(SrApplication):
         判断下一个是什么副本
         :return:
         """
+        for item in self.ctx.power_config.plan_list:  # 跳过标记只管一次运行,每次运行起点清掉
+            item.skipped = False
         self.ctx.power_config.check_plan_run_times(self.run_record.get_current_dt())
         plan: TrailblazePowerPlanItem | None = self.ctx.power_config.get_next_plan()
 
@@ -127,7 +132,21 @@ class TrailblazePowerApp(SrApplication):
 
         self.last_mission = mission
 
-        if mission.cate.cn == '饰品提取':
+        if mission.target_entry:
+            # 入口型分派必须排在「饰品提取」前面:「饰品提取」的「按养成目标」两个条件都满足,
+            # 排反了会被派去指南的饰品提取页,落在游戏记住的那个世界上
+            ornament = OrnamentRowParams(
+                qty=self.qty, file_num=plan.file_num, team_name=plan.team_name,
+                on_reward=self.on_oe_get_reward,
+            ) if CultivationTargetBand.ORNAMENT in mission.target_bands else None
+            op = UseTrailblazePower(self.ctx, mission, plan.team_num, run_times,
+                                    support=plan.support if plan.support != 'none' else None,
+                                    on_battle_success=self._on_normal_task_success,
+                                    use_fast_ticket=self.ctx.power_config.use_fast_ticket_enabled,
+                                    quick_restore=self.ctx.power_config.quick_restore,
+                                    max_power=budget,
+                                    ornament=ornament)
+        elif mission.cate.cn == '饰品提取':
             op = ChallengeOrnamentExtraction(self.ctx, mission,
                                              run_times=run_times,
                                              diff=0,
@@ -144,12 +163,15 @@ class TrailblazePowerApp(SrApplication):
                                     quick_restore=self.ctx.power_config.quick_restore)
 
         op_result = op.execute()
-        if mission.cate.cn == '饰品提取' \
-                and op_result.success \
+        if op_result.success \
                 and op_result.status == ChallengeOrnamentExtraction.STATUS_POWER_INSUFFICIENT:
             # 和标准副本弹窗取消时的清零记账同一个意思:估算记 0,回到循环开头在指南重读
             self.power = 0
             self.qty = 0
+        if mission.target_entry and op_result.success \
+                and op_result.status == UseTrailblazePower.STATUS_TARGET_SKIPPED:
+            plan.skipped = True
+            log.info(f'{mission.cate.cn} 的入口型计划项本次跳过，下次运行再试：{op_result.data}')
         return self.round_by_op_result(op_result)
 
     def _on_normal_task_success(self, finished_times: int, use_power: int):

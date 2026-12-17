@@ -68,6 +68,12 @@ class CwMatchContextEnd(CwOperation):
     备战画面调 CwMatchContextBegin 开新的一段,读一次屏(analyze_screen)再做事;打完再调本原语。
     两段并进同一个对局档案,结果取最后一段。
 
+    耗时与发起方式:收尾一次要跑几十秒,时间几乎全花在装配对局档案上,MCP server 重启后的
+    第一次最慢。所以用不阻塞方式发起(run_operation 不传 block,或传 block=false),发起后
+    用 get_run_status 等它结束;阻塞发起(block=true)会超出 MCP 工具 30 秒的调用超时。
+    超时不等于没执行:发起之后调用超时了,先查 get_run_status,不要直接重调——收尾还在跑时
+    重调会被单跑道拒绝(同一时间只跑一个运行),已经收尾时重调是重复收尾。
+
     :param result: 这一局的结局。win = 通关;loss = 战败;stopped = 没打完就停下。三选一,必填。
 
     运行结果 data:run_id = 这一段的运行记录号;final_type = 传的 result;archived = 这次装配
