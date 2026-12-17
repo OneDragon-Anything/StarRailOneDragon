@@ -109,8 +109,8 @@ def report_action_collect_ore_param(gs: GameState, param: Any, sig: ChannelSig,
     # 开成点色档列(载荷序;策略卡晶矿开启触发条目消费——席满/缺级跳点
     # 不入列,「点开才触发」与计数分支同口径)
     opened_tiers: list[str] = []
-    # 开成点坐标集(载荷序;LogicOutcome.opened_points 带出——拾矿 op 收尾重读
-    # 的防重挂门只对预计开成的点判,席满/缺级跳点的矿合法长存不在判定对象内)
+    # 开成点坐标集(载荷序;LogicOutcome.opened_points 带出,拾矿 op 收尾重读门
+    # 不按它判——门改判点击点上的矿集稳定性,席满/缺级跳点的矿合法长存无害)
     opened_points: list[tuple[int, int]] = []
 
     def _collect_merge(cid: str, new_star: int) -> None:
