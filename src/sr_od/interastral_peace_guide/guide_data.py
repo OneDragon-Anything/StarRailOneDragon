@@ -5,10 +5,16 @@ from one_dragon.base.config.yaml_operator import YamlOperator
 from one_dragon.utils import os_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from sr_od.interastral_peace_guide.guide_def import (
+    CultivationTargetBand,
     GuideCategory,
     GuideMission,
     GuideTab,
 )
+
+
+def sort_mission_list_for_power_plan(mission_list: list[GuideMission]) -> list[GuideMission]:
+    """体力计划「副本」下拉的取数顺序:入口型条目排最前,其余保持指南数据里的先后"""
+    return sorted(mission_list, key=lambda i: 0 if i.target_entry else 1)
 
 
 class SrGuideData:
@@ -42,6 +48,27 @@ class SrGuideData:
 
         for tab_data in yaml_data.data:
             self.init_tab(tab_data)
+
+        self.link_entry_fields()
+
+    def link_entry_fields(self) -> None:
+        """
+        回填入口型条目的 target_page、target_cate:按名字换成分类对象
+        """
+        category_by_name: dict[str, GuideCategory] = {i.cn: i for i in self.category_list}
+        for mission in self.mission_list:
+            if mission.target_page is None:
+                continue
+
+            page = category_by_name.get(mission.target_page)
+            if page is None:
+                raise ValueError(f'关卡 {mission.unique_id} 的 target_page 分类不存在: {mission.target_page}')
+            mission.target_page = page
+
+            cate = category_by_name.get(mission.target_cate)
+            if cate is None:
+                raise ValueError(f'关卡 {mission.unique_id} 的 target_cate 分类不存在: {mission.target_cate}')
+            mission.target_cate = cate
 
     def init_tab(self, tab_data: dict):
         """
@@ -86,6 +113,11 @@ class SrGuideData:
 
             region_name=mission_data.get('region_name'),
             show_in_power_plan=mission_data.get('show_in_power_plan', False),
+            target_page=mission_data.get('target_page'),
+            target_bands=tuple(
+                CultivationTargetBand(i) for i in mission_data.get('target_bands', [])
+            ),
+            target_cate=mission_data.get('target_cate'),
         )
 
         self.mission_list.append(mission)
@@ -132,11 +164,18 @@ class SrGuideData:
 
     def get_mission_by_unique_id(self, unique_id: str) -> GuideMission | None:
         """
-        根据唯一标识获取对应的副本
+        根据唯一标识获取对应的副本;入口型条目没有区域名,标识结尾的 ' None' 写不写都认
         """
         for mission in self.mission_list:
             if mission.unique_id == unique_id:
                 return mission
+
+        if not unique_id.endswith(' None'):
+            padded_id = unique_id + ' None'
+            for mission in self.mission_list:
+                if mission.unique_id == padded_id:
+                    return mission
+        return None
 
     def get_mission_by_guide_info(self, category_name: str, mission_name: str,
                                   region_name: str) -> GuideMission | None:
@@ -166,10 +205,13 @@ class SrGuideData:
         """
         体力计划里的副本
         """
+        mission_list = sort_mission_list_for_power_plan([
+            i for i in self.category_2_mission.get(category.unique_id, [])
+            if i.show_in_power_plan
+        ])
         return [
             ConfigItem(label=i.display_name, value=i)
-            for i in self.category_2_mission.get(category.unique_id, [])
-            if i.show_in_power_plan
+            for i in mission_list
         ]
 
 

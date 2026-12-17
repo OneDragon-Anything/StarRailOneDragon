@@ -440,11 +440,16 @@ def _build_routes() -> dict[str, RouterEntry]:
             item_schema=[
                 {'name': 'mission_id', 'type': 'str', 'required': True,
                  'note': '关卡唯一 id:「生存索引 {分类} {关卡} {区域}」;'
-                         '材料→关卡反查用 MaterialService.find_missions_by_material 的三元组拼出'},
+                         '材料→关卡反查用 MaterialService.find_missions_by_material 的三元组拼出;'
+                         '「按养成目标」没有区域,写「生存索引 {类型} 按养成目标 None」或'
+                         '「生存索引 {类型} 按养成目标」都可以,类型填拟造花萼（金）、拟造花萼（赤）、'
+                         '凝滞虚影、侵蚀隧洞、饰品提取之一'},
                 {'name': 'plan_times', 'type': 'int', 'required': True,
-                 'note': '计划通关次数(缺口÷单次产量,向上取整)'},
+                 'note': '计划通关次数(缺口÷单次产量,向上取整);'
+                         '「按养成目标」是打几次:每次打游戏培养目标页上属于本类型的行一次,'
+                         '每次花的是本类型挑战一次的开拓力'},
                 {'name': 'run_times', 'type': 'int', 'required': False, 'default': 0,
-                 'note': '已完成次数;新计划传 0'},
+                 'note': '已完成次数;新计划传 0;「按养成目标」也是按次记,和别的计划项一样'},
                 {'name': 'team_num', 'type': 'int', 'required': False, 'default': 0,
                  'note': '使用配队编号,0=游戏内当前配队'},
                 {'name': 'support', 'type': 'str', 'required': False, 'default': 'none',
