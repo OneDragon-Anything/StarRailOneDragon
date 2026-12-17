@@ -3,6 +3,8 @@ telemetry/matches,对运行时零侵入(触发点失败不阻塞局终收尾)。
 局终钩子调 assemble_pending、CLI --game 离线补装配;旧数据不回填,首次装配
 落水位线。game_id = 首段 run_id 时间戳派生;段首帧非 (p1,r1) = 续局,继承
 上一段所在局。档案与 index 均 tmp 写入 + os.replace 原子改名,读者不会读到半截 JSON。
+档案生命周期(装配流程/清理规则/摘要缓存/台账)的正本说明:
+docs/develop/sr_od/application/currency_war/telemetry/match-archive.md。
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ import json
 import os
 import re
 import tempfile
+import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -46,9 +49,9 @@ from sr_od.application.currency_war.telemetry.schema import (
 
 log = log_utils.log
 
-#: 档案 schema 版本(字段变更时递增;消费端按版本分支),冻结在 12——升版
-#: 触发 load_archive 版本检查全档重装配,会把存量 v12 档案内嵌的 op_journal
-#: 切片整批摘除(= 数据丢失),任何升版前必须先把该切片导出归档。
+#: 档案 schema 版本(字段变更时递增;消费端按版本分支)。升版后果:装配扫描会把
+#: 版本更低的存量档案按 stale_schema 清掉记台账(源流还在的局 assemble --game
+#: 补装);存量档案内嵌的 op_journal 切片重装配会整批摘除,升版前必须先导出归档。
 SCHEMA_VERSION: int = 12
 
 #: 档案目录名(telemetry/matches;生产布局见 matches_dir)
@@ -56,6 +59,18 @@ MATCHES_DIRNAME: str = 'matches'
 
 #: 水位线文件名(旧数据不回填的记账基准)
 _WATERMARK_NAME: str = '.watermark.json'
+
+#: 清理台账文件名:被本机制删掉的档案逐份一行(追加写)
+_RETIREMENT_LEDGER_NAME: str = 'archive.retirement.jsonl'
+
+#: 摘要缓存文件名(只是缓存,删掉最多让下一次扫描多解析一遍)
+_SUMMARY_CACHE_NAME: str = '.summary_cache.json'
+
+#: 摘要缓存格式版本
+_SUMMARY_CACHE_VERSION: int = 1
+
+#: 残留临时文件的清理时限(小时)
+_TMP_LEFTOVER_MAX_AGE_HOURS: float = 1.0
 
 
 #: 入切片的 jsonl 流(按 run_id 过滤);单键 = 统一 state 新账,文件缺 = 空切片。
@@ -1138,7 +1153,12 @@ def load_archive(replay_dir: Path | str, game_id: str,
 
 #: 档案摘要的进程内缓存:档案路径 → (修改时间纳秒, 字节数, 摘要)。档案只被原子覆盖,
 #: 改过必变前两项;全量解析一遍档案目录要十几秒,同一次装配里三处收尾共用这一份。
+#: 之下再垫一层磁盘缓存(.summary_cache.json,见 _load_summary_cache),服务重启后
+#: 没改动的档案也不必重新解析。
 _ARCHIVE_SUMMARY_CACHE: dict[Path, tuple[int, int, dict[str, Any]]] = {}
+
+#: 版本更高的档案不删不改不重装;每进程每份档案只告警一次
+_NEWER_SCHEMA_WARNED: set[str] = set()
 
 
 def _archive_summary(a: dict[str, Any]) -> dict[str, Any]:
@@ -1146,6 +1166,7 @@ def _archive_summary(a: dict[str, Any]) -> dict[str, Any]:
     endgame = a.get('endgame') or {}
     sv = a.get('strategy_version') or {}
     return {
+        'schema_version': a.get('schema_version'),
         'game_id': a.get('game_id'),
         'segments': [s.get('run_id') for s in (a.get('segments') or [])],
         'start_ts': a.get('start_ts'), 'end_ts': a.get('end_ts'),
@@ -1162,29 +1183,260 @@ def _archive_summary(a: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _schema_version_of(a: dict[str, Any]) -> int | None:
+    """档案的版本号;不是整数(缺失/非数/bool)→ None(按「没有版本号」算)。"""
+    v = a.get('schema_version')
+    if isinstance(v, bool) or not isinstance(v, int):
+        return None
+    return v
+
+
+def _archive_verdict(a: Any) -> str:
+    """清理表逐行判(正本 §清理规则),返回 'corrupt' / 'missing_keys' /
+    'stale_schema' / 'keep_newer' / 'ok'。"""
+    if not isinstance(a, dict):
+        return 'corrupt'
+    v = _schema_version_of(a)
+    if v is None:
+        return 'missing_keys'
+    if v > SCHEMA_VERSION:
+        return 'keep_newer'
+    if (not isinstance(a.get('game_id'), str) or not a['game_id']
+            or not isinstance(a.get('segments'), list)
+            or not all(isinstance(s, dict) for s in a['segments'])
+            or not isinstance(a.get('slices'), dict)):
+        return 'missing_keys'
+    if v < SCHEMA_VERSION:
+        return 'stale_schema'
+    return 'ok'
+
+
+def _game_id_of(a: Any, p: Path) -> str:
+    """档案的局号:内容里读得出的用内容,读不出的从文件名(match_<局号>.json)取。"""
+    gid = a.get('game_id') if isinstance(a, dict) else None
+    if isinstance(gid, str) and gid:
+        return gid
+    name = p.name
+    if name.startswith('match_') and name.endswith('.json'):
+        return name[len('match_'):-len('.json')]
+    return p.stem
+
+
+def _warn_newer_schema_once(key: str, ver: Any) -> None:
+    if key in _NEWER_SCHEMA_WARNED:
+        return
+    _NEWER_SCHEMA_WARNED.add(key)
+    log.warning('[cw][archive] 档案 %s schema_version=%s 高于当前 %s——'
+                '不删不改不重装,交更高版本的处理端', key, ver, SCHEMA_VERSION)
+
+
+def _cleanup_tmp_leftovers(md: Path) -> None:
+    """写档案/索引中途被杀残留的 *.tmp:超 _TMP_LEFTOVER_MAX_AGE_HOURS 的清掉
+    (它不是档案,不进台账)。"""
+    now = time.time()
+    for pattern in ('match_*.json.*.tmp', 'index.jsonl.*.tmp'):
+        for p in md.glob(pattern):
+            try:
+                if not p.is_file() or (now - p.stat().st_mtime
+                                       ) <= _TMP_LEFTOVER_MAX_AGE_HOURS * 3600.0:
+                    continue
+                p.unlink()
+            except OSError:
+                continue
+            log.info('[cw][archive] 清掉残留临时文件 %s(超 %.0f 小时)',
+                     p.name, _TMP_LEFTOVER_MAX_AGE_HOURS)
+
+
+def _retire_archive_file(md: Path, p: Path, *, game_id: str,
+                         schema_version: Any, reason: str,
+                         size: Any) -> bool:
+    """清理一份档案:先往台账追加一行,再删文件,最后 WARNING 写明原因与补装办法
+    (先记账再删,与状态流水的寿命清理同序——不可发生「删了没记账」)。
+    台账写不进 = 这一份这次不删;文件删不掉 = 台账已记,下次再试。"""
+    line = {'game_id': game_id, 'file': p.name,
+            'schema_version': schema_version, 'reason': reason,
+            'bytes': size,
+            'retired_at': datetime.now().isoformat(timespec='seconds')}
+    try:
+        with (md / _RETIREMENT_LEDGER_NAME).open('a', encoding='utf-8') as f:
+            f.write(json.dumps(line, ensure_ascii=False,
+                               separators=(',', ':')) + '\n')
+    except OSError as e:
+        log.warning('[cw][archive] 台账写入失败,本次不删 %s: %s', p.name, e)
+        return False
+    try:
+        p.unlink()
+    except OSError as e:
+        log.warning('[cw][archive] 档案 %s 删不掉(台账已记,下次再试): %s',
+                    p.name, e)
+        return False
+    _ARCHIVE_SUMMARY_CACHE.pop(p, None)
+    log.warning('[cw][archive] 档案 %s 已清(原因 %s,schema_version=%s)——'
+                '源流还在的局可以用 assemble --game %s 补装',
+                p.name, reason, schema_version, game_id)
+    return True
+
+
+def _retired_game_ids(md: Path) -> set[str]:
+    """台账里记过的局号(装配收尾免假告警用)。坏行跳过;schema_version/bytes
+    为空或缺失照常收。"""
+    out: set[str] = set()
+    try:
+        with (md / _RETIREMENT_LEDGER_NAME).open('r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    gid = json.loads(line).get('game_id')
+                except (json.JSONDecodeError, AttributeError):
+                    continue
+                if gid:
+                    out.add(str(gid))
+    except OSError:
+        return set()
+    return out
+
+
+def _load_summary_cache(md: Path) -> dict[str, dict[str, Any]]:
+    """读磁盘摘要缓存:文件名 → 条目。文件缺失/坏/cache_version 不对 → 当它不存在
+    (空 dict);单条字段不全、summary 里没有版本号、file 带路径分隔符 → 只丢这一条。"""
+    try:
+        with (md / _SUMMARY_CACHE_NAME).open('r', encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if (not isinstance(data, dict)
+            or data.get('cache_version') != _SUMMARY_CACHE_VERSION):
+        return {}
+    entries = data.get('entries')
+    if not isinstance(entries, list):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        name = e.get('file')
+        summ = e.get('summary')
+        if (not isinstance(name, str) or '/' in name or '\\' in name
+                or not isinstance(e.get('mtime_ns'), int)
+                or not isinstance(e.get('size'), int)
+                or not isinstance(summ, dict)
+                or _schema_version_of(summ) is None):
+            continue
+        out[name] = e
+    return out
+
+
+def _save_summary_cache(md: Path, out: dict[Path, dict[str, Any]]) -> None:
+    """把本目录现存档案的缓存条目写回磁盘;和盘上内容一样就不写。"""
+    new: dict[str, dict[str, Any]] = {}
+    for p, summ in out.items():
+        c = _ARCHIVE_SUMMARY_CACHE.get(p)
+        if c is not None:
+            new[p.name] = {'file': p.name, 'mtime_ns': c[0], 'size': c[1],
+                           'summary': summ}
+    try:
+        with (md / _SUMMARY_CACHE_NAME).open('r', encoding='utf-8') as f:
+            disk = json.load(f)
+    except (OSError, ValueError):
+        disk = None
+    if isinstance(disk, dict) and disk.get('cache_version') == \
+            _SUMMARY_CACHE_VERSION and isinstance(disk.get('entries'), list):
+        disk_map = {e.get('file'): e for e in disk['entries']
+                    if isinstance(e, dict)}
+        if disk_map == new:
+            return
+    payload = {'cache_version': _SUMMARY_CACHE_VERSION,
+               'entries': [new[name] for name in sorted(new)]}
+    try:
+        _atomic_write_json(md / _SUMMARY_CACHE_NAME, payload)
+    except OSError as e:
+        log.warning('[cw][archive] 摘要缓存写盘失败(下次扫描多解析一遍): %s', e)
+
+
+def _cache_entry_from_memory(p: Path, archive: dict[str, Any]) -> None:
+    """刚写出的档案不回读:直接拿内存里的档案更新摘要缓存条目(mtime/size 取 stat)。"""
+    try:
+        st = p.stat()
+        summ = _archive_summary(archive)
+    except Exception:  # noqa: BLE001  stat/摘要失败让下次扫描解析兜底
+        return
+    _ARCHIVE_SUMMARY_CACHE[p] = (st.st_mtime_ns, st.st_size, summ)
+
+
 def _scan_archive_summaries(rd: Path) -> dict[Path, dict[str, Any]]:
-    """全部档案的摘要(档案路径 → 摘要):自上次扫描没改动的档案直接用缓存,
-    改动过和新出现的才解析;半截/损坏档案跳过(原子写使概率极低)。"""
+    """全部档案的摘要(档案路径 → 摘要),顺带做装配收尾清理(正本
+    ``docs/develop/sr_od/application/currency_war/telemetry/match-archive.md``):
+    残留 *.tmp 超 _TMP_LEFTOVER_MAX_AGE_HOURS 清掉;逐份档案按清理表判,不合格的
+    记台账后删除,清掉过档案就重建 index.jsonl;摘要缓存进程内优先、磁盘垫底,
+    没改动的档案不重新解析;版本更高的档案不删不改、每进程首次遇到告警一次。
+    """
+    md = matches_dir(rd)
+    _cleanup_tmp_leftovers(md)
+    for name, e in _load_summary_cache(md).items():
+        p = md / name
+        if p not in _ARCHIVE_SUMMARY_CACHE:
+            _ARCHIVE_SUMMARY_CACHE[p] = (e['mtime_ns'], e['size'], e['summary'])
     out: dict[Path, dict[str, Any]] = {}
-    for p in sorted(matches_dir(rd).glob('match_*.json')):
+    retired = False
+    for p in sorted(md.glob('match_*.json')):
         try:
             st = p.stat()
         except OSError:
-            continue
+            continue   # 打不开:这次跳过,不删
         cached = _ARCHIVE_SUMMARY_CACHE.get(p)
-        if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        if (cached is not None and cached[0] == st.st_mtime_ns
+                and cached[1] == st.st_size and isinstance(cached[2], dict)
+                and _schema_version_of(cached[2]) is not None):
+            # 命中缓存不用解析,也要判版本(清理表第 3、5 行);版本低的不读文件直接删
+            v = _schema_version_of(cached[2])
+            if v > SCHEMA_VERSION:
+                _warn_newer_schema_once(str(cached[2].get('game_id') or p.name), v)
+                continue
+            if v < SCHEMA_VERSION:
+                if _retire_archive_file(
+                        md, p, game_id=_game_id_of(cached[2], p),
+                        schema_version=v, reason='stale_schema',
+                        size=st.st_size):
+                    retired = True
+                continue
             out[p] = cached[2]
             continue
         try:
             with p.open('r', encoding='utf-8') as f:
                 a = json.load(f)
-        except (OSError, json.JSONDecodeError):
+        except OSError:
+            continue   # 打不开:这次跳过,不删
+        except ValueError:
+            a = None   # 非法 JSON / 非 UTF-8(UnicodeDecodeError 属 ValueError)
+        verdict = _archive_verdict(a)
+        if verdict == 'keep_newer':
+            _warn_newer_schema_once(_game_id_of(a, p), a.get('schema_version'))
             continue
-        entry = _archive_summary(a)
+        if verdict != 'ok':
+            if _retire_archive_file(
+                    md, p, game_id=_game_id_of(a, p),
+                    schema_version=(a.get('schema_version')
+                                    if isinstance(a, dict) else None),
+                    reason=verdict, size=st.st_size):
+                retired = True
+            continue
+        try:
+            entry = _archive_summary(a)
+        except Exception:  # noqa: BLE001  摘要函数对怪形态抛异常 = 缺必需键形态
+            if _retire_archive_file(md, p, game_id=_game_id_of(a, p),
+                                    schema_version=a.get('schema_version'),
+                                    reason='missing_keys', size=st.st_size):
+                retired = True
+            continue
         _ARCHIVE_SUMMARY_CACHE[p] = (st.st_mtime_ns, st.st_size, entry)
         out[p] = entry
     for stale in set(_ARCHIVE_SUMMARY_CACHE) - set(out):
         del _ARCHIVE_SUMMARY_CACHE[stale]
+    if retired:
+        rebuild_index(rd, out)
+    _save_summary_cache(md, out)
     return out
 
 
@@ -1226,7 +1478,9 @@ def _assemble_game_once(replay_dir: Path | str,
     if game is None:
         return None
     archive = build_archive(rd, game)
-    _atomic_write_json(archive_path(rd, game_id), archive)
+    p = archive_path(rd, game_id)
+    _atomic_write_json(p, archive)
+    _cache_entry_from_memory(p, archive)
     rebuild_index(rd)
     return archive
 
@@ -1297,6 +1551,7 @@ def _prune_foreign_segments(path: Path, archive: dict[str, Any],
         + record
     archive['archived_at'] = datetime.now().isoformat(timespec='seconds')
     _atomic_write_json(path, archive)
+    _cache_entry_from_memory(path, archive)
     return foreign
 
 
@@ -1411,13 +1666,15 @@ def _ts_hours_between(later: str, earlier: str) -> float | None:
 def assemble_pending(replay_dir: Path | str) -> list[str]:
     """装配「水位线之后结束、尚未入档」的局,返回本次装配的 game_id 列表。旧数据
     不回填:首次调用只落水位线,更早漏网局用 assemble_game 点名补装;活局续段
-    并入的局一并重装。end_ts < 水位线的局永不自动装配,落后告警窗内落 WARNING。
+    并入的局一并重装。end_ts < 水位线的局永不自动装配,落后告警窗内落 WARNING;
+    清理台账里记过的局不告警(有意删掉的局,不是漏装)。
     """
     rd = Path(replay_dir)
     games = assign_games(rd)
     if not games:
         return []
     wm = _read_watermark(rd)
+    retired_ids = _retired_game_ids(matches_dir(rd))
     done: list[str] = []
     if not wm:
         # 首次启用:只记账不回填(边界:旧段 shop 刷新波已丢,回填也残缺)
@@ -1430,10 +1687,11 @@ def assemble_pending(replay_dir: Path | str) -> list[str]:
     for g in games:
         if (g['end_ts'] or '') <= wm:
             behind_hours = _ts_hours_between(wm, g['end_ts'] or '')
-            if (g['end_ts'] or '') < wm and not archive_path(
-                    rd, g['game_id']).exists() and (
-                    behind_hours is None
-                    or behind_hours <= _BEHIND_WARN_WINDOW_HOURS):
+            if ((g['end_ts'] or '') < wm
+                    and not archive_path(rd, g['game_id']).exists()
+                    and g['game_id'] not in retired_ids
+                    and (behind_hours is None
+                         or behind_hours <= _BEHIND_WARN_WINDOW_HOURS)):
                 log.warning(
                     '[cw][archive] 局 %s end_ts=%s 落后水位线 %s 且未入档'
                     '(时钟回拨/DST/漏装形态)——水位线为历史最大值参照,该局'
@@ -1442,21 +1700,27 @@ def assemble_pending(replay_dir: Path | str) -> list[str]:
             continue
         p = archive_path(rd, g['game_id'])
         if p.exists():
-            # schema 过期也重装:直读 JSON 的离线消费端不经 load_archive 迁移,
-            # 只靠读端补列的话永远吃到欠列档案——在此随水位线推进自愈
             try:
                 with p.open('r', encoding='utf-8') as f:
                     old = json.load(f)
-                stale = (int(old.get('schema_version') or 0) < SCHEMA_VERSION)
-            except (OSError, json.JSONDecodeError, TypeError, ValueError):
-                # 损坏/缺失版本号的档案 → old=None,段集视为未知(_archive_covers_segments
-                # 对空档案恒 False)→ 落入重装自愈;仅源流也不可读时才向上抛
-                stale = False
+                # schema 过期也重装:直读 JSON 的离线消费端不经 load_archive 迁移,
+                # 只靠读端补列的话永远吃到欠列档案——在此随水位线推进自愈
+                ver = _schema_version_of(old) if isinstance(old, dict) else None
+            except (OSError, ValueError):
+                # 损坏档案 → 段集视为未知(_archive_covers_segments 对空档案恒
+                # False)→ 落入重装自愈;仅源流也不可读时才向上抛
+                ver = None
                 old = None
+            if ver is not None and ver > SCHEMA_VERSION:
+                _warn_newer_schema_once(g['game_id'], ver)
+                continue   # 版本更高:不删不改不重装,交更高版本的处理端
+            stale = ver is not None and ver < SCHEMA_VERSION
             if not stale and _archive_covers_segments(old or {},
                                                       g['segments']):
                 continue   # 已入档、版本最新、段集无增长——不重复写
-        _atomic_write_json(p, build_archive(rd, g))
+        archive = build_archive(rd, g)
+        _atomic_write_json(p, archive)
+        _cache_entry_from_memory(p, archive)
         done.append(g['game_id'])
     # 新写出的档案要进摘要;没改动的存量档案走缓存不重新解析
     summaries = _scan_archive_summaries(rd)

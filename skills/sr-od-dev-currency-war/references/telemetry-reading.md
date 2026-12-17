@@ -9,7 +9,7 @@ uv run python -m sr_od.application.currency_war.telemetry.cli query --recent N [
 ```
 
 - **模块入口直接 `uv run` 运行**(无需环境变量前缀,可编辑安装已解析 src 包;`.env` 不放导入路径类变量,DSH 启动校验会拒绝)。仓内无独立 `cw_telemetry` 可执行命令,help 的 prog 名显示为 cw_telemetry 而已。
-- **按局档案(跨 run 段免拼段)**:bot 跑的局局终自动装配,agent 手动打的局在调结束原语 `CwMatchContextEnd` 时装配(切片含 journal,v12+);`--match <game_id>` 直读单局档案(物化切片后与 live 同一读面;崩溃局补装配 `assemble --game <game_id>`);`--recent N` 概览 = 状态流水 run 清单行扫描,不依赖档案,找 `game_id` 从这里看。
+- **按局档案(跨 run 段免拼段)**:bot 跑的局局终自动装配,agent 手动打的局在调结束原语 `CwMatchContextEnd` 时装配(切片含 journal,v12+);`--match <game_id>` 直读单局档案(物化切片后与 live 同一读面;崩溃局补装配 `assemble --game <game_id>`);`--recent N` 概览 = 状态流水 run 清单行扫描,不依赖档案,找 `game_id` 从这里看。档案不是永久的:不符合当前格式的在每次装配时被清,删了哪些看档案目录的 `archive.retirement.jsonl`;源流还在的局用 `assemble --game` 补装(正本:docs/develop/sr_od/application/currency_war/telemetry/match-archive.md)。
 
 - 视图族已迁移到统一的 state 日志查询(判读读面单一源 = `src/sr_od/application/currency_war/telemetry/journal_query.py`):rounds=逐轮表(段界=行内快照 node 键);gold=金币行间差分;hp=血量变化序列(写入时拦截语义,快照即真读值);events=观察事件行(row='obs_event');snapshot=末行快照摘要;final=局终行(match_final)。旧 12 流视图族(supply/anomalies/economy 等)已随旧流拆除,深维度按「新复盘需求=新视图」纪律按行差分直读。
 - **单局深度复盘报告**由渲染器生成:`uv run python skills/sr-od-dev-currency-war/scripts/replay_to_md.py --match <game_id>`(或 `--journal <journal路径>`);报告结构与判读分工(定位用视图查询、复盘用渲染报告)见 [match-review.md](match-review.md)。
