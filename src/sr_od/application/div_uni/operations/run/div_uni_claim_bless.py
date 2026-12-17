@@ -23,10 +23,15 @@ from sr_od.operations.sr_operation import SrOperation
 class DivUniClaimBless(SrOperation):
     """把战后连续弹出的「选择祝福」各页选完:每页现找卡、选左起第 N 张、
     点确认,一直处理到回到对局探索画面;连续多页自动继续。
+    每页认出后先等 2 秒再点卡(页面淡入,动画没完时游戏不接受点击、
+    现找卡也会找不全);点卡后等 1.5 秒看「确认」亮没亮——没亮就是没
+    选中,重新现找再重点同一张(只在「确认」没亮时重点,这时没有卡被
+    选中,重点不会取消别人的选择),一页最多点 3 次,仍没选中判失败。
     卡的张数和排法会变(常见 3 张等宽;奇物「降维骰子」生效时一页只有 2 张、
     整组居中),点卡前按卡带亮色列投影现找每张卡的横向范围,不按固定卡位点;
-    日志写出一页找到几张、各张位置。页上的卡少于 slot 时失败,状态写明
-    「这一页只有 N 张卡」;一张都找不到时同样失败。
+    日志与状态写出一页找到几张、点的是第几张、点了几次。页上的卡少于
+    slot 时失败,状态写明「这一页只有 N 张卡」;一张都找不到时同样失败。
+    页上有灰色不可选的卡时现找分不出,点到它按没选中重点,3 次后失败。
     确认祝福页以后,游戏可能弹出「点击空白处关闭」的说明弹窗(方程展开、
     获得祝福、站点卡升级这类),本 op 会逐个点空白关掉,直到回到对局探索。
     精英战的祝福领完以后,游戏还会弹「选择奇物」页,
@@ -34,9 +39,9 @@ class DivUniClaimBless(SrOperation):
     起点:差分宇宙-选择祝福;终点:差分宇宙-探索。
     副作用:祝福、奇物选定即生效,不可逆(不消耗资源)。
     初版不挑卡,按位置固定选第 N 张;选哪张的策略以后再做。
-    耗时:一页约 5 秒,常见 4 页约 20 秒,出选择奇物再加约 5 秒——经 MCP 跑
-    要用不等待结果的方式发起(block=false),再用 get_run_status 取结果;
-    等结果的方式客户端 30 秒就超时。
+    耗时:一页约 7 秒(含进页先等 2 秒),常见 4 页约 30 秒,出选择奇物再加
+    约 5 秒——经 MCP 跑要用不等待结果的方式发起(block=false),再用
+    get_run_status 取结果;等结果的方式客户端 30 秒就超时。
 
     :param slot: 每页选现找出的卡片里左起第几张,取值 1~3;页上没这么多张时
         失败。其它值构造时抛 ValueError。
@@ -55,8 +60,14 @@ class DivUniClaimBless(SrOperation):
 
     #: 最多处理的祝福页数:实测一场战斗最多 4 页,封顶防「确认」点了没生效来回空转
     MAX_PAGES: ClassVar[int] = 12
-    #: 选卡节点连等封顶(轮):点卡后「确认」由灰变亮通常 1 秒内
-    MAX_SELECT_WAITS: ClassVar[int] = 10
+    #: 每页第一次点卡前的等待(秒):页面淡入动画约 1~2 秒,动画没完时游戏
+    #: 不接受点击、现找卡也会找不全
+    FADE_IN_WAIT_SECONDS: ClassVar[float] = 2.0
+    #: 一页点卡的封顶(次):点完「确认」没亮 = 没选中,重新现找再重点,点满
+    #: 还没亮判失败
+    MAX_CARD_CLICKS: ClassVar[int] = 3
+    #: 点卡后到验「确认」亮没亮的等待(秒)
+    CLICK_CHECK_WAIT_SECONDS: ClassVar[float] = 1.5
     #: 确认节点连等封顶(轮):点确认后换页动画通常 1~2 秒
     MAX_CONFIRM_WAITS: ClassVar[int] = 15
     #: 关说明弹窗连点封顶(次):实机见过连弹 3 层,留余量
@@ -75,11 +86,11 @@ class DivUniClaimBless(SrOperation):
         SrOperation.__init__(self, ctx, op_name='差分宇宙 选择祝福')
         self.slot: int = slot  # 每页选左起第几张卡(1 起)
         self.curio_slot: int = curio_slot  # 选择奇物页选左起第几张(1 起)
-        # 以下计数器都在确认有进展时归零(下一页标题出现 / 回到对局探索)
+        # 本页计数在换页时清零(下一页标题出现 = 上一页确认已生效)
         self._pages_done: int = 0  # 已确认完的祝福页数
-        self._select_waits: int = 0  # 选卡节点为等「确认」变亮的连续轮数
         self._confirm_waits: int = 0  # 确认节点为等页面切换的连续轮数
-        self._card_clicked: bool = False  # 本页已点过卡(此后只等「确认」变亮,不重复点)
+        self._fadein_waited: bool = False  # 本页是否已等过淡入(第一次点卡前先等)
+        self._click_count: int = 0  # 本页已点卡的次数
         self._popup_state: NoticePopupState = NoticePopupState(
             max_clicks=DivUniClaimBless.MAX_POPUP_CLOSES)
 
@@ -97,21 +108,21 @@ class DivUniClaimBless(SrOperation):
     @operation_node(name='选卡', node_max_retry_times=10)
     def choose_card(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 「已选中再点卡」会不会取消选择没验过,所以先判亮色确认:
-        # 这页已选过卡就不点,直接去确认
+        # 先判亮色「确认」:亮 = 有卡被选中,直接去确认;走不到这一步(确认
+        # 没亮)才点卡,这时没有已选中的卡,重点不会取消别人的选择
         if self.round_by_find_area(screen, BLESS_SCREEN, '按钮-确认-可点').is_success:
-            self._select_waits = 0
             return self.round_success(status=DivUniClaimBless.STATUS_SELECTED)
-        if self._card_clicked:
-            # 已点过卡:只验证「确认」变亮,不重复点(再点已选中的卡会不会
-            # 取消选中没验过,能不点就不点);连等封顶兜底
-            self._select_waits += 1
-            if self._select_waits > DivUniClaimBless.MAX_SELECT_WAITS:
-                return self.round_fail(
-                    status=f'点卡后「确认」未变亮,连续等待 {self._select_waits - 1} 轮')
-            return self.round_wait(status='已点祝福卡,等「确认」变亮', wait=1)
+        if not self._fadein_waited:
+            # 每页第一次点卡前先等淡入:动画没完时游戏不接受点击,现找卡也不全
+            self._fadein_waited = True
+            return self.round_wait(status='刚进这一页,先等页面淡入',
+                                   wait=DivUniClaimBless.FADE_IN_WAIT_SECONDS)
+        if self._click_count >= DivUniClaimBless.MAX_CARD_CLICKS:
+            return self.round_fail(
+                status=f'第 {self.slot} 张卡点了 {self._click_count} 次,「确认」仍未变亮')
         # 现找各张卡:卡的张数和排法都会变(3 张等宽 / 2 张居中),按卡带
-        # 亮色列投影分段,段中心是点击位置
+        # 亮色列投影分段,段中心是点击位置;每次重点前都重新现找(上一帧
+        # 可能还在动画中,找得不准)
         cards = find_bless_cards(self.ctx, screen)
         log.info('%s 现找祝福卡:共 %d 张 %s', self.display_name, len(cards), cards)
         if len(cards) < self.slot:
@@ -120,9 +131,11 @@ class DivUniClaimBless(SrOperation):
         card = cards[self.slot - 1]
         # 卡的点击位置是现找的,不在画面档里;点卡自己的中心
         self.ctx.controller.click(Point(card.click_x, card.click_y))
-        self._card_clicked = True
+        self._click_count += 1
         return self.round_wait(
-            status=f'已点第 {self.slot} 张祝福卡({card})', wait=1.5)
+            status=(f'这一页找到 {len(cards)} 张卡,第 {self._click_count} 次点'
+                    f'第 {self.slot} 张({card}),等「确认」变亮'),
+            wait=DivUniClaimBless.CLICK_CHECK_WAIT_SECONDS)
 
     @node_from(from_name='选卡', status=STATUS_SELECTED)
     @operation_node(name='确认', node_max_retry_times=10)
@@ -174,11 +187,11 @@ class DivUniClaimBless(SrOperation):
             self._popup_state.reset()
             return self.round_success(status=DivUniClaimBless.STATUS_BACK_EXPLORE)
         if self.round_by_find_area(screen, BLESS_SCREEN, '标题-选择祝福').is_success:
-            # 确认已生效(上一页吃掉了)= 有进展:连等计数归零,新页重新点卡
-            self._select_waits = 0
+            # 确认已生效(上一页吃掉了)= 有进展:本页计数清零,新页重新等淡入再点卡
             self._confirm_waits = 0
             self._popup_state.reset()
-            self._card_clicked = False
+            self._fadein_waited = False
+            self._click_count = 0
             self._pages_done += 1
             if self._pages_done >= DivUniClaimBless.MAX_PAGES:
                 return self.round_fail(
