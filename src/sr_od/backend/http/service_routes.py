@@ -173,7 +173,8 @@ async def handle_game_run_operation(
     op_id、block 走 query;args 走 JSON body(整体 body 即 args 字典,空 body 时 args={})。
     op_id 支持完整 ``<module>.<ClassName>`` 或类名短名(短名多命中拒绝并列候选,
     与 MCP ``run_operation`` 同契约),``resolve_unique_op`` + ``validate_args``
-    先校验,通过后 op_factory 闭包 bake args 经 ``backend.start_run`` 提交单跑道(提交前对齐当前激活实例)。
+    先校验,通过后 op_factory 闭包 bake args(实例化前与 MCP 同走 ``coerce_params``
+    规整)经 ``backend.start_run`` 提交单跑道(提交前对齐当前激活实例)。
     业务失败(非 Operation / 短名歧义 / 缺参 / 复杂数据类 / 并发拒绝)一律 ``200 + {started: False, error}``。
     """
     op_id: str | None = None
@@ -195,9 +196,10 @@ async def handle_game_run_operation(
         err = operation_registry.validate_args(cls, args or {})
         if err:
             return JSONResponse({'started': False, 'error': err})
-        # 闭包 bake args(与 MCP 侧一致:槽只认 op_factory(ctx) → Operation)
+        # 闭包 bake args(与 MCP 侧一致:槽只认 op_factory(ctx) → Operation;
+        # 实例化前同走 coerce_params,联合类型「字典加 __type__」才被规整成参数对象)
         def op_factory(ctx):  # noqa: ANN202 闭包签名固定 Callable[[SrContext], Operation]
-            return cls(ctx, **(args or {}))
+            return cls(ctx, **operation_registry.coerce_params(cls, args or {}))
         # display_name 用解析后的完整 op_id:短名传入时也能在运行状态/日志定位到具体 op
         ok, future = backend.start_run(
             'http', op_factory,
