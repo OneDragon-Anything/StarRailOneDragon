@@ -55,7 +55,7 @@
 
 ### 1.3 守卫断言与对账边界
 
-- **合法性判定全部内化于策略器**(提议侧约束);执行侧只余**守卫断言**和**调用方可纠正的拒绝**(动作 op 构造时抛 `ValueError` 带原因)——都是防 bug 路栏而非控制流分支(守卫断言拦策略器 bug,响亮暴露;拒绝把原因交回调用方),都禁静默跳过或降级续跑。在用守卫 = `operations/cw_op/cw_shop_action_ops.py::guard_proposal_vs_expected`(提案对象在期望态存在且未被消费——防策略器算术 bug,恒炸)。守卫登记(逐屏条目,新增屏随其批补录):
+- 执行侧出口怎么分、调用的人怎么应对,单一源 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §1 校验落点契约;本节只登记在用守卫。在用守卫 = `operations/cw_op/cw_shop_action_ops.py::guard_proposal_vs_expected`(提案对象在期望态存在且未被消费——防策略器算术 bug,恒炸)。守卫登记(逐屏条目,新增屏随其批补录):
   - 星徽秘典:`operations/cw_screen/cw_screen_bookcard.py::CwScreenBookcard.act` 决策出口——守卫①:候选空 = 具名 round_fail,不发出无依据的动作(§1.1 出口③);守卫②:decide_star_tome 返回动作类型清单外的值/None = 具名 round_fail,不发出无依据的动作(§1.1 出口③);守卫③:pick.idx 越界 = 守卫断言 AssertionError(本节)。
   - 专家邀请函:`operations/cw_screen/cw_screen_expert_invite.py::CwScreenExpertInvite.act` 决策出口——守卫①:decide_expert_invite 返回动作类型清单外的值/None = 具名 round_fail,不发出无依据的动作(§1.1 出口③);守卫②:pick.idx 域外 = 守卫断言 AssertionError(本节;动作类型值域 0..3 ∨ -1,-1 = 现金为王放行,域外负值禁并入现金分支)。
   - 策划事件(银狼升星):`operations/cw_screen/cw_screen_yinlang.py::CwScreenYinLang.act` 决策出口——守卫①:候选空 = 具名 round_fail,不发出无依据的动作(§1.1 出口③);守卫②:decide_planner 返回动作类型清单外的值/None = 具名 round_fail,不发出无依据的动作(§1.1 出口③);守卫③:pick.idx 越界 = 守卫断言 AssertionError 禁钳位(本节;卡位取点与决策日志行同索引,拦在取点前)。
