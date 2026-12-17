@@ -1,0 +1,89 @@
+# 目录结构和关键文件
+
+## 1. 三个地方
+
+| 地方 | 放什么 | 怎么找到 |
+|---|---|---|
+| OneDragon-YOLO 仓库 | 训练工具、类别登记表、导出的模型 | 本机工作区下的 `OneDragon-YOLO` |
+| 数据集文件夹 | 截图和标注 | OneDragon-YOLO 的 `.env` 里 `DATASET_PARENT_DIR` 指的目录，下面的 `SR-ObjectDet-Dataset`。它是普通文件夹，不是 git 仓库 |
+| StarRailOneDragon 仓库 | 用模型的自动化项目 | 本机工作区下的 `StarRailOneDragon` |
+
+命令都在 OneDragon-YOLO 目录下用 `uv run` 跑。
+
+## 2. OneDragon-YOLO 里和星铁有关的文件
+
+| 位置 | 放什么 |
+|---|---|
+| `labels/sr/labels.csv` | 登记表：所有的类，一行一个「游戏里的名字」 |
+| `labels/sr/<模型名>.csv` | 这个模型要认哪些类，只写游戏里的名字 |
+| `labels/sr/<模型名>_heldout.txt` | 这个模型留出的截图编号，可以没有 |
+| `src/one_dragon_yolo/sr/object_detect/` | 星铁识别的脚本 |
+| `src/one_dragon_yolo/devtools/` | 几个项目共用的工具：读写数据集、读写图片、导出模型 |
+| `models/<子集名>/<训练名>/` | 导出的模型：`model.onnx` 和 `labels.csv` |
+| `ultralytics/datasets/<子集名>/` | 切出来的子集，不进 git |
+| `ultralytics/runs/<子集名>/<训练名>/` | 训练过程的数据，不进 git |
+
+## 3. 数据集文件夹的结构
+
+| 位置 | 放什么 |
+|---|---|
+| `raw/<类名>/` | 原图。文件名是 `<类名>-四位序号.png` |
+| `X-AnyLabeling/annotation/` | 标注的原件，一张图一份 json。**标注以这里为准** |
+| `X-AnyLabeling/classes.txt` | 类别清单，一行一个类名，按编号排。行号减一就是全局号码 |
+| `yolo/` | 训练用的 txt，由 json 转出来，不手改 |
+| `tasks/` | 旧的 Label-Studio 任务文件，不再用 |
+
+两条规矩：
+
+- 图和标注分放在两个目录。图在 `raw/`，标注在 `X-AnyLabeling/annotation/`。
+- 一张图归哪个类的文件夹，按「拍它的时候想拍的类」定。图里别的要认的东西照样标进它的标注，不靠文件夹体现。
+
+## 4. 登记表的三列
+
+`labels/sr/labels.csv` 有三列：`name`、`cate`、`v1`。
+
+| 列 | 是什么 | 例子 | 谁在用 |
+|---|---|---|---|
+| `v1` | 类名 | `0075-差分宇宙随意门-cfyz-sym` | 唯一和标注数据挂钩的一列。文件夹名、图片文件名、标注框上写的名字，用的都是它 |
+| `name` | 游戏里的名字 | 差分宇宙·随意门 | 给人看。写在 `<模型名>.csv` 里 |
+| `cate` | 分类 | 差分宇宙随意门 | 导出模型时写进模型自带的 `labels.csv`。自动化项目按它筛选识别结果 |
+
+长得像的几个怪可以共用一个类名，例子里 `0004-重子-zz` 这一个类就含重子、反重子、无想面具三个名字。标注只写到类名这一层，所以合进去以后数据里分不出是哪一个。
+
+## 5. 号码怎么对应
+
+1. **全局号码。** 类在 `classes.txt` 里的行号减一。所有类共用这一套，按类名里的编号从小到大排。编号永不变，所以登记表怎么重排都不影响它。
+2. **标注。** json 里每个框写的是类名，不写号码。
+3. **同步。** 脚本把 json 转成 `yolo/*.txt`，每个框写成「全局号码 + 框的位置」。
+4. **模型自己的号码。** 切子集时，脚本挑出这个模型要的类，重新从 0 排号，写进子集的配置文件。
+5. **导出。** 模型自带的 `labels.csv` 有三列：模型自己的号码、去掉中文的类名、分类。自动化项目拿到模型报的号，查这份文件。
+
+拿随意门举例：它是一个 76 类里全局 74 号的类。在只有 4 个类的差分宇宙模型里，它是 2 号，模型自带的 `labels.csv` 里写着 `2,0075-cfyz-sym,差分宇宙随意门`。
+
+## 6. 自动化项目 StarRailOneDragon 那边
+
+| 位置 | 放什么 |
+|---|---|
+| `assets/models/<类别>/<模型名>/` | 下载来的模型：`model.onnx` 和 `labels.csv` |
+| `assets/game_data/detect_info.yml` | 登记表在这边的拷贝：名字、分类、类名。改了登记表，这里要跟着改 |
+| `src/sr_od/config/model_config.py` | 每个用途用哪个模型 |
+| `config/repository.yml` | 模型从哪里下载 |
+| `src/sr_od/screen_state/yolo_screen_detector.py` | 调用模型的识别器 |
+
+## 7. 脚本
+
+都在 `src/one_dragon_yolo/sr/object_detect/` 下，用 `uv run python <脚本>` 跑。参数看每个脚本开头的说明。
+
+| 脚本 | 做什么 | 什么时候跑 |
+|---|---|---|
+| `sr_object_det_01_import.py` | 把截图收进 `raw/<类名>/`。清单是一张文本文件，一行一张：截图路径、制表符、类名。类名不在登记表里就拒绝 | 有新截图 |
+| `sr_object_det_02_sync_labels.py` | 按登记表重写 `classes.txt`，再把 json 转成 `yolo/*.txt` | 登记表改过、标注改过之后 |
+| `sr_object_det_03_build.py` | 切子集。读 `labels/sr/<模型名>.csv`，挑图、拼图、排模型自己的号码 | 训练之前 |
+| `sr_object_det_04_train.py` | 训练并导出 | 训练 |
+| `sr_object_det_05_eval.py` | 用自动化项目自己的加载器，在一批截图上跑导出的模型 | 训练之后 |
+| `sr_object_det_models.py` | 每个模型的训练设置：子集名、输入大小、轮数。不是命令 | 加新模型、改训练设置 |
+| `sr_object_det_env.py` | 读登记表和各类清单的函数。不是命令 | 改脚本时用 |
+
+`sr_object_det_05_eval.py` 要在自动化项目的环境里跑，写法见它开头的说明。
+
+同一个文件夹里的 `sr_object_det_from_annotations.py`、`restore_from_annotations.py`、`sr_object_det_migrate_from_label_studio.py` 是旧的 Label-Studio 流程留下的，不再用。
