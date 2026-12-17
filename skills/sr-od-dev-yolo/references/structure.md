@@ -14,7 +14,7 @@
 
 | 位置 | 放什么 |
 |---|---|
-| `OneDragon-YOLO/labels/sr/labels.csv` | 登记表：所有的类，一行一个「游戏里的名字」 |
+| `OneDragon-YOLO/labels/sr/labels.csv` | 登记表：所有的类，一行一个「游戏里的名字」，按分组排 |
 | `OneDragon-YOLO/labels/sr/<模型名>.csv` | 这个模型要认哪些类，只写游戏里的名字 |
 | `OneDragon-YOLO/labels/sr/<模型名>_heldout.txt` | 这个模型留出的截图编号，可以没有 |
 | `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/` | 星铁识别的脚本 |
@@ -38,15 +38,18 @@
 - 图和标注分放在两个目录。图在 `SR-ObjectDet-Dataset/raw/`，标注在 `SR-ObjectDet-Dataset/X-AnyLabeling/annotation/`。
 - 一张图归哪个类的文件夹，按「拍它的时候想拍的类」定。图里别的要认的东西照样标进它的标注，不靠文件夹体现。
 
-## 4. 登记表的三列
+## 4. 登记表的四列
 
-`OneDragon-YOLO/labels/sr/labels.csv` 有三列：`name`、`cate`、`v1`。
+`OneDragon-YOLO/labels/sr/labels.csv` 有四列：`name`、`cate`、`v1`、`group`。
 
 | 列 | 是什么 | 例子 | 谁在用 |
 |---|---|---|---|
 | `v1` | 类名 | `0075-差分宇宙随意门-cfyz-sym` | 唯一和标注数据挂钩的一列。文件夹名、图片文件名、标注框上写的名字，用的都是它 |
 | `name` | 游戏里的名字 | 差分宇宙·随意门 | 给人看。写在 `OneDragon-YOLO/labels/sr/<模型名>.csv` 里 |
 | `cate` | 分类 | 差分宇宙随意门 | 导出模型时写进模型自带的 `OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv`。自动化项目按它筛选识别结果 |
+| `group` | 分组 | 模拟宇宙与差分宇宙 | 只给人看。表按它排，同组的东西挨在一起。不参与号码，也不写进模型 |
+
+现在有四个组：怪物、可破坏物、模拟宇宙与差分宇宙、界面提示。模拟宇宙和差分宇宙共用的东西放在同一组，比如下层入口和随意门。
 
 长得像的几个怪可以共用一个类名，例子里 `0004-重子-zz` 这一个类就含重子、反重子、无想面具三个名字。标注只写到类名这一层，所以合进去以后数据里分不出是哪一个。
 
