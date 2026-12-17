@@ -55,16 +55,52 @@ _RECEIPT_REASON_BENCH_FULL: str = '未执行:备战席无空格(状态容器判�
 #: 账实对账基准)。其余随机域(spheres/ore_rewards 等)不在本例外范围,照旧等下一帧。
 _REREAD_RAND_DOMAINS: frozenset[str] = frozenset({'bench', 'gold'})
 
-#: 重读尝试上限与重试间隔(秒):点后已等满 2s 飞行动画,正常一次过;余量给
-#: 过渡帧/动画尾,每次重读前再等 1s。
+#: 重读尝试上限与重试间隔(秒):点后已等满 2s 飞行动画,点击点无矿时正常一次过;
+#: 余量给过渡帧/动画尾,每次重读前再等 1s;预算用尽再无条件放行读一次。
 _REREAD_MAX_ATTEMPTS: int = 3
 _REREAD_RETRY_WAIT_S: float = 1.0
 
+#: 两 attempt 间判「同一颗矿」的稳定性容差(位置/半径):取观察配对通道
+#: (SPHERE_PERSIST_POS_TOL/_SPHERE_PERSIST_R_TOL = 12/6)之半,比配对严——
+#: 小抖动判稳、真变动判变;存档帧两帧长存矿读数零漂,取值待实机局标定。
+_ORE_SET_POS_TOL: int = 6
+_ORE_SET_R_TOL: int = 3
+
 #: 重读结果的回执 detail 注记(判读面按词辨认转正与否;无注记 = 未触发重读)。
-#: FAIL 原因列全四形态:过渡帧门/防重挂门不读、观察链被门挡不落写、观察链异常放弃。
+#: FAIL 原因列全四形态:过渡帧/矿集不稳不读、观察链被门挡不落写、观察链异常放弃。
 _REREAD_OK_NOTE: str = '收尾重读备战帧:随机态已转正(猜测值已被实读覆盖)'
-_REREAD_FAIL_NOTE: str = ('收尾重读备战帧未转正:过渡帧、晶矿未消、'
+_REREAD_FAIL_NOTE: str = ('收尾重读备战帧未转正:过渡帧、矿集不稳、'
                           '读数被挡或读数异常,随机态保留,等下一帧读屏覆盖')
+
+
+def _ore_set_at(clicked: list[tuple[int, int]],
+                ores: list[tuple[str, Point, int]]) -> list[tuple[str, int, int, int]]:
+    """点击点上的矿集:落在任一点击点 ±SPHERE_PERSIST_POS_TOL 内的读数,
+    元素 = (颜色, x, y, 半径),按识别序。"""
+    return [(color, int(pt.x), int(pt.y), int(r))
+            for color, pt, r in ores
+            if any(abs(pt.x - x) <= SPHERE_PERSIST_POS_TOL
+                   and abs(pt.y - y) <= SPHERE_PERSIST_POS_TOL
+                   for x, y in clicked)]
+
+
+def _ore_sets_stable(cur: list[tuple[str, int, int, int]],
+                     prev: list[tuple[str, int, int, int]]) -> bool:
+    """两 attempt 的矿集是否稳定:个数相同且逐颗同色、位置与半径都在稳定性
+    容差内(逐颗贪心配对;矿数不大于点击数,线性扫足够)。"""
+    if len(cur) != len(prev):
+        return False
+    unmatched = list(prev)
+    for color, x, y, r in cur:
+        for i, (p_color, p_x, p_y, p_r) in enumerate(unmatched):
+            if (p_color == color and abs(x - p_x) <= _ORE_SET_POS_TOL
+                    and abs(y - p_y) <= _ORE_SET_POS_TOL
+                    and abs(r - p_r) <= _ORE_SET_R_TOL):
+                unmatched.pop(i)
+                break
+        else:
+            return False
+    return True
 
 
 def _reject_caller_fixable(ctx: SrContext, action: CwActionCollectOreParam) -> None:
@@ -99,8 +135,8 @@ class CwActionCollectOreOp(CwOperation):
     给出);终点:点击已发完,仍在备战画面;bench/gold 随机态已收尾重读转正(重读读不出
     = 保留随机态,等下一帧读屏),晶矿消失与进账真值由观察确认。
     副作用:消耗零 —— 只领奖励,不花任何资源。
-    等待:点完后等 2 秒(晶矿飞行动画);收尾重读每次失败再等 1 秒,至多 3 次;
-    ``env`` 不传(两参构造)。
+    等待:点完后等 2 秒(晶矿飞行动画);收尾重读每次不稳再等 1 秒,至多 3 次,
+    预算尽再放行读一次;``env`` 不传(两参构造)。
 
     :param param: ``CwActionCollectOreParam``,可传字典
         ``{'points': [[1300, 400], [1350, 420]]}``;``points`` = 按点击顺序排列的晶矿坐标列表,
@@ -119,15 +155,16 @@ class CwActionCollectOreOp(CwOperation):
         self.param = param
         self.env = env
 
-    def _reread_rand_domains(self, gs: GameState,
-                             opened_points: tuple[tuple[int, int], ...]) -> str:
+    def _reread_rand_domains(self, gs: GameState) -> str:
         """收尾重读(零读屏契约的登记例外,见模块 docstring):上报落了 bench/gold
         随机态时,重读一帧备战画面走既有 heavy 观察链(observe_prep_screen),让
-        观察覆盖在出口前发生;两道稳定性门不过不读,等 1s 重试,预算尽即放弃。
-        防重挂门只对 ``opened_points``(内核预计开成点集)判「矿仍在 = 动画未完」:
-        席满/缺级跳点的矿合法长存(游戏里点不开),在场无害——配对通道按坐标
-        同身份重挂不重掷;门若按点击全集判会把长存跳点矿误判成动画未完,重读
-        永不消、预算全烧在门上(实机事故形态)。
+        观察覆盖在出口前发生。读前判帧稳,判据只用机械事实(点击点集)+ 读屏
+        证据(点击点上的矿集),不用内核推演——猜测奖励与游戏实发有结构性偏差,
+        推演出的开成点集不可靠(实机事故形态两局双向验证)。判据:点击点上的
+        矿集与上一 attempt 相比稳定、或首查即无矿 → 动画已毕,读;矿集有变
+        (含晶矿消失)→ 保守再等一拍;重试预算用尽 → 无条件放行读一次。
+        席满跳点矿合法长存,两读稳定即放行,不再拦;配对通道按坐标同身份重挂
+        不重掷,读屏对其无害。
         失败口径 = 宁保留随机态 + 回执注记,不拒出口:点击已机械完成、上报事实
         已写,拒出口会把成功的动作报成失败并烧调用方重试预算;自愈通道(下一帧
         读屏覆盖)是登记设计,本重读只是把窗口收进 op 内。
@@ -138,9 +175,13 @@ class CwActionCollectOreOp(CwOperation):
         if not cw_sim_ports.mechanical_io_allowed():
             return ''
         session = getattr(getattr(self.ctx, 'cw_match', None), 'session', None)
-        expected_opened = [(int(x), int(y)) for x, y in opened_points]
-        for attempt in range(1, _REREAD_MAX_ATTEMPTS + 1):
-            if attempt > 1:
+        clicked = [(int(x), int(y)) for x, y in self.param.points]
+        prev_set: list[tuple[str, int, int, int]] | None = None
+        for attempt in range(1, _REREAD_MAX_ATTEMPTS + 2):
+            if attempt > _REREAD_MAX_ATTEMPTS:
+                time.sleep(_REREAD_RETRY_WAIT_S)
+                log.info('[cw][ore] 收尾重读重试预算用尽,无条件放行读一次')
+            elif attempt > 1:
                 time.sleep(_REREAD_RETRY_WAIT_S)
             try:
                 self.park_cursor()
@@ -149,13 +190,18 @@ class CwActionCollectOreOp(CwOperation):
                     log.info(f'[cw][ore] 收尾重读第 {attempt} 次:过渡帧不读,重试')
                     continue
                 ores = read_ore_sights(self.ctx, frame)
-                if any(abs(pt.x - x) <= SPHERE_PERSIST_POS_TOL
-                       and abs(pt.y - y) <= SPHERE_PERSIST_POS_TOL
-                       for _c, pt, _r in ores
-                       for x, y in expected_opened):
-                    log.info(f'[cw][ore] 收尾重读第 {attempt} 次:'
-                             '预计开成点晶矿仍在奖励区(动画未完)不读,防重挂,重试')
-                    continue
+                if attempt <= _REREAD_MAX_ATTEMPTS:
+                    cur_set = _ore_set_at(clicked, ores)
+                    settled = (not cur_set if prev_set is None
+                               else _ore_sets_stable(cur_set, prev_set))
+                    if not settled:
+                        first_look = prev_set is None
+                        prev_set = cur_set
+                        log.info(f'[cw][ore] 收尾重读第 {attempt} 次:'
+                                 + ('点击点晶矿仍在(动画未完保守处理),建基线,重试'
+                                    if first_look else
+                                    '点击点矿集有变(动画未完保守处理)不读,重试'))
+                        continue
                 observe_prep_screen(
                     self.ctx, self.screenshot(), heavy=True, session=session,
                     find_area=lambda screen, screen_name, area_name:
@@ -223,7 +269,7 @@ class CwActionCollectOreOp(CwOperation):
             reason = ''
             detail = (f'采晶矿 {len(action.points)} 个(载荷机械点;'
                       f'动画等待 2s,晶矿未消由下一帧观察回补)')
-        detail += self._reread_rand_domains(gs, outcome.opened_points)
+        detail += self._reread_rand_domains(gs)
         log.info(f'[cw][ore] {detail}')
         note_receipt(self, action, reason=reason, detail=detail,
                      screen=SCREEN_NAME)
