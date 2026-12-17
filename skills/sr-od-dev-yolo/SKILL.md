@@ -1,6 +1,6 @@
 ---
 name: sr-od-dev-yolo
-description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模型（YOLO）时用——第一次配置环境、查相关的仓库在哪、加一个新的识别种类、改已有的种类、查类别登记表和标注数据放在哪、收截图做标注、切子集、训练、验证、发布和接入。凡是「模型认不出某个东西」「给某个东西加一类识别」「识别模型的文件在哪」「补数据重训」都用，即使没明说。画面上固定图标和文字的识别（模板、文字匹配）归 od-dev-screen-onboarding，小地图定位归 sr-od-dev-map-data。英文: train SR YOLO detect model, add detect class, label screenshots, dataset layout.
+description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模型（YOLO）时用——第一次配置环境、查相关的仓库在哪、加一个新的识别种类、改已有的种类、看某个玩法选了哪些识别类、查类别登记表和标注数据放在哪、收截图做标注、切子集、训练、验证、发布和接入。凡是「模型认不出某个东西」「给某个东西加一类识别」「识别模型的文件在哪」「补数据重训」都用，即使没明说。画面上固定图标和文字的识别（模板、文字匹配）归 od-dev-screen-onboarding，小地图定位归 sr-od-dev-map-data。英文: train SR YOLO detect model, add detect class, label screenshots, dataset layout.
 ---
 
 # 星铁画面识别模型
@@ -38,6 +38,8 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 找文件：登记表、标注、脚本、模型各在哪；号码怎么对应 | `references/structure.md` |
 | 给模型加一个新类 | `references/new-class.md` |
 | 改已有的类：改游戏里的名字、并进已有的类、去掉一个类 | `references/new-class.md` 第 3 节 |
+| 看锄大地选了哪些类、为什么 | `references/world_patrol.md` |
+| 看模拟宇宙选了哪些类、为什么 | `references/sim_uni.md` |
 | 跑脚本：截图入库、同步标注、切子集、训练、验证 | `references/structure.md` 第 7 节 |
 | 在标注工具 X-AnyLabeling 里画框、改框 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节和第 4 节 |
 | 发布模型，接入自动化项目 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.9 节 |
