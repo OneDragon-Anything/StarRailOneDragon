@@ -70,7 +70,7 @@ class DivUniRunCombatRegion(SrOperation):
     STATUS_ENEMY_FOUND: ClassVar[str] = '认到攻击提示框'
     STATUS_NO_ENEMY: ClassVar[str] = '没有攻击提示框'
     STATUS_WALK_STEP: ClassVar[str] = '已往前走一步'
-    STATUS_WALK_CAP: ClassVar[str] = '已走满步数上限,改找入口'
+    STATUS_WALK_CAP: ClassVar[str] = '已走满步数上限,回出生点再找'
     STATUS_NO_HINT: ClassVar[str] = '门前没有交互提示'
     #: 看到门板但还没到门前:不等走满步数,改找入口对准走过去
     STATUS_DOOR_SEEN: ClassVar[str] = '看到门板了,改找入口'
@@ -224,7 +224,7 @@ class DivUniRunCombatRegion(SrOperation):
         self.ctx.controller.move('w', DivUniRunCombatRegion.WALK_STEP_SECONDS)
         self._walk_steps += 1
         if self._walk_steps >= DivUniRunCombatRegion.MAX_WALK_STEPS:
-            log.info('%s 往前走满 %d 步,改由找入口接手', self.display_name,
+            log.info('%s 往前走满 %d 步,回出生点再找', self.display_name,
                      DivUniRunCombatRegion.MAX_WALK_STEPS)
             return self.round_success(status=DivUniRunCombatRegion.STATUS_WALK_CAP,
                                       wait=DivUniRunCombatRegion.WALK_SETTLE_WAIT)
