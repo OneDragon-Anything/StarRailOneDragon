@@ -377,12 +377,14 @@ class UseTrailblazePower(SrOperation):
     def _switch_row(self, status: str, reason: str) -> OperationRoundResult:
         """退出面板换下一行;换行次数到上限时按「本次不刷」收尾"""
         if self._row_switch_count >= self._row_switch_limit:
+            log.info('换行次数已到上限 %s', reason)
             self._exit_challenge_panel()
             self._target_exit = (self.STATUS_TARGET_SKIPPED, reason)
             return self.round_success(status=self.STATUS_TARGET_SKIPPED)
         self._exit_challenge_panel()
         self._after_y = self.target_row.enter_point.y
         self._row_switch_count += 1
+        log.info('第 %d/%d 次换行 %s', self._row_switch_count, self._row_switch_limit, reason)
         return self.round_success(status=status)
 
     def _exit_challenge_panel(self) -> bool:
