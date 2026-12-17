@@ -25,13 +25,33 @@
 
 ## 3. 数据集仓库的结构
 
+```text
+SR-ObjectDet-Dataset/
+├── raw/                         图
+│   └── <类名>/                  一个类一个文件夹
+├── X-AnyLabeling/               标注
+│   ├── classes.txt              类别清单
+│   └── annotation/              标注的原件，不分文件夹，全部放在一起
+├── yolo/                        训练用的 txt，不分文件夹，全部放在一起
+└── tasks/                       旧的 Label-Studio 任务文件，不再用
+```
+
+**一张图和它的标注，靠文件名对应。** 图叫 `<名字>.png`，它的标注就叫 `<名字>.json`，训练用的就叫 `<名字>.txt`。标注和 txt 不按类分文件夹，所以要知道一个类有哪些标注，先到 `SR-ObjectDet-Dataset/raw/<类名>/` 看这个类的图，再按名字去找。
+
 | 位置 | 放什么 |
 |---|---|
-| `SR-ObjectDet-Dataset/raw/<类名>/` | 原图。文件名是 `<类名>-四位序号.png` |
-| `SR-ObjectDet-Dataset/X-AnyLabeling/annotation/` | 标注的原件，一张图一份 json。**标注以这里为准** |
+| `SR-ObjectDet-Dataset/raw/<类名>/` | 截图，png 格式 |
+| `SR-ObjectDet-Dataset/X-AnyLabeling/annotation/` | 标注的原件，一张图一份 json。**标注以这里为准**。每个框写着类名，和框的四个角在图上的位置 |
 | `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt` | 类别清单，一行一个类名，按编号排。行号减一就是全局号码 |
-| `SR-ObjectDet-Dataset/yolo/` | 训练用的 txt，由 json 转出来，不手改 |
-| `SR-ObjectDet-Dataset/tasks/` | 旧的 Label-Studio 任务文件，不再用 |
+| `SR-ObjectDet-Dataset/yolo/` | 训练用的 txt，由 json 转出来，不手改。每行一个框：全局号码和框的位置 |
+
+一张图里要认的东西一个都没有时，不写它的 json 和 txt。
+
+文件名有三种，都是合法的：
+
+- 入库脚本收进去的：`<类名>-序号.png`。序号接着这个类已有的往后排，不足四位前面补零。例：`0075-差分宇宙随意门-cfyz-sym-0001`。
+- 早期的图：序号是五位。例：`0001-扑满-pm-00001`。
+- 运行时自动存的截图：操作名加时间，不带类名。例：`SimUniMoveToEnemyByDetect_1720015123075`。它是哪个类，看它在哪个文件夹里。
 
 两条规矩：
 
@@ -44,13 +64,15 @@
 - 要提高一个类的识别率：看它的文件夹里缺哪些角度、大小，专门去截这些图，入库到它的文件夹。
 - 标注前不认识一个类长什么样，先看它的文件夹。
 
+文件夹里的图，标注里必须真的有这个类，不然看文件夹会看不准。同步脚本跑完会报出没做到的图：没有标注文件的，和标注里只有别的类的。见到了先补标注，或者把图挪走。
+
 ## 4. 登记表的四列
 
 `OneDragon-YOLO/labels/sr/labels.csv` 有四列：`name`、`cate`、`v1`、`group`。
 
 | 列 | 是什么 | 例子 | 谁在用 |
 |---|---|---|---|
-| `v1` | 类名 | `0075-差分宇宙随意门-cfyz-sym` | 唯一和标注数据挂钩的一列。文件夹名、图片文件名、标注框上写的名字，用的都是它。开头的四位编号是模型配置选类用的 |
+| `v1` | 类名 | `0075-差分宇宙随意门-cfyz-sym` | 唯一和标注数据挂钩的一列。文件夹名、标注框上写的名字，用的都是它。开头的四位编号是模型配置选类用的 |
 | `name` | 游戏里的名字 | 差分宇宙·随意门 | 给人看 |
 | `cate` | 分类 | 差分宇宙随意门 | 导出模型时写进模型自带的 `OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv`。自动化项目按它筛选识别结果 |
 | `group` | 分组 | 模拟宇宙与差分宇宙 | 表按它排，同组的东西挨在一起。模型配置可以按它选类。不参与号码，也不写进模型 |
@@ -112,7 +134,7 @@ oversample:
 | 脚本 | 做什么 | 什么时候跑 |
 |---|---|---|
 | `sr_object_det_01_import.py` | 把截图收进 `SR-ObjectDet-Dataset/raw/<类名>/`。清单是一张文本文件，一行一张：截图路径、制表符、类名。类名不在登记表里就拒绝 | 有新截图 |
-| `sr_object_det_02_sync_labels.py` | 按登记表重写 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt`，再把 json 转成 `SR-ObjectDet-Dataset/yolo/` 里的 txt | 登记表改过、标注改过之后 |
+| `sr_object_det_02_sync_labels.py` | 按登记表重写 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt`，再把 json 转成 `SR-ObjectDet-Dataset/yolo/` 里的 txt。最后报出放在类的文件夹里、标注里却没有这个类的图 | 登记表改过、标注改过之后 |
 | `sr_object_det_03_build.py` | 切子集。读 `OneDragon-YOLO/labels/sr/<模型名>.yaml`，挑图、拼图、排模型自己的号码。有要认的类一个框都没有时，会单独提醒 | 训练之前 |
 | `sr_object_det_04_train.py` | 训练并导出 | 训练 |
 | `sr_object_det_05_eval.py` | 用自动化项目自己的加载器，在一批截图上跑导出的模型 | 训练之后 |
