@@ -174,10 +174,12 @@ class CwEntryExit(CwOperation):
         # ⑥ 认不出(未建档/过渡帧):先读「点击空白加速」,读得到 = 结算开场动画没放完,
         # 只等不点、把已累计的认不出计数清零(提示在场等于知道自己在哪);读不到才计数,
         # 连续仍认不出按计数判战斗中 → 右上 X 兜底。不做 CwLoop 委托——已建档画面在⑤全部有去处。
-        if self.round_by_find_area(self.last_screenshot, '货币战争-结算',
-                                   '提示-点击空白加速',
-                                   success_wait=0, retry_wait=0,
-                                   crop_first=True).is_success:
+        # 本帧没有截图(None,截屏失败或测试替身没给帧)时提示读不了,按读不到照原走计数。
+        if self.last_screenshot is not None and self.round_by_find_area(
+                self.last_screenshot, '货币战争-结算',
+                '提示-点击空白加速',
+                success_wait=0, retry_wait=0,
+                crop_first=True).is_success:
             self._miss_streak = 0
             return self.round_retry('结算演出中,等按钮出来', wait=1.5)
         self._miss_streak += 1
