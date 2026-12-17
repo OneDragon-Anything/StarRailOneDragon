@@ -259,8 +259,9 @@ def make_describe_operation_flow(backend: SrBackendContext) -> Callable[[str, bo
 def make_run_operation(backend: SrBackendContext) -> Callable:
     """构造 ``run_operation`` tool(自定义 operation 运行入口)。
 
-    按 op_id 运行任意 operation;args 以构造参数 ``cls(ctx, **args)`` 烤进闭包。
-    resolve_op_class + validate_args 在调用方线程先校验,通过后才经 ``backend.start_run``
+    按 op_id 运行任意 operation;args 经 ``coerce_params`` 规整后以构造参数
+    ``cls(ctx, **coerced_args)`` 烤进闭包。resolve_unique_op + validate_args 在调用方线程
+    先校验,通过后才经 ``backend.start_run``
     提交单跑道运行槽(提交前对齐当前激活实例)。
     """
     async def run_operation(
