@@ -199,7 +199,7 @@ class CwActionMoveUnitOp(CwOperation):
         dst = domain_slot_point(self.ctx, action.dst_domain, int(action.dst_slot),
                                 back_slot_count, 'CwActionMoveUnitParam')
         if cw_sim_ports.mechanical_io_allowed():
-            # 实机机械段(失焦守卫 + 统一拖拽原语,中心拖 + hold0)。
+            # 实机机械段(失焦守卫 + 统一拖拽原语,中心拖;hold 缺省 = 框架缺省的防惯性等待)。
             drag_char_guarded(self, self.ctx, src, dst)
             # 等羁绊徽章动画(固定 2s 等待,非判效)
             time.sleep(2.0)
