@@ -20,6 +20,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     Unit,
     bench_slot_is_unknown,
     game_state_of,
+    is_opening_seed,
     unit_is_unknown,
     unknown_unit,
 )
@@ -602,12 +603,32 @@ def _settle_identity(sidecar: dict, domain: str, account_view, view, screen,
     return frozenset(excluded), restore
 
 
+def _fmt_drift_entry(domain: str, entry: tuple[str, int]) -> str:
+    """纠漂行条目的打印形态:无身份条目译成可读词(bench:``('',0)`` = 未知格、
+    ``('',1)`` = 占位件;上阵:``('',1)`` = 上场未知格),有身份条目照
+    ``(char_id, star)`` 原样。只改日志呈现,漂移基准的比较结构(元组)不动。"""
+    cid, star = entry
+    if cid:
+        return repr(entry)
+    if star == 0:
+        return '未知格'
+    if star == 1:
+        return '占位件' if domain == 'bench' else '未知格'
+    return repr(entry)
+
+
+def _fmt_drift_entries(domain: str, entries: list[tuple[str, int]]) -> str:
+    """纠漂行条目列表的打印形态(逐条过 :func:`_fmt_drift_entry`;空表照旧打 ``[]``)。"""
+    return '[' + ', '.join(_fmt_drift_entry(domain, e) for e in entries) + ']'
+
+
 def reconcile_tracking(session, bench: BenchView | None,
                        deployed, screen=None, *,
                        source: str = 'reconcile', ctx=None,
                        ) -> tuple[bool, BenchView | None, object]:
     """tracking 对账统一入口:新 SIFT 读 vs 旧 session tracking,守卫后写回;空视图 = 空读,可触发双空读守卫/清账。
     双空读守卫 = 新读双空 + 前值非空 → 保旧不写(空读是读失败不是「板真没了」);新旧不一致 → obs_conflict + [cw!] 日志,一致 → 静默;写回前过星级抖动门与特效窗冻结(经 ``set_merge_effect_gate`` 注入,缺省关)。
+    两域按现账来源各看各的:某域现账还是开局种子(:func:`is_opening_seed`,对局中途重建上下文后的猜测基线),该域差异按随机态规范(game-state.md §5)算预期内覆盖——采新、装备续接、锚定照常,但不落「对账纠漂」告警行、不产冲突证据,改落一行 info 披露;非种子域照旧告警。
     带未知格的三条(规则出处 game-state.md §6):某一格一边已知一边未知不算纠漂,另记「身份读不出」/「身份恢复」;
     新读有未知格却一个认出的角色都没有时,现值里认出的角色所在的空格这一帧写未知;未知条目名下的装备按格子续接。
     返回 ``(是否写回, 门后 bench 视图, 门后 deployed 视图)``,门后副本供同帧观察写端消费;False 仅双空读守卫与 session None 两处早退,门保旧仍属写回。
@@ -617,6 +638,9 @@ def reconcile_tracking(session, bench: BenchView | None,
     # 现账基准 = 主域席位视图(GameState.bench/deployed)。bench 视图条目:
     # unit 才有身份,未知格以 ('',0)、占位件以 ('',1) 入漂移基准;deployed 条目 = Unit
     _gs = game_state_of(session)
+    # 种子基线位(按域各看各的):现账还是开局种子 = 对局中途重建上下文后的猜测基线
+    b_seed = is_opening_seed(_gs.bench)
+    d_seed = is_opening_seed(_gs.deployed)
     old_b_entries = _bench_read_entries(_gs.bench.value)
     old_d_entries = _deployed_read_entries(_gs.deployed.value)
     old_b = [(e[1], e[2]) for e in old_b_entries]
@@ -627,7 +651,10 @@ def reconcile_tracking(session, bench: BenchView | None,
     # 不能和另一侧空读合并当成过渡帧。
     if (bench is not None and deployed is not None
             and not _bench_entries and not _dep_entries and (old_b or old_d)):
-        log.warning(f'[cw!][{source}] 对账跳过:SIFT 双空读(疑过渡帧)+前值非空 → 保旧主域')
+        _old_desc = (f'{_fmt_drift_entries("bench", old_b)}|'
+                     f'{_fmt_drift_entries("deployed", old_d)}')
+        log.warning(f'[cw!][{source}] 对账跳过:SIFT 双空读(疑过渡帧)+前值非空'
+                    f'({_old_desc}) → 保旧主域')
         _conflict('tracking', f'{old_b}|{old_d}', '[]|[]', screen,
                   verdict='保旧-双空读守卫(疑SIFT过渡帧)', source=source)
         # 双空读 = 全帧无读证据,星级候选一并清除(守卫早退绕过星级门,
@@ -684,18 +711,33 @@ def reconcile_tracking(session, bench: BenchView | None,
         # 纠漂行按域判漂呈现:只打真漂的域(没漂的域整行打出 = 让人对着相同两串找差异);
         # 未读域(None,商店开着不读上阵位)打「未读」不打空读——空读与「上阵名单真丢」不可分辨
         # (match-8-1 第 6 节第 9 条误导形态)。
-        parts: list[str] = []
+        # 种子基线域单独分流:开局种子被读屏覆盖 = 随机态规范 §5 的预期内覆盖,降级
+        # info 披露行,不进告警行、不产冲突证据;非种子域照旧告警。
+        warn_parts: list[str] = []
+        seed_parts: list[str] = []
+        unread_notes: list[str] = []
         if b_drifted:
-            parts.append(f'bench {old_b}→{new_b}')
+            (seed_parts if b_seed else warn_parts).append(
+                f'bench {_fmt_drift_entries("bench", old_b)}→'
+                f'{_fmt_drift_entries("bench", new_b)}')
         elif bench is None:
-            parts.append('bench 未读')
+            unread_notes.append('bench 未读')
         if d_drifted:
-            parts.append(f'deployed {old_d}→{new_d}')
+            (seed_parts if d_seed else warn_parts).append(
+                f'deployed {_fmt_drift_entries("deployed", old_d)}→'
+                f'{_fmt_drift_entries("deployed", new_d)}')
         elif deployed is None:
-            parts.append('deployed 未读')
-        log.warning(f'[cw!][{source}] 对账纠漂(read≠主域):{" |".join(parts)}')
-        _conflict('tracking', f'{old_b}|{old_d}', f'{new_b}|{new_d}', screen,
-                  verdict='采新-对账纠漂(SIFT 实读)', source=source)
+            unread_notes.append('deployed 未读')
+        # 未读注记跟随实际有漂的那一行:只有种子域漂 → 跟 info 行;有非种子域漂 → 跟告警行
+        if unread_notes:
+            (warn_parts if warn_parts else seed_parts).extend(unread_notes)
+        if seed_parts:
+            log.info(f'[cw][{source}] 开局种子基线被读屏覆盖,对账采新不告警:'
+                     f'{" |".join(seed_parts)}')
+        if warn_parts:
+            log.warning(f'[cw!][{source}] 对账纠漂(read≠主域):{" |".join(warn_parts)}')
+            _conflict('tracking', f'{old_b}|{old_d}', f'{new_b}|{new_d}', screen,
+                      verdict='采新-对账纠漂(SIFT 实读)', source=source)
     return True, bench, deployed
 
 

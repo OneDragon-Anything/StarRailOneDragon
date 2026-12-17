@@ -32,6 +32,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ShopSlot,
     TokenCell,
     game_state_from_ctx,
+    is_opening_seed,
 )
 from sr_od.application.currency_war.kernel.cw_node_schedule import (
     node_round_cap,
@@ -2058,12 +2059,13 @@ _last_gold_reconcile_key: tuple[str, int, int] | None = None
 def _reconcile_gold_against_container(gs, gold_read: int,
                                       frame: str, screen) -> None:
     """账实金对账生产者:备战帧金实读 vs 状态容器账面。gap = |实读(稳定门采信值) − gs.gold 现值(账面)|;gap>0 落 obs_conflict('gold_delta') 证据行,
-    分级由告警门承担(阈值单一源 = kernel/cw_observe.GOLD_DELTA_ALARM_GAP,超阈 → [cw!][alarm][gold_delta] 告警行,≤阈仅留存证据);gap=0 = 账实一致静默;账面 None(本局尚无金读数)= 无基线静默跳过。
+    分级由告警门承担(阈值单一源 = kernel/cw_observe.GOLD_DELTA_ALARM_GAP,超阈 → [cw!][alarm][gold_delta] 告警行,≤阈仅留存证据);gap=0 = 账实一致静默;账面 None(本局尚无金读数)= 无基线静默跳过;
+    账面还是开局种子(:func:`is_opening_seed`,对局中途重建上下文后的猜测基线)= 读屏覆盖是随机态规范的预期内覆盖(game-state.md §5),与 None 同出口静默跳过、不产冲突证据。
     ⚠️ 时点约束:必须挂在本帧 observe 写之前的状态容器现值上——插在写后容器已被本帧读数覆盖,gap 恒 0,告警静默死亡且无报错。
     """
     global _last_gold_reconcile_key
     ledger = gs.gold.value
-    if ledger is None:
+    if ledger is None or is_opening_seed(gs.gold):
         return
     gap = abs(int(gold_read) - int(ledger))
     if gap == 0:

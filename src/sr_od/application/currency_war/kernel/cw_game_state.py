@@ -1903,6 +1903,15 @@ _SEED_SIG: ChannelSig = ChannelSig(family='logic_action', actor=_SEED_ACTOR,
                                    screen='', mode='compute')
 
 
+def is_opening_seed(field: Field | None) -> bool:
+    """判一个字段的现值是不是开局种子(容器建立时点种的猜测值,evidence =
+    'seed:opening')。消费点 = 对账生产者:种子按随机态规范(game-state.md §5)
+    是开局阶段的猜测值,被读屏覆盖是预期内覆盖,对账不算失配、不告警。
+    判据只认 evidence 标记,不按 source == 'logic_rand' 判——动作随机效果采样出的
+    值同为 logic_rand,但那是采样结果不是猜测基线,对不上仍要对账暴露。"""
+    return field is not None and field.evidence == _SEED_EVIDENCE
+
+
 def seed_opening_state(gs: GameState) -> None:
     """每局新建局状态容器时种开局初始值(唯一调用点 = game_state_of 两个缓存单例建支;
     session=None 一次性支与直构 GameState 不种)。A 类字段经 write_logic_rand 落随机态
