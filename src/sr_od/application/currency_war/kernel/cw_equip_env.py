@@ -451,7 +451,8 @@ def tool_use_params_of(gs, atoms: list[tuple[str, str, str]]
     """工具原子判据条 → equip 模式动作参数列表 + 坐标缺席原子数。
     ``atoms`` = (tool_name, action_kind, target_name),``action_kind`` 词表外直接报错。
     坐标从 ``gs.owned_equip_xy`` 按名游标序贯消费,双坐标齐备才产原子;任一缺席本帧不产(计数返回值)。
-    落点守卫(实机):目标候选在装备栏左列(< ``EQUIP_TGT_LEFT_COLUMN_X_MAX``)不可当落点,
+    落点守卫(实机):目标候选在装备栏左列(< ``EQUIP_TGT_LEFT_COLUMN_X_MAX``)不可当落点
+    (机器拖拽放到左列格会被游戏认成同行右列的装备,见 ``EQUIP_TGT_LEFT_COLUMN_X_MAX``),
     推进目标游标换下一候选(左列件只当拖拽源),候选全左列 = 本帧不产计数;工具源候选不判列;
     sim 装配 = 机械拖拽不发生,占位坐标不判列。
     """
