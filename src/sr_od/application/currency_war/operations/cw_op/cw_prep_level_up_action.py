@@ -113,7 +113,8 @@ class CwActionLevelUpOp(CwOperation):
     """买经验:连点「购买经验」按钮,花金币换经验(经验够了会升级)。
     起点:货币战争-备战 或 货币战争-备战-开商店画面(调用前先调 analyze_screen 认出画面);
     终点:点击已发完,仍在原画面,等级、经验与金币由下一帧读屏确认。
-    副作用:花金币(= 击数 × 单击价),不可逆。
+    副作用:金本位帧花金币(= 击数 × 单击价),血本位局花血不花金(每击血价 = 注册表
+    每击血价),不可逆。
     等待:连买时每击之间等 0.4 秒,升级那一击之后等 1.5 秒;直接调用时点完把光标停到中立区,再等 1 秒;
     ``env`` 不传(两参构造)。
 
@@ -155,8 +156,8 @@ class CwActionLevelUpOp(CwOperation):
             raise AssertionError(
                 f'画面档缺 area:{_LEVEL_BTN_AREA}({SCREEN_NAME}),零点击')
         # 单击价:调用方传了照用,没传取对局状态现算值。
-        # 上报按 cost × clicks 直写金币,所以没传时先补进参数再上报;
-        # 回执 detail 里的单价恒用现算值。
+        # 金帧上报按 cost × clicks 直写金币,所以没传时先补进参数再上报;
+        # 回执 detail 金帧单价恒用现算值,血帧单价用注册表每击血价。
         _price = xp_click_cost(gs)
         if action.cost is None:
             action = _dc_replace(action, cost=_price)
@@ -192,8 +193,14 @@ class CwActionLevelUpOp(CwOperation):
         # 上报后一行喂入后果声明:商业间谍升级回调走状态副本侧分支(spy_shop_refresh 触发);实机端口未装 = no-op。
         # 其余触发面无声明(world_decl 为 None,本层直返)。
         cw_sim_ports.declare_world(out.world_decl)
-        detail = (f'买经验整批 {clicks} 击花金{_price * clicks}'
-                  f'(单价{_price};级真值=下一帧观察 reconcile)')
+        _blood = blood_xp_mode(gs)
+        if _blood is None:
+            detail = (f'买经验整批 {clicks} 击花金{_price * clicks}'
+                      f'(单价{_price};级真值=下一帧观察 reconcile)')
+        else:
+            _hp = int(_blood[1])
+            detail = (f'买经验整批 {clicks} 击花血{_hp * clicks}'
+                      f'(单价{_hp};花血不花金;级真值=下一帧观察 reconcile)')
         log.info(f'[cw][levelup] {detail}')
         note_two_screen_receipt(self, action, env, gs, detail=detail)
         return self.round_success(detail)
