@@ -1902,7 +1902,8 @@ class SimBackend:
     def _on_supply_picked(self) -> None:
         """补给选定落地:带钻选项给宝钻——按 chosen_supply 现值 (角色, 装备名列表) 对 DIAMOND_EQUIP_NAMES
         派生(任一件名命中即钻)写 diamond_count;名字不匹配 = 漏发,下一帧装备/钻数观察暴露失配(非静默)。
-        落点 = 关闭补给模态回备战并自动弹店;节点推进归 supply_finish 动作,本分支零推进。"""
+        落点 = 关闭补给模态后进下一节点窗(kernel 先行的选卡确认推进已把指针翻到新节点,
+        本侧承接窗推进;被离开节点经验与轮首收入等落在下一节点窗)。"""
         chosen = self.gs.chosen_supply.value
         if chosen is not None and any(
                 n in DIAMOND_EQUIP_NAMES for n in chosen[1]):
@@ -1912,7 +1913,8 @@ class SimBackend:
                             sig=obs_sig(group_id='sim:diamond'))
         self.disclosures.setdefault(SUPPLY_DIAMOND_SLOT_PENDING,
                                     'uniform_slot')
-        self._dismiss_and_settle_prep()
+        self._dismiss_modal()
+        self._on_node_advance()
 
     def _on_encounter_picked(self) -> None:
         """遭遇选定落地:关闭遭遇模态回备战并自动弹店;遭遇战由出战动作触发

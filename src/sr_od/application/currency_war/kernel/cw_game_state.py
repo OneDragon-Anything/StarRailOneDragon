@@ -3236,13 +3236,17 @@ def _tick_effect_boundary_impl(gs: GameState) -> None:
 # ============================================================ 节点推进动作上报
 
 #: 动作推进 trigger 封闭集(集外显式炸错)。
-#: supply_finish = 补给节点出战完成即推进节点(选完回备战,
-#: 无战斗无结算屏)。
-NODE_ADVANCE_TRIGGERS: frozenset[str] = frozenset({'settle_confirm', 'supply_finish'})
+#: settle_confirm = 结算页「继续挑战」;pick_supply = 补给选卡确认即推进节点
+#: (确认后直接进下一节点,无备战帧无结算屏);supply_finish = 补给节点
+#: 出战完成即推进节点(选完回备战,无战斗无结算屏)。
+NODE_ADVANCE_TRIGGERS: frozenset[str] = frozenset(
+    {'settle_confirm', 'pick_supply', 'supply_finish'})
 
-#: trigger → journal 行 actor(证据归因标识;校验只按 family,actor 不校验)。
+#: trigger → 缺省来源名(调用方未传 sig 时上报行用的来源名;
+#: 校验只按 family,来源名不校验)。
 _NODE_ADVANCE_ACTORS: dict[str, str] = {
     'settle_confirm': 'CwOpSettleConfirm',
+    'pick_supply': 'CwActionPickSupplyParam',
     'supply_finish': 'CwActionStartBattleParam',
 }
 
@@ -3276,6 +3280,46 @@ def window_stable_screen_now(gs: GameState) -> str:
     if kind == 'boss':
         return SCREEN_BOSS_BRIEFING
     if pos == (1, 1):
+        return SCREEN_PREP_FRAME
+    return SCREEN_SHOP_PANEL
+
+
+def successor_window_stable_screen(gs: GameState) -> str:
+    """生效序位后继节点窗的稳态落点屏预测(免战跳过声明与补给选卡确认
+    被观察态门挡声明共用)。与 :func:`window_stable_screen_now` 同族,但求值
+    对象 = 生效序位的后继序位——上报构造时点生效序位仍是当前节点,不能
+    直调该函数。序 = 生效序位 → :func:`cw_node_schedule.sequence_next`
+    后继 → 位面首(``pos[0] > 1 and pos[1] == 1`` 全式,与
+    ``window_stable_screen_now`` 同式)= 位面过渡屏;弹窗型节点(补给/
+    遭遇/BOSS 简报)= 节点弹窗档;battle/reward = 开商店档;1-1 = 备战档。
+    序列权威源 = 场字段 ``node_seq_by_plane`` 现值(None 回退默认表,与
+    ``window_stable_screen_now`` 逐字同源,禁直查默认表——改节点序列
+    环境下声明预测与呈现才真同源)。
+
+    后继 None / 表外位面 / 槽越界 = 局终事件式空串(消费端 = sim
+    ``_on_node_advance_terminal`` 终局分支,禁任何 SETTLE 类回退;
+    现役规则集下各调用点的节点都不在位面末,本臂不可达)。
+    """
+    pos = effective_node_pos(gs)
+    nxt = (sequence_next(pos, gs.node_seq_by_plane.value)
+           if pos is not None else None)
+    if nxt is None:
+        return ''
+    seqs = gs.node_seq_by_plane.value
+    tables = seqs if seqs is not None else PLANE_NODE_TABLES
+    seq = tables.get(nxt[0])
+    if seq is None or nxt[1] > len(seq):
+        return ''
+    if nxt[0] > 1 and nxt[1] == 1:
+        return _NODE_PLANE_TRANSITION_SCREEN
+    kind = seq[nxt[1] - 1]
+    if kind == 'supply':
+        return '货币战争-补给'
+    if kind == 'encounter':
+        return '货币战争-遭遇节点'
+    if kind == 'boss':
+        return SCREEN_BOSS_BRIEFING
+    if nxt == (1, 1):
         return SCREEN_PREP_FRAME
     return SCREEN_SHOP_PANEL
 
