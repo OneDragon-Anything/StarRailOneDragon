@@ -32,13 +32,14 @@ NODE_ROW_RECT: tuple[int, int, int, int] = (544, 24, 1406, 106)
 STATE_S_UPCOMING: float = 60.0
 STATE_V_CURRENT: float = 67.0
 V_MIN_UPCOMING: float = 80.0
-# 首领槽(最右槽)参选 cur_idx 的独立 V 资格线:首领槽红色头像框把窗内 S 抬过金格资格门,
-# V 是静态头像亮度,亮首领 upcoming 态 V 可达 ~118 正落金格 V 带内,与真当前格逐帧赛跑
-# 把 cur_idx 抢走;金格线不动,首领槽只有 V 达当轮形态才参选——不同竞争者各用各的线。
-# 取 140:upcoming 首领槽 V 92.6~117.8(深穹/巨鹿/金血三首领样本)全部退赛,当轮首领槽
-# V 156.9/157.6(金血两样本)过线且为全场 V 峰;居中值 137.35,取 140 偏保守侧
-# (更防 upcoming 抢位),距当轮样本下侧裕度 16.9、上侧 22.2。
-V_BOSS_CURRENT: float = 140.0
+# 首领槽(最右槽)参选 cur_idx 的当轮资格线:首领当轮时游戏给头像画金色装饰框+星光,
+# 未到无框,占比直接检测这个框——V 绝对阈值不可用(V 是头像本体亮度,当轮 [123.0, 157.6]
+# 对未到 [63.0, 117.8] 间隙仅 5.2,亮首领 upcoming 态还正落金格 V 带内与真当前格赛跑)。
+# 取 0.25:boss_gold_ratio 当轮 0.428~0.574(增熵/深穹/金血三首领)对未到 0.000~0.063
+# (四首领)零重叠,当轮最小值为未到最大值的 6.8 倍,取间隙中点,双向余量 0.178/0.187。
+BOSS_CURRENT_GOLD_RATIO: float = 0.25
+# 金色占比采样半径(patch 56×56,与 boss SIFT 头像比对同一块几何)
+_BOSS_PATCH_R: int = 28
 # 圆心采样半径(HSV 判态用此窗,实证 R=18 稳)
 _SAMPLE_R: int = 18
 
@@ -158,6 +159,17 @@ def detect_node_circles(row_gray: np.ndarray) -> list[tuple[int, int, int]]:
     return sorted((int(x / 3), int(y / 3), int(r / 3)) for x, y, r in np.round(circ[0]).astype(int))
 
 
+def boss_gold_ratio(row_rgb: np.ndarray, cx: int, cy: int) -> float:
+    """首领槽圆心处 R28 patch(边长 2×_BOSS_PATCH_R,与 boss SIFT 头像比对同一块几何)
+    内金色像素占比(S≥100 且色相 15~35,HSV 按 RGB 输入)——当轮首领头像金色装饰框的直接检测。
+    """
+    patch = row_rgb[max(0, cy - _BOSS_PATCH_R):cy + _BOSS_PATCH_R,
+                    max(0, cx - _BOSS_PATCH_R):cx + _BOSS_PATCH_R]
+    hsv = cv2.cvtColor(patch, cv2.COLOR_RGB2HSV)
+    h, s = hsv[:, :, 0], hsv[:, :, 1]
+    return float(((s >= 100) & (h >= 15) & (h <= 35)).sum()) / h.size
+
+
 def _circle_state(row_rgb: np.ndarray, cx: int, cy: int) -> str:
     """圆的态(已过/当前/未来):圆心采样窗(半径 _SAMPLE_R)HSV 平均 S + V 判定,RGB 输入。
     S ≥ STATE_S_UPCOMING → 按 V 分 current/past;低饱和时 V < V_MIN_UPCOMING = 变暗的过去节点(单看 S 会误判未来),V 够亮 = upcoming。
@@ -190,8 +202,9 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
     # 当前槽下标(circles/slot 序号)= 过各自 current 资格门的槽里取 V 峰,不取首个命中
     # (悬停会把 past 提亮成伪 current 使首中点左移);金格门(S ≥ STATE_S_UPCOMING 且
     # V > STATE_V_CURRENT)下走过未杀光的战斗格带红标记,S 与金色当前格互有胜负,金色
-    # 当前格 V 全场显著最高;首领槽(最右槽)S 恒过门但 V 是静态头像亮度,另有独立门
-    # V > V_BOSS_CURRENT(未到 boss 退赛、boss 当轮过线),不同竞争者各用各的线。
+    # 当前格 V 全场显著最高;首领槽(最右槽)S 恒过门,参选走当轮资格线
+    # boss_gold_ratio ≥ BOSS_CURRENT_GOLD_RATIO(未到 boss 退赛、当轮过线),
+    # 不同竞争者各用各的线。
     cur_idx = -1
     _best_v = -1.0
     _last_i = len(circles) - 1
@@ -200,8 +213,12 @@ def classify_node_row(row_rgb: np.ndarray, icon_templates: dict[str, MatLike] | 
                                    max(0, cx - _SAMPLE_R):cx + _SAMPLE_R], cv2.COLOR_RGB2HSV)
         s = float(hsv[:, :, 1].mean())
         v = float(hsv[:, :, 2].mean())
-        _v_gate = V_BOSS_CURRENT if i == _last_i else STATE_V_CURRENT
-        if s >= STATE_S_UPCOMING and v > _v_gate and v > _best_v:
+        if i == _last_i:
+            _passes = (s >= STATE_S_UPCOMING
+                       and boss_gold_ratio(row_rgb, cx, cy) >= BOSS_CURRENT_GOLD_RATIO)
+        else:
+            _passes = s >= STATE_S_UPCOMING and v > STATE_V_CURRENT
+        if _passes and v > _best_v:
             _best_v = v
             cur_idx = i
     for i, (cx, cy, _r) in enumerate(circles):
