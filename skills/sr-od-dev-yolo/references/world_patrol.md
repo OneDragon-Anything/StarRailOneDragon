@@ -9,7 +9,7 @@
 
 ## 2. 选了哪些类
 
-名单在 `OneDragon-YOLO/labels/sr/world_patrol.csv`，以它为准。里面只有两类：界面提示-被锁定、界面提示-可攻击。代码取的也是这两个分类。
+名单在 `OneDragon-YOLO/labels/sr/world_patrol.yaml`，以它为准。`include` 里只点名两个类：`0068-被锁定-bsd`、`0069-可攻击-kgj`。代码取的也是这两个分类。
 
 锄大地用的模型文件和模拟宇宙是同一个。模型里 38 个类都在，代码只取这两个。
 

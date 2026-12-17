@@ -11,7 +11,7 @@
 
 ## 2. 选了哪些类
 
-名单在 `OneDragon-YOLO/labels/sr/sim_uni.csv`，以它为准。里面是 56 个游戏里的名字，对应 38 个类。按代码的用法分四拨：
+名单在 `OneDragon-YOLO/labels/sr/sim_uni.yaml`，以它为准。`include` 里点名了 38 个类，对应登记表里 57 个游戏里的名字。按代码的用法分四拨：
 
 | 用途 | 代码取的分类 |
 |---|---|

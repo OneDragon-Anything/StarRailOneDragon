@@ -15,7 +15,7 @@
 | 位置 | 放什么 |
 |---|---|
 | `OneDragon-YOLO/labels/sr/labels.csv` | 登记表：所有的类，一行一个「游戏里的名字」，按分组排 |
-| `OneDragon-YOLO/labels/sr/<模型名>.csv` | 这个模型要认哪些类，只写游戏里的名字 |
+| `OneDragon-YOLO/labels/sr/<模型名>.yaml` | 这个模型要认哪些类、哪些截图重复出现。一个模型一份，写法见第 5 节 |
 | `OneDragon-YOLO/labels/sr/<模型名>_heldout.txt` | 这个模型留出的截图编号，可以没有 |
 | `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/` | 星铁识别的脚本 |
 | `OneDragon-YOLO/src/one_dragon_yolo/devtools/` | 几个项目共用的工具：读写数据集、读写图片、导出模型 |
@@ -44,16 +44,42 @@
 
 | 列 | 是什么 | 例子 | 谁在用 |
 |---|---|---|---|
-| `v1` | 类名 | `0075-差分宇宙随意门-cfyz-sym` | 唯一和标注数据挂钩的一列。文件夹名、图片文件名、标注框上写的名字，用的都是它 |
-| `name` | 游戏里的名字 | 差分宇宙·随意门 | 给人看。写在 `OneDragon-YOLO/labels/sr/<模型名>.csv` 里 |
+| `v1` | 类名 | `0075-差分宇宙随意门-cfyz-sym` | 唯一和标注数据挂钩的一列。文件夹名、图片文件名、标注框上写的名字，用的都是它。开头的四位编号是模型配置选类用的 |
+| `name` | 游戏里的名字 | 差分宇宙·随意门 | 给人看 |
 | `cate` | 分类 | 差分宇宙随意门 | 导出模型时写进模型自带的 `OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv`。自动化项目按它筛选识别结果 |
-| `group` | 分组 | 模拟宇宙与差分宇宙 | 只给人看。表按它排，同组的东西挨在一起。不参与号码，也不写进模型 |
+| `group` | 分组 | 模拟宇宙与差分宇宙 | 表按它排，同组的东西挨在一起。模型配置可以按它选类。不参与号码，也不写进模型 |
 
 现在有四个组：怪物、可破坏物、模拟宇宙与差分宇宙、界面提示。模拟宇宙和差分宇宙共用的东西放在同一组，比如下层入口和随意门。
 
 长得像的几个怪可以共用一个类名，例子里 `0004-重子-zz` 这一个类就含重子、反重子、无想面具三个名字。标注只写到类名这一层，所以合进去以后数据里分不出是哪一个。
 
-## 5. 号码怎么对应
+## 5. 模型配置的四项
+
+一个模型一份：`OneDragon-YOLO/labels/sr/<模型名>.yaml`。训练轮数这类参数不在里面，在 `sr_object_det_models.py`。
+
+```yaml
+# 按分组选：这些分组里的类全进。写 all 是全部的类
+groups: []
+# 按编号加：类名开头的四位数字，要加引号
+include: ['0068', '0069', '0075', '0076']
+# 按编号去掉
+exclude: []
+# 含有这些类的截图在子集里重复出现几次，1 是不重复
+oversample:
+  ids: ['0075', '0076']
+  times: 5
+```
+
+一个类进不进这个模型，只看一条规则：分组在 `groups` 里，或者编号在 `include` 里，并且编号不在 `exclude` 里。
+
+- **玩法还会长期加新东西的**（差分宇宙）：用 `groups` 选。以后往登记表加了新类，只要分组填对，这里不用改，下次切子集它自己进来。
+- **玩法不再变的**（锄大地、模拟宇宙）：用 `include` 逐个点名。名单定死，别处加类不会带到它身上。
+- **整组里有个别不用的**：`groups` 选整组，再用 `exclude` 摘掉那几个。
+- **某个类的截图太少**：写进 `oversample` 的 `ids`。它必须也是这个模型要认的类。
+
+写错了脚本会停下来报错，并列出能写的值。会报错的有：分组名不在登记表里、编号不存在、项名写错、要重复出现的类不是这个模型认的类。
+
+## 6. 号码怎么对应
 
 1. **全局号码。** 类在 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt` 里的行号减一。所有类共用这一套，按类名里的编号从小到大排。编号永不变，所以登记表怎么重排都不影响它。
 2. **标注。** json 里每个框写的是类名，不写号码。
@@ -63,7 +89,7 @@
 
 拿随意门举例：它在全部 76 个类里是全局 74 号。在只有 4 个类的差分宇宙模型里，它是 2 号，`OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv` 里写着 `2,0075-cfyz-sym,差分宇宙随意门`。
 
-## 6. 自动化项目 StarRailOneDragon 那边
+## 7. 自动化项目 StarRailOneDragon 那边
 
 | 位置 | 放什么 |
 |---|---|
@@ -73,7 +99,7 @@
 | `StarRailOneDragon/config/repository.yml` | 模型从哪里下载 |
 | `StarRailOneDragon/src/sr_od/screen_state/yolo_screen_detector.py` | 调用模型的识别器 |
 
-## 7. 脚本
+## 8. 脚本
 
 都在 `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/` 下，在 `OneDragon-YOLO/` 目录下用 `uv run python <脚本>` 跑。参数看每个脚本开头的说明。
 
@@ -81,10 +107,10 @@
 |---|---|---|
 | `sr_object_det_01_import.py` | 把截图收进 `SR-ObjectDet-Dataset/raw/<类名>/`。清单是一张文本文件，一行一张：截图路径、制表符、类名。类名不在登记表里就拒绝 | 有新截图 |
 | `sr_object_det_02_sync_labels.py` | 按登记表重写 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt`，再把 json 转成 `SR-ObjectDet-Dataset/yolo/` 里的 txt | 登记表改过、标注改过之后 |
-| `sr_object_det_03_build.py` | 切子集。读 `OneDragon-YOLO/labels/sr/<模型名>.csv`，挑图、拼图、排模型自己的号码 | 训练之前 |
+| `sr_object_det_03_build.py` | 切子集。读 `OneDragon-YOLO/labels/sr/<模型名>.yaml`，挑图、拼图、排模型自己的号码。有要认的类一个框都没有时，会单独提醒 | 训练之前 |
 | `sr_object_det_04_train.py` | 训练并导出 | 训练 |
 | `sr_object_det_05_eval.py` | 用自动化项目自己的加载器，在一批截图上跑导出的模型 | 训练之后 |
-| `sr_object_det_models.py` | 每个模型的训练设置：子集名、输入大小、轮数。不是命令 | 加新模型、改训练设置 |
+| `sr_object_det_models.py` | 每个模型的训练设置：子集名、输入大小、轮数。要认的类不在这里。不是命令 | 加新模型、改训练设置 |
 | `sr_object_det_env.py` | 读登记表和各类清单的函数。不是命令 | 改脚本时用 |
 
 `sr_object_det_05_eval.py` 要在自动化项目的环境里跑，写法见它开头的说明。

@@ -16,6 +16,7 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 - **类**：模型要认的一种东西，比如「扑满」「差分宇宙随意门」。
 - **类名**：一个类唯一的名字，形如 `0075-差分宇宙随意门-cfyz-sym`。开头的四位数字是编号，定了永不变。
 - **登记表**：`OneDragon-YOLO/labels/sr/labels.csv`，列出所有的类，按分组排。
+- **模型配置**：`OneDragon-YOLO/labels/sr/<模型名>.yaml`，写这个模型要认哪些类、哪些截图重复出现。
 - **标注**：在截图上用框圈出要认的东西，写明它是哪个类。
 - **子集**：为一个模型从全部截图里挑出来的那部分。
 - **留出**：一批不参加训练的截图，训练完专门拿来验。
@@ -38,9 +39,10 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 找文件：登记表、标注、脚本、模型各在哪；号码怎么对应 | `references/structure.md` |
 | 给模型加一个新类 | `references/new-class.md` |
 | 改已有的类：改游戏里的名字、并进已有的类、去掉一个类 | `references/new-class.md` 第 3 节 |
+| 改某个模型要认哪些类、哪些截图重复出现 | `references/structure.md` 第 5 节 |
 | 锄大地靠什么识别、为什么选这些类 | `references/world_patrol.md` |
 | 模拟宇宙靠什么识别、为什么选这些类 | `references/sim_uni.md` |
-| 跑脚本：截图入库、同步标注、切子集、训练、验证 | `references/structure.md` 第 7 节 |
+| 跑脚本：截图入库、同步标注、切子集、训练、验证 | `references/structure.md` 第 8 节 |
 | 在标注工具 X-AnyLabeling 里画框、改框 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节和第 4 节 |
 | 发布模型，接入自动化项目 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.9 节 |
 
