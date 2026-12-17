@@ -12,7 +12,7 @@
 |---|---|---|---|
 | 无画面 op——部署 = 备战决策环动作 `CwActionMoveUnitOp`(`CwActionMoveUnitParam`,注册表登记行;备战访问执行面经注册表 `action_op_for` 分派) | 动作发出核 = `strategies/impl/mandate_v1/mandate.py` M5 开局板/M1 同帧部署步,经统一部署链 `deploy_plan.battle_chain_deploy_params` 逐帧现算(板满换人帧同序携 `CwActionSellDeployedParam`;告警帧自救 = `entry.py::_emit_deploy_moves_scoped` 同参发出) | 自上报 `report_action_move_unit_param`(`kernel/cw_action_report/move_unit.py`;bench/deployed 两域按推演矩阵写逻辑态) | 否(非终结,`terminal=False`):部署动作在备战决策环内消化,机械执行零判效,落地归下一帧观察对账、拖拽静默未生效由决策循环按新观察自然重派;本访问不因部署终结,结束本次访问由备战画面 op(`CwScreenPrep`)自身出口承载 |
 
-部署拖点坐标全部来自备战建档(`货币战争-备战.备战栏-N` → `货币战争-备战.前排-N`/`货币战争-备战.后排-N` 中心,`prep_actions.drag_char_guarded` 中心拖 + hold0)。
+部署拖点 = 动作 op 内经 `prep_actions.py::domain_slot_point` 按「域 + 槽位」从备战建档取角色卡裸中心(`货币战争-备战.备战栏-N`/`货币战争-备战.前排-N`/`货币战争-备战.后排-N`,后排区域前缀由 back_slot_count 布局档解析),再交 `prep_actions.drag_char_guarded` 拖拽(失焦守卫 + `drag_char` 中心拖;hold 缺省 = 框架缺省防惯性等待)。
 
 | 环节 | 单一源 |
 |---|---|
@@ -28,6 +28,6 @@
 | deployed 计数双源仲裁 | `obs/cw_observation.py::arbitrate_deployed_count`(取低值 fail-closed;cap 已知且 X > cap 的超限态不取低值、直接采 X——X 是团队规模占用数,CV 只数单位看不见规模;cap 未知退回取低值;内核 `obs/cw_arbitration.py::combine_deployed_count`) |
 | 换人卖出分支(部署期换人时的卖上阵) | 动作发出面 = `strategies/impl/mandate_v1/deploy_diff.py` 换人序的换星直卖步(场上低星且 bench 有该名高星副本时直卖,reason='deploy_star_swap');卖出动作 = `CwActionSellDeployedParam`(`cw_sell_deployed_action.py`) |
 
-## 3. 建档与坐标
+## 2. 建档与坐标
 
 部署在备战画面上以拖拽执行(非独立建档画面):槽位坐标全部来自备战建档(`assets/game_data/screen_info/currency_war_battle_prep.yml`:备战栏-1..9 / 前排-1..4 / 后排-N / 区域-出售区),在用消费方 = `CwActionMoveUnitOp`(拖点)与 `prep_actions.py::sell_point`(卖出落点)。
