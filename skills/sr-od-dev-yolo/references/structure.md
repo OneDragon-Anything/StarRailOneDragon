@@ -140,6 +140,7 @@ oversample:
 | `sr_object_det_move_misfiled.py` | 把放在类的文件夹里、标注里却没有这个类的图，挪到标注里有的某个类的文件夹。加 `--dry` 只预览 | 同步脚本报出这种图以后 |
 | `sr_object_det_detect_info.py` | 按登记表重写自动化项目里的 `StarRailOneDragon/assets/game_data/detect_info.yml`。要传自动化项目的目录 | 登记表改过以后 |
 | `sr_object_det_prelabel.py` | 用训练好的模型给一批截图先粗标，把框写成 json。一个都没认出的图不写 | 标新截图之前 |
+| `sr_object_det_grid_crop.py` | 把一张截图切成几块放大，每块画上坐标网格。加 `--json` 把一份标注里的框画上去；加 `--box x1 y1 x2 y2` 只裁这个框周围 | 核对框、读准坐标 |
 | `sr_object_det_models.py` | 每个模型的训练设置：子集名、输入大小、轮数。要认的类不在这里。不是命令 | 加新模型、改训练设置 |
 | `sr_object_det_env.py` | 读登记表和各类清单的函数。不是命令 | 改脚本时用 |
 
