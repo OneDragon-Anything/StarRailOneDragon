@@ -22888,3 +22888,90 @@
     goto_list:
     - 货币战争-结算-通关-战果
     - 货币战争-挑战失败
+- screen_id: div_uni_challenge_notice
+  screen_name: 差分宇宙-挑战说明弹窗
+  pc_alt: false
+  area_list:
+  - area_name: 标题-挑战
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 760
+    - 390
+    - 1200
+    - 444
+    text: 挑战
+    lcs_percent: 0.6
+  - area_name: 文本-点击空白处关闭
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 855
+    - 778
+    - 1065
+    - 822
+    text: 点击空白处关闭
+    lcs_percent: 0.6
+  - area_name: 文本-目标1
+    area_type: none
+    pc_rect:
+    - 770
+    - 505
+    - 1600
+    - 580
+  - area_name: 文本-目标2
+    area_type: none
+    pc_rect:
+    - 770
+    - 565
+    - 1600
+    - 640
+  - area_name: 区域-点击空白处关闭
+    area_type: none
+    pc_rect:
+    - 880
+    - 975
+    - 1040
+    - 1030
+    goto_list:
+    - 差分宇宙-探索
+- screen_id: div_uni_challenge_end
+  screen_name: 差分宇宙-挑战结束
+  pc_alt: false
+  area_list:
+  - area_name: 标题-挑战结束
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 800
+    - 304
+    - 1120
+    - 394
+    text: 挑战结束
+    lcs_percent: 0.7
+  - area_name: 文本-点击空白处关闭
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 855
+    - 803
+    - 1065
+    - 845
+    text: 点击空白处关闭
+    lcs_percent: 0.6
+  - area_name: 区域-挑战结果
+    area_type: none
+    pc_rect:
+    - 510
+    - 380
+    - 1410
+    - 575
+  - area_name: 区域-点击空白处关闭
+    area_type: none
+    pc_rect:
+    - 880
+    - 975
+    - 1040
+    - 1030
+    goto_list:
+    - 差分宇宙-探索
