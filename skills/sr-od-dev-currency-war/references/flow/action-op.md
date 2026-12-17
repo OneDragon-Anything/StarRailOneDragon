@@ -136,7 +136,7 @@
 | # | 动作 | 上报落点 | op 落点(`operations/cw_op/`) | trigger | next_screen |
 |---|---|---|---|---|---|
 | 1 | settle_confirm | `kernel/cw_game_state.py::report_node_advance` | `cw_op_settle_confirm.py` | `node_advance` | 节点序推导(见表下规则) |
-| 2 | supply_finish | 同上 | `cw_action_report/start_battle.py`(出战动作) | `node_advance` | 同上 |
+| 2 | supply_finish | 同上 | `cw_start_battle_action.py`(出战动作) | `node_advance` | 同上 |
 | 3 | StartBattle | `cw_action_report/start_battle.py` | `cw_start_battle_action.py` | `battle_resolve` | 货币战争-结算 |
 | 4 | 免战跳过(StartBattle 跳过分支) | 同上 | 同上 | `battle_skip` | 下一节点窗稳态推导(`start_battle._skip_next_screen`) |
 | 5 | PickEncounter | `cw_action_report/pick_encounter.py` | `cw_pick_encounter_action.py` | `pick_encounter` | 货币战争-备战-开商店 |
