@@ -140,6 +140,7 @@ class UseTrailblazePower(SrOperation):
         self.resolved: ResolvedMission | None = None
         # 位面饰品面板上读到的难度;只用来打日志;难度读不出时是空串
         self.ornament_diff: str = ''
+        self.ornament_world_text: str = ''
         # 入口型条目没刷成的结局(状态字, 原因句);执行期填,给收尾节点透传
         self._target_exit: tuple[str, str] | None = None
         # 换行时从哪一行往下接着看(「进入」的纵坐标,1920×1080 画面坐标,执行期现读);-1 表示不换行
@@ -212,7 +213,7 @@ class UseTrailblazePower(SrOperation):
             resolved = resolve_mission_by_panel_title(self.ctx, title)
             if resolved is not None and resolved.mission.cate.cn == self.mission.target_cate.cn:
                 self.resolved = resolved
-                return self._start_run_after_identify()
+                return self._start_run_after_identify(title)
             if resolved is not None:
                 return self._switch_row(_STATUS_SWITCH_ROW_WRONG_TYPE,
                                         f'这一行进的不是本类型的副本：{title}')
@@ -238,7 +239,7 @@ class UseTrailblazePower(SrOperation):
         best = max(ocr_list, key=lambda item: item.rect.area)
         return best.data or ''
 
-    def _start_run_after_identify(self) -> OperationRoundResult:
+    def _start_run_after_identify(self, panel_title: str) -> OperationRoundResult:
         """认出本类型副本后算这一次的次数上限,算出 0 就退出面板按本次不刷收尾"""
         limit = min(self.plan_times, self.max_power // self.resolved.unit_power)
         if (self.target_row is not None
@@ -252,8 +253,8 @@ class UseTrailblazePower(SrOperation):
         self.plan_times = limit
         gap_text = str(self.target_row.gap) if self.target_row is not None else '-'
         row_text = self._target_row_position_text()
-        log.info('认出 %s %s 单次开拓力 %d 缺口 %s 可用开拓力 %d 本次 %d 次',
-                 row_text, self.resolved.mission.display_name, self.resolved.unit_power,
+        log.info('认出 %s 面板标题「%s」认作 %s 单次开拓力 %d 缺口 %s 可用开拓力 %d 本次 %d 次',
+                 row_text, panel_title, self.resolved.mission.display_name, self.resolved.unit_power,
                  gap_text, self.max_power, limit)
         return self.round_success()
 
@@ -300,6 +301,7 @@ class UseTrailblazePower(SrOperation):
 
         self.resolved = resolved
         self.ornament_diff = parsed[1]
+        self.ornament_world_text = world_text
         return self.round_success()
 
     def _read_ornament_world_line(self) -> str:
@@ -322,8 +324,8 @@ class UseTrailblazePower(SrOperation):
             self._exit_challenge_panel()
             self._target_exit = (self.STATUS_TARGET_SKIPPED, '开拓力和沉浸器不够刷位面饰品推荐行')
             return self.round_success(status=self.STATUS_TARGET_SKIPPED)
-        log.info('位面饰品推荐行 %s 难度 %s 单次开拓力 %d 沉浸器 %d 可用开拓力 %d 本次 %d 次',
-                 self.resolved.mission.display_name, self.ornament_diff,
+        log.info('位面饰品推荐行 %s 世界与难度「%s」难度 %s 单次开拓力 %d 沉浸器 %d 可用开拓力 %d 本次 %d 次',
+                 self.resolved.mission.display_name, self.ornament_world_text, self.ornament_diff,
                  self.resolved.unit_power, self.ornament.qty, self.max_power, limit)
         op = ChallengeOrnamentExtraction(
             self.ctx, self.resolved.mission, run_times=limit, diff=0,
