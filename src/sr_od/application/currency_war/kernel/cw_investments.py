@@ -2604,7 +2604,7 @@ _validate_endorse_choice_disclosure()
 class StrategyPoolRewrite:
     """投资环境的策略池品质改写结构;字段值 = _CW.plaza_portals 效果原文直读,对账 id 见 ENV_POOL_REWRITE 各条注释。
     - rewrite_quality: 改写目标品质('棱彩'/'金'/'银'),空 = 非品质全改写型;rewrite_picks: 被改写的取卡序号,坐标系 = 本局投资策略取卡全局序,1 基;取值时机 = 注册表登记期常量,非执行期现读。
-    - slot_qualities: offer 三槽品质按位承诺,坐标系 = 投资界面卡槽物理排位,左→右 0..2,与 CwActionRefreshInvestCardsParam.slots 同坐标系;取值时机 = 登记期常量,长度恒 3,跨逐卡刷新保持。
+    - slot_qualities: offer 三槽品质按位承诺,坐标系 = 投资界面卡槽物理排位,按位取(左→右位置 0..2,非槽号);取值时机 = 登记期常量,长度恒 3,跨逐卡刷新保持。
     - extra_pick_refreshes: 取卡刷新次数增量(银·金·彩 +2),live 不经本字段(bot 读屏幕现值);extra_strategy_offer_node/grant_node: 插入位置所在节点,坐标系 = (位面, 轮次) 两元各 1 基,None = 无,grant 与 offer 字段互斥。
     - difficulty_exempt: 敌人难度不随高品质策略提高(详见 docs/game/currency_war/research/economy.md);pending_notes: 效果原文歧义待办,pending 条目必填;rewrite_settled: rewrite_picks 覆盖范围已定案标记。
     """

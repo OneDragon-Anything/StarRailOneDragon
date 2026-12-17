@@ -21,7 +21,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 class CwScreenInvestStrategyObs:
     """投资策略屏观察结果(摄入口 = :func:`report_screen_invest_strategy_obs`;决策环零识别,直接消费本载荷)。
     - ``entry_ok``:入口识别标志命中且在窗内(True 才进决策;False = 复探超窗,观察侧 round_retry,report 不调)。
-    - ``options``:(卡名, x, y) 元组列表;列表序 = 画面物理卡位序(左→右,刷新建议 slots 与此序同坐标系),取值时机 = 入口帧一次读全 OCR 快照。
+    - ``options``:(卡名, x, y) 元组列表;列表序 = 画面物理卡位序(左→右,刷新建议 slots 为此序的 1 基卡位号,s ↔ 本列表[s − 1]),取值时机 = 入口帧一次读全 OCR 快照。
     - ``refresh_slots``:逐卡刷新剩余次数配对,列表序与 ``options`` 同下标(0 基画面卡位序);
       元素 = (剩余次数,计数文本 center-x, center-y) 或 None(该槽读缺);report 逐槽摄入 ``strategy_refresh_left``(键 = 规范卡名,None 槽跳写)。
     """

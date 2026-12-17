@@ -213,7 +213,7 @@ def pair_refresh_counts_to_slots(
         counts: list[tuple[int, int, int]],
         slot_xs: list[int]) -> list[tuple[int, int, int] | None]:
     """把逐卡计数文本按 x 就近配对到画面槽(策略屏三槽;纯函数可单测):每槽取最近一条,一条只配一槽,超半槽距 → 该槽 None = 读缺。
-    槽序 = slot_xs 下标(画面左→右 0 基,与 CwActionRefreshInvestCardsParam.slots 同坐标系)。
+    槽序 = slot_xs 下标(画面左→右 0 基;CwActionRefreshInvestCardsParam.slots 为 1 基槽号,按下标 = 槽号 − 1 取本列表)。
     缺口落 None,调用方按无授予处理。
     """
     remaining = list(range(len(counts)))
