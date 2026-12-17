@@ -12,7 +12,7 @@
 
 ### 2.2 为什么规范只写在 skill 里
 
-工具在 OneDragon-YOLO 仓库，那边也有一份流程文档。两处各写一份，改了一处会漏另一处。所以定成：skill 是流程和规范的唯一入口，那边的文档只留「脚本怎么跑」，并指向这里。
+工具在 OneDragon-YOLO 仓库，那边 `OneDragon-YOLO/docs/` 里也有一份流程文档。两处各写一份，改了一处会漏另一处。所以定成：skill 是流程和规范的唯一入口，那边的文档只留「脚本怎么跑」，并指向这里。
 
 ### 2.3 全局号码为什么按编号排
 
@@ -24,13 +24,26 @@
 
 标注原件要能在 X-AnyLabeling 里直接打开、修改。X-AnyLabeling 默认把标注存到图片旁边，分开放的话，每次打开前要先设它的输出目录。仍然分开放，是为了沿用数据集现有的结构，共用的工具都按这个结构读写。代价是 SKILL.md 第 4 节那条提醒。
 
-## 3. 刻意不采纳的做法
+## 3. 本 skill 的写法规范
+
+### 3.1 路径要带项目名
+
+路径一律写成「项目名/项目里的路径」。这个 skill 横跨三个仓库，同一个文件名在几个地方都有。比如 `labels.csv`：登记表是 `OneDragon-YOLO/labels/sr/labels.csv`，每个模型自带的类别清单是 `OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv`，是两个完全不同的文件。不带项目名，读者不知道该去哪一个里找。
+
+项目名只有三个：`OneDragon-YOLO`（训练工具的仓库）、`SR-ObjectDet-Dataset`（数据集仓库）、`StarRailOneDragon`（自动化项目的仓库）。
+
+两类例外：
+
+- 本 skill 自己的文件不加前缀，直接写 `SKILL.md`、`references/structure.md`。
+- 别的 skill 的文件写「skill 名/文件」，如 `od-dev-write-backend/references/analyze_screen.md`。
+
+## 4. 刻意不采纳的做法
 
 - **基础数据集不存下标，切子集时再排号。** 不采纳。要用全部类别训一个完整模型来辅助粗标，全局号码必须有。
 - **把标注文件搬到图片旁边。** 不采纳，理由见 2.4。
 
-## 4. 状态
+## 5. 状态
 
 - 状态：draft。写完未实测。
 - 已写：导航；相关的仓库和放在哪；目录结构和关键文件；添加新种类的做法。
-- 未写：标注流程；各模型的训练；发布和接入。这几件现在只有「脚本怎么跑」，见 OneDragon-YOLO 的 `docs/sr-object-detect-pipeline.md`。
+- 未写：标注流程；各模型的训练；发布和接入。这几件现在只有「脚本怎么跑」，见 `OneDragon-YOLO/docs/sr-object-detect-pipeline.md`。

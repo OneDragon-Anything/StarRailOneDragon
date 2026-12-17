@@ -13,51 +13,51 @@
 没做完这 6 步不算完成。
 
 1. ☐ 确认它确实还不在已登记的类里。
-   完成判据：在 `labels/sr/labels.csv` 的 `name` 和 `v1` 两列搜过它现在的官方名字和常见叫法，都没有。
+   完成判据：在 `OneDragon-YOLO/labels/sr/labels.csv` 的 `name` 和 `v1` 两列搜过它现在的官方名字和常见叫法，都没有。
    - 搜不到官方名时：怪物到米游社 wiki 的「敌对物种」核对现名，接口见 sr-od-official-api。游戏会改名，先例：「惊梦剧团的十七分热」现在叫「惊梦剧团的十七分熟」。
    - 搜到的是它的旧名：当作「改游戏里的名字」处理，见第 3 节，不新建。
 2. ☐ 定「单独立一类」还是「并进已有的类」，写下一句理由。
    完成判据：理由写在交付说明里。
    - 并进去的条件：画面上分不出来，或者分出来对自动化没有用。自动化只按分类处理识别结果。先例：重子、反重子、无想面具共用 `0004-重子-zz`，都是普通怪。
    - 并进去的代价：标注只写到类名这一层，以后想拆开要重新标注。
-   - 并进已有的类：在 `labels/sr/labels.csv` 加一行，`v1` 写已有的类名，然后跳到第 4 步。
+   - 并进已有的类：在 `OneDragon-YOLO/labels/sr/labels.csv` 加一行，`v1` 写已有的类名，然后跳到第 4 步。
 3. ☐ 新类才做这一步：起类名。
    完成判据：类名形如 `编号-中文名-拼音缩写`。
-   - 编号：`X-AnyLabeling/classes.txt` 最后一行的编号加一。只能往后取。取中间空着的号，会让后面所有类的全局号码挪位。
+   - 编号：`SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt` 最后一行的编号加一。只能往后取。取中间空着的号，会让后面所有类的全局号码挪位。
    - 中文名：写官方现在的名字。圆点统一写「·」。不带「」这类符号，自动化项目找类别时会把它们抹掉。
    - 拼音缩写：取中文名每个字拼音的首字母，按词用连字符分开。先例：`0075-差分宇宙随意门-cfyz-sym`。
 4. ☐ 登记。
    完成判据：跑完同步脚本，它打印的「新增」里只有这一个类，「去掉」是空的。
-   - `labels/sr/labels.csv` 加一行：游戏里的名字、分类、类名。加在哪个位置都行，表可以按需要排序、分组。
+   - `OneDragon-YOLO/labels/sr/labels.csv` 加一行：游戏里的名字、分类、类名。加在哪个位置都行，表可以按需要排序、分组。
    - 分类怎么填见第 4 节。
-   - 这个类要进哪个模型，就在 `labels/sr/<模型名>.csv` 加上它的游戏里的名字。还没有要收它的模型，先跳过。
-   - 跑 `sr_object_det_02_sync_labels.py`。它按登记表重写 `X-AnyLabeling/classes.txt`。
+   - 这个类要进哪个模型，就在 `OneDragon-YOLO/labels/sr/<模型名>.csv` 加上它的游戏里的名字。还没有要收它的模型，先跳过。
+   - 跑 `sr_object_det_02_sync_labels.py`。它按登记表重写 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt`。
 5. ☐ 核对旧类的号码没变。
-   完成判据：`classes.txt` 里旧类各自还在原来那一行，新类在最后一行。
+   完成判据：`SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt` 里旧类各自还在原来那一行，新类在最后一行。
 6. ☐ 回头核对结果。逐项看前五步的完成判据是不是真的达成了。没达成的回到那一步重做，做完再核。
 
 ## 3. 改已有的类
 
 - **改游戏里的名字**（游戏改名，或者登记表里写的是旧名）：只改名字，类名不动。
-  - `labels/sr/labels.csv`：改这一行的 `name`。
-  - `labels/sr/<模型名>.csv`：把旧名换成新名。
-  - StarRailOneDragon 的 `assets/game_data/detect_info.yml`：同步改。
+  - `OneDragon-YOLO/labels/sr/labels.csv`：改这一行的 `name`。
+  - `OneDragon-YOLO/labels/sr/<模型名>.csv`：把旧名换成新名。
+  - `StarRailOneDragon/assets/game_data/detect_info.yml`：同步改。
   - 跑一遍同步脚本，确认打印里没有新增、没有去掉。
   - 类名里的中文和拼音是起名时的样子，不跟着改。
 - **并进已有的类**：见第 2 节第 2 步。
 - **去掉一个类**：先看它有没有标注。
-  - 没有任何标注框用它：从 `labels/sr/labels.csv` 删掉这一行，再跑同步脚本。
-  - 有标注框用它：先把这些框删掉。整张图只有它时，删掉整张图的 json。然后再删登记行。不删框，同步脚本会报「标注里的类别不在类别清单里」。
+  - 没有任何标注框用它：从 `OneDragon-YOLO/labels/sr/labels.csv` 删掉这一行，再跑同步脚本。
+  - 有标注框用它：先把这些框删掉。整张图只有它时，删掉整张图的 json（在 `SR-ObjectDet-Dataset/X-AnyLabeling/annotation/` 里）。然后再删登记行。不删框，同步脚本会报「标注里的类别不在类别清单里」。
   - 去掉以后，它原来的编号不再分给别的东西。
 - **把一个合并的类拆开**：当成分两件事做。按第 2 节加一个新类，再把旧框里属于它的那些改成新类名。分不出哪些框该改，就要重新看图标注。
 
 ## 4. 分类怎么填
 
-- 怪物用「普通怪」「精英怪」。可打碎的东西用「可破坏物」。其余沿用已有的分类名，`labels/sr/labels.csv` 的 `cate` 列能看到全部。
+- 怪物用「普通怪」「精英怪」。可打碎的东西用「可破坏物」。其余沿用已有的分类名，`OneDragon-YOLO/labels/sr/labels.csv` 的 `cate` 列能看到全部。
 - 一个类只能有一个分类。同一个类名下的所有名字，填同一个分类。
 - 自动化代码按分类筛选识别结果，比如锄大地只取「被锁定」「可攻击」。要添一个新的分类名，先和写用法的人确认。
 
 ## 5. 登记完以后
 
 - 收截图入库：`sr_object_det_01_import.py`，清单里写类名。见 `structure.md` 第 7 节。
-- 接入含这个类的模型时，在 StarRailOneDragon 的 `assets/game_data/detect_info.yml` 加上同样的三样：名字、分类、类名。
+- 接入含这个类的模型时，在 `StarRailOneDragon/assets/game_data/detect_info.yml` 加上同样的三样：名字、分类、类名。

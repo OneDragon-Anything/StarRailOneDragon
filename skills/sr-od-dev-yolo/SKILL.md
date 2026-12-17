@@ -5,7 +5,7 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 
 # 星铁画面识别模型
 
-> 训练和标注的工具都在 OneDragon-YOLO 仓库。本 skill 是流程和规范的唯一入口。那边 `docs/` 里的流程文档只留「脚本怎么跑」，类别怎么登记、文件在哪，都以这里为准。
+> 训练和标注的工具都在 OneDragon-YOLO 仓库。本 skill 是流程和规范的唯一入口。那边 `OneDragon-YOLO/docs/` 里的流程文档只留「脚本怎么跑」，类别怎么登记、文件在哪，都以这里为准。
 
 ## 1. 这个 skill 管什么
 
@@ -15,7 +15,7 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 
 - **类**：模型要认的一种东西，比如「扑满」「差分宇宙随意门」。
 - **类名**：一个类唯一的名字，形如 `0075-差分宇宙随意门-cfyz-sym`。开头的四位数字是编号，定了永不变。
-- **登记表**：`labels/sr/labels.csv`，列出所有的类。
+- **登记表**：`OneDragon-YOLO/labels/sr/labels.csv`，列出所有的类。
 - **标注**：在截图上用框圈出要认的东西，写明它是哪个类。
 - **子集**：为一个模型从全部截图里挑出来的那部分。
 - **留出**：一批不参加训练的截图，训练完专门拿来验。
@@ -28,26 +28,26 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 |---|---|
 | 认画面上固定的图标、按钮、文字（用模板或文字匹配，不训练） | od-dev-screen-onboarding |
 | 小地图上算人物在哪 | sr-od-dev-map-data |
-| 给读画面的工具加一个「调用现有模型」的识别器 | od-dev-write-backend 的 `references/analyze_screen.md` |
+| 给读画面的工具加一个「调用现有模型」的识别器 | `od-dev-write-backend/references/analyze_screen.md` |
 
 ## 3. 要做什么，读哪里
 
 | 要做的事 | 读哪里 |
 |---|---|
-| 第一次配置：两个仓库克隆在哪，`.env` 怎么填 | `references/repos.md` |
+| 第一次配置：两个仓库克隆在哪，`OneDragon-YOLO/.env` 怎么填 | `references/repos.md` |
 | 找文件：登记表、标注、脚本、模型各在哪；号码怎么对应 | `references/structure.md` |
 | 给模型加一个新类 | `references/new-class.md` |
 | 改已有的类：改游戏里的名字、并进已有的类、去掉一个类 | `references/new-class.md` 第 3 节 |
 | 跑脚本：截图入库、同步标注、切子集、训练、验证 | `references/structure.md` 第 7 节 |
-| 在标注工具 X-AnyLabeling 里画框、改框 | OneDragon-YOLO 的 `docs/sr-object-detect-pipeline.md` 第 3.3 节和第 4 节 |
-| 发布模型，接入自动化项目 | OneDragon-YOLO 的 `docs/sr-object-detect-pipeline.md` 第 3.9 节 |
+| 在标注工具 X-AnyLabeling 里画框、改框 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节和第 4 节 |
+| 发布模型，接入自动化项目 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.9 节 |
 
 ## 4. 必须知道的坑
 
-- **OpenCV 读不了带中文的路径。** 中文 Windows 上 `cv2.imread` 找不到文件，`cv2.imwrite` 会把文件名写成乱码。读写图片一律用 `src/one_dragon_yolo/devtools/cv2_utils.py` 里的 `read_image` 和 `save_image`。
-- **两套号，别混。** 全局号码是类在 `X-AnyLabeling/classes.txt` 里的行号减一，按类名里的编号排，所有类共用。模型自己的号码是切子集时重新排的，只在那一个模型里有效。模型报的号，要查它自带的 `labels.csv` 才知道是什么。
-- **`classes.txt` 只放在 `X-AnyLabeling/` 文件夹下。** 不能放进 `yolo/`，那里的工具默认那个文件夹里只有标注。
-- **`dataset.yaml` 里要写绝对路径。** 训练库找数据集用的是它自己记的全局设置，不一定是本项目的。切子集的脚本已经写成绝对路径，别手改成相对的。
+- **OpenCV 读不了带中文的路径。** 中文 Windows 上 `cv2.imread` 找不到文件，`cv2.imwrite` 会把文件名写成乱码。读写图片一律用 `OneDragon-YOLO/src/one_dragon_yolo/devtools/cv2_utils.py` 里的 `read_image` 和 `save_image`。
+- **两套号，别混。** 全局号码是类在 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt` 里的行号减一，按类名里的编号排，所有类共用。模型自己的号码是切子集时重新排的，只在那一个模型里有效。模型报的号，要查它自带的 `labels.csv`（在 `OneDragon-YOLO/models/<子集名>/<训练名>/` 下）才知道是什么。
+- **`classes.txt` 只放在 `SR-ObjectDet-Dataset/X-AnyLabeling/` 文件夹下。** 不能放进 `SR-ObjectDet-Dataset/yolo/`，那里的工具默认那个文件夹里只有标注。
+- **`dataset.yaml` 里要写绝对路径。** 这个文件在 `OneDragon-YOLO/ultralytics/datasets/<子集名>/` 下。训练库找数据集用的是它自己记的全局设置，不一定是本项目的。切子集的脚本已经写成绝对路径，别手改成相对的。
 - **导出模型的工具升级后要重新验。** `onnx`、`onnxruntime` 升级后，导出的格式可能变，而自动化项目用的加载器是另一个版本。
-- **在 X-AnyLabeling 里标完，看一眼标注存没存错地方。** 它默认把标注存到图片旁边。本项目图和标注分放两个目录，所以打开图片文件夹之前，先把它的输出目录设成标注文件夹。用完发现 `raw/` 下面多出 json，把它挪回 `X-AnyLabeling/annotation/`。
-- **不要打印 OneDragon-YOLO 的 `.env`。** 里面有令牌。数据集的位置只看里面 `DATASET_PARENT_DIR` 这一项。
+- **在 X-AnyLabeling 里标完，看一眼标注存没存错地方。** 它默认把标注存到图片旁边。本项目图和标注分放两个目录，所以打开 `SR-ObjectDet-Dataset/raw/` 下的图片文件夹之前，先把它的输出目录设成 `SR-ObjectDet-Dataset/X-AnyLabeling/annotation/`。用完发现 `raw/` 下面多出 json，把它挪回标注文件夹。
+- **不要打印 `OneDragon-YOLO/.env`。** 里面有令牌。数据集的位置只看里面 `DATASET_PARENT_DIR` 这一项。

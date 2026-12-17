@@ -22,8 +22,8 @@ StarRailOneDragon 是用模型的自动化项目，本身也是一个 git 仓库
 ```
 
 - `dataset/` 这个名字随意。其他游戏的数据集也放在它下面。
-- 在 OneDragon-YOLO 里把 `.env.example` 复制成 `.env`，`DATASET_PARENT_DIR` 填 `dataset/` 的路径。
-- 放好以后，在 StarRailOneDragon 的 `AGENTS.local.md` 第 6 节「关联项目」的表里登记这两个位置。那个文件是本机的，不进 git。
+- 把 `OneDragon-YOLO/.env.example` 复制成 `OneDragon-YOLO/.env`，`DATASET_PARENT_DIR` 填 `dataset/` 的路径。
+- 放好以后，在 `StarRailOneDragon/AGENTS.local.md` 第 6 节「关联项目」的表里登记这两个位置。那个文件是本机的，不进 git。
 
 ## 3. 数据集仓库要知道的
 
