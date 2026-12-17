@@ -32,4 +32,4 @@
 
 ## 3. 建档与坐标
 
-部署在备战画面上以拖拽执行(非独立建档画面):槽位坐标全部来自备战建档(`assets/game_data/screen_info/currency_war_battle_prep.yml`:备战栏-1..9 / 前排-1..4 / 后排-N / 区域-出售区),在用消费方 = `CwActionDeployMoveOp`(拖点)与 `prep_actions.py::sell_point`(卖出落点)。
+部署在备战画面上以拖拽执行(非独立建档画面):槽位坐标全部来自备战建档(`assets/game_data/screen_info/currency_war_battle_prep.yml`:备战栏-1..9 / 前排-1..4 / 后排-N / 区域-出售区),在用消费方 = `CwActionMoveUnitOp`(拖点)与 `prep_actions.py::sell_point`(卖出落点)。
