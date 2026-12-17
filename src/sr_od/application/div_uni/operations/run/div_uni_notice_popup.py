@@ -7,13 +7,26 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 
 #: 通用说明弹窗(获得物品、开局链、失去站点卡等)的关闭文字所在画面与区域
 GENERAL_NOTICE_SCREEN: str = '差分宇宙-说明弹窗'
+#: 冒险站进站弹的挑战说明弹窗(「××挑战」标题、目标两行);关闭文字位置
+#: 比通用那张偏上(约画面竖向 800 处),通用区域认不到它
+CHALLENGE_NOTICE_SCREEN: str = '差分宇宙-挑战说明弹窗'
 #: 面具升级弹窗自己的关闭文字所在画面;位置比通用那张偏上,通用区域认不到它
 MASK_UPGRADE_SCREEN: str = '差分宇宙-面具升级'
-#: 两处关闭文字的区域名(建档里同名)
+#: 各说明类弹窗关闭文字的区域名(各画面档里同名,坐标各归各的画面档)
 AREA_CLOSE_TEXT: str = '文本-点击空白处关闭'
+#: 挑战说明弹窗的关闭点击区:点弹窗面板内部关不掉,点关闭文字下方的空白才关
+AREA_CHALLENGE_CLOSE_CLICK: str = '区域-点击空白处关闭'
 
-#: 关闭文字出现的两处画面,先认面具升级(位置偏上)再认通用那张
-NOTICE_SCREENS: list[str] = [MASK_UPGRADE_SCREEN, GENERAL_NOTICE_SCREEN]
+#: 说明类弹窗「认哪张画面 + 点哪里关」,按认画的先后排:面具升级、通用两张
+#: 点自己的关闭文字(文字本身在空白处,可点);挑战说明弹窗点下方已实机验证
+#: 的空白点
+NOTICE_CLICK_AREA: dict[str, str] = {
+    MASK_UPGRADE_SCREEN: AREA_CLOSE_TEXT,
+    GENERAL_NOTICE_SCREEN: AREA_CLOSE_TEXT,
+    CHALLENGE_NOTICE_SCREEN: AREA_CHALLENGE_CLOSE_CLICK,
+}
+#: 关闭文字出现的说明类画面(即上面那组画面)
+NOTICE_SCREENS: list[str] = list(NOTICE_CLICK_AREA)
 
 #: 连续这么多轮看到关闭文字才开始点:刚进下一站时弹窗已经显示、游戏还在播
 #: 进场动画,这时点空白没有反应
@@ -55,11 +68,21 @@ class NoticePopupState:
         self.first_seen_time = 0.0
 
 
+def find_notice_screen(op: Operation, screen: MatLike) -> str | None:
+    """认当前盖着的是说明类弹窗里的哪一张:按画面组逐张找关闭文字,
+    返回命中画面名;都没命中返回 None。"""
+    for screen_name in NOTICE_SCREENS:
+        if op.round_by_find_area(screen, screen_name, AREA_CLOSE_TEXT).is_success:
+            return screen_name
+    return None
+
+
 def close_notice_popup(op: Operation,
                        screen: MatLike,
                        state: NoticePopupState,
                        success_status: str = '说明弹窗已关完') -> OperationRoundResult:
-    """关说明弹窗的公共循环体(节点体一行调用):两处关闭文字谁在点谁,
+    """关说明弹窗的公共循环体(节点体一行调用):说明类弹窗画面组
+    (NOTICE_SCREENS)里谁在就点谁——每种弹窗点自己的关闭区(NOTICE_CLICK_AREA),
     连续两轮看到才开始点,点空白关掉一层继续看;连续多轮看不到关闭文字才算
     关完,连点和总时长封顶兜底。
 
@@ -77,9 +100,8 @@ def close_notice_popup(op: Operation,
     :return: 本轮的 round 结果
     """
     now = time.time()
-    for screen_name in NOTICE_SCREENS:
-        if not op.round_by_find_area(screen, screen_name, AREA_CLOSE_TEXT).is_success:
-            continue
+    hit_screen = find_notice_screen(op, screen)
+    if hit_screen is not None:
         state.miss_rounds = 0
         if state.first_seen_time == 0:
             state.first_seen_time = now
@@ -91,7 +113,7 @@ def close_notice_popup(op: Operation,
         if state.seen_rounds < POPUP_CONFIRM_ROUNDS:
             return op.round_wait(status='看到说明弹窗,等画面稳定再点', wait=POPUP_CONFIRM_WAIT)
         result = op.round_by_find_and_click_area(
-            screen, screen_name, AREA_CLOSE_TEXT,
+            screen, hit_screen, NOTICE_CLICK_AREA[hit_screen],
             pre_delay=0.3, success_wait=0, retry_wait=0)
         if result.is_fail:  # 区域未配置等真失败原样上抛
             return result
@@ -103,7 +125,7 @@ def close_notice_popup(op: Operation,
                 return op.round_fail(
                     status=f'说明弹窗关不完,已连点 {state.clicks} 次空白')
             return op.round_wait(status='已点空白关闭一层说明弹窗', wait=POPUP_CLICK_WAIT)
-    # 两处都没看到弹窗
+    # 组里都没看到弹窗
     state.seen_rounds = 0
     state.miss_rounds += 1
     if state.miss_rounds >= state.miss_rounds_to_done:

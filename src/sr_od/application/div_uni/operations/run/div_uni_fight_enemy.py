@@ -11,8 +11,8 @@ from sr_od.application.div_uni.operations.run.div_uni_claim_bless import (
     DivUniClaimBless,
 )
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
-    AREA_CLOSE_TEXT,
-    GENERAL_NOTICE_SCREEN,
+    NOTICE_CLICK_AREA,
+    find_notice_screen,
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     EXPLORE_SCREEN,
@@ -230,10 +230,10 @@ class DivUniFightEnemy(SrOperation):
                 status=f'等战斗结束超时,连续等待 {self._wait_rounds - 1} 轮')
         # 说明弹窗(战后「获得物品」这类)最先看:每轮先看一眼,有就点掉,
         # 不假设它在哪一步弹;点掉回到本循环重新判去向,不带 until
-        if self.round_by_find_area(
-                screen, GENERAL_NOTICE_SCREEN, AREA_CLOSE_TEXT).is_success:
+        notice_screen = find_notice_screen(self, screen)
+        if notice_screen is not None:
             result = self.round_by_find_and_click_area(
-                screen, GENERAL_NOTICE_SCREEN, AREA_CLOSE_TEXT,
+                screen, notice_screen, NOTICE_CLICK_AREA[notice_screen],
                 pre_delay=0.3, success_wait=1, retry_wait=0.5)
             if result.is_success:
                 return self.round_wait(status='已点空白关闭一层说明弹窗', wait=1)

@@ -17,10 +17,9 @@ from sr_od.application.div_uni.operations.run.div_uni_claim_bless import (
     DivUniClaimBless,
 )
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
-    AREA_CLOSE_TEXT,
-    GENERAL_NOTICE_SCREEN,
     NoticePopupState,
     close_notice_popup,
+    find_notice_screen,
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import EXPLORE_SCREEN
 from sr_od.context.sr_context import SrContext
@@ -104,6 +103,7 @@ class DivUniEnterFight(SrOperation):
         ('差分宇宙-选择方程', '标题-选择方程'),
         ('差分宇宙-选择奇物', '标题-选择奇物'),
         ('差分宇宙-说明弹窗', '文本-点击空白处关闭'),
+        ('差分宇宙-挑战说明弹窗', '文本-点击空白处关闭'),
         ('差分宇宙-面具升级', '文本-点击空白处关闭'),
         ('大世界-战斗失败', '标题-战斗失败'),
     ]
@@ -258,7 +258,7 @@ class DivUniEnterFight(SrOperation):
             return self.round_fail(status=DivUniEnterFight.STATUS_BATTLE_LOST)
         # 说明弹窗(战后「获得物品」这类)最先看:每轮先看一眼,有就点掉,
         # 不假设它在哪一步弹
-        if self.round_by_find_area(screen, GENERAL_NOTICE_SCREEN, AREA_CLOSE_TEXT).is_success:
+        if find_notice_screen(self, screen) is not None:
             self.last_not_in_world_time = time.time()
             return close_notice_popup(self, screen, self._popup_state)
         if self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:

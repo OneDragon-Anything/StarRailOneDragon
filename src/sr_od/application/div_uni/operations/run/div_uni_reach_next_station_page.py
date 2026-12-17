@@ -9,10 +9,9 @@ from sr_od.application.div_uni.operations.entry.div_uni_choose_miracle import (
     DivUniChooseMiracle,
 )
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
-    AREA_CLOSE_TEXT,
-    GENERAL_NOTICE_SCREEN,
     NoticePopupState,
     close_notice_popup,
+    find_notice_screen,
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     CARD_SCREEN,
@@ -26,9 +25,9 @@ from sr_od.operations.sr_operation import SrOperation
 
 class DivUniReachNextStationPage(SrOperation):
     """把按完随意门以后游戏接着弹出的页面逐个处理掉,停在「选择下一站」页:
-    面具升级弹窗、信标已部署弹窗、「获得站点卡」这类说明弹窗点空白关闭,
-    愿力满盈页交给 DivUniChooseMiracle 选奇迹,「选择站点卡」页整片网格
-    现找卡片选第 card_slot 张、点「确定」。
+    面具升级弹窗、信标已部署弹窗、「获得站点卡」这类说明弹窗、冒险站的
+    「××挑战」挑战说明弹窗点空白关闭,愿力满盈页交给 DivUniChooseMiracle
+    选奇迹,「选择站点卡」页整片网格现找卡片选第 card_slot 张、点「确定」。
     起点:刚按完随意门,下面任何一种都算——对局探索(按门的动画还没开始,
     等 1 秒再看,连等 3 轮还在则失败「随意门还没按」)、面具升级弹窗、
     愿力满盈页、「选择站点卡」页、信标已部署弹窗、说明弹窗、「选择下一站」
@@ -109,9 +108,9 @@ class DivUniReachNextStationPage(SrOperation):
             screen, screen_name_list=DivUniReachNextStationPage.START_SCREENS)
         if screen_name in DivUniReachNextStationPage.START_SCREENS:
             return self.round_success()
-        # 说明弹窗类浮层(获得站点卡、失去站点卡等)没有独有画面标志,
-        # 单独认「点击空白处关闭」文字
-        if self.round_by_find_area(screen, GENERAL_NOTICE_SCREEN, AREA_CLOSE_TEXT).is_success:
+        # 说明弹窗类浮层(获得站点卡、失去站点卡、挑战说明等)没有独有画面标志,
+        # 按画面组逐张认「点击空白处关闭」文字
+        if find_notice_screen(self, screen) is not None:
             return self.round_success()
         self._start_waits += 1
         if self._start_waits > DivUniReachNextStationPage.MAX_START_WAITS:
@@ -157,8 +156,7 @@ class DivUniReachNextStationPage(SrOperation):
                 screen, '差分宇宙-信标已部署', '标题-信标已部署').is_success:
             self._mark_progress()
             return self.round_success(status=DivUniReachNextStationPage.STATUS_BEACON)
-        if self.round_by_find_area(
-                screen, GENERAL_NOTICE_SCREEN, AREA_CLOSE_TEXT).is_success:
+        if find_notice_screen(self, screen) is not None:
             self._mark_progress()
             return self.round_success(status=DivUniReachNextStationPage.STATUS_NOTICE_POPUP)
         # 还在对局探索(上面各弹窗都未命中):按门的动画还没开始——按门归

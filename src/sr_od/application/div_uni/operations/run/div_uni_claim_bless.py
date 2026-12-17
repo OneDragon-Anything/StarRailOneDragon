@@ -11,6 +11,7 @@ from sr_od.application.div_uni.operations.run.div_uni_choose_curio import (
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     NoticePopupState,
     close_notice_popup,
+    find_notice_screen,
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     BLESS_SCREEN,
@@ -169,8 +170,7 @@ class DivUniClaimBless(SrOperation):
         screen = self.last_screenshot
         # 说明弹窗最先判:弹窗可能盖在「选择祝福」页上,标题仍认得出;
         # 先判标题会带着弹窗去选卡,点击被弹窗挡住
-        if self.round_by_find_area(
-                screen, '差分宇宙-说明弹窗', '文本-点击空白处关闭').is_success:
+        if find_notice_screen(self, screen) is not None:
             return self.round_success(status=DivUniClaimBless.STATUS_POPUP)
         # 精英战祝福领完弹「选择奇物」:交给子 op 选掉,
         # 它做完已回对局探索(它的终点即本 op 的终点)
