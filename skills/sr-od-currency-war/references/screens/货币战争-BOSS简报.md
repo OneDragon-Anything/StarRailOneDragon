@@ -39,4 +39,4 @@ source_image: screens/货币战争-BOSS简报/boss_banner.webp
 ## 4. 玩法指引
 
 - 选择主角触发时机：见 [mechanics/主角光环.md](../mechanics/主角光环.md)。
-- 首领战败结算与血线规则：见 [01-玩法基础.md](../01-玩法基础.md) §3.6 与 [mechanics/优势布局.md](../mechanics/优势布局.md) §2。
+- 首领战败结算与血线规则：没打赢扣多少见 [01-玩法基础.md](../01-玩法基础.md) §3.6；「1 血免死」类保险见 [mechanics/优势布局.md](../mechanics/优势布局.md) §2。
