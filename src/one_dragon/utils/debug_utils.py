@@ -4,7 +4,6 @@ import time
 from functools import lru_cache
 from typing import Optional
 
-import cv2
 import win32clipboard
 import win32con
 from cv2.typing import MatLike
@@ -70,9 +69,10 @@ def save_debug_image(image, file_name: Optional[str] = None, prefix: str = '', c
     path = get_debug_image_path(file_name)
     log.debug('临时图片保存 %s', path)
 
-    bgr_image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
-    if not cv2.imwrite(path, bgr_image):
-        log.error('调试图片写入失败 %s(imwrite 返回 False,检查目录/权限/图像数据)', path)
+    # cv2.imwrite 在 Windows 走 C 标准库,带中文的文件名会写出乱码文件名
+    cv2_utils.save_image(image, path)
+    if not os.path.exists(path):
+        log.error('调试图片写入失败 %s(文件未落盘,检查目录/权限/图像数据)', path)
         return ''
 
     if copy_screenshot:
