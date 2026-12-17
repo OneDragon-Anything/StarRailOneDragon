@@ -78,7 +78,8 @@ run 级初始化 = `handle_init`(每次 execute() 开头框架回调):plane/roun
     未生效 → 接派 CwScreenPioneerShopClose(点左缘徽记收回,面板标题消失才算收完);
     黑市商店 → CwScreenBlackMarketClose(点面板外空白关闭)。两个收面板 op 都是
     清理型(连续失败计数窗不清零,FAIL_STREAK_NON_CLEARING_JOURNALS;解锁 op 是
-    推进型不入表;展示卡买不起等解锁不了的软锁态由连续失败上限停局)。
+    推进型不入表;解锁连续点不开(认不出形态、点击没生效)与收店连续失败达上限
+    才停局,展示卡免费、点它就解锁)。
 战斗窗(战斗窗标志 _battle_wait_active ∨ 帧级识别 _frame_in_battle_window)
     → CwScreenBattleWait
 大厅收尾分支(id_mark 行'标识-创业指南')→ 对局收尾(§7)
