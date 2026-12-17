@@ -29,12 +29,16 @@ from sr_od.operations.sr_operation import SrOperation
 
 class DivUniRunCombatRegion(SrOperation):
     """清完一个战斗类区域(普通战斗 / 精英 / 首领通用):从出生点往前走,
-    认到攻击框(识别模型认出的「界面提示可攻击 / 界面提示被锁定」,也就是
-    敌人身上的红色圆圈准星)就调 DivUniEnterFight 打完并收尾,然后
-    走到随意门前按交互键,直到「楼层类型」消失(进入下一站的加载动画)。
+    往前走的整段路每一步都认攻击框(识别模型认出的「界面提示可攻击 /
+    界面提示被锁定」,也就是敌人身上的红色圆圈准星),看到就调
+    DivUniEnterFight 打完并收尾、从原地接着走——出生点先认一次,自己
+    往前走的每一步回看一次,看到门板交给 DivUniApproachDoor 走的每一步
+    也带着同样的检查(构造传回调)。走到随意门前按交互键,直到「楼层
+    类型」消失(进入下一站的加载动画)。
     攻击框只在敌人离人物约 1.5~2 米、敌人全身在画面里时出现;贴到 1 米
     以内、离 8 米以上都不出,这时本 op 当这片没有敌人、照常往前走——
-    敌人在出生点两侧的图,先自己走到敌人跟前再发起本 op。
+    所以要从出生点发起,发起时人别贴着敌人(出生朝向正对本站的门,敌人
+    在出生点到门这条路上,往前走自然走进 1.5~2 米)。
     往前走的步数上限 12 步、每步按住方向键 1 秒;打完仗人物的朝向不一定
     对着门,所以没出交互提示时每步顺手找一次门板,看到门板就调
     DivUniApproachDoor 对准门走过去;走满 12 步还没看到门板,门就不在走的
@@ -159,21 +163,25 @@ class DivUniRunCombatRegion(SrOperation):
     @node_from(from_name='画面识别', status=STATUS_ON_EXPLORE)
     @operation_node(name='识别敌人', screenshot_before_round=False)
     def detect_enemy(self) -> OperationRoundResult:
-        screenshot_time = time.time()
         screen: MatLike = self.screenshot()
-        frame_result = self.ctx.yolo_detector.sim_uni_combat_detect(screen, screenshot_time)
-        has_enemy = False
+        enemy_status = self._stop_at_enemy(screen)
+        if enemy_status is not None:
+            return self.round_success(status=enemy_status)
+        return self.round_success(status=DivUniRunCombatRegion.STATUS_NO_ENEMY)
+
+    def _stop_at_enemy(self, screen: MatLike) -> str | None:
+        """认攻击框(「识别敌人」节点与走到门前路上每步检查共用):认到返回
+        STATUS_ENEMY_FOUND,没有返回 None。"""
+        frame_result = self.ctx.yolo_detector.sim_uni_combat_detect(screen, time.time())
         for detect_result in frame_result.results:
             if detect_result.detect_class.class_category in ('界面提示被锁定', '界面提示可攻击'):
-                has_enemy = True
-                break
-        if has_enemy:
-            log.info('%s 认到攻击框', self.display_name)
-            return self.round_success(status=DivUniRunCombatRegion.STATUS_ENEMY_FOUND)
-        return self.round_success(status=DivUniRunCombatRegion.STATUS_NO_ENEMY)
+                log.info('%s 认到攻击框', self.display_name)
+                return DivUniRunCombatRegion.STATUS_ENEMY_FOUND
+        return None
 
     @node_from(from_name='画面识别', status=STATUS_NOT_EXPLORE)
     @node_from(from_name='识别敌人', status=STATUS_ENEMY_FOUND)
+    @node_from(from_name='找入口', status=STATUS_ENEMY_FOUND)
     @operation_node(name='进入战斗')
     def enter_fight(self) -> OperationRoundResult:
         sub_op = DivUniEnterFight(self.ctx, technique_first=self.technique_first,
@@ -239,9 +247,12 @@ class DivUniRunCombatRegion(SrOperation):
     @node_from(from_name='回出生点', status=STATUS_RETURNED_SPAWN)
     @operation_node(name='找入口')
     def find_entrance(self) -> OperationRoundResult:
-        sub_op = DivUniApproachDoor(self.ctx)
+        sub_op = DivUniApproachDoor(self.ctx, stop_check=self._stop_at_enemy)
         op_result = sub_op.execute()
         if op_result.success:
+            if op_result.status == DivUniRunCombatRegion.STATUS_ENEMY_FOUND:
+                # 走到门前的路上认到攻击框(子 op 原地停下):先打完再回来找门
+                return self.round_success(status=DivUniRunCombatRegion.STATUS_ENEMY_FOUND)
             return self.round_success(status=DivUniRunCombatRegion.STATUS_AT_DOOR)
         # 失败分两种:还没回过出生点先回出生点重试一次;回过还失败才判本 op 失败
         if self._returned_to_spawn:

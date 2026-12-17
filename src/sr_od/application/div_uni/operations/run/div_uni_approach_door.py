@@ -1,4 +1,7 @@
+from collections.abc import Callable
 from typing import ClassVar
+
+from cv2.typing import MatLike
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
@@ -32,6 +35,11 @@ class DivUniApproachDoor(SrOperation):
     找不到门;这时直接看右下角有没有「F 随意门」。
     「F 随意门」只在人物贴着门板正面时出现:离门 1.5~2 米、站在侧面或
     背面都不出。门的背面没有眼睛、把手在右,贴着背面提示永远不出。
+    :param stop_check: 每轮动身(转向、往前走、扫描)前的检查回调,仅限
+        代码内传入(MCP 传不了函数;编排方用,如 DivUniRunCombatRegion
+        传认攻击框的检查)。参数是这一轮的截图,返回非空字符串 = 本 op
+        立即以该字符串为状态成功收场(人停在原地、朝向不变,不转回出发
+        朝向,不再做任何动作),返回 None = 照常走;不传时行为同没有回调。
     失败状态:
     - 「走到门前超时…」:总轮数封顶(画面被别的窗口盖上、原地打转等);
     - 「不在对局探索画面…」:对局外的窗口盖了上来;
@@ -82,8 +90,10 @@ class DivUniApproachDoor(SrOperation):
     SIDESTEP_BACK_SECONDS: ClassVar[float] = 0.6
     SIDESTEP_SIDE_SECONDS: ClassVar[float] = 0.3
 
-    def __init__(self, ctx: SrContext):
+    def __init__(self, ctx: SrContext,
+                 stop_check: Callable[[MatLike], str | None] | None = None):
         SrOperation.__init__(self, ctx, op_name='差分宇宙 走到随意门前')
+        self._stop_check = stop_check  # 编排方注入的每轮动身前检查(类说明)
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
         self._walk_rounds: int = 0  # 走到门前的总轮数
         self._miss_rounds: int = 0  # 连续认不出对局探索楼层类型的轮数
@@ -133,6 +143,12 @@ class DivUniApproachDoor(SrOperation):
         text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, '文本-交互对象')
         if hint_found or str_utils.find_by_lcs(text, '随意门', percent=0.7):
             return self._handle_interact_hint(screen, text)
+        if self._stop_check is not None:
+            stop_status = self._stop_check(screen)
+            if stop_status:
+                log.info('%s 动身前检查回调拦下(%s),原地收场',
+                         self.display_name, stop_status)
+                return self.round_success(status=stop_status)
         return self._walk_towards_door(screen)
 
     def _handle_interact_hint(self, screen, text: str) -> OperationRoundResult:
