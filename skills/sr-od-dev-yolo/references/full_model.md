@@ -23,20 +23,12 @@
 
 ## 4. 怎么训、怎么拿来粗标
 
-在 `OneDragon-YOLO/` 目录下，依次跑同步、切子集、训练：
-
-```shell
-uv run python src/one_dragon_yolo/sr/object_detect/sr_object_det_02_sync_labels.py
-uv run python src/one_dragon_yolo/sr/object_detect/sr_object_det_03_build.py full
-uv run python src/one_dragon_yolo/sr/object_detect/sr_object_det_04_train.py full
-```
-
-训练要占显卡，挑自动化项目不在跑的时候。
+训练照 `training.md` 走，模型名是 `full`。全量模型不留出截图，有标注的图都拿去训。
 
 粗标有两种用法：
 
 - **人来做**：X-AnyLabeling 能加载导出的 `model.onnx`，对打开的图片自动标注，再由人核对。
-- **agent 来做**：加载 `best.pt`，对一批截图识别，把识别到的框写成 json。json 的写法见 `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 4 节。
+- **agent 来做**：跑 `sr_object_det_prelabel.py full <截图文件夹> <输出文件夹>`。它用全量模型识别，把框写成 json，一个都没认出的图不写。参数见脚本开头的说明。
 
 粗标出来的框只是草稿。没框出来的要补，框错类的要改，核对完才算标好。
 
