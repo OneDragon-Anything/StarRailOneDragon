@@ -47,7 +47,7 @@ SR-ObjectDet-Dataset/
 
 一张图里要认的东西一个都没有时，不写它的 json 和 txt。
 
-文件名是 `<类名>-序号.png`。早期的图序号是五位，例 `0001-扑满-pm-00001`。入库脚本收的新图序号从四位起，例 `0075-差分宇宙随意门-cfyz-sym-0001`，接着这个类已有的往后排。序号的位数不统一，看序号别数位数。
+文件名是 `<类名>-序号.png`。早期的图序号是五位，例 `0001-扑满-pm-00001`。入库脚本收的新图序号从四位起，例 `0075-差分宇宙随意门-cfyzsym-0001`，接着这个类已有的往后排。序号的位数不统一，看序号别数位数。
 
 两条规矩：
 
@@ -68,7 +68,7 @@ SR-ObjectDet-Dataset/
 
 | 列 | 是什么 | 例子 | 谁在用 |
 |---|---|---|---|
-| `v1` | 类名 | `0075-差分宇宙随意门-cfyz-sym` | 唯一和标注数据挂钩的一列。文件夹名、标注框上写的名字，用的都是它。开头的四位编号是模型配置选类用的 |
+| `v1` | 类名 | `0075-差分宇宙随意门-cfyzsym` | 唯一和标注数据挂钩的一列。文件夹名、标注框上写的名字，用的都是它。按命名规范由脚本生成，写法见 `new-class.md` 第 2 节第 4 步。开头的四位编号是模型配置选类用的 |
 | `name` | 游戏里的名字 | 差分宇宙·随意门 | 给人看 |
 | `cate` | 分类 | 差分宇宙随意门 | 导出模型时写进模型自带的 `OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv`。自动化项目按它筛选识别结果 |
 | `group` | 分组 | 模拟宇宙与差分宇宙 | 表按它排，同组的东西挨在一起。模型配置可以按它选类。不参与号码，也不写进模型 |
@@ -109,16 +109,16 @@ oversample:
 2. **标注。** json 里每个框写的是类名，不写号码。
 3. **同步。** 脚本把 json 转成 `SR-ObjectDet-Dataset/yolo/` 里的 txt，每个框写成「全局号码 + 框的位置」。
 4. **模型自己的号码。** 切子集时，脚本挑出这个模型要的类，重新从 0 排号，写进子集的 `dataset.yaml`。
-5. **导出。** 模型自带的 `OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv` 有三列：模型自己的号码、去掉中文的类名、分类。自动化项目拿到模型报的号，查这份文件。
+5. **导出。** 模型自带的 `OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv` 有三列：模型自己的号码、去掉中文的类名、分类。自动化项目拿到模型报的号，查这份文件，按分类筛选识别结果。
 
-拿随意门举例：它的全局号码是 74。在差分宇宙模型里它是 2 号，`OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv` 里写着 `2,0075-cfyz-sym,差分宇宙随意门`。
+拿随意门举例：它的全局号码是 74。在差分宇宙模型里它是 2 号，`OneDragon-YOLO/models/<子集名>/<训练名>/labels.csv` 里写着 `2,0075-cfyzsym,差分宇宙随意门`。
 
 ## 7. 自动化项目 StarRailOneDragon 那边
 
 | 位置 | 放什么 |
 |---|---|
 | `StarRailOneDragon/assets/models/<类别>/<模型名>/` | 下载来的模型：`model.onnx` 和 `labels.csv` |
-| `StarRailOneDragon/assets/game_data/detect_info.yml` | 登记表在这边的拷贝：名字、分类、类名。改了登记表，这里要跟着改 |
+| `StarRailOneDragon/assets/game_data/detect_info.yml` | 登记表在这边的拷贝：名字、分类、类名。没有代码读它；自动化项目认类别，靠的是每个模型自带的 `labels.csv` |
 | `StarRailOneDragon/src/sr_od/config/model_config.py` | 每个用途用哪个模型 |
 | `StarRailOneDragon/config/repository.yml` | 模型从哪里下载 |
 | `StarRailOneDragon/src/sr_od/screen_state/yolo_screen_detector.py` | 调用模型的识别器 |
@@ -134,6 +134,8 @@ oversample:
 | `sr_object_det_03_build.py` | 切子集。读 `OneDragon-YOLO/labels/sr/<模型名>.yaml`，挑图、拼图、排模型自己的号码。有要认的类一个框都没有时，会单独提醒 | 训练之前 |
 | `sr_object_det_04_train.py` | 训练并导出 | 训练 |
 | `sr_object_det_05_eval.py` | 用自动化项目自己的加载器，在一批截图上跑导出的模型 | 训练之后 |
+| `sr_object_det_name.py` | 给新类起类名：传游戏里的名字，按命名规范打印类名。只打印，不写文件 | 登记新类之前 |
+| `sr_object_det_rename.py` | 给已有的类改类名：一起改登记表、数据集里的文件夹和文件名、标注里写的类名、留出清单。加 `--dry` 只预览 | 游戏改了名字，或者名字写错了 |
 | `sr_object_det_models.py` | 每个模型的训练设置：子集名、输入大小、轮数。要认的类不在这里。不是命令 | 加新模型、改训练设置 |
 | `sr_object_det_env.py` | 读登记表和各类清单的函数。不是命令 | 改脚本时用 |
 
