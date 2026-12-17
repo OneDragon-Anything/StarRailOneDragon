@@ -64,7 +64,7 @@
 | LevelUp(买经验) | `CwActionLevelUpParam`(单类型) | 注册行 = `cw_prep_level_up_action.py::CwActionLevelUpOp`(备战域) | 非终结 |
 | SellDeployed(卖上阵) | `CwActionSellDeployedParam` | `cw_sell_deployed_action.py::CwActionSellDeployedOp`(换人判定单一源 = `kernel/cw_deploy_logic.py::swap_sell_exclusion_reason`,转型域经 `swap_bond_gate_domain` 判别子分派双门资格面) | 非终结 |
 | SwapDeploy(上阵↔备战对调) | `CwActionSwapDeployParam` | 未接入调用(动作类型清单+上报函数/sim 消费在用;动作类型清单完备性保留) | 非终结 |
-| DeployMove(部署) | `CwActionDeployMoveParam` | `cw_deploy_move_action.py::CwActionDeployMoveOp`(bench→上阵单步拖拽,动作发出点逐帧现算) | 非终结 |
+| MoveUnit(统一拖动) | `CwActionMoveUnitParam` | `cw_move_unit_action.py::CwActionMoveUnitOp`(前排/后排/备战栏三域槽位互拖,部署/换位/撤回备战席同动作,动作发出点逐帧现算) | 非终结 |
 | 领取类(开箱) | `CwActionOpenBoxParam` | `cw_open_box_action.py::CwActionOpenBoxOp` | **访问终结**(§6) |
 | 领取类 | `CwActionCollectOreParam`/`CwActionOpenTomeParam` | 同名 `_action.py` op(`cw_open_tome_action.py` 等) | 非终结 |
 | 领取类(开书册卡) | `CwActionOpenBookcardParam` | 同名 `_action.py` op(`cw_open_bookcard_action.py`) | **访问终结**(§6) |
@@ -121,7 +121,7 @@
 
 ### 5.4 部署执行(备战画面内,无独立建档画面、无独立画面 op)与商店开画面(货币战争-备战-开商店)
 
-部署不是独立 screen_info 画面:部署 = 备战决策环动作(`CwActionDeployMoveParam` 原子序经 `CwActionDeployMoveOp` 在备战画面上拖拽;部署机画面 op 已停用,路径速查 = [deploy.md](deploy.md));`currency_war_deploy_not_full.yml`(未达上限警告,阶段一身份分发)为部署被拒确认弹窗。商店开画面建档 = `currency_war_battle_prep_shop_open.yml`;文档 = [shop.md](shop.md)。
+部署不是独立 screen_info 画面:部署 = 备战决策环动作(`CwActionMoveUnitParam` 经 `CwActionMoveUnitOp` 在备战画面上拖拽,路径速查 = [deploy.md](deploy.md));`currency_war_deploy_not_full.yml`(未达上限警告,阶段一身份分发)为部署被拒确认弹窗。商店开画面建档 = `currency_war_battle_prep_shop_open.yml`;文档 = [shop.md](shop.md)。
 
 商店开画面能力面:买牌(`CwActionBuyCardOp`)/刷新(`CwActionRefreshShopOp`,访问终结)/买经验(能力面在役;**执行链已接入调用**——商店域执行环境具备执行器端口,购买经验按钮整批连点通道在产;策略面消费 = 会话内前置升级检查,23 号篇)/卖备战(**执行链已接入调用**——`ShopExecEnv.executor` 端口 + 适配备战执行环境实现,画面档「备战栏-1..9」与「区域-出售区」area 为拖拽两端坐标地基;策略面消费 = 置换账/筹资/C1 恒买腾位,23 号篇;场上角色店内仍禁卖——能力面边界)/关商店(`CwActionCloseShopOp` 执行位真点击,访问终结)/出战(画面「出战」按钮在役——**op 列值 = 前置动作发出点**〔出战就绪帧经 `cw_launch_admission` 前置位发射,非店内 op;受限商店访问帧的溢出段消费入口〕)/牌详情弹窗(阶段一身份分发,点 X 绝不点购买)/刷新概率表(阶段一身份分发;概率条直读进 `refresh_probs` 为观察非动作)/锁商店(未建模)。执行链注记:商店域执行环境(`ShopExecEnv`)具备执行器端口,域内分发适配备战执行环境(拖拽两端/连点按钮读商店画面档);「卖备战/买经验收缩至备战期」的旧先例已废止(§7)。
 
