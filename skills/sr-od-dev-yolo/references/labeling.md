@@ -1,6 +1,6 @@
 # 标注的做法
 
-标注由 agent 做：收截图、用模型先粗标一遍、逐张核对补标、换一个 agent 复核。人也可以在标注工具 X-AnyLabeling 里画，做法见 `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节。两边做出来的东西一样：`SR-ObjectDet-Dataset/X-AnyLabeling/annotation/` 里一张图一份 json。
+标注由 agent 做：收截图、粗标、逐张核对补标、换一个 agent 复核。粗标是先让全量模型把框画一遍，核对是照着图改这些框。人也可以在标注工具 X-AnyLabeling 里画，做法见 `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节。两边做出来的东西一样：`SR-ObjectDet-Dataset/X-AnyLabeling/annotation/` 里一张图一份 json。
 
 这篇管一批新截图从入库到能去训练。加新类先走 `new-class.md`。训练见 `training.md`。
 
@@ -17,7 +17,7 @@
    - 自动化项目运行时每截一张图都会存一份，在 `StarRailOneDragon/.debug/sr_od_mcp/screenshot/`。可以从里面挑，按文件名里的时间找。
 2. ☐ 用全量模型粗标。
    完成判据：这批图里，认出东西的都有一份 json 草稿。
-   - 命令和参数见 `full_model.md` 第 4 节。输出文件夹写一个临时文件夹，不直接写进标注文件夹：核对完的标注才能放进去。
+   - 命令和参数见 `full_model.md` 第 4 节。输出文件夹写一个临时文件夹，自己建的，不放数据集里。不直接写进标注文件夹：核对完的标注才能放进去。
    - 新加的类全量模型还不认。先重训全量模型，见 `full_model.md` 第 3 节。或者这个类的图直接手工标。
 3. ☐ 逐张核对、补标。
    完成判据：每张图都看过，有疑问的地方对着放大块看过。json 里的框和图上的一致。
@@ -27,7 +27,7 @@
    - 认错的框删掉。漏掉的东西补上框。类名写错的改过来。
    - 一个都没认出的图自己看：图里有要认的东西，手工标；一点都没有，它不该在这个类的文件夹里，挪走。
    - 框怎么画，见第 3 节。不认识一个类长什么样，先看它的文件夹 `SR-ObjectDet-Dataset/raw/<类名>/`。
-   - 拿不准的图不参加训练。框画错了，模型学错；不画框，等于告诉模型这里没有它。两种都伤训练。所以这张先不标：从 `SR-ObjectDet-Dataset/raw/` 挪回临时文件夹，文件名记进待定清单，交给负责人定。
+   - 拿不准的图不参加训练。框画错了，模型学错；不画框，等于告诉模型这里没有它。两种都伤训练。所以这张先不标：从 `SR-ObjectDet-Dataset/raw/` 挪回临时文件夹，文件名写进待定清单，交给负责人定。待定清单是一个文本文件，列出拿不准的截图，放在临时文件夹里。
    - 核对完的 json 放进 `SR-ObjectDet-Dataset/X-AnyLabeling/annotation/`，文件名和截图同名。
 4. ☐ 换一个没参与标注的 agent 复核。
    完成判据：复核的每条意见都处理了。改了的写明改了什么，没改的写明为什么。
