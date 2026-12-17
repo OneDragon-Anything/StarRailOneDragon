@@ -21507,6 +21507,17 @@
     - 640
     text: 尚未获得加权奇物
     lcs_percent: 0.6
+  - area_name: 按钮-装备
+    area_type: text
+    pc_rect:
+    - 1440
+    - 950
+    - 1881
+    - 1013
+    text: 装备
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-造物调试台
 - screen_id: div_uni_choose_next_station
   screen_name: 差分宇宙-选择下一站
   pc_alt: false
@@ -22744,5 +22755,118 @@
     - 1028
     text: 点击空白处关闭
     lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-探索
+- screen_id: div_uni_equation_shop
+  screen_name: 差分宇宙-方程商店
+  pc_alt: false
+  area_list:
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 25
+    - 215
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 标题-方程商店
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 58
+    - 235
+    - 100
+    text: 方程商店
+    lcs_percent: 0.7
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 区域-商品卡带
+    area_type: none
+    pc_rect:
+    - 40
+    - 160
+    - 730
+    - 540
+  - area_name: 按钮-购买
+    area_type: text
+    pc_rect:
+    - 1440
+    - 950
+    - 1881
+    - 1013
+    text: 购买
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-方程商店
+  - area_name: 按钮-购买-可点
+    area_type: text
+    pc_rect:
+    - 1650
+    - 955
+    - 1790
+    - 1012
+    text: 购买
+    lcs_percent: 0.6
+    color_range:
+    - - 190
+      - 190
+      - 190
+    - - 255
+      - 255
+      - 255
+    goto_list:
+    - 差分宇宙-方程商店
+- screen_id: div_uni_curio_tuning
+  screen_name: 差分宇宙-造物调试台
+  pc_alt: false
+  area_list:
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 25
+    - 215
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 标题-造物调试台
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 58
+    - 265
+    - 100
+    text: 造物调试台
+    lcs_percent: 0.7
+  - area_name: 选项-选择加权奇物
+    area_type: text
+    pc_rect:
+    - 1112
+    - 462
+    - 1812
+    - 660
+    text: 选择加权奇物
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-加权奇物
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
     goto_list:
     - 差分宇宙-探索

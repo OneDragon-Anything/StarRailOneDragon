@@ -119,3 +119,14 @@ area_list:
   - 640
   text: 尚未获得加权奇物
   lcs_percent: 0.6
+- area_name: 按钮-装备
+  area_type: text
+  pc_rect:
+  - 1440
+  - 950
+  - 1881
+  - 1013
+  text: 装备
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-造物调试台
