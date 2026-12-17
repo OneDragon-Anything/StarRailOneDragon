@@ -501,7 +501,7 @@ def _write_prep_node_chain(session: object, slots: list | None,
                            sig: ChannelSig,
                            screen: MatLike | None = None) -> None:
     """备战帧现行链写端 + 节点行观察消费位(slots 由认一遍读好回传,识别零新增)。
-    依次落三件:未识别图标采集(300s 防抖;screen 缺席 = 跳过,离线/测试零 IO)、槽序表按位面首帧写(含 plane_lengths_seen)、节点台账按位合并(守卫 = 轮位对齐门 + 环境宽限窗关)。
+    依次落三件:未识别图标采集(300s 防抖;screen 缺席 = 跳过,离线/测试零 IO)、槽序表只在位面第 1 轮的对齐帧写(含 plane_lengths_seen;之后的帧跳过)、节点台账按位合并(守卫 = 轮位对齐门 + 环境宽限窗关)。
     台账写受窗关守卫,链写不设变异窗门——窗内错读由现行链整帧覆盖自愈 + diff 两帧门拦误报;纯观测写点,异常不阻塞观察链。
     """
     if not slots:
@@ -526,15 +526,26 @@ def _write_prep_node_chain(session: object, slots: list | None,
             _capture_unrecognized_node_icons(screen, slots, NODE_ROW_RECT)
         except Exception:   # noqa: BLE001  采集 best-effort,不阻塞观察链
             pass
-    # 槽序表写点(按位面首帧,write-once-per-plane 守卫在函数内,无对齐门)。
-    # 位面基准 = 状态容器节点读口:节点未观察 = None,首帧写入退开局语义。
+    # 槽序表写点(只在位面第 1 轮的对齐帧写入,write-once-per-plane 守卫在 store_plane_table 内):
+    # 走过格类型恒空,中段帧拼出来的是从当前轮开始、尾部被截掉的表,一律不写;对齐判法与下方台账写点同口径。
     try:
         _nd_now = game_state_of(session).node.value
         _plane_now = (_nd_now.plane if _nd_now is not None else None)
+        _table_cur = next((s for s in _sorted_slots if s.state == 'current'), None)
+        _table_ok = (_table_cur is not None
+                     and _nd_now is not None and _nd_now.round_num
+                     and _table_cur.idx == int(_nd_now.round_num) - 1
+                     and _table_cur.idx == 0)
         _seq = [s.node_type for s in _sorted_slots if s.node_type]
-        if store_plane_table(session, _seq, _plane_now):
-            log.info('[cw-director][nodeseq] 槽序表存 p%s %d 槽:%s',
-                     _plane_now, len(_seq), _seq)
+        if _table_ok:
+            if store_plane_table(session, _seq, _plane_now):
+                log.info('[cw-director][nodeseq] 槽序表存 p%s %d 槽:%s',
+                         _plane_now, len(_seq), _seq)
+        else:
+            log.debug('[cw-director][nodeseq] 槽序表跳过(当前格 idx=%s 轮数=%s,'
+                      '只在位面第 1 轮的对齐帧写入)',
+                      None if _table_cur is None else _table_cur.idx,
+                      None if _nd_now is None else _nd_now.round_num)
     except Exception:   # noqa: BLE001  观测写点 best-effort,不阻塞观察链
         pass
     _chain = build_prep_node_chain(session, slots)
