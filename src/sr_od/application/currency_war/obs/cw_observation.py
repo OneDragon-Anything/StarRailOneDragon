@@ -1712,7 +1712,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                     affordable: dict[int, bool | None] | None = None,
                     ) -> list[ShopSlot] | None:
     """SIFT 商店牌行 → 定长 5 槽三态数组(ShopSlot);返回 None = 店未开(收起识别标志 miss,调用方漏斗不写 payload)。买光 = [empty×5] 是合法真值,unknown = 应为内容但识别失败(决策一律跳过)。
-    `gold` = 调用方已读的本帧金币(读数链自身不读金币);>0 时 unknown 槽逐槽记 info 留证日志(偶发 card=None 取证,槽号+判定值+亮度+名字带白字+帧序),empty 槽(常态占位带)降 debug 防噪音;None/0 = 金币不足或未读,两档都不留证(买不起的牌卡面压暗属常态渲染,修后照常读出,留证只针对偶发识别失败)。
+    `gold` = 调用方已读的本帧金币(读数链自身不读金币),只进留证行内容不参与判定;本帧有 unknown 槽(偶发识别失败 = 取证目标)即记 info 留证,同一帧合并成一行,槽号+判定值+亮度+名字带白字+帧序(金币 0 的买不起压暗帧同样留——压暗帧上也可能有认不出的槽要对),empty 槽(常态占位带)照旧 debug 且仅金币充足时记,防常态刷屏。
     逐槽判定:rect 缺失 = unknown(建档漂移);亮度均值 <50 且名字带白字不足 = empty(确定性占位带,实测真卡 min 67.4 vs 空槽 19.5);亮度 <60 的槽要有「试用」标签或名字带白字才放行(买不起的牌卡面压暗后亮度落到 42-57,名字条白字还在),两样都没有 = unknown 灰带不猜;亮度 ≥60 直接放行。放行后进 SIFT:命中 = content,miss = unknown,SIFT 阈值不变。
     终判稳定门:全 empty 或含 unknown 的判定成立前 0.8s 后重读一次,两帧逐槽一致才接受,不一致 = 过渡帧以第二次为准(上限一次,不构成等待环);离线帧不睡,重读经 _reread_frame(非实时帧返 None → 收起标志重判返 None、其余保首读)。
     faction 语义:'?'= 未知(name 空/不在注册表);''= 已知无阵营(白厄类)。返回的牌面是该图自己的,不是当前画面。
@@ -1760,8 +1760,11 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
         # 调用点回退注册表起始费;费用档读口 = cw_economy.effective_cost。
         # 这是 bot 那份费用的算法;给 agent 的费用只看徽章读数,不看费用档。
         _gs = game_state_from_ctx(ctx)
-        # 留证门 = 金币充足(gold>0):偶发 card=None 取证;金币 0/未读是灰带形态,不留证。
-        _log_evidence = gold is not None and gold > 0
+        # unknown 槽留证无条件(本帧有就留,金币 0 的压暗帧同样取证);金币充足门只管
+        # empty 槽的 debug 行(常态空槽每帧都有,防刷屏)。
+        _log_empty_debug = gold is not None and gold > 0
+        # 同帧 unknown 槽留证段,循环结束合并成一行 info(防金币 0 全 unknown 一次五行)。
+        _unknown_notes: list[str] = []
 
         def _cost_of(i: int) -> int | None:
             """读本槽费用徽章;调用方给了字典时,徽章读数与买不买得起各另记一笔。"""
@@ -1776,9 +1779,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             rect = _area_rect(ctx, f'{A_SHOP_CARD_PREFIX}{i}',
                               SHOP_SCREEN_NAME)
             if rect is None:
-                if _log_evidence:
-                    log.info('[cw][read_shop_cards] 商店牌%d 留证:判unknown'
-                             '-area缺失(%s,gold=%s)', i, frame_tag, gold)
+                _unknown_notes.append(f'商店牌{i} 判unknown-area缺失')
                 out.append(ShopSlot(kind='unknown'))
                 continue
             crop = scr[rect.y1:rect.y2, rect.x1:rect.x2]
@@ -1786,7 +1787,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             _name_white = _name_white_px(ctx, scr, i)
             if _mean < 50 and _name_white < _SHOP_NAME_WHITE_MIN_PX:
                 # 确定性占位带(实测空槽 19.5;低等级商店后槽未解锁是常态)
-                if _log_evidence:
+                if _log_empty_debug:
                     # 常态空槽每帧都有,降 debug 防噪音;取证目标(偶发识别失败)只在 unknown 档 info。
                     log.debug('[cw][read_shop_cards] 商店牌%d 留证:判empty'
                               '(亮度%.1f 名字带白字%dpx,%s,gold=%s)',
@@ -1799,10 +1800,9 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
             if _mean < 60 and not _is_trial and _name_white < _SHOP_NAME_WHITE_MIN_PX:
                 # 灰带里既没标签也没名字条白字 = 维持 unknown 不猜(防线不放松:亮度不到 60
                 # 只凭标签或名字条白字放行,SIFT 阈值不变)。
-                if _log_evidence:
-                    log.info('[cw][read_shop_cards] 商店牌%d 留证:判unknown'
-                             '-灰带无试用标(亮度%.1f 名字带白字%dpx,%s,gold=%s)',
-                             i, _mean, _name_white, frame_tag, gold)
+                _unknown_notes.append(
+                    f'商店牌{i} 判unknown-灰带无试用标'
+                    f'(亮度{_mean:.1f} 名字带白字{_name_white}px)')
                 out.append(ShopSlot(kind='unknown'))
                 continue
             avatar_id, _inliers = (identify_character(crop, templates)
@@ -1850,11 +1850,10 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                         card_type='aha_special',
                     )))
                     continue
-                if _log_evidence:
-                    log.info('[cw][read_shop_cards] 商店牌%d 留证:判unknown'
-                             '-SIFT未命中(亮度%.1f 试用=%s 名字带白字%dpx 费用粉红%dpx,%s,gold=%s)',
-                             i, _mean, _is_trial, _name_white,
-                             _cost_pink_px(ctx, scr, i), frame_tag, gold)
+                _unknown_notes.append(
+                    f'商店牌{i} 判unknown-SIFT未命中'
+                    f'(亮度{_mean:.1f} 试用={_is_trial} 名字带白字{_name_white}px'
+                    f' 费用粉红{_cost_pink_px(ctx, scr, i)}px)')
                 out.append(ShopSlot(kind='unknown'))
                 continue
             name = resolve_char_name(avatar_id) if avatar_id else ''
@@ -1890,6 +1889,10 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                 trial=_is_trial,
             )
             out.append(ShopSlot(kind='content', card=card))
+        if _unknown_notes:
+            log.info('[cw][read_shop_cards] 留证:同帧%d槽unknown(%s;%s,gold=%s)',
+                     len(_unknown_notes), '; '.join(_unknown_notes),
+                     frame_tag, gold)
         while len(out) < 5:
             out.append(ShopSlot(kind='empty'))
         return out
