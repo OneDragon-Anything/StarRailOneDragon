@@ -135,3 +135,17 @@ area_list:
   goto_list:
   - 大世界-普通
   - 菜单
+- area_name: 材料行图标区
+  area_type: none
+  pc_rect:
+  - 700
+  - 395
+  - 1040
+  - 886
+- area_name: 材料行开拓力区
+  area_type: none
+  pc_rect:
+  - 1295
+  - 395
+  - 1375
+  - 886
