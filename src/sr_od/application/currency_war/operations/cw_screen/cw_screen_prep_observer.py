@@ -103,7 +103,7 @@ def observe_prep_screen(
     (规则出处 flow/guards.md「认不出的格子如实上报」);认不出的格子记成未知格照常写入,并经汇点留证。
     :param gold_reread: 金币读到 0 时的重新截图函数,None = 不重读。
     :param confirm_frame: 白厄「可转化」标记没看到时的重新截图函数(隔 0.3 秒调一次,最多 3 次),None = 不复看、按单帧判。
-        画面 op 传自己的截图口;画面观察器不传(读屏只分析传进来的这一帧,传历史图不回抓实时窗口)。
+        画面 op 传自己的截图口;画面观察器只对实时帧交 ``capture_now``,历史图不交(读屏只分析传进来的这一帧)。
     """
     obs = PrepObservation()
     if is_screen is None:
@@ -634,6 +634,11 @@ def _write_prep_node_chain(session: object, slots: list | None,
         pass
 
 
+def capture_now(ctx: SrContext) -> MatLike | None:
+    """现在重新截一帧(不动鼠标、不点击);截不到 → None。给需要复看的读数用。"""
+    return ctx.controller.screenshot()[1]
+
+
 # ===== 画面观察器:analyze_screen 在备战家族画面上写状态的入口 =====
 # 回执的形状、取对局上下文、原因的先后在 cw_screen_observer(各画面共用)。
 
@@ -644,7 +649,7 @@ class BattlePrepObserverBase(CwScreenObserverBase[PrepObservation]):
     analyze_screen 精准命中后调 observe_prep_screen 一次,从读数拼出给 agent 看的结果;商店开着命中的就是开商店画面,走 BattlePrepShopOpenObserver。
     回执里另给这一帧写进状态的未知格子号、这一帧没写的域(``unknown_slots_of``)。
     与画面 op 的入口观察不同,本观察器不点击(入口清场/收店探针不做,弹窗由调用方处置完再读)、不停光标(analyze_screen 截图前已做)。
-    也不做只有 bot 决策入口才消费的步骤:接管探针/补采、合成浮层上报、帧代次标注、晶矿两帧持存过滤、金币为 0 的重读、白厄标记没看到时的复看、进首次备战前的就绪等待。
+    也不做只有 bot 决策入口才消费的步骤:接管探针/补采、合成浮层上报、帧代次标注、晶矿两帧持存过滤、金币为 0 的重读、进首次备战前的就绪等待。
     """
 
     #: 给 agent 看的字段说明(键集 = ``extras_of`` 返回的键集)。
@@ -655,8 +660,10 @@ class BattlePrepObserverBase(CwScreenObserverBase[PrepObservation]):
     ) -> PrepObservation:
         """调 :func:`observe_prep_screen` 一次(完整读),返回观察载体(这一帧的全部读数在它的 ``reading`` 上)。
 
-        读屏只分析传进来的这一帧:不交重新截图的函数,白厄「可转化」标记没看到时按这一帧如实报
-        (传历史图也不去截当前游戏窗口;复看是画面 op 传自己截图口的步骤)。
+        白厄「可转化」标记的复看按帧来源分:实时帧(``analyze_screen`` 自己截的当前画面)交重新
+        截图的函数,标记没看到时底层复看;传的是历史图就不交——读屏只分析传进来的这一帧,不回抓
+        实时窗口。区分用 ``frame_is_live()``:后端 analyze 对传图路径整段套 ``offline_frame()``,
+        实时分支不套(缺省实时),口径同 ``obs/cw_observation.py::_reread_frame`` 的守卫。
         """
         obs, _ = observe_prep_screen(
             ctx, image, heavy=True, session=session,
@@ -665,7 +672,7 @@ class BattlePrepObserverBase(CwScreenObserverBase[PrepObservation]):
             is_screen=lambda screen, screen_name:
                 is_screen(ctx, screen, screen_name),
             prev_spheres_raw=None, gold_reread=None,
-            confirm_frame=None)
+            confirm_frame=partial(capture_now, ctx) if frame_is_live() else None)
         return obs
 
     def extras_of(self, obs: PrepObservation) -> dict:
