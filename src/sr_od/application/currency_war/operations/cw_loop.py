@@ -476,7 +476,7 @@ class CwLoop(CwOperation):
         """画面分支统一 dispatch 包装:留存证据帧、落 [cw-op] 日志行、按 wait/retry 映射结果。
         fail 重派防线:同键连续 fail 达 OP_FAIL_REDISPATCH_LIMIT 停机,出口按 cleanup_delegate 分流
         (主路径 = 带前缀 STATUS_HANDOFF_PREFIX 的交接 success,委托清理 = round_fail);
-        链形分支必须传同一 chain_key 归组计数,链首按双条件透传早退(FAIL 枚举或交接前缀 success)。
+        链形分支必须传同一 chain_key 归组计数,链首按双条件透传早退(交接前缀 success ∨ 连续 fail 达上限)。
         """
         if frame_tag is not None:
             save_decision_frame(self, frame_tag, self.last_screenshot)
@@ -899,7 +899,12 @@ class CwLoop(CwOperation):
                 CwScreenInvestEnv,
             )
 
+            _env_ok = [True]
+
             def _on_invest_env(ok: bool, res: Any) -> None:
+                # 画面 op 的 execute 回 OperationResult,包装把普通 fail 映射成 round_wait,
+                # 返回值上读不到 fail;分岔按这里捕获的 ok 判。
+                _env_ok[0] = ok
                 log.info('[cw-loop] 投资环境 → CwScreenInvestEnv → %s',
                          getattr(res, 'status', ''))
 
@@ -908,15 +913,18 @@ class CwLoop(CwOperation):
                          getattr(res, 'status', ''))
 
             # 链形分支:环境 op → 等 1-1 备战画面 op,两 dispatch 传同一 chain_key 归组 fail 计数。
-            # 链首按双条件(FAIL 枚举 / status 带交接前缀)判定防线已触发并透传早退,
-            # 不空跑链尾(达限后继续等 1-1 超时无意义);双出口契约见包装 docstring。
+            # 防线触发(交接前缀 success ∨ 连续 fail 达上限)透传早退;环境 op 普通 fail 时
+            # 等 1-1 超时无意义,本帧不派链尾、交回下帧重派;双出口契约见包装 docstring。
             _first = self._dispatch_screen_op(
                 CwScreenInvestEnv(self.ctx), journal_name='投资环境',
                 frame_tag='flow_invest_env', wait=0,
                 on_result=_on_invest_env, chain_key='投资环境链')
-            if (_first.result == OperationRoundResultEnum.FAIL
-                    or (_first.status or '').startswith(STATUS_HANDOFF_PREFIX)):
-                return _first   # 防线触发出口透传(委托模式停交上层 / 主路径交接)
+            if ((_first.status or '').startswith(STATUS_HANDOFF_PREFIX)
+                    or getattr(self, '_op_fail_streak_n', 0)
+                    >= self.OP_FAIL_REDISPATCH_LIMIT):
+                return _first   # 防线触发出口透传(主路径交接 / 委托模式停交上层)
+            if not _env_ok[0]:
+                return _first   # 环境 op 普通 fail:本帧不派链尾
             return self._dispatch_screen_op(
                 CwScreenWaitOneOne(self.ctx), journal_name='等待1-1',
                 frame_tag='flow_wait_one_one', wait=1.0,
