@@ -800,22 +800,26 @@ class CwLoop(CwOperation):
                 frame_tag='overlay_shop_open', wait=1.5, on_result=_on_shop_visit)
 
         if name == PIONEER_SHOP_SCREEN_NAME:
-            # 压在备战上的商店面板:遮罩吃点击、锁住出战钮,备战 op 在它上面跑不了。
-            # 链形分支(先解锁、拒绝即收店):展示卡形态(首开空池锁住态,徽记不渲染)
-            # 只有解锁一条路,遇到需要选择的先随便选、只有一种选择的直接写死 → 先派
-            # 解锁 op 点展示卡(面板形态由解锁 op 自己认,非展示卡形态带原因拒绝),
-            # 解开后面板回四槽形态,下一帧照常走收店;解锁被拒或未生效 → 照旧派收店。
-            # 两 dispatch 同 chain_key 归组计数;展示卡买不起等解锁不了的软锁态仍由
-            # 连续失败上限停局。链首 FAIL 不是防线出口,防线触发才透传早退。
+            # 链形分支(先解锁、拒绝即收店):展示卡形态只有解锁一条路,只有一种选择,写死;
+            # 解锁 op 自认面板形态,非展示卡形态带原因拒绝,拒绝或未解开的帧接派收店,
+            # 解开后面板回四槽形态下一帧照常收店;真软锁(展示卡买不起)由连续失败上限停局。
+            _unlock_ok = [True]
+
+            def _on_unlock(ok: bool, res: Any) -> None:
+                # 画面 op 的 execute 回 OperationResult,包装把普通 fail 映射成 round_wait,
+                # 返回值上读不到 fail;分岔按这里捕获的 ok 判。
+                _unlock_ok[0] = ok
+                log.info('[cw-loop] 开拓商店解锁 → %s', getattr(res, 'status', ''))
+
             _unlock = self._dispatch_screen_op(
                 CwUnlockTrainShop(self.ctx), journal_name='开拓商店解锁',
                 frame_tag='overlay_pioneer_shop', wait=1.5,
-                chain_key='开拓商店链')
+                on_result=_on_unlock, chain_key='开拓商店链')
             if ((_unlock.status or '').startswith(STATUS_HANDOFF_PREFIX)
                     or getattr(self, '_op_fail_streak_n', 0)
                     >= self.OP_FAIL_REDISPATCH_LIMIT):
                 return _unlock   # 防线触发出口透传(主路径交接 / 委托模式停交上层)
-            if _unlock.result == OperationRoundResultEnum.FAIL:
+            if not _unlock_ok[0]:
                 return self._dispatch_screen_op(
                     CwScreenPioneerShopClose(self.ctx), journal_name='开拓商店收起',
                     frame_tag='overlay_pioneer_shop', wait=1.5, on_fail_retry=True,
