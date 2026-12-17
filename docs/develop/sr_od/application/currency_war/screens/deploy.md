@@ -21,7 +21,7 @@
 | 槽位计划/统一部署链 | `strategies/impl/mandate_v1/deploy_plan.py`(`deploy_row_pref`/`deploy_slot_plans` 排路由与槽位;`battle_chain_deploy_params` = 定型 → 换人序 → `deploy_front_filler.py::front_filler_moves` 前排补位) |
 | deploy 域判定纯逻辑 | `kernel/cw_deploy_logic.py`(`board_unique_key`/`engines_count` 族/`deployed_bond_counts`/`board_target_line_weight`/fresh 账本族;部署域判定单一源并入本模块) |
 | 动作类型清单 | `kernel/cw_vocab.py::CwActionMoveUnitParam`(三域 1 基物理槽位:前排 1-4/后排 1-后排格数/备战栏 1-9) |
-| 拖拽执行 | `operations/cw_op/cw_move_unit_action.py::CwActionMoveUnitOp`(拖拽 = `prep_actions.py::drag_char_guarded`,中心拖 + hold0) |
+| 拖拽执行 | `operations/cw_op/cw_move_unit_action.py::CwActionMoveUnitOp`(拖拽 = `prep_actions.py::drag_char_guarded`:失焦守卫 + `drag_char` 中心拖,hold 缺省 = 框架缺省防惯性等待) |
 | 部署逻辑态 | `kernel/cw_action_report/move_unit.py::report_action_move_unit_param`(四元组载荷按推演矩阵写 bench/deployed 两域;目标槽空 = 放置、有角色 = 交换) |
 | 落地对账 | 备战环下一帧入口观察(以实际观察为准;星级抖动门/两态仲裁驻 `kernel/cw_reconcile.py`) |
 | 后排布局选档 | `obs/cw_back_layout.py::resolve_back_slots`(单一入口:公式「6 + (上限 − 等级)+ 召唤物占格」与像素实测双通道对账,未知态写类冻结;由备战识别入口在认完前排之后调、一帧一次(角色信号要从认前排的结果算;画面信号 `cv_plus_one` 由它自己看画面)。`select_back_layout` 是只要格数和前缀的透传包装,主仓库里没有调用方) |

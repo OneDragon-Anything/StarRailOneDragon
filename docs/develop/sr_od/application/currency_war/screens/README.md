@@ -60,10 +60,9 @@
 | BuyCard(买牌) | `CwActionBuyCardParam` | `operations/cw_op/cw_buy_card_action.py::CwActionBuyCardOp` | 非终结 |
 | RefreshShop(刷新) | `CwActionRefreshShopParam` | `cw_refresh_shop_action.py::CwActionRefreshShopOp` | **访问终结**(§6) |
 | CloseShop(关商店) | `CwActionCloseShopParam` | `cw_close_shop_action.py::CwActionCloseShopOp`(执行位 = 真机械点击「收起」+ 幂等已关出口 + 清场上报) | **访问终结**(§6) |
-| SellBench(卖备战) | `CwActionSellBenchParam` | `cw_prep_sell_bench_action.py::CwActionSellBenchOp`(动作类型清单摊平后商店/备战共用单一注册行;原商店域文件 `cw_sell_bench_action.py` 已停用删除) | 非终结 |
+| SellBench(卖备战) | `CwActionSellBenchParam` | `cw_prep_sell_bench_action.py::CwActionSellBenchOp`(商店/备战共用单一注册行) | 非终结 |
 | LevelUp(买经验) | `CwActionLevelUpParam`(单类型) | 注册行 = `cw_prep_level_up_action.py::CwActionLevelUpOp`(备战域) | 非终结 |
-| SellDeployed(卖上阵) | `CwActionSellDeployedParam` | `cw_sell_deployed_action.py::CwActionSellDeployedOp`(换人判定单一源 = `kernel/cw_deploy_logic.py::swap_sell_exclusion_reason`,转型域经 `swap_bond_gate_domain` 判别子分派双门资格面) | 非终结 |
-| SwapDeploy(上阵↔备战对调) | `CwActionSwapDeployParam` | 未接入调用(动作类型清单+上报函数/sim 消费在用;动作类型清单完备性保留) | 非终结 |
+| SellDeployed(卖上阵) | `CwActionSellDeployedParam` | `cw_sell_deployed_action.py::CwActionSellDeployedOp`(部署期换人卖出 = `strategies/impl/mandate_v1/deploy_diff.py` 换人序的换星直卖步:场上低星且 bench 有该名高星副本时直卖) | 非终结 |
 | MoveUnit(统一拖动) | `CwActionMoveUnitParam` | `cw_move_unit_action.py::CwActionMoveUnitOp`(前排/后排/备战栏三域槽位互拖,部署/换位/撤回备战席同动作,动作发出点逐帧现算) | 非终结 |
 | 领取类(开箱) | `CwActionOpenBoxParam` | `cw_open_box_action.py::CwActionOpenBoxOp` | **访问终结**(§6) |
 | 领取类 | `CwActionCollectOreParam`/`CwActionOpenTomeParam` | 同名 `_action.py` op(`cw_open_tome_action.py` 等) | 非终结 |
@@ -73,9 +72,9 @@
 
 **机械操作**(不是动作类型,不进注册表,不记账、不写回执;给 agent 经 MCP 直接调用,一条龙自己的流程一般不调它们):`operations/tools/cw_click_screen_area.py::CwClickScreenArea`(按画面名加区域名静态点画面档区域的中心,用在「点一下把流程往前推」的步骤上)、`operations/cw_entry/cw_capsule_drag_click.py::CwCapsuleDragClick`(胶囊按钮的微距拖拽点击,前两个参数和前一件相同)、`operations/cw_screen/cw_use_chimera_item_on_banner.py::CwUseChimeraItemOnBanner`、`operations/cw_screen/cw_feed_phainon.py::CwFeedPhainon`、`operations/cw_screen/cw_unlock_train_shop.py::CwUnlockTrainShop`(点开拓商店面板中央展示卡解锁回四槽形态:入口先认面板形态,不是展示卡形态不点;点完复查到徽记或四槽形态才成功;一条龙主循环遇展示卡形态自动派它,见 prep_panel_close.md §1)。推进类步骤做成哪一种,见开发 skill 的 references/flow/action-op.md §6 末。
 
-组合壳(RunDeploy/RunEquip/RunTools)已随动作类型清单统一而停用:部署 = 动作发出点逐帧现算 MoveUnit 统一拖动动作,穿戴 = WearEquip 原子,工具 = 工具原子类经 `CwActionToolUseOp`;部署无画面 op 载体,路径速查 = [deploy.md](deploy.md)。
+部署 = 动作发出点逐帧现算 MoveUnit 统一拖动动作,穿戴 = WearEquip 原子,工具 = 工具原子类经 `CwActionToolUseOp`;部署无画面 op 载体,路径速查 = [deploy.md](deploy.md)。
 
-**动作坐标系**:槽位参数一律**画面物理槽位 1 基**——席位域动作(MoveUnit/SellBench/SellDeployed)= front 1-4 / back 1-N(随 `back_capacity_of` 动态 6-9)/ bench 1-9,对应状态容器子表 `slots[slot - 1]`(`BenchView.slots`/`DeployedView` 子表);开件动作(OpenBox/OpenTome/OpenBookcard)= 备战栏画面物理槽位 1 基(area 序),发出点按 bench kind 槽现算。`back_slot_count` = 后排画面物理总数(6-9,布局档键域),生成期快照、发出点 `back_capacity_of` 现读,不传时动作 op 取对局状态 back_layout 的观察值。WearEquip 与工具类另携 **1080p 格心直角坐标**显式传源点(WearEquip 的 `src_cx`/`src_cy` = owned 装备条目格心;工具类 `tool_cx`/`tool_cy` 源、equip 模式另带 `tgt_cx`/`tgt_cy` 目标),目标角色仍用 row/slot 1 基物理槽位。执行坐标边 = 动作 op 内取点函数 `prep_actions.py::domain_slot_point`(三域统一:1 基物理槽位 → 备战建档 area 裸中心,后排区域前缀由 back_slot_count 布局档解析)+ `prep_actions.py::row_area_centers`,拖拽 = `prep_actions.py::drag_char_guarded`(失焦守卫 + `drag_char` 中心拖);两个上阵视图互转的工具函数 = `kernel/cw_game_state.py::deployed_indexed_of_view`/`deployed_view_of_indexed`(消费 = `cw_effect_inventory.py`/`cw_exec_state.py`)。
+**动作坐标系**:槽位参数一律**画面物理槽位 1 基**——席位域动作(MoveUnit/SellBench/SellDeployed)= front 1-4 / back 1-N(随 `back_capacity_of` 动态 6-9)/ bench 1-9,对应状态容器子表 `slots[slot - 1]`(`BenchView.slots`/`DeployedView` 子表);开件动作(OpenBox/OpenTome/OpenBookcard)= 备战栏画面物理槽位 1 基(area 序),发出点按 bench kind 槽现算。`back_slot_count` = 后排画面物理总数(6-9,布局档键域),生成期快照、发出点 `back_capacity_of` 现读,不传时动作 op 取对局状态 back_layout 的观察值。WearEquip 与工具类另携 **1080p 格心直角坐标**显式传源点(WearEquip 的 `src_cx`/`src_cy` = owned 装备条目格心;工具类 `tool_cx`/`tool_cy` 源、equip 模式另带 `tgt_cx`/`tgt_cy` 目标),目标角色仍用 row/slot 1 基物理槽位。执行坐标边 = 动作 op 内取点函数 `prep_actions.py::domain_slot_point`(三域统一:1 基物理槽位 → 备战建档 area 裸中心,后排区域前缀由 back_slot_count 布局档解析)+ `prep_actions.py::row_area_centers`,拖拽 = `prep_actions.py::drag_char_guarded`(失焦守卫 + `drag_char` 中心拖);两个上阵视图互转的工具函数 = `kernel/cw_game_state.py::deployed_indexed_of_view`/`deployed_view_of_indexed`(消费 = 内核上报、发放链和执行边)。
 
 ## 5. 画面×动作矩阵(能力面)
 
@@ -107,7 +106,7 @@
 | 上阵(拖备战栏→前排/后排空槽) | 等级=可上阵数(`data/gameplay.md`);站位前台/后台激活角色赋能 | `MoveUnit`(部署 = 动作发出点逐帧现算统一拖动动作,备战决策环动作;路径速查 = [deploy.md](deploy.md)) | 备战期(22/24 号篇) | 非终结 |
 | 换排(上阵单位前排↔后排拖拽) | 同上 | `MoveUnit`(跨排拖拽,策略发;错排事实归备战环入口观察对账) | 备战期 | 同上 |
 | 卖备战(拖备战栏→区域-出售区) | 卖出退金(`research/economy.md` §3;单一源 `kernel/cw_economy.py::sell_refund`) | `CwActionSellBenchOp`(注册行;拖拽在 op 内) | 备战期:腾位(M4)/凑利息/筹资/换线塌缩(22 号篇) | 非终结 |
-| 卖上阵(拖上阵位→出售区) | 同上 | `CwActionSellDeployedOp`(换人判定单一源 = `swap_sell_exclusion_reason`,转型域 = `swap_bond_gate_domain` 判别子分派的双门资格面) | 备战期/部署期换人(24 号篇) | 非终结 |
+| 卖上阵(拖上阵位→出售区) | 同上 | `CwActionSellDeployedOp`(部署期换人卖出 = `deploy_diff.py` 换人序的换星直卖步,场上低星且 bench 有该名高星副本时直卖) | 备战期/部署期换人(24 号篇) | 非终结 |
 | 买经验(点「备战标识-购买经验」) | 4 金/击=+4 经验,升级=过门槛表(`research/xp-rules.md` §2;表值 = `kernel/cw_economy.py::XP_TO_NEXT_LEVEL`) | `CwActionLevelUpOp` 备战连点 | 备战期(22 号篇;商店期收缩后的唯一买经验期) | 非终结 |
 | 开商店(点「按钮-商店」) | 商店每节点自动刷新 1 次(`data/gameplay.md`) | `OpenShop`;编排 = `cw_screen_prep.py` 商店访问段(文档 = [shop.md](shop.md)) | 备战期(进商店访问的唯一入口动作) | **备战环终结**:执行 = 商店访问编排(`CwActionOpenShopOp` 开店 → 商店画面 op 两 node 访问 → 收店),完成后返回主循环重识别 |
 | 出战(点「按钮-出战」) | 未在行动值内取胜扣血(`data/gameplay.md`) | `CwActionStartBattleOp`(单击原子);发出意图 = mandate_v1 决策链最先检查的发出点(判据 = `kernel/cw_launch_admission.py::readiness_launch_decision`);执行 = 统一执行器 `prep_actions.py::launch_battle_unified` | 备战期出口(唯一完成态) | **备战访问终结**:返回主循环战斗分支 |
@@ -168,7 +167,6 @@
 
 - **先例(2026-09-14 收缩先例已废止)**:卖备战/买经验是商店开画面**可用且在产**的动作(执行链已接入调用,§5.4)——店内可卖备战席(候选池仅备战席)与店内购买经验(整批连点)为现行策略面动作(置换账/筹资/会话内升级,策略归属 = [../skill strategy/23_shop_screen.md](../skill strategy/23_shop_screen.md));备战期接收面 = [../skill strategy/22_prep_screen.md](../skill strategy/22_prep_screen.md)(节点内关店/重开不刷新牌面、牌面持久,节点切换才自动刷新,`research/economy.md` §2.1)。
 - **商店锁**:游戏机制存在(整店级),建档已有按钮坐标,生产链路未建模——能力面登记为「存在但未接入调用」。
-- **SwapDeploy**:动作类型清单/状态容器逻辑态直写/sim 消费在用,生产执行器未接入调用——能力面按动作类型清单完备性保留。
 - **刷新不换牌面的场景**:节点内关店→重开不刷新(牌面持久);跨节点自动刷新全店(不继承)。判「是否刷新」以节点推进事件为识别标志(`research/economy.md` §2.1)。
 
 ## 8. 文档索引
