@@ -31,7 +31,7 @@ class DivUniChooseMask(SrOperation):
     点完确定后第一层说明弹窗可能 4 秒多才出来,有的面具开局会连弹 5 层;
     判定落点时会回看说明弹窗,晚出的层也能关掉。
     失败状态:点行后「确定」按钮一直不出现 / 核对选中连续多次没选中目标行 /
-    说明弹窗关不完 / 关完弹窗后两页落点都不出现。
+    说明弹窗关不完 / 弹窗反复弹、两页落点一直不出 / 关完弹窗后两页落点都不出现。
 
     :param mask_slot: 面具列表可见区第几行,1-3(从上往下数,随滚动内容变)。
     """
@@ -58,6 +58,9 @@ class DivUniChooseMask(SrOperation):
     POPUP_MISS_ROUNDS_TO_DONE: ClassVar[int] = 2
     #: 判定落点节点连等封顶(轮):两页加载通常 2 秒内
     MAX_LANDING_WAITS: ClassVar[int] = 10
+    #: 判定落点发现说明弹窗又弹、回「关说明弹窗」的总次数封顶(次):回环每走
+    #: 一遍会清零弹窗计数,总数在这里封顶;开局连弹最多见过 5 层
+    MAX_POPUP_AGAIN: ClassVar[int] = 10
 
     def __init__(self, ctx: SrContext, mask_slot: int):
         """
@@ -75,6 +78,7 @@ class DivUniChooseMask(SrOperation):
             max_clicks=DivUniChooseMask.MAX_POPUP_CLICKS,
             miss_rounds_to_done=DivUniChooseMask.POPUP_MISS_ROUNDS_TO_DONE)
         self._landing_waits: int = 0  # 判定落点节点的连等轮数
+        self._popup_again: int = 0  # 判定落点发现说明弹窗又弹、回弹窗循环的累计次数
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -171,6 +175,11 @@ class DivUniChooseMask(SrOperation):
         # 是就重进弹窗循环;重进前清计数,弹窗循环按新一轮从头算
         for screen_name in NOTICE_SCREENS:
             if self.round_by_find_area(screen, screen_name, AREA_CLOSE_TEXT).is_success:
+                self._popup_again += 1
+                if self._popup_again > DivUniChooseMask.MAX_POPUP_AGAIN:
+                    return self.round_fail(
+                        status=f'说明弹窗关了 {DivUniChooseMask.MAX_POPUP_AGAIN} 轮还在弹,'
+                               f'落点页一直没出')
                 self._landing_waits = 0
                 self._popup_state.reset()
                 return self.round_success(status=DivUniChooseMask.STATUS_POPUP_AGAIN, wait=1)
