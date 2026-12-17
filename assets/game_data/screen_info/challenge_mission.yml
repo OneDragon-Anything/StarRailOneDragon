@@ -283,3 +283,35 @@ area_list:
   - 800
   - 1880
   - 848
+- area_name: 标题行-关卡名
+  area_type: none
+  pc_rect:
+  - 1195
+  - 100
+  - 1680
+  - 170
+- area_name: 标题-位面饰品提取
+  area_type: text
+  pc_rect:
+  - 95
+  - 36
+  - 300
+  - 85
+  text: 位面饰品提取
+  lcs_percent: 0.5
+- area_name: 标题行-世界与难度
+  area_type: none
+  pc_rect:
+  - 600
+  - 110
+  - 1000
+  - 165
+- area_name: 提示-请先获得存档
+  area_type: text
+  pc_rect:
+  - 225
+  - 548
+  - 395
+  - 596
+  text: 请先获得存档
+  lcs_percent: 0.5
