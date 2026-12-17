@@ -109,3 +109,21 @@ area_list:
   - 325
   - 1230
   - 495
+- area_name: 标识-挑战进度
+  area_type: text
+  pc_rect:
+  - 860
+  - 355
+  - 1060
+  - 420
+  text: 挑战进度
+  lcs_percent: 0.9
+- area_name: 提示-点击空白加速
+  area_type: text
+  pc_rect:
+  - 870
+  - 874
+  - 1050
+  - 922
+  text: 点击空白加速
+  lcs_percent: 0.8

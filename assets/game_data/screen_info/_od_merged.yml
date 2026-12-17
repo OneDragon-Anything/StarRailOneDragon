@@ -7355,6 +7355,24 @@
     - 325
     - 1230
     - 495
+  - area_name: 标识-挑战进度
+    area_type: text
+    pc_rect:
+    - 860
+    - 355
+    - 1060
+    - 420
+    text: 挑战进度
+    lcs_percent: 0.9
+  - area_name: 提示-点击空白加速
+    area_type: text
+    pc_rect:
+    - 870
+    - 874
+    - 1050
+    - 922
+    text: 点击空白加速
+    lcs_percent: 0.8
 - screen_id: currency_war_settlement_detail
   screen_name: 货币战争-结算-对局详情
   pc_alt: true
@@ -7407,55 +7425,6 @@
     - 752
     text: 主角光环
     lcs_percent: 0.8
-- screen_id: currency_war_settlement_fail
-  screen_name: 货币战争-结算-失败
-  pc_alt: false
-  area_list:
-  - area_name: 标识-挑战进度
-    area_type: text
-    id_mark: true
-    pc_rect:
-    - 860
-    - 362
-    - 1060
-    - 410
-    text: 挑战进度
-    lcs_percent: 0.9
-  - area_name: 标识-挑战结束
-    area_type: text
-    id_mark: true
-    pc_rect:
-    - 820
-    - 186
-    - 1098
-    - 272
-    text: 挑战结束
-    lcs_percent: 0.9
-  - area_name: 标识-节点名
-    area_type: none
-    pc_rect:
-    - 860
-    - 258
-    - 1055
-    - 315
-  - area_name: 提示-点击空白加速
-    area_type: text
-    pc_rect:
-    - 870
-    - 874
-    - 1050
-    - 922
-    text: 点击空白加速
-    lcs_percent: 0.5
-  - area_name: 按钮-前往结算
-    area_type: text
-    pc_rect:
-    - 880
-    - 868
-    - 1040
-    - 920
-    text: 前往结算
-    lcs_percent: 0.5
 - screen_id: currency_war_settlement_report
   screen_name: 货币战争-结算-战报
   pc_alt: true
@@ -16216,55 +16185,6 @@
     - 575
     text: 替换后，原有光环将失效。
     lcs_percent: 0.5
-- screen_id: cw_final_win
-  screen_name: 货币战争-结算-通关
-  pc_alt: false
-  area_list:
-  - area_name: 标识-挑战成功
-    area_type: text
-    id_mark: true
-    pc_rect:
-    - 800
-    - 170
-    - 1115
-    - 285
-    text: 挑战成功
-    lcs_percent: 0.9
-  - area_name: 标识-挑战进度
-    area_type: text
-    id_mark: true
-    pc_rect:
-    - 880
-    - 355
-    - 1040
-    - 420
-    text: 挑战进度
-    lcs_percent: 0.5
-  - area_name: 文本-节点与连胜
-    area_type: text
-    pc_rect:
-    - 750
-    - 250
-    - 1170
-    - 320
-    text: 火热连胜
-    lcs_percent: 0.5
-  - area_name: 按钮-前往结算
-    area_type: text
-    pc_rect:
-    - 880
-    - 855
-    - 1040
-    - 930
-    text: 前往结算
-    lcs_percent: 0.5
-  - area_name: 区域-挑战进度数值
-    area_type: none
-    pc_rect:
-    - 890
-    - 680
-    - 1030
-    - 790
 - screen_id: cw_final_win_result
   screen_name: 货币战争-结算-通关-战果
   pc_alt: false
@@ -22916,3 +22836,55 @@
     - 95
     goto_list:
     - 差分宇宙-探索
+- screen_id: currency_war_settlement_final
+  screen_name: 货币战争-结算-终局
+  pc_alt: false
+  area_list:
+  - area_name: 标识-挑战进度
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 860
+    - 362
+    - 1060
+    - 410
+    text: 挑战进度
+    lcs_percent: 0.9
+  - area_name: 标识-挑战结束
+    area_type: text
+    pc_rect:
+    - 820
+    - 186
+    - 1098
+    - 272
+    text: 挑战结束
+    lcs_percent: 0.9
+  - area_name: 标识-节点名
+    area_type: none
+    pc_rect:
+    - 860
+    - 258
+    - 1055
+    - 315
+  - area_name: 提示-点击空白加速
+    area_type: text
+    pc_rect:
+    - 870
+    - 874
+    - 1050
+    - 922
+    text: 点击空白加速
+    lcs_percent: 0.5
+  - area_name: 按钮-前往结算
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 880
+    - 868
+    - 1040
+    - 920
+    text: 前往结算
+    lcs_percent: 0.7
+    goto_list:
+    - 货币战争-结算-通关-战果
+    - 货币战争-挑战失败
