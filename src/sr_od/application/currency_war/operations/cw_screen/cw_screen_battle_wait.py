@@ -473,7 +473,7 @@ class CwScreenBattleWait(CwOperation):
             log.warning('[cw-bwait] 结算观测失败(不阻塞): %s', e)
 
     def _record_loss_page(self, screen, pre_fp: tuple | None = None) -> None:
-        """失败结算页 → telemetry-only 补一行 outcome + 同屏指纹防重。"""
+        """局终页 → telemetry-only 补一行 outcome + 同屏指纹防重。"""
         try:
             if pre_fp is not None:
                 _fp = pre_fp
@@ -570,7 +570,7 @@ class CwScreenBattleWait(CwOperation):
         return self._dispatch_frame(screen)
 
     def _dispatch_frame(self, screen) -> OperationRoundResult:
-        """分支链(挑战成功结算/失败结算页/点空白加速/前往结算链/过场屏/战斗宽限/未知帧)的序位即语义,分支序禁重排;出口判定(终局识别标志/白名单)归 wait() 原位先行。"""
+        """分支链(挑战成功结算/局终页/点空白加速/前往结算链/过场屏/战斗宽限/未知帧)的序位即语义,分支序禁重排;出口判定(终局识别标志/白名单)归 wait() 原位先行。"""
         # ②段:挑战成功结算。一次停留里第一次进入才读结算数据(按钮出现后数据约 1.5s 才渲染完,先等 1.5s 再重截),之后每次进入只委托结算确认 op 点一下。
         # 读段不能重复执行:结算观察记录纯追加、残留屏首见标志只在首调为真、重读会用第二次读数覆盖真值。
         _settle_hit = self.round_by_find_area(
