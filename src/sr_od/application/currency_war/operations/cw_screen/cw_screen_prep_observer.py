@@ -95,6 +95,7 @@ def observe_prep_screen(
     gold_reread: Callable[[], MatLike] | None = None,
     confirm_frame: Callable[[], MatLike | None] | None = None,
     is_screen: Callable[[MatLike, str], bool] | None = None,
+    entry_screen_name: str | None = None,
 ) -> tuple[PrepObservation, list]:
     """从一张备战画面截图读出全部读数,并写进状态容器;画面 op 与画面观察器调的都是这一个函数,识别的底层只有它。
     调用方必须给鼠标已停好的那一帧:本函数不停光标、不截图、不点击。session 为空或传的是历史图 = 没有对局上下文,读数照出但一步都不写(旧图读数写进去会盖掉这一局真值)。
@@ -104,6 +105,9 @@ def observe_prep_screen(
     :param gold_reread: 金币读到 0 时的重新截图函数,None = 不重读。
     :param confirm_frame: 白厄「可转化」标记没看到时的重新截图函数(隔 0.3 秒调一次,最多 3 次),None = 不复看、按单帧判。
         画面 op 传自己的截图口;画面观察器只对实时帧交 ``capture_now``,历史图不交(读屏只分析传进来的这一帧)。
+    :param entry_screen_name: 调用方入口画面判定命中的画面名(画面观察器传自己的 ``screen_name``),None = 没有入口判定,
+        商店开没开只看轻段重判;命中「货币战争-备战-开商店」时轻段重判翻转以入口为准(入口是全图 OCR、轻段是裁剪
+        识别,同一帧可能只翻转一边,翻转帧会按普通备战帧全读上阵两排,把面板挡住的格子判成未知格写进状态)。
     """
     obs = PrepObservation()
     if is_screen is None:
@@ -114,6 +118,10 @@ def observe_prep_screen(
     # 轻段 → 认一遍:两段读法都在 obs 层(cw_observe_full);这里只编排、只写状态。
     light = cw_observe_full.read_prep_frame_light(
         ctx, screen, marks=not heavy, is_screen=is_screen)
+    if entry_screen_name == SHOP_SCREEN_NAME and not light.shop_open:
+        # 入口精准命中开商店为准:轻段重判是另一条 OCR 路径(裁剪识别),同一帧可能翻转成 False,
+        # 那样会按普通备战帧全读上阵两排,把面板挡住的格子判成未知格写进状态。
+        light = replace(light, shop_open=True)
     if heavy:
         obs.reading = cw_observe_full.read_prep_frame(
             ctx, screen, session=session, find_area=find_area, light=light,
@@ -667,6 +675,7 @@ class BattlePrepObserverBase(CwScreenObserverBase[PrepObservation]):
         """
         obs, _ = observe_prep_screen(
             ctx, image, heavy=True, session=session,
+            entry_screen_name=self.screen_name,
             find_area=lambda screen, screen_name, area_name:
                 find_area(ctx, screen, screen_name, area_name),
             is_screen=lambda screen, screen_name:
@@ -683,7 +692,8 @@ class BattlePrepObserverBase(CwScreenObserverBase[PrepObservation]):
             self, obs: PrepObservation) -> dict[str, list[int] | None] | None:
         """备战家族画面的未知格子号,给回执用(规则出处 flow/guards.md「认不出的格子如实上报」)。
         三个键恒在。这一帧写进了对局状态的域给格子号列表(没有未知格是空列表),没写的域给 None:
-        被门挡住、读成全空、合成特效窗内(连续命中到了上限的帧不算)、头像模板没加载、没有对局上下文、传的是历史图;后排另加后排格数没认出来。
+        商店开着(只有上阵两排,被面板挡住没读)、被门挡住、读成全空、合成特效窗内(连续命中到了上限的帧不算)、
+        头像模板没加载、没有对局上下文、传的是历史图;后排另加后排格数没认出来。
         哪几格认不出、哪一排这一帧没写进状态,没有对局上下文、合成特效窗内时看读数里的 kind。
         [索引定义] 槽号 = 域内 1 基物理槽号(备战席 1..9、前排 1..4、后排 1..当帧格数);取值时机 = 本帧写入口(观察载体的
         slots_written)和本帧读数。"""

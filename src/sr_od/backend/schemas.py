@@ -38,6 +38,7 @@ class StateSync:
             照 bot 的规矩保旧值不写,整帧照写。
         unknown_slots: 这一帧写进状态的有东西但认不出的格子,以及哪几排这一帧没写。格子号从 1 数:
             备战席 1 到 9、前排 1 到 4、后排 1 到当帧格数;没有格子可判的画面为 ``None``。
+            商店展开的画面(货币战争-备战-开商店)front、back 恒为 ``None``:那一帧这两排被面板挡住没读。
     """
 
     written: bool
@@ -121,7 +122,8 @@ class StateSyncOut(BaseModel):
     unknown_slots: dict[str, list[int] | None] | None = Field(
         default=None,
         description='这一帧有东西但认不出的格子,以及哪几排这一帧没记进对局状态;格子号从 1 数,'
-                    '备战席 1 到 9、前排 1 到 4、后排 1 到这一帧的格数;没有格子可判的画面为 null')
+                    '备战席 1 到 9、前排 1 到 4、后排 1 到这一帧的格数;没有格子可判的画面为 null;'
+                    '商店展开的画面(货币战争-备战-开商店)front、back 恒为 null(那一帧没读这两排)')
 
 
 class AnalyzeScreenOut(BaseModel):
