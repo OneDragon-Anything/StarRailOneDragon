@@ -131,7 +131,7 @@ oversample:
 | 脚本 | 做什么 | 什么时候跑 |
 |---|---|---|
 | `sr_object_det_01_import.py` | 把截图收进 `SR-ObjectDet-Dataset/raw/<类名>/`。清单是一张文本文件，一行一张：截图路径、制表符、类名。类名不在登记表里就拒绝 | 有新截图 |
-| `sr_object_det_02_sync_labels.py` | 按登记表重写 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt`，再把 json 转成 `SR-ObjectDet-Dataset/yolo/` 里的 txt。最后报出放在类的文件夹里、标注里却没有这个类的图 | 登记表改过、标注改过之后 |
+| `sr_object_det_02_sync_labels.py` | 按登记表重写 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt`，再把 json 转成 `SR-ObjectDet-Dataset/yolo/` 里的 txt。最后报出放在类的文件夹里、标注里却没有这个类的图，和散落在图片文件夹里的标注文件 | 登记表改过、标注改过之后 |
 | `sr_object_det_03_build.py` | 切子集。读 `OneDragon-YOLO/labels/sr/<模型名>.yaml`，挑图、拼图、排模型自己的号码。有要认的类一个框都没有时，会单独提醒 | 训练之前 |
 | `sr_object_det_04_train.py` | 训练并导出 | 训练 |
 | `sr_object_det_05_eval.py` | 用自动化项目自己的加载器，在一批截图上跑导出的模型 | 训练之后 |
