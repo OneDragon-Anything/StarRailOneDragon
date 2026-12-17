@@ -2,7 +2,7 @@
 ``observe_settlement_screen`` 是 MCP 画面观察器调用的底层入口(认一遍、读右上角金币、上报);
 bot 侧(战斗等待状态机)复用「认一遍 + 上报」两个零件但自己连接——中间夹着 bot 专属步骤
 (拼遥测行、并第一页进度、带稳定门读金币)。读画面代码住 ``obs/cw_settlement_obs``。
-三类结算画面(「货币战争-结算」「货币战争-结算-失败」「货币战争-挑战失败」)登记同一读法,
+三类结算画面(「货币战争-结算」「货币战争-结算-终局」「货币战争-挑战失败」)登记同一读法,
 推进结算页是动作,不在底层函数里。
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 from sr_od.application.currency_war.obs.cw_settlement_obs import (
     CHALLENGE_FAILED_SCREEN,
     SETTLE_VERDICT_FAILED,
-    SETTLEMENT_FAIL_SCREEN,
+    SETTLEMENT_FINAL_SCREEN,
     SETTLEMENT_SCREEN,
     SettlementFrameReading,
     read_settle_gold,
@@ -168,10 +168,30 @@ class SettlementObserver(CwScreenObserverBase[SettlementObservation]):
         return settlement_extras_of(obs)
 
 
-class SettlementFailObserver(SettlementObserver):
-    """败局页(``货币战争-结算-失败``)的观察器:读法、上报和上一页是同一套。"""
+#: 局终页给 agent 看的字段说明(键集 = ``SettlementFinalObserver.extras_of`` 返回的键集)。
+#: 这一页不分输赢,读数也不带输赢;生命值、等级、经验不在本页识别范围。
+SETTLEMENT_FINAL_EXTRAS_DOC: dict[str, str] = {
+    'verdict': '"win" = 挑战成功(首领杀光的通关首屏)/ "ended" = 挑战结束(首领没杀光的通关首屏,或战败的败局页;'
+               '不说明这一局是通关还是战败)/ null = 标题没读到。',
+    'streak': '标题下面那一行的连胜数 int(「火热连胜×N」的 N,可以是 0);这一页没有这一行时是 null(败局页没有这一行)。',
+    'progress_delta': '「挑战进度」那一带带正负号的数 int(战败的败局页上是负数,例:-22);没有是 null(通关首屏没有)。',
+    'plane': '标题下面「X-Y」里的位面 int;没读到是 null。',
+    'round': '标题下面「X-Y」里的轮次 int;没读到是 null。',
+    'gold': '右上角金币数 int;读不到是 null。',
+}
 
-    screen_name: str = SETTLEMENT_FAIL_SCREEN
+
+class SettlementFinalObserver(SettlementObserver):
+    """局终页(``货币战争-结算-终局``,通关首屏和败局页是同一个画面)的观察器:
+    读法、上报和普通结算页是同一套,给 agent 的读数只留本页识别范围内的六个键。"""
+
+    screen_name: str = SETTLEMENT_FINAL_SCREEN
+    extras_doc: dict[str, str] = SETTLEMENT_FINAL_EXTRAS_DOC
+
+    def extras_of(self, obs: SettlementObservation) -> dict:
+        """父类拼出十个键,只留本页识别范围内的六个。"""
+        full = settlement_extras_of(obs)
+        return {key: full[key] for key in SETTLEMENT_FINAL_EXTRAS_DOC}
 
 
 class ChallengeFailedObserver(SettlementObserver):

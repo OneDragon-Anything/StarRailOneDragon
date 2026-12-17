@@ -612,12 +612,12 @@ class CwScreenBattleWait(CwOperation):
                         _res.status)
             return self.round_fail('结算确认失败,bail 交主循环兜底')
 
-        # ①段:失败结算页(1f:模板组合门 + 进度符号标志 + 面板延迟门
+        # ①段:局终页(1f:模板组合门 + 进度符号标志 + 面板延迟门
         # + 页1 三项暂存 + 败局补录 + 翻页/点空白)
         _1f_tpl_hit = (
-            self.round_by_find_area(screen, '货币战争-结算-失败', '标识-挑战进度',
+            self.round_by_find_area(screen, '货币战争-结算-终局', '标识-挑战进度',
                                     crop_first=False).is_success
-            and self.round_by_find_area(screen, '货币战争-结算-失败', '标识-挑战结束',
+            and self.round_by_find_area(screen, '货币战争-结算-终局', '标识-挑战结束',
                                         crop_first=False).is_success
             and not self.round_by_find_area(
                 screen, '货币战争-结算', '按钮-继续挑战', crop_first=False).is_success)

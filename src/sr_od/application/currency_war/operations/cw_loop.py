@@ -1245,7 +1245,7 @@ class CwLoop(CwOperation):
         return (
             self.round_by_find_area(screen, '货币战争-结算', '按钮-继续挑战',
                                     crop_first=False).is_success
-            or self.round_by_find_area(screen, '货币战争-结算-失败', '标识-挑战结束',
+            or self.round_by_find_area(screen, '货币战争-结算-终局', '标识-挑战结束',
                                        crop_first=False).is_success
             or self.round_by_find_area(screen, '货币战争-结算', '标识-数据统计',
                                        crop_first=False).is_success

@@ -1,6 +1,6 @@
 """货币战争 结算画面的读法:战后生命值、胜负、连胜连败、挑战进度、等级经验、伤害。
 
-结算画面三个:「货币战争-结算」「货币战争-结算-失败」「货币战争-挑战失败」,读法是同一套。
+结算画面三个:「货币战争-结算」「货币战争-结算-终局」「货币战争-挑战失败」,读法是同一套。
 入口是 :func:`read_settlement_frame`(认一遍):整图文字识别一次,下面的 ``parse_*`` 纯函数都从这一次识别的结果里解析;
 等级与经验另有六边形定点读(:func:`read_settle_level_xp`)优先,整图解析作兜底。
 位面和阵容标签由调用方传入(结算画面上没有阵容);节点类型和位面轮次优先取画面头部的词;共享常量(HP_MIN/HP_MAX)在 ``cw_obs_core``。
@@ -48,9 +48,9 @@ if TYPE_CHECKING:
     )
     from sr_od.application.currency_war.kernel.cw_performance import RoundOutcome
 
-#: 结算三个画面名(currency_war_settlement.yml / currency_war_settlement_fail.yml 等的 screen_name)。
+#: 结算三个画面名(currency_war_settlement.yml / currency_war_settlement_final.yml 等的 screen_name)。
 SETTLEMENT_SCREEN: str = '货币战争-结算'
-SETTLEMENT_FAIL_SCREEN: str = '货币战争-结算-失败'
+SETTLEMENT_FINAL_SCREEN: str = '货币战争-结算-终局'
 CHALLENGE_FAILED_SCREEN: str = '货币战争-挑战失败'
 
 
@@ -492,14 +492,14 @@ def parse_settlement_progress(ocr_texts: list[str]) -> int | None:
 
 
 #: 结算屏胜负标识三态(``parse_settlement_verdict`` 返回值;analyze_screen extras ``verdict`` 键同值)。
-#: 三词为结算屏标题区互斥形态:胜利 / 本轮战败或平局式结束(对局未终,仍有「继续挑战」)/ 团灭终局。
+#: 「挑战结束」三种画面都有:普通结算页(对局未终,仍有「继续挑战」)、终局页(没杀光的通关首屏或败局页,不说明输赢);团灭终局只在「挑战失败」页。
 SETTLE_VERDICT_WIN: str = 'win'
 SETTLE_VERDICT_ENDED: str = 'ended'
 SETTLE_VERDICT_FAILED: str = 'failed'
 
 
 def parse_settlement_verdict(ocr_texts: list[str]) -> str | None:
-    """结算屏标题词 → 胜负标识三态(纯函数):「挑战成功」→ win;「挑战失败」→ failed(团灭);「挑战结束」→ ended(本轮战败/平局式结束,对局未终);三者皆无 → None(不冒认)。
+    """结算屏标题词 → 胜负标识三态(纯函数):「挑战成功」→ win;「挑战失败」→ failed(团灭);「挑战结束」→ ended(普通结算页的对局未终;终局页是没杀光的通关首屏或败局页,不单独说明输赢);三者皆无 → None(不冒认)。
     标题词判定只用子串包含、不走相似匹配:三个词共享 2 字前缀「挑战」,相似匹配在默认阈值下会放行兄弟词。
     判序 win → failed → ended;三词屏上互斥,序不影响结果。
     """
