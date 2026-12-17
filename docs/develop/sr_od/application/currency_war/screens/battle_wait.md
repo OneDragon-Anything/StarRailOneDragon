@@ -5,7 +5,7 @@
 
 ## 1. 分发判定
 
-- 外循环战斗窗分支,**双入口**(`cw_loop.py::CwLoop.loop` 战斗窗分支):①出战驻留标志 `_battle_wait_active`(备战分支出战成功置位);②帧判定 `_frame_in_battle_window`(中断恢复的对局/残留结算屏;判定集 = 继续挑战按钮/败局页模板/数据统计/点击空白加速/总伤害/前往结算·返回货币战争——简报「下一步」刻意不列,与终局链共享词形宁缺勿造)。分发时注入宽限计时起点 `self._settle.battle_ts = self._battle_ts`。
+- 外循环战斗窗分支,**双入口**(`cw_loop.py::CwLoop.loop` 战斗窗分支):①出战驻留标志 `_battle_wait_active`(备战分支出战成功置位);②帧判定 `_frame_in_battle_window`(中断恢复的对局/残留结算屏;判定集 = 继续挑战按钮/局终页标题/数据统计/点击空白加速/总伤害/前往结算·返回货币战争——简报「下一步」刻意不列,与终局链共享词形宁缺勿造)。分发时注入宽限计时起点 `self._settle.battle_ts = self._battle_ts`。
 - 位置:阶段二默认分支之后、大厅收尾分支之前(分发结构 = [skills/sr-od-dev-currency-war/references/flow/loop.md](skills/sr-od-dev-currency-war/references/flow/loop.md) §2「战斗窗」行)。外循环只回答「在不在战斗窗口」,单元内部分类(等待/结算页/败局链/过场屏)归本 op 分支链,不进外循环。
 - 完成白名单的备战系一项与外循环备战认领同一个函数、画面清单更宽:`_hit_completion_anchor` 经 `CwOperation.current_prep_screen` 判「已回到备战」,清单 = 备战家族四画面 + 压在备战上的奇遇介绍浮层 + 压在备战上的三个商店面板(`PREP_ARRIVAL_EXTRA_SCREENS`;战后回到备战时商店自动展开、进新节点时黑市商店自动弹出——面板和浮层的处置归主循环);外循环阶段二只认备战家族 + 奇遇介绍浮层(面板要先收回才派备战 op)。两者都不按「购买经验」那块文字判(满级时显示「满级」)。白名单另含补给 / 遭遇节点 / 投资策略 / BOSS简报的识别标志 + boss 简报片段判别与位面过渡 OCR(共享文案「点击空白处继续」不作跨画面判据,排他单一源 = [boss_briefing.md](boss_briefing.md) §1);位面简报不在切换链上,不列。
 
@@ -24,7 +24,7 @@
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
 | 无注册表动作 op——继续挑战推进分支(挑战成功结算段) | 宿主每轮认出结算帧后**委托 `CwOpSettleConfirm`**(一次运行只点一下画面档「按钮-继续挑战」中心,不截图不找钮)。agent 手动局先认出结算画面后直接调同一个 op。一次停留的第一次进入先做结算链(采集钩子 `settle_frame_collect` → 读点前等 1.5s + 重截 → `_record_round_outcome` → 新帧指纹计数),之后每次进入只委托;宿主的停留计数 `SettlementState.settle_stay_rounds` 满 `CwOpSettleConfirm.SETTLE_STAY_LONG_PRESS` 次以后以 `long_press=True` 委托(在同一个点按住 0.5 秒兜底)。op 里:点击 → 遭遇奖励兑现回调(`kernel/cw_encounter_selection.py::claim_encounter_reward`)→ `report_node_advance(trigger='settle_confirm')` 点击即上报;宿主对 op 失败 `round_fail` 退出 | 节点推进上报 settle_confirm([skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4;宿主侧无动作上报) | 否(非终结):op `round_success` 返回宿主 `round_wait` 驻留,出口判定 = 宿主 ③段白名单 |
-| 无注册表动作 op——败局链按钮族推进分支(失败结算页/前往结算链) | 画面 op 内置动作(OCR 按钮族「前往结算/下一页/下一步/返回货币战争」命中即点;全 miss 点空白 `BLANK`) | 无自上报(败局补录 `_record_loss_page` = telemetry-only 观察写端) | 否(非终结):发出后 `round_wait` 逐页推进 |
+| 无注册表动作 op——终局链按钮族推进分支(局终页/前往结算链) | 画面 op 内置动作(OCR 按钮族「前往结算/下一页/下一步/返回货币战争」命中即点;全 miss 点空白 `BLANK`) | 无自上报(败局补录 `_record_loss_page` = telemetry-only 观察写端) | 否(非终结):发出后 `round_wait` 逐页推进 |
 | 无注册表动作 op——点空白加速分支(结算页1 动画帧) | 画面 op 内置动作(OCR「点击空白加速」命中点空白) | 无自上报(progress/三项暂存 = 观察写端) | 否(非终结):发出后 `round_wait` |
 | 无注册表动作 op——过场屏推进分支 | 画面 op 内置动作(OCR「总伤害」∨「货币战争-结算.标识-数据统计」命中点空白) | 无自上报 | 否(非终结):发出后 `round_wait` |
 | 无注册表动作 op——自动战斗自愈分支 | 画面 op 内置动作(「货币战争-战斗.标识-我方行动待操作」∧「标识-回复技能」两个 id_mark 连续命中 → 点「货币战争-战斗.按钮-自动战斗开关」) | 无自上报 | 否(非终结):开关动作后 `round_wait(wait=2)` 覆盖切换生效窗 |
@@ -35,7 +35,7 @@
 | 分支 | 判定识别标志 | 动作与等待语义 |
 |---|---|---|
 | 挑战成功结算 | 「货币战争-结算.按钮-继续挑战」 | 一次停留的第一次进入:采集钩子 → 读点前等 1.5s + 重截(结算数据后于按钮渲染,用户口述)→ `_record_round_outcome` → 新帧指纹计数(`last_settle_fp` 同屏指纹,点击不生效不虚增 `rounds_done`);每次进入:停留计数加 1 → 委托 `CwOpSettleConfirm`(点击〔停留满了改长按〕/兑现回调/settle_confirm 推进上报随 op);op 失败 → bail 交外循环兜底链 |
-| 失败结算页 | 「货币战争-结算-失败.标识-挑战进度」∧「标识-挑战结束」∧ 无继续挑战 | 进度符号(`settle_page1_progress_sign`):neg → 置败局标志;面板延迟门(`SETTLE_PANEL_WAIT_S`:伤害说明面板 visible 或超时才放行推进,超时兜底覆盖胜轮面板整块不现);页1 三项暂存(`settle_page1_progress`/`settle_page1_settle`,消费时同窗校验 `settle_p1_battle_ts == battle_ts`);`_record_loss_page`(telemetry-only 补录,同屏指纹防重)→ 按钮族 OCR(`前往结算/下一页/下一步/返回货币战争`)命中即点,全 miss 点空白 `BLANK` |
+| 局终页 | 「货币战争-结算-终局.标识-挑战进度」∧「标识-挑战结束」∧ 无继续挑战 | 进度符号(`settle_page1_progress_sign`):neg → 置败局标志;面板延迟门(`SETTLE_PANEL_WAIT_S`:伤害说明面板 visible 或超时才放行推进,超时兜底覆盖胜轮面板整块不现);页1 三项暂存(`settle_page1_progress`/`settle_page1_settle`,消费时同窗校验 `settle_p1_battle_ts == battle_ts`);`_record_loss_page`(telemetry-only 补录,同屏指纹防重)→ 按钮族 OCR(`前往结算/下一页/下一步/返回货币战争`)命中即点,全 miss 点空白 `BLANK` |
 | 点空白加速 | OCR「点击空白加速」 | progress/三项暂存 + 面板延迟门 → 点空白加速(结算页1 动画帧) |
 | 前往结算链 | OCR 按钮族(同上四按钮) | 「前往结算」帧补 outcome 行(指纹防重);「下一步」∧ OCR「挑战失败」→ hp=0 补录 + 置败局标志;命中即点 |
 | 战斗/过场屏 | OCR「总伤害」∨「货币战争-结算.标识-数据统计」 | 点空白推进 |
@@ -83,7 +83,7 @@
 
 - journal op 名 = 「战斗等待」(dispatch 包装统一落 `[cw-op]` 行)+ 委托 op「货币战争-结算确认」(日志前缀 `[cw-settle-confirm]`);节点推进上报 = settle_confirm journal 行(actor 归因 = `kernel/cw_game_state.py::_NODE_ADVANCE_ACTORS` → CwOpSettleConfirm;判定语义 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4 / kernel `report_node_advance` 注释);缺陷分键 = `phase_round`/`perception_conflict`(reader_source=`settlement_vs_prep_round`);结算观测日志前缀 `[cw-bwait]`,bail 保留证据 `[cw!]` 行;结算屏时序帧采集 = `operations/settle_collect_hooks.py::settle_frame_collect`(临时采集件,文件自声明清单完成后整段可删)。
 - 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/operations/cw_screen/test_cw_screen_battle_wait.py`(结算观测回路:画面只读一遍、状态容器经上报函数写入、胜负和进度取并过页 1 暂存的遥测行)、`application/currency_war/operations/cw_screen/test_cw_screen_settlement_observer.py`(底层函数与观察器:读一次、写进状态容器的值、三态真帧、历史图和没有对局上下文不写)、`application/currency_war/obs/test_cw_settlement_obs.py`(认一遍在归档帧上的读数、胜负三态解析、金币稳定门)、`backend/test_screen_observer_scan.py`(三个结算画面登记的是观察器)。
-- game 侧知识:结算时序(用户口述:「继续挑战」按钮出现后约 1.5s 结算数据才渲染完);画面档 = `assets/game_data/screen_info/currency_war_battle.yml`/`currency_war_settlement.yml`/`currency_war_settlement_fail.yml`/`currency_war_lobby.yml`。
+- game 侧知识:结算时序(用户口述:「继续挑战」按钮出现后约 1.5s 结算数据才渲染完);画面档 = `assets/game_data/screen_info/currency_war_battle.yml`/`currency_war_settlement.yml`/`currency_war_settlement_final.yml`/`currency_war_lobby.yml`。
 
 ## 开放设计注
 

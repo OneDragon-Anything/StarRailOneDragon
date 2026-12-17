@@ -66,12 +66,12 @@ BackToNormalWorldPlus(sr_od/operations/back_to_normal_world_plus.py)
 | 序 | 判定 | 去向 |
 |---|---|---|
 | ① | 全集建档识别 → 屏名 | None 走⑥ |
-| ② | 屏名 ∈ `ROUTE_BY_SCREEN`(退出过程画面:中断挑战弹窗/结算/结算-失败/挑战失败/结算-对局详情/结算-战报) | 跳对应退出链节点 |
+| ② | 屏名 ∈ `ROUTE_BY_SCREEN`(退出过程画面:中断挑战弹窗/结算/结算-终局/结算-通关-战果/挑战失败/结算-对局详情/结算-战报) | 跳对应退出链节点 |
 | ③ | 屏名 ∈ `PREP_DIRECT_EXIT_SCREENS`(={备战, 备战-免战, 备战-茶歇预告, 备战-茶歇锁定})**且合成确认浮层不在场**(判定 = `cw_screen_state.is_exit_safe_prep_frame`);浮层在场的备战帧不满足 → 落⑤委托,由 `CwScreenPrep` 的优先分支先处置浮层,下一帧再交回 | 备战退局发起(点门形图标;两个出战钮形态变体与无出战钮的茶歇锁定态复用备战档纯定位区;入表判据 = 归档帧左上门形退出图标在场且与备战帧同位同一) |
 | ④ | 认「货币战争-大厅」白名单 | 大厅确认(op 成功终点) |
 | ④b | 认挂起对局入口两屏白名单(模式选择-进行中/结束结算确认;屏级显式点名,模块常量 `MODE_ONGOING_SCREEN`/`GIVEUP_CONFIRM_SCREEN`) | 处置路径:模式选择放弃挂起局 / 结束结算确认放弃(放弃不续跑,语义见 CwEntryExit docstring);下半段(挑战失败→详情→战报→大厅)复用既有节点零复制 |
 | ⑤ | 屏名非 None 且未命中②③④④b = **默认委托** | 委托对局循环(零特判;敌人信息浮层等清理型浮层由委托的 loop 经阶段一身份分发派对应画面 op——敌人信息浮层的独立 op = `CwScreenEnemyInfo`(1+N 无策略段),内联特判已清偿,义务登记见待跟进事项文件「敌人信息浮层建画面 op」条) |
-| ⑥ | 屏名 None(未建档/过渡帧) | 定时重试若干次 → 连续计数判定在战斗中 → 「战斗中点右上X」节点兜底关闭。节点每轮**先认画面**:只认路由有去处的画面(对局中画面名单 + 「货币战争-大厅」,常量 `BATTLE_X_OWN_SCREENS` 里的战斗/战斗暂停两个自家画面除外——认出也按认不出处理,不回头不计数);认出则不点、返回成功并回「画面路由」重新分发(状态 `ST_SCREEN_RECOGNIZED`),连续 `BATTLE_X_RECOGNIZED_REPEAT_LIMIT` 次认出同一画面则判失败(路由对该画面无力,失败优于空转);认不出才检查画面是否静止(连续同帧逐像素不变则提前判失败,常量 `BATTLE_X_DEAD_CLICK_LIMIT`)、再点右上角 X |
+| ⑥ | 屏名 None(未建档/过渡帧) | 认不出画面的那一轮先读一句提示(只读不点):「货币战争-结算.提示-点击空白加速」(`round_by_find_area`,`crop_first=True`)——读得到 = 结算开场动画没放完(三类结算页的演出中帧都读得到),只等不点、把已累计的「认不出」计数清零(提示在场等于知道自己在哪),1.5 秒后再认;读不到才计数:每 1.5 秒一轮,连续 `BATTLE_STREAK_ENTER` 次认不出 → 「战斗中点右上X」节点兜底关闭。节点每轮**先认画面**:只认路由有去处的画面(对局中画面名单 + 「货币战争-大厅」,常量 `BATTLE_X_OWN_SCREENS` 里的战斗/战斗暂停两个自家画面除外——认出也按认不出处理,不回头不计数);认出则不点、返回成功并回「画面路由」重新分发(状态 `ST_SCREEN_RECOGNIZED`),连续 `BATTLE_X_RECOGNIZED_REPEAT_LIMIT` 次认出同一画面则判失败(路由对该画面无力,失败优于空转);认不出才检查画面是否静止(连续同帧逐像素不变则提前判失败,常量 `BATTLE_X_DEAD_CLICK_LIMIT`)、再点右上角 X |
 
 - ④b 与④同构:两屏在 `LOBBY_STATE_SCREENS` 白名单内(入口链可达非对局屏),对 `get_in_match_screen_name` 不可见,须屏级显式点名(`get_match_screen_name` = 全 id_mark AND 双锚);不进 `ROUTE_BY_SCREEN`(该表只收对局中屏)。三个消费点同防线:route ④b / `CwEntryStart.advance_to_prep` 挂起分支 / `BackToNormalWorldPlus.check_screen` 挂起分支——后两者命中即委托 CwEntryExit,处置回大厅由 CwEntryStart 的重入旗标短路(点开始重开,不走残留逃逸弯路)。
 
