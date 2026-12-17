@@ -2,7 +2,7 @@
 
 ## 定位
 
-自动化挑战**位面饰品提取**：进入副本后在一个差分宇宙式的小地图关卡里找到精英怪并击败，获取位面饰品。执行链为 `ChallengeOrnamentExtraction`（`src/sr_od/application/div_uni/operations/ornamenet_extraction.py`），由开拓力 app 按计划条目构造并调度；构造参数 `quick_restore`（缺省真）由 app 传配置的「快捷补充开拓力」开关，决定进面板时把游戏的同名开关调成开还是关。
+自动化挑战**位面饰品提取**：进入副本后在一个差分宇宙式的小地图关卡里找到精英怪并击败，获取位面饰品。执行链为 `ChallengeOrnamentExtraction`（`src/sr_od/application/div_uni/operations/ornamenet_extraction.py`），由开拓力 app 按计划条目构造并调度；构造参数 `quick_restore`（缺省真）由 app 传配置的「快捷补充开拓力」开关，决定进面板时把游戏的同名开关调成开还是关。构造参数 `skip_transport`（缺省假）为真时「传送」节点不跑 `GuideTransport`，起点直接是位面饰品提取面板（左栏存档栏、右下「开始挑战」的画面）——体力计划的「饰品提取」下的「按养成目标」从培养目标页的位面饰品推荐行进面板，已经在面板上，走这条路。
 
 画面建档：`assets/game_data/screen_info/ornamenet_extraction.yml`（screen_name「饰品提取」，含 存档管理 / 预设编队 两个子态）。
 
@@ -26,7 +26,7 @@
 ## 节点链
 
 ```
-传送（is_start_node, GuideTransport 按指南传送）
+传送（is_start_node, GuideTransport 按指南传送；skip_transport 为真时直接成功跳过）
   → 调快捷补充开关（按构造参数 quick_restore 把游戏的「快捷补充开拓力」开关调成开或关；
       调不成这次派发按失败停；quick_restore 缺省真）
   → 选择存档（file_num>0 时走 存档管理 切换并确认）
