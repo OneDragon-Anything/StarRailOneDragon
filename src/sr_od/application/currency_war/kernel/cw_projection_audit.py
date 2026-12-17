@@ -1,4 +1,4 @@
-"""字段投影完备性审计注册面:把全部 GameState 状态容器字段按「游戏侧变更是否会造成 observe 失配」
+"""字段投影完备性审计注册面:把全部 GameState Field 域字段按「游戏侧变更是否会造成 observe 失配」
 分类申报。四态:write_end = 变更都有投影写端;absorb_rule = 有吸收规则承接无写端变更;
 observation_only = 有观察读端零逻辑写端;process_only = 无观察读端——后两态结构上不可失配。
 维护:新增字段必须在 PROJECTION_AUDIT 登记行(缺失 = 完备性测试红),行内容禁运行时改写。
@@ -28,7 +28,7 @@ class ProjectionAuditRow:
     basis: str
 
 
-#: 全字段审计表,键 = GameState 状态容器字段名(完备性测试:
+#: 全字段审计表,键 = GameState Field 域字段名(完备性测试:
 #: GameState 全部 Field 域 ⊆ 本表,本表键 ⊆ Field 域)。分组注释与表行同序。
 PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
     # —— 节点族(观察覆盖,派生规则写端)——
@@ -127,11 +127,21 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='识别口径真值(「X/Y」的 X 团队规模占用数,超限读数双帧一致'
               '采信门 read_paddle_pair_confirmed),零逻辑写端'),
-    # —— 主角光环(选中卡位 / 归属槽 / 光环名)——
+    # —— 主角光环(选中卡位 / 候选名单 / 主角槽 / 归属槽 / 光环名)——
     'aura_selected_slot': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='被选中的光环卡位读面(光束读区),观察上报唯一写端,零逻辑写端;'
               '画面附加域,离屏清场'),
+    'aura_select_opts': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='主角光环选择屏候选名单读数(走观察标准化门,注册表 svc.spot_lights):'
+              '观察上报函数唯一写端(经 logic 通道落地屏上读数,无规则推算写端);'
+              '与 aura_selected_slot 同一次观察同帧同源写'),
+    'aura_protagonist': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='中央主角槽显示角色名读数(观察每帧现读,确认前就可读;与确认点击后'
+              '动作上报写的 chosen_aura/aura_slot 是两个阶段):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
     'aura_slot': ProjectionAuditRow(
         status=AUDIT_WRITE_END,
         basis='写端 = 备战光标观察(obs/cw_aura_cursor,读前排四槽头顶带)+ 选主角光环'
@@ -385,6 +395,13 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='已穿装备位置读面(装备域姊妹面,黑板帧退役时立域;写端单一源 = CwScreenPrep 观察'
               '装配点),零逻辑写端'),
+    'owned_equip_xy': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='装备库存坐标伴随域(名 → 格心坐标列表,穿装/工具记账按坐标反查):'
+              '观察写端三处(备战装配点观察 CwScreenPrep / MCP 直调刷新 '
+              'CwEquipInventoryRefresh / sim 占位同步 _sync_owned_equip_xy_placeholders)'
+              ',全走 gs.observe 禁 write_logic(写逻辑态会把伴随域写成逻辑态,'
+              '破坏 observe-vs-logic 失配告警),零规则推算写端'),
     'spheres': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='晶矿视觉域(§3.2.8,点击目标非席位居民),零逻辑写端'
@@ -506,6 +523,22 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='奇兽花园横幅读面(obs/cw_chimera_banner_obs,单画面观察读数),'
               '零逻辑写端——招聘动作不在此记账'),
+    'chimera_opts': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='奇兽花园选择屏候选读数(整表覆盖,候选空读缺不写):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
+    'chimera_panel_kind': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='奇兽花园选择屏面板类型读数(recruit/item):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
+    'chimera_selected': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='奇兽花园选择屏已有选中卡读数:观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
+    'chimera_refresh_left': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='奇兽花园选择屏刷新剩余次数读数(None = 画面无刷新区):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
     # —— 画面附加域(payload 随画面重建)——
     'shop': ProjectionAuditRow(
         status=AUDIT_WRITE_END,
@@ -559,14 +592,53 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
         status=AUDIT_OBSERVATION_ONLY,
         basis='投资策略候选的分组(画面分组形态:组标题「选择一个」「两个都带走」):与名字域 '
               'invest_strategy_opts 同一次观察同帧同源写,零逻辑写端'),
+    'tea_break_opts': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='幕后茶歇选项名单读数:观察上报函数唯一写端(经 logic 通道落地屏上读数,'
+              '无规则推算写端);与伴随域 tea_break_opts_xy 同一次观察同帧同源写'),
     'tea_break_opts_xy': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='选项坐标伴随域(选择坐标观察上报):与名字域 tea_break_opts 同一次观察'
               '同帧同源写,零逻辑写端'),
+    'adventure_partner_name': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='茶歇对话伙伴角色名读数(对话页箭头在场时读):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
+    'adventure_card_opts': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='茶歇对话选项卡名单读数(箭头不在场时读):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端);与伴随域 '
+              'adventure_card_opts_xy 同一次观察同帧同源写'),
     'adventure_card_opts_xy': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='选项坐标伴随域(选择坐标观察上报):与名字域 adventure_card_opts '
               '同一次观察同帧同源写,零逻辑写端'),
+    # —— 共舞 / 机心模组弹窗(观察上报唯一写端)——
+    'dream_dance_opts': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='梦境交织共舞弹窗候选读数(候选空读缺不写):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
+    'dream_dance_selected_slots': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='共舞弹窗带「已选择」标记候选槽位集(选择事实不自己攒账,下一帧重读标记):'
+              '观察上报函数唯一写端(经 logic 通道落地屏上读数,无规则推算写端)'),
+    'dream_dance_ready': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='共舞弹窗确认钮可点性读数(帧到即写):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
+    'machinist_module_opts': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='机心巧匠改装弹窗候选读数(候选空读缺不写):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
+    'machinist_module_selected_slot': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='机心模组弹窗已选候选槽位号(卡底白描边几何判定,选择事实不自己攒账,'
+              '下一帧重读描边):观察上报函数唯一写端(经 logic 通道落地屏上读数,'
+              '无规则推算写端)'),
+    'machinist_module_ready': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='机心模组弹窗确认钮可点性读数(帧到即写):观察上报函数唯一写端'
+              '(经 logic 通道落地屏上读数,无规则推算写端)'),
     # —— 开拓商店(bot 不用;买商品、刷新两个动作 op 上报零写)——
     'train_shop_balance': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
