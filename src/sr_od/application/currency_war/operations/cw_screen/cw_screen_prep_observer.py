@@ -31,6 +31,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     gs_of_ctx,
     observe_node_anchor,
 )
+from sr_od.application.currency_war.kernel.cw_node_schedule import (
+    node_sequence_of,
+)
 from sr_od.application.currency_war.kernel.cw_obs_core import (
     SHOP_SCREEN_NAME,
 )
@@ -469,6 +472,30 @@ def store_plane_table(sess, seq: list[str], plane: int | None) -> bool:
     return True
 
 
+def _full_plane_seq(slots_sorted: list, plane: int | None,
+                    seqs: dict[int, tuple[str, ...]] | None
+                    ) -> tuple[list[str] | None, str | None]:
+    """一排槽(按槽序)→ 完整槽序表,不变量 = 表在场即完整(格数对、尾位 boss)。
+    返回 (表, None);拼不完整 → (None, 跳写原因)。中间格(除最右一格)类型必须全有;
+    最右格补 boss:头像命中即必然首领,未命中按位置先验 + 格数与本位面模型表长度互恰
+    (node_sequence_of(plane, seqs),seqs = 场字段,None 按默认表)才补,对不上怕是漏检了格子。"""
+    if len(slots_sorted) < 2:
+        return None, f'行格数不足(n={len(slots_sorted)})'
+    _holes = [s.idx for s in slots_sorted[:-1] if not s.node_type]
+    if _holes:
+        return None, f'中间格未认出类型 idx={_holes}'
+    _last = slots_sorted[-1]
+    if _last.boss is None:
+        try:
+            _model_len: int | None = len(node_sequence_of(plane, seqs))
+        except Exception:   # noqa: BLE001  位面未知 / 序列表缺该位面 → 长度互恰不成立
+            _model_len = None
+        if _model_len is None or len(slots_sorted) != _model_len:
+            return None, (f'尾格未认出首领头像且格数 {len(slots_sorted)} 与模型表'
+                          f'长度 {_model_len if _model_len is not None else "未知"} 对不上')
+    return [s.node_type for s in slots_sorted[:-1]] + ['boss'], None
+
+
 def _capture_unrecognized_node_icons(screen: MatLike, slots: list,
                                      node_row_rect: tuple[int, int, int, int]) -> None:
     """未识别图标采集(版本前哨):未来格的图标在官方图标库里对不上任何一个 → 裁图标存盘(内容哈希去重);仅 upcoming 槽。
@@ -501,7 +528,7 @@ def _write_prep_node_chain(session: object, slots: list | None,
                            sig: ChannelSig,
                            screen: MatLike | None = None) -> None:
     """备战帧现行链写端 + 节点行观察消费位(slots 由认一遍读好回传,识别零新增)。
-    依次落三件:未识别图标采集(300s 防抖;screen 缺席 = 跳过,离线/测试零 IO)、槽序表只在位面第 1 轮的对齐帧写(含 plane_lengths_seen;之后的帧跳过)、节点台账按位合并(守卫 = 轮位对齐门 + 环境宽限窗关)。
+    依次落三件:未识别图标采集(300s 防抖;screen 缺席 = 跳过,离线/测试零 IO)、槽序表只在位面第 1 轮的对齐帧写(含 plane_lengths_seen;之后的帧跳过,要写就写完整的:尾位补 boss、中间格未认出该帧不写)、节点台账按位合并(守卫 = 轮位对齐门 + 环境宽限窗关)。
     台账写受窗关守卫,链写不设变异窗门——窗内错读由现行链整帧覆盖自愈 + diff 两帧门拦误报;纯观测写点,异常不阻塞观察链。
     """
     if not slots:
@@ -528,19 +555,27 @@ def _write_prep_node_chain(session: object, slots: list | None,
             pass
     # 槽序表写点(只在位面第 1 轮的对齐帧写入,write-once-per-plane 守卫在 store_plane_table 内):
     # 走过格类型恒空,中段帧拼出来的是从当前轮开始、尾部被截掉的表,一律不写;对齐判法与下方台账写点同口径。
+    # 表要写就写完整的(不变量:格数对、尾位 boss):中间格有没认出的、或尾格认不出首领且
+    # 格数与本位面模型表长度对不上 → 本帧不写,轮 1 后续帧再试;一直写不成就无表走回退。
     try:
-        _nd_now = game_state_of(session).node.value
+        _gs = game_state_of(session)
+        _nd_now = _gs.node.value
         _plane_now = (_nd_now.plane if _nd_now is not None else None)
         _table_cur = next((s for s in _sorted_slots if s.state == 'current'), None)
         _table_ok = (_table_cur is not None
                      and _nd_now is not None and _nd_now.round_num
                      and _table_cur.idx == int(_nd_now.round_num) - 1
                      and _table_cur.idx == 0)
-        _seq = [s.node_type for s in _sorted_slots if s.node_type]
         if _table_ok:
-            if store_plane_table(session, _seq, _plane_now):
-                log.info('[cw-director][nodeseq] 槽序表存 p%s %d 槽:%s',
-                         _plane_now, len(_seq), _seq)
+            _seq, _skip = _full_plane_seq(
+                _sorted_slots, _plane_now, _gs.node_seq_by_plane.value or None)
+            if _skip is None:
+                if store_plane_table(session, _seq, _plane_now):
+                    log.info('[cw-director][nodeseq] 槽序表存 p%s %d 槽:%s',
+                             _plane_now, len(_seq), _seq)
+            else:
+                log.debug('[cw-director][nodeseq] 槽序表本帧不写(%s),位面第 1 轮'
+                          '后续帧再试;一直写不成就无表走回退', _skip)
         else:
             log.debug('[cw-director][nodeseq] 槽序表跳过(当前格 idx=%s 轮数=%s,'
                       '只在位面第 1 轮的对齐帧写入)',
