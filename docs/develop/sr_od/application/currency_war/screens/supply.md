@@ -31,7 +31,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickSupplyOp`(`CwActionPickSupplyParam`) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`,都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `supply_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心,不截图不找钮(sim 局点击段跳过,确认步按已发出簿记);角色名、装备名由上报函数按 `slot` 读状态容器 `supply` 名单自取,画面 op 不往参数里填 | **即时单相自上报** `report_action_pick_supply_param`(确认点击后一口写角色单位部分 `grant_bench_unit_cascade` + 装备部分 0..n 件 owned 规范名 + 获得后果链 `apply_equip_acquire_consequence`,主件 → 附加件画面 y 序;内容全未知 = 查来源保留证据禁猜,零装备名读数列 = 装备域零写保留证据不发缺陷,名未解析件逐件查来源保留证据)+ 选卡确认零推进(补给节点推进归出战动作 `report_node_advance(supply_finish)`,2026-10-29 流程模型对齐,判定语义 = kernel `report_node_advance` 注释);随后自己写回执(确认点击已发 = `reason=''`,sim 受理恒 `reason=''`;`detail` = `slot=N char=… item=…`;契约单一源 = `cw_game_state.note_action_receipt` docstring) | **是(发出即终结)**:点击发出后即结束本次访问,round_success 终结返回主循环;动作 op 交回失败以 `round_fail` 结束本次访问;确认未生效由外循环重识别重派 |
+| `CwActionPickSupplyOp`(`CwActionPickSupplyParam`) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`,都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `supply_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心,不截图不找钮(sim 局点击段跳过,确认步按已发出簿记);角色名、装备名由上报函数按 `slot` 读状态容器 `supply` 名单自取,画面 op 不往参数里填 | **即时单相自上报** `report_action_pick_supply_param`(确认点击后一口写角色单位部分 `grant_bench_unit_cascade` + 装备部分 0..n 件 owned 规范名 + 获得后果链 `apply_equip_acquire_consequence`,主件 → 附加件画面 y 序;内容全未知 = 查来源保留证据禁猜,零装备名读数列 = 装备域零写保留证据不发缺陷,名未解析件逐件查来源保留证据)+ 选卡确认即节点收尾(推进宿主对应见 `op-layer.md` §2.1);随后自己写回执(确认点击已发 = `reason=''`,sim 受理恒 `reason=''`;`detail` = `slot=N char=… item=…`;契约单一源 = `cw_game_state.note_action_receipt` docstring) | **是(发出即终结)**:点击发出后即结束本次访问,round_success 终结返回主循环;动作 op 交回失败以 `round_fail` 结束本次访问;确认未生效由外循环重识别重派 |
 | 刷新重掷(无注册表动作 op;`CwActionRefreshSupplyParam` 仅策略建议载体) | 画面 op 内置动作(内置动作 = 画面 op 内部代码直接执行的固定动作,不经动作注册表派发;对照闸全式 = 状态容器 `supply_refresh_left` 读数 ≥1 ∧ 识别标志分量(实机 = 刷新文本识别标志 `_refresh_point` 在位,识别标志缺并入拒绝面防机械点击 None;sim = 无识别标志分量恒过)。两态执行:实机 = 文本识别标志位 + `mouse_move`+`click`(`_REFRESH_BTN_DX` 固定偏移) + 2s 固定等待;sim = 「文本-剩余次数」area 端口点击(基类 sim 改道 `click_answer` → 后端 `_supply_refresh`:剩余闸内嵌再验 + left−1 + 选项重掷落状态容器)) | 无自上报(刷新 = 结束本次访问,新装备面由外循环重进后的入口观察现读承载;不接动作回执——刷新 = 画面 op 执行的终结动作,非动作 op) | **是(终结)**:点钮 + 2s 动画窗后 round_success 结束本次访问(sim area 点击后同为终结交回);判据侧次数闸内嵌 decide(仅剩余 ≥1 才可能返刷新建议);建议刷但对照闸拒绝 → 重调一次(纯函数同输入同输出仍建议刷)→ 两态防线:实机 `round_fail` 交回(计入外循环重派上限)/ sim 零点击终结交回 |
 
 决策动作 node 单动作体 `_do_action`(零参:决策输入与门槛 = obs 载体 `self._obs.options`):
@@ -57,7 +57,7 @@ pick = match.strategy.decide_supply()(零参;候选读状态容器 supply 槽)
        → safe_click 点卡 → 0.6s → 画面档「按钮-确认」中心 safe_click(固定坐标,不截图
        不找钮)→ 1.5s → 即时单相上报完整结果(角色名、装备名按 slot 读状态容器 supply 名单
        自取,归一件名 = normalize_registry_equip_name 现算,多/零命中 = '' 禁猜;
-       选卡确认零推进,节点推进归出战 supply_finish)→ 写回执
+       选卡确认即节点收尾,宿主对应见 op-layer.md §2.1)→ 写回执
      → 画面 op 读动作 op 的结果:成功 = round_success 终结返回主循环 / 失败 = round_fail 结束本次访问
 ```
 
@@ -79,7 +79,7 @@ pick = match.strategy.decide_supply()(零参;候选读状态容器 supply 槽)
 - 动作回执:`CwActionPickSupplyOp` 自己写(收尾调 `note_receipt`,唯一写点 `note_action_receipt`)——每执行恰一条回执行:确认点击已发 = `reason=''`(sim 点击经端口受理恒按已发出簿记);`detail` = `slot=N char=… item=…`;screen = `货币战争-补给`。确认钮按画面档固定坐标点,不再有「确认定位缺失」出口。契约单一源 = `cw_game_state.note_action_receipt` docstring。
 - 候选观察:`report_screen_supply_node_obs` 摄入候选写状态容器 `supply` 域(空 = 读缺不写)+ `supply_refresh_left` 摄入(读缺跳写)。
 - **效果逻辑态单相上报**(`kernel/cw_action_report/pick_supply.py::report_action_pick_supply_param`,即时单相):装备部分 = owned += 0..n 件归一规范名(集合 = 首件 + `extra_norm_items`,主件 → 附加件画面 y 序;无装备名读数列时 = 装备域零写 + 保留证据(日志行 + reason `no_equip_column` 载体)、不发缺陷)+ 角色单位部分(角色入席 + 合成级联)+ 获得后果链(命中后果表送角色 → bench + 级联);内容全未知 = 受影响域值不变查来源 + 缺陷保留证据(禁猜);名未解析件 = 逐件值不变查来源 + 缺陷保留证据(fail-closed,错名不入账由观察覆盖自愈,已解析件照常入账)。
-- 节点推进:本屏选卡确认不推进;补给节点由出战动作上报 `report_node_advance(trigger='supply_finish')` 推进(2026-10-29 流程模型对齐;kernel 观察态门 = 唯一推进落账门)。
+- 节点推进:选卡确认即节点收尾,推进宿主对应见 `op-layer.md` §2.1;kernel 观察态门 = 唯一推进落账门。
 - 刷新剩余:状态容器 `supply_refresh_left`(观察写端 + sim 写端:补给节点入口先写初始 left=1、刷新 left−1 ≥0 截断);旧 `supply_refresh_used` 已用计数已停用(剩余语义化)。
 - 字段语义 = cw_game_state supply/chosen_supply 字段注释;到账登记 ConfirmSupply 行已停用(即时单相上报取代)。
 
