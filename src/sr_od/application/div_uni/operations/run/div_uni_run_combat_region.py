@@ -32,9 +32,10 @@ class DivUniRunCombatRegion(SrOperation):
     认到「可攻击 / 被锁定」提示框就调 DivUniEnterFight 打完并收尾,然后
     走到随意门前按交互键,直到「楼层类型」消失(进入下一站的加载动画)。
     往前走的步数上限 12 步、每步按住方向键 1 秒;打完仗人物的朝向不一定
-    对着门,所以没出交互提示时每步顺手找一次门板,看到门板或走满步数还没
-    到就调 DivUniApproachDoor 对准门走过去;它没走到门前就调
-    DivUniReturnToSpawn 回一次出生点再找一遍(每站最多多花约 40 秒)。
+    对着门,所以没出交互提示时每步顺手找一次门板,看到门板就调
+    DivUniApproachDoor 对准门走过去;走满 12 步还没看到门板,门就不在走的
+    这一条路上,直接调 DivUniReturnToSpawn 回出生点再找一遍(每站最多多花
+    约 40 秒);走到门前没走到也回出生点重试一次。
     门前提示是别的字(实机见过「调查」「事件」)不当失败,继续往前走。
     进门以后的弹窗链(面具升级、愿力满盈、站点卡)不在本 op,由下一个
     op 接手。
@@ -47,6 +48,8 @@ class DivUniRunCombatRegion(SrOperation):
     - 战斗或战后收尾失败:状态是 DivUniEnterFight 的;
     - 「按了 3 次随意门没反应」:门前提示在了但「楼层类型」一直不消失;
     - 回出生点失败:状态是 DivUniReturnToSpawn 的(没有进行中的对局等);
+    - 「已回过一次出生点,走满步数仍没看到随意门」:回出生点以后走满步数
+      还是没看到门板;
     - 「回出生点重试过一次仍没走到门前:…」:回出生点后又找了一遍,仍没
       走到门前,后面接 DivUniApproachDoor 的失败状态。
     耗时约 1~3 分钟,经 MCP 跑要用不等待结果的方式发起(block=false),
@@ -228,7 +231,6 @@ class DivUniRunCombatRegion(SrOperation):
         return self.round_success(status=DivUniRunCombatRegion.STATUS_WALK_STEP,
                                   wait=DivUniRunCombatRegion.WALK_SETTLE_WAIT)
 
-    @node_from(from_name='往前走', status=STATUS_WALK_CAP)
     @node_from(from_name='识别入口', status=STATUS_DOOR_SEEN)
     @node_from(from_name='回出生点', status=STATUS_RETURNED_SPAWN)
     @operation_node(name='找入口')
@@ -247,9 +249,13 @@ class DivUniRunCombatRegion(SrOperation):
             status=f'{DivUniRunCombatRegion.STATUS_DOOR_NOT_FOUND}'
                    f'({op_result.status})')
 
+    @node_from(from_name='往前走', status=STATUS_WALK_CAP)
     @node_from(from_name='找入口')  # 兜底:「没走到随意门前(子 op 失败状态)」动态状态也进回出生点
     @operation_node(name='回出生点')
     def return_to_spawn(self) -> OperationRoundResult:
+        # 走满步数也没出「随意门」提示:门不在走的这一条路上,从出生点重新走
+        if self._returned_to_spawn:
+            return self.round_fail(status='已回过一次出生点,走满步数仍没看到随意门')
         sub_op = DivUniReturnToSpawn(self.ctx)
         op_result = sub_op.execute()
         if op_result.success:

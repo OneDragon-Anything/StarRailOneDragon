@@ -58,8 +58,9 @@ class DivUniChooseNextStation(SrOperation):
     MAX_SELECT_WAITS: ClassVar[int] = 10
     #: 判断去向的连等封顶(轮,每轮等 1.5 秒,约 22 秒):加载约 6 秒,留 3 倍
     MAX_LOAD_WAITS: ClassVar[int] = 15
-    #: 关说明弹窗连点封顶(次):见过 1 个,留余量
-    MAX_POPUP_CLICKS: ClassVar[int] = 3
+    #: 关说明弹窗连点封顶(次):进下一站时见过连弹 3 层(信标已部署、获得站点卡
+    #: 两层),留余量
+    MAX_POPUP_CLICKS: ClassVar[int] = 10
     #: 确定重按封顶(次):按满没反应判失败
     MAX_RECONFIRM: ClassVar[int] = 3
     #: 选区域 / 确认优化阶段里「这一页消失」类 until 连等的封顶(轮):
