@@ -29,12 +29,12 @@ from sr_od.operations.sr_operation import SrOperation
 
 class DivUniRunCombatRegion(SrOperation):
     """清完一个战斗类区域(普通战斗 / 精英 / 首领通用):从出生点往前走,
-    认到「可攻击 / 被锁定」提示框就调 DivUniEnterFight 打完并收尾,然后
+    认到攻击框(识别模型认出的「界面提示可攻击 / 界面提示被锁定」,也就是
+    敌人身上的红色圆圈准星)就调 DivUniEnterFight 打完并收尾,然后
     走到随意门前按交互键,直到「楼层类型」消失(进入下一站的加载动画)。
-    发起前人和敌人相距约 1.5~2 米、敌人全身在画面里、身上有红色圆圈
-    准星时,攻击提示框才出;贴到 1 米以内、离 8 米以上都不出,这时本 op
-    当这片没有敌人、照常往前走——敌人在出生点两侧的图,先自己走到敌人
-    跟前再发起本 op。
+    攻击框只在敌人离人物约 1.5~2 米、敌人全身在画面里时出现;贴到 1 米
+    以内、离 8 米以上都不出,这时本 op 当这片没有敌人、照常往前走——
+    敌人在出生点两侧的图,先自己走到敌人跟前再发起本 op。
     往前走的步数上限 12 步、每步按住方向键 1 秒;打完仗人物的朝向不一定
     对着门,所以没出交互提示时每步顺手找一次门板,看到门板就调
     DivUniApproachDoor 对准门走过去;走满 12 步还没看到门板,门就不在走的
@@ -71,8 +71,8 @@ class DivUniRunCombatRegion(SrOperation):
 
     STATUS_ON_EXPLORE: ClassVar[str] = '在对局探索'
     STATUS_NOT_EXPLORE: ClassVar[str] = '不在对局探索(战斗或战后页面)'
-    STATUS_ENEMY_FOUND: ClassVar[str] = '认到攻击提示框'
-    STATUS_NO_ENEMY: ClassVar[str] = '没有攻击提示框'
+    STATUS_ENEMY_FOUND: ClassVar[str] = '认到攻击框'
+    STATUS_NO_ENEMY: ClassVar[str] = '没有攻击框'
     STATUS_WALK_STEP: ClassVar[str] = '已往前走一步'
     STATUS_WALK_CAP: ClassVar[str] = '已走满步数上限,回出生点再找'
     STATUS_NO_HINT: ClassVar[str] = '门前没有交互提示'
@@ -168,7 +168,7 @@ class DivUniRunCombatRegion(SrOperation):
                 has_enemy = True
                 break
         if has_enemy:
-            log.info('%s 认到攻击提示框', self.display_name)
+            log.info('%s 认到攻击框', self.display_name)
             return self.round_success(status=DivUniRunCombatRegion.STATUS_ENEMY_FOUND)
         return self.round_success(status=DivUniRunCombatRegion.STATUS_NO_ENEMY)
 
