@@ -129,8 +129,9 @@ src/one_dragon/base/screen/
 - `validate_args(cls, args)`：校验必填参数齐全 + 参数类型可传入(JSON 标量/列表/字典,或 `@dataclass`+`from_dict` 可从 dict 反序列化);其余复杂数据类拒绝(提示走 application)+ 值可 JSON 序列化。
 - `coerce_params(cls, args)`：实例化前把 `@dataclass`+`from_dict` 参数的 dict 值用 `from_dict` 反序列化为实例;MCP `run_operation` 与 HTTP `/game/run/operation` 构造 op 前调用,使这类参数可经 JSON dict 传入(货币战争的动作 op 都是这个形态)。联合类型(多个数据类分支)的参数,字典须带 `__type__` 键写明参数类名(例:`{'__type__': 'CwActionPickInvestEnvParam', 'slot': 1}`),没带、或名字不在分支里就报错并列出可选类名;单分支的 `Optional` 不用带。
 - `describe_operation(ctx, op_id)`：纯反射返回单个 op 的参数 schema(每个参数标 `json_serializable` + `coercible`——后者表示 `@dataclass`+`from_dict` 可从 dict 反序列化;整体 `debuggable` = 必填参数都可传入)。
+- `run_operation` 的 `block=True` 出口：`OperationResult.data` 是货币战争的后果声明（`WorldDecl`）时，先经 `sr_od/application/currency_war/operations/cw_op/cw_run_result.py::run_result_data_of` 整形再装进 `RunFinishOut.data`（键的含义以 `run_operation` 工具说明为准）；对局状态取自 op 实际运行用的 `ctx`，由 `op_factory` 闭包记下；其余 data 原样。网页端 `/game/run/operation` 不返回 data，不经这一步。
 
-`run_operation`（MCP）与 `/game/run/operation`（HTTP）两个入口在各自适配器侧组合上述能力，做法一致：`resolve_unique_op` + `validate_args` 先校验，通过后把 `cls` + `args` 烤进闭包 `op_factory = lambda ctx: cls(ctx, **coerce_params(cls, args))`，经收敛层的 `start_run` 提交（op 路径，`display_name=op_id`）。参数规整发生在 `op_factory` 内，两个入口调用的是同一个 `coerce_params`。槽只认统一签名 `op_factory(ctx) → Operation`，对 `open_game` 与自定义 op 一视同仁。
+`run_operation`（MCP）与 `/game/run/operation`（HTTP）两个入口在各自适配器侧组合上述能力，做法一致：`resolve_unique_op` + `validate_args` 先校验，通过后把 `cls` + `args` 烤进闭包 `op_factory(ctx)`（闭包同时记下运行槽传入的 `ctx`，运行结束后整形运行结果 `data` 时用），经收敛层的 `start_run` 提交（op 路径，`display_name=op_id`）。参数规整发生在 `op_factory` 内，两个入口调用的是同一个 `coerce_params`。槽只认统一签名 `op_factory(ctx) → Operation`，对 `open_game` 与自定义 op 一视同仁。
 
 ## 画面观察器（per-screen observer）
 

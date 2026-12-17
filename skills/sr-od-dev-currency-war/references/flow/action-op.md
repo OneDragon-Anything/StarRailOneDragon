@@ -123,35 +123,43 @@
 
 ## 4. 转移动作后果声明与喂入
 
-- 「转移动作」= 执行成功后游戏画面会切换到下一画面的动作(共 20 个)。
+- 「转移动作」= 执行成功后游戏画面会切换到下一画面的动作(共 23 个)。
 - 上报函数在动作生效出口(`applied=True`)构造下一画面声明 `WorldDecl`(`kernel/cw_world_decl.py`):两维 = `next_screen`(动作后确定的下一画面 screen_info 档名,`''` = 无画面/局终)与 `trigger`(推进分派类别,`''` = 纯画面转移);载体 = `LogicOutcome.world_decl`,拒绝/未发出出口 = None。
 - 动作 op 自上报后紧跟一行 `cw_sim_ports.declare_world(outcome.world_decl)` 把声明喂给 sim;一次动作多支上报 = 每支上报出口各自紧跟一行;非转移动作 `world_decl` 恒 None,无喂入行。
 - 局终:`sequence_next` 无后继时零写入零效果 tick 仍返回 `applied=True, reason='match_end'`,并声明空画面;局终声明事件式,重复上报幂等。
 - 喂入行与机械执行同判,op 侧零分支:实机(端口未装)= no-op,sim(装配后)= 驱动后端按 `trigger` 分派推进;sim 消费与对账契约 = `docs/develop/sr_od/application/currency_war/sim/sim-design.md` §6.3。
-- **实机面的消费原则**:`WorldDecl` 在实机 = 记账(喂入 no-op,声明随 round 结果 `data` 落 journal 记「预期画面」,供与实读画面 diff 对账作画面漂移早期警报料)——**禁止用作效果验证断言**;动作是否落地以观察边界对账为准。
+- **实机面的消费原则**:`WorldDecl` 在实机 = 记账(喂入 no-op;声明随 op 的内部结果 `data` 走,不落 journal)——**禁止用作效果验证断言**;动作是否落地以观察边界对账为准。
+- **经 MCP 透出时的形态**:经 `backend/mcp/service_app.py::make_run_operation`(`block=True` 出口)交回调用方时,声明由 `operations/cw_op/cw_run_result.py::run_result_data_of` 整形,键的含义以 `run_operation` 工具说明为准;各项各报各的,不合成「下一屏是哪个」,下一屏以下一次 `analyze_screen` 为准。
 
-**转移动作声明终表(20 动作;`trigger` 封闭集单一源 = `sim/cw_sim_backend.py::ADVANCE_TRIGGER_KINDS`)**:
+**转移动作声明终表(23 动作;`trigger` 封闭集单一源 = `sim/cw_sim_backend.py::ADVANCE_TRIGGER_KINDS`)**:
 
 | # | 动作 | 上报落点 | op 落点(`operations/cw_op/`) | trigger | next_screen |
 |---|---|---|---|---|---|
 | 1 | settle_confirm | `kernel/cw_game_state.py::report_node_advance` | `cw_op_settle_confirm.py` | `node_advance` | 节点序推导(见表下规则) |
 | 2 | supply_finish | 同上 | `cw_action_report/start_battle.py`(出战动作) | `node_advance` | 同上 |
 | 3 | StartBattle | `cw_action_report/start_battle.py` | `cw_start_battle_action.py` | `battle_resolve` | 货币战争-结算 |
-| 4 | PickEncounter | `cw_action_report/pick_encounter.py` | `cw_pick_encounter_action.py` | `battle_resolve` | 货币战争-结算 |
-| 5 | OpenBox | `cw_action_report/zero_writes.py` | `cw_open_box_action.py` | `open_box` | 底层屏推导(`node_screen_now`;武装箱选择画面出现事实 = 登记 kind `box_card` 携开件槽;声明 `slots` = (开件槽,)) |
-| 6 | OpenBookcard | `cw_action_report/open_bookcard.py` | `cw_open_bookcard_action.py` | `''` | 货币战争-备战(专家邀请函出现事实 = 登记 kind `expert_invite`;**不同态件**:书册卡点开即离席,开件上报直写即其离席写端) |
-| 7 | PickInvestEnv | `cw_action_report/pick_invest_env.py` | `cw_pick_invest_action.py`(两行同指一 op) | `pick_invest_env` | 货币战争-备战 |
-| 8 | PickInvestStrategy | `cw_action_report/pick_invest_strategy.py` | 同上 | `pick_invest_strategy` | 货币战争-备战 |
-| 9 | PickBoxCard | `cw_action_report/zero_writes.py` | `cw_pick_box_card_action.py` | `pick_box_card` | 货币战争-备战 |
+| 4 | 免战跳过(StartBattle 跳过分支) | 同上 | 同上 | `battle_skip` | 下一节点窗稳态推导(`start_battle._skip_next_screen`) |
+| 5 | PickEncounter | `cw_action_report/pick_encounter.py` | `cw_pick_encounter_action.py` | `pick_encounter` | 货币战争-备战-开商店 |
+| 6 | OpenBox | `cw_action_report/zero_writes.py` | `cw_open_box_action.py` | `open_box` | 底层屏推导(`node_screen_now`;武装箱选择画面出现事实 = 登记 kind `box_card` 携开件槽;声明 `slots` = (开件槽,)) |
+| 7 | OpenBookcard | `cw_action_report/open_bookcard.py` | `cw_open_bookcard_action.py` | `''` | 货币战争-备战(专家邀请函出现事实 = 登记 kind `expert_invite`;**不同态件**:书册卡点开即离席,开件上报直写即其离席写端) |
+| 8 | PickInvestEnv | `cw_action_report/pick_invest_env.py` | `cw_pick_invest_action.py`(两行同指一 op) | `pick_invest_env` | 货币战争-备战 |
+| 9 | PickInvestStrategy | `cw_action_report/pick_invest_strategy.py` | 同上 | `pick_invest_strategy` | 窗稳态推导(`window_stable_screen_now`;offer 选完 overlay 关闭回备战,游戏自动弹店开商店) |
+| 10 | PickBoxCard | `cw_action_report/zero_writes.py` | `cw_pick_box_card_action.py` | `pick_box_card` | 货币战争-备战 |
 | 11 | PickPlanner | `cw_action_report/pick_planner.py` | `cw_pick_planner_action.py` | `pick_planner` | 货币战争-备战 |
-| 12 | PickSupply | `cw_action_report/pick_supply.py` | `cw_pick_supply_action.py` | `pick_supply` | 货币战争-补给 |
-| 16 | PickStarTome | `cw_action_report/zero_writes.py` | `cw_pick_star_tome_action.py` | `''` | 货币战争-备战 |
-| 17 | PickExpertInvite | `cw_action_report/zero_writes.py` | `cw_pick_expert_invite_action.py` | `''` | 货币战争-备战 |
-| 18 | CloseShop | `cw_action_report/close_shop.py` | `cw_close_shop_action.py` | `''` | 货币战争-备战 |
-| 19 | OpenTome | `cw_action_report/zero_writes.py` | `cw_open_tome_action.py` | `open_tome` | 底层屏推导(`node_screen_now`;星徽四选一画面出现事实 = 登记 kind `star_tome` 携开件槽;声明 `slots` = (开件槽,)——sim 无星徽弹窗呈现面、选卡拍不存在,后端据此在开件拍代清席,与实机「选卡拍清槽」的时点分歧在 `_on_open_tome` 披露键申报) |
-| 20 | SetDancePartners | `cw_action_report/zero_writes.py` | `cw_set_dance_partners_action.py` | `''` | 货币战争-备战 |
+| 12 | PickSupply | `cw_action_report/pick_supply.py` | `cw_pick_supply_action.py` | `pick_supply` | 货币战争-备战-开商店 |
+| 13 | PickStarTome | `cw_action_report/zero_writes.py` | `cw_pick_star_tome_action.py` | `''` | 货币战争-备战 |
+| 14 | PickExpertInvite | `cw_action_report/zero_writes.py` | `cw_pick_expert_invite_action.py` | `''` | 货币战争-备战 |
+| 15 | CloseShop | `cw_action_report/close_shop.py` | `cw_close_shop_action.py` | `''` | 货币战争-备战 |
+| 16 | OpenTome | `cw_action_report/zero_writes.py` | `cw_open_tome_action.py` | `open_tome` | 底层屏推导(`node_screen_now`;星徽四选一画面出现事实 = 登记 kind `star_tome` 携开件槽;声明 `slots` = (开件槽,)——sim 无星徽弹窗呈现面、选卡拍不存在,后端据此在开件拍代清席,与实机「选卡拍清槽」的时点分歧在 `_on_open_tome` 披露键申报) |
+| 17 | SetDancePartners | `cw_action_report/zero_writes.py` | `cw_set_dance_partners_action.py` | `''` | 货币战争-备战 |
+| 18 | PickChimera | `cw_action_report/zero_writes.py` | `cw_pick_chimera_action.py` | `''` | 货币战争-备战 |
+| 19 | PickModule | `cw_action_report/zero_writes.py` | `cw_pick_module_action.py` | `''` | 货币战争-备战 |
+| 20 | SynthesisConfirm | `cw_action_report/zero_writes.py` | `cw_synthesis_confirm_action.py` | `''` | 货币战争-备战 |
+| 21 | SynthesisCancel | `cw_action_report/zero_writes.py` | `cw_synthesis_cancel_action.py` | `''` | 货币战争-备战 |
+| 22 | RefreshInvestCards | `cw_action_report/zero_writes.py` | `cw_screen_invest_env.py`/`cw_screen_invest_strategy.py`(投资画面 op 内置刷新链) | `refresh_invest_strategy` / `refresh_invest_env` | 货币战争-投资策略 / 货币战争-投资环境(按 `active_env` ∨ `env_refresh_left` 现值分支) |
+| 23 | LevelUp | `cw_action_report/level_up.py`(声明出队;构造点 = `kernel/cw_levelup_callbacks.py`) | `cw_prep_level_up_action.py` | `spy_shop_refresh`(条件声明) | 货币战争-备战(固定值) |
 
-`node_advance` 两行(#1/#2)的 `next_screen` 不是固定值:由上报函数按节点序表推导下一画面(推导函数 = `cw_game_state.window_stable_screen_now`,节点序来源 = kernel 后继函数 `sequence_next`,`kernel/cw_node_schedule.py`)。推导规则:进入新位面 → 位面过渡画面;战斗/奖励节点进入稳态 → 自动弹店开商店;补给/遭遇/BOSS 简报这类弹窗型节点 → 备战画面之上叠加节点弹窗。唯一例外:位面 1 第 1 节点稳态停在备战画面。无后继节点 = 局终,声明空画面 `''`。「返回节点屏」声明族(#5/#6/#9/#10/#13-#17/#19/#20,构造单点 = `zero_writes._decl_bottom`/`open_bookcard._decl`)的 `next_screen` 按当前底层画面推导(`node_screen_now`:稳态落点恒为备战画面,位面起点例外 = 位面过渡画面;2026-10-29 呈现改版后旧的「节点类型→画面名」映射表已废弃,表内该族行的备战画面值 = 稳态推导值)。#12 补给 = 现役唯一单 op 多支上报。OpenTome 构造声明 trigger='open_tome'/slots 携开件槽(星徽四选一画面的出现事实由登记 kind `star_tome` 携槽承载;声明 = sim 后端无星徽弹窗呈现面时开件拍代清席的喂入通道)。
+`node_advance` 两行(#1/#2)的 `next_screen` 不是固定值:由上报函数按节点序表推导下一画面(推导函数 = `cw_game_state.window_stable_screen_now`,节点序来源 = kernel 后继函数 `sequence_next`,`kernel/cw_node_schedule.py`)。推导规则:进入新位面 → 位面过渡画面;战斗/奖励节点进入稳态 → 自动弹店开商店;补给/遭遇/BOSS 简报这类弹窗型节点 → 备战画面之上叠加节点弹窗。唯一例外:位面 1 第 1 节点稳态停在备战画面。无后继节点 = 局终,声明空画面 `''`。「返回节点屏」声明族(#6-#8/#10/#11/#13/#14/#16-#19,构造 = `zero_writes._decl_bottom`/`open_bookcard._decl` 或上报函数内联 `node_screen_now` 直构)的 `next_screen` 按当前底层画面推导(`node_screen_now`:稳态落点恒为备战画面,位面起点例外 = 位面过渡画面;2026-10-29 呈现改版后旧的「节点类型→画面名」映射表已废弃,表内该族行的备战画面值 = 稳态推导值)。#4 免战跳过的 `next_screen` 同为推导值:按被跳节点的后继序位推导下一节点窗稳态屏(`start_battle._skip_next_screen`,与 `window_stable_screen_now` 同式)。#9 的 `next_screen` = 窗稳态推导(`window_stable_screen_now`,顶层稳态含自动弹店)。#15/#20/#21/#23 的 `next_screen` 是固定值备战画面(合成两钮与关店不换画面;#23 买经验 = 条件声明,商业间谍在场 ∧ sim 后端已装才入队,`trigger` = `spy_shop_refresh` 同屏状态副本分支零转移)。#22 刷新投资卡按 `active_env` ∨ `env_refresh_left` 现值分支,同为同屏状态副本分支零转移。#12 补给 = 现役唯一单 op 多支上报。OpenTome 构造声明 trigger='open_tome'/slots 携开件槽(星徽四选一画面的出现事实由登记 kind `star_tome` 携槽承载;声明 = sim 后端无星徽弹窗呈现面时开件拍代清席的喂入通道)。
 
 选主角光环 `CwActionPickAura` 不在本表:确认后的下一画面不唯一(回备战,或先弹替换确认),模拟后端也没有这一屏,没有可声明的固定下一画面。
 
