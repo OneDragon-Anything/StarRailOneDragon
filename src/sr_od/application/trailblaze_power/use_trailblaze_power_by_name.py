@@ -6,12 +6,13 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 from sr_od.application.trailblaze_power.use_trailblaze_power import UseTrailblazePower
+from sr_od.challenge_mission.identify_challenge_mission import SUPPORTED_CATEGORY_CN
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_def import GuideMission
 from sr_od.operations.back_to_normal_world_plus import BackToNormalWorldPlus
 from sr_od.operations.sr_operation import SrOperation
 
-SUPPORTED_CATEGORIES: tuple[str, ...] = ('拟造花萼（金）', '拟造花萼（赤）', '凝滞虚影', '侵蚀隧洞')
+SUPPORTED_CATEGORIES: tuple[str, ...] = SUPPORTED_CATEGORY_CN
 # 内层碰到开拓力弹框时调记账回调用的固定参数(UseTrailblazePower「点击挑战后确认」「再来一次后确认」)
 POWER_INSUFFICIENT_CALLBACK: tuple[int, int] = (0, 200)
 # 与 UseTrailblazePower「失败画面继续」节点放弃连败的场次一致

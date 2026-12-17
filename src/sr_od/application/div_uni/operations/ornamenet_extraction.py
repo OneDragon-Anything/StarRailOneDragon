@@ -28,7 +28,9 @@ from sr_od.screen_state import battle_screen_state
 class ChallengeOrnamentExtraction(SrOperation):
     """位面饰品提取完整流程:选存档/难度/次数/配队/支援 → 挑战指定次数 →
     领取奖励。非 MCP 传参单元:mission 参数为运行时副本对象,仅限代码内调用。
-    起点:任意可控画面(自行导航);终点:位面饰品提取画面(全部次数完成)。
+    起点:任意可控画面(自行导航);skip_transport 为真时起点是位面饰品提取面板
+    (存档栏在左、右下「开始挑战」的那个画面),不跑传送。
+    终点:位面饰品提取画面(全部次数完成)。
     副作用:消耗开拓力(次数 × 副本单次消耗);quick_restore 为真时开拓力不够
     游戏会自己扣后备开拓力和燃料;会按它调游戏里的「快捷补充开拓力」开关(调完不恢复)。
     """
@@ -38,7 +40,7 @@ class ChallengeOrnamentExtraction(SrOperation):
     def __init__(self, ctx: SrContext, mission: GuideMission, run_times: int,
                  diff: int, file_num: int, team_name: str, support_character: str,
                  get_reward_callback: Callable[[int], None] | None = None,
-                 quick_restore: bool = True):
+                 quick_restore: bool = True, skip_transport: bool = False):
         SrOperation.__init__(self, ctx, op_name=gt('饰品提取', 'game'))
 
         self.mission: GuideMission = mission
@@ -68,6 +70,9 @@ class ChallengeOrnamentExtraction(SrOperation):
         self.quick_restore: bool = quick_restore
         """进副本面板时把游戏的「快捷补充开拓力」开关调成开还是关"""
 
+        self.skip_transport: bool = skip_transport
+        """跳过指南传送——起点已在位面饰品提取面板时用(如培养目标页的位面饰品推荐行进面板的路径)"""
+
     def handle_init(self) -> OperationRoundResult | None:
         """
         执行前的初始化(本 op 覆写):返回成功则跳过本指令,失败则立刻返回失败,
@@ -93,6 +98,9 @@ class ChallengeOrnamentExtraction(SrOperation):
         识别当前画面
         :return:
         """
+        if self.skip_transport:
+            # 起点已在位面饰品提取面板(如培养目标页推荐行进面板的路径),免传送
+            return self.round_success('跳过传送')
         op = GuideTransport(self.ctx, self.mission)
         return self.round_by_op_result(op.execute())
 

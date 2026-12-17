@@ -1,14 +1,22 @@
-import math
+import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import ClassVar
 
 from one_dragon.base.operation.operation import Operation
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
-from one_dragon.utils import str_utils
+from one_dragon.base.screen.screen_utils import (
+    FindAreaResultEnum,
+    find_and_click_area,
+    find_area,
+)
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
+from sr_od.application.div_uni.operations.ornamenet_extraction import (
+    ChallengeOrnamentExtraction,
+)
 from sr_od.challenge_mission.battle_wait_windows import (
     WAIT_RESULT_CLEANUP_TIMEOUT_SECONDS,
     WAIT_RESULT_TIMEOUT_SECONDS,
@@ -17,9 +25,22 @@ from sr_od.challenge_mission.choose_challenge_times import ChooseChallengeTimes
 from sr_od.challenge_mission.choose_support_in_team import ChooseSupportInTeam
 from sr_od.challenge_mission.click_challenge import ClickChallenge
 from sr_od.challenge_mission.click_start_challenge import ClickStartChallenge
+from sr_od.challenge_mission.identify_challenge_mission import (
+    ResolvedMission,
+    parse_ornament_title,
+    resolve_mission_by_panel_title,
+    resolve_ornament_by_world,
+)
 from sr_od.challenge_mission.resume_from_battle_fail import ResumeFromBattleFail
 from sr_od.context.sr_context import SrContext
+from sr_od.interastral_peace_guide.cultivation_target_reader import (
+    CultivationTargetBand,
+    CultivationTargetRow,
+)
 from sr_od.interastral_peace_guide.guide_def import GuideMission
+from sr_od.interastral_peace_guide.guide_enter_cultivation_target_row import (
+    GuideEnterCultivationTargetRow,
+)
 from sr_od.interastral_peace_guide.guide_transport import GuideTransport
 from sr_od.operations.back_to_normal_world_plus import BackToNormalWorldPlus
 from sr_od.operations.challenge.quick_sweep_by_ticket import QuickSweepByTicket
@@ -30,13 +51,29 @@ from sr_od.operations.wait.wait_in_world import WaitInWorld
 from sr_od.screen_state import battle_screen_state
 from sr_od.sr_map.operations.transport_to_recover import TransportToRecover
 
-# 本迭代新加节点的状态字,返回和边共用一份写法
+# 新加节点的状态字,返回和边共用一份写法
 _STATUS_SWITCH_ADJUSTED: str = '已调好'
 _STATUS_SWEEP_GO: str = '走券'
 _STATUS_SWEEP_SKIP: str = '不走券'
 _STATUS_SWEEP_DONE: str = '刷完了'
 _STATUS_SWEEP_MORE: str = '还有次数'
 _STATUS_CANCEL_NO_POWER: str = '开拓力弹框-取消'
+_STATUS_ENTRY_TRANSPORTED: str = '入口传送完成'
+_STATUS_SWITCH_ROW_UNSUPPORTED: str = '副本不支持，换行'
+_STATUS_SWITCH_ROW_WRONG_TYPE: str = '不是本类型，换行'
+_STATUS_ORNAMENT_PANEL: str = '位面饰品面板'
+_STATUS_ORNAMENT_NO_FILE: str = '位面饰品面板没有存档，换行'
+
+
+@dataclass(frozen=True)
+class OrnamentRowParams:
+    """饰品提取的「按养成目标」走到位面饰品推荐行时要用的参数;应用在派发时填"""
+
+    qty: int = 0  # 现在的沉浸器数量;执行期由应用按指南顶栏读数填
+    file_num: int = 0  # 存档编号,0 为游戏里当前存档;取自计划项
+    team_name: str = ''  # 预设编队名,空串为默认编队;取自计划项
+    # 每打赢一场的记账回调,参数是这一场刷了几次;写入端是应用现有的 on_oe_get_reward,签名和 ChallengeOrnamentExtraction 的取奖励回调相同
+    on_reward: Callable[[int], None] | None = None
 
 
 class UseTrailblazePower(SrOperation):
@@ -45,26 +82,34 @@ class UseTrailblazePower(SrOperation):
     STATUS_CHALLENGE_EXIT_AGAIN: ClassVar[str] = '退出关卡后再来一次'
     SWEEP_ERROR_UNKNOWN: ClassVar[str] = '快速刷取出错：未知'
     """券刷出错原因的缺省值:快速刷取节点自己抛异常、来不及写明原因时就是它"""
+    STATUS_TARGET_SKIPPED: ClassVar[str] = '培养目标本次不刷'
+    """「这一项本次不刷」的专门状态,返回数据 data 是原因句"""
 
     def __init__(self, ctx: SrContext, mission: GuideMission,
                  team_num: int, plan_times: int, support: str | None = None,
                  on_battle_success: Callable[[int, int], None] | None = None,
                  skip_transport: bool = False,
-                 use_fast_ticket: bool = False, quick_restore: bool = True):
+                 use_fast_ticket: bool = False, quick_restore: bool = True,
+                 max_power: int = 0, ornament: OrnamentRowParams | None = None):
         """
         使用开拓力刷本
         :param ctx: 上下文
         :param mission: 挑战关卡
         :param team_num: 使用配队编号
         :param support: 使用支援 传入角色ID
-        :param plan_times: 计划挑战次数
+        :param plan_times: 计划挑战次数;入口型条目传这一次最多打几次(「可用开拓力
+            除以本类型单次开拓力」和剩余计划次数里小的那个),进了面板还要再和缺口取小
         :param on_battle_success: 战斗成功的回调 用于记录、扣体力等
         :param skip_transport: 跳过指南传送——起点已在挑战副本画面时用
-            (如材料弹窗跳转直达副本的路径),其余节点不变
-        :param use_fast_ticket: 进面板后是否先用快速刷取券刷(培养目标不走券刷);
+            (如材料弹窗跳转直达副本的路径),其余节点不变;入口型条目从体力计划
+            派发时必须是假,它的「传送」节点要跑选行,才有「选中的行」
+        :param use_fast_ticket: 进面板后是否先用快速刷取券刷;
             缺省不刷,不改这个参数的调用方保持原做法
         :param quick_restore: 进副本面板把游戏的「快捷补充开拓力」开关调成开还是关;
             缺省开——开着时开拓力不够游戏自己扣,先后备开拓力、不够再扣燃料
+        :param max_power: 入口型条目专用,本次派发最多花多少开拓力,用来算这一次刷几次;
+            其余条目传 0,不参与计算
+        :param ornament: 只给饰品提取的「按养成目标」传;其余条目不传
         """
         self.skip_transport: bool = skip_transport
         self.use_fast_ticket: bool = use_fast_ticket
@@ -82,13 +127,43 @@ class UseTrailblazePower(SrOperation):
         self.current_challenge_times: int = 1  # 当前挑战的次数
         self.finish_times: int = 0  # 已经完成的次数
         self.battle_fail_times: int = 0  # 战斗失败次数
-        # 培养目标识别单次体力和关卡连续运行上限
-        self.mission_power_ocr: int = 0
-        self.mission_challenge_times: int = 6
         # 券刷失败的原因,给外壳(UseTrailblazePowerByName)读;
         # 缺省值防快速刷取节点自己抛异常时带着空状态失败
         self.sweep_error: str | None = self.SWEEP_ERROR_UNKNOWN
         self.tickets_used: int = 0  # 券刷用掉的券,记账回调里累加
+
+        self.max_power: int = max_power
+        self.ornament: OrnamentRowParams | None = ornament
+        # 入口型条目传送段选中的行;执行期在「传送」节点和「换行再进」节点填
+        self.target_row: CultivationTargetRow | None = None
+        # 入口型条目认出的真实副本;执行期在「认出真实副本」「认出位面饰品面板」节点填;其余条目恒为 None
+        self.resolved: ResolvedMission | None = None
+        # 位面饰品面板上读到的难度;只用来打日志;难度读不出时是空串
+        self.ornament_diff: str = ''
+        # 入口型条目没刷成的结局(状态字, 原因句);执行期填,给收尾节点透传
+        self._target_exit: tuple[str, str] | None = None
+        # 换行时从哪一行往下接着看(「进入」的纵坐标,1920×1080 画面坐标,执行期现读);-1 表示不换行
+        self._after_y: int = -1
+        # 换行再进时传回去的「上面那一截是哪个段」;执行期在「传送」节点取传送段的 target_band_above
+        self._band_above: CultivationTargetBand = CultivationTargetBand.MATERIAL
+        # 这次执行里已经换行几次;执行期累加,到换行次数上限为止
+        self._row_switch_count: int = 0
+        # 这次执行里最多换几回行;执行期在「传送」节点取传送段读到的、属于本条目要看的段的行数(至少 1)
+        self._row_switch_limit: int = 1
+        # 传送段读到的本条目要看的段的全量行(生成期快照);「认出以后」打行序号用,行序号按 enter_point.y 升序现算
+        self._target_rows: tuple[CultivationTargetRow, ...] = ()
+
+    def _cate_cn(self) -> str:
+        """当前生效的副本分类:入口型条目认出真实副本以后读认出的那个"""
+        if self.resolved is None:
+            return self.mission.cate.cn
+        return self.resolved.mission.cate.cn
+
+    def _unit_power(self) -> int:
+        """当前生效的单次开拓力:入口型条目认出真实副本以后读认出的那个"""
+        if self.resolved is None:
+            return self.mission.power
+        return self.resolved.unit_power
 
     @node_from(from_name='阵亡传送恢复')
     @operation_node(name='传送', is_start_node=True)
@@ -100,10 +175,241 @@ class UseTrailblazePower(SrOperation):
         if self.skip_transport:
             # 跳转路径(如材料弹窗直达副本)已把画面送到挑战副本,免传送
             return self.round_success('跳过传送')
+        if self.mission.target_entry:
+            op = GuideTransport(self.ctx, self.mission,
+                                max_power=self.max_power,
+                                ornament_qty=self.ornament.qty if self.ornament else 0)
+            op_result = op.execute()
+            self.target_row = op.target_row
+            self._band_above = op.target_band_above
+            self._row_switch_limit = max(1, len(op.target_rows))
+            self._target_rows = op.target_rows
+            if not op_result.success:
+                return self.round_by_op_result(op_result)
+            if op_result.status == GuideEnterCultivationTargetRow.STATUS_IDLE:
+                self._target_exit = (self.STATUS_TARGET_SKIPPED, op_result.data or '')
+                return self.round_success(status=self.STATUS_TARGET_SKIPPED)
+            return self.round_success(status=_STATUS_ENTRY_TRANSPORTED)
         op = GuideTransport(self.ctx, self.mission)
         return self.round_by_op_result(op.execute())
 
+    @node_from(from_name='传送', status=_STATUS_ENTRY_TRANSPORTED)
+    @node_from(from_name='换行再进')
+    @operation_node(name='认出真实副本', node_max_retry_times=5)
+    def _identify_mission(self) -> OperationRoundResult:
+        """读面板标题认出真实副本;不是本类型、认不出就退出面板换下一行"""
+        screen = self.last_screenshot
+
+        if CultivationTargetBand.ORNAMENT in self.mission.target_bands:
+            # 只看位面饰品推荐段的条目,进去的就是位面饰品提取面板,另一套布局
+            return self.round_success(status=_STATUS_ORNAMENT_PANEL)
+
+        ornament_panel_found = self.round_by_find_area(
+            screen, '挑战副本', '标题-位面饰品提取', retry_wait=0).is_success
+        title = self._read_panel_title()
+
+        if title:
+            resolved = resolve_mission_by_panel_title(self.ctx, title)
+            if resolved is not None and resolved.mission.cate.cn == self.mission.target_cate.cn:
+                self.resolved = resolved
+                return self._start_run_after_identify()
+            if resolved is not None:
+                return self._switch_row(_STATUS_SWITCH_ROW_WRONG_TYPE,
+                                        f'这一行进的不是本类型的副本：{title}')
+            return self._switch_row(_STATUS_SWITCH_ROW_UNSUPPORTED,
+                                    f'这一行进的是程序不支持刷的副本：{title}')
+
+        if ornament_panel_found:
+            return self._switch_row(_STATUS_SWITCH_ROW_WRONG_TYPE,
+                                    f'这一行进的不是本类型的副本：{title}')
+
+        if self.node_retry_times >= self.node_max_retry_times:
+            return self._switch_row(_STATUS_SWITCH_ROW_UNSUPPORTED,
+                                    '这一行进的是程序不支持刷的副本：')
+        return self.round_retry('面板标题没读出来', wait=1)
+
+    def _read_panel_title(self) -> str:
+        """读普通副本面板右侧标题行的文字,取识别结果里面积最大的一条;没读到字返回空串"""
+        area = self.ctx.screen_loader.get_area('挑战副本', '标题行-关卡名')
+        ocr_list = self.ctx.ocr_service.get_ocr_result_list(
+            self.last_screenshot, rect=area.rect, crop_first=False)
+        if len(ocr_list) == 0:
+            return ''
+        best = max(ocr_list, key=lambda item: item.rect.area)
+        return best.data or ''
+
+    def _start_run_after_identify(self) -> OperationRoundResult:
+        """认出本类型副本后算这一次的次数上限,算出 0 就退出面板按本次不刷收尾"""
+        limit = min(self.plan_times, self.max_power // self.resolved.unit_power)
+        if (self.target_row is not None
+                and self.target_row.band == CultivationTargetBand.MATERIAL
+                and self.target_row.gap is not None):
+            limit = min(limit, self.target_row.gap)
+        if limit <= 0:
+            self._exit_challenge_panel()
+            self._target_exit = (self.STATUS_TARGET_SKIPPED, '开拓力不够刷这一行')
+            return self.round_success(status=self.STATUS_TARGET_SKIPPED)
+        self.plan_times = limit
+        gap_text = str(self.target_row.gap) if self.target_row is not None else '-'
+        row_text = self._target_row_position_text()
+        log.info('认出 %s %s 单次开拓力 %d 缺口 %s 可用开拓力 %d 本次 %d 次',
+                 row_text, self.resolved.mission.display_name, self.resolved.unit_power,
+                 gap_text, self.max_power, limit)
+        return self.round_success()
+
+    def _target_row_position_text(self) -> str:
+        """选中行的「段 第几行」文字,日志用;不在传送段读到的行里时只给段名"""
+        if self.target_row is None:
+            return ''
+        rows = sorted(self._target_rows, key=lambda row: row.enter_point.y)
+        idx = rows.index(self.target_row) + 1 if self.target_row in rows else 0
+        segment = self.target_row.band.value
+        return f'{segment}第{idx}行' if idx > 0 else segment
+
+    @node_from(from_name='认出真实副本', status=_STATUS_ORNAMENT_PANEL)
+    @operation_node(name='认出位面饰品面板', node_max_retry_times=5)
+    def _identify_ornament_panel(self) -> OperationRoundResult:
+        """读世界和难度认出关卡,再看有没有存档;认不出、没存档都退出面板换下一行"""
+        screen = self.last_screenshot
+
+        world_text = self._read_ornament_world_line()
+        if not world_text:
+            if self.node_retry_times >= self.node_max_retry_times:
+                return self._switch_row(_STATUS_SWITCH_ROW_UNSUPPORTED,
+                                        '认不出位面饰品提取面板的世界：')
+            return self.round_retry('世界与难度没读出来', wait=1)
+
+        parsed = parse_ornament_title(world_text)
+        resolved = resolve_ornament_by_world(self.ctx, parsed[0]) if parsed is not None else None
+        if parsed is None or resolved is None:
+            return self._switch_row(_STATUS_SWITCH_ROW_UNSUPPORTED,
+                                    f'认不出位面饰品提取面板的世界：{world_text}')
+
+        no_file_found = self.round_by_find_area(
+            screen, '挑战副本', '提示-请先获得存档', retry_wait=0).is_success
+        switch_btn_found = self.round_by_find_area(
+            screen, '饰品提取', '按钮-切换存档入口', retry_wait=0).is_success
+        if no_file_found:
+            return self._switch_row(_STATUS_ORNAMENT_NO_FILE,
+                                    f'位面饰品推荐行没有存档：{parsed[0]}')
+        if not switch_btn_found:
+            if self.node_retry_times >= self.node_max_retry_times:
+                return self._switch_row(_STATUS_ORNAMENT_NO_FILE,
+                                        f'位面饰品推荐行没有存档：{parsed[0]}')
+            return self.round_retry('存档栏没读出来', wait=1)
+
+        self.resolved = resolved
+        self.ornament_diff = parsed[1]
+        return self.round_success()
+
+    def _read_ornament_world_line(self) -> str:
+        """读位面饰品提取面板右栏第一行的文字,全部识别结果按从左到右拼成一行"""
+        area = self.ctx.screen_loader.get_area('挑战副本', '标题行-世界与难度')
+        ocr_list = self.ctx.ocr_service.get_ocr_result_list(
+            self.last_screenshot, rect=area.rect, crop_first=False)
+        if len(ocr_list) == 0:
+            return ''
+        items = sorted(ocr_list, key=lambda item: item.rect.left_top.x)
+        return ''.join(item.data or '' for item in items)
+
+    @node_from(from_name='认出位面饰品面板')
+    @operation_node(name='位面饰品推荐行刷本')
+    def _run_ornament_extraction(self) -> OperationRoundResult:
+        """位面饰品推荐行交给位面饰品提取的执行链,从当前面板接着打"""
+        limit = min(self.plan_times,
+                    self.max_power // self.resolved.unit_power + self.ornament.qty)
+        if limit <= 0:
+            self._exit_challenge_panel()
+            self._target_exit = (self.STATUS_TARGET_SKIPPED, '开拓力和沉浸器不够刷位面饰品推荐行')
+            return self.round_success(status=self.STATUS_TARGET_SKIPPED)
+        log.info('位面饰品推荐行 %s 难度 %s 单次开拓力 %d 沉浸器 %d 可用开拓力 %d 本次 %d 次',
+                 self.resolved.mission.display_name, self.ornament_diff,
+                 self.resolved.unit_power, self.ornament.qty, self.max_power, limit)
+        op = ChallengeOrnamentExtraction(
+            self.ctx, self.resolved.mission, run_times=limit, diff=0,
+            file_num=self.ornament.file_num, team_name=self.ornament.team_name,
+            support_character=self.support, get_reward_callback=self._on_ornament_reward,
+            quick_restore=self.quick_restore, skip_transport=True)
+        return self.round_by_op_result(op.execute())
+
+    def _on_ornament_reward(self, qty: int) -> None:
+        """位面饰品推荐行每打赢一场的记账,转给应用传进来的回调"""
+        if self.ornament is not None and self.ornament.on_reward is not None:
+            self.ornament.on_reward(qty)
+
+    @node_from(from_name='认出真实副本', status=_STATUS_SWITCH_ROW_UNSUPPORTED)
+    @node_from(from_name='认出真实副本', status=_STATUS_SWITCH_ROW_WRONG_TYPE)
+    @node_from(from_name='认出位面饰品面板', status=_STATUS_SWITCH_ROW_UNSUPPORTED)
+    @node_from(from_name='认出位面饰品面板', status=_STATUS_ORNAMENT_NO_FILE)
+    @operation_node(name='换行再进')
+    def _switch_and_reenter(self) -> OperationRoundResult:
+        """回培养目标页从刚试过的那一行往下接着选;失败按本次不刷收尾,不当传送故障"""
+        op = GuideEnterCultivationTargetRow(
+            self.ctx, self.mission,
+            max_power=self.max_power,
+            ornament_qty=self.ornament.qty if self.ornament else 0,
+            after_y=self._after_y, band_above=self._band_above)
+        op_result = op.execute()
+        if not op_result.success:
+            self._target_exit = (self.STATUS_TARGET_SKIPPED, f'换行再进没有成功：{op_result.status}')
+            return self.round_success(status=self.STATUS_TARGET_SKIPPED)
+        if op_result.status == GuideEnterCultivationTargetRow.STATUS_IDLE:
+            self._target_exit = (self.STATUS_TARGET_SKIPPED, f'换行以后没有可刷的行：{op_result.data or ""}')
+            return self.round_success(status=self.STATUS_TARGET_SKIPPED)
+        self.target_row = op.selected_row
+        return self.round_success()
+
+    @node_from(from_name='传送', status=STATUS_TARGET_SKIPPED)
+    @node_from(from_name='认出真实副本', status=STATUS_TARGET_SKIPPED)
+    @node_from(from_name='认出位面饰品面板', status=STATUS_TARGET_SKIPPED)
+    @node_from(from_name='位面饰品推荐行刷本', status=STATUS_TARGET_SKIPPED)
+    @node_from(from_name='换行再进', status=STATUS_TARGET_SKIPPED)
+    @operation_node(name='目标未刷成收尾')
+    def _finish_target_skipped(self) -> OperationRoundResult:
+        """入口型条目本次不刷的收尾:回大世界,按挂起的状态和原因成功结束"""
+        op = BackToNormalWorldPlus(self.ctx)
+        op_result = op.execute()
+        if not op_result.success:
+            return self.round_by_op_result(op_result)
+        status, reason = self._target_exit
+        return self.round_success(status=status, data=reason)
+
+    def _switch_row(self, status: str, reason: str) -> OperationRoundResult:
+        """退出面板换下一行;换行次数到上限时按「本次不刷」收尾"""
+        if self._row_switch_count >= self._row_switch_limit:
+            self._exit_challenge_panel()
+            self._target_exit = (self.STATUS_TARGET_SKIPPED, reason)
+            return self.round_success(status=self.STATUS_TARGET_SKIPPED)
+        self._exit_challenge_panel()
+        self._after_y = self.target_row.enter_point.y
+        self._row_switch_count += 1
+        return self.round_success(status=status)
+
+    def _exit_challenge_panel(self) -> bool:
+        """关闭副本面板:面板已经不在就算关掉;在就点右上关闭,最多点 3 次,关没掉打日志交收尾兜底。
+
+        收在方法里不用带 until 的点击:调用方要按退出后的走向返回状态,
+        点完让节点重跑会掉进别的分支(close_popup 同款偏离理由)。
+        """
+        for _ in range(3):
+            screen = self.screenshot()
+            found = find_area(ctx=self.ctx, screen=screen,
+                              screen_name='挑战副本', area_name='挑战按钮')
+            if found != FindAreaResultEnum.TRUE:
+                return True
+            find_and_click_area(ctx=self.ctx, screen=screen,
+                                screen_name='挑战副本', area_name='按钮-关闭副本')
+            time.sleep(1)
+        screen = self.screenshot()
+        found = find_area(ctx=self.ctx, screen=screen,
+                          screen_name='挑战副本', area_name='挑战按钮')
+        if found != FindAreaResultEnum.TRUE:
+            return True
+        log.info('副本面板关不掉,交收尾回大世界兜底')
+        return False
+
     @node_from(from_name='传送')
+    @node_from(from_name='认出真实副本')
     @operation_node(name='调快捷补充开关')
     def _adjust_quick_restore_switch(self) -> OperationRoundResult:
         """进副本面板先把游戏的「快捷补充开拓力」开关按配置调好,调不成本轮不打。"""
@@ -117,15 +423,14 @@ class UseTrailblazePower(SrOperation):
     @operation_node(name='判断走不走券')
     def _decide_use_fast_ticket(self) -> OperationRoundResult:
         """面板上有没有快速刷取按钮交给券刷单元的入口判定,这里只按配置和计划分流。"""
-        if self.use_fast_ticket and self.finish_times < self.plan_times \
-                and self.mission.cate.cn != '培养目标':
+        if self.use_fast_ticket and self.finish_times < self.plan_times:
             return self.round_success(status=_STATUS_SWEEP_GO)
         return self.round_success(status=_STATUS_SWEEP_SKIP)
 
     @node_from(from_name='判断走不走券', status=_STATUS_SWEEP_GO)
     @operation_node(name='快速刷取')
     def _quick_sweep(self) -> OperationRoundResult:
-        op = QuickSweepByTicket(self.ctx, unit_power=self.mission.power,
+        op = QuickSweepByTicket(self.ctx, unit_power=self._unit_power(),
                                 max_times=self.plan_times - self.finish_times,
                                 quick_restore=self.quick_restore,
                                 on_sweep_success=self._on_sweep_success)
@@ -173,36 +478,12 @@ class UseTrailblazePower(SrOperation):
         :return:
         """
         current_challenge_times = self.plan_times - self.finish_times
-        if self.mission.cate.cn in ['拟造花萼（金）', '拟造花萼（赤）']:
+        if self._cate_cn() in ['拟造花萼（金）', '拟造花萼（赤）']:
             return min(24, current_challenge_times)
-        elif self.mission.cate.cn == '凝滞虚影':
+        elif self._cate_cn() == '凝滞虚影':
             return min(8, current_challenge_times)
-        elif self.mission.cate.cn in ['侵蚀隧洞']:
+        elif self._cate_cn() in ['侵蚀隧洞']:
             return min(6, current_challenge_times)
-        elif self.mission.cate.cn == '培养目标':
-            if self.mission_power_ocr == 0:
-                # 识别单次体力消耗
-                area1 = self.ctx.screen_loader.get_area('挑战副本', '预计消耗体力-其他')
-                ocr_result_list = self.ctx.ocr_service.get_ocr_result_list(
-                self.last_screenshot, rect=area1.rect, crop_first=False)
-                if len(ocr_result_list) > 0:
-                    power_unit_str = ocr_result_list[0].data
-                    if power_unit_str[0] in ['×', 'x']:
-                        power_unit_str = power_unit_str[1:]
-                    mission_power_ocr = str_utils.get_positive_digits(power_unit_str, err=None)
-                    if mission_power_ocr is None:
-                        log.error('识别体力单位失败:' + power_unit_str)
-                    elif self.mission.power < mission_power_ocr:
-                        log.error('哪个本体力消耗>40? 识别的体力为: ' + power_unit_str)
-                        return 1
-                    else:
-                        self.mission_power_ocr = mission_power_ocr
-                        # 根据单次体力消耗计算真实一次可以打的次数 (替换掉默认的40体力一次)
-                        self.mission_challenge_times = math.floor(self.mission_challenge_times * self.mission.power / self.mission_power_ocr)
-                        self.plan_times = math.floor(self.plan_times * self.mission.power / self.mission_power_ocr)
-                        current_challenge_times = math.floor(current_challenge_times * self.mission.power / self.mission_power_ocr)
-                        self.mission.power = self.mission_power_ocr
-            return min(self.mission_challenge_times, current_challenge_times)
         return 1
 
     @node_from(from_name='选择次数')
@@ -234,7 +515,7 @@ class UseTrailblazePower(SrOperation):
 
         result1 = self.round_by_find_area(screen, '挑战副本', '提示弹框-次数用完')
         if result1.is_success:
-            # 培养目标-周本 挑战次数用完
+            # 历战余响本周奖励次数用完时的提示
             if self.on_battle_success is not None:
                 self.on_battle_success(0, 200)  # 清空开拓力
             return self._cancel_power_popup()
@@ -283,7 +564,7 @@ class UseTrailblazePower(SrOperation):
             return self.round_by_find_and_click_area(screen, '挑战副本', '阵亡弹框-取消', success_wait=1, retry_wait=1)
 
 
-        if self.mission.cate.cn == '凝滞虚影':
+        if self._cate_cn() == '凝滞虚影':
             op = WaitInWorld(self.ctx, wait=5, wait_after_success=1)  # 等待怪物苏醒
             op_result = op.execute()
             if not op_result.success:
@@ -318,7 +599,7 @@ class UseTrailblazePower(SrOperation):
             self.finish_times += self.current_challenge_times
             log.info('挑战成功，当前完成次数 %d', self.finish_times)
             if self.on_battle_success is not None:
-                self.on_battle_success(self.current_challenge_times, self.mission.power * self.current_challenge_times)
+                self.on_battle_success(self.current_challenge_times, self._unit_power() * self.current_challenge_times)
             return self.round_success(state, wait=1)  # 稍微等待 让按键可按
         else:
             return self.round_wait('等待战斗结束', wait=1)
@@ -342,7 +623,7 @@ class UseTrailblazePower(SrOperation):
             log.info('超时后战斗结束 挑战成功 补记完成次数 %d', self.finish_times)
             if self.on_battle_success is not None:
                 self.on_battle_success(self.current_challenge_times,
-                                       self.mission.power * self.current_challenge_times)
+                                       self._unit_power() * self.current_challenge_times)
             return self._click_exit_after_result(screen)
         elif state == battle_screen_state.ScreenState.BATTLE_FAIL.value:
             log.info('超时后战斗结束 战斗失败')
