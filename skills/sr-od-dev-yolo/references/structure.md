@@ -2,13 +2,13 @@
 
 ## 1. 三个地方
 
-| 地方 | 放什么 | 怎么找到 |
-|---|---|---|
-| OneDragon-YOLO 仓库 | 训练工具、类别登记表、导出的模型 | 本机工作区下的 `OneDragon-YOLO` |
-| 数据集文件夹 | 截图和标注 | OneDragon-YOLO 的 `.env` 里 `DATASET_PARENT_DIR` 指的目录，下面的 `SR-ObjectDet-Dataset`。它是普通文件夹，不是 git 仓库 |
-| StarRailOneDragon 仓库 | 用模型的自动化项目 | 本机工作区下的 `StarRailOneDragon` |
+| 地方 | 放什么 |
+|---|---|
+| OneDragon-YOLO 仓库 | 训练工具、类别登记表、导出的模型 |
+| 数据集文件夹 | 截图和标注。它在 OneDragon-YOLO 的 `.env` 里 `DATASET_PARENT_DIR` 指的目录下面，叫 `SR-ObjectDet-Dataset` |
+| StarRailOneDragon 仓库 | 用模型的自动化项目 |
 
-命令都在 OneDragon-YOLO 目录下用 `uv run` 跑。
+三个放在哪、怎么克隆，见 `repos.md`。命令都在 OneDragon-YOLO 目录下用 `uv run` 跑。
 
 ## 2. OneDragon-YOLO 里和星铁有关的文件
 

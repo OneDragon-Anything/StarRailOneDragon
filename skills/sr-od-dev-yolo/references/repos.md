@@ -1,0 +1,32 @@
+# 相关的仓库和放在哪
+
+## 1. 两个仓库
+
+| 仓库 | 地址 | 放什么 |
+|---|---|---|
+| OneDragon-YOLO | `https://github.com/OneDragon-Anything/OneDragon-YOLO` | 训练工具、类别登记表。导出的模型不进 git |
+| SR-ObjectDet-Dataset | `https://www.modelscope.cn/datasets/DoctorReid/SR-ObjectDet-Dataset` | 截图和标注 |
+
+StarRailOneDragon 是用模型的自动化项目，本身也是一个 git 仓库。
+
+## 2. 放在哪
+
+三个并排，放在同一个父目录下：
+
+```
+<父目录>/
+├── StarRailOneDragon/          自动化项目
+├── OneDragon-YOLO/             训练工具
+└── dataset/                    数据集的上一级目录
+    └── SR-ObjectDet-Dataset/   截图和标注
+```
+
+- `dataset/` 这个名字随意。其他游戏的数据集也放在它下面。
+- 在 OneDragon-YOLO 里把 `.env.example` 复制成 `.env`，`DATASET_PARENT_DIR` 填 `dataset/` 的路径。
+- 放好以后，在 StarRailOneDragon 的 `AGENTS.local.md` 第 6 节「关联项目」的表里登记这两个位置。那个文件是本机的，不进 git。
+
+## 3. 数据集仓库要知道的
+
+- **不登录克隆不了。** 匿名克隆和匿名接口都会被拒。先用有权限的 ModelScope 账号登录，登录办法以 ModelScope 数据集页面上的说明为准。
+- **它带着全部原图，体积大。** 原图有几 GB，克隆前留够磁盘空间。
+- **截图和标注都只在这个仓库里。** 在 X-AnyLabeling 里画的框、agent 写的标注、入库的截图，改的都是这个仓库里的文件。改完要提交，不然只存在于这一台机器上。
