@@ -2,10 +2,10 @@
 # 路由为唯一识别中枢,流程节点做完单动作回路由重识别,lobby_check 为终点。
 # 例外:弹窗放弃后直边进挑战失败节点——失败演出帧建档精准匹配不可见,回路由会被误判未识别。
 """从货币战争对局中退出(放弃+结算)回大厅(退局调度器,三分发结构):认出的画面必有去处。
-- 退出流程画面(ROUTE_BY_SCREEN)→ 逐节点建档点击走完 弹窗→挑战失败→结算页→大厅;
+- 退出流程画面(ROUTE_BY_SCREEN)→ 逐节点建档点击走完 弹窗→挑战失败→终局/通关战果→对局详情→战报→大厅;
 - A 类备战态(含免战/茶歇预告两个出战钮形态变体)→ 点门形「退出对局」图标;
 - 其余对局中画面 → 默认委托 CwLoop(stop_at_prep=True) 到可交还备战态(零特判);
-- 认不出 → 计数判战斗中 → 右上 X → 撤退;全链零 ESC、零全屏 OCR。
+- 认不出 → 先读「点击空白加速」,读得到只等;读不到计数判战斗中 → 右上 X → 撤退;全链零 ESC、零全屏 OCR。
 """
 from typing import ClassVar
 
@@ -34,7 +34,8 @@ ST_REPORT: str = '战报'
 ST_LOBBY: str = '大厅'
 ST_BATTLE: str = '战斗中'
 ST_SETTLEMENT: str = '胜利结算'
-ST_FAIL_STEP: str = '战败结算'
+ST_FINAL_STEP: str = '终局结算'
+ST_FINAL_WIN: str = '通关战果'
 ST_DELEGATE: str = '委托对局循环'
 ST_MODE_ONGOING: str = '模式选择进行中'
 ST_GIVEUP_CONFIRM: str = '结束结算确认弹窗'
@@ -88,7 +89,8 @@ class CwEntryExit(CwOperation):
         '货币战争-中断挑战弹窗': ST_DIALOG,
         '货币战争-结算-战报': ST_REPORT,
         '货币战争-结算-对局详情': ST_DETAIL,
-        '货币战争-结算-失败': ST_FAIL_STEP,
+        '货币战争-结算-终局': ST_FINAL_STEP,
+        '货币战争-结算-通关-战果': ST_FINAL_WIN,
         '货币战争-挑战失败': ST_FAILED,
         '货币战争-结算': ST_SETTLEMENT,
     }
@@ -114,7 +116,8 @@ class CwEntryExit(CwOperation):
     @node_from('模式选择放弃挂起局')
     @node_from('结束结算确认放弃')
     @node_from('胜利结算继续挑战')
-    @node_from('战败结算推进')
+    @node_from('终局结算推进')
+    @node_from('通关战果下一步')
     @node_from('挑战失败下一步')
     @node_from('对局详情下一页')
     @node_from('战报返回大厅')
@@ -168,8 +171,15 @@ class CwEntryExit(CwOperation):
             self._miss_streak = 0
             return self.round_success(ST_DELEGATE)
 
-        # ⑥ 认不出(未建档/过渡帧):重试数拍等画面稳定,连续仍认不出按计数判战斗中 → 右上 X 兜底。
-        # 不做 CwLoop 委托——已建档画面在⑤全部有去处,落到此的未建档画面委托同样无力。
+        # ⑥ 认不出(未建档/过渡帧):先读「点击空白加速」,读得到 = 结算开场动画没放完,
+        # 只等不点、把已累计的认不出计数清零(提示在场等于知道自己在哪);读不到才计数,
+        # 连续仍认不出按计数判战斗中 → 右上 X 兜底。不做 CwLoop 委托——已建档画面在⑤全部有去处。
+        if self.round_by_find_area(self.last_screenshot, '货币战争-结算',
+                                   '提示-点击空白加速',
+                                   success_wait=0, retry_wait=0,
+                                   crop_first=True).is_success:
+            self._miss_streak = 0
+            return self.round_retry('结算演出中,等按钮出来', wait=1.5)
         self._miss_streak += 1
         if self._miss_streak <= BATTLE_STREAK_ENTER:
             return self.round_retry('未识别(过渡帧/未建档),等待画面稳定',
@@ -255,17 +265,31 @@ class CwEntryExit(CwOperation):
             self.last_screenshot, '货币战争-结算', '按钮-继续挑战',
             success_wait=2)
 
-    # ---- 节点:战败结算 → 前往结算(进对局详情) ----
-    # 战败演出未完成时「前往结算」未出现 → retry 等待(演出自动完成)。
+    # ---- 节点:终局结算 → 前往结算(下一页两种,等本页按钮消失;下一页是哪一页交回路由认) ----
 
-    @node_from('画面路由', status=ST_FAIL_STEP)
-    @operation_node(name='战败结算推进', node_max_retry_times=15,
+    @node_from('画面路由', status=ST_FINAL_STEP)
+    @operation_node(name='终局结算推进', node_max_retry_times=15,
                     timeout_seconds=180)
-    def settlement_fail(self) -> OperationRoundResult:
+    def settlement_final(self) -> OperationRoundResult:
         return self.round_by_find_and_click_area(
-            self.last_screenshot, '货币战争-结算-失败', '按钮-前往结算',
-            until_find_all=[('货币战争-结算-对局详情', '标识-对局未完成')],
-            success_wait=2)
+            self.last_screenshot, '货币战争-结算-终局', '按钮-前往结算',
+            pre_delay=0, success_wait=2, retry_wait=2,
+            until_not_find_all=[('货币战争-结算-终局', '按钮-前往结算')])
+
+    # ---- 节点:通关战果 → 下一步(进对局详情) ----
+
+    @node_from('画面路由', status=ST_FINAL_WIN)
+    @operation_node(name='通关战果下一步', node_max_retry_times=15,
+                    timeout_seconds=180)
+    def final_win_next(self) -> OperationRoundResult:
+        # 等待目标 = 对局详情页的三个识别标志(等于框架认出对局详情);
+        # 「标识-对局未完成」不是识别标志,通关局的对局详情页上读不到,不能当锚。
+        return self.round_by_find_and_click_area(
+            self.last_screenshot, '货币战争-结算-通关-战果', '按钮-下一步',
+            pre_delay=0, success_wait=2, retry_wait=2,
+            until_find_all=[('货币战争-结算-对局详情', '标识-我的阵容'),
+                            ('货币战争-结算-对局详情', '标识-主角光环'),
+                            ('货币战争-结算-对局详情', '标识-投资环境')])
 
     # ---- 节点:挑战失败 → 下一步(进对局详情) ----
 
