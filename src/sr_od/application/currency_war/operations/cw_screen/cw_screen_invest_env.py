@@ -112,7 +112,7 @@ class CwScreenInvestEnv(CwOperation):
     def _report_refresh_action(
             self, act: CwActionRefreshInvestCardsParam) -> 'WorldDecl | None':
         """刷新动作自上报:构造投资刷新状态副本声明喂入 sim——实机端口未装 = no-op(实机真值归重入观察覆盖),
-        装配后驱动整组重掷的状态副本分支。状态容器零写;局外(gs 缺席)静默跳过。返回声明(journal 记账面)。"""
+        装配后驱动整组重掷的状态副本分支。状态容器零写;局外(gs 缺席)静默跳过。返回声明。"""
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return None

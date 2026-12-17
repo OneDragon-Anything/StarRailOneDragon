@@ -38,7 +38,8 @@ class CwOpSettleConfirm(CwOperation):
     并且先读完结算读数再调(画面点完就走了)。本 op 不认画面:在别的画面调,会在那个坐标
     点一下并照样上报,上报落不落账由对局状态决定。
 
-    运行结果 data:上报后的一行世界声明;没有对局上下文时是空的。
+    运行结果 data:上报后的那份动作后果声明;经 MCP 透出时由 `run_result_data_of` 整形,
+    键的含义见 `run_operation` 工具说明。没有对局上下文时是空的。
 
     :param long_press: 为真时在同一个点按住 0.5 秒。宿主在结算屏一次停留里连续委托
         满 ``SETTLE_STAY_LONG_PRESS`` 次以后传真,是短点击不响应时的兜底;手动局不用传。

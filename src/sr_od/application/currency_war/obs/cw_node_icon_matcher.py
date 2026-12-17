@@ -45,8 +45,7 @@ ICON_NODE_KINDS: dict[str, str] = {
     'battle': 'battle', 'encounter': 'encounter', 'supply': 'supply',
     'reward': 'reward', 'boss': 'boss',
     # 菱形 = 带投资策略选择的战斗节点:进格后渲染交叉剑 + 标签「战斗」(标签直证,证据见 README「待证清单」),
-    # 与日程表折值、三票校验一致;探索结论见
-    # .temp/tracking/currency-war/autonomous/2026-12-06-cw-scene1-agent-live/货币战争-位面过渡-读数/explore.md。
+    # 与日程表折值、三票校验一致。
     'diamond': 'battle',
 }
 

@@ -111,7 +111,7 @@ class CwActionOpenBookcardOp(CwOperation):
             time.sleep(OVERLAY_ANIM_WAIT_S)
         detail = f'开书册卡槽{slot} ✓(发出即记账,落地归观察对账)'
         # 机械发出后自上报开卡腾位;实机端口未装时上报是 no-op。
-        # 上报声明进 round data(journal 记账用)。
+        # 上报声明进 round data。
         outcome = report_action_open_bookcard_param(
             gs, action,
             ChannelSig(family='logic_action',

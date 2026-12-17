@@ -156,7 +156,7 @@ class CwScreenInvestStrategy(CwOperation):
 
     def _report_refresh_action(
             self, act: CwActionRefreshInvestCardsParam) -> 'WorldDecl | None':
-        """刷新动作自上报:构造投资刷新状态副本声明并喂入 sim——实机端口未装 = no-op(实机真值归重入观察覆盖,零行为变化),装配后驱动刷新状态副本侧分支(槽位重掷 + 计数扣减)。状态容器零写;局外(gs 缺席)静默跳过。返回声明(随 round data 携带,journal 记账面)。"""
+        """刷新动作自上报:构造投资刷新状态副本声明并喂入 sim——实机端口未装 = no-op(实机真值归重入观察覆盖,零行为变化),装配后驱动刷新状态副本侧分支(槽位重掷 + 计数扣减)。状态容器零写;局外(gs 缺席)静默跳过。返回声明(随 round data 携带)。"""
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             return None
@@ -220,7 +220,7 @@ class CwScreenInvestStrategy(CwOperation):
                 # 动画窗固定等待(机械时序,非判效)→ 结束本次访问:本访问零比对(刷后不重读不比对不重决策)。
                 time.sleep(CwScreenInvestStrategy.REFRESH_ANIM_WAIT_S)
                 # 刷新动作自上报:状态容器零写(真值归重入观察覆盖),取状态副本声明喂入 sim——
-                # 实机端口未装 = no-op,装配后驱动槽位重掷 + 计数扣减;声明随 round data 携带(journal 记账面)。
+                # 实机端口未装 = no-op,装配后驱动槽位重掷 + 计数扣减;声明随 round data 携带。
                 _decl = self._report_refresh_action(act)
                 log.info(f'[cw-strat] 槽{_s}刷新终结交回:重进后重观察重决策')
                 return self.round_success('投资策略刷新终结交回(重进重观察重决策)',
