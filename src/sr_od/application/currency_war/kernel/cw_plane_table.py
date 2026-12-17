@@ -26,9 +26,9 @@ _NODES_OF_PLANE_WARNED: set[str] = set()
 
 def nodes_of_plane(session) -> int:
     """本位面轮数真值:真值源 = gs.node_books.plane_node_table(开局帧实读,位面内恒定),P1=9、P2=7,
-    P3 进表自适应。表缺 → 回退节点序列默认表按**当前位面**取长(当前位面从状态容器节点读口取;
-    当前位面取不到或序列表缺该位面,才退第 1 位面长),并记一次性 [cw!][plane_table] 告警,
-    写明答的是哪一位面、用的是哪一位面的长度。
+    P3 进表自适应。表缺 → 回退节点序列表按**当前位面**取长(场字段在就用它,否则用默认表;
+    当前位面从状态容器节点读口取,当前位面取不到或序列表缺该位面,才退第 1 位面长),
+    并记一次性 [cw!][plane_table] 告警,写明答的是哪一位面、用的是哪一位面的长度。
     """
     table = _probe_books(session).plane_node_table
     if table:
@@ -68,7 +68,7 @@ def nodes_of_plane(session) -> int:
     if key not in _NODES_OF_PLANE_WARNED:
         _NODES_OF_PLANE_WARNED.add(key)
         _log.warning('[cw!][plane_table] plane_node_table 缺(%s)→ 位面 %s 轮数'
-                     '回退节点序列默认表 p%s=%d(表回填后自适应)',
+                     '回退节点序列表长度 p%s=%d(场字段在用它,否则默认表;表回填后自适应)',
                      key, plane if plane is not None else '未知',
                      fallback_plane, fallback)
     return fallback
