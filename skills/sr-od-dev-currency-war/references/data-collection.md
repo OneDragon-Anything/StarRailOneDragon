@@ -55,7 +55,6 @@
 
 - 同费种类数 `DISTINCT_CARDS_PER_COST` 从角色注册表(`cw_character/characters.json`)**派生**(改注册表自动传导)。
 - 合成图谱 `cw_synthesis`:从装备注册表(`cw_equipment/equipments.json`)的 `recipes` 字段(官方 API compose_list)**import 期派生**(注册表改/重拉自动跟上,无手抄);不直接采集——采集入口是装备注册表生成器 `gen_equip_registry.py`。
-- 节点类型/连胜数的**读取**(非采集):节点行 `cw_node_reader`(HoughCircles 找圆 + HSV 分走过/当前/未来 + 未来格用官方节点图标库认图标 + 当前格读节点名标签);连胜 `parse_streak`(结算屏「连胜×N」前缀=方向,fixture 核实)——这些是观测层不是数据采集,别混。
 
 ## 五、建模增量层(API 给不了的人工属性)
 
