@@ -22,7 +22,8 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 
 def report_action_level_up_param(gs: GameState, param: Any, sig: ChannelSig,
                                  executed: ShopActionExecuted | None = None) -> LogicOutcome:
-    """购买经验上报(单击/多击):xp/level 跨门槛推进(推进算子 = ``xp_apply_clicks``,跨级连跳+溢出结转)+ gold −cost×clicks 直写。
+    """购买经验上报(单击/多击):xp/level 跨门槛推进(推进算子 = ``xp_apply_clicks``,跨级连跳+溢出结转)+ 金本位帧 gold −cost×clicks 直写。
+    血本位帧(blood_xp_mode 在场,购经验花血非花金)金币不动、金币花费事件不置位;血账不推算写(hp 写端纪律为种子→先验→真读),血真值归观察域。
     跳写对 (level, xp) 同进退——任一未读整体跳写(等级滞留会让下一击按旧级重算,花金零等级推进);deploy_cap 不写(容量真值归观察防抖读,``max_units_of`` 的 cap<level 兜底承接升级增量)。
     达帽 = applied=False + reason='level_cap' 零写(帽取自 ``cw_economy.level_cap_of``:无卡 = MAX_PLAYER_LEVEL,持等级帽卡 = 注册表覆写);executed None = 击数自算 1(理想执行,sim 路径)。
     升级连锁(商业间谍/节节高升/窗口记位):三块连锁统一在升级值变更回调(``cw_levelup_callbacks.on_level_up_change``,宿主 = ``GameState._write_logic_frame`` level 分支尾;源 = 任意经验来源升级,不只买经验动作)——本上报函数的跨级 level 直写在写尾自动触发全套连锁,本函数零连锁代码。
@@ -54,10 +55,15 @@ def report_action_level_up_param(gs: GameState, param: Any, sig: ChannelSig,
     _cap = level_cap_of(gs)
     if level_of(gs) >= _cap:
         return LogicOutcome(applied=False, reason='level_cap')
-    g = gs.gold.value
-    if g is not None:
-        _w(gs.gold, int(g) - int(getattr(param, 'cost', 0) or 0) * clicks,
-           'proj_levelup_gold')
+    # 血本位帧购经验花血非花金(判定源 blood_xp_mode,与 op 侧金闸、策略侧经验批支付门同一来源):
+    # 金写与花费事件都跳;血账不推算写(hp 写端纪律 = 种子→先验→真读),血真值归观察域。
+    from sr_od.application.currency_war.kernel.cw_investments import blood_xp_mode
+    _blood = blood_xp_mode(gs)
+    if _blood is None:
+        g = gs.gold.value
+        if g is not None:
+            _w(gs.gold, int(g) - int(getattr(param, 'cost', 0) or 0) * clicks,
+               'proj_levelup_gold')
     _lv_v = gs.level.value
     xp_v = gs.xp.value
     if xp_v is not None and _lv_v is not None:
@@ -71,8 +77,9 @@ def report_action_level_up_param(gs: GameState, param: Any, sig: ChannelSig,
     # 升级窗口达成位记录(环境「成功经验」通道主插入位置):内部自判条目在场 ∧ 未记录 ∧ level_of >= 阈值;
     # xp-only 帧也扫,兜住迟到达的漏记纠偏
     _record_lv8_window_start(gs)
-    # 金币花费事件置位(存款回报条件输入):零费击(cost×clicks=0)不计花费;cost 缺省 0 视同零费
-    if int(getattr(param, 'cost', 0) or 0) * clicks > 0:
+    # 金币花费事件置位(存款回报条件输入):零费击(cost×clicks=0)不计花费;cost 缺省 0 视同零费;
+    # 血本位帧零金变动不属花费事件(与买牌免费帧豁免同口径)
+    if _blood is None and int(getattr(param, 'cost', 0) or 0) * clicks > 0:
         mark_gold_spent(gs, produced_by='CwActionLevelUpParam', sig=_grp_sig)
     # 升级连锁状态副本声明出队(上报尾取走即清):买经验单次 level 写 = 单值变迁,
     # 队列至多含本动作刚写入的声明;余项(防御形态)留待模拟器 advance 尾统一排空,留 log 不静默。
