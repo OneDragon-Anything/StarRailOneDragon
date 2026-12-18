@@ -16,13 +16,13 @@
 读屏与写状态的实现不在画面 op,在底层函数 `operations/cw_screen/cw_screen_invest_env_observer.py::observe_invest_env_screen`。MCP 的 `analyze_screen` 在投资环境画面上调的也是它(画面观察器 `InvestEnvObserver`):识别只有这一段,两边只是调用方不同。它做两步:
 
 1. 认一遍 `obs/cw_invest_env_obs.py::read_invest_env_frame`,同一帧读两样,**每次进屏都重读**:
-   - 卡名:`read_invest_env_card_names`(「读区-环境名横带」OCR → 2–8 字含汉字的条目,按画面从左到右)→ `standardize_invest_env_options` 两段转换归一(观察标准化门,规范 = [op-layer.md](op-layer.md) §1.1):形变归一 `normalize_invest_name` 精确命中名单 → 不中再 `lcs_resolve_strict`(下限 `ENV_LCS_THRESHOLD` ∧ 最高/次高分差 ≥ `ENV_LCS_AMBIGUITY_MARGIN`;分差过近 = 名单里两个名字分不出来,拒判);任一候选两段皆不中、或两张卡对上同一个名字 = 归一失败;
+   - 卡名:`read_invest_env_card_names`(「读区-环境名横带」OCR → 2–8 字含汉字的条目,按画面从左到右)→ `standardize_invest_env_options` 逐格转换归一(观察标准化门,规范 = [op-layer.md](op-layer.md) §1.1):每格两段——形变归一 `normalize_invest_name` 精确命中名单(`exact`)→ 不中再 `lcs_resolve_strict`(下限 `ENV_LCS_THRESHOLD` ∧ 最高/次高分差 ≥ `ENV_LCS_AMBIGUITY_MARGIN`;分差过近 = 名单里两个名字分不出来,拒判,`approx`);两段皆不中 = 那一格认不出(`CANDIDATE_UNKNOWN`),不再连坐整份名单;两张卡归到同一个名字(三张卡互不相同,重名一定是读错了)时只把冲突的格降成认不出,精确命中的留一格(`demote_duplicate_slots`);
    - 刷新剩余:`read_invest_refresh_counts(ctx, screen, 'env')`(「区域-剩余次数行」),首条 = (剩余次数, x, y),读缺 = None。
-2. 上报:读到了卡名但归一失败 = 这一步不做,交回失败(错名写进状态会一路传到选卡决策);其余情况组载荷 `CwScreenInvestEnvObs`,有对局上下文时调 `report_screen_invest_env_obs`(卡名写 `invest_env_opts`、刷新剩余写 `env_refresh_left`;没读到卡名时它自己不写,次数读不到时不写次数)。
+2. 上报:名单每帧都写——读得清的格写规范名、认不出的格写标记;一张卡名都没读到时写三个标记(「全部认不出」),坐标伴随域 `invest_env_opts_xy` 写空(本画面没有逐卡区,点不了任何一张);次数读不到时不写次数。组载荷 `CwScreenInvestEnvObs`,有对局上下文时调 `report_screen_invest_env_obs`。
 
-传历史图(不是刚从游戏窗口截的)或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`invest_env_extras_of`)从同一份读数拼出,键集 = `INVEST_ENV_EXTRAS_DOC`(`env_names` 是画面上的原名、`refresh_left` 是刷新剩余次数)。
+传历史图(不是刚从游戏窗口截的)或没有对局上下文时只出读数,不写状态。给 agent 看的结果(`invest_env_extras_of`)从同一份读数拼出,键集 = `INVEST_ENV_EXTRAS_DOC`(`envs` 每项 `name` 是画面上的原样名——对不对得上名单看回执 `unknown_slots.options`,认不出的格号在里面;一张都没读到时三项都在、`name` 为 null、没有坐标;`refresh_left` 是刷新剩余次数)。
 
-归一失败的三种形态在 bot 侧表现相同:观察 node round_fail 整函数早退,不写状态容器不上报,交外循环重观察重读;状态容器 `invest_env_opts` 值域自此 = 标准注册名。残余风险登记:共享词素族单字误读(如「击口概念股」对击破/追击概念股近分跨名借分)由分差拒判拦截,表现为该访问 round_fail 多一轮重观察,非静默错名;残余风险 = 分差内真歧义被判失败,同为多一轮重观察。决策零参读状态容器槽,刷新闸直接消费 obs 携带读数。
+名单里有认不出的格时,bot 侧画面 op 以 round_fail 结束这次访问、交外循环重观察重读(名单已写进状态容器,闸挡的是策略器);agent 一侧名单照写,按回执 `unknown_slots.options` 重读,或确认后带 `force_unknown` 强制(守卫与坐标取法的规范 = skill `sr-od-dev-currency-war` 的 `references/flow/guards.md` §7)。残余风险登记:共享词素族单字误读(如「击口概念股」对击破/追击概念股近分跨名借分)由分差拒判拦截,表现为那一格认不出、重读一轮,非静默错名。决策零参读状态容器槽,刷新闸直接消费 obs 携带读数。
 
 ## 4. 动作面
 
@@ -30,7 +30,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickInvestOp`(`CwActionPickInvestEnvParam`,投资两屏拆类后两行同指一 op) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`(坐标元素非法仍是守卫断言),都零点击零回执;点卡坐标 = 状态容器坐标伴随域 `invest_env_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心(胶囊形按钮,微距拖拽点),不截图不找钮 | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_env_param` → `gain_invest_env` 整链(active_env 注册 + portal 登记 + 环境赠卡入席;reason=`gain_chain_applied`,见 §6)——不分步、不等落地证据;随后自己写回执(`detail` = `slot=N name=…`) | **是(访问终结)**:动作 op 交回成功后 `round_success` 结束本次访问,交回失败以 `round_fail` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
+| `CwActionPickInvestOp`(`CwActionPickInvestEnvParam`,投资两屏拆类后两行同指一 op) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪、坐标域为 `None` = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`(坐标元素非法仍是守卫断言),都零点击零回执;目标格认不出(名单里是标记 `unknown`)时手动局构造 op 抛 `ValueError`(带 `force_unknown=True` 放行),名单全部认不出时坐标域为空、按「坐标未就绪」失败,带强制参数也不点;点卡坐标 = 状态容器坐标伴随域 `invest_env_opts_xy[slot - 1]`;确认钮 = 画面档「按钮-确认」中心(胶囊形按钮,微距拖拽点),不截图不找钮 | **即时上报**(动作 op 内,机械链发出后立即):`report_action_pick_invest_env_param` → 目标格认不出且没带强制参数 = 拒单 `target_unknown:invest_env_opts[N]`(对所有调用方生效,点击已发生、账不落,动作 op 以「记账拒单」失败);带了强制参数 = 受理但选了哪个环境不记账(`active_env` 不写,落一行 `forced_unknown_pick` 语义申报,状态文案写明连带后果);正常名字 → `gain_invest_env` 整链(active_env 注册 + portal 登记 + 环境赠卡入席;reason=`gain_chain_applied`,见 §6)——不分步、不等落地证据;随后自己写回执(`detail` = `slot=N name=…`,认不出的格 `name=unknown`) | **是(访问终结)**:动作 op 交回成功后 `round_success` 结束本次访问,交回失败以 `round_fail` 结束本次访问;确认未生效 = 代码 bug(外循环重识别重派,修法 = 点击链可靠性) |
 | 整组重掷刷新(无注册表动作 op;`CwActionRefreshInvestCardsParam` 仅策略建议载体) | 画面 op 内置动作(`_decide_and_act` 刷新终结分支:点画面档「按钮-整组刷新」中心,`safe_click`;缺 area = `round_fail` 显式失败,不点击) | 无自上报(计数读数只作零效果保留证据,缺陷分键 `invest_env.refresh_no_effect`) | **是(访问终结)**:点击 + 动画窗 + 保留证据重读后 `round_success` 即结束本次访问;外循环重进 = 入口重建 |
 
 单决策体 `_decide_and_act`(零参,输入 = 观察轮 obs 载体):
@@ -89,7 +89,7 @@ act = match.strategy.decide_invest_env()(零参,输入 = 状态容器标准名
 |---|---|---|
 | 整组刷新点击 | **访问终结** | round_success 返回主循环重进 = 入口重建,重进后重观察重分类 |
 | 选卡确认链派发 | **访问终结** | round_success 返回主循环重新分发(本屏身份分支链尾接 `CwScreenWaitOneOne`;结果已即时上报写入;确认未生效 = 代码 bug,overlay 残留由外循环重识别重派) |
-| 观察转换失败(标准化门) | 显式失败 | round_fail 不写不上报,返回主循环重新观察重读 |
+| 名单里有认不出的格(标准化门) | 显式失败 | 名单已写进状态容器(认不出的格写标记),round_fail 交回主循环重读;闸挡的是策略器,agent 一侧照读回执 |
 | 空候选/决策无有效输出 | 显式失败 | round_fail 交外循环(不发出无依据的动作) |
 | 入口识别标志 miss | op FAIL | 返回主循环按当前画面重分发 |
 
@@ -131,5 +131,5 @@ act = match.strategy.decide_invest_env()(零参,输入 = 状态容器标准名
 ## 9. 遥测与测试面
 
 - journal op 名 =「投资环境」(本屏身份分支链另有「等待 1-1」独立行);op 内日志 tag = `[cw-env]`(计数读数/options/chose/reason、刷新结束本次访问)。
-- 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/obs/test_cw_invest_env_obs.py`(读法:归档帧、本赛季帧、归一不猜)、`application/currency_war/obs/test_cw_node_obs.py`(刷新次数漏读时补读)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_env_observer.py`(底层函数与观察器:只读一次、归一失败不写、没读到卡名不写、没有对局上下文和历史图不写)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_env.py`(观察节点调底层函数一次、接到状态容器;空候选不问策略直接失败)、`application/currency_war/operations/test_cw_loop.py`(主循环分发上的接线)、`backend/test_screen_observer_scan.py` 与 `backend/test_screen_recognizer_scan.py`(这一屏登记的是观察器、不再有识别器)。
+- 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/obs/test_cw_invest_env_obs.py`(读法:归档帧逐格认不出、本赛季帧、逐格归一与同名冲突降级)、`application/currency_war/obs/test_cw_node_obs.py`(刷新次数漏读时补读)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_env_observer.py`(底层函数与观察器:只读一次、认不出的格写标记、全部认不出坐标写空、上一帧已知被当帧盖掉并留证、没有对局上下文和历史图不写)、`application/currency_war/operations/cw_screen/test_cw_screen_invest_env.py`(观察节点调底层函数一次、接到状态容器;名单里有认不出的格交回重读;空候选不问策略直接失败)、`application/currency_war/operations/cw_op/test_cw_pick_invest_action.py`(点卡与确认链;目标格认不出:手动局构造拒绝、强制放行零记账、自动局末道拒单)、`application/currency_war/kernel/cw_action_report/test_pick_invest_env.py`(上报函数:守卫拒单与强制零写)、`application/currency_war/operations/test_cw_loop.py`(主循环分发上的接线)、`backend/test_screen_observer_scan.py` 与 `backend/test_screen_recognizer_scan.py`(这一屏登记的是观察器、不再有识别器)。
 - game 侧知识:画面与机制(环境 = 整局增益) = [screens/货币战争-投资环境.md](../../../../../../skills/sr-od-currency-war/references/screens/货币战争-投资环境.md);环境刷新判据 = `kernel/cw_events.py` 环境帧分支 + [../skill strategy/13_pick_family.md](../skill strategy/13_pick_family.md) §1。
