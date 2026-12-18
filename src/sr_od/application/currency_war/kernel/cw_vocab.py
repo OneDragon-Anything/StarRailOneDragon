@@ -544,32 +544,36 @@ class CwActionWearEquipParam:
         return cls(**{k: v for k, v in d.items() if k in known})
 
 
-# equip 模式拖放落点禁入装备栏左列(slot 10..15,x<1800):游戏里拖到哪一格都行,是机器拖拽放到左列格时
-# 会被游戏认成同一行右列的装备(行对、列错),原因未查清,查清以前先拦,防拖错件、记错账。
-# 阈值 = 两列读数界的整值分界(左列上界 ≈1770、右列下界 ≈1841);左列件照常可当拖拽源。
-EQUIP_TGT_LEFT_COLUMN_X_MAX: int = 1800
+# equip 目标的装备栏槽位号边界(三条各管一段,各有各的放行条件,不并成一个名单):
+# 左列 = 槽位号 10..15:机器拖拽放到左列格会被游戏认成同一行右列的装备(行对、列错),原因未查清
+# (T-500),查清以前先拦,防拖错件、记错账;查清以后放开只改 EQUIP_TGT_LEFT_COLUMN_SLOT_MIN;
+# 材料带 = 槽位号 1..3:那一行只放消耗品,装备从行 2 起,没有一件工具的装备目标会落在那里,
+# 拖过去游戏怎么处理没有实机样本,拿不准就拒,样本出来再定放不放(改回把 MAX 改 0)。
+# 左列、材料带、同格三条只在实机判(模拟局占位槽位号没有几何意义)。
+EQUIP_BAR_SLOT_MAX: int = 15
+EQUIP_TGT_LEFT_COLUMN_SLOT_MIN: int = 10
+EQUIP_TGT_MATERIAL_TRAIL_SLOT_MAX: int = 3
 
 
 @dataclass
 class CwActionFurnaceUseParam:
-    """冶金炉(双模式:动态坐标显式传 tool_cx/tool_cy 源,equip 模式另带 tgt_cx/tgt_cy 目标,char 模式带 row/slot + back_slot_count)。
-    记账层用坐标伴随域 gs.owned_equip_xy 按上报坐标反查内容记账,名称字段零消费(纯日志);
-    反查不到 = 记账拒单(源键 tool_xy_unresolved / equip 目标键 tool_target_xy_unresolved),拒单后禁止补拖。
+    """冶金炉(双模式:动态坐标显式传 tool_cx/tool_cy 源,equip 模式带装备栏槽位号 slot,char 模式带 row/slot + back_slot_count)。
+    记账层:源 = 坐标伴随域 gs.owned_equip_xy 按上报坐标反查,equip 目标 = 逐格伴随读数
+    gs.owned_equip_cells 按槽位号取格;名字 op 从对局状态自读(参数面无名字字段)。
+    反查不到 = 记账拒单(源键 tool_xy_unresolved / equip 目标键 tool_target_slot_unresolved),拒单后禁止补拖。
     target_kind='equip':拖装备 = 原地变异同类型随机;'char':拖角色 = 全拆 + 每件变异随机(变异面不走获得链不触发获得回调)。
-    [索引/坐标定义] tgt_cx/tgt_cy: 同域 owned 目标件格心,0 = 未传哨兵(op 守卫拒零值),与源同格、装备栏左列格(见 EQUIP_TGT_LEFT_COLUMN_X_MAX)= 构造期拒;slot: 排内 1 基画面物理槽位。
+    [索引/坐标定义] slot 双义:equip 分支 = 装备栏 1 基槽位号 1..15(0 = 未传哨兵,必填;与源同格、
+    左列 10..15、材料带 1..3(见 EQUIP_TGT_LEFT_COLUMN_SLOT_MIN / EQUIP_TGT_MATERIAL_TRAIL_SLOT_MAX)实机构造期拒);
+    char 分支 = 排内 1 基画面物理槽位。
     """
     target_kind: str    # 'equip' | 'char'(作用对象模式;值域封闭)
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
     tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
-    tgt_cx: int = 0     # equip 模式目标件格心 x(0 = 未传哨兵,op 守卫拒零)
-    tgt_cy: int = 0     # equip 模式目标件格心 y(0 = 未传哨兵,op 守卫拒零)
-    row: str = ''        # target_kind='char':见上方通用坐标系声明
-    slot: int = 0        # target_kind='char':画面物理槽位 1 基
+    row: str = ''        # target_kind='char':见上方通用坐标系声明;equip 分支必须为空
+    slot: int = 0        # equip 分支:装备栏 1 基槽位号 1..15,0 = 未传;char 分支:排内画面物理槽位 1 基
     back_slot_count: int | None = None
     # [索引定义] 后排槽位画面物理总数 n(6-9,布局档键域);取值时机 = 生成期快照(发出点 back_capacity_of 现读);
-    # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行忽略。
-    item_name: str = ''  # 语义参数(equip 模式目标件名;纯日志,机械面与记账面零消费)
-    char_name: str = ''  # 语义参数(char 模式目标角色名;纯日志,可省)
+    # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行与 equip 分支忽略。
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
@@ -586,24 +590,20 @@ class CwActionFurnaceUseParam:
 
 @dataclass
 class CwActionPrivilegeCardUseParam:
-    """特权赋予卡(两条分支;动态坐标显式传 tool_cx/tool_cy 源,equip 模式另带 tgt_cx/tgt_cy 目标,
+    """特权赋予卡(两条分支;动态坐标显式传 tool_cx/tool_cy 源,equip 模式带装备栏槽位号 slot,
     char 模式带 row/slot + back_slot_count;字段坐标定义同 CwActionFurnaceUseParam)。
     反查不到 = 记账拒单零写,拒单后禁止补拖(拒单码同 CwActionFurnaceUseParam 族)。
-    target_kind='equip'(库存分支,现役执行分支):反查产物件名替换为对应·特权名
+    target_kind='equip'(库存分支,现役执行分支):按槽位号取格反查产物件名替换为对应·特权名
     (映射 = cw_effect_inventory.privilege_counterpart);'char'(拖角色入账分支)不支持——收到 char 分支 = 零写留存证据(tool_privilege_worn_unsupported)。
     """
     target_kind: str    # 'equip' | 'char'(值域封闭,同 CwActionFurnaceUseParam)
     tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
     tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
-    tgt_cx: int = 0     # equip 模式目标件格心 x(0 = 未传哨兵,op 守卫拒零)
-    tgt_cy: int = 0     # equip 模式目标件格心 y(0 = 未传哨兵,op 守卫拒零)
-    row: str = ''        # target_kind='char':见上方通用坐标系声明
-    slot: int = 0        # target_kind='char':画面物理槽位 1 基
+    row: str = ''        # target_kind='char':见上方通用坐标系声明;equip 分支必须为空
+    slot: int = 0        # equip 分支:装备栏 1 基槽位号 1..15,0 = 未传;char 分支:排内画面物理槽位 1 基
     back_slot_count: int | None = None
     # [索引定义] 后排槽位画面物理总数 n(6-9,布局档键域);取值时机 = 生成期快照(发出点 back_capacity_of 现读);
-    # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行忽略。
-    item_name: str = ''  # 语义参数(equip 模式目标件名;纯日志,机械面与记账面零消费)
-    char_name: str = ''  # 语义参数(char 模式目标角色名;纯日志,可省)
+    # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行与 equip 分支忽略。
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
@@ -632,7 +632,6 @@ class CwActionWrenchUseParam:
     back_slot_count: int | None = None
     # [索引定义] 后排槽位画面物理总数 n(6-9,布局档键域);取值时机 = 生成期快照(发出点 back_capacity_of 现读);
     # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行忽略。
-    char_name: str = ''  # 语义参数(目标角色名;纯日志,机械面与记账面零消费,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
@@ -661,7 +660,6 @@ class CwActionPrecisionWrenchUseParam:
     back_slot_count: int | None = None
     # [索引定义] 后排槽位画面物理总数 n(6-9,布局档键域);取值时机 = 生成期快照(发出点 back_capacity_of 现读);
     # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行忽略。
-    char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
@@ -690,7 +688,6 @@ class CwActionStaffProjectorUseParam:
     back_slot_count: int | None = None
     # [索引定义] 后排槽位画面物理总数 n(6-9,布局档键域);取值时机 = 生成期快照(发出点 back_capacity_of 现读);
     # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行忽略。
-    char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
@@ -717,7 +714,6 @@ class CwActionPerfectProjectorUseParam:
     back_slot_count: int | None = None
     # [索引定义] 后排槽位画面物理总数 n(6-9,布局档键域);取值时机 = 生成期快照(发出点 back_capacity_of 现读);
     # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行忽略。
-    char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 
@@ -745,7 +741,6 @@ class CwActionLuckyTokenUseParam:
     back_slot_count: int | None = None
     # [索引定义] 后排槽位画面物理总数 n(6-9,布局档键域);取值时机 = 生成期快照(发出点 back_capacity_of 现读);
     # 缺省 None = 没传,动作 op 取对局状态 back_layout 的观察值,没有观察值时带原因失败;front 行忽略。
-    char_name: str = ''  # 语义参数(目标角色名;纯日志,可省)
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
 

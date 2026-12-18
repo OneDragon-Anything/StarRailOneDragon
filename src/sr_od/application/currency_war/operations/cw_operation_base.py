@@ -23,6 +23,8 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     bench_slot_is_unknown,
     candidate_default_reject_on,
     candidate_unknown_slots,
+    equip_cell_is_unknown,
+    owned_equip_cell_at,
     unit_is_unknown,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import Action
@@ -37,6 +39,11 @@ _SENTINEL_FRAME: np.ndarray | None = None
 #: 没就绪的一类;四个用到后排格数的动作 op 共用)。
 BACK_LAYOUT_UNREADY_FAIL: str = (
     '没传后排格数,状态容器里还没有有效的观察值;先调一次 analyze_screen 再动作')
+
+#: 动作 op 要用装备目标、对局状态里还没有装备栏逐格读数时的失败文案(对局状态
+#: 没就绪的一类;用工具动作 op 的 equip 分支用)。
+EQUIP_READING_UNREADY_FAIL: str = (
+    '对局状态里没有装备栏读数;先调一次 analyze_screen 再动作')
 
 
 def _sentinel_frame() -> np.ndarray:
@@ -59,14 +66,18 @@ def reject_unknown_slot(gs: GameState | None, domain: str, slot: int,
     """动作的目标格子是未知格(有东西但认不出)时抛 ValueError;对局状态没就绪时不报,留给 run。
     force(= 强制执行参数 force_unknown)为真时不报:调用方自己看过画面、确认过这一格是什么。
     域的名字、槽位号是整数、槽位在范围内,由调用方自己的构造期检查先查,这里不重复查。
-    [索引定义] domain ∈ bench / front / back;slot = 该域 1 基物理槽号,取值时机 = 构造 op 那一刻现读对局状态。
+    [索引定义] domain ∈ bench / front / back / equip;slot = 该域 1 基物理槽号(equip = 装备栏
+    1..15),取值时机 = 构造 op 那一刻现读对局状态;equip 域的读数没读到时那一格取不到元素,自然不报。
     规则出处 flow/action-op.md「带强制参数的拒绝」。"""
     if gs is None or force:
         return
-    name = {'bench': '备战席', 'front': '前排', 'back': '后排'}[domain]
+    name = {'bench': '备战席', 'front': '前排', 'back': '后排',
+            'equip': '装备栏'}[domain]
     if domain == 'bench':
         slots = gs.bench.value.slots if gs.bench.value is not None else []
         is_unknown = 1 <= slot <= len(slots) and bench_slot_is_unknown(slots[slot - 1])
+    elif domain == 'equip':
+        is_unknown = equip_cell_is_unknown(owned_equip_cell_at(gs, slot))
     else:
         row = (gs.deployed.value.front_slots if domain == 'front'
                else gs.deployed.value.back_slots) if gs.deployed.value is not None else []

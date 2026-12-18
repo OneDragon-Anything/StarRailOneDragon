@@ -446,16 +446,21 @@ def admitted_tool_actions(actions: list[ToolAction]) -> list[ToolAction]:
 
 def tool_use_params_of(gs, atoms: list[tuple[str, str, str]]
                        ) -> tuple[list, int]:
-    """工具原子判据条 → equip 模式动作参数列表 + 坐标缺席原子数。
+    """工具原子判据条 → equip 模式动作参数列表 + 缺席原子数。
     ``atoms`` = (tool_name, action_kind, target_name),``action_kind`` 词表外直接报错。
-    坐标从 ``gs.owned_equip_xy`` 按名游标序贯消费,双坐标齐备才产原子;任一缺席本帧不产(计数返回值)。
-    落点守卫(实机):目标候选在装备栏左列(< ``EQUIP_TGT_LEFT_COLUMN_X_MAX``)不可当落点
-    (机器拖拽放到左列格会被游戏认成同行右列的装备,见 ``EQUIP_TGT_LEFT_COLUMN_X_MAX``),
-    推进目标游标换下一候选(左列件只当拖拽源),候选全左列 = 本帧不产计数;工具源候选不判列;
-    sim 装配 = 机械拖拽不发生,占位坐标不判列。
+    源坐标从 ``gs.owned_equip_xy``、目标槽位号从 ``gs.owned_equip_cells`` 按名游标序贯消费,
+    源坐标与目标槽位号齐备才产原子;任一缺席本帧不产(计数返回值)。
+    落点守卫(实机):目标候选槽位号在装备栏左列(≥ ``EQUIP_TGT_LEFT_COLUMN_SLOT_MIN``)或
+    顶部材料带(≤ ``EQUIP_TGT_MATERIAL_TRAIL_SLOT_MAX``)不可当落点(见两常量的注释),
+    推进目标游标换下一候选(左列件只当拖拽源),候选全不可当落点 = 本帧不产计数;
+    工具源候选不判;sim 装配 = 机械拖拽不发生,占位槽位号没有几何意义,不判。
     """
+    from sr_od.application.currency_war.kernel.cw_game_state import (
+        owned_equip_slots_of,
+    )
     from sr_od.application.currency_war.kernel.cw_vocab import (
-        EQUIP_TGT_LEFT_COLUMN_X_MAX,
+        EQUIP_TGT_LEFT_COLUMN_SLOT_MIN,
+        EQUIP_TGT_MATERIAL_TRAIL_SLOT_MAX,
         CwActionFurnaceUseParam,
         CwActionPrivilegeCardUseParam,
     )
@@ -463,14 +468,23 @@ def tool_use_params_of(gs, atoms: list[tuple[str, str, str]]
     # kernel → sim 判据经 cw_sim_ports 函数内惰性 import(模块级反向即环)
     from sr_od.application.currency_war.sim import cw_sim_ports
     xy_map = gs.owned_equip_xy.value or {}   # None 守卫:未就绪 → 全跳过
+    cells_unobserved = gs.owned_equip_cells.value is None
     cursor: dict[str, int] = {}
     params: list = []
     skipped = 0
     guard_live = cw_sim_ports.mechanical_io_allowed()
 
-    def _peek(name: str):
+    def _peek_xy(name: str):
         """按名窥视当前游标坐标候选(不推进;缺席 = None)。"""
         cands = xy_map.get(name) or []
+        k = cursor.get(name, 0)
+        return cands[k] if k < len(cands) else None
+
+    def _peek_slot(name: str):
+        """按名窥视当前游标槽位号候选(不推进;缺席 = None)。"""
+        if cells_unobserved:
+            return None   # 格子读数没读到:候选恒缺席(全跳过)
+        cands = owned_equip_slots_of(gs, name)
         k = cursor.get(name, 0)
         return cands[k] if k < len(cands) else None
 
@@ -483,15 +497,16 @@ def tool_use_params_of(gs, atoms: list[tuple[str, str, str]]
             raise AssertionError(
                 f'tool_use_params_of action_kind={action_kind!r} 词表外'
                 '(值域 = furnace_single/privilege_upgrade)')
-        tool_c = _peek(tool_name)
-        tgt_c = _peek(target_name)
-        while guard_live and tgt_c is not None \
-                and tgt_c[0] < EQUIP_TGT_LEFT_COLUMN_X_MAX:
-            # 左列候选不可当落点(见 EQUIP_TGT_LEFT_COLUMN_X_MAX):推进目标
-            # 游标换下一候选,防左列候选白占游标卡死同帧右列候选。
+        tool_c = _peek_xy(tool_name)
+        tgt_slot = _peek_slot(target_name)
+        while guard_live and tgt_slot is not None \
+                and (tgt_slot >= EQUIP_TGT_LEFT_COLUMN_SLOT_MIN
+                     or tgt_slot <= EQUIP_TGT_MATERIAL_TRAIL_SLOT_MAX):
+            # 不可当落点的候选(左列/材料带):推进目标游标换下一候选,防
+            # 不可落点候选白占游标卡死同帧可落点候选。
             cursor[target_name] = cursor.get(target_name, 0) + 1
-            tgt_c = _peek(target_name)
-        if tool_c is None or tgt_c is None:
+            tgt_slot = _peek_slot(target_name)
+        if tool_c is None or tgt_slot is None:
             skipped += 1
             continue
         cursor[tool_name] = cursor.get(tool_name, 0) + 1
@@ -499,6 +514,5 @@ def tool_use_params_of(gs, atoms: list[tuple[str, str, str]]
         params.append(param_cls(
             target_kind='equip',
             tool_cx=int(tool_c[0]), tool_cy=int(tool_c[1]),
-            tgt_cx=int(tgt_c[0]), tgt_cy=int(tgt_c[1]),
-            item_name=target_name))
+            slot=int(tgt_slot)))
     return params, skipped
