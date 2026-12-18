@@ -5,6 +5,7 @@
 - 退出流程画面(ROUTE_BY_SCREEN)→ 逐节点建档点击走完 弹窗→挑战失败→终局/通关战果→对局详情→战报→大厅;
 - A 类备战态(含免战/茶歇预告两个出战钮形态变体)→ 点门形「退出对局」图标;
 - 其余对局中画面 → 默认委托 CwLoop(stop_at_prep=True) 到可交还备战态(零特判);
+- 演出页(货币战争-结算-演出,按钮还没出来的开场动画页)→ 只等,不委托不计入「认不出」;
 - 认不出 → 先读「点击空白加速」,读得到只等;读不到计数判战斗中 → 右上 X → 撤退;全链零 ESC、零全屏 OCR。
 """
 from typing import ClassVar
@@ -20,6 +21,9 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.cw_screen_state import (
     get_in_match_screen_name,
     is_exit_safe_prep_frame,
+)
+from sr_od.application.currency_war.obs.cw_settlement_obs import (
+    SETTLEMENT_ANIM_SCREEN,
 )
 from sr_od.application.currency_war.operations.cw_loop import CwLoop
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
@@ -128,13 +132,20 @@ class CwEntryExit(CwOperation):
     @operation_node(name='画面路由', is_start_node=True, node_max_retry_times=40,
                     timeout_seconds=600)
     def route(self) -> OperationRoundResult:
-        """三分发路由(判定序①-⑥):认出的画面必有去处——②③④⑤各自精确跳转,⑤兜住全部表外画面,
-        仅 None(认不出)走⑥计数兜底。
+        """三分发路由(判定序:演出页只等 → ①-⑥):认出的画面必有去处——演出页只等不委托
+        (按钮还没出来,等它放完;委托的对局循环会点空白加速),②③④⑤各自精确跳转,
+        ⑤兜住全部表外画面,仅 None(认不出)走⑥计数兜底。
         「能不能点退出」由③的屏名名单表达,不做按局部区域认备战的判定。
         """
         screen = self.last_screenshot
 
         name = get_in_match_screen_name(self.ctx, screen)
+
+        # 演出页的按钮还没出来:只等,不委托(委托的对局循环会点空白加速)
+        if name == SETTLEMENT_ANIM_SCREEN:
+            self._miss_streak = 0
+            return self.round_retry('结算演出中,等按钮出来', wait=3)
+
         st = self.ROUTE_BY_SCREEN.get(name) if name is not None else None
         if st is not None:
             self._miss_streak = 0
@@ -171,9 +182,10 @@ class CwEntryExit(CwOperation):
             self._miss_streak = 0
             return self.round_success(ST_DELEGATE)
 
-        # ⑥ 认不出(未建档/过渡帧):先读「点击空白加速」,读得到 = 结算开场动画没放完,
-        # 只等不点、把已累计的认不出计数清零(提示在场等于知道自己在哪);读不到才计数,
-        # 连续仍认不出按计数判战斗中 → 右上 X 兜底。不做 CwLoop 委托——已建档画面在⑤全部有去处。
+        # ⑥ 认不出(未建档/过渡帧):先读「点击空白加速」,读得到 = 演出页最早的几帧
+        # (两个识别标志还没全出来,只等分支认不出它;演出页本体在只等分支),只等不点、
+        # 把已累计的认不出计数清零(提示在场等于知道自己在哪);读不到才计数,
+        # 连续仍认不出按计数判战斗中 → 右上 X 兜底。不做 CwLoop 委托——其余已建档画面在⑤全部有去处。
         # 本帧没有截图(None,截屏失败或测试替身没给帧)时提示读不了,按读不到照原走计数。
         if self.last_screenshot is not None and self.round_by_find_area(
                 self.last_screenshot, '货币战争-结算',

@@ -3,7 +3,8 @@
 bot 侧(战斗等待状态机)复用「认一遍 + 上报」两个零件但自己连接——中间夹着 bot 专属步骤
 (拼遥测行、并第一页进度、带稳定门读金币)。读画面代码住 ``obs/cw_settlement_obs``。
 三类结算画面(「货币战争-结算」「货币战争-结算-终局」「货币战争-挑战失败」)登记同一读法,
-推进结算页是动作,不在底层函数里。
+推进结算页是动作,不在底层函数里;演出页(「货币战争-结算-演出」,按钮还没出来的开场动画页)
+是第四个登记的画面,只读不写、只交 ``progress_delta`` 一个键(见本文件末尾)。
 """
 from __future__ import annotations
 
@@ -17,9 +18,11 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 from sr_od.application.currency_war.obs.cw_settlement_obs import (
     CHALLENGE_FAILED_SCREEN,
     SETTLE_VERDICT_FAILED,
+    SETTLEMENT_ANIM_SCREEN,
     SETTLEMENT_FINAL_SCREEN,
     SETTLEMENT_SCREEN,
     SettlementFrameReading,
+    read_settle_anim_progress_delta,
     read_settle_gold,
     read_settlement_frame,
 )
@@ -203,3 +206,70 @@ class ChallengeFailedObserver(SettlementObserver):
     """团灭页(``货币战争-挑战失败``)的观察器:读法、上报和上一页是同一套。"""
 
     screen_name: str = CHALLENGE_FAILED_SCREEN
+
+
+#: 回执原因,一句,由本模块的观察器产生(结算演出页)。
+ANIM_NOT_IN_STATE_REASON: str = '结算演出的读数不写进对局状态，看读数就行'
+
+#: 给 agent 看的字段说明(键集 = ``anim_extras_of`` 返回的键集,只有这一个键)。
+SETTLE_ANIM_EXTRAS_DOC: dict[str, str] = {
+    'progress_delta': '心形宝石右边带正负号的数 int(绿字是正数、红字是负数,例:2、-18;'
+                      '右边没有时取心形宝石下面的)。这是屏幕上显示的「挑战进度」变化值,'
+                      '不是这一场掉的生命值:动画没放完时它会变,不一定是这一场最后的数。'
+                      '这一帧没有带正负号的数是 null。要知道这一场掉了多少生命值,不要用这个数,'
+                      '看按钮是哪一个分两路。按钮是「继续挑战」的:等按钮出来,在结算页上拿 '
+                      'hp_after 和打之前的生命值相减。按钮是「前往结算」的:终局页不读生命值,'
+                      '照「货币战争-结算-终局」画面卡写的,到它的下一页看。',
+}
+
+
+@dataclass
+class SettlementAnimObservation:
+    """结算演出页一帧的观察载体:「挑战进度」旁带正负号的数(读不到是 ``None``)。"""
+
+    #: 这一帧读到的变化值。
+    progress_delta: int | None
+
+
+def anim_extras_of(obs: SettlementAnimObservation) -> dict:
+    """把这一帧的读数拼成给 agent 看的结果。"""
+    return {'progress_delta': obs.progress_delta}
+
+
+def observe_settlement_anim_screen(
+    ctx: SrContext,
+    screen: MatLike,
+    *,
+    session: StrategySession | None,
+) -> SettlementAnimObservation:
+    """从一张结算演出页截图读出「挑战进度」变化值。不写对局状态:MCP 画面观察器调的就是
+    这个函数,回执照实说「没写」并带这个画面的原因(读法见
+    :func:`read_settle_anim_progress_delta`,理由是演出页的数是动画进行中的值,不是结算真值)。
+    调用方必须给已经稳定的那一帧:本函数不停光标、不点击、不截图。
+    ``session`` 不用它,留着是为了和其他画面的底层函数同一个样子。
+    ``screen`` = 画面(RGB,1920×1080)。
+    """
+    return SettlementAnimObservation(
+        progress_delta=read_settle_anim_progress_delta(ctx, screen))
+
+
+class SettlementAnimObserver(CwScreenObserverBase[SettlementAnimObservation]):
+    """结算演出页(``货币战争-结算-演出``,按钮还没出来的开场动画页)的观察器:
+    调底层函数一次,不写状态。"""
+
+    screen_name: str = SETTLEMENT_ANIM_SCREEN
+    extras_doc: dict[str, str] = SETTLE_ANIM_EXTRAS_DOC
+
+    def read_and_report(
+        self, ctx: SrContext, image: MatLike, session: StrategySession | None,
+    ) -> SettlementAnimObservation:
+        """调 :func:`observe_settlement_anim_screen` 一次,返回观察载体。"""
+        return observe_settlement_anim_screen(ctx, image, session=session)
+
+    def unwritten_reason(self, obs: SettlementAnimObservation) -> str | None:
+        """这个画面的读数不进对局状态,回执恒说「没写」;读数照样给 agent。"""
+        return ANIM_NOT_IN_STATE_REASON
+
+    def extras_of(self, obs: SettlementAnimObservation) -> dict:
+        """把这一帧的读数拼成给 agent 看的结果。"""
+        return anim_extras_of(obs)

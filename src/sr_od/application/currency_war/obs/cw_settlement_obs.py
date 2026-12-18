@@ -1,7 +1,9 @@
 """货币战争 结算画面的读法:战后生命值、胜负、连胜连败、挑战进度、等级经验、伤害。
 
-结算画面三个:「货币战争-结算」「货币战争-结算-终局」「货币战争-挑战失败」,读法是同一套。
-入口是 :func:`read_settlement_frame`(认一遍):整图文字识别一次,下面的 ``parse_*`` 纯函数都从这一次识别的结果里解析;
+结算画面四个:「货币战争-结算」「货币战争-结算-终局」「货币战争-挑战失败」「货币战争-结算-演出」;
+前三个(按钮页)读法是同一套,演出页(按钮还没出来的开场动画页)另有自己的读数
+:func:`read_settle_anim_progress_delta`。
+按钮页的入口是 :func:`read_settlement_frame`(认一遍):整图文字识别一次,下面的 ``parse_*`` 纯函数都从这一次识别的结果里解析;
 等级与经验另有六边形定点读(:func:`read_settle_level_xp`)优先,整图解析作兜底。
 位面和阵容标签由调用方传入(结算画面上没有阵容);节点类型和位面轮次优先取画面头部的词;共享常量(HP_MIN/HP_MAX)在 ``cw_obs_core``。
 """
@@ -48,10 +50,11 @@ if TYPE_CHECKING:
     )
     from sr_od.application.currency_war.kernel.cw_performance import RoundOutcome
 
-#: 结算三个画面名(currency_war_settlement.yml / currency_war_settlement_final.yml 等的 screen_name)。
+#: 结算四个画面名(currency_war_settlement.yml / currency_war_settlement_final.yml 等的 screen_name)。
 SETTLEMENT_SCREEN: str = '货币战争-结算'
 SETTLEMENT_FINAL_SCREEN: str = '货币战争-结算-终局'
 CHALLENGE_FAILED_SCREEN: str = '货币战争-挑战失败'
+SETTLEMENT_ANIM_SCREEN: str = '货币战争-结算-演出'
 
 
 def parse_settlement_node_type(ocr_texts: list[str]) -> str | None:
@@ -669,6 +672,121 @@ def parse_progress_fill_ratio(screen: MatLike | None) -> float | None:
         last = int(np.max(np.nonzero(filled)[0]))
         return round((last + 1) / filled.shape[0], 4)
     except Exception:   # noqa: BLE001  像素读数 best-effort
+        return None
+
+
+# ===== 结算演出页「挑战进度」变化值的定点读(画面观察器调;一条龙暂不消费) =====
+
+
+#: 演出页读区:心形宝石右边的带正负号数(优先)。
+A_SETTLE_ANIM_DELTA_SIDE: str = '结算-演出-进度变化值-右侧'
+#: 演出页读区:心形宝石下面的带正负号数(右边各档都没有时的兜底)。
+A_SETTLE_ANIM_DELTA_UNDER: str = '结算-演出-进度变化值-下方'
+
+#: 红字颜色范围(RGB):负数的字;只用在读数上,不进识别标志。
+_SETTLE_ANIM_RED_RANGE: list[list[int]] = [[150, 20, 25], [255, 140, 150]]
+#: 绿字颜色范围(RGB):正数的字;只用在读数上,不进识别标志。
+_SETTLE_ANIM_GREEN_RANGE: list[list[int]] = [[40, 150, 80], [200, 255, 220]]
+#: 纯数字的字高门槛(原尺寸像素):真数字高 50 到 88,滚动数字叠出的碎块不超过 29,挡碎块。
+_SETTLE_ANIM_MIN_DIGIT_HEIGHT: int = 40
+#: 放大倍率档,从小到大逐档试;2 倍是为 1 倍读不出、2 倍读得出的红字帧。
+_SETTLE_ANIM_SCALES: tuple[int, ...] = (1, 2)
+
+
+def _ocr_anim_delta_rect(
+        ctx: SrContext, screen: MatLike, rect: Rect, *,
+        color_range: list[list[int]] | None, scale: int) -> list:
+    """读区单次识别(裁剪、按颜色过滤、放大后识别):入参画面是 RGB。
+    1 倍档走识别服务自带的路:整帧按颜色范围过滤、再裁出读区、只识别这一小块;
+    放大档先裁出读区放大,再交给识别服务过滤识别(过滤逐像素,先裁后滤结果相同、更快)。
+    """
+    if scale == 1:
+        return ctx.ocr_service.get_ocr_result_list(
+            image=screen, color_range=color_range, rect=rect, crop_first=True)
+    crop = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    if crop.size == 0:
+        return []
+    up = cv2.resize(crop, (crop.shape[1] * scale, crop.shape[0] * scale),
+                    interpolation=cv2.INTER_CUBIC)
+    return ctx.ocr_service.get_ocr_result_list(
+        image=up, color_range=color_range, rect=None, crop_first=False)
+
+
+def _pick_anim_delta(results: list, *, signed_only: bool, scale: int,
+                     height_gate: bool) -> int | None:
+    """从一次识别的结果里挑进度变化值(纯函数):读不到给 ``None``。
+    ``signed_only`` = 只认自带正负号的词(不限颜色那一路),否则只认纯数字(正负号由颜色定,
+    文字识别常把负号弄丢)。``height_gate`` = 字高门槛:识别框高先折算回原尺寸(除以
+    ``scale``)再比 ``_SETTLE_ANIM_MIN_DIGIT_HEIGHT``,挡滚动数字叠出的碎块。
+    """
+    for r in results:
+        t = (getattr(r, 'data', '') or '').strip()
+        if signed_only:
+            if re.fullmatch(r'[+-]\d+', t) is None:
+                continue
+            return int(t)
+        if re.fullmatch(r'\d+', t) is None:
+            continue
+        if height_gate and r.h / scale < _SETTLE_ANIM_MIN_DIGIT_HEIGHT:
+            continue
+        return int(t)
+    return None
+
+
+def _read_anim_delta(ctx: SrContext, screen: MatLike) -> int | None:
+    """:func:`read_settle_anim_progress_delta` 主体(读数;异常上抛由壳兜)。"""
+    side = _area_rect(ctx, A_SETTLE_ANIM_DELTA_SIDE, SETTLEMENT_ANIM_SCREEN)
+    under = _area_rect(ctx, A_SETTLE_ANIM_DELTA_UNDER, SETTLEMENT_ANIM_SCREEN)
+    missing = [name for name, rect in (
+        (A_SETTLE_ANIM_DELTA_SIDE, side), (A_SETTLE_ANIM_DELTA_UNDER, under))
+        if rect is None]
+    if missing:
+        log.warning('[cw][settle-anim] 演出页的读区没建档,这一帧读不到它们: %s', missing)
+    # 心形宝石右边优先:红字、绿字各识别一次,只有一边读到数就是它(红字负、绿字正);
+    # 两边都读到时不取任何一边、两边都没读到时,都退到不限颜色识别一次、只认自带正负号的词。
+    # 1 倍读不到按放大档再试一遍。
+    for scale in _SETTLE_ANIM_SCALES:
+        if side is None:
+            break
+        red = _pick_anim_delta(
+            _ocr_anim_delta_rect(ctx, screen, side,
+                                 color_range=_SETTLE_ANIM_RED_RANGE, scale=scale),
+            signed_only=False, scale=scale, height_gate=True)
+        green = _pick_anim_delta(
+            _ocr_anim_delta_rect(ctx, screen, side,
+                                 color_range=_SETTLE_ANIM_GREEN_RANGE, scale=scale),
+            signed_only=False, scale=scale, height_gate=True)
+        if (red is None) != (green is None):
+            return -red if red is not None else green
+        unsigned = _pick_anim_delta(
+            _ocr_anim_delta_rect(ctx, screen, side, color_range=None, scale=scale),
+            signed_only=True, scale=scale, height_gate=True)
+        if unsigned is not None:
+            return unsigned
+    # 右边各档都没有:心形宝石下面兜底,不限颜色,只认自带正负号的词(不限字高)。
+    if under is None:
+        return None
+    return _pick_anim_delta(
+        _ocr_anim_delta_rect(ctx, screen, under, color_range=None, scale=1),
+        signed_only=True, scale=1, height_gate=False)
+
+
+def read_settle_anim_progress_delta(ctx: SrContext, screen: MatLike) -> int | None:
+    """结算演出页「挑战进度」旁带正负号的数(int;读不到/异常 → ``None``,不阻塞调用方)。
+
+    读法:心形宝石右边的读区优先——红字过滤、绿字过滤各识别一次,只有一边读到纯数字
+    (字高折算回原尺寸后 ≥ ``_SETTLE_ANIM_MIN_DIGIT_HEIGHT``)就是它,红字是负数、绿字是正数;
+    红绿两边都读到时不取任何一边,退到不限颜色识别一次、只认自带正负号的词;1 倍读不到按
+    ``_SETTLE_ANIM_SCALES`` 里的下一档放大再试;右边各档都没有,再看心形宝石下面的读区
+    (不限颜色,只认自带正负号的词)。负号由颜色定、不靠识别出的字。
+    只收运行上下文 ``ctx`` 和一帧画面(``screen``,RGB,1920×1080),不依赖画面观察器、
+    不依赖对局上下文,也不判断这一帧是不是演出页——这件事由调用方保证(画面观察器靠
+    读屏精准命中);读区坐标从画面档「货币战争-结算-演出」按区域名取。读区没建档时
+    记一条告警、给 ``None``。一条龙的战斗等待暂不消费(见 ``cw_screen_battle_wait.py`` 的 TODO)。
+    """
+    try:
+        return _read_anim_delta(ctx, screen)
+    except Exception:   # noqa: BLE001  观测面 best-effort(帧哨兵/识别链异常)
         return None
 
 

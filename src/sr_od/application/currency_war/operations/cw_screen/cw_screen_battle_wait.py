@@ -703,6 +703,8 @@ class CwScreenBattleWait(CwOperation):
             try:
                 _texts1 = [r.data for r in self.ctx.ocr_service.get_ocr_result_list(
                     image=screen, rect=None, crop_first=False)]
+                # TODO: 这里用 parse_settlement_progress,演出中带负数的帧上识别丢负号,读不到数;
+                #  可改调 read_settle_anim_progress_delta(obs/cw_settlement_obs.py,按颜色定负号读得到),一条龙这边还没改用。
                 _pg1 = parse_settlement_progress(_texts1)
                 if _pg1 is not None:
                     self._st.settle_page1_progress = _pg1
