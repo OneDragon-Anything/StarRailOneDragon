@@ -11,8 +11,8 @@ class DivUniMoveForward(SrOperation):
     """在对局探索画面让角色往前走一段固定时间,画面留在对局探索。
     起点:差分宇宙-探索;终点:差分宇宙-探索(人物位置前移)。
     只往前走,往左、右、后走不做;与 DivUniTurnView 是一对:一个转镜头,
-    一个往前走。供 MCP agent 探索与上层闭环 op(DivUniFightEnemy、
-    DivUniApproachDoor)内部步行调用。
+    一个往前走。供 MCP agent 探索与上层闭环 op(DivUniApproachDoor)内部
+    步行调用。
     消耗:零——人物位置变了,画面不变。同样的秒数走多远稳不稳定未验,
     依赖位置的流程不要按固定秒数估路程。
 
