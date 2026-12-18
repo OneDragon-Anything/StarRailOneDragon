@@ -218,12 +218,6 @@
 
         - mission_name: "毁灭之蕾"
           show_in_power_plan: true
-          display_name: "毁灭-渡画泉隐"
-          region_name: '渡画泉隐'
-          power: 10
-
-        - mission_name: "毁灭之蕾"
-          show_in_power_plan: true
           display_name: "毁灭-麟渊境"
           region_name: '麟渊境'
           power: 10
@@ -475,12 +469,6 @@
           region_name: "渡画泉隐"
           power: 30
 
-        - mission_name: "吞噬之形"
-          show_in_power_plan: true
-          display_name: "量子-吞噬之形"
-          region_name: "渡画泉隐"
-          power: 30
-
         - mission_name: "凛月之形"
           show_in_power_plan: true
           display_name: "量子-凛月之形"
@@ -648,6 +636,12 @@
       remark_in_game: "行迹高级材料/光锥"
       show_in_power_plan: false
       mission_list:
+        - mission_name: "贪欢的月亮·历战余响"
+          show_in_power_plan: true
+          display_name: "贪欢的月亮"
+          region_name: "点星船"
+          power: 30
+
         - mission_name: "坏灭的喜剧·历战余响"
           show_in_power_plan: true
           display_name: "坏灭的喜剧"
