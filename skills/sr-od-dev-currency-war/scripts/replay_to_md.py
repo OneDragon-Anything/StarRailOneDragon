@@ -424,6 +424,7 @@ ACTOR_REGISTRY: dict[str, ScreenSpec] = {
     'CwScreenAhaEquipPick': ScreenSpec('画面-顿悟装备', True, ('equips',)),
     'CwScreenYinLang': ScreenSpec('画面-银狼策划', True, ('planner_opts',)),
     'CwOpSettleConfirm': ScreenSpec('画面-对局收尾', False, ()),
+    'CwOpenTeaBreakReward': ScreenSpec('画面-对局收尾', False, ()),
     'CwLoop': ScreenSpec('画面-对局收尾', False, ()),
     # —— 交互辅助 op(operations/cw_screen/ 已定义,裁定②同规)——
     'CwScreenRefreshOddsPopup': ScreenSpec('CwScreenRefreshOddsPopup'),
@@ -443,7 +444,8 @@ ACTOR_REGISTRY: dict[str, ScreenSpec] = {
     # 同来源回执,按来源名单独落本章
     'CwScreenAuraReplaceConfirm': ScreenSpec('画面-主角光环替换确认'),
     # —— cw-p0chain 四新画面 op(观察键 = 各屏 obs report 写入的
-    #    game state 字段;茶歇奖励推进型零写点 = 辅助 op 形态)——
+    #    game state 字段;茶歇奖励推进型无 report 形态,「开启」点击经
+    #    kernel report_node_advance 直报节点推进)——
     'CwScreenTeaBreak': ScreenSpec('画面-幕后茶歇', True,
                                    ('tea_break_opts',)),
     'CwScreenTeaBreakReward': ScreenSpec('CwScreenTeaBreakReward'),

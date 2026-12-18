@@ -3263,9 +3263,10 @@ def _tick_effect_boundary_impl(gs: GameState) -> None:
 #: 动作推进 trigger 封闭集(集外显式炸错)。
 #: settle_confirm = 结算页「继续挑战」;pick_supply = 补给选卡确认即推进节点
 #: (确认后直接进下一节点,无备战帧无结算屏);supply_finish = 补给节点
-#: 出战完成即推进节点(选完回备战,无战斗无结算屏)。
+#: 出战完成即推进节点(选完回备战,无战斗无结算屏);
+#: tea_break_finish = 茶歇奖励页「开启」(确认后直接进下一节点,无结算屏)。
 NODE_ADVANCE_TRIGGERS: frozenset[str] = frozenset(
-    {'settle_confirm', 'pick_supply', 'supply_finish'})
+    {'settle_confirm', 'pick_supply', 'supply_finish', 'tea_break_finish'})
 
 #: trigger → 缺省来源名(调用方未传 sig 时上报行用的来源名;
 #: 校验只按 family,来源名不校验)。
@@ -3273,6 +3274,7 @@ _NODE_ADVANCE_ACTORS: dict[str, str] = {
     'settle_confirm': 'CwOpSettleConfirm',
     'pick_supply': 'CwActionPickSupplyParam',
     'supply_finish': 'CwActionStartBattleParam',
+    'tea_break_finish': 'CwOpenTeaBreakReward',
 }
 
 #: node_advance 声明的推进分派类别(值闭集 = sim 后端 advance 分派表键集)。

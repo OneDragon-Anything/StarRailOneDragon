@@ -230,7 +230,7 @@ def check_env_interest_grants(gs: GameState, sig: ChannelSig) -> str | None:
 def check_env_boss_grants(gs: GameState, *, node_pos: tuple[int, int] | None,
                           rng: random.Random | None,
                           sig: ChannelSig) -> str | None:
-    """首领节点条件发放触发检查,两端接入:live = observe_boss_briefing_screen 观察上报后 best-effort 调用(hist = settle_confirm 推进后的 boss 坐标),sim = cw_sim_backend._begin_node_window 的 boss 分支——两支天然互斥,done 短路兜第二层。
+    """首领节点条件发放触发检查,两端接入:live = observe_boss_briefing_screen 观察上报后 best-effort 调用(hist = 上一节点收尾上报推进后的 boss 坐标),sim = cw_sim_backend._begin_node_window 的 boss 分支——两支天然互斥,done 短路兜第二层。
     node_pos = (位面, 轮) 的 NodePos 二元组;None → live hist 未建,坐标不可知禁猜。done 无本环境 star_grant# 前缀键(星徽绑定缺失)→ 零写,该节点漏发。
     发放 = 绑定星徽名解池 → rng.choice 采样 → gain_character(1★,rand=True)+ done 追加 boss 键;池空 → None 短路留 log 不标 done;返回角色名(仅日志面消费)。sig 必须 logic_action / logic_hook 族;含采样:rng 缺省回退自掷(live 猜测口径,观察校准;sim 传流键 = 状态副本真值)。
     """

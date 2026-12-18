@@ -32,12 +32,12 @@ def report_screen_boss_briefing_obs(gs: GameState,
     """BOSS 简报屏观察上报:boss 类型直定(目标 = 现 hist;节点类型权威链
     的规则本体 = kernel `_write_derived_node_type` 注释)。
 
-    - **直定前置守卫(去证据门形态,用户裁定 2026-09-21)**:结算确认
-      点击即上报(无证据等待)⇒ 上报先于下一节点任何画面渲染恒成立
-      ⇒ 简报 op 被分派时 hist 已被 settle_confirm 推进至 boss 节点
-      ——「hist 落后、类型写错节点」结构性不可达。hist None(基线先于
-      任何上报的假想形态)= 零写禁猜(防御性保留);
-    - 序位推进半部已停用:boss 节点序位由结算确认上报推进,本口
+    - **直定前置守卫(去证据门形态)**:节点收尾动作点击即上报(无证据等待)
+      ⇒ 上报先于下一节点任何画面渲染恒成立 ⇒ 简报 op 被分派时 hist 已被
+      上一节点的收尾上报推进至 boss 节点——前提 = 各节点收尾动作都上报,
+      漏上报时本写端把 boss 类型写到旧节点,下一帧读屏自愈。hist None
+      (基线先于任何上报的假想形态)= 零写禁猜(防御性保留);
+    - 序位推进半部已停用:boss 节点序位由收尾上报推进,本口
       零 node_pos 写;
     - 幂等:同 hist 重复上报走 _write_derived_node_type 冲突纪律(同节点
       同类型 = 同值重写行,自然幂等);
@@ -48,7 +48,7 @@ def report_screen_boss_briefing_obs(gs: GameState,
         return
     hist = gs.node_hist_pos
     if hist is None:
-        return   # hist 未推进:目标不可知,禁猜零写(结构性不可达,防御性保留)
+        return   # hist 未推进:目标不可知,禁猜零写(防御性保留)
     _write_derived_node_type(
         gs, 'boss', target_pos=hist,
         actor='CwScreenBossBriefing',
