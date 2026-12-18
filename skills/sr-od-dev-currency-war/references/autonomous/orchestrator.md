@@ -332,7 +332,7 @@
 - 开新局:进到新局画面(模式选择、难度确认或简报之一)就调一次 `CwMatchContextBegin`(无参数)。注意带存档的「模式选择-进行中」不受理;一局只调一次,不要重复调。
 - 接着打(续局或重启 MCP server 后重派):先按 exploration.md §5.1、§5.2 识别画面并核对现场。核对通过以后,回到备战画面调一次 `CwMatchContextBegin`(当前画面回不到备战的,就在当前对局画面先调)。调完以后再在备战画面读一次屏(`analyze_screen`),确认返回里的 `state_sync.written` 为 `true` 再做动作(刚才核对现场那次读屏不算)。
 - 每次调 `CwMatchContextBegin` 回执里的 `run_id`,按先后全部记进局账(exploration.md §7.2)。
-- 这一局打完:在结算画面或大厅调一次 `CwMatchContextEnd`,`result` 填 `win` 或 `loss`。
+- 这一局打完:在局终以后的画面(终局结算、通关战果、对局详情、战报、挑战失败或大厅)调一次 `CwMatchContextEnd`,`result` 填 `win` 或 `loss`;局中的普通结算页(「货币战争-结算」)不受理。
 - 局没打完就要停下时(按 exploration.md §4.1 停止操作汇报、被通知用户叫停,或者编排者通知要重启 MCP server):先调一次 `CwMatchContextEnd`,`result` 填 `stopped`,再停止操作。这个操作不点任何东西,局留在游戏里。还没调过 `CwMatchContextBegin` 时不用调;MCP server 连不上、游戏窗口没了的时候调不了,不调,在单局报告「遗留」里记一句。调 `CwMatchContextEnd`(win、loss、stopped 都一样)一次要跑几十秒,怎么发起、超时了怎么办,先读它的类 docstring(`src/sr_od/application/currency_war/operations/tools/cw_match_context_end.py`)再调。
 
 ## 操作依据
