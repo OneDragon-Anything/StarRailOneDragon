@@ -995,8 +995,8 @@ def _pairing_guard_ok(worn_basics: dict[str, list[str]], char: str, basic: str,
 
 
 def _wearable_gate_ok(worn_all: list[str], char: str, item: str) -> bool:
-    """穿着可行性三谓词纯判定(同名∧非基础件合成图谱对 / 件专属前置 / 只能给谁穿),分配前排除实现;equip_allocation 与 equip_alloc_empty_reason 共用。
-    worn_all = char 名 → 已穿全名单(画面已穿 + 本趟已分配,非仅基础件)。同名对 ∈ 合成图谱 = 穿着即合成通道,不拦(判据 = self_advance(item) is None)。
+    """穿着可行性四谓词纯判定(同名∧非基础件合成图谱对 / 件专属前置 / 只能给谁穿 / 骇客改件只一件),分配前排除实现;equip_allocation 与 equip_alloc_empty_reason 共用。
+    worn_all = char 名 → 已穿全名单(画面已穿 + 左上角件 + 本趟已分配,非仅基础件)。同名对 ∈ 合成图谱 = 穿着即合成通道,不拦(判据 = self_advance(item) is None)。
     谓词二取最保守「身上有任意件即拒」;已知失真:worn 为画面现读有漏读,漏读帧拦不全,不能据此判谓词无效;装备读数不带角标,形态限制(阿哈装备)查不到。
     """
     from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import (
@@ -1009,6 +1009,9 @@ def _wearable_gate_ok(worn_all: list[str], char: str, item: str) -> bool:
         expand_worn_products,
         self_advance,
     )
+    from sr_od.application.currency_war.kernel.cw_action_report.wear_equip import (
+        is_hacker_mod,
+    )
     # 谓词一:同名 ∧ 非两基础件合成图谱对(合成产物展开后判定)
     for w in expand_worn_products(worn_all):
         if w == item and self_advance(item) is None:
@@ -1018,7 +1021,11 @@ def _wearable_gate_ok(worn_all: list[str], char: str, item: str) -> bool:
     if entry is not None and entry.predicate == WEAR_PREREQ_EMPTY_SLOTS and worn_all:
         return False
     # 谓词三:只能给谁穿(登记了的每条限制都要满足)
-    return char_wears(char, equip_names(item))
+    if not char_wears(char, equip_names(item)):
+        return False
+    # 谓词四:骇客改件只在卡片左上角挂一件(两件能否并存无样本,分配不造两件局面);
+    # 已穿全名单里已有骇客改件(左上角已穿的 + 本趟刚分出去的)就不再分
+    return not (is_hacker_mod(item) and any(is_hacker_mod(w) for w in worn_all))
 
 
 def _iter_deployed_rows(view) -> list[tuple[str, int, object]]:
@@ -1069,6 +1076,10 @@ def equip_alloc_empty_reason(comp: Comp | None,
                 worn_all.setdefault(n, []).append(w)
                 if is_basic(w):
                     worn_basics.setdefault(n, []).append(w)
+            # 左上角件并进已穿全名单(容量不受它影响,used 只数 occ);守卫拦「左上角已有件不再分骇客改件」靠它
+            corner = getattr(d, 'corner_equip', None)
+            if corner:
+                worn_all.setdefault(n, []).append(corner)
     for n, ds in by_name.items():
         used = sum(len(occ.get((_rn, _sn), [])) for _rn, _sn, _d in ds)
         capacity[n] = max(0, EQUIP_CAPACITY * len(ds) - used)
@@ -1124,7 +1135,7 @@ def equip_allocation(comp: Comp | None,
     _rq = recycle_qualified(list(comp.key_equips) if comp is not None else None)
     # 基础件判定用 RESERVED_COMPONENTS(7 标准 ∪ 光能电池=全 8 件);别用 SYNTHESIS_BASES——它漏光能电池,光能电池系配方全部经它
     _is_basic = RESERVED_COMPONENTS.__contains__
-    # 各角色已穿名单 = 画面已穿+本趟已分配:worn_basics 基础件子视图(配对守卫输入),worn_all 全名单(穿戴可行性门输入)
+    # 各角色已穿名单 = 画面已穿+左上角件+本趟已分配:worn_basics 基础件子视图(配对守卫输入),worn_all 全名单(穿戴可行性门输入)
     worn_basics: dict[str, list[str]] = {}
     worn_all: dict[str, list[str]] = {}
     for row_name, slot_no, d in _units:
@@ -1135,6 +1146,10 @@ def equip_allocation(comp: Comp | None,
             worn_all.setdefault(n, []).append(w)
             if _is_basic(w):
                 worn_basics.setdefault(n, []).append(w)
+        # 左上角件并进已穿全名单(容量不受它影响,capacity 只数 occ);守卫拦「左上角已有件不再分骇客改件」靠它
+        corner = getattr(d, 'corner_equip', None)
+        if corner:
+            worn_all.setdefault(n, []).append(corner)
 
     # 穿戴规则互检:漏建模/孤儿/措辞漂移 → 显警不拦截,防新件静默漏消费
     from sr_od.application.currency_war.data.cw_equipment_wear_rules_data import (

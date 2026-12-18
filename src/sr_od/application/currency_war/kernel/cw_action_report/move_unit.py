@@ -3,9 +3,9 @@
 统一拖动:四元组全域移动,字段写侧按「源域 × 目标域 × 目标槽占用态」写分支:
 - bench→场上空槽 = 直落(锁校验 + 银狼变换窗 + 开拓者形态);
 - bench→场上被占槽 = 交换(被占者回 bench 源槽;锁校验辖上场者);
-- 场上→场上 = 纯换位(目标被占 = 场上互换;无锁无变换);
-- 场上→bench 空槽 = 下场(开拓者保守归一);
-- 场上→bench 被占槽 = 交换(被挤出 bench 件上 field——锁校验辖此新上场件);
+- 场上→场上 = 纯换位(目标被占 = 场上互换;无锁无变换;左上角件跟着角色走);
+- 场上→bench 空槽 = 下场(开拓者保守归一;左上角件脱下清空);
+- 场上→bench 被占槽 = 交换(被挤出 bench 件上 field——锁校验辖此新上场件;下场件左上角件脱下清空);
 - bench→bench = 席内挪位。
 锁校验辖「新单位入场上」全形态;变换窗只 bench→上场触发;开拓者按目标排定形态、下场取保守归一(原样保留场上形态名 = 不变换即保守)。
 """
@@ -53,6 +53,7 @@ def report_action_move_unit_param(gs: GameState, param: Any,
     """统一拖动上报:四元组载荷按推演矩阵写 bench/deployed 两状态容器(一次写 = 一次完整语义变更,两域各单字段整值替换)。
     拖拽语义 = 游戏规则:目标槽空 = 放置,有角色 = 交换——执行层零判效,本函数按同一规则推演字段写;源槽空/域外/槽越界/expect 失配 = applied=False 零写(陈旧提案)。
     上场分支(scr=bench ∧ dst=场上,含交换挤出形态)带三守卫:唯一性键(``board_unique_key``)/ 上场锁(``deploy_lock_block_reason``)/ 银狼变换窗(落场写下一费用档 1★ + 档行 + 级联)。场上→场上纯换位与下场/席内挪位无锁无变换。
+    带左上角件(``corner_equip``)的角色下场或被换下到备战席时,那一件脱下清空(备战席卡片左上角没有图标;写回装备库存的记账不在此处)。
     起点或终点是未知格(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:<域><槽号>``(场上拖到场上、终点是未知格的也拒);
     带了未知条目当没有身份的条目跟着动作走(上场和备战席之间换形状),身份旁表的条目跟着搬。
     bench/deployed 写后不必写羁绊计数:``GameState.board`` 读时按上阵行现算(禁手写)。
@@ -233,7 +234,11 @@ def report_action_move_unit_param(gs: GameState, param: Any,
             else _bench_slot(occupier_unit)
     elif src_domain in ('front', 'back') and dst_domain == 'bench':
         # 场上 → bench:下场(dst 空)或交换(被挤出 bench 件上 field)。上场未知条目换成备战席的未知形状。
-        dst_list[dst_i] = _unknown_slot() if src_unknown else _bench_slot(unit)
+        # 带左上角件的角色离开上场位:左上角件脱下(清空,备战席卡片左上角没有图标;进装备库存那一笔随段 5)。
+        moved_down = (_dc_replace(unit, corner_equip=None)
+                      if not src_unknown and getattr(unit, 'corner_equip', None)
+                      else unit)
+        dst_list[dst_i] = _unknown_slot() if src_unknown else _bench_slot(moved_down)
         if dst_unknown:
             # 被挤上场的备战席条目是未知格:换成上场的未知形状
             src_list[src_i] = unknown_unit()

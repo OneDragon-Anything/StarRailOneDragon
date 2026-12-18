@@ -783,20 +783,22 @@ EQUIP_PRIVILEGE_SUFFIX: str = '·特权'
 
 def held_equip_count(gs: GameState, name: str) -> int:
     """装备持有件数:前排已穿 + 后排已穿 + 备战席已穿(记录内)+ 装备库存,四源求和。
+    已穿口径 = ``unit_worn_items``(卡片下面的装备位 + 卡片左上角件);备战席左上角恒无。
     备战席单位记录的 equips 通常为空表(观察面盲区),持有可能被低估;字段从未观察 = 该源跳过不猜。
     """
     total = 0
     from sr_od.application.currency_war.kernel.cw_game_state import (
         deployed_rows_of,
+        unit_worn_items,
     )
     for units in deployed_rows_of(gs):
         for u in units:
-            total += sum(1 for e in (u.equips or []) if e == name)
+            total += sum(1 for e in unit_worn_items(u) if e == name)
     view = gs.bench.value
     if view is not None:
         for s in view.slots:
             if s.kind == 'unit' and s.unit is not None:
-                total += sum(1 for e in (s.unit.equips or []) if e == name)
+                total += sum(1 for e in unit_worn_items(s.unit) if e == name)
     inv = gs.equips.value
     if inv is not None:
         total += sum(1 for e in inv if e == name)
@@ -804,14 +806,16 @@ def held_equip_count(gs: GameState, name: str) -> int:
 
 
 def worn_equip_count(gs: GameState, name: str) -> int:
-    """装备已穿件数(「装备者」口径):前排 + 后排已穿;备战席已穿与装备库存(未穿)不计。"""
+    """装备已穿件数(「装备者」口径):前排 + 后排已穿(卡片下面的装备位 + 卡片左上角件,
+    ``unit_worn_items`` 口径);备战席已穿与装备库存(未穿)不计。"""
     total = 0
     from sr_od.application.currency_war.kernel.cw_game_state import (
         deployed_rows_of,
+        unit_worn_items,
     )
     for units in deployed_rows_of(gs):
         for u in units:
-            total += sum(1 for e in (u.equips or []) if e == name)
+            total += sum(1 for e in unit_worn_items(u) if e == name)
     return total
 
 
@@ -1142,13 +1146,14 @@ def settle_copy_machine_participation(gs: GameState, *,
         from sr_od.application.currency_war.kernel.cw_game_state import (
             deployed_rows_of,
             unit_is_unknown,
+            unit_worn_items,
         )
         for units in deployed_rows_of(gs):
             for u in units:
                 # 穿戴者是未知格:没有身份,算不出复制谁,连计数一起跳过(复制会往备战席写名字为空的角色)
                 if unit_is_unknown(u):
                     continue
-                if equip_name in (u.equips or []) and u.char_id not in wearers:
+                if equip_name in unit_worn_items(u) and u.char_id not in wearers:
                     wearers.append(u.char_id)
         for wearer in wearers:
             count = gs.effects.bump_equip_progress(equip_name, wearer)

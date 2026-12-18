@@ -388,6 +388,42 @@ def _unknown_entry_equips_by_slot(account_view) -> dict[tuple[str, int], list[st
     return out
 
 
+def _unknown_entry_corner_by_slot(account_view) -> dict[tuple[str, int], str]:
+    """现值里未知条目名下的左上角件,按格子归集(:func:`_unknown_entry_equips_by_slot`
+    的左上角件伴生;带强制参数把骇客改件穿到未知格时它同样跟着格子走、不认角色名)。
+    [索引定义] 键 = ('front'|'back', 排内 1 基物理槽号 = 子表下标 + 1);值 = 该格未知条目的 corner_equip;
+    取值时机 = 对账续接那一刻的现值。"""
+    out: dict[tuple[str, int], str] = {}
+    for row, sub in (('front', getattr(account_view, 'front_slots', None)),
+                     ('back', getattr(account_view, 'back_slots', None))):
+        for i, u in enumerate(sub or []):
+            if unit_is_unknown(u) and getattr(u, 'corner_equip', None):
+                out[(row, i + 1)] = u.corner_equip
+    return out
+
+
+def _old_corner_pools(account_view) -> dict[str, list[str]]:
+    """主域席位视图的左上角件池(char_id → 按表序的件名队列);纪律 = :func:`_old_equips_pools`
+    同族:观察写若整批替换主域,现账按 char_id 组池、新读按序续接(同名多副本逐个配对消耗)。"""
+    if account_view is None:
+        return {}
+    if hasattr(account_view, 'slots'):   # BenchView
+        items = [s.unit if getattr(s, 'kind', None) == 'unit' else None
+                 for s in account_view.slots]
+    else:                                 # DeployedView(子表拼接序)
+        items = list(account_view.front_slots or []) \
+            + list(account_view.back_slots or [])
+    pools: dict[str, list[str]] = {}
+    for u in items:
+        if u is None:
+            continue
+        cid = str(getattr(u, 'char_id', '') or '')
+        corner = getattr(u, 'corner_equip', None)
+        if cid and corner:
+            pools.setdefault(cid, []).append(corner)
+    return pools
+
+
 def _continue_equips_bench(account_view, view: BenchView | None, *,
                           restore: Mapping | None = None) -> BenchView | None:
     """对账合并语义·bench 侧:主域现账 equips 按 char_id 续接到新读视图的 unit 槽
@@ -415,12 +451,15 @@ def _continue_equips_bench(account_view, view: BenchView | None, *,
 
 
 def _continue_equips_deployed(account_view, view, *,
-                             restore: Mapping | None = None):
-    """对账合并语义·deployed 侧:主域现账 equips 续接到新读视图
+                             restore: Mapping | None = None,
+                             corner_restore: Mapping | None = None):
+    """对账合并语义·deployed 侧:主域现账 equips 与左上角件(``corner_equip``)续接到新读视图
     (frozen replace,槽位 = 子表下标原位);续接副本随返回值交 director
     同帧观察写主域(读链 deployed 装备恒空读,不造假值)。
     未知条目名下的装备按格子续接:新读同一格还是未知 → 照抄,认出了角色 → 接到它名下,空了 → 丢掉;
-    restore(身份旁表给的、按格子接的装备)排在它前面,两者都先于按名字的装备池。"""
+    restore(身份旁表给的、按格子接的装备)排在它前面,两者都先于按名字的装备池。
+    左上角件同一纪律、同样三个来源(身份旁表按格子给的 → 未知条目名下按格子接的 → 按角色名的池),
+    只在上场位续接;新读那一格已认出左上角件(有值)就不接,备战席不接(左上角件不进备战席)。"""
     if view is None:
         return None
     from sr_od.application.currency_war.kernel.cw_game_state import (
@@ -428,6 +467,8 @@ def _continue_equips_deployed(account_view, view, *,
     )
     pools = _old_equips_pools(account_view)
     by_slot = _unknown_entry_equips_by_slot(account_view)
+    corner_pools = _old_corner_pools(account_view)
+    corner_by_slot = _unknown_entry_corner_by_slot(account_view)
 
     def _row(units, row):
         out = []
@@ -442,6 +483,17 @@ def _continue_equips_deployed(account_view, view, *,
                         eq = pool.pop(0)
                 if eq:
                     u = replace(u, equips=list(eq))
+            if u is not None and not getattr(u, 'corner_equip', None):
+                anchor = (row, i + 1)
+                corner = ((corner_restore or {}).get(anchor)
+                          or corner_by_slot.get(anchor))
+                if not corner:
+                    pool = corner_pools.get(
+                        str(getattr(u, 'char_id', '') or ''))
+                    if pool:
+                        corner = pool.pop(0)
+                if corner:
+                    u = replace(u, corner_equip=corner)
             out.append(u)
         return out
 
@@ -564,9 +616,11 @@ def _deployed_slot_states(view) -> dict[tuple[str, int], tuple]:
 
 
 def _unit_desc(u: Unit) -> str:
-    """证据判词里的角色写法:名字★星级[装备:件名,件名](没有装备不带方括号)。"""
+    """证据判词里的角色写法:名字★星级[装备:件名,件名][左上角:件名](两处为空各不带对应方括号)。"""
+    corner = getattr(u, 'corner_equip', None)
     return (f'{u.char_id}★{u.star}'
-            + (f'[装备:{",".join(u.equips)}]' if u.equips else ''))
+            + (f'[装备:{",".join(u.equips)}]' if u.equips else '')
+            + (f'[左上角:{corner}]' if corner else ''))
 
 
 def _conservative_unknown_bench(account_view: BenchView | None,
@@ -618,21 +672,24 @@ def _conservative_unknown_deployed(account_view, view):
 
 
 def _settle_identity(sidecar: dict, domain: str, account_view, view, screen,
-                     source: str) -> tuple[frozenset, dict]:
-    """对账逐格比(现值和新读按格子对齐),返回 (不算差异的格子, 要接到新读同一格的装备)。
+                     source: str) -> tuple[frozenset, dict, dict]:
+    """对账逐格比(现值和新读按格子对齐),返回 (不算差异的格子, 要接到新读同一格的装备, 要接到
+    新读同一格的左上角件)。
     现值已知、新读未知 → 不算「对账纠漂」,旁表记下现值,判词「身份读不出」(告警级日志);
-    现值未知、新读认出角色 → 不算差异,旁表条目按名字定接不接旧装备后删掉,判词「身份恢复」;
+    现值未知、新读认出角色 → 不算差异,旁表条目按名字定接不接旧装备与左上角件后删掉,判词「身份恢复」
+    (装备与左上角件同判:新读那一格已带着就不接,名字对不上才丢);
     现值未知、新读也未知 → 不算差异,条目留着;现值未知、新读是空格或物品 → 东西离席,不算差异,条目删掉;
     其余格子两侧都不是未知 → 条目已陈旧,顺手清掉。新读是 None(这一域这一帧没读)= 不动。
     [索引定义] 格子 = (域, 槽号),域取 'bench' / 'front' / 'back',槽号 = 该域 1 基物理槽号;
-    装备表的键同上,值 = 接到新读那一格角色名下的件名。"""
+    装备表的键同上,值 = 接到新读那一格角色名下的件名;左上角件表的值 = 件名(每格至多一件)。"""
     if view is None:
-        return frozenset(), {}
+        return frozenset(), {}, {}
     states_of = _bench_slot_states if domain == 'bench' else _deployed_slot_states
     cur = states_of(account_view)
     new = states_of(view)
     excluded: set[tuple[str, int]] = set()
     restore: dict[tuple[str, int], list[str]] = {}
+    corner_restore: dict[tuple[str, int], str] = {}
     for anchor in list(new) + [a for a in cur if a not in new]:
         c_state, c_unit, c_item = cur.get(anchor, _ABSENT)
         n_state, n_unit, _ = new.get(anchor, _ABSENT)
@@ -645,17 +702,27 @@ def _settle_identity(sidecar: dict, domain: str, account_view, view, screen,
             entry = sidecar.pop(anchor, None)
             if n_state == 'unit' and n_unit is not None:
                 equips: list[str] = []
+                corner: str | None = None
                 note = ''
-                if entry is not None and not (n_unit.equips or []):
-                    if entry.prev is None:
-                        equips = list(entry.extra_equips)
-                    elif entry.prev.char_id == n_unit.char_id:
-                        equips = [*entry.prev.equips, *entry.extra_equips]
-                    else:
-                        # 认不出期间游戏可能在一排里自己重排过,这一格换了人
-                        note = ';旧装备未接续'
+                if entry is not None:
+                    prev_matched = (entry.prev is not None
+                                    and entry.prev.char_id == n_unit.char_id)
+                    if not (n_unit.equips or []):
+                        if entry.prev is None:
+                            equips = list(entry.extra_equips)
+                        elif prev_matched:
+                            equips = [*entry.prev.equips, *entry.extra_equips]
+                        else:
+                            # 认不出期间游戏可能在一排里自己重排过,这一格换了人
+                            note = ';旧装备未接续'
+                    # 左上角件与装备同判:新读那一格已认出(有值)就不接;名字对得上才接
+                    if not getattr(n_unit, 'corner_equip', None) and prev_matched \
+                            and getattr(entry.prev, 'corner_equip', None):
+                        corner = entry.prev.corner_equip
                 if equips:
                     restore[anchor] = equips
+                if corner:
+                    corner_restore[anchor] = corner
                 verdict = (f'{IDENTITY_RESTORED_PREFIX}:{where} 未知 → '
                            f'{_unit_desc(n_unit)}{note}')
                 log.info(f'[cw][{source}] {verdict}')
@@ -681,7 +748,7 @@ def _settle_identity(sidecar: dict, domain: str, account_view, view, screen,
                       source=source, slot=anchor[1], domain=anchor[0])
             continue
         sidecar.pop(anchor, None)   # 两侧都不是未知:这一格的条目已陈旧
-    return frozenset(excluded), restore
+    return frozenset(excluded), restore, corner_restore
 
 
 def _fmt_drift_entry(domain: str, entry: tuple[str, int]) -> str:
@@ -754,10 +821,10 @@ def reconcile_tracking(session, bench: BenchView | None,
     bench = _conservative_unknown_bench(_gs.bench.value, bench)
     deployed = _conservative_unknown_deployed(_gs.deployed.value, deployed)
     sidecar = identity_sidecar_of(_gs)
-    excl_b, restore_b = _settle_identity(sidecar, 'bench', _gs.bench.value,
-                                         bench, screen, source)
-    excl_d, restore_d = _settle_identity(sidecar, 'deployed', _gs.deployed.value,
-                                         deployed, screen, source)
+    excl_b, restore_b, corner_restore_b = _settle_identity(
+        sidecar, 'bench', _gs.bench.value, bench, screen, source)
+    excl_d, restore_d, corner_restore_d = _settle_identity(
+        sidecar, 'deployed', _gs.deployed.value, deployed, screen, source)
     _d_old_kept = [e for e in old_d_entries if e[0] not in excl_d]
     _d_new_kept = [e for e in _deployed_read_entries(deployed)
                    if e[0] not in excl_d]
@@ -805,7 +872,8 @@ def reconcile_tracking(session, bench: BenchView | None,
     if deployed is not None:
         # 装备续接(deployed 侧):续接副本随返回值交 director 同帧观察写主域
         deployed = _continue_equips_deployed(_gs.deployed.value, deployed,
-                                             restore=restore_d)
+                                             restore=restore_d,
+                                             corner_restore=corner_restore_d)
     if drifted:
         # 纠漂行按域判漂呈现:只打真漂的域(没漂的域整行打出 = 让人对着相同两串找差异);
         # 未读域(None,商店开着不读上阵位)打「未读」不打空读——空读与「上阵名单真丢」不可分辨

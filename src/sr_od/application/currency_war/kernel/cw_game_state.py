@@ -95,7 +95,8 @@ DEFAULT_GS_SCHEMA: dict[str, int] = {
     'node': 2,              # node/node_path/node_path_baseline(域版本 2 =
                             # node_path 值形 NodeChain 载体(逐格 TokenCell 元数据)
                             # + 基线链字段 node_path_baseline)
-    'units': 3,             # deployed(单字段 DeployedView 完整槽位表)/bench/back_layout
+    'units': 4,             # deployed(单字段 DeployedView 完整槽位表)/bench/back_layout
+                            # 域版本 4 = Unit 增 corner_equip(卡片左上角件,不占 equips 的装备位)
     'economy': 1,           # gold/level/xp/streak/hp/level_up_cost
     'match_facts': 8,       # 职级/对局类型/敌人难度/boss/词缀/环境/持卡/定时道具队列
                             # refresh_counters 域不在状态容器:三字段住效果账本 ActiveEffectInventory(统一计算)。
@@ -419,7 +420,7 @@ def carried_value_origin(field: Field) -> str:
 
 @dataclass(frozen=True)
 class Unit:
-    """一个单位(前台/后台通用):角色带星级与装备。
+    """一个单位(前台/后台通用):角色带星级、装备与左上角件。
     阵营与槽位都不存:阵营由 char_id 查角色注册表派生(唯一例外开拓者,前台=记忆/后台=欢愉,随排推导);
     位置 = 所在子表下标派生(deployed = front_slots/back_slots 下标,bench = slots 下标),跨域流动由动作载荷携带。
     """
@@ -431,6 +432,19 @@ class Unit:
     # 合成产物承继规则 = cw_gain_chain._merge_inherit_uid(素材已发号 uid 取最小,全未发号则 None)。
     # 实例粒度上场锁的匹配键,语义见 env_grant_deploy_locks 字段注释。
     uid: int | None = None
+    # 卡片左上角那件装备的名字(骇客改件,不占卡片下面的 3 个装备位、不计入 equips);None = 没有。
+    # 上场位的写端 = 穿戴上报(骇客改件)与对账续接;角色离开上场位时清空 → 备战席恒 None。
+    corner_equip: str | None = None
+
+
+def unit_worn_items(u: Any) -> list[str]:
+    """角色身上全部装备名 = 卡片下面的装备位(``equips``) + 卡片左上角件(``corner_equip``),
+    序 = equips 在前、左上角件在尾。鸭子类型读:缺 ``corner_equip`` 属性的旧形状对象当没有。"""
+    corner = getattr(u, 'corner_equip', None)
+    items = list(getattr(u, 'equips', None) or [])
+    if corner:
+        items.append(corner)
+    return items
 
 
 #: 后排物理格数上限,布局值域 {6..9} 的上界:平常 6,宝钻/召唤物最多 9;
@@ -864,12 +878,13 @@ def consume_defect_sink() -> list[dict]:
 _MISMATCH_SUPPRESS_PREFIXES: tuple[str, ...] = ('sim:engine', SIM_SYNTHESIZED)
 
 
-def _rows_unit_key(u: Any) -> tuple[str, int, tuple[str, ...]]:
-    """行写端单位多重集键(纯重排吸收用):键 = (char_id, star, 装备集排序元组)。
-    槽位号/行内顺序不在键内(键相等 = 同单位多重集);装备集入键 = 穿戴变化不算纯重排,走真失配分流。"""
+def _rows_unit_key(u: Any) -> tuple[str, int, tuple[str, ...], str | None]:
+    """行写端单位多重集键(纯重排吸收用):键 = (char_id, star, 装备集排序元组, 左上角件)。
+    槽位号/行内顺序不在键内(键相等 = 同单位多重集);装备集与左上角件入键 = 穿戴变化不算纯重排,走真失配分流。"""
     return (str(getattr(u, 'char_id', '') or ''),
             int(getattr(u, 'star', 1) or 1),
-            tuple(sorted(str(e) for e in (getattr(u, 'equips', None) or []))))
+            tuple(sorted(str(e) for e in (getattr(u, 'equips', None) or []))),
+            getattr(u, 'corner_equip', None))
 
 
 def _unknown_slot_anchors(field_name: str, view: Any) -> list[tuple[str, int]]:
@@ -3704,11 +3719,13 @@ def maybe_emit_chain_diff(gs: GameState, *, snapshot: bool,
 
 
 def _unit_from_dict(d: dict) -> Unit:
-    """Unit 快照 dict 重建(restore 各重建点共用;宽容读:缺席字段走值缺省;旧档快照 Unit dict 无 uid 键 → uid 缺省 None)。"""
+    """Unit 快照 dict 重建(restore 各重建点共用;宽容读:缺席字段走值缺省;旧档快照 Unit dict
+    无 uid / corner_equip 键 → 缺省 None)。"""
     return Unit(char_id=str(d.get('char_id') or ''),
                 star=int(d.get('star') or 1),
                 equips=list(d.get('equips') or []),
-                uid=int(d['uid']) if d.get('uid') is not None else None)
+                uid=int(d['uid']) if d.get('uid') is not None else None,
+                corner_equip=d.get('corner_equip') or None)
 
 
 def _restore_deployed_view(d: dict) -> DeployedView:

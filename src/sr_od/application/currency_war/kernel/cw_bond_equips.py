@@ -77,7 +77,8 @@ def equip_bond_grants(equip_name: str) -> tuple[str, ...]:
 
 
 def unit_bond_tags(bc) -> tuple[str, ...]:
-    """一个已上阵单位的羁绊标签**多集**:出身全集(factions+schools+independent)+装备贡献。
+    """一个已上阵单位的羁绊标签**多集**:出身全集(factions+schools+independent)+装备贡献(卡片下面的
+    装备位 + 卡片左上角件,``unit_worn_items`` 口径)。
     星徽 = 额外增加一个羁绊(add-if-absent,已有不重复计数);卡带 = 计数 +1(无条件,可双计);
     身份未知(char_id 空/'?'/不在注册表)→ 空元组,该单位对任何羁绊零贡献。duck-typed:带 char_id/equips 属性皆可。
     """
@@ -91,7 +92,10 @@ def unit_bond_tags(bc) -> tuple[str, ...]:
     if ch.independent:
         tags.append(ch.independent)
     seen = set(tags)
-    equips = list(getattr(bc, 'equips', None) or [])
+    from sr_od.application.currency_war.kernel.cw_game_state import (
+        unit_worn_items,
+    )
+    equips = unit_worn_items(bc)
     # 两遍法保证与装备穿戴顺序无关:先收齐全部卡带授予集,星徽的「已有不重复」以终局成员身份判定
     # (「卡带X+星徽X」无论先后均计 1);第二遍星徽判不在出身∪卡带集中才加,卡带无条件 +1(可双计,不查 seen)。
     tape_grants = {b for eq in equips for b in _TAPE_BOND_GRANTS.get(eq, ())}
@@ -118,7 +122,10 @@ def badge_sole_bonds(bc) -> frozenset[str]:
     origin: set[str] = {*ch.factions, *ch.schools}
     if ch.independent:
         origin.add(ch.independent)
-    equips = list(getattr(bc, 'equips', None) or [])
+    from sr_od.application.currency_war.kernel.cw_game_state import (
+        unit_worn_items,
+    )
+    equips = unit_worn_items(bc)
     tapes = {b for eq in equips for b in _TAPE_BOND_GRANTS.get(eq, ())}
     return frozenset(
         b for eq in equips for b in _BADGE_BOND_GRANTS.get(eq, ())
