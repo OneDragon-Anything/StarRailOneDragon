@@ -132,3 +132,19 @@ area_list:
   - 115
   - 1640
   - 790
+- area_name: 文本-剩余时间
+  area_type: text
+  pc_rect:
+  - 880
+  - 80
+  - 1030
+  - 125
+  text: 剩余时间
+  lcs_percent: 0.7
+- area_name: 读数-剩余时间
+  area_type: none
+  pc_rect:
+  - 905
+  - 132
+  - 1015
+  - 168
