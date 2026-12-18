@@ -16,7 +16,7 @@ import numpy as np
 from cv2.typing import MatLike
 
 from one_dragon.base.geometry.rectangle import Rect
-from one_dragon.utils import cv2_utils
+from one_dragon.utils import cv2_utils, str_utils
 from one_dragon.utils.file_utils import get_project_root
 from one_dragon.utils.log_utils import log
 from sr_od.application.currency_war.kernel.cw_economy import (
@@ -1685,6 +1685,57 @@ def _read_shop_card_name(ctx: SrContext, screen: MatLike, slot: int,
     return eq.name if eq is not None else text
 
 
+# ===== 商店牌角色卡名字条 OCR 兜底(SIFT-miss 侧)=====
+# 压暗/变体形态 SIFT miss 时裁名字条直读文字、纠名对已知牌名单,过线才认;
+# 不加压暗态模板(规范:识别兜底一律走名字条文字识别+纠名)。
+# 分流只放在 SIFT-miss 侧,SIFT 认得出的照旧走卡面比对,零回归。
+#: 名字条 OCR 归一文本对规范名的 LCS 相似度采信线(LCS 长/规范名长):miss 槽实测 1.0,
+#: 已知最差误读「菈→拉」0.75 亦过;分隔点互串已由归一消除,再低的线会给杂讯放行。
+_SHOP_NAME_BAND_LCS_MIN: float = 0.6
+
+
+def _normalize_card_name(text: str) -> str:
+    """名字条文本归一:去全部空白;OCR 的「•」当「·」(画面与 roster 的名字分隔点各用其一,识别互串)。"""
+    return str_utils.remove_whitespace(text).replace('•', '·')
+
+
+def _pick_roster_name_by_lcs(norm: str, names: list[str]) -> str | None:
+    """归一名对规范名清单取 LCS 最佳(纯函数可测);无过线候选 → None。
+    选序 = (LCS 绝对字数, 占规范名长比例) 双键取大:OCR 文本含短名全文时两者比例同为满分
+    (知更鸟·晴歌 vs 知更鸟),绝对字数大者解释更多原文,短名前缀误抢靠它压掉;比例只作
+    同字数时的贴合度平局裁决。"""
+    best: str | None = None
+    best_key: tuple[int, float] = (0, 0.0)
+    for name in names:
+        norm_name = _normalize_card_name(name)
+        if not norm_name:
+            continue
+        lcs = str_utils.longest_common_subsequence_length(norm, norm_name)
+        if lcs == 0:
+            continue
+        ratio = lcs / len(norm_name)
+        if ratio < _SHOP_NAME_BAND_LCS_MIN:
+            continue
+        if (lcs, ratio) > best_key:
+            best, best_key = name, (lcs, ratio)
+    return best
+
+
+def _char_name_by_name_band(ctx: SrContext, screen: MatLike, slot: int) -> str | None:
+    """商店牌 slot(1-5)名字条 OCR 兜底读角色名 → 规范名;失读/纠名不过线 → None(维持 unknown 不猜)。
+    裁「商店牌-{slot}-名字」area 原分辨率直读(与 ``_read_shop_card_name`` 同一裁法),归一(去空白、
+    「•」当「·」)后对已知牌名单(= SIFT 同源 roster,``all_unit_names``)按 ``_pick_roster_name_by_lcs``
+    纠名,过线才认;出口域与 SIFT 命中同为 roster 规范名。
+    """
+    text = _read_shop_card_name(ctx, screen, slot, via_equip_registry=False)
+    if not text:
+        return None
+    norm = _normalize_card_name(text)
+    if not norm:
+        return None
+    return _pick_roster_name_by_lcs(norm, sorted(ctx.currency_war_service.all_unit_names))
+
+
 def _anchor_hit_full_ocr(full_ocr, area) -> bool:
     """全帧 OCR 位匹配识别标志判定:token 文本 LCS≥0.5 且 bbox 中心落在 area.rect 内。
     走全帧路径是刻意的:裁剪路径对买光态暗钮确定性拒识(det 对低对比小图不可检);识别层与漏斗既有全帧结果同源。"""
@@ -1723,7 +1774,7 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                     ) -> list[ShopSlot] | None:
     """SIFT 商店牌行 → 定长 5 槽三态数组(ShopSlot);返回 None = 店未开(收起识别标志 miss,调用方漏斗不写 payload)。买光 = [empty×5] 是合法真值,unknown = 应为内容但识别失败(决策一律跳过)。
     `gold` = 调用方已读的本帧金币(读数链自身不读金币),只进留证行内容不参与判定;本帧有 unknown 槽(偶发识别失败 = 取证目标)即记 info 留证,同一帧合并成一行,槽号+判定值+亮度+名字带白字+帧序(金币 0 的买不起压暗帧同样留——压暗帧上也可能有认不出的槽要对),empty 槽(常态占位带)照旧 debug 且仅金币充足时记,防常态刷屏。
-    逐槽判定:rect 缺失 = unknown(建档漂移);亮度均值 <50 且名字带白字不足 = empty(确定性占位带,实测真卡 min 67.4 vs 空槽 19.5);亮度 <60 的槽要有「试用」标签或名字带白字才放行(买不起的牌卡面压暗后亮度落到 42-57,名字条白字还在),两样都没有 = unknown 灰带不猜;亮度 ≥60 直接放行。放行后进 SIFT:命中 = content,miss = unknown,SIFT 阈值不变。
+    逐槽判定:rect 缺失 = unknown(建档漂移);亮度均值 <50 且名字带白字不足 = empty(确定性占位带,实测真卡 min 67.4 vs 空槽 19.5);亮度 <60 的槽要有「试用」标签或名字带白字才放行(买不起的牌卡面压暗后亮度落到 42-57,名字条白字还在),两样都没有 = unknown 灰带不猜;亮度 ≥60 直接放行。放行后进 SIFT:命中 = content;miss 依次查阿哈装备卡、特殊效果卡(纹样/纹章 TM 分流),再 miss 走名字条 OCR 纠名兜底(裁「商店牌-N-名字」直读,对 roster 同源名单 LCS 过线才认,成功侧日志注明「名字条兜底」),仍不中 = unknown 不猜;SIFT 阈值不变,兜底只放在 SIFT-miss 侧。
     终判稳定门:全 empty 或含 unknown 的判定成立前 0.8s 后重读一次,两帧逐槽一致才接受,不一致 = 过渡帧以第二次为准(上限一次,不构成等待环);离线帧不睡,重读经 _reread_frame(非实时帧返 None → 收起标志重判返 None、其余保首读)。
     faction 语义:'?'= 未知(name 空/不在注册表);''= 已知无阵营(白厄类)。返回的牌面是该图自己的,不是当前画面。
     调用方给了 `badge_costs` 字典,每一槽内容牌费用徽章的读数会另记进去(没读到记 None),给 agent 拼读数用;给了 `affordable` 字典,每一槽内容牌买不买得起另记进去(True/False/None,算法见 ``_affordable_of``),同样只给 agent 用。
@@ -1860,13 +1911,21 @@ def read_shop_cards(ctx: SrContext, screen: MatLike,
                         card_type='aha_special',
                     )))
                     continue
-                _unknown_notes.append(
-                    f'商店牌{i} 判unknown-SIFT未命中'
-                    f'(亮度{_mean:.1f} 试用={_is_trial} 名字带白字{_name_white}px'
-                    f' 费用粉红{_cost_pink_px(ctx, scr, i)}px)')
-                out.append(ShopSlot(kind='unknown'))
-                continue
-            name = resolve_char_name(avatar_id) if avatar_id else ''
+                # 名字条 OCR 兜底(规范:压暗/变体形态识别兜底走名字条文字识别+纠名,不加暗态模板):
+                # 两族红底卡都不在场 → 裁名字条纠名,过线才认;不过线维持 unknown 不猜。
+                _band_name = _char_name_by_name_band(ctx, scr, i)
+                if _band_name is None:
+                    _unknown_notes.append(
+                        f'商店牌{i} 判unknown-SIFT未命中'
+                        f'(亮度{_mean:.1f} 试用={_is_trial} 名字带白字{_name_white}px'
+                        f' 费用粉红{_cost_pink_px(ctx, scr, i)}px)')
+                    out.append(ShopSlot(kind='unknown'))
+                    continue
+                log.info('[cw][read_shop_cards] 商店牌%d 名字条兜底:纠名=%s'
+                         '(SIFT未命中,名字条OCR纠名过线)', i, _band_name)
+                name = _band_name
+            else:
+                name = resolve_char_name(avatar_id) if avatar_id else ''
             ch = ctx.currency_war_service.get_char(name) if name else None
             _badge = _cost_of(i)
             if ch is not None:
