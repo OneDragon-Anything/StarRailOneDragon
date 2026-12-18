@@ -1,4 +1,4 @@
-"""货币战争 装备读帧刷新原语(MCP 直调会话专用观察写端):读帧 → 读数可信性判定(不可信拒写)→ read_owned_equips_dual_key → gs.observe 双键整表覆盖。
+"""货币战争 装备读帧刷新原语(MCP 直调会话专用观察写端):读帧 → 读数可信性判定(不可信拒写)→ read_owned_equips_keys → gs.observe 三键整表覆盖。
 gs.owned_equip_xy 伴随域坐标必须是最近一帧的,否则穿装/工具记账按坐标反查恒拒单;连穿多件之间用它刷新比整帧观察便宜。
 手动局 analyze_screen 命中备战家族画面时已写装备名单与布局,备战画面不必先调本原语;框架决策环禁消费本原语。
 直调刷新不清框架侧 cw4_equip_xy_pending 交替位 → 框架侧按自身节拍多发一帧无害 Obs 重观察;本原语不置位不清位任何交替位。
@@ -18,7 +18,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
 )
 from sr_od.application.currency_war.obs import cw_synthesis_overlay_obs as overlay_obs
 from sr_od.application.currency_war.obs.cw_observe_full import (
-    read_owned_equips_dual_key,
+    read_owned_equips_keys,
 )
 from sr_od.application.currency_war.operations.cw_operation_base import CwOperation
 from sr_od.context.sr_context import SrContext
@@ -50,9 +50,10 @@ def untrusted_reading_reason(ctx: SrContext, screen: MatLike) -> str | None:
 
 
 class CwEquipInventoryRefresh(CwOperation):
-    """读当前帧装备栏,刷新装备库存与坐标伴随域(观察写端,直调会话专用)。
+    """读当前帧装备栏,刷新装备库存与两份伴随域(观察写端,直调会话专用)。
     起点:货币战争-备战画面(装备栏可见,商店面板收起);终点:gs.equips 与
-    gs.owned_equip_xy 已按本帧实读整表覆盖,读数经运行结果 data 返回,停留原画面。
+    gs.owned_equip_xy / gs.owned_equip_cells 已按本帧实读整表覆盖,读数经运行结果
+    data 返回,停留原画面。
     消耗:零——只读识别 + 状态容器观察写,永不触碰任何扣费控件。
 
     读数不可信的帧拒写(保现值),三种情况:合成确认浮层在场、角色详情面板在场、
@@ -63,7 +64,8 @@ class CwEquipInventoryRefresh(CwOperation):
     ——穿着后装备栏 reflow,旧坐标失效,所以连穿多件时每件之间重新读一次屏:
     调 analyze_screen(命中备战家族画面就写了装备名单与布局;回执
     state_sync.written 为真才可用)。只想便宜地刷新装备栏时,才在每件之间
-    重调本原语,从本 op 的 round data 取 owned_equip_xy 坐标发穿装/工具调用
+    重调本原语:穿装备从本 op 的 round data 取 owned_equip_xy 坐标发调用,
+    用工具从 owned_equip_cells 里取那件装备元素的 slot 发调用
     ——「读帧→记账反查」天然同快照。没有对局上下文时(没开一局)本 op 在
     入口就失败、零读零写:先调开局原语 CwMatchContextBegin。
 
@@ -78,7 +80,7 @@ class CwEquipInventoryRefresh(CwOperation):
 
     @operation_node(name='刷新装备读数', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """入口查对局状态 → 截图 → 读数可信性判定(不可信则拒写)→ 共享读 → observe 双键。"""
+        """入口查对局状态 → 截图 → 读数可信性判定(不可信则拒写)→ 共享读 → observe 三键。"""
         gs = game_state_from_ctx(self.ctx)
         if gs is None:
             # 没有对局状态就没处写:在动手之前失败(不截图、不读、不写)。
@@ -94,16 +96,17 @@ class CwEquipInventoryRefresh(CwOperation):
             return self.round_fail(
                 f'未执行:读数不可信({reason};装备读拒写)'
                 '——先处置浮层 / 关面板 / 收起商店,再调本原语')
-        dual = read_owned_equips_dual_key(self.ctx, screen)
-        if dual is None:
+        keys = read_owned_equips_keys(self.ctx, screen)
+        if keys is None:
             return self.round_fail('识别域未就绪(模板库未加载/建档缺),保现值不写')
-        names, xy = dual
-        data = {'owned_equips': names, 'owned_equip_xy': xy}
+        names, xy, cells = keys
+        data = {'owned_equips': names, 'owned_equip_xy': xy, 'owned_equip_cells': cells}
         sig = ChannelSig(family='obs', actor='CwEquipInventoryRefresh',
                          mode='read')
-        # 同 sig 双键整表覆盖(观察写);动作逻辑禁借道本原语写猜值
+        # 同 sig 三键整表覆盖(观察写);动作逻辑禁借道本原语写猜值
         gs.observe(gs.equips, names, sig=sig)
         gs.observe(gs.owned_equip_xy, xy, sig=sig)
-        log.info('[cw][equip-refresh] 双键已刷新:owned=%d 伴随键=%d',
-                 len(names), len(xy))
-        return self.round_success('已刷新(双键整表覆盖)', data=data, wait=0)
+        gs.observe(gs.owned_equip_cells, cells, sig=sig)
+        log.info('[cw][equip-refresh] 三键已刷新:owned=%d 伴随键=%d 格子=%d',
+                 len(names), len(xy), len(cells))
+        return self.round_success('已刷新(三键整表覆盖)', data=data, wait=0)

@@ -195,6 +195,7 @@ from sr_od.application.currency_war.obs.cw_node_reader import NodeSlot
 from sr_od.application.currency_war.obs.cw_plane_detail_obs import (
     PlaneDetailFrameReading,
 )
+from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
 from sr_od.application.currency_war.sim import cw_sim_ports
 from sr_od.application.currency_war.sim.cw_sim_base import (
     logic_sig,
@@ -3524,8 +3525,10 @@ class SimBackend:
         self._enter_node_window(nxt)
 
     def _sync_owned_equip_xy_placeholders(self) -> None:
-        """装备库存坐标伴随域占位同步(环境快照通道):写通道 = gs.observe 禁 write_logic(会把伴随域写成逻辑态,破坏 observe-vs-logic 失配告警);
+        """装备库存坐标伴随域与逐格伴随读数的占位同步(环境快照通道):写通道 = gs.observe 禁 write_logic(会把伴随域写成逻辑态,破坏 observe-vs-logic 失配告警);
         语义 = 每名条目数差 > 0 时逐差额 append 占位坐标(按计数差非按名存在性);形态 = (-1000 - k, -1000),k 局内只增恒新,与实读格心(y 值域 90-710)恒不相交;
+        owned_equip_cells 同拍追加同一序号的格子元素(槽位号 = 同一个 k,名字 = 那件东西,坐标 = 同一占位坐标;
+        占位槽位号与坐标都没有几何意义,逐格判的检查在模拟局不判);
         伴随域 None = 空表起算——占位同步自身即环境快照首写端,None 短路会让占位恒不生效;仅挂 SimBackend.advance,实机零执行路径。"""
         owned = self.gs.equips.value
         if owned is None:
@@ -3533,12 +3536,16 @@ class SimBackend:
         current = self.gs.owned_equip_xy.value
         if current is None:
             current = {}   # 环境快照首写端(见上方 docstring 申报)
+        current_cells = self.gs.owned_equip_cells.value
+        if current_cells is None:
+            current_cells = []   # 环境快照首写端(见上方 docstring 申报)
         counts: dict[str, int] = {}
         for name in owned:
             counts[name] = counts.get(name, 0) + 1
         # 整值换新(frozen 帧替换语义):禁原地改旧帧后写回,新 dict 承载既有条目 + 逐差额追加占位。
         updated: dict[str, list[tuple[int, int]]] = {
             name: list(cands) for name, cands in current.items()}
+        updated_cells = list(current_cells)
         appended = False
         for name, want in counts.items():
             have = len(updated.get(name) or [])
@@ -3546,11 +3553,16 @@ class SimBackend:
                 self._equip_xy_placeholder_seq += 1
                 k = self._equip_xy_placeholder_seq
                 updated.setdefault(name, []).append((-1000 - k, -1000))
+                updated_cells.append(indexed_point_item(
+                    k, cx=-1000 - k, cy=-1000, name=name))
                 appended = True
         if not appended:
             return   # 等值零写幂等
         self.gs.observe(self.gs.owned_equip_xy, updated,
                         evidence=sim_evidence('equip_xy:placeholder'),
+                        sig=obs_sig(group_id='sim:equip_xy'))
+        self.gs.observe(self.gs.owned_equip_cells, updated_cells,
+                        evidence=sim_evidence('equip_cells:placeholder'),
                         sig=obs_sig(group_id='sim:equip_xy'))
 
     # ---------------------------------------------------------- 局结果面

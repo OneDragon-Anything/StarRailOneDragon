@@ -403,6 +403,13 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
               'CwEquipInventoryRefresh / sim 占位同步 _sync_owned_equip_xy_placeholders)'
               ',全走 gs.observe 禁 write_logic(写逻辑态会把伴随域写成逻辑态,'
               '破坏 observe-vs-logic 失配告警),零规则推算写端'),
+    'owned_equip_cells': ProjectionAuditRow(
+        status=AUDIT_OBSERVATION_ONLY,
+        basis='装备栏逐格伴随读数(占用格列表 {slot, name, 名义格心},认不出格名字空串):'
+              '只有观察写端,与 owned_equip_xy 同一次读、同一个派生入口'
+              '(obs/cw_observe_full._owned_equip_cells_of),写端同三处'
+              '(备战装配点观察 / MCP 直调刷新 / sim 占位同步),'
+              '全走 gs.observe 禁 write_logic,零规则推算写端'),
     'spheres': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
         basis='晶矿视觉域(§3.2.8,点击目标非席位居民),零逻辑写端'

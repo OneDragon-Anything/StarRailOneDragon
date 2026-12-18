@@ -2370,6 +2370,14 @@ class GameState:
     # 装备库存坐标伴随域:名 → 格心坐标列表(1080p,同名多条 = 列表多元素);None = 观察域未就绪(反查不到拒单),{} = 真读到空。
     # 决策消费面(穿装与工具记账按坐标反查),与 occupied_equips(审计面)语义不同;陈旧有行为后果(拖错格/错账),禁跨重观察帧复用快照坐标。
     # 只由观察写入(备战装配点/sim 占位同步/MCP 直调刷新),禁策略/动作逻辑写端、禁回填猜值;consumables = 死字段:零读零写,工具件实住 equips,修复待裁。
+    owned_equip_cells: Field[list] = field(default_factory=Field)
+    # 装备栏逐格伴随读数:占用格列表,按槽位号升序,元素 = {slot, name, cx, cy}(obs/cw_slot_schema.indexed_point_item
+    # 形状);slot = 装备栏 1 基槽位号 1..15,name = 那一格东西的名字、空串 = 有东西认不出,cx/cy = 那一格的名义格心
+    # (1080p,网格常量值,动作落点用);None = 观察域未就绪,[] = 真读到、装备栏全空。
+    # 只由观察写入(备战装配点/sim 占位同步/MCP 直调刷新,与 owned_equip_xy 同一次读、同一个派生入口,两面只差
+    # 认不出格的名字表示:这一面空串,给 agent 的读数那一面 'unknown'),禁策略/动作逻辑写端、禁回填猜值;
+    # 拖拽以后到下一次读屏之前这份读数是旧的(装备栏每拖一次重排,消费方每用一件前重读屏)。
+    # 读口 = owned_equip_cell_at / equip_cells_observed / owned_equip_slots_of / equip_cell_is_unknown(同文件)。
     consumables: Field[list[str]] = field(default_factory=Field)     # 消耗品库存
 
     # —— 晶矿(不占席)——
@@ -3181,6 +3189,40 @@ def resolve_item_by_xy(gs: GameState, src_cx: int, src_cy: int) -> str | None:
         if (int(src_cx), int(src_cy)) in [(int(a), int(b)) for a, b in cands]:
             return name
     return None
+
+
+# ============================================================ 装备栏逐格伴随读数读口(内核不碰几何,只查 owned_equip_cells 这张表)
+
+def equip_cell_is_unknown(cell: dict | None) -> bool:
+    """格子元素是不是「有东西认不出」:是格子元素且名字是空串。不直接比字符串,
+    认不出的表示(空串)只在派生入口(obs/cw_observe_full._owned_equip_cells_of)改一次。
+    None(空格/没读到)不算认不出。"""
+    return cell is not None and cell.get('name', '') == ''
+
+
+def owned_equip_cell_at(gs: GameState, slot: int) -> dict | None:
+    """装备栏第 ``slot`` 格的元素({slot, name, cx, cy})| None。None 两种可能,本口不区分:
+    对局状态没读到装备栏(None)、读到了但那一格是空格;要分开用 :func:`equip_cells_observed`。
+    元素是浅拷贝,改它不影响对局状态。"""
+    cells = gs.owned_equip_cells.value or []
+    for cell in cells:
+        if cell.get('slot') == slot:
+            return dict(cell)
+    return None
+
+
+def equip_cells_observed(gs: GameState) -> bool:
+    """装备栏逐格读数读到了没有:读到了 → True(空列表也算读到);没读到 → False。
+    消费方用它分开「没读到」(不判,留给运行时)和「读到过、那一格是空」。"""
+    return gs.owned_equip_cells.value is not None
+
+
+def owned_equip_slots_of(gs: GameState, name: str) -> list[int]:
+    """叫这个名字的东西所在的槽位号列表(升序);读数没读到、或名单里没有它 → 空列表。
+    同名多条 = 多个槽位号。"""
+    cells = gs.owned_equip_cells.value or []
+    return [cell.get('slot') for cell in cells
+            if cell.get('name') == name and cell.get('slot') is not None]
 
 
 # ============================================================ 节点类型派生与生效序读口

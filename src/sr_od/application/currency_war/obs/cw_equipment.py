@@ -174,7 +174,9 @@ class EquipCell:
     """装备区一格的识别结果(15 槽全量返回;占用/空两态)。
     坐标系:``row`` = 物理行,0 = row1 材料堆叠带(带数量数字),1-6 = 其下装备行(自上而下);
     ``col`` = 物理列 0-2(左→右),row1 合法列 0/1/2,装备行合法列 1/2(左列无格);
-    ``cx/cy`` = 格心 1080p 绝对坐标(TM 峰心,非名义格点)。
+    ``cx/cy`` = 格心 1080p 绝对坐标(TM 峰心,非名义格点),给 agent 的读数用它;
+    ``grid_cx/grid_cy`` = 网格常量给这一格定的名义格心(1080p,未加模板匹配位移),
+    对局状态的逐格伴随读数(owned_equip_cells)用它当坐标。
     前置契约:输入必须是干净备战画面(调用方经建档画面判定保证);读数链不做画面状态判断,遮挡帧不进本管线。
     """
     row: int
@@ -192,6 +194,9 @@ class EquipCell:
     may_be: tuple[str, ...] = ()
     #: 1 基槽位号(按栏内填充顺序:1..3 材料带右→左,4..15 装备区右列上→下再左列上→下;0 表示未填)。
     slot: int = 0
+    #: 网格常量的名义格心(1080p,见类说明);0 = 未填。
+    grid_cx: int = 0
+    grid_cy: int = 0
 
 
 def _scaled_template_cache(templates: dict) -> dict[float, list[tuple[str, np.ndarray]]]:
@@ -526,6 +531,7 @@ def _classify_grid(screen: MatLike, scaled: dict[float, list[tuple[str, np.ndarr
                 name=name, score=float(score),
                 badge=badge, may_be=may_be,
                 slot=start_slot + offset,
+                grid_cx=cx, grid_cy=cy,
             ))
 
     tool_slots, equip_slots = grid

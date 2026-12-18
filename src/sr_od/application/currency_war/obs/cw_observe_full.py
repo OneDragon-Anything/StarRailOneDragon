@@ -109,7 +109,10 @@ from sr_od.application.currency_war.obs.cw_observation import (
     read_phase_round,
     start_gold_probe,
 )
-from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
+from sr_od.application.currency_war.obs.cw_slot_schema import (
+    indexed_item,
+    indexed_point_item,
+)
 from sr_od.application.currency_war.obs.cw_synthesis_overlay_obs import (
     CANCEL_TEMPLATE_ID,
     MISC_TMPL_DIR,
@@ -225,6 +228,9 @@ class PrepFrameReading:
     owned_hits: list[EquipHit] | None = None
     owned_cells: list[EquipCell] | None = None
     owned_equip_xy: dict | None = None
+    #: 装备栏逐格伴随读数(对局状态 owned_equip_cells 的产物;名字认不出的格是空串,
+    #: 与给 agent 的读数那一面 name='unknown' 不同,见 :func:`_owned_equip_cells_of`)。
+    owned_equip_cells: list | None = None
     occupied_equips: dict | None = None
     #: 这一帧认出的卡片左上角件 ``{(排, 槽号): 件名}``;没读是 None(商店开着、装备模板未加载),
     #: 没认出的槽不在 dict 里(9 种骇客改件只认得 2 种,读数不完整,写端与消费端沿用现账)。
@@ -329,14 +335,6 @@ def read_owned_equips_cells(ctx: SrContext, frame: MatLike) -> list[EquipCell] |
     return read_equip_cells_cached(ctx, frame, sift, ensure_tool_band_templates(ctx))
 
 
-def read_owned_equips_hits(ctx: SrContext, frame: MatLike) -> list[EquipHit] | None:
-    """右侧装备栏读数 ``[(名字, 格心坐标, 分数, 角标, 候选)]``(按置信降序;认不出名字的装备名字是 ``EQUIP_UNKNOWN``);
-    识别用的模板没加载、或画面档缺「区域-道具装备」→ None(原因记警告日志)。
-    名单和坐标都从这一份读数派生,别处不再读第二遍。"""
-    cells = read_owned_equips_cells(ctx, frame)
-    return None if cells is None else _hits(cells)
-
-
 def owned_names_of(hits: list[EquipHit]) -> list[str]:
     """装备栏读数里认得出名字的装备名单(认不出名字的 ``EQUIP_UNKNOWN`` 不算:它没有名字,进不了对局状态)。"""
     return [n for n, _p, _s, _b, _m in hits if n != EQUIP_UNKNOWN]
@@ -354,14 +352,35 @@ def _owned_dual_key_of(hits: list[EquipHit]) -> tuple[list[str], dict]:
     return names, xy
 
 
-def read_owned_equips_dual_key(ctx: SrContext,
-                               frame: MatLike) -> tuple[list[str], dict] | None:
-    """装备栏 owned 双键 → ``(名单, 坐标伴随域)`` | None。备战画面的观察走 :func:`read_prep_frame`,名单和坐标从它记下的原始读数 ``owned_hits`` 派生。
+def _owned_equip_cells_of(cells: list[EquipCell] | None) -> list[dict] | None:
+    """装备栏逐格读数 → 对局状态 ``owned_equip_cells`` 的产物 | None。备战观察(:func:`read_prep_frame`)和
+    直调刷新(:func:`read_owned_equips_keys`)都调它,两面只差这一处:名字是 ``EQUIP_UNKNOWN`` 的格
+    (有东西认不出)在对局状态这一份里换成空串,给 agent 的读数那一面原样是 ``'unknown'``;
+    坐标 = 名义格心(``grid_cx`` / ``grid_cy``,动作落点用),不是给 agent 的模板峰心 ``cx`` / ``cy``。
+    按槽位号升序;空槽不写;``None`` = 识别域未就绪,空列表 = 读到了、装备栏全空。
+    """
+    if cells is None:
+        return None
+    occupied = sorted((c for c in cells if c.name is not None), key=lambda c: c.slot)
+    return [indexed_point_item(
+        c.slot if c.slot >= 1 else idx,
+        cx=c.grid_cx, cy=c.grid_cy,
+        name='' if c.name == EQUIP_UNKNOWN else c.name,
+    ) for idx, c in enumerate(occupied, 1)]
+
+
+def read_owned_equips_keys(ctx: SrContext,
+                           frame: MatLike) -> tuple[list[str], dict, list[dict]] | None:
+    """装备栏 owned 三键 → ``(名单, 坐标伴随域, 逐格伴随读数)`` | None,同一次读派生。
+    备战画面的观察走 :func:`read_prep_frame`,三键从它记下的原始读数(``owned_hits`` / ``owned_cells``)派生。
     ``None`` = 识别域未就绪(装备模板库未加载 / screen_info 缺「区域-道具装备」,原因记警告日志)。
     消费方按 None 走「不写保现值」守卫(宁缺勿造)。
     """
-    hits = read_owned_equips_hits(ctx, frame)
-    return None if hits is None else _owned_dual_key_of(hits)
+    cells = read_owned_equips_cells(ctx, frame)
+    if cells is None:
+        return None
+    names, xy = _owned_dual_key_of(_hits(cells))
+    return names, xy, _owned_equip_cells_of(cells)
 
 
 def _read_synthesis_overlay(ctx: SrContext, frame: MatLike, equip_grays: dict | None,
@@ -949,6 +968,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     overflow_card = _read_overflow_card(ctx, frame, bench_overflow)
     owned_hits = icons.owned_hits
     owned_xy = None if owned_hits is None else _owned_dual_key_of(owned_hits)[1]
+    owned_cells_state = _owned_equip_cells_of(icons.owned_cells)
     occupied_equips = None if equip_grays is None else {**worn_front, **worn_back}
     corner_equips = None if equip_grays is None else {**corner_front, **corner_back}
     node_slots = texts.node_slots
@@ -972,6 +992,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         owned_hits=owned_hits,
         owned_cells=icons.owned_cells,
         owned_equip_xy=owned_xy,
+        owned_equip_cells=owned_cells_state,
         occupied_equips=occupied_equips,
         corner_equips=corner_equips,
         node_slots=node_slots,

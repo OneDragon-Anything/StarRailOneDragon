@@ -292,6 +292,13 @@ def observe_prep_screen(
                 _gs_obs.observe(_gs_obs.owned_equip_xy,
                                 _reading.owned_equip_xy,
                                 sig=_prep_sig)
+            if _reading.owned_equip_cells is not None:
+                # 装备栏逐格伴随读数平行写(同环同 sig,整表覆盖):占用格列表(slot/name/名义格心;认不出格名字空串),
+                # 与坐标伴随域同一次读、同一个派生入口(obs/cw_observe_full._owned_equip_cells_of);
+                # 语义/禁写端条款见 gs.owned_equip_cells 字段注释。产物无键(资源未就绪)不写保现值。
+                _gs_obs.observe(_gs_obs.owned_equip_cells,
+                                _reading.owned_equip_cells,
+                                sig=_prep_sig)
         if _reading.occupied_equips is not None:
             # 穿戴位置观察写端:采集产物 {(row, slot): [件名]} → 状态容器键
             # 'front:1' 形态(tuple 键 JSON 序列化不安全);失读
