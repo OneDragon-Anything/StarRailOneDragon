@@ -20,7 +20,7 @@
 
 ## 4. 怎么训
 
-照 `training.md` 的 5 步走，模型名是 `world_patrol`。和别的模型不一样的地方：
+照 `training.md` 第 1 节的必做清单走，模型名是 `world_patrol`。和别的模型不一样的地方：
 
 - **只认两个类。** 切完子集打印的类别个数是 2。不是 2，先查 `OneDragon-YOLO/labels/sr/world_patrol.yaml`。
 - **训练前先看这两个类的图够不够。** 跑 `coverage.py 0068 0069`，看表里哪些大小、位置是空的，读法见 `structure.md` 第 3 节。各种怪、各种场景都要有，这个表里看不出来，到文件夹 `SR-ObjectDet-Dataset/raw/0068-被锁定-bsd/` 和 `SR-ObjectDet-Dataset/raw/0069-可攻击-kgj/` 里抽看。

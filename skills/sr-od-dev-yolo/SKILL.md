@@ -1,6 +1,6 @@
 ---
 name: sr-od-dev-yolo
-description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模型（YOLO）时用——第一次配置环境、查相关的仓库在哪、加一个新的识别种类、改已有的种类（并类、拆类、改名）、判断几样东西算不算同一个类、看某个玩法为什么选这些识别类、查类别登记表和标注数据放在哪、收截图做标注和派子 agent 复核、切子集、训练、验证、发布和接入。凡是「模型认不出某个东西」「给某个东西加一类识别」「这两种怪要不要并成一类」「识别模型的文件在哪」「补数据重训」都用，即使没明说。画面上固定图标和文字的识别（模板、文字匹配）归 od-dev-screen-onboarding，小地图定位归 sr-od-dev-map-data。英文: train SR YOLO detect model, add detect class, merge detect classes, label screenshots, dataset layout.
+description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模型（YOLO）时用——第一次配置环境、查相关的仓库在哪、加一个新的识别种类、改已有的种类（并类、拆类、改名）、判断几样东西算不算同一个类、看某个玩法为什么选这些识别类、查类别登记表和标注数据放在哪、收截图做标注和派子 agent 复核、查重复的截图、切子集、训练、验证、发布和接入。凡是「模型认不出某个东西」「给某个东西加一类识别」「这两种怪要不要并成一类」「这张截图是不是重复了」「识别模型的文件在哪」「这个模型要认哪些类」「补数据重训」都用，即使没明说。画面上固定图标和文字的识别（模板、文字匹配）归 od-dev-screen-onboarding，小地图定位归 sr-od-dev-map-data。英文: train SR YOLO detect model, add detect class, merge detect classes, label screenshots, dataset layout.
 ---
 
 # 星铁画面识别模型
@@ -40,7 +40,7 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 看一个类的图全不全（跑 `coverage.py`），或者要给它补截图 | `references/structure.md` 第 3 节 |
 | 给模型加一个新类 | `references/new-class.md` |
 | 几样东西算不算同一个类；并出来的类中文名怎么取；两个已有的类怎么并成一个 | `references/class_merge.md` |
-| 改已有的类：改游戏里的名字、并进已有的类、去掉一个类 | `references/new-class.md` 第 3 节 |
+| 改已有的类：改游戏里的名字、并进已有的类、把一个合并的类拆开、去掉一个类 | `references/new-class.md` 第 3 节 |
 | 改某个模型要认哪些类、哪些截图重复出现 | `references/structure.md` 第 5 节 |
 | 全量模型：认得所有类、给标注帮忙，怎么训、怎么用 | `references/full_model.md` |
 | 锄大地靠什么识别、为什么选这些类、怎么训 | `references/world_patrol.md` |

@@ -13,7 +13,7 @@
 
 ## 1. 必做清单
 
-没做完这 5 步不算完成。
+没做完这 6 步不算完成。
 
 1. ☐ 数据是同步的。
    完成判据：跑 `sync_labels.py`，它没有报错，也没有报出「放在类的文件夹里、标注里却没有这个类」的图。
@@ -38,10 +38,11 @@
    - 留了截图的模型，用留出的截图验，做法见 `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.8 节。全量模型不留截图，看报告里的分数。
    - 认不准的类，跑 `coverage.py` 看它缺哪些大小、位置的截图（读法见 `structure.md` 第 3 节），补进去、同步、重训。
    - 全量模型不用发布。玩法的模型训好以后要发布、接入，做法见同一份文档的第 3.9 节。
+6. ☐ 回头核对结果。逐项看前面每一步的完成判据是不是真的达成了。没达成的回到那一步重做，做完再核。
 
 ## 2. 训练设置在哪
 
-轮数、批大小、耐心、输入大小、从哪个预训练模型开始，都在 `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/specs.py` 里，一个模型一条。
+轮数、批大小、耐心（连续多少轮分数没变好就提前停）、输入大小、从哪个预训练模型开始，都在 `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/specs.py` 里，一个模型一条。
 
 能调的项不止这些。完整的表在 `OneDragon-YOLO/src/one_dragon_yolo/common/train_det_utils.py` 的 `DetTrainSpec`：读图进程数、图片缓存、训练中画不画图、拼图，等等。每一项的意思写在字段后面，没写的项用默认值。要认的类、哪些截图重复出现，不在设置里，在 `OneDragon-YOLO/labels/sr/<模型名>.yaml`。
 

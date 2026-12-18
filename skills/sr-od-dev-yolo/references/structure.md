@@ -25,7 +25,7 @@
 |---|---|
 | `OneDragon-YOLO/labels/sr/labels.csv` | 登记表：所有的类，一行一个「游戏里的名字」，按分组排 |
 | `OneDragon-YOLO/labels/sr/<模型名>.yaml` | 这个模型要认哪些类、哪些截图重复出现。一个模型一份，写法见第 5 节 |
-| `OneDragon-YOLO/labels/sr/<模型名>_heldout.txt` | 这个模型留出的截图编号，可以没有 |
+| `OneDragon-YOLO/labels/sr/<模型名>_heldout.txt` | 这个模型留出的截图，一行一个，写截图的文件名去掉后缀。可以没有 |
 | `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/` | 星铁识别的脚本 |
 | `OneDragon-YOLO/src/one_dragon_yolo/common/` | 各项目共用的工具：读写数据集、读写图片、导出模型、带监控的目标检测训练 |
 | `OneDragon-YOLO/models/<子集名>/<训练名>/` | 导出的模型：`model.onnx` 和 `labels.csv` |
