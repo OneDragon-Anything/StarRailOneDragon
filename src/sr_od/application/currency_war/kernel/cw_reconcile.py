@@ -318,12 +318,9 @@ def _new_unknown_drift_anchors(old_kept: list[tuple],
     return frozenset(added)
 
 
-def _apply_deploy_unknown_holds(view, anchors: frozenset):
+def _apply_deploy_unknown_holds(view: DeployedView, anchors: frozenset) -> DeployedView:
     """保旧副本:新增未知格锚上的读数条目换回空槽(frozen 形状 → 新构造,做法同
     :func:`_apply_star_holds`)。"""
-    from sr_od.application.currency_war.kernel.cw_game_state import (
-        DeployedView,
-    )
 
     def _row(units, row):
         return [None if (row, i + 1) in anchors and u is not None else u
@@ -333,9 +330,9 @@ def _apply_deploy_unknown_holds(view, anchors: frozenset):
                         back_slots=_row(view.back_slots, 'back'))
 
 
-def _gate_deploy_new_unknowns(session, old_kept: list[tuple],
+def _gate_deploy_new_unknowns(session: object, old_kept: list[tuple],
                               new_kept: list[tuple], *, seed: bool,
-                              screen, source: str) -> frozenset:
+                              screen: MatLike | None, source: str) -> frozenset:
     """上阵新增未知格漂移门本体(语义见上方门注释块):返回本帧要保旧的锚集合
     (空集合 = 不保旧,照旧采)。首帧登记候选并落保旧披露行;第二帧同形采新并清候选;
     没漂、混有真差、或开局种子基线,候选清空照旧采。"""
@@ -771,7 +768,10 @@ def reconcile_tracking(session, bench: BenchView | None,
     old_d = [(e[1], e[2]) for e in _d_old_kept]
     b_drifted = bench is not None and old_b != new_b
     d_drifted = deployed is not None and old_d != new_d
-    if d_drifted:
+    if deployed is not None:
+        # 门在上阵域每张有读的帧都问(不只在漂移帧):干净读走门内「没漂 → 清候选」,
+        # 洗掉过期候选——候选只在漂移帧登记时,幻影 → 干净读 → 幻影复现会被旧候选
+        # 当成连续第二帧采新,「连续两帧」退化成「见过两帧即采」
         _hold = _gate_deploy_new_unknowns(session, _d_old_kept, _d_new_kept,
                                           seed=d_seed, screen=screen,
                                           source=source)
