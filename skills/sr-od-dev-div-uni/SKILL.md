@@ -134,6 +134,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 - 每个条目的 `seasons` 标它在哪些差分宇宙赛季可用；只取当期（乐园漫记）在用的池子时，按 `seasons` 含 `'乐园漫记'` 过滤。差分宇宙的祝福和模拟宇宙的祝福**不是同一套**，模拟宇宙的祝福不在这张表里。
 - 数据来源是 BWIKI（玩家编辑站）的结构化查询；官方 wiki（国际服 HoYoWiki）有同域条目索引（祝福 menu 155 / 奇物 menu 148 / 加权奇物 menu 156 / 方程 menu 154+184）但效果原文不全，所以效果文以 BWIKI 为准。BWIKI 可能滞后或录错，版本更新后重拉时，先拿官方 wiki 的条目名单对一遍数量。
 - 识别祝福页、奇物页会返回识别到的选项，对不上数据表时是 None。
+- 选祝福、选奇物的 op（`DivUniChooseBless` / `DivUniChooseCurio`）用和画面识别器同一套读卡函数读本页的卡，挑卡时读数据表条目的星级（奇物先看负面标记，避开负面再比星级）；以后做挑卡策略只改 `src/sr_od/application/div_uni/operations/run/div_uni_pick_card.py` 里 `pick_bless` / `pick_curio` 两个函数。
 
 重新生成（版本更新后数据变了才跑，要外网）：
 
