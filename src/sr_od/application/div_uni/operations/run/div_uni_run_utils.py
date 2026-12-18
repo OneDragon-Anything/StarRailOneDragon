@@ -37,6 +37,10 @@ AREA_CARD_GRID: str = '区域-卡片网格'
 BLESS_SCREEN: str = '差分宇宙-选择祝福'
 #: 祝福卡所在的整行范围(画面档纯定位区),点卡前在这里现找每张卡
 AREA_BLESS_CARD_BAND: str = '区域-祝福卡带'
+#: 选择奇物页(精英战战后弹一页)
+CURIO_SCREEN: str = '差分宇宙-选择奇物'
+#: 奇物页的固定卡位区域名(奇物卡面偏暗,现找判据不成立,按固定卡位读)
+AREA_CURIO_CARD_SLOTS: list[str] = ['奇物卡-1', '奇物卡-2', '奇物卡-3']
 
 #: 画面横坐标中心(1920 宽画面);门板中心与它的偏差用来判对准
 SCREEN_CENTER_X: int = 960
@@ -435,6 +439,28 @@ def find_bless_cards_in_band(band: MatLike, origin_x: int, origin_y: int) -> lis
         cards.append(StationCard(start + origin_x, band_y1, len(on) + origin_x, band_y2,
                                  (start + len(on)) // 2 + origin_x,
                                  (band_y1 + band_y2) // 2))
+    return cards
+
+
+def find_curio_cards(ctx: SrContext, screen: MatLike) -> list[StationCard]:
+    """按画面档固定卡位读出「选择奇物」页各卡,按从左往右排。
+
+    奇物卡面偏暗,卡带亮列投影现找判据不成立(离线 3 张样本核对);实机
+    只见过 3 张一排,按固定卡位「奇物卡-1/2/3」读,点击坐标取卡位框的中
+    心,缺卡位区域直接报错(坐标单一真相源)。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径(不读像素,与祝福页找卡同型签名)
+    :return: 各张卡,从左往右排
+    """
+    cards: list[StationCard] = []
+    for area_name in AREA_CURIO_CARD_SLOTS:
+        area = ctx.screen_loader.get_area(CURIO_SCREEN, area_name)
+        if area is None:
+            raise ValueError(f'画面档缺少区域 ({CURIO_SCREEN}, {area_name}),无法读奇物卡位')
+        cards.append(StationCard(
+            area.rect.x1, area.rect.y1, area.rect.x2, area.rect.y2,
+            area.rect.center.x, area.rect.center.y))
     return cards
 
 

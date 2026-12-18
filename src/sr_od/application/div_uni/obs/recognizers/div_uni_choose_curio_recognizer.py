@@ -2,9 +2,9 @@
 精准命中「差分宇宙-选择奇物」后按 ``screen_name`` 查表调用,把本页奇物选项
 (每张卡的名字 + 数据表对上的条目)塞进 ``extras``。
 
-找卡用画面档固定卡位「奇物卡-1/2/3」(与选择奇物 op 同一套卡位;奇物卡面
-偏暗,卡带的亮列投影现找判据不成立,离线 3 张样本核对)。卡名在「区域-卡名条」
-竖向条 × 各卡横向范围里裁片 OCR。比对与读取的共用逻辑见
+找卡复用 run_utils 的固定卡位函数 ``find_curio_cards``(奇物卡面偏暗,卡带的
+亮列投影现找判据不成立,离线 3 张样本核对)。卡名在「区域-卡名条」竖向条 ×
+各卡横向范围里裁片 OCR。比对与读取的共用逻辑见
 :mod:`sr_od.application.div_uni.obs.recognizers.div_uni_choose_common`。
 """
 from __future__ import annotations
@@ -13,7 +13,10 @@ from typing import TYPE_CHECKING
 
 from one_dragon.base.screen.screen_recognizer import ScreenRecognizer
 from sr_od.application.div_uni.obs.recognizers.div_uni_choose_common import read_options
-from sr_od.application.div_uni.operations.run.div_uni_run_utils import StationCard
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    CURIO_SCREEN,
+    find_curio_cards,
+)
 
 if TYPE_CHECKING:
     from cv2.typing import MatLike
@@ -21,10 +24,7 @@ if TYPE_CHECKING:
     from one_dragon.base.screen.screen_info import ScreenInfo
     from sr_od.context.sr_context import SrContext
 
-SCREEN_NAME: str = '差分宇宙-选择奇物'
-
-#: 固定卡位区域名(op 选卡用的同一套;实机只见过一页 3 卡)
-CARD_AREA_NAMES: list[str] = ['奇物卡-1', '奇物卡-2', '奇物卡-3']
+SCREEN_NAME: str = CURIO_SCREEN
 
 
 class DivUniChooseCurioRecognizer(ScreenRecognizer):
@@ -53,20 +53,7 @@ class DivUniChooseCurioRecognizer(ScreenRecognizer):
     ) -> dict | None:
         """读本页奇物选项 → dict;字段含义见 ``extras_doc``。"""
         return read_options(
-            ctx, image, SCREEN_NAME, _find_fixed_slot_cards,
+            ctx, image, SCREEN_NAME, find_curio_cards,
             entries=ctx.div_uni_service.curios,
             category_key='category', match_key='curio',
         )
-
-
-def _find_fixed_slot_cards(ctx: SrContext, image: MatLike) -> list[StationCard]:
-    """按画面档固定卡位读出本页各卡(坐标单一真相源,缺区域直接报错)。"""
-    cards: list[StationCard] = []
-    for area_name in CARD_AREA_NAMES:
-        area = ctx.screen_loader.get_area(SCREEN_NAME, area_name)
-        if area is None:
-            raise ValueError(f'画面档缺少区域 ({SCREEN_NAME}, {area_name}),无法读奇物卡位')
-        cards.append(StationCard(
-            area.rect.x1, area.rect.y1, area.rect.x2, area.rect.y2,
-            area.rect.center.x, area.rect.center.y))
-    return cards
