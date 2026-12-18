@@ -1092,6 +1092,25 @@ class CwActionPickExpertInviteParam:
 
 
 @dataclass
+class CwActionPickHireLetterParam:
+    """聘用书选择弹窗选卡(点卡即选,点选不可逆,弹窗自己关闭)——执行体 = 动作 op
+    ``CwActionPickHireLetter``(入口按画面档识别标志判定画面,不在聘用书选择画面就拒绝;
+    点击坐标按画面档「候选卡-N」直取)。对局状态没有聘用书选择的字段(读数只在
+    ``analyze_screen`` extras),选卡结果归下一帧读屏对账。"""
+    slot: int
+    # [索引定义] 候选角色卡物理卡位 1 基(左→右 1..4,对应画面档「候选卡-slot」);
+    # 取值时机 = 生成期快照(reason = 归因记录字段,''=未标)。
+    reason: str = ''
+    route_tag: str = field(default='', kw_only=True,
+                           metadata={'action_key_exclude': True})
+
+    @classmethod
+    def from_dict(cls, d: dict) -> CwActionPickHireLetterParam:
+        """dict → 动作实例(共享形态单一源 = cw_vocab.action_param_from_dict)。"""
+        return action_param_from_dict(cls, d)
+
+
+@dataclass
 class CwActionRefreshNodeOptionsParam:
     """遭遇节点刷新建议(策略层载体 = strategies/impl/mandate_v1/encounter_pick.py
     ``EncounterRefreshSuggestion`` 的动作包装):刷新链 = 同访问重决策——发出本动作前须以重读产物覆盖写槽再决策,禁沿用旧槽内容。"""
@@ -1154,6 +1173,7 @@ CwAction = (
         CwActionSetDancePartnersParam |
         CwActionPickPlannerParam | CwActionPickStarTomeParam |
         CwActionPickBoxCardParam | CwActionPickExpertInviteParam |
+        CwActionPickHireLetterParam |
         CwActionRefreshNodeOptionsParam | CwActionRefreshSupplyParam | CwActionRefreshInvestCardsParam |
         CwActionRefreshChimeraParam |
         CwActionPickAuraParam |
@@ -1178,6 +1198,7 @@ CW_ACTION_TYPES: tuple = (
     CwActionSetDancePartnersParam,
     CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickBoxCardParam,
     CwActionPickExpertInviteParam,
+    CwActionPickHireLetterParam,   # 聘用书选择(点卡即选;bot 不调,sim 不接)
     CwActionRefreshNodeOptionsParam, CwActionRefreshSupplyParam, CwActionRefreshInvestCardsParam,
     CwActionRefreshChimeraParam,
     CwActionPickAuraParam,
@@ -1193,6 +1214,7 @@ PICK_ACTION_TYPES: tuple = (
     CwActionPickModuleParam,
     CwActionPickPlannerParam, CwActionPickStarTomeParam, CwActionPickBoxCardParam,
     CwActionPickExpertInviteParam,
+    CwActionPickHireLetterParam,
 )
 
 #: 工具原子七类的联合类型别名(工具动作 op CwActionToolUseOp 的 param 注解)。

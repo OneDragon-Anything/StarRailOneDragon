@@ -28,6 +28,7 @@ from sr_od.application.currency_war.kernel.cw_vocab import (
     CwActionPickChimeraParam,
     CwActionPickEncounterParam,
     CwActionPickExpertInviteParam,
+    CwActionPickHireLetterParam,
     CwActionPickInvestEnvParam,
     CwActionPickInvestStrategyParam,
     CwActionPickModuleParam,
@@ -93,6 +94,9 @@ from sr_od.application.currency_war.operations.cw_op.cw_pick_encounter_action im
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_expert_invite_action import (
     CwActionPickExpertInviteOp,
+)
+from sr_od.application.currency_war.operations.cw_op.cw_pick_hire_letter_action import (
+    CwActionPickHireLetter,
 )
 from sr_od.application.currency_war.operations.cw_op.cw_pick_invest_action import (
     CwActionPickInvestOp,
@@ -200,6 +204,7 @@ _REGISTRY: dict[type, type[SrOperation]] = {
     CwActionPickStarTomeParam: CwActionPickStarTomeOp,   # pick-op-unify 并入(点卡即选)
     CwActionPickBoxCardParam: CwActionPickBoxCardOp,   # pick-op-unify 并入(点卡即选)
     CwActionPickExpertInviteParam: CwActionPickExpertInviteOp,   # pick-op-unify 并入(点卡即选)
+    CwActionPickHireLetterParam: CwActionPickHireLetter,   # 聘用书选择弹窗选卡(点卡即选;点选不可逆,入口画面判定)
 }
 
 

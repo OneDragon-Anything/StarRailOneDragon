@@ -578,7 +578,7 @@ _RECEIPT_OP_TO_ACTOR: dict[str, str] = {
 
 #: 类名不带 ``Op`` 后缀的动作 op:回执 op 名去掉 ``Param`` 后缀就是类名。
 _NEW_STYLE_ACTION_OPS: frozenset[str] = frozenset({
-    'CwActionPickAura', 'CwActionRefreshChimera',
+    'CwActionPickAura', 'CwActionRefreshChimera', 'CwActionPickHireLetter',
     'CwActionBuyTrainShopCard', 'CwActionRefreshTrainShop'})
 
 #: 发出点随行字段:策略器在发出动作的同一拍写的字段(来源名不是动作 op)归到
@@ -684,6 +684,7 @@ ACTION_WORD_MAP: dict[str, str] = {
     'CwActionPickExpertInviteParam': '专家邀请',
     'CwActionPickStarTomeParam': '秘典选卡', 'CwActionPickAuraParam': '选主角光环',
     'CwActionRefreshChimeraParam': '刷新奇美拉候选',
+    'CwActionPickHireLetterParam': '聘用书选卡',
     'CwActionBuyTrainShopCardParam': '开拓商店买商品',
     'CwActionRefreshTrainShopParam': '开拓商店刷新',
 }

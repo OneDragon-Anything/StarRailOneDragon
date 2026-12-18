@@ -239,6 +239,15 @@ def report_action_pick_expert_invite_param(gs: GameState, param: Any, sig: Chann
 
 
 
+def report_action_pick_hire_letter_param(gs: GameState, param: Any,
+                                         sig: ChannelSig) -> LogicOutcome:
+    """聘用书选择选卡上报:状态容器零写——对局状态没有聘用书选择的字段(读数只在
+    ``analyze_screen`` extras),选中了谁、入席结果归下一帧读屏对账(弹窗点选即关闭,
+    不走画面登记簿,没有后果声明可喂)。"""
+    return _report_zero_write(gs, param, sig, 'zero_write(pick_hire_letter)')
+
+
+
 def report_action_synthesis_confirm_param(gs: GameState, param: Any, sig: ChannelSig) -> LogicOutcome:
     """确认合成上报:状态容器零写——不写 ``synthesis_overlay``,也不写装备库存。
     在这里写逻辑态的话,点击没生效的下一帧(浮层仍在场)会落一条真失配缺陷行——点击没生效、再处置一次是设计明示的重试形态,不该记成 bug;合成产物需要可靠的装备名才能记账,框内图标识别只是参考读数,写错比不写糟。
