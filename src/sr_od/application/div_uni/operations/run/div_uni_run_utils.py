@@ -25,6 +25,9 @@ AREA_MASK_LEVEL: str = '文本-面具等级'
 AREA_EQUATION_NAME: str = '文本-方程名'
 #: 找门板时只在画面中央的这片范围里找,避开四角界面(画面档纯定位区)
 AREA_SEARCH_REGION: str = '区域-场景可寻'
+#: 找门板的第二片搜索区:画面左下(扫描转到侧面时门板会落在这片,
+#: 「区域-场景可寻」的左边界 470 会把它整个截掉;画面档纯定位区)
+AREA_SEARCH_REGION_LEFT: str = '区域-场景可寻-左下'
 NEXT_STATION_SCREEN: str = '差分宇宙-选择下一站'
 #: 站点卡白色底所在的行范围(画面档纯定位区),点卡前在这里现找每张卡
 AREA_CARD_BAND: str = '区域-站点卡带'
@@ -49,18 +52,29 @@ ANGLE_DEPTH: float = 985.0
 #: 门板中心离画面中心不超过这个像素算已对准(实机经验)
 ALIGN_TOLERANCE_PX: int = 60
 
-# 粉色门的颜色范围(OpenCV HSV,色相 0~180):离线量 18 张实机截图,
-# 门在画面里的 14 张最大粉色块都落在门板上
+# 粉色门的颜色范围(OpenCV HSV,色相 0~180):门板右缘靠发光条的一条亮边
+# (远处正对门时是完整的竖条;板面颜色比它暗,进不了这段)
 PINK_H_RANGE: tuple[int, int] = (158, 174)
 PINK_S_RANGE: tuple[int, int] = (85, 170)
 PINK_V_RANGE: tuple[int, int] = (175, 245)
+# 门板板面的颜色段(OpenCV HSV):离线量 6 处实机门板取色,色相中位数
+# 153~162、饱和度 94~108、明度中位数 146~158(白天图的睡门饱和度低到 75、
+# 明度高到 174),四边留余量;色相下限 149、明度上限 205 收着取,避开台阶
+# 夜景图门旁的粉紫色霓虹装饰(色相中位数 138、明度中位数 228~239)
+DOOR_BODY_H_RANGE: tuple[int, int] = (149, 166)
+DOOR_BODY_S_RANGE: tuple[int, int] = (65, 125)
+DOOR_BODY_V_RANGE: tuple[int, int] = (130, 205)
 #: 先闭运算把门板上的点阵连起来,再开运算去碎点(离线核对口径)
 MORPH_CLOSE_SIZE: int = 9
 MORPH_OPEN_SIZE: int = 5
 #: 合并前单块的面积门槛(像素):小于它的块不参与合并(离线核对口径)
 MIN_BLOB_AREA: int = 1500
-#: 合并后最大块的面积门槛(像素):门最小 8518、霓虹招牌最大 5206,取中间
-MIN_DOOR_AREA: int = 6000
+#: 合并后最大块的面积门槛(像素):8~10 米远的门板整块面积 5606,按它取;
+#: 细竖条(霓虹灯柱)由宽高比门槛拦
+MIN_DOOR_AREA: int = 5000
+#: 门板块宽除以块高的下限:霓虹灯柱 56×343(比值 0.16)在它之下,门最窄
+#: 94×163(比值 0.58)在它之上(离线核对口径)
+MIN_DOOR_WIDTH_RATIO: float = 0.3
 #: 纵向合并的门槛(像素):近景门板会被画面正中的窗框竖切成左右两半,两块
 #: 都竖得比它高、上下范围重叠、中间空隙不超过较窄一块宽度的一半,并成一块
 #: (门槛取「块高 300」的量级,离线近景帧上两半各约
@@ -123,11 +137,12 @@ SCAN_STEP_ANGLE: float = 30.0
 class DoorTarget:
     """画面里找到的粉色门板,坐标为 1920×1080 画面坐标系。"""
 
-    def __init__(self, x1: int, y1: int, x2: int, y2: int):
+    def __init__(self, x1: int, y1: int, x2: int, y2: int, area: int = 0):
         self.x1: int = x1  # 门板外接框左上角横坐标
         self.y1: int = y1  # 门板外接框左上角纵坐标
         self.x2: int = x2  # 门板外接框右下角横坐标
         self.y2: int = y2  # 门板外接框右下角纵坐标
+        self.area: int = area  # 门板色块的像素面积(多片搜索区各找一次时取大用)
 
     @property
     def center_x(self) -> int:
@@ -181,15 +196,21 @@ def _require_area_rect(ctx: SrContext, screen_name: str, area_name: str) -> tupl
 
 
 def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
-    """在画面的「区域-场景可寻」范围里找粉色门板,找到返回门板外接框。
+    """在对局探索的两片搜索区(「区域-场景可寻」与「区域-场景可寻-左下」)
+    里找粉色门板,找到返回门板外接框;两片都找到时返回面积大的那块。
 
     :param ctx: 上下文(读画面档的区域位置框)
     :param screen: 当前截图,RGB 口径
-    :return: 找到返回 DoorTarget;没有够大的粉色块返回 None
+    :return: 找到返回 DoorTarget;两片都没有够大的粉色块返回 None
     """
-    x1, y1, x2, y2 = _require_area_rect(ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
-    region = np.ascontiguousarray(screen[y1:y2, x1:x2])
-    return find_pink_door_in_region(region, x1, y1)
+    best: DoorTarget | None = None
+    for area_name in (AREA_SEARCH_REGION, AREA_SEARCH_REGION_LEFT):
+        x1, y1, x2, y2 = _require_area_rect(ctx, EXPLORE_SCREEN, area_name)
+        region = np.ascontiguousarray(screen[y1:y2, x1:x2])
+        door = find_pink_door_in_region(region, x1, y1)
+        if door is not None and (best is None or door.area > best.area):
+            best = door
+    return best
 
 
 def _blobs_joinable(blob_a: list[int], blob_b: list[int]) -> bool:
@@ -211,25 +232,31 @@ def _blobs_joinable(blob_a: list[int], blob_b: list[int]) -> bool:
 def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> DoorTarget | None:
     """按颜色在一片区域里找粉色门板(纯函数,供离线测试复用)。
 
-    做法(离线核对口径):按 HSV 取粉色像素 → 形态学连块去碎点 → 面积门槛
-    过滤 → 横向范围重叠的块并成一块;两块都竖高、上下范围重叠、中间空隙小
-    的也并(近景门板被窗框竖切两半)→ 先剔掉面积不足
-    MIN_DOOR_AREA 的和横扁的(高小于宽:高处的广告牌之类,实机 240×94 把
-    人物带反了方向;门板都是竖长的,远 86×188、贴门 465×705),剩下面积
-    最大的那块就是门板。
+    做法(离线核对口径):按 HSV 取粉色像素(门板板面段 ∪ 门板右缘亮边段,
+    两段颜色范围的并集) → 形态学连块去碎点 → 面积门槛过滤 → 横向范围重叠
+    的块并成一块;两块都竖高、上下范围重叠、中间空隙小的也并(近景门板被
+    窗框竖切两半)→ 剔掉面积不足 MIN_DOOR_AREA 的、横扁的(高小于宽:高处
+    的广告牌之类,实机 240×94 把人物带反了方向)和细竖条(宽高比低于
+    MIN_DOOR_WIDTH_RATIO:霓虹灯柱 56×343),剩下面积最大的那块就是门板。
 
     :param region: 区域截图,RGB 口径
     :param origin_x: 区域左上角在画面里的横坐标(输出坐标换回画面坐标系)
     :param origin_y: 区域左上角在画面里的纵坐标
-    :return: 找到返回 DoorTarget(画面坐标系);没有返回 None
+    :return: 找到返回 DoorTarget(画面坐标系,带色块面积);没有返回 None
     """
     hsv = cv2.cvtColor(region, cv2.COLOR_RGB2HSV)
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    mask = (
+    body = (
+        (h >= DOOR_BODY_H_RANGE[0]) & (h <= DOOR_BODY_H_RANGE[1])
+        & (s >= DOOR_BODY_S_RANGE[0]) & (s <= DOOR_BODY_S_RANGE[1])
+        & (v >= DOOR_BODY_V_RANGE[0]) & (v <= DOOR_BODY_V_RANGE[1])
+    )
+    bright_edge = (
         (h >= PINK_H_RANGE[0]) & (h <= PINK_H_RANGE[1])
         & (s >= PINK_S_RANGE[0]) & (s <= PINK_S_RANGE[1])
         & (v >= PINK_V_RANGE[0]) & (v <= PINK_V_RANGE[1])
-    ).astype(np.uint8)
+    )
+    mask = (body | bright_edge).astype(np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((MORPH_CLOSE_SIZE, MORPH_CLOSE_SIZE), np.uint8))
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((MORPH_OPEN_SIZE, MORPH_OPEN_SIZE), np.uint8))
 
@@ -260,11 +287,13 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
     if len(blobs) == 0:
         return None
     door_blobs = [blob for blob in blobs
-                  if blob[4] >= MIN_DOOR_AREA and blob[3] - blob[1] >= blob[2] - blob[0]]
+                  if blob[4] >= MIN_DOOR_AREA
+                  and blob[3] - blob[1] >= blob[2] - blob[0]
+                  and blob[2] - blob[0] >= MIN_DOOR_WIDTH_RATIO * (blob[3] - blob[1])]
     if len(door_blobs) == 0:
         return None
     best = max(door_blobs, key=lambda blob: blob[4])
-    return DoorTarget(best[0], best[1], best[2], best[3])
+    return DoorTarget(best[0], best[1], best[2], best[3], best[4])
 
 
 def is_door_bottom_shrinking(

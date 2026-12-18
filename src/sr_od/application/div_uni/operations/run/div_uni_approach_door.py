@@ -52,7 +52,7 @@ class DivUniApproachDoor(SrOperation):
       对准门板走到贴住仍无提示,多半在门的背面;
     - 「站到了别的交互点上(「X」),让不开」:后退横移让开 3 次仍踩在别的
       交互点上(门边常挨着「调查」这类交互点)。让开 = 后退 0.6 秒 + 横移,
-      让开以后不再前进,由主循环重新对准门板再走;横移时长随次数加大
+      让开以后不前进也不再直走,直接扫描找门板;横移时长随次数加大
       (0.7、1.4、1.4 秒),前两次同一个方向、第三次才换方向防一侧是墙——
       左右交替会互相抵消,人还在原来的直线上,下次对准门走又踩进同一个
       交互点。
@@ -176,10 +176,12 @@ class DivUniApproachDoor(SrOperation):
         direction = 'a' if self._sidestep_steps <= 2 else 'd'
         side_seconds = DivUniApproachDoor.SIDESTEP_SIDE_SECONDS[self._sidestep_steps - 1]
         # 3D 场景后退、横移没有屏上控件,只能按方向键(模拟宇宙楼层移动同一做法);
-        # 先退开当前交互点再横移,不再前进,由主循环重新对准门板再走
+        # 先退开当前交互点再横移,不再前进;让开后人退到门侧面,原「朝向正对
+        # 门」的直走前提不成立,直走步数记满,下一轮看不到门板直接扫描
         self.ctx.controller.move('s', DivUniApproachDoor.SIDESTEP_BACK_SECONDS)
         self.ctx.controller.move(direction, side_seconds)
-        log.info('%s 交互提示是「%s」,后退横移让开第 %d 次(后退+横移%s %.1f 秒)',
+        self._blind_steps = DivUniApproachDoor.MAX_BLIND_STEPS
+        log.info('%s 交互提示是「%s」,后退横移让开第 %d 次(后退+横移%s %.1f 秒),接下来直接扫描找门',
                  self.display_name, text, self._sidestep_steps, direction, side_seconds)
         return self.round_wait(
             status=f'站到了别的交互点(「{text}」),后退横移让开第 {self._sidestep_steps} 次',
