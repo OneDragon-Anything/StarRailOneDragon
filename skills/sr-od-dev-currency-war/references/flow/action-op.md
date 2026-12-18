@@ -182,11 +182,11 @@
 
 | 动作类型 | op 类 | 文件 | 说明 |
 |---|---|---|---|
-| SellBench | CwActionSellBenchOp | `cw_prep_sell_bench_action.py` | 卖备战席角色:drag 备战栏槽中心(`slot` = 1 基物理槽位 1-9)→ 出售区,机械执行后自上报(置 empty + 回金 + 装备回收 + 溢出分支)+ 固定等待 1s + 回执。备战与开商店两屏都能发:对局状态里当前画面是开商店时按开商店画面档取坐标,否则按备战画面档(`env` 可省)。拖拽发出后即使对局状态没记这笔也不要补拖(补拖会卖两次)。 |
+| SellBench | CwActionSellBenchOp | `cw_prep_sell_bench_action.py` | 卖备战席角色:drag 备战栏槽中心(`slot` = 1 基物理槽位 1-9)→ 出售区,机械执行后自上报(置 empty + 回金 + 装备回收 + 溢出分支)+ 固定等待 1s + 回执。备战与开商店两屏都能发:对局状态里当前画面是开商店时按开商店画面档取坐标,否则按备战画面档(`env` 可省)。拖拽发出后即使对局状态没记这笔也不要补拖(补拖会卖两次)。装备回收只收下面装备位的件,左上角件随角色消失。 |
 | LevelUp | CwActionLevelUpOp | `cw_prep_level_up_action.py` | 买经验:按画面档「备战标识-购买经验」中心连点 `clicks` 下(缺省 1;小于 1 = 构造 op 时抛 `ValueError`,零点击),点完把光标移到空白处(防止光标悬停在等级显示区上、让识别读到错误数字)再等 1 秒;`cost`(单击价,0 或正整数;负数 = 构造 op 时抛 `ValueError`)可省,不传时取对局状态里现算的单击价;不做授权检查(击数由发出侧定);点之前先查(只读对局状态,零读屏):金币本位帧对局状态里的金币不够「单价 × 击数」总价 = 构造 op 时抛 `ValueError`(单价 = 传入 `cost` 照判,没传取现算单击价,与上报扣金同价);血本位帧(`blood_xp_mode`,购经验花血非花金)不查金币;金币读数没读到 = 入口 `round_fail` 带原因;单价恒可算,不设失读出口;两种出口都零点击、不上报、不写回执;金币写入 = 金币本位帧 op 自上报按 `cost × clicks` 直写,血本位帧上报不写金币、不置花费事件(花血不花金,血真值归观察域)。直调起点 = 货币战争-备战 或 货币战争-备战-开商店(`env` 可省)。 |
 | MoveUnit | CwActionMoveUnitOp | `cw_move_unit_action.py` | 统一拖动(全域移动四元组,唯一拖动承载;旧 DeployMove/SwapDeploy 两类已随部署统一批退役):front/back/bench 任意源 → 任意目标,单坐标系(§2);拖拽语义 = 游戏规则:目标槽空 = 放置、有人 = 交换交互,执行层不判断占位、不拒、禁静默换槽;目标格是未知格时构造 op 就拒绝,见 §1「带强制参数的拒绝」;载荷槽越界(含负下标)= 构造 op 时抛 `ValueError`。拖后零落地判定 + 固定等待 2s(羁绊徽章动画窗)。站位闸门:角色只能站前排或后排、拖到另一排 = 构造 op 时抛 `ValueError`、零拖拽;上阵已满闸门:对局状态里上阵人数已达上限、备战席角色拖到场上空格(游戏放不进去,只允许和场上角色对调)= 构造 op 时抛 `ValueError`、零拖拽,上限或上阵人数没有观察读数时不拦、留给运行那一步——两道都传 `force=True` 放行。`back_slot_count` 可省,起点或终点在后排且没传时取对局状态里的后排格数读数。部署差分序消费见本节末尾「层级区别」。 |
-| SellDeployed | CwActionSellDeployedOp | `cw_sell_deployed_action.py` | 卖上阵角色:drag 排槽中心 → 出售区(直接按 `(row, slot)` 排内 1 基定位),自上报(摘槽 + 回金 + 装备回收)+ 固定等待 1s + 回执。`back_slot_count` 可省,卖后排角色且没传时取对局状态里的后排格数读数。拖拽发出后不要补拖。 |
-| WearEquip | CwActionWearEquipOp | `cw_wear_equip_action.py` | 穿装备单步(坐标参数化):显式起点 src_cx/src_cy(owned 格心;动作发出侧从 game state 实体坐标字段 `gs.owned_equip_xy` 取,MCP 直调按当帧 extras 传)→ 槽位拖点静态解析(row/slot + back_slot_count → 布局档 area 表,守卫三形越界 = 构造 op 时抛 `ValueError`,零截图零定位);拖后零落地判定;自上报 = 记账路径总契约首例(按坐标反查件名再写入,反查不到 = `wear_item_xy_unresolved` 拒单零写,round detail 带拒单码);新鲜度 = 装备网格交替标志 `cw4_equip_xy_pending`(cw4 前缀 = 历史策略包代号的遥测键命名残留,该包已删除;置位帧产 `Obs(in_place)`,穿装与工具 aftermath 共用)+ 坐标缺席时跳过该动作、下一帧重观察的自愈双通道。 |
+| SellDeployed | CwActionSellDeployedOp | `cw_sell_deployed_action.py` | 卖上阵角色:drag 排槽中心 → 出售区(直接按 `(row, slot)` 排内 1 基定位),自上报(摘槽 + 回金 + 装备回收)+ 固定等待 1s + 回执。`back_slot_count` 可省,卖后排角色且没传时取对局状态里的后排格数读数。拖拽发出后不要补拖。装备回收只收下面装备位的件,左上角件随角色消失。 |
+| WearEquip | CwActionWearEquipOp | `cw_wear_equip_action.py` | 穿装备单步(坐标参数化):显式起点 src_cx/src_cy(owned 格心;动作发出侧从 game state 实体坐标字段 `gs.owned_equip_xy` 取,MCP 直调按当帧 extras 传)→ 槽位拖点静态解析(row/slot + back_slot_count → 布局档 area 表,守卫三形越界 = 构造 op 时抛 `ValueError`,零截图零定位);拖后零落地判定;自上报 = 记账路径总契约首例(按坐标反查件名再写入,反查不到 = `wear_item_xy_unresolved` 拒单零写,round detail 带拒单码);新鲜度 = 装备网格交替标志 `cw4_equip_xy_pending`(cw4 前缀 = 历史策略包代号的遥测键命名残留,该包已删除;置位帧产 `Obs(in_place)`,穿装与工具 aftermath 共用)+ 坐标缺席时跳过该动作、下一帧重观察的自愈双通道。骇客改件穿到 `corner_equip`,不数上限;左上角已有件时按顶替记(没有样本)。 |
 | SynthesisConfirm | CwActionSynthesisConfirmOp | `cw_synthesis_confirm_action.py` | 点合成确认浮层上的 ✓ 一次:按传入坐标单击(坐标守卫 = 非负且在 1080p 画面内,否则构造 op 时抛 `ValueError`、零点击),点完光标留在按钮上等满收起等待、再把光标移到装备栏外(两段等待 = 模块常量 `COLLAPSE_WAIT_S` + 类属性 `terminal_wait`;点完立刻挪走这次点击会被游戏吞掉,实机对照手动点击光标不动;移开仍必须在下一帧读屏前——✓ 中心对着装备栏右列下一行的格子,悬停会弹出框架接不住的装备详情浮窗);零读屏零验证。零写族(上报函数住 `zero_writes.py`):不写 `synthesis_overlay`、不写装备库存——「浮层已处理」与库存真值由下一帧观察覆盖;后果声明 = 仍在备战画面。回执:op 自己写一条(取不到对局状态时不写)。终结动作。 |
 | SynthesisCancel | CwActionSynthesisCancelOp | `cw_synthesis_cancel_action.py` | 与确认合成同构(点后光标留驻 ✕ 等满收起等待 3.0s 再移到装备栏外,点完立刻挪走点击会被游戏吞掉——同 ✓ 的吞点击实证;收起等待 = `COLLAPSE_WAIT_S` 两边同为 3.0,终结口等待更短 `terminal_wait`),点的是 ✕;材料不动,库存无变化。 |
 | CollectOre | CwActionCollectOreOp | `cw_collect_ore_action.py` | 点晶矿:载荷 = 有序晶矿心坐标点击列(`points`,至少 1 个、至多 12 个;任何一个点不在画面档「区域-奖励」矩形内 = 构造 op 时抛 `ValueError`,一个都不点),纯机械逐个点,零读屏零排序零截断(大晶矿优先/上界挑选归决策侧 kernel `select_ore_clicks`);固定等待 2s 等飞行动画;自上报(精确摘除晶矿;晶矿获得的金币窗口期登记与摘除晶矿在上报函数内一并完成);收尾重读 = 零读屏唯一登记例外(§零读屏):上报落 bench/gold 随机态 → 出口前重读备战帧转正,读不出保随机态 + 回执注记。 |
@@ -198,10 +198,10 @@
 
 | 动作类型 | 说明 |
 |---|---|
-| FurnaceUse | 冶金炉:equip 模式 = 单笔 `write_logic_rand` 合并写(反查产物严格移除工具 ∧ 目标件 → 同类别采样替换;采样池 = `cw_sim_equips.furnace_reroll` 同源);char 模式 = equips rand 合并(工具端严格移除 + 穿戴件端状态推导名容错采样)+ 行域穿戴清空。变异重铸不走获得链。 |
+| FurnaceUse | 冶金炉:equip 模式 = 单笔 `write_logic_rand` 合并写(反查产物严格移除工具 ∧ 目标件 → 同类别采样替换;采样池 = `cw_sim_equips.furnace_reroll` 同源);char 模式 = equips rand 合并(工具端严格移除 + 穿戴件端状态推导名容错采样)+ 行域穿戴清空。变异重铸不走获得链。只动下面装备位的件。 |
 | PrivilegeCardUse | 特权赋予卡:equip 模式 = 单笔 `write_logic` 合并(双键反查,反查产物件名 → `privilege_counterpart` 特权名替换,前置 index 防静默空变换);char 模式 = fail-closed 零写保留证据。 |
-| WrenchUse | 拆装扳手:两笔 `write_logic`——equips 合并(源键反查产物严格移除工具 ∧ 追加目标角色全部穿戴件;反查不到 = `tool_xy_unresolved` 拒单零写)+ 行域穿戴清空;工具消耗品 −1 合并同笔。 |
-| PrecisionWrenchUse | 精密拆装扳手:同拆装扳手两笔 logic,equips 不移除工具(无限次用不递减);源键反查不到**豁免不拒单**(无消耗笔可拒,拒单 = 物理卸装无账),evidence 注记 `tool_xy_unresolved` 形态。 |
+| WrenchUse | 拆装扳手:两笔 `write_logic`——equips 合并(源键反查产物严格移除工具 ∧ 追加目标角色全部穿戴件;反查不到 = `tool_xy_unresolved` 拒单零写)+ 行域穿戴清空;工具消耗品 −1 合并同笔。只动下面装备位的件。 |
+| PrecisionWrenchUse | 精密拆装扳手:同拆装扳手两笔 logic,equips 不移除工具(无限次用不递减);源键反查不到**豁免不拒单**(无消耗笔可拒,拒单 = 物理卸装无账),evidence 注记 `tool_xy_unresolved` 形态。只动下面装备位的件。 |
 | StaffProjectorUse | 员工投影仪:equips 反查产物严格移除;复制走获得链 `gain_character(char,1★)`(落位→回调→3 合 1 升星);费用上限 ≤3 的前置检查按注册表现读。 |
 | PerfectProjectorUse | 完美投影仪:同员工投影仪走链,无费用门。 |
 | LuckyTokenUse | 好运令牌:零写入 + 保留证据行(判据现役 fail-closed 永不进准入;写入代码随判据批收敛)。 |
