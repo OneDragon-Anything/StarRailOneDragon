@@ -11,6 +11,10 @@ import cv2
 import numpy as np
 from cv2.typing import MatLike
 
+from one_dragon.base.geometry.point import Point
+from one_dragon.base.screen.screen_utils import FindAreaResultEnum, find_area
+from one_dragon.utils import str_utils
+from one_dragon.utils.i18_utils import gt
 from sr_od.context.sr_context import SrContext
 
 EXPLORE_SCREEN: str = '差分宇宙-探索'
@@ -81,6 +85,27 @@ BLESS_CARD_BRIGHT_MIN: int = 60
 BLESS_CARD_MIN_BRIGHT_ROWS: int = 300
 #: 一段至少这么宽才算一张祝福卡(离线核对口径)
 BLESS_CARD_MIN_WIDTH: int = 120
+
+#: 事件选项页(每个选项标题行前一颗星形小图标,可选白色、不可选暗色)
+OPTIONS_SCREEN: str = '差分宇宙-事件选项'
+#: 星标所在的竖条范围(画面档模板区),多处匹配现找各选项
+AREA_STAR_MARK: str = '标志-选项星标'
+#: 「确定」按钮(画面档文字区,只认深色字),文字在哪儿点哪儿
+AREA_CONFIRM_BTN: str = '按钮-确定'
+#: 选项列整体范围(画面档纯定位区),取下沿判「确定」落在最后一行
+AREA_OPTION_COLUMN: str = '区域-选项列'
+#: 事件选项页画面级判定的两个标志(都是文字区)
+AREA_OPTIONS_MARK_BLESS: str = '标志-查看祝福与方程'
+AREA_OPTIONS_MARK_EVENT: str = '标志-左下事件'
+#: 事件对话页
+DIALOG_SCREEN: str = '差分宇宙-事件对话'
+#: 「选择」按钮(文字区):对话最后一段翻完出现,点它进选项页
+AREA_DIALOG_CHOICE_BTN: str = '按钮-选择'
+#: 继续箭头(模板区):对话还有下一段的画面标志
+AREA_DIALOG_ARROW_MARK: str = '标志-继续箭头'
+#: 星标聚簇门槛:相邻命中中心 y 差超过它开新簇(选项间距 ≥130 像素,同一颗
+#: 星的滑动命中纵向散布 ≤30 像素,离线 14 张实机截图核对口径)
+STAR_CLUSTER_GAP: int = 40
 
 #: 扫描转镜序列:一步 30 度、左右交替、由近及远(水平视场约 88 度,相邻两步
 #: 画面重叠足够);第 n 步转的角度 = scan_turn_angle(n)
@@ -436,3 +461,93 @@ def read_area_text(ctx: SrContext, screen: MatLike, screen_name: str, area_name:
     ocr_result_list = ctx.ocr_service.get_ocr_result_list(
         screen, rect=area.rect, crop_first=False)
     return ''.join(result.data for result in ocr_result_list).strip()
+
+
+def find_event_options(ctx: SrContext, screen: MatLike) -> list[Point]:
+    """在「差分宇宙-事件选项」的「标志-选项星标」竖条里多处匹配星形小图标,
+    现找当前页的各选项。
+
+    每个选项标题行前有一颗星形小图标,横坐标固定;可选的是白色、不可选的
+    是暗色,普通模板匹配对暗色同样认出。命中几个星标就有几个选项,从上往
+    下就是第 1 到第 N 个(选项整组上下居中排,位置随个数变,不按固定行位)。
+    同一颗星的滑动窗口命中先按命中中心 y 聚类收拢成一颗星,取各簇的平均
+    中心;点击时点星标右边约 60 像素的标题文字上。
+
+    :param ctx: 上下文(读画面档的模板区定义)
+    :param screen: 当前截图,RGB 口径
+    :return: 各选项星标的中心点,从上往下排;一个都没命中返回空列表
+    """
+    area = ctx.screen_loader.get_area(OPTIONS_SCREEN, AREA_STAR_MARK)
+    if area is None:
+        raise ValueError(f'画面档缺少区域 ({OPTIONS_SCREEN}, {AREA_STAR_MARK}),无法现找选项')
+    mrl = ctx.tm.crop_and_match_template(
+        screen, area.rect, area.template_sub_dir, area.template_id,
+        threshold=area.template_match_threshold, only_best=False)
+    # 匹配坐标是竖条裁片内的相对坐标,加回区域原点换算画面坐标
+    centers: list[tuple[float, float]] = sorted(
+        (m.x + area.rect.x1 + m.w / 2, m.y + area.rect.y1 + m.h / 2)
+        for m in mrl.arr)
+    clusters: list[list[tuple[float, float]]] = []
+    for center in centers:
+        if not clusters or center[1] - clusters[-1][-1][1] > STAR_CLUSTER_GAP:
+            clusters.append([center])
+        else:
+            clusters[-1].append(center)
+    return [Point(int(round(sum(cx for cx, _ in cluster) / len(cluster))),
+                  int(round(sum(cy for _, cy in cluster) / len(cluster))))
+            for cluster in clusters]
+
+
+def find_text_center(ctx: SrContext, screen: MatLike,
+                     screen_name: str, area_name: str) -> Point | None:
+    """在画面档文字区里找目标文字并返回命中文字行的中心点。
+
+    现成的 read_area_text 只给文字不给位置;本函数走同一识别链(区域内
+    OCR + 目标文字相似匹配),命中行框的中心可直接当点击点(文字在哪儿
+    点哪儿)。命中多行时返回识别序的第一行。
+
+    :param ctx: 上下文
+    :param screen: 当前截图,RGB 口径
+    :param screen_name: 画面名
+    :param area_name: 区域名(画面档文字区)
+    :return: 命中文字行的中心点;没命中返回 None
+    """
+    area = ctx.screen_loader.get_area(screen_name, area_name)
+    if area is None:
+        raise ValueError(f'画面档缺少区域 ({screen_name}, {area_name}),无法找文字位置')
+    if not area.is_text_area:
+        raise ValueError(f'区域 ({screen_name}, {area_name}) 不是文字区,无法找文字位置')
+    ocr_result_list = ctx.ocr_service.get_ocr_result_list(
+        screen, rect=area.rect, color_range=area.color_range, crop_first=True)
+    for result in ocr_result_list:
+        if str_utils.find_by_lcs(gt(area.text, 'game'), result.data,
+                                 percent=area.lcs_percent):
+            return Point(int(result.x + result.w / 2), int(result.y + result.h / 2))
+    return None
+
+
+def is_event_options_page(ctx: SrContext, screen: MatLike) -> bool:
+    """认「差分宇宙-事件选项」页:两个标志(查看祝福与方程、左下事件)都在。
+
+    :param ctx: 上下文(读画面档区域)
+    :param screen: 当前截图,RGB 口径
+    :return: 两个标志都在返回 True
+    """
+    return (find_area(ctx=ctx, screen=screen, screen_name=OPTIONS_SCREEN,
+                      area_name=AREA_OPTIONS_MARK_BLESS) == FindAreaResultEnum.TRUE
+            and find_area(ctx=ctx, screen=screen, screen_name=OPTIONS_SCREEN,
+                          area_name=AREA_OPTIONS_MARK_EVENT) == FindAreaResultEnum.TRUE)
+
+
+def is_event_dialog_page(ctx: SrContext, screen: MatLike) -> bool:
+    """认「差分宇宙-事件对话」页:「选择」按钮或继续箭头任一在(出了
+    「选择」按钮以后箭头被换掉,这页只剩对话中状态才有的画面标志)。
+
+    :param ctx: 上下文(读画面档区域)
+    :param screen: 当前截图,RGB 口径
+    :return: 任一标志在返回 True
+    """
+    return (find_area(ctx=ctx, screen=screen, screen_name=DIALOG_SCREEN,
+                      area_name=AREA_DIALOG_CHOICE_BTN) == FindAreaResultEnum.TRUE
+            or find_area(ctx=ctx, screen=screen, screen_name=DIALOG_SCREEN,
+                         area_name=AREA_DIALOG_ARROW_MARK) == FindAreaResultEnum.TRUE)

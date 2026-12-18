@@ -1,5 +1,7 @@
 from typing import ClassVar
 
+from cv2.typing import MatLike
+
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
@@ -16,6 +18,8 @@ from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     BLESS_SCREEN,
     find_bless_cards,
+    is_event_dialog_page,
+    is_event_options_page,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -37,7 +41,12 @@ class DivUniClaimBless(SrOperation):
     获得祝福、站点卡升级这类),本 op 会逐个点空白关掉,直到回到对局探索。
     精英战的祝福领完以后,游戏还会弹「选择奇物」页,
     本 op 认出它就调 DivUniChooseCurio 选掉,然后结束。
-    起点:差分宇宙-选择祝福;终点:差分宇宙-探索。
+    事件里调用时(back_to_event=True),领完最后一页祝福游戏回到的是事件
+    对话页或事件选项页,本 op 认出事件页就以「祝福领完、已回事件页」成功
+    收场;默认(False)时终点仍是对局探索,落在事件页会按原来的路走重试
+    预算、报「换页动画中,画面未定」失败。
+    起点:差分宇宙-选择祝福;终点:差分宇宙-探索(back_to_event=True 时
+    事件对话页/事件选项页也算终点)。
     副作用:祝福、奇物选定即生效,不可逆(不消耗资源)。
     初版不挑卡,按位置固定选第 N 张;选哪张的策略以后再做。
     耗时:一页约 7 秒(含进页先等 2 秒),常见 4 页约 30 秒,出选择奇物再加
@@ -48,6 +57,9 @@ class DivUniClaimBless(SrOperation):
         失败。其它值构造时抛 ValueError。
     :param curio_slot: 弹出「选择奇物」页时选左起第几张,1~3,原样交给
         DivUniChooseCurio;其它值构造时抛 ValueError。没弹这一页时用不到。
+    :param back_to_event: 在差分宇宙事件里调用时置 True:领完祝福落回事件
+        对话页/事件选项页也算成功收场(状态「祝福领完、已回事件页」)。
+        默认 False,终点只认对局探索。
     """
 
     STATUS_SELECTED: ClassVar[str] = '已选卡'
@@ -58,6 +70,8 @@ class DivUniClaimBless(SrOperation):
     STATUS_BACK_EXPLORE: ClassVar[str] = '已回对局探索'
     #: 成功收场状态:祝福领完、奇物选完、已回对局探索
     STATUS_BLESS_CURIO_DONE: ClassVar[str] = '祝福领完、奇物选完、已回对局探索'
+    #: 成功收场状态(back_to_event=True):祝福领完、已回事件页
+    STATUS_BACK_EVENT: ClassVar[str] = '祝福领完、已回事件页'
 
     #: 最多处理的祝福页数:实测一场战斗最多 4 页,封顶防「确认」点了没生效来回空转
     MAX_PAGES: ClassVar[int] = 12
@@ -74,11 +88,13 @@ class DivUniClaimBless(SrOperation):
     #: 关说明弹窗连点封顶(次):实机见过连弹 3 层,留余量
     MAX_POPUP_CLOSES: ClassVar[int] = 10
 
-    def __init__(self, ctx: SrContext, slot: int = 1, curio_slot: int = 1):
+    def __init__(self, ctx: SrContext, slot: int = 1, curio_slot: int = 1,
+                 back_to_event: bool = False):
         """
         :param ctx: 上下文
         :param slot: 每页选左起第几张祝福卡,1~3
         :param curio_slot: 选择奇物页选左起第几张,1~3
+        :param back_to_event: 事件里调用时置 True,落回事件页也算成功
         """
         if slot not in (1, 2, 3):
             raise ValueError(f'slot 只支持 1~3,收到 {slot}')
@@ -87,6 +103,7 @@ class DivUniClaimBless(SrOperation):
         SrOperation.__init__(self, ctx, op_name='差分宇宙 选择祝福')
         self.slot: int = slot  # 每页选左起第几张卡(1 起)
         self.curio_slot: int = curio_slot  # 选择奇物页选左起第几张(1 起)
+        self.back_to_event: bool = back_to_event  # 事件里调用时落回事件页也算成功
         # 本页计数在换页时清零(下一页标题出现 = 上一页确认已生效)
         self._pages_done: int = 0  # 已确认完的祝福页数
         self._confirm_waits: int = 0  # 确认节点为等页面切换的连续轮数
@@ -197,5 +214,15 @@ class DivUniClaimBless(SrOperation):
                 return self.round_fail(
                     status=f'已连续处理 {self._pages_done} 页祝福仍未回对局探索')
             return self.round_success(status=DivUniClaimBless.STATUS_NEXT_PAGE)
+        # 事件里调用时,领完最后一页祝福落回的是事件页:在最后的重试之前
+        # 多认一次(back_to_event 默认 False,这条不执行,判断顺序不变)
+        if self.back_to_event and self._is_event_page(screen):
+            return self.round_success(status=DivUniClaimBless.STATUS_BACK_EVENT)
         # 三种去向都没认出 = 换页动画中:走重试预算(节点上限兜底),非无界等待
         return self.round_retry(status='换页动画中,画面未定', wait=1)
+
+    def _is_event_page(self, screen: MatLike) -> bool:
+        """事件页:事件选项页(两个标志都在)或事件对话页(「选择」按钮或
+        继续箭头)。"""
+        return (is_event_options_page(self.ctx, screen)
+                or is_event_dialog_page(self.ctx, screen))

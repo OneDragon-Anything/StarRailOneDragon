@@ -1,11 +1,17 @@
 from typing import ClassVar
 
+from cv2.typing import MatLike
+
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     NoticePopupState,
     close_notice_popup,
+)
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    is_event_dialog_page,
+    is_event_options_page,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -21,11 +27,16 @@ class DivUniChooseEquation(SrOperation):
       连出页数封顶 MAX_CONSECUTIVE_PAGES,超过失败并写明连续了几页);
     - 落点是选择祝福 → 成功「停在选择祝福页」:单独调用时接着调
       DivUniClaimBless 领祝福(首领战那条链它自己会接住后面的说明弹窗和奇物)。
+    差分宇宙事件里调用时(back_to_event=True),选完落回事件对话页或事件
+    选项页也算成功收场,状态「方程选完、已回事件页」;默认(False)时终点
+    仍是上面对局探索/下一页方程/选择祝福三种。
     副作用:不可逆——方程选定即生效;连出多页时每页都按 equation_slot 选。
     「确认」按钮有灰、亮两态,亮态未建档,不做选中验证:点完方程卡直接点确认。
 
     :param equation_slot: 方程卡序号,1-3(从左往右数);连出多页时每页都选
         同一序号。
+    :param back_to_event: 在差分宇宙事件里调用时置 True:选完落回事件对话页/
+        事件选项页也算成功收场。默认 False。
     """
 
     EQUATION_SLOT_LIST: ClassVar[list[int]] = [1, 2, 3]
@@ -33,6 +44,8 @@ class DivUniChooseEquation(SrOperation):
     STATUS_IN_EXPLORE: ClassVar[str] = '已进对局探索'
     STATUS_NEXT_PAGE: ClassVar[str] = '又出一页选择方程'
     STATUS_AT_BLESS: ClassVar[str] = '停在选择祝福页'
+    #: 成功收场状态(back_to_event=True):方程选完、已回事件页
+    STATUS_BACK_EVENT: ClassVar[str] = '方程选完、已回事件页'
 
     #: 关说明弹窗的连点封顶(次):选择面具那边实测连弹 3 层,这里留余量
     MAX_POPUP_CLICKS: ClassVar[int] = 6
@@ -43,16 +56,18 @@ class DivUniChooseEquation(SrOperation):
     #: 连续处理的方程页数封顶:首领战实测连出 2 页,留余量防「确认」点了没生效来回空转
     MAX_CONSECUTIVE_PAGES: ClassVar[int] = 4
 
-    def __init__(self, ctx: SrContext, equation_slot: int):
+    def __init__(self, ctx: SrContext, equation_slot: int, back_to_event: bool = False):
         """
         :param ctx: 上下文
         :param equation_slot: 方程卡序号,1-3
+        :param back_to_event: 事件里调用时置 True,落回事件页也算成功
         """
         if equation_slot not in DivUniChooseEquation.EQUATION_SLOT_LIST:
             raise ValueError(
                 f'equation_slot 只支持 1-3(方程卡从左往右数),收到 {equation_slot}')
         SrOperation.__init__(self, ctx, op_name=f'选择差分宇宙方程 第{equation_slot}张')
         self.equation_slot: int = equation_slot  # 方程卡序号,1-3,对应画面档 area「方程-{n}」
+        self.back_to_event: bool = back_to_event  # 事件里调用时落回事件页也算成功
         self._popup_state: NoticePopupState = NoticePopupState(
             max_clicks=DivUniChooseEquation.MAX_POPUP_CLICKS,
             miss_rounds_to_done=DivUniChooseEquation.POPUP_MISS_ROUNDS_TO_DONE)
@@ -116,7 +131,17 @@ class DivUniChooseEquation(SrOperation):
             return self.round_success(status=DivUniChooseEquation.STATUS_NEXT_PAGE)
         if screen_name == '差分宇宙-选择祝福':
             return self.round_success(status=DivUniChooseEquation.STATUS_AT_BLESS)
+        # 事件里调用时,选完落回的是事件页:在最后的重试之前多认一次
+        # (back_to_event 默认 False,这条不执行,判断顺序不变)
+        if self.back_to_event and self._is_event_page(screen):
+            return self.round_success(status=DivUniChooseEquation.STATUS_BACK_EVENT)
         # 3D 场景加载期三种落点都认不出:走节点重试预算,预算用完即失败
         return self.round_retry(
             status='画面未定,对局探索/下一页方程/选择祝福均未出现',
             wait=DivUniChooseEquation.LANDING_RETRY_WAIT)
+
+    def _is_event_page(self, screen: MatLike) -> bool:
+        """事件页:事件选项页(两个标志都在)或事件对话页(「选择」按钮或
+        继续箭头)。"""
+        return (is_event_options_page(self.ctx, screen)
+                or is_event_dialog_page(self.ctx, screen))
