@@ -185,12 +185,16 @@ class LightConeReplaceRecognizer(_EquipListRecognizerBase):
 
     screen_name = '光锥-替换'
 
+    # TODO: items 没读到时给 agent null,要另开只给 MCP 用的出口(返回值被 EquipLightConeOp 直接读);
+    # 记入 .temp/tracking/currency-war/待跟进事项.md
     extras_doc: dict[str, str] = {
         'items': '光锥件清单 [{cell:[x1,y1,x2,y2] 卡片矩形, cone:光锥名, '
                  'path_cn:命途, level:光锥等级(1-80), owner:占用角色(中文名), '
                  'rank:叠影数(1-5,罗马数字标识别,判不出为 null), '
                  'identity: tm(NCC=masked 模板匹配置信)/none}],按卡位置排序;'
-                 '全部识别失败的卡不列',
+                 '空列表 = 没有列出任何一张卡:total_cards 大于 0 = 定位到了卡但都没认出,'
+                 '不是没有卡;total_cards 等于 0 = 一张卡都没定位到(视口里有没有卡分不开),'
+                 '拿不准看图',
         'total_cards': '定位到的卡总数(锚点 + 网格吸附过滤后的轮廓补充)',
     }
 

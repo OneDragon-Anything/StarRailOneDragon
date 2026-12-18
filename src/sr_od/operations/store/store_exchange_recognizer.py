@@ -46,7 +46,7 @@ class StoreExchangeRecognizer(ScreenRecognizer):
         'goods': ('三件套角标读数,键=special_pass/pass/tracks_of_destiny;单项 '
                   '{remaining,total} =「可兑换X/Y」解析(读不出 null)、'
                   'sold_out=角标含已售罄、visible=当前视口可见(售罄沉底不可见时 '
-                  'false 且其余字段不塞);识别器不滚动列表'),
+                  'false 且其余字段不塞;卡在视口里但没找到也读成 false);识别器不滚动列表'),
     }
 
     def recognize(self, ctx: 'OneDragonContext', image: 'MatLike',

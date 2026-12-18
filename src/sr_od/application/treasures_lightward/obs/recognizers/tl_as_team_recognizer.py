@@ -53,18 +53,26 @@ class TlAsTeamRecognizer(ScreenRecognizer):
     extras_doc: dict[str, str] = {
         'difficulty': '难度徽章(难度01|难度02|难度03|难度04);读不出 None(列表展开会遮住徽章,展开态恒 None)。'
                       '04 为三节点布局,04 下 nodes 恒 3 行且槽位走锚偏移识别',
-        'list_open': '左侧角色列表是否展开(「角色列表」页签命中);填充前必须展开',
+        'list_open': '左侧角色列表是否展开(「角色列表」页签命中);填充前必须展开。'
+                     '页签没命中是 false,页签文字没读出来时也是 false',
         'nodes': '队伍槽 list[NodeInfo](每元素 {node_idx,weaknesses,members};每节点行一支队伍,'
-                 '数量按「建议属性」锚行实读)。weaknesses 主路径 = boss 名查静态弱点表'
+                 '数量按「建议属性」锚行实读)。锚没读到 nodes 是 null,不是空列表。'
+                 'weaknesses 主路径 = boss 名查静态弱点表'
                  '(assets/game_data/tl_boss_weaknesses.yml,详情页人工仲裁),'
-                 '表未收录 boss 降级为图标颜色识别(紫色系雷/量子不可仲裁,可能误判)。'
-                 'members=该节点当前编队(4 元素按槽位序,'
-                 'MemberGuess 同老字段语义;槽位 art+候选诚实返回,AS 槽位渲染特写个别角色'
-                 '置信不过门槛时 char=None);nodes=[] = 锚未读到(降级)。'
+                 '表未收录 boss 降级为图标颜色识别(紫色系雷/量子不可仲裁,可能误判),'
+                 '一个弱点图标都没读出来是 null。'
+                 'members=该节点当前编队 4 元素按槽位序,'
+                 '每元素 {char,confident,candidates,empty}:empty=true 这一格是空的'
+                 '(读区没建档裁片拿不到时也是 true,分不开,拿不准看图),false 格子里有东西、'
+                 '认没认出看 char 和 confident(没认出 char 是 null,头像模板没加载时也是 false);'
+                 '槽位 art+候选诚实返回,AS 槽位渲染特写个别角色置信不过门槛时 char=None;'
+                 '这一行的槽位没读到 members 是 null。'
                  '槽位 rect 取法:锚行 ≤2 用静态 screen_info area(01-03),'
                  '>2(星启)全行按锚偏移标定计算',
         'character_cells': '列表可见角色 list[AnchorCell](元素 {center,guess};center=点击中心,'
-                           'guess 同 MemberGuess;滚动停驻位置无关,滚动后需多帧合并);列表未展开 = []',
+                           'guess 元素 {char,confident,candidates,empty} 同 members 的读法;'
+                           '滚动停驻位置无关,滚动后需多帧合并)。'
+                           '列表未展开、一格也没读到时这个键不出现;列表已展开、一格也没读到是 null',
     }
 
     def recognize(
@@ -99,8 +107,17 @@ class TlAsTeamRecognizer(ScreenRecognizer):
                                   boss_weakness_map=ensure_boss_weakness_map(ctx)),
         )
         result = asdict(view)
+        # 给 agent 的读数:没读到给 None,只有读了、确实没有才给空列表
+        if not result['nodes']:
+            result['nodes'] = None
+        else:
+            for node in result['nodes']:
+                if not node['weaknesses']:
+                    node['weaknesses'] = None
+                if not node['members']:
+                    node['members'] = None
         # AnchorCell.center 为 Point 对象,JSON 序列化前转坐标数组
-        result['character_cells'] = [
+        cells = [
             {
                 'center': [cell.center.x, cell.center.y],
                 'guess': {
@@ -112,4 +129,11 @@ class TlAsTeamRecognizer(ScreenRecognizer):
             }
             for cell in read_character_cells_by_level(ctx, image)
         ]
+        # 列表未展开、一格也没读到时内容不在画面上,键不出现(范围外不返回)
+        if cells:
+            result['character_cells'] = cells
+        elif list_open:
+            result['character_cells'] = None
+        else:
+            result.pop('character_cells')
         return result

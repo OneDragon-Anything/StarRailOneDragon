@@ -76,7 +76,9 @@ class TlPfCacophonyRecognizer(ScreenRecognizer):
     extras_doc: dict[str, str] = {
         'node_no': '弹窗对应节点号(1/2;左栏「节点1/节点2」OCR;读不出 None)',
         'buffs': '增益三选一 list[{slot,name,equipped,desc}];slot=卡片序号(1 基,'
-                 '装配点击按此序);equipped=右上角「装备中」角标命中;名称/描述随期'
+                 '装配点击按此序);equipped=右上角「装备中」角标命中,'
+                 '角标在、这几个字没读出来时也是 false,拿不准看图;'
+                 'desc=卡片内效果文本,没读到是 null;名称/描述随期'
                  '轮换按卡片位置实读',
     }
 
@@ -107,7 +109,12 @@ class TlPfCacophonyRecognizer(ScreenRecognizer):
                 slot=slot, name=name, equipped=equipped, desc=desc))
 
         from dataclasses import asdict
-        return asdict(view)
+        result = asdict(view)
+        # 给 agent 的读数:没读到给 None,不给空字符串
+        for buff in result['buffs']:
+            if not buff['desc']:
+                buff['desc'] = None
+        return result
 
 
 def _read_card_name(ctx: SrContext, image: MatLike, card_y1: int) -> str | None:
