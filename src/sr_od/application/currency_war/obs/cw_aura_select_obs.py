@@ -1,23 +1,30 @@
 """货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点 + 中央主角槽角色 + 选中态 + 右下角持有金币。
-入口是 :func:`read_aura_select_frame`(认一遍):左右两卡名各读一次、各归一一次,中央主角槽先判有没有卡、有卡认身份。
+入口是 :func:`read_aura_select_frame`(认一遍):左右两卡各读一次、逐格归一一次,中央主角槽先判有没有卡、有卡认身份。
 光环名要归一成名单(``SPOT_LIGHTS``)里的规范名:读错一个字的名字归回原名,下游按名字查效果才查得到;
-对不上名单 = 该槽归一失败,调用方据此判这一帧观察失败、什么都不写。左右两槽独立解析,重复名合法。
+认不出的格(读不到字,或读到的字过不了归一门)逐格结果里 ``canon`` 是 ``CANDIDATE_UNKNOWN`` 标记,
+名单照读,写状态在 ``observe_aura_select_screen``。左右两槽独立解析,重复名合法,不做同名冲突降级。
 全项目只有 ``observe_aura_select_screen`` 调本模块(画面 op 与画面观察器都走那一个函数)。
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import cv2
 
 from sr_od.application.currency_war.kernel.cw_game_state import (
+    CANDIDATE_UNKNOWN,
     game_state_from_ctx,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import (
+    SLOT_APPROX,
+    SLOT_EXACT,
+    SLOT_UNKNOWN,
+    SlotResolve,
     _area_rect,
     _ocr,
     lcs_resolve_strict,
+    resolve_slot_texts,
 )
 from sr_od.application.currency_war.obs.cw_identity_obs import (
     ensure_portrait_templates,
@@ -39,7 +46,7 @@ if TYPE_CHECKING:
 AURA_SELECT_SCREEN: str = '货币战争-主角光环选择'
 #: 入口门/判效共用的标题识别标志(判效另一条 = 回到备战家族画面,走框架画面判定,归画面 op 用)。
 A_TITLE: str = '标识-主角光环标题'
-#: 左右两张光环卡的卡面区(名字 = 卡内文本条按 y 排序逐个过归一门的首个成功者)。
+#: 左右两张光环卡的卡面区(名字 = 卡内文本条按 y 排序交 :func:`resolve_slot_texts` 定名)。
 A_CARD_L: str = '卡-左光环'
 A_CARD_R: str = '卡-右光环'
 #: 中央主角槽(拖角色入此槽 = 选定本轮主角;槽里显示的头像 = 本轮选定的角色)。
@@ -107,9 +114,9 @@ class AuraSelectFrameReading:
     #: 左右两卡名字带读到的原文(空白剥离;读不到 = '')。给失败帧的 agent 结果用。
     raw_left: str = ''
     raw_right: str = ''
-    #: 归一成名单规范名以后的左右两卡名;'' = 该槽两段皆不中。两槽独立解析,重复名合法。
-    aura_left: str = ''
-    aura_right: str = ''
+    #: 逐格归一结果(恒两项,左 = idx 0):认不出的格(读不到字,或读到的字过不了归一门)
+    #: ``canon`` 是 ``CANDIDATE_UNKNOWN``;重复名合法,两格各归各的,不做同名冲突降级。
+    resolved: list[SlotResolve] = field(default_factory=list)
     #: 光环卡中心 (x, y),画面物理序(左, 右);档 area 缺失 = None。
     aura_centers: list[tuple[int, int]] | None = None
     #: 预览卡拖拽源点排表(键 'front'/'back',各键 = 排内槽位表,产点 = 槽位档
@@ -131,6 +138,22 @@ class AuraSelectFrameReading:
     #: 右下角「持有 N」的金币数(刷新光环候选、买东西花的都是它)。图标不在常态位
     #: (被面板盖住/画面在过渡/数字不是纯数字/数值越界) = None,不猜、不补默认值。
     gold: int | None = None
+
+    def _slot_canon(self, idx: int) -> str:
+        """``idx`` 那格(0 = 左,1 = 右)归一后的规范名;认不出 = ''(与原字段同形,消费方零改动)。"""
+        if idx >= len(self.resolved) or self.resolved[idx].tier == SLOT_UNKNOWN:
+            return ''
+        return self.resolved[idx].canon
+
+    @property
+    def aura_left(self) -> str:
+        """左卡归一后的规范名;'' = 该槽两段皆不中(逐格标记见 ``resolved``)。重复名合法。"""
+        return self._slot_canon(0)
+
+    @property
+    def aura_right(self) -> str:
+        """右卡归一后的规范名;'' = 该槽两段皆不中(逐格标记见 ``resolved``)。重复名合法。"""
+        return self._slot_canon(1)
 
 
 def beam_bright_ratio(screen: MatLike, rect: Rect) -> float | None:
@@ -197,46 +220,54 @@ def read_center_slot(ctx: SrContext, screen: MatLike) -> tuple[bool | None, str 
     return True, (hits[0][1].char_id if hits else None)
 
 
-def standardize_aura_name(raw: str) -> str:
-    """观察标准化门两段转换:①形变归一(空白剥离)后注册表精确匹配;
-    ②不中 ``lcs_resolve_strict`` 相似匹配(次高分差拒判);两段皆不中 ∨ 歧义 =
-    转换失败返回 ''(调用方观察失败早退,禁带病上报)。"""
-    word = ''.join((raw or '').split())
+def resolve_aura_name(name: str) -> SlotResolve:
+    """一条光环卡名过归一门的逐格结果:
+    ①形变归一(空白剥离)后注册表(``SPOT_LIGHTS``)精确命中 = ``exact``;
+    ②不中 ``lcs_resolve_strict`` 相似匹配(下限 ``AURA_LCS_THRESHOLD`` ∧ 最高/次高分差
+    ≥ ``AURA_LCS_AMBIGUITY_MARGIN``)= ``approx``;两段皆不中或歧义 = 认不出,原文回传。"""
+    word = ''.join((name or '').split())
     if not word:
-        return ''
+        return SlotResolve(canon=CANDIDATE_UNKNOWN, tier=SLOT_UNKNOWN)
     if word in _AURA_NAMES:
-        return word
-    return lcs_resolve_strict(
+        return SlotResolve(canon=word, tier=SLOT_EXACT, raw=name)
+    approx = lcs_resolve_strict(
         word, _AURA_NAMES,
         threshold=AURA_LCS_THRESHOLD,
         ambiguity_margin=AURA_LCS_AMBIGUITY_MARGIN)
+    return SlotResolve(canon=approx or CANDIDATE_UNKNOWN,
+                       tier=SLOT_APPROX if approx else SLOT_UNKNOWN, raw=name)
 
 
-def read_aura_card_names(ctx: SrContext, screen: MatLike) -> tuple[str, str]:
-    """左右两卡名字带 OCR → (左卡原文, 右卡原文)(空白剥离;读不到 = '')。
-    名字 = 卡 area 内文本条按 y 中心升序逐个过 :func:`standardize_aura_name`
-    归一门取的首个成功者——徽章被整张识别误检出的「口」「01」这类文本结构上
-    过不了门,不会顶掉真卡名;全部过不了门 = 回退取最靠上的原文(供失败诊断,
-    归一门照样拒,不改变整帧 fail-clean);一条文本都没有 ∨ 区域没建档 = ''。
-    """
-    out: list[str] = []
+def standardize_aura_name(raw: str) -> str:
+    """观察标准化门两段转换的字符串口(逐格结果见 :func:`resolve_aura_name`):
+    两段皆不中 ∨ 歧义 = ''。"""
+    resolved = resolve_aura_name(raw)
+    return resolved.canon if resolved.tier != SLOT_UNKNOWN else ''
+
+
+def read_aura_card_slots(ctx: SrContext, screen: MatLike) -> list[SlotResolve]:
+    """左右两卡逐格读数(恒两项,左 = idx 0):卡内文本条按 y 中心升序逐条交
+    :func:`resolve_aura_name`,按 :func:`resolve_slot_texts` 定名——逐条归一取首个
+    过得去的(徽章被整张识别误检出的「口」「01」这类文本结构上过不了门,不顶掉真卡名);
+    都过不去、拼起来能归一才算拼名;仍不中 = 认不出,原文留最靠上的一条(供失败诊断)。
+    一条文本都没有 ∨ 区域没建档 = 认不出、原文空串。"""
+    out: list[SlotResolve] = []
     for area_name in (A_CARD_L, A_CARD_R):
         rect: Rect | None = _area_rect(ctx, area_name, AURA_SELECT_SCREEN)
         items = sorted(_ocr(ctx, screen, rect),
                        key=lambda t: t.y + t.h // 2)
-        picked = ''
-        fallback = ''
-        for it in items:
-            text = (it.data or '').strip()
-            if not text:
-                continue
-            if not fallback:
-                fallback = text
-            if standardize_aura_name(text):
-                picked = text
-                break
-        out.append(picked or fallback)
-    return out[0], out[1]
+        texts = [(it.data or '').strip() for it in items]
+        out.append(resolve_slot_texts(
+            [t for t in texts if t], resolve_aura_name))
+    return out
+
+
+def read_aura_card_names(ctx: SrContext, screen: MatLike) -> tuple[str, str]:
+    """左右两卡名字带读到的原文(空白剥离;读不到 = '');逐格定名与原文取舍的规则
+    见 :func:`read_aura_card_slots`。供失败诊断与测试消费,写状态的链走
+    ``read_aura_select_frame`` 的 ``resolved``。"""
+    slots = read_aura_card_slots(ctx, screen)
+    return slots[0].raw, slots[1].raw
 
 
 def read_aura_centers(ctx: SrContext) -> list[tuple[int, int]] | None:
@@ -320,12 +351,11 @@ def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameRe
     """认一遍:从一张主角光环选择截图读出全部读数。
     不点击、不截图、不写状态——写状态在 ``observe_aura_select_screen``。
     """
-    raw_left, raw_right = read_aura_card_names(ctx, screen)
+    resolved = read_aura_card_slots(ctx, screen)
     center_occupied, center_char = read_center_slot(ctx, screen)
     return AuraSelectFrameReading(
-        raw_left=raw_left, raw_right=raw_right,
-        aura_left=standardize_aura_name(raw_left),
-        aura_right=standardize_aura_name(raw_right),
+        raw_left=resolved[0].raw, raw_right=resolved[1].raw,
+        resolved=resolved,
         aura_centers=read_aura_centers(ctx),
         preview_points=read_preview_slot_points(ctx, back_slot_count(ctx)),
         back_count_known=back_slot_count_known(ctx),

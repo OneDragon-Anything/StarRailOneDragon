@@ -2,6 +2,9 @@
 选主角光环 = 位面末 BOSS 战前的强制选择;上报函数的唯一调用方 = 动作 op ``CwActionPickAura`` 自己。
 取消替换的回滚由替换确认弹窗画面 op ``CwScreenAuraReplaceConfirm`` 的取消分支直调,取值来自那条动作的运行结果。
 光环给后排角色时识别读不到持有者,只写光环名、不写 ``aura_slot``(保留旧值);光环归属前排槽,前排物理槽 1 基。
+目标格是认不出的卡:参数没带 ``force_card_unknown`` = 拒单(这道守卫对所有调用方生效,标记不是名字,
+不能进 ``chosen_aura``);带了照常受理,光环归属照记(位置事实),``chosen_aura`` 写空(意思是「未记」,
+上一次选的旧名字作废——留着旧名字会把上一次光环的规模占用算进这一次),只落一行语义申报。
 动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.__init__`` docstring)。本包 → 状态容器单向依赖。
 """
 from __future__ import annotations
@@ -12,12 +15,19 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     DEPLOYED_FRONT_CAPACITY_DEFAULT,
     ChannelSig,
     GameState,
+    LogicOutcome,
+    _emit_defect,
     _validate_sig,
+    candidate_unknown_slots,
 )
 
 if TYPE_CHECKING:
     from sr_od.application.currency_war.kernel.cw_vocab import CwActionPickAuraParam
 
+#: 强制选了认不出的卡时落的语义申报行(非缺陷,不入 DEFECT 词表)。
+FORCED_UNKNOWN_PICK: str = 'forced_unknown_pick'
+#: 拒单码与证据行里的域名。
+_DOMAIN: str = 'aura_select_opts'
 #: 选主角光环动作 op 的类名:上报行的来源名(渠道签名)与产生者;效果行与回执同来源名。
 PICK_AURA_ACTOR: str = 'CwActionPickAura'
 #: 替换确认弹窗画面 op 的类名:回滚行的来源名(它没有同来源的回执,渲染器按来源名单独开章)。
@@ -28,10 +38,15 @@ AURA_REPLACE_CONFIRM_SCREEN: str = '货币战争-主角光环选择-替换确认
 
 
 def report_action_pick_aura_param(gs: GameState, param: CwActionPickAuraParam,
-                                  *, sig: ChannelSig) -> None:
+                                  *, sig: ChannelSig) -> LogicOutcome:
     """选主角光环记账:选中的光环标准名写 ``chosen_aura``;光环给前排角色时归属槽写 ``aura_slot``。
     param: ``aura_card_slot`` = 光环卡位(1 = 左卡 / 2 = 右卡,与 ``aura_select_opts`` 同序);``row`` / ``slot`` = 光环给哪个角色(槽位 1 基画面物理序)。
-    校验都在写之前做完,任一失败整笔零写;光环名单缺席或 ``aura_card_slot`` 越界 = AssertionError(调用方 bug)。
+    校验都在写之前做完,任一失败整笔零写;光环名单缺席或 ``aura_card_slot`` 越界 = AssertionError(调用方 bug);
+    前排槽号域外 = ValueError。
+    目标格是认不出的卡:参数没带 ``force_card_unknown`` = 拒单 ``target_unknown:aura_select_opts[<格号>]``,
+    这道守卫对所有调用方生效(标记不是名字,不能进 ``chosen_aura``);带了照常受理——光环给前排角色时
+    ``aura_slot`` 照记(位置事实),``chosen_aura`` 写空(未记,旧名字作废),落一行语义申报。
+    出参 applied=True = 受理;reason = ``chosen_written``(正常)/ ``forced_unknown:chosen_aura_not_recorded``(强制)。
     """
     _validate_sig(sig, ('logic_action',))
     opts = list(gs.aura_select_opts.value or [])
@@ -47,11 +62,30 @@ def report_action_pick_aura_param(gs: GameState, param: CwActionPickAuraParam,
             raise ValueError(
                 f'[cw-aura] aura_slot 值域外:{slot}(合法 = 1..'
                 f'{DEPLOYED_FRONT_CAPACITY_DEFAULT} 前排物理槽;禁静默收下)')
+    if aura_idx + 1 in candidate_unknown_slots(opts):
+        if not bool(getattr(param, 'force_card_unknown', False)):
+            return LogicOutcome(
+                applied=False,
+                reason=f'target_unknown:{_DOMAIN}[{aura_idx + 1}]')
+        # 强制受理:归属槽是位置事实照记;选了哪张光环记不了(chosen_aura 写空,
+        # 之后没有画面读数会补这一笔),落一行语义申报。
+        _emit_defect(field_name=_DOMAIN, expected='picked_aura_name',
+                     actual='unknown',
+                     evidence=f'{FORCED_UNKNOWN_PICK}:{_DOMAIN}[{aura_idx + 1}]',
+                     sig=sig, kind=FORCED_UNKNOWN_PICK)
+        if slot is not None:
+            gs.write_logic(gs.aura_slot, slot, produced_by=PICK_AURA_ACTOR,
+                           evidence='aura_pick_sent', sig=sig)
+        gs.write_logic(gs.chosen_aura, None, produced_by=PICK_AURA_ACTOR,
+                       evidence='aura_pick_sent', sig=sig)
+        return LogicOutcome(
+            applied=True, reason='forced_unknown:chosen_aura_not_recorded')
     if slot is not None:
         gs.write_logic(gs.aura_slot, slot, produced_by=PICK_AURA_ACTOR,
                        evidence='aura_pick_sent', sig=sig)
     gs.write_logic(gs.chosen_aura, str(opts[aura_idx]), produced_by=PICK_AURA_ACTOR,
                    evidence='aura_pick_sent', sig=sig)
+    return LogicOutcome(applied=True, reason='chosen_written')
 
 
 def rollback_pick_aura(gs: GameState, prev: dict, *, sig: ChannelSig) -> None:

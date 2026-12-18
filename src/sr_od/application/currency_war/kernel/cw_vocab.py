@@ -807,6 +807,10 @@ class CwActionPickAuraParam:
     # 目标格是未知格时是否照常执行(缺省 False = 构造 op 时拒绝)。调用方自己看过画面、确认过那一格是什么才传 True;策略不传。不入动作实例键。
     force_unknown: bool = field(default=False, kw_only=True,
                                 metadata={'action_key_exclude': True})
+    # 光环卡的名字认不出时是否照常执行(缺省 False = 手动局里构造 op 时拒绝)。上面的 force_unknown 管的是另一件事
+    # (目标角色那一格认不出),两个开关各管一件事,不合并。调用方自己看过画面才传 True;策略不传。不入动作实例键。
+    force_card_unknown: bool = field(default=False, kw_only=True,
+                                     metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPickAuraParam:

@@ -1,6 +1,7 @@
 """选主角光环动作 op(CwActionPickAura):点光环卡 → 拖角色进中央主角槽 → 微距拖拽点确认,然后上报、写回执。
 不截图、不找钮,点击坐标全部来自画面档固定坐标;要不要点卡看对局状态里「被选中的卡位」(观察上报的 aura_selected_slot);画面由调用方在调用前认出(agent 用 analyze_screen)。
 点卡之前的检查全放在点卡之前:光环名单缺席 → round_fail 带原因首轮返回,参数越界 → 构造 op 时抛 `ValueError`,两种失败点击计数恒为 0。
+目标光环卡认不出:手动局构造 op 时拒绝(带 force_card_unknown=True 放行);实机里它的点击点(卡区中心)未实机验证,run 入口按「坐标未就绪」失败零点击,强制参数也不点(实机验证通过后放宽);模拟局点击段跳过,上报期最后一道守卫对所有调用方拒单,强制时 chosen_aura 写空。
 交互手法:先点目标卡选中才能拖角色(读数 None 时照点;点已选中的那张会取消选中,重调一次即选中);拖角色预览卡进中央主角槽,时序按下先停再移、到点定住再松(不传 timing 时按下即移,拖拽落空);确认钮胶囊按钮静态点击免疫,用微距拖拽。
 点完即写:确认点击没生效时 chosen_aura 停在没生效的新值直到重调;上报前的旧值随运行结果 data['prev'] 回传,替换确认弹窗点「取消」时由 CwScreenAuraReplaceConfirm 拿旧值回滚。
 """
@@ -21,6 +22,7 @@ from sr_od.application.currency_war.kernel.cw_action_report.pick_aura import (
 )
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
+    candidate_is_unknown,
     game_state_from_ctx,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import area_center
@@ -39,6 +41,7 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
     forced_unknown_status,
+    reject_unknown_candidate,
     reject_unknown_slot,
     slot_int,
 )
@@ -77,6 +80,9 @@ def _reject_caller_fixable(ctx: SrContext, action: CwActionPickAuraParam) -> Non
         raise ValueError(
             f'CwActionPickAuraParam aura_card_slot={action.aura_card_slot} 越界'
             f'(光环名单 {len(opts)} 张)')
+    reject_unknown_candidate(opts, '主角光环', aura_card_slot,
+                             force=bool(action.force_card_unknown),
+                             force_attr='force_card_unknown')
     rows = read_preview_slot_points(ctx, back_slot_count(ctx))
     if rows is None:
         return
@@ -106,7 +112,10 @@ class CwActionPickAura(CwOperation):
         零点击。目标格是未知格(对局状态里 ``unit`` 的 ``char_id`` 是空字符串)时,构造 op 就被
         拒绝,报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。自己看过画面、确定这一格
         是什么的,参数里带 ``force_unknown=True`` 就照常执行、照常记账;卖出收入这类要知道角色是
-        谁才记得上的账不记,以之后一次读屏为准,哪几笔没记写在运行结果的状态文案里。"""
+        谁才记得上的账不记,以之后一次读屏为准,哪几笔没记写在运行结果的状态文案里。目标光环卡的
+        名字认不出(对局状态名单里是未知)时同理用 ``force_card_unknown=True``;认不出那张卡的
+        点击点未实机验证,实机里带它也以「坐标未就绪」失败、零点击(模拟局走强制,chosen_aura
+        写空、光环归属照记)。"""
 
     #: 非终结动作(本 op 由画面 op 或 agent 直接调,不经备战决策环)。
     terminal = False
@@ -160,6 +169,11 @@ class CwActionPickAura(CwOperation):
         need_select = gs.aura_selected_slot.value != int(action.aura_card_slot)
         # —— 机械执行(模拟局没有这一屏,点击段跳过)——
         if cw_sim_ports.mechanical_io_allowed():
+            # 目标卡认不出时,它的点击点(卡区中心)还没实机验证过,按「拿不到坐标」处理:
+            # 强制参数只放开「目标是认不出的卡」,不放开坐标,零点击失败(实机验证通过后放宽)。
+            if candidate_is_unknown(aura_name):
+                log.error('[cw-aura] 光环卡名认不出,其点击点未实机验证,坐标未就绪')
+                return self.round_fail('坐标未就绪，先 analyze_screen 再动作', wait=0)
             if need_select:
                 self.ctx.controller.mouse_move(card)
                 self.ctx.controller.click(card)
@@ -179,14 +193,26 @@ class CwActionPickAura(CwOperation):
                 duration=_CONFIRM_DRAG_DURATION_S)
             time.sleep(_CONFIRM_TRANSITION_WAIT_S)
         # —— 自上报(确认点击已发出;选择落地记录「点完即写」)——
-        report_action_pick_aura_param(
+        outcome = report_action_pick_aura_param(
             gs, action,
             sig=ChannelSig(family='logic_action', actor=PICK_AURA_ACTOR,
                            screen=AURA_SELECT_SCREEN, mode='compute'))
+        if not outcome.applied:
+            # 最后一道守卫拒单:点击已发生、账未落;禁补点,带拒单码交回调用方重新读屏。
+            return self.round_fail(
+                f'记账拒单:{outcome.reason}(点击已发生,账未落;重新读屏后再动作)', wait=0)
         side = '左卡' if choice[0] == 1 else '右卡'
         detail = (f'{side}光环「{aura_name}」给{"前排" if action.row == ROW_FRONT else "后台"}'
                   f'槽 {choice[2]}(确认已点,发出即记账)')
-        detail = forced_unknown_status(action, detail)
+        # 连带后果只在强制的是认不出的卡时有:只放开目标角色格(force_unknown)的强制,
+        # chosen_aura 照记,没有没记的账。
+        detail = forced_unknown_status(
+            action, detail, outcome.reason,
+            attrs=('force_unknown', 'force_card_unknown'),
+            repairs_by_read=False,
+            consequence=('选了哪张光环没有记;上阵规模按「没有光环」算,光环占用超过 1 时'
+                         '会多算空位,排多了出战会被游戏拒绝,到下次重选主角光环为止'
+                         if candidate_is_unknown(aura_name) else ''))
         log.info('[cw-aura] %s', detail)
         note_receipt(self, action, detail=detail, screen=AURA_SELECT_SCREEN,
                      extra={'choice': choice, 'prev': prev})

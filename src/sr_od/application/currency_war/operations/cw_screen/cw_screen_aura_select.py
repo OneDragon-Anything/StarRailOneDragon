@@ -1,5 +1,5 @@
 """货币战争 主角光环选择画面 op:位面末 BOSS 战前强制选择,观察 → 决策 → 动作(调 ``CwActionPickAura``)→ 判效,做完交回主循环。
-观察 node = 入口门(miss = round_fail 交回主循环)+ 调 ``observe_aura_select_screen`` 认一遍并上报;名字没读到 / 对不上名单 / 区域没建档 = 观察失败交外环重读,禁带病上报。
+观察 node = 入口门(miss = round_fail 交回主循环)+ 调 ``observe_aura_select_screen`` 认一遍并上报;名单里有认不出的格 = round_fail 交回重读(名单已写进状态容器,本闸挡的是策略器);光环卡或预览槽区域没建档 = 观察失败交外环重读。
 决策 = 固定规则 v1:左卡(``aura_card_slot=1``)+ 前排第一张预览卡(画面档「前排-1」);记账(光环名写 ``chosen_aura``、归属槽写 ``aura_slot``)由动作 op 在确认点击发出后写,本 op 不写。
 判效 = 双锚:回备战家族画面 ∧ 光环屏标题消失,miss 不重试交外环;替换确认弹窗在场同样算成功交回主循环(下一帧派 ``CwScreenAuraReplaceConfirm``)。
 坑:板已满且左卡是「占用 2 团队规模」光环 = 超限态,出战被游戏静默拒绝(解除归策略侧);不消费「按钮-返回备战界面」——放弃 = 主角未选,堵主线。
@@ -62,22 +62,17 @@ class CwScreenAuraSelect(CwOperation):
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
         """入口门 + 调 ``observe_aura_select_screen`` 一次(认一遍 + 上报)→ 动作。
-        门 miss = round_fail 交回主循环重判;光环名没读到 / 归一失败 / 档 area 缺失 = 观察失败 round_fail 交外环重读(底层函数零写零上报,禁带病上报)。"""
+        门 miss = round_fail 交回主循环重判;名单里有认不出的格 = round_fail 早退
+        (名单已带标记写进状态容器,结束本次访问、交回重读,本闸挡的是策略器);
+        档 area 缺失 = 配置问题,观察失败 round_fail 交外环重读。"""
         # TODO: 读候选之前等画面稳定(刚进画面时卡名常未渲染完,第一帧常全部认不出);待跟进事项落实后移除本缺口。
         screen = self.last_screenshot
         if not self.round_by_find_area(screen, AURA_SELECT_SCREEN, A_TITLE).is_success:
             return self.round_fail('非主角光环选择屏')
         result = observe_aura_select_screen(
             self.ctx, screen, session=self._session())
-        if result.names_unread:
-            return self.round_fail(
-                f'光环名没读到(left={result.reading.raw_left!r} '
-                f'right={result.reading.raw_right!r},观察失败交外环重读)')
-        if result.names_unlisted:
-            return self.round_fail(
-                f'光环名标准化失败(left={result.reading.aura_left!r} '
-                f'right={result.reading.aura_right!r},'
-                f'观察失败交外环重读)')
+        if result.names_unread or result.names_unlisted:
+            return self.round_fail('主角光环名单里有认不出的格，交回重读')
         if result.centers_missing:
             return self.round_fail('光环卡中心取不出(档 area 缺失,交外环)')
         if result.slots_missing:
