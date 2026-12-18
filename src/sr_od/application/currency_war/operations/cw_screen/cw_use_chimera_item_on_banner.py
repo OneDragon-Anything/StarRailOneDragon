@@ -32,8 +32,9 @@ class CwUseChimeraItemOnBanner(CwOperation):
     起点/终点:货币战争-备战(拖拽已发出;道具使用面板是否弹出归调用方下一帧 analyze_screen 对账)。
     消耗:不消耗(道具在选奇美拉确认后才消失;拖拽无效时道具留在道具行)。
 
-    为什么做成原语、不给 ``CwActionToolUseOp`` 加第三目标:那个 op 按源坐标反查装备栏记账,
-    道具行不在对照表里,走它必拒单 ``tool_xy_unresolved``(等于每次都写一条假缺陷)。
+    为什么做成原语、不给 ``CwActionToolUseOp`` 加第三目标:那个 op 的源 = 装备栏槽位号
+    (``src_slot``,按装备栏逐格读数取格记账),道具行不在装备栏里、没有槽位号可传,
+    走它必拒单 ``tool_src_slot_unresolved``(等于每次都写一条假缺陷)。
 
     注意事项:
     - 道具不在道具行 / 拖到横幅外 = 面板不弹,不消耗,可以重试;

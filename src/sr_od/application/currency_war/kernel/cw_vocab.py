@@ -557,18 +557,18 @@ EQUIP_TGT_MATERIAL_TRAIL_SLOT_MAX: int = 3
 
 @dataclass
 class CwActionFurnaceUseParam:
-    """冶金炉(双模式:动态坐标显式传 tool_cx/tool_cy 源,equip 模式带装备栏槽位号 slot,char 模式带 row/slot + back_slot_count)。
-    记账层:源 = 坐标伴随域 gs.owned_equip_xy 按上报坐标反查,equip 目标 = 逐格伴随读数
-    gs.owned_equip_cells 按槽位号取格;名字 op 从对局状态自读(参数面无名字字段)。
-    反查不到 = 记账拒单(源键 tool_xy_unresolved / equip 目标键 tool_target_slot_unresolved),拒单后禁止补拖。
+    """冶金炉(双模式:源 = 装备栏槽位号 src_slot;equip 模式目标 = 装备栏槽位号 slot,char 模式目标 = row/slot + back_slot_count)。
+    记账层:源 = 逐格伴随读数 gs.owned_equip_cells 按槽位号取格,equip 目标 = 同一读数按槽位号取格;
+    名字 op 从对局状态自读(参数面无名字字段)。
+    反查不到 = 记账拒单(源键 tool_src_slot_unresolved / equip 目标键 tool_target_slot_unresolved),拒单后禁止补拖。
     target_kind='equip':拖装备 = 原地变异同类型随机;'char':拖角色 = 全拆 + 每件变异随机(变异面不走获得链不触发获得回调)。
-    [索引/坐标定义] slot 双义:equip 分支 = 装备栏 1 基槽位号 1..15(0 = 未传哨兵,必填;与源同格、
+    [索引/坐标定义] src_slot 与 slot 双义:src_slot = 装备栏 1 基槽位号 1..15(必填,0 = 非法值构造期拒;
+    与目标同格实机构造期拒);equip 分支 slot = 装备栏 1 基槽位号 1..15(0 = 未传哨兵,必填;与源同格、
     左列 10..15、材料带 1..3(见 EQUIP_TGT_LEFT_COLUMN_SLOT_MIN / EQUIP_TGT_MATERIAL_TRAIL_SLOT_MAX)实机构造期拒);
-    char 分支 = 排内 1 基画面物理槽位。
+    char 分支 slot = 排内 1 基画面物理槽位。
     """
     target_kind: str    # 'equip' | 'char'(作用对象模式;值域封闭)
-    tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
-    tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
+    src_slot: int       # 源槽位号 = 装备栏 1 基槽位号 1..15(必填);工具和装备同一坐标系,取值时机 = 动作发出前最近一次读屏(装备栏每拖一次会重排,连用多件每件前重读)
     row: str = ''        # target_kind='char':见上方通用坐标系声明;equip 分支必须为空
     slot: int = 0        # equip 分支:装备栏 1 基槽位号 1..15,0 = 未传;char 分支:排内画面物理槽位 1 基
     back_slot_count: int | None = None
@@ -590,15 +590,14 @@ class CwActionFurnaceUseParam:
 
 @dataclass
 class CwActionPrivilegeCardUseParam:
-    """特权赋予卡(两条分支;动态坐标显式传 tool_cx/tool_cy 源,equip 模式带装备栏槽位号 slot,
-    char 模式带 row/slot + back_slot_count;字段坐标定义同 CwActionFurnaceUseParam)。
+    """特权赋予卡(两条分支;源 = 装备栏槽位号 src_slot,equip 模式目标 = 装备栏槽位号 slot,
+    char 模式目标 = row/slot + back_slot_count;字段坐标定义同 CwActionFurnaceUseParam)。
     反查不到 = 记账拒单零写,拒单后禁止补拖(拒单码同 CwActionFurnaceUseParam 族)。
     target_kind='equip'(库存分支,现役执行分支):按槽位号取格反查产物件名替换为对应·特权名
     (映射 = cw_effect_inventory.privilege_counterpart);'char'(拖角色入账分支)不支持——收到 char 分支 = 零写留存证据(tool_privilege_worn_unsupported)。
     """
     target_kind: str    # 'equip' | 'char'(值域封闭,同 CwActionFurnaceUseParam)
-    tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
-    tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
+    src_slot: int       # 源槽位号 = 装备栏 1 基槽位号 1..15(必填);同 CwActionFurnaceUseParam
     row: str = ''        # target_kind='char':见上方通用坐标系声明;equip 分支必须为空
     slot: int = 0        # equip 分支:装备栏 1 基槽位号 1..15,0 = 未传;char 分支:排内画面物理槽位 1 基
     back_slot_count: int | None = None
@@ -619,14 +618,13 @@ class CwActionPrivilegeCardUseParam:
 
 @dataclass
 class CwActionWrenchUseParam:
-    """拆装扳手(动态坐标显式传(tool_cx/tool_cy 源)+ row/slot 半固定(+ back_slot_count)):target = 角色槽位
+    """拆装扳手(源 = 装备栏槽位号 src_slot)+ row/slot 半固定(+ back_slot_count):target = 角色槽位
     (取下该角色全部穿戴,装备归属面回区);工具消耗品 −1。上报 = 两笔 logic 合并写
-    (equips 严格移除工具 ∧ 追加穿戴件;行域穿戴清空)。源键反查不到 = 记账拒单(tool_xy_unresolved),拒单后禁止补拖。
-    [索引/坐标定义] tool_cx/tool_cy 同 CwActionFurnaceUseParam;slot: 排内 1 基画面物理槽位(前排 1-4/后排 1-N),生成期快照,记账面兼目标定位键;
+    (equips 严格移除工具 ∧ 追加穿戴件;行域穿戴清空)。源键反查不到 = 记账拒单(tool_src_slot_unresolved),拒单后禁止补拖。
+    [索引/坐标定义] src_slot 同 CwActionFurnaceUseParam;slot: 排内 1 基画面物理槽位(前排 1-4/后排 1-N),生成期快照,记账面兼目标定位键;
     back_slot_count: 后排槽位画面物理总数(6-9);不传时动作 op 取对局状态 back_layout 的观察值,没有观察值带原因失败;front 行忽略。
     """
-    tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
-    tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
+    src_slot: int       # 源槽位号 = 装备栏 1 基槽位号 1..15(必填);同 CwActionFurnaceUseParam
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
     back_slot_count: int | None = None
@@ -649,12 +647,11 @@ class CwActionWrenchUseParam:
 class CwActionPrecisionWrenchUseParam:
     """精密拆装扳手(参数面三分法同 CwActionWrenchUseParam):target = 角色槽位
     (同拆装扳手);无限次用,工具库存面不递减(equips 不移除工具)。
-    源坐标反查仅作记账 evidence 归因——反查不到不拒单(行域清空照写 +
-    evidence 注记 tool_xy_unresolved 形态),否则物理卸装无账。
+    源键解析仅作记账 evidence 归因——解析不到不拒单(行域清空照写 +
+    evidence 注记 tool_src_slot_unresolved 形态),否则物理卸装无账。
     [索引/坐标定义] 逐字段同 CwActionWrenchUseParam。
     """
-    tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;记账 evidence 归因键)
-    tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;记账 evidence 归因键)
+    src_slot: int       # 源槽位号 = 装备栏 1 基槽位号 1..15(必填;记账 evidence 归因键);同 CwActionFurnaceUseParam
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
     back_slot_count: int | None = None
@@ -678,11 +675,10 @@ class CwActionStaffProjectorUseParam:
     """员工投影仪(投影仪按型号两类之一;参数面三分法同 CwActionWrenchUseParam):
     target = 角色槽位(在备战席创造该角色 1 星复制);费用门 = 3 费及以下,
     门由动作发出点判据面覆盖。上报 = 复制走获得链 ``gain_character``
-    (落位 → 3 合 1 升星判断)+ equips 反查产物严格移除工具。
+    (落位 → 3 合 1 升星判断)+ equips 严格移除工具。
     [索引/坐标定义] 逐字段同 CwActionWrenchUseParam。
     """
-    tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
-    tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
+    src_slot: int       # 源槽位号 = 装备栏 1 基槽位号 1..15(必填);同 CwActionFurnaceUseParam
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
     back_slot_count: int | None = None
@@ -707,8 +703,7 @@ class CwActionPerfectProjectorUseParam:
     target = 角色槽位(同员工投影仪但无费用门;上报同走获得链)。
     [索引/坐标定义] 逐字段同 CwActionWrenchUseParam。
     """
-    tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心;兼记账反查键)
-    tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心;兼记账反查键)
+    src_slot: int       # 源槽位号 = 装备栏 1 基槽位号 1..15(必填);同 CwActionFurnaceUseParam
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
     back_slot_count: int | None = None
@@ -734,8 +729,7 @@ class CwActionLuckyTokenUseParam:
     动作发出点禁无判据发出;上报侧 = 零写留存证据(tool_token_not_admitted 注记)。
     [索引/坐标定义] 逐字段同 CwActionWrenchUseParam。
     """
-    tool_cx: int        # 1080p 拖拽起点 x(owned 工具条目格心)
-    tool_cy: int        # 1080p 拖拽起点 y(owned 工具条目格心)
+    src_slot: int       # 源槽位号 = 装备栏 1 基槽位号 1..15(必填);同 CwActionFurnaceUseParam
     row: str            # 见上方通用坐标系声明
     slot: int           # 画面物理槽位 1 基
     back_slot_count: int | None = None
@@ -1056,6 +1050,10 @@ class CwActionPickStarTomeParam:
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+    # 目标卡认不出时是否照常执行(缺省 False = 手动局里构造 op 时拒绝)。调用方自己看过画面、确认过这张卡是什么才传 True;策略不传。
+    # 不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPickStarTomeParam:
@@ -1072,6 +1070,10 @@ class CwActionPickBoxCardParam:
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+    # 目标卡认不出时是否照常执行(缺省 False = 手动局里构造 op 时拒绝)。调用方自己看过画面、确认过这张卡是什么才传 True;策略不传。
+    # 不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPickBoxCardParam:

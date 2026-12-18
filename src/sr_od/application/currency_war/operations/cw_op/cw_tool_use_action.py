@@ -1,9 +1,9 @@
 """工具消耗动作 op:槽位参数化机械动作,一个 op 类覆盖工具原子七类(注册表七行同指本 op)。
-拖拽起点 = 参数 tool_cx/tool_cy;目标 = equip 模式装备栏槽位号 slot(拖拽终点 = 对局状态逐格读数
-``owned_equip_cells`` 的名义格心),或 char 模式槽位参数 + back_slot_count 静态解析。机械执行后
-op 内直调自己的上报函数(七工具参数共用机械半,按 param 类型一行解析);记账 = 源坐标反查 +
-目标按槽位号取格,字段写在 kernel/cw_action_report/tool_use。日志里的名字 op 从对局状态自读
-(参数面无名字字段),与记账同源。非终结。"""
+拖拽起点 = 源槽位号 src_slot(对局状态逐格读数 ``owned_equip_cells`` 那一格的名义格心);目标 =
+equip 模式装备栏槽位号 slot(拖拽终点 = 同一读数的名义格心),或 char 模式槽位参数 +
+back_slot_count 静态解析。机械执行后 op 内直调自己的上报函数(七工具参数共用机械半,按
+param 类型一行解析);记账 = 源与目标按槽位号取格,字段写在 kernel/cw_action_report/tool_use。
+日志里的名字 op 从对局状态自读(参数面无名字字段),与记账同源。非终结。"""
 from __future__ import annotations
 
 import time
@@ -31,7 +31,6 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     game_state_from_ctx,
     observed_back_slot_count,
     owned_equip_cell_at,
-    resolve_item_by_xy,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import (
@@ -70,14 +69,11 @@ from sr_od.context.sr_context import SrContext
 if TYPE_CHECKING:
     from sr_od.application.currency_war.prep_actions import PrepExecEnv
 
-#: 同格判容差:源点到目标格名义格心的横、纵偏差都不超过它算同格。
-#: 取格距 75 的一半;峰心离名义格心最多二十几像素(obs/cw_equipment 搜索窗决定),
-#: 邻格源点离目标格心至少 48 像素,容差内不会把邻格误判成同格。
-_EQUIP_SAME_CELL_TOLERANCE_PX: int = 37
-
 
 def _reject_caller_fixable(ctx: SrContext, action: CwToolUseAction) -> None:
-    """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。"""
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。
+    判序(与记账侧同构,源键 = 七类通用主键先于目标键):参数面(源 → 目标)→
+    读数面(源格 → 目标格)。"""
     from sr_od.application.currency_war.obs.cw_back_layout import (
         _layout_prefixes,
     )
@@ -88,6 +84,13 @@ def _reject_caller_fixable(ctx: SrContext, action: CwToolUseAction) -> None:
             raise ValueError(
                 f'{type(action).__name__} target_kind='
                 f'{action.target_kind!r} 非法(equip/char)')
+    live = cw_sim_ports.mechanical_io_allowed()
+    src_slot = slot_int(action.src_slot, 'src_slot')
+    if src_slot < 1 or (live and src_slot > EQUIP_BAR_SLOT_MAX):
+        raise ValueError(
+            f'{type(action).__name__} src_slot={src_slot} '
+            f'越界(1-{EQUIP_BAR_SLOT_MAX};装备栏 1 基槽位号,取最近一次'
+            '读屏回执 owned_equips 里这件工具元素的 slot)')
     is_equip = dual_mode and action.target_kind == 'equip'
     if is_equip:
         if action.slot == 0:
@@ -96,7 +99,6 @@ def _reject_caller_fixable(ctx: SrContext, action: CwToolUseAction) -> None:
                 '(装备栏 1 基槽位号 1..15,取最近一次读屏回执 owned_equips '
                 '里那件装备元素的 slot)')
         slot = slot_int(action.slot, 'slot')
-        live = cw_sim_ports.mechanical_io_allowed()
         if slot < 1 or (live and slot > EQUIP_BAR_SLOT_MAX):
             raise ValueError(
                 f'{type(action).__name__} slot={slot} '
@@ -119,56 +121,62 @@ def _reject_caller_fixable(ctx: SrContext, action: CwToolUseAction) -> None:
                 f'在顶部材料带(1-{EQUIP_TGT_MATERIAL_TRAIL_SLOT_MAX}):'
                 '那一行放的是消耗品,不是工具的装备目标;拖过去游戏怎么处理'
                 '还没有实机样本,查清以前拒绝')
-        gs = game_state_from_ctx(ctx)
-        if gs is None:
-            return
-        if not equip_cells_observed(gs):
-            return   # 读数没就绪不判,留给 run
+    else:
+        if action.row not in ('front', 'back'):
+            raise ValueError(
+                f'{type(action).__name__} row={action.row!r} '
+                '非法(front/back)')
+        back_slot_count = action.back_slot_count
+        if action.row == 'back':
+            if back_slot_count is None:
+                gs = game_state_from_ctx(ctx)
+                back_slot_count = observed_back_slot_count(gs) if gs is not None else None
+                if back_slot_count is None:
+                    return
+            else:
+                back_slot_count = slot_int(back_slot_count, 'back_slot_count')
+            if back_slot_count not in _layout_prefixes():
+                raise ValueError(
+                    f'{type(action).__name__} back_slot_count='
+                    f'{back_slot_count} 域外(6-9,布局档键域)')
+        prefix = ('前排' if action.row == 'front'
+                  else _layout_prefixes()[back_slot_count])
+        pts = row_drag_points(ctx, prefix)
+        slot = slot_int(action.slot, 'slot')
+        if pts and not 1 <= slot <= len(pts):
+            raise ValueError(
+                f'{type(action).__name__} slot={slot} '
+                f'越界(1-{len(pts)};row={action.row} '
+                f'back_slot_count={back_slot_count})')
+    gs = game_state_from_ctx(ctx)
+    if gs is None:
+        return
+    if not equip_cells_observed(gs):
+        return   # 读数没就绪不判,留给 run
+    src_cell = owned_equip_cell_at(gs, src_slot)
+    if src_cell is None:
+        raise ValueError(
+            f'{type(action).__name__} 对局状态里源那一格是空格'
+            f'(装备栏读数里没有第 {src_slot} 格);换最近一次读屏里 '
+            'owned_equips 有元素的槽位号')
+    force = bool(getattr(action, 'force_unknown', False))
+    reject_unknown_slot(gs, 'equip', src_slot, force=force)
+    if is_equip:
+        slot = int(action.slot)
         cell = owned_equip_cell_at(gs, slot)
         if cell is None:
             raise ValueError(
-                f'{type(action).__name__} 对局状态里那一格是空格'
+                f'{type(action).__name__} 对局状态里目标那一格是空格'
                 f'(装备栏读数里没有第 {slot} 格);换最近一次读屏里 '
                 'owned_equips 有元素的槽位号')
-        reject_unknown_slot(gs, 'equip', slot,
-                            force=bool(getattr(action, 'force_unknown', False)))
-        if live and abs(int(action.tool_cx) - int(cell.get('cx') or 0)) \
-                <= _EQUIP_SAME_CELL_TOLERANCE_PX \
-                and abs(int(action.tool_cy) - int(cell.get('cy') or 0)) \
-                <= _EQUIP_SAME_CELL_TOLERANCE_PX:
+        reject_unknown_slot(gs, 'equip', slot, force=force)
+        # 同格判只在实机(模拟局占位槽位号没有几何意义)。
+        if live and src_slot == slot:
             raise ValueError(
                 f'{type(action).__name__} 源与目标同格'
-                f'(源({action.tool_cx},{action.tool_cy})落在装备栏第 {slot} 格'
-                '内,同格自拖非法)')
+                f'(src_slot={src_slot},同格自拖非法)')
         return
-    if action.row not in ('front', 'back'):
-        raise ValueError(
-            f'{type(action).__name__} row={action.row!r} '
-            '非法(front/back)')
-    back_slot_count = action.back_slot_count
-    if action.row == 'back':
-        if back_slot_count is None:
-            gs = game_state_from_ctx(ctx)
-            back_slot_count = observed_back_slot_count(gs) if gs is not None else None
-            if back_slot_count is None:
-                return
-        else:
-            back_slot_count = slot_int(back_slot_count, 'back_slot_count')
-        if back_slot_count not in _layout_prefixes():
-            raise ValueError(
-                f'{type(action).__name__} back_slot_count='
-                f'{back_slot_count} 域外(6-9,布局档键域)')
-    prefix = ('前排' if action.row == 'front'
-              else _layout_prefixes()[back_slot_count])
-    pts = row_drag_points(ctx, prefix)
-    slot = slot_int(action.slot, 'slot')
-    if pts and not 1 <= slot <= len(pts):
-        raise ValueError(
-            f'{type(action).__name__} slot={slot} '
-            f'越界(1-{len(pts)};row={action.row} '
-            f'back_slot_count={back_slot_count})')
-    reject_unknown_slot(game_state_from_ctx(ctx), action.row, slot,
-                        force=bool(getattr(action, 'force_unknown', False)))
+    reject_unknown_slot(gs, action.row, int(action.slot), force=force)
 
 
 class CwActionToolUseOp(CwOperation):
@@ -193,8 +201,9 @@ class CwActionToolUseOp(CwOperation):
         - ``CwActionPerfectProjectorUseParam``(完美投影仪):同员工投影仪,没有费用限制。
         - ``CwActionLuckyTokenUseParam``(好运令牌):拖到角色上,获得它的一件推荐进阶装备;
           对局状态里暂不记这笔效果。
-        源:``tool_cx`` / ``tool_cy`` = 工具在装备栏里的格子中心(1080p 画面坐标),取自最近一次
-        读屏回执里装备栏清单(``owned_equips`` 里这件工具那个元素的 cx/cy),读完立刻用。
+        源:``src_slot`` = 工具在装备栏里的 1 基槽位号,取自最近一次读屏回执里装备栏清单
+        (``owned_equips`` 里这件工具那个元素的 ``slot``),原样传、不换算;工具和装备在同一张
+        装备栏,同一个坐标系。
         目标是装备(冶金炉、特权赋予卡,``target_kind='equip'``):带 ``slot`` = 那件装备在装备栏里的
         1 基槽位号,取自同一份读屏里那件装备元素的 ``slot``,原样传、不换算;不带 ``row``。
         槽位号怎么数:1 到 3 是顶部材料带、从右往左;4 到 9 是右列、从上到下;10 到 15 是左列、从上到下。
@@ -203,39 +212,42 @@ class CwActionToolUseOp(CwOperation):
         ``back_slot_count``(6 到 9;不传时取对局状态里后排格数的读数,没有读数时带原因失败)。
         本 op 不收名字参数,日志和记账里的名字都从对局状态里取。
         下面这些情况构造 op 时就拒绝、不拖拽(agent 经 MCP 看到的状态以「执行异常: 」开头),照原因改参数再调:
+        - ``src_slot`` 不是整数,或不在 1 到 15;
         - 目标是装备而 ``slot`` 没传、不是整数,或不在 1 到 15;
         - 目标是装备而 ``slot`` 在 10 到 15(装备栏左列):机器拖拽放到左列格会被游戏认成同一行右列的
-          装备(原因在查),查清以前拒绝,左列的装备暂时不能用工具;
+          装备(原因在查),查清以前拒绝,左列的装备暂时不能用工具(左列的工具可以当拖拽源);
         - 目标是装备而 ``slot`` 在 1 到 3(顶部材料带):那一行放的是消耗品,不是工具的装备目标;拖过去
           游戏怎么处理还没有实机样本,查清以前拒绝;
         - 目标是装备而 ``row`` 不是空:角色目标才用 ``row`` 加 ``slot``,检查 ``target_kind`` 传对了没有;
-        - 目标是装备而对局状态里那一格是空格:换最近一次读屏里 ``owned_equips`` 有元素的槽位号;
+        - 源或目标是装备栏而对局状态里那一格是空格:换最近一次读屏里 ``owned_equips`` 有元素的槽位号;
         - 源和目标是同一格;
         - ``target_kind`` 不在 equip / char,``row`` 不在 front / back,后排格数或排内槽位越界。
         左列、材料带、同格这三条只在实机判(模拟局不拖拽,不判)。
         对局状态里还没有装备栏读数(没读屏,或装备模板没加载)时不在构造时报:运行时带原因失败、不拖拽。
-        装备栏每拖一次会重排、槽位号跟着变:连用多件时每用一件前重新读屏,按新读数取槽位号和源坐标。
-        目标格是未知格(有东西但认不出:装备栏读数里那格的 ``name`` 是 ``unknown``,上阵那格的 ``unit``
-        是空的)时,构造 op 就被拒绝,报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。
-        自己看过画面、确定这一格是什么的,参数里带 ``force_unknown=True`` 就照常执行;这一笔不记账
-        (以下一次读屏为准),运行结果的状态文案以「强制执行(目标是未知格);」开头,并写明没记的账。
+        装备栏每拖一次会重排、槽位号跟着变:连用多件时每用一件前重新读屏,按新读数取源和目标的槽位号。
+        源格或目标格是未知格(有东西但认不出:装备栏读数里那格的 ``name`` 是 ``unknown``,上阵那格的
+        ``unit`` 是空的)时,构造 op 就被拒绝,报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。
+        自己看过画面、确定这一格是什么的,参数里带 ``force_unknown=True`` 就照常执行;源格是未知格、
+        或目标是装备的未知格时,这一整笔不记账(以下一次读屏为准),运行结果的状态文案以
+        「强制执行(目标是未知格);」开头,并写明没记的账。
         运行结果:拖拽发出后以成功返回,状态文案形如
         ``拆装扳手(拆装扳手) → front-2(罗刹) 拖曳已发(发出即记账,落地归观察对账)``,
-        括号里是源那件的名字和目标的名字,认不出写 ``unknown``、查不到写 ``?``。
+        括号里是源那件的名字和目标的名字,认不出写 ``unknown``。
         记账取不到要的东西时(读数旧了)拖拽照发、这一笔不记账,状态文案后面接
         「;记账拒单:<拒单码>(拖拽已发生,账未落;重新读屏后再动作)」:不要补拖,重新读屏按实际状态
-        决定下一步。拒单码:``tool_xy_unresolved`` 源坐标不在读数里;``tool_not_in_inventory`` 源那件
-        已经不在库存名单里;``tool_target_slot_unresolved`` 目标那格不在读数里,或那件已经不在库存名单里;
-        ``tool_target_unit_missing`` 目标那一位没有角色;``target_unknown:<域><格号>`` 目标格认不出而没带强制参数。
+        决定下一步。拒单码:``tool_src_slot_unresolved`` 源槽位那格不在读数里;``tool_not_in_inventory``
+        源那件已经不在库存名单里;``tool_target_slot_unresolved`` 目标那格不在读数里,或那件已经不在
+        库存名单里;``tool_target_unit_missing`` 目标那一位没有角色;``target_unknown:<域><格号>``
+        源格或目标格认不出而没带强制参数。
         ``run_operation`` 传字典示例(冶金炉拖到一件装备上)::
 
             args={"param": {"__type__": "CwActionFurnaceUseParam",
-                            "target_kind": "equip", "tool_cx": 1843, "tool_cy": 160, "slot": 7}}
+                            "target_kind": "equip", "src_slot": 4, "slot": 7}}
 
         拆装扳手拖到前排第 2 个角色上::
 
             args={"param": {"__type__": "CwActionWrenchUseParam",
-                            "tool_cx": 1843, "tool_cy": 160, "row": "front", "slot": 2}}
+                            "src_slot": 4, "row": "front", "slot": 2}}
     :param env: 备战域执行环境(代码内组装传入;直接调用时不传)。"""
 
     #: 非终结动作(每类显式声明,无基类缺省)。
@@ -274,11 +286,11 @@ class CwActionToolUseOp(CwOperation):
 
     @operation_node(name='tool_use', is_start_node=True)
     def run(self) -> OperationRoundResult:
-        """工具消耗单步:拖点解析(含点表为空的哨兵) → 机械段(mouse_move 防吞点击 → 拖前等待 → 单次拖拽 → 拖后等待)
-        → park_cursor → 自上报(记账侧源坐标反查 + 目标按槽位号取格,反查不到 = 拒单进 round detail)。
+        """工具消耗单步:拖点解析(源与目标格子读数没就绪带原因失败) → 机械段(mouse_move 防吞点击 → 拖前等待 → 单次拖拽 → 拖后等待)
+        → park_cursor → 自上报(记账侧源与目标按槽位号取格,解析不到 = 拒单进 round detail)。
         机械执行零判效:发出即记账,拖后零读屏;拖拽静默不生效由下一入口观察对账暴露。
-        [索引定义] 拖拽坐标 = tool_cx/tool_cy(参数显式传入,owned 工具条目格心 1080p)→ 目标 =
-        equip 模式对局状态里那一格的名义格心(slot = 装备栏 1 基槽位号 1..15)/ char 模式
+        [索引定义] 拖拽起点 = src_slot(装备栏 1 基槽位号 1..15,对局状态逐格读数那一格的名义格心)→ 目标 =
+        equip 模式同一读数的名义格心(slot 同坐标系)/ char 模式
         screen_info 建档派生拖点(slot = 排内画面物理槽位 1 基)。
         """
         gs = game_state_from_ctx(self.ctx)
@@ -292,11 +304,17 @@ class CwActionToolUseOp(CwOperation):
         dual_mode = isinstance(action, (CwActionFurnaceUseParam,
                                         CwActionPrivilegeCardUseParam))
         is_equip = dual_mode and action.target_kind == 'equip'
+        # 源 = 对局状态逐格读数的名义格心;读数没就绪带原因失败,不拖拽(七类通用)。
+        if not equip_cells_observed(gs):
+            return self.round_fail(EQUIP_READING_UNREADY_FAIL, wait=0)
+        src_cell = owned_equip_cell_at(gs, action.src_slot)
+        if src_cell is None:
+            return self.round_fail(
+                f'装备栏读数里没有第 {action.src_slot} 格(读数旧了);'
+                '先调一次 analyze_screen 再动作', wait=0)
+        start = Point(int(src_cell.get('cx') or 0), int(src_cell.get('cy') or 0))
         equip_cell: dict | None = None
         if is_equip:
-            # 装备目标 = 对局状态逐格读数的名义格心;读数没就绪带原因失败,不拖拽。
-            if not equip_cells_observed(gs):
-                return self.round_fail(EQUIP_READING_UNREADY_FAIL, wait=0)
             equip_cell = owned_equip_cell_at(gs, action.slot)
             if equip_cell is None:
                 return self.round_fail(
@@ -329,7 +347,6 @@ class CwActionToolUseOp(CwOperation):
                 if 1 <= action.slot <= len(sub) and sub[action.slot - 1] else None
             tgt_desc = f'{action.row}-{action.slot}' \
                 + (f'({char_id or "unknown"})' if char_id is not None else '(?)')
-        start = Point(int(action.tool_cx), int(action.tool_cy))
         if cw_sim_ports.mechanical_io_allowed():
             self.ctx.controller.mouse_move(start)   # 防吞点击(截图前移光标)
             time.sleep(PREP_DRAG_SETTLE_WAIT_S)   # 拖前固定等待(非判效)
@@ -342,16 +359,16 @@ class CwActionToolUseOp(CwOperation):
                                   release_wait=PcControllerBase.SLEEP_BEFORE_DRAG_END))
             time.sleep(TOOL_DRAG_POST_WAIT_S)   # MCP drag 异步落地(memory mcp-click-async-sleep-rule)
         else:
-            # sim:机械拖拽静默跳过(显式坐标不被机械消费),自上报照走(占位坐标反查记账)。
+            # sim:机械拖拽静默跳过(显式坐标不被机械消费),自上报照走(占位槽位号取格记账)。
             pass
         self.park_cursor(after_wait=0.1)
-        # —— 自上报(机械发出后;记账侧源坐标反查 + 目标按槽位号取格,op 零感知)——
+        # —— 自上报(机械发出后;记账侧源与目标按槽位号取格,op 零感知)——
         outcome = self._REPORT_BY_CLASS[type(action)](
             gs, action,
             ChannelSig(family='logic_action',
                        actor=type(self).__name__, mode='compute'))
-        # 日志名字从对局状态自读(与记账同源;参数面无名字字段):查不到写 ?。
-        src_name = resolve_item_by_xy(gs, action.tool_cx, action.tool_cy) or '?'
+        # 日志名字从对局状态自读(与记账同源;参数面无名字字段):认不出写 unknown。
+        src_name = str(src_cell.get('name') or 'unknown')
         detail = f'{tool_name}({src_name}) → {tgt_desc} ' \
                  '拖曳已发(发出即记账,落地归观察对账)'
         if not outcome.applied:

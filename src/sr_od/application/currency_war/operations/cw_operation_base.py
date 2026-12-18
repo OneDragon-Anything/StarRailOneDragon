@@ -40,8 +40,8 @@ _SENTINEL_FRAME: np.ndarray | None = None
 BACK_LAYOUT_UNREADY_FAIL: str = (
     '没传后排格数,状态容器里还没有有效的观察值;先调一次 analyze_screen 再动作')
 
-#: 动作 op 要用装备目标、对局状态里还没有装备栏逐格读数时的失败文案(对局状态
-#: 没就绪的一类;用工具动作 op 的 equip 分支用)。
+#: 动作 op 要用装备栏格子、对局状态里还没有装备栏逐格读数时的失败文案(对局状态
+#: 没就绪的一类;用工具动作 op 的源/装备目标格子解析用)。
 EQUIP_READING_UNREADY_FAIL: str = (
     '对局状态里没有装备栏读数;先调一次 analyze_screen 再动作')
 
