@@ -4,7 +4,7 @@
 
 ## 1. 是什么
 
-**service** 是一个类：把某一个业务域的数据文件读进来；用到才取的数据经取数客户端取，整理成便于查询的对象，再提供查询方法。现在有五个。
+****service** 是一个类：把某一个业务域的数据文件读进来；用到才取的数据经取数客户端取，整理成便于查询的对象，再提供查询方法。现在有六个。
 
 | 域 | service | 数据文件 |
 |---|---|---|
@@ -13,6 +13,7 @@
 | 角色 | `CharacterService` | `assets/game_data/character/` 下 1 个 |
 | 材料 | `MaterialService` | `assets/game_data/material/` 下 1 个 |
 | 货币战争 | `CurrencyWarService` | `assets/game_data/cw_*` 8 个子目录共 15 个 |
+| 差分宇宙 | `DivUniService` | `assets/game_data/div_uni/` 下 4 个 |
 
 另有四样配套的东西：
 
@@ -42,9 +43,11 @@ src/sr_od/services/
 │   └── character_templates.py   # 角色头像模板的构建
 ├── material/
 │   └── material_service.py      # MaterialService
-└── currency_war/
-    ├── currency_war_def.py      # Character、Equipment、Trait、PlazaAugment 等数据类与类别常量
-    └── currency_war_service.py  # CurrencyWarService
+├── currency_war/
+│   ├── currency_war_def.py      # Character、Equipment、Trait、PlazaAugment 等数据类与类别常量
+│   └── currency_war_service.py  # CurrencyWarService
+└── div_uni/
+    └── div_uni_service.py       # DivUniService
 ```
 
 ## 2. 一次读取怎么走
@@ -84,7 +87,7 @@ src/sr_od/services/
 - 文件里只有数据。「这份数据从哪里来、怎么核对」这类说明不写在文件里，写在生成器脚本的文件头和各数据维护 skill 的文档里。
 - 由生成器产出的文件不手改，要改就改生成器再重新生成。例外是 `light_cone/light_cones.json` 里已有光锥的获取途径和特效文本：生成器原样沿用文件里的值，写错了直接改文件里那一条（见 `sr-od-dev-cone-data` skill 第 3 节）。哪些文件是人工维护的，见第 5 节的表。
 
-## 4. 五个 service 的接口
+## 4. 六个 service 的接口
 
 每一行列的是「属性或方法」和它的含义。「→」表示从什么查到什么。
 
@@ -227,7 +230,25 @@ src/sr_od/services/
 | `cluster_by_carry()` | 主 C 名 → 聚类条目 |
 | `early_transition_pool()` | 开局阶段单位名 → 出现频次 |
 
-## 5. 数据文件清单（19 个）
+### 4.6 `DivUniService`
+
+上下文属性是 `ctx.div_uni_service`。这个域没有类型定义，也没有模板；条目是数据文件里的原样 dict，字段口径见生成器 `build_div_uni_data.py` 的文件头。数据来源与重跑办法见 `sr-od-dev-div-uni` skill 第 3 节。
+
+| 数据视图 | 含义 |
+|---|---|
+| `blessings` | 全部祝福（含已退役赛季的；当期池按条目 `seasons` 过滤） |
+| `curios` | 全部奇物，含加权奇物（`category` 区分普通 / 加权） |
+| `equations` | 全部方程（各赛季各一条） |
+| `masks` | 全部面具 |
+
+| 查询方法 | 含义 |
+|---|---|
+| `get_blessing(name, fuzzy=False)` / `get_curio(...)` / `get_equation(...)` / `get_mask(...)` | 名称 → 条目。查不到返回 `None`；`fuzzy=True` 时未精确命中再按相似度兜底（OCR 脏名） |
+| `get_blessing_by_id(id)` / `get_curio_by_id(id)` | 编号 → 条目。查不到返回 `None` |
+| `find_blessings(path=None, rarity=None)` | 按命途 / 星级筛祝福；参数为 `None` 表示不限 |
+| `find_curios(category=None, rarity=None)` | 按类别（普通 / 加权）/ 星级筛奇物；参数为 `None` 表示不限 |
+
+## 5. 数据文件清单（23 个）
 
 | 文件 | 内容 | 谁维护 |
 |---|---|---|
@@ -250,6 +271,10 @@ src/sr_od/services/
 | `cw_enemy/affix_effects.json` | 词缀名 → 效果原文 | 运行时写回：识别器（`cw_briefing_obs`）采到新词缀时追加 |
 | `cw_enemy/affix_wear_semantics.json` | 词缀的结构化穿戴语义 | 人工维护 |
 | `cw_plaza/plaza_comps.json` | 攻略语料聚类与全局统计，两键 `carry_clusters`、`global` | 生成器 `gen_plaza_comps.py` |
+| `div_uni/blessing.json` | 差分宇宙祝福数组（全赛季，条目带 `seasons` 标可用赛季） | 生成器 `build_div_uni_data.py`（BWIKI 缓存 → 数据，`fetch_bwiki_div_uni.py` 先拉缓存） |
+| `div_uni/curio.json` | 差分宇宙奇物数组（普通 + 加权，条目带 `seasons`） | 同上 |
+| `div_uni/equation.json` | 差分宇宙方程数组（各赛季各一条） | 同上 |
+| `div_uni/mask.json` | 差分宇宙面具数组 | 同上 |
 
 生成器脚本都在各数据维护 skill 的 `scripts/` 目录下。文件路径都在 `assets/game_data/` 下。
 
@@ -257,6 +282,7 @@ src/sr_od/services/
 - 遗器的对账脚本在 `sr-od-dev-relic-data`。
 - 材料的一个生成器在 `sr-od-dev-character-data`。
 - 货币战争的七个生成器（含 `gen_plaza_chars`）在 `sr-od-dev-currency-war`。
+- 差分宇宙的两个生成器（`fetch_bwiki_div_uni` + `build_div_uni_data`）在 `sr-od-dev-div-uni`。
 
 游戏版本更新时怎么刷新这些文件，见 [version-update-adaptation](../../../../skills/sr-od-dev-version-update-adaptation/SKILL.md) 和上面几个 skill。
 
