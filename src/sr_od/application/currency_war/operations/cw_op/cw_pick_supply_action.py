@@ -138,5 +138,6 @@ class CwActionPickSupplyOp(CwOperation):
             detail += f' item={equip_items[0]}'
         note_receipt(self, action, detail=detail, screen=SUPPLY_SCREEN)
         return self.round_success(forced_unknown_status(
-            action, '补给选择确认链已发(结果已即时上报)', repairs_by_read=True),
+            action, '补给选择确认链已发(结果已即时上报)', pick_outcome.reason,
+            repairs_by_read=True),
             data=world_decl, wait=0)

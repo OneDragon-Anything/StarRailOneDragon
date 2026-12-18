@@ -89,7 +89,9 @@ def report_action_pick_supply_param(gs: GameState, param: Any,
     写序 = 模块头;出参 applied=True = 动作受理,出口构造后果声明
     (:func:`_advance_decl` 三态现算);三个落账出口尾部转报
     ``report_node_advance``(trigger = ``pick_supply``,先记完选卡内容再推进,
-    效果尾段随推进执行)。
+    效果尾段随推进执行)。内容全未知出口的 reason:带 ``force_unknown`` =
+    ``forced_unknown:char_not_recorded``(认不出的角色不入账,下一帧读备战席补上),
+    没带 = ``content_unresolved``。
     """
     _validate_sig(sig, ('logic_action',))
     char_name, equip_items = resolve_supply_slot_content(gs, param.slot)
@@ -110,8 +112,14 @@ def report_action_pick_supply_param(gs: GameState, param: Any,
         # 本兜底出口也一样——发放源记录不了时只耗格、零发放。
         check_strategy_take_all_supply(gs, sig)
         _advance = report_node_advance(gs, trigger='pick_supply')
-        return LogicOutcome(applied=True, reason='content_unresolved',
-                            world_decl=_advance_decl(gs, _advance))
+        # 带强制参数 = agent 自己看过画面的列:认不出的角色不入账,这笔没记的账由动作 op
+        # 穿进状态文案(下一帧读备战席补上);自动局策略兜底选这样的列不带强制参数。
+        return LogicOutcome(
+            applied=True,
+            reason=('forced_unknown:char_not_recorded'
+                    if bool(getattr(param, 'force_unknown', False))
+                    else 'content_unresolved'),
+            world_decl=_advance_decl(gs, _advance))
     if char_name:
         r = grant_bench_unit_cascade(gs, char_name, _SUPPLY_GRANT_STAR,
                                      rand=False, evidence='pick_supply_char',

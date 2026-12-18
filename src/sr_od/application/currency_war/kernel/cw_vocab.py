@@ -128,8 +128,8 @@ class CwActionBuyCardParam:
         return card
 
     def card_of_or_none(self, gs: GameState) -> ContainerShopCard | None:
-        """被买的牌,取牌条件与 ``card_of`` 完全一样;空槽/认不出/越界时返回 ``None``、不抛。
-        给买牌 op 的构造期检查用。"""
+        """被买的牌,取牌条件与 ``card_of`` 完全一样;空槽/认不出/越界时返回 ``None``、不抛
+        (``card_of`` 的不抛取法,唯一调用方是它)。"""
         payload = gs.shop.value
         slots = payload.cards if payload is not None else []
         slot = int(self.slot)
