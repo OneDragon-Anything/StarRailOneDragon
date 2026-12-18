@@ -1,7 +1,7 @@
 ---
 gameplay_name: 历战余响(周本)
 app_id: echo_of_war
-last_updated: 2026-09-02
+last_updated: 2026-12-18
 source: WebSearch 攻略 + `application/echo_of_war/` 代码 + `guide` / `challenge_mission` screen_info + check_power fixture + 2026-07-30 实拍(选关/战败)
 involves_screens: [星际和平指南, 挑战副本, 战斗画面, 大世界-战斗失败]
 ---
@@ -17,21 +17,36 @@ involves_screens: [星际和平指南, 挑战副本, 战斗画面, 大世界-战
 - **难度**:最高 VI(随均衡等级解锁,均衡 6 全解锁);随均衡等级掉落提升。
 - **3 次后**:可免体力进入(刷成就 / 组队支援,无奖励)。
 - **奖励**:行迹高级材料(核心)+ 遗器 + 光锥 + 流光余晖。
+- **培养目标**:在「星际和平指南 → 生存索引」把角色设为培养目标后,本玩法的页签会把
+  目标需要的首领排到第一行、行尾的小圆图标换成目标头像;看过的三种目标——缺材料的、
+  已养满的、未拥有的——都是这样,取消目标后排法退回原样。
 - 建议:留到周日打最高难度(性价比高)。
 - 入口:指南 → 生存索引 → 历战余响传送。
 
 ## bot 流程(`application/echo_of_war`)
 
-`EchoOfWarApp` 三节点链(`check_task` → `check_power` → `_use_power`):
-- **`check_task`**(起始节点,**纯配置逻辑,不读截图**):读 `echo_of_war_config.next_plan_item`
+`EchoOfWarApp` 五节点链(`check_task` → `check_power` → `read_target` → `challenge_target` →
+`_use_power`;调度与记账细则见设计正本 [README](../../develop/sr_od/application/echo_of_war/README.md)):
+- **`check_task`**(起始节点,**纯配置逻辑,不读截图**):应用级开关「优先养成目标」
+  (`echo_of_war_config.prefer_cultivation_target`,缺省开)开着且周限次数用完 → 以
+  「本周次数用完」结束,不开指南;开关关着时读 `echo_of_war_config.next_plan_item`
   + `echo_of_war_run_record.left_times` → `STATUS_WITH_PLAN`(有计划 + 周限次数>0)/
-  `STATUS_NO_PLAN`(无计划 或 周限用完)。首行还会调 `ctx.power_config.check_plan_run_times(当天刷新日)`
+  `STATUS_NO_PLAN`(无计划 或 周限用完);开关开着时无论计划列表有没有没打满的行都往下走
+  (目标首领不打计划列表也能打)。首行还会调 `ctx.power_config.check_plan_run_times(当天刷新日)`
   按规则清零开拓力计划的已运行次数:全部计划跑满、且「循环执行」开着或到了新的游戏刷新日才清,
   开关关着且当天清过就不动(规则详见开拓力玩法 doc 的「应用级开关」)。
 - **`check_power`**(委托 `GuideCheckPower`):打开指南 → 选生存索引 tab → 解析顶栏读开拓力和沉浸器
   (`power_resource_reader.read_resource_bar`;顶栏有三格、两格两种排布,两格排布不显示沉浸器、按 0),
   回填 `self.power`。
-- **`_use_power`**(委托 `ChallengeEchoOfWar`):`GuideTransport` 传送去历战 boss 点 →
+- **`read_target`**(委托 `GuideReadEchoOfWarTarget`,零消耗):开关开着时走到历战余响页签页顶,
+  读游戏里有没有设培养目标。设了 → 先打页签第一行的周本,本周账上剩的奖励次数都给它;
+  没设、页签没读出来、或开关关着 → 照计划列表打。
+- **`challenge_target`**(委托 `ChallengeEchoOfWar`,`enter_by_first_row=True`):点页签第一行的
+  「进入」进面板 → 点挑战 → 配队 / 选支援 → 战斗 → 再来一次 / 退出。`on_battle_success` 回调更新
+  `run_record.left_times` + 扣体力;首行名字对得上指南数据时再记回那个计划项的
+  `plan.run_times`(加到计划次数为止),配队 / 支援也取那一项;对不上时用游戏当前配队、
+  不带支援、只扣账。进不了面板或打到一半失败只记一行日志,照样进计划阶段。
+- **`_use_power`**(节点「挑战计划」,委托 `ChallengeEchoOfWar`):`GuideTransport` 传送去历战 boss 点 →
   点挑战 → 配队 / 选支援 → 战斗 → 再来一次 / 退出;`on_battle_success` 回调更新
   `plan.run_times` + `run_record.left_times` + 扣体力。
 - `plan.mission_id`(`echo_of_war_config.plan_list`,指定哪个历战 boss);`plan_times` 计划次数。
@@ -47,7 +62,12 @@ involves_screens: [星际和平指南, 挑战副本, 战斗画面, 大世界-战
 
 无独立 `echo_of_war` screen_info —— 复用共享画面:
 - **指南-生存索引**(`guide_survival_index`):`check_power` 在此读开拓力 / 沉浸器(解析整条顶栏,
-  画面说明见 [../screens/星际和平指南.md](../screens/星际和平指南.md))。
+  画面说明见 [../screens/星际和平指南.md](../screens/星际和平指南.md))。开关「优先养成目标」
+  开着时,`read_target` / `challenge_target` 也在本页工作,用三个区域(画面说明见
+  [../screens/指南-生存索引.md](../screens/指南-生存索引.md) §2.5):
+  `文本-本周可领取奖励次数`(横幅,只在页顶看得到,是「右栏在页顶」的凭据)、
+  `首领首行-名字区`(读第一行首领名字,设了培养目标时第一行就是目标需要的周本)、
+  `首领首行-进入`(点它进第一行那个周本的面板)。
 - **挑战副本**(`challenge_mission`,共享):挑战按钮 / 开拓力弹框 / 开始挑战按钮 / 阵亡弹框 /
   提示弹框(均已建模,见 `challenge_mission.yml`)。
 - **战斗 / 领奖励**:通用 `battle`(挑战成功结算) + 通用奖励画面。
