@@ -1,6 +1,6 @@
 
 """货币战争 投资策略 3 选 1 op(两 node 直继承 SrOperation)。
-观察 node:入口识别标志复探窗(有界自愈:复探窗内自愈、超窗 round_retry)内调底层函数 ``observe_invest_strategy_screen``(同目录 cw_screen_invest_strategy_observer.py)一次:认一遍 = 3 张卡名(归一成名单里的规范名,任一张对不上名单或两张同名 = 这一轮失败,零写零上报交回重观察)+ 逐卡刷新剩余次数,零稳定帧等待;经 ``report_screen_invest_strategy_obs`` 落状态容器(候选 ``invest_strategy_opts`` + 逐卡剩余 ``strategy_refresh_left``),obs 挂实例属性。``analyze_screen`` 在投资策略画面上调的也是它。
+观察 node:入口识别标志复探窗(有界自愈:复探窗内自愈、超窗 round_retry)内调底层函数 ``observe_invest_strategy_screen``(同目录 cw_screen_invest_strategy_observer.py)一次:认一遍 = 三个卡位逐格读卡名(归一成名单里的规范名,认不出的格写认不出标记、名单照写;名单里有认不出的格 = 这一轮失败,交回重读)+ 逐卡刷新剩余次数,零稳定帧等待;经 ``report_screen_invest_strategy_obs`` 落状态容器(候选 ``invest_strategy_opts`` + 逐卡剩余 ``strategy_refresh_left``),obs 挂实例属性。``analyze_screen`` 在投资策略画面上调的也是它。
 决策动作 node:零参决策(候选自状态容器槽)。空候选/无有效输出 = round_fail 显式失败交外循环重派,零盲发(没有选到就是代码 bug)。逐卡刷新 = 终结动作:刷新建议非空 ∧ 逐槽余量闸(obs 携带 + 状态容器 ``strategy_refresh_left`` 双闸,剩余 ≤0 = 尽)→ 定点点刷新圆钮一次 → 固定等待 → 本访问即结束(外循环重进 = 入口重建,刷后零比对);计数 = 屏上剩余次数观察真值,写端 = 观察 report,本 op 零计数写点。投资策略屏刷新是逐卡刷新(每卡独立按钮、独立计数)。
 选卡确认链经 ``CwActionPickInvestOp`` 派发(派发实例携归一名),round_success 结束本次访问(选完即返回主循环);确认未生效 = 代码 bug,overlay 残留由外循环按当前画面重识别重派。选择事实(active_strategies)经动作落地链写(动作 op 立即自上报 → gain 链),画面 op 零选择写点。
 本屏 sim 分支 = 可见:装了后端读屏点经 ``sim_or_live_observation`` 改道生成器产物。
@@ -112,7 +112,7 @@ class CwScreenInvestStrategy(CwOperation):
 
     def _observe_frame(self) -> 'CwScreenInvestStrategyObs | OperationRoundResult':
         """入口识别标志复探窗 + 调底层函数一次(观察轮读链,零稳定帧等待;读数和写状态都在底层函数里)。
-        读缺 = 对应槽 None,由复探窗/外循环重派自愈;超窗 = entry_ok False(调用方 round_retry 有界自愈);卡名归一失败 = round_fail(调用方原样交回)。"""
+        读缺 = 对应槽 None,由复探窗/外循环重派自愈;超窗 = entry_ok False(调用方 round_retry 有界自愈);名单里有认不出的格或缺档 = round_fail(调用方原样交回)。"""
         if not self._ensure_entry_screen():
             return CwScreenInvestStrategyObs(entry_ok=False, options=[])
         return self._observe_live()
@@ -120,12 +120,15 @@ class CwScreenInvestStrategy(CwOperation):
     def _observe_live(self) -> 'CwScreenInvestStrategyObs | OperationRoundResult':
         """实机读链:自己重新截一张,调底层函数一次(认一遍 + 上报;sim 生成器产物不走本链)。
 
-        卡名归一失败(含两张卡对上同一个名字)= round_fail 早退(零写零上报),结束本次访问、交回重观察。"""
+        名单里有认不出的格 = round_fail 早退(名单已带标记写进状态,结束本次访问、交回重读);
+        画面档缺卡名带或卡区 = 配置问题,名单没写,同样交回失败。"""
         result = observe_invest_strategy_screen(
             self.ctx, self.screenshot(), session=self._session())
         obs = result.invest_strategy
-        if result.names_unlisted or obs is None:
-            return self.round_fail('投资策略候选标准化失败(零写零上报,交回重观察)')
+        if obs is None:
+            return self.round_fail('投资策略画面档缺卡名带或卡区区域，本帧的名单没写(配置问题)')
+        if result.names_unlisted:
+            return self.round_fail('投资策略名单里有认不出的格，交回重读')
         return obs
 
     def _session(self) -> 'StrategySession | None':
@@ -141,7 +144,7 @@ class CwScreenInvestStrategy(CwOperation):
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenInvestStrategy.SCREEN_NAME, self._observe_frame)
         if isinstance(obs, OperationRoundResult):
-            return obs   # 卡名归一失败:实机读链交回的失败结果原样交回主循环重新观察
+            return obs   # 名单里有认不出的格或缺档:实机读链交回的失败结果原样交回主循环重新读屏
         if not obs.entry_ok:
             return self.round_retry('投资策略屏未稳定,复探超窗重试')
         self._obs = obs

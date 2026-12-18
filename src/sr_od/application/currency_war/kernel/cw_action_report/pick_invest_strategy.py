@@ -25,13 +25,19 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
     LogicOutcome,
+    _emit_defect,
     _validate_sig,
+    candidate_unknown_slots,
 )
 from sr_od.application.currency_war.kernel.cw_investments import (
     INVEST_GROUP_TAKE_BOTH_TITLE,
 )
 from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 
+#: 强制选了认不出的卡时落的语义申报行(非缺陷,不入 DEFECT 词表)。
+FORCED_UNKNOWN_PICK: str = 'forced_unknown_pick'
+#: 拒单码与证据行里的域名。
+_DOMAIN: str = 'invest_strategy_opts'
 #: 投资策略声明的推进分派类别(正本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §4 转移动作声明终表;封闭集单一源 = sim 后端
 #: advance 分派表键集,值零新词沿用现役动作名)。
 _DECL_TRIGGER: str = 'pick_invest_strategy'
@@ -74,6 +80,11 @@ def report_action_pick_invest_strategy_param(
     - 按 1 基 ``param.slot`` 读 ``gs.invest_strategy_opts`` 取卡名再归一
       (名单缺席或槽位越界 → AssertionError);归一后空/'?' = 无效载荷,
       链内零写 + 缺陷留存证据;
+    - 目标格(分组形态 = 它所在的「两个都带走」组的全部格)有认不出的卡:
+      参数没带 ``force_unknown`` = 拒单 ``target_unknown:invest_strategy_opts[<格号>]``(多格逗号连),
+      这道守卫对所有调用方生效(标记不是名字,不能进获得链);带了照常受理,但选了哪个策略记不了 ——
+      认不出的那几张不入 ``active_strategies``,同组里认得出的卡照常入账,只落一行语义申报,
+      之后也没有画面读数会补这一笔;
     - 分组形态(``gs.invest_strategy_groups``)下 ``slot`` 落在「两个都带走」组里 = 整组每张卡
       各走一遍获得链(:func:`taken_strategy_slots`);其余情况只入账 ``slot`` 这一张;
     - ``session`` = 策略会话(效果账本登记分支消费;kernel 禁自取上下文,
@@ -81,7 +92,8 @@ def report_action_pick_invest_strategy_param(
       照常);
     - ``rng`` = 采样注入(sim 可播种;缺省链内生成);
     - 出参 applied=True = 受理;reason = ``gain_chain_applied``(获得链
-      结果可辨形态,投资双支对齐);出口构造后果声明
+      结果可辨形态,投资双支对齐;强制分支 = ``forced_unknown:`` 开头,动作 op
+      按「没记的账」接进状态文案);出口构造后果声明
       (:data:`_DECL_TRIGGER`,next_screen = :func:`window_stable_screen_now`
       窗稳态预测——offer 选完 overlay 关闭回备战,游戏自动弹出商店,
       改节点序列环境下为遭遇模态屏,推导单一源收尾)。
@@ -97,7 +109,25 @@ def report_action_pick_invest_strategy_param(
         action_sampling_rng,
     )
     sample_rng = action_sampling_rng('pick_invest_strategy', rng)
-    for slot in taken_strategy_slots(param.slot, gs.invest_strategy_groups.value, len(opts)):
+    taken = taken_strategy_slots(param.slot, gs.invest_strategy_groups.value, len(opts))
+    unknown = set(candidate_unknown_slots(opts))
+    hit = sorted(set(taken) & unknown)
+    slots_to_gain = taken
+    reason = 'gain_chain_applied'
+    if hit:
+        hit_text = ','.join(str(s) for s in hit)
+        if not bool(getattr(param, 'force_unknown', False)):
+            return LogicOutcome(
+                applied=False, reason=f'target_unknown:{_DOMAIN}[{hit_text}]')
+        # 强制受理:整组里认得出的卡照常入账,认不出的那几张记不了(active_strategies 不写,
+        # 之后没有画面读数补这一笔),落一行语义申报。
+        _emit_defect(field_name=_DOMAIN, expected='picked_strategy_names',
+                     actual='unknown',
+                     evidence=f'{FORCED_UNKNOWN_PICK}:{_DOMAIN}[{hit_text}]',
+                     sig=sig, kind=FORCED_UNKNOWN_PICK)
+        slots_to_gain = [s for s in taken if s not in unknown]
+        reason = 'forced_unknown:active_strategies_not_recorded'
+    for slot in slots_to_gain:
         canon = _canon_invest_name(opts[slot - 1])
         gain_invest_strategy(gs, session, canon, rand=False, sig=sig, rng=sample_rng)
         # 阿哈直登(用户确认:选中
@@ -114,6 +144,6 @@ def report_action_pick_invest_strategy_param(
         window_stable_screen_now,
     )
     return LogicOutcome(
-        applied=True, reason='gain_chain_applied',
+        applied=True, reason=reason,
         world_decl=WorldDecl(next_screen=window_stable_screen_now(gs),
                              trigger=_DECL_TRIGGER))
