@@ -37,7 +37,7 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 |---|---|
 | 第一次配置：两个仓库克隆在哪，`OneDragon-YOLO/.env` 怎么填 | `references/repos.md` |
 | 找文件：登记表、标注、脚本、模型各在哪；号码怎么对应 | `references/structure.md` |
-| 看一个类的图全不全，或者要给它补截图 | `references/structure.md` 第 3 节 |
+| 看一个类的图全不全（跑 `coverage.py`），或者要给它补截图 | `references/structure.md` 第 3 节 |
 | 给模型加一个新类 | `references/new-class.md` |
 | 改已有的类：改游戏里的名字、并进已有的类、去掉一个类 | `references/new-class.md` 第 3 节 |
 | 改某个模型要认哪些类、哪些截图重复出现 | `references/structure.md` 第 5 节 |
