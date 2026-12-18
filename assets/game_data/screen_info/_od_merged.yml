@@ -8179,6 +8179,20 @@
     - 250
     - 1290
     - 340
+  - area_name: 标识-金币图案
+    area_type: none
+    pc_rect:
+    - 1296
+    - 926
+    - 1514
+    - 980
+  - area_name: 文本-金币数
+    area_type: none
+    pc_rect:
+    - 1355
+    - 930
+    - 1545
+    - 980
 - screen_id: cw_prep_protagonist_lock
   screen_name: 货币战争-备战-主角锁定
   pc_alt: false
