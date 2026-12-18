@@ -4728,6 +4728,7 @@
     - 410
   - area_name: 按钮-商店锁定
     area_type: template
+    id_mark: true
     pc_rect:
     - 1602
     - 356
@@ -4939,7 +4940,6 @@
     - 322
   - area_name: 标识-刷新概率
     area_type: text
-    id_mark: true
     pc_rect:
     - 940
     - 366
