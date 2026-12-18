@@ -179,7 +179,7 @@ src/sr_od/services/
 
 ### 4.5 `CurrencyWarService`
 
-上下文属性是 `ctx.currency_war_service`。这个域没有模板。数据类（`Character`、`Equipment`、`Trait`、`PlazaAugment` 等）和装备类别常量在 `currency_war_def.py`。视图按玩法子域分组。
+上下文属性是 `ctx.currency_war_service`。这个域没有模板。数据类（`Character`、`Equipment`、`Item`、`Trait`、`PlazaAugment` 等）和装备、道具类别常量在 `currency_war_def.py`。视图按玩法子域分组。
 
 | 数据视图 | 含义 |
 |---|---|
@@ -217,7 +217,9 @@ src/sr_od/services/
 | `assert_expert_names(names)` | 名单里有不是专家顾问的角色就抛错 |
 | `char_first_faction(char_id)` | 角色的第一个阵营名 |
 | `chars_by_cost(cost)` / `chars_by_faction(faction, include_schools=True)` | 按费用 / 按阵营查角色列表 |
-| `get_equip(name)` | 装备规范名或别名查 `Equipment`。查不到返回 `None` |
+| `get_equip_or_item(name)` | 按名字或别名查装备注册表和道具注册表,返回 `Equipment` 或 `Item`;两本表都没有返回 `None`。名字比对忽略圆点变体与空格,只认整个名字(精确查) |
+| `is_consumable(name)` | 是不是消耗品:只有道具注册表里类别「消耗品」的条目返回 `True`;装备、别的类别的道具、两本表都没登记的名字都返回 `False` |
+| `get_equip(name)` | 装备规范名或别名查 `Equipment`(比对同样忽略圆点变体与空格);查到的是道具、或两本表都没有返回 `None` |
 | `basic_name_of_badge(badge)` / `basic_names_of(name, badge='')` | 按角标 / 按名字加角标推断装备基础名称 |
 | `augments_by_id()` / `portals_by_id()` / `spot_light_by_id()` | id → 投资策略 / 投资环境 / 主角光环条目 |
 | `normalize_boss_name(name)` | 首领简称归一化成规范名 |

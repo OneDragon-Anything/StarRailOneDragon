@@ -58,6 +58,7 @@
 - `stacking` 字段为效果文本推断——版本更新后实机抽检新条目。
 - 换赛季注意新装备类别(消费点按 diff 复核)。消耗品判据 = 道具表类别 `ITEM_CATEGORY_CONSUMABLE`;换赛季道具类别名变了先改常量。
 - 停用的登记表校验器恢复时,问名字在不在走统一口 `get_equip_or_item`(表里有消耗品名,只查装备表会误拒);问是不是某一类装备,仍读装备视图。
+- 道具表(`assets/game_data/cw_item/items.json`,手工维护)换季怎么跟:收录口径、五个类别名各自的出处、新增道具必须登记类别、别名只登记有出处的写法,规矩见 [equipment-definition.md](equipment-definition.md) 第 9 章(道具表)。
 
 ### 3.4 投资域
 

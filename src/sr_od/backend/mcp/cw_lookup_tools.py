@@ -32,9 +32,10 @@ wiki 转录补全,只增不覆盖,人工可校准)——详见 ``assets/game_dat
 
 匹配策略(七域一致,按优先级,命中即返回):
 1. 规范名精确(如「瓦尔特」「欢愉」「蓄能帆」「冶金炉」「特战资金」「蚁群效应」
-   「皮糙肉厚」);道具域、装备域另认别名(装备域如「管理员手套」=「管理员手⬛？！」),且道具域
-   比对名字时忽略圆点(•/·)与空格——
-   「开拓·员工投影仪」「开拓•员工投影仪」同键;投资域同名重条全部返回
+   「皮糙肉厚」);道具域、装备域另认别名(如「管理员手套」=「管理员手⬛？！」),且这两域
+   比对名字时忽略圆点变体(·•‧∙・)与空格(与数据层统一比对键同规则)——
+   「武器大师•特权」「武器大师·特权」同键,「开拓·员工投影仪」「开拓•员工投影仪」同键;
+   投资域同名重条全部返回
    (投资环境「群攻概念股」1015/2208 两条,靠 id 与效果文本区分);
 2. 名称子串模糊(双向包含;装备域、道具域连别名一起比)——单命中即 success;多命中 status=ambiguous,
    matches 携带全部命中条目(条目本身轻量,不另设纯名字候选通道);
@@ -66,7 +67,10 @@ from sr_od.services.currency_war.currency_war_def import (
     SpotLight,
     Trait,
 )
-from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+from sr_od.services.currency_war.currency_war_service import (
+    CurrencyWarService,
+    registry_name_key,
+)
 
 _CW = CurrencyWarService()
 
@@ -487,16 +491,25 @@ def lookup_cw_equip(
 
     if not query:
         return CwEquipLookupOut(status='not_found', matches=[])
-    if query in _CW.equipments:
-        return CwEquipLookupOut(status='success', matches=[to_info(_CW.equipments[query])])
-    if query in _CW.equip_aliases:
-        return CwEquipLookupOut(status='success', matches=[to_info(_CW.equipments[_CW.equip_aliases[query]])])
-    # 模糊匹配连别名一起比;一个写法只对一件装备,命中列表按写法排序后按装备去重
+    # 精确:规范名或别名,比对键与道具域共享同一套(圆点、空格写法差异不算名字差别);去掉后为空串查不到
+    key = registry_name_key(query)
+    if not key:
+        return CwEquipLookupOut(status='not_found', matches=[])
+    by_key: dict[str, Equipment] = {}
+    for e in equips:
+        by_key.setdefault(registry_name_key(e.name), e)
+        for alias in e.aliases:
+            by_key.setdefault(registry_name_key(alias), e)
+    hit = by_key.get(key)
+    if hit is not None:
+        return CwEquipLookupOut(status='success', matches=[to_info(hit)])
+    # 模糊匹配连别名一起比(比对键口径);一个写法只对一件装备,命中列表按写法排序后按装备去重
     by_label: dict[str, Equipment] = {}
     for e in equips:
         by_label[e.name] = e
         by_label.update(dict.fromkeys(e.aliases, e))
-    fuzzy = sorted(label for label in by_label if query in label or label in query)
+    fuzzy = sorted(label for label in by_label
+                   if (label_key := registry_name_key(label)) and (key in label_key or label_key in key))
     hits: list[Equipment] = []
     for label in fuzzy:
         if all(h.name != by_label[label].name for h in hits):
@@ -508,23 +521,12 @@ def lookup_cw_equip(
     return CwEquipLookupOut(status='not_found', matches=[])
 
 
-def _norm_item_key(name: str) -> str:
-    """道具名比对键:去掉圆点(• U+2022 / · U+00B7)与空格(半角/全角)后归一。
-
-    BWIKI 各页面对同一道具的圆点写法不一致(羁绊页用 ·,词条页用 •),去掉后
-    「开拓·员工投影仪」「开拓•员工投影仪」「开拓员工投影仪」同键。
-    """
-    for ch in ('•', '·', ' ', '\u3000'):
-        name = name.replace(ch, '')
-    return name
-
-
 def lookup_cw_item(
     query: str = '',
     category: str | None = None,
     list_all: bool = False,
 ) -> CwItemLookupOut:
-    """道具域查询实现(匹配策略见模块 docstring;比对键经 _norm_item_key 归一)。"""
+    """道具域查询实现(匹配策略见模块 docstring;比对键 = 数据层统一比对键 ``registry_name_key``)。"""
     def to_info(it: Item) -> CwItemInfo:
         return CwItemInfo(
             name=it.name,
@@ -548,17 +550,19 @@ def lookup_cw_item(
 
     if not query:
         return CwItemLookupOut(status='not_found', matches=[])
-    # 精确:规范名或别名,比对键归一(别名与规范名都不止一种写法)
-    key = _norm_item_key(query)
+    # 精确:规范名或别名,比对键与装备域共享同一套(圆点变体、空格写法差异不算名字差别);去掉后为空串查不到
+    key = registry_name_key(query)
+    if not key:
+        return CwItemLookupOut(status='not_found', matches=[])
     exact = [it for it in _CW.items
-             if key == _norm_item_key(it.name)
-             or key in {_norm_item_key(a) for a in it.aliases}]
+             if key == registry_name_key(it.name)
+             or key in {registry_name_key(a) for a in it.aliases}]
     if exact:
         return CwItemLookupOut(status='success', matches=[to_info(it) for it in exact])
     # 模糊:双向子串(归一化后);同一道具可经规范名与别名重复命中,按规范名去重
     fuzzy: dict[str, Item] = {}
     for it in _CW.items:
-        keys = [_norm_item_key(it.name), *(_norm_item_key(a) for a in it.aliases)]
+        keys = [registry_name_key(it.name), *(registry_name_key(a) for a in it.aliases)]
         if any(key in k or k in key for k in keys):
             fuzzy.setdefault(it.name, it)
     if len(fuzzy) == 1:
@@ -779,7 +783,8 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争装备'))
     def cw_equip_lookup(
         query: Annotated[str, Field(
-            description='查询词:①装备名或别名精确(如「蓄能帆」「火力风暴潮」);'
+            description='查询词:①装备名或别名精确(如「蓄能帆」「火力风暴潮」,认别名;'
+                        '比对忽略圆点变体与空格,「武器大师•特权」「武器大师·特权」同键);'
                         '②按包含关系模糊匹配,装备名和别名一起比(互相包含就算,找到多个时返回全部条目);'
                         'list_all=true 时忽略本参数')] = '',
         category: Annotated[str | None, Field(
@@ -793,7 +798,7 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
         Returns:
             status: 结果状态,三种取值的含义见 cw_char_lookup 的说明。
             matches: 命中的装备条目,多条时按命中的写法(装备名或别名)排序,list_all 时按装备名排序。每项有:
-                name: 装备名,照游戏叫法,圆点统一「·」;再查时原样传,圆点写别的样子匹配不到这件、却可能查到名字相近的另一件(状态仍是查到)。
+                name: 装备名,照游戏叫法,圆点统一「·」;再查时原样传,圆点写别的样子也能查到这件(比对忽略圆点变体与空格,道具注册表的条目不在本工具)。
                 aliases: 别名,当查询词用能查到同一件;靠别名命中时查询词在这里、不在 name 里。空列表=没有别名。
                 category: 类别。进阶装备、特权装备、星徽、餐品改件、列车改件、宝钻、固有装备是官方类别;简易装备、钻石和「?」是给合成用的材料填的类别名(「?」是原文照抄,不是数据出错);骇客改件是 BWIKI 页面上写的类型,官方类别里没有。
                 source: 这条信息从哪里收来,三种:官方装备表、BWIKI(玩家编辑站,非官方)、手工登记(没有在线来源)。
@@ -810,8 +815,8 @@ def register_cw_lookup_tools(mcp: MCPServer, backend: SrBackendContext) -> None:
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, title='查询货币战争道具'))
     def cw_item_lookup(
         query: Annotated[str, Field(
-            description='查询词:①道具名精确(如「冶金炉」「千星特权卡」,认别名;比对忽略圆点与空格);'
-                        '②按包含关系模糊匹配,道具名和别名一起比,同样忽略圆点与空格'
+            description='查询词:①道具名精确(如「冶金炉」「千星特权卡」,认别名;比对忽略圆点变体与空格);'
+                        '②按包含关系模糊匹配,道具名和别名一起比,同样忽略圆点变体与空格'
                         '(互相包含就算,找到多个时返回全部条目);list_all=true 时忽略本参数')] = '',
         category: Annotated[str | None, Field(
             description='分类过滤:消耗品/武装箱/邀请函/聘用书/秘典;'

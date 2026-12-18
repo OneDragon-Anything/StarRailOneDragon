@@ -107,7 +107,7 @@ def _kappa_state(w1: bool | None, w2: bool | None,
 
 # ===== 奖励 tiebreak 映射(E-1;词表 → 偏好档,预注册映射无价值数值)=====
 
-#: 奖励偏好档序(小 = 优):钻 > 装备(含工具,同档不加细分) > 金币 >
+#: 奖励偏好档序(小 = 优):钻 > 装备(装备档只含装备注册表的条目) > 金币 >
 #: 未映射(末档)。序的过目登记 = 立场常量区 REWARD_ORDER_APPROVED。
 _REWARD_TIER_DIAMOND = 0
 _REWARD_TIER_EQUIP = 1
@@ -117,9 +117,9 @@ _REWARD_TIER_UNMAPPED = 3
 
 def reward_tier(text: str) -> int:
     """奖励预览文本 → tiebreak 偏好档(纯函数)。
-    序:命中钻石注册表 → 钻档;命中装备注册表(含工具类,同档不加
-    细分)→ 装备档;含「金币」字面 → 金币档;映射不到(含空文本/
-    奖励预览缺失)→ 末档。钻石检测集 = kernel/cw_obs_core.DIAMOND_EQUIP_NAMES。
+    序:命中钻石注册表 → 钻档;命中装备注册表 → 装备档;含「金币」
+    字面 → 金币档;映射不到(含空文本/奖励预览缺失/消耗品与占席
+    道具名)→ 末档。钻石检测集 = kernel/cw_obs_core.DIAMOND_EQUIP_NAMES。
     """
     from sr_od.application.currency_war.kernel.cw_obs_core import (
         DIAMOND_EQUIP_NAMES,
