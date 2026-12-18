@@ -20424,13 +20424,14 @@
   - area_name: 按钮-返回主界面
     area_type: text
     pc_rect:
-    - 850
-    - 940
-    - 1070
-    - 1005
+    - 560
+    - 935
+    - 1080
+    - 1010
     text: 返回主界面
     lcs_percent: 0.6
     goto_list:
+    - 差分宇宙-确认退出
     - 差分宇宙
   - area_name: 文本-模式与进度
     area_type: text
@@ -20492,8 +20493,17 @@
     pc_rect:
     - 1500
     - 295
-    - 1655
-    - 345
+    - 1680
+    - 350
+  - area_name: 文本-探索成功
+    area_type: text
+    pc_rect:
+    - 300
+    - 365
+    - 580
+    - 460
+    text: 探索成功
+    lcs_percent: 0.6
 - screen_id: div_uni_tutorial
   screen_name: 差分宇宙-教学目录
   pc_alt: false
@@ -22325,6 +22335,7 @@
     lcs_percent: 0.6
     goto_list:
     - 差分宇宙-获得祝福
+    - 差分宇宙-祝福排排乐
 - screen_id: div_uni_get_bless
   screen_name: 差分宇宙-获得祝福
   pc_alt: false
@@ -22350,6 +22361,7 @@
     lcs_percent: 0.6
     goto_list:
     - 差分宇宙-选择祝福
+    - 差分宇宙-祝福排排乐
 - screen_id: div_uni_station_card_upgrade
   screen_name: 差分宇宙-站点卡升级
   pc_alt: false
@@ -23041,5 +23053,170 @@
     - 975
     - 1040
     - 1030
+    goto_list:
+    - 差分宇宙-探索
+- screen_id: div_uni_role_reset
+  screen_name: 差分宇宙-角色重置
+  pc_alt: false
+  area_list:
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 85
+    - 28
+    - 200
+    - 66
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 标题-角色重置
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 85
+    - 60
+    - 215
+    - 100
+    text: 角色重置
+    lcs_percent: 0.6
+  - area_name: 读数-规则说明
+    area_type: none
+    pc_rect:
+    - 1200
+    - 205
+    - 1890
+    - 275
+  - area_name: 读数-费用
+    area_type: none
+    pc_rect:
+    - 1205
+    - 950
+    - 1300
+    - 1015
+  - area_name: 按钮-重置
+    area_type: text
+    pc_rect:
+    - 1344
+    - 945
+    - 1892
+    - 1023
+    text: 重置
+    lcs_percent: 0.6
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
+    goto_list:
+    - 差分宇宙-探索
+  - area_name: 读数-宇宙碎片
+    area_type: none
+    pc_rect:
+    - 1690
+    - 40
+    - 1790
+    - 85
+  - area_name: 读数-暂无目标
+    area_type: text
+    pc_rect:
+    - 1490
+    - 585
+    - 1600
+    - 625
+    text: 暂无目标
+    lcs_percent: 0.6
+- screen_id: div_uni_exit_confirm
+  screen_name: 差分宇宙-确认退出
+  pc_alt: false
+  area_list:
+  - area_name: 标题-提示
+    area_type: text
+    pc_rect:
+    - 900
+    - 385
+    - 1020
+    - 445
+    text: 提示
+    lcs_percent: 0.6
+  - area_name: 文本-确认退出
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 755
+    - 500
+    - 1155
+    - 550
+    text: 当前尚未拥有存档，是否确认退出？
+    lcs_percent: 0.6
+  - area_name: 按钮-取消
+    area_type: text
+    pc_rect:
+    - 561
+    - 633
+    - 941
+    - 711
+    text: 取消
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙-结算
+  - area_name: 按钮-确认
+    area_type: text
+    pc_rect:
+    - 979
+    - 633
+    - 1359
+    - 711
+    text: 确认
+    lcs_percent: 0.6
+    goto_list:
+    - 差分宇宙
+- screen_id: div_uni_bless_lottery
+  screen_name: 差分宇宙-祝福排排乐
+  pc_alt: false
+  area_list:
+  - area_name: 标题-祝福排排乐
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 92
+    - 40
+    - 240
+    - 92
+    text: 祝福排排乐
+    lcs_percent: 0.6
+  - area_name: 读数-宇宙碎片
+    area_type: none
+    pc_rect:
+    - 1690
+    - 40
+    - 1790
+    - 85
+  - area_name: 读数-剩余次数
+    area_type: text
+    pc_rect:
+    - 1465
+    - 910
+    - 1610
+    - 950
+    text: 剩余次数
+    lcs_percent: 0.6
+  - area_name: 按钮-开始抽奖
+    area_type: text
+    pc_rect:
+    - 1309
+    - 949
+    - 1773
+    - 1027
+    text: 开始抽奖
+    lcs_percent: 0.6
+  - area_name: 按钮-关闭
+    area_type: none
+    pc_rect:
+    - 1832
+    - 35
+    - 1892
+    - 95
     goto_list:
     - 差分宇宙-探索

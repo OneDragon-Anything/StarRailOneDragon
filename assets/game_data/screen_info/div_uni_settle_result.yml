@@ -24,13 +24,14 @@ area_list:
 - area_name: 按钮-返回主界面
   area_type: text
   pc_rect:
-  - 850
-  - 940
-  - 1070
-  - 1005
+  - 560
+  - 935
+  - 1080
+  - 1010
   text: 返回主界面
   lcs_percent: 0.6
   goto_list:
+  - 差分宇宙-确认退出
   - 差分宇宙
 - area_name: 文本-模式与进度
   area_type: text
@@ -92,5 +93,14 @@ area_list:
   pc_rect:
   - 1500
   - 295
-  - 1655
-  - 345
+  - 1680
+  - 350
+- area_name: 文本-探索成功
+  area_type: text
+  pc_rect:
+  - 300
+  - 365
+  - 580
+  - 460
+  text: 探索成功
+  lcs_percent: 0.6

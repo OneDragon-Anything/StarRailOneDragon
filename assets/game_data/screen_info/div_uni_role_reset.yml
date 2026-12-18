@@ -1,0 +1,72 @@
+screen_id: div_uni_role_reset
+screen_name: 差分宇宙-角色重置
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 28
+  - 200
+  - 66
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-角色重置
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 60
+  - 215
+  - 100
+  text: 角色重置
+  lcs_percent: 0.6
+- area_name: 读数-规则说明
+  area_type: none
+  pc_rect:
+  - 1200
+  - 205
+  - 1890
+  - 275
+- area_name: 读数-费用
+  area_type: none
+  pc_rect:
+  - 1205
+  - 950
+  - 1300
+  - 1015
+- area_name: 按钮-重置
+  area_type: text
+  pc_rect:
+  - 1344
+  - 945
+  - 1892
+  - 1023
+  text: 重置
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-探索
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1690
+  - 40
+  - 1790
+  - 85
+- area_name: 读数-暂无目标
+  area_type: text
+  pc_rect:
+  - 1490
+  - 585
+  - 1600
+  - 625
+  text: 暂无目标
+  lcs_percent: 0.6
