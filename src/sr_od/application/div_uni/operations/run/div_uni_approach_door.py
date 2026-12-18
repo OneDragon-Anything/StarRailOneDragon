@@ -9,6 +9,7 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils import str_utils
 from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    AREA_SEARCH_REGION,
     EXPLORE_SCREEN,
     SCAN_STEP_ANGLE,
     DoorTarget,
@@ -16,6 +17,7 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     is_door_bottom_shrinking,
     is_in_explore,
     read_area_text,
+    require_area_rect,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -50,6 +52,10 @@ class DivUniApproachDoor(SrOperation):
       可能这张图的光照下颜色不对,或门被挡住;
     - 「贴着门板走满 15 步也不出「随意门」提示,可能在门的背面」:一路
       对准门板走到贴住仍无提示,多半在门的背面;
+    - 「贴到门板上,往前走满 5 步也不出「随意门」提示:门还睡着,或站在门
+      的背面」:门板框高到占满搜索区(上下被边界截断)时不转向、只往前走,
+      走满 5 步仍无提示报这一条——人在门跟前,门多半还睡着(这一站该做的
+      事没做完),或站在门的背面;
     - 「站到了别的交互点上(「X」),让不开」:后退横移让开 3 次仍踩在别的
       交互点上(门边常挨着「调查」这类交互点)。让开 = 后退 0.6 秒 + 横移,
       让开以后不前进也不再直走,直接扫描找门板;横移时长随次数加大
@@ -89,6 +95,11 @@ class DivUniApproachDoor(SrOperation):
     #: 防镜头摆动:连续这么多次修正转向与上次方向相反,就不再转、直接往前走
     #: 一步(离门近时门板被窗框竖切两半,取最大块会在两半间来回摆)
     OPPOSITE_TURN_LIMIT: ClassVar[int] = 3
+    #: 门板框高占搜索区高度的比例到它算贴到门板上(框被上下边界截断,中心
+    #: 不能信;搜索区高 675 × 0.85 ≈ 574 像素,按实机占满高度的框定)
+    AGAINST_DOOR_HEIGHT_RATIO: ClassVar[float] = 0.85
+    #: 贴到门板上以后往前走的步数封顶(5 步约 5~6 米,足够撞到门上)
+    MAX_AGAINST_DOOR_STEPS: ClassVar[int] = 5
 
     #: 每轮动作的数值(往前走一步 0.5 秒;转完镜头等 0.5 秒;
     #: 让开别的交互点 = 后退 0.6 秒 + 横移,时长按下取)
@@ -110,6 +121,7 @@ class DivUniApproachDoor(SrOperation):
         self._blind_steps: int = 0  # 看不到门板时按当前朝向直走的累计步数
         self._forward_steps: int = 0  # 对准门后连续往前走的步数
         self._sidestep_steps: int = 0  # 已后退横移让开的次数(前两次同方向,第三次换方向)
+        self._against_door_steps: int = 0  # 贴到门板上以后已往前走的步数(离开贴门状态清零)
         self._facing: float = 0.0  # 当前累计朝向(度,相对起点,右正左负)
         self._last_turn: float | None = None  # 上一次修正转向的角度(带符号)
         self._opposite_turns: int = 0  # 连续与上次方向相反的修正转向次数
@@ -193,6 +205,20 @@ class DivUniApproachDoor(SrOperation):
         self._seen_door = door
         if door is None:
             return self._walk_blind_then_scan('没看到门板')
+        # 门板框高到占满搜索区(上下被边界截断)时,框的中心不能信,不按它
+        # 转向,只往前走:门醒着,往前一两步提示就出;门睡着或站在门的背面,
+        # 人被门挡住走不动,走满步数报清楚原因
+        _, sy1, _, sy2 = require_area_rect(self.ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
+        if door.y2 - door.y1 >= int((sy2 - sy1) * DivUniApproachDoor.AGAINST_DOOR_HEIGHT_RATIO):
+            self._against_door_steps += 1
+            if self._against_door_steps > DivUniApproachDoor.MAX_AGAINST_DOOR_STEPS:
+                return self._fail_with_screenshot(
+                    f'贴到门板上,往前走满 {DivUniApproachDoor.MAX_AGAINST_DOOR_STEPS} 步'
+                    f'也不出「随意门」提示:门还睡着,或站在门的背面')
+            log.info('%s 门板框已占满高度,不转向,直接往前走第 %d 步',
+                     self.display_name, self._against_door_steps)
+            return self._step_forward(door)
+        self._against_door_steps = 0
         if self._is_facings_abandoned(self._facing):
             # 当前朝向刚判成不是门:不朝它直走,直接接着扫描
             return self._scan_next_step('门板在放弃过的朝向')

@@ -187,7 +187,7 @@ class StationCard:
                 f' 点击({self.click_x},{self.click_y})')
 
 
-def _require_area_rect(ctx: SrContext, screen_name: str, area_name: str) -> tuple[int, int, int, int]:
+def require_area_rect(ctx: SrContext, screen_name: str, area_name: str) -> tuple[int, int, int, int]:
     """取画面档纯定位区的位置框;缺区域直接报错(坐标单一真相源,不兜底)。"""
     area = ctx.screen_loader.get_area(screen_name, area_name)
     if area is None:
@@ -205,7 +205,7 @@ def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
     """
     best: DoorTarget | None = None
     for area_name in (AREA_SEARCH_REGION, AREA_SEARCH_REGION_LEFT):
-        x1, y1, x2, y2 = _require_area_rect(ctx, EXPLORE_SCREEN, area_name)
+        x1, y1, x2, y2 = require_area_rect(ctx, EXPLORE_SCREEN, area_name)
         region = np.ascontiguousarray(screen[y1:y2, x1:x2])
         door = find_pink_door_in_region(region, x1, y1)
         if door is not None and (best is None or door.area > best.area):
@@ -321,7 +321,7 @@ def find_station_cards(ctx: SrContext, screen: MatLike) -> list[StationCard]:
     :param screen: 当前截图,RGB 口径
     :return: 各张卡,从左往右排
     """
-    x1, y1, x2, y2 = _require_area_rect(ctx, NEXT_STATION_SCREEN, AREA_CARD_BAND)
+    x1, y1, x2, y2 = require_area_rect(ctx, NEXT_STATION_SCREEN, AREA_CARD_BAND)
     band = np.ascontiguousarray(screen[y1:y2, x1:x2])
     return find_station_cards_in_band(band, x1, y1)
 
@@ -387,7 +387,7 @@ def find_cards_in_grid(ctx: SrContext, screen: MatLike) -> list[StationCard]:
     :param screen: 当前截图,RGB 口径
     :return: 各张卡,按行拼接、行内从左往右排
     """
-    x1, y1, x2, y2 = _require_area_rect(ctx, CARD_SCREEN, AREA_CARD_GRID)
+    x1, y1, x2, y2 = require_area_rect(ctx, CARD_SCREEN, AREA_CARD_GRID)
     band = np.ascontiguousarray(screen[y1:y2, x1:x2])
     return find_cards_in_grid_band(band, x1, y1)
 
@@ -430,7 +430,7 @@ def find_bless_cards(ctx: SrContext, screen: MatLike) -> list[StationCard]:
     :param screen: 当前截图,RGB 口径
     :return: 各张卡,从左往右排
     """
-    x1, y1, x2, y2 = _require_area_rect(ctx, BLESS_SCREEN, AREA_BLESS_CARD_BAND)
+    x1, y1, x2, y2 = require_area_rect(ctx, BLESS_SCREEN, AREA_BLESS_CARD_BAND)
     band = np.ascontiguousarray(screen[y1:y2, x1:x2])
     return find_bless_cards_in_band(band, x1, y1)
 
