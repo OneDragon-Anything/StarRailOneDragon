@@ -27,7 +27,7 @@
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
 | `CwActionPickEncounterOp`(`CwActionPickEncounterParam`) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,`slot` 即策略产值,流程侧零改写;动作类型清单外 = 画面 op 派发前的具名失败;动作 op 入口再查对局状态——没有对局上下文、候选名单未就绪 = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`,都零点击零回执;卡位与确认钮都按画面档固定坐标点(遭遇卡 area 与「按钮-选择」的中心;画面档缺 area = 断言,不兜底坐标),不截图不找钮 | **发出即写**(确认点击后立即写入)`report_action_pick_encounter_param`(`kernel/cw_action_report/pick_encounter.py`:确认点击后立即写 `chosen_encounter`,值组装 = 状态容器 `encounter` payload 槽 `options[param.slot - 1]`,离屏/越界 = 缺陷保留证据不写 fail-closed;画面 op 守卫先查动作类型/值域,report 层离屏/越界保留证据不写保留为字段级防线),随后自己写回执(`detail` = `slot=N name=…`) | **是(发出即终结)**:动作 op 交回成功后 round_success 终结返回主循环,交回失败以 `round_fail` 结束本次访问;落地判定归观察侧(overlay 残留由外循环重识别重派) |
-| 分支刷新(无注册表动作 op;`CwActionRefreshNodeOptionsParam` 仅策略建议载体) | 画面 op 内置动作(状态容器 `encounter_refresh_left` 闸 + 识别标志对照闸 → 放行:同帧「剩余次数:N」文本中心锚定偏移 `_REFRESH_BTN_DX`(-100)`mouse_move`+`click` + 2s 固定等待) | 无自上报(刷新 = 结束本次访问,新选项由外循环重进后的入口观察现读承载,**访问内不重读、不二次覆盖写、不重决策**) | **是(终结)**:round_success 结束本次访问;拒绝帧(剩余 ≤0 或 None)decide 次数闸内嵌直接落选卡,不进刷新分支;建议刷 ∧ 刷新圆钮识别标志读缺 → 重调一次决策,仍返建议(识别标志持续读缺 = 无界循环面)→ `round_fail` 结束本次访问计入外循环重派上限(防线,有界收敛) |
+| 分支刷新(无注册表动作 op;`CwActionRefreshNodeOptionsParam` 仅策略建议载体) | 画面 op 内置动作(状态容器 `encounter_refresh_left` 闸 + 识别标志对照闸 → 放行:同帧「剩余次数:N」文本中心锚定偏移 `_REFRESH_BTN_DX`(-100)`mouse_move`+`click` + 2s 固定等待) | 无自上报(刷新 = 结束本次访问,新选项由外循环重进后的入口观察现读承载,**访问内不重读、不二次覆盖写、不重决策**) | **是(终结)**:round_success 结束本次访问;拒绝帧(剩余 ≤0 或 None)decide 次数闸内嵌直接落选卡,不进刷新分支;建议刷 ∧ 刷新圆钮识别标志读缺 → 重调一次决策(发建议帧已加节点键,重调落选卡)→ 选卡路径派发 |
 | (空候选,非动作) | — | — | **是**:不点击,round_success 直接终结返回主循环重新识别画面(候选读缺禁盲选派发确认——选卡确认不可逆消耗本节点) |
 | (决策无有效输出/pick idx 越界,非动作) | — | — | 守卫 fail:动作类型清单外/None = round_fail(含原值)、idx 越界 = AssertionError;零点击零派发,返回主循环 |
 
@@ -44,7 +44,7 @@
 | 入口识别标志 miss | op FAIL | 返回主循环按当前画面重分发 |
 | 决策无有效输出/pick idx 越界 | 守卫 fail(op FAIL) | round_fail / 框架异常路径(保留证据截图 + 预算耗尽)返回主循环;连续 fail 由外环重派网兜底([../flow/README.md](../flow/README.md) §4) |
 
-三出口均终结访问,`round_wait` 循环面对刷新建议不存在;防线出口 = 建议刷 ∧ 刷新识别标志读缺重调仍建议刷 → `round_fail` 结束本次访问(§4 表),失败计入外循环重派上限([../flow/README.md](../flow/README.md) §4);`node_max_retry_times=10` 在用值仅框架异常路径消费。「确认离开 = 画面终结」= [README.md](README.md) §6。
+三出口均终结访问,`round_wait` 循环面对刷新建议不存在;建议刷 ∧ 刷新识别标志读缺 → 重调一次决策落选卡(发建议帧已加节点键,§4 表/§8);`node_max_retry_times=10` 在用值仅框架异常路径消费。「确认离开 = 画面终结」= [README.md](README.md) §6。
 
 ## 6. 状态上报面
 
@@ -65,7 +65,7 @@
 - 空候选防线:候选读缺 = 不点击终结、返回主循环重新识别画面,禁盲选派发(选卡确认不可逆消耗本节点)。
 - 决策动作类型守卫:decide_encounter 返回 None/动作类型清单外的值 = 具名 round_fail,不发出无依据的动作(原「默认 idx0 盲选回退」已停用申报)。
 - 值域守卫:pick idx 越界 = 守卫断言 AssertionError(原「静默钳 0」已停用申报)。
-- 刷新单次:次数闸内嵌 decide = `encounter_refresh_left` 剩余语义观察真值(None/≤0 帧 decide 直接落选卡,不返建议);防线:建议刷 ∧ 刷新圆钮识别标志读缺 → 重调一次决策,仍返建议 → `round_fail` 结束本次访问(计入外循环重派上限,有界收敛;持续重现 = OCR 读缺,回观察批)。点偏/无布局时结束后重进重读,失败安全。
+- 刷新单次:每个遭遇节点至多建议一次——次数闸内嵌 decide = `encounter_refresh_left` 剩余语义观察真值(None/≤0 帧 decide 直接落选卡,不返建议)∧ 节点键集 `StrategyState.encounter_refreshed_nodes`(发建议帧加键,节点推进落账后键换新可再建议,机制同 chimera_refreshed_nodes);防线:建议刷 ∧ 刷新圆钮识别标志读缺 → 重调一次决策(节点键已加,重调落选卡)→ 选卡路径派发。点偏/无布局时结束后重进重读,失败安全。
 - 兑现回调防误兑现:两处证据判遭遇 + 达标单判 + 兑现后清 chosen(单次消费);局外/session 缺 = 跳过;异常不阻塞结算(best-effort)。
 - 读缺失败安全:refresh_left 读缺 = None = 闸拒绝;候选读缺 = 不点击结束本次访问。
 - 零验证(用户裁定:动作层不做效果验证,判效归下一帧观察):确认后零判效;刷新「刷没刷成」不判(点偏 = 重进重读);落地判定归观察侧。
@@ -76,4 +76,4 @@
 - journal op 名 =「遭遇节点」;op 内日志 tag = `[cw-encounter]`(options/pick/refresh、刷新圆钮坐标、不点击终结归因)。
 - 兑现回调归因串可见化:`[cw-settle-confirm]` 行(claimed/未触发归因)。
 - 测试:`sr-od-test/test/sr_od/application/currency_war/test_obs_arch_event_screens.py`(门/观察接入调用+left 摄入/发出即终结/空候选不点击/刷新终结恰一次/闸拒绝/闸不一致防线 round_fail/兑现回调/决策无输出具名 fail/idx 越界断言九个断言点)+ `test_screen_report_ports.py`(摄入序:空候选整函数早退含 left)+ `test_cw_game_state_consume.py`(chosen 记录面:report 直调真选/离屏/越界)。
-- game 侧知识:画面与交互模型 = [screens/货币战争-遭遇节点.md](../../../../../../skills/sr-od-currency-war/references/screens/货币战争-遭遇节点.md);分支刷新机制(优势布局授予,每局 1 次)= [../../../../game/currency_war/data/advantage_layouts.md](../../../../../game/currency_war/data/advantage_layouts.md);难度/节点表 = [../../../../game/currency_war/data/competitors.md](../../../../../game/currency_war/data/competitors.md);遭遇奖励达标制 = [../../../../game/currency_war/research/combat.md](../../../../../game/currency_war/research/combat.md) §3。
+- game 侧知识:画面与交互模型 = [screens/货币战争-遭遇节点.md](../../../../../../skills/sr-od-currency-war/references/screens/货币战争-遭遇节点.md);分支刷新机制(优势布局授予,每个遭遇节点 1 次)= [../../../../game/currency_war/data/advantage_layouts.md](../../../../../game/currency_war/data/advantage_layouts.md);难度/节点表 = [../../../../game/currency_war/data/competitors.md](../../../../../game/currency_war/data/competitors.md);遭遇奖励达标制 = [../../../../game/currency_war/research/combat.md](../../../../../game/currency_war/research/combat.md) §3。

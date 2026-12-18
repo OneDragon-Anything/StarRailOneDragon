@@ -1,6 +1,6 @@
 # 31 遭遇画面策略(encounter screen)
 
-> 画面 = 货币战争-遭遇节点(选难度档二选一 + 每局一次分支刷新;**能力面** = `docs/develop/sr_od/application/currency_war/screens/README.md` §5.2/§5.5)。本篇 = 该画面的**策略面**(宪法六「一画面一策略文件、一画面一策略文档」兑现;宪法五/六原文 = [00_framework.md](00_framework.md) §1 第 5/6 条)。
+> 画面 = 货币战争-遭遇节点(选难度档二选一 + 每个遭遇节点一次分支刷新;**能力面** = `docs/develop/sr_od/application/currency_war/screens/README.md` §5.2/§5.5)。本篇 = 该画面的**策略面**(宪法六「一画面一策略文件、一画面一策略文档」兑现;宪法五/六原文 = [00_framework.md](00_framework.md) §1 第 5/6 条)。
 > 决策本体 = `strategies/impl/mandate_v1/encounter_pick.py::decide`(纯值出口);动作包装 = `strategies/impl/flow.py::decide_encounter`(零参口,候选自状态容器(GameState) `encounter` payload);画面 op = `operations/cw_screen/cw_screen_encounter.py`(观察 + 决策动作两 node,能力细节 = `docs/develop/sr_od/application/currency_war/screens/encounter.md`)。pick 族接口规格 = [13_pick_family.md](13_pick_family.md) §1 `decide_encounter` 行、事件面目录 = [08_events.md](08_events.md) E3 行——彼处只留指针,判据细节不在彼处复制,判据权威定义即本篇、无需外跳(反向指针);数值单一源在代码(本篇只写常量名,立场值单一源 = `encounter_pick.py` 立场常量区)。
 > 术语(首现定义):**单一源** = 该信息的唯一权威出处;**帧** = 一次截取游戏画面并做一次决策的时点;**结算观测环** = 结算行滚动的定深状态容器(`gs.settlement_ring`,每普通战斗行记 killed/进度填充率等);**删失** = 某场结果的 killed 读数为 None(结果未观察到,不作胜负证据);**κ_S 战力状态** = 由窗口两场胜负归纳的当前作战能力三档(足量/边缘/不足);**可及集** = 当前战力状态下允许进入选档比较的候选档集合;**fill 分支** = 恰一胜时用败局侧进度填充率给战力状态降档的分支;**fail-closed** = 读数缺失时取不放行/不动作的保守分支;**【拍】立场值** = 用户策略立场的登记值(非推导产物、非观测估计,合法性来自裁定本身;章程 = [01_math_framework.md](01_math_framework.md) §6);**数字来源标注(四种)**:【注】游戏定义值 /【推】已证推导 /【拟】观测估计 /【拍】用户立场登记值。
 
@@ -24,11 +24,11 @@
 决策入口(纯值出口,与 supply/invest_env 同构):
 
 ```
-decide(options, gs)
+decide(options, gs, state)
     -> EncounterPickDecision(idx, reason) | EncounterRefreshSuggestion(reason)
 ```
 
-- **签名最小**:无阵容意向参(词缀轴 = 死输入——遭遇选项 UI 不显词缀、战后才显,难度轴按战力状态判);无刷新已用参(次数闸内嵌,读剩余语义)。
+- **签名最小**:无阵容意向参(词缀轴 = 死输入——遭遇选项 UI 不显词缀、战后才显,难度轴按战力状态判);`state` = 策略器一局状态(StrategyState),刷新阀经 `encounter_refreshed_nodes` 节点键集保证每个遭遇节点至多建议一次(机制同 `chimera_refreshed_nodes`;次数读剩余语义)。
 - **空候选帧**:`options` 空 → `EncounterPickDecision(idx=0, reason='no-options')`(纯函数定义完备;观察层守卫——读不到标题返空列表零点击——下不可达)。
 - **依赖面**:状态容器读口 `gs.settlement_ring`(结算观测环窗口)/`gs.encounter_log`(经验档层)/`gs.encounter_refresh_left`(刷新阀);奖励检测集 = `kernel/cw_obs_core.DIAMOND_EQUIP_NAMES`(kernel 手维护读数域真值,生成文件不可作宿主);装备注册表(`CurrencyWarService.equipment_roster`,源 `cw_equipment/equipments.json`)。依赖方向:策略层 → kernel/data 单向(kernel 零指向 strategies、策略层零 import obs,宪法五)。
 
@@ -66,8 +66,8 @@ decide(options, gs)
 
 ### 2.5 刷新阀
 
-- **建议刷 = 且仅 = 可及集空 ∧ `gs.encounter_refresh_left ≥ 1`**(闸内嵌 decide;None = 未观察 → 不建议刷,fail-closed;剩余缺/尽 → 直接落最低档)。原因编码三枚举:`window-insufficient`(窗口不足)/`kappa-不足`(能力不足)/`empty-reachable`(能力够但候选全被排除)——数据不足与能力不足分因,判读可分。
-- 刷新只是建议——是否真刷由画面 op 按现读剩余与刷新按钮定位裁决(失败安全,`docs/develop/sr_od/application/currency_war/screens/encounter.md` §4);刷新机会成本 v1 不建模(同分布假设下「留着以后刷」无期望优势;遭遇刷新每局 1 次)。
+- **建议刷 = 且仅 = 可及集空 ∧ `gs.encounter_refresh_left ≥ 1` ∧ 本节点未建议过**(闸内嵌 decide;None = 未观察 → 不建议刷,fail-closed;剩余缺/尽或节点键已在 → 直接落最低档;节点键 = `gs.node_pos` 的 (位面, 节点),发建议帧加键入 `StrategyState.encounter_refreshed_nodes`,节点推进落账后键换新可再建议)。原因编码三枚举:`window-insufficient`(窗口不足)/`kappa-不足`(能力不足)/`empty-reachable`(能力够但候选全被排除)——数据不足与能力不足分因,判读可分。
+- 刷新只是建议——是否真刷由画面 op 按现读剩余与刷新按钮定位裁决(失败安全,`docs/develop/sr_od/application/currency_war/screens/encounter.md` §4);刷新机会成本 v1 不建模(同分布假设下「留着以后刷」无期望优势;遭遇刷新每个遭遇节点 1 次)。
 
 ### 2.6 保守兜底与原因编码
 
@@ -78,7 +78,7 @@ decide(options, gs)
 
 ## 3. sim 盲区申报(结构性口径)
 
-sim 局结算环无写端(sim 侧结算链不调 `record_settlement_row`)→ κ_S 窗口恒空 → sim 遭遇决策恒「窗口不足 → 闸拒刷 → 最低档」,与迁移前 sim 行为逐位一致——**本批行为差异 sim 不可见,不可作 A/B 判据**。可见前置 = sim 结算链接入 `record_settlement_row`(单点,交接 sim 基建批)。接环后可见形态 = 占位奖励文本全落末档(平手裁决维度恒并列),行为差异只在主序与刷新阀。验收 = 单帧测试(`sr-od-test/test/sr_od/application/currency_war/test_encounter_pick.py`)+ 实机判读验收点(事前写定)。
+sim 局结算环无写端(sim 侧结算链不调 `record_settlement_row`)→ κ_S 窗口恒空 → sim 遭遇决策恒「窗口不足 → 闸拒刷 → 最低档」,与迁移前 sim 行为逐位一致——**本批行为差异 sim 不可见,不可作 A/B 判据**。可见前置 = sim 结算链接入 `record_settlement_row`(单点,交接 sim 基建批)。接环后可见形态 = 占位奖励文本全落末档(平手裁决维度恒并列),行为差异只在主序与刷新阀。验收 = 单帧测试(`sr-od-test/test/sr_od/application/currency_war/strategies/impl/mandate_v1/test_encounter_pick.py`)+ 实机判读验收点(事前写定)。
 
 ## 4. 数学登记待办
 
