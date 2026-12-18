@@ -395,12 +395,23 @@ class Field(Generic[_T]):
     """一个字段:值 + 来源 + 可选源注记,只存正式值。
     - observation = 亲眼看到的;logic = 动作推算的预期效果(策略器立即可读,保持不翻 observation 直到下次观察覆盖);
     - logic_rand = 随机效果动作的采样快照(观察覆盖差异预期内,策略消费前必须重观察);
-    - carried = 失读沿用上次好值,evidence 必带 ``carried:<来源帧>``;prior = 历史遥测先验(开局 hp),仅限显式登记条目;frozen = 写入只能经 GameState API 换新帧,禁原地改旧帧后跨耗时段写回。
+    - carried = 失读沿用上次好值,evidence 必带 ``carried:<来源帧>:from=<被沿用值的来源>``;prior = 历史遥测先验(开局 hp),仅限显式登记条目;frozen = 写入只能经 GameState API 换新帧,禁原地改旧帧后跨耗时段写回。
     """
 
     value: Any | None = None
     source: FieldSource = 'observation'
     evidence: str | None = None
+
+
+def carried_value_origin(field: Field) -> str:
+    """字段现值的真实来源:非 carried = 来源本身;carried = 证据串 ``from=`` 位
+    (沿用链穿透——被沿用的一帧自己也是沿用,取它带的来源);解析不出 =
+    'carried'(保守:按非观察来源处置)。"""
+    if field.source != 'carried':
+        return field.source
+    ev = field.evidence or ''
+    idx = ev.rfind(':from=')
+    return ev[idx + len(':from='):] if idx >= 0 else 'carried'
 
 
 # ============================================================ 单位与槽位
@@ -2535,6 +2546,10 @@ class GameState:
         default_factory=lambda: dict(DEFAULT_GS_SCHEMA))
     # 帧观察完整度标注(full/view/none)——消费即清,不当停更哨兵。
     frame_obs: FrameObsLevel = 'none'
+    # 节点开头收入窗口:节点推进落账后置位,首个带金币读数的帧经
+    # take_boundary_income_due 取走(读一次即清);期间收到回执字段以外的
+    # 逻辑动作族字段写入即作废。
+    gold_boundary_due: bool = False
     # 心跳载体:写点序号,只增不减(停更检测哨兵)。
     write_seq: int = 0
     # [索引定义] 本 run 已见最大生效节点序位((位面,轮) 元组键):派生规则
@@ -2595,9 +2610,13 @@ class GameState:
               note: str = '') -> None:
         """帧替换写点 + 版本 id 分配 + 状态流水行装配(分配与状态变更同临界区,先变更后落行,同一函数内)。
         sig = 显式渠道签名必填;note = 可选行注记(结算事实等语义)。
+        金币边界收入窗口在此作废:逻辑动作族字段写入落到回执以外的字段 = 推进落账后已有别的上报。
         """
         old = getattr(self, name)
         same_value = old.value == new_field.value
+        if self.gold_boundary_due and name != 'receipts' \
+                and sig.family == 'logic_action':
+            self.gold_boundary_due = False
         setattr(self, name, new_field)
         self.write_seq += 1
         if _STATE_JOURNAL_SINK is None:
@@ -2868,14 +2887,14 @@ class GameState:
 
     def carry(self, target: Field, *, frame: str,
               sig: ChannelSig) -> None:
-        """失读处置①:沿用上次好值,evidence = carried:<来源帧>;字段从未读过 → 保持 None 不写(不换帧不产行不占版本)。
+        """失读处置①:沿用上次好值,evidence = carried:<来源帧>:from=<被沿用值的来源>(被沿用的一帧自己也是沿用就沿用它带的来源);字段从未读过 → 保持 None 不写(不换帧不产行不占版本)。
         现值来源为 logic_rand(逻辑随机态)→ 同样不沿用——随机态值不是「上次好值」,禁被失读分支换帧洗成可信 carried(假值防线)。sig 必填。"""
         if target.value is None or target.source == 'logic_rand':
             return
         _validate_sig(sig, ('obs',))
         name = self._field_name(target)
         self._swap(name, Field(value=target.value, source='carried',
-                               evidence=f'carried:{frame}'),
+                               evidence=f'carried:{frame}:from={carried_value_origin(target)}'),
                    sig=sig)
 
     def write_prior(self, target: Field, value: Any, *,
@@ -3068,6 +3087,12 @@ class GameState:
         """消费帧观察完整度(消费即清 → 'none');不影响心跳计数。"""
         cur = self.frame_obs
         self.frame_obs = 'none'
+        return cur
+
+    def take_boundary_income_due(self) -> bool:
+        """取走节点开头收入窗口(读一次即清 → False)。"""
+        cur = self.gold_boundary_due
+        self.gold_boundary_due = False
         return cur
 
 
@@ -3389,6 +3414,8 @@ def report_node_advance(gs: GameState, *, trigger: str,
     """终结动作上报推进(动作路径唯一入口)。观察态门双条件:node_pos value 在场 ∧ source == observation 才放行
     (value 守卫不可省:新状态容器 = (None, 'observation'),只查 source 会在开局/恢复局误放行)。
     终局 candidate = None 零写入返回 applied=True, reason='match_end';门挡/零推进 = applied=False 且声明 None。
+    推进落账出口在最后一步开金币边界收入窗口(gold_boundary_due;门挡/去重/局终三出口不开窗;
+    之后首个带金币读数的帧经 take_boundary_income_due 取走,或被逻辑动作族写入作废)。
     """
     if trigger not in NODE_ADVANCE_TRIGGERS:
         raise ValueError(f'推进 trigger 集外: {trigger!r}'
@@ -3449,6 +3476,7 @@ def report_node_advance(gs: GameState, *, trigger: str,
             check_env_item_open_perfect,
         )
         check_env_item_open_perfect(gs, sig)
+    gs.gold_boundary_due = True
     return LogicOutcome(
         applied=True, reason=f'node_pos→{candidate[0]}-{candidate[1]}',
         world_decl=WorldDecl(next_screen=_node_advance_next_screen(gs),
