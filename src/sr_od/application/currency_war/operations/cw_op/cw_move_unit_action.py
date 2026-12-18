@@ -19,7 +19,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
     game_state_from_ctx,
+    max_units_of,
     observed_back_slot_count,
+    team_size_used_of,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import SCREEN_NAME
 from sr_od.application.currency_war.kernel.cw_vocab import CwActionMoveUnitParam
@@ -96,6 +98,40 @@ def _check_position_violation(
     return None
 
 
+def _cap_read_of(gs: GameState) -> bool:
+    """可上阵上限读数就绪与否:deploy_cap 或 level 有观察读数才算;
+    开局种子(来源 logic_rand 的猜测值)不算读数,与 observed_back_slot_count 同口径。"""
+    cap = gs.deploy_cap
+    if cap.source == 'observation' and cap.value is not None:
+        return True
+    level = gs.level
+    return level.source == 'observation' and level.value is not None
+
+
+def _check_deploy_full_violation(
+    gs: GameState,
+    action: CwActionMoveUnitParam,
+) -> str | None:
+    """校验「上阵已满时把备战席角色拖到场上空格」的放不进去拖动(游戏只允许和场上
+    角色对调),违例时返回违例说明,否则 None;上限或上阵人数没读到观察值时不判,
+    留给运行那一步。"""
+    if action.src_domain != 'bench' \
+            or action.dst_domain not in ('front', 'back'):
+        return None
+    if gs.deployed.value is None or not _cap_read_of(gs):
+        return None
+    used = team_size_used_of(gs)
+    cap = max_units_of(gs)
+    if used < cap:
+        return None
+    if _unit_name_at(gs, action.dst_domain, int(action.dst_slot)) is not None:
+        return None
+    row_cn = {'front': '前台', 'back': '后台'}
+    return (f'上阵已满({used}/{cap})：备战席{action.src_slot}格拖到'
+            f'{row_cn[action.dst_domain]}{action.dst_slot}格空位放不进去；'
+            '要换人拖到场上角色身上对调；确认是读数错了可传 force=True')
+
+
 def _reject_caller_fixable(ctx: SrContext, action: CwActionMoveUnitParam) -> None:
     """调用方可纠正的拒绝,构造 op 时抛 ValueError;参照物没就绪时不报,留给 run。"""
     for domain in (action.src_domain, action.dst_domain):
@@ -128,10 +164,11 @@ def _reject_caller_fixable(ctx: SrContext, action: CwActionMoveUnitParam) -> Non
                 f'CwActionMoveUnitParam {domain} slot={slot} 越界(1-{len(pts)}{suffix})')
     gs = game_state_from_ctx(ctx)
     if not action.force and gs is not None:
-        # 站位闸门管的是参数合法性,不是许可(许可归策略侧);越限拖动要显式传 force=True。
-        violation = _check_position_violation(gs, action)
-        if violation is not None:
-            raise ValueError(f'CwActionMoveUnitParam {violation}')
+        # 两道闸门管的是参数合法性,不是许可(许可归策略侧);越限拖动要显式传 force=True。
+        for violation in (_check_position_violation(gs, action),
+                          _check_deploy_full_violation(gs, action)):
+            if violation is not None:
+                raise ValueError(f'CwActionMoveUnitParam {violation}')
     force_unknown = bool(getattr(action, 'force_unknown', False))
     for domain, slot in ((action.src_domain, int(action.src_slot)),
                          (action.dst_domain, int(action.dst_slot))):
@@ -153,8 +190,12 @@ class CwActionMoveUnitOp(CwOperation):
         ``src_slot`` / ``dst_slot`` = 该域的物理槽位,前排 1 到 4、后排 1 到后排格数、备战栏
         1 到 9,越界时报错、零拖拽。``back_slot_count``(可省)= 后排格数 6 到 9,起点或终点在
         后排时才用,不传时取对局状态里后排格数的读数,没有读数时带原因失败。``force``
-        (可省,缺省 False):角色有只能站前排或只能站后排的站位限制,拖到另一排时报错、
-        零拖拽;要强行跨排拖动必须传 True。``expect``(可省)= 提案时源槽的角色名,bot 路径的
+        (可省,缺省 False):两道构造期校验都要它放行——①角色有只能站前排或只能站后排的
+        站位限制,拖到另一排时报错、零拖拽;②对局状态里上阵人数已达上限时,把备战席的角色
+        拖到场上空着的格子,游戏放不进去,构造 op 就报错、零拖拽(上限或上阵人数没有观察
+        读数时不拦,留给运行那一步);上阵没满、或终点本来就有角色(对调)不受影响。
+        要强行跨排拖动、或确认「已满」是对局状态读数错了(画面上其实没满),传 True。
+        ``expect``(可省)= 提案时源槽的角色名,bot 路径的
         过期提案防线(直接调用不用传);``reason`` 只进记录。起点或终点是未知格(对局状态里
         ``kind='unknown'``,或 ``unit`` 的 ``char_id`` 是空字符串;从场上拖到场上、终点是未知格
         的也算)时,构造 op 就被拒绝,报错里写着「是未知格」;换一个格子,或等下一帧认出来再调。
