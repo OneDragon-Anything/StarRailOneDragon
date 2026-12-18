@@ -46,7 +46,7 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 模拟宇宙靠什么识别、为什么选这些类、怎么训 | `references/sim_uni.md` |
 | 跑脚本：截图入库、同步标注、切子集、训练、验证 | `references/structure.md` 第 8 节 |
 | 训练一个模型（全量模型或玩法的模型）：从检查数据到验结果 | `references/training.md` |
-| 某个模型和别的模型不一样的地方（认哪些类、留不留出、怎么算训好、要不要发布） | 它自己那一篇的「怎么训」一节：`references/full_model.md`、`references/world_patrol.md`、`references/sim_uni.md` |
+| 某个模型和别的模型不一样的地方（认哪些类、留不留出、怎么算训好、要不要发布） | 它自己那一篇的「怎么训」一节：`references/full_model.md`、`references/world_patrol.md`、`references/sim_uni.md`。差分宇宙还没有分篇，见 `references/training.md` 开头 |
 | 训练完看报告：慢在哪一头，下次可以调什么 | `references/training.md` 第 3 节 |
 | 做一批标注：收截图、粗标、核对补标、复核、留出；框怎么画 | `references/labeling.md` |
 | 自己在标注工具 X-AnyLabeling 里画框、改框 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节 |

@@ -1,6 +1,6 @@
 # 训练一个模型的做法
 
-全量模型、各个玩法的模型，都按这篇训。命令都在 `OneDragon-YOLO/` 目录下跑，写法是 `uv run python -m one_dragon_yolo.sr.object_detect.<脚本名> <模型名>`。有哪些模型，看 `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/specs.py`。
+全量模型、各个玩法的模型，都按这篇训。命令都在 `OneDragon-YOLO/` 目录下跑，写法是 `uv run python -m one_dragon_yolo.sr.object_detect.<脚本名>`。切子集、训练、粗标这几个命令要带模型名，其余参数看脚本开头的说明和 `structure.md` 第 8 节。有哪些模型，看 `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/specs.py`。
 
 这篇只写每个模型都一样的做法。每个模型和别的模型不一样的地方（认哪些类、留不留出截图、怎么算训好、要不要发布），写在它自己那一篇的「怎么训」一节：
 

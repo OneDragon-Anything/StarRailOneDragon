@@ -44,5 +44,8 @@
   - 找事件：事件认得出。
   - 开打：「被锁定」「可攻击」认得出。
   - 认错成别的类的、认不出的，都记下来。自动化项目只取分数在 0.6 以上的框，不到 0.6 的框等于没认出。
-- **速度也要看。** 自动化项目边跑边用它。`eval.py` 会打印每张截图的耗时，和线上在用的模型比一下，慢得多就要查原因。
-- **训好要发布、接入。** 做法见 `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.9 节。接入时在自动化项目的 `StarRailOneDragon/src/sr_od/config/model_config.py` 里，把模拟宇宙这一项换成新模型的名字。
+- **速度也要看。** 自动化项目边跑边用它。`eval.py` 会打印每张截图的耗时，和自动化项目当前在用的模型比一下，慢得多就要查原因。
+- **训好要发布、接入。** 先按 `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.9 节发布模型。自动化项目那边改三处，把模拟宇宙换成新模型：
+  - `StarRailOneDragon/config/repository.yml`：`resource_download.models.sim_uni` 的 `default` 改成新模型名。
+  - `StarRailOneDragon/src/sr_od/config/model_config.py`：`_DEFAULT_SIM_UNI` 改成新模型名，`_BACKUP_SIM_UNI` 改成上一个模型名。属性只认这两个常量，别的名字读出来会被改回默认。
+  - `StarRailOneDragon/.github/workflows/test-check.yml`：CI 测试预下载模型那一步写死了模型名和目录，也改成新模型名。
