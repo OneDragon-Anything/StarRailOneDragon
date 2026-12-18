@@ -20,11 +20,17 @@ from sr_od.application.div_uni.operations.run.div_uni_return_to_spawn import (
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     EXPLORE_SCREEN,
     find_pink_door,
+    is_in_explore,
     read_area_text,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.context.sr_pc_controller import SrPcController
 from sr_od.operations.sr_operation import SrOperation
+
+#: 通关结算页(第 13 站按完最后一扇门出来的画面)与它的标志区
+#: (右上的「分析报告」页签)
+SETTLE_SCREEN: str = '差分宇宙-结算'
+AREA_SETTLE_REPORT: str = '文本-分析报告'
 
 
 class DivUniRunCombatRegion(SrOperation):
@@ -34,7 +40,9 @@ class DivUniRunCombatRegion(SrOperation):
     DivUniEnterFight 打完并收尾、从原地接着走——出生点先认一次,自己
     往前走的每一步回看一次,看到门板交给 DivUniApproachDoor 走的每一步
     也带着同样的检查(构造传回调)。走到随意门前按交互键,直到「楼层
-    类型」消失(进入下一站的加载动画)。
+    类型」消失;消失后先认通关结算页——认出「分析报告」页签就以
+    「已通关,停在结算页」成功收场(结算页上的按钮一律不点,回入口页归
+    DivUniEndAndSettle 或人),认不出照旧报「已进入下一站」。
     攻击框只在敌人离人物约 1.5~2 米、敌人全身在画面里时出现;贴到 1 米
     以内、离 8 米以上都不出,这时本 op 当这片没有敌人、照常往前走——
     所以要从出生点发起,发起时人别贴着敌人(出生朝向正对本站的门,敌人
@@ -46,9 +54,9 @@ class DivUniRunCombatRegion(SrOperation):
     约 40 秒);走到门前没走到也回出生点重试一次。
     门前提示是别的字(实机见过「调查」「事件」)不当失败,继续往前走。
     进门以后的弹窗链(面具升级、愿力满盈、站点卡)不在本 op,由下一个
-    op 接手。
-    起点:差分宇宙-探索(人在一个战斗类区域的出生点);终点:按了随意门、
-    「楼层类型」消失。
+    op 接手;通关的结算页也停着不点。
+    起点:差分宇宙-探索(人在一个战斗类区域的出生点);终点:通关结算页
+    (「分析报告」页签认出)或「楼层类型」消失(进入下一站)。
     副作用:不可逆——战斗打了,战后的祝福、方程、奇物按位置选了,门按了;
     没走到门前时回过一次出生点(暂离再继续,不清对局进度)。
     失败状态:
@@ -90,8 +98,10 @@ class DivUniRunCombatRegion(SrOperation):
     STATUS_AT_DOOR: ClassVar[str] = '已站在随意门正前方'
     #: 已按一次交互键,自环再验一次「楼层类型」是否消失
     STATUS_REPRESS: ClassVar[str] = '已按交互键,再验一次'
-    #: 成功收场状态:按了随意门、「楼层类型」已消失
+    #: 成功收场状态:按了随意门、「楼层类型」消失,认不出结算页(已进入下一站)
     STATUS_ENTERED_NEXT: ClassVar[str] = '已进入下一站'
+    #: 成功收场状态:按了最后一扇门,认出通关结算页(停在结算页,不点任何按钮)
+    STATUS_SETTLED: ClassVar[str] = '已通关,停在结算页'
 
     #: 起点节点连对局探索都认不出时的重试轮数
     #: (这张画面的标志线上有过连续几帧漏认的记录)
@@ -106,6 +116,11 @@ class DivUniRunCombatRegion(SrOperation):
     ENTER_SETTLE_WAIT: ClassVar[float] = 1.0
     #: 交互键重按封顶(次):按满还没反应判失败
     MAX_ENTER_PRESSES: ClassVar[int] = 3
+    #: 「楼层类型」消失后认结算页的连等封顶(轮):结算页要等开场
+    #: 「探索成功」动画放完(实机约 4 秒)才出「分析报告」页签
+    SETTLE_WAIT_MAX_ROUNDS: ClassVar[int] = 6
+    #: 认结算页每一轮的间隔(秒)
+    SETTLE_POLL_WAIT: ClassVar[float] = 1.0
 
     def __init__(self, ctx: SrContext, technique_first: bool = True,
                  bless_slot: int = 1, curio_slot: int = 1, equation_slot: int = 1):
@@ -131,6 +146,8 @@ class DivUniRunCombatRegion(SrOperation):
         # 函数);「往前走」的步数只在战后处理节点里清零(战斗挪了人物位置)
         self._walk_steps: int = 0  # 已往前走的步数
         self._press_count: int = 0  # 进门节点已按交互键的次数
+        self._floor_gone: bool = False  # 「楼层类型」消失过吗(消失后又回来 = 已到下一站)
+        self._settle_waits: int = 0  # 「楼层类型」消失后认结算页的连等轮数
         self._model_loaded: bool = False  # 识别模型是否已在本 op 里加载过
         self._returned_to_spawn: bool = False  # 是否已经回过一次出生点(每站只重试一次)
 
@@ -154,7 +171,7 @@ class DivUniRunCombatRegion(SrOperation):
     @operation_node(name='画面识别')
     def check_screen(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        if self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
+        if is_in_explore(self.ctx, screen):
             return self.round_success(status=DivUniRunCombatRegion.STATUS_ON_EXPLORE)
         # 奖励页面、战斗中、过场:交给战斗 op 等打完、处理页面;
         # 本 op 不设「认不出画面就失败」
@@ -286,7 +303,9 @@ class DivUniRunCombatRegion(SrOperation):
     def enter_doorway(self) -> OperationRoundResult:
         screen = self.last_screenshot
         if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
-            # 「楼层类型」消失 = 进入下一站的加载动画已开始,这一站完结
+            return self._handle_floor_gone(screen)
+        if self._floor_gone:
+            # 「楼层类型」消失过又回来 = 已经站在下一站的探索画面,这一站完结
             return self.round_success(status=DivUniRunCombatRegion.STATUS_ENTERED_NEXT)
         self._press_count += 1
         if self._press_count > DivUniRunCombatRegion.MAX_ENTER_PRESSES:
@@ -297,3 +316,19 @@ class DivUniRunCombatRegion(SrOperation):
         self.ctx.controller.interact(interact_type=SrPcController.MOVE_INTERACT_TYPE)
         return self.round_success(status=DivUniRunCombatRegion.STATUS_REPRESS,
                                   wait=DivUniRunCombatRegion.ENTER_SETTLE_WAIT)
+
+    def _handle_floor_gone(self, screen: MatLike) -> OperationRoundResult:
+        """「楼层类型」消失(过门动画开始):先认通关结算页——最后一扇门
+        出来的是结算页,「分析报告」页签要等开场动画放完才出现,连看几轮;
+        等满没出、或「楼层类型」回来(已到下一站),都照旧报「已进入下一站」。
+        结算页上的按钮一律不点,回入口页归 DivUniEndAndSettle 或人。"""
+        self._floor_gone = True
+        if self.round_by_find_area(screen, SETTLE_SCREEN, AREA_SETTLE_REPORT).is_success:
+            log.info('%s 认出通关结算页,停在结算页', self.display_name)
+            return self.round_success(status=DivUniRunCombatRegion.STATUS_SETTLED)
+        self._settle_waits += 1
+        if self._settle_waits > DivUniRunCombatRegion.SETTLE_WAIT_MAX_ROUNDS:
+            return self.round_success(status=DivUniRunCombatRegion.STATUS_ENTERED_NEXT)
+        return self.round_wait(
+            status='「楼层类型」已消失,认一下是不是通关结算页,再等一轮',
+            wait=DivUniRunCombatRegion.SETTLE_POLL_WAIT)

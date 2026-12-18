@@ -19,6 +19,7 @@ from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     EXPLORE_SCREEN,
+    is_in_explore,
     read_area_text,
 )
 from sr_od.context.sr_context import SrContext
@@ -254,7 +255,7 @@ class DivUniRunAdventureRegion(SrOperation):
         if hint_found and text == '':
             # 键帽在但文字没读到(识别偶发):用节点重试预算再看几轮
             return self.round_retry(status='交互键帽在但提示文字未读到,再看一轮', wait=0.5)
-        if self.round_by_find_area(screen, EXPLORE_SCREEN, AREA_FLOOR_TYPE).is_success:
+        if is_in_explore(self.ctx, screen):
             self._mark_recognized()
             if not self._challenge_done:
                 return self.round_success(status=DivUniRunAdventureRegion.STATUS_GO_FIND_START_LINE)

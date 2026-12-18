@@ -14,6 +14,7 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     DoorTarget,
     find_pink_door,
     is_door_bottom_shrinking,
+    is_in_explore,
     read_area_text,
 )
 from sr_od.context.sr_context import SrContext
@@ -49,8 +50,12 @@ class DivUniApproachDoor(SrOperation):
       可能这张图的光照下颜色不对,或门被挡住;
     - 「贴着门板走满 15 步也不出「随意门」提示,可能在门的背面」:一路
       对准门板走到贴住仍无提示,多半在门的背面;
-    - 「站到了别的交互点上(「X」),让不开」:后退横移 3 次仍踩在别的
-      交互点上(门边常挨着「调查」这类交互点)。
+    - 「站到了别的交互点上(「X」),让不开」:后退横移让开 3 次仍踩在别的
+      交互点上(门边常挨着「调查」这类交互点)。让开 = 后退 0.6 秒 + 横移,
+      让开以后不再前进,由主循环重新对准门板再走;横移时长随次数加大
+      (0.7、1.4、1.4 秒),前两次同一个方向、第三次才换方向防一侧是墙——
+      左右交替会互相抵消,人还在原来的直线上,下次对准门走又踩进同一个
+      交互点。
     消耗:零——只是走过去,不进门,人物位置变了。耗时约 1 分钟
     (封顶 80 轮、每轮约 1 秒)。
     找门靠门板的粉色加形状(颜色函数 + 只认竖长的块):别的地图、别的
@@ -62,8 +67,8 @@ class DivUniApproachDoor(SrOperation):
     #: 成功收场状态:已站在随意门正前方(出现 F 随意门提示)
     STATUS_AT_DOOR: ClassVar[str] = '已站在随意门正前方'
 
-    #: 「离开探索」连续这么多轮认不出楼层类型才判画面被盖(对局外的窗口
-    #: 盖上来时左上角的「位面」认不出,循环要停)
+    #: 「离开探索」连续这么多轮认不出对局探索(楼层文字与左面板两行都
+    #: 认不出)才判画面被盖(对局外的窗口盖上来时它们都认不出,循环要停)
     LEFT_EXPLORE_ROUNDS: ClassVar[int] = 2
     #: 走到门前的总轮数封顶(每轮约 1 秒;直走 10 步 + 扫描一圈 11 轮 +
     #: 对准门连走 15 步都远走不满它,留足余量)
@@ -86,11 +91,13 @@ class DivUniApproachDoor(SrOperation):
     OPPOSITE_TURN_LIMIT: ClassVar[int] = 3
 
     #: 每轮动作的数值(往前走一步 0.5 秒;转完镜头等 0.5 秒;
-    #: 让开别的交互点 = 后退 0.6 秒 + 横移 0.3 秒)
+    #: 让开别的交互点 = 后退 0.6 秒 + 横移,时长按下取)
     FORWARD_STEP_SECONDS: ClassVar[float] = 0.5
     TURN_SETTLE_WAIT: ClassVar[float] = 0.5
     SIDESTEP_BACK_SECONDS: ClassVar[float] = 0.6
-    SIDESTEP_SIDE_SECONDS: ClassVar[float] = 0.3
+    #: 让开的横移时长(秒),按让开的次数取下标 0/1/2:第 1 次 0.7、
+    #: 第 2 次 1.4(方向同第 1 次)、第 3 次 1.4(换方向,防一侧是墙)
+    SIDESTEP_SIDE_SECONDS: ClassVar[tuple[float, float, float]] = (0.7, 1.4, 1.4)
 
     def __init__(self, ctx: SrContext,
                  stop_check: Callable[[MatLike], str | None] | None = None):
@@ -102,7 +109,7 @@ class DivUniApproachDoor(SrOperation):
         self._scan_steps: int = 0  # 扫描转镜的累计步数
         self._blind_steps: int = 0  # 看不到门板时按当前朝向直走的累计步数
         self._forward_steps: int = 0  # 对准门后连续往前走的步数
-        self._sidestep_steps: int = 0  # 已后退横移让开的次数(左右交替)
+        self._sidestep_steps: int = 0  # 已后退横移让开的次数(前两次同方向,第三次换方向)
         self._facing: float = 0.0  # 当前累计朝向(度,相对起点,右正左负)
         self._last_turn: float | None = None  # 上一次修正转向的角度(带符号)
         self._opposite_turns: int = 0  # 连续与上次方向相反的修正转向次数
@@ -128,9 +135,9 @@ class DivUniApproachDoor(SrOperation):
         if self._walk_rounds > DivUniApproachDoor.MAX_WALK_ROUNDS:
             return self._fail_with_screenshot(
                 f'走到门前超时,共 {DivUniApproachDoor.MAX_WALK_ROUNDS} 轮')
-        # 每轮先确认还在对局探索:对局外的窗口盖上来时左上角的「位面」认不出,
-        # 循环停下来失败,不会对着别的窗口一直转镜头
-        if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
+        # 每轮先确认还在对局探索:对局外的窗口盖上来时楼层文字与左面板两行
+        # 都认不出,循环停下来失败,不会对着别的窗口一直转镜头
+        if not is_in_explore(self.ctx, screen):
             self._miss_rounds += 1
             if self._miss_rounds >= DivUniApproachDoor.LEFT_EXPLORE_ROUNDS:
                 return self._fail_with_screenshot('不在对局探索画面,可能弹出了别的窗口')
@@ -166,14 +173,14 @@ class DivUniApproachDoor(SrOperation):
         if self._sidestep_steps > DivUniApproachDoor.MAX_SIDESTEPS:
             return self._fail_with_screenshot(
                 f'站到了别的交互点上(「{text}」),让不开')
-        direction = 'a' if self._sidestep_steps % 2 == 1 else 'd'
-        # 3D 场景后退、横移、走路没有屏上控件,只能按方向键(模拟宇宙楼层移动同一做法);
-        # 先退开当前交互点再斜着向前,原地小步横移让不开(实机核过)
+        direction = 'a' if self._sidestep_steps <= 2 else 'd'
+        side_seconds = DivUniApproachDoor.SIDESTEP_SIDE_SECONDS[self._sidestep_steps - 1]
+        # 3D 场景后退、横移没有屏上控件,只能按方向键(模拟宇宙楼层移动同一做法);
+        # 先退开当前交互点再横移,不再前进,由主循环重新对准门板再走
         self.ctx.controller.move('s', DivUniApproachDoor.SIDESTEP_BACK_SECONDS)
-        self.ctx.controller.move(direction, DivUniApproachDoor.SIDESTEP_SIDE_SECONDS)
-        self.ctx.controller.move('w', DivUniApproachDoor.FORWARD_STEP_SECONDS)
-        log.info('%s 交互提示是「%s」,后退横移让开第 %d 次(后退+横移%s+前进)',
-                 self.display_name, text, self._sidestep_steps, direction)
+        self.ctx.controller.move(direction, side_seconds)
+        log.info('%s 交互提示是「%s」,后退横移让开第 %d 次(后退+横移%s %.1f 秒)',
+                 self.display_name, text, self._sidestep_steps, direction, side_seconds)
         return self.round_wait(
             status=f'站到了别的交互点(「{text}」),后退横移让开第 {self._sidestep_steps} 次',
             wait=0.5)

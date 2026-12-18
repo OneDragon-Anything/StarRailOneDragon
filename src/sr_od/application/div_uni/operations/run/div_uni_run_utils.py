@@ -18,6 +18,11 @@ from one_dragon.utils.i18_utils import gt
 from sr_od.context.sr_context import SrContext
 
 EXPLORE_SCREEN: str = '差分宇宙-探索'
+#: 「还在对局探索」的判定区域:左上角楼层文字,和左面板的面具等级、
+#: 方程名两行(都是画面档区域,前一个文字区、后两个纯定位区)
+AREA_FLOOR_TYPE: str = '楼层类型'
+AREA_MASK_LEVEL: str = '文本-面具等级'
+AREA_EQUATION_NAME: str = '文本-方程名'
 #: 找门板时只在画面中央的这片范围里找,避开四角界面(画面档纯定位区)
 AREA_SEARCH_REGION: str = '区域-场景可寻'
 NEXT_STATION_SCREEN: str = '差分宇宙-选择下一站'
@@ -551,3 +556,19 @@ def is_event_dialog_page(ctx: SrContext, screen: MatLike) -> bool:
                       area_name=AREA_DIALOG_CHOICE_BTN) == FindAreaResultEnum.TRUE
             or find_area(ctx=ctx, screen=screen, screen_name=DIALOG_SCREEN,
                          area_name=AREA_DIALOG_ARROW_MARK) == FindAreaResultEnum.TRUE)
+
+
+def is_in_explore(ctx: SrContext, screen: MatLike) -> bool:
+    """认「还在对局探索」:左上角楼层文字命中,或左面板的面具等级、方程名
+    两行都读得出字。场景的立体地名牌在有些镜头角度正好压住左上角楼层
+    文字(识别读成别的字),左面板两行不被压住,循环里靠它兜住误判。
+
+    :param ctx: 上下文(读画面档区域)
+    :param screen: 当前截图,RGB 口径
+    :return: 还在对局探索返回 True
+    """
+    if find_area(ctx=ctx, screen=screen, screen_name=EXPLORE_SCREEN,
+                 area_name=AREA_FLOOR_TYPE) == FindAreaResultEnum.TRUE:
+        return True
+    return (read_area_text(ctx, screen, EXPLORE_SCREEN, AREA_MASK_LEVEL) != ''
+            and read_area_text(ctx, screen, EXPLORE_SCREEN, AREA_EQUATION_NAME) != '')
