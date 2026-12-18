@@ -46,13 +46,14 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 模拟宇宙靠什么识别、为什么选这些类 | `references/sim_uni.md` |
 | 跑脚本：截图入库、同步标注、切子集、训练、验证 | `references/structure.md` 第 8 节 |
 | 训练一个模型（全量模型或玩法的模型）：从检查数据到验结果 | `references/training.md` |
+| 训练完看报告：慢在哪一头，下次可以调什么 | `references/training.md` 第 3 节 |
 | 做一批标注：收截图、粗标、核对补标、复核、留出；框怎么画 | `references/labeling.md` |
 | 自己在标注工具 X-AnyLabeling 里画框、改框 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节 |
 | 发布模型，接入自动化项目 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.9 节 |
 
 ## 4. 必须知道的坑
 
-- **OpenCV 读不了带中文的路径。** 中文 Windows 上 `cv2.imread` 找不到文件，`cv2.imwrite` 会把文件名写成乱码。读写图片一律用 `OneDragon-YOLO/src/one_dragon_yolo/devtools/cv2_utils.py` 里的 `read_image` 和 `save_image`。
+- **OpenCV 读不了带中文的路径。** 中文 Windows 上 `cv2.imread` 找不到文件，`cv2.imwrite` 会把文件名写成乱码。读写图片一律用 `OneDragon-YOLO/src/one_dragon_yolo/common/cv2_utils.py` 里的 `read_image` 和 `save_image`。
 - **两套号，别混。** 全局号码是类在 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt` 里的行号减一，按类名里的编号排，所有类共用。模型自己的号码是切子集时重新排的，只在那一个模型里有效。模型报的号，要查它自带的 `labels.csv`（在 `OneDragon-YOLO/models/<子集名>/<训练名>/` 下）才知道是什么。
 - **`classes.txt` 只放在 `SR-ObjectDet-Dataset/X-AnyLabeling/` 文件夹下。** 不能放进 `SR-ObjectDet-Dataset/yolo/`，那里的工具默认那个文件夹里只有标注。
 - **`dataset.yaml` 里要写绝对路径。** 这个文件在 `OneDragon-YOLO/ultralytics/datasets/<子集名>/` 下。训练库找数据集用的是它自己记的全局设置，不一定是本项目的。切子集的脚本已经写成绝对路径，别手改成相对的。

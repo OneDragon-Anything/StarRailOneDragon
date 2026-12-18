@@ -13,7 +13,7 @@
 ## 2. 怎么配
 
 - 要认的类：`OneDragon-YOLO/labels/sr/full.yaml`，写的是 `groups: all`。登记表加了新类，这里不用改。
-- 训练参数：`OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/sr_object_det_models.py` 里 `full` 那一条。
+- 训练参数：`OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/specs.py` 里 `full` 那一条。
 - 训练用的子集：`OneDragon-YOLO/ultralytics/datasets/full-2208/`。
 - 训练好的权重：`OneDragon-YOLO/ultralytics/runs/full-2208/<训练名>/weights/best.pt`。导出的模型：`OneDragon-YOLO/models/full-2208/<训练名>/`。
 
@@ -28,7 +28,7 @@
 粗标有两种用法：
 
 - **人来做**：X-AnyLabeling 能加载导出的 `model.onnx`，对打开的图片自动标注，再由人核对。
-- **agent 来做**：跑 `sr_object_det_prelabel.py full <截图文件夹> <输出文件夹>`。它用全量模型识别，把框写成 json，一个都没认出的图不写。参数见脚本开头的说明。
+- **agent 来做**：跑 `prelabel.py full <截图文件夹> <输出文件夹>`。它用全量模型识别，把框写成 json，一个都没认出的图不写。参数见脚本开头的说明。
 
 粗标出来的框只是草稿。没框出来的要补，框错类的要改，核对完才算标好。整批怎么做，从粗标到核对、复核，见 `labeling.md`。
 

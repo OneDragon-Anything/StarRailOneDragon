@@ -18,7 +18,7 @@
 | `OneDragon-YOLO/labels/sr/<模型名>.yaml` | 这个模型要认哪些类、哪些截图重复出现。一个模型一份，写法见第 5 节 |
 | `OneDragon-YOLO/labels/sr/<模型名>_heldout.txt` | 这个模型留出的截图编号，可以没有 |
 | `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/` | 星铁识别的脚本 |
-| `OneDragon-YOLO/src/one_dragon_yolo/devtools/` | 几个项目共用的工具：读写数据集、读写图片、导出模型 |
+| `OneDragon-YOLO/src/one_dragon_yolo/common/` | 各项目共用的工具：读写数据集、读写图片、导出模型、带监控的目标检测训练 |
 | `OneDragon-YOLO/models/<子集名>/<训练名>/` | 导出的模型：`model.onnx` 和 `labels.csv` |
 | `OneDragon-YOLO/ultralytics/datasets/<子集名>/` | 切出来的子集，不进 git |
 | `OneDragon-YOLO/ultralytics/runs/<子集名>/<训练名>/` | 训练过程的数据，不进 git |
@@ -79,7 +79,7 @@ SR-ObjectDet-Dataset/
 
 ## 5. 模型配置的四项
 
-一个模型一份：`OneDragon-YOLO/labels/sr/<模型名>.yaml`。训练轮数这类参数不在里面，在 `sr_object_det_models.py`。
+一个模型一份：`OneDragon-YOLO/labels/sr/<模型名>.yaml`。训练轮数这类参数不在里面，在 `specs.py`。
 
 ```yaml
 # 按分组选：这些分组里的类全进。写 all 是全部的类
@@ -126,24 +126,29 @@ oversample:
 
 ## 8. 脚本
 
-都在 `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/` 下，在 `OneDragon-YOLO/` 目录下用 `uv run python <脚本>` 跑。参数看每个脚本开头的说明。
+都在 `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/` 下。在 `OneDragon-YOLO/` 目录下跑，写法是 `uv run python -m one_dragon_yolo.sr.object_detect.<脚本名>`。参数看每个脚本开头的说明。
+
+训练分两层。训练本身（开监控、训练、训完出报告）是各项目共用的，在 `OneDragon-YOLO/src/one_dragon_yolo/common/train_det_utils.py`。星铁继承它，加上自己管数据的那一段（切子集）和导出，就是下面的 `trainer.py`。
 
 | 脚本 | 做什么 | 什么时候跑 |
 |---|---|---|
-| `sr_object_det_01_import.py` | 把截图收进 `SR-ObjectDet-Dataset/raw/<类名>/`。清单是一张文本文件，一行一张：截图路径、制表符、类名。类名不在登记表里就拒绝 | 有新截图 |
-| `sr_object_det_02_sync_labels.py` | 按登记表重写 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt`，再把 json 转成 `SR-ObjectDet-Dataset/yolo/` 里的 txt。最后报出放在类的文件夹里、标注里却没有这个类的图，和散落在图片文件夹里的标注文件 | 登记表改过、标注改过之后 |
-| `sr_object_det_03_build.py` | 切子集。读 `OneDragon-YOLO/labels/sr/<模型名>.yaml`，挑图、拼图、排模型自己的号码。有要认的类一个框都没有时，会单独提醒 | 训练之前 |
-| `sr_object_det_04_train.py` | 训练并导出 | 训练 |
-| `sr_object_det_05_eval.py` | 用自动化项目自己的加载器，在一批截图上跑导出的模型 | 训练之后 |
-| `sr_object_det_name.py` | 给新类起类名：传游戏里的名字，按命名规范打印类名。只打印，不写文件 | 登记新类之前 |
-| `sr_object_det_rename.py` | 给已有的类改类名：一起改登记表、数据集里的文件夹和文件名、标注里写的类名、留出清单。加 `--dry` 只预览 | 游戏改了名字，或者名字写错了 |
-| `sr_object_det_move_misfiled.py` | 把放在类的文件夹里、标注里却没有这个类的图，挪到标注里有的某个类的文件夹。加 `--dry` 只预览 | 同步脚本报出这种图以后 |
-| `sr_object_det_detect_info.py` | 按登记表重写自动化项目里的 `StarRailOneDragon/assets/game_data/detect_info.yml`。要传自动化项目的目录 | 登记表改过以后 |
-| `sr_object_det_prelabel.py` | 用训练好的模型给一批截图先粗标，把框写成 json。一个都没认出的图不写 | 标新截图之前 |
-| `sr_object_det_grid_crop.py` | 把一张截图切成几块放大，每块画上坐标网格。加 `--json` 把一份标注里的框画上去；加 `--box x1 y1 x2 y2` 只裁这个框周围 | 核对框、读准坐标 |
-| `sr_object_det_models.py` | 每个模型的训练设置：子集名、输入大小、轮数。要认的类不在这里。不是命令 | 加新模型、改训练设置 |
-| `sr_object_det_env.py` | 读登记表和各类清单的函数。不是命令 | 改脚本时用 |
+| `import_images.py` | 把截图收进 `SR-ObjectDet-Dataset/raw/<类名>/`。清单是一张文本文件，一行一张：截图路径、制表符、类名。类名不在登记表里就拒绝 | 有新截图 |
+| `sync_labels.py` | 按登记表重写 `SR-ObjectDet-Dataset/X-AnyLabeling/classes.txt`，再把 json 转成 `SR-ObjectDet-Dataset/yolo/` 里的 txt。最后报出放在类的文件夹里、标注里却没有这个类的图，和散落在图片文件夹里的标注文件 | 登记表改过、标注改过之后 |
+| `build_subset.py` | 切子集。读 `OneDragon-YOLO/labels/sr/<模型名>.yaml`，挑图、拼图、排模型自己的号码。有要认的类一个框都没有时，会单独提醒 | 训练之前 |
+| `train.py` | 训练并导出。训练期间记资源占用，训完出一份训练报告 | 训练 |
+| `eval.py` | 用自动化项目自己的加载器，在一批截图上跑导出的模型 | 训练之后 |
+| `naming.py` | 给新类起类名：传游戏里的名字，按命名规范打印类名。只打印，不写文件 | 登记新类之前 |
+| `rename.py` | 给已有的类改类名：一起改登记表、数据集里的文件夹和文件名、标注里写的类名、留出清单。加 `--dry` 只预览 | 游戏改了名字，或者名字写错了 |
+| `move_misfiled.py` | 把放在类的文件夹里、标注里却没有这个类的图，挪到标注里有的某个类的文件夹。加 `--dry` 只预览 | 同步脚本报出这种图以后 |
+| `detect_info.py` | 按登记表重写自动化项目里的 `StarRailOneDragon/assets/game_data/detect_info.yml`。要传自动化项目的目录 | 登记表改过以后 |
+| `prelabel.py` | 用训练好的模型给一批截图先粗标，把框写成 json。一个都没认出的图不写 | 标新截图之前 |
+| `grid_crop.py` | 把一张截图切成几块放大，每块画上坐标网格。加 `--json` 把一份标注里的框画上去；加 `--box x1 y1 x2 y2` 只裁这个框周围 | 核对框、读准坐标 |
+| `specs.py` | 每个模型的训练设置，一个模型一条：子集名、输入大小、轮数、批大小这些。要认的类不在这里。不是命令 | 加新模型、改训练设置 |
+| `trainer.py` | 星铁的训练类：切子集、训练、导出。继承公共包的训练。`build_subset.py` 和 `train.py` 两个命令调的就是它。不是命令 | 改训练的做法时用 |
+| `config.py` | 读登记表和各类清单的函数。不是命令 | 改脚本时用 |
 
-`sr_object_det_05_eval.py` 要在自动化项目的环境里跑，写法见它开头的说明。
+`eval.py` 要在自动化项目的环境里跑，写法见它开头的说明。
+
+每次训练的目录 `OneDragon-YOLO/ultralytics/runs/<子集名>/<训练名>/` 里有三样东西：`results.csv`（每一轮的分数）、`resources.csv`（资源占用记录）、`train_report_<时间>.txt`（训完的报告，每次一份）。怎么看见 `training.md` 第 3 节。
 
 同一个文件夹里的 `sr_object_det_from_annotations.py`、`restore_from_annotations.py`、`sr_object_det_migrate_from_label_studio.py` 是旧的 Label-Studio 流程留下的，不再用。
