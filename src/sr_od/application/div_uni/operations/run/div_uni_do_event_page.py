@@ -28,7 +28,7 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     AREA_DIALOG_CHOICE_BTN,
     AREA_OPTION_COLUMN,
     AREA_OPTIONS_MARK_BLESS,
-    AREA_OPTIONS_MARK_EVENT,
+    AREA_STAR_MARK,
     DIALOG_SCREEN,
     EXPLORE_SCREEN,
     OPTIONS_SCREEN,
@@ -80,10 +80,10 @@ class DivUniDoEventPage(SrOperation):
     事件里的战斗照打,祝福、奇物按规则挑,方程按位置选,technique_first
     开着时可能用掉秘技点。一个画框调一次,第二个画框再调一次。
     失败时人停在哪:「第 X 个选项点了 3 次…灰色不可选」时什么都没选,人还
-    在选项页;「点了 5 轮「确定」,事件选项页没消失」时选项多半已选中,
-    重新发起会看到「确定」已在那一行、直接去点确定;「这场战斗打输了」时
-    在战斗失败页;选祝福/选方程/选奇物/打完战斗失败时停在对应子 op 的
-    失败现场。
+    在选项页;「点了 5 轮「确定」,事件选项页没消失」时选项多半已选中、
+    页面卡住(「确定」按钮不在时直接交回判断去向,不再空点);「这场战斗
+    打输了」时在战斗失败页;选祝福/选方程/选奇物/打完战斗失败时停在对应
+    子 op 的失败现场。
     耗时:不进战斗的事件约 20~40 秒;进战斗约 1.5 分钟;等战斗封顶约 4~5
     分钟。经项目服务跑要用不等待结果的方式发起(block=false),再用
     get_run_status 取结果。
@@ -306,7 +306,7 @@ class DivUniDoEventPage(SrOperation):
             self.last_screenshot, DIALOG_SCREEN, AREA_DIALOG_CHOICE_BTN,
             pre_delay=0.3, success_wait=1, retry_wait=1,
             until_find_all=[(OPTIONS_SCREEN, AREA_OPTIONS_MARK_BLESS),
-                            (OPTIONS_SCREEN, AREA_OPTIONS_MARK_EVENT)])
+                            (OPTIONS_SCREEN, AREA_STAR_MARK)])
 
     @node_from(from_name='判断去向', status=STATUS_AT_OPTIONS)
     @operation_node(name='选选项')
@@ -359,6 +359,13 @@ class DivUniDoEventPage(SrOperation):
     @node_from(from_name='选选项', status=STATUS_OPTION_PICKED)
     @operation_node(name='点确定', node_max_retry_times=10)
     def confirm_option(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        confirm_center = find_text_center(self.ctx, screen, OPTIONS_SCREEN, AREA_CONFIRM_BTN)
+        if confirm_center is None:
+            # 「确定」没了 = 页面已切走(对话页、「选择祝福」页、回了站里都有
+            # 可能):交回判断去向认后面的页,不再空点
+            log.info('%s 「确定」按钮已不在,交回判断去向', self.display_name)
+            return self.round_success(status='「确定」按钮已不在,交回判断去向')
         self._confirm_rounds += 1
         if self._confirm_rounds > DivUniDoEventPage.MAX_CONFIRM_ROUNDS:
             file_name = self.save_screenshot(prefix='点确定失败')
@@ -366,11 +373,12 @@ class DivUniDoEventPage(SrOperation):
                      self.display_name, DivUniDoEventPage.MAX_CONFIRM_ROUNDS, file_name)
             return self.round_fail(status=(
                 f'点了 {DivUniDoEventPage.MAX_CONFIRM_ROUNDS} 轮「确定」,事件选项页没消失'))
+        # 只看星标消没消:「标志-查看祝福与方程」在「选择祝福」页上还在,
+        # 不能拿它判「离开了选项页」
         return self.round_by_find_and_click_area(
-            self.last_screenshot, OPTIONS_SCREEN, AREA_CONFIRM_BTN,
+            screen, OPTIONS_SCREEN, AREA_CONFIRM_BTN,
             pre_delay=0.3, success_wait=1, retry_wait=1,
-            until_not_find_all=[(OPTIONS_SCREEN, AREA_OPTIONS_MARK_BLESS),
-                                (OPTIONS_SCREEN, AREA_OPTIONS_MARK_EVENT)])
+            until_not_find_all=[(OPTIONS_SCREEN, AREA_STAR_MARK)])
 
     @node_from(from_name='判断去向', status=STATUS_NOTICE_POPUP)
     @operation_node(name='关说明弹窗')

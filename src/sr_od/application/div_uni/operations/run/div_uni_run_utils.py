@@ -103,9 +103,8 @@ AREA_STAR_MARK: str = '标志-选项星标'
 AREA_CONFIRM_BTN: str = '按钮-确定'
 #: 选项列整体范围(画面档纯定位区),取下沿判「确定」落在最后一行
 AREA_OPTION_COLUMN: str = '区域-选项列'
-#: 事件选项页画面级判定的两个标志(都是文字区)
+#: 事件选项页画面级判定的文字标志(星标由 find_event_options 现找)
 AREA_OPTIONS_MARK_BLESS: str = '标志-查看祝福与方程'
-AREA_OPTIONS_MARK_EVENT: str = '标志-左下事件'
 #: 事件对话页
 DIALOG_SCREEN: str = '差分宇宙-事件对话'
 #: 「选择」按钮(文字区):对话最后一段翻完出现,点它进选项页
@@ -558,16 +557,16 @@ def find_text_center(ctx: SrContext, screen: MatLike,
 
 
 def is_event_options_page(ctx: SrContext, screen: MatLike) -> bool:
-    """认「差分宇宙-事件选项」页:两个标志(查看祝福与方程、左下事件)都在。
+    """认「差分宇宙-事件选项」页:「查看祝福与方程」在,并且选项列里至少有一颗星标。
 
     :param ctx: 上下文(读画面档区域)
     :param screen: 当前截图,RGB 口径
-    :return: 两个标志都在返回 True
+    :return: 是事件选项页返回 True
     """
-    return (find_area(ctx=ctx, screen=screen, screen_name=OPTIONS_SCREEN,
-                      area_name=AREA_OPTIONS_MARK_BLESS) == FindAreaResultEnum.TRUE
-            and find_area(ctx=ctx, screen=screen, screen_name=OPTIONS_SCREEN,
-                          area_name=AREA_OPTIONS_MARK_EVENT) == FindAreaResultEnum.TRUE)
+    if find_area(ctx=ctx, screen=screen, screen_name=OPTIONS_SCREEN,
+                 area_name=AREA_OPTIONS_MARK_BLESS) != FindAreaResultEnum.TRUE:
+        return False
+    return len(find_event_options(ctx, screen)) > 0
 
 
 def is_event_dialog_page(ctx: SrContext, screen: MatLike) -> bool:
