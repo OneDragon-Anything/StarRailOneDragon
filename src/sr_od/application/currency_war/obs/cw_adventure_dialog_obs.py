@@ -54,6 +54,7 @@ CardUnit = tuple[str, tuple[int, int, int, int]]
 @dataclass
 class AdventureDialogFrameReading:
     """茶歇对话一帧的读数(认一遍的产物);坐标是 1920×1080 画面像素。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
     arrow_on_screen: 对话箭头在不在:True = 对话页,False = 选项卡页(或两个子态都不是的过渡帧)。
     advance_point: 箭头的中心 (x, y),点它推进对话;区域没建档 = None。
     partner_name: 伙伴名(只在对话页读;读不到 / 不在对话页 = None)。

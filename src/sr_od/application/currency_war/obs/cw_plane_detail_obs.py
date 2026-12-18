@@ -242,7 +242,9 @@ def _plane_of_node_number(results: list) -> int | None:
 
 @dataclass
 class PlaneDetailFrameReading:
-    """位面详情画面一帧的读数。读不到的那一样是空。"""
+    """位面详情画面一帧的读数。读不到的那一样是空。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
+    """
 
     #: 正在看第几个位面(1 到 3);两种环都没认出来是 ``None``。
     viewing_plane: int | None = None

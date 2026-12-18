@@ -70,7 +70,9 @@ class BlackMarketCard:
 
 @dataclass
 class BlackMarketFrameReading:
-    """黑市商店一帧的读数(认一遍的产物)。每一项都是读这一帧时的值;读不到的是空,不伪造。"""
+    """黑市商店一帧的读数(认一遍的产物)。每一项都是读这一帧时的值;读不到的是空,不伪造。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
+    """
 
     #: 金币余额(读的是备战画面档里金币那一块;这个画面上它在同一位置);读不到 = ``None``。
     gold: int | None = None

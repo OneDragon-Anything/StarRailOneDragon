@@ -423,7 +423,9 @@ def _slot_to_json(slot: TrainShopSlot) -> dict:
 
 @dataclass
 class TrainShopFrameReading:
-    """开拓商店一帧的读数(认一遍的产物)。每一项都是读这一帧时的值;读不到的是空,不伪造。"""
+    """开拓商店一帧的读数(认一遍的产物)。每一项都是读这一帧时的值;读不到的是空,不伪造。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
+    """
 
     #: 面板读数,键 ``mode`` / ``shop_cards`` / ``refresh_slot`` / ``showcase_card``
     #: (各键的内容见 :func:`read_trainshop_panel`;已经是能直接转成 JSON 的形状)。

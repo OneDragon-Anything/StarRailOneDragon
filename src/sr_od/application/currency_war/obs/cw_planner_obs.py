@@ -32,6 +32,7 @@ DETAIL_MARGIN_RATIO: float = 0.11
 @dataclass
 class PlannerFrameReading:
     """策划事件一帧的读数(认一遍的产物)。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
 
     Attributes:
         options: 左右两卡的文字,槽位 slot 1 = 左卡、2 = 右卡;哪张卡没读到字 = 空字符串。卡区域没建档时是空表。

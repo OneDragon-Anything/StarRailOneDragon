@@ -67,7 +67,9 @@ class EncounterTab:
 
 @dataclass
 class EnemyInfoFrameReading:
-    """敌人信息浮层一帧的读数(认一遍的产物)。读不到的项给空或 ``None``,不伪造。"""
+    """敌人信息浮层一帧的读数(认一遍的产物)。读不到的项给空或 ``None``,不伪造。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
+    """
 
     #: 顶部遭遇页签列表(按画面从左到右;非遭遇画面为空表)。
     tabs: list[EncounterTab] = field(default_factory=list)

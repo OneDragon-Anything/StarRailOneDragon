@@ -47,6 +47,7 @@ Unit = tuple[str, tuple[int, int, int, int]]
 @dataclass
 class TeaBreakFrameReading:
     """幕后茶歇一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
 
     Attributes:
         kind: 画面态——``KIND_HOME`` / ``KIND_BRANCH`` / ``KIND_UNKNOWN``(标题读缺)。

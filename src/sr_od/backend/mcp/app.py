@@ -264,7 +264,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
             只有实时截图且 save_image 为 true 时才有内容，其余都是 null:
                 screenshot_path: 这次识别用那张截图的存盘路径，可读图对照;左下角 UID 一小块被故意涂灰。
             只有精准命中时才有内容。没认出画面时，extras、extras_doc、state_sync 都是 null，pc_alt 是 false:
-                extras: 认出画面额外读出的读数，键随画面变，意思看 extras_doc。读数里的 null=这帧没读到(不是 0)，要用就看图或过会儿重读;缺键不一定是漏读(不在识别范围);extras 本身为 null=画面没登记读数程序、或登记了这次没交回(extras_doc 有值即后者)，不是错。
+                extras: 认出画面额外读出的读数，键随画面变，意思看 extras_doc。读数里的 null 表示这一帧没读到(不是 0、空表、空字符串,也不是没有),数字、列表、名字、判断「在不在」的量都是这样;少数键不在场时也是 null,看字段说明。要用就自己看图,或过一会儿重读一次。空表、false、空字符串是读到了才给,但有的键会混着漏读,拿不准就看图;每个键混不混,看和读数一起返回的字段说明(extras_doc);缺键不一定是漏读(不在识别范围);extras 本身为 null=画面没登记读数程序、或登记了这次没交回(extras_doc 有值即后者)，不是错。
                 extras_doc: extras 各键的说明，一行一个键;画面没登记读数程序时为 null。
                 pc_alt: 点击这个画面前要不要按住 Alt 解锁鼠标光标。true 时调 click_game 必须也传 true，否则点击落空;没认出画面时恒 false，不代表不用解锁。
                 state_sync: 这一帧读屏有没有记进对局状态(一条龙给正在打的这一局记的内容，识别读数、做过的动作都记在内，后续动作靠它检查)、哪几格认不出、哪几排没记;画面没登记画面观察器时为 null。其中:

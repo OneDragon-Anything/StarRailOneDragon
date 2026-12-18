@@ -81,6 +81,7 @@ class MachinistModuleFrameReading:
 
     读不到的值不伪造:候选空 = 观察层失约,上报函数不写候选字段;
     价格漏读 = None(不伪造 0)。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
     """
 
     #: 候选,按画面从左到右。

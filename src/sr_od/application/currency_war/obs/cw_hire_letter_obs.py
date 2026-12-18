@@ -57,7 +57,9 @@ class HireLetterCard:
 
 @dataclass
 class HireLetterFrameReading:
-    """聘用书选择弹窗一帧的读数(认一遍的产物)。每一项都是读这一帧时的值;读不到的是空,不伪造。"""
+    """聘用书选择弹窗一帧的读数(认一遍的产物)。每一项都是读这一帧时的值;读不到的是空,不伪造。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
+    """
 
     #: 标题里的费用档(「5费聘用书」→ 5);读不到 = ``None``。
     cost_tier: int | None = None

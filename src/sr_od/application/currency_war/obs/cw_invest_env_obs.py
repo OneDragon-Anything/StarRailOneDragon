@@ -52,6 +52,7 @@ class InvestEnvFrameReading:
 
     读不到的值不伪造:一张卡名都没读到时两个名单都是空表,「全部认不出」由观察函数按
     ``INVEST_ENV_CARD_COUNT`` 补。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
     """
     #: 三张候选卡:(画面上的原名, 名字框中心 x),按画面从左到右。整格没读到字的卡不在表里。
     options: list[tuple[str, int]] = field(default_factory=list)

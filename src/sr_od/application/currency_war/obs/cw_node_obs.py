@@ -121,6 +121,7 @@ ENCOUNTER_REFRESH_BTN_DX: int = -100
 @dataclass
 class EncounterFrameReading:
     """遭遇节点一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
     options: 候选卡(难度档 + 奖励),画面从左到右;一张都没读到 = 空表。
     refresh_left: 「剩余次数:N」里的 N;读缺 = None。
     refresh_point: 「剩余次数:N」文字的中心;读缺 = None。
@@ -498,6 +499,7 @@ def read_supply_node_bar(ctx: SrContext, screen: MatLike,
 @dataclass
 class SupplyFrameReading:
     """补给节点一帧的读数(认一遍的产物)。坐标是 1920×1080 画面上的像素。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
     options: 各列选项和点卡身的点击点,画面从左到右;一列都没读到 = 空表。
     refresh_left: 「剩余次数:N」里的 N;读缺 = None。
     refresh_point: 「剩余次数:N」文字的中心;读缺 = None。
