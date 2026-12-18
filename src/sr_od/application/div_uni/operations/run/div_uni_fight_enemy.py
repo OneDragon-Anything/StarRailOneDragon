@@ -7,8 +7,8 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.entry.div_uni_choose_equation import (
     DivUniChooseEquation,
 )
-from sr_od.application.div_uni.operations.run.div_uni_claim_bless import (
-    DivUniClaimBless,
+from sr_od.application.div_uni.operations.run.div_uni_choose_bless import (
+    DivUniChooseBless,
 )
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     NOTICE_CLICK_AREA,
@@ -33,7 +33,7 @@ class DivUniFightEnemy(SrOperation):
     """从对局探索出发,走到敌人跟前攻击开打,等自动战斗打完,把战后的页面
     各页选完,停在对局探索画面。
     起点:差分宇宙-探索(人在一个战斗类区域里;已在选择祝福页的应直接调
-    DivUniClaimBless);终点:差分宇宙-探索。
+    DivUniChooseBless);终点:差分宇宙-探索。
     两种都算成功,用状态文字区分:一场打完、附近没有敌人了 / 一场打完、
     附近还有敌人(后者已自动再打,到封顶才失败)。
     打完以后会弹什么,按战斗类型分三种:
@@ -56,10 +56,10 @@ class DivUniFightEnemy(SrOperation):
     偶尔能提前认出时提前判进战斗,不是可靠依据。
 
     :param bless_slot: 战后每一页「选择祝福」选左起第几张卡,1~3,原样交给
-        DivUniClaimBless;其它值构造时抛 ValueError。初版不挑祝福,固定按
+        DivUniChooseBless;其它值构造时抛 ValueError。初版不挑祝福,固定按
         位置选,选哪张是以后的策略。
     :param curio_slot: 祝福领完弹出「选择奇物」页时选左起第几张,1~3,原样
-        交给 DivUniClaimBless 再交给 DivUniChooseCurio;其它值构造时抛
+        交给 DivUniChooseBless 再交给 DivUniChooseCurio;其它值构造时抛
         ValueError。没弹这一页时用不到。
     :param equation_slot: 战后弹出「选择方程」页时每页选左起第几张,1~3,
         原样交给 DivUniChooseEquation;其它值构造时抛 ValueError。位面首领
@@ -240,8 +240,7 @@ class DivUniFightEnemy(SrOperation):
             return result
         if self.round_by_find_area(
                 screen, '差分宇宙-选择祝福', '标题-选择祝福').is_success:
-            sub_op = DivUniClaimBless(
-                self.ctx, slot=self.bless_slot, curio_slot=self.curio_slot)
+            sub_op = DivUniChooseBless(self.ctx)
             op_result = sub_op.execute()
             if op_result.success:
                 return self.round_success(status=DivUniFightEnemy.STATUS_BLESS_DONE)

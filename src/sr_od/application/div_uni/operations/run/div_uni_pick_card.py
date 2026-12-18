@@ -4,6 +4,22 @@
 """
 from sr_od.application.div_uni.obs.recognizers.div_uni_choose_common import CardRead
 
+
+def cards_log_text(reads: list[CardRead]) -> str:
+    """一行日志摘要:每张卡的序号、卡名(没读出写「没读出」)、对上的星级和
+    命途或类别(没对上写「没对上」)。"""
+    parts: list[str] = []
+    for read in reads:
+        name = read.name if read.name else '没读出'
+        if read.entries is None:
+            brief = '没对上'
+        else:
+            best = max(read.entries, key=lambda e: e.get('rarity') or 0)
+            kind = best.get('path') or best.get('category') or ''
+            brief = f"{best.get('rarity') or 0}星{kind}"
+        parts.append(f'第{read.slot}张「{name}」{brief}')
+    return '、'.join(parts)
+
 #: 起点判定连等封顶(轮,每轮 1 秒):等画面从淡入里稳定出来
 START_MAX_WAITS: int = 3
 #: 一页点卡的封顶(次):点完「确认」没亮 = 没选中,重点封顶

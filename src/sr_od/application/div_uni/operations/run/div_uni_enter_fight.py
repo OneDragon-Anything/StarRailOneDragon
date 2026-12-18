@@ -13,8 +13,8 @@ from sr_od.application.div_uni.operations.entry.div_uni_choose_equation import (
 from sr_od.application.div_uni.operations.run.div_uni_choose_curio import (
     DivUniChooseCurio,
 )
-from sr_od.application.div_uni.operations.run.div_uni_claim_bless import (
-    DivUniClaimBless,
+from sr_od.application.div_uni.operations.run.div_uni_choose_bless import (
+    DivUniChooseBless,
 )
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     NoticePopupState,
@@ -53,7 +53,7 @@ class DivUniEnterFight(SrOperation):
     :param technique_first: 先试秘技开战:认到提示框且读到的秘技点大于 0
         (读不到、或读出比上限还大的数,都按 0)就按秘技,否则直接攻击。默认 False。
     :param bless_slot: 战后每一页「选择祝福」选左起第几张卡,1~3,原样交给
-        DivUniClaimBless;其它值构造时抛 ValueError。默认 1。
+        DivUniChooseBless;其它值构造时抛 ValueError。默认 1。
     :param curio_slot: 「选择奇物」页选左起第几张,1~3,原样交给
         DivUniChooseCurio;其它值构造时抛 ValueError。没弹这页时用不到。
         默认 1。
@@ -268,8 +268,7 @@ class DivUniEnterFight(SrOperation):
         # 以下是战斗动画、过场、奖励页面:刷新「进过战斗」计时(只等不判失败)
         self.last_not_in_world_time = time.time()
         if self.round_by_find_area(screen, '差分宇宙-选择祝福', '标题-选择祝福').is_success:
-            sub_op = DivUniClaimBless(self.ctx, slot=self.bless_slot,
-                                      curio_slot=self.curio_slot)
+            sub_op = DivUniChooseBless(self.ctx)
             op_result = sub_op.execute()
             if op_result.success:
                 return self.round_success(status='祝福已领完')

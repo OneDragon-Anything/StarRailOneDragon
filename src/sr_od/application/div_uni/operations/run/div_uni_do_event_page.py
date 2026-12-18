@@ -11,8 +11,8 @@ from sr_od.application.div_uni.operations.entry.div_uni_choose_equation import (
 from sr_od.application.div_uni.operations.run.div_uni_choose_curio import (
     DivUniChooseCurio,
 )
-from sr_od.application.div_uni.operations.run.div_uni_claim_bless import (
-    DivUniClaimBless,
+from sr_od.application.div_uni.operations.run.div_uni_choose_bless import (
+    DivUniChooseBless,
 )
 from sr_od.application.div_uni.operations.run.div_uni_enter_fight import (
     DivUniEnterFight,
@@ -91,11 +91,11 @@ class DivUniDoEventPage(SrOperation):
     :param option_slot: 选项页从上往下第几个选项,整数 1~4,默认 1;别的值
         构造时抛 ValueError。
     :param bless_slot: 事件里弹的「选择祝福」每页选左起第几张,1~3,原样
-        交给 DivUniClaimBless;别的值构造时抛 ValueError。默认 1。
+        交给 DivUniChooseBless;别的值构造时抛 ValueError。默认 1。
     :param equation_slot: 「选择方程」每页选左起第几张,1~3,原样交给
         DivUniChooseEquation;别的值构造时抛 ValueError。默认 1。
     :param curio_slot: 弹「选择奇物」时选左起第几张,1~3,原样交给
-        DivUniClaimBless 与 DivUniChooseCurio;别的值构造时抛 ValueError。
+        DivUniChooseBless 与 DivUniChooseCurio;别的值构造时抛 ValueError。
         默认 1。
     :param technique_first: 事件里进的战斗开战前试不试秘技,原样交给
         DivUniEnterFight;默认不用(秘技点优先花在普通战斗区域的小怪上,
@@ -207,7 +207,7 @@ class DivUniDoEventPage(SrOperation):
     @node_from(from_name='点选择')
     @node_from(from_name='点确定')
     @node_from(from_name='关说明弹窗', status=STATUS_POPUP_CLOSED)
-    @node_from(from_name='领祝福')
+    @node_from(from_name='选祝福')
     @node_from(from_name='选方程')
     @node_from(from_name='选奇物')
     @node_from(from_name='打完战斗')
@@ -389,10 +389,9 @@ class DivUniDoEventPage(SrOperation):
                                   success_status=DivUniDoEventPage.STATUS_POPUP_CLOSED)
 
     @node_from(from_name='判断去向', status=STATUS_AT_BLESS)
-    @operation_node(name='领祝福')
-    def claim_bless(self) -> OperationRoundResult:
-        sub_op = DivUniClaimBless(self.ctx, slot=self.bless_slot,
-                                  curio_slot=self.curio_slot, back_to_event=True)
+    @operation_node(name='选祝福')
+    def choose_bless(self) -> OperationRoundResult:
+        sub_op = DivUniChooseBless(self.ctx)
         op_result = sub_op.execute()
         if op_result.success:
             return self.round_success(status=op_result.status)
