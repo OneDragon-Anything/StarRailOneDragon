@@ -532,7 +532,7 @@ def supply_divert_needed(ctx: SrContext, screen: MatLike) -> bool:
 def build_prep_node_chain(session: object, slots: list | None) -> NodeChain | None:
     """备战帧现行链构造(观察侧标准化转换:识别域读数 → 类型化链载荷;写端 = report_screen_prep_obs 链域)。
     逐格映射:past→dim/None;current→左移携带上一帧该位 upcoming 的图标读数(自锚定,首帧无携带 = none/None);upcoming→认出类型记 icon+icon_dist,没认出记 none;boss 末槽→sift,没比中禁回落图标匹配(头像圆对符号图标模板没有意义)。
-    写门 = 轮位对齐门(current 槽 idx == round-1,错位帧拒写);返回 None = 本帧无链可写,异常按 best-effort 收敛为 None(不阻塞观察链)。
+    写门 = 轮位对齐门(current 槽 idx == round-1,错位帧拒写);镜像已在新节点上时(前序商店面板帧的类型派生推进了镜像)对齐基准随镜像前移,节点链可写在位面轮次没读出的帧上——链读自节点行图标,对齐基准取镜像,结果不受影响。返回 None = 本帧无链可写,异常按 best-effort 收敛为 None(不阻塞观察链)。
     """
     if session is None or not slots:
         return None
@@ -2284,6 +2284,7 @@ def read_game_state(ctx: SrContext, screen: MatLike,
             ChannelSig,
             NodeKey,
             ShopPayload,
+            effective_node_pos,
             game_state_of,
         )
         session = (getattr(_match, 'session', None)
@@ -2298,7 +2299,22 @@ def read_game_state(ctx: SrContext, screen: MatLike,
 
             # node kind 未读帧禁合成 'prep' 占位假值:kind 从 gs.node 现值继承合成新键(plane/round 真读更新),evidence 标继承
             # 无现值且未读 → 不写(禁猜);继承窗口内 kind = 上一已知节点类型,备战帧真读即覆盖。
-            if node_type is not None:
+            # 位面轮次本帧没读出的帧(plane/round 是沿用值,含被单调守卫拦下的帧),沿用值
+            # 落在生效序位后面时不写镜像:推进落账后写回旧节点会造反向失配,与节点锚定的
+            # 倒退免疫同一条纪律。
+            _node_mirror_blocked = False
+            if not phase_readable:
+                _eff_pos = effective_node_pos(gs)
+                if _eff_pos is not None and (int(plane), int(round_num)) < _eff_pos:
+                    _node_mirror_blocked = True
+                    obs_conflict('node', f'{plane}-{round_num}',
+                                 f'{_eff_pos[0]}-{_eff_pos[1]}', screen,
+                                 verdict='位面轮次本帧没读出,沿用值落在生效序位'
+                                         '后面,镜像不写(倒退免疫)',
+                                 source='node_mirror_gate')
+            if _node_mirror_blocked:
+                pass   # 本帧不写 gs.node(两个写分支同过这道门)
+            elif node_type is not None:
                 gs.observe(gs.node, NodeKey(plane=int(plane),
                                             round_num=int(round_num),
                                             kind=str(node_type)),
