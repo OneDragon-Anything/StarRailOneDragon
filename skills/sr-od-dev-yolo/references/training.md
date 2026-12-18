@@ -2,6 +2,15 @@
 
 全量模型、各个玩法的模型，都按这篇训。命令都在 `OneDragon-YOLO/` 目录下跑，写法是 `uv run python -m one_dragon_yolo.sr.object_detect.<脚本名> <模型名>`。有哪些模型，看 `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/specs.py`。
 
+这篇只写每个模型都一样的做法。每个模型和别的模型不一样的地方（认哪些类、留不留出截图、怎么算训好、要不要发布），写在它自己那一篇的「怎么训」一节：
+
+| 模型 | 模型名 | 不一样的地方写在哪 |
+|---|---|---|
+| 全量模型 | `full` | `full_model.md` 第 4 节 |
+| 锄大地 | `world_patrol` | `world_patrol.md` 第 4 节 |
+| 模拟宇宙 | `sim_uni` | `sim_uni.md` 第 4 节 |
+| 差分宇宙 | `div_uni` | 还没有分篇，只按这篇训 |
+
 ## 1. 必做清单
 
 没做完这 5 步不算完成。
