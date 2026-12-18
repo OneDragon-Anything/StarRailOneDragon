@@ -204,6 +204,8 @@ class DivUniApproachDoor(SrOperation):
         door = find_pink_door(self.ctx, screen)
         self._seen_door = door
         if door is None:
+            # 没看到门板 = 已离开贴门状态:计数清零,人离开门又回来时步数从头数
+            self._against_door_steps = 0
             return self._walk_blind_then_scan('没看到门板')
         # 门板框高到占满搜索区(上下被边界截断)时,框的中心不能信,不按它
         # 转向,只往前走:门醒着,往前一两步提示就出;门睡着或站在门的背面,
