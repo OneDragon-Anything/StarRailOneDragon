@@ -149,3 +149,28 @@ area_list:
   - 395
   - 1375
   - 886
+- area_name: 文本-本周可领取奖励次数
+  area_type: text
+  pc_rect:
+  - 880
+  - 308
+  - 1122
+  - 362
+  text: 本周可领取奖励次数
+  lcs_percent: 0.5
+- area_name: 首领首行-名字区
+  area_type: none
+  pc_rect:
+  - 880
+  - 455
+  - 1250
+  - 500
+- area_name: 首领首行-进入
+  area_type: text
+  pc_rect:
+  - 1480
+  - 540
+  - 1660
+  - 612
+  text: 进入
+  lcs_percent: 0.5
