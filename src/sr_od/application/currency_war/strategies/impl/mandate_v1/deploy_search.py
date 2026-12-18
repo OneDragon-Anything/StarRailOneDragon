@@ -23,6 +23,9 @@ from sr_od.application.currency_war.kernel.cw_deploy_logic import (
     _bonds_named,
     board_unique_key,
 )
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    unit_worn_items,
+)
 from sr_od.application.currency_war.kernel.cw_intention import (
     transition_active_entries,
 )
@@ -287,7 +290,7 @@ def _unit_sort_key(u: SearchUnit, comp_pos: Comp | None,
     from sr_od.application.currency_war.kernel.cw_bond_equips import (
         equip_bond_grants,
     )
-    worn = (*u.equips, u.corner_equip) if u.corner_equip else u.equips
+    worn = unit_worn_items(u)
     contrib = 2 if any(equip_bond_grants(e) for e in worn) else 1
     pref = deploy_row_pref(u.char_id, comp_pos)
     stable = 0 if current_board.get(u.char_id) else 1
@@ -550,7 +553,7 @@ def search_deploy_target(panel: DeploySearchPanel,
         from sr_od.application.currency_war.kernel.cw_bond_equips import (
             equip_bond_grants,
         )
-        worn = (*u.equips, u.corner_equip) if u.corner_equip else u.equips
+        worn = unit_worn_items(u)
         return 2 if any(equip_bond_grants(e) for e in worn) else 1
 
     def _dp_fill(skel: tuple[SearchUnit, ...],
