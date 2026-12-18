@@ -19,6 +19,7 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     StationCard,
     find_bless_cards,
     find_curio_cards,
+    require_area_rect,
 )
 from sr_od.context.sr_context import SrContext
 
@@ -127,20 +128,12 @@ def read_option_name(ctx: SrContext, image: MatLike,
     拼接后按错字修正规则规范化(「·」「*」→「•」、去空格)。
     裁片是新数组,触发独立 OCR(结果正确,探针核对);没读到文本返回 None。
     """
-    x1, y1, x2, y2 = _require_strip_rect(ctx, screen_name)
+    strip = require_area_rect(ctx, screen_name, AREA_NAME_STRIP)
     crop = cv2_utils.crop_image_only(
-        image, Rect(card.x1, y1, card.x2, y2))
+        image, Rect(card.x1, strip[1], card.x2, strip[3]))
     results = ctx.ocr_service.get_ocr_result_list(image=crop, crop_first=False)
     name = ''.join(r.data for r in results).strip()
     return normalize_card_name(name) or None
-
-
-def _require_strip_rect(ctx: SrContext, screen_name: str) -> tuple[int, int, int, int]:
-    """取画面档「区域-卡名条」的位置框;缺区域直接报错(坐标单一真相源)。"""
-    area = ctx.screen_loader.get_area(screen_name, AREA_NAME_STRIP)
-    if area is None:
-        raise ValueError(f'画面档缺少区域 ({screen_name}, {AREA_NAME_STRIP}),无法读卡名')
-    return area.rect.x1, area.rect.y1, area.rect.x2, area.rect.y2
 
 
 def read_options(
