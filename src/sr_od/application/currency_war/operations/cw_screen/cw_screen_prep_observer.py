@@ -102,6 +102,7 @@ def observe_prep_screen(
     商店开着时场上阵容/装备三路/晶矿不读、上报跳过(状态里留关店帧的值);返回 (观察载体, 本帧晶矿原始读数),存不存由调用方定。
     有上层画面盖着、合成确认浮层在场、金币说明浮层开着(只影响备战席)的帧,被挡的域不写、不沿用、不对账,状态里留上一次的值
     (规则出处 flow/guards.md「认不出的格子如实上报」);认不出的格子记成未知格照常写入,并经汇点留证。
+    认出加候选的人数超过画面上阵人数的帧(人数证据对不上,``deploy_over_count``)上阵两排同被挡帧处置:不写、不沿用、对账收空值。
     :param gold_reread: 金币读到 0 时的重新截图函数,None = 不重读。
     :param confirm_frame: 白厄「可转化」标记没看到时的重新截图函数(隔 0.3 秒调一次,最多 3 次),None = 不复看、按单帧判。
         画面 op 传自己的截图口;画面观察器只对实时帧交 ``capture_now``,历史图不交(读屏只分析传进来的这一帧)。
@@ -152,7 +153,9 @@ def observe_prep_screen(
     # 过门的结果管写入(规则出处 flow/guards.md「认不出的格子如实上报」):被挡的域这一帧不判、不写、不对账、不沿用。
     # 不沿用是因为沿用会把字段的来源改成「沿用」,刚做完的那个动作的对账就被跳过了;状态里留着上一次的值。
     _bench_blocked = _reading.prep_block is not None or _reading.gold_overlay_open
-    _rows_read = not light.shop_open and _reading.prep_block is None
+    # 人数证据对不上的帧(认出+候选超过画面上阵人数)上阵两排整帧不采,同被挡帧:不判、不写、不对账
+    _rows_read = (not light.shop_open and _reading.prep_block is None
+                  and not _reading.deploy_over_count)
     _gs_obs: GameState | None = None
     if session is not None:
         # ===== 上报:把这一帧的读数写进状态容器(写语句只在这里)=====
@@ -245,6 +248,9 @@ def observe_prep_screen(
                 _gs_obs.carry(_gs_obs.deployed,
                               frame=f'p{_st.plane}-r{_st.round_num}',
                               sig=_dep_carried_sig)
+        elif not light.shop_open and _reading.deploy_over_count:
+            log.info('[cw][gs] 认出+候选的人数超过画面上阵人数 → 上阵两排这一帧'
+                     '不写、不沿用(疑遮挡假未知,状态里留上一次的值)')
         elif not light.shop_open:
             log.info('[cw][gs] 上阵两排这一帧被门挡住 → 不写、不沿用(状态里留上一次的值)')
         # 主角光环光标观察写端(备战 heavy 帧顺带读,光环归属标记):取数 = 备战帧读前排头顶蓝标,不点左上角角落;

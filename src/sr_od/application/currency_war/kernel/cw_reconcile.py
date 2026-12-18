@@ -272,6 +272,90 @@ def _gate_star_jitter(session, bench, deployed, screen, *,
     return out['bench'], out['deployed']
 
 
+# ===== 上阵新增未知格漂移门(旧空格锚 + 两帧同形才采新)=====
+# 上阵两排的漂移若纯粹是「旧的空格上新增了未知格」(其余格子和旧值一致、没有已知格变成
+# 未知或换成别人),首帧保旧、连续两帧读到同形才采;混有任何真差照旧当帧采;开局种子
+# 基线不保旧直采(同星级门的让路纪律)。真来了认不出的角色、站在空槽上,与假未知读数
+# 同形,所以只能延迟一帧,不能不采。候选表按对局会话存,做法同星级候选表 ``_STAR_GATES``。
+#: 上阵新增未知格漂移的候选表:键 = 对局会话,值 = {'adds': 上一帧登记的、旧空格上新增
+#: 未知格的锚集合}。
+_DEPLOY_NEW_UNKNOWN_PENDING: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+_DEPLOY_NEW_UNKNOWN_PENDING_BY_ID: dict[int, dict] = {}
+
+#: 保旧行 verdict 前缀 = 证据行的筛选键。
+DEPLOY_NEW_UNKNOWN_HOLD_PREFIX: str = '保旧-上阵新增未知格'
+
+#: 上阵未知格入漂移签名的条目值(unknown_unit 的 (char_id, star))。
+_UNKNOWN_DEPLOY_ENTRY: tuple[str, int] = ('', 1)
+
+
+def _deploy_new_unknown_pending(session) -> dict:
+    """上阵新增未知格漂移的候选态取口(按对局会话;缺失惰性建)。"""
+    return _session_side_table(session, _DEPLOY_NEW_UNKNOWN_PENDING,
+                               _DEPLOY_NEW_UNKNOWN_PENDING_BY_ID)
+
+
+def _new_unknown_drift_anchors(old_kept: list[tuple],
+                               new_kept: list[tuple]) -> frozenset | None:
+    """上阵两排漂移的形态判定(身份旁表剔除后的两侧条目,元素 = (锚, 角色, 星, Unit)):
+    漂移纯粹是「旧的空格上新增了未知格」→ 新增未知格的锚集合;没漂、或混有任何真差
+    (条目值变动、条目消失、新增的不是未知格)→ None。
+    [索引定义] 锚 = (排 'front'|'back', 排内 1 基物理槽号 = 子表下标 + 1)。"""
+    old_by = {e[0]: (e[1], e[2]) for e in old_kept}
+    new_by = {e[0]: (e[1], e[2]) for e in new_kept}
+    if old_by == new_by:
+        return None
+    added: set = set()
+    for anchor, value in new_by.items():
+        old = old_by.get(anchor)
+        if old == value:
+            continue
+        if old is not None or value != _UNKNOWN_DEPLOY_ENTRY:
+            return None
+        added.add(anchor)
+    if set(old_by) - set(new_by):
+        return None
+    return frozenset(added)
+
+
+def _apply_deploy_unknown_holds(view, anchors: frozenset):
+    """保旧副本:新增未知格锚上的读数条目换回空槽(frozen 形状 → 新构造,做法同
+    :func:`_apply_star_holds`)。"""
+    from sr_od.application.currency_war.kernel.cw_game_state import (
+        DeployedView,
+    )
+
+    def _row(units, row):
+        return [None if (row, i + 1) in anchors and u is not None else u
+                for i, u in enumerate(units or [])]
+
+    return DeployedView(front_slots=_row(view.front_slots, 'front'),
+                        back_slots=_row(view.back_slots, 'back'))
+
+
+def _gate_deploy_new_unknowns(session, old_kept: list[tuple],
+                              new_kept: list[tuple], *, seed: bool,
+                              screen, source: str) -> frozenset:
+    """上阵新增未知格漂移门本体(语义见上方门注释块):返回本帧要保旧的锚集合
+    (空集合 = 不保旧,照旧采)。首帧登记候选并落保旧披露行;第二帧同形采新并清候选;
+    没漂、混有真差、或开局种子基线,候选清空照旧采。"""
+    pending = _deploy_new_unknown_pending(session)
+    added = _new_unknown_drift_anchors(old_kept, new_kept)
+    if seed or added is None:
+        pending.clear()
+        return frozenset()
+    if pending.get('adds') == added:
+        pending.clear()
+        return frozenset()
+    pending['adds'] = added
+    _conflict('tracking', [(e[1], e[2]) for e in old_kept],
+              [(e[1], e[2]) for e in new_kept], screen,
+              verdict=(f'{DEPLOY_NEW_UNKNOWN_HOLD_PREFIX}'
+                       f'(单帧漂移弃读,连续两帧同形才采新;source={source})'),
+              source=source)
+    return added
+
+
 def _old_equips_pools(account_view) -> dict[str, list[list[str]]]:
     """主域席位视图的装备池(char_id → 按表序的 equips 队列)。
     对账续接用:观察写若整批替换主域,动作链写入的装备会被新读的空 equips 冲掉,
@@ -631,6 +715,9 @@ def reconcile_tracking(session, bench: BenchView | None,
     两域按现账来源各看各的:某域现账还是开局种子(:func:`is_opening_seed`,对局中途重建上下文后的猜测基线),该域差异按随机态规范(game-state.md §4)算预期内覆盖——采新、装备续接、锚定照常,但不落「对账纠漂」告警行、不产冲突证据,改落一行 info 披露;非种子域照旧告警。
     带未知格的三条(规则出处 game-state.md §6):某一格一边已知一边未知不算纠漂,另记「身份读不出」/「身份恢复」;
     新读有未知格却一个认出的角色都没有时,现值里认出的角色所在的空格这一帧写未知;未知条目名下的装备按格子续接。
+    上阵两排的漂移若纯粹是「旧的空格上新增了未知格」(其余格子和旧值一致、没有已知格变成未知或换成别人),
+    首帧保旧(:const:`DEPLOY_NEW_UNKNOWN_HOLD_PREFIX` 披露行)、连续两帧读到同形才采;混有任何真差照旧当帧采;
+    开局种子基线不保旧直采。真来了认不出的角色、站在空槽上,与假未知读数同形,只能延迟一帧,不能不采。
     返回 ``(是否写回, 门后 bench 视图, 门后 deployed 视图)``,门后副本供同帧观察写端消费;False 仅双空读守卫与 session None 两处早退,门保旧仍属写回。
     """
     if session is None:
@@ -657,9 +744,10 @@ def reconcile_tracking(session, bench: BenchView | None,
                     f'({_old_desc}) → 保旧主域')
         _conflict('tracking', f'{old_b}|{old_d}', '[]|[]', screen,
                   verdict='保旧-双空读守卫(疑SIFT过渡帧)', source=source)
-        # 双空读 = 全帧无读证据,星级候选一并清除(守卫早退绕过星级门,
+        # 双空读 = 全帧无读证据,星级候选与上阵新增未知格候选一并清除(守卫早退绕过两道门,
         # 候选若存活,缺读后同值复现帧会单帧假确认)
         _star_gate_pending(session).clear()
+        _deploy_new_unknown_pending(session).clear()
         return False, bench, deployed
     # 星级抖动门:门后副本供纠漂判定与同帧观察写端——保旧值与账面一致,
     # 单帧抖动不产「对账纠漂」噪声行
@@ -673,14 +761,25 @@ def reconcile_tracking(session, bench: BenchView | None,
                                          bench, screen, source)
     excl_d, restore_d = _settle_identity(sidecar, 'deployed', _gs.deployed.value,
                                          deployed, screen, source)
+    _d_old_kept = [e for e in old_d_entries if e[0] not in excl_d]
+    _d_new_kept = [e for e in _deployed_read_entries(deployed)
+                   if e[0] not in excl_d]
     new_b = [(e[1], e[2]) for e in _bench_read_entries(bench)
              if e[0] not in excl_b]
-    new_d = [(e[1], e[2]) for e in _deployed_read_entries(deployed)
-             if e[0] not in excl_d]
+    new_d = [(e[1], e[2]) for e in _d_new_kept]
     old_b = [(e[1], e[2]) for e in old_b_entries if e[0] not in excl_b]
-    old_d = [(e[1], e[2]) for e in old_d_entries if e[0] not in excl_d]
+    old_d = [(e[1], e[2]) for e in _d_old_kept]
     b_drifted = bench is not None and old_b != new_b
     d_drifted = deployed is not None and old_d != new_d
+    if d_drifted:
+        _hold = _gate_deploy_new_unknowns(session, _d_old_kept, _d_new_kept,
+                                          seed=d_seed, screen=screen,
+                                          source=source)
+        if _hold:
+            deployed = _apply_deploy_unknown_holds(deployed, _hold)
+            new_d = [(e[1], e[2]) for e in _deployed_read_entries(deployed)
+                     if e[0] not in excl_d]
+            d_drifted = old_d != new_d
     drifted = b_drifted or d_drifted
     if bench is not None:
         # 装备续接(bench 侧):主域现账 equips 池按 char_id 续接到新读视图,

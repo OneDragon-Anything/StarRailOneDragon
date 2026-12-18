@@ -364,6 +364,18 @@ def false_candidates_by_count(recognized_size: int, candidate_count: int,
     return recognized_size == paddle_x
 
 
+def candidates_over_deploy_count(recognized_size: int, candidate_count: int,
+                                 paddle_x: int | None) -> bool:
+    """认出的加候选的人数是不是超过了画面上阵人数:候选格比留给未知的位置多,读数当不了真
+    (疑遮挡假未知,上阵两排本帧不采)。paddle_x 没读到 → False(这道证据不启用,照写未知)。
+    调用方先问 :func:`false_candidates_by_count`(候选全假的严格相等判据),两问互斥:
+    相等分支命中时不会走到这里。两边的口径要一样(recognized_size 含主角光环持有者的
+    额外占用),见 team_size_of_units。"""
+    if paddle_x is None or candidate_count <= 0:
+        return False
+    return recognized_size + candidate_count > paddle_x
+
+
 def _first_int(texts: list[str]) -> int | None:
     """从文本列表提取第一个整数(逐文本正则);无则 None。"""
     for t in texts:

@@ -32,6 +32,7 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     SCREEN_NAME,
     SHOP_SCREEN_NAME,
     _area_rect,
+    candidates_over_deploy_count,
     false_candidates_by_count,
     gold_info_overlay_open,
     prep_frame_block_reason,
@@ -250,6 +251,9 @@ class PrepFrameReading:
     prep_block: str | None = None
     #: 金币说明浮层是否开着(只影响备战席)。
     gold_overlay_open: bool = False
+    #: 认出的规模合计加未知格数超过画面上阵人数(人数证据对不上):上阵两排本帧不采
+    #: (疑遮挡假未知,清成空格会抹掉被遮的真身)。取值时机 = 本帧人数证据之后。
+    deploy_over_count: bool = False
     #: 这一帧要留证的未知格。[索引定义] 元素 = (域, 槽号),域取 'bench' / 'front' / 'back',
     #: 槽号同上;取值时机 = 本帧确认门之后(留证间隔已到的格子)。
     unknown_evidence: tuple[tuple[str, int], ...] = ()
@@ -584,6 +588,8 @@ class UnknownSlotReading:
 
     prep_block: str | None = None
     gold_overlay_open: bool = False
+    #: 认出的规模合计加未知格数超过画面上阵人数(人数证据对不上):上阵两排本帧不采。
+    deploy_over_count: bool = False
     #: 物品模板精确档认出的格子,复核时第二帧认出的是物品的格子并了进来(None = 这一段没算,交给 after_bench_row_read 自己算)。
     item_by_slot: dict[int, tuple[str, str]] | None = None
     bench_confirmed: dict[int, SlotVerdict] = field(default_factory=dict)
@@ -642,6 +648,9 @@ def read_unknown_slots(
     顺序:过门 → 各域候选格(只算没被挡的域) → 查表定要复核的格子 → 只截一次第二帧 → 各域过确认门 → 人数证据 →
     算这一帧要留证的格子。只算不写盘,留证由 observe_prep_screen 做。
     合成特效窗内和历史图都只出读数(不查表、不复核、不留证),候选格直接是未知格。
+    人数证据两问:认出的规模合计恰等于画面上阵人数 → 候选格全是被浮层骗的,清成空格;认出加候选的人数
+    超过画面上阵人数 → 读数当不了真(疑遮挡假未知),``deploy_over_count`` 置位,上阵两排本帧由写端整帧
+    不采(不清候选,清成空格会抹掉被遮的真身);画面人数读不到两问都不启用。
     :param overlay_state: 并行段已经读到的合成确认浮层状态(``IconSignals.synthesis_overlay_raw``);门拿着它就不自己识别。
     :param deploy_count: 画面上的上阵规模 X(人数证据用);aura_slot: 这一帧读到的光环光标,没读到传 None。
     """
@@ -740,6 +749,7 @@ def read_unknown_slots(
     front_unknown = final_unknown('front')
     back_unknown = final_unknown('back')
     bench_unknown = final_unknown('bench') or frozenset()
+    over_count = False
     if front_unknown is not None and back_unknown is not None:
         candidate_count = len(front_unknown) + len(back_unknown)
         front_by = {int(s): u for s, u in front_hits} | units2('front')
@@ -757,6 +767,18 @@ def read_unknown_slots(
                          verdict=f'占用判断被浮层骗:{candidate_count} 格候选,画面上阵规模已满',
                          source='read_prep_frame')
             front_unknown, back_unknown = frozenset(), frozenset()
+        elif candidates_over_deploy_count(recognized_size, candidate_count,
+                                          deploy_count):
+            # 候选比留给未知的位置多 = 读数当不了真:不清候选(清成空格会抹掉被遮的真身),
+            # 上阵两排整帧不采,写端按被挡帧处理
+            from sr_od.application.currency_war.kernel.cw_observe import obs_conflict
+            obs_conflict('unknown_slot_over_count',
+                         f'{recognized_size}+{candidate_count}', deploy_count, frame,
+                         verdict=(f'认出+候选的人数超过画面上阵人数:'
+                                  f'{recognized_size}+{candidate_count}>{deploy_count},'
+                                  f'上阵两排本帧不采(疑遮挡假未知)'),
+                         source='read_prep_frame')
+            over_count = True
     evidence: list[tuple[str, int]] = []
     if live:
         for domain, unknown in (('bench', bench_unknown), ('front', front_unknown),
@@ -765,6 +787,7 @@ def read_unknown_slots(
                 evidence += [(domain, s) for s in sorted(unknown_evidence_due(session, domain, unknown))]
     return UnknownSlotReading(
         prep_block=prep_block, gold_overlay_open=gold_overlay_open,
+        deploy_over_count=over_count,
         item_by_slot=item_by_slot, bench_confirmed=confirmed.get('bench', {}),
         front_unknown=front_unknown, back_unknown=back_unknown,
         front_hits2=tuple(units2('front').items()), back_hits2=tuple(units2('back').items()),
@@ -954,6 +977,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         back_unknown=unknown.back_unknown,
         prep_block=unknown.prep_block,
         gold_overlay_open=unknown.gold_overlay_open,
+        deploy_over_count=unknown.deploy_over_count,
         unknown_evidence=unknown.evidence,
         star_unread_front=frozenset(star_unread_front),
         star_unread_back=frozenset(star_unread_back),
@@ -1086,6 +1110,7 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     full_read 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉 _SHOP_OPEN_OMIT_KEYS 里被面板挡住的键
     (键不出现,和「读了但没读到」区分开)。
     被门挡住的域(读数的 ``prep_block`` 非空)读数键给 None:front_line、back_line、board;备战席被挡(含金币说明浮层开着)时 bench 是 None。
+    人数证据对不上的帧(``deploy_over_count`` 置位:认出加候选的人数超过画面上阵人数)front_line、back_line、board 同样给 None(上阵两排本帧不采)。
     备战席判了、又读成全空、且不在合成特效窗内时,bench 是活跃容量个空格(``PrepFrameReading.bench_all_empty``)。
     标量按键看回执的可读位,没读到给 None;容量不在给 agent 的结果里。
     """
@@ -1095,7 +1120,8 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     board: dict[str, int] | None = None
     front_line: list[dict] | None = None
     back_line: list[dict] | None = None
-    if full_read and reading.portraits_loaded and reading.prep_block is None:
+    if (full_read and reading.portraits_loaded and reading.prep_block is None
+            and not reading.deploy_over_count):
         # 上阵行里每个角色带上这一帧认出的穿戴装备(按槽号对齐;没认出装备的角色 equips 为空)。
         worn = reading.occupied_equips or {}
         front_units = {s: replace(u, equips=worn.get(('front', int(s)), []))
@@ -1267,6 +1293,7 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                   '现在只认得数据拷贝仪和炫酷墨镜两种,别的骇客改件穿着时不在读数里。'
                   'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
                   '头像模板未加载→None;画面不干净、被浮层盖住时→None;'
+                  '认出的人数加未知格数超过画面上阵人数的帧→None(疑遮挡假未知,本帧不采);'
                   '开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
     'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9;'
                  '元素同 front_line(unit 的 star = 星级;这一帧没数到星是 None),slot=1..N;'
@@ -1274,6 +1301,7 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                  '现在只认得数据拷贝仪和炫酷墨镜两种,别的骇客改件穿着时不在读数里;'
                  '后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
                  '画面不干净、被浮层盖住时→None;'
+                 '认出的人数加未知格数超过画面上阵人数的帧→None(疑遮挡假未知,本帧不采);'
                  '开商店画面整键省略(遮挡不可靠,收店后用备战画面取))',
     'bench': '备战席视图 dict(BenchView:slots 的长度 = 这一帧画面上备战席的格数(默认 9);元素 dict '
              '{slot: 1..9(1基槽位号,空槽也带), kind: unit/supply_box/tome/bookcard/unknown/empty, '
