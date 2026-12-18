@@ -1,6 +1,6 @@
 ---
 name: sr-od-dev-yolo
-description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模型（YOLO）时用——第一次配置环境、查相关的仓库在哪、加一个新的识别种类、改已有的种类、看某个玩法为什么选这些识别类、查类别登记表和标注数据放在哪、收截图做标注、切子集、训练、验证、发布和接入。凡是「模型认不出某个东西」「给某个东西加一类识别」「识别模型的文件在哪」「补数据重训」都用，即使没明说。画面上固定图标和文字的识别（模板、文字匹配）归 od-dev-screen-onboarding，小地图定位归 sr-od-dev-map-data。英文: train SR YOLO detect model, add detect class, label screenshots, dataset layout.
+description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模型（YOLO）时用——第一次配置环境、查相关的仓库在哪、加一个新的识别种类、改已有的种类（并类、拆类、改名）、判断几样东西算不算同一个类、看某个玩法为什么选这些识别类、查类别登记表和标注数据放在哪、收截图做标注和派子 agent 复核、切子集、训练、验证、发布和接入。凡是「模型认不出某个东西」「给某个东西加一类识别」「这两种怪要不要并成一类」「识别模型的文件在哪」「补数据重训」都用，即使没明说。画面上固定图标和文字的识别（模板、文字匹配）归 od-dev-screen-onboarding，小地图定位归 sr-od-dev-map-data。英文: train SR YOLO detect model, add detect class, merge detect classes, label screenshots, dataset layout.
 ---
 
 # 星铁画面识别模型
@@ -39,6 +39,7 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 找文件：登记表、标注、脚本、模型各在哪；号码怎么对应 | `references/structure.md` |
 | 看一个类的图全不全（跑 `coverage.py`），或者要给它补截图 | `references/structure.md` 第 3 节 |
 | 给模型加一个新类 | `references/new-class.md` |
+| 几样东西算不算同一个类；并出来的类中文名怎么取；两个已有的类怎么并成一个 | `references/class_merge.md` |
 | 改已有的类：改游戏里的名字、并进已有的类、去掉一个类 | `references/new-class.md` 第 3 节 |
 | 改某个模型要认哪些类、哪些截图重复出现 | `references/structure.md` 第 5 节 |
 | 全量模型：认得所有类、给标注帮忙，怎么训、怎么用 | `references/full_model.md` |
@@ -48,7 +49,8 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 训练一个模型（全量模型或玩法的模型）：从检查数据到验结果 | `references/training.md` |
 | 某个模型和别的模型不一样的地方（认哪些类、留不留出、怎么算训好、要不要发布） | 它自己那一篇的「怎么训」一节：`references/full_model.md`、`references/world_patrol.md`、`references/sim_uni.md`。差分宇宙还没有分篇，见 `references/training.md` 开头 |
 | 训练完看报告：慢在哪一头，下次可以调什么 | `references/training.md` 第 3 节 |
-| 做一批标注：收截图、粗标、核对补标、复核、留出；框怎么画 | `references/labeling.md` |
+| 做一批标注：收截图、粗标、自己标、每张图发子 agent 复核、留出；框怎么画、准不准怎么判 | `references/labeling.md` |
+| 要派子 agent 复核一张图的标注：复核任务书怎么填、给它哪些材料 | `references/review_brief.md` |
 | 查重复的截图：怎么判、全量扫描报的三类（整张重复、重复的框、同一个东西标成了两个类）、入库前查、查出以后怎么处理 | `references/labeling.md` 第 4 节 |
 | 某个类的框有特别的画法；新加的类要不要记一条 | `references/special_classes.md` |
 | 自己在标注工具 X-AnyLabeling 里画框、改框 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节 |
