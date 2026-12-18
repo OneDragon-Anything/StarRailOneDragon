@@ -4,7 +4,8 @@
 不进 ``_wear_synthesis``、不数 ``WEAR_LIMIT``;库存减一照旧。
 融合召唤:穿戴时同进阶对合成对应特权件(净减 1 件),与基础档边同入 ``_wear_synthesis`` 循环逐轮求值;锻冶专家:刃:刃栏内合成进阶装备变为特权装备,变换折叠进 worn 单笔、次数扣减独立成笔。
 拒绝 = 零写 + 留存证据:坐标反查不到 → ``wear_item_xy_unresolved``;槽位解析失败(越界/空槽 = 陈旧提案)→ ``wear_target_unit_missing``;
-合成后仍超 ``WEAR_LIMIT`` → ``wear_over_cap_rejected``(上限按合成后计:穿着即合成可能净减件数)。
+合成后仍超 ``WEAR_LIMIT`` → ``wear_over_cap_rejected``(上限按合成后计:穿着即合成可能净减件数);
+反查命中但库存名单缺条目 → ``wear_not_in_inventory``(拒单回执代替抛异常——拖拽之后抛异常,框架会把节点从头重跑、每遍重新拖)。
 """
 
 from __future__ import annotations
@@ -206,7 +207,7 @@ def report_action_wear_equip_param(gs: GameState, param: Any,
     骇客改件写目标 ``corner_equip``(已有就顶替),其余 worn 集穿着即合成 → 目标单位所在域整表重建单写。
     row/slot = 画面物理槽位(计划步恒戳,机械拖拽落点),目标定位 = ``_locate_unit`` 纯槽位反查;拒绝分支(零写 + 留存证据):坐标反查不到 / 目标槽位解析失败 / 合成后超上限。
     目标格是未知格(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:<排><槽号>``;带了照常,那件穿到未知条目名下(对空名字照样成立)。
-    反查产物名直走 owned.remove 不加名单校验——反查表与名单同源产出,反查命中逻辑上必在名单;不一致态让它抛 ValueError 响亮暴露,不加防御出口。
+    反查产物摘除前做存在性前置(反查表与名单同源产出,不一致态 = 读屏后名单已变):名单缺条目 = 拒单 ``wear_not_in_inventory`` 零写就地返回——检查在域账之前,骇客改件的 corner 写与普通分支的穿戴域写、次数笔、摘除都不落;抛异常会让框架把节点从头重跑、每遍重新拖。
     """
     _validate_sig(sig, ('logic_action',))
     from dataclasses import replace as _dc_replace
@@ -236,6 +237,11 @@ def report_action_wear_equip_param(gs: GameState, param: Any,
         return _reject(f'target_unknown:{param.row}{param.slot}',
                        f'({param.row},{param.slot}) 是认得出的角色',
                        '未知格(有东西但认不出;参数没带 force_unknown)')
+    if item not in (gs.equips.value or []):
+        # 拒单发生在拖拽之后:抛异常会让框架把节点从头重跑、每遍重新拖。
+        return _reject('wear_not_in_inventory',
+                       f'库存名单含反查产物 {item!r}',
+                       '名单缺该条目(禁消费窗口;读屏后名单已变)')
     if is_hacker_mod(item):
         # 骇客改件穿到卡片左上角:不占下面的装备位,不进穿着即合成、不数上限;已有件按顶替记
         new_unit = replace(unit, corner_equip=item)
@@ -266,7 +272,7 @@ def report_action_wear_equip_param(gs: GameState, param: Any,
         evidence += '|forge_privilege'
     _write_mutated_domain(gs, domain, idx, new_unit, _grp_sig,
                           evidence=evidence)
-    # 反查产物直摘(零名单校验;不一致态自然 ValueError 响亮,见 docstring)。
+    # 反查产物摘除(存在性前置已在域账前拒单兜住,见 docstring)。
     owned = list(gs.equips.value or [])
     owned.remove(item)
     gs.write_logic(gs.equips, owned, produced_by=_PRODUCER,
