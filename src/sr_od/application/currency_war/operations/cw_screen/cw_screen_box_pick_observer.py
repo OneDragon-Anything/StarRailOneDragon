@@ -54,8 +54,8 @@ BOX_AREAS_MISSING_REASON: str = '武装箱选择画面档缺卡名行或装备�
 BOX_PICK_EXTRAS_DOC: dict[str, str] = {
     'cards': '四张候选装备卡 list(恒四项),按画面从左到右,每项 {slot, name, cx, cy}:'
              'slot 从 1 数(选卡动作 op 的 param.slot 直接用它,恒等于画面物理卡位);'
-             'name 为画面上的原样名(对不上名单的格在里面,看回执 unknown_slots.options;'
-             '整格没读到字的格 name 是 null);'
+             'name 为名单规范名(对得上名单的格),认不出的格给画面上的原样名'
+             '(认不出的格号看回执 unknown_slots.options;整格没读到字的格 name 是 null);'
              'cx/cy 是这一张卡的点击坐标(1080p 像素,点卡名带下方避「查看详情」按钮);'
              '名单里有认不出的格的那一帧整份不给坐标(认不出的格点击点待实机验证)。'
              '可能同名(同装备多张)。对应装备效果用 MCP cw_equip_lookup 查。',
@@ -108,7 +108,8 @@ def box_pick_extras_of(reading: BoxPickFrameReading,
                        points: list[tuple[int, int]] | None = None) -> dict:
     """把这一帧的读数拼成给 agent 看的结果(合并为 cards=[{slot, name, cx, cy}])。
 
-    ``name`` = 画面上的原样名;整格没读到字的格照列、名字给空(画面档建了逐卡区,格号有依据)。
+    ``name`` = 名单规范名(对得上名单的格,近似纠回的格也给规范名);认不出的格给画面上的原样名,
+    整格没读到字的格照列、名字给空(画面档建了逐卡区,格号有依据)。
     画面档缺卡名行或装备卡区(配置问题)时 ``cards`` 是空表。
     ``points`` = 这一帧可用的点击点(与 ``reading.resolved`` 同长同序);给了就随每张卡输出
     ``cx`` / ``cy``。没给(名单里有认不出的格、或调用方只有读数)就没有这两个键。
@@ -120,11 +121,12 @@ def box_pick_extras_of(reading: BoxPickFrameReading,
 
     cards: list[dict] = []
     for slot_no, r in enumerate(reading.resolved, 1):
+        name = r.canon if r.tier != SLOT_UNKNOWN else (r.raw or None)
         if points is not None and slot_no <= len(points):
             cx, cy = points[slot_no - 1]
-            cards.append(indexed_point_item(slot_no, cx, cy, name=r.raw or None))
+            cards.append(indexed_point_item(slot_no, cx, cy, name=name))
         else:
-            cards.append(indexed_item(slot_no, name=r.raw or None))
+            cards.append(indexed_item(slot_no, name=name))
     return {'cards': cards}
 
 
