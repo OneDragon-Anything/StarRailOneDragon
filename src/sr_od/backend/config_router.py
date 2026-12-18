@@ -462,7 +462,8 @@ def _build_routes() -> dict[str, RouterEntry]:
             app_id='echo_of_war',
             description='历战余响(周本)计划:plan_list 由全部周本关卡全量补齐,不支持增删条目 ——'
                         '改某关卡的挑战次数用 update(mission_id 定位,原位替换,顺序不变);'
-                        'add/delete 写穿当前实例缓存,下一次一条龙 run 立即生效,无需重启',
+                        'add/delete 写穿当前实例缓存,下一次一条龙 run 立即生效,无需重启;'
+                        'prefer_cultivation_target 是「优先养成目标」开关(缺省开),用 set 改',
             item_from_dict=_trailblaze_power_item_from_dict,  # 条目结构与开拓力计划同型(复用 TrailblazePowerPlanItem)
             get_config=_echo_of_war_get_config,
             validate_item=_echo_of_war_validate_item,
@@ -471,7 +472,16 @@ def _build_routes() -> dict[str, RouterEntry]:
             delete=None,
             id_kind='mission_id',
             item_kind='dataclass',
-            supported_ops=('get', 'update', 'describe'),
+            supported_ops=('get', 'set', 'update', 'describe'),
+            field_schema={
+                'prefer_cultivation_target': {
+                    'type': 'bool',
+                    'desc': '优先养成目标:开着时先打游戏培养目标需要的周本(历战余响页签里排第一的那一行),'
+                            '本周剩下的奖励次数都给它,配队和支援取那个周本在计划列表里的设置;'
+                            '没设培养目标、页签没读出来时,照计划列表打;'
+                            '那个周本不在指南数据里时也打,用游戏当前的配队、不带支援。关着时只按计划列表打',
+                },
+            },
             item_schema=[                {'name': 'mission_id', 'type': 'str', 'required': True,
                  'note': '周本关卡唯一 id:「生存索引 历战余响 {关卡} {区域}」;可用关卡先 get_config 读现有列表'},
                 {'name': 'plan_times', 'type': 'int', 'required': True,

@@ -1,7 +1,7 @@
-from typing import List, Optional
 
 from one_dragon.base.config.yaml_config import YamlConfig
 from one_dragon.utils.i18_utils import gt
+from one_dragon_qt.widgets.setting_card.yaml_config_adapter import YamlConfigAdapter
 from sr_od.application.trailblaze_power.trailblaze_power_config import (
     TrailblazePowerPlanItem,
 )
@@ -21,15 +21,15 @@ def get_war_mission_list(guide_data: SrGuideData) -> list[GuideMission]:
 
 class EchoOfWarConfig(YamlConfig):
 
-    def __init__(self, guide_data: SrGuideData, instance_idx: Optional[int] = None):
+    def __init__(self, guide_data: SrGuideData, instance_idx: int | None = None):
         YamlConfig.__init__(self, 'echo_of_war', instance_idx=instance_idx)
 
         self.guide_data = guide_data
-        self.plan_list: List[TrailblazePowerPlanItem] = []
+        self.plan_list: list[TrailblazePowerPlanItem] = []
         self.init_plan_list()
 
     def init_plan_list(self):
-        war_list: List[GuideMission] = get_war_mission_list(self.guide_data)
+        war_list: list[GuideMission] = get_war_mission_list(self.guide_data)
 
         id_2_plan = {}
 
@@ -45,7 +45,7 @@ class EchoOfWarConfig(YamlConfig):
             id_2_plan[mission_id] = item
 
         for war in war_list:
-            existed_plan = id_2_plan.get(war.unique_id, None)
+            existed_plan = id_2_plan.get(war.unique_id)
             if existed_plan is None:
                 item = TrailblazePowerPlanItem(
                     mission_id=war.unique_id,
@@ -68,7 +68,7 @@ class EchoOfWarConfig(YamlConfig):
         """
         changed = False
         while True:
-            plan_list: List[TrailblazePowerPlanItem] = self.plan_list
+            plan_list: list[TrailblazePowerPlanItem] = self.plan_list
             if not plan_list:  # 空计划:无东西可重置,且 any_incomplete 永远 False 会死循环
                 break
             if all(item.plan_times <= 0 for item in plan_list):
@@ -91,7 +91,7 @@ class EchoOfWarConfig(YamlConfig):
             self.save()
 
     @property
-    def next_plan_item(self) -> Optional[TrailblazePowerPlanItem]:
+    def next_plan_item(self) -> TrailblazePowerPlanItem | None:
         """
         按规划配置列表,找到第一个还没有完成的去执行
         :return: 下一个需要执行的计划
@@ -135,6 +135,23 @@ class EchoOfWarConfig(YamlConfig):
             return True
         return False
 
+    @property
+    def prefer_cultivation_target(self) -> bool:
+        """
+        优先养成目标:开着时先打游戏里培养目标需要的那个周本,本周剩下的奖励次数都给它;
+        没设培养目标或页签没读出来时照计划列表打。旧配置文件没有这一项时读进来是开。
+        :return:
+        """
+        return self.get('prefer_cultivation_target', True)
+
+    @prefer_cultivation_target.setter
+    def prefer_cultivation_target(self, new_value: bool) -> None:
+        self.update('prefer_cultivation_target', new_value)
+
+    @property
+    def prefer_cultivation_target_adapter(self) -> YamlConfigAdapter:
+        return YamlConfigAdapter(self, 'prefer_cultivation_target', True)
+
     def save(self) -> None:
         """
         保存
@@ -152,6 +169,8 @@ class EchoOfWarConfig(YamlConfig):
             }
             for i in self.plan_list
         ]
+
+        data['prefer_cultivation_target'] = self.prefer_cultivation_target
 
         self.data = data
         YamlConfig.save(self)
