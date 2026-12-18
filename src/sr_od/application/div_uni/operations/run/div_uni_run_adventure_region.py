@@ -37,19 +37,23 @@ AREA_INTERACT_TEXT: str = '文本-交互对象'
 AREA_FLOOR_TYPE: str = '楼层类型'
 #: 挑战进行中的倒计时文字
 AREA_REMAINING_TIME: str = '文本-剩余时间'
+#: 按轮次走的挑战进行中顶部的「第N轮」文字,和「剩余时间」二选一
+AREA_CHALLENGE_ROUND: str = '文本-挑战轮次'
 #: 倒计时数字读数区(只写日志和失败状态用)
 AREA_REMAINING_READOUT: str = '读数-剩余时间'
 
 
 def is_challenge_running(ctx: SrContext, screen: MatLike) -> bool:
-    """认「挑战进行中」:对局探索顶上的「剩余时间」倒计时文字。
+    """认「挑战进行中」:顶上的「剩余时间」(倒计时制)或「第N轮」(轮次制)任一在。
 
     :param ctx: 上下文(读画面档区域)
     :param screen: 当前截图,RGB 口径
-    :return: 认出倒计时文字返回 True
+    :return: 任一标志文字认出返回 True
     """
-    return find_area(ctx=ctx, screen=screen, screen_name=EXPLORE_SCREEN,
-                     area_name=AREA_REMAINING_TIME) == FindAreaResultEnum.TRUE
+    return (find_area(ctx=ctx, screen=screen, screen_name=EXPLORE_SCREEN,
+                      area_name=AREA_REMAINING_TIME) == FindAreaResultEnum.TRUE
+            or find_area(ctx=ctx, screen=screen, screen_name=EXPLORE_SCREEN,
+                         area_name=AREA_CHALLENGE_ROUND) == FindAreaResultEnum.TRUE)
 
 
 class DivUniRunAdventureRegion(SrOperation):
@@ -79,8 +83,8 @@ class DivUniRunAdventureRegion(SrOperation):
       提示:…)」:人在起点线和门之间的路上,门还睡着;可先人工走到起点线
       再重新发起;
     - 「按了 3 次交互键挑战没开始(「F 开始挑战」还在)」/「按了交互键以后
-      等了 5 轮,既没有倒计时也没有「F 开始挑战」」:挑战可能已开始而倒计时
-      没认出,等一会儿再重新发起(会从「挑战进行中」接着等);
+      等了 5 轮,既没有「剩余时间」或「第N轮」也没有「F 开始挑战」」:挑战
+      可能已开始而标志文字没认出,等一会儿再重新发起(会从「挑战进行中」接着等);
     - 「挑战没结束:等了 N 秒还没出「挑战结束」页(最后读到的剩余时间 T)」:
       挑战多半还在跑,等它自己结束后重新发起;
     - 「点了 5 轮空白,挑战结束页还在」:结束页版式可能变了;
@@ -341,7 +345,7 @@ class DivUniRunAdventureRegion(SrOperation):
     def start_challenge(self) -> OperationRoundResult:
         screen = self.last_screenshot
         if is_challenge_running(self.ctx, screen):
-            log.info('%s 倒计时出现,挑战已开始', self.display_name)
+            log.info('%s 挑战开始的标志出现,挑战已开始', self.display_name)
             return self.round_success(status=DivUniRunAdventureRegion.STATUS_CHALLENGE_STARTED)
         text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, AREA_INTERACT_TEXT)
         if text != '':
@@ -362,8 +366,9 @@ class DivUniRunAdventureRegion(SrOperation):
             file_name = self.save_screenshot(prefix='开始挑战失败')
             log.info('%s 失败(按了交互键以后等了 %d 轮,既没有倒计时也没有「F 开始挑战」),存图 %s',
                      self.display_name, self._start_blank_rounds, file_name)
-            return self.round_fail(status='按了交互键以后等了 5 轮,既没有倒计时也没有「F 开始挑战」')
-        return self.round_wait(status='提示没了,等倒计时出现,再看一轮', wait=1)
+            return self.round_fail(status=(
+                '按了交互键以后等了 5 轮,既没有「剩余时间」或「第N轮」也没有「F 开始挑战」'))
+        return self.round_wait(status='提示没了,等「剩余时间」或「第N轮」出现,再看一轮', wait=1)
 
     @node_from(from_name='看站点状态', status=STATUS_GO_FIND_START_LINE)
     @operation_node(name='往前走')
