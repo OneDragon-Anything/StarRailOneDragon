@@ -269,3 +269,14 @@
 | 主角光环选择 CwScreenAuraSelect | `cw_screen_aura_select.py` | PickAura(画面 op 的动作节点调它并读结果;判效节点看到替换确认弹窗在场 → `round_success` 交回主循环,由 `CwScreenAuraReplaceConfirm` 接管) |
 
 注册表外的执行体(不经 `cw_action_registry.py` 派发):三个刷新建议动作(RefreshNodeOptions / RefreshSupply / RefreshInvestCards)走各画面 op 内置刷新链(§2,刷新即终结);结算确认 `CwOpSettleConfirm`(`operations/cw_op/cw_op_settle_confirm.py`,上报 settle_confirm 推进节点)住结算画面,非策略决策环产物;茶歇开启 `CwOpenTeaBreakReward`(`operations/cw_op/cw_open_tea_break_reward.py`,上报 tea_break_finish 推进节点)住茶歇奖励画面,同形态非策略决策环产物。
+
+**推进类步骤做成哪一种**。推进类步骤 = 点一个位置固定的东西,点完游戏自己把流程往前推,这一步不带选择。按下面选实现:
+
+- 一条龙点了以后要记账的:用带记账的动作 op,已有的可直调(例:结算「继续挑战」= `CwOpSettleConfirm`)。
+- 不记账、静态点击点得动的:机械操作 `CwClickScreenArea`,画面档给按钮建区域。
+- 不记账、按钮是实测对静态点击免疫的胶囊按钮:机械操作 `CwCapsuleDragClick`。
+- 不记账、但点之前要先认画面子态(点错会买到别的东西)、或点完要看到证据才算数的:另做专用机械操作,入口认子态、点完复查(先例:开拓商店首开解锁 `CwUnlockTrainShop`)。
+- 目标画面只有一个、跳转关系已建的:现成的 MCP `goto_screen` 已覆盖,不新做。
+- 一条龙自己也不点的:判不做。
+
+机械操作(不是动作 op,不记账、不写回执)的清单见 SKILL.md §1.4。
