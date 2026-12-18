@@ -23245,3 +23245,41 @@
     - 95
     goto_list:
     - 差分宇宙-探索
+- screen_id: currency_war_settlement_anim
+  screen_name: 货币战争-结算-演出
+  pc_alt: false
+  area_list:
+  - area_name: 结算-演出-进度变化值-右侧
+    area_type: none
+    pc_rect:
+    - 1040
+    - 455
+    - 1210
+    - 585
+  - area_name: 结算-演出-进度变化值-下方
+    area_type: none
+    pc_rect:
+    - 860
+    - 680
+    - 1080
+    - 800
+  - area_name: 标识-挑战进度
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 860
+    - 350
+    - 1060
+    - 425
+    text: 挑战进度
+    lcs_percent: 0.9
+  - area_name: 标识-点击空白加速
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 870
+    - 874
+    - 1050
+    - 922
+    text: 点击空白加速
+    lcs_percent: 0.8
