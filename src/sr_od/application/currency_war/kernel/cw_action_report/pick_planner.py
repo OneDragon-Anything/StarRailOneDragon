@@ -25,6 +25,7 @@ from sr_od.application.currency_war.kernel.cw_events import (
 from sr_od.application.currency_war.kernel.cw_gain_chain import gain_character
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
+    DeployedView,
     GameState,
     LogicOutcome,
     _emit_defect,
@@ -119,7 +120,7 @@ def _grant_joy_conditional(gs: GameState, sig: ChannelSig,
 
 def _apply_equip_branch(gs: GameState, norm_item: str,
                      sig: ChannelSig) -> LogicOutcome:
-    """装备入账分支(确定性通道):入栏 + 获得后果链。"""
+    """装备入账分支(确定性通道):入栏 + 获得后果链;同时清掉场上银狼LV.999 名下的左上角件(升星再选卡把旧件换下,不退回装备库存)。"""
     if not norm_item:
         # 件名未解析:禁猜。equips 值不变重写一行 + 落缺陷证据行(值没变,只标记这次上报)。
         if gs.equips.value is not None:
@@ -130,6 +131,7 @@ def _apply_equip_branch(gs: GameState, norm_item: str,
                      actual='unresolved', evidence='planner_landing',
                      sig=sig, kind='planner_equip_name_unresolved')
         return LogicOutcome(applied=True, reason='equip_name_unresolved')
+    _clear_wolf_corner_equip(gs, sig)
     inv = gs.equips.value
     if inv is not None:
         gs.write_logic(gs.equips, list(inv) + [norm_item],
@@ -141,6 +143,28 @@ def _apply_equip_branch(gs: GameState, norm_item: str,
     return LogicOutcome(applied=True,
                         reason=f'equip_applied(consequence={c.granted or "none"},'
                                f'placed={c.performed})')
+
+
+def _clear_wolf_corner_equip(gs: GameState, sig: ChannelSig) -> None:
+    """场上银狼LV.999 名下的左上角件清空:升星再选卡选到装备卡时游戏把她左上角的旧件换下、不回装备库存;
+    只清上场位(备战席名下恒无);场上没有她或她名下没有左上角件时不写行。"""
+    view = gs.deployed.value
+    if view is None:
+        return
+    front = list(view.front_slots or [])
+    back = list(view.back_slots or [])
+    cleared = False
+    for slots in (front, back):
+        for i, u in enumerate(slots):
+            if (u is not None and u.char_id == _LV999_ID
+                    and getattr(u, 'corner_equip', None)):
+                slots[i] = replace(u, corner_equip=None)
+                cleared = True
+    if cleared:
+        gs.write_logic(gs.deployed,
+                       DeployedView(front_slots=front, back_slots=back),
+                       produced_by=_PLANNER_PRODUCER,
+                       evidence='planner_equip_corner_clear', sig=sig)
 
 
 def _apply_upgrade_transform(gs: GameState,

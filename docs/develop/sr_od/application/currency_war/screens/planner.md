@@ -21,7 +21,7 @@
 
 | 动作 op(动作类型清单参数) | 发出方式 | 上报 | 触发返回外循环 |
 |---|---|---|---|
-| `CwActionPickPlannerOp`(`CwActionPickPlannerParam`) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪 = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`,都零点击零回执;点卡坐标 = 动作 op 自己调 `planner_card_point(ctx, slot)` 按画面档「骇入选项-左卡/右卡」推导(画面 op 不算点);确认钮 = 画面档「按钮-骇入确认」中心,不截图不找钮 | 即时单相 `report_action_pick_planner_param`(动作 op 确认点击后一口写,宿主 = `kernel/cw_action_report/pick_planner.py`:条件效果分支 rider 先行 → 装备效果分支入栏+获得后果链 / 升费效果分支变换窗三态+`lv999_cost_tier` 档行 / unknown 保留证据 / unrouted 兜底零写;分支类型与归一名由上报函数按 `slot` 读状态容器 `planner_opts` 现判,参数只带 `slot`),随后自己写回执(`detail` = `slot=N name=…`) | 是(发出即终结):点卡+确认链发出并上报后 `round_success` 结束本次访问、返回主循环;动作 op 交回失败以 `round_fail` 结束本次访问;确认未生效由外循环重识别重派(见 §5) |
+| `CwActionPickPlannerOp`(`CwActionPickPlannerParam`) | 画面 op 经共用助手 `CwOperation.run_action_op` 派发(构造、执行、读结果三步合一),两参构造 `(ctx, param)`,不构造执行环境;入口先查对局状态——没有对局上下文、候选名单未就绪 = 首轮返回带原因的失败,`slot` 越界 = 构造 op 时抛 `ValueError`,都零点击零回执;点卡坐标 = 动作 op 自己调 `planner_card_point(ctx, slot)` 按画面档「骇入选项-左卡/右卡」推导(画面 op 不算点);确认钮 = 画面档「按钮-骇入确认」中心,不截图不找钮 | 即时单相 `report_action_pick_planner_param`(动作 op 确认点击后一口写,宿主 = `kernel/cw_action_report/pick_planner.py`:条件效果分支 rider 先行 → 装备效果分支入栏+获得后果链,同时清掉场上银狼LV.999 名下的左上角件 / 升费效果分支变换窗三态+`lv999_cost_tier` 档行 / unknown 保留证据 / unrouted 兜底零写;分支类型与归一名由上报函数按 `slot` 读状态容器 `planner_opts` 现判,参数只带 `slot`),随后自己写回执(`detail` = `slot=N name=…`) | 是(发出即终结):点卡+确认链发出并上报后 `round_success` 结束本次访问、返回主循环;动作 op 交回失败以 `round_fail` 结束本次访问;确认未生效由外循环重识别重派(见 §5) |
 
 决策动作 node 选卡+确认链(点卡+确认+即时自上报+回执整体经动作 op `cw_pick_planner_action.py::CwActionPickPlannerOp`,派发 param 携真实选中 `slot`;取点与确认都在动作 op 里,画面 op 只做决策出口守卫):
 
@@ -57,7 +57,7 @@ options = 观察轮 obs 载体(恒两卡;候选空 = 守卫① 具名 round_fail
 
 ## 6. 状态上报面
 
-本屏无 chosen_hack 写端(该字段位申报不变,cw_game_state 字段注释)。**动作侧即时上报**:动作 op 确认点击后经 `report_action_pick_planner_param`(即时单相一口写,宿主 = `kernel/cw_action_report/pick_planner.py`)按效果分支写——条件效果分支 rider 先行;装备效果分支 `equips` 入栏+获得后果链 / 升费效果分支 `bench`/行域变换 + `lv999_cost_tier` 档行(cw_game_state 字段注释)/ unknown 零记账+保留证据(弱化词卡文落此)/ unrouted 兜底零写。候选观察:`report_screen_planner_obs` 候选写状态容器 `planner_opts` 槽(恒写,空桶照写)。字段语义 = cw_game_state planner_opts/lv999_cost_tier 字段注释。
+本屏无 chosen_hack 写端(该字段位申报不变,cw_game_state 字段注释)。**动作侧即时上报**:动作 op 确认点击后经 `report_action_pick_planner_param`(即时单相一口写,宿主 = `kernel/cw_action_report/pick_planner.py`)按效果分支写——条件效果分支 rider 先行;装备效果分支 `equips` 入栏+获得后果链,同时清掉场上银狼LV.999 名下的左上角件 / 升费效果分支 `bench`/行域变换 + `lv999_cost_tier` 档行(cw_game_state 字段注释)/ unknown 零记账+保留证据(弱化词卡文落此)/ unrouted 兜底零写。候选观察:`report_screen_planner_obs` 候选写状态容器 `planner_opts` 槽(恒写,空桶照写)。字段语义 = cw_game_state planner_opts/lv999_cost_tier 字段注释。
 
 ## 7. 子态与 overlay
 
