@@ -1815,20 +1815,33 @@ def read_row_equipped(
     prefix: str,
     count: int,
     deferred_logs: list[EquippedLog] | None = None,
-    hack_grays: dict[str, MatLike] | None = None,
 ) -> dict[int, list[str]]:
     """某排(前排/后排/备战栏)每槽 below-avatar 已穿装备 → {slot_idx: [装备名]}(纯读)。
+    只读卡片下面的装备位;卡片左上角的件由 :func:`read_row_corner_equips` 单独给
+    (穿着状态的骇客改件画在左上角,不占下面的装备位,不混进名单)。
     空槽 → 该 slot 不在 dict;读不清的名字 / 格子是 cw_equipment.EQUIP_UNKNOWN。与 read_deployed_rows(角色身份)互补。
-    ``hack_grays`` = 穿着状态的骇客改件模板 ``{装备名: 灰度图}``(cw_equipment.ensure_worn_hack_templates 的结果):
-    传了就在头像下方读数之外多认一次卡片左上角,认出的骇客改件插到该槽名单最前面(卡下没有装备的槽是 ``[骇客改件]``);
-    不传时行为和不认骇客改件时完全一样。
     纯读可进认一遍的工作线程(并发安全);deferred_logs 原样交给 read_equipped_below,工作线程里跑时要传。
     """
     below_rects = [(idx, avatar_to_below(r, prefix)) for idx, r in _ctx_slots(ctx, prefix, count)]
-    equipped = read_equipped_below(screen, merge_below_icon_tmpl(ctx, tmpl_grays), below_rects,
-                                   icon_top_y=equip_icon_top_y(prefix), deferred_logs=deferred_logs)
-    if hack_grays:
-        corner_rects = [(idx, avatar_to_hacker_corner(r)) for idx, r in _ctx_slots(ctx, prefix, count)]
-        for slot, name in read_worn_hack_mods(screen, hack_grays, corner_rects).items():
-            equipped[slot] = [name] + equipped.get(slot, [])
-    return equipped
+    return read_equipped_below(screen, merge_below_icon_tmpl(ctx, tmpl_grays), below_rects,
+                               icon_top_y=equip_icon_top_y(prefix), deferred_logs=deferred_logs)
+
+
+def read_row_corner_equips(
+    ctx: SrContext,
+    screen: MatLike,
+    hack_grays: dict[str, MatLike] | None,
+    prefix: str,
+    count: int,
+) -> dict[int, str]:
+    """某排(前排/后排)每槽卡片左上角认出的骇客改件 → {槽号: 件名}(纯读,与 :func:`read_row_equipped` 的
+    卡下装备读数互补)。空槽 / 没认出的槽不在返回里——9 种骇客改件只认得 2 种,这一份是读数不完整的
+    左上角读数,消费端按「读了但没认出」沿用对局状态里的现账。
+    ``hack_grays`` = 穿着状态的骇客改件模板 ``{装备名: 灰度图}``(cw_equipment.ensure_worn_hack_templates 的结果):
+    不传(空)→ 空表,行为和不认左上角时完全一样。
+    纯读可进认一遍的工作线程(并发安全)。
+    """
+    if not hack_grays:
+        return {}
+    corner_rects = [(idx, avatar_to_hacker_corner(r)) for idx, r in _ctx_slots(ctx, prefix, count)]
+    return read_worn_hack_mods(screen, hack_grays, corner_rects)

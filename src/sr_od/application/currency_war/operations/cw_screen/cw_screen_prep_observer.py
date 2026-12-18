@@ -25,6 +25,7 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     DeployedView,
     OreSight,
+    Unit,
     bench_slot_is_unknown,
     deployed_view_of_hits,
     game_state_of,
@@ -82,6 +83,17 @@ _ORE_HOOK_SIG: ChannelSig = ChannelSig(
 #: (判读面按组过滤本通道全部写行)。
 _DOT_HOOK_SIG: ChannelSig = ChannelSig(
     family='logic_hook', actor='CwScreenPrep', group_id='prep:env-dot')
+
+
+def _hits_with_corner(row: str, hits: list[tuple[int, Unit]],
+                      corners: dict | None) -> list[tuple[int, Unit]]:
+    """认出的左上角件放到一排上阵读数命中对应的角色上(frozen replace,进对账前)。
+    ``corners`` = 读数的 ``corner_equips``(``{(排, 槽号): 件名}``);那一格没认出时原样(Unit 缺省 None)。"""
+    out: list[tuple[int, Unit]] = []
+    for s, u in hits:
+        corner = (corners or {}).get((row, int(s)))
+        out.append((s, replace(u, corner_equip=corner) if corner else u))
+    return out
 
 
 def observe_prep_screen(
@@ -164,10 +176,13 @@ def observe_prep_screen(
         # 落状态容器 = 一次 observe 写 DeployedView(两排同帧合一,视图构造 = kernel deployed_view_of_hits)。
         # 商店开着、被门挡住时不上阵视图 → 传 None 给对账(不覆盖、不报漂移);头像模板未加载 → 换空载体。
         # 判成未知格的槽位(读链挂在读数上的集合;没判的排是 None)在视图里放上场未知格。
+        # 进对账前把这一帧认出的左上角件放到上阵读数对应的角色上:认出的格子以读数为准(进失配比对),
+        # 没认出的格子留空、由对账续接沿用现账;未知格不带左上角件(未知槽位在视图里由 unknown_unit 覆写)。
+        _corner = _reading.corner_equips
         _dep_view_in = (None if not _rows_read or not _reading.portraits_loaded else
                         deployed_view_of_hits(
-                            _reading.front_hits,
-                            _reading.back_hits,
+                            _hits_with_corner('front', _reading.front_hits, _corner),
+                            _hits_with_corner('back', _reading.back_hits, _corner),
                             back_capacity=(int(_bk_n)
                                            if (_bk_n := _reading.back_layout_slots)
                                            is not None else None),

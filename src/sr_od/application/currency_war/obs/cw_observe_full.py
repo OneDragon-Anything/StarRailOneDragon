@@ -90,6 +90,7 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
     plan_unknown_recheck,
     read_armory_boxes,
     read_ore_sights,
+    read_row_corner_equips,
     read_row_equipped,
     reread_frame_after_wait,
     settle_unknown_slots,
@@ -225,6 +226,9 @@ class PrepFrameReading:
     owned_cells: list[EquipCell] | None = None
     owned_equip_xy: dict | None = None
     occupied_equips: dict | None = None
+    #: 这一帧认出的卡片左上角件 ``{(排, 槽号): 件名}``;没读是 None(商店开着、装备模板未加载),
+    #: 没认出的槽不在 dict 里(9 种骇客改件只认得 2 种,读数不完整,写端与消费端沿用现账)。
+    corner_equips: dict | None = None
     node_slots: list | None = None
     substate: dict = field(default_factory=dict)
     bench_overflow: bool = False
@@ -492,19 +496,25 @@ def read_frame_marks(ctx: SrContext, frame: MatLike, light: PrepFrameLight, *,
 
 def read_worn_row(ctx: SrContext, frame: MatLike, equip_grays: Any, row: str, prefix: str,
                   n: int | None, logs: list[EquippedLog],
-                  hack_grays: dict | None = None) -> dict:
-    """认一排角色穿戴的装备 → ``{(排, 槽号): [件名]}``。纯计算。:param row: ``'front'`` / ``'back'``,只用来拼结果的键。
-    :param prefix: 这一排槽位在画面建档里的前缀(如 ``'前排'``、``'后排7槽'``)。:param n: 这一排的格数;前缀或格数为空 = 这一排不采集,返回空。
+                  hack_grays: dict | None = None) -> tuple[dict, dict]:
+    """认一排角色穿戴的装备 → ``(卡下装备, 左上角件)``:``({(排, 槽号): [件名]}, {(排, 槽号): 件名})``。纯计算。
+    两份各管各的位置:卡下装备 = 卡片下面装备位里的装备;左上角件 = 卡片左上角认出的骇客改件
+    (不占下面的装备位,不混进名单;没认出的槽不在 dict 里——只认得 2 种,消费端按「读了但没认出」沿用现账)。
+    :param row: ``'front'`` / ``'back'``,只用来拼结果的键。
+    :param prefix: 这一排槽位在画面建档里的前缀(如 ``'前排'``、``'后排7槽'``)。:param n: 这一排的格数;前缀或格数为空 = 这一排不采集,两份都返回空。
     :param logs: 认到的关注日志和证据图原料攒在这里,由调用方回到主线程按攒的顺序写。
-    :param hack_grays: 穿着状态的骇客改件模板 ``{装备名: 灰度图}``(None = 不认,名单里不会有骇客改件),原样传给 ``read_row_equipped``。
+    :param hack_grays: 穿着状态的骇客改件模板 ``{装备名: 灰度图}``(None = 不认左上角,第二份恒空),原样传给 ``read_row_corner_equips``。
     """
     occupied: dict = {}
+    corners: dict = {}
     if not prefix or not n:
-        return occupied
+        return occupied, corners
     for slot, names in read_row_equipped(ctx, frame, equip_grays, prefix, n,
-                                         deferred_logs=logs, hack_grays=hack_grays).items():
+                                         deferred_logs=logs).items():
         occupied[(row, int(slot))] = list(names)
-    return occupied
+    for slot, name in read_row_corner_equips(ctx, frame, hack_grays, prefix, n).items():
+        corners[(row, int(slot))] = name
+    return occupied, corners
 
 
 @dataclass
@@ -866,10 +876,12 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         # 后排穿戴装备用的档和格数取自并行段之前算好的那一份(一帧只算一次,三处共用)。
         eq_n: int | None = layout.get('n') if layout else None
         worn_back: dict = {}
+        corner_back: dict = {}
         if not shop_open and equip_grays is not None:
-            worn_back = read_worn_row(ctx, frame, equip_grays, 'back', layout.get('prefix', ''),
-                                      eq_n, back_logs, hack_grays=hack_grays)
-        return (receipt, gold_reread, eq_n, worn_back,
+            worn_back, corner_back = read_worn_row(ctx, frame, equip_grays, 'back',
+                                                   layout.get('prefix', ''),
+                                                   eq_n, back_logs, hack_grays=hack_grays)
+        return (receipt, gold_reread, eq_n, (worn_back, corner_back),
                 read_text_signals(ctx, frame, session, shop_open=shop_open))
 
     def _job_units() -> UnitRows:
@@ -878,15 +890,18 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
             front_hits=front_hits,
             star_unread_bench=star_unread_bench, star_unread_back=star_unread_back)
 
-    def _job_icons() -> tuple[FrameMarks, dict, IconSignals]:
+    def _job_icons() -> tuple[FrameMarks, tuple[dict, dict], IconSignals]:
         worn_front: dict = {}
+        corner_front: dict = {}
         if not shop_open and equip_grays is not None:
-            worn_front = read_worn_row(ctx, frame, equip_grays, 'front', '前排', 4, front_logs,
-                                       hack_grays=hack_grays)
-        return (read_frame_marks(ctx, frame, light, back_prefix=layout.get('prefix', '')), worn_front,
+            worn_front, corner_front = read_worn_row(ctx, frame, equip_grays, 'front', '前排', 4,
+                                                     front_logs, hack_grays=hack_grays)
+        return (read_frame_marks(ctx, frame, light, back_prefix=layout.get('prefix', '')),
+                (worn_front, corner_front),
                 read_icon_signals(ctx, frame, equip_grays, shop_open))
 
-    (receipt, gold_reread, eq_n, worn_back, texts), (units, (marks, worn_front, icons)) = _run_alongside(
+    (receipt, gold_reread, eq_n, (worn_back, corner_back), texts), \
+        (units, (marks, (worn_front, corner_front), icons)) = _run_alongside(
         _main, (_job_units, _job_icons), parallel=use_parallel)
 
     # 合成特效窗带计时(按这一局门连续命中多久算),只在主线程问:计时表不让并行段的工作线程碰。
@@ -935,6 +950,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
     owned_hits = icons.owned_hits
     owned_xy = None if owned_hits is None else _owned_dual_key_of(owned_hits)[1]
     occupied_equips = None if equip_grays is None else {**worn_front, **worn_back}
+    corner_equips = None if equip_grays is None else {**corner_front, **corner_back}
     node_slots = texts.node_slots
     # 白厄「可转化」标记:认完前后排才知道白厄在哪张卡片,所以排在并行段之后。合成特效期间闪光盖标记,不读。
     convert_marker = (read_convert_marker(ctx, frame, front_final, back_final, units.back_slots)
@@ -957,6 +973,7 @@ def read_prep_frame(ctx: SrContext, frame: MatLike, *, session: StrategySession 
         owned_cells=icons.owned_cells,
         owned_equip_xy=owned_xy,
         occupied_equips=occupied_equips,
+        corner_equips=corner_equips,
         node_slots=node_slots,
         substate={'node_seq': node_slots is not None, 'shop_cards': shop_open},
         bench_overflow=bench_overflow,
@@ -1122,11 +1139,15 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     back_line: list[dict] | None = None
     if (full_read and reading.portraits_loaded and reading.prep_block is None
             and not reading.deploy_over_count):
-        # 上阵行里每个角色带上这一帧认出的穿戴装备(按槽号对齐;没认出装备的角色 equips 为空)。
+        # 上阵行里每个角色带上这一帧认出的穿戴装备与左上角件(按槽号对齐;没认出的角色 equips 为空、
+        # corner_equip 为 None——读数只给本帧读到的,不拿对局状态里记着的值补,同星级没数到给 None 的口径)。
         worn = reading.occupied_equips or {}
-        front_units = {s: replace(u, equips=worn.get(('front', int(s)), []))
+        corner = reading.corner_equips or {}
+        front_units = {s: replace(u, equips=worn.get(('front', int(s)), []),
+                                  corner_equip=corner.get(('front', int(s))))
                        for s, u in reading.front_hits}
-        back_units = {s: replace(u, equips=worn.get(('back', int(s)), []))
+        back_units = {s: replace(u, equips=worn.get(('back', int(s)), []),
+                                 corner_equip=corner.get(('back', int(s))))
                       for s, u in reading.back_hits}
         # 羁绊计数按这一帧读出的上阵行现算;输入是不截断的前排 + 后排:前排空、后排有时照常算。未知格不算角色,不进输入。
         board = _recount_board(list(front_units.values()) + list(back_units.values()))
@@ -1290,18 +1311,20 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                   '或 null——空槽 kind=empty + unit=null 显式在场,按元素的 slot 取槽位号,不用数组下标)。'
                   'unknown = 有东西但认不出,这时 unit 的 char_id 是空字符串,star 是 null;'
                   '它算占着位置,不算角色,不要对它做动作。'
-                  'equips 的第一件可能是骇客改件(画面上在卡片左上角,不占卡片下面的 3 个装备位);'
-                  'corner_equip = 卡片左上角那件装备的名字,现在是恒 null(左上角识别还没接进读数,先占键);'
-                  '现在只认得数据拷贝仪和炫酷墨镜两种,别的骇客改件穿着时不在读数里。'
+                  'equips = 卡片下面装备位里的装备(最多 3 件);'
+                  'corner_equip = 卡片左上角那件装备的名字(骇客改件,不占下面的装备位、不计入 equips);'
+                  'null = 这一帧左上角没认出装备,不等于没有——现在只认得数据拷贝仪和炫酷墨镜两种,'
+                  '别的骇客改件穿着时这里是 null;装备模板未加载时 equips 为空、corner_equip 为 null。'
                   'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
+                  '合成特效窗内读数照给;'
                   '头像模板未加载→None;画面不干净、被浮层盖住时→None;'
                   '认出的人数加未知格数超过画面上阵人数的帧→None(疑遮挡假未知,本帧不采);'
                   '开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
     'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9;'
                  '元素同 front_line(unit 的 star = 星级;这一帧没数到星是 None),slot=1..N;'
-                 'equips 的第一件可能是骇客改件(画面上在卡片左上角,不占卡片下面的 3 个装备位);'
-                 'corner_equip 恒 null(左上角识别还没接进读数,先占键);'
-                 '现在只认得数据拷贝仪和炫酷墨镜两种,别的骇客改件穿着时不在读数里;'
+                 'equips = 卡片下面装备位里的装备(最多 3 件),corner_equip = 卡片左上角那件装备的名字'
+                 '(骇客改件,不占下面的装备位、不计入 equips);'
+                 '没认出是 null,不等于没有——现在只认得数据拷贝仪和炫酷墨镜两种,别的骇客改件穿着时这里是 null;'
                  '后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
                  '画面不干净、被浮层盖住时→None;'
                  '认出的人数加未知格数超过画面上阵人数的帧→None(疑遮挡假未知,本帧不采);'
