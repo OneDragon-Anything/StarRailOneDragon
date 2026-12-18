@@ -398,7 +398,7 @@ PROJECTION_AUDIT: dict[str, ProjectionAuditRow] = {
               '装配点),零逻辑写端'),
     'owned_equip_xy': ProjectionAuditRow(
         status=AUDIT_OBSERVATION_ONLY,
-        basis='装备库存坐标伴随域(名 → 格心坐标列表,穿装/工具记账按坐标反查):'
+        basis='装备库存坐标伴随域(名 → 格心坐标列表,穿装记账按坐标反查):'
               '观察写端三处(备战装配点观察 CwScreenPrep / MCP 直调刷新 '
               'CwEquipInventoryRefresh / sim 占位同步 _sync_owned_equip_xy_placeholders)'
               ',全走 gs.observe 禁 write_logic(写逻辑态会把伴随域写成逻辑态,'

@@ -200,7 +200,7 @@
 | 动作类型 | 说明 |
 |---|---|
 | FurnaceUse | 冶金炉:equip 模式 = 单笔 `write_logic_rand` 合并写(反查产物严格摘除工具 ∧ 目标件 → 同类别采样替换;采样池 = `cw_sim_equips.furnace_reroll` 同源);char 模式 = equips rand 合并(工具端严格摘除 + 穿戴件端状态推导名容错采样)+ 行域穿戴清空。变异重铸不走获得链。只动下面装备位的件。 |
-| PrivilegeCardUse | 特权赋予卡:equip 模式 = 单笔 `write_logic` 合并(源坐标反查 + 目标按槽位号取格,反查产物件名 → `privilege_counterpart` 特权名替换,前置 index 防静默空变换);char 模式 = fail-closed 零写保留证据。 |
+| PrivilegeCardUse | 特权赋予卡:equip 模式 = 单笔 `write_logic` 合并(源与目标按槽位号取格,反查产物件名 → `privilege_counterpart` 特权名替换,前置 index 防静默空变换);char 模式 = fail-closed 零写保留证据。 |
 | WrenchUse | 拆装扳手:两笔 `write_logic`——equips 合并(源键解析产物严格摘除工具 ∧ 追加目标角色全部穿戴件;源键解析不到 = `tool_src_slot_unresolved` 拒单零写)+ 行域穿戴清空;工具消耗品 −1 合并同笔。只动下面装备位的件。 |
 | PrecisionWrenchUse | 精密拆装扳手:同拆装扳手两笔 logic,equips 不移除工具(无限次用不递减);源键解析不到**豁免不拒单**(无消耗笔可拒,拒单 = 物理卸装无账),evidence 注记 `tool_src_slot_unresolved` 形态。只动下面装备位的件。 |
 | StaffProjectorUse | 员工投影仪:equips 反查产物严格摘除;复制走获得链 `gain_character(char,1★)`(落位→回调→3 合 1 升星);费用上限 ≤3 的前置检查按注册表现读。 |

@@ -2368,7 +2368,7 @@ class GameState:
     occupied_equips: Field[dict[str, list[str]]] = field(default_factory=Field)  # 开局初始值={} 开局真值(无穿戴),观察覆盖
     owned_equip_xy: Field[dict[str, list[tuple[int, int]]]] = field(default_factory=Field)
     # 装备库存坐标伴随域:名 → 格心坐标列表(1080p,同名多条 = 列表多元素);None = 观察域未就绪(反查不到拒单),{} = 真读到空。
-    # 决策消费面(穿装与工具记账按坐标反查),与 occupied_equips(审计面)语义不同;陈旧有行为后果(拖错格/错账),禁跨重观察帧复用快照坐标。
+    # 决策消费面(穿装记账按坐标反查),与 occupied_equips(审计面)语义不同;陈旧有行为后果(拖错格/错账),禁跨重观察帧复用快照坐标。
     # 只由观察写入(备战装配点/sim 占位同步/MCP 直调刷新),禁策略/动作逻辑写端、禁回填猜值;consumables = 死字段:零读零写,工具件实住 equips,修复待裁。
     owned_equip_cells: Field[list] = field(default_factory=Field)
     # 装备栏逐格伴随读数:占用格列表,按槽位号升序,元素 = {slot, name, cx, cy}(obs/cw_slot_schema.indexed_point_item

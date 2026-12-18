@@ -58,7 +58,7 @@ DEFECT_MUTATE_OUT_OF_SCOPE_KEPT: str = 'furnace_mutate_out_of_scope_kept'
 #: 同时是精密扳手豁免行的 evidence 注记(非拒单),判读按 applied/reason 区分。
 REJECT_TOOL_SRC_SLOT_UNRESOLVED: str = 'tool_src_slot_unresolved'
 REJECT_TOOL_TARGET_SLOT_UNRESOLVED: str = 'tool_target_slot_unresolved'
-#: 源坐标反查到名字、库存名单里已没有它(读屏后名单已变):拒单交回执,
+#: 源槽位取格到名字、库存名单里已没有它(读屏后名单已变):拒单交回执,
 #: 不再抛 ValueError(异常会让框架把节点从头重跑、每遍重新拖)。
 REJECT_TOOL_NOT_IN_INVENTORY: str = 'tool_not_in_inventory'
 #: 未知格拒单码前缀,后接 ``<排><槽号>``(如 ``target_unknown:front2``);跨动作同一种写法,卖、拖、穿装备、开件一致。
