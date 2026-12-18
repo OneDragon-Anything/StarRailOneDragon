@@ -270,8 +270,8 @@ class CwActionToolUseOp(CwOperation):
             f' → {tgt_desc} 拖曳已发(发出即记账,落地归观察对账)'
         if not outcome.applied:
             # 记账拒单如实进 round detail;机械成功语义不变(拖拽确实已发生),
-            # 不分支重试、不读屏验证。
-            detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落)'
+            # 不分支重试、不读屏验证;处置提示告诉 agent 重新读屏,禁补拖。
+            detail += f'；记账拒单:{outcome.reason}(拖拽已发生,账未落;重新读屏后再动作)'
         detail = forced_unknown_status(action, detail, outcome.reason)
         log.info(f'[cw][tool] {detail}')
         note_receipt(self, action, detail=detail, screen=SCREEN_NAME)

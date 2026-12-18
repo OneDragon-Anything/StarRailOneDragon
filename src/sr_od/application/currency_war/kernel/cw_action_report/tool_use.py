@@ -1,6 +1,6 @@
 """货币战争动作上报:工具原子七类字段写(report_action_*_use_param 七函数,机械半同构同住一文件)。机械执行直接上报:动作 op 不判成败,机械成功即按成功写状态容器(确定面 write_logic、随机面 write_logic_rand)。
 记账路径总契约:记账 = 坐标反查——动作 op 上报实际动过的坐标(源 = 工具 icon 格心;equip 模式目标 = 目标装备 icon 格心为第二反查键),kernel 经 ``gs.owned_equip_xy`` 反查出内容再记账;名称字段零消费(纯日志)。
-反查产物严格移除(反查命中但名单缺条目 = ValueError 响亮暴露,零防御);状态推导名维持 ``_remove_one`` 容错;反查/槽位解析失败 = applied=False 拒单零写(交还框架重派,禁补拖;精密扳手 consume=False 豁免不拒单)。
+反查产物严格摘除(摘不掉 = 名单缺条目,记账拒单零写、就地返回禁接第二笔——抛异常会让框架把节点从头重跑、每遍重新拖;工具 = ``tool_not_in_inventory``,equip 目标键 = ``tool_target_xy_unresolved``);状态推导名维持 ``_remove_one`` 容错;反查/槽位解析失败 = applied=False 拒单零写(交还框架重派,禁补拖;精密扳手 consume=False 豁免不拒单)。
 目标格是未知格(有东西但认不出):参数没带 ``force_unknown`` = 拒单 ``target_unknown:<排><槽号>``;带了冶金炉、扳手照常(只动条目名下的装备),投影仪复制角色要角色名、算不出,整笔零写。
 记账载体 = ``gs.equips``:工具消耗移除与效果分支同域合并单笔写,禁拆两笔(拆两笔 = 中间态 + 二次失配面)。变异面(冶金炉/特权卡,原地替换数量不变)不走获得链、不触发获得回调。
 动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.__init__`` docstring);本包 → 状态容器单向依赖。
@@ -57,6 +57,9 @@ DEFECT_MUTATE_OUT_OF_SCOPE_KEPT: str = 'furnace_mutate_out_of_scope_kept'
 #: 同时是精密扳手豁免行的 evidence 注记(非拒单),判读按 applied/reason 区分。
 REJECT_TOOL_XY_UNRESOLVED: str = 'tool_xy_unresolved'
 REJECT_TOOL_TARGET_XY_UNRESOLVED: str = 'tool_target_xy_unresolved'
+#: 源坐标反查到名字、库存名单里已没有它(读屏后名单已变):拒单交回执,
+#: 不再抛 ValueError(异常会让框架把节点从头重跑、每遍重新拖)。
+REJECT_TOOL_NOT_IN_INVENTORY: str = 'tool_not_in_inventory'
 #: 未知格拒单码前缀,后接 ``<排><槽号>``(如 ``target_unknown:front2``);跨动作同一种写法,卖、拖、穿装备、开件一致。
 REJECT_TARGET_UNKNOWN: str = 'target_unknown'
 
@@ -177,6 +180,32 @@ def _reject(sig: ChannelSig, reason: str, *, field_name: str,
     return LogicOutcome(applied=False, reason=reason)
 
 
+def _inventory_missing_reject(inv: list[str], name: str, sig: ChannelSig, *,
+                              reason: str, evidence: str) -> LogicOutcome | None:
+    """名单缺反查产物 = 记账拒单(拒绝理由按传入码:工具 = ``tool_not_in_inventory``,
+    equip 目标键 = ``tool_target_xy_unresolved``);在名单 = None(放行,不摘除——
+    特权卡全替换口径的存在性前置用)。"""
+    if name in inv:
+        return None
+    return _reject(sig, reason, field_name='equips',
+                   expected=f'库存名单含反查产物 {name!r}',
+                   actual='名单缺该条目(禁消费窗口;读屏后名单已变)',
+                   evidence=evidence)
+
+
+def _remove_strict(inv_copy: list[str], name: str, sig: ChannelSig, *,
+                   reason: str, evidence: str) -> LogicOutcome | None:
+    """反查产物严格摘除(拒单化):从名单副本摘掉该名一个实例;名单缺该条目
+    = 记账拒单,调用方就地返回、不再往下写(拖拽已发生,禁补拖,交还框架
+    决策循环刷新对照表重派);摘成 = None。"""
+    blocked = _inventory_missing_reject(inv_copy, name, sig,
+                                        reason=reason, evidence=evidence)
+    if blocked is not None:
+        return blocked
+    inv_copy.remove(name)
+    return None
+
+
 def _unknown_target_reject(param: Any, unit: Unit, sig: ChannelSig, *,
                            tool_name: str) -> LogicOutcome | None:
     """未知格记账守卫(拖到角色上的几类共用):目标格是未知格、参数没带 ``force_unknown`` → 拒单;
@@ -223,8 +252,9 @@ def _furnace_equip_branch(gs: GameState, param: Any, sig: ChannelSig,
                        rng: random.Random) -> LogicOutcome:
     """炉·拖装备入账分支:双键反查(源工具 + equip 目标件)→ 单笔合并
     采样替换写(rand 面)。目标件/工具名 = 反查产物(名称字段零消费);
-    反查不到 = 记账拒单(applied=False 零写);反查命中后的移除 = 严格
-    移除(名单缺条目 = 禁消费窗口违反,自然 ValueError 响亮暴露)。"""
+    反查不到 = 记账拒单(applied=False 零写);反查命中后的摘除 = 严格
+    摘除(名单缺条目 = 记账拒单 ``tool_not_in_inventory`` /
+    ``tool_target_xy_unresolved``,就地返回零写)。"""
     inv = _equips_inv(gs)
     if inv is None:
         _defect_zero_write(sig, DEFECT_BRIDGE_ZERO_WRITE,
@@ -258,10 +288,19 @@ def _furnace_equip_branch(gs: GameState, param: Any, sig: ChannelSig,
                            evidence='tool_furnace_equip',
                            detail='mutate_pool_unavailable')
         return LogicOutcome(applied=True, reason='furnace_pool_unavailable')
-    # 合并单笔:反查产物严格移除(工具 ∧ 目标件)∧ 追加采样替换(禁拆两笔)。
+    # 合并单笔:反查产物严格摘除(工具 ∧ 目标件)∧ 追加采样替换(禁拆两笔);
+    # 摘不成 = 记账拒单、就地返回(零写)。
     new_inv = list(inv)
-    new_inv.remove(tool)
-    new_inv.remove(item)
+    blocked = _remove_strict(new_inv, tool, sig,
+                             reason=REJECT_TOOL_NOT_IN_INVENTORY,
+                             evidence='tool_furnace_equip')
+    if blocked is not None:
+        return blocked
+    blocked = _remove_strict(new_inv, item, sig,
+                             reason=REJECT_TOOL_TARGET_XY_UNRESOLVED,
+                             evidence='tool_furnace_equip')
+    if blocked is not None:
+        return blocked
     new_inv.append(new_item)
     gs.write_logic_rand(
         gs.equips, new_inv, produced_by=TOOL_USE_REPORT_PRODUCER,
@@ -276,7 +315,7 @@ def _furnace_equip_branch(gs: GameState, param: Any, sig: ChannelSig,
 def _furnace_char_branch(gs: GameState, param: Any, sig: ChannelSig,
                       rng: random.Random) -> LogicOutcome:
     """炉·拖角色入账分支:源工具反查 → ①equips rand 合并写(白名单件采样替换,越白名单穿戴件保留原样 + 聚合留存证据);②行域穿戴清空 logic 写。
-    工具端 = 反查产物严格移除;穿戴件名 = 状态推导名(unit.equips),维持 ``_remove_one`` 容错(总契约不辖);槽位解析失败 = 拒单(applied=False)。"""
+    工具端 = 反查产物严格摘除(名单缺 = 拒单 ``tool_not_in_inventory``,就地返回零写);穿戴件名 = 状态推导名(unit.equips),维持 ``_remove_one`` 容错(总契约不辖);槽位解析失败 = 拒单(applied=False)。"""
     unit = _resolve_row_unit(gs, param.row, param.slot)
     if unit is None:
         return _reject(sig, DEFECT_TARGET_UNIT_MISSING,
@@ -332,10 +371,14 @@ def _furnace_char_branch(gs: GameState, param: Any, sig: ChannelSig,
                            evidence='tool_furnace_char',
                            detail='equips_unobserved')
         return LogicOutcome(applied=True, reason='furnace_equips_unobserved')
-    # ①合并单笔 rand 写:移除工具(反查产物,严格移除)+ 移除全部穿戴
-    # (状态推导名,_remove_one 容错)+ 追加替换与保留件。
+    # ①合并单笔 rand 写:摘除工具(反查产物,严格摘除拒单化)+ 移除全部
+    # 穿戴(状态推导名,_remove_one 容错)+ 追加替换与保留件。
     new_inv = list(inv)
-    new_inv.remove(tool)
+    blocked = _remove_strict(new_inv, tool, sig,
+                             reason=REJECT_TOOL_NOT_IN_INVENTORY,
+                             evidence='tool_furnace_char')
+    if blocked is not None:
+        return blocked
     for w in worn:
         _remove_one(new_inv, w)
     new_inv.extend(replacements)
@@ -414,11 +457,20 @@ def report_action_privilege_card_use_param(gs: GameState, param: Any,
                        actual=f'xy=({param.tgt_cx},{param.tgt_cy})',
                        evidence='tool_privilege_equip')
     target = privilege_counterpart(item)
-    # 合并单笔写(禁拆两笔——拆开会有中间态、二次失配)。前置 index:
-    # 反查命中但名单缺条目时自然 ValueError,防静默空变换。
-    inv.index(item)
+    # 合并单笔写(禁拆两笔——拆开会有中间态、二次失配)。前置存在性:
+    # 目标件不在名单 = 记账拒单,防静默空变换(全替换口径不摘除,同名多件
+    # 全替换语义照库存桥 transform_equip_to_privilege)。
+    blocked = _inventory_missing_reject(inv, item, sig,
+                                        reason=REJECT_TOOL_TARGET_XY_UNRESOLVED,
+                                        evidence='tool_privilege_equip')
+    if blocked is not None:
+        return blocked
     new_inv = list(inv)
-    new_inv.remove(tool)
+    blocked = _remove_strict(new_inv, tool, sig,
+                             reason=REJECT_TOOL_NOT_IN_INVENTORY,
+                             evidence='tool_privilege_equip')
+    if blocked is not None:
+        return blocked
     new_inv = [target if n == item else n for n in new_inv]
     gs.write_logic(gs.equips, new_inv, produced_by=TOOL_USE_REPORT_PRODUCER,
                    evidence=f'tool_privilege_equip:{item}>{target}',
@@ -432,7 +484,7 @@ def report_action_privilege_card_use_param(gs: GameState, param: Any,
 def _wrench_report(gs: GameState, param: Any, sig: ChannelSig, *,
                    tool_name: str, consume: bool) -> LogicOutcome:
     """扳手族共用实现:两笔 logic 写——①equips 合并写 = 移除工具(``consume``;精密扳手无限次不递减)+ 追加目标角色全部穿戴件;②目标角色行域穿戴清空。归属迁移非获得,不走获得链。
-    按 consume 分裂处置:拆装扳手(consume=True)反查不到 = 拒单零写;精密扳手(consume=False)豁免不拒单——无消耗笔可拒,拒单 = 物理卸装无账、语义倒退,equips 追加与行域清空照写,evidence 注记本码形态。
+    按 consume 分裂处置:拆装扳手(consume=True)反查不到 = 拒单零写,名单缺条目 = 拒单 ``tool_not_in_inventory`` 就地返回(两笔都不写);精密扳手(consume=False)豁免不拒单——无消耗笔可拒,拒单 = 物理卸装无账、语义倒退,equips 追加与行域清空照写,evidence 注记本码形态。
     槽位解析失败 = 拒单(applied=False)。"""
     _validate_sig(sig, ('logic_action',))
     unit = _resolve_row_unit(gs, param.row, param.slot)
@@ -469,8 +521,13 @@ def _wrench_report(gs: GameState, param: Any, sig: ChannelSig, *,
     else:
         new_inv = list(inv)
         if consume:
-            # 反查产物严格移除(命中但名单缺条目 = 禁消费窗口违反)。
-            new_inv.remove(tool)
+            # 反查产物严格摘除:名单缺 = 记账拒单、就地返回(第二笔行域
+            # 清空不写——不能带着没摘成的账接着写)。
+            blocked = _remove_strict(new_inv, tool, sig,
+                                     reason=REJECT_TOOL_NOT_IN_INVENTORY,
+                                     evidence=ev)
+            if blocked is not None:
+                return blocked
         new_inv.extend(worn)
         gs.write_logic(gs.equips, new_inv,
                        produced_by=TOOL_USE_REPORT_PRODUCER,
@@ -501,7 +558,7 @@ def report_action_precision_wrench_use_param(gs: GameState, param: Any,
 
 def _projector_report(gs: GameState, param: Any, sig: ChannelSig, *,
                       tool_name: str, cost_gate: int) -> LogicOutcome:
-    """投影仪族共用实现:源工具反查 → ①equips logic 写,反查产物严格移除;②获得走链 ``gain_character(char, 1★)``(复制进席触发 3 合 1,席满溢出归链语义)。
+    """投影仪族共用实现:源工具反查 → ①equips logic 写,反查产物严格摘除(名单缺 = 拒单 ``tool_not_in_inventory``,复制进席不写);②获得走链 ``gain_character(char, 1★)``(复制进席触发 3 合 1,席满溢出归链语义)。
     费用门(≤3,注册表现读 ``bench_char_cost``)前置查 = 防御纵深(发出点判据面已覆盖),超门 = 留存证据零写(applied=True 保留)。
     源键反查不到 = 记账拒单(消耗笔辖域);槽位解析失败 = 拒单(applied=False)。
     目标格是未知格且带了 ``force_unknown``:复制角色要角色名、算不出,整笔零写(工具也不记消耗),``applied=True``、原因写明。"""
@@ -546,7 +603,13 @@ def _projector_report(gs: GameState, param: Any, sig: ChannelSig, *,
                            evidence=ev, detail='equips_unobserved')
     else:
         new_inv = list(inv)
-        new_inv.remove(tool)
+        # 严格摘除:名单缺 = 记账拒单、就地返回(复制进席不写——不能带着
+        # 没摘成的账接着写)。
+        blocked = _remove_strict(new_inv, tool, sig,
+                                 reason=REJECT_TOOL_NOT_IN_INVENTORY,
+                                 evidence=ev)
+        if blocked is not None:
+            return blocked
         gs.write_logic(gs.equips, new_inv,
                        produced_by=TOOL_USE_REPORT_PRODUCER,
                        evidence=f'{ev}#consume', sig=sig)
