@@ -63,6 +63,7 @@ class CwScreenAuraSelect(CwOperation):
     def observe(self) -> OperationRoundResult:
         """入口门 + 调 ``observe_aura_select_screen`` 一次(认一遍 + 上报)→ 动作。
         门 miss = round_fail 交回主循环重判;光环名没读到 / 归一失败 / 档 area 缺失 = 观察失败 round_fail 交外环重读(底层函数零写零上报,禁带病上报)。"""
+        # TODO: 读候选之前等画面稳定(刚进画面时卡名常未渲染完,第一帧常全部认不出);待跟进事项落实后移除本缺口。
         screen = self.last_screenshot
         if not self.round_by_find_area(screen, AURA_SELECT_SCREEN, A_TITLE).is_success:
             return self.round_fail('非主角光环选择屏')

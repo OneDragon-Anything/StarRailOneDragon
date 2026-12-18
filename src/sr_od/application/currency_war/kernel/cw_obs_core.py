@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import re
 from collections import OrderedDict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
 import cv2
 from cv2.typing import MatLike
@@ -17,6 +18,9 @@ from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.utils.str_utils import (
     find_best_match_by_similarity,
     longest_common_subsequence_length,
+)
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    CANDIDATE_UNKNOWN,
 )
 from sr_od.application.currency_war.kernel.cw_overlay_registry import (
     derive_upper_screens,
@@ -135,6 +139,80 @@ def _contained_in_longer_name(name: str, registry: list[str]) -> bool:
     return any(other != name and len(other) > len(name)
                and longest_common_subsequence_length(name, other) == len(name)
                for other in registry)
+
+
+#: 一格卡名过归一门的三档结果:形变归一后精确命中名单 / 相似匹配命中名单 / 认不出。
+SLOT_EXACT: str = 'exact'
+SLOT_APPROX: str = 'approx'
+SLOT_UNKNOWN: str = 'unknown'
+
+
+@dataclass(frozen=True)
+class SlotResolve:
+    """一格卡名过归一门的结果。
+    canon:名单里的规范名;认不出 = ``CANDIDATE_UNKNOWN``。
+    tier:三档之一(:data:`SLOT_EXACT` / :data:`SLOT_APPROX` / :data:`SLOT_UNKNOWN`)。
+    raw:画面上读到的原文;这一格没读到字 = 空串。"""
+
+    canon: str
+    tier: str
+    raw: str = ''
+
+
+def resolve_slot_texts(texts: list[str],
+                       resolve_one: Callable[[str], SlotResolve]) -> SlotResolve:
+    """一个卡位分到几条文字时怎么定名字(纯函数)。
+    ``texts`` = 这个卡位分到的文字,按画面从上到下;``resolve_one`` = 这个画面对一条文字的归一。
+    逐条归一,取第一条过得去的;都过不去、而拼起来能归一,才算拼出来的名字;
+    仍不中 = 认不出,原文留最靠上的一条。一条文字都没有 = 认不出、原文空串(整格没读到字)。"""
+    if not texts:
+        return SlotResolve(canon=CANDIDATE_UNKNOWN, tier=SLOT_UNKNOWN)
+    for text in texts:
+        r = resolve_one(text)
+        if r.tier != SLOT_UNKNOWN:
+            return r
+    if len(texts) > 1:
+        joined = ''.join(texts)
+        r = resolve_one(joined)
+        if r.tier != SLOT_UNKNOWN:
+            return SlotResolve(canon=r.canon, tier=r.tier, raw=joined)
+    return SlotResolve(canon=CANDIDATE_UNKNOWN, tier=SLOT_UNKNOWN,
+                       raw=texts[0])
+
+
+def place_by_area(raws: list[tuple[str, int]],
+                  centers_x: list[int]) -> list[list[tuple[str, int]]]:
+    """按建档卡区对位(纯函数):把读到的 (原文, 文字框中心 x) 分给各个卡位,每条归中心 x 离它最近的卡位。
+    返回每个卡位分到的文字条(同卡位保持读入顺序),与 ``centers_x`` 同长;下标 = 卡位 - 1。
+    [索引定义] centers_x 的下标 = 画面物理卡位 - 1,取值时机 = 调用时由画面档现取;
+    没分到文字的卡位就是「整格没读到字」。"""
+    out: list[list[tuple[str, int]]] = [[] for _ in centers_x]
+    for raw in sorted(raws, key=lambda t: t[1]):
+        i = min(range(len(centers_x)), key=lambda k: abs(centers_x[k] - raw[1]))
+        out[i].append(raw)
+    return out
+
+
+def demote_duplicate_slots(resolved: list[SlotResolve]) -> list[SlotResolve]:
+    """互斥屏的同名冲突降级(纯函数),输入输出同长同序。
+    多格归到名单里同一个名字 = 其中至少一格读错了:靠相似匹配命中的格降成认不出;
+    降完仍有多格精确命中(分不出哪格读错)→ 这些格一起降成认不出。
+    重复名合法的画面(武装箱、主角光环)不调本函数。"""
+    out = list(resolved)
+    by_name: dict[str, list[int]] = {}
+    for i, r in enumerate(out):
+        if r.tier != SLOT_UNKNOWN:
+            by_name.setdefault(r.canon, []).append(i)
+    for idxs in by_name.values():
+        if len(idxs) < 2:
+            continue
+        approx = [i for i in idxs if out[i].tier == SLOT_APPROX]
+        exact = [i for i in idxs if out[i].tier == SLOT_EXACT]
+        demote = idxs if len(exact) > 1 else approx
+        for i in demote:
+            out[i] = SlotResolve(canon=CANDIDATE_UNKNOWN, tier=SLOT_UNKNOWN,
+                                 raw=out[i].raw)
+    return out
 
 
 #: 角色名里间隔号的文字识别变体:注册表规范名用「·」(U+00B7),画面上同一位置两种读法都出现过。

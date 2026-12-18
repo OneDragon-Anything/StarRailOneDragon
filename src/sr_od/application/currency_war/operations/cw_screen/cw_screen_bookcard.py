@@ -62,6 +62,7 @@ class CwScreenBookcard(CwOperation):
         """入口门 + 调 observe_bookcard_screen 落状态容器 star_tome_opts/star_tome_opts_xy。
         门 miss / 阵营标准化失败 / 星徽卡建档缺失 = round_fail 零写零上报返回主循环重读。
         一张卡都没读到不算观察失败,候选空由决策动作节点的出口守卫具名 fail 兜;局外(无对局上下文)不写。"""
+        # TODO: 读候选之前等画面稳定(刚进画面时卡名常未渲染完,第一帧常全部认不出);待跟进事项落实后移除本缺口。
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, self.SCREEN_NAME, self.MARK_AREA, crop_first=False).is_success:

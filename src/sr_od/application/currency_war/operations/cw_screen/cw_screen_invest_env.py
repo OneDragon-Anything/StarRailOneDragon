@@ -1,7 +1,7 @@
 
 """货币战争 投资环境 3 选 1 op(两 node 直继承 SrOperation)。
 观察 node = 入口门(miss = fail 返回主循环重判)→ 调 observe_invest_env_screen 一次:一帧读全 3 张卡名 + 全局刷新剩余次数,
-经标准化门(候选名归一,失败或两候选同名 = 本轮失败零写零上报)→ report 落状态容器 invest_env_opts + env_refresh_left。
+候选名逐格归一,认不出的格写标记进状态容器;名单里有认不出的格 = 本轮失败交回重读(名单已写,闸挡的是策略器)。
 决策动作 node = 零参决策 → 整组刷新(终结动作:刷新是唯一引入新事实的动作)∨ 点最优卡 + 确认链派发 → 结束本次访问;
 选择事实由动作落地链写,画面 op 零选择写点。sim 分支可见(读屏点改道生成器产物)。
 """
@@ -69,8 +69,9 @@ class CwScreenInvestEnv(CwOperation):
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
         """入口门 + 调 observe_invest_env_screen 一次(画面观察器调的也是它,两条路径同一段代码)。
-        门 miss = round_fail 返回主循环重新判定;零稳定帧等待,环境卡名 + 全局刷新剩余计数同帧一次读全。
-        卡名归一失败(含两候选命中同名)= round_fail 整函数早退,零写零上报。"""
+        门 miss = round_fail 返回主循环重新判定;环境卡名 + 全局刷新剩余计数同帧一次读全。
+        名单里有认不出的格 = round_fail 交回重读(名单已写进状态容器,本闸挡的是策略器)。"""
+        # TODO: 读候选之前等画面稳定(刚进画面时卡名常未渲染完,第一帧常全部认不出);待跟进事项落实后移除本缺口。
         screen = self.last_screenshot
         _hit = self.round_by_find_area(screen, CwScreenInvestEnv.SCREEN_NAME,
                                        '标识-投资环境').is_success
@@ -88,13 +89,13 @@ class CwScreenInvestEnv(CwOperation):
     def _observe_live(self) -> 'CwScreenInvestEnvObs | OperationRoundResult':
         """live 观察读链:调底层函数一次(认一遍 + 上报;sim 生成器产物不走本链)。
 
-        卡名归一失败 = round_fail 早退(零写零上报),结束本次访问、交回重观察。
+        名单里有认不出的格 = round_fail 结束本次访问、交回重读(名单已进对局状态)。
         自己重新截一张再读(和入口门判定用的不是同一帧)。"""
         result = observe_invest_env_screen(
             self.ctx, self.screenshot(), session=self._session())
         obs = result.invest_env
         if result.names_unlisted or obs is None:
-            return self.round_fail('投资环境候选标准化失败(零写零上报,交回重观察)')
+            return self.round_fail('投资环境名单里有认不出的格,交回重读')
         return obs
 
     def _session(self) -> 'StrategySession | None':

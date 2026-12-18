@@ -179,3 +179,26 @@ def obs_conflict(field: str, old, new, screen: MatLike | None = None, *,
     except Exception:  # noqa: BLE001  hook best-effort
         pass
 
+
+def note_unknown_candidates(domain: str, detail: str, *,
+                            unknown_slots: tuple[int, ...],
+                            previous: list[str] | None,
+                            replaced_known: bool,
+                            screen: MatLike | None = None) -> None:
+    """候选名单里出现认不出的格时留一行日志;调在名单写进对局状态之后。
+    ``detail`` = 哪几格、原文是什么,例「第2格(原文「连击避请」);第3格(没读到字)」。
+    ``previous`` = 写之前的名单;``replaced_known`` = 写之前比好的结果
+    (:func:`candidate_replaced_known`,cw_game_state)。
+    盖掉了上一帧已知的名字 = 告警级,另落一行证据(走 ``obs_conflict``,同「身份读不出」);
+    持续认不出(上一帧也是认不出)= 普通级,不逐帧告警、不逐帧落证据。"""
+    if not unknown_slots:
+        return
+    if replaced_known:
+        _log.warning('[cw!][candidate] 候选认不出:%s %s;盖掉了上一帧已知的名字',
+                     domain, detail)
+        obs_conflict(domain, previous, list(unknown_slots), screen,
+                     verdict=f'候选认不出:{domain} {detail}',
+                     source='candidate_unknown')
+    else:
+        _log.info('[cw][candidate] 候选认不出:%s %s', domain, detail)
+

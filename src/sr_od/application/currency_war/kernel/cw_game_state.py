@@ -737,6 +737,65 @@ class ExpertInvitePayload:
     cash_point: tuple[int, int] | None = None
 
 
+#: 候选名单里「这一格认不出」的标记值。裸名单域(元素只是名字字符串的候选名单)用它占住那一格;
+#: 名单里的名字都是游戏内的名字,没有这个纯英文小写词,不会撞。
+CANDIDATE_UNKNOWN: str = 'unknown'
+
+
+def candidate_is_unknown(name: object) -> bool:
+    """候选名单的一格是不是认不出(裸名单域的元素)。全仓判认不出只走它,不直接比标记值。"""
+    return isinstance(name, str) and name == CANDIDATE_UNKNOWN
+
+
+def candidate_unknown_slots(payload: object) -> tuple[int, ...]:
+    """候选名单载荷里认不出的格位。
+    [索引定义] 元素 = 1 基卡位(载荷列表下标 + 1,与选卡动作参数 ``slot`` 同基),升序;
+    取值时机 = 调用那一刻现读对局状态。判法按载荷形状分:裸名单看元素标记;商店牌看
+    ``ShopSlot.kind``;开拓商店看条目的 ``kind`` 键;专家邀请函看羁绊是不是 ``None``。
+    离屏(``None``)和不认识的形状 = 空元组。"""
+    if payload is None:
+        return ()
+    if isinstance(payload, ShopPayload):
+        return tuple(i for i, s in enumerate(payload.cards, 1)
+                     if s.kind == 'unknown')
+    if isinstance(payload, ExpertInvitePayload):
+        return tuple(i for i, bond in enumerate(payload.card_bonds, 1)
+                     if bond is None)
+    if isinstance(payload, (list, tuple)):
+        return tuple(
+            i for i, item in enumerate(payload, 1)
+            if candidate_is_unknown(item)
+            or (isinstance(item, dict) and item.get('kind') == 'unknown'))
+    return ()
+
+
+def candidate_default_reject_on() -> bool:
+    """候选格认不出的默认拒绝(动作 op 构造期那一道)现在生不生效:只在手动局生效。
+    一条龙打的局不设这道闸,动作 op 的行为照旧。读不到对局容器时按自动局算 = 不拦。"""
+    return match_is_manual()
+
+
+def candidate_replaced_known(previous: list[str] | None, current: list[str],
+                             *, by_slot: bool) -> bool:
+    """这一帧的认不出有没有盖掉上一帧已知的名字(留证的判据,纯函数)。
+    ``previous`` = 写之前的名单;``current`` = 这一帧写进去的名单,认不出的格是标记。
+    by_slot=True(卡位固定的画面):同一格上一帧已知、这一帧认不出。
+    by_slot=False(自由排布,格号按读到的顺序数,不能按格号比):上一帧的已知名字里有不在这一帧
+    已知名字里的,而这一帧又有认不出的格。"""
+    if previous is None or not current:
+        return False
+    unknown_now = [candidate_is_unknown(n) for n in current]
+    if not any(unknown_now):
+        return False
+    if by_slot:
+        return any(unknown_now[s - 1] and 1 <= s <= len(previous)
+                   and not candidate_is_unknown(previous[s - 1])
+                   for s in range(1, len(current) + 1))
+    known_prev = {n for n in previous if not candidate_is_unknown(n)}
+    known_now = {n for n, u in zip(current, unknown_now, strict=True) if not u}
+    return bool(known_prev - known_now)
+
+
 @dataclass(frozen=True)
 class Settlement:
     """结算屏真值组:战斗后覆盖更新的数据源。伤害不入本结构。

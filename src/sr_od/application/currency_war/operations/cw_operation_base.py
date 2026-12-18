@@ -21,6 +21,8 @@ from sr_od.application.currency_war.kernel import cw_obs_core
 from sr_od.application.currency_war.kernel.cw_game_state import (
     GameState,
     bench_slot_is_unknown,
+    candidate_default_reject_on,
+    candidate_unknown_slots,
     unit_is_unknown,
 )
 from sr_od.application.currency_war.kernel.cw_vocab import Action
@@ -75,7 +77,10 @@ def reject_unknown_slot(gs: GameState | None, domain: str, slot: int,
                          f'自己看过画面、确定这一格是什么的,可以带 force_unknown=True 重调')
 
 
-def forced_unknown_status(action: object, detail: str, reason: str = '') -> str:
+def forced_unknown_status(action: object, detail: str, reason: str = '', *,
+                          attrs: tuple[str, ...] = ('force_unknown',),
+                          repairs_by_read: bool = True,
+                          consequence: str = '') -> str:
     """带强制执行参数 ``force_unknown`` 的动作 op 的状态文案:以「强制执行(目标是未知格);」开头,
     后面接动作摘要;记账函数交回的 ``reason`` 里有没记的账(``forced_unknown:`` 开头的那几笔)就接在末尾。
     没带强制执行参数时原样交回 ``detail``(bot 路径的状态文案不变)。
@@ -83,15 +88,52 @@ def forced_unknown_status(action: object, detail: str, reason: str = '') -> str:
     :param action: 动作参数对象;没有参数类的 op 传它自己(读得到 ``force_unknown`` 属性就行)。
     :param detail: 动作摘要,原来写进状态文案的那一句。
     :param reason: 记账函数交回的 ``reason``;不记账的动作不传。
+    :param attrs: 强制执行参数的字段名,可以给几个,任何一个为真都加「强制执行」开头
+        (选主角光环是 ``('force_unknown', 'force_card_unknown')``,两个开关各管一件事)。
+    :param repairs_by_read: 没记的账能不能被之后的读屏补上。能 = 尾注「以下一次读屏为准」;
+        不能(选卡类:选了什么之后没有画面读数会再读一遍)= 尾注改成说明这笔账补不上。
+    :param consequence: 强制以后会跟着错的东西,一句话,接在没记的账后面;没有就不传。
     """
-    if not bool(getattr(action, 'force_unknown', False)):
+    if not any(bool(getattr(action, name, False)) for name in attrs):
         return detail
     skipped = [p for p in str(reason or '').split(';')
                if p.startswith('forced_unknown:')]
     text = f'强制执行(目标是未知格);{detail}'
     if skipped:
-        text += f';没记的账:{";".join(skipped)}(以下一次读屏为准)'
+        tail = ('(以下一次读屏为准)' if repairs_by_read
+                else '(选没选中以下一次读屏为准;之后没有画面读数补这一笔)')
+        text += f';没记的账:{";".join(skipped)}{tail}'
+    if consequence:
+        text += f';{consequence}'
     return text
+
+
+def reject_unknown_candidate(payload: object, target: str, slots: object,
+                             force: bool = False, *,
+                             force_attr: str = 'force_unknown',
+                             judge: Callable[[object], tuple[int, ...]] = candidate_unknown_slots,
+                             ) -> None:
+    """动作要用到的候选格里有认不出的时抛 ValueError;只在手动局生效,名单缺席(离屏)时不报,留给 run 入口。
+    force(= 强制执行参数的值)为真时不报:调用方自己看过画面、确认过那一格是什么。
+    target = 画面或名单的中文名,进报错文案。
+    slots = 这个动作实际用到身份的格位(1 基):单个格位,或格位集合(投资策略分组形态下是整组的格位);
+    越界由调用方自己的构造期检查先查,这里不重复查。
+    force_attr = 强制执行参数的字段名,进报错文案;同一个 op 里另起名字的开关传它自己的名字。
+    judge = 认不出的判法;补给传 ``supply_unreadable_slots``(它的 ``kind`` 是 ``'unknown'`` 不算)。
+    规则出处 flow/action-op.md「带强制参数的拒绝」。"""
+    if force or not candidate_default_reject_on():
+        return
+    unknown = set(judge(payload))
+    if not unknown:
+        return
+    wanted = {slots} if isinstance(slots, int) else set(slots)
+    hit = sorted(unknown & wanted)
+    if not hit:
+        return
+    raise ValueError(
+        f'{target}第 {"、".join(str(s) for s in hit)} 张卡认不出'
+        f'(对局状态里记的是未知),不能对它做动作;换一张卡,或等下一帧认出来再试;'
+        f'自己看过画面、确定这一张是什么的,可以带 {force_attr}=True 重调')
 
 
 class CwOperation(SrOperation):

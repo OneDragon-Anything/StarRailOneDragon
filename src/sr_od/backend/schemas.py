@@ -28,7 +28,8 @@ class StateSync:
     画面观察器、或观察器这一次不产生回执。实时帧和传图读的历史图都会给。
 
     可用(``written`` 为真):这一帧读到的观察已经写进对局状态;没读、判不了、或者读成全空的域
-    保留上一次的值,``unknown_slots`` 里那个键是 null;有未知格时那些格子写的是「未知」。
+    保留上一次的值(候选名单例外:写带认不出格的新名单,认不出的格号看 ``unknown_slots`` 的
+    ``options`` 键),``unknown_slots`` 里那个键是 null;有未知格时那些格子写的是「未知」。
     不可用(``written`` 为假):这一帧一步都没写,原因见 ``reason``。
 
     Attributes:
@@ -39,6 +40,8 @@ class StateSync:
         unknown_slots: 这一帧写进状态的有东西但认不出的格子,以及哪几排这一帧没写。格子号从 1 数:
             备战席 1 到 9、前排 1 到 4、后排 1 到当帧格数;没有格子可判的画面为 ``None``。
             商店展开的画面(货币战争-备战-开商店)front、back 恒为 ``None``:那一帧这两排被面板挡住没读。
+            带候选名单的画面多一个 ``options`` 键 = 写进对局状态的名单里认不出的卡位(1 基,从左数);
+            这一帧名单没写时 ``options`` 是 ``None``。
     """
 
     written: bool
@@ -109,7 +112,8 @@ class ScreenMatchOut(BaseModel):
 class StateSyncOut(BaseModel):
     """analyze_screen 这一次写对局状态的结果（不适用时外层 state_sync 为 null）。
 
-    可用（written 为真）= 这一帧读到的观察已经写进对局状态；没读、判不了、读成全空的域保留上一次的值，
+    可用（written 为真）= 这一帧读到的观察已经写进对局状态；没读、判不了、读成全空的域保留上一次的值
+    （候选名单例外：写带认不出格的新名单，认不出的格号看 unknown_slots.options），
     unknown_slots 里那个键是 null；有未知格时那些格子写的是「未知」。不可用（written 为假）= 这一帧一步都没写，
     原因见 reason。
     """
@@ -123,7 +127,9 @@ class StateSyncOut(BaseModel):
         default=None,
         description='这一帧有东西但认不出的格子,以及哪几排这一帧没记进对局状态;格子号从 1 数,'
                     '备战席 1 到 9、前排 1 到 4、后排 1 到这一帧的格数;没有格子可判的画面为 null;'
-                    '商店展开的画面(货币战争-备战-开商店)front、back 恒为 null(那一帧没读这两排)')
+                    '商店展开的画面(货币战争-备战-开商店)front、back 恒为 null(那一帧没读这两排);'
+                    '带候选名单的画面多一个 options 键 = 写进对局状态的名单里认不出的卡位(1 基,从左数);'
+                    '这一帧名单没写时 options 是 null')
 
 
 class AnalyzeScreenOut(BaseModel):

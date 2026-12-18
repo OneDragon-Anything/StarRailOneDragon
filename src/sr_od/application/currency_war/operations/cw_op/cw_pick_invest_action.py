@@ -34,6 +34,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_candidate,
     slot_int,
 )
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
@@ -69,6 +71,10 @@ def _reject_caller_fixable(
     if not (1 <= slot <= len(opts)):
         raise ValueError(
             f'[cw-pick-invest] {screen_name}槽位越界:slot={slot}(可用值 1..{len(opts)})')
+    taken = (taken_strategy_slots(slot, gs.invest_strategy_groups.value, len(opts))
+             if is_strategy else (slot,))
+    reject_unknown_candidate(opts, screen_name, taken,
+                             force=bool(getattr(action, 'force_unknown', False)))
 
 
 class CwActionPickInvestOp(CwOperation):
@@ -159,7 +165,16 @@ class CwActionPickInvestOp(CwOperation):
                 gs, action, _sig, session=_session)
         world_decl: WorldDecl | None = outcome.world_decl
         cw_sim_ports.declare_world(world_decl)
-        note_receipt(self, action, detail=f'slot={slot} name={"|".join(taken_names)}',
-                     screen=screen_name)
-        return self.round_success('投资选择确认链已发(结果已即时上报)',
-                                  data=world_decl, wait=0)
+        if not outcome.applied:
+            # 最后一道守卫拒单:点击已发生、账未落;禁补点,带拒单码交回调用方重新读屏。
+            return self.round_fail(
+                f'记账拒单:{outcome.reason}(点击已发生,账未落;重新读屏后再动作)', wait=0)
+        detail = (f'投资选择确认链已发(结果已即时上报) '
+                  f'slot={slot} name={"|".join(taken_names)}')
+        cost = ('选的是哪张策略没有记;它的效果不记账,按它该发的东西不会提前记账,告警到局终'
+                if is_strategy else
+                '选了哪个环境没有记;按这个环境该发的角色和装备不会提前记账,告警到局终')
+        detail = forced_unknown_status(action, detail, outcome.reason,
+                                       repairs_by_read=False, consequence=cost)
+        note_receipt(self, action, detail=detail, screen=screen_name)
+        return self.round_success(detail, data=world_decl, wait=0)

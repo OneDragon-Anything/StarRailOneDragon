@@ -919,6 +919,10 @@ class CwActionPickInvestStrategyParam:
                            metadata={'action_key_exclude': True})
     margin: dict | None = field(default=None, kw_only=True,
                                 metadata={'action_key_exclude': True})
+    # 目标卡认不出时是否照常执行(缺省 False = 手动局里构造 op 时拒绝)。调用方自己看过画面、确认过这张卡是什么才传 True;策略不传。
+    # 不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPickInvestStrategyParam:
@@ -940,6 +944,10 @@ class CwActionPickInvestEnvParam:
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
     margin: dict | None = field(default=None, kw_only=True,
+                                metadata={'action_key_exclude': True})
+    # 目标卡认不出时是否照常执行(缺省 False = 手动局里构造 op 时拒绝)。调用方自己看过画面、确认过这张卡是什么才传 True;策略不传。
+    # 不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
                                 metadata={'action_key_exclude': True})
 
     @classmethod

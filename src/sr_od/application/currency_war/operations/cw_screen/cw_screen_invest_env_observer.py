@@ -8,14 +8,25 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from one_dragon.utils.log_utils import log
-from sr_od.application.currency_war.kernel.cw_game_state import gs_of_ctx
-from sr_od.application.currency_war.kernel.cw_obs_core import area_center
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    CANDIDATE_UNKNOWN,
+    candidate_replaced_known,
+    candidate_unknown_slots,
+    gs_of_ctx,
+)
+from sr_od.application.currency_war.kernel.cw_obs_core import (
+    SLOT_UNKNOWN,
+    area_center,
+)
+from sr_od.application.currency_war.kernel.cw_observe import (
+    note_unknown_candidates,
+)
 from sr_od.application.currency_war.kernel.cw_screen_report.invest_env import (
     CwScreenInvestEnvObs,
     report_screen_invest_env_obs,
 )
 from sr_od.application.currency_war.obs.cw_invest_env_obs import (
+    INVEST_ENV_CARD_COUNT,
     INVEST_ENV_SCREEN,
     InvestEnvFrameReading,
     read_invest_env_frame,
@@ -33,15 +44,13 @@ if TYPE_CHECKING:
     )
     from sr_od.context.sr_context import SrContext
 
-#: 回执原因,两句,都由本模块的观察器产生。
-ENV_NAMES_UNREAD_REASON: str = '没读到环境卡的名字，本帧的状态不可用'
-ENV_NAMES_UNLISTED_REASON: str = '环境卡的名字对不上名单，本帧的状态不可用'
-
 #: 给 agent 看的字段说明(键集 = ``invest_env_extras_of`` 返回的键集)。
 INVEST_ENV_EXTRAS_DOC: dict[str, str] = {
-    'envs': '候选环境卡 list(最多三张),按画面从左到右,每项 {slot, name, cx, cy}:slot 从 1 数,'
-            'name 为画面上的原名;cx, cy 是这一张卡的点击坐标(点卡名正下方的描述行才选中)。'
-            '一张都没读到是 []。名字对应的效果用 MCP cw_invest_lookup 查。',
+    'envs': '候选环境卡 list(恒三项),按画面从左到右,每项 {slot, name, cx, cy}:slot 从 1 数,'
+            'name 为画面上的原样名(对不对得上名单看回执 unknown_slots.options,认不出的格在里面);'
+            '整格没读到字的卡不列(一张都没读到时三项都在、name 是 null、没有坐标);'
+            'cx, cy 是这一张卡的点击坐标(点卡名正下方的描述行才选中)。'
+            '名字对应的效果用 MCP cw_invest_lookup 查。',
     'refresh_left': '整组刷新剩余次数 int(画面下方「剩余次数:N」,三张卡共用一个);0 = 用完了;'
                     '读不到是 null。',
 }
@@ -53,27 +62,42 @@ class InvestEnvObservation:
 
     #: 这一帧的全部读数。
     reading: InvestEnvFrameReading = field(default_factory=InvestEnvFrameReading)
-    #: 上报用的载荷(模拟后端的生成器产的也是它)。没读到卡名、或者归一失败时是 ``None``。
+    #: 上报用的载荷(模拟后端的生成器产的也是它)。``options`` 是 (名字, 文字框中心 x) 二元组,名字逐格给:
+    #: 认不出的格是 ``CANDIDATE_UNKNOWN``;一张都没读到时是 ``INVEST_ENV_CARD_COUNT`` 个 ``CANDIDATE_UNKNOWN``。
     invest_env: CwScreenInvestEnvObs | None = None
+    #: 这一帧的名单写没写进对局状态(实时帧、有对局上下文才写)。
+    reported: bool = False
 
     @property
     def names_unread(self) -> bool:
         """一张卡的名字都没读到。"""
-        return not self.reading.options
+        return self.reading.names_unread
+
+    @property
+    def names_written(self) -> tuple[str, ...]:
+        """这一帧写进对局状态的名单(认不出的格是标记);没写 = 空元组。"""
+        if self.invest_env is None:
+            return ()
+        return tuple(name for name, _x in self.invest_env.options)
+
+    @property
+    def unknown_slots(self) -> tuple[int, ...]:
+        """写进对局状态的名单里认不出的格位(1 基卡位)。"""
+        return candidate_unknown_slots(list(self.names_written))
 
     @property
     def names_unlisted(self) -> bool:
-        """读到了卡名,但归一失败(有的对不上名单,或者两个对上了同一个名字):这一帧观察失败。"""
-        return bool(self.reading.options) and self.reading.options_canonical is None
+        """名单里有认不出的格(对不上名单,或整帧没读到字)。
+        一条龙的画面 op 据此以失败结束这次访问、交回主循环重新读屏;agent 这边名单照写,看回执的 ``options``。"""
+        return bool(self.unknown_slots)
 
 
 def invest_env_extras_of(reading: InvestEnvFrameReading,
                          points: list[tuple[int, int]] | None = None) -> dict:
     """把这一帧的读数拼成给 agent 看的结果(envs=[{slot, name, cx, cy}], 1 基 slot)。
-
-    ``points`` = 上报载荷里的点击点(与 ``reading.options`` 同长同序);给了就随每张卡输出
-    ``cx`` / ``cy``——agent 自己点卡用得上的就是它。没给(画面档缺区域、或调用方只有读数)
-    就只有 ``slot`` 和 ``name``。
+    ``name``:画面上的原样名(本画面一直给原样名,对不对得上名单看回执的 ``unknown_slots.options``);
+    整格没读到字的卡没有格号,不列。一张都没读到时列 ``INVEST_ENV_CARD_COUNT`` 项,
+    名字都是空、没有坐标,和写进对局状态的名单、回执对得上。
     """
     from sr_od.application.currency_war.obs.cw_slot_schema import (
         indexed_item,
@@ -81,7 +105,11 @@ def invest_env_extras_of(reading: InvestEnvFrameReading,
     )
 
     envs: list[dict] = []
-    for slot_no, (name, _x) in enumerate(reading.options, 1):
+    if not reading.options:
+        envs = [indexed_item(slot_no, name=None)
+                for slot_no in range(1, INVEST_ENV_CARD_COUNT + 1)]
+    for slot_no, r in enumerate(reading.resolved, 1):
+        name = r.raw or None
         if points is not None and slot_no <= len(points):
             cx, cy = points[slot_no - 1]
             envs.append(indexed_point_item(slot_no, cx, cy, name=name))
@@ -118,9 +146,8 @@ def observe_invest_env_screen(
 ) -> InvestEnvObservation:
     """从一张投资环境画面截图读出全部读数,并写进状态容器(识别底层,画面 op 与画面观察器共用)。
     调用方必须给已经稳定的那一帧:本函数不停光标、不截图、不点击。
-    读到了卡名但归一失败 → 什么都不写,交回失败(错名写进状态会一路传到选卡决策);
-    session 不为空时调 report_screen_invest_env_obs——卡名写 invest_env_opts,刷新次数写 env_refresh_left,读缺的项不写。
-    历史图(调用方传图片路径读的图)按「没有对局上下文」处理:读数照出,一步都不写——一张旧图的读数不属于正在跑的那一局。
+    名单每帧都写:认不出的格写标记;一张都没读到时写全部认不出,坐标伴随域写空。
+    历史图(调用方传图片路径读的图)按「没有对局上下文」处理:读数照出,一步都不写。
 
     Args:
         ctx: 运行上下文。
@@ -128,25 +155,41 @@ def observe_invest_env_screen(
         session: 对局 session;None = 没有对局上下文。给的是历史图时本函数自己当空处理。
 
     Returns:
-        观察载体:读数、上报用的载荷。失败与否看 names_unread、names_unlisted。
+        观察载体:读数、上报用的载荷。名单里有没有认不出的格看 names_unlisted,
+        写没写看 reported。
     """
-    obs = InvestEnvObservation()
     if session is not None and not frame_is_live():
         session = None
+    obs = InvestEnvObservation()
     obs.reading = read_invest_env_frame(ctx, screen)
     reading = obs.reading
-    if obs.names_unlisted:
-        log.warning('[cw-env] 卡名归一失败,本帧不写状态: %s', [n for n, _ in reading.options])
-        return obs
+    # 上报载体的 options 是 (名字, 文字框中心 x) 二元组,和模拟后端的生成器同一个形状;
+    # 一张都没读到时没有 x,按 0 占位(上报函数只取名字,x 不进对局状态)。
+    # 这个画面没有逐卡区,全部认不出时点不了任何一张:坐标整份给空,动作 op 走「坐标未就绪」。
+    all_unknown = not reading.options
+    pairs = ([(r.canon, x) for r, (_raw, x)
+              in zip(reading.resolved, reading.options, strict=True)]
+             or [(CANDIDATE_UNKNOWN, 0)] * INVEST_ENV_CARD_COUNT)
     obs.invest_env = CwScreenInvestEnvObs(
-        hit=True,
-        options=reading.options_canonical or [],
-        refresh=reading.refresh,
-        points=_card_points(ctx, reading.options_canonical or []),
+        hit=True, options=pairs, refresh=reading.refresh,
+        points=None if all_unknown else _card_points(ctx, reading.options),
         screen=screen)
     if session is not None:
+        gs = gs_of_ctx(ctx, session)
+        previous = gs.invest_env_opts.value
+        written = [name for name, _x in pairs]
+        replaced_known = candidate_replaced_known(
+            previous, written, by_slot=False)
         # ===== 上报:写语句只在这里 =====
-        report_screen_invest_env_obs(gs_of_ctx(ctx, session), obs.invest_env)
+        report_screen_invest_env_obs(gs, obs.invest_env)
+        obs.reported = True
+        note_unknown_candidates(
+            'invest_env_opts',
+            ';'.join(f'第{i}格' + (f'(原文「{r.raw}」)' if r.raw else '(没读到字)')
+                     for i, r in enumerate(reading.resolved, 1)
+                     if r.tier == SLOT_UNKNOWN),
+            unknown_slots=obs.unknown_slots, previous=previous,
+            replaced_known=replaced_known, screen=screen)
     return obs
 
 
@@ -163,12 +206,16 @@ class InvestEnvObserver(CwScreenObserverBase[InvestEnvObservation]):
         return observe_invest_env_screen(ctx, image, session=session)
 
     def unwritten_reason(self, obs: InvestEnvObservation) -> str | None:
-        """没读到卡名、或者卡名对不上名单的那一帧没写;读数照样给 agent。"""
-        if obs.names_unread:
-            return ENV_NAMES_UNREAD_REASON
-        if obs.names_unlisted:
-            return ENV_NAMES_UNLISTED_REASON
+        """名单每帧都写(认不出的格写标记),本画面没有自己的「没写」原因。"""
         return None
+
+    def unknown_slots_of(
+        self, obs: InvestEnvObservation,
+    ) -> dict[str, list[int] | None] | None:
+        """这一帧写进对局状态的名单里认不出的格位(1 基卡位);这一帧没写 = None。"""
+        if not obs.reported:
+            return None
+        return {'options': list(obs.unknown_slots)}
 
     def extras_of(self, obs: InvestEnvObservation) -> dict:
         """把这一帧的读数拼成给 agent 看的结果。"""

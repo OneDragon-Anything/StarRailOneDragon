@@ -51,6 +51,7 @@ class CwScreenBoxPick(CwOperation):
         """入口识别标志复验 + OCR 卡名 → 标准化门/解点 → report 落状态容器。
         两道闸(识别标志 miss = 非本画面;卡名空 = 未发出通道,变体字型/动画帧)与标准化门失败
         都 round_fail 返回主循环重派,零写零上报(名字与坐标同进退;重观察语境禁猜,禁盲点首卡)。"""
+        # TODO: 读候选之前等画面稳定(刚进画面时卡名常未渲染完,第一帧常全部认不出);待跟进事项落实后移除本缺口。
         screen = self.last_screenshot
         # 入口识别标志复验:外循环已按画面分发,这里机械复验防误派;miss = 失败返回主循环按画面重分发
         if not self.round_by_find_area(

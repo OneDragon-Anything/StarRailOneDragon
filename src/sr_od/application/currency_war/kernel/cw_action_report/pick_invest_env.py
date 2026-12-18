@@ -30,7 +30,9 @@ from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
     LogicOutcome,
+    _emit_defect,
     _validate_sig,
+    candidate_unknown_slots,
 )
 from sr_od.application.currency_war.kernel.cw_investments import (
     ENV_DEPLOY_LOCK_GRANTS,
@@ -38,6 +40,10 @@ from sr_od.application.currency_war.kernel.cw_investments import (
 )
 from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
 
+#: 强制选了认不出的卡时落的语义申报行(非缺陷,不入 DEFECT 词表)。
+FORCED_UNKNOWN_PICK: str = 'forced_unknown_pick'
+#: 拒单码与证据行里的域名。
+_DOMAIN: str = 'invest_env_opts'
 #: 投资环境声明的推进分派类别(正本 = skills/sr-od-dev-currency-war/references/flow/action-op.md §4 转移动作声明终表;封闭集单一源 = sim 后端
 #: advance 分派表键集,值零新词沿用现役动作名)。
 _DECL_TRIGGER: str = 'pick_invest_env'
@@ -48,6 +54,10 @@ def report_action_pick_invest_env_param(
         rng: random.Random | None = None,
         session: object | None = None) -> LogicOutcome:
     """投资环境选择上报(即时形态):按成功应用完整结果。
+
+    目标格是认不出的卡:参数没带 ``force_unknown`` = 拒单 ``target_unknown:invest_env_opts[<格号>]``,
+    这道守卫对所有调用方生效(标记不是名字,不能进获得链);带了照常受理,但选了哪个环境记不了 ——
+    ``active_env`` 不写、之后也没有画面读数会补这一笔,只落一行语义申报。
 
     - 名字标准化契约 = 观察层(op-layer.md §1.1「观察标准化门」),本函数
       零名字转换:按 ``param.slot`` 从状态容器 ``invest_env_opts`` 取标准名
@@ -73,11 +83,27 @@ def report_action_pick_invest_env_param(
     """
     _validate_sig(sig, ('logic_action',))
     opts = gs.invest_env_opts.value
-    if not opts or not 1 <= param.slot <= len(opts):
+    slot = int(param.slot)
+    if not opts or not 1 <= slot <= len(opts):
         raise ValueError(
             f'[cw!] 投资环境状态容器缺读/slot 越界:slot={param.slot},'
             f'invest_env_opts={opts!r}(选卡链发生时观察必然已完成)')
-    _name = opts[param.slot - 1]
+    if slot in candidate_unknown_slots(opts):
+        if not bool(getattr(param, 'force_unknown', False)):
+            return LogicOutcome(
+                applied=False, reason=f'target_unknown:{_DOMAIN}[{slot}]')
+        _emit_defect(field_name=_DOMAIN, expected='picked_env_name',
+                     actual='unknown',
+                     evidence=f'{FORCED_UNKNOWN_PICK}:{_DOMAIN}[{slot}]',
+                     sig=sig, kind=FORCED_UNKNOWN_PICK)
+        from sr_od.application.currency_war.kernel.cw_game_state import (
+            node_screen_now,
+        )
+        return LogicOutcome(
+            applied=True, reason='forced_unknown:active_env_not_recorded',
+            world_decl=WorldDecl(next_screen=node_screen_now(gs),
+                                 trigger=_DECL_TRIGGER))
+    _name = opts[slot - 1]
     # 条件解析(见 docstring):随机支判定(角色/装备/赠卡锁分支任一)在
     # 场才解析采样 rng——状态容器值域 = 标准注册名(观察标准化门),零转换
     # 直查。⚠️ 括号必带:and 优先级高于 or,写成 `A and B or C` 会在

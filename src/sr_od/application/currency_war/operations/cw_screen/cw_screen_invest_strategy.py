@@ -137,6 +137,7 @@ class CwScreenInvestStrategy(CwOperation):
         """入口识别标志复探窗(有界自愈)+ 调底层函数一次(认一遍 + 写状态容器:候选 + 逐卡剩余)→ obs 挂实例属性。
         超窗走 round_retry 而非 round_fail:复探窗仍盖不住个别过渡段,retry 消耗观察节点 node_max_retry_times 预算有界自愈,且不产生 ERROR 行——round_fail 会让整个 op 失败并触发哨兵退出。
         读屏点改道:装了模拟后端 → 生成器产物(entry_ok 恒真,上报归模拟后端);否则实机读链 ``_observe_frame``。"""
+        # TODO: 读候选之前等画面稳定(刚进画面时卡名常未渲染完,第一帧常全部认不出);待跟进事项落实后移除本缺口。
         obs = cw_sim_ports.sim_or_live_observation(
             CwScreenInvestStrategy.SCREEN_NAME, self._observe_frame)
         if isinstance(obs, OperationRoundResult):
