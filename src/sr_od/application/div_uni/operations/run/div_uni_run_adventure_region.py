@@ -1,0 +1,453 @@
+import time
+from typing import ClassVar
+
+from cv2.typing import MatLike
+
+from one_dragon.base.operation.operation_edge import node_from
+from one_dragon.base.operation.operation_node import operation_node
+from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.base.screen.screen_utils import FindAreaResultEnum, find_area
+from one_dragon.utils import str_utils
+from one_dragon.utils.log_utils import log
+from sr_od.application.div_uni.operations.run.div_uni_approach_door import (
+    DivUniApproachDoor,
+)
+from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
+    NoticePopupState,
+    close_notice_popup,
+    find_notice_screen,
+)
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    EXPLORE_SCREEN,
+    read_area_text,
+)
+from sr_od.context.sr_context import SrContext
+from sr_od.context.sr_pc_controller import SrPcController
+from sr_od.operations.sr_operation import SrOperation
+
+#: 挑战结束页(标题 + 关闭文字两锚做画面级判定;点空白关掉)
+CHALLENGE_END_SCREEN: str = '差分宇宙-挑战结束'
+AREA_END_TITLE: str = '标题-挑战结束'
+AREA_END_CLOSE_MARK: str = '文本-点击空白处关闭'
+AREA_END_CLOSE_CLICK: str = '区域-点击空白处关闭'
+#: 对局探索右下角的交互提示(键帽模板 + 提示对象文字,都是现成区域)
+AREA_INTERACT_KEY: str = '提示-交互键'
+AREA_INTERACT_TEXT: str = '文本-交互对象'
+AREA_FLOOR_TYPE: str = '楼层类型'
+#: 挑战进行中的倒计时文字(区域由标定流程写进画面档;未建档时视为不在)
+AREA_REMAINING_TIME: str = '文本-剩余时间'
+#: 倒计时数字读数区(只写日志和失败状态用;未建档时不读)
+AREA_REMAINING_READOUT: str = '读数-剩余时间'
+
+
+def is_challenge_running(ctx: SrContext, screen: MatLike) -> bool:
+    """认「挑战进行中」:对局探索顶上的「剩余时间」倒计时文字。
+
+    「文本-剩余时间」区域尚未建档时视为不在(返回 False),标定建档后自动
+    生效——流程测试与建档前的实机都不依赖它。
+
+    :param ctx: 上下文(读画面档区域)
+    :param screen: 当前截图,RGB 口径
+    :return: 认出倒计时文字返回 True
+    """
+    if ctx.screen_loader.get_area(EXPLORE_SCREEN, AREA_REMAINING_TIME) is None:
+        return False
+    return find_area(ctx=ctx, screen=screen, screen_name=EXPLORE_SCREEN,
+                     area_name=AREA_REMAINING_TIME) == FindAreaResultEnum.TRUE
+
+
+class DivUniRunAdventureRegion(SrOperation):
+    """做完冒险站的一个限时挑战并进下一站:从出生点往前走找挑战起点线,
+    右下角出「F 开始挑战」按交互键开始,等「挑战结束」页出来点空白关掉,
+    走到随意门前按交互键,「楼层类型」消失(进下一站的加载动画)收场。
+    挑战进行中不打,目标达不成就达不成(实机 0/30 门也醒);挑战一开始就
+    计时,只能等它结束。门旁的「普通战利品」箱默认不开。
+    中途停了可以重新发起接着做:挑战说明弹窗开着、挑战已在倒计时、「挑战
+    结束」页开着、人已站在醒着的门前,这四种画面入口都认,从对应的那一步
+    接着走。
+    起点:差分宇宙-探索(人在冒险站出生点、进站的两层弹窗已关完;上面四种
+    画面也算起点);终点:「楼层类型」消失。之后的过门弹窗链由
+    DivUniReachNextStationPage 接手(与 DivUniRunCombatRegion 的接法相同)。
+    副作用:不可逆——挑战一开始就计时,只能等它结束;门按了就离开这一站。
+    不花任何资源。
+    找挑战起点线是自己写的「看站点状态 + 往前走」小循环:出生点先看一眼,
+    然后每走一步(按住方向键 0.5 秒)看一次,走满 12 步还没出「F 开始挑战」
+    失败;不转镜头(出生朝向正对门,起点线在这条直路上)。开始方式没摸清的
+    挑战(火力倾泻)就在这一步失败,失败状态带一路看到的提示。
+    失败状态(失败时人停在哪):
+    - 「起点画面不是冒险站的页面(认出的是「X」)」:开始时不在冒险站的页面;
+    - 「冒险站做到一半停在不认识的画面(认出的是「X」)」:连等几轮都认不出
+      已知画面;
+    - 「交互键帽在但提示文字未读到,再看一轮」:识别偶发,重试预算用完即失败;
+    - 「没找到挑战起点线:往前走满 12 步也没出「F 开始挑战」(最后看到的
+      提示:…)」:人在起点线和门之间的路上,门还睡着;可先人工走到起点线
+      再重新发起;
+    - 「按了 3 次交互键挑战没开始(「F 开始挑战」还在)」/「按了交互键以后
+      等了 5 轮,既没有倒计时也没有「F 开始挑战」」:挑战可能已开始而倒计时
+      没认出,等一会儿再重新发起(会从「挑战进行中」接着等);
+    - 「挑战没结束:等了 N 秒还没出「挑战结束」页(最后读到的剩余时间 T)」:
+      挑战多半还在跑,等它自己结束后重新发起;
+    - 「点了 5 轮空白,挑战结束页还在」:结束页版式可能变了;
+    - 「挑战做完了但没走到随意门前:X」:人在门附近,可先手动调
+      DivUniApproachDoor 或 DivUniEnterDoor;
+    - 「按了 3 次随意门没反应」:门前提示在了但「楼层类型」一直不消失。
+    耗时:33 秒的挑战约 1 分钟;等挑战封顶默认 180 秒,最坏约 4 分钟。经
+    项目服务跑要用不等待结果的方式发起(block=false),再用 get_run_status
+    取结果。
+
+    :param max_challenge_seconds: 等挑战结束的封顶(秒),整数 10~1800,默认
+        180;别的值构造时抛 ValueError。实机见过 33 秒;奇物「许愿星」让
+        限制时间多 50%,波次类挑战可能更长。封顶小了会在挑战还在跑时误报
+        失败,大了只是晚点报失败,拿不准取大。
+    :param open_loot: 挑战结束以后门旁的「普通战利品」箱开不开,默认不开
+        (按了以后出什么页面没有证据;不开箱门照样醒、照样能进门)。开着时
+        找箱、开箱的路整条是推断,没实机核过。
+    """
+
+    #: 看站点状态的九个路由出口(先认先走,顺序见 check_station_state)
+    STATUS_END_PAGE_OUT: ClassVar[str] = '挑战结束页出来了'
+    STATUS_NOTICE_POPUP: ClassVar[str] = '有说明弹窗'
+    STATUS_CHALLENGE_RUNNING: ClassVar[str] = '挑战进行中'
+    STATUS_AT_START_LINE: ClassVar[str] = '已站在挑战起点线上'
+    STATUS_AT_DOOR: ClassVar[str] = '已站在随意门正前方'
+    STATUS_AT_LOOT: ClassVar[str] = '已站在普通战利品箱前'
+    STATUS_GO_FIND_START_LINE: ClassVar[str] = '去找挑战起点线'
+    STATUS_GO_FIND_LOOT: ClassVar[str] = '去找普通战利品箱'
+    STATUS_GO_FIND_DOOR: ClassVar[str] = '去找随意门'
+    #: 其余节点的出口状态
+    STATUS_START_OK: ClassVar[str] = '在冒险站的页面上'
+    STATUS_POPUP_CLOSED: ClassVar[str] = '说明弹窗已关完'
+    STATUS_WALKED_STEP: ClassVar[str] = '已往前走一步'
+    STATUS_CHALLENGE_STARTED: ClassVar[str] = '挑战已开始'
+    STATUS_WALKED_TO_LOOT: ClassVar[str] = '已往箱子的方向走一步'
+    STATUS_LOOT_OPENED: ClassVar[str] = '普通战利品箱已开'
+    #: 已按一次交互键,自环再验「楼层类型」是否消失
+    STATUS_REPRESS: ClassVar[str] = '已按交互键,再验一次'
+    #: 成功收场状态:按了随意门、「楼层类型」已消失
+    STATUS_ENTERED_NEXT: ClassVar[str] = '已进入下一站'
+
+    #: 区域开始前连等封顶(轮)
+    START_MAX_WAITS: ClassVar[int] = 3
+    #: 看站点状态连等封顶(轮):认不出任何已知画面时
+    UNKNOWN_MAX_WAITS: ClassVar[int] = 5
+    #: 找起点线的步数封顶:每步 0.5 秒约 1~1.3 米,12 步约 13 米
+    MAX_WALK_STEPS: ClassVar[int] = 12
+    #: 往前走一步按住方向键的时长(秒)
+    WALK_STEP_SECONDS: ClassVar[float] = 0.5
+    #: 走完一步等画面稳定的时间(秒)
+    WALK_SETTLE_WAIT: ClassVar[float] = 0.3
+    #: 按交互键后等挑战开始的时间(秒)
+    START_PRESS_WAIT: ClassVar[float] = 1.5
+    #: 开始挑战的按键封顶(次)
+    MAX_START_PRESSES: ClassVar[int] = 3
+    #: 开始挑战提示没了、倒计时还没出的连等封顶(轮)
+    START_BLANK_MAX_ROUNDS: ClassVar[int] = 5
+    #: 等挑战结束每一轮的间隔(秒)
+    CHALLENGE_POLL_WAIT: ClassVar[float] = 2.0
+    #: 认出结束页后给页面淡入的等待(秒)
+    END_PAGE_FADE_WAIT: ClassVar[float] = 1.0
+    #: 关结束页的连点封顶(轮)
+    MAX_CLOSE_END_ROUNDS: ClassVar[int] = 5
+    #: 关说明弹窗连点封顶(次,公共函数参数)
+    MAX_POPUP_CLICKS: ClassVar[int] = 6
+    #: 找普通战利品箱的步数封顶:离门还留 2 米多,走到门前的 op 从这个距离
+    #: 发起是实机验过的范围
+    MAX_LOOT_WALK_STEPS: ClassVar[int] = 2
+    #: 开战利品按完等提示变化的时长(秒)
+    LOOT_PRESS_WAIT: ClassVar[float] = 1.5
+    #: 开战利品的按键封顶(次)与连等封顶(轮)
+    MAX_LOOT_PRESSES: ClassVar[int] = 3
+    LOOT_MAX_WAIT_ROUNDS: ClassVar[int] = 5
+    #: 进门按交互键后等「楼层类型」消失的时间(秒)
+    ENTER_SETTLE_WAIT: ClassVar[float] = 1.0
+    #: 进门的按键封顶(次)
+    MAX_ENTER_PRESSES: ClassVar[int] = 3
+
+    def __init__(self, ctx: SrContext, max_challenge_seconds: int = 180,
+                 open_loot: bool = False):
+        """
+        :param ctx: 上下文
+        :param max_challenge_seconds: 等挑战结束的封顶(秒),10~1800
+        :param open_loot: 挑战结束后开不开门旁的「普通战利品」箱
+        """
+        if not 10 <= max_challenge_seconds <= 1800:
+            raise ValueError(f'max_challenge_seconds 只支持 10~1800,收到 {max_challenge_seconds}')
+        SrOperation.__init__(self, ctx, op_name='差分宇宙 做完冒险站的挑战')
+        self.max_challenge_seconds: int = max_challenge_seconds  # 等挑战结束的墙钟封顶(秒)
+        # 属性名避开 open_loot:节点方法 open_loot 与它同名会被实例属性遮蔽
+        self.open_loot_enabled: bool = open_loot  # 挑战结束后开不开普通战利品箱
+        # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
+        self._popup_state: NoticePopupState = NoticePopupState(
+            max_clicks=DivUniRunAdventureRegion.MAX_POPUP_CLICKS)
+        self._challenge_done: bool = False  # 挑战做完了吗(进关结束页时置上)
+        self._loot_opened: bool = False  # 普通战利品箱开过吗
+        self._walk_steps: int = 0  # 找起点线已往前走的步数
+        self._loot_walk_steps: int = 0  # 找普通战利品箱已往门的方向走的步数
+        self._start_waits: int = 0  # 区域开始前连等未认出的轮数
+        self._unknown_waits: int = 0  # 看站点状态连等未认出的轮数
+        self._start_press_count: int = 0  # 开始挑战已按交互键的次数
+        self._start_blank_rounds: int = 0  # 开始挑战提示没了、倒计时还没出的连等轮数
+        self._challenge_wait_start: float = 0.0  # 等挑战结束的起始时刻(秒时间戳;0 = 还没开始等)
+        self._close_end_rounds: int = 0  # 关结束页已点空白的轮数
+        self._loot_press_count: int = 0  # 开战利品已按交互键的次数
+        self._loot_wait_rounds: int = 0  # 开战利品提示还没变化的连等轮数
+        self._enter_press_count: int = 0  # 进门已按交互键的次数
+        self._last_hint_text: str = ''  # 最后看到的交互提示文字(失败状态用)
+        self._last_remaining_text: str = ''  # 最后读到的剩余时间(失败状态用)
+
+    @operation_node(name='区域开始前', is_start_node=True)
+    def before_region(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        screen_name = self.check_and_update_current_screen(
+            screen, screen_name_list=[EXPLORE_SCREEN, CHALLENGE_END_SCREEN])
+        if screen_name is not None:
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_START_OK)
+        # 说明类弹窗(进站的两层弹窗、面具升级)没有独有画面标志,按画面组
+        # 逐张认「点击空白处关闭」文字;入口认出就先关掉,不用人先点
+        if find_notice_screen(self, screen) is not None:
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_START_OK)
+        self._start_waits += 1
+        if self._start_waits > DivUniRunAdventureRegion.START_MAX_WAITS:
+            full_name = self.check_and_update_current_screen(screen)
+            return self.round_fail(status=(
+                f'起点画面不是冒险站的页面(认出的是「{full_name if full_name else "未认出"}」)'))
+        return self.round_wait(status='起点画面不是冒险站的页面,再看一轮', wait=1)
+
+    @node_from(from_name='区域开始前')
+    @node_from(from_name='关说明弹窗', status=STATUS_POPUP_CLOSED)
+    @node_from(from_name='关结束页')
+    @node_from(from_name='往前走', status=STATUS_WALKED_STEP)
+    @node_from(from_name='往箱走', status=STATUS_WALKED_TO_LOOT)
+    @node_from(from_name='开战利品', status=STATUS_LOOT_OPENED)
+    @operation_node(name='看站点状态', node_max_retry_times=3)
+    def check_station_state(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        # 只看不动的分发节点,按先后认,认出第一样就停;顺序依据见类说明与
+        # 设计:结束页先认(它的关闭文字与说明弹窗的上下只错开二十来像素);
+        # 弹窗盖着对局探索时底下的标志还认得出,弹窗要先认
+        if self._is_challenge_end_page(screen):
+            self._mark_recognized()
+            self._close_end_rounds = 0
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_END_PAGE_OUT)
+        if find_notice_screen(self, screen) is not None:
+            self._mark_recognized()
+            # 重进关弹窗循环前清零计数(公共函数的计数器跨弹窗串沿用)
+            self._popup_state.reset()
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_NOTICE_POPUP)
+        if is_challenge_running(self.ctx, screen):
+            self._mark_recognized()
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_CHALLENGE_RUNNING)
+        # 在不在门前两条任一:键帽模板命中;或「文本-交互对象」读出提示文字
+        # ——键帽后面是深色景物时模板认不出(同 DivUniApproachDoor)
+        hint_found = self.round_by_find_area(
+            screen, EXPLORE_SCREEN, AREA_INTERACT_KEY).is_success
+        text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, AREA_INTERACT_TEXT)
+        if text != '':
+            self._last_hint_text = text
+        if str_utils.find_by_lcs(text, '随意门', percent=0.7):
+            self._mark_recognized()
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_AT_DOOR)
+        # 「开始挑战」的提示在挑战做完以后不再理会,免得把挑战重新开起来
+        if (not self._challenge_done
+                and str_utils.find_by_lcs(text, '开始挑战', percent=0.7)):
+            self._mark_recognized()
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_AT_START_LINE)
+        if (self._challenge_done and self.open_loot_enabled
+                and str_utils.find_by_lcs(text, '普通战利品', percent=0.7)):
+            self._mark_recognized()
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_AT_LOOT)
+        if hint_found and text == '':
+            # 键帽在但文字没读到(识别偶发):用节点重试预算再看几轮
+            return self.round_retry(status='交互键帽在但提示文字未读到,再看一轮', wait=0.5)
+        if self.round_by_find_area(screen, EXPLORE_SCREEN, AREA_FLOOR_TYPE).is_success:
+            self._mark_recognized()
+            if not self._challenge_done:
+                return self.round_success(status=DivUniRunAdventureRegion.STATUS_GO_FIND_START_LINE)
+            if (self.open_loot_enabled and not self._loot_opened
+                    and self._loot_walk_steps < DivUniRunAdventureRegion.MAX_LOOT_WALK_STEPS):
+                return self.round_success(status=DivUniRunAdventureRegion.STATUS_GO_FIND_LOOT)
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_GO_FIND_DOOR)
+        # 以上都不是:等一轮再看;连等到封顶失败
+        self._unknown_waits += 1
+        if self._unknown_waits > DivUniRunAdventureRegion.UNKNOWN_MAX_WAITS:
+            full_name = self.check_and_update_current_screen(screen)
+            return self.round_fail(status=(
+                f'冒险站做到一半停在不认识的画面(认出的是「{full_name if full_name else "未认出"}」)'))
+        return self.round_wait(status='画面不是冒险站的已知页面,再看一轮', wait=1)
+
+    def _mark_recognized(self) -> None:
+        """认出已知画面 = 有进展:连等计数归零。"""
+        self._unknown_waits = 0
+
+    def _is_challenge_end_page(self, screen: MatLike) -> bool:
+        """「挑战结束」页的画面级判定:标题和关闭文字都在(单锚会与别的
+        画面同位形近互判)。"""
+        return (self.round_by_find_area(
+            screen, CHALLENGE_END_SCREEN, AREA_END_TITLE).is_success
+            and self.round_by_find_area(
+                screen, CHALLENGE_END_SCREEN, AREA_END_CLOSE_MARK).is_success)
+
+    def _read_remaining_text(self) -> str:
+        """读倒计时数字(只写日志和失败状态用);读数区未建档时返回空串。"""
+        if self.ctx.screen_loader.get_area(EXPLORE_SCREEN, AREA_REMAINING_READOUT) is None:
+            return ''
+        return read_area_text(self.ctx, self.last_screenshot,
+                              EXPLORE_SCREEN, AREA_REMAINING_READOUT)
+
+    @node_from(from_name='看站点状态', status=STATUS_END_PAGE_OUT)
+    @node_from(from_name='等挑战结束', status=STATUS_END_PAGE_OUT)
+    @operation_node(name='关结束页')
+    def close_end_page(self) -> OperationRoundResult:
+        # 进这个节点时记下「挑战做完了」:此后不再理会「开始挑战」提示,
+        # 看站点状态改走门 / 战利品箱的路(幂等,重入重复置值无害)
+        self._challenge_done = True
+        self._close_end_rounds += 1
+        if self._close_end_rounds > DivUniRunAdventureRegion.MAX_CLOSE_END_ROUNDS:
+            file_name = self.save_screenshot(prefix='关结束页失败')
+            log.info('%s 失败(点了 %d 轮空白,挑战结束页还在),存图 %s',
+                     self.display_name, DivUniRunAdventureRegion.MAX_CLOSE_END_ROUNDS, file_name)
+            return self.round_fail(status='点了 5 轮空白,挑战结束页还在')
+        # 点空白(纯定位区恒点成功),直到「挑战结束」标题消失才算成功
+        return self.round_by_find_and_click_area(
+            self.last_screenshot, CHALLENGE_END_SCREEN, AREA_END_CLOSE_CLICK,
+            pre_delay=0.3, success_wait=1, retry_wait=1,
+            until_not_find_all=[(CHALLENGE_END_SCREEN, AREA_END_TITLE)])
+
+    @node_from(from_name='看站点状态', status=STATUS_NOTICE_POPUP)
+    @operation_node(name='关说明弹窗')
+    def close_popup(self) -> OperationRoundResult:
+        return close_notice_popup(self, self.last_screenshot, self._popup_state)
+
+    @node_from(from_name='看站点状态', status=STATUS_CHALLENGE_RUNNING)
+    @node_from(from_name='开始挑战', status=STATUS_CHALLENGE_STARTED)
+    @operation_node(name='等挑战结束')
+    def wait_challenge_end(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        if self._challenge_wait_start == 0.0:
+            self._challenge_wait_start = time.time()
+        if self._is_challenge_end_page(screen):
+            self._close_end_rounds = 0
+            return self.round_success(
+                status=DivUniRunAdventureRegion.STATUS_END_PAGE_OUT,
+                wait=DivUniRunAdventureRegion.END_PAGE_FADE_WAIT)
+        self._last_remaining_text = self._read_remaining_text()
+        elapsed = time.time() - self._challenge_wait_start
+        if elapsed > self.max_challenge_seconds:
+            file_name = self.save_screenshot(prefix='等挑战失败')
+            readout = self._last_remaining_text if self._last_remaining_text else '没读到'
+            log.info('%s 失败(等了 %d 秒还没出「挑战结束」页),存图 %s',
+                     self.display_name, int(elapsed), file_name)
+            return self.round_fail(status=(
+                f'挑战没结束:等了 {int(elapsed)} 秒还没出「挑战结束」页'
+                f'(最后读到的剩余时间 {readout})'))
+        return self.round_wait(status='挑战还没结束,继续等', wait=2)
+
+    @node_from(from_name='看站点状态', status=STATUS_AT_START_LINE)
+    @operation_node(name='开始挑战')
+    def start_challenge(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        if is_challenge_running(self.ctx, screen):
+            log.info('%s 倒计时出现,挑战已开始', self.display_name)
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_CHALLENGE_STARTED)
+        text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, AREA_INTERACT_TEXT)
+        if text != '':
+            self._last_hint_text = text
+        if str_utils.find_by_lcs(text, '开始挑战', percent=0.7):
+            self._start_press_count += 1
+            if self._start_press_count > DivUniRunAdventureRegion.MAX_START_PRESSES:
+                return self.round_fail(status=(
+                    f'按了 {DivUniRunAdventureRegion.MAX_START_PRESSES} 次交互键挑战没开始'
+                    f'(「F 开始挑战」还在)'))
+            # 起点线是 3D 场景里的一排星点,不是屏上的按钮,开始只有交互键
+            # (同 DivUniEnterDoor 按交互键的先例)
+            self.ctx.controller.interact(interact_type=SrPcController.MOVE_INTERACT_TYPE)
+            return self.round_wait(status='已按交互键,等挑战开始', wait=1.5)
+        # 提示没了、倒计时还没出:等一轮;连等到封顶失败
+        self._start_blank_rounds += 1
+        if self._start_blank_rounds >= DivUniRunAdventureRegion.START_BLANK_MAX_ROUNDS:
+            file_name = self.save_screenshot(prefix='开始挑战失败')
+            log.info('%s 失败(按了交互键以后等了 %d 轮,既没有倒计时也没有「F 开始挑战」),存图 %s',
+                     self.display_name, self._start_blank_rounds, file_name)
+            return self.round_fail(status='按了交互键以后等了 5 轮,既没有倒计时也没有「F 开始挑战」')
+        return self.round_wait(status='提示没了,等倒计时出现,再看一轮', wait=1)
+
+    @node_from(from_name='看站点状态', status=STATUS_GO_FIND_START_LINE)
+    @operation_node(name='往前走')
+    def walk_forward(self) -> OperationRoundResult:
+        self._walk_steps += 1
+        if self._walk_steps > DivUniRunAdventureRegion.MAX_WALK_STEPS:
+            hint = (f'「{self._last_hint_text}」'
+                    if self._last_hint_text else '一路没有提示')
+            file_name = self.save_screenshot(prefix='找起点线失败')
+            log.info('%s 失败(往前走满 %d 步也没出「F 开始挑战」),存图 %s',
+                     self.display_name, DivUniRunAdventureRegion.MAX_WALK_STEPS, file_name)
+            return self.round_fail(status=(
+                f'没找到挑战起点线:往前走满 {DivUniRunAdventureRegion.MAX_WALK_STEPS} 步'
+                f'也没出「F 开始挑战」(最后看到的提示:{hint})'))
+        # 3D 场景走路没有屏上控件,只能按住方向键(模拟宇宙楼层移动同一做法)
+        self.ctx.controller.move('w', DivUniRunAdventureRegion.WALK_STEP_SECONDS)
+        return self.round_success(status=DivUniRunAdventureRegion.STATUS_WALKED_STEP,
+                                  wait=DivUniRunAdventureRegion.WALK_SETTLE_WAIT)
+
+    @node_from(from_name='看站点状态', status=STATUS_GO_FIND_LOOT)
+    @operation_node(name='往箱走')
+    def walk_to_loot(self) -> OperationRoundResult:
+        # 关掉结束页后人物面朝门,箱子在门左前方:朝门的方向走(同往前走)
+        self.ctx.controller.move('w', DivUniRunAdventureRegion.WALK_STEP_SECONDS)
+        self._loot_walk_steps += 1
+        return self.round_success(status=DivUniRunAdventureRegion.STATUS_WALKED_TO_LOOT,
+                                  wait=DivUniRunAdventureRegion.WALK_SETTLE_WAIT)
+
+    @node_from(from_name='看站点状态', status=STATUS_AT_LOOT)
+    @operation_node(name='开战利品')
+    def open_loot(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, AREA_INTERACT_TEXT)
+        if text != '':
+            self._last_hint_text = text
+        if not str_utils.find_by_lcs(text, '普通战利品', percent=0.7):
+            self._loot_opened = True
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_LOOT_OPENED)
+        self._loot_wait_rounds += 1
+        if self._loot_wait_rounds > DivUniRunAdventureRegion.LOOT_MAX_WAIT_ROUNDS:
+            file_name = self.save_screenshot(prefix='开战利品失败')
+            log.info('%s 失败(按了交互键以后等了 %d 轮,提示还是没变),存图 %s',
+                     self.display_name, self._loot_wait_rounds - 1, file_name)
+            return self.round_fail(status='按了交互键以后等了 5 轮,提示还是没变')
+        self._loot_press_count += 1
+        if self._loot_press_count > DivUniRunAdventureRegion.MAX_LOOT_PRESSES:
+            file_name = self.save_screenshot(prefix='开战利品失败')
+            log.info('%s 失败(按了 %d 次交互键普通战利品箱没开),存图 %s',
+                     self.display_name, DivUniRunAdventureRegion.MAX_LOOT_PRESSES, file_name)
+            return self.round_fail(status='按了 3 次交互键普通战利品箱没开')
+        # 箱子是 3D 场景里的东西,不是屏上的按钮,开箱只有交互键(同进门先例)
+        self.ctx.controller.interact(interact_type=SrPcController.MOVE_INTERACT_TYPE)
+        return self.round_wait(status='已按交互键,等提示变化', wait=1.5)
+
+    @node_from(from_name='看站点状态', status=STATUS_GO_FIND_DOOR)
+    @operation_node(name='走到门前')
+    def approach_door(self) -> OperationRoundResult:
+        sub_op = DivUniApproachDoor(self.ctx)
+        op_result = sub_op.execute()
+        if op_result.success:
+            return self.round_success(status=op_result.status)
+        return self.round_fail(status=f'挑战做完了但没走到随意门前:{op_result.status}')
+
+    @node_from(from_name='看站点状态', status=STATUS_AT_DOOR)
+    @node_from(from_name='走到门前', status=STATUS_AT_DOOR)
+    @node_from(from_name='进门', status=STATUS_REPRESS)
+    @operation_node(name='进门')
+    def enter_doorway(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        if not self.round_by_find_area(screen, EXPLORE_SCREEN, AREA_FLOOR_TYPE).is_success:
+            # 「楼层类型」消失 = 进入下一站的加载动画已开始,这一站完结
+            return self.round_success(status=DivUniRunAdventureRegion.STATUS_ENTERED_NEXT)
+        self._enter_press_count += 1
+        if self._enter_press_count > DivUniRunAdventureRegion.MAX_ENTER_PRESSES:
+            return self.round_fail(status=(
+                f'按了 {DivUniRunAdventureRegion.MAX_ENTER_PRESSES} 次随意门没反应'))
+        # 随意门立在 3D 场景里,不是屏上的按钮,入口只有交互键
+        # (同 DivUniEnterDoor 按交互键的先例)
+        self.ctx.controller.interact(interact_type=SrPcController.MOVE_INTERACT_TYPE)
+        return self.round_success(status=DivUniRunAdventureRegion.STATUS_REPRESS,
+                                  wait=DivUniRunAdventureRegion.ENTER_SETTLE_WAIT)
