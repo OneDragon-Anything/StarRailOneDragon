@@ -148,3 +148,19 @@ area_list:
   - 132
   - 1015
   - 168
+- area_name: 文本-挑战轮次
+  area_type: text
+  pc_rect:
+  - 870
+  - 46
+  - 1015
+  - 100
+  text: 第轮
+  lcs_percent: 0.6
+- area_name: 区域-场景可寻-左下
+  area_type: none
+  pc_rect:
+  - 20
+  - 370
+  - 470
+  - 790

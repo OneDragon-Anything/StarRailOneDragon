@@ -19609,6 +19609,22 @@
     - 132
     - 1015
     - 168
+  - area_name: 文本-挑战轮次
+    area_type: text
+    pc_rect:
+    - 870
+    - 46
+    - 1015
+    - 100
+    text: 第轮
+    lcs_percent: 0.6
+  - area_name: 区域-场景可寻-左下
+    area_type: none
+    pc_rect:
+    - 20
+    - 370
+    - 470
+    - 790
 - screen_id: div_uni_regular_calc
   screen_name: 差分宇宙-常规演算
   pc_alt: false
@@ -19949,6 +19965,13 @@
     - 240
     - 1650
     - 850
+  - area_name: 区域-卡名条
+    area_type: none
+    pc_rect:
+    - 270
+    - 470
+    - 1650
+    - 560
 - screen_id: div_uni_map
   screen_name: 差分宇宙-地图
   pc_alt: false
@@ -22105,6 +22128,13 @@
     - - 255
       - 255
       - 255
+  - area_name: 区域-卡名条
+    area_type: none
+    pc_rect:
+    - 270
+    - 470
+    - 1650
+    - 560
 - screen_id: div_uni_event_dialog
   screen_name: 差分宇宙-事件对话
   pc_alt: false
@@ -22174,7 +22204,6 @@
     lcs_percent: 0.6
   - area_name: 标志-左下事件
     area_type: text
-    id_mark: true
     pc_rect:
     - 185
     - 928
@@ -22267,6 +22296,7 @@
     - 差分宇宙-战斗
   - area_name: 标志-选项星标
     area_type: template
+    id_mark: true
     pc_rect:
     - 1354
     - 120

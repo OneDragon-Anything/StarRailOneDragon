@@ -14,7 +14,6 @@ area_list:
   lcs_percent: 0.6
 - area_name: 标志-左下事件
   area_type: text
-  id_mark: true
   pc_rect:
   - 185
   - 928
@@ -107,6 +106,7 @@ area_list:
   - 差分宇宙-战斗
 - area_name: 标志-选项星标
   area_type: template
+  id_mark: true
   pc_rect:
   - 1354
   - 120
