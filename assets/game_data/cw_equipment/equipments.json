@@ -2878,6 +2878,20 @@
     "aliases": [],
     "template": "垃圾袋"
   },
+  "金垃圾袋": {
+    "name": "金垃圾袋",
+    "category": "?",
+    "effect": "",
+    "stacking": false,
+    "source": "",
+    "recipes": [],
+    "props": [],
+    "basic_names": [
+      "?"
+    ],
+    "aliases": [],
+    "template": "金垃圾袋"
+  },
   "幻月游戏卡带": {
     "name": "幻月游戏卡带",
     "category": "骇客改件",
