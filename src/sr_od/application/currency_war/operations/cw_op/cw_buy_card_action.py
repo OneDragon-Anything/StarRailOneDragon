@@ -87,12 +87,21 @@ def _reject_caller_fixable(ctx: SrContext,
     """调用方可纠正的拒绝,构造 op 时抛 ValueError;牌面没读进对局状态时不报,
     金币或牌价没读到时留给入口。"""
     gs = game_state_from_ctx(ctx)
-    if gs is None or gs.shop.value is None:
+    payload = gs.shop.value if gs is not None else None
+    if payload is None:
         return
     slot = slot_int(action.slot, 'slot')
-    card = action.card_of_or_none(gs)
-    if card is None:
-        raise ValueError(f'商店牌槽 {slot} 没有可买的牌(空槽 / 认不出 / 越界)')
+    slots = payload.cards
+    target = slots[slot - 1] if 1 <= slot <= len(slots) else None
+    if target is None:
+        raise ValueError(f'商店牌槽位越界:slot={slot}(可用值 1..{len(slots)})')
+    if target.kind == 'empty':
+        raise ValueError(f'商店牌槽 {slot} 是空槽,没有可买的牌')
+    if target.kind != 'content' or target.card is None:
+        raise ValueError(
+            f'商店牌槽 {slot} 的牌认不出(对局状态里记的是未知),不能买它;'
+            '等下一帧认出来再试(买牌没有强制参数)')
+    card = target.card
     gold = gs.gold.value
     if gold is None or _cost_unread(card):
         return

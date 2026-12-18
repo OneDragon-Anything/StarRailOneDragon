@@ -796,6 +796,22 @@ def candidate_replaced_known(previous: list[str] | None, current: list[str],
     return bool(known_prev - known_now)
 
 
+def supply_unreadable_slots(payload: object) -> tuple[int, ...]:
+    """补给名单里什么内容都没读出来的格位(补给动作 op 构造期默认拒绝的判法)。
+    [索引定义] 元素 = 1 基列号(补给列物理槽位,载荷列表下标 + 1),升序;
+    取值时机 = 调用那一刻现读对局状态。
+    一列要三条同时成立才算:卡名行没认出类型(``kind`` 是 ``'unknown'``)、没有角色名、
+    一条装备文字都没有。补给不归 :func:`candidate_unknown_slots` 判:它的 ``kind`` 是
+    ``'unknown'`` 只说明卡名那一行分不出类型,装备名可能都读得出;
+    武装箱组合卡没有角色名是规则值,它的类型是 ``'supply_box'``,也不算。"""
+    supply = payload.options if isinstance(payload, SupplyPayload) else None
+    if not supply:
+        return ()
+    return tuple(i for i, o in enumerate(supply, 1)
+                 if o.kind == 'unknown' and not o.char
+                 and not o.equip and not o.extra_equips)
+
+
 @dataclass(frozen=True)
 class Settlement:
     """结算屏真值组:战斗后覆盖更新的数据源。伤害不入本结构。

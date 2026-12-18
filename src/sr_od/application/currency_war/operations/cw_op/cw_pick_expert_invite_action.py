@@ -28,6 +28,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_candidate,
     slot_int,
 )
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
@@ -39,11 +41,20 @@ from sr_od.context.sr_context import SrContext
 EXPERT_INVITE_SCREEN: str = '货币战争-备战-专家邀请函'   # = cw_screen_expert_invite.INVITE_SCREEN(本层不依画面 op,字面量同值)
 
 
-def _reject_caller_fixable(action: CwActionPickExpertInviteParam) -> None:
-    """调用方可纠正的拒绝,构造 op 时抛 ValueError。"""
+def _reject_caller_fixable(ctx: SrContext,
+                           action: CwActionPickExpertInviteParam) -> None:
+    """调用方可纠正的拒绝,构造 op 时抛 ValueError;弹窗名单没读到时不报,留给 run 入口。"""
     slot = slot_int(action.slot, 'slot')
     if slot != 0 and not (1 <= slot <= 4):
         raise ValueError(f'[cw-pick-expert] 槽位越界:slot={slot}(可用值 0 或 1..4)')
+    if slot == 0:
+        return
+    gs = game_state_from_ctx(ctx)
+    payload = gs.expert_invite.value if gs is not None else None
+    if payload is None:
+        return
+    reject_unknown_candidate(payload, '专家邀请函', slot,
+                             force=bool(getattr(action, 'force_unknown', False)))
 
 
 class CwActionPickExpertInviteOp(CwOperation):
@@ -55,14 +66,16 @@ class CwActionPickExpertInviteOp(CwOperation):
     等待:点选后 1.2 秒;``env`` 不传(两参构造,自己当宿主)。
 
     :param param: ``CwActionPickExpertInviteParam``,可传字典 ``{'slot': 1, 'reason': ''}``;
-        ``slot`` 取值 0 或 1–4(0 = 现金为王,1–4 = 候选卡 1 基卡位)。
+        ``slot`` 取值 0 或 1–4(0 = 现金为王,1–4 = 候选卡 1 基卡位)。目标卡的羁绊没读出
+        (认不出)时手动局里构造即拒;自己看过画面、确认那张卡是什么的,带
+        ``force_unknown=True`` 放行(照常点卡)。``slot=0``(现金为王)不涉及。
     """
 
     terminal = False
     terminal_wait = 0.0
 
     def __init__(self, ctx: SrContext, param: CwActionPickExpertInviteParam):
-        _reject_caller_fixable(param)
+        _reject_caller_fixable(ctx, param)
         CwOperation.__init__(self, ctx, op_name='CwActionPickExpertInviteOp',
                              need_check_game_win=False)
         self.param = param
@@ -118,4 +131,6 @@ class CwActionPickExpertInviteOp(CwOperation):
         cw_sim_ports.declare_world(world_decl)
         note_receipt(self, action, detail=f'slot={slot} name={opt_name}',
                      screen=EXPERT_INVITE_SCREEN)
-        return self.round_success('邀请函选卡点击已发', data=world_decl, wait=0)
+        return self.round_success(forced_unknown_status(
+            action, '邀请函选卡点击已发', repairs_by_read=False),
+            data=world_decl, wait=0)

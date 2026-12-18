@@ -21,6 +21,7 @@ from sr_od.application.currency_war.kernel.cw_action_report.pick_supply import (
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     game_state_from_ctx,
+    supply_unreadable_slots,
 )
 from sr_od.application.currency_war.kernel.cw_obs_core import area_center
 from sr_od.application.currency_war.kernel.cw_vocab import (
@@ -31,6 +32,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_candidate,
     slot_int,
 )
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
@@ -57,6 +60,9 @@ def _reject_caller_fixable(ctx: SrContext,
     if not (1 <= slot <= len(opts)):
         raise ValueError(
             f'[cw-pick-supply] 补给选卡槽位越界:slot={slot}(可用值 1..{len(opts)})')
+    reject_unknown_candidate(supply, '补给', slot,
+                             force=bool(getattr(action, 'force_unknown', False)),
+                             judge=supply_unreadable_slots)
 
 
 class CwActionPickSupplyOp(CwOperation):
@@ -67,7 +73,10 @@ class CwActionPickSupplyOp(CwOperation):
     等待:点卡后 0.6 秒,点确认后 1.5 秒;``env`` 不传(两参构造,自己当宿主)。
 
     :param param: ``CwActionPickSupplyParam``,可传字典 ``{'slot': 1, 'reason': ''}``;
-        ``slot`` = 补给列 1 基列号,取值 1–5。
+        ``slot`` = 补给列 1 基列号,取值 1–5。目标列什么内容都没读出(卡名行认不出、
+        无角色名、无装备文字)时手动局里构造即拒;自己看过画面、确认那一列是什么的,
+        带 ``force_unknown=True`` 放行(照常领卡:读得出的装备照常入账,角色记不了账,
+        下一帧读备战席补上)。
     """
 
     terminal = False
@@ -128,5 +137,6 @@ class CwActionPickSupplyOp(CwOperation):
         if equip_items and equip_items[0]:
             detail += f' item={equip_items[0]}'
         note_receipt(self, action, detail=detail, screen=SUPPLY_SCREEN)
-        return self.round_success('补给选择确认链已发(结果已即时上报)',
-                                  data=world_decl, wait=0)
+        return self.round_success(forced_unknown_status(
+            action, '补给选择确认链已发(结果已即时上报)', repairs_by_read=True),
+            data=world_decl, wait=0)

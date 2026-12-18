@@ -29,6 +29,7 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
     slot_int,
 )
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
@@ -65,9 +66,13 @@ def _reject_caller_fixable(ctx: SrContext,
     if not 1 <= slot <= len(cards):
         raise ValueError(f'开拓商店商品槽越界:slot={slot}(可用值 1..{len(cards)})')
     entry = cards[slot - 1]
-    if entry.get('kind') != 'content' or not entry.get('card'):
+    kind = entry.get('kind')
+    if kind == 'unknown' and bool(getattr(action, 'force_unknown', False)):
+        # 认不出槽的拒绝对所有调用方生效,强制参数是唯一出口(「全部刷新」卡不在放行之列)。
+        return
+    if kind != 'content' or not entry.get('card'):
         raise ValueError(
-            f'开拓商店第 {slot} 槽不是可买的商品(kind={entry.get("kind")!r};'
+            f'开拓商店第 {slot} 槽不是可买的商品(kind={kind!r};'
             '「全部刷新」卡走刷新动作 op)')
 
 
@@ -80,8 +85,10 @@ class CwActionBuyTrainShopCard(CwOperation):
 
     :param param: ``CwActionBuyTrainShopCardParam``,可传字典 ``{'slot': 2}``;
         ``slot`` = 商品槽 1 到 4(左→右,取自读屏回执里开拓商店商品池的 ``slot``)。
-        该槽是「全部刷新」卡或认不出时本 op 报错、零点击;面板是中央展示卡形态时
-        商品池没写进对局状态,本 op 带原因失败(先点一下展示卡解锁再读屏)。
+        该槽是「全部刷新」卡或认不出时本 op 报错、零点击(这道拒绝对所有调用方生效;
+        自己看过画面、确定认不出的那一槽是什么的,带 ``force_unknown=True`` 放行);
+        面板是中央展示卡形态时商品池没写进对局状态,本 op 带原因失败(先点一下展示卡
+        解锁再读屏)。
     """
 
     terminal = False
@@ -118,7 +125,10 @@ class CwActionBuyTrainShopCard(CwOperation):
             ChannelSig(family='logic_action',
                        actor=type(self).__name__, mode='compute'))
         name = (entry.get('card') or {}).get('name', '')
+        if entry.get('kind') == 'unknown':
+            name = 'unknown'
         detail = f'买开拓商店商品 slot={slot} name={name}'
-        log.info('[cw-buy-train-shop-card] %s', detail)
+        status = forced_unknown_status(action, detail, repairs_by_read=True)
+        log.info('[cw-buy-train-shop-card] %s', status)
         note_receipt(self, action, detail=detail, screen=PIONEER_SHOP_SCREEN_NAME)
-        return self.round_success(detail, data=outcome.world_decl, wait=0)
+        return self.round_success(status, data=outcome.world_decl, wait=0)

@@ -821,6 +821,10 @@ class CwActionBuyTrainShopCardParam:
     slot: int
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+    # 目标槽认不出时是否照常执行(缺省 False = 构造 op 时拒绝;这道拒绝对所有调用方生效,不分手动局自动局)。
+    # 调用方自己看过画面、确认过那一槽是什么才传 True;策略不传。不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionBuyTrainShopCardParam:
@@ -886,6 +890,11 @@ class CwActionPickSupplyParam:
                                               metadata={'action_key_exclude': True})
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+    # 目标列什么内容都没读出(卡名行认不出、无角色名、无装备文字)时是否照常执行
+    # (缺省 False = 手动局里构造 op 时拒绝)。调用方自己看过画面、确认过那一列是什么才传 True;策略不传。
+    # 不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPickSupplyParam:
@@ -1093,6 +1102,11 @@ class CwActionPickExpertInviteParam:
     reason: str = ''
     route_tag: str = field(default='', kw_only=True,
                            metadata={'action_key_exclude': True})
+    # 目标卡的羁绊没读出(认不出)时是否照常执行(缺省 False = 手动局里构造 op 时拒绝;
+    # slot=0 现金为王不涉及)。调用方自己看过画面、确认过那张卡是什么才传 True;策略不传。
+    # 不入动作实例键。
+    force_unknown: bool = field(default=False, kw_only=True,
+                                metadata={'action_key_exclude': True})
 
     @classmethod
     def from_dict(cls, d: dict) -> CwActionPickExpertInviteParam:
