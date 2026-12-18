@@ -50,6 +50,7 @@ from sr_od.application.currency_war.kernel.cw_obs_core import (
     LEVEL_MAX,
     LEVEL_MIN,
     MAGNIFIED_OCR_SCALE,
+    SCREEN_NAME,
     SHOP_SCREEN_NAME,
     _area_rect,
     _first_int,
@@ -109,36 +110,44 @@ def _gold_icon_template(ctx: SrContext) -> TemplateInfo | None:
     return template
 
 
-def _find_gold_icon(ctx: SrContext, screen: MatLike) -> tuple[float, int] | None:
+def _find_gold_icon(ctx: SrContext, screen: MatLike, *,
+                    screen_name: str = SCREEN_NAME,
+                    icon_size: tuple[int, int] = _GOLD_ICON_TMPL_SIZE,
+                    ) -> tuple[float, int] | None:
     """找金币图标,返回 (最高分, 数字裁片左边界在 1080p 画面上的列号);找不到 → None。
-    带掩码的模板匹配:模板 = 官方成品图的整张画布缩放到 _GOLD_ICON_TMPL_SIZE(原图用面积插值,掩码用最近邻),搜索框 = 画面档「标识-金币图案」,采信线 _GOLD_ICON_TM_THR。
+    带掩码的模板匹配:模板 = 官方成品图的整张画布缩放到 ``icon_size``(原图用面积插值,掩码用最近邻),搜索框 = ``screen_name`` 画面档「标识-金币图案」,采信线 _GOLD_ICON_TM_THR。
     数字裁片的左边界 = 硬币本体右缘往右 _GOLD_ICON_GAP 个像素。本体右缘从 mask.png 读(最右边一列不是 0 的地方,加上向内收的 _GOLD_ICON_MASK_INSET),按缩放比换算到画面上;从缩放前的掩码读,最近邻缩放会把右缘量偏。
+    ``icon_size``:金币图标在画面上的渲染尺寸,随画面布局不同而不同(备战 58,见 _GOLD_ICON_TMPL_SIZE;别的画面传自己的实测值)。
     通道口径:入参画面是 RGB 三通道(框架截图口径),模板原图也是 RGB,掩码是单通道;本函数不产出图像。"""
-    box = _area_rect(ctx, A_GOLD_ICON)
+    box = _area_rect(ctx, A_GOLD_ICON, screen_name)
     if box is None:
         return None
     template = _gold_icon_template(ctx)
     if template is None:
         return None
     mask = template.mask if template.mask.ndim == 2 else template.mask[:, :, 0]
-    raw = cv2.resize(template.raw, _GOLD_ICON_TMPL_SIZE, interpolation=cv2.INTER_AREA)
+    raw = cv2.resize(template.raw, icon_size, interpolation=cv2.INTER_AREA)
     res = cv2_utils.match_template(
         screen[box.y1:box.y2, box.x1:box.x2], raw, _GOLD_ICON_TM_THR,
-        mask=cv2.resize(mask, _GOLD_ICON_TMPL_SIZE, interpolation=cv2.INTER_NEAREST),
+        mask=cv2.resize(mask, icon_size, interpolation=cv2.INTER_NEAREST),
         only_best=True, ignore_inf=True)
     if res.max is None:
         return None
     body_right = int(np.flatnonzero(mask.any(axis=0))[-1]) + 1 + _GOLD_ICON_MASK_INSET
-    digit_left = round(body_right * _GOLD_ICON_TMPL_SIZE[0] / template.raw.shape[1]) + _GOLD_ICON_GAP
+    digit_left = round(body_right * icon_size[0] / template.raw.shape[1]) + _GOLD_ICON_GAP
     return float(res.max.confidence), box.x1 + res.max.x + digit_left
 
 
-def read_gold_opt(ctx: SrContext, screen: MatLike) -> int | None:
-    """当前金币;读不到 → None。先在商店按钮下半块里找金币图标(带掩码的模板匹配,搜索框 = 画面档「标识-金币图案」,模板 = 官方成品图的整张画布缩放到画面上的大小),找到后从硬币本体右缘往右 2 个像素起只裁数字、放大后识别;每一框文字去掉首尾空白后按框从左到右拼,整串是数字、且在 GOLD_MIN 到 GOLD_MAX 之间才采。图标没找到 = 这一帧金币那一块不是平常的显示(被面板盖住、画面在过渡、入账时图标在闪),按读不到处理,不换裁法补读。通道口径:入参画面是 RGB 三通道(框架截图口径),本函数不产出图像。"""
-    hit = _find_gold_icon(ctx, screen)
+def read_gold_opt(ctx: SrContext, screen: MatLike, *,
+                  screen_name: str = SCREEN_NAME,
+                  icon_size: tuple[int, int] = _GOLD_ICON_TMPL_SIZE,
+                  ) -> int | None:
+    """当前金币;读不到 → None。先在商店按钮下半块里找金币图标(带掩码的模板匹配,搜索框 = ``screen_name`` 画面档「标识-金币图案」,模板 = 官方成品图的整张画布缩放到 ``icon_size``),找到后从硬币本体右缘往右 2 个像素起只裁数字、放大后识别;每一框文字去掉首尾空白后按框从左到右拼,整串是数字、且在 GOLD_MIN 到 GOLD_MAX 之间才采。图标没找到 = 这一帧金币那一块不是平常的显示(被面板盖住、画面在过渡、入账时图标在闪),按读不到处理,不换裁法补读。参数默认值 = 备战画面;金币控件布局不同(图标渲染尺寸/区域框不同)的画面传自己的画面名与模板尺寸。
+    通道口径:入参画面是 RGB 三通道(框架截图口径),本函数不产出图像。"""
+    hit = _find_gold_icon(ctx, screen, screen_name=screen_name, icon_size=icon_size)
     if hit is None:
         return None
-    rect = _area_rect(ctx, A_GOLD)
+    rect = _area_rect(ctx, A_GOLD, screen_name)
     if rect is None:
         return None
     crop = screen[rect.y1:rect.y2, hit[1]:rect.x2]

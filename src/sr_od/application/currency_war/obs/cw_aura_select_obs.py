@@ -1,4 +1,4 @@
-"""货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点 + 中央主角槽角色 + 选中态。
+"""货币战争 主角光环选择画面的读法:左右两张光环卡的名字 + 光环卡中心 + 预览槽拖拽源点 + 中央主角槽角色 + 选中态 + 右下角持有金币。
 入口是 :func:`read_aura_select_frame`(认一遍):左右两卡名各读一次、各归一一次,中央主角槽先判有没有卡、有卡认身份。
 光环名要归一成名单(``SPOT_LIGHTS``)里的规范名:读错一个字的名字归回原名,下游按名字查效果才查得到;
 对不上名单 = 该槽归一失败,调用方据此判这一帧观察失败、什么都不写。左右两槽独立解析,重复名合法。
@@ -23,6 +23,7 @@ from sr_od.application.currency_war.obs.cw_identity_obs import (
     ensure_portrait_templates,
     identify_slots,
 )
+from sr_od.application.currency_war.obs.cw_observation import read_gold_opt
 from sr_od.context.frame_source import frame_is_live
 from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
@@ -48,6 +49,15 @@ A_CENTER_SLOT: str = '槽-中央主角槽'
 A_SELECT_STATE: str = '读区-选择状态'
 A_BEAM_L: str = '读区-左光束'
 A_BEAM_R: str = '读区-右光束'
+#: 右下角「持有 N」的两个读区:金币图标搜索框与数字区(名字与备战画面档同名,挂本画面档)。
+#: 金币条整条随预览区布局移位(6 格后排档图标在 x≈1306..1354,7/9 格档右移到 x≈1456..1504),
+#: 搜索框罩住两种位置,模板匹配自动定位;数字区右界罩到 7/9 档条位。
+A_GOLD_ICON: str = '标识-金币图案'
+A_GOLD: str = '文本-金币数'
+
+#: 本画面金币图标模板缩放尺寸:同一张官方画布,本画面图标渲染比备战小(备战 58,
+#: 本画面实测 41..45 都能匹配上,43 的两侧余量最大),读链用备战同一条、只换尺寸。
+AURA_GOLD_ICON_SIZE: tuple[int, int] = (43, 43)
 
 #: 光束判定:读区里灰度超过 :data:`AURA_BEAM_GRAY_GATE` 的像素占比超过
 #: :data:`AURA_BEAM_BRIGHT_RATIO_THR` = 这张卡被选中。
@@ -118,6 +128,9 @@ class AuraSelectFrameReading:
     #: 没有对局上下文,或者对局状态里还没写过后排格数;这时给 agent 的结果里后排那一排是 None。
     #: 取值时机是本帧认一遍时。
     back_count_known: bool = False
+    #: 右下角「持有 N」的金币数(刷新光环候选、买东西花的都是它)。图标不在常态位
+    #: (被面板盖住/画面在过渡/数字不是纯数字/数值越界) = None,不猜、不补默认值。
+    gold: int | None = None
 
 
 def beam_bright_ratio(screen: MatLike, rect: Rect) -> float | None:
@@ -294,6 +307,15 @@ def read_preview_slot_points(ctx: SrContext,
     return out
 
 
+def read_aura_gold(ctx: SrContext, screen: MatLike) -> int | None:
+    """右下角「持有 N」的金币数;读不到 → None。读法 = 备战 ``read_gold_opt`` 同一条链
+    (带掩码模板找金币图标 → 硬币本体右缘往右只裁数字 → 放大识别 → 整串纯数字且在
+    GOLD_MIN..GOLD_MAX 内才采),画面档区域挂本画面、模板缩放按本画面图标实测。
+    金币条随预览区布局整条移位(两种条位),搜索框罩住两种位置由模板匹配定位。"""
+    return read_gold_opt(ctx, screen, screen_name=AURA_SELECT_SCREEN,
+                         icon_size=AURA_GOLD_ICON_SIZE)
+
+
 def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameReading:
     """认一遍:从一张主角光环选择截图读出全部读数。
     不点击、不截图、不写状态——写状态在 ``observe_aura_select_screen``。
@@ -309,4 +331,5 @@ def read_aura_select_frame(ctx: SrContext, screen: MatLike) -> AuraSelectFrameRe
         back_count_known=back_slot_count_known(ctx),
         center_occupied=center_occupied, center_char=center_char,
         selected_slot=read_aura_selected_slot(ctx, screen),
-        card_selected=read_aura_card_selected(ctx, screen))
+        card_selected=read_aura_card_selected(ctx, screen),
+        gold=read_aura_gold(ctx, screen))

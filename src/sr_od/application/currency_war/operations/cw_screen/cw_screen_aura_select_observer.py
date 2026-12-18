@@ -53,6 +53,9 @@ AURA_SELECT_EXTRAS_DOC: dict[str, str] = {
     'aura_card_selected': '有没有卡被选中(看横幅提示):true / false;横幅区域没建档是 null。'
                           '要与 aura_selected_slot 一起看——它为 true 而 aura_selected_slot 是 null,'
                           '选中的就是右卡。',
+    'gold': '右下角「持有 N」的 N(手里有多少金币;刷新光环候选花的钱就从这里扣)。'
+            '金币图标和数字都在右下角常态位的那一帧给数字;图标不在(被面板盖住、画面在过渡)、'
+            '数字不是纯数字、数值超出合理带时是 null,不猜、不补默认值。',
 }
 
 
@@ -110,6 +113,7 @@ def aura_select_extras_of(reading: AuraSelectFrameReading) -> dict:
         'slot_points': slot_points,
         'aura_selected_slot': reading.selected_slot,
         'aura_card_selected': reading.card_selected,
+        'gold': reading.gold,
     }
 
 
