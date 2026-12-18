@@ -82,7 +82,7 @@
 ## 9. 遥测与测试面
 
 - journal op 名 = 「战斗等待」(dispatch 包装统一落 `[cw-op]` 行)+ 委托 op「货币战争-结算确认」(日志前缀 `[cw-settle-confirm]`);节点推进上报 = settle_confirm journal 行(actor 归因 = `kernel/cw_game_state.py::_NODE_ADVANCE_ACTORS` → CwOpSettleConfirm;判定语义 = [skills/sr-od-dev-currency-war/references/flow/action-op.md](skills/sr-od-dev-currency-war/references/flow/action-op.md) §4 / kernel `report_node_advance` 注释);缺陷分键 = `phase_round`/`perception_conflict`(reader_source=`settlement_vs_prep_round`);结算观测日志前缀 `[cw-bwait]`,bail 保留证据 `[cw!]` 行;结算屏时序帧采集 = `operations/settle_collect_hooks.py::settle_frame_collect`(临时采集件,文件自声明清单完成后整段可删)。
-- 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/operations/cw_screen/test_cw_screen_battle_wait.py`(结算观测回路:画面只读一遍、状态容器经上报函数写入、胜负和进度取并过页 1 暂存的遥测行)、`application/currency_war/operations/cw_screen/test_cw_screen_settlement_observer.py`(底层函数与观察器:读一次、写进状态容器的值、三态真帧、历史图和没有对局上下文不写)、`application/currency_war/obs/test_cw_settlement_obs.py`(认一遍在归档帧上的读数、胜负三态解析、金币稳定门)、`backend/test_screen_observer_scan.py`(三个结算画面登记的是观察器)。
+- 测试(路径从 `sr-od-test/test/sr_od/` 起):`application/currency_war/operations/cw_screen/test_cw_screen_battle_wait.py`(结算观测回路:画面只读一遍、状态容器经上报函数写入、胜负和进度取并过页 1 暂存的遥测行)、`application/currency_war/operations/cw_screen/test_cw_screen_settlement_observer.py`(底层函数与观察器:读一次、写进状态容器的值、三态真帧、历史图和没有对局上下文不写;结算演出页只给 progress_delta 一个键且不写)、`application/currency_war/obs/test_cw_settlement_obs.py`(认一遍在归档帧上的读数、胜负三态解析、金币稳定门)、`backend/test_screen_observer_scan.py`(结算画面登记的是观察器)。
 - game 侧知识:结算时序(用户口述:「继续挑战」按钮出现后约 1.5s 结算数据才渲染完);画面档 = `assets/game_data/screen_info/currency_war_battle.yml`/`currency_war_settlement.yml`/`currency_war_settlement_final.yml`/`currency_war_lobby.yml`。
 
 ## 开放设计注
