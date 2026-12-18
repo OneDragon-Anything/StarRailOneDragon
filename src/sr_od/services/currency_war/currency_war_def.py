@@ -291,6 +291,18 @@ class Item:
     sources: tuple[str, ...]  # 来源描述(投资策略「名」/投资环境「名」/羁绊「千星商会」5 档;空 = 配置里查不到来源)
     version_added: str        # 实装版本(如 3.7/4.0/4.7;空 = 未查明)
 
+# 道具类别名:注册表 ``Item.category`` 的全部取值。换赛季类别名变了,先改这里——
+# 测试守住「这里的常量 = 注册表里出现过的全部类别」,漏改、多改都会红。
+# 新类别名由负责人定;类别登错了判据就错,新增道具必须登记类别。
+
+ITEM_CATEGORY_CONSUMABLE: str = '消耗品'
+"""道具类别名:消耗品。用掉就没了、不能穿到角色身上,和装备一起摆在装备栏的材料带上。"""
+
+ITEM_CATEGORIES: frozenset[str] = frozenset({
+    ITEM_CATEGORY_CONSUMABLE, '武装箱', '邀请函', '聘用书', '秘典',
+})
+"""道具注册表 ``Item.category`` 的全部取值。"""
+
 
 # ===== plaza 语料域(cw_plaza) =====
 

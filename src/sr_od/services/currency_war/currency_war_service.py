@@ -9,6 +9,7 @@ import functools
 from pathlib import Path
 
 from sr_od.services.currency_war.currency_war_def import (
+    ITEM_CATEGORY_CONSUMABLE,
     AffixWearSemantics,
     BwikiChar,
     BwikiSide,
@@ -30,6 +31,24 @@ from sr_od.services.currency_war.currency_war_def import (
     TraitVariant,
 )
 from sr_od.services.game_data_loader import load_game_data
+
+# ===== 注册表名字比对键 =====
+
+#: 圆点变体:间隔号「·」,加文字识别会把它读成的另外四种圆点(和认角色名用的那组字符相同)。
+_NAME_DOT_CHARS: tuple[str, ...] = ('·', '•', '‧', '∙', '・')
+
+
+def registry_name_key(name: str) -> str:
+    """名字比对键:去掉圆点变体和空格(半角、全角)。两本表(装备注册表/道具注册表)的名字和别名都用它比。
+
+    不是字符串、或去掉以后是空串 → 空串(空串查不到任何条目)。
+    """
+    if not isinstance(name, str):
+        return ''
+    for ch in (*_NAME_DOT_CHARS, ' ', '\u3000'):
+        name = name.replace(ch, '')
+    return name
+
 
 # ===== JSON → 数据类 重建(JSON 数组读回是 list,重建元组) =====
 
@@ -350,10 +369,6 @@ class CurrencyWarService:
         """核实过「谁都能穿」的名字。"""
         return frozenset(self._load('cw_equipment', 'equip_wear_rules.json')['wear_by_anyone'])
 
-    def get_equip(self, name: str) -> Equipment | None:
-        """按装备名或别名取 Equipment;都不是 → None。"""
-        return self.equipments.get(name) or self.equipments.get(self.equip_aliases.get(name, ''))
-
     # ===== 羁绊域 =====
 
     @functools.cached_property
@@ -406,6 +421,40 @@ class CurrencyWarService:
     def items(self) -> tuple[Item, ...]:
         """全部道具(顺序照 BWIKI「装备一览」页)。"""
         return tuple(_item(entry) for entry in self._load('cw_item', 'items.json'))
+
+    # ===== 装备/道具统一名字查询口 =====
+
+    @functools.cached_property
+    def _registry_name_index(self) -> dict[str, Equipment | Item]:
+        """比对键 → 条目。装备先放,道具后放;同一个键只留先到的那条
+        (两本表撞名由测试拦,这里只保证结果确定)。"""
+        index: dict[str, Equipment | Item] = {}
+        for equipment in self.equipments.values():
+            index.setdefault(registry_name_key(equipment.name), equipment)
+            for alias in equipment.aliases:
+                index.setdefault(registry_name_key(alias), equipment)
+        for item in self.items:
+            index.setdefault(registry_name_key(item.name), item)
+            for alias in item.aliases:
+                index.setdefault(registry_name_key(alias), item)
+        return index
+
+    def get_equip_or_item(self, name: str) -> Equipment | Item | None:
+        """按名字或别名查装备注册表和道具注册表;两本表都没有 → None。"""
+        return self._registry_name_index.get(registry_name_key(name))
+
+    def is_consumable(self, name: str) -> bool:
+        """是不是消耗品:道具注册表里类别为 ``ITEM_CATEGORY_CONSUMABLE`` 的才是。
+
+        装备、别的类别的道具、两本表都没登记的名字都不算。
+        """
+        entry = self.get_equip_or_item(name)
+        return isinstance(entry, Item) and entry.category == ITEM_CATEGORY_CONSUMABLE
+
+    def get_equip(self, name: str) -> Equipment | None:
+        """按装备名或别名取 Equipment;查到的不是装备、或两本表都没有 → None。"""
+        entry = self.get_equip_or_item(name)
+        return entry if isinstance(entry, Equipment) else None
 
     # ===== 敌情域 =====
 
