@@ -75,6 +75,10 @@ MIN_DOOR_AREA: int = 5000
 #: 门板块宽除以块高的下限:霓虹灯柱 56×343(比值 0.16)在它之下,门最窄
 #: 94×163(比值 0.58)在它之上(离线核对口径)
 MIN_DOOR_WIDTH_RATIO: float = 0.3
+#: 门板块外接框里,按两段颜色范围直接命中的像素(形态学之前)占框面积的下限:
+#: 红色感叹号警告投影 0.076~0.109(线条加点阵拼的),门最低 0.156(人走到侧面
+#: 只剩右缘亮边)(离线核对口径)
+MIN_DOOR_RAW_FILL_RATIO: float = 0.13
 #: 纵向合并的门槛(像素):近景门板会被画面正中的窗框竖切成左右两半,两块
 #: 都竖得比它高、上下范围重叠、中间空隙不超过较窄一块宽度的一半,并成一块
 #: (门槛取「块高 300」的量级,离线近景帧上两半各约
@@ -236,8 +240,10 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
     两段颜色范围的并集) → 形态学连块去碎点 → 面积门槛过滤 → 横向范围重叠
     的块并成一块;两块都竖高、上下范围重叠、中间空隙小的也并(近景门板被
     窗框竖切两半)→ 剔掉面积不足 MIN_DOOR_AREA 的、横扁的(高小于宽:高处
-    的广告牌之类,实机 240×94 把人物带反了方向)和细竖条(宽高比低于
-    MIN_DOOR_WIDTH_RATIO:霓虹灯柱 56×343),剩下面积最大的那块就是门板。
+    的广告牌之类,实机 240×94 把人物带反了方向)、细竖条(宽高比低于
+    MIN_DOOR_WIDTH_RATIO:霓虹灯柱 56×343)和空心块(框内原始颜色命中占比
+    低于 MIN_DOOR_RAW_FILL_RATIO:红色感叹号警告投影是线条加点阵拼的,
+    靠形态学才连成块),剩下面积最大的那块就是门板。
 
     :param region: 区域截图,RGB 口径
     :param origin_x: 区域左上角在画面里的横坐标(输出坐标换回画面坐标系)
@@ -257,6 +263,7 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
         & (v >= PINK_V_RANGE[0]) & (v <= PINK_V_RANGE[1])
     )
     mask = (body | bright_edge).astype(np.uint8)
+    raw_mask = mask.copy()  # 形态学之前的原始命中,供外接框填充比例判据用
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((MORPH_CLOSE_SIZE, MORPH_CLOSE_SIZE), np.uint8))
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((MORPH_OPEN_SIZE, MORPH_OPEN_SIZE), np.uint8))
 
@@ -289,7 +296,10 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
     door_blobs = [blob for blob in blobs
                   if blob[4] >= MIN_DOOR_AREA
                   and blob[3] - blob[1] >= blob[2] - blob[0]
-                  and blob[2] - blob[0] >= MIN_DOOR_WIDTH_RATIO * (blob[3] - blob[1])]
+                  and blob[2] - blob[0] >= MIN_DOOR_WIDTH_RATIO * (blob[3] - blob[1])
+                  and int(raw_mask[blob[1] - origin_y:blob[3] - origin_y,
+                                   blob[0] - origin_x:blob[2] - origin_x].sum())
+                  >= MIN_DOOR_RAW_FILL_RATIO * (blob[2] - blob[0]) * (blob[3] - blob[1])]
     if len(door_blobs) == 0:
         return None
     best = max(door_blobs, key=lambda blob: blob[4])

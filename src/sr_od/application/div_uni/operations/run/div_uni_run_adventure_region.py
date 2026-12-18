@@ -364,7 +364,7 @@ class DivUniRunAdventureRegion(SrOperation):
         self._start_blank_rounds += 1
         if self._start_blank_rounds >= DivUniRunAdventureRegion.START_BLANK_MAX_ROUNDS:
             file_name = self.save_screenshot(prefix='开始挑战失败')
-            log.info('%s 失败(按了交互键以后等了 %d 轮,既没有倒计时也没有「F 开始挑战」),存图 %s',
+            log.info('%s 失败(按了交互键以后等了 %d 轮,既没有「剩余时间」或「第N轮」也没有「F 开始挑战」),存图 %s',
                      self.display_name, self._start_blank_rounds, file_name)
             return self.round_fail(status=(
                 '按了交互键以后等了 5 轮,既没有「剩余时间」或「第N轮」也没有「F 开始挑战」'))
