@@ -2,6 +2,7 @@
 新鲜度守卫:下场/交换步涉及 fresh 件(本帧刚买)→ 跳过该步挂起(防同帧买入即被换下抖动);不拦卖出。
 站位守卫:角色注册站位只能站一排(_CW.get_char().position)而目标排是另一排 → 该角色的上场/换排步不产(留在原处,无动作帧)。
 统一拖动动作 op 对这种拖动是守卫断言:策略器发出去 = 每次访问失败、连败停机;要跨排只能由调用方显式传 force。
+上阵已满守卫:规模占用(含光环持有者额外占用)≥ 上限且读数就绪 → 缺位者往空格的上场步不产(留多余者下场腾位;对调步不受限)。
 与第 6 步(常规部署调整)和计划执行期(拖动与重观察交替)共用本执行器。
 """
 from __future__ import annotations
@@ -41,8 +42,19 @@ def deploy_diff_actions(
     # op 侧按布局档静态解析拖点,扩格局后排 7-9 槽拖动随此可达。
     from sr_od.application.currency_war.kernel.cw_game_state import (
         back_capacity_of,
+        cap_observed_of,
+        max_units_of,
+        team_size_used_of,
     )
     _back_slot_count = back_capacity_of(gs)
+    # 上阵已满前置(判据同统一拖动 op 的上阵已满闸,读数就绪才拦):板满时
+    # 缺位者往空格的上场步不产,留多余者下场腾位。额外占用按本帧常量近似
+    # (持有者中途被卖只会多让一步,不虚产违法帧)。
+    _full_cap: int | None = None
+    _full_extra = 0
+    if gs.deployed.value is not None and cap_observed_of(gs):
+        _full_cap = max_units_of(gs)
+        _full_extra = team_size_used_of(gs) - _occupied_of(front, back)
 
     # 轻量模拟态:((名, 星) | None) 三列表 + bench 槽;动作按 ``CwActionMoveUnitParam`` 坐标系产出并在模拟态上推进。
     # 锁校验/唯一性归段 0 与上报侧防线承载。
@@ -86,7 +98,8 @@ def deploy_diff_actions(
             continue
         # —— 2. 缺位者上场(bench → 场上;D-4 落位槽选择)——
         did = _place_missing(target, f_state[0], b_state[0], bench_state[0],
-                             fresh, out, _back_slot_count)
+                             fresh, out, _back_slot_count,
+                             full_cap=_full_cap, full_extra=_full_extra)
         if did:
             continue
         # —— 3. 错位者排修正(场上直拖一步;目标排槽 = D-4 规则)——
@@ -131,13 +144,16 @@ def _cell(u) -> tuple[str, int] | None:
 
 
 def _cell_b(s):
-    """bench 槽 → (名, 星) | None(空槽);占位件 → None(不可交互)。"""
-    if s is None:
+    """bench 槽 → (名, 星) | None(真空槽);占席但身份未知的槽(未知格/占位件/
+    无身份单位)→ 名空占格标记——禁作上场源与下场目标(动作 op 对未知格是构造期拒绝)。"""
+    if s is None or getattr(s, 'kind', 'unit') == 'empty':
         return None
-    if getattr(s, 'kind', 'unit') != 'unit' or s.unit is None:
-        return None
-    cid = str(s.unit.char_id or '')
-    return (cid, int(s.unit.star or 1)) if cid else None
+    u = getattr(s, 'unit', None)
+    if s.kind == 'unit' and u is not None:
+        cid = str(u.char_id or '')
+        if cid:
+            return (cid, int(u.star or 1))
+    return ('', 0)
 
 
 def _rows_of(gs) -> tuple[list, list]:
@@ -206,10 +222,27 @@ def _position_conflict(name: str, row: str) -> bool:
     return ch is not None and ch.position in ('front', 'back') and ch.position != row
 
 
+def _occupied_of(*rows: list) -> int:
+    """行域占用单位数(非空格计数;行内 None = 空格)。"""
+    return sum(u is not None for row in rows for u in row)
+
+
+def _board_full(front: list, back: list, cap: int | None, extra: int) -> bool:
+    """上阵已满判定(模拟态口径):占用单位数 + 主角光环持有者额外占用 ≥ 上限;
+    ``cap`` None = 读数未就绪,同统一拖动 op 闸不拦。"""
+    if cap is None:
+        return False
+    return _occupied_of(front, back) + extra >= cap
+
+
 def _place_missing(target, front: list, back: list, bench: list,
                    fresh: frozenset[str], out: list,
-                   back_slot_count: int = 6) -> bool:
+                   back_slot_count: int = 6,
+                   full_cap: int | None = None,
+                   full_extra: int = 0) -> bool:
     """缺位者上场:target 名不在场 ∧ bench 有 → 上场到目标排(D-4)。bench 源槽 = 该名副本槽;目标槽被占 = 交换(被占者回 bench 源槽)。
+    ``full_cap`` / ``full_extra`` = 上阵已满前置(读数就绪才拦):板满时不产 bench→空格的上场帧
+    (发出去 = 统一拖动 op 构造期拒绝),留多余者下场腾位;对调步(终点有角色)不受限。
     ``back_slot_count`` = 生成期快照直传动作载荷(op 侧布局档拖点解析消费)。"""
     on_board = {c[0] for c in (*front, *back) if c is not None and c[0]}
     for name, (row, _star, t_slot) in sorted(target.items()):
@@ -226,6 +259,8 @@ def _place_missing(target, front: list, back: list, bench: list,
         if slot is None:
             continue   # 容量矛盾/禁挤形态 → 无动作帧(卡死计数域)
         occ = row_list[slot - 1]
+        if occ is None and _board_full(front, back, full_cap, full_extra):
+            continue   # 板满:空格放不进,留多余者下场腾位
         # fresh 拦截:上场者自身 fresh 不拦(买入即上是合法);被
         # 交换顶替者 fresh → 跳过该步挂起。
         if occ is not None and _fresh_ok(occ, fresh):

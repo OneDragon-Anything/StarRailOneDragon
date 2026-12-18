@@ -3998,6 +3998,17 @@ def observed_back_slot_count(gs: GameState) -> int | None:
     return None
 
 
+def cap_observed_of(gs: GameState) -> bool:
+    """可上阵上限读数就绪与否:deploy_cap 或 level 有观察读数才算;开局预填(来源
+    logic_rand 的猜测值)与缺读都不算,与 :func:`observed_back_slot_count` 同口径。
+    消费面 = 统一拖动 op 的上阵已满闸与策略生成端的同判据前置(单一源,禁第二份内联)。"""
+    cap = gs.deploy_cap
+    if cap.source == 'observation' and cap.value is not None:
+        return True
+    level = gs.level
+    return level.source == 'observation' and level.value is not None
+
+
 def deployed_count_of(gs: GameState) -> int:
     """上阵**单位数**读口(两行现值单位计数;``deployed_rows_of`` 缺行 = 空行缺省)。
     团队规模占用数口径见 :func:`team_size_used_of`(单位数 + 主角光环持有者额外占用)——席位/板满判定应用后者。"""

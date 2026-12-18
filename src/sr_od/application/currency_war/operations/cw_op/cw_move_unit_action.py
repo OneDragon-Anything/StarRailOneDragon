@@ -18,6 +18,7 @@ from sr_od.application.currency_war.kernel.cw_action_report.move_unit import (
 from sr_od.application.currency_war.kernel.cw_game_state import (
     ChannelSig,
     GameState,
+    cap_observed_of,
     game_state_from_ctx,
     max_units_of,
     observed_back_slot_count,
@@ -98,16 +99,6 @@ def _check_position_violation(
     return None
 
 
-def _cap_read_of(gs: GameState) -> bool:
-    """可上阵上限读数就绪与否:deploy_cap 或 level 有观察读数才算;
-    开局种子(来源 logic_rand 的猜测值)不算读数,与 observed_back_slot_count 同口径。"""
-    cap = gs.deploy_cap
-    if cap.source == 'observation' and cap.value is not None:
-        return True
-    level = gs.level
-    return level.source == 'observation' and level.value is not None
-
-
 def _check_deploy_full_violation(
     gs: GameState,
     action: CwActionMoveUnitParam,
@@ -118,7 +109,7 @@ def _check_deploy_full_violation(
     if action.src_domain != 'bench' \
             or action.dst_domain not in ('front', 'back'):
         return None
-    if gs.deployed.value is None or not _cap_read_of(gs):
+    if gs.deployed.value is None or not cap_observed_of(gs):
         return None
     used = team_size_used_of(gs)
     cap = max_units_of(gs)

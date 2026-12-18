@@ -233,6 +233,8 @@ def _emit_deploy_moves_scoped(out: list, frame: MandateFrame,
     """告警帧态 1 上阵安置动作发出点:告警帧跳过部署搜索,bench 真单位直落
     场上空槽腾席(统一拖动);上阵纯为腾槽保命,告警解除后下轮全扫恢复常规部署。
     选人 = bench 扫描序(占位件/板上同名剔除),救援只求确定性腾槽,排序质量无诉求。
+    上阵规模前置:占用(含光环额外占用)到上限即停发(读数就绪才拦,判据同
+    统一拖动 op 闸)——空格放不进,余下候选交点开消耗品/卖出腾位。
     """
     from sr_od.application.currency_war.kernel.cw_exec_state import (
         bench_slot_unit,
@@ -257,9 +259,19 @@ def _emit_deploy_moves_scoped(out: list, frame: MandateFrame,
     # 后排格数快照:发出点经 back_capacity_of 取值填 MoveUnit.back_slot_count(生成期快照,与 deploy_diff 发出面同式)。
     from sr_od.application.currency_war.kernel.cw_game_state import (
         back_capacity_of,
+        cap_observed_of,
+        max_units_of,
+        team_size_used_of,
     )
     _bsc = back_capacity_of(state)
-    for bi, row, slot in deploy_slot_plans(bench, up_idx, _comp, state):
+    # 余量 = 上限 − 现占用;读数未就绪 = 不拦(None,与统一拖动 op 闸一致)。
+    _vacancy: int | None = None
+    if state.deployed.value is not None and cap_observed_of(state):
+        _vacancy = max_units_of(state) - team_size_used_of(state)
+    for _i, (bi, row, slot) in enumerate(
+            deploy_slot_plans(bench, up_idx, _comp, state)):
+        if _vacancy is not None and _i >= _vacancy:
+            break   # 规模占用到上限:再上场放不进,余下候选交腾位路径
         out.append(mandate.Emitted(
             CwActionMoveUnitParam(
                 src_domain='bench', src_slot=int(bi) + 1,
