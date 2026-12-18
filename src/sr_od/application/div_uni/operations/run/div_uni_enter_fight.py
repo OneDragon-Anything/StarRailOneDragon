@@ -42,9 +42,9 @@ class DivUniEnterFight(SrOperation):
     回来)行为不变:什么都认不出也只等、不失败——战斗结束只看「进了
     奖励页面」或「回到了对局探索」两个信号,中间状态一律只等。
     终点:差分宇宙-探索(附近没有敌人)。
-    副作用:不可逆——这场战斗打了就是打了,战后的祝福、方程、奇物按位置
-    选定即生效;technique_first 开着时先按秘技,可能用掉秘技点;秘技点
-    不足时游戏弹的补点窗口只点「取消」,不吃零食。
+    副作用:不可逆——这场战斗打了就是打了,战后的祝福、奇物按规则选定、
+    方程按位置选定,选定即生效;technique_first 开着时先按秘技,可能用掉
+    秘技点;秘技点不足时游戏弹的补点窗口只点「取消」,不吃零食。
     等待上限:「战后处理」最多等 MAX_WAIT_ROUNDS 轮、每轮等 2 秒(加识别
     约 2.5 秒),约 4~5 分钟;那个节点另有 480 秒的时间兜底。
     耗时约 1 分钟,经 MCP 跑要用不等待结果的方式发起(block=false),
@@ -52,11 +52,6 @@ class DivUniEnterFight(SrOperation):
 
     :param technique_first: 先试秘技开战:认到提示框且读到的秘技点大于 0
         (读不到、或读出比上限还大的数,都按 0)就按秘技,否则直接攻击。默认 False。
-    :param bless_slot: 战后每一页「选择祝福」选左起第几张卡,1~3,原样交给
-        DivUniChooseBless;其它值构造时抛 ValueError。默认 1。
-    :param curio_slot: 「选择奇物」页选左起第几张,1~3,原样交给
-        DivUniChooseCurio;其它值构造时抛 ValueError。没弹这页时用不到。
-        默认 1。
     :param equation_slot: 「选择方程」页每页选左起第几张,1~3,原样交给
         DivUniChooseEquation;其它值构造时抛 ValueError。默认 1。
     """
@@ -109,24 +104,16 @@ class DivUniEnterFight(SrOperation):
     ]
 
     def __init__(self, ctx: SrContext, technique_first: bool = False,
-                 bless_slot: int = 1, curio_slot: int = 1, equation_slot: int = 1):
+                 equation_slot: int = 1):
         """
         :param ctx: 上下文
         :param technique_first: 先试秘技开战
-        :param bless_slot: 每页选左起第几张祝福卡,1~3
-        :param curio_slot: 选择奇物页选左起第几张,1~3
         :param equation_slot: 选择方程页每页选左起第几张,1~3
         """
-        if bless_slot not in (1, 2, 3):
-            raise ValueError(f'bless_slot 只支持 1~3,收到 {bless_slot}')
-        if curio_slot not in (1, 2, 3):
-            raise ValueError(f'curio_slot 只支持 1~3,收到 {curio_slot}')
         if equation_slot not in (1, 2, 3):
             raise ValueError(f'equation_slot 只支持 1~3,收到 {equation_slot}')
         SrOperation.__init__(self, ctx, op_name='差分宇宙 打完眼前的战斗')
         self.technique_first: bool = technique_first  # 先试秘技开战
-        self.bless_slot: int = bless_slot  # 战后祝福选左起第几张卡(1 起)
-        self.curio_slot: int = curio_slot  # 选择奇物页选左起第几张(1 起)
         self.equation_slot: int = equation_slot  # 选择方程页每页选左起第几张(1 起)
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
         self._wait_rounds: int = 0  # 战后处理节点的累计轮数
@@ -271,7 +258,12 @@ class DivUniEnterFight(SrOperation):
             sub_op = DivUniChooseBless(self.ctx)
             op_result = sub_op.execute()
             if op_result.success:
-                return self.round_success(status='祝福已领完')
+                return self.round_success(status='已选完一页祝福,继续判战后去向')
+            if op_result.status == DivUniChooseBless.STATUS_WRONG_START:
+                # 派早了(画面还在切换):本节点每轮重新认画面,原节点重入即可,
+                # 本节点自己的轮数封顶和时间兜底管得住
+                return self.round_wait(
+                    status='子 op 没认出选择页,画面可能在切换,再看一轮', wait=1)
             return self.round_fail(status=op_result.status)
         if self.round_by_find_area(screen, '差分宇宙-选择方程', '标题-选择方程').is_success:
             sub_op = DivUniChooseEquation(self.ctx, equation_slot=self.equation_slot)
@@ -284,6 +276,9 @@ class DivUniEnterFight(SrOperation):
             op_result = sub_op.execute()
             if op_result.success:
                 return self.round_success(status='奇物已选,继续判战后去向')
+            if op_result.status == DivUniChooseCurio.STATUS_WRONG_START:
+                return self.round_wait(
+                    status='子 op 没认出选择页,画面可能在切换,再看一轮', wait=1)
             return self.round_fail(status=op_result.status)
         return self.round_wait(status='战斗进行中,继续等',
                                wait=DivUniEnterFight.WAIT_ROUND_WAIT)

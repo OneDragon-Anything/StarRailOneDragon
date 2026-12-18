@@ -57,8 +57,8 @@ class DivUniRunCombatRegion(SrOperation):
     op 接手;通关的结算页也停着不点。
     起点:差分宇宙-探索(人在一个战斗类区域的出生点);终点:通关结算页
     (「分析报告」页签认出)或「楼层类型」消失(进入下一站)。
-    副作用:不可逆——战斗打了,战后的祝福、方程、奇物按位置选了,门按了;
-    没走到门前时回过一次出生点(暂离再继续,不清对局进度)。
+    副作用:不可逆——战斗打了,战后的祝福、奇物按规则挑了、方程按位置
+    选了,门按了;没走到门前时回过一次出生点(暂离再继续,不清对局进度)。
     失败状态:
     - 「起点不对或画面未认出…」:开始时不在对局探索,重试几轮仍认不出;
     - 战斗或战后收尾失败:状态是 DivUniEnterFight 的;
@@ -73,10 +73,6 @@ class DivUniRunCombatRegion(SrOperation):
 
     :param technique_first: 开战先试秘技,原样传给 DivUniEnterFight;精英、
         首领按能不能补秘技点决定,默认 True。
-    :param bless_slot: 战后每一页「选择祝福」选左起第几张卡,1~3,原样交给
-        DivUniEnterFight;其它值构造时抛 ValueError。默认 1。
-    :param curio_slot: 「选择奇物」页选左起第几张,1~3;其它值构造时抛
-        ValueError。默认 1。
     :param equation_slot: 「选择方程」页每页选左起第几张,1~3;其它值构造时
         抛 ValueError。默认 1。
     """
@@ -123,24 +119,16 @@ class DivUniRunCombatRegion(SrOperation):
     SETTLE_POLL_WAIT: ClassVar[float] = 1.0
 
     def __init__(self, ctx: SrContext, technique_first: bool = True,
-                 bless_slot: int = 1, curio_slot: int = 1, equation_slot: int = 1):
+                 equation_slot: int = 1):
         """
         :param ctx: 上下文
         :param technique_first: 开战先试秘技,传给 DivUniEnterFight
-        :param bless_slot: 每页选左起第几张祝福卡,1~3
-        :param curio_slot: 选择奇物页选左起第几张,1~3
         :param equation_slot: 选择方程页每页选左起第几张,1~3
         """
-        if bless_slot not in (1, 2, 3):
-            raise ValueError(f'bless_slot 只支持 1~3,收到 {bless_slot}')
-        if curio_slot not in (1, 2, 3):
-            raise ValueError(f'curio_slot 只支持 1~3,收到 {curio_slot}')
         if equation_slot not in (1, 2, 3):
             raise ValueError(f'equation_slot 只支持 1~3,收到 {equation_slot}')
         SrOperation.__init__(self, ctx, op_name='差分宇宙 清完一个战斗区域')
         self.technique_first: bool = technique_first  # 开战先试秘技(传给战斗 op)
-        self.bless_slot: int = bless_slot  # 战后祝福选左起第几张卡(1 起)
-        self.curio_slot: int = curio_slot  # 选择奇物页选左起第几张(1 起)
         self.equation_slot: int = equation_slot  # 选择方程页每页选左起第几张(1 起)
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点
         # 函数);「往前走」的步数只在战后处理节点里清零(战斗挪了人物位置)
@@ -202,8 +190,6 @@ class DivUniRunCombatRegion(SrOperation):
     @operation_node(name='进入战斗')
     def enter_fight(self) -> OperationRoundResult:
         sub_op = DivUniEnterFight(self.ctx, technique_first=self.technique_first,
-                                  bless_slot=self.bless_slot,
-                                  curio_slot=self.curio_slot,
                                   equation_slot=self.equation_slot)
         op_result = sub_op.execute()
         if op_result.success:

@@ -77,12 +77,12 @@ class DivUniDoEventPage(SrOperation):
     事件选项;终点:差分宇宙-探索(这个事件整个做完回了站里)。
     副作用:不可逆。选项按位置选,选了什么效果就是什么效果——可能花宇宙
     碎片(实机见过一个选项 50、100),可能拿到负面奇物,可能进一场战斗;
-    事件里的战斗照打,战后的祝福、方程、奇物按位置选,technique_first
+    事件里的战斗照打,祝福、奇物按规则挑,方程按位置选,technique_first
     开着时可能用掉秘技点。一个画框调一次,第二个画框再调一次。
     失败时人停在哪:「第 X 个选项点了 3 次…灰色不可选」时什么都没选,人还
     在选项页;「点了 5 轮「确定」,事件选项页没消失」时选项多半已选中,
     重新发起会看到「确定」已在那一行、直接去点确定;「这场战斗打输了」时
-    在战斗失败页;领祝福/选方程/选奇物/打完战斗失败时停在对应子 op 的
+    在战斗失败页;选祝福/选方程/选奇物/打完战斗失败时停在对应子 op 的
     失败现场。
     耗时:不进战斗的事件约 20~40 秒;进战斗约 1.5 分钟;等战斗封顶约 4~5
     分钟。经项目服务跑要用不等待结果的方式发起(block=false),再用
@@ -90,13 +90,8 @@ class DivUniDoEventPage(SrOperation):
 
     :param option_slot: 选项页从上往下第几个选项,整数 1~4,默认 1;别的值
         构造时抛 ValueError。
-    :param bless_slot: 事件里弹的「选择祝福」每页选左起第几张,1~3,原样
-        交给 DivUniChooseBless;别的值构造时抛 ValueError。默认 1。
     :param equation_slot: 「选择方程」每页选左起第几张,1~3,原样交给
         DivUniChooseEquation;别的值构造时抛 ValueError。默认 1。
-    :param curio_slot: 弹「选择奇物」时选左起第几张,1~3,原样交给
-        DivUniChooseBless 与 DivUniChooseCurio;别的值构造时抛 ValueError。
-        默认 1。
     :param technique_first: 事件里进的战斗开战前试不试秘技,原样交给
         DivUniEnterFight;默认不用(秘技点优先花在普通战斗区域的小怪上,
         事件的战斗不算)。
@@ -144,31 +139,25 @@ class DivUniDoEventPage(SrOperation):
     MAX_POPUP_CLICKS: ClassVar[int] = 10
     #: 点选项的横坐标偏移:点星标右边 60 像素的标题文字上
     OPTION_CLICK_OFFSET_X: ClassVar[int] = 60
+    #: 「选祝福」「选奇物」两节点共用:子 op 连续报起点不对的封顶(次)——
+    #: 单次是调用方派早了(画面还在切换),连续超顶是画面档漂移之类的病态
+    WRONG_START_MAX_ROUNDS: ClassVar[int] = 3
 
-    def __init__(self, ctx: SrContext, option_slot: int = 1, bless_slot: int = 1,
-                 equation_slot: int = 1, curio_slot: int = 1,
-                 technique_first: bool = False):
+    def __init__(self, ctx: SrContext, option_slot: int = 1,
+                 equation_slot: int = 1, technique_first: bool = False):
         """
         :param ctx: 上下文
         :param option_slot: 选项页从上往下第几个选项,1~4
-        :param bless_slot: 每页选择祝福选左起第几张,1~3
         :param equation_slot: 选择方程每页选左起第几张,1~3
-        :param curio_slot: 选择奇物选左起第几张,1~3
         :param technique_first: 事件里的战斗先试秘技开战
         """
         if option_slot not in (1, 2, 3, 4):
             raise ValueError(f'option_slot 只支持 1~4(选项从上往下数),收到 {option_slot}')
-        if bless_slot not in (1, 2, 3):
-            raise ValueError(f'bless_slot 只支持 1~3,收到 {bless_slot}')
         if equation_slot not in (1, 2, 3):
             raise ValueError(f'equation_slot 只支持 1~3,收到 {equation_slot}')
-        if curio_slot not in (1, 2, 3):
-            raise ValueError(f'curio_slot 只支持 1~3,收到 {curio_slot}')
         SrOperation.__init__(self, ctx, op_name='差分宇宙 做完一个事件页')
         self.option_slot: int = option_slot  # 选项页从上往下第几个选项(1 起)
-        self.bless_slot: int = bless_slot  # 选择祝福页选左起第几张卡(1 起)
         self.equation_slot: int = equation_slot  # 选择方程页选左起第几张卡(1 起)
-        self.curio_slot: int = curio_slot  # 选择奇物页选左起第几张卡(1 起)
         self.technique_first: bool = technique_first  # 事件里的战斗先试秘技开战
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数);
         # 由判断去向派发时按目标节点清零,多轮事件重进同一节点不串账
@@ -181,6 +170,7 @@ class DivUniDoEventPage(SrOperation):
         self._pick_clicks: int = 0  # 选选项已点选项的次数
         self._confirm_rounds: int = 0  # 点确定已点过的轮数
         self._last_seen_options: int = 0  # 最后一次现找星标数出的选项个数(日志用)
+        self._wrong_start_rounds: int = 0  # 「选祝福」「选奇物」两节点共用:子 op 连续没认出选择页的次数
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -394,7 +384,16 @@ class DivUniDoEventPage(SrOperation):
         sub_op = DivUniChooseBless(self.ctx)
         op_result = sub_op.execute()
         if op_result.success:
+            self._wrong_start_rounds = 0
             return self.round_success(status=op_result.status)
+        if op_result.status == DivUniChooseBless.STATUS_WRONG_START:
+            self._wrong_start_rounds += 1
+            if self._wrong_start_rounds > DivUniDoEventPage.WRONG_START_MAX_ROUNDS:
+                return self.round_fail(
+                    status=f'选祝福时子 op 连续 {self._wrong_start_rounds} 次没认出选择页')
+            # 节点体只调子 op,必须成功退出才回得了「判断去向」;单次起点
+            # 不对是调用方派早了(画面还在切换),回去重新认画面
+            return self.round_success(status='子 op 没认出选择页,重新判断去向', wait=1)
         return self.round_fail(status=op_result.status)
 
     @node_from(from_name='判断去向', status=STATUS_AT_EQUATION)
@@ -413,15 +412,20 @@ class DivUniDoEventPage(SrOperation):
         sub_op = DivUniChooseCurio(self.ctx)
         op_result = sub_op.execute()
         if op_result.success:
+            self._wrong_start_rounds = 0
             return self.round_success(status=op_result.status)
+        if op_result.status == DivUniChooseCurio.STATUS_WRONG_START:
+            self._wrong_start_rounds += 1
+            if self._wrong_start_rounds > DivUniDoEventPage.WRONG_START_MAX_ROUNDS:
+                return self.round_fail(
+                    status=f'选奇物时子 op 连续 {self._wrong_start_rounds} 次没认出选择页')
+            return self.round_success(status='子 op 没认出选择页,重新判断去向', wait=1)
         return self.round_fail(status=op_result.status)
 
     @node_from(from_name='判断去向', status=STATUS_IN_BATTLE)
     @operation_node(name='打完战斗')
     def finish_battle(self) -> OperationRoundResult:
         sub_op = DivUniEnterFight(self.ctx, technique_first=self.technique_first,
-                                  bless_slot=self.bless_slot,
-                                  curio_slot=self.curio_slot,
                                   equation_slot=self.equation_slot)
         op_result = sub_op.execute()
         if op_result.success:
