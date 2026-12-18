@@ -715,8 +715,9 @@ def _ocr_anim_delta_rect(
 def _pick_anim_delta(results: list, *, signed_only: bool, scale: int,
                      height_gate: bool) -> int | None:
     """从一次识别的结果里挑进度变化值(纯函数):读不到给 ``None``。
-    ``signed_only`` = 只认自带正负号的词(不限颜色那一路),否则只认纯数字(正负号由颜色定,
-    文字识别常把负号弄丢)。``height_gate`` = 字高门槛:识别框高先折算回原尺寸(除以
+    ``signed_only`` = 只认自带正负号的词(不限颜色那一路),否则认纯数字或自带符号的数
+    (正负号由颜色定,词里的符号弃用——识别时负号可能丢也可能带出,都不拒)。
+    ``height_gate`` = 字高门槛:识别框高先折算回原尺寸(除以
     ``scale``)再比 ``_SETTLE_ANIM_MIN_DIGIT_HEIGHT``,挡滚动数字叠出的碎块。
     """
     for r in results:
@@ -725,11 +726,12 @@ def _pick_anim_delta(results: list, *, signed_only: bool, scale: int,
             if re.fullmatch(r'[+-]\d+', t) is None:
                 continue
             return int(t)
-        if re.fullmatch(r'\d+', t) is None:
+        if re.fullmatch(r'[+-]?\d+', t) is None:
             continue
         if height_gate and r.h / scale < _SETTLE_ANIM_MIN_DIGIT_HEIGHT:
             continue
-        return int(t)
+        # 返回绝对值:主循环按颜色统一加符号(红负绿正),词里的符号弃用防双重取负
+        return abs(int(t))
     return None
 
 
