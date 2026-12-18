@@ -34,24 +34,19 @@ AREA_END_CLOSE_CLICK: str = '区域-点击空白处关闭'
 AREA_INTERACT_KEY: str = '提示-交互键'
 AREA_INTERACT_TEXT: str = '文本-交互对象'
 AREA_FLOOR_TYPE: str = '楼层类型'
-#: 挑战进行中的倒计时文字(区域由标定流程写进画面档;未建档时视为不在)
+#: 挑战进行中的倒计时文字
 AREA_REMAINING_TIME: str = '文本-剩余时间'
-#: 倒计时数字读数区(只写日志和失败状态用;未建档时不读)
+#: 倒计时数字读数区(只写日志和失败状态用)
 AREA_REMAINING_READOUT: str = '读数-剩余时间'
 
 
 def is_challenge_running(ctx: SrContext, screen: MatLike) -> bool:
     """认「挑战进行中」:对局探索顶上的「剩余时间」倒计时文字。
 
-    「文本-剩余时间」区域尚未建档时视为不在(返回 False),标定建档后自动
-    生效——流程测试与建档前的实机都不依赖它。
-
     :param ctx: 上下文(读画面档区域)
     :param screen: 当前截图,RGB 口径
     :return: 认出倒计时文字返回 True
     """
-    if ctx.screen_loader.get_area(EXPLORE_SCREEN, AREA_REMAINING_TIME) is None:
-        return False
     return find_area(ctx=ctx, screen=screen, screen_name=EXPLORE_SCREEN,
                      area_name=AREA_REMAINING_TIME) == FindAreaResultEnum.TRUE
 
@@ -222,9 +217,9 @@ class DivUniRunAdventureRegion(SrOperation):
     @operation_node(name='看站点状态', node_max_retry_times=3)
     def check_station_state(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 只看不动的分发节点,按先后认,认出第一样就停;顺序依据见类说明与
-        # 设计:结束页先认(它的关闭文字与说明弹窗的上下只错开二十来像素);
-        # 弹窗盖着对局探索时底下的标志还认得出,弹窗要先认
+        # 只看不动的分发节点,按先后认,认出第一样就停。顺序不能调:结束页先认
+        # (它的关闭文字与说明弹窗的上下只错开二十来像素);弹窗盖着对局探索时
+        # 底下的标志还认得出,弹窗要先认
         if self._is_challenge_end_page(screen):
             self._mark_recognized()
             self._close_end_rounds = 0
@@ -288,9 +283,7 @@ class DivUniRunAdventureRegion(SrOperation):
                 screen, CHALLENGE_END_SCREEN, AREA_END_CLOSE_MARK).is_success)
 
     def _read_remaining_text(self) -> str:
-        """读倒计时数字(只写日志和失败状态用);读数区未建档时返回空串。"""
-        if self.ctx.screen_loader.get_area(EXPLORE_SCREEN, AREA_REMAINING_READOUT) is None:
-            return ''
+        """读倒计时数字(只写日志和失败状态用)。"""
         return read_area_text(self.ctx, self.last_screenshot,
                               EXPLORE_SCREEN, AREA_REMAINING_READOUT)
 
