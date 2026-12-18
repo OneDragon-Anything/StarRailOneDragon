@@ -48,9 +48,10 @@ class CwScreenBoxPick(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """入口识别标志复验 + OCR 卡名 → 标准化门/解点 → report 落状态容器。
-        两道闸(识别标志 miss = 非本画面;卡名空 = 未发出通道,变体字型/动画帧)与标准化门失败
-        都 round_fail 返回主循环重派,零写零上报(名字与坐标同进退;重观察语境禁猜,禁盲点首卡)。"""
+        """入口识别标志复验 + OCR 卡名 → 逐格归一 → report 落状态容器。
+        闸(识别标志 miss = 非本画面;缺档 = 配置问题;卡名空 = 变体字型/动画帧;
+        名单里有认不出的格)都 round_fail 返回主循环重派——认不出的名单已带标记写进
+        状态容器,交回重读(重观察语境禁猜,禁盲点首卡)。"""
         # TODO: 读候选之前等画面稳定(刚进画面时卡名常未渲染完,第一帧常全部认不出);待跟进事项落实后移除本缺口。
         screen = self.last_screenshot
         # 入口识别标志复验:外循环已按画面分发,这里机械复验防误派;miss = 失败返回主循环按画面重分发
@@ -65,7 +66,7 @@ class CwScreenBoxPick(CwOperation):
         self._obs = obs
         # 卡名-x 配对统一自 obs 派生(sim/live 两模式同径);y 分量仅供动作 op 点卡避让,这里只留 x
         self._cards = [(n, x)
-                       for n, (x, _y) in zip(obs.card_names, obs.points,
+                       for n, (x, _y) in zip(obs.card_names, obs.points or [],
                                              strict=False)]
         return self.round_success(wait=0)
 
@@ -73,14 +74,17 @@ class CwScreenBoxPick(CwOperation):
         """实机读链:调底层函数 observe_box_pick_screen 一次(认一遍 + 上报);sim 生成器产物不走本链。"""
         screen = self.last_screenshot
         result = observe_box_pick_screen(self.ctx, screen, session=self._session())
+        if result.areas_missing:
+            # 画面档缺卡名行或装备卡区(配置问题):名单没有格可写,交回主循环(缺档每帧都在,重读也无用但归因清晰)
+            return self.round_fail('武装箱选择画面档缺卡名行或装备卡区域(配置问题)')
         if result.cards_unread:
             # 未读到卡名(变体字型/动画帧)= 交回主循环重观察禁猜;禁盲点首卡兜底,选错不可逆
             return self.round_fail('OCR 未读到卡名(变体/动画帧),交回重派')
         if result.names_unlisted:
-            log.warning('[cw][boxpick] 观察标准化门失败:卡名转换不到标准'
-                        '注册名(零写零上报,交回重观察)')
-            return self.round_fail('卡名标准化失败(零写零上报,交回重观察)')
-        # 两道闸已过 = 读到且全部纠回,载荷必在(底层函数只在这两条失败路径上留 None)
+            log.warning('[cw][boxpick] 名单里有认不出的格'
+                        '(名单已带标记写进状态,交回重读)')
+            return self.round_fail('名单里有认不出的格,交回重读')
+        # 三道闸已过 = 名单干净、坐标齐,载荷必在(底层函数只在这些失败路径上留 None)
         assert result.box_pick is not None
         return result.box_pick
 

@@ -1,16 +1,25 @@
-"""货币战争 星徽秘典弹窗画面的读法:四张卡的阵营名 + 各卡的点击点。
-入口 = read_bookcard_frame(认一遍):全屏 OCR 找「X星徽」卡名、去后缀、每个名字过标准化门纠成羁绊注册表(trait_by_name)规范名,点击点 = OCR x 中心 + x 最近那张卡的建档中心 y。
-卡名要归一成注册表规范名:读错一个字的名字归回原名,下游按名字查羁绊才查得到;对不上名单/分不清/多张卡归到同一个名字 = 这一张转换失败,调用方据此判这一帧观察失败、什么都不写。
-四选一是互斥屏,点卡即选不可逆,禁猜。
+"""货币战争 星徽秘典弹窗画面的读法:四个卡位逐格读阵营名。
+入口 = read_bookcard_frame(认一遍):全屏 OCR 找「X星徽」卡名、去后缀,按建档卡区(星徽卡-1..4)对位,
+每个卡位分到的文字逐条过归一门纠成羁绊注册表(trait_by_name)规范名,认不出的格写认不出标记,
+不再连坐其它格;四选一是互斥屏,多格归到同一个名字按同名冲突降级。格号恒等于卡位。
+点卡即选不可逆,禁猜。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from sr_od.application.currency_war.kernel.cw_game_state import CANDIDATE_UNKNOWN
 from sr_od.application.currency_war.kernel.cw_obs_core import (
+    SLOT_APPROX,
+    SLOT_EXACT,
+    SLOT_UNKNOWN,
+    SlotResolve,
     _area_rect,
+    demote_duplicate_slots,
     lcs_resolve_strict,
+    place_by_area,
+    resolve_slot_texts,
 )
 from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
@@ -42,26 +51,33 @@ FACTION_LCS_AMBIGUITY_MARGIN: float = 0.15
 @dataclass
 class BookcardFrameReading:
     """星徽秘典弹窗一帧的读数(认一遍的产物);坐标是 1920×1080 画面上的像素。
-    raw_cards: 全屏 OCR 读到的卡 [(画面上的原样名, x 中心)],左 → 右;一张都没读到 = 空表。
-    cards: 过完标准化门的卡 [(阵营规范名, x 中心)],与 raw_cards 同序;
-    任一张纠不回 / 多张归到同一个名字 = 空表(整帧观察失败,看 standardize_failed)。
-    points: 各卡点击点 (x, y) 与 cards 同序等长;任一「星徽卡-N」没建档 = None(看 cards_missing),标准化失败时为空表。
+
+    「星徽卡-N」区没建档(配置问题)时 ``resolved`` 等列表都是空。
     """
 
-    raw_cards: list[tuple[str, int]] = field(default_factory=list)
-    cards: list[tuple[str, int]] = field(default_factory=list)
-    points: list[tuple[int, int]] | None = None
+    #: 四个卡位的逐格归一结果(同名冲突降级后——互斥屏,多格归到同一个名字按
+    #: ``demote_duplicate_slots`` 降级),下标 = 卡位 - 1;整格没读到字的卡位
+    #: ``canon`` 是 ``CANDIDATE_UNKNOWN``、``raw`` 是空串。
+    resolved: list[SlotResolve] = field(default_factory=list)
+    #: 每卡位的点击点横向(左→右):读到字的格 = 分到的第一条文字中心,没读到字的格 = 卡区中心;
+    #: 与 ``resolved`` 同下标。纵向不在读数里(恒 = 本卡位「星徽卡-N」建档中心 y,看观察器)。
+    click_x: list[int] = field(default_factory=list)
 
     @property
-    def standardize_failed(self) -> bool:
-        """读到了卡,但有一张纠不回注册表 / 多张归到同一个名字(互斥屏,禁猜)。"""
-        return bool(self.raw_cards) and not self.cards
+    def areas_missing(self) -> bool:
+        """「星徽卡-N」区域没建档(配置问题):没有格可对位,名单没有格可写。"""
+        return not self.resolved
 
     @property
-    def cards_missing(self) -> bool:
-        """「星徽卡-N」区域没建档,点击点产不出来。一张卡都没读到时同样报缺档——缺档是
-        持久配置态,不该因为这一帧恰好没读到卡就把诊断信号吞掉(空读另有 ``cards_unread``)。"""
-        return self.points is None
+    def cards_unread(self) -> bool:
+        """一张卡的名字都没读到(全屏 OCR 没找到任何「X星徽」)。"""
+        return bool(self.resolved) and not any(r.raw for r in self.resolved)
+
+    @property
+    def unknown_slots(self) -> tuple[int, ...]:
+        """读不出名单名字的格位(1 基卡位 = 下标 + 1):对不上名单,或整格没读到字。"""
+        return tuple(i for i, r in enumerate(self.resolved, 1)
+                     if r.tier == SLOT_UNKNOWN)
 
 
 def read_card_factions(ctx: SrContext, screen: MatLike) -> list[tuple[str, int]]:
@@ -95,41 +111,59 @@ def standardize_faction(name: str) -> str:
         ambiguity_margin=FACTION_LCS_AMBIGUITY_MARGIN)
 
 
-def resolve_option_points(ctx: SrContext, cards: list[tuple[str, int]]
-                          ) -> list[tuple[int, int]] | None:
-    """各卡的点击点:``(OCR x 中心, x 最近那张「星徽卡-N」的建档中心 y)``。
+def resolve_faction_name(name: str) -> SlotResolve:
+    """一条阵营名过归一门的逐格结果:
+    ①精确命中羁绊注册表(``trait_by_name``)= ``exact``;
+    ②不中再做最长公共子序列匹配(阈值 ``FACTION_LCS_THRESHOLD``,且最高分与次高分之差 ≥
+    ``FACTION_LCS_AMBIGUITY_MARGIN``)= ``approx``;两段都不中或歧义 = 认不出。"""
+    word = (name or '').strip()
+    if word in _CW.trait_by_name:
+        return SlotResolve(canon=word, tier=SLOT_EXACT, raw=name)
+    approx = standardize_faction(name)
+    return SlotResolve(canon=approx or CANDIDATE_UNKNOWN,
+                       tier=SLOT_APPROX if approx else SLOT_UNKNOWN, raw=name)
 
-    用 x 近邻对卡,不用 OCR 序对 area 序——防识别序与画面序错位。任一「星徽卡-N」
-    区域没建档 = None(调用方判观察失败,名字与坐标同进退)。
-    """
-    centers_x: list[int] = []
-    centers_y: list[int] = []
+
+def _card_area_centers_x(ctx: SrContext) -> list[int] | None:
+    """四个卡位卡区中心的横向坐标(左→右,下标 = 卡位 - 1,取值时机 = 调用时由画面档现取);
+    任一卡区没建档 = ``None``。"""
+    out: list[int] = []
     for area in CARD_AREAS:
         rect = _area_rect(ctx, area, BOOKCARD_SCREEN)
         if rect is None:
             return None
-        centers_x.append(rect.center.x)
-        centers_y.append(rect.center.y)
-    out: list[tuple[int, int]] = []
-    for _, x in cards:
-        i = min(range(len(centers_x)), key=lambda k: abs(centers_x[k] - x))
-        out.append((x, centers_y[i]))
+        out.append(int(rect.center.x))
+    return out
+
+
+def read_bookcard_slots(ctx: SrContext,
+                        screen: MatLike) -> list[tuple[SlotResolve, int]]:
+    """四个卡位逐格读数:[(归一结果, 点击点的横向坐标)],下标 = 卡位 - 1。
+    读到字的卡位:分到的文字按 ``resolve_slot_texts`` 定名,点击点横向取第一条文字的中心(现役算法)。
+    没读到字的卡位:认不出、原文空串,点击点横向取卡区中心。
+    「星徽卡-N」区没建档 = 空表(调用方按缺档处理,不写名单)。"""
+    centers_x = _card_area_centers_x(ctx)
+    if centers_x is None:
+        return []
+    raws = read_card_factions(ctx, screen)
+    placed = place_by_area(raws, centers_x)
+    out: list[tuple[SlotResolve, int]] = []
+    for cx, texts in zip(centers_x, placed, strict=True):
+        r = resolve_slot_texts([t for t, _x in texts], resolve_faction_name)
+        out.append((r, texts[0][1] if texts else cx))
     return out
 
 
 def read_bookcard_frame(ctx: SrContext, screen: MatLike) -> BookcardFrameReading:
     """认一遍:从一张星徽秘典弹窗截图读出全部读数。
+
     不点击、不截图、不写状态——写状态在 observe_bookcard_screen。
-    任一张转换失败 / 多张归到同一个名字 = cards 置空表(standardize_failed;调用方据此零写零上报)。
+    四张卡按建档卡区对位逐格归一(互斥屏,多格归到同一个名字降级);认不出的格写认不出标记,
+    不再连坐其它格。「星徽卡-N」区没建档 = 配置问题,返回全空读数(调用方按缺档处理,不写名单)。
     """
-    raw = read_card_factions(ctx, screen)
-    resolved: list[tuple[str, int]] = []
-    for name, x in raw:
-        canon = standardize_faction(name)
-        if not canon:
-            return BookcardFrameReading(raw_cards=raw, points=[])
-        resolved.append((canon, x))
-    if len({n for n, _ in resolved}) != len(resolved):
-        return BookcardFrameReading(raw_cards=raw, points=[])
-    return BookcardFrameReading(raw_cards=raw, cards=resolved,
-                                points=resolve_option_points(ctx, resolved))
+    slots = read_bookcard_slots(ctx, screen)
+    if not slots:
+        return BookcardFrameReading()
+    return BookcardFrameReading(
+        resolved=demote_duplicate_slots([r for r, _x in slots]),
+        click_x=[x for _r, x in slots])

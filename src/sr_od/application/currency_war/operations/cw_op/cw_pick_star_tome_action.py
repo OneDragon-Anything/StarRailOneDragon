@@ -27,6 +27,8 @@ from sr_od.application.currency_war.operations.cw_op.cw_action_receipt import (
 )
 from sr_od.application.currency_war.operations.cw_operation_base import (
     CwOperation,
+    forced_unknown_status,
+    reject_unknown_candidate,
     slot_int,
 )
 from sr_od.application.currency_war.operations.cw_screen._overlay_confirm import (
@@ -49,6 +51,8 @@ def _reject_caller_fixable(ctx: SrContext,
     if not (1 <= slot <= len(opts)):
         raise ValueError(
             f'[cw-pick-tome] 槽位越界:slot={slot}(可用值 1..{len(opts)})')
+    reject_unknown_candidate(opts, '星徽秘典', slot,
+                             force=bool(getattr(action, 'force_unknown', False)))
 
 
 class CwActionPickStarTomeOp(CwOperation):
@@ -59,7 +63,9 @@ class CwActionPickStarTomeOp(CwOperation):
     等待:点卡后 1.0 秒;``env`` 不传(两参构造,自己当宿主)。
 
     :param param: ``CwActionPickStarTomeParam``,可传字典 ``{'slot': 1, 'reason': ''}``;
-        ``slot`` = 候选卡 1 基卡位,取值 1 到候选张数。
+        ``slot`` = 候选卡 1 基卡位,取值 1 到候选张数。目标格认不出时手动局里构造即拒;
+        自己看过画面、确认那张卡是什么的,带 ``force_unknown=True`` 放行(照常点卡,
+        选了什么本来就不记账,回执里名字写 ``unknown``)。
     """
 
     terminal = False
@@ -108,6 +114,8 @@ class CwActionPickStarTomeOp(CwOperation):
                        actor=type(self).__name__, mode='compute'))
         world_decl = outcome.world_decl
         cw_sim_ports.declare_world(world_decl)
+        detail = forced_unknown_status(action, '星徽秘典选卡点击已发',
+                                       repairs_by_read=False)
         note_receipt(self, action, detail=f'slot={slot} name={opt_name}',
                      screen=STAR_TOME_SCREEN)
-        return self.round_success('星徽秘典选卡点击已发', data=world_decl, wait=0)
+        return self.round_success(detail, data=world_decl, wait=0)

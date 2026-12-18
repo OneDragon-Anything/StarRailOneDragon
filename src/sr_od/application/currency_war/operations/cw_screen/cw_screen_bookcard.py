@@ -1,6 +1,6 @@
 """货币战争 星徽秘典四选一画面 op:OCR 卡名 → decide_star_tome 选卡(点卡即选,弹窗自关),完成承诺固定时长 CW_OVERLAY_SETTLE_S。
 观察 node = 入口 id_mark 校验 + 调 observe_bookcard_screen 落状态容器 star_tome_opts/star_tome_opts_xy;
-阵营标准化失败/星徽卡建档缺失 = 观察失败 round_fail 零写零上报返回主循环重读。
+星徽卡建档缺失 / 名单里有认不出的格 = 观察失败 round_fail 返回主循环重读(认不出的名单已带标记写进状态)。
 决策动作 node = 顶部落地复查(弹窗不在 = 选卡落地,此刻才写 chosen_tome + 到账登记)
 + 出口守卫(候选空/返回 None/词表外 = fail,slot 越界 = 断言)后点卡。
 """
@@ -60,23 +60,26 @@ class CwScreenBookcard(CwOperation):
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
         """入口门 + 调 observe_bookcard_screen 落状态容器 star_tome_opts/star_tome_opts_xy。
-        门 miss / 阵营标准化失败 / 星徽卡建档缺失 = round_fail 零写零上报返回主循环重读。
-        一张卡都没读到不算观察失败,候选空由决策动作节点的出口守卫具名 fail 兜;局外(无对局上下文)不写。"""
+        门 miss / 星徽卡建档缺失 / 名单里有认不出的格(一张都没读到时全部认不出,也成立)
+        = round_fail 返回主循环重读——认不出的名单已带标记写进状态容器,交回重读。"""
         # TODO: 读候选之前等画面稳定(刚进画面时卡名常未渲染完,第一帧常全部认不出);待跟进事项落实后移除本缺口。
         screen = self.last_screenshot
         if not self.round_by_find_area(
                 screen, self.SCREEN_NAME, self.MARK_AREA, crop_first=False).is_success:
             return self.round_fail('非星徽秘典画面')
         result = observe_bookcard_screen(self.ctx, screen, session=self._session())
-        if result.factions_unlisted:
-            log.warning('[cw-flow-bookcard] 观察标准化门失败:阵营名转换不到'
-                        '羁绊注册表标准名(零写零上报,交回重观察)')
-            return self.round_fail('阵营名标准化失败(零写零上报,交回重观察)')
         if result.cards_missing:
             return self.round_fail(
                 '星徽秘典缺「星徽卡-N」建档(观察侧解点,双域零写)')
+        if result.factions_unlisted:
+            log.warning('[cw-flow-bookcard] 名单里有认不出的格'
+                        '(名单已带标记写进状态,交回重读)')
+            return self.round_fail('名单里有认不出的格,交回重读')
         self._obs = result.bookcard
-        self._cards = result.reading.cards
+        # 逐卡区对位后格号恒等卡位:候选 = (规范名, 点击点横向),与 star_tome_opts 同序
+        self._cards = [(r.canon, x)
+                       for r, x in zip(result.reading.resolved,
+                                       result.reading.click_x, strict=True)]
         return self.round_success(wait=0)
 
     @node_from(from_name='观察')
