@@ -1,7 +1,7 @@
 """货币战争 手动局结束原语:给手动局收尾(MCP 可运行单元)。手动局没有主循环,没有自动局的局终收尾点,本原语补上,四步都走自动局收尾用的同一批函数。
 不收尾的后果:内存缓冲里的流水行要等下一次调开局原语才写盘,期间进程重启就丢;没有局终行,监控脚本分不清打完了没有;不装配就没有对局档案。
 结果由调用方传:调用方看过结算画面自己知道结果,程序只告诉它看不到的事实,不拿画面名核对它传的值。
-win、loss 限画面、stopped 不限:胜负只在局终以后成立,局终后只会停在结算画面、挑战失败画面或大厅;中途停下可能停在任何货币战争画面。
+win、loss 限画面、stopped 不限:胜负只在局终以后成立,受理画面只取局终以后才会到的六张(终局结算、通关战果、对局详情、战报、挑战失败、大厅);局中的普通结算页(货币战争-结算)局中每打完一场就会到,不在名单里——还没打完的局不能收。中途停下可能停在任何货币战争画面。
 不装生产接线:受理前提是手动局容器在场,即本进程调过开局原语 CwMatchContextBegin,接线已装好。
 """
 from __future__ import annotations
@@ -28,14 +28,16 @@ from sr_od.context.sr_context import SrContext
 
 log = log_utils.log
 
-#: 结算家族画面的名字前缀:局终以后才会到的画面,受理名单运行时按它从画面档现算。
-_SETTLEMENT_SCREEN_PREFIX: str = '货币战争-结算'
-
-#: 大厅:局终回大厅后也能收尾;它不在结算前缀里,单列字面名
-_LOBBY_SCREEN: str = '货币战争-大厅'
-
-#: 挑战失败画面:打输的局必经的一页,战败在这一页就能收尾;它不在结算前缀里,单列字面名
-_LOSS_SCREEN: str = '货币战争-挑战失败'
+#: win、loss 的受理画面:局终以后才会到的六张,画面名与画面档一致。局中的普通结算页
+#: 「货币战争-结算」不在内——局中每打完一场都会到它,还没打完的局不能收。
+_WIN_LOSS_SCREENS: tuple[str, ...] = (
+    '货币战争-结算-终局',
+    '货币战争-结算-通关-战果',
+    '货币战争-结算-对局详情',
+    '货币战争-结算-战报',
+    '货币战争-挑战失败',
+    '货币战争-大厅',
+)
 
 #: 局终行的行注记,按结局分两种(判读按注记分型;同自动局 online: 前缀的注记)。
 _FINAL_NOTE_END: str = 'manual:match_end'
@@ -43,23 +45,22 @@ _FINAL_NOTE_STOPPED: str = 'manual:stopped'
 
 
 def _accepted_screen_names(ctx: SrContext, result: str) -> list[str]:
-    """本原语受理的画面名:从画面档按前缀现算,保持登记序。
+    """本原语受理的画面名。
 
-    ``stopped`` = 全部货币战争画面;``win`` / ``loss`` = 结算家族、挑战失败画面加大厅。
+    ``win`` / ``loss`` = 写明的局终画面名单;``stopped`` = 全部货币战争画面,从画面档
+    按对局中前缀现算,保持登记序。
     """
-    prefix = (cw_screen_state.CW_IN_MATCH_PREFIX if result == FINAL_STOPPED
-              else _SETTLEMENT_SCREEN_PREFIX)
-    accepted = [si.screen_name for si in ctx.screen_loader.screen_info_list
-                if si.screen_name.startswith(prefix)]
-    for literal in (_LOBBY_SCREEN, _LOSS_SCREEN):
-        if literal not in accepted:
-            accepted.append(literal)
-    return accepted
+    if result != FINAL_STOPPED:
+        return list(_WIN_LOSS_SCREENS)
+    return [si.screen_name for si in ctx.screen_loader.screen_info_list
+            if si.screen_name.startswith(cw_screen_state.CW_IN_MATCH_PREFIX)]
 
 
 class CwMatchContextEnd(CwOperation):
     """结束手动局的对局上下文:写局终行、把这一段的流水行全部写盘、装配对局档案、丢掉对局上下文。
-    起点:结算画面、挑战失败画面或大厅(result 为 win、loss 时),或任何一张货币战争画面(result 为 stopped 时);
+    起点:局终以后才会到的画面——终局结算、通关战果、对局详情、战报、挑战失败、大厅
+    (result 为 win、loss 时),或任何一张货币战争画面(result 为 stopped 时);局中的
+    普通结算页(货币战争-结算)上 win、loss 不受理,一局里每打完一场都会到它、这时还没打完。
     终点:停留原画面(不点击)。
     副作用:这一段运行记录被收尾、对局上下文被丢掉,不可撤回。消耗:零,不碰任何游戏控件。
 
@@ -100,8 +101,8 @@ class CwMatchContextEnd(CwOperation):
             where = self.check_and_update_current_screen(None, crop_first=False) or '认不出画面'
             return self.round_fail(
                 f'未执行:当前画面「{where}」不能结束对局上下文'
-                '——result 为 win / loss 时在结算画面、挑战失败画面或大厅调,'
-                '为 stopped 时在货币战争的画面上调', wait=0)
+                '——result 为 win / loss 时在终局结算、通关战果、对局详情、战报、'
+                '挑战失败画面或大厅调,为 stopped 时在货币战争的画面上调', wait=0)
 
         match = getattr(ctx, 'cw_match', None)
         if match is None:
