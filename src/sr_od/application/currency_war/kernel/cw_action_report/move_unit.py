@@ -2,7 +2,7 @@
 动作上报函数族拆分件(每动作一文件;族规约与解析入口 = 包 ``cw_action_report.__init__`` docstring);状态容器、写入口与观察写端留在 ``kernel/cw_game_state``,本包 → 状态容器单向依赖。
 统一拖动:四元组全域移动,字段写侧按「源域 × 目标域 × 目标槽占用态」写分支:
 - bench→场上空槽 = 直落(锁校验 + 银狼变换窗 + 开拓者形态);
-- bench→场上被占槽 = 交换(被占者回 bench 源槽;锁校验辖上场者);
+- bench→场上被占槽 = 交换(被占者回 bench 源槽,左上角件脱下清空;锁校验辖上场者);
 - 场上→场上 = 纯换位(目标被占 = 场上互换;无锁无变换;左上角件跟着角色走);
 - 场上→bench 空槽 = 下场(开拓者保守归一;左上角件脱下清空);
 - 场上→bench 被占槽 = 交换(被挤出 bench 件上 field——锁校验辖此新上场件;下场件左上角件脱下清空);
@@ -229,9 +229,14 @@ def report_action_move_unit_param(gs: GameState, param: Any,
         if transform:
             moved = _dc_replace(moved, star=_TRANSFORMED_STAR)
         dst_list[dst_i] = moved
+        # 交换形:被挤下场的场上角色写回备战席源槽,左上角件脱下清空(同下场形态;
+        # 与上面的上场变换写的是两个单位,互不覆盖)
+        down = (_dc_replace(occupier_unit, corner_equip=None)
+                if getattr(occupier_unit, 'corner_equip', None)
+                else occupier_unit)
         src_list[src_i] = _empty() if dst_empty \
             else _unknown_slot() if dst_unknown \
-            else _bench_slot(occupier_unit)
+            else _bench_slot(down)
     elif src_domain in ('front', 'back') and dst_domain == 'bench':
         # 场上 → bench:下场(dst 空)或交换(被挤出 bench 件上 field)。上场未知条目换成备战席的未知形状。
         # 带左上角件的角色离开上场位:左上角件脱下(清空,备战席卡片左上角没有图标;进装备库存那一笔随段 5)。
