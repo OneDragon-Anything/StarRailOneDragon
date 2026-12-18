@@ -125,7 +125,8 @@ from sr_od.application.currency_war.kernel.cw_system_cards import (
     _faction_count,
 )
 from sr_od.services.currency_war.currency_war_def import (
-    CONSUMABLE_EQUIP_CATEGORIES,
+    ITEM_CATEGORY_CONSUMABLE,
+    Equipment,
 )
 from sr_od.services.currency_war.currency_war_service import CurrencyWarService
 
@@ -1087,7 +1088,8 @@ def check_strategy_first_buy_xp_grants(gs: GameState, *, cost: int,
 
 def check_strategy_empty_equip_xp(gs: GameState) -> int:
     """策略卡空仓经验检查(「进入新节点时，如果物品栏和备战席没有任何装备(消耗品除外)，则获得N经验值」):
-    消耗品词表 ``CONSUMABLE_EQUIP_CATEGORIES`` = {工具, 特殊} 内的不算装备;策略集/物品栏/备战席任一未观察返回 0。
+    消耗品判据 = 统一口 ``is_consumable``(道具注册表类别「消耗品」),消耗品不算装备、跳过;
+    策略集/物品栏/备战席任一未观察返回 0。两本注册表都没有的名字 = 读链漂移,告警按装备计零发放。
     纯读零写零 rng;live 不评估本条件(备战席单位穿戴无观察通道),返回多卡求和 XP。
     """
     strategies = gs.active_strategies.value
@@ -1099,13 +1101,12 @@ def check_strategy_empty_equip_xp(gs: GameState) -> int:
     if not held:
         return 0
     for name in equips:
-        eq = _CW.equipments.get(name)
-        if eq is None:
-            log.warning('[cw-gain] 空仓经验物品栏名字不在装备注册表'
+        if _CW.is_consumable(name):
+            continue
+        if _CW.get_equip_or_item(name) is None:
+            log.warning('[cw-gain] 空仓经验物品栏名字不在装备/道具注册表'
                         '(读链漂移?,按装备计零发放): %r', name)
-            return 0
-        if eq.category not in CONSUMABLE_EQUIP_CATEGORIES:
-            return 0
+        return 0
     for slot in bench.slots:
         if slot.kind == 'unit' and slot.unit is not None \
                 and slot.unit.equips:
@@ -2699,7 +2700,7 @@ def discharge_due_item_opens(gs: GameState, *, rand: bool,
 def discharge_due_strategy_grants(gs: GameState, *, rand: bool,
                                   rng: random.Random,
                                   sig: ChannelSig) -> tuple[str, ...]:
-    """策略延时发放到点原语:读 pending_strategy_grants,remaining <= 0 的条目 = 到期,查 STRATEGY_DELAYED_GRANTS 分道发放(装备 / 占席道具)后弹除;仅 sim 调用,live 不接。
+    """策略延时发放到点原语:读 pending_strategy_grants,remaining <= 0 的条目 = 到期,查 STRATEGY_DELAYED_GRANTS 分道发放(装备或道具表消耗品 → 装备栏 / 占席道具 → 备战席)后弹除;仅 sim 调用,live 不接。
     repeat 行发放后以同参重排队,倒计时自续至局终;返回效果串 delayed_grant:<发放物>(placed=<bool>),与落位成败解耦。
     随机行(choice-set / 类别池)内部覆盖 rand=True 并消费 rng(rng 必传,缺省自掷会破 sim 确定性);注册表查行失败防御 = 零写 + log warning + 条目保留不弹除。"""
     queue = tuple(gs.pending_strategy_grants.value or ())
@@ -2738,7 +2739,9 @@ def discharge_due_strategy_grants(gs: GameState, *, rand: bool,
         else:
             chosen = grant.item
             grant_rand = rand
-        if chosen in _CW.equipments:
+        entry = _CW.get_equip_or_item(chosen)
+        if entry is not None and (isinstance(entry, Equipment)
+                                  or entry.category == ITEM_CATEGORY_CONSUMABLE):
             outcome = gain_equipment(gs, chosen, rand=grant_rand, sig=sig,
                                      evidence=evidence,
                                      producer=GAIN_CHAIN_PRODUCER)
@@ -2748,6 +2751,7 @@ def discharge_due_strategy_grants(gs: GameState, *, rand: bool,
                                      evidence=evidence,
                                      producer=GAIN_CHAIN_PRODUCER)
         else:
+            # 两本表都没有、也不在占席词表:保留条目,留漂移日志
             log.warning(f'[cw-gain] 策略延时发放物双域皆非(import 校验在先,'
                         f'漂移防御),条目保留:{name!r} {chosen!r}')
             keep.append((name, int(remaining)))

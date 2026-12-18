@@ -2916,6 +2916,7 @@ def _validate_env_refresh_grants() -> None:
 
 
 # [v4.7 待恢复] _validate_env_refresh_grants()
+# 表里有消耗品名,恢复时名字在不在走 get_equip_or_item
 
 
 # ===== 首领节点周期发放白名单(劳务派遣合同分支2;白名单制)=====
@@ -3463,6 +3464,7 @@ def _validate_strategy_conditional_grants() -> None:
 
 
 # [v4.7 待恢复] _validate_strategy_conditional_grants()
+# 表里有消耗品名,恢复时名字在不在走 get_equip_or_item
 
 
 # ===== 策略卡首购经验登记表(白名单制)=====
@@ -3523,6 +3525,7 @@ def _validate_strategy_equip_gain_conversions() -> None:
             f"{sorted(orphans)}")
 
 # [v4.7 待恢复] _validate_strategy_equip_gain_conversions()
+# 表里有消耗品名,恢复时名字在不在走 get_equip_or_item
 
 
 # ===== 策略卡战后触发发放注册表(白名单制)=====
@@ -3783,7 +3786,7 @@ STRATEGY_DELAYED_RANDOM_CHOICE_ASSUMPTION_KEYS: tuple[str, ...] = (
 class StrategyDelayedGrant:
     """策略卡「N个节点后,获得发放物」登记结构(策略延时发放通道专属登记表;字段语义 = 卡面效果原文直读)。
     - delay_nodes: 延时节拍,到点窗 = 拿卡节点的第 N 个后继节点窗;元组形 = 逐节点错峰多节拍,逐元素各入队一条(登记序 = 节拍序)。
-    - item / item_choices / item_category 三选一:item 确定发放物,∈ EQUIPMENTS 走装备条目、∈ BENCH_ITEM_NAMES 走占席道具条目;员工投影仪不入 BENCH_ITEM_NAMES——该词表只从两张 GiftGrant 表派生,装备名并入即被误判占席道具,故本表并列新表不接入派生。
+    - item / item_choices / item_category 三选一:item 确定发放物,∈ 装备表、或道具表消耗品(统一口 get_equip_or_item 查到装备或消耗品)走装备条目、∈ BENCH_ITEM_NAMES 走占席道具条目;员工投影仪不入 BENCH_ITEM_NAMES——该词表只从两张 GiftGrant 表派生,装备名并入即被误判占席道具,故本表并列新表不接入派生。
     - item_choices 非空 = 到点在集合内均匀掷一枚,空 () = 确定发放行走 item;item_category 非空 = 到点在 equips_by_category 池内均匀掷一枚,空串 = 非池形行。
     - count: 单次入队条目数,默认 1,按 count 循环逐条入队、到点逐条独立发放。repeat: True = 到点发放后以同参重排队自续至局终,False = 单发;与 count>1 互斥,repeat=True 时 delay_nodes 恒标量。"""
     id: str
@@ -3814,12 +3817,12 @@ STRATEGY_DELAYED_GRANTS: dict[str, StrategyDelayedGrant] = {
     '先亏后盈': StrategyDelayedGrant(id='130701', delay_nodes=3,
                                       item='简易武装箱', count=2),
     # 好运令牌·银:「进入6个节点后,获得1个【好运令牌】」纯延时单句(id 130901 直读);
-    # 发放物与卡名异名 = 工具类装备非占席道具,到点走 gain_equipment,获得时点零级联。
+    # 发放物与卡名异名 = 道具表消耗品非占席道具,到点走装备栏 gain_equipment,获得时点零级联。
     '好运令牌·银': StrategyDelayedGrant(id='130901', delay_nodes=6,
                                         item='好运令牌'),
     # 好运令牌·彩:「获得1个【好运令牌】。每累计进入4个节点后,获得1个【好运令牌】」(id 331601 直读);
     # 即时 1 令牌由 PICK_INVEST_EFFECTS 工厂承载,延时条目 = 周期型首例(repeat=True,
-    # 到点重排队至局终,禁 count>1 与元组形 delay_nodes);发放物 = 工具类装备非占席道具,走 gain_equipment。
+    # 到点重排队至局终,禁 count>1 与元组形 delay_nodes);发放物 = 道具表消耗品非占席道具,走装备栏 gain_equipment。
     '好运令牌·彩': StrategyDelayedGrant(id='331601', delay_nodes=4,
                                         item='好运令牌', repeat=True),
     # 回收计划:延时条目「并在5个节点后获得1件随机简易装备」(id 230701 直读)→
@@ -3967,6 +3970,7 @@ def _validate_strategy_delayed_grants() -> None:
 
 
 # [v4.7 待恢复] _validate_strategy_delayed_grants()
+# 表里有消耗品名,恢复时名字在不在走 get_equip_or_item
 
 
 # ===== 策略卡获得时点随机策略发放登记表(白名单制;禁从效果原文猜装)=====
@@ -4045,7 +4049,7 @@ _validate_strategy_buy_star_flip_grants()
 
 # ===== 策略卡空仓经验登记表(白名单制;表外卡禁从效果原文自动猜装)=====
 # 无一次性标志位:卡面无「首次」限定,每个节点窗条件成立都发放,幂等靠窗口守卫;
-# 消耗品判据词表用 data 层 CONSUMABLE_EQUIP_CATEGORIES,禁本地平行定义
+# 消耗品判据走统一口 is_consumable(道具注册表类别),禁本地平行定义
 
 STRATEGY_EMPTY_EQUIP_XP_GRANTS: dict[str, int] = {
     # 空仓:官方「进入新节点时，如果物品栏和备战席没有任何装备(消耗品除外)，则获得2经验值。」
@@ -4305,6 +4309,10 @@ def _validate_strategy_equip_expiry_grants() -> None:
         raise ValueError(
             f'STRATEGY_EQUIP_EXPIRY_GRANTS 装备名漂移(EQUIPMENTS 无此名):'
             f'{bad}(版本改名/移除后未清;错名 = 移除集恒空静默漏消)')
+
+
+# [v4.7 待恢复] _validate_strategy_equip_expiry_grants()
+# 表里有消耗品名,恢复时名字在不在走 get_equip_or_item
 
 
 def _validate_strategy_bench_left_cost_xp_grants() -> None:

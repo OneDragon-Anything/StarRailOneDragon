@@ -333,9 +333,9 @@ def _build_equip_wear_plan(session: Any,
         log.info('[cw-equip] 前排已穿槽(跳过不覆盖): %s',
                  {k: '+'.join(v) for k, v in sorted(occupied.items())})
     slots = _empty_slots(occupied, FRONT_SLOT_COUNT)
-    unknown = [n for n in owned_names if _CW.equipments.get(n) is None]
+    unknown = [n for n in owned_names if _CW.get_equip_or_item(n) is None]
     if unknown:
-        log.warning('[cw-equip] owned 观察命中但不在 EQUIPMENTS registry(名对齐缺失?R18 P1): %s',
+        log.warning('[cw-equip] owned 观察命中但不在装备/道具注册表(名对齐缺失?R18 P1): %s',
                     sorted(set(unknown)))
     # 过滤非装备件(拆装扳手/冶金炉等消耗品在道具注册表,非拖拽穿戴);只过滤穿戴决策。
     # 元组里的 (0, 0) 位置分量无消费,仅保 _prioritize_wearable 的元组形状。

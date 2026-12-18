@@ -82,25 +82,19 @@ class BlackMarketFrameReading:
     areas_missing: list[str] = field(default_factory=list)
 
 
-def _norm_dots(text: str) -> str:
-    """名字比对前去掉空格、把间隔号统一成道具名单用的圆点(名单比对忽略这两种写法差)。"""
-    return text.replace(' ', '').replace('·', '•')
-
-
 def canonical_goods_name(text: str) -> str:
     """画面上的商品名 → 名单里的规范名(纯函数);对不上名单 = 原文照给(不丢、不猜)。
 
-    三段:①道具名单(名字或别名,忽略空格和间隔号写法)精确命中;②装备名单精确命中
-    (:func:`normalize_registry_equip_name`);③装备名单 LCS 相似(阈值与歧义门见模块常量)。
+    三段:①整段文字恰好是一个装备或道具的名字、别名(走统一口 ``get_equip_or_item``);
+    ②文字里包含一个装备名,取最长的那个(:func:`normalize_registry_equip_name`);
+    ③装备名单 LCS 相似(阈值与歧义门见模块常量)。②③是本消费点自己的文字纠错,不进统一口。
     """
     t = (text or '').strip()
     if not t:
         return ''
-    key = _norm_dots(t)
-    item = next((i.name for i in _CW.items
-                 if key in {_norm_dots(i.name), *(_norm_dots(a) for a in i.aliases)}), None)
-    if item is not None:
-        return item
+    entry = _CW.get_equip_or_item(t)
+    if entry is not None:
+        return entry.name
     canon = normalize_registry_equip_name(t)
     if canon in _CW.equipment_roster:
         return canon

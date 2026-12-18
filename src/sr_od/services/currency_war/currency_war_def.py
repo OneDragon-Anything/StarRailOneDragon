@@ -204,18 +204,6 @@ EQUIP_TOOL_CATEGORY: str = '工具'
 cw_gain_chain / cw_investments / mandate.py);实机确认 v4.7 消耗品形态
 后重裁迁移。"""
 
-
-CONSUMABLE_EQUIP_CATEGORIES: frozenset[str] = frozenset(
-    {EQUIP_TOOL_CATEGORY, '特殊'})
-"""消耗品类别判据单一源(「工具」= ``EQUIP_TOOL_CATEGORY`` 常量引名,
-零第二字面量;「特殊」字面只在此写一次)。口径出处 = 右侧装备栏读数里
-「装备 + 消耗品混排」的分类:类别落在本集合里的算消耗品,其余算装备。
-消费 = kernel 判据面(空仓经验条件谓词的「消耗品除外」豁免);禁再写本地平行定义。
-
-[v4.7 待裁] 官方 7 类无「工具」「特殊」类(旧工具 7 件不在官方名单;宝钻
-1 件单列且可穿戴非消耗品)——两键判据失效。暂保留旧值防断裂消费面
-(同 EQUIP_TOOL_CATEGORY 消费面);实机确认 v4.7 消耗品形态后重裁迁移。"""
-
 BASIC_NAME_CATEGORY: str = 'category'
 BASIC_NAME_FORM: str = 'form'
 
@@ -285,7 +273,7 @@ class Item:
     """单件道具(效果原文 = BWIKI 词条口径;来源 = 官方攻略广场 v4.7 配置口径)。"""
     name: str                 # 规范名(照 BWIKI「装备一览」页逐字;圆点 = 字符 • U+2022)
     aliases: tuple[str, ...]  # 另一种写法(羁绊页/词条页写法不一致时双收;仅登记有出处的,不自造)
-    category: str             # 分类全集:消耗品/武装箱/邀请函/聘用书/秘典
+    category: str             # 类别,全集 = ``ITEM_CATEGORIES``
     effect: str | None        # 效果原文(BWIKI 逐字;\n 为词条页原分行;None = 公开渠道未给出)
     scope: str                # 作用范围全集:通用/仅【开拓银轨】角色(名带「开拓•」)/仅阿哈装备(名带「阿哈•」)
     sources: tuple[str, ...]  # 来源描述(投资策略「名」/投资环境「名」/羁绊「千星商会」5 档;空 = 配置里查不到来源)

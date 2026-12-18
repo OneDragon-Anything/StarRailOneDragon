@@ -56,7 +56,8 @@
 - 入口:`gen_equip_registry.py`(单源 = plaza config `equipment_list`;产出 `assets/game_data/cw_equipment/equipments.json`)。官方分类直落;「简易装备」从全部条目的 compose_list 子件展开派生。
 - 重跑先对拍旧基准再覆盖写(stdout 掉出/新增清单)。装备模板不经生成器:模板库(`assets/template/cw_equip/`)人工入库,入库规矩见 [equipment-definition.md](equipment-definition.md)。
 - `stacking` 字段为效果文本推断——版本更新后实机抽检新条目。
-- 换赛季注意新装备类别(消费点按 diff 复核),消费侧常量(`EQUIP_TOOL_CATEGORY` / `CONSUMABLE_EQUIP_CATEGORIES`)按新分类重裁。
+- 换赛季注意新装备类别(消费点按 diff 复核)。消耗品判据 = 道具表类别 `ITEM_CATEGORY_CONSUMABLE`;换赛季道具类别名变了先改常量。
+- 停用的登记表校验器恢复时,问名字在不在走统一口 `get_equip_or_item`(表里有消耗品名,只查装备表会误拒);问是不是某一类装备,仍读装备视图。
 
 ### 3.4 投资域
 
