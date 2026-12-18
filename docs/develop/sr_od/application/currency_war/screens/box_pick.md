@@ -81,7 +81,7 @@ idx = _decide_card_index(决策动作 node):
 - 决策 fail-closed 契约:策略异常/越界索引 = 保留证据后上抛,禁无声回落内联打分(策略 bug 禁遮蔽;行为测试已登记)。
 - OCR 未读卡名 = 未发出通道 失败结束本次访问,返回主循环重派(选错不可逆,禁盲点兜底)。
 - 观察标准化门:卡名经装备注册表两段转换逐格归一,对不上的格写认不出标记、其它格照写(一格失败不再连坐整份名单;重复名合法,不做同名冲突降级);画面 op 的闸 = 名单里有认不出的格 → round_fail 交回重读。
-- 目标格认不出的默认拒绝:手动局构造 op 时拒绝,带 `force_unknown=True` 放行;自动局不设闸(守卫与强制语义 = [../flow/action-op.md](../../../..//skills/sr-od-dev-currency-war/references/flow/action-op.md) §1,坐标取法 = guards.md §7)。
+- 目标格认不出的默认拒绝:手动局构造 op 时拒绝,带 `force_unknown=True` 放行;自动局不设闸(守卫与强制语义 = skill `sr-od-dev-currency-war` 的 `references/flow/action-op.md` §1,坐标取法 = `references/flow/guards.md` §7)。
 - 坐标防线:名单里有认不出的格的那一帧坐标伴随域整份写空(认不出的格按卡区中心横推的点击点待实机验证),动作 op 按「坐标未就绪」失败零点击,强制参数只放开「目标是认不出的卡」、不放开坐标。
 - 点击 y 避让「查看详情」按钮带(几何防线,解点住观察侧)。
 - 无本屏专属停机钩子;守卫总册 = [../flow/guards.md](../flow/guards.md)。

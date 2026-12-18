@@ -81,7 +81,7 @@ cards = 观察轮实例载体(逐格名单,认不出的格是标记 unknown;闸�
 - ③坐标域:选卡坐标 = 状态容器 `star_tome_opts_xy`(与候选名域 `star_tome_opts` 同序等长)——观察上报与名字域同门一并入状态容器(op-layer.md §1.1「选择坐标观察上报」,坐标单一真相源 = 观察上报),动作 op 按 `slot` 自状态容器取点,名单缺席、坐标域为 `None` = 首轮返回带原因的失败,槽位越界 = 构造 op 时抛 `ValueError`,坐标域越界或坐标元素非法 = 守卫断言,都零点击;禁 screen_info 现取(禁第二坐标源);坐标失读语义与名字域同格(已有正式值失读 = carried,从未读过 = None);确认钮等静态控件识别标志 = screen_info area 现取,不入坐标域。
 - ④观察标准化门:阵营名经羁绊注册表两段转换逐格归一,对不上的格写认不出标记、其它格照写(一格失败不再连坐整份名单);互斥屏多格归到同一个名字按同名冲突降级(相似命中的降,都精确命中的一起降);画面 op 的闸 = 名单里有认不出的格 → round_fail 交回重读。
 - 「星徽卡-N」area 缺失 = 配置问题:没有格可对位,round_fail 交回主循环(缺档每帧都在,重读也无用但归因清晰;补档即修)。
-- 目标格认不出的默认拒绝:手动局构造 op 时拒绝,带 `force_unknown=True` 放行;自动局不设闸(守卫与强制语义 = [../flow/action-op.md](../../../..//skills/sr-od-dev-currency-war/references/flow/action-op.md) §1,坐标取法 = guards.md §7)。
+- 目标格认不出的默认拒绝:手动局构造 op 时拒绝,带 `force_unknown=True` 放行;自动局不设闸(守卫与强制语义 = skill `sr-od-dev-currency-war` 的 `references/flow/action-op.md` §1,坐标取法 = `references/flow/guards.md` §7)。
 - 坐标防线:名单里有认不出的格的那一帧坐标伴随域整份写空(认不出的格按卡区中心横推的点击点待实机验证),动作 op 按「坐标未就绪」失败零点击,强制参数只放开「目标是认不出的卡」、不放开坐标。
 - 落地判定点写(防未落地轮留下假记录——选卡其实没成功的假登记);选卡名恒 = 策略产值候选名(哨兵通道停用),`_settle_picked_tome` 保留空名守卫防假记录。
 - 无本屏专属停机钩子;守卫总册 = [../flow/guards.md](../flow/guards.md)。
