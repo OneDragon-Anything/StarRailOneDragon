@@ -119,7 +119,6 @@ oversample:
 | 位置 | 放什么 |
 |---|---|
 | `StarRailOneDragon/assets/models/<类别>/<模型名>/` | 下载来的模型：`model.onnx` 和 `labels.csv` |
-| `StarRailOneDragon/assets/game_data/detect_info.yml` | 登记表在这边的拷贝：名字、分类、类名。没有代码读它；自动化项目认类别，靠的是每个模型自带的 `labels.csv` |
 | `StarRailOneDragon/src/sr_od/config/model_config.py` | 每个用途用哪个模型 |
 | `StarRailOneDragon/config/repository.yml` | 模型从哪里下载 |
 | `StarRailOneDragon/src/sr_od/screen_state/yolo_screen_detector.py` | 调用模型的识别器 |
@@ -140,7 +139,6 @@ oversample:
 | `naming.py` | 给新类起类名：传游戏里的名字，按命名规范打印类名。只打印，不写文件 | 登记新类之前 |
 | `rename.py` | 给已有的类改类名：一起改登记表、数据集里的文件夹和文件名、标注里写的类名、留出清单。加 `--dry` 只预览 | 游戏改了名字，或者名字写错了 |
 | `move_misfiled.py` | 把放在类的文件夹里、标注里却没有这个类的图，挪到标注里有的某个类的文件夹。加 `--dry` 只预览 | 同步脚本报出这种图以后 |
-| `detect_info.py` | 按登记表重写自动化项目里的 `StarRailOneDragon/assets/game_data/detect_info.yml`。要传自动化项目的目录 | 登记表改过以后 |
 | `prelabel.py` | 用训练好的模型给一批截图先粗标，把框写成 json。一个都没认出的图不写 | 标新截图之前 |
 | `grid_crop.py` | 把一张截图切成几块放大，每块画上坐标网格。加 `--json` 把一份标注里的框画上去；加 `--box x1 y1 x2 y2` 只裁这个框周围 | 核对框、读准坐标 |
 | `specs.py` | 每个模型的训练设置，一个模型一条：子集名、输入大小、轮数、批大小这些。要认的类不在这里。不是命令 | 加新模型、改训练设置 |
@@ -150,5 +148,3 @@ oversample:
 `eval.py` 要在自动化项目的环境里跑，写法见它开头的说明。
 
 每次训练的目录 `OneDragon-YOLO/ultralytics/runs/<子集名>/<训练名>/` 里有三样东西：`results.csv`（每一轮的分数）、`resources.csv`（资源占用记录）、`train_report_<时间>.txt`（训完的报告，每次一份）。怎么看见 `training.md` 第 3 节。
-
-同一个文件夹里的 `sr_object_det_from_annotations.py`、`restore_from_annotations.py`、`sr_object_det_migrate_from_label_studio.py` 是旧的 Label-Studio 流程留下的，不再用。

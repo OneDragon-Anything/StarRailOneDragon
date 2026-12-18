@@ -1,25 +1,13 @@
 import concurrent.futures
-import os
-import re
 
 from cv2.typing import MatLike
 
-from one_dragon.base.config.yaml_operator import YamlOperator
-from one_dragon.utils import os_utils, yolo_config_utils
+from one_dragon.utils import yolo_config_utils
 from one_dragon.yolo.detect_utils import DetectFrameResult
 from one_dragon.yolo.yolov8_onnx_det import Yolov8Detector
 from sr_od.config.game_const import OPPOSITE_DIRECTION
 
 _EXECUTOR = concurrent.futures.ThreadPoolExecutor(thread_name_prefix='sr_yolo_detector', max_workers=1)
-
-
-class SrDetectClass:
-
-    def __init__(self, name: str, cate: str, label: str):
-        self.name = name
-        self.cate = cate
-        # 标签去除中文
-        self.label = re.sub(r'[\u4e00-\u9fa5]', '', label).replace('--', '-')
 
 
 class YoloScreenDetector:
@@ -59,12 +47,6 @@ class YoloScreenDetector:
 
         self.last_async_future: concurrent.futures.Future | None = None  # 上一次异步回调
         self.last_detect_result: DetectFrameResult | None = None  # 上一次识别结果
-
-        self.detect_info_list: list[SrDetectClass] = []  # 所有可识别的信息
-        self.label_2_class: dict[str, SrDetectClass] = {}
-        self.world_patrol_label_list: list[str] = []  # 锄大地时需要识别的标签
-
-        self.read_detect_info()
 
     def init_world_patrol_model(self, model_name: str, gpu: bool = False) -> None:
         """
@@ -172,28 +154,6 @@ class YoloScreenDetector:
         # 其他情况优先取警告最多的方向;无告警时向后攻击(来的方向,向后不易陷入卡死)
         target_direction = 's' if max_direction is None else max_direction
         return with_alert, target_direction
-
-    def read_detect_info(self) -> None:
-        """
-        加载识别目标列表
-        """
-        self.detect_info_list = []
-        self.label_2_class: dict[str, SrDetectClass] = {}
-        self.world_patrol_label_list = []
-
-        file_path = os.path.join(
-            os_utils.get_path_under_work_dir('assets', 'game_data'),
-            'detect_info.yml'
-        )
-
-        yaml_data = YamlOperator(file_path)
-        for data_item in yaml_data.data:
-            info = SrDetectClass(**data_item)
-            self.detect_info_list.append(info)
-            self.label_2_class[info.label] = info
-
-            if info.cate in ['界面提示被锁定', '界面提示可攻击']:
-                self.world_patrol_label_list.append(info.label)
 
     def sim_uni_combat_detect(self, screen: MatLike, screenshot_time: float) -> DetectFrameResult:
         """
