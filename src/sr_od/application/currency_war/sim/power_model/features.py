@@ -100,7 +100,7 @@ class _FeatureView:
 def row_deployed_view(entries: list[dict[str, Any]] | None) -> DeployedView:
     """decisions 行 state.deployed 条目列表 → 上阵槽位视图。
     条目 slot = 排内槽号(前排 1-4/后排 1-6 独立编号),position_pref('front'/'back')分排,排内按 slot 升序落位。
-    适配成 duck Unit(char_id/star/equips/position_pref 透传,不携带 faction);空槽(None)保留位置,非 dict 条目跳过。
+    适配成 duck Unit(char_id/star/equips/corner_equip/position_pref 透传,不携带 faction;旧档案条目缺 ``corner_equip`` 键当没有);空槽(None)保留位置,非 dict 条目跳过。
     """
     front: list[Any] = []
     back: list[Any] = []
@@ -112,6 +112,7 @@ def row_deployed_view(entries: list[dict[str, Any]] | None) -> DeployedView:
             char_id=str(e.get('char_id') or ''),
             star=int(e.get('star') or 1),
             equips=list(e.get('equips') or []),
+            corner_equip=e.get('corner_equip') or None,
             position_pref=pref,
         )
         (front if pref == 'front' else back).append((int(e.get('slot') or 0), unit))
@@ -125,13 +126,15 @@ def row_deployed_view(entries: list[dict[str, Any]] | None) -> DeployedView:
 
 class SimpleUnit:
     """decisions 行条目的 duck Unit 适配,只带 kernel 特征链读取的属性
-    (char_id/star/equips/position_pref);故意无 faction 位,与 sim Unit 结构同形。"""
+    (char_id/star/equips/corner_equip/position_pref);故意无 faction 位,与 sim Unit 结构同形。"""
 
     def __init__(self, char_id: str, star: int,
-                 equips: list[str], position_pref: str) -> None:
+                 equips: list[str], corner_equip: str | None,
+                 position_pref: str) -> None:
         self.char_id = char_id
         self.star = star
         self.equips = equips
+        self.corner_equip = corner_equip
         self.position_pref = position_pref
 
 

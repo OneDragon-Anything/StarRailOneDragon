@@ -75,7 +75,8 @@ class SearchUnit:
     row: str          # 现排('front'|'back';bench 件 '')
     uid: int | None   # 环境发放实例号(锁匹配;购入/观察件 None)
     raw_star: int     # 换算前的星级(上阵行 / 购入上报时单位自己的星级,装配时快照;必填,漏传在构造时报错)
-    equips: tuple[str, ...] = ()   # 羁绊标签装备贡献输入(unit_bond_tags)
+    equips: tuple[str, ...] = ()   # 卡片下面装备位的装备(羁绊标签装备贡献输入,unit_bond_tags)
+    corner_equip: str | None = None   # 卡片左上角件名(None = 没有;经 unit_worn_items 与 equips 同口径进羁绊贡献与排序键贡献)
 
 
 @dataclass(frozen=True)
@@ -280,12 +281,14 @@ def selection_score(panel: DeploySearchPanel,
 
 def _unit_sort_key(u: SearchUnit, comp_pos: Comp | None,
                    current_board: dict[str, str]) -> tuple:
-    """组内/骨架内选件序:贡献量分档(卡带双计件贡献 2 > 普通件 1)
-    → 件级排偏好序(deploy_row_pref)→ 稳定键(现板在场优先)→ 名字序。"""
+    """组内/骨架内选件序:贡献量分档(卡带双计件贡献 2 > 普通件 1;左上角件
+    与下面装备位同口径进贡献判定)→ 件级排偏好序(deploy_row_pref)
+    → 稳定键(现板在场优先)→ 名字序。"""
     from sr_od.application.currency_war.kernel.cw_bond_equips import (
         equip_bond_grants,
     )
-    contrib = 2 if any(equip_bond_grants(e) for e in u.equips) else 1
+    worn = (*u.equips, u.corner_equip) if u.corner_equip else u.equips
+    contrib = 2 if any(equip_bond_grants(e) for e in worn) else 1
     pref = deploy_row_pref(u.char_id, comp_pos)
     stable = 0 if current_board.get(u.char_id) else 1
     return (-contrib, 0 if pref == 'front' else 1, stable, u.char_id)
@@ -542,11 +545,13 @@ def search_deploy_target(panel: DeploySearchPanel,
         return out
 
     def _contrib_of(u: SearchUnit) -> int:
-        """件贡献量:卡带双计件 2 / 普通件 1(与 _unit_sort_key 首键同源)。"""
+        """件贡献量:卡带双计件 2 / 普通件 1(与 _unit_sort_key 首键同源,
+        左上角件与下面装备位同口径一并计)。"""
         from sr_od.application.currency_war.kernel.cw_bond_equips import (
             equip_bond_grants,
         )
-        return 2 if any(equip_bond_grants(e) for e in u.equips) else 1
+        worn = (*u.equips, u.corner_equip) if u.corner_equip else u.equips
+        return 2 if any(equip_bond_grants(e) for e in worn) else 1
 
     def _dp_fill(skel: tuple[SearchUnit, ...],
                  line_keys: tuple[str, ...]) -> list[list[SearchUnit]]:
@@ -814,7 +819,8 @@ def build_deploy_panel(session: StrategySession, gs: GameState,
     lv999_tier = effective_cost(gs, '银狼LV.999')
 
     def _mk(cid: str, star: int, origin: str, row: str, uid: int | None,
-            equips: tuple[str, ...]) -> SearchUnit:
+            equips: tuple[str, ...],
+            corner_equip: str | None) -> SearchUnit:
         # 银狼 3★ 上场即下档 1★;现档已到 5 费封顶时不降(恒等搬运)。
         eff_star = star
         if cid == '银狼LV.999' and star >= 3 and lv999_tier < 5:
@@ -823,7 +829,7 @@ def build_deploy_panel(session: StrategySession, gs: GameState,
         return SearchUnit(
             key=board_unique_key(SimpleNamespace(char_id=cid)) or cid,
             char_id=cid, star=eff_star, origin=origin, row=row, uid=uid,
-            raw_star=star, equips=equips)
+            raw_star=star, equips=equips, corner_equip=corner_equip)
 
     for row, seq in (('front', front), ('back', back)):
         for u in seq:
@@ -848,7 +854,8 @@ def build_deploy_panel(session: StrategySession, gs: GameState,
                 continue
             units.append(_mk(cid, int(u.star or 1), 'board', row,
                              getattr(u, 'uid', None),
-                             tuple(getattr(u, 'equips', None) or ())))
+                             tuple(getattr(u, 'equips', None) or ()),
+                             getattr(u, 'corner_equip', None)))
     for b in bench_entries_of(gs):
         u = bench_slot_unit(b)
         if u is None or not (u.char_id or ''):
@@ -858,7 +865,8 @@ def build_deploy_panel(session: StrategySession, gs: GameState,
         if (uid is not None and uid in lock_uids) or cid in lock_names:
             continue
         units.append(_mk(cid, int(u.star or 1), 'bench', '', uid,
-                         tuple(getattr(u, 'equips', None) or ())))
+                         tuple(getattr(u, 'equips', None) or ()),
+                         getattr(u, 'corner_equip', None)))
 
     # 同键多副本取最高星(落场后形态比较;板上的低星副本自然落败)。
     by_key: dict[str, SearchUnit] = {}
@@ -925,7 +933,7 @@ def panel_from_virtual(session: StrategySession, gs: GameState,
     lock_names = frozenset(c for c, _uid, _u in locks)
     lv999_tier = effective_cost(gs, '银狼LV.999')
 
-    def _mk(cid, star, origin, row, uid, equips):
+    def _mk(cid, star, origin, row, uid, equips, corner_equip):
         eff_star = star
         if cid == '银狼LV.999' and star >= 3 and lv999_tier < 5:
             eff_star = 1
@@ -933,7 +941,7 @@ def panel_from_virtual(session: StrategySession, gs: GameState,
         return SearchUnit(
             key=board_unique_key(SimpleNamespace(char_id=cid)) or cid,
             char_id=cid, star=eff_star, origin=origin, row=row, uid=uid,
-            raw_star=star, equips=equips)
+            raw_star=star, equips=equips, corner_equip=corner_equip)
 
     units: list[SearchUnit] = []
     for u in field_units:
@@ -945,7 +953,8 @@ def panel_from_virtual(session: StrategySession, gs: GameState,
             continue
         units.append(_mk(cid, int(u.star or 1), 'board',
                          panel.current_board.get(cid, 'back'), uid,
-                         tuple(getattr(u, 'equips', None) or ())))
+                         tuple(getattr(u, 'equips', None) or ()),
+                         getattr(u, 'corner_equip', None)))
     for b in bench_slots:
         u = bench_slot_unit(b) if b is not None else None
         if u is None or not (u.char_id or ''):
@@ -955,7 +964,8 @@ def panel_from_virtual(session: StrategySession, gs: GameState,
         if (uid is not None and uid in lock_uids) or cid in lock_names:
             continue
         units.append(_mk(cid, int(u.star or 1), 'bench', '', uid,
-                         tuple(getattr(u, 'equips', None) or ())))
+                         tuple(getattr(u, 'equips', None) or ()),
+                         getattr(u, 'corner_equip', None)))
     by_key: dict[str, SearchUnit] = {}
     for u in units:
         cur = by_key.get(u.key)

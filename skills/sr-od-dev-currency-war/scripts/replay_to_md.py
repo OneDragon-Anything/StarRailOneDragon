@@ -835,12 +835,14 @@ def _delta_value_cell(f: str, v: Any) -> str:
 
 
 def _unit_brief(u: Any) -> str:
-    """单位 dict → '名★级'(§4.3;非 dict → 原样短串)。"""
+    """单位 dict → '名★级',带卡片左上角件时附 '(左上角:件名)'(§4.3;非 dict → 原样短串)。"""
     if not isinstance(u, dict):
         return _short(u, 20)
     name = str(u.get('char_id') or '?')
     star = u.get('star')
-    return f'{name}{star}★' if star is not None else name
+    brief = f'{name}{star}★' if star is not None else name
+    corner = u.get('corner_equip')
+    return f'{brief}(左上角:{corner})' if corner else brief
 
 
 # ---------------------------------------------------------------------------

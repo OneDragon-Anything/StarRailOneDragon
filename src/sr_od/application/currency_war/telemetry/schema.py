@@ -133,7 +133,7 @@ id+时间戳)」;键节原文已删档,考古走 git 历史)。
 def terminal_state_summary(st: dict[str, Any] | None) -> dict[str, Any]:
     """轮「战后终态」板面计数(档案逐轮 terminal 列的单一源;纯函数):输入 = 该轮决策迹流内最晚 ts 帧的 state(该轮备战执行后、战斗前;战斗不改板面,故该帧板面 = 该轮战后终态)。
     坐标系:deployed_count = state.deployed 定长槽位表占用数(None 剔除);bench_count = state.bench 槽位表占用数;
-    equips_worn = Σ deployed[].equips 件数(已穿上身);equips_owned = state.equips 件数(list/dict 均按元素数)。
+    equips_worn = Σ deployed[].equips 件数(卡片下面装备位的件数;卡片左上角件 ``corner_equip`` 不计);equips_owned = state.equips 件数(list/dict 均按元素数)。
     缺键/非 dict 安全退化 0/空;异常出口收尾的轮最晚帧可能滞后一个动作,本函数不判收尾(可信度看档案逐轮 terminal_closure)。
     """
     out: dict[str, Any] = {'deployed_count': 0, 'bench_count': 0,

@@ -26,8 +26,8 @@ def _tier_of(faction: str, count: int) -> int:
 
 
 def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
-    """战前上场名单 → 胜率模型特征 dict(win_model M1)。输入 decisions 行 ``state.deployed``(每项含 ``char_id/star/equips/slot``,缺字段容忍;空 ``char_id`` = 占位槽,不计入任何计数);输出 JSON 可序列化 dict。
-    各键:char_count/bow;star_sum/star_hist({1:..,2:..,3:..});equip_count(已装备口径,当前语料零方差〔仅 1.1% 非空〕,训练侧可按需排除);total_cost(完成度代理:注册表 cost = 起始费,升星升费未建模,系统性低估高星阵容);unknown_char_count(char_id 非空但不在注册表,识别形变残留,>0 时 bow/total_cost 有漏计);faction_counts(factions+schools 并计);tier_hist({1:..,2:..,3:..,4:..})/max_tier/tier3_count(tier_hist 中档位==3 的个数)。
+    """战前上场名单 → 胜率模型特征 dict(win_model M1)。输入 decisions 行 ``state.deployed``(每项含 ``char_id/star/equips/corner_equip/slot``,缺字段容忍——旧档案缺 ``corner_equip`` 当没有;空 ``char_id`` = 占位槽,不计入任何计数);输出 JSON 可序列化 dict。
+    各键:char_count/bow;star_sum/star_hist({1:..,2:..,3:..});equip_count(卡片下面装备位的件数,当前语料零方差〔仅 1.1% 非空〕,训练侧可按需排除);total_cost(完成度代理:注册表 cost = 起始费,升星升费未建模,系统性低估高星阵容);unknown_char_count(char_id 非空但不在注册表,识别形变残留,>0 时 bow/total_cost 有漏计);faction_counts(factions+schools 并计);tier_hist({1:..,2:..,3:..,4:..})/max_tier/tier3_count(tier_hist 中档位==3 的个数)。
     千星商会类只数三星羁绊按激活计数(含戴星徽的、只数 3 星的),可能进了档位却不在 ``faction_counts``;⚠️ node_type 不在输出(它是训练表侧 join 的强先验特征,非 deployed 派生量),消费侧拼特征向量须显式加入 node_type(训练表已由 ``win_model_build_table.py`` join 带上该列)。
     """
     bow: dict[str, int] = {}
@@ -57,11 +57,12 @@ def features_from_deployed(deployed: list[dict]) -> dict[str, Any]:
             for d in (deployed or [])]
     faction_counts: dict[str, int] = _board_factions_of(shim)
 
-    # 只数三星的羁绊要数 3 星的和戴星徽的:垫片带上星级和装备,和其余各处调同一个
-    # 激活计数函数
+    # 只数三星的羁绊要数 3 星的和戴星徽的:垫片带上星级、装备和左上角件
+    # (旧档案条目缺 ``corner_equip`` 键当没有),和其余各处调同一个激活计数函数
     full_shim = [SimpleNamespace(char_id=(d.get('char_id') or '').strip(),
                                  star=d.get('star'),
-                                 equips=list(d.get('equips') or []))
+                                 equips=list(d.get('equips') or []),
+                                 corner_equip=d.get('corner_equip'))
                  for d in (deployed or []) if (d.get('char_id') or '').strip()]
     activation: dict[str, int] = recount_activation(full_shim)
 
