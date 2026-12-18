@@ -21757,6 +21757,41 @@
     - 660
     - 1720
     - 790
+  - area_name: 区域-卡等级行
+    area_type: none
+    pc_rect:
+    - 200
+    - 650
+    - 1720
+    - 738
+  - area_name: 区域-卡类型条
+    area_type: none
+    pc_rect:
+    - 200
+    - 738
+    - 1720
+    - 804
+  - area_name: 区域-卡顶选中带
+    area_type: none
+    pc_rect:
+    - 200
+    - 414
+    - 1720
+    - 434
+  - area_name: 区域-信标格行
+    area_type: none
+    pc_rect:
+    - 200
+    - 447
+    - 1720
+    - 483
+  - area_name: 区域-信标格行-选中
+    area_type: none
+    pc_rect:
+    - 200
+    - 438
+    - 1720
+    - 488
 - screen_id: div_uni_travel_guide
   screen_name: 差分宇宙-旅行指南
   pc_alt: false
