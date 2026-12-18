@@ -134,3 +134,10 @@ area_list:
   - 240
   - 1650
   - 850
+- area_name: 区域-卡名条
+  area_type: none
+  pc_rect:
+  - 270
+  - 470
+  - 1650
+  - 560
