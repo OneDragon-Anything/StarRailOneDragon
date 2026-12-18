@@ -8,11 +8,11 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.entry.div_uni_choose_equation import (
     DivUniChooseEquation,
 )
-from sr_od.application.div_uni.operations.run.div_uni_choose_curio import (
-    DivUniChooseCurio,
-)
 from sr_od.application.div_uni.operations.run.div_uni_choose_bless import (
     DivUniChooseBless,
+)
+from sr_od.application.div_uni.operations.run.div_uni_choose_curio import (
+    DivUniChooseCurio,
 )
 from sr_od.application.div_uni.operations.run.div_uni_enter_fight import (
     DivUniEnterFight,
@@ -410,7 +410,7 @@ class DivUniDoEventPage(SrOperation):
     @node_from(from_name='判断去向', status=STATUS_AT_CURIO)
     @operation_node(name='选奇物')
     def choose_curio(self) -> OperationRoundResult:
-        sub_op = DivUniChooseCurio(self.ctx, slot=self.curio_slot)
+        sub_op = DivUniChooseCurio(self.ctx)
         op_result = sub_op.execute()
         if op_result.success:
             return self.round_success(status=op_result.status)

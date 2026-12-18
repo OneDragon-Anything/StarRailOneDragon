@@ -1,108 +1,166 @@
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.utils.log_utils import log
+from sr_od.application.div_uni.obs.recognizers.div_uni_choose_common import (
+    card_option,
+    read_curio_cards,
+)
+from sr_od.application.div_uni.operations.run.div_uni_pick_card import (
+    CLICK_CHECK_WAIT_SECONDS,
+    FADE_IN_WAIT_SECONDS,
+    MAX_CARD_CLICKS,
+    MAX_CONFIRM_WAITS,
+    START_MAX_WAITS,
+    cards_log_text,
+    pick_curio,
+)
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    CURIO_SCREEN,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 
+if TYPE_CHECKING:
+    from sr_od.application.div_uni.obs.recognizers.div_uni_choose_common import (
+        CardRead,
+    )
+
 
 class DivUniChooseCurio(SrOperation):
-    """把精英战打完弹出的「选择奇物」页选完:选左起第 N 张奇物卡、点确认,
-    直接回到对局探索画面(实机见过一页;选完没有说明弹窗)。
-    起点:差分宇宙-选择奇物;终点:差分宇宙-探索。
+    """在差分宇宙「选择奇物」页按规则挑一张奇物、点确认,亮色「确认」消失
+    就结束。起点:差分宇宙-选择奇物;终点:亮色「确认」消失——选完落点是
+    对局探索还是别的画面由调用方认画面决定;本 op 不判落点、不关说明弹窗。
+    挑卡:读本页各卡名、对差分宇宙奇物数据表,按简单规则挑——先避开负面
+    奇物(对上数据表且无负面 → 没对上 → 对上且有负面),同档里星级高的
+    优先(星级是空的按 0 星),还分不出取左起第一张;点卡前先等 2 秒页面
+    淡入(动画没完时游戏不接受点击);点卡用画面档固定卡位「奇物卡-N」,
+    点卡后等 1.5 秒看「确认」亮没亮,没亮就是没选中,重新读卡再重点,一页
+    最多点 3 次;进页面时已有卡被选中的不挑卡、直接点确认。起点认不出本页
+    时连等 3 轮(每轮 1 秒)再失败,等待期间不点任何东西。
     副作用:奇物选定即生效,不可逆(不消耗资源)。
-    写法照 DivUniClaimBless:选卡 → 确认-可点出现 → 确认 → 判去向,一次
-    点击带一组证据,连续等待自己封顶。初版不挑卡,按位置固定选第 N 张;
-    选哪张的策略以后再做。耗时约 5 秒,经 MCP 跑要用不等待结果的方式发起
-    (block=false),再用 get_run_status 取结果。
-
-    :param slot: 选左起第几张奇物卡,1~3;其它值构造时抛 ValueError。
+    返回数据(经运行结果 data):{'options': 本页读到的各选项(与画面识别器
+    返回的同一形态;没读卡的收场是 None), 'chosen_slot': 选中的序号,左起
+    第几张从 1 起(没挑卡是 None)}。
+    耗时:一页约 7 秒(进页先等 2 秒淡入),读卡时间另计(几张卡名裁片的
+    文字识别)。经项目服务发起:可以用等结果的方式(block=true);要稳妥就
+    用不等结果的方式发起,再用 get_run_status 取状态。
     """
 
-    STATUS_SELECTED: ClassVar[str] = '已选奇物'
-    STATUS_CONFIRMED: ClassVar[str] = '已确认'
-    STATUS_BACK_EXPLORE: ClassVar[str] = '已回对局探索'
+    #: 失败收场状态:起点连等封顶仍认不出本页
+    STATUS_WRONG_START: ClassVar[str] = '起点不对,应在选择奇物画面'
+    #: 选卡成功状态:已有卡被选中(本 op 挑的或进来就有的),去确认
+    STATUS_SELECTED: ClassVar[str] = '已选中'
+    #: 成功收场状态:进来时这一页正在消失,什么都没点
+    STATUS_PAGE_GONE: ClassVar[str] = '本页已离开,没挑卡'
 
-    CURIO_SLOT_LIST: ClassVar[list[int]] = [1, 2, 3]
-
-    #: 选卡节点连等封顶(轮):点卡后「确认」由灰变白通常 1 秒内
-    MAX_SELECT_WAITS: ClassVar[int] = 10
-    #: 确认节点连等封顶(轮):点确认后回探索的加载通常几秒
-    MAX_CONFIRM_WAITS: ClassVar[int] = 15
-
-    def __init__(self, ctx: SrContext, slot: int = 1):
+    def __init__(self, ctx: SrContext):
         """
         :param ctx: 上下文
-        :param slot: 选左起第几张奇物卡,1~3
         """
-        if slot not in DivUniChooseCurio.CURIO_SLOT_LIST:
-            raise ValueError(f'slot 只支持 1~3(奇物卡从左往右数),收到 {slot}')
-        SrOperation.__init__(self, ctx, op_name=f'差分宇宙 选择奇物 第{slot}张')
-        self.slot: int = slot  # 选左起第几张奇物卡(1 起)
-        self._select_waits: int = 0  # 选卡节点为等「确认」变白的连续轮数
-        self._confirm_waits: int = 0  # 确认节点为等回到探索的连续轮数
+        SrOperation.__init__(self, ctx, op_name='差分宇宙 选择奇物')
+        # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
+        self._start_waits: int = 0  # 起点判定连等未认出本页的轮数
+        self._confirm_waits: int = 0  # 确认节点为等页面切换的连续轮数
+        self._fadein_waited: bool = False  # 本页是否已等过淡入(第一次点卡前先等)
+        self._click_count: int = 0  # 本页已点卡的次数
+        self._cards: list[CardRead] | None = None  # 上一轮读到的各卡;没读卡是 None
+        self._chosen_slot: int | None = None  # 上一轮挑中的卡序号(左起第几张,1 起)
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
         screen = self.last_screenshot
         screen_name = self.check_and_update_current_screen(
-            screen, screen_name_list=['差分宇宙-选择奇物'])
-        if screen_name == '差分宇宙-选择奇物':
+            screen, screen_name_list=[CURIO_SCREEN])
+        if screen_name == CURIO_SCREEN:
             return self.round_success(status='在选择奇物')
-        return self.round_fail(status='起点不对,应在选择奇物画面')
+        self._start_waits += 1
+        if self._start_waits > START_MAX_WAITS:
+            return self.round_fail(status=DivUniChooseCurio.STATUS_WRONG_START)
+        return self.round_wait(status='起点还没认出本页,再看一轮', wait=1)
 
     @node_from(from_name='起点判定')
-    @node_from(from_name='判断去向', status=STATUS_SELECTED)
     @operation_node(name='选卡', node_max_retry_times=10)
-    def choose_curio(self) -> OperationRoundResult:
+    def choose_card(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # 「已选中再点卡」会不会取消选择没验过,所以先判可点确认:
-        # 这页已选过卡就不点,直接去确认
-        if self.round_by_find_area(screen, '差分宇宙-选择奇物', '按钮-确认-可点').is_success:
-            self._select_waits = 0
+        # 先判亮色「确认」:亮 = 有卡被选中,直接去确认;走不到这一步(确认
+        # 没亮)才点卡,这时没有已选中的卡,重点不会取消别人的选择
+        if self.round_by_find_area(screen, CURIO_SCREEN, '按钮-确认-可点').is_success:
+            if self._click_count == 0:
+                log.info('%s 进来时已有卡被选中,本 op 没挑卡', self.display_name)
             return self.round_success(status=DivUniChooseCurio.STATUS_SELECTED)
-        # 框架的 until 等待不计重试预算,可点确认一直等不到会无限点,连等封顶兜底
-        self._select_waits += 1
-        if self._select_waits > DivUniChooseCurio.MAX_SELECT_WAITS:
+        if not self._fadein_waited:
+            # 每页第一次点卡前先等淡入:动画没完时游戏不接受点击,读卡也不全
+            self._fadein_waited = True
+            return self.round_wait(status='刚进这一页,先等页面淡入',
+                                   wait=FADE_IN_WAIT_SECONDS)
+        # 读卡(挑卡的依据,也是返回数据的来源):读到 None 时再认本页独有的
+        # 标题区分「页正在消失」和「卡没找到」;奇物页找卡按固定卡位恒给出
+        # 3 张,这一步在奇物页走不到,留着当防御
+        reads = read_curio_cards(self.ctx, screen)
+        if reads is None:
+            if self.round_by_find_area(
+                    screen, CURIO_SCREEN, '标题-选择奇物').is_success:
+                return self.round_retry(status='没找到奇物卡', wait=1)
+            return self.round_success(
+                status=DivUniChooseCurio.STATUS_PAGE_GONE,
+                data={'options': None, 'chosen_slot': None})
+        if self._click_count >= MAX_CARD_CLICKS:
+            # 走到这一步时点卡次数大于 0,上一轮一定挑过、存过序号
             return self.round_fail(
-                status=f'点奇物卡后「确认」未变白,连续等待 {self._select_waits} 轮')
-        result = self.round_by_find_and_click_area(
-            screen, '差分宇宙-选择奇物', f'奇物卡-{self.slot}',
-            until_find_all=[('差分宇宙-选择奇物', '按钮-确认-可点')],
-            pre_delay=0.3, success_wait=1.5, retry_wait=0.5)
-        if result.is_success:
-            self._select_waits = 0
-            return self.round_success(status=DivUniChooseCurio.STATUS_SELECTED)
-        return result
+                status=f'第 {self._chosen_slot} 张卡点了 {self._click_count} 次,'
+                       f'「确认」仍未变亮')
+        chosen = pick_curio(reads)
+        log.info('%s 本页读到 %d 张卡:%s,挑第 %d 张', self.display_name,
+                 len(reads), cards_log_text(reads), chosen.slot)
+        self._cards = reads
+        self._chosen_slot = chosen.slot
+        # 「奇物卡-N」是纯定位区,这个调用恒返回成功、状态是区域名,不当出口:
+        # 点完卡本轮一律返回自己的 round_wait,出口只有「已选中」一条
+        self.round_by_find_and_click_area(
+            screen, CURIO_SCREEN, f'奇物卡-{chosen.slot}', pre_delay=0.3,
+            success_wait=0, retry_wait=0)
+        self._click_count += 1
+        return self.round_wait(
+            status=(f'本页读到 {len(reads)} 张卡,第 {self._click_count} 次点'
+                    f'第 {chosen.slot} 张,等「确认」变亮'),
+            wait=CLICK_CHECK_WAIT_SECONDS)
 
     @node_from(from_name='选卡', status=STATUS_SELECTED)
     @operation_node(name='确认', node_max_retry_times=10)
-    def confirm_curio(self) -> OperationRoundResult:
+    def confirm_page(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        # until_not(可点确认消失)在加载期间恒不满足,round_wait 无界,连等封顶兜底
+        # until_not(亮确认消失)在换页动画期间恒不满足,round_wait 无界,连等封顶兜底
         self._confirm_waits += 1
-        if self._confirm_waits > DivUniChooseCurio.MAX_CONFIRM_WAITS:
+        if self._confirm_waits > MAX_CONFIRM_WAITS:
             return self.round_fail(
-                status=f'点确认后未回对局探索,连续等待 {self._confirm_waits} 轮')
+                status=f'点确认后页面未切换,连续等待 {self._confirm_waits} 轮')
         result = self.round_by_find_and_click_area(
-            screen, '差分宇宙-选择奇物', '按钮-确认',
-            until_not_find_all=[('差分宇宙-选择奇物', '按钮-确认-可点')],
+            screen, CURIO_SCREEN, '按钮-确认',
+            until_not_find_all=[(CURIO_SCREEN, '按钮-确认-可点')],
             pre_delay=0.3, success_wait=1, retry_wait=1)
         if result.is_success:
             self._confirm_waits = 0
-            return self.round_success(status=DivUniChooseCurio.STATUS_CONFIRMED)
+            return self._round_done_with_data()
         return result
 
-    @node_from(from_name='确认', status=STATUS_CONFIRMED)
-    @operation_node(name='判断去向', node_max_retry_times=10)
-    def check_where(self) -> OperationRoundResult:
-        screen = self.last_screenshot
-        # 对局探索先判(终态);还在本页 = 确认没生效,回选卡重按
-        if self.round_by_find_area(screen, '差分宇宙-探索', '楼层类型').is_success:
-            return self.round_success(status=DivUniChooseCurio.STATUS_BACK_EXPLORE)
-        if self.round_by_find_area(
-                screen, '差分宇宙-选择奇物', '标题-选择奇物').is_success:
-            return self.round_success(status=DivUniChooseCurio.STATUS_SELECTED)
-        # 回探索的加载中:走重试预算(节点上限兜底),非无界等待
-        return self.round_retry(status='确认后加载中,画面未定', wait=1)
+    def _round_done_with_data(self) -> OperationRoundResult:
+        """确认生效后的成功收场:状态按本 op 有没有点过卡二选一,带本页
+        读到的选项和选中序号(没挑卡的收场两项都是 None,与识别器「没读到」
+        的口径一致)。"""
+        if self._click_count > 0:
+            chosen_name = self._cards[self._chosen_slot - 1].name
+            if chosen_name:
+                status = f'已选第 {self._chosen_slot} 张「{chosen_name}」,已确认'
+            else:
+                status = f'已选第 {self._chosen_slot} 张,已确认'
+            chosen_slot = self._chosen_slot
+        else:
+            status = '发起时已有卡被选中,已确认'
+            chosen_slot = None
+        options = None if self._cards is None else [
+            card_option(read, 'category', 'curio') for read in self._cards]
+        return self.round_success(
+            status=status, data={'options': options, 'chosen_slot': chosen_slot})

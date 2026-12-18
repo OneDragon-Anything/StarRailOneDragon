@@ -10,11 +10,11 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.entry.div_uni_choose_equation import (
     DivUniChooseEquation,
 )
-from sr_od.application.div_uni.operations.run.div_uni_choose_curio import (
-    DivUniChooseCurio,
-)
 from sr_od.application.div_uni.operations.run.div_uni_choose_bless import (
     DivUniChooseBless,
+)
+from sr_od.application.div_uni.operations.run.div_uni_choose_curio import (
+    DivUniChooseCurio,
 )
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     NoticePopupState,
@@ -280,7 +280,7 @@ class DivUniEnterFight(SrOperation):
                 return self.round_success(status='已选完一页选择方程,继续判战后去向')
             return self.round_fail(status=op_result.status)
         if self.round_by_find_area(screen, '差分宇宙-选择奇物', '标题-选择奇物').is_success:
-            sub_op = DivUniChooseCurio(self.ctx, slot=self.curio_slot)
+            sub_op = DivUniChooseCurio(self.ctx)
             op_result = sub_op.execute()
             if op_result.success:
                 return self.round_success(status='奇物已选,继续判战后去向')
