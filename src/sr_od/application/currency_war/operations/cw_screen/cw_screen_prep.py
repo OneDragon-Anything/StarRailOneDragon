@@ -1,5 +1,5 @@
 """备战执行器 CwScreenPrep(备战决策环画面 op,三 node):观察 / 选择主角处置 / 决策动作。
-观察 node = 子态识别五查(命中即跳前置段直达处置)+ 环装配前置 + 环入口清场 + 开商店收起 + heavy 观察(CwScreenPrepObs 可选域落状态容器)+ 事件 overlay 早退 + 接管补采委派。
+观察 node = 子态识别五查(命中即跳前置段直达处置)+ 环装配前置 + 环入口清场 + 开商店收起(验到面板消失才算收起,收店失败本帧交回外循环)+ heavy 观察(CwScreenPrepObs 可选域落状态容器)+ 事件 overlay 早退 + 接管补采委派。
 选择主角处置 node = 备战变体态跨画面处置(经状态词条件边接入);决策动作 node = 特殊流程三处置 + 单动作决策循环(循环内零读屏,无防御上限)。
 合成确认浮层(全局模态)优先于一切:观察 node 最顶部识别上报,在场走零点击观察通道,读不准的帧直接失败。
 """
@@ -139,13 +139,20 @@ CW4_KEY_SYNTHESIS_OVERLAY_CLICK: str = 'synthesis_overlay_click'
 #: 本次不再点击、直接失败交外循环。不设上限则外循环的失败计数永不增长,循环无界。
 SYNTHESIS_OVERLAY_CLICK_MAX: int = 3
 
+#: 收起商店面板的连点验证上限(含首发点击;每轮点击后验面板消失,超限仍在 = 收店失败,
+#: 本帧交回外循环按商店帧重新识别,不做 heavy 观察)。
+SHOP_COLLAPSE_CLICK_MAX: int = 3
+#: 收起点击后的面板收起动画过渡等待(秒),等完再验面板消失。
+SHOP_COLLAPSE_SETTLE_S: float = 1.0
+
 
 class CwScreenPrep(CwOperation):
     """备战决策环画面 op(两 node 形态)。起点:货币战争-备战画面;终点:备战决策环推进至出战/离开备战(返回主循环)。
     观察 node:合成确认浮层优先分支(最顶部,浮层在场或读不准时本 node 即刻结束)→ 段1 子态识别五查
     (优先序 0 > 选择主角 > a > b > c,命中即跳过全部既有前置段;选择主角变体态经状态词条件边直达独立处置 node)
-    → 执行器构建 + 缓存复位 → 环入口清场 → 开商店收起探针 → heavy 观察(CwScreenPrepObs 可选域经
-    report_screen_prep_obs 落状态容器)→ 帧代次标注 → 事件 overlay 早退 → 接管补采委派。
+    → 执行器构建 + 缓存复位 → 环入口清场 → 开商店收起探针(验到面板消失才算收起,收店失败交回外循环)
+    → heavy 观察(CwScreenPrepObs 可选域经 report_screen_prep_obs 落状态容器)→ 帧代次标注 → 事件 overlay
+    早退 → 接管补采委派。
     决策动作 node:合成确认浮层处置(顶部,先于段3 与段序号置位)→ 段3 特殊流程三处置(先于段序号置位)
     → 单动作决策循环(决策(状态容器直读,F3 校验)→ 执行(机械执行,无成败回执)→ 逻辑态直写(动作 op 自上报);
     循环内零读屏,已登记例外 = CwActionObs 环内重观察、拾矿收尾重读,登记与口径见
@@ -299,7 +306,7 @@ class CwScreenPrep(CwOperation):
 
     @operation_node(name='观察', is_start_node=True)
     def observe(self) -> OperationRoundResult:
-        """环装配前置 + 数据观察 + 对账。序列:合成确认浮层优先分支(浮层在场或读不准时本 node 即刻结束,见 _read_synthesis_overlay_at_entry)→ 段1 子态识别五查(优先序 0 > 选择主角 > a > b > c)→ 执行器构建 + 缓存复位 → 环入口清场 → 开商店收起探针 → heavy 观察 → 帧代次标注 → 事件 overlay 早退 → 接管补采委派。
+        """环装配前置 + 数据观察 + 对账。序列:合成确认浮层优先分支(浮层在场或读不准时本 node 即刻结束,见 _read_synthesis_overlay_at_entry)→ 段1 子态识别五查(优先序 0 > 选择主角 > a > b > c)→ 执行器构建 + 缓存复位 → 环入口清场 → 开商店收起探针(收店失败本帧 fail 交回外循环,不做 heavy 观察)→ heavy 观察 → 帧代次标注 → 事件 overlay 早退 → 接管补采委派。
         五查命中即跳过全部既有前置段:heavy 观察在锁定帧上执行会把板面真值写入状态容器,恢复局同步步的部署计划会从「空计划零部署」漂移为「真部署」。
         书册卡不入口代清:识别 kind 进状态容器,开卡时机由策略器 entry ① 卡片分支裁决。"""
         match = self._match()
@@ -368,7 +375,9 @@ class CwScreenPrep(CwOperation):
 
         # —— 数据观察:清场 + 开商店合法态收起(读互斥:hp 关态可读)→ heavy 全量观察写 session
         self._clear_entry_overlays()
-        self._try_collapse_open_shop()
+        _rr_collapse = self._try_collapse_open_shop()
+        if _rr_collapse is not None:
+            return _rr_collapse
         # 读屏点改道:装了 sim 后端 → 生成器产物(控制信号在 .prep 域),否则原 heavy 读链。
         # getattr 归一:live 产物无 .prep 属性原样返回,sim 产物取其 .prep 域。
         _screen_obs = cw_sim_ports.sim_or_live_observation(
@@ -721,20 +730,30 @@ class CwScreenPrep(CwOperation):
                 return
             time.sleep(ENTRY_OVERLAY_SETTLE_S)
 
-    def _try_collapse_open_shop(self) -> bool:
-        """环入口遇开商店稳定态(战斗胜利后新回合游戏可能自动开)→ 收起返回 True;非开态(真特效/overlay)返回 False。主防线在外循环 0n 分支(按「货币战争-备战-开商店」屏名路由,商店态禁部署/出战调度),本守卫是纵深防御二层;自动开商店晚于本探的帧交外循环 0n 路由兜住,HP/gold 读取语义要求关态。
-        离线契约:探测/点击异常 → False(放行,不让离线 mock 测试炸掉)。
+    def _try_collapse_open_shop(self) -> OperationRoundResult | None:
+        """环入口遇开商店稳定态(战斗胜利后新回合游戏可能自动开)→ 点「按钮-收起」并验到开商店画面消失才算收起,返回 None 继续 heavy 观察;非开态(真特效/overlay)返回 None(未点)。点击落空(点击发出面板仍在)重试,连点验证到 SHOP_COLLAPSE_CLICK_MAX 上限面板仍在 = 收店失败 → 返回 round_fail 交回外循环重新识别(下帧主防线按「货币战争-备战-开商店」屏名路由商店访问),本帧不做 heavy 观察——面板挡住的上阵两排若照普通备战帧读,被挡格子会判成未知格写进状态;HP/gold 读取语义要求关态,自动开商店晚于本探的帧交外循环 0n 路由兜住。
+        离线契约:探测/点击异常 → None(放行,不让离线 mock 测试炸掉)。
         """
         try:
             _sc = self.screenshot()
             if not self.at_screen(_sc, SHOP_SCREEN_NAME):
-                return False
+                return None
             log.info('[cw][director] 环入口开商店态(合法态非特效)→ 收起')
-            self.round_by_find_and_click_area(
-                _sc, SHOP_SCREEN_NAME, '按钮-收起', success_wait=1.0)
-            return True
+            for _ in range(SHOP_COLLAPSE_CLICK_MAX):
+                self.round_by_find_and_click_area(
+                    self.screenshot(), SHOP_SCREEN_NAME, '按钮-收起',
+                    pre_delay=0.3, retry_wait=1.0)
+                time.sleep(SHOP_COLLAPSE_SETTLE_S)
+                if not self.at_screen(self.screenshot(), SHOP_SCREEN_NAME):
+                    return None
+            log.warning('[cw!][prep] 收起商店面板连点 %s 次面板仍在 → 本帧交回'
+                        '外循环重识别(按商店帧处置,不读棋盘)',
+                        SHOP_COLLAPSE_CLICK_MAX)
+            return self.round_fail(
+                status=f'收起商店面板失败(连点 {SHOP_COLLAPSE_CLICK_MAX} '
+                       f'次面板仍在)')
         except Exception:   # noqa: BLE001  离线契约
-            return False
+            return None
 
     # ===== 流程层商店编排(整段买牌解体的承接)=====
 
