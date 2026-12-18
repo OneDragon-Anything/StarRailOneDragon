@@ -1023,7 +1023,7 @@ def _deploy_slot_dict(slot: int, unit: Unit | None,
                       star_unread: Container[int] = frozenset()) -> dict:
     """上阵行单槽 → ``{kind, slot, unit}``。
     ``slot`` = 排内 1 基画面槽号(前排 1..4 / 后排 1..布局档位数),坐标系 = 画面物理槽位。
-    ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid)或 None;``kind`` = 'unit' / 'empty' / 'unknown',
+    ``unit`` = Unit 经 ``asdict``(char_id/star/equips/uid/corner_equip)或 None;``kind`` = 'unit' / 'empty' / 'unknown',
     空槽 unit=None 显式在场;unknown = 上场未知格(有东西但认不出,``unit_is_unknown``),unit 的 char_id 是空字符串。
     ``star_unread`` = 这一帧没数到星的格子号(同 ``slot`` 坐标系):这一格的星级给 None(只改给 agent 的这一份)。
     """
