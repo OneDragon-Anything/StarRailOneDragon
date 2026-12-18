@@ -360,7 +360,7 @@ class DivUniRunAdventureRegion(SrOperation):
             # (同 DivUniEnterDoor 按交互键的先例)
             self.ctx.controller.interact(interact_type=SrPcController.MOVE_INTERACT_TYPE)
             return self.round_wait(status='已按交互键,等挑战开始', wait=1.5)
-        # 提示没了、倒计时还没出:等一轮;连等到封顶失败
+        # 提示没了、「剩余时间」或「第N轮」还没出:等一轮;连等到封顶失败
         self._start_blank_rounds += 1
         if self._start_blank_rounds >= DivUniRunAdventureRegion.START_BLANK_MAX_ROUNDS:
             file_name = self.save_screenshot(prefix='开始挑战失败')
