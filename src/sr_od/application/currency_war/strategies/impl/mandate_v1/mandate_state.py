@@ -174,6 +174,15 @@ class StrategyState:
     也不会挂死。每局随状态对象新建 = 天然清零。"""
     chimera_refreshed_nodes: set[tuple[int | None, int | None]] = field(default_factory=set)
 
+    # ===== 遭遇分支刷新 =====
+    """[索引定义] 已发过分支刷新建议的遭遇节点键集,键 = ``gs.node_pos`` 的
+    (位面, 节点)(1 基位面号/节点序号,与对局状态节点位置同一坐标系;位面/
+    节点读不到时为 None);取值时机 = 策略器发刷新建议帧加键,同一节点内恒在。
+    每个遭遇节点至多建议一次分支刷新——节点推进落账后节点键换新,可再建议;
+    即使点刷新后次数条形态是「置灰、文字不变」,也不会挂死。每局随状态对象新建
+    = 天然清零。"""
+    encounter_refreshed_nodes: set[tuple[int | None, int | None]] = field(default_factory=set)
+
     # ===== 节点作用域键(新增的键必须登记进 session_scope._NODE_SCOPE_RESET_TABLE)=====
     # 最后正常收工处理的节点:(位面, 轮),均 1 基;None = 当前节点未处理。
     shop_handled: tuple[int, int] | None = None

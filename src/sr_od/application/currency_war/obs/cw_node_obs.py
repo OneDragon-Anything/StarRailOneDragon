@@ -88,7 +88,7 @@ def read_encounter_options(ctx: SrContext, screen: MatLike) -> list[EncounterOpt
     return read_encounter_options_detailed(ctx, screen)[0]
 
 
-# 遭遇节点底行「剩余次数:N」;其左的圆箭头图标 = 分支刷新按钮(优势布局「分支刷新」授予,每局 1 次,重置两卡难度与奖励)。
+# 遭遇节点底行「剩余次数:N」;其左的圆箭头图标 = 分支刷新按钮(优势布局「分支刷新」授予,每个遭遇节点 1 次,重置两卡难度与奖励)。
 # 未激活该布局时此行是否显示未采证 → 读不到按无刷新处理(失败安全)。
 _REMAIN_RE = re.compile(r'剩余次数\s*[：:]\s*(\d+)')
 # 计数行 OCR 带:x 上界收到 1000 避开「选择」按钮文本区;正则本身已滤非「剩余次数」文本,带只为省 OCR 量。

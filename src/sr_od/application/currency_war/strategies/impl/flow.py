@@ -358,11 +358,12 @@ class CwFlowStrategy(CwStrategy[StrategyState]):
 
     def decide_encounter(self) -> CwActionPickEncounterParam | CwActionRefreshNodeOptionsParam:
         """遭遇选档/分支刷新(零参口;候选 = gs.encounter payload)。判据 = 策略层 encounter_pick.decide。
-        刷新次数闸内嵌 decide,读 gs.encounter_refresh_left 剩余次数;None = 未观察 → 不可刷(fail-closed)。"""
+        刷新次数闸内嵌 decide:读 gs.encounter_refresh_left 剩余次数(None = 未观察 → 不可刷,fail-closed)
+        ∧ 每个遭遇节点至多建议一次(StrategyState.encounter_refreshed_nodes 节点键集)。"""
         options = self._require_slot_options(self.gs.encounter,
                                              'encounter').options
         self._consume_prep_direction_frame()   # 入口内务
-        out = encounter_pick.decide(options, self.gs)
+        out = encounter_pick.decide(options, self.gs, self.state)
         if isinstance(out, encounter_pick.EncounterRefreshSuggestion):
             return CwActionRefreshNodeOptionsParam(reason=out.reason)
         return CwActionPickEncounterParam(slot=out.slot, reason=out.reason)

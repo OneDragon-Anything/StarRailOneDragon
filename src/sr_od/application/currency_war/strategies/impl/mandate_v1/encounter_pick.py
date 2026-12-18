@@ -1,8 +1,10 @@
-"""遭遇画面策略:选难度档二选一 + 每局一次分支刷新。决策 = κ_S 三态
-(足量/边缘/不足)+ 边缘态难度天花板 + 经验档层(t ≥ 5 需本局该档
+"""遭遇画面策略:选难度档二选一 + 每个遭遇节点一次分支刷新。决策 = κ_S
+三态(足量/边缘/不足)+ 边缘态难度天花板 + 经验档层(t ≥ 5 需本局该档
 killed=True 正证据)+ 奖励档序 tiebreak + 刷新阀。窗口 = 最近 2 个
 普通战斗行;刷新闸内嵌读 ``gs.encounter_refresh_left``(None = 未观察
-→ 不可刷,fail-closed)。输出 = 纯值 dataclass,动作包装留 flow。
+→ 不可刷,fail-closed)∧ 本节点未建议过(节点键集 =
+StrategyState.encounter_refreshed_nodes,机制同 chimera_refreshed_nodes)。
+输出 = 纯值 dataclass,动作包装留 flow。
 """
 from __future__ import annotations
 
@@ -18,6 +20,9 @@ if TYPE_CHECKING:
     )
     from sr_od.application.currency_war.kernel.cw_game_state import (
         GameState,
+    )
+    from sr_od.application.currency_war.strategies.impl.mandate_v1.mandate_state import (
+        StrategyState,
     )
 
 _CW = CurrencyWarService()
@@ -148,8 +153,9 @@ class EncounterPickDecision:
 
 @dataclass(frozen=True)
 class EncounterRefreshSuggestion:
-    """分支刷新建议(每局 ≤1 次;动作包装 CwActionRefreshNodeOptionsParam
-    留 flow,次数闸已内嵌 :func:`decide`)。"""
+    """分支刷新建议(每个遭遇节点 ≤1 次,发建议帧加节点键,键集 =
+    ``StrategyState.encounter_refreshed_nodes``;动作包装
+    CwActionRefreshNodeOptionsParam 留 flow,次数闸已内嵌 :func:`decide`)。"""
     reason: str
 
 
@@ -163,12 +169,17 @@ def _lowest_slot(options: list[EncounterOption]) -> int:
 
 
 def _empty_reachable_frame(options: list[EncounterOption], gs: GameState,
-                           why: str
+                           state: StrategyState, why: str,
                            ) -> EncounterPickDecision | EncounterRefreshSuggestion:
-    """可及集空帧的刷新阀(fail-closed):剩余 ≥1 → 建议刷;
-    None(未观察)/0(刷尽)→ 落最低档。读 ``gs.encounter_refresh_left``。"""
+    """可及集空帧的刷新阀(fail-closed):剩余 ≥1 ∧ 本节点未建议过 → 建议刷
+    (发建议帧加节点键);None(未观察)/0(本节点刷尽)/键已在 → 落最低档。
+    读 ``gs.encounter_refresh_left``。"""
     left = gs.encounter_refresh_left.value
-    if left is not None and left >= 1:
+    node = getattr(gs.node_pos, 'value', None)
+    key = (node[0], node[1]) if node is not None else (None, None)
+    if (left is not None and left >= 1
+            and key not in state.encounter_refreshed_nodes):
+        state.encounter_refreshed_nodes.add(key)
         return EncounterRefreshSuggestion(
             reason=f'e3-simple|refresh-valve:{why}')
     return EncounterPickDecision(
@@ -177,6 +188,7 @@ def _empty_reachable_frame(options: list[EncounterOption], gs: GameState,
 
 
 def decide(options: list[EncounterOption], gs: GameState,
+           state: StrategyState,
            ) -> EncounterPickDecision | EncounterRefreshSuggestion:
     """遭遇选档决策(能力态直通形;纯值出口,flow 包装动作词表)。
     决策序:立场过目门 → 窗口提取(最近 2 普战行,<2 = 窗口不足独立态)
@@ -184,8 +196,10 @@ def decide(options: list[EncounterOption], gs: GameState,
     t ≥ 5 经验档层交集)→ 空集 → 阀 → 选档(difficulty 最高主序,
     同档 tiebreak 档序小 = 优,仍并列输入序先)。
     - options = 屏上候选(左→右 = 画面卡列序);
+    - state = 策略器一局状态,刷新阀经 ``encounter_refreshed_nodes`` 键集
+      保证每个遭遇节点至多建议一次(节点推进落账后节点键换新,可再建议);
     - 空候选帧 → slot=1 no-options(现役观察层守卫下不可达);
-    - 签名最小:无阵容意向参;无 refresh_used 参(刷新次数闸内嵌读剩余语义)。
+    - 刷新次数闸内嵌:读剩余语义 + 节点键集(机制同 chimera_pick)。
     """
     if not options:
         return EncounterPickDecision(slot=1, reason='no-options')
@@ -199,12 +213,12 @@ def decide(options: list[EncounterOption], gs: GameState,
     window = ring.last_normal_battles(2)
     if len(window) < 2:
         # 窗口不足独立态(数据不足 ≠ 能力不足,与 κ_S「不足」分因可判读)
-        return _empty_reachable_frame(options, gs, 'window-insufficient')
+        return _empty_reachable_frame(options, gs, state, 'window-insufficient')
     w_new, w_old = window[1], window[0]
     kappa = _kappa_state(w_old.killed, w_new.killed,
                          w_old.progress_fill_ratio, w_new.progress_fill_ratio)
     if kappa == '不足':
-        return _empty_reachable_frame(options, gs, 'kappa-不足')
+        return _empty_reachable_frame(options, gs, state, 'kappa-不足')
     # 可及集:cap 过滤在前——边缘态 t ≥ 3 全排除;足量态 cap = 6(档位值域上界)。
     cap = EDGE_CAP if kappa == '边缘' else 6
     reachable: list[EncounterOption] = []
@@ -220,7 +234,7 @@ def decide(options: list[EncounterOption], gs: GameState,
             # 遭遇行——遭遇奖励按伤害进度达标制,killed=True 蕴含达标。
             reachable.append(opt)
     if not reachable:
-        return _empty_reachable_frame(options, gs, 'empty-reachable')
+        return _empty_reachable_frame(options, gs, state, 'empty-reachable')
     # 选档主序:difficulty 最高;同档并列 → tiebreak 档序(小 = 优);
     # 仍并列 → 输入序先(EncounterOption.slot = 画面卡列序 1 基)
     best_t = max(o.difficulty for o in reachable)
