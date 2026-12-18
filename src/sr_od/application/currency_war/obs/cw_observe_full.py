@@ -1101,25 +1101,11 @@ _SHOP_OPEN_OMIT_KEYS: frozenset[str] = frozenset({
 })
 
 
-#: 道具注册表的「名字/别名 → 分类」查表,第一次用时从 ``_CW.items`` 算(注册表运行中不变)。
-_ITEM_CATEGORY_BY_NAME: dict[str, str] | None = None
-
-
 def _owned_category(name: str) -> str:
-    """owned 一格的类别:装备注册表有 → 装备类别;没有、但道具注册表登记了(按名字和别名查,
-    材料带上的工具)→ 道具类别(「消耗品」);两个注册表都没有 → 空字符串。"""
-    global _ITEM_CATEGORY_BY_NAME
-    eq = _CW.get_equip(name)
-    if eq is not None:
-        return eq.category
-    if _ITEM_CATEGORY_BY_NAME is None:
-        by_name: dict[str, str] = {}
-        for item in _CW.items:
-            by_name.setdefault(item.name, item.category)
-            for alias in item.aliases:
-                by_name.setdefault(alias, item.category)
-        _ITEM_CATEGORY_BY_NAME = by_name
-    return _ITEM_CATEGORY_BY_NAME.get(name, '')
+    """owned 一格的类别:统一口查到的条目(装备注册表或道具注册表,名字和别名都认,
+    材料带上的消耗品)类别;两个注册表都没有 → 空字符串。"""
+    entry = _CW.get_equip_or_item(name)
+    return entry.category if entry is not None else ''
 
 
 def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:

@@ -656,7 +656,7 @@ def run_mandate(frame: MandateFrame,
                 _emit_open_shop('m6_stock')
 
     # M7 装备转移:关键装备穿上场单位;计划本体 = kernel/cw_equip_wear_plan,动作 = CwActionWearEquipParam 原子逐件发。
-    # 放行判定①可穿存在性(m7_wearable_exists):owned 快照里有注册表已登记且非工具类的件,快照源 = 决策帧 owned_equips。
+    # 放行判定①可穿存在性(m7_wearable_exists):owned 快照里有装备注册表已登记的件(消耗品不在装备注册表,不算),快照源 = 决策帧 owned_equips。
     if frame.owned_equips \
             and m7_wearable_exists(frame.owned_equips):
         from sr_od.application.currency_war.kernel.cw_equip_wear_plan import (
@@ -866,14 +866,10 @@ def simulate_acquired_units(bench: list[BenchSlot],
 
 
 def m7_wearable_exists(owned: list[str]) -> bool:
-    """M7 装备穿戴放行判定①:owned 存在穿戴类件(注册表已登记 ∧ 非工具类);持有面含工具件,「owned 非空」≠ 存在可穿件。
-    未登记名按不可穿保守侧处理(与执行侧 wearable 过滤同口径);工具类名单一源 = currency_war_def.EQUIP_TOOL_CATEGORY。
+    """M7 装备穿戴放行判定①:owned 存在装备注册表登记的件;持有面含消耗品(道具注册表),「owned 非空」≠ 存在可穿件。
+    未登记名按不可穿保守侧处理(与执行侧 wearable 过滤同口径);按名字问是不是装备走统一口。
     """
-    from sr_od.services.currency_war.currency_war_def import EQUIP_TOOL_CATEGORY
-    return any(
-        (eq := _CW.equipments.get(n)) is not None
-        and eq.category != EQUIP_TOOL_CATEGORY
-        for n in owned)
+    return any(_CW.get_equip(n) is not None for n in owned)
 
 
 def _cap_of(session: StrategySession) -> int:

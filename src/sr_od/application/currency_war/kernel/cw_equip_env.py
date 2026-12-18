@@ -142,14 +142,13 @@ def is_unique_equipment(name: str) -> bool:
 
 
 def is_free_item(name: str, comp) -> bool:
-    """自由件 = 非 key_equips 候选 ∧ 非 RESERVED_COMPONENT ∧ category≠工具 ∧ 非唯一件。
+    """自由件 = 非 key_equips 候选 ∧ 非 RESERVED_COMPONENT ∧ 装备注册表登记 ∧ 非唯一件。
     ``comp`` 为 None 时 key 集为空,其余三条件照判。
     """
     from sr_od.application.currency_war.data.cw_synthesis import (
         RESERVED_COMPONENTS,
     )
-    e = _CW.equipments.get(name)
-    if e is None or e.category == EQUIP_TOOL_CATEGORY:
+    if _CW.get_equip(name) is None:
         return False
     keys = set(getattr(comp, 'key_equips', None) or []) if comp is not None \
         else set()
@@ -164,13 +163,12 @@ def classify_item_hold(decision: WearReleaseDecision, item_name: str,
                        comp, free_slot_available: bool) -> bool:
     """逐件扣留判定,True = 扣留,消费位唯一判据。求值序:生锈豁免(压倒保留域全体)
     → O1/O2 释放门(唯一件不适用)→ 保留域(RESERVED_COMPONENT/唯一件/非 key 已定型)
-    → 清单外一律释放;row2 域 key 命中随时穿、其余扣;工具件防御性返回 True。
+    → 清单外一律释放;row2 域 key 命中随时穿、其余扣;装备注册表未登记名(含消耗品)防御性返回 True。
     """
     from sr_od.application.currency_war.data.cw_synthesis import (
         RESERVED_COMPONENTS,
     )
-    e = _CW.equipments.get(item_name)
-    if e is None or e.category == EQUIP_TOOL_CATEGORY:
+    if _CW.get_equip(item_name) is None:
         return True
     if decision.rust_release:   # 求值序第 1 级:O3 压倒一切
         return False
