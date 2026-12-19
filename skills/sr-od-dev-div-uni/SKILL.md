@@ -138,7 +138,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 - 识别祝福页、奇物页会返回识别到的选项，对不上数据表时是 None。
 - 事件表由生成脚本从 BWIKI 生成，生成时读一份手维护的实机覆盖表 `scripts/div_uni_event_overrides.yml`；实机核对出的差异写在覆盖表里，重跑不会冲掉。
 - 事件表是手维护和脚本生成混出来的，和四个纯生成的表不一样：改实机口径改覆盖表，不改 `event.json`。
-- 选祝福、选奇物、选方程的 op（`DivUniChooseBless` / `DivUniChooseCurio` / `DivUniChooseEquation`）用和画面识别器同一套读卡函数读本页的卡，按当前策略配置的优先级名单挑——名单里的按名单先后排前面，名单外照原规则（祝福比星级；奇物先避开负面再比星级，黑名单里的排最后；方程取左起第一张，不比星级）；挑卡规则和事件选项的策略纯函数都在 `src/sr_od/application/div_uni/operations/run/div_uni_strategy.py`：挑祝福 `pick_bless`、挑奇物 `pick_curio`、挑方程 `pick_equation`，事件选项认清单 `match_option`、排序 `plan_event_options`。
+- 选祝福、选奇物、选方程的 op（`DivUniChooseBless` / `DivUniChooseCurio` / `DivUniChooseEquation`）用和画面识别器同一套读卡函数读本页的卡，按当前策略配置的优先级名单挑。名单里的按名单先后排前面；名单里没有的排后面，祝福和奇物在名单外比星级（同星级取左起第一张），方程取左起第一张、不比星级。奇物另有两个条件比名单更优先：黑名单里的奇物排所有卡的最后；负面奇物排在非负面的后面（各自那一档里再按名单、星级排）。名单是空的、或拿不到配置，等于原来的规则。挑卡规则和事件选项的策略纯函数都在 `src/sr_od/application/div_uni/operations/run/div_uni_strategy.py`：挑祝福 `pick_bless`、挑奇物 `pick_curio`、挑方程 `pick_equation`，事件选项认清单 `match_option`、排序 `plan_event_options`。
 
 重新生成（版本更新后数据变了才跑，要外网）：
 
@@ -149,7 +149,7 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 
 ### 3.1 策略配置
 
-差分宇宙自动化按用户定的取舍选东西（事件选项、祝福、奇物、方程的优先顺序，进什么商店、买不买名单外的），放在 `config/div_uni/strategy/`：一份配置一个文件、文件名就是配置名（可用中文）。出厂自带四份默认配置（`默认-通用.sample.yml`、`默认-耀变流.sample.yml`、`默认-逆会心流.sample.yml`、`默认-基础伤害流.sample.yml`）：`.sample.yml` 是框架认的样本名，只读、随软件更新；用户复制一份出来（去掉 `.sample`）改自己的，升级互不冲掉。配置类 `DivUniStrategyConfig`（`src/sr_od/application/div_uni/div_uni_strategy_config.py`），加载即校验（事件清单结构、商店种类、开关、黑名单和优先级不重叠），不对抛 `ValueError`；名字在游戏数据表里对不上的条目不报错、只是不生效。配置由人维护，不用脚本重新生成。
+差分宇宙自动化按用户定的取舍选东西（事件选项、祝福、奇物、方程的优先顺序，进什么商店、买不买名单外的），放在 `config/div_uni/strategy/`：一份配置一个文件、文件名就是配置名（可用中文）。出厂自带四份默认配置（`默认-通用.sample.yml`、`默认-耀变流.sample.yml`、`默认-逆会心流.sample.yml`、`默认-基础伤害流.sample.yml`）：`.sample.yml` 是框架认的样本名，只读、随软件更新；用户复制一份出来（去掉 `.sample`）改自己的，升级互不冲掉。配置类 `DivUniStrategyConfig`（`src/sr_od/application/div_uni/div_uni_strategy_config.py`），加载即校验（事件清单结构、商店种类、开关、三份优先级名单（每条是文字、不重复）、黑名单和优先级不重叠），不对抛 `ValueError`；名字在游戏数据表里对不上的条目不报错、只是不生效。配置由人维护，不用脚本重新生成。
 
 十个字段：
 
@@ -166,7 +166,7 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 | `curio_buy_priority_only` | 开关 | `true` |
 | `equation_buy_priority_only` | 开关 | `true` |
 
-「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
+「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）；选奇物页一页全是黑名单里的奇物时，照原来的规则挑一张，并记一条警告。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
 
 名单接到操作单元的情况（没接的字段先存着，配置照常校验）：已接的是 `level_type_priority`（选下一站挑站点卡）和 `bless_priority`、`curio_priority`、`curio_blacklist`、`equation_priority`（选祝福、选奇物、选方程三个操作单元按名单挑卡）；还没接的是 `event_option_priority` 两份名单（做事件页的操作单元下一批接）和 `shop_type_priority`、三个「只购买优先级」开关（商店购买还没做）。
 
