@@ -99,7 +99,7 @@ class TrailblazePowerApp(SrApplication):
             self.run_record.get_current_dt())
         if was_reset and not self.ctx.power_config.loop:
             # 循环关着时清零只会发生在一轮跑满回到循环开头:本轮已完整,就此完成本次运行
-            return self.round_success(TrailblazePowerApp.STATUS_PLAN_FINISHED)
+            return self.round_success(TrailblazePowerApp.STATUS_PLAN_FINISHED, wait=0)
         plan: TrailblazePowerPlanItem | None = self.ctx.power_config.get_next_plan()
         for _ in range(100):
             if plan is None:
