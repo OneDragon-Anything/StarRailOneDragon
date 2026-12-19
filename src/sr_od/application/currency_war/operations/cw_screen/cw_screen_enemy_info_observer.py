@@ -41,7 +41,7 @@ _COMMON_EXTRAS_DOC: dict[str, str] = {
     'selected_enemy': '右侧当前选中敌人名 str(已去掉「/ 等级 N」后缀);读不到是 null。',
 }
 
-#: 遭遇敌人信息画面的字段说明(键集 = ``encounter_enemy_info_extras_of`` 返回的键集;部分键条件性不出现,见条文例外③)。
+#: 遭遇敌人信息画面的字段说明(键集 = ``encounter_enemy_info_extras_of`` 返回的键集;五键恒在,没读到给 null,没有键条件性不出现的键)。
 ENCOUNTER_ENEMY_INFO_EXTRAS_DOC: dict[str, str] = {
     'tabs': '顶部遭遇页签 list(画面从左到右),每项 {slot 从 1 数, label 页签文字如「遭遇其二」, '
             'active 当前是否高亮选中, cx, cy 页签中心(点击可切换)};'

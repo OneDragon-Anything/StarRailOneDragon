@@ -56,6 +56,7 @@ BOOKCARD_EXTRAS_DOC: dict[str, str] = {
                '(认不出的格号看回执 unknown_slots.options;整格没读到字的格 text 是 null);'
                'cx/cy 是这一张卡的点击坐标(1080p 像素);'
                '名单里有认不出的格的那一帧整份不给坐标(认不出的格点击点待实机验证)。'
+               '「星徽卡-N」区没建档(配置问题)时 options 是空表,不是四项都在。'
                '对应羁绊效果用 MCP cw_trait_lookup 查。',
 }
 

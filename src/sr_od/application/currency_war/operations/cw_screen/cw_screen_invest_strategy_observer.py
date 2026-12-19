@@ -56,6 +56,7 @@ INVEST_STRATEGY_EXTRAS_DOC: dict[str, str] = {
                   '整格没读到字的格 name 是 null、坐标取卡区中心);'
                   'refresh_count 为该卡剩余刷新次数(读不到是 null;分组形态下一次刷新刷整组,同组各卡是同一个数);'
                   'cx, cy 是这一张卡的点击坐标(点卡名才选中)。'
+                  '画面档缺卡名带或卡区(配置问题)时 strategies 和 strategy_groups 都是空表,不是三项都在。'
                   '名字对应的效果用 MCP cw_invest_lookup 查。',
     'strategy_groups': '分组形态的分组 list(左组「选择一个」一张卡、右组「两个都带走」两张卡),按画面从左到右,'
                        '每项 {slot, title, card_slots}:slot 是组的序号(从 1 数);title 是组标题;'

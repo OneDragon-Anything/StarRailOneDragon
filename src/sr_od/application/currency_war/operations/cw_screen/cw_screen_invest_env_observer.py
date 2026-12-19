@@ -49,6 +49,7 @@ INVEST_ENV_EXTRAS_DOC: dict[str, str] = {
     'envs': '候选环境卡 list(恒三项),按画面从左到右,每项 {slot, name, cx, cy}:slot 从 1 数,'
             'name 为画面上的原样名(对不对得上名单看回执 unknown_slots.options,认不出的格在里面);'
             '整格没读到字的卡不列(一张都没读到时三项都在、name 是 null、没有坐标);'
+            '画面档「读区-环境名横带」没建档(配置问题)时和一张都没读到分不开,一样列三项、name 是 null、没有坐标;'
             'cx, cy 是这一张卡的点击坐标(点卡名正下方的描述行才选中)。'
             '名字对应的效果用 MCP cw_invest_lookup 查。',
     'refresh_left': '整组刷新剩余次数 int(画面下方「剩余次数:N」,三张卡共用一个);0 = 用完了;'
