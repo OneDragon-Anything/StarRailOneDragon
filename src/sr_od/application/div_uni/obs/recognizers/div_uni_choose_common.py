@@ -3,7 +3,7 @@
 按「区域-卡名条」竖向条 + 每张卡的横向范围裁片 OCR 读卡名,与
 ``assets/game_data/div_uni/`` 数据表比对(先精确、再相似兜底)。
 错字修正只收有证据的:间隔号「•」会被 OCR 认成「·」或「*」
-(样本《甘草披萨•薄荷刨冰》实读「·」,2026-12-18 核对)。
+(样本《甘草披萨•薄荷刨冰》实读「·」)。
 """
 import difflib
 from collections.abc import Callable
