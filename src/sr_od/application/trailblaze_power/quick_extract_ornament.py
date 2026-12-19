@@ -117,12 +117,13 @@ class QuickExtractOrnament(SrOperation):
     起点：任意可控画面（已经停在指南里时直接接着走）；终点：指南「生存索引 → 饰品提取」分类页，窗口已关。
     副作用：真实消耗深度沉浸器，一次提取花 1 个，不可退；不花开拓力和沉浸器，不需要存档。
     一轮只提一次，不碰次数滑条。世界不在窗口里（窗口里只有戏剧中人、虫虫来袭、鎏金追忆、西风丛中、月下朱殷）时一次都不提。
-    成功时状态三种：「提取完成」提满了 max_times 次，或者深度沉浸器用到了不够再一次；
+    成功时状态三种：「提取完成」提满了 max_times 次、深度沉浸器用到了不够再一次，
+    或者数量读不出但已提过至少一次；
     「深度沉浸器不够」一次都没提，窗口里的数不到 1；「窗口里没有这个世界」一次都没提。
     返回数据是字典：times 提了几次；deep_left 最后一次读到的剩余数（没读到是 None）。
     失败的状态：「快速提取弹窗没打开：…」「世界列表读不出」「深度沉浸器数量读不出」「确认弹窗没打开」「确认弹窗读不出」
     「提取次数不是 1：N」「确认弹窗的世界不对：…」「确认三次都没生效」「等不到结果」「结果不明」「结果画面关不掉」
-    「结算遗器设置弹窗开着」；节点抛异常或超时以后由收尾带出「某节点执行出错」；另有框架自己给的「异常」「执行超时」。
+    「结算遗器设置弹窗开着」；节点抛异常或超时以后由收尾带出「某个节点执行出错」；另有框架自己给的「异常」「执行超时」。
     失败以前会先把开着的画面关掉（结算遗器设置弹窗除外，它开着时什么都不点）；关不掉时状态带着「关不掉」。
     非 MCP 传参单元，仅限代码内调用（on_extract_success 是运行时回调，不经 MCP 传）。
 
@@ -422,7 +423,7 @@ class QuickExtractOrnament(SrOperation):
     def _read_confirm_popup(self, screen: MatLike) -> tuple[int | None, str | None]:
         """读确认弹窗:(提取次数, 弹窗问的世界名)。读不出的项是 None。
 
-        次数取「提取次数」后面跟的整数;世界名取「是否快速提取」之后、
+        次数取「提取次数」后面跟着的纯数字,带杂字按读不出;世界名取「是否快速提取」之后、
         「难度」之前的文字,要和要提取的世界一字不差才算对上。
         """
         times: int | None = None
@@ -431,11 +432,12 @@ class QuickExtractOrnament(SrOperation):
             items = self.ctx.ocr_service.get_ocr_result_list(screen, rect=times_area.rect, crop_first=True)
             for item in items:
                 text = _clean_text(item)
-                if text.startswith(EXTRACT_TIMES_PREFIX):
-                    value = str_utils.get_positive_digits(text[len(EXTRACT_TIMES_PREFIX):], err=None)
-                    if value is not None:
-                        times = value
-                        break
+                if not text.startswith(EXTRACT_TIMES_PREFIX):
+                    continue
+                tail = text[len(EXTRACT_TIMES_PREFIX):]
+                if tail.isdigit():
+                    times = int(tail)
+                    break
         world_asked: str | None = None
         ask_area = self.ctx.screen_loader.get_area(SCREEN_CONFIRM, '文本-是否快速提取')
         if ask_area is not None:

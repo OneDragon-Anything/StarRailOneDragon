@@ -128,7 +128,7 @@ def parse_deep_immersifier_count(ocr_items: list[OcrMatchResult]) -> int | None:
     """从「持有深度沉浸器 N」这一行的识别结果里取 N。
 
     先找文字和「持有深度沉浸器」最像的那一条（相似度 0.5），再取它右边、和它在同一行的
-    第一个纯数字。找不到那行字、或者右边没有纯数字，返回 None。
+    第一个纯数字的条目（带杂字的不取）。找不到那行字、或者右边没有纯数字，返回 None。
     """
     label_item: OcrMatchResult | None = None
     for item in ocr_items:
@@ -139,12 +139,14 @@ def parse_deep_immersifier_count(ocr_items: list[OcrMatchResult]) -> int | None:
     if label_item is None:
         return None
     for item in sorted(ocr_items, key=lambda i: int(i.x)):
-        value = str_utils.get_positive_digits((item.data or '').strip(), err=None)
-        if value is None or int(item.x) <= int(label_item.x):
+        text = (item.data or '').strip()
+        if not text.isdigit():
+            continue
+        if int(item.x) <= int(label_item.x):
             continue
         if abs(item.y + item.h / 2 - (label_item.y + label_item.h / 2)) > SAME_ROW_MAX_OFFSET_Y:
             continue
-        return value
+        return int(text)
     return None
 
 

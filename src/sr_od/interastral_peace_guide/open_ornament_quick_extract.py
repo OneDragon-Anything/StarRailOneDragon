@@ -57,7 +57,8 @@ class OpenOrnamentQuickExtract(SrOperation):
         op = GuideChooseCategory(self.ctx, category)
         op_result = op.execute()
         if op_result.success:
-            found = self.round_by_find_area(self.last_screenshot, '指南-生存索引',
+            # 子单元执行完画面已切到饰品提取页,last_screenshot 还是选分类前的旧图,先刷新再找横幅
+            found = self.round_by_find_area(self.screenshot(), '指南-生存索引',
                                             '文本-持有深度沉浸器', retry_wait=0)
             if found.is_success:
                 return self.round_success()
@@ -66,7 +67,7 @@ class OpenOrnamentQuickExtract(SrOperation):
         return self.round_retry('生存索引没有停到饰品提取分类', wait=1)
 
     @node_from(from_name='选择饰品提取分类')
-    @operation_node(name='打开快速提取弹窗', timeout_seconds=30, node_max_retry_times=POPUP_WAIT_ROUNDS)
+    @operation_node(name='打开快速提取弹窗', timeout_seconds=30)
     def open_popup(self) -> OperationRoundResult:
         screen = self.last_screenshot
         found = find_area(ctx=self.ctx, screen=screen,
@@ -78,6 +79,7 @@ class OpenOrnamentQuickExtract(SrOperation):
             self.round_by_click_area('指南-生存索引', '按钮-前往提取',
                                      pre_delay=0.3, success_wait=1, retry_wait=1)
             self._goto_clicked = True
+        # 等待轮数由 _wait_rounds 自控:round_wait 不进重试计数,轮数到上限直接按失败收场
         self._wait_rounds += 1
         if self._wait_rounds >= POPUP_WAIT_ROUNDS:
             self.save_screenshot(prefix='打开快速提取弹窗')
