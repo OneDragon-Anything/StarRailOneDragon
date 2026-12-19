@@ -25,6 +25,22 @@ from sr_od.application.div_uni.operations.run.div_uni_strategy import (
 #: 商店种类优先级里允许出现的取值
 ALLOWED_SHOP_TYPES: list[str] = ['祝福商店', '奇物商店', '方程商店']
 
+#: 配置名里不能出现的字符:Windows 文件名非法字符加路径分隔符
+_FORBIDDEN_NAME_CHARS: str = '\\/:*?"<>|'
+
+
+def _check_module_name(name: str) -> None:
+    """配置名(= 文件名)的三种校验,不对抛 ValueError:去首尾空白后不能是空的、
+    不能含文件名非法字符、不能以 .sample 结尾(会被框架当成出厂预设)。"""
+    if not name.strip():
+        raise ValueError('名字不能是空的')
+    for char in _FORBIDDEN_NAME_CHARS:
+        if char in name:
+            raise ValueError(
+                f'名字里不能有 {_FORBIDDEN_NAME_CHARS} 这些字符（它是文件名）')
+    if name.endswith('.sample'):
+        raise ValueError('名字不能以 .sample 结尾')
+
 
 def validate_div_uni_strategy_data(data: dict) -> None:
     """校验策略配置的九个字段(键缺省按默认值口径),不对抛 ValueError。
@@ -155,11 +171,26 @@ class DivUniStrategyConfig(YamlConfig):
         validate_div_uni_strategy_data(self.data)
 
     def copy_new(self) -> None:
-        """复制变成一个新的(改名加 _copy,不再是预设)。"""
-        self.module_name = self.module_name + '_copy'
+        """复制成一份新配置:取目录里没用过的名字(原名-副本、原名-副本2……),
+        立刻存盘,文件落在本盘上;复制出来的不再是出厂预设。"""
+        self.module_name = self._next_copy_name(self.module_name)
         self.old_module_name = self.module_name
         self.remove_sample()
         self.old_file_path = self.file_path
+        self.save()
+
+    @staticmethod
+    def _next_copy_name(source_name: str) -> str:
+        """取一个目录里没被占用的复制名:原名-副本、原名-副本2、原名-副本3……"""
+        dir_path = Path(os_utils.get_path_under_work_dir('config', 'div_uni', 'strategy'))
+        base = f'{source_name}-副本'
+        candidate = base
+        idx = 2
+        while ((dir_path / f'{candidate}.yml').exists()
+                or (dir_path / f'{candidate}.sample.yml').exists()):
+            candidate = f'{base}{idx}'
+            idx += 1
+        return candidate
 
     def remove_sample(self) -> None:
         """设置为不是 sample。"""
@@ -173,8 +204,10 @@ class DivUniStrategyConfig(YamlConfig):
         YamlOperator.delete(self)
 
     def update_module_name(self, value: str) -> None:
-        """更新配置名称(= 改文件名:删旧文件、写新文件);目标名字已有配置时
-        报 ValueError,名字保持原样。"""
+        """更新配置名称(= 改文件名:删旧文件、写新文件);名字为空、含文件名
+        非法字符、以 .sample 结尾或目标名字已有配置时,报 ValueError,名字
+        保持原样。"""
+        _check_module_name(value)
         old_module_name = self.module_name
         self.module_name = value
         self._sample = False

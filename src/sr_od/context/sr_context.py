@@ -416,13 +416,7 @@ class SrContext(OneDragonContext):
         self.sim_uni_record: SimUniRunRecord = SimUniRunRecord(self.sim_uni_config, self.current_instance_idx, game_refresh_hour_offset)
 
         from sr_od.application.div_uni.div_uni_config import DivUniConfig
-        from sr_od.application.div_uni.div_uni_strategy_config import (
-            DivUniStrategyConfig,
-            get_all_div_uni_strategy_configs,
-        )
         self.div_uni_config: DivUniConfig = DivUniConfig(self.current_instance_idx)
-        self.div_uni_strategy_config: DivUniStrategyConfig | None = self._load_div_uni_strategy_config(
-            get_all_div_uni_strategy_configs())
 
         self.assignments_run_record: AssignmentsRunRecord = AssignmentsRunRecord(self.current_instance_idx, game_refresh_hour_offset)
         self.nameless_honor_run_record: NamelessHonorRunRecord = NamelessHonorRunRecord(self.current_instance_idx, game_refresh_hour_offset)
@@ -462,6 +456,15 @@ class SrContext(OneDragonContext):
             '改用 %s', self.div_uni_config.strategy,
             fallback.module_name if fallback is not None else '(目录里没有任何配置)')
         return fallback
+
+    @property
+    def div_uni_strategy_config(self) -> 'DivUniStrategyConfig | None':
+        """当前生效的差分宇宙策略配置,用时现取:界面改了策略内容或
+        「当前用哪一份」后,下一次读取就是新那份,不用重启软件。"""
+        from sr_od.application.div_uni.div_uni_strategy_config import (
+            get_all_div_uni_strategy_configs,
+        )
+        return self._load_div_uni_strategy_config(get_all_div_uni_strategy_configs())
 
     @property
     def sim_uni_challenge_config(self) -> SimUniChallengeConfig | None:
