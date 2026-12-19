@@ -14,7 +14,7 @@
 
 - 要认的类：`OneDragon-YOLO/labels/sr/full.yaml`，写的是 `groups: all`。登记表加了新类，这里不用改。
 - 训练参数：`OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/specs.py` 里 `full` 那一条。
-- 训练用的子集：`OneDragon-YOLO/ultralytics/datasets/full-2208/`。
+- 训练用的子集：`OneDragon-YOLO/ultralytics/datasets/full-2208/`。模型定了就删，要再训先重切，见 `training.md` 第 1 节。
 - 训练好的权重：`OneDragon-YOLO/ultralytics/runs/full-2208/<训练名>/weights/best.pt`。导出的模型：`OneDragon-YOLO/models/full-2208/<训练名>/`。
 
 ## 3. 什么时候重训
