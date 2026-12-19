@@ -276,23 +276,25 @@ def read_cultivation_target_page(ctx: SrContext, screen: MatLike) -> Cultivation
     )
 
 
-def _row_is_affordable(row: CultivationTargetRow, max_power: int, ornament_qty: int) -> bool:
+def _row_is_affordable(row: CultivationTargetRow, max_power: int, ornament_qty: int,
+                       deep_qty: int = 0) -> bool:
     """这一行刷得起吗。max_power 不大于 0 表示不筛开拓力"""
     power_ok: bool = row.unit_power is None or max_power <= 0 or max_power >= row.unit_power
     if row.band == CultivationTargetBand.MATERIAL:
         return power_ok and row.gap is not None and row.gap > 0
     if row.band == CultivationTargetBand.CAVERN:
         return power_ok
-    return power_ok or ornament_qty >= 1
+    return power_ok or ornament_qty >= 1 or deep_qty >= 1
 
 
 def select_cultivation_target_row(rows: list[CultivationTargetRow], mission: GuideMission,
                                   max_power: int = 0, ornament_qty: int = 0,
-                                  after_y: int = -1) -> tuple[CultivationTargetRow | None, str]:
+                                  deep_qty: int = 0, after_y: int = -1) -> tuple[CultivationTargetRow | None, str]:
     """选行规则:只在 mission 要看的段里、找会进到本类型副本的行,从上往下选第一个刷得起的。
 
     rows 是当前屏上读到的行(按画面自上而下排);mission 是轮到的入口型条目;
     max_power 是这次最多花多少开拓力,0 表示不筛;ornament_qty 是现在的沉浸器数量;
+    deep_qty 是现在的深度沉浸器数量,位面饰品推荐段有一个也算刷得起;
     after_y 是从哪一行往下接着看(「进入」的纵坐标),纵坐标不大于它的行不算,-1 表示从头看。
     返回 (选中的行, 原因句);选中时原因为空串。
     """
@@ -305,7 +307,7 @@ def select_cultivation_target_row(rows: list[CultivationTargetRow], mission: Gui
     candidates.sort(key=lambda row: row.enter_point.y)
 
     for row in candidates:
-        if _row_is_affordable(row, max_power, ornament_qty):
+        if _row_is_affordable(row, max_power, ornament_qty, deep_qty):
             return row, ''
 
     for band in mission.target_bands:

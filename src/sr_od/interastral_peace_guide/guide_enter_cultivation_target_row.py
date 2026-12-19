@@ -53,6 +53,7 @@ class GuideEnterCultivationTargetRow(SrOperation):
     :param mission: 轮到的入口型条目;看哪几段、找哪个类型从它的入口字段读
     :param max_power: 这次最多花多少开拓力,用来筛掉开拓力不够刷一次的行;0 表示不筛
     :param ornament_qty: 现在的沉浸器数量,位面饰品推荐段够一个就刷得起
+    :param deep_qty: 现在的深度沉浸器数量,位面饰品推荐段有一个也算刷得起
     :param after_y: 从哪一行往下接着看(「进入」的纵坐标,1920×1080 画面坐标);-1 表示从头看、从页面顶部读起
     :param band_above: 当前这一屏上面那一截是哪个段;页面在顶部时是材料
     """
@@ -61,7 +62,8 @@ class GuideEnterCultivationTargetRow(SrOperation):
     STATUS_IDLE: ClassVar[str] = '培养目标页无可刷内容'
 
     def __init__(self, ctx: SrContext, mission: GuideMission,
-                 max_power: int = 0, ornament_qty: int = 0, after_y: int = -1,
+                 max_power: int = 0, ornament_qty: int = 0, deep_qty: int = 0,
+                 after_y: int = -1,
                  band_above: CultivationTargetBand = CultivationTargetBand.MATERIAL):
         if not mission.target_entry:
             raise ValueError(f'mission 必须是入口型条目(target_entry 为真),实际 {mission.unique_id}')
@@ -73,6 +75,7 @@ class GuideEnterCultivationTargetRow(SrOperation):
         self.mission: GuideMission = mission
         self.max_power: int = max_power
         self.ornament_qty: int = ornament_qty
+        self.deep_qty: int = deep_qty
         self.after_y: int = after_y
         # 传给读取函数的「上面那一截是哪个段」;往下拖一屏以后更新成上一屏的 band_at_bottom
         self.band_above: CultivationTargetBand = band_above
@@ -159,7 +162,8 @@ class GuideEnterCultivationTargetRow(SrOperation):
             self.candidate_rows.extend([row for row in read.rows if row.band in target_bands])
 
         row, reason = select_cultivation_target_row(
-            read.rows, self.mission, self.max_power, self.ornament_qty, self.after_y)
+            read.rows, self.mission, self.max_power, self.ornament_qty, self.deep_qty,
+            self.after_y)
         if row is not None:
             self.selected_row = row
             band_rows: list[CultivationTargetRow] = [r for r in read.rows if r.band == row.band]

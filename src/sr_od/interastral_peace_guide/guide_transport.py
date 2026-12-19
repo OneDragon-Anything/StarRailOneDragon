@@ -24,19 +24,21 @@ from sr_od.operations.sr_operation import SrOperation
 class GuideTransport(SrOperation):
 
     def __init__(self, ctx: SrContext, mission: GuideMission,
-                 max_power: int = 0, ornament_qty: int = 0):
+                 max_power: int = 0, ornament_qty: int = 0, deep_qty: int = 0):
         """
         使用指南进行传送。遇到提前解锁的提示框会点「确认」关闭(不点「取消」,不勾「不再弹出」)。
         :param max_power: 入口型条目专用:这次最多花多少开拓力,原样转给 GuideEnterCultivationTargetRow 筛行;其余条目不传
         :param ornament_qty: 入口型条目专用:现在的沉浸器数量,原样转给 GuideEnterCultivationTargetRow;其余条目不传
+        :param deep_qty: 入口型条目专用:现在的深度沉浸器数量,原样转给 GuideEnterCultivationTargetRow;其余条目不传
         """
-        SrOperation.__init__(self, ctx, op_name='%s %s' % (gt('指南传送'), gt(mission.display_name, 'game')))
+        SrOperation.__init__(self, ctx, op_name=f'{gt("指南传送")} {gt(mission.display_name, "game")}')
 
         self.mission: GuideMission = mission
         self.early_unlock_prompt_confirmed: bool = False
 
         self.max_power: int = max_power
         self.ornament_qty: int = ornament_qty
+        self.deep_qty: int = deep_qty
 
         self.target_row: CultivationTargetRow | None = None  # 入口型条目选中的行;其余条目恒为 None
         # 选中那一行时最底下处在哪个段;给刷本操作单元换行再进时传回
@@ -68,7 +70,8 @@ class GuideTransport(SrOperation):
     def choose_mission(self) -> OperationRoundResult:
         if self.mission.target_entry:
             op = GuideEnterCultivationTargetRow(self.ctx, self.mission,
-                                                max_power=self.max_power, ornament_qty=self.ornament_qty)
+                                                max_power=self.max_power, ornament_qty=self.ornament_qty,
+                                                deep_qty=self.deep_qty)
         else:
             op = GuideChooseMission(self.ctx, self.mission)
         result = op.execute()
