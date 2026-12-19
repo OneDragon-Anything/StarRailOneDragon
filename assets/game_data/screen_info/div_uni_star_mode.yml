@@ -1,0 +1,74 @@
+screen_id: div_uni_star_mode
+screen_name: 差分宇宙-星阶模式
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 92
+  - 31
+  - 191
+  - 70
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-星阶模式
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 93
+  - 58
+  - 213
+  - 100
+  text: 星阶模式
+  lcs_percent: 0.6
+- area_name: 页签-拓星模式
+  area_type: text
+  pc_rect:
+  - 745
+  - 122
+  - 885
+  - 164
+  text: 拓星模式
+  lcs_percent: 0.6
+- area_name: 页签-练习模式
+  area_type: text
+  pc_rect:
+  - 1045
+  - 122
+  - 1185
+  - 164
+  text: 练习模式
+  lcs_percent: 0.6
+- area_name: 文本-阈值协议
+  area_type: text
+  pc_rect:
+  - 673
+  - 868
+  - 1258
+  - 932
+  text: 阈值协议
+  lcs_percent: 0.6
+- area_name: 按钮-规则说明
+  area_type: text
+  pc_rect:
+  - 1615
+  - 42
+  - 1770
+  - 88
+  text: 规则说明
+  lcs_percent: 0.6
+- area_name: 按钮-启动
+  area_type: none
+  pc_rect:
+  - 673
+  - 951
+  - 1258
+  - 1015
+- area_name: 按钮-返回
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95

@@ -30,6 +30,7 @@ area_list:
   - 1868
   - 1000
   goto_list:
+  - 差分宇宙-星阶模式
   - 差分宇宙-欢愉假面
 - area_name: 按钮-返回
   area_type: none
