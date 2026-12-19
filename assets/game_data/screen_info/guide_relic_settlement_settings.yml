@@ -1,0 +1,14 @@
+screen_id: guide_relic_settlement_settings
+screen_name: 指南-生存索引-结算遗器设置弹窗
+pc_alt: false
+area_list:
+- area_name: 标题-结算遗器设置
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 427
+  - 282
+  - 641
+  - 330
+  text: 结算遗器设置
+  lcs_percent: 0.5

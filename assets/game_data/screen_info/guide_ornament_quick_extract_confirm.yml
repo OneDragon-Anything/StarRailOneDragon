@@ -1,0 +1,53 @@
+screen_id: guide_ornament_quick_extract_confirm
+screen_name: 指南-生存索引-快速提取确认弹窗
+pc_alt: false
+area_list:
+- area_name: 标题-位面饰品快速提取
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 820
+  - 310
+  - 1100
+  - 360
+  text: 位面饰品快速提取
+  lcs_percent: 0.5
+- area_name: 文本-提取次数
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 895
+  - 582
+  - 1023
+  - 618
+  text: 提取次数
+  lcs_percent: 0.5
+- area_name: 文本-是否快速提取
+  area_type: text
+  pc_rect:
+  - 680
+  - 396
+  - 1225
+  - 438
+  text: 是否快速提取
+  lcs_percent: 0.5
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 730
+  - 726
+  - 808
+  - 771
+  text: 取消
+  lcs_percent: 0.6
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1145
+  - 727
+  - 1228
+  - 769
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 指南-生存索引-快速提取结果

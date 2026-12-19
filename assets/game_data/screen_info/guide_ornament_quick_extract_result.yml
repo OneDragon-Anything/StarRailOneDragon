@@ -1,0 +1,26 @@
+screen_id: guide_ornament_quick_extract_result
+screen_name: 指南-生存索引-快速提取结果
+pc_alt: false
+area_list:
+- area_name: 标题-获得物品
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 899
+  - 150
+  - 1019
+  - 196
+  text: 获得物品
+  lcs_percent: 0.8
+- area_name: 按钮-关闭结果
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 771
+  - 833
+  - 1148
+  - 893
+  text: 关闭
+  lcs_percent: 0.5
+  goto_list:
+  - 指南-生存索引-快速提取弹窗

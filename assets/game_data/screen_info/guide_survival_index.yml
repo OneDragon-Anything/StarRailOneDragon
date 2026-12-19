@@ -37,6 +37,8 @@ area_list:
   - 315
   - 1640
   - 390
+  goto_list:
+  - 指南-生存索引-快速提取弹窗
 - area_name: 标签-指南TAB
   area_type: none
   pc_rect:
@@ -174,3 +176,19 @@ area_list:
   - 612
   text: 进入
   lcs_percent: 0.5
+- area_name: 文本-持有深度沉浸器
+  area_type: text
+  pc_rect:
+  - 884
+  - 354
+  - 1062
+  - 397
+  text: 持有深度沉浸器
+  lcs_percent: 0.5
+- area_name: 横幅-深度沉浸器数量
+  area_type: none
+  pc_rect:
+  - 880
+  - 354
+  - 1200
+  - 398
