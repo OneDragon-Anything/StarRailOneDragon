@@ -1,6 +1,3 @@
-import time
-
-from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -10,10 +7,6 @@ from one_dragon.utils.log_utils import log
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guid_choose_tab import GuideChooseTab
 from sr_od.interastral_peace_guide.guide_choose_category import GuideChooseCategory
-from sr_od.interastral_peace_guide.guide_enter_cultivation_target_row import (
-    BACK_TO_TOP_DRAG_INSET,
-    BACK_TO_TOP_DRAG_TIMES,
-)
 from sr_od.interastral_peace_guide.open_guide import GuideOpen
 from sr_od.interastral_peace_guide.power_resource_reader import parse_slashed_count
 from sr_od.operations.sr_operation import SrOperation
@@ -62,8 +55,8 @@ class OpenOrnamentQuickExtract(SrOperation):
                                             '文本-持有深度沉浸器', retry_wait=0)
             if found.is_success:
                 return self.round_success()
-        # 横幅只在右栏最上面看得到，先回顶；重跑时再选一次分类、再找
-        self._drag_right_column_to_top()
+        # 不拖右栏:这个分类页的横幅不跟着列表滚动,没找到多半是选完分类那一刻页面动画还没完,
+        # 重跑时再选一次分类、再找
         return self.round_retry('生存索引没有停到饰品提取分类', wait=1)
 
     @node_from(from_name='选择饰品提取分类')
@@ -100,15 +93,3 @@ class OpenOrnamentQuickExtract(SrOperation):
         deep_qty, deep_limit = parsed
         log.info('窗口右上深度沉浸器 %s/%s', deep_qty, deep_limit)
         return self.round_success(data={'deep_qty': deep_qty, 'deep_limit': deep_limit})
-
-    def _drag_right_column_to_top(self) -> None:
-        """把指南右栏的列表拖回页顶：横幅只在右栏最上面看得到。"""
-        list_area = self.ctx.screen_loader.get_area('星际和平指南', '副本列表')
-        if list_area is None:
-            return
-        x: int = list_area.rect.center.x
-        point_from = Point(x, list_area.rect.y1 + BACK_TO_TOP_DRAG_INSET)
-        point_to = Point(x, list_area.rect.y2 - BACK_TO_TOP_DRAG_INSET)
-        for _ in range(BACK_TO_TOP_DRAG_TIMES):
-            self.ctx.controller.drag_to(point_to, point_from, duration=0.3)
-            time.sleep(0.3)

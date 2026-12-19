@@ -1,11 +1,9 @@
 
-import time
 from dataclasses import dataclass
 
 import cv2
 from cv2.typing import MatLike
 
-from one_dragon.base.geometry.point import Point
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
@@ -18,10 +16,6 @@ from one_dragon.utils.log_utils import log
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guid_choose_tab import GuideChooseTab
 from sr_od.interastral_peace_guide.guide_choose_category import GuideChooseCategory
-from sr_od.interastral_peace_guide.guide_enter_cultivation_target_row import (
-    BACK_TO_TOP_DRAG_INSET,
-    BACK_TO_TOP_DRAG_TIMES,
-)
 from sr_od.interastral_peace_guide.open_guide import GuideOpen
 from sr_od.interastral_peace_guide.power_resource_reader import (
     parse_deep_immersifier_count,
@@ -60,7 +54,8 @@ class GuideCheckPower(SrOperation):
     read_deep_immersifier 为真时会先把「生存索引」选到「饰品提取」分类再读数,不消耗任何东西。
     成功时返回数据 data 有五个字段:power 开拓力;qty 沉浸器数量(顶栏是两格排布时游戏不显示沉浸器，按 0);
     reserve_power 后备开拓力(没让读、读不到都是 0);fuel_count 燃料(没让读、窗口打不开、读不到都是 0);
-    deep_qty 深度沉浸器数量(指南「饰品提取」分类页右上横幅上的数;没让读、选不到分类、横幅不在画面上、数字读不出都是 0)。
+    deep_qty 深度沉浸器数量(指南「饰品提取」分类页右上横幅上的数;没让读、选不到分类、
+    横幅那行或数字读不出都是 0)。
     读不到后备、燃料、深度沉浸器都不算失败，按 0 算并写日志;
     打不开指南、选不到「生存索引」页、读不到开拓力、补充窗口关不掉时失败。
 
@@ -127,7 +122,7 @@ class GuideCheckPower(SrOperation):
     @node_from(from_name='要不要选饰品提取分类', status='不用')
     @node_from(from_name='选择饰品提取分类', status='没选上')
     @node_from(from_name='读深度沉浸器', status='读到了')
-    @node_from(from_name='回顶以后再读')
+    @node_from(from_name='读深度沉浸器')
     @operation_node(name='识别开拓力和沉浸器数量')
     def check_power(self) -> OperationRoundResult:
         readings = read_resource_bar(self.ctx, self.last_screenshot, '指南-生存索引')
@@ -143,50 +138,27 @@ class GuideCheckPower(SrOperation):
         return self.round_success()
 
     @node_from(from_name='选择饰品提取分类', status='选上了')
-    @operation_node(name='读深度沉浸器')
+    @operation_node(name='读深度沉浸器', node_max_retry_times=3)
     def read_deep_immersifier_count(self) -> OperationRoundResult:
-        # 子单元执行完画面已切到饰品提取页,last_screenshot 还是选分类前的旧图,先刷新再读
+        # 每一轮重新截图:读不到多半是选完分类那一刻页面动画没完、或识别漏了那一条,等一下再读就好
         count = self._read_deep_banner(self.screenshot())
         if count is not None:
             self.deep_qty = count
             return self.round_success(status='读到了')
-        # 不原地重试:横幅是静止的文字,页面不动读出来还是一样;先回顶再读一次
-        return self.round_success(status='没读到')
-
-    @node_from(from_name='读深度沉浸器', status='没读到')
-    @operation_node(name='回到页顶')
-    def back_to_top(self) -> OperationRoundResult:
-        """把指南右栏的列表拖回页顶:横幅只在右栏最上面看得到。"""
-        list_area = self.ctx.screen_loader.get_area('星际和平指南', '副本列表')
-        if list_area is not None:
-            x: int = list_area.rect.center.x
-            point_from = Point(x, list_area.rect.y1 + BACK_TO_TOP_DRAG_INSET)
-            point_to = Point(x, list_area.rect.y2 - BACK_TO_TOP_DRAG_INSET)
-            for _ in range(BACK_TO_TOP_DRAG_TIMES):
-                self.ctx.controller.drag_to(point_to, point_from, duration=0.3)
-                time.sleep(0.3)
-        # 列表有惯性,等它停稳
-        return self.round_success(wait=1)
-
-    @node_from(from_name='回到页顶')
-    @operation_node(name='回顶以后再读')
-    def re_read_deep_immersifier(self) -> OperationRoundResult:
-        count = self._read_deep_banner(self.screenshot())
-        if count is not None:
-            self.deep_qty = count
+        if self.node_retry_times >= self.node_max_retry_times:
+            self.deep_qty = 0
+            label_found = find_area(ctx=self.ctx, screen=self.last_screenshot,
+                                    screen_name='指南-生存索引',
+                                    area_name='文本-持有深度沉浸器') == FindAreaResultEnum.TRUE
+            if label_found:
+                log.info('看到持有深度沉浸器横幅，数量读不出，按 0 算')
+            else:
+                log.info('没看到持有深度沉浸器横幅（没停在饰品提取分类页），按 0 算')
             return self.round_success()
-        self.deep_qty = 0
-        label_found = find_area(ctx=self.ctx, screen=self.last_screenshot,
-                                screen_name='指南-生存索引',
-                                area_name='文本-持有深度沉浸器') == FindAreaResultEnum.TRUE
-        if label_found:
-            log.info('看到持有深度沉浸器横幅，数量读不出，按 0 算')
-        else:
-            log.info('没看到持有深度沉浸器横幅（没停在饰品提取分类页），按 0 算')
-        return self.round_success()
+        return self.round_retry('深度沉浸器读不出', wait=1)
 
     def _read_deep_banner(self, screen: MatLike) -> int | None:
-        """读「持有深度沉浸器」横幅上的数量;区域没建、横幅不在画面上、数字读不出都是 None。"""
+        """读「持有深度沉浸器」横幅上的数量;区域没建、横幅整行没认出、数字读不出都是 None。"""
         area = self.ctx.screen_loader.get_area('指南-生存索引', '横幅-深度沉浸器数量')
         if area is None:
             return None

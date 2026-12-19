@@ -127,8 +127,9 @@ def read_resource_bar(ctx: SrContext, screen: MatLike, screen_name: str,
 def parse_deep_immersifier_count(ocr_items: list[OcrMatchResult]) -> int | None:
     """从「持有深度沉浸器 N」这一行的识别结果里取 N。
 
-    先找文字和「持有深度沉浸器」最像的那一条（相似度 0.5），再取它右边、和它在同一行的
-    第一个纯数字的条目（带杂字的不取）。找不到那行字、或者右边没有纯数字，返回 None。
+    认两种样子。文字和数字各是一条：先找文字和「持有深度沉浸器」最像的那一条（相似度 0.5），
+    再取它右边、和它在同一行的第一个纯数字条目（带杂字的不取）。文字和数字连成一条：
+    取那条文字里「持有深度沉浸器」后面紧跟的纯数字（带杂字的不取）。两种都不是时返回 None。
     """
     label_item: OcrMatchResult | None = None
     for item in ocr_items:
@@ -147,6 +148,12 @@ def parse_deep_immersifier_count(ocr_items: list[OcrMatchResult]) -> int | None:
         if abs(item.y + item.h / 2 - (label_item.y + label_item.h / 2)) > SAME_ROW_MAX_OFFSET_Y:
             continue
         return int(text)
+    label_text = (label_item.data or '').strip()
+    idx = label_text.find(DEEP_IMMERSIFIER_LABEL)
+    if idx >= 0:
+        tail = label_text[idx + len(DEEP_IMMERSIFIER_LABEL):].strip()
+        if tail.isdigit():
+            return int(tail)
     return None
 
 
