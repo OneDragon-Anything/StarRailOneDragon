@@ -173,7 +173,7 @@ class EchoOfWarApp(SrApplication):
         if record.left_times < run_times:
             run_times = record.left_times
 
-        if run_times == 0:
+        if run_times <= 0:
             return self.round_success('无足够体力 或 无挑战次数')
 
         if run_times + plan.run_times > plan.plan_times:
