@@ -292,25 +292,34 @@ class PowerPlanInterface(VerticalScrollInterface):
 
         self.loop_opt = SwitchSettingCard(
             icon=FluentIcon.SYNC, title='循环执行',
-            content='开启时，计划全部跑完会从头再来，直到开拓力用尽'
-                    '（开着「快捷补充开拓力」时，算上后备开拓力和燃料）；'
-                    '关着时，计划跑完一遍就停，到下一个游戏刷新日再从头开始'
+            content='计划全部跑完以后从头再来，直到开拓力用尽'
+        )
+        self.loop_opt.contentLabel.setToolTip(
+            '开启时，计划全部跑完会从头再来，直到开拓力用尽'
+            '（开着「快捷补充开拓力」时，算上后备开拓力和燃料）；'
+            '关着时，计划跑完一遍就停，到下一个游戏刷新日再从头开始'
         )
         self.quick_restore_opt = SwitchSettingCard(
             icon=FluentIcon.ADD_TO, title='快捷补充开拓力',
-            content='和游戏里的同名开关一致：程序进副本面板时会把它按这里的开关拨好'
-                    '（调完不恢复）；开着时开拓力不够游戏会自己扣，先后备开拓力、'
-                    '不够再扣燃料（不会用星琼），开着「循环执行」时会把它们一直用到不够刷一次；'
-                    '关着时开拓力不够会弹「开拓力补充」窗口，程序点取消，这一轮算开拓力不足'
+            content='和游戏里的同名开关一致，进副本面板时替你拨好'
+        )
+        self.quick_restore_opt.contentLabel.setToolTip(
+            '和游戏里的同名开关一致：程序进副本面板时会把它按这里的开关拨好'
+            '（调完不恢复）；开着时开拓力不够游戏会自己扣，先后备开拓力、'
+            '不够再扣燃料（不会用星琼），开着「循环执行」时会把它们一直用到不够刷一次；'
+            '关着时开拓力不够会弹「开拓力补充」窗口，程序点取消，这一轮算开拓力不足'
         )
         self.use_fast_ticket_opt = ComboBoxSettingCard(
             icon=FluentIcon.SPEED_HIGH, title='快速刷取',
-            content='拟造花萼、凝滞虚影有券就用券刷，不打战斗，开拓力照扣；没有张数上限',
+            content='有券就用券刷，不打战斗，开拓力照扣',
             options_enum=FastTicketEnum,
+        )
+        self.use_fast_ticket_opt.contentLabel.setToolTip(
+            '拟造花萼、凝滞虚影有券就用券刷，不打战斗，开拓力照扣；没有张数上限'
         )
         self.use_deep_immersifier_opt = SwitchSettingCard(
             icon=FluentIcon.LIBRARY, title='位面饰品沉浸器',
-            content='开着时饰品提取先用深度沉浸器快速提取；关着不走快速提取，挡不住沉浸器'
+            content='开着先用深度沉浸器快速提取；关着挡不住沉浸器'
         )
         self.use_deep_immersifier_opt.contentLabel.setToolTip(
             '缺省开：升级以后第一次跑饰品提取的计划就会开始花深度沉浸器。\n'
@@ -319,9 +328,13 @@ class PowerPlanInterface(VerticalScrollInterface):
             '关着时，不走快速提取、不花深度沉浸器，但挡不住沉浸器——'
             '挑战面板那条路账号有沉浸器时游戏照样先用它。'
         )
+        # 固定两行、每行两张:并排分组是纯水平布局不折行,一行放四张会把计划行的
+        # 下拉框、次数和按钮挤到默认窗口(1140 像素)外
         self.content_widget.add_widget(
-            HorizontalSettingCardGroup([self.loop_opt, self.quick_restore_opt, self.use_fast_ticket_opt,
-                                        self.use_deep_immersifier_opt], spacing=6)
+            HorizontalSettingCardGroup([self.loop_opt, self.quick_restore_opt], spacing=6)
+        )
+        self.content_widget.add_widget(
+            HorizontalSettingCardGroup([self.use_fast_ticket_opt, self.use_deep_immersifier_opt], spacing=6)
         )
 
         self.cancel_btn = PushButton(icon=FluentIcon.CANCEL, text='撤销')

@@ -273,7 +273,11 @@ class TrailblazePowerConfig(YamlConfig):
         """
         是否循环执行
         """
-        return self.get('loop', True)
+        value = self.get('loop', True)
+        if isinstance(value, bool):
+            return value
+        # 旧配置文件把这个值存成了文字(如 loop: 'true'),读的时候归一成布尔,save 写回的也是布尔
+        return str(value).strip().lower() == 'true'
 
     @loop.setter
     def loop(self, new_value: bool):
