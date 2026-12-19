@@ -36,7 +36,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 | `references/区域-奖励.md` | 奖励站：一到两个事件画框，全做完门才醒；「F 事件」触发位置随图变 |
 | `references/区域-异常.md` | 异常站：触发点在画框旁；没有走通过 |
 | `references/区域-财富.md` | 财富站：门不睡、流程最短；贵重战利品直接给碎片，蓝色机器能抽奖 |
-| `references/区域-商店.md` | 商店站：方程商店，不买东西门也醒 |
+| `references/区域-商店.md` | 商店站：方程商店或奇物商店（站里开哪种不固定），不买东西门也醒 |
 | `references/区域-冒险.md` | 冒险站：限时挑战；等级 1/2 两张图的流程一样，`DivUniRunAdventureRegion` 能全程走 |
 | `references/区域-铸造.md` | 铸造站：加权奇物装配和花宇宙碎片的服务；画框事件做完门才醒，等级 2 要两个画框都做完 |
 | `references/区域-休整.md` | 休整站：门不睡，站里有复活装置；只进过一次 |
