@@ -313,9 +313,8 @@ class PowerPlanInterface(VerticalScrollInterface):
             icon=FluentIcon.SPEED_HIGH, title='快速刷取',
             content='有券就用券刷，不打战斗，开拓力照扣',
             options_enum=FastTicketEnum,
-        )
-        self.use_fast_ticket_opt.contentLabel.setToolTip(
-            '拟造花萼、凝滞虚影有券就用券刷，不打战斗，开拓力照扣；没有张数上限'
+            # 下拉框卡片每次对上配置都会重设说明文字,说明上的鼠标提示会被清掉;全文放标题的提示上
+            tooltip='拟造花萼、凝滞虚影有券就用券刷，不打战斗，开拓力照扣；没有张数上限'
         )
         self.use_deep_immersifier_opt = SwitchSettingCard(
             icon=FluentIcon.LIBRARY, title='位面饰品沉浸器',
