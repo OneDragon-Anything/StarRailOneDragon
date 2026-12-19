@@ -35,6 +35,9 @@ class DivUniRunPassThroughRegion(SrOperation):
     副作用:不可逆——按了随意门就是离开这一站了(只在按门那步成功后发生)。
     失败时人停在哪一步、哪件事没做成、这一层做成了哪些,写进失败状态
     (规范 G33 的三样)与运行结果的 data:
+    - 「起点不对或画面未认出,应在差分宇宙-探索画面(认出的是「X」);这一层
+      还没做成别的事」:开始时不在对局探索,连等几轮仍认不出;人停在认出的
+      那一页,认不出时就是那个认不出的页面;
     - 「走到随意门前那一步失败(…)」:DivUniApproachDoor 没走到门前,人停在
       走散的位置(它失败时自己把镜头转回出发朝向),这一层还没做成别的事;
       括号里是它的失败状态;
@@ -53,22 +56,36 @@ class DivUniRunPassThroughRegion(SrOperation):
     #: 成功收场状态:按了门、「楼层类型」已消失(过门弹窗链归调用方)
     STATUS_DOOR_PRESSED: ClassVar[str] = '已按门,「楼层类型」已消失'
 
-    #: 起点判定连对局探索都认不出时,用节点重试预算再看几轮、每轮等 1 秒
+    #: 起点判定连对局探索都认不出时的连等轮数
     #: (这张画面的标志线上有过连续几帧漏认的记录)
-    START_MAX_RETRY: ClassVar[int] = 3
+    START_MAX_WAITS: ClassVar[int] = 3
 
     def __init__(self, ctx: SrContext):
         SrOperation.__init__(self, ctx, op_name='差分宇宙 走到门前按门')
         self._level_type: str = ''  # 本层类型(起点节点现读;读不出为空串)
+        self._start_waits: int = 0  # 起点判定连等未认出的轮数
 
-    @operation_node(name='起点判定', is_start_node=True, node_max_retry_times=START_MAX_RETRY)
+    @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
         screen = self.last_screenshot
         screen_name = self.check_and_update_current_screen(
             screen, screen_name_list=[EXPLORE_SCREEN])
         if screen_name != EXPLORE_SCREEN:
-            # 这张画面的标志线上有过连续几帧漏认的记录,用节点重试预算再看几轮
-            return self.round_retry(
+            self._start_waits += 1
+            if self._start_waits > DivUniRunPassThroughRegion.START_MAX_WAITS:
+                full_name = self.check_and_update_current_screen(screen)
+                status = (f'起点不对或画面未认出,应在差分宇宙-探索画面'
+                          f'(认出的是「{full_name if full_name else "未认出"}」);'
+                          f'这一层还没做成别的事')
+                file_name = self.save_screenshot(prefix='起点判定')
+                log.info('%s 失败(%s),存图 %s', self.display_name, status, file_name)
+                return self.round_fail(
+                    status=status,
+                    data=DivUniRegionResult(level_type='', done=[],
+                                            failed=['起点不对或画面未认出']),
+                )
+            # 这张画面的标志线上有过连续几帧漏认的记录,再看几轮
+            return self.round_wait(
                 status='起点不对或画面未认出,应在差分宇宙-探索画面,再看一轮', wait=1)
         # 层的类型现读一次交进结果(读不出为空串,不挡这一层接着走)
         self._level_type = read_region_type(self.ctx, screen) or ''
