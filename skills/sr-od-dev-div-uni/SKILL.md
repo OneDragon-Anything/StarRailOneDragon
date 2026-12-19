@@ -1,6 +1,6 @@
 ---
 name: sr-od-dev-div-uni
-description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化（应用标识 `div_uni`）时用——写差分宇宙的 op 或应用、排查差分宇宙的运行问题、定差分宇宙流程里的规范，秘技点的使用以本 skill 的规范为准。凡是「差分宇宙怎么写」「差分宇宙卡住了」「差分宇宙秘技点怎么用」「差分宇宙的某类站（事件/铸造/冒险这些）怎么做」「给差分宇宙补开发规范」都用，即使没明说。英文：Divergent Universe automation, technique point usage。开发模拟宇宙本体（非差分宇宙）→ sr-od-dev-sim-universe；玩法规则、配队、怎么打 → sr-od-game-coach；op 与应用的通用写法 → od-dev-write-operation、od-dev-write-application；画面建档 → od-dev-screen-onboarding；版本更新整体适配 → sr-od-dev-version-update-adaptation。
+description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化（应用标识 `div_uni`）时用——写差分宇宙的 op 或应用、排查差分宇宙的运行问题、定差分宇宙流程里的规范，秘技点的使用以本 skill 的规范为准。凡是「差分宇宙怎么写」「差分宇宙卡住了」「差分宇宙秘技点怎么用」「差分宇宙的某类站（事件/铸造/冒险这些）怎么做」「给差分宇宙补开发规范」「差分宇宙自主推进怎么开、怎么验、红线是什么」都用，即使没明说。英文：Divergent Universe automation, technique point usage。开发模拟宇宙本体（非差分宇宙）→ sr-od-dev-sim-universe；玩法规则、配队、怎么打 → sr-od-game-coach；op 与应用的通用写法 → od-dev-write-operation、od-dev-write-application；画面建档 → od-dev-screen-onboarding；版本更新整体适配 → sr-od-dev-version-update-adaptation。
 ---
 
 # 差分宇宙自动化开发
@@ -9,7 +9,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 
 差分宇宙（游戏内官方玩法名）是和模拟宇宙同源的一种探索式玩法：人物在场景里直走、撞进战斗，也能在场景里放秘技（角色不进战斗、在场景里放的特殊技能，消耗秘技点）。差分宇宙自动化应用的应用标识是 `div_uni`。
 
-本 skill 是差分宇宙开发的规范入口。规范（怎么做、不许怎么做的约定）在本文件里，目前一条：§2 秘技点的使用，以后的新规范也往本文件加。差分宇宙的祝福、奇物等游戏数据放哪、怎么重新生成，见 §3。每类区域站怎么做、会遇到什么，是核实过的事实，按类拆在 `references/`（索引见 §1.2），做对应类型的流程或排查站内问题时按需读。
+本 skill 是差分宇宙开发的规范入口。规范（怎么做、不许怎么做的约定）在本文件里，目前一条：§2 秘技点的使用，以后的新规范也往本文件加。自主推进的差异点（目标、验证轮、红线、识别模型）单独一篇：`references/自主推进.md`，入口见 §4。差分宇宙的祝福、奇物等游戏数据放哪、怎么重新生成，见 §3。每类区域站怎么做、会遇到什么，是核实过的事实，按类拆在 `references/`（索引见 §1.2），做对应类型的流程或排查站内问题时按需读。
 
 ### 1.1 词汇
 
@@ -143,3 +143,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 uv run python skills/sr-od-dev-div-uni/scripts/fetch_bwiki_div_uni.py   # 拉 BWIKI 缓存到 .debug/game_data/div_uni/wiki/
 uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存 → 四个数据文件（校验不过不写盘）
 ```
+
+## 4. 自主推进
+
+差分宇宙的自主推进按公共 skill `od-dev-agent-autonomous-mode` 的默认模式走。差分宇宙自己的部分只在一篇：目标（bot 的自动运行，不设策略复盘）、验证轮的做法与报告骨架、实机红线、识别模型这条线。开启或推进差分宇宙自主推进、要发实机验证轮时，读 `references/自主推进.md`。
