@@ -11,7 +11,7 @@ area_list:
   - 1210
   - 175
   text: 请选择一个骇入效果
-  lcs_percent: 0.5
+  lcs_percent: 0.7
 - area_name: 标识-我来当策划
   area_type: text
   id_mark: true
