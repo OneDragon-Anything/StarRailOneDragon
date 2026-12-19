@@ -122,6 +122,34 @@ def pick_curio(cards: list[CardRead]) -> CardRead:
                                            read.slot))[0]
 
 
+def pick_station_slot(reads: list[dict], priority: list[str]) -> int | None:
+    """选择下一站页按楼层类型优先级挑卡(纯函数)。
+
+    在各卡读数里选「类型在 priority 名单里排得最靠前」的那张,返回它的
+    slot(左起第几张,从 1 起);同类型抽到几张,取左起第一张。类型读不出
+    的卡(读数里 type 是 None)当不在名单里。名单是空的、没有任何一张卡的
+    类型在名单里、一张卡都没有,返回 None,调用方按参数给的序号选。
+
+    :param reads: 本页各卡的卡面读数(read_station_card 返回的那种字典,
+        从左到右排)
+    :param priority: 楼层类型优先级名单,越靠前越优先
+    :return: 选中的卡左起第几张(从 1 起);挑不出返回 None
+    """
+    if not priority or not reads:
+        return None
+    rank: dict[str, int] = {name: idx for idx, name in enumerate(priority)}
+    best_slot: int | None = None
+    best_rank: int | None = None
+    for read in reads:
+        card_rank = rank.get(read.get('type'))
+        if card_rank is None:
+            continue
+        if best_rank is None or card_rank < best_rank:
+            best_rank = card_rank
+            best_slot = read['slot']
+    return best_slot
+
+
 class EventOptionEntry:
     """事件选项优先级清单里的一条。
 
@@ -136,7 +164,7 @@ class EventOptionEntry:
 
 
 class DivUniStrategy:
-    """策略函数用的纯数据:九个字段和差分宇宙策略配置一一对应。
+    """策略函数用的纯数据:十个字段和差分宇宙策略配置一一对应。
 
     由 ``DivUniStrategyConfig.to_strategy()`` 生成;测试里也可以手搓。
     """
@@ -144,6 +172,7 @@ class DivUniStrategy:
     def __init__(self,
                  event_option_priority: dict[str, list[EventOptionEntry]],
                  shop_type_priority: list[str],
+                 level_type_priority: list[str],
                  bless_priority: list[str],
                  curio_priority: list[str],
                  curio_blacklist: list[str],
@@ -153,6 +182,7 @@ class DivUniStrategy:
                  equation_buy_priority_only: bool):
         self.event_option_priority: dict[str, list[EventOptionEntry]] = event_option_priority
         self.shop_type_priority: list[str] = shop_type_priority
+        self.level_type_priority: list[str] = level_type_priority
         self.bless_priority: list[str] = bless_priority
         self.curio_priority: list[str] = curio_priority
         self.curio_blacklist: list[str] = curio_blacklist

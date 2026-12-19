@@ -1,9 +1,16 @@
 from typing import ClassVar
 
+from cv2.typing import MatLike
+
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.utils.log_utils import log
+from sr_od.application.div_uni.obs.recognizers.div_uni_station_card_read import (
+    load_station_card_areas,
+    read_station_card,
+)
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     NoticePopupState,
     close_notice_popup,
@@ -11,7 +18,11 @@ from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     CARD_SCREEN,
     EXPLORE_SCREEN,
+    StationCard,
     find_station_cards,
+)
+from sr_od.application.div_uni.operations.run.div_uni_strategy import (
+    pick_station_slot,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -30,14 +41,26 @@ class DivUniChooseNextStation(SrOperation):
     范围,不按张数建卡位。
     副作用:不可逆——确定以后就进了所选的区域,这一页没有关闭 / 返回按钮,
     按 ESC 也没反应。消耗:零——「重抽」换一批站点卡、扣一次重抽次数
-    (实机两次都没扣宇宙碎片),本 op 永不点。初版固定选第 N 张,不挑(哪类
-    区域、什么等级、带不带信标,是以后的策略;读卡面内容归画面识别器)。
-    耗时约 15~30 秒(加载约 6 秒,遇中间页再加一次弹窗与加载)。
+    (实机两次都没扣宇宙碎片),本 op 永不点。
+    follow_priority 开着时,点卡前现读各张卡的卡面(每张卡要做 2~3 次文字
+    识别:类型名、基础等级固定读,等级带加号才再读加成;读一页用存档样本帧
+    实测,4 张 0.35 秒、3 张 0.39 秒、1 张 0.10 秒,约每张 0.1 秒),按
+    当前策略配置的「楼层类型优先级」挑一张:类型在名单里排得最靠前的优先,
+    同类型取左起第一张;名单拿不到(当前策略配置是 None)、名单是空的、
+    抽到的卡类型都不在名单里(类型读不出的卡当不在名单里),按参数 slot
+    选。张数够不够按实际要点的序号查,抽到的张数比它少才失败「只抽到 M 张」
+    (开着时抽到的卡比参数 slot 少不算失败,名单里挑得出就点)。
+    挑卡只做一次,已选过卡(「按钮-确定-可点」命中)不再挑。
+    耗时约 15~30 秒(加载约 6 秒,遇中间页再加一次弹窗与加载);开着
+    follow_priority 另加读卡面实测约 0.3~0.6 秒。
 
     :param slot: 选从左往右第几张站点卡,1~5;其它值构造时抛 ValueError。
-        实际抽到的张数没有这么多时 op 失败,状态写明「只抽到 M 张」。
+        follow_priority 关着时就是点它,实际抽到的张数没有这么多时 op 失败,
+        状态写明「只抽到 M 张」;开着时它只是挑不出来时的保底。
     :param recruit_slot: 确定后弹「人才管理阶段」页时点左起第几张区域卡,
         1~3(实机固定三张);其它值构造时抛 ValueError。没弹这页时用不到。
+    :param follow_priority: 按策略配置的「楼层类型优先级」挑卡。
+        默认 False,固定选参数 slot 那张。
     """
 
     STATUS_ALREADY_SELECTED: ClassVar[str] = '这页已选过卡'
@@ -71,19 +94,28 @@ class DivUniChooseNextStation(SrOperation):
     #: 确定后可能弹的「人才管理阶段」页画面名
     TALENT_SCREEN: ClassVar[str] = '差分宇宙-人才管理阶段'
 
-    def __init__(self, ctx: SrContext, slot: int = 1, recruit_slot: int = 1):
+    def __init__(self, ctx: SrContext, slot: int = 1, recruit_slot: int = 1,
+                 follow_priority: bool = False):
         """
         :param ctx: 上下文
         :param slot: 选从左往右第几张站点卡,1~5
         :param recruit_slot: 「人才管理阶段」页选左起第几张区域卡,1~3
+        :param follow_priority: 按策略配置的「楼层类型优先级」挑卡
         """
         if slot not in (1, 2, 3, 4, 5):
             raise ValueError(f'slot 只支持 1~5,收到 {slot}')
         if recruit_slot not in (1, 2, 3):
             raise ValueError(f'recruit_slot 只支持 1~3,收到 {recruit_slot}')
-        SrOperation.__init__(self, ctx, op_name=f'差分宇宙 选择下一站 第{slot}张')
+        # 开着 follow_priority 点的是挑出来的卡,名字写参数第几张会误导
+        op_name = ('差分宇宙 选择下一站 按优先级' if follow_priority
+                   else f'差分宇宙 选择下一站 第{slot}张')
+        SrOperation.__init__(self, ctx, op_name=op_name)
         self.slot: int = slot  # 选从左往右第几张站点卡(1 起)
         self.recruit_slot: int = recruit_slot  # 人才管理阶段页选第几张区域卡(1 起)
+        self.follow_priority: bool = follow_priority  # 按楼层类型优先级挑卡
+        # follow_priority 挑中的卡(1 起);None = 还没挑(点卡前挑一次,
+        # 挑不出用 slot 的值,挑完恒有值)
+        self._chosen_slot: int | None = None
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
         self._select_waits: int = 0  # 选卡节点为等「确定」变亮的连等轮数
         self._load_waits: int = 0  # 判断去向节点为等加载的连等轮数
@@ -131,15 +163,51 @@ class DivUniChooseNextStation(SrOperation):
             return self.round_wait(status='已点站点卡,等「确定」变亮', wait=1)
         # 现找各张卡:站点卡张数会变,按卡带白底列投影分段,段中心是点击位置
         cards = find_station_cards(self.ctx, screen)
-        if len(cards) < self.slot:
+        # follow_priority 开着:点卡前按楼层类型优先级挑一张,只挑一次
+        # (节点每轮重跑整个函数,点完卡后的轮次走上面已点卡的验证分支);
+        # 张数按实际要点的序号查,参数 slot 只是挑不出来时的保底
+        if self.follow_priority and self._chosen_slot is None:
+            self._chosen_slot = self._pick_by_priority(screen, cards)
+        slot = self.slot if self._chosen_slot is None else self._chosen_slot
+        if len(cards) < slot:
             return self.round_fail(
-                status=f'只抽到 {len(cards)} 张站点卡,没有第 {self.slot} 张')
-        card = cards[self.slot - 1]
+                status=f'只抽到 {len(cards)} 张站点卡,没有第 {slot} 张')
+        card = cards[slot - 1]
         # 卡的点击位置是现找的,不在画面档里;点卡中心(区域-站点卡带纵坐标中点)
         self.ctx.controller.click(Point(card.click_x, card.click_y))
         self._card_clicked = True
         return self.round_wait(
-            status=f'已点第 {self.slot} 张站点卡({card})', wait=0.5)
+            status=f'已点第 {slot} 张站点卡({card})', wait=0.5)
+
+    def _pick_by_priority(self, screen: MatLike, cards: list[StationCard]) -> int:
+        """按楼层类型优先级挑一张卡,返回左起第几张(1 起);当前策略配置是
+        None、名单是空的、抽到的卡类型都不在名单里(类型读不出的卡当不在
+        名单里),回参数 slot。"""
+        strategy_config = self.ctx.div_uni_strategy_config
+        priority = ([] if strategy_config is None
+                    else list(strategy_config.level_type_priority))
+        areas = load_station_card_areas(self.ctx)
+        reads = [read_station_card(self.ctx, screen, idx, card, areas)
+                 for idx, card in enumerate(cards, start=1)]
+        picked = pick_station_slot(reads, priority)
+        brief = '、'.join(
+            f"第{read['slot']}张{read['type'] or '类型读不出'}"
+            f"(等级{read['level'] if read['level'] is not None else '读不出'})"
+            for read in reads)
+        if picked is None:
+            if not priority:
+                log.info('差分宇宙楼层类型选卡: 名单[%s] %s → '
+                         '名单是空的(或拿不到策略配置),按参数选第 %d 张',
+                         '、'.join(priority), brief, self.slot)
+            else:
+                log.info('差分宇宙楼层类型选卡: 名单[%s] %s → 都不在名单里,'
+                         '按参数选第 %d 张', '、'.join(priority), brief, self.slot)
+            return self.slot
+        picked_type = next(read['type'] for read in reads if read['slot'] == picked)
+        log.info('差分宇宙楼层类型选卡: 名单[%s] %s → 类型「%s」在名单里排第 %d,选第 %d 张',
+                 '、'.join(priority), brief, picked_type,
+                 priority.index(picked_type) + 1, picked)
+        return picked
 
     @node_from(from_name='选卡')
     @node_from(from_name='判断去向', status=STATUS_RECONFIRM)

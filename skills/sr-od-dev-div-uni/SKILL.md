@@ -151,12 +151,13 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 
 差分宇宙自动化按用户定的取舍选东西（事件选项、祝福、奇物、方程的优先顺序，进什么商店、买不买名单外的），放在 `config/div_uni/strategy/`：一份配置一个文件、文件名就是配置名（可用中文）。出厂自带四份默认配置（`默认-通用.sample.yml`、`默认-耀变流.sample.yml`、`默认-逆会心流.sample.yml`、`默认-基础伤害流.sample.yml`）：`.sample.yml` 是框架认的样本名，只读、随软件更新；用户复制一份出来（去掉 `.sample`）改自己的，升级互不冲掉。配置类 `DivUniStrategyConfig`（`src/sr_od/application/div_uni/div_uni_strategy_config.py`），加载即校验（事件清单结构、商店种类、开关、黑名单和优先级不重叠），不对抛 `ValueError`；名字在游戏数据表里对不上的条目不报错、只是不生效。配置由人维护，不用脚本重新生成。
 
-九个字段：
+十个字段：
 
 | 键 | 类型 | 默认值 |
 |---|---|---|
 | `event_option_priority` | 表：`prefer`、`avoid` 两个名单，每条带 `event`、`option` | 出厂名单（四份默认配置相同） |
 | `shop_type_priority` | 名单 | `['祝福商店']` |
+| `level_type_priority` | 名单（区域类型名，站点卡卡面右下角） | 出厂顺序：战斗、精英、财富、商店、空白、休整、事件、奖励、铸造、储蓄间、异常、冒险 |
 | `bless_priority` | 名单（祝福全名） | 出厂名单 |
 | `curio_priority` | 名单（奇物全名） | 出厂名单 |
 | `curio_blacklist` | 名单（奇物全名） | 出厂名单：自动化体验、银河大乐透、钢筋铁骨按摩器 |
@@ -165,7 +166,7 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 | `curio_buy_priority_only` | 开关 | `true` |
 | `equation_buy_priority_only` | 开关 | `true` |
 
-黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
+「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
 
 ## 4. 自主推进
 

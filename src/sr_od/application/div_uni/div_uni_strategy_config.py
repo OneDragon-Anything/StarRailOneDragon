@@ -1,5 +1,5 @@
 """差分宇宙的策略配置:自动化按用户的取舍选东西(事件选项、祝福、奇物、
-方程的优先顺序,进什么商店、买不买名单外的)。
+方程的优先顺序,进什么商店、买不买名单外的,按什么楼层类型挑下一站)。
 
 一份配置一个文件、文件名就是配置名(可用中文),目录 ``config/div_uni/strategy/``。
 出厂预设是 ``<名字>.sample.yml``,只读、随软件更新;用户复制一份出来(去掉
@@ -16,6 +16,9 @@ from one_dragon.base.config.yaml_config import YamlConfig
 from one_dragon.base.config.yaml_operator import YamlOperator
 from one_dragon.utils import os_utils
 from one_dragon.utils.log_utils import log
+from sr_od.application.div_uni.obs.recognizers.div_uni_station_card_read import (
+    REGION_TYPES,
+)
 from sr_od.application.div_uni.operations.run.div_uni_strategy import (
     DivUniStrategy,
     EventOptionEntry,
@@ -24,6 +27,14 @@ from sr_od.application.div_uni.operations.run.div_uni_strategy import (
 
 #: 商店种类优先级里允许出现的取值
 ALLOWED_SHOP_TYPES: list[str] = ['祝福商店', '奇物商店', '方程商店']
+
+#: 楼层类型优先级的默认顺序:按机器人现在能不能稳定走完来排(门醒着能直接
+#: 走到门前的在前;要把事件做完门才醒的在后;储蓄间没进去过、异常有难打的
+#: 战斗,更后;冒险的挑战机器人做不好还干等倒计时,最后)
+DEFAULT_LEVEL_TYPE_PRIORITY: list[str] = [
+    '战斗', '精英', '财富', '商店', '空白', '休整',
+    '事件', '奖励', '铸造', '储蓄间', '异常', '冒险',
+]
 
 #: 配置名里不能出现的字符:Windows 文件名非法字符加路径分隔符
 _FORBIDDEN_NAME_CHARS: str = '\\/:*?"<>|'
@@ -43,13 +54,15 @@ def _check_module_name(name: str) -> None:
 
 
 def validate_div_uni_strategy_data(data: dict) -> None:
-    """校验策略配置的九个字段(键缺省按默认值口径),不对抛 ValueError。
+    """校验策略配置的十个字段(键缺省按默认值口径),不对抛 ValueError。
 
-    :param data: 九个字段的键值(允许缺键,按字段默认值校验)
+    :param data: 十个字段的键值(允许缺键,按字段默认值校验)
     """
     _check_event_option_priority(data.get(
         'event_option_priority', {'prefer': [], 'avoid': []}))
     _check_shop_type_priority(data.get('shop_type_priority', ['祝福商店']))
+    _check_level_type_priority(data.get(
+        'level_type_priority', DEFAULT_LEVEL_TYPE_PRIORITY))
     _check_name_list('curio_blacklist', data.get('curio_blacklist', []))
     _check_buy_switch('bless_buy_priority_only', data.get('bless_buy_priority_only', True))
     _check_buy_switch('curio_buy_priority_only', data.get('curio_buy_priority_only', True))
@@ -127,6 +140,23 @@ def _check_shop_type_priority(shop_types: object) -> None:
         seen.add(shop_type)
 
 
+def _check_level_type_priority(region_types: object) -> None:
+    """楼层类型只能是站点卡卡面右下角的类型名(读卡面那份名单)、不重复;
+    空名单合法(不按类型挑卡)。首领是固定站、不从站点卡里抽,写进名单
+    不起作用,但允许写。"""
+    if not isinstance(region_types, list):
+        raise ValueError(f'level_type_priority 必须是名单,实际:{region_types!r}')
+    seen: set[str] = set()
+    for idx, region_type in enumerate(region_types, start=1):
+        if region_type not in REGION_TYPES:
+            raise ValueError(
+                f'level_type_priority 第 {idx} 条 {region_type!r} '
+                f'只能是 {"、".join(REGION_TYPES)}')
+        if region_type in seen:
+            raise ValueError(f'level_type_priority 第 {idx} 条「{region_type}」重复')
+        seen.add(region_type)
+
+
 def _check_name_list(prop: str, names: object) -> None:
     """名单字段的基本校验:是名单、条目不重复。"""
     if not isinstance(names, list):
@@ -150,7 +180,11 @@ class DivUniStrategyConfig(YamlConfig):
     """差分宇宙的策略配置。构造时传配置名(即文件名);加载即校验,
     名单结构、商店种类、开关取值不对就抛 ``ValueError``,不悄悄跳过。
     名字在游戏数据表里对不上的条目不在加载时报错(数据表更新后老配置
-    要还能打开),对不上的那条只是不生效。"""
+    要还能打开),对不上的那条只是不生效。
+    楼层类型优先级(level_type_priority):「选择下一站」按它挑站点卡,
+    名单写站点卡卡面右下角的类型名、越靠前越优先;类型在名单里排得最靠前
+    的卡优先,同类型取左起第一张,抽到的卡都不在名单里(或名单是空的)选
+    左起第 1 张;配置里没写这个键时按出厂顺序(DEFAULT_LEVEL_TYPE_PRIORITY)。"""
 
     def __init__(self, module_name: str, is_mock: bool = False):
         YamlConfig.__init__(
@@ -257,6 +291,17 @@ class DivUniStrategyConfig(YamlConfig):
         self.update('shop_type_priority', new_value)
 
     @property
+    def level_type_priority(self) -> list[str]:
+        """楼层类型优先级(站点卡卡面右下角的类型名):「选择下一站」按它
+        挑卡,越靠前越优先;空名单 = 不按类型挑、选左起第 1 张。首领是
+        固定站、不从站点卡里抽,写进名单不起作用。"""
+        return self.get('level_type_priority', list(DEFAULT_LEVEL_TYPE_PRIORITY))
+
+    @level_type_priority.setter
+    def level_type_priority(self, new_value: list[str]):
+        self.update('level_type_priority', new_value)
+
+    @property
     def bless_priority(self) -> list[str]:
         """祝福优先级(祝福全名,和数据表 name 一致);名单里的排前面。"""
         return self.get('bless_priority', [])
@@ -330,6 +375,7 @@ class DivUniStrategyConfig(YamlConfig):
                           for entry in priority.get('avoid', [])],
             },
             shop_type_priority=list(self.shop_type_priority),
+            level_type_priority=list(self.level_type_priority),
             bless_priority=list(self.bless_priority),
             curio_priority=list(self.curio_priority),
             curio_blacklist=list(self.curio_blacklist),
