@@ -224,6 +224,11 @@ def _coerce_tagged_union(branches: 'list[type]', value: dict) -> 'Any':
     return by_name[tag].from_dict(payload)
 
 
+def _is_non_bool_int(value: 'Any') -> bool:
+    """值是整数且不是 bool(bool 是 int 子类,不排除会让 true 借整数通道进 float 注解)。"""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _coerce_value(annotation: 'Any', value: 'Any') -> 'tuple[bool, Any]':
     """把 JSON 值规整为注解形态(值→注解的**单一规整源**)。
 
@@ -240,6 +245,9 @@ def _coerce_value(annotation: 'Any', value: 'Any') -> 'tuple[bool, Any]':
       的定长异构形态不做);
     - ``tuple``/``set`` 注解(裸或参数化)且值为 list → 纯容器转换(JSON 只有
       list,转换为对应容器)。
+    - ``float`` 注解(含求值失败回退的裸名 ``'float'``)且值为整数且非 bool
+      → 转成小数;转不动(``OverflowError``,如超大整数)→ ``(False, 原值)``,
+      由构造函数自己的范围校验拒。
 
     Returns:
         ``(是否已规整, 规整后的值)``;未规整时值原样返回,由调用方处置
@@ -289,6 +297,14 @@ def _coerce_value(annotation: 'Any', value: 'Any') -> 'tuple[bool, Any]':
             if (_from_dict_type(elem) is not None and isinstance(value, dict)
                     and all(isinstance(e, dict) for e in value.values())):
                 return True, {k: _coerce_value(elem, e)[1] for k, e in value.items()}
+        return False, value
+
+    if annotation is float or (isinstance(annotation, str) and annotation.strip() == 'float'):
+        if _is_non_bool_int(value):
+            try:
+                return True, float(value)
+            except OverflowError:
+                return False, value  # 超大整数转不成小数,原样留给构造函数的范围校验拒
         return False, value
 
     return False, value
@@ -368,6 +384,9 @@ def _value_matches_annotation(value: 'Any', annotation: 'Any') -> bool:
         if annotation is bool:
             return isinstance(value, bool)   # bool 是 int 子类,必须先判
         if annotation in (str, int, float):
+            if annotation is float:
+                # float 容纳整数值(30 与 30.0 数值相同):整数且非 bool 放行
+                return isinstance(value, float) or _is_non_bool_int(value)
             return isinstance(value, annotation)
         if annotation is list:
             return isinstance(value, list)
@@ -397,6 +416,9 @@ def _value_matches_annotation(value: 'Any', annotation: 'Any') -> bool:
             expected = checks[name]
             if expected is bool:
                 return isinstance(value, bool)
+            if expected is float:
+                # 与类型对象分支同规则:float 容纳整数值,整数且非 bool 放行
+                return isinstance(value, float) or _is_non_bool_int(value)
             return isinstance(value, expected)
         return True
     return True
@@ -406,9 +428,9 @@ def coerce_params(cls: type, args: dict) -> dict:
     """实例化前,把各参数的 JSON 值规整为注解形态(单一源 = ``_coerce_value``)。
 
     覆盖 dataclass+from_dict 及其 Optional/Union 分支、list/dict 容器元素级
-    规整、tuple/set 注解的 list 值转换;不适用规整的参数原样保留。返回新
-    dict(不就地改调用方传入的 args)。可行性已由 ``validate_args`` 干跑校验,
-    此处按同一函数真跑,行为不漂移。
+    规整、tuple/set 注解的 list 值转换、float 注解收整数转小数;不适用规整
+    的参数原样保留。返回新 dict(不就地改调用方传入的 args)。可行性已由
+    ``validate_args`` 干跑校验,此处按同一函数真跑,行为不漂移。
     """
     try:
         sig = inspect.signature(cls.__init__)

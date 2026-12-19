@@ -17,8 +17,7 @@ class DivUniMoveForward(SrOperation):
     依赖位置的流程不要按固定秒数估路程。
 
     :param seconds: 走多少秒,取值 0.1~3.0,默认 0.5;超出范围构造时抛
-        ValueError。要传带小数的数(如 0.5),传整数(如 1)项目服务会按
-        类型不符拒掉。
+        ValueError。传整数也收,项目服务自动转成小数(如传 1 按 1.0 执行)。
     """
 
     #: seconds 取值范围(秒)
