@@ -85,8 +85,8 @@ MIN_DOOR_WIDTH_RATIO: float = 0.3
 #: 红色感叹号警告投影 0.076~0.109(线条加点阵拼的),门最低 0.156(人走到侧面
 #: 只剩右缘亮边)(离线核对口径)
 MIN_DOOR_RAW_FILL_RATIO: float = 0.13
-#: 纵向合并的门槛(像素):近景门板会被画面正中的窗框竖切成左右两半,两块
-#: 都竖得比它高、上下范围重叠、中间空隙不超过较窄一块宽度的一半,并成一块
+#: 纵向合并的门槛(像素):近景门板会被人物、门缝竖切成左右两块,两块
+#: 都竖得比它高、上下范围重叠、中间空隙不超过较窄一块的宽度,并成一块
 #: (门槛取「块高 300」的量级,离线近景帧上两半各约
 #: 400 像素高、门框空隙几十像素)
 VERTICAL_MERGE_MIN_HEIGHT: int = 300
@@ -254,7 +254,7 @@ def door_lateral_deviation(door: DoorTarget, half_width: int) -> int:
 
 def _blobs_joinable(blob_a: list[int], blob_b: list[int]) -> bool:
     """两块能不能合成一块门板:横向范围重叠;或两块都竖高、上下范围重叠、
-    中间横向空隙不超过较窄一块宽度的一半(窗框竖切的近景门板)。"""
+    中间横向空隙不超过较窄一块的宽度(人物、门缝竖切的近景门板)。"""
     if blob_a[0] < blob_b[2] and blob_b[0] < blob_a[2]:
         return True
     if (blob_a[3] - blob_a[1] < VERTICAL_MERGE_MIN_HEIGHT
@@ -265,7 +265,14 @@ def _blobs_joinable(blob_a: list[int], blob_b: list[int]) -> bool:
     gap = max(blob_a[0], blob_b[0]) - min(blob_a[2], blob_b[2])
     width_a = blob_a[2] - blob_a[0]
     width_b = blob_b[2] - blob_b[0]
-    return gap <= min(width_a, width_b) / 2
+    return gap <= min(width_a, width_b)
+
+
+def _blob_vertically_full(blob: list[int], region_top: int, region_bottom: int) -> bool:
+    """门板块的上下沿都顶到所在搜索区的上下边界(框高被边界截断,不是门板
+    真实高度)。"""
+    return (blob[1] <= region_top + DOOR_CUT_EDGE_TOLERANCE_PX
+            and blob[3] >= region_bottom - DOOR_CUT_EDGE_TOLERANCE_PX)
 
 
 def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> DoorTarget | None:
@@ -273,12 +280,13 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
 
     做法(离线核对口径):按 HSV 取粉色像素(门板板面段 ∪ 门板右缘亮边段,
     两段颜色范围的并集) → 形态学连块去碎点 → 面积门槛过滤 → 横向范围重叠
-    的块并成一块;两块都竖高、上下范围重叠、中间空隙小的也并(近景门板被
-    窗框竖切两半)→ 剔掉面积不足 MIN_DOOR_AREA 的、横扁的(高小于宽:高处
-    的广告牌之类,实机 240×94 把人物带反了方向)、细竖条(宽高比低于
-    MIN_DOOR_WIDTH_RATIO:霓虹灯柱 56×343)和空心块(框内原始颜色命中占比
-    低于 MIN_DOOR_RAW_FILL_RATIO:红色感叹号警告投影是线条加点阵拼的,
-    靠形态学才连成块),剩下面积最大的那块就是门板。
+    的块并成一块;两块都竖高、上下范围重叠、中间空隙不超过较窄一块宽度的
+    也并(近景门板被人物、门缝竖切)→ 剔掉面积不足 MIN_DOOR_AREA 的、横扁
+    的(高小于宽且上下没顶满搜索区边界:高处的广告牌之类,实机 240×94 把
+    人物带反了方向;上下顶满时框高被边界截断,不再拿它比宽度)、细竖条
+    (宽高比低于 MIN_DOOR_WIDTH_RATIO:霓虹灯柱 56×343)和空心块(框内原始
+    颜色命中占比低于 MIN_DOOR_RAW_FILL_RATIO:红色感叹号警告投影是线条加
+    点阵拼的,靠形态学才连成块),剩下面积最大的那块就是门板。
 
     :param region: 区域截图,RGB 口径
     :param origin_x: 区域左上角在画面里的横坐标(输出坐标换回画面坐标系)
@@ -328,13 +336,24 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
 
     if len(blobs) == 0:
         return None
-    door_blobs = [blob for blob in blobs
-                  if blob[4] >= MIN_DOOR_AREA
-                  and blob[3] - blob[1] >= blob[2] - blob[0]
-                  and blob[2] - blob[0] >= MIN_DOOR_WIDTH_RATIO * (blob[3] - blob[1])
-                  and int(raw_mask[blob[1] - origin_y:blob[3] - origin_y,
-                                   blob[0] - origin_x:blob[2] - origin_x].sum())
-                  >= MIN_DOOR_RAW_FILL_RATIO * (blob[2] - blob[0]) * (blob[3] - blob[1])]
+    region_bottom = origin_y + region.shape[0]
+    door_blobs: list[list[int]] = []
+    for blob in blobs:
+        if blob[4] < MIN_DOOR_AREA:
+            continue
+        height = blob[3] - blob[1]
+        width = blob[2] - blob[0]
+        # 上下被搜索区边界截满的块不判「高不小于宽」:贴着门板正面时框高
+        # 被截断封顶,宽度带着发光带会比它大
+        if height < width and not _blob_vertically_full(blob, origin_y, region_bottom):
+            continue
+        if width < MIN_DOOR_WIDTH_RATIO * height:
+            continue
+        raw_sum = int(raw_mask[blob[1] - origin_y:blob[3] - origin_y,
+                               blob[0] - origin_x:blob[2] - origin_x].sum())
+        if raw_sum < MIN_DOOR_RAW_FILL_RATIO * width * height:
+            continue
+        door_blobs.append(blob)
     if len(door_blobs) == 0:
         return None
     best = max(door_blobs, key=lambda blob: blob[4])
