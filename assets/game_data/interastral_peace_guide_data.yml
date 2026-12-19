@@ -218,8 +218,8 @@
 
         - mission_name: "毁灭之蕾"
           show_in_power_plan: true
-          display_name: "毁灭-麟渊境"
-          region_name: '麟渊境'
+          display_name: "毁灭-鳞渊境"
+          region_name: '鳞渊境'
           power: 10
 
         - mission_name: "毁灭之蕾"
@@ -436,7 +436,7 @@
         - mission_name: "鸣雷之形"
           show_in_power_plan: true
           display_name: "雷-鸣雷之形"
-          region_name: "廻星港"
+          region_name: "残响回廊"
           power: 30
 
         - mission_name: "烬日之形"
@@ -484,7 +484,7 @@
         - mission_name: "孽兽之形"
           show_in_power_plan: true
           display_name: "量子-孽兽之形"
-          region_name: "麟渊境"
+          region_name: "鳞渊境"
           power: 30
 
         - mission_name: "空海之形"
@@ -672,16 +672,16 @@
           region_name: "匹诺康尼大剧院"
           power: 30
 
-        - mission_name: "蛀星的旧靥·历战余响"
+        - mission_name: "蛀星的旧魇·历战余响"
           show_in_power_plan: true
-          display_name: "蛀星的旧靥"
+          display_name: "蛀星的旧魇"
           region_name: "禁闭舱段"
           power: 30
 
         - mission_name: "不死的神实·历战余响"
           show_in_power_plan: true
           display_name: "不死的神实"
-          region_name: "麟渊境"
+          region_name: "鳞渊境"
           power: 30
 
         - mission_name: "寒潮的落幕·历战余响"
