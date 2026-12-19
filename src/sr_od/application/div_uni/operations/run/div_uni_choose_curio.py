@@ -8,7 +8,10 @@ from sr_od.application.div_uni.obs.recognizers.div_uni_choose_common import (
     card_option,
     read_curio_cards,
 )
-from sr_od.application.div_uni.operations.run.div_uni_pick_card import (
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    CURIO_SCREEN,
+)
+from sr_od.application.div_uni.operations.run.div_uni_strategy import (
     CLICK_CHECK_WAIT_SECONDS,
     FADE_IN_WAIT_SECONDS,
     MAX_CARD_CLICKS,
@@ -16,9 +19,6 @@ from sr_od.application.div_uni.operations.run.div_uni_pick_card import (
     START_MAX_WAITS,
     cards_log_text,
     pick_curio,
-)
-from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
-    CURIO_SCREEN,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation

@@ -24,6 +24,8 @@ config/mystool2
 config/sim_uni/app_config.yml
 config/sim_uni/challenge_config/*.yml
 !config/sim_uni/challenge_config/*_sample.yml
+config/div_uni/strategy/*
+!config/div_uni/strategy/*.sample.yml
 config/*[!_sample].yml
 config/app_run_record/
 config/[0-9]*/

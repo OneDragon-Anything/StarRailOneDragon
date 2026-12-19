@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from one_dragon.base.operation.application.plugin_info import PluginSource
 from one_dragon.base.operation.one_dragon_context import OneDragonContext
 from one_dragon.utils import i18_utils, os_utils
+from one_dragon.utils.log_utils import log
 from sr_od.application.assignments.assignments_run_record import AssignmentsRunRecord
 from sr_od.application.buy_xianzhou_parcel.buy_xianzhou_parcel_run_record import (
     BuyXianZhouParcelRunRecord,
@@ -65,6 +66,7 @@ if TYPE_CHECKING:
     from sr_od.application.currency_war.strategies.impl.cw_strategy import (
         CurrencyWarMatch,
     )
+    from sr_od.application.div_uni.div_uni_strategy_config import DivUniStrategyConfig
     from sr_od.services.character.character_service import CharacterService
     from sr_od.services.currency_war.currency_war_service import CurrencyWarService
     from sr_od.services.div_uni.div_uni_service import DivUniService
@@ -413,6 +415,15 @@ class SrContext(OneDragonContext):
         self.sim_uni_config: SimUniConfig = SimUniConfig(self.current_instance_idx)
         self.sim_uni_record: SimUniRunRecord = SimUniRunRecord(self.sim_uni_config, self.current_instance_idx, game_refresh_hour_offset)
 
+        from sr_od.application.div_uni.div_uni_config import DivUniConfig
+        from sr_od.application.div_uni.div_uni_strategy_config import (
+            DivUniStrategyConfig,
+            get_all_div_uni_strategy_configs,
+        )
+        self.div_uni_config: DivUniConfig = DivUniConfig(self.current_instance_idx)
+        self.div_uni_strategy_config: DivUniStrategyConfig | None = self._load_div_uni_strategy_config(
+            get_all_div_uni_strategy_configs())
+
         self.assignments_run_record: AssignmentsRunRecord = AssignmentsRunRecord(self.current_instance_idx, game_refresh_hour_offset)
         self.nameless_honor_run_record: NamelessHonorRunRecord = NamelessHonorRunRecord(self.current_instance_idx, game_refresh_hour_offset)
         self.daily_training_run_record: DailyTrainingRunRecord = DailyTrainingRunRecord(self.current_instance_idx, game_refresh_hour_offset)
@@ -429,6 +440,28 @@ class SrContext(OneDragonContext):
 
     def on_switch_instance(self) -> None:
         self.init_controller()
+
+    def _load_div_uni_strategy_config(self,
+                                      configs: list['DivUniStrategyConfig'],
+                                      ) -> 'DivUniStrategyConfig | None':
+        """取当前生效的差分宇宙策略配置:按账号配置里记的名字找;找不到记
+        警告、退回「默认-通用」;它也没有,取第一份出厂预设;连出厂预设都没有,
+        取清单里第一份;一份都没有,返回 None。运行时才发现的外部输入,不报错。"""
+        matched = next(
+            (config for config in configs if config.module_name == self.div_uni_config.strategy),
+            None)
+        if matched is not None:
+            return matched
+
+        fallback = (next((config for config in configs
+                         if config.is_sample and config.module_name == '默认-通用'), None)
+                    or next((config for config in configs if config.is_sample), None)
+                    or (configs[0] if configs else None))
+        log.warning(
+            '差分宇宙策略配置 %s 在 config/div_uni/strategy/ 里找不到,'
+            '改用 %s', self.div_uni_config.strategy,
+            fallback.module_name if fallback is not None else '(目录里没有任何配置)')
+        return fallback
 
     @property
     def sim_uni_challenge_config(self) -> SimUniChallengeConfig | None:

@@ -118,7 +118,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 
 - 对局里的快速恢复弹窗长什么样、能不能在里面吃奇巧零食、和 `fast_recover_dialog.yml` 是不是同一套界面。这个窗口在对局里还没触发过。op 遇到它弹出来：先存一张截图，只点「取消」，不选任何消耗品，再把截图交给负责人。
 
-## 3. 游戏数据（祝福 / 奇物 / 方程 / 面具）
+## 3. 游戏数据与策略配置
 
 差分宇宙里会出现在「选择祝福」「选择奇物」等页上的条目数据，放在 `assets/game_data/div_uni/` 下五个文件里，由 `DivUniService`（`src/sr_od/services/div_uni/div_uni_service.py`）懒加载读取：
 
@@ -138,7 +138,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 - 识别祝福页、奇物页会返回识别到的选项，对不上数据表时是 None。
 - 事件表由生成脚本从 BWIKI 生成，生成时读一份手维护的实机覆盖表 `scripts/div_uni_event_overrides.yml`；实机核对出的差异写在覆盖表里，重跑不会冲掉。
 - 事件表是手维护和脚本生成混出来的，和四个纯生成的表不一样：改实机口径改覆盖表，不改 `event.json`。
-- 选祝福、选奇物的 op（`DivUniChooseBless` / `DivUniChooseCurio`）用和画面识别器同一套读卡函数读本页的卡，挑卡时读数据表条目的星级（奇物先看负面标记，避开负面再比星级）；以后做挑卡策略只改 `src/sr_od/application/div_uni/operations/run/div_uni_pick_card.py` 里 `pick_bless` / `pick_curio` 两个函数。
+- 选祝福、选奇物的 op（`DivUniChooseBless` / `DivUniChooseCurio`）用和画面识别器同一套读卡函数读本页的卡，挑卡时读数据表条目的星级（奇物先看负面标记，避开负面再比星级）；挑卡规则和事件选项的策略纯函数都在 `src/sr_od/application/div_uni/operations/run/div_uni_strategy.py`：挑祝福 `pick_bless`、挑奇物 `pick_curio`，事件选项认清单 `match_option`、排序 `plan_event_options`。
 
 重新生成（版本更新后数据变了才跑，要外网）：
 
@@ -146,6 +146,26 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 uv run python skills/sr-od-dev-div-uni/scripts/fetch_bwiki_div_uni.py   # 拉 BWIKI 缓存到 .debug/game_data/div_uni/wiki/
 uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存 → 五个数据文件（校验不过不写盘）
 ```
+
+### 3.1 策略配置
+
+差分宇宙自动化按用户定的取舍选东西（事件选项、祝福、奇物、方程的优先顺序，进什么商店、买不买名单外的），放在 `config/div_uni/strategy/`：一份配置一个文件、文件名就是配置名（可用中文）。出厂自带四份默认配置（`默认-通用.sample.yml`、`默认-耀变流.sample.yml`、`默认-逆会心流.sample.yml`、`默认-基础伤害流.sample.yml`）：`.sample.yml` 是框架认的样本名，只读、随软件更新；用户复制一份出来（去掉 `.sample`）改自己的，升级互不冲掉。配置类 `DivUniStrategyConfig`（`src/sr_od/application/div_uni/div_uni_strategy_config.py`），加载即校验（事件清单结构、商店种类、开关、黑名单和优先级不重叠），不对抛 `ValueError`；名字在游戏数据表里对不上的条目不报错、只是不生效。配置由人维护，不用脚本重新生成。
+
+九个字段：
+
+| 键 | 类型 | 默认值 |
+|---|---|---|
+| `event_option_priority` | 表：`prefer`、`avoid` 两个名单，每条带 `event`、`option` | 出厂名单（四份默认配置相同） |
+| `shop_type_priority` | 名单 | `['祝福商店']` |
+| `bless_priority` | 名单（祝福全名） | 出厂名单 |
+| `curio_priority` | 名单（奇物全名） | 出厂名单 |
+| `curio_blacklist` | 名单（奇物全名） | 出厂名单：自动化体验、银河大乐透、钢筋铁骨按摩器 |
+| `equation_priority` | 名单（方程全名） | 出厂名单 |
+| `bless_buy_priority_only` | 开关 | `true` |
+| `curio_buy_priority_only` | 开关 | `true` |
+| `equation_buy_priority_only` | 开关 | `true` |
+
+黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
 
 ## 4. 自主推进
 
