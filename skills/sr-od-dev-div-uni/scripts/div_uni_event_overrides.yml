@@ -1,0 +1,104 @@
+# 差分宇宙事件表的实机覆盖表(手维护,build_div_uni_data.py 每次生成都读它、合进结果,重跑不会冲掉)。
+# 实机核对出的差异写在这里,不直接改 event.json;改 BWIKI 口径的差异也在这里改回实机写法。
+# 三种条目:
+#   add_events:   补录整个事件(BWIKI 没词条、或页面「模式」没标当期赛季按乐园漫记查不到),source=manual
+#   add_options:  给已有事件补一个 BWIKI 页面漏收的选项,source=manual
+#   edit_options: 改一条选项的文字(实机画面和 BWIKI 不一样),source=override,bwiki_text 由生成器留 BWIKI 原文
+# 定位方式:add_options / edit_options 用「BWIKI 的事件名」;edit_options 另加「bwiki_title = BWIKI 标题行原文」。
+# 定位与查重按生成器 normalize_text 的统一写法比对(去空白与引号星号间隔号省略号,全角括号冒号逗号叹号问号转半角);
+# BWIKI 改版后定位对不上会校验失败、不写盘,提醒人来更新本表。
+
+add_events:
+  # BWIKI 页面「模式」列表没标乐园漫记,SMW 按乐园漫记查不到;实机(乐园漫记)确认出现,选项按实机画面口径
+  - name: 自灭者的火种
+    category: 事件
+    version: '1.0'
+    seasons: [乐园漫记]
+    options:
+      - title: 接受『自灭』的火种，摧毁黑匣。
+        desc: 获得2个随机负面奇物；获得2个2-3星祝福
+        modes: [乐园漫记]
+      - title: 拒绝。
+        desc: 强化4个随机祝福
+        modes: [乐园漫记]
+      - title: 你还可以『强化』这种信念。
+        desc: 获得2个随机负面奇物；获得2个强化后的1-3星祝福
+        modes: [乐园漫记]
+  # BWIKI 页面「模式」写成错别字「乐园漫事」,SMW 按乐园漫记查不到;实机(乐园漫记)确认出现,选项同页面基础字段
+  - name: 菠萝面包
+    category: 菠萝面包
+    version: '2.5'
+    seasons: [乐园漫记]
+    options:
+      - title: 选择菠萝。
+        desc: 获得3个随机祝福，并获得负面奇物：菠萝。
+        modes: [人间喜剧, 千面英雄, 乐园漫记]
+      - title: 选择面包。
+        desc: 放弃挑战。
+        modes: [人间喜剧, 千面英雄, 乐园漫记]
+      - title: 喝瓶水冷静冷静。
+        desc: 随机获得3个微妙的奇物。
+        modes: [人间喜剧, 千面英雄, 乐园漫记]
+
+  # 商店站的 NPC 交易事件,BWIKI 没有词条,实机(第十一/十六轮)确认画面与选项;商店购买策略按标题行认「打开…商店。」
+  - name: 阮·梅方程商店
+    category: 交易
+    version: ''
+    seasons: [乐园漫记]
+    options:
+      - title: 打开方程商店。
+        desc: 进商店页
+        modes: [乐园漫记]
+      - title: 离开。
+        desc: 关闭事件
+        modes: [乐园漫记]
+  - name: 黑塔奇物商店
+    category: 交易
+    version: ''
+    seasons: [乐园漫记]
+    options:
+      - title: 打开奇物商店。
+        desc: 进商店页
+        modes: [乐园漫记]
+      - title: 离开。
+        desc: 关闭事件
+        modes: [乐园漫记]
+
+add_options:
+  # 这两个页面的选项写在 {{#loop}} 循环模板定义的变量里,生成器不模拟解析器函数,按页面汇总/资料口径补
+  - event: 妙笔生花
+    title: 坚持作画
+    desc: 花费25/50/100/200宇宙碎片，有25%/50%/75%/100%概率获得1个方程所需的3星祝福（按轮次变）。
+    modes: []
+  - event: 妙笔生花
+    title: 任何时候，放弃作画
+    desc: 获得1个随机祝福。
+    modes: []
+  - event: 骇客与水手
+    title: 捞取更多深层数据
+    desc: 90%/70%/50%/30%/10%概率使奖励翻倍，10%/30%/50%/70%/90%概率清空奖励
+    modes: []
+  - event: 骇客与水手
+    title: 向数据表层上浮
+    desc: 领取所有奖励并离开（当前奖励：100/200/400/800/1600/3200宇宙碎片）
+    modes: []
+  - event: 骇客与水手
+    title: 收拾残存的数据
+    desc: 获得50宇宙碎片
+    modes: []
+
+edit_options:
+  # 实机画面写「孔罗式」,BWIKI 页面写「扎罗式」,标题行是匹配键,按实机改
+  - event: 像素世界•隐藏关
+    bwiki_title: 选择二号：它打了个安达吐尔•扎罗式呼噜。
+    title: 选择二号：它打了个安达吐尔•孔罗式呼噜。
+  # 同类服务实机画面统一收 50 宇宙碎片(第十五/十六轮),BWIKI 页面变体参数写 25,按实机改
+  - event: 维护市容（区域）
+    bwiki_title: 不管怎样，做点什么。
+    desc: 消耗50宇宙碎片，指定1个区域，为其附加1个随机信标（剩余2次）
+  - event: 维护市容（区域）
+    bwiki_title: 赶紧让这一地碎片消失。
+    desc: 消耗50宇宙碎片，指定1个区域，删除其所有信标（剩余2次）
+  - event: 维护市容（区域）
+    bwiki_title: 我要换一份工作。
+    desc: 消耗50宇宙碎片，删除1个指定区域（剩余2次）

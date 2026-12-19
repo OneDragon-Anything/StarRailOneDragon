@@ -1,0 +1,3838 @@
+{
+  "fetched_at": "2026-12-19T18:06:13",
+  "events": [
+    {
+      "id": 1,
+      "name": "*完美*大挑战！",
+      "category": "阿哈玩偶",
+      "version": "1.3",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "开展一次*完美型男*挑战！",
+          "desc": "花费40宇宙碎片。 / 花费25宇宙碎片。",
+          "modes": [
+            "模拟宇宙",
+            "寰宇蝗灾",
+            "黄金与机械",
+            "不可知域",
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "走开。",
+          "desc": "小心有诈！",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "一抹色彩",
+      "category": "一抹色彩",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "淡金色。",
+          "desc": "获得300宇宙碎片。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "血红色。",
+          "desc": "获得3个随机1-2星奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "深灰色。",
+          "desc": "获得3个随机1-2星祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "三只小猪",
+      "category": "三只小猪",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "和序列扑满玩一下。",
+          "desc": "进入三只扑满的房间，小心别让它们溜走了。 / 进入三只扑满的房间，胜利后额外获得200宇宙碎片",
+          "modes": [
+            "模拟宇宙",
+            "寰宇蝗灾",
+            "黄金与机械",
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "抱抱被孤立的亚种扑满",
+          "desc": "体型巨大的亚种扑满，击败后获得2-3星方程",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "你不愿伤害扑满",
+          "desc": "放弃战斗，直接获得2个随机2-3星祝福",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "人生如菜（其一）",
+      "category": "人生如菜",
+      "version": "2.7",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "惩凶除恶",
+          "desc": "追击暴露的药王信徒，胜利后获得2个1-3星祝福",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "守望安宁",
+          "desc": "协助工造司修理失控机巧，胜利后获得2个1-3星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "作弊代码（其一）",
+      "category": "事件",
+      "version": "1.6",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "拿200块钱。",
+          "desc": "没有风险。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "获得4个随机奇物。",
+          "desc": "有点风险。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "钱和奇物全要了。",
+          "desc": "老赌徒出现了。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "你不需要。",
+          "desc": "这种游戏不可开启。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "假期商人",
+      "category": "事件",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "不买假期，我爱打工。",
+          "desc": "获得300宇宙碎片。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "打败你，假期也是我的。",
+          "desc": "进入战斗，胜利后获得250愿力",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "为了假期，花钱也值得！",
+          "desc": "花400宇宙碎片，获得1个奇遇类区域",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "像素世界",
+      "category": "像素",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "爬进左边的管道。",
+          "desc": "获得150宇宙碎片。",
+          "modes": [
+            "不可知域",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "跳上右边的砖块。",
+          "desc": "全部角色各自损失20%当前生命值；获得2个随机1-2星奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "四处乱蹦，探索隐藏砖块！",
+          "desc": "有80%的概率获得4个随机1星组件。",
+          "modes": [
+            "不可知域\n\n  <!-- 乐园漫记 -->"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "像素世界•隐藏关",
+      "category": "像素",
+      "version": "1.3",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "选择四号：它装饰着小蝴蝶结！",
+          "desc": "获得2个方程所需命途的祝福。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "选择三号：它的牙齿生锈了…",
+          "desc": "获得1个1-3星方程。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "选择二号：它打了个安达吐尔•孔罗式呼噜。",
+          "desc": "强化5个随机2-3星祝福。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "override",
+          "bwiki_text": {
+            "title": "选择二号：它打了个安达吐尔•扎罗式呼噜。",
+            "desc": "强化5个随机2-3星祝福。"
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "冒牌眷属",
+      "category": "冒牌眷属",
+      "version": "3.1",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "无视暗示，进行公平的决斗。",
+          "desc": "战斗胜利后获得2个1-2星祝福",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "接受好处，在决斗中放水。",
+          "desc": "战斗胜利后额外获得200宇宙碎片，敌人额外增加助力",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "不行，得加钱。",
+          "desc": "战斗胜利后额外获得1个1-2星方程，敌人获得绝强的助力",
+          "modes": [
+            "乐园漫记",
+            "千面英雄"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "冥界航行",
+      "category": "冥界航行",
+      "version": "3.8",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "做一艘船去往彼岸。",
+          "desc": "获得5/10/15次随机奖励，驶出冥滩。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "或许还不是时候。",
+          "desc": "留在冥滩，下次遇到该事件时奖励更加丰厚。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "借用摆渡人的船只。",
+          "desc": "获得0-10/0-20/0-30次随机奖励，驶出冥滩。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "拾捡冥滩上的甲板残片。",
+          "desc": "获得100宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "出手时机",
+      "category": "出手时机",
+      "version": "3.3",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "选择锈迹斑斑的星盘。",
+          "desc": "消耗150宇宙碎片购买2个1星奇物 / 消耗50宇宙碎片购买2个1星奇物 / 免费获得2个1星奇物和100宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "选择做工扎实的甲胄。",
+          "desc": "消耗250宇宙碎片购买2个2星奇物 / 消耗100宇宙碎片购买2个2星奇物 / 免费获得2个2星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "选择流光溢彩的裙摆。",
+          "desc": "消耗600宇宙碎片购买1个3星奇物 / 消耗200宇宙碎片购买1个3星奇物 / 消耗100宇宙碎片购买1个3星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "晚买享折扣。",
+          "desc": "所有商品获得折扣，但最贵的商品可能被其他人买走",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "剑术练习",
+      "category": "剑术练习",
+      "version": "3.8",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "独自打靶。",
+          "desc": "获得150宇宙碎片，小概率增进技艺。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "找人陪练。",
+          "desc": "获得2个1星祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "去城外闯荡。",
+          "desc": "获得1个1-2星奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "向树庭学者请教。",
+          "desc": "获得1个1-2星方程。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "我已胜券在握。",
+          "desc": "你的技艺已臻巅峰。进入一场艰难的战斗，胜利后获得1个2-3星方程。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "我的剑术愈发娴熟。",
+          "desc": "技艺有所提升，获得50宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "周期性大魔王",
+      "category": "遭遇",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "抓紧时间，删除周期性魔王的生命方程。",
+          "desc": "加入挑战，胜利后获得2个1-3星祝福；在4个轮内取得战斗胜利，额外获得2个1-3星祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "过载周期性魔王的生命方程，争取活下去！",
+          "desc": "加入挑战，获得2个1-2星祝福；坚持4轮没有角色陷入无法战斗状态，额外获得1个奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "name": "商店街一番战",
+      "category": "事件",
+      "version": "2.7",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "辣到怀疑人生的软糖",
+          "desc": "获得1个3星方程，获得1个随机负面奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "麻到怀疑妖生的硬糖",
+          "desc": "舍弃5个随机奇物，获得1个3星奇物",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "叽里咕噜无语水果糖",
+          "desc": "获得300宇宙碎片，获得1个和宇宙碎片相关的奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "垃圾交响曲",
+      "category": "垃圾交响曲",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "我绝不会背叛人类。",
+          "desc": "进入一场对阵垃圾桶的战斗，胜利后获得2个随机1-3星奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "我才是垃圾桶之王！",
+          "desc": "进入挑战冉比希三世的战斗，胜利后获得3个可损毁奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "name": "培养皿",
+      "category": "培养皿",
+      "version": "2.6",
+      "seasons": [
+        "乐园漫记",
+        "千面英雄"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "触碰理性。",
+          "desc": "有概率获得3星奇物。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "触碰感性。",
+          "desc": "有概率获得3星祝福。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "向深处沉没。",
+          "desc": "求知毫无意义。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "我是谁？",
+          "desc": "获得1个3星组件。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "name": "多数派报告",
+      "category": "多数派报告",
+      "version": "2.7",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "敲晕手法的黄金脑袋",
+          "desc": "获得150宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "敲晕动机的钻石脑袋",
+          "desc": "10%概率获得5个随机祝福，40%概率获得2个随机奇物，50%概率获得100宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "name": "多洛斯骰子",
+      "category": "多洛斯骰子",
+      "version": "3.1",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "要不跟风试试看？",
+          "desc": "投入200宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "我不会再上当了。",
+          "desc": "你对大乐透类产品有心理阴影",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "name": "奇美拉辩工作",
+      "category": "奇美拉辩工作",
+      "version": "3.8",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "好有道理！",
+          "desc": "获得3个随机1-2星祝福",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "批准其他奇美拉放假。",
+          "desc": "获得2个方程所需祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "给我回去工作！",
+          "desc": "进入战斗，胜利后获得3个方程所需祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "你这是诡辩！",
+          "desc": "强化5个随机祝福 / 强化8个随机祝福",
+          "modes": [
+            "乐园漫记",
+            "千面英雄"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "工作是没有意义的。",
+          "desc": "获得1个负面奇物，然后获得3个方程所需祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "name": "妙笔生花",
+      "category": "妙笔生花",
+      "version": "2.7",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "坚持作画",
+          "desc": "花费25/50/100/200宇宙碎片，有25%/50%/75%/100%概率获得1个方程所需的3星祝福（按轮次变）。",
+          "modes": [],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "任何时候，放弃作画",
+          "desc": "获得1个随机祝福。",
+          "modes": [],
+          "source": "manual",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "name": "孤独，太空美虫，模拟宇宙（其一）",
+      "category": "太空美虫",
+      "version": "1.3",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "喂食厄勒特希亚星系「海盐点心」。",
+          "desc": "舍弃1个奇物；有概率获得3个随机奇物。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "使用洗车星埠口特产「清洁泡沫」。",
+          "desc": "舍弃1个祝福；有概率获得4个随机祝福。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "喂食漩涡星聚落「特饮奶茶」。",
+          "desc": "舍弃100宇宙碎片；有概率获得400宇宙碎片。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "name": "宿敌（其一）",
+      "category": "异常",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "是时候付出代价了，智械！",
+          "desc": "进入战斗，胜利后获得50宇宙碎片和1个等级为5的【异常】区域",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "不是此地，不是此机。",
+          "desc": "获得100宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "name": "寰宇舞者的启示",
+      "category": "银河商人",
+      "version": "1.3",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "抽签。",
+          "desc": "花费50宇宙碎片；当前有30%/65%/100%概率可以抽到命运的启示。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "name": "尼尔迪斯牌（灯鱼篇）",
+      "category": "事件",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "翻开牌。",
+          "desc": "每次成功将获得祝福，失败进入战斗。当前有30%/60%/90%/100%概率失败。 / 每次成功将获得祝福，失败进入战斗，胜利后获得2-3星祝福。当前有20%/40%/60%/80%/100%概率失败。 / 每次成功将获得组件，失败进入战斗。当前有40%/70%/100%概率失败。",
+          "modes": [
+            "模拟宇宙",
+            "寰宇蝗灾",
+            "黄金与机械",
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记",
+            "不可知域"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "放弃。",
+          "desc": "风险管理很重要。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "name": "巨狮竞技",
+      "category": "巨狮竞技",
+      "version": "3.3",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "对巨狮摆出挑衅的姿势。",
+          "desc": "战斗难度提升，胜利后获得更丰富的奖励",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "少废话，直接打。",
+          "desc": "进入一场战斗，胜利后获得1个随机1-2星祝福和100宇宙碎片",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "我要打十个！",
+          "desc": "战斗难度进一步提升，胜利后获得非常丰富的奖励",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "少废话，继续打。",
+          "desc": "进入一场艰难的战斗，胜利后获得1个随机1-2星祝福，1个随机1-2星奇物和150宇宙碎片",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "今天你两必须死一个。",
+          "desc": "进入一场非常艰难的战斗，胜利后获得1个2星方程，2个随机1-2星祝福和2个随机1-2星奇物",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "name": "帝国遗产",
+      "category": "帝国遗产",
+      "version": "2.3",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "触摸帝国的遗产。",
+          "desc": "有极低的概率得到遗产的回应：获得300宇宙碎片；获得3个随机祝福；获得3个随机奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "拥抱帝国的遗产。",
+          "desc": "获得1个随机鲁珀特帝国系列奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "接受帝国的遗产。",
+          "desc": "花费300宇宙碎片，获得2个随机鲁珀特帝国系列奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "归还帝国的遗产。",
+          "desc": "失去奇物：鲁珀特帝国差分机；获得2400宇宙碎片；24个随机祝福；24个随机奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "name": "幻月之下（烬土）",
+      "category": "事件",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "创造足以重建家园的财富。",
+          "desc": "获得150宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "带大家逃离母星，奔向宇宙。",
+          "desc": "获得1个1-2星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "换取更强的力量，然后复仇！",
+          "desc": "获得1个1星方程",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "只愿结束这乱世就好。",
+          "desc": "正如这片大地上无数人祈求的那样",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "幻月之下（现代）",
+      "category": "事件",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "一定得多多搞钱！",
+          "desc": "获得150宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "好想成为人类啊。",
+          "desc": "获得1个1-2星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "力量，我要力量！",
+          "desc": "获得1个1星方程",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "只愿守护「欢愉」的荣光。",
+          "desc": "但在流水般变化的当下，欢愉又岂能如一？",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "name": "幻月之下（画中）",
+      "category": "事件",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "享受比赛就好。",
+          "desc": "获得150宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "把世界往想要的方向塑造。",
+          "desc": "获得1个1-2星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "给众人整个大活。",
+          "desc": "获得1个1星方程",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "只愿画中的安宁永存。",
+          "desc": "但或许有一天，画卷会因此消亡",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "name": "幽默，崭新出厂",
+      "category": "事件",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "讲一个针对有机体的笑话。",
+          "desc": "花50宇宙碎片，将1个负面奇物替换为随机1-2星奇物",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "讲一个压箱底的笑话。",
+          "desc": "花50宇宙碎片，获得3个随机信标，可能会出现负面信标",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "讲一个地狱笑话。",
+          "desc": "花50宇宙碎片，删除1个指定区域",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "抖个机灵。",
+          "desc": "获得3个随机奇物，可能包含负面奇物和微妙奇物",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "name": "异种收容",
+      "category": "事件",
+      "version": "3.3",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "先饶你一命。",
+          "desc": "离开",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "还笑！收你来了。",
+          "desc": "进入一场艰难的战斗，获胜后获得1个3星祝福和200宇宙碎片",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "name": "愚人船",
+      "category": "愚人船",
+      "version": "2.6",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "狰狞面具的笑话。",
+          "desc": "获得1个带来笑容的奇物。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "咧嘴面具的笑话。",
+          "desc": "获得500宇宙片碎。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "舞会面具的笑话。",
+          "desc": "获得1个描绘喜悦的方程。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "狐狸面具的笑话。",
+          "desc": "获得3个2-3星的物奇。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "完整面具的笑话。",
+          "desc": "获得大量宇宙碎片。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "破碎面具的笑话。",
+          "desc": "获得1个5星祝福。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "name": "成功的标准比",
+      "category": "事件",
+      "version": "3.1",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "我吃你家大米了？",
+          "desc": "拒绝接受审判，并抢走他的300宇宙碎片。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "我有罪，我有罪啊！",
+          "desc": "获得1个绝对失败处方，获得400宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "天呐，我也不想这么成功。",
+          "desc": "获得2个绝对失败处方，获得1个3星方程。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "我需要一些挑战。",
+          "desc": "获得3个绝对失败处方，获得1个3星奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "与法官辩论！！",
+          "desc": "获得1个3星祝福",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "name": "我们是牛仔",
+      "category": "遭遇",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "让他们见识见识真正的「牛仔」。",
+          "desc": "进入战斗，胜利后抢夺2个1-2星祝福和150宇宙碎片。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "直接投降。",
+          "desc": "失去100宇宙碎片，全部角色各自损失50%当前生命值，然后获得1个1-2星奇物。 / 失去100宇宙碎片，全部角色各自损失20%当前生命值，然后获得2个1-2星奇物。",
+          "modes": [
+            "乐园漫记",
+            "千面英雄"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "保卫「牛仔」最后的名誉。",
+          "desc": "进入战斗。",
+          "modes": [
+            "不可知域"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "name": "掏垃圾桶大师",
+      "category": "事件",
+      "version": "1.3",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "把你的废物丢进去！",
+          "desc": "舍弃1个奇物，获得3个随机奇物。",
+          "modes": [
+            "人间喜剧",
+            "不可知域",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "垃圾也有自己的*意义*...",
+          "desc": "获得3个损毁的奇物。",
+          "modes": [
+            "人间喜剧",
+            "不可知域",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "离开。",
+          "desc": "你对垃圾桶不感兴趣。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "name": "时间银行（其一）",
+      "category": "时间银行",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "西红柿的末端。",
+          "desc": "我的出生地是：西红柿的末端。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "第Ⅸ机关单位大院。",
+          "desc": "我的出生地是：第Ⅸ机关单位大院。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "黑塔空间站。",
+          "desc": "我的出生地是：黑塔空间站。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "超合金混凝土。",
+          "desc": "我的种族为：超合金混凝土。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "智人。",
+          "desc": "我的种族为：智人。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "食虫菌毯。",
+          "desc": "我的种族为：食虫菌毯。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "取走银行卡。",
+          "desc": "获得150宇宙碎片，请记住您的密保答案。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "name": "时间银行（其二）",
+      "category": "时间银行",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "西红柿的末端。",
+          "desc": "我的出生地是：西红柿的末端。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "第Ⅸ机关单位大院。",
+          "desc": "我的出生地是：第Ⅸ机关单位大院。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "黑塔空间站。",
+          "desc": "我的出生地是：黑塔空间站。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "超合金混凝土。",
+          "desc": "我的种族为：超合金混凝土。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "智人。",
+          "desc": "我的种族为：智人。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "食虫菌毯。",
+          "desc": "我的种族为：食虫菌毯。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "提取本金。",
+          "desc": "获得400宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 8,
+          "title": "提取利息。",
+          "desc": "获得3个1-3星奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 9,
+          "title": "提取知识。",
+          "desc": "获得1个随机2-3星方程。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 10,
+          "title": "提取记忆。",
+          "desc": "获得2个随机3星祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 11,
+          "title": "密保验证失败，先离开吧。",
+          "desc": "获得100宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "name": "昔涟",
+      "category": "昔涟",
+      "version": "3.6",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "完满的大团圆故事。",
+          "desc": "我全都要！",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "激动人心的冒险故事。",
+          "desc": "获得2个赐福残晶和5个对应命途的随机祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "神话色彩的寓言故事。",
+          "desc": "获得2个惊世奇迹。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "name": "星际和平投资机器",
+      "category": "谢债",
+      "version": "1.6",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "投资你的*信任*。",
+          "desc": "花费100宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "不拿。",
+          "desc": "你擅长克制。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "继续投资你的*信任*。",
+          "desc": "花费50%宇宙碎片。 / 花费100%宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "name": "机器人销售终端",
+      "category": "交易",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "吞没销售终端的「防护网」。",
+          "desc": "每次成功将获得祝福。失败触发电击，全部角色各自损失99%当前生命值。当前有20%/40%/60%/80%/100%概率失败。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "购买2个随机祝福。",
+          "desc": "消耗100宇宙碎片。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "离开",
+          "desc": "你没有什么想买的。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "name": "来交换礼物吧",
+      "category": "交易",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "方程覆写。",
+          "desc": "舍弃1个随机2星方程，并获得1个随机3星方程。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "祝福重铸。",
+          "desc": "舍弃1个1-2星祝福， 并随机获得3个方程所需的祝福。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "离开。",
+          "desc": "你不感兴趣。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "name": "杰姆•哈克与杰姆•哈尔",
+      "category": "事件",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "杰姆•哈克的藏品。",
+          "desc": "获得1-2个随机2星祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "转身走开。",
+          "desc": "获得150宇宙碎片。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "付出代价…延续它的运转。",
+          "desc": "全部角色各自损失50%当前生命值，并获得3个随机1-3星祝福。",
+          "modes": [
+            "乐园漫记",
+            "千面英雄"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "name": "棉花糖号",
+      "category": "事件",
+      "version": "3.3",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "加把糖，继续抬升高度。",
+          "desc": "获得2个1-2星奇物与负面奇物：飞向高天Ⅰ型 / 获得3个随机1-2星祝福与负面奇物：飞向高天Ⅱ型 / 获得1个2星方程与负面奇物：飞向高天Ⅲ型",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "关灶，降落。",
+          "desc": "获得150宇宙碎片 / 人最可贵的品质是知道自己的极限 / 在这一刻你知道了生命的可贵",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "name": "棋中戏",
+      "category": "棋中戏",
+      "version": "3.1",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "付出泰坦的恩赐。",
+          "desc": "将方程放上塔兰顿的天平",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "付出奇异的宝物。",
+          "desc": "将奇物放上塔兰顿的天平",
+          "modes": [
+            "乐园漫记",
+            "千面英雄"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "离开。",
+          "desc": "离开这里",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "用神赐交换盾牌。",
+          "desc": "丢弃1个1星方程。进入战斗，在3个轮内击败敌人可以获得2个1星方程",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "用神赐交换长矛。",
+          "desc": "丢弃1个2星方程。进入一场艰难的战斗，在3个轮内击败敌人可以获得2个2星方程",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "用神赐交换战车。",
+          "desc": "丢弃1个3星方程。进入一场极其艰难的战斗，在3个轮内击败敌人可以获得2个3星方程",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "用财富交换匕首。",
+          "desc": "丢弃300宇宙碎片。进入战斗，在3个轮内击败敌人可以获得600宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 8,
+          "title": "用财富交换弓箭。",
+          "desc": "丢弃400宇宙碎片。进入战斗，在3个轮内击败敌人可以获得800宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 9,
+          "title": "用财富交换机运。",
+          "desc": "丢弃500宇宙碎片。进入一场艰难的战斗，在3个轮内击败敌人可以获得1000宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 10,
+          "title": "用宝物交换启示。",
+          "desc": "丢弃1个1星奇物。进入战斗，在3个轮内击败敌人可以获得2个1星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 11,
+          "title": "用宝物交换谋略。",
+          "desc": "丢弃1个2星奇物。进入战斗，在3个轮内击败敌人可以获得2个2星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 12,
+          "title": "用宝物交换奇袭。",
+          "desc": "丢弃1个3星奇物。进入一场艰难的战斗，在3个轮内击败敌人可以获得2个3星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "name": "海之声",
+      "category": "海之声",
+      "version": "3.1",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "向大海献祭蜜酿。",
+          "desc": "消耗100宇宙碎片。提升40％成功率",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "与眷属们对唱。",
+          "desc": "提升40%成功率，但有小概率惊扰眷属",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "靠气势突破海洋！",
+          "desc": "当前成功率：20%。愿扎格列斯庇佑你 / 当前成功率：60％。勇气是大海的赞美诗 / 当前成功率：60％。勇气是大海的赞美诗",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "为海洋献上歌唱。",
+          "desc": "提升40％成功率，但有小概率惊扰眷属 / 提升40％成功率，但有中概率惊扰眷属",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "带走海洋的秘宝。",
+          "desc": "获得2个2-3星祝福和1个1-3星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "我不唱得挺好吗？",
+          "desc": "进入一场艰难的战斗，胜利后获得3个2-3星祝福和1个1-3星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "带走海洋的秘宝",
+          "desc": "获得2个2-3星祝福和1个1-3星奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 8,
+          "title": "有时，勇气也并非无所不能。",
+          "desc": "获得150宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 9,
+          "title": "向眷属们献祭蜜酿。",
+          "desc": "消耗100宇宙碎片。提升40％成功率",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "name": "火漆合成",
+      "category": "火漆合成",
+      "version": "3.8",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "给我强大的火漆！",
+          "desc": "失去所有火漆奇物，获得奇物 开拓火漆。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "想要？那就拿东西来换！",
+          "desc": "失去所有火漆奇物，获得等量随机奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "哪来的怪物？看打！",
+          "desc": "获得500宇宙碎片。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "name": "熔岩",
+      "category": "熔岩",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "重铸武器。",
+          "desc": "舍弃1个奇物，并重新获得它。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "熔炼武器。",
+          "desc": "失去1个随机奇物，获得1个随机1-2星方程。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "精锻武器。",
+          "desc": "舍弃1个奇物，获得1个星级相同或更高的随机奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "name": "特别优惠",
+      "category": "特别优惠",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "让它看看你有多强。",
+          "desc": "只有胜利者才值得投资。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "打不过，溜了溜了。",
+          "desc": "获得150宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "你最好再想想。",
+          "desc": "展示你绝强的战力。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "售货机吐出了商品。",
+          "desc": "获得3个随机祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "这个够了吗？",
+          "desc": "展示你普通的战力。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "售货机亮出了折扣。",
+          "desc": "花费50宇宙碎片，获得2个随机祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "太贵了。",
+          "desc": "你选择离开。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 8,
+          "title": "给我个面子。",
+          "desc": "展示你羸弱的战力。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 9,
+          "title": "售货机亮出了售价。",
+          "desc": "花费200宇宙碎片，获得2个随机祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 10,
+          "title": "我要免费的！",
+          "desc": "进入一场艰难的战斗，胜利后获得2个随机祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "name": "猜拳游戏",
+      "category": "遭遇",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "敏锐察觉星体计算机的*漏洞*。",
+          "desc": "击破更危险的漏洞！进入战斗，胜利后获得1个强化后的1-2星祝福，1个奇物和50宇宙碎片",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "你想起了它的规律！先出剪刀！",
+          "desc": "有概率获得3个随机2星祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "name": "生命分岔（其一）",
+      "category": "生命分岔",
+      "version": "3.1",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "无视错误。",
+          "desc": "消耗50宇宙碎片，获得4个方程所需的祝福，出现错误的概率大幅提高",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "进行修正。",
+          "desc": "获得150宇宙碎片，不会再出现错误",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "name": "电视购物频道",
+      "category": "事件",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "一盒过期甜甜圈。",
+          "desc": "全部角色损失80%当前生命值；获得300宇宙碎片。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "会唱生日快乐的莲花。",
+          "desc": "花费50宇宙碎片；获得2个随机祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "机械匣子。",
+          "desc": "花费100宇宙碎片；获得2个1-2星随机奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "离开这里。",
+          "desc": "你不感兴趣。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "name": "神赐珍宝（其一）",
+      "category": "神赐珍宝",
+      "version": "3.8",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "一套蕴含智慧的叶片袍。",
+          "desc": "获得与祝福有关的奇物「贤人叶袍（休眠）」",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "一瓶治愈伤痛的万灵药。",
+          "desc": "获得与宇宙碎片有关的奇物「绿奇迹（休眠）」",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "一条命运赐福的护身符。",
+          "desc": "获得与方程有关的奇物「列车碎片纪念牌（休眠）」",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "name": "神赐珍宝（其二）",
+      "category": "神赐珍宝",
+      "version": "3.8",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "接受这股力量。",
+          "desc": "神赐珍宝进化为2星，并获得200宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "请求其他奖励。",
+          "desc": "获得2个随机奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "其他人比我更需要它。",
+          "desc": "失去神赐珍宝，获得2个随机奇物和150宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "name": "筑城者",
+      "category": "事件",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "离开。",
+          "desc": "获得150宇宙碎片。",
+          "modes": [
+            "模拟宇宙",
+            "寰宇蝗灾",
+            "黄金与机械",
+            "人间喜剧",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "感恩克里珀星神。",
+          "desc": "获得1个2星奇物。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "name": "红色诱惑",
+      "category": "红色诱惑",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "按下它。",
+          "desc": "没人能拒绝一个红色按钮。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "把手拿开。",
+          "desc": "获得1个3星祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "你在教我做事？",
+          "desc": "反对我，说明我按对了。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "要善于听取意见。",
+          "desc": "获得1个3星祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "都叫你别按按钮了。",
+          "desc": "进入一场艰难的战斗，胜利后获得1个3星祝福和150宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "name": "纯美骑士的帮助",
+      "category": "纯美骑士",
+      "version": "1.3",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "接受纯美骑士「斯狄洛特」的帮助。",
+          "desc": "获得2个强化过的3星祝福。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "接受纯美骑士「憎」的帮助。",
+          "desc": "获得1个3星方程。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "接受纯美骑士「银枝」的帮助。",
+          "desc": "获得3个方程所需命途的祝福。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "接受纯美骑士「维尔•迦娜」的帮助。",
+          "desc": "获得2个1-2星方程。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "接受纯美骑士「波美茵」的帮助。",
+          "desc": "获得1个加权奇物。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "接受纯美骑士「阿诺克雷」的帮助。",
+          "desc": "舍弃所有负面奇物。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "接受纯美骑士「全视」的帮助。",
+          "desc": "舍弃所有奇物，每舍弃1个奇物获得100宇宙碎片。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 8,
+          "title": "接受纯美骑士「加莱哈德•伊坎」的帮助。",
+          "desc": "获得500宇宙碎片。 / 获得奇物：龋齿星系模型。 / 获得奇物：龋齿星系模型 / 获得400宇宙碎片。 / 获得400宇宙碎片。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记",
+            "模拟宇宙",
+            "寰宇蝗灾",
+            "黄金与机械"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "name": "维护市容（区域）",
+      "category": "事件",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "那你把楼盖回来。",
+          "desc": "消耗50宇宙碎片，指定1个区域，使其等级+1（剩余2次）",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "不管怎样，做点什么。",
+          "desc": "消耗50宇宙碎片，指定1个区域，为其附加1个随机信标（剩余2次）",
+          "modes": [],
+          "source": "override",
+          "bwiki_text": {
+            "title": "不管怎样，做点什么。",
+            "desc": "消耗25宇宙碎片，指定1个区域，为其附加1个随机信标（剩余2次）"
+          }
+        },
+        {
+          "idx": 3,
+          "title": "赶紧让这一地碎片消失。",
+          "desc": "消耗50宇宙碎片，指定1个区域，删除其所有信标（剩余2次）",
+          "modes": [],
+          "source": "override",
+          "bwiki_text": {
+            "title": "赶紧让这一地碎片消失。",
+            "desc": "消耗25宇宙碎片，指定1个区域，删除其所有信标（剩余2次）"
+          }
+        },
+        {
+          "idx": 4,
+          "title": "我要换一份工作。",
+          "desc": "消耗50宇宙碎片，删除1个指定区域（剩余2次）",
+          "modes": [],
+          "source": "override",
+          "bwiki_text": {
+            "title": "我要换一份工作。",
+            "desc": "消耗25宇宙碎片，删除1个指定区域（剩余2次）"
+          }
+        },
+        {
+          "idx": 5,
+          "title": "无视他。",
+          "desc": "你从没见过什么欧克。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "name": "维护市容（塔奥牌）",
+      "category": "事件",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "塔奥牌。",
+          "desc": "消耗100宇宙碎片，获得1个塔奥牌（剩余2次）",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "奥塔牌。",
+          "desc": "消耗50宇宙碎片，获得1个奥塔牌（剩余1次）",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "离开。",
+          "desc": "幻月游戏期间，别问太多",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "name": "缄默之殿",
+      "category": "缄默之殿",
+      "version": "2.7",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "向已死之王献上愤怒",
+          "desc": "立即摧毁1个可损毁奇物，打开门扉",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "离开这个阴沉的地方",
+          "desc": "离开并获得100宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "带走嗔王的宝藏",
+          "desc": "获得400宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "带走嗔王的回忆",
+          "desc": "获得2个可损毁奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 60,
+      "name": "联名产品",
+      "category": "联名产品",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "玩的就是一个刺激。",
+          "desc": "花费200宇宙碎片，抽5次。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "就当照顾学会的生意！",
+          "desc": "花费50宇宙碎片，抽1次。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "离开。",
+          "desc": "选择离开。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "name": "自灭者的火种",
+      "category": "事件",
+      "version": "1.0",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "manual",
+      "options": [
+        {
+          "idx": 1,
+          "title": "接受『自灭』的火种，摧毁黑匣。",
+          "desc": "获得2个随机负面奇物；获得2个2-3星祝福",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "拒绝。",
+          "desc": "强化4个随机祝福",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "你还可以『强化』这种信念。",
+          "desc": "获得2个随机负面奇物；获得2个强化后的1-3星祝福",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "name": "菠萝面包",
+      "category": "菠萝面包",
+      "version": "2.5",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "manual",
+      "options": [
+        {
+          "idx": 1,
+          "title": "选择菠萝。",
+          "desc": "获得3个随机祝福，并获得负面奇物：菠萝。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "选择面包。",
+          "desc": "放弃挑战。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "喝瓶水冷静冷静。",
+          "desc": "随机获得3个微妙的奇物。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "name": "观星机器",
+      "category": "观星机器",
+      "version": "3.1",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "为他提供实践方案。",
+          "desc": "使所有奇物损毁，每有1个奇物因此损毁就获得100宇宙碎片",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "为他带去树庭的证伪。",
+          "desc": "随机获得4个已损毁的奇物",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "向他提供理论援助。",
+          "desc": "随机丢弃2个负面奇物，获得2个随机可损毁奇物",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "name": "语义不符",
+      "category": "语义不符",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "挑战十个字的句子。",
+          "desc": "与1个强力的精英敌人战斗，胜利后获得4个随机祝福。",
+          "modes": [
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "挑战两个五字短语。",
+          "desc": "与2个精英敌人战斗，胜利后获得3个随机祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "拆散它携带的字符。",
+          "desc": "与一群敌人战斗，胜利后获得2个随机祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 65,
+      "name": "贤人之路（其一）",
+      "category": "事件",
+      "version": "3.3",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "奇美拉的产后护理。",
+          "desc": "获得3个1-2星奇物，且有20%的概率通过简历筛选",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "不同成分浴盐对皮肤的影响。",
+          "desc": "获得1个随机1-2星方程，且有50%的概率通过简历筛选",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "人工炼制「金血」的可能性研究。",
+          "desc": "获得2个1星祝福，且有100%的概率通过简历筛选",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "这是路费，请收好。",
+          "desc": "获得50宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "name": "超验之镜（其一）",
+      "category": "超验之镜",
+      "version": "1.3",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "点亮第一/二/三盏烛火。",
+          "desc": "你渴望得到祂的回应。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "离去。",
+          "desc": "你并不想许愿。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "默念你想要的。",
+          "desc": "获得随机奖励。",
+          "modes": [
+            "模拟宇宙",
+            "寰宇蝗灾",
+            "黄金与机械",
+            "人间喜剧",
+            "不可知域",
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "许愿让她从镜子里出来。",
+          "desc": "与囚禁的诅咒进行一场战斗。",
+          "modes": [
+            "模拟宇宙",
+            "寰宇蝗灾",
+            "黄金与机械",
+            "人间喜剧",
+            "千面英雄",
+            "乐园漫记",
+            "不可知域"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "name": "跳蚤市场",
+      "category": "跳蚤市场",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "讲述多彩的旅途。",
+          "desc": "提交祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "讲述惊奇的冒险。",
+          "desc": "提交奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "讲述朴实的生活。",
+          "desc": "提交宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "雪原的赏金猎人。",
+          "desc": "失去1个1星祝福，获得3个2-3星祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "欠揍的阿哈玩偶。",
+          "desc": "失去1个2星祝福，获得3个可损毁奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "图书馆的虚构史学家。",
+          "desc": "失去1个3星祝福，获得4个方程所需的随机祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "远古的渴血巨兽。",
+          "desc": "失去1个1星奇物，获得400宇宙碎片。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 8,
+          "title": "下厨的王下一桶。",
+          "desc": "失去1个2星奇物，获得4个随机1-3星祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 9,
+          "title": "计算机的猜拳游戏。",
+          "desc": "失去1个3星奇物，获得4个3星祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 10,
+          "title": "昨晚的梦。",
+          "desc": "失去50宇宙碎片，获得3个1-3星奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 11,
+          "title": "帕姆的尾巴。",
+          "desc": "失去200宇宙碎片，获得3个3星祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 12,
+          "title": "姬子的咖啡。",
+          "desc": "失去650宇宙碎片，获得2个2-3星方程。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "name": "运输任务",
+      "category": "奖励",
+      "version": "3.3",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "去农田运输粮食。",
+          "desc": "获得50宇宙碎片和1个随机1-3星奇物",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "去港口运输材料。",
+          "desc": "获得2个随机1-3星祝福",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "我全都要！",
+          "desc": "获得所有奖励，且获得负面奇物：驭兽缰盘",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "name": "选择困难（其一）",
+      "category": "选择困难",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "仙舟联名套餐。",
+          "desc": "获得2个1-2星奇物。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "骇鸟水果乱炖。",
+          "desc": "获得2个1-2星祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "大数据会给出答案。",
+          "desc": "下次将获得更精准的菜单推荐。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "真好，赚到。",
+          "desc": "获得100宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "name": "酒馆饮品",
+      "category": "事件",
+      "version": "4.1",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "喝下蓝色的火焰。",
+          "desc": "指定1个区域，使其等级+1",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "喝下发光的饮品。",
+          "desc": "指定1个区域，为其附加随机信标",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "那杯冒泡的黑泥看起来不错。",
+          "desc": "删除1个指定区域",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "name": "金属生活",
+      "category": "事件",
+      "version": "2.5",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "听他说下去。",
+          "desc": "看在人家这么热情的份上。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "试吃后离开。",
+          "desc": "获得150宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "还有别的吗？",
+          "desc": "有点感兴趣。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "带走试吃品。",
+          "desc": "获得150宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "我全买了！",
+          "desc": "失去100宇宙碎片，获得2个方程所需祝福。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "制止他的帝国崇拜行为。",
+          "desc": "进入战斗，胜利后随机获得2个方程所需祝福。",
+          "modes": [
+            "千面英雄",
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "找借口离开这里。",
+          "desc": "获得50宇宙碎片。",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 72,
+      "name": "销售蓝海",
+      "category": "和谐比赛",
+      "version": "2.7",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "象征性意思意思",
+          "desc": "花费50宇宙碎片，购买2个随机1-2星祝福，有50%概率额外获得1个",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "多买点送亲戚朋友",
+          "desc": "花费100宇宙碎片，购买2个随机1-2星奇物，有50%概率额外获得1个",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "这台售货机，你承包了！",
+          "desc": "花费300宇宙碎片，购买2个随机1-2星方程，有50%概率额外获得1个",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "你决定入乡随俗",
+          "desc": "抢走它的商品，战斗胜利后获得1个随机奇物，1个随机祝福和100宇宙碎片",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 73,
+      "name": "镜里逃生",
+      "category": "镜里逃生",
+      "version": "3.1",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "向嘈杂的方向游曳。",
+          "desc": "使石镜获得：进入【战斗】或【事件】区域时触发",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "向静谧的方向游曳。",
+          "desc": "使石镜获得：进入【遭遇】或【奖励】区域时触发",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "向有祈祷的方向行进。",
+          "desc": "使石镜获得：有30%概率获得随机奇物，可能包含负面奇物",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "向有谕示的方向进行。",
+          "desc": "使石镜获得：有30%概率获得随机祝福",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 5,
+          "title": "你感觉方向反了。",
+          "desc": "使石镜获得：触发概率提高20%",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 6,
+          "title": "坚持继续向前。",
+          "desc": "使石镜获得：不再能够获取负面奇物 / 使石镜获得：必定能获得方程所需的祝福",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 7,
+          "title": "捡起身旁的镜子。",
+          "desc": "获得奇物神启石镜",
+          "modes": [],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 74,
+      "name": "门关月的焚烧",
+      "category": "门关月的焚烧",
+      "version": "3.8",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "烧掉承载回忆的护符。",
+          "desc": "丢弃1个负面奇物，获得2个1-2星祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "烧掉你们共同的画作。",
+          "desc": "丢弃2个负面奇物，获得2个1-2星奇物。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "烧掉他全部的家当。",
+          "desc": "丢弃所有负面奇物，每丢弃1个获得100宇宙碎片。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 4,
+          "title": "拥抱复仇的怒火。",
+          "desc": "获得奇物：「瘟疫巢都」",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 75,
+      "name": "阮·梅方程商店",
+      "category": "交易",
+      "version": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "manual",
+      "options": [
+        {
+          "idx": 1,
+          "title": "打开方程商店。",
+          "desc": "进商店页",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "离开。",
+          "desc": "关闭事件",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 76,
+      "name": "雕像",
+      "category": "事件",
+      "version": "1.0",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "对「祂」虔诚信仰，身心无垢。",
+          "desc": "全部角色各自损失20%当前生命值，并获得2个1-2星祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "狂热吞没了你…",
+          "desc": "全部角色损失80%当前生命值，强化6个随机祝福。",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "你还可以更加*狂热*。",
+          "desc": "全部角色损失99%当前生命值，获得2个3星祝福。",
+          "modes": [
+            "千面英雄"
+          ],
+          "source": "bwiki",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 77,
+      "name": "骇客与水手",
+      "category": "骇客与水手",
+      "version": "2.7",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "source": "bwiki",
+      "options": [
+        {
+          "idx": 1,
+          "title": "捞取更多深层数据",
+          "desc": "90%/70%/50%/30%/10%概率使奖励翻倍，10%/30%/50%/70%/90%概率清空奖励",
+          "modes": [],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "向数据表层上浮",
+          "desc": "领取所有奖励并离开（当前奖励：100/200/400/800/1600/3200宇宙碎片）",
+          "modes": [],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 3,
+          "title": "收拾残存的数据",
+          "desc": "获得50宇宙碎片",
+          "modes": [],
+          "source": "manual",
+          "bwiki_text": null
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "name": "黑塔奇物商店",
+      "category": "交易",
+      "version": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "source": "manual",
+      "options": [
+        {
+          "idx": 1,
+          "title": "打开奇物商店。",
+          "desc": "进商店页",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        },
+        {
+          "idx": 2,
+          "title": "离开。",
+          "desc": "关闭事件",
+          "modes": [
+            "乐园漫记"
+          ],
+          "source": "manual",
+          "bwiki_text": null
+        }
+      ]
+    }
+  ]
+}

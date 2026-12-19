@@ -1,4 +1,4 @@
-"""差分宇宙数据域 service:读 ``assets/game_data/div_uni/`` 下的四个 JSON(祝福/奇物/方程/面具)。
+"""差分宇宙数据域 service:读 ``assets/game_data/div_uni/`` 下的五个 JSON(祝福/奇物/方程/面具/事件)。
 
 构造时不读文件,各类数据在第一次访问时才读、构建后只读。数据的来源、字段口径、
 重新生成的办法见 skills/sr-od-dev-div-uni/SKILL.md 的「游戏数据」一节。
@@ -13,7 +13,7 @@ _FUZZY_CUTOFF = 0.6
 
 
 class DivUniService:
-    """差分宇宙的游戏数据(祝福/奇物/方程/面具)的读取与查询。不持有上下文;构造时不读文件。
+    """差分宇宙的游戏数据(祝福/奇物/方程/面具/事件)的读取与查询。不持有上下文;构造时不读文件。
 
     条目是数据文件里的原样 dict,字段口径见生成脚本
     skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py 的文件头。
@@ -48,6 +48,11 @@ class DivUniService:
         """全部面具(页面行序)。"""
         return self._load('mask.json', 'masks')
 
+    @cached_property
+    def events(self) -> list[dict]:
+        """全部事件(数据文件内按名称排序;选项是平铺列表,不带轮次)。"""
+        return self._load('event.json', 'events')
+
     # ===== 按名称查(精确 + 相似) =====
 
     def _get_by_name(self, entries: list[dict], name: str, fuzzy: bool) -> dict | None:
@@ -78,6 +83,10 @@ class DivUniService:
     def get_mask(self, name: str, fuzzy: bool = False) -> dict | None:
         """按名称取面具;查不到返回 None。"""
         return self._get_by_name(self.masks, name, fuzzy)
+
+    def get_event(self, name: str, fuzzy: bool = False) -> dict | None:
+        """按名称取事件;查不到返回 None。"""
+        return self._get_by_name(self.events, name, fuzzy)
 
     # ===== 按编号查 =====
 

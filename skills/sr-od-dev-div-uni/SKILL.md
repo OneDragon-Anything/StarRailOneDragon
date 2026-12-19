@@ -120,7 +120,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 
 ## 3. 游戏数据（祝福 / 奇物 / 方程 / 面具）
 
-差分宇宙里会出现在「选择祝福」「选择奇物」等页上的条目数据，放在 `assets/game_data/div_uni/` 下四个文件里，由 `DivUniService`（`src/sr_od/services/div_uni/div_uni_service.py`）懒加载读取：
+差分宇宙里会出现在「选择祝福」「选择奇物」等页上的条目数据，放在 `assets/game_data/div_uni/` 下五个文件里，由 `DivUniService`（`src/sr_od/services/div_uni/div_uni_service.py`）懒加载读取：
 
 | 文件 | 内容 | 条目字段 |
 |---|---|---|
@@ -128,6 +128,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 | `curio.json` | 奇物（普通 + 加权） | 类别（普通 / 加权）/ 星级 / 是否负面 / 细分类别 / 在用赛季 / 效果原文 / 强化后效果 |
 | `equation.json` | 方程（各赛季各一条） | 星级 1~4 / 在用赛季 / 两条命途各自的需求数 / 效果原文 |
 | `mask.json` | 面具 | 介绍 / 描述 / 愿力获取 / 面具效果 / 实装版本 |
+| `event.json` | 事件和选项 | 事件名、类型、实装版本、在用赛季；每个选项的标题行、说明、适用模式、来源；来源写「BWIKI / 实机补录 / 实机覆盖」 |
 
 用法要点：
 
@@ -135,13 +136,15 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 - 每个条目的 `seasons` 标它在哪些差分宇宙赛季可用；只取当期（乐园漫记）在用的池子时，按 `seasons` 含 `'乐园漫记'` 过滤。差分宇宙的祝福和模拟宇宙的祝福**不是同一套**，模拟宇宙的祝福不在这张表里。
 - 数据来源是 BWIKI（玩家编辑站）的结构化查询；官方 wiki（国际服 HoYoWiki）有同域条目索引（祝福 menu 155 / 奇物 menu 148 / 加权奇物 menu 156 / 方程 menu 154+184）但效果原文不全，所以效果文以 BWIKI 为准。BWIKI 可能滞后或录错，版本更新后重拉时，先拿官方 wiki 的条目名单对一遍数量。
 - 识别祝福页、奇物页会返回识别到的选项，对不上数据表时是 None。
+- 事件表由生成脚本从 BWIKI 生成，生成时读一份手维护的实机覆盖表 `scripts/div_uni_event_overrides.yml`；实机核对出的差异写在覆盖表里，重跑不会冲掉。
+- 事件表是手维护和脚本生成混出来的，和四个纯生成的表不一样：改实机口径改覆盖表，不改 `event.json`。
 - 选祝福、选奇物的 op（`DivUniChooseBless` / `DivUniChooseCurio`）用和画面识别器同一套读卡函数读本页的卡，挑卡时读数据表条目的星级（奇物先看负面标记，避开负面再比星级）；以后做挑卡策略只改 `src/sr_od/application/div_uni/operations/run/div_uni_pick_card.py` 里 `pick_bless` / `pick_curio` 两个函数。
 
 重新生成（版本更新后数据变了才跑，要外网）：
 
 ```shell
 uv run python skills/sr-od-dev-div-uni/scripts/fetch_bwiki_div_uni.py   # 拉 BWIKI 缓存到 .debug/game_data/div_uni/wiki/
-uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存 → 四个数据文件（校验不过不写盘）
+uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存 → 五个数据文件（校验不过不写盘）
 ```
 
 ## 4. 自主推进
