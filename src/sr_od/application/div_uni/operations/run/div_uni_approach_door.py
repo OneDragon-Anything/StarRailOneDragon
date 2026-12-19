@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable
 from typing import ClassVar
 
@@ -9,10 +10,14 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils import str_utils
 from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    ALIGN_TOLERANCE_PX,
+    ANGLE_DEPTH,
     AREA_SEARCH_REGION,
     EXPLORE_SCREEN,
+    NEAR_DOOR_HALF_WIDTH_PX,
     SCAN_STEP_ANGLE,
     DoorTarget,
+    door_lateral_deviation,
     find_pink_door,
     is_door_bottom_shrinking,
     is_in_explore,
@@ -29,7 +34,11 @@ class DivUniApproachDoor(SrOperation):
     做法:没有交互提示时先按当前朝向直走(不看门板,每走一步都看 F 提示;
     从出生点出发时朝向正对门,走到被门挡住提示就出),直走若干步仍看不到
     门板才往一个方向转镜头找(每步 30 度,转满一圈);看到门板就对准它
-    一步步走过去。
+    一步步走过去。门板框高到占满搜索区高度是贴到门板上了,这时照样按
+    偏差纠偏——框被搜索区边界截住时中心不能信,用没被截住的边减半个
+    门宽还原门板中心;贴门阶段(转向与往前走)最多 8 轮。贴过门以后
+    门板框不再占满高度、或看不到门板,是人走过了门,连续 2 轮直接报
+    失败,不再直走、不再扫描。
     起点:差分宇宙-探索;终点:差分宇宙-探索(右下角有「F 随意门」提示)。
     要从这一站的出生点发起(出生朝向正对门);打完仗人站在别处时先调
     DivUniReturnToSpawn 回出生点,再调本 op——从别处发起时看不到门板就会
@@ -52,10 +61,16 @@ class DivUniApproachDoor(SrOperation):
       可能这张图的光照下颜色不对,或门被挡住;
     - 「贴着门板走满 15 步也不出「随意门」提示,可能在门的背面」:一路
       对准门板走到贴住仍无提示,多半在门的背面;
-    - 「贴到门板上,往前走满 5 步也不出「随意门」提示:门还睡着,或站在门
-      的背面」:门板框高到占满搜索区(上下被边界截断)时不转向、只往前走,
-      走满 5 步仍无提示报这一条——人在门跟前,门多半还睡着(这一站该做的
-      事没做完),或站在门的背面;
+    - 「贴到门板上,往前走满 2 步也不出「随意门」提示:门还睡着,或站在门
+      的背面」:门板框高到占满搜索区(上下被边界截断)后按贴门偏差纠偏
+      (偏差超过对齐容差转镜头,不超过往前走),往前走满 2 步仍无提示报
+      这一条——人在门跟前,门多半还睡着(这一站该做的事没做完),或站在
+      门的背面;
+    - 「贴着门板走时门板出了画面,人走过了门…」:贴过门以后门板框不再
+      占满搜索区高度、或看不到门板,连续 2 轮报这一条——人走过了门
+      (门没有碰撞体,偏着走就从门旁边走过去),门还睡着或站在门的背面;
+    - 「贴门阶段…满 8 轮…超时」:贴门以后转向与往前走加起来超过 8 轮仍无
+      提示(贴门时门板框会跳,不让它一直转下去);
     - 「站到了别的交互点上(「X」),让不开」:后退横移让开 3 次仍踩在别的
       交互点上(门边常挨着「调查」这类交互点)。让开 = 后退 0.6 秒 + 横移,
       让开以后不前进也不再直走,直接扫描找门板;横移时长随次数加大
@@ -98,8 +113,16 @@ class DivUniApproachDoor(SrOperation):
     #: 门板框高占搜索区高度的比例到它算贴到门板上(框被上下边界截断,中心
     #: 不能信;搜索区高 675 × 0.85 ≈ 574 像素,按实机占满高度的框定)
     AGAINST_DOOR_HEIGHT_RATIO: ClassVar[float] = 0.85
-    #: 贴到门板上以后往前走的步数封顶(5 步约 5~6 米,足够撞到门上)
-    MAX_AGAINST_DOOR_STEPS: ClassVar[int] = 5
+    #: 贴到门板上以后往前走的步数封顶:门板框刚占满高度时人离门还有 2 步多
+    #: (门醒着时走到这一步再走 1 步提示就出),门没有碰撞体,再往前走就是
+    #: 从门旁边走过去,走满就报门睡着或站在门的背面
+    MAX_AGAINST_DOOR_STEPS: ClassVar[int] = 2
+    #: 贴门阶段(转向与往前走)的总轮数封顶:贴门时门板框会跳(框被搜索区
+    #: 边界截住时偏差按半宽还原,估计有误差),不让它一直转下去
+    MAX_NEAR_DOOR_ROUNDS: ClassVar[int] = 8
+    #: 贴过门以后连续这么多轮门板框不占满高度、或看不到门板,判走过了门
+    #: (防一轮漏认;门没有碰撞体,看不到门板不是人离开又回来)
+    PAST_DOOR_ROUNDS: ClassVar[int] = 2
 
     #: 每轮动作的数值(往前走一步 0.5 秒;转完镜头等 0.5 秒;
     #: 让开别的交互点 = 后退 0.6 秒 + 横移,时长按下取)
@@ -121,7 +144,10 @@ class DivUniApproachDoor(SrOperation):
         self._blind_steps: int = 0  # 看不到门板时按当前朝向直走的累计步数
         self._forward_steps: int = 0  # 对准门后连续往前走的步数
         self._sidestep_steps: int = 0  # 已后退横移让开的次数(前两次同方向,第三次换方向)
-        self._against_door_steps: int = 0  # 贴到门板上以后已往前走的步数(离开贴门状态清零)
+        self._against_door_steps: int = 0  # 贴到门板上以后已往前走的步数(贴门计数,不让开时不复位)
+        self._near_door: bool = False  # 这一局有没有贴过门(门板框占满高度见过一次就置真,让开时复位)
+        self._near_door_rounds: int = 0  # 贴门阶段转向与往前走加起来的轮数(让开时复位)
+        self._past_door_rounds: int = 0  # 贴过门以后连续「框不占满或看不到门板」的轮数(贴门时复位)
         self._facing: float = 0.0  # 当前累计朝向(度,相对起点,右正左负)
         self._last_turn: float | None = None  # 上一次修正转向的角度(带符号)
         self._opposite_turns: int = 0  # 连续与上次方向相反的修正转向次数
@@ -189,10 +215,15 @@ class DivUniApproachDoor(SrOperation):
         side_seconds = DivUniApproachDoor.SIDESTEP_SIDE_SECONDS[self._sidestep_steps - 1]
         # 3D 场景后退、横移没有屏上控件,只能按方向键(模拟宇宙楼层移动同一做法);
         # 先退开当前交互点再横移,不再前进;让开后人退到门侧面,原「朝向正对
-        # 门」的直走前提不成立,直走步数记满,下一轮看不到门板直接扫描
+        # 门」的直走前提不成立,直走步数记满,下一轮看不到门板直接扫描;
+        # 贴门阶段(贴过门记号、贴门步数、贴门轮数)一并复位,重新贴门从头数
         self.ctx.controller.move('s', DivUniApproachDoor.SIDESTEP_BACK_SECONDS)
         self.ctx.controller.move(direction, side_seconds)
         self._blind_steps = DivUniApproachDoor.MAX_BLIND_STEPS
+        self._near_door = False
+        self._against_door_steps = 0
+        self._near_door_rounds = 0
+        self._past_door_rounds = 0
         log.info('%s 交互提示是「%s」,后退横移让开第 %d 次(后退+横移%s %.1f 秒),接下来直接扫描找门',
                  self.display_name, text, self._sidestep_steps, direction, side_seconds)
         return self.round_wait(
@@ -200,27 +231,22 @@ class DivUniApproachDoor(SrOperation):
             wait=0.5)
 
     def _walk_towards_door(self, screen) -> OperationRoundResult:
-        """没有交互提示:看不到门板先直走,看到了对准走过去,直走够多才扫描。"""
+        """没有交互提示:贴过门以后只按贴门走法走;没贴过门时,看不到门板
+        先直走,看到了对准走过去,直走够多才扫描。"""
         door = find_pink_door(self.ctx, screen)
         self._seen_door = door
+        if self._near_door:
+            # 贴过门以后门板框不占满高度、或看不到门板,是人走过了门:
+            # 不直走、不扫描、不清贴门计数,按贴门走法收场
+            return self._walk_against_door(door)
         if door is None:
-            # 没看到门板 = 已离开贴门状态:计数清零,人离开门又回来时步数从头数
-            self._against_door_steps = 0
             return self._walk_blind_then_scan('没看到门板')
-        # 门板框高到占满搜索区(上下被边界截断)时,框的中心不能信,不按它
-        # 转向,只往前走:门醒着,往前一两步提示就出;门睡着或站在门的背面,
-        # 人被门挡住走不动,走满步数报清楚原因
-        _, sy1, _, sy2 = require_area_rect(self.ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
-        if door.y2 - door.y1 >= int((sy2 - sy1) * DivUniApproachDoor.AGAINST_DOOR_HEIGHT_RATIO):
-            self._against_door_steps += 1
-            if self._against_door_steps > DivUniApproachDoor.MAX_AGAINST_DOOR_STEPS:
-                return self._fail_with_screenshot(
-                    f'贴到门板上,往前走满 {DivUniApproachDoor.MAX_AGAINST_DOOR_STEPS} 步'
-                    f'也不出「随意门」提示:门还睡着,或站在门的背面')
-            log.info('%s 门板框已占满高度,不转向,直接往前走第 %d 步',
-                     self.display_name, self._against_door_steps)
-            return self._step_forward(door)
-        self._against_door_steps = 0
+        # 门板框高到占满搜索区(上下被边界截断)是贴到门板上了,进贴门
+        # 走法:门醒着,往前一两步提示就出;门睡着或站在门的背面,走满
+        # 步数报清楚原因
+        if self._is_door_full_height(door):
+            self._near_door = True
+            return self._walk_against_door(door)
         if self._is_facings_abandoned(self._facing):
             # 当前朝向刚判成不是门:不朝它直走,直接接着扫描
             return self._scan_next_step('门板在放弃过的朝向')
@@ -244,6 +270,71 @@ class DivUniApproachDoor(SrOperation):
                 status=f'看到门板{door},偏差 {door.deviation_x:+d} 像素,转 {door.turn_angle:.1f} 度',
                 wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
         return self._step_forward(door)
+
+    def _is_door_full_height(self, door: DoorTarget) -> bool:
+        """门板框高度是否占到搜索区高度的比例门槛(贴到门板上的判据)。"""
+        _, sy1, _, sy2 = require_area_rect(self.ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
+        return door.y2 - door.y1 >= int((sy2 - sy1) * DivUniApproachDoor.AGAINST_DOOR_HEIGHT_RATIO)
+
+    def _walk_against_door(self, door: DoorTarget | None) -> OperationRoundResult:
+        """贴到门板上(本轮或之前某轮门板框占满搜索区高度)的走法:框不占满或看不到
+        门板是走过了门(连续 2 轮报);框占满时贴门步数走满就报,否则按贴门偏差纠偏
+        (框被截住时中心不能信);转向与往前走合计不超总轮数。"""
+        if door is None or not self._is_door_full_height(door):
+            self._past_door_rounds += 1
+            if self._past_door_rounds >= DivUniApproachDoor.PAST_DOOR_ROUNDS:
+                return self._fail_with_screenshot(
+                    '贴着门板走时门板出了画面,人走过了门:门还睡着,或站在门的背面')
+            log.info('%s 贴过门以后%s,防一轮漏认,再看一轮',
+                     self.display_name,
+                     '没看到门板' if door is None else f'门板框不占满高度 {door}')
+            return self.round_wait(
+                status='贴过门以后门板出了画面,可能是走过了门,再确认一轮', wait=0.3)
+        self._past_door_rounds = 0
+        if self._against_door_steps >= DivUniApproachDoor.MAX_AGAINST_DOOR_STEPS:
+            # 先看已经走了几步再决定走不走:走满还没提示直接报,不再往前
+            return self._fail_with_screenshot(
+                f'贴到门板上,往前走满 {DivUniApproachDoor.MAX_AGAINST_DOOR_STEPS} 步'
+                f'也不出「随意门」提示:门还睡着,或站在门的背面')
+        deviation = door_lateral_deviation(door, NEAR_DOOR_HALF_WIDTH_PX)
+        if self._near_door_rounds >= DivUniApproachDoor.MAX_NEAR_DOOR_ROUNDS:
+            return self._fail_with_screenshot(
+                f'贴门阶段转向与往前走满 {DivUniApproachDoor.MAX_NEAR_DOOR_ROUNDS} 轮'
+                f'仍无「随意门」提示,超时')
+        turn_angle = math.degrees(math.atan(deviation / ANGLE_DEPTH))
+        if abs(deviation) > ALIGN_TOLERANCE_PX:
+            if self._should_skip_sway_turn(turn_angle):
+                # 镜头在门板两边来回摆:不再转,直接往前走一步
+                self._opposite_turns = 0
+                log.info('%s 修正转向连摆 %d 次,不再转,直接往前走',
+                         self.display_name, DivUniApproachDoor.OPPOSITE_TURN_LIMIT)
+                return self._against_door_step(door, deviation)
+            self._remember_turn(turn_angle)
+            self._facing += turn_angle
+            # 3D 场景对准没有屏上控件,按贴门偏差换算的角度转镜头(同 DivUniTurnView);
+            # 转向那一轮不数贴门步数
+            self.ctx.controller.turn_by_angle(turn_angle)
+            self._near_door_rounds += 1
+            log.info('%s 贴到门板上%s,偏差 %+d 像素,转 %.1f 度',
+                     self.display_name, door, deviation, turn_angle)
+            return self.round_wait(
+                status=f'贴到门板上{door},偏差 {deviation:+d} 像素,转 {turn_angle:.1f} 度',
+                wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
+        return self._against_door_step(door, deviation)
+
+    def _against_door_step(self, door: DoorTarget, deviation: int) -> OperationRoundResult:
+        """贴门往前走一步:不走 _step_forward 的 15 步计数与下沿观测,
+        贴门步数单独记。"""
+        self._against_door_steps += 1
+        self._near_door_rounds += 1
+        # 3D 场景走路没有屏上控件,只能按住方向键(模拟宇宙楼层移动同一做法)
+        self.ctx.controller.move('w', DivUniApproachDoor.FORWARD_STEP_SECONDS)
+        log.info('%s 门板框占满高度,偏差 %+d 像素,往前走第 %d 步',
+                 self.display_name, deviation, self._against_door_steps)
+        return self.round_wait(
+            status=f'贴到门板上{door},偏差 {deviation:+d} 像素,'
+                   f'往前走第 {self._against_door_steps} 步',
+            wait=0.3)
 
     def _walk_blind_then_scan(self, reason: str) -> OperationRoundResult:
         """看不到门板:还没开始扫描时先按当前朝向直走(从出生点出发时朝向

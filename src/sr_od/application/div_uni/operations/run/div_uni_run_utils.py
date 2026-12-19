@@ -51,6 +51,12 @@ SCREEN_CENTER_X: int = 960
 ANGLE_DEPTH: float = 985.0
 #: 门板中心离画面中心不超过这个像素算已对准(实机经验)
 ALIGN_TOLERANCE_PX: int = 60
+#: 门板的半宽(像素),门板框贴到搜索区边界被截住时,用没被截住的边减它还原门板中心;
+#: 依据是门板框刚占满搜索区高度那一帧门板宽 574 像素
+NEAR_DOOR_HALF_WIDTH_PX: int = 287
+#: 门板框边缘离搜索区边界不超过这个像素算那一边被截住(边界截断按外接框
+#: 判断,留 2 像素余量容压缩误差)
+DOOR_CUT_EDGE_TOLERANCE_PX: int = 2
 
 # 粉色门的颜色范围(OpenCV HSV,色相 0~180):门板右缘靠发光条的一条亮边
 # (远处正对门时是完整的竖条;板面颜色比它暗,进不了这段)
@@ -141,12 +147,17 @@ SCAN_STEP_ANGLE: float = 30.0
 class DoorTarget:
     """画面里找到的粉色门板,坐标为 1920×1080 画面坐标系。"""
 
-    def __init__(self, x1: int, y1: int, x2: int, y2: int, area: int = 0):
+    def __init__(self, x1: int, y1: int, x2: int, y2: int, area: int = 0,
+                 cut_left: bool = False, cut_right: bool = False):
         self.x1: int = x1  # 门板外接框左上角横坐标
         self.y1: int = y1  # 门板外接框左上角纵坐标
         self.x2: int = x2  # 门板外接框右下角横坐标
         self.y2: int = y2  # 门板外接框右下角纵坐标
         self.area: int = area  # 门板色块的像素面积(多片搜索区各找一次时取大用)
+        # 门板框的哪一边贴到了所在搜索区的边界(被截断,框中心不能信);
+        # 生成期在 find_pink_door 的结果上按搜索区位置框现判
+        self.cut_left: bool = cut_left
+        self.cut_right: bool = cut_right
 
     @property
     def center_x(self) -> int:
@@ -203,6 +214,9 @@ def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
     """在对局探索的两片搜索区(「区域-场景可寻」与「区域-场景可寻-左下」)
     里找粉色门板,找到返回门板外接框;两片都找到时返回面积大的那块。
 
+    结果带上门板框哪一边贴到了所在搜索区的边界(cut_left / cut_right):
+    框的左边缘不超过搜索区左边缘加余量算左边被截,右边缘对称。
+
     :param ctx: 上下文(读画面档的区域位置框)
     :param screen: 当前截图,RGB 口径
     :return: 找到返回 DoorTarget;两片都没有够大的粉色块返回 None
@@ -212,9 +226,30 @@ def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
         x1, y1, x2, y2 = require_area_rect(ctx, EXPLORE_SCREEN, area_name)
         region = np.ascontiguousarray(screen[y1:y2, x1:x2])
         door = find_pink_door_in_region(region, x1, y1)
-        if door is not None and (best is None or door.area > best.area):
-            best = door
+        if door is not None:
+            door.cut_left = door.x1 <= x1 + DOOR_CUT_EDGE_TOLERANCE_PX
+            door.cut_right = door.x2 >= x2 - DOOR_CUT_EDGE_TOLERANCE_PX
+            if best is None or door.area > best.area:
+                best = door
     return best
+
+
+def door_lateral_deviation(door: DoorTarget, half_width: int) -> int:
+    """贴着门板时的左右偏差(纯函数):门板框被搜索区边界截住时框中心
+    不能信,用没被截住的那条边减半个门宽还原门板中心再算偏差。
+
+    :param door: 找到的门板框(cut_left / cut_right 已判)
+    :param half_width: 门板半宽(像素),用 NEAR_DOOR_HALF_WIDTH_PX
+    :return: 门板中心离画面中心的横向偏差,正数在右边
+    """
+    if door.cut_left and door.cut_right:
+        # 两边都被截住:门板比搜索区还宽,画面中心一定落在门板范围里,不用纠偏
+        return 0
+    if door.cut_left:
+        return door.x2 - half_width - SCREEN_CENTER_X
+    if door.cut_right:
+        return door.x1 + half_width - SCREEN_CENTER_X
+    return door.deviation_x
 
 
 def _blobs_joinable(blob_a: list[int], blob_b: list[int]) -> bool:
