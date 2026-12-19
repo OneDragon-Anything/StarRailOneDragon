@@ -1,7 +1,7 @@
 ---
 gameplay_name: 开拓力玩法(体力)
 app_id: trailblaze_power
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 source: WebSearch 花萼攻略 + screen_info `calyx` + `application/trailblaze_power` 代码 + 画面建档(挑战副本/快速刷取弹窗/开拓力补充弹窗) + 游戏内「快捷补充开拓力」规则说明原文
 involves_screens: [星际和平指南, 指南-生存索引, 战斗画面, 副本连续挑战次数, 模拟宇宙, 饰品提取, 快速刷取弹窗, 开拓力补充弹窗]
 ---
@@ -33,7 +33,7 @@ involves_screens: [星际和平指南, 指南-生存索引, 战斗画面, 副本
 `TrailblazePowerApp` 调度:
 - `check_task`(检查计划)→ `open_guide`(开指南)→ `execute_plan`(按计划跑)。
 - `power_config.check_plan_run_times(刷新日)`(计划次数核算:全部计划跑满时,按「循环执行」开关与 `plan_reset_dt` 决定是否清零)。
-- 按 `mission`(每个 mission 有 `power` 体力消耗)→ `can_run_times = 可用开拓力 // mission.power`(「快捷补充开拓力」开着时可用开拓力 = 当前开拓力 + 后备开拓力 + 燃料数 × 60,关着就是当前开拓力)→ 跑(`sim_uni` / `ornamenet_extraction` / guide mission 战斗;拟造花萼、凝滞虚影开了「快速刷取」先走券刷)。
+- 按 `mission`(每个 mission 有 `power` 体力消耗)→ `can_run_times = 可用开拓力 // mission.power`(「快捷补充开拓力」开着时可用开拓力 = 当前开拓力 + 后备开拓力 + 燃料数 × 60,关着就是当前开拓力;饰品提取再加上沉浸器数,应用级开关「位面饰品沉浸器」开着时再加上深度沉浸器数)→ 跑(`sim_uni` / `ornamenet_extraction` / guide mission 战斗;拟造花萼、凝滞虚影开了「快速刷取」先走券刷)。
 - 战斗后领奖励,更新 `run_times`,直到达 `plan_times` 或预算用尽。
 
 ## 子玩法 app

@@ -109,7 +109,7 @@ app 是节点图（复用 Operation 机制），主链：
 | `src/sr_od/application/trailblaze_power/trailblaze_power_app_factory.py` | 约定式自动注册 |
 | `src/sr_od/gui/interface/one_dragon/sr_power_plan_interface.py` | 体力计划 GUI（计划卡片增删改 / 排序 / 四个应用级开关卡，固定两行、每行两张） |
 | `src/sr_od/application/div_uni/operations/ornamenet_extraction.py` | 饰品提取执行链（见类型文档） |
-| `src/sr_od/application/trailblaze_power/use_trailblaze_power.py` | 标准副本执行链（进面板调游戏开关、券刷分流、开拓力不足弹窗点取消走「完成后退出」；op 迁入本域;战斗等待窗常量已抽 `challenge_mission/battle_wait_windows.py` 共享模块,周本挑战核心同源消费） |
+| `src/sr_od/application/trailblaze_power/use_trailblaze_power.py` | 标准副本执行链（进面板调游戏开关、券刷分流、开拓力不足弹窗点取消走「完成后退出」；位面饰品推荐行认出面板以后先判能不能快速提取，能就走快速提取、不进副本；op 迁入本域;战斗等待窗常量已抽 `challenge_mission/battle_wait_windows.py` 共享模块,周本挑战核心同源消费） |
 | `src/sr_od/challenge_mission/identify_challenge_mission.py` | 从面板认出真实副本的纯函数：普通副本面板按标题行在指南数据里匹配关卡，位面饰品提取面板按世界名与难度认世界；`SUPPORTED_CATEGORY_CN` 是刷本操作单元支持分类的单一出处 |
 | `src/sr_od/application/trailblaze_power/use_trailblaze_power_by_name.py` | 按名字刷本的入口：委托 `UseTrailblazePower`，结局放进返回状态（见「按名字刷本」） |
 | `src/sr_od/operations/challenge/set_quick_restore_switch.py` | 在挑战副本面板上把游戏的「快捷补充开拓力」开关调成指定状态（圆点位置 + 滑条底色两个信号一致才算读到） |
