@@ -66,6 +66,7 @@ _EVENT_TEMPLATE = '模拟宇宙事件2'
 _OPT_TEMPLATES = ('模拟宇宙事件选项2', '模拟宇宙事件选项')
 
 _TAG_RE = re.compile(r'<[^>]+>')
+_HTML_COMMENT_RE = re.compile(r'<!--.*?-->', re.S)
 _TT_RE = re.compile(r'<span class="smwttcontent"[^>]*>.*?</span>', re.S)
 _HIGHLIGHT_RE = re.compile(r'<span class="smw-highlighter"[^>]*>(.*?)</span>', re.S)
 _HIDDEN_DIV_RE = re.compile(r'<div style="display:none;?">.*?</div>', re.S)
@@ -482,10 +483,12 @@ def _expand_wiki_variables(text: str) -> str:
 def _merge_duplicate_options(options: list[dict]) -> list[dict]:
     """同一事件里统一写法后标题行相同的选项合并成一条(匹配只用标题行,同标题运行时分不出先后)。
 
-    desc 不同用「 / 」并列拼接(BWIKI 页面汇总字段同款写法),modes 取并集,idx 重排为 1 起的快照。
+    desc 不同用「 / 」并列拼接、和已拼进去的一字不差的只拼一次(BWIKI 页面汇总字段同款写法),
+    modes 取并集,idx 重排为 1 起的快照。
     """
     merged: list[dict] = []
     by_key: dict[str, dict] = {}
+    desc_parts: dict[str, list[str]] = {}
     for opt in options:
         key = normalize_text(opt['title'])
         if not key:
@@ -495,11 +498,12 @@ def _merge_duplicate_options(options: list[dict]) -> list[dict]:
         if seen is None:
             by_key[key] = opt
             merged.append(opt)
+            desc_parts[key] = [opt['desc']] if opt['desc'] else []
             continue
-        if opt['desc'] and opt['desc'] != seen['desc']:
-            descs = [seen['desc']] if seen['desc'] else []
-            descs.append(opt['desc'])
-            seen['desc'] = ' / '.join(descs)
+        parts = desc_parts[key]
+        if opt['desc'] and opt['desc'] not in parts:
+            parts.append(opt['desc'])
+            seen['desc'] = ' / '.join(parts)
         for mode in opt['modes']:
             if mode not in seen['modes']:
                 seen['modes'].append(mode)
@@ -512,19 +516,27 @@ def _choose_variant(variants: dict[tuple[str, str], str]) -> str | None:
     """一个槽位里按 乐园漫记 > 人间喜剧与千面英雄共享 > 千面英雄 > 基础(无标注) 挑变体,回标签;没命中回 None。
 
     只收差分宇宙口径:模式不含任何差分宇宙赛季的变体(模拟宇宙/寰宇蝗灾/黄金与机械等)跳过;
-    基础变体(无标签、无模式标注 = 页面未细分,适用全部模式)在带标签变体全部落空后兜底。
+    基础变体(无标签、无模式标注 = 页面未细分,适用全部模式)在带标签变体全部落空后兜底;
+    写了模式却不含任何差分宇宙赛季的基础变体同样不选。
+    模式值里的页面源码注释先去掉再判断。
     """
     for tags in _VARIANT_PRIORITY[:-1]:
         for (tag, kind) in variants:
             if kind != '选项':
                 continue
-            mode = variants.get((tag, '模式'), '')
+            # 页面源码残余的注释不是变体标签,注释里的赛季名不参与判断
+            mode = _HTML_COMMENT_RE.sub('', variants.get((tag, '模式'), ''))
             if not mode or not any(s in mode for s in SEASONS_KNOWN):
                 continue
             if all(t in mode for t in tags):
                 return tag
     base = variants.get(('', '选项'), '')
-    return '' if base else None
+    if not base:
+        return None
+    base_mode = _HTML_COMMENT_RE.sub('', variants.get(('', '模式'), ''))
+    if base_mode and not any(s in base_mode for s in SEASONS_KNOWN):
+        return None
+    return ''
 
 
 def _pick_slot_options(params: dict[str, str]) -> list[dict]:
@@ -551,7 +563,8 @@ def _pick_slot_options(params: dict[str, str]) -> list[dict]:
             continue
         desc = clean_wiki_text(variants.get((tag, '内容'), ''))
         modes_raw = variants.get((tag, '模式'), '')
-        modes = [x.strip() for x in modes_raw.split('、') if x.strip()]
+        # 页面源码残余的 HTML 注释不是变体标签,切分前先去掉
+        modes = [x.strip() for x in _HTML_COMMENT_RE.sub('', modes_raw).split('、') if x.strip()]
         options.append({'title': title, 'desc': desc or None, 'modes': modes})
     return options
 
@@ -559,6 +572,7 @@ def _pick_slot_options(params: dict[str, str]) -> list[dict]:
 def parse_event_wikitext(page_title: str, wikitext: str) -> dict | None:
     """事件页 wikitext → 事件基本信息(name/category/version)与平铺的乐园漫记口径选项;没有事件模板回 None。
 
+    只解析页面里第一个事件模板实例的选项,页面出现多个实例时其余实例的选项不会收进来;
     先展开页面级 MediaWiki 变量再找模板;多轮、带分支的事件平铺成一个选项列表,
     统一写法后标题行相同的选项合并(见 _merge_duplicate_options)。
     """

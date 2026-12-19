@@ -26,7 +26,6 @@ add_events:
         modes: [乐园漫记]
   # BWIKI 页面「模式」写成错别字「乐园漫事」,SMW 按乐园漫记查不到;实机(乐园漫记)确认出现,选项同页面基础字段
   - name: 菠萝面包
-    category: 菠萝面包
     version: '2.5'
     seasons: [乐园漫记]
     options:
