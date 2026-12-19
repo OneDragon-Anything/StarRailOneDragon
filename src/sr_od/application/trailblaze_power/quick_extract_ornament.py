@@ -1,9 +1,9 @@
-"""「位面饰品快速提取」一轮提取的执行单元（体力量计划饰品提取专用）。
+"""「位面饰品快速提取」一轮提取的执行单元（体力计划饰品提取专用）。
 
 流程与等待时长依据（游戏事实）：快速提取的全程是指南「生存索引 → 饰品提取」分类页
 点「前往提取」开窗口、在窗口里点某世界行的「提取」、确认弹窗点「确认」、结果画面点
 「关闭」回到窗口；一次提取花 1 个深度沉浸器，不进副本、不打战斗，不需要存档。
-窗口里只有戏剧中人、虫虫来袭、鎏金追忆、西风丛中、月下朱殷五个世界。
+窗口里列的是指南「饰品提取」分类下的全部世界；把列表拖到底还没有要找的世界时一次都不提。
 点「提取」到确认弹窗、点「确认」到结果画面的过渡时长未实机量过，等待取同类弹窗的
 先例值并带超时兜底。
 """
@@ -41,10 +41,13 @@ SCREEN_SETTLEMENT: str = '指南-生存索引-结算遗器设置弹窗'
 
 #: 找世界行时每次往下拖的距离:不到一行(行距约 122 像素),上下两屏至少重叠两行
 SCROLL_FIND_DISTANCE: int = 120
-#: 找世界行时往下拖的次数上限;拖到底(拖动前后文字一样)也会提前停
-SCROLL_FIND_LIMIT: int = 4
-#: 开窗后把列表拖回顶:从中线往回拖的次数和每次手指行程的一半
-BACK_TO_TOP_DRAG_TIMES: int = 3
+#: 找世界行时往下拖的次数上限:从顶到底常态 14 下、再拖 1 下确认到底,约合 2000 像素,
+#: 比现在的列表(约 1420 像素)多出约 580,够新增 4 个世界;拖到底(拖动前后文字一样)也会提前停。
+#: 找行节点的 timeout_seconds(60)必须兜得住上限全用完(每下一轮约 1.6 秒,20 下加读不出重试共约 44 秒)
+SCROLL_FIND_LIMIT: int = 20
+#: 开窗后把列表拖回顶:从中线往回拖的次数和每次手指行程的一半。
+#: 每下往回约 250 像素,6 下到顶,8 下留出新版本加世界的余量,拖过头会回弹到顶部
+BACK_TO_TOP_DRAG_TIMES: int = 8
 BACK_TO_TOP_DRAG_HALF: int = 150
 #: 找世界行时两条文字算同一行的上下中心最大差
 ROW_MAX_OFFSET_Y: int = 30
@@ -116,7 +119,8 @@ class QuickExtractOrnament(SrOperation):
     """用深度沉浸器在「位面饰品快速提取」里为一个世界提取位面饰品，不进副本、不打战斗。
     起点：任意可控画面（已经停在指南里时直接接着走）；终点：指南「生存索引 → 饰品提取」分类页，窗口已关。
     副作用：真实消耗深度沉浸器，一次提取花 1 个，不可退；不花开拓力和沉浸器，不需要存档。
-    一轮只提一次，不碰次数滑条。世界不在窗口里（窗口里只有戏剧中人、虫虫来袭、鎏金追忆、西风丛中、月下朱殷）时一次都不提。
+    一轮只提一次，不碰次数滑条。窗口里列的是指南「饰品提取」分类下的全部世界；
+    把列表拖到底还没有这个世界时一次都不提。
     成功时状态三种：「提取完成」提满了 max_times 次、深度沉浸器用到了不够再一次，
     或者数量读不出但已提过至少一次；
     「深度沉浸器不够」一次都没提，窗口里的数不到 1；「窗口里没有这个世界」一次都没提。
@@ -188,10 +192,11 @@ class QuickExtractOrnament(SrOperation):
         for _ in range(BACK_TO_TOP_DRAG_TIMES):
             self.ctx.controller.drag_to(point_to, point_from, duration=0.3)
             time.sleep(0.3)
+        log.info('窗口列表拖回顶部 %d 下', BACK_TO_TOP_DRAG_TIMES)
         return self.round_success(wait=1)
 
     @node_from(from_name='回到列表顶部')
-    @operation_node(name='找到世界那一行', timeout_seconds=30, node_max_retry_times=3)
+    @operation_node(name='找到世界那一行', timeout_seconds=60, node_max_retry_times=3)
     def find_world_row(self) -> OperationRoundResult:
         self._error_node = '找到世界那一行'
         screen = self.last_screenshot
@@ -202,8 +207,10 @@ class QuickExtractOrnament(SrOperation):
         point = find_world_extract_point(items, self.world)
         if point is not None:
             self._extract_point = point
+            log.info('找到 %s', self.world)
             return self.round_success(status=STATUS_ROW_FOUND)
-        words = frozenset(_clean_text(item) for item in items if _clean_text(item))
+        # 判到底只比两个字以上的文字:名字右边的圆圈图标认成的单字不稳定,算进去会把「到底了」认成「还在走」
+        words = frozenset(_clean_text(item) for item in items if len(_clean_text(item)) >= 2)
         if not words:
             log.info('世界列表没读出文字 重试 %s/%s', self.node_retry_times + 1, self.node_max_retry_times)
             if self.node_retry_times >= self.node_max_retry_times:
@@ -214,6 +221,8 @@ class QuickExtractOrnament(SrOperation):
             return self._go_close_up(True, self.STATUS_WORLD_NOT_LISTED)
         self._scroll_count += 1
         self._last_words = words
+        log.info('找 %s 往下拖第 %d 下，这一屏有 %s',
+                 self.world, self._scroll_count, ' '.join(sorted(words)))
         center = list_area.rect.center
         self.ctx.controller.drag_to(center + Point(0, -SCROLL_FIND_DISTANCE), center, duration=0.3)
         return self.round_wait(wait=1)
