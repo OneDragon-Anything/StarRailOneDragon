@@ -164,3 +164,10 @@ area_list:
   - 370
   - 470
   - 790
+- area_name: 读数-楼层类型
+  area_type: none
+  pc_rect:
+  - 55
+  - 5
+  - 340
+  - 50

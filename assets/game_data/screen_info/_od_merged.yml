@@ -19650,6 +19650,13 @@
     - 370
     - 470
     - 790
+  - area_name: 读数-楼层类型
+    area_type: none
+    pc_rect:
+    - 55
+    - 5
+    - 340
+    - 50
 - screen_id: div_uni_regular_calc
   screen_name: 差分宇宙-常规演算
   pc_alt: false

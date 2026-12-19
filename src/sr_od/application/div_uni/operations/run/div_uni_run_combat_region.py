@@ -18,7 +18,9 @@ from sr_od.application.div_uni.operations.run.div_uni_return_to_spawn import (
     DivUniReturnToSpawn,
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    AREA_SETTLE_REPORT,
     EXPLORE_SCREEN,
+    SETTLE_SCREEN,
     find_pink_door,
     is_in_explore,
     read_area_text,
@@ -26,11 +28,6 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
 from sr_od.context.sr_context import SrContext
 from sr_od.context.sr_pc_controller import SrPcController
 from sr_od.operations.sr_operation import SrOperation
-
-#: 通关结算页(第 13 站按完最后一扇门出来的画面)与它的标志区
-#: (右上的「分析报告」页签)
-SETTLE_SCREEN: str = '差分宇宙-结算'
-AREA_SETTLE_REPORT: str = '文本-分析报告'
 
 
 class DivUniRunCombatRegion(SrOperation):

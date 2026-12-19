@@ -6,6 +6,8 @@
 数值依据:颜色范围、识别门槛等数值是离线在实机截图上核对的。
 """
 import math
+import re
+from dataclasses import dataclass
 
 import cv2
 import numpy as np
@@ -21,6 +23,11 @@ EXPLORE_SCREEN: str = '差分宇宙-探索'
 #: 「还在对局探索」的判定区域:左上角楼层文字,和左面板的面具等级、
 #: 方程名两行(都是画面档区域,前一个文字区、后两个纯定位区)
 AREA_FLOOR_TYPE: str = '楼层类型'
+#: 楼层类型整行的读数区(比「楼层类型」宽,量到盖住最长的类型名),
+#: 只用来整行读字:层类型和括号里的站数都从这里读,不做画面判定
+AREA_READ_FLOOR_TYPE: str = '读数-楼层类型'
+#: 一局的站数:左上角括号进度「(3/13)」斜杠后的总站,一局固定 13 站
+STATIONS_PER_GAME: int = 13
 AREA_MASK_LEVEL: str = '文本-面具等级'
 AREA_EQUATION_NAME: str = '文本-方程名'
 #: 找门板时只在画面中央的这片范围里找,避开四角界面(画面档纯定位区)
@@ -49,6 +56,15 @@ EQUATION_SCREEN: str = '差分宇宙-选择方程'
 #: 方程页的固定卡位区域名(卡位固定 3 张,与奇物页同做法)
 AREA_EQUATION_CARD_SLOTS: list[str] = ['方程-1', '方程-2', '方程-3']
 
+#: 结算页(一局结束后的那一页:左上大字「探索成功」是通关结算页,
+#: 「探索中断」是中途被结算的结算页)
+SETTLE_SCREEN: str = '差分宇宙-结算'
+#: 两种结算页右上都有的「分析报告」页签,只认它分不出是哪一种
+AREA_SETTLE_REPORT: str = '文本-分析报告'
+#: 通关结算页左上的大字
+AREA_SETTLE_SUCCESS: str = '文本-探索成功'
+#: 中途被结算的结算页左上的大字
+AREA_SETTLE_INTERRUPTED: str = '文本-探索中断'
 
 #: 画面横坐标中心(1920 宽画面);门板中心与它的偏差用来判对准
 SCREEN_CENTER_X: int = 960
@@ -205,6 +221,16 @@ class StationCard:
     def __repr__(self) -> str:
         return (f'StationCard[{self.x1},{self.y1},{self.x2},{self.y2}]'
                 f' 点击({self.click_x},{self.click_y})')
+
+
+@dataclass
+class DivUniRegionResult:
+    """层操作单元交来的这一层结果(层操作单元规范 G36 的三样),成功和
+    失败都放进运行结果的 data。"""
+
+    level_type: str  # 层的类型,游戏里区域的名字(战斗、事件这类);读不出为空串
+    done: list[str]  # 做成了哪些,一条一句话
+    failed: list[str]  # 没做成的事,一条一句话
 
 
 def require_area_rect(ctx: SrContext, screen_name: str, area_name: str) -> tuple[int, int, int, int]:
@@ -610,6 +636,103 @@ def read_area_text(ctx: SrContext, screen: MatLike, screen_name: str, area_name:
     ocr_result_list = ctx.ocr_service.get_ocr_result_list(
         screen, rect=area.rect, crop_first=False)
     return ''.join(result.data for result in ocr_result_list).strip()
+
+
+def parse_region_type(text: str | None) -> str | None:
+    """从「楼层类型」一行读出的串里认层类型(纯函数):去掉空格(含全角空格)
+    和括号里的进度「(3/13)」(全角、半角括号都去),交给 match_region_type
+    与 13 个区域名比对,返回区域名;一个都对不上或同时对上两个返回 None。
+
+    层场景的立体地名牌会压住这一行,读出的串混着地名(实机读成
+    「(3/13) 第一维面市穿造」),match_region_type 靠区域名首字/尾字的
+    唯一性兜住这种情况。
+
+    :param text: 「楼层类型」一行读出的串
+    :return: 13 个区域名之一;认不出或没读到字返回 None
+    """
+    # 函数内导入:div_uni_station_card_read 在模块级导入本模块,模块级互导会循环导入
+    from sr_od.application.div_uni.obs.recognizers.div_uni_station_card_read import (
+        match_region_type,
+    )
+    if not text:
+        return None
+    no_space = text.replace(' ', '').replace('\u3000', '')
+    no_progress = re.sub(r'[（(][^（）()]*[）)]', '', no_space)
+    return match_region_type(no_progress)
+
+
+def read_region_type(ctx: SrContext, screen: MatLike) -> str | None:
+    """读对局探索左上角「楼层类型」整行,认出这一层的类型(层操作单元
+    规范叫「认层」的读数)。
+
+    用画面档读数区「读数-楼层类型」整行读字(带检测的文字识别:区域里
+    可能没字——刚进层的加载段左上角还没出字),交给 parse_region_type;
+    读不出字或认不出类型返回 None,不猜。
+
+    :param ctx: 上下文
+    :param screen: 当前截图,RGB 口径
+    :return: 13 个区域名之一;读不出或认不出返回 None
+    """
+    text = read_area_text(ctx, screen, EXPLORE_SCREEN, AREA_READ_FLOOR_TYPE)
+    return parse_region_type(text)
+
+
+def parse_station_progress(text: str | None) -> tuple[int, int] | None:
+    """从「楼层类型」一行读出的串里认出站数进度(纯函数),返回(当前站, 总站)。
+
+    取第一对括号(全角、半角都认)里的内容,没有括号拿整串;里面有「数字/
+    数字」(斜杠认半角、全角)直接用。没有斜杠时按文字识别已知的毛病反推
+    ——斜杠没了、斜杠被读成 1——能反推是因为括号里的形状固定:当前站、
+    斜杠、总站,总站恒为 STATIONS_PER_GAME;各找当前站在 1 到总站之间的
+    切法,合起来恰好一种才算。最后核合法性:总站要等于一局的站数,当前站
+    不小于 1、不大于总站。
+
+    :param text: 「楼层类型」一行读出的串
+    :return: (当前站, 总站);认不出或切法分不清返回 None,不猜
+    """
+    if not text:
+        return None
+    no_space = text.replace(' ', '').replace('\u3000', '')
+    paren = re.search(r'[（(]([^（）()]*)[）)]', no_space)
+    content = paren.group(1) if paren is not None else no_space
+    candidates: set[tuple[int, int]] = set()
+    slash = re.search(r'(\d+)[/／](\d+)', content)
+    if slash is not None:
+        candidates.add((int(slash.group(1)), int(slash.group(2))))
+    else:
+        total_str = str(STATIONS_PER_GAME)
+        # 斜杠没了:当前站的数字连着总站
+        if content.endswith(total_str):
+            current = content[:-len(total_str)]
+            if current.isdigit() and 1 <= int(current) <= STATIONS_PER_GAME:
+                candidates.add((int(current), STATIONS_PER_GAME))
+        # 斜杠被读成 1:当前站的数字、一个 1、总站三段连着
+        for i in range(1, len(content)):
+            if content[i] == '1' and content[i + 1:] == total_str:
+                current = content[:i]
+                if current.isdigit() and 1 <= int(current) <= STATIONS_PER_GAME:
+                    candidates.add((int(current), STATIONS_PER_GAME))
+    if len(candidates) != 1:
+        return None
+    current, total = candidates.pop()
+    if total != STATIONS_PER_GAME or not 1 <= current <= total:
+        return None
+    return current, total
+
+
+def read_station_progress(ctx: SrContext, screen: MatLike) -> tuple[int, int] | None:
+    """读对局探索左上角「楼层类型」整行,认出(当前站, 总站)。
+
+    与 read_region_type 用同一个读数区域再读一次字(带检测的文字识别,
+    区域里可能没字),交给 parse_station_progress;读不出字或认不出返回
+    None,不猜。
+
+    :param ctx: 上下文
+    :param screen: 当前截图,RGB 口径
+    :return: (当前站, 总站);读不出返回 None
+    """
+    text = read_area_text(ctx, screen, EXPLORE_SCREEN, AREA_READ_FLOOR_TYPE)
+    return parse_station_progress(text)
 
 
 def find_event_options(ctx: SrContext, screen: MatLike) -> list[Point]:

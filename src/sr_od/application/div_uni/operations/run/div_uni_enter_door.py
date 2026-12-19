@@ -1,3 +1,4 @@
+from enum import Enum
 from typing import ClassVar
 
 from one_dragon.base.operation.operation_edge import node_from
@@ -16,20 +17,33 @@ from sr_od.context.sr_pc_controller import SrPcController
 from sr_od.operations.sr_operation import SrOperation
 
 
+class DivUniEnterDoorAfter(Enum):
+    """按完随意门走到哪(DivUniEnterDoor 的 after_door 参数取值)。"""
+
+    #: 处理完过门弹窗链(面具升级、愿力满盈、信标已部署等),停在「选择下一站」页
+    NEXT_STATION = 'next_station'
+    #: 画面左上角的「楼层类型」消失(进下一站的加载开始)就返回
+    FLOOR_TYPE_GONE = 'floor_type_gone'
+
+
 class DivUniEnterDoor(SrOperation):
-    """站在随意门正前方时按交互键「随意门」,门后的过场页面处理交给
-    DivUniReachNextStationPage(面具升级、愿力满盈、信标已部署等),停在
-    「选择下一站」页。
+    """站在随意门正前方时按交互键「随意门」。按完门走到哪由参数 after_door
+    定:next_station(默认)把门后的过场页面处理交给 DivUniReachNextStationPage
+    (面具升级、愿力满盈、信标已部署等),停在「选择下一站」页;
+    floor_type_gone 在画面左上角的「楼层类型」消失(进下一站的加载开始)
+    就返回,门后还有什么页面归调用方接手。
     起点:差分宇宙-探索,且「文本-交互对象」读到「随意门」才算在门前
-    (先调 DivUniApproachDoor 走到门前);终点:差分宇宙-选择下一站。
+    (先调 DivUniApproachDoor 走到门前);终点:差分宇宙-选择下一站
+    (next_station),或「楼层类型」消失(floor_type_gone)。
     键帽在、文字读到别的 → 门没醒或站错了(如实机见过的「事件」——事件站
     的门在事件做完以前提示是「事件」),失败零动作;
     键帽在、文字没读到(键帽后面是深色景物时文字偶发认不出)→ 用节点重试
     预算再看几轮,用完失败。
     副作用:不可逆——按了随意门就是离开这一站了;面具升级时愿力清零;
-    奇迹选定就吃了(都发生在 DivUniReachNextStationPage 里)。「重随」不点
-    (会换卡并消耗次数)。
-    耗时约 20 秒,经 MCP 跑要用不等待结果的方式发起(block=false)。
+    奇迹选定就吃了(发生在 DivUniReachNextStationPage 里,只在 next_station
+    取值发生)。「重随」不点(会换卡并消耗次数)。
+    耗时约 20 秒(next_station)/约 5 秒(floor_type_gone),经 MCP 跑要用
+    不等待结果的方式发起(block=false)。
 
     :param miracle_slot: 愿力满盈页选左起第几张奇迹卡,1~3,原样经
         DivUniReachNextStationPage 交给 DivUniChooseMiracle;其它值构造时抛
@@ -38,11 +52,18 @@ class DivUniEnterDoor(SrOperation):
     :param card_slot: 弹出「选择站点卡」页时选第几张卡,1~15,按行从左到右、
         行间从上到下数,原样交给 DivUniReachNextStationPage;其它值构造时抛
         ValueError。没弹这页时用不到这个参数。
+    :param after_door: 按完门走到哪,取 DivUniEnterDoorAfter 的值:
+        'next_station'(默认,处理完过门弹窗链停在「选择下一站」页)或
+        'floor_type_gone'(「楼层类型」消失就返回);其它值构造时抛
+        ValueError。
     """
 
     STATUS_REPRESS: ClassVar[str] = '交互没生效,重按随意门'
-    #: 按键已生效:对局探索的「楼层类型」消失,过场开始
+    #: 按键已生效:对局探索的「楼层类型」消失,过场开始(next_station 取值
+    #: 用它交接给弹窗链节点)
     STATUS_DOOR_TAKEN: ClassVar[str] = '门动画开始'
+    #: 成功收场状态:「楼层类型」已消失(floor_type_gone 取值到此收场)
+    STATUS_FLOOR_GONE: ClassVar[str] = '楼层类型已消失'
     #: 成功收场状态:已到选择下一站页(由 DivUniReachNextStationPage 走到)
     STATUS_AT_NEXT_STATION: ClassVar[str] = '已到选择下一站页'
 
@@ -60,11 +81,13 @@ class DivUniEnterDoor(SrOperation):
     MIN_CARD_SLOT: ClassVar[int] = 1
     MAX_CARD_SLOT: ClassVar[int] = 15
 
-    def __init__(self, ctx: SrContext, miracle_slot: int = 1, card_slot: int = 1):
+    def __init__(self, ctx: SrContext, miracle_slot: int = 1, card_slot: int = 1,
+                 after_door: str = DivUniEnterDoorAfter.NEXT_STATION.value):
         """
         :param ctx: 上下文
         :param miracle_slot: 愿力满盈页选左起第几张奇迹卡,1~3
         :param card_slot: 弹「选择站点卡」页时选第几张卡,1~15
+        :param after_door: 按完门走到哪,取 DivUniEnterDoorAfter 的值
         """
         if miracle_slot not in (1, 2, 3):
             raise ValueError(f'miracle_slot 只支持 1~3,收到 {miracle_slot}')
@@ -72,9 +95,14 @@ class DivUniEnterDoor(SrOperation):
             raise ValueError(
                 f'card_slot 取值 {DivUniEnterDoor.MIN_CARD_SLOT}~'
                 f'{DivUniEnterDoor.MAX_CARD_SLOT},收到 {card_slot}')
+        after_door_values = [item.value for item in DivUniEnterDoorAfter]
+        if after_door not in after_door_values:
+            raise ValueError(
+                f'未知的 after_door: {after_door!r}(可用: {" / ".join(after_door_values)})')
         SrOperation.__init__(self, ctx, op_name='差分宇宙 按随意门进下一站')
         self.miracle_slot: int = miracle_slot  # 愿力满盈页选左起第几张奇迹卡(1 起)
         self.card_slot: int = card_slot  # 选择站点卡页选第几张卡(1 起,按行数)
+        self.after_door: DivUniEnterDoorAfter = DivUniEnterDoorAfter(after_door)  # 按完门走到哪
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
         self._pressed: bool = False  # 本轮运行是否已按过交互键
         self._repress_count: int = 0  # 交互键已重按的次数
@@ -124,7 +152,10 @@ class DivUniEnterDoor(SrOperation):
             return self.round_wait(status='已按交互键,等门动画开始',
                                    wait=DivUniEnterDoor.INTERACT_SETTLE_WAIT)
         if not self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
-            # 楼层类型消失:过场开始了,后续页面交 DivUniReachNextStationPage
+            # 楼层类型消失:过场开始了。next_station 交接给弹窗链节点;
+            # floor_type_gone 到此收场(没有带这个状态的出边,op 成功结束)
+            if self.after_door is DivUniEnterDoorAfter.FLOOR_TYPE_GONE:
+                return self.round_success(status=DivUniEnterDoor.STATUS_FLOOR_GONE)
             return self.round_success(status=DivUniEnterDoor.STATUS_DOOR_TAKEN)
         if self.round_by_find_area(screen, EXPLORE_SCREEN, '提示-交互键').is_success:
             # 门提示还在:按键没生效,重按;按满封顶失败
