@@ -34,18 +34,20 @@ class SimUniRunCombatRouteV2(SimUniRunRouteBaseV2):
 
     :param exit_if_nothing_at_start: 开场第一次识别不到任何内容、且人物还没移动过时,
         是否以「开场未发现目标」结束。调用方有预录路线可退时传 True。
+    :param force_yolo: 强制只用画面目标检测找敌人,不看小地图上的红点。
+        排查画面识别的问题时传 True;不传时小地图上有红点就先朝红点走。
     """
 
     STATUS_NOTHING_AT_START: ClassVar[str] = '开场未发现目标'
 
     def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.COMBAT.value,
-                 exit_if_nothing_at_start: bool = False):
+                 exit_if_nothing_at_start: bool = False, force_yolo: bool = False):
         """
         区域-战斗:1.检测地图是否有红点,有则移动到最近的红点并攻击,攻击一次后回到步骤1判断
         2.没有红点时识别敌对物种位置,向最大的移动并攻击,回到步骤1判断
         3.都没有时检测下层入口位置,发现后进入下层移动,未发现则选择视角返回步骤1判断
         """
-        SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type)
+        SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type, force_yolo=force_yolo)
         self.exit_if_nothing_at_start: bool = exit_if_nothing_at_start
 
         self.last_state: str = ''  # 上一次的画面状态
@@ -100,12 +102,12 @@ class SimUniRunCombatRouteV2(SimUniRunRouteBaseV2):
 
         if pos is None:
             return self.round_success(status=SimUniRunRouteBaseV2.STATUS_NO_RED)
-        else:
-            if self.ctx.env_config.is_debug:  # 红点已经比较成熟 调试时强制使用yolo
-                return self.round_success(status=SimUniRunRouteBaseV2.STATUS_NO_RED)
-            self.previous_angle = cal_utils.get_angle_by_pts(Point(0, 0), pos)  # 记录有目标的方向
-            log.debug(f'根据红点记录角度 {self.previous_angle}')
-            return self.round_success(status=SimUniRunRouteBaseV2.STATUS_WITH_RED)
+        if self.force_yolo:
+            log.debug('强制只用画面目标检测 小地图红点不使用')
+            return self.round_success(status=SimUniRunRouteBaseV2.STATUS_NO_RED)
+        self.previous_angle = cal_utils.get_angle_by_pts(Point(0, 0), pos)  # 记录有目标的方向
+        log.debug(f'根据红点记录角度 {self.previous_angle}')
+        return self.round_success(status=SimUniRunRouteBaseV2.STATUS_WITH_RED)
 
     @node_from(from_name='画面识别', status=SimUniRunRouteBaseV2.STATUS_WITH_RED)  # 小地图有红点 就按红点移动
     @operation_node(name='向红点移动')

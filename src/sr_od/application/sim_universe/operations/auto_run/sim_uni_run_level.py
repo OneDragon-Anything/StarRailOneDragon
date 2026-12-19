@@ -32,6 +32,13 @@ class SimUniRunLevel(SrOperation):
     战斗层匹配到预录路线时,目标检测算法开场识别不到内容就改走预录路线。
     起点:模拟宇宙某层移动画面;终点:下一层移动画面,或首领通关(状态
     「首领通关」)/ 达重置上限失败。
+
+    :param world_num: 第几宇宙,1~8
+    :param force_yolo: 路线强制只用画面目标检测找目标,不看小地图上的红点和事件图标。
+        排查画面识别的问题时传 True;不传时先看小地图。
+    :param skip_check_members: 跳过配队检测
+    :param config: 挑战配置,运行时对象,经 MCP 调用时不能传;不传用 ctx 的当前配置
+    :param op_callback: 运行结束回调,运行时对象,仅限代码内调用
     """
 
     STATUS_BOSS_CLEARED: ClassVar[str] = '首领通关'
@@ -40,15 +47,8 @@ class SimUniRunLevel(SrOperation):
     def __init__(self, ctx: SrContext, world_num: int,
                  config: Optional[SimUniChallengeConfig] = None,
                  op_callback: Optional[Callable[[OperationResult], None]] = None,
-                 skip_check_members: bool = False):
-        """
-        :param ctx: 上下文
-        :param world_num: 第几宇宙,1~8
-        :param config: 挑战配置;None 用 ctx 的当前配置。
-            非 MCP 传参单元:此参数为运行时配置对象,仅限代码内调用
-        :param op_callback: 运行结束回调
-        :param skip_check_members: 跳过配队检测
-        """
+                 skip_check_members: bool = False,
+                 force_yolo: bool = False):
         op_name = '%s %s %s' % (
             gt('模拟宇宙', 'game'),
             gt('第%s世界' % UNI_NUM_CN[world_num], 'game'),
@@ -67,6 +67,7 @@ class SimUniRunLevel(SrOperation):
         self.reset_times: int = 0  # 重置次数
         self.skip_check_members: bool = skip_check_members  # 是否跳过配队检测
         self.recorded_route_tried: bool = False  # 本层是否已经试过按预录路线走
+        self.force_yolo: bool = force_yolo  # 路线强制只用画面目标检测
 
     def handle_init(self) -> Optional[OperationRoundResult]:
         self.level_type = None
@@ -198,15 +199,16 @@ class SimUniRunLevel(SrOperation):
         """
         if self.level_type == SimUniLevelTypeEnum.COMBAT.value:
             if self.route is None or only_v2:
-                return SimUniRunCombatRouteV2(self.ctx, self.level_type)
+                return SimUniRunCombatRouteV2(self.ctx, self.level_type, force_yolo=self.force_yolo)
             if self.route.algo == 2:
                 return SimUniRunCombatRouteV2(self.ctx, self.level_type,
-                                              exit_if_nothing_at_start=not self.recorded_route_tried)
+                                              exit_if_nothing_at_start=not self.recorded_route_tried,
+                                              force_yolo=self.force_yolo)
             return SimUniRunCombatRoute(self.ctx, self.world_num, self.level_type, self.route, config=self.config)
         elif self.level_type == SimUniLevelTypeEnum.EVENT.value or \
                 self.level_type == SimUniLevelTypeEnum.TRANSACTION.value or \
                 self.level_type == SimUniLevelTypeEnum.ENCOUNTER.value:
-            return SimUniRunEventRouteV2(self.ctx, self.level_type)
+            return SimUniRunEventRouteV2(self.ctx, self.level_type, force_yolo=self.force_yolo)
         elif self.level_type == SimUniLevelTypeEnum.RESPITE.value:
             return SimUniRunRespiteRouteV2(self.ctx, self.level_type)
         elif self.level_type == SimUniLevelTypeEnum.ELITE.value or \

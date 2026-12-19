@@ -31,7 +31,11 @@ from sr_od.sr_map import mini_map_utils
 class SimUniRunRouteBaseV2(SrOperation):
     """v2 楼层通关基类(小地图/画面特征循环决策的公共骨架;中间基类,
     由战斗/精英/事件/休整四个子类继承,不直接运行)。
-    起点:模拟宇宙对应楼层移动画面(子类构造时声明楼层类型)。"""
+    起点:模拟宇宙对应楼层移动画面(子类构造时声明楼层类型)。
+
+    :param force_yolo: 强制只用画面目标检测(yolo)找目标,不看小地图上的红点和事件图标。
+        排查画面识别的问题时传 True;不传时先看小地图。
+    """
 
     STATUS_FIGHT: ClassVar[str] = '遭遇战斗'
     STATUS_WITH_RED: ClassVar[str] = '小地图有红点'
@@ -51,9 +55,10 @@ class SimUniRunRouteBaseV2(SrOperation):
     STATUS_WITH_DANGER: ClassVar[str] = '被敌人锁定'
     STATUS_WRONG_LEVEL_TYPE: ClassVar[str] = '楼层识别错误'
 
-    def __init__(self, ctx: SrContext, level_type: SimUniLevelType):
+    def __init__(self, ctx: SrContext, level_type: SimUniLevelType, force_yolo: bool = False):
         SrOperation.__init__(self, ctx=ctx, op_name=gt(f'区域-{level_type.type_name}-v2', 'ui'))
         self.level_type: SimUniLevelType = level_type  # 楼层类型
+        self.force_yolo: bool = force_yolo  # 强制只用画面目标检测
         self.moved_to_target: bool = False  # 是否已经产生了朝向目标的移动
         self.nothing_times: int = 0  # 识别不到任何内容的次数
         self.previous_angle: float = 0  # 之前的朝向 识别到目标时应该记录下来 后续可以在这个方向附近找下一个目标

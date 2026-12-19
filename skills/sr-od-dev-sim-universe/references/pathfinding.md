@@ -61,7 +61,7 @@
 
 - 入口指令：`SimUniRunCombatRouteV2`，在 `operations/move_v2/sim_uni_run_combat_route_v2.py`。公共逻辑在基类 `SimUniRunRouteBaseV2`。精英、事件、休整层各有自己的子类。
 - 每一轮按这个顺序找目标，认到哪个就朝哪个走：
-  1. 小地图上有红点 → 朝红点走 → 进战斗。调试模式下跳过这一步，原因见 SKILL.md §5 第 2 条。
+  1. 小地图上有红点 → 朝红点走 → 进战斗。路线带 `force_yolo` 时跳过这一步，原因见 SKILL.md §5 第 2 条。
   2. 画面目标检测认出普通怪，或者「被敌人锁定」的提示 → 朝怪走 → 进战斗。
   3. 画面目标检测认出已经激活的下层入口 → 走向下一层。
   4. 以上都没有 → 进入「转动找目标」。
@@ -331,7 +331,7 @@ op_list:
 
 1. 重启项目 MCP 服务，让新代码生效。
 2. 选一种起点：
-   - 人物正停在出错的那一层里：用 `run_operation` 跑 `SimUniRunLevel`，传 `world_num`。它跑完这一层就停。
+   - 人物正停在出错的那一层里：用 `run_operation` 跑 `SimUniRunLevel`，传 `world_num`。它跑完这一层就停。要让这一层只用画面目标检测、不看小地图，再传 `force_yolo=True`。
    - 要像一条龙那样从头进：先跑 `BackToNormalWorldPlus` 回到大世界，再用 `run_standalone_app` 跑 `sim_universe`。它会点「继续」，人物回到这一层的起点。只想跑一个世界的话，通关以后调 `stop_run`。
 3. 看 `.log/mcp_server.log`，按 §2.4 对照节点流转。
 
