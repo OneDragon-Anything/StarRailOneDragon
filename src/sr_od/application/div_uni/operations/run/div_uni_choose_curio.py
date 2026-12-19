@@ -154,7 +154,8 @@ class DivUniChooseCurio(SrOperation):
         if strategy is not None and card_table_name(chosen) in strategy.curio_blacklist:
             # 挑中的在黑名单里 ⟺ 这一页全在黑名单里(黑名单外的卡一定排它前面)
             log.warning('%s 这一页全是黑名单里的奇物,照原规则挑了第 %d 张「%s」',
-                        self.display_name, chosen.slot, chosen.name or '名字没读出')
+                        self.display_name, chosen.slot,
+                        card_table_name(chosen) or chosen.name or '名字没读出')
         log.info('%s 本页读到 %d 张卡:%s,挑第 %d 张', self.display_name,
                  len(reads), cards_log_text(reads), chosen.slot)
         self._cards = reads

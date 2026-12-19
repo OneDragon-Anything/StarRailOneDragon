@@ -53,10 +53,11 @@ def similar_both_way(text_a: str, text_b: str, threshold: float) -> bool:
 
 def cards_log_text(reads: list[CardRead]) -> str:
     """一行日志摘要:每张卡的序号、卡名(没读出写「没读出」)、对上的星级和
-    命途或类别(没对上写「没对上」)。"""
+    命途或类别(没对上写「没对上」)。对上数据表的卡写数据表里的名字:文字
+    识别读出的写法会错字,照抄进日志不好对着数据表查。"""
     parts: list[str] = []
     for read in reads:
-        name = read.name if read.name else '没读出'
+        name = card_table_name(read) or read.name or '没读出'
         if read.entries is None:
             brief = '没对上'
         else:
