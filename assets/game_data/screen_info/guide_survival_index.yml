@@ -188,7 +188,7 @@ area_list:
 - area_name: 横幅-深度沉浸器数量
   area_type: none
   pc_rect:
-  - 880
-  - 354
+  - 876
+  - 348
   - 1200
-  - 398
+  - 404

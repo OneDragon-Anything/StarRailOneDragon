@@ -9568,10 +9568,10 @@
   - area_name: 横幅-深度沉浸器数量
     area_type: none
     pc_rect:
-    - 880
-    - 354
+    - 876
+    - 348
     - 1200
-    - 398
+    - 404
 - screen_id: guide_treasures
   screen_name: 指南-逐光捡金
   pc_alt: false
