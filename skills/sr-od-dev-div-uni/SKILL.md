@@ -24,6 +24,9 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 - **站点卡**：「选择下一站」页抽的卡，卡面写区域类型和等级，选一张决定进哪一站。
 - **储蓄间**：「选择下一站」卡面上见到的第 13 种区域类型，站点里面没进去过。
 - **面具 / 愿力**：面具是对局的全局加成（开局在「欢愉假面」页选）；愿力攒满升级面具（过门时弹「面具升级」「愿力满盈」），升级时选「奇迹」。选面具页显示的名字和对局里显示的可能不一样（实机见过同一个图标在两处分别叫「点子王面具」「贪吃面具」）。
+- **一局**：操作单元 `DivUniRunGame`。从开局后的第一个选择页（「欢愉假面」页）或者续局的对局探索开始，一站一站走到通关结算页或者失败收场。一站里的动作交给层操作单元（`references/层操作单元规范.md`）；认层、过门以后的页面、选下一站、暂离重进、结束整局都由一局调度。设计正本在 `docs/develop/sr_od/application/div_uni/run-game.md`。
+- **认层**：一局进到一站、人物站在对局探索时，读画面左上角那一行字（「(3/13) 第一位面-事件」这样），认出这一站的类型和站数（第几站、一共几站）。
+- **过门 / 过门弹窗链**：按了随意门进下一站叫过门。按完门到「选择下一站」页以前，游戏连着弹出的页面（面具升级、站点卡升级、信标已部署这类）叫过门弹窗链，由 `DivUniReachNextStationPage` 一页一页关到「选择下一站」页。
 
 ### 1.2 区域文档索引
 
@@ -35,12 +38,12 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 | `references/区域-事件.md` | 事件站：一到两个画框、全做完门才醒；「F 事件」的出现位置随地图和站位变 |
 | `references/区域-奖励.md` | 奖励站：一到两个事件画框，全做完门才醒；「F 事件」触发位置随图变 |
 | `references/区域-异常.md` | 异常站：触发点在画框旁；没有走通过 |
-| `references/区域-财富.md` | 财富站：门不睡、流程最短；贵重战利品直接给碎片，蓝色机器能抽奖 |
-| `references/区域-商店.md` | 商店站：方程商店或奇物商店（站里开哪种不固定），不买东西门也醒 |
+| `references/区域-财富.md` | 财富站：门不睡、流程最短；贵重战利品直接给碎片，蓝色机器能抽奖；有通用的层操作单元 `DivUniRunPassThroughRegion`（走到门前按门，路上的东西不碰） |
+| `references/区域-商店.md` | 商店站：方程商店或奇物商店（站里开哪种不固定），不买东西门也醒；有通用的层操作单元 `DivUniRunPassThroughRegion`（走到门前按门，不买东西） |
 | `references/区域-冒险.md` | 冒险站：限时挑战；等级 1/2 两张图的流程一样，`DivUniRunAdventureRegion` 能全程走 |
 | `references/区域-铸造.md` | 铸造站：加权奇物装配和花宇宙碎片的服务；画框事件做完门才醒，等级 2 要两个画框都做完 |
-| `references/区域-休整.md` | 休整站：门不睡，站里有复活装置；只进过一次 |
-| `references/区域-空白.md` | 空白站：空站，楼门口台阶上就是门、门醒；只进过一次 |
+| `references/区域-休整.md` | 休整站：门不睡，站里有复活装置；只进过一次；有通用的层操作单元 `DivUniRunPassThroughRegion`（走到门前按门，不用复活装置） |
+| `references/区域-空白.md` | 空白站：空站，楼门口台阶上就是门、门醒；只进过一次；有通用的层操作单元 `DivUniRunPassThroughRegion`（走到门前按门） |
 
 一张地图会承载不同的站类型（篮球馆图见过铸造、奖励两种，秋天街道图见过事件、奖励两种），地图名不决定站的类型。这些站只写实机核实过的内容。还没进去过、没有文档的：储蓄间（官方名，贪吃面具的专属区域）、转化（第一/二位面首领战后的「过量转化」关）、奇遇（官方教学：稀有且强大的区域）。等实机摸过再写。
 
@@ -110,7 +113,8 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 2. 双命中对秘技点读数的影响：差分宇宙探索画面会被画面识别同时命中成「大世界-普通」，秘技点读数因此照样可用；但需要区分「在大世界」还是「在差分宇宙探索」时，不能靠这个判定。
 3. 对局里的快速恢复弹窗没触发过（§2.2 第 11 条）。它长什么样、能不能吃零食还没核过，见 §2.4。
 4. 零食能不能吃是账号状态：点亮「便携食品」且阈值协议没挂上才有零食可用；没点亮时 `FastRecover` 会走「未匹配到奇巧零食 → 取消退出」分支，不会卡死，但秘技点补不上。账号处于哪种状态以实机为准。
-5. 模拟宇宙的画面状态机 `sim_uni_screen_state.py` 已认 4 个差分宇宙画面标题（「选择站点卡」「选择下一站」「愿力满盈」「欢愉假面」），差分宇宙应用可以直接沿用这套判定。
+5. 差分宇宙自己有认画面的函数，在 `src/sr_od/application/div_uni/div_uni_screen_state.py`：`get_div_uni_screen_state` 认当前停在一局会遇到的哪一页（17 种状态），`get_div_uni_settle_state` 认结算页是通关的还是中途被结算的。认的先后是约定、不能调（结算页最先；暂停菜单、说明弹窗先于对局探索；对局探索先于大世界）。要分「在大世界」还是「在差分宇宙探索」用它，不靠模拟宇宙的画面状态机。
+6. 一局和层操作单元：一局 `DivUniRunGame`、战斗类和冒险层的层操作单元在 `src/sr_od/application/div_uni/operations/run/`（`div_uni_run_game.py`、`div_uni_run_combat_region.py`、`div_uni_run_adventure_region.py`、`div_uni_run_pass_through_region.py`）；认层（`read_region_type`、`read_station_progress`）在 `div_uni_run_utils.py`。三者的分工和约定见 `docs/develop/sr_od/application/div_uni/run-game.md`。
 
 ### 2.4 还没核到的
 
@@ -166,10 +170,10 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 | `curio_buy_priority_only` | 开关 | `true` |
 | `equation_buy_priority_only` | 开关 | `true` |
 
-「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）；选奇物页一页全是黑名单里的奇物时，照原来的规则挑一张，并记一条警告。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
+「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。它另有一个参数 `runnable_types`（能走的类型名单），只在 `follow_priority` 开着时起作用：传了就先筛出这一页里能走的卡（类型读得出、且类型在名单里的卡），有能走的卡就只在能走的卡里按 `level_type_priority` 挑，挑不出取能走的卡里左起第一张，不回参数的序号；能走的卡一张都没有、或名单是空的，照前面的办法挑。一局发起时传有层操作单元的几种层（战斗、精英、首领、冒险、财富、商店、休整、空白）。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）；选奇物页一页全是黑名单里的奇物时，照原来的规则挑一张，并记一条警告。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
 
 名单接到操作单元的情况（没接的字段先存着，配置照常校验）：已接的是 `level_type_priority`（选下一站挑站点卡）和 `bless_priority`、`curio_priority`、`curio_blacklist`、`equation_priority`（选祝福、选奇物、选方程三个操作单元按名单挑卡）；还没接的是 `event_option_priority` 两份名单（做事件页的操作单元下一批接）和 `shop_type_priority`、三个「只购买优先级」开关（商店购买还没做）。
 
 ## 4. 自主推进
 
-差分宇宙的自主推进按公共 skill `od-dev-agent-autonomous-mode` 的默认模式走。差分宇宙自己的部分只在一篇：目标（bot 的自动运行，不设策略复盘）、验证轮的做法与报告骨架、实机红线、识别模型这条线。开启或推进差分宇宙自主推进、要发实机验证轮时，读 `references/自主推进.md`。
+差分宇宙的自主推进按公共 skill `od-dev-agent-autonomous-mode` 的默认模式走。差分宇宙自己的部分只在一篇：目标（bot 的自动运行，不设策略复盘）、验证轮的做法与报告骨架、实机红线、识别模型这条线。开启或推进差分宇宙自主推进、要发实机验证轮时，读 `references/自主推进.md`。实机验证用一局的操作单元 `DivUniRunGame` 跑、开关 `stop_on_fail` 开着（层操作单元失败时它不自己暂离、不结算，停下来把局面交还给接手的 agent）；做法在 `references/自主推进.md` §2。
