@@ -95,7 +95,11 @@ class TrailblazePowerApp(SrApplication):
     @node_from(from_name='打开指南检查体力')
     @operation_node(name='执行开拓力计划')
     def execute_plan(self) -> OperationRoundResult:
-        self.ctx.power_config.check_plan_run_times(self.run_record.get_current_dt())
+        was_reset: bool = self.ctx.power_config.check_plan_run_times(
+            self.run_record.get_current_dt())
+        if was_reset and not self.ctx.power_config.loop:
+            # 循环关着时清零只会发生在一轮跑满回到循环开头:本轮已完整,就此完成本次运行
+            return self.round_success(TrailblazePowerApp.STATUS_PLAN_FINISHED)
         plan: TrailblazePowerPlanItem | None = self.ctx.power_config.get_next_plan()
         for _ in range(100):
             if plan is None:

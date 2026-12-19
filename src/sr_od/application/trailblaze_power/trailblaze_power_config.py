@@ -403,21 +403,23 @@ class TrailblazePowerConfig(YamlConfig):
         # 4. 检查完一轮都没找到合适的计划
         return None
 
-    def check_plan_run_times(self, current_dt: str) -> None:
+    def check_plan_run_times(self, current_dt: str) -> bool:
         """
         检查计划的运行次数。全部跑满时,「循环执行」开着、或者到了新的游戏刷新日才清零。
         :param current_dt: 当前的游戏刷新日(调用方现取 run_record.get_current_dt(),不用应用启动那天的,
         一次运行跨过刷新点时,之后的那次检查按新的一天算)
+        :return: 这一次检查有没有发生清零。真=清零了(已运行次数已重置、刷新日记成当天);
+        假=没有清零。
         """
         plan_list: list[TrailblazePowerPlanItem] = self.plan_list
         if not plan_list:  # 规则1:没有计划,无东西可清
-            return
+            return False
         for item in plan_list:
             # 规则2:没全跑满,保留进度,分几天刷完一个计划不受影响;已跳过的项不消耗开拓力,算跑满
             if not item.skipped and item.run_times < item.plan_times:
-                return
+                return False
         if not self.loop and current_dt == self.plan_reset_dt:  # 规则4:开关关着且这一天已经清过,不动
-            return
+            return False
 
         # 规则3:清零。已跳过的项不消耗开拓力,已运行次数直接置 0(照旧减会减成负数写进配置文件);
         # 没跳过的照旧减去计划次数,run_times 可能是计划次数的整数倍以上,要多减几轮;
@@ -434,3 +436,4 @@ class TrailblazePowerConfig(YamlConfig):
 
         self.update('plan_reset_dt', current_dt, save=False)
         self.save()
+        return True
