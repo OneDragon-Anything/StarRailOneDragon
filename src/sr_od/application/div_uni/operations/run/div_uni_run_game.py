@@ -419,6 +419,9 @@ class DivUniRunGame(SrOperation):
                                           data=self._build_result())
             return self.round_success(status=DivUniRunGame.STATUS_LAYER_FOUND,
                                       data=self._build_result())
+        # 本轮层类型读不出:清成空串,不沿用上一站的旧值——停下交还的
+        # 类型要照实写「层类型未知」,不能沿用上一站的
+        self._current_level_type = ''
         self._type_read_waits += 1
         if self._type_read_waits > DivUniRunGame.TYPE_READ_MAX_WAITS:
             self._quit_reason = '层类型连续多轮读不出'
