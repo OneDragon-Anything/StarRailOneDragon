@@ -44,6 +44,11 @@ AREA_BLESS_CARD_BAND: str = '区域-祝福卡带'
 CURIO_SCREEN: str = '差分宇宙-选择奇物'
 #: 奇物页的固定卡位区域名(奇物卡面偏暗,现找判据不成立,按固定卡位读)
 AREA_CURIO_CARD_SLOTS: list[str] = ['奇物卡-1', '奇物卡-2', '奇物卡-3']
+#: 选择方程页(开局选完面具后、位面首领战后各弹一页)
+EQUATION_SCREEN: str = '差分宇宙-选择方程'
+#: 方程页的固定卡位区域名(卡位固定 3 张,与奇物页同做法)
+AREA_EQUATION_CARD_SLOTS: list[str] = ['方程-1', '方程-2', '方程-3']
+
 
 #: 画面横坐标中心(1920 宽画面);门板中心与它的偏差用来判对准
 SCREEN_CENTER_X: int = 960
@@ -550,6 +555,27 @@ def find_curio_cards(ctx: SrContext, screen: MatLike) -> list[StationCard]:
         area = ctx.screen_loader.get_area(CURIO_SCREEN, area_name)
         if area is None:
             raise ValueError(f'画面档缺少区域 ({CURIO_SCREEN}, {area_name}),无法读奇物卡位')
+        cards.append(StationCard(
+            area.rect.x1, area.rect.y1, area.rect.x2, area.rect.y2,
+            area.rect.center.x, area.rect.center.y))
+    return cards
+
+
+def find_equation_cards(ctx: SrContext, screen: MatLike) -> list[StationCard]:
+    """按画面档固定卡位读出「选择方程」页各卡,按从左往右排。
+
+    方程页卡位固定 3 张,按固定卡位「方程-1/2/3」读,点击坐标取卡位框的
+    中心,缺卡位区域直接报错(坐标单一真相源)。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径(不读像素,与祝福页找卡同型签名)
+    :return: 各张卡,从左往右排
+    """
+    cards: list[StationCard] = []
+    for area_name in AREA_EQUATION_CARD_SLOTS:
+        area = ctx.screen_loader.get_area(EQUATION_SCREEN, area_name)
+        if area is None:
+            raise ValueError(f'画面档缺少区域 ({EQUATION_SCREEN}, {area_name}),无法读方程卡位')
         cards.append(StationCard(
             area.rect.x1, area.rect.y1, area.rect.x2, area.rect.y2,
             area.rect.center.x, area.rect.center.y))

@@ -64,6 +64,9 @@ def validate_div_uni_strategy_data(data: dict) -> None:
     _check_level_type_priority(data.get(
         'level_type_priority', DEFAULT_LEVEL_TYPE_PRIORITY))
     _check_name_list('curio_blacklist', data.get('curio_blacklist', []))
+    _check_name_list('bless_priority', data.get('bless_priority', []))
+    _check_name_list('curio_priority', data.get('curio_priority', []))
+    _check_name_list('equation_priority', data.get('equation_priority', []))
     _check_buy_switch('bless_buy_priority_only', data.get('bless_buy_priority_only', True))
     _check_buy_switch('curio_buy_priority_only', data.get('curio_buy_priority_only', True))
     _check_buy_switch('equation_buy_priority_only', data.get('equation_buy_priority_only', True))
@@ -415,6 +418,6 @@ def get_all_div_uni_strategy_configs(with_sample: bool = True) -> list[DivUniStr
         try:
             config = DivUniStrategyConfig(module_name)
             config_list.append(config)
-        except Exception:
-            log.error('配置文件读取错误 跳过 %s', config_name)
+        except Exception as exc:
+            log.error('配置文件读取错误 跳过 %s: %s', config_name, exc)
     return config_list

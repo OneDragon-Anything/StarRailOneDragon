@@ -18,8 +18,10 @@ from sr_od.application.div_uni.operations.run.div_uni_strategy import (
     MAX_CARD_CLICKS,
     MAX_CONFIRM_WAITS,
     START_MAX_WAITS,
+    DivUniStrategy,
     cards_log_text,
     pick_bless,
+    unknown_priority_names,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -35,11 +37,16 @@ class DivUniChooseBless(SrOperation):
     起点:差分宇宙-选择祝福;终点:亮色「确认」消失——连着的下一页在返回
     那一刻画面可能已经是下一页(还没选卡),由调用方认出画面后再发起一次;
     本 op 不判落点、不关说明弹窗。挑卡:读本页各卡名、对差分宇宙祝福数据
-    表,按简单规则挑——星级高的优先,同星级取左起第一张,没对上数据表的
-    排在后面;点卡前先等 2 秒页面淡入(动画没完时游戏不接受点击);点卡后
-    等 1.5 秒看「确认」亮没亮,没亮就是没选中,重新读卡再重点,一页最多点
-    3 次;进页面时已有卡被选中的不挑卡、直接点确认。起点认不出本页时连等
-    3 轮(每轮 1 秒)再失败,等待期间不点任何东西。
+    表,按当前生效的差分宇宙策略配置(ctx.div_uni_strategy_config,用时现查
+    配置目录)里的「祝福优先级」名单挑——名单里的按名单先后排前面(名单写
+    祝福全名,和数据表 name 一致),名单里没有的(含没对上数据表的)排在
+    名单里有的后面,它们之间星级高的优先、同星级取左起第一张;配置拿不到
+    (目录里一份配置都没有)或名单是空的,就按这条原规则挑;名单里有数据表
+    对不上的名字记一条警告、那些条目不生效(一次运行每种名单最多记一条)。
+    点卡前先等 2 秒页面淡入(动画没完时游戏不接受点击);点卡后等 1.5 秒看
+    「确认」亮没亮,没亮就是没选中,重新读卡再重点,一页最多点 3 次;进页面
+    时已有卡被选中的不挑卡、直接点确认。起点认不出本页时连等 3 轮(每轮
+    1 秒)再失败,等待期间不点任何东西。
     副作用:祝福选定即生效,不可逆(不消耗资源)。
     返回数据(经运行结果 data):{'options': 本页读到的各选项(与画面识别器
     返回的同一形态;没读卡的收场是 None), 'chosen_slot': 选中的序号,左起
@@ -68,6 +75,26 @@ class DivUniChooseBless(SrOperation):
         self._click_count: int = 0  # 本页已点卡的次数
         self._cards: list[CardRead] | None = None  # 上一轮读到的各卡;没读卡是 None
         self._chosen_slot: int | None = None  # 上一轮挑中的卡序号(左起第几张,1 起)
+        # 已记过「名单对不上数据表」警告的名单种类(一次运行每种名单最多一条)
+        self._warned_priority_kinds: set[str] = set()
+
+    def _current_strategy(self) -> DivUniStrategy | None:
+        """当前生效的策略数据(纯数据);配置拿不到(目录里一份配置都没有)
+        返回 None,挑卡照原规则。一次挑卡只读一次(属性现查配置目录)。"""
+        config = self.ctx.div_uni_strategy_config
+        return None if config is None else config.to_strategy()
+
+    def _warn_unknown_priority_names(self, kind: str, priority: list[str],
+                                     table_names: list[str]) -> None:
+        """优先级名单里的名字在数据表里对不上时记一条警告(对不上的条目
+        挑卡时不生效);一种名单一次运行最多记一条。"""
+        if not priority or kind in self._warned_priority_kinds:
+            return
+        unknown = unknown_priority_names(priority, table_names)
+        if unknown:
+            self._warned_priority_kinds.add(kind)
+            log.warning('%s %s里有数据表对不上的名字,这些条目挑卡不生效:%s',
+                        self.display_name, kind, '、'.join(unknown))
 
     @operation_node(name='起点判定', is_start_node=True)
     def check_start(self) -> OperationRoundResult:
@@ -111,7 +138,12 @@ class DivUniChooseBless(SrOperation):
             return self.round_fail(
                 status=f'第 {self._chosen_slot} 张卡点了 {self._click_count} 次,'
                        f'「确认」仍未变亮')
-        chosen = pick_bless(reads)
+        strategy = self._current_strategy()
+        if strategy is not None:
+            self._warn_unknown_priority_names(
+                '祝福优先级', strategy.bless_priority,
+                [entry['name'] for entry in self.ctx.div_uni_service.blessings])
+        chosen = pick_bless(reads, strategy)
         log.info('%s 本页读到 %d 张卡:%s,挑第 %d 张', self.display_name,
                  len(reads), cards_log_text(reads), chosen.slot)
         self._cards = reads

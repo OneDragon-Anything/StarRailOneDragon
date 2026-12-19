@@ -19322,6 +19322,13 @@
     - 1030
     text: 点击空白处关闭
     lcs_percent: 0.6
+  - area_name: 区域-方程名条
+    area_type: none
+    pc_rect:
+    - 285
+    - 480
+    - 1635
+    - 545
 - screen_id: div_uni_pause_menu
   screen_name: 差分宇宙-暂停菜单
   pc_alt: false

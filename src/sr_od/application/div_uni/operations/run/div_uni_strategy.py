@@ -1,4 +1,4 @@
-"""差分宇宙的策略:挑祝福、挑奇物的规则,事件选项的认清单与排序。
+"""差分宇宙的策略:挑祝福、挑奇物、挑方程的规则,事件选项的认清单与排序。
 
 纯函数、无上下文:名单和开关来自差分宇宙策略配置,经上下文的
 ``ctx.div_uni_strategy_config.to_strategy()`` 转成 :class:`DivUniStrategy`
@@ -79,77 +79,6 @@ CLICK_CHECK_WAIT_SECONDS: float = 1.5
 MAX_CONFIRM_WAITS: int = 15
 
 
-def _max_rarity(read: CardRead) -> int:
-    """一张卡的分:对上的条目里最高的星级(rarity);没对上或星级是空的记 0。"""
-    if read.entries is None:
-        return 0
-    return max((entry.get('rarity') or 0) for entry in read.entries)
-
-
-def pick_bless(cards: list[CardRead]) -> CardRead:
-    """祝福页的挑卡规则:星级高的优先,同星级取左起第一张。
-
-    :param cards: 本页读到的各卡(约定非空,slot 从 1 起按从左到右)
-    :return: 选中的那张卡
-    """
-    return sorted(cards, key=lambda read: (-_max_rarity(read), read.slot))[0]
-
-
-def _has_negative(read: CardRead) -> bool:
-    """一张卡对上的条目里有没有负面(任一条目 negative 为真就算)。"""
-    if read.entries is None:
-        return False
-    return any(entry.get('negative') for entry in read.entries)
-
-
-def _curio_tier(read: CardRead) -> int:
-    """奇物卡的归档:0 = 对上且无负面;1 = 没对上(不知道是不是负面);
-    2 = 对上且有负面。档小的优先。"""
-    if read.entries is None:
-        return 1
-    return 2 if _has_negative(read) else 0
-
-
-def pick_curio(cards: list[CardRead]) -> CardRead:
-    """奇物页的挑卡规则:避开负面(对上且无负面 → 没对上 → 对上且有负面),
-    档内星级高的优先(星级是空的按 0 星排,加权奇物没有星级也按 0 星),
-    还分不出取左起第一张。
-
-    :param cards: 本页读到的各卡(约定非空,slot 从 1 起按从左到右)
-    :return: 选中的那张卡
-    """
-    return sorted(cards, key=lambda read: (_curio_tier(read), -_max_rarity(read),
-                                           read.slot))[0]
-
-
-def pick_station_slot(reads: list[dict], priority: list[str]) -> int | None:
-    """选择下一站页按楼层类型优先级挑卡(纯函数)。
-
-    在各卡读数里选「类型在 priority 名单里排得最靠前」的那张,返回它的
-    slot(左起第几张,从 1 起);同类型抽到几张,取左起第一张。类型读不出
-    的卡(读数里 type 是 None)当不在名单里。名单是空的、没有任何一张卡的
-    类型在名单里、一张卡都没有,返回 None,调用方按参数给的序号选。
-
-    :param reads: 本页各卡的卡面读数(read_station_card 返回的那种字典,
-        从左到右排)
-    :param priority: 楼层类型优先级名单,越靠前越优先
-    :return: 选中的卡左起第几张(从 1 起);挑不出返回 None
-    """
-    if not priority or not reads:
-        return None
-    rank: dict[str, int] = {name: idx for idx, name in enumerate(priority)}
-    best_slot: int | None = None
-    best_rank: int | None = None
-    for read in reads:
-        card_rank = rank.get(read.get('type'))
-        if card_rank is None:
-            continue
-        if best_rank is None or card_rank < best_rank:
-            best_rank = card_rank
-            best_slot = read['slot']
-    return best_slot
-
-
 class EventOptionEntry:
     """事件选项优先级清单里的一条。
 
@@ -190,6 +119,142 @@ class DivUniStrategy:
         self.bless_buy_priority_only: bool = bless_buy_priority_only
         self.curio_buy_priority_only: bool = curio_buy_priority_only
         self.equation_buy_priority_only: bool = equation_buy_priority_only
+
+
+def _max_rarity(read: CardRead) -> int:
+    """一张卡的分:对上的条目里最高的星级(rarity);没对上或星级是空的记 0。"""
+    if read.entries is None:
+        return 0
+    return max((entry.get('rarity') or 0) for entry in read.entries)
+
+
+def card_table_name(read: CardRead) -> str | None:
+    """一张卡对上的数据表名字(读卡时已拿卡名对过数据表;跨期同名多条时
+    同名,取第一条)。没对上数据表(含名字没读出)返回 None。"""
+    if read.entries is None:
+        return None
+    return read.entries[0]['name']
+
+
+def unknown_priority_names(priority: list[str], table_names: list[str]) -> list[str]:
+    """优先级名单里在数据表全部名字里对不上的名字,按名单里的先后
+    (给操作单元挑卡时记警告日志用;对不上的条目挑卡时不生效)。"""
+    known = set(table_names)
+    return [name for name in priority if name not in known]
+
+
+def _priority_rank(read: CardRead, rank: dict[str, int]) -> int:
+    """一张卡在优先级名单里的下标:对上的数据表名字在名单里查下标;
+    没对上数据表或不在名单里记 len(rank),排在名单里有的后面。"""
+    name = card_table_name(read)
+    if name is None:
+        return len(rank)
+    return rank.get(name, len(rank))
+
+
+def pick_bless(cards: list[CardRead], strategy: DivUniStrategy | None) -> CardRead:
+    """祝福页的挑卡规则:先按「祝福优先级」名单——名单里的按下标先后排
+    前面;名单里没有的(含没对上数据表的)排在名单里有的后面,它们之间照
+    原规则:星级高的优先,同星级取左起第一张。策略拿不到(None)或名单是
+    空的,就是原规则。
+
+    :param cards: 本页读到的各卡(约定非空,slot 从 1 起按从左到右)
+    :param strategy: 策略数据;当前策略配置拿不到传 None
+    :return: 选中的那张卡
+    """
+    priority = [] if strategy is None else strategy.bless_priority
+    rank: dict[str, int] = {name: idx for idx, name in enumerate(priority)}
+    return sorted(cards, key=lambda read: (_priority_rank(read, rank),
+                                           -_max_rarity(read), read.slot))[0]
+
+
+def _has_negative(read: CardRead) -> bool:
+    """一张卡对上的条目里有没有负面(任一条目 negative 为真就算)。"""
+    if read.entries is None:
+        return False
+    return any(entry.get('negative') for entry in read.entries)
+
+
+def _curio_tier(read: CardRead) -> int:
+    """奇物卡的归档:0 = 对上且无负面;1 = 没对上(不知道是不是负面);
+    2 = 对上且有负面。档小的优先。"""
+    if read.entries is None:
+        return 1
+    return 2 if _has_negative(read) else 0
+
+
+def pick_curio(cards: list[CardRead], strategy: DivUniStrategy | None) -> CardRead:
+    """奇物页的挑卡规则:避开负面(对上且无负面 → 没对上 → 对上且有负面);
+    档内先按「奇物优先级」名单——名单里的按下标先后排前面,名单里没有的
+    (含没对上数据表的)排后面;再比星级高的优先(星级是空的按 0 星排,
+    加权奇物没有星级也按 0 星),还分不出取左起第一张。黑名单里的奇物排
+    所有卡的最后(比负面奇物还靠后),组内照原规则(档、星级、位置),不比
+    名单。策略拿不到(None)或名单是空的,就是原规则(黑名单同理)。
+
+    :param cards: 本页读到的各卡(约定非空,slot 从 1 起按从左到右)
+    :param strategy: 策略数据;当前策略配置拿不到传 None
+    :return: 选中的那张卡
+    """
+    priority = [] if strategy is None else strategy.curio_priority
+    blacklist = [] if strategy is None else strategy.curio_blacklist
+    rank: dict[str, int] = {name: idx for idx, name in enumerate(priority)}
+    blacklist_set = set(blacklist)
+    unlisted_rank: int = len(rank)  # 名单外档位值,排在名单里有的后面
+
+    def _sort_key(read: CardRead) -> tuple[int, int, int, int, int]:
+        tier = _curio_tier(read)
+        name = card_table_name(read)
+        if name is not None and name in blacklist_set:
+            # 黑名单组内照原规则(档、星级、位置),不比名单下标
+            return (1, tier, unlisted_rank, -_max_rarity(read), read.slot)
+        return (0, tier, _priority_rank(read, rank),
+                -_max_rarity(read), read.slot)
+
+    return sorted(cards, key=_sort_key)[0]
+
+
+def pick_equation(cards: list[CardRead], strategy: DivUniStrategy | None) -> CardRead:
+    """方程页的挑卡规则:先按「方程优先级」名单——名单里的按下标先后排
+    前面;名单里没有的(含卡名读不出、没对上数据表的)排在名单里有的后面,
+    它们之间取左起第一张(不比星级:实机见过开局一页三星、首领战后第二页
+    一星,同页里星级一样)。策略拿不到(None)或名单是空的,取左起第一张。
+
+    :param cards: 本页读到的各卡(约定非空,slot 从 1 起按从左到右)
+    :param strategy: 策略数据;当前策略配置拿不到传 None
+    :return: 选中的那张卡
+    """
+    priority = [] if strategy is None else strategy.equation_priority
+    rank: dict[str, int] = {name: idx for idx, name in enumerate(priority)}
+    return sorted(cards, key=lambda read: (_priority_rank(read, rank),
+                                           read.slot))[0]
+
+
+def pick_station_slot(reads: list[dict], priority: list[str]) -> int | None:
+    """选择下一站页按楼层类型优先级挑卡(纯函数)。
+
+    在各卡读数里选「类型在 priority 名单里排得最靠前」的那张,返回它的
+    slot(左起第几张,从 1 起);同类型抽到几张,取左起第一张。类型读不出
+    的卡(读数里 type 是 None)当不在名单里。名单是空的、没有任何一张卡的
+    类型在名单里、一张卡都没有,返回 None,调用方按参数给的序号选。
+
+    :param reads: 本页各卡的卡面读数(read_station_card 返回的那种字典,
+        从左到右排)
+    :param priority: 楼层类型优先级名单,越靠前越优先
+    :return: 选中的卡左起第几张(从 1 起);挑不出返回 None
+    """
+    if not priority or not reads:
+        return None
+    rank: dict[str, int] = {name: idx for idx, name in enumerate(priority)}
+    best_slot: int | None = None
+    best_rank: int | None = None
+    for read in reads:
+        card_rank = rank.get(read.get('type'))
+        if card_rank is None:
+            continue
+        if best_rank is None or card_rank < best_rank:
+            best_rank = card_rank
+            best_slot = read['slot']
+    return best_slot
 
 
 @dataclass

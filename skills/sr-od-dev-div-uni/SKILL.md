@@ -138,7 +138,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 - 识别祝福页、奇物页会返回识别到的选项，对不上数据表时是 None。
 - 事件表由生成脚本从 BWIKI 生成，生成时读一份手维护的实机覆盖表 `scripts/div_uni_event_overrides.yml`；实机核对出的差异写在覆盖表里，重跑不会冲掉。
 - 事件表是手维护和脚本生成混出来的，和四个纯生成的表不一样：改实机口径改覆盖表，不改 `event.json`。
-- 选祝福、选奇物的 op（`DivUniChooseBless` / `DivUniChooseCurio`）用和画面识别器同一套读卡函数读本页的卡，挑卡时读数据表条目的星级（奇物先看负面标记，避开负面再比星级）；挑卡规则和事件选项的策略纯函数都在 `src/sr_od/application/div_uni/operations/run/div_uni_strategy.py`：挑祝福 `pick_bless`、挑奇物 `pick_curio`，事件选项认清单 `match_option`、排序 `plan_event_options`。
+- 选祝福、选奇物、选方程的 op（`DivUniChooseBless` / `DivUniChooseCurio` / `DivUniChooseEquation`）用和画面识别器同一套读卡函数读本页的卡，按当前策略配置的优先级名单挑——名单里的按名单先后排前面，名单外照原规则（祝福比星级；奇物先避开负面再比星级，黑名单里的排最后；方程取左起第一张，不比星级）；挑卡规则和事件选项的策略纯函数都在 `src/sr_od/application/div_uni/operations/run/div_uni_strategy.py`：挑祝福 `pick_bless`、挑奇物 `pick_curio`、挑方程 `pick_equation`，事件选项认清单 `match_option`、排序 `plan_event_options`。
 
 重新生成（版本更新后数据变了才跑，要外网）：
 
@@ -167,6 +167,8 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 | `equation_buy_priority_only` | 开关 | `true` |
 
 「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
+
+名单接到操作单元的情况（没接的字段先存着，配置照常校验）：已接的是 `level_type_priority`（选下一站挑站点卡）和 `bless_priority`、`curio_priority`、`curio_blacklist`、`equation_priority`（选祝福、选奇物、选方程三个操作单元按名单挑卡）；还没接的是 `event_option_priority` 两份名单（做事件页的操作单元下一批接）和 `shop_type_priority`、三个「只购买优先级」开关（商店购买还没做）。
 
 ## 4. 自主推进
 
