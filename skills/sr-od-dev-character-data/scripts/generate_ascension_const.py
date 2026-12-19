@@ -45,11 +45,16 @@ _DUNGEON_KEY_SEPARATORS = ('·', '•', '・')
 # 实测分歧:™/TM、迴/廻、鳞/麟)。只用于比较,发射值保持指南侧拼写
 _REGION_CHAR_VARIANTS: dict[str, str] = {'™': 'tm', '迴': '廻', '鳞': '麟'}
 
+# 副本/boss 名跨源异形字等化(wiki 写法 → 指南 yml 写法,join 前两边同归一;
+# 实测分歧:靥/魇)。只用于比较,发射值保持指南侧拼写
+_DUNGEON_CHAR_VARIANTS: dict[str, str] = {'靥': '魇'}
+
 # 生成锚点:材料 → (分类, 指南 mission_name, 区域);不符即拒绝生成。
-# 锁的是「材料→具体副本实例」join 链路的三条代表路径(虚影区域/余响 boss 名/花萼区域)
+# 锁「材料→具体副本实例」join 链路的代表路径(虚影区域/花萼区域/余响 boss 名,boss 名含异形字那条也锁)
 _MISSION_ANCHORS: dict[str, tuple[str, str, str]] = {
     '天人遗垢': ('凝滞虚影', '天人之形', '丹鼎司'),
     '无穷假身的遗恨': ('历战余响', '不死的神实·历战余响', '鳞渊境'),
+    '蛀星孕灾的旧恶': ('历战余响', '蛀星的旧魇·历战余响', '禁闭舱段'),
     '永恒之花': ('拟造花萼（赤）', '丰饶之蕾', '边缘通路'),
 }
 
@@ -221,9 +226,11 @@ def fetch_all() -> tuple[dict, dict, dict, dict]:
 
 
 def _normalize_dungeon_key(text: str) -> str:
-    """副本/boss 名 join 用归一化:去中点分隔符(wiki「•」与指南「·」混用)。"""
+    """副本/boss 名 join 用归一化:去中点分隔符(wiki「•」与指南「·」混用)+ 异形字等化(见 _DUNGEON_CHAR_VARIANTS)。"""
     for sep in _DUNGEON_KEY_SEPARATORS:
         text = text.replace(sep, '')
+    for variant, canonical in _DUNGEON_CHAR_VARIANTS.items():
+        text = text.replace(variant, canonical)
     return text
 
 
