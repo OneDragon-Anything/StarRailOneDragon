@@ -58,7 +58,6 @@ class GuideMission:
                  target_page: str | None = None,
                  target_bands: tuple[CultivationTargetBand, ...] = (),
                  target_cate: str | None = None,
-                 quick_extract: bool = False,
                  ):
         """
         打开指南页面后 右侧显示的具体关卡
@@ -82,10 +81,6 @@ class GuideMission:
         self.target_bands: tuple[CultivationTargetBand, ...] = target_bands  # 看培养目标页的哪几段
 
         self.target_cate: GuideCategory | str | None = target_cate  # 只找进到这个分类副本的行
-
-        # 在游戏自带的「位面饰品快速提取」窗口里,能不进副本直接用深度沉浸器提取;
-        # 只有「饰品提取」分类下的普通关卡写 true,窗口里有的世界才写
-        self.quick_extract: bool = quick_extract
 
     @property
     def unique_id(self) -> str:

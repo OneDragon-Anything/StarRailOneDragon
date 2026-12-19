@@ -52,7 +52,7 @@ class TrailblazePowerApp(SrApplication):
         self.deep_qty: int = 0  # 深度沉浸器数量 指南「饰品提取」分类页横幅读数
         self.reserve_power: int = 0  # 后备开拓力 指南/补充弹窗读数
         self.fuel_count: int = 0  # 燃料份数 补充弹窗读数
-        self.quick_extract_unavailable: set[str] = set()  # 这一次运行里发现快速提取窗口里没有的世界 指南数据标了但窗口里没有=数据过期
+        self.quick_extract_unavailable: set[str] = set()  # 这一次运行里发现快速提取窗口里没有的世界 指南数据里有但窗口里没有=数据过期
         self.quick_extract_stopped: bool = False  # 这一次运行里快速提取窗口说过深度沉浸器不够,以窗口为准,不再走快速提取
         self.last_dispatched_plan: TrailblazePowerPlanItem | None = None  # 上一次派发的计划
         self.dispatch_has_progress: bool = False  # 上一次派发后记账回调有没有带来完成
@@ -114,10 +114,8 @@ class TrailblazePowerApp(SrApplication):
                 deep = self.deep_qty
                 if not self.ctx.power_config.use_deep_immersifier:
                     deep = 0
-                elif not (mission.quick_extract or mission.target_entry):
-                    deep = 0  # 这个世界不在快速提取窗口里
                 elif mission.mission_name in self.quick_extract_unavailable:
-                    deep = 0  # 指南数据说在窗口里,这一次运行里发现窗口里没有它
+                    deep = 0  # 这一次运行里发现快速提取窗口里没有它
                 elif self.quick_extract_stopped:
                     deep = 0  # 这一次运行里窗口说过深度沉浸器不够,以窗口为准
                 can_run_times = compute_ornament_capacity(budget, mission.power, self.qty, deep)
@@ -153,7 +151,7 @@ class TrailblazePowerApp(SrApplication):
         self.last_mission = mission
 
         quick = (mission.cate.cn == '饰品提取' and not mission.target_entry
-                 and self.ctx.power_config.use_deep_immersifier and mission.quick_extract
+                 and self.ctx.power_config.use_deep_immersifier
                  and not self.quick_extract_stopped
                  and mission.mission_name not in self.quick_extract_unavailable
                  and self.deep_qty >= 1)
@@ -165,7 +163,7 @@ class TrailblazePowerApp(SrApplication):
         elif mission.target_entry:
             # 入口型分派必须排在「饰品提取」前面:「饰品提取」的「按养成目标」两个条件都满足,
             # 排反了会被派去指南的饰品提取页,落在游戏记住的那个世界上
-            # 面板上的快速提取分流只看数量与窗口名单,开关关着或窗口说过不够时在这里折成 0
+            # 面板上的快速提取分流只看数量与面板读到的世界名,开关关着或窗口说过不够时在这里折成 0
             row_deep_qty = self.deep_qty
             if not self.ctx.power_config.use_deep_immersifier or self.quick_extract_stopped:
                 row_deep_qty = 0
@@ -205,7 +203,7 @@ class TrailblazePowerApp(SrApplication):
             self.qty = 0
         if op_result.success \
                 and op_result.status == QuickExtractOrnament.STATUS_WORLD_NOT_LISTED:
-            log.error('指南数据过期：%s 标了能快速提取，窗口里没有这个世界；这一次运行不再对它快速提取',
+            log.error('指南数据过期：窗口里没有 %s；这一次运行不再对它快速提取',
                       mission.mission_name)
             self.quick_extract_unavailable.add(mission.mission_name)
         if op_result.success \

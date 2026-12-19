@@ -301,8 +301,7 @@ class UseTrailblazePower(SrOperation):
 
         # 快速提取不需要存档,排在存档检查前面;认错世界走快速提取会真花深度沉浸器,
         # 面板读到的世界名要和数据里的名字一字不差,差一个字走原来的存档检查
-        if (self.ornament is not None and self.ornament.deep_qty >= 1
-                and resolved.mission.quick_extract):
+        if (self.ornament is not None and self.ornament.deep_qty >= 1):
             if parsed[0] == resolved.mission.mission_name:
                 return self.round_success(status=_STATUS_QUICK_EXTRACT)
             log.info('面板世界名读成「%s」，和数据里的「%s」不完全一样，不走快速提取',
@@ -346,10 +345,9 @@ class UseTrailblazePower(SrOperation):
         if not op_result.success:
             return self.round_fail(f'快速提取出错：{op_result.status}')
         if op_result.status == QuickExtractOrnament.STATUS_WORLD_NOT_LISTED:
-            log.error('指南数据过期：%s 标了能快速提取，窗口里没有这个世界',
-                      self.resolved.mission.mission_name)
+            log.error('指南数据过期：窗口里没有 %s', self.resolved.mission.mission_name)
             self._target_exit = (self.STATUS_TARGET_SKIPPED,
-                                 f'指南数据过期：{self.resolved.mission.mission_name} 标了能快速提取，窗口里没有这个世界')
+                                 f'指南数据过期：窗口里没有 {self.resolved.mission.mission_name}')
             return self.round_success(status=self.STATUS_TARGET_SKIPPED)
         return self.round_by_op_result(op_result)
 
