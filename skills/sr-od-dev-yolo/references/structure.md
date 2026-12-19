@@ -29,7 +29,7 @@
 | `OneDragon-YOLO/src/one_dragon_yolo/sr/object_detect/` | 星铁识别的脚本 |
 | `OneDragon-YOLO/src/one_dragon_yolo/common/` | 各项目共用的工具：读写数据集、读写图片、导出模型、带监控的目标检测训练 |
 | `OneDragon-YOLO/models/<子集名>/<训练名>/` | 导出的模型：`model.onnx` 和 `labels.csv` |
-| `OneDragon-YOLO/ultralytics/datasets/<子集名>/` | 切出来的子集，不进 git |
+| `OneDragon-YOLO/ultralytics/datasets/<子集名>/` | 切出来的子集，不进 git。模型定了就删，见 `training.md` 第 1 节 |
 | `OneDragon-YOLO/ultralytics/runs/<子集名>/<训练名>/` | 训练过程的数据，不进 git |
 
 ## 3. 数据集仓库的结构
@@ -148,6 +148,7 @@ oversample:
 | `build_subset.py` | 切子集。读 `OneDragon-YOLO/labels/sr/<模型名>.yaml`，挑图、拼图、排模型自己的号码。有要认的类一个框都没有时，会单独提醒 | 训练之前 |
 | `train.py` | 训练并导出。训练期间记资源占用，训完出一份训练报告 | 训练 |
 | `eval.py` | 用自动化项目自己的加载器，在一批截图上跑导出的模型 | 训练之后 |
+| `clean.py` | 删掉一个模型的子集，打印腾出多少空间。训练目录和导出的模型不删。加 `--subset <子集名>` 删一个不属于任何模型的子集 | 模型定了以后，什么时候删见 `training.md` 第 1 节 |
 | `naming.py` | 给新类起类名：传游戏里的名字，按命名规范打印类名。只打印，不写文件 | 登记新类之前 |
 | `rename.py` | 给已有的类改类名：一起改登记表、数据集里的文件夹和文件名、标注里写的类名、留出清单。加 `--dry` 只预览 | 游戏改了名字，或者名字写错了 |
 | `move_misfiled.py` | 把放在类的文件夹里、标注里却没有这个类的图，挪到标注里有的某个类的文件夹。加 `--dry` 只预览 | 同步脚本报出这种图以后 |
