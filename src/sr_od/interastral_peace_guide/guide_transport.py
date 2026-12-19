@@ -11,6 +11,9 @@ from sr_od.interastral_peace_guide.guid_choose_tab import GuideChooseTab
 from sr_od.interastral_peace_guide.guide_choose_category import GuideChooseCategory
 from sr_od.interastral_peace_guide.guide_choose_mission import GuideChooseMission
 from sr_od.interastral_peace_guide.guide_def import GuideMission
+from sr_od.interastral_peace_guide.guide_early_unlock_prompt import (
+    handle_early_unlock_prompt,
+)
 from sr_od.interastral_peace_guide.guide_enter_cultivation_target_row import (
     GuideEnterCultivationTargetRow,
 )
@@ -23,13 +26,14 @@ class GuideTransport(SrOperation):
     def __init__(self, ctx: SrContext, mission: GuideMission,
                  max_power: int = 0, ornament_qty: int = 0):
         """
-        使用指南进行传送
+        使用指南进行传送。遇到提前解锁的提示框会点「确认」关闭(不点「取消」,不勾「不再弹出」)。
         :param max_power: 入口型条目专用:这次最多花多少开拓力,原样转给 GuideEnterCultivationTargetRow 筛行;其余条目不传
         :param ornament_qty: 入口型条目专用:现在的沉浸器数量,原样转给 GuideEnterCultivationTargetRow;其余条目不传
         """
         SrOperation.__init__(self, ctx, op_name='%s %s' % (gt('指南传送'), gt(mission.display_name, 'game')))
 
         self.mission: GuideMission = mission
+        self.early_unlock_prompt_confirmed: bool = False
 
         self.max_power: int = max_power
         self.ornament_qty: int = ornament_qty
@@ -87,6 +91,10 @@ class GuideTransport(SrOperation):
     @operation_node(name='等待加载', node_max_retry_times=20)
     def wait_at_last(self) -> OperationRoundResult:
         screen = self.last_screenshot
+
+        prompt_result = handle_early_unlock_prompt(self, screen)
+        if prompt_result is not None:
+            return prompt_result
 
         # 入口型条目进的是培养目标页选中的行,进哪个本不定:尝试匹配任意一个等待加载区域
         if self.mission.target_entry:

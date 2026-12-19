@@ -9,6 +9,9 @@ from one_dragon.utils.i18_utils import gt
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guid_choose_tab import GuideChooseTab
 from sr_od.interastral_peace_guide.guide_choose_category import GuideChooseCategory
+from sr_od.interastral_peace_guide.guide_early_unlock_prompt import (
+    handle_early_unlock_prompt,
+)
 from sr_od.interastral_peace_guide.guide_enter_cultivation_target_row import (
     BACK_TO_TOP_DRAG_INSET,
     BACK_TO_TOP_DRAG_TIMES,
@@ -21,7 +24,7 @@ class GuideEnterEchoOfWarFirstRow(SrOperation):
     """走到星际和平指南「生存索引」的「历战余响」分类页页顶，点第一行的「进入」，进到这一行那个周本的挑战面板。
     第一行是哪个周本由游戏排(设了培养目标时，目标需要的周本排第一)，本操作单元不认首领、不挑行。
     起点:任意可控画面(指南没开就先打开);终点:挑战副本-历战余响(周本的挑战面板)。
-    副作用:无——只导航、拖动列表、点「进入」;不点「挑战」,不消耗开拓力和本周奖励次数。
+    副作用:无——只导航、拖动列表、点「进入」;遇到提前解锁的提示框会点「确认」关闭(不点「取消」,不勾「不再弹出」);不点「挑战」,不消耗开拓力和本周奖励次数。
 
     :param ctx: 上下文。没有业务参数,构造函数只有 ctx。
     """
@@ -30,6 +33,7 @@ class GuideEnterEchoOfWarFirstRow(SrOperation):
 
     def __init__(self, ctx: SrContext):
         SrOperation.__init__(self, ctx, op_name=gt('指南历战余响进首行'))
+        self.early_unlock_prompt_confirmed: bool = False
 
     @operation_node(name='打开指南', is_start_node=True)
     def open_guide(self) -> OperationRoundResult:
@@ -81,6 +85,10 @@ class GuideEnterEchoOfWarFirstRow(SrOperation):
     @operation_node(name='等待面板出现', node_max_retry_times=20)
     def wait_panel(self) -> OperationRoundResult:
         screen = self.last_screenshot
+
+        prompt_result = handle_early_unlock_prompt(self, screen)
+        if prompt_result is not None:
+            return prompt_result
 
         screen_name: str = self.check_and_update_current_screen(screen, screen_name_list=['挑战副本-历战余响'])
         if screen_name == '挑战副本-历战余响':
