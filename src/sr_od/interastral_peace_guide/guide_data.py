@@ -118,6 +118,7 @@ class SrGuideData:
                 CultivationTargetBand(i) for i in mission_data.get('target_bands', [])
             ),
             target_cate=mission_data.get('target_cate'),
+            quick_extract=mission_data.get('quick_extract', False),
         )
 
         self.mission_list.append(mission)

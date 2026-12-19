@@ -11,8 +11,12 @@ from sr_od.application.div_uni.operations.ornamenet_extraction import (
 )
 from sr_od.application.sr_application import SrApplication
 from sr_od.application.trailblaze_power import trailblaze_power_const
+from sr_od.application.trailblaze_power.quick_extract_ornament import (
+    QuickExtractOrnament,
+)
 from sr_od.application.trailblaze_power.trailblaze_power_config import (
     TrailblazePowerPlanItem,
+    compute_ornament_capacity,
     compute_power_budget,
 )
 from sr_od.application.trailblaze_power.use_trailblaze_power import (
@@ -45,8 +49,11 @@ class TrailblazePowerApp(SrApplication):
         self.last_mission: GuideMission | None = None  # 上一个挑战副本
         self.power: int = 0  # 剩余开拓力
         self.qty: int = 0  # 沉浸器数量
+        self.deep_qty: int = 0  # 深度沉浸器数量 指南「饰品提取」分类页横幅读数
         self.reserve_power: int = 0  # 后备开拓力 指南/补充弹窗读数
         self.fuel_count: int = 0  # 燃料份数 补充弹窗读数
+        self.quick_extract_unavailable: set[str] = set()  # 这一次运行里发现快速提取窗口里没有的世界 指南数据标了但窗口里没有=数据过期
+        self.quick_extract_stopped: bool = False  # 这一次运行里快速提取窗口说过深度沉浸器不够,以窗口为准,不再走快速提取
         self.last_dispatched_plan: TrailblazePowerPlanItem | None = None  # 上一次派发的计划
         self.dispatch_has_progress: bool = False  # 上一次派发后记账回调有没有带来完成
         self.no_progress_count: int = 0  # 同一个计划连续派发无进展的次数 到 3 应用失败
@@ -71,12 +78,16 @@ class TrailblazePowerApp(SrApplication):
     @node_from(from_name='执行开拓力计划')
     @operation_node(name='打开指南检查体力')
     def open_guide(self) -> OperationRoundResult:
-        op = GuideCheckPower(self.ctx, read_supplement=self.ctx.power_config.quick_restore)
+        # 每轮读数前都选到「饰品提取」分类:三个数(开拓力、沉浸器、深度沉浸器)一起读,
+        # 沉浸器读数的两格排布盲区一并没了
+        op = GuideCheckPower(self.ctx, read_supplement=self.ctx.power_config.quick_restore,
+                             read_deep_immersifier=True)
         op_result = op.execute()
         if op_result.success:
             power_result: GuidePowerResult = op_result.data
             self.power = power_result.power
             self.qty = power_result.qty
+            self.deep_qty = power_result.deep_qty
             self.reserve_power = power_result.reserve_power
             self.fuel_count = power_result.fuel_count
         return self.round_by_op_result(op_result)
@@ -99,8 +110,17 @@ class TrailblazePowerApp(SrApplication):
                 self.ctx.power_config.quick_restore,
             )
             can_run_times: int = budget // mission.power
-            if mission.cate.cn == '饰品提取':  # 饰品提取可以用沉浸器 可跑次数要加上沉浸器数量
-                can_run_times += self.qty
+            if mission.cate.cn == '饰品提取':  # 饰品提取可以用沉浸器和深度沉浸器 可跑次数三样相加
+                deep = self.deep_qty
+                if not self.ctx.power_config.use_deep_immersifier:
+                    deep = 0
+                elif not (mission.quick_extract or mission.target_entry):
+                    deep = 0  # 这个世界不在快速提取窗口里
+                elif mission.mission_name in self.quick_extract_unavailable:
+                    deep = 0  # 指南数据说在窗口里,这一次运行里发现窗口里没有它
+                elif self.quick_extract_stopped:
+                    deep = 0  # 这一次运行里窗口说过深度沉浸器不够,以窗口为准
+                can_run_times = compute_ornament_capacity(budget, mission.power, self.qty, deep)
 
             if can_run_times > 0:
                 break
@@ -132,7 +152,17 @@ class TrailblazePowerApp(SrApplication):
 
         self.last_mission = mission
 
-        if mission.target_entry:
+        quick = (mission.cate.cn == '饰品提取' and not mission.target_entry
+                 and self.ctx.power_config.use_deep_immersifier and mission.quick_extract
+                 and not self.quick_extract_stopped
+                 and mission.mission_name not in self.quick_extract_unavailable
+                 and self.deep_qty >= 1)
+        if quick:
+            op = QuickExtractOrnament(
+                self.ctx, world=mission.mission_name,
+                max_times=min(run_times, self.deep_qty),
+                on_extract_success=self.on_oe_quick_extract)
+        elif mission.target_entry:
             # 入口型分派必须排在「饰品提取」前面:「饰品提取」的「按养成目标」两个条件都满足,
             # 排反了会被派去指南的饰品提取页,落在游戏记住的那个世界上
             ornament = OrnamentRowParams(
@@ -168,6 +198,17 @@ class TrailblazePowerApp(SrApplication):
             # 和标准副本弹窗取消时的清零记账同一个意思:估算记 0,回到循环开头在指南重读
             self.power = 0
             self.qty = 0
+        if op_result.success \
+                and op_result.status == QuickExtractOrnament.STATUS_WORLD_NOT_LISTED:
+            log.error('指南数据过期：%s 标了能快速提取，窗口里没有这个世界；这一次运行不再对它快速提取',
+                      mission.mission_name)
+            self.quick_extract_unavailable.add(mission.mission_name)
+        if op_result.success \
+                and op_result.status == QuickExtractOrnament.STATUS_DEEP_SHORT:
+            log.info('窗口里的深度沉浸器不够，这一次运行不再快速提取')
+            # 和「开拓力不足」清零估算同一个意思:回到循环开头在指南重读
+            self.deep_qty = 0
+            self.quick_extract_stopped = True
         if mission.target_entry and op_result.success \
                 and op_result.status == UseTrailblazePower.STATUS_TARGET_SKIPPED:
             plan.skipped = True
@@ -204,6 +245,21 @@ class TrailblazePowerApp(SrApplication):
             self.ctx.power_config.add_run_times(self.last_mission.unique_id, 1)
 
         if qty >= 1:  # 清零记账（0 次）不算有进展
+            self.dispatch_has_progress = True
+
+    def on_oe_quick_extract(self, times: int, deep_used: int) -> None:
+        """
+        饰品提取快速提取的记账回调:每出一个「获得物品」结果画面调一次
+        :param times: 完成次数
+        :param deep_used: 用的深度沉浸器数
+        :return:
+        """
+        log.info('饰品提取快速提取 次数 %d 用深度沉浸器 %d', times, deep_used)
+        for _ in range(deep_used):
+            if self.deep_qty > 0:  # 减到 0 为止
+                self.deep_qty -= 1
+        self.ctx.power_config.add_run_times(self.last_mission.unique_id, times)
+        if times >= 1:  # 清零记账（0 次）不算有进展
             self.dispatch_has_progress = True
 
     @node_from(from_name='检查当前需要挑战的关卡')

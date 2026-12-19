@@ -30,6 +30,20 @@ def compute_power_budget(power: int, reserve_power: int, fuel_count: int, quick_
     return budget
 
 
+def compute_ornament_capacity(power_budget: int, unit_power: int, qty: int, deep_qty: int) -> int:
+    """
+    饰品提取这一轮最多刷几次:开拓力够刷的次数 + 沉浸器数 + 深度沉浸器数
+
+    一个沉浸器顶一次;一个深度沉浸器顶一次快速提取,换算比是 1 比 1
+    :param power_budget: 本次运行可用的总开拓力
+    :param unit_power: 这个世界挑战一次消耗的开拓力
+    :param qty: 沉浸器数量
+    :param deep_qty: 深度沉浸器数量(开关关着或这个世界不在快速提取窗口里时传 0)
+    :return: 可跑次数
+    """
+    return power_budget // unit_power + qty + deep_qty
+
+
 class TrailblazePowerPlanItem:
 
     def __init__(self, mission_id: str, team_num: int, support: str, plan_times: int,
@@ -234,6 +248,7 @@ class TrailblazePowerConfig(YamlConfig):
         data['quick_restore'] = self.quick_restore
         data['use_fast_ticket'] = self.use_fast_ticket
         data['plan_reset_dt'] = self.plan_reset_dt
+        data['use_deep_immersifier'] = self.use_deep_immersifier
 
         self.data = data
         YamlConfig.save(self)
@@ -316,6 +331,24 @@ class TrailblazePowerConfig(YamlConfig):
     @property
     def use_fast_ticket_adapter(self) -> YamlConfigAdapter:
         return YamlConfigAdapter(self, 'use_fast_ticket', FastTicketEnum.OFF.value.value)
+
+    @property
+    def use_deep_immersifier(self) -> bool:
+        """
+        位面饰品沉浸器:开着时体力计划里的饰品提取先用深度沉浸器走游戏自带的
+        「位面饰品快速提取」(一次花 1 个,不用开拓力和沉浸器,不需要存档);
+        关着时不走快速提取、不花深度沉浸器,挡不住沉浸器——
+        挑战面板那条路账号有沉浸器时游戏照样先用
+        """
+        return self.get('use_deep_immersifier', True)
+
+    @use_deep_immersifier.setter
+    def use_deep_immersifier(self, new_value: bool) -> None:
+        self.update('use_deep_immersifier', new_value)
+
+    @property
+    def use_deep_immersifier_adapter(self) -> YamlConfigAdapter:
+        return YamlConfigAdapter(self, 'use_deep_immersifier', True)
 
     def _is_same_plan(self, x: TrailblazePowerPlanItem, y: TrailblazePowerPlanItem) -> bool:
         if x is None or y is None:

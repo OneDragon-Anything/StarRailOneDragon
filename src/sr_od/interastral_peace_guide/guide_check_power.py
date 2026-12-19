@@ -1,9 +1,11 @@
 
+import time
 from dataclasses import dataclass
 
 import cv2
 from cv2.typing import MatLike
 
+from one_dragon.base.geometry.point import Point
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
@@ -15,8 +17,16 @@ from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guid_choose_tab import GuideChooseTab
+from sr_od.interastral_peace_guide.guide_choose_category import GuideChooseCategory
+from sr_od.interastral_peace_guide.guide_enter_cultivation_target_row import (
+    BACK_TO_TOP_DRAG_INSET,
+    BACK_TO_TOP_DRAG_TIMES,
+)
 from sr_od.interastral_peace_guide.open_guide import GuideOpen
-from sr_od.interastral_peace_guide.power_resource_reader import read_resource_bar
+from sr_od.interastral_peace_guide.power_resource_reader import (
+    parse_deep_immersifier_count,
+    read_resource_bar,
+)
 from sr_od.operations.sr_operation import SrOperation
 
 #: 开拓力文字左边缘的分界：小于它用三胶囊排布的加号，不小于用两胶囊的（实机 1478–1502 / 1647–1675）
@@ -40,22 +50,29 @@ class GuidePowerResult:
     qty: int  # 沉浸器数量
     reserve_power: int = 0  # 后备开拓力
     fuel_count: int = 0  # 燃料数量
+    deep_qty: int = 0  # 深度沉浸器数量;没让读、读不到都是 0
 
 
 class GuideCheckPower(SrOperation):
-    """打开星际和平指南的「生存索引」页，读当前的开拓力和沉浸器数量；可选再读后备开拓力和燃料。
+    """打开星际和平指南的「生存索引」页，读当前的开拓力和沉浸器数量；可选再读后备开拓力、燃料、深度沉浸器。
     起点:任意可控画面;终点:指南的「生存索引」页(指南开着)。
-    副作用:read_supplement 为真时会点一次开拓力右边的加号打开「开拓力补充」窗口，读完点取消，不消耗任何东西。
-    成功时返回数据 data 有四个字段:power 开拓力;qty 沉浸器数量(顶栏是两格排布时游戏不显示沉浸器，按 0);
-    reserve_power 后备开拓力(没让读、读不到都是 0);fuel_count 燃料(没让读、窗口打不开、读不到都是 0)。
-    读不到后备或燃料不算失败，按 0 算并写日志;打不开指南、选不到「生存索引」页、读不到开拓力、补充窗口关不掉时失败。
+    副作用:read_supplement 为真时会点一次开拓力右边的加号打开「开拓力补充」窗口，读完点取消，不消耗任何东西;
+    read_deep_immersifier 为真时会先把「生存索引」选到「饰品提取」分类再读数,不消耗任何东西。
+    成功时返回数据 data 有五个字段:power 开拓力;qty 沉浸器数量(顶栏是两格排布时游戏不显示沉浸器，按 0);
+    reserve_power 后备开拓力(没让读、读不到都是 0);fuel_count 燃料(没让读、窗口打不开、读不到都是 0);
+    deep_qty 深度沉浸器数量(指南「饰品提取」分类页右上横幅上的数;没让读、选不到分类、横幅不在画面上、数字读不出都是 0)。
+    读不到后备、燃料、深度沉浸器都不算失败，按 0 算并写日志;
+    打不开指南、选不到「生存索引」页、读不到开拓力、补充窗口关不掉时失败。
 
     :param read_supplement: 要不要顺便读后备开拓力和燃料(打开「开拓力补充」窗口读)
+    :param read_deep_immersifier: 要不要顺便读深度沉浸器(先把「生存索引」选到「饰品提取」分类,读横幅上的数)
     """
 
-    def __init__(self, ctx: SrContext, read_supplement: bool = False):
+    def __init__(self, ctx: SrContext, read_supplement: bool = False,
+                 read_deep_immersifier: bool = False):
         SrOperation.__init__(self, ctx, op_name=gt('指南检查体力'))
         self.read_supplement: bool = read_supplement
+        self.read_deep_immersifier: bool = read_deep_immersifier
         self._init_read_state()
 
     def _init_read_state(self) -> None:
@@ -64,6 +81,7 @@ class GuideCheckPower(SrOperation):
         self.qty: int | None = None
         self.reserve_power: int | None = None
         self.fuel_count: int | None = None
+        self.deep_qty: int = 0
         self.reserve_unread: bool = False
         self.fuel_unread: bool = False
         self.dialog_open_failed: bool = False
@@ -86,6 +104,30 @@ class GuideCheckPower(SrOperation):
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='选择生存索引')
+    @operation_node(name='要不要选饰品提取分类')
+    def check_deep_needed(self) -> OperationRoundResult:
+        # 「持有深度沉浸器」横幅只在「饰品提取」分类页上有;选到它顶栏一定是三格,沉浸器读数盲区一并没了
+        if self.read_deep_immersifier:
+            return self.round_success(status='要选')
+        return self.round_success(status='不用')
+
+    @node_from(from_name='要不要选饰品提取分类', status='要选')
+    @operation_node(name='选择饰品提取分类')
+    def choose_ornament_category(self) -> OperationRoundResult:
+        tab = self.ctx.guide_data.best_match_tab_by_name(gt('生存索引', 'game'))
+        category = self.ctx.guide_data.best_match_category_by_name(gt('饰品提取', 'game'), tab)
+        op = GuideChooseCategory(self.ctx, category)
+        op_result = op.execute()
+        if op_result.success:
+            return self.round_success(status='选上了')
+        self.deep_qty = 0
+        log.info('没选上饰品提取分类，深度沉浸器按 0 算')
+        return self.round_success(status='没选上')
+
+    @node_from(from_name='要不要选饰品提取分类', status='不用')
+    @node_from(from_name='选择饰品提取分类', status='没选上')
+    @node_from(from_name='读深度沉浸器', status='读到了')
+    @node_from(from_name='回顶以后再读')
     @operation_node(name='识别开拓力和沉浸器数量')
     def check_power(self) -> OperationRoundResult:
         readings = read_resource_bar(self.ctx, self.last_screenshot, '指南-生存索引')
@@ -99,6 +141,57 @@ class GuideCheckPower(SrOperation):
         self.qty = qty
 
         return self.round_success()
+
+    @node_from(from_name='选择饰品提取分类', status='选上了')
+    @operation_node(name='读深度沉浸器')
+    def read_deep_immersifier_count(self) -> OperationRoundResult:
+        # 子单元执行完画面已切到饰品提取页,last_screenshot 还是选分类前的旧图,先刷新再读
+        count = self._read_deep_banner(self.screenshot())
+        if count is not None:
+            self.deep_qty = count
+            return self.round_success(status='读到了')
+        # 不原地重试:横幅是静止的文字,页面不动读出来还是一样;先回顶再读一次
+        return self.round_success(status='没读到')
+
+    @node_from(from_name='读深度沉浸器', status='没读到')
+    @operation_node(name='回到页顶')
+    def back_to_top(self) -> OperationRoundResult:
+        """把指南右栏的列表拖回页顶:横幅只在右栏最上面看得到。"""
+        list_area = self.ctx.screen_loader.get_area('星际和平指南', '副本列表')
+        if list_area is not None:
+            x: int = list_area.rect.center.x
+            point_from = Point(x, list_area.rect.y1 + BACK_TO_TOP_DRAG_INSET)
+            point_to = Point(x, list_area.rect.y2 - BACK_TO_TOP_DRAG_INSET)
+            for _ in range(BACK_TO_TOP_DRAG_TIMES):
+                self.ctx.controller.drag_to(point_to, point_from, duration=0.3)
+                time.sleep(0.3)
+        # 列表有惯性,等它停稳
+        return self.round_success(wait=1)
+
+    @node_from(from_name='回到页顶')
+    @operation_node(name='回顶以后再读')
+    def re_read_deep_immersifier(self) -> OperationRoundResult:
+        count = self._read_deep_banner(self.screenshot())
+        if count is not None:
+            self.deep_qty = count
+            return self.round_success()
+        self.deep_qty = 0
+        label_found = find_area(ctx=self.ctx, screen=self.last_screenshot,
+                                screen_name='指南-生存索引',
+                                area_name='文本-持有深度沉浸器') == FindAreaResultEnum.TRUE
+        if label_found:
+            log.info('看到持有深度沉浸器横幅，数量读不出，按 0 算')
+        else:
+            log.info('没看到持有深度沉浸器横幅（没停在饰品提取分类页），按 0 算')
+        return self.round_success()
+
+    def _read_deep_banner(self, screen: MatLike) -> int | None:
+        """读「持有深度沉浸器」横幅上的数量;区域没建、横幅不在画面上、数字读不出都是 None。"""
+        area = self.ctx.screen_loader.get_area('指南-生存索引', '横幅-深度沉浸器数量')
+        if area is None:
+            return None
+        ocr_items = self.ctx.ocr_service.get_ocr_result_list(screen, rect=area.rect, crop_first=True)
+        return parse_deep_immersifier_count(ocr_items)
 
     @node_from(from_name='识别开拓力和沉浸器数量')
     @operation_node(name='要不要读补充资源')
@@ -134,6 +227,7 @@ class GuideCheckPower(SrOperation):
             self.power, self.qty,
             reserve_power=self.reserve_power if self.reserve_power is not None else 0,
             fuel_count=self.fuel_count if self.fuel_count is not None else 0,
+            deep_qty=self.deep_qty,
         )
         return self.round_success(data=result)
 

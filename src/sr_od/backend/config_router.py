@@ -406,8 +406,8 @@ def _build_routes() -> dict[str, RouterEntry]:
             description='开拓力体力计划:plan_list 计划项(mission_id/plan_times/run_times 等)+ loop 循环开关;'
                         '一条龙按 plan_list 顺序执行,add 的 idx 插入位置即执行顺位(默认尾部);'
                         'add/delete 写穿当前实例缓存,下一次一条龙 run 立即生效,无需重启;'
-                        'quick_restore/use_fast_ticket 两个开关决定程序会不会花后备开拓力、燃料、快速刷取券,'
-                        '改它们属于改用户的常驻配置;'
+                        'quick_restore/use_fast_ticket/use_deep_immersifier 三个开关决定程序会不会'
+                        '花后备开拓力、燃料、快速刷取券、深度沉浸器,改它们属于改用户的常驻配置;'
                         '程序会按「快捷补充开拓力」(quick_restore)这一项调游戏里的同名开关,调完不恢复;'
                         '配置里还有一项 plan_reset_dt(上次清零计划已运行次数的游戏刷新日),只由程序写,这里改不了',
             item_from_dict=_trailblaze_power_item_from_dict,
@@ -431,6 +431,14 @@ def _build_routes() -> dict[str, RouterEntry]:
                     'type': 'enum', 'enum_cls': FastTicketEnum,
                     'desc': '拟造花萼、凝滞虚影有快速刷取券就用券刷,不打战斗,开拓力照扣;'
                             '没有张数上限,券和养成线的快速刷取共用',
+                },
+                'use_deep_immersifier': {
+                    'type': 'bool',
+                    'desc': '位面饰品沉浸器(缺省开):开着时体力计划的饰品提取先用深度沉浸器走'
+                            '「位面饰品快速提取」,不进副本,一次花 1 个深度沉浸器,不用开拓力和沉浸器,'
+                            '没有存档也能提取;窗口里只有戏剧中人、虫虫来袭、鎏金追忆、西风丛中、'
+                            '月下朱殷五个世界。关着时不走快速提取、不花深度沉浸器,但挡不住沉浸器——'
+                            '账号有沉浸器时,挑战面板那条路游戏照样先用沉浸器',
                 },
                 'loop': {'type': 'bool',
                          'desc': '循环执行:开着时计划全部跑完从头再来,直到开拓力用尽'

@@ -308,8 +308,20 @@ class PowerPlanInterface(VerticalScrollInterface):
             content='拟造花萼、凝滞虚影有券就用券刷，不打战斗，开拓力照扣；没有张数上限',
             options_enum=FastTicketEnum,
         )
+        self.use_deep_immersifier_opt = SwitchSettingCard(
+            icon=FluentIcon.LIBRARY, title='位面饰品沉浸器',
+            content='开着时饰品提取先用深度沉浸器快速提取；关着不走快速提取，挡不住沉浸器'
+        )
+        self.use_deep_immersifier_opt.contentLabel.setToolTip(
+            '缺省开：升级以后第一次跑饰品提取的计划就会开始花深度沉浸器。\n'
+            '开着时，饰品提取先用深度沉浸器走游戏自带的「位面饰品快速提取」窗口，'
+            '不进副本，一次花 1 个深度沉浸器，不用开拓力和沉浸器，没有存档也能提取。\n'
+            '关着时，不走快速提取、不花深度沉浸器，但挡不住沉浸器——'
+            '挑战面板那条路账号有沉浸器时游戏照样先用它。'
+        )
         self.content_widget.add_widget(
-            HorizontalSettingCardGroup([self.loop_opt, self.quick_restore_opt, self.use_fast_ticket_opt], spacing=6)
+            HorizontalSettingCardGroup([self.loop_opt, self.quick_restore_opt, self.use_fast_ticket_opt,
+                                        self.use_deep_immersifier_opt], spacing=6)
         )
 
         self.cancel_btn = PushButton(icon=FluentIcon.CANCEL, text='撤销')
@@ -347,6 +359,7 @@ class PowerPlanInterface(VerticalScrollInterface):
         self.loop_opt.init_with_adapter(self.ctx.power_config.loop_adapter)
         self.quick_restore_opt.init_with_adapter(self.ctx.power_config.quick_restore_adapter)
         self.use_fast_ticket_opt.init_with_adapter(self.ctx.power_config.use_fast_ticket_adapter)
+        self.use_deep_immersifier_opt.init_with_adapter(self.ctx.power_config.use_deep_immersifier_adapter)
         self.update_plan_list_display()
 
     def on_interface_hidden(self) -> None:
