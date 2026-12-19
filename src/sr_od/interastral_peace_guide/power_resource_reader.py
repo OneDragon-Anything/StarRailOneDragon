@@ -11,6 +11,10 @@
 - 宽的模式（其它画面）：第一个带斜杠的数是当前开拓力；它左边紧挨的纯数字是
   后备开拓力，没有按 0；它右边紧挨的带斜杠的数是沉浸器，没有是 None。
   开拓力读不到时整条不采信。
+
+深度沉浸器的两个读数解析也在这里：指南横幅的「持有深度沉浸器 N」一行
+（``parse_deep_immersifier_count``）和快速提取窗口右上的「N/M」一条
+（``parse_slashed_count``），输入都是对应建档区域整区裁剪识别出的文字。
 """
 
 from dataclasses import dataclass
@@ -20,9 +24,14 @@ from cv2.typing import MatLike
 from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
 from one_dragon.base.screen.screen_area import ScreenArea
+from one_dragon.utils import str_utils
 from sr_od.context.sr_context import SrContext
 
 TOP_BAR_AREA_NAME: str = '顶栏-资源条'
+
+DEEP_IMMERSIFIER_LABEL: str = '持有深度沉浸器'
+#: 解析横幅和「N/M」时，判两条文字是否同一行的上下中心最大差
+SAME_ROW_MAX_OFFSET_Y: int = 30
 
 
 @dataclass
@@ -113,3 +122,45 @@ def read_resource_bar(ctx: SrContext, screen: MatLike, screen_name: str,
     rect: Rect = area.rect
     ocr_items = ctx.ocr_service.get_ocr_result_list(screen, rect=rect, crop_first=True)
     return parse_resource_bar(ocr_items, ticket_leading=ticket_leading)
+
+
+def parse_deep_immersifier_count(ocr_items: list[OcrMatchResult]) -> int | None:
+    """从「持有深度沉浸器 N」这一行的识别结果里取 N。
+
+    先找文字和「持有深度沉浸器」最像的那一条（相似度 0.5），再取它右边、和它在同一行的
+    第一个纯数字。找不到那行字、或者右边没有纯数字，返回 None。
+    """
+    label_item: OcrMatchResult | None = None
+    for item in ocr_items:
+        text = (item.data or '').strip()
+        if str_utils.find_by_lcs(DEEP_IMMERSIFIER_LABEL, text, percent=0.5):
+            label_item = item
+            break
+    if label_item is None:
+        return None
+    for item in sorted(ocr_items, key=lambda i: int(i.x)):
+        value = str_utils.get_positive_digits((item.data or '').strip(), err=None)
+        if value is None or int(item.x) <= int(label_item.x):
+            continue
+        if abs(item.y + item.h / 2 - (label_item.y + label_item.h / 2)) > SAME_ROW_MAX_OFFSET_Y:
+            continue
+        return value
+    return None
+
+
+def parse_slashed_count(ocr_items: list[OcrMatchResult]) -> tuple[int, int | None] | None:
+    """从「N/M」这样的识别结果里取 (N, M)。
+
+    取第一条「纯数字、斜杠、纯数字」的文字。斜杠丢了（认成纯数字）、或者一条都不是，返回 None;
+    这时调用方重读,读不出就不往下走,不猜。斜杠在但 M 没认出来时返回 (N, None)。
+    """
+    for item in ocr_items:
+        text = (item.data or '').strip()
+        if '/' not in text:
+            continue
+        head, _, tail = text.partition('/')
+        if not head.strip().isdigit():
+            continue
+        limit = int(tail.strip()) if tail.strip().isdigit() else None
+        return int(head.strip()), limit
+    return None
