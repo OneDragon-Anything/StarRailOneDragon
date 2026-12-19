@@ -128,7 +128,7 @@ class DivUniRunGame(SrOperation):
     耗时一局可到小时级,经 MCP 跑要用不等待结果的方式发起(block=false),
     再用 get_run_status 取结果。
 
-    :param challenge_config: 挑战配置对象(代码里现名策略配置)。本迭代不
+    :param challenge_config: 挑战配置对象(代码里现名策略配置)。现在不
         参与任何判断:选方程、选下一站各自经上下文读当前生效的那一份,
         这里只留出「接一份配置」的位置,可以不传。
     :param stop_on_fail: 失败了怎么办的开关,默认关。关(应用无人值守跑):
@@ -176,28 +176,28 @@ class DivUniRunGame(SrOperation):
     RUNNABLE_TYPES: ClassVar[list[str]] = [
         '战斗', '精英', '首领', '冒险', '财富', '商店', '休整', '空白',
     ]
-    #: 面具选第 1 行(第一版写死,以后从挑战配置读)
+    #: 面具固定选第 1 行:挑战配置里没有选面具的字段
     MASK_SLOT_DEFAULT: ClassVar[int] = 1
-    #: 奇迹选第 1 张(第一版写死,以后从挑战配置读)
+    #: 奇迹固定选第 1 张:挑战配置里没有选奇迹的字段
     MIRACLE_SLOT_DEFAULT: ClassVar[int] = 1
-    #: 等结算页最多看几轮(照战斗层操作单元同名常量挪过来)
+    #: 等结算页最多看几轮:通关结算页按完门约 6 秒才整页出齐
     SETTLE_WAIT_MAX_ROUNDS: ClassVar[int] = 6
-    #: 等结算页每一轮的间隔(秒)(照战斗层操作单元同名常量挪过来)
+    #: 等结算页每一轮的间隔(秒)
     SETTLE_POLL_WAIT: ClassVar[float] = 1.0
     #: 读到中途被结算的结算页后隔几秒再读一遍:要盖过通关结算页整页出齐
     #: 的约 6 秒(「探索成功」按完门约 2 秒出现、约 6 秒整页出齐)
     INTERRUPT_CONFIRM_WAIT: ClassVar[float] = 6.0
-    #: 认层读不出层类型时连等的轮数(同战斗层操作单元起点认画面的余量口径)
+    #: 认层读不出层类型时连等的轮数(这张画面的标志线上有过连续几帧漏认的记录)
     TYPE_READ_MAX_WAITS: ClassVar[int] = 3
     #: 认层读不出层类型时每轮的间隔(秒):层加载时左上角还没出字
     TYPE_READ_WAIT: ClassVar[float] = 1.0
-    #: 起步认不出画面时连等的轮数(转场动画口径,同上)
+    #: 起步认不出画面时连等的轮数(转场动画时长口径)
     UNKNOWN_SCREEN_MAX_WAITS: ClassVar[int] = 3
     #: 起步认不出画面时每轮的间隔(秒)
     UNKNOWN_SCREEN_WAIT: ClassVar[float] = 1.0
-    #: 过门弹窗链失败后重试次数(设计:重试 1 次)
+    #: 过门弹窗链失败后的重试次数
     MAX_POPUP_CHAIN_RETRIES: ClassVar[int] = 1
-    #: 选下一站失败后重试次数(设计:重试 1 次)
+    #: 选下一站失败后的重试次数
     MAX_STATION_CHOOSE_RETRIES: ClassVar[int] = 1
     #: 关说明弹窗的连点封顶(次):开局连弹最多见过 5 层,留余量
     MAX_POPUP_CLICKS: ClassVar[int] = 10
@@ -207,11 +207,11 @@ class DivUniRunGame(SrOperation):
                  stop_on_fail: bool = False):
         """
         :param ctx: 上下文
-        :param challenge_config: 挑战配置对象;本迭代不参与判断,见类说明
+        :param challenge_config: 挑战配置对象;现在不参与判断,见类说明
         :param stop_on_fail: 失败了怎么办的开关,默认关,见类说明
         """
         SrOperation.__init__(self, ctx, op_name='差分宇宙 一局')
-        # 挑战配置对象:本迭代不参与任何判断,只留出「接一份配置」的位置
+        # 挑战配置对象:现在不参与任何判断,只留出「接一份配置」的位置
         self.challenge_config: DivUniStrategyConfig | None = challenge_config
         self.stop_on_fail: bool = stop_on_fail  # 失败了怎么办的开关(默认关)
         # 关说明弹窗循环的计数器:「关说明弹窗」节点与「收回对局探索」共用
