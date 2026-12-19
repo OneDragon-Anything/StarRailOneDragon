@@ -15,6 +15,7 @@ game 切片方法（``check_window``/``analyze``）从
 import asyncio
 import contextlib
 import json
+import os
 import subprocess
 import threading
 import time
@@ -995,22 +996,38 @@ class SrBackendContext:
 
     @staticmethod
     def _resolve_screenshot(screenshot: str) -> 'tuple[MatLike | None, str]':
-        """把 screenshot(绝对路径或 debug 图名)解析为(图像, 解析后完整路径)。
+        """把 screenshot(图片路径或 debug 图名)解析为(图像, 解析后完整路径)。
 
-        绝对路径按路径读;否则当 ``.debug/images`` 下的 debug 图名,自动补 ``.png``。
-        图像读不到时返回 ``(None, 解析后路径)``,由调用方报错。
+        绝对路径按路径原样读(后缀不限,png/webp 都行)。其余按顺序取第一个读到图的:
+        带后缀时先按项目根下的相对路径原样(如测试仓归档图),再当 ``.debug/images``
+        下的图名;不带后缀时只当 ``.debug/images`` 图名,依次补 ``.png``、``.webp``。
+        全部读不到时返回 ``(None, 首个候选)``,由调用方报错。
 
         Args:
-            screenshot: 截图绝对路径,或 ``.debug/images`` 下的图名(不带后缀)。
+            screenshot: 图片路径(绝对或项目根相对),或 ``.debug/images`` 下的图名(可带后缀)。
 
         Returns:
             (image, resolved_path):image 为 RGB ndarray,文件不存在/不可读时为 None。
         """
         if Path(screenshot).is_absolute():
             resolved = screenshot
+            return cv2_utils.read_image(resolved), resolved
+        if Path(screenshot).suffix:
+            # 项目根相对路径用普通拼接;get_path_under_work_dir 会沿路径建目录,读图不能用
+            candidates = [
+                os.path.join(os_utils.get_work_dir(), screenshot),
+                debug_utils.get_debug_image_path(screenshot, suffix=''),
+            ]
         else:
-            resolved = debug_utils.get_debug_image_path(screenshot)
-        return cv2_utils.read_image(resolved), resolved
+            candidates = [
+                debug_utils.get_debug_image_path(screenshot, suffix='.png'),
+                debug_utils.get_debug_image_path(screenshot, suffix='.webp'),
+            ]
+        for resolved in candidates:
+            image = cv2_utils.read_image(resolved)
+            if image is not None:
+                return image, resolved
+        return None, candidates[0]
 
     def _capture_live_frame(self) -> 'MatLike':
         """截一张实时画面并打码 UID,给 ``analyze`` 当识别输入。
@@ -1067,9 +1084,10 @@ class SrBackendContext:
 
         screenshot 省略 → 截当前游戏画面(需游戏窗口就绪);精准命中回写
         ``ctx.screen_loader.update_current_screen_name``,为下次 BFS 提供起点。
-        screenshot 传入 → 解析指定截图,**无需游戏窗口就绪**:绝对路径按路径读,
-        纯名字到 ``.debug/images/<名字>.png`` 读;读不到抛 ``AnalyzeScreenError``
-        (带解析后完整路径)。**不回写**识别状态(离线 / 可能是旧图,不污染实时识别)。
+        screenshot 传入 → 解析指定截图,**无需游戏窗口就绪**:绝对路径按路径读(后缀
+        不限,png/webp 都行),相对路径按项目根解析,纯名字到 ``.debug/images`` 下按
+        ``.png``、``.webp`` 找;读不到抛 ``AnalyzeScreenError``(带解析后路径)。
+        **不回写**识别状态(离线 / 可能是旧图,不污染实时识别)。
         传图路径下整段识别链按**离线帧**跑(``sr_od.context.frame_source.offline_frame``):
         不写留证图(认不出的格子也不复核、不留证)、不往运行中对局的状态容器和账本写、不回抓实时窗口——
         返回的 ``extras`` 是图里自己的值,不是当前画面的值;画面观察器照样调(读数从同一个
@@ -1105,8 +1123,8 @@ class SrBackendContext:
         include_ocr=False(默认)→ ``ocr_texts`` 恒为空列表,散落 OCR 按需开启。
 
         Args:
-            screenshot: 截图绝对路径,或 ``.debug/images`` 下的图名(不带后缀);
-                None 表示实时截当前画面。
+            screenshot: 图片路径(绝对或项目根相对,后缀不限),或 ``.debug/images`` 下的
+                图名(可带后缀);None 表示实时截当前画面。
             save_image: 实时模式下是否把截图落盘并回传路径(默认 False)。
             include_ocr: 是否返回全量散落 OCR 文本(默认 False)。
             move_mouse: 实时模式下截图前要不要先把鼠标光标停到停放点(默认 True)。

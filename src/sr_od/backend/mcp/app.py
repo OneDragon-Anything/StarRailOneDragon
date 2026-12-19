@@ -237,7 +237,7 @@ def create_mcp_server(backend: SrBackendContext, name: str = "sr_od",
 
     @mcp.tool(annotations=ToolAnnotations(title="分析游戏画面"))  # 操作类:缺省会移鼠标光标、会写对局状态
     def analyze_screen(
-        screenshot: Annotated[str | None, Field(description="不传或传 null:实时截当前游戏画面来识别,需要游戏开着;传图片路径:读这张图来识别,不需要游戏开着;只传一个名字(不带路径,也不带 .png):读项目目录下 .debug/images/<名字>.png。传图识别时不存调试用的截图、不把读到的内容记进对局状态、也不再截当前游戏画面;extras 里是这张图上读到的值,不是当前游戏画面上的值")] = None,
+        screenshot: Annotated[str | None, Field(description="不传或传 null:实时截当前游戏画面来识别,需要游戏开着;传图片路径(绝对路径或项目根下的相对路径,png/webp 等后缀都可以,测试仓归档的 webp 图直接传路径就能识别,不用先转 png):读这张图来识别,不需要游戏开着;只传一个名字(不带路径):读项目目录下 .debug/images/<名字>.png,没有再找 <名字>.webp。传图识别时不存调试用的截图、不把读到的内容记进对局状态、也不再截当前游戏画面;extras 里是这张图上读到的值,不是当前游戏画面上的值")] = None,
         save_image: Annotated[bool, Field(description="不传或传 false:不存截图,screenshot_path 是 null;传 true:把这次识别用的那张截图存成图片,路径在 screenshot_path 里,可以按路径读图、和识别结果对照。只在实时截图(screenshot 不传)时有效,传图识别时不起作用")] = False,
         include_ocr: Annotated[bool, Field(description="不传或传 false:ocr_texts 是空列表;传 true:ocr_texts 里返回画面上识别到的全部文字和各自的位置,不区分是不是已经算在某个建档区域里。要读建档区域以外的文字时才开")] = False,
         move_mouse: Annotated[bool, Field(description="不传或传 true:实时截图前,先把鼠标光标移到画面左下角显示 UID 的位置再截图,因为鼠标停在某处会挡住那一块的识别;传 false:不动鼠标,就地截图,要读鼠标停在上面才出现的浮层内容时传 false,鼠标一移浮层就消失。只在实时截图(screenshot 不传)时有效,传图识别时不起作用")] = True,
