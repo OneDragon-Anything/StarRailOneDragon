@@ -126,8 +126,8 @@ src/one_dragon/base/screen/
 
 - `scan_operations(ctx, refresh=False)`：扫描 `sr_od.operations` 和 `sr_od.application` 两个承载包（定义在别的包里的 operation 不在扫描范围内），三重过滤（`__module__` 守卫 + 显式抽象基类集 + `*Base` 兜底 + 排除 `Application` 子类），纯反射 `__init__` 参数（**不实例化**），结果缓存。
 - `resolve_op_class(op_id)`：按 `<dotted module path>.<ClassName>` 解析出 Operation 子类（`importlib` + `__module__` 守卫 + `issubclass(cls, Operation)`）。
-- `validate_args(cls, args)`：校验必填参数齐全 + 参数类型可传入(JSON 标量/列表/字典,或 `@dataclass`+`from_dict` 可从 dict 反序列化);其余复杂数据类拒绝(提示走 application)+ 值可 JSON 序列化。
-- `coerce_params(cls, args)`：实例化前把 `@dataclass`+`from_dict` 参数的 dict 值用 `from_dict` 反序列化为实例;MCP `run_operation` 与 HTTP `/game/run/operation` 构造 op 前调用,使这类参数可经 JSON dict 传入(货币战争的动作 op 都是这个形态)。联合类型(多个数据类分支)的参数,字典须带 `__type__` 键写明参数类名(例:`{'__type__': 'CwActionPickInvestEnvParam', 'slot': 1}`),没带、或名字不在分支里就报错并列出可选类名;单分支的 `Optional` 不用带。
+- `validate_args(cls, args)`：校验必填参数齐全 + 参数类型可传入(JSON 标量/列表/字典,或 `@dataclass`+`from_dict` 可从 dict 反序列化);其余复杂数据类拒绝(提示走 application)+ 值可 JSON 序列化。`float` 注解的参数接受整数;`int` 注解不放宽。
+- `coerce_params(cls, args)`：实例化前把 `@dataclass`+`from_dict` 参数的 dict 值用 `from_dict` 反序列化为实例;MCP `run_operation` 与 HTTP `/game/run/operation` 构造 op 前调用,使这类参数可经 JSON dict 传入(货币战争的动作 op 都是这个形态)。联合类型(多个数据类分支)的参数,字典须带 `__type__` 键写明参数类名(例:`{'__type__': 'CwActionPickInvestEnvParam', 'slot': 1}`),没带、或名字不在分支里就报错并列出可选类名;单分支的 `Optional` 不用带。`float` 注解的参数收到整数,实例化前规整成小数。
 - `describe_operation(ctx, op_id)`：纯反射返回单个 op 的参数 schema(每个参数标 `json_serializable` + `coercible`——后者表示 `@dataclass`+`from_dict` 可从 dict 反序列化;整体 `debuggable` = 必填参数都可传入)。
 - `run_operation` 的 `block=True` 出口：`OperationResult.data` 是货币战争的后果声明（`WorldDecl`）时，先经 `sr_od/application/currency_war/operations/cw_op/cw_run_result.py::run_result_data_of` 整形再装进 `RunFinishOut.data`（键的含义以 `run_operation` 工具说明为准）；对局状态取自 op 实际运行用的 `ctx`，由 `op_factory` 闭包记下；其余 data 原样。网页端 `/game/run/operation` 不返回 data，不经这一步。
 
