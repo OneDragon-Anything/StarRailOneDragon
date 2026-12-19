@@ -39,13 +39,15 @@ AFFIX_NAME_UNLISTED_REASON: str = '词缀名字对不上名单，本帧的状态
 
 #: 给 agent 看的字段说明(键集 = ``briefing_extras_of`` 返回的键集)。
 BRIEFING_EXTRAS_DOC: dict[str, str] = {
-    'affixes': '敌人词缀名 list,按画面从左到右;读不到是 []。词缀左边的图标不算在名字里;'
+    'affixes': '敌人词缀名 list,按画面从左到右;空列表 = 没有词缀,或词缀名没读出来'
+               '(读区没建档时也是空列表),分不开,拿不准看图。词缀左边的图标不算在名字里;'
                '被禁用的词缀(词缀徽章上叠着红色斜杠)不报。名字已纠正到词缀名单里的准确名字,'
                '有纠不回来的名字时给文字识别的原样名字。只给名字:效果原文用 MCP cw_affix_lookup 查。',
-    'bosses': '三个位面的首领名 list,按位面顺序(画面从左到右),画面上的原名;读不到是 []。',
+    'bosses': '三个位面的首领名 list,按位面顺序(画面从左到右),画面上的原名;'
+              '这一帧没读到是 null,不是空列表。',
     'enemy_difficulty': '敌人难度 int(画面左下「敌人难度N」);读不到是 null。',
     'oddity_partner_name': '本局奇遇伙伴名 str(右下「本局奇遇」名牌),文字识别的原名;'
-                           "读不到是空字符串 ''。",
+                           '没读到是 null。',
 }
 
 
@@ -70,13 +72,16 @@ class BriefingObservation:
 
 
 def briefing_extras_of(reading: BriefingFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果。"""
+    """把这一帧的读数拼成给 agent 看的结果。
+    首领名、奇遇伙伴名没读到是 null:简报上这两样恒在,空值 = 这一帧没读到。
+    词缀的空列表可能是真的没有,照给(契约见 BRIEFING_EXTRAS_DOC)。
+    """
     return {
         'affixes': (list(reading.affixes_canonical) if reading.affixes_canonical is not None
                     else [name for name, _ in reading.affixes_pos]),
-        'bosses': list(reading.bosses),
+        'bosses': (list(reading.bosses) or None),
         'enemy_difficulty': reading.enemy_difficulty,
-        'oddity_partner_name': reading.oddity_partner_name,
+        'oddity_partner_name': (reading.oddity_partner_name or None),
     }
 
 

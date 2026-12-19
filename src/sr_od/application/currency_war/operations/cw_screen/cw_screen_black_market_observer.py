@@ -40,8 +40,10 @@ BLACK_MARKET_EXTRAS_DOC: dict[str, str] = {
                 'name 商品名(名单里的规范名;对不上名单 = 识别原文;读不到是 null), '
                 'cost 金币价(读不到是 null), cx, cy 商品位中心(点它 = 购买), '
                 'detail_cx, detail_cy 「详情」钮中心(点它 = 看效果;区域没建档是 null)}。'
+                '轮换商品至少 1 格,一张都没读到是 null,不是空列表;'
                 '现在画面档只建了第 1 位,二星 / 三星翡翠多出来的轮换位读不到,以画面为准',
-    'signature': '「招牌商品」的商品卡 list(同一局不变),每张的结构同 rotation;现在最多 1 张',
+    'signature': '「招牌商品」的商品卡 list(同一局不变),每张的结构同 rotation;现在最多 1 张;'
+                 '没读到是 null,不是空列表',
 }
 
 
@@ -71,12 +73,13 @@ def _convert_black_market_cards(cards: list[dict]) -> list[dict]:
 
 
 def black_market_extras_of(obs: BlackMarketObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果:金币余额、轮换商品卡、招牌商品卡(都取自同一帧读数)。"""
+    """把这一帧的读数拼成给 agent 看的结果:金币余额、轮换商品卡、招牌商品卡(都取自同一帧读数)。
+    空值两态:轮换商品至少 1 格、招牌商品恒 1 格,一张都没读到是 null,不是空列表。"""
     r = obs.reading
     return {
         'gold': r.gold,
-        'rotation': _convert_black_market_cards(cards_to_json(r.rotation)),
-        'signature': _convert_black_market_cards(cards_to_json(r.signature)),
+        'rotation': (_convert_black_market_cards(cards_to_json(r.rotation)) or None),
+        'signature': (_convert_black_market_cards(cards_to_json(r.signature)) or None),
     }
 
 

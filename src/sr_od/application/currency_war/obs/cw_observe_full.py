@@ -1075,6 +1075,8 @@ def _shop_slots_to_json(slots: list, badge_costs: dict[int, int | None] | None,
             card_dict = asdict(s.card)
             if 'x' in card_dict:
                 card_dict['cx'] = card_dict.pop('x')
+            # 只改给 agent 的这一份:阿哈装备卡、特殊效果卡的名字是单独做文字识别读的,没读到(空串)是 null
+            card_dict['name'] = card_dict['name'] or None
             card_dict['cost'] = badge_costs.get(int(s.card.slot)) if badge_costs else None
             card_dict['affordable'] = (affordable.get(int(s.card.slot))
                                        if affordable else None)
@@ -1129,11 +1131,23 @@ def _owned_category(name: str) -> str:
     return entry.category if entry is not None else ''
 
 
+def _present_of_blocked_frame(panel: dict | None, blocked: bool) -> dict | None:
+    """左侧横幅 / 面板读数在被挡帧上的出口:present=False 是「找了一遍没找到」,
+    被挡的帧上不算读到了(盖在上面的东西可能正好盖住那块),给 None;找到了的(True)照给。
+    复制一份字典再改,不动读数载体上的对象(写对局状态那一步读的是同一个)。"""
+    if panel is None or not blocked or panel.get('present') is not False:
+        return panel
+    out = dict(panel)
+    out['present'] = None
+    return out
+
+
 def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
     """把一帧读数拼成给 agent 看的结果。
     full_read 真 = 备战家族里商店关着的画面,给全部键;假 = 开商店画面,省掉 _SHOP_OPEN_OMIT_KEYS 里被面板挡住的键
     (键不出现,和「读了但没读到」区分开)。
     被门挡住的域(读数的 ``prep_block`` 非空)读数键给 None:front_line、back_line、board;备战席被挡(含金币说明浮层开着)时 bench 是 None。
+    被挡的帧上「找了一遍没找到」的键也是 None:bench_overflow、四个横幅面板的 present、三个清单(owned_equips、reward_ores、armory_boxes 走各自的标记)。
     人数证据对不上的帧(``deploy_over_count`` 置位:认出加候选的人数超过画面上阵人数)front_line、back_line、board 同样给 None(上阵两排本帧不采)。
     备战席判了、又读成全空、且不在合成特效窗内时,bench 是活跃容量个空格(``PrepFrameReading.bench_all_empty``)。
     标量按键看回执的可读位,没读到给 None;容量不在给 agent 的结果里。
@@ -1148,12 +1162,15 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
             and not reading.deploy_over_count):
         # 上阵行里每个角色带上这一帧认出的穿戴装备与左上角件(按槽号对齐;没认出的角色 equips 为空、
         # corner_equip 为 None——读数只给本帧读到的,不拿对局状态里记着的值补,同星级没数到给 None 的口径)。
+        # 装备没读(装备模板未加载)时 equips 是 None:「没读到」和「读了、没穿装备」分开(只改给 agent
+        # 的这一份;board 现算按没有装备算,同空列表口径)。
         worn = reading.occupied_equips or {}
         corner = reading.corner_equips or {}
-        front_units = {s: replace(u, equips=worn.get(('front', int(s)), []),
+        equips_unread = reading.occupied_equips is None
+        front_units = {s: replace(u, equips=None if equips_unread else worn.get(('front', int(s)), []),
                                   corner_equip=corner.get(('front', int(s))))
                        for s, u in reading.front_hits}
-        back_units = {s: replace(u, equips=worn.get(('back', int(s)), []),
+        back_units = {s: replace(u, equips=None if equips_unread else worn.get(('back', int(s)), []),
                                  corner_equip=corner.get(('back', int(s))))
                       for s, u in reading.back_hits}
         # 羁绊计数按这一帧读出的上阵行现算;输入是不截断的前排 + 后排:前排空、后排有时照常算。未知格不算角色,不进输入。
@@ -1205,14 +1222,14 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 owned.append(indexed_item(
                     eq_slot,
                     name=c.name,
-                    category=_owned_category(c.name),
+                    category=(_owned_category(c.name) or None),
                     cx=c.cx,
                     cy=c.cy,
                     inliers=int(round(c.score * 100)),
-                    advanced=is_advanced_equip(eq_info),
+                    advanced=(is_advanced_equip(eq_info) if eq_info is not None else None),
                     badge=c.badge,
                     may_be=list(c.may_be),
-                    basic_names=_CW.basic_names_of(c.name, c.badge),
+                    basic_names=(_CW.basic_names_of(c.name, c.badge) or None),
                     wear_only_by=eq_who,
                     wearable=eq_wearable,
                 ))
@@ -1223,18 +1240,19 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
                 owned.append(indexed_item(
                     eq_slot,
                     name=eq_name,
-                    category=_owned_category(eq_name),
+                    category=(_owned_category(eq_name) or None),
                     cx=eq_pos[0],
                     cy=eq_pos[1],
                     inliers=eq_inliers,
-                    advanced=is_advanced_equip(eq_info),
+                    advanced=(is_advanced_equip(eq_info) if eq_info is not None else None),
                     badge=eq_badge,
                     may_be=list(eq_may_be),
-                    basic_names=_CW.basic_names_of(eq_name, eq_badge),
+                    basic_names=(_CW.basic_names_of(eq_name, eq_badge) or None),
                     wear_only_by=eq_who,
                     wearable=eq_wearable,
                 ))
-        owned_equips = owned or None
+        # 反向口径:装备栏扫过了、「一个都没有」给空列表;被挡的帧上空清单不算数(面板可能盖住装备栏),给 None
+        owned_equips = owned or (None if reading.prep_block is not None else [])
     data: dict = {
         'gold': (receipt.gold if receipt.gold_readable else None),
         'phase': ((receipt.plane, receipt.round_num) if receipt.phase_readable else None),
@@ -1245,23 +1263,30 @@ def prep_extras_of(reading: PrepFrameReading, *, full_read: bool) -> dict:
         'team_size_over_cap': (None if paddle_x is None or paddle_cap is None
                                else paddle_x > paddle_cap),
         'level': (receipt.level if receipt.level_readable else None),
-        'bench_overflow': reading.bench_overflow,
+        'bench_overflow': (None if (reading.prep_block is not None
+                                    and not reading.bench_overflow) else reading.bench_overflow),
         'board': board,
         'front_line': front_line,
         'back_line': back_line,
         'bench': bench,
         'owned_equips': owned_equips,
+        # 反向口径:备战席视图在(这一排读成了)、「一个都没有」给空列表;视图不在(没读成 / 一格都没占着)给 None
         'armory_boxes': ([{'slot': idx, 'name': name, 'cx': p.x, 'cy': p.y}
-                          for idx, p, name in reading.armory_boxes] or None),
+                          for idx, p, name in reading.armory_boxes]
+                         or (None if reading.bench_view is None else [])),
         'aura_slot': reading.aura_slot,
         'phainon_convert_ready': (None if reading.convert_marker is None
                                   else reading.convert_marker.seen),
+        # 反向口径:没被挡、「一个都没有」给空列表;被挡的帧上空清单不算数,给 None
         'reward_ores': ([{'color': c, 'cx': p.x, 'cy': p.y, 'r': r}
-                         for c, p, r in (reading.light.ores_raw or [])] or None),
-        'rail_shop': reading.rail_shop,
-        'moon_game': reading.moon_game,
-        'elation_banner': reading.elation_banner,
-        'chimera_garden': reading.chimera_garden,
+                         for c, p, r in (reading.light.ores_raw or [])]
+                        or (None if reading.prep_block is not None else [])),
+        'rail_shop': _present_of_blocked_frame(reading.rail_shop, reading.prep_block is not None),
+        'moon_game': _present_of_blocked_frame(reading.moon_game, reading.prep_block is not None),
+        'elation_banner': _present_of_blocked_frame(reading.elation_banner,
+                                                    reading.prep_block is not None),
+        'chimera_garden': _present_of_blocked_frame(reading.chimera_garden,
+                                                    reading.prep_block is not None),
         'synthesis_overlay': _synthesis_overlay_to_extras(reading.synthesis_overlay_reading),
         'xp_progress': receipt.xp_progress,
         'levelup_cost': receipt.levelup_cost,
@@ -1289,7 +1314,8 @@ PREP_EXTRAS_DOC: dict[str, str] = {
               '这一帧没读到是 None;拿到 None 就自己看这一块。开商店画面不读这一块,那个画面没有这个键。'
               '带正负号的连胜连败看结算画面的读数',
     'bench_overflow': '「备战席已满」告警横幅在场(bool)。True = 有未安置单位,出战会被游戏忽略(锁定)——'
-                      '先卖角色腾位再出战;与对局状态里的 overflow_warning 同一次识别;横幅在商店态也可见,两态都返回',
+                      '先卖角色腾位再出战;被挡的帧(有上层画面或合成确认浮层盖着)没找到横幅时是 null;'
+                      '与对局状态里的 overflow_warning 同一次识别;横幅在商店态也可见,两态都返回',
     'deploy_count': '团队规模占用数(int;读不到→None):常规 = 上阵单位数;带「占用2团队规模」主角光环'
                     '(如高傲巨人)且持有者在上场时 = 单位数 + 1。'
                     '开商店画面整键省略(商店牌行盖住计数,遮挡不可靠;完整读数收店后用备战画面取)',
@@ -1309,7 +1335,7 @@ PREP_EXTRAS_DOC: dict[str, str] = {
              '与 front_line 同进退:开商店画面整键省略(不读上阵行);头像模板未加载→None;'
              '画面不干净、被浮层盖住时→None。'
              '两种值不全的形态:后排格数没认出来时只读得到前排,board 不含后排;'
-             '装备模板未加载时上阵行的 equips 为空,board 不含装备授予的羁绊;'
+             '装备模板未加载时上阵行的 equips 是 null,board 不含装备授予的羁绊;'
              '卡片左上角的件(corner_equip)同理,没认出就不计。'
              '供智能体交叉验证而非盲信',
     'front_line': '前排全槽显式数组(恒 4 元素;元素 {kind,slot,unit}:'
@@ -1318,10 +1344,11 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                   '或 null——空槽 kind=empty + unit=null 显式在场,按元素的 slot 取槽位号,不用数组下标)。'
                   'unknown = 有东西但认不出,这时 unit 的 char_id 是空字符串,star 是 null;'
                   '它算占着位置,不算角色,不要对它做动作。'
-                  'equips = 卡片下面装备位里的装备(最多 3 件);'
+                  'equips = 卡片下面装备位里的装备(最多 3 件);这一帧装备没读到(装备模板未加载)时是 null,'
+                  '读到了、没穿装备是 [];'
                   'corner_equip = 卡片左上角那件装备的名字(骇客改件,不占下面的装备位、不计入 equips);'
                   'null = 这一帧左上角没认出装备,不等于没有——现在只认得数据拷贝仪和炫酷墨镜两种,'
-                  '别的骇客改件穿着时这里是 null;装备模板未加载时 equips 为空、corner_equip 为 null。'
+                  '别的骇客改件穿着时这里是 null;装备模板未加载时 corner_equip 为 null。'
                   'SIFT 立绘识别,供智能体交叉验证而非盲信(证据链见 currency_war_char_id);'
                   '合成特效窗内读数照给;'
                   '头像模板未加载→None;画面不干净、被浮层盖住时→None;'
@@ -1329,7 +1356,8 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                   '开商店画面整键省略(遮挡不可靠,收店后用备战画面取)',
     'back_line': '后排全槽显式数组(N 元素 = 后排布局档位数 6..9;'
                  '元素同 front_line(unit 的 star = 星级;这一帧没数到星是 None),slot=1..N;'
-                 'equips = 卡片下面装备位里的装备(最多 3 件),corner_equip = 卡片左上角那件装备的名字'
+                 'equips = 卡片下面装备位里的装备(最多 3 件;这一帧装备没读到(装备模板未加载)时是 null,'
+                 '读到了、没穿装备是 []),corner_equip = 卡片左上角那件装备的名字'
                  '(骇客改件,不占下面的装备位、不计入 equips);'
                  '没认出是 null,不等于没有——现在只认得数据拷贝仪和炫酷墨镜两种,别的骇客改件穿着时这里是 null;'
                  '后排格数没认出来时整键 None,不硬编;头像模板未加载→None;'
@@ -1353,16 +1381,16 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                     '材料带有别的道具(比如特权赋予卡、好运令牌)时,它和它左边的格子不出现在读数里;材料带有四件工具时,最左边那件不在读数里;拿不准自己看截图;'
                     '开商店画面不读右侧装备栏、整键省略(商店开的画面不识别右侧装备,'
                     '完整读数收店后取);'
-                    'category = 装备类别(简易装备/钻石/?/进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件/消耗品);'
-                    'advanced = 类别是进阶装备或特权装备;'
+                    'category = 装备类别(简易装备/钻石/?/进阶装备/特权装备/星徽/餐品改件/列车改件/宝钻/固有装备/骇客改件/消耗品);名字没认出时是 null;'
+                    'advanced = 类别是进阶装备或特权装备;名字没认出时是 null;'
                     '特权装备的名字带「·特权」(例如「永动机·特权」):它的图标和同名的进阶装备是同一张,右下角多一个白色的勾;'
-                    'badge = 图标右下角认出的白色角标,按角标名报(欢愉 / 星核猎手 / 三瓣形 / 月牙 / 白勾;没认出 = 空字符串);'
+                    'badge = 图标右下角认出的白色角标,按角标名报(欢愉 / 星核猎手 / 三瓣形 / 月牙 / 白勾;没认出 = 空字符串;材料带上的东西恒为空字符串);'
                     'may_be = 这一件可能是哪几条装备(名字列表):一件装备和另一件共用同一张图标、靠角标分不出是哪一条时,'
                     'name 是 unknown、may_be 列出这几条;分得出时是空列表;'
                     'basic_names = 这件装备的基础名称(看图标就能叫出的名字):名字认出来时带上它的类别,'
                     '认出角标时再加上角标标出的名称(欢愉 → 阿哈装备,星核猎手 → 剧本装备,三瓣形 → 列车改件,月牙 → 骇客改件,'
                     '白勾 → 特权装备);'
-                    '基础名称只说看图能叫它什么,不表示谁能穿;'
+                    '基础名称只说看图能叫它什么,不表示谁能穿;名字没认出、角标也没有时是 null;'
                     'wear_only_by = 只能给谁装备,羁绊名或角色名的列表(查穿戴规则表,这件装备叫得出的每个名字的限制都在里面);'
                     '没查到限制、「谁都能穿」、「谁都不能穿」都是空列表,靠 wearable 区分;'
                     'wearable = 能不能穿:true = 有能穿的人(登记了能穿的范围,或者登记了谁都能穿:简易装备、进阶装备、特权装备、星徽、宝钻、钻石、垃圾袋),'
@@ -1377,12 +1405,16 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                     '目标侧材料带(1 到 3)和左列(10 到 15)不能当落点,会被拒(左列的工具可以当源);'
                     '自己用 drag 做合成时,落点别用左列元素的 cx/cy'
                     '(机器拖到左列格会被游戏认成同一行右列的装备,原因在查);'
-                    '空→None;模板未加载→None)',
+                    '空列表 = 装备栏扫过了、一件都没认出来。第一件装备的图标不在模板库里、又没认出角标时,'
+                    '清单可能是空的,拿不准看图。有弹窗压着备战画面时是 null;模板未加载→None)',
     'armory_boxes': '备战栏武装箱 list(四种箱型分型;元素 {slot,name,cx,cy},'
                     'name∈简易武装箱/进阶武装箱/特权武装箱/阿哈·简易武装箱(同槽多模板交叉核对高分者赢),'
                     'cx/cy=槽 rect 几何中心'
                     '(slot = 备战栏物理槽位 1 基;开箱点击坐标另走建档「武装箱开启位-N」直查,'
-                    '本坐标供交叉定位);奖励球(晶矿)开启可能掉箱占 1 备战席槽;空→None',
+                    '本坐标供交叉定位);奖励球(晶矿)开启可能掉箱占 1 备战席槽;'
+                    '空列表 = 备战席这一排读成了、没有箱子(武装箱的模板文件缺失时也是空列表);'
+                    '是 null 有两种情形,分不开:这一排没读成(有弹窗压着备战画面、金币说明浮层开着、头像模板没加载),'
+                    '或者备战席一格都没占着;拿不准看图',
     'aura_slot': '前排主角光环光标槽位(int|None;备战前排头顶蓝色雪花光标 = 主角光环归属可视标记,'
                  '带内模板匹配,命中槽映射 1 基前排物理槽;未命中→None〔无光环/主角在后排未采样形态〕;'
                  '开商店画面整键省略(同 front_line 口径)。与对局状态里的 aura_slot 同一次识别'
@@ -1395,11 +1427,13 @@ PREP_EXTRAS_DOC: dict[str, str] = {
     'reward_ores': '奖励面板晶矿 list(多尺度模板匹配;元素 {color,cx,cy,r},'
                    'color=gold/blue/gray,cx/cy=采晶矿坐标;通关奖励节点后出现;席满点不动(先开箱腾席);'
                    '晶矿堆叠时可能只识别出顶层晶矿,拾取顶层后下层露出,重读画面即可继续拾取;'
-                   '空→None;开商店画面整键省略(晶矿在商店画面不可见,检出全是商品图标误报)',
+                   '空列表 = 场上没有晶矿(读区没建档时也是空列表);有弹窗压着备战画面时是 null;'
+                   '开商店画面整键省略(晶矿在商店画面不可见,检出全是商品图标误报)',
     'rail_shop': '左侧开拓银轨商店入口域 dict {present, cx, cy, open_cx, open_cy, balance, buyable}'
                  '(横幅列车图案带内模板匹配 ≥0.7 定位锚;横幅文字带 / 胶囊带按**锚相对偏移**取、带内 OCR;'
                  '两态都返回,不进开商店省略清单)。'
-                 'present=列车图案在场(商店开张指示:开拓银轨≥2 开张;银轨<2 商店未开张→False);'
+                 'present=列车图案在场(商店开张指示:开拓银轨≥2 开张;银轨<2 商店未开张→False;'
+                 '被挡的帧没匹配到时是 null);'
                  'cx/cy=列车图案匹配中心(1080p 绝对坐标,**在场定位用,不是点击点**;不在场→None);'
                  'open_cx/open_cy=横幅「打开商店」文本 OCR 锚中心(**开店点击点**:横幅 = 入口按钮区,'
                  '点文本即开面板;菱形徽记锚定羁绊面板行、位置浮动,别当开店点击目标;OCR 无锚→None,'
@@ -1416,6 +1450,7 @@ PREP_EXTRAS_DOC: dict[str, str] = {
     'moon_game': '左侧幻月游戏面板域 dict {present, cx, cy, level}(面板左段图案带内模板匹配 ≥0.7 定位锚;'
                  '「等级」文字带按锚相对偏移取、带内 OCR;两态都返回,不进开商店省略清单)。'
                  'present=面板图案在场(羁绊「幻月游戏」激活时左侧出现的面板;不在场→False;'
+                 '被挡的帧没匹配到时是 null;'
                  '⚠️ 只覆盖已采样的【愿力】规则面板——【经验】【唱名】规则下面板图形无样本、未建模板,'
                  '那两种规则下面板在场也读 False,不是面板缺席);'
                  'cx/cy=面板图案匹配中心(1080p 绝对坐标,在场定位用,不是点击点;不在场→None);'
@@ -1427,7 +1462,8 @@ PREP_EXTRAS_DOC: dict[str, str] = {
     'elation_banner': '左侧欢愉横幅域 dict {present, cx, cy}(横幅左段红面具脸图案带内模板匹配 ≥0.7 定位锚,'
                       '多尺度扫描取最高分;两态都返回,不进开商店省略清单)。'
                       'present=欢愉横幅在场(出现条件 = 用户口述:激活羁绊「欢愉」(3 档)后出现,'
-                      '位于左栏横幅堆中部——幻月游戏面板之下、开拓银轨横幅之上;未激活→False;待实机复核);'
+                      '位于左栏横幅堆中部——幻月游戏面板之下、开拓银轨横幅之上;未激活→False;'
+                      '被挡的帧没匹配到时是 null;待实机复核);'
                       'cx/cy=图案匹配中心(1080p 绝对坐标,在场定位用,不是点击点;不在场→None)。'
                       '横幅 y 随横幅堆浮动:图案锚带内全搜(搜索带与幻月面板图案同域),'
                       '布局样本仅「幻月面板 + 欢愉横幅 + 银轨横幅」三块同屏一局。'
@@ -1436,7 +1472,8 @@ PREP_EXTRAS_DOC: dict[str, str] = {
                       '(出现条件 = 羁绊「奇兽花园」到 3 档并完成首次招聘;全部读数在画面档'
                       '固定区域实测)。'
                       'present = 横幅在场(板色占比过线 且 槽位证据≥3 或 N/M 读到;'
-                      'False 不分「没到 3 档」「到 3 档未首次招聘」「被浮层盖住」三种情形);'
+                      'False 不分「没到 3 档」「到 3 档未首次招聘」两种情形;'
+                      '被挡的帧没匹配到时是 null);'
                       'layout 恒 known;capacity 如实 = 4(单排形态)或 8(满羁绊两排形态,'
                       '2×4 两排,第一排相对单排整体上移,几何由画面档两排区域给出);'
                       'slots = 逐格数组(present=True 时定长 = capacity;'
@@ -1483,12 +1520,12 @@ SHOP_OPEN_EXTRAS_DOC: dict[str, str] = {
                   'None = 判不出(牌还在、标价数字没读到,或金币没读到);只对 kind=content 的槽有意义;'
                   '星级不返回:看牌底的星排,有星排的是 2 星以上,1 星的牌没有星排;'
                   'trial=「试用」标签命中(试用形态卡,右上角红底白字「试用」标签是唯一判别;同一形态有灰暗化与'
-                  '正常亮度两种渲染,亮度不可作判据);'
+                  '正常亮度两种渲染,亮度不可作判据;试用标签没认出来时也是 false,拿不准看图);'
                   'card_type=卡类:character=角色卡(缺省)/aha_equip=阿哈装备卡(红底面具卡框,'
-                  '激活羁绊「欢愉」后商店刷新出现——用户口述待实机复核;name=装备名OCR〔注册表规范名优先,失读空串〕、'
+                  '激活羁绊「欢愉」后商店刷新出现——用户口述待实机复核;name=装备名OCR〔注册表规范名优先,没读到是 null〕、'
                   'faction 恒空串=装备无阵营);'
                   'aha_special=特殊效果卡(红底剪影卡框+顶部菱形纹章,星神★阿哈角色的商店神迹——'
-                  '用户口述待实机复核;name=效果名OCR原文〔失读空串〕、faction 恒空串=无阵营);'
+                  '用户口述待实机复核;name=效果名OCR原文〔没读到是 null〕、faction 恒空串=无阵营);'
                   '买光 = [empty×5] 合法真值;unknown = 应为内容但识别失败(决策一律跳过);店未开读不到→None',
     'refresh_probs': '刷新概率条 {费用档: 概率}(读不到→None)',
     'refresh_free_count': '刷新钮免费剩余次数(int|None):免费态 = 钮内渲染数字;'

@@ -44,11 +44,12 @@ LEDGER_SOURCE: str = 'transition_row'
 PLANE_TRANSITION_EXTRAS_DOC: dict[str, str] = {
     'plane': '金色圆盘是哪个位面(1 / 2 / 3),底部那一行就是它的节点;看不出 = null。',
     'nodes': '底部节点行 list,从左到右,每格 {slot, cx, cy, passed, icon, score, boss}:slot 从 1 数,'
-             '= 该位面第 slot 轮;cx, cy = 圆心坐标 (1080p);passed = 走过了(图标变灰);icon = 没走过的格子'
-             '认出的图标名(battle 战斗 / supply 补给 / encounter 遭遇 / reward 奖励 / tea_break 幕后茶歇;'
+             '= 该位面第 slot 轮;cx, cy = 圆心坐标 (1080p);'
+             'passed = 走过了:最右一格恒 false 是规则值(首领节点);其余格按图标变灰判,判错时分不出;'
+             'icon = 没走过的格子认出的图标名(battle 战斗 / supply 补给 / encounter 遭遇 / reward 奖励 / tea_break 幕后茶歇;'
              'diamond 等四种的图标名没有官方证据,按图标的样子叫;菱形 = 带投资策略选择的战斗格,进格后才变交叉剑),'
              '走过或没认出 = null;score = 图标匹配分'
-             '(0 到 1);boss = 最右一格首领头像比对命中的首领名,没命中 = null。一行都没读出 = []。',
+             '(0 到 1);boss = 最右一格首领头像比对命中的首领名,没命中 = null。一行都没读到是 null,不是空列表。',
     'chain': '写进对局状态的节点序列 {plane, seq}:plane = 位面号;seq 从左到右,每格 {token, channel, icon_dist, boss_good}——'
              'token = 节点类型(battle / supply / encounter / reward / boss,null = 走过了、没认出来,'
              '或者认出的是表里没有类型词的图标,比如幕后茶歇),'
@@ -75,13 +76,14 @@ class PlaneTransitionObservation:
 
 
 def plane_transition_extras_of(obs: PlaneTransitionObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(nodes 出口 1 基 slot)。"""
+    """把这一帧的读数拼成给 agent 看的结果(nodes 出口 1 基 slot)。
+    空值两态:一行都没读到 nodes 是 null(底部节点行恒在,空 = 这一帧没读到)。"""
     from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
 
     chain = obs.transition.chain
     return {
         'plane': obs.reading.plane,
-        'nodes': [
+        'nodes': ([
             indexed_point_item(
                 n.idx + 1, n.cx, n.cy,
                 passed=n.passed,
@@ -89,7 +91,7 @@ def plane_transition_extras_of(obs: PlaneTransitionObservation) -> dict:
                 score=None if n.score is None else round(n.score, 3),
                 boss=n.boss,
             )
-            for n in obs.reading.nodes],
+            for n in obs.reading.nodes] or None),
         'chain': None if chain is None else {
             'plane': chain.plane,
             'seq': [{'token': c.token, 'channel': c.channel,

@@ -49,8 +49,9 @@ OPTIONS_UNREAD_REASON: str = '没读到遭遇节点的候选卡，本帧的状�
 ENCOUNTER_EXTRAS_DOC: dict[str, str] = {
     'options': '两张候选卡,画面从左到右,每张 {slot, difficulty, rewards, cx, cy}:slot 从 1 数;'
                'difficulty = 难度档(标题「遭遇其一」到「遭遇其六」对应 1 到 6);标题里的数字没读出时是 None;'
-               'rewards = 「奖励预览」里读到的文字;cx/cy = 点击坐标(点卡身 = 选中,再点「选择」才生效;'
-               '卡片区域没建档时为 null)。没读到 = []。',
+               'rewards = 「奖励预览」里读到的文字,这一张卡没读到是 null,不是空列表;'
+               'cx/cy = 点击坐标(点卡身 = 选中,再点「选择」才生效;'
+               '卡片区域没建档时为 null)。一张卡都没读到时 options 是 null,不是空列表。',
     'refresh_left': '底行「剩余次数:N」里的 N(分支刷新还能用几次);没读到 = null。',
     'refresh_point': '刷新圆钮的点击坐标 (x, y);没读到「剩余次数」= null。'
                      '刷新会重置两张卡的难度和奖励。',
@@ -86,7 +87,8 @@ def _card_points(ctx: SrContext) -> list[tuple[int, int]] | None:
 
 
 def encounter_extras_of(obs: EncounterObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, difficulty, rewards, cx, cy}])。"""
+    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, difficulty, rewards, cx, cy}])。
+    空值两态:一张卡都没读到 options 是 null;一张卡的奖励文字没读到(奖励预览恒在)rewards 是 null。"""
     from sr_od.application.currency_war.obs.cw_slot_schema import (
         indexed_item,
         indexed_point_item,
@@ -100,17 +102,18 @@ def encounter_extras_of(obs: EncounterObservation) -> dict:
     for slot_no, o in enumerate(reading.options, 1):
         pt = valid_pts[slot_no - 1] if valid_pts is not None else None
         _diff = None if slot_no in reading.difficulty_unread else o.difficulty
+        rewards = (list(o.rewards) or None)
         if pt is not None:
             options.append(indexed_point_item(
                 slot_no, pt[0], pt[1],
-                difficulty=_diff, rewards=list(o.rewards),
+                difficulty=_diff, rewards=rewards,
             ))
         else:
             options.append(indexed_item(
-                slot_no, difficulty=_diff, rewards=list(o.rewards), cx=None, cy=None,
+                slot_no, difficulty=_diff, rewards=rewards, cx=None, cy=None,
             ))
     return {
-        'options': options,
+        'options': (None if obs.options_unread else options),
         'refresh_left': reading.refresh_left,
         'refresh_point': (None if reading.refresh_point is None
                           else (reading.refresh_point[0] + ENCOUNTER_REFRESH_BTN_DX,

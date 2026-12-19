@@ -44,7 +44,12 @@ SUPPLY_NODE_EXTRAS_DOC: dict[str, str] = {
                'slot 从 1 数;kind = char(角色卡)/ supply_box(武装箱组合卡)/ unknown(卡名行的字既不是角色名也不是武装箱名);'
                'char = 角色名(只有角色卡有);equip / extra_equips = 这一列的装备名(画面上读到的原文);'
                'has_diamond = 装备里有红钻 / 蓝钻 / 财富宝钻;anchor_text = 卡名行原文;'
-               'cx/cy = 点卡坐标(点卡身 = 选中,再点「确认」才生效)。没读到 = []。'
+               'cx/cy = 点卡坐标(点卡身 = 选中,再点「确认」才生效)。'
+               '一列都没读到是 null,不是空列表。'
+               '装备没读到时 equip、extra_equips、has_diamond 都是 null;没有第二件时 extra_equips 是 []。'
+               '武装箱组合卡的 char 是空字符串(卡上没有角色)。'
+               'char 是 null 时是没认出角色名:kind 是 unknown 是卡名行读到了、没认成角色名;'
+               'kind 也是 null 是这一列只认出了装备、卡名行没读到,这时 anchor_text 也是 null。'
                '装备效果用 MCP cw_equip_lookup 查。',
     'refresh_left': '底行「剩余次数:N」里的 N(刷新还能用几次);没读到 = null。',
     'refresh_point': '刷新圆钮的点击坐标 (x, y);没读到「剩余次数」= null。刷新会重掷全部选项。',
@@ -71,22 +76,40 @@ class SupplyNodeObservation:
 
 
 def supply_node_extras_of(obs: SupplyNodeObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, ..., cx, cy}])。"""
+    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, ..., cx, cy}])。
+    空值两态:一列都没读到 options 是 null;一列里装备没读到(空串)equip、extra_equips、has_diamond 是 null;
+    孤儿列(只认出了装备、卡名行没读到,拼装层凭「卡名行原文是空串」认出;读数载体的 kind 被兜底成 char,
+    这里不改读数载体)kind、char、anchor_text 都给 null;卡名行读到了、没认成角色名的列(kind 是 unknown)
+    char 给 null;武装箱组合卡的 char 照给空串(卡上没有角色,规则值)。"""
     from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
 
-    reading = obs.reading
     options: list[dict] = []
-    for slot_no, (opt, pt) in enumerate(reading.options, 1):
+    for slot_no, (opt, pt) in enumerate(obs.reading.options, 1):
         d = asdict(opt)
         d.pop('slot', None)
+        if not d['equip']:
+            # 装备没读到:第二件和带钻判断也无从谈起
+            d['equip'] = None
+            d['extra_equips'] = None
+            d['has_diamond'] = None
+        else:
+            d['extra_equips'] = list(d['extra_equips'])
+        if d['anchor_text'] == '':
+            # 孤儿列:归并时装备簇离每个卡名行都太远、自成一列,卡名行没读到
+            d['kind'] = None
+            d['char'] = None
+            d['anchor_text'] = None
+        elif d['kind'] == 'unknown':
+            # 卡名行读到了、没认成角色名
+            d['char'] = None
         options.append(indexed_point_item(slot_no, pt.x, pt.y, **d))
     return {
-        'options': options,
-        'refresh_left': reading.refresh_left,
-        'refresh_point': (None if reading.refresh_point is None
-                          else (reading.refresh_point[0] + SUPPLY_REFRESH_BTN_DX,
-                                reading.refresh_point[1])),
-        'node_pos': (None if reading.node_pos is None else list(reading.node_pos)),
+        'options': (None if obs.options_unread else options),
+        'refresh_left': obs.reading.refresh_left,
+        'refresh_point': (None if obs.reading.refresh_point is None
+                          else (obs.reading.refresh_point[0] + SUPPLY_REFRESH_BTN_DX,
+                                obs.reading.refresh_point[1])),
+        'node_pos': (None if obs.reading.node_pos is None else list(obs.reading.node_pos)),
     }
 
 

@@ -45,14 +45,15 @@ CANDIDATES_UNREAD_REASON: str = '没读到候选模组的名字，本帧的状�
 #: 给 agent 看的字段说明(键集 = ``machinist_module_extras_of`` 返回的键集)。
 MACHINIST_MODULE_EXTRAS_DOC: dict[str, str] = {
     'candidates': '[{slot, name, desc, cost, cx, cy}] 候选模组,按画面从左到右(slot 从 1 数);'
-                  'name/desc = 画面原文;cost = 价格角标数字或 null(角标漏读,'
-                  '确认按角标扣金币);cx/cy = 该候选的点击点,读完即用;'
-                  '一张都没读到是 []。',
-    'ready': '确认钮是否可点(红提示条「请选择强化」不在场);false = 还没选。',
+                  'name = 画面原文;desc = 卡面效果文字原文,没读到是 null;'
+                  'cost = 价格角标数字或 null(角标漏读,确认按角标扣金币);'
+                  'cx/cy = 该候选的点击点,读完即用;一张都没读到是 null,不是空列表。',
+    'ready': '确认钮是否可点(红提示条「请选择强化」不在场);false = 还没选;'
+             'true = 红提示条不在场;红提示条没读到时也是 true,拿不准看图。',
     'selected_slot': '已选候选槽位号(1 基,卡底白描边判定);null = 没选或描边漏检。',
     'detail_count': '读到的「详情」钮数(应等于候选数;多于候选数 = 有卡名字漏读)。',
     'border_orphan': '卡底描边找到了但归属不到恰一个候选(正常 false;'
-                     'true = 卡纵向范围漂移或 OCR 漏读的线索)。',
+                     'true = 卡纵向范围漂移或 OCR 漏读的线索);一个候选都没读到时是 null(检查没跑)。',
 }
 
 
@@ -72,25 +73,27 @@ class MachinistModuleObservation:
 
 
 def machinist_module_extras_of(reading: MachinistModuleFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(1 基 slot)。"""
+    """把这一帧的读数拼成给 agent 看的结果(1 基 slot)。
+    空值两态:候选一张都没读到是 null;border_orphan 的检查没跑(一个候选都没读到)也是 null;
+    候选卡的效果文字没读到是 null。"""
     from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
 
     return {
-        'candidates': [
+        'candidates': ([
             indexed_item(
                 slot_no,
                 name=c.name,
-                desc=c.desc,
+                desc=(c.desc or None),
                 cost=c.cost,
                 cx=c.cx,
                 cy=c.cy,
             )
             for slot_no, c in enumerate(reading.candidates, 1)
-        ],
+        ] or None),
         'ready': reading.ready,
         'selected_slot': reading.selected_slot,
         'detail_count': reading.detail_count,
-        'border_orphan': reading.border_orphan,
+        'border_orphan': (None if not reading.candidates else reading.border_orphan),
     }
 
 

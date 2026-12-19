@@ -64,6 +64,7 @@ AURA_SELECT_EXTRAS_DOC: dict[str, str] = {
     'aura_selected_slot': '被选中的光环卡位:1 = 左卡;null = 没有卡被选中,或者选中的是右卡'
                           '(这一版读不出右卡)。选主角光环前看它:目标卡已经选中就不用再点卡。',
     'aura_card_selected': '有没有卡被选中(看横幅提示):true / false;横幅区域没建档是 null。'
+                          'true 里混着横幅上的字没读出来,拿不准看图。'
                           '要与 aura_selected_slot 一起看——它为 true 而 aura_selected_slot 是 null,'
                           '选中的就是右卡。',
     'gold': '右下角「持有 N」的 N(手里有多少金币;刷新光环候选花的钱就从这里扣)。'

@@ -43,11 +43,14 @@ CANDIDATES_UNREAD_REASON: str = '没读到候选奇美拉的名字，本帧的�
 
 #: 给 agent 看的字段说明(键集 = ``chimera_select_extras_of`` 返回的键集)。
 CHIMERA_SELECT_EXTRAS_DOC: dict[str, str] = {
-    'panel_kind': "'recruit' = 招聘面板(三张候选卡,可刷新) / 'item' = 道具使用面板(候选 = 已入住奇美拉,确认 = 消耗一个道具)。",
-    'title': '标题原文(招聘面板 = 「奇兽花园」,道具面板 = 道具名)。',
+    'panel_kind': "'recruit' = 招聘面板(三张候选卡,可刷新) / 'item' = 道具使用面板(候选 = 已入住奇美拉,确认 = 消耗一个道具);"
+                  "两种面板都认不出时是 null。",
+    'title': '标题原文(招聘面板 = 「奇兽花园」,道具面板 = 道具名);没读到是 null。',
     'candidates': '[{slot, name, effect, cx, cy}] 候选奇美拉,按画面从左到右(slot 从 1 数);name/effect 是画面上的写法(奇美拉没有查询表);'
-                  'cx/cy = 该候选的点击点,读完即用;一张都没读到是 []。',
-    'selected': '是否已有选中卡(未选中时确认钮上方有红字「请选择奇美拉」)。',
+                  'cx/cy = 该候选的点击点,读完即用;一张都没读到是 null,不是空列表。'
+                  "招聘卡的效果没读到是 null;道具卡的 effect 恒是空字符串(卡上没有效果文字,规则值)。",
+    'selected': '是否已有选中卡(未选中时确认钮上方有红字「请选择奇美拉」)。'
+                'true = 提示「请选择奇美拉」不在场;提示没读到时也是 true,拿不准看图。',
     'refresh_left': '刷新剩余次数;画面上没有刷新区(3 档面板)是 null,刷新用完是 0。',
 }
 
@@ -68,22 +71,30 @@ class ChimeraSelectObservation:
 
 
 def chimera_select_extras_of(reading: ChimeraSelectFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(1 基 slot)。"""
+    """把这一帧的读数拼成给 agent 看的结果(1 基 slot)。
+    空值两态:标题、候选没读到是 null;panel_kind 两种面板都认不出(标题和候选一样都没读到)时是 null;
+    招聘卡的效果没读到是 null,道具卡的空串是规则值。"""
     from sr_od.application.currency_war.obs.cw_slot_schema import indexed_item
 
+    if reading.is_recruit:
+        panel_kind: str | None = 'recruit'
+    elif reading.title or reading.candidates:
+        panel_kind = 'item'
+    else:
+        panel_kind = None
     return {
-        'panel_kind': 'recruit' if reading.is_recruit else 'item',
-        'title': reading.title,
-        'candidates': [
+        'panel_kind': panel_kind,
+        'title': (reading.title or None),
+        'candidates': ([
             indexed_item(
                 slot_no,
                 name=c.name,
-                effect=c.effect,
+                effect=(c.effect or None) if reading.is_recruit else c.effect,
                 cx=c.xy[0] if c.xy is not None else None,
                 cy=c.xy[1] if c.xy is not None else None,
             )
             for slot_no, c in enumerate(reading.candidates, 1)
-        ],
+        ] or None),
         'selected': reading.selected,
         'refresh_left': reading.refresh_left,
     }

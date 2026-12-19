@@ -43,11 +43,12 @@ OPTIONS_UNREAD_REASON: str = '没读到茶歇的选项，本帧的状态不可�
 
 #: 给 agent 看的字段说明(键集 = ``tea_break_extras_of`` 返回的键集)。
 TEA_BREAK_EXTRAS_DOC: dict[str, str] = {
-    'kind': '画面态:home = 首页双卡(点卡上按钮进分支)/ branch = 分支选项(选项三选一后点确认)'
-            ' / ""(标题读缺)。',
+    'kind': '画面态:home = 首页双卡(点卡上按钮进分支)/ branch = 分支选项(选项三选一后点确认);'
+            '标题读缺是 null(分不清是首页还是分支)。',
     'options': '选项 list,画面从上到下(分支态)或从左到右(首页态),每项 {slot, text, cx, cy}:'
                'slot 从 1 数;text = 选项文字(游戏原文,没有标准名单);'
-               'cx/cy = 点击坐标(1080p 像素;分支态 = 选项卡中心,首页态 = 卡上按钮中心)。读缺 = []。',
+               'cx/cy = 点击坐标(1080p 像素;分支态 = 选项卡中心,首页态 = 卡上按钮中心)。'
+               '没读到是 null,不是空列表(标题读缺、态没判出来时也是 null)。',
 }
 
 
@@ -72,14 +73,15 @@ class TeaBreakObservation:
 
 
 def tea_break_extras_of(reading: TeaBreakFrameReading) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, text, cx, cy}])。"""
+    """把这一帧的读数拼成给 agent 看的结果(合并为 options=[{slot, text, cx, cy}])。
+    空值两态:标题读缺 kind 是 null;选项没读到(标题读缺、态没判出来时选项不读,也是没读到)是 null。"""
     from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
 
     return {
-        'kind': reading.kind,
-        'options': [
+        'kind': (reading.kind or None),
+        'options': ([
             indexed_point_item(slot_no, (r[0] + r[2]) // 2, (r[1] + r[3]) // 2, text=t)
-            for slot_no, (t, r) in enumerate(reading.units, 1)],
+            for slot_no, (t, r) in enumerate(reading.units, 1)] or None),
     }
 
 

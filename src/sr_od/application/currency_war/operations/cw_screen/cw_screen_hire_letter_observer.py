@@ -37,8 +37,10 @@ HIRE_LETTER_EXTRAS_DOC: dict[str, str] = {
     'cost_tier': '标题里的费用档 int(「5费聘用书」→ 5);读不到是 null。',
     'cards': '候选卡 list,按画面从左到右。每张 {slot 第几张 int(从 1 数), '
              'name 角色名(名单里的规范名;对不上名单 = 识别原文;读不到是 null), '
-             'traits 卡上写的羁绊名 list(名单里的规范名,对不上名单 = 原文;画面从上到下), '
-             'trial 是不是试用卡, cx, cy 卡中心(点它 = 选中)}。候选卡区域没建档的位不出现在表里',
+             'traits 卡上写的羁绊名 list(名单里的规范名,对不上名单 = 原文;画面从上到下;'
+             '没读到是 null,不是空列表), '
+             'trial 是不是试用卡(试用标签没认出来时也是 false,拿不准看图), '
+             'cx, cy 卡中心(点它 = 选中)}。候选卡区域没建档的位不出现在表里',
 }
 
 
@@ -51,7 +53,8 @@ class HireLetterObservation:
 
 
 def hire_letter_extras_of(obs: HireLetterObservation) -> dict:
-    """把这一帧的读数拼成给 agent 看的结果:费用档、候选卡(idx→slot, x/y→cx/cy)。"""
+    """把这一帧的读数拼成给 agent 看的结果:费用档、候选卡(idx→slot, x/y→cx/cy)。
+    空值两态:一张卡的羁绊标签没读到(卡上恒有羁绊)是 null,不是空列表。"""
     from sr_od.application.currency_war.obs.cw_slot_schema import indexed_point_item
 
     r = obs.reading
@@ -60,7 +63,7 @@ def hire_letter_extras_of(obs: HireLetterObservation) -> dict:
         cards.append(indexed_point_item(
             c['idx'], c['x'], c['y'],
             name=c['name'],
-            traits=c['traits'],
+            traits=(c['traits'] or None),
             trial=c['trial'],
         ))
     return {
