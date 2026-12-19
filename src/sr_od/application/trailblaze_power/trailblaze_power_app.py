@@ -165,9 +165,14 @@ class TrailblazePowerApp(SrApplication):
         elif mission.target_entry:
             # 入口型分派必须排在「饰品提取」前面:「饰品提取」的「按养成目标」两个条件都满足,
             # 排反了会被派去指南的饰品提取页,落在游戏记住的那个世界上
+            # 面板上的快速提取分流只看数量与窗口名单,开关关着或窗口说过不够时在这里折成 0
+            row_deep_qty = self.deep_qty
+            if not self.ctx.power_config.use_deep_immersifier or self.quick_extract_stopped:
+                row_deep_qty = 0
             ornament = OrnamentRowParams(
-                qty=self.qty, file_num=plan.file_num, team_name=plan.team_name,
-                on_reward=self.on_oe_get_reward,
+                qty=self.qty, deep_qty=row_deep_qty, file_num=plan.file_num,
+                team_name=plan.team_name, on_reward=self.on_oe_get_reward,
+                on_quick_reward=self.on_oe_quick_extract,
             ) if CultivationTargetBand.ORNAMENT in mission.target_bands else None
             op = UseTrailblazePower(self.ctx, mission, plan.team_num, run_times,
                                     support=plan.support if plan.support != 'none' else None,

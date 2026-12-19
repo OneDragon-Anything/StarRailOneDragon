@@ -17,6 +17,9 @@ from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.ornamenet_extraction import (
     ChallengeOrnamentExtraction,
 )
+from sr_od.application.trailblaze_power.quick_extract_ornament import (
+    QuickExtractOrnament,
+)
 from sr_od.challenge_mission.battle_wait_windows import (
     WAIT_RESULT_CLEANUP_TIMEOUT_SECONDS,
     WAIT_RESULT_TIMEOUT_SECONDS,
@@ -63,6 +66,7 @@ _STATUS_SWITCH_ROW_UNSUPPORTED: str = '副本不支持，换行'
 _STATUS_SWITCH_ROW_WRONG_TYPE: str = '不是本类型，换行'
 _STATUS_ORNAMENT_PANEL: str = '位面饰品面板'
 _STATUS_ORNAMENT_NO_FILE: str = '位面饰品面板没有存档，换行'
+_STATUS_QUICK_EXTRACT: str = '走快速提取'
 
 
 @dataclass(frozen=True)
@@ -70,10 +74,13 @@ class OrnamentRowParams:
     """饰品提取的「按养成目标」走到位面饰品推荐行时要用的参数;应用在派发时填"""
 
     qty: int = 0  # 现在的沉浸器数量;执行期由应用按指南顶栏读数填
+    deep_qty: int = 0  # 现在的深度沉浸器数量;执行期由应用按指南横幅读数填,开关关着或这一次运行里窗口说过不够时传 0
     file_num: int = 0  # 存档编号,0 为游戏里当前存档;取自计划项
     team_name: str = ''  # 预设编队名,空串为默认编队;取自计划项
     # 每打赢一场的记账回调,参数是这一场刷了几次;写入端是应用现有的 on_oe_get_reward,签名和 ChallengeOrnamentExtraction 的取奖励回调相同
     on_reward: Callable[[int], None] | None = None
+    # 每出一个快速提取结果画面的记账回调,参数是 (次数, 用的深度沉浸器数);写入端是应用现有的 on_oe_quick_extract
+    on_quick_reward: Callable[[int, int], None] | None = None
 
 
 class UseTrailblazePower(SrOperation):
@@ -179,7 +186,8 @@ class UseTrailblazePower(SrOperation):
         if self.mission.target_entry:
             op = GuideTransport(self.ctx, self.mission,
                                 max_power=self.max_power,
-                                ornament_qty=self.ornament.qty if self.ornament else 0)
+                                ornament_qty=self.ornament.qty if self.ornament else 0,
+                                deep_qty=self.ornament.deep_qty if self.ornament else 0)
             op_result = op.execute()
             self.target_row = op.target_row
             self._band_above = op.target_band_above
@@ -286,6 +294,19 @@ class UseTrailblazePower(SrOperation):
             return self._switch_row(_STATUS_SWITCH_ROW_UNSUPPORTED,
                                     f'认不出位面饰品提取面板的世界：{world_text}')
 
+        self.resolved = resolved
+        self.ornament_diff = parsed[1]
+        self.ornament_world_text = world_text
+
+        # 快速提取不需要存档,排在存档检查前面;认错世界走快速提取会真花深度沉浸器,
+        # 面板读到的世界名要和数据里的名字一字不差,差一个字走原来的存档检查
+        if (self.ornament is not None and self.ornament.deep_qty >= 1
+                and resolved.mission.quick_extract):
+            if parsed[0] == resolved.mission.mission_name:
+                return self.round_success(status=_STATUS_QUICK_EXTRACT)
+            log.info('面板世界名读成「%s」，和数据里的「%s」不完全一样，不走快速提取',
+                     parsed[0], resolved.mission.mission_name)
+
         no_file_found = self.round_by_find_area(
             screen, '挑战副本', '提示-请先获得存档', retry_wait=0).is_success
         switch_btn_found = self.round_by_find_area(
@@ -299,9 +320,6 @@ class UseTrailblazePower(SrOperation):
                                         f'位面饰品推荐行没有存档：{parsed[0]}')
             return self.round_retry('存档栏没读出来', wait=1)
 
-        self.resolved = resolved
-        self.ornament_diff = parsed[1]
-        self.ornament_world_text = world_text
         return self.round_success()
 
     def _read_ornament_world_line(self) -> str:
@@ -313,6 +331,31 @@ class UseTrailblazePower(SrOperation):
             return ''
         items = sorted(ocr_list, key=lambda item: item.rect.left_top.x)
         return ''.join(item.data or '' for item in items)
+
+    @node_from(from_name='认出位面饰品面板', status=_STATUS_QUICK_EXTRACT)
+    @operation_node(name='快速提取')
+    def _quick_extract(self) -> OperationRoundResult:
+        """认出的世界能走快速提取:退掉挑战面板后交给快速提取单元,一次派发只走这一段"""
+        self._exit_challenge_panel()
+        op = QuickExtractOrnament(
+            self.ctx, world=self.resolved.mission.mission_name,
+            max_times=min(self.plan_times, self.ornament.deep_qty),
+            on_extract_success=self._on_ornament_quick_reward)
+        op_result = op.execute()
+        if not op_result.success:
+            return self.round_fail(f'快速提取出错：{op_result.status}')
+        if op_result.status == QuickExtractOrnament.STATUS_WORLD_NOT_LISTED:
+            log.error('指南数据过期：%s 标了能快速提取，窗口里没有这个世界',
+                      self.resolved.mission.mission_name)
+            self._target_exit = (self.STATUS_TARGET_SKIPPED,
+                                 f'指南数据过期：{self.resolved.mission.mission_name} 标了能快速提取，窗口里没有这个世界')
+            return self.round_success(status=self.STATUS_TARGET_SKIPPED)
+        return self.round_by_op_result(op_result)
+
+    def _on_ornament_quick_reward(self, times: int, deep_used: int) -> None:
+        """快速提取每出一个结果画面的记账,转给应用传进来的回调"""
+        if self.ornament is not None and self.ornament.on_quick_reward is not None:
+            self.ornament.on_quick_reward(times, deep_used)
 
     @node_from(from_name='认出位面饰品面板')
     @operation_node(name='位面饰品推荐行刷本')
@@ -350,6 +393,7 @@ class UseTrailblazePower(SrOperation):
             self.ctx, self.mission,
             max_power=self.max_power,
             ornament_qty=self.ornament.qty if self.ornament else 0,
+            deep_qty=self.ornament.deep_qty if self.ornament else 0,
             after_y=self._after_y, band_above=self._band_above)
         op_result = op.execute()
         if not op_result.success:
@@ -366,6 +410,7 @@ class UseTrailblazePower(SrOperation):
     @node_from(from_name='认出位面饰品面板', status=STATUS_TARGET_SKIPPED)
     @node_from(from_name='位面饰品推荐行刷本', status=STATUS_TARGET_SKIPPED)
     @node_from(from_name='换行再进', status=STATUS_TARGET_SKIPPED)
+    @node_from(from_name='快速提取', status=STATUS_TARGET_SKIPPED)
     @operation_node(name='目标未刷成收尾')
     def _finish_target_skipped(self) -> OperationRoundResult:
         """入口型条目本次不刷的收尾:回大世界,按挂起的状态和原因成功结束"""
