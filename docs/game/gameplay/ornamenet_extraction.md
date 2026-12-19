@@ -1,29 +1,35 @@
 ---
 gameplay_name: 饰品提取
 app_id: ornamenet_extraction
-last_updated: 2026-09-02
-source: WebSearch 攻略 + screen_info `ornamenet_extraction`(16 area)+ `application/div_uni/operations/ornamenet_extraction` 代码
-involves_screens: [饰品提取, 队伍, 战斗画面]
+last_updated: 2026-12-19
+source: WebSearch 攻略 + screen_info `ornamenet_extraction`(16 area)+ `application/div_uni/operations/ornamenet_extraction` 代码 + 实机(快速提取全程,2026-12) + screen_info 指南-生存索引-快速提取弹窗等四画面 + `application/trailblaze_power/quick_extract_ornament` 代码
+involves_screens: [饰品提取, 队伍, 战斗画面, 指南-生存索引, 指南-生存索引-快速提取弹窗, 指南-生存索引-快速提取确认弹窗, 指南-生存索引-快速提取结果, 指南-生存索引-结算遗器设置弹窗]
 ---
 
 # 饰品提取(ornamenet_extraction)
 
-获取**位面饰品**(内圈遗器:位面球 + 连结绳)的核心玩法。选套装存档 + 编队 + 挑战,消耗 40 开拓力 / 1 沉浸器。是 [开拓力玩法](trailblaze_power.md) 的子玩法。`pc_alt=false`。
+获取**位面饰品**(内圈遗器:位面球 + 连结绳)的核心玩法。选套装存档 + 编队 + 挑战,消耗 40 开拓力 / 次(有沉浸器时游戏自动先用 1 个);另有不进副本的「位面饰品快速提取」,一次花 1 个深度沉浸器。是 [开拓力玩法](trailblaze_power.md) 的子玩法。`pc_alt=false`。
 
 ## 玩法机制(攻略)
 
 - **位面饰品**:遗器内圈两件套(位面球 + 连结绳),与外圈四件套(隧洞遗器)组合。
-- **消耗**:40 开拓力 / 次,或 1 沉浸器 / 深度沉浸器(免战斗提取)。
+- **消耗**:挑战面板 40 开拓力 / 次,有沉浸器时游戏自动先用 1 个沉浸器——面板上没有选消耗方式的开关,「快捷补充开拓力」开关管不到沉浸器;**深度沉浸器不在这里花**,它只在「位面饰品快速提取」窗口里用。
+- **位面饰品快速提取**:指南「生存索引 → 饰品提取」页右上「前往提取」打开的窗口,列表里是本分类的全部世界,每行一个「提取」。点「提取」→ 确认弹窗(次数默认 1)→「确认」→「获得物品」结果画面 →「关闭」回窗口(窗口还开着,可以直接再提)。一次提取拿一次挑战的量(位面饰品 + 信用点),**不需要存档**。
 - **奖励**:65 级(均衡 6)最大,单次最多 3 个五星位面饰品。
 - **入口**:星际和平指南 → 生存索引 → 饰品提取。
 - **套装存档**:可选套装(存档预设,4 个存档槽)—— 按需刷指定套装。
 - **位面分裂活动**:双倍奖励。
 
-## bot 流程(`application/div_uni/operations/ornamenet_extraction`)
+## bot 流程(`application/div_uni/operations/ornamenet_extraction` + `application/trailblaze_power/quick_extract_ornament`)
 
 `ChallengeOrnamentExtraction`:
 - `choose_oe_file`(选套装存档 / 档案 1-4)→ `choose_oe_support`(选支援角色)→ 挑战(战斗)。
 - 由 `trailblaze_power` app 按计划调度(execute_plan)。
+
+快速提取(体力计划「位面饰品沉浸器」开关开着、有深度沉浸器时先走):
+- `OpenOrnamentQuickExtract`(开窗、读窗口右上深度沉浸器数,零消耗)→ `QuickExtractOrnament`(一轮提一次:拖回列表顶部、找世界那一行、点提取、核对弹窗、确认、关结果、核对数量),一次派发只走这一段,提完回指南重读。
+- 窗口里世界的顺序:没设培养目标时和指南数据「饰品提取」分类的名单一样,设了培养目标以后会变——找世界行靠拖动列表加识别,不靠顺序。
+- 指南数据没跟上游戏版本、窗口里没有这个世界时,单元报「指南数据过期」,这一次运行里这个世界不再快速提取,落到挑战面板那段。
 
 ## 画面(`ornamenet_extraction` screen_info,16 area,pc_alt=false)
 
@@ -41,7 +47,7 @@ involves_screens: [饰品提取, 队伍, 战斗画面]
 - **待实拍画面 + 视觉大模型**:饰品提取各态(存档选择 / 编队 / 支援 / 挑战)实拍归档 + 视觉大模型(套装图标 / 存档槽 / 编队位)—— 消耗体力,待用户配合。
 - **4 存档 = 套装预设**:档案 1-4 是 4 个套装预设(玩家预先配,bot 选存档刷指定套装)。
 - **预言套装**:攻略未明确「预言」(可能记忆偏差);饰品提取可选套装存档,具体套装名待实拍存档确认。
-- **沉浸器 / 深度沉浸器**:免战斗提取,bot 是否覆盖(优先用沉浸器)待确认。
+- **「结算遗器设置」**:快速提取窗口标题右边的圆圈点开的设置弹窗。它选「4星及以下」时,快速提取的结果里仍留着 4 星位面饰品、另有「低星遗器自动转化为遗失碎金」提示——这项设置和快速提取结果的关系没核实;程序不读、不改它。
 
 ## 参考来源
 
