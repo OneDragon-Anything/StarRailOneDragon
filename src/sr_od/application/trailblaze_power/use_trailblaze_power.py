@@ -278,7 +278,8 @@ class UseTrailblazePower(SrOperation):
     @node_from(from_name='认出真实副本', status=_STATUS_ORNAMENT_PANEL)
     @operation_node(name='认出位面饰品面板', node_max_retry_times=5)
     def _identify_ornament_panel(self) -> OperationRoundResult:
-        """读世界和难度认出关卡,再看有没有存档;认不出、没存档都退出面板换下一行"""
+        """读世界和难度认出关卡;能走快速提取就转快速提取(不查存档),
+        否则再看有没有存档;认不出、没存档都退出面板换下一行"""
         screen = self.last_screenshot
 
         world_text = self._read_ornament_world_line()
