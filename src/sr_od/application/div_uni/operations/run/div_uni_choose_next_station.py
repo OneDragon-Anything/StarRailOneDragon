@@ -17,9 +17,9 @@ from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     CARD_SCREEN,
-    EXPLORE_SCREEN,
     StationCard,
     find_station_cards,
+    is_in_explore,
 )
 from sr_od.application.div_uni.operations.run.div_uni_strategy import (
     pick_station_slot,
@@ -50,6 +50,12 @@ class DivUniChooseNextStation(SrOperation):
     抽到的卡类型都不在名单里(类型读不出的卡当不在名单里),按参数 slot
     选。张数够不够按实际要点的序号查,抽到的张数比它少才失败「只抽到 M 张」
     (开着时抽到的卡比参数 slot 少不算失败,名单里挑得出就点)。
+    开着时还传了 runnable_types(能走的类型名单,如一局传有层操作单元的那
+    几种)时,先筛「能走的卡」:类型读得出、且类型在名单里的卡(类型读不出
+    的卡不算能走的)。有能走的卡就只在能走的卡里按优先级挑,挑不出(能走的
+    卡都不在「楼层类型优先级」名单里,或优先级名单是空的)取能走的卡里左起
+    第一张,不回参数 slot——序号按全部卡数,回过去会点到走不了的层;能走的
+    卡一张都没有、或名单是空的,照原办法挑。
     挑卡只做一次,已选过卡(「按钮-确定-可点」命中)不再挑。
     耗时约 15~30 秒(加载约 6 秒,遇中间页再加一次弹窗与加载);开着
     follow_priority 另加读卡面实测约 0.3~0.6 秒。
@@ -61,6 +67,8 @@ class DivUniChooseNextStation(SrOperation):
         1~3(实机固定三张);其它值构造时抛 ValueError。没弹这页时用不到。
     :param follow_priority: 按策略配置的「楼层类型优先级」挑卡。
         默认 False,固定选参数 slot 那张。
+    :param runnable_types: 能走的层类型名单(层类型中文名,如「战斗」)。
+        默认 None 等于不筛,行为和以前一样;只在 follow_priority 开着时起作用。
     """
 
     STATUS_ALREADY_SELECTED: ClassVar[str] = '这页已选过卡'
@@ -95,12 +103,14 @@ class DivUniChooseNextStation(SrOperation):
     TALENT_SCREEN: ClassVar[str] = '差分宇宙-人才管理阶段'
 
     def __init__(self, ctx: SrContext, slot: int = 1, recruit_slot: int = 1,
-                 follow_priority: bool = False):
+                 follow_priority: bool = False,
+                 runnable_types: list[str] | None = None):
         """
         :param ctx: 上下文
         :param slot: 选从左往右第几张站点卡,1~5
         :param recruit_slot: 「人才管理阶段」页选左起第几张区域卡,1~3
         :param follow_priority: 按策略配置的「楼层类型优先级」挑卡
+        :param runnable_types: 能走的层类型名单;None 或空等于不筛
         """
         if slot not in (1, 2, 3, 4, 5):
             raise ValueError(f'slot 只支持 1~5,收到 {slot}')
@@ -113,6 +123,9 @@ class DivUniChooseNextStation(SrOperation):
         self.slot: int = slot  # 选从左往右第几张站点卡(1 起)
         self.recruit_slot: int = recruit_slot  # 人才管理阶段页选第几张区域卡(1 起)
         self.follow_priority: bool = follow_priority  # 按楼层类型优先级挑卡
+        # 浅拷贝:防调用方事后改名单影响挑卡
+        self.runnable_types: list[str] | None = (
+            None if runnable_types is None else list(runnable_types))
         # follow_priority 挑中的卡(1 起);None = 还没挑(点卡前挑一次,
         # 挑不出用 slot 的值,挑完恒有值)
         self._chosen_slot: int | None = None
@@ -180,20 +193,43 @@ class DivUniChooseNextStation(SrOperation):
             status=f'已点第 {slot} 张站点卡({card})', wait=0.5)
 
     def _pick_by_priority(self, screen: MatLike, cards: list[StationCard]) -> int:
-        """按楼层类型优先级挑一张卡,返回左起第几张(1 起);当前策略配置是
-        None、名单是空的、抽到的卡类型都不在名单里(类型读不出的卡当不在
-        名单里),回参数 slot。"""
+        """按楼层类型优先级挑一张卡,返回左起第几张(1 起)。传了能走的类型
+        名单(runnable_types 非空)时先筛「能走的卡」:类型读得出、且类型在
+        名单里的卡;有能走的卡就只在能走的卡里按优先级挑,挑不出取能走的卡里
+        左起第一张(不回参数 slot)。能走的卡一张都没有、或名单是空的,照
+        原办法:全部卡按优先级挑,当前策略配置是 None、名单是空的、抽到的卡
+        类型都不在名单里(类型读不出的卡当不在名单里),回参数 slot。"""
         strategy_config = self.ctx.div_uni_strategy_config
         priority = ([] if strategy_config is None
                     else list(strategy_config.level_type_priority))
         areas = load_station_card_areas(self.ctx)
         reads = [read_station_card(self.ctx, screen, idx, card, areas)
                  for idx, card in enumerate(cards, start=1)]
-        picked = pick_station_slot(reads, priority)
         brief = '、'.join(
             f"第{read['slot']}张{read['type'] or '类型读不出'}"
             f"(等级{read['level'] if read['level'] is not None else '读不出'})"
             for read in reads)
+        runnable_types = self.runnable_types or []
+        runnable_reads = ([read for read in reads
+                           if read['type'] is not None
+                           and read['type'] in runnable_types]
+                          if runnable_types else [])
+        if runnable_reads:
+            picked = pick_station_slot(runnable_reads, priority)
+            if picked is not None:
+                picked_type = next(read['type'] for read in runnable_reads
+                                   if read['slot'] == picked)
+                log.info('差分宇宙楼层类型选卡: 能走[%s] 名单[%s] %s → '
+                         '类型「%s」在名单里排第 %d,选第 %d 张',
+                         '、'.join(runnable_types), '、'.join(priority), brief,
+                         picked_type, priority.index(picked_type) + 1, picked)
+                return picked
+            first_slot = runnable_reads[0]['slot']
+            log.info('差分宇宙楼层类型选卡: 能走[%s] 名单[%s] %s → '
+                     '能走的卡都不在名单里,取能走的卡里左起第一张,选第 %d 张',
+                     '、'.join(runnable_types), '、'.join(priority), brief, first_slot)
+            return first_slot
+        picked = pick_station_slot(reads, priority)
         if picked is None:
             if not priority:
                 log.info('差分宇宙楼层类型选卡: 名单[%s] %s → '
@@ -231,9 +267,10 @@ class DivUniChooseNextStation(SrOperation):
         popup_result = close_notice_popup(self, screen, self._popup_state)
         if not popup_result.is_success:
             return popup_result
-        # 终点验证只用对局探索的「楼层类型」,不拿「大世界-普通」当证据
-        # (对局探索画面上大世界的标志也在)
-        if self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
+        # 终点验证用 is_in_explore:只认「楼层类型」一处,场景的立体地名牌压住
+        # 这一行时会误判成没进下一站,它兜底认左面板面具等级、方程名两行;
+        # 仍不拿「大世界-普通」当证据(对局探索画面上大世界的标志也在)
+        if is_in_explore(self.ctx, screen):
             return self.round_success(status=DivUniChooseNextStation.STATUS_ENTERED)
         # 确定后可能先弹两种中间页,处理完才进下一站;认出中间页算有进展,
         # 加载连等计数清零
