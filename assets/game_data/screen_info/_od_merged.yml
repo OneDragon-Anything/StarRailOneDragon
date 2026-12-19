@@ -9417,6 +9417,8 @@
     - 315
     - 1640
     - 390
+    goto_list:
+    - 指南-生存索引-快速提取弹窗
   - area_name: 标签-指南TAB
     area_type: none
     pc_rect:
@@ -9554,6 +9556,22 @@
     - 612
     text: 进入
     lcs_percent: 0.5
+  - area_name: 文本-持有深度沉浸器
+    area_type: text
+    pc_rect:
+    - 884
+    - 354
+    - 1062
+    - 397
+    text: 持有深度沉浸器
+    lcs_percent: 0.5
+  - area_name: 横幅-深度沉浸器数量
+    area_type: none
+    pc_rect:
+    - 880
+    - 354
+    - 1200
+    - 398
 - screen_id: guide_treasures
   screen_name: 指南-逐光捡金
   pc_alt: false
@@ -23401,3 +23419,133 @@
     - 580
     - 1165
     - 625
+- screen_id: guide_ornament_quick_extract
+  screen_name: 指南-生存索引-快速提取弹窗
+  pc_alt: false
+  area_list:
+  - area_name: 标题-位面饰品快速提取
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 388
+    - 258
+    - 668
+    - 312
+    text: 位面饰品快速提取
+    lcs_percent: 0.5
+  - area_name: 右上-深度沉浸器数量
+    area_type: none
+    pc_rect:
+    - 1640
+    - 42
+    - 1790
+    - 90
+  - area_name: 世界列表
+    area_type: none
+    pc_rect:
+    - 407
+    - 412
+    - 1500
+    - 808
+  - area_name: 按钮-关闭快速提取弹窗
+    area_type: none
+    pc_rect:
+    - 1482
+    - 270
+    - 1518
+    - 306
+    goto_list:
+    - 指南-生存索引
+- screen_id: guide_ornament_quick_extract_confirm
+  screen_name: 指南-生存索引-快速提取确认弹窗
+  pc_alt: false
+  area_list:
+  - area_name: 标题-位面饰品快速提取
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 820
+    - 310
+    - 1100
+    - 360
+    text: 位面饰品快速提取
+    lcs_percent: 0.5
+  - area_name: 文本-提取次数
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 895
+    - 582
+    - 1023
+    - 618
+    text: 提取次数
+    lcs_percent: 0.5
+  - area_name: 文本-是否快速提取
+    area_type: text
+    pc_rect:
+    - 680
+    - 396
+    - 1225
+    - 438
+    text: 是否快速提取
+    lcs_percent: 0.5
+  - area_name: 按钮-取消
+    area_type: text
+    pc_rect:
+    - 730
+    - 726
+    - 808
+    - 771
+    text: 取消
+    lcs_percent: 0.6
+  - area_name: 按钮-确认
+    area_type: text
+    pc_rect:
+    - 1145
+    - 727
+    - 1228
+    - 769
+    text: 确认
+    lcs_percent: 0.6
+    goto_list:
+    - 指南-生存索引-快速提取结果
+- screen_id: guide_ornament_quick_extract_result
+  screen_name: 指南-生存索引-快速提取结果
+  pc_alt: false
+  area_list:
+  - area_name: 标题-获得物品
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 899
+    - 150
+    - 1019
+    - 196
+    text: 获得物品
+    lcs_percent: 0.8
+  - area_name: 按钮-关闭结果
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 771
+    - 833
+    - 1148
+    - 893
+    text: 关闭
+    lcs_percent: 0.5
+    goto_list:
+    - 指南-生存索引-快速提取弹窗
+- screen_id: guide_relic_settlement_settings
+  screen_name: 指南-生存索引-结算遗器设置弹窗
+  pc_alt: false
+  area_list:
+  - area_name: 标题-结算遗器设置
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 427
+    - 282
+    - 641
+    - 330
+    text: 结算遗器设置
+    lcs_percent: 0.5
