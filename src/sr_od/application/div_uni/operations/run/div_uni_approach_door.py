@@ -11,7 +11,6 @@ from one_dragon.utils import str_utils
 from one_dragon.utils.log_utils import log
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     ANGLE_DEPTH,
-    AREA_SEARCH_REGION,
     EXPLORE_SCREEN,
     NEAR_DOOR_HALF_WIDTH_PX,
     SCAN_STEP_ANGLE,
@@ -19,10 +18,10 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     DoorTarget,
     door_lateral_deviation,
     find_pink_door,
+    is_against_door,
     is_door_bottom_shrinking,
     is_in_explore,
     read_area_text,
-    require_area_rect,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -123,9 +122,6 @@ class DivUniApproachDoor(SrOperation):
     #: 防镜头摆动:连续这么多次修正转向与上次方向相反,就不再转、直接往前走
     #: 一步(离门近时门板被窗框竖切两半,取最大块会在两半间来回摆)
     OPPOSITE_TURN_LIMIT: ClassVar[int] = 3
-    #: 门板框高占搜索区高度的比例到它算贴到门板上(框被上下边界截断,中心
-    #: 不能信;搜索区高 675 × 0.85 ≈ 574 像素,按实机占满高度的框定)
-    AGAINST_DOOR_HEIGHT_RATIO: ClassVar[float] = 0.85
     #: 贴到门板上以后往前走的步数封顶:门板框刚占满高度时人离门还有 2 步多
     #: (门醒着时走到这一步再走 1 步提示就出),门挡人,贴到门板上再往前走
     #: 人不动,走满就报门睡着或站在门的背面
@@ -276,7 +272,7 @@ class DivUniApproachDoor(SrOperation):
         # 门板框高到占满搜索区(上下被边界截断)是贴到门板上了,进贴门
         # 走法:门醒着,往前一两步提示就出;门睡着或站在门的背面,走满
         # 步数报清楚原因
-        if self._is_door_full_height(door):
+        if is_against_door(self.ctx, door):
             self._near_door = True
             return self._walk_against_door(door)
         if self._is_facings_abandoned(self._facing):
@@ -303,11 +299,6 @@ class DivUniApproachDoor(SrOperation):
                 wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
         return self._step_forward(door)
 
-    def _is_door_full_height(self, door: DoorTarget) -> bool:
-        """门板框高度是否占到搜索区高度的比例门槛(贴到门板上的判据)。"""
-        _, sy1, _, sy2 = require_area_rect(self.ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
-        return door.y2 - door.y1 >= int((sy2 - sy1) * DivUniApproachDoor.AGAINST_DOOR_HEIGHT_RATIO)
-
     def _walk_against_door(self, door: DoorTarget | None) -> OperationRoundResult:
         """贴到门板上(本轮或之前某轮门板框占满搜索区高度)的走法:框不占满
         或看不到门板按上一轮动作报「走过了门」/「人偏在门板侧面」(连续
@@ -315,7 +306,7 @@ class DivUniApproachDoor(SrOperation):
         门板转镜头转不动门板),离框远是人偏在门板侧面,纠偏转向转不近就
         停手报失败;贴门往前走满 2 步无提示报门睡着或站在门的背面;转向与
         往前走合计不超总轮数。"""
-        if door is None or not self._is_door_full_height(door):
+        if door is None or not is_against_door(self.ctx, door):
             self._past_door_rounds += 1
             if self._past_door_rounds >= DivUniApproachDoor.PAST_DOOR_ROUNDS:
                 if self._last_near_action == 'turn':

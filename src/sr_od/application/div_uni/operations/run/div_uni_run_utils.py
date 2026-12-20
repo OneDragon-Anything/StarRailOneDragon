@@ -254,6 +254,23 @@ class DoorTarget:
         return f'DoorTarget[{self.x1},{self.y1},{self.x2},{self.y2}] 偏差{self.deviation_x:+d}'
 
 
+@dataclass
+class EventFrame:
+    """画面里认出的一个没做完的事件画框,坐标为 1920×1080 画面坐标系。"""
+    x1: int  # 位置框左上角横坐标(执行期现读,识别模型给的框)
+    y1: int  # 位置框左上角纵坐标(同上)
+    x2: int  # 位置框右下角横坐标(同上)
+    y2: int  # 位置框右下角纵坐标(同上)
+
+    @property
+    def center_x(self) -> int:
+        return (self.x1 + self.x2) // 2
+
+    @property
+    def width(self) -> int:
+        return self.x2 - self.x1
+
+
 class StationCard:
     """现找出的一张卡片(站点卡带 / 祝福卡带 / 卡片网格共用),坐标为 1920×1080 画面坐标系。"""
 
@@ -335,6 +352,46 @@ def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
             if best is None or door.area > best.area:
                 best = door
     return best
+
+
+#: 门板框高度占搜索区高度到这个比例算贴到门板上了(人贴门判据,见
+#: is_against_door;搜索区高 675 × 0.85 ≈ 574 像素,按实机占满高度的框定)
+AGAINST_DOOR_HEIGHT_RATIO: float = 0.85
+
+
+def is_against_door(ctx: SrContext, door: DoorTarget) -> bool:
+    """门板框高度是否占到搜索区高度的比例门槛(人贴到门板上的判据):
+    框被上下边界截断、占满高度,说明门板太近。走到随意门前与找事件
+    画框的操作单元共用这条判据。
+
+    :param ctx: 上下文(读画面档「区域-场景可寻」的位置框)
+    :param door: 找到的门板框,来自 find_pink_door(1920×1080 画面坐标)
+    :return: 占满高度(贴到门板上)返回 True
+    """
+    _, sy1, _, sy2 = require_area_rect(ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
+    return door.y2 - door.y1 >= int((sy2 - sy1) * AGAINST_DOOR_HEIGHT_RATIO)
+
+
+def find_event_frames(ctx: SrContext, screen: MatLike) -> list[EventFrame]:
+    """在对局探索的一张截图里找没做完的事件画框,交出各画框的位置框,按
+    从左往右排(按排做时从左开始,取第一个就是最左的);一张都认不出交
+    空列表,不交空值——空列表就是「这张图上没有」,没有「没读到」。做完
+    的画框会消失,列表里的都是没做完的,不另判做没做过。输入截图为 RGB
+    口径;只吃传入的截图,不改状态、不缓存。
+
+    识别模型的「事件画框」类还没登记、没训,现在恒交空列表,调用方走
+    只靠右下角提示的退化走法。模型来以后的接法:函数体改成调识别模型
+    的现成方法 sim_uni_detect 做全类检测,按「事件画框」类过滤、只留
+    中心落在画框搜索区里的(搜索区届时在画面档「差分宇宙-探索」加一个
+    纯定位区,范围按模型实际认出的位置定,不能照搬门的两片搜索区:
+    横移到画面左侧的画框上沿比门搜索区的上沿高,会被截掉上半),按
+    center_x 排序交出;签名与「认不出交空列表」的约定不变。
+
+    :param ctx: 上下文(模型实现里读画框搜索区的位置框)
+    :param screen: 当前截图,RGB 口径
+    :return: 各画框,从左往右排;现在恒为空列表
+    """
+    return []
 
 
 def door_lateral_deviation(door: DoorTarget, half_width: int) -> int:
