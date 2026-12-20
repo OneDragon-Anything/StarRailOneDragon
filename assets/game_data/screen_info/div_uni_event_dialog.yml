@@ -51,3 +51,13 @@ area_list:
   template_sub_dir: div_uni
   template_id: event_dialog_continue_arrow
   template_match_threshold: 0.8
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 25
+  - 215
+  - 68
+  text: 差分宇宙
+  lcs_percent: 0.6

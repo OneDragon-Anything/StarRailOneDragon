@@ -27,6 +27,9 @@ if TYPE_CHECKING:
     from cv2.typing import MatLike
 
     from one_dragon.base.screen.screen_info import ScreenInfo
+    from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+        EventPageRead,
+    )
     from sr_od.context.sr_context import SrContext
 
 SCREEN_NAME: str = OPTIONS_SCREEN
@@ -61,6 +64,34 @@ def _match_option_entry(ctx: SrContext, event_name: str | None,
     return None
 
 
+def build_options_extras(ctx: SrContext, page: EventPageRead,
+                         click_offset_x: int = EVENT_OPTION_CLICK_OFFSET_X) -> dict:
+    """把一页事件读数拼成 ``extras`` 字典(事件选项页、事件对话选项页两个
+    识别器共用):事件名加各选项的序号、标题行、能不能选、点击点、事件表
+    对上的条目;字段含义见各识别器的 ``extras_doc``。
+
+    :param ctx: 上下文(查事件表)
+    :param page: 一页读数(选项页/对话选项页的读页函数交出的同一数据类)
+    :param click_offset_x: 点击横坐标 = 定位点横坐标加它;选项页的定位点是
+        星标中心(默认),对话选项页传行前箭头图标的中心偏移
+    :return: extras 字典
+    """
+    options: list[dict] = []
+    for option in page.options:
+        entry = (_match_option_entry(ctx, page.event_name, option.title)
+                 if option.title is not None else None)
+        options.append({
+            'slot': option.slot,
+            'title': option.title,
+            'selectable': option.selectable,
+            'click': ({'x': option.star.x + click_offset_x,
+                       'y': option.star.y}
+                      if option.star is not None else None),
+            'entry': entry,
+        })
+    return {'event_name': page.event_name, 'options': options}
+
+
 class DivUniEventOptionsRecognizer(ScreenRecognizer):
     """差分宇宙-事件选项画面额外识别器。"""
 
@@ -89,17 +120,4 @@ class DivUniEventOptionsRecognizer(ScreenRecognizer):
         page = read_event_page(ctx, image)
         if page is None:
             return {'event_name': None, 'options': None}
-        options: list[dict] = []
-        for option in page.options:
-            entry = (_match_option_entry(ctx, page.event_name, option.title)
-                     if option.title is not None else None)
-            options.append({
-                'slot': option.slot,
-                'title': option.title,
-                'selectable': option.selectable,
-                'click': ({'x': option.star.x + EVENT_OPTION_CLICK_OFFSET_X,
-                           'y': option.star.y}
-                          if option.star is not None else None),
-                'entry': entry,
-            })
-        return {'event_name': page.event_name, 'options': options}
+        return build_options_extras(ctx, page)

@@ -22276,6 +22276,16 @@
     template_sub_dir: div_uni
     template_id: event_dialog_continue_arrow
     template_match_threshold: 0.8
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 25
+    - 215
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
 - screen_id: div_uni_event_options
   screen_name: 差分宇宙-事件选项
   pc_alt: false
@@ -23665,3 +23675,60 @@
     - 35
     - 1892
     - 95
+- screen_id: div_uni_event_dialog_options
+  screen_name: 差分宇宙-事件对话选项
+  pc_alt: false
+  area_list:
+  - area_name: 标志-选项行箭头
+    area_type: template
+    id_mark: true
+    pc_rect:
+    - 1346
+    - 700
+    - 1400
+    - 1010
+    template_sub_dir: div_uni
+    template_id: event_dialog_option_arrow
+    template_match_threshold: 0.8
+  - area_name: 标题-差分宇宙
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 75
+    - 25
+    - 215
+    - 68
+    text: 差分宇宙
+    lcs_percent: 0.6
+  - area_name: 区域-对话选项列
+    area_type: none
+    pc_rect:
+    - 1330
+    - 700
+    - 1830
+    - 1010
+  - area_name: 读数-事件名
+    area_type: none
+    pc_rect:
+    - 188
+    - 955
+    - 760
+    - 1004
+  - area_name: 标题-事件
+    area_type: text
+    pc_rect:
+    - 95
+    - 58
+    - 165
+    - 100
+    text: 事件
+    lcs_percent: 0.5
+  - area_name: 文本-左下事件
+    area_type: text
+    pc_rect:
+    - 185
+    - 928
+    - 240
+    - 968
+    text: 事件
+    lcs_percent: 0.5

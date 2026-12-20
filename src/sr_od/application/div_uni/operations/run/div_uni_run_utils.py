@@ -188,6 +188,30 @@ AREA_DIALOG_ARROW_MARK: str = '标志-继续箭头'
 #: 星的滑动命中纵向散布 ≤30 像素,离线 14 张实机截图核对口径)
 STAR_CLUSTER_GAP: int = 40
 
+#: 事件对话选项页(对话翻到底不出「选择」按钮、选项直接列在对话框下方的版式)
+EMBED_OPTIONS_SCREEN: str = '差分宇宙-事件对话选项'
+#: 选项行前箭头图标所在的竖条(画面档模板区),多处匹配现找各选项行
+AREA_EMBED_ROW_ARROW: str = '标志-选项行箭头'
+#: 对话选项列整体范围(画面档纯定位区),取右沿里侧裁标题行
+AREA_EMBED_OPTION_COLUMN: str = '区域-对话选项列'
+#: 标题行裁片横向从箭头图标中心往右多少像素起:标题首字在图标中心右边
+#: 32~38 像素,30 起就读对,留 2~8 像素余量(离线核对口径)
+EMBED_TITLE_LEFT_OFFSET: int = 30
+#: 标题行裁片右沿离「区域-对话选项列」右沿里侧多少像素:列右沿 1830 里侧
+#: 30 像素 = 1800,行右沿在 1820,样本最长标题到 1680(离线核对口径)
+EMBED_TITLE_RIGHT_INSET: int = 30
+#: 标题行裁片纵向从箭头图标中心往上、往下各取多少像素(同选项页的
+#: EVENT_TITLE_HALF_HEIGHT,离线扫描 20~28 都读对)
+EMBED_TITLE_HALF_HEIGHT: int = 24
+#: 点一行内嵌选项时,点箭头图标中心往右多少像素(落在标题文字上,最短的
+#: 「选择」占横坐标 1405~1462;同选项页的 EVENT_OPTION_CLICK_OFFSET_X)
+EMBED_ROW_CLICK_OFFSET_X: int = 60
+#: 进选项页的那一行的标题:只有一行且标题是它时点它进选项页,其余行点了直接生效
+EMBED_CHOICE_TITLE: str = '选择'
+#: 箭头聚簇门槛:相邻命中中心 y 差超过它开新簇(行距约 80 像素;同选项页的
+#: STAR_CLUSTER_GAP)
+EMBED_ROW_CLUSTER_GAP: int = 40
+
 #: 扫描转镜序列:一步 30 度、左右交替、由近及远(水平视场约 88 度,相邻两步
 #: 画面重叠足够);第 n 步转的角度 = scan_turn_angle(n)
 SCAN_STEP_ANGLE: float = 30.0
@@ -268,7 +292,9 @@ class EventOptionRead:
     slot: int  # 从上往下第几个,从 1 起(本页 options 的序号,读页时现定)
     title: str | None  # 标题行读数;没读到是 None
     selectable: bool | None  # True 能选 / False 灰色不可选 / None 判不出
-    star: Point | None = None  # 这颗星标的中心(1920×1080 画面坐标,读页时现定);纯函数和测试手搓的读数不给
+    # 定位点(1920×1080 画面坐标,读页时现定);纯函数和测试手搓的读数不给。
+    # 事件选项页放星标中心;对话选项页放行前箭头图标的中心(点击点都按它往右偏移算)
+    star: Point | None = None
 
 
 @dataclass
@@ -846,18 +872,21 @@ def read_event_option_title(ctx: SrContext, screen: MatLike, star: Point) -> tup
     return (title if title else None), warm >= EVENT_TITLE_WARM_MIN_PIXELS
 
 
-def read_event_name(ctx: SrContext, screen: MatLike) -> str | None:
+def read_event_name(ctx: SrContext, screen: MatLike,
+                    screen_name: str = OPTIONS_SCREEN) -> str | None:
     """读左下角的事件名(画面档纯定位区「读数-事件名」的框里整行读)。
 
     用整行读不用带检测的文字识别:带检测会把「特别优惠」的「别」读成繁体
     「別」,整行读在样本上没有一帧读错字;整行读在没字的图上会瞎读出字,
-    但调本函数的前提是本页找到了星标,选项页上事件名恒在。
+    但调本函数的前提是本页找到了星标/选项行,事件页上事件名恒在。
 
     :param ctx: 上下文(读画面档的区域位置框)
     :param screen: 当前截图,RGB 口径
+    :param screen_name: 从哪张画面档取「读数-事件名」,默认事件选项页;
+        对话选项页传 EMBED_OPTIONS_SCREEN(两页的框一样,画面档各自登记)
     :return: 事件名;没读出返回 None
     """
-    rect = require_area_rect(ctx, OPTIONS_SCREEN, AREA_EVENT_NAME)
+    rect = require_area_rect(ctx, screen_name, AREA_EVENT_NAME)
     crop = cv2_utils.crop_image_only(screen, Rect(*rect))
     text = ctx.ocr.run_ocr_single_line(crop).strip()
     return text if text else None
@@ -884,6 +913,90 @@ def read_event_page(ctx: SrContext, screen: MatLike) -> EventPageRead | None:
         options.append(EventOptionRead(slot=idx, title=title,
                                        selectable=selectable, star=star))
     return EventPageRead(event_name=read_event_name(ctx, screen), options=options)
+
+
+def find_embed_option_rows(ctx: SrContext, screen: MatLike) -> list[Point]:
+    """在「差分宇宙-事件对话选项」的「标志-选项行箭头」竖条里多处匹配行前
+    箭头图标,现找当前页的各内嵌选项行。
+
+    每行前面一个白色右箭头图标,横坐标固定;第一行的位置固定,多出来的行
+    往下加(行距约 80 像素),行数随事件变,不按固定行位建档。同一处命中
+    的滑动窗口先按命中中心 y 聚类收拢,取各簇的平均中心;点击时点图标中
+    心往右约 60 像素的标题文字上。
+
+    :param ctx: 上下文(读画面档的模板区定义)
+    :param screen: 当前截图,RGB 口径
+    :return: 各行箭头图标的中心点,从上往下排;一个都没命中返回空列表
+    """
+    area = ctx.screen_loader.get_area(EMBED_OPTIONS_SCREEN, AREA_EMBED_ROW_ARROW)
+    if area is None:
+        raise ValueError(
+            f'画面档缺少区域 ({EMBED_OPTIONS_SCREEN}, {AREA_EMBED_ROW_ARROW}),无法现找选项行')
+    mrl = ctx.tm.crop_and_match_template(
+        screen, area.rect, area.template_sub_dir, area.template_id,
+        threshold=area.template_match_threshold, only_best=False)
+    # 匹配坐标是竖条裁片内的相对坐标,加回区域原点换算画面坐标
+    centers: list[tuple[float, float]] = sorted(
+        (m.x + area.rect.x1 + m.w / 2, m.y + area.rect.y1 + m.h / 2)
+        for m in mrl.arr)
+    clusters: list[list[tuple[float, float]]] = []
+    for center in centers:
+        if not clusters or center[1] - clusters[-1][-1][1] > EMBED_ROW_CLUSTER_GAP:
+            clusters.append([center])
+        else:
+            clusters[-1].append(center)
+    return [Point(int(round(sum(cx for cx, _ in cluster) / len(cluster))),
+                  int(round(sum(cy for _, cy in cluster) / len(cluster))))
+            for cluster in clusters]
+
+
+def read_embed_option_title(ctx: SrContext, screen: MatLike, row: Point) -> str | None:
+    """读一行内嵌选项的标题行。
+
+    裁片横向从箭头图标中心往右 EMBED_TITLE_LEFT_OFFSET 起、到「区域-对话
+    选项列」右沿里侧 EMBED_TITLE_RIGHT_INSET,纵向上下各
+    EMBED_TITLE_HALF_HEIGHT。标题行走带检测的文字识别(默认先裁剪再识别):
+    整行读会丢字、多标点(离线核对口径)。不判能不能选:内嵌行没有「能选」
+    的标记可依(行框亮白推断是鼠标悬停高亮,不是可选标记),每一行都当
+    能选的试。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径
+    :param row: 这一行箭头图标的中心(1920×1080 画面坐标)
+    :return: 标题行;没读出是 None
+    """
+    _, _, column_x2, _ = require_area_rect(ctx, EMBED_OPTIONS_SCREEN, AREA_EMBED_OPTION_COLUMN)
+    rect = Rect(row.x + EMBED_TITLE_LEFT_OFFSET,
+                row.y - EMBED_TITLE_HALF_HEIGHT,
+                column_x2 - EMBED_TITLE_RIGHT_INSET,
+                row.y + EMBED_TITLE_HALF_HEIGHT)
+    ocr_result_list = ctx.ocr_service.get_ocr_result_list(screen, rect=rect)
+    title = ''.join(result.data for result in ocr_result_list).strip()
+    return title if title else None
+
+
+def read_embed_options(ctx: SrContext, screen: MatLike) -> EventPageRead | None:
+    """读一页对话选项:事件名加各选项行的序号、标题行、箭头图标中心。
+
+    行由 find_embed_option_rows 现找,一行都没有交回 None(不交回空列表:
+    空列表和「没读到」分不开);各行从上往下逐个读标题,事件名单独读,
+    读不到的各项各自是 None,不补默认值。selectable 恒 None:内嵌行判不出
+    能不能选。只吃传入的截图,不改状态、不缓存。
+
+    :param ctx: 上下文
+    :param screen: 当前截图,RGB 口径
+    :return: 一页读数;一处箭头都没找到返回 None
+    """
+    rows = find_embed_option_rows(ctx, screen)
+    if not rows:
+        return None
+    options: list[EventOptionRead] = []
+    for idx, row in enumerate(rows, start=1):
+        title = read_embed_option_title(ctx, screen, row)
+        options.append(EventOptionRead(slot=idx, title=title,
+                                       selectable=None, star=row))
+    return EventPageRead(event_name=read_event_name(ctx, screen, EMBED_OPTIONS_SCREEN),
+                         options=options)
 
 
 def find_text_center(ctx: SrContext, screen: MatLike,
@@ -939,6 +1052,44 @@ def is_event_dialog_page(ctx: SrContext, screen: MatLike) -> bool:
                       area_name=AREA_DIALOG_CHOICE_BTN) == FindAreaResultEnum.TRUE
             or find_area(ctx=ctx, screen=screen, screen_name=DIALOG_SCREEN,
                          area_name=AREA_DIALOG_ARROW_MARK) == FindAreaResultEnum.TRUE)
+
+
+def is_embed_options_page(ctx: SrContext, screen: MatLike) -> bool:
+    """认「差分宇宙-事件对话选项」页:选项行的箭头图标至少认出一处。
+
+    只看箭头图标这一个区域,不读左上角的「差分宇宙」:调用方都只在差分
+    宇宙对局里跑,截图不会是模拟宇宙的事件页(模拟宇宙的事件对话同位置
+    也有同款白色右箭头,靠画面档的两个识别标志区分是认画面的事)。
+
+    :param ctx: 上下文(读画面档区域)
+    :param screen: 当前截图,RGB 口径
+    :return: 是对话选项页返回 True
+    """
+    return find_area(ctx=ctx, screen=screen, screen_name=EMBED_OPTIONS_SCREEN,
+                     area_name=AREA_EMBED_ROW_ARROW) == FindAreaResultEnum.TRUE
+
+
+def which_event_page(ctx: SrContext, screen: MatLike) -> str | None:
+    """认当前停在三张事件页的哪一张:事件对话页(继续箭头在,或「选择」
+    按钮在)、事件选项页、事件对话选项页(选项行的箭头图标至少认出一处)。
+    认出哪张交回那张的画面名;都不是交回 None。
+
+    顺序:选项页 → 对话选项页 → 对话页。选项页和对话选项页各靠自己的
+    图标区,互斥;对话页的「选择」按钮在对话选项页上也在,所以放最后。
+    三个画面级函数都不读左上角的「差分宇宙」:调用方都只在差分宇宙对局
+    里跑,截图不会是模拟宇宙的事件页。
+
+    :param ctx: 上下文(读画面档区域)
+    :param screen: 当前截图,RGB 口径
+    :return: 三张事件页的画面名之一;都不是返回 None
+    """
+    if is_event_options_page(ctx, screen):
+        return OPTIONS_SCREEN
+    if is_embed_options_page(ctx, screen):
+        return EMBED_OPTIONS_SCREEN
+    if is_event_dialog_page(ctx, screen):
+        return DIALOG_SCREEN
+    return None
 
 
 def is_in_explore(ctx: SrContext, screen: MatLike) -> bool:

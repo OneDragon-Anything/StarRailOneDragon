@@ -32,17 +32,24 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     AREA_OPTIONS_MARK_BLESS,
     AREA_STAR_MARK,
     DIALOG_SCREEN,
+    EMBED_CHOICE_TITLE,
+    EMBED_OPTIONS_SCREEN,
+    EMBED_ROW_CLICK_OFFSET_X,
     EVENT_OPTION_CLICK_OFFSET_X,
     EXPLORE_SCREEN,
     OPTIONS_SCREEN,
     find_event_options,
     find_text_center,
+    is_embed_options_page,
     is_event_options_page,
     is_in_battle,
+    read_embed_options,
     read_event_page,
 )
 from sr_od.application.div_uni.operations.run.div_uni_strategy import (
+    OPTION_TITLE_SIMILARITY,
     plan_event_options,
+    similar_both_way,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -79,7 +86,10 @@ class DivUniDoEventPage(SrOperation):
     (说明弹窗点掉、弹的选择祝福/选择方程/选择奇物选掉、进战斗就打完),
     直到回到对局探索。事件站、奖励站、异常站的事件页同一套;判定类多轮
     选择的事件(对话 → 选择 → 选项 → 确定 → 对话 → 再选)外层自动转,
-    做到底。
+    做到底。对话翻到底有的事件不出「选择」按钮,选项直接列在对话框下方
+    (差分宇宙-事件对话选项),每行点了立刻生效;照样按清单顺序逐行试,
+    每行最多点 3 次,行没了交回判断去向。只有一行「选择」的那一帧是进
+    选项页的按钮,走点「选择」那一步。
     选项按优先级挑。认出选项页时读一页:左下角的事件名、每个选项的标题行、
     是不是灰色不可选。再拿当前策略配置里的事件选项优先级清单排成尝试
     顺序:清单里优先选的、能选的排最前(同一份清单里靠前的先);没列到的、
@@ -93,25 +103,28 @@ class DivUniDoEventPage(SrOperation):
     某一行的选项上时(上一次运行留下的,或这一页刚选中的)不再点别的选项,
     直接去点「确定」——已选中的不会被换成清单里更想要的那个。传了
     option_slot 时只认第 M 行:「确定」停在别的行不算选中,照点第 M 个。
-    起点:差分宇宙-事件对话(继续箭头在,或已换成「选择」按钮)或差分宇宙-
-    事件选项;商店站的交易页(左下角写「交易」,选项嵌在对话框里)版式不同,
-    不是起点,在它上面发起会起点判定失败、不点任何东西;终点:差分宇宙-探索
-    (这个事件整个做完回了站里)。
+    起点:差分宇宙-事件对话(继续箭头在)、差分宇宙-事件对话选项(「选择」
+    按钮在,或选项嵌在对话框下方)或差分宇宙-事件选项;商店站的交易页
+    (左下角写「交易」,选项嵌在对话框里)版式不同,不是起点,在它上面发起
+    会起点判定失败、不点任何东西;终点:差分宇宙-探索(这个事件整个做完
+    回了站里)。
     副作用:不可逆。选了什么效果就是什么效果——可能花宇宙碎片(实机
     见过一个选项 25、50、100),可能拿到负面奇物,可能进一场战斗;事件里
     的战斗照打,祝福、奇物按规则挑,方程按位置选,technique_first 开着时
     可能用掉秘技点。一个画框调一次,第二个画框再调一次。
     失败时人停在哪:「按顺序试过都没选中」时什么都没选,人还在选项页,
-    状态文字里按试的先后列了每个选项点了几次;「反复出现又消失」时也在
-    选项页;「这场战斗打输了」时在战斗失败页;选祝福/选方程/选奇物/打完
-    战斗失败时停在对应子 op 的失败现场。
+    状态文字里按试的先后列了每个选项点了几次;「按顺序试过都没生效」时
+    人还在对话选项页;「反复出现又消失」时也在选项页;「这场战斗打输了」
+    时在战斗失败页;选祝福/选方程/选奇物/打完战斗失败时停在对应子 op 的
+    失败现场。
     耗时:不进战斗的事件约 20~40 秒;全试完都不中多花约 12 秒(最多 12 轮:4 个
     选项各点 3 次,每轮等 0.8 秒加读页);进战斗约 1.5 分钟;等战斗封顶约
     4~5 分钟。经项目服务跑要用不等待结果的方式发起(block=false),
     再用 get_run_status 取结果。
 
     :param option_slot: 只试选项页从上往下第几个选项,整数 1~4;不传(默认)
-        按排好的顺序逐个试,单独发起时不用传。传了就只试那一行:「确定」
+        按排好的顺序逐个试,单独发起时不用传。它不管对话选项页:那一页一律
+        按清单顺序逐个试。传了就只试那一行:「确定」
         停在别的行时不算已选中,照点第 M 个,点到「确定」落到第 M 行才算
         选中;灰色的也只点 1 次,没选中就失败,不换别的;页上没有这么多
         选项也失败。别的值构造时抛 ValueError。
@@ -124,7 +137,7 @@ class DivUniDoEventPage(SrOperation):
 
     #: 起点判定的成功状态
     STATUS_START_OK: ClassVar[str] = '在事件页上'
-    #: 判断去向的十个出口(先认先走,顺序见 check_where;「已回对局探索」
+    #: 判断去向的十一个出口(先认先走,顺序见 check_where;「已回对局探索」
     #: 无边,是本 op 的成功收场状态)
     STATUS_NOTICE_POPUP: ClassVar[str] = '有说明弹窗'
     STATUS_BACK_EXPLORE: ClassVar[str] = '已回对局探索'
@@ -133,6 +146,8 @@ class DivUniDoEventPage(SrOperation):
     STATUS_AT_CURIO: ClassVar[str] = '在选择奇物页'
     STATUS_IN_BATTLE: ClassVar[str] = '在战斗里'
     STATUS_AT_OPTIONS: ClassVar[str] = '在事件选项页'
+    #: 对话选项页里不是「选择」行时的出口(内嵌选项,逐行点)
+    STATUS_AT_EMBED_OPTIONS: ClassVar[str] = '在事件对话选项页'
     STATUS_CHOICE_BTN: ClassVar[str] = '对话页出了「选择」按钮'
     STATUS_DIALOG_ARROW: ClassVar[str] = '对话页还有继续箭头'
     #: 其余节点的出口状态
@@ -141,6 +156,9 @@ class DivUniDoEventPage(SrOperation):
     STATUS_POPUP_CLOSED: ClassVar[str] = '说明弹窗已关完'
     #: 「选选项」发现页面已不是选项页时交回判断去向的状态
     STATUS_OPTIONS_GONE: ClassVar[str] = '已离开事件选项页,交回判断去向'
+    #: 「点内嵌选项」发现行没了(点的那行生效、页面切走)时交回判断去向的
+    #: 状态(另起一个,不复用选项页那条:状态文字里的页面名要如实)
+    STATUS_EMBED_OPTIONS_GONE: ClassVar[str] = '已离开事件对话选项页,交回判断去向'
     #: 判断去向认出战斗失败页时的失败状态
     STATUS_BATTLE_LOST: ClassVar[str] = '这场战斗打输了'
 
@@ -167,6 +185,9 @@ class DivUniDoEventPage(SrOperation):
     #: 选项页上一颗星标都没找到时,连着几轮没找到就交回判断去向(第 3 轮交回):
     #: 进这个节点时画面刚被认成选项页,星标时有时无只是画面切换中的一瞬
     NO_STAR_MAX_WAITS: ClassVar[int] = 2
+    #: 点内嵌选项一行都没找到时,连着几轮没有就交回判断去向(第 3 轮交回):
+    #: 同 NO_STAR_MAX_WAITS 的道理,进节点时画面刚被认出,行时有时无只是切换中的一瞬
+    EMBED_NO_ROW_MAX_WAITS: ClassVar[int] = 2
     #: 「选选项」连续交回「判断去向」又认出选项页,最多来回几次再失败;
     #: 「判断去向」认出别的页面时计数清零
     OPTIONS_GONE_MAX_RETURNS: ClassVar[int] = 2
@@ -207,8 +228,13 @@ class DivUniDoEventPage(SrOperation):
         # 本页各选项已点几次;键 = 从上往下第几个(1 起),插入的先后就是试的先后
         self._pick_clicks: dict[int, int] = {}
         self._no_star_waits: int = 0  # 选选项连着几轮没找到星标
+        # 本组内嵌选项各行已点几次;键 = 从上往下第几行(1 起),插入的先后就是试的先后
+        self._embed_clicks: dict[int, int] = {}
+        # 上一轮各内嵌选项行的纵坐标(读页时现定);和本轮不一样 = 换了另一组行,点击记录清零
+        self._embed_row_ys: list[int] = []
+        self._embed_no_row_waits: int = 0  # 点内嵌选项连着几轮一行都没找到
         self._options_gone_returns: int = 0  # 选选项连续交回判断去向的次数;判断去向认出别的页面时清零
-        self._strategy: DivUniStrategy | None = None  # 本页排顺序用的策略数据;判断去向认出选项页时取一次
+        self._strategy: DivUniStrategy | None = None  # 本页排顺序用的策略数据;判断去向认出选项页/对话选项页时取一次
         self._confirm_rounds: int = 0  # 点确定已点过的轮数
         self._wrong_start_rounds: int = 0  # 「选祝福」「选奇物」两节点共用:子 op 连续没认出选择页的次数
 
@@ -216,7 +242,7 @@ class DivUniDoEventPage(SrOperation):
     def check_start(self) -> OperationRoundResult:
         screen = self.last_screenshot
         screen_name = self.check_and_update_current_screen(
-            screen, screen_name_list=[DIALOG_SCREEN, OPTIONS_SCREEN])
+            screen, screen_name_list=[DIALOG_SCREEN, EMBED_OPTIONS_SCREEN, OPTIONS_SCREEN])
         if screen_name is not None:
             return self.round_success(status=DivUniDoEventPage.STATUS_START_OK)
         # 对话页出了「选择」按钮以后画面级判定认不出它(唯一的画面标志继续
@@ -228,7 +254,7 @@ class DivUniDoEventPage(SrOperation):
         if self._start_waits > DivUniDoEventPage.START_MAX_WAITS:
             full_name = self.check_and_update_current_screen(screen)
             return self.round_fail(status=(
-                f'起点不对,应在事件对话页或事件选项页'
+                f'起点不对,应在事件对话页、事件对话选项页或事件选项页'
                 f'(认出的是「{full_name if full_name else "未认出"}」)'))
         return self.round_wait(status='起点画面不是事件页,再看一轮', wait=1)
 
@@ -242,6 +268,8 @@ class DivUniDoEventPage(SrOperation):
     @node_from(from_name='选奇物')
     @node_from(from_name='打完战斗')
     @node_from(from_name='选选项', status=STATUS_OPTIONS_GONE)
+    @node_from(from_name='点内嵌选项', status=STATUS_EMBED_OPTIONS_GONE)
+    @node_from(from_name='点内嵌选项')
     @operation_node(name='判断去向')
     def check_where(self) -> OperationRoundResult:
         screen = self.last_screenshot
@@ -295,6 +323,24 @@ class DivUniDoEventPage(SrOperation):
                 return self.round_fail(status=(
                     f'事件选项页反复出现又消失,已交回判断去向 {self._options_gone_returns} 次'))
             return self.round_success(status=DivUniDoEventPage.STATUS_AT_OPTIONS)
+        if is_embed_options_page(self.ctx, screen):
+            # 与选项页同款:这里不清零连续交回计数;清零本页的三样计数、取一次策略
+            self._mark_recognized()
+            self._embed_clicks = {}
+            self._embed_no_row_waits = 0
+            self._embed_row_ys = []
+            self._strategy = self._current_strategy()
+            page = read_embed_options(self.ctx, screen)
+            # 恰好一行且标题就是「选择」(两个方向的相似比例都不低于 0.8):
+            # 是原来「选择」按钮那一帧,去点「选择」进选项页;带着「选择」
+            # 两个字的其他标题不过线,照内嵌选项走
+            if (page is not None and len(page.options) == 1
+                    and similar_both_way(page.options[0].title or '',
+                                         EMBED_CHOICE_TITLE, OPTION_TITLE_SIMILARITY)):
+                self._options_gone_returns = 0
+                self._choice_rounds = 0
+                return self.round_success(status=DivUniDoEventPage.STATUS_CHOICE_BTN)
+            return self.round_success(status=DivUniDoEventPage.STATUS_AT_EMBED_OPTIONS)
         # 对话页先看「选择」再看箭头:出了「选择」就该去点它
         if self.round_by_find_area(
                 screen, DIALOG_SCREEN, AREA_DIALOG_CHOICE_BTN).is_success:
@@ -327,6 +373,11 @@ class DivUniDoEventPage(SrOperation):
     @operation_node(name='翻段')
     def turn_page(self) -> OperationRoundResult:
         screen = self.last_screenshot
+        # 第一查认对话选项页:箭头换成了选项行(可能只有一行「选择」),
+        # 交回判断去向,由它分「选择」和内嵌选项;不能先查「按钮-选择」,
+        # 那个文字区盖在第 1 行上,第 1 行标题带「选择」两个字会被误当成按钮
+        if is_embed_options_page(self.ctx, screen):
+            return self.round_success(status=DivUniDoEventPage.STATUS_PAGE_TURNED)
         # 每轮先看「选择」在不在:出了它就该去点(箭头已被换掉,再点箭头无效)
         if self.round_by_find_area(
                 screen, DIALOG_SCREEN, AREA_DIALOG_CHOICE_BTN).is_success:
@@ -418,6 +469,75 @@ class DivUniDoEventPage(SrOperation):
                         f'「{option.title or "标题行没读出"}」,等「确定」出现在它那一行'),
                 wait=DivUniDoEventPage.PICK_CHECK_WAIT)
         return self._fail_pick(page, plan, picked_row=picked_row)
+
+    @node_from(from_name='判断去向', status=STATUS_AT_EMBED_OPTIONS)
+    @operation_node(name='点内嵌选项')
+    def click_embed_option(self) -> OperationRoundResult:
+        screen = self.last_screenshot
+        page = read_embed_options(self.ctx, screen)
+        if page is None:
+            self._embed_no_row_waits += 1
+            if self._embed_no_row_waits > DivUniDoEventPage.EMBED_NO_ROW_MAX_WAITS:
+                log.info('%s 对话选项页连着 %d 轮没找到选项行,交回判断去向',
+                         self.display_name, self._embed_no_row_waits)
+                return self.round_success(
+                    status=DivUniDoEventPage.STATUS_EMBED_OPTIONS_GONE)
+            return self.round_wait(status='对话选项页一行选项都没找到,再看一轮', wait=1)
+        self._embed_no_row_waits = 0
+        row_ys = [option.star.y for option in page.options]
+        if row_ys != self._embed_row_ys:
+            # 换了另一组行(点的某行生效切页,或多轮内嵌选择翻轮):点击记录按新的一组重记
+            self._embed_clicks = {}
+            self._embed_row_ys = row_ys
+        # 内嵌选项一律按清单顺序逐个试(option_slot 不管这一页),每行最多点
+        # MAX_PICK_CLICKS 次;这一页判不出能不能选,每行都当能选的试
+        plan = plan_event_options(page, self._strategy)
+        by_slot: dict[int, EventOptionRead] = {
+            option.slot: option for option in page.options}
+        for item in plan:
+            clicks = self._embed_clicks.get(item.slot, 0)
+            if clicks >= DivUniDoEventPage.MAX_PICK_CLICKS:
+                continue
+            option = by_slot[item.slot]
+            self.ctx.controller.click(Point(
+                option.star.x + EMBED_ROW_CLICK_OFFSET_X, option.star.y))
+            self._embed_clicks[item.slot] = clicks + 1
+            return self.round_wait(
+                status=(f'共 {len(page.options)} 行选项,第 {clicks + 1} 次点第 {item.slot} 行'
+                        f'「{option.title or "标题行没读出"}」,等页面反应'),
+                wait=DivUniDoEventPage.PICK_CHECK_WAIT)
+        return self._fail_embed_pick(page)
+
+    def _fail_embed_pick(self, page: EventPageRead) -> OperationRoundResult:
+        """「点内嵌选项」失败的统一收尾(同 _fail_pick 的口径,前缀与状态文字
+        不同):存图、记日志、round_fail(状态文字 + data)。"""
+        event_name = page.event_name or '事件名没读出'
+        options_by_slot: dict[int, EventOptionRead] = {
+            option.slot: option for option in page.options}
+        tried_slots: list[int] = list(self._embed_clicks.keys())
+        parts: list[str] = []
+        for slot in tried_slots:
+            option = options_by_slot.get(slot)
+            title = option.title if option is not None else None
+            parts.append(f'第 {slot} 个「{title or "标题行没读出"}」'
+                         f'(点了 {self._embed_clicks[slot]} 次)')
+        tried_text = '、'.join(parts)
+        status = (f'在事件「{event_name}」的对话选项行,共 {len(page.options)} 行,'
+                  f'按顺序试过都没生效:{tried_text}')
+        data = {
+            'event_name': page.event_name,
+            'options': [{'slot': slot,
+                         'title': (options_by_slot[slot].title
+                                   if slot in options_by_slot else None),
+                         'selectable': (options_by_slot[slot].selectable
+                                        if slot in options_by_slot else None)}
+                        for slot in tried_slots],
+            'tried': [{'slot': slot, 'clicks': self._embed_clicks[slot]}
+                      for slot in tried_slots],
+        }
+        file_name = self.save_screenshot(prefix='点内嵌选项失败')
+        log.info('%s 失败(%s),存图 %s', self.display_name, status, file_name)
+        return self.round_fail(status=status, data=data)
 
     def _confirm_row(self, confirm_center: Point, stars: list[Point]) -> int | None:
         """「确定」的中心落在第几颗星标和下一颗星标之间(从 1 起;最后一个

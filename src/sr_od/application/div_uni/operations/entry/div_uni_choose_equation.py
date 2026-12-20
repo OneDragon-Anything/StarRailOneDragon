@@ -15,6 +15,7 @@ from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
 )
 from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     EQUATION_SCREEN,
+    is_embed_options_page,
     is_event_dialog_page,
     is_event_options_page,
 )
@@ -39,9 +40,9 @@ class DivUniChooseEquation(SrOperation):
     - 落点是选择祝福 → 成功「停在选择祝福页」:单独调用时接着调
       DivUniChooseBless 选一页祝福——它一次只选一页、选完就返回,不管之后
       去哪;连着的下一页、说明弹窗、奇物页由调用方认出画面后接着处理。
-    差分宇宙事件里调用时(back_to_event=True),选完落回事件对话页或事件
-    选项页也算成功收场,状态「方程选完、已回事件页」;默认(False)时终点
-    仍是上面对局探索/下一页方程/选择祝福三种。
+    差分宇宙事件里调用时(back_to_event=True),选完落回事件对话页、事件
+    对话选项页或事件选项页也算成功收场,状态「方程选完、已回事件页」;
+    默认(False)时终点仍是上面对局探索/下一页方程/选择祝福三种。
     选哪张:传了 equation_slot 就只选那一张(连出多页每页同序号);不传按
     当前生效的差分宇宙策略配置(ctx.div_uni_strategy_config,用时现查配置
     目录)里的「方程优先级」名单挑——读本页各卡名、对差分宇宙方程数据表,
@@ -57,7 +58,7 @@ class DivUniChooseEquation(SrOperation):
     :param equation_slot: 方程卡序号,1-3(从左往右数);不传(None)按
         「方程优先级」名单挑。
     :param back_to_event: 在差分宇宙事件里调用时置 True:选完落回事件对话页/
-        事件选项页也算成功收场。默认 False。
+        事件对话选项页/事件选项页也算成功收场。默认 False。
     """
 
     EQUATION_SLOT_LIST: ClassVar[list[int]] = [1, 2, 3]
@@ -216,7 +217,8 @@ class DivUniChooseEquation(SrOperation):
             wait=DivUniChooseEquation.LANDING_RETRY_WAIT)
 
     def _is_event_page(self, screen: MatLike) -> bool:
-        """事件页:事件选项页(两个标志都在)或事件对话页(「选择」按钮或
-        继续箭头)。"""
+        """事件页:事件选项页(两个标志都在)、事件对话选项页(选项行的
+        箭头图标在)或事件对话页(「选择」按钮或继续箭头)。"""
         return (is_event_options_page(self.ctx, screen)
+                or is_embed_options_page(self.ctx, screen)
                 or is_event_dialog_page(self.ctx, screen))
