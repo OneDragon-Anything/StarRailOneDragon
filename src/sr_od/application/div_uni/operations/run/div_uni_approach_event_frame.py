@@ -36,10 +36,10 @@ class DivUniApproachEventFrame(SrOperation):
     (div_uni_run_utils):识别模型的事件画框类训出来以前它恒交空列表,这时
     走只靠提示的走法(规范 §5.2)——
     probe_only=False(人在出生点、第一次找):先按当前朝向直走;走到门旁(门板框
-    占满搜索区高度,或走满 24 步)还没出提示,后退 3 步,再左右各横移试探 6 步;
-    probe_only=True(做完一件事以后再找;近两段实机这时人已被游戏放到离门约
-    4 米处,原地不动的情形没有实机数据):不直走,后退 1 步,再左右各横移试探
-    6 步。两侧都没有「F 事件」就是「这排没有了」。
+    占满搜索区高度,或走满 24 步)还没出提示,后退 3 步,再左右各横移试探 8 步;
+    probe_only=True(做完一件事以后再找;实机做完事件以后人多半已被游戏放到
+    离门约 4 米处,做完最后一个事件时也见过一次人站在原地):不直走,后退 1 步,
+    再左右各横移试探 8 步。两侧都没有「F 事件」就是「这排没有了」。
     横移时人物会转过身面朝移动的方向:画框在那个方向上时提示自己会出来,所以
     横移途中每一步照样读提示。find_event_frames 交出位置框以后多走一条对齐
     的分支:横移到最左的那个画框落在画面正中(偏差不超过 60 像素),再往前走;
@@ -57,7 +57,7 @@ class DivUniApproachEventFrame(SrOperation):
     没转过。失败状态:
     - 「起点不对，人已经停在事件页上(「X」)…」:画面停在三张事件页之一;
     - 「起点不对，应在差分宇宙-探索(认出的是「X」)」:开始时不在对局探索;
-    - 「找事件画框超时，共 60 轮(最后看到的提示:…)」:总轮数封顶;
+    - 「找事件画框超时，共 75 轮(最后看到的提示:…)」:总轮数封顶;
     - 「右下角有交互提示，文字连续 3 轮没读到」:键帽认出、名字连几轮读不出;
     - 「找画框途中离开了对局探索(认出的是「X」)」:走的路上弹了别的画面;
     - 「对准了画框往前走满 24 步也没出「F 事件」」:只在 find_event_frames 交出
@@ -66,7 +66,7 @@ class DivUniApproachEventFrame(SrOperation):
     - 「按了交互键以后停在不认识的画面(认出的是「X」)」「按了交互键以后
       「F 事件」提示没了，人还在对局探索」。
     耗时:一框站从出生点直走约 8~15 秒(第 7~12 步出提示,一步约 1 秒);
-    probe_only=True 约 20~25 秒(19 步);直走走到门旁再两侧试到头约 50 秒。
+    probe_only=True 约 30~35 秒(33 步);直走走到门旁再两侧试到头约 60 秒。
     经项目服务跑要用不等待结果的方式发起(block=false),再用 get_run_status
     取结果。
 
@@ -96,9 +96,9 @@ class DivUniApproachEventFrame(SrOperation):
 
     #: 起点判定连等封顶(轮)。同 DivUniDoEventPage.START_MAX_WAITS
     START_MAX_WAITS: ClassVar[int] = 3
-    #: 找画框的总轮数封顶。最多是 24 步直走 + 3 步后退 + 18 步横移 = 45 轮,
-    #: 加上读不到提示、画面切换的等待,留 15 轮余量
-    MAX_ROUNDS: ClassVar[int] = 60
+    #: 找画框的总轮数封顶。最多是 24 步直走 + 3 步后退 + 32 步横移 = 59 轮,
+    #: 加上读不到提示、画面切换的等待,留 16 轮余量
+    MAX_ROUNDS: ClassVar[int] = 75
     #: 往前走一步按住前进键多久(秒)。实机直走序列都是 0.3 秒一步;一步约
     #: 0.6~0.8 米,比提示出的范围(约 1.5~2 米)小,不会跨过去
     WALK_STEP_SECONDS: ClassVar[float] = 0.3
@@ -117,9 +117,9 @@ class DivUniApproachEventFrame(SrOperation):
     BACK_STEPS_PROBE: ClassVar[int] = 1
     #: 横移一步按多久(秒)。实机横移序列是 0.3 秒一步
     SIDE_STEP_SECONDS: ClassVar[float] = 0.3
-    #: 每一侧横移几步。初值:实机后退一步以后往右第 4 步出提示,横移一步人物
-    #: 挪多少米没量过,6 步是留了余量的初值,实机标定
-    PROBE_STEPS_PER_SIDE: ClassVar[int] = 6
+    #: 每一侧横移几步。实机量到:左边的画框 1~2 步就到,右边的画框有一站正好
+    #: 第 6 步才到、另一站 6 步够不着;横移一步门板在画面里挪 48~70 像素,取 8
+    PROBE_STEPS_PER_SIDE: ClassVar[int] = 8
     #: 对齐横移一步按多久(秒)。实机量到按住时长 0.15/0.3/0.6 秒挪动的像素
     #: 约 1:2:4(目读粗值),对齐容差 60 像素,取最小的档
     ALIGN_STEP_SECONDS: ClassVar[float] = 0.15
@@ -156,7 +156,7 @@ class DivUniApproachEventFrame(SrOperation):
         self._hint_miss_waits: int = 0  # 键帽在、提示文字连着几轮没读到(读到名字就清零)
         self._walk_steps: int = 0  # 已直走的步数(含对齐分支里往前走的;各分支按它收场)
         self._back_steps_left: int = 0  # 还要后退的步数(转入后退阶段时按模式置)
-        self._probe_steps: int = 0  # 横移试探已走的步数(三段共 6+12+6=24 步,走完收场)
+        self._probe_steps: int = 0  # 横移试探已走的步数(三段共 8+16+8=32 步,走完收场)
         self._align_steps: int = 0  # 连续对齐横移的步数(对准清零;用满置 _align_give_up)
         # 对齐已让过步:这次找画框里不再走对齐分支;一个画框调一次、每次现造,不用清
         self._align_give_up: bool = False
@@ -224,9 +224,9 @@ class DivUniApproachEventFrame(SrOperation):
             return self.round_success(status=DivUniApproachEventFrame.STATUS_AT_LOOT)
         if text == '':
             if hint_found:
-                # 键帽在但文字没读到(识别偶发):连看几轮,超了统一失败收尾
+                # 键帽在但文字没读到(识别偶发):连着几轮没读到就统一失败收尾
                 self._hint_miss_waits += 1
-                if self._hint_miss_waits > DivUniApproachEventFrame.HINT_TEXT_MAX_WAITS:
+                if self._hint_miss_waits >= DivUniApproachEventFrame.HINT_TEXT_MAX_WAITS:
                     return self._fail(
                         f'右下角有交互提示，文字连续 '
                         f'{DivUniApproachEventFrame.HINT_TEXT_MAX_WAITS} 轮没读到')
@@ -362,12 +362,13 @@ class DivUniApproachEventFrame(SrOperation):
                                wait=DivUniApproachEventFrame.WALK_SETTLE_WAIT)
 
     def _probe_step(self) -> OperationRoundResult:
-        """横移试探阶段:先往左 6 步,掉头往右 12 步(走过中线),再回中线
-        6 步;三段走完以「这排没有了」收场。先往左是一排之内从左开始
+        """横移试探阶段:先往左 8 步,掉头往右 16 步(走过中线),再回中线
+        8 步(步数随常量 PROBE_STEPS_PER_SIDE);三段走完以「这排没有了」收场。
+        先往左是一排之内从左开始
         (层操作单元规范 G8);回中线是为了让走到门前的操作单元从门正前方发起。
         横移途中人物转身面朝移动的方向,画框在那个方向上时提示自己会出来,
         每一步照样读提示(找画框节点第 2 件)。"""
-        total_steps = DivUniApproachEventFrame.PROBE_STEPS_PER_SIDE * 4  # 6 + 12 + 6
+        total_steps = DivUniApproachEventFrame.PROBE_STEPS_PER_SIDE * 4  # 8 + 16 + 8
         if self._probe_steps >= total_steps:
             return self.round_success(status=self._nothing_left_status())
         if self._probe_steps < DivUniApproachEventFrame.PROBE_STEPS_PER_SIDE:

@@ -272,9 +272,9 @@ class DivUniRunEventRegion(SrOperation):
         if '战利品' in text:
             return self.round_success(status=DivUniRunEventRegion.STATUS_AT_LOOT)
         if hint_found and text == '':
-            # 键帽在但文字没读到(识别偶发):自己数连看的轮数,超了统一失败收尾
+            # 键帽在但文字没读到(识别偶发):自己数连着的轮数,连着几轮没读到就统一失败收尾
             self._hint_miss_waits += 1
-            if self._hint_miss_waits > DivUniRunEventRegion.HINT_TEXT_MAX_WAITS:
+            if self._hint_miss_waits >= DivUniRunEventRegion.HINT_TEXT_MAX_WAITS:
                 return self._fail_with_evidence(
                     '右下角有交互提示，文字连续 '
                     f'{DivUniRunEventRegion.HINT_TEXT_MAX_WAITS} 轮没读到',
