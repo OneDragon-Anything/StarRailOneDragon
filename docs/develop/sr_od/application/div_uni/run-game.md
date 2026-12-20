@@ -1,6 +1,6 @@
 # 差分宇宙「一局」（`DivUniRunGame`）设计正本
 
-> 本文写「一局」操作单元现在就是这么设计的：它管什么、一次完整过程怎么走、每个节点和出口状态的约定。读者是不懂背景、要改这块代码的开发者和 agent。代码都在 `src/sr_od/application/div_uni/` 下：一局在 `operations/run/div_uni_run_game.py`；认画面在 `div_uni_screen_state.py`；认层与共用识别在 `operations/run/div_uni_run_utils.py`；三个层操作单元、选下一站、按门在同目录。本文的常量除注明外都在一局的文件里；`STATIONS_PER_GAME`、`AREA_READ_FLOOR_TYPE`、`DivUniRegionResult` 住在 `div_uni_run_utils.py`。层操作单元内部的走法、失败怎么报，归开发 skill 的 [层操作单元规范](../../../../../skills/sr-od-dev-div-uni/references/层操作单元规范.md)（下文简称「层内规范」）；应用、一局、层操作单元三层分工的完整描述见 [开发 skill 的 overview](../../../../../skills/sr-od-dev-div-uni/design/overview.md) §4，本文不重复。
+> 本文写「一局」操作单元现在就是这么设计的：它管什么、一次完整过程怎么走、每个节点和出口状态的约定。读者是不懂背景、要改这块代码的开发者和 agent。代码都在 `src/sr_od/application/div_uni/` 下：一局在 `operations/run/div_uni_run_game.py`；认画面在 `div_uni_screen_state.py`；认层与共用识别在 `operations/run/div_uni_run_utils.py`；四个层操作单元、走到事件画框跟前按交互键、做完事件页、选下一站、按门在同目录。本文的常量除注明外都在一局的文件里；`STATIONS_PER_GAME`、`AREA_READ_FLOOR_TYPE`、`DivUniRegionResult` 住在 `div_uni_run_utils.py`。层操作单元内部的走法、失败怎么报，归开发 skill 的 [层操作单元规范](../../../../../skills/sr-od-dev-div-uni/references/层操作单元规范.md)（下文简称「层内规范」）；应用、一局、层操作单元三层分工的完整描述见 [开发 skill 的 overview](../../../../../skills/sr-od-dev-div-uni/design/overview.md) §4，本文不重复。
 
 ## 1. 这是什么
 
@@ -175,7 +175,7 @@ DivUniRegionResult
     failed: list[str]    没做成的事，一条一句话
 ```
 
-成功和失败都放进运行结果的 `data`（项目服务取结果时数据类展开成字典）。层类型由层操作单元在起点节点自己读（`read_region_type`），读不出给空串，不挡着往下走。失败的状态文字写三样（人停在哪一步、哪件事没做成、做成了哪些），三个层操作单元写法统一，细则归层内规范（G33）。
+成功和失败都放进运行结果的 `data`（项目服务取结果时数据类展开成字典）。层类型由层操作单元在起点节点自己读（`read_region_type`），读不出给空串，不挡着往下走。失败的状态文字写三样（人停在哪一步、哪件事没做成、做成了哪些），四个层操作单元写法统一，细则归层内规范（G33）。事件层的失败状态在有事件页没做成时多接一段「;没做成的事:…」。
 
 **层类型 → 层操作单元的表**。代码里这张表是两处、两边同源：`RUNNABLE_TYPES`（表里有层操作单元的层类型名单，认层用它查有没有）和 `_build_layer_op`（按类型造操作单元，跑这一层用它）：
 
@@ -185,7 +185,8 @@ DivUniRegionResult
 | 精英、首领 | `DivUniRunCombatRegion` | `technique_first` 看账号的「吃不吃奇巧零食」开关（`ctx.game_config.use_quirky_snacks`）：开着传 True，关着传 False；`equation_slot=1` |
 | 冒险 | `DivUniRunAdventureRegion` | 默认参数 |
 | 财富、商店、休整、空白 | `DivUniRunPassThroughRegion` | 无 |
-| 事件、奖励、异常、铸造、储蓄间 | 没有 | 认出来：开关关着直接退出当前局（不重进——这一层没有东西可跑，回出生点也没有用），开着停下交还 |
+| 事件 | `DivUniRunEventRegion` | `equation_slot=1` |
+| 奖励、异常、铸造、储蓄间 | 没有 | 认出来：开关关着直接退出当前局（不重进——这一层没有东西可跑，回出生点也没有用），开着停下交还 |
 
 一局传给选下一站的能走名单就是表里有层操作单元的那几种类型，从表取（`RUNNABLE_TYPES`），不另写一份。每种层自己的层操作单元做出来，改这张表就行，节点不用动。
 
@@ -250,11 +251,12 @@ DivUniGameResult
 | `test_div_uni_enter_door.py` | `after_door='floor_type_gone'`：按完门「楼层类型」消失就返回，不调过门弹窗链；默认取值行为不变 |
 | `test_div_uni_run_pass_through_region.py` | 走到门前按门的四条出口（成功、起点失败、走到门前失败、按门失败）；每个出口 `data` 都有三样；起点失败不碰门 |
 | `test_div_uni_run_combat_region.py`、`test_div_uni_run_adventure_region.py` | 失败直接返回、不自己重试；按过键「楼层类型」消失即成功、不等结算页；没按键漏认一帧不报成功；成功和失败 `data` 都有三样；冒险层开头认出做到一半的画面报失败、不动 |
+| `test_div_uni_run_event_region.py`、`test_div_uni_approach_event_frame.py` | 事件层：开头认出做到一半的画面报失败、不动；两框站的调用次序（找画框直走 → 做事件页 → 找画框横移试探，两轮 → 走到门前 → 进门）；门睡着如实失败、状态带做成了的和没做成的事；做事件页失败、人回对局探索时接着做，累计 2 次才失败；人停在页面里立刻失败；说明弹窗关不完、做完的事件超过封顶都带三样失败；走到画框跟前那一步的直走、门旁横移试探、对齐分支 |
 
 ## 15. 边界（不归一局管的）
 
 - **战斗失败页**：现状没有现成的操作单元能把它收掉。一局认出它不去收，按 §9 的失败处理走（退出当前局或停下交还）。
 - **应用**：进差分宇宙、开新局或续局、查次数、收尾是应用层的事（分工见开发 skill `design/overview.md` §4），一局从应用交过来的画面起步。
 - **设置界面**：不归一局。
-- **每种层自己的层操作单元**（事件、奖励、异常、铸造、储蓄间；财富、商店、休整的完整做法）不归一局：一局只按 §10 的表调，层内怎么走归层内规范和各层的区域文档（开发 skill `SKILL.md` §1.2 的索引）。
+- **每种层自己的层操作单元**（奖励、异常、铸造、储蓄间这些还没有的；财富、商店、休整、事件的层内做法）不归一局：一局只按 §10 的表调，层内怎么走归层内规范和各层的区域文档（开发 skill `SKILL.md` §1.2 的索引）。
 - **`equation_slot`**：一局按 §10 的表把它传给层操作单元，由层操作单元转给「打完眼前战斗」的操作单元 `DivUniEnterFight`（战后弹出的「选择方程」页按位置点左起第几张）。取值规则归层内规范，不归一局；它和开局「选方程」不传序号、按名单挑是两处不同的调用，互不影响。

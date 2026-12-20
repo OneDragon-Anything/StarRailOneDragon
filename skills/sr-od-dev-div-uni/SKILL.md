@@ -35,7 +35,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 | `references/区域-战斗.md` | 普通战斗站；整条链、门和攻击框的通用规律都在这篇，先读它 |
 | `references/区域-精英.md` | 精英站：战后多一页选择奇物、秘技用法不同 |
 | `references/区域-首领.md` | 首领站：战后页面链最长、首领位置不从卡组抽 |
-| `references/区域-事件.md` | 事件站：一到两个画框、全做完门才醒；「F 事件」的出现位置随地图和站位变 |
+| `references/区域-事件.md` | 事件站：一到两个画框、全做完门才醒；有层操作单元 `DivUniRunEventRegion`（走到画框跟前按交互键 `DivUniApproachEventFrame` → 做完事件页 `DivUniDoEventPage` → 走到门前按门；画框的识别类别训出来以前只靠提示走） |
 | `references/区域-奖励.md` | 奖励站：一到两个事件画框，全做完门才醒；「F 事件」触发位置随图变 |
 | `references/区域-异常.md` | 异常站：触发点在画框旁；没有走通过 |
 | `references/区域-财富.md` | 财富站：门不睡、流程最短；贵重战利品直接给碎片，蓝色机器能抽奖；有通用的层操作单元 `DivUniRunPassThroughRegion`（走到门前按门，路上的东西不碰） |
@@ -115,7 +115,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 3. 对局里的快速恢复弹窗没触发过（§2.2 第 11 条）。它长什么样、能不能吃零食还没核过，见 §2.4。
 4. 零食能不能吃是账号状态：点亮「便携食品」且阈值协议没挂上才有零食可用；没点亮时 `FastRecover` 会走「未匹配到奇巧零食 → 取消退出」分支，不会卡死，但秘技点补不上。账号处于哪种状态以实机为准。
 5. 差分宇宙自己有认画面的函数，在 `src/sr_od/application/div_uni/div_uni_screen_state.py`：`get_div_uni_screen_state` 认当前停在一局会遇到的哪一页（17 种状态），`get_div_uni_settle_state` 认结算页是通关的还是中途被结算的。认的先后是约定、不能调（结算页最先；暂停菜单、说明弹窗先于对局探索；对局探索先于大世界）。要分「在大世界」还是「在差分宇宙探索」用它，不靠模拟宇宙的画面状态机。
-6. 一局和层操作单元：一局 `DivUniRunGame`、战斗类和冒险层的层操作单元在 `src/sr_od/application/div_uni/operations/run/`（`div_uni_run_game.py`、`div_uni_run_combat_region.py`、`div_uni_run_adventure_region.py`、`div_uni_run_pass_through_region.py`）；认层（`read_region_type`、`read_station_progress`）在 `div_uni_run_utils.py`。三者的分工和约定见 `docs/develop/sr_od/application/div_uni/run-game.md`。
+6. 一局和层操作单元：一局 `DivUniRunGame`、战斗类、冒险层和事件层的层操作单元在 `src/sr_od/application/div_uni/operations/run/`（`div_uni_run_game.py`、`div_uni_run_combat_region.py`、`div_uni_run_adventure_region.py`、`div_uni_run_pass_through_region.py`、`div_uni_run_event_region.py`）；走到事件画框跟前按交互键是同目录的 `div_uni_approach_event_frame.py`；认层（`read_region_type`、`read_station_progress`）在 `div_uni_run_utils.py`。三者的分工和约定见 `docs/develop/sr_od/application/div_uni/run-game.md`。
 
 ### 2.4 还没核到的
 
@@ -171,7 +171,7 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 | `curio_buy_priority_only` | 开关 | `true` |
 | `equation_buy_priority_only` | 开关 | `true` |
 
-「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。它另有一个参数 `runnable_types`（能走的类型名单），只在 `follow_priority` 开着时起作用：传了就先筛出这一页里能走的卡（类型读得出、且类型在名单里的卡），有能走的卡就只在能走的卡里按 `level_type_priority` 挑，挑不出取能走的卡里左起第一张，不回参数的序号；能走的卡一张都没有、或名单是空的，照前面的办法挑。一局发起时传有层操作单元的几种层（战斗、精英、首领、冒险、财富、商店、休整、空白）。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）；选奇物页一页全是黑名单里的奇物时，照原来的规则挑一张，并记一条警告。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
+「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。它另有一个参数 `runnable_types`（能走的类型名单），只在 `follow_priority` 开着时起作用：传了就先筛出这一页里能走的卡（类型读得出、且类型在名单里的卡），有能走的卡就只在能走的卡里按 `level_type_priority` 挑，挑不出取能走的卡里左起第一张，不回参数的序号；能走的卡一张都没有、或名单是空的，照前面的办法挑。一局发起时传有层操作单元的几种层（战斗、精英、首领、冒险、事件、财富、商店、休整、空白）。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）；选奇物页一页全是黑名单里的奇物时，照原来的规则挑一张，并记一条警告。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
 
 名单接到操作单元的情况（没接的字段先存着，配置照常校验）：已接的是 `level_type_priority`（选下一站挑站点卡）、`bless_priority`、`curio_priority`、`curio_blacklist`、`equation_priority`（选祝福、选奇物、选方程三个操作单元按名单挑卡）和 `event_option_priority` 两份名单（做完事件页的操作单元 `DivUniDoEventPage` 按名单排出尝试顺序、逐个试；拿不到配置时当名单是空的）；还没接的是 `shop_type_priority`、三个「只购买优先级」开关（商店购买还没做）。
 
