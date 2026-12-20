@@ -1,6 +1,6 @@
 ---
 name: sr-od-dev-yolo
-description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模型（YOLO）时用——第一次配置环境、查相关的仓库在哪、加一个新的识别种类、改已有的种类（并类、拆类、改名）、判断几样东西算不算同一个类、看某个玩法为什么选这些识别类、查类别登记表和标注数据放在哪、收截图做标注和派子 agent 复核、查重复的截图、切子集、训练、验证、发布和接入。凡是「模型认不出某个东西」「给某个东西加一类识别」「这两种怪要不要并成一类」「这张截图是不是重复了」「识别模型的文件在哪」「这个模型要认哪些类」「补数据重训」都用，即使没明说。画面上固定图标和文字的识别（模板、文字匹配）归 od-dev-screen-onboarding，小地图定位归 sr-od-dev-map-data。英文: train SR YOLO detect model, add detect class, merge detect classes, label screenshots, dataset layout.
+description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模型（YOLO）时用——第一次配置环境、查相关的仓库在哪、加一个新的识别种类、改已有的种类（并类、拆类、改名）、判断几样东西算不算同一个类、看某个玩法为什么选这些识别类、查类别登记表和标注数据放在哪、收截图做标注和派子 agent 复核、把已有的标注全量复查一遍、查重复的截图、切子集、训练、验证、发布和接入。凡是「模型认不出某个东西」「给某个东西加一类识别」「这两种怪要不要并成一类」「这张截图是不是重复了」「识别模型的文件在哪」「这个模型要认哪些类」「标注有没有标错」「补数据重训」都用，即使没明说。画面上固定图标和文字的识别（模板、文字匹配）归 od-dev-screen-onboarding，小地图定位归 sr-od-dev-map-data。英文: train SR YOLO detect model, add detect class, merge detect classes, label screenshots, dataset layout.
 ---
 
 # 星铁画面识别模型
@@ -52,6 +52,8 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 训练完看报告：慢在哪一头，下次可以调什么 | `references/training.md` 第 3 节 |
 | 做一批标注：收截图、粗标、自己标、每张图发子 agent 复核、留出；框怎么画、准不准怎么判 | `references/labeling.md` |
 | 要派子 agent 复核一张图的标注：复核任务书怎么填、给它哪些材料 | `references/review_brief.md` |
+| 把已有的全部标注复查一遍（训练以前清标注）：脚本怎么筛、圈出来的怎么复核、怎么处理 | `references/labeling.md` 第 5 节 |
+| 派子 agent 复核脚本圈出来的框：全量复查的复核任务书 | `references/review_brief_full.md` |
 | 查重复的截图：怎么判、全量扫描报的三类（整张重复、重复的框、同一个东西标成了两个类）、入库前查、查出以后怎么处理 | `references/labeling.md` 第 4 节 |
 | 某个类的框有特别的画法；新加的类要不要记一条 | `references/special_classes.md` |
 | 自己在标注工具 X-AnyLabeling 里画框、改框 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节 |
