@@ -27,6 +27,10 @@ from sr_od.context.sr_context import SrContext
 from sr_od.context.sr_pc_controller import SrPcController
 from sr_od.operations.sr_operation import SrOperation
 
+#: 进入战斗子 op 交回这个状态是没打成(提示框没了才交回),不记一场战斗。
+#: 导入时取值:测试会把本模块的 DivUniEnterFight 换成替身,替身上没有它
+_FIGHT_NONE_STATUS: str = DivUniEnterFight.STATUS_NO_ENEMY
+
 
 class DivUniRunCombatRegion(SrOperation):
     """清完一个战斗类区域(普通战斗 / 精英 / 首领通用):从出生点往前走,
@@ -125,7 +129,7 @@ class DivUniRunCombatRegion(SrOperation):
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点
         # 函数);「往前走」的步数只在战后处理节点里清零(战斗挪了人物位置)
         self._level_type: str = ''  # 本层类型(起点节点现读;读不出为空串)
-        self._fights_won: int = 0  # 打赢的场数(「进入战斗」子 op 成功返回一次记一场)
+        self._fights_won: int = 0  # 打赢的场数(「进入战斗」子 op 打完交回一次记一场;交回没打成的不记)
         self._reached_door: bool = False  # 走到随意门前了吗(提示认出「随意门」或子 op 走到都算)
         self._door_pressed: bool = False  # 按过随意门吗(进门节点按过交互键就算)
         self._walk_steps: int = 0  # 已往前走的步数
@@ -193,7 +197,8 @@ class DivUniRunCombatRegion(SrOperation):
                                   equation_slot=self.equation_slot)
         op_result = sub_op.execute()
         if op_result.success:
-            self._fights_won += 1
+            if op_result.status != _FIGHT_NONE_STATUS:
+                self._fights_won += 1
             return self.round_success(status=op_result.status)
         return self._fail_with_evidence(
             f'战斗或战后收尾失败:{op_result.status}',
