@@ -187,8 +187,8 @@ class DivUniRunEventRegion(SrOperation):
         self._start_waits: int = 0  # 区域开始前连等未认出的轮数
         self._unknown_waits: int = 0  # 看站点状态连等未认出的轮数
         self._hint_miss_waits: int = 0  # 看站点状态键帽在但提示文字连着几轮没读到(读到就清零)
-        self._loot_press_count: int = 0  # 开战利品已按交互键的次数
-        self._loot_wait_rounds: int = 0  # 开战利品等到别的画面的连等轮数
+        self._loot_press_count: int = 0  # 这一个战利品箱已按交互键的次数(开掉一个清零)
+        self._loot_wait_rounds: int = 0  # 这一个战利品箱等到别的画面的连等轮数(开掉一个清零)
         self._failed_list: list[str] = []  # 没做成的事,按先后追加(规范 G36 的第三样)
 
     @operation_node(name='区域开始前', is_start_node=True)
@@ -421,6 +421,13 @@ class DivUniRunEventRegion(SrOperation):
         return self._fail_with_evidence(
             f'找事件画框那一步失败({op_result.status})', '', '找画框失败')
 
+    def _box_opened(self) -> OperationRoundResult:
+        """箱子开掉了:记上一条,这一个箱子的按键和等待计数清零(下一个箱子从头数)。"""
+        self._loot_opened = True
+        self._loot_press_count = 0
+        self._loot_wait_rounds = 0
+        return self.round_success(status=DivUniRunEventRegion.STATUS_LOOT_OPENED)
+
     @node_from(from_name='看站点状态', status=STATUS_AT_LOOT)
     @node_from(from_name='找画框', status=STATUS_AT_LOOT)
     @operation_node(name='开战利品')
@@ -432,9 +439,7 @@ class DivUniRunEventRegion(SrOperation):
             if not op_result.success:
                 return self._fail_with_evidence(
                     f'开战利品箱时选奇物失败({op_result.status})', '', '开战利品失败')
-            self._loot_opened = True
-            return self.round_success(
-                status=DivUniRunEventRegion.STATUS_LOOT_OPENED)
+            return self._box_opened()
         if is_in_explore(self.ctx, screen):
             text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, AREA_INTERACT_TEXT)
             if '战利品' in text:
@@ -449,9 +454,7 @@ class DivUniRunEventRegion(SrOperation):
                 return self.round_wait(status='已按交互键,等宝箱打开',
                                        wait=DivUniRunEventRegion.LOOT_PRESS_WAIT)
             # 提示没了或换成了别的字:箱子开掉了,人站原地,接着找画框
-            self._loot_opened = True
-            return self.round_success(
-                status=DivUniRunEventRegion.STATUS_LOOT_OPENED)
+            return self._box_opened()
         # 别的画面(说明弹窗之类没见过的中间页没有实机证据,不预先处理):
         # 等一轮;连等到封顶失败
         self._loot_wait_rounds += 1
