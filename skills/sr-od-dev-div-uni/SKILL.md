@@ -173,7 +173,7 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 
 「选择下一站」的操作单元 `DivUniChooseNextStation`（`src/sr_od/application/div_uni/operations/run/div_uni_choose_next_station.py`）传 `follow_priority=True` 时按 `level_type_priority` 挑站点卡：类型在名单里排得最靠前的优先，同类型取左起第一张，抽到的卡都不在名单里（或名单是空的）选左起第 1 张。它另有一个参数 `runnable_types`（能走的类型名单），只在 `follow_priority` 开着时起作用：传了就先筛出这一页里能走的卡（类型读得出、且类型在名单里的卡），有能走的卡就只在能走的卡里按 `level_type_priority` 挑，挑不出取能走的卡里左起第一张，不回参数的序号；能走的卡一张都没有、或名单是空的，照前面的办法挑。一局发起时传有层操作单元的几种层（战斗、精英、首领、冒险、财富、商店、休整、空白）。黑名单里的奇物：选奇物页不选、商店不买、铸造站不装配（商店购买、铸造站装配还没做，名单先存着）；选奇物页一页全是黑名单里的奇物时，照原来的规则挑一张，并记一条警告。「当前用哪一份」按账号记在 `DivUniConfig.strategy`（`src/sr_od/application/div_uni/div_uni_config.py`，文件 `config/<账号>/div_uni.yml`，默认「默认-通用」）；操作单元经 `ctx.div_uni_strategy_config` 拿当前生效的那份。记的名字在目录里找不到时记警告、退回「默认-通用」。
 
-名单接到操作单元的情况（没接的字段先存着，配置照常校验）：已接的是 `level_type_priority`（选下一站挑站点卡）和 `bless_priority`、`curio_priority`、`curio_blacklist`、`equation_priority`（选祝福、选奇物、选方程三个操作单元按名单挑卡）；还没接的是 `event_option_priority` 两份名单（做事件页的操作单元下一批接）和 `shop_type_priority`、三个「只购买优先级」开关（商店购买还没做）。
+名单接到操作单元的情况（没接的字段先存着，配置照常校验）：已接的是 `level_type_priority`（选下一站挑站点卡）、`bless_priority`、`curio_priority`、`curio_blacklist`、`equation_priority`（选祝福、选奇物、选方程三个操作单元按名单挑卡）和 `event_option_priority` 两份名单（做完事件页的操作单元 `DivUniDoEventPage` 按名单排出尝试顺序、逐个试；拿不到配置时当名单是空的）；还没接的是 `shop_type_priority`、三个「只购买优先级」开关（商店购买还没做）。
 
 ## 4. 自主推进
 
