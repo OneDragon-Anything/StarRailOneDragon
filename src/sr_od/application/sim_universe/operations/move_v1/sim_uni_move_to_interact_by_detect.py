@@ -113,7 +113,7 @@ class SimUniMoveToInteractByDetect(SrOperation):
         :param screen: 游戏截图
         :return:
         """
-        frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
+        frame_result = self.ctx.yolo_detector.sim_uni_detect(screen)
         filter_results = []
         for result in frame_result.results:
             if not result.detect_class.class_category == self.interact_class:

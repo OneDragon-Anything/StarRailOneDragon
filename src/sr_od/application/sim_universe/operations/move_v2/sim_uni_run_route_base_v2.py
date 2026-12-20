@@ -106,7 +106,7 @@ class SimUniRunRouteBaseV2(SrOperation):
         if len(entry_list) == 0:
             # SIFT 图标匹配失败时用 YOLO 兜底:入口距离远或视角偏离正面时,小图标纹理匹配不到
             # 但传送门本体 YOLO 可检;检测到即按方向返回 WITH_ENTRY,由 move_to_next 精确交互
-            frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
+            frame_result = self.ctx.yolo_detector.sim_uni_detect(screen)
             left = 0
             right = 0
             for result in frame_result.results:

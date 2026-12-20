@@ -89,7 +89,7 @@ class MoveToNextLevelV3(SrOperation):
         """
         screen = self.last_screenshot
 
-        frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
+        frame_result = self.ctx.yolo_detector.sim_uni_detect(screen)
 
         entry_angles: list[float] = []
         for result in frame_result.results:

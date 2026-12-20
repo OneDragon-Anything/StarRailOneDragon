@@ -117,7 +117,7 @@ class SimUniRunRespiteRouteV2(SimUniRunRouteBaseV2):
         self._view_down()
         screen = self.screenshot()
 
-        frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
+        frame_result = self.ctx.yolo_detector.sim_uni_detect(screen)
 
         with_event: bool = False
         for result in frame_result.results:
