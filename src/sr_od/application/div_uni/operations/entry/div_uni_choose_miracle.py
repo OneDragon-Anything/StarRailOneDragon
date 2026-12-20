@@ -4,6 +4,7 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
+    AREA_CLOSE_TEXT,
     NoticePopupState,
     close_notice_popup,
 )
@@ -13,7 +14,8 @@ from sr_od.operations.sr_operation import SrOperation
 
 class DivUniChooseMiracle(SrOperation):
     """在愿力满盈页选一张奇迹卡、点确认、关掉之后弹出的说明弹窗,往后走。
-    起点:差分宇宙-愿力满盈;终点三选一,随愿力满盈的出现时机和奇迹内容:
+    起点:差分宇宙-愿力满盈;中途可能先停在过路页「站点卡升级」(点空白
+    关掉接着判);落点三选一,随愿力满盈的出现时机和奇迹内容:
     开局选完面具以后 → 差分宇宙-选择方程;对局里从站点出口走到 →
     差分宇宙-选择下一站;奇迹选到「指定 1 个区域」这类时会落到
     差分宇宙-选择站点卡(选卡页,由 DivUniReachNextStationPage 的 card_slot 接着选)。
@@ -28,6 +30,9 @@ class DivUniChooseMiracle(SrOperation):
     STATUS_AT_CARD_PAGE: ClassVar[str] = '停在选择站点卡'
 
     MIRACLE_SLOT_LIST: ClassVar[list[int]] = [1, 2, 3]
+
+    #: 落点前的过路页:选完奇迹可能先停在这页,点空白关掉再判落点
+    CARD_UPGRADE_SCREEN: ClassVar[str] = '差分宇宙-站点卡升级'
 
     #: 选卡节点连等封顶(轮):点卡后「确认」变亮通常 1 秒内
     MAX_SELECT_WAITS: ClassVar[int] = 5
@@ -109,8 +114,16 @@ class DivUniChooseMiracle(SrOperation):
         if self.round_by_find_area(
                 screen, '差分宇宙-选择站点卡', '标题-选择站点卡').is_success:
             return self.round_success(status=DivUniChooseMiracle.STATUS_AT_CARD_PAGE)
+        # 「站点卡升级」是落点前的过路页:点空白关掉,接着再判落点;
+        # 关页同样计入落点连等上限,点完没关掉下一轮再点
+        if self.round_by_find_area(
+                screen, DivUniChooseMiracle.CARD_UPGRADE_SCREEN,
+                AREA_CLOSE_TEXT).is_success:
+            self.round_by_find_and_click_area(
+                screen, DivUniChooseMiracle.CARD_UPGRADE_SCREEN, AREA_CLOSE_TEXT,
+                pre_delay=0.3, success_wait=0, retry_wait=1)
         self._landing_waits += 1
         if self._landing_waits >= DivUniChooseMiracle.MAX_LANDING_WAITS:
             return self.round_fail(
-                status=f'关完弹窗后三个落点页都未出现,连续等待 {self._landing_waits} 轮')
+                status=f'关完弹窗后落点页都未出现,连续等待 {self._landing_waits} 轮')
         return self.round_retry(status='落点加载中', wait=1.5)
