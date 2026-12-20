@@ -90,3 +90,23 @@ area_list:
   - 1018
   text: 我方行动中
   lcs_percent: 0.9
+- area_name: 图标-波次小旗
+  area_type: template
+  pc_rect:
+  - 47
+  - 0
+  - 100
+  - 48
+  template_sub_dir: div_uni
+  template_id: wave_flag
+  template_match_threshold: 0.9
+- area_name: 图标-暂停按钮
+  area_type: template
+  pc_rect:
+  - 1842
+  - 27
+  - 1881
+  - 69
+  template_sub_dir: div_uni
+  template_id: pause_icon
+  template_match_threshold: 0.9

@@ -66,6 +66,12 @@ AREA_SETTLE_SUCCESS: str = '文本-探索成功'
 #: 中途被结算的结算页左上的大字
 AREA_SETTLE_INTERRUPTED: str = '文本-探索中断'
 
+#: 战斗画面名与它的两个全程图标区域(模板区):两个图标战斗全程都在,
+#: 都命中才算在战斗画面上(判法见 is_in_battle)
+BATTLE_SCREEN: str = '差分宇宙-战斗'
+AREA_BATTLE_WAVE_FLAG: str = '图标-波次小旗'
+AREA_BATTLE_PAUSE_BUTTON: str = '图标-暂停按钮'
+
 #: 画面横坐标中心(1920 宽画面);门板中心与它的偏差用来判对准
 SCREEN_CENTER_X: int = 960
 #: 门板中心横坐标换算转角用的纵深系数(实机实测,同 DivUniTurnView 说明)
@@ -839,3 +845,23 @@ def is_in_explore(ctx: SrContext, screen: MatLike) -> bool:
         return True
     return (read_area_text(ctx, screen, EXPLORE_SCREEN, AREA_MASK_LEVEL) != ''
             and read_area_text(ctx, screen, EXPLORE_SCREEN, AREA_EQUATION_NAME) != '')
+
+
+def is_in_battle(ctx: SrContext, screen: MatLike) -> bool:
+    """认「在战斗画面上」:左上角的波次小旗、右上角的暂停按钮两个图标
+    区域都命中才算。
+
+    两个图标战斗全程都在(含进战斗的开场演出);右下角「敌方行动中／
+    我方行动中」那两行字只在轮到一方行动时出现,一场战斗的大部分时间
+    不在,不拿它们判。别的玩法的战斗界面同位置也有这两个图标,所以画面
+    档不设识别标志(看画面的工具不会把这个画面认成精准命中,也判不出
+    「是差分宇宙的战斗」),只由差分宇宙的代码用本函数判。
+
+    :param ctx: 上下文(读画面档区域)
+    :param screen: 当前截图,RGB 口径
+    :return: 在战斗画面上返回 True
+    """
+    return (find_area(ctx=ctx, screen=screen, screen_name=BATTLE_SCREEN,
+                      area_name=AREA_BATTLE_WAVE_FLAG) == FindAreaResultEnum.TRUE
+            and find_area(ctx=ctx, screen=screen, screen_name=BATTLE_SCREEN,
+                          area_name=AREA_BATTLE_PAUSE_BUTTON) == FindAreaResultEnum.TRUE)

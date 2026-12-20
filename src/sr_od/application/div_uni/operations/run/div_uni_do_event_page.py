@@ -35,6 +35,7 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     find_event_options,
     find_text_center,
     is_event_options_page,
+    is_in_battle,
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
@@ -44,10 +45,6 @@ from sr_od.operations.sr_operation import SrOperation
 BATTLE_FAIL_SCREEN: str = '大世界-战斗失败'
 AREA_BATTLE_FAIL_TITLE: str = '标题-战斗失败'
 AREA_BATTLE_FAIL_CONTINUE: str = '点击空白区域继续'
-#: 战斗页与它行动标识
-BATTLE_SCREEN: str = '差分宇宙-战斗'
-AREA_ENEMY_TURN: str = '标识-敌方行动中'
-AREA_MY_TURN: str = '标识-我方行动中'
 #: 对局探索与它的标志
 AREA_FLOOR_TYPE: str = '楼层类型'
 #: 事件选项的三个后续选择页(判断去向按 奇物 → 祝福 → 方程 认)
@@ -119,7 +116,7 @@ class DivUniDoEventPage(SrOperation):
 
     #: 起点判定连等封顶(轮)
     START_MAX_WAITS: ClassVar[int] = 3
-    #: 判断去向连等封顶(轮):进战斗的开场动画要好几秒才出行动标识,留够
+    #: 判断去向连等封顶(轮):进战斗的开场动画要好几秒画面才稳定,留够
     UNKNOWN_MAX_WAITS: ClassVar[int] = 15
     #: 翻段封顶(次):实机见过选择前最多 5 段、选择后最多 4 段;对话若有
     #: 逐字出现的动画,点一下可能只是把字补全、要再点一下才翻段,段数会
@@ -230,8 +227,7 @@ class DivUniDoEventPage(SrOperation):
         if self.round_by_find_area(screen, EQUATION_SCREEN, AREA_EQUATION_TITLE).is_success:
             self._mark_recognized()
             return self.round_success(status=DivUniDoEventPage.STATUS_AT_EQUATION)
-        if (self.round_by_find_area(screen, BATTLE_SCREEN, AREA_ENEMY_TURN).is_success
-                or self.round_by_find_area(screen, BATTLE_SCREEN, AREA_MY_TURN).is_success):
+        if is_in_battle(self.ctx, screen):
             self._mark_recognized()
             return self.round_success(status=DivUniDoEventPage.STATUS_IN_BATTLE)
         if is_event_options_page(self.ctx, screen):

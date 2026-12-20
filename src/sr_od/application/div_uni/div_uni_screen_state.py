@@ -25,6 +25,7 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
     EQUATION_SCREEN,
     NEXT_STATION_SCREEN,
     SETTLE_SCREEN,
+    is_in_battle,
     is_in_explore,
 )
 from sr_od.context.sr_context import SrContext
@@ -47,9 +48,6 @@ TRANSIT_SCREENS: list[str] = [
     GET_CARD_SCREEN,
     LOSE_CARD_SCREEN,
 ]
-BATTLE_SCREEN: str = '差分宇宙-战斗'
-AREA_ENEMY_ACTING: str = '标识-敌方行动中'
-AREA_FRIENDLY_ACTING: str = '标识-我方行动中'
 MASK_SCREEN: str = '差分宇宙-欢愉假面'
 WILL_POWER_SCREEN: str = '差分宇宙-愿力满盈'
 ENTRY_SCREEN: str = '差分宇宙'
@@ -133,8 +131,7 @@ def get_div_uni_screen_state(ctx: SrContext, screen: MatLike) -> DivUniScreenSta
         if screen_utils.is_target_screen(ctx, screen, transit_screen):
             return DivUniScreenState.TRANSIT
 
-    if (screen_utils.find_area(ctx, screen, BATTLE_SCREEN, AREA_ENEMY_ACTING) == FindAreaResultEnum.TRUE
-            or screen_utils.find_area(ctx, screen, BATTLE_SCREEN, AREA_FRIENDLY_ACTING) == FindAreaResultEnum.TRUE):
+    if is_in_battle(ctx, screen):
         return DivUniScreenState.BATTLE_AFTER
     if (screen_utils.is_target_screen(ctx, screen, BLESS_SCREEN)
             or screen_utils.is_target_screen(ctx, screen, CURIO_SCREEN)):

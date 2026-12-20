@@ -21,7 +21,10 @@ from sr_od.application.div_uni.operations.run.div_uni_notice_popup import (
     close_notice_popup,
     find_notice_screen,
 )
-from sr_od.application.div_uni.operations.run.div_uni_run_utils import EXPLORE_SCREEN
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    EXPLORE_SCREEN,
+    is_in_battle,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.operations.technique import get_technique_point
@@ -31,22 +34,29 @@ class DivUniEnterFight(SrOperation):
     """打完眼前的一场战斗:对识别模型认出的「可攻击 / 被锁定」提示框发起
     攻击(可选先按秘技),等自动战斗打完,把战后的说明弹窗、选择祝福、
     选择方程、选择奇物各页处理掉,直到回到对局探索且连续 2 秒认不出
-    提示框。战斗动画、过场、位面首领战后的像素转场只等不判失败,总等待
-    由轮数封顶兜底。
+    提示框。战后每轮按画面判,先后是:战斗失败页就按战斗失败收场;说明
+    弹窗点空白关掉;战斗画面(用 is_in_battle 判,两个全程图标都命中)只等;
+    回到对局探索算完;选择祝福、选择方程、选择奇物各页照常选;都不是就按
+    「停在不认识的页面」连等,连等 UNKNOWN_PAGE_MAX_WAITS 轮(容画面过渡)
+    失败并写明认出的画面名、存图;战斗进行中的等待另由本节点的轮数封顶
+    兜底。
     起点:差分宇宙-探索(敌人在跟前,调用方已认到提示框),或战斗中、
     战后页面上(上一场还没收尾)。第一次进起点、又不在对局探索时,认一遍
-    「战斗或战后页面」的标志(战斗行动标识、战后各选择页、说明弹窗、
-    战斗失败页),认出任意一个才交给战后处理;一个都认不出等 1 秒再看,
-    连等 10 轮仍认不出失败「起点画面不是战斗或战后页面(认出的是「X」)」
-    (防在无关画面上把干等当战斗)。第二次以后进起点(攻击后、战后处理
-    回来)行为不变:什么都认不出也只等、不失败——战斗结束只看「进了
-    奖励页面」或「回到了对局探索」两个信号,中间状态一律只等。
+    「战斗或战后页面」的标志(战斗画面用 is_in_battle 判,战后各选择页按
+    标题、说明弹窗按关闭文字、战斗失败页按标题),认出任意一个才交给
+    战后处理;
+    一个都认不出等 1 秒再看,连等 10 轮仍认不出失败「起点画面不是战斗或
+    战后页面(认出的是「X」)」(防在无关画面上把干等当战斗)。第二次以后
+    进起点(攻击后、战后处理回来)行为不变:什么都认不出也只等、不失败
+    ——战斗结束只看「进了奖励页面」或「回到了对局探索」两个信号,中间
+    状态一律只等。
     终点:差分宇宙-探索(附近没有敌人)。
     副作用:不可逆——这场战斗打了就是打了,战后的祝福、奇物按规则选定、
     方程按位置选定,选定即生效;technique_first 开着时先按秘技,可能用掉
     秘技点;秘技点不足时游戏弹的补点窗口只点「取消」,不吃零食。
-    等待上限:「战后处理」最多等 MAX_WAIT_ROUNDS 轮、每轮等 2 秒(加识别
-    约 2.5 秒),约 4~5 分钟;那个节点另有 480 秒的时间兜底。
+    等待上限:「战斗还在打」的等待不变(「战后处理」最多等 MAX_WAIT_ROUNDS
+    轮、每轮等 2 秒(加识别约 2.5 秒),约 4~5 分钟;那个节点另有 480 秒的
+    时间兜底);停在不认识的页面另有连等封顶。
     耗时约 1 分钟,经 MCP 跑要用不等待结果的方式发起(block=false),
     再用 get_run_status 取结果。
 
@@ -89,11 +99,14 @@ class DivUniEnterFight(SrOperation):
     #: 第一次进起点、不在对局探索时的连等封顶(轮,每轮 1 秒):等画面
     #: 从过场里稳定出来
     MAX_START_WAITS: ClassVar[int] = 10
-    #: 「战斗或战后页面」的标志清单(画面,区域),第一次进起点、不在对局
-    #: 探索时逐个认,认出任意一个才算真的在战斗 / 战后流程里
+    #: 战后停在不认识的页面的连等封顶(轮,每轮等 WAIT_ROUND_WAIT 合计约
+    #: 19 秒):位面首领战后的像素过场 10 多秒,容得下它再留余量
+    UNKNOWN_PAGE_MAX_WAITS: ClassVar[int] = 8
+    #: 「战斗或战后页面」的标志清单(画面,区域):战后各选择页、说明弹窗、
+    #: 战斗失败页;第一次进起点、不在对局探索时逐个认,战斗画面另用
+    #: div_uni_run_utils.is_in_battle 判(两个全程图标都命中),认出任意
+    #: 一个才算真的在战斗 / 战后流程里
     BATTLE_PAGE_MARKS: ClassVar[list[tuple[str, str]]] = [
-        ('差分宇宙-战斗', '标识-敌方行动中'),
-        ('差分宇宙-战斗', '标识-我方行动中'),
         ('差分宇宙-选择祝福', '标题-选择祝福'),
         ('差分宇宙-选择方程', '标题-选择方程'),
         ('差分宇宙-选择奇物', '标题-选择奇物'),
@@ -126,6 +139,7 @@ class DivUniEnterFight(SrOperation):
         self.last_not_in_world_time: float = 0  # 上次不在对局探索(战斗/奖励页/过场)的时间
         self._started: bool = False  # 本次运行是否已进过一次起点节点
         self._start_waits: int = 0  # 第一次进起点时等「战斗或战后页面」标志的连等轮数
+        self._unknown_waits: int = 0  # 战后处理停在不认识的页面的连等轮数
 
     def handle_init(self) -> None:
         """每次 execute 前把三个计时按当下重置,起点加固状态归零。"""
@@ -155,20 +169,24 @@ class DivUniEnterFight(SrOperation):
             return self.round_success(status=DivUniEnterFight.STATUS_ON_EXPLORE)
         if not self._started:
             # 第一次进起点(等它认出标志或等满 10 轮,这段判定才算走完):
-            # 不在对局探索时认「战斗或战后页面」的标志,防在无关画面
+            # 不在对局探索时认「战斗或战后页面」的标志(战斗画面用
+            # is_in_battle 判,其余按各自标题 / 关闭文字),防在无关画面
             # (如实机的事件对话页)上把干等当战斗
-            for mark_screen, mark_area in DivUniEnterFight.BATTLE_PAGE_MARKS:
-                if self.round_by_find_area(screen, mark_screen, mark_area).is_success:
-                    self._started = True
-                    break
+            if is_in_battle(self.ctx, screen):
+                self._started = True
             else:
-                self._start_waits += 1
-                if self._start_waits > DivUniEnterFight.MAX_START_WAITS:
-                    screen_name = self.check_and_update_current_screen(screen)
-                    return self.round_fail(status=(
-                        '起点画面不是战斗或战后页面'
-                        f'(认出的是「{screen_name if screen_name else "未认出"}」)'))
-                return self.round_wait(status='起点画面未认出战斗或战后标志,再等一轮', wait=1)
+                for mark_screen, mark_area in DivUniEnterFight.BATTLE_PAGE_MARKS:
+                    if self.round_by_find_area(screen, mark_screen, mark_area).is_success:
+                        self._started = True
+                        break
+                else:
+                    self._start_waits += 1
+                    if self._start_waits > DivUniEnterFight.MAX_START_WAITS:
+                        screen_name = self.check_and_update_current_screen(screen)
+                        return self.round_fail(status=(
+                            '起点画面不是战斗或战后页面'
+                            f'(认出的是「{screen_name if screen_name else "未认出"}」)'))
+                    return self.round_wait(status='起点画面未认出战斗或战后标志,再等一轮', wait=1)
         # 奖励页面、战斗中、过场:刷新「进过战斗」计时,交给战后处理
         # (起点判定走完以后再进本节点,什么都不认出也只等不失败)
         self.last_not_in_world_time = now
@@ -243,18 +261,27 @@ class DivUniEnterFight(SrOperation):
             # 战斗失败页的「点击空白区域继续」与说明弹窗关闭文字同位,
             # 先判它,防止把失败页当成弹窗去点空白
             return self.round_fail(status=DivUniEnterFight.STATUS_BATTLE_LOST)
-        # 说明弹窗(战后「获得物品」这类)最先看:每轮先看一眼,有就点掉,
-        # 不假设它在哪一步弹
+        # 说明弹窗排在战斗画面前先看(不假设它在哪一步弹):战斗中弹一层
+        # 弹窗、底下战斗界面的两个图标还在时,先点掉才不会一直判成战斗进行中
         if find_notice_screen(self, screen) is not None:
+            self._unknown_waits = 0
             self.last_not_in_world_time = time.time()
             return close_notice_popup(self, screen, self._popup_state)
+        # 战斗还在打(is_in_battle 两个全程图标都命中):只等,总等待由本
+        # 节点的轮数封顶和时间兜底管
+        if is_in_battle(self.ctx, screen):
+            self._unknown_waits = 0
+            self.last_not_in_world_time = time.time()
+            return self.round_wait(status='战斗进行中,继续等',
+                                   wait=DivUniEnterFight.WAIT_ROUND_WAIT)
         if self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
             # 回到对局探索:这场战斗的页面处理完了,回起点节点重新判去向
             self._popup_state.reset()
             return self.round_success(status='已回到对局探索')
-        # 以下是战斗动画、过场、奖励页面:刷新「进过战斗」计时(只等不判失败)
-        self.last_not_in_world_time = time.time()
         if self.round_by_find_area(screen, '差分宇宙-选择祝福', '标题-选择祝福').is_success:
+            # 认出战后选择页 = 有进展:连等计数归零
+            self._unknown_waits = 0
+            self.last_not_in_world_time = time.time()
             sub_op = DivUniChooseBless(self.ctx)
             op_result = sub_op.execute()
             if op_result.success:
@@ -266,12 +293,16 @@ class DivUniEnterFight(SrOperation):
                     status='子 op 没认出选择页,画面可能在切换,再看一轮', wait=1)
             return self.round_fail(status=op_result.status)
         if self.round_by_find_area(screen, '差分宇宙-选择方程', '标题-选择方程').is_success:
+            self._unknown_waits = 0
+            self.last_not_in_world_time = time.time()
             sub_op = DivUniChooseEquation(self.ctx, equation_slot=self.equation_slot)
             op_result = sub_op.execute()
             if op_result.success:
                 return self.round_success(status='已选完一页选择方程,继续判战后去向')
             return self.round_fail(status=op_result.status)
         if self.round_by_find_area(screen, '差分宇宙-选择奇物', '标题-选择奇物').is_success:
+            self._unknown_waits = 0
+            self.last_not_in_world_time = time.time()
             sub_op = DivUniChooseCurio(self.ctx)
             op_result = sub_op.execute()
             if op_result.success:
@@ -280,5 +311,18 @@ class DivUniEnterFight(SrOperation):
                 return self.round_wait(
                     status='子 op 没认出选择页,画面可能在切换,再看一轮', wait=1)
             return self.round_fail(status=op_result.status)
-        return self.round_wait(status='战斗进行中,继续等',
+        # 不是战斗画面、不是弹窗、不在对局探索、不是战后选择页:停在不认识
+        # 的页面,连等封顶(容画面过渡),到顶失败并写明停在哪页
+        self._unknown_waits += 1
+        if self._unknown_waits > DivUniEnterFight.UNKNOWN_PAGE_MAX_WAITS:
+            screen_name = self.check_and_update_current_screen(screen)
+            file_name = self.save_screenshot(prefix='战后处理失败')
+            log.info('%s 停在不认识的页面(认出的是「%s」),存图 %s',
+                     self.display_name, screen_name if screen_name else '未认出',
+                     file_name)
+            return self.round_fail(status=(
+                f'战后停在不认识的页面'
+                f'(认出的是「{screen_name if screen_name else "未认出"}」)'))
+        self.last_not_in_world_time = time.time()
+        return self.round_wait(status='停在不认识的页面,再看一轮',
                                wait=DivUniEnterFight.WAIT_ROUND_WAIT)
