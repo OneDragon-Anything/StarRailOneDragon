@@ -97,6 +97,8 @@ class DivUniRunAdventureRegion(SrOperation):
       已知画面;
     - 「右下角有交互提示,文字连续几轮没读到」:键帽认出但提示文字连几轮
       读不出;
+    - 「说明弹窗关不完(…)」:说明弹窗没关掉,人在弹窗上;括号里是关弹窗那
+      一步的失败状态;
     - 「没找到挑战起点线:往前走满 12 步也没出「F 开始挑战」(最后看到的
       提示:…)」:人在起点线和门之间的路上,门还睡着;可先人工走到起点线
       再重新发起;
@@ -413,7 +415,11 @@ class DivUniRunAdventureRegion(SrOperation):
     @node_from(from_name='看站点状态', status=STATUS_NOTICE_POPUP)
     @operation_node(name='关说明弹窗')
     def close_popup(self) -> OperationRoundResult:
-        return close_notice_popup(self, self.last_screenshot, self._popup_state)
+        result = close_notice_popup(self, self.last_screenshot, self._popup_state)
+        if result.is_fail:
+            return self._fail_with_evidence(
+                f'说明弹窗关不完({result.status})', '说明弹窗没关完', '关说明弹窗失败')
+        return result
 
     @node_from(from_name='看站点状态', status=STATUS_CHALLENGE_RUNNING)
     @node_from(from_name='开始挑战', status=STATUS_CHALLENGE_STARTED)

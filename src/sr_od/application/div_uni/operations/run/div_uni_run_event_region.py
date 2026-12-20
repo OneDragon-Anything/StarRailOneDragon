@@ -346,8 +346,6 @@ class DivUniRunEventRegion(SrOperation):
     def close_popup(self) -> OperationRoundResult:
         result = close_notice_popup(self, self.last_screenshot, self._popup_state)
         if result.is_fail:
-            # 不照冒险站把公共函数的结果直接交回:那样失败状态带不了
-            # 「;这一层做成了:…」,运行结果里没有三样,也不存图
             return self._fail_with_evidence(
                 f'说明弹窗关不完({result.status})', '说明弹窗没关完', '关说明弹窗失败')
         return result
