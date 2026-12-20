@@ -1,4 +1,5 @@
 import concurrent.futures
+import threading
 
 from cv2.typing import MatLike
 
@@ -16,65 +17,83 @@ class YoloScreenDetector:
                  sim_uni_model_download_url: str,
                  world_patrol_model_download_url: str,
                  sim_uni_model_name: str | None = None,
-                 world_patrol_model_name: str | None = None,
+                 sim_uni_gpu: bool = False,
                  standard_resolution_w: int = 1920,
                  standard_resolution_h: int = 1080
                  ):
-        # 本类不持有上下文,两个模型的下载根地址由构造方按模型配置算好传入
+        # 本类不持有上下文:两个模型的下载根地址、模拟宇宙按需建用的模型名和显卡开关,由构造方按模型配置算好传入
         self.sim_uni_model_download_url: str = sim_uni_model_download_url
         self.world_patrol_model_download_url: str = world_patrol_model_download_url
 
         self.standard_resolution_w: int = standard_resolution_w
         self.standard_resolution_h: int = standard_resolution_h
 
+        self._build_lock: threading.Lock = threading.Lock()  # 建模型要互斥:两个线程同时第一次用会各下载一次、写同一个文件
+
         self.sim_uni_yolo: Yolov8Detector | None = None  # 模拟宇宙用的模型
-        self.sim_uni_model_name: str = sim_uni_model_name
-        if sim_uni_model_name is not None:
-            self.sim_uni_yolo = Yolov8Detector(
-                model_download_url=self.sim_uni_model_download_url,
-                model_parent_dir_path=yolo_config_utils.get_model_category_dir('sim_uni'),
-                model_name=sim_uni_model_name,
-            )
+        # 模型对象在的时候是它的名字;不在的时候是下一次按需建要用的名字;空值表示不按需建
+        self.sim_uni_model_name: str | None = sim_uni_model_name
+        self.sim_uni_gpu: bool = sim_uni_gpu
 
         self.world_patrol_yolo: Yolov8Detector | None = None  # 锄大地用的模型
-        self.world_patrol_model_name: str = world_patrol_model_name
-        if world_patrol_model_name is not None:
-            self.world_patrol_yolo = Yolov8Detector(
-                model_download_url=self.world_patrol_model_download_url,
-                model_parent_dir_path=yolo_config_utils.get_model_category_dir('world_patrol'),
-                model_name=world_patrol_model_name
-            )
+        self.world_patrol_model_name: str | None = None  # 锄大地模型的名字;模型对象不在的时候是空值
 
         self.last_async_future: concurrent.futures.Future | None = None  # 上一次异步回调
         self.last_detect_result: DetectFrameResult | None = None  # 上一次识别结果
 
-    def init_world_patrol_model(self, model_name: str, gpu: bool = False) -> None:
-        """
-        重新初始化模型
-        """
-        if model_name == self.world_patrol_model_name:
-            return
-        self.world_patrol_model_name = model_name
-        self.world_patrol_yolo = Yolov8Detector(
-            model_download_url=self.world_patrol_model_download_url,
-            model_parent_dir_path=yolo_config_utils.get_model_category_dir('world_patrol'),
+    @staticmethod
+    def _new_yolo(download_url: str, category: str, model_name: str, gpu: bool) -> Yolov8Detector:
+        return Yolov8Detector(
+            model_download_url=download_url,
+            model_parent_dir_path=yolo_config_utils.get_model_category_dir(category),
             model_name=model_name,
             gpu=gpu
         )
 
+    @staticmethod
+    def _is_reusable(yolo: Yolov8Detector | None, built_name: str | None,
+                     model_name: str, gpu: bool) -> bool:
+        return yolo is not None and built_name == model_name and yolo.gpu == gpu
+
+    def _get_sim_uni_yolo(self) -> Yolov8Detector | None:
+        if self.sim_uni_yolo is not None:
+            return self.sim_uni_yolo
+        if self.sim_uni_model_name is None:
+            return None
+        with self._build_lock:
+            if self.sim_uni_yolo is not None:
+                return self.sim_uni_yolo
+            self.sim_uni_yolo = self._new_yolo(self.sim_uni_model_download_url, 'sim_uni',
+                                               self.sim_uni_model_name, self.sim_uni_gpu)
+            return self.sim_uni_yolo
+
+    def _require_sim_uni_yolo(self) -> Yolov8Detector:
+        yolo = self._get_sim_uni_yolo()
+        if yolo is None:
+            raise RuntimeError('模拟宇宙的识别模型还没有建,这个检测器也没配按需建用的模型名')
+        return yolo
+
+    def init_world_patrol_model(self, model_name: str, gpu: bool = False) -> None:
+        """
+        已有的模型名字和显卡开关都与要求的一致就复用;否则建一个新的,建成了才换上
+        """
+        with self._build_lock:
+            if self._is_reusable(self.world_patrol_yolo, self.world_patrol_model_name, model_name, gpu):
+                return
+            yolo = self._new_yolo(self.world_patrol_model_download_url, 'world_patrol', model_name, gpu)
+            self.world_patrol_model_name = model_name
+            self.world_patrol_yolo = yolo
+
     def init_sim_uni_model(self, model_name: str, gpu: bool = False) -> None:
         """
-        重新初始化模型
+        已有的模型名字和显卡开关都与要求的一致就复用;否则建一个新的,建成了才换上
         """
-        if model_name == self.sim_uni_model_name:
-            return
-        self.sim_uni_model_name = model_name
-        self.sim_uni_yolo = Yolov8Detector(
-            model_download_url=self.sim_uni_model_download_url,
-            model_parent_dir_path=yolo_config_utils.get_model_category_dir('sim_uni'),
-            model_name=model_name,
-            gpu=gpu
-        )
+        with self._build_lock:
+            if self._is_reusable(self.sim_uni_yolo, self.sim_uni_model_name, model_name, gpu):
+                return
+            yolo = self._new_yolo(self.sim_uni_model_download_url, 'sim_uni', model_name, gpu)
+            self.sim_uni_model_name = model_name
+            self.sim_uni_yolo = yolo
 
     def detect_should_attack_in_world(self, screen: MatLike, detect_time: float) -> DetectFrameResult:
         """大世界画面下使用 识别当前的可攻击状态(有被怪物锁定的标志、有可攻击的标志)。"""
@@ -155,14 +174,20 @@ class YoloScreenDetector:
         target_direction = 's' if max_direction is None else max_direction
         return with_alert, target_direction
 
+    def sim_uni_detect(self, screen: MatLike) -> DetectFrameResult:
+        """
+        模拟宇宙中找目标用的识别,不限定类别
+        """
+        return self._require_sim_uni_yolo().run(screen)
+
     def sim_uni_combat_detect(self, screen: MatLike, screenshot_time: float) -> DetectFrameResult:
         """
         模拟宇宙中战斗楼层使用的识别
         :return:
         """
-        return self.sim_uni_yolo.run(screen, run_time=screenshot_time,
-                                     category_list=['普通怪', '界面提示被锁定', '界面提示可攻击',
-                                                    '模拟宇宙下层入口', '模拟宇宙下层入口未激活'])
+        return self._require_sim_uni_yolo().run(screen, run_time=screenshot_time,
+                                                category_list=['普通怪', '界面提示被锁定', '界面提示可攻击',
+                                                               '模拟宇宙下层入口', '模拟宇宙下层入口未激活'])
 
 def __debug():
     from sr_od.context.sr_context import SrContext

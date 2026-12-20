@@ -240,6 +240,8 @@ class SrContext(OneDragonContext):
         self.yolo_detector: YoloScreenDetector = YoloScreenDetector(
             sim_uni_model_download_url=self.model_config.get_model_download_base_url('sim_uni'),
             world_patrol_model_download_url=self.model_config.get_model_download_base_url('world_patrol'),
+            sim_uni_model_name=self.model_config.sim_uni,
+            sim_uni_gpu=self.model_config.sim_uni_gpu,
             standard_resolution_h=self.project_config.screen_standard_height,
             standard_resolution_w=self.project_config.screen_standard_width
         )
