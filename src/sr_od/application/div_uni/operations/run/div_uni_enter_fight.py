@@ -50,7 +50,8 @@ class DivUniEnterFight(SrOperation):
     进起点(攻击后、战后处理回来)行为不变:什么都认不出也只等、不失败
     ——战斗结束只看「进了奖励页面」或「回到了对局探索」两个信号,中间
     状态一律只等。
-    终点:差分宇宙-探索(附近没有敌人)。
+    终点:差分宇宙-探索(附近没有敌人)。打过和没打过收场都是这一个状态,
+    打进战斗的场数看属性 fights_started。
     副作用:不可逆——这场战斗打了就是打了,战后的祝福、奇物按规则选定、
     方程按位置选定,选定即生效;technique_first 开着时先按秘技,可能用掉
     秘技点;秘技点不足时游戏弹的补点窗口只点「取消」,不吃零食。
@@ -130,6 +131,10 @@ class DivUniEnterFight(SrOperation):
         self.equation_slot: int = equation_slot  # 选择方程页每页选左起第几张(1 起)
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
         self._wait_rounds: int = 0  # 战后处理节点的累计轮数
+        #: 本次运行打进战斗的场数:按过攻击或秘技以后头一回看到战斗或战后
+        #: 页面记一场;运行失败时不可用
+        self.fights_started: int = 0
+        self._attack_pending: bool = False  # 按过攻击或秘技、还没看到进战斗
         self._popup_state: NoticePopupState = NoticePopupState(
             max_clicks=DivUniEnterFight.MAX_POPUP_CLICKS)
         # 三个计时(参照模拟宇宙进战斗的用法)在 handle_init 里按当下重置
@@ -141,13 +146,15 @@ class DivUniEnterFight(SrOperation):
         self._unknown_waits: int = 0  # 战后处理停在不认识的页面的连等轮数
 
     def handle_init(self) -> None:
-        """每次 execute 前把三个计时按当下重置,起点加固状态归零。"""
+        """每次 execute 前把三个计时按当下重置,起点加固状态和场数归零。"""
         now = time.time()
         self.last_alert_time = now
         self.last_no_alert_time = now
         self.last_not_in_world_time = now
         self._started = False
         self._start_waits = 0
+        self.fights_started = 0
+        self._attack_pending = False
 
     @node_from(from_name='攻击', status=STATUS_ATTACKED)
     @node_from(from_name='战后处理')
@@ -184,6 +191,9 @@ class DivUniEnterFight(SrOperation):
                     return self.round_wait(status='起点画面未认出战斗或战后标志,再等一轮', wait=1)
         # 奖励页面、战斗中、过场:刷新「进过战斗」计时,交给战后处理
         # (起点判定走完以后再进本节点,什么都不认出也只等不失败)
+        if self._attack_pending:
+            self.fights_started += 1
+            self._attack_pending = False
         self.last_not_in_world_time = now
         return self.round_success(status=DivUniEnterFight.STATUS_NOT_EXPLORE)
 
@@ -226,10 +236,12 @@ class DivUniEnterFight(SrOperation):
                 # 3D 场景秘技是按键触发,没有屏上控件
                 self.ctx.controller.use_technique()
                 log.info('%s 秘技点 %d,先按秘技开战', self.display_name, points)
+                self._attack_pending = True
                 return self.round_success(status=DivUniEnterFight.STATUS_ATTACKED,
                                           wait=DivUniEnterFight.ATTACK_SETTLE_WAIT)
         # 3D 场景攻击没有屏上控件,对画面中心的点击就是发起攻击(打空无副作用)
         self.ctx.controller.initiate_attack()
+        self._attack_pending = True
         return self.round_success(status=DivUniEnterFight.STATUS_ATTACKED,
                                   wait=DivUniEnterFight.ATTACK_SETTLE_WAIT)
 
