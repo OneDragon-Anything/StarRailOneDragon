@@ -24,7 +24,7 @@
 | 来路 | 什么时候发生 | 建哪个 | 用什么模型名和显卡开关 |
 |---|---|---|---|
 | 按需建 | 两个模拟宇宙识别方法被调用，`sim_uni_yolo` 还是空的 | 模拟宇宙 | 检测器构造时记下的那两个值（`SrContext` 构造时从模型配置读的 `sim_uni`、`sim_uni_gpu`） |
-| `SrContext.init_for_sim_uni()` | 模拟宇宙应用的起点节点（差分宇宙有两个操作单元的起点节点也调它） | 模拟宇宙 | 调用时现读模型配置的 `sim_uni`、`sim_uni_gpu` |
+| `SrContext.init_for_sim_uni()` | 模拟宇宙应用的起点节点 | 模拟宇宙 | 调用时现读模型配置的 `sim_uni`、`sim_uni_gpu` |
 | `SrContext.init_for_world_patrol()` | 锄大地应用里「加载路线」的节点，有路线可跑的时候 | 锄大地 | 调用时现读模型配置的 `world_patrol`、`world_patrol_gpu` |
 
 两条规矩：

@@ -57,6 +57,9 @@ from sr_od.application.div_uni.operations.run.div_uni_run_adventure_region impor
 from sr_od.application.div_uni.operations.run.div_uni_run_combat_region import (
     DivUniRunCombatRegion,
 )
+from sr_od.application.div_uni.operations.run.div_uni_run_event_region import (
+    DivUniRunEventRegion,
+)
 from sr_od.application.div_uni.operations.run.div_uni_run_pass_through_region import (
     DivUniRunPassThroughRegion,
 )
@@ -108,7 +111,7 @@ class DivUniRunGame(SrOperation):
     → 一站一站循环(认层 → 调这一层的层操作单元 → 过门弹窗链 → 选下一站)
     → 最后一站等通关结算页收场。层操作单元失败:暂离重进 1 次,再失败退出
     当前局(点暂停菜单的「结束并结算」);打输了走同一条路。认出没有层操作
-    单元的层(事件、奖励、异常、铸造、储蓄间)不重进,直接退出当前局。
+    单元的层(奖励、异常、铸造、储蓄间)不重进,直接退出当前局。
     起点:八类画面人停在哪一类都行——开局三页、对局探索(出生点或层里)、
     暂停菜单、选择下一站页、过门途中的页面(面具升级、选择站点卡、信标
     已部署、站点卡升级、获得站点卡、失去站点卡、说明弹窗)、战后页面
@@ -170,11 +173,11 @@ class DivUniRunGame(SrOperation):
     STATUS_STATION_ENTERED: ClassVar[str] = '已进入下一站'
     STATUS_RETRY_CHOOSE: ClassVar[str] = '选下一站失败,重试一次'
 
-    #: 表里有层操作单元的层类型(战斗、精英、首领、冒险、财富、商店、
+    #: 表里有层操作单元的层类型(战斗、精英、首领、冒险、事件、财富、商店、
     #: 休整、空白),传给选下一站的能走名单;建层操作单元的分派见
     #: _build_layer_op,两边同源
     RUNNABLE_TYPES: ClassVar[list[str]] = [
-        '战斗', '精英', '首领', '冒险', '财富', '商店', '休整', '空白',
+        '战斗', '精英', '首领', '冒险', '事件', '财富', '商店', '休整', '空白',
     ]
     #: 面具固定选第 1 行:挑战配置里没有选面具的字段
     MASK_SLOT_DEFAULT: ClassVar[int] = 1
@@ -238,7 +241,7 @@ class DivUniRunGame(SrOperation):
     @classmethod
     def _build_layer_op(cls, ctx: SrContext, level_type: str) -> SrOperation | None:
         """「层类型 → 层操作单元」的表:给层类型,回造好的层操作单元,
-        表里没有(事件、奖励、异常、铸造、储蓄间)回 None。"""
+        表里没有(奖励、异常、铸造、储蓄间)回 None。"""
         if level_type == '战斗':
             return DivUniRunCombatRegion(ctx, technique_first=True, equation_slot=1)
         if level_type in ('精英', '首领'):
@@ -247,6 +250,8 @@ class DivUniRunGame(SrOperation):
                 ctx, technique_first=ctx.game_config.use_quirky_snacks, equation_slot=1)
         if level_type == '冒险':
             return DivUniRunAdventureRegion(ctx)
+        if level_type == '事件':
+            return DivUniRunEventRegion(ctx, equation_slot=1)
         if level_type in ('财富', '商店', '休整', '空白'):
             return DivUniRunPassThroughRegion(ctx)
         return None

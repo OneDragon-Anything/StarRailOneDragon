@@ -130,7 +130,6 @@ class DivUniEnterFight(SrOperation):
         self.equation_slot: int = equation_slot  # 选择方程页每页选左起第几张(1 起)
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
         self._wait_rounds: int = 0  # 战后处理节点的累计轮数
-        self._model_loaded: bool = False  # 识别模型是否已在本 op 里加载过
         self._popup_state: NoticePopupState = NoticePopupState(
             max_clicks=DivUniEnterFight.MAX_POPUP_CLICKS)
         # 三个计时(参照模拟宇宙进战斗的用法)在 handle_init 里按当下重置
@@ -155,10 +154,6 @@ class DivUniEnterFight(SrOperation):
     @operation_node(name='进入战斗', is_start_node=True)
     def check_screen(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        if not self._model_loaded:
-            # 经 MCP 单跑时没有别的代码加载识别模型,起点这里加载一次
-            self.ctx.init_for_sim_uni()
-            self._model_loaded = True
         now = time.time()
         if self.round_by_find_area(screen, EXPLORE_SCREEN, '楼层类型').is_success:
             # 回到对局探索:没有提示框的计时从现在重新起算

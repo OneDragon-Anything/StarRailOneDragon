@@ -132,15 +132,10 @@ class DivUniRunCombatRegion(SrOperation):
         self._press_count: int = 0  # 进门节点已按交互键的次数
         self._start_waits: int = 0  # 区域开始前连等未认出的轮数
         self._hint_miss_waits: int = 0  # 识别入口键帽在但随意门文字没读到的连等轮数
-        self._model_loaded: bool = False  # 识别模型是否已在本 op 里加载过
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_region(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        if not self._model_loaded:
-            # 经 MCP 单跑时没有别的代码加载识别模型,起点这里加载一次
-            self.ctx.init_for_sim_uni()
-            self._model_loaded = True
         screen_name = self.check_and_update_current_screen(
             screen, screen_name_list=[EXPLORE_SCREEN])
         if screen_name == EXPLORE_SCREEN:
