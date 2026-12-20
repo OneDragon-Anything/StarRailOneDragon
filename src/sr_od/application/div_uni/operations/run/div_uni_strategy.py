@@ -8,6 +8,10 @@ from dataclasses import dataclass
 
 from one_dragon.utils.str_utils import longest_common_subsequence_length
 from sr_od.application.div_uni.obs.recognizers.div_uni_choose_common import CardRead
+from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
+    EventOptionRead,
+    EventPageRead,
+)
 
 #: 事件名粗筛阈值:清单事件名和画面事件名两个方向的比例都要不低于它
 EVENT_NAME_SIMILARITY: float = 0.75
@@ -259,23 +263,6 @@ def pick_station_slot(reads: list[dict], priority: list[str]) -> int | None:
 
 
 @dataclass
-class EventOptionRead:
-    """事件页读到的一个选项(从画面上读出来是下一批的事,本文件只定义类型)。"""
-
-    slot: int  # 从上往下第几个,从 1 起(本页 options 的序号,读数时现定)
-    title: str | None  # 标题行读数;没读到是 None
-    selectable: bool | None  # True 能选 / False 灰色不可选 / None 判不出
-
-
-@dataclass
-class EventPageRead:
-    """事件页的一页读数。"""
-
-    event_name: str | None  # 左下角的事件名;没读出是 None
-    options: list[EventOptionRead]  # 各选项,从上到下
-
-
-@dataclass
 class PlannedOption:
     """``plan_event_options`` 交出的一项:按哪个顺序试哪个选项。"""
 
@@ -285,7 +272,7 @@ class PlannedOption:
 
 
 def match_option(event_name: str | None, title: str | None,
-                 strategy: DivUniStrategy) -> EventOptionEntry | None:
+                 strategy: DivUniStrategy | None) -> EventOptionEntry | None:
     """认画面上的一个选项是清单里的哪一条。
 
     先事件名粗筛(两个方向都要 ≥ ``EVENT_NAME_SIMILARITY``;画面事件名没读出
@@ -295,15 +282,16 @@ def match_option(event_name: str | None, title: str | None,
 
     :param event_name: 画面左下角的事件名;没读出传 None
     :param title: 画面上的选项标题行
-    :param strategy: 策略数据
+    :param strategy: 策略数据;策略配置拿不到传 None,两份名单当空的
     :return: 对上的清单条目(带档位);没列到返回 None
     """
     if title is None or not normalize_text(title):
         return None
+    priority = {} if strategy is None else strategy.event_option_priority
     best: EventOptionEntry | None = None
     best_score: float = 0.0
     for tier in ('prefer', 'avoid'):
-        for entry in strategy.event_option_priority.get(tier, []):
+        for entry in priority.get(tier, []):
             if event_name is not None and not similar_both_way(
                     entry.event, event_name, EVENT_NAME_SIMILARITY):
                 continue
@@ -317,7 +305,7 @@ def match_option(event_name: str | None, title: str | None,
 
 
 def plan_event_options(reads: EventPageRead,
-                       strategy: DivUniStrategy) -> list[PlannedOption]:
+                       strategy: DivUniStrategy | None) -> list[PlannedOption]:
     """把一页事件选项读数排成尝试顺序。回的永远是输入的一个排列,不会回空。
 
     排序:①清单里优先选的、能选的,按清单里的先后;②没列到的、能选的,
@@ -325,10 +313,12 @@ def plan_event_options(reads: EventPageRead,
     排最后,先按 ①②③ 的档位再按画面从上到下。没读到字、判不出灰亮的当能选。
 
     :param reads: 一页读数
-    :param strategy: 策略数据
+    :param strategy: 策略数据;策略配置拿不到传 None,两份名单当空的——
+        排出来是画面从上到下、灰色的最后
     :return: 每个输入选项一项,try_order 从 1 起按尝试先后
     """
-    prefer_list = strategy.event_option_priority.get('prefer', [])
+    priority = {} if strategy is None else strategy.event_option_priority
+    prefer_list = priority.get('prefer', [])
     prefer_index: dict[tuple[str, str], int] = {
         (entry.event, entry.option): idx for idx, entry in enumerate(prefer_list)}
 

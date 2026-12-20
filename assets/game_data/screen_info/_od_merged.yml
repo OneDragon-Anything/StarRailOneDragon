@@ -22421,6 +22421,13 @@
     - 100
     - 1830
     - 960
+  - area_name: 读数-事件名
+    area_type: none
+    pc_rect:
+    - 188
+    - 955
+    - 760
+    - 1004
 - screen_id: div_uni_get_curio
   screen_name: 差分宇宙-获得奇物
   pc_alt: false

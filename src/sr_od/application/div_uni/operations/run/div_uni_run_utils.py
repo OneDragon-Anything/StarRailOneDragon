@@ -14,8 +14,9 @@ import numpy as np
 from cv2.typing import MatLike
 
 from one_dragon.base.geometry.point import Point
+from one_dragon.base.geometry.rectangle import Rect
 from one_dragon.base.screen.screen_utils import FindAreaResultEnum, find_area
-from one_dragon.utils import str_utils
+from one_dragon.utils import cv2_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from sr_od.context.sr_context import SrContext
 
@@ -156,6 +157,27 @@ AREA_CONFIRM_BTN: str = '按钮-确定'
 AREA_OPTION_COLUMN: str = '区域-选项列'
 #: 事件选项页画面级判定的文字标志(星标由 find_event_options 现找)
 AREA_OPTIONS_MARK_BLESS: str = '标志-查看祝福与方程'
+#: 左下角事件名所在的框(画面档纯定位区),read_event_name 从这里整行读
+AREA_EVENT_NAME: str = '读数-事件名'
+#: 标题行裁片纵向从星标中心往上、往下各取多少像素:带检测的识别对裁片
+#: 上下沿离散地敏感(离线 159 项上取 17/20/24 都读对最多,取 14 或 22 掉项
+#: 且会被切碎),24 是读对最多的一档里离「被切碎」最远的
+EVENT_TITLE_HALF_HEIGHT: int = 24
+#: 标题行裁片横向从星标中心往右多少像素起:等于模拟宇宙的「图标框左沿往右
+#: 30 像素」(星标模板宽 23);文字左沿实测在星标中心右边 25~39 像素,取 14~28
+#: 读对项数持平,取 32 裁掉标题首字掉项(离线核对口径)
+EVENT_TITLE_LEFT_OFFSET: int = 18
+#: 标题行裁片右沿离「区域-选项列」右沿里侧多少像素:样本最长标题离它还剩
+#: 36 像素,约一个半字(离线核对口径)
+EVENT_TITLE_RIGHT_INSET: int = 4
+#: 判灰色:像素的红色比蓝色高出多少算「暖色」(RGB 口径,下标 0 红 2 蓝)
+EVENT_TITLE_WARM_DIFF: int = 40
+#: 判灰色:标题行裁片里暖色像素数不少于它算能选(离线 123 张 328 项:灰色
+#: 全 0、能选的最少 79;左起点 18 的裁片上 0 与 84 之间隔着宽空档)
+EVENT_TITLE_WARM_MIN_PIXELS: int = 20
+#: 点一个选项时,点星标中心往右多少像素(标题文字上);从 DivUniDoEventPage
+#: 事件页的读数,操作单元和识别器共用
+EVENT_OPTION_CLICK_OFFSET_X: int = 60
 #: 事件对话页
 DIALOG_SCREEN: str = '差分宇宙-事件对话'
 #: 「选择」按钮(文字区):对话最后一段翻完出现,点它进选项页
@@ -237,6 +259,24 @@ class DivUniRegionResult:
     level_type: str  # 层的类型,游戏里区域的名字(战斗、事件这类);读不出为空串
     done: list[str]  # 做成了哪些,一条一句话
     failed: list[str]  # 没做成的事,一条一句话
+
+
+@dataclass
+class EventOptionRead:
+    """事件页读到的一个选项:从上往下第几个、标题行读数、能不能选。"""
+
+    slot: int  # 从上往下第几个,从 1 起(本页 options 的序号,读页时现定)
+    title: str | None  # 标题行读数;没读到是 None
+    selectable: bool | None  # True 能选 / False 灰色不可选 / None 判不出
+    star: Point | None = None  # 这颗星标的中心(1920×1080 画面坐标,读页时现定);纯函数和测试手搓的读数不给
+
+
+@dataclass
+class EventPageRead:
+    """事件页的一页读数:左下角的事件名加各选项。"""
+
+    event_name: str | None  # 左下角的事件名;没读出是 None
+    options: list[EventOptionRead]  # 各选项,从上到下
 
 
 def require_area_rect(ctx: SrContext, screen_name: str, area_name: str) -> tuple[int, int, int, int]:
@@ -774,6 +814,76 @@ def find_event_options(ctx: SrContext, screen: MatLike) -> list[Point]:
     return [Point(int(round(sum(cx for cx, _ in cluster) / len(cluster))),
                   int(round(sum(cy for _, cy in cluster) / len(cluster))))
             for cluster in clusters]
+
+
+def read_event_option_title(ctx: SrContext, screen: MatLike, star: Point) -> tuple[str | None, bool]:
+    """读一个选项的标题行,顺带判它能不能选。
+
+    裁片横向从星标中心往右 EVENT_TITLE_LEFT_OFFSET 起、到「区域-选项列」
+    右沿里侧 EVENT_TITLE_RIGHT_INSET,纵向上下各 EVENT_TITLE_HALF_HEIGHT。
+    标题行走带检测的文字识别(默认先裁剪再识别):整图识别会把星标并进标题,
+    整行读会丢字、多标点(离线核对口径)。能不能选按同一块裁片里的暖色像素
+    数判:金黄标题行是暖的,整框发灰的没有暖色像素;已选中行的金色边框也是
+    暖色,判成能选与事实一致。只要星标找得到像素数就算得出来,交回的永远
+    是 True 或 False。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径
+    :param star: 这颗星标的中心(1920×1080 画面坐标)
+    :return: (标题行或 None, 能不能选);标题行没读出是 None
+    """
+    _, _, column_x2, _ = require_area_rect(ctx, OPTIONS_SCREEN, AREA_OPTION_COLUMN)
+    left = star.x + EVENT_TITLE_LEFT_OFFSET
+    top = star.y - EVENT_TITLE_HALF_HEIGHT
+    right = column_x2 - EVENT_TITLE_RIGHT_INSET
+    bottom = star.y + EVENT_TITLE_HALF_HEIGHT
+    rect = Rect(left, top, right, bottom)
+    ocr_result_list = ctx.ocr_service.get_ocr_result_list(screen, rect=rect)
+    title = ''.join(result.data for result in ocr_result_list).strip()
+    crop = cv2_utils.crop_image_only(screen, rect)
+    warm = int((crop[..., 0].astype(int) - crop[..., 2].astype(int)
+                >= EVENT_TITLE_WARM_DIFF).sum())
+    return (title if title else None), warm >= EVENT_TITLE_WARM_MIN_PIXELS
+
+
+def read_event_name(ctx: SrContext, screen: MatLike) -> str | None:
+    """读左下角的事件名(画面档纯定位区「读数-事件名」的框里整行读)。
+
+    用整行读不用带检测的文字识别:带检测会把「特别优惠」的「别」读成繁体
+    「別」,整行读在样本上没有一帧读错字;整行读在没字的图上会瞎读出字,
+    但调本函数的前提是本页找到了星标,选项页上事件名恒在。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径
+    :return: 事件名;没读出返回 None
+    """
+    rect = require_area_rect(ctx, OPTIONS_SCREEN, AREA_EVENT_NAME)
+    crop = cv2_utils.crop_image_only(screen, Rect(*rect))
+    text = ctx.ocr.run_ocr_single_line(crop).strip()
+    return text if text else None
+
+
+def read_event_page(ctx: SrContext, screen: MatLike) -> EventPageRead | None:
+    """读一页事件选项:事件名加各选项的序号、标题行、能不能选。
+
+    星标由 find_event_options 现找,一颗都没有交回 None(不交回空列表:
+    空列表和「没读到」分不开);各选项从上往下逐个读标题行并判能不能选,
+    事件名单独读,读不到的各项各自是 None,不补默认值。只吃传入的截图,
+    不改状态、不缓存。
+
+    :param ctx: 上下文
+    :param screen: 当前截图,RGB 口径
+    :return: 一页读数;一颗星标都没找到返回 None
+    """
+    stars = find_event_options(ctx, screen)
+    if not stars:
+        return None
+    options: list[EventOptionRead] = []
+    for idx, star in enumerate(stars, start=1):
+        title, selectable = read_event_option_title(ctx, screen, star)
+        options.append(EventOptionRead(slot=idx, title=title,
+                                       selectable=selectable, star=star))
+    return EventPageRead(event_name=read_event_name(ctx, screen), options=options)
 
 
 def find_text_center(ctx: SrContext, screen: MatLike,
