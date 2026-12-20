@@ -153,7 +153,7 @@ class DivUniApproachEventFrame(SrOperation):
         self._rounds: int = 0  # 找画框总轮数(找画框节点每轮加 1,超过 MAX_ROUNDS 失败)
         self._start_waits: int = 0  # 起点判定连等未认出的轮数(认出对局探索或事件页即不再用)
         self._left_explore_rounds: int = 0  # 连着几轮不在对局探索(回到对局探索清零)
-        self._hint_miss_waits: int = 0  # 键帽在、提示文字连着几轮没读到(读到名字即不再用)
+        self._hint_miss_waits: int = 0  # 键帽在、提示文字连着几轮没读到(读到名字就清零)
         self._walk_steps: int = 0  # 已直走的步数(含对齐分支里往前走的;各分支按它收场)
         self._back_steps_left: int = 0  # 还要后退的步数(转入后退阶段时按模式置)
         self._probe_steps: int = 0  # 横移试探已走的步数(三段共 6+12+6=24 步,走完收场)
@@ -214,6 +214,7 @@ class DivUniApproachEventFrame(SrOperation):
         text = read_area_text(self.ctx, screen, EXPLORE_SCREEN, AREA_INTERACT_TEXT)
         if text != '':
             self._last_hint_text = text
+            self._hint_miss_waits = 0
         if str_utils.find_by_lcs(text, '事件', percent=0.7):
             return self.round_success(status=DivUniApproachEventFrame.STATUS_AT_FRAME)
         if str_utils.find_by_lcs(text, '随意门', percent=0.7):
