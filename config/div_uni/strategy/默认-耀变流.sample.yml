@@ -75,7 +75,7 @@ event_option_priority:
     - event: "奇美拉辩工作"   # 免费强化
       option: "你这是诡辩！"
     - event: "妙笔生花"   # 免费拿祝福
-      option: "任何时候，放弃作画"
+      option: "放弃作画"
     - event: "多数派报告"   # 免费稳定拿碎片
       option: "敲晕手法的黄金脑袋"
     - event: "多数派报告"   # 三种结果都是正收益无代价
