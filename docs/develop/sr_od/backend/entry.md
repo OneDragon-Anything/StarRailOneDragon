@@ -81,7 +81,7 @@ GUI 的「开发工具 -> MCP 服务」页面提供本机 server 管理：
 
 - server 进程独立持有一个 `SrContext`。
 - 每个进程内通过运行槽保证同进程单跑道。
-- 常驻 `SrContext` 可避免 OCR / YOLO 冷启动成本。
+- 常驻 `SrContext` 可避免 OCR 冷启动成本。识别模型不随服务启动加载：进程里第一次用到的时候建一次，之后复用，见 [../screen_state/yolo_screen_detector.md](../screen_state/yolo_screen_detector.md)。
 
 ## 依赖（dev 组）
 

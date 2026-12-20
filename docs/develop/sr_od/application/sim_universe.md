@@ -18,7 +18,7 @@ source: application/sim_universe/ 代码(@operation_node 节点链)
 ```
 
 节点链(状态分支):
-- **检查运行次数**(is_start):`init_for_sim_uni`;精英日/周次数满 → `STATUS_ALL_FINISHED`;异常 ≥10 → `STATUS_EXCEPTION`。
+- **检查运行次数**(is_start):`init_for_sim_uni`(加载文字识别、异步预热小地图、按当前配置校正模拟宇宙的识别模型;操作单元经项目服务单独运行时，识别模型由检测器按需建，见 [../screen_state/yolo_screen_detector.md](../screen_state/yolo_screen_detector.md));精英日/周次数满 → `STATUS_ALL_FINISHED`;异常 ≥10 → `STATUS_EXCEPTION`。
 - **识别初始画面**:`get_sim_uni_initial_screen_state`;若已 `SIM_TYPE_NORMAL`(在入口)+ all_finished → `STATUS_TO_WEEKLY_REWARD`。应用约定的起点是大世界、指南或模拟宇宙入口;人物还在楼层内时不保证能正确起步。
 - **传送**:`GuideTransport`(指南·旷宇纷争·差分宇宙·前往模拟宇宙)。
 - **选择宇宙**(`ChooseSimUniNum`):`STATUS_RESTART`(重新开始)→ 选难度;`STATUS_CONTINUE`(继续)→ 开始挑战。

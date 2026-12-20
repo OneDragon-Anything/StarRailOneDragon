@@ -58,6 +58,7 @@ description: 当要给崩坏:星穹铁道一条龙训练或更新画面识别模
 | 某个类的框有特别的画法；新加的类要不要记一条 | `references/special_classes.md` |
 | 自己在标注工具 X-AnyLabeling 里画框、改框 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.3 节 |
 | 发布模型，接入自动化项目 | `OneDragon-YOLO/docs/sr-object-detect-pipeline.md` 第 3.9 节 |
+| 接入以后，自动化项目什么时候加载这个模型、改了模型配置什么时候生效 | `StarRailOneDragon/docs/develop/sr_od/screen_state/yolo_screen_detector.md` |
 
 ## 4. 必须知道的坑
 

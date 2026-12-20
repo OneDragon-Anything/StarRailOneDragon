@@ -7,7 +7,12 @@
 - **找事件**：事件楼层里靠模型找到事件，走过去交互。
 - **开打**：靠画面上的「被锁定」「可攻击」提示。
 
-调用模型的地方是 `StarRailOneDragon/src/sr_od/screen_state/yolo_screen_detector.py` 里的 `sim_uni_combat_detect`。用它的操作在 `StarRailOneDragon/src/sr_od/application/sim_universe/operations/` 下。
+调用模型的地方是 `StarRailOneDragon/src/sr_od/screen_state/yolo_screen_detector.py` 里的两个方法：
+
+- `sim_uni_detect`：不限定类别，模型认得的全部返回。找交互目标、找下层入口、找事件、找黑塔的操作单元用它。
+- `sim_uni_combat_detect`：只取第 2 节表格里找怪、找下一层、开打三拨的分类。向怪物移动、战斗层路线、差分宇宙的操作单元用它。
+
+用它们的操作在 `StarRailOneDragon/src/sr_od/application/sim_universe/operations/` 和 `StarRailOneDragon/src/sr_od/application/div_uni/operations/run/` 下。
 
 ## 2. 选了哪些类
 
