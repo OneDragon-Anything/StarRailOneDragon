@@ -57,6 +57,8 @@ class DivUniChooseNextStation(SrOperation):
     第一张,不回参数 slot——序号按全部卡数,回过去会点到走不了的层;能走的
     卡一张都没有、或名单是空的,照原办法挑。
     挑卡只做一次,已选过卡(「按钮-确定-可点」命中)不再挑。
+    刚到页时卡面可能还没渲染完:读到 0 张按「页面没出齐」连等(每轮 0.5 秒、
+    最多 6 轮),读到卡才点,0 张时绝不按序号点卡;连等封顶才失败。
     耗时约 15~30 秒(加载约 6 秒,遇中间页再加一次弹窗与加载);开着
     follow_priority 另加读卡面实测约 0.3~0.6 秒。
 
@@ -84,6 +86,12 @@ class DivUniChooseNextStation(SrOperation):
     #: 现找卡前先判「按钮-确定-可点」:已经选过卡(比如上一次 op 在这一步
     #: 失败、人手动点了卡)就不用再点
     ALREADY_SELECTED_AREA: ClassVar[str] = '按钮-确定-可点'
+
+    #: 读到 0 张站点卡按「页面没出齐」连等的封顶(轮,每轮等 0.5 秒约 3 秒):
+    #: 页面过渡约 1 秒,留数倍余量;连等封顶才判失败,0 张时绝不按序号点卡
+    MAX_EMPTY_CARD_WAITS: ClassVar[int] = 6
+    #: 读到 0 张站点卡时的轮间等待(秒)
+    EMPTY_CARD_ROUND_WAIT: ClassVar[float] = 0.5
 
     #: 选卡节点为等「确定」变亮的连等封顶(轮):点卡后「确定」变亮通常 1 秒内;
     #: 选区域节点等「确认」变亮的连等封顶同取这个值(点卡后变亮时长同级)
@@ -139,6 +147,7 @@ class DivUniChooseNextStation(SrOperation):
         self._popup_state: NoticePopupState = NoticePopupState(
             max_clicks=DivUniChooseNextStation.MAX_POPUP_CLICKS)
         self._card_clicked: bool = False  # 已点过站点卡(此后只验证「确定」变亮,不重复点)
+        self._empty_card_waits: int = 0  # 选卡节点读到 0 张站点卡的连等轮数
         self._region_clicked: bool = False  # 已点过区域卡(人才管理阶段页)
         self._region_confirmed: bool = False  # 已点过人才管理阶段页的「确认」
 
@@ -176,6 +185,17 @@ class DivUniChooseNextStation(SrOperation):
             return self.round_wait(status='已点站点卡,等「确定」变亮', wait=1)
         # 现找各张卡:站点卡张数会变,按卡带白底列投影分段,段中心是点击位置
         cards = find_station_cards(self.ctx, screen)
+        if len(cards) == 0:
+            # 刚到页时卡面可能还没渲染完:读到 0 张按「没出齐」等一下再读,
+            # 不按序号点卡也不算失败;连等封顶才判失败
+            self._empty_card_waits += 1
+            if self._empty_card_waits > DivUniChooseNextStation.MAX_EMPTY_CARD_WAITS:
+                return self.round_fail(
+                    status='页面未出齐,'
+                           f'连续 {self._empty_card_waits - 1} 轮读到 0 张站点卡')
+            return self.round_wait(status='页面还没出齐,读到 0 张卡,再等一轮',
+                                   wait=DivUniChooseNextStation.EMPTY_CARD_ROUND_WAIT)
+        self._empty_card_waits = 0
         # follow_priority 开着:点卡前按楼层类型优先级挑一张,只挑一次
         # (节点每轮重跑整个函数,点完卡后的轮次走上面已点卡的验证分支);
         # 张数按实际要点的序号查,参数 slot 只是挑不出来时的保底

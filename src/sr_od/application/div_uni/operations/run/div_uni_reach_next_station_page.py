@@ -36,6 +36,8 @@ class DivUniReachNextStationPage(SrOperation):
     副作用:面具升级时愿力清零;奇迹选定就吃了。「重随」不点(会换卡并
     消耗次数)。本 op 不按交互键,按门归 DivUniEnterDoor 或 DivUniRunCombatRegion。
     耗时约 15~30 秒,经 MCP 跑要用不等待结果的方式发起(block=false)。
+    「选择站点卡」页刚弹出时卡面可能还没渲染完:现找读到 0 张按「页面
+    没出齐」连等(每轮 0.5 秒、最多 6 轮),读到卡才点;连等封顶才失败。
     弹窗链实机见过「面具升级 → 愿力满盈 → 信标已部署」和「…愿力满盈 →
     选择站点卡 → 信标已部署」两种顺序(后者是奇迹选到「指定 1 个区域」类时
     多出的选卡页),本 op 不假设顺序,出哪个处理哪个。
@@ -79,6 +81,12 @@ class DivUniReachNextStationPage(SrOperation):
     MIN_CARD_SLOT: ClassVar[int] = 1
     MAX_CARD_SLOT: ClassVar[int] = 15
 
+    #: 读到 0 张站点卡按「页面没出齐」连等的封顶(轮,每轮等 0.5 秒约 3 秒):
+    #: 页面过渡约 1 秒,留数倍余量;连等封顶才判失败,0 张时绝不点卡
+    MAX_EMPTY_CARD_WAITS: ClassVar[int] = 6
+    #: 读到 0 张站点卡时的轮间等待(秒)
+    EMPTY_CARD_ROUND_WAIT: ClassVar[float] = 0.5
+
     def __init__(self, ctx: SrContext, miracle_slot: int = 1, card_slot: int = 1):
         """
         :param ctx: 上下文
@@ -98,6 +106,7 @@ class DivUniReachNextStationPage(SrOperation):
         self._start_waits: int = 0  # 起点判定未认出画面时的连等轮数
         self._where_waits: int = 0  # 判断去向节点的连等轮数(认出画面即归零)
         self._explore_waits: int = 0  # 还在对局探索的连等轮数(认出弹窗即归零)
+        self._empty_card_waits: int = 0  # 选站点卡节点读到 0 张卡的连等轮数
         self._popup_state: NoticePopupState = NoticePopupState(
             max_clicks=DivUniReachNextStationPage.MAX_POPUP_CLICKS)
 
@@ -183,6 +192,17 @@ class DivUniReachNextStationPage(SrOperation):
         cards = find_cards_in_grid(self.ctx, screen)
         log.info('%s 站点卡现找 %d 张:%s', self.display_name, len(cards),
                  ' '.join(repr(card) for card in cards))
+        if len(cards) == 0:
+            # 刚到页时卡面可能还没渲染完:读到 0 张按「没出齐」等一下再读,
+            # 不点卡也不算失败;连等封顶才判失败
+            self._empty_card_waits += 1
+            if self._empty_card_waits > DivUniReachNextStationPage.MAX_EMPTY_CARD_WAITS:
+                return self.round_fail(
+                    status='页面未出齐,'
+                           f'连续 {self._empty_card_waits - 1} 轮读到 0 张站点卡')
+            return self.round_wait(status='页面还没出齐,读到 0 张卡,再等一轮',
+                                   wait=DivUniReachNextStationPage.EMPTY_CARD_ROUND_WAIT)
+        self._empty_card_waits = 0
         if len(cards) < self.card_slot:
             return self.round_fail(
                 status=f'站点卡只找到 {len(cards)} 张,没有第 {self.card_slot} 张')
