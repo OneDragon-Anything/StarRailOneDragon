@@ -48,6 +48,8 @@
 
 跑 `screen_labels.py`。它用全量模型把数据集里的截图都认一遍，圈出和标注对不上的框，只给这些框派子 agent 复核。整批怎么做见 `labeling.md` 第 5 节。
 
+它和 `prelabel.py` 默认拿 `specs.py` 里 `full` 这一条的训练名去找 `best.pt`。改过训练名、还想用以前训好的那份时，把 `.pt` 文件的路径当模型传进去（`screen_labels.py` 用 `--model`）。
+
 ## 5. 认得不准的时候
 
 跑 `coverage.py <类名>` 看这个类缺哪些大小、位置的截图，读法见 `structure.md` 第 3 节。专门截图补进去，补完同步、重训。
