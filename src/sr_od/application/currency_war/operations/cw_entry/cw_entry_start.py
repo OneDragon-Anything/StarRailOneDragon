@@ -56,12 +56,12 @@ class EntryPopupGuardSpec:
 
 
 # 列车补给每日弹窗:领取类动作,无 X 关闭钮。点中央徽章区会命中星琼图标,只开详情不领取,
-# 必须点底部「文本-领取提示」;中央徽章 rect 以「区域-中央徽章危险区」留档,
-# 仅供测试负向断言取坐标,生产代码永不点击。
+# 必须点底部「点击领取今日补给」;中央徽章 rect 以「区域-中央徽章危险区」留档,
+# 生产代码不点它。
 _TRAIN_SUPPLY_GUARD = EntryPopupGuardSpec(
-    screen_name='货币战争-列车补给弹窗',
+    screen_name='列车补给',
     identify_area_names=('标识-列车补给',),
-    action_area_name='文本-领取提示',
+    action_area_name='点击领取今日补给',
     retry_status='列车补给领取中',
     wait_seconds=3,
 )

@@ -24,6 +24,7 @@ StarRailOneDragon 各 screen 画面建档 doc 索引。代表截图归档测试�
 | 商店 | [store.md](store.md) | 商店购买 |
 | 合成 | [synthesize.md](synthesize.md) | 合成 / 转化 |
 | 进入游戏 | [enter_game.md](enter_game.md) | 登录 / 进入游戏流程 |
+| 列车补给 | [列车补给.md](列车补给.md) | `express_supply`,列车补给凭证生效期间每日首次进入游戏时弹出的**领取页**(标题「列车补给」+ 剩余天数 + 中央大徽章 + 底部「点击领取今日补给」;无关闭按钮,领取是唯一出口;各玩法共用,回大世界 / 模拟宇宙 / 锄大地 / 货币战争入口领补给都读它) |
 | 杂项画面 | [misc_screens.md](misc_screens.md) | 杂项 / 兜底画面 |
 | 辅助 | [misc_auxiliary.md](misc_auxiliary.md) | 辅助功能画面 |
 

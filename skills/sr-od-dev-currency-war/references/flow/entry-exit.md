@@ -26,7 +26,7 @@ CwEntryStart.click_start(node_max_retry_times 缺省)
 
 | 注册表项 | 识别(同帧命中全部 id_mark) | 动作 | 返回 |
 |---|---|---|---|
-| `_TRAIN_SUPPLY_GUARD` | 单个 id_mark `标识-列车补给` | 点 `文本-领取提示`(领取语义,无 X 钮) | `round_retry('列车补给领取中')` |
+| `_TRAIN_SUPPLY_GUARD` | 单个 id_mark `标识-列车补给` | 点 `点击领取今日补给`(领取语义,无 X 钮;画面「列车补给」是各玩法共用的画面档) | `round_retry('列车补给领取中')` |
 | `_JADE_DETAIL_GUARD` | `标识-星琼标题` + `标识-稀有货币` | 点 `按钮-关闭X` | `round_retry('星琼详情弹窗关闭中')` |
 | `_STAR_BADGE_GUARD` | `标识-套组标题` + `标识-合成公式` | 点 `按钮-关闭` | `round_retry('星徽详情弹窗关闭中')` |
 | `_POINT_REWARD_GUARD` | 单个 id_mark `标识-积分奖励` | 点 `按钮-一键领取` → 领后点 `按钮-关闭`(两段动作,「领后关闭」) | `round_retry('积分奖励领取中')` |

@@ -29,3 +29,20 @@ area_list:
   - 932
   text: 点击领取今日补给
   lcs_percent: 0.5
+- area_name: 标识-列车补给
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 860
+  - 40
+  - 1060
+  - 105
+  text: 列车补给
+  lcs_percent: 0.75
+- area_name: 区域-中央徽章危险区
+  area_type: none
+  pc_rect:
+  - 850
+  - 420
+  - 1070
+  - 660

@@ -154,7 +154,7 @@ class BackToNormalWorldPlus(SrOperation):
         if result.is_success:
             return self.round_wait(wait=5)
 
-        # 列车补给 - 点击空白处继续
+        # 列车补给 - 点底部提示行领取
         if common_screen_state.is_express_supply(self.ctx, screen):
             common_screen_state.claim_express_supply(self.ctx)
             return self.round_wait(wait=2)

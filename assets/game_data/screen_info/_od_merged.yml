@@ -7760,36 +7760,6 @@
     - 705
     text: 确认
     lcs_percent: 0.5
-- screen_id: currency_war_train_supply
-  screen_name: 货币战争-列车补给弹窗
-  pc_alt: false
-  area_list:
-  - area_name: 标识-列车补给
-    area_type: text
-    id_mark: true
-    pc_rect:
-    - 860
-    - 40
-    - 1060
-    - 105
-    text: 列车补给
-    lcs_percent: 0.75
-  - area_name: 文本-领取提示
-    area_type: text
-    pc_rect:
-    - 850
-    - 885
-    - 1070
-    - 935
-    text: 点击领取今日补给
-    lcs_percent: 0.7
-  - area_name: 区域-中央徽章危险区
-    area_type: none
-    pc_rect:
-    - 850
-    - 420
-    - 1070
-    - 660
 - screen_id: cw_advantage_layout
   screen_name: 货币战争-优势布局
   pc_alt: false
@@ -8865,6 +8835,23 @@
     - 932
     text: 点击领取今日补给
     lcs_percent: 0.5
+  - area_name: 标识-列车补给
+    area_type: text
+    id_mark: true
+    pc_rect:
+    - 860
+    - 40
+    - 1060
+    - 105
+    text: 列车补给
+    lcs_percent: 0.75
+  - area_name: 区域-中央徽章危险区
+    area_type: none
+    pc_rect:
+    - 850
+    - 420
+    - 1070
+    - 660
 - screen_id: fast_farm_dialog
   screen_name: 快速刷取弹窗
   pc_alt: false
