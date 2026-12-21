@@ -47,9 +47,9 @@ class DivUniApproachDoor(SrOperation):
     最稳)。事件做完以后人被挪到面朝门约 4 米处时,从原地发起也走得到
     (实机 6 次,门醒着;层操作单元 DivUniRunEventRegion 找过一轮画框以后
     就这么调);做完最后一个事件人站在原地没被挪走时,从原地发起也走得到
-    (1 次)。人已经贴着门、或站在门边上时也不要调本 op:这时认出的门板框
-    只是门的一部分,按框中心对准会转过头、找不到门;这时直接看右下角
-    有没有「F 随意门」。
+    (1 次)。人已经贴着门、或站在门边上时调本 op 也走得通:一上手找到
+    门板就先判是不是贴着门(门板框高占满搜索区高度),贴着就不转镜头、
+    只往前走,门醒着再走一两步提示就出,走满贴门步数仍无提示才报失败。
     「F 随意门」只在人物贴着门板正面时出现:离门 1.5~2 米、站在侧面或
     背面都不出。门的背面没有眼睛、把手在右,贴着背面提示永远不出。
     :param stop_check: 每轮动身(转向、往前走、扫描)前的检查回调,仅限
@@ -91,7 +91,9 @@ class DivUniApproachDoor(SrOperation):
     (封顶 80 轮、每轮约 1 秒)。
     找门靠门板的粉色加形状(颜色函数 + 竖长的块,上下顶到搜索区边界的宽块
     也算):别的地图、别的光照下颜色可能不对,失败时看状态与存图,把截图
-    交给建档的人调颜色范围。
+    交给建档的人调颜色范围。两片搜索区都没有结果时按顶条规则再找一次:
+    门在正前方被人物挡住、只露出顶上一条时,顶条找得到(找到交整块的框、
+    不按顶条区域裁)。
     到位只认「文本-交互对象」读到「随意门」;键帽后面是深色景物时模板
     认不出,文字读到也算到位。
     """
@@ -102,6 +104,12 @@ class DivUniApproachDoor(SrOperation):
     STATUS_PAST_DOOR: ClassVar[str] = '贴着门板往前走时门板出了画面,人走过了门'
     #: 失败状态:人停在门板侧面没停在门板正面(上一轮转的是镜头,或纠偏转不近)
     STATUS_BESIDE_DOOR: ClassVar[str] = '走到门跟前,人偏在门板侧面,没停在门板正面'
+    #: 失败状态的前半句:贴到门板上只往前走、走满贴门步数仍无「随意门」提示
+    #: (完整失败状态 = 它 + ':门还睡着,或站在门的背面';层操作单元按它开头
+    #: 匹配,拼自己的失败文字;句里的步数要和 MAX_AGAINST_DOOR_STEPS 一致)
+    STATUS_AGAINST_NO_PROMPT: ClassVar[str] = (
+        '贴到门板上,往前走满 2 步也不出「随意门」提示'
+    )
 
     #: 「离开探索」连续这么多轮认不出对局探索(楼层文字与左面板两行都
     #: 认不出)才判画面被盖(对局外的窗口盖上来时它们都认不出,循环要停)
@@ -329,8 +337,7 @@ class DivUniApproachDoor(SrOperation):
         if self._against_door_steps >= DivUniApproachDoor.MAX_AGAINST_DOOR_STEPS:
             # 先看已经走了几步再决定走不走:走满还没提示直接报,不再往前
             return self._fail_with_screenshot(
-                f'贴到门板上,往前走满 {DivUniApproachDoor.MAX_AGAINST_DOOR_STEPS} 步'
-                f'也不出「随意门」提示:门还睡着,或站在门的背面')
+                f'{DivUniApproachDoor.STATUS_AGAINST_NO_PROMPT}:门还睡着,或站在门的背面')
         deviation = door_lateral_deviation(door, NEAR_DOOR_HALF_WIDTH_PX)
         if self._near_door_rounds >= DivUniApproachDoor.MAX_NEAR_DOOR_ROUNDS:
             return self._fail_with_screenshot(
