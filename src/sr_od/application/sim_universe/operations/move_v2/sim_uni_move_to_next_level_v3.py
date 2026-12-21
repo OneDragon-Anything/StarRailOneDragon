@@ -5,6 +5,7 @@ import numpy as np
 from cv2.typing import MatLike
 
 from one_dragon.base.matcher.match_result import MatchResult
+from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
@@ -67,6 +68,15 @@ class MoveToNextLevelV3(SrOperation):
             SimUniLevelTypeEnum.RESPITE.value,
             SimUniLevelTypeEnum.ELITE.value
         ]
+
+    def handle_pause(self) -> None:
+        """暂停时松开前进键:恢复后「往图标识别的入口移动」下一轮重新认入口、重新按住。"""
+        self.ctx.controller.stop_moving_forward()
+
+    def after_operation_done(self, result: OperationResult) -> None:
+        """收尾松开前进键:做完、失败、被停止各条路都经这里。"""
+        SrOperation.after_operation_done(self, result)
+        self.ctx.controller.stop_moving_forward()
 
     @operation_node(name='画面识别前初始化', is_start_node=True)
     def check_before_detect(self) -> OperationRoundResult:
