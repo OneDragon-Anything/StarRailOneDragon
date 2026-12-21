@@ -51,7 +51,9 @@ class DivUniEnterFight(SrOperation):
     ——战斗结束只看「进了奖励页面」或「回到了对局探索」两个信号,中间
     状态一律只等。
     终点:差分宇宙-探索(附近没有敌人)。打过和没打过收场都是这一个状态,
-    打进战斗的场数看属性 fights_started。
+    打进战斗的场数看属性 fights_started:头一回看到战斗画面或战后页面记一场
+    (按过攻击或秘技以后画面还没离开对局探索就收场的,那一场记在下一次运行的
+    账上),回到对局探索以后再看到,再记一场;运行失败时不可用。
     副作用:不可逆——这场战斗打了就是打了,战后的祝福、奇物按规则选定、
     方程按位置选定,选定即生效;technique_first 开着时先按秘技,可能用掉
     秘技点;秘技点不足时游戏弹的补点窗口只点「取消」,不吃零食。
@@ -131,10 +133,11 @@ class DivUniEnterFight(SrOperation):
         self.equation_slot: int = equation_slot  # 选择方程页每页选左起第几张(1 起)
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点函数)
         self._wait_rounds: int = 0  # 战后处理节点的累计轮数
-        #: 本次运行打进战斗的场数:按过攻击或秘技以后头一回看到战斗或战后
-        #: 页面记一场;运行失败时不可用
+        #: 本次运行看到的战斗场数:头一回看到战斗画面或战后页面记一场;运行
+        #: 失败时不可用
         self.fights_started: int = 0
-        self._attack_pending: bool = False  # 按过攻击或秘技、还没看到进战斗
+        #: 这一场记过账了没:回到对局探索时归零,下一次看到战斗或战后页面再记
+        self._battle_counted: bool = False
         self._popup_state: NoticePopupState = NoticePopupState(
             max_clicks=DivUniEnterFight.MAX_POPUP_CLICKS)
         # 三个计时(参照模拟宇宙进战斗的用法)在 handle_init 里按当下重置
@@ -154,7 +157,7 @@ class DivUniEnterFight(SrOperation):
         self._started = False
         self._start_waits = 0
         self.fights_started = 0
-        self._attack_pending = False
+        self._battle_counted = False
 
     @node_from(from_name='攻击', status=STATUS_ATTACKED)
     @node_from(from_name='战后处理')
@@ -166,36 +169,44 @@ class DivUniEnterFight(SrOperation):
             # 回到对局探索:没有提示框的计时从现在重新起算
             # (打完回到探索后提示框可能晚一两秒才消失)
             self._started = True
+            self._battle_counted = False
             self.last_alert_time = now
             self.last_no_alert_time = now
             return self.round_success(status=DivUniEnterFight.STATUS_ON_EXPLORE)
-        if not self._started:
-            # 第一次进起点(等它认出标志或等满 10 轮,这段判定才算走完):
-            # 不在对局探索时认「战斗或战后页面」的标志(战斗画面用
-            # is_in_battle 判,其余按各自标题 / 关闭文字),防在无关画面
-            # (如实机的事件对话页)上把干等当战斗
-            if is_in_battle(self.ctx, screen):
+        if not self._started or not self._battle_counted:
+            # 不在对局探索时认「战斗或战后页面」的标志(战斗画面用 is_in_battle
+            # 判,其余按各自标题 / 关闭文字):第一次进起点靠它判是不是真的在
+            # 战斗 / 战后流程里,防在无关画面(如实机的事件对话页)上把干等当
+            # 战斗;这一场还没记过账时,认出来就记一场
+            if self._in_battle_or_post_page(screen):
                 self._started = True
-            else:
-                for mark_screen, mark_area in DivUniEnterFight.BATTLE_PAGE_MARKS:
-                    if self.round_by_find_area(screen, mark_screen, mark_area).is_success:
-                        self._started = True
-                        break
-                else:
-                    self._start_waits += 1
-                    if self._start_waits > DivUniEnterFight.MAX_START_WAITS:
-                        screen_name = self.check_and_update_current_screen(screen)
-                        return self.round_fail(status=(
-                            '起点画面不是战斗或战后页面'
-                            f'(认出的是「{screen_name if screen_name else "未认出"}」)'))
-                    return self.round_wait(status='起点画面未认出战斗或战后标志,再等一轮', wait=1)
+                self._count_fight()
+            elif not self._started:
+                self._start_waits += 1
+                if self._start_waits > DivUniEnterFight.MAX_START_WAITS:
+                    screen_name = self.check_and_update_current_screen(screen)
+                    return self.round_fail(status=(
+                        '起点画面不是战斗或战后页面'
+                        f'(认出的是「{screen_name if screen_name else "未认出"}」)'))
+                return self.round_wait(status='起点画面未认出战斗或战后标志,再等一轮', wait=1)
         # 奖励页面、战斗中、过场:刷新「进过战斗」计时,交给战后处理
         # (起点判定走完以后再进本节点,什么都不认出也只等不失败)
-        if self._attack_pending:
-            self.fights_started += 1
-            self._attack_pending = False
         self.last_not_in_world_time = now
         return self.round_success(status=DivUniEnterFight.STATUS_NOT_EXPLORE)
+
+    def _in_battle_or_post_page(self, screen: MatLike) -> bool:
+        """认不认得出「战斗画面或战后页面」:战斗画面两个全程图标都命中,
+        或战后各页的标志区域命中任一个。输入 RGB 口径的整帧。"""
+        if is_in_battle(self.ctx, screen):
+            return True
+        return any(self.round_by_find_area(screen, mark_screen, mark_area).is_success
+                   for mark_screen, mark_area in DivUniEnterFight.BATTLE_PAGE_MARKS)
+
+    def _count_fight(self) -> None:
+        """这一场还没记过账就记一场(同一场的后续帧不重复记)。"""
+        if not self._battle_counted:
+            self.fights_started += 1
+            self._battle_counted = True
 
     @node_from(from_name='进入战斗', status=STATUS_ON_EXPLORE)
     @operation_node(name='攻击', node_max_retry_times=5, screenshot_before_round=False)
@@ -236,12 +247,10 @@ class DivUniEnterFight(SrOperation):
                 # 3D 场景秘技是按键触发,没有屏上控件
                 self.ctx.controller.use_technique()
                 log.info('%s 秘技点 %d,先按秘技开战', self.display_name, points)
-                self._attack_pending = True
                 return self.round_success(status=DivUniEnterFight.STATUS_ATTACKED,
                                           wait=DivUniEnterFight.ATTACK_SETTLE_WAIT)
         # 3D 场景攻击没有屏上控件,对画面中心的点击就是发起攻击(打空无副作用)
         self.ctx.controller.initiate_attack()
-        self._attack_pending = True
         return self.round_success(status=DivUniEnterFight.STATUS_ATTACKED,
                                   wait=DivUniEnterFight.ATTACK_SETTLE_WAIT)
 
@@ -264,6 +273,9 @@ class DivUniEnterFight(SrOperation):
         if self._wait_rounds > DivUniEnterFight.MAX_WAIT_ROUNDS:
             return self.round_fail(
                 status=f'等战斗结束超时,连续等待 {self._wait_rounds - 1} 轮')
+        # 起点那一轮没认出战斗或战后页面、这一轮认出了(过场走完):补记这一场
+        if not self._battle_counted and self._in_battle_or_post_page(screen):
+            self._count_fight()
         if self.round_by_find_area(screen, '大世界-战斗失败', '标题-战斗失败').is_success:
             # 战斗失败页的「点击空白区域继续」与说明弹窗关闭文字同位,
             # 先判它,防止把失败页当成弹窗去点空白

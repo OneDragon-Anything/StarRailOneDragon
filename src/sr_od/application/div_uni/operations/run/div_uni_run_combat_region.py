@@ -125,7 +125,7 @@ class DivUniRunCombatRegion(SrOperation):
         # 循环节点的计数器在构造时初始化、节点里累加(框架每轮重跑整个节点
         # 函数);「往前走」的步数只在战后处理节点里清零(战斗挪了人物位置)
         self._level_type: str = ''  # 本层类型(起点节点现读;读不出为空串)
-        self._fights_won: int = 0  # 打进战斗的场数(每次调 DivUniEnterFight,把它的 fights_started 加进来)
+        self._fights_won: int = 0  # 看到的战斗场数(每次调 DivUniEnterFight,把它的 fights_started 加进来)
         self._reached_door: bool = False  # 走到随意门前了吗(提示认出「随意门」或子 op 走到都算)
         self._door_pressed: bool = False  # 按过随意门吗(进门节点按过交互键就算)
         self._walk_steps: int = 0  # 已往前走的步数
