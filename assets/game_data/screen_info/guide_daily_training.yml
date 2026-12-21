@@ -21,24 +21,6 @@ area_list:
   - 95
   goto_list:
   - 菜单
-- area_name: 标签-指南TAB
-  area_type: none
-  pc_rect:
-  - 298
-  - 180
-  - 428
-  - 248
-  goto_list:
-  - 指南-每日实训
-- area_name: 标签-生存索引TAB
-  area_type: none
-  pc_rect:
-  - 428
-  - 180
-  - 545
-  - 248
-  goto_list:
-  - 指南-生存索引
 - area_name: 活跃度-当前值
   area_type: none
   pc_rect:
@@ -102,3 +84,75 @@ area_list:
   - 900
   - 1640
   - 945
+- area_name: TAB-行动摘要
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: operation_briefing
+  template_match_threshold: 0.7
+  goto_list:
+  - 星际和平指南
+- area_name: TAB-每日实训
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: daily_training
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-每日实训
+- area_name: TAB-生存索引
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: survival_index
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-生存索引
+- area_name: TAB-旷宇纷争
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: simulated_universe
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-旷宇纷争
+- area_name: TAB-逐光捡金
+  area_type: template
+  pc_rect:
+  - 695
+  - 185
+  - 755
+  - 250
+  template_sub_dir: guide
+  template_id: treasures_lightward
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-逐光捡金
+- area_name: TAB-开拓历程
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: strategic_training
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-开拓历程

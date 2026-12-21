@@ -12,6 +12,8 @@ area_list:
   template_sub_dir: guide
   template_id: operation_briefing
   template_match_threshold: 0.7
+  goto_list:
+  - 星际和平指南
 - area_name: TAB-每日实训
   area_type: template
   pc_rect:
@@ -22,6 +24,8 @@ area_list:
   template_sub_dir: guide
   template_id: daily_training
   template_match_threshold: 0.7
+  goto_list:
+  - 指南-每日实训
 - area_name: TAB-生存索引
   area_type: template
   pc_rect:
@@ -32,6 +36,8 @@ area_list:
   template_sub_dir: guide
   template_id: survival_index
   template_match_threshold: 0.7
+  goto_list:
+  - 指南-生存索引
 - area_name: TAB-旷宇纷争
   area_type: template
   pc_rect:
@@ -66,6 +72,8 @@ area_list:
   template_sub_dir: guide
   template_id: strategic_training
   template_match_threshold: 0.7
+  goto_list:
+  - 指南-开拓历程
 - area_name: 分类列表
   area_type: none
   pc_rect:
@@ -150,3 +158,12 @@ area_list:
   - 42
   - 212
   - 90
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 95
+  goto_list:
+  - 菜单
