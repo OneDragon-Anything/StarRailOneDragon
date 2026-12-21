@@ -690,8 +690,11 @@ class DivUniDoEventPage(SrOperation):
     @node_from(from_name='判断去向', status=STATUS_IN_BATTLE)
     @operation_node(name='打完战斗')
     def finish_battle(self) -> OperationRoundResult:
+        # caller_saw_battle=True:判断去向已用 is_in_battle 认出战斗画面才到这,
+        # 战斗操作单元不用再靠同一对图标认一遍(否则会被起点连等封顶误判失败)
         sub_op = DivUniEnterFight(self.ctx, technique_first=self.technique_first,
-                                  equation_slot=self.equation_slot)
+                                  equation_slot=self.equation_slot,
+                                  caller_saw_battle=True)
         op_result = sub_op.execute()
         if op_result.success:
             return self.round_success(status=op_result.status)
