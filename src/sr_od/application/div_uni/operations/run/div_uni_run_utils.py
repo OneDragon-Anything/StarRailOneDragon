@@ -36,6 +36,10 @@ AREA_SEARCH_REGION: str = '区域-场景可寻'
 #: 找门板的第二片搜索区:画面左下(扫描转到侧面时门板会落在这片,
 #: 「区域-场景可寻」的左边界 470 会把它整个截掉;画面档纯定位区)
 AREA_SEARCH_REGION_LEFT: str = '区域-场景可寻-左下'
+#: 门在正前方被人物挡住大半时,门板露在人物头上的顶条落在这片(画面档纯
+#: 定位区);find_pink_door 两片搜索区都没有结果时按顶条规则再找一次,
+#: 用它的位置框筛,交回整块的框不按它裁
+AREA_DOOR_TOP_STRIP: str = '区域-门板顶条'
 NEXT_STATION_SCREEN: str = '差分宇宙-选择下一站'
 #: 站点卡白色底所在的行范围(画面档纯定位区),点卡前在这里现找每张卡
 AREA_CARD_BAND: str = '区域-站点卡带'
@@ -67,8 +71,8 @@ AREA_SETTLE_SUCCESS: str = '文本-探索成功'
 #: 中途被结算的结算页左上的大字
 AREA_SETTLE_INTERRUPTED: str = '文本-探索中断'
 
-#: 战斗画面名与它的两个全程图标区域(模板区):两个图标战斗全程都在,
-#: 都命中才算在战斗画面上(判法见 is_in_battle)
+#: 战斗画面名与它的两个全程图标区域(模板区):两个图标在战斗里不是同时
+#: 稳定的,任一命中就算在战斗画面上(判法见 is_in_battle)
 BATTLE_SCREEN: str = '差分宇宙-战斗'
 AREA_BATTLE_WAVE_FLAG: str = '图标-波次小旗'
 AREA_BATTLE_PAUSE_BUTTON: str = '图标-暂停按钮'
@@ -334,12 +338,17 @@ def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
     """在对局探索的两片搜索区(「区域-场景可寻」与「区域-场景可寻-左下」)
     里找粉色门板,找到返回门板外接框;两片都找到时返回面积大的那块。
 
+    两片都没有结果时按顶条规则在「区域-场景可寻」整片里再找一次:人物站
+    在画面下方正中、门也在这条线上时,门板露在人物头上的只剩顶上一条,
+    面积不到门板门槛被挡掉;顶条规则按「区域-门板顶条」的位置框筛(见
+    _find_pink_door_top_strip),找到交整块的框、不按顶条区域裁。
+
     结果带上门板框哪一边贴到了所在搜索区的边界(cut_left / cut_right):
     框的左边缘不超过搜索区左边缘加余量算左边被截,右边缘对称。
 
     :param ctx: 上下文(读画面档的区域位置框)
     :param screen: 当前截图,RGB 口径
-    :return: 找到返回 DoorTarget;两片都没有够大的粉色块返回 None
+    :return: 找到返回 DoorTarget;两片和顶条规则都没有结果返回 None
     """
     best: DoorTarget | None = None
     for area_name in (AREA_SEARCH_REGION, AREA_SEARCH_REGION_LEFT):
@@ -351,6 +360,72 @@ def find_pink_door(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
             door.cut_right = door.x2 >= x2 - DOOR_CUT_EDGE_TOLERANCE_PX
             if best is None or door.area > best.area:
                 best = door
+    if best is not None:
+        return best
+    return _find_pink_door_top_strip(ctx, screen)
+
+
+#: 顶条规则的块尺寸门槛(像素):露在人物头上的门板顶条宽 70~139、高 50~140
+#: (离线 147 张顶层图 + 4796 张连拍核对,没有认错的)
+DOOR_STRIP_WIDTH_PX: tuple[int, int] = (70, 200)
+DOOR_STRIP_HEIGHT_PX: tuple[int, int] = (50, 140)
+#: 顶条块的面积门槛(像素):只剩顶条的帧约 100×74、面积 4391,在门板门槛
+#: 5000 之下,按量到的最小命中块单独定
+DOOR_STRIP_MIN_AREA: int = 2500
+#: 顶条块外接框里原始颜色命中占比下限(同门板判据的填充比例口径)
+DOOR_STRIP_MIN_FILL: float = 0.3
+
+
+def _find_pink_door_top_strip(ctx: SrContext, screen: MatLike) -> DoorTarget | None:
+    """按顶条规则再找一次门板(find_pink_door 两片搜索区都没有结果时的
+    兜底,私有):在「区域-场景可寻」整片按门板板面、粉色边两段颜色范围
+    取掩膜,闭运算、开运算后连块,收下同时满足四条的块——宽、高落在顶条
+    门槛里;面积过 DOOR_STRIP_MIN_AREA;外接框内原始命中占比过
+    DOOR_STRIP_MIN_FILL;横向和「区域-门板顶条」的位置框有交集、下沿落在
+    它的纵坐标范围里。多块满足取面积最大的,交整块的框不按顶条区域裁
+    (命中块可以伸到顶条区域的左沿、上沿外面)。
+
+    :param ctx: 上下文(读画面档的区域位置框)
+    :param screen: 当前截图,RGB 口径
+    :return: 找到返回 DoorTarget(画面坐标系);没有返回 None
+    """
+    x1, y1, x2, y2 = require_area_rect(ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
+    tx1, ty1, tx2, ty2 = require_area_rect(ctx, EXPLORE_SCREEN, AREA_DOOR_TOP_STRIP)
+    region = np.ascontiguousarray(screen[y1:y2, x1:x2])
+    hsv = cv2.cvtColor(region, cv2.COLOR_RGB2HSV)
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    body = (
+        (h >= DOOR_BODY_H_RANGE[0]) & (h <= DOOR_BODY_H_RANGE[1])
+        & (s >= DOOR_BODY_S_RANGE[0]) & (s <= DOOR_BODY_S_RANGE[1])
+        & (v >= DOOR_BODY_V_RANGE[0]) & (v <= DOOR_BODY_V_RANGE[1])
+    )
+    bright_edge = (
+        (h >= PINK_H_RANGE[0]) & (h <= PINK_H_RANGE[1])
+        & (s >= PINK_S_RANGE[0]) & (s <= PINK_S_RANGE[1])
+        & (v >= PINK_V_RANGE[0]) & (v <= PINK_V_RANGE[1])
+    )
+    mask = (body | bright_edge).astype(np.uint8)
+    raw_mask = mask.copy()
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((MORPH_CLOSE_SIZE, MORPH_CLOSE_SIZE), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((MORPH_OPEN_SIZE, MORPH_OPEN_SIZE), np.uint8))
+    best: DoorTarget | None = None
+    n, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    for i in range(1, n):
+        bx, by, bw, bh, area = (int(t) for t in stats[i])
+        if not (DOOR_STRIP_WIDTH_PX[0] <= bw <= DOOR_STRIP_WIDTH_PX[1]
+                and DOOR_STRIP_HEIGHT_PX[0] <= bh <= DOOR_STRIP_HEIGHT_PX[1]
+                and area >= DOOR_STRIP_MIN_AREA):
+            continue
+        fill = int(raw_mask[by:by + bh, bx:bx + bw].sum()) / max(1, bw * bh)
+        if fill < DOOR_STRIP_MIN_FILL:
+            continue
+        gx1, gy1, gx2, gy2 = bx + x1, by + y1, bx + bw + x1, by + bh + y1
+        if gx1 < tx2 and gx2 > tx1 and ty1 <= gy2 <= ty2:
+            if best is None or area > best.area:
+                best = DoorTarget(gx1, gy1, gx2, gy2, area)
+    if best is not None:
+        best.cut_left = best.x1 <= x1 + DOOR_CUT_EDGE_TOLERANCE_PX
+        best.cut_right = best.x2 >= x2 - DOOR_CUT_EDGE_TOLERANCE_PX
     return best
 
 
@@ -370,6 +445,408 @@ def is_against_door(ctx: SrContext, door: DoorTarget) -> bool:
     """
     _, sy1, _, sy2 = require_area_rect(ctx, EXPLORE_SCREEN, AREA_SEARCH_REGION)
     return door.y2 - door.y1 >= int((sy2 - sy1) * AGAINST_DOOR_HEIGHT_RATIO)
+
+
+# ===== 门的状态读数(判据与常量是离线在实机截图上核对的:顶层图睡门 39 张
+# 读对 38、醒门 12 张读对 11,没有互判) =====
+
+#: 门睡着
+DOOR_STATE_ASLEEP: str = '睡着'
+#: 门醒着
+DOOR_STATE_AWAKE: str = '醒着'
+#: 门板框宽不到这个数不读(记号太小)
+DOOR_STATE_MIN_WIDTH: int = 80
+#: 门板框宽超过它不找「Zz」(人已贴到门前,找记号的范围里会落进景物)
+DOOR_STATE_ZZ_MAX_WIDTH: int = 400
+#: 门板框的高按「框高和 1.45×宽里取大的」算(框顶被搜索区上沿截掉时用)
+DOOR_HEIGHT_RATIO: float = 1.45
+#: 门板板面连块的闭运算核(像素),把眼睛、窗框隔开的板面连回一块
+DOOR_BODY_CLOSE_PX: int = 9
+
+#: 门顶光带的淡蓝(RGB 口径):蓝 ≥ 200、蓝减红 ≥ 40、绿 ≥ 150(色相实测
+#: 跨 90~127,按色相框会漏掉一半以上的醒门,不按色相判)
+DOOR_BAND_LIGHT_BLUE_MIN_B: int = 200
+DOOR_BAND_LIGHT_BLUE_MIN_B_MINUS_R: int = 40
+DOOR_BAND_LIGHT_BLUE_MIN_G: int = 150
+#: 光带查门板框里左右两段竖带(×宽),一行里淡蓝占过半算一行
+DOOR_BAND_X: tuple[tuple[float, float], tuple[float, float]] = ((0.15, 0.35), (0.65, 0.85))
+DOOR_BAND_ROW_FRAC: float = 0.5
+#: 光带行的扫描范围(×高,框顶往下)与淡蓝行往下的粉色核对段(×高):
+#: 淡蓝行往下这一段里要有一行粉色过半,才是门顶的光带
+DOOR_BAND_SCAN_ROWS: float = 0.10
+DOOR_BAND_PINK_ROWS: tuple[float, float] = (0.03, 0.12)
+#: 门顶粉色(OpenCV HSV)
+DOOR_PINK_H_RANGE: tuple[int, int] = (160, 180)
+DOOR_PINK_MIN_S: int = 50
+DOOR_PINK_MIN_V: int = 90
+
+#: 找「Zz」的范围:板面左沿左 0.40×宽到右 0.07×宽、框顶上 0.22×高到下 0.40×高
+DOOR_ZZ_BOX: tuple[float, float, float, float] = (0.40, 0.07, 0.22, 0.40)
+#: 「Zz」的黄色描边(OpenCV HSV)与字面暗色(V ≤;画法有近黑字面配黄边、
+#: 深棕字面配黄边两种,稳定的只有「黄色描边紧贴暗色」这个结构)
+DOOR_ZZ_H_RANGE: tuple[int, int] = (15, 36)
+DOOR_ZZ_MIN_S: int = 150
+DOOR_ZZ_MIN_V: int = 90
+DOOR_ZZ_DARK_V: int = 90
+#: 小于 ×宽×高 的黄色碎点不算
+DOOR_ZZ_SPECK: float = 0.0002
+#: 高 ≤ ×高 且宽 > 0.5×范围宽 的横条(门板顶边那条线)不算
+DOOR_ZZ_THIN: float = 0.035
+#: 黄色像素数下限(×宽×高)
+DOOR_ZZ_MIN_PIXELS: float = 0.0015
+#: 黄色包围盒宽 ≥ ×宽、高 ≥ ×高、高 ≥ 宽 ×
+DOOR_ZZ_MIN_W: float = 0.12
+DOOR_ZZ_MIN_H: float = 0.10
+DOOR_ZZ_MIN_TALL: float = 0.7
+#: 「紧挨着暗色」= 包围盒外扩 ×宽;紧挨暗色的黄色像素 ≥ 四成
+DOOR_ZZ_NEAR: float = 0.05
+DOOR_ZZ_MIN_NEAR: float = 0.4
+
+#: 门中央的竖条窗(OpenCV HSV 与形状):暗(V ≤、S ≤)、高宽比 ≥、
+#: 宽 ≥ ×门宽、面积 ≥ ×门宽×门板估算高
+DOOR_WINDOW_MAX_V: int = 115
+DOOR_WINDOW_MAX_S: int = 75
+DOOR_WINDOW_MIN_ASPECT: float = 2.5
+DOOR_WINDOW_MIN_WIDTH_FRAC: float = 0.08
+DOOR_WINDOW_MIN_AREA_FRAC: float = 0.02
+#: 找窗的横向范围(×宽,只看门板中段)与窗内连块的闭运算核(×宽)
+DOOR_WINDOW_X_SPAN: tuple[float, float] = (0.2, 0.8)
+DOOR_WINDOW_CLOSE_FRAC: float = 0.03
+
+#: 窗里的白色倒三角:白(S ≤、V ≥)、窗内取段(×窗宽、×窗高)、块宽 ≥
+#: ×窗宽、高 ≥ ×窗高、宽高比、外接框填充 ≥
+DOOR_TRIANGLE_MAX_S: int = 40
+DOOR_TRIANGLE_MIN_V: int = 220
+DOOR_TRIANGLE_X_SPAN: tuple[float, float] = (0.10, 0.90)
+DOOR_TRIANGLE_Y_SPAN: tuple[float, float] = (0.30, 0.90)
+DOOR_TRIANGLE_MIN_W_FRAC: float = 0.15
+DOOR_TRIANGLE_MIN_H_FRAC: float = 0.05
+DOOR_TRIANGLE_ASPECT: tuple[float, float] = (0.8, 2.2)
+DOOR_TRIANGLE_MIN_FILL: float = 0.35
+
+#: 门板框里找眼睛的范围:横 0.10~0.90×宽、纵到 0.85×门板估算高
+DOOR_EYE_BOX_X_SPAN: tuple[float, float] = (0.10, 0.90)
+DOOR_EYE_BOX_Y_FRAC: float = 0.85
+#: 睡眼的洋红(OpenCV HSV);竖条窗的顶常被搜索区上沿截掉,眼睛不按窗的
+#: 位置找,在门板框里面的整块范围里找
+DOOR_MAGENTA_H_RANGE: tuple[int, int] = (150, 162)
+DOOR_MAGENTA_MIN_S: int = 140
+DOOR_MAGENTA_MIN_V: int = 140
+#: 睡眼连通块:面积 ≥ ×宽×估算高、宽高比、宽 ≤ ×宽;连块前的闭运算核
+#: ×宽(把眼睛中间那道横杠补上,上下两个半圆才合成一块)
+DOOR_EYE_ASLEEP_MIN_AREA: float = 0.005
+DOOR_EYE_ASLEEP_ASPECT: tuple[float, float] = (0.5, 2.0)
+DOOR_EYE_ASLEEP_MAX_W: float = 0.45
+DOOR_EYE_ASLEEP_CLOSE_FRAC: float = 0.06
+#: 醒眼:眼珠暗(V ≤)、面积 ≥ ×宽×估算高、宽高比、外扩 ×宽的一圈里
+#: 白色 ≥(亮场景里眼珠是暗蓝渐变,边缘到 V=121)
+DOOR_EYE_PUPIL_V: int = 125
+DOOR_EYE_AWAKE_MIN_AREA: float = 0.012
+DOOR_EYE_AWAKE_ASPECT: tuple[float, float] = (0.6, 1.6)
+DOOR_EYE_RING_FRAC: float = 0.04
+DOOR_EYE_RING_MIN_WHITE: float = 0.4
+#: 白(S ≤、V ≥):醒眼白圈与窗两侧醒眼的白共用
+DOOR_EYE_WHITE_MAX_S: int = 45
+DOOR_EYE_WHITE_MIN_V: int = 215
+#: 窗两侧竖带的醒眼:白占比 ≥、最大黑块(V ≤)占比 ≥;竖带在窗左右各近
+#: 0.15、远 1.25 ×窗宽,纵向窗上 0.5 到窗下 1.0 ×窗宽
+DOOR_EYE_SIDE_MIN_WHITE: float = 0.03
+DOOR_EYE_SIDE_BLACK_V: int = 60
+DOOR_EYE_SIDE_MIN_BLACK: float = 0.04
+DOOR_EYE_SIDE_NEAR: float = 0.15
+DOOR_EYE_SIDE_FAR: float = 1.25
+DOOR_EYE_SIDE_UP: float = 0.5
+DOOR_EYE_SIDE_DOWN: float = 1.0
+
+
+def _door_light_blue(rgb: np.ndarray) -> np.ndarray:
+    """门顶光带的淡蓝掩膜。rgb 是 RGB 口径的数组(行, 列, 3)。"""
+    b = rgb[..., 2].astype(int)
+    r = rgb[..., 0].astype(int)
+    return ((b >= DOOR_BAND_LIGHT_BLUE_MIN_B)
+            & (b - r >= DOOR_BAND_LIGHT_BLUE_MIN_B_MINUS_R)
+            & (rgb[..., 1] >= DOOR_BAND_LIGHT_BLUE_MIN_G))
+
+
+def _door_is_pink(hsv: np.ndarray) -> np.ndarray:
+    """门顶粉色掩膜(OpenCV HSV)。"""
+    return ((hsv[..., 0] >= DOOR_PINK_H_RANGE[0]) & (hsv[..., 0] <= DOOR_PINK_H_RANGE[1])
+            & (hsv[..., 1] >= DOOR_PINK_MIN_S) & (hsv[..., 2] >= DOOR_PINK_MIN_V))
+
+
+def _door_body_left(hsv: np.ndarray, x1: int, y1: int, x2: int, y2: int) -> int:
+    """门板框里面最大那块板面像素的左沿(整帧横坐标);一块都没有时交回
+    框的左沿。hsv 是整帧的 OpenCV HSV。找「Zz」用的左沿取它,门板框的
+    左沿会被左边的景物带偏。"""
+    sub = hsv[y1:y2, x1:x2]
+    body = ((sub[..., 0] >= DOOR_BODY_H_RANGE[0]) & (sub[..., 0] <= DOOR_BODY_H_RANGE[1])
+            & (sub[..., 1] >= DOOR_BODY_S_RANGE[0]) & (sub[..., 1] <= DOOR_BODY_S_RANGE[1])
+            & (sub[..., 2] >= DOOR_BODY_V_RANGE[0]) & (sub[..., 2] <= DOOR_BODY_V_RANGE[1])).astype(np.uint8)
+    body = cv2.morphologyEx(body, cv2.MORPH_CLOSE, np.ones((DOOR_BODY_CLOSE_PX, DOOR_BODY_CLOSE_PX), np.uint8))
+    n, _, stats, _ = cv2.connectedComponentsWithStats(body, connectivity=8)
+    if n <= 1:
+        return x1
+    biggest = 1 + int(np.argmax(stats[1:, 4]))
+    return x1 + int(stats[biggest][0])
+
+
+def _door_sleep_mark(hsv: np.ndarray, x1: int, y1: int, w: int, hh: int) -> bool:
+    """门板左沿外侧的「Zz」在不在。hsv 是整帧的 OpenCV HSV;x1 是板面
+    左沿(整帧横坐标);w 是门板框宽、hh 是门板估算高。「Zz」是动画,逐帧
+    在变,判据按结构:去掉碎点和门板顶边横条以后的黄色像素够多、包围盒
+    够大、不扁,且其中至少四成紧挨着暗色。"""
+    fh, fw = hsv.shape[:2]
+    zz_left, zz_right, zz_up, zz_down = DOOR_ZZ_BOX
+    zx1 = max(0, int(x1 - w * zz_left))
+    zx2 = min(fw, int(x1 + w * zz_right))
+    zy1 = max(0, int(y1 - hh * zz_up))
+    zy2 = min(fh, int(y1 + hh * zz_down))
+    if zx2 - zx1 < 2 or zy2 - zy1 < 2:
+        return False
+    sub = hsv[zy1:zy2, zx1:zx2]
+    yellow = ((sub[..., 0] >= DOOR_ZZ_H_RANGE[0]) & (sub[..., 0] <= DOOR_ZZ_H_RANGE[1])
+              & (sub[..., 1] >= DOOR_ZZ_MIN_S) & (sub[..., 2] >= DOOR_ZZ_MIN_V))
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(yellow.astype(np.uint8), connectivity=8)
+    keep = np.zeros_like(yellow, dtype=bool)
+    thin_h = max(3, DOOR_ZZ_THIN * hh)
+    for i in range(1, n):
+        _, _, bw, bh, area = (int(v) for v in stats[i])
+        drop = (area < DOOR_ZZ_SPECK * w * hh
+                or (bh <= thin_h and bw >= 0.5 * (zx2 - zx1)))
+        if not drop:
+            keep |= labels == i
+    count = int(keep.sum())
+    if count < DOOR_ZZ_MIN_PIXELS * w * hh:
+        return False
+    ys, xs = np.nonzero(keep)
+    bx1 = int(xs.min()) + zx1
+    by1 = int(ys.min()) + zy1
+    bx2 = int(xs.max()) + zx1 + 1
+    by2 = int(ys.max()) + zy1 + 1
+    bw, bh = bx2 - bx1, by2 - by1
+    r = max(2, int(round(w * DOOR_ZZ_NEAR)))
+    ox1, oy1 = max(0, bx1 - r), max(0, by1 - r)
+    ox2, oy2 = min(fw, bx2 + r), min(fh, by2 + r)
+    dark = (hsv[oy1:oy2, ox1:ox2, 2] <= DOOR_ZZ_DARK_V).astype(np.uint8)
+    near = cv2.dilate(dark, np.ones((2 * r + 1, 2 * r + 1), np.uint8)).astype(bool)
+    near_count = int((keep[by1 - zy1:by2 - zy1, bx1 - zx1:bx2 - zx1]
+                      & near[by1 - oy1:by2 - oy1, bx1 - ox1:bx2 - ox1]).sum())
+    return (bw >= DOOR_ZZ_MIN_W * w and bh >= DOOR_ZZ_MIN_H * hh
+            and bh >= DOOR_ZZ_MIN_TALL * bw
+            and near_count >= DOOR_ZZ_MIN_NEAR * count)
+
+
+def _door_top_band_rows(img: np.ndarray, hsv: np.ndarray, x1: int, y1: int,
+                        w: int, hh: int) -> int:
+    """门顶淡蓝光带的行数:门板框里左右两段竖带(×宽)里,淡蓝占过半的行,
+    往下 ×高 的核对段里还有一行粉色过半,才算一行。img 是 RGB 口径的整帧,
+    hsv 是它的 OpenCV HSV。"""
+    fh, fw = img.shape[:2]
+    colmask = np.zeros(fw, dtype=bool)
+    for a, b in DOOR_BAND_X:
+        colmask[max(0, int(x1 + w * a)):min(fw, int(x1 + w * b))] = True
+    cols = np.flatnonzero(colmask)
+    ry1 = max(0, y1 + 1)
+    band_end = min(fh, int(y1 + hh * DOOR_BAND_SCAN_ROWS))
+    ry2 = min(fh, int(y1 + hh * (DOOR_BAND_SCAN_ROWS + DOOR_BAND_PINK_ROWS[1])) + 2)
+    if cols.size < 4 or band_end - ry1 < 1:
+        return 0
+    lb = _door_light_blue(img[ry1:band_end][:, cols]).mean(axis=1)
+    pink = _door_is_pink(hsv[ry1:ry2][:, cols]).mean(axis=1) >= DOOR_BAND_ROW_FRAC
+    rows = 0
+    for row in np.flatnonzero(lb >= DOOR_BAND_ROW_FRAC):
+        lo = row + max(1, int(DOOR_BAND_PINK_ROWS[0] * hh))
+        hi = row + max(2, int(DOOR_BAND_PINK_ROWS[1] * hh))
+        if pink[lo:hi].any():
+            rows += 1
+    return rows
+
+
+def _door_find_window(hsv: np.ndarray, x1: int, y1: int, w: int, h: int,
+                      hh: int) -> tuple[int, int, int, int] | None:
+    """门中央的竖条窗(暗色的竖长块):在门板中段(×宽)按 V、S 取暗色,
+    闭运算连块,收高宽比、宽、面积都过门槛的最大一块;没有交 None。
+    hsv 是整帧的 OpenCV HSV。"""
+    fh, fw = hsv.shape[:2]
+    ax1 = max(0, int(x1 + w * DOOR_WINDOW_X_SPAN[0]))
+    ay1 = max(0, y1)
+    ax2 = min(fw, int(x1 + w * DOOR_WINDOW_X_SPAN[1]))
+    ay2 = min(fh, y1 + h)
+    if ax2 - ax1 < 3 or ay2 - ay1 < 3:
+        return None
+    sub = hsv[ay1:ay2, ax1:ax2]
+    dark = ((sub[..., 2] <= DOOR_WINDOW_MAX_V)
+            & (sub[..., 1] <= DOOR_WINDOW_MAX_S)).astype(np.uint8)
+    k = max(2, int(round(w * DOOR_WINDOW_CLOSE_FRAC)))
+    dark = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))
+    n, _, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
+    best: tuple[int, int, int, int] | None = None
+    best_area = 0
+    for i in range(1, n):
+        bx, by, bw, bh, area = (int(v) for v in stats[i])
+        if (bh < DOOR_WINDOW_MIN_ASPECT * bw
+                or bw < DOOR_WINDOW_MIN_WIDTH_FRAC * w
+                or area < DOOR_WINDOW_MIN_AREA_FRAC * w * hh):
+            continue
+        if area > best_area:
+            best = (bx + ax1, by + ay1, bx + ax1 + bw, by + ay1 + bh)
+            best_area = area
+    return best
+
+
+def _door_has_triangle(hsv: np.ndarray, win: tuple[int, int, int, int]) -> bool:
+    """窗里的白色倒三角在不在。hsv 是整帧的 OpenCV HSV;win 是窗的框
+    (整帧坐标)。hsv 通道口径:函数只读 HSV 三通道。"""
+    wx1, wy1, wx2, wy2 = win
+    ww, wh = wx2 - wx1, wy2 - wy1
+    ax1 = int(wx1 + ww * DOOR_TRIANGLE_X_SPAN[0])
+    ax2 = int(wx1 + ww * DOOR_TRIANGLE_X_SPAN[1])
+    ay1 = int(wy1 + wh * DOOR_TRIANGLE_Y_SPAN[0])
+    ay2 = int(wy1 + wh * DOOR_TRIANGLE_Y_SPAN[1])
+    if ax2 - ax1 < 2 or ay2 - ay1 < 2:
+        return False
+    sub = hsv[ay1:ay2, ax1:ax2]
+    white = ((sub[..., 1] <= DOOR_TRIANGLE_MAX_S)
+             & (sub[..., 2] >= DOOR_TRIANGLE_MIN_V)).astype(np.uint8)
+    n, _, stats, _ = cv2.connectedComponentsWithStats(white, connectivity=8)
+    for i in range(1, n):
+        bw, bh, area = int(stats[i][2]), int(stats[i][3]), int(stats[i][4])
+        if (bw < DOOR_TRIANGLE_MIN_W_FRAC * ww
+                or bh < DOOR_TRIANGLE_MIN_H_FRAC * wh
+                or not (DOOR_TRIANGLE_ASPECT[0] <= bw / max(1, bh) <= DOOR_TRIANGLE_ASPECT[1])):
+            continue
+        if area >= DOOR_TRIANGLE_MIN_FILL * bw * bh:
+            return True
+    return False
+
+
+def _door_side_eye_awake(hsv: np.ndarray, win: tuple[int, int, int, int],
+                         y1: int, y2: int) -> bool:
+    """窗两侧的竖带里有没有醒着的眼睛(白圈够多、黑块够大)。hsv 是整帧的
+    OpenCV HSV;win 是窗的框(整帧坐标);y1、y2 是门板框的上下沿。"""
+    wx1, wy1, wx2, wy2 = win
+    ww = wx2 - wx1
+    fh, fw = hsv.shape[:2]
+    ay1 = max(0, y1, int(wy1 - DOOR_EYE_SIDE_UP * ww))
+    ay2 = min(fh, y2, int(wy2 + DOOR_EYE_SIDE_DOWN * ww))
+    for side in (-1, 1):
+        if side < 0:
+            ax1, ax2 = int(wx1 - DOOR_EYE_SIDE_FAR * ww), int(wx1 - DOOR_EYE_SIDE_NEAR * ww)
+        else:
+            ax1, ax2 = int(wx2 + DOOR_EYE_SIDE_NEAR * ww), int(wx2 + DOOR_EYE_SIDE_FAR * ww)
+        ax1, ax2 = max(0, ax1), min(fw, ax2)
+        if ax2 - ax1 < 2 or ay2 - ay1 < 2:
+            continue
+        sub = hsv[ay1:ay2, ax1:ax2]
+        total = sub.shape[0] * sub.shape[1]
+        white = ((sub[..., 1] <= DOOR_EYE_WHITE_MAX_S)
+                 & (sub[..., 2] >= DOOR_EYE_WHITE_MIN_V)).sum() / total
+        n, _, stats, _ = cv2.connectedComponentsWithStats(
+            (sub[..., 2] <= DOOR_EYE_SIDE_BLACK_V).astype(np.uint8), connectivity=8)
+        big = int(stats[1:, 4].max()) / total if n > 1 else 0.0
+        if white >= DOOR_EYE_SIDE_MIN_WHITE and big >= DOOR_EYE_SIDE_MIN_BLACK:
+            return True
+    return False
+
+
+def _door_interior_eyes(hsv: np.ndarray, x1: int, y1: int, x2: int, y2: int,
+                        w: int, hh: int) -> tuple[bool, bool]:
+    """门板框里面整块找两种眼睛(竖条窗的顶常被搜索区上沿截掉,眼睛不按
+    窗的位置找)。hsv 是整帧的 OpenCV HSV。交回(有没有醒着的, 有没有
+    睡着的):醒着 = 「黑圆盘外面包白圈」的块;睡着 = 够大的洋红块。"""
+    fh, fw = hsv.shape[:2]
+    ax1 = max(0, int(x1 + w * DOOR_EYE_BOX_X_SPAN[0]))
+    ax2 = min(fw, int(x1 + w * DOOR_EYE_BOX_X_SPAN[1]))
+    ay1 = max(0, y1)
+    ay2 = min(fh, y2, int(y1 + hh * DOOR_EYE_BOX_Y_FRAC))
+    if ax2 - ax1 < 4 or ay2 - ay1 < 4:
+        return False, False
+    sub = hsv[ay1:ay2, ax1:ax2]
+    unit = w * hh
+    magenta = ((sub[..., 0] >= DOOR_MAGENTA_H_RANGE[0]) & (sub[..., 0] <= DOOR_MAGENTA_H_RANGE[1])
+               & (sub[..., 1] >= DOOR_MAGENTA_MIN_S) & (sub[..., 2] >= DOOR_MAGENTA_MIN_V)).astype(np.uint8)
+    magenta = cv2.morphologyEx(
+        magenta, cv2.MORPH_CLOSE,
+        np.ones((max(3, int(round(w * DOOR_EYE_ASLEEP_CLOSE_FRAC))),) * 2, np.uint8))
+    n, _, stats, _ = cv2.connectedComponentsWithStats(magenta, connectivity=8)
+    asleep = False
+    for i in range(1, n):
+        _, _, bw, bh, area = (int(v) for v in stats[i])
+        ratio = bw / max(1, bh)
+        if (area >= DOOR_EYE_ASLEEP_MIN_AREA * unit
+                and DOOR_EYE_ASLEEP_ASPECT[0] <= ratio <= DOOR_EYE_ASLEEP_ASPECT[1]
+                and bw <= DOOR_EYE_ASLEEP_MAX_W * w):
+            asleep = True
+            break
+    black = (sub[..., 2] <= DOOR_EYE_PUPIL_V).astype(np.uint8)
+    n2, _, stats2, _ = cv2.connectedComponentsWithStats(black, connectivity=8)
+    awake = False
+    r = max(2, int(round(w * DOOR_EYE_RING_FRAC)))
+    for i in range(1, n2):
+        bx, by, bw, bh, area = (int(v) for v in stats2[i])
+        ratio = bw / max(1, bh)
+        if not (area >= DOOR_EYE_AWAKE_MIN_AREA * unit
+                and DOOR_EYE_AWAKE_ASPECT[0] <= ratio <= DOOR_EYE_AWAKE_ASPECT[1]):
+            continue
+        ox1 = max(0, bx - r)
+        oy1 = max(0, by - r)
+        ox2 = min(sub.shape[1], bx + bw + r)
+        oy2 = min(sub.shape[0], by + bh + r)
+        comp = np.zeros((oy2 - oy1, ox2 - ox1), dtype=np.uint8)
+        comp[by - oy1:by - oy1 + bh, bx - ox1:bx - ox1 + bw] = black[by:by + bh, bx:bx + bw]
+        grown = cv2.dilate(comp, np.ones((2 * r + 1, 2 * r + 1), np.uint8)).astype(bool)
+        ring = grown & ~comp.astype(bool)
+        white = ((sub[oy1:oy2, ox1:ox2, 1] <= DOOR_EYE_WHITE_MAX_S)
+                 & (sub[oy1:oy2, ox1:ox2, 2] >= DOOR_EYE_WHITE_MIN_V))
+        frac = float((ring & white).sum() / max(1, int(ring.sum())))
+        if frac >= DOOR_EYE_RING_MIN_WHITE:
+            awake = True
+            break
+    return awake, asleep
+
+
+def read_door_state(screen: MatLike, door: DoorTarget) -> tuple[str | None, str]:
+    """按门板框读随意门的状态:睡着(睡眼或「Zz」)、醒着,或读不到。
+
+    判据全是颜色形状,不跑识别模型、不读画面档。判定顺序:醒着看门顶
+    淡蓝光带、窗里的白色倒三角、窗两侧的醒眼、门板里的醒眼(白圈黑眼珠)
+    四样,任一样成立就是醒着;再看睡眼(竖条窗两侧的洋红圆加横杠);门板
+    框宽不超过 DOOR_STATE_ZZ_MAX_WIDTH 时再找门板左沿外侧的「Zz」;都没有
+    就是读不到。门板框宽不到 DOOR_STATE_MIN_WIDTH 不读(记号太小)。
+
+    :param screen: 当前截图,RGB 口径(函数里转一次 OpenCV HSV)
+    :param door: 门板框,来自 find_pink_door(1920×1080 画面坐标)
+    :return: (门状态, 依据或原因)。睡着 / 醒着交依据短语:「睡眼」「门板上
+        还有 Zz」「门顶淡蓝光带」「窗里的白色倒三角」「窗两侧的醒眼」「门板
+        里的醒眼」;读不到交 (None, 原因),不补默认值
+    """
+    x1, y1, x2, y2 = door.x1, door.y1, door.x2, door.y2
+    w = x2 - x1
+    if w < DOOR_STATE_MIN_WIDTH:
+        return None, f'门板框太窄(不到 {DOOR_STATE_MIN_WIDTH} 像素)'
+    h = y2 - y1
+    hh = max(h, int(DOOR_HEIGHT_RATIO * w))
+    hsv = cv2.cvtColor(screen, cv2.COLOR_RGB2HSV)
+    band = _door_top_band_rows(screen, hsv, x1, y1, w, hh)
+    win = _door_find_window(hsv, x1, y1, w, h, hh)
+    tri = _door_has_triangle(hsv, win) if win is not None else False
+    side_awake = _door_side_eye_awake(hsv, win, y1, y2) if win is not None else False
+    in_awake, in_asleep = _door_interior_eyes(hsv, x1, y1, x2, y2, w, hh)
+    if band >= 1:
+        return DOOR_STATE_AWAKE, '门顶淡蓝光带'
+    if tri:
+        return DOOR_STATE_AWAKE, '窗里的白色倒三角'
+    if side_awake:
+        return DOOR_STATE_AWAKE, '窗两侧的醒眼'
+    if in_awake:
+        return DOOR_STATE_AWAKE, '门板里的醒眼'
+    if in_asleep:
+        return DOOR_STATE_ASLEEP, '睡眼'
+    if w <= DOOR_STATE_ZZ_MAX_WIDTH:
+        body_left = _door_body_left(hsv, x1, y1, x2, y2)
+        if _door_sleep_mark(hsv, body_left, y1, w, hh):
+            return DOOR_STATE_ASLEEP, '门板上还有 Zz'
+    return None, '门板上的记号都没找到'
 
 
 def find_event_frames(ctx: SrContext, screen: MatLike) -> list[EventFrame]:
@@ -1167,13 +1644,16 @@ def is_in_explore(ctx: SrContext, screen: MatLike) -> bool:
 
 def is_in_battle(ctx: SrContext, screen: MatLike) -> bool:
     """认「在战斗画面上」:左上角的波次小旗、右上角的暂停按钮两个图标
-    区域都命中才算。
+    区域任一命中就算。
 
-    两个图标战斗全程都在(含进战斗的开场演出);右下角「敌方行动中／
-    我方行动中」那两行字只在轮到一方行动时出现,一场战斗的大部分时间
-    不在,不拿它们判。别的玩法的战斗界面同位置也有这两个图标,所以画面
-    档不设识别标志(看画面的工具不会把这个画面认成精准命中,也判不出
-    「是差分宇宙的战斗」),只由差分宇宙的代码用本函数判。
+    两个图标在战斗里不是同时稳定的——抽样 975 帧同时命中 0 帧、只命中
+    一个 10 帧,探索者按 1 秒一张看第 2 局第 1 站的战斗,08:11:42~46 两个
+    都在、其余时段多半只有一个;终结技全屏动画时两个都不在画面上,都认
+    不出不等于不在战斗。右下角「敌方行动中／我方行动中」那两行字只在轮
+    到一方行动时出现,一场战斗的大部分时间不在,不拿它们判。别的玩法的
+    战斗界面同位置也有这两个图标,所以画面档不设识别标志(看画面的工具
+    不会把这个画面认成精准命中,也判不出「是差分宇宙的战斗」),只由差分
+    宇宙的代码用本函数判。
 
     :param ctx: 上下文(读画面档区域)
     :param screen: 当前截图,RGB 口径
@@ -1181,5 +1661,150 @@ def is_in_battle(ctx: SrContext, screen: MatLike) -> bool:
     """
     return (find_area(ctx=ctx, screen=screen, screen_name=BATTLE_SCREEN,
                       area_name=AREA_BATTLE_WAVE_FLAG) == FindAreaResultEnum.TRUE
-            and find_area(ctx=ctx, screen=screen, screen_name=BATTLE_SCREEN,
-                          area_name=AREA_BATTLE_PAUSE_BUTTON) == FindAreaResultEnum.TRUE)
+            or find_area(ctx=ctx, screen=screen, screen_name=BATTLE_SCREEN,
+                         area_name=AREA_BATTLE_PAUSE_BUTTON) == FindAreaResultEnum.TRUE)
+
+
+# ===== 攻击框(敌人身上的红色圆圈准星;常量与过滤判据是离线在实机连拍上
+# 核对的:五个连拍文件夹模型认出 224 个攻击框,四道以后收 19 个、17 真 2 假) =====
+
+#: 真准星的两个类别(识别模型输出;「普通怪」框不参与:真的准星那几帧模型
+#: 都没给出「普通怪」框,同在不当作条件)
+ATTACK_BOX_CATEGORIES: tuple[str, str] = ('界面提示被锁定', '界面提示可攻击')
+#: 模型的得分阈值(find_attack_boxes 传给 sim_uni_combat_detect):贴边半个
+#: 准星的得分 0.32~0.81,要先放进来再由得分下限分贴边不贴边;0.3 是模型
+#: 自己的探测下限,得分更低的模型不给框
+ATTACK_BOX_DETECT_CONF: float = 0.3
+#: 得分下限(不贴边):不贴边的框在 0.3~0.6 这一段过得了大小和颜色的没有
+#: 逐个核过真假,不动
+ATTACK_BOX_MIN_SCORE: float = 0.6
+#: 得分下限(贴着画面左缘或右缘):贴边真准星 30 个里 20 个不到 0.6、最低
+#: 0.32,降下限才认得到;画面上没有真准星的 768 帧上贴边框过这两道的 0 个
+ATTACK_BOX_EDGE_MIN_SCORE: float = 0.3
+#: 可见高(框裁进画面后)下限(像素):认错的东西(壁画、球形物、腮红、
+#: 篮球)框都不到 48 像素,真的准星 56~65 像素
+ATTACK_BOX_MIN_VISIBLE_HEIGHT: int = 48
+#: 可见宽下限(像素;框贴着画面左缘或右缘时不限宽:半个准星只剩一半宽)
+ATTACK_BOX_MIN_VISIBLE_WIDTH: int = 48
+#: 框边到画面边不超过这个像素算贴着画面边(留余量容压缩误差)
+ATTACK_BOX_EDGE_PX: int = 2
+#: 框内白色占比下限:真准星白色占比 0.018~0.057(白圈和中心小圈;贴边半个
+#: 准星的白圈只剩一半,量到最低 0.030)
+ATTACK_BOX_MIN_WHITE_RATIO: float = 0.03
+#: 框内亮红占比下限:真准星亮红占比 0.17~0.62(红色发光圆盘)
+ATTACK_BOX_MIN_RED_RATIO: float = 0.25
+#: 框内白色(OpenCV HSV):S ≤、V ≥
+ATTACK_BOX_WHITE_MAX_S: int = 45
+ATTACK_BOX_WHITE_MIN_V: int = 225
+#: 框内亮红(OpenCV HSV):H ≤ 或 ≥ 180 减它、S ≥、V ≥
+ATTACK_BOX_RED_H: int = 12
+ATTACK_BOX_RED_MIN_S: int = 140
+ATTACK_BOX_RED_MIN_V: int = 170
+#: 打空以后不再信的框中心距离(像素):按过秘技或攻击 2 秒以后框还在按键
+#: 时位置的这么近以内就是没打中;战斗操作单元判「框还在原处」用它
+MISSED_BOX_PX: int = 60
+
+
+@dataclass
+class AttackBox:
+    """画面里认出的一个攻击框(敌人身上的红色圆圈准星),坐标为 1920×1080
+    画面坐标系。"""
+
+    x1: int  # 框左上角横坐标(裁进画面以后的可见框)
+    y1: int  # 框左上角纵坐标(同上)
+    x2: int  # 框右下角横坐标(同上)
+    y2: int  # 框右下角纵坐标(同上)
+    cx: int  # 框中心横坐标(可见框的中心)
+    cy: int  # 框中心纵坐标(同上)
+    score: float  # 识别模型的得分
+    category: str  # 类别名:「界面提示被锁定」「界面提示可攻击」之一
+    at_edge: bool  # 是否贴着画面左缘或右缘(敌人出了画面还在攻击范围里时,准星被游戏压在画面边上)
+
+    def __repr__(self) -> str:
+        return (f'AttackBox[{self.x1},{self.y1},{self.x2},{self.y2}]'
+                f' 中心({self.cx},{self.cy}) {self.score:.2f} {self.category}'
+                f'{" 贴边" if self.at_edge else ""}')
+
+
+def filter_attack_boxes(screen: MatLike, raw_boxes: list[AttackBox]) -> list[AttackBox]:
+    """攻击框的过滤(纯函数,供离线测试复用):逐框过得分(贴着画面左缘或
+    右缘的下限放低)、可见高、可见宽(贴边框不限宽)、框内颜色(白色占比
+    或亮红占比任一过线)四道,收下的按原顺序交回。颜色占比在框裁进画面
+    以后的可见部分上算。
+
+    :param screen: 当前截图,RGB 口径(函数里转一次 OpenCV HSV)
+    :param raw_boxes: 模型认出的原始框(构造时已裁进画面;再越界的部分在这里兜住)
+    :return: 过滤后的框,按原顺序
+    """
+    img_h, img_w = screen.shape[:2]
+    hsv = cv2.cvtColor(screen, cv2.COLOR_RGB2HSV)
+    kept: list[AttackBox] = []
+    for box in raw_boxes:
+        x1 = max(0, min(img_w, int(box.x1)))
+        y1 = max(0, min(img_h, int(box.y1)))
+        x2 = max(0, min(img_w, int(box.x2)))
+        y2 = max(0, min(img_h, int(box.y2)))
+        if x2 - x1 < 2 or y2 - y1 < 2:
+            continue
+        at_edge = x1 <= ATTACK_BOX_EDGE_PX or x2 >= img_w - ATTACK_BOX_EDGE_PX
+        min_score = ATTACK_BOX_EDGE_MIN_SCORE if at_edge else ATTACK_BOX_MIN_SCORE
+        if box.score < min_score:
+            continue
+        if y2 - y1 < ATTACK_BOX_MIN_VISIBLE_HEIGHT:
+            continue
+        if not at_edge and x2 - x1 < ATTACK_BOX_MIN_VISIBLE_WIDTH:
+            continue
+        sub = hsv[y1:y2, x1:x2]
+        total = sub.shape[0] * sub.shape[1]
+        white = ((sub[..., 1] <= ATTACK_BOX_WHITE_MAX_S)
+                 & (sub[..., 2] >= ATTACK_BOX_WHITE_MIN_V)).sum()
+        red = (((sub[..., 0] <= ATTACK_BOX_RED_H) | (sub[..., 0] >= 180 - ATTACK_BOX_RED_H))
+               & (sub[..., 1] >= ATTACK_BOX_RED_MIN_S)
+               & (sub[..., 2] >= ATTACK_BOX_RED_MIN_V)).sum()
+        white_ratio = float(white) / total
+        red_ratio = float(red) / total
+        if white_ratio < ATTACK_BOX_MIN_WHITE_RATIO and red_ratio < ATTACK_BOX_MIN_RED_RATIO:
+            continue
+        kept.append(AttackBox(x1=x1, y1=y1, x2=x2, y2=y2,
+                              cx=(x1 + x2) // 2, cy=(y1 + y2) // 2,
+                              score=box.score, category=box.category, at_edge=at_edge))
+    return kept
+
+
+def find_attack_boxes(ctx: SrContext, screen: MatLike, screenshot_time: float,
+                      ignore: tuple[tuple[int, int], ...] = ()) -> list[AttackBox]:
+    """认当前画面上的攻击框:跑识别模型(两类攻击提示,得分阈值放到
+    ATTACK_BOX_DETECT_CONF),过 filter_attack_boxes 四道,去掉中心落在
+    ignore 任一点 MISSED_BOX_PX 以内的框,按得分从高到低交。层操作单元、
+    战斗操作单元、识别器共用的单一入口。
+
+    :param ctx: 上下文(识别模型在 ctx.yolo_detector)
+    :param screen: 当前截图,RGB 口径
+    :param screenshot_time: 截图时刻,原样传给识别模型
+    :param ignore: 不再信的框中心列表(打空以后记住的位置);传 () 不过滤
+    :return: 过滤后的攻击框,按得分从高到低
+    """
+    frame_result = ctx.yolo_detector.sim_uni_combat_detect(
+        screen, screenshot_time, conf=ATTACK_BOX_DETECT_CONF)
+    img_h, img_w = screen.shape[:2]
+    raw: list[AttackBox] = []
+    for r in frame_result.results:
+        category = r.detect_class.class_category
+        if category not in ATTACK_BOX_CATEGORIES:
+            continue
+        x1 = max(0, min(img_w, int(r.x1)))
+        y1 = max(0, min(img_h, int(r.y1)))
+        x2 = max(0, min(img_w, int(r.x2)))
+        y2 = max(0, min(img_h, int(r.y2)))
+        if x2 <= x1 or y2 <= y1:
+            continue
+        raw.append(AttackBox(x1=x1, y1=y1, x2=x2, y2=y2,
+                             cx=(x1 + x2) // 2, cy=(y1 + y2) // 2,
+                             score=float(r.score), category=category,
+                             at_edge=x1 <= ATTACK_BOX_EDGE_PX or x2 >= img_w - ATTACK_BOX_EDGE_PX))
+    boxes = filter_attack_boxes(screen, raw)
+    if ignore:
+        boxes = [b for b in boxes
+                 if all((b.cx - px) ** 2 + (b.cy - py) ** 2 > MISSED_BOX_PX ** 2
+                        for px, py in ignore)]
+    return sorted(boxes, key=lambda b: b.score, reverse=True)

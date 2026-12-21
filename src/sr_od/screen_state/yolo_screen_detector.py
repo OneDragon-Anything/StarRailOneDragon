@@ -180,12 +180,16 @@ class YoloScreenDetector:
         """
         return self._require_sim_uni_yolo().run(screen)
 
-    def sim_uni_combat_detect(self, screen: MatLike, screenshot_time: float) -> DetectFrameResult:
+    def sim_uni_combat_detect(self, screen: MatLike, screenshot_time: float,
+                              conf: float = 0.6) -> DetectFrameResult:
         """
         模拟宇宙中战斗楼层使用的识别
+        :param screen: 画面
+        :param screenshot_time: 截图时刻
+        :param conf: 置信度阈值,原样传给模型;默认 0.6 与直接调模型一致
         :return:
         """
-        return self._require_sim_uni_yolo().run(screen, run_time=screenshot_time,
+        return self._require_sim_uni_yolo().run(screen, conf=conf, run_time=screenshot_time,
                                                 category_list=['普通怪', '界面提示被锁定', '界面提示可攻击',
                                                                '模拟宇宙下层入口', '模拟宇宙下层入口未激活'])
 

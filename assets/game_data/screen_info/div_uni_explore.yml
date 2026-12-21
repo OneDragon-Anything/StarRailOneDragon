@@ -171,3 +171,10 @@ area_list:
   - 5
   - 340
   - 50
+- area_name: 区域-门板顶条
+  area_type: none
+  pc_rect:
+  - 880
+  - 370
+  - 1040
+  - 480

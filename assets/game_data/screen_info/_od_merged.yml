@@ -19657,6 +19657,13 @@
     - 5
     - 340
     - 50
+  - area_name: 区域-门板顶条
+    area_type: none
+    pc_rect:
+    - 880
+    - 370
+    - 1040
+    - 480
 - screen_id: div_uni_regular_calc
   screen_name: 差分宇宙-常规演算
   pc_alt: false
