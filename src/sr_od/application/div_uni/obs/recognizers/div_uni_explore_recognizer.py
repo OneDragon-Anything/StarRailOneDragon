@@ -31,7 +31,11 @@ SCREEN_NAME: str = EXPLORE_SCREEN
 
 
 class DivUniExploreRecognizer(ScreenRecognizer):
-    """差分宇宙-探索画面额外识别器。"""
+    """差分宇宙-探索画面额外识别器。
+
+    斜着看的门是一条窄竖条,也给出门板框;街尽头警戒线上的红色「!」三角牌
+    过得了填充门槛,可能被当成门板(已知缺口,等识别模型挡)。
+    """
 
     screen_name: str = SCREEN_NAME
 

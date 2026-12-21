@@ -108,14 +108,22 @@ MORPH_OPEN_SIZE: int = 5
 #: 合并前单块的面积门槛(像素):小于它的块不参与合并(离线核对口径)
 MIN_BLOB_AREA: int = 1500
 #: 合并后最大块的面积门槛(像素):8~10 米远的门板整块面积 5606,按它取;
-#: 细竖条(霓虹灯柱)由宽高比门槛拦
+#: 细竖条(霓虹灯柱)由宽高比门槛与细竖条填充门槛拦
 MIN_DOOR_AREA: int = 5000
-#: 门板块宽除以块高的下限:霓虹灯柱 56×343(比值 0.16)在它之下,门最窄
-#: 94×163(比值 0.58)在它之上(离线核对口径)
-MIN_DOOR_WIDTH_RATIO: float = 0.3
+#: 门板块宽除以块高的下限:斜着看的门是一条窄竖条,实机量到最窄 53×274
+#: (比值 0.19),8 张斜看真门 0.19~0.25 都在它之上(离线核对口径)
+MIN_DOOR_WIDTH_RATIO: float = 0.15
+#: 细竖条与正常门板的宽高比分界:宽高比不到它的块按细竖条判,还要再过
+#: THIN_DOOR_MIN_RAW_FILL_RATIO 的填充检查
+THIN_DOOR_WIDTH_RATIO: float = 0.3
+#: 细竖条块(宽高比不到 THIN_DOOR_WIDTH_RATIO)外接框里原始颜色命中占比的
+#: 下限:斜着看的真门 0.32~0.50 在它之上,门旁的霓虹灯柱 44×238 只有 0.17,
+#: 在它之下拦掉(离线核对口径)
+THIN_DOOR_MIN_RAW_FILL_RATIO: float = 0.3
 #: 门板块外接框里,按两段颜色范围直接命中的像素(形态学之前)占框面积的下限:
 #: 红色感叹号警告投影 0.076~0.109(线条加点阵拼的),门最低 0.156(人走到侧面
-#: 只剩右缘亮边)(离线核对口径)
+#: 只剩右缘亮边)(离线核对口径)。街尽头警戒线上的红色「!」三角牌 0.13~0.15
+#: 过这条门槛会被当成门板(已知缺口,等识别模型挡)
 MIN_DOOR_RAW_FILL_RATIO: float = 0.13
 #: 纵向合并的门槛(像素):近景门板会被人物、门缝竖切成左右两块,两块
 #: 都竖得比它高、上下范围重叠、中间空隙不超过较窄一块的宽度,并成一块
@@ -920,10 +928,12 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
     的块并成一块;两块都竖高、上下范围重叠、中间空隙不超过较窄一块宽度的
     也并(近景门板被人物、门缝竖切)→ 剔掉面积不足 MIN_DOOR_AREA 的、横扁
     的(高小于宽且上下没顶满搜索区边界:高处的广告牌之类,实机 240×94 把
-    人物带反了方向;上下顶满时框高被边界截断,不再拿它比宽度)、细竖条
-    (宽高比低于 MIN_DOOR_WIDTH_RATIO:霓虹灯柱 56×343)和空心块(框内原始
-    颜色命中占比低于 MIN_DOOR_RAW_FILL_RATIO:红色感叹号警告投影是线条加
-    点阵拼的,靠形态学才连成块),剩下面积最大的那块就是门板。
+    人物带反了方向;上下顶满时框高被边界截断,不再拿它比宽度)、宽高比低于
+    MIN_DOOR_WIDTH_RATIO 的块和空心块(框内原始颜色命中占比低于
+    MIN_DOOR_RAW_FILL_RATIO:红色感叹号警告投影是线条加点阵拼的,靠形态学
+    才连成块);宽高比不到 THIN_DOOR_WIDTH_RATIO 的细竖条还要原始命中占比
+    不低于 THIN_DOOR_MIN_RAW_FILL_RATIO 才算门板(斜着看的真门 0.32~0.50,
+    霓虹灯柱 0.17),剩下面积最大的那块就是门板。
 
     :param region: 区域截图,RGB 口径
     :param origin_x: 区域左上角在画面里的横坐标(输出坐标换回画面坐标系)
@@ -989,6 +999,11 @@ def find_pink_door_in_region(region: MatLike, origin_x: int, origin_y: int) -> D
         raw_sum = int(raw_mask[blob[1] - origin_y:blob[3] - origin_y,
                                blob[0] - origin_x:blob[2] - origin_x].sum())
         if raw_sum < MIN_DOOR_RAW_FILL_RATIO * width * height:
+            continue
+        # 斜着看的门是一条窄竖条,过不了宽高比门槛时靠原始填充比放行;
+        # 空心线条拼的细竖条(霓虹灯柱)在这里拦掉
+        if (width < THIN_DOOR_WIDTH_RATIO * height
+                and raw_sum < THIN_DOOR_MIN_RAW_FILL_RATIO * width * height):
             continue
         door_blobs.append(blob)
     if len(door_blobs) == 0:

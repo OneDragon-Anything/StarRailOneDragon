@@ -44,12 +44,16 @@ class DivUniRunCombatRegion(SrOperation):
     看到框、停下以后没了)先后退一小步再认一次;一轮耗时连着超预算就改小步子
     (走一小步、停下认)。一场打完先读门:读出醒着(这一站的怪打完了)或往前
     走到了门跟前(门板框宽到门槛、贴到门板上、键帽出现),都调 DivUniApproachDoor
-    走到门前,并传认攻击框的检查(路上认到框先打完再找门)。走到随意门前按
-    交互键,按过键以后「楼层类型」消失(进入下一站的加载动画)就收场;还没
-    按键时这一帧漏认不算到终点,照按键那一段按一次。门前提示是别的字(实机
-    见过「调查」「事件」)不当失败,接着往前走。进门以后的弹窗链(面具升级、
-    愿力满盈、站点卡)不在本 op,由下一个 op 接手。结算页(通关、中途被结算)
-    不在本 op,归 DivUniRunGame 认。
+    走到门前,并传认攻击框的检查(路上认到框先打完再找门)。打过以后(战斗
+    交回「这一场打完了」或打空,都按过键)读不到门板、或门板在画面里但状态
+    读不出,不再按当前朝向直走,也交给 DivUniApproachDoor 去找门;门读出睡着
+    照旧接着往前走(还有敌人就往前走认攻击框)。一场都没打过时一切照旧:
+    出生朝向正对门,读不到门板就从出生点直走(首领挡门的站靠它走通)。走到
+    随意门前按交互键,按过键以后「楼层类型」消失(进入下一站的加载动画)就
+    收场;还没按键时这一帧漏认不算到终点,照按键那一段按一次。门前提示是
+    别的字(实机见过「调查」「事件」)不当失败,接着往前走。进门以后的弹窗链
+    (面具升级、愿力满盈、站点卡)不在本 op,由下一个 op 接手。结算页(通关、
+    中途被结算)不在本 op,归 DivUniRunGame 认。
     攻击框离敌人约 1.5~2 米才出现、贴到 1 米以内不出(G19);一步 1 秒走 2 米
     多,比这个范围还长,所以边走边认。打空的框(按了秘技和攻击都没打中)按
     位置记住、这一层里不再信,累计 2 次失败:第一次多半是认错,第二次说明
@@ -83,6 +87,9 @@ class DivUniRunCombatRegion(SrOperation):
       还睡着,或站在门的背面(门的状态读不出:原因)」:贴到门板上没出提示,
       DivUniApproachDoor 报「贴到门板上…」时按读到的门状态分开写;
     - 「没走到随意门前:(X)」:X 是 DivUniApproachDoor 的其它失败状态;
+    - 「打过以后读不到门板,走到随意门前没走到:(X)」:同上,但这路找门是
+      打过以后读不到门板来的(按过键人可能被带偏);X 是 DivUniApproachDoor
+      的失败状态原样,「贴到门板上…」那一条仍按读到的门状态分开写;
     - 「右下角有交互提示,文字连续几轮没读到」:键帽认出但随意门文字连几
       轮读不出;
     - 「按了 3 次随意门没反应」:门前提示在了但「楼层类型」一直不消失。
@@ -103,6 +110,10 @@ class DivUniRunCombatRegion(SrOperation):
     STATUS_WALK_ON: ClassVar[str] = '接着往前走'
     #: 门读出醒着:这一站的怪打完了,交给走到随意门前的 op 找入口
     STATUS_DOOR_AWAKE: ClassVar[str] = '门是醒着的,改找入口'
+    #: 打过以后(按过键,人可能被秘技带走或盲打挪过)读不到门板、或门板在
+    #: 画面里但状态读不出:交给走到随意门前的 op 去找门。一场都没打过不交:
+    #: 出生朝向正对门,照旧直走
+    STATUS_DOOR_LOST: ClassVar[str] = '打过以后,读不到门板,改找入口'
     #: 往前走时到了门跟前(门板框宽到门槛、贴到门板上,或键帽出现)
     STATUS_DOOR_NEAR: ClassVar[str] = '到了门跟前'
     #: 已站在随意门正前方(右下角有 F 随意门提示)
@@ -177,6 +188,12 @@ class DivUniRunCombatRegion(SrOperation):
         # G20),走法与阶段在识别入口交「接着往前走」时按新的一段重置
         self._level_type: str = ''  # 本层类型(起点节点现读;读不出为空串)
         self._fights_won: int = 0  # 看到的战斗场数(每次调 DivUniEnterFight,把它的 fights_started 加进来)
+        # 这一层打完过至少一场没有(「战后处理」按上一场的按键记录置真):
+        # STATUS_FINISHED(按过键)与 STATUS_MISSED(打空,按了秘技和攻击)置真,
+        # STATUS_NO_ENEMY(没按过键)不置——没按过键人没动,出生直走的前提还在
+        self._fought: bool = False
+        self._last_fight_pressed: bool = False  # 上一场战斗按没按过秘技或攻击(含盲打),战后处理按它置 _fought
+        self._find_reason_door_lost: bool = False  # 这次找入口是不是「打过以后读不到门板」来的(失败文字按它拼前半句)
         self._reached_door: bool = False  # 走到随意门前了吗(提示认出「随意门」或子 op 走到都算)
         self._door_pressed: bool = False  # 按过随意门吗(进门节点按过交互键就算)
         self._press_count: int = 0  # 进门节点已按交互键的次数
@@ -292,6 +309,7 @@ class DivUniRunCombatRegion(SrOperation):
         # 读门:醒着就是这一站的怪打完了,直接找入口,省掉连认;睡着或读不到
         # 才需要认框。门板框宽超过信任上限不读状态(人贴到门前时框会被并宽)
         door = find_pink_door(self.ctx, screen)
+        door_asleep = False
         if door is not None:
             self._door_width_before_fight = door.x2 - door.x1
             if self._door_width_before_fight <= DivUniRunCombatRegion.DOOR_STATE_TRUST_MAX_WIDTH:
@@ -299,8 +317,10 @@ class DivUniRunCombatRegion(SrOperation):
                 if state == DOOR_STATE_AWAKE:
                     log.info('%s 门是醒着的(%s),这一层打完了,改找入口',
                              self.display_name, evidence)
+                    self._find_reason_door_lost = False
                     return self.round_success(
                         status=DivUniRunCombatRegion.STATUS_DOOR_AWAKE)
+                door_asleep = state == DOOR_STATE_ASLEEP
         else:
             self._door_width_before_fight = None
         # 站着连认攻击框:贴边半个准星不是每帧都给得出框,多认几次
@@ -313,6 +333,18 @@ class DivUniRunCombatRegion(SrOperation):
                 log.info('%s 认到攻击框 %s', self.display_name, self._last_box)
                 return self.round_success(
                     status=DivUniRunCombatRegion.STATUS_ENEMY_FOUND)
+        if self._fought and not door_asleep:
+            # 打过以后(按过键,人可能被秘技带走或盲打挪过)门不在画面里、或
+            # 门板在画面里但状态读不出(斜着看的窄条、门的背面):按当前朝向
+            # 直走没有保证,交给走到随意门前的 op 去找门。G19 的「接着往前走」
+            # 只管门睡着——还有敌人就往前走认攻击框;一场都没打过照旧直走
+            # (出生朝向正对门)
+            self._find_reason_door_lost = True
+            log.info('%s 打过以后%s,改找入口', self.display_name,
+                     '没看到门板' if door is None else f'门板状态读不出 {door}')
+            return self.round_success(
+                status=DivUniRunCombatRegion.STATUS_DOOR_LOST)
+        self._find_reason_door_lost = False
         return self._walk_on()
 
     def _walk_on(self) -> OperationRoundResult:
@@ -343,6 +375,10 @@ class DivUniRunCombatRegion(SrOperation):
         op_result = sub_op.execute()
         if op_result.success:
             self._fights_won += sub_op.fights_started
+            # 「这一场打完了」本身就要求按过键;「附近没有敌人了」没按过键
+            # (人没动,出生直走的前提还在),战后处理按它置 _fought
+            self._last_fight_pressed = (
+                op_result.status == DivUniEnterFight.STATUS_FINISHED)
             return self.round_success(status=op_result.status)
         if op_result.status == DivUniEnterFight.STATUS_MISSED:
             # 打空:这一层里这个位置的框不再信(按位置记,防止同一个认错的
@@ -350,6 +386,8 @@ class DivUniRunCombatRegion(SrOperation):
             if self._last_box is not None:
                 self._missed_boxes.append((self._last_box.cx, self._last_box.cy))
             self._misses += 1
+            # 打空按了秘技和攻击键,人可能被演出带走,和打完一样算「打过」
+            self._last_fight_pressed = True
             log.info('%s 攻击框打空第 %d 次(%s)', self.display_name,
                      self._misses, self._last_box)
             if self._misses >= DivUniRunCombatRegion.MAX_MISSES:
@@ -366,6 +404,8 @@ class DivUniRunCombatRegion(SrOperation):
     @node_from(from_name='进入战斗')
     @operation_node(name='战后处理')
     def after_fight(self) -> OperationRoundResult:
+        # 上一场按过键(打完或打空)就记「打过」:此后读不到门板交给找入口
+        self._fought = self._fought or self._last_fight_pressed
         # 一场打完,往前走的时间从头数(规范 G20):按住走的秒数清零,墙钟
         # 起点也重记;走法与阶段由识别入口交「接着往前走」时按新的一段重置
         self._walk_seconds = 0.0
@@ -373,6 +413,7 @@ class DivUniRunCombatRegion(SrOperation):
         return self.round_success(status='战后已处理,先读门再动身')
 
     @node_from(from_name='识别入口', status=STATUS_DOOR_AWAKE)
+    @node_from(from_name='识别入口', status=STATUS_DOOR_LOST)
     @node_from(from_name='往前走', status=STATUS_DOOR_NEAR)
     @operation_node(name='找入口')
     def find_entrance(self) -> OperationRoundResult:
@@ -388,7 +429,12 @@ class DivUniRunCombatRegion(SrOperation):
             # 贴到门板上没出提示:读一次门,把「门还睡着」和「站在门的背面」
             # 分开写(规范 G30:状态文字照实区分)
             return self._fail_against_door_text()
-        # 规范 G32:子 op 失败直接报失败,不回出生点重试
+        # 规范 G32:子 op 失败直接报失败,不回出生点重试。「打过以后读不到
+        # 门板」来的这次找门失败,前半句带上它(G33:写清哪件事没做成)
+        if self._find_reason_door_lost:
+            return self._fail_with_evidence(
+                f'打过以后读不到门板,走到随意门前没走到:({op_result.status})',
+                '打过以后没走到随意门前', '找入口失败')
         return self._fail_with_evidence(
             f'没走到随意门前:({op_result.status})',
             f'没走到随意门前({op_result.status})', '找入口失败')
