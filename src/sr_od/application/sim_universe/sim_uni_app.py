@@ -1,21 +1,30 @@
 from typing import ClassVar
 
 from one_dragon.base.operation.operation_edge import node_from
-from one_dragon.base.operation.operation_notify import NotifyTiming, node_notify
 from one_dragon.base.operation.operation_node import operation_node
+from one_dragon.base.operation.operation_notify import NotifyTiming, node_notify
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
-from sr_od.application.sim_universe import sim_universe_const
-from sr_od.application.sim_universe import sim_uni_screen_state
-from sr_od.application.sim_universe.operations.bless.sim_uni_choose_path import SimUniChoosePath
-from sr_od.application.sim_universe.operations.entry.choose_sim_uni_diff import ChooseSimUniDiff
-from sr_od.application.sim_universe.operations.entry.choose_sim_uni_num import ChooseSimUniNum
+from sr_od.application.sim_universe import sim_uni_screen_state, sim_universe_const
+from sr_od.application.sim_universe.operations.auto_run.sim_uni_run_world import (
+    SimUniRunWorld,
+)
+from sr_od.application.sim_universe.operations.bless.sim_uni_choose_path import (
+    SimUniChoosePath,
+)
+from sr_od.application.sim_universe.operations.entry.choose_sim_uni_diff import (
+    ChooseSimUniDiff,
+)
+from sr_od.application.sim_universe.operations.entry.choose_sim_uni_num import (
+    ChooseSimUniNum,
+)
+from sr_od.application.sim_universe.operations.entry.sim_uni_claim_weekly_reward import (
+    SimUniClaimWeeklyReward,
+)
 from sr_od.application.sim_universe.operations.entry.sim_uni_start import SimUniStart
-from sr_od.application.sim_universe.operations.entry.sim_uni_claim_weekly_reward import SimUniClaimWeeklyReward
 from sr_od.application.sim_universe.operations.sim_uni_exit import SimUniExit
-from sr_od.application.sim_universe.operations.auto_run.sim_uni_run_world import SimUniRunWorld
-from sr_od.application.sim_universe.sim_uni_data import SimUniWorldEnum, SimUniPath
+from sr_od.application.sim_universe.sim_uni_data import SimUniPath, SimUniWorldEnum
 from sr_od.application.sr_application import SrApplication
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_transport import GuideTransport
@@ -67,9 +76,12 @@ class SimUniApp(SrApplication):
         screen = self.last_screenshot
         state = sim_uni_screen_state.get_sim_uni_initial_screen_state(self.ctx, screen)
 
-        if state == sim_uni_screen_state.ScreenState.SIM_TYPE_NORMAL.value:
-            if self.all_finished:
+        if self.all_finished:
+            # 次数已满:人在模拟宇宙页面就先领每周奖励;不在就不传送开局,直接返回
+            if state in (sim_uni_screen_state.ScreenState.SIM_TYPE_NORMAL.value,
+                         sim_uni_screen_state.ScreenState.SIM_TYPE_EXTEND.value):
                 return self.round_success(SimUniApp.STATUS_TO_WEEKLY_REWARD)
+            return self.round_success(SimUniApp.STATUS_ALL_FINISHED)
 
         return self.round_success(state)
 
@@ -153,6 +165,7 @@ class SimUniApp(SrApplication):
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='检查运行次数', status=STATUS_EXCEPTION)
+    @node_from(from_name='识别初始画面', status=STATUS_ALL_FINISHED)
     @node_from(from_name='领取每周奖励')
     @node_from(from_name='领取每周奖励', success=False)
     @node_notify(when=NotifyTiming.CURRENT_DONE)
