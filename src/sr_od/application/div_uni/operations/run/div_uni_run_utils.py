@@ -456,7 +456,7 @@ def is_against_door(ctx: SrContext, door: DoorTarget) -> bool:
 
 
 # ===== 门的状态读数(判据与常量是离线在实机截图上核对的:顶层图睡门 39 张
-# 读对 38、醒门 12 张读对 11,没有互判) =====
+# 读对 37、醒门 12 张读对 11,睡门里 2 张只剩一只睡眼读不到,没有互判) =====
 
 #: 门睡着
 DOOR_STATE_ASLEEP: str = '睡着'
@@ -488,8 +488,10 @@ DOOR_PINK_H_RANGE: tuple[int, int] = (160, 180)
 DOOR_PINK_MIN_S: int = 50
 DOOR_PINK_MIN_V: int = 90
 
-#: 找「Zz」的范围:板面左沿左 0.40×宽到右 0.07×宽、框顶上 0.22×高到下 0.40×高
-DOOR_ZZ_BOX: tuple[float, float, float, float] = (0.40, 0.07, 0.22, 0.40)
+#: 找「Zz」的范围:板面左沿左 0.40×宽到板面左沿(板面连块不成立时是门板框
+#: 左沿)、框顶上 0.22×高到下 0.40×高;右沿不伸进门板框里,斜视角下门自己
+#: 的金色窗框竖条会被当成 Zz
+DOOR_ZZ_BOX: tuple[float, float, float] = (0.40, 0.22, 0.40)
 #: 「Zz」的黄色描边(OpenCV HSV)与字面暗色(V ≤;画法有近黑字面配黄边、
 #: 深棕字面配黄边两种,稳定的只有「黄色描边紧贴暗色」这个结构)
 DOOR_ZZ_H_RANGE: tuple[int, int] = (15, 36)
@@ -506,6 +508,10 @@ DOOR_ZZ_MIN_PIXELS: float = 0.0015
 DOOR_ZZ_MIN_W: float = 0.12
 DOOR_ZZ_MIN_H: float = 0.10
 DOOR_ZZ_MIN_TALL: float = 0.7
+#: 黄色包围盒宽的上限(×门板框宽):真 Zz 的包围盒宽比最高 0.318(门宽
+#: 94~380 的实机样本),门外的街景招牌、门板上的金色窗框那种大块黄在 0.40
+#: 以上,拦掉;高的上限不设,真 Zz 的高比最高 0.49,和假块分不开
+DOOR_ZZ_MAX_BBOX_W: float = 0.35
 #: 「紧挨着暗色」= 包围盒外扩 ×宽;紧挨暗色的黄色像素 ≥ 四成
 DOOR_ZZ_NEAR: float = 0.05
 DOOR_ZZ_MIN_NEAR: float = 0.4
@@ -546,6 +552,9 @@ DOOR_EYE_ASLEEP_MIN_AREA: float = 0.005
 DOOR_EYE_ASLEEP_ASPECT: tuple[float, float] = (0.5, 2.0)
 DOOR_EYE_ASLEEP_MAX_W: float = 0.45
 DOOR_EYE_ASLEEP_CLOSE_FRAC: float = 0.06
+#: 睡眼要过门槛的洋红块至少两块:真睡门的睡眼左右对称两块;门板自己的
+#: 粉色板面在斜视角光照下会有一块落进洋红范围,单块不算
+DOOR_EYE_ASLEEP_MIN_BLOCKS: int = 2
 #: 醒眼:眼珠暗(V ≤)、面积 ≥ ×宽×估算高、宽高比、外扩 ×宽的一圈里
 #: 白色 ≥(亮场景里眼珠是暗蓝渐变,边缘到 V=121)
 DOOR_EYE_PUPIL_V: int = 125
@@ -602,11 +611,12 @@ def _door_sleep_mark(hsv: np.ndarray, x1: int, y1: int, w: int, hh: int) -> bool
     """门板左沿外侧的「Zz」在不在。hsv 是整帧的 OpenCV HSV;x1 是板面
     左沿(整帧横坐标);w 是门板框宽、hh 是门板估算高。「Zz」是动画,逐帧
     在变,判据按结构:去掉碎点和门板顶边横条以后的黄色像素够多、包围盒
-    够大、不扁,且其中至少四成紧挨着暗色。"""
+    够大、不扁、宽不超过门板框宽的 DOOR_ZZ_MAX_BBOX_W,且其中至少四成
+    紧挨着暗色。"""
     fh, fw = hsv.shape[:2]
-    zz_left, zz_right, zz_up, zz_down = DOOR_ZZ_BOX
+    zz_left, zz_up, zz_down = DOOR_ZZ_BOX
     zx1 = max(0, int(x1 - w * zz_left))
-    zx2 = min(fw, int(x1 + w * zz_right))
+    zx2 = min(fw, x1)
     zy1 = max(0, int(y1 - hh * zz_up))
     zy2 = min(fh, int(y1 + hh * zz_down))
     if zx2 - zx1 < 2 or zy2 - zy1 < 2:
@@ -641,6 +651,7 @@ def _door_sleep_mark(hsv: np.ndarray, x1: int, y1: int, w: int, hh: int) -> bool
                       & near[by1 - oy1:by2 - oy1, bx1 - ox1:bx2 - ox1]).sum())
     return (bw >= DOOR_ZZ_MIN_W * w and bh >= DOOR_ZZ_MIN_H * hh
             and bh >= DOOR_ZZ_MIN_TALL * bw
+            and bw <= DOOR_ZZ_MAX_BBOX_W * w
             and near_count >= DOOR_ZZ_MIN_NEAR * count)
 
 
@@ -761,7 +772,9 @@ def _door_interior_eyes(hsv: np.ndarray, x1: int, y1: int, x2: int, y2: int,
                         w: int, hh: int) -> tuple[bool, bool]:
     """门板框里面整块找两种眼睛(竖条窗的顶常被搜索区上沿截掉,眼睛不按
     窗的位置找)。hsv 是整帧的 OpenCV HSV。交回(有没有醒着的, 有没有
-    睡着的):醒着 = 「黑圆盘外面包白圈」的块;睡着 = 够大的洋红块。"""
+    睡着的):醒着 = 「黑圆盘外面包白圈」的块;睡着 = 过门槛的洋红块至少
+    DOOR_EYE_ASLEEP_MIN_BLOCKS 块(真睡门的睡眼左右各一;门板自己的粉色板面
+    在斜视角光照下会有一块落进洋红范围,单块不算)。"""
     fh, fw = hsv.shape[:2]
     ax1 = max(0, int(x1 + w * DOOR_EYE_BOX_X_SPAN[0]))
     ax2 = min(fw, int(x1 + w * DOOR_EYE_BOX_X_SPAN[1]))
@@ -777,15 +790,15 @@ def _door_interior_eyes(hsv: np.ndarray, x1: int, y1: int, x2: int, y2: int,
         magenta, cv2.MORPH_CLOSE,
         np.ones((max(3, int(round(w * DOOR_EYE_ASLEEP_CLOSE_FRAC))),) * 2, np.uint8))
     n, _, stats, _ = cv2.connectedComponentsWithStats(magenta, connectivity=8)
-    asleep = False
+    passing: int = 0  # 过门槛的洋红块数
     for i in range(1, n):
         _, _, bw, bh, area = (int(v) for v in stats[i])
         ratio = bw / max(1, bh)
         if (area >= DOOR_EYE_ASLEEP_MIN_AREA * unit
                 and DOOR_EYE_ASLEEP_ASPECT[0] <= ratio <= DOOR_EYE_ASLEEP_ASPECT[1]
                 and bw <= DOOR_EYE_ASLEEP_MAX_W * w):
-            asleep = True
-            break
+            passing += 1
+    asleep = passing >= DOOR_EYE_ASLEEP_MIN_BLOCKS
     black = (sub[..., 2] <= DOOR_EYE_PUPIL_V).astype(np.uint8)
     n2, _, stats2, _ = cv2.connectedComponentsWithStats(black, connectivity=8)
     awake = False
@@ -818,8 +831,10 @@ def read_door_state(screen: MatLike, door: DoorTarget) -> tuple[str | None, str]
 
     判据全是颜色形状,不跑识别模型、不读画面档。判定顺序:醒着看门顶
     淡蓝光带、窗里的白色倒三角、窗两侧的醒眼、门板里的醒眼(白圈黑眼珠)
-    四样,任一样成立就是醒着;再看睡眼(竖条窗两侧的洋红圆加横杠);门板
-    框宽不超过 DOOR_STATE_ZZ_MAX_WIDTH 时再找门板左沿外侧的「Zz」;都没有
+    四样,任一样成立就是醒着;再看睡眼(竖条窗两侧的洋红圆加横杠,过门槛
+    的洋红块至少两块);门板框宽不超过
+    DOOR_STATE_ZZ_MAX_WIDTH 时再找门板左沿外侧的「Zz」(搜索范围不伸进门
+    板框里,黄色包围盒宽不超过门板框宽的 DOOR_ZZ_MAX_BBOX_W);都没有
     就是读不到。门板框宽不到 DOOR_STATE_MIN_WIDTH 不读(记号太小)。
 
     :param screen: 当前截图,RGB 口径(函数里转一次 OpenCV HSV)
@@ -1703,9 +1718,9 @@ ATTACK_BOX_MIN_VISIBLE_HEIGHT: int = 48
 ATTACK_BOX_MIN_VISIBLE_WIDTH: int = 48
 #: 框边到画面边不超过这个像素算贴着画面边(留余量容压缩误差)
 ATTACK_BOX_EDGE_PX: int = 2
-#: 框内白色占比下限:真准星白色占比 0.018~0.057(白圈和中心小圈;贴边半个
-#: 准星的白圈只剩一半,量到最低 0.030)
-ATTACK_BOX_MIN_WHITE_RATIO: float = 0.03
+#: 框内白色占比下限:真准星白色占比最低 0.0135(贴边)、0.0159(不贴边),
+#: 没有低于 0.01 的真框
+ATTACK_BOX_MIN_WHITE_RATIO: float = 0.01
 #: 框内亮红占比下限:真准星亮红占比 0.17~0.62(红色发光圆盘)
 ATTACK_BOX_MIN_RED_RATIO: float = 0.25
 #: 框内白色(OpenCV HSV):S ≤、V ≥
@@ -1745,7 +1760,9 @@ def filter_attack_boxes(screen: MatLike, raw_boxes: list[AttackBox]) -> list[Att
     """攻击框的过滤(纯函数,供离线测试复用):逐框过得分(贴着画面左缘或
     右缘的下限放低)、可见高、可见宽(贴边框不限宽)、框内颜色(白色占比
     或亮红占比任一过线)四道,收下的按原顺序交回。颜色占比在框裁进画面
-    以后的可见部分上算。
+    以后的可见部分上算。贴着画面边、白色占比为 0 的假框(左边面板后的
+    红色条纹、进门过渡里的红色卡面)靠亮红过线仍会被当成攻击框,层操作
+    单元靠停稳以后的连认把它挡掉。
 
     :param screen: 当前截图,RGB 口径(函数里转一次 OpenCV HSV)
     :param raw_boxes: 模型认出的原始框(构造时已裁进画面;再越界的部分在这里兜住)
