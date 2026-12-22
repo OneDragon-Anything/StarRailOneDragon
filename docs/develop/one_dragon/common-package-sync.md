@@ -47,7 +47,11 @@
 
 ### 2.2 星铁长期独有的内容（同步时要保住）
 
-- **星铁自己新增的公共包文件**：`src/one_dragon/base/controller/stop_guard.py`（停机守卫）、`src/one_dragon/base/operation/window_run_mutex.py`（窗口锁）、`src/one_dragon/base/screen/screen_observer.py` 和 `screen_recognizer.py`（给后端用的画面观察器和识别器）。
+- **星铁自己新增的公共包文件**：`src/one_dragon/base/controller/stop_guard.py`（停机守卫）、`src/one_dragon/base/operation/window_run_mutex.py`（窗口锁）、`src/one_dragon/base/operation/op_stack.py`（操作单元调用栈）、`src/one_dragon/base/screen/screen_observer.py` 和 `screen_recognizer.py`（给后端用的画面观察器和识别器）。
+- **星铁对公共包既有文件的改动（同步做三方合并时要保住）**：
+  - `src/one_dragon/base/operation/operation.py`：`execute()` 是进出操作单元调用栈的薄壳，主体在私有方法 `_execute_inner()` 里（执行模型见 [modules/operation.md](modules/operation.md)）。
+  - `src/one_dragon/base/operation/one_dragon_context.py`：`__init__` 里建的操作单元调用栈属性 `op_stack`。
+  - 绝区零把这两处同步过去以后，下一次更新同步基准（§2.3）时把这条摘掉。
 - **星铁有意不跟对方的改动**：
   - `pc_controller_base.py` 的拖拽方法里带停机守卫调用。
   - `screen_info.py`、`screen_utils.py`、`cv2_utils.py` 和对方冲突的地方取星铁这一侧（画面区域的数据结构、读图口径）。
