@@ -193,6 +193,15 @@ class WindowStatusOut(BaseModel):
         return cls(**asdict(result))
 
 
+class OpStackLayerOut(BaseModel):
+    """运行中操作单元链上的一层(MCP 输出模型)。"""
+
+    op: str = Field(description='这一层操作单元的类名')
+    node: str | None = Field(
+        default=None, description='这一层此刻所在的节点名;刚进来、节点还没建好时为 null')
+    retry_count: int = Field(default=0, description='这一步到此刻重试了几次')
+
+
 class RunStatusOut(BaseModel):
     """运行状态查询结果(MCP/HTTP 共享,传输无关)。"""
 
@@ -208,12 +217,16 @@ class RunStatusOut(BaseModel):
     duration_seconds: float | None = Field(
         default=None,
         description='运行持续了多少秒:运行中是到这次查询为止,结束后是整个运行的总时长')
+    op_stack: list[OpStackLayerOut] = Field(
+        default_factory=list,
+        description='运行中正在执行的操作单元链,从最外层到最里层;不是运行中或此刻没有操作单元在执行时为空列表')
     current_op: str | None = Field(
-        default=None, description='运行中此刻真正在执行的那一层 operation 的类名')
+        default=None,
+        description='运行中最里层那一层 operation 的类名(op_stack 的最后一项);没有操作单元在执行时为 null')
     current_node: str | None = Field(
-        default=None, description='运行中 current_op 那一层 operation 此刻正在执行的节点名')
+        default=None, description='op_stack 最后一项那一层此刻所在的节点名')
     retry_count: int | None = Field(
-        default=None, description='运行中当前节点到此刻重试了几次')
+        default=None, description='op_stack 最后一项那一步到此刻重试了几次')
     current_screen: str | None = Field(
         default=None, description='运行中识别出的当前画面名;没识别或认不出时为 null')
     last_status: str | None = Field(
@@ -380,6 +393,21 @@ class WindowStatus:
 
 
 @dataclass
+class OpStackLayer:
+    """运行中操作单元链上的一层。
+
+    Attributes:
+        op: 这一层操作单元的类名。
+        node: 这一层此刻所在的节点名;刚进来、节点还没建好时为 None。
+        retry_count: 这一步到此刻重试了几次。
+    """
+
+    op: str
+    node: str | None = None
+    retry_count: int = 0
+
+
+@dataclass
 class RunStatusResult:
     """运行状态查询结果(MCP/HTTP 共享,传输无关)。
 
@@ -389,9 +417,10 @@ class RunStatusResult:
         app: 这次运行的应用或 operation 的显示名,取不到显示名时是应用 ID 或类名。
         started_at: 运行被受理的时刻,本机本地时间,不带时区。
         duration_seconds: 运行持续了多少秒:运行中是到这次查询为止,结束后是整个运行的总时长。
-        current_op: 运行中此刻真正在执行的那一层 operation 的类名。
-        current_node: 运行中 current_op 那一层 operation 此刻正在执行的节点名。
-        retry_count: 运行中当前节点到此刻重试了几次。
+        op_stack: 运行中正在执行的操作单元链,从最外层到最里层;不是运行中、或此刻没有操作单元在执行时为空列表。
+        current_op: 运行中最里层那一层 operation 的类名(op_stack 的最后一项);没有操作单元在执行时为 None。
+        current_node: op_stack 最后一项那一层此刻所在的节点名。
+        retry_count: op_stack 最后一项那一步到此刻重试了几次。
         current_screen: 运行中识别出的当前画面名;没识别或认不出时为 None。
         last_status: 运行结束时给出的结果文字;运行中或没有给出文字时为 None。
         failed_node: 运行失败时停在哪一步;取不到步骤名时是结果文字。
@@ -401,6 +430,7 @@ class RunStatusResult:
     app: str | None = None
     started_at: str | None = None
     duration_seconds: float | None = None
+    op_stack: list[OpStackLayer] = field(default_factory=list)
     current_op: str | None = None
     current_node: str | None = None
     retry_count: int | None = None
