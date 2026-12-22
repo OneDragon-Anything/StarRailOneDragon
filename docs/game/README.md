@@ -49,7 +49,7 @@
 - **玩法 doc**(`gameplay/`):sim_uni / trailblaze_power / assignments / world_patrol / echo_of_war / ornamenet_extraction / nameless_honor / div_uni / guide / email / support_character / daily_training / relic_salvage / misc_apps(calibrator/large_map_recorder/buy_xianzhou_parcel/memory_crystal_shard/trick_snack)。
 - **随 skill 的玩法知识**:消费充值 → `skills/sr-od-game-consume/references/月卡充值.md`(小月卡购买/续订路由 + 消耗红线;大月卡/跃迁规划中);货币战争 → `skills/sr-od-currency-war/references/01-玩法基础.md`(玩法基础,进阶篇在同目录)。
 - **待实拍 + 视觉大模型 归档**:登录/战斗过程态/各玩法画面(消耗开拓力或周限 / 遇敌 / 重启,需用户配合切画面);doc 的 source_image 从临时 .debug 截图 → 测试仓 `screens/<screen>/<state>.webp` 归档。
-- **已知数据缺口**(只记不改 screen_info):支援角色替换图标(challenge_mission/ornamenet_extraction)`pc_rect=[0,0,0,0]` 占位待填;合成按钮-最大值 `pc_rect` 占位;末日幻影(Apoca)screen_info 未建模;差分宇宙 Roguelike 演算 bot 未实现(仅饰品提取)。
+- **已知数据缺口**(只记不改 screen_info):支援角色替换图标(challenge_mission/ornamenet_extraction)`pc_rect=[0,0,0,0]` 占位待填;合成按钮-最大值 `pc_rect` 占位;末日幻影(Apoca)screen_info 未建模;差分宇宙周期演算 bot 未实现(常规演算有操作单元、没做成应用)。
 
 ## 建档顺序(按依赖,基础流程优先)
 
