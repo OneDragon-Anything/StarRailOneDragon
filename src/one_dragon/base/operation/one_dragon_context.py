@@ -39,6 +39,7 @@ from one_dragon.base.operation.one_dragon_env_context import (
     ONE_DRAGON_CONTEXT_EXECUTOR,
     OneDragonEnvContext,
 )
+from one_dragon.base.operation.op_stack import OpStack
 from one_dragon.base.push.push_service import PushService
 from one_dragon.base.screen.screen_loader import ScreenContext
 from one_dragon.base.screen.template_loader import TemplateLoader
@@ -77,6 +78,9 @@ class OneDragonContext(ContextEventBus, OneDragonEnvContext):
         self.current_instance_idx = self.one_dragon_config.current_active_instance.idx
         self.debug_trace_bus: DebugTraceBus = DebugTraceBus()
         """通用调试 trace 总线"""
+
+        self.op_stack: OpStack = OpStack()
+        """操作单元调用栈:execute() 进出,查运行状态时读"""
 
         self.screen_loader: ScreenContext = ScreenContext()
         self.template_loader: TemplateLoader = TemplateLoader()

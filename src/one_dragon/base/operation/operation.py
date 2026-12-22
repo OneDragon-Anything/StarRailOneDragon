@@ -417,6 +417,17 @@ class Operation(OperationBase):
         Returns:
             OperationResult: 操作执行的最终结果。
         """
+        # 同一个实例再执行时身上留着上一次的节点和重试次数,查状态的线程在刚进来的那一小段会读到它们
+        self._current_node = None
+        self.node_retry_times = 0
+        self.ctx.op_stack.push(self)
+        try:
+            return self._execute_inner()
+        finally:
+            self.ctx.op_stack.pop(self)
+
+    def _execute_inner(self) -> OperationResult:
+        """execute() 的主体:准备、节点循环、收尾。"""
         try:
             self._init_before_execute()
         except Exception:
