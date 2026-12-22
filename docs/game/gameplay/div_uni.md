@@ -1,10 +1,10 @@
 ---
 gameplay_name: 差分宇宙(千面英雄)
 app_id: div_uni
-last_updated: 2026-07-29
-source: WebSearch 攻略 + `application/div_uni/` 代码(仅饰品提取 op)
-bot_coverage: 部分覆盖(仅饰品提取;Roguelike 演算未实现)
-involves_screens: [饰品提取, 战斗画面]
+last_updated: 2026-12-22
+source: WebSearch 攻略 + `application/div_uni/` 代码
+bot_coverage: 部分覆盖(饰品提取;常规演算有一套操作单元、没做成应用;周期演算未实现)
+involves_screens: [饰品提取, 战斗画面, 差分宇宙, 差分宇宙-模式选择, 差分宇宙-常规演算, 差分宇宙-欢愉假面, 差分宇宙-探索, 差分宇宙-选择祝福, 差分宇宙-选择下一站, 差分宇宙-结算]
 ---
 
 # 差分宇宙 / 千面英雄(div_uni)
@@ -13,11 +13,12 @@ involves_screens: [饰品提取, 战斗画面]
 
 ## ⚠️ bot 覆盖范围(重要)
 
-`application/div_uni/` **只实现了饰品提取** op(`ornamenet_extraction` + `choose_oe_file` + `choose_oe_support`),**差分宇宙 Roguelike 演算(常规/周期)未实现**:
-- ✅ 饰品提取(见 [ornamenet_extraction](ornamenet_extraction.md))—— div_uni/operations 下唯一 op。
-- ❌ 常规演算 / 周期演算 Roguelike(方程/祝福/奇物/位面推进)—— 无 app,bot 不跑。
+`application/div_uni/` 下都是操作单元(op),没有登记成应用,一条龙的应用列表里没有差分宇宙演算:
 
-> 即:bot 用 div_uni 目录的 op 支持「饰品提取」(消耗体力刷位面饰品),但差分宇宙本身的 Roguelike 玩法(打怪推进位面)未自动化。
+- ✅ **饰品提取**:`ChallengeOrnamentExtraction`(`choose_oe_file` 选套装存档 → `choose_oe_support` 选支援 → 挑战),由 `trailblaze_power` 应用调度。详见 [ornamenet_extraction](ornamenet_extraction.md)。
+- ✅ **常规演算的一局**(由 agent 照开发 skill 一个一个调操作单元):`DivUniEnter` 进差分宇宙 → `DivUniStartRun` 在常规演算页选星阶、点启动 → `DivUniRunGame` 从欢愉假面页起,选面具、选方程以后一站一站走到结算页。有层操作单元的站:战斗、精英、首领、冒险、事件、财富、商店、休整、空白;奖励、异常、铸造、储蓄间没有,抽到会退出这一局。规范、每一类站怎么做、还没核到的游戏机制,单一入口是开发 skill `skills/sr-od-dev-div-uni/SKILL.md`;设计正本是 `docs/develop/sr_od/application/div_uni/run-game.md`。这里不重复。
+- ❌ **周期演算**:没有操作单元。
+- ❌ **开局选配队、局内换队伍**:还没有操作单元。
 
 ## 玩法机制(攻略)
 
@@ -30,23 +31,17 @@ involves_screens: [饰品提取, 战斗画面]
 - **千面英雄奖励**(V3.x+):共 ~3500 星琼(拟合等级 1080 + 稳态数组 1000 + 可能性画廊 1030 + 常规演算 390)。
 - V4.0 洞察模式 + 拟合翻倍活动。
 
-## bot 流程(仅饰品提取)
-
-`application/div_uni/operations/`:
-- `ChallengeOrnamentExtraction`:`choose_oe_file`(选套装存档)→ `choose_oe_support`(选支援)→ 挑战(战斗)。详见 [ornamenet_extraction](ornamenet_extraction.md)。
-- 由 `trailblaze_power` app 调度(execute_plan)。
-
 ## 画面
 
 - **饰品提取** `ornamenet_extraction` screen(见 [ornamenet_extraction](ornamenet_extraction.md))。
-- 差分宇宙 Roguelike 演算画面(方程/祝福/奇物/位面)**未建模**(bot 未覆盖,无 screen_info)。
+- **常规演算**:入口、模式选择、常规演算、欢愉假面、对局探索、选择祝福/奇物/方程、选择下一站、结算这些画面都已建档,画面知识在 [screens](../screens/) 下文件名以「差分宇宙」开头的文档里。
 
 ## 备注 / 待查
 
-- **Roguelike 未覆盖**:差分宇宙常规/周期演算(方程/祝福/奇物/位面推进)bot 未实现 —— 若要覆盖需新建 app(参考 sim_universe 的 auto_run/move 模式)。
+- **周期演算没覆盖**:要做的时候先看常规演算的一局和层操作单元能不能直接复用。
 - **千面英雄版本演进**:V3.x 千面英雄 / V4.0 洞察模式,bot 跟进待评估。
-- **饰品提取复用**:div_uni 目录的 op 是为「饰品提取」服务(差分宇宙下的饰品提取模式),非 Roguelike 本体。
-- **拟合等级奖励**:bot 不领(未覆盖演算),用户手动。
+- **饰品提取和演算各用各的操作单元**,都在 `application/div_uni/operations/` 下。
+- **拟合等级奖励**:bot 不领,用户手动。
 
 ## 参考来源
 
