@@ -33,9 +33,11 @@ class DivUniApproachDoor(SrOperation):
     做法:没有交互提示时先往一个方向转镜头扫描找门板(每步 30 度转一圈,
     发起时门可能在搜索区外,背对门直走会越走越远),扫满一圈没看到再按
     当前朝向直走若干步(从出生点出发时朝向正对门,走到被门挡住提示就出);
-    看到门板就对准它一步步走过去。一次转向(扫描步、分轮补转)不超过
-    45 度:转镜头是开环的一次鼠标位移,要转的角度
-    超过上限就分轮转,扫描步数不加、下一轮接着朝同一目标转。同一个门板
+    看到门板就对准它一步步走过去。看到门板(有进展)时扫描与直走计数清零,
+    下一轮扫描从当时的朝向起重来(扫描目标按扫描起点记,不按出发朝向的
+    绝对刻度——累计朝向转过一圈多也不会倒着转回去)。一次转向(扫描步、
+    分轮补转)不超过 45 度:转镜头是开环的一次鼠标位移,要转的角度超过
+    上限就分轮转,扫描步数不加、下一轮接着朝同一目标转。同一个门板
     框「看到、转过去丢了、又看到」到第 2 遍就不再朝它转:把看到它时的
     朝向记进放弃列表,接着扫描(斜着看的门在画面边上被截掉一半认得出、
     转到中间整条露出反而认不出,就是这种循环)。门板框高到占满搜索区高度
@@ -68,6 +70,8 @@ class DivUniApproachDoor(SrOperation):
         右下角有 F 提示的那一轮先判提示(是「随意门」就到位;是别的字就
         后退让开),不调回调,下一轮动身前再调。
     失败状态:
+    - 失败时把镜头转回出发朝向,每轮转的角度不超过一次转向上限,一次转
+      不满就分几轮转完,所以失败可能晚几轮才报出来;
     - 「走到门前超时…」:总轮数封顶(画面被别的窗口盖上、原地打转等);
     - 「不在对局探索画面…」:对局外的窗口盖了上来;
     - 「转了一圈没看到随意门」:转满一圈扫描加按朝向直走都没认出门板,
@@ -96,7 +100,7 @@ class DivUniApproachDoor(SrOperation):
       左右交替会互相抵消,人还在原来的直线上,下次对准门走又踩进同一个
       交互点。
     消耗:零——只是走过去,不进门,人物位置变了。耗时约 1 分钟
-    (封顶 80 轮、每轮约 1 秒)。
+    (封顶 80 轮、每轮约 1 秒,失败出口分轮转回最多再加 4 轮)。
     找门靠门板的粉色加形状(颜色函数 + 竖长的块,上下顶到搜索区边界的宽块
     也算):别的地图、别的光照下颜色可能不对,失败时看状态与存图,把截图
     交给建档的人调颜色范围。两片搜索区都没有结果时按顶条规则再找一次:
@@ -193,6 +197,7 @@ class DivUniApproachDoor(SrOperation):
         self._walk_rounds: int = 0  # 走到门前的总轮数
         self._miss_rounds: int = 0  # 连续认不出对局探索楼层类型的轮数
         self._scan_steps: int = 0  # 扫描转镜的累计步数
+        self._scan_origin: float = 0.0  # 本轮扫描的起点朝向(度,相对出发朝向,右正左负;扫描计数清零时记成当时的累计朝向)
         self._blind_steps: int = 0  # 看不到门板时按当前朝向直走的累计步数
         self._forward_steps: int = 0  # 对准门后连续往前走的步数
         self._sidestep_steps: int = 0  # 已后退横移让开的次数(前两次同方向,第三次换方向)
@@ -214,6 +219,8 @@ class DivUniApproachDoor(SrOperation):
         self._last_sight: tuple[int, int, int, int] | None = None  # 上一次看到的门板框(判同一个框)
         self._resightings: int = 0  # 同一块门板框被「看到、转过去丢了、又看到」的次数(看到别的框时清零)
         self._sight_lost: bool = False  # 上一轮起没看到门板(重见只在丢过以后数,连续看到同一个框是正常走过去)
+        self._pending_fail: str | None = None  # 失败出口里镜头还没转回出发朝向时要报的失败状态;没有待报的失败时是 None
+        self._turn_back_left: float = 0.0  # 失败出口的镜头复位还剩多少度没转(带符号,右正左负;分轮续转期间每轮减去已转的,转完归零)
 
     @operation_node(name='起点判定', is_start_node=True, node_max_retry_times=3)
     def check_start(self) -> OperationRoundResult:
@@ -228,6 +235,26 @@ class DivUniApproachDoor(SrOperation):
     @node_from(from_name='起点判定')
     @operation_node(name='走到门前')
     def walk_to_door(self) -> OperationRoundResult:
+        if self._pending_fail is not None:
+            # 失败出口的镜头复位还没转完:接着转剩下的,每轮不超过一次转向上限,
+            # 转完才报记下的失败状态。放在总轮数计数与上限检查以前:续转的几轮
+            # 不撞「走到门前超时」,不再存图换掉要报的状态;也不做对局探索检查、
+            # 动身前检查——已经要失败了,不再做别的动作
+            step = max(-DivUniApproachDoor.MAX_SINGLE_TURN_DEG,
+                       min(DivUniApproachDoor.MAX_SINGLE_TURN_DEG, self._turn_back_left))
+            self._turn_back_left -= step
+            self._facing += step
+            # 3D 场景转镜头没有屏上控件:按累计朝向的差值转回出发朝向(同 DivUniTurnView)
+            self.ctx.controller.turn_by_angle(step)
+            log.info('%s 镜头接着转回出发朝向(转 %.1f 度,还剩 %.1f 度)',
+                     self.display_name, step, self._turn_back_left)
+            if self._turn_back_left == 0:
+                status = self._pending_fail
+                self._pending_fail = None
+                self._facing = 0.0
+                return self.round_fail(status=status)
+            return self.round_wait(status='失败收场前先把镜头转回出发朝向,下一轮接着转',
+                                   wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
         screen = self.last_screenshot
         self._walk_rounds += 1
         if self._walk_rounds > DivUniApproachDoor.MAX_WALK_ROUNDS:
@@ -324,9 +351,11 @@ class DivUniApproachDoor(SrOperation):
         if self._is_facings_abandoned(self._facing):
             # 当前朝向刚判成不是门:不朝它直走,直接接着扫描
             return self._scan_next_step('门板在放弃过的朝向')
-        # 有进展:扫描与直走计数清零,扫描序列由近及远重来
+        # 有进展:扫描与直走计数清零,扫描序列由近及远、从当前朝向起重来
+        # (起点记进 _scan_origin,累计朝向转过一圈多也不会倒着转回去)
         self._scan_steps = 0
         self._blind_steps = 0
+        self._scan_origin = self._facing
         if not door.is_aligned:
             if self._should_skip_sway_turn(door.turn_angle):
                 # 镜头在两块门板间来回摆:不再转,直接往前走
@@ -506,10 +535,11 @@ class DivUniApproachDoor(SrOperation):
         return self._scan_next_step(reason)
 
     def _scan_next_step(self, reason: str) -> OperationRoundResult:
-        """往一个方向转 30 度看下一步(扫描封顶时在这里判失败)。一次要转的
-        角度超过上限时只转上限、步数不加,下一轮接着朝同一目标转(转镜头是
-        开环的一次鼠标位移,一次转的角度太大实际转不满)。"""
-        target = SCAN_STEP_ANGLE * (self._scan_steps + 1)
+        """往一个方向转 30 度看下一步(扫描封顶时在这里判失败)。扫描目标 =
+        扫描起点 + 30 × 已走步数(起点在扫描计数清零时记成当时的累计朝向)。
+        一次要转的角度超过上限时只转上限、步数不加,下一轮接着朝同一目标转
+        (转镜头是开环的一次鼠标位移,一次转的角度太大实际转不满)。"""
+        target = self._scan_origin + SCAN_STEP_ANGLE * (self._scan_steps + 1)
         turn = target - self._facing
         if abs(turn) > DivUniApproachDoor.MAX_SINGLE_TURN_DEG:
             step = (DivUniApproachDoor.MAX_SINGLE_TURN_DEG if turn > 0
@@ -537,8 +567,12 @@ class DivUniApproachDoor(SrOperation):
             wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
 
     def _is_facings_abandoned(self, facing: float) -> bool:
-        """这个朝向是否落在某次放弃过的朝向的屏蔽角内。"""
-        return any(abs(facing - abandoned) < DivUniApproachDoor.ABANDON_FACING_TOLERANCE_DEG
+        """这个朝向是否落在某次放弃过的朝向的屏蔽角内。朝向按一圈以内的
+        就近差值比(同 _fail_with_screenshot 转回出发朝向的算法):累计朝向
+        转过一圈多以后,同一个实际朝向的数值和以前记下的差 360,先取就近
+        差值再比容差。"""
+        return any(abs((facing - abandoned + 180.0) % 360.0 - 180.0)
+                   < DivUniApproachDoor.ABANDON_FACING_TOLERANCE_DEG
                    for abandoned in self._abandoned_facings)
 
     def _remember_turn(self, turn: float) -> None:
@@ -584,17 +618,32 @@ class DivUniApproachDoor(SrOperation):
             wait=0.3)
 
     def _fail_with_screenshot(self, status: str) -> OperationRoundResult:
-        """失败出口:存图写日志,把镜头转回出发时的朝向再收场失败
-        (找门靠颜色,出问题要能回看画面;接手的 op 或人从已知朝向开始)。"""
+        """失败出口:存图写失败日志(只做一次),把镜头转回出发时的朝向再收场
+        失败(找门靠颜色,出问题要能回看画面;接手的 op 或人从已知朝向开始)。
+        就近转回出发朝向(不超过 180 度);一次要转的角度超过一次转向上限时
+        这一轮只转上限(和要转的角同号),剩下的角度与要报的状态记进
+        _turn_back_left / _pending_fail,由「走到门前」节点在后续轮里接着转,
+        转完才报失败(转镜头是开环的一次鼠标位移,一次转的角度太大实际转不满)。"""
         file_name = self.save_screenshot(prefix='随意门失败')
         log.info('%s 失败(%s),存图 %s', self.display_name, status, file_name)
-        # 就近转回出发朝向(不超过 180 度):转镜头是开环的一次鼠标位移,
-        # 一次转的角度太大实际转不满
+        # 就近转回出发朝向(不超过 180 度)
         turn_back = -((self._facing + 180.0) % 360.0 - 180.0)
-        self._facing = 0.0
-        if turn_back == 0:
-            return self.round_fail(status=status)
+        if abs(turn_back) <= DivUniApproachDoor.MAX_SINGLE_TURN_DEG:
+            self._facing = 0.0
+            if turn_back == 0:
+                return self.round_fail(status=status)
+            # 3D 场景转镜头没有屏上控件:按累计朝向的差值转回出发朝向(同 DivUniTurnView)
+            self.ctx.controller.turn_by_angle(turn_back)
+            log.info('%s 镜头转回出发朝向(转 %.1f 度)', self.display_name, turn_back)
+            return self.round_fail(status=status, wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
+        step = (DivUniApproachDoor.MAX_SINGLE_TURN_DEG if turn_back > 0
+                else -DivUniApproachDoor.MAX_SINGLE_TURN_DEG)
+        self._facing += step
+        self._turn_back_left = turn_back - step
+        self._pending_fail = status
         # 3D 场景转镜头没有屏上控件:按累计朝向的差值转回出发朝向(同 DivUniTurnView)
-        self.ctx.controller.turn_by_angle(turn_back)
-        log.info('%s 镜头转回出发朝向(转 %.1f 度)', self.display_name, turn_back)
-        return self.round_fail(status=status, wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
+        self.ctx.controller.turn_by_angle(step)
+        log.info('%s 镜头转回出发朝向要一次转 %.1f 度,一次转不超过 %.0f 度,先转 %.1f 度,下一轮接着转',
+                 self.display_name, turn_back, DivUniApproachDoor.MAX_SINGLE_TURN_DEG, step)
+        return self.round_wait(status='失败收场前先把镜头转回出发朝向,下一轮接着转',
+                               wait=DivUniApproachDoor.TURN_SETTLE_WAIT)
