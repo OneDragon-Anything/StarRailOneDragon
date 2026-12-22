@@ -29,7 +29,11 @@ from sr_od.application.div_uni.operations.run.div_uni_run_utils import (
 )
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
-from sr_od.operations.technique import get_technique_point
+from sr_od.operations.technique import (
+    FastRecover,
+    UseTechniqueResult,
+    get_technique_point,
+)
 
 
 class DivUniEnterFight(SrOperation):
@@ -43,7 +47,8 @@ class DivUniEnterFight(SrOperation):
     这一场没完)。
     三个节点:「进入战斗」是判定节点,每一轮看一次画面决定去向,按过键、
     盲打过、处理完一个战后页面都交回它;「攻击」按框打(technique_first
-    开着且秘技点大于 0 先按秘技)或盲打(直接点画面中心);「战后处理」
+    开着且秘技点大于 0 先按秘技)或盲打(直接点画面中心),认到秘技点不足
+    的补点窗口按「只用奇巧零食」开关吃零食补点或点「取消」;「战后处理」
     按画面逐个处理战后页面,认不出的画面只等。
     打空怎么判:按过秘技或攻击 RESULT_DECIDE_SECONDS 秒以后,攻击框还在
     按键时的位置(中心相距 MISSED_BOX_PX 以内)就是没打中——秘技打空退回
@@ -70,7 +75,8 @@ class DivUniEnterFight(SrOperation):
     认出战斗画面才调,传 caller_saw_battle=True 跳过起点连等封顶)。
     副作用:不可逆——这场战斗打了就是打了,战后的祝福、奇物按规则选定、
     方程按位置选定,选定即生效;technique_first 开着时先按秘技,可能用掉
-    秘技点;秘技点不足时游戏弹的补点窗口只点「取消」,不吃零食。
+    秘技点,秘技点不足弹的补点窗口按「只用奇巧零食」开关吃零食补点
+    (一次开战最多 MAX_SNACK_CNT 个)或只点「取消」。
     耗时约 1 分钟,经 MCP 跑要用不等待结果的方式发起(block=false),
     再用 get_run_status 取结果。
 
@@ -134,6 +140,10 @@ class DivUniEnterFight(SrOperation):
     MAX_POPUP_CLICKS: ClassVar[int] = 10
     #: 秘技点读数的上限:读出比它大的数是读错了(实机把 4 读成过 7)
     MAX_TECHNIQUE_POINTS: ClassVar[int] = 5
+    #: 一次开战最多吃几个零食补秘技点(奇巧零食,每个回 2 点);开关
+    #: use_quirky_snacks 关着时不吃。模拟宇宙的同名限制是配置项、默认 0
+    #: (不吃),这里吃零食是固定行为,取 2 够把秘技点从 1 补满(上限 5)
+    MAX_SNACK_CNT: ClassVar[int] = 2
     #: 第一次进起点、不在对局探索时的连等封顶(轮,每轮 1 秒):等画面
     #: 从过场里稳定出来;带了 caller_saw_battle 的调用不受它封顶
     MAX_START_WAITS: ClassVar[int] = 10
@@ -188,6 +198,8 @@ class DivUniEnterFight(SrOperation):
         self._pressed_at: float = 0  # 上一次按键的时刻(秒)
         self._force_attack: bool = False  # 秘技打空后下一击强制用攻击
         self._blind_pending: bool = False  # 判定刚交出盲打,攻击节点这轮走盲打分支
+        # 快速恢复弹窗吃零食的记账:同一个弹窗的几轮要共用同一个对象
+        self._snack_result: UseTechniqueResult = UseTechniqueResult()
 
     def _now(self) -> float:
         """本 op 的运行时长(秒,不含暂停):「按过键多久」「连续多久没有框」
@@ -207,6 +219,7 @@ class DivUniEnterFight(SrOperation):
         self._pressed_at = 0
         self._force_attack = False
         self._blind_pending = False
+        self._snack_result = UseTechniqueResult()
         self.fights_started = 0
         self._battle_counted = False
 
@@ -321,15 +334,25 @@ class DivUniEnterFight(SrOperation):
     def attack(self) -> OperationRoundResult:
         screenshot_time = time.time()
         screen: MatLike = self.screenshot()
-        if self.technique_first and self.round_by_find_area(
-                screen, '快速恢复对话框', '快速恢复标题').is_success:
-            # 秘技点不足弹出的补点窗口只点取消,不吃零食(补点以后再说)
-            result = self.round_by_find_and_click_area(
-                screen, '快速恢复对话框', '取消',
-                pre_delay=0.3, success_wait=1, retry_wait=0.5)
+        dialog_open = self.technique_first and self.round_by_find_area(
+                screen, '快速恢复对话框', '快速恢复标题').is_success
+        if dialog_open:
+            # 秘技点不足弹出的补点窗口:开关开着吃奇巧零食补点,关着只点取消
+            result = FastRecover.handle_consumable_dialog(
+                self, self.ctx, screen, self._snack_result,
+                max_consumable_cnt=(DivUniEnterFight.MAX_SNACK_CNT
+                                    if self.ctx.game_config.use_quirky_snacks else 0),
+                quirky_snacks=True)
             if result.is_success:
-                return self.round_wait(status='秘技点不足,已取消补点窗口', wait=1)
+                # 弹窗已关(吃了零食或没得吃):留在本节点,下一轮认不到弹窗
+                # 就走原攻击流程
+                if self._snack_result.use_consumable_times > 0:
+                    return self.round_wait(status='秘技点不足,已吃零食补点', wait=1)
+                return self.round_wait(status='秘技点不足,没吃零食,已关闭补点窗口', wait=1)
             return result
+        # 弹窗不在时复位,下一扇窗口重新选零食;已吃个数接着算
+        self._snack_result.consumable_chosen = False
+        self._snack_result.no_target_consumable_times = 0
         if self._blind_pending:
             # 盲打:没有框也接着打,不用这张截图认框,直接点画面中心;
             # 不按秘技、不横移、不转镜头
