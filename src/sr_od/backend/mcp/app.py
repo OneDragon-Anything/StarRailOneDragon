@@ -145,15 +145,19 @@ def make_get_run_status(backend: SrBackendContext) -> Callable[..., RunStatusOut
 
         Returns:
             state: 运行状态,五种:idle=启动以来还没经它启动过运行;running=有运行没结束(stop_run 后到真正退出前也是 running,停止还没完成);success、failed、stopped=已结束:成功、失败、中途被停止。结果留到下次运行被启动才被取代。
-            其余字段说的是一次运行:running=正在跑的这次,结束=刚结束的那次;idle 时都是 null。
+            其余字段说的是一次运行:running=正在跑的这次,结束=刚结束的那次;idle 时除了 op_stack 是空列表,其余都是 null。
             source: 当初的启动入口:mcp=经 MCP 工具,http=经 HTTP 接口。
             app: 这次运行启动的是什么:应用是显示名,operation 是显示名、取不到时是类名;running 时 null=后台还没填,结束了还是 null=填名前就结束了,看 last_status。
             started_at: 运行被受理的时刻,本机本地时间,不带时区;到日志(.log/mcp_server.log)找起点只用时分秒那段对(日志时间也不带日期)。
             duration_seconds: 运行持续的秒数,从被受理那刻算起;running 时是到这次查询为止的时长,每查一次都变大,结束后是总时长。
-            只有 running 时才有内容,已结束和 idle 时都是 null:
-                current_op: 此刻在执行的那层 operation 的类名(应用里常套下一层);始终是类名,和 app 显示名对不上是正常的。刚受理、还在等初始化时也可能为 null。
-                current_node: current_op 这层里正在执行的那步的名字。current_op 有值而它为 null=这层已建好、还没执行第一步。
-                retry_count: current_node 这步到现在重试了几次,换下一步归零;连续几次查询一直变大=这步一直没成功、在反复重试。current_op 为 null 时也是 null。
+            只有 running 时才有内容,已结束和 idle 时都是 null(op_stack 是空列表):
+                op_stack: 正在执行的操作单元链,从最外层到最里层;第一项是最外层,最后一项是此刻真正在干活的最里层。应用里套着操作单元、操作单元里又套着操作单元的,一层一项,全在这里。想看某一层有哪几步,拿它的类名去 describe_operation。running 时也可能是空列表:运行刚受理还没开始跑第一个操作单元、正在收尾、或两个操作单元之间的空当,过一会儿再查。每项有:
+                    op: 这一层操作单元的类名。
+                    node: 这一层此刻所在的节点名;null=这一层刚进来、还没建好节点,很快就会有。
+                    retry_count: 这一步到此刻重试了几次,换下一步归零。
+                current_op: op_stack 最后一项的 op,也就是最里层那一层操作单元的类名;始终是类名,和 app 显示名对不上是正常的。op_stack 为空时是 null。
+                current_node: op_stack 最后一项的 node。current_op 有值而它为 null=最里层那一层刚进来、还没建好节点。
+                retry_count: op_stack 最后一项的 retry_count。连续几次查询一直变大=最里层这一步一直没成功、在反复重试。current_op 为 null 时也是 null。
                 current_screen: 查询这刻的游戏画面名(已建档画面),只有 running 且 include_screen=true 才识别;也可能 null:窗口没就绪、截图失败、正在切换画面、画面没建档——运行中 null 是正常现象,不是出问题。
             只有运行已结束时才有内容,running 和 idle 时都是 null:
                 last_status: 运行结束时给出的结果文字:成功时是结束说明,失败时是失败原因;没给出文字就是 null。其余文字多数是运行自己给的,照意思处理,拿不准查运行日志(.log/mcp_server.log)。固定写好的几种如下;启动运行的工具在 block 为 true 时,返回的 status 里也会出现同样的文字。
