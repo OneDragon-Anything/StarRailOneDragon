@@ -185,7 +185,7 @@ class RunType(str, Enum):
 
 
 class RunSlot:
-    """单跑道运行槽:MCP/HTTP 共享,固化终态,运行中读 operation 实例。
+    """单跑道运行槽:MCP/HTTP 共享,固化终态,运行中读 context 上的操作单元调用栈。
 
     状态判据用固化字段 terminal_state(单一事实源),不读 run_context 推中间态。
     详见 docs/superpowers/specs/2026-07-05-mcp-run-state-design.md。
@@ -378,7 +378,7 @@ class RunSlot:
                     except Exception as e:  # noqa: BLE001 execute 抛异常也兜住,避免卡 RUNNING
                         result = OperationResult(success=False, status=f'执行异常: {e}')
                     finally:
-                        # 清除句柄前本地捕获失败节点(修 failed_node 丢失),与原 RunSlot 一致
+                        # op 路径的失败节点只能趁 op 还在手时从实例上抄,终态固化读的是应用路径的 current_application
                         failed_node = getattr(getattr(op, '_current_node', None), 'cn', None) if op is not None else None
                         # 正常收尾而非 stop_running:op 自然完成后清理运行态,
                         # 不置停机中断一次性标志位——否则后续 MCP 手动操作(残局清理)会被守卫误拦。
@@ -415,7 +415,7 @@ class RunSlot:
         return result
 
     def _node_name(self) -> str | None:
-        """统一读进度句柄的当前节点(app 路径读 current_application)。"""
+        """读应用那边的当前节点(current_application)。"""
         op = self._ctx.run_context.current_application
         node = getattr(op, '_current_node', None) if op is not None else None
         return getattr(node, 'cn', None) if node is not None else None

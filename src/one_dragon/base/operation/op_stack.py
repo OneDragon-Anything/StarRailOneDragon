@@ -40,7 +40,7 @@ class OpStackFrame:
 class OpStack:
     """push/pop 由 Operation.execute() 调用;snapshot 给别的线程查状态用。"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._lock: threading.Lock = threading.Lock()
         self._frames: list[OpStackFrame] = []
 
