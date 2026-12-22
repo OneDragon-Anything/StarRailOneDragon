@@ -162,7 +162,7 @@ uv run python skills/sr-od-dev-div-uni/scripts/build_div_uni_data.py    # 缓存
 |---|---|---|
 | `event_option_priority` | 表：`prefer`、`avoid` 两个名单，每条带 `event`、`option` | 出厂名单（四份默认配置相同） |
 | `shop_type_priority` | 名单 | `['祝福商店']` |
-| `level_type_priority` | 名单（区域类型名，站点卡卡面右下角） | 出厂顺序：战斗、精英、财富、商店、空白、休整、事件、奖励、铸造、储蓄间、异常、冒险 |
+| `level_type_priority` | 名单（区域类型名，站点卡卡面右下角） | 出厂顺序：战斗、精英、事件、财富、商店、空白、休整、奖励、铸造、储蓄间、异常、冒险 |
 | `bless_priority` | 名单（祝福全名） | 出厂名单 |
 | `curio_priority` | 名单（奇物全名） | 出厂名单 |
 | `curio_blacklist` | 名单（奇物全名） | 出厂名单：自动化体验、银河大乐透、钢筋铁骨按摩器 |
