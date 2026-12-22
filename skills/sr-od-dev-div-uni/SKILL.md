@@ -17,9 +17,9 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 
 - **站 = 区域**：一局差分宇宙由 13 个区域组成，分 3 个位面（一局里的三大段）；本项目文档口语叫「站」。
 - **出生点**：每一站进站时人物的固定位置，朝向正对本站的随意门；`DivUniReturnToSpawn` 回到这里。
-- **攻击框**：敌人身上的红色圆圈准星，识别模型认出的「界面提示可攻击」「界面提示被锁定」两类界面提示（不是敌人本体的框）。
+- **攻击框**：敌人身上的红色圆圈准星，识别模型认出的「界面提示可攻击」「界面提示被锁定」两类界面提示（不是敌人本体的框）。敌人出了画面还在攻击范围里时，准星压在画面边上（半个）。
 - **随意门**：每站出口的粉色门，按交互键进下一站。
-- **门醒 / 门睡**：门顶小三角 ▼ 是醒，能进下一站；门顶「Zzz」是睡，这一站的事没做完。门板的橙色亮边醒睡都会有，不能当依据。
+- **门醒 / 门睡**：门顶小三角 ▼ 是醒，能进下一站；门顶「Zzz」是睡，这一站的事没做完。门板的橙色亮边醒睡都会有，不能当依据。`analyze_screen` 在「差分宇宙-探索」上的 `door_state` 读的就是它，读不到为空。
 - **宇宙碎片**：对局内的货币，战斗和过门会给，站里的一些交互和商店花它。
 - **站点卡**：「选择下一站」页抽的卡，卡面写区域类型和等级，选一张决定进哪一站。
 - **储蓄间**：「选择下一站」卡面上见到的第 13 种区域类型，站点里面没进去过。
@@ -67,7 +67,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 
 **普通战斗区域**，能不能补都一样：
 
-- 只按方向键往前走，不转镜头（出生时的朝向就对着这一站的目标和门）。边走边用模拟宇宙的识别模型认「攻击框」。攻击框指模型认出的「可攻击」「被锁定」两种界面提示框（敌人进入攻击范围时画面上出现的提示），不是敌人本体的框——敌人本体被自己角色挡住时认不出，提示框照样认得出。认到就进战斗。
+- 只按方向键往前走，不转镜头（出生时的朝向就对着这一站的目标和门）。边走边用模拟宇宙的识别模型认「攻击框」。攻击框指模型认出的「可攻击」「被锁定」两种界面提示框（敌人进入攻击范围时画面上出现的提示），不是敌人本体的框——敌人本体被自己角色挡住时认不出，提示框照样认得出。认到就进战斗。走的时候要一直认（`analyze_screen` 的 `attack_boxes`），不要走一段再停下来认。
 - 用秘技开战，秘技点花在小怪上提速。
 
 **精英区域、首领区域**：
@@ -103,7 +103,7 @@ description: 当在 StarRailOneDragon 仓库开发或维护差分宇宙自动化
 模拟宇宙这边已经有完整的「秘技开怪 + 零食补点」实现，差分宇宙直接复用：
 
 - 秘技开战主流程 `SimUniEnterFight`（`src/sr_od/application/sim_universe/operations/sim_uni_enter_fight.py`）：用识别模型认攻击方向，配置开了 `technique_fight` 就用 `UseTechnique` 秘技开战；秘技点不足弹出的快速恢复弹窗由 `_fast_recover` 兜底。
-- 差分宇宙的战斗 op `DivUniEnterFight`（`src/sr_od/application/div_uni/operations/run/div_uni_enter_fight.py`）：参数 `technique_first` 开着时，认到攻击框、读到的秘技点大于 0 就先按秘技，否则直接攻击；秘技点不足弹出的快速恢复弹窗只点「取消」，不吃零食。§2.1 的用法由调用方传参决定：普通战斗区域传 True；精英、首领区域能补就传 True，不能补传 False。
+- 差分宇宙的战斗 op `DivUniEnterFight`（`src/sr_od/application/div_uni/operations/run/div_uni_enter_fight.py`）：参数 `technique_first` 开着时，认到攻击框、读到的秘技点大于 0 就先按秘技，否则直接攻击；秘技点不足弹出的快速恢复弹窗只点「取消」，不吃零食。按过以后要等到这一场打完才交回：回到对局探索且连续 2 秒没有攻击框才算完；楼层画面上又出框就接着打，没有攻击框也先点攻击（原地、不横移、不转镜头、不用秘技）。按下去 2 秒以后提示框还在原处就是没打中，交「按了秘技和攻击都没打中(提示框还在原处)」。做完事件页的操作单元在战斗画面上调它时传 `caller_saw_battle=True`（调用方已经看到战斗画面，不再从头等认出战斗画面）。§2.1 的用法由调用方传参决定：普通战斗区域传 True；精英、首领区域能补就传 True，不能补传 False。
 - 秘技通用 op（`src/sr_od/operations/technique.py`）：`UseTechnique`（施放一次秘技，秘技点不足自动处理快速恢复弹窗；`trick_snack=True` 时只吃奇巧零食）、`FastRecover`（快速恢复弹窗吃零食，处理「暂无可用消耗品」「使用满了」两种分支）、`CheckTechniquePoint`（读当前秘技点数）。
 - 画面建档（保存识别区域的项目配置，screen_info）：`assets/game_data/screen_info/normal_world.yml` 的「秘技-点数-1/2」「秘技-快捷键」（差分宇宙探索画面右下角的秘技界面和这套区域位置吻合）；`assets/game_data/screen_info/fast_recover_dialog.yml` 的快速恢复弹窗区域。
 - 相关配置：`technique_fight`（秘技开战开关，默认关）、`technique_only`（只用秘技开怪）在 `src/sr_od/application/sim_universe/sim_uni_challenge_config.py`；`use_quirky_snacks`（吃不吃奇巧零食）在 `src/sr_od/config/game_config.py`。奇巧零食库存由对局外的合成应用 `src/sr_od/application/trick_snack/` 负责，差分宇宙不用新实现。
