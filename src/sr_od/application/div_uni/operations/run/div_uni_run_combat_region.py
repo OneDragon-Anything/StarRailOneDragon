@@ -213,7 +213,6 @@ class DivUniRunCombatRegion(SrOperation):
         self._misses: int = 0  # 攻击框打空的次数(累计到 MAX_MISSES 失败)
         self._missed_boxes: list[tuple[int, int]] = []  # 打空以后不再信的框中心列表(这一层里有效)
         self._last_box: AttackBox | None = None  # 最近认到的攻击框(打空时按它记位置)
-        self._door_width_before_fight: int | None = None  # 打以前最后一次读到的门板框宽(像素;没读到为 None)
         self._last_door_width: int | None = None  # 最后一次读门板的结果(宽,像素;没找到门板记 None)
 
     def _now(self) -> float:
@@ -311,8 +310,7 @@ class DivUniRunCombatRegion(SrOperation):
         door = find_pink_door(self.ctx, screen)
         door_asleep = False
         if door is not None:
-            self._door_width_before_fight = door.x2 - door.x1
-            if self._door_width_before_fight <= DivUniRunCombatRegion.DOOR_STATE_TRUST_MAX_WIDTH:
+            if door.x2 - door.x1 <= DivUniRunCombatRegion.DOOR_STATE_TRUST_MAX_WIDTH:
                 state, evidence = read_door_state(screen, door)
                 if state == DOOR_STATE_AWAKE:
                     log.info('%s 门是醒着的(%s),这一层打完了,改找入口',
@@ -321,8 +319,6 @@ class DivUniRunCombatRegion(SrOperation):
                     return self.round_success(
                         status=DivUniRunCombatRegion.STATUS_DOOR_AWAKE)
                 door_asleep = state == DOOR_STATE_ASLEEP
-        else:
-            self._door_width_before_fight = None
         # 站着连认攻击框:贴边半个准星不是每帧都给得出框,多认几次
         for _ in range(DivUniRunCombatRegion.IDLE_POLLS):
             screen = self.screenshot()
@@ -650,7 +646,6 @@ class DivUniRunCombatRegion(SrOperation):
             return None
         width = door.x2 - door.x1
         self._last_door_width = width
-        self._door_width_before_fight = width
         if (width >= DivUniRunCombatRegion.NEAR_DOOR_WIDTH_PX
                 or is_against_door(self.ctx, door)):
             self._release_forward()
