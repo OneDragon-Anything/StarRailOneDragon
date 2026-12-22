@@ -128,7 +128,7 @@ class DivUniRunCombatRegion(SrOperation):
     START_MAX_WAITS: ClassVar[int] = 3
     #: 键帽认出、提示文字连续几轮读不到就失败的连等轮数封顶
     HINT_TEXT_MAX_WAITS: ClassVar[int] = 3
-    #: 按着前进键的时间上限(秒):按 5 米/秒最远 60 米,出生点到门 15~25 米
+    #: 按着前进键的时间上限(秒):实机匀速段 3.5~4.7 米/秒(按下后约 0.17 秒才起步);出生点到门 15~25 米
     MAX_WALK_SECONDS: ClassVar[float] = 12.0
     #: 这段往前走的墙钟上限(秒,含停下确认的时间):小步子慢,防一路走到超时
     MAX_WALK_WALL_SECONDS: ClassVar[float] = 90.0
@@ -139,7 +139,7 @@ class DivUniRunCombatRegion(SrOperation):
     SLOW_POLLS_TO_SWITCH: ClassVar[int] = 3
     #: 往前走时每隔这么多轮读一次门板(读门板要连块,不用每轮都读)
     DOOR_POLL_EVERY: ClassVar[int] = 4
-    #: 小步子一步按住方向键的时长(秒)
+    #: 小步子一步按住方向键的时长(秒):实机 0.2 秒一步含松键后的滑行约 0.4~0.6 米(两次样本),贴着一步 0.5 米的验收线
     SMALL_STEP_SECONDS: ClassVar[float] = 0.2
     #: 松开前进键(或小步走完)后等停稳的时间(秒)
     SMALL_STEP_SETTLE_WAIT: ClassVar[float] = 0.3
@@ -565,7 +565,7 @@ class DivUniRunCombatRegion(SrOperation):
         return self.round_wait(status='按住前进键往前走,边走边认', wait=0)
 
     def _small_step_round(self) -> OperationRoundResult:
-        """小步子的一轮:走一小步(停下认,含滑行一步不超过验收线),交给
+        """小步子的一轮:走一小步(停下认;含松键后的滑行一步约 0.4~0.6 米),交给
         停稳后的连认。出口与按住走相同(认到框、到了门跟前、键帽、不在
         对局探索、走满时间),认框与门板、键帽、楼层类型的检查在连认的
         第一认里做。"""
