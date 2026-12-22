@@ -57,6 +57,7 @@ from sr_od.backend.schemas import (
     InstanceInfo,
     InstanceListResult,
     OcrText,
+    OpStackLayer,
     RecordScreenResult,
     RunStatusResult,
     RunStopResult,
@@ -204,7 +205,6 @@ class RunSlot:
         self.last_status: str | None = None
         self.failed_node: str | None = None
         self.future: Future | None = None
-        self.current_op: Operation | None = None
         # 最近一次 _start 拒绝的原因;None = 拒绝源于本进程已有运行。
         # 跨进程窗口占用与本进程已有 run 须可区分,受理成功时清空。
         self.last_refusal_reason: str | None = None
@@ -367,7 +367,6 @@ class RunSlot:
                     try:
                         op = op_factory(ctx)
                         with self._lock:
-                            self.current_op = op
                             if self.op_id is None:
                                 self.op_id = op.__class__.__name__   # open_game 未传 display_name 时 fallback 类名
                             self.app = op.op_name or op.__class__.__name__   # 优先 Operation.op_name(中文),空时类名
@@ -381,8 +380,6 @@ class RunSlot:
                     finally:
                         # 清除句柄前本地捕获失败节点(修 failed_node 丢失),与原 RunSlot 一致
                         failed_node = getattr(getattr(op, '_current_node', None), 'cn', None) if op is not None else None
-                        with self._lock:
-                            self.current_op = None
                         # 正常收尾而非 stop_running:op 自然完成后清理运行态,
                         # 不置停机中断一次性标志位——否则后续 MCP 手动操作(残局清理)会被守卫误拦。
                         run_context.finish_running()
@@ -418,8 +415,8 @@ class RunSlot:
         return result
 
     def _node_name(self) -> str | None:
-        """统一读进度句柄的当前节点(app 路径读 current_application,op 路径读 current_op)。"""
-        op = self.current_op or self._ctx.run_context.current_application
+        """统一读进度句柄的当前节点(app 路径读 current_application)。"""
+        op = self._ctx.run_context.current_application
         node = getattr(op, '_current_node', None) if op is not None else None
         return getattr(node, 'cn', None) if node is not None else None
 
@@ -427,8 +424,7 @@ class RunSlot:
         """查询运行状态。判据用固化 terminal_state(单一事实源),不读 run_context。
 
         终态:返固化 terminal_state + last_status/failed_node。
-        运行中(started_at 非 None 且 terminal_state None):统一 RUNNING,
-        进度读 progress = current_op or run_context.current_application(Application 也是 Operation)。
+        运行中(started_at 非 None 且 terminal_state None):统一 RUNNING,进度读操作单元调用栈。
         空闲(从未运行,started_at None):返 idle。
         """
         with self._lock:
@@ -443,29 +439,21 @@ class RunSlot:
             source = self.source
             app = self.app
             started_at = self.started_at
-            op = self.current_op
             if started_at is None:
                 return RunStatusResult(state=RunState.IDLE.value, source=source)
-        # 进度句柄:op 路径读 current_op,app 路径(current_op=None)读 run_context.current_application
-        progress = op if op is not None else self._ctx.run_context.current_application
-        # 沿节点挂载的子 op 下钻到最深执行层:节点执行子 op 时 node.op 就是阻塞中的实例,
-        # 一条龙顶层 app 的节点只报「跑某应用」,查询方需要的是真正在执行的子 op 与其节点;
-        # 子 op 已受理未进节点时 _current_node 为 None,下钻到该层终止,当前层仍如实返回。
-        while progress is not None:
-            node = getattr(progress, '_current_node', None)
-            if node is None or getattr(node, 'op', None) is None:
-                break
-            progress = node.op
-        node = getattr(progress, '_current_node', None) if progress is not None else None
-        current_node = getattr(node, 'cn', None) if node is not None else None
-        current_op = progress.__class__.__name__ if progress is not None else None
-        retry_count = getattr(progress, 'node_retry_times', None) if progress is not None else None
+        # 进度统一读操作单元调用栈,应用路径和操作单元路径一样(应用也是操作单元)
+        layers = [OpStackLayer(op=f.op_class, node=f.node, retry_count=f.retry_count)
+                  for f in self._ctx.op_stack.snapshot()]
+        top = layers[-1] if layers else None
         duration = (time.time() - started_at) if started_at else None
         return RunStatusResult(
             state=RunState.RUNNING.value,
             source=source, app=app,
             started_at=_iso(started_at), duration_seconds=duration,
-            current_op=current_op, current_node=current_node, retry_count=retry_count,
+            op_stack=layers,
+            current_op=top.op if top is not None else None,
+            current_node=top.node if top is not None else None,
+            retry_count=top.retry_count if top is not None else None,
         )
 
     def _stop(self) -> tuple[bool, str | None]:
