@@ -2,7 +2,7 @@ import time
 
 import numpy as np
 from cv2.typing import MatLike
-from typing import List
+from typing import ClassVar, List
 
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_edge import node_from
@@ -26,28 +26,36 @@ from sr_od.sr_map.mini_map_info import MiniMapInfo
 
 
 class SimUniRunCombatRouteV2(SimUniRunRouteBaseV2):
+    """清怪通关战斗层(v2 循环决策:红点→敌对物种→下层入口优先级推进),
+    直到进入下层;可按要求在开场识别不到内容时直接退出,交调用方换预录路线算法。
+    非 MCP 传参单元:参数为运行时楼层类型对象,仅限代码内调用。
+    起点:模拟宇宙战斗层移动画面;终点:进入下一层,或开场未发现目标时仍在
+    开场的移动画面(人物未移动、视角已复原)。
 
-    def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.COMBAT.value):
+    :param exit_if_nothing_at_start: 开场第一次识别不到任何内容、且人物还没移动过时,
+        是否以「开场未发现目标」结束。调用方有预录路线可退时传 True。
+    :param force_yolo: 强制只用画面目标检测找敌人,不看小地图上的红点。
+        排查画面识别的问题时传 True;不传时小地图上有红点就先朝红点走。
+    """
+
+    STATUS_NOTHING_AT_START: ClassVar[str] = '开场未发现目标'
+
+    def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.COMBAT.value,
+                 exit_if_nothing_at_start: bool = False, force_yolo: bool = False):
         """
-        区域-战斗
-        1. 检测地图是否有红点
-        2. 如果有红点 移动到最近的红点 并进行攻击。攻击一次后回到步骤1判断。
-        3. 如果没有红点 识别敌对物种位置，向最大的移动，并进行攻击。攻击一次后回到步骤1判断。
-        4. 如果没有红点也没有识别到敌对物种，检测下层入口位置，发现后进入下层移动。未发现则选择视角返回步骤1判断。
+        区域-战斗:1.检测地图是否有红点,有则移动到最近的红点并攻击,攻击一次后回到步骤1判断
+        2.没有红点时识别敌对物种位置,向最大的移动并攻击,回到步骤1判断
+        3.都没有时检测下层入口位置,发现后进入下层移动,未发现则选择视角返回步骤1判断
         """
-        SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type)
+        SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type, force_yolo=force_yolo)
+        self.exit_if_nothing_at_start: bool = exit_if_nothing_at_start
 
         self.last_state: str = ''  # 上一次的画面状态
         self.current_state: str = ''  # 这一次的画面状态
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_route(self) -> OperationRoundResult:
-        """
-        路线开始前
-        1. 按照小地图识别初始的朝向
-        2. 如果是 buff秘技 且需要 秘技开怪，先使用秘技
-        :return:
-        """
+        """路线开始前:1.按照小地图识别初始的朝向 2.如果是 buff秘技 且需要 秘技开怪,先使用秘技"""
         screen = self.last_screenshot
         self.check_angle(screen)
 
@@ -94,12 +102,12 @@ class SimUniRunCombatRouteV2(SimUniRunRouteBaseV2):
 
         if pos is None:
             return self.round_success(status=SimUniRunRouteBaseV2.STATUS_NO_RED)
-        else:
-            if self.ctx.env_config.is_debug:  # 红点已经比较成熟 调试时强制使用yolo
-                return self.round_success(status=SimUniRunRouteBaseV2.STATUS_NO_RED)
-            self.previous_angle = cal_utils.get_angle_by_pts(Point(0, 0), pos)  # 记录有目标的方向
-            log.debug(f'根据红点记录角度 {self.previous_angle}')
-            return self.round_success(status=SimUniRunRouteBaseV2.STATUS_WITH_RED)
+        if self.force_yolo:
+            log.debug('强制只用画面目标检测 小地图红点不使用')
+            return self.round_success(status=SimUniRunRouteBaseV2.STATUS_NO_RED)
+        self.previous_angle = cal_utils.get_angle_by_pts(Point(0, 0), pos)  # 记录有目标的方向
+        log.debug(f'根据红点记录角度 {self.previous_angle}')
+        return self.round_success(status=SimUniRunRouteBaseV2.STATUS_WITH_RED)
 
     @node_from(from_name='画面识别', status=SimUniRunRouteBaseV2.STATUS_WITH_RED)  # 小地图有红点 就按红点移动
     @operation_node(name='向红点移动')
@@ -229,5 +237,12 @@ class SimUniRunCombatRouteV2(SimUniRunRouteBaseV2):
     @node_from(from_name='移动到下层', success=False)  # 移动到下层入口失败时 也转动找目标: 可能1 走过了 没交互成功; 可能2 识别错了未激活的入口 移动过程中被攻击了
     @operation_node(name='转动找目标')
     def turn_when_nothing(self) -> OperationRoundResult:
+        # 交棒前人物不能动:预录路线算法把路线起点当成人物当前位置,走过它就定位不上
+        if (self.exit_if_nothing_at_start and self.nothing_times == 0
+                and not self.moved_to_target
+                # 有「点击空白处关闭」弹窗盖着时不交棒,落到基类逻辑先点掉
+                and not self.round_by_find_area(self.last_screenshot, '模拟宇宙', '点击空白处关闭').is_success):
+            self._view_up()
+            return self.round_fail(SimUniRunCombatRouteV2.STATUS_NOTHING_AT_START)
         return SimUniRunRouteBaseV2.turn_when_nothing(self)
 

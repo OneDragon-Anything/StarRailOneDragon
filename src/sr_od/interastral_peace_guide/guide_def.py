@@ -1,4 +1,13 @@
+from enum import Enum
 from typing import Optional
+
+
+class CultivationTargetBand(Enum):
+    """培养目标页右栏的段,成员按页面从上到下的顺序定义"""
+
+    MATERIAL = '材料'            # 小标题「培养还需获取资源」下面的行
+    CAVERN = '隧洞遗器推荐'       # 小标题「隧洞遗器推荐」下面的行
+    ORNAMENT = '位面饰品推荐'     # 小标题「位面饰品推荐」下面的行
 
 
 class GuideTab:
@@ -46,6 +55,9 @@ class GuideMission:
                  display_name: str = None,
                  region_name: str = None,
                  show_in_power_plan: bool = False,
+                 target_page: str | None = None,
+                 target_bands: tuple[CultivationTargetBand, ...] = (),
+                 target_cate: str | None = None,
                  ):
         """
         打开指南页面后 右侧显示的具体关卡
@@ -63,9 +75,21 @@ class GuideMission:
 
         self.show_in_power_plan: bool = show_in_power_plan  # 是否在开拓力计划中显示
 
+        # 入口型条目(「按养成目标」)三个字段,只在入口型条目上写;加载途中是分类名,回填后是 GuideCategory 对象
+        self.target_page: GuideCategory | str | None = target_page  # 从指南的哪个分类页进
+
+        self.target_bands: tuple[CultivationTargetBand, ...] = target_bands  # 看培养目标页的哪几段
+
+        self.target_cate: GuideCategory | str | None = target_cate  # 只找进到这个分类副本的行
+
     @property
     def unique_id(self) -> str:
         return '%s %s %s' % (self.cate.unique_id, self.mission_name, self.region_name)
+
+    @property
+    def target_entry(self) -> bool:
+        """是不是入口型条目(「按养成目标」);判断「是不是入口」只用它"""
+        return self.target_page is not None
 
 
 

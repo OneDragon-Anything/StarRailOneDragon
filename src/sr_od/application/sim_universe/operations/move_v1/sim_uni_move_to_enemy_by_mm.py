@@ -1,45 +1,56 @@
 import time
-
-from typing import ClassVar, List, Optional
+from typing import ClassVar
 
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils import cal_utils
 from one_dragon.utils.i18_utils import gt
-from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUniEnterFight
+from one_dragon.utils.log_utils import log
+from sr_od.application.sim_universe.operations.sim_uni_enter_fight import (
+    SimUniEnterFight,
+)
 from sr_od.config.game_config import RunModeEnum
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.move.get_rid_of_stuck import GetRidOfStuck
 from sr_od.operations.sr_operation import SrOperation
-from sr_od.screen_state import common_screen_state, battle_screen_state
+from sr_od.screen_state import battle_screen_state, common_screen_state
 from sr_od.sr_map import mini_map_utils
 from sr_od.sr_map.mini_map_info import MiniMapInfo
 
 
 class SimUniMoveToEnemyByMiniMap(SrOperation):
+    """按小地图红点(敌人)移动:持续定位最近红点走近,直到贴近、被锁定或
+    长时间无位移。
+    起点:模拟宇宙楼层移动画面(小地图有红点);终点:贴近敌人/被锁定。
+
+    :param no_attack: 不主动发起攻击
+    :param stop_after_arrival: 到达后停止移动(确信到达后会自动触发攻击时可不停)
+    :param enemy_must_exist: 调用方确知目标敌人存在。此时起始小地图无红点不算到达:
+        先向前找,找到红点再走近;找不到则失败
+    """
+
     STATUS_ARRIVAL: ClassVar[str] = '已到达'
     STATUS_FIGHT: ClassVar[str] = '遭遇战斗'
+    STATUS_NO_ENEMY: ClassVar[str] = '未发现敌人'
 
     REC_POS_INTERVAL: ClassVar[float] = 0.1
     DIS_MAX_LEN: ClassVar[int] = 2 // REC_POS_INTERVAL  # 2秒没移动
+    START_WAIT_SECONDS: ClassVar[float] = 5
+    """起始画面不在大世界时最多等多久,超过按被袭击处理"""
+    SEARCH_SECONDS: ClassVar[float] = 6
+    """起始小地图无红点时向前找多久"""
+    SEARCH_MOVE_SECONDS: ClassVar[float] = 0.5
+    """向前找时每轮走的时长"""
 
-    def __init__(self, ctx: SrContext, no_attack: bool = False, stop_after_arrival: bool = False):
-        """
-        从小地图上判断 向其中一个红点移动
-        停下来的条件有
-        - 距离红点过近
-        - 被怪物锁定
-        :param ctx: 上下文
-        :param no_attack: 不主动发起攻击
-        :param stop_after_arrival: 到达后停止 如果明确知道到达后会发起攻击 则可以不停止
-        """
+    def __init__(self, ctx: SrContext, no_attack: bool = False, stop_after_arrival: bool = False,
+                 enemy_must_exist: bool = False):
         SrOperation.__init__(self, ctx, op_name=gt('向红点移动'))
 
         self.current_pos: Point = Point(0, 0)
         """当前距离 默认是远点"""
 
-        self.dis: List[float] = []
+        self.dis: list[float] = []
         """与红点的距离"""
 
         self.last_rec_time: float = 0
@@ -54,6 +65,21 @@ class SimUniMoveToEnemyByMiniMap(SrOperation):
         self.stop_after_arrival: bool = stop_after_arrival
         """到达后停止"""
 
+        self.enemy_must_exist: bool = enemy_must_exist
+        """起始小地图无红点不算到达,向前找敌人"""
+
+        self.start_time: float = 0
+        """首轮执行的时刻,0 为还没执行;用来限起始等待的时长"""
+
+        self.world_seen: bool = False
+        """本次运行是否已见到大世界画面"""
+
+        self.seen_enemy: bool = False
+        """本次运行是否已见过红点"""
+
+        self.search_start_time: float = 0
+        """开始向前找敌人的时刻,0 为还没开始"""
+
     @operation_node(name='移动', is_start_node=True, timeout_seconds=60)
     def move(self) -> OperationRoundResult:
         stuck = self.move_in_stuck()  # 先尝试脱困 再进行移动
@@ -62,9 +88,15 @@ class SimUniMoveToEnemyByMiniMap(SrOperation):
 
         now = time.time()
         screen = self.last_screenshot
+        if self.start_time == 0:
+            self.start_time = now
 
-        if not common_screen_state.is_normal_in_world(self.ctx, screen):  # 不在大世界 可能被袭击了
+        if not common_screen_state.is_normal_in_world(self.ctx, screen):
+            # 起始画面可能还在载入:先等就绪,超时仍不在大世界才按被袭击处理
+            if not self.world_seen and now - self.start_time < SimUniMoveToEnemyByMiniMap.START_WAIT_SECONDS:
+                return self.round_wait(status='等待大世界画面', wait=0.5)
             return self.enter_battle(False)
+        self.world_seen = True
 
         if not self.no_attack:
             self.ctx.yolo_detector.detect_should_attack_in_world_async(screen, now)
@@ -75,8 +107,12 @@ class SimUniMoveToEnemyByMiniMap(SrOperation):
         mm_info: MiniMapInfo = mini_map_utils.analyse_mini_map(mm)
         enemy_pos_list = mini_map_utils.get_enemy_pos(mm_info)
 
-        if len(enemy_pos_list) == 0:  # 没有红点 可能太近被自身箭头覆盖了
+        if len(enemy_pos_list) == 0:
+            if self.enemy_must_exist and not self.seen_enemy:
+                return self._search_enemy(now)
+            # 没有红点 可能太近被自身箭头覆盖了
             return self._arrive()
+        self.seen_enemy = True
 
         # 最近的红点
         closest_dis: float = 999
@@ -127,7 +163,7 @@ class SimUniMoveToEnemyByMiniMap(SrOperation):
                                          run=self.ctx.game_config.run_mode != RunModeEnum.OFF.value.value)
         return self.round_wait()
 
-    def move_in_stuck(self) -> Optional[OperationRoundResult]:
+    def move_in_stuck(self) -> OperationRoundResult | None:
         """
         判断是否被困且进行移动
         :return: 如果被困次数过多就返回失败
@@ -168,6 +204,24 @@ class SimUniMoveToEnemyByMiniMap(SrOperation):
             return self.round_success(SimUniMoveToEnemyByMiniMap.STATUS_FIGHT)
         else:
             return self.round_by_op_result(op_result)
+
+    def _search_enemy(self, now: float) -> OperationRoundResult:
+        """
+        起始小地图无红点且调用方确知敌人存在:向前找,超时失败并存图
+        :param now: 本轮时刻
+        :return:
+        """
+        if self.search_start_time == 0:
+            self.search_start_time = now
+            log.info('起始小地图无红点 向前找敌人 存图 %s',
+                     self.save_screenshot(prefix='SimUniMoveToEnemyByMiniMap_no_red_start'))
+        if now - self.search_start_time > SimUniMoveToEnemyByMiniMap.SEARCH_SECONDS:
+            log.error('向前找敌人超时 存图 %s',
+                      self.save_screenshot(prefix='SimUniMoveToEnemyByMiniMap_no_red_timeout'))
+            return self.round_fail(SimUniMoveToEnemyByMiniMap.STATUS_NO_ENEMY)
+        # 小地图只显示角色附近,原地没有红点就朝前走一段再看
+        self.ctx.controller.move('w', SimUniMoveToEnemyByMiniMap.SEARCH_MOVE_SECONDS)
+        return self.round_wait()
 
     def _arrive(self) -> OperationRoundResult:
         """

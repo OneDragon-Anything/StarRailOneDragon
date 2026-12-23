@@ -4,6 +4,7 @@ from cv2.typing import MatLike
 
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
+from one_dragon.base.screen.screen_utils import OcrClickResultEnum, find_and_click_area
 from one_dragon.utils import cv2_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from sr_od.context.sr_context import SrContext
@@ -14,15 +15,12 @@ class ChooseChallengeTimes(SrOperation):
 
     def __init__(self, ctx: SrContext, total_times: int, mission_type: str):
         """
-        在挑战副本的选择难度页面
-        选择挑战次数
-        :param ctx:
-        :param total_times: 总共挑战次数 <=6
-        :param mission_type 挑战类型, 饰品提取/其他
+        在挑战副本的选择难度页面选择挑战次数。
+        total_times: 总共挑战次数(<=6);mission_type: 挑战类型,饰品提取/其他。
         """
         SrOperation.__init__(self, ctx, op_name=gt('选择挑战次数'))
         self.total_times: int = total_times
-        self.mission_type = mission_type
+        self.mission_type: str = mission_type
 
     @operation_node(name='选择', node_max_retry_times=5, is_start_node=True)
     def choose(self) -> OperationRoundResult:
@@ -51,47 +49,26 @@ class ChooseChallengeTimes(SrOperation):
         """
         area = self.ctx.screen_loader.get_area('副本连续挑战次数', '文本-挑战次数-' + self.mission_type)
         part = cv2_utils.crop_image_only(screen, area.rect)
-        # cv2_utils.show_image(part, win_name='_get_current_times')
-        ocr_result = self.ctx.ocr.run_ocr_single_line(part, strict_one_line=True)
-        return str_utils.get_positive_digits(ocr_result, err=0)
+        # 面板行位置上移后次数文字不在固定单行,空框单行识别还会吐假读数
+        ocr_result_map = self.ctx.ocr.run_ocr(part)
+        for word in ocr_result_map:
+            if word.startswith('挑战次数'):
+                return str_utils.get_positive_digits(word[len('挑战次数'):], err=0)
+        return 0
 
     def _click_plus(self, screen: MatLike, click_times: int) -> bool:
-        """
-        找到加号并点击
-        :param screen: 屏幕截图
-        :param click_times: 需要点击的次数
-        :return: 是否点击成功
-        """
-        area = self.ctx.screen_loader.get_area('挑战副本', '次数加-' + self.mission_type)
-        result = self.round_by_find_area(screen, '挑战副本', '次数加-' + self.mission_type)
-
-        if not result.is_success:
-            return False
-
-        to_click = area.center
-        for _ in range(click_times):
-            if not self.ctx.controller.click(to_click):
-                return False
-            time.sleep(0.2)
-
-        return True
+        """找到加号并点击,每次点击前重新查找、点匹配到的位置,找不到不点。click_times: 需要点击的次数;返回是否点击成功。"""
+        return self._click_button(screen, '次数加-', click_times)
 
     def _click_minus(self, screen: MatLike, click_times: int) -> bool:
-        """
-        找到减号并点击
-        :param screen: 屏幕截图
-        :param click_times: 需要点击的次数
-        :return: 是否点击成功
-        """
-        area = self.ctx.screen_loader.get_area('挑战副本', '次数减-' + self.mission_type)
-        result = self.round_by_find_area(screen, '挑战副本', '次数减-' + self.mission_type)
+        """找到减号并点击,每次点击前重新查找、点匹配到的位置,找不到不点。click_times: 需要点击的次数;返回是否点击成功。"""
+        return self._click_button(screen, '次数减-', click_times)
 
-        if not result.is_success:
-            return False
-
-        to_click = area.center
+    def _click_button(self, screen: MatLike, area_prefix: str, click_times: int) -> bool:
+        """查找加减号模板区并点击,每次点击前重新查找,找不到即返回不点。"""
         for _ in range(click_times):
-            if not self.ctx.controller.click(to_click):
+            result = find_and_click_area(self.ctx, screen, '挑战副本', area_prefix + self.mission_type)
+            if result != OcrClickResultEnum.OCR_CLICK_SUCCESS:
                 return False
             time.sleep(0.2)
 

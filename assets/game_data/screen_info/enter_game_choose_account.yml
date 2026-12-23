@@ -3,6 +3,7 @@ screen_name: 进入游戏-选择账号
 pc_alt: false
 area_list:
 - area_name: 按钮-进入游戏
+  area_type: text
   id_mark: true
   pc_rect:
   - 686
@@ -11,11 +12,8 @@ area_list:
   - 662
   text: 进入游戏
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 按钮-登陆其他账号
+  area_type: text
   id_mark: true
   pc_rect:
   - 846
@@ -24,7 +22,3 @@ area_list:
   - 726
   text: 登陆其他账号
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []

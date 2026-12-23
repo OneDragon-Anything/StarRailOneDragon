@@ -1,0 +1,31 @@
+screen_id: nameless_honor_rules_popup
+screen_name: 无名勋礼-规则说明
+pc_alt: false
+area_list:
+- area_name: 标识-规则说明
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 435
+  - 322
+  - 640
+  - 365
+  text: 规则说明
+  lcs_percent: 0.5
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1425
+  - 310
+  - 1495
+  - 380
+- area_name: 正文-无名勋礼
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 430
+  - 380
+  - 1040
+  - 428
+  text: 无名勋礼
+  lcs_percent: 0.5

@@ -1,0 +1,152 @@
+screen_id: character_relic
+screen_name: 角色-遗器
+pc_alt: false
+area_list:
+- area_name: 标题-遗器着装
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 25
+  - 205
+  - 75
+  text: 遗器着装
+  lcs_percent: 0.7
+- area_name: TAB-详情
+  area_type: text
+  pc_rect:
+  - 150
+  - 115
+  - 285
+  - 190
+  text: 详情
+  lcs_percent: 0.5
+  goto_list:
+  - 角色-详情
+- area_name: TAB-光锥
+  area_type: text
+  pc_rect:
+  - 150
+  - 210
+  - 285
+  - 285
+  text: 光锥
+  lcs_percent: 0.5
+  goto_list:
+  - 角色-光锥
+- area_name: TAB-行迹
+  area_type: text
+  pc_rect:
+  - 150
+  - 300
+  - 285
+  - 375
+  text: 行迹
+  lcs_percent: 0.5
+  goto_list:
+  - 角色-行迹
+- area_name: TAB-星魂
+  area_type: text
+  pc_rect:
+  - 150
+  - 487
+  - 285
+  - 560
+  text: 星魂
+  lcs_percent: 0.5
+  goto_list:
+  - 角色-星魂
+- area_name: TAB-信息
+  area_type: text
+  pc_rect:
+  - 150
+  - 580
+  - 285
+  - 655
+  text: 信息
+  lcs_percent: 0.5
+  goto_list:
+  - 角色-信息
+- area_name: 头像条-首位
+  area_type: none
+  pc_rect:
+  - 452
+  - 28
+  - 528
+  - 108
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1826
+  - 36
+  - 1892
+  - 92
+  goto_list:
+  - 菜单
+- area_name: 按钮-智能装配
+  area_type: text
+  pc_rect:
+  - 1495
+  - 962
+  - 1672
+  - 1022
+  text: 智能装配
+  lcs_percent: 0.5
+- area_name: 按钮-替换
+  area_type: text
+  pc_rect:
+  - 1738
+  - 962
+  - 1905
+  - 1022
+  text: 替换
+  lcs_percent: 0.5
+- area_name: 读区-套装效果
+  area_type: none
+  pc_rect:
+  - 1480
+  - 290
+  - 1908
+  - 710
+- area_name: 遗器位-头部
+  area_type: none
+  pc_rect:
+  - 695
+  - 255
+  - 800
+  - 355
+- area_name: 遗器位-脚部
+  area_type: none
+  pc_rect:
+  - 1085
+  - 290
+  - 1190
+  - 390
+- area_name: 遗器位-连结绳
+  area_type: none
+  pc_rect:
+  - 855
+  - 385
+  - 960
+  - 485
+- area_name: 遗器位-手部
+  area_type: none
+  pc_rect:
+  - 605
+  - 665
+  - 710
+  - 765
+- area_name: 遗器位-位面球
+  area_type: none
+  pc_rect:
+  - 955
+  - 615
+  - 1050
+  - 710
+- area_name: 遗器位-躯干
+  area_type: none
+  pc_rect:
+  - 1045
+  - 730
+  - 1140
+  - 825

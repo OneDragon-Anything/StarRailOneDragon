@@ -1,0 +1,23 @@
+screen_id: treasures_light_battle_exit_confirm
+screen_name: 逐光捡金-战斗退出确认弹窗
+pc_alt: false
+area_list:
+- area_name: 正文-是否结束本场战斗
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 700
+  - 490
+  - 1320
+  - 535
+  text: 是否结束本场战斗
+  lcs_percent: 0.7
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 980
+  - 635
+  - 1360
+  - 712
+  text: 确认
+  lcs_percent: 0.7

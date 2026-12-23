@@ -1,0 +1,31 @@
+screen_id: currency_war_giveup_confirm_popup
+screen_name: 货币战争-模式选择-结束结算确认
+pc_alt: false
+area_list:
+- area_name: 标识-确认文案
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 747
+  - 425
+  - 935
+  - 456
+  text: 确定结束进程吗
+  lcs_percent: 0.8
+- area_name: 按钮-放弃并结算
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 915
+  - 725
+  - 1045
+  - 760
+  text: 放弃并结算
+  lcs_percent: 0.8
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1440
+  - 320
+  - 1484
+  - 364

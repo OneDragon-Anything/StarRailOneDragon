@@ -1,0 +1,8 @@
+sub_dir: cw_reward_ore
+template_id: gray
+template_name: 灰晶矿
+template_shape: circle
+auto_mask: true
+point_list:
+- 1451, 402
+- 1470, 402

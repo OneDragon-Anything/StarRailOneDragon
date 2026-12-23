@@ -1,0 +1,48 @@
+screen_id: cultivation_resource_window
+screen_name: 培养资源窗口
+pc_alt: false
+area_list:
+- area_name: 标题-培养资源窗口
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 490
+  - 285
+  - 740
+  - 330
+  text: 培养还需获取资源
+  lcs_percent: 0.5
+- area_name: 按钮-进入副本
+  area_type: text
+  pc_rect:
+  - 1290
+  - 390
+  - 1460
+  - 440
+  text: 进入
+  lcs_percent: 0.5
+- area_name: 按钮-关闭资源窗口
+  area_type: none
+  pc_rect:
+  - 1435
+  - 285
+  - 1480
+  - 335
+  goto_list:
+  - 角色-行迹
+- area_name: 按钮-花萼行券按钮
+  area_type: none
+  pc_rect:
+  - 1230
+  - 390
+  - 1288
+  - 440
+- area_name: 行锚-本周可领取奖励次数
+  area_type: text
+  pc_rect:
+  - 1150
+  - 448
+  - 1460
+  - 512
+  text: 本周可领取奖励次数
+  lcs_percent: 0.5

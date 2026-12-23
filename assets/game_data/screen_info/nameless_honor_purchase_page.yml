@@ -1,0 +1,48 @@
+screen_id: nameless_honor_purchase_page
+screen_name: 无名勋礼-购买档位页
+pc_alt: false
+area_list:
+- area_name: 文本-无名客的奖章
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1055
+  - 798
+  - 1210
+  - 835
+  text: 无名客的奖章
+  lcs_percent: 0.5
+- area_name: 按钮-购买荣勋68
+  area_type: text
+  pc_rect:
+  - 1270
+  - 385
+  - 1700
+  - 452
+  text: ￥68.00
+  lcs_percent: 0.5
+- area_name: 按钮-购买奖章128
+  area_type: text
+  pc_rect:
+  - 1270
+  - 785
+  - 1700
+  - 855
+  text: ￥128.00
+  lcs_percent: 0.5
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1835
+  - 40
+  - 1890
+  - 92
+- area_name: 标识-已购买
+  area_type: text
+  pc_rect:
+  - 1270
+  - 390
+  - 1700
+  - 450
+  text: 已购买
+  lcs_percent: 0.5

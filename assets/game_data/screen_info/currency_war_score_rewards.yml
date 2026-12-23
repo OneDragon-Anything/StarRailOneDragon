@@ -1,0 +1,51 @@
+screen_id: currency_war_score_rewards
+screen_name: 货币战争-积分奖励
+pc_alt: false
+area_list:
+- area_name: 标识-积分奖励
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 60
+  - 315
+  - 210
+  - 365
+  text: 积分奖励
+  lcs_percent: 0.9
+- area_name: 标识-本期剩余时间
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 70
+  - 355
+  - 360
+  - 395
+  text: 本期剩余时间
+  lcs_percent: 0.9
+- area_name: 按钮-一键领取
+  area_type: text
+  pc_rect:
+  - 1590
+  - 695
+  - 1740
+  - 760
+  text: 一键领取
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1784
+  - 310
+  - 1844
+  - 370
+  goto_list:
+  - 货币战争-大厅
+- area_name: 按钮-规则说明
+  area_type: text
+  pc_rect:
+  - 1565
+  - 316
+  - 1690
+  - 366
+  text: 规则说明
+  lcs_percent: 0.5

@@ -1,0 +1,42 @@
+screen_id: currency_war_changelog_popup
+screen_name: 货币战争-更新内容弹窗
+pc_alt: false
+area_list:
+- area_name: 标识-标题-赛季更新说明
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 440
+  - 242
+  - 1215
+  - 298
+  text: 赛季更新说明
+  lcs_percent: 0.8
+- area_name: 按钮-关闭
+  area_type: template
+  pc_rect:
+  - 1430
+  - 244
+  - 1488
+  - 301
+  template_sub_dir: cw_others
+  template_id: changelog_close
+  template_match_threshold: 0.8
+  goto_list:
+  - 货币战争-大厅
+- area_name: 按钮-详情
+  area_type: text
+  pc_rect:
+  - 1222
+  - 250
+  - 1411
+  - 292
+  text: 详情
+  lcs_percent: 0.9
+- area_name: 区域-正文滚动区
+  area_type: none
+  pc_rect:
+  - 439
+  - 353
+  - 1481
+  - 818

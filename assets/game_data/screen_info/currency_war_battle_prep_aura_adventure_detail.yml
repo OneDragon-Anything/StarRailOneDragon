@@ -1,0 +1,60 @@
+screen_id: currency_war_battle_prep_aura_adventure_detail
+screen_name: 货币战争-备战-主角光环与奇遇详情
+pc_alt: false
+area_list:
+- area_name: 标识-主角光环与奇遇详情
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 555
+  - 36
+  - 815
+  - 90
+  text: 主角光环与奇遇详情
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1815
+  - 28
+  - 1908
+  - 102
+- area_name: 读区-光环名
+  area_type: none
+  pc_rect:
+  - 690
+  - 428
+  - 845
+  - 478
+- area_name: 读区-光环详情
+  area_type: none
+  pc_rect:
+  - 630
+  - 480
+  - 935
+  - 652
+- area_name: 按钮-重选主角
+  area_type: text
+  pc_rect:
+  - 645
+  - 678
+  - 925
+  - 745
+  text: 重选主角
+  lcs_percent: 0.9
+- area_name: 读区-第二光环槽锁定
+  area_type: text
+  pc_rect:
+  - 1000
+  - 555
+  - 1285
+  - 605
+  text: 2-7节点解锁该主角光环
+  lcs_percent: 0.5
+- area_name: 读区-本局奇遇
+  area_type: none
+  pc_rect:
+  - 595
+  - 888
+  - 805
+  - 940

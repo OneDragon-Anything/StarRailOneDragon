@@ -1,0 +1,23 @@
+screen_id: cw_tea_break_reward
+screen_name: 货币战争-茶歇奖励
+pc_alt: false
+area_list:
+- area_name: 标识-奖励标题
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 655
+  - 175
+  - 1265
+  - 225
+  text: 领取茶歇奖励
+  lcs_percent: 0.5
+- area_name: 按钮-开启
+  area_type: text
+  pc_rect:
+  - 755
+  - 960
+  - 1140
+  - 1010
+  text: 开启
+  lcs_percent: 0.5

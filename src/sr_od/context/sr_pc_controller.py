@@ -32,7 +32,6 @@ class SrPcController(PcControllerBase):
         self.walk_speed: float = 20
         self.is_moving: bool = False
         self.is_running: bool = False  # 是否在疾跑
-        self.start_move_time: float = 0
 
     def close_game(self):
         """
@@ -64,7 +63,12 @@ class SrPcController(PcControllerBase):
         return screen
 
     def before_screenshot(self) -> None:
-        self.mouse_move(Point(30, 1030))
+        """
+        截图前不移动光标
+        移光标会使截图后紧接的点击被游戏判为拖拽而落空（间歇性）
+        代价: 截图中可能出现光标 若遮挡 OCR/模板识别区 需在对应位置自行移开光标
+        """
+        pass
 
     def esc(self) -> bool:
         self.btn_tap(self.game_config.key_esc)
@@ -75,17 +79,10 @@ class SrPcController(PcControllerBase):
         return True
 
     def move(self, direction: str, press_time: float = 0, run: bool = False):
-        """
-        往固定方向移动
-        :param direction: 方向 wsad
-        :param press_time: 持续秒数
-        :param run: 是否启用疾跑
-        :return:
-        """
+        """往固定方向移动。direction: 方向 wsad;press_time: 持续秒数;run: 是否启用疾跑。"""
         if direction not in ['w', 's', 'a', 'd']:
             log.error('非法的方向移动 %s', direction)
             return False
-        self.start_move_time = time.time()
         if press_time > 0:
             self.btn_press(direction)
             self.is_moving = True
@@ -112,13 +109,6 @@ class SrPcController(PcControllerBase):
             self.btn_tap('mouse_right')
             self.is_running = False
 
-    def get_move_time(self) -> float:
-        """
-        获取跑动的时间
-        :return:
-        """
-        return time.time() - self.start_move_time if self.is_moving else 0
-
     def start_moving_forward(self, run: bool = False):
         """
         开始往前走
@@ -139,42 +129,24 @@ class SrPcController(PcControllerBase):
         self.is_running = False
 
     def move_towards(self, pos1: Point, pos2: Point, angle: float, run: bool = False) -> bool:
-        """
-        朝目标点行走
-        :param pos1: 起始点
-        :param pos2: 目标点
-        :param angle: 当前角度
-        :param run: 是否疾跑
-        :return:
-        """
+        """朝目标点行走。pos1: 起始点;pos2: 目标点;angle: 当前角度;run: 是否疾跑。"""
         if angle is None:
             log.error('当前角度为空 无法判断移动方向')
             return False
         self.turn_by_pos(pos1, pos2, angle)
-        log.info('寻路中 当前点: %s 目标点: %s ', pos1, pos2)
+        log.debug('寻路中 当前点: %s 目标点: %s ', pos1, pos2)
         self.start_moving_forward(run=run)
         return True
 
     def turn_by_pos(self, current_pos: Point, target_pos: Point, current_angle: float):
-        """
-        朝目标点转向
-        :param current_pos: 起始点
-        :param target_pos: 目标点
-        :param current_angle: 当前角度
-        :return:
-        """
+        """朝目标点转向。current_pos: 起始点;target_pos: 目标点;current_angle: 当前角度。"""
         target_angle = cal_utils.get_angle_by_pts(current_pos, target_pos)
         self.turn_from_angle(current_angle, target_angle)
 
     def turn_from_angle(self, from_angle: float, to_angle: float):
-        """
-        从一个角度转向到另一个角度
-        :param from_angle: 原来的角度
-        :param to_angle: 新的角度
-        :return:
-        """
+        """从一个角度转向到另一个角度。from_angle: 原来的角度;to_angle: 新的角度。"""
         delta_angle = cal_utils.angle_delta(from_angle, to_angle)
-        log.info('当前角度: %.2f度 目标角度: %.2f度 转动朝向: %.2f度', from_angle, to_angle, delta_angle)
+        log.debug('当前角度: %.2f度 目标角度: %.2f度 转动朝向: %.2f度', from_angle, to_angle, delta_angle)
         self.turn_by_angle(delta_angle)
 
     def turn_by_angle(self, angle: float):
@@ -204,6 +176,7 @@ class SrPcController(PcControllerBase):
     def move_mouse_relative(self, dx: float, dy: float) -> None:
         if dx == 0 and dy == 0:
             return
+        self._check_stop_guard()  # 停机守卫:相对移动同样注入鼠标输入
         ctypes.windll.user32.mouse_event(self.MOUSEEVENTF_MOVE, int(dx), int(dy))
 
     def cal_move_distance_by_time(self, seconds: float):
@@ -232,12 +205,7 @@ class SrPcController(PcControllerBase):
         self.click(Point(self.standard_width // 2, self.standard_height // 2))
 
     def interact(self, pos: Optional[Point] = None, interact_type: int = 0) -> bool:
-        """
-        交互
-        :param pos: 如果是模拟器的话 需要传入交互内容的坐标
-        :param interact_type: 交互类型
-        :return:
-        """
+        """交互。pos: 模拟器需传入交互内容的坐标;interact_type: 交互类型。"""
         if interact_type == SrPcController.MOVE_INTERACT_TYPE:
             self.btn_tap(self.game_config.key_interact)
         else:

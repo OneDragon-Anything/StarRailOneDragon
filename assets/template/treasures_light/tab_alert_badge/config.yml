@@ -1,0 +1,8 @@
+sub_dir: treasures_light
+template_id: tab_alert_badge
+template_name: 馈赠页签红叹号角标
+template_shape: circle
+auto_mask: true
+point_list:
+- 606, 244
+- 618, 244

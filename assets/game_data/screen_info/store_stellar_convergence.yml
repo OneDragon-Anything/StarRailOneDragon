@@ -1,0 +1,91 @@
+screen_id: store_stellar_convergence
+screen_name: 商店-聚灵铸星
+pc_alt: false
+area_list:
+- area_name: 文本-角色兑换
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 330
+  - 140
+  - 460
+  - 190
+  text: 角色兑换
+  lcs_percent: 0.7
+- area_name: 文本-光锥兑换
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 520
+  - 140
+  - 650
+  - 190
+  text: 光锥兑换
+  lcs_percent: 0.85
+- area_name: tab-角色兑换
+  area_type: text
+  pc_rect:
+  - 330
+  - 140
+  - 460
+  - 190
+  text: 角色兑换
+  lcs_percent: 0.5
+- area_name: tab-光锥兑换
+  area_type: text
+  pc_rect:
+  - 520
+  - 140
+  - 650
+  - 190
+  text: 光锥兑换
+  lcs_percent: 0.5
+- area_name: 商品列表
+  area_type: none
+  pc_rect:
+  - 290
+  - 110
+  - 1790
+  - 1010
+- area_name: 读区-货币数量
+  area_type: none
+  pc_rect:
+  - 1655
+  - 42
+  - 1780
+  - 92
+- area_name: 菜单-聚灵铸星
+  area_type: none
+  pc_rect:
+  - 110
+  - 270
+  - 285
+  - 345
+- area_name: 菜单-协议商店
+  area_type: none
+  pc_rect:
+  - 110
+  - 470
+  - 285
+  - 545
+- area_name: 文本-获得物品
+  area_type: none
+  pc_rect:
+  - 860
+  - 150
+  - 1060
+  - 195
+- area_name: 卡槽-网格基准
+  area_type: none
+  pc_rect:
+  - 325
+  - 215
+  - 540
+  - 500
+- area_name: 读区-货币数量-金徽
+  area_type: none
+  pc_rect:
+  - 1560
+  - 42
+  - 1615
+  - 92

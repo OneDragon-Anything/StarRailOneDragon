@@ -1,0 +1,6 @@
+sub_dir: cw_others
+template_id: loot
+template_name: 惊喜盒板件徽记(⏳N 读数锚,实机裁片 129×86)
+template_shape: rectangle
+auto_mask: false
+point_list: []

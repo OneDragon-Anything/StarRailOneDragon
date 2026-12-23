@@ -3,60 +3,96 @@ screen_name: 大世界-普通
 pc_alt: true
 area_list:
 - area_name: 右上图标-角色详情
-  id_mark: true
+  area_type: template
   pc_rect:
   - 1800
   - 0
   - 1900
-  - 90
-  text: ''
-  lcs_percent: 0.5
+  - 100
   template_sub_dir: normal_world
   template_id: ui_icon_01
   template_match_threshold: 0.4
-  color_range: null
-  goto_list: []
-- area_name: 右上图标-旅情事记
-  id_mark: false
-  pc_rect:
-  - 1300
-  - 0
-  - 1470
-  - 90
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: normal_world
-  template_id: ui_icon_07
-  template_match_threshold: 0.4
-  color_range: null
-  goto_list: []
 - area_name: 右上图标-背包
+  area_type: template
   id_mark: true
   pc_rect:
   - 1630
   - 0
   - 1730
   - 90
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: normal_world
   template_id: ui_icon_03
-  template_match_threshold: 0.7
-  color_range: null
+  template_match_threshold: 0.5
   goto_list:
   - 背包-养成材料
+  - 背包-光锥
+  - 背包-遗器
+  - 背包-其他材料
+  - 背包-消耗品
+  - 背包-任务
+  - 背包-贵重物
+  - 背包-随宠
 - area_name: 左上图标-菜单
-  id_mark: false
+  area_type: none
   pc_rect:
   - 16
   - 38
   - 66
   - 102
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
   goto_list:
   - 菜单
+- area_name: 按钮-活动礼记
+  area_type: template
+  pc_rect:
+  - 1305
+  - 10
+  - 1375
+  - 88
+  template_sub_dir: normal_world
+  template_id: ui_icon_07
+  template_match_threshold: 0.4
+- area_name: 按钮-无名勋礼
+  area_type: none
+  pc_rect:
+  - 1393
+  - 10
+  - 1463
+  - 88
+  goto_list:
+  - 无名勋礼
+- area_name: 按钮-跃迁
+  area_type: none
+  pc_rect:
+  - 1477
+  - 10
+  - 1547
+  - 88
+  goto_list:
+  - 跃迁
+- area_name: 按钮-指南
+  area_type: template
+  id_mark: true
+  pc_rect:
+  - 1560
+  - 10
+  - 1630
+  - 88
+  template_sub_dir: normal_world
+  template_id: ui_icon_04
+  template_match_threshold: 0.6
+  goto_list:
+  - 星际和平指南
+- area_name: 按钮-教学目录
+  area_type: none
+  pc_rect:
+  - 207
+  - 52
+  - 268
+  - 110
+- area_name: 按钮-短信通知
+  area_type: none
+  pc_rect:
+  - 214
+  - 208
+  - 275
+  - 268

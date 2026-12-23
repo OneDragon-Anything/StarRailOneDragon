@@ -1,0 +1,49 @@
+screen_id: sim_uni_choose_universe
+screen_name: 模拟宇宙-宇宙选择
+pc_alt: false
+area_list:
+- area_name: id_mark-祝福宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 480
+  - 462
+  - 660
+  - 528
+  text: 祝福宇宙
+  lcs_percent: 0.5
+- area_name: id_mark-破碎宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 872
+  - 465
+  - 1050
+  - 525
+  text: 破碎宇宙
+  lcs_percent: 0.5
+- area_name: 卡片-神奇宇宙
+  area_type: text
+  pc_rect:
+  - 1258
+  - 462
+  - 1438
+  - 528
+  text: 神奇宇宙
+  lcs_percent: 0.5
+- area_name: 提示-前次探索继承
+  area_type: none
+  pc_rect:
+  - 560
+  - 118
+  - 1360
+  - 178
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 890
+  - 945
+  - 1030
+  - 1005
+  text: 确认
+  lcs_percent: 0.5

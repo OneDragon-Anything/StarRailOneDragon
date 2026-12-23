@@ -1,0 +1,59 @@
+screen_id: guide_cultivation_settings
+screen_name: 指南-生存索引-培养设置弹窗
+pc_alt: false
+area_list:
+- area_name: 文本-仅计算推荐行迹
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 524
+  - 408
+  - 786
+  - 462
+  text: 仅计算推荐升级的行迹
+  lcs_percent: 0.7
+- area_name: 开关-仅计算推荐行迹
+  area_type: none
+  pc_rect:
+  - 463
+  - 420
+  - 523
+  - 451
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 568
+  - 726
+  - 936
+  - 796
+  text: 取消
+  lcs_percent: 0.5
+  goto_list:
+  - 指南-生存索引
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 985
+  - 726
+  - 1353
+  - 796
+  text: 确认
+  lcs_percent: 0.5
+  goto_list:
+  - 指南-生存索引
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1440
+  - 300
+  - 1485
+  - 345
+  goto_list:
+  - 指南-生存索引
+- area_name: 开关-遗器优秀标识
+  area_type: none
+  pc_rect:
+  - 463
+  - 524
+  - 524
+  - 554

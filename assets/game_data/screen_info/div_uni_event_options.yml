@@ -1,0 +1,152 @@
+screen_id: div_uni_event_options
+screen_name: 差分宇宙-事件选项
+pc_alt: false
+area_list:
+- area_name: 标志-查看祝福与方程
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1475
+  - 45
+  - 1660
+  - 85
+  text: 查看祝福与方程
+  lcs_percent: 0.6
+- area_name: 标志-左下事件
+  area_type: text
+  pc_rect:
+  - 185
+  - 928
+  - 240
+  - 968
+  text: 事件
+  lcs_percent: 0.6
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1750
+  - 45
+  - 1815
+  - 85
+- area_name: 选项横带-1
+  area_type: none
+  pc_rect:
+  - 1330
+  - 150
+  - 1830
+  - 470
+- area_name: 选项横带-2
+  area_type: none
+  pc_rect:
+  - 1330
+  - 355
+  - 1830
+  - 680
+- area_name: 选项横带-3
+  area_type: none
+  pc_rect:
+  - 1330
+  - 570
+  - 1830
+  - 740
+- area_name: 选项横带-4
+  area_type: none
+  pc_rect:
+  - 1330
+  - 750
+  - 1830
+  - 875
+- area_name: 确定-行1位
+  area_type: none
+  pc_rect:
+  - 1675
+  - 385
+  - 1731
+  - 432
+  goto_list:
+  - 差分宇宙-事件对话
+  - 差分宇宙-信标已部署
+  - 差分宇宙-获得奇物
+  - 差分宇宙-战斗
+- area_name: 确定-行2位
+  area_type: none
+  pc_rect:
+  - 1675
+  - 470
+  - 1731
+  - 610
+  goto_list:
+  - 差分宇宙-事件对话
+  - 差分宇宙-信标已部署
+  - 差分宇宙-获得奇物
+  - 差分宇宙-战斗
+- area_name: 确定-行3位
+  area_type: none
+  pc_rect:
+  - 1675
+  - 650
+  - 1731
+  - 780
+  goto_list:
+  - 差分宇宙-事件对话
+  - 差分宇宙-信标已部署
+  - 差分宇宙-获得奇物
+  - 差分宇宙-战斗
+- area_name: 确定-行4位
+  area_type: none
+  pc_rect:
+  - 1675
+  - 870
+  - 1731
+  - 910
+  goto_list:
+  - 差分宇宙-事件对话
+  - 差分宇宙-信标已部署
+  - 差分宇宙-获得奇物
+  - 差分宇宙-战斗
+- area_name: 标志-选项星标
+  area_type: template
+  id_mark: true
+  pc_rect:
+  - 1354
+  - 120
+  - 1388
+  - 940
+  template_sub_dir: div_uni
+  template_id: event_option_star
+  template_match_threshold: 0.8
+- area_name: 按钮-确定
+  area_type: text
+  pc_rect:
+  - 1600
+  - 240
+  - 1815
+  - 960
+  text: 确定
+  lcs_percent: 0.7
+  color_range:
+  - - 0
+    - 0
+    - 0
+  - - 100
+    - 100
+    - 100
+  goto_list:
+  - 差分宇宙-事件对话
+  - 差分宇宙-信标已部署
+  - 差分宇宙-获得奇物
+  - 差分宇宙-战斗
+- area_name: 区域-选项列
+  area_type: none
+  pc_rect:
+  - 1330
+  - 100
+  - 1830
+  - 960
+- area_name: 读数-事件名
+  area_type: none
+  pc_rect:
+  - 188
+  - 955
+  - 760
+  - 1004

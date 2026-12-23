@@ -1,0 +1,39 @@
+screen_id: treasures_light_pf_quick_pass
+screen_name: 虚构叙事-快速通关
+pc_alt: false
+area_list:
+- area_name: 标题-快速通关
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 865
+  - 82
+  - 1050
+  - 135
+  text: 快速通关
+  lcs_percent: 0.5
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 780
+  - 948
+  - 1050
+  - 1032
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 865
+  - 770
+  - 1055
+  - 812
+  text: 点击空白处关闭
+  lcs_percent: 0.5
+- area_name: 区域-获得物品空白
+  area_type: none
+  pc_rect:
+  - 860
+  - 320
+  - 1060
+  - 420

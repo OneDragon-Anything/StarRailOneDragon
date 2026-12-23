@@ -1,0 +1,59 @@
+screen_id: currency_war_battle_prep_hire_letter
+screen_name: 货币战争-备战-聘用书选择
+pc_alt: false
+area_list:
+- area_name: 标识-聘用书
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 930
+  - 38
+  - 1130
+  - 88
+  text: 聘用书
+  lcs_percent: 0.5
+- area_name: 标识-请选择
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 945
+  - 85
+  - 1075
+  - 125
+  text: 请选择
+  lcs_percent: 0.5
+- area_name: 候选卡-1
+  area_type: none
+  pc_rect:
+  - 500
+  - 137
+  - 738
+  - 413
+- area_name: 候选卡-2
+  area_type: none
+  pc_rect:
+  - 772
+  - 137
+  - 1010
+  - 413
+- area_name: 候选卡-3
+  area_type: none
+  pc_rect:
+  - 1045
+  - 137
+  - 1282
+  - 413
+- area_name: 候选卡-4
+  area_type: none
+  pc_rect:
+  - 1315
+  - 137
+  - 1553
+  - 413
+- area_name: 区域-卡名行
+  area_type: none
+  pc_rect:
+  - 500
+  - 360
+  - 1553
+  - 405

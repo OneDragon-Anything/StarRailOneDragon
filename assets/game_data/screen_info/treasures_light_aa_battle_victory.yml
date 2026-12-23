@@ -1,0 +1,117 @@
+screen_id: treasures_light_aa_battle_victory
+screen_name: 异相仲裁-战斗胜利
+pc_alt: false
+area_list:
+- area_name: 标识-挑战成功
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 813
+  - 154
+  - 1175
+  - 274
+  text: 挑战成功
+  lcs_percent: 0.5
+- area_name: 文本-消耗轮次行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 822
+  - 278
+  - 951
+  - 330
+  text: 消耗轮次
+  lcs_percent: 0.5
+- area_name: 按钮-退出
+  area_type: text
+  pc_rect:
+  - 902
+  - 944
+  - 979
+  - 998
+  text: 退出
+  lcs_percent: 1.0
+  goto_list:
+  - 异相仲裁-选关
+- area_name: 按钮-重新挑战
+  area_type: text
+  pc_rect:
+  - 1176
+  - 946
+  - 1296
+  - 995
+  text: 重新挑战
+  lcs_percent: 0.5
+- area_name: 按钮-重新挑战-末位布局
+  area_type: text
+  pc_rect:
+  - 986
+  - 947
+  - 1107
+  - 996
+  text: 重新挑战
+  lcs_percent: 0.5
+- area_name: 按钮-继续挑战
+  area_type: text
+  pc_rect:
+  - 1618
+  - 946
+  - 1739
+  - 995
+  text: 继续挑战
+  lcs_percent: 1.0
+- area_name: 按钮-返回异相仲裁
+  area_type: text
+  pc_rect:
+  - 1556
+  - 947
+  - 1724
+  - 995
+  text: 返回异相仲裁
+  lcs_percent: 1.0
+  goto_list:
+  - 异相仲裁-选关
+- area_name: 文本-护卫已清除
+  area_type: text
+  pc_rect:
+  - 1221
+  - 876
+  - 1477
+  - 926
+  text: 王棋的护卫已经清除
+  lcs_percent: 0.5
+- area_name: 文本-关卡名行
+  area_type: none
+  pc_rect:
+  - 818
+  - 116
+  - 988
+  - 178
+- area_name: 区域-目标
+  area_type: none
+  pc_rect:
+  - 822
+  - 463
+  - 1110
+  - 753
+- area_name: 区域-星级槽1
+  area_type: none
+  pc_rect:
+  - 285
+  - 917
+  - 320
+  - 952
+- area_name: 区域-星级槽2
+  area_type: none
+  pc_rect:
+  - 326
+  - 917
+  - 361
+  - 952
+- area_name: 区域-星级槽3
+  area_type: none
+  pc_rect:
+  - 367
+  - 917
+  - 402
+  - 952

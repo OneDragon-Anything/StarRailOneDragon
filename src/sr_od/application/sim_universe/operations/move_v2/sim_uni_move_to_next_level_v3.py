@@ -1,21 +1,26 @@
 import time
+from typing import ClassVar
 
 import numpy as np
 from cv2.typing import MatLike
-from typing import Optional, List
 
 from one_dragon.base.matcher.match_result import MatchResult
+from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
-from one_dragon.base.screen import screen_utils
-from one_dragon.utils import str_utils, cal_utils
+from one_dragon.utils import cal_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 from sr_od.application.sim_universe import sim_uni_screen_state
 from sr_od.application.sim_universe.operations import sim_uni_move_utils
-from sr_od.application.sim_universe.operations.move_v1.move_to_next_level import MoveToNextLevel
-from sr_od.application.sim_universe.sim_uni_data import SimUniLevelType, SimUniLevelTypeEnum
+from sr_od.application.sim_universe.operations.move_v1.move_to_next_level import (
+    MoveToNextLevel,
+)
+from sr_od.application.sim_universe.sim_uni_data import (
+    SimUniLevelType,
+    SimUniLevelTypeEnum,
+)
 from sr_od.config import game_const
 from sr_od.context.sr_context import SrContext
 from sr_od.context.sr_pc_controller import SrPcController
@@ -26,9 +31,23 @@ from sr_od.sr_map import mini_map_utils
 
 
 class MoveToNextLevelV3(SrOperation):
+    """朝下层入口移动并交互进入下层(YOLO/特征识别入口方向,自动转向寻找;
+    休整/精英层须出现正确交互词才交互)。非 MCP 传参单元:参数为运行时楼层
+    类型对象,仅限代码内调用。
+    起点:模拟宇宙楼层移动画面;终点:进入下一层。
+    """
+
+    #: 图标匹配门槛,取值依据同 SimUniRunRouteBaseV2.check_next_entry_knn;0.7 会把角色身上、界面上的纹理认成入口图标
+    ENTRY_ICON_KNN: ClassVar[float] = 0.6
 
     def __init__(self, ctx: SrContext, level_type: SimUniLevelType, with_entry: bool = True,
                  turn_direction: int = 0):
+        """
+        :param ctx: 上下文
+        :param level_type: 楼层类型(决定交互词策略)
+        :param with_entry: 开始前已识别到入口
+        :param turn_direction: 找入口的转向(1=右,-1=左,0=自动)
+        """
         SrOperation.__init__(self, ctx, op_name=gt('向下层移动v3'))
         self.level_type: SimUniLevelType = level_type
         self.start_with_entry: bool = with_entry  # 开始前是否识别到入口
@@ -44,13 +63,20 @@ class MoveToNextLevelV3(SrOperation):
         self.interact_time: float = 0  # 交互的时间
         self.detect_fail_times: int = 0  # YOLO识别失败的次数
 
-        # 是否出现过交互词
-        # 休整、精英楼层有其它可以交互的内容 因此需要出现过正确交互词才能交互
-        # 其它楼层无脑交互即可
+        # 休整、精英楼层有其它可交互内容,须出现过正确交互词才能交互;其它楼层直接交互即可
         self.existed_interact_word: bool = self.level_type not in [
             SimUniLevelTypeEnum.RESPITE.value,
             SimUniLevelTypeEnum.ELITE.value
         ]
+
+    def handle_pause(self) -> None:
+        """暂停时松开前进键:恢复后「往图标识别的入口移动」下一轮重新认入口、重新按住。"""
+        self.ctx.controller.stop_moving_forward()
+
+    def after_operation_done(self, result: OperationResult) -> None:
+        """收尾松开前进键:做完、失败、被停止各条路都经这里。"""
+        SrOperation.after_operation_done(self, result)
+        self.ctx.controller.stop_moving_forward()
 
     @operation_node(name='画面识别前初始化', is_start_node=True)
     def check_before_detect(self) -> OperationRoundResult:
@@ -73,9 +99,9 @@ class MoveToNextLevelV3(SrOperation):
         """
         screen = self.last_screenshot
 
-        frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
+        frame_result = self.ctx.yolo_detector.sim_uni_detect(screen)
 
-        entry_angles: List[float] = []
+        entry_angles: list[float] = []
         for result in frame_result.results:
             delta_angle = sim_uni_move_utils.delta_angle_to_detected_object(result)
             if result.detect_class.class_category == '模拟宇宙下层入口':
@@ -130,7 +156,8 @@ class MoveToNextLevelV3(SrOperation):
         :return:
         """
         screen = self.last_screenshot
-        type_list = sim_uni_screen_state.match_next_level_entry(self.ctx, screen)
+        type_list = sim_uni_screen_state.match_next_level_entry(
+            self.ctx, screen, knn_distance_percent=MoveToNextLevelV3.ENTRY_ICON_KNN)
 
         if len(type_list) == 0:
             self.feature_no_entry_times += 1
@@ -161,7 +188,8 @@ class MoveToNextLevelV3(SrOperation):
         time.sleep(1)
         # 先判断当前画面YOLO能否看到入口
         screen = self.screenshot()
-        type_list = sim_uni_screen_state.match_next_level_entry(self.ctx, screen)
+        type_list = sim_uni_screen_state.match_next_level_entry(
+            self.ctx, screen, knn_distance_percent=MoveToNextLevelV3.ENTRY_ICON_KNN)
         if len(type_list) > 0:
             # 如果能识别 则说明离入口有点远 特征匹配失败 往前移动一段距离后重新尝试
             self.ctx.controller.move('w', 0.5)
@@ -231,7 +259,8 @@ class MoveToNextLevelV3(SrOperation):
                     return interact
             return self.round_wait()
         else:
-            type_list = sim_uni_screen_state.match_next_level_entry(self.ctx, screen)
+            type_list = sim_uni_screen_state.match_next_level_entry(
+            self.ctx, screen, knn_distance_percent=MoveToNextLevelV3.ENTRY_ICON_KNN)
             if len(type_list) == 0:  # 当前没有入口 随便旋转看看
                 # 因为前面已经转向了入口 所以就算被遮挡 只要稍微转一点应该就能看到了
                 angle = (25 + 10 * self.node_retry_times) * (1 if self.node_retry_times % 2 == 0 else -1)  # 来回转动视角
@@ -244,7 +273,7 @@ class MoveToNextLevelV3(SrOperation):
             self.move_towards_target(target)
             return self.round_wait(wait=0.1)
 
-    def try_interact(self, screen: MatLike) -> Optional[OperationRoundResult]:
+    def try_interact(self, screen: MatLike) -> OperationRoundResult | None:
         """
         尝试交互
         :param screen:
@@ -309,25 +338,23 @@ class MoveToNextLevelV3(SrOperation):
         return mm_angle - 270
 
     @node_from(from_name='往图标识别的入口移动')
-    @operation_node(name='确认')
+    @operation_node(name='确认', node_max_retry_times=10)
     def confirm(self) -> OperationRoundResult:
         """
-        精英层的确认
-        :return:
+        精英层的确认。点击「前往下层-确认」后等确认按钮消失(弹窗关闭)才算成功——
+        弹出动画期的点击会丢失,点击动作成功≠弹窗已关闭。
         """
         self.ctx.controller.stop_moving_forward()
         if self.level_type != SimUniLevelTypeEnum.ELITE.value:
             return self.round_success()
         screen = self.last_screenshot
         if not common_screen_state.is_normal_in_world(self.ctx, screen):
-            click_confirm = screen_utils.find_and_click_area(self.ctx, screen, '模拟宇宙', '前往下层-确认')
-            if click_confirm == screen_utils.OcrClickResultEnum.OCR_CLICK_SUCCESS:
-                return self.round_success(wait=1)
-            elif click_confirm == screen_utils.OcrClickResultEnum.OCR_CLICK_NOT_FOUND:
-                return self.round_success()
-            else:
-                return self.round_retry('点击确认失败', wait=0.25)
+            return self.round_by_find_and_click_area(
+                screen, '模拟宇宙', '前往下层-确认',
+                success_wait=1,
+                until_not_find_all=[('模拟宇宙-离开楼层确认', '按钮-确认')],
+            )
         else:
-            return self.round_retry('在大世界页面')
+            return self.round_success()
 
 

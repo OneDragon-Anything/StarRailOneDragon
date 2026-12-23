@@ -1,0 +1,86 @@
+screen_id: currency_war_lobby
+screen_name: 货币战争-大厅
+pc_alt: false
+area_list:
+- area_name: 按钮-开始货币战争
+  area_type: text
+  pc_rect:
+  - 1455
+  - 945
+  - 1710
+  - 998
+  text: 开始「货币战争」
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: template
+  pc_rect:
+  - 1830
+  - 34
+  - 1894
+  - 96
+  template_sub_dir: cw_others
+  template_id: lobby_close
+  template_match_threshold: 0.8
+- area_name: 标识-未解锁横幅
+  area_type: text
+  pc_rect:
+  - 1330
+  - 562
+  - 1858
+  - 612
+  text: 请先完成新手关卡
+  lcs_percent: 0.5
+- area_name: 按钮-更新内容
+  area_type: text
+  pc_rect:
+  - 1650
+  - 48
+  - 1795
+  - 88
+  text: 更新内容
+  lcs_percent: 0.5
+  goto_list:
+  - 货币战争-更新内容弹窗
+- area_name: 按钮-优势布局
+  area_type: text
+  pc_rect:
+  - 38
+  - 338
+  - 288
+  - 388
+  text: 优势布局
+  lcs_percent: 0.5
+  goto_list:
+  - 货币战争-优势布局
+- area_name: 标识-玩法名
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 50
+  - 80
+  - 170
+  - 118
+  text: 货币战争
+  lcs_percent: 0.5
+- area_name: 入口-数据银行
+  area_type: text
+  pc_rect:
+  - 1300
+  - 540
+  - 1597
+  - 628
+  text: 数据银行
+  lcs_percent: 0.9
+  goto_list:
+  - 货币战争-数据银行
+- area_name: 入口-积分奖励
+  area_type: text
+  pc_rect:
+  - 38
+  - 937
+  - 418
+  - 1020
+  text: 积分
+  lcs_percent: 0.9
+  goto_list:
+  - 货币战争-积分奖励

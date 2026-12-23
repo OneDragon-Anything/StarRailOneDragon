@@ -1,0 +1,260 @@
+screen_id: treasures_light_as_team
+screen_name: 末日幻影-编队
+pc_alt: false
+area_list:
+- area_name: 标题-末日幻影行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 40
+  - 38
+  - 200
+  - 68
+  text: 末日幻影
+  lcs_percent: 0.5
+- area_name: 标题-编队行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 80
+  - 60
+  - 170
+  - 108
+  text: 编队
+  lcs_percent: 0.5
+- area_name: 按钮-前往挑战
+  area_type: text
+  pc_rect:
+  - 1500
+  - 958
+  - 1885
+  - 1012
+  text: 前往挑战
+  lcs_percent: 0.5
+- area_name: 槽位1头像-1
+  area_type: none
+  pc_rect:
+  - 988
+  - 359
+  - 1062
+  - 433
+- area_name: 槽位1头像-2
+  area_type: none
+  pc_rect:
+  - 1071
+  - 359
+  - 1145
+  - 433
+- area_name: 槽位1头像-3
+  area_type: none
+  pc_rect:
+  - 1153
+  - 359
+  - 1227
+  - 433
+- area_name: 槽位1头像-4
+  area_type: none
+  pc_rect:
+  - 1236
+  - 359
+  - 1310
+  - 433
+- area_name: 槽位2头像-1
+  area_type: none
+  pc_rect:
+  - 988
+  - 641
+  - 1062
+  - 715
+- area_name: 槽位2头像-2
+  area_type: none
+  pc_rect:
+  - 1071
+  - 641
+  - 1145
+  - 715
+- area_name: 槽位2头像-3
+  area_type: none
+  pc_rect:
+  - 1153
+  - 641
+  - 1227
+  - 715
+- area_name: 槽位2头像-4
+  area_type: none
+  pc_rect:
+  - 1236
+  - 641
+  - 1310
+  - 715
+- area_name: 按钮-通关阵容
+  area_type: text
+  pc_rect:
+  - 1516
+  - 126
+  - 1768
+  - 168
+  text: 通关阵容
+  lcs_percent: 0.5
+  goto_list:
+  - 逐光捡金-通关阵容推荐
+- area_name: 按钮-一键上阵
+  area_type: text
+  pc_rect:
+  - 1272
+  - 474
+  - 1500
+  - 518
+  text: 一键上阵
+  lcs_percent: 0.5
+- area_name: 按钮-覆盖编队确认
+  area_type: text
+  pc_rect:
+  - 995
+  - 752
+  - 1335
+  - 802
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-收起列表
+  area_type: none
+  pc_rect:
+  - 1838
+  - 46
+  - 1888
+  - 92
+- area_name: 列表-角色列表页签
+  area_type: text
+  pc_rect:
+  - 30
+  - 138
+  - 595
+  - 192
+  text: 角色列表
+  lcs_percent: 0.5
+- area_name: 徽章-难度03
+  area_type: text
+  pc_rect:
+  - 255
+  - 195
+  - 445
+  - 252
+  text: 难度03
+  lcs_percent: 0.85
+- area_name: 徽章-难度04
+  area_type: text
+  pc_rect:
+  - 255
+  - 195
+  - 445
+  - 252
+  text: 难度04
+  lcs_percent: 0.85
+- area_name: 按钮-公理圆圈1
+  area_type: none
+  pc_rect:
+  - 1668
+  - 358
+  - 1746
+  - 436
+  goto_list:
+  - 末日幻影-终焉公理
+- area_name: 按钮-公理圆圈2
+  area_type: none
+  pc_rect:
+  - 1668
+  - 642
+  - 1746
+  - 720
+  goto_list:
+  - 末日幻影-终焉公理
+- area_name: 04-星启模式标签
+  area_type: text
+  pc_rect:
+  - 695
+  - 85
+  - 815
+  - 128
+  text: 星启模式
+  lcs_percent: 0.7
+- area_name: 04-行1槽位1
+  area_type: none
+  pc_rect:
+  - 1464
+  - 305
+  - 1524
+  - 365
+- area_name: 04-行2槽位1
+  area_type: none
+  pc_rect:
+  - 1464
+  - 523
+  - 1524
+  - 583
+- area_name: 04-行3槽位1
+  area_type: none
+  pc_rect:
+  - 1464
+  - 738
+  - 1524
+  - 798
+- area_name: 04-增益入口-行1
+  area_type: none
+  pc_rect:
+  - 1796
+  - 301
+  - 1856
+  - 361
+- area_name: 04-增益入口-行2
+  area_type: none
+  pc_rect:
+  - 1796
+  - 518
+  - 1856
+  - 578
+- area_name: 04-增益入口-行3
+  area_type: none
+  pc_rect:
+  - 1796
+  - 733
+  - 1856
+  - 793
+- area_name: 04-垃圾桶
+  area_type: none
+  pc_rect:
+  - 1586
+  - 36
+  - 1646
+  - 96
+- area_name: 点击-前往挑战
+  area_type: none
+  pc_rect:
+  - 1527
+  - 955
+  - 1627
+  - 1015
+- area_name: 徽章-难度01
+  area_type: text
+  pc_rect:
+  - 255
+  - 195
+  - 445
+  - 252
+  text: 难度01
+  lcs_percent: 0.85
+- area_name: 徽章-难度02
+  area_type: text
+  pc_rect:
+  - 255
+  - 195
+  - 445
+  - 252
+  text: 难度02
+  lcs_percent: 0.85
+- area_name: 区域-角色网格
+  area_type: none
+  pc_rect:
+  - 38
+  - 170
+  - 570
+  - 960

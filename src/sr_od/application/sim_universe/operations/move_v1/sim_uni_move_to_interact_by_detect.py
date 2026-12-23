@@ -21,6 +21,10 @@ from sr_od.screen_state import common_screen_state
 
 
 class SimUniMoveToInteractByDetect(SrOperation):
+    """按画面识别可交互目标的位置并朝之移动,直到可交互并完成交互。
+    进入前需确保当前朝向能识别到目标(本 op 不大幅转向找目标)。
+    起点:模拟宇宙楼层移动画面(交互目标在视野内);终点:交互完成/识别不到。
+    """
 
     STATUS_ARRIVAL: ClassVar[str] = '已到达'
     STATUS_INTERACT: ClassVar[str] = '已交互'
@@ -31,16 +35,8 @@ class SimUniMoveToInteractByDetect(SrOperation):
                  interact_word: str,
                  interact_during_move: bool = False):
         """
-        根据画面识别可交互内容的位置 并朝之移动。
-        进入之前 应该确保当前朝向能识别到内容，本操作不会旋转太多去找识别目标
-        停下来的条件有
-        - 识别不到可交互内容
-        - 可交互(单行文本)
-        - 进行了交互
-        :param ctx: 上下文
-        :param interact_class: 需要交互的类型
-        :param interact_word: 交互文本
-        :param interact_during_move: 移动过程中不断尝试交互 开启后不会再使用OCR判断是否有可交互的文本。使用前需满足 1.移动时任何交互都能接受 2.交互后不在大世界
+        :param interact_class: 交互目标类型(显示名);interact_word: 交互按钮文本
+        :param interact_during_move: 移动过程中不断尝试交互(开启后不再用 OCR 判交互文本;使用前须满足:移动途中任何交互都能接受、交互后离开大世界)
         """
         SrOperation.__init__(self, ctx, op_name=gt(f'向 {interact_class} 移动', 'ui'))
 
@@ -84,12 +80,7 @@ class SimUniMoveToInteractByDetect(SrOperation):
             return self.handle_not_in_world(screen, now)
 
     def handle_in_world(self, screen: MatLike, now: float) -> Optional[OperationRoundResult]:
-        """
-        处理在大世界的情况
-        :param screen: 游戏画面
-        :param now: 当前时间
-        :return:
-        """
+        """处理在大世界的情况"""
         need_ocr = len(self.existed_interact_word) > 0 or not self.interact_during_move
 
         if not need_ocr:
@@ -122,14 +113,13 @@ class SimUniMoveToInteractByDetect(SrOperation):
         :param screen: 游戏截图
         :return:
         """
-        frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
+        frame_result = self.ctx.yolo_detector.sim_uni_detect(screen)
         filter_results = []
         for result in frame_result.results:
             if not result.detect_class.class_category == self.interact_class:
                 continue
             filter_results.append(result)
         if self.ctx.env_config.is_debug:
-            # cv2_utils.show_image(detect_utils.draw_detections(frame_result), win_name='SimUniMoveToInteractByDetect')
             if len(frame_result.results) > 3 and random.random() < 0.3:
                 self.save_screenshot()
         return filter_results
@@ -178,12 +168,7 @@ class SimUniMoveToInteractByDetect(SrOperation):
         return self.round_wait()
 
     def handle_not_in_world(self, screen: MatLike, now: float) -> Optional[OperationRoundResult]:
-        """
-        处理不在大世界的情况 暂时只有交互成功会进入
-        :param screen: 游戏画面
-        :param now: 当前时间
-        :return:
-        """
+        """处理不在大世界的情况,暂时只有交互成功会进入"""
         self.ctx.controller.stop_moving_forward()
         return self.round_success(status=SimUniMoveToInteractByDetect.STATUS_INTERACT)
 

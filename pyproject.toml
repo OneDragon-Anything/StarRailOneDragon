@@ -1,23 +1,39 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "StarRail-OneDragon"
 version = "3.4.0"
 description = "星穹铁道 一条龙 | 全自动 | 自动闪避 | 自动每日 | 自动空洞 | 支持手柄"
-requires-python = ">=3.11.9,<=3.11.12"
+requires-python = ">=3.11.9,<3.12"
 dependencies = [
-    "pyside6==6.8.0.2",
-    "pyside6-fluent-widgets==1.11.1",
-    "pyyaml==6.0.1",
-    "opencv-python==4.10.0.84",
+    "pyside6==6.11.1",
+    "pyside6-fluent-widgets==1.11.2",
+    "pyyaml==6.0.3",
+    "opencv-python==4.13.0.92",
     "pyautogui==0.9.54",
-    "pynput==1.7.7",
-    "onnxruntime-directml==1.18.0",
-    "mss==9.0.1",
-    "shapely==2.0.4",
-    "pyclipper==1.3.0.post5",
-    "soundcard==0.4.3",
+    "pynput==1.8.1",
+    "onnxruntime-directml==1.24.4",
+    "shapely==2.1.2",
+    "pyclipper==1.4.0",
+    "soundcard==0.4.6",
     "librosa==0.10.2.post1",
-    "gensim==4.3.3",
-    "pygit2==1.19.0",
+    "gensim==4.4.0",
+    "pygit2==1.19.3",
+    "psutil==7.2.2",
+    # 米游社登录 RSA 加密（one_dragon/mys）；此前经 mcp→pyjwt[crypto] 传递可用，显式声明消除传递链断裂风险（T-1 配套基建）
+    "cryptography==50.0.0",
+    # MCP server 依赖：发布链 uv export --no-dev 只导主依赖，必须挂主依赖（对齐 ZZZ）
+    "mcp==2.0.0",
+    "uvicorn==0.52.1",
+    "numpy==2.4.6",
+    "scipy==1.17.1",
+    "requests==2.34.2",
+    # pywin32 312 起的 wheel 不再内置 mfc140u.dll，未装 VC++ 2015-2022 Redistributable (x64) 的机器上
+    # import win32ui 会闪退；锁 <312 沿用 311（自带 pythonwin/mfc140u.dll）。等上游修复后放开。
+    "pywin32<312",
+    "websocket-client==1.9.2",
 ]
 
 [dependency-groups]
@@ -27,8 +43,115 @@ dev = [
     "pyinstaller==6.7.0",
     "pypinyin==0.54.0",
     "pyuac==0.0.3",
+    "pytest>=8.4.1",
+    "pytest-asyncio>=1.1.0",
+    "ruff>=0.12.10",
+    "pyright>=1.1.411",
+    "matplotlib>=3.11.1",
+    # record_screen(dev-only MCP 录屏 tool)依赖;后端经 `--group dev` 启动时可用。
+    "imageio-ffmpeg>=0.6.0",
+    "pytest-xdist>=3.8.0",
+    # 单条测试最大耗时看门狗，防死循环拖死全量（阈值见 [tool.pytest.ini_options] timeout 注释）
+    "pytest-timeout>=2.3.1",
 ]
 
 [tool.uv]
-package = false
+package = true
 cache-dir = "./.install/uv_cache"
+environments = ["sys_platform == 'win32'"]
+default-groups = []
+
+# Ruff configuration
+[tool.ruff]
+extend-exclude = [
+    "deploy/module_manifest.py",
+]
+
+# Same as Black.
+line-length = 88
+indent-width = 4
+
+# Assume Python 3.11
+target-version = "py311"
+
+[tool.ruff.lint]
+# Enable Pyflakes (`F`) and a subset of the pycodestyle (`E`) codes by default.
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes
+    "I",      # isort
+    "C",      # mccabe
+    "B",      # bugbear
+    "UP",     # pyupgrade
+    "SIM",    # simplify
+    "TID",    # tidy imports
+]
+ignore = ["RUF001", "RUF003"]
+extend-ignore = [
+    "E501",   # line too long - already handled by black style
+    "C901",   # method too complex - need refactor
+    "SIM102", # nested if statements - maybe more clear to seperate conditions
+]
+
+[tool.ruff.format]
+quote-style = "single"
+
+# Like Black, indent with spaces, rather than tabs.
+indent-style = "space"
+
+# Like Black, respect magic trailing commas.
+skip-magic-trailing-comma = false
+
+# Like Black, automatically detect the appropriate line ending.
+line-ending = "auto"
+
+# Pyright 配置：供 AI 编码工具的 LSP 使用（经 `uv run pyright-langserver` 启动；
+# 必须走 uv 方式，勿启用官方全局 pyright 插件）。
+[tool.pyright]
+include = ["src"]
+exclude = [
+    "**/__pycache__",
+    ".venv",
+    ".debug",
+    ".install",
+    "sr-od-test",
+]
+extraPaths = ["src"]  # 兜底：不经 uv 的 LSP 直连场景去 src/ 解析导入（uv run 下可编辑安装已覆盖）
+# r98 起 cw 包(活跃战场)先开 basic —— 覆盖 import 解析 + 基础类型错(r92 ImportError
+# 三局才爆的类别;typeCheckingMode off 时 pyright 只当导航用,连 x:int='str' 都不报)。
+# 存量类型债 446 项(argumentType 217/optional 访问 136 等,渐进还):类型级降 warning
+# 不阻塞 gate;**import/未定义/调用存在性保持 error**——那是真 bug 域(r92 类别)。
+# gate: uv run pyright src/sr_od/application/currency_war/ (exit 0 才 commit)
+[[tool.pyright.executionEnvironments]]
+root = "src/sr_od/application/currency_war"
+typeCheckingMode = "basic"
+extraPaths = ["src"]
+# 存量债渐进还:类型级降 warning(gate 只看 error)
+reportArgumentType = "warning"
+reportOptionalMemberAccess = "warning"
+reportOptionalSubscript = "warning"
+reportOptionalOperand = "warning"
+reportAttributeAccessIssue = "warning"   # 动态挂载(ctx.cw_* / session 字段)与 import 错混在此规则,gate 侧脚本筛 import 行
+reportPossiblyUnboundVariable = "warning"
+reportIncompatibleMethodOverride = "warning"
+reportReturnType = "warning"
+reportAssignmentType = "warning"
+reportIndexIssue = "warning"
+reportCallIssue = "warning"
+reportOperatorIssue = "warning"
+reportGeneralTypeIssues = "warning"
+reportUndefinedVariable = "error"
+reportMissingImports = "error"
+reportMissingModuleSource = "none"
+
+# Pytest 配置：兜底——不经 uv 直用 python 跑 pytest 时自动把 src/ 加入 sys.path
+# (uv run 下可编辑安装已覆盖;测试 CI 依赖本配置而非环境变量)
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+# 单条用例最大耗时（秒）：超时视为死循环。thread 方法 = dump 全线程栈后杀整个测试进程
+# （Windows 无 SIGALRM，只能 thread；xdist 下同样只支持 thread）。
+# 阈值依据 sr-od-test/README.md 单条成本：目标 <0.5s、慢桶 ≥2s，60s 只兜死循环不误伤正常用例。
+# 个别确需长跑的用例用 @pytest.mark.timeout(N) 单独放宽；临时调整用命令行 --timeout。
+timeout = 60
+timeout_method = "thread"

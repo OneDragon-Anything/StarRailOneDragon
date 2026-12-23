@@ -2,13 +2,32 @@ import os
 import time
 import urllib.request
 import zipfile
-from typing import Optional, List
 
 import onnxruntime as ort
 
+from one_dragon.utils import gpu_executor
 from one_dragon.yolo.log_utils import log
 
 _GH_PROXY_URL = 'https://ghfast.top'
+
+
+def build_model_download_url(model_download_url: str, model_name: str,
+                             gh_proxy: bool, gh_proxy_url: str | None,
+                             personal_proxy: str | None) -> str:
+    """
+    构建模型 zip 的完整下载 URL（纯函数，便于测试）。
+
+    gh_proxy 开启但 gh_proxy_url 为空时回落模块默认代理 _GH_PROXY_URL：
+    空值直接拼接会产生 'None/https://...' 形式的非法 URL，模型下载必失败
+    （实机实证：模型目录为空时模拟宇宙 app 启动即崩，ValueError unknown url type）。
+    personal_proxy 优先级高于 gh_proxy：此时不加代理前缀，代理由
+    download_model 设置的 http_proxy/https_proxy 环境变量承担。
+    """
+    url = f'{model_download_url}/{model_name}.zip'
+    if gh_proxy and not personal_proxy:
+        proxy_url = gh_proxy_url or _GH_PROXY_URL
+        url = f'{proxy_url}/{url}'
+    return url
 
 
 class OnnxModelLoader:
@@ -19,9 +38,9 @@ class OnnxModelLoader:
                  model_parent_dir_path: str = os.path.abspath(__file__),  # 默认使用本文件的目录
                  gh_proxy: bool = True,
                  gh_proxy_url: str = _GH_PROXY_URL,
-                 personal_proxy: Optional[str] = '',
+                 personal_proxy: str | None = '',
                  gpu: bool = False,
-                 backup_model_name: Optional[str] = None,
+                 backup_model_name: str | None = None,
                  ):
         self.model_name: str = model_name
         self.backup_model_name: str = backup_model_name  # 备用模型 默认在本地一定有的模型 在新模型无法下载使用时使用
@@ -30,15 +49,15 @@ class OnnxModelLoader:
         self.model_dir_path = os.path.join(self.model_parent_dir_path, self.model_name)
         self.gh_proxy: bool = gh_proxy
         self.gh_proxy_url: str = gh_proxy_url
-        self.personal_proxy: Optional[str] = personal_proxy
+        self.personal_proxy: str | None = personal_proxy
         self.gpu: bool = gpu  # 是否使用GPU加速
 
         # 从模型中读取到的输入输出信息
         self.session: ort.InferenceSession = None
-        self.input_names: List[str] = []
+        self.input_names: list[str] = []
         self.onnx_input_width: int = 0
         self.onnx_input_height: int = 0
-        self.output_names: List[str] = []
+        self.output_names: list[str] = []
 
         if not self.check_and_download_model():  # 新模型不ok
             log.error(f'模型 {self.model_name} 未下载成功 请尝试更换代理下载')
@@ -76,12 +95,16 @@ class OnnxModelLoader:
         if not os.path.exists(self.model_dir_path):
             os.mkdir(self.model_dir_path)
 
-        download_url = f'{self.model_download_url}/{self.model_name}.zip'
         if self.personal_proxy is not None and len(self.personal_proxy) > 0:
             os.environ['http_proxy'] = self.personal_proxy
             os.environ['https_proxy'] = self.personal_proxy
-        elif self.gh_proxy:
-            download_url = f'{self.gh_proxy_url}/{self.model_download_url}/{self.model_name}.zip'
+        download_url = build_model_download_url(
+            model_download_url=self.model_download_url,
+            model_name=self.model_name,
+            gh_proxy=self.gh_proxy,
+            gh_proxy_url=self.gh_proxy_url,
+            personal_proxy=self.personal_proxy,
+        )
         log.info('开始下载 %s %s', self.model_name, download_url)
         zip_file_path = os.path.join(self.model_dir_path, f'{self.model_name}.zip')
         last_log_time = time.time()
@@ -142,12 +165,29 @@ class OnnxModelLoader:
         onnx_path = os.path.join(self.model_dir_path, 'model.onnx')
         log.info('加载模型 %s', onnx_path)
 
-        self.session = ort.InferenceSession(
-            onnx_path,
+        session_options = ort.SessionOptions()
+        if "DmlExecutionProvider" in providers:
+            session_options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+            session_options.enable_mem_pattern = False
+        # 关闭线程池自旋：ORT 默认线程空闲时忙等不睡，会持续占用 CPU 并拖慢推理
+        session_options.add_session_config_entry('session.intra_op.allow_spinning', '0')
+        session_options.add_session_config_entry('session.inter_op.allow_spinning', '0')
+
+        log.info('开始创建ONNX Runtime会话 %s providers=%s', onnx_path, providers)
+        self.session = gpu_executor.create_onnx_session(
+            lambda: ort.InferenceSession(
+                onnx_path,
+                sess_options=session_options,
+                providers=providers,
+            ),
             providers=providers,
         )
+        log.info('创建ONNX Runtime会话完成 providers=%s', self.session.get_providers())
         self.get_input_details()
         self.get_output_details()
+
+    def run_session(self, output_names: list[str], input_feed: dict):
+        return gpu_executor.run_session(self.session, output_names, input_feed=input_feed)
 
     def get_input_details(self):
         model_inputs = self.session.get_inputs()

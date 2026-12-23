@@ -1,0 +1,71 @@
+screen_id: relic_sort_rule
+screen_name: 遗器-排序规则
+pc_alt: false
+area_list:
+- area_name: 标题-排序规则
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 425
+  - 296
+  - 580
+  - 346
+  text: 排序规则
+  lcs_percent: 0.7
+- area_name: 开关-建议排序
+  area_type: template
+  pc_rect:
+  - 453
+  - 409
+  - 531
+  - 461
+  template_sub_dir: relic_sort_rule
+  template_id: switch_on
+  template_match_threshold: 0.9
+- area_name: 单选-等级
+  area_type: template
+  pc_rect:
+  - 1380
+  - 556
+  - 1456
+  - 596
+  template_sub_dir: relic_sort_rule
+  template_id: level_radio_idle
+  template_match_threshold: 0.9
+- area_name: 单选-等级选中
+  area_type: template
+  pc_rect:
+  - 1406
+  - 552
+  - 1454
+  - 600
+  template_sub_dir: relic_sort_rule
+  template_id: level_radio_selected
+  template_match_threshold: 0.9
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1135
+  - 726
+  - 1240
+  - 786
+  text: 确认
+  lcs_percent: 0.5
+  goto_list:
+  - 遗器-替换
+- area_name: 区域-弹窗滚动区
+  area_type: none
+  pc_rect:
+  - 455
+  - 348
+  - 1462
+  - 700
+- area_name: 按钮-全部清除
+  area_type: text
+  pc_rect:
+  - 568
+  - 728
+  - 934
+  - 792
+  text: 全部清除
+  lcs_percent: 0.5

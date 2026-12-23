@@ -56,20 +56,12 @@ class WorldPatrolRoute:
         self.init_idx()
 
     def init_idx(self):
-        """
-        重新初始化下标
-        :return:
-        """
         idx = 1
         for item in self.route_list:
             item.idx = idx
             idx += 1
 
     def init_route_num(self) -> None:
-        """
-        初始化显示名称
-        :return:
-        """
         if self.yml_file_path == '':  # 绘制路线页面 未新建时候的路径
             return
         route_id = self.unique_id
@@ -82,10 +74,6 @@ class WorldPatrolRoute:
 
     @property
     def display_name(self):
-        """
-        用于前端显示路线名称
-        :return:
-        """
         old_name = '%s_%s_%s_%02d' % (
             gt(self.tp.planet.cn),
             gt(self.tp.region.cn),
@@ -99,20 +87,12 @@ class WorldPatrolRoute:
 
     @property
     def unique_id(self) -> str:
-        """
-        唯一标识 用于各种配置中保存
-        :return:
-        """
         if self.is_personal:
             return f'personal_{os.path.basename(self.yml_file_path)[:-4]}'
         else:
             return os.path.basename(self.yml_file_path)[:-4]
 
     def save(self):
-        """
-        保存
-        :return:
-        """
         file_path = self.yml_file_path
         with open(file_path, "w", encoding="utf-8") as file:
             file.write(self.route_config_str)
@@ -120,22 +100,12 @@ class WorldPatrolRoute:
         self.is_new = False
 
     def delete(self):
-        """
-        删除路线
-        :return:
-        """
         file_path = self.yml_file_path
         if os.path.exists(file_path):
             os.remove(file_path)
         log.info('删除成功 %s', file_path)
 
     def add_author(self, new_author: str, save: bool = True):
-        """
-        增加一个作者
-        :param new_author: 作者名称
-        :param save: 是否保存
-        :return:
-        """
         if self.author_list is None:
             self.author_list = []
         if new_author not in self.author_list:
@@ -189,30 +159,17 @@ class WorldPatrolRoute:
         return cfg
 
     def reset(self, new_route_list: Optional[List] = None):
-        """
-        重置所有指令
-        :return:
-        """
         if new_route_list is None:
             self.route_list = []
         else:
             self.route_list = new_route_list
 
     def add_catapult(self):
-        """
-        增加交互指令
-        :return:
-        """
         to_add = WorldPatrolRouteOperation(op=operation_const.OP_CATAPULT)
         self.route_list.append(to_add)
         self.init_idx()
 
     def switch_floor(self, new_floor: int):
-        """
-        在最后一个移动指令中变更楼层
-        :param new_floor:
-        :return:
-        """
         if self.empty_op:
             return
 
@@ -229,18 +186,10 @@ class WorldPatrolRoute:
 
     @property
     def empty_op(self) -> bool:
-        """
-        当前指令为空
-        :return:
-        """
         return self.route_list is None or len(self.route_list) == 0
 
     @property
     def last_sub_region_op(self) -> Optional[WorldPatrolRouteOperation]:
-        """
-        最后一个子区域的中文
-        :return:
-        """
         if self.empty_op:
             return None
         op = None

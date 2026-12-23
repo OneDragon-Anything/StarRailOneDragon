@@ -7,7 +7,9 @@ from one_dragon.base.matcher.match_result import MatchResult
 from one_dragon.utils import str_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
-from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
+from sr_od.application.sim_universe.sim_uni_challenge_config import (
+    SimUniChallengeConfig,
+)
 from sr_od.application.sim_universe.sim_uni_data import (
     SimUniBless,
     SimUniBlessEnum,
@@ -26,16 +28,7 @@ class SimUniBlessPos:
 
 
 def get_bless_pos(ctx: SrContext, screen: MatLike) -> list[SimUniBlessPos]:
-    """
-    识别画面上的祝福位置
-
-    Args:
-        ctx: 上下文
-        screen: 游戏画面
-
-    Returns:
-        list[SimUniBlessPos]: 识别到的祝福列表
-    """
+    """识别画面上的祝福位置"""
     result_list: list[SimUniBlessPos] = []
 
     ocr_result_list = ctx.ocr_service.get_ocr_result_list(screen)
@@ -101,17 +94,7 @@ def get_bless_pos(ctx: SrContext, screen: MatLike) -> list[SimUniBlessPos]:
 
 
 def merge_ocr_result(ocr_result_list: list[MatchResult]) -> list[MatchResult]:
-    """
-    对OCR结果进行合并
-
-    部分祝福中间空格过大 OCR识别会拆分成两部分 这里手动进行合并
-
-    Args:
-        ocr_result_list: 原OCR结果
-
-    Returns:
-        list[MatchResult]: 合并后的OCR结果
-    """
+    """对 OCR 结果进行合并:部分祝福名字中间空格过大,OCR 会拆成两部分,这里手动合并"""
     merged_ocr_result_list: list[MatchResult] = []
 
     left_word_list: list[str] = [
@@ -156,10 +139,7 @@ def get_bless_by_priority(bless_list: List[SimUniBless], config: Optional[SimUni
                           asc: bool) -> Optional[int]:
     """
     根据优先级选择对应的祝福
-    :param bless_list: 可选的祝福列表
-    :param config: 挑战配置
-    :param can_reset: 当前是否可以重置
-    :param asc: 升序取第一个 最高优先级
+    :param can_reset: 当前是否可以重置 :param asc: 升序取第一个 最高优先级
     :return: 选择祝福的下标
     """
     idx_priority: List[int] = [99 for _ in bless_list]

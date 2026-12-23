@@ -1,0 +1,124 @@
+screen_id: nameless_honor
+screen_name: 无名勋礼
+pc_alt: false
+area_list:
+- area_name: 标识-无名勋礼
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 60
+  - 10
+  - 340
+  - 105
+  text: 无名勋礼
+  lcs_percent: 0.5
+- area_name: 按钮-规则说明
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1650
+  - 20
+  - 1830
+  - 100
+  text: 规则说明
+  lcs_percent: 0.5
+- area_name: tab-奖励
+  area_type: none
+  pc_rect:
+  - 833
+  - 24
+  - 894
+  - 104
+- area_name: tab-任务
+  area_type: none
+  pc_rect:
+  - 919
+  - 24
+  - 980
+  - 104
+- area_name: tab-星海珍藏
+  area_type: none
+  pc_rect:
+  - 1025
+  - 24
+  - 1086
+  - 104
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1810
+  - 15
+  - 1875
+  - 85
+- area_name: 按钮-购买等级
+  area_type: text
+  pc_rect:
+  - 1630
+  - 205
+  - 1830
+  - 290
+  text: 购买等级
+  lcs_percent: 0.5
+- area_name: 按钮-奖励-一键领取
+  area_type: text
+  pc_rect:
+  - 1270
+  - 890
+  - 1530
+  - 950
+  text: 一键领取
+  lcs_percent: 0.5
+- area_name: 按钮-任务-一键领取
+  area_type: text
+  pc_rect:
+  - 1520
+  - 890
+  - 1810
+  - 950
+  text: 一键领取
+  lcs_percent: 0.5
+- area_name: 按钮-奖励-取消
+  area_type: text
+  pc_rect:
+  - 620
+  - 970
+  - 790
+  - 1010
+  text: 取消
+  lcs_percent: 0.5
+- area_name: 按钮-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 850
+  - 680
+  - 1062
+  - 965
+  text: 点击空白处关闭
+  lcs_percent: 0.5
+- area_name: 按钮-开启无名勋礼
+  area_type: text
+  pc_rect:
+  - 1437
+  - 763
+  - 1600
+  - 800
+  text: 开启无名勋礼
+  lcs_percent: 0.5
+- area_name: 按钮-解锁无名客的荣勋
+  area_type: text
+  pc_rect:
+  - 1585
+  - 888
+  - 1860
+  - 952
+  text: 解锁无名客的荣勋
+  lcs_percent: 0.5
+- area_name: 标识-解锁立即获得
+  area_type: text
+  pc_rect:
+  - 1560
+  - 832
+  - 1860
+  - 880
+  text: 解锁立即获得
+  lcs_percent: 0.5

@@ -2,139 +2,52 @@ screen_id: treasures_light
 screen_name: 逐光捡金
 pc_alt: false
 area_list:
-- area_name: TL_CATEGORY_FORGOTTEN_HALL
-  pc_rect:
-  - 280
-  - 435
-  - 670
-  - 535
-  text: 忘却之庭
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-- area_name: TL_CATEGORY_PURE_FICTION
-  pc_rect:
-  - 280
-  - 570
-  - 670
-  - 670
-  text: 虚构叙事
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-- area_name: TL_SCHEDULE_1_TRANSPORT
-  pc_rect:
-  - 1488
-  - 648
-  - 1613
-  - 686
-  text: 传送
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-- area_name: TL_SCHEDULE_2_TRANSPORT
-  pc_rect:
-  - 1488
-  - 882
-  - 1613
-  - 920
-  text: 传送
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-- area_name: TL_SCHEDULE_1_NAME
-  pc_rect:
-  - 927
-  - 556
-  - 1417
-  - 587
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-- area_name: TL_SCHEDULE_2_NAME
-  pc_rect:
-  - 927
-  - 786
-  - 1417
-  - 820
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: FH_TITLE
+  area_type: text
+  id_mark: true
   pc_rect:
-  - 102
-  - 36
-  - 185
-  - 63
+  - 85
+  - 25
+  - 215
+  - 78
   text: 忘却之庭
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: FH_TOTAL_STAR
+  area_type: none
   pc_rect:
   - 1665
   - 950
   - 1725
   - 995
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-- area_name: FH_START_CHALLENGE
-  pc_rect:
-  - 1500
-  - 960
-  - 1840
-  - 1010
-  text: 混沌回忆
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: FH_AFTER_BATTLE_SUCCESS_1
+  area_type: text
   pc_rect:
   - 820
   - 200
   - 1100
   - 270
   text: 挑战成功
-  lcs_percent: 0.3
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
+  lcs_percent: 0.75
 - area_name: FH_AFTER_BATTLE_SUCCESS_2
+  area_type: text
   pc_rect:
   - 820
   - 300
   - 1100
   - 370
   text: 挑战成功
-  lcs_percent: 0.3
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
+  lcs_percent: 0.75
 - area_name: FH_AFTER_BATTLE_FAIL
+  area_type: text
   pc_rect:
   - 785
   - 230
   - 1155
   - 320
   text: 战斗失败
-  lcs_percent: 0.3
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
+  lcs_percent: 0.75
 - area_name: FH_AFTER_BATTLE_BACK_BTN_1
+  area_type: text
   pc_rect:
   - 630
   - 920
@@ -142,21 +55,17 @@ area_list:
   - 975
   text: 返回逐光捡金
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: FH_AFTER_BATTLE_BACK_BTN_2
+  area_type: text
   pc_rect:
-  - 790
-  - 920
-  - 1140
+  - 770
+  - 925
+  - 1150
   - 975
-  text: 返回逐光捡金
+  text: 返回忘却之庭
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_TITLE
+  area_type: text
   pc_rect:
   - 160
   - 63
@@ -164,10 +73,8 @@ area_list:
   - 90
   text: 虚构叙事
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_NEW_START
+  area_type: text
   pc_rect:
   - 1316
   - 870
@@ -175,65 +82,43 @@ area_list:
   - 922
   text: 开启故事
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_CACOPHONY_NODE_1
+  area_type: none
   pc_rect:
   - 1775
   - 717
   - 1873
   - 792
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_CACOPHONY_NODE_2
+  area_type: none
   pc_rect:
   - 1775
   - 823
   - 1873
   - 909
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_CACOPHONY_OPT_1
+  area_type: none
   pc_rect:
   - 806
   - 177
   - 870
   - 224
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_CACOPHONY_OPT_2
+  area_type: none
   pc_rect:
   - 806
   - 354
   - 870
   - 384
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_CACOPHONY_OPT_3
+  area_type: none
   pc_rect:
   - 806
   - 523
   - 870
   - 554
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_CACOPHONY_CONFIRM
+  area_type: text
   pc_rect:
   - 1515
   - 960
@@ -241,10 +126,8 @@ area_list:
   - 1009
   text: 装配效果
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_START_CHALLENGE
+  area_type: text
   pc_rect:
   - 1500
   - 960
@@ -252,43 +135,35 @@ area_list:
   - 1010
   text: 进入故事
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: PF_AFTER_BATTLE_SUCCESS_1
+  area_type: text
   pc_rect:
-  - 820
-  - 200
-  - 1100
-  - 270
+  - 800
+  - 120
+  - 1110
+  - 230
   text: 挑战成功
-  lcs_percent: 0.3
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
+  lcs_percent: 0.5
 - area_name: PF_AFTER_BATTLE_SUCCESS_2
+  area_type: text
   pc_rect:
-  - 820
-  - 245
-  - 1100
-  - 307
+  - 829
+  - 237
+  - 1088
+  - 314
   text: 挑战成功
-  lcs_percent: 0.3
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
+  lcs_percent: 0.5
 - area_name: PF_AFTER_BATTLE_FAIL
+  area_type: text
   pc_rect:
   - 836
   - 312
   - 1088
   - 380
   text: 战斗失败
-  lcs_percent: 0.3
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
+  lcs_percent: 0.75
 - area_name: PF_AFTER_BATTLE_BACK_BTN
+  area_type: text
   pc_rect:
   - 788
   - 979
@@ -296,10 +171,8 @@ area_list:
   - 1035
   text: 返回虚构叙事
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: 退出对话框确认
+  area_type: text
   pc_rect:
   - 1006
   - 644
@@ -307,21 +180,17 @@ area_list:
   - 704
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: NODE_FIRST_CLICK_EMPTY
+  area_type: text
   pc_rect:
-  - 856
-  - 851
-  - 1071
-  - 885
+  - 700
+  - 845
+  - 1220
+  - 890
   text: 点击空白处关闭
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: AFTER_BATTLE_QUICK_PASS_TITLE
+  area_type: text
   pc_rect:
   - 865
   - 81
@@ -329,10 +198,8 @@ area_list:
   - 131
   text: 快速通关
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: AFTER_BATTLE_QUICK_PASS_CONFIRM
+  area_type: text
   pc_rect:
   - 800
   - 960
@@ -340,10 +207,8 @@ area_list:
   - 1010
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: AFTER_BATTLE_QUICK_PASS_EMPTY
+  area_type: text
   pc_rect:
   - 868
   - 930
@@ -351,6 +216,173 @@ area_list:
   - 960
   text: 点击空白处关闭
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
+- area_name: 弹窗-规则说明-标题
+  area_type: text
+  pc_rect:
+  - 425
+  - 315
+  - 600
+  - 375
+  text: 忘却之庭
+  lcs_percent: 0.5
+- area_name: 弹窗-规则说明-关闭X
+  area_type: none
+  pc_rect:
+  - 1427
+  - 312
+  - 1493
+  - 378
+- area_name: 标题-混沌回忆行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 90
+  - 55
+  - 215
+  - 100
+  text: 混沌回忆
+  lcs_percent: 0.7
+- area_name: 切换器-混沌回忆
+  area_type: none
+  pc_rect:
+  - 825
+  - 42
+  - 895
+  - 105
+- area_name: 切换器-回忆天艟求仙迷航录
+  area_type: none
+  pc_rect:
+  - 955
+  - 42
+  - 1015
+  - 105
+- area_name: 切换器-回忆永屹之城遗秘
+  area_type: none
+  pc_rect:
+  - 1063
+  - 42
+  - 1123
+  - 105
+- area_name: 期名文本
+  area_type: none
+  pc_rect:
+  - 115
+  - 118
+  - 292
+  - 172
+- area_name: 倒计时文本
+  area_type: none
+  pc_rect:
+  - 130
+  - 178
+  - 300
+  - 218
+- area_name: 词条-记忆紊流
+  area_type: none
+  pc_rect:
+  - 100
+  - 230
+  - 280
+  - 272
+- area_name: 按钮-规则说明
+  area_type: text
+  pc_rect:
+  - 1635
+  - 42
+  - 1775
+  - 92
+  text: 规则说明
+  lcs_percent: 0.5
+- area_name: 入口-奇珍琳琅
+  area_type: text
+  pc_rect:
+  - 60
+  - 915
+  - 330
+  - 995
+  text: 奇珍琳琅
+  lcs_percent: 0.5
+  goto_list:
+  - 商店
+- area_name: 按钮-星芒礼包
+  area_type: none
+  pc_rect:
+  - 1780
+  - 925
+  - 1900
+  - 1025
+  goto_list:
+  - 忘却之庭-星芒礼包
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 100
+  goto_list:
+  - 大世界-普通
+- area_name: 提示-快速解锁
+  area_type: none
+  pc_rect:
+  - 1456
+  - 128
+  - 1906
+  - 265
+- area_name: 章节名-天艟求仙迷航录
+  area_type: text
+  pc_rect:
+  - 110
+  - 115
+  - 430
+  - 175
+  text: 天艟求仙迷航录
+  lcs_percent: 0.5
+- area_name: 章节名-永屹之城遗秘
+  area_type: text
+  pc_rect:
+  - 110
+  - 115
+  - 430
+  - 175
+  text: 永屹之城遗秘
+  lcs_percent: 0.5
+- area_name: 纸鹤-关卡01
+  area_type: none
+  pc_rect:
+  - 800
+  - 560
+  - 980
+  - 700
+  goto_list:
+  - 虚构叙事-编队
+- area_name: 按钮-快速通关确认
+  area_type: text
+  pc_rect:
+  - 860
+  - 585
+  - 1060
+  - 640
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-获得物品空白
+  area_type: none
+  pc_rect:
+  - 860
+  - 350
+  - 1060
+  - 450
+- area_name: 区域-简报空白关闭点
+  area_type: none
+  pc_rect:
+  - 900
+  - 920
+  - 1030
+  - 1000
+- area_name: 区域-水晶带
+  area_type: none
+  pc_rect:
+  - 300
+  - 770
+  - 1880
+  - 900

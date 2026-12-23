@@ -1,4 +1,5 @@
 import time
+from copy import deepcopy
 from dataclasses import dataclass
 
 import cv2
@@ -88,12 +89,39 @@ class OcrService:
 
         Returns:
             过滤后的图片
+
+        Raises:
+            ValueError: 颜色过滤配置格式有误或某通道下界高于上界时抛出 附带具体配置 方便定位问题
+                （否则只会表现为「未能识别当前画面」，让人误以为字体/分辨率/代码过时）
         """
         if color_range is None:
             return image
 
-        # 应用颜色范围过滤
-        mask = cv2.inRange(image, np.array(color_range[0]), np.array(color_range[1]))
+        if (not isinstance(color_range, (list, tuple)) or len(color_range) != 2
+                or not all(isinstance(bound, (list, tuple)) for bound in color_range)):
+            raise ValueError(f'颜色过滤配置格式有误 应为 [[下界],[上界]] 实际 {color_range}')
+
+        image_channels: int = image.shape[2] if image.ndim == 3 else 1
+        if len(color_range[0]) != image_channels or len(color_range[1]) != image_channels:
+            raise ValueError(
+                f'颜色过滤配置的通道数与图片不匹配 图片为 {image_channels} 通道 '
+                f'下界 {color_range[0]} 上界 {color_range[1]} 请检查画面配置里该区域的 color_range'
+            )
+
+        try:
+            lower_bound: np.ndarray = np.array(color_range[0])
+            upper_bound: np.ndarray = np.array(color_range[1])
+            mask = cv2.inRange(image, lower_bound, upper_bound)
+        except Exception as e:
+            raise ValueError(
+                f'颜色过滤执行失败 下界 {color_range[0]} 上界 {color_range[1]} '
+                f'请检查画面配置里该区域的 color_range 原始错误 {e}'
+            ) from e
+        if np.any(lower_bound.ravel() > upper_bound.ravel()):
+            raise ValueError(
+                f'颜色过滤配置的下界不能高于上界 下界 {color_range[0]} 上界 {color_range[1]} '
+                f'请检查画面配置里该区域的 color_range'
+            )
         return cv2.cvtColor(mask, cv2.COLOR_GRAY2RGB)
 
     def _get_ocr_result_list_from_cache(
@@ -168,22 +196,27 @@ class OcrService:
         if cache_entity is not None:
             ocr_result_list = cache_entity.ocr_result_list
         else:
+            # 过滤和缓存共用同一份范围快照，避免调用方原地修改缓存中的配置。
+            color_range = deepcopy(color_range)
             # 应用颜色过滤
             processed_image = self._apply_color_filter(image, color_range)
 
             # 执行OCR
             if crop_first and rect is not None:
                 crop_image, crop_rect = cv2_utils.crop_image(processed_image, rect)
-                bus = getattr(self.ocr_matcher, 'overlay_debug_bus', None)
+                bus = getattr(self.ocr_matcher, 'debug_trace_bus', None)
                 if bus is not None:
-                    bus.set_crop_offset(crop_rect.x1, crop_rect.y1)
-                ocr_result_list = self.ocr_matcher.ocr(
-                    crop_image,
-                    threshold,
-                    merge_line_distance,
-                )
-                if bus is not None:
-                    bus.reset_crop_offset()
+                    parent_x, parent_y = bus.crop_offset
+                    bus.set_crop_offset(parent_x + crop_rect.x1, parent_y + crop_rect.y1)
+                try:
+                    ocr_result_list = self.ocr_matcher.ocr(
+                        crop_image,
+                        threshold,
+                        merge_line_distance,
+                    )
+                finally:
+                    if bus is not None:
+                        bus.reset_crop_offset()
                 for ocr_result in ocr_result_list:
                     ocr_result.add_offset(crop_rect.left_top)
             else:

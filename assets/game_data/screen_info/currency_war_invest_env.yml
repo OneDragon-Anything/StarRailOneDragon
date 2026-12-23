@@ -1,0 +1,58 @@
+screen_id: currency_war_invest_env
+screen_name: 货币战争-投资环境
+pc_alt: false
+area_list:
+- area_name: 标识-投资环境
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 890
+  - 78
+  - 1030
+  - 118
+  text: 投资环境
+  lcs_percent: 0.7
+- area_name: 区域-卡牌描述行
+  area_type: none
+  pc_rect:
+  - 200
+  - 420
+  - 1720
+  - 480
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1044
+  - 958
+  - 1119
+  - 1009
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 区域-剩余次数行
+  area_type: none
+  pc_rect:
+  - 300
+  - 955
+  - 1000
+  - 1010
+- area_name: 读区-环境名
+  area_type: none
+  pc_rect:
+  - 870
+  - 370
+  - 1050
+  - 412
+- area_name: 读区-环境名横带
+  area_type: none
+  pc_rect:
+  - 300
+  - 360
+  - 1620
+  - 415
+- area_name: 按钮-整组刷新
+  area_type: none
+  pc_rect:
+  - 642
+  - 954
+  - 701
+  - 1013

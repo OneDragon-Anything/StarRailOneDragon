@@ -1,0 +1,24 @@
+screen_id: nameless_honor_promo
+screen_name: 无名勋礼-购买推广页
+pc_alt: false
+area_list:
+- area_name: 按钮-开启无名勋礼
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1420
+  - 750
+  - 1620
+  - 815
+  text: 开启无名勋礼
+  lcs_percent: 0.5
+- area_name: 标识-消费提示
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1620
+  - 965
+  - 1905
+  - 1025
+  text: 请适度娱乐，理性消费
+  lcs_percent: 0.5

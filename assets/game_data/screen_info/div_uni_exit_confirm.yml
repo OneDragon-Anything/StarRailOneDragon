@@ -1,0 +1,45 @@
+screen_id: div_uni_exit_confirm
+screen_name: 差分宇宙-确认退出
+pc_alt: false
+area_list:
+- area_name: 标题-提示
+  area_type: text
+  pc_rect:
+  - 900
+  - 385
+  - 1020
+  - 445
+  text: 提示
+  lcs_percent: 0.6
+- area_name: 文本-确认退出
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 755
+  - 500
+  - 1155
+  - 550
+  text: 当前尚未拥有存档，是否确认退出？
+  lcs_percent: 0.6
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 561
+  - 633
+  - 941
+  - 711
+  text: 取消
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-结算
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 979
+  - 633
+  - 1359
+  - 711
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙

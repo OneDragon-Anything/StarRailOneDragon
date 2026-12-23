@@ -1,0 +1,31 @@
+screen_id: relic_enhance_result
+screen_name: 遗器强化结果
+pc_alt: true
+area_list:
+- area_name: 标题-等级提升
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 900
+  - 390
+  - 1095
+  - 435
+  text: 等级提升
+  lcs_percent: 0.5
+- area_name: 按钮-点击空白处关闭
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 840
+  - 815
+  - 1055
+  - 850
+  text: 点击空白处关闭
+  lcs_percent: 0.5
+- area_name: 读区-等级变化
+  area_type: none
+  pc_rect:
+  - 900
+  - 470
+  - 1250
+  - 530

@@ -58,15 +58,6 @@ class RegionRecorderCheckPoint(YamlOperator):
         self.update('max_column', new_value)
 
 def _get_checkpoint_path(region: Region) -> str:
-    """
-    获取检查点文件位置
-
-    Args:
-        region: 区域
-
-    Returns:
-        检查点文件位置
-    """
     return os.path.join(
         os_utils.get_path_under_work_dir('.debug', 'world_patrol', region.pr_id, 'recorder_checkpoint'),
         f'{region.prl_id}.yml'
@@ -277,7 +268,6 @@ class LargeMapRecorder(SrApplication):
     @node_from(from_name='截图')
     @operation_node(name='合并大地图')
     def merge_screenshot(self) -> OperationRoundResult:
-        # best_mys_resize: int = large_map_recorder_mys_utils.get_best_mys_image_resize_for_all(self.region_list, row, col)
 
         for region in self.region_list:
             merge = large_map_recorder_utils.merge_parts_into_one(
@@ -427,12 +417,7 @@ class LargeMapRecorder(SrApplication):
         self.col = 1
 
     def _drag_to_not_empty_row(self) -> None:
-        """
-        滑动到一个非空白行 进来的时候肯定是一个空白
-
-        Returns:
-            None
-        """
+        """滑动到一个非空白行(进入时必在空白行)。"""
         go_down: bool = True  # 是否往下拉
         empty_times_max: int = 3  # 允许出现空白的次数
         empty_times: int = 0  # 拖动后出现空白的次数
@@ -459,12 +444,7 @@ class LargeMapRecorder(SrApplication):
                 empty_times = 0
 
     def _drag_to_not_empty_col(self) -> None:
-        """
-        滑动到一个非空白列 进来的时候肯定是一个空白
-
-        Returns:
-            None
-        """
+        """滑动到一个非空白列(进入时必在空白列)。"""
         go_right: bool = True  # 是否往右拉
         empty_times_max: int = 3  # 允许出现空白的次数
         empty_times: int = 0  # 出现空白的次数
@@ -512,24 +492,12 @@ class LargeMapRecorder(SrApplication):
         self.col += 1
 
     def fix_all_after_map_record(self, region: Region, dx: int, dy: int):
-        """
-        大地图重新绘制后 修改对应的文件
-        :param region: 区域
-        :param dx: 新地图与旧地图的偏移量
-        :param dy: 新地图与旧地图的偏移量
-        :return:
-        """
+        """大地图重新绘制后,修改对应的文件;dx/dy = 新地图与旧地图的偏移量"""
         self.fix_world_patrol_route_after_map_record(region, dx, dy)
         self.fix_sim_uni_route_after_map_record(region, dx, dy)
 
     def fix_world_patrol_route_after_map_record(self, region: Region, dx: int, dy: int):
-        """
-        大地图重新绘制后 修改对应的路线
-        :param region: 区域
-        :param dx: 新地图与旧地图的偏移量
-        :param dy: 新地图与旧地图的偏移量
-        :return:
-        """
+        """大地图重新绘制后,修改对应的路线;dx/dy = 新地图与旧地图的偏移量"""
 
         to_fix_op = [
             operation_const.OP_MOVE,
@@ -559,13 +527,7 @@ class LargeMapRecorder(SrApplication):
                 route.save()
 
     def fix_sim_uni_route_after_map_record(self, region: Region, dx: int, dy: int):
-        """
-        大地图重新绘制后 修改模拟宇宙对应的路线
-        :param region: 区域
-        :param dx: 新地图与旧地图的偏移量
-        :param dy: 新地图与旧地图的偏移量
-        :return:
-        """
+        """大地图重新绘制后,修改模拟宇宙对应的路线;dx/dy = 新地图与旧地图的偏移量"""
 
         to_fix_op = [
             operation_const.OP_MOVE,
@@ -600,8 +562,6 @@ class LargeMapRecorder(SrApplication):
 
                     if route.start_pos is not None:
                         route.start_pos += Point(dx, dy)
-                    if route.reward_pos is not None:
-                        route.reward_pos += Point(dx, dy)
                     if route.next_pos_list is not None and len(route.next_pos_list) > 0:
                         for pos in route.next_pos_list:
                             pos.x += dx
@@ -697,9 +657,6 @@ def __debug(planet_name, region_name, run_mode: str = 'all'):
     sc = {
         'ctx': ctx,
         'region': region,
-        # 'floor_list_to_record': [1],
-        # 'row_list_to_record': [10, 11, 12],
-        # 'col_list_to_record': [1, 2, 3]
     }
 
     app = LargeMapRecorder(**sc)
@@ -710,7 +667,7 @@ def __debug(planet_name, region_name, run_mode: str = 'all'):
     if run_mode == 'all':
         app.execute()  # 正常录制
     elif run_mode == 'screenshot':  # 只进行截图
-        ctx.start_running()
+        ctx.run_context.start_running()
         app.open_map()
         app.choose_planet()
 
@@ -719,7 +676,7 @@ def __debug(planet_name, region_name, run_mode: str = 'all'):
         app.do_screenshot()
         app.merge_screenshot()
 
-        ctx.stop_running()
+        ctx.run_context.finish_running()
     elif run_mode == 'merge':
         # app.debug = True
         app.merge_screenshot()

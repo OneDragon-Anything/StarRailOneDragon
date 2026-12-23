@@ -1,0 +1,26 @@
+screen_id: div_uni_get_bless
+screen_name: 差分宇宙-获得祝福
+pc_alt: false
+area_list:
+- area_name: 标题-获得祝福
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 900
+  - 112
+  - 1018
+  - 158
+  text: 获得祝福
+  lcs_percent: 0.8
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 865
+  - 975
+  - 1055
+  - 1030
+  text: 点击空白处关闭
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-选择祝福
+  - 差分宇宙-祝福排排乐

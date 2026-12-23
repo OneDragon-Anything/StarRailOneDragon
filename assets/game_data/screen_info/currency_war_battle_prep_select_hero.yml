@@ -1,0 +1,26 @@
+screen_id: currency_war_battle_prep_select_hero
+screen_name: 货币战争-备战-选择主角
+pc_alt: false
+area_list:
+- area_name: 按钮-选择主角
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1750
+  - 726
+  - 1900
+  - 774
+  text: 选择主角
+  lcs_percent: 0.5
+  goto_list:
+  - 货币战争-主角光环选择
+- area_name: 标识-前台区域
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 850
+  - 275
+  - 1070
+  - 340
+  text: 前台区域
+  lcs_percent: 0.5

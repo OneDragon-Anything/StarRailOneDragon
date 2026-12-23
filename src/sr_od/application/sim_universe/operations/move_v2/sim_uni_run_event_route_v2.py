@@ -5,11 +5,19 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils import cv2_utils
+from one_dragon.utils.log_utils import log
 from one_dragon.yolo import detect_utils
-from sr_od.application.sim_universe.operations.move_v1.sim_uni_move_to_interact_by_detect import SimUniMoveToInteractByDetect
-from sr_od.application.sim_universe.operations.move_v2.sim_uni_run_route_base_v2 import SimUniRunRouteBaseV2
+from sr_od.application.sim_universe.operations.move_v1.sim_uni_move_to_interact_by_detect import (
+    SimUniMoveToInteractByDetect,
+)
+from sr_od.application.sim_universe.operations.move_v2.sim_uni_run_route_base_v2 import (
+    SimUniRunRouteBaseV2,
+)
 from sr_od.application.sim_universe.operations.sim_uni_event import SimUniEvent
-from sr_od.application.sim_universe.sim_uni_data import SimUniLevelType, SimUniLevelTypeEnum
+from sr_od.application.sim_universe.sim_uni_data import (
+    SimUniLevelType,
+    SimUniLevelTypeEnum,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.interact.move_interact import MoveInteract
 from sr_od.operations.move.move_without_pos import MoveWithoutPos
@@ -19,28 +27,25 @@ from sr_od.sr_map.mini_map_info import MiniMapInfo
 
 
 class SimUniRunEventRouteV2(SimUniRunRouteBaseV2):
+    """通关事件层:识别小地图事件图标/画面事件牌并移动交互,处理完进下层。
+    非 MCP 传参单元:参数为运行时楼层类型对象,仅限代码内调用。
+    起点:模拟宇宙事件层移动画面;终点:进入下一层(事件已处理)。
 
-    def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.EVENT.value):
-        """
-        区域-事件
-        1. 识别小地图上是否有事件图标 有的话就移动
-        2. 小地图没有事件图标时 识别画面上是否有事件牌 有的话移动
-        3. 交互
-        4. 进入下一层
-        :param ctx:
-        """
-        SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type)
+    :param force_yolo: 强制只用画面目标检测找事件,不看小地图上的事件图标。
+        排查画面识别的问题时传 True;不传时小地图上有事件图标就先按图标走。
+    """
+
+    def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.EVENT.value,
+                 force_yolo: bool = False):
+        """区域-事件"""
+        SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type, force_yolo=force_yolo)
         self.move_by_mm_time: int = 0  # 按小地图移动的次数
         self.mm_icon_pos: Optional[Point] = None  # 小地图上事件的坐标
         self.event_handled: bool = False  # 已经处理过事件了
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_route(self) -> OperationRoundResult:
-        """
-        路线开始前
-        1. 按照小地图识别初始的朝向
-        :return:
-        """
+        """路线开始前:按照小地图识别初始的朝向"""
         screen = self.last_screenshot
         self.check_angle(screen)
         return self.round_success()
@@ -66,7 +71,8 @@ class SimUniRunEventRouteV2(SimUniRunRouteBaseV2):
         mrl = self.ctx.tm.match_template(mm_info.raw_del_radio, 'sim_uni', 'mm_sp_event', threshold=0.7)
         if mrl.max is not None:
             self.mm_icon_pos = mrl.max.center
-            if self.ctx.env_config.is_debug:  # 按小地图图标已经成熟 调试时强制使用yolo
+            if self.force_yolo:
+                log.debug('强制只用画面目标检测 小地图事件图标不使用')
                 return self.round_success(status=SimUniRunRouteBaseV2.STATUS_NO_MM_EVENT)
             return self.round_success(status=SimUniRunRouteBaseV2.STATUS_WITH_MM_EVENT)
         else:
@@ -99,7 +105,7 @@ class SimUniRunEventRouteV2(SimUniRunRouteBaseV2):
         self._view_down()
         screen = self.screenshot()
 
-        frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
+        frame_result = self.ctx.yolo_detector.sim_uni_detect(screen)
 
         with_event: bool = False
         for result in frame_result.results:
@@ -195,9 +201,9 @@ def __debug():
     ctx.init_ocr()
 
     op = SimUniRunEventRouteV2(ctx)
-    ctx.start_running()
+    ctx.run_context.start_running()
     op.execute()
-    ctx.stop_running()
+    ctx.run_context.finish_running()
 
 
 if __name__ == '__main__':

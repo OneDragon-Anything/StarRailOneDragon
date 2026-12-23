@@ -36,27 +36,13 @@ def get_screen_map_rect(region: Region) -> Rect:
 
 
 def get_screen_map_part(screen: MatLike, region: Region | None = None) -> MatLike:
-    """
-    获取截图中的大地图部分
-
-    Args:
-        screen: 游戏画面
-        region: 区域
-
-    Returns:
-        MatLike: 大地图部分
-    """
+    """获取截图中的大地图部分。"""
     screen_map_rect = get_screen_map_rect(region)
     return cv2_utils.crop_image_only(screen, screen_map_rect)
 
 
 def get_planet(ctx: SrContext, screen: MatLike) -> Optional[Planet]:
-    """
-    从屏幕左上方 获取当前星球的名字
-    :param ctx: 上下文
-    :param screen: 游戏画面
-    :return: 星球名称
-    """
+    """从屏幕左上方 获取当前星球的名字。"""
     area = ctx.screen_loader.get_area('大地图', '星球名称')
     planet_name_part = cv2_utils.crop_image_only(screen, area.rect)
     # cv2_utils.show_image(white_part, win_name='white_part')
@@ -66,12 +52,7 @@ def get_planet(ctx: SrContext, screen: MatLike) -> Optional[Planet]:
 
 
 def get_active_region_name(ctx: SrContext, screen: MatLike) -> Optional[str]:
-    """
-    在大地图界面 获取右边列表当前选择的区域 白色字体
-    :param ctx: 上下文
-    :param screen: 大地图界面截图
-    :return: 当前选择区域
-    """
+    """在大地图界面 获取右边列表当前选择的区域(白色字体)。"""
     lower = 230
     upper = 255
     part, _ = cv2_utils.crop_image(screen, REGION_LIST_RECT)
@@ -83,17 +64,11 @@ def get_active_region_name(ctx: SrContext, screen: MatLike) -> Optional[str]:
         return None
     rect = Rect(left[0] - 10, top[1] - 10, right[0] + 10, bottom[1] + 10)
     to_ocr: MatLike = cv2_utils.crop_image_only(part, rect)
-    # cv2_utils.show_image(to_ocr, win_name='get_active_region_name', wait=0)
     return ctx.ocr.run_ocr_single_line(to_ocr, strict_one_line=False)
 
 
 def get_active_floor(ctx: SrContext, screen: MatLike) -> Optional[str]:
-    """
-    在大地图界面 获取左下方当前选择的层数 黑色字体
-    :param ctx: 上下文
-    :param screen: 大地图界面截图
-    :return: 当前选择区域
-    """
+    """在大地图界面 获取左下方当前选择的层数(黑色字体)。"""
     lower = 0
     upper = 90
     part, _ = cv2_utils.crop_image(screen, FLOOR_LIST_PART)
@@ -112,10 +87,8 @@ def get_active_floor(ctx: SrContext, screen: MatLike) -> Optional[str]:
 def get_large_map_road_mask(map_image: MatLike,
                             sp_mask: MatLike = None) -> MatLike:
     """
-    在地图中 按接近道路的颜色圈出地图的主体部分 过滤掉无关紧要的背景
-    :param map_image: 地图图片
-    :param sp_mask: 特殊点的掩码 道路掩码应该排除这部分
-    :return: 道路掩码图 能走的部分是白色255
+    在地图中 按接近道路的颜色圈出地图的主体部分 过滤掉无关紧要的背景。
+    sp_mask: 特殊点的掩码 道路掩码应该排除这部分;返回道路掩码图 能走的部分是白色255。
     """
     # 按道路颜色圈出 当前层的颜色
     l1 = 45
@@ -162,12 +135,7 @@ def get_large_map_road_mask(map_image: MatLike,
 
 
 def get_large_map_rect_by_pos(lm_shape, mm_shape, possible_pos: tuple = None) -> Optional[Rect]:
-    """
-    :param lm_shape: 大地图尺寸
-    :param mm_shape: 小地图尺寸
-    :param possible_pos: 可能在大地图的位置 (x,y,d)。 (x,y) 是上次在的位置 d是移动的距离
-    :return:
-    """
+    """根据可能的位置返回大地图上的矩形范围;possible_pos 为 (x,y,d),(x,y) 是上次在的位置 d 是移动的距离。"""
     if possible_pos is not None:  # 传入了潜在位置 那就截取部分大地图再进行匹配
         mr = mm_shape[0] // 2  # 小地图半径
         x, y = int(possible_pos[0]), int(possible_pos[1])
@@ -193,13 +161,7 @@ def get_large_map_rect_by_pos(lm_shape, mm_shape, possible_pos: tuple = None) ->
 
 
 def match_screen_in_large_map(ctx: SrContext, screen: MatLike, region: Region) -> Tuple[MatLike, MatchResult]:
-    """
-    在当前屏幕截图中扣出大地图部分，并匹配到完整大地图上获取偏移量
-    :param ctx:
-    :param screen: 游戏屏幕截图
-    :param region: 目标区域
-    :return:
-    """
+    """在当前屏幕截图中扣出大地图部分,并匹配到完整大地图上获取偏移量(region 为目标区域)。"""
     screen_map_rect = get_screen_map_rect(region)
     screen_part = cv2_utils.crop_image_only(screen, screen_map_rect)
     lm_info = ctx.map_data.get_large_map_info(region)
@@ -209,13 +171,7 @@ def match_screen_in_large_map(ctx: SrContext, screen: MatLike, region: Region) -
 
 
 def drag_in_large_map(ctx: SrContext, dx: Optional[int] = None, dy: Optional[int] = None):
-    """
-    在大地图上拖动
-    :param ctx:
-    :param dx:
-    :param dy:
-    :return:
-    """
+    """在大地图上拖动。"""
     if dx is None:
         dx = 1 if random.randint(0, 1) == 1 else -1
     if dy is None:
@@ -229,11 +185,8 @@ def drag_in_large_map(ctx: SrContext, dx: Optional[int] = None, dy: Optional[int
 
 def get_map_next_drag(lm_pos: Point, offset: MatchResult) -> Tuple[int, int]:
     """
-    判断当前显示的部分大地图是否已经涵盖到目标点的坐标
-    如果没有 则返回需要往哪个方向拖动
-    :param lm_pos: 目标点在大地图上的坐标
-    :param offset: 偏移量
-    :return: 后续拖动方向 正代表坐标需要增加 正代表坐标需要减少
+    判断当前显示的部分大地图是否已经涵盖到目标点的坐标 如果没有 则返回需要往哪个方向拖动。
+    lm_pos 为目标点在大地图上的坐标;返回后续拖动方向 正代表坐标需要增加 正代表坐标需要减少。
     """
     # 匹配结果矩形
     x1, y1 = offset.x, offset.y

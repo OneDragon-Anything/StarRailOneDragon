@@ -24,12 +24,7 @@ def _read_template_raw_image(sub_dir, template_id):
 
 
 def convert_template(template_id, save: bool = False):
-    """
-    把抠图后的图标灰度保存
-    :param template_id:
-    :param save:
-    :return:
-    """
+    """把抠图后的图标灰度保存。"""
     ih = TemplateLoader()
     template = ih.get_template(template_id)
     gray = cv2.cvtColor(template.raw, cv2.COLOR_BGRA2GRAY)
@@ -45,14 +40,9 @@ def convert_template(template_id, save: bool = False):
 
 def init_tp_with_background(template_id: str, noise_threshold: int = 0):
     """
-    对传送点进行抠图 尽量多截取一点黑色背景
-    将裁剪出来的图片 转化保留灰度图和对应掩码
-    如果原图有透明通道 会转化成无透明通道的
-    最后结果图都会转化到 51*51 并居中
-    会覆盖原图 发现有问题可在图片显示时退出程序
-    :param template_id:
-    :param noise_threshold: 消除多少个像素点以下的连通块 可以视情况调整
-    :return:
+    对传送点进行抠图,尽量多截取一点黑色背景;裁剪图保留灰度图和对应掩码,原图有透明通道会转成无透明通道,
+    最后结果图都转到 51*51 并居中;会覆盖原图,发现问题可在图片显示时退出程序。
+    noise_threshold: 消除多少个像素点以下的连通块,可视情况调整。
     """
     sub_dir = 'mm_icon'
     raw = _read_template_raw_image(sub_dir, template_id)
@@ -76,15 +66,9 @@ def init_tp_with_background(template_id: str, noise_threshold: int = 0):
 
 def init_sp_with_background(template_id: str, noise_threshold: int = 0, sub_dir: str = 'mm_icon'):
     """
-    对特殊点进行抠图
-    特殊点会自带一些黑色背景 通过找黑色的菱形区域保留下来
-    将裁剪出来的图片 转化保留灰度图和对应掩码
-    如果原图有透明通道 会转化成无透明通道的
-    最后结果图都会转化到 51*51 并居中
-    会覆盖原图 发现有问题可在图片显示时退出程序
-    :param template_id:
-    :param noise_threshold: 连通块小于多少时认为是噪点 视情况调整
-    :return:
+    对特殊点进行抠图:特殊点自带一些黑色背景,通过找黑色的菱形区域保留下来;裁剪图保留灰度图和对应掩码,
+    原图有透明通道会转成无透明通道,最后结果图都转到 51*51 并居中;会覆盖原图,发现问题可在图片显示时退出程序。
+    noise_threshold: 连通块小于多少时认为是噪点,视情况调整。
     """
     tm = TemplateLoader()
     template = tm.get_template(sub_dir, template_id)
@@ -127,15 +111,9 @@ def init_sp_with_background(template_id: str, noise_threshold: int = 0, sub_dir:
 
 def init_ui_icon(template_id: str, noise_threshold: int = 0):
     """
-    对界面交互图标进行抠图
-    图标都是白色的 找一个较为深色背景的地图进行截图即可
-    将裁剪出来的图片 转化保留灰度图和对应掩码
-    如果原图有透明通道 会转化成无透明通道的
-    最后结果图都会转化到 65*65 并居中
-    发现有问题可在图片显示时退出程序
-    :param template_id:
-    :param noise_threshold: 连通块小于多少时认为是噪点 视情况调整
-    :return:
+    对界面交互图标进行抠图:图标都是白色的,找一个较为深色背景的地图进行截图即可;裁剪图保留灰度图和对应掩码,
+    原图有透明通道会转成无透明通道,最后结果图都转到 65*65 并居中;发现问题可在图片显示时退出程序。
+    noise_threshold: 连通块小于多少时认为是噪点,视情况调整。
     """
     raw = _read_template_raw_image(template_id)
     gray = cv2.cvtColor(raw, cv2.COLOR_BGR2GRAY)
@@ -173,14 +151,7 @@ def show_and_save(sub_dir: str, template_id: str, origin, mask):
 
 
 def save_template_image(img: MatLike, template_id: str, tt: str, sub_dir: Optional[str] = None):
-    """
-    保存模板图片
-    :param img: 模板图片
-    :param template_id: 模板id
-    :param tt: 模板类型
-    :param sub_dir: 模板子目录
-    :return:
-    """
+    """保存模板图片。img: 模板图片;template_id: 模板 id;tt: 模板类型;sub_dir: 模板子目录。"""
     path = os.path.join(
         os_utils.get_path_under_work_dir('assets', 'template', sub_dir, template_id),
         '%s.png' % tt
@@ -268,12 +239,7 @@ def init_phone_menu_icon(template_id: str):
 
 
 def init_ui_alert(template_id: str):
-    """
-    提醒的感叹号
-    找红色的部分 然后填充中间的白色
-    :param template_id:
-    :return:
-    """
+    """提醒的感叹号:找红色的部分,然后填充中间的白色。"""
     raw = _read_template_raw_image(template_id)
 
     lower_color = np.array([0, 0, 180], dtype=np.uint8)
@@ -289,12 +255,7 @@ def init_ui_alert(template_id: str):
 
 
 def init_ui_ellipsis(template_id: str):
-    """
-    菜单上的省略号 ...
-    找白色的部分 然后填充中间的黑色
-    :param template_id:
-    :return:
-    """
+    """菜单上的省略号(...):找白色的部分,然后填充中间的黑色。"""
     raw = _read_template_raw_image(template_id)
 
     lower_color = np.array([200, 200, 200], dtype=np.uint8)
@@ -311,12 +272,7 @@ def init_ui_ellipsis(template_id: str):
 
 
 def init_nameless_honor_icon(template_id: str):
-    """
-    无名勋礼
-    找灰色的部分
-    :param template_id:
-    :return:
-    """
+    """无名勋礼:找灰色的部分。"""
     raw = _read_template_raw_image(template_id)
 
     lower_color = np.array([60, 60, 60], dtype=np.uint8)
@@ -398,14 +354,7 @@ def init_inventory_category(template_id):
 
 
 def init_sim_uni_move_target(template_id: str):
-    """
-    模拟宇宙 移动朝向的图标
-    由于图标会随距离变化大小 这里要用特征匹配
-    - 下一层的类型
-    - 黑塔图标
-    :param template_id:
-    :return:
-    """
+    """模拟宇宙移动朝向的图标(下一层的类型、黑塔图标):图标会随距离变化大小,要用特征匹配。"""
     raw = _read_template_raw_image(template_id, sub_dir='sim_uni')
     save_template_image(raw, template_id, tt='origin', sub_dir='sim_uni')
 
@@ -426,12 +375,7 @@ def init_sim_uni_event_opt_icon(template_id: str):
 
 
 def init_store_icon(template_id: str, sub_dir: Optional[str] = None):
-    """
-    商店里的图标
-    :param template_id:
-    :param sub_dir:
-    :return:
-    """
+    """商店里的图标。"""
     raw = _read_template_raw_image(template_id, sub_dir=sub_dir)
     gray = cv2.cvtColor(raw, cv2.COLOR_BGR2GRAY)
     _, mask = cv2.threshold(gray, np.mean(gray), 255, cv2.THRESH_BINARY)
@@ -458,12 +402,7 @@ def generate_sponsor_png():
 
 
 def remove_alpha(template_id: str, template_sub_dir: Optional[str] = None):
-    """
-    去除透明通道
-    :param template_id:
-    :param template_sub_dir:
-    :return:
-    """
+    """去除透明通道。"""
     raw = _read_template_raw_image(template_id, sub_dir=template_sub_dir)
     origin = cv2.cvtColor(raw, cv2.COLOR_BGRA2BGR)
     save_template_image(origin, template_id, 'origin', sub_dir=template_sub_dir)
@@ -483,24 +422,4 @@ def cut_template_with_mask(sub_dir: str, template_id: str) -> None:
 if __name__ == '__main__':
     # init_tp_with_background('mm_tp_21', noise_threshold=30)
     init_sp_with_background('mm_sp_26')
-    # init_ui_icon('ui_icon_10')
-    # init_battle_ctrl_icon('battle_ctrl_02')
-    # _test_init_arrow_template()
-    # init_boss_icon('mm_boss_07')
-    # init_phone_menu_icon(phone_menu_const.ANNOUNCEMENT.template_id)
-    # init_ui_alert('ui_alert')
-    # init_ui_ellipsis('ui_ellipsis')
-    # init_nameless_honor_icon('nameless_honor_3')
-    # init_training_reward_gift()
-    # init_store_buy_num_ctrl('store_buy_max')
-    # init_battle_times_control('battle_times_plus')
-    # init_mission_star_active()
-    # init_character_combat_type('lightning')
-    # init_inventory_category('valuables')
-    # init_sim_uni_move_target('level_type_encounter')
-    # init_sim_uni_event_opt_icon('event_option_exit_icon')
-    # init_store_icon('store_money', sub_dir='sim_uni')
-    # generate_sponsor_png()
-    # remove_alpha('parcel', template_sub_dir='store')
-    # cut_template_with_mask('mm_icon', 'mm_sp_23')
     cv2.destroyAllWindows()

@@ -1,0 +1,85 @@
+screen_id: currency_war_enemy_info
+screen_name: 货币战争-敌人信息浮层
+pc_alt: false
+area_list:
+- area_name: 标识-敌方信息
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 90
+  - 40
+  - 215
+  - 90
+  text: 敌方信息
+  lcs_percent: 0.7
+- area_name: 区域-敌方波次列表
+  area_type: none
+  pc_rect:
+  - 25
+  - 120
+  - 1030
+  - 700
+- area_name: 区域-敌人详情卡
+  area_type: none
+  pc_rect:
+  - 1230
+  - 150
+  - 1870
+  - 560
+- area_name: 文本-敌人名
+  area_type: none
+  pc_rect:
+  - 1280
+  - 190
+  - 1850
+  - 250
+- area_name: 区域-词缀横条
+  area_type: none
+  pc_rect:
+  - 40
+  - 965
+  - 1430
+  - 1015
+- area_name: 文本-敌人难度值
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 80
+  - 965
+  - 325
+  - 1015
+  text: 敌人难度
+  lcs_percent: 0.5
+- area_name: 页签-技能
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1670
+  - 125
+  - 1770
+  - 168
+  text: 技能
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1825
+  - 35
+  - 1900
+  - 95
+- area_name: 文本-词缀读数带
+  area_type: none
+  pc_rect:
+  - 340
+  - 965
+  - 1430
+  - 1015
+- area_name: 页签-详情
+  area_type: text
+  pc_rect:
+  - 1350
+  - 125
+  - 1445
+  - 168
+  text: 详情
+  lcs_percent: 0.5

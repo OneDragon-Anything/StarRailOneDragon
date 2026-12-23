@@ -1,0 +1,28 @@
+screen_id: currency_war_armory_box_dialog
+screen_name: 货币战争-武装箱弹窗
+pc_alt: false
+area_list:
+- area_name: 按钮-开箱点击
+  area_type: none
+  pc_rect:
+  - 770
+  - 150
+  - 855
+  - 200
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1835
+  - 38
+  - 1910
+  - 82
+- area_name: 标识-武装箱
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 830
+  - 150
+  - 1000
+  - 200
+  text: 武装箱
+  lcs_percent: 0.5

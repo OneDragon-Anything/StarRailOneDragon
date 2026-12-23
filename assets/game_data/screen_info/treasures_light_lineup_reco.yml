@@ -1,0 +1,79 @@
+screen_id: treasures_light_lineup_reco
+screen_name: 逐光捡金-通关阵容推荐
+pc_alt: false
+area_list:
+- area_name: 标题-推荐阵容
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 489
+  - 245
+  - 590
+  - 283
+  text: 推荐阵容
+  lcs_percent: 0.7
+- area_name: tab-好友通关阵容
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 750
+  - 247
+  - 905
+  - 281
+  text: 好友通关阵容
+  lcs_percent: 0.7
+- area_name: 按钮-一键上阵
+  area_type: text
+  pc_rect:
+  - 1275
+  - 536
+  - 1495
+  - 585
+  text: 一键上阵
+  lcs_percent: 0.5
+- area_name: 按钮-换一批
+  area_type: text
+  pc_rect:
+  - 1300
+  - 780
+  - 1495
+  - 825
+  text: 换一批
+  lcs_percent: 0.5
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1475
+  - 240
+  - 1530
+  - 290
+  goto_list:
+  - 末日幻影-编队
+  - 忘却之庭-编队
+- area_name: 行-节点一
+  area_type: text
+  pc_rect:
+  - 400
+  - 420
+  - 1250
+  - 515
+  text: 节点一
+  lcs_percent: 0.5
+- area_name: 行-节点二
+  area_type: text
+  pc_rect:
+  - 400
+  - 518
+  - 1250
+  - 610
+  text: 节点二
+  lcs_percent: 0.5
+- area_name: 行-节点三
+  area_type: text
+  pc_rect:
+  - 400
+  - 615
+  - 1250
+  - 705
+  text: 节点三
+  lcs_percent: 0.5

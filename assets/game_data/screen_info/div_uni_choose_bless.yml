@@ -1,0 +1,143 @@
+screen_id: div_uni_choose_bless
+screen_name: 差分宇宙-选择祝福
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 25
+  - 215
+  - 68
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-选择祝福
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 60
+  - 240
+  - 105
+  text: 选择祝福
+  lcs_percent: 0.6
+- area_name: 文本-选择说明
+  area_type: none
+  pc_rect:
+  - 600
+  - 120
+  - 1320
+  - 172
+- area_name: 祝福卡-1
+  area_type: none
+  pc_rect:
+  - 283
+  - 247
+  - 684
+  - 845
+- area_name: 祝福卡-2
+  area_type: none
+  pc_rect:
+  - 760
+  - 247
+  - 1160
+  - 845
+- area_name: 祝福卡-3
+  area_type: none
+  pc_rect:
+  - 1237
+  - 247
+  - 1637
+  - 845
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1570
+  - 930
+  - 1810
+  - 1000
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-探索
+- area_name: 按钮-图例
+  area_type: text
+  pc_rect:
+  - 1330
+  - 40
+  - 1440
+  - 90
+  text: 图例
+  lcs_percent: 0.6
+- area_name: 按钮-查看祝福与方程
+  area_type: text
+  pc_rect:
+  - 1510
+  - 40
+  - 1730
+  - 90
+  text: 查看祝福与方程
+  lcs_percent: 0.6
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1690
+  - 40
+  - 1790
+  - 85
+- area_name: 按钮-局内攻略
+  area_type: text
+  pc_rect:
+  - 60
+  - 120
+  - 200
+  - 172
+  text: 局内攻略
+  lcs_percent: 0.6
+- area_name: 按钮-简略描述
+  area_type: text
+  pc_rect:
+  - 1740
+  - 120
+  - 1890
+  - 172
+  text: 简略描述
+  lcs_percent: 0.6
+- area_name: 文本-方程影响提示
+  area_type: none
+  pc_rect:
+  - 100
+  - 910
+  - 1500
+  - 995
+- area_name: 按钮-确认-可点
+  area_type: text
+  pc_rect:
+  - 1570
+  - 930
+  - 1810
+  - 1000
+  text: 确认
+  lcs_percent: 0.6
+  color_range:
+  - - 200
+    - 200
+    - 200
+  - - 255
+    - 255
+    - 255
+- area_name: 区域-祝福卡带
+  area_type: none
+  pc_rect:
+  - 270
+  - 240
+  - 1650
+  - 850
+- area_name: 区域-卡名条
+  area_type: none
+  pc_rect:
+  - 270
+  - 470
+  - 1650
+  - 560

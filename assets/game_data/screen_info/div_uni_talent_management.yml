@@ -1,0 +1,87 @@
+screen_id: div_uni_talent_management
+screen_name: 差分宇宙-人才管理阶段
+pc_alt: false
+area_list:
+- area_name: 标题-人才管理阶段
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 60
+  - 52
+  - 330
+  - 105
+  text: 人才管理阶段
+  lcs_percent: 0.8
+- area_name: 副标题-招聘阶段
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 640
+  - 105
+  - 1280
+  - 170
+  text: 招聘阶段，请选择一个区域
+  lcs_percent: 0.6
+- area_name: 区域卡-1
+  area_type: none
+  pc_rect:
+  - 254
+  - 220
+  - 681
+  - 900
+- area_name: 区域卡-2
+  area_type: none
+  pc_rect:
+  - 747
+  - 220
+  - 1173
+  - 900
+- area_name: 区域卡-3
+  area_type: none
+  pc_rect:
+  - 1239
+  - 220
+  - 1666
+  - 900
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 740
+  - 935
+  - 1170
+  - 1010
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-获得站点卡
+  - 差分宇宙-失去站点卡
+  - 差分宇宙-探索
+- area_name: 按钮-确认-可点
+  area_type: text
+  pc_rect:
+  - 740
+  - 935
+  - 1170
+  - 1010
+  text: 确认
+  lcs_percent: 0.6
+  color_range:
+  - - 0
+    - 0
+    - 0
+  - - 80
+    - 150
+    - 100
+  goto_list:
+  - 差分宇宙-获得站点卡
+  - 差分宇宙-失去站点卡
+  - 差分宇宙-探索
+- area_name: 按钮-查看卡组
+  area_type: text
+  pc_rect:
+  - 1700
+  - 35
+  - 1900
+  - 105
+  text: 查看卡组
+  lcs_percent: 0.6

@@ -1,0 +1,103 @@
+screen_id: treasures_light_aa_gift
+screen_name: 异相仲裁-天秤馈赠
+pc_alt: false
+area_list:
+- area_name: tab-天秤馈赠
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 430
+  - 245
+  - 620
+  - 300
+  text: 天秤馈赠
+  lcs_percent: 0.8
+- area_name: tab-衡镜馈赠
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 640
+  - 245
+  - 830
+  - 300
+  text: 衡镜馈赠
+  lcs_percent: 0.8
+- area_name: tab-天秤馈赠-选中
+  area_type: text
+  pc_rect:
+  - 430
+  - 245
+  - 620
+  - 300
+  text: 天秤馈赠
+  lcs_percent: 0.85
+  color_range:
+  - - 180
+    - 180
+    - 180
+  - - 255
+    - 255
+    - 255
+- area_name: tab-衡镜馈赠-选中
+  area_type: text
+  pc_rect:
+  - 640
+  - 245
+  - 830
+  - 300
+  text: 衡镜馈赠
+  lcs_percent: 0.85
+  color_range:
+  - - 180
+    - 180
+    - 180
+  - - 255
+    - 255
+    - 255
+- area_name: 按钮-领取
+  area_type: text
+  pc_rect:
+  - 1290
+  - 310
+  - 1510
+  - 860
+  text: 领取
+  lcs_percent: 0.5
+- area_name: 按钮-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 850
+  - 765
+  - 1070
+  - 815
+  text: 点击空白处关闭
+  lcs_percent: 0.5
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1470
+  - 240
+  - 1540
+  - 300
+  goto_list:
+  - 异相仲裁-选关
+- area_name: 角标-红叹号-天秤馈赠
+  area_type: template
+  pc_rect:
+  - 584
+  - 222
+  - 628
+  - 266
+  template_sub_dir: treasures_light
+  template_id: tab_alert_badge
+  template_match_threshold: 0.7
+- area_name: 角标-红叹号-衡镜馈赠
+  area_type: template
+  pc_rect:
+  - 794
+  - 222
+  - 838
+  - 266
+  template_sub_dir: treasures_light
+  template_id: tab_alert_badge
+  template_match_threshold: 0.7

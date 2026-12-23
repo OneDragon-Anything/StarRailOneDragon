@@ -1,0 +1,31 @@
+screen_id: currency_war_stellar_jade_detail
+screen_name: 货币战争-星琼详情
+pc_alt: false
+area_list:
+- area_name: 标识-星琼标题
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 778
+  - 318
+  - 872
+  - 372
+  text: 星琼
+  lcs_percent: 0.5
+- area_name: 标识-稀有货币
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 539
+  - 686
+  - 647
+  - 727
+  text: 稀有货币
+  lcs_percent: 0.75
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1437
+  - 321
+  - 1489
+  - 373

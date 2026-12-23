@@ -1,0 +1,123 @@
+screen_id: treasures_light_aa_select
+screen_name: 异相仲裁-选关
+pc_alt: false
+area_list:
+- area_name: 标题-异相仲裁行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 150
+  - 62
+  - 330
+  - 98
+  text: 异相仲裁
+  lcs_percent: 0.5
+- area_name: 按钮-战绩回顾
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1720
+  - 125
+  - 1845
+  - 168
+  text: 战绩回顾
+  lcs_percent: 0.5
+- area_name: 入口-骑士一
+  area_type: text
+  pc_rect:
+  - 260
+  - 625
+  - 520
+  - 740
+  text: 骑士（一）
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-骑士挑战
+- area_name: 入口-骑士二
+  area_type: text
+  pc_rect:
+  - 740
+  - 788
+  - 955
+  - 886
+  text: 骑士（二）
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-骑士挑战
+- area_name: 入口-骑士三
+  area_type: text
+  pc_rect:
+  - 1335
+  - 770
+  - 1545
+  - 860
+  text: 骑士（三）
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-骑士挑战
+- area_name: 入口-王棋
+  area_type: none
+  pc_rect:
+  - 895
+  - 560
+  - 1170
+  - 665
+  goto_list:
+  - 异相仲裁-危机提示
+- area_name: 入口-天秤馈赠
+  area_type: none
+  pc_rect:
+  - 45
+  - 898
+  - 142
+  - 1000
+  goto_list:
+  - 异相仲裁-天秤馈赠
+- area_name: 入口-星尘之礼
+  area_type: none
+  pc_rect:
+  - 40
+  - 200
+  - 330
+  - 315
+  goto_list:
+  - 商店
+- area_name: 按钮-规则说明
+  area_type: text
+  pc_rect:
+  - 1635
+  - 42
+  - 1775
+  - 92
+  text: 规则说明
+  lcs_percent: 0.5
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 100
+  goto_list:
+  - 大世界-普通
+- area_name: 文本-期名
+  area_type: none
+  pc_rect:
+  - 150
+  - 100
+  - 330
+  - 152
+- area_name: 倒计时文本
+  area_type: none
+  pc_rect:
+  - 218
+  - 160
+  - 348
+  - 202
+- area_name: 星数文本
+  area_type: none
+  pc_rect:
+  - 150
+  - 905
+  - 240
+  - 990

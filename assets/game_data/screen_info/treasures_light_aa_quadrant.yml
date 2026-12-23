@@ -1,0 +1,84 @@
+screen_id: treasures_light_aa_quadrant
+screen_name: 异相仲裁-裁决象限
+pc_alt: false
+area_list:
+- area_name: 标题-裁决象限行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 95
+  - 60
+  - 215
+  - 100
+  text: 裁决象限
+  lcs_percent: 0.5
+- area_name: 文本-选择增益行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 650
+  - 118
+  - 955
+  - 150
+  text: 选择增益效果
+  lcs_percent: 0.5
+- area_name: 卡片-增益1
+  area_type: none
+  pc_rect:
+  - 660
+  - 160
+  - 1882
+  - 318
+- area_name: 卡片-增益2
+  area_type: none
+  pc_rect:
+  - 660
+  - 333
+  - 1882
+  - 490
+- area_name: 卡片-增益3
+  area_type: none
+  pc_rect:
+  - 660
+  - 503
+  - 1882
+  - 660
+- area_name: 名称-增益1
+  area_type: none
+  pc_rect:
+  - 805
+  - 185
+  - 1100
+  - 222
+- area_name: 名称-增益2
+  area_type: none
+  pc_rect:
+  - 805
+  - 355
+  - 1100
+  - 392
+- area_name: 名称-增益3
+  area_type: none
+  pc_rect:
+  - 805
+  - 525
+  - 1100
+  - 562
+- area_name: 按钮-装配效果
+  area_type: text
+  pc_rect:
+  - 1625
+  - 958
+  - 1760
+  - 1006
+  text: 装配效果
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-王棋编队
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 100

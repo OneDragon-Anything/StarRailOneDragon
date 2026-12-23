@@ -1,0 +1,84 @@
+screen_id: treasures_light_aa_knight_briefing
+screen_name: 异相仲裁-骑士简报
+pc_alt: false
+area_list:
+- area_name: 文本-敌人特性
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 950
+  - 366
+  - 1065
+  - 414
+  text: 敌人特性
+  lcs_percent: 0.5
+- area_name: 提示-点击空白处关闭
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 860
+  - 835
+  - 1060
+  - 890
+  text: 点击空白处关闭
+  lcs_percent: 0.5
+- area_name: 区域-空白关闭点
+  area_type: none
+  pc_rect:
+  - 300
+  - 900
+  - 600
+  - 1010
+  goto_list:
+  - 异相仲裁-节点画面
+  - 异相仲裁-王棋节点画面
+- area_name: 标题-骑士一行
+  area_type: text
+  pc_rect:
+  - 950
+  - 305
+  - 1120
+  - 370
+  text: 骑士（一）
+  lcs_percent: 0.9
+- area_name: 标题-骑士二行
+  area_type: text
+  pc_rect:
+  - 950
+  - 305
+  - 1120
+  - 370
+  text: 骑士（二）
+  lcs_percent: 0.9
+- area_name: 标题-骑士三行
+  area_type: text
+  pc_rect:
+  - 950
+  - 305
+  - 1120
+  - 370
+  text: 骑士（三）
+  lcs_percent: 0.9
+- area_name: 按钮-敌人特性1
+  area_type: none
+  pc_rect:
+  - 960
+  - 415
+  - 1200
+  - 472
+- area_name: 区域-特性说明
+  area_type: none
+  pc_rect:
+  - 955
+  - 470
+  - 1900
+  - 520
+- area_name: 标题-王棋行
+  area_type: text
+  pc_rect:
+  - 950
+  - 305
+  - 1120
+  - 370
+  text: 将杀王棋
+  lcs_percent: 0.9

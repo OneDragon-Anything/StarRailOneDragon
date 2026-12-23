@@ -1,0 +1,21 @@
+screen_id: warp_result_summary
+screen_name: 跃迁-结果总览
+pc_alt: false
+area_list:
+- area_name: 文本-结果展示
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 42
+  - 205
+  - 82
+  text: 结果展示
+  lcs_percent: 0.5
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1828
+  - 32
+  - 1890
+  - 95

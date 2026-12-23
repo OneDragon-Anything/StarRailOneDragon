@@ -1,0 +1,42 @@
+screen_id: warp_result
+screen_name: 跃迁-结果
+pc_alt: false
+area_list:
+- area_name: 文本-额外获得
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1580
+  - 770
+  - 1770
+  - 830
+  text: 额外获得
+  lcs_percent: 0.5
+- area_name: 文本-物品类型
+  area_type: none
+  pc_rect:
+  - 320
+  - 483
+  - 465
+  - 522
+- area_name: 文本-物品名
+  area_type: none
+  pc_rect:
+  - 290
+  - 528
+  - 470
+  - 582
+- area_name: 点击-继续区域
+  area_type: none
+  pc_rect:
+  - 760
+  - 400
+  - 1160
+  - 680
+- area_name: 按钮-跳过
+  area_type: none
+  pc_rect:
+  - 1822
+  - 35
+  - 1912
+  - 95

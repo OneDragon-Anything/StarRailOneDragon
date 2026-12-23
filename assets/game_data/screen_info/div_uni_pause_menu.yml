@@ -1,0 +1,66 @@
+screen_id: div_uni_pause_menu
+screen_name: 差分宇宙-暂停菜单
+pc_alt: false
+area_list:
+- area_name: 菜单-暂离
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1300
+  - 875
+  - 1480
+  - 920
+  text: 暂离
+  lcs_percent: 0.6
+  goto_list:
+  - 大世界-普通
+- area_name: 菜单-结束并结算
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1300
+  - 955
+  - 1480
+  - 1008
+  text: 结束并结算
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-结束并结算确认
+- area_name: 文本-菜单标题
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1380
+  - 38
+  - 1655
+  - 75
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 15
+  - 1892
+  - 75
+- area_name: 文本-位面进度
+  area_type: none
+  pc_rect:
+  - 1380
+  - 612
+  - 1655
+  - 658
+- area_name: 按钮-设置
+  area_type: none
+  pc_rect:
+  - 22
+  - 722
+  - 82
+  - 788
+- area_name: 按钮-对局记录
+  area_type: none
+  pc_rect:
+  - 22
+  - 808
+  - 82
+  - 872

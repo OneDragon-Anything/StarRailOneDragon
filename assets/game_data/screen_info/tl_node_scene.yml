@@ -1,0 +1,56 @@
+screen_id: tl_node_scene
+screen_name: 忘却之庭-节点画面
+pc_alt: true
+area_list:
+- area_name: 标识-剩余轮行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 25
+  - 335
+  - 260
+  - 380
+  text: 剩余轮
+  lcs_percent: 0.5
+- area_name: 面板-状态效果
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1710
+  - 230
+  - 1880
+  - 268
+  text: 状态效果
+  lcs_percent: 0.5
+- area_name: 按钮-退出节点
+  area_type: none
+  pc_rect:
+  - 5
+  - 39
+  - 75
+  - 105
+- area_name: 面板-查看详情
+  area_type: text
+  pc_rect:
+  - 25
+  - 285
+  - 205
+  - 325
+  text: 查看详情
+  lcs_percent: 0.5
+- area_name: NODE_FIRST_CLICK_EMPTY
+  area_type: text
+  pc_rect:
+  - 700
+  - 845
+  - 1220
+  - 890
+  text: 点击空白处关闭
+  lcs_percent: 0.5
+- area_name: 区域-画面中心
+  area_type: none
+  pc_rect:
+  - 860
+  - 440
+  - 1060
+  - 640

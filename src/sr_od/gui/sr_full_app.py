@@ -1,9 +1,9 @@
 try:
     import sys
-    from typing import Tuple
+
     from PySide6.QtCore import Qt, QThread, Signal
     from PySide6.QtWidgets import QApplication
-    from qfluentwidgets import NavigationItemPosition, setTheme, Theme
+    from qfluentwidgets import NavigationItemPosition, Theme, setTheme
 
     from one_dragon.base.operation.one_dragon_context import ContextInstanceEventEnum
     from one_dragon.utils import app_utils
@@ -52,10 +52,9 @@ try:
             MainAppWindowBase.__init__(
                 self,
                 ctx=ctx,
-                win_title="%s %s"
-                % (
-                    gt(ctx.project_config.project_name),
-                    ctx.one_dragon_config.current_active_instance.name,
+                win_title=(
+                    f'{gt(ctx.project_config.project_name)} '
+                    f'{ctx.one_dragon_config.current_active_instance.name}'
                 ),
                 project_config=ctx.project_config,
                 app_icon="logo.ico",
@@ -104,13 +103,19 @@ try:
             from sr_od.gui.interface.home.home_interface import HomeInterface
             self.add_sub_interface(HomeInterface(self.ctx, parent=self))
 
-            from sr_od.gui.interface.game_assistant.game_assistant_interface import GameAssistantInterface
+            from sr_od.gui.interface.game_assistant.game_assistant_interface import (
+                GameAssistantInterface,
+            )
             self.add_sub_interface(GameAssistantInterface(self.ctx, parent=self))
 
-            from sr_od.gui.interface.one_dragon.sr_one_dragon_interface import SrOneDragonInterface
+            from sr_od.gui.interface.one_dragon.sr_one_dragon_interface import (
+                SrOneDragonInterface,
+            )
             self.add_sub_interface(SrOneDragonInterface(self.ctx, parent=self))
 
-            from sr_od.gui.interface.world_patrol.world_patrol_interface import WorldPatrolInterface
+            from sr_od.gui.interface.world_patrol.world_patrol_interface import (
+                WorldPatrolInterface,
+            )
             self.add_sub_interface(WorldPatrolInterface(self.ctx, parent=self))
 
             from sr_od.gui.interface.sim_uni.sim_uni_interface import SimUniInterface
@@ -129,28 +134,40 @@ try:
             )
 
             # 开发工具
-            from sr_od.gui.interface.devtools.sr_devtools_interface import SrDevtoolsInterface
+            from sr_od.gui.interface.devtools.sr_devtools_interface import (
+                SrDevtoolsInterface,
+            )
             self.add_sub_interface(
                 SrDevtoolsInterface(self.ctx, parent=self),
                 position=NavigationItemPosition.BOTTOM,
             )
 
-            # 代码同步
-            from one_dragon_qt.view.code_interface import CodeInterface
+            # 资源管理（代码同步、启动器和各类模型都在这一页）
+            from one_dragon_qt.view.resource_manager_interface import (
+                ResourceManagerInterface,
+            )
             self.add_sub_interface(
-                CodeInterface(self.ctx, parent=self),
+                ResourceManagerInterface(
+                    self.ctx,
+                    self.download_queue,
+                    parent=self,
+                ),
                 position=NavigationItemPosition.BOTTOM,
             )
 
             # 多账号管理
-            from sr_od.gui.interface.accounts.app_accounts_interface import AccountsInterface
+            from sr_od.gui.interface.accounts.app_accounts_interface import (
+                AccountsInterface,
+            )
             self.add_sub_interface(
                 AccountsInterface(self.ctx, parent=self),
                 position=NavigationItemPosition.BOTTOM,
             )
 
             # 设置
-            from sr_od.gui.interface.setting.sr_setting_interface import SrSettingInterface
+            from sr_od.gui.interface.setting.sr_setting_interface import (
+                SrSettingInterface,
+            )
             self.add_sub_interface(
                 SrSettingInterface(self.ctx, parent=self),
                 position=NavigationItemPosition.BOTTOM,
@@ -164,31 +181,17 @@ try:
             self._check_first_run()
 
         def _on_instance_active_event(self, event) -> None:
-            """
-            切换实例后 更新title 这是context的事件 不能更新UI
-            :return:
-            """
+            """切换实例后更新 title;这是 context 的事件回调,不能更新 UI。"""
             self._context_event_signal.instance_changed.emit()
 
         def _on_instance_active_signal(self) -> None:
-            """
-            切换实例后 更新title 这是Signal 可以更新UI
-            :return:
-            """
+            """切换实例后更新 title;这是 Signal 回调,可以更新 UI。"""
             self.setWindowTitle(
-                "%s %s"
-                % (
-                    gt(self.ctx.project_config.project_name),
-                    self.ctx.one_dragon_config.current_active_instance.name,
-                )
+                f'{gt(self.ctx.project_config.project_name)} '
+                f'{self.ctx.one_dragon_config.current_active_instance.name}'
             )
 
-        def _update_version(self, versions: Tuple[str, str]) -> None:
-            """
-            更新版本显示
-            @param ver:
-            @return:
-            """
+        def _update_version(self, versions: tuple[str, str]) -> None:
             self.titleBar.setLauncherVersion(versions[0])
             self.titleBar.setCodeVersion(versions[1])
 
@@ -207,7 +210,7 @@ try:
             super().closeEvent(event)
 
 # 调用Windows错误弹窗
-except Exception as e:
+except Exception:
     import ctypes
     import traceback
     stack_trace = traceback.format_exc()

@@ -1,0 +1,43 @@
+screen_id: menu_more
+screen_name: 菜单-更多
+pc_alt: false
+area_list:
+- area_name: 按钮-漫游签证
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1420
+  - 110
+  - 1750
+  - 172
+  text: 漫游签证
+  lcs_percent: 0.5
+  goto_list:
+  - 漫游签证
+- area_name: 按钮-手机装饰
+  area_type: text
+  pc_rect:
+  - 1420
+  - 182
+  - 1750
+  - 245
+  text: 手机装饰
+  lcs_percent: 0.5
+- area_name: 按钮-开拓穿搭
+  area_type: text
+  pc_rect:
+  - 1420
+  - 255
+  - 1750
+  - 318
+  text: 开拓穿搭
+  lcs_percent: 0.5
+- area_name: 按钮-兑换码
+  area_type: text
+  pc_rect:
+  - 1420
+  - 328
+  - 1750
+  - 390
+  text: 兑换码
+  lcs_percent: 0.5

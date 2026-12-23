@@ -1,0 +1,97 @@
+screen_id: light_cone_replace
+screen_name: 光锥-替换
+pc_alt: false
+area_list:
+- area_name: 标题-光锥替换
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 95
+  - 30
+  - 190
+  - 68
+  text: 光锥替换
+  lcs_percent: 0.5
+- area_name: 文本-命途相符组头
+  area_type: text
+  pc_rect:
+  - 110
+  - 140
+  - 300
+  - 180
+  text: 与角色命途相符
+  lcs_percent: 0.5
+- area_name: 按钮-替换
+  area_type: text
+  pc_rect:
+  - 1545
+  - 962
+  - 1622
+  - 1012
+  text: 替换
+  lcs_percent: 0.5
+- area_name: 按钮-强化
+  area_type: text
+  pc_rect:
+  - 1750
+  - 962
+  - 1828
+  - 1012
+  text: 强化
+  lcs_percent: 0.5
+- area_name: 读区-当前光锥名
+  area_type: none
+  pc_rect:
+  - 1480
+  - 158
+  - 1660
+  - 206
+- area_name: 读区-选中光锥名
+  area_type: none
+  pc_rect:
+  - 1695
+  - 158
+  - 1875
+  - 206
+- area_name: 区域-光锥列表
+  area_type: none
+  pc_rect:
+  - 95
+  - 130
+  - 1420
+  - 960
+- area_name: 按钮-返回
+  area_type: none
+  pc_rect:
+  - 1820
+  - 40
+  - 1900
+  - 95
+- area_name: 文本-建议排序
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 105
+  - 972
+  - 430
+  - 1018
+  text: 光锥建议排序
+  lcs_percent: 0.8
+- area_name: 按钮-装备
+  area_type: text
+  pc_rect:
+  - 1490
+  - 962
+  - 1705
+  - 1018
+  text: 装备
+  lcs_percent: 0.5
+- area_name: 按钮-卸下
+  area_type: text
+  pc_rect:
+  - 1520
+  - 962
+  - 1700
+  - 1018
+  text: 卸下
+  lcs_percent: 0.5

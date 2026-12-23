@@ -1,0 +1,51 @@
+screen_id: currency_war_briefing
+screen_name: 货币战争-简报
+pc_alt: false
+area_list:
+- area_name: 标识-本场对局首领
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 474
+  - 172
+  - 691
+  - 229
+  text: 本场对局首领
+  lcs_percent: 0.5
+- area_name: 按钮-下一步
+  area_type: text
+  pc_rect:
+  - 1197
+  - 958
+  - 1577
+  - 1006
+  text: 下一步
+  lcs_percent: 0.5
+- area_name: 区域-词缀行
+  area_type: none
+  pc_rect:
+  - 40
+  - 958
+  - 1060
+  - 1004
+- area_name: 区域-首领行
+  area_type: none
+  pc_rect:
+  - 175
+  - 698
+  - 940
+  - 745
+- area_name: 标识-敌人难度
+  area_type: none
+  pc_rect:
+  - 40
+  - 958
+  - 260
+  - 1002
+- area_name: 读区-奇遇名
+  area_type: none
+  pc_rect:
+  - 1160
+  - 652
+  - 1370
+  - 718

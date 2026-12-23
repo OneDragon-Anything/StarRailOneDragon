@@ -1,0 +1,76 @@
+screen_id: div_uni_tutorial
+screen_name: 差分宇宙-教学目录
+pc_alt: false
+area_list:
+- area_name: 标题-教学目录
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 80
+  - 25
+  - 210
+  - 72
+  text: 教学目录
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-探索
+- area_name: 分类页签栏
+  area_type: none
+  pc_rect:
+  - 75
+  - 110
+  - 800
+  - 175
+- area_name: 搜索框
+  area_type: none
+  pc_rect:
+  - 85
+  - 190
+  - 560
+  - 245
+- area_name: 按钮-清空搜索
+  area_type: none
+  pc_rect:
+  - 495
+  - 190
+  - 560
+  - 240
+- area_name: 教学列表
+  area_type: none
+  pc_rect:
+  - 85
+  - 255
+  - 575
+  - 1010
+- area_name: 教学详情
+  area_type: none
+  pc_rect:
+  - 610
+  - 195
+  - 1845
+  - 940
+- area_name: 按钮-上一页
+  area_type: text
+  pc_rect:
+  - 930
+  - 950
+  - 1200
+  - 1015
+  text: 上一页
+  lcs_percent: 0.6
+- area_name: 按钮-下一页
+  area_type: text
+  pc_rect:
+  - 1250
+  - 950
+  - 1500
+  - 1015
+  text: 下一页
+  lcs_percent: 0.6

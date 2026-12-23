@@ -1,0 +1,292 @@
+"""位面详情画面的读法:节点条、位面卡上的环、详情条、词缀横条。入口是 :func:`read_plane_detail_frame`(认一遍),画面 op 与画面观察器读的都是它。
+节点条用官方节点图标做模板匹配,不用备战画面顶部节点条那套找圆 + 形状特征的判法:那套在存档帧里同一个位面、不同的帧会读出不同的类型,官方图标模板匹配每个位面的读数都一致。
+bot 的画面 op 在点位面卡以后另外单独调 :func:`read_viewing_plane`,复查有没有切到位面卡上。
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import cv2
+import numpy as np
+
+from one_dragon.base.geometry.rectangle import Rect
+from one_dragon.base.screen import screen_utils
+from one_dragon.base.screen.screen_utils import FindAreaResultEnum
+from one_dragon.utils.log_utils import log
+from sr_od.application.currency_war.kernel.cw_obs_core import _area_rect, _ocr
+from sr_od.application.currency_war.obs.cw_briefing_obs import (
+    AFFIX_NAME_PREFIX,
+    clean_affix_names_by_lcs,
+)
+from sr_od.application.currency_war.obs.cw_node_icon_matcher import (
+    collect_icon_peaks,
+    load_node_icon_templates,
+    merge_icon_peaks,
+)
+from sr_od.application.currency_war.obs.cw_node_reader import (
+    get_boss_templates,
+    match_boss_sift,
+)
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from sr_od.context.sr_context import SrContext
+
+#: 位面详情画面名(currency_war_plane_detail.yml 的 screen_name)。
+PLANE_DETAIL_SCREEN_NAME: str = '货币战争-位面详情'
+
+#: 画面档里的 area 名。坐标只从画面档取,读不到 area 就是这一样读不到。
+A_NODE_BAR: str = '区域-节点条'
+A_NODE_TYPE_LABEL: str = '文本-节点类型名'
+A_NODE_NUMBER: str = '文本-节点编号'
+A_AFFIX_BAR: str = '区域-词缀横条'
+A_BOSS_BIG_ICON: str = '区域-boss大图标'
+
+#: 三张位面卡上「查看态白环」的 area(模板 plane_card_viewed_ring):没在进行的位面卡被点开查看时,
+#: 卡上出现的白色细环,数字区不在模板里。下标 i 对应位面 i+1。
+_PLANE_CARD_VIEWED_AREAS: tuple[str, ...] = (
+    '标识-位面卡1查看态白环', '标识-位面卡2查看态白环', '标识-位面卡3查看态白环')
+#: 三张位面卡上「当前位面环」的 area(模板 plane_card_current_ring):金环加光晕,标着对局进行到
+#: 的那个位面,一直亮着,点了别的卡也不动。下标 i 对应位面 i+1。
+_PLANE_CARD_CURRENT_AREAS: tuple[str, ...] = (
+    '标识-位面卡1当前位面环', '标识-位面卡2当前位面环', '标识-位面卡3当前位面环')
+
+#: 词缀横条上不是词缀的固定文字,按名字收进来:模式名(存档帧只见过「标准博弈」;「超频博弈」的横条没有样本,按同一位置收)、
+#: 「敌人难度」(平时和后面的数字连成一个识别结果、被「不带数字」那条滤掉;分成两段时数字那半被滤、这一半会被当成词缀)。
+#: 职级格(如「财富造物主40」)没按名字收:存档帧上它都带数字被整条滤掉;数字漏读时剩下的字会被当成词缀,还没碰到过。
+_AFFIX_BAR_LABELS: frozenset[str] = frozenset({'标准博弈', '超频博弈', '敌人难度'})
+
+# ---- 节点条(官方图标模板匹配;匹配本体在 cw_node_icon_matcher) -----------------
+
+#: 节点行 y 过滤带(1080p 绝对坐标):节点圆心恒在 y≈585 一行(实测帧族 583-588),带外命中(如节点上方的位置标记 y≈537)丢弃,以匹配中心 cy 判。
+_NODE_CY_LO: int = 565
+_NODE_CY_HI: int = 605
+
+#: 末位槽位 x 锚(1080p;实测帧族恒 ≈1529-1532,与首锚 445 同为节点条的固定端点)。
+#: 末位恒首领(游戏规则),按网格外推得到末位位置,匹配失败时按位置定 boss。
+_LAST_SLOT_X: int = 1530
+
+
+def _slot_spacing(matched_xs: list[int]) -> float | None:
+    """匹配节点 x 序列 → 网格间距(纯函数);少于 2 个命中 → None。
+
+    节点条为均匀网格(首锚 ≈445、末锚 ≈1530,帧族实测),间距随节点数变
+    (九节点 135.6 / 七节点 181.2)→ 取相邻命中差的**中位数**抗个别错漏。
+    """
+    if len(matched_xs) < 2:
+        return None
+    diffs = [b - a for a, b in zip(matched_xs, matched_xs[1:], strict=False)]
+    return float(np.median(diffs))
+
+
+def classify_node_bar(image: MatLike, rect: Rect) -> list[dict] | None:
+    """节点条识别纯 CV 核心:image(RGB 帧)的 ``rect`` 区域 → 节点读数列表 | None。流程:裁带 → 模板多尺度收峰 → y 带过滤 → 去重 → 网格补槽(含末位首领)→ 按 x 升序编 1 基槽号。
+    ``slot`` = 条内 1 基序号(左→右),槽号按网格位置定,与图标匹配成败无关;``type`` = 图标类型名(口径见 :func:`read_plane_node_bar`),匹配失败槽 = ``unknown``,末位恒 ``boss``(按位置)。
+    ``cx`` / ``cy`` = 该节点圆心 1080p 绝对坐标,点该坐标 = 在位面详情里选中该节点。
+    模板库缺失 / 带内一个节点都没匹配到 → None(整键降级,不伪造空表)。
+    """
+    if not load_node_icon_templates():
+        return None
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    band = gray[rect.y1:rect.y2, rect.x1:rect.x2]
+    cands = [c for c in collect_icon_peaks(band, rect.x1, rect.y1)
+             if _NODE_CY_LO <= c[3] <= _NODE_CY_HI]
+    hits = merge_icon_peaks(cands)
+    if not hits:
+        return None
+    spacing = _slot_spacing([h[2] for h in hits])
+    if spacing is None:
+        # 只认出 1 个节点:无法外推网格,照实返回单槽读数(不猜总槽数)
+        return [{'slot': 1, 'type': hits[0][1], 'cx': hits[0][2], 'cy': hits[0][3]}]
+    # 网格补槽:以最高分命中为锚,按间距向两侧铺满条带(边界 = 条带矩形本身;
+    # 首锚 ≈445 距带左缘仅 ~58px,小于间距的一半,边界收紧会把首节点挤出网格)
+    anchor = max(hits, key=lambda h: h[0])
+    grid_xs: list[int] = []
+    x = float(anchor[2])
+    while x - spacing >= rect.x1:
+        x -= spacing
+    while x <= rect.x2:
+        grid_xs.append(int(round(x)))
+        x += spacing
+    # 命中归槽:每个命中归最近格点(容差 = 间距/3,帧族实测命中偏差 ≤3px)
+    slot_types: dict[int, str] = {}
+    slot_pos: dict[int, tuple[int, int]] = {}
+    tol = spacing / 3
+    for _score, name, cx, cy in hits:
+        best_k = min(range(len(grid_xs)), key=lambda k: abs(grid_xs[k] - cx))
+        if abs(grid_xs[best_k] - cx) <= tol:
+            slot_types[best_k] = name
+            slot_pos[best_k] = (cx, cy)
+    out: list[dict] = []
+    for k, gx in enumerate(grid_xs):
+        is_last = k == len(grid_xs) - 1 and abs(gx - _LAST_SLOT_X) <= spacing / 3
+        if k in slot_types:
+            node_type = slot_types[k]
+            cx, cy = slot_pos[k]
+        elif is_last:
+            # 末位恒首领(按位置;实机首领节点=头像+星芒框,图标族模板匹配不到,理由见 read_plane_node_bar)
+            node_type = 'boss'
+            cx, cy = gx, (rect.y1 + rect.y2) // 2
+        else:
+            node_type = 'unknown'
+            cx, cy = gx, (rect.y1 + rect.y2) // 2
+        out.append({'slot': k + 1, 'type': node_type, 'cx': int(cx), 'cy': int(cy)})
+    return out
+
+
+# ---- 读画面 ----
+
+def read_plane_node_bar(ctx: SrContext, screen: MatLike) -> list[dict] | None:
+    """位面详情底部的节点条(正在看的那个位面的全部节点)→ 每格 ``{slot, type, cx, cy}`` | None。``slot`` 从 1 数、从左到右。
+    ``type`` 是官方图标名:battle 战斗 / encounter 遭遇 / supply 补给 / reward 奖励 / boss 首领 / tea_break 幕后茶歇;
+    diamond / main_star / planet / skip 游戏里叫什么没核实,先按图标的样子叫;认不出是 ``unknown``。``cx``、``cy`` 是节点圆心的 1080p 坐标,点它就是选中这个节点。
+    最后一格按位置恒为首领:首领节点是头像加星芒框,图标模板对不上。只认出 1 个节点时没法外推格子,照实只返回这一格:``slot`` 是 1,不代表它在条上的位置。
+    画面档里没有这个 area、模板库缺失、或者一格都没认出来 → None。
+    """
+    rect = _area_rect(ctx, A_NODE_BAR, PLANE_DETAIL_SCREEN_NAME)
+    if rect is None:
+        return None
+    return classify_node_bar(screen, rect)
+
+
+def read_viewing_plane(ctx: SrContext, screen: MatLike) -> int | None:
+    """正在看第几个位面(1 到 3)| None(两种环都没认出来 = 画面还在过渡)。
+    金环带光晕 = 对局进行到的位面,一直亮着、点了别的卡也不动,不是「选中」信号;白色细环跟着点击走,只在查看的不是当前位面时出现。
+    判法:哪张卡上有白环就是在看哪个位面;都没有白环时,哪张卡上有金环就是在看那个位面。不拿详情条上的节点编号当判据:小字经常整行漏读,编号只用来交叉核对。
+    """
+    for idx, area_name in enumerate(_PLANE_CARD_VIEWED_AREAS, start=1):
+        if screen_utils.find_area(
+                ctx, screen, PLANE_DETAIL_SCREEN_NAME, area_name,
+                crop_first=False) == FindAreaResultEnum.TRUE:
+            return idx
+    for idx, area_name in enumerate(_PLANE_CARD_CURRENT_AREAS, start=1):
+        if screen_utils.find_area(
+                ctx, screen, PLANE_DETAIL_SCREEN_NAME, area_name,
+                crop_first=False) == FindAreaResultEnum.TRUE:
+            return idx
+    return None
+
+
+def read_plane_boss_icon(ctx: SrContext, screen: MatLike) -> str | None:
+    """详情条上选中节点的首领大图标 → 首领名 | None(认不出)。大图标约 107 像素,特征比节点条上的小图多得多,认首领用这里。
+    调用方先确认选中的是首领节点(详情条类型名带「首领」)再调:选中的不是首领时,这个位置上是别的图标,低分撞上别的首领的可能不是零。
+    """
+    templates = get_boss_templates()
+    if not templates:
+        return None
+    rect = _area_rect(ctx, A_BOSS_BIG_ICON, PLANE_DETAIL_SCREEN_NAME)
+    if rect is None:
+        return None
+    patch = screen[rect.y1:rect.y2, rect.x1:rect.x2]
+    gray = cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY)
+    hit = match_boss_sift(gray, templates)
+    if hit is None:
+        log.info('[cw-plane-detail] 首领大图标没认出来(模板库里没有这个首领,或者画面没稳住)')
+        return None
+    name, good = hit
+    log.info('[cw-plane-detail] 首领大图标认出:%s(SIFT 好匹配 %d)', name, good)
+    return name
+
+
+def _affix_names_in(results: list) -> list[str]:
+    """词缀横条的文字识别结果 → 词缀名,按画面从左到右。横条从左到右是:模式名、职级、敌人难度、各个词缀。
+    职级和难度都带数字,按「不带数字、2 到 7 个字、含汉字」滤掉;模式名和「敌人难度」按名字滤(:data:`_AFFIX_BAR_LABELS`);词缀名左边图标误粘的符号,去掉的办法和简报词缀行同一个(``cw_briefing_obs.AFFIX_NAME_PREFIX``)。
+    排序不能省:这份名单写进对局状态的顺序就是画面上的顺序,下游「最右侧」取列表最后一个。
+    这里不做简报那套「被禁用的词缀不报」的过滤:「侵蚀·」这类负面词缀本来就是红底徽章,和禁用斜杠的红色碎片分不开,套用会误杀。
+    """
+    out: list[tuple[str, float]] = []
+    for r in results:
+        name = AFFIX_NAME_PREFIX.sub('', r.data.strip()).strip()
+        if (2 <= len(name) <= 7 and re.search(r'[一-鿿]', name)
+                and not re.search(r'\d', name) and name not in _AFFIX_BAR_LABELS):
+            out.append((name, r.center.x))
+    out.sort(key=lambda item: item[1])
+    return [name for name, _ in out]
+
+
+def _difficulty_in(texts: list[str]) -> int | None:
+    """整帧文字里「敌人难度 N」的 N;没有、或者超出 1 到 999 → None。
+
+    画面上有时写成两段相加(「敌人难度 45+4」),这里只取加号前面的数。
+    """
+    for t in texts:
+        m = re.search(r'敌人难度\s*(\d+)', t)
+        if m:
+            v = int(m.group(1))
+            if 1 <= v <= 999:
+                return v
+    return None
+
+
+#: 详情条节点编号(如「2-7」= 位面 2 第 7 轮)里,位面数字识别框左缘的横坐标上限(1080p)。
+#: 存档帧上位面数字左缘 152 到 158、轮次数字 177 到 181;只认出轮次数字的那段落在上限右边,不能当位面号。
+_NODE_NUMBER_PLANE_X_MAX: int = 170
+
+
+def _plane_of_node_number(results: list) -> int | None:
+    """详情条节点编号的文字识别结果 → 位面号(1 到 3)| None(没读出位面数字)。编号形如「2-7」,文字识别常拆成两段、或只读出带着点的后一段:
+    只认横坐标落在编号左段(位面数字的位置)、并且以数字开头的那一段。
+    这个读数不单独用来判「正在看第几个位面」(会整段漏读),只当交叉核对的第二样证据。
+    """
+    for r in sorted(results, key=lambda item: item.x):
+        if r.x > _NODE_NUMBER_PLANE_X_MAX:
+            continue
+        m = re.match(r'\s*([1-3])', r.data or '')
+        if m:
+            return int(m.group(1))
+    return None
+
+
+@dataclass
+class PlaneDetailFrameReading:
+    """位面详情画面一帧的读数。读不到的那一样是空。
+    给 agent 的那一份读不到时给 ``null``,见 ``architecture.md``「画面观察器」一节。
+    """
+
+    #: 正在看第几个位面(1 到 3);两种环都没认出来是 ``None``。
+    viewing_plane: int | None = None
+    #: 详情条节点编号里的位面号(1 到 3),交叉核对 ``viewing_plane`` 用;编号没读出位面数字是 ``None``(小字经常整行漏读,很常见),读出了就和 ``viewing_plane`` 一定是同一个位面。
+    detail_plane: int | None = None
+    #: 节点条,每格 ``{slot, type, cx, cy}``(口径见 :func:`read_plane_node_bar`);一格都没认出来是 ``None``。
+    nodes: list[dict] | None = None
+    #: 详情条上选中节点的类型名,画面原文(如「首领节点」);读不到是 ``None``。
+    node_type_label: str | None = None
+    #: 选中的是首领节点时,详情条首领大图标认出的首领名;选中的不是首领、或者认不出,是 ``None``。
+    boss_icon_name: str | None = None
+    #: 词缀横条上的词缀名,按画面从左到右(文字识别的原名)。
+    affixes: list[str] = field(default_factory=list)
+    #: 词缀名纠到词缀名单规范名后的列表,序同 ``affixes``;纠名与简报同一套(``cw_briefing_obs.clean_affix_names_by_lcs``)。
+    #: ``None`` = 没读到词缀,或者读到了但有纠不回名单的(哪种情况看 ``affixes`` 空不空)。
+    affixes_canonical: list[str] | None = None
+    #: 敌人难度,只当参考(bot 用的敌人难度另外从备战画面读);读不到是 ``None``。
+    difficulty_ref: int | None = None
+
+
+def read_plane_detail_frame(ctx: SrContext, screen: MatLike) -> PlaneDetailFrameReading:
+    """认一遍:位面详情画面一张截图上的全部读数。
+    文字类的四样(详情条类型名、详情条节点编号、词缀、敌人难度)共用同一次整图文字识别:文字识别服务按图缓存,同一张图只算一次。
+    首领大图标只在类型名读到「首领」时才认:选中的不是首领节点时,大图标的位置上是别的图标,低分撞上别的首领的可能不是零。
+    """
+    label_rect = _area_rect(ctx, A_NODE_TYPE_LABEL, PLANE_DETAIL_SCREEN_NAME)
+    label = ''.join(r.data for r in _ocr(ctx, screen, label_rect)).strip() or None
+    number_rect = _area_rect(ctx, A_NODE_NUMBER, PLANE_DETAIL_SCREEN_NAME)
+    detail_plane = (_plane_of_node_number(_ocr(ctx, screen, number_rect))
+                    if number_rect is not None else None)
+    affix_rect = _area_rect(ctx, A_AFFIX_BAR, PLANE_DETAIL_SCREEN_NAME)
+    affixes = _affix_names_in(_ocr(ctx, screen, affix_rect)) if affix_rect is not None else []
+    all_results = ctx.ocr_service.get_ocr_result_list(
+        image=screen, color_range=None, rect=None, crop_first=False)
+    return PlaneDetailFrameReading(
+        viewing_plane=read_viewing_plane(ctx, screen),
+        detail_plane=detail_plane,
+        nodes=read_plane_node_bar(ctx, screen),
+        node_type_label=label,
+        boss_icon_name=(read_plane_boss_icon(ctx, screen)
+                        if label is not None and '首领' in label.replace(' ', '') else None),
+        affixes=affixes,
+        affixes_canonical=clean_affix_names_by_lcs(affixes) if affixes else None,
+        difficulty_ref=_difficulty_in([r.data or '' for r in all_results]),
+    )

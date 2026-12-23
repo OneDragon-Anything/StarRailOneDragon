@@ -3,6 +3,7 @@ screen_name: 进入游戏-退出登陆
 pc_alt: false
 area_list:
 - area_name: 标题-退出登录
+  area_type: text
   id_mark: true
   pc_rect:
   - 890
@@ -11,25 +12,15 @@ area_list:
   - 442
   text: 退出登录
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 按钮-退出并保留登陆记录
-  id_mark: false
+  area_type: none
   pc_rect:
   - 690
   - 558
   - 714
   - 584
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 按钮-退出
-  id_mark: false
+  area_type: text
   pc_rect:
   - 962
   - 650
@@ -37,7 +28,3 @@ area_list:
   - 710
   text: 退出
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []

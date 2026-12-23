@@ -1,0 +1,48 @@
+screen_id: character_ascension_preview
+screen_name: 角色-晋阶预览
+pc_alt: false
+area_list:
+- area_name: 标题-晋阶预览
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 750
+  - 335
+  - 1105
+  - 390
+  text: 角色晋阶预览
+  lcs_percent: 0.8
+  goto_list:
+  - 角色-详情
+- area_name: 按钮-领取
+  area_type: text
+  pc_rect:
+  - 1725
+  - 655
+  - 1865
+  - 720
+  text: 领取
+  lcs_percent: 0.8
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1836
+  - 336
+  - 1888
+  - 384
+- area_name: 文本-获得物品
+  area_type: text
+  pc_rect:
+  - 885
+  - 148
+  - 1035
+  - 200
+  text: 获得物品
+  lcs_percent: 0.8
+- area_name: 点击区-关闭获得弹窗
+  area_type: none
+  pc_rect:
+  - 260
+  - 920
+  - 460
+  - 1015

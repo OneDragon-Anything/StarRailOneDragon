@@ -1,0 +1,59 @@
+screen_id: currency_war_supply
+screen_name: 货币战争-补给
+pc_alt: false
+area_list:
+- area_name: 标识-补给阶段
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 893
+  - 120
+  - 1027
+  - 230
+  text: 补给阶段
+  lcs_percent: 0.5
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1665
+  - 952
+  - 1752
+  - 1008
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-返回备战界面
+  area_type: text
+  pc_rect:
+  - 1717
+  - 44
+  - 1863
+  - 71
+  text: 返回备战界面
+  lcs_percent: 0.5
+- area_name: 文本-已选择
+  area_type: text
+  pc_rect:
+  - 1642
+  - 912
+  - 1741
+  - 937
+  text: 已选择
+  lcs_percent: 0.5
+- area_name: 文本-剩余次数
+  area_type: text
+  pc_rect:
+  - 1347
+  - 969
+  - 1484
+  - 997
+  text: 剩余次数
+  lcs_percent: 0.5
+- area_name: 标识-备战阶段
+  area_type: text
+  pc_rect:
+  - 415
+  - 22
+  - 525
+  - 100
+  text: 备战阶段
+  lcs_percent: 0.5

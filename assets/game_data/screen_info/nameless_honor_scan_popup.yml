@@ -1,0 +1,67 @@
+screen_id: nameless_honor_scan_popup
+screen_name: 无名勋礼-扫码支付弹窗
+pc_alt: false
+area_list:
+- area_name: 标题-扫码支付
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 890
+  - 272
+  - 1030
+  - 322
+  text: 扫码支付
+  lcs_percent: 0.5
+- area_name: 文本-支付宝扫码
+  area_type: text
+  pc_rect:
+  - 885
+  - 730
+  - 1035
+  - 768
+  text: 支付宝扫码
+  lcs_percent: 0.5
+- area_name: tab-支付宝
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 715
+  - 450
+  - 940
+  - 505
+  text: 支付宝
+  lcs_percent: 0.5
+- area_name: tab-微信支付
+  area_type: text
+  pc_rect:
+  - 975
+  - 450
+  - 1210
+  - 505
+  text: 微信支付
+  lcs_percent: 0.5
+- area_name: 文本-微信扫码
+  area_type: text
+  pc_rect:
+  - 885
+  - 730
+  - 1035
+  - 768
+  text: 微信扫码
+  lcs_percent: 0.5
+- area_name: 按钮-关闭扫码X
+  area_type: none
+  pc_rect:
+  - 1195
+  - 258
+  - 1248
+  - 312
+  goto_list:
+  - 无名勋礼-购买档位页
+- area_name: 文本-商品名
+  area_type: none
+  pc_rect:
+  - 875
+  - 392
+  - 1045
+  - 426

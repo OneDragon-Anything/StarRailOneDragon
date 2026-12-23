@@ -1,0 +1,114 @@
+"""晶矿掉落奖励采样器(纯函数离线可测,sim/live 共用)。
+临时建模口径 v0,非核实游戏事实、待实机采集校准:点开晶矿 = 金币/装备/角色 三选一;
+「箱」与 final_wandi_burn 的「稀有物」两形态有意不建模,采样错形态由观察收尾兜底。
+规则参数全在模块常量面(各带披露键),校准只改常量与披露键,数据源 = 观察收尾 ``logic_rand_outcome`` 行;
+实机采样是猜测(标随机态,观察校准),sim 里采样即状态副本真值。
+generate_ore_rewards = 矿批附着奖励单一生成入口(声明金先占席、其余逐矿采样),live/sim 共用,禁第二实现。
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+
+from sr_od.application.currency_war.data.cw_shop_odds import REFRESH_PROB
+from sr_od.services.currency_war.currency_war_def import CAT_SIMPLE_EQUIP
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
+
+# ===== 规则参数常量面(采集校准唯一改点;各带披露键,与下方 ORE_ASSUMPTION_KEYS 一一对应) ==-
+
+#: 类型权重(临时口径:三选一等概率,权重未实测;披露键 ore_type_uniform)
+REWARD_TYPE_WEIGHTS: dict[str, float] = {'gold': 1.0, 'equip': 1.0, 'char': 1.0}
+
+#: 金币掉落区间(临时口径:1..5;分布形态未实测按均匀;披露键 ore_gold_uniform_1_5)
+GOLD_DROP_MIN: int = 1
+GOLD_DROP_MAX: int = 5
+
+#: 掉落角色星级(临时口径:恒 1★;直出高星无记载;披露键 ore_char_star1)
+CHAR_DROP_STAR: int = 1
+
+#: 简易装备池 = 注册表中类别为简易装备的全部装备,字母序保证确定性;随装备注册表传导
+_SIMPLE_EQUIP_POOL: tuple[str, ...] = tuple(sorted(
+    name for name, eq in _CW.equipments.items() if eq.category == CAT_SIMPLE_EQUIP))
+
+#: 建模假设档披露键纯登记清单(零发射接入调用、不进随局披露输出——登记辖域仅本常量,键按死键备案)
+ORE_ASSUMPTION_KEYS: tuple[str, ...] = (
+    'ore_type_uniform',
+    'ore_gold_uniform_1_5',
+    'ore_char_star1',
+    'ore_no_rotation_tier',
+)
+
+
+@dataclass(frozen=True)
+class OreReward:
+    """一次晶矿掉落采样结果。kind ∈ ``gold``/``equip``/``char``;
+    载荷按 kind 取对应字段(gold 金额 / equip 件名 / char_id 规范名 +
+    char_star 星级口径)。"""
+
+    kind: str
+    gold: int = 0
+    equip: str = ''
+    char_id: str = ''
+    char_star: int = 1
+
+
+def roll_ore_reward(rng: random.Random, level: int) -> OreReward:
+    """单点晶矿掉落采样(纯函数;rng 注入,sim/live 共用同一采样语义)。
+    level = 当前玩家等级(经济域观察值;报告层守卫保证非 None);概率表覆盖 Lv1-10,
+    表外档显式炸(响亮暴露),禁静默兜底档(采样错档 = 校准数据全废)。
+    多点批 = 每点独立调用一次,同一 rng 实例顺序推进(批内序列不重置,跨批经流键 uses 坐标隔离)。
+    """
+    if level not in REFRESH_PROB:
+        raise ValueError(
+            f'晶矿采样等级 {level!r} 不在概率表档 {sorted(REFRESH_PROB)}'
+            '(临时口径 v0:基线 REFRESH_PROB[level],不挂轮岗翻倍档,'
+            '披露键 ore_no_rotation_tier)')
+    kinds = list(REWARD_TYPE_WEIGHTS)
+    kind = rng.choices(kinds,
+                       weights=[REWARD_TYPE_WEIGHTS[k] for k in kinds],
+                       k=1)[0]
+    if kind == 'gold':
+        return OreReward(kind='gold',
+                         gold=rng.randint(GOLD_DROP_MIN, GOLD_DROP_MAX))
+    if kind == 'equip':
+        return OreReward(kind='equip', equip=rng.choice(_SIMPLE_EQUIP_POOL))
+    probs = REFRESH_PROB[level]
+    costs = list(probs)
+    cost = rng.choices(costs, weights=[probs[c] for c in costs], k=1)[0]
+    return OreReward(kind='char',
+                     char_id=rng.choice(_CW.chars_by_cost(cost)).name,
+                     char_star=CHAR_DROP_STAR)
+
+
+def generate_ore_rewards(
+        declared_gold: tuple[int, ...],
+        coords: tuple[tuple[int, int], ...],
+        level: int,
+        rng: random.Random) -> dict[str, OreReward]:
+    """矿批附着奖励生成(纯函数;rng 注入,live/sim 共用单一入口,禁第二实现)。
+    待兑现声明金逐个先占一席(``rng.choice`` 剩余坐标不放回——归属不可观察,占哪个矿必须掷随机),
+    其余坐标逐个 :func:`roll_ore_reward` 采样(临时口径 v0,披露键 ``ORE_ASSUMPTION_KEYS``)。
+    - ``declared_gold`` 长度 ≤ ``len(coords)``(构造方 ``report_spheres_observed`` 按生成集大小截断保证;
+      违者 ValueError——静默丢声明 = 声明金蒸发);
+    - ``coords`` 须无重复坐标(输入域由晶矿检测保证,本函数不自检;重复坐标坍缩同键会静默丢矿);
+    - ``level`` 不在 ``REFRESH_PROB`` → 沿 ``roll_ore_reward`` 显式 ValueError,禁静默兜底;
+      全部坐标被声明占满时无采样,level 不参与判定;
+    - 返回键 = ``'x,y'`` 字符串(与状态容器 ``ore_rewards`` 键制同格);
+    - 掷序契约:声明占位在先、逐矿采样在后(同 rng 实例顺序推进,sim 流键确定性依赖此序,改序 = 掷序漂移)。
+    """
+    if len(declared_gold) > len(coords):
+        raise ValueError(
+            f'声明金条数 {len(declared_gold)} 超矿批坐标数 {len(coords)}'
+            '(构造方须保证 declared_gold ≤ coords;静默丢声明 = 声明金蒸发)')
+    remaining: list[tuple[int, int]] = list(coords)
+    out: dict[str, OreReward] = {}
+    for gold in declared_gold:
+        xy = rng.choice(remaining)
+        remaining.remove(xy)
+        out[f'{int(xy[0])},{int(xy[1])}'] = OreReward(kind='gold',
+                                                      gold=int(gold))
+    for xy in remaining:
+        out[f'{int(xy[0])},{int(xy[1])}'] = roll_ore_reward(rng, level)
+    return out

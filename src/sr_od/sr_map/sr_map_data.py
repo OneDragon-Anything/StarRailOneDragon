@@ -112,15 +112,7 @@ class SrMapData:
         world_patrol_route_utils.get_planet_route_dir(current_planet, personal=False)
 
     def _handle_planet_rename(self, original_planet: Planet, current_planet: Planet) -> None:
-        """
-        处理星球重命名 目前只能更改 id和num
-        Args:
-            original_planet: 原始星球数据
-            current_planet: 更改后星球数据
-
-        Returns:
-            None
-        """
+        """处理星球重命名 目前只能更改 id和num。"""
         # assets/game_data/world_patrol_map 下改名
         map_data_dir = self.get_map_data_dir()
         old_folder_path = os.path.join(map_data_dir, original_planet.np_id)
@@ -155,16 +147,7 @@ class SrMapData:
             old_planet_uid: str,
             new_planet_uid: str,
     ) -> None:
-        """
-        重命名文件夹内的yml文件
-        Args:
-            folder_path: 文件夹路径
-            old_planet_uid: 原始星球ID
-            new_planet_uid: 新星球ID
-
-        Returns:
-            None
-        """
+        """重命名文件夹内的yml文件:文件名前缀 old_planet_uid(原始星球ID)改为 new_planet_uid(新星球ID)。"""
         if not os.path.exists(folder_path):
             return
 
@@ -295,14 +278,7 @@ class SrMapData:
                     self.planet_2_region[p.np_id].append(region)
 
     def get_region_sp_yml_path(self, region: Region) -> str:
-        """
-        获取区域特殊点配置文件路径
-        Args:
-            region: 区域
-
-        Returns:
-            str: 特殊点yml文件路径
-        """
+        """获取区域特殊点配置文件路径。"""
         return os.path.join(self.get_map_data_dir(), region.planet.np_id, f'{region.pr_id}.yml')
 
     def load_special_point_data(self) -> None:
@@ -341,17 +317,7 @@ class SrMapData:
             new_sp_list: list[SpecialPoint],
             overwrite: bool = False,
     ) -> None:
-        """
-        保存特殊点数据
-
-        Args:
-            region: 区域
-            new_sp_list: 特殊点列表
-            overwrite: 是否覆盖已有文件
-
-        Returns:
-            None
-        """
+        """保存特殊点数据;overwrite 为是否覆盖已有文件。"""
         file_path = self.get_region_sp_yml_path(region)
         yaml_op = YamlOperator(file_path)
         existed_sp_list: list[SpecialPoint] = []
@@ -437,17 +403,7 @@ class SrMapData:
             return self.planet_list[idx]
 
     def get_region_by_cn(self, planet_name: str, region_name: str, floor: int = 0) -> Region | None:
-        """
-        根据中文名称 获取对应的区域
-
-        Args:
-            planet_name: 星球名称-中文
-            region_name: 区域名称-中文
-            floor: 楼层
-
-        Returns:
-            region: 区域
-        """
+        """根据中文名称 获取对应的区域;planet_name/region_name 为中文 floor 为楼层。"""
         planet: Planet = self.get_planet_by_cn(planet_name)
         region_list: list[Region] = self.planet_2_region.get(planet.np_id, [])
         for region in region_list:
@@ -457,13 +413,7 @@ class SrMapData:
 
     def best_match_region_by_name(self, ocr_word: Optional[str], planet: Optional[Planet] = None,
                                   target_floor: Optional[int] = None) -> Optional[Region]:
-        """
-        根据OCR结果匹配一个区域 随机返回楼层
-        :param ocr_word: OCR结果
-        :param planet: 所属星球
-        :param target_floor: 目标楼层 不传入时随机一个
-        :return:
-        """
+        """根据OCR结果匹配一个区域;target_floor 为目标楼层 不传入时随机返回楼层。"""
         if ocr_word is None or len(ocr_word) == 0:
             return None
 
@@ -487,12 +437,7 @@ class SrMapData:
             return to_check_region_list[idx]
 
     def region_with_another_floor(self, region: Region, floor: int) -> Optional[Region]:
-        """
-        获取区域的另一个楼层
-        :param region: 区域
-        :param floor: 目标楼层
-        :return:
-        """
+        """获取区域的另一个楼层(floor 为目标楼层)。"""
         for r in self.region_list:
             if r.pr_id == region.pr_id and r.floor == floor:
                 return r
@@ -506,13 +451,7 @@ class SrMapData:
         return [r for r in self.region_list if r.pr_id == region.pr_id]
 
     def get_sub_region_by_cn(self, region: Region, cn: str, floor: int = 0) -> Optional[Region]:
-        """
-        根据子区域的中文 获取对应常量
-        :param region: 所属区域
-        :param cn: 子区域名称
-        :param floor: 子区域的层数
-        :return: 常量
-        """
+        """根据子区域的中文 获取对应常量;floor 为子区域的层数。"""
         same_planet_region_list = self.planet_2_region.get(region.planet.np_id, [])
         for r in same_planet_region_list:
             # 进入子区域
@@ -527,12 +466,7 @@ class SrMapData:
         return None
 
     def best_match_sp_by_name(self, region: Region, ocr_word: str) -> Optional[SpecialPoint]:
-        """
-        在指定区域中 忽略楼层 根据名字匹配对应的特殊点
-        :param region: 区域
-        :param ocr_word: 特殊点名称
-        :return:
-        """
+        """在指定区域中 忽略楼层 根据名字匹配对应的特殊点。"""
         if ocr_word is None or len(ocr_word) == 0:
             return None
 
@@ -547,25 +481,13 @@ class SrMapData:
 
     def best_match_sp_by_all_name(self, planet_name: str, region_name: str, sp_name: str, region_floor: int = 0) -> Optional[
         SpecialPoint]:
-        """
-        根据名称 匹配具体的特殊点
-        :param planet_name: 星球名称
-        :param region_name: 区域名称
-        :param sp_name: 特殊点名称
-        :param region_floor: 区域楼层
-        :return:
-        """
+        """根据星球名/区域名/特殊点名 匹配具体的特殊点;region_floor 为区域楼层。"""
         planet = self.best_match_planet_by_name(planet_name)
         region = self.best_match_region_by_name(region_name, planet, region_floor)
         return self.best_match_sp_by_name(region, sp_name)
 
     def get_sp_type_in_rect(self, region: Region, rect: Rect) -> dict:
-        """
-        获取区域特定矩形内的特殊点 按种类分组
-        :param region: 区域
-        :param rect: 矩形 为空时返回全部
-        :return: 特殊点
-        """
+        """获取区域特定矩形内的特殊点 按种类分组;rect 为空时返回全部。"""
         sp_list = self.region_2_sp.get(region.pr_id)
         sp_map = {}
         if sp_list is None or len(sp_list) == 0:
@@ -624,37 +546,21 @@ class SrMapData:
 
     @staticmethod
     def get_map_path(region: Region, mt: str = 'raw', suffix: str = 'png') -> str:
-        """
-        获取某张地图路径
-        Args:
-            region: 对应区域
-            mt: 地图类型 raw/mask
-            suffix: 后缀/文件类型
-
-        Returns:
-            str: 图片路径
-        """
+        """获取某张地图路径;mt 为地图类型 raw/mask suffix 为后缀/文件类型。"""
         return os.path.join(SrMapData.get_large_map_dir_path(region), f'{mt}.{suffix}')
 
     @staticmethod
     def save_large_map_image(image: MatLike, region: Region, mt: str = 'raw'):
-        """
-        保存某张地图
-        :param image: 图片
-        :param region: 区域
-        :param mt: 地图类型
-        :return:
-        """
+        """保存某张地图;mt 为地图类型。"""
         path = SrMapData.get_map_path(region, mt)
         cv2_utils.save_image(image, path)
 
     @staticmethod
     def get_large_map_image(region: Region, mt: str = 'raw') -> MatLike:
         """
-        保存某张地图
+        获取某张地图
         :param region: 区域
         :param mt: 地图类型
-        :return:
         """
         path = SrMapData.get_map_path(region, mt)
         return cv2_utils.read_image(path)

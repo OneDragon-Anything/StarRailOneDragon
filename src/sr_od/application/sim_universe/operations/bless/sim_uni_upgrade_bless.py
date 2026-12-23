@@ -16,6 +16,10 @@ from sr_od.operations.sr_operation import SrOperation
 
 
 class SimUniUpgradeBless(SrOperation):
+    """在模拟宇宙的祝福强化页面,用剩余碎片逐个强化可升级的祝福(按剩余
+    碎片数保留可升级数量),强化完点退出。
+    起点:模拟宇宙-祝福强化页面;终点:强化完成已退出(回祝福列表)。
+    """
 
     UPGRADE_BTN: ClassVar[Rect] = Rect(1566, 960, 1862, 1011)  # 强化
     EXIT_BTN: ClassVar[Rect] = Rect(1829, 40, 1898, 95)  # 退出
@@ -27,8 +31,7 @@ class SimUniUpgradeBless(SrOperation):
 
     def __init__(self, ctx: SrContext):
         """
-        模拟宇宙 强化祝福
-        :param ctx:
+        :param ctx: 上下文
         """
         SrOperation.__init__(self, ctx, op_name='%s %s' % (gt('模拟宇宙', 'game'), gt('强化祝福')))
 
@@ -104,7 +107,8 @@ class SimUniUpgradeBless(SrOperation):
             if total_num + digit > self.left_num:
                 continue
             total_num += digit
-            self.upgrade_list.append(MatchResult(1, digit_rect.x1, digit_rect.x2, digit_rect.width, digit_rect.height,
+            # MatchResult 参数是 (c, x, y, w, h):y 必须传 y1,误传 x2 纵坐标跟着横坐标走,点不中卡片
+            self.upgrade_list.append(MatchResult(1, digit_rect.x1, digit_rect.y1, digit_rect.width, digit_rect.height,
                                                  data=digit))
             if total_num + 100 > self.left_num:  # 比较粗糙认为最少要100才能强化
                 break

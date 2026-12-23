@@ -5,8 +5,8 @@ from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
-from sr_od.config.character_const import Character, TECHNIQUE_BUFF, TECHNIQUE_AREA, TECHNIQUE_ATTACK, \
-    is_attack_character, TECHNIQUE_BUFF_ATTACK, SILVERWOLF, TECHNIQUE_BUFF_ATTACK_DISAPPEAR
+from sr_od.services.character.character_def import Character, TECHNIQUE_BUFF, TECHNIQUE_AREA, TECHNIQUE_ATTACK, \
+    TECHNIQUE_BUFF_ATTACK, TECHNIQUE_BUFF_ATTACK_DISAPPEAR
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.operations.team.check_team_members_in_world import CheckTeamMembersInWorld
@@ -16,6 +16,11 @@ from sr_od.screen_state import common_screen_state
 
 
 class StartFightForElite(SrOperation):
+    """对不主动攻击的精英怪备战并开战:按配队计算秘技施放顺序(优先不触发
+    战斗的增益类,最后用攻击类技能开怪),逐人切换施放后发起攻击进入战斗。
+    适用于逐光捡金、模拟宇宙精英怪。
+    起点:大世界(精英怪附近);终点:战斗画面。
+    """
 
     STATUS_DONE: ClassVar[str] = '使用完毕'
 
@@ -24,15 +29,11 @@ class StartFightForElite(SrOperation):
                  skip_point_check: bool = False,
                  skip_resurrection_check: bool = False):
         """
-        对不会主动攻击的精英怪开战 上BUFF之后进入战斗
-        优先使用上BUFF不触发战斗的秘技 最后再使用开战技能
-        适用于
-        - 逐光捡金
-        - 模拟宇宙 精英怪
-        :param ctx:
-        :param character_list: 当前配队 无传入时自动识别 但不准
-        :param skip_point_check: 跳过使用秘技时检测秘技点 逐光捡金可用
-        :param skip_resurrection_check: 跳过切换角色时检测复活 逐光捡金可用
+        :param ctx: 上下文
+        :param character_list: 当前配队;传 None 自动识别(头像识别,可能不准)。
+            非 MCP 传参单元:此参数为运行时角色对象列表,仅限代码内调用
+        :param skip_point_check: 跳过秘技点检测(逐光捡金可用)
+        :param skip_resurrection_check: 跳过切换角色时的复活检测(逐光捡金可用)
         """
         SrOperation.__init__(self, ctx, op_name=gt('使用秘技 进入战斗'),)
         self.character_list_from_param: Optional[List[Character]] = character_list
@@ -46,12 +47,8 @@ class StartFightForElite(SrOperation):
 
     def handle_init(self) -> Optional[OperationRoundResult]:
         """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
+        执行前的初始化，由子类实现；返回成功则跳过本指令，失败则立刻返回失败，不返回则正常运行本指令。
+        初始化要全面，方便一个指令重复使用。
         """
         self.character_list = []
         self.technique_order = []
@@ -126,7 +123,7 @@ class StartFightForElite(SrOperation):
         for i in range(4):  # 输出角色 攻击类
             if self.character_list[i] is None:
                 continue
-            if not is_attack_character(self.character_list[i].id):
+            if not self.ctx.character_service.is_attack_character(self.character_list[i].id):
                 continue
             if self.character_list[i].technique_type in [TECHNIQUE_ATTACK, TECHNIQUE_BUFF_ATTACK, TECHNIQUE_BUFF_ATTACK_DISAPPEAR]:
                 self.technique_order.append(i)
@@ -135,7 +132,7 @@ class StartFightForElite(SrOperation):
         for i in range(4):  # 银狼攻击
             if self.character_list[i] is None:
                 continue
-            if self.character_list[i] == SILVERWOLF:
+            if self.character_list[i] == self.ctx.character_service.get_by_id('silverwolf'):
                 self.technique_order.append(i)
                 return self.round_success()
 

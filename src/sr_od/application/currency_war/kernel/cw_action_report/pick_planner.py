@@ -1,0 +1,249 @@
+"""货币战争动作上报:银狼策划「我来当策划」选择(report_action_pick_planner_param)。
+即时单相上报:``CwActionPickPlannerOp`` 确认点击后一口写完整效果逻辑态,无发出/落地两相、无证据标志。
+条件分支授予先于分支类型分派执行——弹窗出现即触发,与选择哪条分支无关;授予失败不阻塞分支类型分派。
+确认点击未生效被重派时,效果分支可能重复应用,此风险接受、不设防(升费分支二次上报走零枚零写,档行不会 +1 两次)。
+动作上报函数族拆分件(每动作一文件;族规约 = 包 ``cw_action_report.__init__`` docstring)。本包 → 状态容器单向依赖。
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import replace
+from typing import Any
+
+from one_dragon.utils.log_utils import log
+from sr_od.application.currency_war.kernel.cw_economy import effective_cost
+from sr_od.application.currency_war.kernel.cw_effect_inventory import (
+    apply_equip_acquire_consequence,
+    merge_cascade_write,
+)
+from sr_od.application.currency_war.kernel.cw_events import (
+    PLANNER_BRANCH_EQUIP,
+    PLANNER_LEG_UNKNOWN,
+    PLANNER_LEG_UPGRADE,
+    classify_planner_branch,
+)
+from sr_od.application.currency_war.kernel.cw_gain_chain import gain_character
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    ChannelSig,
+    DeployedView,
+    GameState,
+    LogicOutcome,
+    _emit_defect,
+    _validate_sig,
+    node_screen_now,
+)
+from sr_od.application.currency_war.kernel.cw_investments import (
+    ENV_GIFTS,
+    normalize_invest_name,
+)
+from sr_od.application.currency_war.kernel.cw_world_decl import WorldDecl
+
+_PLANNER_PRODUCER: str = 'CwActionPickPlannerParam'
+_LV999_ID: str = '银狼LV.999'   # 变换窗/级联/档行身份名(svc.characters 规范名)
+
+def _decl(gs: GameState) -> WorldDecl:
+    """银狼策划声明构造:next_screen = 当前节点屏(:func:`node_screen_now`);
+    trigger 必须沿用 sim 后端 advance 分派表的现役动作名,不自造新词。"""
+    return WorldDecl(next_screen=node_screen_now(gs),
+                     trigger='pick_planner')
+
+
+def _with_decl(gs: GameState, outcome: LogicOutcome) -> LogicOutcome:
+    """applied 出口附声明;applied=False 出口保持 None。"""
+    return replace(outcome, world_decl=_decl(gs)) if outcome.applied \
+        else outcome
+
+
+def report_action_pick_planner_param(gs: GameState, param: Any, sig: ChannelSig,
+                                     *,
+                                     rng: random.Random | None = None) -> LogicOutcome:
+    """银狼策划选择上报(即时单相:确认点击后一口写完整效果逻辑态);分支分派逐字段各落一行遥测(单次动作多次写遥测 = 预期行为)。
+    按 1 基 ``param.slot`` 读 ``gs.planner_opts`` 得分支类型与归一件名;名单缺席或槽位越界 → AssertionError(调用方 bug)。
+    ``rng`` = 条件分支采样注入点(缺省 None = 实机未播种猜测语义;sim 传流键 = 状态副本真值)。
+    """
+    _validate_sig(sig, ('logic_action',))
+    opts = gs.planner_opts.value
+    if not opts or not (1 <= param.slot <= len(opts)):
+        raise AssertionError(
+            f'[cw-pick-planner] 银狼策划候选名单缺席或槽位越界: '
+            f'slot={param.slot}, 可用槽位=1..{len(opts) if opts else 0}, '
+            f'planner_opts={opts!r}')
+    branch_type, norm_item = classify_planner_branch(opts[param.slot - 1].text)
+    # 消费 planner 弹窗登记:实机与模拟器两条路径都走这一行。
+    from sr_od.application.currency_war.kernel.cw_overlay_register import (
+        consume_screen_change,
+    )
+    consume_screen_change(gs, 'planner')
+    # 条件分支的授予在分支分派之前:弹窗一出现就触发,与选了哪条分支无关。
+    # 授予失败只记日志和缺陷证据,不阻塞分支分派。
+    _grant_joy_conditional(gs, sig, rng)
+    if branch_type == PLANNER_BRANCH_EQUIP:
+        return _with_decl(gs, _apply_equip_branch(gs, norm_item, sig))
+    if branch_type == PLANNER_LEG_UPGRADE:
+        return _with_decl(gs, _apply_upgrade_transform(gs, sig))
+    if branch_type == PLANNER_LEG_UNKNOWN:
+        _emit_defect(field_name='planner_opts', expected='planner_branch',
+                     actual='unrecognized_text', evidence='planner_landing',
+                     sig=sig, kind='planner_leg_unknown')
+        return LogicOutcome(applied=True, reason='unknown_leg_evidenced',
+                            world_decl=_decl(gs))
+    return LogicOutcome(applied=True, reason='unrouted_leg_zero_write',
+                        world_decl=_decl(gs))
+
+
+def _grant_joy_conditional(gs: GameState, sig: ChannelSig,
+                           rng: random.Random | None) -> None:
+    """欢愉契约条件分支授予:``active_env`` 归一等于「欢愉契约」→ 从 ``ENV_GIFTS['欢愉契约'].chars_conditional`` 名集均匀采样一枚,
+    ``gain_character(1★, rand=True)`` 走获得链固定时序。
+    rand=True 全通道走 logic_rand(rand 形参优先于锚定标志);授予失败不拖垮分支类型分派(链零吞错的显式例外:异常记日志后照常继续)。
+    """
+    if normalize_invest_name(gs.active_env.value or '') != '欢愉契约':
+        return
+    candidates = [name for name, _text
+                  in ENV_GIFTS['欢愉契约'].chars_conditional]
+    from sr_od.application.currency_war.kernel.cw_action_report import (
+        action_sampling_rng,
+    )
+    pick_rng = action_sampling_rng('pick_planner', rng)
+    unit = pick_rng.choice(candidates)
+    try:
+        gain_character(gs, unit, 1, rand=True,
+                       evidence=f'joy_conditional:{unit}',
+                       producer=_PLANNER_PRODUCER, sig=sig)
+    except Exception as e:  # noqa: BLE001  调用点级 best-effort(显式例外)
+        log.warning(f'[cw-pick-planner] 条件分支授予失败(不阻塞):{unit} {e}')
+        _emit_defect(field_name='bench', expected='条件分支授予成功',
+                     actual=f'授予异常:{e}',
+                     evidence=f'joy_conditional:{unit}',
+                     sig=sig, kind='joy_conditional_grant_failed')
+
+
+def _apply_equip_branch(gs: GameState, norm_item: str,
+                     sig: ChannelSig) -> LogicOutcome:
+    """装备入账分支(确定性通道):入栏 + 获得后果链;同时清掉场上银狼LV.999 名下的左上角件(升星再选卡把旧件换下,不退回装备库存)。"""
+    if not norm_item:
+        # 件名未解析:禁猜。equips 值不变重写一行 + 落缺陷证据行(值没变,只标记这次上报)。
+        if gs.equips.value is not None:
+            gs.write_logic_rand(gs.equips, gs.equips.value,
+                                produced_by=_PLANNER_PRODUCER,
+                                evidence='planner_equip_unresolved', sig=sig)
+        _emit_defect(field_name='equips', expected='planner_equip_name',
+                     actual='unresolved', evidence='planner_landing',
+                     sig=sig, kind='planner_equip_name_unresolved')
+        return LogicOutcome(applied=True, reason='equip_name_unresolved')
+    _clear_wolf_corner_equip(gs, sig)
+    inv = gs.equips.value
+    if inv is not None:
+        gs.write_logic(gs.equips, list(inv) + [norm_item],
+                       produced_by=_PLANNER_PRODUCER,
+                       evidence='planner_equip_gain', sig=sig)
+    # 获得后果链(表外件零写零行为;入栏与后果同源 write_logic)。
+    c = apply_equip_acquire_consequence(gs, norm_item, frame='planner',
+                                        rand=False, sig=sig)
+    return LogicOutcome(applied=True,
+                        reason=f'equip_applied(consequence={c.granted or "none"},'
+                               f'placed={c.performed})')
+
+
+def _clear_wolf_corner_equip(gs: GameState, sig: ChannelSig) -> None:
+    """场上银狼LV.999 名下的左上角件清空:升星再选卡选到装备卡时游戏把她左上角的旧件换下、不回装备库存;
+    只清上场位(备战席名下恒无);场上没有她或她名下没有左上角件时不写行。"""
+    view = gs.deployed.value
+    if view is None:
+        return
+    front = list(view.front_slots or [])
+    back = list(view.back_slots or [])
+    cleared = False
+    for slots in (front, back):
+        for i, u in enumerate(slots):
+            if (u is not None and u.char_id == _LV999_ID
+                    and getattr(u, 'corner_equip', None)):
+                slots[i] = replace(u, corner_equip=None)
+                cleared = True
+    if cleared:
+        gs.write_logic(gs.deployed,
+                       DeployedView(front_slots=front, back_slots=back),
+                       produced_by=_PLANNER_PRODUCER,
+                       evidence='planner_equip_corner_clear', sig=sig)
+
+
+def _apply_upgrade_transform(gs: GameState,
+                             sig: ChannelSig) -> LogicOutcome:
+    """升费分支 = 变换窗三态 + 档行:前置硬校验对上报时观察态(bench ∪ deployed)的 (银狼LV.999, 2★) 计数——确认点击到本调用之间状态容器零写入,对观察态计数即对落地态计数。
+    现档 ≥ 5 或零枚/未观察 → 不写变换不写档、留存证据行(真异常,禁猜);恰一枚 → 副本变换(−2★ +1★)→ 档行 → 级联;多枚 → 触发单位不可辨(禁猜)→ 值不变翻来源 + 留存证据行,档不动。
+    费用档不建模于单位:档 = 状态容器字段 ``lv999_cost_tier``,本分支即其写端;档 +1 = 升费后池桶归属迁到新费用档。
+    """
+    from sr_od.application.currency_war.kernel.cw_game_state import (
+        bench_view_of_working,
+        deployed_indexed_of_view,
+        deployed_view_of_indexed,
+    )
+
+    view = gs.bench.value
+    dep_view = gs.deployed.value
+    if view is None and dep_view is None:
+        _emit_defect(field_name='bench',
+                     expected=f'({_LV999_ID},2)×1',
+                     actual='containers_unobserved', evidence='planner_landing',
+                     sig=sig, kind='planner_upgrade_source_missing')
+        return LogicOutcome(applied=False,
+                            reason='upgrade_source_unobserved')
+    # 现档封顶闸:5 费档 upgrade 分支不期出现,出现即留存证据零写。
+    tier = effective_cost(gs, _LV999_ID)
+    if tier >= 5:
+        _emit_defect(field_name='lv999_cost_tier',
+                     expected='现档 < 5(升费分支仅 3/4 档触发)',
+                     actual=f'现档={tier}', evidence='planner_landing',
+                     sig=sig, kind='planner_upgrade_tier_ceiling')
+        return LogicOutcome(applied=False, reason='upgrade_tier_ceiling')
+    # 工作副本:bench 按 BenchView 槽序,deployed = 定长 10 下标表。
+    # 元素是 frozen 数据类,浅拷贝列表即快照;变换用 replace 新构造,不改原对象。
+    work_bench = list(view.slots) if view is not None else []
+    work_dep = deployed_indexed_of_view(dep_view)
+    hits = [i for i, b in enumerate(work_bench)
+            if b is not None and b.kind == 'unit' and b.unit is not None
+            and b.unit.char_id == _LV999_ID and b.unit.star == 2]
+    hits_dep = [i for i, d in enumerate(work_dep)
+                if d is not None and d.char_id == _LV999_ID and d.star == 2]
+    count = len(hits) + len(hits_dep)
+    if count == 0:
+        _emit_defect(field_name='bench',
+                     expected=f'({_LV999_ID},2)×1', actual='count=0',
+                     evidence='planner_landing', sig=sig,
+                     kind='planner_upgrade_source_missing')
+        return LogicOutcome(applied=False, reason='upgrade_source_missing')
+    if count > 1:
+        # 多枚:值不变翻来源(受影响域全集,未观察域跳写)+ 留存证据行自愈。
+        for fld in (gs.bench, gs.deployed):
+            if fld.value is None:
+                continue
+            gs.write_logic_rand(fld, fld.value,
+                                produced_by=_PLANNER_PRODUCER,
+                                evidence='planner_upgrade_ambiguous_mark',
+                                sig=sig)
+        _emit_defect(field_name='bench',
+                     expected=f'({_LV999_ID},2)×1', actual=f'count={count}',
+                     evidence='planner_landing', sig=sig,
+                     kind='planner_upgrade_ambiguous')
+        return LogicOutcome(applied=True, reason='upgrade_ambiguous_flipped')
+    # 恰一枚:变换 → 落档行 → 受影响域落行 → 级联。
+    if hits:
+        _s = work_bench[hits[0]]
+        work_bench[hits[0]] = replace(_s, unit=replace(_s.unit, star=1))
+        gs.write_logic(gs.bench, bench_view_of_working(work_bench, view),
+                       produced_by=_PLANNER_PRODUCER,
+                       evidence='planner_upgrade_transform', sig=sig)
+    else:
+        work_dep[hits_dep[0]] = replace(work_dep[hits_dep[0]], star=1)
+        gs.write_logic(gs.deployed,
+                       deployed_view_of_indexed(work_dep, dep_view),
+                       produced_by=_PLANNER_PRODUCER,
+                       evidence='planner_upgrade_transform', sig=sig)
+    gs.write_logic(gs.lv999_cost_tier, tier + 1,
+                   produced_by=_PLANNER_PRODUCER,
+                   evidence='planner_upgrade_tier', sig=sig)
+    merge_cascade_write(gs, work_bench, work_dep, rand=False,
+                        evidence='planner_upgrade_merge',
+                        producer=_PLANNER_PRODUCER, sig=sig,
+                        orig_view=view)
+    return LogicOutcome(applied=True, reason='upgrade_transformed')

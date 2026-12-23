@@ -1,0 +1,142 @@
+screen_id: div_uni_mask_detail
+screen_name: 差分宇宙-面具详情
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 25
+  - 215
+  - 68
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-面具详情
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 58
+  - 235
+  - 100
+  text: 面具详情
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-探索
+- area_name: 按钮-特性
+  area_type: text
+  pc_rect:
+  - 1520
+  - 35
+  - 1640
+  - 95
+  text: 特性
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-特性
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1690
+  - 40
+  - 1790
+  - 85
+- area_name: 页签-地图
+  area_type: none
+  pc_rect:
+  - 625
+  - 25
+  - 720
+  - 105
+  goto_list:
+  - 差分宇宙-地图
+- area_name: 页签-祝福
+  area_type: none
+  pc_rect:
+  - 723
+  - 25
+  - 813
+  - 105
+  goto_list:
+  - 差分宇宙-祝福
+- area_name: 页签-面具详情
+  area_type: none
+  pc_rect:
+  - 817
+  - 25
+  - 907
+  - 105
+- area_name: 页签-沿途站点
+  area_type: none
+  pc_rect:
+  - 912
+  - 25
+  - 1003
+  - 105
+  goto_list:
+  - 差分宇宙-沿途站点
+- area_name: 按钮-战斗效果
+  area_type: text
+  pc_rect:
+  - 1690
+  - 150
+  - 1860
+  - 205
+  text: 战斗效果
+  lcs_percent: 0.6
+- area_name: 文本-面具名
+  area_type: none
+  pc_rect:
+  - 290
+  - 145
+  - 1500
+  - 198
+- area_name: 文本-面具等级与愿力
+  area_type: none
+  pc_rect:
+  - 290
+  - 198
+  - 760
+  - 252
+- area_name: 文本-面具效果
+  area_type: none
+  pc_rect:
+  - 185
+  - 320
+  - 1870
+  - 580
+- area_name: 页签-方程
+  area_type: none
+  pc_rect:
+  - 1008
+  - 25
+  - 1103
+  - 105
+  goto_list:
+  - 差分宇宙-方程
+- area_name: 页签-奇物
+  area_type: none
+  pc_rect:
+  - 1105
+  - 25
+  - 1195
+  - 105
+  goto_list:
+  - 差分宇宙-奇物
+- area_name: 页签-加权奇物
+  area_type: none
+  pc_rect:
+  - 1200
+  - 25
+  - 1290
+  - 105
+  goto_list:
+  - 差分宇宙-加权奇物

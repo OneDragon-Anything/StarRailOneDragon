@@ -23,10 +23,10 @@ class ChooseSupportInTeam(SrOperation):
 
     def __init__(self, ctx: SrContext, character_id: str | None):
         """
-        需要在管理配队页面使用 选择对应支援角色
-        如果不传入支援角色 则直接返回成功
+        需要在管理配队页面使用，选择对应支援角色
+        不传入支援角色（character_id 为 None）则直接返回成功
         :param ctx:
-        :param character_id:
+        :param character_id: 支援角色 id
         """
         SrOperation.__init__(self, ctx, op_name=gt('选择支援'))
 

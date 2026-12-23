@@ -1,0 +1,38 @@
+screen_id: currency_war_guide_code_input
+screen_name: 货币战争-攻略码输入弹窗
+pc_alt: false
+area_list:
+- area_name: 标识-标题-输入攻略码
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 760
+  - 295
+  - 1030
+  - 362
+  text: 输入攻略码
+  lcs_percent: 0.5
+- area_name: 标识-请输入攻略码
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 365
+  - 400
+  - 635
+  - 460
+  text: 请输入攻略码
+  lcs_percent: 0.5
+- area_name: 按钮-取消
+  area_type: none
+  pc_rect:
+  - 690
+  - 705
+  - 810
+  - 750
+- area_name: 按钮-确认
+  area_type: none
+  pc_rect:
+  - 1090
+  - 705
+  - 1240
+  - 750

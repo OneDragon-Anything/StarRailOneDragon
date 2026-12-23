@@ -12,15 +12,6 @@ from sr_od.sr_map.sr_map_def import Region
 
 
 def _get_mys_image(region: Region, resize: int = 120) -> MatLike:
-    """
-    获取米游社的地图图片
-    Args:
-        region: 区域
-        resize: 缩放比例
-
-    Returns:
-        map_image: 地图图片
-    """
     # 先看是否已经有缓存图片
     save_dir = os_utils.get_path_under_work_dir('.debug', 'mys', 'map', region.planet.np_id)
     save_image_name = f'{region.prl_id}_{resize}.png'
@@ -45,17 +36,6 @@ def get_best_mys_image_resize_for_all(
         max_row: int,
         max_col: int,
 ) -> int:
-    """
-    找到米游社图片最合适的缩放比例
-
-    Args:
-        region_list: 区域列表
-        max_row: 最大行数
-        max_col: 最大列数
-
-    Returns:
-
-    """
     max_road_pixels = 0
     best_region: Region | None = None
     best_pos = (1, 1)
@@ -91,17 +71,6 @@ def get_best_mys_image_resize_for_floor(
         region: Region,
         part: MatLike,
 ) -> tuple[MatLike, int]:
-    """
-    找到最合适缩放比例的大地图
-
-    Args:
-        region: 区域
-        part: 地图碎片
-
-    Returns:
-        MatLike: 最合适缩放比例的地图图片
-        int: 缩放比例
-    """
     best_whole: MatLike = None
     best_score: float = 0
     best_resize: int = 0
@@ -121,9 +90,6 @@ def get_best_mys_image_resize_for_floor(
             best_whole = whole
             best_resize = resize
             best_mrl = mrl
-        # if score > 0:
-        #     cv2_utils.show_image(best_whole, rects=mrl, max_width=3840, wait=0)
     log.info(f'[{region.prl_id}] 最佳缩放比例：{best_resize}')
     cv2_utils.show_overlap(best_whole, part, best_mrl.max.x, best_mrl.max.y, template_scale=best_mrl.max.template_scale, wait=0)
-    # cv2_utils.show_image(best_whole, rects=best_mrl, max_width=3840, wait=0)
     return best_whole, best_resize

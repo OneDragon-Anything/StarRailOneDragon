@@ -1,0 +1,96 @@
+screen_id: div_uni_choose_mask
+screen_name: 差分宇宙-欢愉假面
+pc_alt: false
+area_list:
+- area_name: 标题-欢愉假面
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 92
+  - 58
+  - 212
+  - 100
+  text: 欢愉假面
+  lcs_percent: 0.6
+- area_name: 按钮-选择一张面具
+  area_type: text
+  pc_rect:
+  - 1150
+  - 698
+  - 1480
+  - 754
+  text: 选择一张面具
+  lcs_percent: 0.6
+- area_name: 面具列表
+  area_type: none
+  pc_rect:
+  - 70
+  - 440
+  - 600
+  - 1000
+- area_name: 面具-1
+  area_type: none
+  pc_rect:
+  - 100
+  - 465
+  - 570
+  - 608
+- area_name: 面具-2
+  area_type: none
+  pc_rect:
+  - 100
+  - 648
+  - 570
+  - 796
+- area_name: 面具-3
+  area_type: none
+  pc_rect:
+  - 100
+  - 836
+  - 570
+  - 982
+- area_name: 按钮-查看初始卡组
+  area_type: text
+  pc_rect:
+  - 1110
+  - 935
+  - 1297
+  - 983
+  text: 查看初始卡组
+  lcs_percent: 0.6
+- area_name: 按钮-确定
+  area_type: text
+  pc_rect:
+  - 1500
+  - 935
+  - 1660
+  - 983
+  text: 确定
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-选择方程
+- area_name: 文本-面具名
+  area_type: none
+  pc_rect:
+  - 1120
+  - 180
+  - 1420
+  - 250
+- area_name: 文本-愿力获取
+  area_type: text
+  pc_rect:
+  - 1165
+  - 500
+  - 1300
+  - 545
+  text: 愿力获取
+  lcs_percent: 0.6
+- area_name: 文本-面具效果
+  area_type: text
+  pc_rect:
+  - 1165
+  - 604
+  - 1301
+  - 650
+  text: 面具效果
+  lcs_percent: 0.6

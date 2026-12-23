@@ -1,0 +1,34 @@
+screen_id: currency_war_settlement_report
+screen_name: 货币战争-结算-战报
+pc_alt: true
+area_list:
+- area_name: 标识-总经济
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 755
+  - 185
+  - 840
+  - 225
+  text: 总经济
+  lcs_percent: 0.8
+- area_name: 标识-阵容价值
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1190
+  - 185
+  - 1295
+  - 225
+  text: 阵容价值
+  lcs_percent: 0.8
+- area_name: 按钮-返回货币战争
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 868
+  - 878
+  - 1052
+  - 922
+  text: 返回货币战争
+  lcs_percent: 0.8

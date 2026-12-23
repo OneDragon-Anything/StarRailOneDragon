@@ -1,3 +1,4 @@
+import time
 from cv2.typing import MatLike
 from typing import Optional
 
@@ -27,6 +28,9 @@ class GuideChooseMission(SrOperation):
                                  gt(mission.mission_name)
                              ))
         self.mission: GuideMission = mission
+        # 滚到底检测的状态: 记录上一轮/本轮「副本列表」的 OCR 词集, 两轮一致 = 滚动无效(已到底)
+        self._prev_visible_words: frozenset[str] | None = None
+        self._last_visible_words: frozenset[str] | None = None
 
     @operation_node(name='等待画面加载', node_max_retry_times=5, is_start_node=True)
     def wait_screen(self) -> OperationRoundResult:
@@ -38,33 +42,42 @@ class GuideChooseMission(SrOperation):
             return self.round_retry('未在画面 %s' % self.mission.cate.tab.cn, wait=1)
 
     @node_from(from_name='等待画面加载')
-    @operation_node(name='选择', node_max_retry_times=10)
+    @operation_node(name='选择', node_max_retry_times=15)
     def choose(self) -> OperationRoundResult:
         screen = self.last_screenshot
 
         tp_point = self.find_transport_btn(screen)
         if tp_point is None:
+            # 滚到底检测: 本轮与上轮列表 OCR 词集一致 = 拖拽未产生滚动(已到底),
+            # 目标副本不在列表中, 立即失败, 别耗尽重试预算空滚(每轮 ~3s)
+            if self._prev_visible_words is not None and self._last_visible_words == self._prev_visible_words:
+                return self.round_fail('列表已滚到底 未找到 %s %s' % (
+                    self.mission.mission_name, self.mission.region_name))
+            self._prev_visible_words = self._last_visible_words
+
             area = self.ctx.screen_loader.get_area('星际和平指南', '副本列表')
             drag_from = area.center
-            drag_to = drag_from + Point(0, -200)
+            # 400px ≈ 3 个条目高: 比可视区高度(596px)小, 不会跳过条目; 旧值 200px 对 19 条列表滚动预算不够
+            drag_to = drag_from + Point(0, -400)
             self.ctx.controller.drag_to(drag_to, drag_from)
 
             return self.round_retry(wait=2)
         else:
-            self.ctx.controller.click(tp_point)
-            return self.round_success()
+            # 先 mouse_move 到传送按钮、稍停再点:click 后紧接的鼠标移动会被游戏判拖拽,传送不触发
+            # (如下个 op 截图前移光标);mouse_move 让点击零移动,sleep+wait 拉开间隔
+            self.ctx.controller.mouse_move(tp_point)
+            time.sleep(0.1)
+            self.ctx.controller.click(press_time=0.1)
+            return self.round_success(wait=0.5)
 
     def find_transport_btn(self, screen: MatLike) -> Optional[Point]:
-        """
-        在右侧栏中找到传送按钮的位置
-        找在目标副本名称下方 最近的一个传送按钮
-        :param screen: 屏幕截图
-        :return: 传送按钮的点击位置
-        """
+        """在右侧栏找到传送按钮的位置:取目标副本名称下方最近的一个。"""
         area = self.ctx.screen_loader.get_area('星际和平指南', '副本列表')
         part = cv2_utils.crop_image_only(screen, area.rect)
 
         ocr_result_map = self.ctx.ocr.run_ocr(part)
+        # 供滚到底检测: 记录本轮列表可见词集(choose 节点比较相邻两轮)
+        self._last_visible_words = frozenset(ocr_result_map.keys())
 
         word_list = []
         mrl_list: list[MatchResultList] = []
@@ -114,22 +127,6 @@ class GuideChooseMission(SrOperation):
                 log.error('匹配失败 %s', self.mission.mission_name)
                 return None
             return mrl_list[mission_idx].max.center + area.left_top
-
-        # 培养目标特殊处理：直接找进入按钮
-        if self.mission.mission_name == '培养目标':
-            tp_idx = str_utils.find_best_match_by_difflib(gt('进入', 'game'), word_list, cutoff=0.5)
-            if tp_idx is None:
-                log.error('匹配失败 进入')
-                return None
-            log.info('培养目标 - 匹配进入按钮')
-            #  判断第一个 '进入' 是否在 '本周可领取奖励次数:0/3' 下面
-            no_times_idx = str_utils.find_best_match_by_difflib(gt('本周可领取奖励次数:0/3', 'game'), word_list, cutoff=1)
-            if no_times_idx is not None and mrl_list[tp_idx][0].center.y > mrl_list[no_times_idx][0].center.y:
-                mrl_list[tp_idx] = mrl_list[tp_idx][1:]
-
-            # 返回第一个进入按钮的位置
-            tp_point = mrl_list[tp_idx][0].center
-            return tp_point + area.left_top
 
         mission_idx = str_utils.find_best_match_by_difflib(gt(self.mission.mission_name, 'game'), word_list, cutoff=0.5)
         if mission_idx is None:
@@ -191,7 +188,7 @@ def __debug():
     ctx = SrContext()
     ctx.init_by_config()
     ctx.init_ocr()
-    ctx.start_running()
+    ctx.run_context.start_running()
 
     tab = ctx.guide_data.best_match_tab_by_name('生存索引')
     category = ctx.guide_data.best_match_category_by_name('拟造花萼（赤）', tab)

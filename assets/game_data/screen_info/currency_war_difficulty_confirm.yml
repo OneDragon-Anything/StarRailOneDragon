@@ -1,0 +1,80 @@
+screen_id: currency_war_difficulty_confirm
+screen_name: 货币战争-难度确认
+pc_alt: false
+area_list:
+- area_name: 标识-当前职级难度效果
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 740
+  - 303
+  - 1090
+  - 340
+  text: 当前职级难度效果
+  lcs_percent: 0.5
+- area_name: 按钮-返回最高职级
+  area_type: text
+  pc_rect:
+  - 1269
+  - 932
+  - 1486
+  - 1000
+  text: 返回最高职级
+  lcs_percent: 0.5
+- area_name: 按钮-开始对局
+  area_type: text
+  pc_rect:
+  - 1640
+  - 945
+  - 1742
+  - 985
+  text: 开始对局
+  lcs_percent: 0.5
+- area_name: 标识-当前难度职级
+  area_type: none
+  pc_rect:
+  - 60
+  - 290
+  - 180
+  - 350
+- area_name: 区域-职级列表滚动区
+  area_type: none
+  pc_rect:
+  - 190
+  - 180
+  - 680
+  - 815
+- area_name: 文本-当前档位
+  area_type: none
+  pc_rect:
+  - 190
+  - 350
+  - 360
+  - 500
+- area_name: 文本-敌人难度
+  area_type: none
+  pc_rect:
+  - 496
+  - 930
+  - 592
+  - 989
+- area_name: 标识-当前档位锁定
+  area_type: template
+  pc_rect:
+  - 201
+  - 397
+  - 246
+  - 450
+  template_sub_dir: cw_others
+  template_id: difficulty_lock
+  template_match_threshold: 0.85
+- area_name: 标识-上方档位锁定
+  area_type: template
+  pc_rect:
+  - 201
+  - 199
+  - 246
+  - 252
+  template_sub_dir: cw_others
+  template_id: difficulty_lock
+  template_match_threshold: 0.85

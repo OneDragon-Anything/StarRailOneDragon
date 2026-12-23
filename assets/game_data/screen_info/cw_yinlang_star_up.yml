@@ -1,0 +1,47 @@
+screen_id: cw_yinlang_star_up
+screen_name: 货币战争-银狼升星
+pc_alt: false
+area_list:
+- area_name: 标识-请选择一个骇入效果
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 880
+  - 105
+  - 1210
+  - 175
+  text: 请选择一个骇入效果
+  lcs_percent: 0.7
+- area_name: 标识-我来当策划
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 900
+  - 40
+  - 1200
+  - 110
+  text: 我来当策划
+  lcs_percent: 0.5
+- area_name: 骇入选项-左卡
+  area_type: none
+  pc_rect:
+  - 560
+  - 180
+  - 1030
+  - 455
+- area_name: 骇入选项-右卡
+  area_type: none
+  pc_rect:
+  - 1065
+  - 180
+  - 1545
+  - 455
+- area_name: 按钮-骇入确认
+  area_type: text
+  pc_rect:
+  - 1420
+  - 575
+  - 1560
+  - 625
+  text: 确认选择
+  lcs_percent: 0.5

@@ -100,11 +100,6 @@ class ChoosePlanet(SrOperation):
         return result_list
 
     def choose_planet_by_pos(self, pos: MatchResult):
-        """
-        根据目标位置 点击选择星球
-        :param pos:
-        :return:
-        """
         drag_from = pos.center
         drag_to = drag_from + Point(0, -100)
         self.ctx.controller.drag_to(drag_to, drag_from)  # 这里比较奇怪 需要聚焦一段时间才能点击到星球

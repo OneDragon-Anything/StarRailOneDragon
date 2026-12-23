@@ -1,0 +1,8 @@
+sub_dir: cw_others
+template_id: adventure_dialog_player_avatar
+template_name: 茶歇对话玩家头像
+template_shape: circle
+auto_mask: true
+point_list:
+- 1808, 318
+- 1857, 318

@@ -26,10 +26,6 @@ class WorldPatrolPlanetManageInterface(VerticalScrollInterface):
         )
 
     def get_content_widget(self) -> QWidget:
-        """
-        子界面内的内容组件 由子类实现
-        :return:
-        """
         content_widget = QWidget()
         # 创建 QVBoxLayout 作为主布局（上下布局）
         main_layout = QVBoxLayout(content_widget)
@@ -106,10 +102,6 @@ class WorldPatrolPlanetManageInterface(VerticalScrollInterface):
         self.data_table.setColumnWidth(2, 200)  # 中文名
 
     def on_interface_shown(self):
-        """
-        画面加载时的初始化
-        :return:
-        """
         VerticalScrollInterface.on_interface_shown(self)
         self.on_refresh_clicked()
 
@@ -225,14 +217,7 @@ class WorldPatrolPlanetManageInterface(VerticalScrollInterface):
             self.sync_btn.setEnabled(True)
 
     def generate_planet_id(self, planet_name: str) -> str:
-        """
-        根据星球名称生成ID
-        Args:
-            planet_name: 星球名称-中文
-
-        Returns:
-            星球ID
-        """
+        """根据星球名称生成 ID;planet_name 传中文名。"""
         try:
             from pypinyin import pinyin, lazy_pinyin, Style
             chinese = re.sub(r'[^\u4e00-\u9fa5]', 'planet_name', planet_name)
@@ -271,15 +256,7 @@ class WorldPatrolPlanetManageInterface(VerticalScrollInterface):
             log.error('保存失败', exc_info=True)
 
     def validate_planet_data(self, planet_list: list[Planet]) -> str | None:
-        """
-        验证星球数据的有效性
-        Args:
-            planet_list:
-
-        Returns:
-            None: 通过验证
-            str: 错误信息
-        """
+        """验证星球数据的有效性;返回 None = 通过验证,str = 错误信息。"""
         # 检查编号是否重复
         nums = [p.num for p in planet_list]
         if len(nums) != len(set(nums)):

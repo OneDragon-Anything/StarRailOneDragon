@@ -1,0 +1,156 @@
+screen_id: treasures_light_aa_knight_ready
+screen_name: 异相仲裁-骑士挑战
+pc_alt: false
+area_list:
+- area_name: 标签-敌人特性
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 650
+  - 166
+  - 760
+  - 212
+  text: 敌人特性
+  lcs_percent: 0.5
+- area_name: 按钮-更换编队
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1662
+  - 758
+  - 1822
+  - 812
+  text: 更换编队
+  lcs_percent: 0.5
+- area_name: 按钮-前往挑战
+  area_type: text
+  pc_rect:
+  - 1600
+  - 958
+  - 1735
+  - 1006
+  text: 前往挑战
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-骑士简报
+- area_name: 按钮-返回箭头
+  area_type: none
+  pc_rect:
+  - 1838
+  - 46
+  - 1888
+  - 90
+  goto_list:
+  - 异相仲裁-选关
+- area_name: 按钮-骑士一
+  area_type: none
+  pc_rect:
+  - 86
+  - 776
+  - 178
+  - 852
+- area_name: 按钮-骑士二
+  area_type: none
+  pc_rect:
+  - 252
+  - 776
+  - 342
+  - 852
+- area_name: 按钮-骑士三
+  area_type: none
+  pc_rect:
+  - 419
+  - 776
+  - 509
+  - 852
+- area_name: 按钮-敌人特性1
+  area_type: none
+  pc_rect:
+  - 662
+  - 220
+  - 900
+  - 266
+- area_name: 文本-通关目标
+  area_type: text
+  pc_rect:
+  - 660
+  - 330
+  - 1820
+  - 372
+  text: 轮战斗胜利
+  lcs_percent: 0.5
+- area_name: 区域-星级目标
+  area_type: none
+  pc_rect:
+  - 660
+  - 432
+  - 1820
+  - 576
+- area_name: 按钮-详情
+  area_type: text
+  pc_rect:
+  - 850
+  - 786
+  - 955
+  - 826
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-角色详情
+  area_type: text
+  pc_rect:
+  - 1155
+  - 956
+  - 1435
+  - 1010
+  text: 角色详情
+  lcs_percent: 0.5
+- area_name: 标题-骑士名
+  area_type: text
+  pc_rect:
+  - 655
+  - 115
+  - 800
+  - 165
+  text: 骑士
+  lcs_percent: 0.5
+- area_name: 区域-建议属性
+  area_type: none
+  pc_rect:
+  - 985
+  - 788
+  - 1075
+  - 834
+- area_name: 按钮-敌人特性2
+  area_type: none
+  pc_rect:
+  - 912
+  - 220
+  - 1150
+  - 266
+- area_name: 标题-骑士一行
+  area_type: text
+  pc_rect:
+  - 655
+  - 115
+  - 800
+  - 165
+  text: 一
+  lcs_percent: 1.0
+- area_name: 标题-骑士二行
+  area_type: text
+  pc_rect:
+  - 655
+  - 115
+  - 800
+  - 165
+  text: 二
+  lcs_percent: 1.0
+- area_name: 标题-骑士三行
+  area_type: text
+  pc_rect:
+  - 655
+  - 115
+  - 800
+  - 165
+  text: 三
+  lcs_percent: 1.0

@@ -1,0 +1,46 @@
+screen_id: div_uni_travel_guide
+screen_name: 差分宇宙-旅行指南
+pc_alt: false
+area_list:
+- area_name: 标题-旅行指南
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 420
+  - 215
+  - 600
+  - 290
+  text: 旅行指南
+  lcs_percent: 0.6
+- area_name: 页签-沿途站点
+  area_type: text
+  pc_rect:
+  - 620
+  - 300
+  - 800
+  - 360
+  text: 沿途站点
+  lcs_percent: 0.6
+- area_name: 页签-信标
+  area_type: text
+  pc_rect:
+  - 1150
+  - 300
+  - 1270
+  - 360
+  text: 信标
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1425
+  - 220
+  - 1500
+  - 290
+- area_name: 内容-站点与信标说明
+  area_type: none
+  pc_rect:
+  - 580
+  - 380
+  - 1470
+  - 840

@@ -1,0 +1,89 @@
+screen_id: div_uni_settle_confirm
+screen_name: 差分宇宙-结束并结算确认
+pc_alt: false
+area_list:
+- area_name: 文本-结算并重置进度
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 680
+  - 365
+  - 1240
+  - 535
+  text: 将进行结算并重置进度
+  lcs_percent: 0.6
+- area_name: 文本-确定要结束进程吗
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 840
+  - 398
+  - 1120
+  - 572
+  text: 确定要结束进程吗
+  lcs_percent: 0.6
+- area_name: 标题-提示
+  area_type: text
+  pc_rect:
+  - 905
+  - 275
+  - 1015
+  - 450
+  text: 提示
+  lcs_percent: 0.6
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 690
+  - 638
+  - 860
+  - 805
+  text: 取消
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-暂停菜单
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1105
+  - 638
+  - 1265
+  - 805
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-结算
+- area_name: 文本-当前进度可获
+  area_type: text
+  pc_rect:
+  - 860
+  - 468
+  - 1060
+  - 522
+  text: 当前进度可获
+  lcs_percent: 0.6
+- area_name: 读数-可获得奖励
+  area_type: none
+  pc_rect:
+  - 360
+  - 555
+  - 1560
+  - 700
+- area_name: 文本-卡带
+  area_type: text
+  pc_rect:
+  - 385
+  - 582
+  - 505
+  - 622
+  text: 卡带
+  lcs_percent: 0.6
+- area_name: 文本-当前进度拟合值
+  area_type: text
+  pc_rect:
+  - 380
+  - 632
+  - 465
+  - 669
+  text: 拟合值
+  lcs_percent: 0.6

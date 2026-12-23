@@ -1,0 +1,53 @@
+screen_id: guide_early_unlock_prompt
+screen_name: 星际和平指南-提前解锁提示
+pc_alt: false
+area_list:
+- area_name: 标题-提示
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 895
+  - 375
+  - 1025
+  - 450
+  text: 提示
+  lcs_percent: 0.8
+- area_name: 文本-提前解锁
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 600
+  - 480
+  - 1320
+  - 545
+  text: 提前解锁并挑战历战余响
+  lcs_percent: 0.7
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 990
+  - 640
+  - 1350
+  - 705
+  text: 确认
+  lcs_percent: 0.5
+  goto_list:
+  - 挑战副本-历战余响
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 570
+  - 640
+  - 930
+  - 705
+  text: 取消
+  lcs_percent: 0.5
+  goto_list:
+  - 指南-生存索引
+- area_name: 勾选框-不再弹出
+  area_type: none
+  pc_rect:
+  - 770
+  - 580
+  - 1165
+  - 625

@@ -1,0 +1,48 @@
+screen_id: div_uni_bless_lottery
+screen_name: 差分宇宙-祝福排排乐
+pc_alt: false
+area_list:
+- area_name: 标题-祝福排排乐
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 92
+  - 40
+  - 240
+  - 92
+  text: 祝福排排乐
+  lcs_percent: 0.6
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1690
+  - 40
+  - 1790
+  - 85
+- area_name: 读数-剩余次数
+  area_type: text
+  pc_rect:
+  - 1465
+  - 910
+  - 1610
+  - 950
+  text: 剩余次数
+  lcs_percent: 0.6
+- area_name: 按钮-开始抽奖
+  area_type: text
+  pc_rect:
+  - 1309
+  - 949
+  - 1773
+  - 1027
+  text: 开始抽奖
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-探索

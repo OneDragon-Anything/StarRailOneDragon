@@ -1,0 +1,99 @@
+screen_id: currency_war_rival_gallery_detail
+screen_name: 货币战争-竞争对手图鉴详情
+app_id: currency_war
+pc_alt: false
+area_list:
+- area_name: 标题-竞争对手图鉴
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 90
+  - 26
+  - 240
+  - 75
+  text: 竞争对手图鉴
+  lcs_percent: 0.8
+- area_name: 页签-技能
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1675
+  - 110
+  - 1770
+  - 170
+  text: 技能
+  lcs_percent: 0.9
+- area_name: 页签-详情
+  area_type: text
+  pc_rect:
+  - 1350
+  - 110
+  - 1445
+  - 170
+  text: 详情
+  lcs_percent: 0.9
+- area_name: 阶段一
+  area_type: text
+  pc_rect:
+  - 1285
+  - 190
+  - 1390
+  - 240
+  text: 阶段一
+  lcs_percent: 0.9
+- area_name: 阶段二
+  area_type: text
+  pc_rect:
+  - 1495
+  - 190
+  - 1600
+  - 240
+  text: 阶段二
+  lcs_percent: 0.9
+- area_name: 区域-boss名
+  area_type: none
+  pc_rect:
+  - 110
+  - 118
+  - 305
+  - 175
+- area_name: 区域-boss立绘与等级
+  area_type: none
+  pc_rect:
+  - 1290
+  - 168
+  - 1760
+  - 240
+- area_name: 区域-精英敌人
+  area_type: none
+  pc_rect:
+  - 115
+  - 380
+  - 960
+  - 512
+- area_name: 区域-普通敌人
+  area_type: none
+  pc_rect:
+  - 115
+  - 512
+  - 960
+  - 648
+- area_name: 区域-顶部头像导航条
+  area_type: none
+  pc_rect:
+  - 380
+  - 40
+  - 1560
+  - 120
+- area_name: 按钮-返回
+  area_type: template
+  pc_rect:
+  - 1826
+  - 34
+  - 1902
+  - 102
+  template_sub_dir: cw_others
+  template_id: adv_layout_back
+  template_match_threshold: 0.8
+  goto_list:
+  - 货币战争-竞争对手图鉴列表

@@ -1,0 +1,142 @@
+screen_id: treasures_light_as_select
+screen_name: 末日幻影-选关
+pc_alt: false
+area_list:
+- area_name: 标题-末日幻影行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 38
+  - 240
+  - 100
+  text: 末日幻影
+  lcs_percent: 0.5
+- area_name: 难度-01
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 400
+  - 940
+  - 545
+  - 1000
+  text: '01'
+  lcs_percent: 0.85
+- area_name: 按钮-前往挑战
+  area_type: text
+  pc_rect:
+  - 740
+  - 800
+  - 1180
+  - 885
+  text: 前往挑战
+  lcs_percent: 0.5
+  goto_list:
+  - 末日幻影-首领信息
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 100
+  goto_list:
+  - 大世界
+- area_name: 按钮-重新挑战
+  area_type: text
+  pc_rect:
+  - 858
+  - 870
+  - 998
+  - 910
+  text: 重新挑战
+  lcs_percent: 0.5
+  goto_list:
+  - 末日幻影-编队
+- area_name: 按钮-更换编队
+  area_type: text
+  pc_rect:
+  - 1665
+  - 715
+  - 1835
+  - 760
+  text: 更换编队
+  lcs_percent: 0.5
+- area_name: 按钮-更换编队确认
+  area_type: text
+  pc_rect:
+  - 990
+  - 645
+  - 1345
+  - 700
+  text: 确认
+  lcs_percent: 0.5
+  goto_list:
+  - 末日幻影-编队
+- area_name: 入口-奇珍琳琅
+  area_type: text
+  pc_rect:
+  - 40
+  - 115
+  - 280
+  - 220
+  text: 奇珍琳琅
+  lcs_percent: 0.5
+  goto_list:
+  - 商店
+- area_name: 入口-祭礼奖励
+  area_type: none
+  pc_rect:
+  - 55
+  - 790
+  - 140
+  - 880
+  goto_list:
+  - 末日幻影-祭礼奖励
+- area_name: 入口-当期信息
+  area_type: text
+  pc_rect:
+  - 900
+  - 505
+  - 1025
+  - 542
+  text: 当期信息
+  lcs_percent: 0.5
+  goto_list:
+  - 末日幻影-当期信息
+- area_name: 按钮-开始挑战
+  area_type: text
+  pc_rect:
+  - 1220
+  - 870
+  - 1350
+  - 910
+  text: 开始挑战
+  lcs_percent: 0.5
+- area_name: 难度-02
+  area_type: text
+  pc_rect:
+  - 683
+  - 940
+  - 828
+  - 1000
+  text: '02'
+  lcs_percent: 0.85
+- area_name: 难度-04
+  area_type: text
+  pc_rect:
+  - 1249
+  - 940
+  - 1394
+  - 1000
+  text: '04'
+  lcs_percent: 0.85
+- area_name: 难度-03
+  area_type: text
+  pc_rect:
+  - 967
+  - 940
+  - 1112
+  - 1000
+  text: '03'
+  lcs_percent: 0.85

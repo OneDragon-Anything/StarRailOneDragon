@@ -1,28 +1,31 @@
+
 from cv2.typing import MatLike
-from typing import List, Optional
 
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils import cv2_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
-from sr_od.config.character_const import Character, CHARACTER_LIST
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.screen_state import common_screen_state
+from sr_od.services.character.character_def import Character
 
 
 class CheckTeamMembersInWorld(SrOperation):
+    """读取当前大世界配队的四名角色(按名字与头像双重识别,未识别出的位置为 None),
+    结果经运行结果 data 返回并同步更新 ctx.team_info。
+    起点:大世界(右侧需显示 4 名角色头像);终点:大世界(原画面,纯读数)。
+    """
 
-    def __init__(self, ctx: SrContext, character_list: Optional[List[Character]] = None):
+    def __init__(self, ctx: SrContext, character_list: list[Character] | None = None):
         """
-        需要在大世界 右侧显示4名角色头像时使用
-        获取组队角色
         :param ctx: 上下文
+        :param character_list: 预填的配队角色(识别只补空位);传 None 全部识别
         """
         SrOperation.__init__(self, ctx, op_name=gt('组队角色判断'))
 
-        self.character_list: List[Character] = [None, None, None, None] if character_list is None else character_list
+        self.character_list: list[Character] = [None, None, None, None] if character_list is None else character_list
 
     @operation_node(name='画面识别', node_max_retry_times=5, is_start_node=True)
     def check_screen(self) -> OperationRoundResult:
@@ -47,14 +50,14 @@ class CheckTeamMembersInWorld(SrOperation):
         for i in range(4):
             if self.character_list[i] is not None:
                 continue
-            area = self.ctx.screen_loader.get_area('大世界', ('队伍-角色名称-%d' % (i + 1)))
+            area = self.ctx.screen_loader.get_area('大世界', f'队伍-角色名称-{i + 1}')
 
             part = cv2_utils.crop_image_only(screen, area.rect)
 
             character_name = self.ctx.ocr.run_ocr_single_line(part)
-            best_character: Optional[Character] = None
-            best_lcs: Optional[int] = None
-            for character in CHARACTER_LIST:
+            best_character: Character | None = None
+            best_lcs: int | None = None
+            for character in self.ctx.character_service.characters:
                 lcs = str_utils.longest_common_subsequence_length(gt(character.cn, 'ocr'), character_name)
                 if lcs == 0:
                     continue
@@ -73,23 +76,22 @@ class CheckTeamMembersInWorld(SrOperation):
         for i in range(4):
             if self.character_list[i] is not None:
                 continue
-            area = self.ctx.screen_loader.get_area('大世界', ('队伍-角色头像-%d' % (i + 1)))
+            area = self.ctx.screen_loader.get_area('大世界', f'队伍-角色头像-{i + 1}')
 
             part = cv2_utils.crop_image_only(screen, area.rect)
             source_kps, source_desc = cv2_utils.feature_detect_and_compute(part)
 
-            for character in CHARACTER_LIST:
-                template = self.ctx.template_loader.get_template('character_avatar', character.id)
+            best_character: Character | None = None
+            best_confidence: float | None = None
+            for entry in self.ctx.character_service.avatar_templates:
+                template_kps, template_desc = entry.info.features
+                mr = cv2_utils.feature_match_for_one(
+                    source_kps, source_desc, template_kps, template_desc,
+                    entry.info.raw.shape[1], entry.info.raw.shape[0])
 
-                if template is None:
-                    log.error('%s 角色头像文件缺失', character.cn)
-                    continue
+                if mr is not None and (best_confidence is None
+                                       or mr.confidence > best_confidence):
+                    best_character = entry.character
+                    best_confidence = float(mr.confidence)
 
-                template_kps, template_desc = template.features
-                mr = cv2_utils.feature_match_for_one(source_kps, source_desc,
-                                                     template_kps, template_desc,
-                                                     template.raw.shape[1], template.raw.shape[0])
-
-                if mr is not None:
-                    self.character_list[i] = character
-                    break
+            self.character_list[i] = best_character

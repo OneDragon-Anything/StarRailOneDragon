@@ -1,0 +1,24 @@
+screen_id: data_bank_relic_list
+screen_name: 智库-遗器图鉴
+pc_alt: false
+area_list:
+- area_name: 锚-已收录
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1560
+  - 45
+  - 1740
+  - 85
+  text: 已收录
+  lcs_percent: 0.5
+- area_name: 标题-遗器
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 95
+  - 60
+  - 360
+  - 100
+  text: 遗器
+  lcs_percent: 0.5

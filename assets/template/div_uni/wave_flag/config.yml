@@ -1,0 +1,8 @@
+sub_dir: div_uni
+template_id: wave_flag
+template_name: 波次小旗
+template_shape: rectangle
+auto_mask: false
+point_list:
+- 57, 9
+- 90, 38

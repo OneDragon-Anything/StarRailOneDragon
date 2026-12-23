@@ -1,0 +1,78 @@
+screen_id: currency_war_plane_transition
+screen_name: 货币战争-位面过渡
+pc_alt: false
+area_list:
+- area_name: 提示-点击空白继续
+  area_type: text
+  pc_rect:
+  - 855
+  - 930
+  - 1065
+  - 990
+  text: 点击空白处继续
+  lcs_percent: 0.5
+- area_name: 标识-位面节点2
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 905
+  - 314
+  - 995
+  - 402
+  text: 位面
+  lcs_percent: 0.5
+- area_name: 标识-位面节点3
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1420
+  - 314
+  - 1535
+  - 402
+  text: 位面
+  lcs_percent: 0.5
+- area_name: 区域-空白点击
+  area_type: none
+  pc_rect:
+  - 1450
+  - 920
+  - 1560
+  - 980
+- area_name: 标识-位面节点1
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 383
+  - 314
+  - 503
+  - 402
+  text: 位面
+  lcs_percent: 0.5
+- area_name: 读区-底部节点行
+  area_type: none
+  pc_rect:
+  - 380
+  - 800
+  - 1545
+  - 905
+- area_name: 读区-位面圆盘1
+  area_type: none
+  pc_rect:
+  - 355
+  - 378
+  - 540
+  - 560
+- area_name: 读区-位面圆盘2
+  area_type: none
+  pc_rect:
+  - 870
+  - 378
+  - 1052
+  - 560
+- area_name: 读区-位面圆盘3
+  area_type: none
+  pc_rect:
+  - 1383
+  - 378
+  - 1572
+  - 560

@@ -1,0 +1,95 @@
+screen_id: div_uni_will_power
+screen_name: 差分宇宙-愿力满盈
+pc_alt: false
+area_list:
+- area_name: 标题-愿力满盈
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 80
+  - 58
+  - 280
+  - 104
+  text: 愿力满盈
+  lcs_percent: 0.6
+- area_name: 标题-选择惊世奇迹
+  area_type: text
+  pc_rect:
+  - 840
+  - 100
+  - 1080
+  - 170
+  text: 选择惊世奇迹
+  lcs_percent: 0.6
+- area_name: 奇迹-1
+  area_type: none
+  pc_rect:
+  - 275
+  - 250
+  - 668
+  - 860
+- area_name: 奇迹-2
+  area_type: none
+  pc_rect:
+  - 764
+  - 250
+  - 1156
+  - 860
+- area_name: 奇迹-3
+  area_type: none
+  pc_rect:
+  - 1252
+  - 250
+  - 1645
+  - 860
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 947
+  - 944
+  - 1353
+  - 1001
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-说明弹窗
+  - 差分宇宙-信标已部署
+- area_name: 按钮-重随
+  area_type: text
+  pc_rect:
+  - 557
+  - 948
+  - 922
+  - 996
+  text: 重随
+  lcs_percent: 0.6
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 865
+  - 965
+  - 1055
+  - 1030
+  text: 点击空白处关闭
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-愿力满盈
+- area_name: 按钮-确认-可点
+  area_type: text
+  pc_rect:
+  - 947
+  - 944
+  - 1353
+  - 1001
+  text: 确认
+  lcs_percent: 0.6
+  color_range:
+  - - 100
+    - 200
+    - 0
+  - - 255
+    - 255
+    - 170
+  goto_list:
+  - 差分宇宙-说明弹窗
+  - 差分宇宙-信标已部署

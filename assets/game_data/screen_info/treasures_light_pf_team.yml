@@ -1,0 +1,156 @@
+screen_id: treasures_light_pf_team
+screen_name: 虚构叙事-编队
+pc_alt: false
+area_list:
+- area_name: 标题-虚构叙事行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 40
+  - 38
+  - 200
+  - 68
+  text: 虚构叙事
+  lcs_percent: 0.5
+- area_name: 标题-编队行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 80
+  - 60
+  - 170
+  - 108
+  text: 编队
+  lcs_percent: 0.5
+- area_name: 按钮-进入故事
+  area_type: text
+  pc_rect:
+  - 1500
+  - 958
+  - 1885
+  - 1012
+  text: 进入故事
+  lcs_percent: 0.5
+- area_name: 行1-槽位1
+  area_type: none
+  pc_rect:
+  - 1290
+  - 745
+  - 1345
+  - 800
+- area_name: 行2-槽位1
+  area_type: none
+  pc_rect:
+  - 1290
+  - 853
+  - 1345
+  - 908
+- area_name: 行1-装配加号
+  area_type: none
+  pc_rect:
+  - 1790
+  - 745
+  - 1870
+  - 815
+- area_name: 行2-装配加号
+  area_type: none
+  pc_rect:
+  - 1790
+  - 853
+  - 1870
+  - 923
+- area_name: 槽位1头像-1
+  area_type: none
+  pc_rect:
+  - 1258
+  - 736
+  - 1334
+  - 812
+- area_name: 槽位1头像-2
+  area_type: none
+  pc_rect:
+  - 1344
+  - 736
+  - 1420
+  - 812
+- area_name: 槽位1头像-3
+  area_type: none
+  pc_rect:
+  - 1430
+  - 736
+  - 1506
+  - 812
+- area_name: 槽位1头像-4
+  area_type: none
+  pc_rect:
+  - 1518
+  - 736
+  - 1594
+  - 812
+- area_name: 槽位2头像-1
+  area_type: none
+  pc_rect:
+  - 1258
+  - 848
+  - 1334
+  - 924
+- area_name: 槽位2头像-2
+  area_type: none
+  pc_rect:
+  - 1344
+  - 848
+  - 1420
+  - 924
+- area_name: 槽位2头像-3
+  area_type: none
+  pc_rect:
+  - 1430
+  - 848
+  - 1506
+  - 924
+- area_name: 槽位2头像-4
+  area_type: none
+  pc_rect:
+  - 1518
+  - 848
+  - 1594
+  - 924
+- area_name: 战意效果-槽1
+  area_type: none
+  pc_rect:
+  - 40
+  - 300
+  - 600
+  - 345
+- area_name: 战意效果-槽2
+  area_type: none
+  pc_rect:
+  - 40
+  - 685
+  - 600
+  - 730
+- area_name: 按钮-行垃圾桶
+  area_type: none
+  pc_rect:
+  - 1804
+  - 663
+  - 1864
+  - 723
+- area_name: 按钮-收起列表
+  area_type: none
+  pc_rect:
+  - 1838
+  - 46
+  - 1888
+  - 92
+- area_name: 按钮-通关阵容
+  area_type: text
+  pc_rect:
+  - 1615
+  - 110
+  - 1895
+  - 166
+  text: 通关阵容
+  lcs_percent: 0.5
+  goto_list:
+  - 逐光捡金-通关阵容推荐

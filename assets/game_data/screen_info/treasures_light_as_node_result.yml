@@ -1,0 +1,60 @@
+screen_id: treasures_light_as_node_result
+screen_name: 末日幻影-节点结算
+pc_alt: false
+area_list:
+- area_name: 标题-挑战结束
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 805
+  - 140
+  - 1105
+  - 365
+  text: 挑战结束
+  lcs_percent: 0.7
+- area_name: 按钮-前往节点二
+  area_type: text
+  pc_rect:
+  - 1109
+  - 875
+  - 1395
+  - 985
+  text: 前往节点二
+  lcs_percent: 0.5
+- area_name: 按钮-返回末日幻影
+  area_type: text
+  pc_rect:
+  - 1109
+  - 875
+  - 1395
+  - 985
+  text: 返回末日幻影
+  lcs_percent: 0.5
+- area_name: 按钮-重新挑战
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 528
+  - 875
+  - 1060
+  - 985
+  text: 重新挑战
+  lcs_percent: 0.7
+- area_name: 按钮-退出
+  area_type: text
+  pc_rect:
+  - 528
+  - 875
+  - 745
+  - 985
+  text: 退出
+  lcs_percent: 0.5
+- area_name: 按钮-返回忘却之庭
+  area_type: text
+  pc_rect:
+  - 1109
+  - 875
+  - 1395
+  - 985
+  text: 返回忘却之庭
+  lcs_percent: 0.5

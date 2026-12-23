@@ -1,0 +1,220 @@
+screen_id: div_uni_choose_next_station
+screen_name: 差分宇宙-选择下一站
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 25
+  - 215
+  - 68
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-选择下一站
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 58
+  - 235
+  - 100
+  text: 选择下一站
+  lcs_percent: 0.8
+- area_name: 按钮-区域说明
+  area_type: text
+  pc_rect:
+  - 1240
+  - 35
+  - 1420
+  - 95
+  text: 区域说明
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-旅行指南
+- area_name: 按钮-查看当前路线
+  area_type: text
+  pc_rect:
+  - 1425
+  - 35
+  - 1625
+  - 95
+  text: 查看当前路线
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-地图
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1660
+  - 40
+  - 1780
+  - 85
+- area_name: 文本-待抽区
+  area_type: text
+  pc_rect:
+  - 20
+  - 620
+  - 190
+  - 705
+  text: 待抽区
+  lcs_percent: 0.6
+- area_name: 读数-待抽区数量
+  area_type: none
+  pc_rect:
+  - 130
+  - 450
+  - 195
+  - 512
+- area_name: 文本-弃牌区
+  area_type: text
+  pc_rect:
+  - 1740
+  - 620
+  - 1905
+  - 705
+  text: 弃牌区
+  lcs_percent: 0.6
+- area_name: 读数-弃牌区数量
+  area_type: none
+  pc_rect:
+  - 1730
+  - 450
+  - 1800
+  - 512
+- area_name: 文本-选择一张站点卡
+  area_type: text
+  pc_rect:
+  - 820
+  - 250
+  - 1100
+  - 292
+  text: 选择一张站点卡
+  lcs_percent: 0.6
+- area_name: 文本-站点卡说明
+  area_type: none
+  pc_rect:
+  - 200
+  - 215
+  - 720
+  - 310
+- area_name: 文本-暂无信标
+  area_type: text
+  pc_rect:
+  - 1100
+  - 235
+  - 1360
+  - 285
+  text: 暂无信标
+  lcs_percent: 0.6
+- area_name: 站点卡-1
+  area_type: none
+  pc_rect:
+  - 443
+  - 437
+  - 690
+  - 835
+- area_name: 站点卡-2
+  area_type: none
+  pc_rect:
+  - 733
+  - 437
+  - 977
+  - 835
+- area_name: 站点卡-3
+  area_type: none
+  pc_rect:
+  - 992
+  - 437
+  - 1237
+  - 835
+- area_name: 站点卡-4
+  area_type: none
+  pc_rect:
+  - 1253
+  - 437
+  - 1500
+  - 835
+- area_name: 按钮-重抽
+  area_type: text
+  pc_rect:
+  - 555
+  - 938
+  - 935
+  - 1002
+  text: 重抽
+  lcs_percent: 0.6
+- area_name: 按钮-确定
+  area_type: text
+  pc_rect:
+  - 900
+  - 938
+  - 1355
+  - 1002
+  text: 确定
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-探索
+  - 差分宇宙-失去站点卡
+- area_name: 按钮-确定-可点
+  area_type: text
+  pc_rect:
+  - 900
+  - 938
+  - 1355
+  - 1002
+  text: 确定
+  lcs_percent: 0.6
+  color_range:
+  - - 0
+    - 0
+    - 0
+  - - 80
+    - 150
+    - 100
+  goto_list:
+  - 差分宇宙-探索
+  - 差分宇宙-失去站点卡
+- area_name: 区域-站点卡带
+  area_type: none
+  pc_rect:
+  - 200
+  - 660
+  - 1720
+  - 790
+- area_name: 区域-卡等级行
+  area_type: none
+  pc_rect:
+  - 200
+  - 650
+  - 1720
+  - 738
+- area_name: 区域-卡类型条
+  area_type: none
+  pc_rect:
+  - 200
+  - 738
+  - 1720
+  - 804
+- area_name: 区域-卡顶选中带
+  area_type: none
+  pc_rect:
+  - 200
+  - 414
+  - 1720
+  - 434
+- area_name: 区域-信标格行
+  area_type: none
+  pc_rect:
+  - 200
+  - 447
+  - 1720
+  - 483
+- area_name: 区域-信标格行-选中
+  area_type: none
+  pc_rect:
+  - 200
+  - 438
+  - 1720
+  - 488

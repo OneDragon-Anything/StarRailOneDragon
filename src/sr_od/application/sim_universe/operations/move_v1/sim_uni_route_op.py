@@ -6,6 +6,7 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
+from sr_od.application.sim_universe.operations.move_v1.calibrate_pos_in_sim_uni import CalibratePosInSimUni
 from sr_od.application.sim_universe.operations.move_v1.move_directly_in_sim_uni import MoveDirectlyInSimUni
 from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUniEnterFight
 from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
@@ -19,8 +20,14 @@ from sr_od.sr_map.sr_map_def import Region
 
 
 class SimUniRunRouteOp(SrOperation):
+    """按预定路线的指令序列逐条执行(移动/交互/等待),巡逻跑完先量位置,走完整个路线;
+    data 返回最新坐标(最后一条是巡逻时,是巡逻后量到的位置)。非 MCP 传参单元:
+    参数为运行时路线对象,仅限代码内调用。
+    起点:模拟宇宙楼层移动画面(路线起点);终点:路线走完(最新坐标)。
+    """
 
     STATUS_ALL_OP_DONE: ClassVar[str] = '执行结束'
+    STATUS_PATROL_DONE: ClassVar[str] = '巡逻完成'
 
     def __init__(self, ctx: SrContext, route: SimUniRoute,
                  config: Optional[SimUniChallengeConfig] = None,
@@ -45,6 +52,7 @@ class SimUniRunRouteOp(SrOperation):
                              op_callback=op_callback)
 
     @node_from(from_name='执行路线指令')
+    @node_from(from_name='巡逻后量位置')
     @operation_node(name='执行路线指令', is_start_node=True)
     def _next_op(self) -> OperationRoundResult:
         """
@@ -72,7 +80,11 @@ class SimUniRunRouteOp(SrOperation):
         else:
             return self.round_fail('未知指令')
 
-        return self.round_by_op_result(op.execute())
+        op_result = op.execute()
+        if current_op.op == operation_const.OP_PATROL and op_result.success:
+            # 巡逻会挪人 用这个状态转「巡逻后量位置」 量到的新位置才往下用
+            return self.round_by_op_result(op_result, status=SimUniRunRouteOp.STATUS_PATROL_DONE)
+        return self.round_by_op_result(op_result)
 
     def move(self, current_op: WorldPatrolRouteOperation, next_op: Optional[WorldPatrolRouteOperation]) -> SrOperation:
         """
@@ -130,6 +142,20 @@ class SimUniRunRouteOp(SrOperation):
             self.current_region = self.ctx.map_data.best_match_region_by_name(
                 gt(self.current_region.cn, 'game'), planet=self.current_region.planet,
                 target_floor=route_item.data[2])
+
+    @node_from(from_name='执行路线指令', status=STATUS_PATROL_DONE)
+    @operation_node(name='巡逻后量位置')
+    def _cal_pos_after_patrol(self) -> OperationRoundResult:
+        """
+        巡逻跑完 原地量一次位置 量到才更新 current_pos
+        :return:
+        """
+        current_lm_info = self.ctx.map_data.get_large_map_info(self.current_region)
+        op = CalibratePosInSimUni(self.ctx, current_lm_info, self.current_pos, config=self.config)
+        op_result = op.execute()
+        if op_result.success:
+            self.current_pos = op_result.data
+        return self.round_by_op_result(op_result)
 
     @node_from(from_name='执行路线指令', status=STATUS_ALL_OP_DONE)
     @operation_node(name='结束')

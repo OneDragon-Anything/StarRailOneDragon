@@ -1,0 +1,61 @@
+screen_id: currency_war_battle_prep_adventure_intro
+screen_name: 货币战争-备战-奇遇介绍
+pc_alt: false
+area_list:
+- area_name: 按钮-空白继续
+  area_type: none
+  pc_rect:
+  - 200
+  - 730
+  - 1300
+  - 830
+- area_name: 读区-奇遇说明
+  area_type: none
+  pc_rect:
+  - 725
+  - 505
+  - 1660
+  - 640
+- area_name: 读区-奇遇气泡
+  area_type: none
+  pc_rect:
+  - 660
+  - 345
+  - 1450
+  - 410
+- area_name: 读区-奇遇标题
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 725
+  - 458
+  - 865
+  - 508
+  text: 本局奇遇
+  lcs_percent: 0.5
+- area_name: 提示-点击空白继续
+  area_type: text
+  pc_rect:
+  - 860
+  - 682
+  - 1060
+  - 728
+  text: 点击空白处继续
+  lcs_percent: 0.5
+- area_name: 标识-备战阶段
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 250
+  - 30
+  - 520
+  - 120
+  text: 备战阶段
+  lcs_percent: 0.5
+- area_name: 读区-伙伴名
+  area_type: none
+  pc_rect:
+  - 520
+  - 580
+  - 685
+  - 635

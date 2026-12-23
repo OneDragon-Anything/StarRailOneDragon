@@ -3,7 +3,7 @@ screen_name: 任务
 pc_alt: false
 area_list:
 - area_name: 按钮-停止追踪
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1118
   - 954
@@ -11,12 +11,8 @@ area_list:
   - 1008
   text: 停止追踪
   lcs_percent: 0.55
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []
 - area_name: 按钮-开始追踪
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1488
   - 960
@@ -24,7 +20,3 @@ area_list:
   - 1006
   text: 开始追踪
   lcs_percent: 0.55
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  goto_list: []

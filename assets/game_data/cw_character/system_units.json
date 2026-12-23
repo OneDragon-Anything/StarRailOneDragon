@@ -1,0 +1,82 @@
+{
+  "佩佩": {
+    "name": "佩佩",
+    "source": "live:招财狗/溜佩佩族召唤",
+    "rightmost": true
+  },
+  "狸小虎": {
+    "name": "狸小虎",
+    "source": "live:龙虎兄弟狸",
+    "rightmost": true
+  },
+  "狸小龙": {
+    "name": "狸小龙",
+    "source": "live:龙虎兄弟狸",
+    "rightmost": true
+  },
+  "狸职狸狸": {
+    "name": "狸职狸狸",
+    "source": "live:狸职手续204001",
+    "rightmost": true
+  },
+  "姵姵": {
+    "name": "姵姵",
+    "source": "孪生姵姵302501(与佩佩同外观)",
+    "rightmost": true
+  },
+  "三月兔": {
+    "name": "三月兔",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "汪汪丹": {
+    "name": "汪汪丹",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "姬奇猫": {
+    "name": "姬奇猫",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "杨叔": {
+    "name": "杨叔",
+    "source": "live:奇遇伙伴·机械支援计划",
+    "rightmost": false
+  },
+  "周天鸽": {
+    "name": "周天鸽",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "菇菇兔": {
+    "name": "菇菇兔",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "不死狼": {
+    "name": "不死狼",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "泡泡狼": {
+    "name": "泡泡狼",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "绯绯狐": {
+    "name": "绯绯狐",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "绷带猫": {
+    "name": "绷带猫",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  },
+  "珠珠鱼": {
+    "name": "珠珠鱼",
+    "source": "奇遇伙伴",
+    "rightmost": false
+  }
+}

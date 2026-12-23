@@ -1,0 +1,101 @@
+screen_id: treasures_light_pf_select
+screen_name: 虚构叙事-选关
+pc_alt: false
+area_list:
+- area_name: 标题-虚构叙事行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 130
+  - 60
+  - 265
+  - 98
+  text: 虚构叙事
+  lcs_percent: 0.5
+- area_name: 入口-奇珍琳琅
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 60
+  - 915
+  - 330
+  - 995
+  text: 奇珍琳琅
+  lcs_percent: 0.5
+  goto_list:
+  - 商店
+- area_name: 纸鹤-关卡01
+  area_type: none
+  pc_rect:
+  - 800
+  - 560
+  - 980
+  - 700
+  goto_list:
+  - 虚构叙事-编队
+- area_name: 纸鹤-关卡02
+  area_type: none
+  pc_rect:
+  - 1100
+  - 325
+  - 1275
+  - 465
+  goto_list:
+  - 虚构叙事-编队
+- area_name: 纸鹤-关卡03
+  area_type: none
+  pc_rect:
+  - 1255
+  - 705
+  - 1430
+  - 845
+  goto_list:
+  - 虚构叙事-编队
+- area_name: 入口-故事馈赠
+  area_type: none
+  pc_rect:
+  - 1785
+  - 910
+  - 1890
+  - 1015
+  goto_list:
+  - 虚构叙事-故事馈赠
+- area_name: 按钮-规则说明
+  area_type: text
+  pc_rect:
+  - 1635
+  - 42
+  - 1775
+  - 92
+  text: 规则说明
+  lcs_percent: 0.5
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 100
+  goto_list:
+  - 大世界-普通
+- area_name: 文本-期名
+  area_type: none
+  pc_rect:
+  - 130
+  - 102
+  - 290
+  - 152
+- area_name: 倒计时文本
+  area_type: none
+  pc_rect:
+  - 180
+  - 165
+  - 310
+  - 202
+- area_name: 提示-快速解锁
+  area_type: none
+  pc_rect:
+  - 1450
+  - 120
+  - 1910
+  - 270

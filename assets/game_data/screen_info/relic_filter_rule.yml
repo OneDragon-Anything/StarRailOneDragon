@@ -1,0 +1,60 @@
+screen_id: relic_filter_rule
+screen_name: 遗器筛选弹窗
+pc_alt: false
+area_list:
+- area_name: 标题-筛选规则
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 398
+  - 248
+  - 532
+  - 296
+  text: 筛选规则
+  lcs_percent: 0.7
+- area_name: TAB-隧洞遗器
+  area_type: text
+  pc_rect:
+  - 812
+  - 336
+  - 935
+  - 370
+  text: 隧洞遗器
+  lcs_percent: 0.5
+- area_name: TAB-位面饰品
+  area_type: text
+  pc_rect:
+  - 1060
+  - 336
+  - 1190
+  - 370
+  text: 位面饰品
+  lcs_percent: 0.5
+- area_name: 按钮-全部清除
+  area_type: text
+  pc_rect:
+  - 570
+  - 780
+  - 932
+  - 842
+  text: 全部清除
+  lcs_percent: 0.5
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 988
+  - 780
+  - 1348
+  - 842
+  text: 确认
+  lcs_percent: 0.5
+  goto_list:
+  - 背包-遗器
+  - 遗器-替换-筛选
+- area_name: 区域-套装列表
+  area_type: none
+  pc_rect:
+  - 486
+  - 405
+  - 1432
+  - 712

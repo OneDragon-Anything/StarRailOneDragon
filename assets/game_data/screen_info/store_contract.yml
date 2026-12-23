@@ -1,0 +1,56 @@
+screen_id: store_contract
+screen_name: 商店-协议商店
+pc_alt: false
+area_list:
+- area_name: 文本-战略合作协议
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 330
+  - 335
+  - 545
+  - 375
+  text: 战略合作协议
+  lcs_percent: 0.85
+- area_name: 商品列表
+  area_type: none
+  pc_rect:
+  - 290
+  - 110
+  - 1790
+  - 620
+- area_name: 菜单-协议商店
+  area_type: none
+  pc_rect:
+  - 110
+  - 470
+  - 285
+  - 545
+- area_name: 菜单-聚灵铸星
+  area_type: none
+  pc_rect:
+  - 110
+  - 270
+  - 285
+  - 345
+- area_name: 文本-获得物品
+  area_type: none
+  pc_rect:
+  - 860
+  - 150
+  - 1060
+  - 195
+- area_name: 读区-货币数量
+  area_type: none
+  pc_rect:
+  - 1655
+  - 42
+  - 1780
+  - 92
+- area_name: 卡槽-网格基准
+  area_type: none
+  pc_rect:
+  - 1285
+  - 150
+  - 1500
+  - 435

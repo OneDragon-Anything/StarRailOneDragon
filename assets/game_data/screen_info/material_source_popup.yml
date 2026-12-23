@@ -1,0 +1,35 @@
+screen_id: material_source_popup
+screen_name: 材料-获取途径弹窗
+pc_alt: false
+area_list:
+- area_name: 文本-获取途径
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 790
+  - 612
+  - 880
+  - 645
+  text: 获取途径
+  lcs_percent: 0.5
+- area_name: 读区-材料名
+  area_type: none
+  pc_rect:
+  - 790
+  - 325
+  - 1110
+  - 368
+- area_name: 途径-第一行
+  area_type: none
+  pc_rect:
+  - 793
+  - 655
+  - 1448
+  - 712
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1436
+  - 326
+  - 1482
+  - 372

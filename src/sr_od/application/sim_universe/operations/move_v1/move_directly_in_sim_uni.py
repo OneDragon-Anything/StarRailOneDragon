@@ -19,14 +19,12 @@ from sr_od.sr_map.mini_map_info import MiniMapInfo
 
 
 class MoveDirectlyInSimUni(MoveDirectly):
+    """模拟宇宙专用直线移动:从起始坐标走向目标点,战斗后自动处理祝福选择,
+    不考虑特殊点。非 MCP 传参单元:参数为运行时地图/坐标对象,仅限代码内调用。
+    起点:模拟宇宙楼层移动画面;终点:目标点附近(战斗打完继续走完)。
     """
-    从当前位置 朝目标点直线前行
-    有简单的脱困功能
+    refind_on_stuck: bool = True  # 模拟宇宙打开被困重找:规则按模拟宇宙的匹配方法量出,别的玩法未标定不开
 
-    模拟宇宙专用
-    - 不需要考虑特殊点
-    - 战斗后需要选择祝福
-    """
     def __init__(self, ctx: SrContext, lm_info: LargeMapInfo,
                  start: Point, target: Point,
                  next_lm_info: Optional[LargeMapInfo] = None,
@@ -58,28 +56,23 @@ class MoveDirectlyInSimUni(MoveDirectly):
         return SimUniEnterFight(self.ctx, config=self.config, first_state=first_state)
 
     def do_cal_pos(self, mm_info: MiniMapInfo,
-                   lm_rect: Rect, verify: VerifyPosInfo) -> Optional[MatchResult]:
+                   lm_rect: Rect | None, verify: VerifyPosInfo | None) -> Optional[MatchResult]:
         """
         真正的计算坐标
         :param mm_info: 当前的小地图信息
-        :param lm_rect: 使用的大地图范围
-        :param verify: 用于验证坐标的信息
+        :param lm_rect: 使用的大地图范围(None=整张大地图)
+        :param verify: 用于验证坐标的信息(None=不做任何位置检查)
         :return:
         """
         try:
-            real_move_time = self.ctx.controller.get_move_time()
             next_pos = cal_pos_utils.sim_uni_cal_pos(
                 self.ctx, self.lm_info, mm_info,
                 lm_rect=lm_rect,
-                running=self.ctx.controller.is_moving,
-                real_move_time=real_move_time,
                 verify=verify)
             if next_pos is None and self.next_lm_info is not None:
                 next_pos = cal_pos_utils.sim_uni_cal_pos(
                     self.ctx, self.next_lm_info, mm_info,
                     lm_rect=lm_rect,
-                    running=self.ctx.controller.is_moving,
-                    real_move_time=real_move_time,
                     verify=verify)
         except Exception:
             next_pos = None

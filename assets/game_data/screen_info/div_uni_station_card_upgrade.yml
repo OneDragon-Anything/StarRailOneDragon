@@ -1,0 +1,42 @@
+screen_id: div_uni_station_card_upgrade
+screen_name: 差分宇宙-站点卡升级
+pc_alt: false
+area_list:
+- area_name: 标题-站点卡升级
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 870
+  - 142
+  - 1050
+  - 192
+  text: 站点卡升级
+  lcs_percent: 0.8
+- area_name: 文本-总数量
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 895
+  - 205
+  - 1025
+  - 255
+  text: 总数量
+  lcs_percent: 0.6
+- area_name: 站点卡列表
+  area_type: none
+  pc_rect:
+  - 660
+  - 350
+  - 1250
+  - 810
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 860
+  - 962
+  - 1060
+  - 1015
+  text: 点击空白处关闭
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-探索

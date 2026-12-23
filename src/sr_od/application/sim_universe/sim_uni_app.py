@@ -1,21 +1,30 @@
-from typing import Optional, ClassVar, Callable
+from typing import ClassVar
 
 from one_dragon.base.operation.operation_edge import node_from
-from one_dragon.base.operation.operation_notify import NotifyTiming, node_notify
 from one_dragon.base.operation.operation_node import operation_node
+from one_dragon.base.operation.operation_notify import NotifyTiming, node_notify
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
-from sr_od.application.sim_universe import sim_universe_const
-from sr_od.application.sim_universe import sim_uni_screen_state
-from sr_od.application.sim_universe.operations.bless.sim_uni_choose_path import SimUniChoosePath
-from sr_od.application.sim_universe.operations.entry.choose_sim_uni_diff import ChooseSimUniDiff
-from sr_od.application.sim_universe.operations.entry.choose_sim_uni_num import ChooseSimUniNum
+from sr_od.application.sim_universe import sim_uni_screen_state, sim_universe_const
+from sr_od.application.sim_universe.operations.auto_run.sim_uni_run_world import (
+    SimUniRunWorld,
+)
+from sr_od.application.sim_universe.operations.bless.sim_uni_choose_path import (
+    SimUniChoosePath,
+)
+from sr_od.application.sim_universe.operations.entry.choose_sim_uni_diff import (
+    ChooseSimUniDiff,
+)
+from sr_od.application.sim_universe.operations.entry.choose_sim_uni_num import (
+    ChooseSimUniNum,
+)
+from sr_od.application.sim_universe.operations.entry.sim_uni_claim_weekly_reward import (
+    SimUniClaimWeeklyReward,
+)
 from sr_od.application.sim_universe.operations.entry.sim_uni_start import SimUniStart
-from sr_od.application.sim_universe.operations.entry.sim_uni_claim_weekly_reward import SimUniClaimWeeklyReward
 from sr_od.application.sim_universe.operations.sim_uni_exit import SimUniExit
-from sr_od.application.sim_universe.operations.auto_run.sim_uni_run_world import SimUniRunWorld
-from sr_od.application.sim_universe.sim_uni_data import SimUniWorldEnum, SimUniPath
+from sr_od.application.sim_universe.sim_uni_data import SimUniPath, SimUniWorldEnum
 from sr_od.application.sr_application import SrApplication
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_transport import GuideTransport
@@ -29,10 +38,7 @@ class SimUniApp(SrApplication):
     STATUS_EXCEPTION: ClassVar[str] = '异常次数过多'
     STATUS_TO_WEEKLY_REWARD: ClassVar[str] = '领取每周奖励'
 
-    def __init__(self, ctx: SrContext,
-                 specified_uni_num: Optional[int] = None,
-                 max_reward_to_get: int = 0,
-                 get_reward_callback: Optional[Callable[[int, int], None]] = None):
+    def __init__(self, ctx: SrContext):
         """
         模拟宇宙应用 需要在大世界中非战斗、非特殊关卡界面中开启
         :param ctx:
@@ -43,11 +49,6 @@ class SimUniApp(SrApplication):
 
         self.current_uni_num: int = 0  # 当前运行的第几宇宙 启动时会先完成运行中的宇宙
 
-        self.specified_uni_num: Optional[int] = specified_uni_num  # 指定宇宙 用于沉浸奖励
-        self.max_reward_to_get: int = max_reward_to_get  # 最多获取多少次奖励
-        self.get_reward_cnt: int = 0  # 当前获取的奖励次数
-        self.get_reward_callback: Optional[Callable[[int, int], None]] = get_reward_callback  # 获取奖励后的回调
-
         self.exception_times: int = 0  # 异常出现次数
         self.not_found_in_survival_times: int = 0  # 在生存索引中找不到模拟宇宙的次数
         self.all_finished: bool = False
@@ -57,13 +58,6 @@ class SimUniApp(SrApplication):
     @operation_node(name='检查运行次数', is_start_node=True)
     def _check_times(self) -> OperationRoundResult:
         self.ctx.init_for_sim_uni()
-
-        if self.specified_uni_num is not None:
-            if self.get_reward_cnt < self.max_reward_to_get:
-                return self.round_success()
-            else:
-                self.all_finished = True
-                return self.round_success(SimUniApp.STATUS_ALL_FINISHED)
 
         if self.exception_times >= 10:
             return self.round_success(SimUniApp.STATUS_EXCEPTION)
@@ -82,9 +76,12 @@ class SimUniApp(SrApplication):
         screen = self.last_screenshot
         state = sim_uni_screen_state.get_sim_uni_initial_screen_state(self.ctx, screen)
 
-        if state == sim_uni_screen_state.ScreenState.SIM_TYPE_NORMAL.value:
-            if self.all_finished:
+        if self.all_finished:
+            # 次数已满:人在模拟宇宙页面就先领每周奖励;不在就不传送开局,直接返回
+            if state in (sim_uni_screen_state.ScreenState.SIM_TYPE_NORMAL.value,
+                         sim_uni_screen_state.ScreenState.SIM_TYPE_EXTEND.value):
                 return self.round_success(SimUniApp.STATUS_TO_WEEKLY_REWARD)
+            return self.round_success(SimUniApp.STATUS_ALL_FINISHED)
 
         return self.round_success(state)
 
@@ -101,10 +98,7 @@ class SimUniApp(SrApplication):
     @node_from(from_name='传送')
     @operation_node(name='选择宇宙')
     def _choose_sim_uni_num(self) -> OperationRoundResult:
-        if self.specified_uni_num is None:
-            world = SimUniWorldEnum[self.ctx.sim_uni_config.weekly_uni_num]
-        else:
-            world = SimUniWorldEnum['WORLD_%02d' % self.specified_uni_num]
+        world = SimUniWorldEnum[self.ctx.sim_uni_config.weekly_uni_num]
 
         op = ChooseSimUniNum(self.ctx, world.value.idx)
         op_result = op.execute()
@@ -141,19 +135,11 @@ class SimUniApp(SrApplication):
     @operation_node(name='自动宇宙')
     def _run_world(self) -> OperationRoundResult:
         uni_challenge_config = self.ctx.sim_uni_config.get_challenge_config(self.current_uni_num)
-        get_reward = self.current_uni_num == self.specified_uni_num  # 只有当前宇宙和开拓力需要的宇宙是同一个 才能拿奖励
 
         op = SimUniRunWorld(self.ctx, self.current_uni_num,
-                            config=uni_challenge_config,
-                            max_reward_to_get=self.max_reward_to_get - self.get_reward_cnt if get_reward else 0,
-                            get_reward_callback=self._on_sim_uni_get_reward if get_reward else None
+                            config=uni_challenge_config
                             )
         return self.round_by_op_result(op.execute())
-
-    def _on_sim_uni_get_reward(self, use_power: int, user_qty: int):
-        self.get_reward_cnt += 1
-        if self.get_reward_callback is not None:
-            self.get_reward_callback(use_power, user_qty)
 
     @node_from(from_name='自动宇宙', success=False)
     @operation_node(name='自动宇宙发生异常')
@@ -179,6 +165,7 @@ class SimUniApp(SrApplication):
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='检查运行次数', status=STATUS_EXCEPTION)
+    @node_from(from_name='识别初始画面', status=STATUS_ALL_FINISHED)
     @node_from(from_name='领取每周奖励')
     @node_from(from_name='领取每周奖励', success=False)
     @node_notify(when=NotifyTiming.CURRENT_DONE)
@@ -192,7 +179,7 @@ def __debug():
     ctx = SrContext()
     ctx.init_by_config()
     ctx.init_for_sim_uni()
-    ctx.start_running()
+    ctx.run_context.start_running()
     op = SimUniApp(ctx)
     op.execute()
 

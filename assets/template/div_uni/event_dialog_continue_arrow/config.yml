@@ -1,0 +1,8 @@
+sub_dir: div_uni
+template_id: event_dialog_continue_arrow
+template_name: 事件对话继续箭头
+template_shape: rectangle
+auto_mask: true
+point_list:
+- 1563, 713
+- 1593, 744

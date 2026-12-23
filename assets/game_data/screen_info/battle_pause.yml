@@ -1,0 +1,59 @@
+screen_id: battle_pause
+screen_name: 战斗-暂停面板
+pc_alt: false
+area_list:
+- area_name: 标识-战斗暂停
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 40
+  - 230
+  - 72
+  text: 战斗暂停
+  lcs_percent: 0.7
+- area_name: 标识-关卡信息
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 68
+  - 230
+  - 100
+  text: 关卡信息
+  lcs_percent: 0.7
+- area_name: 按钮-结束战斗并结算
+  area_type: text
+  pc_rect:
+  - 1140
+  - 950
+  - 1350
+  - 1015
+  text: 结束战斗并结算/返回虚构叙事/撤退
+  lcs_percent: 0.5
+- area_name: 按钮-继续战斗
+  area_type: text
+  pc_rect:
+  - 1540
+  - 950
+  - 1740
+  - 1015
+  text: 继续战斗
+  lcs_percent: 0.7
+- area_name: 按钮-关闭X
+  area_type: none
+  pc_rect:
+  - 1830
+  - 35
+  - 1892
+  - 98
+- area_name: 标识-通关目标
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 298
+  - 215
+  - 350
+  text: 通关目标
+  lcs_percent: 0.5

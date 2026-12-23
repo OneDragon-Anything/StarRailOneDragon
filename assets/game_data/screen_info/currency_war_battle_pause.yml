@@ -1,0 +1,61 @@
+screen_id: currency_war_battle_pause
+screen_name: 货币战争-战斗暂停
+app_id: currency_war
+pc_alt: false
+area_list:
+- area_name: 标识-战斗暂停
+  area_type: text
+  pc_rect:
+  - 92
+  - 26
+  - 196
+  - 74
+  text: 战斗暂停
+  lcs_percent: 0.5
+- area_name: 标识-关卡信息
+  area_type: text
+  pc_rect:
+  - 96
+  - 50
+  - 214
+  - 104
+  text: 关卡信息
+  lcs_percent: 0.5
+- area_name: 按钮-撤退
+  area_type: text
+  pc_rect:
+  - 1180
+  - 955
+  - 1265
+  - 1008
+  text: 撤退
+  lcs_percent: 0.5
+- area_name: 按钮-继续战斗
+  area_type: text
+  pc_rect:
+  - 1568
+  - 955
+  - 1690
+  - 1008
+  text: 继续战斗
+  lcs_percent: 0.5
+- area_name: 按钮-重新挑战
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 228
+  - 955
+  - 352
+  - 1008
+  text: 重新挑战
+  lcs_percent: 0.5
+- area_name: 标识-当前进度
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 715
+  - 192
+  - 885
+  - 244
+  text: 当前进度
+  lcs_percent: 0.5

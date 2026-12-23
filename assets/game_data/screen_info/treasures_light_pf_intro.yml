@@ -1,0 +1,36 @@
+screen_id: treasures_light_pf_intro
+screen_name: 虚构叙事-开场
+pc_alt: false
+area_list:
+- area_name: 标题-虚构叙事行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 15
+  - 5
+  - 140
+  - 38
+  text: 虚构叙事
+  lcs_percent: 0.5
+- area_name: 按钮-开启故事
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1290
+  - 855
+  - 1675
+  - 925
+  text: 开启故事
+  lcs_percent: 0.5
+  goto_list:
+  - 逐光捡金
+- area_name: 标签-已更新
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1400
+  - 355
+  - 1570
+  - 410
+  text: 已更新
+  lcs_percent: 0.5

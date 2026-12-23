@@ -1,0 +1,6 @@
+sub_dir: cw_others
+template_id: hack_mod_data_copier
+template_name: 数据拷贝仪(穿着状态)
+template_shape: rectangle
+auto_mask: false
+point_list: []

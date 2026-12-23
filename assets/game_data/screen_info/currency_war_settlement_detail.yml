@@ -1,0 +1,52 @@
+screen_id: currency_war_settlement_detail
+screen_name: 货币战争-结算-对局详情
+pc_alt: true
+area_list:
+- area_name: 标识-对局未完成
+  area_type: text
+  pc_rect:
+  - 435
+  - 175
+  - 600
+  - 222
+  text: 对局未完成
+  lcs_percent: 0.8
+- area_name: 标识-投资环境
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1120
+  - 705
+  - 1310
+  - 740
+  text: 投资环境
+  lcs_percent: 0.8
+- area_name: 按钮-下一页
+  area_type: text
+  pc_rect:
+  - 905
+  - 876
+  - 1015
+  - 922
+  text: 下一页
+  lcs_percent: 0.8
+- area_name: 标识-我的阵容
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 745
+  - 368
+  - 880
+  - 412
+  text: 我的阵容
+  lcs_percent: 0.8
+- area_name: 标识-主角光环
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 745
+  - 708
+  - 880
+  - 752
+  text: 主角光环
+  lcs_percent: 0.8

@@ -1,0 +1,158 @@
+screen_id: guide_daily_training
+screen_name: 指南-每日实训
+pc_alt: false
+area_list:
+- area_name: 标识-标题-每日实训
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 95
+  - 62
+  - 230
+  - 96
+  text: 每日实训
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 95
+  goto_list:
+  - 菜单
+- area_name: 活跃度-当前值
+  area_type: none
+  pc_rect:
+  - 305
+  - 320
+  - 385
+  - 375
+- area_name: 礼物-100档
+  area_type: none
+  pc_rect:
+  - 597
+  - 278
+  - 677
+  - 355
+- area_name: 礼物-200档
+  area_type: none
+  pc_rect:
+  - 841
+  - 278
+  - 921
+  - 355
+- area_name: 礼物-300档
+  area_type: none
+  pc_rect:
+  - 1084
+  - 278
+  - 1164
+  - 355
+- area_name: 礼物-400档
+  area_type: none
+  pc_rect:
+  - 1342
+  - 278
+  - 1422
+  - 355
+- area_name: 礼物-500档
+  area_type: none
+  pc_rect:
+  - 1571
+  - 278
+  - 1651
+  - 355
+- area_name: 任务卡-首卡按钮
+  area_type: none
+  pc_rect:
+  - 280
+  - 790
+  - 545
+  - 865
+- area_name: 任务卡-滚动区
+  area_type: none
+  pc_rect:
+  - 230
+  - 395
+  - 1660
+  - 890
+- area_name: 文本-刷新时间
+  area_type: none
+  pc_rect:
+  - 1300
+  - 900
+  - 1640
+  - 945
+- area_name: TAB-行动摘要
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: operation_briefing
+  template_match_threshold: 0.7
+  goto_list:
+  - 星际和平指南
+- area_name: TAB-每日实训
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: daily_training
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-每日实训
+- area_name: TAB-生存索引
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: survival_index
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-生存索引
+- area_name: TAB-旷宇纷争
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: simulated_universe
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-旷宇纷争
+- area_name: TAB-逐光捡金
+  area_type: template
+  pc_rect:
+  - 695
+  - 185
+  - 755
+  - 250
+  template_sub_dir: guide
+  template_id: treasures_lightward
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-逐光捡金
+- area_name: TAB-开拓历程
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: strategic_training
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-开拓历程

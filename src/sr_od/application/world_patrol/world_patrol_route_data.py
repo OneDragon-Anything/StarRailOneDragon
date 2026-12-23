@@ -160,11 +160,6 @@ class WorldPatrolRouteData:
         return route_path
 
     def create_new_route(self, tp: SpecialPoint, author: str, personal: bool = True) -> WorldPatrolRoute:
-        """
-        根据传送点 创建一条路线
-        :param tp:
-        :return:
-        """
         route_path = self.get_new_route_path(tp, personal)
         return WorldPatrolRoute(tp, {
             'author': [author],

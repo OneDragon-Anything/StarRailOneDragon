@@ -5,7 +5,7 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
-from sr_od.application.sim_universe import sim_uni_screen_state
+from sr_od.application.sim_universe import sim_uni_collect_hooks, sim_uni_screen_state
 from sr_od.application.sim_universe.operations.auto_run.reset_sim_uni_level import ResetSimUniLevel
 from sr_od.application.sim_universe.operations.auto_run.sim_uni_wait_level_start import SimUniWaitLevelStart
 from sr_od.application.sim_universe.operations.move_v1.move_to_next_level import MoveToNextLevel
@@ -27,22 +27,28 @@ from sr_od.sr_map import mini_map_utils
 
 
 class SimUniRunLevel(SrOperation):
+    """识别当前楼层类型(战斗/事件/休整/精英/首领)并完整通关整层,直到进入
+    下一层或首领通关;卡死时自动暂离重进(有重置上限)。战斗失败等异常交外层。
+    战斗层匹配到预录路线时,目标检测算法开场识别不到内容就改走预录路线。
+    起点:模拟宇宙某层移动画面;终点:下一层移动画面,或首领通关(状态
+    「首领通关」)/ 达重置上限失败。
+
+    :param world_num: 第几宇宙,1~8
+    :param force_yolo: 路线强制只用画面目标检测找目标,不看小地图上的红点和事件图标。
+        排查画面识别的问题时传 True;不传时先看小地图。
+    :param skip_check_members: 跳过配队检测
+    :param config: 挑战配置,运行时对象,经 MCP 调用时不能传;不传用 ctx 的当前配置
+    :param op_callback: 运行结束回调,运行时对象,仅限代码内调用
+    """
 
     STATUS_BOSS_CLEARED: ClassVar[str] = '首领通关'
     STATUS_NO_RESET: ClassVar[str] = '失败到达重置上限'
 
     def __init__(self, ctx: SrContext, world_num: int,
                  config: Optional[SimUniChallengeConfig] = None,
-                 max_reward_to_get: int = 0,
-                 get_reward_callback: Optional[Callable[[int, int], None]] = None,
                  op_callback: Optional[Callable[[OperationResult], None]] = None,
-                 skip_check_members: bool = False):
-        """
-        模拟宇宙中 识别楼层类型并运行
-        完整通过整个楼层 进入下个楼层或通关后退出
-        异常情况交由外层处理
-        - 战斗失败
-        """
+                 skip_check_members: bool = False,
+                 force_yolo: bool = False):
         op_name = '%s %s %s' % (
             gt('模拟宇宙', 'game'),
             gt('第%s世界' % UNI_NUM_CN[world_num], 'game'),
@@ -58,23 +64,16 @@ class SimUniRunLevel(SrOperation):
         if config is None:
             ctx.sim_uni_info.world_num = world_num
             self.config = ctx.sim_uni_challenge_config
-        self.max_reward_to_get: int = max_reward_to_get  # 最多获取多少次奖励
-        self.get_reward_callback: Optional[Callable[[int, int], None]] = get_reward_callback  # 获取奖励后的回调
         self.reset_times: int = 0  # 重置次数
         self.skip_check_members: bool = skip_check_members  # 是否跳过配队检测
+        self.recorded_route_tried: bool = False  # 本层是否已经试过按预录路线走
+        self.force_yolo: bool = force_yolo  # 路线强制只用画面目标检测
 
     def handle_init(self) -> Optional[OperationRoundResult]:
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         self.level_type = None
         self.route = None
         self.reset_times = 0
+        self.recorded_route_tried = False
 
         return None
 
@@ -113,6 +112,8 @@ class SimUniRunLevel(SrOperation):
         self.level_type = sim_uni_screen_state.get_level_type(self.ctx, screen)
 
         if self.level_type is None:
+            # 采集钩子(临时,采证后整段删除):楼层识别空轮无现场帧,存图取证,bot 不停
+            sim_uni_collect_hooks.collect_level_type_fail(screen, self.node_retry_times)
             return self.round_retry('匹配楼层类型失败', wait=1)
         else:
             return self.round_success()
@@ -166,8 +167,21 @@ class SimUniRunLevel(SrOperation):
         else:
             return self.round_by_op_result(op_result)
 
+    @node_from(from_name='按类型运行路线指令v1', success=False, status=SimUniRunCombatRouteV2.STATUS_NOTHING_AT_START)
+    @operation_node(name='按预录路线走')
+    def _route_by_recorded(self) -> OperationRoundResult:
+        """
+        目标检测算法开场识别不到内容时,改按预录路线走完本层
+        :return:
+        """
+        self.recorded_route_tried = True
+        op = SimUniRunCombatRoute(self.ctx, self.world_num, self.level_type, self.route, config=self.config)
+        return self.round_by_op_result(op.execute())
+
     @node_from(from_name='匹配路线', success=False)  # 没有设置路线也尝试使用v2算法
     @node_from(from_name='按类型运行路线指令v1', success=False, status=MoveDirectly.STATUS_NO_POS) # 部分v1的失败情况 可以使用v2兜底
+    @node_from(from_name='按预录路线走', success=False, status=MoveDirectly.STATUS_NO_POS)
+    @node_from(from_name='按预录路线走', success=False, status=MoveToNextLevel.STATUS_ENTRY_NOT_FOUND)
     @operation_node(name='按类型运行路线指令v2')
     def _route_op_v2(self) -> OperationRoundResult:
         """
@@ -180,24 +194,26 @@ class SimUniRunLevel(SrOperation):
         """
         1. 匹配路线失败时 使用v2算法
         2. 根据匹配路线中的配置 选择使用的算法
+        3. 路线配置为v2、且本层还没试过预录路线时,v2 开场识别不到内容就交棒给预录路线
         :return:
         """
         if self.level_type == SimUniLevelTypeEnum.COMBAT.value:
-            if self.route is None or self.route.algo == 2 or only_v2:
-                return SimUniRunCombatRouteV2(self.ctx, self.level_type)
-            else:
-                return SimUniRunCombatRoute(self.ctx, self.world_num, self.level_type, self.route, config=self.config)
+            if self.route is None or only_v2:
+                return SimUniRunCombatRouteV2(self.ctx, self.level_type, force_yolo=self.force_yolo)
+            if self.route.algo == 2:
+                return SimUniRunCombatRouteV2(self.ctx, self.level_type,
+                                              exit_if_nothing_at_start=not self.recorded_route_tried,
+                                              force_yolo=self.force_yolo)
+            return SimUniRunCombatRoute(self.ctx, self.world_num, self.level_type, self.route, config=self.config)
         elif self.level_type == SimUniLevelTypeEnum.EVENT.value or \
                 self.level_type == SimUniLevelTypeEnum.TRANSACTION.value or \
                 self.level_type == SimUniLevelTypeEnum.ENCOUNTER.value:
-            return SimUniRunEventRouteV2(self.ctx, self.level_type)
+            return SimUniRunEventRouteV2(self.ctx, self.level_type, force_yolo=self.force_yolo)
         elif self.level_type == SimUniLevelTypeEnum.RESPITE.value:
             return SimUniRunRespiteRouteV2(self.ctx, self.level_type)
         elif self.level_type == SimUniLevelTypeEnum.ELITE.value or \
                 self.level_type == SimUniLevelTypeEnum.BOSS.value:
-            return SimUniRunEliteRouteV2(self.ctx, self.level_type,
-                                         max_reward_to_get=self.max_reward_to_get,
-                                         get_reward_callback=self.get_reward_callback)
+            return SimUniRunEliteRouteV2(self.ctx, self.level_type)
         else:
             return None
 
@@ -221,7 +237,7 @@ def __debug():
     ctx = SrContext()
     ctx.init_by_config()
     ctx.init_for_sim_uni()
-    ctx.start_running()
+    ctx.run_context.start_running()
     op = SimUniRunLevel(ctx, world_num=8)
     op.execute()
 

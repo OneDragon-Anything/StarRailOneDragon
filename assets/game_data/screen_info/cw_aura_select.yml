@@ -1,0 +1,284 @@
+screen_id: cw_aura_select
+screen_name: 货币战争-主角光环选择
+pc_alt: false
+area_list:
+- area_name: 标识-主角光环标题
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 655
+  - 60
+  - 1275
+  - 115
+  text: 选择一个角色获得主角光环
+  lcs_percent: 0.5
+- area_name: 按钮-返回备战界面
+  area_type: text
+  pc_rect:
+  - 1620
+  - 42
+  - 1908
+  - 98
+  text: 返回备战界面
+  lcs_percent: 0.5
+- area_name: 卡-左光环
+  area_type: none
+  pc_rect:
+  - 230
+  - 200
+  - 610
+  - 770
+- area_name: 卡-右光环
+  area_type: none
+  pc_rect:
+  - 1320
+  - 225
+  - 1680
+  - 760
+- area_name: 槽-中央主角槽
+  area_type: none
+  pc_rect:
+  - 902
+  - 384
+  - 1018
+  - 502
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 860
+  - 925
+  - 1150
+  - 985
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-刷新左
+  area_type: none
+  pc_rect:
+  - 295
+  - 785
+  - 545
+  - 825
+- area_name: 按钮-刷新右
+  area_type: none
+  pc_rect:
+  - 1390
+  - 780
+  - 1615
+  - 820
+- area_name: 读区-选择状态
+  area_type: none
+  pc_rect:
+  - 745
+  - 875
+  - 1305
+  - 910
+- area_name: 前排-1
+  area_type: none
+  pc_rect:
+  - 760
+  - 564
+  - 852
+  - 678
+- area_name: 前排-2
+  area_type: none
+  pc_rect:
+  - 862
+  - 564
+  - 954
+  - 678
+- area_name: 前排-3
+  area_type: none
+  pc_rect:
+  - 965
+  - 564
+  - 1057
+  - 678
+- area_name: 前排-4
+  area_type: none
+  pc_rect:
+  - 1068
+  - 564
+  - 1160
+  - 678
+- area_name: 后排-1
+  area_type: none
+  pc_rect:
+  - 666
+  - 704
+  - 758
+  - 816
+- area_name: 后排-2
+  area_type: none
+  pc_rect:
+  - 766
+  - 704
+  - 858
+  - 816
+- area_name: 后排-3
+  area_type: none
+  pc_rect:
+  - 864
+  - 704
+  - 956
+  - 816
+- area_name: 后排-4
+  area_type: none
+  pc_rect:
+  - 963
+  - 704
+  - 1055
+  - 816
+- area_name: 后排-5
+  area_type: none
+  pc_rect:
+  - 1062
+  - 704
+  - 1154
+  - 816
+- area_name: 后排-6
+  area_type: none
+  pc_rect:
+  - 1161
+  - 704
+  - 1253
+  - 816
+- area_name: 后排9槽-1
+  area_type: none
+  pc_rect:
+  - 519
+  - 704
+  - 611
+  - 816
+- area_name: 后排9槽-2
+  area_type: none
+  pc_rect:
+  - 618
+  - 704
+  - 710
+  - 816
+- area_name: 后排9槽-3
+  area_type: none
+  pc_rect:
+  - 716
+  - 704
+  - 808
+  - 816
+- area_name: 后排9槽-4
+  area_type: none
+  pc_rect:
+  - 814
+  - 704
+  - 906
+  - 816
+- area_name: 后排9槽-5
+  area_type: none
+  pc_rect:
+  - 914
+  - 704
+  - 1006
+  - 816
+- area_name: 后排9槽-6
+  area_type: none
+  pc_rect:
+  - 1013
+  - 704
+  - 1105
+  - 816
+- area_name: 后排9槽-7
+  area_type: none
+  pc_rect:
+  - 1111
+  - 704
+  - 1203
+  - 816
+- area_name: 后排9槽-8
+  area_type: none
+  pc_rect:
+  - 1210
+  - 704
+  - 1302
+  - 816
+- area_name: 后排9槽-9
+  area_type: none
+  pc_rect:
+  - 1308
+  - 704
+  - 1400
+  - 816
+- area_name: 后排7槽-1
+  area_type: none
+  pc_rect:
+  - 618
+  - 704
+  - 710
+  - 816
+- area_name: 后排7槽-2
+  area_type: none
+  pc_rect:
+  - 716
+  - 704
+  - 808
+  - 816
+- area_name: 后排7槽-3
+  area_type: none
+  pc_rect:
+  - 814
+  - 704
+  - 906
+  - 816
+- area_name: 后排7槽-4
+  area_type: none
+  pc_rect:
+  - 914
+  - 704
+  - 1006
+  - 816
+- area_name: 后排7槽-5
+  area_type: none
+  pc_rect:
+  - 1013
+  - 704
+  - 1105
+  - 816
+- area_name: 后排7槽-6
+  area_type: none
+  pc_rect:
+  - 1111
+  - 704
+  - 1203
+  - 816
+- area_name: 后排7槽-7
+  area_type: none
+  pc_rect:
+  - 1210
+  - 704
+  - 1302
+  - 816
+- area_name: 读区-左光束
+  area_type: none
+  pc_rect:
+  - 630
+  - 250
+  - 820
+  - 340
+- area_name: 读区-右光束
+  area_type: none
+  pc_rect:
+  - 1100
+  - 250
+  - 1290
+  - 340
+- area_name: 标识-金币图案
+  area_type: none
+  pc_rect:
+  - 1296
+  - 926
+  - 1514
+  - 980
+- area_name: 文本-金币数
+  area_type: none
+  pc_rect:
+  - 1355
+  - 930
+  - 1545
+  - 980

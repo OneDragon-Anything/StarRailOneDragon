@@ -1,0 +1,6 @@
+sub_dir: cw_others
+template_id: gold_icon
+template_name: 金币图标
+template_shape: rectangle
+auto_mask: false
+point_list: []

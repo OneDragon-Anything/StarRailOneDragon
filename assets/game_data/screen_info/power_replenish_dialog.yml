@@ -1,0 +1,93 @@
+screen_id: power_replenish_dialog
+screen_name: 开拓力补充弹窗
+pc_alt: false
+area_list:
+- area_name: 标题-开拓力补充弹窗
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 860
+  - 325
+  - 1060
+  - 380
+  text: 开拓力补充
+  lcs_percent: 0.8
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 590
+  - 707
+  - 905
+  - 759
+  text: 取消
+  lcs_percent: 0.6
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1100
+  - 705
+  - 1250
+  - 765
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 卡片行-图标带
+  area_type: none
+  pc_rect:
+  - 740
+  - 430
+  - 1420
+  - 545
+- area_name: 卡-后备开拓力图标-未选中
+  area_type: template
+  pc_rect:
+  - 740
+  - 430
+  - 1420
+  - 545
+  template_sub_dir: challenge_mission
+  template_id: power_card_reserve_unselected
+  template_match_threshold: 0.7
+- area_name: 卡-后备开拓力图标-选中
+  area_type: template
+  pc_rect:
+  - 740
+  - 430
+  - 1420
+  - 545
+  template_sub_dir: challenge_mission
+  template_id: power_card_reserve_selected
+  template_match_threshold: 0.7
+- area_name: 卡-燃料图标-未选中
+  area_type: template
+  pc_rect:
+  - 740
+  - 430
+  - 1420
+  - 545
+  template_sub_dir: challenge_mission
+  template_id: power_card_fuel_unselected
+  template_match_threshold: 0.7
+- area_name: 卡-燃料图标-选中
+  area_type: template
+  pc_rect:
+  - 740
+  - 430
+  - 1420
+  - 545
+  template_sub_dir: challenge_mission
+  template_id: power_card_fuel_selected
+  template_match_threshold: 0.7
+- area_name: 卡片行-数量带
+  area_type: none
+  pc_rect:
+  - 740
+  - 545
+  - 1420
+  - 580
+- area_name: 顶栏-资源条
+  area_type: none
+  pc_rect:
+  - 1250
+  - 40
+  - 1800
+  - 92

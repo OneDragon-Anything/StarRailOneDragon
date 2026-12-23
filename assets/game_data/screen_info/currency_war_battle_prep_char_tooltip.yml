@@ -1,0 +1,14 @@
+screen_id: currency_war_battle_prep_char_tooltip
+screen_name: 货币战争-备战-角色信息提示
+pc_alt: false
+area_list:
+- area_name: 标识-携带装备
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1395
+  - 615
+  - 1700
+  - 700
+  text: 携带装备
+  lcs_percent: 0.75

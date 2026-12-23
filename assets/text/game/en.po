@@ -1,5 +1,47 @@
+#
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "开拓等级"
+msgstr "Trailblaze Level"
+
+msgid "语言"
+msgstr "Language"
+
+msgid "图像"
+msgstr "Graphics"
+
+msgid "资源下载"
+msgstr "Resource Download"
+
+msgid "文本资源管理"
+msgstr "Text Resource Management"
+
+msgid "智库"
+msgstr "Data Bank"
+
+msgid "已收录"
+msgstr "Indexed"
+
+msgid "光锥"
+msgstr "Light Cones"
+
+msgid "角色"
+msgstr "Characters"
+
+msgid "遗器"
+msgstr "Relics"
+
+msgid "敌对物种"
+msgstr "Enemy Creatures"
+
+msgid "星神"
+msgstr "Aeons"
+
+msgid "派系"
+msgstr "Factions"
+
+msgid "专有名词"
+msgstr "Terms"

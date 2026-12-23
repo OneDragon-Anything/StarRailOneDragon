@@ -1,0 +1,21 @@
+screen_id: currency_war_shop_refresh_odds
+screen_name: 货币战争-商店刷新概率表
+pc_alt: false
+area_list:
+- area_name: 标识-刷新概率表
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 380
+  - 235
+  - 620
+  - 290
+  text: 商店刷新概率
+  lcs_percent: 0.5
+- area_name: 按钮-关闭概率表
+  area_type: none
+  pc_rect:
+  - 1471
+  - 233
+  - 1531
+  - 293

@@ -1,0 +1,40 @@
+screen_id: warp_star_invitation
+screen_name: 跃迁-星缘相邀
+pc_alt: false
+area_list:
+- area_name: 文本-星缘相邀角色
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 850
+  - 195
+  - 1070
+  - 240
+  text: 星缘相邀角色
+  lcs_percent: 0.5
+- area_name: 按钮-编辑
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 735
+  - 888
+  - 1185
+  - 942
+  text: 编辑
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1830
+  - 40
+  - 1890
+  - 100
+  goto_list:
+  - 跃迁
+- area_name: 按钮-规则说明
+  area_type: none
+  pc_rect:
+  - 1615
+  - 42
+  - 1775
+  - 88

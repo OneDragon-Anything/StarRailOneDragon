@@ -1,0 +1,112 @@
+screen_id: div_uni_battle
+screen_name: 差分宇宙-战斗
+pc_alt: false
+area_list:
+- area_name: 读数-波次
+  area_type: none
+  pc_rect:
+  - 52
+  - 6
+  - 150
+  - 42
+- area_name: 区域-敌方列表
+  area_type: none
+  pc_rect:
+  - 38
+  - 50
+  - 250
+  - 430
+- area_name: 读区-顶部单位条
+  area_type: none
+  pc_rect:
+  - 1325
+  - 25
+  - 1575
+  - 78
+- area_name: 读区-敌方信息条
+  area_type: none
+  pc_rect:
+  - 1615
+  - 90
+  - 1900
+  - 165
+- area_name: 按钮-倍速
+  area_type: none
+  pc_rect:
+  - 1620
+  - 22
+  - 1710
+  - 68
+- area_name: 按钮-自动战斗开关
+  area_type: none
+  pc_rect:
+  - 1712
+  - 25
+  - 1808
+  - 72
+- area_name: 按钮-暂停
+  area_type: none
+  pc_rect:
+  - 1835
+  - 22
+  - 1892
+  - 72
+- area_name: 读区-我方血量
+  area_type: none
+  pc_rect:
+  - 260
+  - 935
+  - 1030
+  - 970
+- area_name: 读数-战技点
+  area_type: none
+  pc_rect:
+  - 1395
+  - 925
+  - 1545
+  - 1000
+- area_name: 按钮-攻击
+  area_type: none
+  pc_rect:
+  - 1745
+  - 885
+  - 1835
+  - 975
+- area_name: 标识-敌方行动中
+  area_type: text
+  pc_rect:
+  - 1640
+  - 974
+  - 1900
+  - 1018
+  text: 敌方行动中
+  lcs_percent: 0.9
+- area_name: 标识-我方行动中
+  area_type: text
+  pc_rect:
+  - 1640
+  - 974
+  - 1900
+  - 1018
+  text: 我方行动中
+  lcs_percent: 0.9
+- area_name: 图标-波次小旗
+  area_type: template
+  pc_rect:
+  - 47
+  - 0
+  - 100
+  - 48
+  template_sub_dir: div_uni
+  template_id: wave_flag
+  template_match_threshold: 0.9
+- area_name: 图标-暂停按钮
+  area_type: template
+  pc_rect:
+  - 1842
+  - 27
+  - 1881
+  - 69
+  template_sub_dir: div_uni
+  template_id: pause_icon
+  template_match_threshold: 0.9

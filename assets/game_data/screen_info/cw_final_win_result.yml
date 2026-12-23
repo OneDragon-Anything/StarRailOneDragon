@@ -1,0 +1,51 @@
+screen_id: cw_final_win_result
+screen_name: 货币战争-结算-通关-战果
+pc_alt: false
+area_list:
+- area_name: 标识-挑战成功
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 800
+  - 180
+  - 1115
+  - 290
+  text: 挑战成功
+  lcs_percent: 0.9
+- area_name: 标识-对局评价
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 660
+  - 340
+  - 830
+  - 405
+  text: 对局评价
+  lcs_percent: 0.5
+- area_name: 文本-小队生命值
+  area_type: text
+  pc_rect:
+  - 840
+  - 265
+  - 1080
+  - 325
+  text: 小队生命值
+  lcs_percent: 0.5
+- area_name: 文本-当前职级
+  area_type: text
+  pc_rect:
+  - 1100
+  - 340
+  - 1250
+  - 405
+  text: 当前职级
+  lcs_percent: 0.5
+- area_name: 按钮-下一步
+  area_type: text
+  pc_rect:
+  - 900
+  - 855
+  - 1020
+  - 935
+  text: 下一步
+  lcs_percent: 0.5

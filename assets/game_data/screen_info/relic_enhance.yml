@@ -1,0 +1,81 @@
+screen_id: relic_enhance
+screen_name: 遗器强化
+pc_alt: true
+area_list:
+- area_name: 标题-遗器详情
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 100
+  - 38
+  - 190
+  - 70
+  text: 遗器详情
+  lcs_percent: 0.5
+- area_name: 标识-规则说明
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1466
+  - 46
+  - 1546
+  - 78
+  text: 规则说明
+  lcs_percent: 0.5
+- area_name: 读区-等级经验
+  area_type: none
+  pc_rect:
+  - 1485
+  - 118
+  - 1882
+  - 168
+- area_name: 读区-满级提示
+  area_type: text
+  pc_rect:
+  - 1487
+  - 960
+  - 1882
+  - 1024
+  text: 已强化至当前等级上限
+  lcs_percent: 0.5
+- area_name: 按钮-自动置入
+  area_type: text
+  pc_rect:
+  - 1700
+  - 596
+  - 1875
+  - 636
+  text: 自动置入
+  lcs_percent: 0.5
+- area_name: 按钮-强化
+  area_type: text
+  pc_rect:
+  - 1487
+  - 962
+  - 1882
+  - 1022
+  text: 强化
+  lcs_percent: 0.5
+- area_name: 读区-材料槽区
+  area_type: none
+  pc_rect:
+  - 1487
+  - 650
+  - 1882
+  - 880
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1835
+  - 40
+  - 1890
+  - 90
+  goto_list:
+  - 背包-遗器
+- area_name: 读区-词条列表
+  area_type: none
+  pc_rect:
+  - 1485
+  - 175
+  - 1882
+  - 415

@@ -1,0 +1,256 @@
+screen_id: guide_survival_index
+screen_name: 指南-生存索引
+pc_alt: false
+area_list:
+- area_name: 标识-标题-生存索引
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 95
+  - 62
+  - 230
+  - 96
+  text: 生存索引
+  lcs_percent: 0.5
+- area_name: 条目-培养目标
+  area_type: text
+  pc_rect:
+  - 275
+  - 290
+  - 670
+  - 400
+  text: 培养目标
+  lcs_percent: 0.5
+- area_name: 条目-饰品提取
+  area_type: text
+  pc_rect:
+  - 275
+  - 420
+  - 670
+  - 530
+  text: 饰品提取
+  lcs_percent: 0.5
+- area_name: 按钮-前往提取
+  area_type: none
+  pc_rect:
+  - 1455
+  - 315
+  - 1640
+  - 390
+  goto_list:
+  - 指南-生存索引-快速提取弹窗
+- area_name: 顶栏-资源条
+  area_type: none
+  pc_rect:
+  - 1250
+  - 40
+  - 1800
+  - 92
+- area_name: 按钮-开拓力加号-三胶囊
+  area_type: none
+  pc_rect:
+  - 1572
+  - 45
+  - 1610
+  - 85
+  goto_list:
+  - 开拓力补充弹窗
+- area_name: 按钮-开拓力加号-两胶囊
+  area_type: none
+  pc_rect:
+  - 1740
+  - 45
+  - 1780
+  - 85
+  goto_list:
+  - 开拓力补充弹窗
+- area_name: 按钮-添加培养目标
+  area_type: text
+  pc_rect:
+  - 270
+  - 896
+  - 640
+  - 950
+  text: 添加培养目标
+  lcs_percent: 0.8
+- area_name: 按钮-更换培养目标
+  area_type: text
+  pc_rect:
+  - 270
+  - 896
+  - 640
+  - 950
+  text: 更换培养目标
+  lcs_percent: 0.8
+- area_name: 按钮-培养设置
+  area_type: text
+  pc_rect:
+  - 1447
+  - 897
+  - 1655
+  - 948
+  text: 培养设置
+  lcs_percent: 0.5
+  goto_list:
+  - 指南-生存索引-培养设置弹窗
+- area_name: 按钮-前往角色详情
+  area_type: text
+  pc_rect:
+  - 1505
+  - 294
+  - 1596
+  - 338
+  text: 前往
+  lcs_percent: 0.5
+- area_name: 标题-角色列表浮层
+  area_type: text
+  pc_rect:
+  - 250
+  - 192
+  - 392
+  - 245
+  text: 角色列表
+  lcs_percent: 0.75
+- area_name: 按钮-关闭角色列表浮层
+  area_type: none
+  pc_rect:
+  - 1250
+  - 520
+  - 1350
+  - 600
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1830
+  - 30
+  - 1885
+  - 95
+  goto_list:
+  - 菜单
+- area_name: 材料行图标区
+  area_type: none
+  pc_rect:
+  - 700
+  - 395
+  - 1040
+  - 886
+- area_name: 材料行开拓力区
+  area_type: none
+  pc_rect:
+  - 1295
+  - 395
+  - 1375
+  - 886
+- area_name: 文本-本周可领取奖励次数
+  area_type: text
+  pc_rect:
+  - 880
+  - 308
+  - 1122
+  - 362
+  text: 本周可领取奖励次数
+  lcs_percent: 0.5
+- area_name: 首领首行-名字区
+  area_type: none
+  pc_rect:
+  - 880
+  - 455
+  - 1250
+  - 500
+- area_name: 首领首行-进入
+  area_type: text
+  pc_rect:
+  - 1480
+  - 540
+  - 1660
+  - 612
+  text: 进入
+  lcs_percent: 0.5
+- area_name: 文本-持有深度沉浸器
+  area_type: text
+  pc_rect:
+  - 884
+  - 354
+  - 1062
+  - 397
+  text: 持有深度沉浸器
+  lcs_percent: 0.5
+- area_name: 横幅-深度沉浸器数量
+  area_type: none
+  pc_rect:
+  - 876
+  - 348
+  - 1200
+  - 404
+- area_name: TAB-行动摘要
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: operation_briefing
+  template_match_threshold: 0.7
+  goto_list:
+  - 星际和平指南
+- area_name: TAB-每日实训
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: daily_training
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-每日实训
+- area_name: TAB-生存索引
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: survival_index
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-生存索引
+- area_name: TAB-旷宇纷争
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: simulated_universe
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-旷宇纷争
+- area_name: TAB-逐光捡金
+  area_type: template
+  pc_rect:
+  - 695
+  - 185
+  - 755
+  - 250
+  template_sub_dir: guide
+  template_id: treasures_lightward
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-逐光捡金
+- area_name: TAB-开拓历程
+  area_type: template
+  pc_rect:
+  - 300
+  - 158
+  - 1022
+  - 262
+  template_sub_dir: guide
+  template_id: strategic_training
+  template_match_threshold: 0.7
+  goto_list:
+  - 指南-开拓历程

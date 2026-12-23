@@ -1,0 +1,121 @@
+screen_id: shop_exchange_popup
+screen_name: 商店-兑换弹窗
+pc_alt: false
+area_list:
+- area_name: 文本-兑换数量
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1060
+  - 545
+  - 1245
+  - 640
+  text: 兑换数量
+  lcs_percent: 0.75
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 985
+  - 712
+  - 1348
+  - 772
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 573
+  - 712
+  - 930
+  - 772
+  text: 取消
+  lcs_percent: 0.5
+- area_name: 按钮-加号
+  area_type: template
+  pc_rect:
+  - 1330
+  - 565
+  - 1430
+  - 665
+  template_sub_dir: store
+  template_id: store_buy_add
+  template_match_threshold: 0.7
+- area_name: 按钮-拉满
+  area_type: template
+  pc_rect:
+  - 1400
+  - 565
+  - 1500
+  - 665
+  template_sub_dir: store
+  template_id: store_buy_max
+  template_match_threshold: 0.7
+- area_name: 读区-兑换数量
+  area_type: none
+  pc_rect:
+  - 1175
+  - 545
+  - 1225
+  - 640
+- area_name: 读区-弹窗月限剩余
+  area_type: none
+  pc_rect:
+  - 470
+  - 610
+  - 660
+  - 655
+- area_name: 按钮-减号
+  area_type: none
+  pc_rect:
+  - 715
+  - 610
+  - 775
+  - 655
+- area_name: 读区-弹窗商品名
+  area_type: none
+  pc_rect:
+  - 740
+  - 320
+  - 1000
+  - 370
+- area_name: 读区-弹窗价格
+  area_type: none
+  pc_rect:
+  - 1050
+  - 645
+  - 1230
+  - 685
+- area_name: 文本-弹窗状态横条
+  area_type: none
+  pc_rect:
+  - 830
+  - 659
+  - 1110
+  - 692
+- area_name: 文本-弹窗状态横条-已售罄
+  area_type: text
+  pc_rect:
+  - 830
+  - 659
+  - 1110
+  - 692
+  text: 已售罄
+  lcs_percent: 0.5
+- area_name: 文本-弹窗状态横条-兑换材料不足
+  area_type: text
+  pc_rect:
+  - 830
+  - 659
+  - 1110
+  - 692
+  text: 兑换材料不足
+  lcs_percent: 0.5
+- area_name: 点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 866
+  - 760
+  - 1062
+  - 800
+  text: 点击空白处关闭
+  lcs_percent: 0.5

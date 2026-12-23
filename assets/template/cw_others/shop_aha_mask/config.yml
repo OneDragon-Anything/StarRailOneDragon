@@ -1,0 +1,6 @@
+sub_dir: cw_others
+template_id: shop_aha_mask
+template_name: 新月+面具纹样(阿哈装备卡识别锚,实机裁片 98×52)
+template_shape: rectangle
+auto_mask: false
+point_list: []

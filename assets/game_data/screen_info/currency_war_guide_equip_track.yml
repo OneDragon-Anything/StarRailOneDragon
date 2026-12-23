@@ -1,0 +1,59 @@
+screen_id: currency_war_guide_equip_track
+screen_name: 货币战争-装备追踪弹窗
+pc_alt: false
+area_list:
+- area_name: 标识-标题-装备追踪
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 460
+  - 215
+  - 690
+  - 290
+  text: 装备追踪
+  lcs_percent: 0.5
+- area_name: 标识-优选装备
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 615
+  - 340
+  - 835
+  - 420
+  text: 优选装备
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1310
+  - 248
+  - 1380
+  - 292
+- area_name: 按钮-追踪-1
+  area_type: none
+  pc_rect:
+  - 1170
+  - 395
+  - 1330
+  - 435
+- area_name: 按钮-追踪-2
+  area_type: none
+  pc_rect:
+  - 1170
+  - 515
+  - 1330
+  - 555
+- area_name: 按钮-追踪-3
+  area_type: none
+  pc_rect:
+  - 1170
+  - 634
+  - 1330
+  - 674
+- area_name: 按钮-追踪-4
+  area_type: none
+  pc_rect:
+  - 1170
+  - 755
+  - 1330
+  - 795

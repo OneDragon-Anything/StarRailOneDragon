@@ -1,0 +1,106 @@
+screen_id: div_uni_settle_result
+screen_name: 差分宇宙-结算
+pc_alt: false
+area_list:
+- area_name: 文本-探索中断
+  area_type: text
+  pc_rect:
+  - 300
+  - 365
+  - 580
+  - 460
+  text: 探索中断
+  lcs_percent: 0.6
+- area_name: 文本-分析报告
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1505
+  - 125
+  - 1640
+  - 180
+  text: 分析报告
+  lcs_percent: 0.6
+- area_name: 按钮-返回主界面
+  area_type: text
+  pc_rect:
+  - 560
+  - 935
+  - 1080
+  - 1010
+  text: 返回主界面
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-确认退出
+  - 差分宇宙
+- area_name: 文本-模式与进度
+  area_type: text
+  pc_rect:
+  - 250
+  - 450
+  - 630
+  - 488
+  text: 演算
+  lcs_percent: 0.6
+- area_name: 读数-拟合等级
+  area_type: none
+  pc_rect:
+  - 360
+  - 150
+  - 520
+  - 350
+- area_name: 读数-难度
+  area_type: none
+  pc_rect:
+  - 400
+  - 500
+  - 480
+  - 605
+- area_name: 读数-获得奖励
+  area_type: none
+  pc_rect:
+  - 245
+  - 680
+  - 635
+  - 822
+- area_name: 读数-构筑内容
+  area_type: none
+  pc_rect:
+  - 685
+  - 305
+  - 1690
+  - 795
+- area_name: 文本-获得解锁材料
+  area_type: text
+  pc_rect:
+  - 243
+  - 728
+  - 370
+  - 768
+  text: 获得解锁材料
+  lcs_percent: 0.6
+- area_name: 文本-获得拟合值
+  area_type: text
+  pc_rect:
+  - 243
+  - 780
+  - 358
+  - 820
+  text: 获得拟合值
+  lcs_percent: 0.6
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1500
+  - 295
+  - 1680
+  - 350
+- area_name: 文本-探索成功
+  area_type: text
+  pc_rect:
+  - 300
+  - 365
+  - 580
+  - 460
+  text: 探索成功
+  lcs_percent: 0.6

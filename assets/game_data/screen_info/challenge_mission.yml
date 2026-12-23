@@ -3,70 +3,54 @@ screen_name: 挑战副本
 pc_alt: false
 area_list:
 - area_name: 次数加-饰品提取
-  id_mark: false
+  area_type: template
   pc_rect:
   - 1800
-  - 860
+  - 790
   - 1900
-  - 940
-  text: ''
-  lcs_percent: 0.5
+  - 950
   template_sub_dir: challenge_mission
   template_id: battle_times_plus
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 次数减-饰品提取
-  id_mark: false
+  area_type: template
   pc_rect:
   - 1400
-  - 860
+  - 790
   - 1550
-  - 940
-  text: ''
-  lcs_percent: 0.5
+  - 950
   template_sub_dir: challenge_mission
   template_id: battle_times_minus
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 预计消耗体力-其他
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1214
   - 958
   - 1500
   - 1014
 - area_name: 次数加-其他
-  id_mark: false
+  area_type: template
   pc_rect:
   - 1800
-  - 830
+  - 790
   - 1900
-  - 910
-  text: ''
-  lcs_percent: 0.5
+  - 950
   template_sub_dir: challenge_mission
   template_id: battle_times_plus
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 次数减-其他
-  id_mark: false
+  area_type: template
   pc_rect:
   - 1190
-  - 830
+  - 790
   - 1300
-  - 910
-  text: ''
-  lcs_percent: 0.5
+  - 950
   template_sub_dir: challenge_mission
   template_id: battle_times_minus
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 队伍标题
-  id_mark: false
+  area_type: text
   pc_rect:
   - 99
   - 30
@@ -74,13 +58,8 @@ area_list:
   - 68
   text: 队伍
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援按钮
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1020
   - 957
@@ -88,27 +67,15 @@ area_list:
   - 1010
   text: 支援
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援角色列表
-  id_mark: false
+  area_type: none
   pc_rect:
   - 30
   - 150
   - 169
   - 975
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援入队按钮
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1560
   - 970
@@ -116,41 +83,26 @@ area_list:
   - 1010
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援角色替换图标
-  id_mark: false
+  area_type: template
   pc_rect:
   - 0
   - 0
   - 0
   - 0
-  text: null
-  lcs_percent: null
   template_sub_dir: challenge_mission
   template_id: duplicate_character_replaced
   template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 支援入队踢4号位角色
-  id_mark: false
+  area_type: none
   pc_rect:
   - 1711
   - 576
   - 1713
   - 578
-  text: ''
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 挑战按钮
-  id_mark: false
+  area_type: text
+  id_mark: true
   pc_rect:
   - 1370
   - 958
@@ -158,13 +110,8 @@ area_list:
   - 1014
   text: 挑战
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 开拓力弹框-标题
-  id_mark: false
+  area_type: text
   pc_rect:
   - 860
   - 320
@@ -172,13 +119,8 @@ area_list:
   - 380
   text: 开拓力补充
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 开拓力弹框-取消
-  id_mark: false
+  area_type: text
   pc_rect:
   - 590
   - 707
@@ -186,13 +128,8 @@ area_list:
   - 759
   text: 取消
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 阵亡弹框-标题
-  id_mark: false
+  area_type: text
   pc_rect:
   - 910
   - 400
@@ -200,13 +137,8 @@ area_list:
   - 440
   text: 提示
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 阵亡弹框-确认
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1000
   - 650
@@ -214,13 +146,8 @@ area_list:
   - 700
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 阵亡弹框-取消
-  id_mark: false
+  area_type: text
   pc_rect:
   - 600
   - 650
@@ -228,13 +155,8 @@ area_list:
   - 700
   text: 取消
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 开始挑战按钮
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1518
   - 962
@@ -242,13 +164,8 @@ area_list:
   - 1006
   text: 开始挑战
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示弹框-标题
-  id_mark: false
+  area_type: text
   pc_rect:
   - 910
   - 400
@@ -256,13 +173,8 @@ area_list:
   - 440
   text: 提示
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示弹框-次数用完
-  id_mark: false
+  area_type: text
   pc_rect:
   - 511
   - 500
@@ -270,13 +182,8 @@ area_list:
   - 560
   text: 本周内获取「历战余响」奖励的次数已耗尽，无法获得挑战奖励。是否继续挑战？
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示弹框-确认
-  id_mark: false
+  area_type: text
   pc_rect:
   - 1000
   - 650
@@ -284,13 +191,8 @@ area_list:
   - 700
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
 - area_name: 提示弹框-取消
-  id_mark: false
+  area_type: text
   pc_rect:
   - 600
   - 650
@@ -298,8 +200,118 @@ area_list:
   - 700
   text: 取消
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
-  color_range: null
-  goto_list: []
+- area_name: 按钮-快速刷取副本
+  area_type: none
+  pc_rect:
+  - 1000
+  - 955
+  - 1155
+  - 1010
+  goto_list:
+  - 快速刷取弹窗
+- area_name: 按钮-关闭副本
+  area_type: none
+  pc_rect:
+  - 1838
+  - 38
+  - 1888
+  - 95
+- area_name: 按钮-开始编队挑战
+  area_type: text
+  pc_rect:
+  - 1560
+  - 955
+  - 1740
+  - 1005
+  text: 开始挑战
+  lcs_percent: 0.5
+- area_name: 标题-拟造花萼
+  area_type: text
+  pc_rect:
+  - 95
+  - 45
+  - 205
+  - 85
+  text: 拟造花萼
+  lcs_percent: 0.5
+- area_name: 标题-凝滞虚影
+  area_type: text
+  pc_rect:
+  - 95
+  - 45
+  - 205
+  - 85
+  text: 凝滞虚影
+  lcs_percent: 0.5
+- area_name: 文本-挑战次数
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1470
+  - 800
+  - 1725
+  - 890
+  text: 挑战次数
+  lcs_percent: 0.75
+- area_name: 文本-快速刷取
+  area_type: text
+  pc_rect:
+  - 985
+  - 958
+  - 1105
+  - 1010
+  text: 快速刷取
+  lcs_percent: 0.5
+- area_name: 顶栏-资源条
+  area_type: none
+  pc_rect:
+  - 1250
+  - 40
+  - 1800
+  - 92
+- area_name: 快捷补充开关-挪了
+  area_type: none
+  pc_rect:
+  - 1812
+  - 754
+  - 1880
+  - 802
+- area_name: 快捷补充开关-没挪
+  area_type: none
+  pc_rect:
+  - 1812
+  - 800
+  - 1880
+  - 848
+- area_name: 标题行-关卡名
+  area_type: none
+  pc_rect:
+  - 1195
+  - 100
+  - 1680
+  - 170
+- area_name: 标题-位面饰品提取
+  area_type: text
+  pc_rect:
+  - 95
+  - 36
+  - 300
+  - 85
+  text: 位面饰品提取
+  lcs_percent: 0.5
+- area_name: 标题行-世界与难度
+  area_type: none
+  pc_rect:
+  - 600
+  - 110
+  - 1000
+  - 165
+- area_name: 提示-请先获得存档
+  area_type: text
+  pc_rect:
+  - 225
+  - 548
+  - 395
+  - 596
+  text: 请先获得存档
+  lcs_percent: 0.5

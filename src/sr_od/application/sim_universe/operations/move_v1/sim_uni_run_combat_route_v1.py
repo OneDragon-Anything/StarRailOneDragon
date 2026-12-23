@@ -6,9 +6,15 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
-from sr_od.application.sim_universe.operations.move_v1.move_to_next_level import MoveToNextLevel
-from sr_od.application.sim_universe.operations.move_v1.sim_uni_route_op import SimUniRunRouteOp
-from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
+from sr_od.application.sim_universe.operations.move_v1.move_to_next_level import (
+    MoveToNextLevel,
+)
+from sr_od.application.sim_universe.operations.move_v1.sim_uni_route_op import (
+    SimUniRunRouteOp,
+)
+from sr_od.application.sim_universe.sim_uni_challenge_config import (
+    SimUniChallengeConfig,
+)
 from sr_od.application.sim_universe.sim_uni_data import SimUniLevelType
 from sr_od.application.sim_universe.sim_uni_route import SimUniRoute
 from sr_od.context.sr_context import SrContext
@@ -17,6 +23,10 @@ from sr_od.operations.technique import UseTechnique
 
 
 class SimUniRunCombatRoute(SrOperation):
+    """按预定路线清怪通关战斗层(逐点移动+进战斗),直到进入下层。
+    非 MCP 传参单元:参数为运行时路线/楼层类型对象,仅限代码内调用。
+    起点:模拟宇宙战斗层移动画面;终点:进入下一层。
+    """
 
     def __init__(self, ctx: SrContext, world_num: int, level_type: SimUniLevelType, route: SimUniRoute,
                  config: Optional[SimUniChallengeConfig] = None,

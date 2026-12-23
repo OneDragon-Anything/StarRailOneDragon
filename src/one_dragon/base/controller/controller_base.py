@@ -1,8 +1,16 @@
+from __future__ import annotations
+
 import time
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from cv2.typing import MatLike
 
+from one_dragon.base.controller.stop_guard import check_stop_guard
 from one_dragon.base.geometry.point import Point
+
+if TYPE_CHECKING:
+    from one_dragon.base.controller.drag_timing import DragTiming
 
 
 class ScreenshotWithTime:
@@ -23,6 +31,20 @@ class ControllerBase:
         self.screenshot_history: list[ScreenshotWithTime] = []
         self.screenshot_alive_seconds: float = screenshot_alive_seconds  # 截图在内存的存活时间
         self.max_screenshot_cnt: int = max_screenshot_cnt  # 内存中最多保持的截图数量
+        # 停机守卫:无参谓词,True=本次运行已被停止信号中断。
+        # 由拥有 run_context 的一方接入(如 SrContext.init_controller 挂
+        # run_context.is_stop_interrupted);None=未接入不拦(独立使用 controller)。
+        self.stop_guard: Callable[[], bool] | None = None
+
+    def _check_stop_guard(self) -> None:
+        """输入动作前的停机守卫:已被停止中断则抛 ``StopRunInterrupted``。
+
+        所有会向游戏/桌面注入输入的公开入口(click/drag/btn/scroll/input/
+        mouse_move 族)必须先调本方法——这是「停机后零游戏输入」的唯一收尾点,
+        覆盖所有玩法与未来新增调用点(语义见 `stop_guard` 模块头)。
+        用 getattr 兜底:测试替身可能不经过本类 __init__。
+        """
+        check_stop_guard(getattr(self, 'stop_guard', None))
 
     def init_before_context_run(self) -> bool:
         """
@@ -107,13 +129,17 @@ class ControllerBase:
         """
         pass
 
-    def drag_to(self, end: Point, start: Point | None = None, duration: float = 0.5):
-        """
-        按住拖拽
-        :param end: 拖拽目的点
-        :param start: 拖拽开始点
-        :param duration: 拖拽持续时间
-        :return:
+    def drag_to(
+        self, end: Point, start: Point | None = None, duration: float = 0.5,
+        *, timing: DragTiming | None = None,
+    ) -> None:
+        """按住拖拽。
+
+        Args:
+            end: 拖拽目的点。
+            start: 拖拽开始点。
+            duration: 未指定 timing 时的原有时长预算。
+            timing: 显式指定三段时序；提供时忽略 duration，None 保留原行为。
         """
         pass
 

@@ -1,22 +1,29 @@
-- tab_name: "行动摘要"
-
 - tab_name: "每日实训"
 
 - tab_name: "生存索引"
   category_list:
     - category_name: "培养目标"
       remark_in_game: "角色培养"
-      show_in_power_plan: true
-      mission_list:
-        - mission_name: "培养目标"
-          show_in_power_plan: true
-          display_name: "培养目标"
-          power: 40
+      show_in_power_plan: false
+      mission_list: []
 
     - category_name: "饰品提取"
       remark_in_game: "位面饰品"
       show_in_power_plan: true
       mission_list:
+        - mission_name: "按养成目标"
+          show_in_power_plan: true
+          display_name: "按养成目标"
+          power: 40
+          target_page: "培养目标"
+          target_bands: ["位面饰品推荐"]
+          target_cate: "饰品提取"
+
+        - mission_name: "戏剧中人"
+          show_in_power_plan: true
+          display_name: "神的瞬息欢愉 亚空异容所"
+          power: 40
+
         - mission_name: "虫虫来袭"
           show_in_power_plan: true
           display_name: "坠星启航地 寰宇生研院"
@@ -92,6 +99,14 @@
       remark_in_game: "经验材料/信用点"
       show_in_power_plan: true
       mission_list:
+        - mission_name: "按养成目标"
+          show_in_power_plan: true
+          display_name: "按养成目标"
+          power: 10
+          target_page: "培养目标"
+          target_bands: ["材料"]
+          target_cate: "拟造花萼（金）"
+
         - mission_name: "回忆之蕾"
           show_in_power_plan: true
           display_name: "角色经验-二相乐园"
@@ -187,11 +202,13 @@
       remark_in_game: "行迹材料"
       show_in_power_plan: true
       mission_list:
-        - mission_name: "欢愉之蕾"
+        - mission_name: "按养成目标"
           show_in_power_plan: true
-          display_name: "欢愉-「世界尽头」酒馆"
-          region_name: '「世界尽头」酒馆'
+          display_name: "按养成目标"
           power: 10
+          target_page: "培养目标"
+          target_bands: ["材料"]
+          target_cate: "拟造花萼（赤）"
 
         - mission_name: "毁灭之蕾"
           show_in_power_plan: true
@@ -201,8 +218,8 @@
 
         - mission_name: "毁灭之蕾"
           show_in_power_plan: true
-          display_name: "毁灭-麟渊境"
-          region_name: '麟渊境'
+          display_name: "毁灭-鳞渊境"
+          region_name: '鳞渊境'
           power: 10
 
         - mission_name: "毁灭之蕾"
@@ -267,8 +284,8 @@
 
         - mission_name: "智识之蕾"
           show_in_power_plan: true
-          display_name: "智识-铆钉阵"
-          region_name: '铆钉阵'
+          display_name: "智识-铆钉镇"
+          region_name: '铆钉镇'
           power: 10
 
         - mission_name: "同谐之蕾"
@@ -307,11 +324,25 @@
           region_name: '「纷争荒墟」悬锋城'
           power: 10
 
+        - mission_name: "欢愉之蕾"
+          show_in_power_plan: true
+          display_name: "欢愉-「世界尽头」酒馆"
+          region_name: '「世界尽头」酒馆'
+          power: 10
+
     - category_name: "凝滞虚影"
       display_name: "角色突破"
       remark_in_game: "角色晋阶材料"
       show_in_power_plan: true
       mission_list:
+        - mission_name: "按养成目标"
+          show_in_power_plan: true
+          display_name: "按养成目标"
+          power: 30
+          target_page: "培养目标"
+          target_bands: ["材料"]
+          target_cate: "凝滞虚影"
+
         - mission_name: "溟簇之形"
           show_in_power_plan: true
           display_name: "物理-溟簇之形"
@@ -405,7 +436,7 @@
         - mission_name: "鸣雷之形"
           show_in_power_plan: true
           display_name: "雷-鸣雷之形"
-          region_name: "廻星港"
+          region_name: "残响回廊"
           power: 30
 
         - mission_name: "烬日之形"
@@ -429,7 +460,7 @@
         - mission_name: "巽风之形"
           show_in_power_plan: true
           display_name: "风-巽风之形"
-          region_name: "铆钉阵"
+          region_name: "铆钉镇"
           power: 30
 
         - mission_name: "吞噬之形"
@@ -453,7 +484,7 @@
         - mission_name: "孽兽之形"
           show_in_power_plan: true
           display_name: "量子-孽兽之形"
-          region_name: "麟渊境"
+          region_name: "鳞渊境"
           power: 30
 
         - mission_name: "空海之形"
@@ -491,9 +522,23 @@
       remark_in_game: "遗器"
       show_in_power_plan: true
       mission_list:
+        - mission_name: "按养成目标"
+          show_in_power_plan: true
+          display_name: "按养成目标"
+          power: 40
+          target_page: "培养目标"
+          target_bands: ["隧洞遗器推荐"]
+          target_cate: "侵蚀隧洞"
+
+        - mission_name: "密伶之径"
+          show_in_power_plan: true
+          display_name: "戏梦点星的伶人 贪噬禁果的异端"
+          region_name: "生研院"
+          power: 40
+
         - mission_name: "观火之径"
           show_in_power_plan: true
-          display_name: "星如我见的领航员/叩问天工的名冶"
+          display_name: "星如我见的领航员 叩问天工的名冶"
           region_name: "观览云岛站"
           power: 40
 
@@ -545,7 +590,7 @@
           region_name: "绥园"
           power: 40
 
-        - mission_name: "幽冥之径"
+        - mission_name: "药使之径"
           show_in_power_plan: true
           display_name: "宝命长存的莳者 骇域漫游的信使"
           region_name: "丹鼎司"
@@ -591,10 +636,16 @@
       remark_in_game: "行迹高级材料/光锥"
       show_in_power_plan: false
       mission_list:
+        - mission_name: "贪欢的月亮·历战余响"
+          show_in_power_plan: true
+          display_name: "贪欢的月亮"
+          region_name: "点星船"
+          power: 30
+
         - mission_name: "坏灭的喜剧·历战余响"
           show_in_power_plan: true
           display_name: "坏灭的喜剧"
-          region_name: "寂灭空飧妖都"
+          region_name: "寂灭空飨妖都"
           power: 30
 
         - mission_name: "铁骸的锈冢·历战余响"
@@ -621,16 +672,16 @@
           region_name: "匹诺康尼大剧院"
           power: 30
 
-        - mission_name: "蛀星的旧靥·历战余响"
+        - mission_name: "蛀星的旧魇·历战余响"
           show_in_power_plan: true
-          display_name: "蛀星的旧靥"
+          display_name: "蛀星的旧魇"
           region_name: "禁闭舱段"
           power: 30
 
         - mission_name: "不死的神实·历战余响"
           show_in_power_plan: true
           display_name: "不死的神实"
-          region_name: "麟渊境"
+          region_name: "鳞渊境"
           power: 30
 
         - mission_name: "寒潮的落幕·历战余响"
@@ -661,37 +712,6 @@
           show_in_power_plan: true
           power: 0
 
-        # 以下内容在这个界面中已经没了
-        - mission_name: "第四宇宙"
-          display_name: "盗贼公园塔利亚 生命的翁瓦克"
-          show_in_power_plan: true
-          power: 40
-
-        - mission_name: "第五宇宙"
-          display_name: "泛银河商业公司 星体差分机"
-          show_in_power_plan: true
-          power: 40
-
-        - mission_name: "第六宇宙"
-          display_name: "筑城者的贝洛伯格 停转的萨尔索图"
-          show_in_power_plan: true
-          power: 40
-
-        - mission_name: "第七宇宙"
-          display_name: "繁星竞技场 折断的龙骨"
-          show_in_power_plan: true
-          power: 40
-
-        - mission_name: "第八宇宙"
-          display_name: "苍穹战线格拉默 梦想之地匹诺康尼"
-          show_in_power_plan: true
-          power: 40
-
-        - mission_name: "第九宇宙"
-          display_name: "无主荒星茨冈尼亚 出云显世与高天神国"
-          show_in_power_plan: true
-          power: 40
-
 - tab_name: "逐光捡金"
 
-- tab_name: "战术训练"
+- tab_name: "开拓历程"

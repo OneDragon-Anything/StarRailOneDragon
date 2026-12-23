@@ -1,0 +1,111 @@
+screen_id: div_uni_choose_mode
+screen_name: 差分宇宙-模式选择
+pc_alt: false
+area_list:
+- area_name: 标题-模式选择
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 92
+  - 58
+  - 212
+  - 100
+  text: 模式选择
+  lcs_percent: 0.6
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 90
+  - 30
+  - 192
+  - 70
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 模式-常规演算
+  area_type: text
+  pc_rect:
+  - 490
+  - 295
+  - 694
+  - 352
+  text: 常规演算
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-常规演算
+- area_name: 模式-周期演算
+  area_type: text
+  pc_rect:
+  - 490
+  - 500
+  - 693
+  - 558
+  text: 周期演算
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-周期演算
+- area_name: 文本-本周额外拟合值
+  area_type: text
+  pc_rect:
+  - 422
+  - 680
+  - 692
+  - 718
+  text: 本周额外拟合值
+  lcs_percent: 0.6
+- area_name: 按钮-位面饰品提取
+  area_type: text
+  pc_rect:
+  - 200
+  - 940
+  - 400
+  - 990
+  text: 位面饰品提取
+  lcs_percent: 0.6
+- area_name: 按钮-返回
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙
+- area_name: 文本-进行中
+  area_type: text
+  pc_rect:
+  - 30
+  - 180
+  - 140
+  - 218
+  text: 进行中
+  lcs_percent: 0.6
+- area_name: 文本-探索进度
+  area_type: text
+  pc_rect:
+  - 135
+  - 402
+  - 292
+  - 437
+  text: 探索进度
+  lcs_percent: 0.6
+- area_name: 按钮-结束并结算
+  area_type: text
+  pc_rect:
+  - 150
+  - 462
+  - 375
+  - 514
+  text: 结束并结算
+  lcs_percent: 0.6
+- area_name: 按钮-继续进度
+  area_type: text
+  pc_rect:
+  - 408
+  - 462
+  - 770
+  - 514
+  text: 继续进度
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-探索

@@ -1,0 +1,28 @@
+screen_id: character_list
+screen_name: 角色-列表
+pc_alt: false
+area_list:
+- area_name: 标题-角色列表
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 195
+  - 52
+  - 355
+  - 112
+  text: 角色列表
+  lcs_percent: 0.75
+- area_name: 按钮-筛选
+  area_type: none
+  pc_rect:
+  - 30
+  - 950
+  - 105
+  - 1022
+- area_name: 区域-角色网格
+  area_type: none
+  pc_rect:
+  - 40
+  - 130
+  - 575
+  - 950

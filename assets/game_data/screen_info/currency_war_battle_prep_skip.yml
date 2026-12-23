@@ -1,0 +1,24 @@
+screen_id: currency_war_battle_prep_skip
+screen_name: 货币战争-备战-免战
+pc_alt: false
+area_list:
+- area_name: 标识-跳过
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1700
+  - 710
+  - 1900
+  - 775
+  text: 跳过
+  lcs_percent: 0.9
+- area_name: 标识-前台区域
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 850
+  - 275
+  - 1070
+  - 340
+  text: 前台区域
+  lcs_percent: 0.5

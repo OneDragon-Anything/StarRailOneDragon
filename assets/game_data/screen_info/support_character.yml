@@ -1,0 +1,64 @@
+screen_id: support_character
+screen_name: 漫游签证
+pc_alt: false
+area_list:
+- area_name: 标识-漫游签证标题
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 38
+  - 215
+  - 75
+  text: 漫游签证
+  lcs_percent: 0.5
+- area_name: tab-战绩展示
+  area_type: text
+  pc_rect:
+  - 670
+  - 72
+  - 880
+  - 115
+  text: 战绩展示
+  lcs_percent: 0.5
+- area_name: tab-角色展示
+  area_type: text
+  pc_rect:
+  - 880
+  - 72
+  - 1040
+  - 115
+  text: 角色展示
+  lcs_percent: 0.5
+- area_name: tab-收集展示
+  area_type: text
+  pc_rect:
+  - 1040
+  - 72
+  - 1245
+  - 115
+  text: 收集展示
+  lcs_percent: 0.5
+- area_name: 按钮-支援奖励领取位
+  area_type: none
+  pc_rect:
+  - 1830
+  - 320
+  - 1895
+  - 400
+- area_name: 区域-支援角色卡
+  area_type: none
+  pc_rect:
+  - 1110
+  - 228
+  - 1900
+  - 612
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1830
+  - 35
+  - 1895
+  - 92
+  goto_list:
+  - 菜单

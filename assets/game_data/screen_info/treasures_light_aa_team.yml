@@ -1,0 +1,190 @@
+screen_id: treasures_light_aa_team
+screen_name: 异相仲裁-编队
+pc_alt: false
+area_list:
+- area_name: 标题-异相仲裁行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 60
+  - 30
+  - 240
+  - 70
+  text: 异相仲裁
+  lcs_percent: 0.5
+- area_name: 标题-编队行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 90
+  - 60
+  - 175
+  - 100
+  text: 编队
+  lcs_percent: 0.5
+- area_name: 行标题-骑士一
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 860
+  - 158
+  - 1005
+  - 202
+  text: 骑士（一）
+  lcs_percent: 0.5
+- area_name: tab-角色列表
+  area_type: text
+  pc_rect:
+  - 38
+  - 133
+  - 297
+  - 163
+  text: 角色列表
+  lcs_percent: 0.5
+- area_name: tab-预设编队
+  area_type: text
+  pc_rect:
+  - 300
+  - 133
+  - 555
+  - 163
+  text: 预设编队
+  lcs_percent: 0.5
+- area_name: 列表-角色列表页签
+  area_type: text
+  pc_rect:
+  - 30
+  - 128
+  - 560
+  - 168
+  text: 角色列表
+  lcs_percent: 0.5
+- area_name: 区域-角色网格
+  area_type: none
+  pc_rect:
+  - 38
+  - 186
+  - 560
+  - 950
+- area_name: 按钮-清空编队
+  area_type: none
+  pc_rect:
+  - 1550
+  - 44
+  - 1626
+  - 90
+- area_name: 按钮-通关阵容
+  area_type: text
+  pc_rect:
+  - 1652
+  - 48
+  - 1800
+  - 88
+  text: 通关阵容
+  lcs_percent: 0.5
+  goto_list:
+  - 逐光捡金-通关阵容推荐
+- area_name: 按钮-返回箭头
+  area_type: none
+  pc_rect:
+  - 1838
+  - 46
+  - 1888
+  - 90
+  goto_list:
+  - 异相仲裁-骑士挑战
+- area_name: 行1槽位头像-1
+  area_type: none
+  pc_rect:
+  - 1408
+  - 260
+  - 1464
+  - 316
+- area_name: 行1槽位头像-2
+  area_type: none
+  pc_rect:
+  - 1498
+  - 260
+  - 1554
+  - 316
+- area_name: 行1槽位头像-3
+  area_type: none
+  pc_rect:
+  - 1588
+  - 260
+  - 1644
+  - 316
+- area_name: 行1槽位头像-4
+  area_type: none
+  pc_rect:
+  - 1678
+  - 260
+  - 1734
+  - 316
+- area_name: 行2槽位头像-1
+  area_type: none
+  pc_rect:
+  - 1408
+  - 523
+  - 1464
+  - 579
+- area_name: 行2槽位头像-2
+  area_type: none
+  pc_rect:
+  - 1498
+  - 523
+  - 1554
+  - 579
+- area_name: 行2槽位头像-3
+  area_type: none
+  pc_rect:
+  - 1588
+  - 523
+  - 1644
+  - 579
+- area_name: 行2槽位头像-4
+  area_type: none
+  pc_rect:
+  - 1678
+  - 523
+  - 1734
+  - 579
+- area_name: 行3槽位头像-1
+  area_type: none
+  pc_rect:
+  - 1408
+  - 788
+  - 1464
+  - 844
+- area_name: 行3槽位头像-2
+  area_type: none
+  pc_rect:
+  - 1498
+  - 788
+  - 1554
+  - 844
+- area_name: 行3槽位头像-3
+  area_type: none
+  pc_rect:
+  - 1588
+  - 788
+  - 1644
+  - 844
+- area_name: 行3槽位头像-4
+  area_type: none
+  pc_rect:
+  - 1678
+  - 788
+  - 1734
+  - 844
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1645
+  - 958
+  - 1740
+  - 1006
+  text: 确认
+  lcs_percent: 0.5
+  goto_list:
+  - 异相仲裁-骑士挑战

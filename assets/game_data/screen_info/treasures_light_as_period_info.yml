@@ -1,0 +1,36 @@
+screen_id: treasures_light_as_period_info
+screen_name: 末日幻影-当期信息
+pc_alt: false
+area_list:
+- area_name: 提示-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 1440
+  - 865
+  - 1645
+  - 910
+  text: 点击空白处关闭
+  lcs_percent: 0.5
+  goto_list:
+  - 末日幻影-选关
+- area_name: 文本-期名
+  area_type: none
+  pc_rect:
+  - 1440
+  - 355
+  - 1645
+  - 415
+- area_name: 文本-当期增益名
+  area_type: none
+  pc_rect:
+  - 1460
+  - 460
+  - 1625
+  - 500
+- area_name: 文本-当期增益效果
+  area_type: none
+  pc_rect:
+  - 1225
+  - 498
+  - 1850
+  - 610

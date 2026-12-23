@@ -1,0 +1,98 @@
+screen_id: currency_war_battle
+screen_name: 货币战争-战斗
+pc_alt: false
+area_list:
+- area_name: 标识-我方行动待操作
+  area_type: text
+  pc_rect:
+  - 1600
+  - 875
+  - 1740
+  - 1005
+  text: 单攻
+  lcs_percent: 0.5
+- area_name: 标识-回复技能
+  area_type: text
+  pc_rect:
+  - 1735
+  - 785
+  - 1835
+  - 860
+  text: 回复
+  lcs_percent: 0.5
+- area_name: 按钮-自动战斗开关
+  area_type: none
+  pc_rect:
+  - 1700
+  - 25
+  - 1800
+  - 72
+- area_name: 按钮-右上X
+  area_type: none
+  pc_rect:
+  - 1790
+  - 15
+  - 1895
+  - 70
+- area_name: 读区-战斗进度
+  area_type: none
+  pc_rect:
+  - 688
+  - 4
+  - 830
+  - 50
+- area_name: 读区-小队生命值
+  area_type: none
+  pc_rect:
+  - 1000
+  - 5
+  - 1075
+  - 48
+- area_name: 读区-战斗金币
+  area_type: none
+  pc_rect:
+  - 1085
+  - 5
+  - 1145
+  - 48
+- area_name: 按钮-暂停
+  area_type: none
+  pc_rect:
+  - 1835
+  - 22
+  - 1892
+  - 72
+- area_name: 按钮-倍速
+  area_type: none
+  pc_rect:
+  - 1620
+  - 22
+  - 1710
+  - 68
+- area_name: 按钮-加速
+  area_type: none
+  pc_rect:
+  - 1640
+  - 915
+  - 1800
+  - 1062
+- area_name: 标识-战斗页签羁绊
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1655
+  - 198
+  - 1730
+  - 240
+  text: 羁绊
+  lcs_percent: 0.5
+- area_name: 标识-战斗页签伤害
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1775
+  - 198
+  - 1848
+  - 240
+  text: 伤害
+  lcs_percent: 0.5

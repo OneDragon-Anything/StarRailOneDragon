@@ -17,21 +17,10 @@ from sr_od.sr_map.sr_map_def import Region
 
 
 def can_change_tp(route: WorldPatrolRoute) -> bool:
-    """
-    当前是否允许修改传送点
-    :param route:
-    :return:
-    """
     return route is None or route.empty_op
 
 
 def get_last_pos(ctx: SrContext, route: WorldPatrolRoute) -> Tuple[Region, Point]:
-    """
-    获取路线的最后一个点
-    :param ctx: 上下文
-    :param route: 路线
-    :return:
-    """
     region = route.tp.region
     pos = route.tp.tp_pos
     if route.route_list is None or len(route.route_list) == 0:
@@ -73,32 +62,11 @@ def cal_pos_by_screenshot(ctx: SrContext, route: WorldPatrolRoute, debug: bool =
         next_pos = cal_pos_utils.cal_character_pos(
             ctx, lm_info, mm_info,
             lm_rect=lm_rect, retry_without_rect=False,
-            running=True,
-            real_move_time=move_time,
             verify=verify,
             show=debug
         )
 
         # 暂时不计算其他楼层 会乱飞
-        # if next_pos is None and region.floor != 0:
-        #     region_list = ctx.map_data.get_region_with_all_floor(region)
-        #     for another_floor_region in region_list:
-        #         if another_floor_region.floor == region.floor:
-        #             continue
-        #
-        #         next_lm_info = ctx.map_data.get_large_map_info(another_floor_region)
-        #         next_pos = cal_pos_utils.cal_character_pos(
-        #             ctx, next_lm_info, mm_info,
-        #             lm_rect=lm_rect, retry_without_rect=False,
-        #             running=True,
-        #             real_move_time=move_time,
-        #             verify=verify,
-        #             show=debug
-        #         )
-        #
-        #         if next_pos is not None:
-        #             next_region = another_floor_region
-        #             break
 
         if next_pos is not None:
             break
@@ -176,13 +144,6 @@ def get_route_image(ctx: SrContext, route: WorldPatrolRoute):
 
 
 def add_move(ctx: SrContext, route: WorldPatrolRoute, x: int, y: int, floor: int):
-    """
-    在最后添加一个移动的指令
-    :param x: 横坐标
-    :param y: 纵坐标
-    :param floor: 楼层
-    :return:
-    """
     last_region, last_pos = get_last_pos(ctx, route)
 
     if last_region.floor == floor:
@@ -195,10 +156,6 @@ def add_move(ctx: SrContext, route: WorldPatrolRoute, x: int, y: int, floor: int
 
 
 def pop_last(route: WorldPatrolRoute):
-    """
-    取消最后一个指令
-    :return:
-    """
     if len(route.route_list) > 0:
         route.route_list.pop()
 
@@ -249,10 +206,6 @@ def mark_last_move_as_no_pos(ctx: SrContext, route: WorldPatrolRoute) -> None:
     route.init_idx()
 
 def mark_last_move_as_update(route: WorldPatrolRoute):
-    """
-    将最后一个指令变更为更新位置
-    :return:
-    """
     if route.empty_op:
         return
 
@@ -281,61 +234,33 @@ def add_disposable(route: WorldPatrolRoute):
 
 
 def add_interact(route: WorldPatrolRoute, interact_text: str):
-    """
-    增加交互指令
-    :param interact_text: 交互文本
-    :return:
-    """
     to_add = WorldPatrolRouteOperation(op=operation_const.OP_INTERACT, data=interact_text)
     route.route_list.append(to_add)
     route.init_idx()
 
 def add_wait(route: WorldPatrolRoute, wait_type: str, wait_timeout: int):
-    """
-    增加等待指令
-    :return:
-    """
     to_add = WorldPatrolRouteOperation(op=operation_const.OP_WAIT, data=[wait_type, wait_timeout])
     route.route_list.append(to_add)
     route.init_idx()
 
 
 def add_sub_region(route: WorldPatrolRoute, region: Region):
-    """
-    增加切换子区域的指令
-    :param route: 路线
-    :param region: 子区域
-    :return:
-    """
     route.route_list.append(WorldPatrolRouteOperation(op=operation_const.OP_ENTER_SUB, data=[region.cn, str(region.floor)]))
 
 
 def add_ban_tech(route: WorldPatrolRoute):
-    """
-    增加禁止使用技能指令
-    :return:
-    """
     to_add = WorldPatrolRouteOperation(op=operation_const.OP_BAN_TECH)
     route.route_list.append(to_add)
     route.init_idx()
 
 
 def add_allow_tech(route: WorldPatrolRoute):
-    """
-    增加允许使用技能指令
-    :return:
-    """
     to_add = WorldPatrolRouteOperation(op=operation_const.OP_ALLOW_TECH)
     route.route_list.append(to_add)
     route.init_idx()
 
 
 def add_gameplay_interact(route: WorldPatrolRoute, seconds: int):
-    """
-    增加玩法交互指令
-    :param seconds: 持续秒数
-    :return:
-    """
     to_add = WorldPatrolRouteOperation(op=operation_const.OP_GAMEPLAY_INTERACT, data=[seconds])
     route.route_list.append(to_add)
     route.init_idx()

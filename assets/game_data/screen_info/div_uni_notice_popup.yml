@@ -1,0 +1,13 @@
+screen_id: div_uni_notice_popup
+screen_name: 差分宇宙-说明弹窗
+pc_alt: false
+area_list:
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 865
+  - 975
+  - 1055
+  - 1030
+  text: 点击空白处关闭
+  lcs_percent: 0.6

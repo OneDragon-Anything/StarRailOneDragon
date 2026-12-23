@@ -1,0 +1,176 @@
+screen_id: div_uni_periodic_calc
+screen_name: 差分宇宙-周期演算
+pc_alt: false
+area_list:
+- area_name: 文本-本周额外拟合值
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1095
+  - 70
+  - 1370
+  - 110
+  text: 本周额外拟合值
+  lcs_percent: 0.6
+- area_name: 文本-周期演算规则
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1172
+  - 235
+  - 1415
+  - 312
+  text: 周期演算
+  lcs_percent: 0.6
+- area_name: 星阶-1
+  area_type: none
+  pc_rect:
+  - 97
+  - 148
+  - 157
+  - 208
+- area_name: 星阶-2
+  area_type: none
+  pc_rect:
+  - 97
+  - 257
+  - 157
+  - 317
+- area_name: 星阶-3
+  area_type: none
+  pc_rect:
+  - 97
+  - 365
+  - 157
+  - 425
+- area_name: 星阶-4
+  area_type: none
+  pc_rect:
+  - 97
+  - 472
+  - 157
+  - 532
+- area_name: 星阶-5
+  area_type: none
+  pc_rect:
+  - 97
+  - 581
+  - 157
+  - 641
+- area_name: 文本-通关积分
+  area_type: text
+  pc_rect:
+  - 1090
+  - 164
+  - 1280
+  - 205
+  text: 通关可获得积分
+  lcs_percent: 0.6
+- area_name: 读数-积分值
+  area_type: none
+  pc_rect:
+  - 1770
+  - 160
+  - 1892
+  - 210
+- area_name: 文本-通关拟合值
+  area_type: text
+  pc_rect:
+  - 1090
+  - 199
+  - 1303
+  - 242
+  text: 通关可获得拟合值
+  lcs_percent: 0.6
+- area_name: 读数-拟合值
+  area_type: none
+  pc_rect:
+  - 1785
+  - 195
+  - 1892
+  - 242
+- area_name: 红色提示条-无奖励
+  area_type: text
+  pc_rect:
+  - 1095
+  - 164
+  - 1886
+  - 201
+  text: 均衡等级大幅超过当前难度，无法获得解锁材料、拟合值和积分
+  lcs_percent: 0.6
+- area_name: 按钮-开启阈值协议
+  area_type: text
+  pc_rect:
+  - 1680
+  - 866
+  - 1892
+  - 908
+  text: 开启阈值协议
+  lcs_percent: 0.6
+- area_name: 文本-下载角色
+  area_type: text
+  pc_rect:
+  - 1095
+  - 843
+  - 1205
+  - 886
+  text: 下载角色
+  lcs_percent: 0.6
+- area_name: 按钮-启动
+  area_type: none
+  pc_rect:
+  - 1493
+  - 940
+  - 1868
+  - 1000
+  goto_list:
+  - 差分宇宙-欢愉假面
+- area_name: 按钮-返回
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-模式选择
+- area_name: 提示弹框-标题
+  area_type: text
+  pc_rect:
+  - 900
+  - 380
+  - 1020
+  - 450
+  text: 提示
+  lcs_percent: 0.6
+- area_name: 提示弹框-无奖励警告
+  area_type: text
+  pc_rect:
+  - 600
+  - 495
+  - 1320
+  - 555
+  text: 均衡等级大幅超过当前难度，无法获得解锁材料、拟合值和积分
+  lcs_percent: 0.6
+- area_name: 提示弹框-取消
+  area_type: text
+  pc_rect:
+  - 571
+  - 643
+  - 930
+  - 700
+  text: 取消
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-周期演算
+- area_name: 提示弹框-确认
+  area_type: text
+  pc_rect:
+  - 989
+  - 643
+  - 1348
+  - 700
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-欢愉假面

@@ -1,0 +1,108 @@
+screen_id: div_uni_choose_equation
+screen_name: 差分宇宙-选择方程
+pc_alt: false
+area_list:
+- area_name: 标题-选择方程
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 92
+  - 58
+  - 212
+  - 100
+  text: 选择方程
+  lcs_percent: 0.6
+- area_name: 文本-请选择方程
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 870
+  - 118
+  - 1050
+  - 174
+  text: 请选择方程
+  lcs_percent: 0.6
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1660
+  - 945
+  - 1756
+  - 998
+  text: 确认
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-探索
+- area_name: 按钮-图例
+  area_type: text
+  pc_rect:
+  - 1325
+  - 42
+  - 1398
+  - 87
+  text: 图例
+  lcs_percent: 0.6
+- area_name: 按钮-查看祝福与方程
+  area_type: text
+  pc_rect:
+  - 1498
+  - 42
+  - 1693
+  - 87
+  text: 查看祝福与方程
+  lcs_percent: 0.6
+- area_name: 按钮-局内攻略
+  area_type: text
+  pc_rect:
+  - 80
+  - 122
+  - 187
+  - 170
+  text: 局内攻略
+  lcs_percent: 0.6
+- area_name: 按钮-简略描述
+  area_type: text
+  pc_rect:
+  - 1767
+  - 122
+  - 1878
+  - 170
+  text: 简略描述
+  lcs_percent: 0.6
+- area_name: 方程-1
+  area_type: none
+  pc_rect:
+  - 285
+  - 247
+  - 695
+  - 607
+- area_name: 方程-2
+  area_type: none
+  pc_rect:
+  - 755
+  - 247
+  - 1165
+  - 607
+- area_name: 方程-3
+  area_type: none
+  pc_rect:
+  - 1225
+  - 247
+  - 1635
+  - 607
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 865
+  - 975
+  - 1055
+  - 1030
+  text: 点击空白处关闭
+  lcs_percent: 0.6
+- area_name: 区域-方程名条
+  area_type: none
+  pc_rect:
+  - 285
+  - 480
+  - 1635
+  - 545

@@ -6,11 +6,20 @@ from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils import cv2_utils
 from one_dragon.yolo import detect_utils
-from sr_od.application.sim_universe.operations.move_v1.sim_uni_move_to_interact_by_detect import SimUniMoveToInteractByDetect
-from sr_od.application.sim_universe.operations.move_v2.sim_uni_run_route_base_v2 import SimUniRunRouteBaseV2
-from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUniEnterFight
+from sr_od.application.sim_universe.operations.move_v1.sim_uni_move_to_interact_by_detect import (
+    SimUniMoveToInteractByDetect,
+)
+from sr_od.application.sim_universe.operations.move_v2.sim_uni_run_route_base_v2 import (
+    SimUniRunRouteBaseV2,
+)
+from sr_od.application.sim_universe.operations.sim_uni_enter_fight import (
+    SimUniEnterFight,
+)
 from sr_od.application.sim_universe.operations.sim_uni_event import SimUniEvent
-from sr_od.application.sim_universe.sim_uni_data import SimUniLevelType, SimUniLevelTypeEnum
+from sr_od.application.sim_universe.sim_uni_data import (
+    SimUniLevelType,
+    SimUniLevelTypeEnum,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.interact.move_interact import MoveInteract
 from sr_od.operations.move.move_without_pos import MoveWithoutPos
@@ -20,6 +29,10 @@ from sr_od.sr_map.mini_map_info import MiniMapInfo
 
 
 class SimUniRunRespiteRouteV2(SimUniRunRouteBaseV2):
+    """通关休整层:攻击罐子获取奖励、与黑塔交互后进下层。
+    非 MCP 传参单元:参数为运行时楼层类型对象,仅限代码内调用。
+    起点:模拟宇宙休整层移动画面;终点:进入下一层。
+    """
 
     def __init__(self, ctx: SrContext, level_type: SimUniLevelType = SimUniLevelTypeEnum.RESPITE.value):
         SimUniRunRouteBaseV2.__init__(self, ctx, level_type=level_type)
@@ -29,11 +42,7 @@ class SimUniRunRespiteRouteV2(SimUniRunRouteBaseV2):
 
     @operation_node(name='区域开始前', is_start_node=True)
     def before_route(self) -> OperationRoundResult:
-        """
-        路线开始前
-        1. 按照小地图识别初始的朝向
-        :return:
-        """
+        """路线开始前:按照小地图识别初始的朝向"""
         screen = self.last_screenshot
         self.check_angle(screen)
         return self.round_success()
@@ -108,7 +117,7 @@ class SimUniRunRespiteRouteV2(SimUniRunRouteBaseV2):
         self._view_down()
         screen = self.screenshot()
 
-        frame_result = self.ctx.yolo_detector.sim_uni_yolo.run(screen)
+        frame_result = self.ctx.yolo_detector.sim_uni_detect(screen)
 
         with_event: bool = False
         for result in frame_result.results:

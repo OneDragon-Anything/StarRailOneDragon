@@ -1,21 +1,42 @@
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
-from qfluentwidgets import PrimaryPushButton, PushButton, FluentIcon, CaptionLabel, LineEdit, ToolButton, Dialog
-from typing import List
+from qfluentwidgets import (
+    CaptionLabel,
+    Dialog,
+    FluentIcon,
+    LineEdit,
+    PrimaryPushButton,
+    PushButton,
+    ToolButton,
+)
 
 from one_dragon.base.config.config_item import ConfigItem
 from one_dragon_qt.widgets.column import Column
 from one_dragon_qt.widgets.combo_box import ComboBox
 from one_dragon_qt.widgets.editable_combo_box import EditableComboBox
-from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterface
-from one_dragon_qt.widgets.setting_card.multi_push_setting_card import MultiLineSettingCard
-from one_dragon_qt.widgets.setting_card.multi_push_setting_card import MultiPushSettingCard
+from one_dragon_qt.widgets.horizontal_setting_card_group import (
+    HorizontalSettingCardGroup,
+)
+from one_dragon_qt.widgets.setting_card.combo_box_setting_card import (
+    ComboBoxSettingCard,
+)
+from one_dragon_qt.widgets.setting_card.multi_push_setting_card import (
+    MultiLineSettingCard,
+    MultiPushSettingCard,
+)
 from one_dragon_qt.widgets.setting_card.switch_setting_card import SwitchSettingCard
-from sr_od.application.trailblaze_power.trailblaze_power_config import TrailblazePowerPlanItem
-from sr_od.config.character_const import CHARACTER_LIST
-from sr_od.config.team_config import TeamNumEnum, FileNumEnum
+from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterface
+from sr_od.application.trailblaze_power.trailblaze_power_config import (
+    FastTicketEnum,
+    TrailblazePowerPlanItem,
+)
+from sr_od.config.team_config import FileNumEnum, TeamNumEnum
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_def import GuideMission
+
+#: 饰品提取「默认配队」选项的显示文本 对应存储值空串(运行时用存档当前队伍)
+DEFAULT_TEAM_NAME: str = '默认配队'
 
 
 class PowerPlanCard(MultiLineSettingCard):
@@ -43,12 +64,17 @@ class PowerPlanCard(MultiLineSettingCard):
         # 饰品提取的存档编号
         self.file_num_opt = ComboBox()
         self.file_num_opt.currentIndexChanged.connect(self.on_file_changed)
-        # 编队名称 (用于饰品提取)
-        self.team_name_input = LineEdit()
-        self.team_name_input.setFixedWidth(88)
-        self.team_name_input.setPlaceholderText('编队名称')
-        self.team_name_input.textChanged.connect(self._on_team_name_changed)
-        self.team_name_input.hide()
+        # 编队名称 (用于饰品提取) 可输入下拉框: 默认配队 + 配队1~9
+        self.team_name_combo = EditableComboBox()
+        self.team_name_combo.setFixedWidth(100)
+        self.team_name_combo.setPlaceholderText('编队名称')
+        # 预设编队名无法从游戏枚举 悬浮提示说明「配队N」的映射与自定义输入用法
+        self.team_name_combo.setToolTip(
+            '「默认配队」=使用存档当前队伍;\n'
+            '「配队N」=选择游戏内同名的预设编队(运行时按名称识别);\n'
+            '编队名不同可直接输入其他名字。'
+        )
+        self.team_name_combo.currentTextChanged.connect(self._on_team_name_changed)
 
         self.character_combo_box = EditableComboBox()
         self.character_combo_box.currentIndexChanged.connect(self.on_character_changed)
@@ -78,7 +104,7 @@ class PowerPlanCard(MultiLineSettingCard):
                     self.mission_combo_box,
                     self.team_num_opt,
                     self.file_num_opt,
-                    self.team_name_input,
+                    self.team_name_combo,
                     self.character_combo_box,
                 ],
                 [
@@ -98,10 +124,10 @@ class PowerPlanCard(MultiLineSettingCard):
     def init_category_combo_box(self) -> None:
         config_list = self.ctx.guide_data.get_category_list_in_power_plan()
         self.category_combo_box.set_items(config_list, self.plan.mission.cate)
-        # 饰品提取时输入队伍名称, 为空则为系统默认配队
+        # 饰品提取时选择或输入预设编队名称 默认配队则用存档当前队伍
         self.team_num_opt.setVisible(self.plan.mission.cate.cn != '饰品提取')
         self.file_num_opt.setVisible(self.plan.mission.cate.cn == '饰品提取')
-        self.team_name_input.setVisible(self.plan.mission.cate.cn == '饰品提取')
+        self.team_name_combo.setVisible(self.plan.mission.cate.cn == '饰品提取')
 
     def init_mission_combo_box(self) -> None:
         category = self.category_combo_box.currentData()
@@ -127,15 +153,25 @@ class PowerPlanCard(MultiLineSettingCard):
 
         # 饰品提取文件
         self.file_num_opt.set_items([i.value for i in FileNumEnum], self.plan.file_num)
-        # 饰品提取队伍
-        self.team_name_input.blockSignals(True)
-        self.team_name_input.setText(self.plan.team_name)
-        self.team_name_input.blockSignals(False)
+        # 饰品提取队伍: 首项「默认配队」=空串 其余为历史输入
+        self.team_name_combo.set_items(self._get_team_name_items(), self.plan.team_name)
+
+    def _get_team_name_items(self) -> list[ConfigItem]:
+        """
+        饰品提取预设编队下拉的选项
+        「配队N」要求游戏内预设编队同名(运行时按名称OCR匹配, 名字随队伍走比按位置点选稳);
+        当前值不在固定选项时兜底显示 避免旧配置被静默清空
+        """
+        items: list[ConfigItem] = [ConfigItem(DEFAULT_TEAM_NAME, '')]
+        items += [ConfigItem(f'配队{i}', f'配队{i}') for i in range(1, 10)]
+        if self.plan.team_name and self.plan.team_name not in {i.value for i in items}:
+            items.insert(1, ConfigItem(self.plan.team_name, self.plan.team_name))
+        return items
 
     def init_character_box(self) -> None:
         config_list = (
                 [ConfigItem('无', 'none'), ConfigItem('随机', 'random')]
-                + [ConfigItem(i.cn, i.id) for i in CHARACTER_LIST]
+                + [ConfigItem(i.cn, i.id) for i in self.ctx.character_service.characters]
         )
         self.character_combo_box.set_items(config_list, self.plan.support)
 
@@ -166,10 +202,10 @@ class PowerPlanCard(MultiLineSettingCard):
     def on_category_changed(self, idx: int) -> None:
         self.init_mission_combo_box()
 
-        # 饰品提取时输入队伍名称, 为空则为系统默认配队
+        # 饰品提取时选择或输入预设编队名称 默认配队则用存档当前队伍
         self.team_num_opt.setVisible(self.plan.mission.cate.cn != '饰品提取')
         self.file_num_opt.setVisible(self.plan.mission.cate.cn == '饰品提取')
-        self.team_name_input.setVisible(self.plan.mission.cate.cn == '饰品提取')
+        self.team_name_combo.setVisible(self.plan.mission.cate.cn == '饰品提取')
 
         self.update_by_history()
 
@@ -191,8 +227,9 @@ class PowerPlanCard(MultiLineSettingCard):
         self.plan.file_num = self.file_num_opt.currentData()
         self._emit_value()
 
-    def _on_team_name_changed(self) -> None:
-        self.plan.team_name = self.team_name_input.text()
+    def _on_team_name_changed(self, text: str) -> None:
+        # 「默认配队」选项存储为空串 运行时空串即使用存档当前队伍
+        self.plan.team_name = '' if text == DEFAULT_TEAM_NAME else text
         self._emit_value()
 
     def on_character_changed(self, idx: int) -> None:
@@ -253,8 +290,51 @@ class PowerPlanInterface(VerticalScrollInterface):
     def get_content_widget(self) -> QWidget:
         self.content_widget = Column()
 
-        self.loop_opt = SwitchSettingCard(icon=FluentIcon.SYNC, title='循环执行', content='开启时 会循环执行到体力用尽')
-        self.content_widget.add_widget(self.loop_opt)
+        self.loop_opt = SwitchSettingCard(
+            icon=FluentIcon.SYNC, title='循环执行',
+            content='计划全部跑完以后从头再来，直到开拓力用尽'
+        )
+        self.loop_opt.contentLabel.setToolTip(
+            '开启时，计划全部跑完会从头再来，直到开拓力用尽'
+            '（开着「快捷补充开拓力」时，算上后备开拓力和燃料）；'
+            '关着时，计划跑完一遍就停，到下一个游戏刷新日再从头开始'
+        )
+        self.quick_restore_opt = SwitchSettingCard(
+            icon=FluentIcon.ADD_TO, title='快捷补充开拓力',
+            content='和游戏里的同名开关一致，进副本面板时替你拨好'
+        )
+        self.quick_restore_opt.contentLabel.setToolTip(
+            '和游戏里的同名开关一致：程序进副本面板时会把它按这里的开关拨好'
+            '（调完不恢复）；开着时开拓力不够游戏会自己扣，先后备开拓力、'
+            '不够再扣燃料（不会用星琼），开着「循环执行」时会把它们一直用到不够刷一次；'
+            '关着时开拓力不够会弹「开拓力补充」窗口，程序点取消，这一轮算开拓力不足'
+        )
+        self.use_fast_ticket_opt = ComboBoxSettingCard(
+            icon=FluentIcon.SPEED_HIGH, title='快速刷取',
+            content='有券就用券刷，不打战斗，开拓力照扣',
+            options_enum=FastTicketEnum,
+            # 下拉框卡片每次对上配置都会重设说明文字,说明上的鼠标提示会被清掉;全文放标题的提示上
+            tooltip='拟造花萼、凝滞虚影有券就用券刷，不打战斗，开拓力照扣；没有张数上限'
+        )
+        self.use_deep_immersifier_opt = SwitchSettingCard(
+            icon=FluentIcon.LIBRARY, title='位面饰品沉浸器',
+            content='开着先用深度沉浸器快速提取；关着挡不住沉浸器'
+        )
+        self.use_deep_immersifier_opt.contentLabel.setToolTip(
+            '缺省开：升级以后第一次跑饰品提取的计划就会开始花深度沉浸器。\n'
+            '开着时，饰品提取先用深度沉浸器走游戏自带的「位面饰品快速提取」窗口，'
+            '不进副本，一次花 1 个深度沉浸器，不用开拓力和沉浸器，没有存档也能提取。\n'
+            '关着时，不走快速提取、不花深度沉浸器，但挡不住沉浸器——'
+            '挑战面板那条路账号有沉浸器时游戏照样先用它。'
+        )
+        # 固定两行、每行两张:并排分组是纯水平布局不折行,一行放四张会把计划行的
+        # 下拉框、次数和按钮挤到默认窗口(1140 像素)外
+        self.content_widget.add_widget(
+            HorizontalSettingCardGroup([self.loop_opt, self.quick_restore_opt], spacing=6)
+        )
+        self.content_widget.add_widget(
+            HorizontalSettingCardGroup([self.use_fast_ticket_opt, self.use_deep_immersifier_opt], spacing=6)
+        )
 
         self.cancel_btn = PushButton(icon=FluentIcon.CANCEL, text='撤销')
         self.cancel_btn.setEnabled(False)
@@ -277,7 +357,7 @@ class PowerPlanInterface(VerticalScrollInterface):
         ], icon=FluentIcon.DELETE, title='删除体力计划')
         self.content_widget.add_widget(self.remove_setting_card)
 
-        self.card_list: List[PowerPlanCard] = []
+        self.card_list: list[PowerPlanCard] = []
 
         self.plus_btn = PrimaryPushButton(text='新增')
         self.plus_btn.clicked.connect(self._on_add_clicked)
@@ -289,6 +369,9 @@ class PowerPlanInterface(VerticalScrollInterface):
         VerticalScrollInterface.on_interface_shown(self)
 
         self.loop_opt.init_with_adapter(self.ctx.power_config.loop_adapter)
+        self.quick_restore_opt.init_with_adapter(self.ctx.power_config.quick_restore_adapter)
+        self.use_fast_ticket_opt.init_with_adapter(self.ctx.power_config.use_fast_ticket_adapter)
+        self.use_deep_immersifier_opt.init_with_adapter(self.ctx.power_config.use_deep_immersifier_adapter)
         self.update_plan_list_display()
 
     def on_interface_hidden(self) -> None:

@@ -4,31 +4,43 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
+from one_dragon.utils.log_utils import log
 from sr_od.application.sim_universe import sim_uni_screen_state
-from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUniEnterFight
+from sr_od.application.sim_universe.operations.sim_uni_enter_fight import (
+    SimUniEnterFight,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
 from sr_od.screen_state import battle_screen_state
 
 
 class SimUniExit(SrOperation):
+    """从模拟宇宙任意场景退出并结算,直到回到大世界(兜底退出:兼容战斗/
+    失败/菜单等各场景;中途战斗自动打完)。
+    起点:模拟宇宙内任意场景;终点:大世界(已结算/暂离)。
+    """
 
     STATUS_EXIT_CLICKED: ClassVar[str] = '点击结算'
     STATUS_BACK_MENU: ClassVar[str] = '返回菜单'
 
+    #: 打开菜单⇄点击结算 循环的上限(次):连续这么多次找不到结算入口就以 FAIL 结束
+    #: 循环全走 success 边不消耗任何 retry 预算,必须用本计数器自带上界兜底
+    MAX_BACK_MENU_CYCLES: ClassVar[int] = 5
+
     def __init__(self, ctx: SrContext, is_in_x: bool = False, temporarily_leave: bool = False ):
         """
-        模拟宇宙 结束并结算
-        :param ctx:
+        :param is_in_x: 当前在差分宇宙(退出多一步「返回主界面」)
+        :param temporarily_leave: 暂离保进度退出(不结算,下次可继续)
         """
         SrOperation.__init__(self, ctx,
-                             op_name='%s %s' %
-                                     (gt('模拟宇宙', 'game'),
-                                      gt('结束并结算'))
+                             op_name=f'{gt("模拟宇宙", "game")} {gt("结束并结算")}'
                              )
         # 差分宇宙中需要点一个返回主界面
         self.is_in_x = is_in_x
         self.temporarily_leave = temporarily_leave
+        # 本 op 实例内连续 BACK_MENU 计数(打开菜单⇄点击结算 循环圈数):命中结算项或确认已在大世界时归零
+        # 达 MAX_BACK_MENU_CYCLES 则 FAIL 交上层兜底
+        self._back_menu_cycles: int = 0
 
     @operation_node(name='画面识别', node_max_retry_times=10, is_start_node=True)
     def check_screen(self) -> OperationRoundResult:
@@ -45,6 +57,8 @@ class SimUniExit(SrOperation):
             battle_fail=True
         )
         if state == sim_uni_screen_state.ScreenState.NORMAL_IN_WORLD.value:  # 只有在大世界画面才继续
+            # 已确认在大世界=有进展:连续 BACK_MENU 计数归零,重新给满循环预算。
+            self._back_menu_cycles = 0
             return self.round_success()
         elif state == battle_screen_state.ScreenState.BATTLE_FAIL.value:  # 战斗失败
             return self.round_by_find_and_click_area(screen, '模拟宇宙', '点击空白处继续',
@@ -65,6 +79,8 @@ class SimUniExit(SrOperation):
         打开菜单 或者 战斗中的打开退出
         :return:
         """
+        # 决策点日志:记录 Esc 已发,供卡死时排查循环期 Esc 是否真的改变了画面
+        log.info('SimUniExit 打开菜单: Esc 已发')
         self.ctx.controller.esc()
         return self.round_success(wait=1)
 
@@ -85,8 +101,20 @@ class SimUniExit(SrOperation):
         for area in area_list:
             result = self.round_by_find_and_click_area(screen, area[0], area[1])
             if result.is_success:
+                # 命中并点击结算项=有进展:连续 BACK_MENU 计数归零。
+                self._back_menu_cycles = 0
                 return self.round_success(SimUniExit.STATUS_EXIT_CLICKED, wait=1)
 
+        # 找不到结算入口:走 success 边回 open_menu 的循环不消耗 retry 预算,必须自带计数上界
+        # 连续 MAX_BACK_MENU_CYCLES 圈仍找不到即 FAIL 交上层兜底,避免无界空转
+        self._back_menu_cycles += 1
+        log.info(
+            'SimUniExit 未找到 结束并结算 入口: 连续 BACK_MENU 第 %d/%d 圈',
+            self._back_menu_cycles, SimUniExit.MAX_BACK_MENU_CYCLES,
+        )
+        if self._back_menu_cycles >= SimUniExit.MAX_BACK_MENU_CYCLES:
+            return self.round_fail(
+                status='多次未找到 结束并结算 入口(菜单未打开或条目不匹配)', wait=1)
         return self.round_success(SimUniExit.STATUS_BACK_MENU, wait=1)
 
     @node_from(from_name='点击结算', status=STATUS_EXIT_CLICKED)
@@ -118,10 +146,10 @@ def __debug():
     ctx.init_by_config()
     ctx.init_for_sim_uni()
 
-    ctx.start_running()
+    ctx.run_context.start_running()
     op = SimUniExit(ctx)
     op.execute()
-    ctx.stop_running()
+    ctx.run_context.finish_running()
 
 
 if __name__ == '__main__':

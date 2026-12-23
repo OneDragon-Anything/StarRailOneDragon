@@ -14,6 +14,7 @@ from one_dragon.base.screen import screen_utils
 from one_dragon.utils import cal_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
+from sr_od.application.sim_universe import sim_uni_collect_hooks  # 临时采集钩子,采证后整段删除(含本行 import)
 from sr_od.application.sim_universe import sim_uni_screen_state
 from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUniEnterFight
 from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
@@ -30,6 +31,10 @@ from sr_od.sr_map.mini_map_info import MiniMapInfo
 
 
 class MoveToNextLevel(SrOperation):
+    """朝当前楼层的下一层入口移动并交互进入下层(精英层交互有确认弹窗)。
+    非 MCP 传参单元:参数为运行时楼层类型/路线对象,仅限代码内调用。
+    起点:模拟宇宙楼层移动画面;终点:下一层(交互完成)。
+    """
 
     MOVE_TIME: ClassVar[float] = 1.5  # 每次移动的时间
     CHARACTER_CENTER: ClassVar[Point] = Point(960, 920)  # 界面上人物的中心点 取了脚底
@@ -46,12 +51,9 @@ class MoveToNextLevel(SrOperation):
                  config: Optional[SimUniChallengeConfig] = None,
                  random_turn: bool = True):
         """
-        朝下一层入口走去 并且交互
-        :param ctx:
-        :param level_type: 当前楼层的类型 精英层的话 有可能需要确定
-        :param route: 当前使用路线
-        :param current_pos: 当前人物的位置
-        :param config: 挑战配置
+        :param level_type: 当前楼层类型(精英层交互需确认)
+        :param route: 当前使用的路线(无则盲找入口);current_pos: 当前人物坐标(无则自动定位)
+        :param config: 挑战配置;random_turn: 找不到入口时随机转向
         """
         SrOperation.__init__(self, ctx, op_name='%s %s' % (gt('模拟宇宙', 'game'), gt('向下一层移动')),)
         self.level_type: SimUniLevelType = level_type
@@ -61,14 +63,6 @@ class MoveToNextLevel(SrOperation):
         self.random_turn: bool = random_turn  # 随机转动找入口
 
     def handle_init(self) -> Optional[OperationRoundResult]:
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         self.is_moving = False  # 是否正在移动
         self.interacted = False  # 是否已经交互了
         self.start_move_time: float = 0  # 开始移动的时间
@@ -154,6 +148,8 @@ class MoveToNextLevel(SrOperation):
         else:
             type_list = sim_uni_screen_state.match_next_level_entry(self.ctx, screen)
             if len(type_list) == 0:  # 当前没有入口 随便旋转看看
+                # 采集钩子(临时,采证后整段删除):run48 未找到下一层入口无现场帧,存图取证,bot 不停
+                sim_uni_collect_hooks.collect_next_floor_miss(screen, self.move_times, self.node_retry_times)
                 if self.random_turn:
                     # 因为前面已经转向了入口 所以就算被遮挡 只要稍微转一点应该就能看到了
                     angle = (25 + 10 * self.node_retry_times) * (1 if self.node_retry_times % 2 == 0 else -1)  # 来回转动视角
@@ -169,23 +165,13 @@ class MoveToNextLevel(SrOperation):
 
     @staticmethod
     def get_target_entry(type_list: List[MatchResult], config: Optional[SimUniChallengeConfig]) -> MatchResult:
-        """
-        获取需要前往的入口
-        :param type_list: 入口类型
-        :param config: 模拟宇宙挑战配置
-        :return:
-        """
+        """获取需要前往的入口;type_list 为入口类型列表,config 为模拟宇宙挑战配置"""
         idx = MoveToNextLevel.match_best_level_type(type_list, config)
         return type_list[idx]
 
     @staticmethod
     def match_best_level_type(type_list: List[MatchResult], config: Optional[SimUniChallengeConfig]) -> int:
-        """
-        根据优先级 获取最优的入口类型
-        :param type_list: 入口类型 保证长度大于0
-        :param config: 挑战配置
-        :return: 下标
-        """
+        """根据优先级获取最优的入口类型;type_list 保证长度大于 0,返回下标"""
         if config is None:
             return 0
 
@@ -213,13 +199,7 @@ class MoveToNextLevel(SrOperation):
         self.is_moving = True
 
     def _get_angle_to_turn(self, target: MatchResult) -> float:
-        """
-        获取需要转向的角度
-        角度的定义与 game_controller.turn_by_angle 一致
-        正数往右转 人物角度增加；负数往左转 人物角度减少
-        :param target:
-        :return:
-        """
+        """获取需要转向的角度;角度定义与 game_controller.turn_by_angle 一致:正数往右转(人物角度增加)、负数往左转(人物角度减少)"""
         # 小地图用的角度 正右方为0 顺时针为正
         mm_angle = cal_utils.get_angle_by_pts(MoveToNextLevel.CHARACTER_CENTER, target.center)
 

@@ -1,0 +1,59 @@
+screen_id: currency_war_battle_prep_supply_box
+screen_name: 货币战争-备战-武装箱选择
+pc_alt: false
+area_list:
+- area_name: 标识-武装箱
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 940
+  - 25
+  - 1200
+  - 80
+  text: 武装箱
+  lcs_percent: 0.5
+- area_name: 标识-请选择
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 960
+  - 70
+  - 1180
+  - 115
+  text: 请选择
+  lcs_percent: 0.5
+- area_name: 装备卡-1
+  area_type: none
+  pc_rect:
+  - 463
+  - 133
+  - 722
+  - 363
+- area_name: 装备卡-2
+  area_type: none
+  pc_rect:
+  - 753
+  - 133
+  - 1013
+  - 363
+- area_name: 装备卡-3
+  area_type: none
+  pc_rect:
+  - 1044
+  - 133
+  - 1303
+  - 363
+- area_name: 装备卡-4
+  area_type: none
+  pc_rect:
+  - 1334
+  - 133
+  - 1593
+  - 363
+- area_name: 区域-卡名行
+  area_type: none
+  pc_rect:
+  - 500
+  - 315
+  - 1580
+  - 360

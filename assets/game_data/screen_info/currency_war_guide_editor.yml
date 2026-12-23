@@ -1,0 +1,65 @@
+screen_id: currency_war_guide_editor
+screen_name: 货币战争-阵容编辑
+pc_alt: false
+area_list:
+- area_name: 标识-标题-阵容编辑
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 60
+  - 50
+  - 400
+  - 95
+  text: 阵容编辑
+  lcs_percent: 0.5
+- area_name: 标识-阶段-前期
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 770
+  - 158
+  - 852
+  - 202
+  text: 前期
+  lcs_percent: 0.5
+- area_name: 标识-阶段-中期
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1185
+  - 158
+  - 1270
+  - 202
+  text: 中期
+  lcs_percent: 0.5
+- area_name: 标识-阶段-最终
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1600
+  - 158
+  - 1682
+  - 202
+  text: 最终
+  lcs_percent: 0.5
+- area_name: 按钮-tab-角色
+  area_type: none
+  pc_rect:
+  - 110
+  - 92
+  - 220
+  - 128
+- area_name: 按钮-tab-装备
+  area_type: none
+  pc_rect:
+  - 380
+  - 92
+  - 500
+  - 128
+- area_name: 区域-阵容名
+  area_type: none
+  pc_rect:
+  - 560
+  - 100
+  - 900
+  - 136

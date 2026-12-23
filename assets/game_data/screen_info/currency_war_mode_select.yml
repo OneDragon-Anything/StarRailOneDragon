@@ -1,0 +1,41 @@
+screen_id: currency_war_mode_select
+screen_name: 货币战争-模式选择
+pc_alt: false
+area_list:
+- area_name: 按钮-进入标准博弈
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1555
+  - 942
+  - 1750
+  - 980
+  text: 进入标准博弈
+  lcs_percent: 0.5
+- area_name: 页签-标准博弈
+  area_type: text
+  pc_rect:
+  - 85
+  - 160
+  - 220
+  - 200
+  text: 标准博弈
+  lcs_percent: 0.5
+- area_name: 页签-超频博弈
+  area_type: text
+  pc_rect:
+  - 82
+  - 347
+  - 222
+  - 397
+  text: 超频博弈
+  lcs_percent: 0.5
+- area_name: 标题-关卡名
+  area_type: text
+  pc_rect:
+  - 585
+  - 210
+  - 790
+  - 270
+  text: 启航测试
+  lcs_percent: 0.5

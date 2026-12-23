@@ -1,0 +1,46 @@
+screen_id: treasures_light_pf_select_cleared
+screen_name: 虚构叙事-选关-通关后
+pc_alt: false
+area_list:
+- area_name: 文本-星启模式
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1435
+  - 298
+  - 1560
+  - 338
+  text: 星启模式
+  lcs_percent: 0.5
+- area_name: 纸鹤-关卡01
+  area_type: none
+  pc_rect:
+  - 600
+  - 515
+  - 770
+  - 655
+  goto_list:
+  - 虚构叙事-编队
+- area_name: 纸鹤-关卡02
+  area_type: none
+  pc_rect:
+  - 715
+  - 325
+  - 860
+  - 455
+- area_name: 纸鹤-关卡03
+  area_type: none
+  pc_rect:
+  - 860
+  - 770
+  - 1025
+  - 890
+- area_name: 入口-故事馈赠
+  area_type: none
+  pc_rect:
+  - 1785
+  - 910
+  - 1890
+  - 1015
+  goto_list:
+  - 虚构叙事-故事馈赠

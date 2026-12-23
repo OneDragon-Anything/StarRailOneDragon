@@ -1,0 +1,48 @@
+screen_id: express_supply
+screen_name: 列车补给
+pc_alt: false
+area_list:
+- area_name: 列车补给1
+  area_type: text
+  pc_rect:
+  - 870
+  - 80
+  - 1050
+  - 130
+  text: 列车补给
+  lcs_percent: 0.55
+- area_name: 列车补给2
+  area_type: text
+  pc_rect:
+  - 870
+  - 50
+  - 1050
+  - 110
+  text: 列车补给
+  lcs_percent: 0.55
+- area_name: 点击领取今日补给
+  area_type: text
+  pc_rect:
+  - 855
+  - 892
+  - 1078
+  - 932
+  text: 点击领取今日补给
+  lcs_percent: 0.5
+- area_name: 标识-列车补给
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 860
+  - 40
+  - 1060
+  - 105
+  text: 列车补给
+  lcs_percent: 0.75
+- area_name: 区域-中央徽章危险区
+  area_type: none
+  pc_rect:
+  - 850
+  - 420
+  - 1070
+  - 660

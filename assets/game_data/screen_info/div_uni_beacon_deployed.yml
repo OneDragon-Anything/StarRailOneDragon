@@ -1,0 +1,40 @@
+screen_id: div_uni_beacon_deployed
+screen_name: 差分宇宙-信标已部署
+pc_alt: false
+area_list:
+- area_name: 标题-信标已部署
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 850
+  - 120
+  - 1070
+  - 190
+  text: 信标已部署
+  lcs_percent: 0.6
+- area_name: 文本-总数量
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 880
+  - 190
+  - 1040
+  - 245
+  text: 总数量
+  lcs_percent: 0.6
+- area_name: 站点卡列表
+  area_type: none
+  pc_rect:
+  - 660
+  - 350
+  - 1250
+  - 810
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 850
+  - 975
+  - 1070
+  - 1028
+  text: 点击空白处关闭
+  lcs_percent: 0.6

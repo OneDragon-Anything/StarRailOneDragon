@@ -1,0 +1,45 @@
+screen_id: treasures_light_aa_battle
+screen_name: 异相仲裁-战斗中
+pc_alt: false
+area_list:
+- area_name: 文本-消耗轮次标签
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1735
+  - 288
+  - 1868
+  - 322
+  text: 消耗轮次
+  lcs_percent: 0.5
+- area_name: 文本-棋局进度
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1712
+  - 432
+  - 1865
+  - 470
+  text: 棋局进度
+  lcs_percent: 0.5
+- area_name: 区域-波次
+  area_type: none
+  pc_rect:
+  - 0
+  - 0
+  - 200
+  - 48
+- area_name: 区域-消耗轮次数
+  area_type: none
+  pc_rect:
+  - 1770
+  - 326
+  - 1850
+  - 400
+- area_name: 区域-棋局进度值
+  area_type: none
+  pc_rect:
+  - 1715
+  - 468
+  - 1868
+  - 495

@@ -1,0 +1,8 @@
+sub_dir: div_uni
+template_id: pause_icon
+template_name: 暂停按钮图标
+template_shape: rectangle
+auto_mask: false
+point_list:
+- 1852, 37
+- 1871, 59

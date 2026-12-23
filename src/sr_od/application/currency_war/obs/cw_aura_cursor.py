@@ -1,0 +1,106 @@
+"""货币战争 前排主角光环蓝色光标识别(光环归属可视标记,obs 纯读)。
+语义:备战画面前排角色头顶的蓝色雪花形光标 = 主角光环的可视标记,识别它即知光环归属。
+模板:39×41 紧裁,assets/template/cw_others/aura_marker/raw.webp,在画面档「标识-主角光环光标」带内 TM。
+搜索带 y 283-345 只盖光标本体(y 300-341),排除各槽卡顶固有蓝条(y≥347,卡片固有元素同形,非光环标记)。
+阈值 0.7 依据:74 帧离线扫描真阳性 score ≥0.806、阴性最高 0.463。本模块全部纯读,可在 CW operation 运行期间被并发调用。
+"""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import cv2
+
+from sr_od.application.currency_war.kernel.cw_game_state import (
+    DEPLOYED_FRONT_CAPACITY_DEFAULT,
+)
+from sr_od.application.currency_war.kernel.cw_obs_core import (
+    SCREEN_NAME,
+    _area_rect,
+)
+
+if TYPE_CHECKING:
+    from cv2.typing import MatLike
+
+    from one_dragon.base.geometry.rectangle import Rect
+    from sr_od.context.sr_context import SrContext
+
+
+#: TM 匹配阈值(与画面档「标识-主角光环光标」template_match_threshold 保持一致)。
+_AURA_CURSOR_TM_THR: float = 0.7
+
+#: 光标搜索带 area 名(前排四槽头顶带,坐标单一真相源 = screen_info)。
+A_AURA_CURSOR: str = '标识-主角光环光标'
+
+#: 光标模板所在的杂项目录(cw_others 下子目录名 = 模板 id)。
+_MISC_TMPL_DIR: str = 'cw_others'
+
+_marker_gray: MatLike | None = None
+_marker_loaded: bool = False
+
+
+def _get_marker_gray() -> MatLike | None:
+    """加载光标模板灰度图(模块级缓存,幂等,读不到 → None),经框架 TemplateLoader 读。
+    模板与画面用同一转换转灰度,相对匹配不受通道序影响。
+    """
+    global _marker_gray, _marker_loaded
+    if not _marker_loaded:
+        from one_dragon.base.screen.template_loader import TemplateLoader
+
+        _marker_loaded = True
+        ti = TemplateLoader().get_template(_MISC_TMPL_DIR, 'aura_marker')
+        _marker_gray = ti.gray if ti is not None else None
+    return _marker_gray
+
+
+def find_aura_cursor(screen: MatLike, rect: Rect) -> tuple[float, int, int] | None:
+    """纯 CV 核心:光标带内 TM 匹配 → (score, cx, cy) | None(离线可测,无 ctx 依赖)。
+    cx/cy = 匹配中心(1080p 绝对坐标,槽位映射消费,非点击点)。
+    通道口径:输入 ``screen`` 为 RGB 三通道帧(框架截图口径),不产出图像。
+    """
+    tm = _get_marker_gray()
+    if tm is None:
+        return None
+    gray = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
+    crop = gray[rect.y1:rect.y2, rect.x1:rect.x2]
+    if crop.shape[0] < tm.shape[0] or crop.shape[1] < tm.shape[1]:
+        return None
+    _, max_val, _, max_loc = cv2.minMaxLoc(
+        cv2.matchTemplate(crop, tm, cv2.TM_CCOEFF_NORMED))
+    if max_val < _AURA_CURSOR_TM_THR:
+        return None
+    return (max_val, rect.x1 + max_loc[0] + tm.shape[1] // 2,
+            rect.y1 + max_loc[1] + tm.shape[0] // 2)
+
+
+def map_aura_x_to_slot(cx: int, slot_rects: list[Rect]) -> int | None:
+    """光标命中中心 x → 前排物理槽号(纯函数,离线可测)。
+    slot_rects: 前排槽域 rect 列表(建档「前排-N」升序,下标 = 槽号-1)。
+    返回槽号 1 基;cx 落在全部槽域之外 = None(读链漂移信号,宁缺勿造)。
+    """
+    for i, r in enumerate(slot_rects):
+        if r.x1 <= cx <= r.x2:
+            return i + 1
+    return None
+
+
+def read_front_aura_slot(ctx: SrContext, screen: MatLike) -> int | None:
+    """备战画面读前排主角光环光标槽位(纯读)→ 前排物理槽 1 基 | None。
+    模板未归档 / 带域或前排槽域建档缺失 → None(识别域未就绪);
+    带内 TM 未命中 → None(无光环 / 主角在后排等未采样形态),识别不到交调用方保旧值。
+    """
+    if _get_marker_gray() is None:
+        return None
+    band = _area_rect(ctx, A_AURA_CURSOR, SCREEN_NAME)
+    if band is None:
+        return None
+    slot_rects: list[Rect] = []
+    for i in range(1, DEPLOYED_FRONT_CAPACITY_DEFAULT + 1):
+        r = _area_rect(ctx, f'前排-{i}', SCREEN_NAME)
+        if r is None:
+            return None
+        slot_rects.append(r)
+    hit = find_aura_cursor(screen, band)
+    if hit is None:
+        return None
+    _, cx, _cy = hit
+    return map_aura_x_to_slot(cx, slot_rects)

@@ -1,0 +1,164 @@
+screen_id: currency_war_battle_prep_pioneer_shop
+screen_name: 货币战争-备战-开拓商店
+pc_alt: false
+area_list:
+- area_name: 标识-开拓商店
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 960
+  - 50
+  - 1135
+  - 100
+  text: 【开拓商店】
+  lcs_percent: 0.5
+- area_name: 备战标识-购买经验
+  area_type: text
+  pc_rect:
+  - 229
+  - 841
+  - 363
+  - 878
+  text: 购买经验
+  lcs_percent: 0.5
+- area_name: 读区-星穹列车币
+  area_type: none
+  pc_rect:
+  - 530
+  - 88
+  - 665
+  - 132
+- area_name: 区域-商品卡区
+  area_type: none
+  pc_rect:
+  - 430
+  - 145
+  - 1415
+  - 418
+- area_name: 按钮-详情-1
+  area_type: text
+  pc_rect:
+  - 467
+  - 424
+  - 628
+  - 462
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-详情-2
+  area_type: text
+  pc_rect:
+  - 716
+  - 424
+  - 877
+  - 462
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-详情-3
+  area_type: text
+  pc_rect:
+  - 964
+  - 424
+  - 1125
+  - 462
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-详情-4
+  area_type: text
+  pc_rect:
+  - 1213
+  - 424
+  - 1374
+  - 462
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 读区-帕姆王进度
+  area_type: none
+  pc_rect:
+  - 1487
+  - 285
+  - 1618
+  - 430
+- area_name: 标识-银轨商店徽记
+  area_type: template
+  pc_rect:
+  - 230
+  - 220
+  - 310
+  - 800
+  template_sub_dir: cw_others
+  template_id: rail_shop_badge
+  template_match_threshold: 0.7
+  goto_list:
+  - 货币战争-备战
+- area_name: 商品卡-1
+  area_type: none
+  pc_rect:
+  - 437
+  - 150
+  - 657
+  - 412
+- area_name: 商品卡-2
+  area_type: none
+  pc_rect:
+  - 685
+  - 150
+  - 905
+  - 412
+- area_name: 商品卡-3
+  area_type: none
+  pc_rect:
+  - 933
+  - 150
+  - 1153
+  - 412
+- area_name: 商品卡-4
+  area_type: none
+  pc_rect:
+  - 1181
+  - 150
+  - 1401
+  - 412
+- area_name: 商品名行-1
+  area_type: text
+  pc_rect:
+  - 439
+  - 350
+  - 655
+  - 410
+  text: 全部刷新
+  lcs_percent: 0.5
+- area_name: 商品名行-2
+  area_type: none
+  pc_rect:
+  - 687
+  - 350
+  - 903
+  - 410
+- area_name: 商品名行-3
+  area_type: none
+  pc_rect:
+  - 935
+  - 350
+  - 1151
+  - 410
+- area_name: 商品名行-4
+  area_type: none
+  pc_rect:
+  - 1183
+  - 350
+  - 1399
+  - 410
+- area_name: 读区-刷新费用
+  area_type: none
+  pc_rect:
+  - 622
+  - 360
+  - 656
+  - 400
+- area_name: 商品卡-展示
+  area_type: none
+  pc_rect:
+  - 940
+  - 150
+  - 1150
+  - 412

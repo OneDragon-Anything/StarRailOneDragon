@@ -1,7 +1,7 @@
 import time
+from typing import ClassVar
 
 from cv2.typing import MatLike
-from typing import ClassVar, Optional, List
 
 from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.operation.operation_node import operation_node
@@ -9,18 +9,33 @@ from one_dragon.base.operation.operation_round_result import OperationRoundResul
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 from sr_od.application.sim_universe import sim_uni_screen_state
-from sr_od.application.sim_universe.operations.bless.sim_uni_choose_bless import SimUniChooseBless
-from sr_od.application.sim_universe.operations.curio.sim_uni_choose_curio import SimUniChooseCurio
-from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
+from sr_od.application.sim_universe.operations.bless.sim_uni_choose_bless import (
+    SimUniChooseBless,
+)
+from sr_od.application.sim_universe.operations.curio.sim_uni_choose_curio import (
+    SimUniChooseCurio,
+)
+from sr_od.application.sim_universe.sim_uni_challenge_config import (
+    SimUniChallengeConfig,
+)
 from sr_od.config import game_const
-from sr_od.config.game_const import STANDARD_CENTER_POS, OPPOSITE_DIRECTION
+from sr_od.config.game_const import OPPOSITE_DIRECTION, STANDARD_CENTER_POS
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.sr_operation import SrOperation
-from sr_od.operations.technique import UseTechnique, UseTechniqueResult, FastRecover
-from sr_od.screen_state import common_screen_state, battle_screen_state, fast_recover_screen_state
+from sr_od.operations.technique import FastRecover, UseTechnique, UseTechniqueResult
+from sr_od.screen_state import (
+    battle_screen_state,
+    common_screen_state,
+    fast_recover_screen_state,
+)
 
 
 class SimUniEnterFight(SrOperation):
+    """在模拟宇宙楼层内主动进入战斗:按小地图红圈判断被敌人锁定,主动发起
+    攻击(可用秘技开怪)打完战斗及后续祝福/奇物选择,直到回到楼层移动画面。
+    起点:模拟宇宙楼层移动画面(被锁定/需开怪);终点:楼层移动画面(战斗完成)。
+    结束时登记战后交接(战斗期间按住方向键的总秒数),给下一条移动指令放宽定位范围。
+    """
 
     ATTACK_INTERVAL: ClassVar[float] = 0.2  # 发起攻击的间隔
     EXIT_AFTER_NO_ALTER_TIME: ClassVar[int] = 2  # 多久没警报退出
@@ -32,31 +47,29 @@ class SimUniEnterFight(SrOperation):
     STATUS_ATTACK_FAIL: ClassVar[str] = '攻击失败'
 
     def __init__(self, ctx: SrContext,
-                 config: Optional[SimUniChallengeConfig] = None,
+                 config: SimUniChallengeConfig | None = None,
                  disposable: bool = False,
                  no_attack: bool = False,
-                 first_state: Optional[str] = None):
+                 first_state: str | None = None):
         """
-        模拟宇宙中 主动进入战斗
-        根据小地图的红圈 判断是否被敌人锁定
+        :param config: 挑战配置(秘技开怪等);None 用 ctx 的当前配置。非 MCP 传参单元:此参数为运行时配置对象,仅限代码内调用
+        :param disposable: 攻击对象是可破坏物(打完即走,不等战斗)
+        :param no_attack: 不主动攻击(只等被袭进战斗)
+        :param first_state: 调用方已知的初始画面状态(跳过首轮判定提速)
         """
         super().__init__(ctx, op_name='%s %s' % (gt('模拟宇宙', 'game'), gt('进入战斗')))
 
-        self.config: Optional[SimUniChallengeConfig] = ctx.sim_uni_challenge_config if config is None else config  # 挑战配置
+        self.config: SimUniChallengeConfig | None = ctx.sim_uni_challenge_config if config is None else config  # 挑战配置
         self.disposable: bool = disposable  # 攻击可破坏物
         self.no_attack: bool = no_attack  # 不主动攻击
         self.technique_fight: bool = False if self.config is None else self.config.technique_fight  # 是否使用秘技开怪
         self.technique_only: bool = False if self.config is None else self.config.technique_only  # 是否仅用秘技开怪
-        self.first_state: Optional[str] = first_state  # 初始画面状态 传入后会跳过第一次画面状态判断
+        self.first_state: str | None = first_state  # 初始画面状态 传入后会跳过第一次画面状态判断
 
-    def handle_init(self) -> Optional[OperationRoundResult]:
+    def handle_init(self) -> OperationRoundResult | None:
         """
         执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
+        可以返回初始化后判断的结果:成功时跳过本指令 失败时立刻返回失败 不返回时正常运行本指令
         """
         now = time.time()
         self.last_attack_time: float = now - SimUniEnterFight.ATTACK_INTERVAL
@@ -65,14 +78,14 @@ class SimUniEnterFight(SrOperation):
         self.last_not_in_world_time: float = now  # 上次在战斗的时间
         self.attack_times: int = 0  # 攻击次数
         self.last_attack_direction: str = 's'  # 上一次攻击方向
-        self.attack_direction_history: List[str] = []  # 攻击方向的历史记录
+        self.attack_direction_history: list[str] = []  # 攻击方向的历史记录
         self.with_battle: bool = False  # 是否有进入战斗
 
         self.first_screen_check: bool = True  # 是否第一次检查画面状态
         self.last_state: str = ''  # 上一次的画面状态
         self.current_state: str = ''  # 这一次的画面状态
 
-        self.ctx.pos_first_cal_pos_after_fight = True
+        self.walk_seconds: float = 0  # 战斗期间按住方向键的总秒数 结束时登记给下一条移动指令
         self.had_last_move: bool = False  # 退出这个指令前 是否已经进行过最后的移动了
 
         self.finish_fast_cover_time: float = now  # 上一次完成快速恢复的时间
@@ -82,6 +95,17 @@ class SimUniEnterFight(SrOperation):
     @operation_node(name='进入战斗', is_start_node=True)
     def enter_fight(self) -> OperationRoundResult:
         screen = self.last_screenshot
+
+        # 差分宇宙系入口(饰品提取等)首次开战会弹「当前不存在任何存档,是否直接开始战斗?」确认框
+        # 画面压暗后既不像大世界也不像战斗,落进未知态会无限等待;本 op 就是开战,提示类弹窗一律点确认
+        if self.round_by_find_area(screen, '挑战副本', '提示弹框-标题').is_success:
+            result = self.round_by_find_and_click_area(
+                screen, '挑战副本', '提示弹框-确认',
+                success_wait=1.5, retry_wait=1,
+            )
+            if result.is_success:
+                return self.round_wait(wait=1)
+            return result
 
         self.last_state = self.current_state
 
@@ -131,7 +155,7 @@ class SimUniEnterFight(SrOperation):
 
         log.debug(f'更新不在大世界的时间 {self.last_not_in_world_time:.4f}')
 
-    def _in_battle(self) -> Optional[OperationRoundResult]:
+    def _in_battle(self) -> OperationRoundResult | None:
         """
         战斗
         :return:
@@ -140,7 +164,7 @@ class SimUniEnterFight(SrOperation):
         self.ctx.technique_used = False
         return self.round_wait(wait=1)
 
-    def _choose_bless(self) -> Optional[OperationRoundResult]:
+    def _choose_bless(self) -> OperationRoundResult | None:
         """
         选择祝福
         :return:
@@ -157,7 +181,7 @@ class SimUniEnterFight(SrOperation):
         else:
             return self.round_retry(op_result.status, wait=1)
 
-    def _choose_curio(self) -> Optional[OperationRoundResult]:
+    def _choose_curio(self) -> OperationRoundResult | None:
         """
         选择奇物
         :return:
@@ -210,7 +234,9 @@ class SimUniEnterFight(SrOperation):
                     and (self.ctx.team_info.is_buff_technique or self.ctx.team_info.is_attack_technique))
 
             # 这个时间是以黄泉E为基准的 使用秘技的话UseTechnique里有0.2s的等待
-            self.ctx.controller.move(direction=fix_attack_direction, press_time=0.3 if will_use_tech else 0.5)
+            press_time = 0.3 if will_use_tech else 0.5
+            self.walk_seconds += press_time
+            self.ctx.controller.move(direction=fix_attack_direction, press_time=press_time)
 
             current_use_tech = False  # 当前这轮使用了秘技 ctx中的状态会在攻击秘技使用后重置
             if will_use_tech:  # 识别到秘技类型才能使用
@@ -252,6 +278,7 @@ class SimUniEnterFight(SrOperation):
                         direction_cnt += 1
         direction: str = 'a' if direction_cnt < 0 else 'd'
         log.info('尝试往攻击方向移动 %s', direction)
+        self.walk_seconds += 1
         if direction_cnt < 0:
             self.ctx.controller.move('a', 1)
         else:
@@ -317,12 +344,8 @@ class SimUniEnterFight(SrOperation):
 
     def _fast_recover(self) -> OperationRoundResult:
         """
-        两种情况会出现在"快速恢复"画面
-        - 由于追求连续攻击 使用秘技后仅在较短时间内判断"快速恢复"对话框是否出现 部分机器运行慢的话 对话框较久才会出现 但已经被脚本判断为无需使用消耗品
-        - 模拟宇宙 黄泉连续使用秘技时 弹出快速恢复的话 会触发前一次还没出现的祝福 因此处理完祝福 还需要处理快速恢复
-        因此 在这里做一个兜底判断
-        同时，由于追求在【快速恢复】后尽快攻击，关闭【快速恢复】对话框后，可能对话框还没有消失又进行了截图判断，认为还在对话框，因此多加一个时间间隔判断
-        :return:
+        两种情况会出现在「快速恢复」画面:追求连续攻击时秘技后短时间判断,机器慢的话对话框较久才出现;黄泉连续用秘技时,弹出的快速恢复会触发前一次还没出现的祝福。因此这里做兜底判断
+        另外关闭对话框后可能还没消失就截图判断,认为还在对话框,因此多加一个时间间隔判断
         """
         if time.time() - self.finish_fast_cover_time < 1:  # 距离上一次快速恢复必须大于1秒
             return self.round_wait(wait_round_time=0.02)
@@ -371,6 +394,8 @@ class SimUniEnterFight(SrOperation):
     def after_operation_done(self, result: OperationResult):
         SrOperation.after_operation_done(self, result)
         self.ctx.controller.stop_moving_forward()
+        self.ctx.pos_info.hand_over_after_fight(self.walk_seconds)
+        log.info('%s 战后交接 走路 %.2f 秒', self.display_name, self.walk_seconds)
 
     def fix_and_record_direction(self, attack_direction: str) -> str:
         """

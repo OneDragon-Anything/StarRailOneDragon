@@ -1,0 +1,99 @@
+screen_id: fast_farm_dialog
+screen_name: 快速刷取弹窗
+pc_alt: false
+area_list:
+- area_name: 标题-快速刷取弹窗
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 875
+  - 298
+  - 1040
+  - 348
+  text: 快速刷取
+  lcs_percent: 0.8
+- area_name: 读区-刷取次数
+  area_type: text
+  pc_rect:
+  - 895
+  - 548
+  - 1040
+  - 585
+  text: 刷取次数
+  lcs_percent: 0.6
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 570
+  - 740
+  - 930
+  - 792
+  text: 取消
+  lcs_percent: 0.6
+  goto_list:
+  - 挑战副本
+- area_name: 按钮-确认快速刷取
+  area_type: text
+  pc_rect:
+  - 990
+  - 740
+  - 1348
+  - 792
+  text: 确认
+  lcs_percent: 0.6
+- area_name: 按钮-刷取次数加
+  area_type: none
+  pc_rect:
+  - 1318
+  - 570
+  - 1374
+  - 608
+- area_name: 按钮-刷取次数拉满
+  area_type: none
+  pc_rect:
+  - 1385
+  - 570
+  - 1445
+  - 608
+- area_name: 读区-消耗行
+  area_type: none
+  pc_rect:
+  - 811
+  - 672
+  - 1150
+  - 718
+- area_name: 右上-快速券数量
+  area_type: none
+  pc_rect:
+  - 1255
+  - 45
+  - 1435
+  - 92
+- area_name: 右上-备用开拓力
+  area_type: none
+  pc_rect:
+  - 1440
+  - 45
+  - 1595
+  - 92
+- area_name: 右上-开拓力
+  area_type: none
+  pc_rect:
+  - 1600
+  - 45
+  - 1742
+  - 92
+- area_name: 按钮-刷取次数减
+  area_type: none
+  pc_rect:
+  - 480
+  - 570
+  - 540
+  - 608
+- area_name: 顶栏-资源条
+  area_type: none
+  pc_rect:
+  - 1250
+  - 40
+  - 1800
+  - 92

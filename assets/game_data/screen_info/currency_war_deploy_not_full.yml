@@ -1,0 +1,48 @@
+screen_id: currency_war_deploy_not_full
+screen_name: 货币战争-未达上限警告
+pc_alt: false
+area_list:
+- area_name: 标识-未达上限警告
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 725
+  - 490
+  - 1185
+  - 530
+  text: 可出战角色人数未达上限
+  lcs_percent: 0.5
+- area_name: 勾选-本局不再提示
+  area_type: text
+  pc_rect:
+  - 804
+  - 570
+  - 1020
+  - 622
+  text: 本局不再提示
+  lcs_percent: 0.5
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 1128
+  - 634
+  - 1219
+  - 693
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 704
+  - 634
+  - 799
+  - 693
+  text: 取消
+  lcs_percent: 0.5
+- area_name: 区域-勾选框
+  area_type: none
+  pc_rect:
+  - 865
+  - 581
+  - 910
+  - 625

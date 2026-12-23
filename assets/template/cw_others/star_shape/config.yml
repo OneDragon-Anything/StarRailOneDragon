@@ -1,0 +1,6 @@
+sub_dir: cw_others
+template_id: star_shape
+template_name: 角色卡星级四角星灰度模板
+template_shape: rectangle
+auto_mask: false
+point_list: []

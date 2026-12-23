@@ -27,10 +27,6 @@ class WorldPatrolRegionSetManageInterface(VerticalScrollInterface):
         )
 
     def get_content_widget(self) -> QWidget:
-        """
-        子界面内的内容组件 由子类实现
-        :return:
-        """
         content_widget = QWidget()
         # 创建 QVBoxLayout 作为主布局（上下布局）
         main_layout = QVBoxLayout(content_widget)
@@ -124,10 +120,6 @@ class WorldPatrolRegionSetManageInterface(VerticalScrollInterface):
         self.data_table.setColumnWidth(7, 120)  # 入口坐标
 
     def on_interface_shown(self):
-        """
-        画面加载时的初始化
-        :return:
-        """
         VerticalScrollInterface.on_interface_shown(self)
         self.init_planet_combo()
         self.on_refresh_clicked()
@@ -163,15 +155,7 @@ class WorldPatrolRegionSetManageInterface(VerticalScrollInterface):
         self.set_region_set_list(region_set_list)
 
     def set_region_set_list(self, region_set_list: list[RegionSet]) -> None:
-        """
-        设置全部区域到表格上
-
-        Args:
-            region_set_list: 区域列表
-
-        Returns:
-            None
-        """
+        """设置全部区域到表格上。"""
         self.data_table.setRowCount(0)
         for region_set in region_set_list:
             self.add_region_set_row(region_set)
@@ -295,14 +279,7 @@ class WorldPatrolRegionSetManageInterface(VerticalScrollInterface):
             self.sync_btn.setEnabled(True)
 
     def generate_region_id(self, region_name: str) -> str:
-        """
-        根据区域名称生成ID
-        Args:
-            region_name: 区域名称-中文
-
-        Returns:
-            区域ID
-        """
+        """根据区域名称生成 ID;region_name 传中文名。"""
         try:
             from pypinyin import pinyin, lazy_pinyin, Style
             chinese = re.sub(r'[^\u4e00-\u9fa5]', '', region_name)
@@ -312,11 +289,6 @@ class WorldPatrolRegionSetManageInterface(VerticalScrollInterface):
             return 'AUTOGEN'
 
     def get_region_set_list_from_table(self) -> list[RegionSet]:
-        """
-        获取表格中的区域列表
-        Returns:
-            list[RegionSet]: 区域列表
-        """
         region_set_list: list[RegionSet] = []  # 存储区域集合变更信息
 
         for row in range(self.data_table.rowCount()):
@@ -392,15 +364,7 @@ class WorldPatrolRegionSetManageInterface(VerticalScrollInterface):
             log.error('保存失败', exc_info=True)
 
     def validate_region_set_data(self, region_set_list: list[RegionSet]) -> str | None:
-        """
-        验证区域集合数据的有效性
-        Args:
-            region_set_list:
-
-        Returns:
-            None: 通过验证
-            str: 错误信息
-        """
+        """验证区域集合数据的有效性;返回 None = 通过验证,str = 错误信息。"""
         # 检查编号是否重复
         nums = [rs.num for rs in region_set_list]
         if len(nums) != len(set(nums)):

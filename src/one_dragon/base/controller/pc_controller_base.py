@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 import contextlib
 import ctypes
 import time
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 import pyautogui
 import win32api
@@ -29,12 +32,20 @@ from one_dragon.base.controller.pc_screenshot.pc_screenshot_controller import (
 from one_dragon.base.geometry.point import Point
 from one_dragon.utils.log_utils import log
 
+if TYPE_CHECKING:
+    from one_dragon.base.controller.drag_timing import DragTiming
+
 
 class PcControllerBase(ControllerBase):
 
     MOUSEEVENTF_MOVE = 0x0001
     MOUSEEVENTF_LEFTDOWN = 0x0002
     MOUSEEVENTF_LEFTUP = 0x0004
+
+    # 拖动后的默认等待时间 (用于消除拖动惯性)
+    SLEEP_BEFORE_DRAG_END: float = 0.2
+    # 默认移动与松开前等待至少为 DRAG_MIN_DURATION + SLEEP_BEFORE_DRAG_END
+    DRAG_MIN_DURATION: float = 0.1
 
     def __init__(self,
                  screenshot_method: str,
@@ -71,6 +82,7 @@ class PcControllerBase(ControllerBase):
             return False
 
     def init_before_context_run(self) -> bool:
+        pyautogui.PAUSE = 0.001  # pyautogui的操作会有延迟, 一些需要低延迟的操作中会取消这个延迟然后恢复延迟, 以免影响其他功能
         pyautogui.FAILSAFE = False  # 禁用 Fail-Safe,防止鼠标接近屏幕的边缘或角落时报错
         self.init_game_win()
         if not self.background_mode:
@@ -119,6 +131,7 @@ class PcControllerBase(ControllerBase):
 
     def btn_tap(self, key: str) -> None:
         """按键（tap）。后台模式下先发 WM_ACTIVATE 再确保手柄输入模式。"""
+        self._check_stop_guard()  # 停机守卫
         if self.background_mode:
             self._send_activate()
             self._ensure_gamepad_mode()
@@ -126,6 +139,7 @@ class PcControllerBase(ControllerBase):
 
     def btn_press(self, key: str, press_time: float | None = None) -> None:
         """按住键。后台模式下先发 WM_ACTIVATE 再确保手柄输入模式。"""
+        self._check_stop_guard()  # 停机守卫
         if self.background_mode:
             self._send_activate()
             self._ensure_gamepad_mode()
@@ -214,11 +228,13 @@ class PcControllerBase(ControllerBase):
 
         if not self.game_win.active():
             return False
-        time.sleep(self.mouse_flash_duration)
+
+        mouse_flash_duration = self.get_mouse_flash_duration()
+        time.sleep(mouse_flash_duration)
 
         # mouse_event 鼠标移动，触发 Raw Input 让游戏切回键鼠
         user32.mouse_event(self.MOUSEEVENTF_MOVE, 2, 0, 0, 0)
-        time.sleep(self.mouse_flash_duration)
+        time.sleep(mouse_flash_duration)
 
         # 切回原来的前台窗口
         if prev_hwnd and prev_hwnd != hwnd:
@@ -228,6 +244,10 @@ class PcControllerBase(ControllerBase):
         self._game_input_mode = 'keyboard_mouse'
 
         return True
+
+    def get_mouse_flash_duration(self) -> float:
+        """获取闪切键鼠模式时的单步等待时长"""
+        return self.mouse_flash_duration
 
     def _ensure_gamepad_mode(self) -> None:
         """确保游戏处于手柄输入模式。若当前为键鼠模式，先发一次手柄按键让游戏切换。"""
@@ -269,7 +289,8 @@ class PcControllerBase(ControllerBase):
         screen_x, screen_y = win32gui.ClientToScreen(hwnd, (cx, cy))
         win32api.SetCursorPos((screen_x, screen_y))
 
-    def click(self, pos: Point = None, press_time: float = 0, pc_alt: bool = False, gamepad_key: str | None = None) -> bool:
+    def click(self, pos: Point = None, press_time: float = 0.1, pc_alt: bool = False,
+              gamepad_key: str | None = None) -> bool:
         """点击位置。
 
         Args:
@@ -281,6 +302,7 @@ class PcControllerBase(ControllerBase):
         Returns:
             不在窗口区域时不点击 返回False
         """
+        self._check_stop_guard()  # 停机守卫:停机后任何点击前中止
         if self.background_mode:
             if gamepad_key:
                 return self._gamepad_click(gamepad_key)
@@ -288,8 +310,7 @@ class PcControllerBase(ControllerBase):
 
         return self._foreground_click(pos, press_time, pc_alt)
 
-
-    def _foreground_click(self, pos: Point | None, press_time: float = 0, pc_alt: bool = False) -> bool:
+    def _foreground_click(self, pos: Point | None, press_time: float = 0.1, pc_alt: bool = False) -> bool:
         """前台点击：通过 pyautogui 点击，可选 ALT 解锁光标。
 
         Args:
@@ -394,29 +415,38 @@ class PcControllerBase(ControllerBase):
             log.error('后台点击失败', exc_info=True)
             return False
 
-    def drag_to(self, end: Point, start: Point | None = None, duration: float = 0.5) -> None:
+    def drag_to(
+        self, end: Point, start: Point | None = None, duration: float = 0.5,
+        *, timing: DragTiming | None = None,
+    ) -> None:
         """按住拖拽。
 
         Args:
-            end: 拖拽目的点
-            start: 拖拽开始点
-            duration: 拖拽持续时间
+            end: 拖拽目的点。
+            start: 拖拽开始点。
+            duration: 未指定 timing 时的原有时长预算。
+            timing: 显式指定三段时序；提供时忽略 duration，None 保留原行为。
         """
+        self._check_stop_guard()  # 停机守卫:停机后任何拖拽前中止
         if start is None:
             start = get_current_mouse_pos()
 
         if self.background_mode:
-            return self._background_drag(start, end, duration)
+            return self._background_drag(start, end, duration, timing=timing)
 
-        return self._foreground_drag(start, end, duration)
+        return self._foreground_drag(start, end, duration, timing=timing)
 
-    def _foreground_drag(self, start: Point, end: Point, duration: float = 0.5) -> None:
+    def _foreground_drag(
+        self, start: Point, end: Point, duration: float = 0.5,
+        *, timing: DragTiming | None = None,
+    ) -> None:
         """前台拖拽：通过 pyautogui 按住拖动。
 
         Args:
             start: 拖拽起点（游戏坐标）
             end: 拖拽终点（游戏坐标）
-            duration: 拖拽持续时间
+            duration: 未指定 timing 时的原有时长预算。
+            timing: 显式三段时序，None 保留原行为。
         """
         from_pos = self.game_win.game2win_pos(start)
         if from_pos is None:
@@ -427,18 +457,20 @@ class PcControllerBase(ControllerBase):
         if to_pos is None:
             log.error('拖拽终点不在游戏窗口区域 (%s)', end)
             return
-        drag_mouse(from_pos, to_pos, duration=duration)
+        drag_mouse(from_pos, to_pos, duration=duration, timing=timing)
 
-    def _background_drag(self, start: Point, end: Point, duration: float = 0.5) -> None:
+    def _background_drag(
+        self, start: Point, end: Point, duration: float = 0.5,
+        *, timing: DragTiming | None = None,
+    ) -> None:
         """后台拖拽：用 SetCursorPos 移动光标，配合 PostMessage WM_LBUTTONDOWN/UP。
+        消除拖动后的惯性。
 
         Args:
             start: 拖拽起点（游戏坐标）
             end: 拖拽终点（游戏坐标）
-            duration: 拖拽持续时间
-
-        Returns:
-            是否成功
+            duration: 未指定 timing 时的原有时长预算。
+            timing: 显式三段时序，None 保留原行为。
         """
         if not self._ensure_mouse_mode():
             log.error('无法切到键鼠模式，后台拖拽失败')
@@ -471,17 +503,25 @@ class PcControllerBase(ControllerBase):
             self._set_cursor_to(hwnd, sx, sy)
             time.sleep(0.01)
             win32gui.PostMessage(hwnd, win32con.WM_LBUTTONDOWN, win32con.MK_LBUTTON, 0)
-            time.sleep(0.02)
+            press_wait = 0.02 if timing is None else timing.press_wait
+            if press_wait > 0:
+                time.sleep(press_wait)
 
+            # 默认按下等待不计入 duration，保留原有计算方式。
+            release_wait = PcControllerBase.SLEEP_BEFORE_DRAG_END if timing is None else timing.release_wait
+            move_duration = duration - release_wait if timing is None else timing.move_duration
+            duration_drag = max(move_duration, PcControllerBase.DRAG_MIN_DURATION)
             # 分步移动到终点
-            steps = max(int(duration / 0.02), 5)
+            steps = max(int(duration_drag / 0.02), 5)
             for i in range(1, steps + 1):
                 t = i / steps
                 cx = int(sx + (ex - sx) * t)
                 cy = int(sy + (ey - sy) * t)
                 self._set_cursor_to(hwnd, cx, cy)
-                time.sleep(duration / steps)
+                time.sleep(duration_drag / steps)
 
+            # 松开之前先定住鼠标以消除滑动惯性
+            time.sleep(release_wait)
             # 松开
             win32gui.PostMessage(hwnd, win32con.WM_LBUTTONUP, 0, 0)
         except Exception:
@@ -494,6 +534,7 @@ class PcControllerBase(ControllerBase):
             down: 负数时为向上滚动
             pos: 滚动位置 默认分辨率下的游戏窗口里的坐标
         """
+        self._check_stop_guard()  # 停机守卫
         if pos is None:
             pos = get_current_mouse_pos()
         win_pos = self.game_win.game2win_pos(pos)
@@ -508,23 +549,46 @@ class PcControllerBase(ControllerBase):
         Args:
             to_input: 文本
         """
+        self._check_stop_guard()  # 停机守卫
         self.keyboard_controller.keyboard.type(to_input)
 
     def mouse_move(self, game_pos: Point) -> None:
         """
         鼠标移动到指定的位置
         """
+        self._check_stop_guard()  # 停机守卫:物理光标移动同样抢用户鼠标
         win_pos = self.game_win.game2win_pos(game_pos)
         if win_pos is not None:
             pyautogui.moveTo(win_pos.x, win_pos.y)
+            time.sleep(0.1)  # 原本 pyautogui 的操作会有0.1s延迟, 现在去掉了, 故在这里加上延迟
+        else:
+            log.error('鼠标移动位置不在游戏窗口区域 (%s)', game_pos)
+
+    def park_cursor(self, game_pos: Point,
+                    before_wait: float = 0.0, after_wait: float = 0.2) -> None:
+        """把光标停到**中立区**(不遮任何识别区域的坐标),截图/识别前调用。
+
+        光标会停在上次交互处(前提:截图不保证无光标);点击/拖拽目标与后续识别区域
+        重叠时,停靠光标会污染 OCR/模板识别(实测:点购买经验按钮后光标压住相邻的等级
+        显示区 → OCR 读错)。动作后、识别截图前,把光标挪去画面上无识别区的角落。
+
+        Args:
+            game_pos: 中立区坐标(默认分辨率游戏坐标系;由调用方选,通用层不含游戏语义)
+            before_wait: 移动前等待(默认 0;动作余韵动画收尾用,按需传)
+            after_wait: 移动后等待(默认 0.2;光标稳定 + 下帧截图干净)
+        """
+        if before_wait > 0:
+            time.sleep(before_wait)
+        self.mouse_move(game_pos)
+        if after_wait > 0:
+            time.sleep(after_wait)
 
     @property
     def center_point(self) -> Point:
         return Point(self.standard_width // 2, self.standard_height // 2)
 
 
-
-def win_click(pos: Point = None, press_time: float = 0, primary: bool = True):
+def win_click(pos: Point = None, press_time: float = 0.1, primary: bool = True):
     """点击鼠标。
 
     Args:
@@ -535,13 +599,11 @@ def win_click(pos: Point = None, press_time: float = 0, primary: bool = True):
     btn = pyautogui.PRIMARY if primary else pyautogui.SECONDARY
     if pos is None:
         pos = get_current_mouse_pos()
-    if press_time > 0:
-        pyautogui.moveTo(pos.x, pos.y)
-        pyautogui.mouseDown(button=btn)
-        time.sleep(press_time)
-        pyautogui.mouseUp(button=btn)
-    else:
-        pyautogui.click(pos.x, pos.y, button=btn)
+
+    pyautogui.moveTo(pos.x, pos.y)
+    pyautogui.mouseDown(button=btn)
+    time.sleep(max(0.001, press_time))
+    pyautogui.mouseUp(button=btn)
 
 
 def win_scroll(clicks: int, pos: Point = None):
@@ -553,8 +615,7 @@ def win_scroll(clicks: int, pos: Point = None):
     """
     if pos is not None:
         pyautogui.moveTo(pos.x, pos.y)
-    d = 2000 if get_mouse_sensitivity() <= 10 else 1000
-    pyautogui.scroll(-d * clicks, pos.x, pos.y)
+    pyautogui.scroll(-120 * clicks, pos.x, pos.y)
 
 
 @lru_cache
@@ -566,16 +627,42 @@ def get_mouse_sensitivity():
     return speed.value
 
 
-def drag_mouse(start: Point, end: Point, duration: float = 0.5):
-    """按住鼠标左键进行画面拖动。
+def drag_mouse(
+    start: Point, end: Point, duration: float = 0.5,
+    *, timing: DragTiming | None = None,
+) -> None:
+    """按住鼠标左键进行画面拖动 (消除拖动后的惯性)。
 
     Args:
         start: 原位置
         end: 拖动位置
-        duration: 拖动鼠标到目标位置，持续秒数
+        duration: 未指定 timing 时的原有时长预算。
+        timing: 显式三段时序，None 保留原行为。
     """
-    pyautogui.moveTo(start.x, start.y)  # 将鼠标移动到起始位置
-    pyautogui.dragTo(end.x, end.y, duration=duration)
+
+    # 移动到起点并按下
+    pyautogui.moveTo(start.x, start.y)
+    pyautogui.mouseDown()
+    if timing is not None and timing.press_wait > 0:
+        time.sleep(timing.press_wait)
+
+    # 默认前台不增加按下等待，保留原有计算方式。
+    release_wait = PcControllerBase.SLEEP_BEFORE_DRAG_END if timing is None else timing.release_wait
+    move_duration = duration - release_wait if timing is None else timing.move_duration
+    duration_drag = max(move_duration, PcControllerBase.DRAG_MIN_DURATION)
+    # 分步移动到终点
+    steps = max(int(duration_drag / 0.02), 5)
+    for i in range(1, steps + 1):
+        t = i / steps
+        cx = int(start.x + (end.x - start.x) * t)
+        cy = int(start.y + (end.y - start.y) * t)
+        pyautogui.moveTo(cx, cy)
+        ctypes.windll.user32.mouse_event(PcControllerBase.MOUSEEVENTF_MOVE, 0, 0, 0, 0)
+        time.sleep(duration_drag / steps)
+    # 松开之前先定住鼠标以消除滑动惯性
+    time.sleep(release_wait)
+    # 松开
+    pyautogui.mouseUp()
 
 
 def get_current_mouse_pos() -> Point:

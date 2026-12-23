@@ -1,0 +1,79 @@
+screen_id: div_uni_strategy
+screen_name: 差分宇宙-攻略推荐
+pc_alt: false
+area_list:
+- area_name: 标题-攻略推荐
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 80
+  - 58
+  - 240
+  - 105
+  text: 攻略推荐
+  lcs_percent: 0.6
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 80
+  - 22
+  - 210
+  - 60
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-探索
+- area_name: 按钮-输入攻略码
+  area_type: text
+  pc_rect:
+  - 1470
+  - 30
+  - 1670
+  - 90
+  text: 输入攻略码
+  lcs_percent: 0.6
+- area_name: 按钮-图例
+  area_type: text
+  pc_rect:
+  - 1680
+  - 30
+  - 1800
+  - 90
+  text: 图例
+  lcs_percent: 0.6
+- area_name: 页签-推荐攻略
+  area_type: none
+  pc_rect:
+  - 510
+  - 118
+  - 810
+  - 168
+- area_name: 页签-热门攻略
+  area_type: none
+  pc_rect:
+  - 810
+  - 118
+  - 1110
+  - 168
+- area_name: 页签-收藏
+  area_type: none
+  pc_rect:
+  - 1110
+  - 118
+  - 1410
+  - 168
+- area_name: 攻略列表
+  area_type: none
+  pc_rect:
+  - 35
+  - 190
+  - 1865
+  - 760

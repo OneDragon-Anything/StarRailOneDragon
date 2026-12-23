@@ -1,0 +1,150 @@
+screen_id: div_uni_station_deck
+screen_name: 差分宇宙-沿途站点
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 25
+  - 215
+  - 68
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-沿途站点
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 58
+  - 235
+  - 100
+  text: 沿途站点
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-探索
+  - 差分宇宙-愿力满盈
+- area_name: 按钮-区域说明
+  area_type: text
+  pc_rect:
+  - 1480
+  - 35
+  - 1660
+  - 95
+  text: 区域说明
+  lcs_percent: 0.6
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1690
+  - 40
+  - 1790
+  - 85
+- area_name: 页签-地图
+  area_type: none
+  pc_rect:
+  - 625
+  - 25
+  - 720
+  - 105
+  goto_list:
+  - 差分宇宙-地图
+- area_name: 页签-祝福
+  area_type: none
+  pc_rect:
+  - 723
+  - 25
+  - 813
+  - 105
+  goto_list:
+  - 差分宇宙-祝福
+- area_name: 页签-面具详情
+  area_type: none
+  pc_rect:
+  - 817
+  - 25
+  - 907
+  - 105
+  goto_list:
+  - 差分宇宙-面具详情
+- area_name: 页签-沿途站点
+  area_type: none
+  pc_rect:
+  - 912
+  - 25
+  - 1003
+  - 105
+- area_name: 文本-待抽区
+  area_type: text
+  pc_rect:
+  - 170
+  - 115
+  - 360
+  - 168
+  text: 待抽区
+  lcs_percent: 0.6
+- area_name: 文本-弃牌区
+  area_type: text
+  pc_rect:
+  - 420
+  - 115
+  - 620
+  - 168
+  text: 弃牌区
+  lcs_percent: 0.6
+- area_name: 文本-持有上限
+  area_type: none
+  pc_rect:
+  - 1420
+  - 190
+  - 1810
+  - 230
+- area_name: 站点卡-预览
+  area_type: none
+  pc_rect:
+  - 165
+  - 240
+  - 1805
+  - 715
+- area_name: 站点卡-列表
+  area_type: none
+  pc_rect:
+  - 145
+  - 810
+  - 1870
+  - 1025
+- area_name: 页签-方程
+  area_type: none
+  pc_rect:
+  - 1008
+  - 25
+  - 1103
+  - 105
+  goto_list:
+  - 差分宇宙-方程
+- area_name: 页签-奇物
+  area_type: none
+  pc_rect:
+  - 1105
+  - 25
+  - 1195
+  - 105
+  goto_list:
+  - 差分宇宙-奇物
+- area_name: 页签-加权奇物
+  area_type: none
+  pc_rect:
+  - 1200
+  - 25
+  - 1290
+  - 105
+  goto_list:
+  - 差分宇宙-加权奇物

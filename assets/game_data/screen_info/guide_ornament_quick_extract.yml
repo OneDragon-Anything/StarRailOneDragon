@@ -1,0 +1,37 @@
+screen_id: guide_ornament_quick_extract
+screen_name: 指南-生存索引-快速提取弹窗
+pc_alt: false
+area_list:
+- area_name: 标题-位面饰品快速提取
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 388
+  - 258
+  - 668
+  - 312
+  text: 位面饰品快速提取
+  lcs_percent: 0.5
+- area_name: 右上-深度沉浸器数量
+  area_type: none
+  pc_rect:
+  - 1640
+  - 42
+  - 1790
+  - 90
+- area_name: 世界列表
+  area_type: none
+  pc_rect:
+  - 407
+  - 412
+  - 1500
+  - 808
+- area_name: 按钮-关闭快速提取弹窗
+  area_type: none
+  pc_rect:
+  - 1482
+  - 270
+  - 1518
+  - 306
+  goto_list:
+  - 指南-生存索引

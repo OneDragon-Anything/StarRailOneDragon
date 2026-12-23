@@ -1,0 +1,34 @@
+screen_id: treasures_light_as_boss_briefing
+screen_name: 末日幻影-首领信息
+pc_alt: false
+area_list:
+- area_name: 标题-首领信息行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 50
+  - 240
+  - 105
+  text: 首领信息
+  lcs_percent: 0.7
+- area_name: 按钮-下一步
+  area_type: text
+  pc_rect:
+  - 1430
+  - 950
+  - 1800
+  - 1012
+  text: 下一步
+  lcs_percent: 0.5
+- area_name: 按钮-前往编队
+  area_type: text
+  pc_rect:
+  - 1430
+  - 950
+  - 1800
+  - 1012
+  text: 前往编队
+  lcs_percent: 0.7
+  goto_list:
+  - 末日幻影-编队

@@ -1,0 +1,52 @@
+screen_id: currency_war_battle_prep_adv_equip_select
+screen_name: 货币战争-备战-进阶装备选择
+pc_alt: false
+area_list:
+- area_name: 标识-选择装备
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 940
+  - 10
+  - 1100
+  - 60
+  text: 选择装备
+  lcs_percent: 0.5
+- area_name: 标识-请选择
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 940
+  - 55
+  - 1110
+  - 100
+  text: 请选择
+  lcs_percent: 0.5
+- area_name: 装备卡-1
+  area_type: none
+  pc_rect:
+  - 608
+  - 110
+  - 870
+  - 345
+- area_name: 装备卡-2
+  area_type: none
+  pc_rect:
+  - 897
+  - 110
+  - 1158
+  - 345
+- area_name: 装备卡-3
+  area_type: none
+  pc_rect:
+  - 1187
+  - 110
+  - 1448
+  - 345
+- area_name: 区域-卡名行
+  area_type: none
+  pc_rect:
+  - 600
+  - 290
+  - 1460
+  - 335

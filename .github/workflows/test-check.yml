@@ -1,0 +1,155 @@
+name: Test Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main, feat/mcp-backend-sync2]
+  workflow_run:
+    workflows: ["Build Test Branch"]
+    types: [completed]
+
+concurrency:
+  # 分组键：workflow_run 用触发运行头 sha（其 github.ref 是默认分支 ref，裸用会与 push main 同组互杀），其余事件用自身 ref
+  group: test-check-${{ github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 集成分支基线（workflow_run 联动时测试仓取同名分支）；与 build-test-branch.yml 的同名 env 成对维护
+  BASE_BRANCH: feat/mcp-backend-sync2
+
+jobs:
+  test-check:
+    # workflow_run 联动：Build Test Branch 失败的重建不跑测试（失败时 test 分支未更新）
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      # 集成分支红灯 issue 的创建/评论/关闭与 test-branch-red 标签自建（缺它 gh issue create 直接 403）
+      issues: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          # workflow_run 事件的默认检出是默认分支头（非触发运行头），必须显式取 test 分支头
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Install uv
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://astral.sh/uv/install.ps1 | Invoke-Expression
+
+      - name: Create and activate virtual environment
+        shell: pwsh
+        run: |
+          uv venv .venv --python=3.11.12
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\Activate.ps1
+          uv sync --group dev
+
+      - name: Verify project packages importable
+        shell: pwsh
+        run: |
+          # import 探针：本项目以 uv 包形式安装后四个顶级包应可直接 import；
+          # 若包未装上，pytest 的 pythonpath 配置会遮蔽该环境故障让测试照样绿，故在主链显式报错
+          .\.venv\Scripts\Activate.ps1
+          uv run python -c "import sr_od, one_dragon, one_dragon_qt, onnxocr"
+
+      - name: Checkout test repo
+        id: checkout-test-repo
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name && format('{0}/sr-od-test', github.event.pull_request.head.repo.owner.login) || 'OneDragon-Anything/sr-od-test') || 'OneDragon-Anything/sr-od-test' }}
+          path: sr-od-test
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || (github.event_name == 'workflow_run' && env.BASE_BRANCH) || 'main' }}
+          fetch-depth: 1
+          persist-credentials: false
+        continue-on-error: true
+
+      - name: Checkout test repo (default branch)
+        id: checkout-test-repo-default
+        if: steps.checkout-test-repo.outcome == 'failure'
+        uses: actions/checkout@v5
+        with:
+          repository: OneDragon-Anything/sr-od-test
+          path: sr-od-test
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Pre-download YOLO model (CI bypasses ghfast.top proxy; direct github)
+        shell: pwsh
+        run: |
+          # cal_pos/sim_uni 集成测试需 YOLO 模型；loader 默认走 ghfast.top 代理在 CI 会失败。
+          # CI 直连 github release 预下载到 loader 期望的目录，check_model_exists 通过 → 不触发下载。
+          $url = "https://github.com/OneDragon-Anything/OneDragon-YOLO/releases/download/sr_model/yolov8n-640-simuni-0601.zip"
+          $tmp = "$env:TEMP\yolo.zip"
+          Invoke-WebRequest -Uri $url -OutFile $tmp
+          foreach ($cat in @("world_patrol", "sim_uni")) {
+            $dst = "assets\models\$cat\yolov8n-640-simuni-0601"
+            New-Item -ItemType Directory -Force -Path $dst | Out-Null
+            Expand-Archive -Path $tmp -DestinationPath $dst -Force
+          }
+          Write-Host "YOLO model pre-downloaded to world_patrol + sim_uni"
+
+      - name: Run tests
+        shell: pwsh
+        run: |
+          chcp 65001
+          $OutputEncoding = [System.Text.Encoding]::UTF8
+          [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          .\.venv\Scripts\Activate.ps1
+          
+          uv run pytest sr-od-test/ -v --tb=short --color=yes
+        env:
+          PYTHONIOENCODING: utf-8
+
+
+      - name: Test failure notification
+        if: failure()
+        run: |
+          $message = @"
+            ::notice::当前触发事件: ${{ github.event_name }}
+            ::error::测试失败！请检查上方的测试结果并修复问题。
+            ::notice::您可以fork测试仓库 https://github.com/OneDragon-Anything/sr-od-test 创建相同分支来修改测试代码
+            ::notice::您可以使用以下命令在本地运行测试: uv run pytest sr-od-test/ -v
+          "@
+          Write-Host $message
+        shell: pwsh
+
+      - name: 集成分支红灯通知（issue）
+        # 定时联动触发的失败无天然关联人，落为带标签 issue 的自管理指示灯；
+        # 只反映集成分支——push/pull_request 失败有关联人（推送者/PR 作者），维持上面的日志 notice 层
+        if: ${{ failure() && github.event_name == 'workflow_run' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh label create test-branch-red --color D93F0B --description "集成分支测试失败" --force
+          $runUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          $head = "${{ github.event.workflow_run.head_sha }}"
+          $body = "集成分支 test 分支测试失败。`n分支头: $head`n运行: $runUrl"
+          $existing = gh search issues --repo ${{ github.repository }} --label test-branch-red --state open --json number --jq '.[0].number'
+          if ($existing) {
+            gh issue comment $existing --body $body
+          } else {
+            gh issue create --title "集成分支测试失败" --body $body --label test-branch-red
+          }
+
+      - name: 集成分支绿灯熄灯
+        # 显式 success()（不依赖 if 的隐式规则）；仅集成分支联动触发时执行
+        if: ${{ success() && github.event_name == 'workflow_run' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $open = gh search issues --repo ${{ github.repository }} --label test-branch-red --state open --json number --jq '.[].number'
+          foreach ($n in $open) {
+            gh issue close $n --comment "集成分支测试转绿，自动熄灯"
+          }

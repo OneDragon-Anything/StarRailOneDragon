@@ -1,0 +1,71 @@
+screen_id: tl_as_axiom
+screen_name: 末日幻影-终焉公理
+pc_alt: false
+area_list:
+- area_name: 标题-终焉公理行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 95
+  - 58
+  - 190
+  - 100
+  text: 终焉公理
+  lcs_percent: 0.5
+- area_name: 文本-选择增益行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 650
+  - 118
+  - 960
+  - 155
+  text: 选择增益效果
+  lcs_percent: 0.5
+- area_name: 按钮-装配效果
+  area_type: text
+  pc_rect:
+  - 1555
+  - 955
+  - 1775
+  - 1008
+  text: 装配效果
+  lcs_percent: 0.5
+  goto_list:
+  - 末日幻影-编队
+- area_name: 卡片-增益1
+  area_type: none
+  pc_rect:
+  - 665
+  - 185
+  - 1875
+  - 305
+  goto_list:
+  - 末日幻影-编队
+- area_name: 卡片-增益2
+  area_type: none
+  pc_rect:
+  - 665
+  - 320
+  - 1875
+  - 462
+  goto_list:
+  - 末日幻影-编队
+- area_name: 卡片-增益3
+  area_type: none
+  pc_rect:
+  - 665
+  - 480
+  - 1875
+  - 612
+  goto_list:
+  - 末日幻影-编队
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1834
+  - 38
+  - 1890
+  - 93
+  goto_list:
+  - 末日幻影-编队

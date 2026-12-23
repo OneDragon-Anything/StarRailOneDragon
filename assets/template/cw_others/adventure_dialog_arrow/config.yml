@@ -1,0 +1,8 @@
+sub_dir: cw_others
+template_id: adventure_dialog_arrow
+template_name: 茶歇对话推进箭头
+template_shape: circle
+auto_mask: true
+point_list:
+- 1492, 967
+- 1492, 988

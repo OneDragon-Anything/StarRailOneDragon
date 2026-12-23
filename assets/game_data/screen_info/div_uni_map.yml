@@ -1,0 +1,152 @@
+screen_id: div_uni_map
+screen_name: 差分宇宙-地图
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 25
+  - 215
+  - 68
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-地图
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 58
+  - 195
+  - 100
+  text: 地图
+  lcs_percent: 0.6
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-探索
+  - 差分宇宙-选择下一站
+- area_name: 按钮-特性
+  area_type: text
+  pc_rect:
+  - 1520
+  - 35
+  - 1640
+  - 95
+  text: 特性
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-特性
+- area_name: 读数-宇宙碎片
+  area_type: none
+  pc_rect:
+  - 1690
+  - 40
+  - 1790
+  - 85
+- area_name: 页签-地图
+  area_type: none
+  pc_rect:
+  - 625
+  - 25
+  - 720
+  - 105
+- area_name: 页签-祝福
+  area_type: none
+  pc_rect:
+  - 723
+  - 25
+  - 813
+  - 105
+  goto_list:
+  - 差分宇宙-祝福
+- area_name: 页签-面具详情
+  area_type: none
+  pc_rect:
+  - 817
+  - 25
+  - 907
+  - 105
+  goto_list:
+  - 差分宇宙-面具详情
+- area_name: 页签-沿途站点
+  area_type: none
+  pc_rect:
+  - 912
+  - 25
+  - 1003
+  - 105
+  goto_list:
+  - 差分宇宙-沿途站点
+- area_name: 页签-方程
+  area_type: none
+  pc_rect:
+  - 1008
+  - 25
+  - 1103
+  - 105
+  goto_list:
+  - 差分宇宙-方程
+- area_name: 页签-奇物
+  area_type: none
+  pc_rect:
+  - 1105
+  - 25
+  - 1195
+  - 105
+  goto_list:
+  - 差分宇宙-奇物
+- area_name: 页签-加权奇物
+  area_type: none
+  pc_rect:
+  - 1200
+  - 25
+  - 1290
+  - 105
+  goto_list:
+  - 差分宇宙-加权奇物
+- area_name: 文本-当前区域
+  area_type: text
+  pc_rect:
+  - 440
+  - 330
+  - 580
+  - 375
+  text: 当前区域
+  lcs_percent: 0.6
+- area_name: 文本-探索进度
+  area_type: text
+  pc_rect:
+  - 150
+  - 790
+  - 560
+  - 840
+  text: 探索进度
+  lcs_percent: 0.6
+- area_name: 路线-当前区域节点
+  area_type: none
+  pc_rect:
+  - 412
+  - 380
+  - 608
+  - 590
+- area_name: 区域卡-说明
+  area_type: none
+  pc_rect:
+  - 300
+  - 870
+  - 1280
+  - 960
+- area_name: 区域卡-信标
+  area_type: none
+  pc_rect:
+  - 1280
+  - 900
+  - 1560
+  - 975

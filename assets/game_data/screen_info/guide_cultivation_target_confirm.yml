@@ -1,0 +1,36 @@
+screen_id: guide_cultivation_target_confirm
+screen_name: 指南-生存索引-培养目标设置框
+pc_alt: false
+area_list:
+- area_name: 标题-培养目标设置框
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 735
+  - 210
+  - 960
+  - 290
+  text: 培养目标设置
+  lcs_percent: 0.8
+- area_name: 按钮-设为目标
+  area_type: text
+  pc_rect:
+  - 905
+  - 800
+  - 1055
+  - 872
+  text: 设为目标
+  lcs_percent: 0.75
+  goto_list:
+  - 指南-生存索引
+- area_name: 按钮-取消目标
+  area_type: text
+  pc_rect:
+  - 905
+  - 800
+  - 1055
+  - 872
+  text: 取消目标
+  lcs_percent: 0.75
+  goto_list:
+  - 指南-生存索引

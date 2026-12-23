@@ -1,0 +1,129 @@
+screen_id: currency_war_settlement
+screen_name: 货币战争-结算
+pc_alt: false
+area_list:
+- area_name: 按钮-继续挑战
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 898
+  - 866
+  - 1022
+  - 921
+  text: 继续挑战
+  lcs_percent: 0.7
+- area_name: 标识-数据统计
+  area_type: text
+  pc_rect:
+  - 1107
+  - 541
+  - 1232
+  - 597
+  text: 数据统计
+  lcs_percent: 0.5
+- area_name: 标识-挑战成功
+  area_type: text
+  pc_rect:
+  - 820
+  - 184
+  - 1098
+  - 274
+  text: 挑战成功
+  lcs_percent: 0.8
+- area_name: 文本-小队生命值
+  area_type: text
+  pc_rect:
+  - 638
+  - 471
+  - 881
+  - 530
+  text: 小队生命值
+  lcs_percent: 0.5
+- area_name: 文本-获得金币总数
+  area_type: none
+  pc_rect:
+  - 1020
+  - 545
+  - 1090
+  - 585
+- area_name: 文本-数据统计-伤害
+  area_type: none
+  pc_rect:
+  - 1130
+  - 580
+  - 1310
+  - 860
+- area_name: 标识-首领
+  area_type: text
+  pc_rect:
+  - 930
+  - 255
+  - 1050
+  - 312
+  text: 首领
+  lcs_percent: 0.5
+- area_name: 结算-右上金币存量
+  area_type: none
+  pc_rect:
+  - 1698
+  - 34
+  - 1798
+  - 92
+- area_name: 结算-金币总览面板带
+  area_type: none
+  pc_rect:
+  - 510
+  - 545
+  - 1105
+  - 830
+- area_name: 结算-利息行
+  area_type: none
+  pc_rect:
+  - 520
+  - 646
+  - 1110
+  - 698
+- area_name: 标识-获得金币总览
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 515
+  - 545
+  - 700
+  - 600
+  text: 获得金币总览
+  lcs_percent: 0.7
+- area_name: 标识-挑战结束
+  area_type: text
+  pc_rect:
+  - 820
+  - 184
+  - 1098
+  - 274
+  text: 挑战结束
+  lcs_percent: 0.8
+- area_name: 结算-等级经验六边形
+  area_type: none
+  pc_rect:
+  - 1080
+  - 325
+  - 1230
+  - 495
+- area_name: 标识-挑战进度
+  area_type: text
+  pc_rect:
+  - 860
+  - 355
+  - 1060
+  - 420
+  text: 挑战进度
+  lcs_percent: 0.9
+- area_name: 提示-点击空白加速
+  area_type: text
+  pc_rect:
+  - 870
+  - 874
+  - 1050
+  - 922
+  text: 点击空白加速
+  lcs_percent: 0.8

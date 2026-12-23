@@ -1,0 +1,67 @@
+screen_id: relic_detail
+screen_name: 遗器详情
+pc_alt: true
+area_list:
+- area_name: 标题-遗器详情
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 100
+  - 38
+  - 190
+  - 70
+  text: 遗器详情
+  lcs_percent: 0.5
+- area_name: 按钮-来历
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1668
+  - 958
+  - 1880
+  - 1022
+  text: 来历
+  lcs_percent: 0.5
+- area_name: TAB-详情
+  area_type: text
+  pc_rect:
+  - 55
+  - 135
+  - 210
+  - 180
+  text: 详情
+  lcs_percent: 0.5
+- area_name: TAB-强化
+  area_type: text
+  pc_rect:
+  - 55
+  - 230
+  - 210
+  - 275
+  text: 强化
+  lcs_percent: 0.5
+- area_name: TAB-重掷
+  area_type: text
+  pc_rect:
+  - 55
+  - 322
+  - 210
+  - 368
+  text: 重掷
+  lcs_percent: 0.5
+- area_name: 读区-装备者
+  area_type: none
+  pc_rect:
+  - 90
+  - 62
+  - 340
+  - 100
+- area_name: 按钮-卸下
+  area_type: text
+  pc_rect:
+  - 1485
+  - 958
+  - 1680
+  - 1022
+  text: 卸下
+  lcs_percent: 0.5

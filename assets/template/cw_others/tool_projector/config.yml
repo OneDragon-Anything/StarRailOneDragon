@@ -1,0 +1,6 @@
+sub_dir: cw_others
+template_id: tool_projector
+template_name: 员工投影仪(材料带)
+template_shape: rectangle
+auto_mask: false
+point_list: []

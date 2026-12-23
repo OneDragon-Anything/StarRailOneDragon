@@ -1,0 +1,33 @@
+screen_id: currency_war_mode_select_ongoing
+screen_name: 货币战争-模式选择-进行中
+pc_alt: false
+area_list:
+- area_name: 标识-进行中
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 72
+  - 172
+  - 168
+  - 210
+  text: 进行中
+  lcs_percent: 0.8
+- area_name: 按钮-结束并结算
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1330
+  - 940
+  - 1465
+  - 982
+  text: 结束并结算
+  lcs_percent: 0.8
+- area_name: 按钮-继续进度
+  area_type: text
+  pc_rect:
+  - 1640
+  - 940
+  - 1745
+  - 980
+  text: 继续进度
+  lcs_percent: 0.8

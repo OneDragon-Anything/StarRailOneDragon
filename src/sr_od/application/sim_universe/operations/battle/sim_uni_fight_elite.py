@@ -5,8 +5,12 @@ from one_dragon.base.operation.operation_edge import node_from
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
-from sr_od.application.sim_universe.operations.sim_uni_enter_fight import SimUniEnterFight
-from sr_od.application.sim_universe.sim_uni_challenge_config import SimUniChallengeConfig
+from sr_od.application.sim_universe.operations.sim_uni_enter_fight import (
+    SimUniEnterFight,
+)
+from sr_od.application.sim_universe.sim_uni_challenge_config import (
+    SimUniChallengeConfig,
+)
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.battle.start_fight_for_elite import StartFightForElite
 from sr_od.operations.sr_operation import SrOperation
@@ -14,12 +18,18 @@ from sr_od.operations.team.switch_member import SwitchMember
 
 
 class SimUniFightElite(SrOperation):
+    """挑战模拟宇宙的精英/首领:检测敌人(头顶等级/YOLO 锁定)→ 按配队顺序
+    施放秘技 → 攻击进战斗打完,战斗后切回 1 号位。
+    起点:模拟宇宙楼层移动画面(精英/首领附近);终点:战斗完成回楼层移动画面。
+    """
 
     STATUS_ENEMY_NOT_FOUND: ClassVar[str] = '没有敌人'
 
     def __init__(self, ctx: SrContext, config: Optional[SimUniChallengeConfig] = None):
         """
-        模拟宇宙 - 挑战精英、首领
+        :param ctx: 上下文
+        :param config: 挑战配置(秘技开怪等);None 用 ctx 的当前配置。
+            非 MCP 传参单元:此参数为运行时配置对象,仅限代码内调用
         """
         SrOperation.__init__(self, ctx,
                              op_name='%s %s' % (
@@ -37,7 +47,9 @@ class SimUniFightElite(SrOperation):
         """
         now = time.time()
         screen = self.last_screenshot
-        result = self.round_by_find_area(screen, '模拟宇宙', '怪物上方等级')
+        # crop_first=True:怪物头顶等级+名字全图 OCR 会并成一个检测框,
+        # 按 area.rect 过滤(重叠≥70%)不够 → 静默漏检;先裁剪再 OCR 切出等级部分。
+        result = self.round_by_find_area(screen, '模拟宇宙', '怪物上方等级', crop_first=True)
 
         if result.is_success:
             return self.round_success(status=result.status)
@@ -59,7 +71,8 @@ class SimUniFightElite(SrOperation):
     @operation_node(name='战斗')
     def _fight(self) -> OperationRoundResult:
         screen = self.last_screenshot
-        result = self.round_by_find_area(screen, '模拟宇宙', '怪物上方等级')
+        # crop_first=True:同 _check_enemy,怪物头顶等级与名字并框,须裁剪后识别(第 3 条)。
+        result = self.round_by_find_area(screen, '模拟宇宙', '怪物上方等级', crop_first=True)
         if result.is_success:  # 还没有进入战斗 可能是使用近战角色没有攻击到
             self.ctx.controller.initiate_attack()
             return self.round_retry('尝试攻击进入战斗画面', wait=1)

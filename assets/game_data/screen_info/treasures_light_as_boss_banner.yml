@@ -1,0 +1,59 @@
+screen_id: treasures_light_as_boss_banner
+screen_name: 末日幻影-首领简报
+pc_alt: false
+area_list:
+- area_name: 文本-首领特性
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 850
+  - 455
+  - 960
+  - 500
+  text: 首领特性
+  lcs_percent: 0.5
+- area_name: 提示-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 700
+  - 750
+  - 1220
+  - 1000
+  text: 点击空白处关闭
+  lcs_percent: 0.5
+- area_name: 区域-空白关闭点
+  area_type: none
+  pc_rect:
+  - 900
+  - 920
+  - 1030
+  - 1000
+  goto_list:
+  - 忘却之庭-节点画面
+- area_name: 标题-节点一行
+  area_type: text
+  pc_rect:
+  - 945
+  - 352
+  - 1350
+  - 408
+  text: 节点一
+  lcs_percent: 0.5
+- area_name: 标题-节点二行
+  area_type: text
+  pc_rect:
+  - 945
+  - 352
+  - 1350
+  - 408
+  text: 节点二
+  lcs_percent: 0.5
+- area_name: 标题-节点三行
+  area_type: text
+  pc_rect:
+  - 945
+  - 352
+  - 1350
+  - 408
+  text: 节点三
+  lcs_percent: 0.7

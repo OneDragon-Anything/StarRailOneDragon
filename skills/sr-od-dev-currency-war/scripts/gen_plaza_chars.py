@@ -1,0 +1,479 @@
+"""货币战争 · plaza 官方接口 → 角色数据产物生成器(版本更新重跑)。
+
+数据源:攻略广场 game/config API(免登录公开接口,无本地依赖):
+   GET https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game/config?game=hkrpg
+   (必需 header x-rpc-currencywar-tourn: tourn)
+   默认直连拉取;`--config <快照>` 改读本地 config_v<版本>.json(plaza_fetch 落盘的
+   拉取缓存)离线重跑——数据面重跑(片段)不应依赖网络,也不该因网络抖动换源。
+
+产出(只写 assets 产物与 .debug 报告,**不写任何 src 文件**;装备模板库
+   cw_equip/ 人工入库,不经本生成器):
+   1. 官方立绘模板库 assets/template/cw_character_avatar/(立绘图源 =
+      plaza 接口 role_list[].big_icon 烘焙;**角色粒度单模板**——同名多档共用一目录,
+      官方多档 icon URL 全同视觉同图,底色取起始档 rarity);
+   2. 角色注册表 assets/game_data/cw_character/characters.json — 官方角色条目
+      **数组**(按官方 id 排序;每条 = Character 条目 dict,字段序 =
+      name/cost/position/category_tags/factions/schools/independent/source/
+      is_expert/is_hide/skills;skills 数组每项 name/front_back/category_tags/desc,
+      各星级段原文相同只存一份)。只产纯角色官方段;system_units.json 是手工段,
+      不经本生成器;
+   3. 掉出名单 diff 报告 .debug/game_data/currency_war/plaza/dropped_v<版本>.md —
+      旧注册表名单 − 新官方名单,分「纯角色掉出(核对用名单)」与「系统单位迁出
+      (system_units 注册段 − 新官方名单,非删除)」两类;**掉出方向的唯一出口**。
+
+名字归一口径:官方 name U+2022(•)统一为 U+00B7(·)——全仓规范名均为间隔号,
+canon() 为归一单一源;守卫加严:产出条目名字含 • 直接报错(防归一被绕过)。
+
+对拍(--check-only):characters.json vs config 快照逐字段对拍(63=63 归零才算过);
+main 默认产数据**不跑对拍**,对拍显式传参触发。
+
+用法(项目根):
+   uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py            # 版本更新:直连拉取 + 全部产物
+   uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py --config .debug/game_data/currency_war/plaza/config_v<版本>.json --skip-templates
+                                                                                # 数据面重跑:离线快照 + 只产 JSON
+   uv run python skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py --check-only
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "src"))  # 供掉出 diff 报告 import 现役注册表(service)
+
+from sr_od.services.currency_war.currency_war_def import CharacterSkill  # noqa: E402
+from sr_od.services.currency_war.currency_war_service import (  # noqa: E402
+    CurrencyWarService,
+)
+
+_CW = CurrencyWarService()
+
+TPL_DIR = REPO / "assets/template/cw_character_avatar"  # 官方立绘模板库(替代手采库)
+PLAZA_DIR = REPO / ".debug/game_data/currency_war/plaza"  # 拉取缓存与生成片段统一落点(与 plaza_fetch.OUT_DIR 同目录)
+
+CONFIG_URL = "https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game/config?game=hkrpg"
+HEADERS = {
+    "x-rpc-currencywar-tourn": "tourn",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "Referer": "https://act.miyoushe.com/",
+}
+
+# plaza 站位 → 注册表站位(Character.position 词汇:front/back/common);未知值报错。
+POSITION_MAP = {"Front": "front", "Back": "back", "Common": "common"}
+
+# 技能级 front_back_type → CharacterSkill.front_back(技能级官方只给 Front/Back 两值,
+# 无 Common——Common 是角色级站位语义);未知值报错。
+SKILL_POSITION_MAP = {"Front": "front", "Back": "back"}
+
+# category_tags 首技能口径的已知多技能不一致例外(按官方 id):首技能 ('输出',)、
+# 另一技能 ('输出','辅助')——首技能口径与手写注册表值一致,放行并打印;其余不一致
+# 条目报错人工裁定。
+CATEGORY_TAG_EXCEPTIONS: frozenset[str] = frozenset({"140402", "122102", "140802", "110702"})
+
+# 费用档底色(BGR,imdecode 采样空间;烘焙合成用,与现库已烘底色逐像素一致)。
+# 来源:2026-08-17 冻结自旧手采库 character_cw_portrait 角块中位数(原 gen_templates 运行时采样;
+# 该库已删,plaza 库转唯一库)。显示 RGB:1灰#6C6E78/2绿#488278/3蓝#59709E/4紫#8F6DEE/5金#C09B5D。
+COST_BG: dict[int, tuple[int, int, int]] = {
+    1: (120, 110, 108),
+    2: (120, 130, 72),
+    3: (158, 112, 89),
+    4: (238, 109, 143),
+    5: (93, 155, 192),
+}
+
+
+def fetch_config() -> dict:
+    """直连 plaza config API(免登录公开;header 缺 retcode!=0)。"""
+    req = urllib.request.Request(CONFIG_URL, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        d = json.loads(resp.read())
+    if d.get("retcode") != 0:
+        raise RuntimeError("config retcode={} msg={}".format(d.get("retcode"), d.get("message")))
+    return d["data"]
+
+
+def canon(name: str) -> str:
+    """plaza 名 → 规范名(U+2022 • 统一 U+00B7 ·;归一规则单一源)。"""
+    return name.replace(chr(0x2022), chr(0x00B7))
+
+
+def trait_map(cfg: dict) -> dict[str, tuple[int, str]]:
+    """顶层 trait_info_list → {trait_id: (trait_type, trait_name)}。
+
+    role_list[].trait_details 条目只带 {id, name, desc, icon},不含 trait_type
+    ——羁绊类型必须经本表 join 取得。
+    """
+    return {t["trait_id"]: (int(t["trait_type"]), t["trait_name"]) for t in cfg["trait_info_list"]}
+
+
+def derive_skills(role: dict) -> tuple[CharacterSkill, ...]:
+    """官方 role_list[].skills → CharacterSkill 元组(官方顺序)。
+
+    守卫(报错即停,不产残数据):
+    - front_back_type 非 SKILL_POSITION_MAP 两值报错;
+    - skill_stars 空报错;
+    - 各星级段 desc 必须全等——「各星级原文相同只存一份」是注册表的存储契约
+      (CharacterSkill.desc 注释),段间分化即契约破坏,报错人工裁定(改存储形态);
+    - desc 去空白后为空报错(技能原文缺失)。
+    """
+    out: list[CharacterSkill] = []
+    for sk in role.get("skills") or []:
+        fb = SKILL_POSITION_MAP.get(sk.get("front_back_type"))
+        if fb is None:
+            raise RuntimeError(f"{role['id']} {role['name']}: 技能 {sk.get('name')!r} 未知 "
+                               f"front_back_type {sk.get('front_back_type')!r}")
+        descs = [ss.get("desc") or "" for ss in sk.get("skill_stars") or []]
+        if not descs:
+            raise RuntimeError(f"{role['id']} {role['name']}: 技能 {sk.get('name')!r} 无星级段")
+        if len(set(descs)) > 1:
+            raise RuntimeError(f"{role['id']} {role['name']}: 技能 {sk.get('name')!r} 各星级段原文"
+                               f"不一致,{len(set(descs))} 种——单份存储契约破坏,需人工裁定")
+        if not descs[0].strip():
+            raise RuntimeError(f"{role['id']} {role['name']}: 技能 {sk.get('name')!r} 原文为空")
+        out.append(CharacterSkill(
+            name=sk["name"],
+            front_back=fb,
+            category_tags=tuple(sk.get("category_tags") or []),
+            desc=descs[0],
+        ))
+    return tuple(out)
+
+
+def derive_fields(role: dict, tmap: dict[str, tuple[int, str]]) -> dict:
+    """官方 role_list 条目 → 注册表段字段 dict(字段口径 = Character dataclass 字段表)。
+
+    守卫(报错即停,不产残数据):
+    - 名字归一:产出段规范名含 • 即报错(归一失效 = bug);
+    - 站位映射:front_back_type 非 POSITION_MAP 三值报错;
+    - category_tags:取首技能口径;多技能不一致时,已知例外(CATEGORY_TAG_EXCEPTIONS)
+      放行并打印,其余报错人工裁定;
+    - 技能块:derive_skills 守卫(前后台值域/星级段原文全等/原文非空);
+    - trait join:trait_details[].id join trait_info_list 按 trait_type 分拣——
+      0→factions / 1→schools / 2→independent(多值报错,单值口径)/ 3→丢弃
+      (主角光环专属效果,非牌池羁绊,注册表不承载);join 不命中或未知 type 报错。
+    """
+    cname = canon(role["name"])
+    if chr(0x2022) in cname:
+        raise RuntimeError(f"规范名含 bullet U+2022(归一失效):{role['id']} {cname!r}")
+    pos = POSITION_MAP.get(role["front_back_type"])
+    if pos is None:
+        raise RuntimeError(f"{role['id']} {cname}: 未知站位值 {role['front_back_type']!r}")
+    skills = role.get("skills") or []
+    if not skills:
+        raise RuntimeError(f"{role['id']} {cname}: 无技能数据,category_tags 无锚")
+    tags0 = tuple(skills[0].get("category_tags") or [])
+    tag_sets = {tuple(s.get("category_tags") or ()) for s in skills}
+    if len(tag_sets) > 1:
+        if role["id"] in CATEGORY_TAG_EXCEPTIONS:
+            print(f"[guard] {role['id']} {cname}: category_tags 多技能不一致,已知例外放行"
+                  f"(取首技能 {list(tags0)},其余 {[list(t) for t in tag_sets - {tags0}]})")
+        else:
+            raise RuntimeError(f"{role['id']} {cname}: category_tags 多技能不一致 "
+                               f"{[list(t) for t in tag_sets]},需人工裁定(当前口径 = 首技能)")
+    factions: list[str] = []
+    schools: list[str] = []
+    independent = ""
+    for t in role.get("trait_details") or []:
+        info = tmap.get(t["id"])
+        if info is None:
+            raise RuntimeError(f"{role['id']} {cname}: trait {t['id']}({t['name']})不在顶层 "
+                               f"trait_info_list,join 失败")
+        ttype, tname = info
+        if ttype == 0:
+            factions.append(tname)
+        elif ttype == 1:
+            schools.append(tname)
+        elif ttype == 2:
+            if independent:
+                raise RuntimeError(f"{role['id']} {cname}: 独立羁绊多值({independent}/{tname}),"
+                                   f"单值口径破坏,需人工裁定")
+            independent = tname
+        elif ttype == 3:
+            pass  # 主角光环专属效果,非牌池羁绊——注册表不承载,丢弃
+        else:
+            raise RuntimeError(f"{role['id']} {cname}: trait {t['id']}({tname})未知 "
+                               f"trait_type={ttype},需人工裁定")
+    return {
+        "name": cname,
+        "cost": int(role["rarity"]),
+        "position": pos,
+        "category_tags": tags0,
+        "factions": tuple(factions),
+        "schools": tuple(schools),
+        "independent": independent,
+        "source": str(role["id"]),
+        "is_expert": bool(role.get("is_expert")),
+        "is_hide": bool(role.get("is_hide")),
+        "skills": derive_skills(role),
+    }
+
+
+def derive_all(roles: list, tmap: dict[str, tuple[int, str]]) -> list[dict]:
+    """全量条目派生(逐条 derive_fields)+ 同名多档一致性守卫,按官方 id 排序。
+
+    多档守卫:同名多档条目除 id/rarity 外字段须全同(官方多档 = 同角色升星升费,
+    现仅星神★阿哈 4/5/7 一组),不一致报错人工裁定;技能块同在守卫面——各档各带
+    一份 skills,合并查询取首档,多档不一致会使合并结果失真。
+    """
+    fields = [derive_fields(r, tmap) for r in roles]
+    fields.sort(key=lambda f: int(f["source"]))
+    by_name: dict[str, list[dict]] = {}
+    for f in fields:
+        by_name.setdefault(f["name"], []).append(f)
+
+    def _sig(f: dict) -> tuple:
+        return (f["position"], f["category_tags"], f["factions"], f["schools"],
+                f["independent"], f["is_expert"], f["is_hide"], f["skills"])
+
+    for cname, group in by_name.items():
+        if len(group) > 1 and len({_sig(f) for f in group}) > 1:
+            raise RuntimeError(f"{cname}: 同名多档({len(group)} 档)除 id/rarity 外字段不一致,"
+                               f"{[_sig(f) for f in group]},需人工裁定")
+    return fields
+
+
+def to_json_entry(f: dict) -> dict:
+    """注册表字段 dict → JSON 条目 dict(tuple → 数组、CharacterSkill → 技能 dict)。
+
+    字段序 = Character 条目契约序(name/cost/position/category_tags/factions/
+    schools/independent/source/is_expert/is_hide/skills);技能项序 =
+    name/front_back/category_tags/desc。
+    """
+    return {
+        "name": f["name"],
+        "cost": f["cost"],
+        "position": f["position"],
+        "category_tags": list(f["category_tags"]),
+        "factions": list(f["factions"]),
+        "schools": list(f["schools"]),
+        "independent": f["independent"],
+        "source": f["source"],
+        "is_expert": f["is_expert"],
+        "is_hide": f["is_hide"],
+        "skills": [
+            {"name": s.name, "front_back": s.front_back,
+             "category_tags": list(s.category_tags), "desc": s.desc}
+            for s in f["skills"]
+        ],
+    }
+
+
+def gen_characters_json(fields: list[dict], n_bullet: int) -> Path:
+    """产物2:官方角色注册表 characters.json(纯角色官方段;system_units 手工段不经此)。
+
+    数组形态,按官方 id 排序(derive_all 已排);写法 = UTF-8 / 缩进 2 /
+    中文原样 / 键按契约序 / 末尾一个换行。
+    """
+    out_dir = REPO / "assets/game_data/cw_character"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "characters.json"
+    text = json.dumps([to_json_entry(f) for f in fields],
+                      ensure_ascii=False, indent=2) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
+    print(f"[json] 官方角色条目 {len(fields)} 条(归一 {n_bullet} 名 bullet 角色) -> {path}")
+    return path
+
+
+def gen_diff_report(roles: list, version: str) -> Path:
+    """产物3:掉出名单 diff 报告(dropped_v<版本>.md;掉出方向的唯一出口)。
+
+    口径:旧注册表名单(现役 _CW.characters) − 新官方名单(canon 规范名)。
+    系统单位识别 = system_units 注册段(注册表拆分后系统单位独立手工段,
+    不再借形 cost=0 入角色注册表)。分两类:
+    - 纯角色掉出 = 核对用名单(注册表官方段整份重产,不单独删条目);
+    - 系统单位迁出 = system_units 注册段名单对照(非删除)。
+    """
+    new_names = {canon(r["name"]) for r in roles}
+    old_entries = list(_CW.characters)
+    old_pure = {c.name for c in old_entries}
+    dropped = sorted(old_pure - new_names)
+    system_units = _CW.system_units
+    migrated = sorted((system_units[n] for n in set(system_units) - new_names),
+                      key=lambda c: c.name)
+    lines = [
+        f"# CW v{version} 掉出名单 diff 报告",
+        "",
+        "生成器:skills/sr-od-dev-currency-war/scripts/gen_plaza_chars.py(掉出方向唯一出口)。",
+        f"口径:旧注册表名单({len(old_entries)} 条纯角色) "
+        f"− 新官方名单({len(new_names)} 名);系统单位迁出对照域 = "
+        f"system_units 注册段({len(system_units)} 条)。",
+        "",
+        f"## A. 纯角色掉出({len(dropped)} 名)= 核对用名单",
+        "",
+    ]
+    lines += [f"- {n}" for n in dropped]
+    lines += [
+        "",
+        f"## B. 系统单位迁出对照({len(migrated)} 名)= system_units 注册段 − 新官方名单(非删除)",
+        "",
+    ]
+    lines += [f"- {c.name}(旧 source={c.source!r})" for c in migrated]
+    PLAZA_DIR.mkdir(parents=True, exist_ok=True)
+    path = PLAZA_DIR / f"dropped_v{version}.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"[diff] 掉出报告:纯角色掉出 {len(dropped)} / "
+          f"系统单位迁出 {len(migrated)}(转 system_units) -> {path}")
+    return path
+
+
+def check_json_vs_config(config_path: Path) -> None:
+    """对拍:characters.json vs config 快照,逐字段(63=63 归零才算过,不一致非零退出)。
+
+    校验面:①JSON 产物往返解析完整(source 唯一,防手改/截断);②JSON 与快照
+    逐字段一致(name〔归一口径〕/cost/position/category_tags/羁绊三字段〔join
+    trait_info_list,type-3 丢弃〕/is_hide/is_expert/source/skills);
+    ③条数与 id 集合相等。
+    由 --check-only 显式触发;main 默认产数据不跑。
+    """
+    data = json.loads(config_path.read_text(encoding="utf-8-sig"))
+    data = data.get("data", data)
+    version = data["rpg_game_big_version"]
+    json_path = REPO / "assets/game_data/cw_character/characters.json"
+    if not json_path.exists():
+        raise SystemExit(f"[check] 产物不存在:{json_path}(先跑默认产数据流程)")
+    records: list[dict] = json.loads(json_path.read_text(encoding="utf-8"))
+    expected = [to_json_entry(f) for f in derive_all(data["role_list"], trait_map(data))]
+    diffs: list[str] = []
+    if len({r["source"] for r in records}) != len(records):
+        diffs.append("JSON 存在重复 source 条目")
+    by_src = {r["source"]: r for r in records}
+    if len(records) != len(expected):
+        diffs.append(f"条数不一致:JSON {len(records)} vs config {len(expected)}")
+    for exp in expected:
+        rec = by_src.get(exp["source"])
+        if rec is None:
+            diffs.append(f"{exp['source']} {exp['name']}: JSON 缺此条")
+            continue
+        for k in ("name", "cost", "position", "category_tags", "factions", "schools",
+                  "independent", "source", "is_expert", "is_hide", "skills"):
+            if rec[k] != exp[k]:
+                diffs.append(f"{exp['source']} {exp['name']}: {k} JSON={rec[k]!r} vs config={exp[k]!r}")
+    for src in sorted(set(by_src) - {e["source"] for e in expected}):
+        diffs.append(f"{src}: JSON 多出而 config 无此条")
+    print(f"\n[check] characters.json vs {config_path.name}(v{version}):")
+    if diffs:
+        print(f"[check] 不一致 {len(diffs)} 条:")
+        for d in diffs:
+            print(f"  - {d}")
+        raise SystemExit(1)
+    print(f"[check] 一致({len(records)}={len(expected)} 条,逐字段归零)")
+
+
+def _config_ver_key(p: Path) -> tuple[int, int]:
+    """config 快照文件名的版本序(数值比较,防 v4.10 字典序误排在 v4.7 前)。"""
+    m = re.search(r"config_v(\d+)\.(\d+)", p.name)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
+def latest_config_path() -> Path:
+    """plaza 缓存目录内最新版本 config 快照(--check-only 默认对拍锚)。"""
+    cfgs = sorted(PLAZA_DIR.glob("config_v*.json"))
+    if not cfgs:
+        raise SystemExit(f"[check] 无 config 快照({PLAZA_DIR});先跑 plaza_fetch.py 或显式传 --config")
+    return max(cfgs, key=_config_ver_key)
+
+
+def gen_templates(roles: list) -> None:
+    """产物1:官方立绘 SIFT 模板库(<规范名>/raw.png),**角色粒度单模板**。
+
+    同名多档(升星升费)共用一目录:官方多档 icon URL 全同(视觉同图,档位归
+    game state 职责);**底色取起始档 rarity**(升格档无独立模板,7 费缺 COST_BG
+    档的问题随粒度裁定消解)。big_icon(RGBA 透明底 512x376)→ 烘焙成合成图:
+    - 背景色 = 起始档费用色(常量见 ``COST_BG``,来源见其注释);
+    - alpha>=128 掩码下 SIFT 只在角色本体提特征(生产 loader 同步支持 mask.png);
+    - bbox 裁剪到角色本体。
+    同步存 mask.png(alpha 二值)供 loader 用;源 RGBA 存 src.png 便重烘。
+    幂等 = 官方图未变(src.png 字节比对)**且**重烘结果与现 raw.png 一致才跳过
+    ——底色口径调整时下次重跑原位自愈重烘,无需删库。
+    """
+    import cv2
+    import numpy as np
+
+    TPL_DIR.mkdir(parents=True, exist_ok=True)
+    start_tier: dict[str, dict] = {}
+    for r in roles:
+        cname = canon(r["name"])
+        cur = start_tier.get(cname)
+        if cur is None or int(r["rarity"]) < int(cur["rarity"]):
+            start_tier[cname] = r  # 起始档 = rarity 最小的档(模板底色锚)
+    n = 0
+    n_skip = 0
+    for r in start_tier.values():
+        cname = canon(r["name"])
+        big = r.get("big_icon") or ""
+        if not big:
+            continue
+        dst = TPL_DIR / cname
+        req = urllib.request.Request(big, headers={"User-Agent": HEADERS["User-Agent"], "Referer": HEADERS["Referer"]})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = resp.read()
+        rgba = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+        if rgba is None or rgba.ndim != 3 or rgba.shape[2] != 4:
+            continue
+        bg = COST_BG.get(int(r["rarity"]), COST_BG.get(3))
+        if bg is None:
+            continue
+        a = rgba[:, :, 3:4].astype(np.float32) / 255.0
+        rgb = (rgba[:, :, :3].astype(np.float32) * a + np.array(bg, dtype=np.float32).reshape(1, 1, 3) * (1 - a)).astype(np.uint8)
+        mask = ((rgba[:, :, 3] >= 128) * 255).astype(np.uint8)
+        ys, xs = np.where(mask > 0)
+        if len(xs):
+            rgb = rgb[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+            mask = mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        raw_buf = cv2.imencode(".png", rgb)[1]
+        src_png = dst / "src.png"
+        raw_png = dst / "raw.png"
+        if (src_png.exists() and src_png.read_bytes() == data
+                and raw_png.exists() and raw_png.read_bytes() == bytes(raw_buf)):
+            n_skip += 1  # 幂等:官方图未变且烘焙结果一致,跳过
+            continue
+        dst.mkdir(exist_ok=True)
+        raw_buf.tofile(str(raw_png))
+        cv2.imencode(".png", mask)[1].tofile(str(dst / "mask.png"))
+        src_png.write_bytes(data)  # 官方原始 PNG 直存——幂等检查按下载字节比对,重编码字节永不相等(跳过会失效)
+        n += 1
+    print(f"[tpl] 烘焙 {n} / 未变跳过 {n_skip} 角色(角色粒度 {len(start_tier)} 目录,"
+          f"底色取起始档;费用色 {sorted(COST_BG.keys())})")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="CW plaza 官方接口 → 角色数据产物生成器")
+    ap.add_argument("--check-only", action="store_true",
+                    help="只跑「characters.json vs config 快照」逐字段对拍,不产任何数据")
+    ap.add_argument("--config", default="",
+                    help="config 快照路径(对拍默认 = plaza 缓存目录最新 config_v*.json;"
+                         "产数据路径给了即读快照离线重跑,不给 = 直连拉取)")
+    ap.add_argument("--skip-templates", action="store_true",
+                    help="跳过立绘模板步(走网络并写 assets/template/;"
+                         "数据面重跑〔只产 JSON〕用)")
+    args = ap.parse_args()
+    if args.check_only:
+        cfg_path = Path(args.config) if args.config else latest_config_path()
+        check_json_vs_config(cfg_path)
+        return
+    if args.config:
+        cfg = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
+        cfg = cfg.get("data", cfg)
+    else:
+        cfg = fetch_config()
+    version = cfg.get("rpg_game_big_version", "?")
+    roles = cfg["role_list"]
+    fields = derive_all(roles, trait_map(cfg))
+    n_bullet = sum(1 for r in roles if chr(0x2022) in r["name"])
+    if not args.skip_templates:
+        gen_templates(roles)
+        print(f"[tpl] -> {TPL_DIR}")
+    else:
+        print("[tpl] --skip-templates:跳过立绘模板步")
+    gen_characters_json(fields, n_bullet)
+    gen_diff_report(roles, version)
+
+
+if __name__ == "__main__":
+    main()

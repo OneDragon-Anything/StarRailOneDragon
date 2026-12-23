@@ -1,0 +1,32 @@
+screen_id: warp_exchange
+screen_name: 跃迁-兑换确认
+pc_alt: false
+area_list:
+- area_name: 文本-星轨专票不足
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 630
+  - 505
+  - 1280
+  - 550
+  text: 星轨专票不足
+  lcs_percent: 0.7
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 990
+  - 648
+  - 1348
+  - 700
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 572
+  - 648
+  - 930
+  - 700
+  text: 取消
+  lcs_percent: 0.5

@@ -1,0 +1,23 @@
+screen_id: currency_war_toast_no_front
+screen_name: 货币战争-提示-前台无角色
+pc_alt: false
+area_list:
+- area_name: 标识-无角色提示
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 790
+  - 495
+  - 1130
+  - 555
+  text: 前台区域无角色
+  lcs_percent: 0.9
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 920
+  - 635
+  - 1035
+  - 705
+  text: 确认
+  lcs_percent: 0.5

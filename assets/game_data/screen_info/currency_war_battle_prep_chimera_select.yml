@@ -1,0 +1,130 @@
+screen_id: currency_war_battle_prep_chimera_select
+screen_name: 货币战争-备战-奇兽花园选择
+pc_alt: false
+area_list:
+- area_name: 标识-奇兽花园标题
+  area_type: text
+  pc_rect:
+  - 860
+  - 50
+  - 1200
+  - 104
+  text: 奇兽花园
+  lcs_percent: 0.8
+- area_name: 标识-选择奇美拉
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 880
+  - 114
+  - 1180
+  - 156
+  text: 选择奇美拉
+  lcs_percent: 0.8
+- area_name: 标识-面板标题
+  area_type: none
+  pc_rect:
+  - 862
+  - 52
+  - 1418
+  - 102
+- area_name: 标识-请选择奇美拉
+  area_type: text
+  pc_rect:
+  - 1300
+  - 525
+  - 1690
+  - 566
+  text: 请选择奇美拉
+  lcs_percent: 0.8
+- area_name: 选项卡-1
+  area_type: none
+  pc_rect:
+  - 440
+  - 175
+  - 836
+  - 435
+- area_name: 选项卡-2
+  area_type: none
+  pc_rect:
+  - 852
+  - 175
+  - 1248
+  - 435
+- area_name: 选项卡-3
+  area_type: none
+  pc_rect:
+  - 1260
+  - 175
+  - 1656
+  - 435
+- area_name: 区域-候选卡带
+  area_type: none
+  pc_rect:
+  - 430
+  - 165
+  - 1660
+  - 440
+- area_name: 按钮-详情-1
+  area_type: text
+  pc_rect:
+  - 665
+  - 437
+  - 837
+  - 476
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-详情-2
+  area_type: text
+  pc_rect:
+  - 1073
+  - 437
+  - 1249
+  - 476
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-详情-3
+  area_type: text
+  pc_rect:
+  - 1483
+  - 437
+  - 1657
+  - 476
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-刷新
+  area_type: text
+  pc_rect:
+  - 905
+  - 565
+  - 1292
+  - 632
+  text: 刷新
+  lcs_percent: 0.5
+- area_name: 标识-刷新剩余次数
+  area_type: text
+  pc_rect:
+  - 905
+  - 523
+  - 1292
+  - 563
+  text: 剩余次数
+  lcs_percent: 0.5
+- area_name: 按钮-收起
+  area_type: text
+  pc_rect:
+  - 390
+  - 515
+  - 580
+  - 560
+  text: 收起
+  lcs_percent: 0.5
+- area_name: 按钮-确认选择
+  area_type: text
+  pc_rect:
+  - 1300
+  - 570
+  - 1685
+  - 630
+  text: 确认选择
+  lcs_percent: 0.5

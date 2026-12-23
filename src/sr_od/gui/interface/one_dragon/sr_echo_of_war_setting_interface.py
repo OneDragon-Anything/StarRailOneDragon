@@ -1,17 +1,21 @@
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 from qfluentwidgets import CaptionLabel, FluentIcon, LineEdit
-from typing import List
 
 from one_dragon.base.config.config_item import ConfigItem
-from one_dragon_qt.widgets.editable_combo_box import EditableComboBox
-from one_dragon_qt.widgets.setting_card.multi_push_setting_card import MultiLineSettingCard
-from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterface
 from one_dragon.utils.i18_utils import gt
 from one_dragon_qt.widgets.column import Column
 from one_dragon_qt.widgets.combo_box import ComboBox
-from sr_od.application.trailblaze_power.trailblaze_power_config import TrailblazePowerPlanItem
-from sr_od.config.character_const import CHARACTER_LIST
+from one_dragon_qt.widgets.editable_combo_box import EditableComboBox
+from one_dragon_qt.widgets.setting_card.multi_push_setting_card import (
+    MultiLineSettingCard,
+)
+from one_dragon_qt.widgets.setting_card.switch_setting_card import SwitchSettingCard
+from one_dragon_qt.widgets.vertical_scroll_interface import VerticalScrollInterface
+from sr_od.application.trailblaze_power.trailblaze_power_config import (
+    TrailblazePowerPlanItem,
+)
 from sr_od.config.team_config import TeamNumEnum
 from sr_od.context.sr_context import SrContext
 from sr_od.interastral_peace_guide.guide_def import GuideMission
@@ -91,7 +95,7 @@ class EchoOfWarPlanCard(MultiLineSettingCard):
     def init_character_box(self) -> None:
         config_list = (
                 [ConfigItem('无', 'none')]
-                + [ConfigItem(i.cn, i.id) for i in CHARACTER_LIST]
+                + [ConfigItem(i.cn, i.id) for i in self.ctx.character_service.characters]
         )
         self.character_combo_box.set_items(config_list, self.plan.support)
 
@@ -186,13 +190,28 @@ class EchoOfWarSettingInterface(VerticalScrollInterface):
     def get_content_widget(self) -> QWidget:
         self.content_widget = Column()
 
-        self.card_list: List[EchoOfWarPlanCard] = []
+        self.prefer_cultivation_target_opt = SwitchSettingCard(
+            icon=FluentIcon.HEART, title='优先养成目标',
+            content='开着时先打培养目标需要的周本、本周次数都给它；关着时照计划列表打'
+        )
+        # 卡片上的说明只显示得下一行,完整的说明放鼠标提示里
+        self.prefer_cultivation_target_opt.contentLabel.setToolTip(
+            '开着时，历战余响先打游戏里『培养目标』需要的那个周本，本周剩下的奖励次数都给它；'
+            '游戏里没设培养目标、或者页签没读出来时，照下面的计划列表打。'
+            '配队和支援用那个周本在计划列表里的设置；计划列表里没有那个周本时，'
+            '用游戏里当前的配队、不带支援。关着时只按计划列表打'
+        )
+        self.content_widget.add_widget(self.prefer_cultivation_target_opt)
+
+        self.card_list: list[EchoOfWarPlanCard] = []
 
         return self.content_widget
 
     def on_interface_shown(self) -> None:
         VerticalScrollInterface.on_interface_shown(self)
 
+        self.prefer_cultivation_target_opt.init_with_adapter(
+            self.ctx.echo_of_war_config.prefer_cultivation_target_adapter)
         self.update_plan_list_display()
 
     def update_plan_list_display(self):

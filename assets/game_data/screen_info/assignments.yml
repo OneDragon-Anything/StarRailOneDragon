@@ -1,0 +1,93 @@
+screen_id: assignments
+screen_name: 委托
+pc_alt: false
+area_list:
+- area_name: 标识-委托标题
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 80
+  - 45
+  - 190
+  - 92
+  text: 委托
+  lcs_percent: 0.5
+- area_name: 按钮-规则说明
+  area_type: text
+  pc_rect:
+  - 1630
+  - 35
+  - 1780
+  - 90
+  text: 规则说明
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1830
+  - 35
+  - 1895
+  - 92
+  goto_list:
+  - 菜单
+- area_name: 按钮-领取奖励
+  area_type: text
+  pc_rect:
+  - 1365
+  - 890
+  - 1620
+  - 975
+  text: 领取奖励
+  lcs_percent: 0.5
+- area_name: tab-专属材料
+  area_type: text
+  pc_rect:
+  - 215
+  - 135
+  - 515
+  - 208
+  text: 专属材料
+  lcs_percent: 0.5
+- area_name: tab-经验材料信用点
+  area_type: text
+  pc_rect:
+  - 520
+  - 135
+  - 845
+  - 208
+  text: 经验材料
+  lcs_percent: 0.5
+- area_name: tab-合成材料
+  area_type: text
+  pc_rect:
+  - 848
+  - 135
+  - 1175
+  - 208
+  text: 合成材料
+  lcs_percent: 0.5
+- area_name: 状态-委托派遣中
+  area_type: text
+  pc_rect:
+  - 1190
+  - 855
+  - 1690
+  - 1020
+  text: 委托正在进行中
+  lcs_percent: 0.5
+- area_name: 列表-委托列表
+  area_type: none
+  pc_rect:
+  - 215
+  - 225
+  - 1160
+  - 780
+- area_name: 按钮-变更委托
+  area_type: text
+  pc_rect:
+  - 835
+  - 912
+  - 1148
+  - 970
+  text: 变更委托
+  lcs_percent: 0.5

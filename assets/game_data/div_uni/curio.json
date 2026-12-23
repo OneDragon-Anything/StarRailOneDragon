@@ -1,0 +1,3863 @@
+{
+  "fetched_at": "2026-12-19T18:06:13",
+  "curios": [
+    {
+      "id": 1,
+      "name": "云间肉排",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄"
+      ],
+      "desc": "「毁灭」「虚无」 命途角色击破特攻提高25%。攻击处于弱点击破状态的敌方目标后，以80%的比例触发火、风、雷、物理属性的击破效果，敌方目标每次被弱点击破后最多触发1次效果",
+      "desc_upgraded": null
+    },
+    {
+      "id": 2,
+      "name": "偶有越狱",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「火」 「量子」 属性角色受到的伤害提高 100% ，受到致命攻击时不会陷入无法战斗状态，并使当前生命值立即回复至自身生命上限的 50% ，最多触发 5 次。该次数消耗完前，施放攻击后会额外造成等同于原伤害 100% 的真实伤害。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 3,
+      "name": "入梦罐",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄"
+      ],
+      "desc": "非「同谐」命途我方目标施放攻击后，会为我方随机 「同谐」 命途角色提供1层【和弦】：最多叠加30层，施放普攻后，消耗【和弦】层数，每消耗1层，对攻击目标造成500%基础伤害的伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 4,
+      "name": "冬鱼夏草",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「记忆」 「虚无」 命途角色及其忆灵攻击没有对应属性弱点的敌人也能削减韧性，效果等同于原削韧值的 50% ，且攻击处于弱点击破状态下的敌方目标后，会将本次攻击的削韧值转化为1次 150% 的超击破伤害。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 5,
+      "name": "冷冻美德",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「冰」 「物理」 属性角色及其忆灵击破特攻提高 150% ，且击破敌方目标弱点后，使其下次从弱点击破状态恢复时的韧性恢复量降低 50% 。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 6,
+      "name": "利他者的末路",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「雷」 属性角色每消耗 200 点能量，获得 1 层【导引】，最多叠加 10 层。【导引】：施放攻击后对攻击目标额外造成 50% 攻击力的附加伤害。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 7,
+      "name": "十光年不晚",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「巡猎」 命途角色发动攻击造成伤害时，对相邻目标额外造成等同于原伤害40%的伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 8,
+      "name": "反物质引擎控制器",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「智识」 「巡猎」 命途角色施放战技后，获得等同于生命上限 30% 的护盾，持续 2 回合。回合开始时，每拥有 100 点护盾，使攻击力提高 3% ，持续至下回合开始。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 9,
+      "name": "喧哗上等",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「火」 属性角色数量为1/2/3/4时，造成的火属性持续伤害提高等同于攻击力的50%/100%/150%/300%，施放攻击后，使攻击目标当前承受的灼烧状态立即产生相当于原伤害30%的伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 10,
+      "name": "天才的迷茫时间",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「量子」 属性我方目标获得战技点后，使我方全体获得2层【激发】，我方目标施放普攻/战技发动攻击后，消耗全体1层【激发】对攻击目标造成等同于250%攻击力的量子属性附加伤害，并有50%基础概率使其陷入纠缠状态，持续1回合",
+      "desc_upgraded": null
+    },
+    {
+      "id": 11,
+      "name": "寻爱金镖",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，如果队伍中仅有 「冰」 或 「雷」 属性角色，我方目标发动的普攻与战技攻击无视弱点属性额外削减10点韧性值，且击破弱点时可同时触发冰和雷属性的击破效果；我方目标攻击处于冻结状态下的敌方目标后，使其当前承受的触电状态立即产生相当于原伤害500%的伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 12,
+      "name": "尊严与热忱",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "队伍中有 「存护」 命途角色时，我方目标获得特殊护盾，获得其他护盾时该护盾会增加获取护盾量100%的护盾量。超过生命上限30%的部分，会在回合开始时失去90%，并回复失去护盾量10%的生命值",
+      "desc_upgraded": null
+    },
+    {
+      "id": 13,
+      "name": "平行宇宙对讲机",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「智识」 角色攻击消灭敌方目标后，若伤害溢出，对攻击目标中当前生命值最高的目标造成1,000%基础伤害+100%溢出值的真实伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 14,
+      "name": "拟赤月",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「丰饶」 命途角色攻击敌方目标时，有150%的基础概率使其陷入【坏死】状态：回合开始时，受到等同于角色攻击力600%的火属性持续伤害，持续3回合，并使当前承受的其他灼烧状态立刻产生相当于原伤害200%的伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 15,
+      "name": "故事的现在时",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "队伍中每有1名 「同谐」 「丰饶」 「存护」 「记忆」 命途的角色，上述命途角色暴击率提高15%，暴击伤害提高25%，施放攻击后，对攻击目标造成等同于生命上限、防御力与攻击力之和75%的附加伤害。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 16,
+      "name": "星星的回忆",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "队伍中能量上限最高的我方 「风」 属性角色施放终结技后，有150%的基础概率使敌方全体陷入【呼唤】状态，持续2回合。当敌方目标处于【呼唤】状态时，也会被视为陷入了风化状态，每回合开始时受到等同于该角色200%攻击力的风属性持续伤害。本次终结技每消耗40点能量，该伤害的伤害倍率额外提高60%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 17,
+      "name": "星际漫游寻呼机",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「毁灭」 「存护」 「丰饶」 命途角色速度提高 80% ，回合开始时，损失等同于自身生命上限 15% 的生命值，优先消耗护盾且不致命。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 18,
+      "name": "智多笔",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "队伍中有 「欢愉」 命途角色时，非 「欢愉」 角色每次施放普攻/战技后获得2点笑点，并使 「欢愉」 命途角色的欢愉度提高50%，持续2回合。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 19,
+      "name": "熵的逆命题",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时， 「风」 「雷」 属性我方目标的击破特攻提高，提高至队伍中击破特攻最高的我方目标的120%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 20,
+      "name": "石语者结片",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄"
+      ],
+      "desc": "「雷」 属性我方目标会抵抗所有使自身陷入控制类负面状态的效果，触发该效果时，行动提前50%。每受到1%行动提前效果，下回合造成的伤害提高1%，最多提高200%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 21,
+      "name": "祈祷之路",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「巡猎」 「智识」 命途角色生命上限提高60%，回合开始时，消耗15%当前生命值，并获得等同于生命上限25%的护盾。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 22,
+      "name": "神之足迹",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "同一 「毁灭」「智识」 命途角色连续施放技能时，造成的普攻/战技/终结技伤害提高80%，最多叠加3层，持续至任意其他目标施放技能后",
+      "desc_upgraded": null
+    },
+    {
+      "id": 23,
+      "name": "神圣容颜",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄"
+      ],
+      "desc": "「物理」 属性角色数量大于等于2时，这些角色击破特攻提高200%，攻击造成75%的无视弱点削韧，且击破敌方目标弱点时对敌方全体造成200%的物理属性击破伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 24,
+      "name": "简易判决",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "进入战斗时，如果队伍中同时存在 「巡猎」 和 「虚无」 命途角色， 「巡猎」 / 「虚无」 命途角色施放攻击后，使随机1名攻击目标陷入【真实】/【虚伪】，持续3回合。当 「巡猎」 / 「虚无」 命途角色攻击带有【虚伪】/【真实】的目标后，消除目标身上的【虚伪】/【真实】，并额外造成2,000%基础伤害的量子属性伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 25,
+      "name": "给你鼓励",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「欢愉」 命途角色造成的欢愉伤害视为追加攻击伤害，并使其造成的追加攻击伤害的暴击伤害提高 150% 。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 26,
+      "name": "绝对音质",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "非 「同谐」 命途角色施放攻击后，会为我方随机 「同谐」 命途角色提供 1 层【和弦】，最多叠加 8 层。 「同谐」 命途角色施放普攻后，消耗所有【和弦】造成 1000% 基础伤害，每消耗 1 层【和弦】该伤害提高原倍率的 25% 。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 27,
+      "name": "美味球藻糖",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄"
+      ],
+      "desc": "「物理」「火」 属性角色施放终结技后，会使我方全体回复等同于生命上限25%的生命值，并使自身速度提高20%，持续2回合，最多叠加2层",
+      "desc_upgraded": null
+    },
+    {
+      "id": 28,
+      "name": "自动化体验",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「毁灭」 「虚无」 命途角色施放攻击后，使受到攻击的敌方目标行动提前20%，并使其造成的伤害降低30%，持续1回合",
+      "desc_upgraded": null
+    },
+    {
+      "id": 29,
+      "name": "自娱自乐",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「物理」 属性角色成为我方技能的施放目标时，获得1层【醉意】，最多叠加3层；发动反击时，使该次反击造成的伤害提高250%，并消耗1层【醉意】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 30,
+      "name": "营养过剩",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "阿哈回合结束时，获得 25 点笑点，并使当前队伍中第一位 「欢愉」 命途角色获得 1 个额外回合。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 31,
+      "name": "通向彗星之路",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄"
+      ],
+      "desc": "「冰」 属性我方目标造成伤害提高50%，速度提高10%，提供护盾量提高10%。战斗中同时有3名及以上 「冰」 属性角色或忆灵时，使效果数值提高原数值的200%，并对我方全体目标生效",
+      "desc_upgraded": null
+    },
+    {
+      "id": 32,
+      "name": "醒觉-310",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「虚数」「冰」 属性我方目标施加的控制状态无视冻结/控制/禁锢抗性，解除时对敌方目标造成1,500%的基础伤害并使其造成的伤害降低5%，造成的伤害与施加的伤害降低可叠加，最多叠加4次",
+      "desc_upgraded": null
+    },
+    {
+      "id": 33,
+      "name": "静谧的歌声",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「同谐」 命途角色对我方目标施放普攻/战技/终结技时，为我方全体角色提供能够抵消等同于各自生命上限25%伤害的护盾，持续2回合",
+      "desc_upgraded": null
+    },
+    {
+      "id": 34,
+      "name": "风中花蕾",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "「风」 「虚数」 属性角色使我方目标行动提前后，每累计提前 100% 使该目标暴击伤害提高 30% ，最多提高 240% 。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 35,
+      "name": "首次旅程",
+      "category": "加权",
+      "rarity": null,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "「雷」「冰」 属性角色弱点击破效率提高30%。施放攻击后，本次攻击每造成10点实际削韧值，角色行动提前1.5%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 36,
+      "name": "与死重逢",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得1个当前无法展开的方程。每展开1个方程后，立即获得1个随机当前无法展开方程，最多通过该方式获得3个方程。每有1个展开的方程，使我方全体造成的伤害提高10%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 37,
+      "name": "人类的天敌",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "将任意区域升至满级时，可以选择 1 个区域获得其复制。每有 1 个满级区域，全队造成的暴击伤害提高 20%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 38,
+      "name": "你本来就很美",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "抽卡阶段，抽卡数量+1（最大数量5）。立即获得66次重抽次数",
+      "desc_upgraded": null
+    },
+    {
+      "id": 39,
+      "name": "入乡随俗",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "【财富】区域会出现更多游乐装置。提高【战斗】【事件】【遭遇】【奖励】【商店】区域额外游乐装置出现的概率。将出现特殊的祝福排排乐和奇物大转盘，且使用次数增加。每游玩一次游乐装置，我方全体造成的伤害提高10%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 40,
+      "name": "列车碎片纪念牌（升华）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，立即获得1个3星方程。战斗中自动激活所有小于等于3星的方程",
+      "desc_upgraded": null
+    },
+    {
+      "id": 41,
+      "name": "天使型谢债发行机（原型机）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "战斗胜利后，无法获得宇宙碎片。累计进入8个区域后，该奇物损毁，并使当前拥有的宇宙碎片数量翻倍",
+      "desc_upgraded": null
+    },
+    {
+      "id": 42,
+      "name": "天使型谢债发行机（量产机）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "战斗胜利后，无法获得宇宙碎片。累计进入11个区域后，该奇物损毁，并使当前拥有的宇宙碎片数量翻倍",
+      "desc_upgraded": null
+    },
+    {
+      "id": 43,
+      "name": "失控的阿阮袋",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，获得1个3星方程和5个方程所需祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 44,
+      "name": "家族缘结",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得2个可损毁奇物。每当奇物损毁时，立即获得1个可损毁奇物。每拥有1个已损毁的奇物，我方全体造成的伤害提高30%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 45,
+      "name": "开拓火漆",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即随机获得每个命途的祝福各1个。获得方程时，立即获得3个方程所需的祝福，每个区域最多触发1次",
+      "desc_upgraded": null
+    },
+    {
+      "id": 46,
+      "name": "开拓罗盘",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "愿力获取效率提高25%，立即获得1个惊世奇迹",
+      "desc_upgraded": null
+    },
+    {
+      "id": 47,
+      "name": "心结之书",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "无法获得宇宙碎片。每因为该效果失去宇宙碎片时，清除等量的债务计数。计数被清零时，失去该奇物。5个区域后，失去所有祝福，奇物，方程，宇宙碎片与乐园币。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 48,
+      "name": "无人通讯（破解版）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "奇物损毁时，使其恢复如新。效果触发6次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 49,
+      "name": "机运窗",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "进入【事件】【奖励】【遭遇】区域时，获得1个奇物，并失去1个奇物。该奇物每生效1次，我方全体造成的暴击伤害提高8%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 50,
+      "name": "湮灭烛剪",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "每击碎1个可破坏物，进入战斗时，我方全体造成的伤害提高5%，每开启一个战利品，我方全体生命上限提高8%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 51,
+      "name": "片刻安谧",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即获得5个随机1星方程。获得该奇物或2-3星方程时，将所有2-3星方程替换为随机1星方程。每有1个已激活的1星方程，我方全体造成的伤害提高25%，激活4个或以上1星方程时，伤害加成提高到35%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 52,
+      "name": "狂欢之尾",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "所有奇物获得时触发的效果会额外触发1次，每个区域最多触发3次",
+      "desc_upgraded": null
+    },
+    {
+      "id": 53,
+      "name": "瘟疫巢都",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得4个随机负面奇物，进入区域时随机失去最多1个负面奇物，并获得等量随机祝福。每通过这种方式失去1个负面奇物，进入战斗时我方全体造成的伤害提高10%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 54,
+      "name": "精确优雅的代码",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "错误代码",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，我方目标防御力、攻击力、生命上限提高35%，攻击后对随机攻击目标造成350%攻击力的附加伤害，对4星我方目标效果额外提高原数值的200%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 55,
+      "name": "纯美之袍",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，每拥有100宇宙碎片，我方全体造成的伤害提高20%。进入【战斗】、【遭遇】或【首领】区域时，获得等同于当前持有宇宙碎片10%的宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 56,
+      "name": "绿奇迹（升华）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，立即获得600宇宙碎片。战斗胜利后每有1名满血角色，获得64宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 57,
+      "name": "英雄凯旋",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，对生命值最高的敌方目标造成等同于其生命上限100%的伤害，并获得88宇宙碎片，在首领区域造成的伤害减半",
+      "desc_upgraded": null
+    },
+    {
+      "id": 58,
+      "name": "虚高一丈",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得1/2/3星奇物时，立即获得20/40/120宇宙碎片。每拥有1个1/2/3星奇物，进入战斗时，使我方目标攻击力提高3%/6%/20%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 59,
+      "name": "记忆轮",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得2个随机方程。每进入区域时，将所有方程置换为随机相同星级方程。进入战斗时，获得所有未展开方程的效果",
+      "desc_upgraded": null
+    },
+    {
+      "id": 60,
+      "name": "记忆轮（破解版）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "进入战斗时，获得所有未展开方程的效果",
+      "desc_upgraded": null
+    },
+    {
+      "id": 61,
+      "name": "许愿星（破解版）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "【冒险】区域的出现概率大幅提高。携带该奇物进入【冒险】区域后，使得该区域的限制时间提高50%，并在进入区域时额外获得一个宝箱",
+      "desc_upgraded": null
+    },
+    {
+      "id": 62,
+      "name": "贤人叶袍（升华）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，立即获得3个3星祝福。在【遭遇】【转化】【首领】区域战斗胜利后，获得3个随机1-3星祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 63,
+      "name": "超霸王玩偶箱",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "立即为2个随机区域附加1个随机信标。进入区域时，使其等级+1，触发2次后损毁。失去该奇物后会立即再次获得它。",
+      "desc_upgraded": null
+    },
+    {
+      "id": 64,
+      "name": "高热饮食（破解版）",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "进入战斗时，获得随机临界方程效果，不会覆盖已激活临界方程效果",
+      "desc_upgraded": null
+    },
+    {
+      "id": 65,
+      "name": "鲁珀特帝国差分机",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "鲁珀特帝国",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物以及每进入区域时，获得200宇宙碎片，2个随机祝福和2个随机奇物。进入战斗时，我方全体暴击率提高60%，暴击伤害提高16%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 66,
+      "name": "龋齿星系模型",
+      "category": "普通",
+      "rarity": 3,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即失去30%宇宙碎片。每通过任意方式失去100宇宙碎片，进入战斗时我方全体暴击伤害提高15%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 67,
+      "name": "「楼梯上的水母」",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "失去所有祝福，并按照失去祝福的星级之和获得宇宙碎片，每有1个星级获得150宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 68,
+      "name": "一撮胡须火药",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物后，获得1个加权奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 69,
+      "name": "三角滚奏器",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，覆写最多2个随机方程，然后获得4个方程所需的祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 70,
+      "name": "不眠鸱鸮",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "白昼时，我方全体回复量与获得的护盾量提高20%，受到的伤害降低12%，且攻击敌方目标时有25%的概率选择错误的目标",
+      "desc_upgraded": null
+    },
+    {
+      "id": 71,
+      "name": "丰饶火漆",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "获得该奇物时，随机获得1个「丰饶」的祝福。并在战斗胜利后选择祝福时，提高「丰饶」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 72,
+      "name": "二律背反三明治",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入3个区域后损毁。损毁时，获得250宇宙碎片。被修复时，获得1个可损毁奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 73,
+      "name": "人造陨石球",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即获得1-3个拥有祝福数量最多的命途的祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 74,
+      "name": "信仰债券",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "覆写祝福、覆写方程以及复活陷入无法战斗状态的角色所需的宇宙碎片数量降低30%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 75,
+      "name": "健康的新生儿",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，每持有1个奇物，获得15愿力",
+      "desc_upgraded": null
+    },
+    {
+      "id": 76,
+      "name": "分裂金币",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "每进入下一区域，获得等同于当前持有的宇宙碎片5%的宇宙碎片。进入【财富】区域时，将宝箱替换为更好的宝箱",
+      "desc_upgraded": null
+    },
+    {
+      "id": 77,
+      "name": "分裂银币",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得等同于当前持有的宇宙碎片50%的宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 78,
+      "name": "列车碎片纪念牌（觉醒）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，立即获得1个2星方程。战斗中自动激活所有小于等于2星的方程【该奇物可以通过事件升级】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 79,
+      "name": "化作尘泥",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "在造物调试台中，额外获得5点可使用热量",
+      "desc_upgraded": null
+    },
+    {
+      "id": 80,
+      "name": "古老通讯",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "出现次元扑满的概率大幅提高，进入存在次元扑满的区域后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 81,
+      "name": "和平箱",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "展开1个2星及以上方程后，获得1个随机祝福，效果最多触发5次",
+      "desc_upgraded": null
+    },
+    {
+      "id": 82,
+      "name": "和平箱（破解版）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "展开1个方程后，获得2个随机祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 83,
+      "name": "喜乐熏香",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，获得2个随机方程。在【首领】区域进入战斗时，每有1个未展开的方程，敌方全体生命上限提高40%，攻击力提高20%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 84,
+      "name": "囚禁那道光线",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入区域后，随机修复1个已损毁的奇物，生效2次后损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 85,
+      "name": "垂语果实",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得1个随机祝福。失去此奇物后会再次获得它，并使奖励的祝福数量提高1个，最多提高至4个",
+      "desc_upgraded": null
+    },
+    {
+      "id": 86,
+      "name": "塔奥牌",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "依照你的选择，塔奥牌将为你揭示相异的命运 选择 预兆 效果 最近能发财吗？ 积极 获取的宇宙碎片数量提高50%。累计进入4个区域后，该奇物损毁 获取的宇宙碎片数量提高100%。累计进入3个区域后，该奇物损毁 获取的宇宙碎片数量提高200%。累计进入2个区域后，该奇物损毁 消极 获取的宇宙碎片数量降低30%。累计进入3个区域后，该奇物损毁 最近有危险吗？ 积极 进入战斗时，敌方全体行动延后200%。累计进入3个区域后，该奇物损毁 我方全体速度提高30%。累计进入3个区域后，该奇物损毁 角色受到攻击后，回复等同于生命上限15%的生命值。累计进入3个区域后，该奇物损毁 消极 进入战斗时，角色受到攻击后，消耗10点能量，持续5回合。累计进入3个区域后，该奇物损毁 旅程会顺利吗？ 积极 战斗胜利后，获得1个随机祝福。效果触发2次后，该奇物损毁 连续进入相同类型的区域后，获得1个随机祝福。效果触发3次后，该奇物损毁 展开1个方程后，获得2个随机祝福。效果触发2次后，该奇物损毁 消极 累计进入4个区域后，该奇物损毁，并失去2个随机祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 87,
+      "name": "天才俱乐部普通八卦",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物后，获得宇宙碎片时额外获得50%，但战斗结束无法再获取祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 88,
+      "name": "失金爪锚",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得500宇宙碎片。5个区域后，该奇物损毁。进入区域时，若拥有的宇宙碎片数量小于500，则失去5个随机祝福，然后该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 89,
+      "name": "失金爪锚（破解版）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "进入区域时，获得50宇宙碎片，如果此时宇宙碎片小于750，获得1个随机1-2星奇物；如果宇宙碎片小于1500，获得1个随机祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 90,
+      "name": "奥塔牌",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "在奥塔牌的谕示下，在你的前方，将是已被认知「确定」的命运 效果 第三位面首领将为【 [[文件:蛮神，疯王，纷争的化身（完整）.png|30px|蛮神，疯王，纷争的化身（完整）|link=蛮神，疯王，纷争的化身（完整）]] [[蛮神，疯王，纷争的化身（完整）|蛮神，疯王，纷争的化身（完整）]] 】，在第三位面【首领】区域进入战斗时，我方全体造成的伤害提高50% 第三位面首领将为【 [[文件:浮烟（完整）.png|30px|浮烟（完整）|link=浮烟（完整）]] [[浮烟（完整）|浮烟（完整）]] 】，在第三位面【首领】区域进入战斗时，我方全体造成的伤害提高50% 第三位面首领将为【 [[文件:奇想林中的蕉研组（完整）.png|30px|奇想林中的蕉研组（完整）|link=奇想林中的蕉研组（完整）]] [[奇想林中的蕉研组（完整）|奇想林中的蕉研组（完整）]] 】，在第三位面【首领】区域进入战斗时，我方全体造成的伤害提高50% 第三位面首领将为【 [[文件:步离战首•呼雷（完整）.png|30px|步离战首•呼雷（完整）|link=步离战首•呼雷（完整）]] [[步离战首•呼雷（完整）|步离战首•呼雷（完整）]] 】，在第三位面【首领】区域进入战斗时，我方全体造成的伤害提高50% 第三位面首领将为【 [[文件:极乐颠倒•邪愿莲华主（完整）.png|30px|极乐颠倒•邪愿莲华主（完整）|link=极乐颠倒•邪愿莲华主（完整）]] [[极乐颠倒•邪愿莲华主（完整）|极乐颠倒•邪愿莲华主（完整）]] 】，在第三位面【首领】区域进入战斗时，我方全体造成的伤害提高50%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 91,
+      "name": "好运饼干",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "【商店】区域的出现概率提高。在单个【商店】区域累计花费800宇宙碎片购买商品后，立即返还400宇宙碎片，每个【商店】区域最多生效1次",
+      "desc_upgraded": null
+    },
+    {
+      "id": 92,
+      "name": "存护火漆",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "获得该奇物时，随机获得1个「存护」的祝福。并在战斗胜利后选择祝福时，提高「存护」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 93,
+      "name": "容光焕发",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "第二位面【首领】区域必定出现福坛，接受赐福后每有一个方程获得1个方程所需祝福和30宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 94,
+      "name": "强者竞技（破解版）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "进入战斗后，行动序列上出现【球】，【球】回合开始时爆炸并将我方全体当前生命值转化为生命上限的50%，同时对敌方全体造成等同于当前生命值35%的伤害。【球】拥有基础速度70，爆炸后不会消失，我方每累计实际回复50%的最大生命值，【球】的行动提前25%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 95,
+      "name": "强者观剧镜",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，将随机4个等级最低的区域替换为相同等级的随机区域",
+      "desc_upgraded": null
+    },
+    {
+      "id": 96,
+      "name": "归寂的骰（头）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "【事件】【遭遇】【奖励】类型事件会无视区域限制随机出现，且必定不会出现当前房间所对应的事件类型",
+      "desc_upgraded": null
+    },
+    {
+      "id": 97,
+      "name": "愚者面具",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "将所有祝福替换为随机祝福，强化情况会被保留，且有概率替换为更高稀有度的祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 98,
+      "name": "无主失物",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "出现【奇遇】区域的概率提高，每次进入区域时，概率额外提高。进入【奇遇】区域后，丢弃该奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 99,
+      "name": "无人通讯",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "奇物损毁时，使其恢复如新。效果触发2次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 100,
+      "name": "无奖竞答（破解版）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "你可以与【商店】区域的黑塔进行战斗。胜利后随机获得3个奇物商店中的商品与1,000宇宙碎片，且奇物商店从当前【商店】区域消失",
+      "desc_upgraded": null
+    },
+    {
+      "id": 101,
+      "name": "时空棱镜",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，所有角色星魂同调等级提高1级",
+      "desc_upgraded": null
+    },
+    {
+      "id": 102,
+      "name": "有形幸运",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入区域时，如果宇宙碎片数量小于250，则将宇宙碎片补足为250",
+      "desc_upgraded": null
+    },
+    {
+      "id": 103,
+      "name": "朋克洛德问候",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "朋克洛德",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，我方编队中的第一位角色速度提高40%，最后一位角色速度降低40%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 104,
+      "name": "末日复眼•先行版",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即获得4个拥有祝福数量最多的命途的祝福。覆写祝福、覆写方程所需的宇宙碎片提高1,000%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 105,
+      "name": "机运长袍",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "进入【事件】区域时，失去150宇宙碎片并将事件替换为奖励，宇宙碎片不足时该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 106,
+      "name": "杀死那只蝴蝶",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "累计开启6个宝箱后，出现【奇遇-宝箱】区域的概率大幅提升。进入【奇遇】区域后，丢弃该奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 107,
+      "name": "楼梯上的水母（破解版）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "失去祝福时，获得50宇宙碎片。奇物商店中出现额外的 [[文件:「楼梯上的水母」.png|class=curio-icon|180px|link=「楼梯上的水母」]] [[「楼梯上的水母」|「楼梯上的水母」]]",
+      "desc_upgraded": null
+    },
+    {
+      "id": 108,
+      "name": "武装考古铲（高级）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入区域后，指定1个区域，为其附加1个随机信标。效果触发2次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 109,
+      "name": "残缺塑像",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入区域时，随机删除1个等级最低的非奇遇类区域，并获得1个随机1‑2星祝福。触发3次后损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 110,
+      "name": "水上书",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入区域时，我方全体回复全部生命值、能量值与秘技点，并重置所有陷入无法战斗状态的角色",
+      "desc_upgraded": null
+    },
+    {
+      "id": 111,
+      "name": "沉吟圆盘",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当你追逐到属于自己的那只蝴蝶，歌声也会因你而改变 效果 进入【事件】区域时，固定出现2个微妙的事件。生效后该奇物损毁 进入【战斗】区域时，将敌人替换为普通精英，生效后该奇物损毁。奇物损毁时获得2个祝福 进入【遭遇】区域时，我方全体损失20%当前生命值，生效后该奇物损毁。奇物损毁时获得2个1-2星奇物 进入【财富】区域时，将宝箱替换为诅咒宝箱，生效后该奇物损毁。奇物损毁时获得2个随机1星方程",
+      "desc_upgraded": null
+    },
+    {
+      "id": 112,
+      "name": "法度刻印",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "夜晚时，我方目标速度提高25%，暴击伤害提高50%，且行动序列变为不可见状态",
+      "desc_upgraded": null
+    },
+    {
+      "id": 113,
+      "name": "海绵王",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "每进入一个区域，我方全体损失80%当前生命值，生命上限提高10%，效果触发4次后该奇物损毁，生命上限提高效果在奇物损毁后仍会生效",
+      "desc_upgraded": null
+    },
+    {
+      "id": 114,
+      "name": "深度睡眠",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "出现【冒险】区域的概率提升。进入【冒险】区域时获得50宇宙碎片，完成区域时的奖励档位提升1档",
+      "desc_upgraded": null
+    },
+    {
+      "id": 115,
+      "name": "清道绒",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入一个1级区域后，使其变为一个等级+2的随机区域，触发3次后损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 116,
+      "name": "游侠的归宿",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "下一次选择非惊世奇迹时，必定是非凡奇迹，效果触发后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 117,
+      "name": "漆黑的偏方三八面骰",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "奇物商店中出现额外的「闪耀的偏方三八面骰」",
+      "desc_upgraded": null
+    },
+    {
+      "id": 118,
+      "name": "点子玻璃球",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "立即将随机1张未满级的随机区域升到满级",
+      "desc_upgraded": null
+    },
+    {
+      "id": 119,
+      "name": "猎杀牛头怪",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当宇宙碎片大于800时，出现【商店】区域的概率大幅提高。奇物商店额外刷新2个奇物，且有概率出现3星奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 120,
+      "name": "猜不透匣",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后获得的祝福，至少有1个与方程所需的命途相同",
+      "desc_upgraded": null
+    },
+    {
+      "id": 121,
+      "name": "理性的溃败",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即获得3个不同命途的随机1星祝福各1个",
+      "desc_upgraded": null
+    },
+    {
+      "id": 122,
+      "name": "相对成功处方",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "混沌药箱出现的概率大幅提高。进入区域时，若持有至少5个「绝对失败处方」，则将所有「绝对失败处方」丢弃，并获得1个3星奇物，500宇宙碎片以及3个3星祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 123,
+      "name": "真实机兵",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "失去奇物时，获得75宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 124,
+      "name": "神启石镜",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当你做出选择，雅努斯的指引，将为你照亮前行的方向 效果 进入【战斗】或【事件】区域时，有50%概率获得1个随机奇物，可能包含负面奇物 进入【战斗】或【事件】区域时，有30%概率获得1个随机奇物 进入【战斗】或【事件】区域时，有50%概率获得1个随机祝福 进入【战斗】或【事件】区域时，有30%概率获得1个方程所需的祝福 进入【遭遇】或【奖励】区域时，有50%概率获得1个随机奇物，可能包含负面奇物 进入【遭遇】或【奖励】区域时，有30%概率获得1个随机奇物 进入【遭遇】或【奖励】区域时，有50%概率获得1个随机祝福 进入【遭遇】或【奖励】区域时，有30%概率获得1个方程所需的祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 125,
+      "name": "福灵胶",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后选择祝福时，出现的祝福必定是3星的祝福。获得1次战斗胜利后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 126,
+      "name": "空无烛剪",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物后将随机修复最多2个已损毁的1-3星奇物，使其效果的剩余次数恢复至初始状态",
+      "desc_upgraded": null
+    },
+    {
+      "id": 127,
+      "name": "精神感应餐叉",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "失去祝福时，获得50宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 128,
+      "name": "纯美骑士精神",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物后，获得1个随机方程",
+      "desc_upgraded": null
+    },
+    {
+      "id": 129,
+      "name": "绑架机器人",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "出现【遭遇】区域的概率提高。累计进入1/3/5次【遭遇】区域时，获得1个随机1/2/3星方程，触发所有效果后该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 130,
+      "name": "绿奇迹（觉醒）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，立即获得300宇宙碎片。战斗胜利后每有1名满血角色，获得16宇宙碎片【该奇物可以通过事件升级】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 131,
+      "name": "翁瓦克伴手礼",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入带有信标的区域后，获得100宇宙碎片。效果触发3次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 132,
+      "name": "腐化异木果实",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "角色会抵抗所有使自身陷入控制类负面状态的效果。每次抵抗都会消耗等同于自身20%生命上限的生命值",
+      "desc_upgraded": null
+    },
+    {
+      "id": 133,
+      "name": "膨胀的阿阮袋",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，获得500宇宙碎片。在【事件】【奖励】【遭遇】区域完成5次事件后，该奇物升级为「 [[文件:失控的阿阮袋.png|class=curio-icon|180px|link=失控的阿阮袋]] [[失控的阿阮袋|失控的阿阮袋]] 」",
+      "desc_upgraded": null
+    },
+    {
+      "id": 134,
+      "name": "至尊胶",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得祝福时，有20%的概率再随机获得1个1~2星祝福。最多通过该方式获得10个祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 135,
+      "name": "虚构机兵",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "角色回合开始时，回复等同于其生命上限20%的生命值",
+      "desc_upgraded": null
+    },
+    {
+      "id": 136,
+      "name": "血锦之纪徽章（典藏版）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "进入【事件】区域后，出现3个事件",
+      "desc_upgraded": null
+    },
+    {
+      "id": 137,
+      "name": "许愿伍角牌",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "立即使1个随机【商店】区域和1个随机【铸造】区域等级+2",
+      "desc_upgraded": null
+    },
+    {
+      "id": 138,
+      "name": "许愿托盘",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "将愿望放置于托盘，当你完成旅行，赐福自会到来 效果 进入7个区域后,该奇物损毁。损毁时，若拥有的宇宙碎片数量大于等于1,500，则获得1个3星方程和3个方程所需的祝福 进入7个区域后,该奇物损毁。损毁时，若至少展开2个3星方程，则获得1个3星方程和3个方程所需的祝福 进入7个区域后,该奇物损毁。损毁时，若至少拥有2个3星奇物，则获得1个3星方程和3个方程所需的祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 139,
+      "name": "许愿星",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "【冒险】区域的出现概率大幅提高。携带该奇物进入【冒险】区域后，使得该区域的限制时间提高50%，并在进入区域时额外获得一个宝箱，效果触发2次后该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 140,
+      "name": "贤人叶袍（觉醒）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，立即获得2个2星祝福。在【遭遇】【转化】【首领】区域战斗胜利后，获得2个随机1-3星祝福【该奇物可以通过事件升级】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 141,
+      "name": "赐福残晶•天空",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "赐福残晶",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当前拥有的祝福和方程每有1个星级，我方目标生命值变化后的下一次攻击造成的伤害提高2.5%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 142,
+      "name": "赐福残晶•岁月",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "赐福残晶",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当前拥有的祝福和方程每有1个星级，我方目标造成的伤害提高1.5%，忆灵额外提高1.0%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 143,
+      "name": "赐福残晶•死亡",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "赐福残晶",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当前拥有的祝福和方程每有1个星级，敌方受到的持续伤害提高1.5%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 144,
+      "name": "赐福残晶•浪漫",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "赐福残晶",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当前拥有的祝福和方程每有1个星级，我方目标造成的普攻和战技伤害提高2.5%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 145,
+      "name": "赐福残晶•理性",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "赐福残晶",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当前拥有的祝福和方程每有1个星级，我方目标造成的终结技伤害提高2.5%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 146,
+      "name": "赐福残晶•纷争",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "赐福残晶",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当前拥有的祝福和方程每有1个星级，我方目标对精英敌人造成的伤害提高2.5%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 147,
+      "name": "赐福残晶•诡计",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "赐福残晶",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当前拥有的祝福和方程每有1个星级，我方目标造成的追加攻击和附加伤害提高2.5%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 148,
+      "name": "赐福残晶•门径",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "赐福残晶",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "当前拥有的祝福和方程每有1个星级，敌方受到的击破伤害提高1.5%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 149,
+      "name": "邪恶机械卫星＃900",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "商品价格降低30%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 150,
+      "name": "采矿吸尘器（大型）",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入【事件】【异常】区域后，获得1个1-2星祝福。效果触发5次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 151,
+      "name": "钢筋铁骨按摩器",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "将所有【战斗】区域中的内容替换为【遭遇】区域，且进入【战斗】或【遭遇】区域时有30%的概率获得一个「绝对失败处方」",
+      "desc_upgraded": null
+    },
+    {
+      "id": 152,
+      "name": "门的彼岸",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "大幅提高在【事件】区域出现2个事件的概率，但【奖励】区域只会出现1个奖励事件",
+      "desc_upgraded": null
+    },
+    {
+      "id": 153,
+      "name": "闪耀的偏方三八面骰",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物后将当前持有的包含该奇物在内的所有奇物替换为随机奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 154,
+      "name": "阿阮袋",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立刻获得3个随机祝福，战斗胜利后选择祝福时选项数量变为1，2次战斗后该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 155,
+      "name": "降维骰子",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后选择祝福时可以额外选择1次祝福，但可选择的祝福选项会减少1个。累计2次战斗后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 156,
+      "name": "零件小精灵",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "失去区域时，获得1个随机1-2星祝福。效果触发5次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 157,
+      "name": "高热饮食",
+      "category": "普通",
+      "rarity": 2,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，获得随机临界方程效果，战斗胜利1次后，该奇物损毁。不会覆盖已激活临界方程效果",
+      "desc_upgraded": null
+    },
+    {
+      "id": 158,
+      "name": "「大饼」干",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "区域升级时，获得1个随机1-2星祝福，每个区域仅能生效1次。效果触发2次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 159,
+      "name": "「有机心脏」",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "在过量转化中，额外获得5,000点挑战分数，我方全体受到的伤害提高15%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 160,
+      "name": "「神秘」磁力",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "每次进入区域时，获得50宇宙碎片。战斗胜利后，失去50宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 161,
+      "name": "「终端卫士」",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "失去区域时，获得75宇宙碎片。效果触发3次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 162,
+      "name": "万识囊",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄"
+      ],
+      "desc": "可破坏物会更频繁地出现，且被击碎后获得的收益翻倍",
+      "desc_upgraded": null
+    },
+    {
+      "id": 163,
+      "name": "万象无常骰",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物后立即随机强化2个祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 164,
+      "name": "不沉重碑文",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "【事件】【奖励】【遭遇】区域出现2个事件的概率大幅提高。进入上述区域时，有概率丢弃该奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 165,
+      "name": "丰裕滚石",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入第三位面，及第三位面获得该奇物时，获得1个金血祝颂",
+      "desc_upgraded": null
+    },
+    {
+      "id": 166,
+      "name": "临时赌资",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得300宇宙碎片，累计进入4个区域后，该奇物损毁，并失去600宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 167,
+      "name": "信标着色剂",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后，选择祝福时，随机强化其中1个祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 168,
+      "name": "俱乐部券",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后获得宇宙碎片的数量提高40%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 169,
+      "name": "列车碎片纪念牌（休眠）",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即获得1个1星方程。战斗中自动激活所有小于等于1星的方程【该奇物可以通过事件升级】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 170,
+      "name": "博士之袍",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，若拥有已展开的3星方程，使所有角色激活终结技，并使造成的伤害提高25%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 171,
+      "name": "危险记忆存储器",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "立即获得3次重抽次数",
+      "desc_upgraded": null
+    },
+    {
+      "id": 172,
+      "name": "变身！！！",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，我方全体暴击伤害提高40%，战斗胜利后该奇物损毁。每消耗4点秘技点可以修复该奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 173,
+      "name": "古老真皮",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，失去3个随机1‑2星祝福。失去该奇物时，获得6个随机1‑2星祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 174,
+      "name": "同谐火漆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机获得1个「同谐」的祝福。并在战斗胜利后选择祝福时，提高「同谐」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 175,
+      "name": "和平的代价",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入【商店】区域时，获得150宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 176,
+      "name": "埋点土",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得3/6/9场战斗胜利后，获得50/150/250宇宙碎片。获得9场战斗胜利后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 177,
+      "name": "塔拉毒火焰",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，使当前攻击力最高的我方目标，每回合开始时消耗等同于生命上限24%的生命值。同时使其速度提高5%，速度提高的效果最多叠加5次",
+      "desc_upgraded": null
+    },
+    {
+      "id": 178,
+      "name": "天使型谢债发行机",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后，无法获得宇宙碎片。效果触发5次后该奇物损毁并使当前拥有的宇宙碎片数量翻倍",
+      "desc_upgraded": null
+    },
+    {
+      "id": 179,
+      "name": "天外重声大碟",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，所有我方目标可抵抗除持续伤害外的所有伤害，受到攻击后解除，并在3回合内不会陷入负面效果",
+      "desc_upgraded": null
+    },
+    {
+      "id": 180,
+      "name": "天彗合金",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即获得奇物【天彗合金Ⅰ型】、【天彗合金Ⅱ型】和【天彗合金Ⅲ型】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 181,
+      "name": "天才俱乐部危险八卦",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "无法获得宇宙碎片，每因为该奇物的效果损失100宇宙碎片，获得1个随机1-3星奇物，累计获得5个奇物后损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 182,
+      "name": "巡猎火漆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机获得1个「巡猎」的祝福。并在战斗胜利后选择祝福时，提高「巡猎」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 183,
+      "name": "异木果实",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "我方全体效果抵抗提高30%，生命上限降低20%。战斗胜利3次后该奇物升级为「 [[文件:腐化异木果实.png|class=curio-icon|180px|link=腐化异木果实]] [[腐化异木果实|腐化异木果实]] 」",
+      "desc_upgraded": null
+    },
+    {
+      "id": 184,
+      "name": "挣扎的色彩",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入区域时，额外战利品的出现概率提高，且固定为混沌药箱",
+      "desc_upgraded": null
+    },
+    {
+      "id": 185,
+      "name": "换境桂冠",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "若在与非最终区域中的敌人的战斗中失败，不会导致本次探索中断，而会视为本次战斗胜利并使所有角色的当前生命值回复至各自的生命上限。效果触发1次后该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 186,
+      "name": "断骨剑",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "在第一、二位面中，我方全体受到的伤害提高20%，在第三位面中，我方全体受到的伤害降低12%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 187,
+      "name": "无奖竞答",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "你可以与【商店】区域的黑塔进行战斗。胜利后随机获得3个奇物商店中的商品，然后失去该奇物，且奇物商店从当前【商店】区域消失",
+      "desc_upgraded": null
+    },
+    {
+      "id": 188,
+      "name": "无爱之尘",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入区域时，若拥有的奇物数量大于等于4，则立即失去该奇物与其他3个随机奇物，并获得1个1-3星方程",
+      "desc_upgraded": null
+    },
+    {
+      "id": 189,
+      "name": "无限递归的代码",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "错误代码",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，我方目标生命上限提高20%，对4星我方目标效果额外提高原数值的100%。获得该奇物时，若同时携带全部错误代码，将令代码实现精确优雅的自我迭代",
+      "desc_upgraded": null
+    },
+    {
+      "id": 190,
+      "name": "星炬航标",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "立即获得1个5级【奖励】区域。每进入2个区域后，使1个随机区域等级‑1",
+      "desc_upgraded": null
+    },
+    {
+      "id": 191,
+      "name": "星际大乐透",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "大乐透",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "击碎可破坏物后有小概率获得1个随机祝福，但也有小概率使该奇物损毁并使我方全体损失全部能量与秘技点",
+      "desc_upgraded": null
+    },
+    {
+      "id": 192,
+      "name": "星际漂流鱼",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "在【冒险】区域获得最高档奖励时，为1个指定区域附加1个随机信标。效果触发2次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 193,
+      "name": "昨天的重量",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入区域时，获得35宇宙碎片，当宇宙碎片减少次数累计达到3次时，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 194,
+      "name": "普通的阿阮袋",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "获得该奇物时，获得3个随机祝福。累计战斗胜利6次后，该奇物升级为「 [[文件:膨胀的阿阮袋.png|class=curio-icon|180px|link=膨胀的阿阮袋]] [[膨胀的阿阮袋|膨胀的阿阮袋]] 」",
+      "desc_upgraded": null
+    },
+    {
+      "id": 195,
+      "name": "智械猎杀者",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入区域后，使随机1个可损毁奇物立即损毁，并获得100宇宙碎片。触发2次后损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 196,
+      "name": "智识火漆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机获得1个「智识」的祝福。并在战斗胜利后选择祝福时，提高「智识」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 197,
+      "name": "暗海碎饵",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物或每进行3场战斗后，随机获得以下效果之一：获得当前15%的宇宙碎片；失去当前10%的宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 198,
+      "name": "有待面世",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "立即获得3个随机已损毁奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 199,
+      "name": "有梦-0110",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，我方全体造成的伤害提高50%，15回合后，受到的伤害提高10%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 200,
+      "name": "有点蹊跷的代码",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "错误代码",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，我方目标攻击力提高20%，对4星我方目标效果额外提高原数值的100%。获得该奇物时，若同时携带全部错误代码，将令代码实现精确优雅的自我迭代",
+      "desc_upgraded": null
+    },
+    {
+      "id": 201,
+      "name": "朋克洛德平衡",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "朋克洛德",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "敌方目标进入战斗时，受到等同于各自生命上限99%的固定数值的伤害，【首领】和【转化】区域无效。获得2场战斗胜利后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 202,
+      "name": "朋克洛德精神（奇物）",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "朋克洛德",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄"
+      ],
+      "desc": "进入战斗时，有100%固定概率为敌方全体添加1个场上我方目标持有属性的弱点，持续10回合",
+      "desc_upgraded": null
+    },
+    {
+      "id": 203,
+      "name": "欢愉火漆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机获得1个「欢愉」的祝福。并在战斗胜利后选择祝福时，提高「欢愉」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 204,
+      "name": "武装考古铲",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "立即获得1个随机信标。进入区域后，若持有的信标数量大于等于10，则升级为【武装考古铲（高级）】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 205,
+      "name": "毁灭火漆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机获得1个「毁灭」的祝福。并在战斗胜利后选择祝福时，提高「毁灭」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 206,
+      "name": "永不停嘴的羊皮卷",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，敌方全体受到等同于各自生命上限30%的固定数值的伤害",
+      "desc_upgraded": null
+    },
+    {
+      "id": 207,
+      "name": "没有注释的代码",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "错误代码",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，我方目标防御力提高20%，对4星我方目标效果额外提高原数值的100%。获得该奇物时，若同时携带全部错误代码，将令代码实现精确优雅的自我迭代",
+      "desc_upgraded": null
+    },
+    {
+      "id": 208,
+      "name": "测不准匣",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物后立即获得1-2个随机祝福，展开2个方程后，该奇物升级为「 [[文件:猜不透匣.png|class=curio-icon|180px|link=猜不透匣]] [[猜不透匣|猜不透匣]] 」",
+      "desc_upgraded": null
+    },
+    {
+      "id": 209,
+      "name": "海池脉轮原型机",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "修复奇物时，获得150宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 210,
+      "name": "混沌特效灵药",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "角色造成的秘技伤害提高200%，且秘技伤害的伤害值提高，提高数值等同于角色生命上限的200%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 211,
+      "name": "烈阳之舞",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "奇物损毁时，获得30宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 212,
+      "name": "监督之眼",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入区域后，失去25宇宙碎片。失去该奇物时，获得1个随机3星奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 213,
+      "name": "睡眠和死亡",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入区域时，若拥有的宇宙碎片数量小于等于10，该奇物损毁并获得400宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 214,
+      "name": "知识注射枪",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄"
+      ],
+      "desc": "祝福和奇物商店中出现2个免费商品，其他商品的售价提高100%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 215,
+      "name": "碎星芳饵",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "场景中角色移动速度提高40%。角色速度提高10%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 216,
+      "name": "祭献投枪",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入【战斗】【转化】【遭遇】【首领】区域时，获得35宇宙碎片，连续进入时额外获得35宇宙碎片。进入【事件】【奖励】【冒险】【财富】区域时失去35宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 217,
+      "name": "粉红冲撞",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "每拥有1种不同命途的祝福，所有角色击破特攻提高20%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 218,
+      "name": "繁育火漆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机获得1个「繁育」的祝福。并在战斗胜利后选择祝福时，提高「繁育」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 219,
+      "name": "终末之音",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，失去2个随机1‑2星奇物。失去该奇物时，获得4个随机1‑2星奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 220,
+      "name": "绝对自灭药膏",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "立即获得2个方程所需的祝福，失去2个方程不需要的祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 221,
+      "name": "绿奇迹（休眠）",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即获得150宇宙碎片。战斗胜利后每有1名满血角色，获得8宇宙碎片【该奇物可以通过事件升级】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 222,
+      "name": "自我意识的舒张压",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时会进入自动战斗状态且无法解除。我方全体造成的伤害提高30%，生命上限提高30%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 223,
+      "name": "自适应礼品盒",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，失去所有宇宙碎片，然后随机获得失去值10%-200%的宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 224,
+      "name": "虚无火漆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机获得1个「虚无」的祝福。并在战斗胜利后选择祝福时，提高「虚无」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 225,
+      "name": "虫网",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，使当前攻击力最高的我方目标陷入【寄生】状态。【寄生】状态下，我方目标的攻击力提高50%，但在回合开始时会消耗等同于当前生命值20%的生命值。当陷入无法战斗状态后，该状态将转移给随机其他我方目标",
+      "desc_upgraded": null
+    },
+    {
+      "id": 226,
+      "name": "血锦之纪徽章",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入【事件】区域后，出现3个事件，触发1次后该奇物损毁。损毁后，【事件】区域不再出现事件",
+      "desc_upgraded": null
+    },
+    {
+      "id": 227,
+      "name": "补天梯",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "失去3级或以上区域时，立即获得1个带有【单行道】信标的随机5级区域，触发1次后损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 228,
+      "name": "记忆中不化的雪",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，失去200宇宙碎片。失去该奇物时，获得500宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 229,
+      "name": "记忆火漆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "星神火漆",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机获得1个「记忆」的祝福。并在战斗胜利后选择祝福时，提高「记忆」的祝福出现的概率",
+      "desc_upgraded": null
+    },
+    {
+      "id": 230,
+      "name": "贤人叶袍（休眠）",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "神赐珍宝",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，立即获得1个1星祝福。在【遭遇】【转化】【首领】区域战斗胜利后，获得1个随机1-3星祝福【该奇物可以通过事件升级】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 231,
+      "name": "超霸王陀螺",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其它",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "我方目标击破特攻提高30%。敌方目标进入战斗时，被削减等同于韧性上限50%的韧性，该效果不会击破敌方目标弱点",
+      "desc_upgraded": null
+    },
+    {
+      "id": 232,
+      "name": "跃迁复眼",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后选择祝福时，强化所有出现的品质为1星的祝福",
+      "desc_upgraded": null
+    },
+    {
+      "id": 233,
+      "name": "采矿吸尘器",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "立即使1个随机【异常】区域等级+1。累计进入3次【异常】区域后，升级为【采矿吸尘器（大型）】",
+      "desc_upgraded": null
+    },
+    {
+      "id": 234,
+      "name": "量子大乐透",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "大乐透",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "击碎可破坏物后有小概率获得负面奇物，但也有小概率使该奇物损毁。奇物损毁时，获得400宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 235,
+      "name": "银河大乐透",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "大乐透",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "击碎可破坏物后有小概率获得1件奇物，但也有小概率使该奇物损毁并使我方全体损失99%当前生命值",
+      "desc_upgraded": null
+    },
+    {
+      "id": 236,
+      "name": "铸铁的机动指环",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得宇宙碎片的数量降低50%，覆写方程和祝福消耗的宇宙碎片数量降低100%，覆写祝福的次数上限降低为7",
+      "desc_upgraded": null
+    },
+    {
+      "id": 237,
+      "name": "铸铁的齿轮指环",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "获得宇宙碎片的数量提高30%，但商店中物品的售价和覆写祝福、方程消耗的宇宙碎片数量提高30%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 238,
+      "name": "香涎干酪",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后，我方全体回复等同于各自生命上限100%的生命值，效果触发3次后该奇物升级为「 [[文件:海绵王.png|class=curio-icon|180px|link=海绵王]] [[海绵王|海绵王]] 」",
+      "desc_upgraded": null
+    },
+    {
+      "id": 239,
+      "name": "鲁珀特帝国机械杠杆",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "鲁珀特帝国",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "每次进入区域时，获得1个方程所需的随机祝福，随机失去1个方程不需要的祝福，若没有祝福可以通过该方式失去，该奇物损毁。获得该奇物时，若同时携带全部鲁珀特帝国机械系列奇物，将引发反有机方程的局域共鸣",
+      "desc_upgraded": null
+    },
+    {
+      "id": 240,
+      "name": "鲁珀特帝国机械活塞",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "鲁珀特帝国",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "每次进入区域时，获得2个随机奇物，有可能是负面奇物，并失去1个随机奇物。若通过该方式将自身丢弃，失去所有奇物。获得该奇物时，若同时携带全部鲁珀特帝国机械系列奇物，将引发反有机方程的局域共鸣",
+      "desc_upgraded": null
+    },
+    {
+      "id": 241,
+      "name": "鲁珀特帝国机械齿轮",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "鲁珀特帝国",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "每次进入区域时，获得50宇宙碎片，如果此时宇宙碎片超过750，该奇物损毁，并失去所有宇宙碎片。获得该奇物时，若同时携带全部鲁珀特帝国机械系列奇物，将引发反有机方程的局域共鸣",
+      "desc_upgraded": null
+    },
+    {
+      "id": 242,
+      "name": "黑洞之阱",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧"
+      ],
+      "desc": "战斗胜利时，每有1个我方角色当前生命值等于其生命上限，获得15宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 243,
+      "name": "黑洞制糖机",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "连续进入相同区域时，额外战利品出现的概率大幅提高",
+      "desc_upgraded": null
+    },
+    {
+      "id": 244,
+      "name": "龙骨盾",
+      "category": "普通",
+      "rarity": 1,
+      "negative": false,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "【战斗】区域出现次元扑满的概率提高，【遭遇】区域出现的概率大幅降低",
+      "desc_upgraded": null
+    },
+    {
+      "id": 245,
+      "name": "「中等念头」群体机",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "侵入性念头",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "商品价格提高25%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 246,
+      "name": "「奇思狂想」机器团",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "侵入性念头",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "角色施放秘技时，额外消耗1秘技点",
+      "desc_upgraded": null
+    },
+    {
+      "id": 247,
+      "name": "「无效念头」代码机",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "侵入性念头",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，角色失去等同于能量上限的能量",
+      "desc_upgraded": null
+    },
+    {
+      "id": 248,
+      "name": "「极佳念头」彩虹机",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "侵入性念头",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "携带该奇物进入【冒险】区域后，使得该区域的限制时间降低30%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 249,
+      "name": "五彩斑斓的黑",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "选择奇迹时，选项-1。效果触发2次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 250,
+      "name": "公司咕咕钟",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "咕咕钟",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "覆写祝福、覆写方程所需的宇宙碎片数量提高25%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 251,
+      "name": "分裂咕咕钟",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "咕咕钟",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "角色攻击力降低5%，战斗胜利后有概率分裂出1个复制体，复制体最多同时存在3个",
+      "desc_upgraded": null
+    },
+    {
+      "id": 252,
+      "name": "卜筮咕咕钟",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "咕咕钟",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后，选择祝福时，可选择的祝福选项会减少1个",
+      "desc_upgraded": null
+    },
+    {
+      "id": 253,
+      "name": "反无机病毒",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "抽卡阶段，抽卡数量-1。效果触发2次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 254,
+      "name": "塔洛特玩偶",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，我方全体对敌方目标施放技能时有50%概率选择错误的目标，4次战斗后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 255,
+      "name": "多重入口",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，使3个随机区域立即失去1个随机信标",
+      "desc_upgraded": null
+    },
+    {
+      "id": 256,
+      "name": "完人培养协议",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "进入区域时，区域等级视为-1（最小数量1）。效果触发2次后，该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 257,
+      "name": "强者竞技",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗后，行动序列上出现【球】，【球】回合开始时爆炸并对我方全体造成当前生命值95%的伤害，同时对敌方全体造成等同于当前生命值30%的伤害。【球】拥有基础速度70，爆炸后消失",
+      "desc_upgraded": null
+    },
+    {
+      "id": 258,
+      "name": "快乐电视机",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "连续进入相同区域时，失去25宇宙碎片和1个随机1-3星奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 259,
+      "name": "捕梦网",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "宇宙碎片获取效率降低50%。进入3个区域后，失去该奇物",
+      "desc_upgraded": null
+    },
+    {
+      "id": 260,
+      "name": "旧皮囊",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "在造物调试台中，减少1点可使用热量",
+      "desc_upgraded": null
+    },
+    {
+      "id": 261,
+      "name": "最恐怖的模因",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": null,
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "每次洗牌后，为随机区域附加1个随机负面信标",
+      "desc_upgraded": null
+    },
+    {
+      "id": 262,
+      "name": "机械咕咕钟",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "咕咕钟",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，消耗2个战技点",
+      "desc_upgraded": null
+    },
+    {
+      "id": 263,
+      "name": "永动咕咕钟",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "咕咕钟",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "每进入下一区域，损失4%当前持有的宇宙碎片",
+      "desc_upgraded": null
+    },
+    {
+      "id": 264,
+      "name": "破碎咕咕钟",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "咕咕钟",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗胜利后获得的宇宙碎片降低25%，展开1个方程后奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 265,
+      "name": "绝对失败处方",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "为遏止战争的延续，根据患者的病因，处方将为他们带来不同程度的幻觉和干扰 效果 进入战斗时，敌方全体行动提前100% 进入战斗时，我方全体有150%的基础概率陷入冻结状态，持续1回合 进入战斗时，我方全体有150%的基础概率陷入裂伤状态，持续5回合，裂伤状态下，回合开始时受到等同于生命上限20%的物理属性持续伤害 进入战斗时，我方全体第一次受到攻击后，额外消耗等同于角色当前生命值50%的生命值 进入战斗时，我方全体消耗等同于当前生命值50%的生命值 进入战斗时，我方全体造成的伤害降低99%，持续1回合 进入战斗时，我方全体弱点击破效率降低100%，持续1回合 进入战斗时，我方全体损失全部能量并消耗所有战技点",
+      "desc_upgraded": null
+    },
+    {
+      "id": 266,
+      "name": "菠萝",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "累计进入3个区域后该奇物损毁，并使我方全体损失99%当前生命值",
+      "desc_upgraded": null
+    },
+    {
+      "id": 267,
+      "name": "虫群录像带",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "祝福排排乐和奇物大转盘消耗的宇宙碎片数量提高25%",
+      "desc_upgraded": null
+    },
+    {
+      "id": 268,
+      "name": "飞向高天Ⅰ型",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "飞向高天",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗开始时，编队中的第二位角色陷入眩晕状态，该效果无法被解除，持续2回合",
+      "desc_upgraded": null
+    },
+    {
+      "id": 269,
+      "name": "飞向高天Ⅱ型",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "飞向高天",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗开始时，编队中的第三位角色陷入眩晕状态，该效果无法被解除，持续2回合",
+      "desc_upgraded": null
+    },
+    {
+      "id": 270,
+      "name": "飞向高天Ⅲ型",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "飞向高天",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "战斗开始时，编队中的第四位角色陷入眩晕状态，该效果无法被解除，持续2回合",
+      "desc_upgraded": null
+    },
+    {
+      "id": 271,
+      "name": "驭兽缰盘",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入区域后，可选择前往的下一个区域数量减少1个，最少不小于1个。效果触发3次后该奇物损毁",
+      "desc_upgraded": null
+    },
+    {
+      "id": 272,
+      "name": "麦高芬",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "其他",
+      "seasons": [
+        "乐园漫记"
+      ],
+      "desc": "获得该奇物时，随机失去1个2级以上的区域",
+      "desc_upgraded": null
+    },
+    {
+      "id": 273,
+      "name": "黑森林咕咕钟",
+      "category": "普通",
+      "rarity": null,
+      "negative": true,
+      "type_family": "咕咕钟",
+      "seasons": [
+        "人间喜剧",
+        "千面英雄",
+        "乐园漫记"
+      ],
+      "desc": "进入战斗时，随机使1名我方目标被敌方目标攻击的概率大幅提高，持续5回合",
+      "desc_upgraded": null
+    }
+  ]
+}

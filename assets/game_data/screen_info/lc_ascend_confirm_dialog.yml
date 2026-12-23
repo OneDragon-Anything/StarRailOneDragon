@@ -1,0 +1,11 @@
+screen_id: lc_ascend_confirm_dialog
+screen_name: 光锥-等级提升-提示弹窗
+pc_alt: false
+area_list:
+- area_name: 区域-提示弹窗
+  area_type: none
+  pc_rect:
+  - 480
+  - 350
+  - 1440
+  - 780

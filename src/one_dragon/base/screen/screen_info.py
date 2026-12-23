@@ -13,6 +13,7 @@ class ScreenInfo:
         self.old_screen_id: str = data.get('screen_id', '')  # 旧的画面ID 用于保存时删掉旧文件
         self.screen_id: str = data.get('screen_id', '')  # 画面ID 用于加载文件
         self.screen_name: str = data.get('screen_name', '')  # 画面名称 用于显示
+        self.app_id: str = data.get('app_id', '')  # 所属应用ID 空字符串表示全局 screen
 
         self.screen_image: MatLike | None = None
 
@@ -23,18 +24,27 @@ class ScreenInfo:
         for data_area in data_area_list:
             pc_rect = data_area.get('pc_rect')
             area = ScreenArea(
-                area_name=data_area.get('area_name'),
+                area_name=data_area.get('area_name', ''),
+                area_type=data_area.get('area_type'),
                 pc_rect=Rect(pc_rect[0], pc_rect[1], pc_rect[2], pc_rect[3]),
-                text=data_area.get('text'),
-                lcs_percent=data_area.get('lcs_percent'),
-                template_id=data_area.get('template_id'),
-                template_sub_dir=data_area.get('template_sub_dir'),
-                template_match_threshold=data_area.get('template_match_threshold'),
+                text=data_area.get('text', ''),
+                lcs_percent=(
+                    data_area.get('lcs_percent')
+                    if data_area.get('lcs_percent') is not None
+                    else 0.5
+                ),
+                template_id=data_area.get('template_id', ''),
+                template_sub_dir=data_area.get('template_sub_dir', ''),
+                template_match_threshold=(
+                    data_area.get('template_match_threshold')
+                    if data_area.get('template_match_threshold') is not None
+                    else 0.7
+                ),
                 color_range=data_area.get('color_range'),
                 pc_alt=self.pc_alt,
                 id_mark=data_area.get('id_mark', False),
                 goto_list=data_area.get('goto_list', []),
-                gamepad_key=data_area.get('gamepad_key', ''),
+                gamepad_key=data_area.get('gamepad_key', None),
             )
             self.area_list.append(area)
 
@@ -92,10 +102,47 @@ class ScreenInfo:
             return
         self.area_list.pop(idx)
 
+    def upsert_area(self, area: ScreenArea) -> str:
+        """按 area_name 插入或更新 area(存在则整体替换,否则追加)。
+
+        Args:
+            area: 要写入的区域;以 ``area_name`` 作为匹配键。
+
+        Returns:
+            ``'updated'`` 表示替换了既有同名 area;``'inserted'`` 表示新追加。
+        """
+        # pc_alt 是画面级标记,area 上的值只是加载时从画面抄来的运行时副本。
+        # 外部构造的区域对象(如 MCP upsert_screen_area)构造默认 False,挂进画面
+        # 前必须从画面重抄,否则锁光标画面(pc_alt=true)上该区域点击不带 Alt 落空。
+        area.pc_alt = self.pc_alt
+        for idx, cur in enumerate(self.area_list):
+            if cur.area_name == area.area_name:
+                self.area_list[idx] = area
+                return 'updated'
+        self.area_list.append(area)
+        return 'inserted'
+
+    def remove_area_by_name(self, area_name: str) -> bool:
+        """按 area_name 删除 area。
+
+        Args:
+            area_name: 区域名(同 screen 内唯一)。
+
+        Returns:
+            找到并删除返 ``True``;不存在返 ``False``。
+        """
+        for idx, cur in enumerate(self.area_list):
+            if cur.area_name == area_name:
+                self.area_list.pop(idx)
+                return True
+        return False
+
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {}
         data['screen_id'] = self.screen_id
         data['screen_name'] = self.screen_name
+        if self.app_id:
+            data['app_id'] = self.app_id
         data['pc_alt'] = self.pc_alt
         data['area_list'] = [area.to_dict() for area in self.area_list]
 

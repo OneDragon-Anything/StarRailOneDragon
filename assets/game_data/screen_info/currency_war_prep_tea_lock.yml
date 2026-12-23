@@ -1,0 +1,40 @@
+screen_id: currency_war_prep_tea_lock
+screen_name: 货币战争-备战-茶歇锁定
+pc_alt: false
+area_list:
+- area_name: 按钮-返回幕后茶歇
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1622
+  - 27
+  - 1920
+  - 105
+  text: 返回幕后茶歇
+  lcs_percent: 0.75
+- area_name: 标识-备战阶段
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 250
+  - 30
+  - 520
+  - 120
+  text: 备战阶段
+  lcs_percent: 0.5
+- area_name: 标识-幕后茶歇节点
+  area_type: text
+  pc_rect:
+  - 1200
+  - 60
+  - 1320
+  - 120
+  text: 幕后茶歇
+  lcs_percent: 0.75
+- area_name: 按钮-退出对局
+  area_type: none
+  pc_rect:
+  - 20
+  - 26
+  - 102
+  - 100

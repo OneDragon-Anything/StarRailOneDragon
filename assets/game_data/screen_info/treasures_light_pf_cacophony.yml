@@ -1,0 +1,62 @@
+screen_id: treasures_light_pf_cacophony
+screen_name: 虚构叙事-荒腔走板
+pc_alt: false
+area_list:
+- area_name: 标题-荒腔走板行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 35
+  - 55
+  - 215
+  - 105
+  text: 荒腔走板
+  lcs_percent: 0.5
+- area_name: 文本-选择增益行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 675
+  - 115
+  - 1220
+  - 165
+  text: 选择增益效果
+  lcs_percent: 0.5
+- area_name: 卡片-增益1
+  area_type: none
+  pc_rect:
+  - 655
+  - 178
+  - 1878
+  - 389
+  goto_list:
+  - 虚构叙事-编队
+- area_name: 卡片-增益2
+  area_type: none
+  pc_rect:
+  - 655
+  - 411
+  - 1878
+  - 622
+  goto_list:
+  - 虚构叙事-编队
+- area_name: 卡片-增益3
+  area_type: none
+  pc_rect:
+  - 655
+  - 644
+  - 1878
+  - 856
+  goto_list:
+  - 虚构叙事-编队
+- area_name: 按钮-装配效果
+  area_type: text
+  pc_rect:
+  - 1590
+  - 950
+  - 1790
+  - 1010
+  text: 装配效果
+  lcs_percent: 0.5
+  goto_list:
+  - 虚构叙事-编队

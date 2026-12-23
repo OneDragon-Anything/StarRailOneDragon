@@ -1,0 +1,34 @@
+screen_id: currency_war_shop_card_detail
+screen_name: 货币战争-商店卡牌详情
+pc_alt: false
+area_list:
+- area_name: 按钮-购买
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 985
+  - 935
+  - 1375
+  - 1000
+  text: 购买
+  lcs_percent: 0.5
+- area_name: 按钮-角色详情
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 555
+  - 935
+  - 935
+  - 1000
+  text: 角色详情
+  lcs_percent: 0.5
+- area_name: 按钮-关闭
+  area_type: template
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  template_sub_dir: cw_others
+  template_id: lobby_close
+  template_match_threshold: 0.8

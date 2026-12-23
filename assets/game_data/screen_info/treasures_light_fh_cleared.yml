@@ -1,0 +1,52 @@
+screen_id: treasures_light_fh_cleared
+screen_name: 逐光捡金-通关后
+pc_alt: false
+area_list:
+- area_name: 文本-星启模式
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1568
+  - 294
+  - 1693
+  - 347
+  text: 星启模式
+  lcs_percent: 0.5
+- area_name: FH_TITLE
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 25
+  - 215
+  - 78
+  text: 忘却之庭
+  lcs_percent: 0.5
+- area_name: 标题-混沌回忆行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 90
+  - 55
+  - 215
+  - 100
+  text: 混沌回忆
+  lcs_percent: 0.7
+- area_name: 水晶-关卡11
+  area_type: none
+  pc_rect:
+  - 672
+  - 322
+  - 862
+  - 652
+  goto_list:
+  - 忘却之庭-编队
+- area_name: 水晶-关卡10
+  area_type: none
+  pc_rect:
+  - 258
+  - 350
+  - 534
+  - 760
+  goto_list:
+  - 忘却之庭-编队

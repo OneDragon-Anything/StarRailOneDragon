@@ -1,0 +1,30 @@
+screen_id: div_uni_get_item
+screen_name: 差分宇宙-获得物品
+pc_alt: false
+area_list:
+- area_name: 标题-获得物品
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 860
+  - 105
+  - 1060
+  - 165
+  text: 获得物品
+  lcs_percent: 0.8
+- area_name: 文本-物品名与数量
+  area_type: none
+  pc_rect:
+  - 890
+  - 580
+  - 1030
+  - 665
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 850
+  - 975
+  - 1070
+  - 1028
+  text: 点击空白处关闭
+  lcs_percent: 0.6

@@ -1,40 +1,62 @@
 import os
+import threading
 import time
+from collections.abc import Callable
 from logging import DEBUG
-from typing import Callable, List, Optional
+from typing import Any
 
 from cv2.typing import MatLike
 
+from one_dragon.base.debug.debug_trace_bus import (
+    DebugTraceBus,
+    PerfTraceItem,
+    TimelineTraceItem,
+    VisionTraceItem,
+)
 from one_dragon.base.matcher.match_result import MatchResult, MatchResultList
 from one_dragon.base.matcher.ocr import ocr_utils
 from one_dragon.base.matcher.ocr.ocr_match_result import OcrMatchResult
 from one_dragon.base.matcher.ocr.ocr_matcher import OcrMatcher
 from one_dragon.base.web.common_downloader import CommonDownloaderParam
 from one_dragon.base.web.zip_downloader import ZipDownloader
-from one_dragon.utils import os_utils
-from one_dragon.utils import str_utils
+from one_dragon.utils import os_utils, str_utils
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
 
-DEFAULT_OCR_MODEL_NAME: str = 'ppocrv5'
-GITHUB_DOWNLOAD_URL: str = 'https://github.com/OneDragon-Anything/OneDragon-Env/releases/download'
-GITEE_DOWNLOAD_URL: str = 'https://gitee.com/OneDragon-Anything/OneDragon-Env/releases/download'
+DEFAULT_OCR_MODEL_NAME: str = 'ppocrv6'
+PPOCRV6_MODEL_NAME: str = 'ppocrv6'
+DEPRECATED_OCR_MODEL_NAMES: frozenset[str] = frozenset({'ppocrv5'})
+
+# OneDragon-Env 仓库各源的 release 下载地址
+OCR_DOWNLOAD_URLS: dict[str, str] = {
+    'github': 'https://github.com/OneDragon-Anything/OneDragon-Env/releases/download',
+    'cnb': 'https://cnb.cool/OneDragon-Anything/OneDragon-Env/-/releases/download',
+    'gitee': 'https://gitee.com/OneDragon-Anything/OneDragon-Env/releases/download',
+}
 
 
 def get_ocr_model_dir(ocr_model_name: str) -> str:
     return os_utils.get_path_under_work_dir('assets', 'models', 'onnx_ocr', ocr_model_name)
 
 
-def get_ocr_download_url_github(ocr_model_name: str) -> str:
-    return get_ocr_download_url(GITHUB_DOWNLOAD_URL, ocr_model_name)
+def get_ocr_download_urls(ocr_model_name: str) -> dict[str, str]:
+    """获取OCR模型各源的下载地址。"""
+    return {
+        source_id: f'{website}/{ocr_model_name}/{ocr_model_name}.zip'
+        for source_id, website in OCR_DOWNLOAD_URLS.items()
+    }
 
 
-def get_ocr_download_url_gitee(ocr_model_name: str) -> str:
-    return get_ocr_download_url(GITEE_DOWNLOAD_URL, ocr_model_name)
-
-
-def get_ocr_download_url(website: str, ocr_model_name: str) -> str:
-    return f'{website}/{ocr_model_name}/{ocr_model_name}.zip'
+def get_ocr_model_dict_name(ocr_model_name: str) -> str | None:
+    """
+    获取模型对应的字典文件名。直接扫描本地文件夹中的字典文件。
+    """
+    base_dir = get_ocr_model_dir(ocr_model_name)
+    if os.path.exists(base_dir):
+        for f in os.listdir(base_dir):
+            if f.endswith('_dict.txt'):
+                return f
+    return None
 
 
 def get_final_file_list(ocr_model_name: str) -> list[str]:
@@ -44,13 +66,16 @@ def get_final_file_list(ocr_model_name: str) -> list[str]:
     :return:
     """
     base_dir = get_ocr_model_dir(ocr_model_name)
-    return [
+    files = [
         os.path.join(base_dir, 'det.onnx'),
         os.path.join(base_dir, 'rec.onnx'),
         os.path.join(base_dir, 'cls.onnx'),
-        os.path.join(base_dir, 'ppocrv5_dict.txt'),
         os.path.join(base_dir, 'simfang.ttf'),
     ]
+    dict_name = get_ocr_model_dict_name(ocr_model_name)
+    if dict_name is not None:
+        files.append(os.path.join(base_dir, dict_name))
+    return files
 
 
 class OnnxOcrParam:
@@ -65,14 +90,20 @@ class OnnxOcrParam:
             det_model_name: str = 'det.onnx',
             rec_model_name: str = 'rec.onnx',
             cls_model_name: str = 'cls.onnx',
-            dict_name: str = 'ppocrv5_dict.txt',
+            dict_name: str | None = None,
             font_name: str = 'simfang.ttf',
             use_gpu: bool = False,
             use_angle_cls: bool = False,
             det_limit_side_len: float = 960.0,
+            ocr_model_size: str | None = None,
     ):
         self.ocr_model_name: str = ocr_model_name
         self.models_dir: str = get_ocr_model_dir(ocr_model_name)
+        if dict_name is None:
+            dict_name = get_ocr_model_dict_name(ocr_model_name)
+            if dict_name is None:
+                # 首次运行未下载时，根据模型名推导一个默认的字典文件名，避免崩溃
+                dict_name = f"{self.ocr_model_name}_dict.txt"
         # ===================================================================
         # I. 设备与性能 (Device & Performance)
         # ===================================================================
@@ -91,13 +122,16 @@ class OnnxOcrParam:
         # III. 核心功能开关 (Core Feature Switches)
         # ===================================================================
         self.use_angle_cls = use_angle_cls  # 是否加载并使用方向分类模型
+        if self.ocr_model_name == PPOCRV6_MODEL_NAME or ocr_model_size is None:
+            ocr_model_size = 'small'
+        self.ocr_model_size: str | None = ocr_model_size
 
         # ===================================================================
         # IV. 文字检测超参数 (Detection Hyperparameters)
         # ===================================================================
         self.det_limit_side_len = det_limit_side_len  # 输入图像的长边限制
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         """将OCR配置转换为字典格式"""
         return {
             'use_gpu': self.use_gpu,
@@ -108,6 +142,7 @@ class OnnxOcrParam:
             'vis_font_path': self.vis_font_path,
             'use_angle_cls': self.use_angle_cls,
             'det_limit_side_len': self.det_limit_side_len,
+            'ocr_model_size': self.ocr_model_size,
         }
 
 
@@ -117,16 +152,19 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
     使用onnx的ocr模型 速度更快
     """
 
-    def __init__(self, ocr_param: Optional[OnnxOcrParam] =  None):
+    def __init__(
+        self,
+        ocr_param: OnnxOcrParam | None = None,
+        debug_trace_bus: DebugTraceBus | None = None,
+    ) -> None:
         if ocr_param is None:
             ocr_param = OnnxOcrParam()
         OcrMatcher.__init__(self)
+        self.debug_trace_bus: DebugTraceBus | None = debug_trace_bus
         param = CommonDownloaderParam(
             save_file_path=ocr_param.models_dir,
             save_file_name=f'{ocr_param.ocr_model_name}.zip',
-            github_release_download_url=get_ocr_download_url_github(ocr_param.ocr_model_name),
-            gitee_release_download_url=get_ocr_download_url_gitee(ocr_param.ocr_model_name),
-            mirror_chan_download_url='',
+            download_urls=get_ocr_download_urls(ocr_param.ocr_model_name),
             check_existed_list=get_final_file_list(ocr_param.ocr_model_name)
         )
         ZipDownloader.__init__(
@@ -135,8 +173,8 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
         )
         self._ocr_param: OnnxOcrParam = ocr_param
         self._model = None
+        self._init_lock = threading.Lock()
         self._loading: bool = False
-        self.overlay_debug_bus = None
 
     @staticmethod
     def _rect_from_anchor(anchor_position) -> tuple[int, int, int, int] | None:
@@ -171,56 +209,57 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
 
     def init_model(
             self,
-            download_by_github: bool = True,
-            download_by_gitee: bool = False,
-            download_by_mirror_chan: bool = False,
-            proxy_url: Optional[str] = None,
-            ghproxy_url: Optional[str] = None,
+            source_order: list[str] | None = None,
+            proxy_url: str | None = None,
+            ghproxy_url: str | None = None,
             skip_if_existed: bool = True,
-            progress_callback: Optional[Callable[[float, str], None]] = None
+            progress_callback: Callable[[float, str], None] | None = None,
+            on_source_success: Callable[[str], None] | None = None,
+            on_source_failure: Callable[[str], None] | None = None,
+            fallback_on_slow: bool = False,
             ) -> bool:
-        log.info('正在加载OCR模型')
+        with self._init_lock:
+            log.info('正在加载OCR模型')
 
-        # 保证只有一个线程下载
-        if self._loading:
-            while self._loading:
-                time.sleep(1)
-            return self._model is not None
-        self._loading = True
+            if self._model is not None:
+                log.info('加载OCR模型完毕')
+                return True
 
-        # 先检查模型文件和下载模型
-        done: bool = self.download(
-            download_by_github=download_by_github,
-            download_by_gitee=download_by_gitee,
-            download_by_mirror_chan=download_by_mirror_chan,
-            proxy_url=proxy_url,
-            ghproxy_url=ghproxy_url,
-            skip_if_existed=skip_if_existed,
-            progress_callback=progress_callback
-        )
-        if not done:
-            log.error('下载OCR模型失败')
-            self._loading = False
-            return False
+            # 先检查模型文件和下载模型
+            done: bool = self.download(
+                source_order=source_order,
+                proxy_url=proxy_url,
+                ghproxy_url=ghproxy_url,
+                skip_if_existed=skip_if_existed,
+                progress_callback=progress_callback,
+                on_source_success=on_source_success,
+                on_source_failure=on_source_failure,
+                fallback_on_slow=fallback_on_slow,
+            )
+            if not done:
+                log.error('下载OCR模型失败')
+                return False
 
-        # 加载模型
-        if self._model is None:
+            # 加载模型
             from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 
             try:
                 args = self._ocr_param.to_dict()
                 self._model = ONNXPaddleOcr(**args)
-                self._loading = False
                 log.info('加载OCR模型完毕')
                 return True
             except Exception:
                 log.error('OCR模型加载出错', exc_info=True)
-                self._loading = False
                 return False
 
-        log.info('加载OCR模型完毕')
-        self._loading = False
-        return True
+    def cleanup(self) -> None:
+        """
+        释放底层模型实例资源，协助 GC 回收 ONNX 会话
+        """
+        with self._init_lock:
+            if self._model is not None:
+                del self._model
+                self._model = None
 
     def update_use_gpu(self, use_gpu: bool) -> None:
         """
@@ -310,8 +349,8 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
                                                                      merge_line_distance=merge_line_distance)
 
         elapsed_ms = (time.time() - start_time) * 1000.0
-        self._emit_overlay_vision(result_map)
-        self._emit_overlay_perf_and_timeline(elapsed_ms, len(result_map))
+        self._emit_debug_vision(result_map)
+        self._emit_debug_perf_and_timeline(elapsed_ms, len(result_map))
 
         if log.isEnabledFor(DEBUG):
             log.debug('OCR结果 %s 耗时 %.2f', result_map.keys(), time.time() - start_time)
@@ -347,7 +386,7 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
 
     def match_words(
             self,
-            image: MatLike, words: List[str],
+            image: MatLike, words: list[str],
             threshold: float = 0,
             same_word: bool = False,
             ignore_case: bool = True,
@@ -367,7 +406,7 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
         """
         all_match_result: dict = self.run_ocr(image, threshold, merge_line_distance=merge_line_distance)
         match_key = set()
-        for k in all_match_result.keys():
+        for k in all_match_result:
             for w in words:
                 ocr_result: str = k
                 ocr_target = gt(w, 'ocr')
@@ -405,6 +444,19 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
         Returns:
             ocr_result_list: 识别结果列表
         """
+        # 模型缺失时 fail-loud:先走一次 init(文件在位即加载,缺失则自动下载),
+        # 仍失败则显式报错带恢复指引。此前 _model=None 直穿 self._model.ocr 会炸出
+        # 深处 AttributeError('NoneType' object has no attribute 'ocr'),批量测试
+        # 场景下表现为数百条与被测代码无关的环境假红,淹没真实失败集对照
+        # (先例:模型目录被误清后全量跑 275 红,抽样签名全部指向本文件旧 :438 行)。
+        if self._model is None and not self.init_model():
+            raise RuntimeError(
+                'OCR 模型未就绪(模型文件缺失且自动下载未成功)。'
+                '恢复指引:检查网络/代理后重试(任一 OCR 调用会自动从 '
+                'github/gitee 双源补下载),或启动一条龙 GUI 的 OCR 功能触发下载。'
+                '注意:assets/models/ 被 gitignore 覆盖不入 git,'
+                'git clean -x 类清理工作树会连带删除模型,需重新下载。'
+            )
         start_time = time.time()
         ocr_result_list: list[OcrMatchResult] = []
 
@@ -438,28 +490,22 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
             pass  # TODO
 
         elapsed_ms = (time.time() - start_time) * 1000.0
-        self._emit_overlay_vision_from_ocr_results(ocr_result_list)
-        self._emit_overlay_perf_and_timeline(elapsed_ms, len(ocr_result_list))
+        self._emit_debug_vision_from_ocr_results(ocr_result_list)
+        self._emit_debug_perf_and_timeline(elapsed_ms, len(ocr_result_list))
 
         if log.isEnabledFor(DEBUG):
             log.debug('OCR结果 %s 耗时 %.2f', [i.data for i in ocr_result_list], time.time() - start_time)
 
         return ocr_result_list
 
-    def _emit_overlay_vision(
+    def _emit_debug_vision(
         self,
         result_map: dict[str, MatchResultList],
     ) -> None:
-        bus = getattr(self, "overlay_debug_bus", None)
-        if bus is None or not result_map:
+        bus = self.debug_trace_bus
+        if bus is None or not bus.enabled or not result_map:
             return
 
-        try:
-            from one_dragon.base.operation.overlay_debug_bus import VisionDrawItem
-        except Exception:
-            return
-
-        ox, oy = bus.crop_offset
         pushed = 0
         max_items = 60
         for text, match_list in result_map.items():
@@ -472,88 +518,67 @@ class OnnxOcrMatcher(OcrMatcher, ZipDownloader):
                 if len(label) > 32:
                     label = label[:29] + "..."
                 bus.add_vision(
-                    VisionDrawItem(
+                    VisionTraceItem(
                         source="ocr",
                         label=label,
-                        x1=match.x + ox,
-                        y1=match.y + oy,
-                        x2=match.x + match.w + ox,
-                        y2=match.y + match.h + oy,
+                        x1=match.x,
+                        y1=match.y,
+                        x2=match.x + match.w,
+                        y2=match.y + match.h,
                         score=match.confidence,
-                        color="#ff6ac1",
-                        ttl_seconds=1.4,
                     )
                 )
                 pushed += 1
 
-    def _emit_overlay_vision_from_ocr_results(
+    def _emit_debug_vision_from_ocr_results(
         self,
         ocr_results: list[OcrMatchResult],
     ) -> None:
-        bus = getattr(self, "overlay_debug_bus", None)
-        if bus is None or not ocr_results:
+        bus = self.debug_trace_bus
+        if bus is None or not bus.enabled or not ocr_results:
             return
 
-        try:
-            from one_dragon.base.operation.overlay_debug_bus import VisionDrawItem
-        except Exception:
-            return
-
-        offset_x, offset_y = bus.crop_offset
-        for i, result in enumerate(ocr_results[:60]):
+        for result in ocr_results[:60]:
             label = str(result.data or "").strip()
             if len(label) > 32:
                 label = label[:29] + "..."
             bus.add_vision(
-                VisionDrawItem(
+                VisionTraceItem(
                     source="ocr",
                     label=label,
-                    x1=result.x + offset_x,
-                    y1=result.y + offset_y,
-                    x2=result.x + result.w + offset_x,
-                    y2=result.y + result.h + offset_y,
+                    x1=result.x,
+                    y1=result.y,
+                    x2=result.x + result.w,
+                    y2=result.y + result.h,
                     score=result.confidence,
-                    color="#ff6ac1",
-                    ttl_seconds=1.4,
                 )
             )
 
-    def _emit_overlay_perf_and_timeline(self, elapsed_ms: float, item_count: int) -> None:
-        bus = getattr(self, "overlay_debug_bus", None)
-        if bus is None:
+    def _emit_debug_perf_and_timeline(self, elapsed_ms: float, item_count: int) -> None:
+        bus = self.debug_trace_bus
+        if bus is None or not bus.enabled:
             return
-        try:
-            from one_dragon.base.operation.overlay_debug_bus import (
-                PerfMetricSample,
-                TimelineItem,
-            )
-        except Exception:
-            return
-        bus.add_performance(
-            PerfMetricSample(
+        bus.add_perf(
+            PerfTraceItem(
                 metric="ocr_ms",
                 value=float(elapsed_ms),
                 unit="ms",
-                ttl_seconds=20.0,
                 meta={"text_items": item_count},
             )
         )
         bus.add_timeline(
-            TimelineItem(
+            TimelineTraceItem(
                 category="vision",
                 title="ocr",
                 detail=f"{item_count} items / {elapsed_ms:.1f}ms",
                 level="DEBUG",
-                ttl_seconds=15.0,
             )
         )
 
 
 def __debug():
     ocr = OnnxOcrMatcher()
-    ocr.init_model(
-        download_by_github=False,
-        download_by_gitee=True)
+    ocr.init_model(source_order=['gitee'])
 
     from one_dragon.utils import debug_utils
     img = debug_utils.get_debug_image('1')

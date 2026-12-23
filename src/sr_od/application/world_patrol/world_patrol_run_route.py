@@ -7,10 +7,14 @@ from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
 from one_dragon.utils.log_utils import log
-from sr_od.application.world_patrol.world_patrol_enter_fight import WorldPatrolEnterFight
-from sr_od.application.world_patrol.world_patrol_route import WorldPatrolRoute, WorldPatrolRouteOperation
+from sr_od.application.world_patrol.world_patrol_enter_fight import (
+    WorldPatrolEnterFight,
+)
+from sr_od.application.world_patrol.world_patrol_route import (
+    WorldPatrolRoute,
+    WorldPatrolRouteOperation,
+)
 from sr_od.config import operation_const
-from sr_od.config.character_const import get_character_by_id
 from sr_od.context.sr_context import SrContext
 from sr_od.operations.interact.catapult import Catapult
 from sr_od.operations.interact.gameplay_interact import GameplayInteract
@@ -29,14 +33,14 @@ from sr_od.sr_map.sr_map_def import Region
 
 
 class WorldPatrolRunRoute(SrOperation):
+    """运行一条完整的锄大地路线(按路线指令逐条执行:移动/交互/战斗)。
+    非 MCP 传参单元:参数为运行时路线对象,仅限代码内调用。
+    起点:大世界(路线起点区域);终点:大世界(路线走完)。
+    """
+
     STATUS_ALL_DONE: ClassVar[str] = '执行结束'
 
     def __init__(self, ctx: SrContext, route: WorldPatrolRoute):
-        """
-        运行一条锄地路线
-        :param ctx:
-        :param route: 路线
-        """
         self.route: WorldPatrolRoute = route
 
         self.feixiao_attack: bool = True  # 飞霄是否进行了攻击 路线开始的时候不需要攻击 因此设置为已经攻击
@@ -44,14 +48,6 @@ class WorldPatrolRunRoute(SrOperation):
         SrOperation.__init__(self, ctx, op_name='%s %s' % (gt('锄地路线'), self.route.display_name))
 
     def handle_init(self):
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         self.op_idx: int = -1
         """当前执行的指令下标"""
 
@@ -76,24 +72,16 @@ class WorldPatrolRunRoute(SrOperation):
     @node_from(from_name='传送')
     @operation_node(name='切换1号位')
     def switch_first(self) -> OperationRoundResult:
-        """
-        切换到1号位
-        :return:
-        """
         op = SwitchMember(self.ctx, 1)
         return self.round_by_op_result(op.execute())
 
     @node_from(from_name='切换1号位')
     @operation_node(name='检测组队')
     def _check_members(self) -> OperationRoundResult:
-        """
-        检测队员
-        :return:
-        """
         c1 = None
         c1_id = self.ctx.world_patrol_config.character_1
         if c1_id != 'none':
-            c1 = get_character_by_id(c1_id)
+            c1 = self.ctx.character_service.get_by_id(c1_id)
         op = CheckTeamMembersInWorld(self.ctx, [c1, None, None, None])
         return self.round_by_op_result(op.execute())
 
@@ -101,14 +89,7 @@ class WorldPatrolRunRoute(SrOperation):
     @node_from(from_name='执行路线指令')
     @operation_node(name='执行路线指令')
     def _next_op(self) -> OperationRoundResult:
-        """
-        下一个操作指令
-        :return:
-        """
         self.op_idx += 1
-
-        # if self.op_idx == 0:  # 测试传送点用
-        #     return self.round_success(WorldPatrolRunRoute.STATUS_ALL_DONE)
 
         if self.op_idx >= len(self.route.route_list):
             return self.round_success(WorldPatrolRunRoute.STATUS_ALL_DONE)
@@ -119,10 +100,6 @@ class WorldPatrolRunRoute(SrOperation):
             return self.run_op_for_normal()
 
     def run_op_for_normal(self) -> OperationRoundResult:
-        """
-        普通锄大地的逻辑
-        :return:
-        """
         op = None
         route_item = self.route.route_list[self.op_idx]
         if self.op_idx + 1 < len(self.route.route_list):
@@ -199,34 +176,12 @@ class WorldPatrolRunRoute(SrOperation):
             return self.round_fail(status='错误的锄大地指令 %s' % route_item.op)
 
 
-        # 以下代码仅用作记录坐标和小地图测试用
-        # if self.ctx.record_coordinate and op_result.success and (
-        #         (  # 当前是移动 下一个不是战斗 避免被怪攻击卡死
-        #                 route_item.op in [operation_const.OP_MOVE, operation_const.OP_SLOW_MOVE] and
-        #                 next_route_item is not None and
-        #                 next_route_item.op not in [operation_const.OP_PATROL]
-        #         )
-        #         or
-        #         (  # 当前是战斗
-        #                 route_item.op == operation_const.OP_PATROL
-        #         )
-        # ):
-        #     record_times = 5
-        #     if route_item.op == operation_const.OP_PATROL:  # 战斗后小地图已经缩放完了 只记录一次就可以了
-        #         record_times = 1
-        #     op2 = RecordCoordinate(self.ctx, self.current_region, self.current_pos, record_times=record_times)
-        #     op2.execute()
-
         if op is not None:
             return self.round_by_op_result(op.execute())
         else:
             return self.round_fail('指令错误 %d', self.op_idx)
 
     def run_op_for_feixiao(self) -> OperationRoundResult:
-        """
-        飞霄锄大地的逻辑
-        :return:
-        """
         route_item = self.route.route_list[self.op_idx]
         if self.op_idx + 1 < len(self.route.route_list):
             next_route_item = self.route.route_list[self.op_idx + 1]
@@ -310,12 +265,6 @@ class WorldPatrolRunRoute(SrOperation):
             return self.round_fail('指令错误 %d', self.op_idx)
 
     def move(self, route_item, next_route_item) -> SrOperation:
-        """
-        移动到某个点
-        :param route_item: 本次指令
-        :param next_route_item: 下次指令
-        :return:
-        """
         current_pos = self.current_pos
         current_lm_info = self.ctx.map_data.get_large_map_info(self.current_region)
 
@@ -334,10 +283,6 @@ class WorldPatrolRunRoute(SrOperation):
         )
         no_run = route_item.op == operation_const.OP_SLOW_MOVE
 
-        # if self.ctx.record_coordinate:  # 需要记录坐标时 强制禁疾跑 以及到达后停止跑动
-        #     stop_afterwards = True
-        #     no_run = True
-
         return MoveDirectly(self.ctx, current_lm_info, next_lm_info=next_lm_info,
                             target=next_pos, start=current_pos,
                             stop_afterwards=stop_afterwards, no_run=no_run,
@@ -353,11 +298,6 @@ class WorldPatrolRunRoute(SrOperation):
         return MoveWithoutPos(self.ctx, start, target, move_time=move_time)
 
     def _update_pos_after_op(self, op_result: OperationResult):
-        """
-        移动后更新坐标
-        :param op_result:
-        :return:
-        """
         if not op_result.success:
             return
 
@@ -369,12 +309,6 @@ class WorldPatrolRunRoute(SrOperation):
                 gt(self.current_region.cn, 'game'), self.current_region.planet, target_floor=route_item.data[2])
 
     def wait(self, wait_type: str, seconds: float) -> SrOperation:
-        """
-        等待
-        :param wait_type: 等待类型
-        :param seconds: 等待秒数
-        :return:
-        """
         if wait_type == 'in_world':
             return WaitInWorld(self.ctx, seconds, wait_after_success=1)  # 多等待一秒 动画后界面完整显示需要点时间
         elif wait_type == operation_const.WAIT_TYPE_SECONDS:
@@ -383,10 +317,6 @@ class WorldPatrolRunRoute(SrOperation):
     @node_from(from_name='执行路线指令', status=STATUS_ALL_DONE)
     @operation_node(name='执行路线指令完毕')
     def finish(self) -> OperationRoundResult:
-        """
-        路线执行完毕
-        :return:
-        """
         if self.ctx.is_fx_world_patrol_tech:  # 飞霄需要在结束时候攻击
             op = WorldPatrolEnterFight(self.ctx,
                                        technique_fight=self.ctx.world_patrol_config.technique_fight,
@@ -400,9 +330,11 @@ def __debug():
     ctx = SrContext()
     ctx.init_by_config()
     ctx.init_for_world_patrol()
-    ctx.start_running()
+    ctx.run_context.start_running()
 
-    from sr_od.application.world_patrol.world_patrol_whitelist_config import WorldPatrolWhitelist
+    from sr_od.application.world_patrol.world_patrol_whitelist_config import (
+        WorldPatrolWhitelist,
+    )
     whitelist = WorldPatrolWhitelist('名单_3')  # 单条测试
     route = ctx.world_patrol_route_data.load_all_route(
         whitelist=whitelist

@@ -1,0 +1,81 @@
+screen_id: currency_war_aura_codex
+screen_name: 货币战争-主角光环图鉴
+app_id: currency_war
+pc_alt: false
+area_list:
+- area_name: 标题-主角光环图鉴
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 90
+  - 28
+  - 232
+  - 74
+  text: 主角光环图鉴
+  lcs_percent: 0.9
+- area_name: 分类计数-全部主角光环
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 76
+  - 118
+  - 340
+  - 168
+  text: 全部主角光环
+  lcs_percent: 0.9
+- area_name: 区域-顶部图鉴切换条
+  area_type: none
+  pc_rect:
+  - 540
+  - 30
+  - 1380
+  - 112
+- area_name: 区域-光环网格
+  area_type: none
+  pc_rect:
+  - 66
+  - 176
+  - 1284
+  - 935
+- area_name: 区域-详情面板
+  area_type: none
+  pc_rect:
+  - 1378
+  - 115
+  - 1905
+  - 935
+- area_name: 区域-光环效果说明
+  area_type: none
+  pc_rect:
+  - 1390
+  - 320
+  - 1840
+  - 400
+- area_name: 区域-适配角色
+  area_type: none
+  pc_rect:
+  - 1395
+  - 798
+  - 1865
+  - 908
+- area_name: 文本-奖励进度
+  area_type: text
+  pc_rect:
+  - 184
+  - 965
+  - 349
+  - 1015
+  text: 奖励进度
+  lcs_percent: 0.9
+- area_name: 按钮-返回
+  area_type: template
+  pc_rect:
+  - 1826
+  - 34
+  - 1902
+  - 102
+  template_sub_dir: cw_others
+  template_id: adv_layout_back
+  template_match_threshold: 0.8
+  goto_list:
+  - 货币战争-数据银行

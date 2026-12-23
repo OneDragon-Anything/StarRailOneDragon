@@ -1,0 +1,54 @@
+screen_id: div_uni_mask_level_up
+screen_name: 差分宇宙-面具升级
+pc_alt: false
+area_list:
+- area_name: 标题-面具名
+  area_type: none
+  pc_rect:
+  - 860
+  - 185
+  - 1080
+  - 255
+- area_name: 文本-面具已升级
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1330
+  - 635
+  - 1510
+  - 705
+  text: 面具已升级
+  lcs_percent: 0.6
+- area_name: 文本-获得愿力
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 440
+  - 720
+  - 660
+  - 785
+  text: 获得愿力
+  lcs_percent: 0.6
+- area_name: 读数-愿力进度
+  area_type: none
+  pc_rect:
+  - 1080
+  - 725
+  - 1210
+  - 780
+- area_name: 读数-面具等级变化
+  area_type: none
+  pc_rect:
+  - 1250
+  - 735
+  - 1500
+  - 820
+- area_name: 文本-点击空白处关闭
+  area_type: text
+  pc_rect:
+  - 850
+  - 865
+  - 1070
+  - 918
+  text: 点击空白处关闭
+  lcs_percent: 0.6

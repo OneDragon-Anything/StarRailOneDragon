@@ -1,0 +1,44 @@
+screen_id: currency_war_guide_save_modal
+screen_name: 货币战争-保存阵容弹窗
+pc_alt: false
+area_list:
+- area_name: 标识-标题-保存阵容
+  area_type: text
+  pc_rect:
+  - 266
+  - 156
+  - 566
+  - 226
+  text: 保存阵容
+  lcs_percent: 0.5
+- area_name: 标识-保存并收藏
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 1380
+  - 825
+  - 1575
+  - 885
+  text: 保存并收藏
+  lcs_percent: 0.5
+- area_name: 按钮-存为新阵容-1
+  area_type: none
+  pc_rect:
+  - 820
+  - 378
+  - 970
+  - 420
+- area_name: 按钮-存为新阵容-2
+  area_type: none
+  pc_rect:
+  - 820
+  - 555
+  - 970
+  - 597
+- area_name: 按钮-存为新阵容-3
+  area_type: none
+  pc_rect:
+  - 820
+  - 737
+  - 970
+  - 779

@@ -1,0 +1,44 @@
+screen_id: div_uni_curio_tuning
+screen_name: 差分宇宙-造物调试台
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 25
+  - 215
+  - 68
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-造物调试台
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 58
+  - 265
+  - 100
+  text: 造物调试台
+  lcs_percent: 0.7
+- area_name: 选项-选择加权奇物
+  area_type: text
+  pc_rect:
+  - 1112
+  - 462
+  - 1812
+  - 660
+  text: 选择加权奇物
+  lcs_percent: 0.6
+  goto_list:
+  - 差分宇宙-加权奇物
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1832
+  - 35
+  - 1892
+  - 95
+  goto_list:
+  - 差分宇宙-探索

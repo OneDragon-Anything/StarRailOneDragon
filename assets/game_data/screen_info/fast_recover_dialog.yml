@@ -3,17 +3,16 @@ screen_name: 快速恢复对话框
 pc_alt: false
 area_list:
 - area_name: 快速恢复标题
+  area_type: text
   pc_rect:
   - 890
   - 250
   - 1030
   - 300
   text: 快速恢复
-  lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
+  lcs_percent: 0.8
 - area_name: 确认
+  area_type: text
   pc_rect:
   - 1020
   - 790
@@ -21,10 +20,8 @@ area_list:
   - 844
   text: 确认
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: 取消
+  area_type: text
   pc_rect:
   - 592
   - 790
@@ -32,10 +29,8 @@ area_list:
   - 844
   text: 取消
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: 暂无可用消耗品
+  area_type: text
   pc_rect:
   - 1094
   - 554
@@ -43,17 +38,13 @@ area_list:
   - 585
   text: 暂无可用消耗品
   lcs_percent: 0.5
-  template_sub_dir: ''
-  template_id: ''
-  template_match_threshold: 0.7
 - area_name: 奇巧零食
+  area_type: template
   pc_rect:
   - 900
   - 300
   - 1450
   - 760
-  text: ''
-  lcs_percent: 0.5
   template_sub_dir: consumable
   template_id: quirky_snacks
   template_match_threshold: 0.5

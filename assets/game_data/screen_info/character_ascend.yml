@@ -1,0 +1,192 @@
+screen_id: character_ascend
+screen_name: 角色-等级提升
+pc_alt: false
+area_list:
+- area_name: 标题-等级提升
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 30
+  - 200
+  - 70
+  text: 等级提升
+  lcs_percent: 0.5
+- area_name: 按钮-快速升级
+  area_type: text
+  pc_rect:
+  - 1527
+  - 968
+  - 1880
+  - 1012
+  text: 快速升级
+  lcs_percent: 0.5
+- area_name: 按钮-返回箭头
+  area_type: none
+  pc_rect:
+  - 1835
+  - 45
+  - 1890
+  - 92
+- area_name: 读区-当前等级
+  area_type: none
+  pc_rect:
+  - 1500
+  - 160
+  - 1700
+  - 205
+- area_name: 开关-快速升级
+  area_type: none
+  pc_rect:
+  - 1802
+  - 745
+  - 1860
+  - 775
+- area_name: 标题-晋阶结果
+  area_type: text
+  pc_rect:
+  - 920
+  - 378
+  - 1105
+  - 435
+  text: 角色晋阶
+  lcs_percent: 0.7
+- area_name: 按钮-快速刷取
+  area_type: text
+  pc_rect:
+  - 1285
+  - 965
+  - 1450
+  - 1015
+  text: 快速刷取
+  lcs_percent: 0.5
+- area_name: 材料格-1
+  area_type: none
+  pc_rect:
+  - 1500
+  - 800
+  - 1592
+  - 915
+- area_name: 材料格-2
+  area_type: none
+  pc_rect:
+  - 1600
+  - 800
+  - 1692
+  - 915
+- area_name: 材料格-3
+  area_type: none
+  pc_rect:
+  - 1700
+  - 800
+  - 1792
+  - 915
+- area_name: 材料格-4
+  area_type: none
+  pc_rect:
+  - 1800
+  - 800
+  - 1868
+  - 915
+- area_name: 按钮-通用材料补全
+  area_type: text
+  pc_rect:
+  - 1527
+  - 968
+  - 1880
+  - 1012
+  text: 使用通用材料补全
+  lcs_percent: 0.5
+- area_name: 文本-可提升至
+  area_type: none
+  pc_rect:
+  - 1720
+  - 708
+  - 1890
+  - 742
+- area_name: 标题-升级结果
+  area_type: text
+  pc_rect:
+  - 925
+  - 405
+  - 1100
+  - 465
+  text: 等级提升
+  lcs_percent: 0.7
+- area_name: 标题-材料补全弹窗
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 880
+  - 355
+  - 1045
+  - 400
+  text: 材料补全
+  lcs_percent: 0.5
+- area_name: 按钮-确认材料补全
+  area_type: text
+  pc_rect:
+  - 990
+  - 668
+  - 1340
+  - 730
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-取消材料补全
+  area_type: text
+  pc_rect:
+  - 570
+  - 668
+  - 930
+  - 730
+  text: 取消
+  lcs_percent: 0.5
+- area_name: 点击区-关闭横幅
+  area_type: none
+  pc_rect:
+  - 300
+  - 850
+  - 500
+  - 950
+- area_name: 按钮-晋阶执行
+  area_type: text
+  pc_rect:
+  - 1490
+  - 963
+  - 1880
+  - 1020
+  text: 晋阶
+  lcs_percent: 0.5
+- area_name: 文本-材料返还
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 900
+  - 155
+  - 1015
+  - 195
+  text: 材料返还
+  lcs_percent: 0.7
+- area_name: 点击区-关闭返还页
+  area_type: none
+  pc_rect:
+  - 300
+  - 850
+  - 500
+  - 950
+- area_name: 提示-无可刷缺口
+  area_type: text
+  pc_rect:
+  - 700
+  - 270
+  - 1190
+  - 330
+  text: 当前并未缺少可以通过快速刷取获得的材料
+  lcs_percent: 0.5
+- area_name: 读名区-左上
+  area_type: none
+  pc_rect:
+  - 95
+  - 40
+  - 330
+  - 105

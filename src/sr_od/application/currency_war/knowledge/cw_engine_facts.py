@@ -1,0 +1,50 @@
+"""货币战争 过渡引擎体系注册事实(知识层权威副本)。
+
+符号出处:`docs/develop/currency_war/archive/redesign/03_legacy_cleanup_plan.md`
+——telemetry/schema 与 kernel/cw_battle_calib 消费的**数据半部**
+符号(TRANSITION_TRAITS 注册数据 + engines_count 机制事实判据)自
+cw_deploy_logic 迁出(该文件的部署决策半部已按淘汰计划删除)。
+
+engines_count 是机制事实判据(transition_combos.md 2026-08-23 定稿口径:
+四体系两两组合=过渡成型),输入 board 计数输出体系达成数,无 ctx/无拍值,
+归知识层合法;cw_deploy_logic 内的决策半部(部署围栏)不随迁。
+
+零漂移契约:与 kernel/cw_deploy_logic 同名符号派生式同源(同一
+SYSTEM_CARDS/羁绊注册表(trait_by_name)派生,不存在字面双源;本模块 = 知识层
+权威副本,kernel 侧同名副本的处理待办见该文件注释;
+sim 旧引擎消费点已停用)。**新增消费一律
+import 本模块。**
+
+依赖方向:仅 import 数据注册表与 cw_system_cards(体系卡注册,保留件);
+不 import 任何决策符号。
+"""
+from __future__ import annotations
+
+from sr_od.application.currency_war.kernel.cw_system_cards import SYSTEM_CARDS
+from sr_od.services.currency_war.currency_war_service import CurrencyWarService
+
+_CW = CurrencyWarService()
+
+# 与 op 侧同源(RECIPE ∪ ENGINE 桥派生集;三羁绊(羁绊,阈值)对改从
+# SYSTEM_CARDS 派生(V4.4 排除 seele 卡——希儿系是 deployed 单卡判定非阵营
+# 计数,deploy 排序/形态维无意义;三卡已随 v4.7 换赛季退役,派生自动收窄
+# 至沿用档 DOT 卡);tier 阈值经羁绊注册表(trait_by_name),单一源)。
+TRANSITION_TRAITS: tuple[tuple[str, int], ...] = tuple(
+    (card.judge_factions[0], _CW.trait_by_name[card.judge_factions[0]].tiers[0])
+    for card in SYSTEM_CARDS.values() if card.card_id != 'seele'
+)
+
+
+def engines_count(board_factions: dict[str, int],
+                  deployed_names: frozenset[str] | set[str] = frozenset()
+                  ) -> int:
+    """过渡体系达成数(V4.4 四体系:仙舟3/列车2/DOT2(TRANSITION_TRAITS
+    阈值)+ 希儿系;两两组合=过渡成型)。
+
+    v4.7 换赛季收窄:仙舟/列车同行羁绊消失 → TRANSITION_TRAITS 现役面
+    = DOT 卡单羁绊;希儿系分支(希儿在场 ∧ 量子同频/贝洛伯格 ≥2——
+    机制出处 = docs/game/currency_war/research/transition_combos.md 希儿系行)
+    随希儿掉出角色注册表退役删除。新体系语义归策略批按 v4.7 重建。
+    """
+    return sum(1 for bond, tier in TRANSITION_TRAITS
+               if board_factions.get(bond, 0) >= tier)

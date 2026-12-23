@@ -1,0 +1,217 @@
+screen_id: treasures_light_team
+screen_name: 忘却之庭-编队
+pc_alt: true
+area_list:
+- area_name: 标题-忘却之庭行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 25
+  - 215
+  - 78
+  text: 忘却之庭
+  lcs_percent: 0.5
+- area_name: 标题-编队行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 85
+  - 52
+  - 215
+  - 105
+  text: 编队
+  lcs_percent: 0.5
+- area_name: tab-角色列表
+  area_type: text
+  pc_rect:
+  - 40
+  - 112
+  - 205
+  - 148
+  text: 角色列表
+  lcs_percent: 0.5
+- area_name: tab-预设编队
+  area_type: text
+  pc_rect:
+  - 310
+  - 110
+  - 545
+  - 148
+  text: 预设编队
+  lcs_percent: 0.5
+- area_name: 关卡名文本
+  area_type: none
+  pc_rect:
+  - 620
+  - 112
+  - 845
+  - 162
+- area_name: 按钮-通关阵容
+  area_type: text
+  pc_rect:
+  - 1615
+  - 108
+  - 1805
+  - 162
+  text: 通关阵容
+  lcs_percent: 0.5
+  goto_list:
+  - 逐光捡金-通关阵容推荐
+- area_name: 按钮-队伍1详情
+  area_type: text
+  pc_rect:
+  - 955
+  - 742
+  - 1080
+  - 798
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-队伍2详情
+  area_type: text
+  pc_rect:
+  - 955
+  - 855
+  - 1080
+  - 911
+  text: 详情
+  lcs_percent: 0.5
+- area_name: 按钮-角色详情
+  area_type: text
+  pc_rect:
+  - 1150
+  - 940
+  - 1380
+  - 1012
+  text: 角色详情
+  lcs_percent: 0.5
+- area_name: 按钮-最终开始
+  area_type: text
+  pc_rect:
+  - 1500
+  - 955
+  - 1845
+  - 1015
+  text: 混沌回忆
+  lcs_percent: 0.5
+- area_name: 按钮-返回箭头
+  area_type: none
+  pc_rect:
+  - 1838
+  - 38
+  - 1902
+  - 98
+  goto_list:
+  - 逐光捡金
+- area_name: 文本-环境效果
+  area_type: none
+  pc_rect:
+  - 620
+  - 185
+  - 1910
+  - 305
+- area_name: 文本-挑战目标
+  area_type: none
+  pc_rect:
+  - 630
+  - 300
+  - 1700
+  - 510
+- area_name: 区域-角色网格
+  area_type: none
+  pc_rect:
+  - 38
+  - 170
+  - 570
+  - 960
+- area_name: 槽位1头像-1
+  area_type: none
+  pc_rect:
+  - 1333
+  - 708
+  - 1425
+  - 800
+- area_name: 槽位1头像-2
+  area_type: none
+  pc_rect:
+  - 1422
+  - 708
+  - 1514
+  - 800
+- area_name: 槽位1头像-3
+  area_type: none
+  pc_rect:
+  - 1513
+  - 708
+  - 1605
+  - 800
+- area_name: 槽位1头像-4
+  area_type: none
+  pc_rect:
+  - 1604
+  - 708
+  - 1696
+  - 800
+- area_name: 槽位2头像-1
+  area_type: none
+  pc_rect:
+  - 1333
+  - 819
+  - 1425
+  - 911
+- area_name: 槽位2头像-2
+  area_type: none
+  pc_rect:
+  - 1422
+  - 819
+  - 1514
+  - 911
+- area_name: 槽位2头像-3
+  area_type: none
+  pc_rect:
+  - 1513
+  - 819
+  - 1605
+  - 911
+- area_name: 槽位2头像-4
+  area_type: none
+  pc_rect:
+  - 1604
+  - 819
+  - 1696
+  - 911
+- area_name: 预设卡-1
+  area_type: none
+  pc_rect:
+  - 38
+  - 178
+  - 562
+  - 375
+- area_name: 预设卡-2
+  area_type: none
+  pc_rect:
+  - 38
+  - 390
+  - 562
+  - 587
+- area_name: 预设卡-3
+  area_type: none
+  pc_rect:
+  - 38
+  - 602
+  - 562
+  - 799
+- area_name: 预设卡-4
+  area_type: none
+  pc_rect:
+  - 38
+  - 814
+  - 562
+  - 1011
+- area_name: 按钮-清空编队
+  area_type: none
+  pc_rect:
+  - 1794
+  - 648
+  - 1824
+  - 678

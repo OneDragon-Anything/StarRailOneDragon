@@ -1,0 +1,102 @@
+screen_id: currency_war_data_bank
+screen_name: 货币战争-数据银行
+app_id: currency_war
+pc_alt: false
+area_list:
+- area_name: 标题-数据银行
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 88
+  - 26
+  - 196
+  - 76
+  text: 数据银行
+  lcs_percent: 0.9
+- area_name: 入口-角色图鉴
+  area_type: text
+  pc_rect:
+  - 430
+  - 560
+  - 725
+  - 922
+  text: 角色图鉴
+  lcs_percent: 0.9
+- area_name: 入口-羁绊图鉴
+  area_type: text
+  pc_rect:
+  - 150
+  - 200
+  - 425
+  - 580
+  text: 羁绊图鉴
+  lcs_percent: 0.9
+- area_name: 入口-装备图鉴
+  area_type: text
+  pc_rect:
+  - 705
+  - 200
+  - 1005
+  - 585
+  text: 装备图鉴
+  lcs_percent: 0.9
+  goto_list:
+  - 货币战争-装备图鉴
+- area_name: 入口-投资环境图鉴
+  area_type: text
+  pc_rect:
+  - 1248
+  - 225
+  - 1548
+  - 585
+  text: 投资环境图鉴
+  lcs_percent: 0.9
+- area_name: 入口-投资策略图鉴
+  area_type: text
+  pc_rect:
+  - 975
+  - 560
+  - 1285
+  - 922
+  text: 投资策略图鉴
+  lcs_percent: 0.9
+- area_name: 入口-主角光环图鉴
+  area_type: text
+  pc_rect:
+  - 1518
+  - 560
+  - 1835
+  - 922
+  text: 主角光环图鉴
+  lcs_percent: 0.9
+  goto_list:
+  - 货币战争-主角光环图鉴
+- area_name: 入口-奇遇图鉴
+  area_type: text
+  pc_rect:
+  - 1798
+  - 225
+  - 1920
+  - 540
+  text: 奇遇图鉴
+  lcs_percent: 0.5
+- area_name: 按钮-翻页右
+  area_type: none
+  pc_rect:
+  - 1826
+  - 546
+  - 1884
+  - 610
+- area_name: 按钮-返回
+  area_type: template
+  pc_rect:
+  - 1826
+  - 34
+  - 1902
+  - 102
+  template_sub_dir: cw_others
+  template_id: adv_layout_back
+  template_match_threshold: 0.8
+  goto_list:
+  - 货币战争-大厅
+  - 货币战争-备战

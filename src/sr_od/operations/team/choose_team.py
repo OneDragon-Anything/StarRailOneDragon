@@ -16,16 +16,19 @@ from sr_od.screen_state import common_screen_state
 
 
 class ChooseTeam(SrOperation):
+    """在配队管理页选择指定编号的配队,可顺带点击「启用」;编号被遮挡时按
+    等间距推断位置或横向拖动列表寻找。
+    起点:配队管理页;终点:配队管理页(目标配队已选中/启用)。
+    """
 
     TEAM_NUM_RECT: ClassVar[Rect] = Rect(505, 40, 1380, 105)  # 配队号码
     TURN_ON_RECT: ClassVar[Rect] = Rect(1590, 960, 1760, 1000)  # 【启用】按钮
 
     def __init__(self, ctx: SrContext, team_num: int, on: bool = False):
         """
-        需要在配队管理页面使用 选择对应配队
         :param ctx: 上下文
-        :param team_num: 队伍编号
-        :param on: 是否需要点击【启用】
+        :param team_num: 队伍编号,从 1 开始;传 0 直接视为成功(跳过选择)
+        :param on: 选中后是否点击【启用】按钮
         """
         SrOperation.__init__(self, ctx, op_name=gt('选择配队'))
         self.team_num: int = team_num
@@ -44,9 +47,8 @@ class ChooseTeam(SrOperation):
         num_pos = self.get_all_num_pos(screen)
 
         if self.team_num not in num_pos:
-            # 正常情况应该识别到这么多数字
-            # 如果没有的话 可能会是别角色遮挡了 issue #522
-            # 先按间距推理补全数字的位置 点击后高亮了就能识别了
+            # 正常应能识别到全部数字;识别不全可能是被角色遮挡
+            # 先按间距推理补全数字位置,点击后高亮了就能识别
             if len(num_pos) < 7:
                 new_num_pos = self.infer_num_pos(num_pos)
                 if self.team_num in new_num_pos:
@@ -100,9 +102,6 @@ class ChooseTeam(SrOperation):
         mask1 = cv2.inRange(part, (250, 225, 185), (255, 235, 195))
         mask2 = cv2.inRange(part, (135, 135, 135), (165, 165, 165))
         mask = cv2.bitwise_or(mask1, mask2)
-        # cv2_utils.show_image(mask1, win_name='mask1')
-        # cv2_utils.show_image(mask2, win_name='mask2')
-        # cv2_utils.show_image(mask, win_name='get_all_num_pos', wait=0)
 
         to_ocr = cv2.bitwise_or(part, part, mask=mask)
         ocr_map = self.ctx.ocr.run_ocr(to_ocr)
@@ -193,7 +192,7 @@ def __debug():
     ctx = SrContext()
     ctx.init_by_config()
     ctx.init_ocr()
-    ctx.start_running()
+    ctx.run_context.start_running()
     op = ChooseTeam(ctx, 1)
     op.execute()
 

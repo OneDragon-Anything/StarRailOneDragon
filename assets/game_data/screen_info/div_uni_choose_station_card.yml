@@ -1,0 +1,79 @@
+screen_id: div_uni_choose_station_card
+screen_name: 差分宇宙-选择站点卡
+pc_alt: false
+area_list:
+- area_name: 标题-差分宇宙
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 25
+  - 215
+  - 68
+  text: 差分宇宙
+  lcs_percent: 0.6
+- area_name: 标题-选择站点卡
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 75
+  - 58
+  - 235
+  - 100
+  text: 选择站点卡
+  lcs_percent: 0.8
+- area_name: 按钮-区域说明
+  area_type: text
+  pc_rect:
+  - 1630
+  - 38
+  - 1830
+  - 92
+  text: 区域说明
+  lcs_percent: 0.5
+- area_name: 文本-奇迹说明
+  area_type: none
+  pc_rect:
+  - 60
+  - 128
+  - 1345
+  - 185
+- area_name: 文本-抽牌区
+  area_type: text
+  pc_rect:
+  - 55
+  - 192
+  - 180
+  - 245
+  text: 抽牌区
+  lcs_percent: 0.5
+- area_name: 文本-弃牌区
+  area_type: text
+  pc_rect:
+  - 55
+  - 840
+  - 180
+  - 888
+  text: 弃牌区
+  lcs_percent: 0.5
+- area_name: 按钮-确定
+  area_type: text
+  pc_rect:
+  - 1555
+  - 908
+  - 1695
+  - 968
+  text: 确定
+  lcs_percent: 0.5
+  goto_list:
+  - 差分宇宙-信标已部署
+  - 差分宇宙-选择下一站
+  - 差分宇宙-获得站点卡
+  - 差分宇宙-失去站点卡
+- area_name: 区域-卡片网格
+  area_type: none
+  pc_rect:
+  - 40
+  - 250
+  - 1340
+  - 1080

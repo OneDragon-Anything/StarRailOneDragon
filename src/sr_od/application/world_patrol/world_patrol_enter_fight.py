@@ -3,6 +3,7 @@ import time
 from cv2.typing import MatLike
 from typing import ClassVar, Optional, List
 
+from one_dragon.base.operation.operation_base import OperationResult
 from one_dragon.base.operation.operation_node import operation_node
 from one_dragon.base.operation.operation_round_result import OperationRoundResult
 from one_dragon.utils.i18_utils import gt
@@ -16,6 +17,12 @@ from sr_od.screen_state import common_screen_state, battle_screen_state, fast_re
 
 
 class WorldPatrolEnterFight(SrOperation):
+    """锄大地途中主动进入战斗:按小地图红圈判断被敌人锁定,主动攻击(可用
+    秘技开怪)打完战斗,直到回到大世界移动画面。
+    起点:大世界(锄大地路线中被锁定/遇怪);终点:大世界(战斗完成)。
+    结束时登记战后交接(战斗期间按住方向键的总秒数),给下一条移动指令放宽定位范围。
+    """
+
     ATTACK_INTERVAL: ClassVar[float] = 0.2  # 发起攻击的间隔
     EXIT_AFTER_NO_ALTER_TIME: ClassVar[int] = 2  # 多久没警报退出
     EXIT_AFTER_NO_BATTLE_TIME: ClassVar[int] = 20  # 持续多久没有进入战斗画面就退出 这时候大概率是小地图判断被怪物锁定有问题
@@ -30,7 +37,9 @@ class WorldPatrolEnterFight(SrOperation):
                  first_state: Optional[str] = None,
                  disposable: bool = False):
         """
-        根据小地图的红圈 判断是否被敌人锁定 进行主动攻击
+        :param technique_only: 仅使用秘技开怪(不普攻)
+        :param first_state: 调用方已知的初始画面状态(跳过首轮判定提速)
+        :param disposable: 攻击对象是可破坏物(打完即走,无法用秘技)
         """
         SrOperation.__init__(self, ctx, op_name=gt('进入战斗'))
         self.technique_fight: bool = technique_fight  # 使用秘技开怪
@@ -39,14 +48,6 @@ class WorldPatrolEnterFight(SrOperation):
         self.disposable: bool = disposable  # 是否攻击可破坏物 开启时无法使用秘技
 
     def handle_init(self) -> Optional[OperationRoundResult]:
-        """
-        执行前的初始化 由子类实现
-        注意初始化要全面 方便一个指令重复使用
-        可以返回初始化后判断的结果
-        - 成功时跳过本指令
-        - 失败时立刻返回失败
-        - 不返回时正常运行本指令
-        """
         now = time.time()
         self.last_attack_time: float = now - WorldPatrolEnterFight.ATTACK_INTERVAL
         self.last_alert_time: float = now  # 上次警报时间
@@ -60,7 +61,7 @@ class WorldPatrolEnterFight(SrOperation):
         self.last_state: str = ''  # 上一次的画面状态
         self.current_state: str = ''  # 这一次的画面状态
         self.first_tech_after_battle: bool = False  # 是否战斗画面后第一次使用秘技
-        self.ctx.pos_first_cal_pos_after_fight = True
+        self.walk_seconds: float = 0  # 战斗期间按住方向键的总秒数 结束时登记给下一条移动指令
         self.had_last_move: bool = False  # 退出这个指令前 是否已经进行过最后的移动了
 
         return None
@@ -93,19 +94,10 @@ class WorldPatrolEnterFight(SrOperation):
             return self.round_retry('未知画面', wait=1)
 
     def _update_in_world(self):
-        """
-        在大世界画面的更新
-        :return:
-        """
         if self.last_state != common_screen_state.ScreenState.NORMAL_IN_WORLD.value:
             self._update_not_in_world_time()
 
     def _try_attack(self, screen: MatLike) -> OperationRoundResult:
-        """
-        尝试主动攻击
-        :param screen: 屏幕截图
-        :return:
-        """
         now_time = time.time()
         if self.disposable:
             result = self._attack(now_time)
@@ -137,7 +129,9 @@ class WorldPatrolEnterFight(SrOperation):
                 will_use_tech = self.ctx.team_info.is_buff_technique or self.ctx.team_info.is_attack_technique
 
             # 这个时间是以黄泉E为基准的 使用秘技的话UseTechnique里有0.2s的等待
-            self.ctx.controller.move(direction=fix_attack_direction, press_time=0.3 if will_use_tech else 0.5)
+            press_time = 0.3 if will_use_tech else 0.5
+            self.walk_seconds += press_time
+            self.ctx.controller.move(direction=fix_attack_direction, press_time=press_time)
 
             current_use_tech = False  # 当前这轮使用了秘技 ctx中的状态会在攻击秘技使用后重置
             if will_use_tech:  # 识别到秘技类型才能使用
@@ -178,11 +172,6 @@ class WorldPatrolEnterFight(SrOperation):
         return self.round_wait(wait=0.5)
 
     def _update_not_in_world_time(self, delta: float = None):
-        """
-        不在移动画面的情况
-        更新一些统计时间
-        :return:
-        """
         if delta is None:
             now = time.time()
             self.last_not_in_world_time = now
@@ -199,11 +188,12 @@ class WorldPatrolEnterFight(SrOperation):
         """
         self._update_not_in_world_time()
 
+    def after_operation_done(self, result: OperationResult):
+        SrOperation.after_operation_done(self, result)
+        self.ctx.pos_info.hand_over_after_fight(self.walk_seconds)
+        log.info('%s 战后交接 走路 %.2f 秒', self.display_name, self.walk_seconds)
+
     def _handle_not_in_world(self, screen: MatLike) -> OperationRoundResult:
-        """
-        统一处理不在大世界的情况
-        :return:
-        """
         self.ctx.last_use_tech_time = 0
         state = world_patrol_screen_state.get_world_patrol_screen_state(
             self.ctx, screen,
@@ -227,10 +217,6 @@ class WorldPatrolEnterFight(SrOperation):
             return self.round_retry('未知画面', wait=1)
 
     def _in_battle(self) -> OperationRoundResult:
-        """
-        战斗
-        :return:
-        """
         self.with_battle = True
         self.ctx.technique_used = False
         self.first_tech_after_battle = True
@@ -272,6 +258,7 @@ class WorldPatrolEnterFight(SrOperation):
                 return self.round_success(None if self.with_battle else WorldPatrolEnterFight.STATUS_ENEMY_NOT_FOUND)
         else:
             move_direction = 's' if self.last_attack_direction is None else game_const.OPPOSITE_DIRECTION[self.last_attack_direction]
+            self.walk_seconds += 0.25
             self.ctx.controller.move(direction=move_direction, press_time=0.25)
             self.had_last_move = True
             return self.round_wait()

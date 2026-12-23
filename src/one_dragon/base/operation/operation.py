@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import difflib
 import inspect
+import logging
 import time
 from collections.abc import Callable
 from functools import cached_property
@@ -10,6 +11,13 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 from cv2.typing import MatLike
 
+from one_dragon.base.controller.stop_guard import StopRunInterrupted
+from one_dragon.base.debug.debug_trace_bus import (
+    DebugTraceBus,
+    DecisionTraceItem,
+    PerfTraceItem,
+    TimelineTraceItem,
+)
 from one_dragon.base.geometry.point import Point
 from one_dragon.base.matcher.match_result import MatchResultList
 from one_dragon.base.matcher.ocr import ocr_utils
@@ -171,6 +179,18 @@ class Operation(OperationBase):
         self.node_clicked: bool = False
         """本节点是否已经完成了点击"""
 
+        self._goto_screen_debounce_source: str | None = None
+        """画面跳转防抖期间记录的来源画面"""
+
+        self._goto_screen_debounce_start_time: float = 0
+        """画面跳转防抖开始时间"""
+
+        self._goto_screen_loading: bool = False
+        """来源画面消失后是否正在等待下一个画面"""
+
+        self._goto_screen_loading_start_time: float = 0
+        """画面跳转加载宽限期开始时间"""
+
         self.node_retry_times: int = 0
         """当前节点的重试次数"""
 
@@ -204,6 +224,10 @@ class Operation(OperationBase):
         # 重置节点状态
         self.node_retry_times = 0
         self.node_clicked = False
+        self._goto_screen_debounce_source = None
+        self._goto_screen_debounce_start_time = 0
+        self._goto_screen_loading = False
+        self._goto_screen_loading_start_time = 0
         self._current_node_start_time = now
         self._previous_round_result = None
         self.node_status.clear()
@@ -228,7 +252,7 @@ class Operation(OperationBase):
         node_name_map: dict[str, OperationNode] = {}
         edge_desc_list: list[OperationEdgeDesc] = []
 
-        for name, method in inspect.getmembers(self, predicate=inspect.ismethod):
+        for _name, method in inspect.getmembers(self, predicate=inspect.ismethod):
             # 从方法对象上直接获取 @operation_node 附加的节点信息
             node: OperationNode = getattr(method, 'operation_node_annotation', None)
             if node is None:
@@ -251,12 +275,12 @@ class Operation(OperationBase):
                 edge_desc_list.append(edge)
 
         for edge_desc in edge_desc_list:
-            node_from = node_name_map.get(edge_desc.node_from_name, None)
+            node_from = node_name_map.get(edge_desc.node_from_name)
             if node_from is None:
-                raise ValueError('找不到节点 %s' % edge_desc.node_from_name)
-            node_to = node_name_map.get(edge_desc.node_to_name, None)
+                raise ValueError(f'找不到节点 {edge_desc.node_from_name}')
+            node_to = node_name_map.get(edge_desc.node_to_name)
             if node_to is None:
-                raise ValueError('找不到节点 %s' % edge_desc.node_to_name)
+                raise ValueError(f'找不到节点 {edge_desc.node_to_name}')
 
             new_node = OperationEdge(
                 node_from,
@@ -366,7 +390,7 @@ class Operation(OperationBase):
         if self.ctx.is_game_window_ready:
             return self.round_success()
         else:
-            return self.round_fail('未打开游戏窗口 %s' % self.ctx.controller.game_win.win_title)
+            return self.round_fail(f'未打开游戏窗口 {self.ctx.controller.game_win.win_title}')
 
     def open_and_enter_game(self) -> OperationRoundResult:
         """打开并进入游戏。
@@ -393,6 +417,17 @@ class Operation(OperationBase):
         Returns:
             OperationResult: 操作执行的最终结果。
         """
+        # 同一个实例再执行时身上留着上一次的节点和重试次数,查状态的线程在刚进来的那一小段会读到它们
+        self._current_node = None
+        self.node_retry_times = 0
+        self.ctx.op_stack.push(self)
+        try:
+            return self._execute_inner()
+        finally:
+            self.ctx.op_stack.pop(self)
+
+    def _execute_inner(self) -> OperationResult:
+        """execute() 的主体:准备、节点循环、收尾。"""
         try:
             self._init_before_execute()
         except Exception:
@@ -406,7 +441,9 @@ class Operation(OperationBase):
                 op_result = self.op_fail(Operation.STATUS_TIMEOUT)
                 break
             if self.ctx.run_context.is_context_stop:
-                op_result = self.op_fail('人工结束')
+                # 带停止来源(见 ApplicationRunResult.stop_source),替代旧文案「人工结束」
+                _src = getattr(self.ctx.run_context.last_run_result, 'stop_source', '') or 'unknown'
+                op_result = self.op_fail(f'已停止[{_src}]')
                 break
             elif self.ctx.run_context.is_context_pause:
                 time.sleep(1)
@@ -426,14 +463,31 @@ class Operation(OperationBase):
                         pass
                     else:
                         arrow = f"{from_node_name} -> {node_name}" if self._previous_node is not None else node_name
-                        log.info('%s 节点 %s 返回状态 %s', self.display_name, arrow, round_result_status)
-                    self._emit_overlay_round_trace(
+                        # 尾缀追加不改原语义(通知/调试 走 round_result 对象,无文本消费方):
+                        # 耗时与调试轮性能同源;retry 计数为递增后值(此处打点在递增前)
+                        round_suffix = f'({time.time() - self.round_start_time:.1f}s)'
+                        if round_result.result == OperationRoundResultEnum.RETRY:
+                            round_suffix += f' retry={self.node_retry_times + 1}/{self.node_max_retry_times}'
+                        log.info('%s 节点 %s 返回状态 %s %s', self.display_name, arrow, round_result_status, round_suffix)
+                    self._emit_debug_round_trace(
                         from_node_name=from_node_name,
                         node_name=node_name,
                         status_text=round_result_status,
                     )
                 if self.ctx.run_context.is_context_pause:  # 有可能触发暂停的时候仍在执行指令 执行完成后 再次触发暂停回调 保证操作的暂停回调真正生效
                     self._on_pause()
+            except StopRunInterrupted:
+                # 停机守卫(controller 层)拦截了本轮内的游戏输入:
+                # 收尾本 op 为「已停止」后继续向上抛——不在本层吞掉,否则父链
+                # (如已实证的 director 环)会继续发下一步动作。
+                _src = getattr(self.ctx.run_context.last_run_result, 'stop_source', '') or 'guard'
+                log.info('%s 停机守卫拦截,中断本轮(来源 %s)', self.display_name, _src)
+                op_result = self.op_fail(f'已停止[guard:{_src}]')
+                try:
+                    self.after_operation_done(op_result)
+                except Exception:  # noqa: BLE001 收尾异常不得掩盖停止语义
+                    log.error('%s after_operation_done 异常(停机中断路径)', self.display_name, exc_info=True)
+                raise
             except Exception as e:
                 round_result: OperationRoundResult = self.round_retry('异常')
                 if self.last_screenshot is not None:
@@ -441,14 +495,13 @@ class Operation(OperationBase):
                     log.error('%s 执行出错 相关截图保存至 %s', self.display_name, file_name, exc_info=True)
                 else:
                     log.error('%s 执行出错', self.display_name, exc_info=True)
-                self._emit_overlay_timeline(
+                self._emit_debug_timeline(
                     category="node",
                     title=self.display_name,
                     detail=f"异常: {type(e).__name__}",
                     level="ERROR",
-                    ttl_seconds=60.0,
                 )
-            self._emit_overlay_round_perf((time.time() - self.round_start_time) * 1000.0)
+            self._emit_debug_round_perf((time.time() - self.round_start_time) * 1000.0)
 
             # 重试或者等待的
             if round_result.result == OperationRoundResultEnum.RETRY:
@@ -527,7 +580,23 @@ class Operation(OperationBase):
         return current_round_result
 
     def _get_next_node(self, current_round_result: OperationRoundResult):
-        """根据当前轮结果找到下一个节点。
+        """根据当前轮结果找到下一个节点（WAIT 与预算内的 RETRY 在 execute
+        循环里直接重跑本节点、不查边；重试耗尽的 RETRY 转 FAIL 后才查边）。
+
+        匹配顺序（遍历当前节点的出边）：
+        1. success 标志先过滤：只有与结果成败方向一致的边参与匹配；
+        2. 精确状态匹配：edge.status 与结果 status 完全相等（含两者均为
+           None）的边立即命中并返回；
+        3. 兜底边：声明时不带 status 的边（ignore_status），仅在没有任何
+           精确状态边命中时采用；
+        4. 全不命中：返回 None，execute 据此收尾整个指令——SUCCESS 结果
+           以当前状态成功结束，FAIL 结果失败结束。
+
+        边界（写边的易错点）：
+        - 状态边必须挂在产生该状态的节点上：from_name 写错时它只是挂在
+          别的节点上的一条永不命中的边，不报错；真实节点缺这条精确边，
+          其自定义状态返回后会被兜底边静默接走走错分支，或令整个指令
+          以该状态静默成功结束。
 
         Args:
             current_round_result: 当前轮执行的结果。
@@ -574,6 +643,10 @@ class Operation(OperationBase):
         self.node_retry_times = 0  # 每个节点都可以重试
         self._current_node_start_time = time.time()  # 每个节点单独计算耗时
         self.node_clicked = False  # 重置节点点击
+        self._goto_screen_debounce_source = None
+        self._goto_screen_debounce_start_time = 0
+        self._goto_screen_loading = False
+        self._goto_screen_loading_start_time = 0
 
     def _on_pause(self, e=None):
         """操作暂停时触发的回调。
@@ -650,6 +723,9 @@ class Operation(OperationBase):
             str: 保存截图的文件路径。
         """
         if self.last_screenshot is None:
+            # 无帧可存时显式警告:调用方(尤其停机钩子的取证留证)依赖返回值
+            # 非空判断落盘成功,静默空串会让证据缺失不可见。
+            log.warning('%s save_screenshot 无 last_screenshot 可存(取证证据缺失风险)', self.display_name)
             return ''
         if prefix is None:
             prefix = self.__class__.__name__
@@ -662,7 +738,7 @@ class Operation(OperationBase):
         Returns:
             str: 格式化的显示名称。
         """
-        return '指令[ %s ]' % self.op_name
+        return f'指令[ {self.op_name} ]'
 
     def after_operation_done(self, result: OperationResult):
         """处理操作完成后的处理。
@@ -675,50 +751,49 @@ class Operation(OperationBase):
             log.info('%s 执行成功 返回状态 %s', self.display_name, coalesce_gt(result.status, '成功', model='ui'))
         else:
             log.error('%s 执行失败 返回状态 %s', self.display_name, coalesce_gt(result.status, '失败', model='ui'))
-        self._emit_overlay_timeline(
+        self._emit_debug_timeline(
             category="operation",
             title=self.display_name,
             detail=f"完成: {coalesce_gt(result.status, '成功' if result.success else '失败', model='ui')}",
             level="INFO" if result.success else "ERROR",
-            ttl_seconds=90.0,
         )
 
         if self.op_callback is not None:
             self.op_callback(result)
 
-    def _emit_overlay_round_trace(self, from_node_name: str, node_name: str, status_text: str) -> None:
+    def _emit_debug_round_trace(self, from_node_name: str, node_name: str, status_text: str) -> None:
         arrow = f"{from_node_name} -> {node_name}" if from_node_name != "none" else node_name
-        self._emit_overlay_timeline(
+        self._emit_debug_timeline(
             category="node",
             title=self.display_name,
             detail=f"{arrow} => {status_text}",
             level="INFO",
-            ttl_seconds=45.0,
         )
-        self._emit_overlay_decision(
+        self._emit_debug_decision(
             source="operation",
             trigger=from_node_name,
             expression=node_name,
             operation=self.op_name,
             status=status_text,
-            ttl_seconds=45.0,
         )
 
-    def _emit_overlay_decision(
+    def _get_enabled_debug_bus(self) -> DebugTraceBus | None:
+        """获取已启用的调试总线，不存在或未启用时返回 None。"""
+        bus = getattr(self.ctx, "debug_trace_bus", None)
+        if bus is None or not bus.enabled:
+            return None
+        return bus
+
+    def _emit_debug_decision(
         self,
         source: str,
         trigger: str,
         expression: str,
         operation: str,
         status: str,
-        ttl_seconds: float,
     ) -> None:
-        bus = getattr(self.ctx, "overlay_debug_bus", None)
+        bus = self._get_enabled_debug_bus()
         if bus is None:
-            return
-        try:
-            from one_dragon.base.operation.overlay_debug_bus import DecisionTraceItem
-        except Exception:
             return
         bus.add_decision(
             DecisionTraceItem(
@@ -727,49 +802,37 @@ class Operation(OperationBase):
                 expression=str(expression or "-"),
                 operation=str(operation or "-"),
                 status=str(status or "-"),
-                ttl_seconds=ttl_seconds,
             )
         )
 
-    def _emit_overlay_timeline(
+    def _emit_debug_timeline(
         self,
         category: str,
         title: str,
         detail: str,
         level: str,
-        ttl_seconds: float,
     ) -> None:
-        bus = getattr(self.ctx, "overlay_debug_bus", None)
+        bus = self._get_enabled_debug_bus()
         if bus is None:
             return
-        try:
-            from one_dragon.base.operation.overlay_debug_bus import TimelineItem
-        except Exception:
-            return
         bus.add_timeline(
-            TimelineItem(
+            TimelineTraceItem(
                 category=category,
                 title=str(title or "-"),
                 detail=str(detail or "-"),
                 level=level,
-                ttl_seconds=ttl_seconds,
             )
         )
 
-    def _emit_overlay_round_perf(self, elapsed_ms: float) -> None:
-        bus = getattr(self.ctx, "overlay_debug_bus", None)
+    def _emit_debug_round_perf(self, elapsed_ms: float) -> None:
+        bus = self._get_enabled_debug_bus()
         if bus is None:
             return
-        try:
-            from one_dragon.base.operation.overlay_debug_bus import PerfMetricSample
-        except Exception:
-            return
-        bus.add_performance(
-            PerfMetricSample(
-                metric="operation_round_ms",
+        bus.add_perf(
+            PerfTraceItem(
+                metric="operations",
                 value=float(elapsed_ms),
                 unit="ms",
-                ttl_seconds=20.0,
                 meta={"operation": self.op_name},
             )
         )
@@ -792,7 +855,18 @@ class Operation(OperationBase):
 
     def round_wait(self, status: str | None = None, data: Any = None,
                    wait: float | None = None, wait_round_time: float | None = None) -> OperationRoundResult:
-        """创建等待的轮次结果。
+        """创建等待的轮次结果：本轮结束后原样重跑当前节点。
+
+        引擎行为：不查边、不切换节点，下一轮从当前节点函数第一行重新执行；
+        清空 node_retry_times（等待不进失败方向的计数），不会因等待次数
+        转 FAIL，兜底只有节点 timeout_seconds 与指令 timeout_seconds。
+
+        写节点的约束：
+        - 节点函数必须重入安全：点击/记账类副作用只在确认本轮已生效后才
+          执行，否则重入会重复记账；
+        - 若对该状态「会自然过去」的判断失准（如点击持续成功但画面不变），
+          WAIT 会无限继续——预期等待也需要连等封顶（如连续 N 轮未达 until
+          即转 FAIL）。
 
         Args:
             status: 可选状态消息。默认为None。
@@ -808,7 +882,11 @@ class Operation(OperationBase):
 
     def round_retry(self, status: str | None = None, data: Any = None,
                     wait: float | None = None, wait_round_time: float | None = None) -> OperationRoundResult:
-        """创建重试的轮次结果。
+        """创建重试的轮次结果：本轮结束后原样重跑当前节点，并计入重试计数。
+
+        引擎行为：node_retry_times + 1，超过 node_max_retry_times 即转 FAIL；
+        下一轮从当前节点函数第一行重新执行（节点函数重入安全要求同
+        round_wait）。
 
         Args:
             status: 可选状态消息。默认为None。
@@ -844,13 +922,50 @@ class Operation(OperationBase):
         Args:
             wait: 等待时间（秒）。默认为None。
             wait_round_time: 等待直到轮次时间达到此值，如果设置了wait则忽略。默认为None。
+
+        等待期间以切片睡眠检查停机信号(2026-09-02 夜间语料批局1实证:
+        stop 后剩余 wait 的整段 sleep 是停机延迟的组成段),停机即提前返回,
+        由 execute 循环顶收尾。
         """
         if wait is not None and wait > 0:
-            time.sleep(wait)
+            self._interruptible_sleep(wait)
         elif wait_round_time is not None and wait_round_time > 0:
             to_wait = wait_round_time - (time.time() - self.round_start_time)
             if to_wait > 0:
-                time.sleep(to_wait)
+                self._interruptible_sleep(to_wait)
+
+    def _interruptible_sleep(self, seconds: float) -> None:
+        """停机可中断的睡眠:按切片睡,每片前查停机信号。
+
+        切片粒度 0.5s = 停机响应上限(轮间等待场景下,长于一次画面轮询周期
+        无收益)。暂停不在此处理(暂停语义由 execute 循环顶统一接管)。
+        中断判据用 ``is_stop_interrupted`` 标志位而非 ``is_context_stop``:STOP
+        也是 idle 初始态(application_run_context 自注),不经 start_running
+        的直接 op 调试路径(debug.bat / 未来工具)用后者会把所有 round_wait
+        静默零等待;标志位只在「运行中/暂停中被 stop_running 打断」时置位,
+        精确对应「本次运行收到停机信号」。
+        用 getattr 容错:测试替身 ctx 可能不带 run_context,此时退化为
+        普通切片睡眠(不影响等待语义)。
+        切片后校验墙钟是否推进:测试加速环境(流程测试把模块级 time.sleep
+        换成 no-op 记录,墙钟不走)下 deadline 永不到期会死循环——发现
+        时间未推进即按加速环境语义直接返回(等待本来就该被跳过)。
+        边界:POSIX 信号中断 sleep 属「提前唤醒但时间已推进」形态,与本校验
+        (时间未推进)不同,不会被误判;本项目 Windows-only 无该形态,可接受。
+        """
+        deadline = time.time() + seconds
+        while True:
+            run_context = getattr(self.ctx, 'run_context', None)
+            if (run_context is not None
+                    and getattr(run_context, 'is_stop_interrupted', False)):
+                return
+            remaining = deadline - time.time()
+            if remaining <= 0:
+                return
+            slice_seconds = min(remaining, 0.5)
+            before = time.time()
+            time.sleep(slice_seconds)
+            if time.time() - before < slice_seconds * 0.5:
+                return
 
     def round_by_op_result(self, op_result: OperationResult, status: str | None = None, retry_on_fail: bool = False,
                            wait: float | None = None, wait_round_time: float | None = None) -> OperationRoundResult:
@@ -894,7 +1009,31 @@ class Operation(OperationBase):
         crop_first: bool = True,
         center_x: bool = False,
     ) -> OperationRoundResult:
-        """在屏幕上查找并点击目标区域。
+        """在屏幕上找到目标区域并点击。
+
+        不带 until（until_find_all 与 until_not_find_all 均为 None）：
+        点击成功即 round_success，没有画面转移验证——「点了」≠「成了」，
+        需验证转移时必须传 until。
+
+        带 until：点击成功后返回 round_wait，每轮先验证锚、未满足则再次
+        点击，直到满足才 round_success。until_find_all 要求全部锚出现；
+        until_not_find_all 要求全部锚消失。锚验证仅在节点已成功点击过
+        至少一次后进行（node_clicked 守卫，首轮必先点击）。
+
+        引擎重入（带 until 必读）：round_wait 重跑的是整个节点函数，
+        不只是本函数——本函数调用之前的节点代码每轮重入执行，记账类
+        副作用必须幂等或挪到确认生效之后。
+
+        等待的失败出口：等待中点击目标消失（画面过渡）返回 round_retry
+        计入重试预算，耗尽由引擎转 FAIL；而「点击恒成功但锚恒不出现」
+        是 round_wait 无界，节点需自设连等封顶。
+
+        纯定位区（text 与 template 均为空的 area）恒返回点击成功，在
+        任何画面上都「成功」——不带 until 即盲成功（源头行为见
+        screen_utils.find_and_click_area）。
+
+        其余返回：未找到区域 / 点击失败 / 未知状态 → round_retry；
+        未指定画面区域 / 区域未配置 → round_fail。
 
         Args:
             screen: 截图图像。默认为None（将截取新截图）。
@@ -929,12 +1068,17 @@ class Operation(OperationBase):
                     area_name=until_area_name,
                     crop_first=crop_first,
                 )
+                # 逐锚行只覆盖实际验证过的锚:首个未命中即 break,break 后的锚未验证、不打
+                log.debug('until 验证: (%s, %s) %s', until_screen_name, until_area_name,
+                          '出现' if result == FindAreaResultEnum.TRUE else '未出现')
                 if result != FindAreaResultEnum.TRUE:
                     all_found = False
                     break
 
             if all_found:
+                log.debug('until 结论: 全部通过')
                 return self.round_success(status=area_name, wait=success_wait, wait_round_time=success_wait_round)
+            log.debug('until 结论: 锚未满足,继续等')
 
         if until_not_find_all is not None and self.node_clicked:
             any_found: bool = False
@@ -946,12 +1090,17 @@ class Operation(OperationBase):
                     area_name=until_area_name,
                     crop_first=crop_first,
                 )
+                # not_find 系语义相反:首个命中即 break(锚仍出现=未满足),break 后的锚不打
+                log.debug('until 验证: (%s, %s) %s', until_screen_name, until_area_name,
+                          '出现' if result == FindAreaResultEnum.TRUE else '未出现')
                 if result == FindAreaResultEnum.TRUE:
                     any_found = True
                     break
 
             if not any_found:
+                log.debug('until 结论: 全部通过')
                 return self.round_success(status=area_name, wait=success_wait, wait_round_time=success_wait_round)
+            log.debug('until 结论: 锚未满足,继续等')
 
         time.sleep(pre_delay)
         click = screen_utils.find_and_click_area(
@@ -1114,10 +1263,7 @@ class Operation(OperationBase):
         if area is None:
             return self.round_fail(status=f'区域未配置 {area_name}')
 
-        if click_left_top:
-            to_click = area.left_top
-        else:
-            to_click = area.center
+        to_click = area.left_top if click_left_top else area.center
         time.sleep(pre_delay)
         click = self.ctx.controller.click(pos=to_click, pc_alt=area.pc_alt, gamepad_key=area.gamepad_key)
         if click:
@@ -1186,6 +1332,8 @@ class Operation(OperationBase):
 
         for ocr_result, mrl in ocr_result_map.items():
             if mrl.max is None:
+                continue
+            if ocr_result is None:  # OCR 服务偶发产出无文本词条,进 difflib 会 len(None) 崩
                 continue
             ocr_result_list.append(ocr_result)
             mrl_list.append(mrl)
@@ -1303,7 +1451,7 @@ class Operation(OperationBase):
                 示例: [('出战', OperationRoundResultEnum.SUCCESS), ('下一步', OperationRoundResultEnum.WAIT)]
             screen: 游戏截图。默认为None（使用 last_screenshot）。
             area: 要搜索的目标区域。默认为None（搜索整个屏幕）。
-            crop_first: 在传入区域时 是否先裁剪再进行文本识别。默认为True。
+            crop_first: 在传入区域时 是否先裁剪再进行文本识别。默认为True；同一张截图要查很多区域时传False，复用一次全图 OCR。
             pre_delay: 点击前等待时间（秒）。默认为0.3秒。
             success_wait: 匹配到 SUCCESS 动作后等待时间（秒）。默认为None。
             success_wait_round: 匹配到 SUCCESS 动作后等待直到轮次时间达到此值。默认为None。
@@ -1392,7 +1540,8 @@ class Operation(OperationBase):
 
     def round_by_goto_screen(self, screen: np.ndarray | None = None, screen_name: str | None = None,
                              success_wait: float | None = None, success_wait_round: float | None = None,
-                             retry_wait: float | None = 1, retry_wait_round: float | None = None) -> OperationRoundResult:
+                             retry_wait: float | None = 1, retry_wait_round: float | None = None,
+                             screen_switch_debounce: float = 0) -> OperationRoundResult:
         """从当前屏幕导航到目标屏幕。
 
         Args:
@@ -1402,6 +1551,7 @@ class Operation(OperationBase):
             success_wait_round: 成功后等待时间减去当前轮执行时间。默认为None。
             retry_wait: 不成功时等待时间（秒）。默认为1。
             retry_wait_round: 不成功时等待时间减去当前轮执行时间。默认为None。
+            screen_switch_debounce: 点击切换按钮后的防抖时间（秒）。默认为0。
 
         Returns:
             OperationRoundResult: 导航结果。
@@ -1409,21 +1559,70 @@ class Operation(OperationBase):
         if screen is None:
             screen = self.last_screenshot
 
+        debounce_source = self._goto_screen_debounce_source
+        if screen_switch_debounce <= 0:
+            self._goto_screen_debounce_source = None
+            self._goto_screen_debounce_start_time = 0
+            self._goto_screen_loading = False
+            self._goto_screen_loading_start_time = 0
+        elif debounce_source is not None and not self._goto_screen_loading:
+            source_screen_visible = screen_utils.is_target_screen(
+                self.ctx,
+                screen,
+                screen_name=debounce_source,
+            )
+            now = time.time()
+            in_debounce = now - self._goto_screen_debounce_start_time < screen_switch_debounce
+            if in_debounce and source_screen_visible:
+                return self.round_wait('等待画面切换', wait=retry_wait, wait_round_time=retry_wait_round)
+            if source_screen_visible:
+                self._goto_screen_debounce_source = None
+                self._goto_screen_debounce_start_time = 0
+            else:
+                self._goto_screen_loading = True
+                self._goto_screen_loading_start_time = now
+
         current_screen_name = screen_utils.get_match_screen_name(self.ctx, screen)
-        self.ctx.screen_loader.update_current_screen_name(current_screen_name)
+        self.ctx.screen_loader.update_current_screen_name(current_screen_name, source='判定')
         if current_screen_name is None:
+            if self._goto_screen_loading:
+                loading_time = time.time() - self._goto_screen_loading_start_time
+                if loading_time < screen_switch_debounce:
+                    return self.round_wait(Operation.STATUS_SCREEN_UNKNOWN, wait=retry_wait,
+                                           wait_round_time=retry_wait_round)
+                self._goto_screen_debounce_source = None
+                self._goto_screen_debounce_start_time = 0
+                self._goto_screen_loading = False
+                self._goto_screen_loading_start_time = 0
             return self.round_retry(Operation.STATUS_SCREEN_UNKNOWN, wait=retry_wait, wait_round_time=retry_wait_round)
-        log.debug(f'当前识别画面 {current_screen_name}')
+        if self._goto_screen_loading:
+            in_debounce = time.time() - self._goto_screen_debounce_start_time < screen_switch_debounce
+            if current_screen_name == self._goto_screen_debounce_source and in_debounce:
+                self._goto_screen_loading = False
+                self._goto_screen_loading_start_time = 0
+                return self.round_wait('等待画面切换', wait=retry_wait, wait_round_time=retry_wait_round)
+        self._goto_screen_debounce_source = None
+        self._goto_screen_debounce_start_time = 0
+        self._goto_screen_loading = False
+        self._goto_screen_loading_start_time = 0
         if current_screen_name == screen_name:
             return self.round_success(current_screen_name, wait=success_wait, wait_round_time=success_wait_round)
 
         route = self.ctx.screen_loader.get_screen_route(current_screen_name, screen_name)
         if route is None or not route.can_go:
             return self.round_fail(f'无法从 {current_screen_name} 前往 {screen_name}')
+        if log.isEnabledFor(logging.DEBUG):
+            # 守卫:join+生成器在参数位立即求值,debug 关闭时白算
+            log.debug('goto 路由: %s→%s 经 [%s]',
+                      current_screen_name, screen_name,
+                      ', '.join(f'{node.from_screen}.{node.from_area}' for node in route.node_list))
 
         result = self.round_by_find_and_click_area(screen, current_screen_name, route.node_list[0].from_area)
         if result.is_success:
-            self.ctx.screen_loader.update_current_screen_name(route.node_list[0].to_screen)
+            if screen_switch_debounce > 0:
+                self._goto_screen_debounce_source = current_screen_name
+                self._goto_screen_debounce_start_time = time.time()
+            self.ctx.screen_loader.update_current_screen_name(route.node_list[0].to_screen, source='goto跳转')
             return self.round_wait(result.status, wait=retry_wait, wait_round_time=retry_wait_round)
         else:
             return self.round_retry(result.status, wait=retry_wait, wait_round_time=retry_wait_round)
@@ -1437,7 +1636,8 @@ class Operation(OperationBase):
         """
         area = self.ctx.screen_loader.get_area(screen_name, area_name)
         if area.goto_list is not None and len(area.goto_list) > 0:
-            self.ctx.screen_loader.update_current_screen_name(area.goto_list[0])
+            # goto_list[0] 是点击后画面的乐观推断(无验证),来源标记供画面状态日志对账
+            self.ctx.screen_loader.update_current_screen_name(area.goto_list[0], source='点击乐观')
 
     def check_and_update_current_screen(
         self,
@@ -1464,7 +1664,17 @@ class Operation(OperationBase):
             screen_name_list=screen_name_list,
             crop_first=crop_first,
         )
-        self.ctx.screen_loader.update_current_screen_name(current_screen_name)
+        self.ctx.screen_loader.update_current_screen_name(current_screen_name, source='判定')
+        # [临时采集] is_debug 时给迷失之地待建档画面存档(ASCII key 防 mojibake,采完删)
+        if self.ctx.env_config.is_debug:
+            _lv_cap_key = {
+                '迷失之地-入口': 'entry', '迷失之地-入口-常规': 'entry_std',
+                '迷失之地-战线肃清': 'purge',
+                '迷失之地-矩阵行动': 'matrix', '迷失之地-矩阵行动-编队选择': 'matrix_team',
+                '迷失之地-战斗失败': 'battle_fail',
+            }.get(current_screen_name)
+            if _lv_cap_key:
+                self.save_screenshot(prefix=f'lv_cap_{_lv_cap_key}')
         return current_screen_name
 
     def check_screen_with_can_go(self, screen: np.ndarray, screen_name: str) -> tuple[str, bool]:

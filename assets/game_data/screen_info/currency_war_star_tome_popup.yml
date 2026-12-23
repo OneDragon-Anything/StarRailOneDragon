@@ -1,0 +1,93 @@
+screen_id: currency_war_star_tome_popup
+screen_name: 货币战争-星徽秘典弹窗
+pc_alt: false
+area_list:
+- area_name: 标识-星徽秘典
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 950
+  - 28
+  - 1105
+  - 88
+  text: 星徽秘典
+  lcs_percent: 0.9
+- area_name: 按钮-关闭
+  area_type: none
+  pc_rect:
+  - 1665
+  - 35
+  - 1730
+  - 95
+- area_name: 提示-请选择1个
+  area_type: text
+  pc_rect:
+  - 954
+  - 70
+  - 1100
+  - 120
+  text: 请选择1个
+  lcs_percent: 0.5
+- area_name: 星徽卡-1
+  area_type: none
+  pc_rect:
+  - 463
+  - 133
+  - 722
+  - 363
+- area_name: 星徽卡-2
+  area_type: none
+  pc_rect:
+  - 753
+  - 133
+  - 1013
+  - 363
+- area_name: 星徽卡-3
+  area_type: none
+  pc_rect:
+  - 1044
+  - 133
+  - 1303
+  - 363
+- area_name: 星徽卡-4
+  area_type: none
+  pc_rect:
+  - 1334
+  - 133
+  - 1593
+  - 363
+- area_name: 区域-卡名行
+  area_type: none
+  pc_rect:
+  - 500
+  - 315
+  - 1580
+  - 360
+- area_name: 按钮-查看详情-1
+  area_type: none
+  pc_rect:
+  - 505
+  - 375
+  - 680
+  - 409
+- area_name: 按钮-查看详情-2
+  area_type: none
+  pc_rect:
+  - 796
+  - 375
+  - 971
+  - 409
+- area_name: 按钮-查看详情-3
+  area_type: none
+  pc_rect:
+  - 1086
+  - 375
+  - 1261
+  - 409
+- area_name: 按钮-查看详情-4
+  area_type: none
+  pc_rect:
+  - 1376
+  - 375
+  - 1551
+  - 409

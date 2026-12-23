@@ -1,0 +1,54 @@
+screen_id: treasures_light_aa_king_node_scene
+screen_name: 异相仲裁-王棋节点画面
+pc_alt: true
+area_list:
+- area_name: 标题-王棋名
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 30
+  - 2
+  - 175
+  - 50
+  text: 将杀王棋
+  lcs_percent: 0.5
+- area_name: 面板-查看详情
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 25
+  - 280
+  - 205
+  - 328
+  text: 查看详情
+  lcs_percent: 0.5
+- area_name: 面板-状态效果
+  area_type: text
+  pc_rect:
+  - 1710
+  - 224
+  - 1880
+  - 262
+  text: 状态效果
+  lcs_percent: 0.5
+- area_name: 按钮-退出节点
+  area_type: none
+  pc_rect:
+  - 5
+  - 39
+  - 75
+  - 105
+- area_name: 区域-画面中心
+  area_type: none
+  pc_rect:
+  - 860
+  - 440
+  - 1060
+  - 640
+- area_name: 面板-目标列表
+  area_type: none
+  pc_rect:
+  - 30
+  - 325
+  - 300
+  - 510

@@ -1,0 +1,39 @@
+screen_id: store_gift_dialog
+screen_name: 商店-礼包弹窗
+pc_alt: false
+area_list:
+- area_name: 文本-购买后立刻获得
+  area_type: text
+  id_mark: true
+  pc_rect:
+  - 836
+  - 322
+  - 1478
+  - 352
+  text: 购买后立刻获得
+  lcs_percent: 0.5
+- area_name: 按钮-确认
+  area_type: text
+  pc_rect:
+  - 985
+  - 765
+  - 1348
+  - 825
+  text: 确认
+  lcs_percent: 0.5
+- area_name: 按钮-取消
+  area_type: text
+  pc_rect:
+  - 573
+  - 765
+  - 930
+  - 825
+  text: 取消
+  lcs_percent: 0.5
+- area_name: 读区-弹窗商品名
+  area_type: none
+  pc_rect:
+  - 836
+  - 268
+  - 1160
+  - 318
